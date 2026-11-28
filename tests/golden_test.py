@@ -15,10 +15,12 @@ ASSETS = os.path.join(ROOT, 'extracted', 'assets', 'res')
 from PIL import Image, ImageChops
 
 BG = (46, 46, 54)
-CASES = [('idle', 8, d, 'docs/evidencia/idle_allen_dir%d.png' % d) for d in range(4)] \
-      + [('walk', 8, d, 'docs/evidencia/walk_allen_dir%d.png' % d) for d in range(4)] \
-      + [('attack', 8, d, 'docs/evidencia/attack_allen_dir%d.png' % d) for d in range(4)] \
-      + [('death', 4, 0, 'docs/evidencia/death_allen_dir0.png')]
+CASES = [('idle', 8, d, 'docs/evidencia/idle_allen_dir%d.png' % d, 0) for d in range(4)] \
+      + [('walk', 8, d, 'docs/evidencia/walk_allen_dir%d.png' % d, 0) for d in range(4)] \
+      + [('attack', 8, d, 'docs/evidencia/attack_allen_dir%d.png' % d, 0) for d in range(4)] \
+      + [('death', 4, 0, 'docs/evidencia/death_allen_dir0.png', 0)] \
+      + [('idle', 8, 0, 'docs/evidencia/idle_simurg_dir0.png', 1),
+         ('idle', 8, 0, 'docs/evidencia/idle_enoshu_dir0.png', 2)]
 
 # mapas: binario <root> map <mapId> <out.ppm>; referencia = floor PNG (fondo negro)
 MAP_CASES = [1, 0, 3]
@@ -32,9 +34,9 @@ def main():
         print('FALTA binario %s (make en port/)' % BIN)
         return 2
     fails = 0
-    for mode, n, dirn, ref_path in CASES:
+    for mode, n, dirn, ref_path, char_idx in CASES:
         out = '/tmp/golden_%s_d%d.ppm' % (mode, dirn)
-        r = subprocess.run([BIN, ASSETS, mode, out, str(n), str(dirn)], capture_output=True, text=True)
+        r = subprocess.run([BIN, ASSETS, mode, out, str(n), str(dirn), str(char_idx)], capture_output=True, text=True)
         if r.returncode != 0:
             print('%s: el binario falla (rc=%d): %s' % (mode, r.returncode, r.stderr.strip()))
             fails += 1

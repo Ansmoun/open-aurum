@@ -1,6 +1,6 @@
 /* main.c — demo del port: renderiza el paperdoll de un personaje a PPM (P6).
  *
- * Uso: paperdoll <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir]
+ * Uso: paperdoll <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx]
  *
  * Replica la composicion de tools/verify_paperdoll.py (celdas de 80 px en fila)
  * para que el golden test pueda comparar pixel a pixel.
@@ -53,7 +53,7 @@ static int write_ppm(const char *path, const Canvas *c, int bg_r, int bg_g, int 
 int main(int argc, char **argv)
 {
     if (argc < 4) {
-        fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir]\n"
+        fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx]\n"
                         "      %s <assets_root> map <mapId> <out.ppm> (suelo compuesto, createFullMap @0x49aa4)\n", argv[0], argv[0]);
         return 2;
     }
@@ -81,10 +81,15 @@ int main(int argc, char **argv)
     int n_frames = (state == STATE_DEATH) ? 4 : 8;
     if (argc > 4) n_frames = atoi(argv[4]);
     if (argc > 5) dir = atoi(argv[5]);
+    int char_idx = 0;
+    if (argc > 6) char_idx = atoi(argv[6]);
     if (state < 0) { fprintf(stderr, "estado invalido: %s\n", argv[2]); return 2; }
 
+    /* setUnitImageNumber @0x69290: arquetipo = charImageDefine[charIdx] (u16 LE,
+     * entrada de 22 B: [arquetipo, 10 paletas]); partes = setPartyDefine[arquetipo]. */
+    int arch = charImageDefine_bytes[char_idx * 22] | (charImageDefine_bytes[char_idx * 22 + 1] << 8);
     int parts[NUM_SLOTS];
-    parts_from_set_party(0, parts);   /* charIdx 0 (Allen) -> arquetipo 0 */
+    parts_from_set_party(arch, parts);
     Paperdoll *pd = paperdoll_load(root, parts, 0);
     if (!pd) { fprintf(stderr, "carga del paperdoll falla\n"); return 1; }
 
@@ -109,7 +114,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "no se pudo escribir %s\n", out);
         return 1;
     }
-    printf("OK %d frames (%s dir %d) -> %s\n", n_frames, argv[2], dir, out);
+    printf("OK %d frames (%s dir %d, charIdx %d arquetipo %d) -> %s\n", n_frames, argv[2], dir, char_idx, arch, out);
     paperdoll_free(pd);
     canvas_free(sheet);
     return 0;

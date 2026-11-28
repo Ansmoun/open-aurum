@@ -25,9 +25,11 @@ Golden test: `idle` y `death` con **maxdiff=0** (0 píxeles distintos).
 ## Uso del binario
 
 ```bash
-port/build/paperdoll <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir]
+port/build/paperdoll <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx]
 port/build/paperdoll <assets_root> map <mapId> <out.ppm>
 # assets_root = extracted/assets/res
+# charIdx: 0=Allen, 1=Simurg, 2=Enoshu (setUnitImageNumber @0x69290:
+# arquetipo = charImageDefine[charIdx], partes = setPartyDefine[arquetipo])
 ```
 
 ## Contrato del mapa (resumen; completo en docs/contract_map.md)

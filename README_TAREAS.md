@@ -32,8 +32,10 @@ direcciones), después el C limpio. Orden propuesto:
       tamaño (w,h)), `checkAndCreate<Slot>`, rutas por slot con excepciones
       lefthand<14→righthand y etclayer<14→boots (Sesiones 2-3).
 - [x] **paperdoll** — modelo base completo VERIFICADO y porteado a C99
-      pixel-perfect (`port/`, golden 14/14): idle/walk/attack × 4 dirs +
-      muerte; zorder, realCount, esqueleto 19 B, dropeo de espada/escudo al
+      pixel-perfect (`port/`, golden 19/19): idle/walk/attack × 4 dirs +
+      muerte (Allen) + idle de Simurg y Enoshu (charIdx 1/2 via
+      `charImageDefine`/`setPartyDefine`, `setUnitImageNumber` @0x69290);
+      zorder, realCount, esqueleto 19 B, dropeo de espada/escudo al
       morir (el juego los suelta, confirmado por el usuario). Queda:
       variantes 0-4 por héroe, flip, `drawScalingUnit`, modos de `drawUnitImg`.
 - [x] **map** — contrato completo verificado en `docs/contract_map.md`

@@ -94,10 +94,27 @@ REALCOUNT_ADDR = {
     'helmet':    (0x7cc67, 14),
 }
 ZORDER_TABLE_ADDR = (0x7cfac, 96)
+# setUnitImageNumber @0x69290: charImageDefine[charIdx] (22 B: [arquetipo u16,
+# 10 paletas u16]) -> arquetipo; IDs de parte desde setPartyDefine[arquetipo]
+# (20 B = 10 x u16 LE, orden helmet..etclayer). setPartyDefine @0x7b8f8,
+# charImageDefine @0x7a00c (ambos en .rodata del ELF).
+CHAR_IMAGE_DEFINE_ADDR = (0x7a00c, 6380)
+SET_PARTY_DEFINE_ADDR = (0x7b8f8, 2980)
+HERO_NAMES = {0: 'allen', 1: 'simurg', 2: 'enoshu'}
 
 
 def s8(v):
     return v - 256 if v > 127 else v
+
+
+def party_parts(char_idx):
+    """setUnitImageNumber @0x69290: IDs de las 10 partes del personaje."""
+    cid = elf_bytes(*CHAR_IMAGE_DEFINE_ADDR)
+    arch = cid[char_idx * 22] | (cid[char_idx * 22 + 1] << 8)
+    b = elf_bytes(*SET_PARTY_DEFINE_ADDR)
+    ent = b[arch * 20:(arch + 1) * 20]
+    parts = [ent[i] | (ent[i + 1] << 8) for i in range(0, 20, 2)]
+    return arch, dict(zip(SLOT_ORDER, parts))
 
 
 def elf_bytes(vaddr, n):
@@ -204,6 +221,7 @@ def main():
     outdir = os.path.normpath(outdir)
     n_frames = int(sys.argv[3]) if len(sys.argv) > 3 else (8 if mode in ('idle', 'walk') else 4)
     dirn = int(sys.argv[4]) if len(sys.argv) > 4 else 0
+    char_idx = int(sys.argv[5]) if len(sys.argv) > 5 else 0
 
     state = {'idle': 0, 'walk': 1, 'attack': 2, 'death': 4}[mode]
     base_block = STATE_BLOCK[state]
@@ -212,20 +230,26 @@ def main():
     anim = parse_animdata()
     records = setname[0]
     block = anim[0][base_block + dirn]
+    arch, parts = party_parts(char_idx)
+    hero = HERO_NAMES.get(char_idx, 'char%d' % char_idx)
     ztab = list(elf_bytes(*ZORDER_TABLE_ADDR))
     realcount = {s: list(elf_bytes(*REALCOUNT_ADDR[s])) for s in SLOT_ORDER}
 
     defines = {}
     atlases = {}
     for slot in SLOT_ORDER:
-        sid = ALLEN[slot]
+        sid = parts[slot]
+        if sid >= 65535 or sid < 0:
+            defines[slot] = None
+            atlases[slot] = None
+            continue
         src = asset_image_slot(slot, sid)
         defines[slot] = parse_define(slot)[sid]
         atlases[slot] = parse_atlas(src, sid)
 
     lines = []
     log = lines.append
-    log('== verify_paperdoll: Allen (charIdx 0, arquetipo 0), modo %s (bloque %d, dir %d) ==' % (mode, base_block + dirn, dirn))
+    log('== verify_paperdoll: %s (charIdx %d, arquetipo %d), modo %s (bloque %d, dir %d) ==' % (hero, char_idx, arch, mode, base_block + dirn, dirn))
     log('block (%d frames) = %s' % (len(block), block))
     log('')
 
@@ -246,7 +270,7 @@ def main():
         log('  zorder config %d -> stages %s' % (config, stages))
 
         bframe = poses['body']
-        brc = realcount['body'][ALLEN['body']]
+        brc = realcount['body'][parts['body']]
         if bframe < 0 or bframe >= brc:
             log('  BODY oculto (frame %d >= realCount %d) -> unidad entera sin dibujar' % (bframe, brc))
             continue
@@ -258,7 +282,10 @@ def main():
         def draw(slot):
             nonlocal drawn
             f = poses[slot]
-            img_id = ALLEN[slot]
+            img_id = parts[slot]
+            if img_id >= 65535 or img_id < 0:
+                log('  %-9s f=%2d  OCULTO (sin imagen: setPartyDefine = -1)' % (slot, f))
+                return
             src = asset_image_slot(slot, img_id)
             rc = realcount[slot][img_id] if img_id < len(realcount[slot]) else 0
             if f < 0 or f >= rc:
@@ -307,8 +334,8 @@ def main():
         log('')
 
     os.makedirs(outdir, exist_ok=True)
-    png = os.path.join(outdir, '%s_allen_dir%d.png' % (mode, dirn))
-    txt = os.path.join(outdir, '%s_allen_dir%d.txt' % (mode, dirn))
+    png = os.path.join(outdir, '%s_%s_dir%d.png' % (mode, hero, dirn))
+    txt = os.path.join(outdir, '%s_%s_dir%d.txt' % (mode, hero, dirn))
     sheet.save(png)
     open(txt, 'w').write('\n'.join(lines) + '\n')
     print('\n'.join(lines))

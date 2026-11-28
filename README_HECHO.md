@@ -5,6 +5,29 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 
 ---
 
+## 2026-11-29 — Sesion 5 (noche): paperdoll generalizado a los 3 heroes
+
+- **`tools/verify_paperdoll.py` acepta charIdx** (argv[5], default 0):
+  lee `charImageDefine[charIdx]` (ELF 0x7a00c, entrada 22 B, u16 LE =
+  arquetipo) y `setPartyDefine[arquetipo]` (ELF 0x7b8f8, 20 B = 10 u16 LE,
+  un ID de imagen por slot), replica `setUnitImageNumber` @0x69290.
+- **Héroes 1/2 verificados** (evidencia `docs/evidencia/idle_{simurg,enoshu}_dir0.png/.txt`):
+  - Simurg (arquetipo 1): 9 sprites; escudo OCULTO porque
+    `setPartyDefine[1]` tiene shield = -1 (sin imagen) — fiel al binario.
+  - Enoshu (arquetipo 2): 8 sprites; espada OCULTA porque el frame del
+    record (10) >= realCount de su imagen (sword 33, 6 sprites) — la regla
+    de visibilidad del motor, y escudo OCULTO (-1).
+  - Descripción visual (analyzer): Simurg = guerrero azul/rosa/blanco
+    coherente con espada grande; Enoshu = guerrero naranja/marrón con
+    yelmo grande, coherente. Sin sprites desconectados.
+- **Port C generalizado**: `port/src/main.c` acepta `[charIdx]` (argv[6]):
+  arquetipo desde `charImageDefine_bytes` y partes desde
+  `setPartyDefine_bytes` (ya en `tables.h`). Compila y renderiza los 3.
+- **Golden ampliado a 19/19 VERDES** (14 paperdoll Allen + idle Simurg +
+  idle Enoshu + 3 mapas), maxdiff=0.
+
+---
+
 ## 2026-11-29 — Sesion 4 (noche): subsistema MAPA resuelto (contrato + render)
 
 Objetivo del plan: contrato y render del mapa (Fase 2->3). Todo verificado

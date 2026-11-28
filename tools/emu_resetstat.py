@@ -20,6 +20,9 @@ El estado (JSON) permite sobreescribir:
                stride 0x6a); índice = miembro
   globals    : dict {"0x110864": valor, ...} writes crudos (u32)
   raw        : dict {"addr_hex": "hexbytes"} writes crudos de bytes
+
+Golden: dumpea BSS completa 0x110000-0x120000, P (0x1000), roster (0x400),
+unidad y el byte currentWeaponType (0x7d040) para diff byte a byte.
 """
 import json
 import struct
@@ -54,24 +57,20 @@ STACK_ADDR = 0x30000000
 STACK_TOP = 0x3000F000
 MAGIC_RET = 0x2000F000
 
-# region de globals que se dumpea completa (u16/int stats + arrays)
-DUMP_GLOBALS = [
-    (0x11C31D, 0x20),   # array acumulador
-    (0x11C37F, 0x30),   # crystal flags / skill bytes
-    (0x11C608, 0x20),
-    (0x11C560, 0x50),   # ints/halfwords de stats 0x11c56c-0x11c5a1
-    (0x11E872, MEMBER_STRIDE * MEMBER_COUNT),
-]
+# region completa que se dumpea para golden-diff byte a byte
+BSS_DUMP_ADDR = 0x110000
+BSS_DUMP_SIZE = 0x10000
+CWT_ADDR = 0x7D040  # currentWeaponType (byte, en data del .so)
 
 DEFAULT_STATE = {
     # heroe: cid 3, clase etc. se dejan a la fase A/tail
-    "unit": {"0x000": 3, "0x002": 3, "0x003": 0, "0x012": 0,
+    "unit": {"0x000": 0, "0x002": 0, "0x012": 0,
              "0x090": 20, "0x0a6": 2},
     "party_p": {"0x020": 55, "0x090": 20},
     "roster": {"0x002": 1, "0x006": 2},
     "members": [
-        {"0x000": 3, "0x002": 1, "0x004": 2, "0x006": 700, "0x008": 701,
-         "0x010": 30, "0x014": 5, "0x016": 3, "0x018": 4, "0x019": 1,
+        {"0x000": 3, "0x002": 1, "0x004": 2, "0x010": 30,
+         "0x014": 5, "0x016": 3, "0x018": 4, "0x019": 1,
          "0x01a": 7, "0x01b": 2, "0x01c": 10, "0x01d": 0, "0x01e": 1,
          "0x01f": 0, "0x020": 2, "0x021": 0, "0x022": 9, "0x023": 0,
          "0x024": 17, "0x025": 0, "0x026": 22, "0x027": 0, "0x028": 11,
@@ -84,8 +83,8 @@ DEFAULT_STATE = {
          "0x029": 0, "0x02a": 0, "0x02b": 0},
     ],
     "globals": {"0x110864": ROSTER_ADDR, "0x11181c": P_ADDR,
-                "0x11c5a1": 3},
-    "raw": {},
+                "0x11c5a1": 0},
+    "raw": {"0x11e878": "bc02bd02"},  # halfword ids 700/701 en member 0
 }
 
 
@@ -172,10 +171,10 @@ def run(state):
 
     unit = bytes(uc.mem_read(UNIT_ADDR, UNIT_SIZE))
     dump = {"unit": unit.hex()}
-    for addr, size in DUMP_GLOBALS:
-        dump["g_%06x" % addr] = bytes(uc.mem_read(addr, size)).hex()
-    dump["p"] = bytes(uc.mem_read(P_ADDR, 0x100)).hex()
-    dump["roster"] = bytes(uc.mem_read(ROSTER_ADDR, 0x100)).hex()
+    dump["bss"] = bytes(uc.mem_read(BSS_DUMP_ADDR, BSS_DUMP_SIZE)).hex()
+    dump["p"] = bytes(uc.mem_read(P_ADDR, 0x1000)).hex()
+    dump["roster"] = bytes(uc.mem_read(ROSTER_ADDR, 0x400)).hex()
+    dump["cwt"] = "%02x" % bytes(uc.mem_read(CWT_ADDR, 1))[0]
     dump["errors"] = errors
     return dump
 

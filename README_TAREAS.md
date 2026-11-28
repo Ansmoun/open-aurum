@@ -28,17 +28,22 @@ log de lo completado.
 Para cada módulo, primero el "contrato" (structs, offsets, formatos citando
 direcciones), después el C limpio. Orden propuesto:
 
-- [ ] **image/atlas** — `createNewUnitImage` @0x534e4, `checkAndCreate<Slot>`
-      (@0x53978 body, resto en dynsym), `createChangePaletteImage` (tinte b1).
-- [ ] **paperdoll** — `drawUnit` @0x6c83c, `drawNormalSizeUnit` @0x54d50,
-      `drawScalingUnit`, `drawUnitImg` @0x70730 (modos 0-10),
-      `getSetNameDefineIdx` @0x6c258, carga de `setNameDefine`/`animDataDefine`.
-      **Modelo base VERIFICADO con render (ver README_HECHO.md Sesión 2):**
-      formatos con byte COUNT, esqueleto body 19 B, zorder 24 configs,
-      realCount, muerte (bloque 12). Queda: walk/attack renderizados,
-      variantes 0-4 por héroe, bloques 16-19, flip.
-- [ ] **map** — parseo `mapData_N.dat` (column-major), tiles `resultimage`,
-      Z-order por Y (cerrado empíricamente en `docs/hallazgos.md` §12).
+- [x] **image/atlas** — `createNewUnitImage` @0x534e4 (grid 5 columnas, par =
+      tamaño (w,h)), `checkAndCreate<Slot>`, rutas por slot con excepciones
+      lefthand<14→righthand y etclayer<14→boots (Sesiones 2-3).
+- [x] **paperdoll** — modelo base completo VERIFICADO y porteado a C99
+      pixel-perfect (`port/`, golden 14/14): idle/walk/attack × 4 dirs +
+      muerte; zorder, realCount, esqueleto 19 B, dropeo de espada/escudo al
+      morir (el juego los suelta, confirmado por el usuario). Queda:
+      variantes 0-4 por héroe, flip, `drawScalingUnit`, modos de `drawUnitImg`.
+- [x] **map** — contrato completo verificado en `docs/contract_map.md`
+      (Sesión 4): parseo exacto de `mapData_N.dat` (orden de capas y skips
+      confirmado byte a byte), tiles 18x18 top-down (NO isométrico),
+      composición del suelo en `createFullMap` @0x49aa4 (capa1 + overlay
+      capa2 desde atlases `resultimage_%d`, 10 columnas), colisión via
+      flags (loadTile + footprints de capa3), capa3 = lógica
+      (objetos/portales/spawns). Queda: `loadEvent`, `drawMapObject`,
+      origen de `tileInfo`, port C.
 - [ ] **dialogs** — formatos confirmados (`docs/Aurum.md` §7): port directo +
       extraer strings EUC-KR / Shift-JIS / EN.
 - [ ] **game logic** — combate, habilidades (`getHeroSkillMotionAnimNumber`,
@@ -51,13 +56,14 @@ direcciones), después el C limpio. Orden propuesto:
 
 ## Fase 3 — Harness offline en PC
 
-- [ ] `port/` en C99 compilable en x86 (Makefile + CMake).
-- [ ] Loader de assets: `.dat` (atlas/define/setname/animdata), PNG (stb_image),
-      diálogos, mapData.
-- [ ] Raster por software: subimágenes, flip, alpha, tintes (equivalente a
-      `GRP_DrawSubImage/EX` y modos de `drawUnitImg`).
-- [ ] `main()` de demo: cargar Allen, recorrer estados × direcciones × frames,
-      volcar PNGs.
+- [x] `port/` en C99 compilable en x86 (Makefile; binario `build/paperdoll`).
+- [x] Loader de assets: `.dat` (atlas/define/setname/animdata), PNG (stb_image),
+      tablas del ELF (`port/src/tables.h`). Pendiente: mapData (port C),
+      diálogos.
+- [x] Raster por software: subimágenes con alpha idéntica a PIL
+      (`port/src/raster.c`). Pendiente: flip, tintes, modos de `drawUnitImg`.
+- [x] `main()` de demo: cargar Allen, recorrer estados × direcciones × frames,
+      volcar PPM (con celdas 80×80 y recorte idéntico al original).
 
 ## Fase 4 — Golden tests (la "prueba satisfactoria" automatizada)
 
@@ -86,6 +92,15 @@ direcciones), después el C limpio. Orden propuesto:
       hecho (Sesión 3); golden C pixel-perfect en idle/walk/attack × 4 dirs.
       Los records con zconfig=70 NO se usan en walk/attack de Allen.
       En walk dirs 1/3 etclayer queda oculto (f=70 = sentinela "sin frame").
+- [x] **etclayer id<14 carga bootsData/bootsImage** (Sesión 3,
+      `checkAndCreateEtclayer` @0x54874): era la capa trasera de
+      pierna/brazo que faltaba; paperdoll completo verificado con analyzer
+      (2 brazos, 2 piernas).
+- [x] **Contrato del subsistema mapa** — RESUELTO Sesión 4:
+      `docs/contract_map.md` (parseo exacto, createFullMap, colisión,
+      capa3, offsets del struct) + `tools/render_map.py` + evidencia PNG
+      de mapData_0/1/3 (suelos coherentes: pueblo, mazmorra, paso de
+      montaña).
 - [ ] **Variantes 0-4 de cada héroe** (bodyImage_0..14 = 3 héroes × 5):
       ¿qué variante se usa por paleta/daño/tipo de muerte?
       (`createChangePaletteImage`, `charImageDefine` 10 paletas u16).

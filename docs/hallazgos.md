@@ -626,15 +626,16 @@ RLE explícita.
 
 
 
-### 11.5 Proyección y renderizado (CONFIRMADO)
+### 11.5 Proyección y renderizado (REFUTADO — ver docs/contract_map.md)
 
-El juego usa proyección isométrica 2.5D. Los tiles son rombos con
-proporción 2:1 (típicamente 64x32 px) y el eje Z está dibujado con
-sprites de mayor altura que se posicionan con ordenamiento por
-`x + y` para resolver la profundidad (z-order).
+**CORRECCIÓN (sesión 4): NO hay proyección isométrica.** `createFullMap`
+@0x49aa4 y `drawMap` @0x33b3c trabajan en tiles cuadrados de **18x18 px
+top-down**: `resetMapBoard` @0x3366c calcula `pixelW = w*18`, `pixelH =
+h*18`, y `createFullMap` dibuja cada tile con `GL_DrawSubImageFull(x*18,
+y*18, 18, 18, ...)`. No hay rombos 64x32 ni fórmula `(x-y)/2`.
 
-El framebuffer nativo probablemente es 480x320 (ver sección 10.4 y los
-fondos `base_#.png`), escalado a la resolución de pantalla del dispositivo.
+Lo que sí es correcto de esta sección: el framebuffer nativo es
+480x320 (ver sección 10.4), escalado al dispositivo.
 
 ### 11.6 Sistema de paperdoll (CONFIRMADO por evidencia visual)
 
@@ -722,31 +723,35 @@ Los archivos de armadura y casco (`armorData`, `helmetData`) son muy
 grandes (>1600 bytes) porque contienen máscaras de colisión o matrices
 de puntos de anclaje para evitar que se superpongan mal.
 
-### 11.11 Proyección isométrica y Z-Order (CONFIRMADO)
+### 11.11 Proyección isométrica y Z-Order (REFUTADO — ver docs/contract_map.md)
 
-El motor utiliza proyección isométrica 2:1. La fórmula de conversión es:
-`ScreenX = (TileX - TileY) * (TileWidth / 2)`
-`ScreenY = (TileX + TileY) * (TileHeight / 2)`
+**CORRECCIÓN (sesión 4):** las fórmulas isométricas de esta sección son
+incorrectas. El suelo es top-down 18x18 (`createFullMap` @0x49aa4) y el
+z-order del dibujado es simplemente por FILAS (drawMap @0x33b3c recorre
+filas Y de arriba a abajo dibujando unidades y objetos: un actor se
+dibuja antes si su fila es menor). No hay ordenamiento por `x + y`.
 
-Para renderizar objetos y personajes con la profundidad correcta, se
-ordenan por `TileX + TileY`. Si dos objetos comparten la misma suma, se
-ordena por el eje `Y`. Esto garantiza que un personaje pase detrás de un
-árbol si el árbol está más abajo en la pantalla.
+### 11.12 Mapeo de Objetos y Eventos (Capas 2 y 3) — CORREGIDO (sesión 4)
 
-### 11.12 Mapeo de Objetos y Eventos (Capas 2 y 3)
+Correcciones respecto a lo escrito antes (ver docs/contract_map.md para
+el contrato completo con direcciones):
 
-Las capas 2 y 3 de `mapData_#.dat` no son visuales puras; son capas de lógica.
+- **Capa 2 (capa2):** es una capa VISUAL de overlay que createFullMap
+  @0x49aa4 dibuja ENCIMA del tile de capa1, usando el atlas
+  `resultimage_id2.png` (NO los nombres objImage). Valor 255 = sin
+  overlay (su tile (5,25) cae fuera del atlas y GL lo recorta).
+  Además `loadTile` @0x33358 marca flags=1 (bloqueo) si capa2 >= n(id2).
+- **Capa 3 (capa3, SHORTS LE):** no es de tejados/sombras. Es la capa de
+  lógica: 0xFFFF = vacío; <0x91 = objeto de tile via tileInfo (5 B por
+  tile: [+0] footprint, [+4] flag sólido); 0xB4 = objeto de lista;
+  0xB5 = portal; 0xB7 = spawn de coordenadas; >=0x91 = spawn de unidad
+  vía tabla de triples (addNewUnit + setUnitObjPosition).
+- El valor nulo de capa3 es 0xFFFF (SHORT), no 0xFF.
+- `V2` (id2) NO es invariablemente `VV + 1`: mapData_17 tiene VV=4
+  id2=0, mapData_24 VV=4 id2=12, mapData_2 VV=4 id2=5.
 
-- **Capa 2 (Objetos/Eventos):** Almacena el ID del objeto interactivo
-  (cofre, NPC, portal). Los IDs coinciden con los nombres de archivo de
-  `objImage_#.png`. Un valor `0xFF` significa "celda vacía".
-- **Capa 3 (Tejados/Sombras):** Almacena el ID del techo o la sombra que
-  debe ocultar al jugador cuando pasa por debajo. También usa `0xFF` como
-  valor nulo.
-
-El motor original lee estas capas, extrae las coordenadas `(x, y)` donde
-el valor no es `0xFF`, y dibuja el sprite `objImage_ID.png` correspondiente
-en la posición isométrica calculada.
+(Texto antiguo, sustituido: capa2 = objetos interactivos con nombres
+objImage; capa3 = tejados/sombras; nulo 0xFF; ids siempre VV+1.)
 
 ### 11.13 Formato exacto de *Data (Offsets de Paperdoll)
 
@@ -936,6 +941,24 @@ Si `tileSet_X.dat` contiene `(columnas, filas)`, entonces el tamaño del tile en
 `AltoTile = AltoImagen(resultimage_X.png) / filas`
 
 ## 12. SUBSISTEMA DE MAPAS (CERRADO EMPÍRICAMENTE)
+
+**CORRECCIÓN (sesión 4):** el contrato completo y verificado está en
+`docs/contract_map.md`. Correcciones a esta sección:
+
+- `V2` (id2) NO es invariablemente `VV + 1` (contraejemplos: mapData_17
+  VV=4 id2=0, mapData_24 VV=4 id2=12, mapData_5 VV=20 id2=21).
+- Capa1 (suelo) NO usa 0xFF como celda vacía: todos los valores son
+  índices de tile válidos en `resultimage_VV` (verificado: 0 tiles fuera
+  de atlas en mapData_0/1/2/3).
+- Capa2 = overlay visual desde `resultimage_id2` + umbral de bloqueo
+  (255 = sin overlay, no 0xFF vacío de objetos).
+- Capa3 = SHORTS LE de eventos/lógica (no tejados/sombras): 0xFFFF =
+  vacío; <0x91 = objeto via tileInfo; 0xB4/0xB5/0xB7 = listas
+  especiales; >=0x91 = spawn de unidades.
+- La composición del suelo ocurre en `createFullMap` @0x49aa4 (que esta
+  sección no conocía): dibuja capa1 y capa2 tile a tile sobre un buffer
+  1024x1024 y deja el resultado en el global de imagen de suelo
+  (Ghidra 0x8941c), que `drawMap` pinta 1:1 con la cámara.
 
 La estructura de los archivos `mapData_N.dat` y la lógica de renderizado han sido verificadas estáticamente (desensamblado de `loadMap`, `loadTile`, `drawMap`) y empíricamente (renderizado visual exitoso).
 

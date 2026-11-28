@@ -5,6 +5,69 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 
 ---
 
+## 2026-11-29 — Sesion 4 (noche): subsistema MAPA resuelto (contrato + render)
+
+Objetivo del plan: contrato y render del mapa (Fase 2->3). Todo verificado
+contra `extracted/pdc/*.c` (volcado Ghidra) y los bytes reales de los assets.
+Contrato completo: **`docs/contract_map.md`**.
+
+### Como quedo resuelto el mapa
+
+- **Parseo exacto de `mapData_N.dat`** (`loadMap` @0x35b6c, releido linea a
+  linea): `[id=4][w][h]` -> `resetMapBoard` -> skip 3 -> `VV` -> capa1
+  (w*h bytes) -> skip 3 -> `id2` -> capa2 (w*h) -> limpia flags -> skip 3 ->
+  capa3 (w*h SHORTS LE) -> skip 3 -> `loadEvent`. Verificado byte a byte:
+  mapData_1 consume 4113 de 4456 B (343 = eventos); igual en mapData_0
+  (10017/20230) y mapData_3 (1553/2946).
+- **Offsets del struct de mapa** resueltos desde los literal pools
+  (0x35e70/0x36158/0x334d8/0x3368c/0x33e0c/0x49bc4): capa1 +0xA36, capa2
+  +0x1E88, capa3 +0x32DA, flags +0xD, w/h +0x5155/56, pixelW/H +0x5158/5A,
+  camara +0x519E/51A0, grid de unidades +0x472C, lista objetos/portales
+  +0x5238/+0x523A (0xB4 y 0xB5 COMPARTEN lista, tipo 1/2).
+- **DESCUBIERTO `createFullMap` @0x49aa4** (el eslabon que faltaba): es el
+  compositor del suelo. Por cada celda dibuja el tile de capa1 desde
+  `resultimage_VV.png` y ENCIMA el de capa2 desde `resultimage_id2.png`
+  (tile v -> `(v%10*18, v/10*18)`, atlas de 10 columnas, tiles 18x18,
+  buffer 1024x1024). `drawMap` @0x33b3c pinta ese resultado 1:1 con la
+  camara y encima unidades/objetos por filas (z-order por Y).
+- **REFUTADA la proyeccion isometrica** de `docs/hallazgos.md`
+  11.5/11.11: tiles cuadrados 18x18 top-down (`resetMapBoard` @0x3366c:
+  `pixelW = w*18`). Documentado como correccion en el propio hallazgos.md.
+- **Colision resuelta**: `tileSet_%d.dat` = 2 B `[n][x]`; `loadTile`
+  @0x33358 marca flags=1 si `capa1 >= n(VV)` o `capa2 >= n(id2)`, y se
+  ejecuta DESPUES de loadMap (orden confirmado en la maquina de carga de
+  `updateGamePlaying` @0x65718, casos leidos del desensamblado porque
+  Ghidra no recupero la jumptable). `checkPositionMove` @0x3369c devuelve
+  1 (paso OK) solo si `flags == 0`; flags=2 = footprint de capa3.
+- **Capa3 = capa de logica** (no tejados): 0xFFFF vacio; <0x91 objeto
+  (tileInfo 5 B/tile: [+0] footprint, [+4] solido); 0xB4 objeto de lista;
+  0xB5 portal; 0xB7 spawn de coordenadas (arrays globales, max 20);
+  >=0x91 spawn de unidad via tabla de triples (addNewUnit +
+  setUnitObjPosition).
+
+### Anadido al repo
+
+- `docs/contract_map.md` — contrato completo con direcciones.
+- `tools/render_map.py` — referencia Python: parseo + compositor de suelo +
+  overlay de transitabilidad (uso: `python3 tools/render_map.py <mapId>
+  [outdir]`).
+- `docs/evidencia/map_{0,1,3}_floor.png`, `map_{0,1,3}_walk.png` y `.txt` —
+  evidencia visual + textual. Descripcion para revision humana (sin ver la
+  imagen): **map_0** (900x900): aspecto de pueblo/campo — hierba, caminos de
+  tierra, flores y muros que delimitan zonas; distribucion coherente, sin
+  ruido. **map_1** (576x576): mazmorra con paredes de roca, salas
+  rectangulares y corredores. **map_3** (432x288): paso de montana, camino
+  en diagonal entre paredes. Transitabilidad: 48% / 13% / 3% de celdas
+  libres respectivamente.
+- `docs/hallazgos.md`: 11.5, 11.11, 11.12 y 12 corregidos (refutada la
+  isometria; capa2 = overlay visual desde resultimage_id2; capa3 = logica).
+
+### Pendiente del subsistema mapa
+
+`loadEvent`, `drawMapObject` @0x56094 + `loadImageGameObject` @0x55d4c,
+origen de `tileInfo`, port C del loader/compositor, validacion Frida.
+---
+
 ## 2026-11-28 — Sesión 3 (noche): Fase 1 completa + port C pixel-perfect
 
 ### Fase 1: volcado masivo de pseudocódigo

@@ -1471,7 +1471,7 @@ Cerrado el ultimo pendiente del render de mapa:
 ## 19. SESION NOCTURNA 3c — CADENA DE CREACION DE IMAGEN POR SLOT (checkAndCreate* + createChangePaletteImage + createNewUnitImage)
 
 ### 19.1 Convencion de nombres de recursos: los 10 slots resueltos con strings exactos
-Cada checkAndCreate<Slot> @Ghidra (Helmet 0x53718c-base..., ver abajo) construye
+Cada checkAndCreate<Slot> construye
 DOS nombres con sprintf(id) y carga TRES recursos:
 
     res/specialSave/<slot>DefineData.dat      (define: registro por traje -> id de archivo + strings)
@@ -1483,16 +1483,16 @@ literal-pool + offset de instruccion, verificadas byte a byte en .rodata
 0x868E0-0x86E00; las direcciones de la sesion previa 0x863CE eran un error
 aritmetico: 0x32f00+0x53ace = 0x869CE, no 0x863CE):
 
-    Helmet     @0x537150  define 0x868E3  fmt 0x86908  png 0x86929
-    Head       @0x537450  define 0x8694C  fmt 0x8696F  png 0x8698C
-    Body       @0x539778  define 0x869AB  fmt 0x869CE  png 0x869EB
-    Sword      @0x53bd80  define 0x86A0A  fmt 0x86A2E  png 0x86A4D
-    Shield     @0x53d994  define 0x86A6E  fmt 0x86A93  png 0x86AB4
-    Armor      @0x53ff90  define 0x86AD7  fmt 0x86AFB  png 0x86B1A
-    Righthand  @0x542000  define 0x86B3B  fmt 0x86B63  png 0x86B8A
-    Lefthand   @0x5443b0  define 0x86BB3  fmt 0x86BDA  png 0x86BFF
-    Boots      @0x546510  define 0x86C26  fmt 0x86C4A  png 0x86C69
-    Etclayer   @0x548740  define 0x86C8A  fmt 0x86CB1  png 0x86CD6
+    Helmet     @0x5357c  define 0x868E3  fmt 0x86908  png 0x86929
+    Head       @0x53778  define 0x8694C  fmt 0x8696F  png 0x8698C
+    Body       @0x53978  define 0x869AB  fmt 0x869CE  png 0x869EB
+    Sword      @0x53b78  define 0x86A0A  fmt 0x86A2E  png 0x86A4D
+    Shield     @0x53d94  define 0x86A6E  fmt 0x86A93  png 0x86AB4
+    Armor      @0x53fdc  define 0x86AD7  fmt 0x86AFB  png 0x86B1A
+    Righthand  @0x541f4  define 0x86B3B  fmt 0x86B63  png 0x86B8A
+    Lefthand   @0x54410  define 0x86BB3  fmt 0x86BDA  png 0x86BFF
+    Boots      @0x54658  define 0x86C26  fmt 0x86C4A  png 0x86C69
+    Etclayer   @0x54874  define 0x86C8A  fmt 0x86CB1  png 0x86CD6
 
 ### 19.2 REGLA DE ALIAS entre slots hermanos (umbrales literales en el binario)
 Tres slots NO siempre usan sus propios recursos; el sprintf se elige por rama:

@@ -63,10 +63,13 @@ static int slot_sprite_idx(int slot, const uint8_t *rec, int bpf)
     return rec[2];
 }
 
-/* Convencion de IMAGENES: lefthand id<14 -> righthandImage;
- * etclayer id<14 -> bootsImage (checkAndCreateEtclayer @0x54874). */
+/* Convencion de IMAGENES (umbral literal en cada checkAndCreate*):
+ * shield   id<0x21 -> swordImage     (checkAndCreateShield   @0x53d94; shieldImage solo 33..46)
+ * lefthand id<0x0e -> righthandImage (checkAndCreateLefthand @0x544b8)
+ * etclayer id<0x0e -> bootsImage     (checkAndCreateEtclayer @0x54874) */
 static const char *image_slot_name(int slot, int img_id)
 {
+    if (slot == SLOT_SHIELD && img_id < 33) return "sword";
     if (slot == SLOT_LEFTHAND && img_id < 14) return "righthand";
     if (slot == SLOT_ETCLAYER && img_id < 14) return "boots";
     return SLOT_NAMES[slot];

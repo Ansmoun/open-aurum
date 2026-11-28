@@ -1,0 +1,1042 @@
+# Hallazgos técnicos — AurumBladeEX
+
+Documento vivo. Registra estructura, formatos y comportamiento observado del
+APK original. Toda afirmación sin marcar como CONFIRMADO debe tratarse como
+hipótesis pendiente de validación.
+
+---
+
+## 1. Metadatos del APK
+
+| Campo | Valor |
+|---|---|
+| Paquete | `com.oddyarts.AurumBladeEXNative` |
+| Versión | `1.0.2` |
+| Build | `20261023-192215` |
+| SHA-256 | `0690fd785099a1b0ba78f2451f298080301b8ed40b938a0c73cc0b4c0d336e63` |
+| Motor | Nativo (NDK), binario propietario |
+| Capa Java | Android shell (Activity, GLSurfaceView, support-v4) |
+
+El bytecode Dalvik (`classes.dex`, 409 KB) no contiene paquetes `com.oddyarts`
+en los primeros 40 símbolos inspeccionados. La lógica de juego reside en la
+biblioteca nativa.
+
+---
+
+## 2. Biblioteca nativa
+
+Ruta: `extracted/lib/armeabi/libGameNDKLIB.so`
+
+| Propiedad | Valor |
+|---|---|
+| Formato | ELF 32-bit LSB, ARM, EABI5 |
+| Estado | stripped (tabla `.symtab` ausente) |
+| Símbolos dinámicos | 2422 exportados, nombres legibles |
+| Tamaño | 1.1 MB |
+| ABI soportadas | solo `armeabi` (ARMv5/ARMv7 32-bit) |
+
+**Implicación:** el APK no instala en dispositivos ARM64 con ABI de 32 bits
+deshabilitada. El Redmi Note 11 conserva soporte `armeabi-v7a`, por lo que
+ejecuta el original. Cualquier port debe compilarse en `arm64-v8a` como mínimo.
+
+**Implicación secundaria:** los 2422 símbolos dinámicos con nombres semánticos
+(`BGM_LoadResource`, `JNI_CreateImage`, `BLADE_DATA`, `CASHSHOP_ITEM_DATA`,
+`BOSS_PATTERN_MARDUK`, `EQUIP_ITEM_DROPRATE_FOR_BLADE_DUNGEON`, …) constituyen
+un mapa del motor sin necesidad de análisis estático profundo. La tabla
+`.dynsym` no fue eliminada por el proceso de strip.
+
+---
+
+## 3. Subsistemas del motor (inferidos de símbolos)
+
+### 3.1 Audio
+- `BGM_LoadResource`, `BGM_PlayMusic`, `BGM_StopMusic`, `BGM_PauseMusic`,
+  `BGM_ResumeMusic`, `BGM_SetVolume`, `BGM_GetVolume`, `BGM_SetSoundSpeed`
+- `AV_Init`, `AV_Destroy`
+- `JNI_PlayEffectSound`, `JNI_IsPlayingBGMSound`, `JNI_LoadBGMResource`
+- Formato único: MP3 (32 archivos en `res/sound/`). Sin OGG/WAV.
+
+### 3.2 Sistema de archivos
+- `FILE_LoadNSData`, `FILE_SaveNSData`, `FILE_GetResourceData`,
+  `FILE_GetNSDataSize`, `FILE_FileExist`, `FILE_RemoveData`
+- El prefijo `NS` (probablemente *Native Save* o *Native Storage*) sugiere
+  una capa sobre `AAssetManager` (recursos empaquetados) y almacenamiento
+  persistente (`SharedPreferences` o `SQLite` vía JNI).
+- `CANT_SAVE_MAP_DATA` en símbolos indica soporte de guardado por mapa.
+
+**Hallazgo adicional (§E del reporte format-verify3).** El análisis ligero de
+símbolos y cadenas del `.so` revela un subsistema `NET_` (19 símbolos) y
+cadenas asociadas al guardado remoto:
+
+- `setSendSaveData`, `setNothingServerSaveData`, `getNothingServerSaveData`
+- `uploadSaveDataTouch`, `downloadSaveDataTouch`
+- `uploadSaveDataKey`, `downloadSaveDataKey`
+- `successSaveFileUpload`, `successSaveFileDownload`
+- `makeRecoverySaveData`, `m_bCheckServerSaveData`
+
+**Implicación:** el juego original soporta guardado en la nube mediante un
+servidor remoto (probablemente ya fuera de servicio). El remake debe
+implementar guardado local robusto y, opcionalmente, un backend propio si se
+desea preservar la característica multiplataforma.
+
+### 3.3 Gráficos
+- `GL_GraphicInit`, `GL_FontInit`, `GRP_Init`
+- `BUFWIDTH`, `BUFHEIGHT` como constantes de resolución del framebuffer
+- `GAMEAREA_HEIGHT`, `CX`, `CY` como referencias de layout
+- Composición 2D por capas: cuerpo + cabeza + casco + armadura + arma principal
+  + arma secundaria + escudo + botas + capa (`etclayer`) + efectos.
+
+### 3.4 Puente JNI (interfaz Java ↔ nativo)
+- `JNI_CreateImage`, `JNI_CreateSubImage`, `JNI_CreateSubImageByImage`,
+  `JNI_CreateBitmapImage`, `JNI_CreateDataImage`
+- `JNI_CreateANSITextImage`, `JNI_CreateANSIMultiTextImage`
+- `JNI_CreateUTFTextImage`, `JNI_CreateUTFMultiTextImage`
+- `JNI_GetANSITextWidth`, `JNI_GetANSIMultiTextHeight`,
+  `JNI_GetUTFTextWidth`, `JNI_GetUTFMultiTextHeight`
+- `JNI_GetPhoneModel`, `JNI_GetPhoneNumber`, `JNI_GetDataSize`,
+  `JNI_GetResourceData`, `JNI_GetResourceSize`, `JNI_LoadData`
+
+**Inferencia:** dos rutas de texto — ANSI (codificación legacy: Shift-JIS o
+EUC-KR) y UTF (UTF-8/UTF-16). El motor soporta ambas en tiempo de ejecución.
+La ruta ANSI se usa para japonés/coreano; la ruta UTF está disponible para
+idiomas adicionales. La traducción a español puede enrutarse por UTF sin
+alterar el código nativo, únicamente el recurso.
+
+### 3.5 Datos de juego (tablas en `.so`)
+
+Los siguientes símbolos exportados exponen tablas de configuración que
+sobreviven al strip. Son la documentación de facto de las mecánicas:
+
+- Progresión: `CLASS_BASE_STAT_DATA`, `CLASS_LEVEL_UP_STAT_DATA`,
+  `CLASS_BASE_ITEM_DATA`, `CHAR_DATA`, `CHAR_NAME`
+- Blade (mascotas/invocaciones): `BLADE_DATA`, `BLADE_NAME`, `BLADE_EXP_NAME`,
+  `BLADE_SKILL_NAME`, `BLADE_SKILL_EXP`, `BLADE_SUMMON_DATA`,
+  `BLADE_DUNGEON_DATA`
+- Combate: `BASIC_COMBO_DATA`, `COMBO_ATTACK_DATA`, `COMBO_MOVE_DATA`,
+  `COMBO_COUNT_DATA`, `COMBO_EFFECT_*`, `DUAL_WEAPON_PENALTY_DATA`,
+  `DISTANCE_ENEMY_UNIT_SEARCH_DISTANCE`
+- Jefes: `BOSS_PATTERN_CHAOSGOLEM`, `BOSS_PATTERN_FAKE_MARDUK`,
+  `BOSS_PATTERN_GOBLINLORD`, `BOSS_PATTERN_MARDUK`, `BOSS_PATTERN_SIREN`,
+  `BOSS_PATTERN_WOODENDESTRUCTOR`
+- Alquimia: `ALCHEMY_RESEARCH_TITLE`, `ALCHEMY_RESEARCH_EXPLANATION`
+- Cristales: `CRYSTAL_DUNGEON_DATA`, `CRYSTAL_OPTION_DATA`,
+  `CRYSTAL_RECIPE_DATA`
+- Habilidades: `ACTIVE_SKILL_DETAIL_DATA`, `ACTIVE_SKILL_TREE_DATA`,
+  `ACTION_ATTACK_commonAct`
+- Equipamiento: `EQUIP_RECIPE_DATA`, `EQUIP_RECIPE_NAME`,
+  `EQUIP_NAME_100_BLADE`, `EQUIP_NAME_100_NORMAL`, `EQUIP_NAME_100_POWER`,
+  `EQUIP_NAME_100_SUB`
+- Drops por tipo de mazmorra: `EQUIP_ITEM_DROPRATE_FOR_BLADE_DUNGEON`,
+  `EQUIP_ITEM_DROPRATE_FOR_EXP_DUNGEON`, `EQUIP_ITEM_DROPRATE_FOR_NORMAL`,
+  `EQUIP_ITEM_DROPRATE_FOR_POWER_DUNGEON`,
+  `EQUIP_ITEM_DROPRATE_FOR_SUB_DUNGEON`
+- Opciones: `ARMOR_TYPE_OPTION_DATA`
+
+### 3.6 Micropagos (objetivo: eliminar)
+
+Símbolos que confirman la existencia de una tienda de pago en el binario
+original:
+
+- `CASHSHOP_ITEM_DATA`
+- `ENGLISH_GEM_PREICE` (typo original de *price*)
+- `ENGLISH_GEM_PRODUCTID`
+- `ENGLISH_GEM_SHOP_DATA`
+
+**Nota:** el prefijo `ENGLISH_GEM_*` sugiere que los datos de la tienda
+están embebidos en el binario con localización inglesa, no solo en assets.
+La eliminación de micropagos puede hacerse desde el nuevo motor sin tocar
+el `.so` original; basta con no portar estos símbolos ni sus flujos.
+
+---
+
+## 4. Inventario de assets (`extracted/assets/res/`)
+
+### 4.1 Conteo por tipo
+
+| Recurso | Cantidad | Formato |
+|---|---|---|
+| Diálogo `diaData_#.dat` | 419 | binario, ver §6 |
+| Diálogo `JDIADATA#.dat` | 419 | binario, japonés |
+| Diálogo `EDIADATA#.dat` | 419 | binario, inglés |
+| Mapas `mapData_#.dat` | 278 | binario, ver §6 |
+| Efectos `effect_#.png` | 398 | PNG |
+| Objetos de mapa `objImage_#.png` | 119 | PNG |
+| Cuerpos: `bodyImage_#.png` + `bodyData_#.dat` | 115 + 115 | PNG + binario |
+| Fondos `playing_#.png` | 74 | PNG |
+| Armas: `swordImage_#.png` + `swordData_#.dat` | 61 + 61 | PNG + binario |
+| Cabezas: `headImage/headData` | 55 + 55 | PNG + binario |
+| Armaduras: `armorImage/armorData` | 55 + 55 | PNG + binario |
+| Base UI `base_#.png` | 51 | PNG |
+| Escudos `shieldData_#.dat` | 47 | binario |
+| Partículas `particle_#.png` | 37 | PNG |
+| BGM `#.mp3` | 32 | MP3 |
+| Arma secundaria: `righthandImage/righthandData` | 25 + 25 | PNG + binario |
+| Tilesets `tileSet_#.dat` | 22 | binario |
+| Resultados `resultimage_#.png` | 22 | PNG |
+| Arma secundaria: `lefthandData` | 20 | binario |
+| Botas: `bootsImage/bootsData` | 18 + 18 | PNG + binario |
+| Efectos UI `effects_#.png` | 17 | PNG |
+| Capas `etclayerData_#.dat` | 16 | binario |
+| Escenas `cutsceneData_#.dat` | 16 | binario |
+| Escudos `shieldImage_#.png` | 14 | PNG |
+| Cascos: `helmetImage/helmetData` | 14 + 14 | PNG + binario |
+| Emotes `emot_#.png` | 9 | PNG |
+| Retratos de diálogo `dialogHead_#.png` | 8 | PNG (244×260, RGBA) |
+| UI `open_#.png` | 7 | PNG |
+| Iconos de ítem `itemicon_#.png` | 7 | PNG |
+| Mano izquierda `lefthandImage_#.png` | 6 | PNG |
+| Sombras `shadow_#.png` | 4 | PNG |
+| Logos `logo#_#.png` | 4 | PNG |
+| Iconos de habilidad `skillicon_#.png` | 3 | PNG |
+| Fondos localizados `playing_#K.png` / `playing_#J.png` | 2 + 2 | PNG |
+| Variantes `logo#.png` | 2 | PNG |
+| Capas `etclayerImage_#.png` | 2 | PNG |
+| Finales `end#.png` | 2 | PNG |
+| Singleton `violence.png`, `alpha.png`, `shadow_sitem.png`, `shadow_normal.png` | 4 | PNG |
+| Definiciones `*DefineData.dat` | 8 | binario, ver §6 |
+| `setNameDefine.dat`, `animDataDefine.dat`, `font.dat` | 3 | binario/PNG |
+
+Total PNG: 1137. Total DAT: 2012. Total MP3: 32.
+
+### 4.2 Estructura de directorios
+
+~~~
+assets/res/
+├── armorData/          armorImage/
+├── bodyData/           bodyImage/
+├── bootsData/          bootsImage/
+├── cutsceneData/
+├── diaData/
+├── dialogHead/
+├── etclayerData/       etclayerImage/
+├── headData/           headImage/
+├── helmetData/         helmetImage/
+├── img/
+│   ├── base/  effect/  effects/  emot/  itemicon/  open/
+│   ├── particle/  playing/  shadow/  skillicon/  tmp/
+├── lefthandData/       lefthandImage/
+├── mapData/
+├── objImage/
+├── resultimage/
+├── righthandData/      righthandImage/
+├── shieldData/         shieldImage/
+├── sound/
+├── specialSave/
+├── swordData/          swordImage/
+└── tileSet/
+~~~
+
+`specialSave/` agrupa los archivos de definición del motor, no assets de
+partida guardada. Es un directorio de esquemas de configuración.
+
+---
+
+## 5. Sistema de diálogo e idiomas
+
+### 5.1 Tres conjuntos paralelos, mismo formato
+
+Cada conjunto tiene exactamente 419 archivos y comparte la misma firma de
+cabecera:
+
+~~~
+<offset: u16 LE> <length: u16 LE> <payload: N bytes> [<offset> <length> <payload> ...]
+~~~
+
+- `diaData/diaData_#.dat`: codificación pendiente de verificar. Candidata
+  principal: EUC-KR (coreano). Los bytes `b3 cd`, `b8 b6 b8 a3`, `b5 ce c5 a9`
+  son consistentes con sílabas Hangul en EUC-KR, no con Shift-JIS.
+- `JDIADATA#.dat`: Shift-JIS. Confirmado por decodificación parcial.
+- `EDIADATA#.dat`: **Shift-JIS que codifica texto inglés.** Los bytes `a1 af`
+  y `a1 a6` corresponden al apóstrofo tipográfico y a los puntos suspensivos
+  en Shift-JIS. Ejemplo confirmado en `EDIADATA255.dat`:
+  `"Thank you. I\u2019m safe now because of you."`
+
+### 5.2 Implicación para la traducción
+
+El motor original usa una única ruta de renderizado de texto (Shift-JIS) para
+los tres idiomas. El español requiere:
+
+- **Opción A**: portar el renderizado a la ruta UTF del motor
+  (`JNI_CreateUTFTextImage`). El símbolo existe, por lo que la infraestructura
+  está presente aunque probablemente no se use en el binario original.
+- **Opción B**: transcodificar los nuevos textos a Shift-JIS usando el
+  subconjunto latino. Limitación: solo cubre caracteres occidentales básicos,
+  sin acentos completos ni caracteres como `ñ` en todas las variantes. No
+  recomendado.
+
+La opción A es la vía correcta en el motor nuevo (LÖVE + FreeType, sin
+restricciones de codificación).
+
+### 5.3 Nombres base y variantes localizadas
+
+Los archivos `playing_#.png` (74) no llevan sufijo de idioma: son fondos sin
+texto incrustado. Los `playing_#K.png` y `playing_#J.png` (2 cada uno) son
+las únicas variantes que contienen texto horneado y requieren localización
+por idioma. Patrón extrapolable: si un recurso PNG contiene texto, se
+acompaña de variantes con sufijo `K` (coreano) y `J` (japonés); el archivo
+sin sufijo es la versión inglesa por defecto.
+
+---
+
+## 6. Formatos binarios (especificación parcial)
+
+Todos los formatos son **little-endian**. Verificación pendiente de los
+puntos marcados con `?`.
+
+### 6.1 Archivos de diálogo (CONFIRMADO)
+
+Los tres conjuntos comparten el mismo formato. Verificado empíricamente sobre
+409/419 archivos que consumen exactamente hasta EOF con el esquema B descrito
+abajo.
+
+~~~
+struct DialogFile {
+    uint8 entry_count;
+    Entry entries[entry_count];
+};
+
+struct Entry {
+    uint8 speaker;    // 0x00 = protagonista
+    uint8 flag;       // 0x00 en la mayoría, 0x01 en escenas multi-página
+    uint8 length;     // payload en bytes (máx. 255)
+    uint8 separator;  // siempre 0x00
+    uint8 payload[length];
+};
+~~~
+
+Codificación del payload:
+- `diaData/diaData_#.dat` → EUC-KR (coreano)
+- `JDIADATA#.dat`         → Shift-JIS (japonés)
+- `EDIADATA#.dat`         → EUC-KR con texto en ASCII; las secuencias `A1 xx`
+  son puntuación tipográfica (A1AF = ’, A1A6 = …). No es Shift-JIS.
+
+Historial del descubrimiento:
+
+1. Hipótesis inicial (H1): `[speaker:u8][len:u16 BE][sep:u8][payload:len]`.
+   Funciona para 409 archivos porque su `flag` es `0x00` y el byte de len alto
+   coincide con 0. Numéricamente equivalente a B cuando `flag == 0`.
+2. Fallo en 413, 416, 418 y EDIADATA93. Análisis del hexdump de 418 reveló la
+   estructura real: hay un byte de flag entre speaker y len. El byte tras el
+   primer `?` de la primera línea es `00 00 1f 00` — la cabecera del segundo
+   entry, no payload del primero.
+3. Formato confirmado: B. La longitud del payload es `uint8`, no `uint16`. El
+   máximo de texto por entrada es 255 bytes. Escenas con más texto usan
+   múltiples entries.
+
+Caso especial `EDIADATA93.dat`: 30 bytes, único archivo que no consume con
+el esquema B. Su cabecera `00 1a 00 20` corresponde al esquema 3B
+(`[speaker:u8][len:u8][sep:u8][payload:len]`), con `len=26` y payload
+`" for the Goblin's glory! "`. El espacio inicial es atípico pero el contenido
+es coherente con el contexto (una entrada de sabor sin interlocutor). Es el
+único archivo del corpus que usa el esquema 3B; los 1256 restantes usan B.
+
+Correspondencia entre idiomas: los tres conjuntos están numerados en paralelo.
+El número N identifica la misma escena en los tres idiomas. Validado sobre
+múltiples escenas: mismo `speaker` y misma cantidad de entries por escena.
+
+### 6.2 `bodyData_#.dat` (18 bytes)
+
+~~~
+uint16 a;  uint16 b;  uint16 c;  uint16 d;
+uint16 e;  uint16 f;  uint16 g;  uint16 h;  uint16 i;
+~~~
+
+Valores observados en `bodyData_68.dat`:
+`0, 4, 2, 20, 32, 20, 32, 20, 32`
+
+Hipótesis: pares `(x, y)` de dimensiones o offsets de sprites. El primer
+valor `0` puede ser un índice o un padding.
+
+### 6.3 `mapData_#.dat`
+
+~~~
+uint16 ancho;    // 0x0420 = 1056 en mapData_1.dat? verificar
+uint16 alto;     // 0x0020 = 32
+uint16 ...;      // resto de la cabecera, por determinar
+uint8  tiles[ancho * alto];  // ? un byte por tile
+~~~
+
+`mapData_1.dat` comienza `04 20 20 00 20 20 02 00...`. El valor `0x0420`
+= 1056 es demasiado grande para un ancho razonable. Posible alternativa: el
+primer `uint16` es una versión o un total, y el ancho/alto vienen después.
+Requiere correlación con `tileSet_#.dat` para confirmar.
+
+### 6.4 `tileSet_#.dat`
+
+Tamaño mínimo observado: 2 bytes (`tileSet_2.dat` = ASCII `9Z`). Sugiere
+contenido textual o identificador corto. Requiere muestreo amplio.
+
+### 6.5 `cutsceneData_#.dat`
+
+Registros de tamaño fijo aparente. `cutsceneData_12.dat` (51 bytes):
+
+~~~
+01 18 00 01 00 01 00 00 00 00 00 12 00 08 00 01
+00 08 00 00 00 71 00 00 00 00 00 01 00 08 00 00
+00 72 00 00 00 00 00 01 00 01 00 01 00 00 00 00
+00 00 00
+~~~
+
+Hipótesis: acciones de guion con `(tipo, duración, parámetros...)`. El
+último byte de cada bloque podría ser terminador. Baja prioridad para el MVP.
+
+### 6.6 `*DefineData.dat` (8 archivos en `specialSave/`)
+
+Formatos heterogéneos, sin cabecera común visible. Contienen tablas de
+definición de sprites y animaciones. Ejemplos:
+
+- `swordDefineData.dat` (6464 bytes): tabla de armas.
+- `setNameDefine.dat` (31008 bytes): nombres de conjuntos de equipo.
+- `animDataDefine.dat` (15152 bytes): definición de animaciones.
+- `bodyDefineData.dat` (42109 bytes): definición de cuerpos.
+- `headDefineData.dat` (1174 bytes).
+- `armorDefineData.dat` (1157 bytes).
+
+**No se requiere parsearlos para el MVP.** El motor nuevo puede ignorar
+estas tablas y definir sus propias configuraciones. Son relevantes solo si
+se desea replicar exactamente el sistema de composición de sprites por capas
+del original.
+
+### 6.7 `font.dat`
+
+No es un DAT: es un PNG con prefijo de 3 bytes (`3d 01 89`) seguido de la
+firma PNG completa. Renderiza una fuente bitmap, probablemente un atlas de
+caracteres Shift-JIS. En el motor nuevo se sustituye por renderizado TTF vía
+FreeType (incluido en LÖVE).
+
+---
+
+## 7. Estrategia de extracción y port
+
+### 7.1 Recursos reutilizables directamente
+- 1137 PNG: sprites, UI, retratos, tilesets visuales.
+- 32 MP3: BGM.
+- Diálogos: parseables con un extractor propio (formato simple, ver §6.1).
+- Mapas: una vez confirmada la cabecera, parseables a un formato propio
+  (JSON o binario propio).
+
+### 7.2 Recursos que requieren conversión
+- Sprites compuestos por capas: el motor nuevo debe implementar el mismo
+  sistema (body + head + armor + …) o precomponer variantes en tiempo de
+  extracción.
+- Diálogos Shift-JIS: transcodificar a UTF-8 en el extractor.
+- Fuente `font.dat`: descartar, sustituir por TTF.
+
+### 7.3 Recursos a omitir
+- `CASHSHOP_ITEM_DATA`, `ENGLISH_GEM_*`: no portar.
+- `specialSave/*DefineData.dat`: opcional, solo para replicar fielmente el
+  sistema de sprites original.
+
+---
+
+## 8. Preguntas abiertas
+
+Resueltas:
+- ~~Codificación de `diaData_#.dat`~~ → EUC-KR, confirmado.
+- ~~Diferencia entre los tres conjuntos~~ → traducciones paralelas del mismo guion.
+- ~~Formato exacto de los archivos de diálogo~~ → confirmado, esquema B.
+- ~~Los 10 archivos con `separador != 0`~~ → 9 resueltos con esquema B,
+  EDIADATA93 aislado como anomalía.
+
+Pendientes:
+1. ¿Qué determina el idioma activo en el binario original? Candidatos:
+   `SharedPreferences`, locale del sistema, constante en `assets/`.
+2. Estructura completa de `mapData_#.dat`.
+3. Estructura de los `*DefineData.dat`.
+4. Comportamiento de `CANT_SAVE_MAP_DATA` y del sistema de guardado local
+   (`FILE_SaveNSData`).
+5. Mapeo entre `speaker_id` (1 byte) y las tablas `CHAR_DATA` / `CHAR_NAME`.
+6. Backend del guardado en la nube: ¿qué protocolo usaba el `NET_` original?
+   Solo relevante si se desea replicar la característica.
+7. Decodificación completa del bloque `ENGLISH_GEM_*`: ¿los micropagos usaban
+   Google Play Billing, o un servidor propio?
+
+## 9. Estado del proyecto
+
+- [x] APK extraído y verificado por hash.
+- [x] Biblioteca nativa inventariada.
+- [x] Símbolos del motor indexados.
+- [x] Estructura de assets mapeada.
+- [x] Formatos de diálogo caracterizados a nivel de cabecera.
+- [x] Codificación de `diaData` confirmada: EUC-KR.
+- [x] Formato de diálogo confirmado.
+- [x] Extractor de diálogos implementado.
+- [x] Formato de diálogo confirmado (esquema B).
+- [x] Extractor de diálogos implementado con triple fallback.
+- [x] Verificación de integridad entre idiomas (3 anomalías documentadas).
+- [x] Subsistema de diálogos cerrado.
+- [ ] Formato de `mapData` confirmado.
+- [ ] Extractor de assets (imágenes, audio) implementado.
+- [ ] Prototipo jugable en LÖVE.
+- [ ] Traducción a español.
+- [ ] Eliminación de micropagos.
+- [ ] Expansión de contenido.
+
+## 10. Subsistema de media (imágenes y audio)
+
+Estado: extraído y catalogado. Manifiesto completo en
+`assets-extracted/media_manifest.json`. Copias organizadas en
+`assets-extracted/images/<categoria>/` y `assets-extracted/audio/`.
+
+### 10.1 Distribución por categoría
+
+Las imágenes están organizadas en 12 categorías semánticas según su
+directorio de origen y patrón de nombre:
+
+- `personaje`: sprites de cuerpo, cabeza, armadura, casco, botas, armas
+  (principal, secundaria izquierda y derecha), escudo y capa. Sistema de
+  composición por capas.
+- `retratos`: 8 retratos de diálogo a 244x260 RGBA.
+- `efectos`, `particulas`, `emotes`, `iconos`, `escenarios`, `ui`,
+  `resultados`, `objetos_mapa`, `pantallas`, `misc`.
+
+### 10.2 PNGs con prefijo no estándar
+
+El archivo `font.dat` es un PNG con 3 bytes de prefijo (`3d 01 89`) antes de
+la firma. No se copió a `images/` por su extensión .dat. Se documenta como
+fuente de glifos bitmap del motor original. En el remake se sustituye por
+renderizado TTF.
+
+### 10.3 Variantes localizadas
+
+Las únicas imágenes con texto horneado y tratamiento por idioma son
+`playing_#K.png` (coreano) y `playing_#J.png` (japonés), dos de cada. Los
+`playing_#.png` sin sufijo son la variante inglesa por defecto. Patrón
+extrapolable: si un PNG contiene texto, se acompaña de variantes K/J.
+
+### 10.4 Audio
+
+32 archivos MP3 en `res/sound/`. En el remake se pueden reutilizar tal cual
+o transcodificar a OGG para reducir tamaño y mejorar compatibilidad con
+LOVE.
+
+### 10.5 Estrategia en el remake
+
+Las imágenes se reutilizan sin conversión. El sistema de composición
+de sprites por capas del original se debe replicar en el motor nuevo
+combinando los sprites por ID de equipo en runtime.
+
+Deduplicación por hash (importante: el corpus está altamente duplicado):
+
+| Tipo | Archivos totales | Sprites únicos |
+|---|---|---|
+| `bodyImage` | 115 | 103 |
+| `headImage` | 55 | 55 |
+| `armorImage` | 55 | 55 |
+| `helmetImage` | 14 | 14 |
+| `bootsImage` | 18 | 16 |
+| `swordImage` | 61 | 61 |
+| `shieldImage` | 14 | 14 |
+| `righthandImage` | 25 | 24 |
+| `lefthandImage` | 6 | 6 |
+| `etclayerImage` | 2 | 2 |
+
+Producto de sprites únicos por tipo: **17,165,678,745,600**.
+
+Esto es un upper bound. Solo algunas combinaciones son válidas
+(definidas en `*DefineData.dat`). El número real de personajes
+únicos en el juego probablemente esté entre 20 y 100.
+
+Composición en runtime es obligatoria de todos modos: incluso con
+esta reducción por deduplicación, las combinaciones superan lo que
+se puede precomponer. El motor nuevo debe aplicar el mismo sistema
+de capas (body + head + armor + helmet + boots + weapons + cape).
+
+Los 48 PNGs de 1x1 píxel son placeholders del binario original. El
+remake puede ignorarlos o mapearlos a transparencia.
+
+### 10.6 Naturaleza de la duplicación
+
+El análisis de deduplicación cruzando `Image` con `Data` revela que los
+archivos duplicados visualmente NO son redundantes en el motor original.
+Cada ID de personaje tiene su propio par `Image_N.png + Data_N.dat`, y
+aunque la imagen sea idéntica byte a byte entre varios IDs, los `Data`
+asociados contienen parámetros distintos (dimensiones de hitbox, offsets,
+puntos de anclaje, flags de comportamiento). El motor no implementa una
+función `getSpriteForId` con fallback: carga un archivo por ID. La
+duplicación es una decisión de diseño del motor, no un artifact del
+pipeline de build.
+
+Implicación para el remake: el sistema de personajes debe mantener el
+mapeo ID -> (sprite, parámetros) tal como el original. Los sprites
+idénticos se pueden deduplicar a nivel de almacenamiento (un solo PNG en
+disco con múltiples IDs apuntando a él), pero la lógica de qué combinación
+de capas corresponde a cada ID debe residir en una tabla de configuración,
+no inferirse por hash.
+
+## 11. Reconocimiento de mapData
+
+Estado: cabecera confirmada, contenido bajo análisis. Datos completos en
+`tools/mapdata-deep-*.txt` y muestras en `extracted/assets/res/mapData/`.
+
+### 11.1 Distribución y tamaño
+
+| Métrica | Valor |
+|---|---|
+| Total de archivos | 278 |
+| Tamaño mínimo | 2,946 bytes |
+| Tamaño máximo | 20,230 bytes |
+| Tamaño promedio | 8,922 bytes |
+| Mapas con 50x50 tiles | 148 (grupo dominante) |
+
+### 11.2 Estructura de cabecera (CONFIRMADA)
+
+Los primeros 7 bytes de cada archivo siguen el patrón:
+
+~~~
+[04] [w:u8] [h:u8] [00] [w:u8] [h:u8] [VV]
+~~~
+
+- Byte 0: siempre 0x04. Versión de formato o tipo de bloque.
+- Bytes 1-2: ancho y alto en tiles.
+- Byte 3: siempre 0x00. Separador.
+- Bytes 4-5: ancho y alto repetidos (redundancia de validación).
+- Byte 6: valor variable VV (ver sección 11.3).
+- Byte 7 en adelante: contenido (tilemap y datos auxiliares).
+
+La firma se repite en los 278 archivos sin excepción.
+
+### 11.3 El campo VV (byte 6)
+
+Valores observados: 0, 2, 4, 6, 8, 10, 14, 16, 18, 20. Todos pares.
+En los 148 mapas de 50x50 aparecen nueve de esos valores (falta 12).
+Mapas con mismas dimensiones (w=38, h=23) aparecen con VV=0 y VV=6, lo que
+descarta que VV correlacione con dimensiones o tamaño.
+
+Interpretaciones candidatas en orden de probabilidad:
+
+1. ID de tileset (0-21). Hay 22 archivos `tileSet_#.dat`.
+2. Bioma o tema del mapa. El juego es una torre con pisos temáticos.
+3. Tipo de contenido (manual vs procedural).
+
+### 11.4 Estructura del contenido
+
+El contenido (byte 7 en adelante) es sustancialmente mayor que un único
+tilemap de w*h bytes. Para 50x50 se observan 10,000-20,000 bytes totales,
+es decir 4 a 8 veces el tamaño de un tilemap plano. Hipótesis: el
+contenido contiene múltiples capas (tiles, colisión, objetos, NPCs) o una
+estructura por tile más rica que un solo byte.
+
+Análisis de entropía por bloques: la cabecera (primeros 8 bytes) tiene
+entropía baja (1.0-2.0), consistente con valores predecibles. El cuerpo
+tiene entropía 2.0-2.7, consistente con tilemaps planos sin compresión
+RLE explícita.
+
+
+
+
+
+### 11.5 Proyección y renderizado (CONFIRMADO)
+
+El juego usa proyección isométrica 2.5D. Los tiles son rombos con
+proporción 2:1 (típicamente 64x32 px) y el eje Z está dibujado con
+sprites de mayor altura que se posicionan con ordenamiento por
+`x + y` para resolver la profundidad (z-order).
+
+El framebuffer nativo probablemente es 480x320 (ver sección 10.4 y los
+fondos `base_#.png`), escalado a la resolución de pantalla del dispositivo.
+
+### 11.6 Sistema de paperdoll (CONFIRMADO por evidencia visual)
+
+El personaje NO es un sprite completo pre-renderizado. En gameplay es la
+composición en runtime de capas separadas:
+
+~~~
+[orden de dibujado, de abajo hacia arriba]
+  1. bodyImage (torso + piernas)
+  2. bootsImage
+  3. armorImage
+  4. headImage
+  5. helmetImage
+  6. lefthandImage (arma secundaria izquierda)
+  7. righthandImage (arma secundaria derecha)
+  8. shieldImage
+  9. swordImage (arma principal)
+  10. etclayerImage (capa, bufanda, efectos)
+  11. efecto de animación de muerte (sustituye todo)
+~~~
+
+La única excepción es la animación de muerte, que se dibuja como sprite
+completo para asegurar la coherencia visual del cuerpo al caer.
+
+### 11.7 Los *Data de cada capa
+
+Cada capa tiene su archivo `*Data_#.dat` asociado. El `bodyData` (18 bytes)
+contiene parámetros del atlas de cuerpo:
+
+| Offset | Valor típico | Hipótesis |
+|---|---|---|
+| 0 | 0 | Padding o tipo |
+| 2 | 4 | Direcciones (SW, SE, NW, NE) |
+| 4 | 9 | Frames por dirección |
+| 6 | 36 | Total frames (4 × 9) |
+| 8 | 32 | Tamaño del frame en px |
+| 10-16 | offsets | Punto de anclaje o hitbox |
+
+Los `Data` de las otras capas (headData, armorData, etc.) contienen los
+offsets relativos respecto al cuerpo. Para dibujar la cabeza sobre el
+torso, el motor aplica `pos_cabeza = pos_cuerpo + offset_head`.
+
+### 11.8 Objetos de mapa (objImage)
+
+Los 119 PNG de `objImage/` son sprites isométricos de objetos del
+escenario (árboles, cofres, columnas, portales). Se dibujan en el mapa
+usando la misma transformación isométrica que los tiles, pero con z-order
+basado en su altura para que ocluyan correctamente al personaje.
+
+### 11.9 Sistema de Paperdoll y animación de muerte (CONFIRMADO)
+
+El sprite del personaje no está pre-renderizado, sino que se compone en
+tiempo de ejecución con las siguientes capas (de atrás hacia adelante):
+
+1. `bodyImage` (Torso/Piernas)
+2. `bootsImage` (Botas)
+3. `armorImage` (Armadura)
+4. `headImage` (Cabeza)
+5. `helmetImage` (Casco)
+6. `lefthandImage` / `righthandImage` (Manos / Armas secundarias)
+7. `shieldImage` (Escudo)
+8. `swordImage` (Arma principal)
+9. `etclayerImage` (Capa, bufanda)
+
+**La excepción:** La animación de muerte. Los archivos `bodyImage` con
+resoluciones grandes (ej. `385x378`, `270x306`) contienen la secuencia
+completa de muerte del personaje. El motor dibuja este sprite completo
+en lugar de las capas separadas cuando el jugador muere.
+
+### 11.10 Estructura de los archivos *Data
+
+Los archivos `*Data_#.dat` contienen los offsets y dimensiones para
+componer las capas. Su estructura es:
+
+- **`00 00`**: Padding.
+- **`00 04`**: 4 direcciones (Down, Left, Up, Right). En realidad solo se
+  almacenan 3 direcciones (Down, Left, Up) porque Right es un espejado
+  horizontal (flip) de Left.
+- **`00 XX`**: Número de frames de animación.
+- **`00 YY 00 ZZ`**: Dimensiones del frame (ancho x alto).
+- Seguido de pares `(x, y)` que indican el offset de anclaje para cada
+  frame/dirección.
+
+Los archivos de armadura y casco (`armorData`, `helmetData`) son muy
+grandes (>1600 bytes) porque contienen máscaras de colisión o matrices
+de puntos de anclaje para evitar que se superpongan mal.
+
+### 11.11 Proyección isométrica y Z-Order (CONFIRMADO)
+
+El motor utiliza proyección isométrica 2:1. La fórmula de conversión es:
+`ScreenX = (TileX - TileY) * (TileWidth / 2)`
+`ScreenY = (TileX + TileY) * (TileHeight / 2)`
+
+Para renderizar objetos y personajes con la profundidad correcta, se
+ordenan por `TileX + TileY`. Si dos objetos comparten la misma suma, se
+ordena por el eje `Y`. Esto garantiza que un personaje pase detrás de un
+árbol si el árbol está más abajo en la pantalla.
+
+### 11.12 Mapeo de Objetos y Eventos (Capas 2 y 3)
+
+Las capas 2 y 3 de `mapData_#.dat` no son visuales puras; son capas de lógica.
+
+- **Capa 2 (Objetos/Eventos):** Almacena el ID del objeto interactivo
+  (cofre, NPC, portal). Los IDs coinciden con los nombres de archivo de
+  `objImage_#.png`. Un valor `0xFF` significa "celda vacía".
+- **Capa 3 (Tejados/Sombras):** Almacena el ID del techo o la sombra que
+  debe ocultar al jugador cuando pasa por debajo. También usa `0xFF` como
+  valor nulo.
+
+El motor original lee estas capas, extrae las coordenadas `(x, y)` donde
+el valor no es `0xFF`, y dibuja el sprite `objImage_ID.png` correspondiente
+en la posición isométrica calculada.
+
+### 11.13 Formato exacto de *Data (Offsets de Paperdoll)
+
+Los archivos `*Data_#.dat` (por ejemplo, `bodyData_0.dat`) se leen como
+una secuencia de enteros de 16 bits (Big Endian). Su estructura es:
+
+~~~
+[00 00] [00 04] [00 09] [00 24] [00 20] [offset_dir1] [offset_dir2]...
+~~~
+
+- `00 00`: Padding inicial.
+- `00 04`: Número de direcciones (Down, Left, Up, Right(espejado)).
+- `00 09`: Cantidad de frames en la animación (ej. 9 frames).
+- `00 24`: Total de frames en el atlas (36 = 4x9).
+- `00 20`: Tamaño del frame en píxeles (32x32).
+- `offsets`: Pares `(X, Y)` que indican en qué punto de la pantalla se
+  dibuja esta capa respecto al centro del personaje.
+
+Por ejemplo, si el cuerpo está en `(100, 100)`, la cabeza se dibuja en
+`(100 + offset_head_x, 100 - offset_head_y)`.
+
+
+### 11.14 La Naturaleza de los Archivos *Image (Slots de Renderizado)
+
+Los directorios `bodyImage`, `armorImage`, `headImage`, etc., **no representan
+tipos de objetos lógicos** (no todos son cuerpos, armaduras o cabezas). 
+Representan **Slots (Capas) de Renderizado** del motor.
+
+El motor gráfico dibuja una entidad superponiendo hasta 10 capas. Si el juego
+quiere mostrar un libro, un cofre o un jefe, utiliza el slot `bodyImage`
+(capa base) y deja los demás slots vacíos (transparentes). Por lo tanto, en
+`bodyImage` encontramos una mezcla de:
+- Personajes jugables (torso/piernas).
+- Enemigos y Jefes completos.
+- Ítems estáticos (libros, cofres, antorchas).
+- Elementos de escenario (rocas, estatuas).
+
+**Clasificación heurística (basada en frames):**
+- `bodyData` con 1 frame: Ítems estáticos o props.
+- `bodyData` con 2-4 frames: NPCs (animación de reposo/idle).
+- `bodyData` con 9+ frames: Enemigos o personajes jugables animados.
+
+**IDs globales en el mapa (Capa 2):**
+La Capa 2 de `mapData` usa IDs lógicos de entidad. Un mismo ID (ej. 57) puede
+tener representación en `bodyImage` y `objImage`. En el remake, se debe crear
+una tabla maestra (`entities.json`) que resuelva qué sprite cargar para cada
+ID lógico según el contexto (si es un objeto de mapa estático o una entidad
+animada).
+
+
+### 11.15 El Verdadero Significado de los IDs (Catálogos Locales)
+
+Tras el análisis cruzado, se confirma un error crítico de interpretación
+inicial: **los IDs de los archivos (ej. `_13.png`) son locales a cada
+carpeta (Slot)**. No existe un "ID global 13" que represente a un personaje.
+
+- `bodyImage_13.png`: Es el cuerpo (animación de muerte) del personaje Enoshu.
+- `armorImage_13.png`: Es una armadura específica (para cualquier personaje).
+- `objImage_13.png`: Es una cruz dorada decorativa en el mapa.
+- `speaker_id 13` en los diálogos: Es la variable lógica que invoca a Kremlin.
+
+El motor en C++ tiene una tabla maestra interna que dice, por ejemplo:
+"Para dibujar a Kremlin, usa el `bodyImage_5`, equipa el `armorImage_13`,
+el `swordImage_2` y su retrato es el `dialogHead_1`". Esta tabla no está
+en los archivos de texto, está hardcodeada o embebida en el binario.
+
+### 11.16 Los archivos *DefineData.dat son puramente geométricos
+
+Se ha descartado que los archivos `*DefineData.dat` (como `swordDefineData.dat`)
+contengan los nombres de los ítems o enemigos. El análisis de sus strings
+reveló que no contienen texto legible (ni ASCII ni EUC-KR), a excepción de
+`setNameDefine.dat` que parece contener basura o buffers de memoria.
+
+Su verdadera función es almacenar las matrices de offsets (coordenadas X, Y)
+para cada frame de animación del paperdoll. Por ejemplo, en qué píxel exacto
+debe dibujarse la espada en el frame 3 cuando el personaje mira hacia abajo.
+
+### 11.17 La Verdadera Tabla de Datos (El .so)
+
+El análisis de `strings` sobre el archivo `libGameNDKLIB.so` revela que el
+motor construye dinámicamente las rutas de los archivos usando plantillas como:
+
+~~~
+res/armorImage/armorImage_%d.png
+res/bodyImage/bodyImage_%d.png
+res/objImage/objImage_%d.png
+~~~
+
+Además, expone las variables internas de C++ que contienen la lógica:
+- `ITEM_NAME`, `ITEM_EXPLANATION_TEXT`: Nombres y descripciones de ítems.
+- `MONSTER_BOSS_NAME`: Nombres de los jefes.
+- `ITEM_E_0` a `ITEM_E_160`: Un array masivo de punteros a los nombres de los 161 ítems del juego.
+
+Esto confirma que toda la información de "qué es qué" reside en el binario
+nativo, no en los archivos `.dat` ni en las imágenes.
+
+### 11.18 Plan de Extracción (Ingeniería Inversa del .so)
+
+Para reconstruir la tabla de entidades, el siguiente paso es:
+1. Usar `readelf` o `nm` para obtener las direcciones de memoria de las
+   variables `MONSTER_BOSS_NAME` y `ITEM_E_*`.
+2. Leer la sección `.data` y `.rodata` del `.so` en esas direcciones.
+3. Seguir los punteros (arquitectura ARM de 32 bits, 4 bytes por puntero).
+4. Decodificar los strings resultantes asumiendo codificación EUC-KR (coreano)
+   o ASCII (inglés).
+5. Reconstruir la estructura (struct) para asociar los nombres con los IDs
+   de los sprites y las estadísticas de combate.
+
+
+### 11.21 Arquitectura de Ítems y Localización (CONFIRMADO)
+
+El sistema de ítems del juego está dividido en tres capas lógicas:
+
+1. **Lógica y Estadísticas (`ITEM_E_*`)**: 
+   Estas claves no son nombres, sino las **descripciones de los efectos** de los ítems. 
+   Ejemplo: `ITEM_E_0` = "[Arma] Daño de fuego +22 \n [Armadura] Resistencia al fuego +2".
+   Esto demuestra que el juego tiene un sistema de afijos elementales (Fuego, Agua, Aire, Tierra) y estadísticas (HP, DEX, etc.).
+
+2. **Nombres y Glosario (`KEY_STR_*`)**: 
+   Estas claves contienen el glosario de palabras (prefijos y sufijos) que el juego usa para generar los nombres de los ítems de forma procedural. 
+   Ejemplo: "Iron" + "Blade" = "Iron Blade". 
+   El motor combina estas palabras según el tipo de ítem y su nivel.
+
+3. **Sprites y Paperdoll (`*Image_#.png`)**:
+   Los sprites visuales se asignan por separado (por ejemplo, usando el `swordImage_#.png` correspondiente al tipo de arma).
+
+**Implicación para el remake:** 
+Para reconstruir los ítems, se debe crear una tabla que una:
+- El ID base del ítem (ej. `ITEM_E_0`).
+- El prefijo (`KEY_STR_X`) y sufijo (`KEY_STR_Y`) que forman su nombre.
+- El ID del sprite visual (`swordImage_#`, `armorImage_#`, etc.).
+
+
+### 11.22 Base de Datos de Ítems
+
+**Nota sobre los sprites:**
+El número de nombres de ítems supera al de sprites disponibles (ej. 145 espadas vs 61 sprites). Esto confirma que el juego original reutiliza sprites para varios ítems. La asignación actual en `items_clean.json` es una aproximación circular, válida para el MVP. En el remake, se puede refinar usando los datos de `*DefineData.dat` que definen los offsets exactos del paperdoll.
+ (CONFIRMADO)
+
+Se ha generado la tabla maestra de equipamiento en `assets-extracted/items_clean.json`.
+Contiene 363 ítems validados, filtrados y asignados a sus respectivos sprites.
+
+**Metodología de filtrado:**
+- Se descartaron todas las claves que contenían términos de UI, estadísticas o lugares.
+- Se clasificaron por sufijos semánticos: "검/블레이드" (Espada), "갑옷/로브" (Armadura), "투구" (Casco), etc.
+- El motor original usa una tabla donde los ítems se asignan secuencialmente a los sprites disponibles (ej. 61 sprites de espadas para las primeras 61 espadas encontradas).
+
+**Distribución por categoría:**
+- Espada: 145 ítems
+- Bastón: 69 ítems
+- Armadura: 42 ítems
+- Botas: 42 ítems
+- Guantes: 36 ítems
+- Casco: 26 ítems
+- Escudo: 3 ítems
+
+
+### 11.23 Lógica de Renderizado del Mapa (Extraída del .so)
+
+El análisis estático de las funciones `loadTile` (0x23358), `drawMap` (0x23b3c) y `GRP_DrawMapImage` (0x696f2) revela:
+
+1. **Carga de Tilesets:** El motor construye dinámicamente la ruta usando `sprintf` con la plantilla `res/img/playing/playing_%d.png`. Esto confirma que las texturas del suelo están en esa carpeta.
+2. **Proyección:** `drawMap` no calcula la proyección isométrica directamente; en su lugar, pasa parámetros de posición a `GRP_DrawMapImage`, que a su vez es un *wrapper* de `GRP_DrawSubImageEX`. Los cálculos de X e Y se realizan mediante lecturas de enteros de 16 bits (`ldrsh`) y sumas/restas antes de llamar a la función de dibujo.
+3. **Discrepancia de dimensiones:** El `tileSet_0.dat` indica `6x21` (126 tiles). Si se usa una imagen como `playing_70K.png` (232x272 píxeles), la división no es entera. Esto indica que el juego asocia un `playing_%d.png` específico a cada mapa, y no cualquier imagen de la carpeta.
+
+
+### 11.24 Corrección: Carga de Tilesets y Padding
+
+El desensamblado de `loadTile` (0x23358) confirma que el motor construye la ruta `res/img/playing/playing_%d.png` usando `sprintf` y carga la imagen con `FILE_GetResourceData`. 
+
+Sin embargo, el análisis de división exacta falló. Esto se debe a que los atlas de texturas (tilesets) suelen tener un **padding** (píxeles de separación) entre los tiles para evitar el *texture bleeding* (sangrado de texturas) en OpenGL. 
+
+El archivo `tileSet_#.dat` de 2 bytes indica la cantidad de columnas y filas del atlas (ej. `6x21`). Para obtener el tamaño real del tile, se debe restar el padding al tamaño total de la imagen antes de dividir.
+
+El siguiente paso es extraer las dimensiones exactas de los archivos `playing_0.png` a `playing_21.png` y calcular cuál es el tamaño del tile y el padding asumiendo que el motor usa un tamaño de tile estándar (como 32x32 o 64x32).
+
+
+### 11.25 Corrección Definitiva: Los Tilesets del Suelo
+
+El usuario ha identificado que las texturas del suelo no están en `img/playing/`, sino en **`resultimage/`** (carpeta mal nombrada durante la extracción inicial como "resultados").
+
+Esto resuelve el misterio de los 22 archivos `tileSet_#.dat` (que contienen 2 bytes con las columnas y filas del atlas). Existe una correspondencia 1:1 entre `tileSet_#.dat` y `resultimage_#.png`.
+
+**Fórmula del Tile:**
+Si `tileSet_X.dat` contiene `(columnas, filas)`, entonces el tamaño del tile en píxeles es:
+`AnchoTile = AnchoImagen(resultimage_X.png) / columnas`
+`AltoTile = AltoImagen(resultimage_X.png) / filas`
+
+## 12. SUBSISTEMA DE MAPAS (CERRADO EMPÍRICAMENTE)
+
+La estructura de los archivos `mapData_N.dat` y la lógica de renderizado han sido verificadas estáticamente (desensamblado de `loadMap`, `loadTile`, `drawMap`) y empíricamente (renderizado visual exitoso).
+
+### 12.1 Formato de mapData_N.dat
+El archivo NO tiene 4 capas. Tiene 3 secciones principales y una cola de objetos.
+
+*   **Cabecera (7 bytes):**
+    *   `[0]`: `0x04` (constante)
+    *   `[1]`: `W` (ancho del mapa en tiles)
+    *   `[2]`: `H` (alto del mapa en tiles)
+    *   `[3]`: `0x00`
+    *   `[4]`: `W` (redundante)
+    *   `[5]`: `H` (redundante)
+    *   `[6]`: `VV` (ID del tileset principal: `tileSet_VV.dat` y `resultimage_VV.png`)
+
+*   **Capa 0 (Suelo):**
+    *   Offset: `7` a `7 + (W*H) - 1`.
+    *   Contiene exactamente `W * H` bytes.
+    *   **Orden de lectura (CRÍTICO):** Column-Major (columna por columna). El motor lee la primera columna de arriba a abajo, luego la segunda, etc. En un array 1D, el índice es `x * H + y`.
+    *   Valor `0xFF` o `0xFFFF` indica celda vacía/transparente.
+
+*   **Cabecera 2 (4 bytes):**
+    *   Offset: `7 + (W*H)`.
+    *   `[0]`: `0x00`
+    *   `[1]`: `W`
+    *   `[2]`: `H`
+    *   `[3]`: `V2` (ID del tileset secundario). Invariablemente `V2 = VV + 1`.
+
+*   **Capa 1 (Paredes/Techos):**
+    *   Offset: `11 + (W*H)` a `11 + 2*(W*H) - 1`.
+    *   Contiene `W * H` bytes. También en Column-Major.
+
+*   **Capa 2 (Cola de Objetos):**
+    *   Offset: `11 + 2*(W*H)` adelante.
+    *   3 bytes de padding/cabecera.
+    *   Luego, una secuencia de `shorts` (2 bytes). El tamaño es `W * H` shorts (por lo que ocupa `2 * W * H` bytes).
+    *   `0xFFFF`: Celda de objeto vacía.
+    *   `<= 0x90`: Objeto de tile genérico.
+    *   `0xB4`, `0xB5`, `0xB7`: Eventos especiales (puertas, triggers).
+    *   `> 0x90`: Spawns de NPCs/Enemigos.
+
+### 12.2 El tamaño real de los tiles
+*   Los tiles del `resultimage` son cuadrados perfectos.
+*   El tamaño NO se guarda en `tileSet_N.dat` (este solo contiene 2 bytes usados como umbrales de colisión).
+*   El tamaño se deduce por la resolución del PNG y la inspección visual. En `resultimage_2.png`, el tamaño es **18x18 píxeles**.
+
+### 12.3 Funciones clave
+*   `loadMap`: Lee el archivo y llena los buffers (Column-Major).
+*   `loadTile`: Carga los PNGs e inicializa los buffers de colisión usando los umbrales del `tileSet`.
+*   `drawMap`: Itera sobre el buffer de forma lineal (columna por columna) y dibuja.
+*   `drawMapObject`: Dibuja entidades. Aplica sombras (`drawObjectShadow`) dependiendo del ID del objeto.
+
+
+## 13. FORMATO DE *Data_N.dat (CONFIRMADO)
+
+Estructura verificada en `createNewUnitImage` (0x434e4):
+
+~~~
+[0..3]   n        uint32 BE  - número de frames
+[4..5]   frame_h  uint16 BE
+[6..7]   frame_w  uint16 BE
+[8..9]   unk      uint16 BE  - usado por el parser extendido de checkAndCreateBody
+[10..]   n pares (src_x, src_y), cada uno uint16 BE
+         -> 4 bytes por frame
+[resto]  bloque de datos adicionales (offsets de anclaje)
+~~~
+
+- No hay cuadrícula implícita. Las coordenadas de cada frame están explícitas en el `.dat`.
+- `createChangePaletteImage` (0x601d4) recolorea el PNG por paleta ANTES de extraer los frames.
+- `createNewUnitImage` extrae cada frame con `GL_CreateSubTextureByImage(bitmap, dst_x, dst_y, src_x, src_y, frame_w, frame_h, ...)`, con `dst_x = frame_w * (i % 5)`, `dst_y = frame_h * (i / 5)`.
+- Los frames extraídos se reempaquetan en un array 5 columnas × ceil(n/5) filas, indexado 0..n-1.
+
+Ejemplo `bodyData_0.dat` (46 B): `n=4, frame_h=9, frame_w=36, unk=32`, con 4 frames en las mismas coords (9, 11). Esos 4 frames son la animación de muerte — coherente con la observación del operador (IDs 0-4 = muerte de Allen).
+
+## 14. FORMATO DE *Data_N.dat — CORREGIDO
+
+La interpretación previa (cabecera de 10 B con n/frame_h/frame_w/unk) era incorrecta. El parser real está en `createNewUnitImage` (0x434e4) y usa **dos punteros**: el primer uint32 es un **offset** dentro del archivo, y la tabla de frames se lee desde ese offset.
+
+~~~
+[0..3]          header_ptr: uint32 BE  (offset a la tabla)
+[4..5]          X1: uint16 BE          (leído en header_ptr+0)
+[6..7]          X2: uint16 BE          (leído en header_ptr+2)
+[8..9]          X3: uint16 BE          (leído en header_ptr+4)
+[10..]          pares (src_x, src_y) uint16 BE desde header_ptr+6
+~~~
+
+Semántica deducida para `bodyData_0.dat` (46 B):
+- `header_ptr = 4` → cabecera real en offset 4.
+- `X1 = BE16[4..5] = 9`   → número de frames.
+- `X2 = BE16[6..7] = 36`  → ancho de cada frame en píxeles.
+- `X3 = BE16[8..9] = 32`  → alto de cada frame en píxeles.
+- Frames: 9 pares (src_x, src_y) desde offset 10, cada par 4 B.
+
+El reempaquetado en memoria (`GL_CreateSubTextureByImage`) usa `dst_x = (i % 5) * X2` y `dst_y = (i / 5) * X3` — 5 columnas por fila en el atlas resultante, independiente del PNG original.
+
+Ejemplo completo `bodyData_0.dat`:
+- frames: (9,11), (9,11), (9,11), (9,11), (12,10), (9,11), (12,10), (27,32), (36,22)
+- en `bodyImage_0.png` (180x64) cada frame ocupa 36x32 px en las coordenadas indicadas.
+
+`headData_0.dat` (58 B):
+- `header_ptr = 4`, `X1 = 12` frames, `X2 = X3 = 19` px.
+- 12 pares desde offset 10. Encaja con `headImage_0.png` (95x57).
+
+**Nota:** el hook `setUnitImageNumber onEnter` mostraba todos los slots como -1 porque se leían **antes** de que la función los escribiera. Los valores válidos provienen de `checkAndCreate*` (que recibe el ID ya resuelto como `arg0`). Para capturar los slots después de resolver, habría que leer en `onLeave`.

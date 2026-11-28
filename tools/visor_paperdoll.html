@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Visor Paperdoll AurumBladeEX</title>
+<style>
+  body { font-family: sans-serif; background:#111; color:#ddd; margin:8px; }
+  #wrap { display:flex; gap:12px; flex-wrap:wrap; }
+  canvas { background:#333; border:1px solid #555; }
+  table { border-collapse:collapse; font-size:12px; }
+  th, td { border:1px solid #444; padding:2px 4px; }
+  input[type=number] { width:60px; background:#222; color:#eee; border:1px solid #555; }
+  input[type=text] { width:200px; background:#222; color:#eee; border:1px solid #555; }
+  #log { font-family: monospace; font-size:11px; white-space:pre; background:#000; color:#0f0; padding:6px; max-height:320px; overflow:auto; }
+  .ok { color:#0f0; } .bad { color:#f66; }
+  label { font-size:12px; }
+</style>
+</head>
+<body>
+<h2>Visor Paperdoll AurumBladeEX</h2>
+<div id="wrap">
+<div>
+  <div><label>Atlas PNG: <input type="file" id="fAtlas" accept="image/png"></label></div>
+  <div>
+    <label>fw <input type="number" id="fw" value="64"></label>
+    <label>fh <input type="number" id="fh" value="64"></label>
+    <label>Ent_X <input type="number" id="entX" value="310"></label>
+    <label>Ent_Y <input type="number" id="entY" value="150"></label>
+  </div>
+  <div>
+    <label>F X: <input type="text" id="fX" value="ent.x + pose[0] - piv[0]"></label>
+    <label>F Y: <input type="text" id="fY" value="ent.y + pose[1] - piv[1]"></label>
+  </div>
+  <div>
+    <button id="btnDraw">Dibujar</button>
+    <button id="btnSolve">Resolver Ent_X por capa</button>
+    <button id="btnReset">Reset</button>
+  </div>
+  <div id="log"></div>
+</div>
+<div>
+  <canvas id="cv" width="520" height="320"></canvas>
+</div>
+</div>
+<table id="tbl"></table>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+let atlas = null;
+
+const layers = [
+  { name:'head',  spr:0, px:-8, py:-12, vx:18, vy:19, z:20, gx:289, gy:126, on:true },
+  { name:'armor', spr:0, px:-6, py:-15, vx:14, vy:15, z:10, gx:286, gy:143, on:true },
+  { name:'boots', spr:9, px:-3, py:-10, vx:6,  vy:13, z:5,  gx:302, gy:143, on:true },
+  { name:'rhand', spr:0, px:-4, py:-12, vx:9,  vy:12, z:15, gx:291, gy:143, on:true },
+  { name:'lhand', spr:1, px:-4, py:-11, vx:9,  vy:12, z:16, gx:304, gy:140, on:true },
+  { name:'sword', spr:2, px:7,  py:7,   vx:26, vy:19, z:30, gx:290, gy:153, on:true },
+  { name:'etc',   spr:0, px:-3, py:-8,  vx:8,  vy:9,  z:1,  gx:269, gy:134, on:true },
+];
+
+function buildTable() {
+  const t = $('tbl');
+  let h = '<thead><tr><th>on</th><th>name</th><th>spr</th><th>px</th><th>py</th><th>vx</th><th>vy</th><th>z</th><th>gt_x</th><th>gt_y</th><th>calc_x</th><th>calc_y</th><th>dX</th><th>dY</th></tr></thead><tbody>';
+  layers.forEach((L, i) => {
+    h += '<tr>' +
+      '<td><input type="checkbox" data-i="'+i+'" data-k="on" '+(L.on?'checked':'')+'></td>' +
+      '<td>'+L.name+'</td>' +
+      '<td><input type="number" data-i="'+i+'" data-k="spr" value="'+L.spr+'"></td>' +
+      '<td><input type="number" data-i="'+i+'" data-k="px" value="'+L.px+'"></td>' +
+      '<td><input type="number" data-i="'+i+'" data-k="py" value="'+L.py+'"></td>' +
+      '<td><input type="number" data-i="'+i+'" data-k="vx" value="'+L.vx+'"></td>' +
+      '<td><input type="number" data-i="'+i+'" data-k="vy" value="'+L.vy+'"></td>' +
+      '<td><input type="number" data-i="'+i+'" data-k="z"  value="'+L.z+'"></td>' +
+      '<td><input type="number" data-i="'+i+'" data-k="gx" value="'+L.gx+'"></td>' +
+      '<td><input type="number" data-i="'+i+'" data-k="gy" value="'+L.gy+'"></td>' +
+      '<td id="cx'+i+'">-</td><td id="cy'+i+'">-</td>' +
+      '<td id="dx'+i+'">-</td><td id="dy'+i+'">-</td>' +
+      '</tr>';
+  });
+  h += '</tbody>';
+  t.innerHTML = h;
+  t.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const i = +inp.dataset.i, k = inp.dataset.k;
+      layers[i][k] = inp.type === 'checkbox' ? inp.checked : +inp.value;
+    });
+  });
+}
+
+function evalFormula(expr, ent, pose, piv, spr) {
+  const f = new Function('ent','pose','piv','spr','return ('+expr+');');
+  try { return f(ent, pose, piv, spr); }
+  catch (e) { log('ERR formula: ' + e.message); return NaN; }
+}
+
+function draw() {
+  const fw = +$('fw').value, fh = +$('fh').value;
+  const ent = { x: +$('entX').value, y: +$('entY').value };
+  const exprX = $('fX').value, exprY = $('fY').value;
+  ctx.fillStyle = '#333'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = '#666'; ctx.beginPath();
+  ctx.moveTo(ent.x - 10, ent.y); ctx.lineTo(ent.x + 10, ent.y);
+  ctx.moveTo(ent.x, ent.y - 10); ctx.lineTo(ent.x, ent.y + 10);
+  ctx.stroke();
+  ctx.fillStyle = '#666'; ctx.font = '10px monospace';
+  ctx.fillText('Ent=('+ent.x+','+ent.y+')', 6, 12);
+  if (!atlas) { log('Carga un atlas PNG primero.'); return; }
+  const cols = Math.max(1, Math.floor(atlas.width / fw));
+  const ordered = layers.slice().sort((a,b) => a.z - b.z);
+  ordered.forEach(L => {
+    if (!L.on) return;
+    const pose = [L.px, L.py], piv = [L.vx, L.vy];
+    const cx = evalFormula(exprX, ent, pose, piv, L.spr);
+    const cy = evalFormula(exprY, ent, pose, piv, L.spr);
+    if (!isFinite(cx) || !isFinite(cy)) return;
+    const sx = (L.spr % cols) * fw;
+    const sy = Math.floor(L.spr / cols) * fh;
+    ctx.drawImage(atlas, sx, sy, fw, fh, Math.round(cx), Math.round(cy), fw, fh);
+    ctx.strokeStyle = '#f80'; ctx.beginPath();
+    ctx.moveTo(L.gx - 3, L.gy); ctx.lineTo(L.gx + 3, L.gy);
+    ctx.moveTo(L.gx, L.gy - 3); ctx.lineTo(L.gx, L.gy + 3);
+    ctx.stroke();
+    const i = layers.indexOf(L);
+    $('cx'+i).textContent = Math.round(cx);
+    $('cy'+i).textContent = Math.round(cy);
+    const dx = L.gx - cx, dy = L.gy - cy;
+    $('dx'+i).textContent = Math.round(dx);
+    $('dy'+i).textContent = Math.round(dy);
+    $('dx'+i).className = Math.abs(dx) < 1.5 ? 'ok' : 'bad';
+    $('dy'+i).className = Math.abs(dy) < 1.5 ? 'ok' : 'bad';
+  });
+}
+
+function solveEnt() {
+  log('Resolucion de Ent_X por capa bajo tres formulas:');
+  log('  F1: Ent_X = gt_x - px + vx     (clasica: X = Ent + pose - piv)');
+  log('  F2: Ent_X = gt_x - px - vx     (piv sumado)');
+  log('  F3: Ent_X = gt_x - px          (sin pivote)');
+  layers.forEach(L => {
+    const a = L.gx - L.px + L.vx;
+    const b = L.gx - L.px - L.vx;
+    const c = L.gx - L.px;
+    log(L.name.padEnd(6)+'  F1='+a+'  F2='+b+'  F3='+c);
+  });
+  const f1 = layers.map(L => L.gx - L.px + L.vx);
+  const mn = Math.min.apply(null, f1), mx = Math.max.apply(null, f1);
+  log('Rango F1: ['+mn+' .. '+mx+']  (span '+(mx-mn)+')');
+  log('Si el span > 2, los datos o la formula NO son correctos.');
+}
+
+function log(m) { const el = $('log'); el.textContent += m + '\n'; el.scrollTop = el.scrollHeight; }
+
+$('fAtlas').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => { atlas = img; log('Atlas cargado: '+img.width+'x'+img.height); draw(); };
+  img.src = URL.createObjectURL(f);
+});
+$('btnDraw').addEventListener('click', () => { $('log').textContent=''; draw(); });
+$('btnSolve').addEventListener('click', () => { $('log').textContent=''; solveEnt(); });
+$('btnReset').addEventListener('click', () => { location.reload(); });
+buildTable();
+</script>
+</body>
+</html>

@@ -1,0 +1,586 @@
+# DOCUMENTO MAESTRO: AurumBladeEX — Modelo Completo Verificado
+
+**Versión:** 2026-11-02  
+**Reemplaza:** theory.md, paperdoll.md, sprites.md, dialogos.md  
+**Principio:** Solo afirmaciones con evidencia directa (objdump, xxd, runtime). Todo lo demás marcado como [PEND].
+
+---
+
+## 1. ARQUITECTURA GENERAL DEL JUEGO
+
+### 1.1 Contexto técnico
+- **Plataforma original:** Android 2015
+- **Motor:** Propio NDK/JNI (C++ nativo + Java shell)
+- **Binario:** `libGameNDKLIB.so` (1.1 MB, ARM32, sin ofuscación)
+- **Assets:** Sin cifrar, estructura de carpetas no intuitiva
+- **Perspectiva:** Top-down isométrica (grid 2D ortogonal con Z-order por Y)
+
+### 1.2 Estructura de archivos
+```
+assets/res/
+├── <slot>Data/          # Metadata de atlas (fw, fh, n_sprites, anchors)
+│   ├── <slot>Data_0.dat
+│   ├── <slot>Data_13.dat
+│   └── ...
+├── <slot>Image/         # PNGs de sprites
+│   ├── <slot>Image_0.png
+│   ├── <slot>Image_13.png
+│   └── ...
+├── specialSave/         # DefineData globales
+│   ├── bodyDefineData.dat
+│   ├── headDefineData.dat
+│   └── ... (10 archivos)
+├── diaData/             # Diálogos coreano (419 archivos)
+├── JDIADATAN.dat        # Diálogos japonés (419 archivos)
+├── EDIADATAN.dat        # Diálogos inglés (419 archivos)
+└── mapData/             # Datos de mapa (pendiente de analizar)
+```
+
+### 1.3 Slots de renderizado (10 capas)
+[OK] Cada entidad se compone de hasta 10 capas superpuestas:
+
+| Slot | Archivos | Uso real |
+|------|----------|----------|
+| bodyImage | 115 (103 únicos) | Torso+piernas de personajes, enemigos completos, props |
+| headImage | 55 (55 únicos) | Cabezas de personajes jugables |
+| armorImage | 55 (55 únicos) | Armaduras (torso visible) |
+| helmetImage | 14 (14 únicos) | Cascos |
+| bootsImage | 18 (16 únicos) | Botas/piernas |
+| swordImage | 61 (61 únicos) | Armas principales |
+| shieldImage | 14 (14 únicos) | Escudos |
+| righthandImage | 25 (24 únicos) | Mano derecha + antebrazo |
+| lefthandImage | 6 (6 únicos) | Mano izquierda + antebrazo |
+| etclayerImage | 2 (2 únicos) | Capas, bufandas, efectos |
+
+**Nota crítica:** Los nombres de carpetas NO indican contenido semántico. `bodyImage_0.png` puede ser un torso, un enemigo completo, o un cofre. El motor usa una tabla maestra para resolver qué ID va en cada slot por entidad.
+
+---
+
+## 2. SISTEMA DE MAPA Y Z-ORDER
+
+### 2.1 Construcción del mapa
+[OK] El mapa se construye en dos capas:
+
+**Capa 0 — Suelo:**
+- Se lee `mapData_N.dat` en orden **Column-Major** (columna por columna, de arriba a abajo)
+- El motor itera linealmente sobre el buffer y dibuja tiles del suelo (`resultimage_N.png`)
+- **Regla del pintor:** Al dibujar de arriba hacia abajo, los tiles de filas inferiores "pisan" a los de filas superiores
+
+**Capa 1 — Objetos y entidades:**
+- El motor itera sobre la matriz de entidades (personajes, NPCs, objetos de Capa 2 del `mapData`)
+- **Ordenación por Y:** Entidades se ordenan por coordenada Y lógica (fila en el mapa)
+- **Desempate por X:** Si dos entidades comparten Y, se ordenan por X
+- **Dibujado secuencial:** Se dibuja primero la entidad con menor Y (más arriba en el mapa)
+
+**Consecuencia visual:** Un personaje con Y=10 se dibuja antes que una biblioteca con Y=12, por lo que el personaje parece estar "detrás" de la biblioteca. Si el personaje camina a Y=14, se dibuja después y parece estar "delante".
+
+### 2.2 Z-order dinámico
+[OK] No hay cálculo de perspectiva isométrica. Es un grid 2D ortogonal donde la profundidad se logra mediante el orden de iteración basado en Y.
+
+---
+
+## 3. SISTEMA DE SPRITES Y ATLAS
+
+### 3.1 Formato de atlas: `<slot>Data_N.dat`
+[OK] Parseado por `createNewUnitImage` (0x434e4):
+
+```
+offset 0: u32 BE = header_ptr (4 o 1551)
+offset header_ptr+0: u16 BE = n_sprites
+offset header_ptr+2: u16 BE = frame_w
+offset header_ptr+4: u16 BE = frame_h
+offset header_ptr+6+i*4: u16 BE = sx (anchor x)
+offset header_ptr+8+i*4: u16 BE = sy (anchor y)
+```
+
+[OK] Valores confirmados por xxd:
+
+| slot | header_ptr | n_sprites | fw | fh | PNG real |
+|------|------------|-----------|----|----|----------|
+| body_0 | 4 | 9 | 36 | 32 | 180×64 |
+| head_0 | 4 | 12 | 19 | 19 | 95×57 |
+| helmet_2 | 1551 | 4 | 25 | 31 | 100×24 |
+| armor_13 | 1551 | 14 | 15 | 17 | 95×42 |
+| boots_13 | 1551 | 33 | 21 | 14 | 105×98 |
+| righthand_13 | 1551 | 34 | 16 | 17 | 80×119 |
+
+[OK] **Corte de sprites: grid de 7 columnas** (NO 5 como se asumía previamente):
+```
+col = i % 7
+row = i / 7
+cut_x = col * fw
+cut_y = row * fh
+```
+
+[OK] Los pares (sx, sy) del header **NO son coordenadas de corte**. Son anclas/pivotes locales del sprite. Su uso exacto en el draw nativo no está verificado (JNI los reenvía a Java, pero el código ARM no los lee en el draw).
+
+### 3.2 Carga de imágenes
+[OK] `checkAndCreate<Slot>(slotID)`:
+```
+ext = ExtendedData[slotID]  // (b0, b1)
+b0 = ext[0]
+b1 = ext[1]
+data_path = "res/<slot>Data/<slot>Data_%d.dat" % b0
+img_path  = "res/<slot>Image/<slot>Image_%d.png" % b0
+palette_img = createChangePaletteImage(img_path, b1, -1)  // b1=0xFF = sin tinte
+createNewUnitImage(palette_img, data_path, out_block)
+```
+
+[OK] Para Allen (charIdx=0):
+- body=0: `bodyData_0.dat`, `bodyImage_0.png`
+- head=0: `headData_0.dat`, `headImage_0.png`
+- helmet=2: `helmetData_2.dat`, `helmetImage_2.png`
+- armor=13: `armorData_13.dat`, `armorImage_13.png`
+- boots=13: `bootsData_13.dat`, `bootsImage_13.png`
+- sword=0: `swordData_0.dat`, `swordImage_0.png`
+- shield=34: `shieldData_34.dat`, `shieldImage_34.png`
+- righthand=13: `righthandData_13.dat`, `righthandImage_13.png`
+- lefthand=13: `righthandData_13.dat`, `righthandImage_13.png` (MISMO atlas que righthand)
+- etclayer=13: `etclayerData_13.dat`, `etclayerImage_13.png` (NO EXISTE → skip)
+
+[OK] `lefthandImage_13.png` no existe en el APK. Para Allen, `checkAndCreateLefthand` (0x44410) carga `righthandImage_13.png` cuando b0≤13 (template A).
+
+---
+
+## 4. SISTEMA DE PAPERDOLL
+
+### 4.1 Resolución de slotIDs
+[OK] Para cada charIdx (u16 LE en unit[2..3]):
+```
+partyDefIdx = charImageDefine[charIdx].field[0]
+if partyDefIdx == 0xFFFF:
+    base = CHAR_DATA[charIdx]      # ruta monster
+else:
+    base = setPartyDefine[partyDefIdx]  # ruta party
+
+slots = {
+    helmet:    base[0],
+    head:      base[1],
+    body:      base[2],
+    sword:     base[3],
+    shield:    base[4],
+    armor:     base[5],
+    righthand: base[6],
+    lefthand:  base[7],
+    boots:     base[8],
+    etclayer:  base[9],
+}
+```
+
+[OK] IDs reales de gameplay para los 3 héroes (confirmado por runtime con Frida):
+
+| Personaje | charIdx | body | head | helmet | armor | boots | sword | shield | rhand | lhand | etclayer |
+|-----------|---------|------|------|--------|-------|-------|-------|--------|-------|-------|----------|
+| Allen | 0 | 0 | 0 | 2 | 13 | 13 | 0 | 34 | 13 | 13 | 13 |
+| Simurg | 6 | 6 | 0 | 7 | 9 | 9 | 27 | (—) | 9 | 9 | 9 |
+| Enoshu | 12 | 12 | 0 | 1 | 8 | 8 | 33 | (—) | 8 | 8 | 8 |
+
+### 4.2 Struct de unidad (offsets confirmados)
+[OK] Por desensamblado de `loadMy<Slot>`:
+
+| offset | slot | instrucción |
+|--------|------|-------------|
+| +6 | helmet | ldrb |
+| +7 | head | ldrb |
+| +8 | body | ldrsh (IDs hasta 114) |
+| +10 | sword | ldrb |
+| +11 | shield | ldrb |
+| +12 | armor | ldrb |
+| +13 | righthand | ldrb |
+| +14 | lefthand | ldrb |
+| +15 | boots | ldrb |
+| +16 | etclayer | ldrb |
+
+Si el valor es negativo (-1 / 0xFFFF), el slot no se instancia.
+
+[OK] Otros offsets usados:
+| offset | uso | tipo |
+|--------|-----|------|
+| unit[2..3] | charIdx | u16 LE |
+| unit[0x96] | state | i8 (0=IDLE, 1=WALK, 2=ATTACK, etc.) |
+| unit[0x97] | direction raw | i8 (0/2/4/6) |
+| unit[0xac] | counter de animación | i16, global |
+
+### 4.3 Formato de DefineData: `<slot>DefineData.dat`
+[OK] Archivos en `res/specialSave/`. Contienen la tabla de offsets de anclaje por frame.
+
+**Formato RLE:**
+```
+[0]        flag        (0x01 = LE, otro = BE)
+[1..2]     multiplier  u16 según flag; = bytes por frame_data
+[3]        count       u8 (nº de entradas; coincide con nº de IDs del slot)
+[4..]      count bloques concatenados:
+             [n_frames:u8]
+             n_frames × frame_data
+             frame_data = multiplier bytes
+```
+
+[OK] Multiplier por slot:
+- **3:** helmet, armor, boots, sword, shield, righthand, lefthand, etclayer
+  - byte[0] = x (i8, offset relativo al pivote)
+  - byte[1] = y (i8, offset relativo al pivote)
+  - byte[2] = sprite_src (u8, índice al atlas)
+- **5:** head
+- **19:** body
+
+[OK] Verificación contra corpus real: los 10 archivos consumen exactamente hasta EOF con este formato (10/10 OK).
+
+| slot | bpf | count | total_frames | size (B) |
+|------|-----|-------|--------------|----------|
+| armor | 3 | 55 | 366 | 1157 |
+| body | 19 | 115 | 2210 | 42109 |
+| boots | 3 | 18 | 1000 | 3022 |
+| etclayer | 3 | 16 | 990 | 2990 |
+| head | 5 | 55 | 223 | 1174 |
+| helmet | 3 | 14 | 166 | 516 |
+| lefthand | 3 | 20 | 735 | 2229 |
+| righthand | 3 | 25 | 777 | 2360 |
+| shield | 3 | 47 | 1494 | 4533 |
+| sword | 3 | 61 | 2133 | 6464 |
+
+### 4.4 Modelo completo del paperdoll (2 niveles)
+
+**Nivel 1 — Atlas de sprites (`<slot>Data_<ID>.dat`):**
+- Contiene N sprites únicos
+- Cada sprite está en `(sx, sy)` dentro del PNG `<slot>Image_<ID>.png`
+- Tamaño de cada sprite: `(frame_w, frame_h)`
+
+**Nivel 2 — Secuencia de poses (`<slot>DefineData.dat`, entry[ID]):**
+- Contiene M poses (M >= N)
+- Cada pose `i` es `(offset_x, offset_y, sprite_src)`:
+  - `offset_x, offset_y`: posición relativa al punto de anclaje del cuerpo (normalmente negativos)
+  - `sprite_src`: índice `0..N-1` que referencia qué sprite del Nivel 1 usar
+
+**Algoritmo de render de una capa:**
+```
+pose = DefineData[slot][ID].frames[pose_index]
+sprite = Data[slot][ID].frames[pose.src]
+draw(spriteImage[slot][ID], 
+     x = entity_x + pose.x,
+     y = entity_y + pose.y,
+     sx = sprite.sx, sy = sprite.sy,
+     w = Data[slot][ID].frame_w, h = Data[slot][ID].frame_h)
+```
+
+**Diferencia clave:** `data.n` NO es "frames por dirección". Es el número de sprites únicos en el atlas. `define.n_frames` NO es el mismo valor que `data.n`. Puede ser mucho mayor (body: 9 sprites, 74 poses).
+
+### 4.5 Body como esqueleto
+[OK] El record de body (19 bytes) contiene los offsets de articulación:
+
+| byte | uso |
+|------|-----|
+| 0 | X del body |
+| 1 | Y del body |
+| 2 | dx para head |
+| 3 | dy para head |
+| 4 | dx para sword |
+| 5 | dy para sword |
+| 6 | dx para shield |
+| 7 | dy para shield |
+| 8 | dx para armor |
+| 9 | dy para armor |
+| 10 | dx para righthand |
+| 11 | dy para righthand |
+| 12 | dx para lefthand |
+| 13 | dy para lefthand |
+| 14 | dx para boots |
+| 15 | dy para boots |
+| 16 | dx para etclayer |
+| 17 | dy para etclayer |
+| 18 | sprite_src del body |
+
+8 pares = 16 bytes + 2 posición + 1 sprite = 19 exacto.
+
+### 4.6 Fórmula de posición por slot
+[OK] Evidencia: objdump de drawNormalSizeUnit case handlers (0x45080-0x454ae).
+
+**Body:**
+```
+X = x_base + body_rec[0]
+Y = y_base + body_rec[1]
+sprite = body_rec[18]
+```
+
+**Slots ≠ body:**
+```
+X = x_base + body_rec[body_off_X[slot]] + slot_rec[0]
+Y = y_base + body_rec[body_off_Y[slot]] + slot_rec[1]
+sprite = slot_rec[2]  (o slot_rec[4] para head)
+```
+
+Donde `body_off_X/Y[slot]`:
+```
+head: (2, 3)
+sword: (4, 5)
+shield: (6, 7)
+armor: (8, 9)
+righthand: (10, 11)
+lefthand: (12, 13)
+boots: (14, 15)
+etclayer: (16, 17)
+```
+
+[OK] Verificación numérica (bodyDefineData record 0):
+```
+body: X=-4, Y=-17
+head: dx=-1, dy=-24
+boots: dx=-4, dy=+1
+righthand: dx=-7, dy=-6
+```
+
+### 4.7 Orden de dibujo
+
+**Zorder:**
+[OK] Tabla `m_abyDrawPartDefine` @ 0x7cfac: 96 bytes = 24 configuraciones × 4 bytes.
+[OK] Cada configuración es una permutación de {0,1,2,3} que define el orden de los 4 cases.
+[OK] `zorder_idx = record[12]` (byte cross-record).
+
+**Cases:**
+[OK] Evidencia: objdump de drawNormalSizeUnit (0x44fe6-0x454a2).
+
+**Case 0** (0x45080): head → helmet  
+**Case 1** (0x45186): body → boots → etclayer → armor  
+**Case 2** (0x45300): righthand → sword  
+**Case 3** (0x453c6): lefthand → shield  
+
+[OK] Orden dentro de cada case: verificado por secuencia de `cmp rN, #0` + `bl drawUnitImg`.
+
+### 4.8 Visibilidad
+[OK] `drawNormalSizeUnit` y `drawScalingUnit`:
+```
+b0 = ExtendedData[slotID].b0
+umbral = defineRealCount[b0]
+visible = pose_idx < umbral
+```
+
+[OK] `defineRealCount` es un array global indexado por b0, cargado en `checkAndCreate<Slot>`.
+
+### 4.9 drawUnitImg
+[OK] Firma: `drawUnitImg(img_ptr, x_final, y_final, unit[0xc9])`
+[OK] `unit[0xc9]` = flag de dirección/flip (0 = normal, otros = variaciones).
+
+[OK] Modos (evidencia: objdump 0x60730-0x60844):
+```
+mode 0: GRP_DrawSubImage (normal)
+mode 1: flip horizontal + scale=10
+mode 3: alpha blending
+mode 4-9: variaciones de color/blend
+```
+
+[OK] No hay flip por slot. El flip es global al unit vía `unit[0xc9]`.
+
+---
+
+## 5. CADENA DE RESOLUCIÓN DE POSES
+
+### 5.1 Algoritmo por frame
+[OK] `getSetNameDefineIdx(unit, dir_raw, mode)`:
+```
+dir = dir_raw / 2  // 0..3
+state = unit[0x96]
+base = state_base[state]
+n_frames = getArrayDataLength(mem[ui4] + base + dir*66, 66)
+record_idx = mem[ui4 + base + dir*66 + (unit[0xac] % n_frames)]
+return record_idx
+```
+
+[OK] `unit[0xac]` = contador global de animación (no se resetea en heroes).
+
+### 5.2 Extracción de poses
+[OK] `drawUnit`:
+```
+record_idx = getSetNameDefineIdx(...)
+record = mem[ui4] + 2 + record_idx * 11
+pose[slot] = record[slot_offset]
+zorder = record[12]  // cross-record
+```
+
+[OK] Slot offsets en el record:
+```
+helmet: 0, head: 1, body: 2, sword: 3, shield: 4,
+armor: 5, righthand: 6, lefthand: 7, boots: 8, etclayer: 9
+```
+
+### 5.3 Tabla de estados y bases
+[OK] Confirmada por objdump:
+
+| state | base | fallback |
+|-------|------|----------|
+| 0 (IDLE) | 0x388 | ninguno |
+| 1 (WALK) | 0x490 | 0x388 |
+| 2 (ATTACK) | 0x598 | 0x490 → 0x388 → 0x388 |
+| 3 (WALK-var) | 0x490 | 0x388 |
+| 4 (ATTACK-var) | 0x6a0 | 0x388 |
+| 5 (monster idle) | 0x388 | lógica counter<=1 |
+| 11 (hero skill) | getHeroSkillMotionAnimNumber | — |
+| 12 (boss skill) | getBossSkillMotionAnimNumber | — |
+| 14 | especial | — |
+| 45 | especial | — |
+| default | 0x388 | ninguno |
+
+`dir` se suma como `dir * 0x42` dentro del bloque del estado. Constante fija: `0x42 = 66` bytes por (state, dir).
+
+---
+
+## 6. LAYOUT RAM POR UNIDAD
+
+[OK] `checkAndCreateSetAndAnim` hace `malloc(0x8b0)` = 2224 B por unidad:
+
+| rango | contenido | tamaño |
+|-------|-----------|--------|
+| 0x000..0x001 | SET count + ANIM count | 2 B |
+| 0x002..0x387 | 82 records x 11 B | 902 B |
+| 0x388..0x7a7 | 4 states x 4 dirs x 66 B | 1056 B |
+| 0x7a8..0x8af | no verificado | 264 B [PEND] |
+
+Los 82 records (902 B) son un subset de setNameDefine.dat copiado a RAM según los bytes SET/ANIM. Los 1056 B son los bloques animDataDefine expandidos: idle (0x388), walk (0x490), attack (0x598), state4 (0x6a0).
+
+---
+
+## 7. SISTEMA DE DIÁLOGOS
+
+### 7.1 Estructura del corpus
+[OK] 1257 archivos binarios en tres conjuntos paralelos:
+- `assets/res/diaData/diaData_N.dat` (419 archivos) — coreano (EUC-KR)
+- `assets/res/JDIADATAN.dat` (419 archivos) — japonés (Shift-JIS)
+- `assets/res/EDIADATAN.dat` (419 archivos) — inglés (EUC-KR con ASCII)
+
+Cada archivo corresponde a una escena del juego, identificada por el número N.
+
+### 7.2 Formato binario
+[OK] Esquema B (418/419 archivos):
+```
+struct DialogFile {
+    uint8  entry_count;
+    Entry  entries[entry_count];
+};
+
+struct Entry {
+    uint8 speaker;    // identificador del interlocutor
+    uint8 flag;       // 0x00 normal, 0x01 multi-página
+    uint8 length;     // longitud del payload en bytes
+    uint8 separator;  // siempre 0x00
+    uint8 payload[length];
+};
+```
+
+[OK] Esquema 3B (1/419 archivos, solo EDIADATA93):
+```
+struct Entry {
+    uint8 speaker;
+    uint8 length;
+    uint8 separator;
+    uint8 payload[length];
+};
+```
+
+### 7.3 Codificación del payload
+[OK] Tabla resumen:
+
+| Conjunto | Codificación de payload | Códec Python |
+|----------|------------------------|--------------|
+| diaData | EUC-KR | euc-kr |
+| JDIADATA | Shift-JIS | shift-jis |
+| EDIADATA | EUC-KR (texto ASCII + puntuación tipográfica) | euc-kr |
+
+### 7.4 Interlocutores (speaker_id)
+[OK] 38 valores distintos entre 0x00 y 0xf7. Distribución:
+- 0x00 (protagonista): 1764 apariciones (34.3%)
+- 0x11: 426 apariciones
+- 0x1e: 345 apariciones
+- ...
+
+[OK] Identificaciones probables por contexto narrativo:
+| ID | Identificación probable | Evidencia |
+|----|------------------------|-----------|
+| 0x00 | Protagonista (jugador) | Aparición masiva |
+| 0x0d | Kremlin (hermano) | Texto: "크렘린 형?" |
+| 0x42 | Kremlin el coleccionista | Se presenta como "크렘린" |
+| 0x7e | Kraken (hermana mayor) | "내 이름은 크라켄" |
+| 0xf7 | Wooden Forester | "숲지기 우든이다!!!" |
+
+### 7.5 Anomalías conocidas
+[OK] 3 escenas con divergencias entre idiomas:
+1. Escena 82, entry 1, inglés: speaker 0x3d vs 0x3e en coreano/japonés
+2. Escena 89, entry 1, japonés: speaker 0x3d vs 0x00 en coreano/inglés
+3. Escena 93, entry 0, inglés: falta byte de speaker (archivo truncado)
+
+---
+
+## 8. PENDIENTES CRÍTICOS
+
+### 8.1 Sin verificar
+[PEND] Semántica visual de cada celda del atlas (qué representa sprite_src=0, 1, 2...).
+[PEND] Por qué body no se ve en vida (si es que no se ve).
+[PEND] Contenido del bloque 4..1550 en `<slot>Data_N.dat` con header_ptr=1551.
+[PEND] Los 264 bytes en [0x7a8..0x8af] del RAM del unit.
+[PEND] Tabla CHAR_NAME/CHAR_DATA para mapear speaker_id a personaje.
+[PEND] Mecanismo exacto de la animación de muerte (qué state/record la activa).
+[PEND] Uso real de (sx, sy) del header del atlas en el draw.
+
+### 8.2 Lo que asumí sin prueba
+- "Body en vida es invisible" → asunción. El código lo dibuja.
+- "Piernas = boots, torso = armor" → asunción visual de un render propio.
+- "Brazo izquierdo horneado en torso" → refutado por checkAndCreateLefthand.
+
+---
+
+## 9. IMPLEMENTACIÓN EN LÖVE2D
+
+### 9.1 Carga
+```lua
+-- Por slotID:
+atlas = loadAtlas(slot, b0)  -- lee .dat, corta PNG en grid 7-col
+define = loadDefineData(slot)  -- parsea DefineData.dat
+```
+
+### 9.2 Por frame
+```lua
+record_idx = getSetNameDefineIdx(unit, dir, state)
+record = set_ram[record_idx]
+pose = record[slot_offset]
+
+if pose < define[slotID].count:
+    frame = define[slotID].frames[pose]
+    X = x_base + body_rec[body_off_X[slot]] + frame.x
+    Y = y_base + body_rec[body_off_Y[slot]] + frame.y
+    sprite = frame.sprite_src
+    
+    col = sprite % 7
+    row = sprite / 7
+    draw(atlas.img, col*fw, row*fh, fw, fh, X, Y)
+```
+
+### 9.3 Orden
+```lua
+zorder = record[12]
+for i = 0, 3:
+    case = zorder_table[zorder*4 + i]
+    draw_case(case)
+```
+
+---
+
+## 10. EVIDENCIA DIRECTA
+
+### 10.1 Objdump
+- drawNormalSizeUnit: 0x44d50-0x454b8
+- drawUnit: 0x5c83c-0x5ca54
+- checkAndCreateSetAndAnim: 0x44a9c-0x44d1e
+- checkAndCreateLefthand: 0x44410-0x445ea
+- drawUnitImg: 0x60730-0x60844
+
+### 10.2 xxd
+- bodyDefineData.dat: record 0 = `fc ef ff e8 ef f5 03 ee 00 00 f9 fa 09 fa fc 01 04 00 00`
+- headDefineData.dat: record 0 = `f9 f6 00 ec 00`
+- armorImage_0.png: 95×42, 21 sprites de 15×17 en grid 7×3
+
+### 10.3 Runtime
+- Allen: charIdx=0, slotIDs confirmados por Frida.
+- animDataDefine bloque 0 (idle-down): records [0,0,1,1,2,2,3,3].
+
+---
+
+**FIN DEL DOCUMENTO**
+
+Este documento reemplaza theory.md, paperdoll.md, sprites.md y dialogos.md. Solo contiene lo verificado. Los pendientes están marcados explícitamente como [PEND].

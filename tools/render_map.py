@@ -159,7 +159,11 @@ def atlas_cell(atlas, v):
 
 
 def compose_floor(m, res_root):
-    """createFullMap @0x49aa4: capa1 desde resultimage_VV, capa2 encima desde resultimage_id2."""
+    """createFullMap @0x49aa4: capa1 desde resultimage_VV, capa2 encima desde resultimage_id2.
+
+    Los tiles se dibujan con GL_DrawSubImageFull = quad GL con glBlendFunc
+    (alpha blend), NO paste en crudo: los margenes transparentes de capa2 dejan
+    ver capa1 debajo. Fondo: GRP_SetColor(0) + GRP_FillBox negro."""
     img1 = Image.open(os.path.join(res_root, "resultimage", "resultimage_%d.png" % m["vv"])).convert("RGBA")
     img2 = Image.open(os.path.join(res_root, "resultimage", "resultimage_%d.png" % m["id2"])).convert("RGBA")
     out = Image.new("RGBA", (m["w"] * TILE, m["h"] * TILE), (0, 0, 0, 255))
@@ -171,7 +175,7 @@ def compose_floor(m, res_root):
             if cell is None:
                 skipped1 += 1
             else:
-                out.paste(img1.crop((cell[0], cell[1], cell[0] + TILE, cell[1] + TILE)), (x * TILE, y * TILE))
+                out.alpha_composite(img1.crop((cell[0], cell[1], cell[0] + TILE, cell[1] + TILE)), (x * TILE, y * TILE))
             v2 = m["c2"][x][y]
             # el motor dibuja capa2 salvo valor 0xFFFF; con bytes solo llega 255,
             # cuyo tile (5,25) cae fuera de todo atlas -> GL lo recorta a nada.
@@ -179,7 +183,7 @@ def compose_floor(m, res_root):
             if cell2 is None:
                 skipped2 += 1
             else:
-                out.paste(img2.crop((cell2[0], cell2[1], cell2[0] + TILE, cell2[1] + TILE)), (x * TILE, y * TILE))
+                out.alpha_composite(img2.crop((cell2[0], cell2[1], cell2[0] + TILE, cell2[1] + TILE)), (x * TILE, y * TILE))
                 drawn2 += 1
     return out, skipped1, skipped2, drawn2
 

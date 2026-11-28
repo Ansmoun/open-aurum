@@ -120,13 +120,13 @@ static void blit_tile(Canvas *dst, const uint8_t *atlas, int aw, int ah,
     int sy = (v / ATLAS_COLS) * TILE;
     if (v < 0 || (v / ATLAS_COLS) >= ah / TILE || (v % ATLAS_COLS) >= aw / TILE)
         return;   /* fuera del atlas: GL recorta a nada (createFullMap @0x49aa4) */
-    for (int y = 0; y < TILE; y++) {
-        int py = dy + y;
-        if (py < 0 || py >= dst->h) continue;
-        const uint8_t *s = atlas + ((size_t)(sy + y) * aw + sx) * 4;
-        uint8_t *o = dst->px + ((size_t)py * dst->w + dx) * 4;
-        memcpy(o, s, (size_t)TILE * 4);
-    }
+    /* createFullMap dibuja cada tile con GL_DrawSubImageFull = quad GL con
+     * glBlendFunc (alpha blend), NO copia en crudo: capa2 con margenes
+     * transparentes deja ver capa1 debajo. La fila del tile es contigua en
+     * el atlas (stride TILE), pero entre filas media el stride del atlas. */
+    for (int yy = 0; yy < TILE; yy++)
+        canvas_blit(dst, atlas + ((size_t)(sy + yy) * aw + sx) * 4, TILE, 1,
+                    dx, dy + yy);
 }
 
 /* loadImageGameObject @0x55d4c: offset px del objeto id (tileInfo 5 B/id). */
@@ -193,6 +193,11 @@ Canvas *map_compose_floor(const GameMap *m, const char *res_root)
         return NULL;
     }
     Canvas *out = canvas_new(m->w * TILE, m->h * TILE);
+    /* createFullMap @0x49aa4: GRP_SetColor(0) + GRP_FillBox negro y luego
+     * tiles por alpha blend; sobre fondo negro opaco (el framebuffer se
+     * muestra negro donde no hay tile). */
+    for (size_t i = 0; i < (size_t)out->w * out->h; i++)
+        out->px[i * 4 + 3] = 255;
     for (int x = 0; x < m->w; x++) {
         for (int y = 0; y < m->h; y++) {
             int i = x * m->h + y;

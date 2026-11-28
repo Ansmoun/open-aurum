@@ -1467,3 +1467,95 @@ Cerrado el ultimo pendiente del render de mapa:
   reproduccion exacta del render a textura del motor; el item "origen de la
   textura" queda cerrado. Solo quedan abiertos los casos especiales de
   drawMapObject (animaciones/alpha por tick).
+
+## 19. SESION NOCTURNA 3c — CADENA DE CREACION DE IMAGEN POR SLOT (checkAndCreate* + createChangePaletteImage + createNewUnitImage)
+
+### 19.1 Convencion de nombres de recursos: los 10 slots resueltos con strings exactos
+Cada checkAndCreate<Slot> @Ghidra (Helmet 0x53718c-base..., ver abajo) construye
+DOS nombres con sprintf(id) y carga TRES recursos:
+
+    res/specialSave/<slot>DefineData.dat      (define: registro por traje -> id de archivo + strings)
+    res/<slot>Data/<slot>Data_<id>.dat        (param_1 de createChangePaletteImage: tabla de PALETAS + layout de ATLAS)
+    res/<slot>Image/<slot>Image_<id>.png      (param_2: PNG base indexado, con chunk PLTE)
+
+Direcciones Ghidra de cada checkAndCreate* y sus 3 strings (resueltas por
+literal-pool + offset de instruccion, verificadas byte a byte en .rodata
+0x868E0-0x86E00; las direcciones de la sesion previa 0x863CE eran un error
+aritmetico: 0x32f00+0x53ace = 0x869CE, no 0x863CE):
+
+    Helmet     @0x537150  define 0x868E3  fmt 0x86908  png 0x86929
+    Head       @0x537450  define 0x8694C  fmt 0x8696F  png 0x8698C
+    Body       @0x539778  define 0x869AB  fmt 0x869CE  png 0x869EB
+    Sword      @0x53bd80  define 0x86A0A  fmt 0x86A2E  png 0x86A4D
+    Shield     @0x53d994  define 0x86A6E  fmt 0x86A93  png 0x86AB4
+    Armor      @0x53ff90  define 0x86AD7  fmt 0x86AFB  png 0x86B1A
+    Righthand  @0x542000  define 0x86B3B  fmt 0x86B63  png 0x86B8A
+    Lefthand   @0x5443b0  define 0x86BB3  fmt 0x86BDA  png 0x86BFF
+    Boots      @0x546510  define 0x86C26  fmt 0x86C4A  png 0x86C69
+    Etclayer   @0x548740  define 0x86C8A  fmt 0x86CB1  png 0x86CD6
+
+### 19.2 REGLA DE ALIAS entre slots hermanos (umbrales literales en el binario)
+Tres slots NO siempre usan sus propios recursos; el sprintf se elige por rama:
+
+    Shield:   id < 0x21 (33)  -> res/swordData/swordData_%d.dat + swordImage (checkAndCreateShield   @0x53d94)
+    Lefthand: id < 0x0e (14)  -> res/righthandData/righthandData_%d.dat + righthandImage (checkAndCreateLefthand @0x5443b0)
+    Etclayer: id < 0x0e (14)  -> res/bootsData/bootsData_%d.dat + bootsImage (checkAndCreateEtclayer @0x548740)
+
+Confirmado por los assets: shieldImage solo existe para ids 33..46,
+lefthandImage solo 14..19, etclayerImage solo 14..15. **Bug del port
+corregido**: image_slot_name() ya tenia los alias de lefthand/etclayer pero
+NO el de shield; con shield_pairs fileIds 0x00-0x2e, 33 escudos se ocultaban
+por falta de PNG. Auditoria final: 659/659 pares (10 tablas) resuelven a
+archivos existentes (antes 61 fallaban, todos de shield).
+
+### 19.3 createChangePaletteImage @0x701d4 — swap de PLTE (semantica completa, desensamblado verificado)
+    createChangePaletteImage(defs_name, png_name, palette_id):
+    - palette_id < 0  -> JNI_CreateImage(png_name): carga el PNG PLANO sin
+      tocar paleta (r0 = param_2 en el desensamblado ELF 0x601e8; el
+      pseudocodigo de Ghidra oculta el argumento). Coincide con el port
+      (variant < 0 -> PNG original).
+    - palette_id >= 0:
+        png  = FILE_GetResourceData(png_name)    (bytes del PNG indexado)
+        defs = FILE_GetResourceData(defs_name)   (el <slot>Data_%d.dat)
+        pos  = PNG_Get_PLTE_POS(png)   (desde offset 8: salta chunks p += len+12 hasta "PLTE"; devuelve inicio del chunk)
+        n    = PNG_Get_PLTE_Count(png) = PNG_ReadInt(pos) / 3
+        tabla: defs[4] (byte) = numero de paletas; entradas de 5 B desde defs+5:
+               [id (byte)] [offset (4 B big-endian via UTIL_ByteToInt)]
+        si ninguna coincide -> offset = 0 (PALETA 0, no error)
+        memcpy(png + pos + 8, defs + offset, n * 3)     (sin chequeo de limites)
+        PNG_Write_CRC(png, pos): len=ReadInt(pos); CRC32(type+data) sobre
+        pos+4..pos+8+len; escrito en pos+8+len (big-endian)
+        return JNI_CreateDataImage(png)
+    - UTIL_ByteToInt @0x7bd74 = BIG-endian 4 B; UTIL_ByteToShort @0x7bd9e = BIG-endian 2 B.
+
+### 19.4 createNewUnitImage @0x534e4 — troceado del atlas (5 columnas, confirmado)
+    createNewUnitImage(img, defs_name, tex_base):
+        buf = FILE_GetResourceData(defs_name)         (EL MISMO <slot>Data_%d.dat)
+        off = UTIL_ByteToInt(buf, 0)                  (i32 BE en bytes 0..3 = offset de la seccion ATLAS)
+        [count u16][cellW u16][cellH u16] en buf+off
+        count x [w u16][h u16] desde buf+off+6
+        por sprite i: GL_CreateSubTextureByImage(tex_base + 4*i, img,
+                          (i % 5) * cellW, (i / 5) * cellH, w_i, h_i)
+    => el <slot>Data_%d.dat tiene DOS secciones: tabla de paletas (byte@4 =
+    nº de paletas, entradas 5 B desde +5) y atlas (offset i32 BE en 0..3:
+    [count][cellW][cellH] + count x [w][h], grid de 5 columnas). Es EXACTAMENTE
+    lo que atlas.c ya parsea (atlas_load_variant, noches 1-2): la auditoria de
+    esta sesion cierra el circuito — el port y el binario coinciden.
+
+### 19.5 checkAndCreate* — cache por slot y parse del DefineData
+- Cache global por slot (array de punteros via GOT): si el puntero del slot
+  es NULL -> malloc y parse completo; si no, la imagen ya existe y no se hace
+  nada (una sola vez por arranque).
+- Estructura en cache (2 ejemplos): Body malloc 0x764, guarda el contador de
+  nombres en offset 0 y los nombres (strings del registro DefineData, 19 B
+  c/u) desde +0x14C; Shield malloc 0x154, nombres de 3 B desde +0xC4.
+  Uso final de esos strings pendiente (probablemente nombres de items);
+  no afecta al render.
+- Parse del <slot>DefineData.dat (formato ya conocido: [flag=1][mult u16][count u8]
+  + count x [n][n x mult]): selecciona el registro con indice = id actual del
+  equipo (leido de la tabla charImageDefine via GOT: body/head/armor usan
+  {id i16, variante i16} stride 4; el resto {id i8, variante i8} stride 2,
+  variante en +1) y copia sus strings al cache.
+- El id del equipo viene de setNameDefine (11 B por record: helmet,head,body,
+  sword,shield,armor,rh,lh,boots,etc,zconfig) -> cierra el circuito con la
+  carga de personajes ya porteada.

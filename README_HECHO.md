@@ -5,6 +5,83 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 
 ---
 
+## 2026-11-29 — Sesion 5e (noche): subsistema BOSS completo (datos + AI) y drawMapObject (casos especiales)
+
+- **CONVENCION DE DIRECCIONES descubierta (critica)**: las cabeceras de
+  `extracted/pdc/*.c` (Ghidra) apuntan a **ELF + 0x10000** (image base).
+  Todo lo citado en docs es ELF real. Hasta ahora las coincidencias fueron
+  casuales (funciones pequeñas); `drawMapObject` pdc `@0x56094` = ELF
+  `0x46094` lo confirmo. Regla anotada en hallazgos §20.1.
+- **tools/elfread.py**: lectura cruda del ELF sin Ghidra (PT_LOAD
+  vaddr->offset; `.word()`, `.sbyte()`, `.cstr()`, volcado de tablas).
+  Resolucion estatica de slots GOT via `.rel.dyn` R_ARM_RELATIVE y literal
+  pools (los offsets de pool pueden ser **negativos**, unpack s32).
+- **tools/bossdump.py -> port/src/bossanim_tables.h**: resuelve desde el
+  ELF las tablas de 6 bosses (ids 0x6F-0x74): filas de datos por fase de
+  19 B (umbrales 70%/30%), maquina de 2 contadores de patron (movimiento
+  @0x11C44C, ataque @0x11C444), tablas de anim skill/ready/motion por boss
+  y la tabla de skill-anim del heroe (63x35).
+- **port/src/bossanim.{h,c}**: `boss_phase_of`, `boss_data_value`,
+  `boss_next_pattern_and_skill` (patrones nuevos + skill + guard 64),
+  `skill_desc_duration`. Golden `tests/bossanim_test.py` (referencia Python
+  independiente que re-deriva las tablas del ELF): **25640 checks, 0
+  fallas**. CLI: `bossanim <bossId>`, `heroskill <skillId> <animId>`.
+- **port/src/boss.{h,c}**: maquina de estados `updateBossUnit @0x5cd68`
+  portada completa (estados 0,1,3,0xB,0xC,0xD,0xE y muerte=4; hooks
+  inyectables para rng/movimiento/skill/eventos porque dependen del resto
+  del motor). Correcciones verificadas contra asm durante la sesion:
+  - `setBossDifficultiy @0x5c078` escribe timer=5 **incondicional**
+    (`str r2,#5 @0x5c0b0`) -> `boss_refresh_phase` sin branch.
+  - Case 1 compara frame >= **0x11C470** (timer universal, slot GOT
+    0x79CA0, pool word @0x5D068 = -532), NO 0x11C440 como decia el
+    contrato. `0x11C440` es el contador de repeticiones (slot 0x79D08,
+    pool @0x5D074 = -428), escrito por `setBossNextPattern` con
+    data[idx2]. Contrato corregido (docs/contract_boss.md §2/§4/§7).
+  - Teleport del caso 0xB con skill 0x23: solo actua en frames pares
+    (`frame & 1` @0x5CE42); impares caen al camino de persecucion.
+  - `decideRunByRandomRate @0x6bb80` (caso 0xE, rate 0x32): si 100%n==0 ->
+    `getRandom(0x2710) % (100/n) == 0`; si no -> `getRandom(0x2710) % 100 < n`.
+  - `getRandom @0x6baf4` es **NO determinista** (lagged xorshift de 16
+    palabras + `srand48(time(NULL)+resultado)` cuando n>0). El port
+    mantiene el RNG inyectable; los goldens usan un LCG identico en C y
+    en Python (seed*1103515245+12345 mod 2^32, resultado=(state>>16)%n).
+    Port exacto del RNG quedo como item abierto (no afecta parity
+    estructural).
+- Golden `tests/boss_test.py`: **217352 checks, 0 fallas** (81 casos: 6
+  bosses x 4 niveles de HP (100%, 50%, 10%, 0) x 3 seeds x 3000 ticks +
+  muerte y guard_off para 0x6F/0x72/0x74). CLI `bossai <bossId> <hp>
+  <hpMax> <nTicks> [seed] [estadoInicial] [guardOff]` con traza completa
+  por tick.
+- **port/src/objdraw.{h,c}**: `drawMapObject @ELF 0x46094` (casos
+  especiales del render de mapa): condicion de sombra (exclusiones
+  0x15/0x2E-0x30, byte shadow_type @0x10673C < 2), pulso de fuego 0x2E
+  (`v=(ca+cb)%24/3`, alpha=255-v*26), 0x2F/0x30 (gate @0x11BBEC id 0x30),
+  variante 0x84/0x85 (tab85={0,3,6,9,12,15}, alpha=200-v*5, SCALE(-3),
+  overlay a18 x+9,y+14), 0x18 (mod-4 firmado via mask 0x80000003, 3->1,
+  alpha 255-v*50, overlay dc x+6,y+13), 0x19/0x15, overlays por defecto
+  para ids 5/10/0x35/0x4E/0x4F (alpha_pulse_12), 0x58 (doble draw de e0
+  con alpha antes de cada uno), humo (0x5A x+86; 0x61-0x62 x+38; signed
+  div-4; 5 fases; SUBIMGEX 62x52), id 99 (ca%42>5 -> return sin tick; 6
+  fases de sub-imagen). Contadores globales: `counter_a`=0x1066B0,
+  `counter_b`=0x10FB34 (+1 al final de CADA drawMapObject completado;
+  los early-return no incrementan), par aux 0x1EA100/0x10FDB0 para
+  animacion/humo. El port emite **ops de render como traza**
+  (SHADOWIMG/ALPHA/SCALE/IMG/IMGEX/SUBIMGEX/SUBIMG9) en vez de
+  rasterizar, porque los PNG de overlays estan sin identificar (item
+  abierto §6.4 de contract_map).
+- Golden `tests/objdraw_test.py`: **4856 checks, 0 fallas** (238 casos:
+  barrido de 36 ids x 6 pares de contadores x 8 ticks + barridos de humo
+  + shadow_type 0/2 + gate 0/1). CLI `objanim <id> <n_ticks> [ca] [cb]
+  [auxA] [auxB] [shadowType] [gate] [imgw] [imgh]`.
+- **contract_map.md**: §6.3 nuevo (despacho por id, tabla de globals,
+  auxiliares, humo), §6.4 items abiertos (identificacion de PNGs de
+  overlays, incrementadores de contadores, semantica de flags GRP),
+  loadEvent renombrado a §6.5.
+- Regresion completa verde: golden (pixel), camera 7/7, dialog 1256/1257,
+  frame 5/5 maxdiff=0, scaled, bossanim 25640, boss 217352, objdraw 4856.
+
+---
+
 ## 2026-11-29 — Sesion 5d (noche): cadena de creacion de imagen por slot (hallazgos §19) + fix de 33 escudos invisibles
 
 - **Convencion de recursos de los 10 slots resuelta con strings exactas**

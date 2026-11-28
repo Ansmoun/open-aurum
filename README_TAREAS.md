@@ -46,17 +46,26 @@ direcciones), después el C limpio. Orden propuesto:
       composición del suelo en `createFullMap` @0x49aa4 (capa1 + overlay
       capa2 desde atlases `resultimage_%d`, 10 columnas), colisión via
       flags (loadTile + footprints de capa3), capa3 = lógica
-      (objetos/portales/spawns). Queda: `loadEvent`, `drawMapObject`,
-      origen de `tileInfo`, port C.
+      (objetos/portales/spawns). `loadEvent` y `drawMapObject` PORTADOS
+      (Sesiones 5e: `port/src/objdraw.c` + contract_map §6.3; contract_map
+      §6.5): drawMapObject cubre sombras, pulsos de alpha, humo e id 99;
+      queda identificar los PNG de overlays (§6.4) y el origen de
+      `tileInfo`.
 - [x] **dialogs** — PORTADO Y VERIFICADO (Sesión 5): `port/src/dialog.{h,c}`
       + modo CLI `dialog` + `tests/dialog_test.py` (referencia Python
       independiente, 1256/1257 ok; EDIADATA93 = anomalía también presente en
       el binario). Formato real u16 LE documentado en `docs/Aurum.md` §7.2
       (corregido a favor del binario).
-- [ ] **game logic** — combate, habilidades (`getHeroSkillMotionAnimNumber`,
-      `getBossSkillMotionAnimNumber`), items (`ITEM_DATA`, `SKILL_DATA`,
-      `EQUIP_ITEM_DROPRATE_*`), tienda (`KAPRA_SERVICE_DATA`), patrones de boss
-      (`BOSS_PATTERN_MARDUK`, …).
+- [x] **boss** — PORTADO Y VERIFICADO (Sesion 5e noche): datos por fase
+      (19 B/fase, umbrales 70%/30%) + maquina de patrones en
+      `port/src/bossanim.{h,c}` (golden 25640/0) y AI `updateBossUnit
+      @0x5cd68` en `port/src/boss.{h,c}` (golden 217352/0; timer
+      0x11C470, repeticiones 0x11C440, teleport frame&1, RNG
+      nondeterminista inyectable). Contrato: docs/contract_boss.md.
+- [ ] **game logic (resto)** — combate, habilidades del heroen combate,
+      items (`ITEM_DATA`, `SKILL_DATA`, `EQUIP_ITEM_DROPRATE_*`),
+      tienda (`KAPRA_SERVICE_DATA`), spawn de minions
+      (`spawnBossMonster @0x5ccb4`).
 - [ ] **audio** — `BGM_LoadResource`, `sound/` (WAV/OGC?).
 - [ ] **UI / input / save** — menús (`drawInGameMenuSkillTree` @0x533f8, …),
       touch, `specialSave` restante.
@@ -159,8 +168,10 @@ direcciones), después el C limpio. Orden propuesto:
       `cPtO @0x70d10` = px/18, protocolo de setAllUnitPosition/movimiento.
       **Frame end-to-end**: modo CLI `frame` (mapa precompuesto + camara +
       grid + paperdoll en la posición exacta de drawMap) con golden
-      `tests/frame_test.py` 5/5 maxdiff=0. Queda del render: drawMapObject
-      con casos especiales (animaciones/alpha). El ORIGEN de la textura
+      `tests/frame_test.py` 5/5 maxdiff=0. **drawMapObject @0x46094 CERRADO**
+      (Sesion 5e: port/src/objdraw.{h,c} + golden 4856/0 a nivel de ops de
+      render; pendiente solo identificar los PNG de overlays, contract_map
+      §6.4). El ORIGEN de la textura
       precompuesta quedo cerrado en §18.10: createFullMap @0x49aa4 es un
       render-a-textura 1024x1024 (capa1 siempre + capa2 si v!=-1) y el
       layout del board es capa1 0xA36 / capa2 0x1E88 / capa3 0x32DA

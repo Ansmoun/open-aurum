@@ -1559,3 +1559,73 @@ archivos existentes (antes 61 fallaban, todos de shield).
 - El id del equipo viene de setNameDefine (11 B por record: helmet,head,body,
   sword,shield,armor,rh,lh,boots,etc,zconfig) -> cierra el circuito con la
   carga de personajes ya porteada.
+
+## 20. SESION NOCTURNA 5e — BOSS AI (updateBossUnit) + drawMapObject CASOS ESPECIALES
+
+### 20.1 CONVENCION DE DIRECCIONES: Ghidra = ELF + 0x10000
+- Las cabeceras de `extracted/pdc/*.c` dicen `@ 00056094` etc. Ese numero
+  es la direccion Ghidra (image base 0x10000). La direccion ELF real es
+  Ghidra - 0x10000.
+- Evidencia: `drawMapObject` pdc `@0x56094` -> ELF `0x46094`; leer ELF
+  0x56094 con capstone da basura (otra funcion). Hasta esta sesion las
+  coincidencias casuales (funciones alineadas igual) enmascararon el
+  offset. REGLA: todo lo citado en docs/contracts es ELF; para convertir
+  pdc->ELF restar 0x10000.
+
+### 20.2 Boss AI: correcciones contra asm (updateBossUnit @0x5cd68)
+- `setBossDifficultiy @0x5c078`: escribe timer=5 INCONDICIONAL
+  (`movs r2,#5` @0x5C0AA; `str r2,[r3]` @0x5C0B0) al refrescar fase.
+  El port tenia un branch erroneo; corregido.
+- Case 1 compara frame >= **0x11C470** (timer universal de update, no el
+  contador de repeticiones). Resolucion: `ldr r0,[pc,#imm]` ->
+  pool word @0x5D068 = **-532** -> `add r0,pc` -> slot GOT **0x79CA0**,
+  cuyo R_ARM_RELATIVE apunta a 0x11C470.
+- El contador de repeticiones es **0x11C440** (pool word @0x5D074 = **-428**
+  -> slot GOT 0x79D08), escrito por `setBossNextPattern` con data[idx2].
+- `setBossNextPattern` hace TODO el trabajo del case 0:
+  setBossDifficultiy + avanzar ambos patrones (0x11C44C movimiento,
+  0x11C444 ataque) + escribir flag83/target + repeticiones.
+- Teleport del case 0xB con skill 0x23: `frame & 1` @0x5CE42 — solo
+  frames pares teleportean; los impares caen al camino de persecucion.
+- Case 0xE: `decideRunByRandomRate(0x32)` + timer =
+  `getRandom(10) + 0x1E - phase*5`; al completar, el boss 0x6F dispara
+  el evento 0x11 incondicionalmente.
+- Case 0xB al vencer el timer: repeats-- -> timer=0 -> estado 0xC.
+- Tint del case 0xD: `unit[0xCC] = 0x87D2EE`, mode_c9 = 5.
+
+### 20.3 RNG del juego: NON determinista (getRandom @0x6baf4)
+- Lagged xorshift de 16 palabras PERO cuando n>0 re-seeda
+  `srand48(time(NULL) + resultado)` -> dos llamadas con la misma seed del
+  xorshift dan resultados distintos entre ticks.
+- `decideRunByRandomRate @0x6bb80` (rate n): n<=0 -> false; n>=101 ->
+  true; si 100%n==0 -> `(getRandom(0x2710) % (100/n)) == 0`; si no ->
+  `(getRandom(0x2710) % 100) < n`.
+- Decision del port: `rng(int n)` inyectable; los goldens usan un LCG
+  identico en C y Python (state = seed*1103515245+12345 mod 2^32;
+  resultado = (state>>16) % n). Parity estructural verificada; port
+  exacto del xorshift+reseed como item abierto.
+
+### 20.4 drawMapObject @0x46094: globals y despacho por id
+- `counter_a` = **0x1066B0**, `counter_b` = **0x10FB34** (+1 al final de
+  CADA drawMapObject que llega a un exit comun; los early-return NO
+  incrementan). Par auxiliar de animacion/humo: **0x1EA100** /
+  **0x10FDB0**.
+- `shadow_type` byte @**0x10673C** (<2 habilita sombras); gate byte
+  @**0x11BBEC** (id 0x30); tabla de anim @0x11C7B4; handles de overlays
+  en struct @0x106408 campos 0xD4/0xD8/0xDC/0xE0/0xEC; overlay extra
+  @0x10FB20+0x18; imagen de humo @0x11C670+0xD0.
+- Verificado en asm: case 0x18 usa mask **0x80000003** (mod-4 firmado,
+  3->1) para el indice de alpha 255-v*50; case 0x58 hace DOBLE
+  `GRP_SetAlpha` con la misma formula 255-v*0x32 antes de cada draw
+  (x+4,y+37 y x+36,y+22); humo case 2 = y-0x1E solamente (sin cambio de x).
+- Port en `port/src/objdraw.{h,c}` a nivel de ops de render (traza), no
+  raster: los PNG de overlays siguen sin identificar (§6.4 de
+  contract_map). Golden 4856/0 contra traduccion Python independiente del
+  pseudocodigo.
+
+### 20.5 Boss: datos de tablas (para tools/bossdump.py)
+- Tablas de filas 19 B por fase: 0x6F->0xD9075, 0x70->0xD90E7, 0x71->0xD9120,
+  0x72->0xD90AE, 0x73->0xD903C, 0x74->0xD9003. SKILL_DESC = 0xD9A66,
+  stride 0x12.
+- Umbrales de fase 70%/30% de hp_max; phase afecta timer del caso 0xE
+  (resta phase*5) y datos de patron.

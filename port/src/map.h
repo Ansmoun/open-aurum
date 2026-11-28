@@ -37,4 +37,14 @@ Canvas *map_compose_floor(const GameMap *m, const char *res_root);
  * anclada a (x*18+xoff, y*18+yoff). Devuelve cuantos dibujo. */
 int map_compose_objects(Canvas *base, const GameMap *m, const char *res_root);
 
+/* Ids capa3 con rama animada en drawMapObject @0x56094 (obj_draw_object):
+ * 21/24/25 (agua-fuentes), 46/47 (alfa pulsante), 48 (portal), 132/133
+ * (bobbing + overlay). En el motor NO se dibujan como imagen completa:
+ * drawMapObject emite SUBIMGEX de un solo frame (w*idx del atlas). */
+int map_obj_id_animated(int v);
+
+/* loadImageGameObject @0x55d4c: offset px de anclaje del objeto id
+ * (tileInfo 5 B/id) para img de altura img_h. 0 = sin imagen (fp < 1). */
+int map_obj_anchor(int oid, int img_h, int *ox, int *oy);
+
 #endif

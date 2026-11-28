@@ -387,6 +387,15 @@ int paperdoll_draw_frame_scaling(const Paperdoll *p, int state, int dir, int fra
  * (helmet..etc en orden de slot). Traje = indice en pairs[slot] con
  * (orig, variante); sin match -> orig (comportamiento del juego: el valor
  * original de setPartyDefine queda en unit+slot). */
+/* setUnitImageNumber @0x69290: entry de setNameDefine/animDataDefine =
+ * arquetipo de charImageDefine[charIdx].u16[0]. Los heros jugables son
+ * charIdx seleccion*6 (selectHeroTouch @0x4a7b0): 0/6/12 -> heads distintos. */
+int paperdoll_arch(int charIdx)
+{
+    const unsigned char *cid = charImageDefine_bytes + charIdx * 22;
+    return cid[0] | (cid[1] << 8);
+}
+
 void paperdoll_resolve_parts(int charIdx, int out_part_id[NUM_SLOTS])
 {
     const unsigned char *cid = charImageDefine_bytes + charIdx * 22;

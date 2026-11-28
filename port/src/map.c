@@ -148,9 +148,22 @@ static int obj_offset(const uint8_t *ti, int oid, int img_h, int *ox, int *oy)
     return 1;
 }
 
+/* Anclaje publico (para los ids animados que el front-end dibuja en vivo). */
+int map_obj_anchor(int oid, int img_h, int *ox, int *oy)
+{
+    return obj_offset(tileinfo_bytes, oid, img_h, ox, oy);
+}
+
+int map_obj_id_animated(int v)
+{
+    return v == 21 || v == 24 || v == 25 || v == 46 || v == 47 ||
+           v == 48 || v == 132 || v == 133;
+}
+
 /* drawMap @0x33b3c (solo el camino por defecto de drawMapObject @0x56094:
- * GRP_DrawImage de la imagen completa; los ids animados quedan pendientes).
- * Compone directamente sobre `base` (una sola mezcla alpha, igual que la
+ * GRP_DrawImage de la imagen completa; los ids animados se excluyen porque
+ * el motor dibuja un solo frame del atlas por drawMapObject). Compone
+ * directamente sobre `base` (una sola mezcla alpha, igual que la
  * referencia Python). Devuelve cuantos objetos dibujo. */
 int map_compose_objects(Canvas *base, const GameMap *m, const char *res_root)
 {
@@ -160,7 +173,7 @@ int map_compose_objects(Canvas *base, const GameMap *m, const char *res_root)
     for (int x = 0; x < m->w; x++) {
         for (int y = 0; y < m->h; y++) {
             int v = m->capa3[x * m->h + y];
-            if (v == 0xFFFF || v >= 0x91) continue;
+            if (v == 0xFFFF || v >= 0x91 || map_obj_id_animated(v)) continue;
             int ox, oy;
             if (!have[v]) {
                 char p[256];

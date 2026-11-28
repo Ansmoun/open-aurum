@@ -1,3 +1,5 @@
+# .RECIPEPREFIX hace las recetas independientes de los TABs (robusto a copiar/pegar).
+.RECIPEPREFIX := >
 CC      ?= cc
 CFLAGS  ?= -O2 -std=c99 -Wall -Wextra -Isrc
 LDFLAGS ?= -lm
@@ -8,10 +10,23 @@ BIN := build/paperdoll
 all: $(BIN)
 
 $(BIN): $(SRC) src/paperdoll.h src/map.h src/datfile.h src/atlas.h src/raster.h src/dialog.h src/camera.h src/bossanim.h src/bossanim_tables.h src/boss.h src/objdraw.h src/tables.h
-	@mkdir -p build
-	$(CC) $(CFLAGS) $(SRC) $(LDFLAGS) -o $@
+>mkdir -p build
+>$(CC) $(CFLAGS) $(SRC) $(LDFLAGS) -o $@
 
 clean:
-	rm -rf build
+>rm -rf build
 
-.PHONY: all clean
+# Front-end raylib (requiere RAYLIB_HOME apuntando a una compilacion de
+# raylib con libraylib.a en $(RAYLIB_HOME)/src; en el sandbox: ../raylib-src).
+RAYLIB_HOME ?= ../raylib-src
+RAYLIB_LDFLAGS ?= -lX11 -lXrandr -lXi -lXcursor -lXinerama -lGL
+RAYAPP_SRC := $(filter-out src/main.c,$(SRC)) src/rayapp.c
+
+build/rayapp: $(RAYAPP_SRC) $(RAYLIB_HOME)/src/libraylib.a
+>mkdir -p build
+>$(CC) $(CFLAGS) -I$(RAYLIB_HOME)/src $(RAYAPP_SRC) $(LDFLAGS) -L$(RAYLIB_HOME)/src -lraylib $(RAYLIB_LDFLAGS) -Wl,--allow-multiple-definition -o $@
+>@echo "nota: raylib y el port incrustan ambos stb_image; --allow-multiple-definition usa la primera definicion (mismo codigo)"
+
+rayapp: build/rayapp
+
+.PHONY: all clean rayapp

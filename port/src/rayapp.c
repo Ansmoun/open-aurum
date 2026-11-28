@@ -46,6 +46,7 @@
 #include "item.h"
 #include "gamedata.h"
 #include "tables.h"
+#include "atlas.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -197,6 +198,8 @@ typedef struct {
     int state;
     int dir;
     int attack_done;
+    int wall_dir;    /* u[0x97] en modo rozar-pared (0xb4) */
+    int wall_sign;   /* u[0xb6]: sentido de rotacion contra paredes */
     Paperdoll *pd;
 } Hero;
 
@@ -207,6 +210,7 @@ static void spawn_hero(int hero, int charIdx, int tx, int ty)
 {
     unsigned char *u = unitpool_add_new_unit(&g_pool, charIdx, 0);
     if (!u) { fprintf(stderr, "pool agotado\n"); exit(1); }
+    u[0] = (unsigned char)((u - g_units) / 0x1e0);   /* byte 0 = indice de pool */
     g_hero[hero].pool_idx = u[0];
     g_hero[hero].state = STATE_IDLE;
     g_hero[hero].dir = 0;
@@ -216,7 +220,7 @@ static void spawn_hero(int hero, int charIdx, int tx, int ty)
 
     int parts[NUM_SLOTS];
     paperdoll_resolve_parts(charIdx, parts);
-    g_hero[hero].pd = paperdoll_load(g_assets_root, parts, 0);
+    g_hero[hero].pd = paperdoll_load(g_assets_root, parts, paperdoll_arch(charIdx));
     if (!g_hero[hero].pd) {
         fprintf(stderr, "paperdoll del heroe %d no cargo\n", charIdx);
         exit(1);
@@ -232,77 +236,391 @@ static void refresh_unit_arrays(void)
     }
 }
 
-/* Colision: flags del mapa (loadTile @0x33358: 0 = transitable) + celda
- * del board libre (occupant 0xff/-1 o la propia unidad). */
-static int can_walk(int px, int py, int unit_idx, const GameMap *m)
+/* Colision REAL: checkPositionMoveO @0x23728 (portada en unitpool.c).
+ * Celda ocupada por OTRA unidad = bloqueada; el original jamas intercala. */
+static int can_walk_tile(int tx, int ty, int unit_idx)
 {
-    int tx = board_cpto(px), ty = board_cpto(py);
-    if (tx < 0 || ty < 0 || tx >= m->w || ty >= m->h) return 0;
-    if (m->flags[tx * m->h + ty] != 0) return 0;
-    int w = (signed char)g_board[0x5155];
-    int h = (signed char)g_board[0x5156];
-    if (tx >= w || ty >= h) return 0;
-    signed char occ = (signed char)g_board[tx * 0x33 + ty + 0x472c];
-    if (occ == -1 || occ == (signed char)unit_idx) return 1;
-    if (occ == 0x7f || (occ & 0x80)) return 0;
-    return 1;
+    return unitpool_check_position_move_o(&g_pool, tx, ty, unit_idx, 0);
 }
 
 static void occupy(int old_tx, int old_ty, int new_tx, int new_ty, int idx)
 {
+    /* board_set/remove_unit_cell operan sobre board+0x472c (ver camera.h):
+     * sin el base escriben en la zona de flags y la unidad queda sin
+     * registrar (desaparecia al salir su tile de spawn del viewport). */
     if (old_tx >= 0)
-        board_remove_unit_cell(g_board, (signed char)g_board[0x5155],
+        board_remove_unit_cell(g_board + 0x472c, (signed char)g_board[0x5155],
                                (signed char)g_board[0x5156], old_tx, old_ty,
                                (unsigned char)idx);
-    board_set_unit_cell(g_board, (signed char)g_board[0x5155],
+    board_set_unit_cell(g_board + 0x472c, (signed char)g_board[0x5155],
                         (signed char)g_board[0x5156], new_tx, new_ty,
                         (unsigned char)idx, 1);
 }
 
-static void step_hero(Hero *h, int mdx, int mdy, const GameMap *m)
+/* ---- movimiento REAL (decompilado de libGameNDKLIB.so) ----
+ * dirvec @ELF 0x7d8c0 (tabla de 8 dirs x (dx,dy) i8); 0=abajo, antihorario.
+ * getTargetDirection1 @0x70dd2; getRotateDirection @0x70dfe;
+ * moveMap @0x69cc8 (diagonal x7/10 con trunc, centrado x en vertical);
+ * unitWarMove @0x64808 (lider: intercambio con ocupante nuestro);
+ * updateOurUnit @0x6bacc: el seguidor copia u[0x83] del lider y sigue con
+ * radio^2 = 2916 = 54^2 (literal ELF 0x5bd04);
+ * moveFieldUnitToTarget @0x6a2b4 (8-dir, clamp al delta, slide por ejes,
+ * rotacion contra paredes); newGameUnit @0x68c80: u[0x83] = 9. */
+static const signed char DIRVEC[8][2] = {
+    { 0, 1}, {-1, 1}, {-1, 0}, {-1,-1}, { 0,-1}, { 1,-1}, { 1, 0}, { 1, 1}
+};
+#define FOLLOW_RADIUS2 2916
+#define HERO_BASE_SPEED 9
+
+static int get_target_direction1(int dx, int dy)
 {
-    unsigned char *u = g_units + (size_t)h->pool_idx * 0x1e0;
-    int px = *(short *)(u + 0x92), py = *(short *)(u + 0x94);
-    int ntx = board_cpto(px), nty = board_cpto(py);
-    int npx = px + mdx, npy = py + mdy;
+    if (dx == 0) return (dy < 0) ? 4 : 0;
+    if (dx < 0)  return (dy > 0) ? 1 : (dy == 0 ? 2 : 3);
+    return (dy > 0) ? 7 : (dy == 0 ? 6 : 5);
+}
 
-    if (!can_walk(npx, npy, h->pool_idx, m)) {
-        /* deslizar por el eje libre (como el motor al rozar paredes) */
-        if (mdx && can_walk(px + mdx, py, h->pool_idx, m)) npy = py;
-        else if (mdy && can_walk(px, py + mdy, h->pool_idx, m)) { npx = px; }
-        else { npx = px; npy = py; }
-    }
-    if (npx == px && npy == py) return;
+static int rotate_dir(int dir, int step)
+{
+    dir += step;
+    while (dir > 7) dir -= 8;
+    while (dir < 0) dir += 8;
+    return dir;
+}
 
+static void apply_step(unsigned char *u, int idx, int px, int py, int sx, int sy)
+{
+    int otx = board_cpto(px), oty = board_cpto(py);
+    int npx = px + sx, npy = py + sy;
+    int ntx = board_cpto(npx), nty = board_cpto(npy);
+    if (ntx != otx || nty != oty)
+        occupy(otx, oty, ntx, nty, idx);
     *(short *)(u + 0x92) = (short)npx;
     *(short *)(u + 0x94) = (short)npy;
-    int tx = board_cpto(npx), ty = board_cpto(npy);
-    if (tx != ntx || ty != nty) occupy(ntx, nty, tx, ty, h->pool_idx);
+}
+
+static void step_hero(Hero *h, int mdx, int mdy, const GameMap *m)
+{
+    (void)mdx; (void)mdy; (void)m;
+    unsigned char *u = g_units + (size_t)h->pool_idx * 0x1e0;
+    int dir = h->dir;
+    int dist = u[0x83] ? u[0x83] : HERO_BASE_SPEED;
+    int sx = DIRVEC[dir][0] * dist, sy = DIRVEC[dir][1] * dist;
+    if (dir & 1) { sx = sx * 7 / 10; sy = sy * 7 / 10; }
+    int px = *(short *)(u + 0x92), py = *(short *)(u + 0x94);
+    int otx = board_cpto(px), oty = board_cpto(py);
+    int ntx = board_cpto(px + sx), nty = board_cpto(py + sy);
+
+    int swapped = -1, backdir = 0;
+    if (ntx != otx || nty != oty) {
+        signed char occ = (signed char)g_board[ntx * 0x33 + nty + 0x472c];
+        /* unitWarMove @0x64808: ocupante NUESTRO -> intercambio; el
+         * desplazado se suelta DETRAS del lider (dir+4, dropUnit) DESPUES
+         * de mover al lider. */
+        if (occ >= 0 && occ != h->pool_idx && occ != 0x7f && !(occ & 0x80) &&
+            *(short *)(g_units + (size_t)occ * 0x1e0 + 0xa6) == 0) {
+            int back = rotate_dir(dir, 4);
+            board_remove_unit_cell(g_board + 0x472c,
+                                   (signed char)g_board[0x5155],
+                                   (signed char)g_board[0x5156],
+                                   ntx, nty, (unsigned char)occ);
+            swapped = occ;
+            backdir = back;
+        } else if (!can_walk_tile(ntx, nty, h->pool_idx)) {
+            /* deslizar por el eje libre (busqueda de esquina de moveMap) */
+            if (sx && (board_cpto(px + sx) == otx ||
+                       can_walk_tile(board_cpto(px + sx), oty, h->pool_idx))) {
+                apply_step(u, h->pool_idx, px, py, sx, 0);
+            } else if (sy && (board_cpto(py + sy) == oty ||
+                       can_walk_tile(otx, board_cpto(py + sy), h->pool_idx))) {
+                apply_step(u, h->pool_idx, px, py, 0, sy);
+            }
+            return;
+        }
+    }
+    apply_step(u, h->pool_idx, px, py, sx, sy);
+    if (swapped >= 0)
+        unitpool_drop_unit(&g_pool, (unsigned)(otx + DIRVEC[backdir][0]),
+                           (unsigned)(oty + DIRVEC[backdir][1]), swapped, 0);
 }
 
 static void follow_leader(Hero *h, const GameMap *m)
 {
+    (void)m;
     unsigned char *me = g_units + (size_t)h->pool_idx * 0x1e0;
     unsigned char *ld = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
+    /* updateOurUnit @0x6bacc: el seguidor copia la velocidad del lider */
+    me[0x83] = ld[0x83];
     int dx = (int)*(short *)(ld + 0x92) - (int)*(short *)(me + 0x92);
     int dy = (int)*(short *)(ld + 0x94) - (int)*(short *)(me + 0x94);
-    if (abs(dx) < 20 && abs(dy) < 20) {
+    /* closeUnitBetweenP @0x57ae8 con radio^2 = 2916 (54 px = 3 tiles) */
+    if (dx * dx + dy * dy <= FOLLOW_RADIUS2) {
         h->state = STATE_IDLE;
+        h->wall_dir = -1;
         return;
     }
     h->state = STATE_WALK;
-    h->dir = (abs(dx) > abs(dy))
-        ? (dx > 0 ? 6 : 2) : (dy > 0 ? 0 : 4);
-    int mdx = (dx > 0) - (dx < 0), mdy = (dy > 0) - (dy < 0);
-    step_hero(h, mdx, mdy, m);
+    int dir = get_target_direction1(dx, dy);
+    int dist = me[0x83] ? me[0x83] : HERO_BASE_SPEED;
+    int sx = DIRVEC[dir][0] * dist, sy = DIRVEC[dir][1] * dist;
+    if (dir & 1) { sx = sx * 7 / 10; sy = sy * 7 / 10; }
+    /* clamp al delta restante (por componente, valor absoluto) */
+    if (sx && abs(sx) > abs(dx)) sx = dx;
+    if (sy && abs(sy) > abs(dy)) sy = dy;
+
+    int px = *(short *)(me + 0x92), py = *(short *)(me + 0x94);
+    int otx = board_cpto(px), oty = board_cpto(py);
+    int ntx = board_cpto(px + sx), nty = board_cpto(py + sy);
+    if ((ntx == otx && nty == oty) || can_walk_tile(ntx, nty, h->pool_idx)) {
+        apply_step(me, h->pool_idx, px, py, sx, sy);
+        h->dir = dir;
+        h->wall_dir = -1;
+        return;
+    }
+    /* slide por ejes: (0,sy) luego (sx,0) */
+    if (sy && ((board_cpto(py + sy) == oty) ||
+               can_walk_tile(otx, board_cpto(py + sy), h->pool_idx))) {
+        apply_step(me, h->pool_idx, px, py, 0, sy);
+        h->dir = dir;
+        h->wall_dir = -1;
+        return;
+    }
+    if (sx && ((board_cpto(px + sx) == otx) ||
+               can_walk_tile(board_cpto(px + sx), oty, h->pool_idx))) {
+        apply_step(me, h->pool_idx, px, py, sx, 0);
+        h->dir = dir;
+        h->wall_dir = -1;
+        return;
+    }
+    /* bloqueado: rotacion de direccion (getRotateDirection, hasta 8) */
+    if (h->wall_dir < 0) {
+        h->wall_dir = dir;
+        h->wall_sign = 1;
+    }
+    for (int k = 0; k < 8; k++) {
+        h->wall_dir = rotate_dir(h->wall_dir, h->wall_sign);
+        int wx = DIRVEC[h->wall_dir][0] * dist, wy = DIRVEC[h->wall_dir][1] * dist;
+        if (h->wall_dir & 1) { wx = wx * 7 / 10; wy = wy * 7 / 10; }
+        int wtx = board_cpto(px + wx), wty = board_cpto(py + wy);
+        if ((wtx == otx && wty == oty) || can_walk_tile(wtx, wty, h->pool_idx)) {
+            apply_step(me, h->pool_idx, px, py, wx, wy);
+            return;
+        }
+    }
+    h->wall_dir = -1;
 }
 
 /* ------------------------------------------------------------------ */
-/* objdraw (casos especiales en vivo) + dialog                         */
+/* objdraw (ids animados capa3 en vivo) + dialog                       */
 
 static int g_obj_ops;
 
-static void emit_count(const char *line) { (void)line; g_obj_ops++; }
+/* Los ids animados capa3 (map_obj_id_animated) NO van precompuestos en el
+ * suelo: drawMapObject @0x46094 emite ops GRP por frame (SUBIMGEX de UN
+ * frame del atlas) y este rasterizador las aplica sobre el viewport. */
+#define OBJ_MAX_OPS 48
+static char g_ops[OBJ_MAX_OPS][72];
+static int g_opn;
+
+static void op_capture(const char *line)
+{
+    if (g_opn < OBJ_MAX_OPS)
+        snprintf(g_ops[g_opn], sizeof g_ops[0], "%s", line);
+    g_opn++;
+    g_obj_ops++;
+}
+
+static uint8_t *g_objimg[0x91];
+static int g_objimg_w[0x91], g_objimg_h[0x91], g_objimg_ok[0x91];
+
+static uint8_t *obj_img_get(int id)
+{
+    if (id < 0 || id >= 0x91) return NULL;
+    if (!g_objimg_ok[id]) {
+        char p[256];
+        snprintf(p, sizeof p, "%s/objImage/objImage_%d.png", g_assets_root, id);
+        g_objimg[id] = image_load_png(p, &g_objimg_w[id], &g_objimg_h[id]);
+        g_objimg_ok[id] = 1;
+    }
+    return g_objimg[id];
+}
+
+/* overlays de objdraw (FILE name): res/img/playing y res/img/effects */
+static uint8_t *overlay_img_get(const char *name, int *w, int *h)
+{
+    static uint8_t *im[8];
+    static int iw[8], ih[8];
+    static char in[8][32];
+    static int n;
+    for (int i = 0; i < n; i++)
+        if (strcmp(in[i], name) == 0) { *w = iw[i]; *h = ih[i]; return im[i]; }
+    if (n >= 8) return NULL;
+    char p[256];
+    if (strncmp(name, "effects_", 8) == 0)
+        snprintf(p, sizeof p, "%s/img/effects/%s", g_assets_root, name);
+    else
+        snprintf(p, sizeof p, "%s/img/playing/%s", g_assets_root, name);
+    uint8_t *r = image_load_png(p, &iw[n], &ih[n]);
+    if (!r) return NULL;
+    snprintf(in[n], sizeof in[0], "%s", name);
+    im[n] = r;
+    *w = iw[n];
+    *h = ih[n];
+    return r;
+}
+
+#define DIV255(a) ((((a) >> 8) + (a)) >> 8)
+
+static void blit_obj(Canvas *dst, const uint8_t *src, int stride,
+                     int sx0, int sy0, int sw, int sh,
+                     int x, int y, int amul, int shadow);
+
+/* blit con escala (GRP_SetScale: factor s/10, anclado arriba-izq). */
+static void blit_obj_scaled(Canvas *dst, const uint8_t *src, int stride,
+                            int sx0, int sy0, int sw, int sh,
+                            int x, int y, int amul, int shadow, int scale)
+{
+    if (scale == 10) {
+        blit_obj(dst, src, stride, sx0, sy0, sw, sh, x, y, amul, shadow);
+        return;
+    }
+    int dw = sw * scale / 10, dh = sh * scale / 10;
+    if (dw < 1) dw = 1;
+    if (dh < 1) dh = 1;
+    for (int dy2 = 0; dy2 < dh; dy2++) {
+        int ddy = y + dy2;
+        if (ddy < 0 || ddy >= dst->h) continue;
+        int sy = dy2 * 10 / scale;
+        for (int dx2 = 0; dx2 < dw; dx2++) {
+            int ddx = x + dx2;
+            if (ddx < 0 || ddx >= dst->w) continue;
+            int sxx = dx2 * 10 / scale;
+            const uint8_t *s = src + ((size_t)(sy0 + sy) * stride + sx0 + sxx) * 4;
+            if (s[3] == 0) continue;
+            int ea = (s[3] * amul) / 255;
+            if (ea <= 0) continue;
+            uint8_t *dp = dst->px + ((size_t)ddy * dst->w + ddx) * 4;
+            unsigned blend = (unsigned)dp[3] * (255 - ea);
+            unsigned outa = (unsigned)ea * 255 + blend;
+            unsigned coef1 = (unsigned)ea * 255 * 255 * 128 / outa;
+            unsigned coef2 = 255 * 128 - coef1;
+            for (int ch = 0; ch < 3; ch++) {
+                unsigned t = (shadow ? 0u : (unsigned)s[ch]) * coef1 +
+                             (unsigned)dp[ch] * coef2;
+                dp[ch] = (uint8_t)(DIV255(t + (0x80 << 7)) >> 7);
+            }
+            dp[3] = (uint8_t)DIV255(outa + 0x80);
+        }
+    }
+}
+
+/* mezcla "over" con alpha global del motor (GRP_SetAlpha); shadow=1 dibuja
+ * la silueta oscura (GL_DrawShadowImage a alpha 0x7d). src es la imagen
+ * COMPLETA (ancho de fila `stride`); el sub-rect a blitear es
+ * (sx0,sy0)-(sw,sh). */
+static void blit_obj(Canvas *dst, const uint8_t *src, int stride,
+                     int sx0, int sy0, int sw, int sh,
+                     int x, int y, int amul, int shadow)
+{
+    for (int sy = 0; sy < sh; sy++) {
+        int dy = y + sy;
+        if (dy < 0 || dy >= dst->h) continue;
+        for (int sx = 0; sx < sw; sx++) {
+            int dx = x + sx;
+            if (dx < 0 || dx >= dst->w) continue;
+            const uint8_t *s = src + ((size_t)(sy0 + sy) * stride + sx0 + sx) * 4;
+            if (s[3] == 0) continue;
+            int ea = (s[3] * amul) / 255;
+            if (ea <= 0) continue;
+            uint8_t *dp = dst->px + ((size_t)dy * dst->w + dx) * 4;
+            unsigned blend = (unsigned)dp[3] * (255 - ea);
+            unsigned outa = (unsigned)ea * 255 + blend;
+            unsigned coef1 = (unsigned)ea * 255 * 255 * 128 / outa;
+            unsigned coef2 = 255 * 128 - coef1;
+            for (int ch = 0; ch < 3; ch++) {
+                unsigned t = (shadow ? 0u : (unsigned)s[ch]) * coef1 +
+                             (unsigned)dp[ch] * coef2;
+                dp[ch] = (uint8_t)(DIV255(t + (0x80 << 7)) >> 7);
+            }
+            dp[3] = (uint8_t)DIV255(outa + 0x80);
+        }
+    }
+}
+
+/* handles CLI 1..7 de objdraw (playing_53.., effects_6) cargados por FILE */
+static uint8_t *handle_img[8];
+static int handle_w[8], handle_h[8];
+
+static uint8_t *op_img(int v, int *w, int *h)
+{
+    if (v >= 1 && v <= 7 && handle_img[v - 1]) {
+        *w = handle_w[v - 1];
+        *h = handle_h[v - 1];
+        return handle_img[v - 1];
+    }
+    if (v < 0 || v >= 0x91) return NULL;
+    obj_img_get(v);
+    *w = g_objimg_w[v];
+    *h = g_objimg_h[v];
+    return g_objimg[v];
+}
+
+static void rasterize_ops(Canvas *vp)
+{
+    int alpha = 255;
+    int scale = 10;   /* GRP_SetScale: factor (10+s)/10 (convencion /10 del motor) */
+    for (int i = 0; i < g_opn; i++) {
+        const char *l = g_ops[i];
+        int x, y, w, h, img, srcx, srcy, iw = 0, ih = 0;
+        char name[32];
+        uint8_t *im;
+        if (sscanf(l, "ALPHA %d", &x) == 1) { alpha = x; continue; }
+        if (sscanf(l, "SCALE %d", &x) == 1) {
+            scale = 10 + x;
+            if (scale < 1) scale = 1;
+            if (scale > 20) scale = 20;
+            continue;
+        }
+        if (sscanf(l, "FILE %31s", name) == 1) {
+            int hidx = -1;
+            if (!strcmp(name, "playing_53.png")) hidx = 1;
+            else if (!strcmp(name, "playing_54.png")) hidx = 2;
+            else if (!strcmp(name, "playing_55.png")) hidx = 3;
+            else if (!strcmp(name, "playing_56.png")) hidx = 4;
+            else if (!strcmp(name, "playing_59.png")) hidx = 5;
+            else if (!strcmp(name, "effects_6.png")) hidx = 6;
+            else if (!strcmp(name, "playing_52.png")) hidx = 7;
+            im = overlay_img_get(name, &w, &h);
+            if (hidx > 0 && im) {
+                handle_img[hidx - 1] = im;
+                handle_w[hidx - 1] = w;
+                handle_h[hidx - 1] = h;
+            }
+            continue;
+        }
+        if (sscanf(l, "SHADOWIMG %d %d %d %d %d",
+                   &x, &y, &w, &h, &img) == 5) {
+            im = op_img(img, &iw, &ih);
+            if (im) blit_obj(vp, im, iw, 0, 0, iw, ih, x, y, 0x7d, 1);
+            continue;
+        }
+        if (sscanf(l, "SUBIMGEX %d %d %d %d %d %d %d",
+                   &x, &y, &w, &h, &img, &srcx, &srcy) == 7 ||
+            sscanf(l, "SUBIMG9 %d %d %d %d %d %d %d",
+                   &x, &y, &w, &h, &img, &srcx, &srcy) == 7) {
+            im = op_img(img, &iw, &ih);
+            if (im && srcx >= 0 && srcy >= 0 &&
+                srcx + w <= iw && srcy + h <= ih)
+                blit_obj_scaled(vp, im, iw, srcx, srcy, w, h, x, y, alpha, 0, scale);
+            continue;
+        }
+        if (sscanf(l, "IMGEX %d %d %d", &img, &x, &y) == 3 ||
+            sscanf(l, "IMG %d %d %d", &img, &x, &y) == 3) {
+            im = op_img(img, &iw, &ih);
+            if (im) blit_obj_scaled(vp, im, iw, 0, 0, iw, ih, x, y, alpha, 0, scale);
+            continue;
+        }
+    }
+}
 
 static Dialog *g_dialog;
 static int g_dlg_entry;
@@ -425,12 +743,14 @@ int main(int argc, char **argv)
     memset(g_units, 0, sizeof g_units);   /* byte 0xd8 (used) a 0 */
 
     /* 3 heroes (setMyStat nueva partida encadena resetMyStat fase A) */
+    /* selectHeroTouch @0x4a7b0: charIdx = seleccion * 6 -> 0/6/12 */
     spawn_hero(0, 0, 10, 10);
-    spawn_hero(1, 1, 12, 10);
-    spawn_hero(2, 2, 10, 12);
+    spawn_hero(1, 6, 12, 10);
+    spawn_hero(2, 12, 10, 12);
     /* enemigos (setMyStat rama enemigo + CHAR_DATA real) */
     for (int i = 0; i < 3; i++) {
         unsigned char *u = unitpool_add_new_unit(&g_pool, 1 + i, 1);
+        u[0] = (unsigned char)((u - g_units) / 0x1e0); /* byte 0 = indice */
         u[0xd9] = 1;
         unitpool_drop_unit(&g_pool, (unsigned)(14 + i * 2), (unsigned)(9 + i), u[0], 1);
     }
@@ -474,6 +794,18 @@ int main(int argc, char **argv)
     Image img = { .data = vp->px, .width = VIEW_W, .height = VIEW_H,
                   .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
     Texture2D screen_tex = LoadTextureFromImage(img);
+
+    /* handles/estado de drawMapObject (convencion CLI 1..7, objdraw.h):
+     * playing 53/54/55/56/59 = d4/d8/dc/e0/ec, effects 6 = a18, humo 52. */
+    g_oenv.shadow_type = 1;
+    g_oenv.gate_30 = 1;
+    g_oenv.img_d4 = 1;
+    g_oenv.img_d8 = 2;
+    g_oenv.img_dc = 3;
+    g_oenv.img_e0 = 4;
+    g_oenv.img_ec = 5;
+    g_oenv.img_a18 = 6;
+    g_oenv.img_smoke = 7;
 
     int debug = 0;
     int frame_no = 0;
@@ -579,7 +911,15 @@ int main(int argc, char **argv)
         }
 
         g_obj_ops = 0;
-        g_oenv.counter_b++;  /* tick del global 0x10fdb0 por frame */
+        /* relojes de drawMapObject: counter_a/counter_b = globals
+         * 0x1ea100/0x10fdb0 (counter_b +1 por drawMapObject en el tick);
+         * aux_a/aux_b son su lectura al empezar el frame. */
+        g_oenv.counter_a++;
+        /* counter_b NO se toca aqui: el original lo incrementa +1 al final
+         * de CADA drawMapObject completado (objdraw.c tick:); sumarlo tambien
+         * por frame duplicaba la velocidad de fuente/portal. */
+        g_oenv.aux_a = g_oenv.counter_a;
+        g_oenv.aux_b = g_oenv.counter_b;
 
         refresh_unit_arrays();
         camera_update(&cam, &cenv, g_upx, g_upy, MAX_UNITS);
@@ -606,11 +946,20 @@ int main(int argc, char **argv)
                 int ty = row, tx = col;
                 if (tx >= m->w || ty >= m->h) continue;
 
-                /* objetos especiales capa3 (>=0x91): ops de drawMapObject */
+                /* ids animados capa3 (fuente 25, portal 48, ...): ops GRP
+                 * por frame; ids >= 0x91 = spawns de unidad, no objetos. */
                 int oid = m->capa3[tx * m->h + ty];
-                if (oid != 0xffff && oid >= 0x91) {
-                    int osx = tx * 18 - cam.draw_x, osy = ty * 18 - cam.draw_y;
-                    obj_draw_object(&g_oenv, oid, 0, 0, 0, osx, osy, emit_count);
+                if (oid != 0xffff && map_obj_id_animated(oid)) {
+                    int aox, aoy;
+                    if (obj_img_get(oid) &&
+                        map_obj_anchor(oid, g_objimg_h[oid], &aox, &aoy)) {
+                        int osx = tx * 18 + aox - cam.draw_x;
+                        int osy = ty * 18 + aoy - cam.draw_y;
+                        g_opn = 0;
+                        obj_draw_object(&g_oenv, oid, oid, 0, 0, osx, osy,
+                                        op_capture);
+                        rasterize_ops(vp);
+                    }
                 }
 
                 int id = g_board[col * 0x33 + row + 0x472c];
@@ -740,6 +1089,8 @@ int main(int argc, char **argv)
     for (int i = 0; i < N_HEROES; i++)
         if (g_hero[i].pd) paperdoll_free(g_hero[i].pd);
     if (g_dialog) dialog_free(g_dialog);
+    for (int i = 0; i < 0x91; i++)
+        free(g_objimg[i]);
     canvas_free(vp);
     UnloadTexture(screen_tex);
     CloseWindow();

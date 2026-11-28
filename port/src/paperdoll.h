@@ -54,6 +54,7 @@ Paperdoll *paperdoll_load(const char *assets_root, const int part_id[NUM_SLOTS],
 /* setUnitImageNumber @0x69290: charIdx -> setname -> setPartyDefine[arch] ->
  * busqueda (orig, variante) en la tabla de pares del slot -> id de traje.
  * Devuelve 0 si ok. variant_sel[10] = charImageDefine[charIdx].u16[1..10]. */
+int paperdoll_arch(int charIdx);
 void paperdoll_resolve_parts(int charIdx, int out_part_id[NUM_SLOTS]);
 
 const char *paperdoll_slot_name(int slot);

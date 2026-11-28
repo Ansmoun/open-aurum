@@ -11,6 +11,8 @@
 #include "camera.h"
 #include "bossanim.h"
 #include "unitstat.h"
+#include "item.h"
+#include "gamedata.h"
 #include "boss.h"
 #include "objdraw.h"
 #include "tables.h"
@@ -266,6 +268,30 @@ int main(int argc, char **argv)
             if (*s == ',') s++;
         }
         boss_spawn_monster(&u, boss_id, gate71, &hk);
+        return 0;
+    }
+    if (!strcmp(argv[2], "item")) {
+        /* item <count> <plus>
+         * checkEquipItem @0x63b3c + getItemSellPrice @0x63b4c sobre los
+         * 868 ids de ITEM_DATA/ITEM_PRICE_DATA (gamedata.h). */
+        if (argc < 5) {
+            fprintf(stderr, "item necesita <count> <plus>\n");
+            return 2;
+        }
+        int n_ids = (int)(sizeof ITEM_DATA / 9);
+        int count = atoi(argv[3]);
+        unsigned char plus = (unsigned char)atoi(argv[4]);
+        printf("N %d\n", n_ids);
+        for (int id = 0; id < n_ids; id++) {
+            unsigned char type = (unsigned char)ITEM_DATA[id * 9];
+            ItemRef it;
+            memset(&it, 0, sizeof it);
+            it.id = (short)id;
+            it.count = (short)count;
+            it.plus = plus;
+            printf("ID %d TYP %d EQUIP %d PRICE %d\n", id, type,
+                   item_check_equip(type), item_sell_price(&it));
+        }
         return 0;
     }
     if (!strcmp(argv[2], "objanim")) {

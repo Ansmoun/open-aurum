@@ -12,6 +12,7 @@
 #include "bossanim.h"
 #include "unitstat.h"
 #include "item.h"
+#include "mystat.h"
 #include "unitpool.h"
 #include "gamedata.h"
 #include "boss.h"
@@ -134,6 +135,13 @@ static void hook_noop_u_i(unsigned char *u, int v)
 {
     (void)u; (void)v;
 }
+static int mystat_reset_calls;
+static void hook_reset_my_stat(unsigned char *u)
+{
+    (void)u;
+    mystat_reset_calls++;
+}
+
 static void hook_noop_u(unsigned char *u)
 {
     (void)u;
@@ -306,6 +314,58 @@ int main(int argc, char **argv)
             printf("ID %d TYP %d EQUIP %d PRICE %d\n", id, type,
                    item_check_equip(type), item_sell_price(&it));
         }
+        return 0;
+    }
+    if (!strcmp(argv[2], "mystat")) {
+        /* mystat <param2> <hardcore> <dpflag> <curmap> <nextmap> <tmpelem>
+         *        <u2> <u12> <a6>
+         * setMyStat @0x5fda8 sobre una unidad de 0x1e0 bytes pre-llenada
+         * con 0xAB (los bytes que el original no toca quedan visibles en
+         * el golden). resetMyStat queda como hook contado. */
+        if (argc < 12) {
+            fprintf(stderr, "mystat necesita 9 argumentos\n");
+            return 2;
+        }
+        static unsigned char unit[0x1e0];
+        static unsigned short party_globals[MYSTAT_N_PARTY_GLOBALS];
+        static unsigned char hardcore_mode;
+        static unsigned char dungeon_play[4];
+        static short current_field_map;
+        static short next_field_map;
+        static unsigned char tmp_element;
+        int param2 = atoi(argv[3]);
+        hardcore_mode = (unsigned char)atoi(argv[4]);
+        dungeon_play[0] = (unsigned char)atoi(argv[5]);
+        current_field_map = (short)atoi(argv[6]);
+        next_field_map = (short)atoi(argv[7]);
+        tmp_element = (unsigned char)atoi(argv[8]);
+        memset(unit, 0xab, sizeof unit);
+        for (int i = 0; i < MYSTAT_N_PARTY_GLOBALS; i++)
+            party_globals[i] = 0xbeef;
+        *(short *)(unit + 2) = (short)atoi(argv[9]);
+        unit[0x12] = (unsigned char)atoi(argv[10]);
+        *(short *)(unit + 0xa6) = (short)atoi(argv[11]);
+        MystatEnv env;
+        memset(&env, 0, sizeof env);
+        env.reset_my_stat = hook_reset_my_stat;
+        for (int i = 0; i < MYSTAT_N_PARTY_GLOBALS; i++)
+            env.party_globals[i] = &party_globals[i];
+        env.dungeon_play = dungeon_play;
+        env.hardcore_mode = &hardcore_mode;
+        env.current_field_map = &current_field_map;
+        env.next_field_map = &next_field_map;
+        env.tmp_element = &tmp_element;
+        mystat_reset_calls = 0;
+        mystat_set_my_stat(unit, param2, &env);
+        printf("RESETCALLS %d\n", mystat_reset_calls);
+        printf("PG");
+        for (int i = 0; i < MYSTAT_N_PARTY_GLOBALS; i++)
+            printf(" %d", party_globals[i]);
+        printf("\n");
+        printf("U ");
+        for (int i = 0; i < 0x1e0; i++)
+            printf("%02x", unit[i]);
+        printf("\n");
         return 0;
     }
     if (!strcmp(argv[2], "unitpool")) {

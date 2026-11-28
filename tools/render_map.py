@@ -193,8 +193,10 @@ def compose_objects(base, m, res_root, ti):
 
     Solo se dibuja el camino por defecto de drawMapObject (GRP_DrawImage de la
     imagen completa en x*18+xoff, y*18+yoff): los ids con casos especiales
-    (5, 10, 21, 24, 25, 46, 47, 48, 53, 78, 79, 88, 132, 133...) usan
-    drawObjectAnimation/alpha dependiente del tick y quedan pendientes.
+    (5, 10, 53, 78, 79, 88...) usan drawObjectAnimation/alpha dependiente del
+    tick y quedan pendientes. Los ids de atlas animado (21, 24, 25, 46, 47,
+    48, 132, 133) se excluyen: drawMapObject dibuja UN solo frame via
+    SUBIMGEX (w*idx), la imagen completa los pintaria repetidos a la derecha.
     drawMap solo atiende capa3 < 0x91 con imagen creada (fp >= 1).
     Compone directamente sobre `base` (una sola mezcla alpha, igual que el port C)."""
     cache = {}
@@ -202,7 +204,7 @@ def compose_objects(base, m, res_root, ti):
     for x in range(m["w"]):
         for y in range(m["h"]):
             v = m["c3"][x][y]
-            if v == 0xFFFF or v >= 0x91:
+            if v == 0xFFFF or v >= 0x91 or v in (21, 24, 25, 46, 47, 48, 132, 133):
                 continue
             fp = ti[v * 5]
             if fp >= 128:

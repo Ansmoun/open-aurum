@@ -36,7 +36,7 @@ static uint8_t *read_all(const char *path, long *len)
     return d;
 }
 
-GameMap *map_load_file(const char *path)
+GameMap *map_load_file(const char *path, const char *res_root)
 {
     long len;
     uint8_t *d = read_all(path, &len);
@@ -65,11 +65,37 @@ GameMap *map_load_file(const char *path)
     p += wh * 2;
     p += 3;
 
-    /* flags (loadTile @0x33358): capa1 >= n(VV) o capa2 >= n(id2) -> 1 */
+    /* flags: DOS escritores en el binario.
+     *
+     * 1) loadMap @0x35b6c (loop de capa3, readDataShort): valor capa3 v
+     *    < 0x91 con tileinfo[v*5+4] == 0 -> flags = 2 en un rango de
+     *    'fp' columnas (tileinfo[v*5+0] con signo) centrado segun
+     *    uVar8 = (fp>>1) - 1 si fp >= 0, (fp>>1) si fp < 0:
+     *    columnas x - uVar8 .. x + fp - uVar8 - 1 (escribe board[x*0x33+y+0xd]).
+     * 2) loadTile @0x33358: capa1 >= n(tileSet_VV[0]) o
+     *    (s16)(s8)capa2 >= n(tileSet_id2[0]) -> flags = 1. capa2 vacia
+     *    (0xff) se almacena como -1 firmado en el board -> nunca bloquea.
+     * Ambos marcan bloqueado (checkPositionMove solo mira == 0). */
     m->flags = calloc(1, (size_t)wh);
+    for (int x = 0; x < m->w; x++) {
+        for (int y = 0; y < m->h; y++) {
+            unsigned v = m->capa3[x * m->h + y];
+            if (v >= 0x91)
+                continue;
+            int fp = (signed char)tileinfo_bytes[v * 5];
+            if (tileinfo_bytes[v * 5 + 4] != 0 || fp <= 0)
+                continue;
+            int half = (fp >> 1) - 1;
+            for (int cx = x - half; cx < x + fp - half; cx++) {
+                if (cx < 0 || cx >= m->w)
+                    continue;
+                m->flags[cx * m->h + y] = 2;
+            }
+        }
+    }
     char ts1[256], ts2[256];
-    snprintf(ts1, sizeof ts1, "tileSet/tileSet_%d.dat", m->vv);
-    snprintf(ts2, sizeof ts2, "tileSet/tileSet_%d.dat", m->id2);
+    snprintf(ts1, sizeof ts1, "%s/tileSet/tileSet_%d.dat", res_root, m->vv);
+    snprintf(ts2, sizeof ts2, "%s/tileSet/tileSet_%d.dat", res_root, m->id2);
     long l1, l2;
     uint8_t *t1 = read_all(ts1, &l1);
     uint8_t *t2 = read_all(ts2, &l2);
@@ -77,9 +103,11 @@ GameMap *map_load_file(const char *path)
     int n2 = (t2 && l2 >= 1) ? t2[0] : 256;
     free(t1);
     free(t2);
-    for (int i = 0; i < wh; i++)
-        if (m->capa1[i] >= n1 || m->capa2[i] >= n2)
+    for (int i = 0; i < wh; i++) {
+        int v2 = (int8_t)m->capa2[i];
+        if (m->capa1[i] >= n1 || v2 >= n2)
             m->flags[i] = 1;
+    }
 
     /* capa3: lista compartida de objetos (0xB4, tipo 1) y portales (0xB5, tipo 2) */
     for (int i = 0; i < wh && m->n_objlist < 256; i++) {

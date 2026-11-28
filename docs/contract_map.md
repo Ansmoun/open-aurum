@@ -128,8 +128,9 @@ Lectura:
   permite); `checkNextFieldMovePos` @0x3452c cancela el paso si devuelve 0.
 - `checkDropObjOk`: exige `flags == 0` para soltar objetos.
 - Con esta regla los mapas renderizados dan estructuras coherentes
-  (mapData_0: 48% libre, pueblo con caminos; mapData_1: 13% libre,
-  mazmorra de salas y corredores; mapData_3: paso de montaña en diagonal).
+  (mapData_0: 73.4% libre, pueblo con caminos; mapData_1: 76.1% libre,
+  mazmorra de salas y corredores; mapData_3: 21.6% libre, paso de
+  montaña en diagonal).
 
 ## 6. Capa3 (eventos) — semántica de valores (loadMap)
 

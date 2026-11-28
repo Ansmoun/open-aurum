@@ -23,7 +23,7 @@ typedef struct {
     int events_len;
 } GameMap;
 
-GameMap *map_load_file(const char *path);
+GameMap *map_load_file(const char *path, const char *res_root);
 void map_free(GameMap *m);
 
 /* createFullMap @0x49aa4: compone el suelo (w*18 x h*18) desde

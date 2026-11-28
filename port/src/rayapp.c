@@ -63,7 +63,7 @@
 #define WIN_W  (VIEW_W * 2)
 #define WIN_H  (VIEW_H * 2)
 #define N_HEROES 3
-#define MAX_UNITS 64
+#define MAX_UNITS 0x28   /* pool de unidades: 40 slots (unitpool.c, getUnitFromPool) */
 
 static const char *g_assets_root;
 
@@ -947,7 +947,7 @@ int main(int argc, char **argv)
     /* --- mapa --- */
     char path[512];
     snprintf(path, sizeof path, "%s/mapData/mapData_0.dat", g_assets_root);
-    GameMap *m = map_load_file(path);
+    GameMap *m = map_load_file(path, g_assets_root);
     if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
     Canvas *floor = map_compose_floor(m, g_assets_root);
     if (!floor) { fprintf(stderr, "faltan atlas resultimage_%d/%d\n", m->vv, m->id2); return 1; }
@@ -986,6 +986,19 @@ int main(int argc, char **argv)
     g_pool.set_my_stat = pool_set_my_stat;
 
     memset(g_units, 0, sizeof g_units);   /* byte 0xd8 (used) a 0 */
+
+    /* 3 heroes PRIMERO: el lider debe ser el pool idx 0. Evidencia asm:
+     * updateOurLeader @0x64f78 lee al lider de la entrada [0] de la lista
+     * de punteros; putEvent(2,0,...) usa 0 = lider; y la rama intercambio
+     * de unitWarMove @0x64808 (0x5493c: occ != 0x7f && occ > 0, sin filtro
+     * self) solo es inocua con lider idx 0 — con idx > 0 el probe frontal
+     * cae en la celda propia (cPtO(px+8) == tile propio cuando px%18<=9)
+     * y el lider se auto-intercambia + dropUnit detras = -18 px/tick
+     * marcha atras (bug del reporte de la demo). */
+    /* selectHeroTouch @0x4a7b0: charIdx = seleccion * 6 -> 0/6/12 */
+    spawn_hero(0, 0, 10, 10);
+    spawn_hero(1, 6, 12, 10);
+    spawn_hero(2, 12, 10, 12);
 
     /* --- NPCs/enemigos de capa3 (loop de loadMap @0x35b6c sobre la copia
      * del board, stride 0x33 columnas; ANTES de eventGateCheck, que escribe
@@ -1041,11 +1054,6 @@ int main(int argc, char **argv)
     g_moveenv.on_sword_attack = mv_on_sword_attack;
     g_moveenv.on_reset_combo = NULL;   /* resetCombo: deuda M2b */
 
-    /* 3 heroes (setMyStat nueva partida encadena resetMyStat fase A) */
-    /* selectHeroTouch @0x4a7b0: charIdx = seleccion * 6 -> 0/6/12 */
-    spawn_hero(0, 0, 10, 10);
-    spawn_hero(1, 6, 12, 10);
-    spawn_hero(2, 12, 10, 12);
     /* enemigos (setMyStat rama enemigo + CHAR_DATA real) */
     for (int i = 0; i < 3; i++) {
         unsigned char *u = unitpool_add_new_unit(&g_pool, 1 + i, 1);
@@ -1131,6 +1139,27 @@ int main(int argc, char **argv)
 
     int debug = 0;
     int frame_no = 0;
+    /* RAYAPP_TRACE=1: traza por frame del lider/camara/seguidores (stderr). */
+    int g_trace = getenv("RAYAPP_TRACE") != NULL;
+
+    if (g_trace) {
+        for (int i = 0; i < MAX_UNITS; i++) {
+            const unsigned char *u = g_units + (size_t)i * 0x1e0;
+            if (*(const short *)(u + 2) < 0) continue;
+            fprintf(stderr,
+                    "U %d: char=%d tipo(a6)=%d pos=(%d,%d) celda=(%d,%d) "
+                    "occ=%d spd=%d st=%d d8=%d d9=%d\n",
+                    i, *(const short *)(u + 2), *(const short *)(u + 0xa6),
+                    *(const short *)(u + 0x92), *(const short *)(u + 0x94),
+                    board_cpto(*(const short *)(u + 0x92)),
+                    board_cpto(*(const short *)(u + 0x94)),
+                    g_board[board_cpto(*(const short *)(u + 0x92)) * 0x33 +
+                            board_cpto(*(const short *)(u + 0x94)) + 0x472c],
+                    u[0x83], ((const UnitStat *)u)->status_96, u[0xd8], u[0xd9]);
+        }
+        fprintf(stderr, "mapa %dx%d tiles, %dx%d px\n", m->w, m->h,
+                floor->w, floor->h);
+    }
 
     while (!WindowShouldClose()) {
         /* ---------- input ---------- */
@@ -1282,6 +1311,23 @@ int main(int argc, char **argv)
         refresh_unit_arrays();
         camera_update(&cam, &cenv, g_upx, g_upy, MAX_UNITS);
         camera_draw_limits(&cam);
+        if (g_trace) {
+            fprintf(stderr,
+                    "T %d lead(%d,%d) dir=%d st=%d spd=%d ac=%d "
+                    "cam=(%d,%d) win=[%d..%d]x[%d..%d]",
+                    frame_no, g_upx[g_hero[0].pool_idx], g_upy[g_hero[0].pool_idx],
+                    h0->dir, ((UnitStat *)u0)->status_96, u0[0x83],
+                    ((UnitStat *)u0)->frame_ac,
+                    cam.cur_x, cam.cur_y, cam.draw_col0, cam.draw_col1,
+                    cam.draw_row0, cam.draw_row1);
+            for (int i = 1; i < N_HEROES; i++) {
+                const unsigned char *uu =
+                    g_units + (size_t)g_hero[i].pool_idx * 0x1e0;
+                fprintf(stderr, " f%d(%d,%d)", i,
+                        *(const short *)(uu + 0x92), *(const short *)(uu + 0x94));
+            }
+            fprintf(stderr, "\n");
+        }
         if (cenv.shake_flag && g_shake_byte == 0) cenv.shake_flag = 0;
         if (g_shake_byte > 0 && frame_no % 10 == 0) g_shake_byte--;
 

@@ -791,7 +791,7 @@ int main(int argc, char **argv)
         const char *unitspec = (argc > 7) ? argv[7] : "";
         char path[256];
         snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
-        GameMap *m = map_load_file(path);
+        GameMap *m = map_load_file(path, root);
         if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
         Canvas *floor = map_compose_floor(m, root);
         if (!floor) { fprintf(stderr, "falta atlas resultimage_%d/%d\n", m->vv, m->id2); map_free(m); return 1; }
@@ -892,7 +892,7 @@ int main(int argc, char **argv)
         char path[256];
         int map_id = atoi(argv[3]);
         snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
-        GameMap *m = map_load_file(path);
+        GameMap *m = map_load_file(path, root);
         if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
         Canvas *floor = map_compose_floor(m, root);
         if (!floor) { fprintf(stderr, "falta atlas resultimage_%d/%d\n", m->vv, m->id2); return 1; }
@@ -918,7 +918,7 @@ int main(int argc, char **argv)
         char path[256];
         int map_id = atoi(argv[3]);
         snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
-        GameMap *m = map_load_file(path);
+        GameMap *m = map_load_file(path, root);
         if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
         EventSet set;
         int n = event_set_parse(&set, m->events, m->events_len);
@@ -954,7 +954,7 @@ int main(int argc, char **argv)
         char path[256];
         int map_id = atoi(argv[3]);
         snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
-        GameMap *m = map_load_file(path);
+        GameMap *m = map_load_file(path, root);
         if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
         static EventEnv env;
         event_env_init(&env);
@@ -1008,7 +1008,7 @@ int main(int argc, char **argv)
         char path[256];
         int map_id = atoi(argv[3]);
         snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
-        GameMap *m = map_load_file(path);
+        GameMap *m = map_load_file(path, root);
         if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
 
         /* board del motor (resetMapBoard @0x2366c: w/h + pixelW/H). */
@@ -1092,7 +1092,7 @@ int main(int argc, char **argv)
         char path[256];
         int map_id = atoi(argv[3]);
         snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
-        GameMap *m = map_load_file(path);
+        GameMap *m = map_load_file(path, root);
         if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
 
         static uint8_t board[0x5200];
@@ -1222,7 +1222,7 @@ int main(int argc, char **argv)
         char path[256];
         int map_id = atoi(argv[3]);
         snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
-        GameMap *m = map_load_file(path);
+        GameMap *m = map_load_file(path, root);
         if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
 
         static uint8_t atk_board[0x5200];

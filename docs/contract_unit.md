@@ -158,7 +158,48 @@ Los frames por parte provienen del record de setNameDefine del frame actual
 (rec+2..rec+0xC = 11 índices: helmet, head, body, sword, shield, armor, rh,
 lh, boots, etc + 1 más), como ya se portó en paperdoll.c.
 
-## 8. Pendientes
+## 8. setUnitStatus @0x68df0 / updateUnitActionCount @0x68ecc / spawnBossMonster @0x6ccb4 (PORTADO, Sesion 5e)
+
+Port: `port/src/unitstat.{h,c}` + CLI `unitstat` + golden
+`tests/unitstat_test.py` (8642 checks, 0 fallas; referencia Python
+independiente).
+
+### 8.1 setUnitStatus @0x68df0
+- Si el status cambia -> `*(u16 *)(unit+0xac) = 0` (frame a 0); luego
+  `unit[0x96] = status` (byte con signo).
+- **status 5** (muerte/inactividad): solo si `*(s16 *)(0xac) == 0`:
+  - `b = unit[0xc9]` (modo de tinte); si b no es 2 ni 4:
+    `unit[0xca] = b` (backup), `unit[0xd0] = unit[0xcc]` (backup de tinte).
+    Si b < 8: `mask = 1 << b`; si `(mask & 0xb9) != 0` (bits 0,1,3,4,5,7) ->
+    `unit[0xc9] = 4`, `unit[0xcc] = 0xFFFFFF` (DAT_00068ec8, tinte neutro);
+    elif `(mask & 6) != 0` (b==1; b==2 ya excluido) -> `unit[0xc9] = 2`,
+    `unit[0xcc] = 10`; b==6 (o >=8) -> sin cambio.
+- **status 4 o 0xb**: si `isHeroUnit(unit)` -> `**(char **)0x893A0 = 0`
+  (byte de pausa global a 0); luego si status==4 && `unit[0x12] == 10` &&
+  `decideRunByRandomRate(0x5a)` -> `*(int *)(unit+0x14) = 0`.
+- **status 0x2d**: si `unit[0xcc] == 0xFFFFFF` -> `unit[0xc9] = 0`.
+- Otros status: solo escriben 0x96 (y reset de frame si cambio).
+
+### 8.2 updateUnitActionCount @0x68ecc
+- `frame = (u16)(frame + 1)` en +0xac; si `frame > 0x752f` (29999) -> 0.
+- Si `**(char **)0x893A0 == 0` (byte de pausa) y `*(s16 *)(0xa6) != 2`:
+  decrementar `*(s16 *)(0xae)` y `*(s16 *)(0xb8)` si > 0.
+
+### 8.3 spawnBossMonster @0x6ccb4
+- `bossId = *(s16 *)(unit+2)`.
+- 0x6F -> `spawnMonster(unit, 0x91, 3)`; 0x70 -> `(0xEA, 3)`; 0x71 ->
+  `(0xEA, 4)` SOLO si el byte @`*(0x89C80)` esta en {0,1,2}; resto ->
+  `(0xEA, 5)`.
+- **CORRECCION al pdc**: el pseudocodigo sugiere 5 args para spawnMonster
+  (con pcVar4/param_4), pero el asm (`bl 0x4926c`) solo carga r0,r1,r2:
+  `spawnMonster(unit, evento, cantidad)`; el resto es basura de registro.
+- spawnMonster @0x4926c (NO portado aun): cuenta unidades con
+  `byte@0xd9 != 0` entre las primeras `*(char *)(*(0x111818) + 1)`, y
+  mientras esa cuenta < `**(char **)0x7D03A` (cap global) crea unidades
+  con `addNewUnit(evento, 1)`, las coloca en cPtO(unit+0x92/0x94),
+  `dropUnit`, `setUnitStatus(nueva, 10)` y `nueva[0xd9] = 1`.
+
+## 9. Pendientes
 
 - El run `16 17 18 19 1a 1b 00 00 | 01 02 03 04 00 00 | 05..0a | 0b..10 | 11..14`
   en vaddr 0x7d930 sin clasificar (región de tablas de monstruo / KEY_STR).

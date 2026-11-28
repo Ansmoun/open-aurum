@@ -2,7 +2,7 @@ CC      ?= cc
 CFLAGS  ?= -O2 -std=c99 -Wall -Wextra -Isrc
 LDFLAGS ?= -lm
 
-SRC := src/datfile.c src/raster.c src/atlas.c src/map.c src/dialog.c src/camera.c src/bossanim.c src/boss.c src/objdraw.c src/paperdoll.c src/main.c
+SRC := src/datfile.c src/raster.c src/atlas.c src/map.c src/dialog.c src/camera.c src/bossanim.c src/boss.c src/objdraw.c src/unitstat.c src/paperdoll.c src/main.c
 BIN := build/paperdoll
 
 all: $(BIN)

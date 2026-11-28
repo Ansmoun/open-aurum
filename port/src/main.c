@@ -10,6 +10,7 @@
 #include "dialog.h"
 #include "camera.h"
 #include "bossanim.h"
+#include "unitstat.h"
 #include "boss.h"
 #include "objdraw.h"
 #include "tables.h"
@@ -109,6 +110,20 @@ static int bossai_move(BossUnit *b) { (void)b; return 1; }
 static void bossai_noop(BossUnit *b) { (void)b; }
 static void bossai_noop_skill(BossUnit *b, int s) { (void)b; (void)s; }
 static void bossai_noop_dir(BossUnit *b, int d) { (void)b; (void)d; }
+static unsigned unitstat_lcg_state = 1u;
+static int unitstat_rng(int n)
+{
+    unitstat_lcg_state = unitstat_lcg_state * 1103515245u + 12345u;
+    if (n <= 0) return (int)(unitstat_lcg_state >> 16);
+    return (int)((unitstat_lcg_state >> 16) % (unsigned)n);
+}
+static int unitstat_is_hero(UnitStat *u) { (void)u; return 1; }
+static void unitstat_spawn(void *unit, int ev, int n)
+{
+    (void)unit;
+    printf("SPAWN %d %d\n", ev, n);
+}
+
 static void bossai_event(BossUnit *b, int ev)
 {
     printf("EV boss %d evento 0x%x\n", b->id, ev);
@@ -206,6 +221,51 @@ int main(int argc, char **argv)
             bu.frame++;
             if (bu.frame > 29999) bu.frame = 0;
         }
+        return 0;
+    }
+    if (!strcmp(argv[2], "unitstat")) {
+        /* unitstat <statuses CSV> <updatesPorStatus> <seed> <a6>
+         *         <pauseInit> <modeC9> <tintCC> <flag12> <bossId> <gate71>
+         * setUnitStatus @0x68df0 + updateUnitActionCount @0x68ecc +
+         * spawnBossMonster @0x6ccb4: traza de estado por operacion. */
+        if (argc < 13) {
+            fprintf(stderr, "unitstat necesita 10 argumentos\n");
+            return 2;
+        }
+        static UnitStat u;
+        memset(&u, 0, sizeof u);
+        static unsigned char pause_byte;
+        int updates = atoi(argv[4]);
+        unitstat_lcg_state = (unsigned)strtoul(argv[5], 0, 0);
+        u.s16_a6 = (short)atoi(argv[6]);
+        pause_byte = (unsigned char)atoi(argv[7]);
+        u.mode_c9 = (unsigned char)atoi(argv[8]);
+        u.tint_cc = (int)strtol(argv[9], 0, 0);
+        u.flag_12 = (signed char)atoi(argv[10]);
+        int boss_id = (int)strtol(argv[11], 0, 0);
+        int gate71 = atoi(argv[12]);
+        UnitStatHooks hk;
+        hk.rng = unitstat_rng;
+        hk.is_hero_unit = unitstat_is_hero;
+        hk.spawn_monster = unitstat_spawn;
+        printf("INIT st=%d fr=%d ae=%d b8=%d c9=%d ca=%d cc=%d d0=%d pause=%d\n",
+               u.status_96, u.frame_ac, u.timer_ae, u.timer_b8, u.mode_c9,
+               u.mode_ca_backup, u.tint_cc, u.tint_d0_backup, pause_byte);
+        char *s = argv[3];
+        while (*s) {
+            int st = (int)strtol(s, &s, 0);
+            unit_set_status(&u, st, &hk, &pause_byte);
+            printf("SET st=%d fr=%d c9=%d ca=%d cc=%d d0=%d pause=%d\n",
+                   u.status_96, u.frame_ac, u.mode_c9, u.mode_ca_backup,
+                   u.tint_cc, u.tint_d0_backup, pause_byte);
+            for (int t = 0; t < updates; t++) {
+                unit_update_action_count(&u, pause_byte);
+                printf("UPD fr=%d ae=%d b8=%d\n", u.frame_ac, u.timer_ae,
+                       u.timer_b8);
+            }
+            if (*s == ',') s++;
+        }
+        boss_spawn_monster(&u, boss_id, gate71, &hk);
         return 0;
     }
     if (!strcmp(argv[2], "objanim")) {

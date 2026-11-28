@@ -1677,3 +1677,22 @@ archivos existentes (antes 61 fallaban, todos de shield).
   fueron verificados con la misma regla y quedan CONFIRMADOS (slots
   0x79CA0/0x79D08/0x79C80, base r4 = 0x79EB4).
 - tools/xref_data.py actualizado con la regla correcta (pc sin alinear).
+
+### 20.8 setUnitStatus / updateUnitActionCount / spawnBossMonster PORTADOS
+- `port/src/unitstat.{h,c}` + CLI `unitstat` + golden
+  `tests/unitstat_test.py`: **8642 checks, 0 fallas** (6 bosses x gates x
+  modos c9 0..8 x tintes x pause/a6 x seeds + wrap del frame en 29999).
+- setUnitStatus @0x68df0: reset de frame solo si cambia el status; status
+  5 con frame==0 hace backup (0xca/0xd0) y aplica tinte por mascara
+  (bits de 0xb9 -> modo 4 + tinte 0xFFFFFF; bit 1/2 -> modo 2 + tinte 10);
+  status 4/0xb con heroe escribe 0 en el byte de pausa global (doble deref
+  @0x893A0) y con rng 0x5a pone unit[0x14]=0 si unit[0x12]==10; status
+  0x2d con tinte 0xFFFFFF resetea el modo (0xc9=0).
+- updateUnitActionCount @0x68ecc: frame u16 @0xac con cap 0x752f (29999);
+  decrementa timers 0xae/0xb8 si byte de pausa==0 y unit[0xa6]!=2.
+- spawnBossMonster @0x6ccb4: 0x6F->(0x91,3), 0x70->(0xEA,3), 0x71->(0xEA,4)
+  gateada por byte @*(0x89C80) en {0,1,2}, resto->(0xEA,5). El pdc sugiere
+  5 args para spawnMonster pero el asm (`bl 0x4926c`) pasa 3: los arg4/5
+  son basura de registro (patron a recordar al portear llamadas del pdc).
+- Globals de spawnMonster: party-count = *(0x111818)+1 (char), cap de
+  monstruos = **(char **)0x7D03A, flag "es monstruo" byte@0xd9 por unidad.

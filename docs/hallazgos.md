@@ -1696,3 +1696,39 @@ archivos existentes (antes 61 fallaban, todos de shield).
   son basura de registro (patron a recordar al portear llamadas del pdc).
 - Globals de spawnMonster: party-count = *(0x111818)+1 (char), cap de
   monstruos = **(char **)0x7D03A, flag "es monstruo" byte@0xd9 por unidad.
+
+### 20.9 GAMEDATA: 55 tablas exportadas volcadas; item accesores PORTADOS
+- **tools/dump_gamedata.py**: extrae los simbolos `*_DATA`/`*_NAME` de
+  `.symtab`/`.dynsym` a `port/src/gamedata.h` (arrays
+  `static const unsigned char` con direccion ELF y tamano de origen).
+  **Bug corregido en el primer intento**: el parser usaba `s[3]`/`s[4]` de la
+  tupla cruda del section header (= `sh_addr`/`sh_offset` repectivamente) como
+  offset/tamano -> leia simbolos desde una direccion virtual y encontraba 0.
+  Correcto: `sh_offset=s[4]`, `sh_size=s[5]`, strtab via `sh_link=s[6]`,
+  `sh_entsize=s[9]`. (La tupla de `xref_data._sections()` es reordenada de 6
+  campos: ahi si es s[3]/s[4]/s[5]; no mezclar convenciones.)
+- **55 tablas** volcadas y verificadas por `tests/gamedata_test.py`
+  (re-parseo independiente del ELF): **55/0**. `COMBO_EFFECT_DATA` no existe
+  como simbolo (unico falso positivo del tuple inicial).
+- Tabla de counts verificados: ITEM_DATA @0xEEAF0 = 7812 B = **868 records
+  x 9 B**; ITEM_PRICE_DATA @0xED414 = 3472 B = **868 x u32**; CHAR_DATA
+  @0x10049C = 7540 B; CHAR_NAME @0x102210 = 16530 B; ACTIVE_SKILL_DETAIL_DATA
+  @0xDD19E = 882 B; COMBO_ATTACK/MOVE_DATA = 1320 B c/u; KAPRA_SERVICE_DATA
+  @0xC3562 = 27 B.
+- **checkEquipItem @0x63b3c** (pdc 0x73b3c, 0xE bytes):
+  `lsls r3,r0,#24; lsrs r3,r3,#24; movs r2,#0x10; movs r0,#0; cmp r2,r3;
+  adcs r0,r0` -> retorna `(u8)type <= 0x10`. Discriminador equip/no-equip.
+- **getItemSellPrice @0x63b4c** (pdc 0x73b4c): asm verificado con capstone
+  (entrada real 0x63b4c, el simbolo 0x63b4d lleva el bit Thumb):
+  - `type = (u8)ITEM_DATA[id*9 + 0]` via slot GOT **0x792E0** (stride 9,
+    offset 0 = byte de tipo; el `ldr+add-pc` resuelve 0x63b5a+0x15786=0x792E0).
+  - equip: `plus=(u8)item[0x12]`; `plus>4 -> 0`; jumptable
+    `__gnu_thumb1_case_uqi @0x6e990`: plus 0->10, 1->20, 2..4->50;
+    `precio = (short)item[0x10] * mult`.
+  - no-equip: `precio = *(u32*)&ITEM_PRICE_DATA[id*4] / 10u` (division
+    unsigned `__aeabi_uidiv @0x6e9b8`) via slot GOT **0x79640** ->
+    `rel[0x79640] = 0xED414 = ITEM_PRICE_DATA`.
+- **Port**: `port/src/item.{h,c}` + CLI `item <count> <plus>` (recorre los
+  868 ids) + golden `tests/item_test.py`: **8680 checks, 0 fallas**
+  (10 combinaciones count/plus x 868 ids contra referencia Python que
+  re-parsea el ELF).

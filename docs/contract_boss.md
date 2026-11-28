@@ -1,0 +1,169 @@
+# Contrato: subsistema BOSS (datos por fase, patrones y animaciones de skill)
+
+Estado: **VERIFICADO y PORTADO** (Sesion 5e noche). Golden:
+`tests/bossanim_test.py` — 25.640 checks C vs referencia Python independiente,
+0 fallas. Fuente de las tablas: `port/src/bossanim_tables.h` (generado por
+`tools/bossdump.py`).
+
+Convencion de direcciones: el pseudocodigo de `extracted/pdc/` (Ghidra) usa
+image base 0x10000 -> **direccion ELF = direccion Ghidra - 0x10000**. Este doc
+cita direcciones ELF.
+
+## 1. Identificacion de un boss
+
+- `unit->id` (i16 @+2) en `0x6f..0x74` (111..116): 6 bosses.
+  Guard literal en `getBossDataValue` @0x5becc y en las dos funciones de anim
+  (dispatch `__gnu_thumb1_case_uqi`, jumptables verificados byte a byte).
+- `unit[0x98]` = **anim-set / skill-set actual** (lo escribe `useBossSkill`
+  @0x5cd00 para bosses; para heroes es el indice de heroe < 0x3f).
+
+## 2. Fases por HP — `setBossDifficultiy` @0x5c078
+
+```
+fase = 2 si hp <= hp_max*3/10; 1 si hp <= hp_max*7/10; si no 0
+```
+- `hp` = i32 @+0x1c, `hp_max` = i32 @+0x20 del unit.
+- Se guarda en el global **byte @0x1109cc** (slot GOT 0x79c80) por el setter
+  inline @0x5bf3c.
+- Ademas escribe `5` en el global i32 @0x11c440 (slot 0x79c78) que
+  `updateBossUnit` caso 1 usa como **duracion de preparacion**.
+
+## 3. Fila de datos por fase — `getBossDataValue` @0x5becc
+
+```
+boss_data_value(boss, idx) = (s8) bossDataTable[boss-0x6f][fase*19 + idx]
+```
+Direcciones ELF de `bossDataTable` (slots .data.rel.ro, todos R_ARM_RELATIVE):
+| boss | tabla   |
+|------|---------|
+| 0x6f | 0xd9075 |
+| 0x70 | 0xd90e7 |
+| 0x71 | 0xd9120 |
+| 0x72 | 0xd90ae |
+| 0x73 | 0xd903c |
+| 0x74 | 0xd9003 |
+
+Layout de la fila de 19 B (verificado con los usos citados):
+| idx | uso |
+|-----|-----|
+| 0 | -> `unit[0x83]` al terminar el skill (`setBossNextPattern` @0x5cb88, `updateBossUnit` caso 0xe) |
+| 1 | -> `unit[0x83]` al lanzar el skill (`useBossSkill` @0x5cd00) |
+| 2 | -> global duracion @0x11c440 (`setBossNextPattern`) |
+| 3 | -> timer al llegar al target (caso 3 de `updateBossUnit`) |
+| 4 | -> timer del tinte post-skill (caso 0xd; `unit[0xc9]=5`, `unit[0xcc]=color`) |
+| 5 | flag: patron de MOVIMIENTO aleatorio (1 = si) |
+| 6 | flag: patron de ATAQUE aleatorio (1 = si) |
+| 7,10,13,16 | skill-set id del patron de ataque 0..3 (`useBossSkill`) |
+| 8,11,14,17 | ready-set id del patron 0..3 |
+| 9,12,15,18 | motion-set id del patron 0..3 |
+
+Contenido real (fase 0): p.ej. boss 0x74 `[10,0,1,30,50,0,0, 43,2,2, 41,0,0,
+41,0,0, 43,2,2]`.
+
+## 4. Maquina de patrones — `setBossNextPattern` @0x5cb88
+
+Dos contadores globales (i32): **movimiento @0x11c44c** y **ataque
+@0x11c444**:
+
+1. `setBossDifficultiy()` (recalcula fase).
+2. Avance del contador de movimiento: si `data[fase*19+5]==1` ->
+   `getRandom(4)`; si no -> `0..3` ciclico (`(cur==3)?0:cur+1`).
+3. Bucle: avanza el contador de ataque igual (flag idx 6); toma
+   `skill = data[fase*19 + atk*3 + 7]`; repite mientras `skill < 0`
+   (patrones sin skill se saltan).
+4. `unit[0x83] = data[idx0]`; si `> 0` -> `setBossTargetArea`.
+5. Duracion global @0x11c440 = `data[idx2]`.
+
+**El contador de ataque @0x11c444 es el mismo global que leen las funciones
+de anim** (§5): el patron de ataque elegido determina que anim-set se usa.
+
+## 5. Animaciones de skill de boss
+
+`getBossSkillMotionAnimNumber` @0x5c184 (y Ready @0x5c0bc, identico con idx 8
+y strides de ready):
+
+```
+row  = boss_data[boss][fase*19 + atk_pattern*3 + 9 (motion) | +8 (ready)]
+cnt  = (s8) cntT[row]                       // cntT por boss, 3 entradas
+q, r = divmod(frame, cnt)                   // frame = unit[0xac]
+anim = (s8) animT[stride*q + r]             // boss 0x71: stride = 4*q
+```
+- `frame` es `unit[0xac]` (contador de frames del estado, ver
+  `getSetNameDefineIdx` @0x6c258 casos 0x0b/0x0c).
+- `-1` si el boss id es invalido; `cnt <= 0` seria division por cero en el
+  original (el port devuelve -1, desviacion documentada); bytes negativos en
+  la tabla = -1 (sin anim).
+- Lecturas fuera del volcado de 0x200 B de `animT` (estados inalcanzables en
+  el juego real: frame > duracion del skill): -1 en port y referencia.
+
+Strides y tablas (direcciones ELF; volcadas en `bossanim_tables.h`):
+
+| boss | motion animT | motion cntT | stride | ready animT | ready cntT | stride |
+|------|-------------|-------------|--------|-------------|-----------|--------|
+| 0x6f | 0xd8eaa | 0xd8ea7 | 10 | 0xd8f07 | 0xd8f04 | 20 |
+| 0x70 | 0xd8f88 | 0xd8f85 | 10 | 0xd8fa9 | 0xd8fa6 | 20 |
+| 0x71 | 0xd8fe8 | 0xd8fe5 | 4*q | 0xd8ff7 | 0xd8ff4 | 4*q |
+| 0x72 | 0xd8f46 | 0xd8f43 | 10 | 0xd8f67 | 0xd8f64 | 10 |
+| 0x73 | 0xd8e3e | 0xd8e3b | 14 | 0xd8e6b | 0xd8e68 | 20 |
+| 0x74 | 0xd8da2 | 0xd8d9f | 30 | 0xd8dff | 0xd8dfc | 20 |
+
+Consumo del resultado (`getSetNameDefineIdx` @0x6c258):
+- estado 0x0b (SKILL): `record = setNameDefine[unit[+4]][ (param_2+8)*0x42 + anim + 0x388 ]`
+- estado 0x0c (READY): `record = ... [ (param_2+0x10)*0x42 + anim + 0x388 ]`
+
+Es decir: el anim number indexa *dentro* del bloque 0x42 del setNameDefine
+(bloques 8+ = motion de boss, 16+ = ready/motion de heroe), igual que los
+bloques 0-3 idle / 4-7 walk / 8-11 attack / 12-15 muerte ya verificados.
+
+## 6. Skill-set: duraciones — `useBossSkill` @0x5cd00
+
+```
+skill = boss_data_value(unit, atk_pattern*3 + 7)
+unit[0x98] = skill
+si skill == 0x78 (120): spawnBossMonster(); duracion = 10
+si no: setUnitDirection(unit,0); makeSkillEffect(unit);
+       duracion = (i16) skillDescTable[skill][0]
+global timer @0x11c470 = duracion;  unit[0x83] = data[idx1]
+```
+- `skillDescTable` @ELF **0xd9a66** (slot 0x79bf8): entradas de 0x12=18 B,
+  campo 0 = i16 duracion; ids 0..0x78 (0x78 = caso especial).
+
+## 7. Bucle de AI — `updateBossUnit` @0x5cd68 (estados `unit[0x96]`)
+
+| estado | comportamiento |
+|--------|----------------|
+| 0 | `setBossNextPattern` -> estado 3 |
+| 1 | `moveBoss2Target`; si llega o `unit[0xac] >= global 0x11c440` -> estado 0 |
+| 3 | `moveBoss2Target`; al llegar: timer 0x11c440 = `data[idx3]` -> estado 0xc (READY) |
+| 0xc | mientras timer: `callBossReadyAttackEffect`; al terminar: estado 0xb + `useBossSkill` |
+| 0xb | skill en curso; caso especial skill-set 0x23(35): teleport con `checkPositionMoveO`; si `unit[0x83]` > 0 persigue; al terminar timer: estado 0xd (boss 0x6f -> 0 directo) |
+| 0xd | estado 0xe; timer = `data[idx4]`; **`unit[0xc9]=5` (tinte) + `unit[0xcc]=color`** (drawUnitImg modo 5) |
+| 0xe | al terminar: `unit[0x83]=data[idx0]`; con prob. decide: estado 0 o perseguir (estado 1 + timer `getRandom(10)+0x1e - X*5`); `unit[0xc9]=0`; boss 0x6f lanza evento 0x11 |
+| 4 (muerte) | frame 1: evento 0xb; frame 10: `getRewardFromTarget` + `destroyMonster`; efecto 0xa3; frame > 0x1e: `deleteUnit` + evento 0xf |
+
+Nota: `setBossGuardOff`/`getBossStatusGuardOff` -> estado 0xd forzado
+(rompe la guardia del boss).
+
+## 8. Skills de heroe — `getHeroSkillMotionAnimNumber` @0x58d68
+
+```
+anim = (s8) heroTable[unit[0x98] * 0x23 + skill_idx]
+guardas: unit[0x98] < 0x3f && skill_idx < 0x23 (35 slots de skill)
+tabla @ELF 0xd91c8 (slot 0x79bb8); -1 (0xff) = skill sin animacion
+```
+- Heroes 0/1/2: Allen skills 0-14 (anims 0/1), Simurg 0-5->2, 6-7->3, 8-9->0,
+  10-14->1, Enoshu 0-14 (anims 0/1).
+- Filas 3+: la misma tabla sirve para el resto de unidades (anim-sets de
+  monstruos; valores 0-11 -> bloques 16+).
+- Consumo: `getSetNameDefineIdx` estado 0x0b con `isHeroUnit` ->
+  `param_2 + 0x10` (bloques 16-19 de entry0, como se documento en §6 de
+  `docs/Aurum.md`).
+
+## 9. Abiertos
+
+- Semantica de los campos `raw[1..15]` de `skill_desc` (18 B por anim-set):
+  hay lectores en el motor aun no mapeados (probable efectos/vinculos).
+- Quien escribe los pattern globals fuera de `setBossNextPattern`
+  (posible doble boss / patrones gemelos).
+- `makeSkillEffect` @0x56cd0 y `callBossReadyAttackEffect` @0x6caa0:
+  efectos visuales (drawBoss*Laser/Beam @0x77568+), sin port aun.

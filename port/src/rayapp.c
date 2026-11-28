@@ -97,8 +97,6 @@ static void pool_set_my_stat(unsigned char *u, int is_enemy)
     mystat_set_my_stat(u, is_enemy, &g_menv);
 }
 
-static void pool_noop_unit_image(unsigned char *u) { (void)u; }
-
 static int app_rng(int n) { return n > 0 ? rand() % n : 0; }
 
 static int hook_is_hero_unit(UnitStat *u)
@@ -246,6 +244,52 @@ static void refresh_unit_arrays(void)
         g_upx[i] = *(const unsigned short *)(u + 0x92);
         g_upy[i] = *(const unsigned short *)(u + 0x94);
     }
+}
+
+/* Visual de unidades no-heroe: paperdoll cacheado por slot de pool sobre
+ * el snapshot de u[4..0x10] (setUnitImageNumber @0x69290 real, llamado por
+ * addNewUnit). Si el pool recicla el slot, el snapshot cambia -> recarga.
+ * arch == -1 -> sin imagen (el original salta loadMyAnim); NULL tambien si
+ * los assets no cargan (fallback de render: rombo). */
+typedef struct {
+    Paperdoll *pd;
+    int tried;
+    int arch;
+    int snap[NUM_SLOTS];
+} UnitVis;
+static UnitVis g_uvis[MAX_UNITS];
+
+static Paperdoll *unit_vis_paperdoll(int id)
+{
+    const unsigned char *u = g_units + (size_t)id * 0x1e0;
+    int arch = *(const short *)(u + 4);
+    int snap[NUM_SLOTS] = {
+        [SLOT_HELMET]    = (signed char)u[6],
+        [SLOT_HEAD]      = (signed char)u[7],
+        [SLOT_BODY]      = *(const short *)(u + 8),
+        [SLOT_SWORD]     = (signed char)u[0xa],
+        [SLOT_SHIELD]    = (signed char)u[0xb],
+        [SLOT_ARMOR]     = (signed char)u[0xc],
+        [SLOT_RIGHTHAND] = (signed char)u[0xd],
+        [SLOT_LEFTHAND]  = (signed char)u[0xe],
+        [SLOT_BOOTS]     = (signed char)u[0xf],
+        [SLOT_ETCLAYER]  = (signed char)u[0x10],
+    };
+    UnitVis *v = &g_uvis[id];
+    if (v->tried && v->arch == arch &&
+        memcmp(v->snap, snap, sizeof snap) == 0)
+        return v->pd;
+    if (v->pd) { paperdoll_free(v->pd); v->pd = NULL; }
+    v->tried = 1;
+    v->arch = arch;
+    memcpy(v->snap, snap, sizeof snap);
+    if (arch < 0)
+        return NULL;
+    v->pd = paperdoll_load(g_assets_root, snap, arch);
+    if (!v->pd)
+        fprintf(stderr, "paperdoll de unidad %d (char %d) no cargo\n",
+                id, *(const short *)(u + 2));
+    return v->pd;
 }
 
 /* Colision REAL: checkPositionMoveO @0x23728 (portada en unitpool.c).
@@ -892,7 +936,6 @@ int main(int argc, char **argv)
     g_pool.status_hooks = &g_uhooks;
     g_pool.pause_byte = &g_pause_byte;
     g_pool.set_my_stat = pool_set_my_stat;
-    g_pool.set_unit_image_number = pool_noop_unit_image;
 
     memset(g_units, 0, sizeof g_units);   /* byte 0xd8 (used) a 0 */
 
@@ -1212,17 +1255,29 @@ int main(int argc, char **argv)
                         paperdoll_draw_frame(hh->pd, hh->state, mini, fi, vp, spx, spy);
                     }
                 } else {
-                    /* placeholder de enemigo (rombo): setUnitImageNumber
-                     * (visual de monstruos) sigue siendo hook no-op */
-                    for (int r = -4; r <= 4; r++) {
-                        int yy = spy + r;
-                        if (yy < 0 || yy >= vp->h) continue;
-                        int half = 4 - abs(r);
-                        for (int c = -half; c <= half; c++) {
-                            int xx = spx + c;
-                            if (xx < 0 || xx >= vp->w) continue;
-                            uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
-                            p[0] = 0xc0; p[1] = 0x20; p[2] = 0x20; p[3] = 0xff;
+                    /* no-heroe (NPC/enemigo): paperdoll desde u[6..0x10]
+                     * (setUnitImageNumber @0x69290 real desde addNewUnit).
+                     * arch == -1 -> el original no llama loadMyAnim: nada.
+                     * Fallo de carga -> rombo (assets ausentes). */
+                    const unsigned char *u = g_units + (size_t)id * 0x1e0;
+                    Paperdoll *pd = unit_vis_paperdoll(id);
+                    if (*(const short *)(u + 4) >= 0 && pd) {
+                        int mini = paperdoll_mini_dir(u[0x96]);
+                        int nf = paperdoll_block_frames(pd, STATE_IDLE, mini);
+                        if (nf > 0)
+                            paperdoll_draw_frame(pd, STATE_IDLE, mini, 0,
+                                                 vp, spx, spy);
+                    } else if (*(const short *)(u + 4) >= 0) {
+                        for (int r = -4; r <= 4; r++) {
+                            int yy = spy + r;
+                            if (yy < 0 || yy >= vp->h) continue;
+                            int half = 4 - abs(r);
+                            for (int c = -half; c <= half; c++) {
+                                int xx = spx + c;
+                                if (xx < 0 || xx >= vp->w) continue;
+                                uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
+                                p[0] = 0xc0; p[1] = 0x20; p[2] = 0x20; p[3] = 0xff;
+                            }
                         }
                     }
                 }

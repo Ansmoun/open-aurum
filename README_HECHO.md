@@ -46,6 +46,34 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
   todos tipo 2, kind 255 = trunc de CHAR_DATA kind 0xffff) + 2 spawn
   points (15,28) y (41,10).
 
+### Visual de NPCs CERRADO: setUnitImageNumber @0x69290 (Sesion 8b)
+- `paperdoll_set_unit_image_number(u)` (paperdoll.c): port completo sobre
+  el unit struct. u[4..5] = arch (charImageDefine[charIdx].u16[0]);
+  u[6..0x10] = traje por slot: orig = setPartyDefine[arch].u16[slot],
+  variante = charImageDefine[charIdx].u16[1+slot], busqueda en pairs[slot]
+  (counts 0x28/0x37/0xac u16/0x3d/0x2f/0x53/0x3f/0x30/0x2e/0x2c, verificados
+  contra tables.h); sin match -> orig. Se llama desde addNewUnit via los
+  tres set*UnitType (hook `set_unit_image_number` eliminado de UnitPoolEnv).
+- Rama monstruo: checkMonsterCostumeStatus @0x68d1c -> `paperdoll_monster_
+  costume()`; kind = u16 @CHAR_DATA[charIdx*0x1a], 1 iff kind <= 10 y
+  `(1 << kind) & 0x7bf` (literal @ELF 0x58d44; kind 2 exento; 0xffff -> 0).
+  Activa: head/sword/shield = byte bajo de CHAR_DATA rec+0x14/0x16/0x18
+  DIRECTO (sin pairs); 0xff -> -1 = slot oculto.
+- Hallazgo clave (asm loadMyHead @ELF 0x58fc8): el original pasa
+  `(signed char)u[7]` a checkAndCreateHead TAMBIEN en la rama monstruo ->
+  el valor del unit es siempre un indice de traje; paperdoll_load no
+  necesita caso especial para monstruos.
+- Render rayapp: el rombo de NPC/enemigo se sustituye por paperdolls reales;
+  cache `UnitVis` por slot de pool con snapshot de u[4..0x10] (recarga si
+  el pool recicla), arch -1 -> no dibuja (fiel: el original salta
+  loadMyAnim), fallo de carga -> rombo. STATE_IDLE + dir u[0x96] via
+  paperdoll_mini_dir.
+- tests/npc_test.py ampliada: comparacion de arch + 10 slots por unidad
+  (mapas 0/1/5/19/227) contra referencia Python que relee charImageDefine
+  0x7a00c, setPartyDefine 0x7b8f8, pairs y CHAR_DATA del ELF; rama monstruo
+  ejercitada con enemigos reales del mapa 5 (chars 117/118/119, kind 0xa ->
+  head/sword/shield 255 -> ocultos). Suite completa 18/18 en verde.
+
 ### Hoja de ruta (README_TAREAS)
 - Añadida sección "Hoja de ruta — milestones M0-M9" con el modelo de
   proyectos de decompilación serios (Cannonball, DevilutionX, sm64decomp,
@@ -203,7 +231,8 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
   guarda indices de unidad u32), condicion bit7 invertida (asm
   0x23770 `mvns/lsls/bpl`), harness con flags/ocupantes mal
   inicializados. ABIERTO: writer de ocupantes solidos `idx|0x80`.
-- Hooks aun no-op: setMyStat @0x5fda8, setUnitImageNumber @0x59290,
+- Hooks aun no-op (historico Sesion 5e-2; desde Sesion 8/8b solo queda
+  el de setMyStat): setMyStat @0x5fda8, setUnitImageNumber @0x59290,
   setNpcUnitType @0x59724, setOurUnitType @0x5975c (contrato en
   `docs/contract_unit.md` §9; evidencia en hallazgos §20.10).
 

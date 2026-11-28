@@ -1,5 +1,6 @@
 #include "paperdoll.h"
 #include "tables.h"
+#include "gamedata.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -396,32 +397,84 @@ int paperdoll_arch(int charIdx)
     return cid[0] | (cid[1] << 8);
 }
 
-void paperdoll_resolve_parts(int charIdx, int out_part_id[NUM_SLOTS])
+/* Un slot del loop de setUnitImageNumber @0x69290: orig =
+ * setPartyDefine[arch].u16[slot], variante = charImageDefine[charIdx].u16[1+slot]
+ * -> indice en pairs[slot]; sin match -> orig. */
+static int resolve_slot_costume(int charIdx, int arch, int slot)
 {
     const unsigned char *cid = charImageDefine_bytes + charIdx * 22;
-    int arch = cid[0] | (cid[1] << 8);
     const unsigned char *sp = setPartyDefine_bytes + arch * 20;
-    for (int s = 0; s < NUM_SLOTS; s++) {
-        int orig = sp[s * 2] | (sp[s * 2 + 1] << 8);
-        if (orig >= 0x8000) orig -= 0x10000;
-        int variant = cid[2 + s * 2] | (cid[3 + s * 2] << 8);
-        if (variant >= 0x8000) variant -= 0x10000;
-        int count, u16mode;
-        const void *t = pairs_of(s, &count, &u16mode);
-        int resolved = orig;
-        for (int i = 0; t && i < count; i++) {
-            int a, b;
-            if (u16mode) {
-                const unsigned short (*p)[2] = t;
-                a = p[i][0]; b = (int16_t)p[i][1];
-            } else {
-                const unsigned char (*p)[2] = t;
-                a = p[i][0]; b = (int8_t)p[i][1];
-            }
-            if (a == orig && b == variant) { resolved = i; break; }
+    int orig = sp[slot * 2] | (sp[slot * 2 + 1] << 8);
+    if (orig >= 0x8000) orig -= 0x10000;
+    int variant = cid[2 + slot * 2] | (cid[3 + slot * 2] << 8);
+    if (variant >= 0x8000) variant -= 0x10000;
+    int count, u16mode;
+    const void *t = pairs_of(slot, &count, &u16mode);
+    for (int i = 0; t && i < count; i++) {
+        int a, b;
+        if (u16mode) {
+            const unsigned short (*p)[2] = t;
+            a = p[i][0]; b = (int16_t)p[i][1];
+        } else {
+            const unsigned char (*p)[2] = t;
+            a = p[i][0]; b = (int8_t)p[i][1];
         }
-        out_part_id[s] = resolved;
+        if (a == orig && b == variant) return i;
     }
+    return orig;
+}
+
+/* checkMonsterCostumeStatus @0x68d1c (ELF 0x58d1c): kind = u16 en
+ * CHAR_DATA[charIdx*0x1a]; 1 iff kind <= 10 y (1 << kind) & 0x7bf
+ * (literal @ELF 0x58d44; el kind 2 esta exento, 0xffff -> 0). */
+int paperdoll_monster_costume(int charIdx)
+{
+    const unsigned char *rec = CHAR_DATA + charIdx * 0x1a;
+    unsigned kind = rec[0] | (rec[1] << 8);
+    if (kind > 10) return 0;
+    return ((1u << kind) & 0x7bf) != 0;
+}
+
+void paperdoll_resolve_parts(int charIdx, int out_part_id[NUM_SLOTS])
+{
+    int arch = paperdoll_arch(charIdx);
+    for (int s = 0; s < NUM_SLOTS; s++)
+        out_part_id[s] = resolve_slot_costume(charIdx, arch, s);
+    /* Rama monstruo de setUnitImageNumber: head/sword/shield salen DIRECTOS
+     * de CHAR_DATA (rec+0x14/0x16/0x18, byte bajo con signo, sin lookup de
+     * pares); loadMy* los pasa igualmente como indice de traje (loadMyHead
+     * @ELF 0x58fc8: sxtb u[7] -> checkAndCreateHead). */
+    if (paperdoll_monster_costume(charIdx)) {
+        const unsigned char *rec = CHAR_DATA + charIdx * 0x1a;
+        out_part_id[SLOT_HEAD]   = (int8_t)rec[0x14];
+        out_part_id[SLOT_SWORD]  = (int8_t)rec[0x16];
+        out_part_id[SLOT_SHIELD] = (int8_t)rec[0x18];
+    }
+}
+
+/* setUnitImageNumber @0x69290 (ELF 0x59290) completo sobre el unit struct:
+ * u[4..5] = arch (charImageDefine[charIdx].u16[0]); u[6..0x10] = trajes
+ * resueltos por slot (helmet u[6], head u[7], body u16 u[8..9], sword
+ * u[0xa], shield u[0xb], armor u[0xc], righthand u[0xd], lefthand u[0xe],
+ * boots u[0xf], etclayer u[0x10]); -1 = slot oculto. El tail loadMy* del
+ * original lo cubre paperdoll_load (checkAndCreate* por fileId). */
+void paperdoll_set_unit_image_number(unsigned char *u)
+{
+    int charIdx = *(short *)(u + 2);
+    int arch = paperdoll_arch(charIdx);
+    *(short *)(u + 4) = (short)arch;
+    int parts[NUM_SLOTS];
+    paperdoll_resolve_parts(charIdx, parts);
+    u[6] = (unsigned char)parts[SLOT_HELMET];
+    u[7] = (unsigned char)parts[SLOT_HEAD];
+    *(short *)(u + 8) = (short)parts[SLOT_BODY];
+    u[0xa] = (unsigned char)parts[SLOT_SWORD];
+    u[0xb] = (unsigned char)parts[SLOT_SHIELD];
+    u[0xc] = (unsigned char)parts[SLOT_ARMOR];
+    u[0xd] = (unsigned char)parts[SLOT_RIGHTHAND];
+    u[0xe] = (unsigned char)parts[SLOT_LEFTHAND];
+    u[0xf] = (unsigned char)parts[SLOT_BOOTS];
+    u[0x10] = (unsigned char)parts[SLOT_ETCLAYER];
 }
 
 const char *paperdoll_slot_name(int slot)

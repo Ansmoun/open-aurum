@@ -1,5 +1,6 @@
 #include "unitpool.h"
 #include "gamedata.h"
+#include "paperdoll.h"
 
 /* cPtO @0x60d10: (short)(x / 0x12) via __divsi3. */
 short unitpool_c_pto(int px)
@@ -27,11 +28,12 @@ unsigned char *unitpool_get_unit_from_pool(const UnitPoolEnv *env)
 }
 
 /* setEnemyUnitType @0x596f4. kind = (char)*(u16*)&CHAR_DATA[id*0x1a]
- * (registro de monstruos stride 0x1a). setUnitImageNumber @0x59290
- * queda como hook (pendiente de port). */
+ * (registro de monstruos stride 0x1a); el visual via
+ * setUnitImageNumber @0x69290 (paperdoll.c). */
 void unitpool_set_enemy_unit_type(const UnitPoolEnv *env, unsigned char *u,
                                   int monster_id)
 {
+    (void)env;
     u[0x96] = 0;
     u[0x97] = 0;
     *(short *)(u + 2) = (short)monster_id;
@@ -39,7 +41,7 @@ void unitpool_set_enemy_unit_type(const UnitPoolEnv *env, unsigned char *u,
                               (CHAR_DATA[monster_id * 0x1a + 1] << 8));
     u[0xc9] = 0;
     u[0xd4] = 0xff;
-    env->set_unit_image_number(u);
+    paperdoll_set_unit_image_number(u);
 }
 
 /* getEnemyType @0x5b44c: tabla de 11 bytes @0x778e7
@@ -59,6 +61,7 @@ int unitpool_get_enemy_type(unsigned char *u)
 void unitpool_set_npc_unit_type(const UnitPoolEnv *env, unsigned char *u,
                                 int type_id)
 {
+    (void)env;
     u[0x96] = 0;
     u[0x97] = 0;
     *(short *)(u + 2) = (short)type_id;
@@ -67,7 +70,7 @@ void unitpool_set_npc_unit_type(const UnitPoolEnv *env, unsigned char *u,
     *(short *)(u + 0xa6) = 2;
     u[0xc9] = 0;
     u[0x82] = 0;
-    env->set_unit_image_number(u);
+    paperdoll_set_unit_image_number(u);
 }
 
 /* setOurUnitType @0x6975c (Ghidra 0x6975c): como setNpcUnitType pero sin
@@ -76,13 +79,14 @@ void unitpool_set_npc_unit_type(const UnitPoolEnv *env, unsigned char *u,
 void unitpool_set_our_unit_type(const UnitPoolEnv *env, unsigned char *u,
                                 int type_id)
 {
+    (void)env;
     u[0x96] = 0;
     u[0x97] = 0;
     *(short *)(u + 2) = (short)type_id;
     *(short *)(u + 0x90) = 1;
     u[0xc9] = 0;
     u[0x82] = 0;
-    env->set_unit_image_number(u);
+    paperdoll_set_unit_image_number(u);
 }
 
 /* addNewUnit @0x46df8. */

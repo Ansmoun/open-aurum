@@ -179,10 +179,6 @@ static void hook_resetstat_tail(unsigned char *u)
     resetstat_tail_calls++;
 }
 
-static void hook_noop_u(unsigned char *u)
-{
-    (void)u;
-}
 static unsigned char unitpool_pause_byte;
 
 static void bossai_event(BossUnit *b, int ev)
@@ -604,7 +600,6 @@ int main(int argc, char **argv)
         env.status_hooks = &unitstat_hooks;
         env.pause_byte = &unitpool_pause_byte;
         env.set_my_stat = hook_noop_u_i;
-        env.set_unit_image_number = hook_noop_u;
         unitpool_spawn_monster(&env, event_unit, monster_id, count);
         printf("SPAWNUNIT %d COUNT %d COUNTS %d %d %d\n",
                spawn_unit_out ? (int)(spawn_unit_out - units) / 0x1e0 : -1,
@@ -997,7 +992,6 @@ int main(int argc, char **argv)
         pool.status_hooks = &unitstat_hooks;
         pool.pause_byte = &unitpool_pause_byte;
         pool.set_my_stat = move_cli_set_my_stat;
-        pool.set_unit_image_number = hook_noop_u;
 
         memset(units, 0, sizeof units);
         unsigned char *u = unitpool_add_new_unit(&pool, 0, 0);
@@ -1083,7 +1077,6 @@ int main(int argc, char **argv)
         pool.status_hooks = &unitstat_hooks;
         pool.pause_byte = &unitpool_pause_byte;
         pool.set_my_stat = move_cli_set_my_stat;
-        pool.set_unit_image_number = hook_noop_u;
 
         memset(units, 0, sizeof units);
         NpcLayer3Result res;
@@ -1101,6 +1094,14 @@ int main(int argc, char **argv)
             printf("NPC %d %d %d %d %d %d\n", i, *(const short *)(u + 0xa6),
                    *(const short *)(u + 2), u[0x12],
                    *(const short *)(u + 0x92), *(const short *)(u + 0x94));
+            /* setUnitImageNumber @0x69290: arch + trajes por slot */
+            printf("NP %d %d %d %d %d %d %d %d %d %d %d %d\n", i,
+                   (signed char)u[6], (signed char)u[7],
+                   *(const short *)(u + 8), (signed char)u[0xa],
+                   (signed char)u[0xb], (signed char)u[0xc],
+                   (signed char)u[0xd], (signed char)u[0xe],
+                   (signed char)u[0xf], (signed char)u[0x10],
+                   *(const short *)(u + 4));
         }
         map_free(m);
         return 0;

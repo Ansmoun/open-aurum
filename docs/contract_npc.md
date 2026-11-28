@@ -74,14 +74,39 @@ ya se registran vía dropUnit). `u[0]` = índice de pool, lo fija el port al
 spawn (misma convención que spawn_hero; el escritor original de u[0] no se
 localizó en el pdc, pero setAllUnitPosition/drawMap lo leen como idx).
 
-## 5. Estado del port y deuda
+## 5. Visual: setUnitImageNumber @0x69290 (CERRADO)
+
+- `paperdoll_set_unit_image_number(u)` (paperdoll.c) escribe `u[4..5] =
+  arch` y `u[6..0x10]` = trajes resueltos por slot (helmet 6, head 7, body
+  u16 8..9, sword a, shield b, armor c, righthand d, lefthand e, boots f,
+  etclayer 10; -1 = slot oculto). Lo llama `addNewUnit` via los tres
+  `set*UnitType` (el hook `set_unit_image_number` salio de `UnitPoolEnv`).
+- Rama monstruo: `paperdoll_monster_costume(charIdx)` porta
+  `checkMonsterCostumeStatus @0x68d1c` (kind = u16 @CHAR_DATA[charIdx*0x1a];
+  1 iff kind <= 10 y `(1 << kind) & 0x7bf`, literal @ELF 0x58d44, kind 2
+  exento). Activa: head/sword/shield = byte bajo de CHAR_DATA
+  rec+0x14/0x16/0x18 DIRECTO (sin lookup de pares); 0xff -> -1 (oculto).
+- Carga de imagenes: `loadMyHead @ELF 0x58fc8` pasa `(signed char)u[7]` a
+  `checkAndCreateHead` TAMBIEN en la rama monstruo -> el valor del unit es
+  siempre un indice de traje para `paperdoll_load` (pair_lookup -> fileId);
+  no hay caso especial de carga.
+- Render rayapp: cache de `Paperdoll` por slot de pool sobre el snapshot de
+  u[4..0x10] (recarga automatica si el pool recicla el slot); arch = -1 ->
+  no dibuja (el original salta loadMyAnim); fallo de assets -> rombo de
+  fallback. State STATE_IDLE, dir desde u[0x96] via `paperdoll_mini_dir`.
+- Verificado: `tests/npc_test.py` compara arch + 10 slots de cada unidad
+  spawneada (mapas 0/1/5/19/227) contra la referencia Python que relee
+  charImageDefine 0x7a00c / setPartyDefine 0x7b8f8 / pairs / CHAR_DATA del
+  ELF; rama monstruo ejercitada con los enemigos reales del mapa 5 (chars
+  117/118/119, kind 0xa -> head/sword/shield = 255 -> ocultos).
+
+## 6. Estado del port y deuda
 
 - `setNpcUnitType`/`setOurUnitType` reales en `unitpool.c` (los hooks no-op
   salieron del struct `UnitPoolEnv`).
 - Fix colateral: `unit_counts`/`unit_index` del rayapp/CLI eran
-  `[2]`/`[0x140]` → overflow con type 2 (ASan); ahora `[4]`/`[0x1e0]`
-  (3 tipos × 0x28 slots × 4 B).
-- Pendiente: `setUnitImageNumber` (visual NPC/monstruo → placeholder rombo),
-  footprint flags=2 de capa3 (contract_map §6), los usuarios anónimos de la
-  tabla (función ELF 0x26308–0x275b8, usa spawnX/spawnY para lógica de
-  cash-dungeon; no afecta al spawn M1).
+  `[2]`/`[0x140]` -> overflow con type 2 (ASan); ahora `[4]`/`[0x1e0]`
+  (3 tipos x 0x28 slots x 4 B).
+- Pendiente: footprint flags=2 de capa3 (contract_map parrafo 6), los
+  usuarios anonimos de la tabla (funcion ELF 0x26308-0x275b8, usa
+  spawnX/spawnY para logica de cash-dungeon; no afecta al spawn M1).

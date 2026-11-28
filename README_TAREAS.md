@@ -53,16 +53,20 @@ Milestones (cada uno = jugable/verificable en PC; sin GPU ni Android):
       `npc`, `tests/npc_test.py` 28/28 (referencia Python independiente).
       Fix colateral: unit_counts/unit_index del pool eran demasiado
       pequeños para 3 tipos (overflow detectado con ASan). Contrato:
-      docs/contract_npc.md. Queda: visual de NPCs (setUnitImageNumber,
-      M3/M5).
+      docs/contract_npc.md.
+      Visual CERRADO (Sesión 8b): setUnitImageNumber @0x69290 completo en
+      paperdoll.c (u[4..0x10]; rama monstruo checkMonsterCostumeStatus
+      @0x68d1c, mask 0x7bf) + render de paperdolls por unidad en rayapp
+      (caché por slot, arch -1 = nada, rombo solo si fallan los assets).
+      Verificado con tests/npc_test.py (rama monstruo real, mapa 5).
 - [ ] **M2 — Combate**: searchSwordUnitAttack + rama de ataque de
       unitWarMove (attack_pending, caseD_4), daño/hp (addHit/addKill),
       drops (`EQUIP_ITEM_DROPRATE_*`), spawnBossMonster. Tras M2 el juego
       es "caminar y pelear".
 - [ ] **M3 — UI in-game**: drawGameUIMapBox (barras hp/mp), inventario
       (itemicon, ITEM_DATA), skill tree (drawInGameMenuSkillTree @0x533f8),
-      tienda (KAPRA_SERVICE_DATA). Incluye `setUnitImageNumber` visual
-      (sprites reales de NPC/monstruos en vez del placeholder rombo).
+      tienda (KAPRA_SERVICE_DATA). El visual de unidades
+      (setUnitImageNumber) ya está en M1; queda drawNPCName (etiquetas).
 - [ ] **M4 — Pantalla principal y flujo**: jumptable de updateGamePlaying
       (máquina de estados), título → nueva partida (selectHeroTouch
       @0x4a7b0) → jugar, sin atajos de demo. Aquí muere el "demo hardcode"
@@ -81,8 +85,8 @@ Herramienta transversal: **dashboard de progreso** — % de las 1492
 funciones de `extracted/pdc/INDEX.txt` porteadas con test verde
 (actualmente ~30 módulos). Práctica: cada milestone cierra con test
 obligatorio + contrato actualizado; los hooks no-op restantes son la lista
-de deuda explícita (setUnitImageNumber, resetMyStat fase B, handlers
-26/27/30…).
+de deuda explícita (resetMyStat fase B, handlers
+26/27/30…; setUnitImageNumber ya es real, Sesión 8b).
 
 ## Fase 1 — Volcado masivo de pseudocódigo (base de trabajo)
 
@@ -217,8 +221,8 @@ direcciones), después el C limpio. Orden propuesto:
       @0x5b44c` (tabla @0x778E7). Port `port/src/unitpool.{h,c}` + CLI
       `unitpool` + golden `tests/unitpool_test.py` **1729/0**. Hooks aun
       no-op: setMyStat @0x5fda8 (desde Sesion 5e-2 real en mystat.c;
-      queda el hook de inyeccion), setUnitImageNumber @0x59290.
-      setNpcUnitType/setOurUnitType ya son reales (Sesion 8).
+      queda el hook de inyeccion). setUnitImageNumber @0x59290 y
+      setNpcUnitType/setOurUnitType ya son reales (Sesion 8/8b).
 - [x] **setMyStat @0x5fda8** — RESUELTO Sesion 5e-2 (commit 0fc0e7a,
       hallazgos §20.11): portado a `port/src/mystat.{h,c}` + CLI `mystat` +
       golden `tests/mystat_test.py` **120/0**. Slots GOT resueltos (CHAR_DATA

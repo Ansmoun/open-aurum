@@ -57,6 +57,14 @@ Paperdoll *paperdoll_load(const char *assets_root, const int part_id[NUM_SLOTS],
 int paperdoll_arch(int charIdx);
 void paperdoll_resolve_parts(int charIdx, int out_part_id[NUM_SLOTS]);
 
+/* checkMonsterCostumeStatus @0x68d1c: kind = u16 @CHAR_DATA[charIdx*0x1a];
+ * 1 iff kind <= 10 y (1 << kind) & 0x7bf (kind 2 exento). */
+int paperdoll_monster_costume(int charIdx);
+
+/* setUnitImageNumber @0x69290 completo sobre el unit struct: escribe
+ * u[4..5] = arch y u[6..0x10] = trajes resueltos por slot (-1 oculto). */
+void paperdoll_set_unit_image_number(unsigned char *u);
+
 const char *paperdoll_slot_name(int slot);
 void paperdoll_free(Paperdoll *p);
 

@@ -31,6 +31,9 @@
  *
  * Unidad (stride 0x1e0):
  *   +0x00 idx (byte)   +0x02 monsterId (i16)   +0x12 kind (byte)
+ *   +0x04 arch (i16)   +0x06..0x10 trajes por slot (setUnitImageNumber;
+ *          helmet 6, head 7, body u16 8..9, sword a, shield b, armor c,
+ *          righthand d, lefthand e, boots f, etclayer 10; -1 = oculto)
  *   +0x92 x pix (u16)  +0x94 y pix (u16)       +0xa6 type (i16)
  *   +0xc9 mode         +0xcc tint (u32)        +0xd4 img (byte)
  *   +0xd8 used (byte)  +0xd9 es-monstruo (byte)
@@ -48,9 +51,8 @@ typedef struct UnitPoolEnv {
     unsigned short *spawn_monster_count_out;
     UnitStatHooks *status_hooks;
     unsigned char *pause_byte;
-    /* hooks de funciones grandes aun no porteadas */
+    /* hook de funcion grande aun no portada */
     void (*set_my_stat)(unsigned char *u, int is_enemy);
-    void (*set_unit_image_number)(unsigned char *u);
 } UnitPoolEnv;
 
 short unitpool_c_pto(int px);

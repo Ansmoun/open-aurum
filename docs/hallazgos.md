@@ -1063,3 +1063,27 @@ Ejemplo completo `bodyData_0.dat`:
 - 12 pares desde offset 10. Encaja con `headImage_0.png` (95x57).
 
 **Nota:** el hook `setUnitImageNumber onEnter` mostraba todos los slots como -1 porque se leían **antes** de que la función los escribiera. Los valores válidos provienen de `checkAndCreate*` (que recibe el ID ya resuelto como `arg0`). Para capturar los slots después de resolver, habría que leer en `onLeave`.
+
+## 15. SESIÓN NOCTURNA — sistema de unidades resuelto (GOT + tablas estáticas)
+
+### 15.1 Resolución del literal pool de drawNormalSizeUnit
+- Ancla común: `*(Ghidra 0x89EB4)` (ELF 0x79EB4, .got). Literales negativos = offsets desde el ancla.
+- Los 31 literales (0x55000-0x5507c) resueltos → 10 slots × 3 globals + zorder.
+- Verificación cruzada con la .got: los addends son válidos (fileoff = vaddr - 0x1000 en el segmento RW; el dump anterior leía la región equivocada).
+
+### 15.2 Mapa GOT por slot (docs/contract_unit.md §5)
+- ptrArray por slot → .bss (0x10f82c helmet ... 0x10ee80 etc), stride 4 por id de traje.
+- counts → tablas .data YA CONOCIDAS (0x7cc67 helmet, ..., 0x7c49c etc) — cuadran exacto con los realCount de hallazgos anteriores (counts_end = counts + N verificado en 10/10 slots).
+- pares (fileId, variante) justo a continuación de counts. Helmet: (0,255)..(13,255). Body: u16 pairs (i,0xffff) identidad.
+- zorder_table confirmada: GOT 0x8995c → ELF 0x7cfac.
+
+### 15.3 checkAndCreate* — layout de bloques in-memory
+- Ver sección 6 de contract_unit.md: 10 slots con malloc size, recOffset y recStride (helmet 0x58/0x34/3 ... body 0x764/0x14C/19).
+- block[0] = nRecords (u8), block+4 = handle de imagen (createNewUnitImage).
+- Recursos: `res/specialSave/<slot>DefineData.dat` (records compartidos del slot) + `res/<slot>Data/<slot>Data_%d.dat` + `res/<slot>Image/<slot>Image_%d.png` (atlas por fileId) + variante de paleta (createChangePaletteImage).
+- Formatos sprintf confirmados en ELF 0x76980-0x76a20.
+
+### 15.4 drawNormalSizeUnit — semántica de frames
+- firma: (unit, x, y, frameHelmet, frameHead, frameBody, frameSword, frameShield, frameArmor, frameRh, frameLh, frameBoots, frameEtc, zconfig).
+- Visibilidad por parte: `frame >= counts[pares[id].fileId]` → no se dibuja.
+- Orden de dibujado: `switch(zorder_table[zconfig*4 + stage])` por stage 0..3.

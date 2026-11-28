@@ -1,0 +1,34 @@
+/* uitext.h — peticiones de texto para el front-end raylib.
+ *
+ * El motor resuelve y dibuja texto con GL_DrawString @0x7c414 (fuente
+ * bitmap propia, con getLocalizedString dentro). El port pinta los pixeles
+ * del mundo/HUD en el canvas CPU y deja el TEXTO al front-end (raylib
+ * DrawText tras UpdateTexture, coords canvas x2 en la ventana 960x640),
+ * como ya hace el dialogo. Los subsistemas (hud/minimap) encolan
+ * peticiones y rayapp las rasteriza.
+ */
+#ifndef UITEXT_H
+#define UITEXT_H
+
+#include <stdint.h>
+
+#define UITEXT_MAX 24
+#define UITEXT_LEN 128
+
+typedef struct {
+    char text[UITEXT_LEN];
+    int x, y;          /* coords canvas (VIEW 480x320) */
+    int align;         /* 0 = izq, 1 = centro, 4 = centro (motor) */
+    uint32_t color;    /* 0xRRGGBB */
+} UiTextReq;
+
+typedef struct {
+    UiTextReq req[UITEXT_MAX];
+    int n;
+} UiTextList;
+
+void uitext_clear(UiTextList *l);
+void uitext_push(UiTextList *l, const char *text, int x, int y, int align,
+                 uint32_t color);
+
+#endif

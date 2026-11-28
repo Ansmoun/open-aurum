@@ -1,10 +1,23 @@
 #include "hud.h"
 #include "atlas.h"
+#include "gamedata.h"
+#include "strtable.h"
+#include "uitext.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static uint8_t *g_gage_img;
 static int g_gage_w, g_gage_h;
+
+/* imgs de drawWarStat @0x5bfd4 (gamePlayingImg indices: +0x3c/4=15 cara,
+ * +0x100/4=64 retrato, +0xfc/4=63 gauge). */
+static uint8_t *g_face_img;
+static int g_face_w, g_face_h;
+static uint8_t *g_portrait_img;
+static int g_portrait_w, g_portrait_h;
+static uint8_t *g_bar_img;
+static int g_bar_w, g_bar_h;
 
 int hud_load(const char *res_root)
 {
@@ -13,33 +26,50 @@ int hud_load(const char *res_root)
     g_gage_img = image_load_png(path, &g_gage_w, &g_gage_h);
     if (!g_gage_img)
         fprintf(stderr, "hud: no se pudo cargar %s\n", path);
+    snprintf(path, sizeof path, "%s/img/playing/playing_15.png", res_root);
+    g_face_img = image_load_png(path, &g_face_w, &g_face_h);
+    snprintf(path, sizeof path, "%s/img/playing/playing_64.png", res_root);
+    g_portrait_img = image_load_png(path, &g_portrait_w, &g_portrait_h);
+    snprintf(path, sizeof path, "%s/img/playing/playing_65.png", res_root);
+    g_bar_img = image_load_png(path, &g_bar_w, &g_bar_h);
     return g_gage_img != NULL;
 }
 
 void hud_free(void)
 {
-    free(g_gage_img);
-    g_gage_img = NULL;
+    free(g_gage_img); g_gage_img = NULL;
+    free(g_face_img); g_face_img = NULL;
+    free(g_portrait_img); g_portrait_img = NULL;
+    free(g_bar_img); g_bar_img = NULL;
 }
 
-/* GRP_DrawSubImage(dstX, dstY, w, 6, playing_63, srcX, srcY) del asm. */
-static void gage_slice(Canvas *vp, int dx, int dy, int w, int sx, int sy)
+/* GRP_DrawSubImage(dstX, dstY, w, h, playing_63, srcX, srcY) del asm:
+ * slice generico (alto variable; el gauge usa h=6, los buffs 8). */
+static void img_slice(Canvas *vp, int dx, int dy, int w, int h, int sx, int sy,
+                      const uint8_t *img, int iw, int ih)
 {
-    if (!g_gage_img) return;
-    for (int j = 0; j < 6; j++) {
+    if (!img) return;
+    for (int j = 0; j < h; j++) {
         int yy = dy + j;
         if (yy < 0 || yy >= vp->h) continue;
+        if (sy + j >= ih) continue;
         for (int i = 0; i < w; i++) {
             int xx = dx + i;
             if (xx < 0 || xx >= vp->w) continue;
             int ssx = sx + i, ssy = sy + j;
-            if (ssx < 0 || ssx >= g_gage_w || ssy >= g_gage_h) continue;
-            const uint8_t *s = g_gage_img + ((size_t)ssy * g_gage_w + ssx) * 4;
+            if (ssx < 0 || ssx >= iw) continue;
+            const uint8_t *s = img + ((size_t)ssy * iw + ssx) * 4;
             if (s[3] == 0) continue;
             uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
             p[0] = s[0]; p[1] = s[1]; p[2] = s[2]; p[3] = 0xff;
         }
     }
+}
+
+/* slices del gauge desde playing_63 (alto 6). */
+static void gage_slice(Canvas *vp, int dx, int dy, int w, int sx, int sy)
+{
+    img_slice(vp, dx, dy, w, 6, sx, sy, g_gage_img, g_gage_w, g_gage_h);
 }
 
 void hud_draw_gage_frame(Canvas *vp, int x, int y, int width, int type)
@@ -96,4 +126,164 @@ void hud_draw_hpmp_gage(Canvas *vp, int x, int y, int value, int max, int type)
         /* segs = odd = 0: solo el cap en r7+2 (r7 = x literal del asm). */
         gage_slice(vp, x + 2, y, 2, 0x17, srcy);
     }
+}
+
+/* ------------------------------------------------------------------ */
+/* drawWarStat @0x5bfd4 (Ghidra 0x6bfd4) — HUD jugando del estado 12 de
+ * gamePlayingPaint @0x65f80. Colores del literal pool del asm:
+ *   caja lider: borde 0x71717f, fill 0x25252f (alpha 0x96)
+ *   nombre: u[0x6c] ? 0xc083ff : 0xb3b3c4; cara tint 0xbbbbbb
+ *   Lv: 0xff9c00; fill EXP compacta: 0xf32f06; parpadeo: 0xff3600
+ *   buffs: slices 8x8 de playing_63 en (0x1e,0)/(0x1e,8), blink tick%6<3 */
+
+static void fill_rect(Canvas *vp, int x, int y, int w, int h,
+                      uint32_t c, int alpha)
+{
+    if (w <= 0 || h <= 0)
+        return;
+    for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++) {
+            int xx = x + i, yy = y + j;
+            if (xx < 0 || yy < 0 || xx >= vp->w || yy >= vp->h)
+                continue;
+            uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
+            int ea = alpha;
+            p[0] = (uint8_t)((p[0] * (255 - ea) + ((c >> 16) & 0xff) * ea) / 255);
+            p[1] = (uint8_t)((p[1] * (255 - ea) + ((c >> 8) & 0xff) * ea) / 255);
+            p[2] = (uint8_t)((p[2] * (255 - ea) + (c & 0xff) * ea) / 255);
+            p[3] = 0xff;
+        }
+}
+
+static void draw_box(Canvas *vp, int x, int y, int w, int h, uint32_t c)
+{
+    fill_rect(vp, x, y, w, 1, c, 255);
+    fill_rect(vp, x, y + h - 1, w, 1, c, 255);
+    fill_rect(vp, x, y, 1, h, c, 255);
+    fill_rect(vp, x + w - 1, y, 1, h, c, 255);
+}
+
+/* GRP_DrawSubImage right-aligned: la barra visible son los w px DERECHOS de
+ * la region (srcx = barW - w); slice de alto fijo. */
+static void bar_slice(Canvas *vp, int dx, int dy, int w, int h,
+                      const uint8_t *img, int iw, int ih, int bar_w, int srcy)
+{
+    if (!img || w <= 0)
+        return;
+    int sx = bar_w - w;
+    if (sx < 0) { w += sx; sx = 0; }
+    if (sx + w > iw)
+        w = iw - sx;
+    if (w <= 0)
+        return;
+    for (int j = 0; j < h; j++) {
+        int yy = dy + j;
+        if (yy < 0 || yy >= vp->h) continue;
+        if (srcy + j >= ih) continue;
+        for (int i = 0; i < w; i++) {
+            int xx = dx + i;
+            if (xx < 0 || xx >= vp->w) continue;
+            const uint8_t *s = img + ((size_t)(srcy + j) * iw + sx + i) * 4;
+            if (s[3] == 0) continue;
+            uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
+            p[0] = s[0]; p[1] = s[1]; p[2] = s[2]; p[3] = 0xff;
+        }
+    }
+}
+
+static void blit_alpha(Canvas *vp, const uint8_t *img, int iw, int ih,
+                       int x, int y, int alpha)
+{
+    if (!img)
+        return;
+    for (int j = 0; j < ih; j++)
+        for (int i = 0; i < iw; i++) {
+            int xx = x + i, yy = y + j;
+            if (xx < 0 || yy < 0 || xx >= vp->w || yy >= vp->h)
+                continue;
+            const uint8_t *s = img + ((size_t)j * iw + i) * 4;
+            if (s[3] == 0)
+                continue;
+            int ea = s[3] * alpha / 255;
+            uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
+            p[0] = (uint8_t)((p[0] * (255 - ea) + s[0] * ea) / 255);
+            p[1] = (uint8_t)((p[1] * (255 - ea) + s[1] * ea) / 255);
+            p[2] = (uint8_t)((p[2] * (255 - ea) + s[2] * ea) / 255);
+            p[3] = 0xff;
+        }
+}
+
+void hud_draw_war_stat(Canvas *vp, const unsigned char *leader,
+                       UiTextList *text, int tick)
+{
+    int sw = vp->w;
+
+    /* rama del lider (status != 4, charIdx >= 0): caja arriba-derecha. */
+    int status = *(const unsigned char *)(leader + 0x96);
+    int char_idx = *(const short *)(leader + 2);
+    int hp = *(const int *)(leader + 0x1c);
+    int hpmax = *(const int *)(leader + 0x20);
+    if (status != 4 && char_idx >= 0) {
+        int bx = sw - 0x87, by = 0x34;
+        draw_box(vp, bx, by, 0x87, 0x19, 0x71717f);
+        fill_rect(vp, bx + 1, by + 1, 0x85, 0x17, 0x25252f, 0x96);
+        const char *key = (const char *)(CHAR_NAME +
+                                         (size_t)char_idx * 0x39 + 8);
+        const char *name = strtable_get_key(key);
+        if (!name) name = key;
+        uint32_t name_col =
+            (*(const unsigned char *)(leader + 0x6c) != 0) ? 0xc083ffu
+                                                           : 0xb3b3c4u;
+        if (text)
+            uitext_push(text, name, sw - 0x44, 0x36, 1, name_col);
+        blit_alpha(vp, g_face_img, g_face_w, g_face_h, sw - 0x83, 0x46, 255);
+        char buf[32];
+        snprintf(buf, sizeof buf, "Lv %d", (int)*(const short *)(leader + 0x90));
+        if (text)
+            uitext_push(text, buf, sw - 0x78, 0x40, 0, 0xff9c00);
+        /* barra compacta de HP (fill = hp*0x59/hpmax, rojo 0xf32f06). */
+        fill_rect(vp, sw - 0x5f, 0x45, 0x5a, 3, 0x000000, 255);
+        int exp = (hpmax > 0) ? hp * 0x59 / hpmax : 0;
+        fill_rect(vp, sw - 0x5e, 0x46, exp, 1, 0xf32f06, 255);
+    }
+
+    /* HUD principal (maptype != 1). */
+    blit_alpha(vp, g_portrait_img, g_portrait_w, g_portrait_h, 2, 2, 200);
+    fill_rect(vp, 2, 0x1e, 0x32, 0xe, 0x000000, 0x7d);
+    char buf2[32];
+    snprintf(buf2, sizeof buf2, "Lv %d", (int)*(const short *)(leader + 0x90));
+    if (text)
+        uitext_push(text, buf2, 0x1b, 0x1f, 1, 0xff9c00);
+
+    int mp = *(const int *)(leader + 0x24);
+    int mpmax = *(const int *)(leader + 0x28);
+    int third = *(const int *)(leader + 0x88);
+    int thirdmax = *(const int *)(leader + 0x8c);
+
+    /* barras right-aligned desde playing_65: HP (0x1f,5,w=fill+2,6, srcx=
+     * 0x83-fill, srcy=0), MP (0x1f,0xe,fill+2,5, srcx=0x7b-fill, srcy=6),
+ * tercera (0x1f,0x16,fill+2,5, srcx=0x7b-fill, srcy=0xb). */
+    if (hp > 0 && hpmax > 0)
+        bar_slice(vp, 0x1f, 5, hp * 0x83 / hpmax + 2, 6, g_bar_img, g_bar_w,
+                  g_bar_h, 0x83, 0);
+    if (mp > 0 && mpmax > 0)
+        bar_slice(vp, 0x1f, 0xe, mp * 0x7b / mpmax + 2, 5, g_bar_img, g_bar_w,
+                  g_bar_h, 0x7b, 6);
+    if (third > 0 && thirdmax > 0)
+        bar_slice(vp, 0x1f, 0x16, third * 0x7b / thirdmax + 2, 5, g_bar_img,
+                  g_bar_w, g_bar_h, 0x7b, 0xb);
+
+    /* parpadeo del retrato si HP < 30% (alpha = triangulo de tick%12). */
+    if (hpmax > 0 && hp * 100 / hpmax < 0x1e) {
+        int ph = tick % 12;
+        int alpha = (ph < 6) ? ph * 0x14 : ph * -0x14 + 0xf0;
+        fill_rect(vp, 2, 2, g_portrait_w, g_portrait_h, 0xff3600, alpha);
+    }
+
+    /* buffs: slices 8x8 de playing_63 en (0x1e,0)/(0x1e,8) si u+0xc0/u+0xc4
+     * > 0, con blink tick%6 < 3. */
+    if (*(const int *)(leader + 0xc0) > 0 && tick % 6 < 3)
+        img_slice(vp, 0x3e, 0x1f, 8, 8, 0x1e, 0, g_gage_img, g_gage_w, g_gage_h);
+    if (*(const int *)(leader + 0xc4) > 0 && tick % 6 < 3)
+        img_slice(vp, 0x52, 0x1f, 8, 8, 0x1e, 8, g_gage_img, g_gage_w, g_gage_h);
 }

@@ -4,7 +4,7 @@ CC      ?= cc
 CFLAGS  ?= -O2 -std=c99 -Wall -Wextra -Isrc
 LDFLAGS ?= -lm
 
-SRC := src/datfile.c src/raster.c src/atlas.c src/map.c src/dialog.c src/event.c src/move.c src/npc.c src/camera.c src/bossanim.c src/boss.c src/objdraw.c src/unitstat.c src/item.c src/mystat.c src/resetstat.c src/unitpool.c src/paperdoll.c src/combat.c src/hud.c src/main.c
+SRC := src/datfile.c src/raster.c src/atlas.c src/map.c src/dialog.c src/event.c src/move.c src/npc.c src/camera.c src/bossanim.c src/boss.c src/objdraw.c src/unitstat.c src/item.c src/mystat.c src/resetstat.c src/unitpool.c src/paperdoll.c src/combat.c src/hud.c src/strtable.c src/npcname.c src/minimap.c src/uitext.c src/main.c
 BIN := build/paperdoll
 
 all: $(BIN)
@@ -20,7 +20,7 @@ clean:
 # raylib con libraylib.a en $(RAYLIB_HOME)/src; en el sandbox: ../raylib-src).
 RAYLIB_HOME ?= ../raylib-src
 RAYLIB_LDFLAGS ?= -lX11 -lXrandr -lXi -lXcursor -lXinerama -lGL
-RAYAPP_SRC := $(filter-out src/main.c,$(SRC)) src/rayapp.c
+RAYAPP_SRC := $(filter-out src/main.c src/audio.c,$(SRC)) src/audio.c src/rayapp.c
 
 build/rayapp: $(RAYAPP_SRC) $(RAYLIB_HOME)/src/libraylib.a
 >mkdir -p build

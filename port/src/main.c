@@ -20,6 +20,9 @@
 #include "npc.h"
 #include "combat.h"
 #include "hud.h"
+#include "strtable.h"
+#include "npcname.h"
+#include "minimap.h"
 #include "gamedata.h"
 #include "boss.h"
 #include "objdraw.h"
@@ -295,6 +298,110 @@ static void ev_sim_log(EventEnv *e, int id, const EventOp *op)
     (void)e; printf("LOG %d %d %d\n", id, op->c, op->f);
 }
 
+/* --- board + pool compartidos por los modos npcname/minimap --- */
+static unsigned char ui_board[0x5200];
+static unsigned char ui_units[0x28 * 0x1e0];
+static unsigned char ui_counts[4];
+static unsigned char ui_index[0x1e0];
+static unsigned short ui_spawn_monster_count;
+static unsigned char *ui_spawn_unit_out;
+static unsigned short ui_party_globals[MYSTAT_N_PARTY_GLOBALS];
+static unsigned char ui_hardcore_mode;
+static unsigned char ui_dungeon_play[4];
+static short ui_current_field_map, ui_next_field_map;
+static unsigned char ui_tmp_element;
+
+static void ui_board_fill(const GameMap *m)
+{
+    memset(ui_board, 0, sizeof ui_board);
+    ui_board[0x5155] = (unsigned char)m->w;
+    ui_board[0x5156] = (unsigned char)m->h;
+    *(unsigned short *)(ui_board + 0x5158) = (unsigned short)(m->w * 0x12);
+    *(unsigned short *)(ui_board + 0x515a) = (unsigned short)(m->h * 0x12);
+    for (int x = 0; x < m->w; x++)
+        for (int y = 0; y < m->h; y++) {
+            ui_board[x * 0x33 + y + 0xd] = (m->flags[x * m->h + y] != 0);
+            ui_board[x * 0x33 + y + 0x472c] = 0xff;
+            *(unsigned short *)(ui_board + 0x32da + x * 0x66 + y * 2) =
+                m->capa3[x * m->h + y];
+        }
+}
+
+static void ui_pool_setup(UnitPoolEnv *pool)
+{
+    move_cli_menv.reset_my_stat = hook_reset_my_stat;
+    for (int i = 0; i < MYSTAT_N_PARTY_GLOBALS; i++)
+        move_cli_menv.party_globals[i] = &ui_party_globals[i];
+    move_cli_menv.dungeon_play = ui_dungeon_play;
+    move_cli_menv.hardcore_mode = &ui_hardcore_mode;
+    move_cli_menv.current_field_map = &ui_current_field_map;
+    move_cli_menv.next_field_map = &ui_next_field_map;
+    move_cli_menv.tmp_element = &ui_tmp_element;
+    memset(pool, 0, sizeof *pool);
+    pool->unit_counts = ui_counts;
+    pool->unit_index = ui_index;
+    pool->units = ui_units;
+    pool->max_enemy_spawn = &move_cli_max_enemy_spawn;
+    pool->field_map = ui_board;
+    pool->spawn_unit_out = &ui_spawn_unit_out;
+    pool->spawn_monster_count_out = &ui_spawn_monster_count;
+    pool->status_hooks = &unitstat_hooks;
+    pool->pause_byte = &unitpool_pause_byte;
+    pool->set_my_stat = move_cli_set_my_stat;
+    memset(ui_units, 0, sizeof ui_units);
+    memset(ui_counts, 0, sizeof ui_counts);
+    memset(ui_index, 0, sizeof ui_index);
+}
+
+static GameMap *ui_map_load(const char *root, int map_id)
+{
+    char path[256];
+    snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
+    GameMap *m = map_load_file(path, root);
+    if (!m)
+        fprintf(stderr, "no se pudo cargar %s\n", path);
+    return m;
+}
+
+/* Vuelca las peticiones de texto encoladas por el dibujo (UiTextList). */
+static void ui_print_text(const UiTextList *l)
+{
+    for (int i = 0; i < l->n; i++)
+        printf("TEXT %d %d %d %06x %s\n", l->req[i].x, l->req[i].y,
+               l->req[i].align, l->req[i].color, l->req[i].text);
+}
+
+/* Vuelca los runs de pixeles pintados (golden de HUD, como el modo gage);
+ * un run corta tambien cuando cambia el color, y el 4o campo es el color
+ * del run (para sondas sobre zonas solapadas, p.ej. la barra compacta
+ * dentro de la caja del lider). */
+static void ui_print_rows(const Canvas *c)
+{
+    for (int y = 0; y < c->h; y++) {
+        int run = -1;
+        uint8_t r0 = 0, g0 = 0, b0 = 0;
+        for (int x = 0; x <= c->w; x++) {
+            const uint8_t *p = c->px + ((size_t)y * c->w + (x < c->w ? x : 0)) * 4;
+            int on = x < c->w && p[3] != 0;
+            int cut = run >= 0 && on &&
+                      (p[0] != r0 || p[1] != g0 || p[2] != b0);
+            if (on && run < 0) {
+                run = x;
+                r0 = p[0]; g0 = p[1]; b0 = p[2];
+            }
+            if ((!on || cut) && run >= 0) {
+                printf("ROW %d %d %d %02x%02x%02x\n", y, run, x - 1,
+                       r0, g0, b0);
+                run = -1;
+                if (on) {
+                    run = x;
+                    r0 = p[0]; g0 = p[1]; b0 = p[2];
+                }
+            }
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 4 && (argc < 3 || strcmp(argv[2], "events") != 0)) {
@@ -309,8 +416,12 @@ int main(int argc, char **argv)
                         "      %s <assets_root> eventsim <mapId> (putEvent+runEvent con hooks de log)\n"
                         "      %s <assets_root> move <mapId> <dirstring> (traza unitWarMove @0x64808; chars 0..7, 8 = none)\n"
                         "      %s <assets_root> npc <mapId> (spawn de capa3 via tabla de triples, loadMap @0x35b6c)\n"
-                        "      %s <assets_root> melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N] [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1] [direct=ATT:TGT[:N]] [hit=N] [kill=N] (nucleo melee M2a, normalHitUnit @0x61634)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N] [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1] [direct=ATT:TGT[:N]] [hit=N] [kill=N] (nucleo melee M2a, normalHitUnit @0x61634)\n"
+                        "      %s <assets_root> strtable <n> (getLocalizedString @0x2cc74: tabla KEY_STR del arsc)\n"
+                        "      %s <assets_root> npcname <mapId> <liderTx> <liderTy> <dir> (drawNPCName @0x57eb0)\n"
+                        "      %s <assets_root> minimap <mapId> [liderTx liderTy] [overlay] (createDetailMiniMap/drawDetailMiniMap @0x494e0/0x4d30c)\n"
+                        "      %s <assets_root> warstat <hp> <hpmax> <mp> <mpmax> <t88> <t8c> <lvl> <charIdx> <tick> <status> (drawWarStat @0x5bfd4)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -1407,6 +1518,123 @@ int main(int argc, char **argv)
         map_free(m);
         return 0;
     }
+    if (!strcmp(argv[2], "strtable")) {
+        /* strtable <n> — getLocalizedString @0x2cc74 (tabla KEY_STR del
+         * arsc ofuscado; ver tools/extract_strings.py). */
+        if (argc < 4) { fprintf(stderr, "strtable necesita <n>\n"); return 2; }
+        int n = (int)strtol(argv[3], 0, 0);
+        const char *s = strtable_get(n);
+        if (!s) { printf("MISS %d\n", n); return 1; }
+        printf("STR %d %s\n", n, s);
+        return 0;
+    }
+    if (!strcmp(argv[2], "npcname")) {
+        /* npcname <mapId> <liderTx> <liderTy> <dir> — drawNPCName @0x57eb0
+         * sobre el spawn real de capa3 del mapa. PLATE por NPC elegible:
+         *   <pool_idx> <show> <focused> <cx> <y> <text_w> <nombre>. */
+        if (argc < 7) { fprintf(stderr, "npcname necesita <mapId> <liderTx> <liderTy> <dir>\n"); return 2; }
+        int map_id = atoi(argv[3]);
+        int ltx = atoi(argv[4]), lty = atoi(argv[5]);
+        int ldir = atoi(argv[6]);
+        GameMap *m = ui_map_load(root, map_id);
+        if (!m) return 1;
+        ui_board_fill(m);
+        UnitPoolEnv pool;
+        ui_pool_setup(&pool);
+        static NpcLayer3Result res;
+        npc_load_layer3((unsigned short *)(ui_board + 0x32da), m->w, m->h,
+                        0x33, &pool, 1, &res);
+        npc_register_occ(&pool);
+        unsigned char *leader = unitpool_add_new_unit(&pool, 0, 0);
+        if (!leader) { fprintf(stderr, "pool agotado\n"); return 1; }
+        leader[0] = (unsigned char)((leader - ui_units) / 0x1e0);
+        unitpool_drop_unit(&pool, (unsigned)ltx, (unsigned)lty, leader[0], 1);
+        leader[0x97] = (unsigned char)ldir;
+        for (int i = 0; i < 0x28; i++) {
+            const unsigned char *u = ui_units + (size_t)i * 0x1e0;
+            if (!u[0xd8] || u == leader)
+                continue;
+            NpcNamePlate plate;
+            npc_name_plate(u, leader, ui_board, 0x33, 0, 0, &plate);
+            printf("PLATE %d %d %d %d %d %d %s\n", i, plate.show,
+                   plate.focused, plate.cx, plate.y, plate.text_w, plate.name);
+        }
+        map_free(m);
+        return 0;
+    }
+    if (!strcmp(argv[2], "minimap")) {
+        /* minimap <mapId> [liderTx liderTy] [overlay] — createDetailMiniMap(0)
+         * @0x494e0 + drawDetailMiniMap @0x4d30c (y drawMiniMap/drawDetailMini-
+         * Map2 con overlay=1). Vuelca ROW runs + TEXT para el golden. */
+        if (argc < 4) { fprintf(stderr, "minimap necesita <mapId>\n"); return 2; }
+        int map_id = atoi(argv[3]);
+        int ltx = (argc > 5) ? atoi(argv[4]) : 10;
+        int lty = (argc > 5) ? atoi(argv[5]) : 10;
+        int overlay = (argc > 6) ? atoi(argv[6]) : 0;
+        GameMap *m = ui_map_load(root, map_id);
+        if (!m) return 1;
+        ui_board_fill(m);
+        UnitPoolEnv pool;
+        ui_pool_setup(&pool);
+        static NpcLayer3Result res;
+        npc_load_layer3((unsigned short *)(ui_board + 0x32da), m->w, m->h,
+                        0x33, &pool, 1, &res);
+        npc_register_occ(&pool);
+        MiniMapTex mm;
+        if (!minimap_build(&mm, ui_board, 0x33, m->w, m->h, ui_units, 0x28)) {
+            fprintf(stderr, "minimap_build fallo\n"); return 1;
+        }
+        Canvas *vp = canvas_new(480, 320);
+        memset(vp->px, 0, (size_t)vp->w * vp->h * 4);
+        UiTextList text;
+        uitext_clear(&text);
+        printf("TEX %d %d\n", mm.tex_w, mm.tex_h);
+        minimap_draw_hud(vp, &mm, 480 - 0x30, 3,
+                         ltx * 18, lty * 18, m->w * 0x12, m->h * 0x12);
+        if (overlay) {
+            char name[64];
+            const char *mn = strtable_get_map_name(map_id, name, sizeof name);
+            minimap_draw_overlay(vp, &mm, 240, 160, map_id,
+                                 ltx * 18, lty * 18, 0, 7,
+                                 m->w * 0x12, m->h * 0x12, mn, &text);
+        }
+        ui_print_text(&text);
+        ui_print_rows(vp);
+        canvas_free(vp);
+        minimap_free(&mm);
+        map_free(m);
+        return 0;
+    }
+    if (!strcmp(argv[2], "warstat")) {
+        /* warstat <hp> <hpmax> <mp> <mpmax> <t88> <t8c> <lvl> <charIdx>
+         * <tick> <status> — drawWarStat @0x5bfd4 sobre un record sintetico
+         * del lider (0x1e0). ROW runs + TEXT para el golden. */
+        if (argc < 13) { fprintf(stderr, "warstat necesita 10 argumentos\n"); return 2; }
+        if (!hud_load(root)) return 1;
+        static unsigned char leader[0x1e0];
+        memset(leader, 0, sizeof leader);
+        *(int *)(leader + 0x1c) = atoi(argv[3]);
+        *(int *)(leader + 0x20) = atoi(argv[4]);
+        *(int *)(leader + 0x24) = atoi(argv[5]);
+        *(int *)(leader + 0x28) = atoi(argv[6]);
+        *(int *)(leader + 0x88) = atoi(argv[7]);
+        *(int *)(leader + 0x8c) = atoi(argv[8]);
+        *(short *)(leader + 0x90) = (short)atoi(argv[9]);
+        *(short *)(leader + 2) = (short)strtol(argv[10], 0, 0);
+        int tick = atoi(argv[11]);
+        leader[0x96] = (unsigned char)atoi(argv[12]);
+        Canvas *vp = canvas_new(480, 320);
+        memset(vp->px, 0, (size_t)vp->w * vp->h * 4);
+        UiTextList text;
+        uitext_clear(&text);
+        hud_draw_war_stat(vp, leader, &text, tick);
+        ui_print_text(&text);
+        ui_print_rows(vp);
+        canvas_free(vp);
+        hud_free();
+        return 0;
+    }
+
     int state = state_of(argv[2]);
     const char *out = argv[3];
     int dir = 0;

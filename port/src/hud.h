@@ -12,8 +12,10 @@
 #define HUD_H
 
 #include "raster.h"
+#include "uitext.h"
 
-/* Carga playing_63.png (la hoja del gauge). 0 si fallo. */
+/* Carga playing_63/15/64/65.png (gauge, cara, retrato, fills de barras).
+ * 0 si fallo el gauge. */
 int hud_load(const char *res_root);
 void hud_free(void);
 
@@ -26,5 +28,14 @@ void hud_draw_gage_frame(Canvas *vp, int x, int y, int width, int type);
  * corrompido: type 0/1 se cablea como HP/MP en el rayapp (los tiles
  * sugieren HP/EXP). */
 void hud_draw_hpmp_gage(Canvas *vp, int x, int y, int value, int max, int type);
+
+/* drawWarStat @0x5bfd4 (HUD jugando del estado 12 de gamePlayingPaint):
+ * caja del lider arriba-derecha (nombre, cara playing_15, Lv, barra compacta
+ * de HP), retrato playing_64 a alpha 200, caja Lv, barras HP/MP/tercera
+ * right-aligned desde playing_65 (slices con srcx = barW - w), parpadeo del
+ * retrato si HP < 30% (triangulo de tick%12) y buffs 8x8 de playing_63.
+ * El texto sale por UiTextList (raylib lo rasteriza tras UpdateTexture). */
+void hud_draw_war_stat(Canvas *vp, const unsigned char *leader,
+                       UiTextList *text, int tick);
 
 #endif

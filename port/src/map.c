@@ -5,12 +5,15 @@
  *   loadTile @0x33358       flags=1 si capa >= n(tileSet_%d.dat [n][x])
  *   createFullMap @0x49aa4  composicion del suelo (capa1 + overlay capa2)
  *   resetMapBoard @0x3366c  pixelW = w*18, pixelH = h*18
+ *   drawMap @0x33b3c        objetos capa3 <0x91 por filas (z-order por Y)
+ *   loadImageGameObject @0x55d4c  offsets px del objeto (tabla tileInfo)
  *
- * Pendiente (documentado en contract_map.md 8): footprints de capa3
- * (requiere la tabla tileInfo), loadEvent.
+ * Pendiente (documentado en contract_map.md 8): casos especiales de
+ * drawMapObject (animados/tick), footprints flags=2, loadEvent.
  */
 #include "map.h"
 #include "atlas.h"
+#include "tables.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -124,6 +127,56 @@ static void blit_tile(Canvas *dst, const uint8_t *atlas, int aw, int ah,
         uint8_t *o = dst->px + ((size_t)py * dst->w + dx) * 4;
         memcpy(o, s, (size_t)TILE * 4);
     }
+}
+
+/* loadImageGameObject @0x55d4c: offset px del objeto id (tileInfo 5 B/id). */
+static int obj_offset(const uint8_t *ti, int oid, int img_h, int *ox, int *oy)
+{
+    int fp = (int8_t)ti[oid * 5];
+    if (fp < 1) return 0;
+    int adj;
+    switch (fp) {
+    case 1: adj = 0; break;
+    case 2: case 3: case 4: adj = fp - 2; break;
+    case 5: adj = fp - 4; break;
+    case 6: adj = fp - 6; break;
+    default: adj = 0; break;
+    }
+    if (adj < 0) adj = 0;
+    *ox = (adj >> 1) * TILE + (int8_t)ti[oid * 5 + 2];
+    *oy = (int8_t)ti[oid * 5 + 3] - img_h + TILE;
+    return 1;
+}
+
+/* drawMap @0x33b3c (solo el camino por defecto de drawMapObject @0x56094:
+ * GRP_DrawImage de la imagen completa; los ids animados quedan pendientes).
+ * Compone directamente sobre `base` (una sola mezcla alpha, igual que la
+ * referencia Python). Devuelve cuantos objetos dibujo. */
+int map_compose_objects(Canvas *base, const GameMap *m, const char *res_root)
+{
+    uint8_t *cache[0x91] = {0};
+    int cw[0x91] = {0}, chh[0x91] = {0}, have[0x91] = {0};
+    int drawn = 0;
+    for (int x = 0; x < m->w; x++) {
+        for (int y = 0; y < m->h; y++) {
+            int v = m->capa3[x * m->h + y];
+            if (v == 0xFFFF || v >= 0x91) continue;
+            int ox, oy;
+            if (!have[v]) {
+                char p[256];
+                snprintf(p, sizeof p, "%s/objImage/objImage_%d.png", res_root, v);
+                cache[v] = image_load_png(p, &cw[v], &chh[v]);
+                have[v] = 1;
+            }
+            if (!cache[v]) continue;
+            if (!obj_offset(tileinfo_bytes, v, chh[v], &ox, &oy)) continue;
+            canvas_blit(base, cache[v], cw[v], chh[v], x * TILE + ox, y * TILE + oy);
+            drawn++;
+        }
+    }
+    for (int v = 0; v < 0x91; v++)
+        free(cache[v]);
+    return drawn;
 }
 
 Canvas *map_compose_floor(const GameMap *m, const char *res_root)

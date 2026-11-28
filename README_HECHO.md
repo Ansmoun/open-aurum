@@ -5,6 +5,48 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 
 ---
 
+## 2026-11-29 — Sesion 5b (noche): objetos capa3 del mapa RESUELTOS
+
+- **Tabla `tileInfo` RESUELTA**: puntero estático @ELF `0x79510`
+  (Ghidra `0x89510`) → tabla @ELF **`0xbaaca`** (Ghidra `0xcaaca`,
+  en `.data`), 0x91 entradas × 5 B =
+  `[fp i8][b1 i8][xoff i8][yoff i8][solid u8]`. Nunca se reescribe en
+  runtime (únicas xrefs = lecturas en loadMap/loadImageGameObject).
+  Todos los ids de capa3 presentes en mapData_0/1/3 tienen `fp >= 1`
+  → todos crean imagen ✓.
+- **`loadImageGameObject` @0x55d4c decodificado**: imagen = PNG COMPLETO
+  `res/objImage/objImage_%d.png` (no atlas); offsets px:
+  `xoff = (adj>>1)*18 + tileInfo[v*5+2]`,
+  `yoff = tileInfo[v*5+3] - imgH + 18`; objlist indexada POR ID
+  (`base + v*0x10`), structs `[id][handle][xoff][yoff]`.
+- **`drawMap` @0x33b3c decodificado completo** (pool 0x33e0c): suelo con
+  cámara (GL_DrawSubImage), luego POR FILAS unidades (grid +0x472C,
+  stride 0x33 column-major, unidad = `*(0x89424) + id*0x1E0` = 480 B,
+  pixel pos +0x92/0x94) y objetos capa3 (column-major stride 0x66 =
+  51 shorts, SOLO id < 0x91 con imagen). Ancla de globals = 0x89EB4.
+- **Semántica de capa3 confirmada con bytes reales**: mapData_0 = 141
+  objetos (26 ids), mapData_1 = 53 (19 ids), mapData_3 = 6 (5 ids);
+  spawns de unidad ≥0x91 y celdas 0xB4/0xB5/0xB7 reseteadas a 0xFFFF.
+  `solid=1` en tileInfo = decoración que NO bloquea (copas de árboles).
+- **`loadEvent` @0x34584 parser RESUELTO**: `[count u8]` → records de
+  0x100 B (`*(ELF 0x89494)`): `+0xC` = nº de condiciones, condiciones
+  desde `+0x10` (20 B c/u: type@+0x10, B@+0x12, op@+0x18, A@+0x1e;
+  ops 0-5 = `==,!=,<,<=,>,>=`), la entrada count = la ACCIÓN
+  (`runResult` @0x362ec: campo B − 3 = id de acción). Verificado con
+  mapData_1: 6 eventos, 343 B consumidos exactos, acciones [0,6,6,6,6,6].
+- **Evidencia**: `docs/evidencia/map_{0,1,3}_full.png` — map 0 = pueblo
+  (casas, pozo, farolas, árboles), map 1 = plaza con fuente/estatuas/
+  edificios/cofres, map 3 = INTERIOR (escritorio, estantería, sofá azul).
+  Todo anclado sin sprites flotantes (analyzer).
+- **Port C**: `map_compose_objects()` en `port/src/map.c` + modo
+  `mapfull`; `tileinfo_bytes` añadida a `tables.h`
+  (`tools/extract_tables.py` @ELF 0xbaaca).
+- **Golden ampliado a 22/22 VERDES** (14 paperdoll + 2 héroes + 3 mapas
+  floor + 3 mapas full), maxdiff=0.
+- `tools/dump_pdc.py` formalizado (antes /tmp/scripts/dumpall.py).
+
+---
+
 ## 2026-11-29 — Sesion 5 (noche): paperdoll generalizado a los 3 heroes
 
 - **`tools/verify_paperdoll.py` acepta charIdx** (argv[5], default 0):

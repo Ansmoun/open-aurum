@@ -54,11 +54,14 @@ int main(int argc, char **argv)
 {
     if (argc < 4) {
         fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx]\n"
-                        "      %s <assets_root> map <mapId> <out.ppm> (suelo compuesto, createFullMap @0x49aa4)\n", argv[0], argv[0]);
+                        "      %s <assets_root> map <mapId> <out.ppm> (suelo compuesto, createFullMap @0x49aa4)\n"
+                        "      %s <assets_root> mapfull <mapId> <out.ppm> (suelo + objetos capa3, drawMap @0x33b3c)\n",
+                        argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
-    if (!strcmp(argv[2], "map")) {
+    if (!strcmp(argv[2], "map") || !strcmp(argv[2], "mapfull")) {
+        int with_objs = !strcmp(argv[2], "mapfull");
         if (argc < 5) { fprintf(stderr, "map necesita <mapId> <out.ppm>\n"); return 2; }
         char path[256];
         int map_id = atoi(argv[3]);
@@ -67,10 +70,13 @@ int main(int argc, char **argv)
         if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
         Canvas *floor = map_compose_floor(m, root);
         if (!floor) { fprintf(stderr, "falta atlas resultimage_%d/%d\n", m->vv, m->id2); return 1; }
+        int n_obj = 0;
+        if (with_objs)
+            n_obj = map_compose_objects(floor, m, root);
         int rc = write_ppm(argv[4], floor, 0, 0, 0);
         if (rc == 0)
-            printf("OK mapa %d: %dx%d px, eventos=%d B -> %s\n",
-                   map_id, floor->w, floor->h, m->events_len, argv[4]);
+            printf("OK mapa %d: %dx%d px, eventos=%d B, objetos=%d -> %s\n",
+                   map_id, floor->w, floor->h, m->events_len, n_obj, argv[4]);
         map_free(m);
         canvas_free(floor);
         return rc == 0 ? 0 : 1;

@@ -27,6 +27,7 @@ Golden test: `idle` y `death` con **maxdiff=0** (0 píxeles distintos).
 ```bash
 port/build/paperdoll <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx]
 port/build/paperdoll <assets_root> map <mapId> <out.ppm>
+port/build/paperdoll <assets_root> mapfull <mapId> <out.ppm>   # suelo + objetos capa3
 # assets_root = extracted/assets/res
 # charIdx: 0=Allen, 1=Simurg, 2=Enoshu (setUnitImageNumber @0x69290:
 # arquetipo = charImageDefine[charIdx], partes = setPartyDefine[arquetipo])
@@ -69,8 +70,9 @@ port/build/paperdoll <assets_root> map <mapId> <out.ppm>
 
 ## Pendiente
 
-- Generalizar a los 3 héroes y variantes (entry/arquetipo por CLI).
+- Variantes 0-4 (paletas `createChangePaletteImage`).
 - Flip (dirs 1-2), `drawScalingUnit`, modos `drawUnitImg` 0-10.
 - Paletas (`createChangePaletteImage`).
-- Mapa: footprints de capa3 (tileInfo), `loadEvent`, objetos
-  (`drawMapObject` @0x56094), cámara/`drawMap` con viewport.
+- Mapa: casos especiales de `drawMapObject` (animados), semántica completa
+  de `checkEvent`/`runResult`, cámara/`drawMap` con viewport (+0x5178..+0x518C),
+  footprints flags=2.

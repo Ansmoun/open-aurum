@@ -79,8 +79,27 @@ def main():
         print('map%d: maxdiff=%d' % (map_id, maxdiff))
         if maxdiff > 1:
             fails += 1
+    for map_id in MAP_CASES:
+        out = '/tmp/golden_mapfull%d.ppm' % map_id
+        r = subprocess.run([BIN, ASSETS, 'mapfull', str(map_id), out], capture_output=True, text=True)
+        if r.returncode != 0:
+            print('mapfull%d: el binario falla (rc=%d): %s' % (map_id, r.returncode, r.stderr.strip()))
+            fails += 1
+            continue
+        c = Image.open(out)
+        ref = Image.open(os.path.join(ROOT, 'docs/evidencia/map_%d_full.png' % map_id))
+        if c.size != ref.size:
+            print('map%d: tamano incompatible C=%s ref=%s' % (map_id, c.size, ref.size))
+            fails += 1
+            continue
+        a, b = flatten_rgba(c, (0, 0, 0)), flatten_rgba(ref, (0, 0, 0))
+        diff = ImageChops.difference(a, b)
+        maxdiff = max(e[1] for e in diff.getextrema())
+        print('mapfull%d: maxdiff=%d' % (map_id, maxdiff))
+        if maxdiff > 1:
+            fails += 1
 
-    total_casos = len(CASES) + len(MAP_CASES)
+    total_casos = len(CASES) + len(MAP_CASES) * 2
     if fails:
         print('GOLDEN: %d/%d casos FALLAN' % (fails, total_casos))
         return 1

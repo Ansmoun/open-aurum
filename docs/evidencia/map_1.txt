@@ -4,6 +4,7 @@ capa1 desde resultimage_2 (n1=57), capa2 desde resultimage_3 (n2=51); tiles over
 fuera de atlas: capa1=0 capa2=799 (el motor los recorta igual)
 transitables: 133/1024 (13.0%)
 capa3 no vacios: 64; top: [(86, 10), (93, 7), (94, 7), (92, 5), (195, 5), (95, 4), (87, 3), (88, 3), (183, 3), (134, 2)]
+objetos capa3 dibujados: 53 (ids [86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 98, 99, 103, 104, 105, 124, 134, 136, 138])
 bytes: consumidos=4113 total=4456 eventos=343 (pendiente loadEvent)
 transitabilidad ('.'=libre '#'=bloqueado '*'=capa3 no vacio):
  0 ...#*##############*##*#########

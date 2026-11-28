@@ -141,6 +141,71 @@ Lectura:
 | `0xB7` | spawn de coordenadas: guarda (x,y) en los arrays globales spawnX/spawnY (máx 20) |
 | `>= 0x91` | spawn de unidad: busca `v` en la tabla de triples `(id, charIdx, dir)` global (count 0x101); si hay match y `triple[1] >= 0`: `addNewUnit(triple[1], triple[2])` + `setUnitObjPosition(unit, x, y)`; la celda pasa a 0xFFFF. Solo si `param_3 != 0` |
 
+La celda 0xB7 usa los arrays en `*(ELF 0x89514)` / `*(ELF 0x89518)`
+(x e y, u16 c/u, máx 20 entradas, contador en `*(ELF 0x89370)`).
+
+### 6.1 La tabla tileInfo (RESUELTO)
+
+- Puntero estático @ELF `0x79510` (Ghidra `0x89510`) → tabla @ELF
+  **`0xbaaca`** (Ghidra `0xcaaca`, en `.data`), `0x91` entradas × 5 B:
+  `[fp i8][b1 i8][xoff i8][yoff i8][solid u8]`.
+- **Nunca se reescribe en runtime**: las únicas xrefs al puntero son
+  lecturas (`loadMap` @0x35d8e y `loadImageGameObject` @0x55d7e).
+- `fp` = footprint/anchura. Solo con `fp >= 1` el objeto crea imagen
+  (`loadImageGameObject`: `if (fp < 1) skip`). Con la tabla real, TODOS
+  los ids presentes en mapData_0/1/3 tienen `fp >= 1` ✓.
+- `solid` (`+4`): loadMap marca flags=2 **solo si `solid == 0`**. Los
+  ids con `solid=1` (25, 46-49, 90, 97-99, 125, 132, 144: árboles
+  grandes / decoración que sobresale) NO bloquean.
+- Footprint (loadMap): marca `fp` tiles horizontales empezando en
+  `x - (fp/2 - 1)` (quirk: con `fp == 1` marca solo `x+1`).
+
+### 6.2 Dibujado de objetos (drawMapObject @0x56094, loadImageGameObject @0x55d4c)
+
+- Imagen: `res/objImage/objImage_%d.png` (fmt @Ghidra 0x86d42) — PNG
+  completo, NO atlas (createImage directo). La objlist se indexa POR ID
+  (`base + v*0x10`, base = `*(ELF 0x89420)`): un struct compartido por
+  todas las celdas con el mismo id.
+- Struct 0x10 B: `[+0 id][+4 image handle][+8 xoff][+12 yoff]`.
+- Offsets px (loadImageGameObject):
+  `xoff = (adj >> 1) * 18 + tileInfo[v*5+2]`,
+  `yoff = tileInfo[v*5+3] - imgHeight + 18`,
+  con `adj` = `0` (fp 1), `fp−2` (fp 2-4), `fp−4` (fp 5), `fp−6` (fp 6),
+  luego `adj = max(adj, 0)`.
+- drawMap itera capa3 POR FILAS (z-order por Y): para fila y,
+  columnas x con offset de celda `x*0x66 + y*2` (column-major, stride
+  fijo 51) y dibuja `drawMapObject(obj, winX + x*18, winY + y*18)` solo
+  si el id `< 0x91` y el handle de imagen `!= 0`.
+- Camino por defecto de drawMapObject: sombra opcional
+  (`drawObjectShadow(img, x, y-6)` si el byte global `*(ELF 0x89350) < 2`)
+  + `GRP_DrawImage(img, x+xoff, y+yoff, 0, 0)`.
+- Casos especiales (pendientes, usan `drawObjectAnimation`, alpha
+  dependiente del tick global `*(ELF 0x89250)` y de la unidad jugador
+  @`*(ELF 0x892D4)`): ids 5, 10, 21, 24, 25, 46 (0x2e, pulso alpha), 47,
+  48, 53, 78, 79, 88 (0x58, bobbing), 132-133 (0x84/0x85, bobbing
+  vertical), y posiblemente más allá de 99.
+
+### 6.3 loadEvent @0x34584 (formato, RESUELTO el parser)
+
+- Al final de mapData: `[count u8]` → `map+0x5368` = count; luego
+  count × `[n u8][n × u16 LE]`, cada evento escrito en el record
+  `eventos_base + i*0x100` (globals: base = `*(ELF 0x89494)`).
+- Record de evento (0x100 B): `+0x0C` u16 = nº de condiciones;
+  condiciones desde `+0x10`, 20 B c/u: `[type u16 @+0x10][B u16 @+0x12]
+  [op u16 @+0x18][A u16 @+0x1e]` (campos no usados entre medias);
+  la entrada `count` (tras las condiciones) es la ACCIÓN:
+  `runResult` @0x362ec lee su campo B (`+0x12`) − 3 = id de acción
+  (jump table @0x36358). Verificado con mapData_1: 6 eventos,
+  343 B consumidos exactos; acciones = [0, 6, 6, 6, 6, 6].
+- `checkEvent` @0x34890: ops 0-5 = `==, !=, <, <=, >, >=`; tipos de
+  condición 3 (flag global), 4 (getStatusValue), 6 (item en inventario),
+  8, 0x11 (tiempo), 0x12, 0x16, 0x19, 0x1a, 0x1b (nivel de
+  equipamiento/alerta), 0x22. Ejecución: `runEventOneLine` @0x375b8
+  compara 6 u16 de un trigger (map + `param_2*0xC`) contra una tabla
+  global de patrones y lanza `runResult` por cada evento que matchee.
+- SEMÁNTICA de los tipos/op (qué tabla global toca cada tipo):
+  pendiente de enumerar campo a campo.
+
 ## 7. Orden de carga (updateGamePlaying @0x65718, caso 0)
 
 Máquina de estados de carga (state byte en global 0x893D8; la jumptable
@@ -158,11 +223,20 @@ sobreviven (loadMap ya limpió los flags al parsear).
 
 ## 8. Pendientes del subsistema mapa
 
-- `loadEvent` (cola de eventos del .dat) — parser y semántica.
-- `drawMapObject` @0x56094 y `loadImageGameObject` @0x55d4c: structs
-  0x10 B, rutas de sprites de objetos, sombras.
-- Origen de la tabla `tileInfo` (5 B/tile) — probablemente cargada al
-  inicio desde otro .dat o embebida en el .so.
-- Port C del loader + compositor (pendiente; la referencia Python es
-  `tools/render_map.py`).
+- Casos especiales de `drawMapObject` (animados, alpha por tick, sombras).
+- Port C de cámara/ventana (`drawMap` con viewport +0x5178..+0x518C).
+- Semántica completa de los tipos de condición de `checkEvent` y los
+  handlers de acción de `runResult` (jump table).
+- Origen de la tabla de triples de spawn (`*(ELF 0x89508)`, count 0x101)
+  y de los arrays de spawn (`*(ELF 0x89514)`/`0x89518`).
 - Validación contra el juego real (Frida) de la regla de colisión.
+
+Port C: `port/src/map.c` — `map_load_file`, `map_compose_floor`
+(createFullMap) y `map_compose_objects` (objetos capa3, camino por
+defecto de drawMapObject). Golden 22/22 pixel-perfect vs
+`tools/render_map.py` (mapas 0/1/3, floor y full).
+
+Identificación visual de los mapas (evidencia `docs/evidencia/map_*_full.png`):
+map 0 = pueblo/campo (casas, pozo, farolas, árboles); map 1 = plaza con
+fuente, estatuas, farolas, edificios y cofres; map 3 = INTERIOR (escritorio,
+estantería con libros, sofá azul, suelo de tablones).

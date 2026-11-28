@@ -32,4 +32,9 @@ void map_free(GameMap *m);
  * Python (PIL paste sin mask). Devuelve NULL si falta un atlas. */
 Canvas *map_compose_floor(const GameMap *m, const char *res_root);
 
+/* drawMap @0x33b3c (camino por defecto de drawMapObject @0x56094): objetos
+ * capa3 <0x91 con tileInfo fp>=1, imagen completa res/objImage/objImage_%d.png
+ * anclada a (x*18+xoff, y*18+yoff). Devuelve cuantos dibujo. */
+int map_compose_objects(Canvas *base, const GameMap *m, const char *res_root);
+
 #endif

@@ -59,9 +59,11 @@ def main():
     lines.append('};')
     lines.append('')
     for name, addr, n in (('setPartyDefine', 0x7b8f8, 2980),
-                          ('charImageDefine', 0x7a00c, 6380)):
+                          ('charImageDefine', 0x7a00c, 6380),
+                          ('tileinfo', 0xbaaca, 0x91 * 5)):
         data = elf_bytes(addr, n)
-        lines.append('/* %s @ELF 0x%x (%d B) — u16 LE */' % (name, addr, n))
+        note = 'u16 LE' if name != 'tileinfo' else '5 B/id: [fp i8][b1 i8][xoff i8][yoff i8][solid u8]'
+        lines.append('/* %s @ELF 0x%x (%d B) — %s */' % (name, addr, n, note))
         lines.append('static const unsigned char %s_bytes[%d] = {' % (name, n))
         lines.append(', '.join(str(b) for b in data))
         lines.append('};')

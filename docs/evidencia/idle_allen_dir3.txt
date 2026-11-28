@@ -1,0 +1,123 @@
+== verify_paperdoll: Allen (charIdx 0, arquetipo 0), modo idle (bloque 3, dir 3) ==
+block (8 frames) = [4, 4, 5, 5, 6, 6, 7, 7]
+
+--- frame 0: record 4 ---
+  setname rec: helmet=1 head=1 body=4 sword=10 shield=3 armor=2 rh=0 lh=5 boots=3 etc=0 zconfig=20
+  zorder config 20 -> stages [3, 1, 0, 2]
+  lefthand  f= 5  sprite= 5  (w,h)=( 9,14)  celda=(  0, 17)  pos=(   3, -17)
+  shield    f= 3  sprite= 3  (w,h)=(11,23)  celda=( 63,  0)  pos=(   7, -20)
+  body      f= 4  sprite= 1  (w,h)=( 9,11)  celda=( 36,  0)  pos=(  -6, -16)
+  boots     f= 3  sprite= 3  (w,h)=(11,11)  celda=( 63,  0)  pos=( -11,  -7)
+  etclayer  f= 0  sprite= 0  (w,h)=( 9, 9)  celda=(  0,  0)  pos=(   0,  -6)
+  armor     f= 2  sprite= 2  (w,h)=(18,14)  celda=( 38,  0)  pos=( -10, -18)
+  head      f= 1  sprite= 1  (w,h)=(19,19)  celda=( 19,  0)  pos=( -11, -34)
+  helmet    f= 1  sprite= 1  (w,h)=(25,24)  celda=( 25,  0)  pos=( -15, -40)
+  righthand f= 0  sprite= 0  (w,h)=(10,16)  celda=(  0,  0)  pos=( -14, -18)
+  sword     f=10  sprite=10  (w,h)=(21,22)  celda=(  0, 52)  pos=( -29, -24)
+  sprites dibujados: 10
+
+--- frame 1: record 4 ---
+  setname rec: helmet=1 head=1 body=4 sword=10 shield=3 armor=2 rh=0 lh=5 boots=3 etc=0 zconfig=20
+  zorder config 20 -> stages [3, 1, 0, 2]
+  lefthand  f= 5  sprite= 5  (w,h)=( 9,14)  celda=(  0, 17)  pos=(   3, -17)
+  shield    f= 3  sprite= 3  (w,h)=(11,23)  celda=( 63,  0)  pos=(   7, -20)
+  body      f= 4  sprite= 1  (w,h)=( 9,11)  celda=( 36,  0)  pos=(  -6, -16)
+  boots     f= 3  sprite= 3  (w,h)=(11,11)  celda=( 63,  0)  pos=( -11,  -7)
+  etclayer  f= 0  sprite= 0  (w,h)=( 9, 9)  celda=(  0,  0)  pos=(   0,  -6)
+  armor     f= 2  sprite= 2  (w,h)=(18,14)  celda=( 38,  0)  pos=( -10, -18)
+  head      f= 1  sprite= 1  (w,h)=(19,19)  celda=( 19,  0)  pos=( -11, -34)
+  helmet    f= 1  sprite= 1  (w,h)=(25,24)  celda=( 25,  0)  pos=( -15, -40)
+  righthand f= 0  sprite= 0  (w,h)=(10,16)  celda=(  0,  0)  pos=( -14, -18)
+  sword     f=10  sprite=10  (w,h)=(21,22)  celda=(  0, 52)  pos=( -29, -24)
+  sprites dibujados: 10
+
+--- frame 2: record 5 ---
+  setname rec: helmet=1 head=1 body=5 sword=10 shield=3 armor=2 rh=0 lh=5 boots=3 etc=0 zconfig=20
+  zorder config 20 -> stages [3, 1, 0, 2]
+  lefthand  f= 5  sprite= 5  (w,h)=( 9,14)  celda=(  0, 17)  pos=(   3, -17)
+  shield    f= 3  sprite= 3  (w,h)=(11,23)  celda=( 63,  0)  pos=(   7, -20)
+  body      f= 5  sprite= 1  (w,h)=( 9,11)  celda=( 36,  0)  pos=(  -6, -16)
+  boots     f= 3  sprite= 3  (w,h)=(11,11)  celda=( 63,  0)  pos=( -11,  -7)
+  etclayer  f= 0  sprite= 0  (w,h)=( 9, 9)  celda=(  0,  0)  pos=(   0,  -6)
+  armor     f= 2  sprite= 2  (w,h)=(18,14)  celda=( 38,  0)  pos=( -10, -18)
+  head      f= 1  sprite= 1  (w,h)=(19,19)  celda=( 19,  0)  pos=( -11, -33)
+  helmet    f= 1  sprite= 1  (w,h)=(25,24)  celda=( 25,  0)  pos=( -15, -39)
+  righthand f= 0  sprite= 0  (w,h)=(10,16)  celda=(  0,  0)  pos=( -14, -18)
+  sword     f=10  sprite=10  (w,h)=(21,22)  celda=(  0, 52)  pos=( -29, -24)
+  sprites dibujados: 10
+
+--- frame 3: record 5 ---
+  setname rec: helmet=1 head=1 body=5 sword=10 shield=3 armor=2 rh=0 lh=5 boots=3 etc=0 zconfig=20
+  zorder config 20 -> stages [3, 1, 0, 2]
+  lefthand  f= 5  sprite= 5  (w,h)=( 9,14)  celda=(  0, 17)  pos=(   3, -17)
+  shield    f= 3  sprite= 3  (w,h)=(11,23)  celda=( 63,  0)  pos=(   7, -20)
+  body      f= 5  sprite= 1  (w,h)=( 9,11)  celda=( 36,  0)  pos=(  -6, -16)
+  boots     f= 3  sprite= 3  (w,h)=(11,11)  celda=( 63,  0)  pos=( -11,  -7)
+  etclayer  f= 0  sprite= 0  (w,h)=( 9, 9)  celda=(  0,  0)  pos=(   0,  -6)
+  armor     f= 2  sprite= 2  (w,h)=(18,14)  celda=( 38,  0)  pos=( -10, -18)
+  head      f= 1  sprite= 1  (w,h)=(19,19)  celda=( 19,  0)  pos=( -11, -33)
+  helmet    f= 1  sprite= 1  (w,h)=(25,24)  celda=( 25,  0)  pos=( -15, -39)
+  righthand f= 0  sprite= 0  (w,h)=(10,16)  celda=(  0,  0)  pos=( -14, -18)
+  sword     f=10  sprite=10  (w,h)=(21,22)  celda=(  0, 52)  pos=( -29, -24)
+  sprites dibujados: 10
+
+--- frame 4: record 6 ---
+  setname rec: helmet=1 head=1 body=6 sword=10 shield=3 armor=2 rh=0 lh=5 boots=3 etc=0 zconfig=20
+  zorder config 20 -> stages [3, 1, 0, 2]
+  lefthand  f= 5  sprite= 5  (w,h)=( 9,14)  celda=(  0, 17)  pos=(   3, -17)
+  shield    f= 3  sprite= 3  (w,h)=(11,23)  celda=( 63,  0)  pos=(   7, -20)
+  body      f= 6  sprite= 1  (w,h)=( 9,11)  celda=( 36,  0)  pos=(  -6, -15)
+  boots     f= 3  sprite= 3  (w,h)=(11,11)  celda=( 63,  0)  pos=( -11,  -7)
+  etclayer  f= 0  sprite= 0  (w,h)=( 9, 9)  celda=(  0,  0)  pos=(   0,  -6)
+  armor     f= 2  sprite= 2  (w,h)=(18,14)  celda=( 38,  0)  pos=( -10, -17)
+  head      f= 1  sprite= 1  (w,h)=(19,19)  celda=( 19,  0)  pos=( -11, -33)
+  helmet    f= 1  sprite= 1  (w,h)=(25,24)  celda=( 25,  0)  pos=( -15, -39)
+  righthand f= 0  sprite= 0  (w,h)=(10,16)  celda=(  0,  0)  pos=( -14, -18)
+  sword     f=10  sprite=10  (w,h)=(21,22)  celda=(  0, 52)  pos=( -29, -24)
+  sprites dibujados: 10
+
+--- frame 5: record 6 ---
+  setname rec: helmet=1 head=1 body=6 sword=10 shield=3 armor=2 rh=0 lh=5 boots=3 etc=0 zconfig=20
+  zorder config 20 -> stages [3, 1, 0, 2]
+  lefthand  f= 5  sprite= 5  (w,h)=( 9,14)  celda=(  0, 17)  pos=(   3, -17)
+  shield    f= 3  sprite= 3  (w,h)=(11,23)  celda=( 63,  0)  pos=(   7, -20)
+  body      f= 6  sprite= 1  (w,h)=( 9,11)  celda=( 36,  0)  pos=(  -6, -15)
+  boots     f= 3  sprite= 3  (w,h)=(11,11)  celda=( 63,  0)  pos=( -11,  -7)
+  etclayer  f= 0  sprite= 0  (w,h)=( 9, 9)  celda=(  0,  0)  pos=(   0,  -6)
+  armor     f= 2  sprite= 2  (w,h)=(18,14)  celda=( 38,  0)  pos=( -10, -17)
+  head      f= 1  sprite= 1  (w,h)=(19,19)  celda=( 19,  0)  pos=( -11, -33)
+  helmet    f= 1  sprite= 1  (w,h)=(25,24)  celda=( 25,  0)  pos=( -15, -39)
+  righthand f= 0  sprite= 0  (w,h)=(10,16)  celda=(  0,  0)  pos=( -14, -18)
+  sword     f=10  sprite=10  (w,h)=(21,22)  celda=(  0, 52)  pos=( -29, -24)
+  sprites dibujados: 10
+
+--- frame 6: record 7 ---
+  setname rec: helmet=1 head=1 body=7 sword=10 shield=3 armor=2 rh=0 lh=5 boots=3 etc=0 zconfig=20
+  zorder config 20 -> stages [3, 1, 0, 2]
+  lefthand  f= 5  sprite= 5  (w,h)=( 9,14)  celda=(  0, 17)  pos=(   3, -16)
+  shield    f= 3  sprite= 3  (w,h)=(11,23)  celda=( 63,  0)  pos=(   7, -19)
+  body      f= 7  sprite= 1  (w,h)=( 9,11)  celda=( 36,  0)  pos=(  -6, -15)
+  boots     f= 3  sprite= 3  (w,h)=(11,11)  celda=( 63,  0)  pos=( -11,  -7)
+  etclayer  f= 0  sprite= 0  (w,h)=( 9, 9)  celda=(  0,  0)  pos=(   0,  -6)
+  armor     f= 2  sprite= 2  (w,h)=(18,14)  celda=( 38,  0)  pos=( -10, -17)
+  head      f= 1  sprite= 1  (w,h)=(19,19)  celda=( 19,  0)  pos=( -11, -33)
+  helmet    f= 1  sprite= 1  (w,h)=(25,24)  celda=( 25,  0)  pos=( -15, -39)
+  righthand f= 0  sprite= 0  (w,h)=(10,16)  celda=(  0,  0)  pos=( -14, -17)
+  sword     f=10  sprite=10  (w,h)=(21,22)  celda=(  0, 52)  pos=( -29, -23)
+  sprites dibujados: 10
+
+--- frame 7: record 7 ---
+  setname rec: helmet=1 head=1 body=7 sword=10 shield=3 armor=2 rh=0 lh=5 boots=3 etc=0 zconfig=20
+  zorder config 20 -> stages [3, 1, 0, 2]
+  lefthand  f= 5  sprite= 5  (w,h)=( 9,14)  celda=(  0, 17)  pos=(   3, -16)
+  shield    f= 3  sprite= 3  (w,h)=(11,23)  celda=( 63,  0)  pos=(   7, -19)
+  body      f= 7  sprite= 1  (w,h)=( 9,11)  celda=( 36,  0)  pos=(  -6, -15)
+  boots     f= 3  sprite= 3  (w,h)=(11,11)  celda=( 63,  0)  pos=( -11,  -7)
+  etclayer  f= 0  sprite= 0  (w,h)=( 9, 9)  celda=(  0,  0)  pos=(   0,  -6)
+  armor     f= 2  sprite= 2  (w,h)=(18,14)  celda=( 38,  0)  pos=( -10, -17)
+  head      f= 1  sprite= 1  (w,h)=(19,19)  celda=( 19,  0)  pos=( -11, -33)
+  helmet    f= 1  sprite= 1  (w,h)=(25,24)  celda=( 25,  0)  pos=( -15, -39)
+  righthand f= 0  sprite= 0  (w,h)=(10,16)  celda=(  0,  0)  pos=( -14, -17)
+  sword     f=10  sprite=10  (w,h)=(21,22)  celda=(  0, 52)  pos=( -29, -23)
+  sprites dibujados: 10
+

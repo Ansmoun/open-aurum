@@ -5,6 +5,53 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 
 ---
 
+## 2026-11-28 — Sesión 3 (noche): Fase 1 completa + port C pixel-perfect
+
+### Fase 1: volcado masivo de pseudocódigo
+
+`extracted/pdc/` — **1492 funciones decompiladas, 0 fallos** (todas las con
+nombre de `.dynsym`, incluidas libc/binding GL) + `INDEX.txt`
+(`addr nombre líneas`). Generador: `/tmp/scripts/dumpall.py` (portar a
+`tools/dump_pdc.py`).
+
+### Port C99 del paperdoll (`port/`) — PIXEL-PERFECT
+
+- Módulos: `datfile.c` (parsers con EOF exacto), `atlas.c`
+  (`createNewUnitImage` grid 5 col), `raster.c` (mezcla alpha entera
+  **idéntica a PIL**, `SHIFTFORDIV255`), `paperdoll.c` (cadena
+  drawUnit → getSetNameDefineIdx → drawNormalSizeUnit), `tables.h`
+  (tablas extraídas del ELF por `tools/extract_tables.py`: realCount ×10,
+  zorder 24×4, `setPartyDefine` @0x7b8f8, `charImageDefine` @0x7a00c).
+- **Golden test `tests/golden_test.py`: 14/14 casos VERDES con maxdiff=0**
+  (idle/walk/attack × dirs 0-3 + muerte; C vs referencia Python).
+- Corrección importante descubierta por el test: el bloque del estado 4
+  (muerte) es **12+dir, no 16+dir** (getSetNameDefineIdx @0x6c258).
+- Detalle de la referencia: cada frame se dibuja en su celda 80×80 y un
+  sprite que sangra a la celda vecina se recorta (replicado en el C).
+
+### Paperdoll: bugs del usuario resueltos
+
+1. **Pierna y brazo que faltaban**: era el slot **etclayer**.
+   `checkAndCreateEtclayer` @0x54874: para id<14 carga **`bootsImage_%d.png`**
+   (¡no `etclayerImage`!) — es la **capa trasera de pierna/brazo**. Con el fix
+   el personaje tiene 2 brazos y 2 piernas (verificado visualmente).
+   Mapa completo de rutas de assets por slot leído de las strings del ELF
+   (@0x868e3..0x86cd6).
+2. **Muerte**: espada y escudo visibles durante la caída = **dropeo** (el
+   juego simula que se le caen al suelo junto al cadáver); confirmado por el
+   usuario contra el juego real.
+
+### Walk/attack verificados (evidencia nueva)
+
+- `docs/evidencia/{idle,walk,attack}_allen_dir{0..3}.png/.txt` + muerte dir 0.
+- Los records con zconfig=70 (recs 25-27, 44-46, 64-66, "frames invisibles")
+  **NO aparecen en el walk/attack de Allen** (walk usa recs 16-18, attack
+  otros): siguen como comportamiento raro de otros entries [PEND].
+- En walk dirs 1 y 3 el motor oculta etclayer (f=70 = sentinela "sin frame",
+  ≥ realCount). En dirs 0/2 sí dibuja la capa trasera.
+
+---
+
 ## 2026-11-28 — Sesión 2: causa raíz del paperdoll (desfase de 1 byte) + evidencia corregida
 
 ### Causa raíz de TODAS las anomalías anteriores

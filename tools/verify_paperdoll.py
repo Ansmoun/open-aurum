@@ -46,9 +46,8 @@ Posiciones: head = body[2,3] + head_rec[0,1]
             resto = body[ancla] + rec[0,1]
 
 Uso:
-  python3 tools/verify_paperdoll.py idle  [outdir] [n_frames]   # idle dir 0 (8 frames)
-  python3 tools/verify_paperdoll.py death [outdir] [n_frames]   # estado 4 (muerte) dir 0
-Escribe <outdir>/<modo>_allen_dir0.png + .txt y describe cada frame en texto.
+  python3 tools/verify_paperdoll.py <idle|walk|attack|death> [outdir] [n_frames] [dir]
+Escribe <outdir>/<modo>_allen_dir<dir>.png + .txt y describe cada frame en texto.
 """
 import struct, sys, os
 from PIL import Image, ImageDraw
@@ -203,15 +202,16 @@ def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else 'idle'
     outdir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..', 'docs', 'evidencia')
     outdir = os.path.normpath(outdir)
-    n_frames = int(sys.argv[3]) if len(sys.argv) > 3 else (8 if mode == 'idle' else 4)
+    n_frames = int(sys.argv[3]) if len(sys.argv) > 3 else (8 if mode in ('idle', 'walk') else 4)
+    dirn = int(sys.argv[4]) if len(sys.argv) > 4 else 0
 
-    state = {'idle': 0, 'death': 4}[mode]
+    state = {'idle': 0, 'walk': 1, 'attack': 2, 'death': 4}[mode]
     base_block = STATE_BLOCK[state]
 
     setname = parse_setname()
     anim = parse_animdata()
     records = setname[0]
-    block = anim[0][base_block + 0]
+    block = anim[0][base_block + dirn]
     ztab = list(elf_bytes(*ZORDER_TABLE_ADDR))
     realcount = {s: list(elf_bytes(*REALCOUNT_ADDR[s])) for s in SLOT_ORDER}
 
@@ -225,7 +225,7 @@ def main():
 
     lines = []
     log = lines.append
-    log('== verify_paperdoll: Allen (charIdx 0, arquetipo 0), modo %s (bloque %d, dir 0) ==' % (mode, base_block))
+    log('== verify_paperdoll: Allen (charIdx 0, arquetipo 0), modo %s (bloque %d, dir %d) ==' % (mode, base_block + dirn, dirn))
     log('block (%d frames) = %s' % (len(block), block))
     log('')
 
@@ -307,8 +307,8 @@ def main():
         log('')
 
     os.makedirs(outdir, exist_ok=True)
-    png = os.path.join(outdir, '%s_allen_dir0.png' % mode)
-    txt = os.path.join(outdir, '%s_allen_dir0.txt' % mode)
+    png = os.path.join(outdir, '%s_allen_dir%d.png' % (mode, dirn))
+    txt = os.path.join(outdir, '%s_allen_dir%d.txt' % (mode, dirn))
     sheet.save(png)
     open(txt, 'w').write('\n'.join(lines) + '\n')
     print('\n'.join(lines))

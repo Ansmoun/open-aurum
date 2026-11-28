@@ -15,8 +15,10 @@ ASSETS = os.path.join(ROOT, 'extracted', 'assets', 'res')
 from PIL import Image, ImageChops
 
 BG = (46, 46, 54)
-CASES = [('idle', 8, 'docs/evidencia/idle_allen_dir0.png'),
-         ('death', 4, 'docs/evidencia/death_allen_dir0.png')]
+CASES = [('idle', 8, d, 'docs/evidencia/idle_allen_dir%d.png' % d) for d in range(4)] \
+      + [('walk', 8, d, 'docs/evidencia/walk_allen_dir%d.png' % d) for d in range(4)] \
+      + [('attack', 8, d, 'docs/evidencia/attack_allen_dir%d.png' % d) for d in range(4)] \
+      + [('death', 4, 0, 'docs/evidencia/death_allen_dir0.png')]
 
 def flatten_rgba(img):
     bg = Image.new('RGBA', img.size, BG + (255,))
@@ -27,9 +29,9 @@ def main():
         print('FALTA binario %s (make en port/)' % BIN)
         return 2
     fails = 0
-    for mode, n, ref_path in CASES:
-        out = '/tmp/golden_%s.ppm' % mode
-        r = subprocess.run([BIN, ASSETS, mode, out, str(n)], capture_output=True, text=True)
+    for mode, n, dirn, ref_path in CASES:
+        out = '/tmp/golden_%s_d%d.ppm' % (mode, dirn)
+        r = subprocess.run([BIN, ASSETS, mode, out, str(n), str(dirn)], capture_output=True, text=True)
         if r.returncode != 0:
             print('%s: el binario falla (rc=%d): %s' % (mode, r.returncode, r.stderr.strip()))
             fails += 1

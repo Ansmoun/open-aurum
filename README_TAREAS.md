@@ -18,10 +18,10 @@ log de lo completado.
 
 ## Fase 1 — Volcado masivo de pseudocódigo (base de trabajo)
 
-- [ ] Formalizar `tools/dump_pdc.py` (hoy vive en /tmp): decompila las 1473
-      funciones con nombre de `.dynsym` a `pdc/<nombre>.c` con PyGhidra.
-- [ ] Generar `pdc/` e indexarlo (grep-able por nombre y dirección).
-- Script ya probado: `pyghidra <so> <script.py> <outdir> <nombres...>`.
+- [x] Volcado completo: `extracted/pdc/` — 1492 funciones con nombre,
+      0 fallos, con `INDEX.txt` (addr, nombre, líneas).
+- [ ] Formalizar el generador como `tools/dump_pdc.py` (hoy vive en /tmp
+      como `dumpall.py`; se usa con `pyghidra <so> dumpall.py <outdir>`).
 
 ## Fase 2 — Contratos por subsistema (extraer structs/formatos del decompilado)
 
@@ -82,10 +82,10 @@ direcciones), después el C limpio. Orden propuesto:
       frame ≥ realCount[slot][imgID] → slot oculto; body ≥ → unidad sin dibujar.
 - [x] **`animDataDefine`: formato** — RESUELTO Sesión 2:
       `[flag=0][count=149] + 149 × [n][n × [len][len B]]`; entry0 = 20 bloques.
-- [ ] Renderizar walk y attack (bloques 4-11) y las 4 direcciones; confirmar
-      que los records con zconfig=70 (recs 25-27, 44-46, 64-66, frames
-      "invisibles" reales) no hacen parpadear el walk (¿o solo aplican a
-      otros dirs/estados?).
+- [x] **Renderizar walk y attack (bloques 4-11) y las 4 direcciones** —
+      hecho (Sesión 3); golden C pixel-perfect en idle/walk/attack × 4 dirs.
+      Los records con zconfig=70 NO se usan en walk/attack de Allen.
+      En walk dirs 1/3 etclayer queda oculto (f=70 = sentinela "sin frame").
 - [ ] **Variantes 0-4 de cada héroe** (bodyImage_0..14 = 3 héroes × 5):
       ¿qué variante se usa por paleta/daño/tipo de muerte?
       (`createChangePaletteImage`, `charImageDefine` 10 paletas u16).

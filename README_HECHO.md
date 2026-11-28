@@ -5,6 +5,46 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 
 ---
 
+## 2026-11-29 — Sesion 5d (noche): cadena de creacion de imagen por slot (hallazgos §19) + fix de 33 escudos invisibles
+
+- **Convencion de recursos de los 10 slots resuelta con strings exactas**
+  (resueltas por literal-pool + offset, verificadas byte a byte en .rodata;
+  el calculo de la sesion previa tenia un error aritmetico 0x863CE ->
+  0x869CE): `res/specialSave/<slot>DefineData.dat` +
+  `res/<slot>Data/<slot>Data_<id>.dat` + `res/<slot>Image/<slot>Image_<id>.png`.
+  Tabla completa de direcciones en §19.1.
+- **REGLA DE ALIAS (§19.2)**: tres slots reusan recursos del hermano por
+  umbral literal — shield id<33 -> sword (checkAndCreateShield @0x53d94,
+  `id < 0x21`), lefthand id<14 -> righthand, etclayer id<14 -> boots.
+  Confirmado contra assets (shieldImage solo 33..46, lefthandImage solo
+  14..19, etclayerImage solo 14..15).
+- **BUG del port corregido**: `image_slot_name()` no tenia el alias de
+  shield -> 33 escudos (fileIds 0x00-0x20 de shield_pairs) se buscaban en
+  shieldImage (no existen) y quedaban ocultos. Auditoria de las 10 tablas
+  de pares: **659/659 pares resuelven a archivos existentes** (antes
+  fallaban 61, todos de shield).
+- **createChangePaletteImage @0x701d4 semantica completa (§19.3)**:
+  swap del chunk PLTE del PNG indexado con la paleta seleccionada del
+  `<slot>Data_%d.dat` (tabla de paletas: byte@4 = nº de paletas, entradas
+  5 B [id][offset BE32] desde +5; no-match -> paleta 0), PNG_Write_CRC,
+  `palette_id < 0` -> **PNG plano sin cambio** (verificado en
+  desensamblado ELF 0x601e8: `JNI_CreateImage(r0=png_name)`; Ghidra
+  oculta el argumento). El port ya lo implementaba de alto nivel
+  (`atlas_load_variant`, noches 1-2) — esta pasada cierra el circuito.
+- **createNewUnitImage @0x534e4 confirmado (§19.4)**: el mismo
+  `<slot>Data_%d.dat` lleva la seccion de ATLAS en el offset i32 BE de los
+  bytes 0..3 (`[count u16][cellW u16][cellH u16] + count x [w u16][h u16]`,
+  grid de 5 columnas, `GL_CreateSubTextureByImage(tex+4*i, (i%5)*cellW,
+  (i/5)*cellH, w, h)`) — exactamente lo que parsea atlas.c.
+- **checkAndCreate* cache por slot (§19.5)**: array de punteros via GOT;
+  malloc por slot (Body 0x764, Shield 0x154), contador de nombres en
+  offset 0 y strings del registro DefineData copiadas al cache
+  (Body: 19 B c/u desde +0x14C; Shield: 3 B desde +0xC4; uso pendiente,
+  no afecta al render). El id/variante actuales vienen de charImageDefine
+  (stride 4 con i16 para body/head/armor; stride 2 con i8 para el resto).
+- Goldens re-verificados en verde tras el fix: golden 21, scaled 9+1,
+  dialogos 1256/1257, camera 7/7, frame 5/5.
+
 ## 2026-11-29 — Sesion 5c (noche): subsistema de CAMARA cerrado + FRAME end-to-end (hallazgos §18)
 
 - **FRAME end-to-end del juego por primera vez** (mapa + objetos + camara +

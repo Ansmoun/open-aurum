@@ -134,7 +134,14 @@ direcciones), después el C limpio. Orden propuesto:
       unidades. Portado como `paperdoll_mini_dir`.
 - [x] Flip del lefthand — RESUELTO por la misma vía (no hay espejado;
       lefthand usa su propio arte).
-- [ ] `createChangePaletteImage` (tinte b1, paletas por ID).
+- [x] `createChangePaletteImage` (paletas por ID) — RESUELTO Sesion 5d noche
+      (hallazgos §19): swap de PLTE sobre el PNG indexado con la paleta del
+      `<slot>Data_<id>.dat` (tabla: byte@4 = nº de paletas, entradas 5 B
+      [id][offset BE32] desde +5; sin match -> paleta 0); `palette_id < 0` ->
+      PNG plano (JNI_CreateImage con el nombre, verificado en desensamblado).
+      Ya estaba porteado de alto nivel en `atlas_load_variant`; auditoria
+      659/659 pares resuelven a archivos existentes. Queda: uso de los
+      strings del cache (nombres de items, no afecta al render).
 - [x] Corregir `docs/Aurum.md` §3.1 (5 columnas + par = tamaño (w,h)), §6
       (bloques 16-19 = skills) y §7.2 (formato u16 LE real) — Sesión 5.
 - [x] Cámara/viewport y ROI de render del motor — RESUELTO Sesion 5 noche
@@ -152,9 +159,12 @@ direcciones), después el C limpio. Orden propuesto:
       `cPtO @0x70d10` = px/18, protocolo de setAllUnitPosition/movimiento.
       **Frame end-to-end**: modo CLI `frame` (mapa precompuesto + camara +
       grid + paperdoll en la posición exacta de drawMap) con golden
-      `tests/frame_test.py` 5/5 maxdiff=0. Queda del render: el ORIGEN de la
-      imagen precompuesta (quién compone la textura del mapa grande en
-      runtime) y drawMapObject con casos especiales (animaciones/alpha).
+      `tests/frame_test.py` 5/5 maxdiff=0. Queda del render: drawMapObject
+      con casos especiales (animaciones/alpha). El ORIGEN de la textura
+      precompuesta quedo cerrado en §18.10: createFullMap @0x49aa4 es un
+      render-a-textura 1024x1024 (capa1 siempre + capa2 si v!=-1) y el
+      layout del board es capa1 0xA36 / capa2 0x1E88 / capa3 0x32DA
+      (u16 column-major, 51 columnas fijas).
 
 ## Definition of Done por módulo
 

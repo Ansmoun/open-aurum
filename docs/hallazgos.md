@@ -1649,3 +1649,31 @@ archivos existentes (antes 61 fallaban, todos de shield).
   pc sin alinear y la documentacion previa alineaba mal).
 - El golden objdraw ahora emite `FILE <png>` antes de cada op de overlay
   (5808 checks, 0 fallas); contract_map 6.6 tiene la tabla completa.
+
+### 20.7 CORRECCION de 20.4: el pc de `add rX,pc` NO se alinea a 4
+- La primera resolucion de los globals de drawMapObject (20.4) alineaba el
+  pc a 4 al emular `ldr rX,[pc,#imm]` + `add rX,pc`. Verificado contra
+  strings reales (loadPlayingImgs resuelve rutas validas SOLO con pc sin
+  alinear): el pc efectivo del ADD es (addr_del_add + 4), sin limpiar
+  bit 1. El `& ~3` produjo direcciones desplazadas.
+- Valores CORRECTOS (ELF), confirmados por relocations y strings:
+  - `counter_a` = `aux_a` = **0x1EA100** (no 0x1066B0; 0x1066B0 es el
+    indice del popup de notices: getNoticeIndex @0x1d4ec /
+    setNoticeIndex).
+  - `counter_b` = `aux_b` = **0x10FDB0** (no 0x10FB34); +1 al final de
+    cada drawMapObject completado (pool 0x4669c).
+  - `shadow_type` byte = **0x106730** (no 0x10673C).
+  - gate byte id 0x30 = **0x106980** (no 0x11BBEC).
+  - handles de overlays = **tabla playing `*(0x11C670)`** indices
+    0xD4/4=53, 0xD8/4=54, 0xDC/4=55, 0xE0/4=56, 0xEC/4=59; humo
+    0xD0/4=52 (no un struct @0x106408).
+  - overlay 0x84 = **tabla efectos `*(0x11C62C)`** indice 6 (no
+    0x10FB20+0x18).
+  - tabla de offsets (bobbing) 0x84/85 = **0x7D900 = {0,1,2,1,0,-1}**
+    (no [0,3,6,9,12,15] ni 0x11C7B4). Corregido en port/src/objdraw.h,
+    main.c (CLI objanim) y tests/objdraw_test.py; golden re-corrido
+    verde.
+- Los globals del BOSS (0x11C470 timer, 0x11C440 repeats, 0x1109CC phase)
+  were verificados con la misma regla y quedan CONFIRMADOS (slots
+  0x79CA0/0x79D08/0x79C80, base r4 = 0x79EB4).
+- tools/xref_data.py actualizado con la regla correcta (pc sin alinear).

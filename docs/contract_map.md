@@ -186,19 +186,18 @@ Golden: `tests/objdraw_test.py` — traza de ops GRP, 4.856 checks, 0 fallas
 El port emite las llamadas GRP como trazas (orden, offsets, alphas);
 la identificacion de los PNG de efectos queda abierta (6.4).
 
-Globales (slots GOT del binario):
+Globales (slots GOT del binario; base r5 = 0x79eb4, pc SIN alinear —
+ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/
+0x11bbec/0x10fb20 de la primera resolucion eran ERRONEOS por alinear pc):
 | global | direccion ELF | papel |
 |--------|---------------|-------|
-| counter_a | 0x1066b0 | par de drawMapObject (pulsos/bobbing/id 99) |
-| counter_b | 0x10fb34 | **+1 al final de CADA drawMapObject completado** (los returns tempranos no incrementan) |
-| aux_a | 0x1ea100 | par de drawObjectAnimation/drawSmokeAnimation |
-| aux_b | 0x10fdb0 | idem |
-| shadow_type | 0x10673c (byte) | <2 dibuja sombras; ==2 ademas EXCLUYE overlays de ids 5/10/0x35/0x4e/0x4f |
-| gate | 0x11bbec (byte) | id 0x30 no dibuja si es 0 |
-| tabla offsets | 0x11c7b4 (6 ints) | variante 0x84/0x85: `y += tabla[(ca%12)/2]` |
-| struct overlays | 0x106408 | handles 0xd4 (efecto A), 0xd8 (efecto B), 0xdc (overlay comun), 0xe0 (bobbing 0x58), 0xec (animacion id 99) |
-| struct a18 | 0x10fb20+0x18 | overlay de la variante 0x84/0x85 |
-| struct smoke | 0x11c670+0xd0 | imagen del humo |
+| counter_a (= aux_a) | 0x1ea100 | par de drawMapObject/drawObjectAnimation/drawSmokeAnimation (pulsos/bobbing/id 99). 0x1066b0 es el indice del popup de notices, NO este counter |
+| counter_b (= aux_b) | 0x10fdb0 | **+1 al final de CADA drawMapObject completado** (los returns tempranos no incrementan); tambien entra en la suma de animacion |
+| shadow_type | 0x106730 (byte) | <2 dibuja sombras; ==2 ademas EXCLUYE overlays de ids 5/10/0x35/0x4e/0x4f |
+| gate | 0x106980 (byte) | id 0x30 no dibuja si es 0 |
+| tabla offsets | 0x7d900 (6 ints: 0,1,2,1,0,-1) | variante 0x84/0x85: `y += tabla[(ca%12)/2]` (bobbing) |
+| tabla playing | ptr @0x11c670 | `res/img/playing/playing_%d.png` (74 imgs, loadPlayingImgs @0x603cc): handles +0xD4=53, +0xD8=54, +0xDC=55, +0xE0=56, +0xEC=59, humo +0xD0=52 |
+| tabla efectos | ptr @0x11c62c | `res/img/effects/effects_%d.png` (17 imgs, loadCombatEffectImgs @0x6048c): a18 = idx 6 (effects_6.png) |
 
 Auxiliares:
 - `drawObjectShadow` @0x45f10: `GRP_SetColor(0); GRP_SetAlpha(0x7d);
@@ -237,7 +236,7 @@ p4/p7/p8 con valores 0/4/7/1 — semantica de los flags GRP sin mapear
 - [CERRADO] PNG de overlays identificados (ver 6.6): tabla playing
   (`res/img/playing/playing_%d.png`, global 0x11c670) y tabla de efectos
   (`res/img/effects/effects_%d.png`, global 0x11c62c).
-- Quien incrementa counter_a (0x1066b0), aux_a (0x1ea100) y aux_b
+- Quien incrementa counter_a (0x1ea100) y aux_b (0x10fdb0)
   (0x10fdb0) fuera de drawMapObject (tick de escena).
 - Semantica exacta de los flags de GRP_DrawImageEX / DrawSubImageEX.
 - Casos especiales (pendientes, usan `drawObjectAnimation`, alpha

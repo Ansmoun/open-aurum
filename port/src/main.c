@@ -231,7 +231,7 @@ int main(int argc, char **argv)
         oe.img_e0 = 4; oe.img_ec = 5; oe.img_a18 = 6; oe.img_smoke = 7;
         oe.img_w = (argc > 11) ? atoi(argv[11]) : 36;
         oe.img_h = (argc > 12) ? atoi(argv[12]) : 36;
-        static const int tab85[6] = {0, 3, 6, 9, 12, 15};
+        static const int tab85[6] = {0, 1, 2, 1, 0, -1};
         for (int i = 0; i < 6; i++) oe.anim_tab_85[i] = tab85[i];
         for (int t = 0; t < n_ticks; t++) {
             obj_draw_object(&oe, id, 9, 4, -10, 100, 100, objdraw_emit_stdout);

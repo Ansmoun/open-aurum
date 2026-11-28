@@ -11,7 +11,7 @@ Compara la TRAZA completa de ops GRP (no pixeles) contra el modo CLI
 Convenciones del CLI (mismas en ambos lados):
   id del obj, n ticks, counters (ca=0x1066b0, cb=0x10fb34, auxA=0x1ea100,
   auxB=0x10fdb0), shadow_type=1, gate=1, img=9, xoff=4, yoff=-10, x=y=100,
-  dims 36x36, tabla 0x84/85 = [0,3,6,9,12,15], handles d4..ec = 1..5,
+  dims 36x36, tabla 0x84/85 = [0,1,2,1,0,-1] (ELF 0x7d900), handles d4..ec = 1..5,
   a18=6, smoke=7.
 
 Los returns tempranos NO incrementan counter_b; toda salida comun si
@@ -28,7 +28,7 @@ IMG = 9
 XOFF, YOFF = 4, -10
 X0 = Y0 = 100
 IMW, IMH = 36, 36
-TAB85 = [0, 3, 6, 9, 12, 15]
+TAB85 = [0, 1, 2, 1, 0, -1]  # ELF 0x7d900 (bobbing), ver hallazgos 20.7
 H_D4, H_D8, H_DC, H_E0, H_EC, H_A18, H_SMOKE = 1, 2, 3, 4, 5, 6, 7
 
 # PNGs de overlay identificados (hallazgos 20.6): loadPlayingImgs @0x603cc

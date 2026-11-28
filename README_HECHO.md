@@ -54,16 +54,16 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
   por tick.
 - **port/src/objdraw.{h,c}**: `drawMapObject @ELF 0x46094` (casos
   especiales del render de mapa): condicion de sombra (exclusiones
-  0x15/0x2E-0x30, byte shadow_type @0x10673C < 2), pulso de fuego 0x2E
-  (`v=(ca+cb)%24/3`, alpha=255-v*26), 0x2F/0x30 (gate @0x11BBEC id 0x30),
-  variante 0x84/0x85 (tab85={0,3,6,9,12,15}, alpha=200-v*5, SCALE(-3),
+  0x15/0x2E-0x30, byte shadow_type @0x106730 < 2), pulso de fuego 0x2E
+  (`v=(ca+cb)%24/3`, alpha=255-v*26), 0x2F/0x30 (gate @0x106980 id 0x30),
+  variante 0x84/0x85 (tab85={0,1,2,1,0,-1} @0x7d900, alpha=200-v*5, SCALE(-3),
   overlay a18 x+9,y+14), 0x18 (mod-4 firmado via mask 0x80000003, 3->1,
   alpha 255-v*50, overlay dc x+6,y+13), 0x19/0x15, overlays por defecto
   para ids 5/10/0x35/0x4E/0x4F (alpha_pulse_12), 0x58 (doble draw de e0
   con alpha antes de cada uno), humo (0x5A x+86; 0x61-0x62 x+38; signed
   div-4; 5 fases; SUBIMGEX 62x52), id 99 (ca%42>5 -> return sin tick; 6
-  fases de sub-imagen). Contadores globales: `counter_a`=0x1066B0,
-  `counter_b`=0x10FB34 (+1 al final de CADA drawMapObject completado;
+  fases de sub-imagen). Contadores globales: `counter_a`=0x1EA100,
+  `counter_b`=0x10FDB0 (+1 al final de CADA drawMapObject completado;
   los early-return no incrementan), par aux 0x1EA100/0x10FDB0 para
   animacion/humo. El port emite **ops de render como traza**
   (SHADOWIMG/ALPHA/SCALE/IMG/IMGEX/SUBIMGEX/SUBIMG9) en vez de

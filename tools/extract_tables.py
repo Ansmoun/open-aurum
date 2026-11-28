@@ -73,14 +73,15 @@ def main():
                      '(fileId, variante de paleta) */' % (slot, addr, n, stride))
         if stride == 2:
             lines.append('static const unsigned char %s_pairs[%d][2] = {' % (slot, n))
-            lines += [', '.join('0x%02x, 0x%02x' % (data[i], data[i+1]) for i in range(0, len(data), 2))]
+            rows = ['{0x%02x, 0x%02x}' % (data[i], data[i+1]) for i in range(0, len(data), 2)]
         else:
             lines.append('static const unsigned short %s_pairs[%d][2] = {' % (slot, n))
             rows = []
             for i in range(0, len(data), 4):
                 fid, var = struct.unpack_from('<HH', data, i)
-                rows.append('0x%04x, 0x%04x' % (fid, var))
-            lines += [', '.join(rows)]
+                rows.append('{0x%04x, 0x%04x}' % (fid, var))
+        for r in range(0, len(rows), 8):
+            lines.append(', '.join(rows[r:r+8]) + ',')
         lines.append('};')
         lines.append('')
     addr, n = ZORDER

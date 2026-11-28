@@ -72,6 +72,47 @@ static const char *image_slot_name(int slot, int img_id)
     return SLOT_NAMES[slot];
 }
 
+/* Tablas de pares (fileId, variante) extraidas del ELF (extract_tables.py).
+ * u8 slots: stride 2; body: u16 stride 4. */
+static const void *pairs_of(int slot, int *count, int *u16mode)
+{
+    switch (slot) {
+    case SLOT_HELMET:    *count = 40;  *u16mode = 0; return helmet_pairs;
+    case SLOT_HEAD:      *count = 55;  *u16mode = 0; return head_pairs;
+    case SLOT_BODY:      *count = 172; *u16mode = 1; return body_pairs;
+    case SLOT_SWORD:     *count = 61;  *u16mode = 0; return sword_pairs;
+    case SLOT_SHIELD:    *count = 47;  *u16mode = 0; return shield_pairs;
+    case SLOT_ARMOR:     *count = 83;  *u16mode = 0; return armor_pairs;
+    case SLOT_RIGHTHAND: *count = 63;  *u16mode = 0; return righthand_pairs;
+    case SLOT_LEFTHAND:  *count = 48;  *u16mode = 0; return lefthand_pairs;
+    case SLOT_BOOTS:     *count = 46;  *u16mode = 0; return boots_pairs;
+    case SLOT_ETCLAYER:  *count = 44;  *u16mode = 0; return etclayer_pairs;
+    }
+    *count = 0; *u16mode = 0;
+    return NULL;
+}
+
+/* Traje -> (fileId, variante). Fuera de tabla: (traje, -1). */
+static void pair_lookup(int slot, int costume, int *file_id, int *variant)
+{
+    int count, u16mode;
+    const void *t = pairs_of(slot, &count, &u16mode);
+    if (!t || costume < 0 || costume >= count) {
+        *file_id = costume;
+        *variant = -1;
+        return;
+    }
+    if (u16mode) {
+        const unsigned short (*p)[2] = t;
+        *file_id = p[costume][0];
+        *variant = (int16_t)p[costume][1];
+    } else {
+        const unsigned char (*p)[2] = t;
+        *file_id = p[costume][0];
+        *variant = (int8_t)p[costume][1];
+    }
+}
+
 Paperdoll *paperdoll_load(const char *assets_root, const int part_id[NUM_SLOTS], int entry)
 {
     Paperdoll *p = calloc(1, sizeof(Paperdoll));
@@ -87,18 +128,21 @@ Paperdoll *paperdoll_load(const char *assets_root, const int part_id[NUM_SLOTS],
     for (int s = 0; s < NUM_SLOTS; s++) {
         p->part_id[s] = part_id[s];
         int id = part_id[s];
-        if (id < 0) continue;
+        if (id < 0) { p->file_id[s] = -1; p->variant[s] = -1; continue; }
+
+        pair_lookup(s, id, &p->file_id[s], &p->variant[s]);
+        int fid = p->file_id[s];
 
         snprintf(path, sizeof path, "%s/specialSave/%sDefineData.dat", assets_root, SLOT_NAMES[s]);
         p->defines[s] = define_load(path);
-        if (!p->defines[s] || id >= p->defines[s]->count) continue;
+        if (!p->defines[s] || fid >= p->defines[s]->count) continue;
 
-        const char *isn = image_slot_name(s, id);
+        const char *isn = image_slot_name(s, fid);
         char dat_path[512], png_path[512];
-        snprintf(dat_path, sizeof dat_path, "%s/%sData/%sData_%d.dat", assets_root, isn, isn, id);
-        snprintf(png_path, sizeof png_path, "%s/%sImage/%sImage_%d.png", assets_root, isn, isn, id);
-        p->atlases[s] = atlas_load(dat_path, png_path);   /* NULL = imagen no carga -> slot oculto */
-        p->atlas_id[s] = id;
+        snprintf(dat_path, sizeof dat_path, "%s/%sData/%sData_%d.dat", assets_root, isn, isn, fid);
+        snprintf(png_path, sizeof png_path, "%s/%sImage/%sImage_%d.png", assets_root, isn, isn, fid);
+        p->atlases[s] = atlas_load_variant(dat_path, png_path, p->variant[s]);   /* NULL = imagen no carga -> slot oculto */
+        p->atlas_id[s] = fid;
     }
     return p;
 }
@@ -155,11 +199,11 @@ int paperdoll_draw_frame(const Paperdoll *p, int state, int dir, int frame,
     for (int s = 0; s < NUM_SLOTS; s++) poses[SLOT_ORDER[s]] = rec[s];
 
     int bframe = poses[SLOT_BODY];
-    int brc = body_realcount[p->part_id[SLOT_BODY]];
+    int brc = body_realcount[p->file_id[SLOT_BODY]];
     if (bframe < 0 || bframe >= brc) return -1;
     const Define *bdef = p->defines[SLOT_BODY];
-    if (!bdef || p->part_id[SLOT_BODY] >= bdef->count) return -1;
-    const uint8_t *brec = bdef->data[p->part_id[SLOT_BODY]] + (size_t)bframe * bdef->mult;
+    if (!bdef || p->file_id[SLOT_BODY] >= bdef->count) return -1;
+    const uint8_t *brec = bdef->data[p->file_id[SLOT_BODY]] + (size_t)bframe * bdef->mult;
 
     int drawn = 0;
     for (int stage = 0; stage < 4; stage++) {
@@ -168,9 +212,15 @@ int paperdoll_draw_frame(const Paperdoll *p, int state, int dir, int frame,
         for (int gi = 0; gi < ZGROUP_SLOTS[group]; gi++) {
             int slot = ZORDER_GROUPS[group][gi];
             int f = poses[slot];
-            int img_id = p->part_id[slot];
+            int img_id = p->file_id[slot];
             const unsigned char *rc = realcount_of(slot);
-            if (img_id < 0 || img_id >= 256 || f < 0 || f >= rc[img_id]) continue;
+            if (img_id < 0 || img_id >= 256 || f < 0 || f >= rc[img_id]) {
+#ifdef PPD_DEBUG
+                fprintf(stderr, "slot=%s SKIP f=%d rc=%d\n", SLOT_NAMES[slot],
+                        f, img_id >= 0 && img_id < 256 ? rc[img_id] : -1);
+#endif
+                continue;
+            }
             const Define *def = p->defines[slot];
             if (!def || img_id >= def->count) continue;
             const Atlas *atl = p->atlases[slot];
@@ -189,7 +239,7 @@ int paperdoll_draw_frame(const Paperdoll *p, int state, int dir, int frame,
                 y = s8(brec[3]) + s8(frec[1]);
             } else if (slot == SLOT_HELMET) {
                 int hf = poses[SLOT_HEAD];
-                const uint8_t *hrec = p->defines[SLOT_HEAD]->data[p->part_id[SLOT_HEAD]]
+                const uint8_t *hrec = p->defines[SLOT_HEAD]->data[p->file_id[SLOT_HEAD]]
                                         + (size_t)hf * p->defines[SLOT_HEAD]->mult;
                 x = s8(brec[2]) + s8(frec[0]) + s8(hrec[2]);
                 y = s8(brec[3]) + s8(frec[1]) + s8(hrec[3]);
@@ -208,4 +258,37 @@ int paperdoll_draw_frame(const Paperdoll *p, int state, int dir, int frame,
         }
     }
     return drawn;
+}
+
+/* setUnitImageNumber @0x69290 (heroes): arch = charImageDefine[charIdx].u16[0];
+ * orig = setPartyDefine[arch].u16[slot]; variante = charImageDefine[charIdx].u16[1+slot]
+ * (helmet..etc en orden de slot). Traje = indice en pairs[slot] con
+ * (orig, variante); sin match -> orig (comportamiento del juego: el valor
+ * original de setPartyDefine queda en unit+slot). */
+void paperdoll_resolve_parts(int charIdx, int out_part_id[NUM_SLOTS])
+{
+    const unsigned char *cid = charImageDefine_bytes + charIdx * 22;
+    int arch = cid[0] | (cid[1] << 8);
+    const unsigned char *sp = setPartyDefine_bytes + arch * 20;
+    for (int s = 0; s < NUM_SLOTS; s++) {
+        int orig = sp[s * 2] | (sp[s * 2 + 1] << 8);
+        if (orig >= 0x8000) orig -= 0x10000;
+        int variant = cid[2 + s * 2] | (cid[3 + s * 2] << 8);
+        if (variant >= 0x8000) variant -= 0x10000;
+        int count, u16mode;
+        const void *t = pairs_of(s, &count, &u16mode);
+        int resolved = orig;
+        for (int i = 0; t && i < count; i++) {
+            int a, b;
+            if (u16mode) {
+                const unsigned short (*p)[2] = t;
+                a = p[i][0]; b = (int16_t)p[i][1];
+            } else {
+                const unsigned char (*p)[2] = t;
+                a = p[i][0]; b = (int8_t)p[i][1];
+            }
+            if (a == orig && b == variant) { resolved = i; break; }
+        }
+        out_part_id[s] = resolved;
+    }
 }

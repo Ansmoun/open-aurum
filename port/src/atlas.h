@@ -17,7 +17,7 @@ typedef struct {
     int png_w, png_h;
 } Atlas;
 
-Atlas *atlas_load(const char *dat_path, const char *png_path);
+Atlas *atlas_load_variant(const char *dat_path, const char *png_path, int variant);
 void atlas_free(Atlas *a);
 
 /* Devuelve un sprite recortado (malloc, RGBA). NULL si idx fuera de rango. */

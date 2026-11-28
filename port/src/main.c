@@ -12,14 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* setPartyDefine[arquetipo] (u16 LE, 10 slots por entrada) via tables.h. */
-static void parts_from_set_party(int arch, int out[NUM_SLOTS])
-{
-    const unsigned char *p = setPartyDefine_bytes + arch * 20;
-    for (int s = 0; s < NUM_SLOTS; s++)
-        out[s] = p[s * 2] | (p[s * 2 + 1] << 8);
-}
-
 static int state_of(const char *mode)
 {
     if (!strcmp(mode, "idle"))   return STATE_IDLE;
@@ -53,7 +45,7 @@ static int write_ppm(const char *path, const Canvas *c, int bg_r, int bg_g, int 
 int main(int argc, char **argv)
 {
     if (argc < 4) {
-        fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx]\n"
+        fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx] [traje_body]\n"
                         "      %s <assets_root> map <mapId> <out.ppm> (suelo compuesto, createFullMap @0x49aa4)\n"
                         "      %s <assets_root> mapfull <mapId> <out.ppm> (suelo + objetos capa3, drawMap @0x33b3c)\n",
                         argv[0], argv[0], argv[0]);
@@ -91,11 +83,12 @@ int main(int argc, char **argv)
     if (argc > 6) char_idx = atoi(argv[6]);
     if (state < 0) { fprintf(stderr, "estado invalido: %s\n", argv[2]); return 2; }
 
-    /* setUnitImageNumber @0x69290: arquetipo = charImageDefine[charIdx] (u16 LE,
-     * entrada de 22 B: [arquetipo, 10 paletas]); partes = setPartyDefine[arquetipo]. */
+    /* setUnitImageNumber @0x69290 (cadena completa: charImageDefine ->
+     * setPartyDefine -> tabla de pares del slot). */
     int arch = charImageDefine_bytes[char_idx * 22] | (charImageDefine_bytes[char_idx * 22 + 1] << 8);
     int parts[NUM_SLOTS];
-    parts_from_set_party(arch, parts);
+    paperdoll_resolve_parts(char_idx, parts);
+    if (argc > 7) parts[SLOT_BODY] = atoi(argv[7]);   /* override: probar variantes de traje */
     Paperdoll *pd = paperdoll_load(root, parts, 0);
     if (!pd) { fprintf(stderr, "carga del paperdoll falla\n"); return 1; }
 

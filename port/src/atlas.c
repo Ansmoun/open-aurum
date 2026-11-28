@@ -7,8 +7,69 @@
 #include "stb_image.h"
 
 static uint16_t be16(const uint8_t *p) { return (uint16_t)((p[0] << 8) | p[1]); }
+static uint32_t be32(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+           ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+}
 
-Atlas *atlas_load(const char *dat_path, const char *png_path)
+/* CRC32 de chunks PNG (createChangePaletteImage -> PNG_Write_CRC). */
+static uint32_t png_crc32(const uint8_t *data, size_t n)
+{
+    uint32_t c = 0xffffffffu;
+    for (size_t i = 0; i < n; i++) {
+        c ^= data[i];
+        for (int k = 0; k < 8; k++)
+            c = (c >> 1) ^ (0xedb88320u & (uint32_t)(-(int32_t)(c & 1)));
+    }
+    return c ^ 0xffffffffu;
+}
+
+/* Carga el PNG en memoria y sustituye la PLTE por la paleta de la variante
+ * (createChangePaletteImage @0x701d4: memcpy(png+pltePos+8, dat+offset, n*3)).
+ * Devuelve el buffer PNG (malloc) o NULL si falla. */
+static uint8_t *load_png_with_variant(const char *png_path, const uint8_t *dat,
+                                      size_t dat_len, int variant, size_t *out_len)
+{
+    FILE *f = fopen(png_path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long fsz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    uint8_t *png = malloc((size_t)fsz);
+    if (fread(png, 1, (size_t)fsz, f) != (size_t)fsz) { free(png); fclose(f); return NULL; }
+    fclose(f);
+
+    if (variant < 0) { *out_len = (size_t)fsz; return png; }
+
+    int count = dat[4];
+    uint32_t pal_off = 0;
+    int found = 0;
+    for (int i = 0; i < count; i++) {
+        size_t e = 5 + (size_t)i * 5;
+        if (e + 5 > dat_len) break;
+        if (dat[e] == variant) { pal_off = be32(dat + e + 1); found = 1; break; }
+    }
+    if (!found) { free(png); return NULL; }
+
+    /* localizar chunk PLTE: tras IHDR (8 + 4+4+13+4) */
+    size_t pos = 8;
+    while (pos + 8 <= (size_t)fsz) {
+        uint32_t clen = be32(png + pos);
+        if (memcmp(png + pos + 4, "PLTE", 4) == 0) break;
+        pos += 12 + clen;
+    }
+    if (pos + 8 > (size_t)fsz) { free(png); return NULL; }
+    uint32_t n = be32(png + pos);
+    if (pos + 8 + n > (size_t)fsz || pal_off + n > dat_len) { free(png); return NULL; }
+    memcpy(png + pos + 8, dat + pal_off, n);
+    uint32_t crc = png_crc32(png + pos + 4, n + 4);
+    *(uint32_t *)(png + pos + 8 + n) = __builtin_bswap32(crc);
+    *out_len = (size_t)fsz;
+    return png;
+}
+
+Atlas *atlas_load_variant(const char *dat_path, const char *png_path, int variant)
 {
     FILE *f = fopen(dat_path, "rb");
     if (!f) return NULL;
@@ -33,12 +94,19 @@ Atlas *atlas_load(const char *dat_path, const char *png_path)
         a->wh[i * 2] = be16(d + hp + 6 + i * 4);
         a->wh[i * 2 + 1] = be16(d + hp + 6 + i * 4 + 2);
     }
+    size_t png_len = 0;
+    uint8_t *png_bytes = load_png_with_variant(png_path, d, (size_t)fsz, variant, &png_len);
     free(d);
-
-    int channels;
-    a->png = stbi_load(png_path, &a->png_w, &a->png_h, &channels, 4);
-    if (!a->png) {
+    if (!png_bytes) {
         fprintf(stderr, "atlas_load: PNG falla %s\n", png_path);
+        atlas_free(a);
+        return NULL;
+    }
+    int channels;
+    a->png = stbi_load_from_memory(png_bytes, (int)png_len, &a->png_w, &a->png_h, &channels, 4);
+    free(png_bytes);
+    if (!a->png) {
+        fprintf(stderr, "atlas_load: decodificacion falla %s\n", png_path);
         atlas_free(a);
         return NULL;
     }

@@ -39,7 +39,9 @@ typedef struct {
     Define *setname;          /* setNameDefine.dat */
     AnimData *anim;           /* animDataDefine.dat */
     int entry;                /* entrada de setname/anim (charIdx/hero) */
-    int part_id[NUM_SLOTS];   /* setPartyDefine[arquetipo] */
+    int part_id[NUM_SLOTS];   /* id de traje resuelto (setUnitImageNumber) */
+    int file_id[NUM_SLOTS];   /* fileId real = pairs[traje].fileId */
+    int variant[NUM_SLOTS];   /* variante de paleta; 255/0xffff -> -1 (plana) */
     Define *defines[NUM_SLOTS];
     Atlas *atlases[NUM_SLOTS];/* puede ser NULL si la imagen no carga */
     int atlas_id[NUM_SLOTS];  /* id de imagen usado (para nombres de fichero) */
@@ -48,6 +50,11 @@ typedef struct {
 /* Rutas: <assets>/specialSave/<slot>DefineData.dat y
  * <assets>/<imgslot>Image/<imgslot>Image_<id>.png + <imgslot>Data/<imgslot>Data_<id>.dat */
 Paperdoll *paperdoll_load(const char *assets_root, const int part_id[NUM_SLOTS], int entry);
+
+/* setUnitImageNumber @0x69290: charIdx -> setname -> setPartyDefine[arch] ->
+ * busqueda (orig, variante) en la tabla de pares del slot -> id de traje.
+ * Devuelve 0 si ok. variant_sel[10] = charImageDefine[charIdx].u16[1..10]. */
+void paperdoll_resolve_parts(int charIdx, int out_part_id[NUM_SLOTS]);
 void paperdoll_free(Paperdoll *p);
 
 /* Renderiza un frame (indice dentro del bloque del estado) en canvas con origen (ox,oy).

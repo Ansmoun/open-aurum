@@ -1,0 +1,190 @@
+# Contrato: combate núcleo melee (M2a)
+
+Direcciones: Ghidra; ELF = Ghidra − 0x10000; base de slots GOT = **0x89eb4**
+(Ghidra; loadMap computa `DAT_00035e70 + 0x35b7c`). Los bloques compartidos
+que el pdc lista como `FUN_0005xxxx/0006xxxx` son **direcciones ELF
+directas** dentro de `normalHitUnit` (epílogos y colas compartidas); los
+números de bloque tipo `0x524cc` NO son Ghidra+0x10000.
+
+Port: `port/src/combat.{h,c}`. CLI: `melee <mapId> [flags]` (antes `attack`,
+renombrado por colisión con el modo paperdoll). Test:
+`tests/attack_test.py` (modelo Python independiente, 9 escenarios A-H).
+
+## 1. Tipos de unidad y héroe
+
+- `u16 @0xa6`: **0 = party** (líder + miembros), **1 = enemigo**, **2 = NPC**.
+- `isHeroUnit @0x68d48` = `u[0] == *(byte*)0x89318` — "es la unidad líder",
+  no "es el jugador". `local_20` (variable de normalHitUnit) = atacante
+  miembro de party NO líder (`!isHeroUnit && type == 0`).
+- Listas del pool (unit_index, 4 B por entrada — divergencia host 64-bit
+  documentada en unitpool.c): base/`counts[0]` = nuestros; `+0xa0`/
+  `counts[1]` = enemigos. Tipo 0 ataca la lista de enemigos
+  (hitSwordAttack); tipo 1 busca en la nuestra (searchCloseTargetInsideRange).
+
+## 2. normalHitUnit @0x61634 (ELF 0x51634, prólogo push {r4-r7,lr})
+
+Orden exacto (verificado con capstone; el pdc pierde un retorno):
+
+1. **Gates** (return silencioso): `s16@0x02 < 0` (atacante u objetivo),
+   `u16@0xa6 del objetivo == 2` (NPC), `status @0x96 del objetivo == 4`.
+2. `isHeroUnit` / `local_20`; **ramo no-héroe con `leader_count > 0` →
+   print(7, px−0xf, py, −1) + RETURN — TERMINAL** (asm 0x516d2 →
+   0x524de → 0x5180c → epílogo 0x524c6 `return r4`). El pdc de Ghidra
+   mostraba continuación: es un artefacto del bloque compartido.
+3. **Esquiva**: héroe → `decideRun(s16@0x80 del objetivo)`; no-héroe →
+   derivada de buffs: `kind = *(s16*)(combo_unit + 0x1a8)`; si `kind >= 0`
+   y `tbl9[kind*9] == 9` → `s16@0x80` del objetivo; tablas NULL → 0.
+   `decideRunByRandomRate` (ELF 0x6bb80) **consume rand_less(10000)
+   SIEMPRE** antes de decidir. Esquiva → print(7) + return.
+4. **Puntería**: no-héroe → `decideRun(s16@0x78 atacante)`, fallo →
+   print(4) + return; luego `local_20 && !canBossDamage` → print(7).
+   Héroe → `getEnemyType(objetivo) != 3` → level-diff:
+   `diff = nivel_obj − nivel_att`; diff≥0xb → −0x5a; ≥7 → −0x32;
+   ≥4 → −0x1e; ≥1 → −10; <1 → sin cambio; clamp [10, 0x5f]; fallo →
+   print(2) + return; luego `!canBossDamage` → print(7).
+5. **Stats** (mode-flag byte 0x89b48; 0 = físico): roll
+   `rand_less(s_max − s_min + 1) + s_min` con par (0x34, 0x38); modo 1 usa
+   (0x3c, 0x40) (`s_max = s_max0` si mode ≠ 0). Skills 0x2f..0x52 →
+   getSkillDetailDataValue: deuda (tablas NULL → sin efecto).
+6. **Defensa**: `u8@0x6c del objetivo == 0` → `dmg -= s16@0x70`, min 1;
+   `≠ 0` → **dmg = 1 fijo**.
+7. **Crítico**: `chance = max((s16@0x7c) >> 2, 2)`; crítico →
+   `dmg += dmg * s16@0x7e / 100`.
+8. **elementDamage @0x575e0**: modo 0 pares e@0x48↔r@0x66, e@0x44↔r@0x64,
+   e@0x4c↔r@0x68, e@0x50↔r@0x6a (modo 1: @0x58/@0x54/@0x5c/@0x60);
+   cada par `max(e + e*r/−300, 0)` (divisor DAT_00057660 = **−300**,
+   división con truncado a 0, clamp `x & ~(x>>31)`).
+9. `hp (i32 @0x1c) -= dmg`; **prints** (`setDamagePrint @ELF 0x466c0`):
+   - !crit && tipo objetivo != 1 → (1, px, py)
+   - !crit && tipo == 1 → blade hook + (0, px, py−0xf)
+   - crit && !local_20 → (1, px, py)
+   - crit && local_20 → (0, px, py−0xf)
+10. **Protección kind-10**: `attacker[0x12] == 0xa && isHeroUnit(target) &&
+    hp < 1` → `u16@0x1c = 1, u16@0x1e = 0` (no muere).
+11. **Muerte** (`hp < 1`): `u16@0xa0 del ATACANTE = 0` (param_1+0x50
+    shorts). `local_20`: objetivo ya en status 4 → return; `!isBoss` →
+    `get_reward` + `put_event(2, 0xb, 7, charIdx)` (M2d); `set_status(4)`.
+    `!local_20`: `isHeroUnit(target) && weapon_idx != 1` →
+    `set_game_status(5)` (game over); `set_status(4)`.
+12. **Sobrevive (flinch)**: `u16@0xb8 = 6`, `u16@0xbe = (s8)attacker[0x11]`.
+    `!local_20` → status != 0xb → `set_status(5)`. `local_20` → `!isBoss &&
+    getEnemyType == 0` → `decideRun(0)` (= false, consume RNG) →
+    `set_status(5)`; else `setBaseWeaponEffect` (deuda M2b);
+    weaponType6 → `searchAndSetEnemyTarget` (deuda M2b).
+
+Retorno: 1 por el cuerpo; las salidas tempranas devuelven 0 en el port
+(el original devuelve 1 por el epílogo compartido; los llamadores ignoran
+el valor).
+
+## 3. hitSwordAttack @0x63f04 y commonAct @0x64070
+
+- **hitSwordAttack**: tipo 0 → lista de enemigos (`+0xa0`, counts[1]);
+  tipo != 0 → sub-bloque weaponType6 (`*(short*)(*(short**)0x89324 * 0x24 +
+  *(int*)0x89508) == 6`: rompe armadura del objetivo marcado u16@0xa2,
+  daño 1 fijo + particle + game status 0x11; con tablas NULL se salta) +
+  lista base, counts[0]. Filtro por víctima: `status != 4 &&
+  closeUnitBetween ≤ *(int*)(atacante+0x14)` (rango²).
+- **commonAct**: rama líder (`type==0 && u[0]==leader_idx`) → gate
+  weapon-s16 0x899a8 ≥ 0 → combo/arma (**M2b**; con −1 no-op fiel).
+  No-líder: `target = u16@0xa0==1 ? pool + u16@0xa2*0x1e0 (&= −(status!=4))
+  : NULL`; `attackType = s16 CHAR_DATA[charIdx*0x1a+2]` (== 1 → putMissile,
+  deuda M2b); else → hitSwordAttack; `u16@0xae = (u16)CHAR_DATA[...+0x10]`;
+  `if u[0x96] != 4 → set_status(0)`.
+- **unitWarMove @0x64808** (move.c): case 2 → commonAct + return;
+  case 3 → set_status(0) y cae al movimiento; case 4 → return;
+  status 0/1/3 con `attack_pending == 1` → searchSwordUnitAttack
+  (`set_unit_attack_direction + set_status(2) + setCombo + cola`) +
+  pending = 0; else resetCombo (deuda M2b) → movimiento.
+
+## 4. addHit @0x6afa4 / addKill @0x6af28
+
+- **addHit**: `combo_counter++`, `combo_byte = 6`; `kind = s16@combo_unit +
+  0x13e`; `kind >= 0 && tbl9[kind*9] < 5` → jumptable @ELF 0x5afe0 =
+  [3,5,3,5,5]: casos {0,2} → byte 8; {1,3,4} → byte 0xb + return; default →
+  `max_combo = old`, `v = (short)(old+1) − 1`, `combo_max_tbl[héroe] = v`
+  si mayor (`flag_f = 0xf` si v > 1); `old > 0` → `flag_10 = 10`,
+  `hit_last = hit_cur` si distinto. **NO cableado dentro de
+  normalHitUnit en M2a**: su ruta real pasa por la varianza de arma M2b
+  (`bl addHit` @ELF 0x52510 solo alcanzable desde rutas de varianza).
+- **addKill**: `kill_count_tbl[héroe]++`; `kill_prev == hit_cur` →
+  streak++ (`flag_f = streak`, `flag_10 = 0xf` si > 1); else
+  `kill_prev = hit_cur`, streak = 1. `updateCashDungeonMonsterTotalCount`:
+  deuda M2d. Guard del port: `combo_hero_idx` se acota a [0,4) (el
+  original confía en el global 0x899a4).
+
+## 5. Globals runtime (base GOT 0x89eb4, valores de fichero)
+
+| Slot (Ghidra) | Campo | Fichero | Escritor |
+|---|---|---|---|
+| 0x89318 | líder idx (byte u[0]) | 0 | runtime (party) |
+| 0x89320 | leader-count | 0 | runtime |
+| 0x89324 | ptr weapon-type (short idx) | 0 | runtime (equipo) |
+| 0x89354 | gate dir | 0 | no encontrado |
+| 0x89370 | cola espada (byte) | 0 | searchSwordUnitAttack → 0 |
+| 0x89490 | tabla dir de golpe | 0 | **no encontrado** (0 hits de literal) |
+| 0x894a4 | combo idx | 0 | M2b |
+| 0x894c4 | counts[4] | 0 | addNewUnit |
+| 0x89508 | structs arma ×0x24 | 0 | runtime |
+| 0x895c0 | combo_unit (unidad) | 0 | runtime |
+| 0x895cc | skill_use_tbl (0x62×0x1a, short@+4 = kind) | 0 | runtime |
+| 0x899a0 | boss_damage_status (4) | 0 | runtime |
+| 0x899a4 | combo_hero_idx (s8) | 0 | runtime |
+| 0x899a8 | weapon-s16 (−1 = sin arma) | 0 | runtime |
+| 0x899b8 | char_data ptr | CHAR_DATA | init |
+| 0x89a70 | sword_active | 0 | searchSwordUnitAttack → 1 |
+| 0x89b48 | mode-flag stats (byte) | 2 | **no encontrado** (port init 0) |
+| 0x89b4c..0x89b58 | tablas varianza héroe | 0 | runtime (M2b) |
+| 0x8926c | combo_max_tbl[4] | 0 | addHit |
+| 0x89268 | kill_count_tbl[4] | 0 | addKill |
+| 0x892e0 | tbl9 (9 B por kind) | 0 | runtime |
+| 0x878b4 | buff_index_tbl (7 B) | 0 | runtime |
+| 0x89250 / 0x89c5c | hit_cur / hit_last | 0 | runtime |
+| 0x89c48/0x89c4c/0x89c50 | combo counter/byte/max | 0 | addHit |
+| 0x89c54/0x89c58 | combo flag_f/flag_10 | 0 | addHit |
+| 0x89c38 | kill_streak (u16) | **1** | addKill |
+| 0x89c34/0x89c3c/0x89c44 | kill_prev/flag_f/flag_10 | 0 | addKill |
+| 0x8996c | pool setDamagePrint (0x14 × 0xc) | 0 | setDamagePrint (hook) |
+
+## 6. Campos de combate del record (0x1e0)
+
+hp i32 @0x1c, max @0x20, mp @0x24/0x28; stats i32 @0x34/0x38 (físico) y
+@0x3c/0x40 (modo 1); elementos i32 @0x44/0x48/0x4c/0x50 (rama a) y
+@0x54..0x60 (rama b); resists u16 @0x64/0x66/0x68/0x6a; defensa u16 @0x70
+(leída como s16), flag byte @0x6c; hit u16 @0x78; crítico @0x7c (>>2, min
+2), mult @0x7e; esquiva u16 @0x80; nivel u16 @0x90; px/py u16 @0x92/0x94;
+kind byte @0x12; status byte @0x96; dir @0x97; charIdx s16 @0x02;
+rango² i32 @0x14, rango i32 @0x18; target-válido u16 @0xa0, target idx
+u16 @0xa2; type s16 @0xa6; flinch timers u16 @0xb8/@0xbe.
+
+**Fix de layout (esta sesión)**: `UnitStat` (unitstat.h) declaraba campos
+contiguos; al superponerlo al record crudo (`(UnitStat *)record`) escribía
+`status_96` en +0x08 (slot body del paperdoll) en vez de +0x96. Ahora
+lleva padding explícito con asserts de compilación en unitstat.c
+(`offsetof == 0x12/0x14/0x96/0xa6/0xac/0xae/0xb8/0xc9/0xca/0xcc/0xd0`,
+`sizeof == 0xd4`). Afectaba a unitpool (dropUnit), rayapp y todo hook de
+status sobre records.
+
+## 7. Deuda
+
+- **M2b (combo/arma)**: rama líder de commonAct (0x899a8/0x899a4/0x894a4),
+  setCombo/updateCombo/resetCombo, hitWeaponAttack, moveMapSword @0x6a1c0 +
+  tabla dir 0x89490 (escritor no encontrado), varianza héroe (0x89b4c..58 +
+  floats, mode-flag 0x89b48 — el port usa siempre el camino recto modo 0),
+  addHit cableado en normalHitUnit, knockback flyMeToTheMoon,
+  setBaseWeaponEffect (muerto con decideRun(0)=false), searchAndSetEnemyTarget.
+- **Skills**: putMissile (attackType 1), setBladeSkillEffect,
+  getSkillDetailDataValue (skill 0x52 del atacante héroe saltada),
+  getSkillDetailDataValue de 0x2f/0x30..0x38/0x3c/0x51 (sin efecto con
+  tablas NULL).
+- **M2c (AI enemiga)**: searchAndSetEnemyTarget, jumptable de
+  updateGamePlaying.
+- **M2d (drops)**: getRewardFromTarget, updateCashDungeonMonsterTotalCount.
+- **Presentación (hooks)**: setDamagePrint pool 0x8996c (hook → HUD/CLI),
+  setGameStatusGamePlaying (hook), setPopupInfo/play/checkDefenseMode
+  (no-op), deleteUnit (hook).
+- **Divergencias documentadas**: retorno 0 en salidas tempranas (original
+  1, llamadores lo ignoran); print del líder TERMINAL según asm (pdc lo
+  perdió); `unit_index` guarda pool-idx de 4 B (host 64-bit); en raylib el
+  héroe (líder) no daña en M2a (rama líder no-op sin arma — fiel al
+  binario); el fin visual del ataque por frames (`frame_ac/6 >= nf →
+  set_status 0`) es aproximación hasta M2b.

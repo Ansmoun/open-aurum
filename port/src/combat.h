@@ -1,0 +1,198 @@
+/* combat.h — combate núcleo melee (M2a): normalHitUnit @0x61634 y su órbita
+ * (pdc Ghidra; ELF = Ghidra - 0x10000; base de slots GOT = 0x89eb4).
+ *
+ * Funciones originales portadas:
+ *   elementDamage @0x575e0, withinRange @0x57ad8, closeUnitBetweenPoint
+ *   @0x57cfc, closeUnitBetween @0x57b52, setHitNewPos @0x673e8,
+ *   getTargetDirectionU @0x70d3c, isBoss @0x57778, canBossDamage @0x57734,
+ *   checkActivatedSkillBuff @0x677ec, getUnitUseBuffIndex @0x66a54,
+ *   getUnitAffectedBuffIndex @0x66a84, decideRunByRandomRate @0x7bb80,
+ *   searchCloseTargetInsideRange @0x5bbe8, setUnitAttackDirection @0x5bd34,
+ *   searchSwordUnitAttack @0x5bef0, hitSwordAttack @0x63f04,
+ *   normalHitUnit @0x61634, addHit @0x6afa4, addKill @0x6af28,
+ *   ACTION_ATTACK_commonAct @0x64070, isHeroUnit @0x68d48,
+ *   setUnitDirection @0x68de8. Contrato: docs/contract_combat.md.
+ *
+ * Globals del motor (slots sobre la base 0x89eb4, todos runtime salvo los
+ * anotados): el original guarda PUNTEROS; el port modela los valores como
+ * campos directos (divergencia documentada). Tablas que M2a deja en NULL
+ * se comportan neutras, igual que el binario con los slots a 0.
+ *
+ * Tipos de unidad (u16 @0xa6): 0 = party (líder + miembros), 1 = enemigo,
+ * 2 = NPC. isHeroUnit = "es la unidad líder" (compara byte u[0]).
+ *
+ * RNG: getRandom @0x7baf4 es nondeterminista (hallazgos 20.3) -> hook
+ * rand_less(n) con contrato [0, n). decideRunByRandomRate consume SIEMPRE
+ * una llamada rand_less(10000) antes de decidir (fiel al asm 0x6bb80).
+ */
+#ifndef COMBAT_H
+#define COMBAT_H
+
+#include "unitpool.h"
+
+#define COMBAT_INIT_RANGE2 0xf4240   /* DAT_0005bd30: cota de búsqueda */
+
+typedef struct CombatEnv {
+    const UnitPoolEnv *pool;         /* units (stride 0x1e0) + listas */
+
+    /* --- globals runtime modelados como valores --- */
+    unsigned char leader_idx;        /* **(0x89318): byte u[0] del líder */
+    int leader_count;                /* **(0x89320): 0 en fichero; >0 corta
+                                      * normalHitUnit tras print 7 (asm
+                                      * 0x516d2 -> 0x524de -> epilogo) */
+    unsigned char attack_dir_gate;   /* **(0x89354): 0 en fichero -> setUnitAttackDirection no-op */
+    unsigned char sword_queue_byte;  /* **(0x89370): searchSwordUnitAttack lo pone a 0 */
+    int sword_active;                /* **(0x89a70): searchSwordUnitAttack lo pone a 1 */
+    short weapon_combo_short;        /* **(0x899a8): -1 = sin arma; >=0 abre la rama líder (M2b) */
+    signed char combo_hero_idx;      /* **(0x899a4 / 0x8927c): héroe del combo (s8) */
+    unsigned char combo_idx;         /* **(0x894a4): índice de combo (solo M2b) */
+    unsigned char stat_pair_mode;    /* byte *(0x89b48): 0 = stats físicos 0x34/0x38,
+                                      * !=0 = modo 1 0x3c/0x40 (varianza M2b) */
+    unsigned short combo_counter;    /* u16 (0x89c48) */
+    unsigned char combo_byte;        /* (0x89c4c) */
+    short max_combo;                 /* s16 (0x89c50) */
+    int combo_max_tbl[4];            /* (0x8926c): max combo por héroe */
+    int kill_count_tbl[4];           /* (0x89268): kills por héroe (addKill) */
+    unsigned char combo_flag_f;      /* (0x89c54) */
+    unsigned char combo_flag_10;     /* (0x89c58) */
+    unsigned int hit_cur;            /* (0x89250) */
+    unsigned int hit_last;           /* (0x89c5c) */
+    unsigned short kill_streak;      /* u16 (0x89c38), init 1 */
+    unsigned int kill_prev;          /* (0x89c34) */
+    unsigned char kill_flag_f;       /* (0x89c3c) */
+    unsigned char kill_flag_10;      /* (0x89c44) */
+
+    /* --- tablas runtime (NULL = comportamiento neutro M2a) --- */
+    const unsigned char *combo_unit;         /* (0x895c0): unidad para kind
+                                              * de combo (s16@0x13e) y kind de
+                                              * esquiva (s16@0x1a8) */
+    const unsigned char *tbl9;               /* (0x892e0): 9 bytes por kind */
+    const unsigned char *skill_use_tbl;      /* (0x895cc): stride 0x1a, 0x62
+                                              * records; short@+4 = kind */
+    const signed char *buff_index_tbl;       /* (0x878b4): 7 bytes (0x37..0x3d) */
+    const unsigned char *weapon_type_tbl;    /* (0x89324): ptr a short idx arma */
+    const unsigned char *weapon_struct_tbl;  /* (0x89508): structs 0x24;
+                                              * short@+0 = tipo de arma */
+    const unsigned char *boss_damage_status; /* (0x899a0): 4 status que
+                                              * bloquean daño a boss */
+    const unsigned char *char_data;          /* (0x899b8): CHAR_DATA @ELF 0x10049c */
+    const unsigned char *dir_tbl;            /* (0x89490): tabla dir de golpe
+                                              * (2 bytes por dir), runtime */
+
+    /* --- hooks (NULL = no-op) --- */
+    int (*rand_less)(int n);                 /* getRandom: [0, n) */
+    void (*set_damage_print)(void *ud, int type, int px, int py, int value);
+    void (*put_event)(void *ud, int p1, int p2, int p3, int p4);
+    void (*set_game_status)(void *ud, int st);
+    void (*get_reward)(void *ud, unsigned char *target);       /* M2d */
+    void (*set_combo)(void *ud);                               /* M2b */
+    void (*update_combo)(void *ud);                            /* M2b */
+    void (*set_blade_skill_effect)(void *ud, unsigned char *attacker,
+                                   unsigned char *target, int dmg); /* skills */
+    void (*set_status)(void *ud, unsigned char *u, int st);    /* setUnitStatus */
+    void (*delete_unit)(void *ud, int type, int idx);          /* deleteUnit */
+    void (*particle)(void *ud, int px, int py, int a, int type, int flag);
+    void *ud;
+    void *status_ud;                 /* ud del hook set_status */
+} CombatEnv;
+
+/* elementDamage @0x575e0: suma de los 4 pares max(e + e*r/-300, 0)
+ * (divisor DAT_00057660 = -300; clamp con x & ~(x>>31)). */
+int combat_element_damage(int e1, int e2, int e3, int e4,
+                          short r1, short r2, short r3, short r4);
+
+/* withinRange @0x57ad8: (x1-x2)^2 + (y1-y2)^2. */
+int combat_within_range(int x1, int y1, int x2, int y2);
+
+/* closeUnitBetweenPoint @0x57cfc: 1 si (ux,uy) cae dentro de la caja
+ * (px,py,w,h) (replica literal del truco de signo del original). */
+unsigned combat_close_unit_between_point(int px, int py, int w, int h,
+                                         int ux, int uy);
+
+/* closeUnitBetween @0x57b52: distancia^2 entre dos unidades (0x92/0x94). */
+int combat_close_unit_between(const unsigned char *a, const unsigned char *b);
+
+/* setHitNewPos @0x673e8: dirs 2/6 intercambian w/h; luego centra la caja. */
+void combat_set_hit_new_pos(int *x, int *y, int *w, int *h, int dir);
+
+/* getTargetDirectionU @0x70d3c: 0 down / 2 left / 4 up / 6 right por
+ * dominancia de |dx| vs |dy| (empate -> dx). */
+int combat_get_target_direction_u(const unsigned char *a, const unsigned char *b);
+
+/* isBoss @0x57778: kind byte @0x12 == 6. */
+int combat_is_boss(const unsigned char *u);
+
+/* canBossDamage @0x57734: no-boss -> 1; boss -> status @0x96 fuera de la
+ * tabla de 4 (NULL = tabla vacia -> 1). */
+int combat_can_boss_damage(const CombatEnv *env, const unsigned char *u);
+
+/* isHeroUnit @0x68d48: u[0] == byte del líder. */
+int combat_is_hero_unit(const CombatEnv *env, const unsigned char *u);
+
+/* setUnitDirection @0x68de8: u[0x97] = dir. */
+void combat_set_unit_direction(unsigned char *u, int dir);
+
+/* getUnitUseBuffIndex @0x66a54: cuenta records con short@+4 == kind antes
+ * del record `skill` (stride 0x1a, 0x62 records); -1 si no esta. */
+int combat_get_unit_use_buff_index(const CombatEnv *env, int kind, int skill);
+
+/* checkActivatedSkillBuff @0x677ec: kind = tbl[skill*0x1a+4]; 1 -> u[0x160+
+ * idx*0xc], 2 -> u[0xdc+idx*0xc]; tabla NULL -> 0. */
+int combat_check_activated_skill_buff(const CombatEnv *env,
+                                      const unsigned char *u, int skill);
+
+/* getUnitAffectedBuffIndex @0x66a84: skill 0x37..0x3d -> byte de la tabla
+ * de 7; tabla NULL -> -1. */
+int combat_get_unit_affected_buff_index(const CombatEnv *env, int skill);
+
+/* decideRunByRandomRate @0x7bb80: consume rand_less(10000) SIEMPRE;
+ * n <= 0 -> 0; n >= 0x65 -> 1; 100%n == 0 -> v % (100/n) == 0;
+ * si no -> (v % 100) < n. */
+int combat_decide_run_by_random_rate(const CombatEnv *env, int n);
+
+/* searchCloseTargetInsideRange @0x5bbe8: mejor objetivo dentro de la caja
+ * (modo 0: closeUnitBetweenPoint + withinRange < 0xf4240) o del radio w
+ * (modo 1: withinRange <= w*w). Lista contraria al tipo del atacante
+ * (tipo 0 -> enemigos +0xa0/counts[1]; tipo 1 -> nuestros +0/counts[0]);
+ * filtro u[0] < 0x80 && u[0x96] != 4. Devuelve units + idx*0x1e0 o 0. */
+unsigned char *combat_search_close_target_inside_range(const CombatEnv *env,
+                                                       const unsigned char *attacker,
+                                                       int px, int py, int w, int h,
+                                                       int mode);
+
+/* setUnitAttackDirection @0x5bd34: con gate 0 (fichero) o sin dir_tbl es
+ * no-op; si no, caja de golpe desde dir_tbl, busqueda modo 0 y respaldo
+ * modo 1 con el rango de CHAR_DATA[charIdx*0x1a+4]. */
+void combat_set_unit_attack_direction(CombatEnv *env, unsigned char *u);
+
+/* searchSwordUnitAttack @0x5bef0: dirección + status 2 + setCombo + cola. */
+void combat_search_sword_unit_attack(CombatEnv *env, unsigned char *u);
+
+/* hitSwordAttack @0x63f04: normalHitUnit sobre la lista contraria dentro
+ * del rango^2 (u32 @0x14); rama weaponType6 (enemigo con arma tipo 6) solo
+ * con weapon_type_tbl + weapon_struct_tbl. */
+void combat_hit_sword_attack(CombatEnv *env, unsigned char *attacker);
+
+/* normalHitUnit @0x61634: núcleo melee completo (gates, esquiva, puntería,
+ * stats/defensa/crítico/elementos, hp, prints, muerte, flinch). Devuelve 0
+ * en las salidas tempranas (el original devuelve 1; los llamadores lo
+ * ignoran). Las skills con tabla NULL saltan naturalmente. */
+int combat_normal_hit_unit(CombatEnv *env, unsigned char *attacker,
+                           unsigned char *target);
+
+/* addHit @0x6afa4: contador de combo + byte 6 + max por héroe + sync.
+ * NO cableado dentro de normalHitUnit en M2a (su ruta real pasa por la
+ * varianza de arma M2b); se llama como función independiente. */
+void combat_add_hit(CombatEnv *env);
+
+/* addKill @0x6af28: kill count por héroe + racha (updateCashDungeonMonster
+ * TotalCount queda como deuda M2d). */
+void combat_add_kill(CombatEnv *env);
+
+/* ACTION_ATTACK_commonAct @0x64070: rama líder (combo/arma) es M2b y con
+ * weapon_combo_short < 0 es no-op fiel; rama no-líder: objetivo u16@0xa0/
+ * 0xa2, attackType de CHAR_DATA[charIdx*0x1a+2] (1 = putMissile, deuda),
+ * resto hitSwordAttack; timer u16@0xae y status 0. */
+void combat_action_attack_common_act(CombatEnv *env, unsigned char *u);
+
+#endif

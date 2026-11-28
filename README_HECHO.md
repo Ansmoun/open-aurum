@@ -4,6 +4,64 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 (dirección del binario, script, o imagen).
 
 ---
+## Sesion 9: COMBATE NUCLEO MELEE PORTADO (normalHitUnit @0x61634 end-to-end, M2a)
+
+### combat.c: orbita completa de normalHitUnit
+- `port/src/combat.{h,c}` (M2a): elementDamage @0x575e0 (divisor -300,
+  clamp x & ~(x>>31)), withinRange, closeUnitBetweenPoint (replica literal
+  del truco de signo), closeUnitBetween, setHitNewPos @0x673e8 (dirs 2/6
+  intercambian w/h), getTargetDirectionU @0x70d3c, isBoss/canBossDamage,
+  checkActivatedSkillBuff + getUnitUse/AffectedBuffIndex (tablas NULL ->
+  neutro), decideRunByRandomRate @0x7bb80 (consume rand_less(10000)
+  SIEMPRE), searchCloseTargetInsideRange @0x5bbe8, setUnitAttackDirection
+  @0x5bd34 (gate 0x89354 = 0 en fichero -> no-op fiel), searchSwordUnitAttack
+  @0x5bef0, hitSwordAttack @0x63f04, normalHitUnit @0x61634 completo
+  (gates, esquiva, punteria con level-diff del heroe, stats/defensa/
+  critico/elementos, prints de dano, proteccion kind-10, muerte con
+  put_event(2,0xb,7,charIdx) + set_status(4), flinch u16@0xb8/0xbe),
+  ACTION_ATTACK_commonAct @0x64070, addHit @0x6afa4 y addKill @0x6af28
+  (combo/kill_streak init 1).
+- Bloque terminal del pdc resuelto: leader_count > 0 -> print(7) + RETURN
+  (asm 0x516d2 -> 0x524de -> epilogo; Ghidra perdia el retorno).
+- Retorno divergente documentado: salidas tempranas devuelven 0 (el
+  original 1 por epilogo compartido; los llamadores ignoran el valor).
+- Cableado: rayapp (g_cenv + hooks cenv_*, on_attack_action/on_sword_attack
+  en g_moveenv, kill_streak = 1 init) y move.c (hooks on_attack_action /
+  on_sword_attack llamados desde unitWarMove case 2 / attack_pending).
+- Rama lider de commonAct y addHit cableado: deuda M2b (sin arma
+  weapon-s16 0x899a8 < 0 el original no hace nada; rayapp init -1).
+
+### Fix de layout REAL: UnitStat tenia offsets desplazados
+- `UnitStat` (unitstat.h) declaraba campos contiguos pero los offsets del
+  record de 0x1e0 son dispersos (flag_12 @0x12, field_14 @0x14, status_96
+  @0x96, s16_a6 @0xa6, frame_ac @0xac, timer_ae @0xae, timer_b8 @0xb8,
+  mode_c9 @0xc9, tint_cc @0xcc...): todo cast `(UnitStat *)record`
+  escribia status @+0x08 (slot body del paperdoll) y frame_ac @+0x0c.
+  Detectado con el golden de combate (el enemigo moria cada tick sin
+  quedar muerto: status 4 se escribia en el byte equivocado). Ahora
+  padding explicito + asserts de compilacion en unitstat.c (offsetof ==
+  offsets ELF, sizeof == 0xd4). Corrige unitpool (dropUnit/status 10),
+  rayapp (sync de muerte/anim por status_96 y frame_ac) y todos los hooks.
+
+### CLI melee + test golden
+- CLI `melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N] [seed=S]
+  [set=IDX:OFF:VAL[:2],...] [find=0|1] [direct=ATT:TGT[:N]] [hit=N]
+  [kill=N]` (renombrado de `attack`: colisionaba con el modo paperdoll
+  del golden_test). Hooks de salida: DMG/STATUS/DEAD/EVENT + FOUND/DIR +
+  HIT + HP/COMBO/KILLSTREAK final.
+- `tests/attack_test.py`: modelo Python independiente (setMyStat desde
+  CHAR_DATA/MAP_DATA del ELF + normalHitUnit/orbita replicada) contra el
+  binario, 9 escenarios: A dano-muerte (48 lineas), B esquiva (dodge
+  200), C gate status 4, D gate NPC, E heroe con critico 50% + mult 150 +
+  level-diff, F elementos (232 + 232*100/-300 = 155 -> muerte de un
+  golpe), G counters (COMBO 3 / KILLSTREAK 3), H find caja/radio (DIR 6).
+  **9/9 verde**. Suite completa: **19/19 suites** (incluido golden_test
+  del paperdoll, que obligo a renombrar el CLI).
+- ASan/UBSan limpio en melee/npc/move/unitstat.
+- Contrato: `docs/contract_combat.md` (globals GOT 0x89eb4, campos del
+  record, orden de prints, deuda M2b/M2c/M2d/skills).
+
+---
 ## Sesion 8: NPCs PORTADOS (spawn de capa3, setNpcUnitType, hoja de ruta M0-M9)
 
 ### Tabla de triples de spawn RESUELTA (contrato contract_map §6 cerrado)

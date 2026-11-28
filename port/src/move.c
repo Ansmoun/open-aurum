@@ -237,12 +237,16 @@ void move_unit_war_move(MoveEnv *env, unsigned char *u, int input_dir)
     int pw = *(const short *)(board + 0x5158);
     int ph = *(const short *)(board + 0x515a);
 
-    /* u[0x96] == 2 (attack): ACTION_ATTACK_commonAct + cola caseD_4. Con el
-     * byte de ataque pendiente a 0 el original cae al input (resetCombo);
-     * con la palabra de arma activa (pila > 0) iria a
-     * searchSwordUnitAttack (combate no portado). */
-    if (u[0x96] == 2 && env->attack_pending && *env->attack_pending)
+    /* unitWarMove @0x64808 (flujo real): case 2 -> ACTION_ATTACK_commonAct
+     * + return; case 3 -> setUnitStatus(0) y cae al chequeo; case 4 ->
+     * return sin chequear. Status 0/1/3 con pendiente a 1 ->
+     * searchSwordUnitAttack, se consume el byte y return; si no,
+     * resetCombo y movimiento. */
+    if (u[0x96] == 2) {
+        if (env->on_attack_action)
+            env->on_attack_action(env->status_ud, u);
         return;
+    }
     switch (u[0x96]) {
     case 3:
         env->set_status(env->status_ud, u, 0);
@@ -252,6 +256,14 @@ void move_unit_war_move(MoveEnv *env, unsigned char *u, int input_dir)
     default:
         break;
     }
+    if (env->attack_pending && *env->attack_pending) {
+        if (env->on_sword_attack)
+            env->on_sword_attack(env->status_ud, u);
+        *env->attack_pending = 0;
+        return;
+    }
+    if (env->on_reset_combo)
+        env->on_reset_combo(env->status_ud, u);
 
     int dir = input_dir;
     if (dir == 8 && env->input_buffer)

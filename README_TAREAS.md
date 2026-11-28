@@ -63,6 +63,21 @@ Milestones (cada uno = jugable/verificable en PC; sin GPU ni Android):
       unitWarMove (attack_pending, caseD_4), daño/hp (addHit/addKill),
       drops (`EQUIP_ITEM_DROPRATE_*`), spawnBossMonster. Tras M2 el juego
       es "caminar y pelear".
+      **M2a CERRADO (Sesión 9)**: núcleo melee portado end-to-end
+      (`normalHitUnit @0x61634` + órbita completa: elementDamage,
+      withinRange, closeUnitBetween(Point), setHitNewPos,
+      getTargetDirectionU, isBoss, canBossDamage, checkActivatedSkillBuff
+      e índices de buff, decideRunByRandomRate (consume RNG SIEMPRE),
+      searchCloseTargetInsideRange, setUnitAttackDirection,
+      searchSwordUnitAttack, hitSwordAttack, ACTION_ATTACK_commonAct,
+      addHit/addKill) + cableado en rayapp/move (on_attack_action /
+      on_sword_attack) + **fix de layout de UnitStat** (offsets dispersos
+      con asserts de compilación; antes escribía status @+0x08 y
+      corrompía el record). Contrato `docs/contract_combat.md`; CLI
+      `melee <mapId> [flags]`; `tests/attack_test.py` 9/9 (escenarios
+      A-H). Queda M2b (combo/arma/varianza, rama líder de commonAct),
+      skills (putMissile/blade), M2d (drops/rewards) — ver
+      contract_combat §7.
 - [ ] **M3 — UI in-game**: drawGameUIMapBox (barras hp/mp), inventario
       (itemicon, ITEM_DATA), skill tree (drawInGameMenuSkillTree @0x533f8),
       tienda (KAPRA_SERVICE_DATA). El visual de unidades

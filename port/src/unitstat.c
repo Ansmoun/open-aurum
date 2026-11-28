@@ -5,6 +5,24 @@
  */
 #include "unitstat.h"
 
+#include <stddef.h>
+
+/* El struct se superpone al record crudo de 0x1e0: la compilacion falla
+ * si algun offset diverge (padding explicito en unitstat.h). */
+typedef char unitstat_off_check[
+    (offsetof(UnitStat, flag_12) == 0x12 &&
+     offsetof(UnitStat, field_14) == 0x14 &&
+     offsetof(UnitStat, status_96) == 0x96 &&
+     offsetof(UnitStat, s16_a6) == 0xa6 &&
+     offsetof(UnitStat, frame_ac) == 0xac &&
+     offsetof(UnitStat, timer_ae) == 0xae &&
+     offsetof(UnitStat, timer_b8) == 0xb8 &&
+     offsetof(UnitStat, mode_c9) == 0xc9 &&
+     offsetof(UnitStat, mode_ca_backup) == 0xca &&
+     offsetof(UnitStat, tint_cc) == 0xcc &&
+     offsetof(UnitStat, tint_d0_backup) == 0xd0 &&
+     sizeof(UnitStat) == 0xd4) ? 1 : -1];
+
 /* setUnitStatus @0x68df0. */
 void unit_set_status(UnitStat *u, int status, UnitStatHooks *h,
                      unsigned char *pause_byte)

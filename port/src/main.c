@@ -18,6 +18,7 @@
 #include "event.h"
 #include "move.h"
 #include "npc.h"
+#include "combat.h"
 #include "gamedata.h"
 #include "boss.h"
 #include "objdraw.h"
@@ -181,6 +182,67 @@ static void hook_resetstat_tail(unsigned char *u)
 
 static unsigned char unitpool_pause_byte;
 
+/* Hooks del modo attack (LCG determinista compartido con el golden Python). */
+static unsigned attack_lcg_state = 1u;
+static int attack_rng(int n)
+{
+    attack_lcg_state = attack_lcg_state * 1103515245u + 12345u;
+    if (n <= 0) return (int)(attack_lcg_state >> 16);
+    return (int)((attack_lcg_state >> 16) % (unsigned)n);
+}
+static void attack_print(void *ud, int type, int px, int py, int value)
+{
+    (void)ud;
+    printf("DMG %d %d %d %d\n", type, px, py, value);
+}
+static void attack_put_event(void *ud, int p1, int p2, int p3, int p4)
+{
+    (void)ud;
+    printf("EVENT %d %d %d %d\n", p1, p2, p3, p4);
+}
+static void attack_set_status(void *ud, unsigned char *u, int st)
+{
+    (void)ud;
+    unit_set_status((UnitStat *)u, st, &unitstat_hooks, &unitpool_pause_byte);
+    printf("STATUS %d %d\n", u[0], st);
+    if (st == 4)
+        printf("DEAD %d\n", u[0]);
+}
+
+static void attack_parse_xy(const char *s, int *x, int *y)
+{
+    const char *c = strchr(s, ':');
+    if (c) {
+        *x = (int)strtol(s, 0, 0);
+        *y = (int)strtol(c + 1, 0, 0);
+    }
+}
+
+/* set=IDX:OFF:VAL[:2],... — parches crudos de bytes del record (0x1e0 por
+ * unidad; :2 escribe 2 bytes LE, necesario para valores > 255). */
+static void attack_apply_set(unsigned char *units, const char *spec)
+{
+    char buf[512];
+    snprintf(buf, sizeof buf, "%s", spec);
+    for (char *tok = strtok(buf, ","); tok; tok = strtok(NULL, ",")) {
+        char *e;
+        long idx = strtol(tok, &e, 0);
+        long off = 0, val = 0;
+        int wide = 1;
+        if (*e == ':')
+            off = strtol(e + 1, &e, 0);
+        if (*e == ':')
+            val = strtol(e + 1, &e, 0);
+        if (*e == ':')
+            wide = (int)strtol(e + 1, &e, 0);
+        unsigned char *p = units + (size_t)idx * 0x1e0 + off;
+        if (wide == 2)
+            *(unsigned short *)p = (unsigned short)val;
+        else
+            *p = (unsigned char)val;
+    }
+}
+
 static void bossai_event(BossUnit *b, int ev)
 {
     printf("EV boss %d evento 0x%x\n", b->id, ev);
@@ -245,8 +307,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> events [mapId] (tabla getStatusValue / volcado loadEvent @0x34584)\n"
                         "      %s <assets_root> eventsim <mapId> (putEvent+runEvent con hooks de log)\n"
                         "      %s <assets_root> move <mapId> <dirstring> (traza unitWarMove @0x64808; chars 0..7, 8 = none)\n"
-                        "      %s <assets_root> npc <mapId> (spawn de capa3 via tabla de triples, loadMap @0x35b6c)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> npc <mapId> (spawn de capa3 via tabla de triples, loadMap @0x35b6c)\n"
+                        "      %s <assets_root> melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N] [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1] [direct=ATT:TGT[:N]] [hit=N] [kill=N] (nucleo melee M2a, normalHitUnit @0x61634)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -1103,6 +1166,218 @@ int main(int argc, char **argv)
                    (signed char)u[0xf], (signed char)u[0x10],
                    *(const short *)(u + 4));
         }
+        map_free(m);
+        return 0;
+    }
+    if (!strcmp(argv[2], "melee")) {
+        /* melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N]
+         * [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1]
+         * [direct=ATT:TGT[:N]] [hit=N] [kill=N] — normalHitUnit @0x61634
+         * end-to-end (nucleo melee M2a). Unidades: pool 0 = heroe lider
+         * (charIdx 0, tile 10,10), pool 1 = atacante party (charIdx 6,
+         * att), pool 2 = enemigo (mid, tgt, hp override). n = ticks via
+         * commonAct (status 2 -> hitSwordAttack); direct llama
+         * normalHitUnit a pelo; find busca objetivo como
+         * setUnitAttackDirection; hit/kill llaman addHit/addKill. */
+        int att_x = 12, att_y = 10, tgt_x = 14, tgt_y = 10;
+        int mid = 188, ticks = 1, hp_ov = -1, find = -1;
+        int direct_att = -1, direct_tgt = -1, direct_n = 0;
+        int hits = 0, kills = 0;
+        const char *set_spec = NULL;
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "att=", 4))
+                attack_parse_xy(a + 4, &att_x, &att_y);
+            else if (!strncmp(a, "tgt=", 4))
+                attack_parse_xy(a + 4, &tgt_x, &tgt_y);
+            else if (!strncmp(a, "mid=", 4))
+                mid = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "n=", 2))
+                ticks = atoi(a + 2);
+            else if (!strncmp(a, "hp=", 3))
+                hp_ov = atoi(a + 3);
+            else if (!strncmp(a, "seed=", 5))
+                attack_lcg_state = (unsigned)strtoul(a + 5, 0, 0);
+            else if (!strncmp(a, "set=", 4))
+                set_spec = a + 4;
+            else if (!strncmp(a, "find=", 5))
+                find = atoi(a + 5);
+            else if (!strncmp(a, "direct=", 7)) {
+                char *e;
+                direct_att = (int)strtol(a + 7, &e, 0);
+                direct_tgt = -1;
+                direct_n = 1;
+                if (*e == ':') {
+                    direct_tgt = (int)strtol(e + 1, &e, 0);
+                    if (*e == ':')
+                        direct_n = atoi(e + 1);
+                }
+            }
+            else if (!strncmp(a, "hit=", 4))
+                hits = atoi(a + 4);
+            else if (!strncmp(a, "kill=", 5))
+                kills = atoi(a + 5);
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        char path[256];
+        int map_id = atoi(argv[3]);
+        snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
+        GameMap *m = map_load_file(path);
+        if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
+
+        static uint8_t atk_board[0x5200];
+        memset(atk_board, 0, sizeof atk_board);
+        atk_board[0x5155] = (unsigned char)m->w;
+        atk_board[0x5156] = (unsigned char)m->h;
+        *(unsigned short *)(atk_board + 0x5158) = (unsigned short)(m->w * 0x12);
+        *(unsigned short *)(atk_board + 0x515a) = (unsigned short)(m->h * 0x12);
+        for (int x = 0; x < m->w; x++)
+            for (int y = 0; y < m->h; y++) {
+                atk_board[x * 0x33 + y + 0xd] = (m->flags[x * m->h + y] != 0);
+                atk_board[x * 0x33 + y + 0x472c] = 0xff;
+            }
+
+        static unsigned char atk_units[0x28 * 0x1e0];
+        static unsigned char atk_counts[4];
+        static unsigned char atk_index[0x1e0];
+        static unsigned short atk_spawn_monster_count;
+        static unsigned char *atk_spawn_unit_out;
+        static unsigned short atk_party_globals[MYSTAT_N_PARTY_GLOBALS];
+        static unsigned char atk_hardcore_mode;
+        static unsigned char atk_dungeon_play[4];
+        static short atk_current_field_map, atk_next_field_map;
+        static unsigned char atk_tmp_element;
+        move_cli_menv.reset_my_stat = hook_reset_my_stat;
+        for (int i = 0; i < MYSTAT_N_PARTY_GLOBALS; i++)
+            move_cli_menv.party_globals[i] = &atk_party_globals[i];
+        move_cli_menv.dungeon_play = atk_dungeon_play;
+        move_cli_menv.hardcore_mode = &atk_hardcore_mode;
+        move_cli_menv.current_field_map = &atk_current_field_map;
+        move_cli_menv.next_field_map = &atk_next_field_map;
+        move_cli_menv.tmp_element = &atk_tmp_element;
+
+        UnitPoolEnv atk_pool;
+        memset(&atk_pool, 0, sizeof atk_pool);
+        atk_pool.unit_counts = atk_counts;
+        atk_pool.unit_index = atk_index;
+        atk_pool.units = atk_units;
+        atk_pool.max_enemy_spawn = &move_cli_max_enemy_spawn;
+        atk_pool.field_map = atk_board;
+        atk_pool.spawn_unit_out = &atk_spawn_unit_out;
+        atk_pool.spawn_monster_count_out = &atk_spawn_monster_count;
+        atk_pool.status_hooks = &unitstat_hooks;
+        atk_pool.pause_byte = &unitpool_pause_byte;
+        atk_pool.set_my_stat = move_cli_set_my_stat;
+
+        memset(atk_units, 0, sizeof atk_units);
+        memset(atk_counts, 0, sizeof atk_counts);
+        memset(atk_index, 0, sizeof atk_index);
+
+        unsigned char *uh = unitpool_add_new_unit(&atk_pool, 0, 0);
+        if (!uh) { fprintf(stderr, "pool agotado\n"); return 1; }
+        uh[0] = (unsigned char)((uh - atk_units) / 0x1e0);
+        unitpool_drop_unit(&atk_pool, 10, 10, uh[0], 1);
+        unsigned char *att = unitpool_add_new_unit(&atk_pool, 6, 0);
+        if (!att) { fprintf(stderr, "pool agotado\n"); return 1; }
+        att[0] = (unsigned char)((att - atk_units) / 0x1e0);
+        unitpool_drop_unit(&atk_pool, (unsigned)att_x, (unsigned)att_y,
+                           att[0], 1);
+        unsigned char *tgt = unitpool_add_new_unit(&atk_pool, mid, 1);
+        if (!tgt) { fprintf(stderr, "pool agotado\n"); return 1; }
+        tgt[0] = (unsigned char)((tgt - atk_units) / 0x1e0);
+        unitpool_drop_unit(&atk_pool, (unsigned)tgt_x, (unsigned)tgt_y,
+                           tgt[0], 1);
+        if (hp_ov >= 0) {
+            *(int *)(tgt + 0x1c) = hp_ov;
+            *(int *)(tgt + 0x20) = hp_ov;
+        }
+
+        CombatEnv cenv;
+        memset(&cenv, 0, sizeof cenv);
+        cenv.pool = &atk_pool;
+        cenv.leader_idx = 0;
+        cenv.weapon_combo_short = -1;
+        cenv.stat_pair_mode = 0;
+        cenv.combo_hero_idx = 0;
+        cenv.kill_streak = 1;
+        cenv.char_data = CHAR_DATA;
+        cenv.rand_less = attack_rng;
+        cenv.set_damage_print = attack_print;
+        cenv.put_event = attack_put_event;
+        cenv.set_status = attack_set_status;
+
+        if (set_spec)
+            attack_apply_set(atk_units, set_spec);
+
+        if (find >= 0) {
+            unsigned char *found = NULL;
+            if (find == 0) {
+                int x = *(const short *)(att + 0x92);
+                int y = *(const short *)(att + 0x94);
+                int w = 0x36, h = 0x48;
+                combat_set_hit_new_pos(&x, &y, &w, &h, att[0x97]);
+                found = combat_search_close_target_inside_range(
+                    &cenv, att, x, y, w, h, 0);
+            } else {
+                int rng = *(const short *)(att + 0x18);
+                found = combat_search_close_target_inside_range(
+                    &cenv, att, *(const short *)(att + 0x92),
+                    *(const short *)(att + 0x94), rng, rng, 1);
+            }
+            if (found) {
+                int fidx = found[0];
+                *(unsigned short *)(att + 0xa0) = 1;
+                *(unsigned short *)(att + 0xa2) = (unsigned short)fidx;
+                printf("FOUND %d\n", fidx);
+                if (find == 1)
+                    printf("DIR %d\n",
+                           combat_get_target_direction_u(att, found));
+            } else {
+                printf("FOUND -1\n");
+            }
+        } else {
+            *(unsigned short *)(att + 0xa0) = 1;
+            *(unsigned short *)(att + 0xa2) = 2;
+        }
+
+        if (direct_n <= 0) {
+            for (int t = 0; t < ticks; t++) {
+                if (tgt[0x96] == 4)
+                    break;
+                int hp_before = *(const int *)(tgt + 0x1c);
+                attack_set_status(NULL, att, 2);
+                combat_action_attack_common_act(&cenv, att);
+                int hp_now = *(const int *)(tgt + 0x1c);
+                if (hp_now != hp_before)
+                    printf("HIT %d -> %d hp %d\n", att[0], tgt[0], hp_now);
+            }
+        } else {
+            for (int t = 0; t < direct_n; t++) {
+                unsigned char *da = atk_units + (size_t)direct_att * 0x1e0;
+                unsigned char *dt = atk_units + (size_t)direct_tgt * 0x1e0;
+                int hp_before = *(const int *)(dt + 0x1c);
+                combat_normal_hit_unit(&cenv, da, dt);
+                int hp_now = *(const int *)(dt + 0x1c);
+                if (hp_now != hp_before)
+                    printf("HIT %d -> %d hp %d\n", direct_att,
+                           direct_tgt, hp_now);
+            }
+        }
+
+        for (int i = 0; i < hits; i++)
+            combat_add_hit(&cenv);
+        for (int i = 0; i < kills; i++)
+            combat_add_kill(&cenv);
+
+        for (int i = 0; i < 0x28; i++) {
+            const unsigned char *u = atk_units + i * 0x1e0;
+            if (u[0xd8] == 0)
+                continue;
+            printf("HP %d %d %d %d\n", i, *(const int *)(u + 0x1c),
+                   *(const int *)(u + 0x20), u[0x96]);
+        }
+        printf("COMBO %d\n", cenv.combo_counter);
+        printf("KILLSTREAK %d\n", cenv.kill_streak);
         map_free(m);
         return 0;
     }

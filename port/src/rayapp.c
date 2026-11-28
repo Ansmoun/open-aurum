@@ -49,6 +49,7 @@
 #include "event.h"
 #include "npc.h"
 #include "move.h"
+#include "combat.h"
 #include "gamedata.h"
 #include "tables.h"
 #include "atlas.h"
@@ -129,6 +130,10 @@ static char g_item_msg[128] = "I: muestra items";
 static MoveEnv g_moveenv;
 static unsigned char g_input_buffer = 8;      /* dir bufferizada de respaldo */
 static unsigned char g_attack_pending = 0;    /* byte global de ataque pendiente */
+
+/* ---- combate (combat.c: normalHitUnit @0x61634 y órbita, M2a) ---- */
+static CombatEnv g_cenv;
+static char g_combat_msg[128] = "ESPACIO atacar (nucleo melee M2a)";
 
 /* ------------------------------------------------------------------ */
 /* Boss                                                                */
@@ -369,6 +374,49 @@ static void mv_set_status(void *ud, unsigned char *u, int st)
     unit_set_status((UnitStat *)u, st, &g_uhooks, &g_pause_byte);
     if (ud)
         ((Hero *)ud)->state = st;
+}
+
+/* ---- hooks de combat.c (normalHitUnit/hitSwordAttack/commonAct) ---- */
+static int cenv_rand(int n) { return app_rng(n); }
+
+static void cenv_print(void *ud, int type, int px, int py, int value)
+{
+    (void)ud;
+    /* setDamagePrint @0x566c0: el pool de prints (0x8996c) es deuda; de
+     * momento el ultimo golpe queda en el HUD. */
+    snprintf(g_combat_msg, sizeof g_combat_msg, "DMG %d %d %d %d",
+             type, px, py, value);
+}
+
+static void cenv_put_event(void *ud, int p1, int p2, int p3, int p4)
+{
+    (void)ud;
+    event_put(&g_eenv, p1, p2, p3, p4);
+    event_run(&g_eenv);
+}
+
+static void cenv_set_status(void *ud, unsigned char *u, int st)
+{
+    (void)ud;
+    unit_set_status((UnitStat *)u, st, &g_uhooks, &g_pause_byte);
+    if ((int)((u - g_units) / 0x1e0) == g_hero[0].pool_idx) {
+        /* sync del paperdoll del lider: 4 = death, 0/5 = idle (el flinch
+         * 5 no tiene anim propia aun) */
+        g_hero[0].state = (st == 4) ? STATE_DEATH : (st == 0 ? STATE_IDLE
+                                                             : g_hero[0].state);
+    }
+}
+
+static void mv_on_attack_action(void *ud, unsigned char *u)
+{
+    (void)ud;
+    combat_action_attack_common_act(&g_cenv, u);
+}
+
+static void mv_on_sword_attack(void *ud, unsigned char *u)
+{
+    (void)ud;
+    combat_search_sword_unit_attack(&g_cenv, u);
 }
 
 static void follow_leader(Hero *h, const GameMap *m)
@@ -989,6 +1037,9 @@ int main(int argc, char **argv)
     g_moveenv.status_ud = &g_hero[0];
     g_moveenv.attack_pending = &g_attack_pending;
     g_moveenv.input_buffer = &g_input_buffer;
+    g_moveenv.on_attack_action = mv_on_attack_action;
+    g_moveenv.on_sword_attack = mv_on_sword_attack;
+    g_moveenv.on_reset_combo = NULL;   /* resetCombo: deuda M2b */
 
     /* 3 heroes (setMyStat nueva partida encadena resetMyStat fase A) */
     /* selectHeroTouch @0x4a7b0: charIdx = seleccion * 6 -> 0/6/12 */
@@ -1002,6 +1053,21 @@ int main(int argc, char **argv)
         u[0xd9] = 1;
         unitpool_drop_unit(&g_pool, (unsigned)(14 + i * 2), (unsigned)(9 + i), u[0], 1);
     }
+
+    /* --- combate (M2a): env con globals de fichero; la rama lider queda
+     * inactiva (weapon_combo_short = -1, combo/arma M2b). leader_idx =
+     * pool idx del heroe 0. --- */
+    memset(&g_cenv, 0, sizeof g_cenv);
+    g_cenv.pool = &g_pool;
+    g_cenv.leader_idx = (unsigned char)g_hero[0].pool_idx;
+    g_cenv.weapon_combo_short = -1;
+    g_cenv.stat_pair_mode = 0;
+    g_cenv.char_data = CHAR_DATA;
+    g_cenv.rand_less = cenv_rand;
+    g_cenv.set_damage_print = cenv_print;
+    g_cenv.put_event = cenv_put_event;
+    g_cenv.set_status = cenv_set_status;
+    g_cenv.kill_streak = 1;   /* init del fichero (0x89c38) */
 
     /* --- boss (Marduk id 0x6f) --- */
     BossUnit boss = {0};
@@ -1078,11 +1144,14 @@ int main(int argc, char **argv)
             input_dir = h0->dir;
             g_input_buffer = (unsigned char)h0->dir;
         }
+        /* ataque del lider: byte global de ataque pendiente (unitWarMove
+         * @0x64808 lo consume via searchSwordUnitAttack @0x5bef0); el
+         * status 2 lo pone searchSwordUnitAttack, no el input. */
         if ((IsKeyPressed(KEY_SPACE) || demo_hit(frame_no, KEY_SPACE)) && !dying
             && h0->state != STATE_ATTACK) {
             h0->state = STATE_ATTACK;
             h0->attack_done = 0;
-            unit_set_status((UnitStat *)u0, 2, &g_uhooks, &g_pause_byte);
+            g_attack_pending = 1;
         }
         if (h0->state == STATE_ATTACK) {
             int nf = paperdoll_block_frames(h0->pd, STATE_ATTACK,
@@ -1092,10 +1161,11 @@ int main(int argc, char **argv)
                 unit_set_status((UnitStat *)u0, 0, &g_uhooks, &g_pause_byte);
             }
         }
-        /* updateOurLeader @0x64f78: unitWarMove(leader, map) cada tick con
-         * el dir del input global (8 = ninguno -> idle via setUnitStatus 0).
-         * Velocidad real u[0x83] (move.c); putEvent(2,0) por frame. */
-        if (!dying && h0->state != STATE_ATTACK)
+        /* updateOurLeader @0x64f78: unitWarMove(leader, map) SIEMPRE que no
+         * este muerto: el status 2 ejecuta ACTION_ATTACK_commonAct via
+         * move.c (el fin visual del ataque por frames queda como
+         * aproximacion documentada hasta M2b). */
+        if (!dying)
             move_unit_war_move(&g_moveenv, u0, input_dir);
         h0->dir = u0[0x97];   /* setUnitDirection escribe u[0x97] */
         for (int i = 1; i < N_HEROES; i++)
@@ -1347,6 +1417,7 @@ int main(int argc, char **argv)
                  boss.hp, boss.hp_max, (signed char)g_unit_counts[1]);
         DrawText(hud, 8, WIN_H - 66, 18, (Color){255, 230, 120, 255});
         DrawText(g_item_msg, 8, WIN_H - 44, 18, (Color){140, 220, 255, 255});
+        DrawText(g_combat_msg, 8, WIN_H - 22, 18, (Color){255, 160, 140, 255});
         DrawText(TextFormat("objdraw ops: %d  frame %d", g_obj_ops, frame_no),
                  8, 26, 15, (Color){170, 170, 170, 255});
         DrawText("WASD mover | ESPACIO atacar | E dialogo | I items | R resetstat | Q boss | K muerte | H shake | F1 debug | ESC salir",

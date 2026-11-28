@@ -30,18 +30,30 @@
 
 #define UNIT_TINT_NONE 0xFFFFFF /* DAT_00068ec8: tinte por defecto */
 
+/* Los offsets son DISPERSOS en el record de 0x1e0 (flag_12 @0x12,
+ * status_96 @0x96, tint_cc @0xcc...): el struct se superpone al record
+ * crudo con padding explicito (todos los campos quedan alineados
+ * naturalmente, sin padding implicito del compilador). */
 typedef struct UnitStat {
-    signed char flag_12;
-    int field_14;
-    signed char status_96;
-    short s16_a6;
-    unsigned short frame_ac;
-    short timer_ae;
-    short timer_b8;
-    unsigned char mode_c9;
-    unsigned char mode_ca_backup;
-    int tint_cc;
-    int tint_d0_backup;
+    unsigned char pad00[0x12];
+    signed char flag_12;             /* +0x12 */
+    unsigned char pad13[0x14 - 0x13];
+    int field_14;                    /* +0x14 */
+    unsigned char pad18[0x96 - 0x18];
+    signed char status_96;           /* +0x96 */
+    unsigned char pad97[0xa6 - 0x97];
+    short s16_a6;                    /* +0xa6 */
+    unsigned char pad_a8[0xac - 0xa8];
+    unsigned short frame_ac;         /* +0xac */
+    short timer_ae;                  /* +0xae */
+    unsigned char pad_b0[0xb8 - 0xb0];
+    short timer_b8;                  /* +0xb8 */
+    unsigned char pad_ba[0xc9 - 0xba];
+    unsigned char mode_c9;           /* +0xc9 */
+    unsigned char mode_ca_backup;    /* +0xca */
+    unsigned char pad_cb[0xcc - 0xcb];
+    int tint_cc;                     /* +0xcc */
+    int tint_d0_backup;              /* +0xd0 */
 } UnitStat;
 
 typedef struct UnitStatHooks {

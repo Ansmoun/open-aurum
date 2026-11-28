@@ -25,12 +25,20 @@ typedef struct MoveEnv {
     void (*set_status)(void *ud, unsigned char *u, int st);
     void *ud;
     void *status_ud;
-    /* byte global de ataque pendiente (unitWarMove lo chequea en status 2);
-     * NULL = 0 (combate no portado). */
-    const unsigned char *attack_pending;
+    /* byte global de ataque pendiente (unitWarMove lo chequea en status
+     * 0/1/3 y lo consume poniendolo a 0); NULL = 0. */
+    unsigned char *attack_pending;
     /* dir bufferizado de respaldo: si el input global es 8 se consume el
      * buffer y se resetea a 8; NULL = no hay buffer. */
     unsigned char *input_buffer;
+    /* ACTION_ATTACK_commonAct @0x64070: status 2 -> se llama y return
+     * (rama lider = combo/arma M2b; no-lider = hitSwordAttack). */
+    void (*on_attack_action)(void *ud, unsigned char *u);
+    /* searchSwordUnitAttack @0x5bef0: pendiente a 1 -> se llama, se consume
+     * el byte y return (sin movimiento). */
+    void (*on_sword_attack)(void *ud, unsigned char *u);
+    /* resetCombo: se llama con pendiente a 0 antes de mover (deuda M2b). */
+    void (*on_reset_combo)(void *ud, unsigned char *u);
 } MoveEnv;
 
 /* getRotateDirection @0x60dfe: (dir + step) con aritmetica de char. */

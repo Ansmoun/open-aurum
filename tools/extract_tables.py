@@ -22,6 +22,22 @@ TABLES = {
     'head':      (0x7cbc2, 55),
     'helmet':    (0x7cc67, 14),
 }
+# Tablas de pares (traje -> fileId, variante de paleta), contiguas a counts.
+# Longitud verificada por geometria: cada tabla termina donde empieza la
+# siguiente; coinciden con los limites de busqueda de setUnitImageNumber.
+# u8 slots: (fileId u8, variante u8) stride 2. Body: (u16, u16) stride 4.
+PAIRS = {
+    'etclayer':  (0x7c4ac, 44, 2),
+    'boots':     (0x7c516, 46, 2),
+    'lefthand':  (0x7c586, 48, 2),
+    'righthand': (0x7c5ff, 63, 2),
+    'armor':     (0x7c6b4, 83, 2),
+    'shield':    (0x7c789, 47, 2),
+    'sword':     (0x7c824, 61, 2),
+    'body':      (0x7c912, 172, 4),
+    'head':      (0x7cbf9, 55, 2),
+    'helmet':    (0x7cc75, 40, 2),
+}
 ZORDER = (0x7cfac, 96)
 
 
@@ -49,6 +65,22 @@ def main():
         lines.append('/* %sDefineRealCount @ELF 0x%x (%d B) */' % (slot, addr, n))
         lines.append('static const unsigned char %s_realcount[%d] = {' % (slot, n))
         lines.append(', '.join(str(b) for b in data))
+        lines.append('};')
+        lines.append('')
+    for slot, (addr, n, stride) in PAIRS.items():
+        data = elf_bytes(addr, n * stride)
+        lines.append('/* %s costume pairs @ELF 0x%x (%d entradas x %d B): '
+                     '(fileId, variante de paleta) */' % (slot, addr, n, stride))
+        if stride == 2:
+            lines.append('static const unsigned char %s_pairs[%d][2] = {' % (slot, n))
+            lines += [', '.join('0x%02x, 0x%02x' % (data[i], data[i+1]) for i in range(0, len(data), 2))]
+        else:
+            lines.append('static const unsigned short %s_pairs[%d][2] = {' % (slot, n))
+            rows = []
+            for i in range(0, len(data), 4):
+                fid, var = struct.unpack_from('<HH', data, i)
+                rows.append('0x%04x, 0x%04x' % (fid, var))
+            lines += [', '.join(rows)]
         lines.append('};')
         lines.append('')
     addr, n = ZORDER

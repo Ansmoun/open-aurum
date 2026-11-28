@@ -49,9 +49,9 @@ Para cada parte:
 2. Busca en la **tabla de pares** del slot una entrada `(orig, variante)`
    tal que `entry.orig == setParty[parte]` y
    `entry.variante == charImageDefine[charIdx].u16[parte+1]`.
-   Límites de búsqueda (iteraciones): helmet 0x28, head 0x37, body 0xac,
-   sword 0x53, shield 0x3f, armor 0x30, rh 0x2e, lh 0x2c, boots ?, etc ?
-   (revisar; los hallados en el decompilado).
+   Longitudes de tabla (verificadas por geometría, §5): helmet 40, head 55,
+   body 172 (stride 4), sword 61, shield 47 (escaneo hasta 63), armor 83,
+   rh 63, lh 48, boots 46, etc 44.
 3. Si hay match: `unit.slot = índice de la entrada` (id de traje).
    Si no: queda el valor original de setPartyDefine.
 4. Luego llama `loadMy<Slot>(unit)` si `unit.slot != -1` → wrapper de
@@ -64,32 +64,43 @@ Para cada parte:
 
 Por slot hay 3 globals. Verificado con addends de la .got (od fileoff=vaddr-0x1000):
 
-| slot (unit off) | ptrArray (.bss) | counts (.data) | fin counts/ini pares | pares (u8/u16) |
+| slot (unit off) | ptrArray (.bss) | counts (.data) | pares (fileId,variante) | n pares |
 |---|---|---|---|---|
-| helmet +6  | Ghidra 0x898e0 → .bss 0x10f82c | 0x8993c → ELF 0x7cc67 (14 B) | 0x7cc75 | 0x7cc75 (14×2 B) |
-| head +7    | 0x898e8 → 0x10f750 | 0x89938 → 0x7cbc2 (55 B) | 0x7cbf9 | 0x7cbf9 (55×2 B) |
-| body +8    | 0x898f0 → 0x10f4a0 | 0x89934 → 0x7c89e (116 B) | 0x7c912 | 0x7c912 (u16×2, stride 4) |
-| sword +0xa | 0x898f8 → 0x10f3ac | 0x8994c → 0x7c7e7 (61 B) | 0x7c824 | 0x7c824 (61×2 B) |
-| shield +0xb| 0x89900 → 0x10f2f0 | 0x89954 → 0x7c75a (47 B) | 0x7c789 | 0x7c789 (47×2 B) |
-| armor +0xc | 0x89908 → 0x10f1a4 | 0x89940 → 0x7c67d (55 B) | 0x7c6b4 | 0x7c6b4 (55×2 B) |
-| rh +0xd    | 0x89910 → 0x10f0a8 | 0x89950 → 0x7c5e6 (25 B) | 0x7c5ff | 0x7c5ff (25×2 B) |
-| lh +0xe    | 0x89918 → 0x10efe8 | 0x89958 → 0x7c572 (20 B) | 0x7c586 | 0x7c586 (20×2 B) |
-| boots +0xf | 0x89920 → 0x10ef30 | 0x89944 → 0x7c504 (18 B) | 0x7c516 | 0x7c516 (18×2 B) |
-| etc +0x10  | 0x89928 → 0x10ee80 | 0x89948 → 0x7c49c (16 B) | 0x7c4ac | 0x7c4ac (16×2 B) |
+| helmet +6  | Ghidra 0x898e0 → .bss 0x10f82c | 0x8993c → ELF 0x7cc67 (14 B) | 0x7cc75 (u8×2) | 40 |
+| head +7    | 0x898e8 → 0x10f750 | 0x89938 → 0x7cbc2 (55 B) | 0x7cbf9 (u8×2) | 55 |
+| body +8    | 0x898f0 → 0x10f4a0 | 0x89934 → 0x7c89e (116 B) | 0x7c912 (u16×2, stride 4) | 172 |
+| sword +0xa | 0x898f8 → 0x10f3ac | 0x8994c → 0x7c7e7 (61 B) | 0x7c824 (u8×2) | 61 |
+| shield +0xb| 0x89900 → 0x10f2f0 | 0x89954 → 0x7c75a (47 B) | 0x7c789 (u8×2) | 47 |
+| armor +0xc | 0x89908 → 0x10f1a4 | 0x89940 → 0x7c67d (55 B) | 0x7c6b4 (u8×2) | 83 |
+| rh +0xd    | 0x89910 → 0x10f0a8 | 0x89950 → 0x7c5e6 (25 B) | 0x7c5ff (u8×2) | 63 |
+| lh +0xe    | 0x89918 → 0x10efe8 | 0x89958 → 0x7c572 (20 B) | 0x7c586 (u8×2) | 48 |
+| boots +0xf | 0x89920 → 0x10ef30 | 0x89944 → 0x7c504 (18 B) | 0x7c516 (u8×2) | 46 |
+| etc +0x10  | 0x89928 → 0x10ee80 | 0x89948 → 0x7c49c (16 B) | 0x7c4ac (u8×2) | 44 |
 
-- `counts[]` (u8, N entradas): número de FRAMES del fileId i.
-- `pares[]`: entrada i = (fileId, variante) del traje i.
-  - Slots pequeños (helmet, head, sword, shield, armor, rh, lh, boots, etc):
-    2 B por entrada: `u8 fileId, u8 variante` (255 = variante por defecto).
-  - Body: 4 B por entrada: `u16 fileId, u16 variante` (0xffff = defecto).
-    Verificado: los primeros 22+ pares de body son identidad `(i, 0xffff)`.
+- `counts[]` (u8, N entradas): número de FRAMES del fileId i (helmet: 13×12
+  frames + 10 en el fileId 13).
+- `pares[]`: entrada i = (fileId, variante de paleta) del traje i.
+  - u8 slots: `(u8 fileId, u8 variante)` stride 2; variante por defecto = 255.
+  - Body: `(u16 fileId, u16 variante)` stride 4; defecto = 0xffff.
+- **Longitudes verificadas por geometría**: cada tabla de pares termina
+  exactamente donde empieza la siguiente (body 172×4 B → 0x7cbc2 = head counts;
+  helmet 40×2 B → 0x7ccc5 + padding, luego strings). Coinciden con los límites
+  de búsqueda de setUnitImageNumber: helmet 0x28, head 0x37, body 0xac,
+  sword 0x3d, shield 0x3f (holgado; real 47), armor 0x53, rh 0x3f, lh 0x30,
+  boots 0x2e, etc 0x2c.
+- **Sistema de variantes**: los ids ≥ N (N = nº de files) son variantes de
+  paleta del mismo fileId. Helmet: trajes 14-39 = files 0-12 con variantes
+  1/2. Body: identidad hasta 114; 115+ = (15,1..5), (16,1..4), (17..30,1..3),
+  (61,1..3), (62,1..3), (69,1..3), (111,1..3), (15,5).
+- Los 3 héroes usan ids ≤ N con mapeo identidad → nuestro port actual
+  (realcount indexado directo) es exacto para datos vanilla.
 - `ptrArray[traje]` (stride 4): puntero al bloque en memoria; 0 = cargar
   (checkAndCreate lo rellena; checkAndFree lo libera y pone 0).
 
-Layout .data contiguo por slot: `[counts (N bytes)][pares (N×2 o N×4)]`,
-terminando exactamente donde empieza el siguiente. Confirmado con helmet:
-counts 0x7cc67 (14 B: doce 0x0c y un 0x0a... verificar valor por valor),
-pares 0x7cc75 = (0,255),(1,255),...,(13,255).
+Layout .data contiguo por slot (ascendente): etc → boots → lh → rh → armor →
+shield → sword → body → head → helmet, y a continuación de helmet pares
+(0x7ccc8) una tabla de strings "000100", "000500", "000700", "000800",
+"000900", "001900", "002900", "003800" (8 entradas de 16 B, sin clasificar).
 
 ## 6. Bloques en memoria (checkAndCreate*)
 
@@ -149,11 +160,10 @@ lh, boots, etc + 1 más), como ya se portó en paperdoll.c.
 
 ## 8. Pendientes
 
-- Extraer bytes exactos de counts y pares de todos los slots (direcciones
-  arriba) a `port/src/tables.h` y validar contra los realCount ya extraídos.
 - El run `16 17 18 19 1a 1b 00 00 | 01 02 03 04 00 00 | 05..0a | 0b..10 | 11..14`
-  tras los pares de body (0x7c936+) sin clasificar — posible tabla de grupos
-  de animación de body. Investigar con el parse de bodyDefineData.dat.
+  en vaddr 0x7d930 sin clasificar (región de tablas de monstruo / KEY_STR).
 - Resolver literales restantes de setUnitImageNumber (DAT_00069554-0x696f0)
   para clavar las direcciones de las tablas de monstruo (stride 0x1a).
 - drawScalingUnit y drawUnit (tipos especiales) para completar render.
+- Implementar createChangePaletteImage (aplicación de variante de paleta
+  sobre el atlas) cuando se porten los trajes ≥ N.

@@ -1,0 +1,17 @@
+CC      ?= cc
+CFLAGS  ?= -O2 -std=c99 -Wall -Wextra -Isrc
+LDFLAGS ?= -lm
+
+SRC := src/datfile.c src/raster.c src/atlas.c src/paperdoll.c src/main.c
+BIN := build/paperdoll
+
+all: $(BIN)
+
+$(BIN): $(SRC) src/paperdoll.h src/datfile.h src/atlas.h src/raster.h src/tables.h
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(SRC) $(LDFLAGS) -o $@
+
+clean:
+	rm -rf build
+
+.PHONY: all clean

@@ -1,0 +1,63 @@
+"""
+Golden test del paperdoll: compara el render del port C (PPM) contra la
+referencia Python (docs/evidencia/*.png) con tolerancia +-1 por canal.
+
+Uso: python3 tests/golden_test.py [raiz_repo]
+Exit 0 = verde; 1 = diferencias; 2 = error de entorno.
+"""
+import os, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.abspath(os.path.join(HERE, '..'))
+BIN  = os.path.join(ROOT, 'port', 'build', 'paperdoll')
+ASSETS = os.path.join(ROOT, 'extracted', 'assets', 'res')
+
+from PIL import Image, ImageChops
+
+BG = (46, 46, 54)
+CASES = [('idle', 8, 'docs/evidencia/idle_allen_dir0.png'),
+         ('death', 4, 'docs/evidencia/death_allen_dir0.png')]
+
+def flatten_rgba(img):
+    bg = Image.new('RGBA', img.size, BG + (255,))
+    return Image.alpha_composite(bg, img.convert('RGBA')).convert('RGB')
+
+def main():
+    if not os.path.exists(BIN):
+        print('FALTA binario %s (make en port/)' % BIN)
+        return 2
+    fails = 0
+    for mode, n, ref_path in CASES:
+        out = '/tmp/golden_%s.ppm' % mode
+        r = subprocess.run([BIN, ASSETS, mode, out, str(n)], capture_output=True, text=True)
+        if r.returncode != 0:
+            print('%s: el binario falla (rc=%d): %s' % (mode, r.returncode, r.stderr.strip()))
+            fails += 1
+            continue
+        c = Image.open(out)
+        ref = Image.open(os.path.join(ROOT, ref_path))
+        if c.size[0] != ref.size[0] or c.size[1] > ref.size[1]:
+            print('%s: tamano incompatible C=%s ref=%s' % (mode, c.size, ref.size))
+            fails += 1
+            continue
+        c = c.crop((0, 0, c.size[0], c.size[1]))
+        ref = ref.crop((0, 0, c.size[0], c.size[1]))
+        a, b = flatten_rgba(c), flatten_rgba(ref)
+        diff = ImageChops.difference(a, b)
+        extrema = diff.getextrema()
+        maxdiff = max(e[1] for e in extrema)
+        hist = diff.convert('L').histogram()
+        bad = sum(hist[2:])   # pixeles con diff L > 1
+        total = c.size[0] * c.size[1]
+        print('%s: maxdiff=%d, pixeles con diff>1: %d/%d (%.3f%%)'
+              % (mode, maxdiff, bad, total, 100.0 * bad / total))
+        if maxdiff > 1:
+            fails += 1
+    if fails:
+        print('GOLDEN: %d/%d casos FALLAN' % (fails, len(CASES)))
+        return 1
+    print('GOLDEN: todos los casos verdes')
+    return 0
+
+if __name__ == '__main__':
+    sys.exit(main())

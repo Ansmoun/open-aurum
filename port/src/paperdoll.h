@@ -1,0 +1,61 @@
+/* paperdoll.h — render offline del paperdoll, replicando la cadena del motor:
+ *
+ *   drawUnit @0x6c83c
+ *     -> getSetNameDefineIdx @0x6c258 : block = animDataDefine[entry][STATE*4+dir]
+ *                                       record = block[counter % len(block)]
+ *     -> record SetName de 11 B: [helmet, head, body, sword, shield, armor,
+ *        righthand, lefthand, boots, etclayer, zorder_config]
+ *     -> drawNormalSizeUnit @0x54d50:
+ *          body no visible -> unidad entera sin dibujar
+ *          slot con frame >= realCount[slot][imgID] -> no se dibuja
+ *          pos = ancla del body en el record + offset propio del record de la parte
+ *
+ * Convenciones de assets (strings @0x868e3..0x86cd6, loadMy* @0x69xxx):
+ *   lefthand id<14 -> righthandImage; etclayer id<14 -> bootsImage (capa trasera).
+ *   El DefineData es SIEMPRE el propio del slot.
+ */
+#ifndef PAPERDOLL_H
+#define PAPERDOLL_H
+
+#include "datfile.h"
+#include "atlas.h"
+#include "raster.h"
+
+#define SLOT_HELMET    0
+#define SLOT_HEAD      1
+#define SLOT_BODY      2
+#define SLOT_SWORD     3
+#define SLOT_SHIELD    4
+#define SLOT_ARMOR     5
+#define SLOT_RIGHTHAND 6
+#define SLOT_LEFTHAND  7
+#define SLOT_BOOTS     8
+#define SLOT_ETCLAYER  9
+#define NUM_SLOTS      10
+
+enum { STATE_IDLE = 0, STATE_WALK = 1, STATE_ATTACK = 2, STATE_DEATH = 4 };
+
+typedef struct {
+    Define *setname;          /* setNameDefine.dat */
+    AnimData *anim;           /* animDataDefine.dat */
+    int entry;                /* entrada de setname/anim (charIdx/hero) */
+    int part_id[NUM_SLOTS];   /* setPartyDefine[arquetipo] */
+    Define *defines[NUM_SLOTS];
+    Atlas *atlases[NUM_SLOTS];/* puede ser NULL si la imagen no carga */
+    int atlas_id[NUM_SLOTS];  /* id de imagen usado (para nombres de fichero) */
+} Paperdoll;
+
+/* Rutas: <assets>/specialSave/<slot>DefineData.dat y
+ * <assets>/<imgslot>Image/<imgslot>Image_<id>.png + <imgslot>Data/<imgslot>Data_<id>.dat */
+Paperdoll *paperdoll_load(const char *assets_root, const int part_id[NUM_SLOTS], int entry);
+void paperdoll_free(Paperdoll *p);
+
+/* Renderiza un frame (indice dentro del bloque del estado) en canvas con origen (ox,oy).
+ * Devuelve el numero de sprites dibujados. -1 si la unidad entera no se dibuja. */
+int paperdoll_draw_frame(const Paperdoll *p, int state, int dir, int frame,
+                         Canvas *canvas, int ox, int oy);
+
+/* Numero de frames del bloque (state, dir). */
+int paperdoll_block_frames(const Paperdoll *p, int state, int dir);
+
+#endif

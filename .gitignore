@@ -1,0 +1,3 @@
+port/build/
+tools/__pycache__/
+extracted/lib/armeabi/libGameNDKLIB.so_ghidra/

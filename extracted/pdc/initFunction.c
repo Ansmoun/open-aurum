@@ -1,0 +1,114 @@
+// initFunction @ 000325b0
+
+undefined8 initFunction(void)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  int iVar3;
+  undefined2 *puVar4;
+  undefined4 *puVar5;
+  int iVar6;
+  int iVar7;
+  int iVar8;
+  
+  iVar6 = DAT_00032788;
+  initPopupInfo();
+  initItemFunction();
+  iVar6 = iVar6 + 0x325c2;
+  memset(*(void **)(iVar6 + DAT_0003278c),0,0x200);
+  iVar1 = 0;
+  iVar3 = *(int *)(iVar6 + DAT_00032790);
+  *(undefined4 *)(iVar3 + 0x14) = 0xffffffff;
+  *(undefined1 *)(iVar3 + 0x11) = 0;
+  **(undefined4 **)(iVar6 + DAT_00032794) = 0;
+  **(undefined1 **)(iVar6 + DAT_00032798) = 1;
+  **(undefined1 **)(iVar6 + DAT_0003279c) = 1;
+  **(undefined1 **)(iVar6 + DAT_000327a0) = 5;
+  **(undefined2 **)(iVar6 + DAT_000327a4) = 10;
+  **(undefined1 **)(iVar6 + DAT_000327a8) = 1;
+  **(undefined1 **)(iVar6 + DAT_000327ac) = 1;
+  **(undefined1 **)(iVar6 + DAT_000327b0) = 1;
+  **(undefined1 **)(iVar6 + DAT_000327b4) = 0;
+  **(undefined1 **)(iVar6 + DAT_000327b8) = 0;
+  **(undefined1 **)(iVar6 + DAT_000327bc) = 1;
+  **(undefined1 **)(iVar6 + DAT_000327c0) = 0;
+  iVar3 = *(int *)(iVar6 + DAT_000327c4);
+  puVar4 = (undefined2 *)(iVar3 + 4);
+  do {
+    *(undefined1 *)((int)puVar4 + 3) = 0xff;
+    *puVar4 = 0xffff;
+    *(undefined1 *)(puVar4 + 1) = 0xff;
+    iVar7 = iVar3 + iVar1;
+    *(undefined2 *)(iVar7 + 8) = 0xffff;
+    *(undefined1 *)(puVar4 + 3) = 0xff;
+    *(undefined1 *)((int)puVar4 + 7) = 0xff;
+    *(undefined1 *)(puVar4 + 4) = 0xff;
+    *(undefined1 *)((int)puVar4 + 9) = 0xff;
+    *(undefined1 *)(puVar4 + 5) = 0xff;
+    *(undefined1 *)((int)puVar4 + 0xb) = 0xff;
+    *(undefined1 *)(puVar4 + 6) = 0xff;
+    *(undefined4 *)(iVar7 + 0x1dc) = 0xffffffff;
+    iVar1 = iVar1 + 0x1e0;
+    puVar4 = puVar4 + 0xf0;
+  } while (iVar1 != 0x4b00);
+  iVar8 = 0;
+  **(undefined1 **)(iVar6 + DAT_000327c8) = 0xff;
+  **(undefined1 **)(iVar6 + DAT_000327cc) = 0;
+  **(undefined1 **)(iVar6 + DAT_000327d0) = 8;
+  **(undefined1 **)(iVar6 + DAT_000327d4) = 8;
+  **(undefined1 **)(iVar6 + DAT_000327d8) = 0;
+  **(undefined1 **)(iVar6 + DAT_000327dc) = 1;
+  **(undefined1 **)(iVar6 + DAT_000327e0) = 1;
+  **(undefined2 **)(iVar6 + DAT_000327e4) = 0xffff;
+  **(undefined2 **)(iVar6 + DAT_000327e8) = 0xffff;
+  **(undefined2 **)(iVar6 + DAT_000327ec) = 0xffff;
+  **(undefined4 **)(iVar6 + DAT_000327f0) = 0;
+  iVar1 = DAT_000327f8;
+  puVar2 = *(undefined4 **)(iVar6 + DAT_000327f4);
+  *puVar2 = 0;
+  puVar5 = *(undefined4 **)(iVar6 + iVar1);
+  puVar2[1] = 0;
+  puVar2[2] = 0;
+  *puVar5 = 0x1f;
+  puVar5[1] = 0x1f;
+  puVar5[2] = 0x1f;
+  **(undefined1 **)(iVar6 + DAT_000327fc) = 0xff;
+  **(undefined1 **)(iVar6 + DAT_00032800) = 0;
+  **(undefined4 **)(iVar6 + DAT_00032804) = 0;
+  **(undefined1 **)(iVar6 + DAT_00032808) = 0xff;
+  **(undefined1 **)(iVar6 + DAT_0003280c) = 0;
+  **(undefined1 **)(iVar6 + DAT_00032810) = 0;
+  **(undefined4 **)(iVar6 + DAT_00032814) = 0xffffffff;
+  **(undefined1 **)(iVar6 + DAT_00032818) = 0;
+  **(undefined4 **)(iVar6 + DAT_0003281c) = 0;
+  **(undefined4 **)(iVar6 + DAT_00032820) = 0;
+  **(undefined4 **)(iVar6 + DAT_00032824) = 0;
+  **(undefined4 **)(iVar6 + DAT_00032828) = 0;
+  **(undefined4 **)(iVar6 + DAT_0003282c) = 0;
+  **(undefined4 **)(iVar6 + DAT_00032830) = 0;
+  **(undefined4 **)(iVar6 + DAT_00032834) = 0;
+  do {
+    iVar1 = iVar8 * 0x1e0;
+    iVar8 = iVar8 + 1;
+    returnUnitToPool(iVar3 + iVar1);
+  } while (iVar8 != 0x28);
+  initEffectObject();
+  initSkillObject();
+  initUIBaseBox();
+  initDropItem();
+  setMapParticleIndex(0xffffffff);
+  NET_InitNetwork1();
+  initNetworkUI();
+  initCashDungeonPlayStruct();
+  puVar4 = *(undefined2 **)(iVar6 + DAT_00032838);
+  puVar4[2] = 0xffff;
+  puVar4[1] = 0xffff;
+  *puVar4 = 0xffff;
+  iVar1 = isThisTouchPhone();
+  setGameServiceType(iVar1 != 0);
+  **(undefined1 **)(iVar6 + DAT_0003283c) = 1;
+  setRegistExperience(0);
+  return CONCAT44(iVar3,iVar7);
+}
+

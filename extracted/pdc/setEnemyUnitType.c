@@ -1,0 +1,18 @@
+// setEnemyUnitType @ 000696f4
+
+void setEnemyUnitType(int param_1,int param_2)
+
+{
+  int iVar1;
+  
+  *(undefined1 *)(param_1 + 0x96) = 0;
+  *(undefined1 *)(param_1 + 0x97) = 0;
+  iVar1 = DAT_00069720;
+  *(short *)(param_1 + 2) = (short)param_2;
+  *(char *)(param_1 + 0x12) = (char)*(undefined2 *)(*(int *)(iVar1 + 0x6970a) + param_2 * 0x1a);
+  *(undefined1 *)(param_1 + 0xc9) = 0;
+  *(undefined1 *)(param_1 + 0xd4) = 0xff;
+  setUnitImageNumber();
+  return;
+}
+

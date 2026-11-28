@@ -4,6 +4,44 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 (dirección del binario, script, o imagen).
 
 ---
+## Sesion 10: DEMO INTERACTIVA ARREGLADA (tick 20Hz real del motor, camara al lider, anim fiel)
+
+### Diagnostico con evidencia (pdc + asm capstone + classes.dex con androguard)
+Tres causas de raiz, todas en `rayapp.c` (el nucleo move/combat/camera era fiel al asm):
+
+1. **Ritmo de ticks: el original corre a 20Hz, no 30 ni 60.** El `onDrawFrame`
+   del GLSurfaceView (classes.dex, clase ofuscada `w`; decompilado con
+   androguard) mide el dt de `ndkOpenGLDraw` y hace `Thread.sleep(50 - dt)`:
+   frame minimo 50ms -> 20 ticks/s (GLSurfaceView sin `setRenderMode`:
+   CONTINUOUSLY, pero el sleep del GL thread manda). `updateGame` ->
+   `updateGamePlaying` -> `updateOurLeader` (asm 0x55b6e) corre 1 vez por
+   frame, sin divisor: `unitWarMove` mueve 8px por tick -> 160 px/s reales.
+   FIX: `SetTargetFPS(20)` (antes 30 -> todo 1.5x rapido).
+2. **Camara siguiendo al NPC equivocado.** `camera_set(&cam, 2, g_upx[0], 0, ...)`
+   sigue la unidad pool idx 0, pero los NPCs de capa3 spawnean ANTES que los
+   heroes (loadMap capa3) -> idx 0 = NPC y la camara quedaba clavada en el
+   (el lider se salia de pantalla = "controles invertidos" percibidos).
+   Evidencia: `runCutScene` case 1 sub-caso 1 -> `setCamera(board, 2, -1,
+   unit_idx_lider)`; `updateCamera` @0x34098 corre cada tick en juego
+   (asm 0x55b9c, justo tras updateOurLeader). FIX: seguir `g_hero[0].pool_idx`.
+3. **Frame de animacion inventado (`frame_ac/6`).** El asm real:
+   `drawMap` pasa `param_4 = -1` a `drawUnit` -> `getSetNameDefineIdx`
+   case -1: bloque por `u[0x96]` (0/1=andar base+dir*... via fallbacks,
+   2=ataque, 4=muerte) y **frame = `frame_ac % nf`, +1 por tick**
+   (`updateUnitActionCount` @0x68ecc; `setUnitStatus` @0x68df0 solo lo
+   resetea si el status CAMBIA — el port ya lo replicaba asi). El `/6`
+   hacia el sprite patinar 48px por frame de anim (sensacion de velocidad
+   sobrehumana) y estiraba el ataque a 6*nf ticks. FIX: `frame_ac % nf`;
+   fin de ataque = bloque completo `frame_ac >= nf` (aproximacion
+   documentada hasta M2b/commonAct).
+
+### Extra
+- Facing de NPCs: `paperdoll_mini_dir(u[0x96])` (status) -> `u[0x97]` (dir;
+  `setUnitDirection` @0x58de8).
+- Verificacion: suite 19/19 verde; move CLI 8px/tick (dir 6 = +x) sin
+  ASan findings; `make` sin warnings; syntax check rayapp ok.
+
+---
 ## Sesion 9: COMBATE NUCLEO MELEE PORTADO (normalHitUnit @0x61634 end-to-end, M2a)
 
 ### combat.c: orbita completa de normalHitUnit

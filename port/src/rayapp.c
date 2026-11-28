@@ -1086,7 +1086,12 @@ int main(int argc, char **argv)
     screen_size_init(&ss, VIEW_W, VIEW_H, 0);
     Camera cam;
     camera_init(&cam, floor->w, floor->h, floor->w / 18, floor->h / 18);
-    camera_set(&cam, 2, g_upx[0], 0, g_upx, g_upy, N_HEROES + 3);
+    /* setCamera @0x33fe4 modo 2: target_y = INDICE de unidad seguida;
+     * runCutScene case 1 (entrada de mapa) usa el idx del LIDER. Los NPCs
+     * de capa3 spawnean antes que los heroes: el idx 0 del pool NO es el
+     * lider (la demo seguia a un NPC y la camara quedaba clavada). */
+    camera_set(&cam, 2, g_upx[g_hero[0].pool_idx], g_hero[0].pool_idx,
+               g_upx, g_upy, MAX_UNITS);
     CameraEnv cenv = { ss.off_x, ss.off_y, ss.render_w, ss.render_h,
                        0, 1, &g_shake_byte };
 
@@ -1102,7 +1107,10 @@ int main(int argc, char **argv)
     /* --- raylib --- */
     SetTraceLogLevel(LOG_ERROR);
     InitWindow(WIN_W, WIN_H, "AurumBladeEX - port minimo (raylib)");
-    SetTargetFPS(30);
+    /* Tick = 20Hz: el onDrawFrame del GLSurfaceView (classes.dex, clase w)
+     * mide el dt de ndkOpenGLDraw y hace Thread.sleep(50 - dt) -> frame
+     * minimo 50ms. El updateGame (unitWarMove 8px) corre 1 vez por frame. */
+    SetTargetFPS(20);
 
     Canvas *vp = canvas_new(VIEW_W, VIEW_H);
     Image img = { .data = vp->px, .width = VIEW_W, .height = VIEW_H,
@@ -1156,7 +1164,11 @@ int main(int argc, char **argv)
         if (h0->state == STATE_ATTACK) {
             int nf = paperdoll_block_frames(h0->pd, STATE_ATTACK,
                                             paperdoll_mini_dir(h0->dir));
-            if (((UnitStat *)u0)->frame_ac / 6 >= nf) {
+            /* getSetNameDefineIdx case -1: frame = frame_ac % nf, +1 por
+             * tick (updateUnitActionCount @0x68ecc); setUnitStatus @0x694ac
+             * lo resetea a 0. Fin visual de ataque = bloque completo
+             * (aproximacion documentada hasta M2b/commonAct). */
+            if (((UnitStat *)u0)->frame_ac >= nf) {
                 h0->state = STATE_IDLE;
                 unit_set_status((UnitStat *)u0, 0, &g_uhooks, &g_pause_byte);
             }
@@ -1321,7 +1333,7 @@ int main(int argc, char **argv)
                     int mini = paperdoll_mini_dir(hh->dir);
                     int nf = paperdoll_block_frames(hh->pd, hh->state, mini);
                     if (nf > 0) {
-                        int fi = (((UnitStat *)(g_units + (size_t)id * 0x1e0))->frame_ac / 6) % nf;
+                        int fi = (((UnitStat *)(g_units + (size_t)id * 0x1e0))->frame_ac) % nf;
                         paperdoll_draw_frame(hh->pd, hh->state, mini, fi, vp, spx, spy);
                     }
                 } else {
@@ -1332,7 +1344,7 @@ int main(int argc, char **argv)
                     const unsigned char *u = g_units + (size_t)id * 0x1e0;
                     Paperdoll *pd = unit_vis_paperdoll(id);
                     if (*(const short *)(u + 4) >= 0 && pd) {
-                        int mini = paperdoll_mini_dir(u[0x96]);
+                        int mini = paperdoll_mini_dir(u[0x97]);
                         int nf = paperdoll_block_frames(pd, STATE_IDLE, mini);
                         if (nf > 0)
                             paperdoll_draw_frame(pd, STATE_IDLE, mini, 0,

@@ -18,8 +18,9 @@
  *   gamedata.h   tablas reales del ELF (ITEM_DATA, MAP_DATA, BLADE_DUNGEON..)
  *
  * Render fiel al motor: drawMap @0x33b3c = imagen precompuesta + viewport
- * (copy rect) + unidades por el grid del board (fila por fila, z-order por Y)
- * en unit[0x92]-camX_draw / unit[0x94]-camY_draw.
+ * (copy rect) + unidades fila por fila (z-order por Y) leidas del POOL activo
+ * (byte 0xd8), como drawUnit original via las listas unit_index/unit_counts;
+ * el grid del board queda solo para colision/intercambio (unitWarMove).
  *
  * Build: make rayapp  (requiere RAYLIB_HOME; ver Makefile)
  * Uso:   build/rayapp <assets_root> [--shot out.png N]
@@ -50,6 +51,7 @@
 #include "npc.h"
 #include "move.h"
 #include "combat.h"
+#include "hud.h"
 #include "gamedata.h"
 #include "tables.h"
 #include "atlas.h"
@@ -134,6 +136,8 @@ static unsigned char g_attack_pending = 0;    /* byte global de ataque pendiente
 /* ---- combate (combat.c: normalHitUnit @0x61634 y órbita, M2a) ---- */
 static CombatEnv g_cenv;
 static char g_combat_msg[128] = "ESPACIO atacar (nucleo melee M2a)";
+/* stats del lider para el texto del HUD (drawHPMPGage @0x37de2) */
+static int g_hud_hp, g_hud_hpmax, g_hud_mp, g_hud_mpmax, g_hud_lvl;
 
 /* ------------------------------------------------------------------ */
 /* Boss                                                                */
@@ -419,12 +423,17 @@ static void mv_on_sword_attack(void *ud, unsigned char *u)
     combat_search_sword_unit_attack(&g_cenv, u);
 }
 
-static void follow_leader(Hero *h, const GameMap *m)
+/* MEJORA pedida (desviacion consciente): el original solo soporta 1 seguidor
+ * (updateOurUnit @0x6bacc sigue SIEMPRE al lider de la entrada [0]); aqui el
+ * seguidor i sigue a g_hero[i-1] para poder llevar una cadena. La mecanica
+ * (radio 54px, copia de u[0x83], slide por ejes, rotacion contra pared) es la
+ * del original. */
+static void follow_leader(Hero *h, int target_idx, const GameMap *m)
 {
     (void)m;
     unsigned char *me = g_units + (size_t)h->pool_idx * 0x1e0;
-    unsigned char *ld = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
-    /* updateOurUnit @0x6bacc: el seguidor copia la velocidad del lider
+    unsigned char *ld = g_units + (size_t)target_idx * 0x1e0;
+    /* updateOurUnit @0x6bacc: el seguidor copia la velocidad del objetivo
      * (u[0x83]; setMyStat da 8 a los heroes, sin fallback inventado) */
     me[0x83] = ld[0x83];
     int dx = (int)*(short *)(ld + 0x92) - (int)*(short *)(me + 0x92);
@@ -952,6 +961,7 @@ int main(int argc, char **argv)
     Canvas *floor = map_compose_floor(m, g_assets_root);
     if (!floor) { fprintf(stderr, "faltan atlas resultimage_%d/%d\n", m->vv, m->id2); return 1; }
     map_compose_objects(floor, m, g_assets_root);
+    hud_load(g_assets_root);
 
     /* --- board (struct de mapa del motor) --- */
     g_board = calloc(0x5200, 1);
@@ -1211,7 +1221,7 @@ int main(int argc, char **argv)
         h0->dir = u0[0x97];   /* setUnitDirection escribe u[0x97] */
         for (int i = 1; i < N_HEROES; i++)
             if (((UnitStat *)(g_units + (size_t)g_hero[i].pool_idx * 0x1e0))->status_96 != 4)
-                follow_leader(&g_hero[i], m);
+                follow_leader(&g_hero[i], g_hero[i - 1].pool_idx, m);
 
         if (IsKeyPressed(KEY_K) || demo_hit(frame_no, KEY_K)) {
             if (dying) {
@@ -1366,8 +1376,32 @@ int main(int argc, char **argv)
                     }
                 }
 
-                int id = g_board[col * 0x33 + row + 0x472c];
-                if (id == 0x7f || id == (unsigned char)0xff || (id & 0x80)) continue;
+            }
+
+            /* Unidades de la fila: pool activo (byte 0xd8) con cPtO(py)==row,
+             * ordenadas por py — z-order por Y de drawUnit @0x31991. El grid
+             * del board NO alimenta el render: sus celdas son de
+             * colision/intercambio y los triggers legitimos del motor
+             * (eventGateCheck sub==2 escribe 0x7f) las limpian, lo que hacia
+             * desaparecer NPCs al acercarse. */
+            int row_ids[MAX_UNITS], row_pys[MAX_UNITS], rn = 0;
+            for (int i = 0; i < MAX_UNITS; i++) {
+                const unsigned char *u = g_units + (size_t)i * 0x1e0;
+                if (!u[0xd8]) continue;
+                int py = *(const short *)(u + 0x94);
+                if (board_cpto(py) != row) continue;
+                int k = rn;
+                while (k > 0 && row_pys[k - 1] > py) {
+                    row_ids[k] = row_ids[k - 1];
+                    row_pys[k] = row_pys[k - 1];
+                    k--;
+                }
+                row_ids[k] = i;
+                row_pys[k] = py;
+                rn++;
+            }
+            for (int k = 0; k < rn; k++) {
+                int id = row_ids[k];
                 int hero_i = -1;
                 for (int i = 0; i < N_HEROES; i++)
                     if (g_hero[i].pool_idx == id) { hero_i = i; break; }
@@ -1442,6 +1476,29 @@ int main(int argc, char **argv)
             }
         }
 
+        /* HUD del lider (drawHPMPGage @0x37de2): HP tipo 0 (fill 0x43px) y
+         * MP tipo 1 (0x4a), stats reales del record (setMyStat: u+0x1c/0x20
+         * HP, u+0x24/0x28 MP). fill 6px de alto + marco vectorial. */
+        {
+            const unsigned char *u0h = g_units +
+                (size_t)g_hero[0].pool_idx * 0x1e0;
+            int hp = *(const int *)(u0h + 0x1c);
+            int hpmax = *(const int *)(u0h + 0x20);
+            int mp = *(const int *)(u0h + 0x24);
+            int mpmax = *(const int *)(u0h + 0x28);
+            if (hp < 0) hp = 0;
+            if (hp > hpmax) hp = hpmax;
+            if (mp < 0) mp = 0;
+            if (mp > mpmax) mp = mpmax;
+            hud_draw_gage_frame(vp, 7, 5, 0x43, 0);
+            hud_draw_hpmp_gage(vp, 8, 6, hp, hpmax, 0);
+            hud_draw_gage_frame(vp, 7, 17, 0x4a, 1);
+            hud_draw_hpmp_gage(vp, 8, 18, mp, mpmax, 1);
+            g_hud_hp = hp; g_hud_hpmax = hpmax;
+            g_hud_mp = mp; g_hud_mpmax = mpmax;
+            g_hud_lvl = *(const unsigned short *)(u0h + 0x70);
+        }
+
         if (debug) {
             for (int ty2 = cam.draw_row0; ty2 <= cam.draw_row1; ty2++) {
                 for (int tx2 = cam.draw_col0; tx2 <= cam.draw_col1; tx2++) {
@@ -1466,6 +1523,10 @@ int main(int argc, char **argv)
                        (Vector2){0, 0}, 0.0f, WHITE);
 
         DrawFPS(8, 6);
+        DrawText(TextFormat("Lv %d  HP %d/%d  MP %d/%d",
+                            g_hud_lvl, g_hud_hp, g_hud_hpmax,
+                            g_hud_mp, g_hud_mpmax),
+                 16, 12, 16, (Color){255, 255, 255, 255});
         char hud[160];
         (void)g_obj_ops;
         (void)demo_items;
@@ -1505,6 +1566,7 @@ int main(int argc, char **argv)
 
     for (int i = 0; i < N_HEROES; i++)
         if (g_hero[i].pd) paperdoll_free(g_hero[i].pd);
+    hud_free();
     if (g_dialog) dialog_free(g_dialog);
     for (int i = 0; i < 0x91; i++)
         free(g_objimg[i]);

@@ -19,6 +19,7 @@
 #include "move.h"
 #include "npc.h"
 #include "combat.h"
+#include "hud.h"
 #include "gamedata.h"
 #include "boss.h"
 #include "objdraw.h"
@@ -1167,6 +1168,31 @@ int main(int argc, char **argv)
                    *(const short *)(u + 4));
         }
         map_free(m);
+        return 0;
+    }
+    if (!strcmp(argv[2], "gage")) {
+        /* gage <value> <max> <type> — drawHPMPGage @0x37de2 sobre un canvas
+         * limpio: imprime "ROW <y> <x0> <x1>" por cada tramo pintado con el
+         * fill (slices 2x6 del tile de playing_63). Para el golden. */
+        if (argc < 6) { fprintf(stderr, "gage necesita <value> <max> <type>\n"); return 2; }
+        int value = atoi(argv[3]), vmax = atoi(argv[4]), type = atoi(argv[5]);
+        if (!hud_load(root)) return 1;
+        Canvas *gc = canvas_new(140, 12);
+        memset(gc->px, 0, (size_t)gc->w * gc->h * 4);
+        hud_draw_hpmp_gage(gc, 4, 3, value, vmax, type);
+        for (int y = 0; y < gc->h; y++) {
+            int run = -1;
+            for (int x = 0; x <= gc->w; x++) {
+                int on = x < gc->w && gc->px[((size_t)y * gc->w + x) * 4 + 3] != 0;
+                if (on && run < 0) run = x;
+                if (!on && run >= 0) {
+                    printf("ROW %d %d %d\n", y, run, x - 1);
+                    run = -1;
+                }
+            }
+        }
+        canvas_free(gc);
+        hud_free();
         return 0;
     }
     if (!strcmp(argv[2], "melee")) {

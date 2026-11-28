@@ -1920,3 +1920,47 @@ archivos existentes (antes 61 fallaban, todos de shield).
   hp/def *4/5 via div(v,-5); agregacion de equipo: struct heroe 0x11e872
   weapon @0x9f / shield @0xd4, getItemWeaponStyle, ITEM_DATA,
   CLASS_BASE_STAT_DATA) y FUN_0006d95e.
+
+## 21. SESION 12 — RENDER DESDE EL POOL, SEGUIDORES EN CADENA, HUD (drawHPMPGage)
+
+### 21.1 npc_register_occ leia la posicion como byte (bug del render-from-grid)
+`npc_register_occ` hacía `c_pto(u[0x92])` (byte bajo) en vez de leer el
+short de `u+0x92/0x94`: NPC en px=279 registraba 279&0xff=23 -> tile 1.
+FIX: cast `(const short *)(u + 0x92)` en `port/src/npc.c` (mismo patron que
+usa `refresh_unit_arrays`).
+
+### 21.2 El render NO debe leer el grid de ocupantes (arquitectura)
+El grid `board+0x472c` es de colision/intercambio, no de render:
+- `eventGateCheck sub==2` escribe 0x7f (borra ocupantes de celdas trigger).
+- `eventGateCheck sub==0` escribe 200 en la copia capa3 (warps).
+- `dropUnit`/`setUnitMapObjPosition` escriben idx plano (sin |0x80).
+El original dibuja unidades desde las listas `unit_index`/`unit_counts`
+(drawUnit @0x31991) fila por fila con z-order por Y. El render de rayapp
+ahora itera el pool activo (byte 0xd8) por fila `cPtO(py)==row`, orden por
+py. Con esto los NPC/enemigos ya no desaparecen al acercarse.
+
+### 21.3 drawHPMPGage @0x37de2 (Ghidra 0x47de2): geometria exacta
+- Firma (x, y, value, max, type); type 0 = width 0x43, !=0 = 0x4a. El caller
+  esta corrompido: NO se puede confirmar que barra es cada type; los tiles
+  de playing_63 son rojo-marron oscuro (type 0) y dorado (type 1) — tipico
+  HP/EXP (el port lo cablea como HP/MP por defecto).
+- fill = value*width/max via `__aeabi_idiv`.
+- var_1ch = 0xb (HP) / 5 (MP) = fila del tile de fill en el sprite.
+- Sprite = `gamePlayingImg + 0xfc`: array de 74 punteros cargado por
+  `loadPlayingImgs @0x603d6` con `res/img/playing/playing_%d.png` ->
+  indice 0xfc/4 = 63 = **playing_63.png** (la hoja desde la que el gauge
+  corta sus tiles; la lectura previa de esta imagen como cartel "SHOP"
+  quedaba sin explicar — la imagen contiene mas elementos ademas de los
+  tiles de fill).
+- GRP_DrawSubImageEX(x, y, w, h, img, srcx, srcy) (orden confirmado por
+  objdraw.c): slices w=2 h=6 en (0x15, srcy); fill>2: fill-=2, segs=fill>>1,
+  odd=fill&1; slice impar w=1; cap final w=2 desde (0x17, srcy). Total
+  pintado = fill px.
+- Quirk: fill 1..2 -> segs=odd=0 y el cap sale en x+2 (literal del asm).
+- El marco del gauge lo pinta el caller, corrompido en el pdc
+  (fcn.000568f8, XREFS(32) sin cuerpo): el port usa marco vectorial
+  (tecnica del motor: drawGage @0x39d64 con GRP_FillBorderBox). Deuda:
+  localizar el sprite real del marco.
+- Stats del record: HP u+0x1c/0x20, MP u+0x24/0x28 (i32), nivel u16 u+0x70.
+- El HUD de quick-slots de skill (fcn.0003db36) lee las mismas offsets
+  u+0x1c..0x28 y usa iconos de 0x26 px — candidato para M3.

@@ -82,6 +82,12 @@ Milestones (cada uno = jugable/verificable en PC; sin GPU ni Android):
       (itemicon, ITEM_DATA), skill tree (drawInGameMenuSkillTree @0x533f8),
       tienda (KAPRA_SERVICE_DATA). El visual de unidades
       (setUnitImageNumber) ya está en M1; queda drawNPCName (etiquetas).
+      **AVANCE (Sesion 12)**: drawHPMPGage @0x37de2 PORTADO
+      (`port/src/hud.{h,c}`, fill 2x6 desde playing_63.png, math idiv
+      exacta, CLI `gage` + golden 10/10) + gauges HP/MP/nivel del lider
+      integrados en el rayapp. Queda: marco real del gauge (caller
+      corrompido en el pdc), numeros con sprites (drawImageNumber),
+      quick-slots de skill (fcn.0003db36 lee u+0x1c..0x28), retrato.
 - [ ] **M4 — Pantalla principal y flujo**: jumptable de updateGamePlaying
       (máquina de estados), título → nueva partida (selectHeroTouch
       @0x4a7b0) → jugar, sin atajos de demo. Aquí muere el "demo hardcode"

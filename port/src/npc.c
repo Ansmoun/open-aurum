@@ -143,7 +143,9 @@ void npc_register_occ(const UnitPoolEnv *pool)
         unsigned int slot = *(const unsigned int *)
             (pool->unit_index + (2 * 0x28 + i) * 4);
         unsigned char *u = pool->units + (size_t)slot * 0x1e0;
-        unitpool_set_unit_map_obj_position(pool, unitpool_c_pto(u[0x92]),
-                                           unitpool_c_pto(u[0x94]), u[0], 1);
+        unitpool_set_unit_map_obj_position(pool,
+                                           unitpool_c_pto(*(const short *)(u + 0x92)),
+                                           unitpool_c_pto(*(const short *)(u + 0x94)),
+                                           u[0], 1);
     }
 }

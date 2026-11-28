@@ -4,6 +4,66 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 (dirección del binario, script, o imagen).
 
 ---
+## Sesion 12: RENDER DE UNIDADES DESDE EL POOL + CADENA DE SEGUIDORES + HUD (drawHPMPGage @0x37de2)
+
+### 1. NPCs/objetos que desaparecian al acercarse — dos causas de raiz
+
+1. **`npc_register_occ` leia la posicion como byte** (`u[0x92]` en vez del
+   `short` de `u+0x92`): NPC en px 279 registraba `279&0xff=23` -> tile 1.
+   Los NPC quedaban fuera del grid de ocupantes. FIX en `port/src/npc.c`
+   (cast `(const short *)(u + 0x92)`, verificado con harness propio).
+2. **El render leia las unidades del grid de ocupantes** en vez de las listas
+   del pool (arquitectura infiel): los triggers legitimos del motor
+   (`eventGateCheck` sub==2 escribe 0x7f en las celdas del trigger;
+   `eventGateCheck` sub==0 escribe 200 en la copia capa3) borraban al NPC del
+   render al acercarse. FIX: el render de unidades de `rayapp.c` ahora itera
+   el pool activo (byte 0xd8) fila por fila con z-order por Y, igual que
+   `drawUnit @0x31991` via unit_index/unit_counts; el grid queda SOLO para
+   colision/intercambio (unitWarMove). Verificado: las 16 unidades activas
+   (3 heroes, 10 NPC, 3 enemigos) se dibujan cuando su fila entra en el
+   viewport (copia instrumentada, trace DRAW).
+
+### 2. Enemigos
+
+Los 3 sinteticos (charIdx 1/2/3, tiles (14,9)/(16,10)/(18,11), d9=1) ya
+spawneaban pero el render-from-grid los ocultaba; con el FIX 2 se dibujan
+con su paperdoll real (sin fallos de carga en el smoke).
+
+### 3. Cadena de seguidores (mejora pedida, desviacion consciente)
+
+El original solo soporta 1 seguidor (`updateOurUnit @0x6bacc` sigue SIEMPRE
+al lider de la entrada [0]) y con 2 el de atras se trababa contra el de
+adelante. `follow_leader` ahora recibe el pool idx del objetivo: f1 sigue al
+lider, f2 sigue a f1. La mecanica (radio^2 2916, copia u[0x83], slide por
+ejes, rotacion contra pared) es la del original. Smoke: tras caminar, f2
+queda a 47px de f1 sin bloquearse.
+
+### 4. HUD: drawHPMPGage @0x37de2 (Ghidra 0x47de2) PORTADO
+
+- `port/src/hud.{h,c}`: fill = `value*width/max` (idiv) con width 0x43 (HP)
+  / 0x4a (MP); slices de 2x6 px desde el tile `(0x15, 0xb|5)` de
+  `gamePlayingImg[0xfc]` = **playing_63.png** (indice 0xfc/4 = 63;
+  `loadPlayingImgs @0x603d6` carga `playing_%d.png` por indice, array de 74
+  punteros); slice impar de 1px + cap final de 2px desde `(0x17, srcy)`.
+  Quirk del asm preservado: fill 1..2 pinta SOLO el cap en x+2.
+- Marco del gauge: el asm del caller esta corrompido en el pdc
+  (fcn.000568f8, XREFS(32) sin cuerpo); marco vectorial al estilo del motor
+  (drawGage @0x39d64 usa GRP_FillBorderBox/GL_FillRect). Deuda: localizar el
+  sprite del marco real.
+- Integrado en rayapp: gauges HP/MP del lider (stats reales u+0x1c/0x20 y
+  u+0x24/0x28, nivel u+0x70) + texto Lv/HP/MP en la capa ventana (misma
+  tecnica que los dialogos).
+- CLI `gage <value> <max> <type>` + `tests/hud_test.py` (10 casos, la
+  geometria recomputada en Python independiente): **10/10**.
+
+### Verificacion
+
+- `make -C port` limpio (sin warnings).
+- Suite completa: **20/20** tests Python en verde.
+- Smoke headless (stub raylib): caminata RIGHT+DOWN 240 ticks; cadena
+  f1->f2 sin trabas; NPC 0 (15,17) y enemigos visibles en viewport.
+
+---
 ## Sesion 10: DEMO INTERACTIVA ARREGLADA (tick 20Hz real del motor, camara al lider, anim fiel)
 
 ### Diagnostico con evidencia (pdc + asm capstone + classes.dex con androguard)

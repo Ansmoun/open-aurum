@@ -4,6 +4,48 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 (dirección del binario, script, o imagen).
 
 ---
+## 2026-11-29 — Sesion 5e-3 (noche): setMyStat + resetMyStat fase A PORTADOS
+
+### MYSTAT: setMyStat @0x5fda8 (commit 0fc0e7a, hallazgos §20.11)
+- `port/src/mystat.{h,c}` + CLI `mystat` + golden `tests/mystat_test.py`:
+  **120 checks, 0 fallas** (kinds 0-11 x param2 {0,1} + 16 casos dirigidos;
+  compara buffer completo 0x1e0 + 10 party globals + contador del hook).
+- **Bug critico de lectura**: `.got`/`.data`/`.bss` tienen
+  `file_off = vaddr - 0x1000` (sh_addr 0x791ec vs sh_offset 0x781ec).
+  Leer la vaddr como file offset da 0xffffffff; con el mapeo correcto
+  todos los slots resolvieron.
+- Slots resueltos: CHAR_DATA @0x10049c (stride 0x1a), MAP_DATA @0xbe2d6
+  (278 x 0x24: +0 maptype, +8 nivel, +0x16/+0x18 elemento), hardcoreMode
+  @0x1164fc, currentFieldMap @0x110efe, nextFieldMap @0x110efc,
+  tmpElement @0x10fdcd, 10 globals u16 de party exp @0x11c570..
+  MAP_DATA/WEAPON_DETAIL_ABILITY/ITEM_EQUIP_DETAIL añadidas al dumper
+  (**58 tablas**, golden gamedata 58/0).
+- exp con rama cubica para nivel >= 30 (setMyStat SI la tiene:
+  t=lvl^2*(lvl+1)/3, den=lvl*5-0x3a, constantes 4000, x4/x10).
+
+### RESETSTAT: resetMyStat @0x5d174 fase A (commit d8e2049, hallazgos §20.11)
+- `port/src/resetstat.{h,c}` + CLI `resetstat` + golden
+  `tests/resetstat_test.py`: **82 checks, 0 fallas**. Portado 0x5d174-
+  0x5d91c; tail (equipo/inventario) y FUN_0006d95e como hooks.
+- Jumptable UHI nuevo decodificado (`__gnu_thumb1_case_uhi @0x6e9a4`):
+  tabla de clases @0x5d424 = halfwords {36,94,149,196,291,392,466,291,
+  36,36,582} -> cases 0/8/9, 1, 2, 3, 4/7, 5, 6, 10; tabla de elemento
+  @0x5d368 = bytes {2,0x12,0x24,0x36}; tabla de exp @0x5d32c.
+- **Hallazgo**: el switch de maptype usa el mapa SIGUIENTE; el nivel base
+  y el check maptype==6 usan el mapa ACTUAL. Cap 199 solo en la rama
+  comun (maptype 1/2/5) y maptype 4; maptype 0/3/6 sin cap. La exp usa
+  (s16) leido de memoria; las formulas de clase y el elemento usan el
+  registro r4 (version u16 sin sign-extend).
+- Formulas de clase 0-10 completas (hp/def/mp/atk por clase con div(...,
+  10), constantes 1500 y 7500, cuarteto de elementos /100).
+- CLASS_BASE_STAT_DATA @0x100460: consumidor localizado en el TAIL de
+  resetMyStat (literal 0xfffffbe8 @0x5dbdc -> slot 0x79a9c).
+- Regresion: **14/14 goldens verdes** (boss 217352, bossanim 25640,
+  camera 7/7, dialog 1256/1257, frame 5, gamedata 58, golden, item 8680,
+  mystat 120, objdraw 5808, resetstat 82, scaled 9, unitpool 1729,
+  unitstat 8642).
+
+---
 ## 2026-11-29 — Sesion 5e-2 (noche): gamedata (55 tablas) + item + unitpool PORTADOS
 
 ### GAMEDATA: 55 tablas exportadas (hallazgos §20.9)

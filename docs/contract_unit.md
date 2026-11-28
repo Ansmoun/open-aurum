@@ -245,11 +245,49 @@ independiente). Detalle completo con evidencia asm en hallazgos §20.10.
   `spawnMonsterCount **(0x10ff9a)`.
 
 ### 9.4 Hooks pendientes de port real (no-op en unitpool)
-- `setMyStat @0x5fda8` (244 lineas, init de stats desde CHAR_DATA).
 - `setUnitImageNumber @0x59290` (tablas de monstruo stride 0x1a).
 - `setNpcUnitType @0x59724`; `setOurUnitType @0x5975c`.
+- `setMyStat @0x5fda8` y `resetMyStat @0x5d174`: PORTADOS (ver 11 y 12).
 
-## 10. Pendientes
+## 11. setMyStat @0x5fda8 (PORTADO, Sesion 5e-2)
+
+- Port: `port/src/mystat.{h,c}`, CLI `mystat`, golden `tests/mystat_test.py`
+  120/0. Evidencia completa en hallazgos §20.11.
+- param_2 == 0 -> heroe/nueva partida: hp = 0x95, mp = 0x4f, party globals
+  (10 u16 @0x11c570...) a 0, u[0x83] = 8, u[0x90] = 1.
+- param_2 != 0 -> enemigo: elemento desde MAP_DATA (+0x16 normal / +0x18
+  hardcore; 5 -> tmpElement; mapa = nextFieldMap si dungeon_play[0] != 0,
+  si no currentFieldMap), u[0x83] = (u8)u16@CHAR_DATA[rec+6], nivel =
+  (s8)MAP_DATA[map+8] normal / (s16)MAP_DATA[map+0xa]+0x46 hardcore, exp
+  por kind con rama cubica para nivel >= 30 (den = lvl*5-0x3a).
+- initUnitAllBuffInfo @0x569a0: 11 structs @0xdc + 6 @0x160 + 4 @0x1a8
+  (stride 0xc: [0]=0, i32@4=-1, i32@8=0).
+
+## 12. resetMyStat @0x5d174 (FASE A PORTADA, Sesion 5e-2)
+
+- Port: `port/src/resetstat.{h,c}`, CLI `resetstat`, golden
+  `tests/resetstat_test.py` 82/0. Evidencia completa en hallazgos §20.11.
+- Preámbulo: r2 = (s16)u16@[0xa6]; si != 1, r2 = FUN_0006d95e(u)
+  (HOOK, extraout_r2). [0x34..0x40] = r2, [0x44..0x60] = 0,
+  u16 0x70/0x78/0x7a/0x7c = (u16)r2, 0x64/0x66/0x68/0x6a/0x7e/0x80 = 0.
+- Nivel: base del mapa ACTUAL ((s8)map[8], hardcore (u16)map[8]+0x46);
+  switch por maptype del mapa SIGUIENTE (1 = cambio de clase via
+  BLADE_DUNGEON_DATA, 2/4/5 = party_lvl + nxt[8] (+ wave5 en 5), 4
+  salta si (s8)u[0x12] == 0xa); maptype 6 del mapa ACTUAL fuerza nivel =
+  waveLevel (0x10fdbe) y u[0x83] = 2. Cap 199 solo en la rama comun
+  (maptype 1/2/5) y maptype 4.
+- exp: sin rama cubica (a diferencia de setMyStat); kind 3/4/5/7 ->
+  20*(lvl-1), 6 -> 50*(lvl-1), 8 -> 4*(lvl-1), 9/10 -> 0, resto ->
+  5*(lvl-1); nivel 1 -> 2 (9/10 -> 0).
+- Formulas de clase (kinds 0-10, jumptable uhi @0x5d424): completas en
+  hallazgos §20.11. Cuarteto de elementos [0x48]/[0x44]/[0x4c]/[0x50] =
+  def*sVar37/sVar6/sVar5/sVar25/100.
+- Hooks pendientes: FUN_0006d95e @0x5d95e y tail LAB_0006d91e @0x5d91e
+  (equipo/inventario: CHAR_DATA u16@rec+2 check, hp*4/5 via div(v,-5),
+  getItemWeaponStyle, struct heroe 0x11e872 weapon@0x9f/shield@0xd4,
+  ITEM_DATA, CLASS_BASE_STAT_DATA).
+
+## 13. Pendientes
 
 - El run `16 17 18 19 1a 1b 00 00 | 01 02 03 04 00 00 | 05..0a | 0b..10 | 11..14`
   en vaddr 0x7d930 sin clasificar (región de tablas de monstruo / KEY_STR).

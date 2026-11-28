@@ -12,6 +12,7 @@
 #include "bossanim.h"
 #include "unitstat.h"
 #include "item.h"
+#include "unitpool.h"
 #include "gamedata.h"
 #include "boss.h"
 #include "objdraw.h"
@@ -125,6 +126,19 @@ static void unitstat_spawn(void *unit, int ev, int n)
     (void)unit;
     printf("SPAWN %d %d\n", ev, n);
 }
+static UnitStatHooks unitstat_hooks = {
+    unitstat_rng, unitstat_is_hero, unitstat_spawn
+};
+
+static void hook_noop_u_i(unsigned char *u, int v)
+{
+    (void)u; (void)v;
+}
+static void hook_noop_u(unsigned char *u)
+{
+    (void)u;
+}
+static unsigned char unitpool_pause_byte;
 
 static void bossai_event(BossUnit *b, int ev)
 {
@@ -292,6 +306,112 @@ int main(int argc, char **argv)
             printf("ID %d TYP %d EQUIP %d PRICE %d\n", id, type,
                    item_check_equip(type), item_sell_price(&it));
         }
+        return 0;
+    }
+    if (!strcmp(argv[2], "unitpool")) {
+        /* unitpool <W> <H> <seed> <evTileX> <evTileY> <monsterId> <count>
+         *          <maxEnemySpawn> <nPre>
+         * spawnMonster @0x4926c end-to-end: pool 0x28 unidades (stride
+         * 0x1e0), board con capas flag/ocupante, espiral de dropUnit.
+         * Setup determinista con LCG (idéntico en tests/unitpool_test.py). */
+        if (argc < 12) {
+            fprintf(stderr, "unitpool necesita 9 argumentos\n");
+            return 2;
+        }
+        static unsigned char board[0x6000];
+        static unsigned char units_guard[0x80 * 0x1e0];
+        static unsigned char units[0x28 * 0x1e0];
+        static unsigned char unit_counts[4];
+        static unsigned char unit_index[0x1e0];
+        static unsigned char max_enemy_spawn;
+        static unsigned char *spawn_unit_out;
+        static unsigned short spawn_monster_count_out;
+        static unsigned char event_unit[0x1e0];
+        int W = atoi(argv[3]);
+        int H = atoi(argv[4]);
+        unsigned lcg = (unsigned)strtoul(argv[5], 0, 0);
+        int evx = atoi(argv[6]);
+        int evy = atoi(argv[7]);
+        int monster_id = (int)strtol(argv[8], 0, 0);
+        int count = atoi(argv[9]);
+        max_enemy_spawn = (unsigned char)atoi(argv[10]);
+        int n_pre = atoi(argv[11]);
+        memset(board, 0xff, sizeof board);
+        memset(units_guard, 0, sizeof units_guard);
+        memset(units, 0, sizeof units);
+        memset(unit_counts, 0, sizeof unit_counts);
+        memset(unit_index, 0, sizeof unit_index);
+        memset(event_unit, 0, sizeof event_unit);
+        board[0x5155] = (unsigned char)W;
+        board[0x5156] = (unsigned char)H;
+        for (int x = 0; x < W; x++)
+            for (int y = 0; y < H; y++)
+                board[x * 0x33 + y + 0xd] = 0;
+        for (int x = 0; x < W; x++) {
+            for (int y = 0; y < H; y++) {
+                lcg = lcg * 1103515245u + 12345u;
+                unsigned r = lcg >> 16;
+                int cell = 0x4728 + x * 0x33 + y;
+                if (r % 7 == 0) board[cell + 4] = 0x7f;
+                else if (r % 7 == 1) board[cell + 4] = 0x80 | ((r >> 8) % 0x1f);
+                else if (r % 7 == 2) board[x * 0x33 + y + 0xd] = 1;
+            }
+        }
+        for (int i = 0; i < 0x28; i++)
+            units[i * 0x1e0] = (unsigned char)i;
+        if (n_pre > 0x28) n_pre = 0x28;
+        for (int i = 0; i < n_pre; i++) {
+            unsigned char *u = units + i * 0x1e0;
+            lcg = lcg * 1103515245u + 12345u;
+            u[0xd8] = 1;
+            *(short *)(u + 0xa6) = 1;
+            u[0x12] = (unsigned char)((lcg >> 16) % 11);
+            u[0xd9] = (unsigned char)((i % 3) == 0);
+            lcg = lcg * 1103515245u + 12345u;
+            int tx = (int)((lcg >> 16) % (unsigned)W);
+            lcg = lcg * 1103515245u + 12345u;
+            int ty = (int)((lcg >> 16) % (unsigned)H);
+            *(short *)(u + 0x92) = (short)(tx * 0x12 + 9);
+            *(short *)(u + 0x94) = (short)(ty * 0x12 + 9);
+            unit_counts[1]++;
+            *(unsigned int *)(unit_index + 0xa0 + i * 4) =
+                (unsigned)((u - units) / 0x1e0);
+            int cell = 0x4728 + tx * 0x33 + ty;
+            if (board[cell + 4] == 0xff) board[cell + 4] = (unsigned char)i;
+        }
+        *(short *)(event_unit + 0x92) = (short)(evx * 0x12 + 9);
+        *(short *)(event_unit + 0x94) = (short)(evy * 0x12 + 9);
+        UnitPoolEnv env;
+        memset(&env, 0, sizeof env);
+        env.unit_counts = unit_counts;
+        env.unit_index = unit_index;
+        env.units = units;
+        env.max_enemy_spawn = &max_enemy_spawn;
+        env.field_map = board;
+        env.spawn_unit_out = &spawn_unit_out;
+        env.spawn_monster_count_out = &spawn_monster_count_out;
+        env.status_hooks = &unitstat_hooks;
+        env.pause_byte = &unitpool_pause_byte;
+        env.set_my_stat = hook_noop_u_i;
+        env.set_unit_image_number = hook_noop_u;
+        env.set_npc_unit_type = hook_noop_u_i;
+        env.set_our_unit_type = hook_noop_u_i;
+        unitpool_spawn_monster(&env, event_unit, monster_id, count);
+        printf("SPAWNUNIT %d COUNT %d COUNTS %d %d %d\n",
+               spawn_unit_out ? (int)(spawn_unit_out - units) / 0x1e0 : -1,
+               spawn_monster_count_out, unit_counts[0], unit_counts[1],
+               unit_counts[2]);
+        for (int i = 0; i < 0x28; i++) {
+            unsigned char *u = units + i * 0x1e0;
+            printf("UNIT %d used %d a6 %d k12 %d c9 %d cc %d x92 %d y94 %d "
+                   "d9 %d\n", i, u[0xd8], *(short *)(u + 0xa6),
+                   (signed char)u[0x12], u[0xc9], *(int *)(u + 0xcc),
+                   *(short *)(u + 0x92), *(short *)(u + 0x94), u[0xd9]);
+        }
+        for (int x = 0; x < W; x++)
+            for (int y = 0; y < H; y++)
+                printf("OCC %d %d %d\n", x, y,
+                       board[x * 0x33 + y + 0x4728 + 4]);
         return 0;
     }
     if (!strcmp(argv[2], "objanim")) {

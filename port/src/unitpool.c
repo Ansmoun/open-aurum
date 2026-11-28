@@ -1,0 +1,264 @@
+#include "unitpool.h"
+#include "gamedata.h"
+
+/* cPtO @0x60d10: (short)(x / 0x12) via __divsi3. */
+short unitpool_c_pto(int px)
+{
+    return (short)(px / 0x12);
+}
+
+/* cOtP @0x60d04: (short)(tile * 0x12 + 9). */
+short unitpool_c_otp(int tile)
+{
+    return (short)(tile * 0x12 + 9);
+}
+
+/* getUnitFromPool @0x46dc0: busca 0x28 unidades por byte 0xd8 == 0. */
+unsigned char *unitpool_get_unit_from_pool(const UnitPoolEnv *env)
+{
+    for (int i = 0; i < 0x28; i++) {
+        unsigned char *u = env->units + i * 0x1e0;
+        if (u[0xd8] == 0) {
+            u[0xd8] = 1;
+            return u;
+        }
+    }
+    return 0;
+}
+
+/* setEnemyUnitType @0x596f4. kind = (char)*(u16*)&CHAR_DATA[id*0x1a]
+ * (registro de monstruos stride 0x1a). setUnitImageNumber @0x59290
+ * queda como hook (pendiente de port). */
+void unitpool_set_enemy_unit_type(const UnitPoolEnv *env, unsigned char *u,
+                                  int monster_id)
+{
+    u[0x96] = 0;
+    u[0x97] = 0;
+    *(short *)(u + 2) = (short)monster_id;
+    u[0x12] = (unsigned char)(CHAR_DATA[monster_id * 0x1a] |
+                              (CHAR_DATA[monster_id * 0x1a + 1] << 8));
+    u[0xc9] = 0;
+    u[0xd4] = 0xff;
+    env->set_unit_image_number(u);
+}
+
+/* getEnemyType @0x5b44c: tabla de 11 bytes @0x778e7
+ * {0,0,0,1,1,1,2,4,0,3,3}; kind > 0xa -> -1. */
+int unitpool_get_enemy_type(unsigned char *u)
+{
+    static const signed char tab[11] = {0, 0, 0, 1, 1, 1, 2, 4, 0, 3, 3};
+    if (u[0x12] > 0xa)
+        return -1;
+    return tab[u[0x12]];
+}
+
+/* addNewUnit @0x46df8. */
+unsigned char *unitpool_add_new_unit(const UnitPoolEnv *env, int monster_id,
+                                     int type)
+{
+    unsigned char *u = unitpool_get_unit_from_pool(env);
+    if (!u)
+        return 0;
+    *(short *)(u + 0xa6) = (short)type;
+    unsigned char *counts = env->unit_counts;
+    unsigned char *list = env->unit_index;
+    unsigned int n = counts[type];
+    /* el original guarda el ptr de 32 bits de la unidad; en host de 64
+     * bits el slot guarda el indice (u[0]) para respetar el stride de 4. */
+    *(unsigned int *)((type * 0x28 + n) * 4 + list) =
+        (unsigned)((u - env->units) / 0x1e0);
+    counts[type] = (unsigned char)(n + 1);
+    if (type == 1) {
+        unitpool_set_enemy_unit_type(env, u, monster_id);
+        env->set_my_stat(u, 1);
+        int et = unitpool_get_enemy_type(u);
+        if (et == 4 || et == 1) {
+            u[0xc9] = 9;
+            *(int *)(u + 0xcc) = 5;
+            if (et == 4) {
+                *env->spawn_unit_out = u;
+                *env->spawn_monster_count_out = 0x1e;
+            }
+        }
+        u[0xd9] = 0;
+    } else if (type == 2) {
+        env->set_npc_unit_type(u, monster_id);
+    } else if (type == 0) {
+        env->set_our_unit_type(u, monster_id);
+        env->set_my_stat(u, 0);
+    }
+    return u;
+}
+
+/* checkPositionMoveO @0x23728. */
+int unitpool_check_position_move_o(const UnitPoolEnv *env, int x, int y,
+                                   int unit_idx, unsigned char strict)
+{
+    unsigned char *board = env->field_map;
+    unsigned char *units = env->units;
+    if (y < 0 || x < 0)
+        return 0;
+    int w = (signed char)board[0x5155];
+    if (x >= w)
+        return 0;
+    int h = (signed char)board[0x5156];
+    if (y >= h)
+        return 0;
+    int occ = (signed char)board[x * 0x33 + y + 0x4728 + 4];
+    /* asm 0x23770: mvns/lsls/bpl -> entra si el bit7 del byte ocupante esta
+     * LIMPIO (ocupante = unidad plana 0..0x7e). */
+    if (occ != 0x7f && !(occ & 0x80)) {
+        if ((short)*(short *)(units + unit_idx * 0x1e0 + 0xa6) == 1) {
+            if (y < 1 || x < 1)
+                return 0;
+            if (x >= w - 1)
+                return 0;
+            if (y >= h - 1)
+                return 0;
+        }
+    }
+    int kind = (signed char)units[unit_idx * 0x1e0 + 0x12];
+    if (kind != 6) {
+        int flag = (signed char)board[x * 0x33 + y + 0xd];
+        if (flag != 0)
+            return 0;
+    }
+    if (occ == -1)
+        return 1;
+    if (occ == unit_idx)
+        return 1;
+    if (occ == 0x7f)
+        return 0;
+    /* occ en [-128,-2] (objeto solido idx|0x80): el original lee
+     * units[negativo] fuera del pool (basura); en el port esa zona es
+     * guardia a cero -> tipo 0 != 2 -> cae al resultado de strict.
+     * Pendiente: localizar el writer de ocupantes con bit7. */
+    if ((short)*(short *)(units + occ * 0x1e0 + 0xa6) == 2)
+        return 0;
+    return strict != 0;
+}
+
+/* setUnitObjPosition @0x58d94. */
+void unitpool_set_unit_obj_position(unsigned char *unit, int x, int y)
+{
+    *(short *)(unit + 0x92) = unitpool_c_otp(x);
+    *(short *)(unit + 0x94) = unitpool_c_otp(y);
+}
+
+/* setUnitMapObjPosition @0x235d0. */
+int unitpool_set_unit_map_obj_position(const UnitPoolEnv *env, int x, int y,
+                                       unsigned char idx, unsigned char force)
+{
+    unsigned char *board = env->field_map;
+    if (x < (signed char)board[0x5155] && y < (signed char)board[0x5156] &&
+        (force != 0 ||
+         (signed char)board[x * 0x33 + y + 0x4728 + 4] == -1)) {
+        board[x * 0x33 + y + 0x4728 + 4] = idx;
+        return 1;
+    }
+    return 0;
+}
+
+/* dropUnit @0x238cc: coloca la unidad en (x,y) o en la primera celda libre
+ * de la espiral (borde superior izq->der, borde izquierdo arr->abajo,
+ * borde inferior izq->der, borde derecho arr->abajo), radios 1..4. */
+int unitpool_drop_unit(const UnitPoolEnv *env, unsigned int x, unsigned int y,
+                       int unit_idx, unsigned char set_status)
+{
+    unsigned char *unit = env->units + (unsigned)unit_idx * 0x1e0;
+    if (set_status)
+        unit_set_status((UnitStat *)unit, 0, env->status_hooks,
+                        env->pause_byte);
+    if (unitpool_check_position_move_o(env, (int)(x & 0xffff),
+                                       (int)(y & 0xffff), unit_idx, 0)) {
+        unitpool_set_unit_obj_position(unit, (int)(short)(x & 0xffff),
+                                       (int)(short)(y & 0xffff));
+        unitpool_set_unit_map_obj_position(env, (int)(short)(x & 0xffff),
+                                           (int)(short)(y & 0xffff),
+                                           (unsigned char)unit_idx, 0);
+        return 1;
+    }
+    unsigned int x16 = x & 0xffff;
+    unsigned int y16 = y & 0xffff;
+    for (unsigned int r = 1; r != 5; r++) {
+        unsigned int left = (x16 - r) & 0xffff;
+        unsigned int top = (y16 - r) & 0xffff;
+        int right = (int)(short)((r + x16) & 0xffff);
+        int bottom = (int)(short)((r + y16) & 0xffff);
+        int k;
+        unsigned int cx, cy;
+        for (k = 0, cx = left; (int)(short)cx <= right;
+             k++, cx = (cx + 1) & 0xffff) {
+            int cand_x = k + (int)(short)left;
+            if (unitpool_check_position_move_o(env, cand_x, (int)(short)top,
+                                               unit_idx, 0)) {
+                unitpool_set_unit_obj_position(unit, (int)(short)cx,
+                                               (int)(short)top);
+                unitpool_set_unit_map_obj_position(env, (int)(short)cx,
+                                                   (int)(short)top,
+                                                   (unsigned char)unit_idx, 0);
+                return 1;
+            }
+        }
+        for (k = 0, cy = top; (int)(short)cy <= bottom;
+             k++, cy = (cy + 1) & 0xffff) {
+            int cand_y = k + (int)(short)top;
+            if (unitpool_check_position_move_o(env, (int)(short)left, cand_y,
+                                               unit_idx, 0)) {
+                unitpool_set_unit_obj_position(unit, (int)(short)left,
+                                               (int)(short)cy);
+                unitpool_set_unit_map_obj_position(env, (int)(short)left,
+                                                   (int)(short)cy,
+                                                   (unsigned char)unit_idx, 0);
+                return 1;
+            }
+        }
+        for (k = 0, cx = left; (int)(short)cx <= right;
+             k++, cx = (cx + 1) & 0xffff) {
+            int cand_x = k + (int)(short)left;
+            if (unitpool_check_position_move_o(env, cand_x, bottom, unit_idx,
+                                               0)) {
+                unitpool_set_unit_obj_position(unit, (int)(short)cx, bottom);
+                unitpool_set_unit_map_obj_position(env, (int)(short)cx, bottom,
+                                                   (unsigned char)unit_idx, 0);
+                return 1;
+            }
+        }
+        for (k = 0, cy = top; (int)(short)cy <= bottom;
+             k++, cy = (cy + 1) & 0xffff) {
+            int cand_y = k + (int)(short)top;
+            if (unitpool_check_position_move_o(env, right, cand_y, unit_idx,
+                                               0)) {
+                unitpool_set_unit_obj_position(unit, right, (int)(short)cy);
+                unitpool_set_unit_map_obj_position(env, right, (int)(short)cy,
+                                                   (unsigned char)unit_idx, 0);
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+/* spawnMonster @0x4926c. El cap se compara contra el conteo de monstruos
+ * INICIAL (el original no lo re-cuenta tras cada spawn). */
+void unitpool_spawn_monster(const UnitPoolEnv *env, unsigned char *event_unit,
+                            int monster_id, int count)
+{
+    int monster_count = 0;
+    int n = (signed char)env->unit_counts[1];
+    const unsigned int *elist = (const unsigned int *)(env->unit_index + 0xa0);
+    for (int i = 0; i < n; i++)
+        if ((env->units + elist[i] * 0x1e0)[0xd9] != 0)
+            monster_count++;
+    for (int spawned = 0; spawned < count; spawned++) {
+        if ((int)(signed char)(*env->max_enemy_spawn) <= monster_count)
+            return;
+        unsigned char *u = unitpool_add_new_unit(env, monster_id, 1);
+        int tx = unitpool_c_pto((int)*(short *)(event_unit + 0x92));
+        int ty = unitpool_c_pto((int)*(short *)(event_unit + 0x94));
+        unitpool_drop_unit(env, (unsigned)tx, (unsigned)ty, (int)u[0], 1);
+        unit_set_status((UnitStat *)u, 10, env->status_hooks,
+                        env->pause_byte);
+        u[0xd9] = 1;
+    }
+}

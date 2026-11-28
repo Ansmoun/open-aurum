@@ -4,6 +4,34 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 (dirección del binario, script, o imagen).
 
 ---
+## Sesion 6: sistema de eventos PORTADO (loadEvent/putEvent/runEvent/checkEvent/runResult)
+
+### event.c: disparador de eventos (contract_events.md)
+- `port/src/event.{h,c}` + modo CLI `events`/`eventsim` en main.c + golden
+  `tests/event_test.py` (referencia Python independiente): **OK getStatusValue
+  (0..0x40) + 556/556 volcados identicos** (278 mapas x {dump records,
+  eventsim de gate}) a la primera ejecucion; 2374 records / 278 mapas,
+  consumo exacto a EOF.
+- Portado: loadEvent @0x34584 (parseo, raw 0x100 B/record), putEvent @0x345dc
+  (ring 40x6 shorts, wrap 0x27), checkHaveEvent @0x34640, runEvent @0x376e0,
+  runEventOneLine @0x375b8, checkEvent @0x34890 (tipos 3/4/6/8/0x11/0x12/
+  0x16/0x19/0x1a/0x1b/0x22, ops uniformes de la jumptable @0x34c4a),
+  getStatusValue @0x3471c, runResult @0x362ec (jumptable de 31 entradas:
+  handlers 0 quest, 1 flag, 3 item, 5 oro, 7 dialogo/UI, 8 grupo,
+  11 teleport, 15 var, 19/22/25 alertas; 26/27/30 como log; resto no-op),
+  searchDialogCheck @0x34d40 (tal cual: quirk del scan desde ncond*10+15),
+  eventGateCheck @0x34658 (warp capa3=200 / celdas gate 0x7f, con guarda
+  max_idx que el motor no tiene) y checkNpcBox @0x3447c.
+- El estado del juego (oro/flags/items) vive fuera via EventHooks (estilo
+  boss.h); sin hook = binario con globals a cero.
+- Wiring en rayapp.c: capa3 del board (+0x32DA) + gate check al cargar el
+  mapa; paso a tile nuevo -> putEvent(2,0)+runEvent; E -> checkAndDo
+  @0x5ea18 (NPC status==2 -> putEvent(2,1); capa3 != 0xFFFF ->
+  putEvent(2,2)+runEvent); fin de dialogo -> dialogKeyPressed @0x5abac
+  (putEvent(2,6,9,escena)+runEvent); handlers de accion via hooks
+  (dialogo ES por SDIADATA, teleport con occupy+cOtP, alerts a g_item_msg).
+
+---
 ## 2026-11-29 — Sesion 5e-3 (noche): setMyStat + resetMyStat fase A PORTADOS
 
 ### MYSTAT: setMyStat @0x5fda8 (commit 0fc0e7a, hallazgos §20.11)

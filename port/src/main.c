@@ -15,6 +15,7 @@
 #include "mystat.h"
 #include "resetstat.h"
 #include "unitpool.h"
+#include "event.h"
 #include "gamedata.h"
 #include "boss.h"
 #include "objdraw.h"
@@ -168,17 +169,65 @@ static void bossai_event(BossUnit *b, int ev)
     printf("EV boss %d evento 0x%x\n", b->id, ev);
 }
 
+/* Hooks de log para el modo eventsim (runResult con estado a cero). */
+static void ev_sim_dialog(EventEnv *e, int scene)
+{
+    (void)e; printf("DIALOG %d\n", scene);
+}
+static void ev_sim_ui(EventEnv *e, int c, int f)
+{
+    (void)e; printf("UI %d %d\n", c, f);
+}
+static void ev_sim_group(EventEnv *e, int add, int c)
+{
+    (void)e; printf("GROUP %d %d\n", add, c);
+}
+static void ev_sim_teleport(EventEnv *e, int x, int y)
+{
+    (void)e; printf("TELEPORT %d %d\n", x, y);
+}
+static void ev_sim_quest(EventEnv *e, int c, int st)
+{
+    (void)e; printf("QUEST %d %d\n", c, st);
+}
+static void ev_sim_flag(EventEnv *e, int idx, int op, int val)
+{
+    (void)e; printf("FLAG %d %d %d\n", idx, op, val);
+}
+static void ev_sim_item(EventEnv *e, int d, int item, int amount)
+{
+    (void)e; printf("ITEM %d %d %d\n", d, item, amount);
+}
+static void ev_sim_reward(EventEnv *e, int d, int c, int amount)
+{
+    (void)e; printf("REWARD %d %d %d\n", d, c, amount);
+}
+static void ev_sim_alert(EventEnv *e, int a, int b)
+{
+    (void)e; printf("ALERT %d %d\n", a, b);
+}
+static void ev_sim_var(EventEnv *e, int idx, int val)
+{
+    (void)e; printf("VAR %d %d\n", idx, val);
+}
+static void ev_sim_log(EventEnv *e, int id, const EventOp *op)
+{
+    (void)e; printf("LOG %d %d %d\n", id, op->c, op->f);
+}
+
 int main(int argc, char **argv)
 {
-    if (argc < 4) {
+    if (argc < 4 && (argc < 3 || strcmp(argv[2], "events") != 0)) {
         fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx] [traje_body] [ocultar_slots]\n"
                         "      %s <assets_root> scaled <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx] [modo 1|2|9] [escala] (drawScalingUnit @0x554b8)\n"
                         "      %s <assets_root> dialog <lang 0=EN|1=ES|2=JP|3=KO> <escena> [out.txt] (loadDialogBuffer @0x5a77c)\n"
                         "      %s <assets_root> map <mapId> <out.ppm> (suelo compuesto, createFullMap @0x49aa4)\n"
                         "      %s <assets_root> mapfull <mapId> <out.ppm> (suelo + objetos capa3, drawMap @0x33b3c)\n"
                         "      %s <assets_root> camera <mapW> <mapH> <frames> <tx> <ty> [shake] [dir] (setCamera @0x33fe4 / updateCamera @0x34098 / setDrawLimit @0x33e78)\n"
-                        "      %s <assets_root> frame <mapId> <out.ppm> <camTileX> <camTileY> [units char@tx:ty,...] (drawMap @0x33b3c end-to-end)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> frame <mapId> <out.ppm> <camTileX> <camTileY> [units char@tx:ty,...] (drawMap @0x33b3c end-to-end)\n"
+                        "      %s <assets_root> events [mapId] (tabla getStatusValue / volcado loadEvent @0x34584)\n"
+                        "      %s <assets_root> eventsim <mapId> (putEvent+runEvent con hooks de log)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -778,6 +827,95 @@ int main(int argc, char **argv)
         map_free(m);
         canvas_free(floor);
         return rc == 0 ? 0 : 1;
+    }
+    if (!strcmp(argv[2], "events")) {
+        /* events <mapId> — volcado de loadEvent @0x34584 (parseo del bloque
+         * de eventos del mapData). Sin <mapId>: tabla getStatusValue. */
+        if (argc < 4) {
+            for (int i = 0; i <= 0x40; i++)
+                printf("SV %d %d\n", i, event_get_status_value(i));
+            return 0;
+        }
+        char path[256];
+        int map_id = atoi(argv[3]);
+        snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
+        GameMap *m = map_load_file(path);
+        if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
+        EventSet set;
+        int n = event_set_parse(&set, m->events, m->events_len);
+        if (n < 0) { fprintf(stderr, "parse de eventos fallido (%d B crudos)\n", m->events_len); map_free(m); return 1; }
+        printf("EV %d %d\n", map_id, n);
+        for (int i = 0; i < set.count; i++) {
+            const EventRecord *r = &set.rec[i];
+            printf("R %d trig %d %d %d %d %d %d ncond %d limit %d\n",
+                   i, r->trig[0], r->trig[1], r->trig[2], r->trig[3], r->trig[4],
+                   r->trig[5], r->ncond, r->limit);
+            for (int j = 0; j < r->ncond; j++) {
+                const EventOp *o = &r->cond[j];
+                printf("C %d %d %d %d %u %d %d %d %d %d %d\n", i, j,
+                       o->type, o->b, (unsigned)o->c, o->op, o->d, o->e,
+                       o->a, o->f, o->g);
+            }
+            for (int j = 0; j < r->limit; j++) {
+                const EventOp *o = &r->instr[j];
+                printf("I %d %d %d %d %u %d %d %d %d %d %d\n", i, j,
+                       o->type, o->b, (unsigned)o->c, o->op, o->d, o->e,
+                       o->a, o->f, o->g);
+            }
+        }
+        event_set_free(&set);
+        map_free(m);
+        return 0;
+    }
+    if (!strcmp(argv[2], "eventsim")) {
+        /* eventsim <mapId> — putEvent de los trig de cada record + runEvent
+         * con hooks de log (estado a cero): ejercita ring, matching,
+         * checkEvent y el dispatcher runResult. */
+        if (argc < 4) { fprintf(stderr, "eventsim necesita <mapId>\n"); return 2; }
+        char path[256];
+        int map_id = atoi(argv[3]);
+        snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
+        GameMap *m = map_load_file(path);
+        if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
+        static EventEnv env;
+        event_env_init(&env);
+        env.hooks.on_dialog = ev_sim_dialog;
+        env.hooks.on_ui = ev_sim_ui;
+        env.hooks.on_group = ev_sim_group;
+        env.hooks.on_teleport = ev_sim_teleport;
+        env.hooks.on_quest = ev_sim_quest;
+        env.hooks.on_flag = ev_sim_flag;
+        env.hooks.on_item = ev_sim_item;
+        env.hooks.on_reward = ev_sim_reward;
+        env.hooks.on_alert = ev_sim_alert;
+        env.hooks.on_var_set = ev_sim_var;
+        env.hooks.log = ev_sim_log;
+        int n = event_set_parse(&env.set, m->events, m->events_len);
+        if (n < 0) { fprintf(stderr, "parse de eventos fallido\n"); map_free(m); return 1; }
+        printf("SIM %d %d\n", map_id, n);
+        {
+            /* eventGateCheck @0x34658 sobre un struct de mapa crudo sintetico. */
+            static uint8_t raw[0x20000];
+            memset(raw, 0, sizeof raw);
+            event_gate_check(&env, raw, 0x8000);
+            for (int i = 0; i < 0x8000; i++) {
+                uint16_t v = (uint16_t)(raw[2 + i * 2] | (raw[3 + i * 2] << 8));
+                if (v != 0) printf("GATEW %d %d\n", i, v);
+            }
+            for (int i = 0; i < 0x8000; i++)
+                if (raw[0x4728 + 4 + i] == 0x7f) printf("GATEG %d\n", i);
+        }
+        for (int i = 0; i < env.set.count; i++) {
+            const EventRecord *r = &env.set.rec[i];
+            event_put(&env, r->trig[0],
+                      (r->trig[1] & 0xffff) | ((r->trig[2] & 0xffff) << 8),
+                      r->trig[3],
+                      (r->trig[4] & 0xffff) | ((r->trig[5] & 0xffff) << 8));
+            printf("PUT %d -> %d matches\n", i, event_run_one_line(&env, env.tail));
+        }
+        event_set_free(&env.set);
+        map_free(m);
+        return 0;
     }
     int state = state_of(argv[2]);
     const char *out = argv[3];

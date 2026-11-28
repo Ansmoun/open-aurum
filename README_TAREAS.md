@@ -56,6 +56,13 @@ direcciones), después el C limpio. Orden propuesto:
       independiente, 1256/1257 ok; EDIADATA93 = anomalía también presente en
       el binario). Formato real u16 LE documentado en `docs/Aurum.md` §7.2
       (corregido a favor del binario).
+- [x] **events** — PORTADO (Sesion 6): `port/src/event.{h,c}` + modos CLI
+      `events`/`eventsim` + `tests/event_test.py` (556/556 volcados
+      identicos contra referencia Python independiente, 2374 records /
+      278 mapas). loadEvent/putEvent/runEvent/checkEvent/runResult +
+      searchDialogCheck/eventGateCheck/checkNpcBox; handlers de accion
+      via EventHooks. Contrato: docs/contract_events.md. Queda: handlers
+      26/27/30 (solo log) y quirk 0x9a..0x9f del handler 1 sin portar.
 - [x] **boss** — PORTADO Y VERIFICADO (Sesion 5e noche): datos por fase
       (19 B/fase, umbrales 70%/30%) + maquina de patrones en
       `port/src/bossanim.{h,c}` (golden 25640/0) y AI `updateBossUnit

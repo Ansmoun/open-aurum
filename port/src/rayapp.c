@@ -44,6 +44,7 @@
 #include "mystat.h"
 #include "resetstat.h"
 #include "item.h"
+#include "event.h"
 #include "gamedata.h"
 #include "tables.h"
 #include "atlas.h"
@@ -119,6 +120,13 @@ static unsigned char g_max_enemy_spawn = 8;
 static unsigned short g_spawn_monster_count;
 static unsigned char *g_spawn_unit_out;
 static unsigned char *g_board;
+
+/* ---- eventos (event.c: loadEvent/putEvent/runEvent/checkEvent/runResult) ---- */
+static EventEnv g_eenv;
+static unsigned short g_event_globals[1024];  /* globals s16 (tipo 3 / handler 1) */
+static unsigned char g_flagbytes[1024];       /* flagbytes (0x16/0x19, handlers 19/22) */
+static int g_dialog_scene = 3;                /* escena abierta (dialogKeyPressed) */
+static char g_item_msg[128] = "I: muestra items";
 
 /* ------------------------------------------------------------------ */
 /* Boss                                                                */
@@ -341,6 +349,14 @@ static void step_hero(Hero *h, int mdx, int mdy, const GameMap *m)
     if (swapped >= 0)
         unitpool_drop_unit(&g_pool, (unsigned)(otx + DIRVEC[backdir][0]),
                            (unsigned)(oty + DIRVEC[backdir][1]), swapped, 0);
+
+    /* disparador de eventos al entrar en tile nuevo (putEvent 2,0 + runEvent) */
+    int etx = board_cpto(*(const short *)(u + 0x92));
+    int ety = board_cpto(*(const short *)(u + 0x94));
+    if (etx != otx || ety != oty) {
+        event_put(&g_eenv, 2, 0, etx, ety);
+        event_run(&g_eenv);
+    }
 }
 
 static void follow_leader(Hero *h, const GameMap *m)
@@ -677,6 +693,146 @@ static void wrap_dialog_text(const unsigned char *text, int len)
 }
 
 /* ------------------------------------------------------------------ */
+/* eventos: hooks del front-end (EventHooks de event.h)                 */
+
+static int eh_get_global(struct EventEnv *ev, int idx)
+{
+    (void)ev;
+    if (idx < 0 || idx >= 1024) return 0;
+    return (int16_t)g_event_globals[idx];
+}
+
+static int eh_get_status2(struct EventEnv *ev, int idx) { (void)ev; (void)idx; return 0; }
+static int eh_item_count(struct EventEnv *ev, int item) { (void)ev; (void)item; return 0; }
+static int eh_get_counter0(struct EventEnv *ev) { (void)ev; return 0; }
+static int eh_recipe_all(struct EventEnv *ev) { (void)ev; return 0; }
+static int eh_card_all(struct EventEnv *ev) { (void)ev; return 0; }
+static int eh_get_playtime(struct EventEnv *ev) { (void)ev; return 0; }
+static int eh_get_intvar(struct EventEnv *ev, int idx) { (void)ev; (void)idx; return 0; }
+static int eh_get_byte_global(struct EventEnv *ev) { (void)ev; return 0; }
+
+static int eh_get_hero_stat90(struct EventEnv *ev)
+{
+    (void)ev;
+    return *(const short *)(g_units + (size_t)g_hero[0].pool_idx * 0x1e0 + 0x90);
+}
+
+static int eh_get_flagbyte(struct EventEnv *ev, int table, int idx)
+{
+    (void)ev;
+    if (table != 0 || idx < 0 || idx >= 1024) return 0;
+    return g_flagbytes[idx];
+}
+
+static void eh_equip_count(struct EventEnv *ev, int which, int *have, int *used)
+{
+    (void)ev; (void)which;
+    *have = 0; *used = 0;
+}
+
+/* handler 7 C==0: abre la escena de dialogo F (lang 1 -> SDIADATA). */
+static void eh_on_dialog(struct EventEnv *ev, int scene)
+{
+    (void)ev;
+    char path[512];
+    dialog_scene_path(path, sizeof path, g_assets_root, 1, scene);
+    Dialog *d = dialog_load(path);
+    if (!d) return;
+    if (g_dialog) dialog_free(g_dialog);
+    g_dialog = d;
+    g_dialog_scene = scene;
+    g_dlg_open = 1;
+    g_dlg_entry = 0;
+    while (g_dlg_entry < g_dialog->count &&
+           dlg_entry_is_marker(&g_dialog->entries[g_dlg_entry]))
+        g_dlg_entry++;
+    if (g_dlg_entry >= g_dialog->count) {
+        g_dlg_open = 0;
+        return;
+    }
+    const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
+    wrap_dialog_text(e->text, e->len);
+}
+
+static void eh_on_ui(struct EventEnv *ev, int c, int f)
+{
+    (void)ev;
+    snprintf(g_item_msg, sizeof g_item_msg, "UI %d %d", c, f);
+}
+
+static void eh_on_group(struct EventEnv *ev, int add, int c)
+{
+    (void)ev;
+    snprintf(g_item_msg, sizeof g_item_msg, "GROUP %s %d",
+             add ? "spawn" : "delete", c);
+}
+
+/* handler 11: teleport del lider al tile (D, A); removeUnitPosition +
+ * cOtP (tile*18+9) equivale a occupy + nueva posicion en pixeles. */
+static void eh_on_teleport(struct EventEnv *ev, int tx, int ty)
+{
+    (void)ev;
+    unsigned char *u = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
+    int px = *(const short *)(u + 0x92), py = *(const short *)(u + 0x94);
+    occupy(board_cpto(px), board_cpto(py), tx, ty, g_hero[0].pool_idx);
+    *(short *)(u + 0x92) = unitpool_c_otp(tx);
+    *(short *)(u + 0x94) = unitpool_c_otp(ty);
+    snprintf(g_item_msg, sizeof g_item_msg, "TELEPORT %d %d", tx, ty);
+}
+
+static void eh_on_quest(struct EventEnv *ev, int c, int state)
+{
+    (void)ev;
+    snprintf(g_item_msg, sizeof g_item_msg, "QUEST %d estado %d", c, state);
+}
+
+/* handler 1 (op 0/1/2 sobre globals s16) y handlers 19/22 (op 3: flag byte). */
+static void eh_on_flag(struct EventEnv *ev, int idx, int op, int val)
+{
+    (void)ev;
+    if (idx < 0 || idx >= 1024) return;
+    if (op == 3) {
+        g_flagbytes[idx] = 1;
+        return;
+    }
+    int cur = (int16_t)g_event_globals[idx];
+    int nv = (op == 0) ? val : (op == 1) ? cur + val : cur - val;
+    g_event_globals[idx] = (unsigned short)nv;
+}
+
+static void eh_on_item(struct EventEnv *ev, int d, int item, int amount)
+{
+    (void)ev;
+    snprintf(g_item_msg, sizeof g_item_msg, "ITEM %s %d x%d",
+             d == 1 ? "dar" : d == 2 ? "quitar" : "tirar", item, amount);
+}
+
+static void eh_on_reward(struct EventEnv *ev, int d, int c, int amount)
+{
+    (void)ev;
+    snprintf(g_item_msg, sizeof g_item_msg, "REWARD %s %d x%d",
+             d == 1 ? "dar" : d == 2 ? "quitar" : "tirar", c, amount);
+}
+
+static void eh_on_alert(struct EventEnv *ev, int a, int b)
+{
+    (void)ev;
+    snprintf(g_item_msg, sizeof g_item_msg, "ALERT %d %d", a, b);
+}
+
+static void eh_on_var_set(struct EventEnv *ev, int idx, int value)
+{
+    (void)ev;
+    snprintf(g_item_msg, sizeof g_item_msg, "VAR %d = %d", idx, value);
+}
+
+static void eh_log(struct EventEnv *ev, int id, const EventOp *op)
+{
+    (void)ev;
+    snprintf(g_item_msg, sizeof g_item_msg, "EVENT id %d op %d", id, op->op);
+}
+
+/* ------------------------------------------------------------------ */
 
 static const char *g_assets_root;
 
@@ -739,7 +895,43 @@ int main(int argc, char **argv)
         for (int y = 0; y < m->h; y++) {
             g_board[x * 0x33 + y + 0xd] = (m->flags[x * m->h + y] != 0);
             g_board[x * 0x33 + y + 0x472c] = 0xff;
+            /* capa3 en el struct del motor: u16 en +0x32DA + x*0x66 + y*2
+             * (contract_map.md §3); eventGateCheck escribe 200 en las
+             * celdas warp y checkAndDo compara != 0xFFFF. */
+            *(unsigned short *)(g_board + 0x32da + x * 0x66 + y * 2) =
+                m->capa3[x * m->h + y];
         }
+
+    /* --- eventos (eventGateCheck @0x34658 al cargar el mapa) --- */
+    event_env_init(&g_eenv);
+    g_eenv.hooks.get_global = eh_get_global;
+    g_eenv.hooks.get_status2 = eh_get_status2;
+    g_eenv.hooks.item_count = eh_item_count;
+    g_eenv.hooks.get_counter0 = eh_get_counter0;
+    g_eenv.hooks.get_hero_stat90 = eh_get_hero_stat90;
+    g_eenv.hooks.recipe_all = eh_recipe_all;
+    g_eenv.hooks.card_all = eh_card_all;
+    g_eenv.hooks.get_playtime = eh_get_playtime;
+    g_eenv.hooks.get_intvar = eh_get_intvar;
+    g_eenv.hooks.get_flagbyte = eh_get_flagbyte;
+    g_eenv.hooks.get_byte_global = eh_get_byte_global;
+    g_eenv.hooks.equip_count = eh_equip_count;
+    g_eenv.hooks.on_dialog = eh_on_dialog;
+    g_eenv.hooks.on_ui = eh_on_ui;
+    g_eenv.hooks.on_group = eh_on_group;
+    g_eenv.hooks.on_teleport = eh_on_teleport;
+    g_eenv.hooks.on_quest = eh_on_quest;
+    g_eenv.hooks.on_flag = eh_on_flag;
+    g_eenv.hooks.on_item = eh_on_item;
+    g_eenv.hooks.on_reward = eh_on_reward;
+    g_eenv.hooks.on_alert = eh_on_alert;
+    g_eenv.hooks.on_var_set = eh_on_var_set;
+    g_eenv.hooks.log = eh_log;
+    g_eenv.hooks.ud = NULL;
+    if (event_set_parse(&g_eenv.set, m->events, m->events_len) < 0)
+        fprintf(stderr, "loadEvent: eventos del mapa %d no parseables\n", m->id);
+    else
+        event_gate_check(&g_eenv, g_board, m->w * 0x33);
 
     /* --- unitpool --- */
     g_pool.unit_counts = g_unit_counts;
@@ -792,14 +984,14 @@ int main(int argc, char **argv)
     CameraEnv cenv = { ss.off_x, ss.off_y, ss.render_w, ss.render_h,
                        0, 1, &g_shake_byte };
 
-    /* --- dialogo (escena 3, espanol: lang 1 -> SDIADATA) --- */
-    dialog_scene_path(path, sizeof path, g_assets_root, 1, 3);
+    /* --- dialogo inicial demo (escena 3, espanol: lang 1 -> SDIADATA);
+     * los dialogos de eventos ya entran por eh_on_dialog (handler 7). --- */
+    dialog_scene_path(path, sizeof path, g_assets_root, 1, g_dialog_scene);
     g_dialog = dialog_load(path);
 
     /* --- items demo --- */
     static const int demo_items[] = {0, 10, 50, 120, 300, 500};
     int demo_idx = 0;
-    char item_msg[128] = "I: muestra items";
 
     /* --- raylib --- */
     SetTraceLogLevel(LOG_ERROR);
@@ -886,7 +1078,7 @@ int main(int argc, char **argv)
             int id = demo_items[demo_idx % 6];
             demo_idx++;
             ItemRef it = { (short)id, {0}, 1, 0 };
-            snprintf(item_msg, sizeof item_msg,
+            snprintf(g_item_msg, sizeof g_item_msg,
                      "item %d: tipo=%d equip=%d precio=%d",
                      id, ITEM_DATA[id * 9], item_check_equip(ITEM_DATA[id * 9]),
                      item_sell_price(&it));
@@ -894,24 +1086,44 @@ int main(int argc, char **argv)
         if (IsKeyPressed(KEY_R) || demo_hit(frame_no, KEY_R)) {
             resetstat_reset_my_stat(u0, &g_renv);
             int lv = *(unsigned char *)(u0 + 0x34);
-            snprintf(item_msg, sizeof item_msg,
+            snprintf(g_item_msg, sizeof g_item_msg,
                      "resetMyStat fase A: u[0x34]=%d", lv);
         }
         if (IsKeyPressed(KEY_F1)) debug = !debug;
-        if ((IsKeyPressed(KEY_E) || demo_hit(frame_no, KEY_E)) && g_dialog) {
-            if (!g_dlg_open) {
-                g_dlg_open = 1;
-                g_dlg_entry = 0;
+        if (IsKeyPressed(KEY_E) || demo_hit(frame_no, KEY_E)) {
+            if (g_dlg_open && g_dialog) {
+                g_dlg_entry++;
+                while (g_dlg_open && g_dlg_entry < g_dialog->count &&
+                       dlg_entry_is_marker(&g_dialog->entries[g_dlg_entry]))
+                    g_dlg_entry++;
+                if (g_dlg_entry >= g_dialog->count) {
+                    g_dlg_open = 0;
+                    /* dialogKeyPressed @0x5abac: fin de dialogo ->
+                     * putEvent(2,6,9,escena) + runEvent. */
+                    event_put(&g_eenv, 2, 6, 9, g_dialog_scene);
+                    event_run(&g_eenv);
+                } else {
+                    const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
+                    wrap_dialog_text(e->text, e->len);
+                }
             } else {
-                g_dlg_entry++;
-            }
-            while (g_dlg_open && g_dlg_entry < g_dialog->count &&
-                   dlg_entry_is_marker(&g_dialog->entries[g_dlg_entry]))
-                g_dlg_entry++;
-            if (g_dlg_entry >= g_dialog->count) g_dlg_open = 0;
-            if (g_dlg_open) {
-                const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
-                wrap_dialog_text(e->text, e->len);
+                /* checkAndDo @0x5ea18: celda frontal del lider.
+                 * Ocupante con status (u+0xa6) == 2 -> putEvent(2,1)
+                 * (NPC); si no, capa3 del tile != 0xFFFF -> putEvent(2,2)
+                 * (evento de celda/puerta) + runEvent. */
+                int px = *(const short *)(u0 + 0x92);
+                int py = *(const short *)(u0 + 0x94);
+                int ntx = board_cpto(px) + DIRVEC[h0->dir][0];
+                int nty = board_cpto(py) + DIRVEC[h0->dir][1];
+                signed char occ =
+                    (signed char)g_board[ntx * 0x33 + nty + 0x472c];
+                int npc = occ >= 0 && occ < 0x28 &&
+                          *(const short *)(g_units +
+                              (size_t)occ * 0x1e0 + 0xa6) == 2;
+                event_put(&g_eenv, 2, npc ? 1 : 2, ntx, nty);
+                int matched = event_run(&g_eenv);
+                if (!matched && !g_dlg_open)
+                    eh_on_dialog(&g_eenv, 3);   /* demo: escena 3 */
             }
         }
 
@@ -1077,7 +1289,7 @@ int main(int argc, char **argv)
                  cam.draw_x, cam.draw_y, boss_phase_of(boss.hp, boss.hp_max),
                  boss.hp, boss.hp_max, (signed char)g_unit_counts[1]);
         DrawText(hud, 8, WIN_H - 66, 18, (Color){255, 230, 120, 255});
-        DrawText(item_msg, 8, WIN_H - 44, 18, (Color){140, 220, 255, 255});
+        DrawText(g_item_msg, 8, WIN_H - 44, 18, (Color){140, 220, 255, 255});
         DrawText(TextFormat("objdraw ops: %d  frame %d", g_obj_ops, frame_no),
                  8, 26, 15, (Color){170, 170, 170, 255});
         DrawText("WASD mover | ESPACIO atacar | E dialogo | I items | R resetstat | Q boss | K muerte | H shake | F1 debug | ESC salir",

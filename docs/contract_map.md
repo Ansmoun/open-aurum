@@ -37,7 +37,8 @@ capa2  : w*h bytes      overlay; 255 = sin overlay
 [3 bytes sin usar]
 capa3  : w*h SHORTS LE  capa de lógica/eventos
 [3 bytes sin usar]
-loadEvent(this)         resto del archivo = eventos (PENDIENTE de portar)
+loadEvent(this)         resto del archivo = eventos (portado: event.c,
+                        docs/contract_events.md)
 ```
 
 Verificación con `mapData_1.dat` (4456 B, 32×32, VV=2, id2=3):
@@ -321,8 +322,9 @@ sobreviven (loadMap ya limpió los flags al parsear).
 - [CERRADO 6.3] Casos especiales de `drawMapObject`: portados con golden
   de traza (quedan abiertos los PNG de overlays, ver 6.4).
 - Port C de cámara/ventana (`drawMap` con viewport +0x5178..+0x518C).
-- Semántica completa de los tipos de condición de `checkEvent` y los
-  handlers de acción de `runResult` (jump table).
+- [CERRADO en event.c] Semántica completa de los tipos de condición de
+  `checkEvent` y los handlers de acción de `runResult` (jump table):
+  ver `docs/contract_events.md` §4-5.
 - Origen de la tabla de triples de spawn (`*(ELF 0x89508)`, count 0x101)
   y de los arrays de spawn (`*(ELF 0x89514)`/`0x89518`).
 - Validación contra el juego real (Frida) de la regla de colisión.

@@ -20,8 +20,11 @@ CASES = [('idle', 8, d, 'docs/evidencia/idle_allen_dir%d.png' % d) for d in rang
       + [('attack', 8, d, 'docs/evidencia/attack_allen_dir%d.png' % d) for d in range(4)] \
       + [('death', 4, 0, 'docs/evidencia/death_allen_dir0.png')]
 
-def flatten_rgba(img):
-    bg = Image.new('RGBA', img.size, BG + (255,))
+# mapas: binario <root> map <mapId> <out.ppm>; referencia = floor PNG (fondo negro)
+MAP_CASES = [1, 0, 3]
+
+def flatten_rgba(img, bg=BG):
+    bg = Image.new('RGBA', img.size, bg + (255,))
     return Image.alpha_composite(bg, img.convert('RGBA')).convert('RGB')
 
 def main():
@@ -55,8 +58,29 @@ def main():
               % (mode, maxdiff, bad, total, 100.0 * bad / total))
         if maxdiff > 1:
             fails += 1
+    for map_id in MAP_CASES:
+        out = '/tmp/golden_map%d.ppm' % map_id
+        r = subprocess.run([BIN, ASSETS, 'map', str(map_id), out], capture_output=True, text=True)
+        if r.returncode != 0:
+            print('map%d: el binario falla (rc=%d): %s' % (map_id, r.returncode, r.stderr.strip()))
+            fails += 1
+            continue
+        c = Image.open(out)
+        ref = Image.open(os.path.join(ROOT, 'docs/evidencia/map_%d_floor.png' % map_id))
+        if c.size != ref.size:
+            print('map%d: tamano incompatible C=%s ref=%s' % (map_id, c.size, ref.size))
+            fails += 1
+            continue
+        a, b = flatten_rgba(c, (0, 0, 0)), flatten_rgba(ref, (0, 0, 0))
+        diff = ImageChops.difference(a, b)
+        maxdiff = max(e[1] for e in diff.getextrema())
+        print('map%d: maxdiff=%d' % (map_id, maxdiff))
+        if maxdiff > 1:
+            fails += 1
+
+    total_casos = len(CASES) + len(MAP_CASES)
     if fails:
-        print('GOLDEN: %d/%d casos FALLAN' % (fails, len(CASES)))
+        print('GOLDEN: %d/%d casos FALLAN' % (fails, total_casos))
         return 1
     print('GOLDEN: todos los casos verdes')
     return 0

@@ -1,0 +1,35 @@
+/* map.h — subsistema de mapa: parseo de mapData_N.dat y composicion del suelo.
+ *
+ * Contrato: docs/contract_map.md (addrs Ghidra; ELF = Ghidra - 0x10000).
+ *   loadMap @0x35b6c, loadTile @0x33358, createFullMap @0x49aa4,
+ *   drawMap @0x33b3c, resetMapBoard @0x3366c,
+ *   readDataByte @0x59a2c / readDataShort @0x59a50 (LE).
+ */
+#ifndef MAP_H
+#define MAP_H
+
+#include "raster.h"
+
+typedef struct {
+    int id, w, h, vv, id2;
+    uint8_t *capa1;        /* w*h; tile(x,y) = [x*h + y] */
+    uint8_t *capa2;        /* w*h; 255 = sin overlay */
+    uint16_t *capa3;       /* w*h LE; 0xFFFF = vacio */
+    uint8_t *flags;        /* w*h; 0 = transitable, 1 = loadTile, 2 = footprint (pendiente) */
+    int n_objlist;         /* lista compartida 0xB4/0xB5 (map +0x5238/+0x523A) */
+    uint16_t objlist[256][4]; /* [x, y, 0, tipo(1=objeto, 2=portal)] */
+    long consumed, total;
+    uint8_t *events;       /* cola de loadEvent (sin portar); events_len = total-consumed */
+    int events_len;
+} GameMap;
+
+GameMap *map_load_file(const char *path);
+void map_free(GameMap *m);
+
+/* createFullMap @0x49aa4: compone el suelo (w*18 x h*18) desde
+ * res/resultimage/resultimage_{VV,id2}.png (atlas de 10 columnas de 18).
+ * Copia directa del tile (reemplazo, sin mezcla alpha), como la referencia
+ * Python (PIL paste sin mask). Devuelve NULL si falta un atlas. */
+Canvas *map_compose_floor(const GameMap *m, const char *res_root);
+
+#endif

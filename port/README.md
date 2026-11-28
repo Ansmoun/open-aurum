@@ -26,8 +26,26 @@ Golden test: `idle` y `death` con **maxdiff=0** (0 píxeles distintos).
 
 ```bash
 port/build/paperdoll <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir]
+port/build/paperdoll <assets_root> map <mapId> <out.ppm>
 # assets_root = extracted/assets/res
 ```
+
+## Contrato del mapa (resumen; completo en docs/contract_map.md)
+
+- `map.c`: parseo de `mapData_N.dat` (`loadMap` @0x35b6c): cabecera
+  `[id=4][w][h]`, skip 3, VV, capa1 (w*h), skip 3, id2, capa2 (w*h),
+  skip 3, capa3 (w*h SHORTS LE), skip 3, eventos (sin portar).
+- Flags de colisión (`loadTile` @0x33358): `flags=1` si
+  `capa1 >= n(tileSet_VV)` o `capa2 >= n(tileSet_id2)`;
+  `tileSet_%d.dat` = `[n][x]` (2 B). Transitable = `flags == 0`
+  (`checkPositionMove` @0x3369c).
+- `map_compose_floor` = `createFullMap` @0x49aa4: por celda, tile
+  `capa1` desde `resultimage_VV.png` y encima `capa2` desde
+  `resultimage_id2.png`; tile v → `((v%10)*18, (v/10)*18)`; tiles
+  fuera del atlas no se dibujan (GL los recorta). Copia directa
+  (reemplazo), como la referencia Python.
+- Golden: mapData_1/0/3 pixel-perfect vs `tools/render_map.py`
+  (maxdiff=0; incluidos en `tests/golden_test.py`).
 
 ## Contrato del paperdoll (resumen)
 
@@ -50,6 +68,7 @@ port/build/paperdoll <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames]
 ## Pendiente
 
 - Generalizar a los 3 héroes y variantes (entry/arquetipo por CLI).
-- Walk/attack como evidencia + golden.
 - Flip (dirs 1-2), `drawScalingUnit`, modos `drawUnitImg` 0-10.
 - Paletas (`createChangePaletteImage`).
+- Mapa: footprints de capa3 (tileInfo), `loadEvent`, objetos
+  (`drawMapObject` @0x56094), cámara/`drawMap` con viewport.

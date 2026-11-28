@@ -53,6 +53,19 @@ void atlas_free(Atlas *a)
     free(a);
 }
 
+uint8_t *image_load_png(const char *path, int *w, int *h)
+{
+    int ch;
+    uint8_t *raw = stbi_load(path, w, h, &ch, 4);
+    if (!raw) return NULL;
+    size_t sz = (size_t)(*w) * (*h) * 4;
+    uint8_t *out = malloc(sz);
+    if (!out) { stbi_image_free(raw); return NULL; }
+    memcpy(out, raw, sz);
+    stbi_image_free(raw);
+    return out;
+}
+
 uint8_t *atlas_sprite(const Atlas *a, int idx, int *w, int *h)
 {
     if (idx < 0 || idx >= a->n) return NULL;

@@ -23,4 +23,7 @@ void atlas_free(Atlas *a);
 /* Devuelve un sprite recortado (malloc, RGBA). NULL si idx fuera de rango. */
 uint8_t *atlas_sprite(const Atlas *a, int idx, int *w, int *h);
 
+/* Carga un PNG suelto en RGBA (malloc; liberar con free). NULL si falla. */
+uint8_t *image_load_png(const char *path, int *w, int *h);
+
 #endif

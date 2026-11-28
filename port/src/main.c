@@ -6,6 +6,7 @@
  * para que el golden test pueda comparar pixel a pixel.
  */
 #include "paperdoll.h"
+#include "map.h"
 #include "tables.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,10 +53,28 @@ static int write_ppm(const char *path, const Canvas *c, int bg_r, int bg_g, int 
 int main(int argc, char **argv)
 {
     if (argc < 4) {
-        fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir]\n", argv[0]);
+        fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir]\n"
+                        "      %s <assets_root> map <mapId> <out.ppm> (suelo compuesto, createFullMap @0x49aa4)\n", argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
+    if (!strcmp(argv[2], "map")) {
+        if (argc < 5) { fprintf(stderr, "map necesita <mapId> <out.ppm>\n"); return 2; }
+        char path[256];
+        int map_id = atoi(argv[3]);
+        snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
+        GameMap *m = map_load_file(path);
+        if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
+        Canvas *floor = map_compose_floor(m, root);
+        if (!floor) { fprintf(stderr, "falta atlas resultimage_%d/%d\n", m->vv, m->id2); return 1; }
+        int rc = write_ppm(argv[4], floor, 0, 0, 0);
+        if (rc == 0)
+            printf("OK mapa %d: %dx%d px, eventos=%d B -> %s\n",
+                   map_id, floor->w, floor->h, m->events_len, argv[4]);
+        map_free(m);
+        canvas_free(floor);
+        return rc == 0 ? 0 : 1;
+    }
     int state = state_of(argv[2]);
     const char *out = argv[3];
     int dir = 0;

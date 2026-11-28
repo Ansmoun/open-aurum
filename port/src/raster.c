@@ -46,3 +46,38 @@ void canvas_blit(Canvas *dst, const uint8_t *src, int sw, int sh, int x, int y)
         }
     }
 }
+
+/* Blit reescalado (drawScalingUnit @0x554b8): GL_DrawSubImageEX @0x7dd00 dibuja
+ * un quad de (w*f, h*f) con f = 1 + S*0.1f (GRP_SetScale @0x79240,
+ * calcScaledSize @0x5fa5c). El filtrado del motor es GL; aqui se aproxima con
+ * muestreo nearest por centro del texel (misma convencion que PIL NEAREST)
+ * para que el golden contra la referencia Python sea determinista. */
+void canvas_blit_scaled(Canvas *dst, const uint8_t *src, int sw, int sh,
+                        int x, int y, int dw, int dh)
+{
+    if (dw <= 0 || dh <= 0) return;
+    for (int dy0 = 0; dy0 < dh; dy0++) {
+        int dy = y + dy0;
+        if (dy < 0 || dy >= dst->h) continue;
+        int sy = (2 * dy0 + 1) * sh / (2 * dh);
+        if (sy >= sh) sy = sh - 1;
+        for (int dx0 = 0; dx0 < dw; dx0++) {
+            int dx = x + dx0;
+            if (dx < 0 || dx >= dst->w) continue;
+            int sx = (2 * dx0 + 1) * sw / (2 * dw);
+            if (sx >= sw) sx = sw - 1;
+            const uint8_t *s = src + ((size_t)sy * sw + sx) * 4;
+            uint8_t *dp = dst->px + ((size_t)dy * dst->w + dx) * 4;
+            if (s[3] == 0) continue;
+            UINT32 blend = (UINT32)dp[3] * (255 - s[3]);
+            UINT32 outa255 = (UINT32)s[3] * 255 + blend;
+            UINT32 coef1 = (UINT32)s[3] * 255 * 255 * 128 / outa255;
+            UINT32 coef2 = 255 * 128 - coef1;
+            for (int ch = 0; ch < 3; ch++) {
+                UINT32 t = (UINT32)s[ch] * coef1 + (UINT32)dp[ch] * coef2;
+                dp[ch] = SHIFTFORDIV255(t + (0x80 << 7)) >> 7;
+            }
+            dp[3] = SHIFTFORDIV255(outa255 + 0x80);
+        }
+    }
+}

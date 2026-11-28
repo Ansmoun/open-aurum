@@ -181,8 +181,13 @@ int paperdoll_block_frames(const Paperdoll *p, int state, int dir)
     return anim_block_len(p->anim, p->entry, block);
 }
 
-int paperdoll_draw_frame(const Paperdoll *p, int state, int dir, int frame,
-                         Canvas *canvas, int ox, int oy)
+/* Nucleo comun de drawNormalSizeUnit @0x54d50 (scaled=0) y
+ * drawScalingUnit @0x554b8 (scaled=1). Con scaled, cada posicion pasa de
+ * (base + off) a (base + off + (off*escala)/10): __divsi3 = division entera
+ * C con trunc hacia 0. mode/escala solo se usan con scaled=1. */
+static int draw_frame_core(const Paperdoll *p, int state, int dir, int frame,
+                           Canvas *canvas, int ox, int oy,
+                           int scaled, int mode, int scale)
 {
     int base = state_base_block(state);
     if (base < 0) return -1;
@@ -248,16 +253,51 @@ int paperdoll_draw_frame(const Paperdoll *p, int state, int dir, int frame,
                 x = s8(brec[ax]) + s8(frec[0]);
                 y = s8(brec[ay]) + s8(frec[1]);
             }
+            int px = ox + x, py = oy + y;
+            if (scaled) {
+                px = ox + x + x * scale / 10;
+                py = oy + y + y * scale / 10;
+            }
 #ifdef PPD_DEBUG
             fprintf(stderr, "slot=%s sidx=%d pos=(%d,%d) size=(%d,%d)\n",
-                    SLOT_NAMES[slot], sidx, ox + x, oy + y, sw, sh);
+                    SLOT_NAMES[slot], sidx, px, py, sw, sh);
 #endif
-            canvas_blit(canvas, spr, sw, sh, ox + x, oy + y);
+            if (scaled) {
+                /* drawUnitImg @0x70730: modos 1/2 fuerzan SetScale(10); modo 9
+                 * usa la escala del unit. GL_SetScale: f = 1 + S*0.1f
+                 * (GRP_SetScale @0x79240); el quad es (w*f, h*f)
+                 * (GL_DrawSubImageEX @0x7dd00, calcScaledSize @0x5fa5c). */
+                int s = (mode == 9) ? scale : 10;
+                float f = (float)s * 0.1f + 1.0f;
+                int dw = (int)((float)sw * f), dh = (int)((float)sh * f);
+                canvas_blit_scaled(canvas, spr, sw, sh, px, py, dw, dh);
+            } else {
+                canvas_blit(canvas, spr, sw, sh, px, py);
+            }
             free(spr);
             drawn++;
         }
     }
     return drawn;
+}
+
+int paperdoll_draw_frame(const Paperdoll *p, int state, int dir, int frame,
+                         Canvas *canvas, int ox, int oy)
+{
+    return draw_frame_core(p, state, dir, frame, canvas, ox, oy, 0, 0, 0);
+}
+
+/* drawScalingUnit @0x554b8. drawUnit @0x6c83c solo la invoca con
+ * unit[0xc9] en {1,2,9} (mascara 0x206 en DAT_0006ca48); en otro caso
+ * devuelve -1. addNewUnit @0x56df8: enemigos tipo 1/4 nacen con modo 9 y
+ * escala 5 (factor 1.5x); setUnitStatus @0x68df0: el flash al golpear pasa a
+ * modo 2 con escala 10 (factor 2x). Las posiciones usan SIEMPRE la escala del
+ * unit; el tamano del sprite usa 10 en modos 1/2 y la escala en modo 9. */
+int paperdoll_draw_frame_scaling(const Paperdoll *p, int state, int dir, int frame,
+                                 Canvas *canvas, int ox, int oy, int mode, int scale)
+{
+    if (mode != 1 && mode != 2 && mode != 9) return -1;
+    return draw_frame_core(p, state, dir, frame, canvas, ox, oy, 1, mode, scale);
 }
 
 /* setUnitImageNumber @0x69290 (heroes): arch = charImageDefine[charIdx].u16[0];

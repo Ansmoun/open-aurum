@@ -1150,3 +1150,69 @@ Confirmado visualmente aislando cada parte (render con/sin slot, dif de píxeles
   `base + rec*11 + 2..12` = exactamente rec[0..10] (helmet..zconfig) — igual que el port.
 - Fallbacks de getSetNameDefineIdx: walk (1+dir)→4→0; attack (8+dir)→8→4→0;
   muerte → 12 → 0; estados 5/0xe → 12+dir; skills → 16-19.
+
+## 17. SESION NOCTURNA 3 — drawScalingUnit porteado; semantica del escalado verificada DENTRO del motor
+
+### 17.1 drawScalingUnit @0x554b8 (Ghidra) = drawNormalSizeUnit + factor de escala
+Estructura identica al normal-size (mismos records, misma visibilidad, mismo
+zorder de 4 stages con grupos head+helmet / body+boots+etc+armor / rh+sword / lh+shield).
+Tablas: **31/31 DATs del literal pool resueltos por relocation R_ARM_RELATIVE**
+(ancla .got Ghidra 0x89EB4 / ELF 0x79EB4, via `iVar4 = DAT_0005571c + 0x554ce`,
+DAT_0005571c = 0x349e6): ptrArrays (.bss 0x10ee80..0x10f8cc), pairs y realcounts
+(.data) y zorder 0x7cfac — **exactamente las mismas direcciones que
+drawNormalSizeUnit** (port/src/tables.h). Cero discrepancias. Constantes de pool
+plegadas por Ghidra: DAT_55be8=0x149 (body dy = rec+0x14d), DAT_55bec=0x119
+(boots/etc dy = rec+0x11d), DAT_55bf0=0x121 (sword dy = rec+0x125) — coherentes
+con los records de 19/3 B del port.
+
+Diferencia unica — posiciones y sprites escalados:
+- Posicion de cada parte: `x = base + off + __divsi3(off * unit[0xcc], 10)`
+  (division entera C, trunc hacia 0); idem Y. Con escala 0 es identica al normal.
+- El BODY (case 1 del zorder) se dibuja SIN flag de visibilidad propia; el check
+  de cabecera (`realcount[pairs[body_id].fileId] <= f_body`) saca la unidad entera,
+  igual que en el port normal.
+
+### 17.2 La semantica del escalado esta en el PROPIO .so (no es GL opaco)
+Cadena completa descompilada:
+- `drawUnitImg @0x70730`: mode 1 -> fuerza SetScale(10); mode 2 -> SetColor+SetScale(10);
+  mode 3 -> SetAlpha(param_5); mode 9 -> SetScale(param_5); mode 10 -> SetAlpha+DrawSubImageEX(7);
+  default -> GRP_DrawSubImage (blit plano). align SIEMPRE 0.
+- `GRP_SetScale @0x79240`: `m_nScaleValue = S; GL_SetScale((float)S * 0.1f + 1.0f)`
+  (constante del pool 0x79268 = 0x3dcccccd = 0.1f).
+- `calcScaledSize @0x5fa5c`: `size * ((float)S * 0.1f + 1.0f)` (misma constante).
+- `GL_DrawSubImageEX @0x7dd00`: `w' = (int)(w * GL_GetScale())`, `h' = (int)(h * f)`;
+  `GRP_SetAlign @0x7ccaa` con align 0 NO ajusta -> **ancla top-left**; luego Y se
+  voltea contra la altura de pantalla (coordenadas GL).
+- **Conclusion**: factor del motor = `1 + S/10`, aplicado por igual a offsets y a
+  tamanyos de sprite, anclado top-left. La formula de posiciones del decompilado
+  (`off + off*S/10`) y la del sprite (`w*(1+S*0.1f)`) son LA MISMA matematica
+  (version entera vs float). El sistema es autoconsistente.
+
+### 17.3 Quien usa unidades escaladas (valores reales del binario)
+- `addNewUnit @0x56df8`: enemigos tipo 1 y 4 nacen con `unit[0xc9] = 9`,
+  `unit[0xcc] = 5` -> **factor 1.5x** (unidades grandes; los "bosses" reusan el
+  arte base agrandado).
+- `setUnitStatus @0x68df0` (estado 5, golpe): guarda modo/escala en +0xca/+0xd0 y
+  pasa a modo 2 con escala 10 -> **factor 2x** para el flash; los modos con bit en
+  0xb9 (que incluyen 0,3,4,7) van a modo 4 con escala DAT_00068ec8; modos 1/2 -> modo 2 escala 10.
+- `updateOurLeader @0x...`/`updateOurUnit`: `0xc9 = 0xca`, `0xcc = 0xd0` (restauracion).
+- `isThisPortalUnit` (drawUnit): portales -> modo 10, escala 0xff -> **NO** van por
+  drawScalingUnit (la mascara 0x206 solo admite modos 1/2/9; modo 10 = alpha).
+- `unit[0xcc]` es doble uso: ESCALA en modos 1/2/9, ALPHA en modos 3/10
+  (drawAlphaUnit: modo 3, 0xcc=100; portales: modo 10, 0xcc=255).
+
+### 17.4 Port y verificacion
+- `port/src/raster.c`: `canvas_blit_scaled` (muestreo nearest por centro del texel,
+  misma convencion que PIL NEAREST; el filtrado GL real no es reproducible offline —
+  aproximacion documentada).
+- `port/src/paperdoll.c`: `draw_frame_core` (nucleo comun) +
+  `paperdoll_draw_frame_scaling(p, state, dir, frame, canvas, ox, oy, mode, scale)`;
+  rechaza modos fuera de {1,2,9} (mascara 0x206 de drawUnit @0x6c83c).
+- `port/src/main.c`: modo CLI `scaled <estado> <out.ppm> [n] [dir] [char] [modo] [escala]`
+  (por defecto modo 9 escala 5 = enemigos de addNewUnit).
+- `tests/scaled_test.py`: referencia Python independiente (reusa los parsers de
+  verify_paperdoll.py + emulacion float32 del factor) — 9 casos pixel-exactos
+  (maxdiff=0) + autoconsistencia scaled(9,0) == normal.
+- Evidencia: docs/evidencia/scaled_allen_idle_dir0_m9_s5.png (factor 1.5x),
+  scaled_allen_idle_dir0_m2_s10.png (2x), scaled_allen_walk_dir1_m9_s5.png,
+  paleta_base0_body0.png / paleta_variant115_body115.png (variantes de paleta).

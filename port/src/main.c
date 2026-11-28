@@ -13,6 +13,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int write_ppm(const char *path, const Canvas *c, int bg_r, int bg_g, int bg_b);
+static const char *argv_state_name(int state);
+
 static int state_of(const char *mode)
 {
     if (!strcmp(mode, "idle"))   return STATE_IDLE;
@@ -20,6 +23,47 @@ static int state_of(const char *mode)
     if (!strcmp(mode, "attack")) return STATE_ATTACK;
     if (!strcmp(mode, "death"))  return STATE_DEATH;
     return -1;
+}
+
+/* Renderiza n_frames en celdas de 80 px (hoja PPM). scaled=1 usa la variante
+ * de drawScalingUnit con (mode, escala). Devuelve 0 si ok. */
+static int render_sheet(Paperdoll *pd, int state, int dir, int n_frames,
+                        const char *out, int scaled, int mode, int scale)
+{
+    int block_frames = paperdoll_block_frames(pd, state, dir);
+    if (block_frames <= 0) { fprintf(stderr, "bloque vacio\n"); return 1; }
+    if (n_frames > block_frames) n_frames = block_frames;
+
+    const int CELL = 80, OX = CELL / 2, OY = CELL - 28;
+    Canvas *sheet = canvas_new(CELL * n_frames, CELL);
+    for (int fi = 0; fi < n_frames; fi++) {
+        /* cada frame en su propia celda (como la referencia: un sprite puede
+         * sangrar a la celda vecina y se recorta igual que ella) */
+        Canvas *cell = canvas_new(CELL, CELL);
+        int n = scaled
+            ? paperdoll_draw_frame_scaling(pd, state, dir, fi, cell, OX, OY, mode, scale)
+            : paperdoll_draw_frame(pd, state, dir, fi, cell, OX, OY);
+        if (n < 0) fprintf(stderr, "frame %d: unidad entera sin dibujar\n", fi);
+        for (int y = 0; y < CELL; y++)
+            memcpy(sheet->px + ((size_t)y * sheet->w + fi * CELL) * 4,
+                   cell->px + (size_t)y * CELL * 4, (size_t)CELL * 4);
+        canvas_free(cell);
+    }
+
+    int rc = write_ppm(out, sheet, 46, 46, 54);
+    canvas_free(sheet);
+    return rc == 0 ? 0 : 1;
+}
+
+static const char *argv_state_name(int state)
+{
+    switch (state) {
+    case STATE_IDLE:   return "idle";
+    case STATE_WALK:   return "walk";
+    case STATE_ATTACK: return "attack";
+    case STATE_DEATH:  return "death";
+    }
+    return "?";
 }
 
 static int write_ppm(const char *path, const Canvas *c, int bg_r, int bg_g, int bg_b)
@@ -47,13 +91,44 @@ int main(int argc, char **argv)
 {
     if (argc < 4) {
         fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx] [traje_body] [ocultar_slots]\n"
+                        "      %s <assets_root> scaled <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx] [modo 1|2|9] [escala] (drawScalingUnit @0x554b8)\n"
                         "      %s <assets_root> dialog <lang 0=EN|1=KO|2=JP> <escena> [out.txt] (loadDialogBuffer @0x5a77c)\n"
                         "      %s <assets_root> map <mapId> <out.ppm> (suelo compuesto, createFullMap @0x49aa4)\n"
                         "      %s <assets_root> mapfull <mapId> <out.ppm> (suelo + objetos capa3, drawMap @0x33b3c)\n",
-                        argv[0], argv[0], argv[0], argv[0]);
+                        argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
+    if (!strcmp(argv[2], "scaled")) {
+        /* scaled <state> <out.ppm> [n_frames] [dir] [charIdx] [modo] [escala]
+         * — drawScalingUnit @0x554b8. Por defecto modo 9 escala 5
+         * (addNewUnit @0x56df8: enemigos tipo 1/4, factor 1.5x). */
+        if (argc < 5) { fprintf(stderr, "scaled necesita <estado> <out.ppm>\n"); return 2; }
+        int st = state_of(argv[3]);
+        if (st < 0) { fprintf(stderr, "estado invalido: %s\n", argv[3]); return 2; }
+        const char *outp = argv[4];
+        int n_frames = (st == STATE_DEATH) ? 4 : 8;
+        if (argc > 5) n_frames = atoi(argv[5]);
+        int dir = (argc > 6) ? atoi(argv[6]) : 0;
+        int char_idx = (argc > 7) ? atoi(argv[7]) : 0;
+        int mode = (argc > 8) ? atoi(argv[8]) : 9;
+        int scale = (argc > 9) ? atoi(argv[9]) : 5;
+        int parts[NUM_SLOTS];
+        paperdoll_resolve_parts(char_idx, parts);
+        Paperdoll *pd = paperdoll_load(root, parts, 0);
+        if (!pd) { fprintf(stderr, "carga del paperdoll falla\n"); return 1; }
+        if (mode != 1 && mode != 2 && mode != 9) {
+            fprintf(stderr, "modo invalido %d (drawUnit solo llama con 1/2/9, mascara 0x206)\n", mode);
+            paperdoll_free(pd);
+            return 2;
+        }
+        int rc = render_sheet(pd, st, dir, n_frames, outp, 1, mode, scale);
+        if (rc == 0)
+            printf("OK %d frames (%s dir %d, escalado: modo %d escala %d, factor 1+%d/10) -> %s\n",
+                   n_frames, argv_state_name(st), dir, mode, scale, scale, outp);
+        paperdoll_free(pd);
+        return rc;
+    }
     if (!strcmp(argv[2], "dialog")) {
         /* dialog <lang:0=EN|1=KO|2=JP> <escena> [out.txt] — loadDialogBuffer @0x5a77c */
         if (argc < 5) { fprintf(stderr, "dialog necesita <lang> <escena> [out.txt]\n"); return 2; }
@@ -123,29 +198,11 @@ int main(int argc, char **argv)
     Paperdoll *pd = paperdoll_load(root, parts, 0);
     if (!pd) { fprintf(stderr, "carga del paperdoll falla\n"); return 1; }
 
-    int block_frames = paperdoll_block_frames(pd, state, dir);
-    if (block_frames <= 0) { fprintf(stderr, "bloque vacio\n"); return 1; }
-    if (n_frames > block_frames) n_frames = block_frames;
-
-    const int CELL = 80, OX = CELL / 2, OY = CELL - 28;
-    Canvas *sheet = canvas_new(CELL * n_frames, CELL);
-    for (int fi = 0; fi < n_frames; fi++) {
-        /* cada frame en su propia celda (como la referencia: un sprite puede
-         * sangrar a la celda vecina y se recorta igual que ella) */
-        Canvas *cell = canvas_new(CELL, CELL);
-        paperdoll_draw_frame(pd, state, dir, fi, cell, OX, OY);
-        for (int y = 0; y < CELL; y++)
-            memcpy(sheet->px + ((size_t)y * sheet->w + fi * CELL) * 4,
-                   cell->px + (size_t)y * CELL * 4, (size_t)CELL * 4);
-        canvas_free(cell);
-    }
-
-    if (write_ppm(out, sheet, 46, 46, 54) != 0) {
+    if (render_sheet(pd, state, dir, n_frames, out, 0, 0, 0) != 0) {
         fprintf(stderr, "no se pudo escribir %s\n", out);
         return 1;
     }
     printf("OK %d frames (%s dir %d, charIdx %d arquetipo %d) -> %s\n", n_frames, argv[2], dir, char_idx, arch, out);
     paperdoll_free(pd);
-    canvas_free(sheet);
     return 0;
 }

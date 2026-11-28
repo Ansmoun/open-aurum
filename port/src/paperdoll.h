@@ -64,6 +64,13 @@ void paperdoll_free(Paperdoll *p);
 int paperdoll_draw_frame(const Paperdoll *p, int state, int dir, int frame,
                          Canvas *canvas, int ox, int oy);
 
+/* Variante escalada (drawScalingUnit @0x554b8, usada por drawUnit solo con
+ * modo 1/2/9): posiciones y sprites con factor 1 + escala/10, ancla top-left.
+ * El tamano del sprite usa escala 10 en modos 1/2 y la escala dada en modo 9
+ * (drawUnitImg @0x70730). -1 si el modo no es 1/2/9. */
+int paperdoll_draw_frame_scaling(const Paperdoll *p, int state, int dir, int frame,
+                                 Canvas *canvas, int ox, int oy, int mode, int scale);
+
 /* Numero de frames del bloque (state, dir). */
 int paperdoll_block_frames(const Paperdoll *p, int state, int dir);
 

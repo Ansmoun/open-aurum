@@ -17,4 +17,9 @@ void canvas_free(Canvas *c);
  * Recorta lo que caiga fuera del canvas. */
 void canvas_blit(Canvas *dst, const uint8_t *src, int sw, int sh, int x, int y);
 
+/* Igual que canvas_blit pero reescalando el sprite a (dw,dh) con muestreo
+ * nearest (aproximacion software del escalado de GL_DrawSubImageEX). */
+void canvas_blit_scaled(Canvas *dst, const uint8_t *src, int sw, int sh,
+                        int x, int y, int dw, int dh);
+
 #endif

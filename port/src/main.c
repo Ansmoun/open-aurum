@@ -13,6 +13,7 @@
 #include "unitstat.h"
 #include "item.h"
 #include "mystat.h"
+#include "resetstat.h"
 #include "unitpool.h"
 #include "gamedata.h"
 #include "boss.h"
@@ -140,6 +141,20 @@ static void hook_reset_my_stat(unsigned char *u)
 {
     (void)u;
     mystat_reset_calls++;
+}
+
+static int resetstat_fun_calls;
+static int resetstat_tail_calls;
+static int hook_fun_5d95e(unsigned char *u)
+{
+    (void)u;
+    resetstat_fun_calls++;
+    return 0x4321;
+}
+static void hook_resetstat_tail(unsigned char *u)
+{
+    (void)u;
+    resetstat_tail_calls++;
 }
 
 static void hook_noop_u(unsigned char *u)
@@ -362,6 +377,70 @@ int main(int argc, char **argv)
         for (int i = 0; i < MYSTAT_N_PARTY_GLOBALS; i++)
             printf(" %d", party_globals[i]);
         printf("\n");
+        printf("U ");
+        for (int i = 0; i < 0x1e0; i++)
+            printf("%02x", unit[i]);
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[2], "resetstat")) {
+        /* resetstat <a6> <hardcore> <curmap> <nextmap> <b6> <b9>
+         *          <party90> <party20> <wave5> <wave6> <u2> <u12> <u82>
+         * resetMyStat @0x5d174 fase A sobre una unidad de 0x1e0 bytes
+         * pre-llenada con 0xAB. Hooks contados: fun_5d95e devuelve 0x4321
+         * (visible en 0x34..0x40 y en los u16 0x70/0x78/0x7a/0x7c) y el
+         * tail LAB_0006d91e es noop contado. */
+        if (argc < 16) {
+            fprintf(stderr, "resetstat necesita 13 argumentos\n");
+            return 2;
+        }
+        static unsigned char unit[0x1e0];
+        static unsigned char party_struct[0x100];
+        static unsigned char g_11bc09[8];
+        static unsigned char blade_dungeon[sizeof BLADE_DUNGEON_DATA + 64];
+        int a6 = atoi(argv[3]);
+        int hardcore = atoi(argv[4]);
+        int curmap = atoi(argv[5]);
+        int nextmap = atoi(argv[6]);
+        int b6 = atoi(argv[7]);
+        int b9 = atoi(argv[8]);
+        int party90 = atoi(argv[9]);
+        int party20 = atoi(argv[10]);
+        int wave5 = atoi(argv[11]);
+        int wave6 = atoi(argv[12]);
+        int u2 = atoi(argv[13]);
+        int u12 = atoi(argv[14]);
+        int u82 = atoi(argv[15]);
+        memset(unit, 0xab, sizeof unit);
+        memset(party_struct, 0, sizeof party_struct);
+        memset(g_11bc09, b9 & 0xff, sizeof g_11bc09);
+        memcpy(blade_dungeon, BLADE_DUNGEON_DATA, sizeof BLADE_DUNGEON_DATA);
+        memset(blade_dungeon + sizeof BLADE_DUNGEON_DATA, 0, 64);
+        *(unsigned short *)(party_struct + 0x90) = (unsigned short)party90;
+        *(short *)(party_struct + 0x20) = (short)party20;
+        *(short *)(unit + 2) = (short)u2;
+        *(short *)(unit + 0xa6) = (short)a6;
+        unit[0x12] = (unsigned char)u12;
+        unit[0x82] = (unsigned char)u82;
+        ResetstatEnv env;
+        memset(&env, 0, sizeof env);
+        env.fun_5d95e = hook_fun_5d95e;
+        env.tail_hook = hook_resetstat_tail;
+        env.map_data = MAP_DATA;
+        env.current_field_map = (short)curmap;
+        env.next_field_map = (short)nextmap;
+        env.hardcore_mode = (unsigned char)hardcore;
+        env.g_11bbf6 = (unsigned char)b6;
+        env.g_11bc09 = g_11bc09;
+        env.blade_dungeon = blade_dungeon;
+        env.party_struct = party_struct;
+        env.wave_level_5 = (unsigned short)wave5;
+        env.wave_level_6 = (unsigned short)wave6;
+        resetstat_fun_calls = 0;
+        resetstat_tail_calls = 0;
+        resetstat_reset_my_stat(unit, &env);
+        printf("FUN5D95E %d\n", resetstat_fun_calls);
+        printf("TAILHOOK %d\n", resetstat_tail_calls);
         printf("U ");
         for (int i = 0; i < 0x1e0; i++)
             printf("%02x", unit[i]);

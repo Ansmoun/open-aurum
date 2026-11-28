@@ -4,6 +4,41 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 (dirección del binario, script, o imagen).
 
 ---
+## Sesion 7: movimiento del líder PORTADO (unitWarMove/moveMap, velocidad real)
+
+### move.c: unitWarMove @0x64808 + moveMap @0x69cc8 (contract_move.md)
+- `port/src/move.{h,c}` + modo CLI `move <mapId> <dirstring>` (traza px,py
+  por frame con putEvent(2,0)) + `tests/move_test.py` (10 invariantes en
+  verde: 8 px/frame recto, diagonal trunc 5, centering vertical 184→186,
+  ida/vuelta sin drift, parada en borde sin EV).
+- **Velocidad real `u[0x83]` px/frame** (el port anterior inventaba
+  `HERO_BASE_SPEED 9`, literal de newGameUnit @0x68c80 que no aplica a
+  héroes): setMyStat @0x5fda8 rama héroe → 8; rama enemigo →
+  CHAR_DATA[charIdx*0x1a+6] (héroes 0/6/12 → 8; 120 records con 1, 82 con
+  4, 36 con 3, 23 con 2...). El módulo lee u[0x83]; nunca la inventa.
+- unitWarMove completo: switch por u[0x96], input con byte bufferizado de
+  respaldo (se consume y resetea a 8), rama directa con intercambio de
+  unidades nuestras (dropUnit detrás, dir+4), STOP sin putEvent ante
+  enemigo/NPC, rama bloqueada con checkNpcBox + rotación-búsqueda lateral
+  (k=1..7, esquinas hacia dir, last_both) + pick del slide (dir±1 si la
+  esquina es transitable a strict=0, si no el lateral d±2).
+  putEvent(2,0) CADA frame con movimiento real (el port anterior solo lo
+  disparaba al cambiar de tile).
+- moveMap completo: diagonal speed*7/10 trunc ANTES del probe, gate de
+  ocupación (setUnitMapObjPosition falla → no se mueve), centering vertical
+  (dir 0/4: x en banda [tile*18+6, tile*18+12]) y tail de micro-nudgeo
+  lateral con repos. Hallazgo clave: el avance corre también con
+  changed==0 (LAB_00069de6 es el else del `if changed`); el `<<0x18 >>0x17`
+  del pdc es el *2 del byte-pair del dirvec (asm 0x5a0c4).
+- Fixes colaterales en rayapp.c: `pool_set_my_stat` pasaba el type de
+  addNewUnit @0x56df8 INVERTIDO a setMyStat (los enemigos del demo recibían
+  rama de héroe y los héroes la de enemigo); board sin pixelW/H
+  (resetMapBoard @0x2366c: +0x5158/0x515a = w*18/h*18, los usa la cota de
+  la rama bloqueada); borrar step_hero/HERO_BASE_SPEED; guard anti-reapertura
+  en eh_on_dialog (putEvent por frame).
+- Suite completa: 16/16 tests en verde + move_test.
+
+---
 ## Sesion 6: sistema de eventos PORTADO (loadEvent/putEvent/runEvent/checkEvent/runResult)
 
 ### event.c: disparador de eventos (contract_events.md)

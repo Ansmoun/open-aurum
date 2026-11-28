@@ -7,6 +7,8 @@
  *   paperdoll.c  drawUnit @0x6c83c (3 heroes, 8 dirs, idle/walk/attack/death)
  *   unitstat.c   setUnitStatus @0x68df0 + updateUnitActionCount @0x68ecc
  *   unitpool.c   pool 0x1e0 x 0x28 + board de ocupantes + dropUnit @0x238cc
+ *   move.c       unitWarMove @0x64808 + moveMap @0x69cc8 (velocidad real
+ *                u[0x83]: heroes = 8 via setMyStat, enemigos CHAR_DATA)
  *   mystat.c     setMyStat @0x5fda8 (encadena resetMyStat al terminar)
  *   resetstat.c  resetMyStat @0x5d174 fase A
  *   item.c       checkEquipItem @0x63b3c + getItemSellPrice @0x63b4c
@@ -45,6 +47,7 @@
 #include "resetstat.h"
 #include "item.h"
 #include "event.h"
+#include "move.h"
 #include "gamedata.h"
 #include "tables.h"
 #include "atlas.h"
@@ -85,11 +88,12 @@ static void hook_reset_my_stat(unsigned char *u)
 
 static MystatEnv g_menv;
 
-/* UnitPoolEnv.set_my_stat(u, is_enemy) -> setMyStat: enemigo -> rama de
- * enemigo (is_hero_new_game=0); nuestro -> nueva partida (rama hp=0x95). */
+/* UnitPoolEnv.set_my_stat(u, param_2) -> setMyStat @0x5fda8: addNewUnit
+ * @0x56df8 pasa el type sin transformar (0 = nuestro -> rama heroe,
+ * u[0x83] = 8; 1 = enemigo -> rama enemigo, CHAR_DATA[charIdx*0x1a+6]). */
 static void pool_set_my_stat(unsigned char *u, int is_enemy)
 {
-    mystat_set_my_stat(u, is_enemy ? 0 : 1, &g_menv);
+    mystat_set_my_stat(u, is_enemy, &g_menv);
 }
 
 static void pool_set_our_unit_type(unsigned char *u, int type_id)
@@ -127,6 +131,11 @@ static unsigned short g_event_globals[1024];  /* globals s16 (tipo 3 / handler 1
 static unsigned char g_flagbytes[1024];       /* flagbytes (0x16/0x19, handlers 19/22) */
 static int g_dialog_scene = 3;                /* escena abierta (dialogKeyPressed) */
 static char g_item_msg[128] = "I: muestra items";
+
+/* ---- movimiento (move.c: unitWarMove/moveMap) ---- */
+static MoveEnv g_moveenv;
+static unsigned char g_input_buffer = 8;      /* dir bufferizada de respaldo */
+static unsigned char g_attack_pending = 0;    /* byte global de ataque pendiente */
 
 /* ------------------------------------------------------------------ */
 /* Boss                                                                */
@@ -265,20 +274,17 @@ static void occupy(int old_tx, int old_ty, int new_tx, int new_ty, int idx)
                         (unsigned char)idx, 1);
 }
 
-/* ---- movimiento REAL (decompilado de libGameNDKLIB.so) ----
+/* ---- dirvec del motor ----
  * dirvec @ELF 0x7d8c0 (tabla de 8 dirs x (dx,dy) i8); 0=abajo, antihorario.
- * getTargetDirection1 @0x70dd2; getRotateDirection @0x70dfe;
- * moveMap @0x69cc8 (diagonal x7/10 con trunc, centrado x en vertical);
- * unitWarMove @0x64808 (lider: intercambio con ocupante nuestro);
+ * El MOVIMIENTO del lider es move.c (unitWarMove @0x64808 + moveMap
+ * @0x69cc8, velocidad real u[0x83]); aqui queda la tabla para el interact
+ * (checkAndDo) y los seguidores.
  * updateOurUnit @0x6bacc: el seguidor copia u[0x83] del lider y sigue con
- * radio^2 = 2916 = 54^2 (literal ELF 0x5bd04);
- * moveFieldUnitToTarget @0x6a2b4 (8-dir, clamp al delta, slide por ejes,
- * rotacion contra paredes); newGameUnit @0x68c80: u[0x83] = 9. */
+ * radio^2 = 2916 = 54^2 (literal ELF 0x5bd04). */
 static const signed char DIRVEC[8][2] = {
     { 0, 1}, {-1, 1}, {-1, 0}, {-1,-1}, { 0,-1}, { 1,-1}, { 1, 0}, { 1, 1}
 };
 #define FOLLOW_RADIUS2 2916
-#define HERO_BASE_SPEED 9
 
 static int get_target_direction1(int dx, int dy)
 {
@@ -306,57 +312,24 @@ static void apply_step(unsigned char *u, int idx, int px, int py, int sx, int sy
     *(short *)(u + 0x94) = (short)npy;
 }
 
-static void step_hero(Hero *h, int mdx, int mdy, const GameMap *m)
+/* ---- hooks de move.c (unitWarMove/moveMap) ---- */
+
+/* putEvent(2,0,tx,ty) + runEvent: el original encola por frame con
+ * movimiento real (no solo al cambiar de tile). */
+static void mv_put_event(void *ud, int tx, int ty)
 {
-    (void)mdx; (void)mdy; (void)m;
-    unsigned char *u = g_units + (size_t)h->pool_idx * 0x1e0;
-    int dir = h->dir;
-    int dist = u[0x83] ? u[0x83] : HERO_BASE_SPEED;
-    int sx = DIRVEC[dir][0] * dist, sy = DIRVEC[dir][1] * dist;
-    if (dir & 1) { sx = sx * 7 / 10; sy = sy * 7 / 10; }
-    int px = *(short *)(u + 0x92), py = *(short *)(u + 0x94);
-    int otx = board_cpto(px), oty = board_cpto(py);
-    int ntx = board_cpto(px + sx), nty = board_cpto(py + sy);
+    (void)ud;
+    event_put(&g_eenv, 2, 0, tx, ty);
+    event_run(&g_eenv);
+}
 
-    int swapped = -1, backdir = 0;
-    if (ntx != otx || nty != oty) {
-        signed char occ = (signed char)g_board[ntx * 0x33 + nty + 0x472c];
-        /* unitWarMove @0x64808: ocupante NUESTRO -> intercambio; el
-         * desplazado se suelta DETRAS del lider (dir+4, dropUnit) DESPUES
-         * de mover al lider. */
-        if (occ >= 0 && occ != h->pool_idx && occ != 0x7f && !(occ & 0x80) &&
-            *(short *)(g_units + (size_t)occ * 0x1e0 + 0xa6) == 0) {
-            int back = rotate_dir(dir, 4);
-            board_remove_unit_cell(g_board + 0x472c,
-                                   (signed char)g_board[0x5155],
-                                   (signed char)g_board[0x5156],
-                                   ntx, nty, (unsigned char)occ);
-            swapped = occ;
-            backdir = back;
-        } else if (!can_walk_tile(ntx, nty, h->pool_idx)) {
-            /* deslizar por el eje libre (busqueda de esquina de moveMap) */
-            if (sx && (board_cpto(px + sx) == otx ||
-                       can_walk_tile(board_cpto(px + sx), oty, h->pool_idx))) {
-                apply_step(u, h->pool_idx, px, py, sx, 0);
-            } else if (sy && (board_cpto(py + sy) == oty ||
-                       can_walk_tile(otx, board_cpto(py + sy), h->pool_idx))) {
-                apply_step(u, h->pool_idx, px, py, 0, sy);
-            }
-            return;
-        }
-    }
-    apply_step(u, h->pool_idx, px, py, sx, sy);
-    if (swapped >= 0)
-        unitpool_drop_unit(&g_pool, (unsigned)(otx + DIRVEC[backdir][0]),
-                           (unsigned)(oty + DIRVEC[backdir][1]), swapped, 0);
-
-    /* disparador de eventos al entrar en tile nuevo (putEvent 2,0 + runEvent) */
-    int etx = board_cpto(*(const short *)(u + 0x92));
-    int ety = board_cpto(*(const short *)(u + 0x94));
-    if (etx != otx || ety != oty) {
-        event_put(&g_eenv, 2, 0, etx, ety);
-        event_run(&g_eenv);
-    }
+/* setUnitStatus @0x68df0 del lider (0 idle / 1 walk); el estado del paperdoll
+ * se mantiene en sintonia. */
+static void mv_set_status(void *ud, unsigned char *u, int st)
+{
+    unit_set_status((UnitStat *)u, st, &g_uhooks, &g_pause_byte);
+    if (ud)
+        ((Hero *)ud)->state = st;
 }
 
 static void follow_leader(Hero *h, const GameMap *m)
@@ -364,7 +337,8 @@ static void follow_leader(Hero *h, const GameMap *m)
     (void)m;
     unsigned char *me = g_units + (size_t)h->pool_idx * 0x1e0;
     unsigned char *ld = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
-    /* updateOurUnit @0x6bacc: el seguidor copia la velocidad del lider */
+    /* updateOurUnit @0x6bacc: el seguidor copia la velocidad del lider
+     * (u[0x83]; setMyStat da 8 a los heroes, sin fallback inventado) */
     me[0x83] = ld[0x83];
     int dx = (int)*(short *)(ld + 0x92) - (int)*(short *)(me + 0x92);
     int dy = (int)*(short *)(ld + 0x94) - (int)*(short *)(me + 0x94);
@@ -376,7 +350,7 @@ static void follow_leader(Hero *h, const GameMap *m)
     }
     h->state = STATE_WALK;
     int dir = get_target_direction1(dx, dy);
-    int dist = me[0x83] ? me[0x83] : HERO_BASE_SPEED;
+    int dist = me[0x83];
     int sx = DIRVEC[dir][0] * dist, sy = DIRVEC[dir][1] * dist;
     if (dir & 1) { sx = sx * 7 / 10; sy = sy * 7 / 10; }
     /* clamp al delta restante (por componente, valor absoluto) */
@@ -730,10 +704,15 @@ static void eh_equip_count(struct EventEnv *ev, int which, int *have, int *used)
     *have = 0; *used = 0;
 }
 
-/* handler 7 C==0: abre la escena de dialogo F (lang 1 -> SDIADATA). */
+/* handler 7 C==0: abre la escena de dialogo F (lang 1 -> SDIADATA).
+ * putEvent(2,0) de move.c entra por frame con movimiento: si la misma
+ * escena ya esta abierta no se reabre (el original corta el encolado con
+ * el dialogo activo). */
 static void eh_on_dialog(struct EventEnv *ev, int scene)
 {
     (void)ev;
+    if (g_dlg_open && g_dialog_scene == scene)
+        return;
     char path[512];
     dialog_scene_path(path, sizeof path, g_assets_root, 1, scene);
     Dialog *d = dialog_load(path);
@@ -891,6 +870,10 @@ int main(int argc, char **argv)
     g_board = calloc(0x5200, 1);
     g_board[0x5155] = (unsigned char)m->w;
     g_board[0x5156] = (unsigned char)m->h;
+    /* resetMapBoard @0x2366c: pixelW/pixelH = w*0x12 / h*0x12 (los usa
+     * unitWarMove en la cota de la rama bloqueada). */
+    *(unsigned short *)(g_board + 0x5158) = (unsigned short)(m->w * 0x12);
+    *(unsigned short *)(g_board + 0x515a) = (unsigned short)(m->h * 0x12);
     for (int x = 0; x < m->w; x++)
         for (int y = 0; y < m->h; y++) {
             g_board[x * 0x33 + y + 0xd] = (m->flags[x * m->h + y] != 0);
@@ -947,6 +930,16 @@ int main(int argc, char **argv)
     g_pool.set_unit_image_number = pool_noop_unit_image;
     g_pool.set_npc_unit_type = pool_noop_npc_type;
     g_pool.set_our_unit_type = pool_set_our_unit_type;
+
+    /* --- movimiento (unitWarMove @0x64808 / moveMap @0x69cc8, move.c):
+     * velocidad real u[0x83] (setMyStat heroe = 8). --- */
+    g_moveenv.pool = &g_pool;
+    g_moveenv.put_event = mv_put_event;
+    g_moveenv.set_status = mv_set_status;
+    g_moveenv.ud = NULL;
+    g_moveenv.status_ud = &g_hero[0];
+    g_moveenv.attack_pending = &g_attack_pending;
+    g_moveenv.input_buffer = &g_input_buffer;
 
     memset(g_units, 0, sizeof g_units);   /* byte 0xd8 (used) a 0 */
 
@@ -1030,10 +1023,13 @@ int main(int argc, char **argv)
         unsigned char *u0 = g_units + (size_t)h0->pool_idx * 0x1e0;
         int dying = ((UnitStat *)u0)->status_96 == 4;
 
+        int input_dir = 8;
         if (mdx || mdy) {
             h0->dir = (mdx > 0) ? ((mdy > 0) ? 7 : (mdy < 0 ? 5 : 6))
                     : (mdx < 0) ? ((mdy > 0) ? 1 : (mdy < 0 ? 3 : 2))
                     : (mdy > 0) ? 0 : 4;
+            input_dir = h0->dir;
+            g_input_buffer = (unsigned char)h0->dir;
         }
         if ((IsKeyPressed(KEY_SPACE) || demo_hit(frame_no, KEY_SPACE)) && !dying
             && h0->state != STATE_ATTACK) {
@@ -1048,11 +1044,13 @@ int main(int argc, char **argv)
                 h0->state = STATE_IDLE;
                 unit_set_status((UnitStat *)u0, 0, &g_uhooks, &g_pause_byte);
             }
-        } else if (!dying) {
-            h0->state = (mdx || mdy) ? STATE_WALK : STATE_IDLE;
         }
-        if ((mdx || mdy) && !dying && h0->state != STATE_ATTACK)
-            step_hero(h0, mdx, mdy, m);
+        /* updateOurLeader @0x64f78: unitWarMove(leader, map) cada tick con
+         * el dir del input global (8 = ninguno -> idle via setUnitStatus 0).
+         * Velocidad real u[0x83] (move.c); putEvent(2,0) por frame. */
+        if (!dying && h0->state != STATE_ATTACK)
+            move_unit_war_move(&g_moveenv, u0, input_dir);
+        h0->dir = u0[0x97];   /* setUnitDirection escribe u[0x97] */
         for (int i = 1; i < N_HEROES; i++)
             if (((UnitStat *)(g_units + (size_t)g_hero[i].pool_idx * 0x1e0))->status_96 != 4)
                 follow_leader(&g_hero[i], m);

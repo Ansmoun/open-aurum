@@ -16,6 +16,7 @@
 #include "resetstat.h"
 #include "unitpool.h"
 #include "event.h"
+#include "move.h"
 #include "gamedata.h"
 #include "boss.h"
 #include "objdraw.h"
@@ -144,6 +145,25 @@ static void hook_reset_my_stat(unsigned char *u)
     mystat_reset_calls++;
 }
 
+/* Hooks de move.c para el modo move (traza por stderr/salida). */
+static unsigned char move_cli_input_buffer = 8;
+static unsigned char move_cli_attack_pending = 0;
+static void move_cli_put_event(void *ud, int tx, int ty)
+{
+    (void)ud;
+    printf("EV %d %d\n", tx, ty);
+}
+static void move_cli_set_status(void *ud, unsigned char *u, int st)
+{
+    (void)ud; (void)u; (void)st;
+}
+static MystatEnv move_cli_menv;
+static void move_cli_set_my_stat(unsigned char *u, int is_enemy)
+{
+    mystat_set_my_stat(u, is_enemy, &move_cli_menv);
+}
+static unsigned char move_cli_max_enemy_spawn = 8;
+
 static int resetstat_fun_calls;
 static int resetstat_tail_calls;
 static int hook_fun_5d95e(unsigned char *u)
@@ -226,8 +246,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> camera <mapW> <mapH> <frames> <tx> <ty> [shake] [dir] (setCamera @0x33fe4 / updateCamera @0x34098 / setDrawLimit @0x33e78)\n"
                         "      %s <assets_root> frame <mapId> <out.ppm> <camTileX> <camTileY> [units char@tx:ty,...] (drawMap @0x33b3c end-to-end)\n"
                         "      %s <assets_root> events [mapId] (tabla getStatusValue / volcado loadEvent @0x34584)\n"
-                        "      %s <assets_root> eventsim <mapId> (putEvent+runEvent con hooks de log)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> eventsim <mapId> (putEvent+runEvent con hooks de log)\n"
+                        "      %s <assets_root> move <mapId> <dirstring> (traza unitWarMove @0x64808; chars 0..7, 8 = none)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -914,6 +935,97 @@ int main(int argc, char **argv)
             printf("PUT %d -> %d matches\n", i, event_run_one_line(&env, env.tail));
         }
         event_set_free(&env.set);
+        map_free(m);
+        return 0;
+    }
+    if (!strcmp(argv[2], "move")) {
+        /* move <mapId> <dirstring> — traza del movimiento del lider:
+         * unitWarMove @0x64808 + moveMap @0x69cc8 (move.c) sobre el mapa
+         * real. Heroe tipo 0 (charIdx 0; velocidad real u[0x83] = 8 via
+         * setMyStat) en el tile (10,10); un frame por char de <dirstring>
+         * ('0'..'7' = dir del dirvec, '8' = ninguno). Salida: "SPD <v>",
+         * "START <px> <py>", "F <frame> <px> <py>" por frame y "EV <tx>
+         * <ty>" por cada putEvent(2,0). */
+        if (argc < 5) { fprintf(stderr, "move necesita <mapId> <dirstring>\n"); return 2; }
+        char path[256];
+        int map_id = atoi(argv[3]);
+        snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
+        GameMap *m = map_load_file(path);
+        if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
+
+        /* board del motor (resetMapBoard @0x2366c: w/h + pixelW/H). */
+        static uint8_t board[0x5200];
+        memset(board, 0, sizeof board);
+        board[0x5155] = (unsigned char)m->w;
+        board[0x5156] = (unsigned char)m->h;
+        *(unsigned short *)(board + 0x5158) = (unsigned short)(m->w * 0x12);
+        *(unsigned short *)(board + 0x515a) = (unsigned short)(m->h * 0x12);
+        for (int x = 0; x < m->w; x++)
+            for (int y = 0; y < m->h; y++) {
+                board[x * 0x33 + y + 0xd] = (m->flags[x * m->h + y] != 0);
+                board[x * 0x33 + y + 0x472c] = 0xff;
+            }
+
+        static unsigned char units[0x28 * 0x1e0];
+        static unsigned char unit_counts[2];
+        static unsigned char unit_index[0x140];
+        static unsigned short spawn_monster_count;
+        static unsigned char *spawn_unit_out;
+        static unsigned short party_globals[MYSTAT_N_PARTY_GLOBALS];
+        static unsigned char hardcore_mode;
+        static unsigned char dungeon_play[4];
+        static short current_field_map, next_field_map;
+        static unsigned char tmp_element;
+        move_cli_menv.reset_my_stat = hook_reset_my_stat;
+        for (int i = 0; i < MYSTAT_N_PARTY_GLOBALS; i++)
+            move_cli_menv.party_globals[i] = &party_globals[i];
+        move_cli_menv.dungeon_play = dungeon_play;
+        move_cli_menv.hardcore_mode = &hardcore_mode;
+        move_cli_menv.current_field_map = &current_field_map;
+        move_cli_menv.next_field_map = &next_field_map;
+        move_cli_menv.tmp_element = &tmp_element;
+
+        UnitPoolEnv pool;
+        memset(&pool, 0, sizeof pool);
+        pool.unit_counts = unit_counts;
+        pool.unit_index = unit_index;
+        pool.units = units;
+        pool.max_enemy_spawn = &move_cli_max_enemy_spawn;
+        pool.field_map = board;
+        pool.spawn_unit_out = &spawn_unit_out;
+        pool.spawn_monster_count_out = &spawn_monster_count;
+        pool.status_hooks = &unitstat_hooks;
+        pool.pause_byte = &unitpool_pause_byte;
+        pool.set_my_stat = move_cli_set_my_stat;
+        pool.set_unit_image_number = hook_noop_u;
+        pool.set_npc_unit_type = hook_noop_u_i;
+        pool.set_our_unit_type = hook_noop_u_i;
+
+        memset(units, 0, sizeof units);
+        unsigned char *u = unitpool_add_new_unit(&pool, 0, 0);
+        if (!u) { fprintf(stderr, "pool agotado\n"); return 1; }
+        u[0] = (unsigned char)((u - units) / 0x1e0);
+        unitpool_drop_unit(&pool, 10, 10, u[0], 1);
+        printf("SPD %d\n", u[0x83]);
+        printf("START %d %d\n", *(const short *)(u + 0x92), *(const short *)(u + 0x94));
+
+        MoveEnv mv;
+        mv.pool = &pool;
+        mv.put_event = move_cli_put_event;
+        mv.set_status = move_cli_set_status;
+        mv.ud = NULL;
+        mv.status_ud = NULL;
+        mv.attack_pending = &move_cli_attack_pending;
+        mv.input_buffer = &move_cli_input_buffer;
+        for (int f = 0; argv[4][f]; f++) {
+            char c = argv[4][f];
+            if (c < '0' || c > '8') { fprintf(stderr, "dir invalida '%c'\n", c); return 2; }
+            int d = c - '0';
+            if (d != 8)
+                move_cli_input_buffer = (unsigned char)d;
+            move_unit_war_move(&mv, u, d);
+            printf("F %d %d %d\n", f, *(const short *)(u + 0x92), *(const short *)(u + 0x94));
+        }
         map_free(m);
         return 0;
     }

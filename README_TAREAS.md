@@ -105,6 +105,15 @@ direcciones), después el C limpio. Orden propuesto:
 
 ## Fase 5 — Pendientes técnicos concretos (atacar con el mismo loop)
 
+- [x] **movimiento del líder** — PORTADO (Sesion 7): `port/src/move.{h,c}`
+      (unitWarMove @0x64808 + moveMap @0x69cc8 + checkNextFieldMovePos
+      @0x2452c + checkPositionMove @0x2369c) con la velocidad REAL u[0x83]
+      (héroes = 8 via setMyStat; enemigos = CHAR_DATA[charIdx*0x1a+6]; se
+      eliminó el HERO_BASE_SPEED 9 inventado), intercambio con unidades
+      nuestras, parada en NPC (checkNpcBox), rotación-búsqueda lateral y
+      centering vertical. CLI `move` + `tests/move_test.py`. Contrato:
+      docs/contract_move.md. Queda: combate (searchSwordUnitAttack),
+      caseD_4 y moveFieldUnitToTarget @0x6a2b4 (seguidores fieles).
 - [x] **Ancla (sx,sy) del header de atlas** — RESUELTO Sesión 2: el par es el
       **tamaño (w,h)** del sprite; contenido anclado a la esquina sup-izq de la
       celda (`createNewUnitImage` @0x534e4).

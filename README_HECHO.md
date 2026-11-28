@@ -53,14 +53,21 @@ imagen (p. ej. la pechera en idle usaba el sprite 0 cuando es el **sprite 1**).
    27×32) ×3 frames; rec73 = **cadáver tendido** (sprite 8, 36×22, cabeza a la
    izquierda) ×27 frames. Todo el equipamiento queda OCULTO porque su frame ≥
    realCount (helmet 12≥12, head 12≥12, armor 21≥21, rh/lh 50≥50, boots/etc
-   70≥70); solo **sword f0 (<48) y shield f0 (<6)** siguen visibles y caen al
-   suelo junto al cadáver.
+   70≥70); solo **sword f0 (<48) y shield f0 (<6)** siguen visibles: es el
+   **dropeo** — el juego simula que la espada y el escudo se le caen al suelo
+   junto al cadáver (confirmado por el usuario en el juego real).
 6. **`bodyImage_0..14` = 3 héroes × 5 variantes** (hipótesis del usuario
    confirmada): realCount de body = `[74,54,46,82,82 | 75,66,46,82,82 |
    58,54,46,82,82]`. Cada sheet incluye las piezas de vida + los sprites de
    muerte (7/8 en body_0). Qué variante (0-4) se usa por paleta/daño: [PEND].
-7. `etclayerImage_13.png` **no existe en el APK** → la carga falla → el slot
-   se omite (comportamiento real del motor, replicado).
+7. **etclayer id < 14 usa `bootsData/bootsImage`** (CORRECCIÓN: antes se
+   creía que el slot se omitía porque `etclayerImage_13.png` no existe).
+   `checkAndCreateEtclayer` @0x54874: define propio `etclayerDefineData.dat`,
+   pero imagen `bootsImage_%d.png` para id<14 y `etclayerImage_%d.png` para
+   id≥14. En Allen es la **capa trasera de pierna/brazo** (11×11 en (0,−8) en
+   idle): sin ella el personaje pierde una pierna y un brazo — confirmado
+   visualmente tras el fix.
+   (Mapa completo de rutas de assets por slot: strings @0x868e3..0x86cd6.)
 8. `lefthand` con id < 14 usa `righthandData/righthandImage`
    (`loadMyLefthand` @0x691d8); `lefthandImage` empieza en 14.
 9. **Zorder: 24 configs × 4 stages** @ELF 0x7cfac (96 B); grupos: stage 0 =

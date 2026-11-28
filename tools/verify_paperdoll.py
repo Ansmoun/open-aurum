@@ -178,9 +178,17 @@ def atlas_sprite(slot, sid, atlas, idx):
     return img.crop((x, y, x + w, y + h))
 
 
-def asset_slot(slot, img_id):
-    """loadMyLefthand @0x691d8: id < 14 usa los assets de righthand."""
-    return 'righthand' if (slot == 'lefthand' and img_id < 14) else slot
+def asset_image_slot(slot, img_id):
+    """Convencion de IMAGENES (strings @0x86b3b..0x86cd6 del ELF):
+    loadMyLefthand @0x691d8: lefthand id < 14 -> righthandImage.
+    checkAndCreateEtclayer @0x54874: etclayer id < 14 -> bootsImage (capa trasera
+    de pierna/brazo; por eso falta una pierna y un brazo si se omite).
+    El DefineData es SIEMPRE el propio del slot (etclayerDefineData.dat)."""
+    if slot == 'lefthand' and img_id < 14:
+        return 'righthand'
+    if slot == 'etclayer' and img_id < 14:
+        return 'boots'
+    return slot
 
 
 def slot_sprite_idx(slot, frec):
@@ -211,8 +219,8 @@ def main():
     atlases = {}
     for slot in SLOT_ORDER:
         sid = ALLEN[slot]
-        src = asset_slot(slot, sid)
-        defines[slot] = parse_define(src)[sid]
+        src = asset_image_slot(slot, sid)
+        defines[slot] = parse_define(slot)[sid]
         atlases[slot] = parse_atlas(src, sid)
 
     lines = []
@@ -251,7 +259,7 @@ def main():
             nonlocal drawn
             f = poses[slot]
             img_id = ALLEN[slot]
-            src = asset_slot(slot, img_id)
+            src = asset_image_slot(slot, img_id)
             rc = realcount[slot][img_id] if img_id < len(realcount[slot]) else 0
             if f < 0 or f >= rc:
                 log('  %-9s f=%2d  OCULTO (frame >= realCount %d)' % (slot, f, rc))

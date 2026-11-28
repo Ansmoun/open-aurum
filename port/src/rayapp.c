@@ -52,6 +52,11 @@
 #include "move.h"
 #include "combat.h"
 #include "hud.h"
+#include "strtable.h"
+#include "npcname.h"
+#include "minimap.h"
+#include "uitext.h"
+#include "audio.h"
 #include "gamedata.h"
 #include "tables.h"
 #include "atlas.h"
@@ -911,23 +916,38 @@ static void eh_log(struct EventEnv *ev, int id, const EventOp *op)
 
 static const char *g_assets_root;
 
-int main(int argc, char **argv)
-{
-    if (argc < 2) {
-        fprintf(stderr, "uso: rayapp <assets_root> [--shot out.png N]\n");
-        return 2;
-    }
-    g_assets_root = argv[1];
-    const char *shot_path = NULL;
-    int shot_frames = 0;
-    for (int i = 2; i + 2 < argc; i++) {
-        if (!strcmp(argv[i], "--shot")) {
-            shot_path = argv[i + 1];
-            shot_frames = atoi(argv[i + 2]);
-        }
-    }
-    g_demo_active = (shot_path != NULL);
+/* Estados de la app (gameStatus del motor): titulo -> seleccion -> juego. */
+#define APP_TITLE 0
+#define APP_SELECT_HERO 1
+#define APP_PLAYING 2
+static int g_app_state = APP_TITLE;
 
+/* Mundo (instalado por world_setup una sola vez, tras la seleccion). */
+static GameMap *g_m;
+static Canvas *g_floor;
+static ScreenSize g_ss;
+static Camera g_cam;
+static CameraEnv g_camenv;
+static BossUnit g_boss;
+static BossHooks g_bhooks;
+static int g_demo_idx;
+static const int g_demo_items[] = {0, 10, 50, 120, 300, 500};
+
+/* UI nueva (a48d2593): strtable + placas NPC + minimapa + audio + texto. */
+static UiTextList g_text;
+static MiniMapTex g_mm;
+static int g_mm_ready;
+static int g_mm_hud_on = 1;
+static int g_mm_overlay_on;
+static Audio *g_audio;
+static int g_world_ready;
+
+/* world_setup: instala el mundo completo (mapa 0 + pool + eventos +
+ * movimiento + combate + boss + camara). Se llama UNA vez, al confirmar
+ * la seleccion de heroe (o al arrancar con --shot: lider = char 0).
+ * selectHeroTouch @0x4a7b0: charIdx = seleccion * 6. */
+static int world_setup(int leader_char)
+{
     /* --- entorno de stats (globals sinteticos + tablas reales del ELF) --- */
     g_menv.reset_my_stat = hook_reset_my_stat;
     for (int i = 0; i < MYSTAT_N_PARTY_GLOBALS; i++)
@@ -956,30 +976,30 @@ int main(int argc, char **argv)
     /* --- mapa --- */
     char path[512];
     snprintf(path, sizeof path, "%s/mapData/mapData_0.dat", g_assets_root);
-    GameMap *m = map_load_file(path, g_assets_root);
-    if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
-    Canvas *floor = map_compose_floor(m, g_assets_root);
-    if (!floor) { fprintf(stderr, "faltan atlas resultimage_%d/%d\n", m->vv, m->id2); return 1; }
-    map_compose_objects(floor, m, g_assets_root);
+    g_m = map_load_file(path, g_assets_root);
+    if (!g_m) { fprintf(stderr, "no se pudo cargar %s\n", path); return -1; }
+    g_floor = map_compose_floor(g_m, g_assets_root);
+    if (!g_floor) { fprintf(stderr, "faltan atlas resultimage_%d/%d\n", g_m->vv, g_m->id2); return -1; }
+    map_compose_objects(g_floor, g_m, g_assets_root);
     hud_load(g_assets_root);
 
     /* --- board (struct de mapa del motor) --- */
     g_board = calloc(0x5200, 1);
-    g_board[0x5155] = (unsigned char)m->w;
-    g_board[0x5156] = (unsigned char)m->h;
+    g_board[0x5155] = (unsigned char)g_m->w;
+    g_board[0x5156] = (unsigned char)g_m->h;
     /* resetMapBoard @0x2366c: pixelW/pixelH = w*0x12 / h*0x12 (los usa
      * unitWarMove en la cota de la rama bloqueada). */
-    *(unsigned short *)(g_board + 0x5158) = (unsigned short)(m->w * 0x12);
-    *(unsigned short *)(g_board + 0x515a) = (unsigned short)(m->h * 0x12);
-    for (int x = 0; x < m->w; x++)
-        for (int y = 0; y < m->h; y++) {
-            g_board[x * 0x33 + y + 0xd] = (m->flags[x * m->h + y] != 0);
+    *(unsigned short *)(g_board + 0x5158) = (unsigned short)(g_m->w * 0x12);
+    *(unsigned short *)(g_board + 0x515a) = (unsigned short)(g_m->h * 0x12);
+    for (int x = 0; x < g_m->w; x++)
+        for (int y = 0; y < g_m->h; y++) {
+            g_board[x * 0x33 + y + 0xd] = (g_m->flags[x * g_m->h + y] != 0);
             g_board[x * 0x33 + y + 0x472c] = 0xff;
             /* capa3 en el struct del motor: u16 en +0x32DA + x*0x66 + y*2
              * (contract_map.md §3); eventGateCheck escribe 200 en las
              * celdas warp y checkAndDo compara != 0xFFFF. */
             *(unsigned short *)(g_board + 0x32da + x * 0x66 + y * 2) =
-                m->capa3[x * m->h + y];
+                g_m->capa3[x * g_m->h + y];
         }
 
     /* --- unitpool (antes del spawn de capa3; el orden del original es
@@ -1006,16 +1026,16 @@ int main(int argc, char **argv)
      * y el lider se auto-intercambia + dropUnit detras = -18 px/tick
      * marcha atras (bug del reporte de la demo). */
     /* selectHeroTouch @0x4a7b0: charIdx = seleccion * 6 -> 0/6/12 */
-    spawn_hero(0, 0, 10, 10);
-    spawn_hero(1, 6, 12, 10);
-    spawn_hero(2, 12, 10, 12);
+    spawn_hero(0, leader_char, 10, 10);
+    spawn_hero(1, leader_char + 1, 12, 10);
+    spawn_hero(2, leader_char + 2, 10, 12);
 
     /* --- NPCs/enemigos de capa3 (loop de loadMap @0x35b6c sobre la copia
      * del board, stride 0x33 columnas; ANTES de eventGateCheck, que escribe
      * 200 en celdas de trigger que la tabla podria consumir) --- */
     static NpcLayer3Result g_npc_layer3;
-    int n_npc = npc_load_layer3((unsigned short *)(g_board + 0x32da), m->w,
-                                m->h, 0x33, &g_pool, 1, &g_npc_layer3);
+    int n_npc = npc_load_layer3((unsigned short *)(g_board + 0x32da), g_m->w,
+                                g_m->h, 0x33, &g_pool, 1, &g_npc_layer3);
     npc_register_occ(&g_pool);
     fprintf(stderr, "capa3: %d unidades spawneadas, %d spawn points\n",
             n_npc, g_npc_layer3.n_spawnpoint);
@@ -1046,10 +1066,10 @@ int main(int argc, char **argv)
     g_eenv.hooks.on_var_set = eh_on_var_set;
     g_eenv.hooks.log = eh_log;
     g_eenv.hooks.ud = NULL;
-    if (event_set_parse(&g_eenv.set, m->events, m->events_len) < 0)
-        fprintf(stderr, "loadEvent: eventos del mapa %d no parseables\n", m->id);
+    if (event_set_parse(&g_eenv.set, g_m->events, g_m->events_len) < 0)
+        fprintf(stderr, "loadEvent: eventos del mapa %d no parseables\n", g_m->id);
     else
-        event_gate_check(&g_eenv, g_board, m->w * 0x33);
+        event_gate_check(&g_eenv, g_board, g_m->w * 0x33);
 
     /* --- movimiento (unitWarMove @0x64808 / moveMap @0x69cc8, move.c):
      * velocidad real u[0x83] (setMyStat heroe = 8). --- */
@@ -1088,30 +1108,28 @@ int main(int argc, char **argv)
     g_cenv.kill_streak = 1;   /* init del fichero (0x89c38) */
 
     /* --- boss (Marduk id 0x6f) --- */
-    BossUnit boss = {0};
-    boss.id = 0x6f;
-    boss.hp = boss.hp_max = 1000;
+    memset(&g_boss, 0, sizeof g_boss);
+    g_boss.id = 0x6f;
+    g_boss.hp = g_boss.hp_max = 1000;
     g_boss_px = g_boss_tx = 20 * 18;
     g_boss_py = g_boss_ty = 6 * 18;
-    BossHooks bhooks = { bh_rng, bh_move_to_target, bh_set_target_area,
-                         bh_skill_effect, bh_set_direction, bh_spawn_minions,
-                         bh_on_event };
-    boss_refresh_phase(&boss);
+    g_bhooks = (BossHooks){ bh_rng, bh_move_to_target, bh_set_target_area,
+                            bh_skill_effect, bh_set_direction, bh_spawn_minions,
+                            bh_on_event };
+    boss_refresh_phase(&g_boss);
 
     /* --- camara (setCamera modo 2: seguir unidad 0) --- */
     refresh_unit_arrays();
-    ScreenSize ss;
-    screen_size_init(&ss, VIEW_W, VIEW_H, 0);
-    Camera cam;
-    camera_init(&cam, floor->w, floor->h, floor->w / 18, floor->h / 18);
+    screen_size_init(&g_ss, VIEW_W, VIEW_H, 0);
+    camera_init(&g_cam, g_floor->w, g_floor->h, g_floor->w / 18, g_floor->h / 18);
     /* setCamera @0x33fe4 modo 2: target_y = INDICE de unidad seguida;
      * runCutScene case 1 (entrada de mapa) usa el idx del LIDER. Los NPCs
      * de capa3 spawnean antes que los heroes: el idx 0 del pool NO es el
      * lider (la demo seguia a un NPC y la camara quedaba clavada). */
-    camera_set(&cam, 2, g_upx[g_hero[0].pool_idx], g_hero[0].pool_idx,
+    camera_set(&g_cam, 2, g_upx[g_hero[0].pool_idx], g_hero[0].pool_idx,
                g_upx, g_upy, MAX_UNITS);
-    CameraEnv cenv = { ss.off_x, ss.off_y, ss.render_w, ss.render_h,
-                       0, 1, &g_shake_byte };
+    g_camenv = (CameraEnv){ g_ss.off_x, g_ss.off_y, g_ss.render_w, g_ss.render_h,
+                            0, 1, &g_shake_byte };
 
     /* --- dialogo inicial demo (escena 3, espanol: lang 1 -> SDIADATA);
      * los dialogos de eventos ya entran por eh_on_dialog (handler 7). --- */
@@ -1119,21 +1137,8 @@ int main(int argc, char **argv)
     g_dialog = dialog_load(path);
 
     /* --- items demo --- */
-    static const int demo_items[] = {0, 10, 50, 120, 300, 500};
-    int demo_idx = 0;
+    g_demo_idx = 0;
 
-    /* --- raylib --- */
-    SetTraceLogLevel(LOG_ERROR);
-    InitWindow(WIN_W, WIN_H, "AurumBladeEX - port minimo (raylib)");
-    /* Tick = 20Hz: el onDrawFrame del GLSurfaceView (classes.dex, clase w)
-     * mide el dt de ndkOpenGLDraw y hace Thread.sleep(50 - dt) -> frame
-     * minimo 50ms. El updateGame (unitWarMove 8px) corre 1 vez por frame. */
-    SetTargetFPS(20);
-
-    Canvas *vp = canvas_new(VIEW_W, VIEW_H);
-    Image img = { .data = vp->px, .width = VIEW_W, .height = VIEW_H,
-                  .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
-    Texture2D screen_tex = LoadTextureFromImage(img);
 
     /* handles/estado de drawMapObject (convencion CLI 1..7, objdraw.h):
      * playing 53/54/55/56/59 = d4/d8/dc/e0/ec, effects 6 = a18, humo 52. */
@@ -1146,6 +1151,190 @@ int main(int argc, char **argv)
     g_oenv.img_ec = 5;
     g_oenv.img_a18 = 6;
     g_oenv.img_smoke = 7;
+
+    /* minimapa: createDetailMiniMap(0) @0x494e0 sobre el board ya
+     * spawneado (flags + ocupantes + capa3 de warps). */
+    g_mm_ready = minimap_build(&g_mm, g_board, 0x33, g_m->w, g_m->h,
+                               g_units, MAX_UNITS);
+    if (!g_mm_ready)
+        fprintf(stderr, "minimap_build fallo (sin minimapa)\n");
+
+    g_world_ready = 1;
+    return 0;
+    return 0;
+}
+
+
+/* --- helpers de UI del front-end (placas/paneles sobre el canvas) --- */
+static void fe_fill_rect(Canvas *vp, int x, int y, int w, int h,
+                         uint32_t c, int alpha)
+{
+    if (w <= 0 || h <= 0)
+        return;
+    for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++) {
+            int xx = x + i, yy = y + j;
+            if (xx < 0 || yy < 0 || xx >= vp->w || yy >= vp->h)
+                continue;
+            uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
+            p[0] = (uint8_t)((p[0] * (255 - alpha) + ((c >> 16) & 0xff) * alpha) / 255);
+            p[1] = (uint8_t)((p[1] * (255 - alpha) + ((c >> 8) & 0xff) * alpha) / 255);
+            p[2] = (uint8_t)((p[2] * (255 - alpha) + (c & 0xff) * alpha) / 255);
+            p[3] = 0xff;
+        }
+}
+
+static void fe_draw_box(Canvas *vp, int x, int y, int w, int h, uint32_t c)
+{
+    fe_fill_rect(vp, x, y, w, 1, c, 255);
+    fe_fill_rect(vp, x, y + h - 1, w, 1, c, 255);
+    fe_fill_rect(vp, x, y, 1, h, c, 255);
+    fe_fill_rect(vp, x + w - 1, y, 1, h, c, 255);
+}
+
+static void fe_blit(Canvas *vp, const uint8_t *img, int iw, int ih,
+                    int x, int y)
+{
+    if (!img)
+        return;
+    for (int j = 0; j < ih; j++)
+        for (int i = 0; i < iw; i++) {
+            int xx = x + i, yy = y + j;
+            if (xx < 0 || yy < 0 || xx >= vp->w || yy >= vp->h)
+                continue;
+            const uint8_t *s = img + ((size_t)j * iw + i) * 4;
+            if (s[3] == 0)
+                continue;
+            uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
+            p[0] = s[0]; p[1] = s[1]; p[2] = s[2]; p[3] = 0xff;
+        }
+}
+
+/* carga cacheada de un png de assets (logo de titulo, etc.). */
+static uint8_t *fe_img_open(const char *rel, int *w, int *h)
+{
+    static uint8_t *img;
+    static int iw, ih;
+    if (!img) {
+        char p[256];
+        snprintf(p, sizeof p, "%s/%s", g_assets_root, rel);
+        img = image_load_png(p, &iw, &ih);
+    }
+    *w = iw;
+    *h = ih;
+    return img;
+}
+
+/* Texto del UiTextList tras UpdateTexture: coords canvas x2 en la ventana
+ * 960x640, igual que el dialogo. Fuente 12 px (bitmap del motor ~6 px/char). */
+static void fe_draw_uitext(const UiTextList *l)
+{
+    for (int i = 0; i < l->n; i++) {
+        const UiTextReq *r = &l->req[i];
+        int w = MeasureText(r->text, 12);
+        int x = r->x * 2, y = r->y * 2;
+        if (r->align == 1 || r->align == 4)
+            x -= w / 2;
+        DrawText(r->text, x, y, 12,
+                 (Color){(unsigned char)(r->color >> 16),
+                         (unsigned char)(r->color >> 8),
+                         (unsigned char)r->color, 255});
+    }
+}
+
+/* drawMainMenu @0x39338 adaptado a 480x320: logo open_0 centrado arriba y
+ * 4 cajas de 200 px (KEY_STR_0..3 = NEW GAME/CONTINUE/SETTINGS/HELP). El
+ * original ancla a screenW-0xe2 con screenH-0x5b; en el canvas de 480x320
+ * el menu no cabe (y0+3*0x32 desborda): centrado documentado. */
+#define MENU_N 4
+static int menu_draw(Canvas *vp, int sel, UiTextList *text)
+{
+    fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x101018, 255);
+    int lw, lh;
+    uint8_t *logo = fe_img_open("img/open/open_0.png", &lw, &lh);
+    if (logo)
+        fe_blit(vp, logo, lw, lh, (vp->w - lw) / 2, 10);
+    int x = (vp->w - 200) / 2, y0 = 150;
+    for (int i = 0; i < MENU_N; i++) {
+        fe_draw_box(vp, x, y0 + i * 0x32, 200, 0x13, 0x71717f);
+        fe_fill_rect(vp, x + 1, y0 + i * 0x32 + 1, 198, 0x11, 0x25252f,
+                     (i == sel) ? 0xcc : 0x66);
+        const char *label = strtable_get(i);
+        if (label)
+            uitext_push(text, label, vp->w / 2, y0 + i * 0x32 + 4, 1,
+                        (i == sel) ? 0xd1b0ffu : 0xb3b3c4u);
+    }
+    return y0;
+}
+
+/* drawSelectHero @0x50adc adaptado: fondo oscuro, titulo CHARACTER
+ * (KEY_STR_5), nombre CHAR_NAME[sel*6], preview del paperdoll y 3 puntos. */
+static void select_draw(Canvas *vp, int sel, Paperdoll *pd, UiTextList *text)
+{
+    fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x101018, 255);
+    fe_draw_box(vp, 40, 20, 400, 0x18, 0x71717f);
+    const char *title = strtable_get(5);
+    if (title)
+        uitext_push(text, title, vp->w / 2, 24, 1, 0xd1b0ff);
+
+    int char_idx = sel * 6;   /* selectHeroTouch @0x4a7b0: sel*6 -> 0/6/12 */
+    char key[64], name[64];
+    snprintf(key, sizeof key, "%s",
+             (const char *)(CHAR_NAME + (size_t)char_idx * 0x39 + 8));
+    const char *resolved = strtable_get_key(key);
+    snprintf(name, sizeof name, "%s", resolved ? resolved : key);
+    uitext_push(text, name, vp->w / 2, 70, 1, 0xc083ff);
+
+    if (pd)
+        paperdoll_draw_frame(pd, STATE_IDLE, 0, 0, vp, vp->w / 2, 230);
+
+    for (int i = 0; i < 3; i++)
+        fe_fill_rect(vp, vp->w / 2 - 12 + i * 12, 260, 6, 6,
+                     (i == sel) ? 0xd1b0ffu : 0x5e5e5eu, 255);
+
+    const char *go = strtable_get(6);   /* "Select" */
+    if (go)
+        uitext_push(text, go, vp->w / 2, 290, 1, 0xefddb1);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 2) {
+        fprintf(stderr, "uso: rayapp <assets_root> [--shot out.png N]\n");
+        return 2;
+    }
+    g_assets_root = argv[1];
+    const char *shot_path = NULL;
+    int shot_frames = 0;
+    for (int i = 2; i + 2 < argc; i++) {
+        if (!strcmp(argv[i], "--shot")) {
+            shot_path = argv[i + 1];
+            shot_frames = atoi(argv[i + 2]);
+        }
+    }
+    g_demo_active = (shot_path != NULL);
+
+    /* --- raylib --- */
+    SetTraceLogLevel(LOG_ERROR);
+    InitWindow(WIN_W, WIN_H, "AurumBladeEX - port minimo (raylib)");
+    /* Tick = 20Hz: el onDrawFrame del GLSurfaceView (classes.dex, clase w)
+     * mide el dt de ndkOpenGLDraw y hace Thread.sleep(50 - dt) -> frame
+     * minimo 50ms. El updateGame (unitWarMove 8px) corre 1 vez por frame. */
+    SetTargetFPS(20);
+
+    g_audio = audio_init(g_assets_root);
+
+    /* --shot: smoke test headless, sin pantallas de titulo (lider = char 0,
+     * como la demo anterior). */
+    if (g_demo_active) {
+        if (world_setup(0) != 0) return 1;
+        g_app_state = APP_PLAYING;
+    }
+
+    Canvas *vp = canvas_new(VIEW_W, VIEW_H);
+    Image img = { .data = vp->px, .width = VIEW_W, .height = VIEW_H,
+                  .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
+    Texture2D screen_tex = LoadTextureFromImage(img);
 
     int debug = 0;
     int frame_no = 0;
@@ -1167,11 +1356,81 @@ int main(int argc, char **argv)
                             board_cpto(*(const short *)(u + 0x94)) + 0x472c],
                     u[0x83], ((const UnitStat *)u)->status_96, u[0xd8], u[0xd9]);
         }
-        fprintf(stderr, "mapa %dx%d tiles, %dx%d px\n", m->w, m->h,
-                floor->w, floor->h);
+        fprintf(stderr, "mapa %dx%d tiles, %dx%d px\n", g_m->w, g_m->h,
+                g_floor->w, g_floor->h);
     }
 
+    /* seleccion de heroe: preview paperdoll cacheado (sel*6 = 0/6/12). */
+    int sel_hero = 0;
+    Paperdoll *sel_pd[3] = {0, 0, 0};
+
     while (!WindowShouldClose()) {
+        /* ---------- pantallas de menu (drawMainMenu @0x39338 /
+         * drawSelectHero @0x50adc adaptadas) ---------- */
+        if (g_app_state != APP_PLAYING) {
+            uitext_clear(&g_text);
+            if (g_app_state == APP_TITLE) {
+                menu_draw(vp, sel_hero, &g_text);
+                if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) {
+                    sel_hero = (sel_hero + 1) % MENU_N;
+                    audio_play_sfx(g_audio, 0x1b);
+                }
+                if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) {
+                    sel_hero = (sel_hero + MENU_N - 1) % MENU_N;
+                    audio_play_sfx(g_audio, 0x1b);
+                }
+                if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
+                    audio_play_sfx(g_audio, 0x1c);
+                    /* mainMenuKey @0x3a324: NEW GAME (KEY_STR_0) ->
+                     * seleccion de heroe; el resto sin port todavia. */
+                    if (sel_hero == 0)
+                        g_app_state = APP_SELECT_HERO;
+                }
+            } else if (g_app_state == APP_SELECT_HERO) {
+                if (!sel_pd[sel_hero]) {
+                    int parts[NUM_SLOTS];
+                    paperdoll_resolve_parts(sel_hero * 6, parts);
+                    sel_pd[sel_hero] = paperdoll_load(g_assets_root, parts,
+                                                      paperdoll_arch(sel_hero * 6));
+                }
+                select_draw(vp, sel_hero, sel_pd[sel_hero], &g_text);
+                if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+                    sel_hero = (sel_hero + 1) % 3;
+                    audio_play_sfx(g_audio, 0x1b);
+                }
+                if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                    sel_hero = (sel_hero + 2) % 3;
+                    audio_play_sfx(g_audio, 0x1b);
+                }
+                if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
+                    audio_play_sfx(g_audio, 0x1c);
+                    if (world_setup(sel_hero * 6) == 0) {
+                        g_app_state = APP_PLAYING;
+                        /* BGM provisional (productor real no recuperado). */
+                        audio_play_bgm(g_audio, 0);
+                    }
+                }
+                if (IsKeyPressed(KEY_ESCAPE))
+                    g_app_state = APP_TITLE;
+            }
+            UpdateTexture(screen_tex, vp->px);
+            BeginDrawing();
+            ClearBackground((Color){24, 24, 28, 255});
+            DrawTexturePro(screen_tex,
+                           (Rectangle){0, 0, VIEW_W, VIEW_H},
+                           (Rectangle){0, 0, WIN_W, WIN_H},
+                           (Vector2){0, 0}, 0.0f, WHITE);
+            fe_draw_uitext(&g_text);
+            EndDrawing();
+            continue;
+        }
+        if (!g_world_ready) {
+            BeginDrawing();
+            ClearBackground((Color){24, 24, 28, 255});
+            EndDrawing();
+            continue;
+        }
+
         /* ---------- input ---------- */
         int mdx = 0, mdy = 0;
         if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D) || demo_down(frame_no, KEY_RIGHT)) mdx += 1;
@@ -1221,7 +1480,7 @@ int main(int argc, char **argv)
         h0->dir = u0[0x97];   /* setUnitDirection escribe u[0x97] */
         for (int i = 1; i < N_HEROES; i++)
             if (((UnitStat *)(g_units + (size_t)g_hero[i].pool_idx * 0x1e0))->status_96 != 4)
-                follow_leader(&g_hero[i], g_hero[i - 1].pool_idx, m);
+                follow_leader(&g_hero[i], g_hero[i - 1].pool_idx, g_m);
 
         if (IsKeyPressed(KEY_K) || demo_hit(frame_no, KEY_K)) {
             if (dying) {
@@ -1233,16 +1492,16 @@ int main(int argc, char **argv)
             }
         }
         if (IsKeyPressed(KEY_H) || demo_hit(frame_no, KEY_H)) {
-            cenv.shake_flag = 1; g_shake_byte = 2;
+            g_camenv.shake_flag = 1; g_shake_byte = 2;
         }
         if (IsKeyPressed(KEY_Q) || demo_hit(frame_no, KEY_Q)) {
-            boss.hp -= 100;
-            if (boss.hp < 0) boss.hp = 0;
-            boss_refresh_phase(&boss);
+            g_boss.hp -= 100;
+            if (g_boss.hp < 0) g_boss.hp = 0;
+            boss_refresh_phase(&g_boss);
         }
         if (IsKeyPressed(KEY_I) || demo_hit(frame_no, KEY_I)) {
-            int id = demo_items[demo_idx % 6];
-            demo_idx++;
+            int id = g_demo_items[g_demo_idx % 6];
+            g_demo_idx++;
             ItemRef it = { (short)id, {0}, 1, 0 };
             snprintf(g_item_msg, sizeof g_item_msg,
                      "item %d: tipo=%d equip=%d precio=%d",
@@ -1256,6 +1515,8 @@ int main(int argc, char **argv)
                      "resetMyStat fase A: u[0x34]=%d", lv);
         }
         if (IsKeyPressed(KEY_F1)) debug = !debug;
+        if (IsKeyPressed(KEY_M))
+            g_mm_overlay_on = !g_mm_overlay_on;
         if (IsKeyPressed(KEY_E) || demo_hit(frame_no, KEY_E)) {
             if (g_dlg_open && g_dialog) {
                 g_dlg_entry++;
@@ -1300,11 +1561,11 @@ int main(int argc, char **argv)
                 (UnitStat *)(g_units + (size_t)g_hero[i].pool_idx * 0x1e0),
                 g_pause_byte);
 
-        boss.frame++;
-        boss_update(&boss, &bhooks);
-        if (boss.mode_c9 == 4 && boss.frame % 30 == 0) {
-            boss.mode_c9 = 0;
-            boss.tint_cc = 0;
+        g_boss.frame++;
+        boss_update(&g_boss, &g_bhooks);
+        if (g_boss.mode_c9 == 4 && g_boss.frame % 30 == 0) {
+            g_boss.mode_c9 = 0;
+            g_boss.tint_cc = 0;
         }
 
         g_obj_ops = 0;
@@ -1319,8 +1580,8 @@ int main(int argc, char **argv)
         g_oenv.aux_b = g_oenv.counter_b;
 
         refresh_unit_arrays();
-        camera_update(&cam, &cenv, g_upx, g_upy, MAX_UNITS);
-        camera_draw_limits(&cam);
+        camera_update(&g_cam, &g_camenv, g_upx, g_upy, MAX_UNITS);
+        camera_draw_limits(&g_cam);
         if (g_trace) {
             fprintf(stderr,
                     "T %d lead(%d,%d) dir=%d st=%d spd=%d ac=%d "
@@ -1328,8 +1589,8 @@ int main(int argc, char **argv)
                     frame_no, g_upx[g_hero[0].pool_idx], g_upy[g_hero[0].pool_idx],
                     h0->dir, ((UnitStat *)u0)->status_96, u0[0x83],
                     ((UnitStat *)u0)->frame_ac,
-                    cam.cur_x, cam.cur_y, cam.draw_col0, cam.draw_col1,
-                    cam.draw_row0, cam.draw_row1);
+                    g_cam.cur_x, g_cam.cur_y, g_cam.draw_col0, g_cam.draw_col1,
+                    g_cam.draw_row0, g_cam.draw_row1);
             for (int i = 1; i < N_HEROES; i++) {
                 const unsigned char *uu =
                     g_units + (size_t)g_hero[i].pool_idx * 0x1e0;
@@ -1338,37 +1599,37 @@ int main(int argc, char **argv)
             }
             fprintf(stderr, "\n");
         }
-        if (cenv.shake_flag && g_shake_byte == 0) cenv.shake_flag = 0;
+        if (g_camenv.shake_flag && g_shake_byte == 0) g_camenv.shake_flag = 0;
         if (g_shake_byte > 0 && frame_no % 10 == 0) g_shake_byte--;
 
         /* ---------- render (drawMap @0x33b3c) ---------- */
         memset(vp->px, 0, (size_t)vp->w * vp->h * 4);
-        int dx = cam.draw_x, dy = cam.draw_y;
+        int dx = g_cam.draw_x, dy = g_cam.draw_y;
         int sx, sy, w, h, ddx, ddy;
-        if (dx < 0) { ddx = -dx; sx = 0; w = ss.render_w + dx; }
-        else { ddx = 0; sx = dx; w = ss.render_w; if (floor->w < dx + w) w += floor->w - (dx + w); }
-        if (dy < 0) { ddy = -dy; sy = 0; h = ss.render_h + dy; }
-        else { ddy = 0; sy = dy; h = ss.render_h; if (floor->h < dy + h) h += floor->h - (dy + h); }
+        if (dx < 0) { ddx = -dx; sx = 0; w = g_ss.render_w + dx; }
+        else { ddx = 0; sx = dx; w = g_ss.render_w; if (g_floor->w < dx + w) w += g_floor->w - (dx + w); }
+        if (dy < 0) { ddy = -dy; sy = 0; h = g_ss.render_h + dy; }
+        else { ddy = 0; sy = dy; h = g_ss.render_h; if (g_floor->h < dy + h) h += g_floor->h - (dy + h); }
         if (w > 0 && h > 0)
-            canvas_copy_rect(vp, floor, sx, sy, w, h, ddx, ddy);
+            canvas_copy_rect(vp, g_floor, sx, sy, w, h, ddx, ddy);
 
-        int n_tiles = cam.map_w_tiles > 0 ? cam.map_w_tiles : 0;
-        for (int row = cam.draw_row0; row <= cam.draw_row1; row++) {
+        int n_tiles = g_cam.map_w_tiles > 0 ? g_cam.map_w_tiles : 0;
+        for (int row = g_cam.draw_row0; row <= g_cam.draw_row1; row++) {
             if (row < 0 || row >= 0x33) continue;
-            for (int col = cam.draw_col0; col <= cam.draw_col1; col++) {
+            for (int col = g_cam.draw_col0; col <= g_cam.draw_col1; col++) {
                 if (col < 0 || col >= n_tiles) continue;
                 int ty = row, tx = col;
-                if (tx >= m->w || ty >= m->h) continue;
+                if (tx >= g_m->w || ty >= g_m->h) continue;
 
                 /* ids animados capa3 (fuente 25, portal 48, ...): ops GRP
                  * por frame; ids >= 0x91 = spawns de unidad, no objetos. */
-                int oid = m->capa3[tx * m->h + ty];
+                int oid = g_m->capa3[tx * g_m->h + ty];
                 if (oid != 0xffff && map_obj_id_animated(oid)) {
                     int aox, aoy;
                     if (obj_img_get(oid) &&
                         map_obj_anchor(oid, g_objimg_h[oid], &aox, &aoy)) {
-                        int osx = tx * 18 + aox - cam.draw_x;
-                        int osy = ty * 18 + aoy - cam.draw_y;
+                        int osx = tx * 18 + aox - g_cam.draw_x;
+                        int osy = ty * 18 + aoy - g_cam.draw_y;
                         g_opn = 0;
                         obj_draw_object(&g_oenv, oid, oid, 0, 0, osx, osy,
                                         op_capture);
@@ -1407,7 +1668,7 @@ int main(int argc, char **argv)
                     if (g_hero[i].pool_idx == id) { hero_i = i; break; }
 
                 int spx, spy;
-                paperdoll_screen_pos(&cam, g_upx[id], g_upy[id], &spx, &spy);
+                paperdoll_screen_pos(&g_cam, g_upx[id], g_upy[id], &spx, &spy);
                 if (hero_i >= 0 && g_hero[hero_i].pd) {
                     Hero *hh = &g_hero[hero_i];
                     int mini = paperdoll_mini_dir(hh->dir);
@@ -1446,9 +1707,33 @@ int main(int argc, char **argv)
             }
         }
 
+        /* placas de nombre (drawNPCName @0x57eb0): NPC con nombre a <80px
+         * del lider; caja negra a 0x99 + borde (focused 0x63d2 / 0x5e5e5e)
+         * + texto centrado por UiTextList. */
+        {
+            const unsigned char *u0l = g_units +
+                (size_t)g_hero[0].pool_idx * 0x1e0;
+            for (int i = 0; i < MAX_UNITS; i++) {
+                const unsigned char *u = g_units + (size_t)i * 0x1e0;
+                if (!u[0xd8] || i == g_hero[0].pool_idx)
+                    continue;
+                NpcNamePlate plate;
+                if (!npc_name_plate(u, u0l, g_board, 0x33,
+                                    g_cam.draw_x, g_cam.draw_y, &plate))
+                    continue;
+                int pw = plate.text_w + 10;
+                int bx = plate.cx - pw / 2, by = plate.y - 9;
+                fe_fill_rect(vp, bx, by, pw, 0x12, 0x000000, 0x99);
+                fe_draw_box(vp, bx, by, pw, 0x10,
+                            plate.focused ? 0x63d2u : 0x5e5e5eu);
+                uitext_push(&g_text, plate.name, plate.cx, plate.y - 1, 4,
+                            plate.focused ? 0xd1b0ffu : 0xabababu);
+            }
+        }
+
         /* boss marker (rombo azul; el visual de boss usa anims de skill aun sin port de sprites) */
         {
-            int bpx = g_boss_px - cam.draw_x, bpy = g_boss_py - cam.draw_y;
+            int bpx = g_boss_px - g_cam.draw_x, bpy = g_boss_py - g_cam.draw_y;
             for (int r = -5; r <= 5; r++) {
                 int yy = bpy + r;
                 if (yy < 0 || yy >= vp->h) continue;
@@ -1460,7 +1745,7 @@ int main(int argc, char **argv)
                     p[0] = 0x20; p[1] = 0x40; p[2] = 0xe0; p[3] = 0xff;
                 }
             }
-            if (boss.mode_c9 == 4) {
+            if (g_boss.mode_c9 == 4) {
                 for (int r = -8; r <= 8; r++) {
                     int yy = bpy + r;
                     if (yy < 0 || yy >= vp->h) continue;
@@ -1476,9 +1761,12 @@ int main(int argc, char **argv)
             }
         }
 
-        /* HUD del lider (drawHPMPGage @0x37de2): HP tipo 0 (fill 0x43px) y
-         * MP tipo 1 (0x4a), stats reales del record (setMyStat: u+0x1c/0x20
-         * HP, u+0x24/0x28 MP). fill 6px de alto + marco vectorial. */
+        /* HUD jugando (drawWarStat @0x5bfd4, estado 12 de gamePlayingPaint):
+         * caja del lider + retrato + barras HP/MP/3a right-aligned desde
+         * playing_65 + buffs; el nivel real vive en u+0x90 (drawWarStat lo
+         * confirma; u+0x70 era un campo distinto). El texto sale por
+         * UiTextList y lo rasteriza fe_draw_uitext tras UpdateTexture. */
+        uitext_clear(&g_text);
         {
             const unsigned char *u0h = g_units +
                 (size_t)g_hero[0].pool_idx * 0x1e0;
@@ -1490,23 +1778,43 @@ int main(int argc, char **argv)
             if (hp > hpmax) hp = hpmax;
             if (mp < 0) mp = 0;
             if (mp > mpmax) mp = mpmax;
-            hud_draw_gage_frame(vp, 7, 5, 0x43, 0);
-            hud_draw_hpmp_gage(vp, 8, 6, hp, hpmax, 0);
-            hud_draw_gage_frame(vp, 7, 17, 0x4a, 1);
-            hud_draw_hpmp_gage(vp, 8, 18, mp, mpmax, 1);
             g_hud_hp = hp; g_hud_hpmax = hpmax;
             g_hud_mp = mp; g_hud_mpmax = mpmax;
-            g_hud_lvl = *(const unsigned short *)(u0h + 0x70);
+            g_hud_lvl = *(const short *)(u0h + 0x90);
+            hud_draw_war_stat(vp, u0h, &g_text, frame_no);
+        }
+
+        /* minimapa HUD (drawDetailMiniMap @0x4d30c, clip 45x45) y overlay
+         * completo con M (drawMiniMap @0x51098 + drawDetailMiniMap2). */
+        if (g_mm_ready && g_mm_hud_on) {
+            const unsigned char *u0h = g_units +
+                (size_t)g_hero[0].pool_idx * 0x1e0;
+            minimap_draw_hud(vp, &g_mm, VIEW_W - 0x30, 3,
+                             *(const short *)(u0h + 0x92),
+                             *(const short *)(u0h + 0x94),
+                             g_m->w * 0x12, g_m->h * 0x12);
+        }
+        if (g_mm_ready && g_mm_overlay_on) {
+            const unsigned char *u0h = g_units +
+                (size_t)g_hero[0].pool_idx * 0x1e0;
+            char map_name[64];
+            const char *mn = strtable_get_map_name(g_cur_map, map_name,
+                                                   sizeof map_name);
+            minimap_draw_overlay(vp, &g_mm, VIEW_W / 2, VIEW_H / 2, 0,
+                                 *(const short *)(u0h + 0x92),
+                                 *(const short *)(u0h + 0x94),
+                                 u0h[0x97], frame_no,
+                                 g_m->w * 0x12, g_m->h * 0x12, mn, &g_text);
         }
 
         if (debug) {
-            for (int ty2 = cam.draw_row0; ty2 <= cam.draw_row1; ty2++) {
-                for (int tx2 = cam.draw_col0; tx2 <= cam.draw_col1; tx2++) {
-                    if (tx2 < 0 || ty2 < 0 || tx2 >= m->w || ty2 >= m->h) continue;
-                    int px0 = tx2 * 18 - cam.draw_x, py0 = ty2 * 18 - cam.draw_y;
+            for (int ty2 = g_cam.draw_row0; ty2 <= g_cam.draw_row1; ty2++) {
+                for (int tx2 = g_cam.draw_col0; tx2 <= g_cam.draw_col1; tx2++) {
+                    if (tx2 < 0 || ty2 < 0 || tx2 >= g_m->w || ty2 >= g_m->h) continue;
+                    int px0 = tx2 * 18 - g_cam.draw_x, py0 = ty2 * 18 - g_cam.draw_y;
                     if (px0 < 0 || py0 < 0 || px0 + 18 > vp->w || py0 + 18 > vp->h) continue;
                     uint8_t *p = vp->px + ((size_t)(py0 + 17) * vp->w + px0 + 17) * 4;
-                    if (m->flags[tx2 * m->h + ty2] != 0) { p[0]=0xff; p[1]=0x60; p[2]=0x20; p[3]=0xff; }
+                    if (g_m->flags[tx2 * g_m->h + ty2] != 0) { p[0]=0xff; p[1]=0x60; p[2]=0x20; p[3]=0xff; }
                     else if (g_board[tx2 * 0x33 + ty2 + 0x472c] != 0xff) { p[0]=0x40; p[1]=0xff; p[2]=0x40; p[3]=0xff; }
                     else { p[0]=0x80; p[1]=0x80; p[2]=0x80; p[3]=0xff; }
                 }
@@ -1514,6 +1822,10 @@ int main(int argc, char **argv)
         }
 
         UpdateTexture(screen_tex, vp->px);
+
+        /* BGM (streaming) + pausa mientras hay dialogo abierto. */
+        audio_update(g_audio);
+        audio_set_paused(g_audio, g_dlg_open);
 
         BeginDrawing();
         ClearBackground((Color){24, 24, 28, 255});
@@ -1529,17 +1841,17 @@ int main(int argc, char **argv)
                  16, 12, 16, (Color){255, 255, 255, 255});
         char hud[160];
         (void)g_obj_ops;
-        (void)demo_items;
+        (void)g_demo_items;
         snprintf(hud, sizeof hud,
                  "mapa 0  cam=(%d,%d)  fase boss=%d hp=%d/%d  pool: %d enemigos",
-                 cam.draw_x, cam.draw_y, boss_phase_of(boss.hp, boss.hp_max),
-                 boss.hp, boss.hp_max, (signed char)g_unit_counts[1]);
+                 g_cam.draw_x, g_cam.draw_y, boss_phase_of(g_boss.hp, g_boss.hp_max),
+                 g_boss.hp, g_boss.hp_max, (signed char)g_unit_counts[1]);
         DrawText(hud, 8, WIN_H - 66, 18, (Color){255, 230, 120, 255});
         DrawText(g_item_msg, 8, WIN_H - 44, 18, (Color){140, 220, 255, 255});
         DrawText(g_combat_msg, 8, WIN_H - 22, 18, (Color){255, 160, 140, 255});
         DrawText(TextFormat("objdraw ops: %d  frame %d", g_obj_ops, frame_no),
                  8, 26, 15, (Color){170, 170, 170, 255});
-        DrawText("WASD mover | ESPACIO atacar | E dialogo | I items | R resetstat | Q boss | K muerte | H shake | F1 debug | ESC salir",
+        DrawText("WASD mover | ESPACIO atacar | E dialogo | I items | R resetstat | Q boss | K muerte | H shake | M minimapa | F1 debug | ESC salir",
                  8, WIN_H - 22, 15, (Color){170, 170, 170, 255});
 
         if (g_dlg_open) {
@@ -1567,6 +1879,10 @@ int main(int argc, char **argv)
     for (int i = 0; i < N_HEROES; i++)
         if (g_hero[i].pd) paperdoll_free(g_hero[i].pd);
     hud_free();
+    if (g_mm_ready) minimap_free(&g_mm);
+    if (g_audio) audio_free(g_audio);
+    for (int i = 0; i < 3; i++)
+        if (sel_pd[i]) paperdoll_free(sel_pd[i]);
     if (g_dialog) dialog_free(g_dialog);
     for (int i = 0; i < 0x91; i++)
         free(g_objimg[i]);
@@ -1574,8 +1890,8 @@ int main(int argc, char **argv)
     UnloadTexture(screen_tex);
     CloseWindow();
     free(g_board);
-    map_free(m);
-    canvas_free(floor);
+    map_free(g_m);
+    canvas_free(g_floor);
     return 0;
 }
 

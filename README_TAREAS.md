@@ -80,21 +80,53 @@ Milestones (cada uno = jugable/verificable en PC; sin GPU ni Android):
       contract_combat §7.
 - [ ] **M3 — UI in-game**: drawGameUIMapBox (barras hp/mp), inventario
       (itemicon, ITEM_DATA), skill tree (drawInGameMenuSkillTree @0x533f8),
-      tienda (KAPRA_SERVICE_DATA). El visual de unidades
-      (setUnitImageNumber) ya está en M1; queda drawNPCName (etiquetas).
+      tienda (KAPRA_SERVICE_DATA).
       **AVANCE (Sesion 12)**: drawHPMPGage @0x37de2 PORTADO
       (`port/src/hud.{h,c}`, fill 2x6 desde playing_63.png, math idiv
       exacta, CLI `gage` + golden 10/10) + gauges HP/MP/nivel del lider
-      integrados en el rayapp. Queda: marco real del gauge (caller
-      corrompido en el pdc), numeros con sprites (drawImageNumber),
-      quick-slots de skill (fcn.0003db36 lee u+0x1c..0x28), retrato.
+      integrados en el rayapp.
+      **AVANCE (Sesion 13)**: drawWarStat @0x5bfd4 PORTADO COMPLETO
+      (caja del lider 0x71717f/0x25252f α0x96, cara playing_15, retrato
+      playing_64 α200 con blink <30% HP, barras right-aligned desde
+      playing_65 HP/MP/3a, barra compacta de HP, buffs 8x8 playing_63,
+      Lv desde u[0x90]) + drawNPCName @0x57eb0 (placas de nombre con
+      filtro de distancia 0x1901 y focused por tiles DIRVEC,
+      `port/src/npcname.{h,c}`) + drawMiniMap @0x51098 HUD +
+      createDetailMiniMap @0x494e0 / drawDetailMiniMap @0x4d30c overlay
+      con nombre del mapa (MAP_NAME @0xbad9f + KEY_STR,
+      `port/src/minimap.{h,c}`) + infra de texto `port/src/uitext.{h,c}`
+      (UiTextList: el texto NO va al canvas CPU, rayapp lo rasteriza ×2).
+      CLI `npcname`/`minimap`/`warstat` + `tests/ui_test.py` 20/20
+      (warstat con recompute pixel-exacto completo + sondas de color).
+      Queda: marco real del gauge (caller corrompido en el pdc), numeros
+      con sprites (drawImageNumber), quick-slots de skill
+      (fcn.0003db36 lee u+0x1c..0x28), inventario/skill tree/tienda.
 - [ ] **M4 — Pantalla principal y flujo**: jumptable de updateGamePlaying
       (máquina de estados), título → nueva partida (selectHeroTouch
       @0x4a7b0) → jugar, sin atajos de demo. Aquí muere el "demo hardcode"
       del rayapp (los 3 héroes/enemigos fijos pasan a venir de datos).
+      **AVANCE (Sesion 13)**: máquina de estados en rayapp APP_TITLE →
+      APP_SELECT_HERO → APP_PLAYING; título (drawMainMenu @0x39338:
+      logo open_0 + menú KEY_STR_0..3, layout original ancla a
+      screenW-0xe2 y desborda 480x320 → adaptación centrada documentada;
+      navegación mainMenuKey @0x3a324, solo NEW GAME activo) y selección
+      de héroe (drawSelectHero @0x50adc: nombre CHAR_NAME, preview
+      paperdoll, 3 dots; confirm = charIdx = sel*6 como selectHeroTouch
+      @0x4a7b0, que ya alimenta world_setup con datos reales). SFX de
+      menú play(0x1b)/play(0x1c). Queda: jumptable de updateGamePlaying
+      @0x65718 (productor BGM y estados 12+ reales), resto de entradas
+      de menú (CONTINUE/ etc.), los compañeros sel*6+1/+2 siguen siendo
+      spawn de demo.
 - [ ] **M5 — Efectos**: partículas (createParticleObject), img/effects,
       emoticons, animaciones de skill (bloques 16-19 de entry0).
 - [ ] **M6 — Audio**: BGM_LoadResource sobre sound/*.mp3 + SFX.
+      **AVANCE (Sesion 13)**: `port/src/audio.{h,c}` (InitAudioDevice,
+      BGM por UpdateMusicStream con pausa al abrir diálogo, SFX play(id)
+      @0x68a20: ids <12 = BGM, 12..31 = SFX; 0x1b/0x1c = UI
+      select/confirm) + audio_update() integrado al loop del rayapp.
+      Queda: productor BGM real por mapa (jumptable de
+      updateGamePlaying @0x65718; hoy track 0 provisional para el grupo
+      1000 exterior) y wiring completo de SFX de juego.
 - [ ] **M7 — Zonas (278 mapas)**: replay masivo con eventsim/move como
       golden batch por mapa; loadFieldEnemy, minimapa, portales/exits
       end-to-end.

@@ -4,6 +4,105 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 (dirección del binario, script, o imagen).
 
 ---
+## Sesion 13: UI COMPLETA (nombres NPC + minimapa + drawWarStat) + AUDIO + TITULO/SELECCION DE HEROE
+
+### 1. Tabla de strings del arsc — strtable (getLocalizedString @0x2cc74)
+
+- `tools/extract_strings.py` extrae 2059 strings del resources.arsc
+  (clave NUMERO -> texto, idioma psh) y genera `port/src/strtable_data.h`.
+- `port/src/strtable.{h,c}`: `strtable_get_key` resuelve `KEY_STR_N` y
+  claves crudas (`CHAR_NAME`, `MAP_NAME`); `strtable_get_map_name`
+  resuelve MAP_NAME @0xbad9f (278 x 0x31, termino confirmado justo antes
+  de MAP_DATA @0xbe2d6) con KEY_STR o texto UTF-8 crudo.
+- Fix del extractor: escapado de `\n`/`\r`/`\t` (antes inyectaba saltos
+  literales en el header generado).
+
+### 2. Placas de nombre de NPC (drawNPCName @0x57eb0)
+
+- `port/src/npcname.{h,c}`: filtro dist^2 < 0x1901 al lider; focused =
+  tile lateral del NPC (DIRVEC[0,2,4,6]) ocupa al lider Y tile frontal
+  del lider (DIRVEC[u[0x97]]) ocupa al NPC; nombre =
+  CHAR_NAME[charIdx*0x39+8] via strtable; caja FillBox negro α0x99 +
+  DrawBox 0x63d2:0x5e5e5e + texto centrado 0xd1b0ff:0xababab.
+- Integrado en rayapp: las placas se encolan por UiTextList y el marco
+  dibuja caja+texto tras UpdateTexture.
+
+### 3. Minimapa (drawMiniMap @0x51098 HUD + createDetailMiniMap @0x494e0 /
+###    drawDetailMiniMap @0x4d30c overlay)
+
+- `port/src/minimap.{h,c}`: textura 2x2 px por tile del mapa (mapData_0
+  50x50 -> 100x100), HUD con marco/clip 45x45 y marcador del lider
+  (u+0x92/0x94 escalado a w*0x12), overlay centrado con caja 0x1a del
+  mapa actual + nombre del mapa + prompt KEY_STR_192 ("Switch to Detail
+  Map"); tecla M alterna el overlay. Icono de flag del overlay: deuda
+  (flag==0).
+
+### 4. drawWarStat @0x5bfd4 PORTADO COMPLETO (`hud_draw_war_stat`)
+
+- Caja del lider (sw-0x87, 0x34, 0x87, 0x19) borde 0x71717f fill
+  0x25252f α0x96; nombre color u[0x6c]?0xc083ff:0xb3b3c4; cara
+  playing_15; Lv 0xff9c00 desde u[0x90] (nivel real, confirmado por el
+  asm; u[0x70] NO es el nivel); barra compacta de HP (sw-0x5f, 0x45,
+  0x5a, 3) fill hp*0x59/hpmax rojo 0xf32f06; retrato playing_64 α200 en
+  (2,2) con parpadeo triangulo tick%12 si HP<30%; barras right-aligned
+  desde playing_65 (HP 0x1f,5 / MP 0x1f,0xe / 3a u+0x88 0x1f,0x16) con
+  srcx = barW - fill; buffs 8x8 playing_63 blink tick%6.
+- Reemplaza a los gauges de la Sesion 12 en el rayapp (el gage CLI/golden
+  queda como verificacion del primitivo).
+- Texto: `port/src/uitext.{h,c}` — UiTextReq encoladas (max 24) y
+  rasterizadas por el front-end (raylib DrawText x2); el canvas CPU se
+  queda sin texto (igual que los dialogos).
+
+### 5. Audio (`port/src/audio.{h,c}`)
+
+- InitAudioDevice + BGM (LoadMusicStream/PlayMusicStream +
+  `audio_update()` con UpdateMusicStream en el loop) + SFX `play(id)
+  @0x68a20` (ids <12 = BGM, 12..31 = SFX; 0x1b=27 select, 0x1c=28
+  confirm). Pausa automatica del BGM mientras hay dialogo abierto
+  (audio_set_paused(g_audio, g_dlg_open)).
+- Deuda: productor BGM real por mapa (jumptable de updateGamePlaying
+  @0x65718 no recuperada del pdc); hoy track 0 provisional para el grupo
+  1000 exterior.
+
+### 6. Pantalla principal y seleccion de heroe (M4)
+
+- Maquina de estados en rayapp: APP_TITLE → APP_SELECT_HERO →
+  APP_PLAYING (world_setup ahora es `world_setup(int leader_char)` y
+  todo el init vive ahi).
+- Titulo (drawMainMenu @0x39338 + mainMenuKey @0x3a324): logo open_0
+  (322x216) + 4 entradas KEY_STR_0..3; el layout original ancla a
+  screenW-0xe2 / screenH-0x5b y desborda 480x320 -> adaptacion centrada
+  documentada (logo (79,10), cajas 200px x=140, y0=150, spacing 0x32).
+  Solo NEW GAME activo (como mainMenuKey con la tabla [77,72,1,33,73,
+  66,120,68]); SFX 0x1b/0x1c en navegacion/confirm.
+- Seleccion (drawSelectHero @0x50adc + selectHeroTouch @0x4a7b0):
+  CHARACTER=KEY_STR_5, nombre CHAR_NAME, preview paperdoll del heroe en
+  (240,230), 3 dots, "Select"=KEY_STR_6; confirm -> charIdx = sel*6 que
+  alimenta world_setup (heroes sel*6, sel*6+1, sel*6+2; companeros aun
+  de demo) + BGM.
+
+### 7. Verificacion
+
+- `tests/ui_test.py` NUEVO: 20 checks (strtable 3, npcname 5, minimap 4,
+  warstat 8) con referencia Python independiente; warstat incluye
+  recompute pixel-exacto de TODA la cobertura del canvas (caja+cara+
+  retrato+barras+cajaLv, union exacta) y sondas de color por run
+  (ROW y x0 x1 rrggbb) para la barra compacta solapada por la caja:
+  **20/20**.
+- Suite completa regresion: 21/21 archivos de test verdes.
+- Smoke del rayapp con dump de frames (stub): titulo (f001) →
+  seleccion (f003) → juego (f010+: minimapa HUD blanco, retrato,
+  warstat blend sobre el mundo) → overlay M oscurece fondo y el
+  minimapa pasa bajo el overlay → hold RIGHT anima el mundo frame a
+  frame.
+
+### Deuda nueva documentada
+
+- Marco gauge real (caller corrompido en el pdc), drawImageNumber,
+  quick-slots, jumptable de updateGamePlaying (estados 12+ y productor
+  BGM), icono flag==0 del overlay, dirty-rect del UpdateTexture.
+
+---
 ## Sesion 12: RENDER DE UNIDADES DESDE EL POOL + CADENA DE SEGUIDORES + HUD (drawHPMPGage @0x37de2)
 
 ### 1. NPCs/objetos que desaparecian al acercarse — dos causas de raiz

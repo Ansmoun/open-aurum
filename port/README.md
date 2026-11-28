@@ -27,6 +27,18 @@ juego normal el input es exclusivamente del jugador.
 Nota de build: raylib y el port incrustan ambos `stb_image`; el enlazado usa
 `-Wl,--allow-multiple-definition` (primera definicion gana; mismo codigo).
 
+### Dialogos en espanol
+
+El dialogo de la demo arranca en espanol (`lang 1 -> res/SDIADATA%d.dat`,
+UTF-8). Los 419 archivos los genera `tools/pack_sdiadata.py` desde EDIADATA
+(estructura 1:1, entradas marcador '이티' re-inyectadas byte a byte y
+saltadas al renderizar) + `port/i18n/dialogs_es.jsonl` (traduccion);
+`tests/dialogs_es_test.py` los valida. CLI sin raylib:
+`paperdoll <assets_root> dialog 1 3`.
+
+> Nota: solo la fuente por defecto de raylib cubre Latin-1, suficiente para
+> los acentos y signos ¿¡ del espanol; no soporta texto coreano/japones.
+
 ## Estado
 
 | Módulo | Origen (Ghidra, addr = ELF + 0x10000) | Verificación |

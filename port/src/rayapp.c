@@ -628,11 +628,22 @@ static int g_dlg_open;
 static char g_dlg_wrapped[8][96];
 static int g_dlg_lines;
 
-static int filter_ascii(unsigned char c)
+/* Entradas marcador de prueba ('이티' en EUC-KR = C0 CC C6 BC): re-inyectadas
+ * byte a byte en SDIADATA para mantener 1:1 con EDIADATA (docs/dialogos.md
+ * 9.4: no deben mostrarse jamas). */
+static int dlg_entry_is_marker(const DialogEntry *e)
 {
+    return e->len >= 4 && e->text[0] == 0xc0 && e->text[1] == 0xcc &&
+           e->text[2] == 0xc6 && e->text[3] == 0xbc;
+}
+
+/* Passthrough UTF-8: los bytes >= 0x80 (lead + continuacion) pasan intactos
+ * para que DrawText (fuente latin-1 del default font) renderice acentos.
+ * Solo se filtran bytes de control. */
+static int filter_utf8(unsigned char c)
+{
+    if (c >= 0x80) return c;
     if (c >= 32 && c < 127) return c;
-    if (c == 0x92 || c == 0xa1) return '\'';   /* comilla curva cp1252 */
-    if (c == 0x93 || c == 0x94) return '"';
     return '?';
 }
 
@@ -642,7 +653,7 @@ static void wrap_dialog_text(const unsigned char *text, int len)
     char flat[512];
     int n = 0;
     for (int k = 0; k < len && n < 500; k++)
-        flat[n++] = (char)filter_ascii(text[k]);
+        flat[n++] = (char)filter_utf8(text[k]);
     flat[n] = 0;
     int pos = 0;
     while (pos < n && g_dlg_lines < 8) {
@@ -652,6 +663,11 @@ static void wrap_dialog_text(const unsigned char *text, int len)
             int cut = pos + take;
             while (cut > pos && flat[cut] != ' ') cut--;
             if (cut > pos) take = cut - pos + 1;
+            /* no cortar secuencias multibyte UTF-8: si el primer byte de la
+             * linea siguiente es de continuacion (0x80-0xBF), retroceder */
+            while (take > 1 && (unsigned char)flat[pos + take] >= 0x80 &&
+                   (unsigned char)flat[pos + take] <= 0xBF)
+                take--;
         }
         memcpy(g_dlg_wrapped[g_dlg_lines], flat + pos, (size_t)take);
         g_dlg_wrapped[g_dlg_lines][take] = 0;
@@ -776,8 +792,8 @@ int main(int argc, char **argv)
     CameraEnv cenv = { ss.off_x, ss.off_y, ss.render_w, ss.render_h,
                        0, 1, &g_shake_byte };
 
-    /* --- dialogo (escena 3, ingles) --- */
-    dialog_scene_path(path, sizeof path, g_assets_root, 0, 3);
+    /* --- dialogo (escena 3, espanol: lang 1 -> SDIADATA) --- */
+    dialog_scene_path(path, sizeof path, g_assets_root, 1, 3);
     g_dialog = dialog_load(path);
 
     /* --- items demo --- */
@@ -888,8 +904,11 @@ int main(int argc, char **argv)
                 g_dlg_entry = 0;
             } else {
                 g_dlg_entry++;
-                if (g_dlg_entry >= g_dialog->count) g_dlg_open = 0;
             }
+            while (g_dlg_open && g_dlg_entry < g_dialog->count &&
+                   dlg_entry_is_marker(&g_dialog->entries[g_dlg_entry]))
+                g_dlg_entry++;
+            if (g_dlg_entry >= g_dialog->count) g_dlg_open = 0;
             if (g_dlg_open) {
                 const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
                 wrap_dialog_text(e->text, e->len);

@@ -45,7 +45,8 @@ def c_dump(lang, scene):
 
 
 def main():
-    sets = {0: "EDIADATA*.dat", 1: "diaData/diaData_*.dat", 2: "JDIADATA*.dat"}
+    sets = {0: "EDIADATA*.dat", 1: "SDIADATA*.dat",
+            2: "JDIADATA*.dat", 3: "diaData/diaData_*.dat"}
     total = ok = fail = skipped = 0
     for lang, pattern in sets.items():
         for path in sorted(glob.glob(os.path.join(ASSETS, pattern))):

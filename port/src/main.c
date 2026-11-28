@@ -173,7 +173,7 @@ int main(int argc, char **argv)
     if (argc < 4) {
         fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx] [traje_body] [ocultar_slots]\n"
                         "      %s <assets_root> scaled <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx] [modo 1|2|9] [escala] (drawScalingUnit @0x554b8)\n"
-                        "      %s <assets_root> dialog <lang 0=EN|1=KO|2=JP> <escena> [out.txt] (loadDialogBuffer @0x5a77c)\n"
+                        "      %s <assets_root> dialog <lang 0=EN|1=ES|2=JP|3=KO> <escena> [out.txt] (loadDialogBuffer @0x5a77c)\n"
                         "      %s <assets_root> map <mapId> <out.ppm> (suelo compuesto, createFullMap @0x49aa4)\n"
                         "      %s <assets_root> mapfull <mapId> <out.ppm> (suelo + objetos capa3, drawMap @0x33b3c)\n"
                         "      %s <assets_root> camera <mapW> <mapH> <frames> <tx> <ty> [shake] [dir] (setCamera @0x33fe4 / updateCamera @0x34098 / setDrawLimit @0x33e78)\n"
@@ -738,7 +738,7 @@ int main(int argc, char **argv)
         return rc == 0 ? 0 : 1;
     }
     if (!strcmp(argv[2], "dialog")) {
-        /* dialog <lang:0=EN|1=KO|2=JP> <escena> [out.txt] — loadDialogBuffer @0x5a77c */
+        /* dialog <lang:0=EN|1=ES|2=JP|3=KO> <escena> [out.txt] — loadDialogBuffer @0x5a77c */
         if (argc < 5) { fprintf(stderr, "dialog necesita <lang> <escena> [out.txt]\n"); return 2; }
         int lang = atoi(argv[3]);
         int scene = atoi(argv[4]);

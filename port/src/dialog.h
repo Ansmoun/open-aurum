@@ -17,6 +17,10 @@
  * Ruta por idioma (sprintf en 0x86f8b/0x86f94/0x76fb1, ELF):
  *   lang==0 -> "res/EDIADATA%d.dat" (ingles), lang==2 -> "res/JDIADATA%d.dat"
  *   (japones), resto -> "res/diaData/diaData_%d.dat" (coreano, EUC-KR).
+ *   El port anade lang==1 -> "res/SDIADATA%d.dat" (espanol, UTF-8), generado
+ *   por tools/pack_sdiadata.py desde EDIADATA + port/i18n/dialogs_es.jsonl:
+ *   las entradas marcador de prueba ('이티', EUC-KR) se re-inyectan byte a
+ *   byte y deben saltarse al renderizar, el resto es UTF-8.
  *
  * speaker especial de la entry 0 (loadDialogBuffer 0x5a838-0x5a856):
  *   0x6a/0x6b -> flag multi-pagina = 1; 0x6e -> otra bandera; y fija 0x28 (40).
@@ -43,7 +47,8 @@ typedef struct {
 Dialog *dialog_load(const char *path);
 void dialog_free(Dialog *d);
 
-/* Ruta del archivo de escena N para el idioma dado (0=EN, 2=JP, resto=KO). */
+/* Ruta del archivo de escena N para el idioma dado
+ * (0=EN, 1=ES/port, 2=JP, resto=KO). */
 void dialog_scene_path(char *buf, int bufsize, const char *assets_root,
                        int lang, int scene);
 

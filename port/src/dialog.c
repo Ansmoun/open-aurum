@@ -68,9 +68,12 @@ void dialog_scene_path(char *buf, int bufsize, const char *assets_root,
                        int lang, int scene)
 {
     /* sprintf @0x5a7b0: lang 0 -> EDIADATA (EN), lang 2 -> JDIADATA (JP),
-     * resto -> diaData (KO). */
+     * resto -> diaData (KO). El port anade lang 1 -> SDIADATA (ES, UTF-8,
+     * generado por tools/pack_sdiadata.py). */
     if (lang == 0)
         snprintf(buf, (size_t)bufsize, "%s/EDIADATA%d.dat", assets_root, scene);
+    else if (lang == 1)
+        snprintf(buf, (size_t)bufsize, "%s/SDIADATA%d.dat", assets_root, scene);
     else if (lang == 2)
         snprintf(buf, (size_t)bufsize, "%s/JDIADATA%d.dat", assets_root, scene);
     else

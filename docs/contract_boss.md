@@ -3,7 +3,8 @@
 Estado: **VERIFICADO y PORTADO** (Sesion 5e noche). Golden:
 `tests/bossanim_test.py` — 25.640 checks C vs referencia Python independiente,
 0 fallas. Fuente de las tablas: `port/src/bossanim_tables.h` (generado por
-`tools/bossdump.py`).
+`tools/bossdump.py`). El bucle de AI (`updateBossUnit`) tambien esta portado:
+`port/src/boss.{h,c}`, golden `tests/boss_test.py` (217.352 checks, 0 fallas).
 
 Convencion de direcciones: el pseudocodigo de `extracted/pdc/` (Ghidra) usa
 image base 0x10000 -> **direccion ELF = direccion Ghidra - 0x10000**. Este doc
@@ -25,8 +26,10 @@ fase = 2 si hp <= hp_max*3/10; 1 si hp <= hp_max*7/10; si no 0
 - `hp` = i32 @+0x1c, `hp_max` = i32 @+0x20 del unit.
 - Se guarda en el global **byte @0x1109cc** (slot GOT 0x79c80) por el setter
   inline @0x5bf3c.
-- Ademas escribe `5` en el global i32 @0x11c440 (slot 0x79c78) que
-  `updateBossUnit` caso 1 usa como **duracion de preparacion**.
+- Escribe `5` (INCONDICIONAL, `str r2,#5` @0x5c0b0) en el global i32
+  **@0x11c470** (slot 0x79ca0) = **timer universal** de la AI de boss
+  (retardo tras el cambio de fase; lo consumen los casos 1/3/0xb/0xd/0xe
+  de `updateBossUnit` y lo escribe `useBossSkill` con la duracion).
 
 ## 3. Fila de datos por fase — `getBossDataValue` @0x5becc
 
@@ -72,7 +75,8 @@ Dos contadores globales (i32): **movimiento @0x11c44c** y **ataque
    `skill = data[fase*19 + atk*3 + 7]`; repite mientras `skill < 0`
    (patrones sin skill se saltan).
 4. `unit[0x83] = data[idx0]`; si `> 0` -> `setBossTargetArea`.
-5. Duracion global @0x11c440 = `data[idx2]`.
+5. Contador de repeticiones **@0x11c440** (slot 0x79d08) = `data[idx2]`
+   (lo consume el caso 0xb para repetir el skill; NO es el timer).
 
 **El contador de ataque @0x11c444 es el mismo global que leen las funciones
 de anim** (§5): el patron de ataque elegido determina que anim-set se usa.
@@ -130,19 +134,41 @@ global timer @0x11c470 = duracion;  unit[0x83] = data[idx1]
 
 ## 7. Bucle de AI — `updateBossUnit` @0x5cd68 (estados `unit[0x96]`)
 
+**PORTADO** en `port/src/boss.{h,c}` con hooks inyectables (movimiento,
+efectos, eventos). Golden: `tests/boss_test.py` — 217.352 lineas de traza
+comparadas (81 casos: 6 bosses x 4 niveles de HP x 3 seeds x 3000 ticks +
+muerte + guard_off), 0 fallas. Verificados contra el desensamblado linea a
+linea: casos 0, 1, 3, 0xb (incluye `frame&1` del teleport), 0xc, 0xd, 0xe,
+4 y `useBossSkill`.
+
+Globales (todos resueltos por slot GOT):
+| global | direccion | papel |
+|--------|-----------|-------|
+| timer universal | **0x11c470** | casos 1 (timeout), 3 (`data[idx3]`), 0xb (duracion skill via `useBossSkill`), 0xd (`data[idx4]`), 0xe (chase) y el `=5` de `setBossDifficultiy` |
+| repeticiones | **0x11c440** | `data[idx2]` (`setBossNextPattern`); caso 0xb: repite skill mientras >0 |
+| patron movimiento | 0x11c44c | contador 0..3 |
+| patron ataque | 0x11c444 | contador 0..3; el que leen las funciones de anim |
+| fase boss | 0x1109cc (byte) | la escribe `setBossDifficultiy` |
+| tinte post-skill | DAT_0006d078 = **0x87d2ee** | `unit[0xcc]` en caso 0xd (azul claro) |
+
 | estado | comportamiento |
 |--------|----------------|
-| 0 | `setBossNextPattern` -> estado 3 |
-| 1 | `moveBoss2Target`; si llega o `unit[0xac] >= global 0x11c440` -> estado 0 |
-| 3 | `moveBoss2Target`; al llegar: timer 0x11c440 = `data[idx3]` -> estado 0xc (READY) |
+| 0 | `setBossNextPattern` (fase + patrones + flag83/target + repeats) -> estado 3 |
+| 1 | `moveBoss2Target`; si llega -> re-target; `unit[0xac] >= 0x11c470` -> estado 0 |
+| 3 | `moveBoss2Target`; al llegar: 0x11c470 = `data[idx3]` -> estado 0xc (READY) |
 | 0xc | mientras timer: `callBossReadyAttackEffect`; al terminar: estado 0xb + `useBossSkill` |
-| 0xb | skill en curso; caso especial skill-set 0x23(35): teleport con `checkPositionMoveO`; si `unit[0x83]` > 0 persigue; al terminar timer: estado 0xd (boss 0x6f -> 0 directo) |
-| 0xd | estado 0xe; timer = `data[idx4]`; **`unit[0xc9]=5` (tinte) + `unit[0xcc]=color`** (drawUnitImg modo 5) |
-| 0xe | al terminar: `unit[0x83]=data[idx0]`; con prob. decide: estado 0 o perseguir (estado 1 + timer `getRandom(10)+0x1e - X*5`); `unit[0xc9]=0`; boss 0x6f lanza evento 0x11 |
-| 4 (muerte) | frame 1: evento 0xb; frame 10: `getRewardFromTarget` + `destroyMonster`; efecto 0xa3; frame > 0x1e: `deleteUnit` + evento 0xf |
+| 0xb | skill en curso; skill-set 0x23(35): teleport SOLO en frames pares (`frame&1`, `checkPositionMoveO` @0x23728); impar cae a persecucion; si `unit[0x83]` > 0 persigue; al terminar timer: si `repeats > 0` y skill != 0x78: repeats-- , timer=0, estado 0xc; si no: estado 0xd (boss 0x6f -> 0 directo) |
+| 0xd | estado 0xe; 0x11c470 = `data[idx4]`; **`unit[0xc9]=5` (tinte) + `unit[0xcc]=0x87d2ee`** (drawUnitImg modo 5) |
+| 0xe | al terminar: `unit[0x83]=data[idx0]`; si flag83<=0 o `decideRunByRandomRate(0x32)` -> estado 0; si no: re-target + estado 1 con 0x11c470 = `getRandom(10)+0x1e-fase*5`; `unit[0xc9]=0`; boss 0x6f lanza evento 0x11 SIEMPRE al completar 0xe |
+| 4 (muerte) | frame 1: evento 0xb; frame 10: `getRewardFromTarget` + `destroyMonster`; efecto 0xa3; frame >= 0x1e: `deleteUnit` + evento 0xf |
 
 Nota: `setBossGuardOff`/`getBossStatusGuardOff` -> estado 0xd forzado
-(rompe la guardia del boss).
+(rompe la guardia del boss; @0x5cd7a -> setUnitStatus 0xd).
+
+Frames: `unit[0xac]` NO se incrementa dentro de `updateBossUnit`; lo hace
+`updateUnitActionCount` @0x68ecc cada tick (cap 0x752f=29999, ademas
+decrementa cooldowns 0xae/0xb8). `setUnitStatus` @0x68df0 resetea
+`unit[0xac]=0` en cada CAMBIO de estado.
 
 ## 8. Skills de heroe — `getHeroSkillMotionAnimNumber` @0x58d68
 
@@ -167,3 +193,10 @@ tabla @ELF 0xd91c8 (slot 0x79bb8); -1 (0xff) = skill sin animacion
   (posible doble boss / patrones gemelos).
 - `makeSkillEffect` @0x56cd0 y `callBossReadyAttackEffect` @0x6caa0:
   efectos visuales (drawBoss*Laser/Beam @0x77568+), sin port aun.
+- RNG exacto del motor: `getRandom` @0x6baf4 es un generador de 16 words
+  (lagged xorshift, constante de mascara 0x2710 en `decideRunByRandomRate`)
+  PERO con n>0 re-seedea `srand48(time(NULL) + resultado)` -> NO
+  reproducible bit a bit; el port lo mantiene como rng inyectado y los
+  goldens usan un LCG determinista identico en C y Python.
+- `spawnBossMonster` @0x5ccb4 (spawns por boss id) y eventos 0xb/0xf/0x11
+  (`putEvent`): hooks sin port todavia.

@@ -10,6 +10,7 @@
 #include "dialog.h"
 #include "camera.h"
 #include "bossanim.h"
+#include "boss.h"
 #include "tables.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -89,6 +90,23 @@ static int write_ppm(const char *path, const Canvas *c, int bg_r, int bg_g, int 
     return 0;
 }
 
+/* --- hooks del modo bossai (deterministas) --- */
+static unsigned bossai_lcg_state = 1u;
+static int bossai_rng(int n)
+{
+    bossai_lcg_state = bossai_lcg_state * 1103515245u + 12345u;
+    if (n <= 0) return (int)(bossai_lcg_state >> 16);
+    return (int)((bossai_lcg_state >> 16) % (unsigned)n);
+}
+static int bossai_move(BossUnit *b) { (void)b; return 1; }
+static void bossai_noop(BossUnit *b) { (void)b; }
+static void bossai_noop_skill(BossUnit *b, int s) { (void)b; (void)s; }
+static void bossai_noop_dir(BossUnit *b, int d) { (void)b; (void)d; }
+static void bossai_event(BossUnit *b, int ev)
+{
+    printf("EV boss %d evento 0x%x\n", b->id, ev);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 4) {
@@ -142,6 +160,45 @@ int main(int argc, char **argv)
         int n = atoi(argv[4]);
         for (int s = 0; s < n; s++)
             printf("%d %d\n", s, hero_skill_motion_anim_number(u98, s));
+        return 0;
+    }
+    if (!strcmp(argv[2], "bossai")) {
+        /* bossai <bossId 0x6f..0x74> <hp> <hpMax> <nTicks> [seed]
+         * - updateBossUnit @0x5cd68 end-to-end con RNG determinista (LCG)
+         *   inyectado y hooks pasivos (move_to_target=1, resto no-op,
+         *   eventos logueados). Opcional: [seed] [estadoInicial] [guardOff].
+         *   Por tick: boss_update() y luego frame++
+         *   (updateUnitActionCount @0x68ecc: cap 0x752f). */
+        if (argc < 7) {
+            fprintf(stderr, "bossai necesita <bossId> <hp> <hpMax> <nTicks> [seed]\n");
+            return 2;
+        }
+        static BossUnit bu;
+        memset(&bu, 0, sizeof bu);
+        bu.id = (int)strtol(argv[3], 0, 0);
+        bu.hp = atoi(argv[4]);
+        bu.hp_max = atoi(argv[5]);
+        int n_ticks = atoi(argv[6]);
+        bossai_lcg_state = (argc > 7) ? (unsigned)strtoul(argv[7], 0, 0) : 1u;
+        bu.ai_state = (argc > 8) ? atoi(argv[8]) : 0;
+        bu.guard_off = (argc > 9) ? atoi(argv[9]) : 0;
+        boss_refresh_phase(&bu);
+        BossHooks hk;
+        hk.rng = bossai_rng;
+        hk.move_to_target = bossai_move;
+        hk.set_target_area = bossai_noop;
+        hk.skill_effect = bossai_noop_skill;
+        hk.set_direction = bossai_noop_dir;
+        hk.spawn_minions = bossai_noop;
+        hk.on_event = bossai_event;
+        for (int t = 0; t < n_ticks; t++) {
+            boss_update(&bu, &hk);
+            printf("T %d st %d fr %d anim %d atk %d mov %d tm %d rep %d f83 %d c9 %d cc %d ph %d\n",
+                   t, bu.ai_state, bu.frame, bu.anim_set, bu.atk_pat, bu.move_pat,
+                   bu.timer, bu.repeats, bu.flag83, bu.mode_c9, bu.tint_cc, bu.phase);
+            bu.frame++;
+            if (bu.frame > 29999) bu.frame = 0;
+        }
         return 0;
     }
     if (!strcmp(argv[2], "scaled")) {

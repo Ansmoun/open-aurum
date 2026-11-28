@@ -1674,6 +1674,6 @@ archivos existentes (antes 61 fallaban, todos de shield).
     main.c (CLI objanim) y tests/objdraw_test.py; golden re-corrido
     verde.
 - Los globals del BOSS (0x11C470 timer, 0x11C440 repeats, 0x1109CC phase)
-  were verificados con la misma regla y quedan CONFIRMADOS (slots
+  fueron verificados con la misma regla y quedan CONFIRMADOS (slots
   0x79CA0/0x79D08/0x79C80, base r4 = 0x79EB4).
 - tools/xref_data.py actualizado con la regla correcta (pc sin alinear).

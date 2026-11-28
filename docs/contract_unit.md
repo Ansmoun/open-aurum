@@ -193,13 +193,63 @@ independiente).
 - **CORRECCION al pdc**: el pseudocodigo sugiere 5 args para spawnMonster
   (con pcVar4/param_4), pero el asm (`bl 0x4926c`) solo carga r0,r1,r2:
   `spawnMonster(unit, evento, cantidad)`; el resto es basura de registro.
-- spawnMonster @0x4926c (NO portado aun): cuenta unidades con
+- spawnMonster @0x4926c (PORTADO, Sesion 5e-2, ver §9): cuenta unidades con
   `byte@0xd9 != 0` entre las primeras `*(char *)(*(0x111818) + 1)`, y
   mientras esa cuenta < `**(char **)0x7D03A` (cap global) crea unidades
   con `addNewUnit(evento, 1)`, las coloca en cPtO(unit+0x92/0x94),
   `dropUnit`, `setUnitStatus(nueva, 10)` y `nueva[0xd9] = 1`.
+  El cap se compara contra el conteo INICIAL (no re-cuenta, asm 0x492c4).
 
-## 9. Pendientes
+## 9. unitpool (PORTADO, Sesion 5e)
+
+Port: `port/src/unitpool.{h,c}` + CLI `unitpool` + golden
+`tests/unitpool_test.py` (1729 checks, 0 fallas; referencia Python
+independiente). Detalle completo con evidencia asm en hallazgos §20.10.
+
+### 9.1 Funciones
+- `cPtO @0x60d10` = `(short)(pixelX / 0x12)`; `cOtP @0x60d04` =
+  `(short)(tile*18 + 9)`.
+- `getUnitFromPool @0x46dc0`: pool `directPoint **(0x1119fc)`, 40
+  unidades (0x28), stride 0x1E0, byte 0xD8 = used; devuelve el primer
+  slot libre o -1.
+- `addNewUnit @0x46df8`: slot libre -> idx en slot 0, kind via
+  `setEnemyUnitType`, pos pixel via cOtP, mode 0, enlaza en
+  `spawnUnit **(0x110020)`.
+- `setEnemyUnitType @0x596f4`: `kind = (u8)*(u16*)&CHAR_DATA[id*0x1a]`.
+- `getEnemyType @0x5b44c`: tabla 11 B @0x778E7 = {0,0,0,1,1,1,2,4,0,3,3};
+  kind>0xA -> -1.
+- `checkPositionMoveO @0x23728`: valida tile en el board (layout §9.2);
+  restriccion de interior para enemigos solo con ocupante unidad plana
+  (bit7 del ocupante apagado; asm 0x23770 `mvns/lsls/bpl`).
+- `setUnitObjPosition @0x58d94` / `setUnitMapObjPosition @0x235d0`:
+  escriben 0x92/0x94 y el tile logico.
+- `dropUnit @0x238cc`: espiral de 4 bordes (sup izq->der, izq arr->abajo,
+  inf izq->der, der arr->abajo), radios 1..4, aritmetica u16 con wrap.
+- `spawnMonster @0x4926c`: cap = `**(char **)0x7D03A` comparado contra el
+  conteo INICIAL (no re-cuenta tras cada spawn, asm 0x492c4); crea
+  `addNewUnit(evento,1)`, coloca en cPtO(unit+0x92/0x94), dropUnit,
+  setUnitStatus(nueva,10), `nueva[0xd9]=1`.
+
+### 9.2 Layout del board (base `fieldMap **(0x116508)`)
+- flag walkable: `+0xD + x*0x33 + y`.
+- ocupante: `+0x4728 + x*0x33 + y` (el ldr suma +4 al desreferenciar).
+- w byte @+0x5155; h byte @+0x5156.
+- 0xFF = vacio; `idx|0x80` = objeto solido (writer aun no localizado;
+  el port usa zona guardia a cero -> bloquean con `strict != 0`).
+
+### 9.3 Globals
+- `unitIndexCount *(0x111818)`: byte[0] = party count (+1 al crear);
+  byte[1] = conteo de enemigos.
+- `unitIndex *(0x11181c)`: lista de enemigos en +0xa0.
+- `maxEnemySpawn **(0x7d03a)`; `spawnUnit **(0x110020)`;
+  `spawnMonsterCount **(0x10ff9a)`.
+
+### 9.4 Hooks pendientes de port real (no-op en unitpool)
+- `setMyStat @0x5fda8` (244 lineas, init de stats desde CHAR_DATA).
+- `setUnitImageNumber @0x59290` (tablas de monstruo stride 0x1a).
+- `setNpcUnitType @0x59724`; `setOurUnitType @0x5975c`.
+
+## 10. Pendientes
 
 - El run `16 17 18 19 1a 1b 00 00 | 01 02 03 04 00 00 | 05..0a | 0b..10 | 11..14`
   en vaddr 0x7d930 sin clasificar (región de tablas de monstruo / KEY_STR).

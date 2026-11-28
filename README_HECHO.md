@@ -4,6 +4,53 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 (dirección del binario, script, o imagen).
 
 ---
+## 2026-11-29 — Sesion 5e-2 (noche): gamedata (55 tablas) + item + unitpool PORTADOS
+
+### GAMEDATA: 55 tablas exportadas (hallazgos §20.9)
+- `tools/dump_gamedata.py` extrae los simbolos `*_DATA`/`*_NAME` a
+  `port/src/gamedata.h`. **Bug corregido**: el parser leia `sh_addr` como
+  offset (tupla cruda ELF: `sh_offset=s[4]`, `sh_size=s[5]`, strtab via
+  `sh_link=s[6]`, entsize `s[9]`). Golden `tests/gamedata_test.py`
+  (re-parseo ELF independiente): **55/0**.
+- Tablas clave volcadas: ITEM_DATA @0xEEAF0 (868 x 9 B), ITEM_PRICE_DATA
+  @0xED414 (868 x u32), CHAR_DATA @0x10049C (290 x 0x1A), CHAR_NAME
+  @0x102210, CLASS_BASE_STAT_DATA, CLASS_LEVEL_UP_STAT_DATA,
+  ACTIVE_SKILL_DETAIL_DATA @0xDD19E (882 B), COMBO_ATTACK/MOVE_DATA
+  (1320 B c/u), KAPRA_SERVICE_DATA @0xC3562 (27 B), BOSS_PATTERN_*,
+  EQUIP_ITEM_DROPRATE_FOR_*. `COMBO_EFFECT_DATA` no existe como simbolo.
+- Capstone instalado (5.0.7). Los simbolos ELF llevan **bit Thumb**
+  (direccion impar); entrada real = `sym & ~1`.
+
+### ITEM: checkEquipItem @0x63b3c + getItemSellPrice @0x63b4c
+- `port/src/item.{h,c}` + CLI `item <count> <plus>` + golden
+  `tests/item_test.py`: **8680 checks, 0 fallas** (10 combinaciones x
+  868 ids contra referencia Python que re-parsea el ELF).
+- checkEquipItem: `(u8)type <= 0x10` (trick `lsls/lsrs/cmp/adcs`).
+- getItemSellPrice: stride ITEM_DATA = 9, offset 0 = byte de tipo; equip
+  `plus>4 -> 0`, jumptable @0x6e990 (plus 0->10, 1->20, 2..4->50) x
+  count; no-equip `*(u32*)&ITEM_PRICE_DATA[id*4] / 10` (uidiv @0x6e9b8).
+  Slots GOT: 0x792E0 (ITEM_DATA), 0x79640 (ITEM_PRICE_DATA).
+
+### UNITPOOL: spawnMonster + addNewUnit + dropUnit + checkPositionMoveO + pool
+- `port/src/unitpool.{h,c}` + CLI `unitpool <W> <H> <seed> <evX> <evY>
+  <monsterId> <count> <maxEnemySpawn> <nPre>` + golden
+  `tests/unitpool_test.py`: **1729 checks, 0 fallas** (12 casos).
+- Funciones: cPtO @0x60d10, cOtP @0x60d04, getUnitFromPool @0x46dc0
+  (pool 0x28 x stride 0x1E0, byte 0xD8 = used), addNewUnit @0x46df8,
+  setEnemyUnitType @0x596f4 (CHAR_DATA stride 0x1A), getEnemyType
+  @0x5b44c (tabla @0x778E7 = {0,0,0,1,1,1,2,4,0,3,3}),
+  checkPositionMoveO @0x23728, setUnitObjPosition @0x58d94,
+  setUnitMapObjPosition @0x235d0, dropUnit @0x238cc (espiral de 4 bordes,
+  radios 1..4), spawnMonster @0x4926c (cap contra conteo INICIAL, asm
+  0x492c4).
+- Bugs corregidos con ASan: punteros de 8 bytes en slots de 4 (el port
+  guarda indices de unidad u32), condicion bit7 invertida (asm
+  0x23770 `mvns/lsls/bpl`), harness con flags/ocupantes mal
+  inicializados. ABIERTO: writer de ocupantes solidos `idx|0x80`.
+- Hooks aun no-op: setMyStat @0x5fda8, setUnitImageNumber @0x59290,
+  setNpcUnitType @0x59724, setOurUnitType @0x5975c (contrato en
+  `docs/contract_unit.md` §9; evidencia en hallazgos §20.10).
+
 
 ## 2026-11-29 — Sesion 5e (noche): subsistema BOSS completo (datos + AI) y drawMapObject (casos especiales)
 

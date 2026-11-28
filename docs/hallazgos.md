@@ -1732,3 +1732,68 @@ archivos existentes (antes 61 fallaban, todos de shield).
   868 ids) + golden `tests/item_test.py`: **8680 checks, 0 fallas**
   (10 combinaciones count/plus x 868 ids contra referencia Python que
   re-parsea el ELF).
+
+### 20.10 UNITPOOL: spawnMonster + addNewUnit + dropUnit + checkPositionMoveO + pool PORTADOS
+- `port/src/unitpool.{h,c}` + CLI `unitpool <W> <H> <seed> <evX> <evY>
+  <monsterId> <count> <maxEnemySpawn> <nPre>` + golden
+  `tests/unitpool_test.py`: **1729 checks, 0 fallas** (12 casos: boards
+  4x4..20x20, seeds variados, monster ids 0x91/0xEA/0x7f/0x10/0x99,
+  counts 1-40 con agotamiento de pool, caps, nPre 0-25).
+- Funciones portadas (pdc = ELF + 0x10000):
+  - `cPtO @0x60d10` = `(short)(pixelX / 0x12)`; `cOtP @0x60d04` =
+    `(short)(tile*18 + 9)`.
+  - `getUnitFromPool @0x46dc0`: pool en `directPoint **(0x1119fc)`,
+    0x28=40 unidades, stride 0x1E0, byte 0xD8 = "used"; recorre los 40
+    slots y devuelve el primero libre (o -1).
+  - `addNewUnit @0x46df8`: toma slot libre, escribe idx en slot 0,
+    kind via `setEnemyUnitType`, posiciones pixel via cOtP, mode=0,
+    d9=es-monstruo. Enlaza en `spawnUnit **(0x110020)`.
+  - `setEnemyUnitType @0x596f4`: `kind = (u8)*(u16*)&CHAR_DATA[id*0x1a]`
+    (stride 0x1A confirmado para el campo kind en offset 0).
+  - `getEnemyType @0x5b44c`: tabla de 11 bytes @0x778E7
+    = {0,0,0,1,1,1,2,4,0,3,3}; kind>0xA -> -1. No es reloc: lectura
+    directa (verificado con capstone).
+  - `checkPositionMoveO @0x23728`: valida tile objetivo. Layout del
+    board (base `fieldMap **(0x116508)`):
+    flag walkable `+0xD + x*0x33 + y`; ocupante `+0x4728 + x*0x33 + y`
+    (+4 dentro del bloque: el original suma 4 al desreferenciar el
+    ldr); w @+0x5155 (byte); h @+0x5156 (byte).
+  - `setUnitObjPosition @0x58d94` / `setUnitMapObjPosition @0x235d0`:
+    escriben 0x92/0x94 (pos pixel u16) y el tile logico de la unidad.
+  - `dropUnit @0x238cc`: busca tile libre cercano en espiral de 4 bordes
+    (superior izq->der, izquierdo arr->abajo, inferior izq->der, derecho
+    arr->abajo) con radios 1..4, aritmetica u16 con wrap y comparaciones
+    (short). Al no encontrar, devuelve la posicion original.
+  - `spawnMonster @0x4926c`: cap de monstruos = `**(char **)0x7D03A`;
+    party-count = `*(0x111818)+1`; el cap se compara contra el conteo
+    INICIAL (el original NO re-cuenta tras cada spawn, asm 0x492c4);
+    lista de enemigos en `unitIndex *(0x11181c)+0xa0`; `byte[1]` de
+    0x111818 = conteo de enemigos.
+- **Bugs encontrados y corregidos** (diagnosticados con ASan):
+  1. Segfault por punteros de 8 bytes escritos en slots de 4 bytes
+     (host x86-64 vs ARM-32): donde el original guarda punteros de
+     unidad de 32 bits en arrays u32, el port guarda el INDICE de
+     unidad (u32). Equivalente en informacion.
+  2. Condicion del bit alto INVERTIDA en la primera lectura del asm:
+     `mvns r3,occ; lsls r3,#0x18; bpl` -> la restriccion de interior
+     para enemigos aplica cuando el byte ocupante NO tiene bit7
+     (ocupante = unidad plana 0..0x7E); con bit7 (objeto solido
+     idx|0x80) se salta. Verificado en 0x23770.
+  3. Ocupantes `idx|0x80` (solidos): el original lee
+     `units[occ*0x1e0]` con indice negativo (basura fuera del pool).
+     El port lo hace determinista: el harness aloca una zona guardia
+     de 0x80*0x1e0 bytes a cero antes del pool -> lee tipo 0 != 2 ->
+     cae a `strict != 0`. **ABIERTO**: localizar el writer de esos
+     bytes (objetos solidos del mapa).
+  4. Tres bugs del harness CLI: flags de walkable escritos en
+     `0x4728+cell+0xD` (dentro del array de ocupantes) en vez de la
+     capa separada `board[x*0x33+y+0xD]`; ocupantes inicializados a 0
+     (unidad 0) en vez de 0xFF (=-1 vacio); tras el memset 0xff falto
+     poner la capa de flags a 0.
+- Hooks inyectables (aun no-op, funciones grandes pendientes de port):
+  `setMyStat @0x5fda8` (244 lineas, init de stats desde CHAR_DATA),
+  `setUnitImageNumber @0x59290` (tablas de monstruo stride 0x1a),
+  `setNpcUnitType @0x59724`, `setOurUnitType @0x5975c`.
+- Aprendizaje de aritmetica: `lsls #0x18` + `bpl/bmi` = test del bit 7
+  de un byte; `cmp rN,#k; bhi` es unsigned aunque el valor venga
+  sign-extendido.

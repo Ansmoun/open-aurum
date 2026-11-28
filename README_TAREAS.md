@@ -123,6 +123,26 @@ direcciones), después el C limpio. Orden propuesto:
       par (fileId, paleta) de las tablas de pares del ELF; `setUnitImageNumber`
       @0x69290 resuelve (orig, variante de `charImageDefine`) -> id de traje;
       `atlas_load_variant` aplica la paleta. Golden en verde.
+- [x] **UNITPOOL (spawn de unidades)** — RESUELTO Sesion 5e-2 (hallazgos
+      §20.10, `docs/contract_unit.md` §9): `spawnMonster @0x4926c`,
+      `addNewUnit @0x46df8`, `getUnitFromPool @0x46dc0` (pool 0x28 x stride
+      0x1E0, byte 0xD8 = used), `dropUnit @0x238cc` (espiral de 4 bordes,
+      radios 1..4), `checkPositionMoveO @0x23728` (layout del board: flag
+      `+0xD+x*0x33+y`, ocupante `+0x4728+x*0x33+y`, w/h @+0x5155/56),
+      `setEnemyUnitType @0x596f4` (CHAR_DATA stride 0x1A), `getEnemyType
+      @0x5b44c` (tabla @0x778E7). Port `port/src/unitpool.{h,c}` + CLI
+      `unitpool` + golden `tests/unitpool_test.py` **1729/0**. Hooks aun
+      no-op: setMyStat @0x5fda8, setUnitImageNumber @0x59290,
+      setNpcUnitType @0x59724, setOurUnitType @0x5975c.
+- [ ] **setMyStat @0x5fda8** (init de stats desde CHAR_DATA, 244 lineas):
+      siguiente subsistema del plan; completa addNewUnit sin hooks.
+      Requiere descifrar los offsets del record CHAR_DATA (stride 0x1A;
+      offset 0 = kind confirmado).
+- [ ] **Tablas de stats de clase**: CLASS_BASE_STAT_DATA @0x100460 (36 B) y
+      CLASS_LEVEL_UP_STAT_DATA @0x100454 (12 B) volcadas en gamedata.h;
+      falta el consumidor (probablemente setMyStat).
+- [ ] **Writer de ocupantes solidos `idx|0x80`** del board (abierto en
+      hallazgos §20.10.3): quien escribe esos bytes y con que semantica.
 - [ ] Bloques 16-19 de entry0: son ANIMACIONES DE SKILL (Sesión 5, §6 de
       `docs/Aurum.md` corregido; indexadas por getHero/BossSkillMotionAnimNumber);
       falta clasificar los records individuales y portar los skills.

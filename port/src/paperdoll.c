@@ -292,3 +292,8 @@ void paperdoll_resolve_parts(int charIdx, int out_part_id[NUM_SLOTS])
         out_part_id[s] = resolved;
     }
 }
+
+const char *paperdoll_slot_name(int slot)
+{
+    return (slot >= 0 && slot < NUM_SLOTS) ? SLOT_NAMES[slot] : "?";
+}

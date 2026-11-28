@@ -1087,3 +1087,66 @@ Ejemplo completo `bodyData_0.dat`:
 - firma: (unit, x, y, frameHelmet, frameHead, frameBody, frameSword, frameShield, frameArmor, frameRh, frameLh, frameBoots, frameEtc, zconfig).
 - Visibilidad por parte: `frame >= counts[pares[id].fileId]` → no se dibuja.
 - Orden de dibujado: `switch(zorder_table[zconfig*4 + stage])` por stage 0..3.
+
+## 16. SESIÓN NOCTURNA 2 — "Allen sin pierna/brazo" resuelto: son sentinelas deliberados del juego
+
+### 16.1 Re-verificación independiente de las 10 tablas (GOT + relocations)
+Re-derivación desde cero del literal pool de drawNormalSizeUnit (pool ELF 0x45000,
+Ghidra 0x55000), resolviendo cada `DAT_00055xxx` como offset (con signo) desde el
+ancla `0x89EB4` (Ghidra) = ELF `0x79EB4` (.got) y leyendo la relocation
+`R_ARM_RELATIVE` del slot GOT apuntado. Resultado — coincide 10/10 con lo extraído
+en §15 (cero discrepancias):
+
+| slot   | ptrArray (.bss) | pairs (.data) | counts (.data) |
+|--------|-----------------|---------------|----------------|
+| head   | 0x10f750        | 0x7cbf9       | 0x7cbc2        |
+| helmet | 0x10f82c        | 0x7cc75       | 0x7cc67        |
+| armor  | 0x10f1a4        | 0x7c6b4       | 0x7c67d        |
+| boots  | 0x10ef30        | 0x7c516       | 0x7c504        |
+| etc    | 0x10ee80        | 0x7c4ac       | 0x7c49c        |
+| sword  | 0x10f3ac        | 0x7c824       | 0x7c7e7        |
+| rh     | 0x10f0a8        | 0x7c5ff       | 0x7c5e6        |
+| shield | 0x10f2f0        | 0x7c789       | 0x7c75a        |
+| lh     | 0x10efe8        | 0x7c586       | 0x7c572        |
+| body   | (§15)           | 0x7c912       | 0x7c89e        |
+
+### 16.2 El check de visibilidad del binario es EXACTAMENTE el nuestro
+`drawNormalSizeUnit` (por parte no-body): `frame >= (char)counts[pairs[record_id].fileId]`
+→ parte NO dibujada (local_x = 0). El body usa `<=` pero su ruta de error nunca se
+alcanza con datos válidos. Nuestro port (`f >= rc[img_id] → skip`) es idéntico.
+
+### 16.3 Los records de setNameDefine usan f == counts como "ocultar esta parte"
+Valores reales (entry 0 = Allen, setNameDefine.dat parse verificado: flag=1, mult=11,
+count=149, EOF exacto):
+
+- Walk dirs 1 y 3 (bloques 5 y 7 de animDataDefine, recs 25-27 / 19-21): `etc = 70`
+  con counts_etc[13] = 70 → **capa azul oculta**. En dirs 0 y 2 (recs 16-18 / 22-24):
+  `etc = 10/11` → capa visible. `boots` cambia a frames 48-53 (fuera del atlas de
+  33 sub-imágenes → tampoco se dibuja; el cuerpo trae las piernas).
+- Attack dir1 (bloque 9, 33 frames): recs 39/41/43/60/61/63/67/69/71 con `lh = 50`
+  y counts_lh[13] = 50 → **escudo oculto** (la mano lejana al cuerpo).
+- Attack dir2 (bloque 10): recs 34-36/49/50/53/57 con `rh = 50` y counts_rh[13] = 50
+  → **espada oculta**.
+- Muerte (bloque 12, recs 72-73): `rh=lh=50, boots=etc=70` → TODO oculto excepto
+  helmet/head/body/armor; el sprite del body (72/73) incluye el cuerpo caído.
+
+### 16.4 Qué dibuja cada slot para los héroes (base, sin equipo)
+Confirmado visualmente aislando cada parte (render con/sin slot, dif de píxeles):
+- `righthand` (traje 13) = **la espada** (hoja azul, mango dorado).
+- `lefthand` (traje 13) = **el escudo** (redondo, azul claro, borde plateado).
+- `etclayer` (traje 13, id<14 → atlas `bootsImage_13.png`) = **la capa azul**.
+- El slot `sword` (traje 0) aporta la mano/brazo que empuña.
+- La coherencia es artística: en vista lateral la mano lejana se oculta porque el
+  zorder la pondría DELANTE del cuerpo (grupos rh/sword y lh/shield son siempre
+  frontales) — el juego la oculta con el centinela en vez de ocluirla.
+
+### 16.5 Otros formatos verificados
+- `animDataDefine.dat` en memoria: bloques FIJOS de 0x42 B en +0x388 del bloque
+  (checkAndCreateSetAndAnim: copia `len` bytes del archivo y rellena con 0xFF).
+  Longitud efectiva = `getArrayDataLength(ptr, 0x42)` = índice del primer 0xFF
+  (= el `len` del archivo; en entry 0-3 no hay 0xFF internos → equivalente).
+- `setNameDefine.dat` en memoria: records de 11 B en `block + 2 + rec*11`;
+  `block[0]` = nRecords, `block[1]` = nBlocks de anim. drawUnit lee los campos en
+  `base + rec*11 + 2..12` = exactamente rec[0..10] (helmet..zconfig) — igual que el port.
+- Fallbacks de getSetNameDefineIdx: walk (1+dir)→4→0; attack (8+dir)→8→4→0;
+  muerte → 12 → 0; estados 5/0xe → 12+dir; skills → 16-19.

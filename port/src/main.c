@@ -89,6 +89,14 @@ int main(int argc, char **argv)
     int parts[NUM_SLOTS];
     paperdoll_resolve_parts(char_idx, parts);
     if (argc > 7) parts[SLOT_BODY] = atoi(argv[7]);   /* override: probar variantes de traje */
+    if (argc > 8) {                                   /* "helmet,head,..." = forzar -1 (ocultar) */
+        char buf[128];
+        snprintf(buf, sizeof buf, "%s", argv[8]);
+        for (char *tok = strtok(buf, ","); tok; tok = strtok(NULL, ",")) {
+            for (int s = 0; s < NUM_SLOTS; s++)
+                if (!strcmp(tok, paperdoll_slot_name(s))) { parts[s] = -1; break; }
+        }
+    }
     Paperdoll *pd = paperdoll_load(root, parts, 0);
     if (!pd) { fprintf(stderr, "carga del paperdoll falla\n"); return 1; }
 

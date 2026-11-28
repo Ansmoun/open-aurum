@@ -1216,3 +1216,17 @@ Cadena completa descompilada:
 - Evidencia: docs/evidencia/scaled_allen_idle_dir0_m9_s5.png (factor 1.5x),
   scaled_allen_idle_dir0_m2_s10.png (2x), scaled_allen_walk_dir1_m9_s5.png,
   paleta_base0_body0.png / paleta_variant115_body115.png (variantes de paleta).
+
+### 17.5 Flip del paperdoll: NO EXISTE (resuelto)
+- La ruta de unidades (drawUnit -> drawNormalSizeUnit/drawScalingUnit) jamas
+  llama a `GRP_SetFlipType` (solo lo usan sombras GL_DrawShadowImage, mapa y
+  efectos de buffer).
+- `getMiniDirectionOld @0x70d20`: `d = (unit_dir - 2) & 0xff`; si d < 5 toma la
+  tabla `[1,2,2,2,3]` @ELF 0x778f4; si no, 0. Mapeo: dirs {0,1,7} -> bloque 0,
+  {2} -> 1, {3,4,5} -> 2, {6} -> 3 (clasico 3+1+3+1 de vista 3/4: las
+  diagonales REUSAN el arte frontal/trasero; los perfiles tienen arte propio).
+- `getLargeDirection @0x70d9c` = identidad (sign-extend); `getRotateDirection`
+  = normalizacion mod 8.
+- Port: `paperdoll_mini_dir(unit_dir)` en paperdoll.c (cita la tabla).
+- Consecuencia: el pendiente "flip del lefthand" tambien queda resuelto (no
+  hay espejado; lefthand usa su propio arte).

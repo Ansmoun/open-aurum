@@ -74,4 +74,9 @@ int paperdoll_draw_frame_scaling(const Paperdoll *p, int state, int dir, int fra
 /* Numero de frames del bloque (state, dir). */
 int paperdoll_block_frames(const Paperdoll *p, int state, int dir);
 
+/* getMiniDirectionOld @0x70d20: direccion del unit (0-7) -> mini-direccion
+ * (0-3, indice del bloque de anim). Tabla en ELF 0x778f4 = [1,2,2,2,3].
+ * NO hay flip: las diagonales reusan los bloques frontal/trasero. */
+int paperdoll_mini_dir(int unit_dir);
+
 #endif

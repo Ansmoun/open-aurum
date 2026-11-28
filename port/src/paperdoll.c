@@ -159,6 +159,18 @@ void paperdoll_free(Paperdoll *p)
     free(p);
 }
 
+/* getMiniDirectionOld @0x70d20: uVar2 = dir - 2 (u8); si < 5 toma la tabla
+ * [1,2,2,2,3] @ELF 0x778f4 (pool 0x70d38 = 0x16bc2 + 0x70d32 = 0x878f4 Ghidra);
+ * si no, 0. Resultado: dirs {0,1,7} -> 0, {2} -> 1, {3,4,5} -> 2, {6} -> 3.
+ * La ruta de unidades jamas llama a GRP_SetFlipType: no hay espejado. */
+static const unsigned char MINI_DIR_TABLE[5] = {1, 2, 2, 2, 3};
+
+int paperdoll_mini_dir(int unit_dir)
+{
+    unsigned int d = (unsigned int)(unit_dir - 2) & 0xffu;
+    return (d < 5) ? MINI_DIR_TABLE[d] : 0;
+}
+
 /* getSetNameDefineIdx @0x6c258: estado -> bloque base (idle 0, walk 4,
  * attack 8, muerte 12; + dir). El estado 4 NO es 4*4=16. */
 static int state_base_block(int state)

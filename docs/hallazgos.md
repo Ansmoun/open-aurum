@@ -1444,3 +1444,26 @@ drawMap compara con `(char)`). Campos escritos:
   personajes, esquinas, borde inferior, mapa menor que viewport con draw
   negativo). Evidencia: docs/evidencia/frame_mapa0_centro.png y
   frame_mapa0_borde.png (frames reales del port: mapa + objetos + 3 heroes).
+
+### 18.10 Origen de la textura del mapa precompuesto = createFullMap @0x49aa4 (render a textura)
+Cerrado el ultimo pendiente del render de mapa:
+- createFullMap llena un target de **0x400 x 0x400 (1024x1024)** con
+  GRP_SetColor(0)+GRP_FillBox y luego dibuja CADA TILE con
+  `GL_DrawSubImageFull(x*18, y*18, 18, 18, tex, sx, sy, 0, 0, mapW, mapH)`:
+  - valor de tile v (u16): col_atlas = v % 10, fila_atlas = v / 10 ->
+    (sx, sy) = (v%10*18, v/10*18) en el atlas (10 columnas, ya documentado).
+  - capa1 desde la textura en board+4 (resultimage_vv), SIEMPRE;
+  - capa2 desde la textura en board+8 (resultimage_id2), SOLO si v != -1
+    (0xFFFF se salta) — coincide con el compose del port.
+  - clearMapTile(board) al terminar.
+- **Layout de los arrays de tiles del board (u16, column-major, 51 columnas
+  FIJAS = 0x33)**: capa1 @board+0xA36, capa2 @board+0x1E88 (capa1 + 0x1452;
+  0x1452 = 51 cols x 102 B), capa3 @board+0x32DA (capa2 + 0x1452) —
+  exactamente el array de objetos que lee drawMap (stride 0x66). Los tres
+  arrays son consecutivos y de tamano fijo; los literales de createFullMap
+  (pool 0x49bc4: 0x5155 = map_w_tiles, 0x5156 = map_h_tiles, 0x1452) lo
+  confirman byte a byte. Coincide con el orden de lectura de mapData_N.dat.
+- Esto legitima el compose offline del port (map_compose_floor) como
+  reproduccion exacta del render a textura del motor; el item "origen de la
+  textura" queda cerrado. Solo quedan abiertos los casos especiales de
+  drawMapObject (animaciones/alpha por tick).

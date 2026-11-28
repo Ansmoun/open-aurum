@@ -7,6 +7,7 @@
  */
 #include "paperdoll.h"
 #include "map.h"
+#include "dialog.h"
 #include "tables.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,13 +46,35 @@ static int write_ppm(const char *path, const Canvas *c, int bg_r, int bg_g, int 
 int main(int argc, char **argv)
 {
     if (argc < 4) {
-        fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx] [traje_body]\n"
+        fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx] [traje_body] [ocultar_slots]\n"
+                        "      %s <assets_root> dialog <lang 0=EN|1=KO|2=JP> <escena> [out.txt] (loadDialogBuffer @0x5a77c)\n"
                         "      %s <assets_root> map <mapId> <out.ppm> (suelo compuesto, createFullMap @0x49aa4)\n"
                         "      %s <assets_root> mapfull <mapId> <out.ppm> (suelo + objetos capa3, drawMap @0x33b3c)\n",
-                        argv[0], argv[0], argv[0]);
+                        argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
+    if (!strcmp(argv[2], "dialog")) {
+        /* dialog <lang:0=EN|1=KO|2=JP> <escena> [out.txt] — loadDialogBuffer @0x5a77c */
+        if (argc < 5) { fprintf(stderr, "dialog necesita <lang> <escena> [out.txt]\n"); return 2; }
+        int lang = atoi(argv[3]);
+        int scene = atoi(argv[4]);
+        char path[256];
+        dialog_scene_path(path, sizeof path, root, lang, scene);
+        Dialog *dg = dialog_load(path);
+        if (!dg) { fprintf(stderr, "no se pudo parsear %s (formato 0x5a77c)\n", path); return 1; }
+        FILE *out = stdout;
+        if (argc > 5) { out = fopen(argv[5], "wb"); if (!out) { dialog_free(dg); return 1; } }
+        for (int e = 0; e < dg->count; e++) {
+            fprintf(out, "%d %d %d ", e, dg->entries[e].speaker, dg->entries[e].len);
+            const uint8_t *t = dg->entries[e].text;
+            for (int k = 0; k < dg->entries[e].len; k++) fprintf(out, "%02x", t[k]);
+            fprintf(out, "\n");
+        }
+        if (out != stdout) fclose(out);
+        dialog_free(dg);
+        return 0;
+    }
     if (!strcmp(argv[2], "map") || !strcmp(argv[2], "mapfull")) {
         int with_objs = !strcmp(argv[2], "mapfull");
         if (argc < 5) { fprintf(stderr, "map necesita <mapId> <out.ppm>\n"); return 2; }

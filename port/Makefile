@@ -2,12 +2,12 @@ CC      ?= cc
 CFLAGS  ?= -O2 -std=c99 -Wall -Wextra -Isrc
 LDFLAGS ?= -lm
 
-SRC := src/datfile.c src/raster.c src/atlas.c src/map.c src/paperdoll.c src/main.c
+SRC := src/datfile.c src/raster.c src/atlas.c src/map.c src/dialog.c src/paperdoll.c src/main.c
 BIN := build/paperdoll
 
 all: $(BIN)
 
-$(BIN): $(SRC) src/paperdoll.h src/map.h src/datfile.h src/atlas.h src/raster.h src/tables.h
+$(BIN): $(SRC) src/paperdoll.h src/map.h src/datfile.h src/atlas.h src/raster.h src/dialog.h src/tables.h
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(SRC) $(LDFLAGS) -o $@
 

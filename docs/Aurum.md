@@ -112,7 +112,19 @@ cut_x = col * fw
 cut_y = row * fh
 ```
 
-[OK] Los pares (sx, sy) del header **NO son coordenadas de corte**. Son anclas/pivotes locales del sprite. Su uso exacto en el draw nativo no está verificado (JNI los reenvía a Java, pero el código ARM no los lee en el draw).
+[CORREGIDO por binario — Sesión 2 + hallazgos §15: los pares (sx, sy) del header
+son el **TAMAÑO (w, h) de cada sprite**, no anclas: `createNewUnitImage` los pasa
+como 3º/4º par de `GL_CreateSubTextureByImage`.]
+
+[CORREGIDO por binario: el grid es de **5 columnas**, no 7:
+`__aeabi_idivmod(iVar8, 5)` en 0x43528 (ELF 0x33528),
+`dst_x = (i % 5) * fw`, `dst_y = (i / 5) * fh`]
+```
+col = i % 5
+row = i / 5
+cut_x = col * fw
+cut_y = row * fh
+```
 
 ### 3.2 Carga de imágenes
 [OK] `checkAndCreate<Slot>(slotID)`:
@@ -431,9 +443,16 @@ armor: 5, righthand: 6, lefthand: 7, boots: 8, etclayer: 9
 | 0x000..0x001 | SET count + ANIM count | 2 B |
 | 0x002..0x387 | 82 records x 11 B | 902 B |
 | 0x388..0x7a7 | 4 states x 4 dirs x 66 B | 1056 B |
-| 0x7a8..0x8af | no verificado | 264 B [PEND] |
+| 0x7a8..0x8af | 4 bloques skill x 66 B | 264 B |
 
-Los 82 records (902 B) son un subset de setNameDefine.dat copiado a RAM según los bytes SET/ANIM. Los 1056 B son los bloques animDataDefine expandidos: idle (0x388), walk (0x490), attack (0x598), state4 (0x6a0).
+Los 82 records (902 B) son un subset de setNameDefine.dat copiado a RAM según los bytes SET/ANIM. Los 1056 B son los bloques animDataDefine expandidos: idle (0x388, bloques 0-3), walk (0x490, bloques 4-7), attack (0x598, bloques 8-11), state4/muerte (0x6a0, bloques 12-15).
+
+[CORREGIDO — Sesión 5 (hallazgos §16.5): los 264 B restantes son los bloques
+16-19 de animDataDefine (stride 0x42 desde +0x7a8): animaciones de SKILL,
+indexadas por `getBossSkillReadyMotionAnimNumber` (param_2+0x10) y
+`getHeroSkillMotionAnimNumber` (getSetNameDefineIdx @0x6c258). Cada bloque se
+rellena con 0xFF hasta 0x42 y la longitud efectiva la da
+`getArrayDataLength` (primer 0xFF).]
 
 ---
 
@@ -448,31 +467,33 @@ Los 82 records (902 B) son un subset de setNameDefine.dat copiado a RAM según l
 Cada archivo corresponde a una escena del juego, identificada por el número N.
 
 ### 7.2 Formato binario
-[OK] Esquema B (418/419 archivos):
+[CORREGIDO por binario — hallazgos §17: loadDialogBuffer @0x5a77c lee con
+readDataShort (u16 LE). El "Esquema B" de 4 B era una lectura alternativa de
+los mismos bytes; el formato real es:]
+
 ```
 struct DialogFile {
-    uint8  entry_count;
+    uint8  entry_count;              // readDataByte
     Entry  entries[entry_count];
 };
 
 struct Entry {
-    uint8 speaker;    // identificador del interlocutor
-    uint8 flag;       // 0x00 normal, 0x01 multi-página
-    uint8 length;     // longitud del payload en bytes
-    uint8 separator;  // siempre 0x00
-    uint8 payload[length];
+    uint16 speaker;   // u16 LITTLE-ENDIAN (readDataShort @0x59a50)
+    uint16 length;    // u16 LE; el "separator 0x00" era el byte alto = 0
+    uint8  payload[length];  // readDataString @0x59c60 (+ NUL)
 };
 ```
 
-[OK] Esquema 3B (1/419 archivos, solo EDIADATA93):
-```
-struct Entry {
-    uint8 speaker;
-    uint8 length;
-    uint8 separator;
-    uint8 payload[length];
-};
-```
+El "flag multi-página" no existe como byte: los speakers especiales 0x6a/0x6b
+(entry 0) activan la paginación en loadDialogBuffer (0x5a838-0x5a856; 0x6e
+activa otra bandera y fija 0x28 = 40).
+
+Anomalía única: EDIADATA93.dat fue escrito con speaker de 1 B (el binario
+también lo lee mal: sp=0x1a00, len=0x2000). El port lo rechaza por EOF
+estricto, igual que hará el motor si se pide esa escena en inglés.
+
+Validación: `tests/dialog_test.py` — 1256/1257 archivos ok (parse C == parse
+Python independiente, EOF exacto), 1 anomalía conocida.
 
 ### 7.3 Codificación del payload
 [OK] Tabla resumen:

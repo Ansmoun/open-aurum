@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Extrae TODAS las tablas de datos exportadas (simbolos *DATA*/*NAME* y
+afines de .dynsym) del ELF a port/src/gamedata.h, con direccion y tamano
+de cada una. Los records (strides) se documentan aparte conforme se
+portean los accesores (getItemSellPrice, checkEquipItem, ...).
+
+Uso: python3 tools/dump_gamedata.py   (desde la raiz del repo)
+"""
+import os
+import struct
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SO = os.path.join(HERE, '..', 'extracted', 'lib', 'armeabi', 'libGameNDKLIB.so')
+OUT = os.path.join(HERE, '..', 'port', 'src', 'gamedata.h')
+
+INTERESTING = (
+    "CLASS_BASE_STAT_DATA", "CLASS_LEVEL_UP_STAT_DATA", "CLASS_BASE_ITEM_DATA",
+    "CHAR_DATA", "CHAR_NAME", "BLADE_DATA", "BLADE_NAME", "BLADE_SKILL_NAME",
+    "BLADE_SKILL_EXP", "BLADE_SUMMON_DATA", "BLADE_DUNGEON_DATA",
+    "BLADE_EXP_NAME", "ACTIVE_SKILL_DETAIL_DATA", "ACTIVE_SKILL_TREE_DATA",
+    "BASIC_COMBO_DATA", "COMBO_ATTACK_DATA", "COMBO_MOVE_DATA",
+    "COMBO_COUNT_DATA", "COMBO_TOTAL_COUNT_DATA", "COMBO_EFFECT_DATA",
+    "GATLING_COMBO_HIT_DATA", "HEAVY_DUAL_WEAPON_COMBO_HIT_DATA",
+    "LAUNCHER_COMBO_HIT_DATA", "REVOLVER_COMBO_HIT_DATA",
+    "SHOTGUN_COMBO_HIT_DATA", "MAX_BASIC_COMBO_DATA",
+    "DUAL_WEAPON_PENALTY_DATA", "ITEM_DATA", "KAPRA_SERVICE_DATA",
+    "PACKAGE_ITEM_DATA", "SET_ITEM_DATA", "EQUIP_RECIPE_DATA",
+    "EQUIP_RECIPE_NAME", "EQUIP_NAME_100_BLADE", "EQUIP_NAME_100_NORMAL",
+    "EQUIP_NAME_100_POWER", "EQUIP_NAME_100_SUB",
+    "EQUIP_ITEM_DROPRATE_FOR_BLADE_DUNGEON",
+    "EQUIP_ITEM_DROPRATE_FOR_EXP_DUNGEON", "EQUIP_ITEM_DROPRATE_FOR_NORMAL",
+    "EQUIP_ITEM_DROPRATE_FOR_POWER_DUNGEON",
+    "EQUIP_ITEM_DROPRATE_FOR_SUB_DUNGEON", "ARMOR_TYPE_OPTION_DATA",
+    "CRYSTAL_DUNGEON_DATA", "CRYSTAL_OPTION_DATA", "CRYSTAL_RECIPE_DATA",
+    "ALCHEMY_RESEARCH_TITLE", "ALCHEMY_RESEARCH_EXPLANATION",
+    "BOSS_PATTERN_CHAOSGOLEM", "BOSS_PATTERN_FAKE_MARDUK",
+    "BOSS_PATTERN_GOBLINLORD", "BOSS_PATTERN_MARDUK", "BOSS_PATTERN_SIREN",
+    "BOSS_PATTERN_WOODENDESTRUCTOR", "DISTANCE_ENEMY_UNIT_SEARCH_DISTANCE",
+)
+
+
+def load_symbols(data):
+    e_shoff, = struct.unpack_from("<I", data, 0x20)
+    e_shentsize, e_shnum, e_shstrndx = struct.unpack_from("<HHH", data, 0x2E)
+    secs = []
+    for i in range(e_shnum):
+        o = e_shoff + i * e_shentsize
+        sh = struct.unpack_from("<10I", data, o)
+        secs.append(sh)
+    shstr = secs[e_shstrndx]
+
+    def sname(n):
+        s = data[shstr[4] + n:]
+        return s[:s.index(b"\0")].decode("latin-1")
+
+    named = {sname(sh[0]): sh for sh in secs}
+    syms = {}
+    for secname in (".dynsym", ".symtab"):
+        s = named.get(secname)
+        if not s:
+            continue
+        sh_offset, sh_size, entsz = s[4], s[5], s[9] or 16
+        n = sh_size // entsz
+        strtab = secs[s[6]]
+        for i in range(n):
+            off = sh_offset + i * entsz
+            st_name, st_value, st_size, st_info = struct.unpack_from(
+                "<IIIB", data, off)
+            raw = data[strtab[4] + st_name:]
+            nm = raw[:raw.index(b"\0")].decode("latin-1")
+            if st_size and nm not in syms:
+                syms[nm] = (st_value, st_size)
+    return syms
+
+
+def vaddr_to_off(data, vaddr):
+    e_phoff, = struct.unpack_from("<I", data, 0x1C)
+    e_phentsize, e_phnum = struct.unpack_from("<HH", data, 0x2A)
+    for i in range(e_phnum):
+        o = e_phoff + i * e_phentsize
+        p_type, p_offset, p_vaddr, _, p_filesz, _ = struct.unpack_from(
+            "<6I", data, o)
+        if p_type == 1 and p_vaddr <= vaddr < p_vaddr + p_filesz:
+            return p_offset + (vaddr - p_vaddr)
+    raise ValueError("vaddr 0x%x fuera de PT_LOAD" % vaddr)
+
+
+def ident(name):
+    return name.replace(".", "_")
+
+
+def main():
+    data = open(SO, "rb").read()
+    syms = load_symbols(data)
+    found = []
+    for nm in INTERESTING:
+        if nm in syms:
+            found.append((nm, syms[nm][0], syms[nm][1]))
+    found.sort(key=lambda t: t[1])
+    missing = [nm for nm in INTERESTING if nm not in syms]
+    lines = []
+    lines.append("/* Tablas de datos de juego exportadas por el ELF original")
+    lines.append(" * (generado por tools/dump_gamedata.py — NO editar a mano).")
+    lines.append(" * Cada array lleva su direccion ELF y tamano de origen.")
+    lines.append(" * Los strides por record se documentan en docs/contract_unit.md")
+    lines.append(" * y docs/hallazgos.md conforme se portan los accesores. */")
+    lines.append("#ifndef GAMEDATA_H")
+    lines.append("#define GAMEDATA_H")
+    lines.append("")
+    for nm, va, sz in found:
+        off = vaddr_to_off(data, va)
+        raw = data[off:off + sz]
+        lines.append("/* %s @ELF 0x%x (%d bytes) */" % (nm, va, sz))
+        lines.append("static const unsigned char %s[%d] = {" % (ident(nm), sz))
+        for i in range(0, sz, 16):
+            chunk = raw[i:i + 16]
+            lines.append("    " + ",".join("0x%02x" % b for b in chunk) + ",")
+        lines.append("};")
+        lines.append("")
+    lines.append("#endif")
+    open(OUT, "w").write("\n".join(lines) + "\n")
+    print("escritas %d tablas -> port/src/gamedata.h" % len(found))
+    if missing:
+        print("no encontradas: %s" % ", ".join(missing))
+
+
+if __name__ == "__main__":
+    main()

@@ -9,6 +9,7 @@
 #include "map.h"
 #include "dialog.h"
 #include "camera.h"
+#include "bossanim.h"
 #include "tables.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -102,6 +103,47 @@ int main(int argc, char **argv)
         return 2;
     }
     const char *root = argv[1];
+    if (!strcmp(argv[2], "bossanim")) {
+        /* bossanim <bossId(0x6f..0x74)> <fase 0-2> <patronAtq 0-3> <n_frames>
+         * Vuelca la secuencia de anim de motion/ready de un boss
+         * (getBossSkillMotionAnimNumber @0x5c184 / Ready @0x5c0bc) + datos
+         * por fase (getBossDataValue @0x5becc). Formato por linea:
+         *   <frame> <motion_anim> <ready_anim>
+         * y la primera linea: data[idx0..18] del boss/fase. */
+        if (argc < 7) {
+            fprintf(stderr, "bossanim necesita <bossId> <fase> <patronAtq> <n_frames>\n");
+            return 2;
+        }
+        int boss_id = (int)strtol(argv[3], 0, 0);
+        int phase = atoi(argv[4]);
+        int atk_pat = atoi(argv[5]);
+        int n_frames = atoi(argv[6]);
+        printf("data");
+        for (int i = 0; i < 19; i++)
+            printf(" %d", boss_data_value(boss_id, phase, i));
+        printf("\n");
+        for (int f = 0; f < n_frames; f++)
+            printf("%d %d %d\n", f,
+                   boss_skill_motion_anim_number(boss_id, phase, atk_pat, f),
+                   boss_skill_ready_motion_anim_number(boss_id, phase, atk_pat, f));
+        printf("dur pat0=%d pat1=%d pat2=%d pat3=%d ready0=%d ready1=%d\n",
+               skill_desc_duration(boss_data_value(boss_id, phase, 7)),
+               skill_desc_duration(boss_data_value(boss_id, phase, 10)),
+               skill_desc_duration(boss_data_value(boss_id, phase, 13)),
+               skill_desc_duration(boss_data_value(boss_id, phase, 16)),
+               skill_desc_duration(boss_data_value(boss_id, phase, 8)),
+               skill_desc_duration(boss_data_value(boss_id, phase, 11)));
+        return 0;
+    }
+    if (!strcmp(argv[2], "heroskill")) {
+        /* heroskill <unit[0x98]> <n_skills> — getHeroSkillMotionAnimNumber */
+        if (argc < 5) { fprintf(stderr, "heroskill necesita <unit98> <n_skills>\n"); return 2; }
+        int u98 = atoi(argv[3]);
+        int n = atoi(argv[4]);
+        for (int s = 0; s < n; s++)
+            printf("%d %d\n", s, hero_skill_motion_anim_number(u98, s));
+        return 0;
+    }
     if (!strcmp(argv[2], "scaled")) {
         /* scaled <state> <out.ppm> [n_frames] [dir] [charIdx] [modo] [escala]
          * — drawScalingUnit @0x554b8. Por defecto modo 9 escala 5

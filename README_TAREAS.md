@@ -20,8 +20,8 @@ log de lo completado.
 
 - [x] Volcado completo: `extracted/pdc/` — 1492 funciones con nombre,
       0 fallos, con `INDEX.txt` (addr, nombre, líneas).
-- [ ] Formalizar el generador como `tools/dump_pdc.py` (hoy vive en /tmp
-      como `dumpall.py`; se usa con `pyghidra <so> dumpall.py <outdir>`).
+- [x] Formalizar el generador como `tools/dump_pdc.py` (ya no vive en /tmp;
+      uso: `python3 tools/dump_pdc.py <so> <outdir>`).
 
 ## Fase 2 — Contratos por subsistema (extraer structs/formatos del decompilado)
 
@@ -46,8 +46,11 @@ direcciones), después el C limpio. Orden propuesto:
       flags (loadTile + footprints de capa3), capa3 = lógica
       (objetos/portales/spawns). Queda: `loadEvent`, `drawMapObject`,
       origen de `tileInfo`, port C.
-- [ ] **dialogs** — formatos confirmados (`docs/Aurum.md` §7): port directo +
-      extraer strings EUC-KR / Shift-JIS / EN.
+- [x] **dialogs** — PORTADO Y VERIFICADO (Sesión 5): `port/src/dialog.{h,c}`
+      + modo CLI `dialog` + `tests/dialog_test.py` (referencia Python
+      independiente, 1256/1257 ok; EDIADATA93 = anomalía también presente en
+      el binario). Formato real u16 LE documentado en `docs/Aurum.md` §7.2
+      (corregido a favor del binario).
 - [ ] **game logic** — combate, habilidades (`getHeroSkillMotionAnimNumber`,
       `getBossSkillMotionAnimNumber`), items (`ITEM_DATA`, `SKILL_DATA`,
       `EQUIP_ITEM_DROPRATE_*`), tienda (`KAPRA_SERVICE_DATA`), patrones de boss
@@ -60,12 +63,14 @@ direcciones), después el C limpio. Orden propuesto:
 
 - [x] `port/` en C99 compilable en x86 (Makefile; binario `build/paperdoll`).
 - [x] Loader de assets: `.dat` (atlas/define/setname/animdata), PNG (stb_image),
-      tablas del ELF (`port/src/tables.h`). Pendiente: mapData (port C),
-      diálogos.
+      tablas del ELF (`port/src/tables.h`), mapData (`port/src/map.c`),
+      diálogos (`port/src/dialog.c`).
 - [x] Raster por software: subimágenes con alpha idéntica a PIL
-      (`port/src/raster.c`). Pendiente: flip, tintes, modos de `drawUnitImg`.
+      (`port/src/raster.c`); escalado nearest (`canvas_blit_scaled`, Sesión 5).
+      Pendiente: flip, tintes (modos 4/5/6), texenv EX (2/3).
 - [x] `main()` de demo: cargar Allen, recorrer estados × direcciones × frames,
-      volcar PPM (con celdas 80×80 y recorte idéntico al original).
+      volcar PPM (con celdas 80×80 y recorte idéntico al original); modos
+      `dialog`, `map`, `mapfull`, `scaled`.
 
 ## Fase 4 — Golden tests (la "prueba satisfactoria" automatizada)
 
@@ -103,20 +108,29 @@ direcciones), después el C limpio. Orden propuesto:
       capa3, offsets del struct) + `tools/render_map.py` + evidencia PNG
       de mapData_0/1/3 (suelos coherentes: pueblo, mazmorra, paso de
       montaña).
-- [ ] **Variantes 0-4 de cada héroe** (bodyImage_0..14 = 3 héroes × 5):
-      ¿qué variante se usa por paleta/daño/tipo de muerte?
-      (`createChangePaletteImage`, `charImageDefine` 10 paletas u16).
-- [ ] Bloques 16-19 de entry0 (12 frames c/u): ¿qué estado es?
+- [x] **Variantes 0-4 de cada héroe** — RESUELTO Sesión 5: la variante es el
+      par (fileId, paleta) de las tablas de pares del ELF; `setUnitImageNumber`
+      @0x69290 resuelve (orig, variante de `charImageDefine`) -> id de traje;
+      `atlas_load_variant` aplica la paleta. Golden en verde.
+- [ ] Bloques 16-19 de entry0: son ANIMACIONES DE SKILL (Sesión 5, §6 de
+      `docs/Aurum.md` corregido; indexadas por getHero/BossSkillMotionAnimNumber);
+      falta clasificar los records individuales y portar los skills.
 - [ ] Estados de `getSetNameDefineIdx` truncados (3, 5+; especiales 11/12/14/45).
 - [ ] Zona no verificada del block de unidad: `0x7a8..0x8af` (264 B).
-- [ ] `unit[0xc9]` (modos 0-10 de `drawUnitImg`) y `unit[0xcc]` (color/alpha).
+- [x] `unit[0xc9]` (modos 0-10 de `drawUnitImg`) y `unit[0xcc]` — RESUELTO
+      Sesión 5 (hallazgos §17): modos 1/2/9 = drawScalingUnit (escala), 3/10 =
+      alpha (0xcc = alpha 0-255), 4/5/6 = tinte por color, resto = blit plano;
+      `drawUnitImg` @0x70730 mapeado por completo.
+- [x] `drawScalingUnit` (unidades escaladas) — RESUELTO Sesión 5: portado
+      (`paperdoll_draw_frame_scaling`), semántica verificada en el motor
+      (factor 1+S/10; enemigos tipo 1/4 = modo 9 escala 5; flash = modo 2
+      escala 10); golden `tests/scaled_test.py` 9/9 pixel-exacto.
 - [ ] Flip del paperdoll: ¿global vía `unit[0xc9]` o por slot?
 - [ ] Flip del lefthand (dibujar espejado respecto a righthand).
 - [ ] `createChangePaletteImage` (tinte b1, paletas por ID).
-- [ ] `drawScalingUnit` (unidades escaladas: bosses?).
+- [x] Corregir `docs/Aurum.md` §3.1 (5 columnas + par = tamaño (w,h)), §6
+      (bloques 16-19 = skills) y §7.2 (formato u16 LE real) — Sesión 5.
 - [ ] Cámara/viewport y ROI de render del motor.
-- [ ] Corregir `docs/Aurum.md` §3.1 (5 columnas + par = tamaño (w,h)) y §6
-      (block por slot 0x764; block de unidad 0x8b0).
 
 ## Definition of Done por módulo
 

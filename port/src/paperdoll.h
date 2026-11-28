@@ -79,4 +79,13 @@ int paperdoll_block_frames(const Paperdoll *p, int state, int dir);
  * NO hay flip: las diagonales reusan los bloques frontal/trasero. */
 int paperdoll_mini_dir(int unit_dir);
 
+/* getSetNameDefineIdx @0x6c258 (case -1 por unit[0x96]): bloque 0-19 con la
+ * cadena de fallbacks exacta del binario. Para skills (0xb/0xc) devuelve el
+ * bloque 16+dir; el frame sale de paperdoll_hero_skill_frame. */
+int paperdoll_state_block_full(const Paperdoll *p, int state, int dir, int is_hero);
+
+/* getHeroSkillMotionAnimNumber @0x68d68: frame dentro del bloque 16+dir para
+ * (skill < 0x3f, counter < 0x23); -1 = motion terminado (record 0). */
+int paperdoll_hero_skill_frame(int skill, int counter);
+
 #endif

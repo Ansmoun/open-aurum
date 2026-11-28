@@ -101,6 +101,23 @@ def main():
         lines.append(', '.join(str(b) for b in data))
         lines.append('};')
         lines.append('')
+    # Tabla de animacion de skill de heroe (getHeroSkillMotionAnimNumber @0x68d68):
+    # GOT slot ELF 0x79bb8 (R_ARM_RELATIVE) -> ELF 0xd91c8; 0x3f skills x 0x23
+    # counters, s8 = indice de frame dentro del bloque 16+dir; -1 = fin del motion.
+    SKILL_ADDR, SKILL_N, SKILL_COUNTERS = 0xd91c8, 0x3f, 0x23
+    data = elf_bytes(SKILL_ADDR, SKILL_N * SKILL_COUNTERS)
+    rows = []
+    for i in range(0, len(data), SKILL_COUNTERS):
+        chunk = data[i:i + SKILL_COUNTERS]
+        rows.append('{' + ', '.join(str(b - 256 if b > 127 else b) for b in chunk) + '}')
+    lines.append('/* heroSkillMotionAnim @ELF 0x%x (%d skills x %d counters, s8): '
+                 'frame dentro del bloque 16+dir; -1 = fin del motion */'
+                 % (SKILL_ADDR, SKILL_N, SKILL_COUNTERS))
+    lines.append('static const signed char hero_skill_motion[%d][%d] = {' % (SKILL_N, SKILL_COUNTERS))
+    for r in rows:
+        lines.append(r + ',')
+    lines.append('};')
+    lines.append('')
     lines.append('#endif')
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     open(OUT, 'w').write('\n'.join(lines) + '\n')

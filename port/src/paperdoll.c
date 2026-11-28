@@ -193,6 +193,73 @@ int paperdoll_block_frames(const Paperdoll *p, int state, int dir)
     return anim_block_len(p->anim, p->entry, block);
 }
 
+/* getSetNameDefineIdx @0x6c258, case -1 (despachado por unit[0x96]): bloque
+ * de anim (0-19) por estado y mini-dir con la cadena de fallbacks EXACTA del
+ * binario (cada paso solo si el bloque esta vacio; len = getArrayDataLength
+ * @0x55d30 = primer 0xFF con tope 0x42). Estados de skill (0xb/0xc) usan los
+ * bloques 16-19; el frame lo da hero_skill_motion (getHeroSkillMotionAnimNumber
+ * @0x68d68, tabla ELF 0xd91c8: 63 skills x 35 counters, -1 = fin de motion ->
+ * record 0). El estado 5 no-hero usa 12+dir y con contador > 1 sujeta el
+ * ULTIMO frame valido (len + 0x387 = 0x388 + len - 1, DAT_6c830 = 0x387). */
+int paperdoll_state_block_full(const Paperdoll *p, int state, int dir, int is_hero)
+{
+    int nb = anim_nblocks(p->anim, p->entry);
+#define BLOCK_LEN(bk) ((bk) < nb ? anim_block_len(p->anim, p->entry, (bk)) : 0)
+    int b;
+    switch (state) {
+    case 1: case 3:
+        b = dir + 4;
+        if (BLOCK_LEN(b) == 0) b = 4;
+        if (BLOCK_LEN(b) == 0) b = dir;
+        if (BLOCK_LEN(b) == 0) b = 0;
+        break;
+    case 2:
+        b = dir + 8;
+        if (BLOCK_LEN(b) == 0) b = 8;
+        if (BLOCK_LEN(b) == 0) b = dir + 4;
+        if (BLOCK_LEN(b) == 0) b = 4;
+        if (BLOCK_LEN(b) == 0) b = dir;
+        if (BLOCK_LEN(b) == 0) b = 0;
+        break;
+    case 4:
+        b = 12;
+        if (BLOCK_LEN(b) == 0) b = 0;
+        break;
+    case 5:
+        if (is_hero) {
+            b = dir;
+            if (BLOCK_LEN(b) == 0) b = 0;
+        } else {
+            b = dir + 12;
+            if (BLOCK_LEN(b) == 0) b = 12;
+            if (BLOCK_LEN(b) == 0) b = dir;
+            if (BLOCK_LEN(b) == 0) b = 0;
+        }
+        break;
+    case 0xb: case 0xc:
+        b = dir + 16;
+        break;
+    case 0xe:
+        b = dir + 12;
+        if (BLOCK_LEN(b) == 0) b = 0;
+        break;
+    default:
+        b = dir;
+        if (BLOCK_LEN(b) == 0) b = 0;
+        break;
+    }
+#undef BLOCK_LEN
+    return b;
+}
+
+/* getHeroSkillMotionAnimNumber @0x68d68: unit[0x98] = skill (< 0x3f),
+ * counter < 0x23 (35); frame = tabla[skill][counter]; -1 = motion terminado. */
+int paperdoll_hero_skill_frame(int skill, int counter)
+{
+    if (skill < 0 || skill >= 0x3f || counter < 0 || counter >= 0x23) return -1;
+    return hero_skill_motion[skill][counter];
+}
+
 /* Nucleo comun de drawNormalSizeUnit @0x54d50 (scaled=0) y
  * drawScalingUnit @0x554b8 (scaled=1). Con scaled, cada posicion pasa de
  * (base + off) a (base + off + (off*escala)/10): __divsi3 = division entera

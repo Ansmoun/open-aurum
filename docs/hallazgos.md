@@ -1230,3 +1230,31 @@ Cadena completa descompilada:
 - Port: `paperdoll_mini_dir(unit_dir)` en paperdoll.c (cita la tabla).
 - Consecuencia: el pendiente "flip del lefthand" tambien queda resuelto (no
   hay espejado; lefthand usa su propio arte).
+
+### 17.6 Despacho completo de getSetNameDefineIdx @0x6c258 y tablas de skill
+- Caso -1 (el que usa drawUnit, despachado por unit[0x96] = estado de
+  movimiento), mini-dir = getMiniDirectionOld(unit[0x97]):
+  - 0 (idle) / 45 (0x2d) / default: bloque `dir`; vacio -> 0.
+  - 1 y 3 (walk): `4+dir` -> 4 -> `dir` -> 0.
+  - 2 (attack): `8+dir` -> 8 -> `4+dir` -> 4 -> `dir` -> 0.
+  - 4 (muerte): bloque 12 FIJO (sin dir) -> 0.
+  - 5 (hit): HEROE `dir` -> 0; no-hero `12+dir` -> 12 -> `dir` -> 0, y con
+    contador > 1 sujeta el ULTIMO frame valido (`len + 0x387`, DAT_6c830 = 0x387).
+  - 0xb (skill): heroe -> bloque `16+dir` con frame de
+    getHeroSkillMotionAnimNumber @0x68d68; boss -> bloque `8+dir` con
+    getBossSkillMotionAnimNumber @0x6c184 (por tipo de boss 0x6f..0x74);
+    frame < 0 -> record 0 (unidad congelada en el record 0, no oculta).
+  - 0xc (skill ready de boss): bloque `16+dir`, frame de
+    getBossSkillReadyMotionAnimNumber @0x6c0bc.
+  - 0xe (14): `12+dir` -> 0.
+- **hero_skill_motion @ELF 0xd91c8** (via GOT slot 0x79bb8, R_ARM_RELATIVE):
+  0x3f skills x 0x23 counters (35), s8 = frame dentro del bloque 16+dir;
+  -1 = fin del motion. Extraida a tables.h (hero_skill_motion[63][35]) por
+  tools/extract_tables.py. Skill 0 (timeline): [0,0,1x13, -1x20].
+- Los bloques 16-19 de entry0 (12 frames c/u) = los 4 mini-dirs del motion de
+  skill; el frame maximo por skill lo acota la timeline (-1).
+- Casos param_3 != -1 (uso directo, p.ej. menus): 0/1 -> bloque 0 con contador
+  de anim global/heroe; 2 -> bloque 4 -> 0. Localizado, pendiente de portear
+  (no afecta al render en juego).
+- Port: `paperdoll_state_block_full` + `paperdoll_hero_skill_frame`
+  (paperdoll.c/h), con las cadenas de fallback exactas.

@@ -179,6 +179,68 @@ La celda 0xB7 usa los arrays en `*(ELF 0x89514)` / `*(ELF 0x89518)`
 - Camino por defecto de drawMapObject: sombra opcional
   (`drawObjectShadow(img, x, y-6)` si el byte global `*(ELF 0x89350) < 2`)
   + `GRP_DrawImage(img, x+xoff, y+yoff, 0, 0)`.
+### 6.3 Casos especiales de drawMapObject — PORTADO (port/src/objdraw.{h,c})
+
+Golden: `tests/objdraw_test.py` — traza de ops GRP, 4.856 checks, 0 fallas
+(238 casos: 36 ids x 6 pares de counters + humo + shadow_type 0/2 + gate).
+El port emite las llamadas GRP como trazas (orden, offsets, alphas);
+la identificacion de los PNG de efectos queda abierta (6.4).
+
+Globales (slots GOT del binario):
+| global | direccion ELF | papel |
+|--------|---------------|-------|
+| counter_a | 0x1066b0 | par de drawMapObject (pulsos/bobbing/id 99) |
+| counter_b | 0x10fb34 | **+1 al final de CADA drawMapObject completado** (los returns tempranos no incrementan) |
+| aux_a | 0x1ea100 | par de drawObjectAnimation/drawSmokeAnimation |
+| aux_b | 0x10fdb0 | idem |
+| shadow_type | 0x10673c (byte) | <2 dibuja sombras; ==2 ademas EXCLUYE overlays de ids 5/10/0x35/0x4e/0x4f |
+| gate | 0x11bbec (byte) | id 0x30 no dibuja si es 0 |
+| tabla offsets | 0x11c7b4 (6 ints) | variante 0x84/0x85: `y += tabla[(ca%12)/2]` |
+| struct overlays | 0x106408 | handles 0xd4 (efecto A), 0xd8 (efecto B), 0xdc (overlay comun), 0xe0 (bobbing 0x58), 0xec (animacion id 99) |
+| struct a18 | 0x10fb20+0x18 | overlay de la variante 0x84/0x85 |
+| struct smoke | 0x11c670+0xd0 | imagen del humo |
+
+Auxiliares:
+- `drawObjectShadow` @0x45f10: `GRP_SetColor(0); GRP_SetAlpha(0x7d);
+  GL_DrawShadowImage(x, y-6, w, h, img, 0, 1, 0)` (silueta negra alpha 125).
+- `drawObjectAnimation` @0x45f58: `idx = (aux_a + aux_b) % period;
+  GRP_DrawSubImageEX(x, y, w, h, img, w*idx, 0, 0, p7, p8)`.
+- `drawSmokeAnimation` @0x45fa8: `idx = ((aux_a+aux_b) % 24) / 4` (0..5,
+  >4 sin dibujo); imagen = *(0x11c670+0xd0); sub-imagen 62x52 con
+  srcX = 0/0x3e/0x7c y deriva (0,0), (0,-15), (0,-30), (-5,-40, alpha 150),
+  (-10,-50, alpha 100).
+
+Despacho por id (`drawMapObject` @0x46094; x/y ya incluyen xoff/yoff):
+| id | comportamiento |
+|----|----------------|
+| sin imagen | return inmediato |
+| sombra | todos MENOS ids <0x15 (sin sombra... salvo <=0x14 que SI), {0x18,0x19}, {0x84,0x85}, y los ids 0x2e-0x30/0x15 del grupo <0x31; condicion exacta en objdraw.c |
+| 0x2e (46) | pulso: `v=(ca+cb)%24/3` (>5 -> 8-v); `alpha=255-v*26`; `IMGEX(img, x, y+v+1, 0, 7, 1)` |
+| 0x2f (47) | `drawObjectAnimation(img, x, y, 11, 44, 3, 7, 1)` |
+| 0x30 (48) | si gate==0: return; si no: `drawObjectAnimation(img, x, y, 53, 77, 3, 0, 1)` |
+| 0x84/0x85 | `IMG(img, x, y+tabla[(ca%12)/2])`; `alpha=200-((ca+cb)%28 invertido)*5`; `SCALE(-3)`; overlay a18 en (x+9, y+14) |
+| 0x18 (24) | `anim(img,x,y,13,23,3,0,1)`; `alpha=255-((ca+cb)%4 con 3->1)*50`; overlay dc en (x+6, y+13) |
+| 0x19 (25) | `anim(img,x,y,46,51,3,7,1)` |
+| 0x15 (21) | `anim(img,x,y,9,62,3,0,1)` |
+| defecto | `IMG(img, x, y)` + overlays: id 5 (anim d8 en x+3,y-31 + alpha + dc x+16,y-11), id 10 (d4, x+4,y-32 + dc x+17,y-12), id 0x35 (d8, x+4,y-35 + dc x+17,y-15), id 0x4e (d4, x+5,y-29 + dc x+18,y-9), id 0x4f (d4, x+5,y-32 + dc x+18,y-2); alpha comun `v=((ca+cb)%12)/3 (3->1); 255-v*50` |
+| 0x58 (88) | `alpha=v`; `IMGEX(e0, x+4, y+37, 4,7,1)`; `alpha=v` de nuevo; `IMGEX(e0, x+36, y+22, 4,7,1)` |
+| 0x5a (90) | humo en (x+86, y) |
+| 0x61..0x62 | humo en (x+38, y) |
+| 99 (0x63) | si `ca%42 > 5`: return sin tick; fase = `ca%6`; 6 sub-imagenes de `*(struct+0xec)` con (w,h,srcX,dx,dy) = (6,11,43,8,70), (9,8,49,8,72), (10,6,58,8,74), (14,10,0,62,61), (17,14,14,62,62), (12,11,31,69,68) |
+
+`GRP_DrawImageEX(img, x, y, p4, 7, 1)` y `GRP_DrawSubImageEX(..., p7, p8)`:
+p4/p7/p8 con valores 0/4/7/1 — semantica de los flags GRP sin mapear
+(probables flag/alpha-src/scale); quedan como ops crudas en la traza.
+
+### 6.4 Abiertos de drawMapObject
+
+- Identificar los PNG de los handles de overlay (0x106408.d4/d8/dc/e0/ec,
+  0x10fb20+0x18, 0x11c670+0xd0): buscar el init que los llena
+  (createImage con rutas res/...). Mientras tanto el port usa handles
+  inyectables y el golden valida el despacho/aritmetica, no el bitmap.
+- Quien incrementa counter_a (0x1066b0), aux_a (0x1ea100) y aux_b
+  (0x10fdb0) fuera de drawMapObject (tick de escena).
+- Semantica exacta de los flags de GRP_DrawImageEX / DrawSubImageEX.
 - Casos especiales (pendientes, usan `drawObjectAnimation`, alpha
   dependiente del tick global `*(ELF 0x89250)` y de la unidad jugador
   @`*(ELF 0x892D4)`): ids 5, 10, 21, 24, 25, 46 (0x2e, pulso alpha), 47,
@@ -223,7 +285,8 @@ sobreviven (loadMap ya limpió los flags al parsear).
 
 ## 8. Pendientes del subsistema mapa
 
-- Casos especiales de `drawMapObject` (animados, alpha por tick, sombras).
+- [CERRADO 6.3] Casos especiales de `drawMapObject`: portados con golden
+  de traza (quedan abiertos los PNG de overlays, ver 6.4).
 - Port C de cámara/ventana (`drawMap` con viewport +0x5178..+0x518C).
 - Semántica completa de los tipos de condición de `checkEvent` y los
   handlers de acción de `runResult` (jump table).

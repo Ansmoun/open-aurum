@@ -8,6 +8,7 @@
 #include "paperdoll.h"
 #include "map.h"
 #include "dialog.h"
+#include "camera.h"
 #include "tables.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -94,8 +95,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> scaled <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx] [modo 1|2|9] [escala] (drawScalingUnit @0x554b8)\n"
                         "      %s <assets_root> dialog <lang 0=EN|1=KO|2=JP> <escena> [out.txt] (loadDialogBuffer @0x5a77c)\n"
                         "      %s <assets_root> map <mapId> <out.ppm> (suelo compuesto, createFullMap @0x49aa4)\n"
-                        "      %s <assets_root> mapfull <mapId> <out.ppm> (suelo + objetos capa3, drawMap @0x33b3c)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> mapfull <mapId> <out.ppm> (suelo + objetos capa3, drawMap @0x33b3c)\n"
+                        "      %s <assets_root> camera <mapW> <mapH> <frames> <tx> <ty> [shake] [dir] (setCamera @0x33fe4 / updateCamera @0x34098 / setDrawLimit @0x33e78)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -128,6 +130,42 @@ int main(int argc, char **argv)
                    n_frames, argv_state_name(st), dir, mode, scale, scale, outp);
         paperdoll_free(pd);
         return rc;
+    }
+    if (!strcmp(argv[2], "camera")) {
+        /* camera <mapW> <mapH> <frames> <tx> <ty> [shake 0|1] [shakedir -1|1]
+         * — setCamera @0x33fe4 + updateCamera @0x34098 + setDrawLimit @0x33e78.
+         * Render 480x320 (initScreenSize @0x2b1f4), paneo modo 1 hacia el tile
+         * (tx,ty) (cOtP @0x70d04); la unidad objetivo esta quieta en ese tile. */
+        if (argc < 8) { fprintf(stderr, "camera necesita <mapW> <mapH> <frames> <tx> <ty> [shake] [shakedir]\n"); return 2; }
+        int map_w = atoi(argv[3]);
+        int map_h = atoi(argv[4]);
+        int frames = atoi(argv[5]);
+        int tx = atoi(argv[6]);
+        int ty = atoi(argv[7]);
+        int shake = (argc > 8) ? atoi(argv[8]) : 0;
+        int shake_dir = (argc > 9) ? atoi(argv[9]) : 1;
+        ScreenSize ss;
+        screen_size_init(&ss, 480, 320, 0);
+        Camera cam;
+        camera_init(&cam, map_w, map_h, map_w / 18, map_h / 18);
+        uint16_t upx[1], upy[1];
+        upx[0] = (uint16_t)camera_ctop(tx);
+        upy[0] = (uint16_t)camera_ctop(ty);
+        uint8_t shake_byte = 8;
+        CameraEnv env = { ss.off_x, ss.off_y, ss.render_w, ss.render_h,
+                          shake, shake_dir, &shake_byte };
+        camera_set(&cam, 1, tx, ty, upx, upy, 1);
+        printf("SS %d %d %d %d %d %d\n", ss.render_w, ss.render_h, ss.view_w, ss.view_h, ss.off_x, ss.off_y);
+        for (int f = 0; f < frames; f++) {
+            int ret = camera_update(&cam, &env, upx, upy, 1);
+            printf("F %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+                   cam.mode, cam.cur_x, cam.cur_y, cam.draw_x, cam.draw_y,
+                   cam.right, cam.bottom, cam.flag,
+                   cam.tile_col0, cam.tile_col1, cam.tile_row0, cam.tile_row1,
+                   cam.draw_col0, cam.draw_col1, cam.draw_row0, cam.draw_row1,
+                   cam.px_off_x, cam.px_off_y, cam.px_origin_x, cam.px_origin_y, ret);
+        }
+        return 0;
     }
     if (!strcmp(argv[2], "dialog")) {
         /* dialog <lang:0=EN|1=KO|2=JP> <escena> [out.txt] — loadDialogBuffer @0x5a77c */

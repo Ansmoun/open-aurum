@@ -1258,3 +1258,160 @@ Cadena completa descompilada:
   (no afecta al render en juego).
 - Port: `paperdoll_state_block_full` + `paperdoll_hero_skill_frame`
   (paperdoll.c/h), con las cadenas de fallback exactas.
+
+## 18. SESION NOCTURNA 3b — SUBSISTEMA DE CAMARA (cerrado): struct board 0x5158-0x51a6, setCamera/updateCamera/setDrawLimit/initScreenSize
+
+Toda la cadena verificada por relocation R_ARM_RELATIVE sobre el ELF (convencion
+Ghidra = ELF + 0x10000). Los 3 goldens previos siguen verdes; camara con golden
+propio 7/7 (tests/camera_test.py, modo CLI `camera`).
+
+### 18.1 initScreenSize @0x2b1f4 — pantalla fisica vs render
+Llamado desde JNI `nativeStart @0x2c81c` como `initScreenSize(w, h, 0)` (w/h de
+la surface Android). Escribe la cuadruple de globals en ELF 0x1dc180-0x1dc1a0
+(= Ghidra 0x1ec180-0x1ec1a0; misma zona que usa updateCamera):
+- ELF 0x1dc1a0 / 0x1dc19c: W/H fisicos (param_1/param_2, sin tocar).
+- ELF 0x1dc190 / 0x1dc18c: **W/H de render** (los que updateCamera usa como
+  viewport). Con param_3==0 se corrigen al aspect 3:2:
+  - ratio = (float)w / (float)h (0x3fc00000 = 1.5f); si ratio <= 1.5 ->
+    view = (480, h*480/w) [0x1e0, __divsi3(h*0x1e0, w)];
+  - si no -> view = (w*320/h, 320) [0x140];
+  - si (w,h) fisico != view -> flag ELF 0x1dc180 = 1 (letterbox) y
+    render_w/h = view_w/h. El flag no se limpia en la rama auto (solo se
+    escribe 1 en desajuste, o 0 en manual).
+- param_3 != 0 (manual): view = (w, h) crudos, flag = 0, render sin tocar
+  (queda = fisico).
+- ELF 0x1dc188 / 0x1dc184: **screen_offX/offY = render_w >> 1 / render_h >> 1**.
+  No son "offset de barra": son el CENTRO del viewport (camara centrada).
+Ejemplos: 480x320 -> render (480,320), off (240,160), sin letterbox;
+800x480 (ratio 1.67 > 1.5) -> view (533,320), render (533,320), letterbox=1;
+854x480 -> view (569,320); 320x480 -> view (480,720), letterbox=1.
+
+### 18.2 cOtP @0x70d04 — tile -> pixel
+`(t * 0x12 + 9) * 0x10000 >> 0x10` == **t*18 + 9** (centro del tile; el
+multiplicar por 0x10000 y shiftear 0x10 es identidad en int32). Con tile=18 px.
+
+### 18.3 setCamera @0x33fe4 — como se fija la camara
+Firma: setCamera(board, mode, a, b). Siempre escribe board+0x5190 (byte) = mode.
+- mode 0 (instantaneo): target_x(0x5192) = cOtP(a); target_y(0x5194) = cOtP(b);
+  cur_x(0x5196) = target_x; cur_y(0x5198) = target_y. Snap total.
+- mode 1 (paneo de cutscene; runCutScene caso 1 submodo 0 llama
+  setCamera(board,1,tileX,tileY) y loopea updateCamera hasta true):
+  si el modo ANTERIOR era 2, primero cur = unidad[target_y] (0x92/0x94);
+  despues target = (cOtP(a), cOtP(b)).
+- mode 2 (foco a unidad; runCutScene caso 1 submodo 1 llama
+  setCamera(board,2,-1,unitIdx); createEventBoss:32 igual con bossIdx):
+  target_x = a CRUDO (-1 = marcador "seguir unidad"), target_y = b
+  (indice de unidad Y coordenada a la vez), cur = unidad[b].
+La unidad se lee del array global ELF 0x1019fc (stride 0x1e0, +0x92/+0x94);
+setCamera llega por DOS literales distintas (0x34090/0x34094) y ambas caen en
+el MISMO slot GOT 0x8935C -> ELF 0x1019fc.
+
+### 18.4 updateCamera @0x34098 — animacion y calculo de draw
+Pool completo resuelto (0x34338-0x34388 y 0x34454-0x34478). Pasos:
+1. board+0x51a6 (flag) = 0.
+2. Segun mode (board+0x5190):
+   - 0: cur = target (copiar).
+   - 1: si target_x != -1 -> acercar cur_x->target_x y cur_y->target_y con
+        paso maximo 18 px (0x12): si |delta| >= 18 avanza 18 hacia el objetivo;
+        si |delta| <= 17 SNAPS directo al target (condiciones literales:
+        `cur<t: (t-cur > 0x11) ? cur+18 : t` / `cur>=t: (cur-t < 0x12) ? t : cur-18`).
+        Si target_x == -1 -> igual pero hacia unit[target_y].0x92/0x94, y si
+        llega (cur == unidad) -> **mode = 2** (a partir de ahi sigue la unidad
+        cada frame). OJO: la ruta "mode 1 + target_x == -1" no es producida por
+        setCamera (mode 1 siempre escribe target = cOtP); queda de escritura
+        directa del board o ruta defensiva; porteada literal.
+   - 2: cur = unit[target_y].0x92/0x94 (seguimiento rigido, usado en boss).
+3. Calculo de draw (el corazon del viewport):
+   - screen_offX = *(ELF 0x1dc188) = render_w/2; screen_offY = *(0x1dc184) = render_h/2.
+   - camX_draw (board+0x519e, s16) = cur_x - screen_offX.
+   - camY_draw (board+0x51a0, s16) = cur_y - screen_offY.
+   - camX_right (0x51a2) = camX_draw + render_w; camY_bottom (0x51a4) = camY_draw + render_h.
+   - Clamps EN ESTE ORDEN (right/bottom usan el valor PRE-clamp):
+     camX_draw < 0 -> 0; camY_draw < 0 -> 0;
+     mapW(0x5158) <= camX_right -> camX_draw = mapW - render_w;
+     mapH(0x515a) <= camY_bottom -> camY_draw = mapH - render_h;
+     mapW < render_w -> camX_draw = (mapW - render_w) >> 1 (centrado, shift
+     aritmetico); mapH < render_h -> camY_draw = (mapH - render_h) >> 1.
+4. Shake (globals ELF 0x100a0e flag byte, 0x100a0f amplitud byte,
+   0x1da100 signo int): si flag != 0:
+   - con camX/Y_draw RELEIDOS post-clamp y right/bottom PRE-clamp:
+     si (camX_draw < offX || camX_right - offX < camX_draw ||
+         camY_draw < offY || camY_bottom - offY < camY_draw) && amplitud > 2
+     -> amplitud = 2 (cap).
+   - signo < 0: draw -= amplitud; signo >= 0: draw += amplitud (ambos ejes,
+     misma direccion).
+5. Recalculo post-shake: camX_right = render_w + camX_draw;
+   camY_bottom = render_h + camY_draw.
+6. Si mapW <= camX_right || mapH <= camY_bottom || camX_draw < 0 ||
+   camY_draw < 0 -> board+0x51a6 = 1 (borde de mapa / fuera de vista).
+7. setDrawLimit(board).
+8. Valor de retorno (lo espera runCutScene): si mode == 1:
+   target_x == -1 -> (cur == unidad); si no, si cur == target ->
+   mode = 0 y return 1; si no return 0. Si mode != 1 -> return 1.
+
+### 18.5 setDrawLimit @0x33e78 — ventanas de tiles para el bucle de celdas
+board+0x5155 / 0x5156: ancho/alto del mapa EN TILES (bytes con signo;
+drawMap compara con `(char)`). Campos escritos:
+- px_off_x (0x5170) = -(camX_draw % 18) si camX_draw >= 0, si no -camX_draw;
+  tile_col0 (0x5160) = camX_draw / 18 (o 0).
+- tile_col1 (0x5168) = camX_right / 18, clampeado a map_w_tiles - 1.
+- px_off_y (0x5174) / tile_row0 (0x5164) / tile_row1 (0x516c) analogos con
+  camY_draw / camY_bottom / map_h_tiles.
+- Ventana de dibujo con margenes ASIMETRICOS (literales del binario):
+  draw_col0 (0x5178) = tile_col0 - 5 (margen IZQ 5 tiles; si tile_col0 < 5 -> 0
+  y px_off_x += tile_col0 * -18); si tile_col0 >= 5 -> px_off_x -= 0x5a (5*18).
+  draw_row0 (0x517c) = tile_row0 - 1 (margen SUP 1 tile; analogo con -18).
+  draw_col1 (0x5180) = tile_col1 + 18 y draw_row1 (0x5184) = tile_row1 + 18,
+  clampeados a map_*_tiles - 1. (Ventana generosa: cubre sprites grandes y
+  objetos altos; es literal, no optimizada.)
+- px_origin_x (0x5188) / px_origin_y (0x518c) = px_off_x/px_off_y YA ajustados
+  por margenes: es el origen en px que drawMap pasa a drawMapObject.
+
+### 18.6 drawMap @0x33b3c — el consumidor (pipeline de render del mapa)
+- **El suelo NO se dibuja tile a tile en runtime: es UNA imagen precompuesta**
+  (global ELF 0x1c64c8, via GOT slot 0x89E1C). drawMap la blitea con UN
+  `GL_DrawSubImage(sx, sy, sw, sh, img, x, y, 0, 0)` (orden verificado en
+  GL_DrawSubImage @0x7da80: (x, y, w, h, tex, sx, sy, align, flip)) con recorte
+  manual: si camX_draw < 0 -> (x,y) = (-camX_draw, -camY_draw), (sx,sy) = (0,0),
+  w/h recortados; si no -> (x,y) = (0,0) y (sx,sy) = (camX_draw, camY_draw),
+  w/h recortados contra mapW/mapH. fill previo con GRP_SetColor(0)+FillBox si
+  board+0x51a6 != 0.
+- Antes de blitear, escribe camX_draw/camY_draw en globals ELF 0x1dc1b8 /
+  0x1dc1b4 (slots GOT 0x89E68/0x89E6C) — copias globales de la camara para el
+  resto del render (particulas/efectos).
+- Unidades: doble bucle sobre la ventana de setDrawLimit; array de celdas de
+  unidades en **board+0x472c**, stride 0x33 (51) POR COLUMNA y 1 byte por fila
+  (columna = offset principal, fila = +1). Valor 0x7f o -1 = celda vacia;
+  si no: drawUnit(unit[idx], unit[0x92] - camX_draw, unit[0x94] - camY_draw,
+  0xffffffff) + drawNPCName(unit[idx]). **Esta es la formula final que conecta
+  paperdoll y camara.**
+- Objetos: array en **board+0x32da**, stride 0x66 (102) por columna, 2 bytes
+  (short) por fila; idx != -1 && < 0x91 (145) y obj[4] != 0 ->
+  drawMapObject(objTable + idx*0x10 (global ELF 0x1dc1ac), px_origin_x,
+  px_origin_y), avanzando +0x12 px por tile. Solo si no hay screen effect.
+- Orden de capas del frame: mapa -> drawDropItem -> particulas ->
+  drawBackAllEffect -> unidades/objetos por fila -> drawAlphaUnit ->
+  drawObjectEffect -> drawFrontAllEffect -> buffer effect -> overlay
+  (color/alpha globales ELF 0x1dc178/0x1dc17c si el screen effect lo pide).
+
+### 18.7 Globals resueltos (todos R_ARM_RELATIVE, verificados dos veces)
+- ELF 0x1dc188 screen_offX (= render_w/2), 0x1dc184 screen_offY (= render_h/2),
+  0x1dc190 render_w, 0x1dc18c render_h, 0x1dc198/0x1dc194 viewport ideal,
+  0x1dc1a0/0x1dc19c fisicos, 0x1dc180 letterbox flag.
+- ELF 0x1dc1b8/0x1dc1b4 camara publicada para el resto del motor.
+- ELF 0x1019fc unit array (stride 0x1e0), 0x1dc1ac tabla de objetos (0x10/obj),
+  0x10181c raiz de juego (drawDropItem/particulas), 0x1dc178/0x1dc17c overlay.
+- Shake: 0x100a0e (flag), 0x100a0f (amplitud, cap 2), 0x1da100 (signo).
+
+### 18.8 Port y verificacion
+- `port/src/camera.{h,c}`: camera_ctop, screen_size_init, camera_init,
+  camera_set, camera_update, camera_draw_limits, paperdoll_screen_pos —
+  literales, division C (trunc) y stores a int16 como el binario.
+- Modo CLI `camera <mapW> <mapH> <frames> <tx> <ty> [shake] [dir]`: trace
+  completo por frame.
+- `tests/camera_test.py`: 7 escenarios (paneo largo, snap <18, mapa menor al
+  viewport -> centrado, clamps de borde, shake negativo/positivo con cap,
+  target origen) x 21 campos por frame -> **7/7 identicos** C vs referencia
+  Python independiente.
+- Evidencia: docs/evidencia/camera_trace_paneo.png (recorrido del viewport,
+  curvas draw_x/draw_y y ventana de tiles generada desde el trace del binario C).

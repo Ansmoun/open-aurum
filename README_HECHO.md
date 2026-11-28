@@ -5,6 +5,42 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 
 ---
 
+## 2026-11-29 — Sesion 5c (noche): subsistema de CAMARA cerrado (hallazgos §18)
+
+- **Contrato completo verificado por relocations R_ARM_RELATIVE** (dos pasadas
+  independientes sobre el ELF):
+  - `initScreenSize @0x2b1f4` (JNI nativeStart, w/h de surface): corrige el
+    render al aspect 3:2 (480×h·480/w o w·320/h×320), flag letterbox
+    @ELF 0x1dc180, y screen_offX/offY @0x1dc188/0x1dc184 = **render/2**
+    (camara centrada, no barras).
+  - `cOtP @0x70d04` = tile*18+9 (el *0x10000>>0x10 es identidad).
+  - `setCamera @0x33fe4` modos 0 (snap cOtP), 1 (paneo de cutscene;
+    runCutScene caso 1), 2 (foco a unidad; createEventBoss).
+  - `updateCamera @0x34098`: transito 18 px/frame (0x12) con snap <18,
+    llegada→mode 0 (coords) o mode 2 (unidad), clamps de bordes,
+    centrado `(map-view)>>1` si el mapa es menor, shake con cap 2
+    (ELF 0x100a0e/0x100a0f/0x1da100), flag 0x51a6 de borde.
+  - `setDrawLimit @0x33e78`: ventanas de tiles col0-5..col1+18 /
+    row0-1..row1+18 (márgenes asimétricos literales), offsets px
+    `-(cam % 18)`, origen px para drawMapObject en 0x5188/0x518c.
+  - `drawMap @0x33b3c`: el suelo es UNA imagen precompuesta bliteada con un
+    solo `GL_DrawSubImage` (recorte manual); unidades en
+    `unit[0x92]-camX_draw` (fórmula que conecta paperdoll y camara), celdas
+    en board+0x472c (stride 0x33 por columna) y objetos en board+0x32da
+    (stride 0x66).
+- **Port**: `port/src/camera.{h,c}` (camera_ctop, screen_size_init,
+  camera_set, camera_update, camera_draw_limits, paperdoll_screen_pos) +
+  modo CLI `camera <mapW> <mapH> <frames> <tx> <ty> [shake] [dir]`.
+- **Golden**: `tests/camera_test.py` — 7 escenarios × 21 campos/frame,
+  C vs referencia Python independiente → **7/7 identicos**. Escenarios:
+  paneo largo, snap <18, mapa menor que viewport (centrado), clamps de
+  borde, shake ±, target origen.
+- **Evidencia**: `docs/evidencia/camera_trace_paneo.png` (recorrido del
+  viewport, curvas draw_x/draw_y y ventana de tiles, generado desde el trace
+  del binario C).
+- Item de flip en README_TAREAS corregido (ya estaba resuelto en §17.5).
+- Goldens previos re-verificados en verde: 21/21, 9+1, 1256/1257.
+
 ## 2026-11-29 — Sesion 5b (noche): objetos capa3 del mapa RESUELTOS
 
 - **Tabla `tileInfo` RESUELTA**: puntero estático @ELF `0x79510`

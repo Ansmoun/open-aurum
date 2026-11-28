@@ -36,8 +36,10 @@ direcciones), después el C limpio. Orden propuesto:
       muerte (Allen) + idle de Simurg y Enoshu (charIdx 1/2 via
       `charImageDefine`/`setPartyDefine`, `setUnitImageNumber` @0x69290);
       zorder, realCount, esqueleto 19 B, dropeo de espada/escudo al
-      morir (el juego los suelta, confirmado por el usuario). Queda:
-      variantes 0-4 por héroe, flip, `drawScalingUnit`, modos de `drawUnitImg`.
+      morir (el juego los suelta, confirmado por el usuario). Resuelto
+      además (Sesión 5): variantes de paleta por héroe, flip (no existe,
+      §17.5), `drawScalingUnit` y modos de `drawUnitImg` (§17). Queda:
+      tintes 4/5/6 y texenv EX 2/3 (sin golden offline).
 - [x] **map** — contrato completo verificado en `docs/contract_map.md`
       (Sesión 4): parseo exacto de `mapData_N.dat` (orden de capas y skips
       confirmado byte a byte), tiles 18x18 top-down (NO isométrico),
@@ -67,7 +69,7 @@ direcciones), después el C limpio. Orden propuesto:
       diálogos (`port/src/dialog.c`).
 - [x] Raster por software: subimágenes con alpha idéntica a PIL
       (`port/src/raster.c`); escalado nearest (`canvas_blit_scaled`, Sesión 5).
-      Pendiente: flip, tintes (modos 4/5/6), texenv EX (2/3).
+      Pendiente: tintes (modos 4/5/6), texenv EX (2/3).
 - [x] `main()` de demo: cargar Allen, recorrer estados × direcciones × frames,
       volcar PPM (con celdas 80×80 y recorte idéntico al original); modos
       `dialog`, `map`, `mapfull`, `scaled`.
@@ -125,12 +127,25 @@ direcciones), después el C limpio. Orden propuesto:
       (`paperdoll_draw_frame_scaling`), semántica verificada en el motor
       (factor 1+S/10; enemigos tipo 1/4 = modo 9 escala 5; flash = modo 2
       escala 10); golden `tests/scaled_test.py` 9/9 pixel-exacto.
-- [ ] Flip del paperdoll: ¿global vía `unit[0xc9]` o por slot?
-- [ ] Flip del lefthand (dibujar espejado respecto a righthand).
+- [x] Flip del paperdoll — RESUELTO Sesion 5 (hallazgos §17.5): NO EXISTE.
+      `getMiniDirectionOld @0x70d20` (tabla ELF 0x778f4 [1,2,2,2,3]; dirs
+      {0,1,7}→0, {2}→1, {3,4,5}→2, {6}→3; diagonales reusan arte
+      frontal/trasero). `GRP_SetFlipType` jamás se llama en la ruta de
+      unidades. Portado como `paperdoll_mini_dir`.
+- [x] Flip del lefthand — RESUELTO por la misma vía (no hay espejado;
+      lefthand usa su propio arte).
 - [ ] `createChangePaletteImage` (tinte b1, paletas por ID).
 - [x] Corregir `docs/Aurum.md` §3.1 (5 columnas + par = tamaño (w,h)), §6
       (bloques 16-19 = skills) y §7.2 (formato u16 LE real) — Sesión 5.
-- [ ] Cámara/viewport y ROI de render del motor.
+- [x] Cámara/viewport y ROI de render del motor — RESUELTO Sesion 5 noche
+      (hallazgos §18): struct board 0x5155-0x51a6 decodificado; cOtP @0x70d04
+      = tile*18+9; setCamera @0x33fe4 (modos 0/1/2); updateCamera @0x34098
+      (18 px/frame, snap <18, clamps, centrado >>1, shake con cap 2);
+      setDrawLimit @0x33e78 (ventanas de tiles con márgenes 5/1/+18);
+      drawMap @0x33b3c = UNA imagen precompuesta + unidades en
+      `unit[0x92]-camX_draw` (board+0x472c celdas, stride 0x33/fila) y
+      objetos (board+0x32da, stride 0x66). Port `port/src/camera.{h,c}` +
+      modo CLI `camera` + `tests/camera_test.py` 7/7.
 
 ## Definition of Done por módulo
 

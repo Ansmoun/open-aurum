@@ -52,6 +52,39 @@ int unitpool_get_enemy_type(unsigned char *u)
     return tab[u[0x12]];
 }
 
+/* setNpcUnitType @0x69724 (Ghidra 0x69724). kind = (char)*(u16*)
+ * &CHAR_DATA[id*0x1a]; u[0xa6] = 2 (NPC). NO llama setMyStat: u[0x83]
+ * queda a 0 -> NPCs estaticos, fiel al original. u[0x82] = 0 (vs
+ * setEnemyUnitType, que pone u[0xd4] = 0xff). */
+void unitpool_set_npc_unit_type(const UnitPoolEnv *env, unsigned char *u,
+                                int type_id)
+{
+    u[0x96] = 0;
+    u[0x97] = 0;
+    *(short *)(u + 2) = (short)type_id;
+    u[0x12] = (unsigned char)(CHAR_DATA[type_id * 0x1a] |
+                              (CHAR_DATA[type_id * 0x1a + 1] << 8));
+    *(short *)(u + 0xa6) = 2;
+    u[0xc9] = 0;
+    u[0x82] = 0;
+    env->set_unit_image_number(u);
+}
+
+/* setOurUnitType @0x6975c (Ghidra 0x6975c): como setNpcUnitType pero sin
+ * u[0x12] y con u[0x90] = 1 (bandera "unidad nuestra"); u[0xa6] lo fija
+ * addNewUnit. */
+void unitpool_set_our_unit_type(const UnitPoolEnv *env, unsigned char *u,
+                                int type_id)
+{
+    u[0x96] = 0;
+    u[0x97] = 0;
+    *(short *)(u + 2) = (short)type_id;
+    *(short *)(u + 0x90) = 1;
+    u[0xc9] = 0;
+    u[0x82] = 0;
+    env->set_unit_image_number(u);
+}
+
 /* addNewUnit @0x46df8. */
 unsigned char *unitpool_add_new_unit(const UnitPoolEnv *env, int monster_id,
                                      int type)
@@ -82,9 +115,9 @@ unsigned char *unitpool_add_new_unit(const UnitPoolEnv *env, int monster_id,
         }
         u[0xd9] = 0;
     } else if (type == 2) {
-        env->set_npc_unit_type(u, monster_id);
+        unitpool_set_npc_unit_type(env, u, monster_id);
     } else if (type == 0) {
-        env->set_our_unit_type(u, monster_id);
+        unitpool_set_our_unit_type(env, u, monster_id);
         env->set_my_stat(u, 0);
     }
     return u;

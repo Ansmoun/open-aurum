@@ -4,6 +4,57 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 (dirección del binario, script, o imagen).
 
 ---
+## Sesion 8: NPCs PORTADOS (spawn de capa3, setNpcUnitType, hoja de ruta M0-M9)
+
+### Tabla de triples de spawn RESUELTA (contrato contract_map §6 cerrado)
+- La tabla vive en **.data @ELF 0xc2f5c (Ghidra 0xd2f5c)**: 0x101 records de
+  3 shorts `[id_capa3, charIdx, type]`; el puntero llega por el slot GOT
+  ELF 0x7951c (R_ARM_RELATIVE → la propia .data). El bloqueo anterior venía
+  de dos errores de direccionamiento: la base de loadMap es
+  `DAT_00035e70 (0x54338) + 0x35b7c = 0x89eb4` (Ghidra) y **los valores de
+  los slots ya son vaddrs ELF** (restarles 0x10000 da basura).
+- Contenido: 80 ids reales únicos (188-190 enemigos tipo 1; 191-267 NPCs
+  tipo 2) + 177 records muertos (id -1). Cobertura verificada con script
+  contra los 278 mapData: 60 ids capa3 reales usados, TODOS en tabla (los
+  únicos ≥0x91 sin registro son 0xb4/0xb5/0xb6/0xb7 especiales).
+
+### npc.c: loop de capa3 de loadMap @0x35b6c + setAllUnitPosition (parcial)
+- `port/src/npc.{h,c}`: `npc_load_layer3` (loop de spawn fiel: ≥0x91 →
+  tabla → addNewUnit + setUnitObjPosition + celda→0xFFFF; 0xb7 → spawn
+  points cap 20; stride configurable 0x33 board / h denso;
+  spawn_units = param_3) y `npc_register_occ` (setAllUnitPosition @0x574a0
+  loop de la lista tipo 2: registra los NPCs en el grid de ocupantes con
+  force=1, como el original al arrancar el mapa).
+- `unitpool.c`: setNpcUnitType @0x69724 y setOurUnitType @0x6975c REALES
+  (antes hooks no-op; addNewUnit los llama directo, verificado en asm
+  ELF 0x46e38/0x46e4a/0x46e9c). Los NPCs quedan estáticos (u[0x83]=0, sin
+  setMyStat) como en el original. setOurUnitType ahora completo (faltaban
+  u[0x96]/u[0x97]=0, u[0x90]=1, u[0xc9]/u[0x82]=0).
+- rayapp: spawn de capa3 sobre la copia del board (+0x32da) ANTES de
+  eventGateCheck (ese escribe 200 en celdas de trigger que la tabla
+  podría consumir como id 0xc8); pool wiring + memset de unidades
+  adelantados (orden fiel: loadMap spawnea NPCs → luego héroes).
+- **Fix de overflow real** (ASan): `unit_counts[2]`/`unit_index[0x140]` del
+  rayapp y del CLI eran demasiado pequeños con el tipo 2 (NPC) → ahora
+  `[4]`/`[0x1e0]` (3 tipos × 0x28 slots).
+- CLI `npc <mapId>` (SPAWNP/SP/NPC con pool_idx, tipo a6, charIdx, kind,
+  px/py) + `tests/npc_test.py` (referencia Python independiente que parsea
+  mapData + tabla del ELF): **28/28 verde** (mapas 0/1/5/19/227, cobertura
+  de 278 mapas, posiciones centro de tile, kinds de CHAR_DATA). Suite
+  completa 18/18 suites en verde.
+- Mapa 0 (pueblo) real: 10 NPCs (charIdx 30/31/32/33/35/42/43/73/74/258,
+  todos tipo 2, kind 255 = trunc de CHAR_DATA kind 0xffff) + 2 spawn
+  points (15,28) y (41,10).
+
+### Hoja de ruta (README_TAREAS)
+- Añadida sección "Hoja de ruta — milestones M0-M9" con el modelo de
+  proyectos de decompilación serios (Cannonball, DevilutionX, sm64decomp,
+  OpenGOAL, EasyRPG): M0 cimientos [x], M1 NPCs [x], M2 combate, M3 UI,
+  M4 pantalla principal/flujo, M5 efectos, M6 audio, M7 zonas 278 mapas,
+  M8 persistencia, M9 validación Frida. Contrato nuevo:
+  docs/contract_npc.md.
+
+---
 ## Sesion 7: movimiento del líder PORTADO (unitWarMove/moveMap, velocidad real)
 
 ### move.c: unitWarMove @0x64808 + moveMap @0x69cc8 (contract_move.md)

@@ -6,6 +6,7 @@
  *   cPtO @0x60d10, cOtP @0x60d04
  *   getUnitFromPool @0x46dc0, addNewUnit @0x46df8
  *   setEnemyUnitType @0x596f4, getEnemyType @0x5b44c
+ *   setNpcUnitType @0x69724, setOurUnitType @0x6975c
  *   checkPositionMoveO @0x23728, dropUnit @0x238cc
  *   setUnitObjPosition @0x58d94, setUnitMapObjPosition @0x235d0
  *   spawnMonster @0x4926c
@@ -50,8 +51,6 @@ typedef struct UnitPoolEnv {
     /* hooks de funciones grandes aun no porteadas */
     void (*set_my_stat)(unsigned char *u, int is_enemy);
     void (*set_unit_image_number)(unsigned char *u);
-    void (*set_npc_unit_type)(unsigned char *u, int type_id);
-    void (*set_our_unit_type)(unsigned char *u, int type_id);
 } UnitPoolEnv;
 
 short unitpool_c_pto(int px);
@@ -60,6 +59,10 @@ unsigned char *unitpool_get_unit_from_pool(const UnitPoolEnv *env);
 void unitpool_set_enemy_unit_type(const UnitPoolEnv *env, unsigned char *u,
                                   int monster_id);
 int unitpool_get_enemy_type(unsigned char *u);
+void unitpool_set_npc_unit_type(const UnitPoolEnv *env, unsigned char *u,
+                                int type_id);
+void unitpool_set_our_unit_type(const UnitPoolEnv *env, unsigned char *u,
+                                int type_id);
 unsigned char *unitpool_add_new_unit(const UnitPoolEnv *env, int monster_id,
                                      int type);
 int unitpool_check_position_move_o(const UnitPoolEnv *env, int x, int y,

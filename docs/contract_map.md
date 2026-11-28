@@ -145,6 +145,12 @@ Lectura:
 La celda 0xB7 usa los arrays en `*(ELF 0x89514)` / `*(ELF 0x89518)`
 (x e y, u16 c/u, máx 20 entradas, contador en `*(ELF 0x89370)`).
 
+La tabla de triples está RESUELTA: `*(ELF 0x7951c)` → 0x101 records de
+3 shorts @ELF 0xc2f5c (Ghidra 0xd2f5c, .data); spawnX/spawnY (slots ELF
+0x79514/0x79518) apuntan a .bss (arrays runtime). Detalles y cobertura
+contra los 278 mapas en `docs/contract_npc.md` §2. Port:
+`port/src/npc.c`.
+
 ### 6.1 La tabla tileInfo (RESUELTO)
 
 - Puntero estático @ELF `0x79510` (Ghidra `0x89510`) → tabla @ELF
@@ -325,8 +331,10 @@ sobreviven (loadMap ya limpió los flags al parsear).
 - [CERRADO en event.c] Semántica completa de los tipos de condición de
   `checkEvent` y los handlers de acción de `runResult` (jump table):
   ver `docs/contract_events.md` §4-5.
-- Origen de la tabla de triples de spawn (`*(ELF 0x89508)`, count 0x101)
-  y de los arrays de spawn (`*(ELF 0x89514)`/`0x89518`).
+- Origen de la tabla de triples de spawn — CERRADO (Sesión 8):
+  0x101 records @ELF 0xc2f5c, ver `docs/contract_npc.md` §2. Los arrays
+  de spawn (0xb7) viven en .bss (runtime); portados como salida de
+  `npc_load_layer3`.
 - Validación contra el juego real (Frida) de la regla de colisión.
 
 Port C: `port/src/map.c` — `map_load_file`, `map_compose_floor`

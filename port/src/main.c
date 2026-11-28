@@ -17,6 +17,7 @@
 #include "unitpool.h"
 #include "event.h"
 #include "move.h"
+#include "npc.h"
 #include "gamedata.h"
 #include "boss.h"
 #include "objdraw.h"
@@ -247,8 +248,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> frame <mapId> <out.ppm> <camTileX> <camTileY> [units char@tx:ty,...] (drawMap @0x33b3c end-to-end)\n"
                         "      %s <assets_root> events [mapId] (tabla getStatusValue / volcado loadEvent @0x34584)\n"
                         "      %s <assets_root> eventsim <mapId> (putEvent+runEvent con hooks de log)\n"
-                        "      %s <assets_root> move <mapId> <dirstring> (traza unitWarMove @0x64808; chars 0..7, 8 = none)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> move <mapId> <dirstring> (traza unitWarMove @0x64808; chars 0..7, 8 = none)\n"
+                        "      %s <assets_root> npc <mapId> (spawn de capa3 via tabla de triples, loadMap @0x35b6c)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -603,8 +605,6 @@ int main(int argc, char **argv)
         env.pause_byte = &unitpool_pause_byte;
         env.set_my_stat = hook_noop_u_i;
         env.set_unit_image_number = hook_noop_u;
-        env.set_npc_unit_type = hook_noop_u_i;
-        env.set_our_unit_type = hook_noop_u_i;
         unitpool_spawn_monster(&env, event_unit, monster_id, count);
         printf("SPAWNUNIT %d COUNT %d COUNTS %d %d %d\n",
                spawn_unit_out ? (int)(spawn_unit_out - units) / 0x1e0 : -1,
@@ -967,8 +967,8 @@ int main(int argc, char **argv)
             }
 
         static unsigned char units[0x28 * 0x1e0];
-        static unsigned char unit_counts[2];
-        static unsigned char unit_index[0x140];
+        static unsigned char unit_counts[4];
+        static unsigned char unit_index[0x1e0];
         static unsigned short spawn_monster_count;
         static unsigned char *spawn_unit_out;
         static unsigned short party_globals[MYSTAT_N_PARTY_GLOBALS];
@@ -998,8 +998,6 @@ int main(int argc, char **argv)
         pool.pause_byte = &unitpool_pause_byte;
         pool.set_my_stat = move_cli_set_my_stat;
         pool.set_unit_image_number = hook_noop_u;
-        pool.set_npc_unit_type = hook_noop_u_i;
-        pool.set_our_unit_type = hook_noop_u_i;
 
         memset(units, 0, sizeof units);
         unsigned char *u = unitpool_add_new_unit(&pool, 0, 0);
@@ -1025,6 +1023,84 @@ int main(int argc, char **argv)
                 move_cli_input_buffer = (unsigned char)d;
             move_unit_war_move(&mv, u, d);
             printf("F %d %d %d\n", f, *(const short *)(u + 0x92), *(const short *)(u + 0x94));
+        }
+        map_free(m);
+        return 0;
+    }
+    if (!strcmp(argv[2], "npc")) {
+        /* npc <mapId> — spawn de capa3 (loadMap @0x35b6c): tabla de
+         * triples (0x101 records @Ghidra 0xd2f5c) + spawn points 0xb7.
+         * Salida: "SPAWNP <n>", "SP <x> <y>" por punto y "NPC <pool_idx>
+         * <type a6> <charIdx> <kind u12> <px> <py>" por unidad. */
+        char path[256];
+        int map_id = atoi(argv[3]);
+        snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
+        GameMap *m = map_load_file(path);
+        if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
+
+        static uint8_t board[0x5200];
+        memset(board, 0, sizeof board);
+        board[0x5155] = (unsigned char)m->w;
+        board[0x5156] = (unsigned char)m->h;
+        *(unsigned short *)(board + 0x5158) = (unsigned short)(m->w * 0x12);
+        *(unsigned short *)(board + 0x515a) = (unsigned short)(m->h * 0x12);
+        for (int x = 0; x < m->w; x++)
+            for (int y = 0; y < m->h; y++) {
+                board[x * 0x33 + y + 0xd] = (m->flags[x * m->h + y] != 0);
+                board[x * 0x33 + y + 0x472c] = 0xff;
+                *(unsigned short *)(board + 0x32da + x * 0x66 + y * 2) =
+                    m->capa3[x * m->h + y];
+            }
+
+        static unsigned char units[0x28 * 0x1e0];
+        static unsigned char unit_counts[4];
+        static unsigned char unit_index[0x1e0];
+        static unsigned short spawn_monster_count;
+        static unsigned char *spawn_unit_out;
+        static unsigned short party_globals[MYSTAT_N_PARTY_GLOBALS];
+        static unsigned char hardcore_mode;
+        static unsigned char dungeon_play[4];
+        static short current_field_map, next_field_map;
+        static unsigned char tmp_element;
+        move_cli_menv.reset_my_stat = hook_reset_my_stat;
+        for (int i = 0; i < MYSTAT_N_PARTY_GLOBALS; i++)
+            move_cli_menv.party_globals[i] = &party_globals[i];
+        move_cli_menv.dungeon_play = dungeon_play;
+        move_cli_menv.hardcore_mode = &hardcore_mode;
+        move_cli_menv.current_field_map = &current_field_map;
+        move_cli_menv.next_field_map = &next_field_map;
+        move_cli_menv.tmp_element = &tmp_element;
+
+        UnitPoolEnv pool;
+        memset(&pool, 0, sizeof pool);
+        pool.unit_counts = unit_counts;
+        pool.unit_index = unit_index;
+        pool.units = units;
+        pool.max_enemy_spawn = &move_cli_max_enemy_spawn;
+        pool.field_map = board;
+        pool.spawn_unit_out = &spawn_unit_out;
+        pool.spawn_monster_count_out = &spawn_monster_count;
+        pool.status_hooks = &unitstat_hooks;
+        pool.pause_byte = &unitpool_pause_byte;
+        pool.set_my_stat = move_cli_set_my_stat;
+        pool.set_unit_image_number = hook_noop_u;
+
+        memset(units, 0, sizeof units);
+        NpcLayer3Result res;
+        npc_load_layer3((unsigned short *)(board + 0x32da), m->w, m->h, 0x33,
+                        &pool, 1, &res);
+        npc_register_occ(&pool);
+
+        printf("SPAWNP %d\n", res.n_spawnpoint);
+        for (int i = 0; i < res.n_spawnpoint; i++)
+            printf("SP %d %d\n", res.spawnpoint_x[i], res.spawnpoint_y[i]);
+        for (int i = 0; i < 0x28; i++) {
+            const unsigned char *u = units + i * 0x1e0;
+            if (u[0xd8] == 0)
+                continue;
+            printf("NPC %d %d %d %d %d %d\n", i, *(const short *)(u + 0xa6),
+                   *(const short *)(u + 2), u[0x12],
+                   *(const short *)(u + 0x92), *(const short *)(u + 0x94));
         }
         map_free(m);
         return 0;

@@ -16,6 +16,74 @@ log de lo completado.
    raster por software) antes de darlo por hecho.
 5. Commits pequeños por subsistema; PRs draft mientras no haya golden tests.
 
+## Hoja de ruta — milestones (M0-M9)
+
+Modelo de referencia (proyectos de decompilación serios):
+
+- **Cannonball** (OutRun): la lógica es limpia y los DATOS siguen siendo los
+  originales — el port es un motor nuevo leyendo los mismos assets. Aquí ya
+  es la regla: mapData/diaData/CHAR_DATA se leen tal cual.
+- **DevilutionX** (Diablo): primero contratos (structs/offsets), luego
+  "rebanada vertical" jugable; cada PR reemplaza una pieza y el juego sigue
+  compilando. Es el loop que ya usamos (contrato → port → test).
+- **sm64decomp / pokeemerald**: dashboard de progreso medible (% de
+  funciones) y golden tests por módulo, no "a ojo". Aquí: % sobre las 1492
+  funciones de `extracted/pdc/INDEX.txt`.
+- **OpenGOAL** (Jak): cada milestone deja el juego EJECUTABLE y jugable en
+  algún nivel; nunca un port que no arranca durante meses.
+- **EasyRPG**: motor dirigido por datos y por eventos (lo que ya hace el
+  subsistema event).
+
+Milestones (cada uno = jugable/verificable en PC; sin GPU ni Android):
+
+- [x] **M0 — Cimientos** (Sesiones 1-7): harness C99 + raster, paperdoll
+      pixel-perfect, mapa+capa3+colisión, diálogos ES, eventos (putEvent/
+      runEvent + checkNpcBox), movimiento del líder con velocidad real
+      (unitWarMove/moveMap), unitpool, cámara, boss AI/anims, objdraw.
+- [x] **M1 — NPCs** (Sesión 8): `setNpcUnitType @0x69724` real (u[0xa6]=2,
+      kind de CHAR_DATA, sin setMyStat → velocidad 0 = estáticos, fiel al
+      original; también `setOurUnitType @0x6975c` completo) + spawn de
+      capa3: loop de loadMap @0x35b6c sobre capa3 (≥0x91 → tabla de
+      triples, 0x101 records @Ghidra 0xd2f5c / ELF 0xc2f5c: [id_capa3,
+      charIdx, type] → addNewUnit + setUnitObjPosition + celda a 0xFFFF;
+      0xb7 → spawn points cap 20; 0xb4/0xb5 → objlist, ya portado en
+      map.c) + `npc_register_occ` (setAllUnitPosition @0x574a0, loop tipo
+      2). Verificado: los 278 mapas quedan cubiertos por la tabla estática
+      (60 ids reales usados, 80 en tabla). Port `port/src/npc.{h,c}`, CLI
+      `npc`, `tests/npc_test.py` 28/28 (referencia Python independiente).
+      Fix colateral: unit_counts/unit_index del pool eran demasiado
+      pequeños para 3 tipos (overflow detectado con ASan). Contrato:
+      docs/contract_npc.md. Queda: visual de NPCs (setUnitImageNumber,
+      M3/M5).
+- [ ] **M2 — Combate**: searchSwordUnitAttack + rama de ataque de
+      unitWarMove (attack_pending, caseD_4), daño/hp (addHit/addKill),
+      drops (`EQUIP_ITEM_DROPRATE_*`), spawnBossMonster. Tras M2 el juego
+      es "caminar y pelear".
+- [ ] **M3 — UI in-game**: drawGameUIMapBox (barras hp/mp), inventario
+      (itemicon, ITEM_DATA), skill tree (drawInGameMenuSkillTree @0x533f8),
+      tienda (KAPRA_SERVICE_DATA). Incluye `setUnitImageNumber` visual
+      (sprites reales de NPC/monstruos en vez del placeholder rombo).
+- [ ] **M4 — Pantalla principal y flujo**: jumptable de updateGamePlaying
+      (máquina de estados), título → nueva partida (selectHeroTouch
+      @0x4a7b0) → jugar, sin atajos de demo. Aquí muere el "demo hardcode"
+      del rayapp (los 3 héroes/enemigos fijos pasan a venir de datos).
+- [ ] **M5 — Efectos**: partículas (createParticleObject), img/effects,
+      emoticons, animaciones de skill (bloques 16-19 de entry0).
+- [ ] **M6 — Audio**: BGM_LoadResource sobre sound/*.mp3 + SFX.
+- [ ] **M7 — Zonas (278 mapas)**: replay masivo con eventsim/move como
+      golden batch por mapa; loadFieldEnemy, minimapa, portales/exits
+      end-to-end.
+- [ ] **M8 — Persistencia**: specialSave/load completos.
+- [ ] **M9 — Validación Frida end-to-end**: comparativa runtime real
+      (Redmi Note 11) vs port, mapa a mapa.
+
+Herramienta transversal: **dashboard de progreso** — % de las 1492
+funciones de `extracted/pdc/INDEX.txt` porteadas con test verde
+(actualmente ~30 módulos). Práctica: cada milestone cierra con test
+obligatorio + contrato actualizado; los hooks no-op restantes son la lista
+de deuda explícita (setUnitImageNumber, resetMyStat fase B, handlers
+26/27/30…).
+
 ## Fase 1 — Volcado masivo de pseudocódigo (base de trabajo)
 
 - [x] Volcado completo: `extracted/pdc/` — 1492 funciones con nombre,
@@ -69,10 +137,10 @@ direcciones), después el C limpio. Orden propuesto:
       @0x5cd68` en `port/src/boss.{h,c}` (golden 217352/0; timer
       0x11C470, repeticiones 0x11C440, teleport frame&1, RNG
       nondeterminista inyectable). Contrato: docs/contract_boss.md.
-- [ ] **game logic (resto)** — combate, habilidades del heroen combate,
-      items (`ITEM_DATA`, `SKILL_DATA`, `EQUIP_ITEM_DROPRATE_*`),
-      tienda (`KAPRA_SERVICE_DATA`), spawn de minions
-      (`spawnBossMonster @0x5ccb4`).
+- [ ] **game logic (resto)** — ver milestones M2 (combate) y M3 (items/
+      tienda) en la hoja de ruta: habilidades del héroe en combate,
+      `ITEM_DATA`, `SKILL_DATA`, `EQUIP_ITEM_DROPRATE_*`,
+      `KAPRA_SERVICE_DATA`, spawn de minions (`spawnBossMonster @0x5ccb4`).
 - [ ] **audio** — `BGM_LoadResource`, `sound/` (WAV/OGC?).
 - [ ] **UI / input / save** — menús (`drawInGameMenuSkillTree` @0x533f8, …),
       touch, `specialSave` restante.
@@ -148,8 +216,9 @@ direcciones), después el C limpio. Orden propuesto:
       `setEnemyUnitType @0x596f4` (CHAR_DATA stride 0x1A), `getEnemyType
       @0x5b44c` (tabla @0x778E7). Port `port/src/unitpool.{h,c}` + CLI
       `unitpool` + golden `tests/unitpool_test.py` **1729/0**. Hooks aun
-      no-op: setMyStat @0x5fda8, setUnitImageNumber @0x59290,
-      setNpcUnitType @0x59724, setOurUnitType @0x5975c.
+      no-op: setMyStat @0x5fda8 (desde Sesion 5e-2 real en mystat.c;
+      queda el hook de inyeccion), setUnitImageNumber @0x59290.
+      setNpcUnitType/setOurUnitType ya son reales (Sesion 8).
 - [x] **setMyStat @0x5fda8** — RESUELTO Sesion 5e-2 (commit 0fc0e7a,
       hallazgos §20.11): portado a `port/src/mystat.{h,c}` + CLI `mystat` +
       golden `tests/mystat_test.py` **120/0**. Slots GOT resueltos (CHAR_DATA

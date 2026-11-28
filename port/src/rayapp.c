@@ -47,6 +47,7 @@
 #include "resetstat.h"
 #include "item.h"
 #include "event.h"
+#include "npc.h"
 #include "move.h"
 #include "gamedata.h"
 #include "tables.h"
@@ -96,13 +97,7 @@ static void pool_set_my_stat(unsigned char *u, int is_enemy)
     mystat_set_my_stat(u, is_enemy, &g_menv);
 }
 
-static void pool_set_our_unit_type(unsigned char *u, int type_id)
-{
-    *(short *)(u + 2) = (short)type_id;
-}
-
 static void pool_noop_unit_image(unsigned char *u) { (void)u; }
-static void pool_noop_npc_type(unsigned char *u, int t) { (void)u; (void)t; }
 
 static int app_rng(int n) { return n > 0 ? rand() % n : 0; }
 
@@ -117,8 +112,8 @@ static void hook_spawn_monster(void *unit, int event, int count);
 static UnitStatHooks g_uhooks = { app_rng, hook_is_hero_unit, hook_spawn_monster };
 
 static UnitPoolEnv g_pool;
-static unsigned char g_unit_counts[2];
-static unsigned char g_unit_index[0x140];
+static unsigned char g_unit_counts[4];   /* 1 byte por tipo (0-2, NPC incluido) */
+static unsigned char g_unit_index[0x1e0];   /* 0x28 slots x 3 tipos x 4 B */
 static unsigned char g_units[0x28 * 0x1e0];
 static unsigned char g_max_enemy_spawn = 8;
 static unsigned short g_spawn_monster_count;
@@ -885,6 +880,32 @@ int main(int argc, char **argv)
                 m->capa3[x * m->h + y];
         }
 
+    /* --- unitpool (antes del spawn de capa3; el orden del original es
+     * loadMap: spawn de capa3 -> luego heroes via selectHeroTouch) --- */
+    g_pool.unit_counts = g_unit_counts;
+    g_pool.unit_index = g_unit_index;
+    g_pool.units = g_units;
+    g_pool.max_enemy_spawn = &g_max_enemy_spawn;
+    g_pool.field_map = g_board;
+    g_pool.spawn_unit_out = &g_spawn_unit_out;
+    g_pool.spawn_monster_count_out = &g_spawn_monster_count;
+    g_pool.status_hooks = &g_uhooks;
+    g_pool.pause_byte = &g_pause_byte;
+    g_pool.set_my_stat = pool_set_my_stat;
+    g_pool.set_unit_image_number = pool_noop_unit_image;
+
+    memset(g_units, 0, sizeof g_units);   /* byte 0xd8 (used) a 0 */
+
+    /* --- NPCs/enemigos de capa3 (loop de loadMap @0x35b6c sobre la copia
+     * del board, stride 0x33 columnas; ANTES de eventGateCheck, que escribe
+     * 200 en celdas de trigger que la tabla podria consumir) --- */
+    static NpcLayer3Result g_npc_layer3;
+    int n_npc = npc_load_layer3((unsigned short *)(g_board + 0x32da), m->w,
+                                m->h, 0x33, &g_pool, 1, &g_npc_layer3);
+    npc_register_occ(&g_pool);
+    fprintf(stderr, "capa3: %d unidades spawneadas, %d spawn points\n",
+            n_npc, g_npc_layer3.n_spawnpoint);
+
     /* --- eventos (eventGateCheck @0x34658 al cargar el mapa) --- */
     event_env_init(&g_eenv);
     g_eenv.hooks.get_global = eh_get_global;
@@ -916,21 +937,6 @@ int main(int argc, char **argv)
     else
         event_gate_check(&g_eenv, g_board, m->w * 0x33);
 
-    /* --- unitpool --- */
-    g_pool.unit_counts = g_unit_counts;
-    g_pool.unit_index = g_unit_index;
-    g_pool.units = g_units;
-    g_pool.max_enemy_spawn = &g_max_enemy_spawn;
-    g_pool.field_map = g_board;
-    g_pool.spawn_unit_out = &g_spawn_unit_out;
-    g_pool.spawn_monster_count_out = &g_spawn_monster_count;
-    g_pool.status_hooks = &g_uhooks;
-    g_pool.pause_byte = &g_pause_byte;
-    g_pool.set_my_stat = pool_set_my_stat;
-    g_pool.set_unit_image_number = pool_noop_unit_image;
-    g_pool.set_npc_unit_type = pool_noop_npc_type;
-    g_pool.set_our_unit_type = pool_set_our_unit_type;
-
     /* --- movimiento (unitWarMove @0x64808 / moveMap @0x69cc8, move.c):
      * velocidad real u[0x83] (setMyStat heroe = 8). --- */
     g_moveenv.pool = &g_pool;
@@ -940,8 +946,6 @@ int main(int argc, char **argv)
     g_moveenv.status_ud = &g_hero[0];
     g_moveenv.attack_pending = &g_attack_pending;
     g_moveenv.input_buffer = &g_input_buffer;
-
-    memset(g_units, 0, sizeof g_units);   /* byte 0xd8 (used) a 0 */
 
     /* 3 heroes (setMyStat nueva partida encadena resetMyStat fase A) */
     /* selectHeroTouch @0x4a7b0: charIdx = seleccion * 6 -> 0/6/12 */

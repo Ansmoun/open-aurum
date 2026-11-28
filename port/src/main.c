@@ -96,8 +96,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> dialog <lang 0=EN|1=KO|2=JP> <escena> [out.txt] (loadDialogBuffer @0x5a77c)\n"
                         "      %s <assets_root> map <mapId> <out.ppm> (suelo compuesto, createFullMap @0x49aa4)\n"
                         "      %s <assets_root> mapfull <mapId> <out.ppm> (suelo + objetos capa3, drawMap @0x33b3c)\n"
-                        "      %s <assets_root> camera <mapW> <mapH> <frames> <tx> <ty> [shake] [dir] (setCamera @0x33fe4 / updateCamera @0x34098 / setDrawLimit @0x33e78)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> camera <mapW> <mapH> <frames> <tx> <ty> [shake] [dir] (setCamera @0x33fe4 / updateCamera @0x34098 / setDrawLimit @0x33e78)\n"
+                        "      %s <assets_root> frame <mapId> <out.ppm> <camTileX> <camTileY> [units char@tx:ty,...] (drawMap @0x33b3c end-to-end)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -166,6 +167,94 @@ int main(int argc, char **argv)
                    cam.px_off_x, cam.px_off_y, cam.px_origin_x, cam.px_origin_y, ret);
         }
         return 0;
+    }
+    if (!strcmp(argv[2], "frame")) {
+        /* frame <mapId> <out.ppm> <camTileX> <camTileY> [units "char@tx:ty,..."]
+         * — drawMap @0x33b3c end-to-end: mapa precompuesto (createFullMap),
+         * camara (setCamera modo 0 + updateCamera + setDrawLimit implicito),
+         * recorte del viewport y unidades paperdoll en
+         * (unit[0x92]-camX_draw, unit[0x94]-camY_draw). */
+        if (argc < 7) { fprintf(stderr, "frame necesita <mapId> <out.ppm> <camTileX> <camTileY> [units]\n"); return 2; }
+        int map_id = atoi(argv[3]);
+        const char *outp = argv[4];
+        int cam_tx = atoi(argv[5]);
+        int cam_ty = atoi(argv[6]);
+        const char *unitspec = (argc > 7) ? argv[7] : "";
+        char path[256];
+        snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", root, map_id);
+        GameMap *m = map_load_file(path);
+        if (!m) { fprintf(stderr, "no se pudo cargar %s\n", path); return 1; }
+        Canvas *floor = map_compose_floor(m, root);
+        if (!floor) { fprintf(stderr, "falta atlas resultimage_%d/%d\n", m->vv, m->id2); map_free(m); return 1; }
+        map_compose_objects(floor, m, root);
+
+        ScreenSize ss;
+        screen_size_init(&ss, 480, 320, 0);
+        Camera cam;
+        camera_init(&cam, floor->w, floor->h, floor->w / 18, floor->h / 18);
+        camera_set(&cam, 0, cam_tx, cam_ty, NULL, NULL, 0);
+        CameraEnv env = { ss.off_x, ss.off_y, ss.render_w, ss.render_h, 0, 1, NULL };
+        camera_update(&cam, &env, NULL, NULL, 0);
+
+        Canvas *vp = canvas_new(ss.render_w, ss.render_h);
+        /* GL_DrawSubImage con recorte manual (drawMap @0x33b3c) */
+        int dx = cam.draw_x, dy = cam.draw_y;
+        int sx, sy, w, h, ddx, ddy;
+        if (dx < 0) { ddx = -dx; sx = 0; w = ss.render_w + dx; }
+        else { ddx = 0; sx = dx; w = ss.render_w; if (floor->w < dx + w) w += floor->w - (dx + w); }
+        if (dy < 0) { ddy = -dy; sy = 0; h = ss.render_h + dy; }
+        else { ddy = 0; sy = dy; h = ss.render_h; if (floor->h < dy + h) h += floor->h - (dy + h); }
+        canvas_copy_rect(vp, floor, sx, sy, w, h, ddx, ddy);
+
+        /* Registro en el grid del board (setAllUnitPosition @0x574a0 usa
+         * setUnitMapObjPosition con force=1) y bucle de dibujo de drawMap:
+         * filas draw_row0..draw_row1 x cols draw_col0..draw_col1,
+         * celda = grid[col*0x33 + row], 0x7f/0xff = vacia. */
+        char buf[256];
+        snprintf(buf, sizeof buf, "%s", unitspec);
+        int n_units = 0;
+        static uint16_t upx_arr[64], upy_arr[64];
+        Paperdoll *pds[64] = {0};
+        int n_tiles = cam.map_w_tiles > 0 ? cam.map_w_tiles : 0;
+        uint8_t *grid = calloc((size_t)n_tiles * 0x33 + 0x33, 1);
+        memset(grid, 0xff, (size_t)n_tiles * 0x33 + 0x33);
+        for (char *tok = strtok(buf, ","); tok && n_units < 64; tok = strtok(NULL, ",")) {
+            int ch = 0, tx = 0, ty = 0;
+            if (sscanf(tok, "%d@%d:%d", &ch, &tx, &ty) != 3) continue;
+            int col = board_cpto(camera_ctop(tx));
+            int row = board_cpto(camera_ctop(ty));
+            board_set_unit_cell(grid, cam.map_w_tiles, cam.map_h_tiles, col, row, n_units, 1);
+            upx_arr[n_units] = (uint16_t)camera_ctop(tx);
+            upy_arr[n_units] = (uint16_t)camera_ctop(ty);
+            int parts[NUM_SLOTS];
+            paperdoll_resolve_parts(ch, parts);
+            pds[n_units] = paperdoll_load(root, parts, 0);
+            n_units++;
+        }
+        for (int row = cam.draw_row0; row <= cam.draw_row1; row++) {
+            if (row < 0 || row >= 0x33) continue;
+            for (int col = cam.draw_col0; col <= cam.draw_col1; col++) {
+                if (col < 0 || col >= n_tiles) continue;
+                int id = grid[col * 0x33 + row];
+                if (id == 0x7f || id == 0xff) continue;
+                if (id >= n_units || !pds[id]) continue;
+                int spx, spy;
+                paperdoll_screen_pos(&cam, upx_arr[id], upy_arr[id], &spx, &spy);
+                paperdoll_draw_frame(pds[id], STATE_IDLE, 0, 0, vp, spx, spy);
+            }
+        }
+        for (int i = 0; i < n_units; i++)
+            if (pds[i]) paperdoll_free(pds[i]);
+        free(grid);
+
+        int rc = write_ppm(outp, vp, 0, 0, 0);
+        if (rc == 0)
+            printf("OK frame mapa %d: cam draw=(%d,%d), viewport %dx%d -> %s\n",
+                   map_id, cam.draw_x, cam.draw_y, vp->w, vp->h, outp);
+        canvas_free(vp);
+        canvas_free(floor);
+        map_free(m);
+        return rc == 0 ? 0 : 1;
     }
     if (!strcmp(argv[2], "dialog")) {
         /* dialog <lang:0=EN|1=KO|2=JP> <escena> [out.txt] — loadDialogBuffer @0x5a77c */

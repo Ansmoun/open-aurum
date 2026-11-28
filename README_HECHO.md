@@ -5,7 +5,39 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 
 ---
 
-## 2026-11-29 — Sesion 5c (noche): subsistema de CAMARA cerrado (hallazgos §18)
+## 2026-11-29 — Sesion 5c (noche): subsistema de CAMARA cerrado + FRAME end-to-end (hallazgos §18)
+
+- **FRAME end-to-end del juego por primera vez** (mapa + objetos + camara +
+  3 heroes en un solo render pixel-exacto):
+  - Grid de celdas de unidades decodificado del lado ESCRITOR:
+    `setUnitMapObjPosition @0x335d0` (force=1 escribe siempre; force=0 solo
+    celda vacia), `removeUnitPosition @0x33598` (0xff si coincide), base
+    board+0x4728 con id en +4 (= 0x472c + col*0x33 + row), limites con los
+    bytes 0x5155/0x5156, sentinelas 0x7f/0xff; `cPtO @0x70d10` = px/18.
+    Protocolo: setAllUnitPosition @0x574a0 registra a todos al cargar;
+    movimiento = set+remove; checkPositionMove @0x3369c / checkAndDo
+    @0x5ea18 leen colision/eventos.
+  - `board_set_unit_cell` / `board_remove_unit_cell` / `board_cpto` y
+    `canvas_copy_rect` añadidos al port (raster.c).
+  - Modo CLI `frame <mapId> <out.ppm> <camTileX> <camTileY> <units>`:
+    replica el bucle REAL de drawMap (ventana de setDrawLimit, fila a fila).
+  - Golden `tests/frame_test.py`: **5/5 casos maxdiff=0** (incluye mapa
+    menor que viewport con draw negativo = camino de recorte GL).
+  - Evidencia: `docs/evidencia/frame_mapa0_centro.png` y
+    `frame_mapa0_borde.png`.
+- **Camara cerrada** (§18.1-18.8): initScreenSize @0x2b1f4 (aspect 3:2,
+  letterbox flag, off = render/2), cOtP @0x70d04 = tile*18+9, setCamera
+  @0x33fe4 (modos 0/1/2; runCutScene y createEventBoss), updateCamera
+  @0x34098 (18 px/frame, snap <18, clamps, centrado >>1, shake cap 2),
+  setDrawLimit @0x33e78 (márgenes 5/1/+18). Port `port/src/camera.{h,c}`
+  + modo CLI `camera` + `tests/camera_test.py` 7/7. Evidencia:
+  `docs/evidencia/camera_trace_paneo.png`.
+- drawMap @0x33b3c: el suelo es UNA imagen precompuesta bliteada con un
+  solo GL_DrawSubImage con recorte manual (globals ELF 0x1dc1b8/0x1dc1b4
+  publican la camara al resto del motor). Pendiente: origen de esa textura
+  en runtime y drawMapObject con casos especiales.
+- Goldens re-verificados en verde: frame 5/5, camera 7/7, paperdoll 21/21,
+  scaled 9+1, dialogos 1256/1257.
 
 - **Contrato completo verificado por relocations R_ARM_RELATIVE** (dos pasadas
   independientes sobre el ELF):

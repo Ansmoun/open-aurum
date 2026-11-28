@@ -273,3 +273,33 @@ void camera_draw_limits(Camera *c)
     if ((int)c->map_h_tiles <= re)
         c->draw_row1 = (int)c->map_h_tiles - 1;
 }
+
+/* cPtO @0x70d10 */
+int board_cpto(int px)
+{
+    return px / 0x12;
+}
+
+/* setUnitMapObjPosition @0x335d0 */
+int board_set_unit_cell(uint8_t *grid, int map_w_tiles, int map_h_tiles,
+                        int col, int row, int unit_id, int force)
+{
+    if (col >= map_w_tiles || row >= map_h_tiles)
+        return 0;
+    uint8_t *cell = grid + col * 0x33 + row;
+    if (!force && *cell != 0xff)
+        return 0;
+    *cell = (uint8_t)unit_id;
+    return 1;
+}
+
+/* removeUnitPosition @0x33598 */
+void board_remove_unit_cell(uint8_t *grid, int map_w_tiles, int map_h_tiles,
+                            int col, int row, int unit_id)
+{
+    if (col >= map_w_tiles || row >= map_h_tiles)
+        return;
+    uint8_t *cell = grid + col * 0x33 + row;
+    if (*cell == (uint8_t)unit_id)
+        *cell = 0xff;
+}

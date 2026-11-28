@@ -1,5 +1,6 @@
 #include "raster.h"
 #include <stdlib.h>
+#include <string.h>
 
 typedef unsigned int UINT32;
 
@@ -78,6 +79,23 @@ void canvas_blit_scaled(Canvas *dst, const uint8_t *src, int sw, int sh,
                 dp[ch] = SHIFTFORDIV255(t + (0x80 << 7)) >> 7;
             }
             dp[3] = SHIFTFORDIV255(outa255 + 0x80);
+        }
+    }
+}
+
+void canvas_copy_rect(Canvas *dst, const Canvas *src,
+                      int sx, int sy, int w, int h, int dx, int dy)
+{
+    for (int j = 0; j < h; j++) {
+        int ddy = dy + j;
+        int ssy = sy + j;
+        if (ddy < 0 || ddy >= dst->h || ssy < 0 || ssy >= src->h) continue;
+        for (int i = 0; i < w; i++) {
+            int ddx = dx + i;
+            int ssx = sx + i;
+            if (ddx < 0 || ddx >= dst->w || ssx < 0 || ssx >= src->w) continue;
+            memcpy(dst->px + ((size_t)ddy * dst->w + ddx) * 4,
+                   src->px + ((size_t)ssy * src->w + ssx) * 4, 4);
         }
     }
 }

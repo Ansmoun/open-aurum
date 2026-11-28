@@ -1415,3 +1415,32 @@ drawMap compara con `(char)`). Campos escritos:
   Python independiente.
 - Evidencia: docs/evidencia/camera_trace_paneo.png (recorrido del viewport,
   curvas draw_x/draw_y y ventana de tiles generada desde el trace del binario C).
+
+### 18.9 Grid de celdas de unidades del board — escritores y protocolo (complemento)
+- Base literal confirmada: board+0x4728 con el id de unidad en **+4**
+  (= 0x472c + col*0x33 + row); limites = bytes con signo board+0x5155
+  (map_w_tiles) / 0x5156 (map_h_tiles). Verificado en removeUnitPosition
+  @0x33598 (pool 0x335c4/0x335c8/0x335cc) y setUnitMapObjPosition @0x335d0
+  (pool 0x33618/0x3361c/0x33620).
+- `setUnitMapObjPosition @0x335d0(board, col, row, unit_id, force)`:
+  si col < map_w_tiles && row < map_h_tiles && (force || celda == -1) ->
+  celda = unit_id y devuelve 1. `removeUnitPosition @0x33598`: si la celda
+  contiene unit_id -> 0xff. Sentinelas de vacio: 0x7f y 0xff.
+- `cPtO @0x70d10` = pixel / 0x12 (inverso de cOtP).
+- `setAllUnitPosition @0x574a0`: al cargar el mapa recorre DOS grupos de
+  unidades (contadores en global +1/+2) y registra a todos con force=1;
+  luego dropUnit del heroe y putEvent(2,0,...). Movimiento (moveMap.c,
+  unitWarMove.c, updateBossUnit.c...) usa set+remove al cambiar de celda;
+  colision/interaccion: checkPositionMove @0x3369c (celda != 0x7f, id con
+  bit alto = hostil, unit[0xa6] == 1/2), checkAndDo @0x5ea18 (cPtO de la
+  posicion px, tabla de deltas por direccion unit[0x97]*2, eventos por celda).
+- **Port y golden end-to-end**: modo CLI
+  `frame <mapId> <out.ppm> <camTileX> <camTileY> <units "char@tx:ty,...">`
+  replica el bucle REAL de drawMap: registro en el grid (force=1) + doble
+  bucle filas x columnas de la ventana de setDrawLimit + drawUnit en
+  (unit[0x92]-camX_draw, unit[0x94]-camY_draw). `tests/frame_test.py`
+  compara contra la referencia Python (render_map + camera_test +
+  cadena paperdoll de scaled_test): **5/5 casos maxdiff=0** (centro con 3
+  personajes, esquinas, borde inferior, mapa menor que viewport con draw
+  negativo). Evidencia: docs/evidencia/frame_mapa0_centro.png y
+  frame_mapa0_borde.png (frames reales del port: mapa + objetos + 3 heroes).

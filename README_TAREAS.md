@@ -146,6 +146,15 @@ direcciones), después el C limpio. Orden propuesto:
       `unit[0x92]-camX_draw` (board+0x472c celdas, stride 0x33/fila) y
       objetos (board+0x32da, stride 0x66). Port `port/src/camera.{h,c}` +
       modo CLI `camera` + `tests/camera_test.py` 7/7.
+- [x] Grid de celdas de unidades — RESUELTO Sesion 5 noche (hallazgos §18.9):
+      escritores `setUnitMapObjPosition @0x335d0` / `removeUnitPosition
+      @0x33598` (base board+0x4728, id en +4, sentinelas 0x7f/0xff),
+      `cPtO @0x70d10` = px/18, protocolo de setAllUnitPosition/movimiento.
+      **Frame end-to-end**: modo CLI `frame` (mapa precompuesto + camara +
+      grid + paperdoll en la posición exacta de drawMap) con golden
+      `tests/frame_test.py` 5/5 maxdiff=0. Queda del render: el ORIGEN de la
+      imagen precompuesta (quién compone la textura del mapa grande en
+      runtime) y drawMapObject con casos especiales (animaciones/alpha).
 
 ## Definition of Done por módulo
 

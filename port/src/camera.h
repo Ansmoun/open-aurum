@@ -109,4 +109,17 @@ static inline void paperdoll_screen_pos(const Camera *c, int ux, int uy, int *sx
     *sy = uy - c->draw_y;
 }
 
+/* cPtO @0x70d10: pixel -> tile (p / 0x12, division C trunc). */
+int board_cpto(int px);
+
+/* Grid de celdas de unidades del board (board+0x472c): columna stride 0x33
+ * (51 filas por columna), 1 byte por fila; 0x7f y 0xff = celda vacia.
+ * setUnitMapObjPosition @0x335d0: escribe unit_id en la celda (col,row);
+ * con force=0 solo si la celda esta vacia (0xff). Devuelve 1 si escribe.
+ * removeUnitPosition @0x33598: pone 0xff solo si la celda contiene unit_id. */
+int board_set_unit_cell(uint8_t *grid, int map_w_tiles, int map_h_tiles,
+                        int col, int row, int unit_id, int force);
+void board_remove_unit_cell(uint8_t *grid, int map_w_tiles, int map_h_tiles,
+                            int col, int row, int unit_id);
+
 #endif

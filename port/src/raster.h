@@ -22,4 +22,10 @@ void canvas_blit(Canvas *dst, const uint8_t *src, int sw, int sh, int x, int y);
 void canvas_blit_scaled(Canvas *dst, const uint8_t *src, int sw, int sh,
                         int x, int y, int dw, int dh);
 
+/* Copia recta (sin alpha) del rectangulo (sx,sy,w,h) de src a (dx,dy) de dst,
+ * con recorte por ambos lados. Es el blit del suelo precompuesto que hace
+ * drawMap @0x33b3c via GL_DrawSubImage @0x7da80 (la imagen de mapa es opaca). */
+void canvas_copy_rect(Canvas *dst, const Canvas *src,
+                      int sx, int sy, int w, int h, int dx, int dy);
+
 #endif

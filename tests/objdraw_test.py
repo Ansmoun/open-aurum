@@ -31,6 +31,20 @@ IMW, IMH = 36, 36
 TAB85 = [0, 3, 6, 9, 12, 15]
 H_D4, H_D8, H_DC, H_E0, H_EC, H_A18, H_SMOKE = 1, 2, 3, 4, 5, 6, 7
 
+# PNGs de overlay identificados (hallazgos 20.6): loadPlayingImgs @0x603cc
+# carga res/img/playing/playing_%d.png en la tabla *(0x11c670) (indice =
+# offset/4); el overlay 0x84 viene de loadCombatEffectImgs @0x6048c
+# (res/img/effects/effects_%d.png, tabla *(0x11c62c)).
+H2FILE = {H_D4: "playing_53.png", H_D8: "playing_54.png",
+          H_DC: "playing_55.png", H_E0: "playing_56.png",
+          H_EC: "playing_59.png", H_A18: "effects_6.png",
+          H_SMOKE: "playing_52.png"}
+
+
+def op_file(out, img):
+    if img in H2FILE:
+        out.append("FILE %s" % H2FILE[img])
+
 
 def smod(a, b):
     return a % b  # C99: truncacion hacia 0 con operandos con signo
@@ -76,6 +90,7 @@ def draw_smoke_ops(env, out, x, y):
         x -= 0xA
         y -= 0x32
         srcx = 0x7C
+    op_file(out, img)
     out.append("SUBIMGEX %d %d %d %d %d %d %d %d %d %d"
                % (x, y, 0x3E, 0x34, img, srcx, 0, 4, 7, 1))
 
@@ -88,6 +103,7 @@ def alpha_pulse_12(env):
 
 
 def overlay_draw(out, img, x, y):
+    op_file(out, img)
     out.append("IMGEX %d %d %d %d %d %d" % (img, x, y, 4, 7, 1))
 
 
@@ -104,25 +120,30 @@ def default_path(env, oid, out, x, y):
         elif (oid - 0x4E) % (1 << 32) < 2:
             return False
     if oid == 0x4F:
+        op_file(out, H_D4)
         draw_animation_ops(env, out, H_D4, x + 5, y - 0x20, 0x19, 0x29, 3, 0, 1)
         out.append("ALPHA %d" % alpha_pulse_12(env))
         overlay_draw(out, H_DC, x + 0x12, y - 2)
     elif oid < 0x50:
         if oid == 10:
+            op_file(out, H_D4)
             draw_animation_ops(env, out, H_D4, x + 4, y - 0x20, 0x19, 0x29, 3, 0, 1)
             out.append("ALPHA %d" % alpha_pulse_12(env))
             overlay_draw(out, H_DC, x + 0x11, y - 0xC)
         elif oid < 0xB:
             if oid != 5:
                 return True
+            op_file(out, H_D8)
             draw_animation_ops(env, out, H_D8, x + 3, y - 0x1F, 0x1A, 0x29, 3, 0, 1)
             out.append("ALPHA %d" % alpha_pulse_12(env))
             overlay_draw(out, H_DC, x + 0x10, y - 0xB)
         elif oid == 0x35:
+            op_file(out, H_D8)
             draw_animation_ops(env, out, H_D8, x + 4, y - 0x23, 0x1A, 0x29, 3, 0, 1)
             out.append("ALPHA %d" % alpha_pulse_12(env))
             overlay_draw(out, H_DC, x + 0x11, y - 0xF)
         elif oid == 0x4E:
+            op_file(out, H_D4)
             draw_animation_ops(env, out, H_D4, x + 5, y - 0x1D, 0x19, 0x29, 3, 0, 1)
             out.append("ALPHA %d" % alpha_pulse_12(env))
             overlay_draw(out, H_DC, x + 0x12, y - 9)
@@ -133,6 +154,7 @@ def default_path(env, oid, out, x, y):
             if oid == 0x58:
                 a = alpha_pulse_12(env)
                 out.append("ALPHA %d" % a)
+                op_file(out, H_E0)
                 out.append("IMGEX %d %d %d %d %d %d" % (H_E0, x + 4, y + 0x25, 4, 7, 1))
                 out.append("ALPHA %d" % a)
                 overlay_draw(out, H_E0, x + 0x24, y + 0x16)
@@ -163,6 +185,7 @@ def default_path(env, oid, out, x, y):
             w, h, srcx, dx, dy = 17, 14, 0xE, 0x3E, 0x3E
         else:
             w, h, srcx, dx, dy = 12, 11, 0x1F, 0x45, 0x44
+        op_file(out, H_EC)
         out.append("SUBIMG9 %d %d %d %d %d %d %d %d %d"
                    % (x + dx, y + dy, w, h, H_EC, srcx, 0, 0, 1))
         return True

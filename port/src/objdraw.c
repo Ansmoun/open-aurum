@@ -21,6 +21,36 @@ static void op_subimgex(obj_emit_fn emit, int x, int y, int w, int h, int img,
     emit(line);
 }
 
+/* Handles de overlay (convencion CLI 1..7, ver objdraw.h) -> PNG real.
+ * Resuelto: loadPlayingImgs @0x603cc carga res/img/playing/playing_%d.png
+ * en la tabla *(0x11c670); los campos 0xD4/0xD8/0xDC/0xE0/0xEC y el humo
+ * 0xD0 son indices 53/54/55/56/59/52 de esa tabla. El overlay 0x84 viene
+ * de loadCombatEffectImgs @0x6048c (res/img/effects/effects_%d.png en
+ * *(0x11c62c)), indice 6. Evidencia: 75=25x3, 78=26x3, 186=62x3 px. */
+static const char *obj_handle_name(int img)
+{
+    switch (img) {
+    case 1: return "playing_53.png";
+    case 2: return "playing_54.png";
+    case 3: return "playing_55.png";
+    case 4: return "playing_56.png";
+    case 5: return "playing_59.png";
+    case 6: return "effects_6.png";
+    case 7: return "playing_52.png";
+    default: return 0;
+    }
+}
+
+static void op_file(obj_emit_fn emit, int img)
+{
+    const char *n = obj_handle_name(img);
+    if (n) {
+        char line[128];
+        snprintf(line, sizeof line, "FILE %s", n);
+        emit(line);
+    }
+}
+
 /* GRP_DrawImageEX(img, x, y, p4, p5, p6) */
 static void op_imgex(obj_emit_fn emit, int img, int x, int y, int p4, int p5,
                      int p6)
@@ -94,6 +124,7 @@ void obj_draw_smoke(ObjEnv *env, int x, int y, obj_emit_fn emit)
     default:
         break;
     }
+    op_file(emit, img);
     op_subimgex(emit, x, y, 0x3e, 0x34, img, srcx, 0, 4, 7, 1);
 }
 
@@ -108,6 +139,7 @@ static int alpha_pulse_12(ObjEnv *env)
 static void overlay_draw(ObjEnv *env, int img, int x, int y, obj_emit_fn emit)
 {
     (void)env;
+    op_file(emit, img);
     op_imgex(emit, img, x, y, 4, 7, 1);
 }
 
@@ -201,6 +233,7 @@ default_path:
         }
     }
     if (id == 0x4f) {
+        op_file(emit, env->img_d4);
         obj_draw_animation(env, env->img_d4, x + 5, y - 0x20, 0x19, 0x29, 3, 0,
                            1, emit);
         emitf(emit, "ALPHA %d", alpha_pulse_12(env), 0, 0, 0, 0, 0);
@@ -209,6 +242,7 @@ default_path:
     }
     if (id < 0x50) {
         if (id == 10) {
+            op_file(emit, env->img_d4);
             obj_draw_animation(env, env->img_d4, x + 4, y - 0x20, 0x19, 0x29, 3,
                                0, 1, emit);
             emitf(emit, "ALPHA %d", alpha_pulse_12(env), 0, 0, 0, 0, 0);
@@ -217,18 +251,21 @@ default_path:
         } else if (id < 0xb) {
             if (id != 5)
                 goto tick;
+            op_file(emit, env->img_d8);
             obj_draw_animation(env, env->img_d8, x + 3, y - 0x1f, 0x1a, 0x29, 3,
                                0, 1, emit);
             emitf(emit, "ALPHA %d", alpha_pulse_12(env), 0, 0, 0, 0, 0);
             overlay_draw(env, env->img_dc, x + 0x10, y - 0xb, emit);
             goto tick;
         } else if (id == 0x35) {
+            op_file(emit, env->img_d8);
             obj_draw_animation(env, env->img_d8, x + 4, y - 0x23, 0x1a, 0x29, 3,
                                0, 1, emit);
             emitf(emit, "ALPHA %d", alpha_pulse_12(env), 0, 0, 0, 0, 0);
             overlay_draw(env, env->img_dc, x + 0x11, y - 0xf, emit);
             goto tick;
         } else if (id == 0x4e) {
+            op_file(emit, env->img_d4);
             obj_draw_animation(env, env->img_d4, x + 5, y - 0x1d, 0x19, 0x29, 3,
                                0, 1, emit);
             emitf(emit, "ALPHA %d", alpha_pulse_12(env), 0, 0, 0, 0, 0);
@@ -243,6 +280,7 @@ default_path:
             if (id == 0x58) {
                 int a = alpha_pulse_12(env);
                 emitf(emit, "ALPHA %d", a, 0, 0, 0, 0, 0);
+                op_file(emit, env->img_e0);
                 op_imgex(emit, env->img_e0, x + 4, y + 0x25, 4, 7, 1);
                 emitf(emit, "ALPHA %d", a, 0, 0, 0, 0, 0);
                 overlay_draw(env, env->img_e0, x + 0x24, y + 0x16, emit);
@@ -286,6 +324,7 @@ default_path:
             w = 12; h = 11; srcx = 0x1f; dx = 0x45; dy = 0x44;
             break;
         }
+        op_file(emit, env->img_ec);
         char l2[128];
         snprintf(l2, sizeof l2, "SUBIMG9 %d %d %d %d %d %d %d %d %d",
                  x + dx, y + dy, w, h, env->img_ec, srcx, 0, 0, 1);

@@ -11,6 +11,7 @@
 #include "camera.h"
 #include "bossanim.h"
 #include "boss.h"
+#include "objdraw.h"
 #include "tables.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -88,6 +89,12 @@ static int write_ppm(const char *path, const Canvas *c, int bg_r, int bg_g, int 
     }
     fclose(f);
     return 0;
+}
+
+/* --- emisor de ops para el modo objanim --- */
+static void objdraw_emit_stdout(const char *line)
+{
+    printf("%s\n", line);
 }
 
 /* --- hooks del modo bossai (deterministas) --- */
@@ -198,6 +205,36 @@ int main(int argc, char **argv)
                    bu.timer, bu.repeats, bu.flag83, bu.mode_c9, bu.tint_cc, bu.phase);
             bu.frame++;
             if (bu.frame > 29999) bu.frame = 0;
+        }
+        return 0;
+    }
+    if (!strcmp(argv[2], "objanim")) {
+        /* objanim <id> <n_ticks> [ca] [cb] [auxA] [auxB] [shadowType] [gate] [imgw] [imgh]
+         * - drawMapObject @0x46094: traza de ops GRP por tick (SOMBRAS/ALPHA/
+         *   IMG/IMGEX/SUBIMGEX/SUBIMG9/TICK). Handles de overlay inyectables
+         *   con valores fijos 1..6 (identificacion de PNG pendiente). */
+        if (argc < 5) {
+            fprintf(stderr, "objanim necesita <id> <n_ticks> [ca] [cb] [auxA] [auxB] [shadowType] [gate]\n");
+            return 2;
+        }
+        static ObjEnv oe;
+        memset(&oe, 0, sizeof oe);
+        int id = (int)strtol(argv[3], 0, 0);
+        int n_ticks = atoi(argv[4]);
+        oe.counter_a = (argc > 5) ? atoi(argv[5]) : 0;
+        oe.counter_b = (argc > 6) ? atoi(argv[6]) : 0;
+        oe.aux_a = (argc > 7) ? atoi(argv[7]) : 0;
+        oe.aux_b = (argc > 8) ? atoi(argv[8]) : 0;
+        oe.shadow_type = (argc > 9) ? atoi(argv[9]) : 1;
+        oe.gate_30 = (argc > 10) ? atoi(argv[10]) : 1;
+        oe.img_d4 = 1; oe.img_d8 = 2; oe.img_dc = 3;
+        oe.img_e0 = 4; oe.img_ec = 5; oe.img_a18 = 6; oe.img_smoke = 7;
+        oe.img_w = (argc > 11) ? atoi(argv[11]) : 36;
+        oe.img_h = (argc > 12) ? atoi(argv[12]) : 36;
+        static const int tab85[6] = {0, 3, 6, 9, 12, 15};
+        for (int i = 0; i < 6; i++) oe.anim_tab_85[i] = tab85[i];
+        for (int t = 0; t < n_ticks; t++) {
+            obj_draw_object(&oe, id, 9, 4, -10, 100, 100, objdraw_emit_stdout);
         }
         return 0;
     }

@@ -1629,3 +1629,23 @@ archivos existentes (antes 61 fallaban, todos de shield).
   stride 0x12.
 - Umbrales de fase 70%/30% de hp_max; phase afecta timer del caso 0xE
   (resta phase*5) y datos de patron.
+
+### 20.6 Overlays de drawMapObject: PNG identificados (CERRADO)
+- **loadPlayingImgs @ELF 0x603cc** (pdc 0x703cc): carga i=0..0x49 en la
+  tabla `*(0x11c670)` con `res/img/playing/playing_%d.png`; para i==0x49 y
+  i==0x46 el sufijo depende del byte @0x106978 (1->K, 2->J, otro->sin
+  sufijo). Buffer @0x10675c. freePlayingImgs @0x60455.
+- **loadCombatEffectImgs @ELF 0x6048c**: carga i=0..0x10 en `*(0x11c62c)`
+  con `res/img/effects/effects_%d.png`. freeCombatEffectImgs @0x604d1.
+- Mapeo de handles de drawMapObject: +0xD4->playing_53 (75x42, frames de
+  25 px: 25x3=75 EXACTO), +0xD8->playing_54 (78x42, 26x3=78 EXACTO),
+  +0xDC->playing_55 (54x54), +0xE0->playing_56 (20x20), +0xEC->playing_59
+  (68x14, los 6 rects del id 99 caben), humo +0xD0->playing_52 (186x52,
+  frames de 62 px: 62x3=186 EXACTO), caso 0x84 -> effects_6 (58x130).
+- Herramienta nueva: **tools/xref_data.py** — dado un address de dato,
+  resuelve slots GOT (R_ARM_RELATIVE) y encuentra las funciones que lo
+  cargan emulando el patron `ldr rX,[pc,#imm]` + `add rX,pc` (pc SIN
+  alinear a 4: slot = (addr_del_add + 4) + pool_word; Ghidra muestra el
+  pc sin alinear y la documentacion previa alineaba mal).
+- El golden objdraw ahora emite `FILE <png>` antes de cada op de overlay
+  (5808 checks, 0 fallas); contract_map 6.6 tiene la tabla completa.

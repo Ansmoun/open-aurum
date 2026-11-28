@@ -234,10 +234,9 @@ p4/p7/p8 con valores 0/4/7/1 — semantica de los flags GRP sin mapear
 
 ### 6.4 Abiertos de drawMapObject
 
-- Identificar los PNG de los handles de overlay (0x106408.d4/d8/dc/e0/ec,
-  0x10fb20+0x18, 0x11c670+0xd0): buscar el init que los llena
-  (createImage con rutas res/...). Mientras tanto el port usa handles
-  inyectables y el golden valida el despacho/aritmetica, no el bitmap.
+- [CERRADO] PNG de overlays identificados (ver 6.6): tabla playing
+  (`res/img/playing/playing_%d.png`, global 0x11c670) y tabla de efectos
+  (`res/img/effects/effects_%d.png`, global 0x11c62c).
 - Quien incrementa counter_a (0x1066b0), aux_a (0x1ea100) y aux_b
   (0x10fdb0) fuera de drawMapObject (tick de escena).
 - Semantica exacta de los flags de GRP_DrawImageEX / DrawSubImageEX.
@@ -247,7 +246,8 @@ p4/p7/p8 con valores 0/4/7/1 — semantica de los flags GRP sin mapear
   48, 53, 78, 79, 88 (0x58, bobbing), 132-133 (0x84/0x85, bobbing
   vertical), y posiblemente más allá de 99.
 
-### 6.3 loadEvent @0x34584 (formato, RESUELTO el parser)
+
+### 6.5 loadEvent @0x34584 (formato, RESUELTO el parser)
 
 - Al final de mapData: `[count u8]` → `map+0x5368` = count; luego
   count × `[n u8][n × u16 LE]`, cada evento escrito en el record
@@ -267,6 +267,40 @@ p4/p7/p8 con valores 0/4/7/1 — semantica de los flags GRP sin mapear
   global de patrones y lanza `runResult` por cada evento que matchee.
 - SEMÁNTICA de los tipos/op (qué tabla global toca cada tipo):
   pendiente de enumerar campo a campo.
+
+### 6.6 Overlays de drawMapObject: PNG identificados (CERRADO, Sesion 5e)
+
+- **loadPlayingImgs @ELF 0x603cc** (Ghidra 0x703cc): bucle i = 0..0x49
+  (74 imagenes); si `tabla[i] == 0`, `sprintf(buf, fmt, i, ...)` y
+  `createImage(&tabla[i], buf)`. Tabla = `*(ELF 0x11c670)`, buffer global
+  @0x10675c, selector de dispositivo byte @0x106978.
+  - Formato general (pool @0x60414 -> .rodata 0x7733b):
+    **`res/img/playing/playing_%d.png`**.
+  - Para i == 0x49 (73) y 0x46 (70) el sufijo depende de *(0x106978):
+    1 -> `playing_%dK.png` (0x772fb), 2 -> `playing_%dJ.png` (0x7731b),
+    otro -> `playing_%d.png`.
+  - liberado por freePlayingImgs @0x60455.
+- **loadCombatEffectImgs @ELF 0x6048c** (Ghidra 0x7048c): i = 0..0x10
+  (17 imagenes), tabla = `*(ELF 0x11c62c)`, formato (0x7735a):
+  **`res/img/effects/effects_%d.png`**; liberado por
+  freeCombatEffectImgs @0x604d1.
+- Mapeo de handles usados por drawMapObject (indice = offset/4):
+
+| campo (offset en tabla playing) | indice | PNG | usado por |
+|---|---|---|---|
+| +0xD0 | 52 | `playing_52.png` (186x52) | humo (drawSmokeAnimation): 3 frames de 62 px (62x3=186 exacto) |
+| +0xD4 | 53 | `playing_53.png` (75x42) | overlays de ids 0x4F/10/0x4E: anim w=25 x 3 frames (75 exacto) |
+| +0xD8 | 54 | `playing_54.png` (78x42) | overlays de ids 5/0x35: anim w=26 x 3 (78 exacto) |
+| +0xDC | 55 | `playing_55.png` (54x54) | segundo overlay (con alpha pulsante) de ids 5/10/0x35/0x4E/0x4F y del caso 0x18 |
+| +0xE0 | 56 | `playing_56.png` (20x20) | caso 0x58 (doble draw) |
+| +0xEC | 59 | `playing_59.png` (68x14) | id 99: 6 sub-imagenes; rects caben en 68x14 |
+| tabla efectos +0x18 | 6 | `effects_6.png` (58x130) | caso 0x84/0x85 (bobbing vertical) |
+
+- Evidencia dimensional: los anchos de frame de la tabla del port
+  multiplicados por el nº de frames coinciden EXACTO con el ancho del PNG
+  (75 = 25x3, 78 = 26x3, 186 = 62x3), y los rects del id 99 caben en
+  playing_59. El traza golden (objanim) ahora emite `FILE <png>` antes de
+  cada op que dibuja un overlay (5808 checks, 0 fallas).
 
 ## 7. Orden de carga (updateGamePlaying @0x65718, caso 0)
 

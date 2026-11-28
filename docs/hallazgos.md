@@ -1797,3 +1797,126 @@ archivos existentes (antes 61 fallaban, todos de shield).
 - Aprendizaje de aritmetica: `lsls #0x18` + `bpl/bmi` = test del bit 7
   de un byte; `cmp rN,#k; bhi` es unsigned aunque el valor venga
   sign-extendido.
+
+### 20.11 MYSTAT/RESETSTAT: setMyStat @0x5fda8 + resetMyStat @0x5d174 fase A PORTADOS
+
+#### MAPEO vaddr -> file offset (BUG CRITICO de lectura de .got/.data)
+- `.got` (sh_addr=0x791ec, sh_offset=0x781ec) y `.data` (sh_addr=0x7a000,
+  sh_offset=0x79000) tienen `file_off = vaddr - 0x1000`; `.bss` (addr
+  0x1062d8, off 0x1052d4) igual. Leer la vaddr como file offset da basura
+  (ej: 0xffffffff). `tools/elfread.py` ya lo maneja; scripts ad-hoc deben
+  usar `v2f()`. Los slots GOT guardan la direccion vaddr del dato via
+  reloc `R_ARM_RELATIVE`; el contenido real de la variable se lee en
+  `v2f(dato)` si el dato es file-backed (ej: MAP_DATA @0xbe2d6), o es
+  runtime (.bss: currentFieldMap, hardcoreMode, party struct, waveLevels).
+
+#### setMyStat @0x5fda8 (pdc 0x6fda8) — commit 0fc0e7a
+- `port/src/mystat.{h,c}` + CLI `mystat <param2> <hardcore> <dpflag>
+  <curmap> <nextmap> <tmpelem> <u2> <u12> <a6>` + golden
+  `tests/mystat_test.py`: **120 checks, 0 fallas** (kinds 0-11 x param2
+  {0,1} + 16 casos dirigidos).
+- Slots: 0x799b8 -> CHAR_DATA @0x10049c (stride 0x1a: +0 kind u8, +2 u16
+  -> u[0x11], +4 s16 -> u[0x18] y u[0x14]=cuadrado, +6 u16 -> u[0x83]);
+  0x79508 -> MAP_DATA @0xbe2d6 (278 x 0x24: +0 maptype s16, +8 nivel,
+  +0xa s16, +0x16 u16 elemento normal, +0x18 u16 elemento hardcore);
+  0x794bc -> hardcoreMode @0x1164fc; 0x79324 -> currentFieldMap
+  @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement
+  @0x10fdcd; 10 u16 de party exp @0x11c570/0x11c56c/0x11c59a/0x11c594/
+  0x11c58e/0x11c588/0x11c57c/0x11c57a/0x11c578/0x11c576 (init -1 en
+  initFunction, a 0 en la rama param_2==0).
+- exp por nivel (setMyStat): nivel 1 -> 2 (kind 9/10 -> 0); nivel 2-29 ->
+  kind 3/4/5/7: 20*(lvl-1), kind 6: 50*lvl, kind 8: 4*(lvl-1), 9/10: 0,
+  default: 5*(lvl-1); nivel >=30: t=lvl^2*(lvl+1)/3, den=lvl*5-0x3a,
+  kind 3/4/5/7: (t+4000)/den*4, kind 6: (t+4000)/den*10, 9/10: 0,
+  default: (t+4000)/den (division con signo).
+- initUnitAllBuffInfo @0x569a0 (+ initBuffStruct @0x6ba6c): 11 structs
+  @0xdc + 6 @0x160 + 4 @0x1a8, stride 0xc, init [0]=0, i32@4=-1, i32@8=0.
+
+#### resetMyStat @0x5d174 (pdc 0x6d174) FASE A — commit d8e2049
+- 9984 B asm / 1861 lineas pdc. Porteado 0x5d174-0x5d91c (fase A);
+  tail LAB_0006d91e (0x5d91e: equipo/inventario) y FUN_0006d95e (del
+  preambulo; devuelve r2 via extraout_r2) quedan como hooks inyectables.
+- `port/src/resetstat.{h,c}` + CLI `resetstat <a6> <hardcore> <curmap>
+  <nextmap> <b6> <b9> <party90> <party20> <wave5> <wave6> <u2> <u12>
+  <u82>` + golden `tests/resetstat_test.py`: **82 checks, 0 fallas**.
+- Slots: 0x79564 -> byte @0x11bbf6 (grupo de clase, s8); 0x79550 ->
+  bytes @0x11bc09 (clase por grupo, s8); 0x7956c -> BLADE_DUNGEON_DATA
+  @0xc378e (120 x 0x10, u16@+4 = nivel extra en maptype 1); 0x79318 ->
+  party struct ptr @0x11181c (.bss, doble indireccion: party_lvl =
+  (u16)*(P+0x90), case 10 usa (s16)*(P+0x20)); 0x798dc -> waveLevel-add
+  @0x110a14 (u16, maptype 5); 0x79b98 -> waveLevel @0x10fdbe (u16,
+  maptype 6); 0x793b8 -> ptr runtime @0x110864 (copia viva de CHAR_DATA,
+  solo la usa el tail). Literales: DAT_0006d8a8 = 0x5dc (1500),
+  DAT_0006d8ac = 0x1d4c (7500). En el tail: DAT_0006dbd4 = 0xfffff464 ->
+  slot 0x79318 (party struct) y literal 0xfffffbe8 @0x5dbdc -> slot
+  0x79a9c -> CLASS_BASE_STAT_DATA @0x100460 (consumidor localizado).
+- **Hallazgo estructural**: el switch de maptype (0x5d216) lee el
+  maptype del mapa SIGUIENTE (`(s16)*MAP_DATA[nextFieldMap*0x24]`), pero
+  el nivel base (0x5d1e6) y el check maptype==6 (0x5d2e6) usan el mapa
+  ACTUAL. Nivel base: `[0x90] = (s16)(s8)cur[8]`; si hardcore,
+  `(u16)cur[8] + 0x46`. El registro r4 conserva SIEMPRE la version (u16)
+  (sin sign-extend): las formulas de clase y el bloque de elemento usan
+  r4, mientras que la exp usa `(s16)[0x90]` leido de memoria. El cap 199
+  (comparacion `(s16) > 199`) solo existe en la rama comun
+  (0x5d2d0-0x5d2e4, alcansada por maptype 1/2/5) y en maptype 4 inline;
+  maptype 0/3/6 NO tienen cap.
+- maptype (del mapa siguiente): 1 -> nivel = `(u16)cur[8] - 1 + t` con
+  t = u16@BLADE_DUNGEON[(g*0x14+cls)*0x10+4] (g = (s8)*0x11bbf6, cls =
+  (s8)*0x11bc09[g]; si cls > 0x13 se usa la ultima entrada del grupo:
+  ((g+1)*0x14-1)); 2 -> party_lvl + (u16)nxt[8]; 4 -> igual que 2 pero
+  si `(s8)u[0x12] == 0xa` NO toca nivel ni escribe u[0x12]=4 (si aplica:
+  cap 199 y u[0x12]=4); 5 -> party_lvl + (u16)nxt[8] + (u16)*0x110a14;
+  0/3 -> nivel base sin tocar; 6 (del mapa ACTUAL) -> nivel =
+  (u16)*0x10fdbe y u[0x83] = 2 (sin cap).
+- exp (0x5d302-0x5d354, jumptable uqi @0x6e990, tabla @0x5d32c = {5,5,5,
+  0x33,0x33,0x33,0x24,0x33,6,0x1e,0x1e} bytes->targets): A diferencia de
+  setMyStat, NO hay rama cubica de nivel>=30: nivel 1 -> 0 si kind 9/10,
+  si no 2; resto: kind 3/4/5/7 -> 20*(lvl-1), 6 -> 50*(lvl-1), 8 ->
+  4*(lvl-1), 9/10 -> 0, default -> 5*(lvl-1).
+- Elemento (0x5d356-0x5d3fc, jumptable uqi @0x5d368 = {2,0x12,0x24,0x36}):
+  b = div((s16)r4, 10)*5 + 50; elem 1 -> w16(0x68)=300 y sVar5=b; elem 2
+  -> w16(0x6a)=300 y sVar25=b; elem 3 -> w16(0x66)=300 y sVar37=b; elem 4
+  -> w16(0x64)=300 y sVar6=b; resto -> todos 0. (300 = 0x96*2.)
+- Formulas de clase (switch (u8)u[0x12], jumptable UHI @0x5d424 =
+  halfwords {36,94,149,196,291,392,466,291,36,36,582} -> cases 0/8/9 ->
+  0x5d46c, 1 -> 0x5d4e0, 2 -> 0x5d54e, 3 -> 0x5d5ac, 4/7 -> 0x5d66a,
+  5 -> 0x5d734, 6 -> 0x5d7c8, 10 -> 0x5d8b0; merges 0x5d6e6/0x5d7a0/
+  0x5d7bc/0x5d8e6/0x5d916). Con lvl = (s16)r4, a =
+  div((lvl+2)*(25*lvl+50), 10), d27 = div(27*lvl,10), d30 = div(lvl,30),
+  d5 = div(lvl,5), sq = (lvl+2)^2:
+  - kinds 0/8/9 (default): [0x1c]=[0x20]=a+100; [0x24]=[0x28]=lvl;
+    v40 = d27 + d5*d30 + 3*lvl + 20; def = v40 - lvl - 3;
+    [0x38]=[0x40]=v40, [0x34]=[0x3c]=def; w16(0x70) = div(sq+50,15);
+    w16(0x78)=80, w16(0x7c)=0, w16(0x7e)=100.
+  - kind 1: b = div(15*a + 1500, 10); [0x1c]=[0x20]=b; resto como 0/8/9
+    pero w16(0x78)=60, w16(0x7e)=200.
+  - kind 2: b = div(a+100, 2) (con signo); resto como 0/8/9 con
+    w16(0x78)=60, w16(0x7e)=100.
+  - kind 3: b = (a+100)*5; hp = div((d27 + d5*d30 + 3*lvl)*18 + 360,10);
+    def = hp - lvl - 3; w16(0x78)=80, w16(0x7e)=100.
+  - kinds 4/7: m = div(15*a + 1500, 10); b = 5*m; hp como kind 3;
+    def = hp-lvl-3; w16(0x78)=60, w16(0x7e)=200.
+  - kind 5: b = 5*div(a+100, 2); hp como kind 3; w16(0x78)=60,
+    w16(0x7e)=100.
+  - kind 6: X = div(105*lvl^2 + 7500, 10)*10; [0x1c]=X siempre; si
+    lvl < 20: [0x20] = div(X,3); luego [0x20]=[0x1c] = div(7*[0x20],10);
+    hp como kind 3; w16(0x70) = div(div((18*lvl+36)*(lvl+2),10)+100,40);
+    w16(0x78)=80, w16(0x7e)=200.
+  - kind 10: [0x20]=[0x1c]=[0x24]=[0x28]=1; def = div((s16)*(P+0x20),5)
+    con P = *(int*)0x11181c; [0x34]=[0x38]=def; w16(0x70)=0, w16(0x78)=
+    100, w16(0x7e)=200.
+  - **Cuarteto de elementos post-switch (todas las clases)**:
+    [0x48]=def*sVar37/100 (elem 3), [0x44]=def*sVar6/100 (elem 4),
+    [0x4c]=def*sVar5/100 (elem 1), [0x50]=def*sVar25/100 (elem 2),
+    divisor 100.
+- Muls con wrap 2^32: con level_reg grande (hasta 65535 por sumas de u16
+  sin cap en maptype 2/5) los productos desbordan; el port replica con
+  mul32(). Las divisiones son __divsi3 (= division C con signo).
+- Jumptable UHI nuevo documentado: `__gnu_thumb1_case_uhi @0x6e9a4`
+  (halfwords: entry*2 + tabla; tabla alineada a 2 desde lr). El helper
+  uqi @0x6e990 es identico con ldrb. Tablas de elemento/clase decodificadas
+  leyendo bytes crudos del ELF (capstone se desalinea dentro).
+- Pendiente: tail LAB_0006d91e (CHAR_DATA u16@rec+2 != 1 -> FUN_0006f832;
+  hp/def *4/5 via div(v,-5); agregacion de equipo: struct heroe 0x11e872
+  weapon @0x9f / shield @0xd4, getItemWeaponStyle, ITEM_DATA,
+  CLASS_BASE_STAT_DATA) y FUN_0006d95e.

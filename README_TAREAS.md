@@ -134,13 +134,35 @@ direcciones), después el C limpio. Orden propuesto:
       `unitpool` + golden `tests/unitpool_test.py` **1729/0**. Hooks aun
       no-op: setMyStat @0x5fda8, setUnitImageNumber @0x59290,
       setNpcUnitType @0x59724, setOurUnitType @0x5975c.
-- [ ] **setMyStat @0x5fda8** (init de stats desde CHAR_DATA, 244 lineas):
-      siguiente subsistema del plan; completa addNewUnit sin hooks.
-      Requiere descifrar los offsets del record CHAR_DATA (stride 0x1A;
-      offset 0 = kind confirmado).
+- [x] **setMyStat @0x5fda8** — RESUELTO Sesion 5e-2 (commit 0fc0e7a,
+      hallazgos §20.11): portado a `port/src/mystat.{h,c}` + CLI `mystat` +
+      golden `tests/mystat_test.py` **120/0**. Slots GOT resueltos (CHAR_DATA
+      @0x10049c, MAP_DATA @0xbe2d6 278x0x24, hardcoreMode, currentFieldMap,
+      nextFieldMap, tmpElement, 10 globals u16 de party exp). **Bug critico
+      documentado**: .got/.data tienen `file_off = vaddr - 0x1000` (leer
+      vaddr como offset da basura; §20.11).
+- [x] **resetMyStat @0x5d174 fase A** — RESUELTO Sesion 5e-2 (commit
+      d8e2049, hallazgos §20.11): preambulo + nivel por maptype del mapa
+      SIGUIENTE + check maptype 6 del mapa ACTUAL + exp por kind + bloque
+      de elemento + formulas de clase (jumptable uhi @0x5d424, cases
+      0/8/9,1,2,3,4/7,5,6,10 verificados contra asm). Port
+      `port/src/resetstat.{h,c}` + CLI `resetstat` + golden
+      `tests/resetstat_test.py` **82/0**. Pendiente: tail LAB_0006d91e
+      (equipo/inventario con getItemWeaponStyle + ITEM_DATA) y FUN_0006d95e
+      (hooks inyectables ya en el port).
+- [ ] **resetMyStat fase B (tail LAB_0006d91e @0x5d91e)**: check de
+      CHAR_DATA u16@rec+2 != 1 -> FUN_0006f832; hp/def*4/5 via
+      div(v,-5); agregacion de equipo (struct heroe 0x11e872: weapon
+      @0x9f, shield @0xd4) + getItemWeaponStyle + ITEM_DATA + inventario
+      y cristales.
+- [ ] **FUN_0006d95e @0x5d95e** (subrutina del preambulo de resetMyStat;
+      escribe 0x20/0x28/0x2c/0x2d y globals; devuelve r2 via
+      extraout_r2).
 - [ ] **Tablas de stats de clase**: CLASS_BASE_STAT_DATA @0x100460 (36 B) y
-      CLASS_LEVEL_UP_STAT_DATA @0x100454 (12 B) volcadas en gamedata.h;
-      falta el consumidor (probablemente setMyStat).
+      CLASS_LEVEL_UP_STAT_DATA @0x100454 (12 B) volcadas en gamedata.h.
+      Consumidor de CLASS_BASE_STAT_DATA localizado: el TAIL de resetMyStat
+      (literal 0xfffffbe8 @0x5dbdc, slot 0x79a9c -> 0x100460; zona >
+      0x5d91e = fase B). Falta el de CLASS_LEVEL_UP_STAT_DATA.
 - [ ] **Writer de ocupantes solidos `idx|0x80`** del board (abierto en
       hallazgos §20.10.3): quien escribe esos bytes y con que semantica.
 - [ ] Bloques 16-19 de entry0: son ANIMACIONES DE SKILL (Sesión 5, §6 de

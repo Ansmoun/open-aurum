@@ -33,6 +33,10 @@ direcciones), después el C limpio. Orden propuesto:
 - [ ] **paperdoll** — `drawUnit` @0x6c83c, `drawNormalSizeUnit` @0x54d50,
       `drawScalingUnit`, `drawUnitImg` @0x70730 (modos 0-10),
       `getSetNameDefineIdx` @0x6c258, carga de `setNameDefine`/`animDataDefine`.
+      **Modelo base VERIFICADO con render (ver README_HECHO.md Sesión 2):**
+      formatos con byte COUNT, esqueleto body 19 B, zorder 24 configs,
+      realCount, muerte (bloque 12). Queda: walk/attack renderizados,
+      variantes 0-4 por héroe, bloques 16-19, flip.
 - [ ] **map** — parseo `mapData_N.dat` (column-major), tiles `resultimage`,
       Z-order por Y (cerrado empíricamente en `docs/hallazgos.md` §12).
 - [ ] **dialogs** — formatos confirmados (`docs/Aurum.md` §7): port directo +
@@ -57,8 +61,10 @@ direcciones), después el C limpio. Orden propuesto:
 
 ## Fase 4 — Golden tests (la "prueba satisfactoria" automatizada)
 
-- [ ] Renders de referencia del port: Allen/Simurg/Enoshu, idle/walk/attack,
-      4 direcciones, todos los frames → `tests/golden/`.
+- [ ] Renders de referencia del port: Allen/Simurg/Enoshu, idle/walk/attack/muerte,
+      4 direcciones, todos los frames → `tests/golden/`
+      (referencia actual: `tools/verify_paperdoll.py idle|death` →
+      `docs/evidencia/*.png/.txt`).
 - [ ] Comparación pixel-diff automatizada contra:
       - `tools/verify_paperdoll.py` (referencia Python),
       - capturas del juego real vía Frida (`hook.js`, `tools/run_frida.py`)
@@ -68,19 +74,32 @@ direcciones), después el C limpio. Orden propuesto:
 
 ## Fase 5 — Pendientes técnicos concretos (atacar con el mismo loop)
 
-- [ ] Uso real del **ancla (sx,sy)** del header de atlas en el draw
-      (`GRP_DrawSubImage/EX` @0x79618 / JNI).
-- [ ] `defineRealCount`: origen exacto (¿= n_frames del DefineData entry?) y
-      dónde se carga.
-- [ ] `animDataDefine` completo: formato del archivo (el parseo RLE de 66 B no
-      consume exacto: 230 bloques vs 15152 B), mapeo (state,dir)→bloque,
-      estados especiales 11/12/14/45.
+- [x] **Ancla (sx,sy) del header de atlas** — RESUELTO Sesión 2: el par es el
+      **tamaño (w,h)** del sprite; contenido anclado a la esquina sup-izq de la
+      celda (`createNewUnitImage` @0x534e4).
+- [x] **`defineRealCount`** — RESUELTO Sesión 2: son tablas en .rodata del ELF
+      (direcciones por slot en README_HECHO.md Sesión 2); visibilidad:
+      frame ≥ realCount[slot][imgID] → slot oculto; body ≥ → unidad sin dibujar.
+- [x] **`animDataDefine`: formato** — RESUELTO Sesión 2:
+      `[flag=0][count=149] + 149 × [n][n × [len][len B]]`; entry0 = 20 bloques.
+- [ ] Renderizar walk y attack (bloques 4-11) y las 4 direcciones; confirmar
+      que los records con zconfig=70 (recs 25-27, 44-46, 64-66, frames
+      "invisibles" reales) no hacen parpadear el walk (¿o solo aplican a
+      otros dirs/estados?).
+- [ ] **Variantes 0-4 de cada héroe** (bodyImage_0..14 = 3 héroes × 5):
+      ¿qué variante se usa por paleta/daño/tipo de muerte?
+      (`createChangePaletteImage`, `charImageDefine` 10 paletas u16).
+- [ ] Bloques 16-19 de entry0 (12 frames c/u): ¿qué estado es?
+- [ ] Estados de `getSetNameDefineIdx` truncados (3, 5+; especiales 11/12/14/45).
 - [ ] Zona no verificada del block de unidad: `0x7a8..0x8af` (264 B).
 - [ ] `unit[0xc9]` (modos 0-10 de `drawUnitImg`) y `unit[0xcc]` (color/alpha).
 - [ ] Flip del paperdoll: ¿global vía `unit[0xc9]` o por slot?
+- [ ] Flip del lefthand (dibujar espejado respecto a righthand).
 - [ ] `createChangePaletteImage` (tinte b1, paletas por ID).
+- [ ] `drawScalingUnit` (unidades escaladas: bosses?).
 - [ ] Cámara/viewport y ROI de render del motor.
-- [ ] Corregir `docs/Aurum.md` §3.1 (5 columnas) y §6 (block por slot 0x764).
+- [ ] Corregir `docs/Aurum.md` §3.1 (5 columnas + par = tamaño (w,h)) y §6
+      (block por slot 0x764; block de unidad 0x8b0).
 
 ## Definition of Done por módulo
 

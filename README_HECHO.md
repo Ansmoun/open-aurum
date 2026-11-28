@@ -5,6 +5,123 @@ Log de avances del port de AurumBladeEX. Cada entrada lleva evidencia verificabl
 
 ---
 
+## 2026-11-28 — Sesión 2: causa raíz del paperdoll (desfase de 1 byte) + evidencia corregida
+
+### Causa raíz de TODAS las anomalías anteriores
+
+Los parsers viejos de `setNameDefine` y `animDataDefine` **no consumían el byte
+COUNT** que el motor sí salta tras leer la cabecera (`iVar5 = iVar5 + 1` en el
+decompilado de la carga). Con el parse corregido, todo cuadra y desaparecen los
+artefactos que motivaban desconfianza: `b3 == k` en los records, "records ≥82
+sobrescritos", "entry0 tiene 149 records", y tomar el bloque incorrecto de cada
+imagen (p. ej. la pechera en idle usaba el sprite 0 cuando es el **sprite 1**).
+
+### Formatos reales (EOF exacto verificado)
+
+- `setNameDefine.dat`: `[flag=1][mult=11:u16 LE][count=149:u8] + 149 × [n:u8][n × 11 B]`.
+  **entry0 (Allen) = 74 records** (74×11+2 = 816 < 0x388: nada sobrescrito).
+- `animDataDefine.dat`: `[flag=0][count=149:u8] + 149 × [n:u8][n × [len:u8][len B]]`.
+  **entry0 = 20 bloques** (0x388 + 20×0x42 = 0x8a8 ≈ malloc 0x8b0 exacto).
+- rec0 de Allen = `[0,0,0,10,0,1,4,1,1,2,16]` → helmet=0 head=0 body=0 sword=10
+  shield=0 armor=1 rh=4 lh=1 boots=1 etc=2 zorder=16.
+- rec72/73 (muerte) = `[12,12,72|73,0,0,21,50,50,70,70,0]`.
+
+### Bloques de entry0 (Allen) — qué sección de qué PNG se usa en qué estado
+
+| Bloques | Estado | Frames | Contenido |
+|---|---|---|---|
+| 0-3 | idle dirs 0-3 | 8 | `[0,0,1,1,2,2,3,3]`, `[12..15]`, `[8..11]`, `[4..7]` |
+| 4-7 | walk dirs 0-3 | 8 | `[16,16,17,17,18,18,17,17]`… |
+| 8-11 | attack dirs 0-3 | 33 | golpe con espada |
+| 12 | **muerte** dir 0 | 30 | `72×3, 73×27` |
+| 13-15 | muerte dirs 1-3 | 0 | vacíos (solo hay muerte dir 0) |
+| 16-19 | estado extra | 12 | sin identificar [PEND] |
+
+### Correcciones al modelo (confirmadas con render)
+
+1. **El par del header del atlas es TAMAÑO (w,h), no ancla.** Contenido anclado
+   a la esquina sup-izq de la celda. (Corrige la Sesión 1.)
+2. **Pechera idle = sprite 1**, celda (19,0) de `armorImage_13.png` — el
+   "segundo bloque" (el desfase hacía tomar el sprite 0).
+3. **Espada pegada al cuerpo**: pos = `body_rec[4,5] + sword_rec[0,1]`;
+   idle f0 = (−28,−26) con sprite 21×22, solapa la mano derecha (rh 9×14 en
+   (−11,−18)). El render viejo la descolgaba por no usar el esqueleto del body.
+4. **El body no se ve con el personaje vivo**: se dibuja (piezas 9×11 en
+   (−4,−17)) pero la pechera 19×14 en (−8,−17) lo cubre; el 1 px que sobresale
+   por arriba lo tapa la cabeza. Explicación exacta del efecto que veía el usuario.
+5. **Muerte = estado 4 → bloque 12.** rec72 = cuerpo completo de pie (sprite 7,
+   27×32) ×3 frames; rec73 = **cadáver tendido** (sprite 8, 36×22, cabeza a la
+   izquierda) ×27 frames. Todo el equipamiento queda OCULTO porque su frame ≥
+   realCount (helmet 12≥12, head 12≥12, armor 21≥21, rh/lh 50≥50, boots/etc
+   70≥70); solo **sword f0 (<48) y shield f0 (<6)** siguen visibles y caen al
+   suelo junto al cadáver.
+6. **`bodyImage_0..14` = 3 héroes × 5 variantes** (hipótesis del usuario
+   confirmada): realCount de body = `[74,54,46,82,82 | 75,66,46,82,82 |
+   58,54,46,82,82]`. Cada sheet incluye las piezas de vida + los sprites de
+   muerte (7/8 en body_0). Qué variante (0-4) se usa por paleta/daño: [PEND].
+7. `etclayerImage_13.png` **no existe en el APK** → la carga falla → el slot
+   se omite (comportamiento real del motor, replicado).
+8. `lefthand` con id < 14 usa `righthandData/righthandImage`
+   (`loadMyLefthand` @0x691d8); `lefthandImage` empieza en 14.
+9. **Zorder: 24 configs × 4 stages** @ELF 0x7cfac (96 B); grupos: stage 0 =
+   head+helmet, 1 = body+boots+etclayer+armor, 2 = righthand+sword,
+   3 = lefthand+shield. Valor con signo > 3 → el stage no dibuja nada.
+   Config 16 (idle Allen) → stages `[2,1,3,0]`. Los records con config 70
+   (recs 25-27, 44-46, 64-66) leen fuera de la tabla → 4 stages vacíos →
+   **frames invisibles reales** del binario [PEND: confirmar que walk no parpadea].
+
+### realCount (visibilidad) — tablas leídas del ELF
+
+| Slot | Tabla @ELF | Allen (id) | realCount |
+|---|---|---|---|
+| helmet | 0x7cc67 | 2 | 12 |
+| head | 0x7cbc2 | 0 | 12 |
+| body | 0x7c89e | 0 | 74 |
+| sword | 0x7c7e7 | 0 | 48 |
+| shield | 0x7c75a | 34 | 6 |
+| armor | 0x7c67d | 13 | 21 |
+| righthand/lefthand | 0x7c5e6 / 0x7c572 | 13 | 50 |
+| boots | 0x7c504 | 13 | 70 |
+| etclayer | 0x7c49c | 13 | (imagen no existe) |
+
+Body especial: si el frame del body ≥ realCount → **unidad entera sin dibujar**
+(return temprano, epílogo 0x554ae).
+
+### Evidencia regenerada (la anterior estaba basada en el parse desfasado)
+
+- `docs/evidencia/idle_allen_dir0.png` + `.txt` — 8 frames idle dir 0:
+  caballero coherente (casco con cuernos arriba, cabeza, pechera cubriendo el
+  torso, espada en la mano derecha pegada al cuerpo, escudo a la izquierda).
+  Verificado con análisis de imagen 4x.
+- `docs/evidencia/death_allen_dir0.png` + `.txt` — 4 frames de la animación de
+  muerte: frames 0-2 cuerpo de pie completo con espada y escudo (pose de
+  impacto), frame 3 **cadáver tendido horizontal** (cabeza azul a la izquierda)
+  con espada caída a su izquierda y escudo en el suelo. Verificado con
+  análisis de imagen 4x/6x.
+- Eliminada `docs/evidencia/allen_idle_dir0_f0-7.png` (incorrecta).
+- `tools/verify_paperdoll.py` reescrito: parsers corregidos, esqueleto de 19 B,
+  realCount desde el ELF, zorder por configs, render idle/muerte y salida
+  textual por frame (`idle`/`death`). Uso: `python3 tools/verify_paperdoll.py idle [outdir] [n]`.
+
+### Estado honesto del modelo paperdoll (tras Sesión 2)
+
+| Elemento | Estado |
+|---|---|
+| Atlas: grid 5 col; par = tamaño (w,h) | CONFIRMADO (binario + 8/8 atlas + render) |
+| DefineData: formato, offsets i8, sprite_src | CONFIRMADO (binario + EOF 10/10) |
+| SetName 11 B: qué PNG es qué y qué frame usa cada slot | CONFIRMADO (binario + render idle/muerte) |
+| Esqueleto body 19 B (anclas por slot) | CONFIRMADO (espada pegada, head/helmet cuadrados) |
+| Zorder 24 configs × 4 stages | CONFIRMADO (@0x7cfac + render) |
+| Visibilidad por realCount (incl. ocultado en muerte) | CONFIRMADO (bloque 12: solo sword+shield) |
+| Cadena animDataDefine → record → poses | CONFIRMADO (idle + muerte dir 0; walk/attack render [PEND]) |
+| Variantes 0-4 de cada héroe (paleta/daño) | [PEND] |
+| Bloques 16-19 y states truncados de getSetNameDefineIdx | [PEND] |
+| Flip de lefthand | [PEND] |
+| `drawScalingUnit` y modos `unit[0xc9]` 0-10 | [PEND] |
+| Corregir `docs/Aurum.md` §3.1 y §6 | [PEND] |
+
+---
+
 ## 2026-11-28 — Sesión 1: toolchain + verificación del paperdoll
 
 ### Toolchain de decompilación instalado y validado
@@ -31,11 +148,12 @@ Cadena decompilada y contrastada con assets reales:
 1. **`createNewUnitImage` @0x534e4 (Ghidra)** —
    **CORRECCIÓN al doc:** el grid del atlas es de **5 columnas** (`i%5`, `i/5`
    en el decompilado), no 7 como decía `Aurum.md` §3.1.
-   **CORRECCIÓN 2:** el recorte es la **celda completa** `(col*fw, row*fh, fw, fh)`;
-   validado 8/8 atlas: el PNG mide exactamente `5*fw` de ancho (body_0: 180=5×36,
+   **CORRECCIÓN 2 (Sesión 2):** el recorte es la subtextura
+   `(i%5*fw, i/5*fh, w_i, h_i)`; el par del header es el **tamaño (w,h) del
+   sprite**, con el contenido anclado a la esquina sup-izq de la celda
+   (`GL_CreateSubTextureByImage(img, dst, i%5*fw, i/5*fh, w, h)`).
+   Validado 8/8 atlas: el PNG mide exactamente `5*fw` de ancho (body_0: 180=5×36,
    head_0: 95=5×19, boots_13: 105=5×21, sword_0: 140=5×28…).
-   El par `(sx,sy)` del header queda identificado como **ancla** (no tamaño, no
-   esquina); su uso en el draw sigue [PEND].
 2. **`drawUnit` @0x6c83c** — record SetName de 11 bytes; slots en
    `[helmet, head, body, sword, shield, armor, righthand, lefthand, boots,
    etclayer]` y **zorder en el byte 10**. Confirmado por render (ver abajo).
@@ -56,16 +174,12 @@ Cadena decompilada y contrastada con assets reales:
 6. **Block por slot** — `malloc(0x764)` (body): `[0]`=n_frames, `+4`=array de
    texturas (4 B por sprite_src), `+0x14c`=frames.
 
-### Prueba visual (la que faltaba)
+### Prueba visual
 
-`tools/verify_paperdoll.py` replica la cadena completa (animDataDefine →
-record → DefineData → atlas → zorder) y renderiza a Allen (charIdx=0) idle
-dir 0, frames 0-7:
-
-- Resultado: **caballero coherente con casco, espada y escudo en los 8 frames**
-  (revisado visualmente).
-- Imagen: `docs/evidencia/allen_idle_dir0_f0-7.png`
-- Records usados: `[20, 8, 0, 0, 1, 1, 2, 2]` (animDataDefine entry0, block0).
+SUPERADA por la Sesión 2 (la evidencia de esta sesión usaba un parse desfasado
+en 1 byte; los records `[20, 8, 0, 0, 1, 1, 2, 2]` citados aquí eran un
+artefacto). Ver `docs/evidencia/idle_allen_dir0.png` y
+death_allen_dir0.png + sus `.txt`.
 
 ### PNGs usados por el personaje principal (Allen, charIdx=0)
 
@@ -82,25 +196,27 @@ dir 0, frames 0-7:
 | shield | `shieldImage_34.png` | `shieldData_34.dat` | 6 (21×23) |
 | righthand | `righthandImage_13.png` | `righthandData_13.dat` | 34 (16×17) |
 
-`lefthand` **reutiliza el atlas de righthand** (`checkAndCreateLefthand`
-template A, b0≤13). `etclayer=13` no existe en el APK → el motor lo omite.
+`lefthand` **reutiliza el atlas de righthand** cuando id < 14
+(`loadMyLefthand` @0x691d8; `lefthandImage` empieza en 14). `etclayer=13` no
+tiene PNG en el APK → el motor lo omite.
 Los IDs salen de las tablas `charImageDefine`/`setPartyDefine` del binario
 indexadas por `charIdx` (unit[2..3]).
 
 ### Añadido al repo
 
-- `tools/verify_paperdoll.py` — renderer de prueba del paperdoll (uso:
-  `python3 tools/verify_paperdoll.py out.png [n_frames]`).
-- `docs/evidencia/allen_idle_dir0_f0-7.png` — evidencia visual.
+- `tools/verify_paperdoll.py` — renderer de prueba del paperdoll (reescrito en
+  la Sesión 2; uso: `python3 tools/verify_paperdoll.py idle|death [outdir] [n]`).
+- `docs/evidencia/idle_allen_dir0.png` + `.txt`,
+  `docs/evidencia/death_allen_dir0.png` + `.txt` — evidencia visual y textual.
 
 ### Correcciones pendientes de aplicar a `docs/Aurum.md`
 
-- §3.1: grid 7 → **5 columnas**; aclarar que el recorte es celda completa
-  `(col*fw, row*fh, fw, fh)` y el par es ancla.
+- §3.1: grid 7 → **5 columnas**; aclarar que el recorte es la subtextura
+  `(i%5*fw, i/5*fh, w_i, h_i)` y el par es **tamaño (w,h)**.
 - §6: block por slot = `malloc(0x764)`; `[0]`=n_frames, `+4`=texturas,
   `+0x14c`=frames (el doc mezclaba esto con el layout del bloque de unidad 0x8b0).
 
-### Estado honesto del modelo paperdoll
+### Estado honesto del modelo paperdoll (según Sesión 1 — SUPERADO por Sesión 2)
 
 | Elemento | Estado |
 |---|---|

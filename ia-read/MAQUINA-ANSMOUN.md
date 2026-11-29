@@ -12,7 +12,20 @@ los parches rlsw (eso es solo del sandbox, ver ENV.md).
   `/home/ansmoun/Descargas/raylib/src/libraylib.a` tras compilar raylib)
 - Assets del juego: `<repo>/extracted/assets/res` (van commiteados)
 
-## Bajar la ultima version, compilar y ejecutar
+## Bajar la ultima version, compilar y ejecutar (UN COMANDO)
+
+```bash
+cd /home/ansmoun/proyectos/open-aurum && ./build.sh
+```
+
+`build.sh` (raiz del repo) hace los 3 pasos: `git pull --rebase origin main`
+(si diverge, avisa y sale; con `FORCE_RESET=1 ./build.sh` resetea a
+origin/main), compila con `RAYLIB_HOME` (default
+`/home/ansmoun/Descargas/raylib`, overridable con la variable de entorno) y
+ejecuta. `BUILD_ONLY=1 ./build.sh` solo actualiza y compila. Los argumentos
+extra se pasan al juego: `./build.sh --shot out.png 120`.
+
+## Bajar la ultima version, compilar y ejecutar (manual)
 
 ```bash
 cd /home/ansmoun/proyectos/open-aurum

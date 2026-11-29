@@ -49,14 +49,23 @@ static void draw_main_menu_bg(Canvas *vp)
     grp_set_scale(0);
 }
 
-/* drawMainMenu @0x39338 (exacto; sin cancel ni touch: ver adaptaciones). */
+/* drawMainMenu @0x39338 (exacto; sin cancel ni touch: ver adaptaciones).
+ * Desviaciones autorizadas por el usuario (port PC/Android):
+ *  - texto de la opcion bajo el cursor en 0xe7ad60 (amarillo de UI del
+ *    propio motor, pool @ELF 0x22b1c, el mismo de boot TIP_TEXT_0); el
+ *    original pinta las 4 filas con el color unico DAT_00039440 0xded7de
+ *    y no marca el cursor.
+ *  - texto centrado verticalmente en el boton (y+0xd); el original usa
+ *    y+0x10 con GL_SetFontType(3): con la fuente sustituta de 6px eso
+ *    dejaba el glifo 3px por debajo del centro del boton de 0x20.
+ *  - sin el icono de Facebook (GRP_DrawImage open_6 @0x28,screenH-0x28 =
+ *    gotoFaceBook() via JNI; sin funcion en el port, peticion explicita). */
 static void draw_main_menu(MainMenu *m, Canvas *vp, UiTextList *text)
 {
     static const char *keys[4] = {
         "KEY_STR_0", "KEY_STR_1", "KEY_STR_2", "KEY_STR_3"
     };
-    int i, y, fb_w, fb_h;
-    const uint8_t *fb;
+    int i, y;
 
     y = vp->h / 2 - 0x5b;
     for (i = 0; i < 4; i++) {
@@ -65,13 +74,10 @@ static void draw_main_menu(MainMenu *m, Canvas *vp, UiTextList *text)
         grp_set_color(0xded7de);                    /* DAT_00039440 */
         const char *s = strtable_get_key(keys[i]);
         if (s)
-            uitext_push(text, s, vp->w - 0x7e, y + 0x10, 4, 0xded7de);
+            uitext_push(text, s, vp->w - 0x7e, y + 0xd, 4,
+                        (i == m->cursor) ? 0xe7ad60 : 0xded7de);
         y += 0x32;
     }
-    /* GL_SetFontType(1): sin efecto en la sustitucion de fuente del port. */
-    fb = openimgs_get(6, &fb_w, &fb_h);   /* GRP_DrawImage open_6 (Facebook) */
-    if (fb)
-        grp_draw_image_ex(vp, fb, fb_w, fb_h, 0x28, vp->h - 0x28, 4);
 }
 
 MainMenu *mainmenu_init(const char *assets_root)

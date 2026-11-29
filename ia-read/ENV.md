@@ -207,3 +207,15 @@ Ejecucion:
 - `docs/contract_*.md` — contratos por subsistema (map, npc, combat, ...).
 - `extracted/pdc/INDEX.txt` — indice de las 1492 funciones.
 - Git: trabajo directo en `main`; 1 fix = 1 commit; push a origin/main.
+
+## 9. Notificacion al usuario (beep en su maquina)
+
+- Canal: **push a `origin/main` = senal**. Cada unidad de trabajo verificada
+  se pushea; el daemon del usuario (`ia-read/notify/`) hace polling de
+  `git ls-remote` y pita 3 veces en 1.5s (`beep3.wav`) cuando main cambia.
+- Instalacion/instrucciones: `ia-read/notify/README.md`. Latencia = intervalo
+  de sondeo (30s default). Probado en sandbox: 2 pushes -> 2 beeps, sin falso
+  pitido inicial.
+- Las notificaciones web/email de GitHub NO le llegaron al usuario (issue #4);
+  este daemon es EL canal de notificacion. Por tanto: SIEMPRE push al
+  terminar trabajo; el beep es lo que el usuario espera oir.

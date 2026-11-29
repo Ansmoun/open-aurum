@@ -9,6 +9,7 @@
 #   FORCE_RESET=1                   -> si el pull falla, reset --hard a origin/main
 
 set -e
+export GIT_PAGER=cat
 
 RAIZ="$(cd "$(dirname "$0")" && pwd)"
 RAYLIB_HOME="${RAYLIB_HOME:-/home/ansmoun/Descargas/raylib}"
@@ -31,7 +32,7 @@ else
     fi
 fi
 
-git -C "$RAIZ" log --oneline -3
+git --no-pager -C "$RAIZ" log --oneline -3 | cut -c1-140
 
 # ---- 2) compilar (solo si hubo cambios nuevos o fuentes sucias) ----
 HEAD_DESPUES="$(git -C "$RAIZ" rev-parse HEAD)"

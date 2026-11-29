@@ -186,25 +186,32 @@ void grp_ui_width_box(Canvas *vp, const uint8_t *img, int iw, int ih,
     grp_ui_width_box_case(vp, img, iw, ih, x, y, w, 0xf);
 }
 
-/* drawGameUIWidthBox @0x71964: casos 0xf y 0x14. Case 0xf: strip 0x3c,
- * slice 0x20, edge 0x1b, tile 7, src (0,0), alpha 0xff (botones del menu).
- * Case 0x14: strip 0x14, slice 0x14, edge 10, tile 3, src (0x1e,0x20),
- * alpha 0xff (toggles de drawOptionData @0x3944c). Skins en base_0
- * (100x56: strip grande en y0..0x20, cajas pequenas en y0x20..0x38). */
+/* drawGameUIWidthBox @0x71964: casos 0xf, 0x10 y 0x14. Case 0xf: strip
+ * 0x3c, slice 0x20, edge 0x1b, tile 7, src (0,0), alpha 0xff (botones del
+ * menu). Case 0x10: strip 0x1e, slice 0x16, edge 0xe, tile 6, src (0,0)
+ * (caja de titulo de drawMainMenuOption @0x3d8bc). Case 0x14: strip 0x14,
+ * slice 0x14, edge 10, tile 3, src (0x1e,0x20), alpha 0xff (toggles de
+ * drawOptionData @0x3944c). Skins en base_0 (100x56: strip grande en
+ * y0..0x20, cajas pequenas en y0x20..0x38). */
 void grp_ui_width_box_case(Canvas *vp, const uint8_t *img, int iw, int ih,
                            int x, int y, int w, int wb_case)
 {
-    int edge, slice_h, tile, srcx, srcy, n, i, rem;
+    int edge, slice_h, tile, srcx, srcy, cap_off, n, i, rem;
     if (wb_case == 0x14) {
-        edge = 10; slice_h = 0x14; tile = 3; srcx = 0x1e; srcy = 0x20;
+        edge = 10; slice_h = 0x14; tile = 3;
+        srcx = 0x1e; srcy = 0x20; cap_off = 0x14;
+    } else if (wb_case == 0x10) {
+        edge = 0xe; slice_h = 0x16; tile = 6;
+        srcx = 0; srcy = 0; cap_off = 0x1e;
     } else {
-        edge = 0x1b; slice_h = 0x20; tile = 7; srcx = 0; srcy = 0;
+        edge = 0x1b; slice_h = 0x20; tile = 7;
+        srcx = 0; srcy = 0; cap_off = 0x3c;
     }
     grp_set_alpha(0xff);                                  /* puVar1[9] */
     grp_draw_subimage(vp, img, iw, ih, x, y, edge, slice_h, srcx, srcy, 0);
     grp_set_alpha(0xff);
     grp_draw_subimage(vp, img, iw, ih, x + w - edge, y, edge, slice_h,
-                      srcx + (wb_case == 0x14 ? 0x14 : 0x3c) - edge, srcy, 0);
+                      srcx + cap_off - edge, srcy, 0);
     n = (w - edge * 2) / tile;
     for (i = 0; i < n; i++) {
         grp_set_alpha(0xff);

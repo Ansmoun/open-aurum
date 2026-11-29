@@ -22,10 +22,12 @@
 #define OPT_YC (vp->h / 2)
 
 /* drawMainMenuOption @0x3d8bc la llama con (screenW/2 - 0x8c, screenH/2 - 0x54)
- * -> caja y = 160-0x54 = 0x4c. */
-#define OPT_BOX_W 0x118
-#define OPT_BOX_H 0xc4           /* no-pad (isPad()==0 en PC) */
-#define OPT_BOX_X (OPT_XC - OPT_BOX_W / 2)   /* 480/2 - 0x8c = 100 */
+ * -> caja y = 160-0x54 = 0x4c. Tamanos ajustados por peticion del usuario
+ * (el original 0x118x0xc4 se quedaba corto en PC y el titulo pegado a la
+ * esquina). */
+#define OPT_BOX_W 0x138
+#define OPT_BOX_H 0xd0
+#define OPT_BOX_X (OPT_XC - OPT_BOX_W / 2)
 #define OPT_BOX_Y 0x4c
 #define OPT_ROW0_DY 0x1b
 #define OPT_ROW_STEP 0x24
@@ -328,14 +330,17 @@ void optionsmenu_paint(OptionsMenu *m, Canvas *vp, UiTextList *text,
     grp_set_color(0);
     grp_fill_box(vp, 0, 0, OPT_SCREEN_W, OPT_SCREEN_H, 0, 0);
 
-    /* caja de titulo: drawGameUIWidthBox(0, 0x14, 0x96, 0) + string
-     * (0x4b, 0x1e, align 4). 'SETTINGS' (str 14) como la pantalla propia. */
-    grp_ui_width_box(vp, m->base0, m->base0_w, m->base0_h, 0, 0x14, 0x96);
+    /* caja de titulo: drawGameUIWidthBox(0, 0x14, 0x96, 0) usa el caso de
+     * skin 0x10 (22px: el texto centrado en y 0x1e cuadra con su centro
+     * 0x14+11; el 0xf de 32px no). Ajuste del usuario: mas pequeno y
+     * despegado de la esquina -> (0x14, 0x10) w 0x78, texto centrado en el. */
+    grp_ui_width_box_case(vp, m->base0, m->base0_w, m->base0_h, 0x14, 0x10,
+                          0x78, 0x10);
     const char *title = (m->page == OPT_PAGE_GAME)
                             ? (strtable_get(14) ? strtable_get(14) : "SETTINGS")
                             : (m->page == OPT_PAGE_PORT ? "PORT OPTIONS"
                                                         : "KEY BINDINGS");
-    uitext_push(text, title, 0x4b, 0x1e, 4, OPT_COL_TITLE);
+    uitext_push(text, title, 0x14 + 0x3c, 0x10 + 0xb, 4, OPT_COL_TITLE);
 
     /* caja de datos: drawGameUIBox @0x71670 case 0 (skin 9-slice 30x30 de
      * base_1.png, fill 0x040f1f alpha 0xcc) -> grp_ui_box 1:1. */

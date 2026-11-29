@@ -14,14 +14,51 @@ export GIT_PAGER=cat
 RAIZ="$(cd "$(dirname "$0")" && pwd)"
 RAYLIB_HOME="${RAYLIB_HOME:-/home/ansmoun/Descargas/raylib}"
 
-# ---- 1) actualizar codigo (paso a paso, para ver donde se detiene) ----
+# ---- 1) actualizar codigo (paso a paso, con timeouts y ticker) ----
 echo "== actualizando codigo =="
 export GIT_TERMINAL_PROMPT=0
 HEAD_ANTES="$(git -C "$RAIZ" rev-parse HEAD)"
 echo "-- estado local:"
 git --no-pager -C "$RAIZ" status -sb | head -3
-echo "-- descargando (git fetch origin main)..."
-if git -C "$RAIZ" fetch --progress origin main; then
+
+SIN_RED=0
+if command -v timeout >/dev/null 2>&1; then
+    echo "-- conectando a github (probe, timeout 30s)..."
+    if ! timeout 30 git -C "$RAIZ" ls-remote -h origin refs/heads/main >/dev/null 2>&1; then
+        echo "!! github no respondio en 30s (internet lento o caido)."
+        echo "   sigo con el codigo local, sin actualizar."
+        SIN_RED=1
+    fi
+fi
+
+if [ "$SIN_RED" = "0" ]; then
+    LOGF="${TMPDIR:-/tmp}/open-aurum-fetch.log"
+    echo "-- descargando (timeout 600s; el detalle de git aparece al terminar)..."
+    rm -f "$LOGF"
+    if command -v timeout >/dev/null 2>&1; then
+        timeout 600 git -C "$RAIZ" fetch --progress origin main >"$LOGF" 2>&1 &
+    else
+        git -C "$RAIZ" fetch --progress origin main >"$LOGF" 2>&1 &
+    fi
+    GPID=$!
+    i=0
+    while kill -0 "$GPID" 2>/dev/null; do
+        i=$((i+1))
+        sleep 1
+        printf "\r   descargando... %03ds (max 600s)" "$i"
+        if [ "$i" -ge 600 ]; then kill -9 "$GPID" 2>/dev/null; fi
+    done
+    wait "$GPID"
+    RC=$?
+    printf "\n"
+    sed 's/^/   /' "$LOGF"
+    if [ "$RC" != "0" ]; then
+        echo "!! git fetch fallo (codigo $RC: timeout o red). Sigo con el codigo local."
+        SIN_RED=1
+    fi
+fi
+
+if [ "$SIN_RED" = "0" ]; then
     REMOTO="$(git -C "$RAIZ" rev-parse FETCH_HEAD)"
     if [ "$HEAD_ANTES" = "$REMOTO" ]; then
         echo "-- ya estas en la ultima version"
@@ -42,9 +79,6 @@ if git -C "$RAIZ" fetch --progress origin main; then
             fi
         fi
     fi
-else
-    echo "!! git fetch fallo (red o credenciales). Revisa conexion y corre de nuevo."
-    exit 1
 fi
 
 git --no-pager -C "$RAIZ" log --oneline -3 | cut -c1-140
@@ -53,13 +87,18 @@ git --no-pager -C "$RAIZ" log --oneline -3 | cut -c1-140
 HEAD_DESPUES="$(git -C "$RAIZ" rev-parse HEAD)"
 BINARIO="$RAIZ/port/build/rayapp"
 SUCIO="$(git -C "$RAIZ" status --porcelain -- port | head -1)"
-if [ "$HEAD_ANTES" = "$HEAD_DESPUES" ] && [ -z "$SUCIO" ] && [ -x "$BINARIO" ]; then
+STAMP="$RAIZ/port/build/.built_at"
+# compilar si el binario no corresponde al HEAD actual (no solo si el pull
+# trajo algo): un binario viejo de un commit anterior DEBE recompilarse.
+if [ "$HEAD_ANTES" = "$HEAD_DESPUES" ] && [ -z "$SUCIO" ] && [ -x "$BINARIO" ] \
+   && [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$HEAD_DESPUES" ]; then
     echo "== sin cambios nuevos: salto la compilacion =="
 else
     echo "== compilando =="
     cd "$RAIZ/port"
     if make rayapp RAYLIB_HOME="$RAYLIB_HOME"; then
-        :
+        mkdir -p "$RAIZ/port/build"
+        git -C "$RAIZ" rev-parse HEAD > "$STAMP"
     else
         echo "!! fallo la compilacion (revisa el error de arriba)."
         exit 1

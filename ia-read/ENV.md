@@ -1,0 +1,186 @@
+# ENTORNO DEL SANDBOX — todo lo que una IA sucesora debe saber de antemano
+
+Ultima actualizacion: 2025-11-29 (sesion "raylib 6 + hoja de ruta").
+
+## 0. Reglas del proyecto (leer ANTES de tocar codigo)
+
+1. **NADA inventado.** Port 1:1 desde pseudocodigo de Ghidra (`extracted/pdc/`)
+   y maquina real. Todo port cita su direccion de origen
+   (convencion: addr citada = ELF + 0x10000; p.ej. `@0x6c258` Ghidra =
+   `0x5c258` ELF... en docs se usa la forma Ghidra). Si es imposible 1:1,
+   adaptar lo MINIMO y documentarlo junto al codigo y en docs/FALLOS.md.
+   - Ej. de sustitucion VALIDA y documentada: el texto del original se dibuja
+     con la fuente del SISTEMA (`GL_DrawString @0x7c414` ->
+     `GL_CreateTextTexture`); el port usa la fuente default de raylib.
+   - Ej. de VIOLACION (queja del usuario turno 1): componer un menu con
+     botones de raylib en vez de usar las imagenes/cajas del original.
+2. **El binario gana** sobre los docs si hay discrepancia.
+3. **Una cosa a la vez.** El usuario pide explicitamente: 1 fix = 1 commit;
+   anunciarlo y PROBARLO antes de pasar al siguiente.
+4. **Trabajo directo en `main`** (decision del usuario turno 2; no abrir
+   ramas nuevas sin pedirlo).
+5. Anotar cada fallo nuevo en `docs/FALLOS.md` ordenado por
+   ganancia/dificultad. El plan de ejecucion actual esta en
+   `docs/ROADMAP.md` (rebanas R1-R8 top-down) que referencia a
+   `README_TAREAS.md` (milestones M0-M9, contratos, fase tecnica).
+6. NO analizar capturas por-frame (quema contexto): 1 captura representativa
+   por fix + pixel-diff programatico contra golden cuando exista.
+
+## 1. Mapa del repo
+
+- `extracted/pdc/`     pseudocodigo de Ghidra (1492 funciones; INDEX.txt).
+- `extracted/assets/res/` assets reales del APK (raiz de assets para rayapp).
+- `original/`          APK original (classes.dex, lib/libGameNDKLIB.so, etc.).
+- `port/`              el port C99. `port/build/rayapp` = front-end raylib.
+- `tests/`             21 suites doradas (`python3 tests/*_test.py`; 0 = verde).
+- `docs/`              contratos por subsistema (`contract_*.md`), FALLOS.md,
+  ROADMAP.md, evidencia/ (capturas).
+- `ia-read/`           ESTE documento + scripts de setup del sandbox.
+
+## 2. Limitaciones fisicas del sandbox (no negociables, ya sufridas)
+
+- **SIN ROOT.** No se puede escribir en /usr, ni instalar paquetes de verdad,
+  ni cargar modulos de Xorg.
+- **SIN GLX.** El modulo glx de Xvfb vive en /usr/lib/xorg/modules (no
+  escribible) -> `InitWindow` con raylib+GLFW SEGFAULTEA en rlLoadTexture.
+  Solucion: raylib 6 + RGFW + rlsw (ver 4) o el modo `--png` (ver 6).
+- **wget y curl BLOQUEADOS.** `apt-get` SI funciona en modo download-only
+  (con dirs propios, ver ia-read/setup_x11root.sh).
+- **git clone funciona** (se clono raylib 6.2 completo).
+- `/tmp` es VOLATIL entre sesiones: todo lo importante vive en /workspace o
+  en el repo (ia-read/). El shim xkb se recompila en segundos.
+
+## 3. Estado actual de las herramientas (si ya existen, NO reinstalar)
+
+- `/workspace/x11root` — stack X11/GL/Xvfb/gdb extraido con `dpkg -x` de 85
+  .debs (lista exacta en `ia-read/setup_x11root.sh`). Reconstruible con ese
+  script en ~1-2 min.
+- `/workspace/raylib-src` — raylib 5.5 clasico (GLFW). Compila y enlaza, pero
+  NO sirve para ventana en este sandbox (sin GLX).
+- `/workspace/raylib-src-6` — raylib 6.2 con backend RGFW + rlsw software,
+  PATCHADO (ver 4). ESTA es la que se usa para `--shot`.
+- `/workspace/x11root/usr/bin/gdb` — gdb funcional (adjuntar a procesos para
+  backtraces en caliente).
+- `Xvfb :99` — arrancarlo con el shim (ver CHECKLIST.md). Los procesos
+  `[Xvfb] <defunct>` en pgrep son zombis inofensivos.
+- python3 + PIL: disponibles (tests doradas y pixel-diffs).
+
+## 4. Raylib 6 + rlsw (renderer software) — LA receta clave
+
+El usuario usa raylib 6; el port debe compilar y correr contra raylib 6.x.
+
+Por que el backend GLFW no sirve en el sandbox: su camino GLX necesita la
+extension GLX de Xvfb (ausente). RGFW tampoco la usa: crea la ventana X11 y
+voltea el framebuffer de rlsw (CPU) a la ventana con `RGFW_window_blitSurface`.
+
+Raylib 6.2 necesita 2 parches locales (los dos SOLO activos en modo software;
+en el PC del usuario con GPU el build normal de raylib no los necesita):
+
+1. `src/external/RGFW/RGFW.h` — `RGFW_waitForShowEvent_X11` espera
+   `VisibilityNotify` para siempre bajo Xvfb -> timeout a 10x100ms.
+2. `src/platforms/rcore_desktop_rgfw.c` — en modo software NO pasar
+   `RGFW_windowOpenGL` (su `createContextPtr_OpenGL` X11 no tiene rama
+   software y hace glXChooseFBConfig -> segfault sin GLX) y saltarse
+   `RGFW_window_makeCurrentWindow_OpenGL`.
+
+Ambos en un solo diff: `ia-read/patches/raylib-6.2-rlsw-xvfb.patch`.
+Aplicar+compilar automatico: `bash ia-read/setup_raylib6_rlsw.sh`.
+
+Sinopsis de build manual:
+
+    git clone --depth 1 --branch 6.2 https://github.com/raysan5/raylib.git /workspace/raylib-src-6
+    git -C /workspace/raylib-src-6 apply <repo>/ia-read/patches/raylib-6.2-rlsw-xvfb.patch
+    cd /workspace/raylib-src-6/src
+    make raylib PLATFORM=PLATFORM_DESKTOP_RGFW GRAPHICS=GRAPHICS_API_OPENGL_SOFTWARE \
+         -j4 EXTRA_INCLUDE_PATHS="-I/workspace/x11root/usr/include"
+
+Verificacion de que la lib es la correcta: un `InitWindow` minimo debe
+imprimir `Platform backend: DESKTOP (RGFW)` y `Renderer: RLSW OpenGL Software
+Renderer` (hay un mini de prueba en ENV de sesiones anteriores; el propio
+rayapp lo imprime al arrancar con --shot).
+
+### Gotchas de raylib que costaron horas
+
+- El backend GLFW no soporta GRAPHICS_API_OPENGL_SOFTWARE: compila, pero al
+  crear ventana cuelga en `RGFW_waitForShowEvent`... (ese bt es de RGFW) o
+  segfaultea en `RGFW_window_createContextPtr_OpenGL`. Si ves esos simbolos
+  en un bt, estas compilando rcore con la plataforma equivocada.
+- `make raylib` NO recompila si cambia un header externo (RGFW.h): borrar
+  `rcore.o` y `libraylib.a` a mano antes de rebuild.
+- Los fuentes de raylib 6.2 son CRLF: editar los parches en modo byte-exacto
+  (un sed/python en modo texto normaliza CRLF->LF y el diff explota a
+  archivo completo).
+- Para el enlace con RGFW no basta -lX11: hace falta
+  `-lX11 -lXrandr -lXext -lXrender -lGL -lGLX -lGLdispatch -lxcb -lXau -lXdmcp`
+  (todo de /workspace/x11root/usr/lib/x86_64-linux-gnu). Sin -lGLX/-lGLdispatch
+  fallan los simbolos glvnd (__glDispatch*); sin -lxcb falla libX11.
+
+## 5. Build y ejecucion del port
+
+    cd <repo>/port
+
+  # contra raylib 6 (recomendado; el usuario usa raylib 6):
+    make rayapp RAYLIB_HOME=/workspace/raylib-src-6 \
+         RAYLIB_LDFLAGS="-L/workspace/x11root/usr/lib/x86_64-linux-gnu \
+         -lX11 -lXrandr -lXext -lXrender -lGL -lGLX -lGLdispatch -lxcb -lXau -lXdmcp"
+
+  # contra raylib 5.5 (solo para --png / libreria clasica):
+    make rayapp RAYLIB_HOME=/workspace/raylib-src \
+         RAYLIB_LDFLAGS="-L/workspace/x11root/usr/lib/x86_64-linux-gnu -lX11 -lxcb -lXau -lXdmcp"
+
+  # nota: -Wl,--allow-multiple-definition es intencional (raylib y el port
+  # incrustan ambos stb_image).
+
+Ejecucion:
+
+    export LD_LIBRARY_PATH=/workspace/x11root/usr/lib/x86_64-linux-gnu
+    export DISPLAY=:99    # requiere Xvfb arriba (CHECKLIST.md)
+
+    # captura con ventana real (camino de render del PC del usuario):
+    port/build/rayapp ../extracted/assets/res --shot out.png 240 [--screen title|select]
+    # captura 100% headless del canvas CPU (sin raylib-render, sin X):
+    port/build/rayapp ../extracted/assets/res --png out.png 240 [--screen title|select|play]
+
+    # binarios CLI por subsistema (port/build/): paperdoll, map, dialog,
+    # event, move, npc, camera, boss, objdraw, unitstat, item, mystat,
+    # resetstat, unitpool, combat, hud, strtable, npcname, minimap,
+    # uitext. Ver port/Makefile y docs/contract_*.md.
+
+## 6. Metodo de verificacion (ligero; regla anti-quema-contexto)
+
+1. Suite dorada SIEMPRE: `for t in tests/*_test.py; do python3 $t; done`
+   (21/21 en el baseline actual). Verde antes de commit.
+2. Para cambios visuales: UNA captura representativa por fix con `--shot`
+   (o `--png` si es logica pura del canvas) + pixel-diff programatico contra
+   golden cuando exista. PROHIBIDO analizar captura por frame.
+3. Para bugs runtime: repro minimo por CLI del subsistema + gdb attach si
+   hace falta (`/workspace/x11root/usr/bin/gdb -p PID -batch -ex bt`).
+
+## 7. Lecciones aprendidas que NO deben repetirse
+
+- Xvfb sin shim xkb: Xvfb lanza `execl("/bin/sh","sh","-c","/usr/bin/xkbcomp
+  ...")` y muere porque /usr/bin/xkbcomp no existe. El shim
+  (`ia-read/src/xkbshim2.c`, LD_PRELOAD) reescribe la ruta a la copia local.
+  Compilarlo: `cc -shared -fPIC -O2 -o /tmp/xkbshim2.so ia-read/src/xkbshim2.c -ldl`.
+- `audio_init` devuelve NULL sin dispositivo de audio: NO es un fallo; el
+  rayapp degrada a silencio. No "arreglar" eso.
+- El parseo de args del rayapp empieza en i=2 (argv[1] = assets_root).
+- `--png`/`--shot` con `--screen title|select`: el contador de frames avanza
+  en el TOP del bucle (las ramas de menu hacen `continue`; sin el contador
+  arriba, bucle infinito).
+- El minimapa/HUD warstat/gauges ya estan porteados 1:1 (minimap.c, hud.c);
+  lo que falta es texto (nivel) en el canvas y quitar overlays inventados.
+- `res/font.dat` NO es una fuente de texto: son glifos de dibujo de cajas UI
+  (esquinas/lineas de `drawGameUIBox`, 5x304). No intentar usarlo como TTF.
+- `drawMiniMap` original: caja 200x200 + `drawDetailMiniMap2`; el HUD usa
+  clip 45x45. La "extension" del minimapa que el usuario llamo bofetada ya
+  no existe en el baseline fusionado.
+
+## 8. Donde seguir el trabajo
+
+- `docs/ROADMAP.md`  — rebanas R1-R8 top-down (orden actual del usuario).
+- `docs/FALLOS.md`   — fallos vivos por ganancia/dificultad (fuente de R1+).
+- `README_TAREAS.md` — milestones M0-M9, contratos, fase tecnica.
+- `docs/contract_*.md` — contratos por subsistema (map, npc, combat, ...).
+- `extracted/pdc/INDEX.txt` — indice de las 1492 funciones.
+- Git: trabajo directo en `main`; 1 fix = 1 commit; push a origin/main.

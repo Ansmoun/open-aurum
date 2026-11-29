@@ -55,10 +55,16 @@ usuario con raylib 6 + GPU no hacen falta. Enlace raylib-6/rgfw:
       paperdoll con la misma maquina que gameplay), navegacion izq/der,
       confirmacion charIdx=sel*6, ESC -> titulo (flujo original).
       Verificacion: captura `--shot --screen select` + dorados.
-- [ ] **R3 — Opciones del menu 1:1** (consume FALLOS #11, parte menu)
-      Fuente: `drawMainMenuOption @0x3d8bc` + su jumptable/estados.
-      Deliverable: las opciones que existan en el binario (volumen/idioma/etc.
-      segun el decomp), navegacion y SFX reales. Nada de opciones inventadas.
+- [ ] **R3 — Opciones** (consume FALLOS #11, parte menu) — *con libertad
+      del usuario (turno 3): aparte del menu de opciones del original
+      (`drawMainMenuOption @0x3d8bc` + su jumptable/estados, portado 1:1
+      con navegacion y SFX reales), ESTA rebanda puede incluir opciones
+      PROPIAS del port que el original no tenia: V-Sync (FLAG_VSYNC_HINT),
+      opciones graficas (ventana/fullscreen, escala/filtro, HighDPI), mapeo
+      de controles (rebinding de teclado/gamepad guardado en config propia).
+      Regla: las opciones del ORIGINAL se portean 1:1 y visualmente 1:1;
+      las opciones PROPIAS viven separadas y documentadas (nunca mezcladas
+      con las del original), y ninguna inventa contenido de juego.
       Verificacion: captura del estado options + dorados.
 - [ ] **R4 — Inicio de la historia** (consume FALLOS #6 parcial, #5 parcial)
       Fuente: jumptable `updateGamePlaying @0x65718`, flujo NEW GAME ->

@@ -1,0 +1,41 @@
+diff --git a/src/external/RGFW/RGFW.h b/src/external/RGFW/RGFW.h
+index e114334..c37416f 100644
+--- a/src/external/RGFW/RGFW.h
++++ b/src/external/RGFW/RGFW.h
+@@ -6263,8 +6263,10 @@ void RGFW_setXInstName(const char* name) { _RGFW->instName = name; }
+ RGFWDEF RGFW_bool RGFW_waitForShowEvent_X11(RGFW_window* win);
+ RGFW_bool RGFW_waitForShowEvent_X11(RGFW_window* win) {
+     XEvent dummy;
++    int tries = 0;
+     while (!XCheckTypedWindowEvent(_RGFW->display, win->src.window, VisibilityNotify, &dummy)) {
+ 		RGFW_waitForEvent(100);
++		if (++tries >= 10) break;
+     }
+ 
+ 	return RGFW_TRUE;
+diff --git a/src/platforms/rcore_desktop_rgfw.c b/src/platforms/rcore_desktop_rgfw.c
+index ceacf53..9478bb8 100644
+--- a/src/platforms/rcore_desktop_rgfw.c
++++ b/src/platforms/rcore_desktop_rgfw.c
+@@ -1806,7 +1806,11 @@ int InitPlatform(void)
+     if (FLAG_IS_SET(CORE.Window.flags, FLAG_MSAA_4X_HINT)) hints->samples = 4;
+     RGFW_setGlobalHints_OpenGL(hints);
+ 
++    #if defined(GRAPHICS_API_OPENGL_SOFTWARE)
++    platform.window = RGFW_createWindow((CORE.Window.title != 0)? CORE.Window.title : " ", 0, 0, CORE.Window.screen.width, CORE.Window.screen.height, flags);
++    #else
+     platform.window = RGFW_createWindow((CORE.Window.title != 0)? CORE.Window.title : " ", 0, 0, CORE.Window.screen.width, CORE.Window.screen.height, flags | RGFW_windowOpenGL);
++    #endif
+ 
+ #ifndef PLATFORM_WEB_RGFW
+     i32 screenSizeWidth;
+@@ -1839,7 +1843,9 @@ int InitPlatform(void)
+     // NOTE: RGFW's exit key is distinct from raylib's exit key and
+     // must be set to NULL to not interfere
+     RGFW_window_setExitKey(platform.window, RGFW_keyNULL);
++    #if !defined(GRAPHICS_API_OPENGL_SOFTWARE)
+     RGFW_window_makeCurrentWindow_OpenGL(platform.window);
++    #endif
+ 
+     //----------------------------------------------------------------------------
+ 

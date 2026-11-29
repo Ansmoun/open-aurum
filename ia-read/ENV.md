@@ -1,6 +1,6 @@
 # ENTORNO DEL SANDBOX — todo lo que una IA sucesora debe saber de antemano
 
-Ultima actualizacion: 2025-11-29 (sesion "raylib 6 + hoja de ruta").
+Ultima actualizacion: sesion "cutscenes + build.sh robusto + fix de controles" (ver §10).
 
 ## 0. Reglas del proyecto (leer ANTES de tocar codigo)
 
@@ -32,7 +32,7 @@ Ultima actualizacion: 2025-11-29 (sesion "raylib 6 + hoja de ruta").
 - `extracted/assets/res/` assets reales del APK (raiz de assets para rayapp).
 - `original/`          APK original (classes.dex, lib/libGameNDKLIB.so, etc.).
 - `port/`              el port C99. `port/build/rayapp` = front-end raylib.
-- `tests/`             21 suites doradas (`python3 tests/*_test.py`; 0 = verde).
+- `tests/`             23 suites doradas (`python3 tests/*_test.py`; 0 = verde).
 - `docs/`              contratos por subsistema (`contract_*.md`), FALLOS.md,
   ROADMAP.md, evidencia/ (capturas).
 - `ia-read/`           ESTE documento + scripts de setup del sandbox.
@@ -170,7 +170,7 @@ Ejecucion:
 
 1. Suite dorada SIEMPRE, desde la RAIZ del repo (no desde port/):
    `for t in tests/*_test.py; do python3 $t >/dev/null 2>&1 || echo FALLA: $t; done`
-   (21/21 en el baseline actual; requieren `port/build/paperdoll`:
+   (23/23 en el baseline actual; requieren `port/build/paperdoll`:
    `make` en port/ primero). Verde antes de commit.
 2. Para cambios visuales: UNA captura representativa por fix con `--shot`
    (o `--png` si es logica pura del canvas) + pixel-diff programatico contra
@@ -267,7 +267,8 @@ Ejecucion:
 
 ## 10. Estado del lote (actualizar al cierre de cada sesion)
 
-- ULTIMO LOTE (commits 89fc082, 5e46583, c775e7a, bc6f1d2; suite 22/22):
+- ULTIMO LOTE A (menus + idioma + cutscene loader; commits 89fc082, 5e46583,
+  c775e7a, bc6f1d2):
   1. Encabezado de settings 1:1 (caja caso 0x11 de grp_ui_width_box, titulo
      0x94a6c4, KEY_STR_2). Verificado con RAYAPP_WHITE_BG=1 + numpy.
   2. Preview idle animado en seleccion de heroe (SelectHero.frame_ac replica
@@ -285,6 +286,30 @@ Ejecucion:
      @0x35280: count>=total -> setGameStatusGamePlaying(1) +
      putEvent(2,7,0x13,id) — la apertura de la historia va por cutscene,
      el mapa 0 NO tiene handler de dialogo (B=7).
+- LOTE B (infra del usuario + controles; commits e11dc5c, aecd612, 2338e7d,
+  92bb494; suite 23/23 con settings_test nuevo):
+  5. build.sh x3: (a) git log abria el paginador less en TTY y el script
+     quedaba colgado -> GIT_PAGER=cat + log truncado 140 chars; (b) el
+     pull --rebase se colgaba en silencio con su internet lento -> reemplazado
+     por probe (ls-remote, timeout 30s) + fetch con ticker de segundos y
+     timeout 600s + modo sin-red (sigue con codigo local); (c) criterio de
+     compilacion por SELLO port/build/.built_at = hash de HEAD: un binario
+     de un commit anterior SI se recompila aunque el pull no traiga nada.
+  6. Fix controles de menus (queja: Enter no confirmaba, SPACE volvia atras,
+     UP muerto; en el titulo Enter si iba porque no usa la tabla): el
+     ~/.openaurum_options.bin del usuario fue escrito por un layout anterior
+     del struct Settings y keys[] quedo desalineado. Fix: campo `version`
+     como PRIMER int del struct (SETTINGS_VERSION=2, en settings.h); load
+     con version distinta -> defaults; tecla fuera del rango raylib
+     plausible (32..126 / 256..348) -> default de la accion; clamps de
+     lang/win_scale/filter/volumenes. Test: tests/settings_test.py +
+     tests/settings_fix_test.c (4 casos). OJO SUCESORA: al añadir campos al
+     struct Settings, SUBIR SETTINGS_VERSION y mantener el campo version
+     como primer int.
+- ESTADO DEL USUARIO (su maquina, tras estos fixes): su fichero de opciones
+  viejo se descarta UNA vez (version mismatch) y se regenera con defaults
+  (lang ES, ENTER confirma, ESC atras). build.sh le muestra probe de
+  conexion + ticker; si github no responde, compila y corre con lo local.
 - PENDIENTE SIGUIENTE LOTE (en orden):
   a. runCutScene (interprete de steps) — NO porteado; Ghidra da veneer
      mangleado, desensamblar con /tmp/armdis.py desde ELF ~0x252e4+.
@@ -298,6 +323,12 @@ Ejecucion:
   d. Fallo #10 (FALLOS.md): drawNewGame @0x4af70 (seleccion de slot) sin
      portear; cancelar en seleccion va al menu en vez de slots.
   e. Render JP/KO: fuente sin glifos CJK (mostrara '?'); decision pendiente.
+  f. Cola de quejas (FALLOS.md): HUD dinamico/barras, minimapa, seguidores
+     (spawn), NPC que no retoman control, sprites de estrella de ataque,
+     musica por area, SFX de ataques.
 - Recordatorios: RAYAPP_TEXT_CANVAS=1 para ver texto en capturas headless;
   RAYAPP_OPTIONS=/tmp/xxx.bin SIEMPRE (el estado persiste cross-run);
   tests dorados desde la RAIZ del repo.
+- NOTA: ia-read/GUIA-AGENTE-NOCTURNO.md fue ELIMINADA por peticion del
+  usuario (ya no hay agentes nocturnos); su contenido no aplicable vive
+  aqui y en README.md.

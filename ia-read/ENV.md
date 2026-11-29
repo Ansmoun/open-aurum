@@ -321,6 +321,11 @@ Ejecucion:
   (lang ES, ENTER confirma, ESC atras). build.sh le muestra probe de
   conexion + ticker; si github no responde, compila y corre con lo local.
 - PENDIENTE SIGUIENTE LOTE (en orden):
+  a0. REGLA NUEVA del usuario: NINGUN trabajo visual sin referencia del
+      original (video/grabacion). Leer ia-read/REFERENCIA-VISUAL.md ANTES
+      de portear presentacion: prioridad retratos + nombre de hablante en
+      dialogos, animacion NPC, desatascar cs5 (drawWarStat @0x5cc16),
+      esqueletos, transformacion de Marduk.
   a. runCutScene (interprete de steps) — RESUELTO: cutscene_run en
      port/src/cutscene.c (hooks estilo EventEnv en cutscene.h); ops 0,1,
      6,8,11 porteos 1:1; ops 2,3,4,5,7,9,10 -> hook log + completa (no los

@@ -25,12 +25,12 @@
  * -> caja y = 160-0x54 = 0x4c. Tamanos ajustados por peticion del usuario
  * (el original 0x118x0xc4 se quedaba corto en PC y el titulo pegado a la
  * esquina). */
-#define OPT_BOX_W 0x138
-#define OPT_BOX_H 0xd0
+#define OPT_BOX_W 0x148
+#define OPT_BOX_H 0xe0
 #define OPT_BOX_X (OPT_XC - OPT_BOX_W / 2)
 #define OPT_BOX_Y 0x4c
-#define OPT_ROW0_DY 0x1b
-#define OPT_ROW_STEP 0x24
+#define OPT_ROW0_DY 0x1e
+#define OPT_ROW_STEP 0x26
 #define OPT_TOGGLE_H 0x14
 
 /* Geometria por pagina. drawOptionData @0x3944c (pagina GAME, 1:1): las
@@ -331,16 +331,16 @@ void optionsmenu_paint(OptionsMenu *m, Canvas *vp, UiTextList *text,
     grp_fill_box(vp, 0, 0, OPT_SCREEN_W, OPT_SCREEN_H, 0, 0);
 
     /* caja de titulo: drawGameUIWidthBox(0, 0x14, 0x96, 0) usa el caso de
-     * skin 0x10 (22px: el texto centrado en y 0x1e cuadra con su centro
-     * 0x14+11; el 0xf de 32px no). Ajuste del usuario: mas pequeno y
-     * despegado de la esquina -> (0x14, 0x10) w 0x78, texto centrado en el. */
-    grp_ui_width_box_case(vp, m->base0, m->base0_w, m->base0_h, 0x14, 0x10,
-                          0x78, 0x10);
+     * skin 0x10 (22px de alto, alto fijo del skin; el 0xf de 32px no).
+     * Ajuste del usuario: mas pequeno (w 0x60) y despegado de la esquina
+     * -> (0x1a, 0x16), texto centrado en el bloque. */
+    grp_ui_width_box_case(vp, m->base0, m->base0_w, m->base0_h, 0x1a, 0x16,
+                          0x60, 0x10);
     const char *title = (m->page == OPT_PAGE_GAME)
                             ? (strtable_get(14) ? strtable_get(14) : "SETTINGS")
                             : (m->page == OPT_PAGE_PORT ? "PORT OPTIONS"
                                                         : "KEY BINDINGS");
-    uitext_push(text, title, 0x14 + 0x3c, 0x10 + 0xb, 4, OPT_COL_TITLE);
+    uitext_push(text, title, 0x1a + 0x30, 0x16 + 0xb, 4, OPT_COL_TITLE);
 
     /* caja de datos: drawGameUIBox @0x71670 case 0 (skin 9-slice 30x30 de
      * base_1.png, fill 0x040f1f alpha 0xcc) -> grp_ui_box 1:1. */
@@ -372,13 +372,13 @@ void optionsmenu_paint(OptionsMenu *m, Canvas *vp, UiTextList *text,
         }
     }
     if (m->page == OPT_PAGE_PORT)
-        uitext_push(text, "LEFT/RIGHT ADJUST   ENTER SELECT", OPT_XC, 0x104,
+        uitext_push(text, "LEFT/RIGHT ADJUST   ENTER SELECT", OPT_XC, 0x110,
                     4, OPT_COL_DIM);
     else if (m->page == OPT_PAGE_KEYS)
-        uitext_push(text, "ENTER REBIND   ESC BACK", OPT_XC, 0x104, 4,
+        uitext_push(text, "ENTER REBIND   ESC BACK", OPT_XC, 0x110, 4,
                     OPT_COL_DIM);
     if (m->capture >= 0)
-        uitext_push(text, "PRESS A KEY (ESC CANCELS)", OPT_XC, 0x108, 1,
+        uitext_push(text, "PRESS A KEY (ESC CANCELS)", OPT_XC, 0x114, 1,
                     0xe7ad60);
     (void)audio;
 }

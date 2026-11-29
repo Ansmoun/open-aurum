@@ -52,7 +52,7 @@
 /* colores del motor */
 #define OPT_COL_LABEL 0xded7de   /* DAT de drawMainMenu (mainmenu.c) */
 #define OPT_COL_DIM 0x8a8fb4     /* color version (drawGameTitle) */
-#define OPT_COL_TITLE 0xded7de
+#define OPT_COL_TITLE 0x94a6c4   /* literal @ELF 0x2d8ce de drawMainMenuOption */
 
 static const char *SA_NAMES[SA_COUNT] = {
     "UP", "DOWN", "LEFT", "RIGHT", "CONFIRM", "CANCEL", "ATTACK", "MINIMAP",
@@ -328,16 +328,23 @@ void optionsmenu_paint(OptionsMenu *m, Canvas *vp, UiTextList *text,
                        Audio *audio)
 {
     grp_set_color(0);
-    grp_fill_box(vp, 0, 0, OPT_SCREEN_W, OPT_SCREEN_H, 0, 0);
+    if (getenv("RAYAPP_WHITE_BG")) {
+        grp_set_color(0xffffff);
+        grp_fill_box(vp, 0, 0, OPT_SCREEN_W, OPT_SCREEN_H, 0, 0);
+    } else {
+        grp_fill_box(vp, 0, 0, OPT_SCREEN_W, OPT_SCREEN_H, 0, 0);
+    }
 
-    /* caja de titulo: drawGameUIWidthBox(0, 0x14, 0x96, 0) usa el caso de
-     * skin 0x10 (22px de alto, alto fijo del skin; el 0xf de 32px no).
-     * Ajuste del usuario: mas pequeno (w 0x60) y despegado de la esquina
-     * -> (0x1a, 0x16), texto centrado en el bloque. */
+    /* caja de titulo: drawGameUIWidthBox(0, 0x14, 0x96, 0, 0x11) @ELF
+     * 0x2d8bc — MISMO caso 0x11 que la seleccion de heroe (edge 6, slice
+     * 0x14, tile 8, src 0x3c, alpha 0xb2); el caso 0x10 era un error del
+     * port (texto 0xded7de invisible sobre el skin claro). Ajuste del
+     * usuario: mas pequeno (w 0x60) y despegado de la esquina ->
+     * (0x1a, 0x16), texto centrado en el bloque. */
     grp_ui_width_box_case(vp, m->base0, m->base0_w, m->base0_h, 0x1a, 0x16,
-                          0x60, 0x10);
+                          0x60, 0x11);
     const char *title = (m->page == OPT_PAGE_GAME)
-                            ? (strtable_get(14) ? strtable_get(14) : "SETTINGS")
+                            ? (strtable_get(2) ? strtable_get(2) : "SETTINGS")
                             : (m->page == OPT_PAGE_PORT ? "PORT OPTIONS"
                                                         : "KEY BINDINGS");
     uitext_push(text, title, 0x1a + 0x30, 0x16 + 0xb, 4, OPT_COL_TITLE);

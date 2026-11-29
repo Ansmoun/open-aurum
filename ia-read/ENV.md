@@ -150,6 +150,12 @@ Ejecucion:
     #                       textos del canvas con la fuente 5x7 CPU
     #                       (uitext_font.inc, 47 glifos) para poder leerlos en el
     #                       PNG. NO activar en paths normales.
+    #   RAYAPP_WHITE_BG=1   hook SOLO de verificacion: en optionsmenu_paint llena
+    #                       el fondo de BLANCO en vez de negro, para comparacion
+    #                       pixel a pixel (numpy) del skin de cajas alpha 0xb2:
+    #                       blend sobre blanco = valor conocido (ej. caja titulo
+    #                       caso 0x11 -> 0x5d6a74 plano). Patron igual a
+    #                       RAYAPP_TEXT_CANVAS. NO activar en paths normales.
     #   RAYAPP_ASPECT=x.xx    SOLO headless (--png): aspecto de la ventana simulado
     #                       para el canvas dinamico de menus (default 1.5 = 480x320;
     #                       1.7777 = 16:9 -> canvas 569x320, 1.3333 = 4:3 -> clamp

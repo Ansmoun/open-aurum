@@ -36,6 +36,11 @@ struct SelectHero {
     int head_w, head_h;
 
     int w, h;                    /* canvas real (para touch, como mainmenu) */
+
+    unsigned frame_ac;           /* u16@0xac del tmpHeroUnit (addNewUnit lo
+                                  * deja a 0; updateUnitActionCount @0x68ecc
+                                  * lo incrementa cada frame y drawUnit hace
+                                  * frame % bloque del estado). */
 };
 
 /* closePointToRect @0x32fac: 1 si (px,py) dentro de (x,y,w,h) inclusive. */
@@ -61,6 +66,7 @@ void selecthero_enter(SelectHero *m, int *sel)
      * dialogImgNumber=0, loadDialogHeadImg(); addNewUnit(0*6,0) lo hace
      * rayapp (paperdoll). */
     *sel = 0;
+    m->frame_ac = 0;   /* unidad nueva: addNewUnit deja el contador a 0 */
     load_dialog_head(m, 0);
 }
 
@@ -225,9 +231,16 @@ void selecthero_paint(SelectHero *m, Canvas *vp, UiTextList *text, int sel,
         uitext_push(text, s, sw - 0x8c, cy - 0x4b, 4, 0xef7d6b);
     }
 
-    /* 7. preview paperdoll (drawUnit con tmpHeroUnit) top-left. */
-    if (pd)
-        paperdoll_draw_frame(pd, STATE_IDLE, 0, 0, vp, sw - 0x8c, cy - 0x14);
+    /* 7. preview paperdoll (drawUnit con tmpHeroUnit) top-left. El frame es
+     * el del contador de unidad 1:1: updateUnitActionCount @0x68ecc
+     * incrementa u16@0xac cada frame y drawUnit usa frame % bloque
+     * (paperdoll_block_frames) -> animacion de idle en bucle. */
+    if (pd) {
+        int nf = paperdoll_block_frames(pd, STATE_IDLE, 0);
+        int fi = (nf > 0) ? (int)(m->frame_ac % (unsigned)nf) : 0;
+        paperdoll_draw_frame(pd, STATE_IDLE, 0, fi, vp, sw - 0x8c, cy - 0x14);
+        m->frame_ac++;
+    }
 
     /* 8. descripcion HERO_0..2 con wrap 0xb4 px, 5 lineas, 0xceb67b. */
     s = strtable_get_hero_feature(sel);

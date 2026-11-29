@@ -1512,6 +1512,13 @@ int main(int argc, char **argv)
     } else if (png_screen == APP_TITLE) {
         g_demo_cur = g_demo_title;
         g_demo_n = sizeof g_demo_title / sizeof g_demo_title[0];
+    } else if (png_screen == APP_SELECT_HERO) {
+        /* sin script: el demo de gameplay ({15,KEY_RIGHT},...) hacia avanzar
+         * la seleccion de heroe en las capturas --png (artefacto de
+         * verificacion, no de juego). */
+        static const DemoKey g_demo_none[1];
+        g_demo_cur = g_demo_none;
+        g_demo_n = 0;
     }
 
     while (1) {

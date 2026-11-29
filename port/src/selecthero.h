@@ -57,7 +57,9 @@
  *
  * Sustituciones documentadas:
  *   - GL_SetFontType 0..3 -> unica fuente del front-end (ver ENV.md).
- *   - drawUnit -> paperdoll_draw_frame (STATE_IDLE, dir 0, frame 0).
+ *   - drawUnit -> paperdoll_draw_frame con el contador de unidad real
+ *     (u16@0xac, updateUnitActionCount @0x68ecc): frame = contador % bloque
+ *     del estado -> idle animado en bucle, igual que drawUnit.
  *   - wrap del texto: el original lo hace el render de texto de Android
  *     (GL_CreateMultiTextTexture); el port parte por palabras a ~30
  *     caracteres (180 px / 6 px de avance de la fuente 5x7), max 5 lineas,

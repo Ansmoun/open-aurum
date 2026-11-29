@@ -1030,8 +1030,9 @@ int main(int argc, char **argv)
         printf("CS %d total %d count %d init %d effect %d pass %d\n",
                cs.id, cs.total, cs.count, cs.init, cs.effect_counter, cs.pass);
         for (int i = 0; i < cs.total; i++)
-            printf("S %d %d %d %d\n", i, cs.steps[i][0], cs.steps[i][1],
-                   cs.steps[i][2]);
+            printf("S %d %d %d %d %d %d %d\n", i, cs.steps[i][0],
+                   cs.steps[i][1], cs.steps[i][2], cs.steps[i][3],
+                   cs.steps[i][4], cs.steps[i][5]);
         return 0;
     }
     if (!strcmp(argv[2], "events")) {

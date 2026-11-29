@@ -2,13 +2,18 @@
  *
  * Las cutscenes son ASSETS: sprintf(tmpBuffer, "res/cutsceneData/"
  * "cutsceneData_%d.dat", id) + FILE_GetResourceData + stream de shorts con
- * readDataShort. Formato REAL de los 16 ficheros extraidos (verificado
- * empiricamente, todos cumplen size == 6*n + 3):
+ * readDataShort. Formato REAL de los 16 ficheros extraidos, verificado en
+ * el asm de setCutScene (ELF 0x2516c): la cabecera pasa por idiv 6
+ * (0x351a6 movs r1,#6 + blx 0x7e9b8) y cada step hace malloc(0xc)
+ * (0x351d6) con un bucle de 6 readDataShort (0x351e8..0x351f2, r5=0..0xc):
  *
- *   [u8 0x01][u16 LE = 3*n][n x 3 shorts LE]
+ *   [u8 0x01][u16 LE = 6*n][n x 6 shorts LE]
  *
- * el u16 de cabecera es 3*n (3 shorts por step; el idiv por 6 del pdc es la
- * otra cara: (size-3)/6 == n == hdr/3 para los 16 ficheros).
+ * total = hdr/6 steps de 6 shorts (12 bytes) cada uno; el size de los 16
+ * ficheros cumple size == 12*n + 3. El agrupamiento a 3 shorts mezclaba
+ * args con ops (p.ej. cutsceneData_5 daría op 0,6,0 / 0,13,32 sin sentido;
+ * con 6 shorts: op 8 = dialogo 6,7,8,9 + op 11 imagen + op 6 fade + op 0
+ * unidad, coherente con runCutScene @0x352c8).
  *
  * Estado que instala setCutScene (globals del motor, aqui en el struct):
  *   cutSceneInit        = 1        (byte @0x106996)
@@ -16,7 +21,9 @@
  *   cutSceneDataCount   = 0        (byte @0x106a30)
  *   cutSceneEffectCounter = -1     (half @0x10698a)
  *   passCutScene        = 0        (byte @0x106988)
- *   checkFinishScene[i] = 1 para i < total (byte @0x106997)
+ *   checkFinishScene[i] = 0 para i < total (byte @0x106997; el bucle de init
+ *     0x351c0..0x351c8 almacena r2=0 — r6=0 en 0x351b4 —; runCutScene lo
+ *     marca a 1 al completar cada step)
  *   cutSceneDataTotalCount = n     (half @0x106a32)
  * y termina con setGameStatusGamePlaying(6).
  *
@@ -44,7 +51,7 @@ typedef struct CutScene {
     int pass;                   /* passCutScene */
     int init;                   /* cutSceneInit */
     unsigned char check_finish[CUTSCENE_MAX_STEPS];  /* checkFinishScene */
-    short steps[CUTSCENE_MAX_STEPS][3];
+    short steps[CUTSCENE_MAX_STEPS][6];
 } CutScene;
 
 /* setCutScene @0x3516c: carga res/cutsceneData/cutsceneData_<id>.dat desde

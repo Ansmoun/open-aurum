@@ -281,11 +281,16 @@ Ejecucion:
      0=EN 1=ES 2=JP 3=KO (mismo codigo que loadDialogBuffer), fila LANGUAGE
      en pagina PORT (9 filas 5+4).
   4. Cutscenes: setCutScene @0x3516c porteado (port/src/cutscene.{c,h} + CLI
-     `cutscene <id>` + test golden 16/16). Formato: [u8 0x01][u16 LE=3*n]
-     [n x 3 shorts LE]; op 1 = dialogo de escena D. checkRunCutScene
-     @0x35280: count>=total -> setGameStatusGamePlaying(1) +
-     putEvent(2,7,0x13,id) — la apertura de la historia va por cutscene,
-     el mapa 0 NO tiene handler de dialogo (B=7).
+     `cutscene <id>` + test golden 16/16). CORRECCION del formato (verificada
+     en asm, ELF 0x2516c): [u8 0x01][u16 LE = 6*n][n x 6 shorts LE],
+     total = hdr/6 (idiv 6 @0x351a6), step = malloc(0xc) + 6 readDataShort
+     (0x351d6..0x351f2); checkFinishScene[i] = 0 en la carga (0x351c0). El
+     formato 3*n/3-shorts anterior agrupaba mal (mezclaba args con ops).
+     Semantica de ops: 8 = dialogo escena D (s[3]); 11 = imagen fullscreen;
+     6 = fade; 0 = unidad. checkRunCutScene @0x35280: count>=total ->
+     setGameStatusGamePlaying(1) + putEvent(2,7,0x13,id) — la apertura de
+     la historia va por cutscene, el mapa 0 NO tiene handler de dialogo
+     (B=7).
 - LOTE B (infra del usuario + controles; commits e11dc5c, aecd612, 2338e7d,
   92bb494; suite 23/23 con settings_test nuevo):
   5. build.sh x3: (a) git log abria el paginador less en TTY y el script

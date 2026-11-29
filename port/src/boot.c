@@ -66,10 +66,8 @@
 #include "grp.h"
 #include "openimgs.h"
 
-#define BOOT_SCREEN_W 480   /* screenW 0x1ec190 (canvas del port = virtual) */
-#define BOOT_SCREEN_H 320   /* screenH 0x1ec18c */
-#define BOOT_XC (BOOT_SCREEN_W / 2)   /* 0x1ec188 = virtualW >> 1 @0x2b1f4 */
-#define BOOT_YC (BOOT_SCREEN_H / 2)   /* 0x1ec184 = virtualH >> 1 @0x2b1f4 */
+/* screenW/screenH 0x1ec190/0x1ec18c: ahora vienen del canvas dinamico
+ * (vp->w/vp->h); en 480x320 es identico al layout 1:1 original. */
 
 struct Boot {
     char root[256];
@@ -198,10 +196,10 @@ static int handle_logo(Boot *b, unsigned hold_ms)
 static void draw_violence(Boot *b, Canvas *vp)
 {
     grp_set_color(0xffffff);   /* pool @ELF 0x2a850 = 0xffffff */
-    grp_fill_box(vp, 0, 0, BOOT_SCREEN_W, BOOT_SCREEN_H, 0, 0);
+    grp_fill_box(vp, 0, 0, vp->w, vp->h, 0, 0);
     grp_set_alpha(b->logo_alpha);
     grp_draw_image_ex(vp, b->tmp_img, b->tmp_w, b->tmp_h,
-                      BOOT_XC, BOOT_YC - 0x14, 4);
+                      vp->w / 2, vp->h / 2 - 0x14, 4);
     if (handle_logo(b, 0xbb8))              /* pool @ELF 0x2a870 = 3000 ms */
         set_game_status_game_menu(b, 4);
 }
@@ -210,11 +208,11 @@ static void draw_violence(Boot *b, Canvas *vp)
 static void draw_oddy_arts_logo(Boot *b, Canvas *vp)
 {
     grp_set_color(0xffffff);   /* pool @ELF 0x28ec0 = 0xffffff */
-    grp_fill_box(vp, 0, 0, BOOT_SCREEN_W, BOOT_SCREEN_H, 0, 0);
+    grp_fill_box(vp, 0, 0, vp->w, vp->h, 0, 0);
     grp_set_alpha(b->logo_alpha);
     /* GRP_DrawSubImage(x, y, w-1, h-1, logo2, 0, 0, 4, 0) — sin escala */
     grp_draw_subimage(vp, b->tmp_img, b->tmp_w, b->tmp_h,
-                      BOOT_XC, BOOT_YC, b->tmp_w - 1, b->tmp_h - 1, 0, 0, 4);
+                      vp->w / 2, vp->h / 2, b->tmp_w - 1, b->tmp_h - 1, 0, 0, 4);
     if (handle_logo(b, 2000))               /* movs r0,#0xfa; lsls #3 = 0x7d0 */
         set_load_type(b, 0);
 }
@@ -261,31 +259,31 @@ static void draw_load_status(Boot *b, Canvas *vp, UiTextList *text)
 {
     int fill_w;
     grp_set_color(0);
-    grp_fill_box(vp, 0, 0, BOOT_SCREEN_W, BOOT_SCREEN_H, 0, 0);
+    grp_fill_box(vp, 0, 0, vp->w, vp->h, 0, 0);
     grp_set_scale(10);   /* factor 2.0 */
     /* DrawImageEX(base_24, -0x3c, screenH-0x3c, 3): engranaje grande abajo-
      * izquierda, medio fuera de pantalla (geometria original). */
     grp_draw_image_ex(vp, b->load_img, b->load_w, b->load_h,
-                      -0x3c, BOOT_SCREEN_H - 0x3c, 3);
+                      -0x3c, vp->h - 0x3c, 3);
     grp_set_color(0x413a2f);   /* pool @ELF 0x22b00 */
-    grp_draw_box(vp, BOOT_XC - 0x60, BOOT_SCREEN_H - 0x18, 0xb4, 8, 0);
+    grp_draw_box(vp, vp->w / 2 - 0x60, vp->h - 0x18, 0xb4, 8, 0);
     grp_set_color(0xcf680d);   /* pool @ELF 0x22b04 */
     fill_w = (int)((signed char)b->paso) * 0xb0 / (int)((signed char)b->total);
-    grp_fill_box(vp, BOOT_XC - 0x5e, BOOT_SCREEN_H - 0x16, fill_w, 4, 0, 1);
+    grp_fill_box(vp, vp->w / 2 - 0x5e, vp->h - 0x16, fill_w, 4, 0, 1);
     /* SetFontType(3) + drawSimpleText(strtable[0x1066e8] = "TIP_TEXT_0" (el
      * indice 0x1066e8 solo lo escribe _INIT_0: siempre 0), (xc, yc-0x19),
      * w 0xdc, color 0xe7ad60) + SetFontType(2). TIP_TEXT_0 extraido del
      * resources.arsc (via tools/extract_strings.py). */
     uitext_push(text,
                 "Put potions and skills on Quick slots to use them instantly!",
-                BOOT_XC, BOOT_YC - 0x19, 1, 0xe7ad60);
+                vp->w / 2, vp->h / 2 - 0x19, 1, 0xe7ad60);
 }
 
 /* drawGameTitle @0x38ee0: fases sobre el counter 0x10ede8. */
 static void draw_game_title(Boot *b, Canvas *vp, UiTextList *text)
 {
-    int sw = BOOT_SCREEN_W, sh = BOOT_SCREEN_H;
-    int xc = BOOT_XC, yc = BOOT_YC;
+    int sw = vp->w, sh = vp->h;
+    int xc = vp->w / 2, yc = vp->h / 2;
     int frame = b->counter;
     int w0, h0, w1, h1, w2, h2, w4, h4, w5, h5;
     const uint8_t *o0 = openimgs_get(0, &w0, &h0);

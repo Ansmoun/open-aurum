@@ -1297,21 +1297,70 @@ static void fe_draw_box(Canvas *vp, int x, int y, int w, int h, uint32_t c)
     fe_fill_rect(vp, x + w - 1, y, 1, h, c, 255);
 }
 
-/* Texto del UiTextList tras UpdateTexture: coords canvas x2 en la ventana
- * 960x640, igual que el dialogo. Fuente 12 px (bitmap del motor ~6 px/char). */
-static void fe_draw_uitext(const UiTextList *l)
+/* Texto del UiTextList tras UpdateTexture: coords del canvas escaladas al
+ * tamano real de la ventana (x2 en 960x640, ratio real con canvas dinamico).
+ * Fuente 12 px (bitmap del motor ~6 px/char). */
+static void fe_draw_uitext(const UiTextList *l, const Canvas *vp)
 {
+    float sx = (float)GetScreenWidth() / vp->w;
+    float sy = (float)GetScreenHeight() / vp->h;
+    int fs = (int)(12 * sy);
+    if (fs < 6)
+        fs = 6;
     for (int i = 0; i < l->n; i++) {
         const UiTextReq *r = &l->req[i];
-        int w = MeasureText(r->text, 12);
-        int x = r->x * 2, y = r->y * 2;
+        int w = MeasureText(r->text, fs);
+        int x = (int)(r->x * sx), y = (int)(r->y * sy);
         if (r->align == 1 || r->align == 4)
             x -= w / 2;
-        DrawText(r->text, x, y, 12,
+        DrawText(r->text, x, y, fs,
                  (Color){(unsigned char)(r->color >> 16),
                          (unsigned char)(r->color >> 8),
                          (unsigned char)r->color, 255});
     }
+}
+
+/* UI dinamica (mejora autorizada): en pantallas de menu el canvas sigue el
+ * aspecto de la ventana (alto 320 fijo, ancho = 320*aspecto con clamp
+ * [440,800]) para que no haya distorsion en 4:3 ni 16:9. El GAMEPLAY queda
+ * 480x320 1:1: drawWar/objdraw/minimap asumen la resolucion virtual del
+ * original (excepcion documentada). Headless: RAYAPP_ASPECT (default 1.5). */
+static int menu_view_w(int headless)
+{
+    float asp = 1.5f;
+    if (headless) {
+        if (getenv("RAYAPP_ASPECT"))
+            asp = (float)atof(getenv("RAYAPP_ASPECT"));
+    } else if (GetScreenHeight() > 0) {
+        asp = (float)GetScreenWidth() / GetScreenHeight();
+    }
+    int w = (int)(VIEW_H * asp + 0.5f);
+    if (w < 440)
+        w = 440;
+    if (w > 800)
+        w = 800;
+    return w;
+}
+
+/* Recrea canvas (+ textura en modo ventana) cuando cambia el tamano virtual. */
+static Canvas *app_ensure_canvas(Canvas *vp, Texture2D *tex, int headless,
+                                 int want_w, int want_h)
+{
+    if (want_w == vp->w && want_h == vp->h)
+        return vp;
+    canvas_free(vp);
+    vp = canvas_new(want_w, want_h);
+    if (!headless) {
+        UnloadTexture(*tex);
+        Image img = { .data = vp->px, .width = vp->w, .height = vp->h,
+                      .mipmaps = 1,
+                      .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
+        *tex = LoadTextureFromImage(img);
+        SetTextureFilter(*tex, settings_get()->filter
+                                   ? TEXTURE_FILTER_BILINEAR
+                                   : TEXTURE_FILTER_POINT);
+    }
+    return vp;
 }
 
 
@@ -1320,7 +1369,7 @@ static void fe_draw_uitext(const UiTextList *l)
 static void select_draw(Canvas *vp, int sel, Paperdoll *pd, UiTextList *text)
 {
     fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x101018, 255);
-    fe_draw_box(vp, 40, 20, 400, 0x18, 0x71717f);
+    fe_draw_box(vp, vp->w / 2 - 200, 20, 400, 0x18, 0x71717f);
     const char *title = strtable_get(5);
     if (title)
         uitext_push(text, title, vp->w / 2, 24, 1, 0xd1b0ff);
@@ -1499,6 +1548,8 @@ int main(int argc, char **argv)
          * drawSelectHero @0x50adc adaptadas) ---------- */
         if (g_app_state != APP_PLAYING) {
             uitext_clear(&g_text);
+            vp = app_ensure_canvas(vp, &screen_tex, headless, menu_view_w(headless),
+                                   VIEW_H);
             if (g_app_state == APP_BOOT) {
                 /* arranque 1:1 (boot.c): logos + carga + titulo; handover
                  * al menu en setGameStatusGameMenu(7). */
@@ -1534,8 +1585,9 @@ int main(int argc, char **argv)
                     mainmenu_key(g_menu, g_audio, key);
                 if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
                     Vector2 mp = GetMousePosition();
-                    mainmenu_touch(g_menu, g_audio, (int)mp.x / 2,
-                                   (int)mp.y / 2);
+                    mainmenu_touch(g_menu, g_audio,
+                                   (int)(mp.x * vp->w / GetScreenWidth()),
+                                   (int)(mp.y * vp->h / GetScreenHeight()));
                 }
                 if (mainmenu_pending(g_menu)) {
                     int dest = mainmenu_pending(g_menu);
@@ -1651,11 +1703,11 @@ int main(int argc, char **argv)
                 BeginDrawing();
                 ClearBackground((Color){24, 24, 28, 255});
                 DrawTexturePro(screen_tex,
-                               (Rectangle){0, 0, VIEW_W, VIEW_H},
+                               (Rectangle){0, 0, vp->w, vp->h},
                                (Rectangle){0, 0, GetScreenWidth(),
                                            GetScreenHeight()},
                                (Vector2){0, 0}, 0.0f, WHITE);
-                fe_draw_uitext(&g_text);
+                fe_draw_uitext(&g_text, vp);
                 EndDrawing();
             }
             /* --shot tambien debe poder salir desde las pantallas de
@@ -1675,6 +1727,9 @@ int main(int argc, char **argv)
             }
             continue;
         }
+
+        /* el gameplay vuelve al canvas 480x320 1:1 (excepcion documentada). */
+        vp = app_ensure_canvas(vp, &screen_tex, headless, VIEW_W, VIEW_H);
 
         /* ---------- input ---------- */
         int mdx = 0, mdy = 0;
@@ -2139,7 +2194,7 @@ int main(int argc, char **argv)
         BeginDrawing();
         ClearBackground((Color){24, 24, 28, 255});
         DrawTexturePro(screen_tex,
-                       (Rectangle){0, 0, VIEW_W, VIEW_H},
+                       (Rectangle){0, 0, vp->w, vp->h},
                        (Rectangle){0, 0, GetScreenWidth(), GetScreenHeight()},
                        (Vector2){0, 0}, 0.0f, WHITE);
 
@@ -2147,7 +2202,7 @@ int main(int argc, char **argv)
          * placa de NPC, overlay M) vive en la UiTextList; rasterizarlo en la
          * capa de ventana como en las pantallas de menu (sustitucion
          * documentada de la fuente de sistema). */
-        fe_draw_uitext(&g_text);
+        fe_draw_uitext(&g_text, vp);
 
         /* FALLO #2: el original no dibuja nada de esto (HUD real = drawWarStat
          * en canvas + UiTextList). Solo visible con F1 (debug). */

@@ -10,10 +10,8 @@
 #include "openimgs.h"
 #include "strtable.h"
 
-#define MM_SCREEN_W 480   /* screenW 0x1ec190 (canvas del port = virtual) */
-#define MM_SCREEN_H 320   /* screenH 0x1ec18c */
-#define MM_XC (MM_SCREEN_W / 2)   /* 0x1ec188 = virtualW >> 1 @0x2b1f4 */
-#define MM_YC (MM_SCREEN_H / 2)   /* 0x1ec184 = virtualH >> 1 @0x2b1f4 */
+/* screenW/screenH 0x1ec190/0x1ec18c: ahora vienen del canvas dinamico
+ * (vp->w/vp->h); en 480x320 es identico al layout 1:1 original. */
 
 struct MainMenu {
     unsigned char cursor;        /* 0x10edf0 (GOT 0x8925c) */
@@ -21,6 +19,7 @@ struct MainMenu {
 
     uint8_t *base0;              /* base_imgs[0] @0x11c7b4: skin de las cajas */
     int base0_w, base0_h;
+    int w, h;                    /* canvas real (UI dinamica; default 480x320) */
 };
 
 /* closePointToRect @0x32fac: 1 si (px,py) dentro de (x,y,w,h) inclusive. */
@@ -40,13 +39,13 @@ static void draw_main_menu_bg(Canvas *vp)
     const uint8_t *o0 = openimgs_get(0, &w0, &h0);
     const uint8_t *o1 = openimgs_get(1, &w1, &h1);
     grp_set_color(0);
-    grp_fill_box(vp, 0, 0, MM_SCREEN_W, MM_SCREEN_H, 0, 0);
+    grp_fill_box(vp, 0, 0, vp->w, vp->h, 0, 0);
     grp_set_scale(3);
     if (o0)
-        grp_draw_image_ex(vp, o0, w0, h0, MM_XC, MM_YC, 4);
+        grp_draw_image_ex(vp, o0, w0, h0, vp->w / 2, vp->h / 2, 4);
     grp_set_scale(3);
     if (o1)
-        grp_draw_image_ex(vp, o1, w1, h1, MM_XC + 0x31, MM_YC - 2, 4);
+        grp_draw_image_ex(vp, o1, w1, h1, vp->w / 2 + 0x31, vp->h / 2 - 2, 4);
     grp_set_scale(0);
 }
 
@@ -59,20 +58,20 @@ static void draw_main_menu(MainMenu *m, Canvas *vp, UiTextList *text)
     int i, y, fb_w, fb_h;
     const uint8_t *fb;
 
-    y = MM_YC - 0x5b;
+    y = vp->h / 2 - 0x5b;
     for (i = 0; i < 4; i++) {
         ui_width_box(vp, m->base0, m->base0_w, m->base0_h,
-                     MM_SCREEN_W - 0xe2, y, 0xc8);
+                     vp->w - 0xe2, y, 0xc8);
         grp_set_color(0xded7de);                    /* DAT_00039440 */
         const char *s = strtable_get_key(keys[i]);
         if (s)
-            uitext_push(text, s, MM_SCREEN_W - 0x7e, y + 0x10, 4, 0xded7de);
+            uitext_push(text, s, vp->w - 0x7e, y + 0x10, 4, 0xded7de);
         y += 0x32;
     }
     /* GL_SetFontType(1): sin efecto en la sustitucion de fuente del port. */
     fb = openimgs_get(6, &fb_w, &fb_h);   /* GRP_DrawImage open_6 (Facebook) */
     if (fb)
-        grp_draw_image_ex(vp, fb, fb_w, fb_h, 0x28, MM_SCREEN_H - 0x28, 4);
+        grp_draw_image_ex(vp, fb, fb_w, fb_h, 0x28, vp->h - 0x28, 4);
 }
 
 MainMenu *mainmenu_init(const char *assets_root)
@@ -81,6 +80,8 @@ MainMenu *mainmenu_init(const char *assets_root)
     char p[512];
     snprintf(p, sizeof p, "%s/img/base/base_0.png", assets_root);
     m->base0 = image_load_png(p, &m->base0_w, &m->base0_h);
+    m->w = 480;
+    m->h = 320;
     openimgs_load(assets_root);          /* BG y Facebook (globals 0x11c798) */
     return m;
 }
@@ -120,9 +121,9 @@ void mainmenu_key(MainMenu *m, Audio *audio, int key)
 void mainmenu_touch(MainMenu *m, Audio *audio, int tx, int ty)
 {
     static const signed char dest[5] = {8, 9, 10, 11, 12};  /* @Ghidra 0x8778d */
-    int y = MM_SCREEN_H - 0x5b, i;
+    int y = m->h / 2 - 0x5b, i;
     for (i = 0; i < 4; i++) {
-        if (close_point_to_rect(tx, ty, MM_SCREEN_W - 0xe2, y, 200, 0x20)) {
+        if (close_point_to_rect(tx, ty, m->w - 0xe2, y, 200, 0x20)) {
             audio_play_sfx(audio, 0x1b);     /* play(0x1b,0) */
             m->cursor = i;
             m->pending = dest[i];
@@ -136,6 +137,8 @@ void mainmenu_touch(MainMenu *m, Audio *audio, int tx, int ty)
 
 void mainmenu_paint(MainMenu *m, Canvas *vp, UiTextList *text)
 {
+    m->w = vp->w;   /* para mainmenu_touch (canvas dinamico) */
+    m->h = vp->h;
     draw_main_menu_bg(vp);
     draw_main_menu(m, vp, text);
 }

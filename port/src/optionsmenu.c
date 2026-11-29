@@ -13,13 +13,16 @@
 /* raylib KEY_ESCAPE (numero estable del enum; evita depender de raylib.h). */
 #define OPT_KEY_ESC 256
 
-#define OPT_SCREEN_W 480
-#define OPT_SCREEN_H 320
-#define OPT_XC (OPT_SCREEN_W / 2)
-#define OPT_YC (OPT_SCREEN_H / 2)
+/* UI dinamica (mejora autorizada): la geometria se deriva del canvas real
+ * (vp->w/vp->h) en vez de hardcodear 480x320; a 480 se conserva el layout
+ * 1:1 exacto de drawOptionData @0x3944c. */
+#define OPT_SCREEN_W (vp->w)
+#define OPT_SCREEN_H (vp->h)
+#define OPT_XC (vp->w / 2)
+#define OPT_YC (vp->h / 2)
 
-/* geometria 1:1 de drawOptionData @0x3944c. drawMainMenuOption @0x3d8bc la
- * llama con (screenW/2 - 0x8c, screenH/2 - 0x54) -> caja y = 160-0x54 = 0x4c. */
+/* drawMainMenuOption @0x3d8bc la llama con (screenW/2 - 0x8c, screenH/2 - 0x54)
+ * -> caja y = 160-0x54 = 0x4c. */
 #define OPT_BOX_W 0x118
 #define OPT_BOX_H 0xc4           /* no-pad (isPad()==0 en PC) */
 #define OPT_BOX_X (OPT_XC - OPT_BOX_W / 2)   /* 480/2 - 0x8c = 100 */

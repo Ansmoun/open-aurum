@@ -189,6 +189,30 @@ Ejecucion:
   con PIL antes de medir. El texto de la capa raylib (fe_draw_uitext) TAMBIEN
   sale volteado dentro del shot. Para logica del canvas usar `--png` (sin
   flip, sin texto).
+- **TakeScreenshot bajo RLSW es INUTILIZABLE para verificacion precisa**
+  (2025-11-29, segunda ronda ademas del flip/swap de 6): el shot devuelve
+  contenido de frames mezclados, no coincide ni con el canvas ni con la
+  ventana. Herramienta correcta: `ia-read/src/xshot.c` captura a nivel X11
+  (lo que de verdad ve el usuario, sin flip ni swap):
+      cc -O2 -o /tmp/xshot ia-read/src/xshot.c -I<x11root>/usr/include \
+         -L<x11root>/usr/lib/x86_64-linux-gnu -lX11 -lxcb -lXau -lXdmcp
+  Lanzar rayapp en background con `--shot /tmp/ignored.png 400 --screen ...`
+  (modo windowed largo), capturar con `/tmp/xshot out.ppm "AurumBlade"`
+  (busca la ventana por titulo) y medir el PPM con Python.
+- `RAYAPP_DUMP_CANVAS=1` (en rayapp): vuelca el canvas real de la ventana
+  a /tmp/canvas_win.png justo antes de UpdateTexture (verificar contenido
+  del canvas en el camino windowed sin depender de capturas).
+- **OJO con los scripts de demo**: `--png/--shot --screen title|options`
+  inyectan teclas (g_demo_title empieza en frame 15: DOWN,DOWN,ENTER;
+  g_demo_options en frame 20) y CAMBIAN DE PANTALLA antes de la captura si
+  el frame de corte es tardio. Capturar antes de la primera tecla (frames
+  < 15) o ajustar el script; si no, se analiza OTRA pantalla sin saberlo
+  (asi nacio el "misterio del desfase +26" y la "captura anomala": ambos
+  eran frames post-ENTER mostrando settings/options + flip del shot).
+- `--png`/`--shot` se ejecutan desde `port/` (assets_root es relativo al
+  cwd): `cd port && ./build/rayapp ../extracted/assets/res --png ...`.
+  Desde la raiz el canvas sale NEGRO (no encuentra assets) y parece un bug
+  de render cuando solo es un error de ruta.
 - `audio_init` devuelve NULL sin dispositivo de audio: NO es un fallo; el
   rayapp degrada a silencio. No "arreglar" eso.
 - El parseo de args del rayapp empieza en i=2 (argv[1] = assets_root).

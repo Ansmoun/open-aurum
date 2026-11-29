@@ -1299,12 +1299,13 @@ static void fe_draw_box(Canvas *vp, int x, int y, int w, int h, uint32_t c)
 
 /* Texto del UiTextList tras UpdateTexture: coords del canvas escaladas al
  * tamano real de la ventana (x2 en 960x640, ratio real con canvas dinamico).
- * Fuente 12 px (bitmap del motor ~6 px/char). */
+ * Fuente 6 px de canvas (bitmap del motor ~6 px/char) => 12 px a escala x2
+ * (regresion corregida: antes 12*sy la doblaba y desbordaba botones). */
 static void fe_draw_uitext(const UiTextList *l, const Canvas *vp)
 {
     float sx = (float)GetScreenWidth() / vp->w;
     float sy = (float)GetScreenHeight() / vp->h;
-    int fs = (int)(12 * sy);
+    int fs = (int)(6 * sy + 0.5f);
     if (fs < 6)
         fs = 6;
     for (int i = 0; i < l->n; i++) {
@@ -1699,6 +1700,9 @@ int main(int argc, char **argv)
                     g_app_state = APP_TITLE;
             }
             if (!headless) {
+                if (getenv("RAYAPP_DUMP_CANVAS"))
+                    stbi_write_png("/tmp/canvas_win.png", vp->w, vp->h, 4,
+                                   vp->px, (int)vp->w * 4);
                 UpdateTexture(screen_tex, vp->px);
                 BeginDrawing();
                 ClearBackground((Color){24, 24, 28, 255});

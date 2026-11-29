@@ -316,13 +316,19 @@ Ejecucion:
   (lang ES, ENTER confirma, ESC atras). build.sh le muestra probe de
   conexion + ticker; si github no responde, compila y corre con lo local.
 - PENDIENTE SIGUIENTE LOTE (en orden):
-  a. runCutScene (interprete de steps) — EN CURSO: dispatcher RE-echado
-     (runCutScene @0x352c8 = switch por step sobre step[1] (op 0..0xb,
-     tabla @0x352ec); caller unico 0x65dce por frame; checkRunCutScene
-     real @0x35274 = putEvent(2,7,0x13,id) cuando count>=total; los steps
-     vivos en cutSceneData[i] se liberan con free al terminar, 0x7bfc4).
-     Falta: portar los handlers (ops 0,1,6,8,11 para la apertura) y el
-     walk-loop del tail.
+  a. runCutScene (interprete de steps) — RESUELTO: cutscene_run en
+     port/src/cutscene.c (hooks estilo EventEnv en cutscene.h); ops 0,1,
+     6,8,11 porteos 1:1; ops 2,3,4,5,7,9,10 -> hook log + completa (no los
+     usa la apertura). Modelo clave: el tail 0x359f8 corta el frame si
+     step[0]!=0 y si no encadena el siguiente step en el MISMO frame (bl
+     0x352d2 = bucle, no recursion); los steps de espera re-corren porque
+     count no avanza; passCutScene @0x894F4 la avanza drawCutScene
+     @0x58154 (~1 cada 31 frames, incondicional) y setCutScene NO la
+     toca: se hereda entre cutscenes encadenadas (cs5 depende de que cs3
+     la deje a -1). CLI `cutscene run <id> [frames]` + golden
+     tests/cutscene_run_test.py (cs3 226 frames, cs4 10, cs5 115).
+     Detalle completo en docs/contract_events.md 9. El cableado al nuevo
+     juego queda para (c).
   b. Id de la cutscene inicial: RESUELTO = 3. setCutScene tiene UN solo
      caller: runResult @0x362ec, caso instr B==10, sub-caso C==11
      (jumptable interna @0x36650 entrada 11 -> 0x36a80): setCutScene(F&0xff)

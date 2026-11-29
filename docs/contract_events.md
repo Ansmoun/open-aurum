@@ -280,8 +280,87 @@ bl 0x77060              ; update por frame comun
 ```
 
 `runCutScene @0x352c8` = dispatcher por-step: `step = cutSceneData[count]`
-(array de punteros instalado por setCutScene, malloc(0xc)/step) y switch
-sobre `step[1]` (op, 0..0xb, case_uhi con tabla @0x352ec): handlers
-op0=0x53344, op1=0x543b8, op2=0x38b4e, op3=0x3990a, op4=0x4232c,
-op5=0x3b582, op6=0x398cc, op7=0x478ec, op8=0x398ee, op9=0x5332e,
-op10=0x548f6, op11=0x3e306 (fuera del cuerpo, regresan por cola comun).
+(array de punteros instalado por setCutScene, malloc(0xc)/step; r6 =
+steps[r7] @0x352d8 con r7 = count @0x352ce) y switch sobre `(s16)step[1]`
+(op; si op > 0xb -> tail @0x352e6; si no case_uhi 0x7e9a4 con tabla u16
+inline @0x352ec, handler = 0x352ec + entry*2): op0=0x35304, op1=0x354c2,
+op2=0x35574, op3=0x355f8, op4=0x3564a, op5=0x3567a, op6=0x356cc,
+op7=0x357a2, op8=0x3580e, op9=0x3583c, op10=0x358e8, op11=0x3591c.
+
+### Interprete runCutScene @0x352c8: modelo de ejecucion (RE completo)
+
+```
+r7 = count (0x352ce)            ; el dispatcher 0x352d2 reindexa con r7
+loop:
+  step = steps[r7]              ; 0x352d8
+  handler por op (0..0xb)
+  completo?: checkFinishScene[r7]=1 (0x359e6/0x35a72) + count byte++ (0x359ee)
+  tail 0x359f8: si (s16)step[0] != 0 -> return (0x35a80)
+                si gate byte @0x894E8 != 0 -> return (siempre 0: unico
+                  writer setCutScene 0x3522e; sin writers en .text)
+                pass @0x894F4 = -1 (0x35a16), img_a @0x894F8 = -1 (0x35a20),
+                img_b @0x894FC = -1 (0x35a26), r7 = (s8)(r7+1) (0x35a14)
+                bl 0x352d2 -> siguiente step EN EL MISMO frame
+```
+
+- El `bl 0x352d2` re-entra SIN push lr: la "recursion" es un bucle plano;
+  solo se sale por el pop final 0x35a80. Los r7 del tail se descartan al
+  salir; el avance persistente es solo el count byte.
+- Los steps que esperan sin completar (fade a medio ir, imagen con pass
+  < umbral, unidad en camino) NO avanzan count -> re-corren el frame
+  siguiente. El flag step[0] de un step previo con stop evita que un step
+  posterior complete y se los salte (los datos de las cutscenes 3/4/5
+  cumplen esto: todo step de espera lleva step[0]=1).
+- El walk del op0 sub2 (0x35a2c: setUnitStatus(unit,1) + moveMapP 3px con
+  la tabla de direccion @0x89490 + updateCamera 0x34098) acaba en
+  `b 0x359f8`: TAMBIEN pasa por el tail.
+- Escaneo de llegada del op0 sub2 (0x35454..0x3546a): completo si
+  checkFinishScene[0..r7-1] son todos != 0 (compara contra r7 CORRIENTE,
+  0x35466 `cmp r2,r7`, no contra el count original).
+- `passCutScene` @0x894F4 NO la toca setCutScene (0x3519c..0x35230): se
+  hereda entre cutscenes encadenadas. La avanza `drawCutScene @0x58154`
+  (render, un caller 0x666c0 en el paint del juego): img_a @0x894F8++ por
+  frame (0x5817a); si img_a > 0x1e (0x5818c): pass = (u8)pass+1 (0x58196)
+  y img_a = (s16)img_b (0x58192; img_b solo elige variante de dibujado:
+  0 -> nada, 1 -> bl 0x58a88, otro -> bl 0x58c2e). Incondicional: pass
+  sube ~1 cada 31 frames haya o no imagen activa.
+
+### Handlers (todos con direccion; "completa" = checkFinish + count++)
+
+| op | dir | sub | semantica |
+|---|---|---|---|
+| 0 | 0x35304 | - | seleccion de unidad: s3==0 -> primer isHeroUnit @0x68d48 en 0x28 unidades (stride 0x1e0); s3>0 -> (short)unit+0x2 == s3; no encontrada y sub!=4 -> lider *(u32*)0x89318 (0x35376) |
+| 0 | - | 0 (0x35382) | setUnitStatus(unit,0) @0x68df0; completa |
+| 0 | - | 1 (0x35388) | setUnitDirection(unit,(s8)s4) @0x68de8; completa |
+| 0 | - | 2 (0x35396) | mover a tile (s4,s5): gate!=0 -> removeUnitPosition/cOtP/setUnitMapObjPosition (0x353b4) y completa; si no cPtO @0x70d10 de +0x92/+0x94: si distinto -> walk 0x35a2c (sin completar); si no setUnitStatus(unit,0) + scan checkFinishScene[0..r7-1] (0x35454): todos 1 -> completa, si no espera |
+| 0 | - | 3 (0x3546c) | setUnitStatus(unit,4); completa |
+| 0 | - | 4 (0x35476) | addNewUnit((s16)s3,2) @0x56df8 + dropUnit(map,s4,s5,*ret,1) @0x338cc; completa |
+| 0 | - | 5 (0x354b4) | deleteGroupUnit(2,(s16)s3) @0x59088; completa |
+| 1 | 0x354c2 | 0 | gate==0: setCamera(map,1,s4,s5) @0x33fe4 + updateCamera @0x34098: != 0 -> completa, 0 -> espera; gate!=0: setCamera(map,0,s4,s5) instantaneo y completa |
+| 1 | - | 1 (0x35544) | setCamera(map,2,-1,(s8)unit->byte0) con la misma seleccion (fallback lider 0x35a78); completa |
+| 2 | 0x35574 | 0/1 | quest: estado u16 @0x8949C[s3] = 3 (sub0, + removeQuestReceiveData 0x56ca4 + putNewAlert(s3,1)) o 2 (sub1, + putQuestReceiveData 0x56c58 + putNewAlert(s3,0)); questEmoticonCheck(map); completa (nunca espera) |
+| 3 | 0x355f8 | 0/1 | item: putItemToInven(s3,s4) (si 0 -> alerta 3) / removeItemFromInven(s3,s4); completa |
+| 4 | 0x3564a | 0/1 | sonido: gate==0 -> play(s3) / BGM_StopMusic+stop; completa |
+| 5 | 0x3567a | 0 | gate!=0 -> espera; latch @0x89480: vib(s3) + setShake((s8)s4,4) + updateShake; completa |
+| 6 | 0x356cc | 0 OUT | nivel u16 @0x89488: gate!=0 -> 0 y completa; > 15 -> -15 y espera; si no 0, flag @0x89484 = 0 y completa |
+| 6 | - | 1 IN | 1a ejecucion (latch @0x89480): flag=1 + u32 @0x89484 = 0; nivel < 0xf0 -> +15 y espera; si no 0xff y completa |
+| 6 | - | 2/3 | escribe 1/2 en byte @0x894F0 (signo abierto) y completa |
+| 7 | 0x357a2 | 0 | teleport: global u16 = s3; cOtP(s4),cOtP(s5) @0x70d04 -> unit lider +0x92/+0x94; si global coincide -> setAllUnitPosition + setGameStatusGamePlaying(1); completa |
+| 8 | 0x3580e | 0 | dialogStore @0x893A4 = s3; completa + setGameStatusGamePlaying(2) @0x5a8c4 (el sistema de dialogo toma el control; al cerrar, el caso status 2 @0x65cfe restaura el status de retorno @0x89378 via nextDialogSetting @0x5a6b8 con timer de cierre 0x14 @0x89AEC) |
+| 9 | 0x3583c | 0/1 | createEffectObject (sub0: unidad por id s4 con fallback lider, tile/dir de la unidad; sub1: cOtP(s4/s5)); completa |
+| 10 | 0x358e8 | 0 | espera: latch @0x89480 -> contador u16 @0x894E4 = -1; contador++; != (s16)s3 -> espera; igual -> completa |
+| 11 | 0x3591c | 0/1 | imagen: pass == -1 -> pass=0, img_a=0, img_b=sub, loadCutSceneImage (bl 0x570c0); espera mientras pass < 7 (sub0, 0x359d2) / < 3 (sub1, 0x359b6); al pasar pass=-1, img_b=-1, freeCutSceneImage @0x571d8, completa |
+
+Port: `cutscene_run` en `port/src/cutscene.c` (hooks estilo EventEnv en
+`port/src/cutscene.h`); ops 2,3,4,5,7,9,10 no los usa la apertura (3/4/5
+solo usan 0,1,6,8,11): el port los reporta por el hook log y completa
+(minima adaptacion, regla ENV 0.1). CLI: `paperdoll <root> cutscene run
+<id> [frames]` con hooks de grabacion; golden `tests/cutscene_run_test.py`
+(cs3 = 226 frames con pacing real de imagen, cs4 = 10, cs5 aislado = 115
+y sin IMG: ver nota del test sobre passCutScene heredado).
+
+Preguntas abiertas (no bloquean): writer del gate byte @0x894E8 (unico
+writer encontrado: setCutScene =0; candidato indirecto: setUnitStatus
+@0x68df0 limpia *(u8*)(*(u32*)0x893A0) para heroes con status 4/6/0xb/0x2d);
+significado exacto de 0x894F0 (op6 subs 2/3); 0x58c2e/0x58a88 (variantes
+de drawCutScene, nombres no en INDEX).

@@ -1373,6 +1373,9 @@ int main(int argc, char **argv)
         Image img = { .data = vp->px, .width = VIEW_W, .height = VIEW_H,
                       .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
         screen_tex = LoadTextureFromImage(img);
+        /* Escalado puro (nearest), sin filtro bilinear: el original renderiza
+         * a la resolucion virtual y el GLSurface la escala sin filtrar. */
+        SetTextureFilter(screen_tex, TEXTURE_FILTER_POINT);
     }
 
     int debug = 0;

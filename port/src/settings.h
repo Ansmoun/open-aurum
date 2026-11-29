@@ -30,7 +30,14 @@ enum {
     SA_COUNT
 };
 
+/* Version del LAYOUT del struct persistido: si un fichero guardado tiene
+ * otra version, se descarta y se usan defaults (evita que campos reordenados
+ * dejen keys[]/lang desalineados, como paso con el fichero del usuario:
+ * Enter muerto, SPACE = back, UP muerto). */
+#define SETTINGS_VERSION 2
+
 typedef struct Settings {
+    int version;        /* SETTINGS_VERSION; primero para validarlo antes */
     int vibration;      /* original: vib(500) al togglear (solo Android) */
     int minimap;        /* original: gate del minimapa HUD */
     int music;          /* original: off -> BGM_StopMusic; on -> play(track) */

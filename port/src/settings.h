@@ -42,6 +42,10 @@ typedef struct Settings {
     int bgm_vol;        /* port: 0..10 */
     int sfx_vol;        /* port: 0..10 */
     int debug_overlay;  /* port: telemetria (F1) visible */
+    int lang;           /* 0=EN 1=ES 2=JP 3=KO: MISMO codigo que
+                         * loadDialogBuffer @0x5a77c (dialog.c). EN/JA/KO son
+                         * los 3 locales del arsc; ES = traduccion del port
+                         * (SDIADATA + strtable_es_data.h). Default 1 (ES). */
     int keys[SA_COUNT]; /* raylib KeyboardKey por accion */
 } Settings;
 

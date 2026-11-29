@@ -5,23 +5,47 @@
 #include <string.h>
 
 #include "gamedata.h"
-#include "strtable_data.h"
+#include "strtable_es_data.h"
 
-/* Busqueda binaria: STRTABLE se emite ordenado por num
- * (tools/extract_strings.py). */
-const char *strtable_get(int num)
+/* Idioma activo (settings.lang): 0=EN, 1=ES, 2=JP, 3=KO — MISMO codigo que
+ * loadDialogBuffer @0x5a77c (dialog_scene_path: 0 EDIADATA, 1 SDIADATA,
+ * 2 JDIADATA, resto diaData KO). Default EN (arsc default); rayapp lo fija
+ * desde los settings persistidos al arrancar. */
+static int g_lang;
+
+void strtable_set_lang(int lang) { g_lang = lang; }
+int strtable_get_lang(void) { return g_lang; }
+
+/* Busqueda binaria en una tabla ordenada por num. */
+static const char *table_get(const StrEntry *tab, int n, int num)
 {
-    int lo = 0, hi = STRTABLE_N - 1;
+    int lo = 0, hi = n - 1;
     while (lo <= hi) {
         int mid = (lo + hi) / 2;
-        if (STRTABLE[mid].num == num)
-            return STRTABLE[mid].text;
-        if (STRTABLE[mid].num < num)
+        if (tab[mid].num == num)
+            return tab[mid].text;
+        if (tab[mid].num < num)
             lo = mid + 1;
         else
             hi = mid - 1;
     }
     return NULL;
+}
+
+const char *strtable_get(int num)
+{
+    const char *s = NULL;
+    if (g_lang == 1)
+        s = table_get(STRTABLE_ES, STRTABLE_ES_N, num);   /* port (ver .h) */
+    else if (g_lang == 2)
+        s = table_get(STRTABLE_JA, STRTABLE_JA_N, num);   /* arsc 'ja' */
+    else if (g_lang >= 3)
+        s = table_get(STRTABLE_KO, STRTABLE_KO_N, num);   /* arsc 'ko' */
+    /* fallback: EN (pool default del arsc); ES/JA/KO traen 2062 entradas
+     * cada uno pero la tabla ES del port es solo la UI que usa el port. */
+    if (!s)
+        s = table_get(STRTABLE, STRTABLE_N, num);
+    return s;
 }
 
 /* HERO_0 -> -1, HERO_1 -> -2, HERO_2 -> -3 (tools/extract_strings.py). */

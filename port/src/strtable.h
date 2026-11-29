@@ -13,6 +13,13 @@
 /* Clave numerica (CHAR_NAME guarda "261"; prompts guardan "KEY_STR_192"). */
 const char *strtable_get(int num);
 
+/* Idioma activo: 0=EN, 1=ES, 2=JP, 3=KO (mismo codigo que
+ * loadDialogBuffer @0x5a77c en dialog.c). EN = pool default del arsc;
+ * ES = traduccion del port (strtable_es_data.h, no existe en el arsc);
+ * JP/KO = pools 'ja'/'ko' reales del arsc. Claves ausentes -> EN. */
+void strtable_set_lang(int lang);
+int strtable_get_lang(void);
+
 /* Acepta "261" o "KEY_STR_261"; -1 o NULL -> NULL. */
 const char *strtable_get_key(const char *key);
 

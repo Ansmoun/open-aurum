@@ -64,7 +64,7 @@ static int opt_n_rows(const OptionsMenu *m)
     if (m->page == OPT_PAGE_GAME)
         return 5;
     if (m->page == OPT_PAGE_PORT)
-        return 8;
+        return 9;
     return SA_COUNT;
 }
 
@@ -78,7 +78,7 @@ static int opt_rows_per_col(int page)
     if (page == OPT_PAGE_GAME)
         return 5;
     if (page == OPT_PAGE_PORT)
-        return 4;
+        return 5;   /* 9 filas = 5+4, mismo ritmo que la pagina de teclas */
     return 5;
 }
 
@@ -120,9 +120,17 @@ static int opt_value(const OptionsMenu *m, int row, char *buf, int cap)
         case 3:
             snprintf(buf, cap, s->filter ? "BILINEAR" : "POINT");
             return OR_CYCLE;
-        case 4: snprintf(buf, cap, "%d/10", s->bgm_vol); return OR_ADJ;
-        case 5: snprintf(buf, cap, "%d/10", s->sfx_vol); return OR_ADJ;
-        case 6: snprintf(buf, cap, s->debug_overlay ? "ON" : "OFF"); return OR_TOGGLE;
+        case 4: {
+            static const char *LANG_NAMES[4] = {
+                "ENGLISH", "ESPANOL", "JAPANESE", "KOREAN"
+            };
+            int lg = s->lang;
+            snprintf(buf, cap, "%s", LANG_NAMES[(lg < 0 || lg > 3) ? 0 : lg]);
+            return OR_CYCLE;
+        }
+        case 5: snprintf(buf, cap, "%d/10", s->bgm_vol); return OR_ADJ;
+        case 6: snprintf(buf, cap, "%d/10", s->sfx_vol); return OR_ADJ;
+        case 7: snprintf(buf, cap, s->debug_overlay ? "ON" : "OFF"); return OR_TOGGLE;
         default: snprintf(buf, cap, "KEYS >"); return OR_ENTER;
         }
     }
@@ -133,25 +141,29 @@ static int opt_value(const OptionsMenu *m, int row, char *buf, int cap)
 static const char *opt_label(int page, int row)
 {
     static const char *game_labels[5];
-    static const char *port_labels[8];
     if (page == OPT_PAGE_GAME) {
         game_labels[0] = strtable_get(20);   /* "Vibration" */
         game_labels[1] = strtable_get(21);   /* "Mini Map" */
-        game_labels[2] = "Music";            /* sin entrada en strtable */
+        game_labels[2] = (strtable_get_lang() == 1) ? "Musica"
+                            : "Music";   /* sin entrada en strtable */
         game_labels[3] = strtable_get(22);   /* "Sound Effects" */
         game_labels[4] = "PORT OPTIONS";
         return game_labels[row];
     }
     if (page == OPT_PAGE_PORT) {
-        port_labels[0] = "FULLSCREEN";
-        port_labels[1] = "V-SYNC";
-        port_labels[2] = "RESOLUTION";
-        port_labels[3] = "FILTER";
-        port_labels[4] = "MUSIC VOL";
-        port_labels[5] = "SFX VOL";
-        port_labels[6] = "DEBUG";
-        port_labels[7] = "KEYS >";
-        return port_labels[row];
+        /* etiquetas del port (pantalla sin equivalente en el binario); ES
+         * solo con lang 1, sin acentos (fuente sin glifos). */
+        static const char *port_labels_en[9] = {
+            "FULLSCREEN", "V-SYNC", "RESOLUTION", "FILTER", "LANGUAGE",
+            "MUSIC VOL", "SFX VOL", "DEBUG", "KEYS >"
+        };
+        static const char *port_labels_es[9] = {
+            "PANTALLA COMPLETA", "V-SYNC", "RESOLUCION", "FILTRO", "IDIOMA",
+            "MUSICA VOL", "SFX VOL", "DEBUG", "TECLAS >"
+        };
+        const char **pl = (strtable_get_lang() == 1) ? port_labels_es
+                                                     : port_labels_en;
+        return pl[row];
     }
     return SA_NAMES[row];
 }
@@ -216,15 +228,20 @@ static void opt_activate(OptionsMenu *m, Audio *audio)
             s->filter ^= 1;
             opt_set_apply(m, OPT_APPLY_FILTER);
             break;
-        case 4:
+        case 4: {
+            s->lang = (s->lang >= 3) ? 0 : s->lang + 1;
+            strtable_set_lang(s->lang);
+            break;
+        }
+        case 5:
             if (s->bgm_vol < 10) s->bgm_vol++;
             opt_set_apply(m, OPT_APPLY_AUDIO);
             break;
-        case 5:
+        case 6:
             if (s->sfx_vol < 10) s->sfx_vol++;
             opt_set_apply(m, OPT_APPLY_AUDIO);
             break;
-        case 6:
+        case 7:
             s->debug_overlay ^= 1;
             break;
         default:
@@ -255,13 +272,20 @@ static void opt_adjust(OptionsMenu *m, int dir, Audio *audio)
         s->filter = (s->filter + 1) & 1;
         opt_set_apply(m, OPT_APPLY_FILTER);
         break;
-    case 4:
+    case 4: {
+        s->lang += dir;
+        if (s->lang < 0) s->lang = 3;
+        if (s->lang > 3) s->lang = 0;
+        strtable_set_lang(s->lang);
+        break;
+    }
+    case 5:
         s->bgm_vol += dir;
         if (s->bgm_vol < 0) s->bgm_vol = 0;
         if (s->bgm_vol > 10) s->bgm_vol = 10;
         opt_set_apply(m, OPT_APPLY_AUDIO);
         break;
-    case 5:
+    case 6:
         s->sfx_vol += dir;
         if (s->sfx_vol < 0) s->sfx_vol = 0;
         if (s->sfx_vol > 10) s->sfx_vol = 10;
@@ -378,15 +402,19 @@ void optionsmenu_paint(OptionsMenu *m, Canvas *vp, UiTextList *text,
                         i == m->cursor[m->page] ? 0xffffff : OPT_COL_DIM);
         }
     }
+    int es = (strtable_get_lang() == 1);
     if (m->page == OPT_PAGE_PORT)
-        uitext_push(text, "LEFT/RIGHT ADJUST   ENTER SELECT", OPT_XC, 0x110,
-                    4, OPT_COL_DIM);
+        uitext_push(text, es ? "IZQ/DER AJUSTAR   ENTER ELEGIR"
+                             : "LEFT/RIGHT ADJUST   ENTER SELECT",
+                    OPT_XC, 0x110, 4, OPT_COL_DIM);
     else if (m->page == OPT_PAGE_KEYS)
-        uitext_push(text, "ENTER REBIND   ESC BACK", OPT_XC, 0x110, 4,
-                    OPT_COL_DIM);
+        uitext_push(text, es ? "ENTER REASIGNAR   ESC VOLVER"
+                             : "ENTER REBIND   ESC BACK",
+                    OPT_XC, 0x110, 4, OPT_COL_DIM);
     if (m->capture >= 0)
-        uitext_push(text, "PRESS A KEY (ESC CANCELS)", OPT_XC, 0x114, 1,
-                    0xe7ad60);
+        uitext_push(text, es ? "PULSA UNA TECLA (ESC CANCELA)"
+                             : "PRESS A KEY (ESC CANCELS)",
+                    OPT_XC, 0x114, 1, 0xe7ad60);
     (void)audio;
 }
 

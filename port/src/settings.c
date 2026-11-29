@@ -14,6 +14,7 @@ static Settings s_settings = {
     0, 0, 2, 0,       /* fullscreen, vsync, win_scale, filter */
     10, 10,           /* bgm_vol, sfx_vol */
     0,                /* debug_overlay */
+    1,                /* lang: ES (traduccion del port, peticion del usuario) */
     { RL_KEY_UP, RL_KEY_DOWN, RL_KEY_LEFT, RL_KEY_RIGHT,
       RL_KEY_ENTER, RL_KEY_ESC, 32 /* SPACE */, 77 /* M */, 69 /* E */ }
 };
@@ -48,9 +49,16 @@ void settings_load(void)
     Settings st = s_settings;
     int *fields = (int *)&st;
     size_t n = sizeof(Settings) / sizeof(int);
-    if (fread(fields, sizeof(int), n, f) == n)
+    /* lectura tolerante: ficheros de versiones previas del port tienen menos
+     * campos (lang se anadio al final); los que falten quedan a default en
+     * vez de descartar el fichero entero. */
+    if (fread(fields, sizeof(int), n, f) > 0)
         s_settings = st;
     fclose(f);
+    /* ficheros previos al campo lang: su byte en esa posicion era
+     * keys[0] (una tecla raylib, p.ej. 265). Idioma fuera de 0..3 -> ES. */
+    if (s_settings.lang < 0 || s_settings.lang > 3)
+        s_settings.lang = 1;
 }
 
 void settings_save(void)

@@ -901,7 +901,8 @@ static void eh_on_dialog(struct EventEnv *ev, int scene)
     if (g_dlg_open && g_dialog_scene == scene)
         return;
     char path[512];
-    dialog_scene_path(path, sizeof path, g_assets_root, 1, scene);
+    dialog_scene_path(path, sizeof path, g_assets_root,
+                      settings_get()->lang, scene);
     Dialog *d = dialog_load(path);
     if (!d) return;
     if (g_dialog) dialog_free(g_dialog);
@@ -1238,9 +1239,11 @@ static int world_setup(int leader_char)
     g_camenv = (CameraEnv){ g_ss.off_x, g_ss.off_y, g_ss.render_w, g_ss.render_h,
                             0, 1, &g_shake_byte };
 
-    /* --- dialogo inicial demo (escena 3, espanol: lang 1 -> SDIADATA);
-     * los dialogos de eventos ya entran por eh_on_dialog (handler 7). --- */
-    dialog_scene_path(path, sizeof path, g_assets_root, 1, g_dialog_scene);
+    /* --- dialogo inicial demo (escena 3, idioma de settings: 0=EN
+     * EDIADATA, 1=ES SDIADATA, 2=JP, 3=KO); los dialogos de eventos ya
+     * entran por eh_on_dialog (handler 7). --- */
+    dialog_scene_path(path, sizeof path, g_assets_root,
+                      settings_get()->lang, g_dialog_scene);
     g_dialog = dialog_load(path);
 
     /* --- items demo --- */
@@ -1413,6 +1416,7 @@ int main(int argc, char **argv)
 
     /* --- settings (antes de la ventana: vsync y tamaño inicial) --- */
     settings_load();
+    strtable_set_lang(settings_get()->lang);   /* menus en el idioma elegido */
     const Settings *s0 = settings_get();
 
     /* --- raylib --- */

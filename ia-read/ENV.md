@@ -1,6 +1,7 @@
 # ENTORNO DEL SANDBOX — todo lo que una IA sucesora debe saber de antemano
 
-Ultima actualizacion: 2025-11-29 (sesion "raylib 6 + hoja de ruta").
+Ultima actualizacion: sesion "cableado del flujo de nuevo juego (intro por
+cutscene 3->4, mapa 1)" (ver §10c). Suite 24/24.
 
 ## 0. Reglas del proyecto (leer ANTES de tocar codigo)
 
@@ -32,7 +33,7 @@ Ultima actualizacion: 2025-11-29 (sesion "raylib 6 + hoja de ruta").
 - `extracted/assets/res/` assets reales del APK (raiz de assets para rayapp).
 - `original/`          APK original (classes.dex, lib/libGameNDKLIB.so, etc.).
 - `port/`              el port C99. `port/build/rayapp` = front-end raylib.
-- `tests/`             21 suites doradas (`python3 tests/*_test.py`; 0 = verde).
+- `tests/`             23 suites doradas (`python3 tests/*_test.py`; 0 = verde).
 - `docs/`              contratos por subsistema (`contract_*.md`), FALLOS.md,
   ROADMAP.md, evidencia/ (capturas).
 - `ia-read/`           ESTE documento + scripts de setup del sandbox.
@@ -150,6 +151,20 @@ Ejecucion:
     #                       textos del canvas con la fuente 5x7 CPU
     #                       (uitext_font.inc, 47 glifos) para poder leerlos en el
     #                       PNG. NO activar en paths normales.
+    #   RAYAPP_AUTOPLAY=1   hook SOLO de verificacion (patron MM_OVERLAY):
+    #                       avanza el dialogo de cutscene cada 45 frames para
+    #                       recorrer la cadena de intro completa en una
+    #                       corrida headless (traza START/END en stderr).
+    #   RAYAPP_WHITE_BG=1   hook SOLO de verificacion: en optionsmenu_paint llena
+    #                       el fondo de BLANCO en vez de negro, para comparacion
+    #                       pixel a pixel (numpy) del skin de cajas alpha 0xb2:
+    #                       blend sobre blanco = valor conocido (ej. caja titulo
+    #                       caso 0x11 -> 0x5d6a74 plano). Patron igual a
+    #                       RAYAPP_TEXT_CANVAS. NO activar en paths normales.
+    #   RAYAPP_ASPECT=x.xx    SOLO headless (--png): aspecto de la ventana simulado
+    #                       para el canvas dinamico de menus (default 1.5 = 480x320;
+    #                       1.7777 = 16:9 -> canvas 569x320, 1.3333 = 4:3 -> clamp
+    #                       440x320). El gameplay siempre vuelve a 480x320.
 
     # binarios CLI por subsistema (port/build/): paperdoll, map, dialog,
     # event, move, npc, camera, boss, objdraw, unitstat, item, mystat,
@@ -160,7 +175,7 @@ Ejecucion:
 
 1. Suite dorada SIEMPRE, desde la RAIZ del repo (no desde port/):
    `for t in tests/*_test.py; do python3 $t >/dev/null 2>&1 || echo FALLA: $t; done`
-   (21/21 en el baseline actual; requieren `port/build/paperdoll`:
+   (23/23 en el baseline actual; requieren `port/build/paperdoll`:
    `make` en port/ primero). Verde antes de commit.
 2. Para cambios visuales: UNA captura representativa por fix con `--shot`
    (o `--png` si es logica pura del canvas) + pixel-diff programatico contra
@@ -185,6 +200,30 @@ Ejecucion:
   con PIL antes de medir. El texto de la capa raylib (fe_draw_uitext) TAMBIEN
   sale volteado dentro del shot. Para logica del canvas usar `--png` (sin
   flip, sin texto).
+- **TakeScreenshot bajo RLSW es INUTILIZABLE para verificacion precisa**
+  (2025-11-29, segunda ronda ademas del flip/swap de 6): el shot devuelve
+  contenido de frames mezclados, no coincide ni con el canvas ni con la
+  ventana. Herramienta correcta: `ia-read/src/xshot.c` captura a nivel X11
+  (lo que de verdad ve el usuario, sin flip ni swap):
+      cc -O2 -o /tmp/xshot ia-read/src/xshot.c -I<x11root>/usr/include \
+         -L<x11root>/usr/lib/x86_64-linux-gnu -lX11 -lxcb -lXau -lXdmcp
+  Lanzar rayapp en background con `--shot /tmp/ignored.png 400 --screen ...`
+  (modo windowed largo), capturar con `/tmp/xshot out.ppm "AurumBlade"`
+  (busca la ventana por titulo) y medir el PPM con Python.
+- `RAYAPP_DUMP_CANVAS=1` (en rayapp): vuelca el canvas real de la ventana
+  a /tmp/canvas_win.png justo antes de UpdateTexture (verificar contenido
+  del canvas en el camino windowed sin depender de capturas).
+- **OJO con los scripts de demo**: `--png/--shot --screen title|options`
+  inyectan teclas (g_demo_title empieza en frame 15: DOWN,DOWN,ENTER;
+  g_demo_options en frame 20) y CAMBIAN DE PANTALLA antes de la captura si
+  el frame de corte es tardio. Capturar antes de la primera tecla (frames
+  < 15) o ajustar el script; si no, se analiza OTRA pantalla sin saberlo
+  (asi nacio el "misterio del desfase +26" y la "captura anomala": ambos
+  eran frames post-ENTER mostrando settings/options + flip del shot).
+- `--png`/`--shot` se ejecutan desde `port/` (assets_root es relativo al
+  cwd): `cd port && ./build/rayapp ../extracted/assets/res --png ...`.
+  Desde la raiz el canvas sale NEGRO (no encuentra assets) y parece un bug
+  de render cuando solo es un error de ruta.
 - `audio_init` devuelve NULL sin dispositivo de audio: NO es un fallo; el
   rayapp degrada a silencio. No "arreglar" eso.
 - El parseo de args del rayapp empieza en i=2 (argv[1] = assets_root).
@@ -214,11 +253,14 @@ Ejecucion:
   - push a `main` = trabajo incremental normal (NO dispara beep).
   - push a la rama `notify` = LOTE TERMINADO, el usuario debe revisar el
     avance (el daemon de su maquina pita 3 veces en 1.5s, beep3.wav).
-- Como mandar la senal: `git push --force-with-lease origin notify`
-  (rama notify = puntero movil, se reescribe sobre el hash anterior; NO es
-  parte de main). Antes: `git branch -f notify HEAD` o
-  `git checkout -B notify && git checkout -` ... mas simple: crear commit
-  vacio directamente en la rama notify.
+- Como mandar la senal (commit de senal SOLO en la rama notify, main
+  intacto; fast-forward, sin fuerza). IMPORTANTE: el padre debe ser la
+  cabeza REMOTA de notify (git fetch origin notify; usar FETCH_HEAD), NO
+  HEAD de main (si notify esta adelantada el push seria non-fast-forward):
+      git fetch origin notify
+      NEW=$(git commit-tree 'FETCH_HEAD^{tree}' -p FETCH_HEAD -m "SENAL: <resumen del lote>")
+      git push origin $NEW:refs/heads/notify
+  Verificar con `git ls-remote origin refs/heads/notify` que el hash cambio.
 - El daemon (`ia-read/notify/notify-daemon.sh`) hace polling de
   `git ls-remote origin refs/heads/notify` cada 30s. Instalacion en Void:
   `ia-read/notify/README.md` (notify-start.sh + autostart de sesion o cron;
@@ -227,3 +269,134 @@ Ejecucion:
   pitido al arrancar.
 - Regla para la IA sucesora: al cerrar cada lote de trabajo verificado,
   actualizar la rama `notify` ademas de pushear main.
+
+## 10. Estado del lote (actualizar al cierre de cada sesion)
+
+- ULTIMO LOTE A (menus + idioma + cutscene loader; commits 89fc082, 5e46583,
+  c775e7a, bc6f1d2):
+  1. Encabezado de settings 1:1 (caja caso 0x11 de grp_ui_width_box, titulo
+     0x94a6c4, KEY_STR_2). Verificado con RAYAPP_WHITE_BG=1 + numpy.
+  2. Preview idle animado en seleccion de heroe (SelectHero.frame_ac replica
+     u16@0xac de la unidad; bloque idle dir 0 = 8 frames). Fix de artefacto:
+     el demo script de gameplay contaminaba capturas `--screen select`
+     (g_demo_none en rayapp.c).
+  3. Idioma en Opciones, ES por defecto. El arsc trae 3 locales (EN default
+     @0x5F5B8, ja @0x6C57C, ko @0x79540; NO existe 'es' -> ES es traduccion
+     del port en strtable_es_data.h, sin acentos). settings.lang
+     0=EN 1=ES 2=JP 3=KO (mismo codigo que loadDialogBuffer), fila LANGUAGE
+     en pagina PORT (9 filas 5+4).
+  4. Cutscenes: setCutScene @0x3516c porteado (port/src/cutscene.{c,h} + CLI
+     `cutscene <id>` + test golden 16/16). CORRECCION del formato (verificada
+     en asm, ELF 0x2516c): [u8 0x01][u16 LE = 6*n][n x 6 shorts LE],
+     total = hdr/6 (idiv 6 @0x351a6), step = malloc(0xc) + 6 readDataShort
+     (0x351d6..0x351f2); checkFinishScene[i] = 0 en la carga (0x351c0). El
+     formato 3*n/3-shorts anterior agrupaba mal (mezclaba args con ops).
+     Semantica de ops: 8 = dialogo escena D (s[3]); 11 = imagen fullscreen;
+     6 = fade; 0 = unidad. checkRunCutScene @0x35280: count>=total ->
+     setGameStatusGamePlaying(1) + putEvent(2,7,0x13,id) — la apertura de
+     la historia va por cutscene, el mapa 0 NO tiene handler de dialogo
+     (B=7).
+- LOTE B (infra del usuario + controles; commits e11dc5c, aecd612, 2338e7d,
+  92bb494; suite 23/23 con settings_test nuevo):
+  5. build.sh x3: (a) git log abria el paginador less en TTY y el script
+     quedaba colgado -> GIT_PAGER=cat + log truncado 140 chars; (b) el
+     pull --rebase se colgaba en silencio con su internet lento -> reemplazado
+     por probe (ls-remote, timeout 30s) + fetch con ticker de segundos y
+     timeout 600s + modo sin-red (sigue con codigo local); (c) criterio de
+     compilacion por SELLO port/build/.built_at = hash de HEAD: un binario
+     de un commit anterior SI se recompila aunque el pull no traiga nada.
+  6. Fix controles de menus (queja: Enter no confirmaba, SPACE volvia atras,
+     UP muerto; en el titulo Enter si iba porque no usa la tabla): el
+     ~/.openaurum_options.bin del usuario fue escrito por un layout anterior
+     del struct Settings y keys[] quedo desalineado. Fix: campo `version`
+     como PRIMER int del struct (SETTINGS_VERSION=2, en settings.h); load
+     con version distinta -> defaults; tecla fuera del rango raylib
+     plausible (32..126 / 256..348) -> default de la accion; clamps de
+     lang/win_scale/filter/volumenes. Test: tests/settings_test.py +
+     tests/settings_fix_test.c (4 casos). OJO SUCESORA: al añadir campos al
+     struct Settings, SUBIR SETTINGS_VERSION y mantener el campo version
+     como primer int.
+- ESTADO DEL USUARIO (su maquina, tras estos fixes): su fichero de opciones
+  viejo se descarta UNA vez (version mismatch) y se regenera con defaults
+  (lang ES, ENTER confirma, ESC atras). build.sh le muestra probe de
+  conexion + ticker; si github no responde, compila y corre con lo local.
+- PENDIENTE SIGUIENTE LOTE (en orden):
+  a0. REGLA NUEVA del usuario: NINGUN trabajo visual sin referencia del
+      original (video/grabacion). Leer ia-read/REFERENCIA-VISUAL.md ANTES
+      de portear presentacion: prioridad retratos + nombre de hablante en
+      dialogos, animacion NPC, desatascar cs5 (drawWarStat @0x5cc16),
+      esqueletos, transformacion de Marduk.
+  a. runCutScene (interprete de steps) — RESUELTO: cutscene_run en
+     port/src/cutscene.c (hooks estilo EventEnv en cutscene.h); ops 0,1,
+     6,8,11 porteos 1:1; ops 2,3,4,5,7,9,10 -> hook log + completa (no los
+     usa la apertura). Modelo clave: el tail 0x359f8 corta el frame si
+     step[0]!=0 y si no encadena el siguiente step en el MISMO frame (bl
+     0x352d2 = bucle, no recursion); los steps de espera re-corren porque
+     count no avanza; passCutScene @0x894F4 la avanza drawCutScene
+     @0x58154 (~1 cada 31 frames, incondicional) y setCutScene NO la
+     toca: se hereda entre cutscenes encadenadas (cs5 depende de que cs3
+     la deje a -1). CLI `cutscene run <id> [frames]` + golden
+     tests/cutscene_run_test.py (cs3 226 frames, cs4 10, cs5 115).
+     Detalle completo en docs/contract_events.md 9. El cableado al nuevo
+     juego queda para (c).
+  b. Id de la cutscene inicial: RESUELTO = 3. setCutScene tiene UN solo
+     caller: runResult @0x362ec, caso instr B==10, sub-caso C==11
+     (jumptable interna @0x36650 entrada 11 -> 0x36a80): setCutScene(F&0xff)
+     de la instruccion de evento. Disparo: mapa 1 (NO el 0), rec 0,
+     trig [2,4,0,0,0,0] + cond globals[0]==0 (CORRECCION: el comparando
+     del tipo 3 es A@7=0, getStatusValue(0)=0; el 13 esta en E@6, campo
+     que el tipo 3 NO lee — checkEvent @0x34890: globals[B] op A),
+     instr B=10 C=11 A=0x13 F=3.
+     Cadena en mapa 1: 3 ->(rec 4) 4 ->(rec 1) ... ->(rec 2) 5 ->(rec 3).
+     Cross-check: dialogos 0,1 (tortura) / 3,4,5 (batalla) / 6,7,8,9
+     (resurreccion, «Hoya») siguen el orden del corpus ES. Detalle
+     completo en docs/contract_events.md §9.
+  c. Cablear flujo real de nuevo juego en rayapp.c — RESUELTO: world_setup
+     carga mapData_1.dat, lider en (13,12) dir 4 (sitio A @0x52680-0x5268c
+     + setUnitDirection(leader,4) @0x52670), sin dialogo demo; primer
+     frame de APP_PLAYING: putEvent(2,4,0,0) + event_run (@0x65886) ->
+     rec 0 -> setCutScene(3) via handler 7 C==11 (nuevo hook on_cutscene
+     en event.h/c: prefijo comun globals[143]=(s16)F @0x36a6a +
+     setUnitStatus(leader,0) @0x36a88 + setCutScene(F&0xff) @0x36a92);
+     bucle con rama status 6: pacing drawCutScene @0x58174-0x58196 +
+     cutscene_run; dialogo de op 8 bloquea el interprete (status 2) y se
+     avanza con E/tap (sin putEvent(2,6,9): ese es el cierre de juego);
+     on_end -> putEvent(2,7,0x13,id) @0x35274 + event_run + s_bgm_tick=1.
+     Verificado headless (RAYAPP_AUTOPLAY=1, hook de verificacion):
+     cs3 -> rec4 (spawn grupo 212 + cs4) -> rec1; walk del op0 sub2 real
+     (lider camina a (16,20) en cs4). cs5 queda bloqueado por el
+     productor del trig (2,15,3,x): drawWarStat guia de quest @0x5cc16
+     (byte==0x19), sin portear (lote f). Overlay del fade: flag @0x89480
+     (IN lo activa @0x3574a, OUT lo quita al completar) + nivel @0x89488
+     alpha 255-nivel. Evidencia: docs/evidencia/newgame_intro_mapa1.png.
+  c2. Presentacion del dialogo (regla 2a de REFERENCIA-VISUAL): RESUELTO.
+     Retrato + nombre del hablante en los dialogos de la intro (y de todo
+     dialogo del motor): checkDialogHeadAndEmoticon @0x5a100 (speaker por
+     linea -> indice dialogHead: 0=heroe(dialogImgNumber), 0xf->3, 0x11->4,
+     0x12->5, 0x14->6, 0x15->7, resto sin retrato) + loadDialogHeadImg
+     @0x5a0b8 (res/dialogHead/dialogHead_N.png, 8 imagenes) + composicion de
+     drawDialog @0x5ac54 (retrato anclado abajo, izq si speaker<=0xb / der
+     si no, DETRAS de la caja de 100px; placa de nombre sobre la caja con
+     el nombre centrado; texto dentro) + nombre via CHAR_NAME @0x102210
+     (speaker*0x39+8 -> clave strtable; verificado: 17=Simon 18=Marduk
+     20=Gordon 21=Kirie 45=Village People 0=Allen). Eliminada la caja de
+     debug ("escena N, entrada M/K"). Caja con fill plano 0x000000@cc +
+     borde 0x71717f (aproximacion del 9-slice de drawGameUIBaseDialogueBox
+     @0x718ac, pendiente de referencia visual). Verificado headless
+     (RAYAPP_AUTOPLAY=1 RAYAPP_TEXT_CANVAS=1, frames 60/120/180): retrato,
+     caja, placa y texto por pixel (texto blanco, nombre 0xd1b0ff, borde
+     0x63d2). Evidencia: docs/evidencia/intro_dialogo_retrato.png.
+     Suite 24/24. Cola restante de REFERENCIA-VISUAL 2: b (animacion NPC),
+     c (cs5/productor), d (esqueletos/transformacion).
+  d. Fallo #10 (FALLOS.md): drawNewGame @0x4af70 (seleccion de slot) sin
+     portear; cancelar en seleccion va al menu en vez de slots.
+  e. Render JP/KO: fuente sin glifos CJK (mostrara '?'); decision pendiente.
+  f. Cola de quejas (FALLOS.md): HUD dinamico/barras, minimapa, seguidores
+     (spawn), NPC que no retoman control, sprites de estrella de ataque,
+     musica por area, SFX de ataques.
+- Recordatorios: RAYAPP_TEXT_CANVAS=1 para ver texto en capturas headless;
+  RAYAPP_OPTIONS=/tmp/xxx.bin SIEMPRE (el estado persiste cross-run);
+  tests dorados desde la RAIZ del repo.
+- NOTA: ia-read/GUIA-AGENTE-NOCTURNO.md fue ELIMINADA por peticion del
+  usuario (ya no hay agentes nocturnos); su contenido no aplicable vive
+  aqui y en README.md.

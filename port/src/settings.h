@@ -30,7 +30,14 @@ enum {
     SA_COUNT
 };
 
+/* Version del LAYOUT del struct persistido: si un fichero guardado tiene
+ * otra version, se descarta y se usan defaults (evita que campos reordenados
+ * dejen keys[]/lang desalineados, como paso con el fichero del usuario:
+ * Enter muerto, SPACE = back, UP muerto). */
+#define SETTINGS_VERSION 2
+
 typedef struct Settings {
+    int version;        /* SETTINGS_VERSION; primero para validarlo antes */
     int vibration;      /* original: vib(500) al togglear (solo Android) */
     int minimap;        /* original: gate del minimapa HUD */
     int music;          /* original: off -> BGM_StopMusic; on -> play(track) */
@@ -42,6 +49,10 @@ typedef struct Settings {
     int bgm_vol;        /* port: 0..10 */
     int sfx_vol;        /* port: 0..10 */
     int debug_overlay;  /* port: telemetria (F1) visible */
+    int lang;           /* 0=EN 1=ES 2=JP 3=KO: MISMO codigo que
+                         * loadDialogBuffer @0x5a77c (dialog.c). EN/JA/KO son
+                         * los 3 locales del arsc; ES = traduccion del port
+                         * (SDIADATA + strtable_es_data.h). Default 1 (ES). */
     int keys[SA_COUNT]; /* raylib KeyboardKey por accion */
 } Settings;
 

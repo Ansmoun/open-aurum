@@ -16,6 +16,7 @@
 #include "resetstat.h"
 #include "unitpool.h"
 #include "event.h"
+#include "cutscene.h"
 #include "move.h"
 #include "npc.h"
 #include "combat.h"
@@ -296,6 +297,67 @@ static void ev_sim_var(EventEnv *e, int idx, int val)
 static void ev_sim_log(EventEnv *e, int id, const EventOp *op)
 {
     (void)e; printf("LOG %d %d %d\n", id, op->c, op->f);
+}
+
+/* --- hooks de grabacion para `cutscene run` (runCutScene @0x352c8) --- */
+typedef struct CsRunState {
+    int fade_level;   /* nivel de fade @0x89488 */
+} CsRunState;
+
+static int cs_find(void *ud, int sel)
+{
+    (void)ud; return sel == 0 ? 0 : sel;   /* heroe = unidad 0; id = identidad */
+}
+static int cs_leader(void *ud) { (void)ud; return 0; }
+static void cs_status(void *ud, int unit, int st)
+{ (void)ud; printf("USTAT %d %d\n", unit, st); }
+static void cs_dir(void *ud, int unit, int dir)
+{ (void)ud; printf("UDIR %d %d\n", unit, dir); }
+static void cs_tile(void *ud, int unit, int *tx, int *ty)
+{ (void)ud; (void)unit; (void)tx; (void)ty; }   /* llegada instantanea: no cambia el objetivo */
+static void cs_walk(void *ud, int unit)
+{ (void)ud; printf("UWALK %d\n", unit); }
+static void cs_teleport(void *ud, int unit, int tx, int ty)
+{ (void)ud; printf("UTELE %d %d %d\n", unit, tx, ty); }
+static void cs_drop(void *ud, int idx, int tx, int ty)
+{ (void)ud; printf("UDROP %d %d %d\n", idx, tx, ty); }
+static void cs_delete(void *ud, int idx)
+{ (void)ud; printf("UDEL %d\n", idx); }
+static void cs_camera_tile(void *ud, int tx, int ty, int mode)
+{ (void)ud; printf("CAMT %d %d %d\n", tx, ty, mode); }
+static void cs_camera_unit(void *ud, int unit)
+{ (void)ud; printf("CAMU %d\n", unit); }
+static int cs_camera_moved(void *ud) { (void)ud; return 1; }
+static int cs_fade(void *ud, int dir, int gate)
+{
+    (void)ud;
+    CsRunState *rs = ud;
+    if (gate != 0) {
+        rs->fade_level = dir == 0 ? 0 : 0xff;
+        return 1;
+    }
+    if (dir == 0) {   /* OUT @0x356e0: nivel > 15 -> -15 y espera; si no 0 */
+        if (rs->fade_level > 15) { rs->fade_level -= 15; return 0; }
+        rs->fade_level = 0;
+        return 1;
+    }
+    /* IN @0x35730: nivel < 0xf0 -> +15 y espera; si no 0xff */
+    if (rs->fade_level < 0xf0) { rs->fade_level += 15; return 0; }
+    rs->fade_level = 0xff;
+    return 1;
+}
+static void cs_dialog(void *ud, int scene)
+{ (void)ud; printf("DIALOG %d\n", scene); }
+static void cs_image_load(void *ud, int mode)
+{ (void)ud; printf("IMG %d\n", mode); }
+static void cs_image_free(void *ud)
+{ (void)ud; printf("IMGFREE\n"); }
+static void cs_on_end(void *ud, int id)
+{ (void)ud; printf("END %d\n", id); }
+static void cs_log(void *ud, int idx, const short *st)
+{
+    (void)ud;
+    printf("RAW %d %d %d %d %d %d %d\n", idx, st[0], st[1], st[2], st[3], st[4], st[5]);
 }
 
 /* --- board + pool compartidos por los modos npcname/minimap --- */
@@ -1018,6 +1080,76 @@ int main(int argc, char **argv)
         map_free(m);
         canvas_free(floor);
         return rc == 0 ? 0 : 1;
+    }
+    if (!strcmp(argv[2], "cutscene") && argc >= 4 && !strcmp(argv[3], "run")) {
+        /* cutscene run <id> [frames] — setCutScene @0x3516c + runCutScene
+         * @0x352c8 por frame con hooks de grabacion. Ritmo real del
+         * binario: fade +-15 por ejecucion; imagen con umbral 7/3 sobre
+         * pass, avanzado por drawCutScene @0x58154 (img_a @0x894F8++ por
+         * frame; con img_a > 0x1e: pass byte++ y img_a = (s16)img_b —
+         * incondicional, img_b solo elige la variante de dibujado);
+         * llegada de unidad inmediata (unit_tile no cambia el objetivo). */
+        if (argc < 5) { fprintf(stderr, "cutscene run necesita <id> [frames]\n"); return 2; }
+        static CutScene cs;
+        static CsRunState rs;
+        static CutSceneEnv env;
+        memset(&cs, 0, sizeof cs);   /* bss: passCutScene arranca 0 */
+        memset(&rs, 0, sizeof rs);
+        if (cutscene_set(&cs, root, atoi(argv[4])) != 0) {
+            fprintf(stderr, "cutsceneData_%s.dat no encontrado\n", argv[4]);
+            return 1;
+        }
+        int max_frames = argc > 5 ? atoi(argv[5]) : 400;
+        env.ud = &rs;
+        env.gate = 0;
+        env.unit_find = cs_find;
+        env.leader_unit = cs_leader;
+        env.unit_status = cs_status;
+        env.unit_dir = cs_dir;
+        env.unit_tile = cs_tile;
+        env.unit_walk = cs_walk;
+        env.unit_teleport = cs_teleport;
+        env.unit_drop = cs_drop;
+        env.unit_delete = cs_delete;
+        env.camera_tile = cs_camera_tile;
+        env.camera_unit = cs_camera_unit;
+        env.camera_moved = cs_camera_moved;
+        env.fade = cs_fade;
+        env.dialog = cs_dialog;
+        env.image_load = cs_image_load;
+        env.image_free = cs_image_free;
+        env.on_end = cs_on_end;
+        env.log = cs_log;
+        int f;
+        for (f = 0; f < max_frames && cs.init; f++) {
+            /* drawCutScene @0x58174..0x58196: img_a++ por frame; con
+             * img_a > 0x1e -> pass byte++ y img_a = (s16)img_b. */
+            cs.img_a++;
+            if (cs.img_a > 0x1e) {
+                cs.pass = (signed char)(cs.pass + 1);
+                cs.img_a = (short)cs.img_b;
+            }
+            cutscene_run(&cs, &env);
+        }
+        printf("FIN count=%d total=%d pass=%d frames=%d\n",
+               cs.count, cs.total, cs.pass, f);
+        return cs.count >= cs.total ? 0 : 1;
+    }
+    if (!strcmp(argv[2], "cutscene")) {
+        /* cutscene <id> — setCutScene @0x3516c: carga + estado inicial. */
+        CutScene cs;
+        memset(&cs, 0, sizeof cs);
+        if (cutscene_set(&cs, root, atoi(argv[3])) != 0) {
+            fprintf(stderr, "cutsceneData_%s.dat no encontrado\n", argv[3]);
+            return 1;
+        }
+        printf("CS %d total %d count %d init %d effect %d pass %d\n",
+               cs.id, cs.total, cs.count, cs.init, cs.effect_counter, cs.pass);
+        for (int i = 0; i < cs.total; i++)
+            printf("S %d %d %d %d %d %d %d\n", i, cs.steps[i][0],
+                   cs.steps[i][1], cs.steps[i][2], cs.steps[i][3],
+                   cs.steps[i][4], cs.steps[i][5]);
+        return 0;
     }
     if (!strcmp(argv[2], "events")) {
         /* events <mapId> — volcado de loadEvent @0x34584 (parseo del bloque

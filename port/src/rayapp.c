@@ -48,6 +48,7 @@
 #include "resetstat.h"
 #include "item.h"
 #include "event.h"
+#include "cutscene.h"
 #include "npc.h"
 #include "move.h"
 #include "combat.h"
@@ -60,8 +61,10 @@
 #include "boot.h"
 #include "mainmenu.h"
 #include "optionsmenu.h"
+#include "selecthero.h"
 #include "settings.h"
 #include "gamedata.h"
+#include "atlas.h"
 #include "tables.h"
 #include "atlas.h"
 
@@ -142,7 +145,19 @@ static unsigned char *g_board;
 static EventEnv g_eenv;
 static unsigned short g_event_globals[1024];  /* globals s16 (tipo 3 / handler 1) */
 static unsigned char g_flagbytes[1024];       /* flagbytes (0x16/0x19, handlers 19/22) */
-static int g_dialog_scene = 3;                /* escena abierta (dialogKeyPressed) */
+static int g_dialog_scene;                   /* escena abierta (dialogKeyPressed) */
+
+/* ---- cutscene de la apertura (setCutScene @0x3516c / runCutScene
+ * @0x352c8; status 6 del motor @0x65d9e). g_cs se pone a cero UNA vez en
+ * world_setup (equivale al bss inicial: passCutScene se hereda entre
+ * cutscenes encadenadas, setCutScene NO la toca). ---- */
+static CutScene g_cs;
+static CutSceneEnv g_csenv;
+static int g_cs_active;         /* status 6: cutscene en marcha */
+static int g_fade_level;        /* nivel @0x89488: 0=negro, 0xff=visible */
+static int g_fade_flag;         /* flag @0x89480: overlay activo (IN/OUT) */
+static int g_cs_walk_tx, g_cs_walk_ty; /* objetivo del op 0 sub 2 en curso */
+static int g_map_entry_pending; /* putEvent(2,4,0,0) del primer frame @0x65886 */
 static char g_item_msg[128] = "I: muestra items";
 
 /* ---- movimiento (move.c: unitWarMove/moveMap) ---- */
@@ -803,6 +818,10 @@ static int g_dlg_entry;
 static int g_dlg_open;
 static char g_dlg_wrapped[8][96];
 static int g_dlg_lines;
+static uint8_t *g_dlg_head;      /* dialogHeadImg (createImage @0x5a0b8) */
+static int g_dlg_head_w, g_dlg_head_h;
+static int g_dlg_head_idx = -1;
+static int g_dlg_img_number;     /* dialogImgNumber (sel de heroe) */
 
 /* Entradas marcador de prueba ('이티' en EUC-KR = C0 CC C6 BC): re-inyectadas
  * byte a byte en SDIADATA para mantener 1:1 con EDIADATA (docs/dialogos.md
@@ -890,17 +909,75 @@ static void eh_equip_count(struct EventEnv *ev, int which, int *have, int *used)
     *have = 0; *used = 0;
 }
 
-/* handler 7 C==0: abre la escena de dialogo F (lang 1 -> SDIADATA).
- * putEvent(2,0) de move.c entra por frame con movimiento: si la misma
- * escena ya esta abierta no se reabre (el original corta el encolado con
- * el dialogo activo). */
-static void eh_on_dialog(struct EventEnv *ev, int scene)
+static void eh_log(struct EventEnv *ev, int id, const EventOp *op)
 {
     (void)ev;
+    snprintf(g_item_msg, sizeof g_item_msg, "EVENT id %d op %d", id, op->op);
+}
+
+/* checkDialogHeadAndEmoticon @0x5a100: speaker (short por linea de
+ * diaData) -> indice de dialogHead: 0 -> dialogImgNumber (heroe),
+ * 0xf->3, 0x11->4, 0x12->5, 0x14->6, 0x15->7, resto 0xff (sin retrato). */
+static int dlg_head_of(int speaker)
+{
+    switch (speaker) {
+    case 0:    return g_dlg_img_number;
+    case 0xf:  return 3;
+    case 0x11: return 4;
+    case 0x12: return 5;
+    case 0x14: return 6;
+    case 0x15: return 7;
+    default:   return -1;
+    }
+}
+
+/* loadDialogHeadImg @0x5a0b8: sprintf "dialogHead/dialogHead_%d.png"
+ * + createImage (freeDialogHeadImg antes). */
+static void dlg_load_head(int idx)
+{
+    if (idx == g_dlg_head_idx) return;
+    free(g_dlg_head);
+    g_dlg_head = NULL;
+    g_dlg_head_idx = idx;
+    if (idx < 0) return;
+    char p[512];
+    snprintf(p, sizeof p, "%s/dialogHead/dialogHead_%d.png", g_assets_root, idx);
+    g_dlg_head = image_load_png(p, &g_dlg_head_w, &g_dlg_head_h);
+}
+
+/* Nombre del hablante: drawDialog @0x5aec2 dibuja nombres[speaker] con
+ * stride 0x39 (misma tabla que drawNPCName @0x57eb0); el port la tiene
+ * como CHAR_NAME @0x102210 con la clave de strtable en +8. */
+static const char *dlg_speaker_name(int speaker)
+{
+    if (speaker < 0) return NULL;
+    size_t off = (size_t)speaker * 0x39 + 8;
+    if (off + 1 >= sizeof CHAR_NAME) return NULL;
+    const char *key = (const char *)(CHAR_NAME + off);
+    if (!key[0]) return NULL;
+    return strtable_get_key(key);
+}
+
+/* Entrada corriente: texto envuelto + retrato (nextDialogSetting @0x5a6b8
+ * llama checkDialogHeadAndEmoticon por linea). */
+static void dlg_apply_entry(void)
+{
+    if (!g_dialog || g_dlg_entry >= g_dialog->count) return;
+    const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
+    wrap_dialog_text(e->text, e->len);
+    dlg_load_head(dlg_head_of(e->speaker));
+}
+
+/* Abre la escena de dialogo F (lang 1 -> SDIADATA); maquinaria comun de
+ * eh_on_dialog (handler 7 C==0) y del op 8 de runCutScene (status 2
+ * @0x5a8c4). Si la misma escena ya esta abierta no se reabre. */
+static void open_dialog_scene(int scene)
+{
     if (g_dlg_open && g_dialog_scene == scene)
         return;
     char path[512];
-    dialog_scene_path(path, sizeof path, g_assets_root, 1, scene);
+    dialog_scene_path(path, sizeof path, g_assets_root,
+                      settings_get()->lang, scene);
     Dialog *d = dialog_load(path);
     if (!d) return;
     if (g_dialog) dialog_free(g_dialog);
@@ -915,8 +992,200 @@ static void eh_on_dialog(struct EventEnv *ev, int scene)
         g_dlg_open = 0;
         return;
     }
-    const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
-    wrap_dialog_text(e->text, e->len);
+    dlg_apply_entry();
+}
+
+static void eh_on_dialog(struct EventEnv *ev, int scene)
+{
+    (void)ev;
+    open_dialog_scene(scene);
+}
+
+/* ------------------------------------------------------------------ */
+/* hooks de CutSceneEnv: runCutScene @0x352c8 sobre el mundo real */
+
+static int csh_leader(void *ud)
+{
+    (void)ud;
+    return g_hero[0].pool_idx;      /* lider [0x89318] */
+}
+
+/* isHeroUnit @0x68d48: sel 0 = heroe; sel > 0 = unit.id@2 == sel
+ * (fallback lider 0x35376 lo resuelve cutscene_run). */
+static int csh_unit_find(void *ud, int sel)
+{
+    (void)ud;
+    if (sel == 0)
+        return g_hero[0].pool_idx;
+    for (int i = 0; i < MAX_UNITS; i++) {
+        const unsigned char *u = g_units + (size_t)i * 0x1e0;
+        if (u[0xd8] && *(const short *)(u + 2) == sel)
+            return i;
+    }
+    return -1;
+}
+
+static void csh_unit_status(void *ud, int unit, int st)
+{
+    (void)ud;
+    unit_set_status((UnitStat *)(g_units + (size_t)unit * 0x1e0), st,
+                    &g_uhooks, &g_pause_byte);   /* setUnitStatus @0x68df0 */
+}
+
+static void csh_unit_dir(void *ud, int unit, int dir)
+{
+    (void)ud;
+    combat_set_unit_direction(g_units + (size_t)unit * 0x1e0,
+                              dir);   /* setUnitDirection @0x68de8 */
+}
+
+/* cPtO de +0x92/+0x94 @0x70d10; ademas recuerda el objetivo (s4,s5) del
+ * step de walk en curso para csh_unit_walk (0x35a2c). */
+static void csh_unit_tile(void *ud, int unit, int *tx, int *ty)
+{
+    (void)ud;
+    g_cs_walk_tx = *tx;
+    g_cs_walk_ty = *ty;
+    const unsigned char *u = g_units + (size_t)unit * 0x1e0;
+    *tx = board_cpto(*(const short *)(u + 0x92));
+    *ty = board_cpto(*(const short *)(u + 0x94));
+}
+
+static void csh_unit_walk(void *ud, int unit)
+{
+    (void)ud;
+    unsigned char *u = g_units + (size_t)unit * 0x1e0;
+    unit_set_status((UnitStat *)u, 1, &g_uhooks, &g_pause_byte);
+    int px = *(const short *)(u + 0x92), py = *(const short *)(u + 0x94);
+    int tx = unitpool_c_otp(g_cs_walk_tx), ty = unitpool_c_otp(g_cs_walk_ty);
+    if (px == tx && py == ty)
+        return;
+    /* moveMapP @0x6a12c: 3 px por frame (eje dominante primero) hasta el
+     * tile objetivo; la llegada la detecta cutscene_run con unit_tile. */
+    int sx = (tx > px) ? 3 : -3, sy = (ty > py) ? 3 : -3;
+    if (tx != px && (ty == py || abs(tx - px) >= abs(ty - py)))
+        *(short *)(u + 0x92) = (short)(px + ((abs(tx - px) < 3) ? tx - px : sx));
+    else if (ty != py)
+        *(short *)(u + 0x94) = (short)(py + ((abs(ty - py) < 3) ? ty - py : sy));
+    u[0x97] = (unsigned char)((*(const short *)(u + 0x92) != px) ?
+                              ((tx > px) ? 6 : 2) : ((ty > py) ? 0 : 4));
+}
+
+/* sub4 @0x35476: addNewUnit(s3,2) @0x56df8 + dropUnit(map,s4,s5,ret,1) @0x338cc. */
+static void csh_unit_drop(void *ud, int id, int tx, int ty)
+{
+    (void)ud;
+    unsigned char *u = unitpool_add_new_unit(&g_pool, id, 2);
+    if (!u)
+        return;
+    u[0] = (unsigned char)((u - g_units) / 0x1e0);
+    unitpool_drop_unit(&g_pool, (unsigned)tx, (unsigned)ty, u[0], 1);
+}
+
+static void csh_unit_delete(void *ud, int idx)
+{
+    (void)ud;
+    snprintf(g_item_msg, sizeof g_item_msg, "CS delete %d", idx);
+}
+
+static Camera g_cam;   /* setCamera @0x33fe4; la usan csh_camera_* y el bucle */
+
+static void csh_camera_tile(void *ud, int tx, int ty, int mode)
+{
+    (void)ud;
+    camera_set(&g_cam, mode, tx, ty, g_upx, g_upy, MAX_UNITS);
+}
+
+static void csh_camera_unit(void *ud, int unit)
+{
+    (void)ud;
+    camera_set(&g_cam, 2, -1, unit, g_upx, g_upy, MAX_UNITS);
+}
+
+/* updateCamera @0x34098 != 0; en el port la camara avanza por el
+ * camera_update por frame del status 6, no en el hook (adaptacion
+ * documentada: llegada inmediata, como el CLI). */
+static int csh_camera_moved(void *ud)
+{
+    (void)ud;
+    return 1;
+}
+
+/* op 6 @0x356cc con el nivel @0x89488 real (modelo cs_fade del CLI):
+ * OUT -15 hasta 0 (flag=0 al completar), IN +15 hasta 0xff (flag=1 al
+ * empezar, @0x3574a). */
+static int csh_fade(void *ud, int dir, int gate)
+{
+    (void)ud;
+    if (gate != 0) {
+        g_fade_level = dir == 0 ? 0 : 0xff;
+        return 1;
+    }
+    if (dir == 0) {
+        if (g_fade_level > 15) { g_fade_level -= 15; return 0; }
+        g_fade_level = 0;
+        g_fade_flag = 0;   /* OUT completa: quita el overlay @0x356ec */
+        return 1;
+    }
+    if (g_fade_level < 0xf0) { g_fade_level += 15; return 0; }
+    g_fade_level = 0xff;
+    return 1;
+}
+
+static void csh_dialog(void *ud, int scene)
+{
+    (void)ud;
+    open_dialog_scene(scene);   /* dialogStore @0x893A4 + status 2 @0x5a8c4 */
+}
+
+/* loadCutSceneImage @0x570c0 / freeCutSceneImage @0x571d8: no-op (las
+ * imagenes de cutscene son rutas construidas en runtime sin ficheros en
+ * res/; el interprete espera sobre pass igualmente). */
+static void csh_image_load(void *ud, int mode)
+{
+    (void)ud;
+    fprintf(stderr, "cutscene image %d: sin asset (no-op)\n", mode);
+}
+
+static void csh_image_free(void *ud)
+{
+    (void)ud;
+}
+
+/* checkRunCutScene @0x35274: setGameStatusGamePlaying(1) +
+ * putEvent(2,7,0x13,id); los records de trigger [2,7,0,19,id] del mapa
+ * toman el relevo (cadena 3->4->5). El BGM (play2 @0x68b64) se rearma
+ * con el contador a 1 (setGameStatusGamePlaying caso 1). */
+static void csh_on_end(void *ud, int id)
+{
+    (void)ud;
+    fprintf(stderr, "cutscene %d END (putEvent(2,7,0x13,%d))\n", id, id);
+    g_cs_active = 0;   /* un encadenado (rec -> C==11) lo reactiva */
+    event_put(&g_eenv, 2, 7, 0x13, id);
+    event_run(&g_eenv);
+    s_bgm_tick = 1;
+}
+
+static void csh_log(void *ud, int idx, const short *st)
+{
+    (void)ud;
+    fprintf(stderr, "cutscene step %d: %d %d %d %d %d %d\n",
+            idx, st[0], st[1], st[2], st[3], st[4], st[5]);
+}
+
+/* handler 7 C==11 @0x36a80: setUnitStatus(leader,0) @0x36a88 +
+ * setCutScene(F&0xff) @0x36a92 (0x3516c NO re-memset: pass heredado). */
+static void eh_on_cutscene(struct EventEnv *ev, int scene)
+{
+    (void)ev;
+    unsigned char *u = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
+    unit_set_status((UnitStat *)u, 0, &g_uhooks, &g_pause_byte);
+    if (cutscene_set(&g_cs, g_assets_root, scene) != 0) {
+        fprintf(stderr, "cutscene %d: sin fichero\n", scene);
+        return;
+    }
+    g_cs_active = 1;
+    fprintf(stderr, "cutscene %d START (setCutScene @0x3516c)\n", scene);
 }
 
 static void eh_on_ui(struct EventEnv *ev, int c, int f)
@@ -991,12 +1260,6 @@ static void eh_on_var_set(struct EventEnv *ev, int idx, int value)
     snprintf(g_item_msg, sizeof g_item_msg, "VAR %d = %d", idx, value);
 }
 
-static void eh_log(struct EventEnv *ev, int id, const EventOp *op)
-{
-    (void)ev;
-    snprintf(g_item_msg, sizeof g_item_msg, "EVENT id %d op %d", id, op->op);
-}
-
 /* ------------------------------------------------------------------ */
 
 static const char *g_assets_root;
@@ -1013,12 +1276,12 @@ static int g_app_state = APP_BOOT;
 static Boot *g_boot;
 static MainMenu *g_menu;
 static OptionsMenu *g_options;
+static SelectHero *g_select;
 
 /* Mundo (instalado por world_setup una sola vez, tras la seleccion). */
 static GameMap *g_m;
 static Canvas *g_floor;
 static ScreenSize g_ss;
-static Camera g_cam;
 static CameraEnv g_camenv;
 static BossUnit g_boss;
 static BossHooks g_bhooks;
@@ -1042,7 +1305,7 @@ static void cenv_play_sound(void *ud, int id)
 
 static int g_world_ready;
 
-/* world_setup: instala el mundo completo (mapa 0 + pool + eventos +
+/* world_setup: instala el mundo completo (mapa 1 + pool + eventos +
  * movimiento + combate + boss + camara). Se llama UNA vez, al confirmar
  * la seleccion de heroe (o al arrancar con --shot: lider = char 0).
  * selectHeroTouch @0x4a7b0: charIdx = seleccion * 6. */
@@ -1063,8 +1326,8 @@ static int world_setup(int leader_char)
     g_renv.fun_5d95e = NULL;
     g_renv.tail_hook = NULL;
     g_renv.map_data = MAP_DATA;
-    g_renv.current_field_map = 0;
-    g_renv.next_field_map = 0;
+    g_renv.current_field_map = 1;
+    g_renv.next_field_map = 1;
     g_renv.hardcore_mode = 0;
     g_renv.g_11bbf6 = 0;
     g_renv.g_11bc09 = g_class_by_group;
@@ -1073,9 +1336,15 @@ static int world_setup(int leader_char)
     g_renv.wave_level_5 = g_wave5;
     g_renv.wave_level_6 = g_wave6;
 
-    /* --- mapa --- */
+    /* --- mapa 1: la cadena de intro vive aqui (rec 0 con trig
+     * [2,4,0,0,0,0] + cond globals[0]==getStatusValue(0)==0 ->
+     * setCutScene(3); initGamePlaying @0x636c8 pone globals a 0). El sitio
+     * A (init partida nueva @0x5253c: next_map=3 @0x52674, atribucion
+     * abierta) no contradice: mapData_3 es 24x16 y los records de la
+     * intro estan en el 1. PREGUNTA ABIERTA en contract_events.md 9. --- */
+    g_cur_map = g_next_map = 1;
     char path[512];
-    snprintf(path, sizeof path, "%s/mapData/mapData_0.dat", g_assets_root);
+    snprintf(path, sizeof path, "%s/mapData/mapData_1.dat", g_assets_root);
     g_m = map_load_file(path, g_assets_root);
     if (!g_m) { fprintf(stderr, "no se pudo cargar %s\n", path); return -1; }
     g_floor = map_compose_floor(g_m, g_assets_root);
@@ -1125,10 +1394,15 @@ static int world_setup(int leader_char)
      * cae en la celda propia (cPtO(px+8) == tile propio cuando px%18<=9)
      * y el lider se auto-intercambia + dropUnit detras = -18 px/tick
      * marcha atras (bug del reporte de la demo). */
-    /* selectHeroTouch @0x4a7b0: charIdx = seleccion * 6 -> 0/6/12 */
-    spawn_hero(0, leader_char, 10, 10);
+    /* selectHeroTouch @0x4a7b0: charIdx = seleccion * 6 -> 0/6/12.
+     * Lider en (13,12) mirando dir 4: sitio A del init de partida nueva
+     * @0x52680/0x5268c (cOtP(0xd)/cOtP(0xc)) + setUnitDirection(leader,4)
+     * @0x52670. Compañeros: posiciones demo conservadas (adaptacion
+     * documentada; spawn real de 3 heroes en la carga, sin cerrar). */
+    spawn_hero(0, leader_char, 13, 12);
     spawn_hero(1, leader_char + 1, 12, 10);
     spawn_hero(2, leader_char + 2, 10, 12);
+    combat_set_unit_direction(g_units + (size_t)g_hero[0].pool_idx * 0x1e0, 4);
 
     /* --- NPCs/enemigos de capa3 (loop de loadMap @0x35b6c sobre la copia
      * del board, stride 0x33 columnas; ANTES de eventGateCheck, que escribe
@@ -1155,6 +1429,7 @@ static int world_setup(int leader_char)
     g_eenv.hooks.get_byte_global = eh_get_byte_global;
     g_eenv.hooks.equip_count = eh_equip_count;
     g_eenv.hooks.on_dialog = eh_on_dialog;
+    g_eenv.hooks.on_cutscene = eh_on_cutscene;
     g_eenv.hooks.on_ui = eh_on_ui;
     g_eenv.hooks.on_group = eh_on_group;
     g_eenv.hooks.on_teleport = eh_on_teleport;
@@ -1236,10 +1511,36 @@ static int world_setup(int leader_char)
     g_camenv = (CameraEnv){ g_ss.off_x, g_ss.off_y, g_ss.render_w, g_ss.render_h,
                             0, 1, &g_shake_byte };
 
-    /* --- dialogo inicial demo (escena 3, espanol: lang 1 -> SDIADATA);
-     * los dialogos de eventos ya entran por eh_on_dialog (handler 7). --- */
-    dialog_scene_path(path, sizeof path, g_assets_root, 1, g_dialog_scene);
-    g_dialog = dialog_load(path);
+    /* --- cutscene (setCutScene @0x3516c): estado a cero UNA vez
+     * (equivale al bss inicial; passCutScene se hereda entre
+     * cutscenes encadenadas). El disparo real es el record 0 del
+     * mapa via putEvent(2,4,0,0) @0x65886 en el primer frame. --- */
+    memset(&g_cs, 0, sizeof g_cs);
+    memset(&g_csenv, 0, sizeof g_csenv);
+    g_cs_active = 0;
+    g_fade_level = 0;
+    g_fade_flag = 0;
+    g_map_entry_pending = 1;
+    g_csenv.ud = NULL;
+    g_csenv.gate = 0;                     /* byte 0x894E8, siempre 0 */
+    g_csenv.unit_find = csh_unit_find;
+    g_csenv.leader_unit = csh_leader;
+    g_csenv.unit_status = csh_unit_status;
+    g_csenv.unit_dir = csh_unit_dir;
+    g_csenv.unit_tile = csh_unit_tile;
+    g_csenv.unit_walk = csh_unit_walk;
+    g_csenv.unit_teleport = NULL;         /* solo gate != 0 */
+    g_csenv.unit_drop = csh_unit_drop;
+    g_csenv.unit_delete = csh_unit_delete;
+    g_csenv.camera_tile = csh_camera_tile;
+    g_csenv.camera_unit = csh_camera_unit;
+    g_csenv.camera_moved = csh_camera_moved;
+    g_csenv.fade = csh_fade;
+    g_csenv.dialog = csh_dialog;
+    g_csenv.image_load = csh_image_load;
+    g_csenv.image_free = csh_image_free;
+    g_csenv.on_end = csh_on_end;
+    g_csenv.log = csh_log;
 
     /* --- items demo --- */
     g_demo_idx = 0;
@@ -1297,53 +1598,81 @@ static void fe_draw_box(Canvas *vp, int x, int y, int w, int h, uint32_t c)
     fe_fill_rect(vp, x + w - 1, y, 1, h, c, 255);
 }
 
-/* Texto del UiTextList tras UpdateTexture: coords canvas x2 en la ventana
- * 960x640, igual que el dialogo. Fuente 12 px (bitmap del motor ~6 px/char). */
-static void fe_draw_uitext(const UiTextList *l)
+/* Texto del UiTextList tras UpdateTexture: coords del canvas escaladas al
+ * tamano real de la ventana (x2 en 960x640, ratio real con canvas dinamico).
+ * Fuente 6 px de canvas (bitmap del motor ~6 px/char) => 12 px a escala x2
+ * (regresion corregida: antes 12*sy la doblaba y desbordaba botones). */
+static void fe_draw_uitext(const UiTextList *l, const Canvas *vp)
 {
+    float sx = (float)GetScreenWidth() / vp->w;
+    float sy = (float)GetScreenHeight() / vp->h;
+    int fs = (int)(6 * sy + 0.5f);
+    if (fs < 6)
+        fs = 6;
     for (int i = 0; i < l->n; i++) {
         const UiTextReq *r = &l->req[i];
-        int w = MeasureText(r->text, 12);
-        int x = r->x * 2, y = r->y * 2;
-        if (r->align == 1 || r->align == 4)
+        int w = MeasureText(r->text, fs);
+        int x = (int)(r->x * sx), y = (int)(r->y * sy);
+        /* Align del motor (GRP_SetAlign @0x7ccaa, mismo convenio en
+         * GL_DrawString via GL_DrawSubImage): 1/2 = centro-x, 3 = centro-y,
+         * 4/5 = centro-x+y, 6/7/8 = fondo-y (bottom). */
+        if (r->align == 1 || r->align == 2 || r->align == 4 ||
+            r->align == 5 || r->align == 7 || r->align == 8)
             x -= w / 2;
-        DrawText(r->text, x, y, 12,
+        if (r->align == 3 || r->align == 4 || r->align == 5)
+            y -= fs / 2;
+        if (r->align >= 6)
+            y -= fs;
+        DrawText(r->text, x, y, fs,
                  (Color){(unsigned char)(r->color >> 16),
                          (unsigned char)(r->color >> 8),
                          (unsigned char)r->color, 255});
     }
 }
 
-
-/* drawSelectHero @0x50adc adaptado: fondo oscuro, titulo CHARACTER
- * (KEY_STR_5), nombre CHAR_NAME[sel*6], preview del paperdoll y 3 puntos. */
-static void select_draw(Canvas *vp, int sel, Paperdoll *pd, UiTextList *text)
+/* UI dinamica (mejora autorizada): en pantallas de menu el canvas sigue el
+ * aspecto de la ventana (alto 320 fijo, ancho = 320*aspecto con clamp
+ * [440,800]) para que no haya distorsion en 4:3 ni 16:9. El GAMEPLAY queda
+ * 480x320 1:1: drawWar/objdraw/minimap asumen la resolucion virtual del
+ * original (excepcion documentada). Headless: RAYAPP_ASPECT (default 1.5). */
+static int menu_view_w(int headless)
 {
-    fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x101018, 255);
-    fe_draw_box(vp, 40, 20, 400, 0x18, 0x71717f);
-    const char *title = strtable_get(5);
-    if (title)
-        uitext_push(text, title, vp->w / 2, 24, 1, 0xd1b0ff);
-
-    int char_idx = sel * 6;   /* selectHeroTouch @0x4a7b0: sel*6 -> 0/6/12 */
-    char key[64], name[64];
-    snprintf(key, sizeof key, "%s",
-             (const char *)(CHAR_NAME + (size_t)char_idx * 0x39 + 8));
-    const char *resolved = strtable_get_key(key);
-    snprintf(name, sizeof name, "%s", resolved ? resolved : key);
-    uitext_push(text, name, vp->w / 2, 70, 1, 0xc083ff);
-
-    if (pd)
-        paperdoll_draw_frame(pd, STATE_IDLE, 0, 0, vp, vp->w / 2, 230);
-
-    for (int i = 0; i < 3; i++)
-        fe_fill_rect(vp, vp->w / 2 - 12 + i * 12, 260, 6, 6,
-                     (i == sel) ? 0xd1b0ffu : 0x5e5e5eu, 255);
-
-    const char *go = strtable_get(6);   /* "Select" */
-    if (go)
-        uitext_push(text, go, vp->w / 2, 290, 1, 0xefddb1);
+    float asp = 1.5f;
+    if (headless) {
+        if (getenv("RAYAPP_ASPECT"))
+            asp = (float)atof(getenv("RAYAPP_ASPECT"));
+    } else if (GetScreenHeight() > 0) {
+        asp = (float)GetScreenWidth() / GetScreenHeight();
+    }
+    int w = (int)(VIEW_H * asp + 0.5f);
+    if (w < 440)
+        w = 440;
+    if (w > 800)
+        w = 800;
+    return w;
 }
+
+/* Recrea canvas (+ textura en modo ventana) cuando cambia el tamano virtual. */
+static Canvas *app_ensure_canvas(Canvas *vp, Texture2D *tex, int headless,
+                                 int want_w, int want_h)
+{
+    if (want_w == vp->w && want_h == vp->h)
+        return vp;
+    canvas_free(vp);
+    vp = canvas_new(want_w, want_h);
+    if (!headless) {
+        UnloadTexture(*tex);
+        Image img = { .data = vp->px, .width = vp->w, .height = vp->h,
+                      .mipmaps = 1,
+                      .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
+        *tex = LoadTextureFromImage(img);
+        SetTextureFilter(*tex, settings_get()->filter
+                                   ? TEXTURE_FILTER_BILINEAR
+                                   : TEXTURE_FILTER_POINT);
+    }
+    return vp;
+}
+
 
 int main(int argc, char **argv)
 {
@@ -1383,6 +1712,7 @@ int main(int argc, char **argv)
 
     /* --- settings (antes de la ventana: vsync y tamaño inicial) --- */
     settings_load();
+    strtable_set_lang(settings_get()->lang);   /* menus en el idioma elegido */
     const Settings *s0 = settings_get();
 
     /* --- raylib --- */
@@ -1394,8 +1724,15 @@ int main(int argc, char **argv)
                    "AurumBladeEX - port minimo (raylib)");
         /* ESC es CANCEL/back en los menus del original (optionDataKey
          * @0x3d660 back = -0x10); el exit-key por defecto de raylib cerraria
-         * la ventana antes de que el port la vea. */
-        SetExitKey(KEY_NULL);
+         * la ventana antes de que el port la vea.
+         * BUG RGFW (rcore_desktop_rgfw.c:738): con exitKey=0 (KEY_NULL) el
+         * check currentKeyState[0] se dispara con cualquier tecla no mapeada
+         * en RGFW_KEYMAP (entradas implicitas a 0) y cierra la ventana con
+         * flag sticky. KEY_MENU (5, boton Android) no lo genera ningun
+         * teclado fisico (RGFW_keyMenu -> KEY_KB_MENU=348, raylib.h:680/701)
+         * y mantiene el exit-key desactivado; el boton X de la ventana
+         * sigue funcionando por RGFW_window_shouldClose (linea 762). */
+        SetExitKey(KEY_MENU);
         if (s0->fullscreen)
             ToggleFullscreen();
         /* Tick = 20Hz: el onDrawFrame del GLSurfaceView (classes.dex, clase w)
@@ -1442,6 +1779,10 @@ int main(int argc, char **argv)
     int frame_no = 0;
     /* RAYAPP_TRACE=1: traza por frame del lider/camara/seguidores (stderr). */
     int g_trace = getenv("RAYAPP_TRACE") != NULL;
+    /* RAYAPP_AUTOPLAY=1: hook SOLO de verificacion (patron RAYAPP_MM_OVERLAY):
+     * avanza el dialogo de cutscene cada 45 frames para que una sola
+     * corrida headless recorra la cadena completa de intro. */
+    int g_autoplay = getenv("RAYAPP_AUTOPLAY") != NULL;
 
     if (g_trace) {
         for (int i = 0; i < MAX_UNITS; i++) {
@@ -1475,6 +1816,13 @@ int main(int argc, char **argv)
     } else if (png_screen == APP_TITLE) {
         g_demo_cur = g_demo_title;
         g_demo_n = sizeof g_demo_title / sizeof g_demo_title[0];
+    } else if (png_screen == APP_SELECT_HERO) {
+        /* sin script: el demo de gameplay ({15,KEY_RIGHT},...) hacia avanzar
+         * la seleccion de heroe en las capturas --png (artefacto de
+         * verificacion, no de juego). */
+        static const DemoKey g_demo_none[1];
+        g_demo_cur = g_demo_none;
+        g_demo_n = 0;
     }
 
     while (1) {
@@ -1499,6 +1847,8 @@ int main(int argc, char **argv)
          * drawSelectHero @0x50adc adaptadas) ---------- */
         if (g_app_state != APP_PLAYING) {
             uitext_clear(&g_text);
+            vp = app_ensure_canvas(vp, &screen_tex, headless, menu_view_w(headless),
+                                   VIEW_H);
             if (g_app_state == APP_BOOT) {
                 /* arranque 1:1 (boot.c): logos + carga + titulo; handover
                  * al menu en setGameStatusGameMenu(7). */
@@ -1534,8 +1884,9 @@ int main(int argc, char **argv)
                     mainmenu_key(g_menu, g_audio, key);
                 if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
                     Vector2 mp = GetMousePosition();
-                    mainmenu_touch(g_menu, g_audio, (int)mp.x / 2,
-                                   (int)mp.y / 2);
+                    mainmenu_touch(g_menu, g_audio,
+                                   (int)(mp.x * vp->w / GetScreenWidth()),
+                                   (int)(mp.y * vp->h / GetScreenHeight()));
                 }
                 if (mainmenu_pending(g_menu)) {
                     int dest = mainmenu_pending(g_menu);
@@ -1548,9 +1899,12 @@ int main(int argc, char **argv)
                             g_app_state = APP_TITLE;  /* --png sin boot */
                         }
                     } else if (dest == 8) {
-                        /* NEW GAME: puente a la seleccion provisional hasta
-                         * portar drawNewGame @0x4af70 (R2, fallo #10). */
-                        sel_hero = 0;
+                        /* NEW GAME: estado 8 del motor = seleccion de slot
+                         * (drawNewGame @0x4af70, sin port: fallo #10);
+                         * puente directo al estado 0x17. */
+                        if (!g_select)
+                            g_select = selecthero_init(g_assets_root);
+                        selecthero_enter(g_select, &sel_hero);
                         g_app_state = APP_SELECT_HERO;
                     } else if (dest == 10) {
                         /* SETTINGS: estado 10 del motor (drawMainMenuOption
@@ -1618,23 +1972,44 @@ int main(int argc, char **argv)
                     }
                 }
             } else if (g_app_state == APP_SELECT_HERO) {
+                /* estado 0x17 del motor (jumptable de openPaint @0x40fd8);
+                 * entrada 1:1 en selecthero_enter (setGameStatusGameMenu
+                 * case 0x17 @0x2a0b8). */
+                if (!g_select) {
+                    g_select = selecthero_init(g_assets_root);
+                    /* entrada 1:1 (case 0x17 @0x2a0b8); en el camino normal
+                     * ya la hizo el dest==8 del menu. */
+                    selecthero_enter(g_select, &sel_hero);
+                }
                 if (!sel_pd[sel_hero]) {
                     int parts[NUM_SLOTS];
                     paperdoll_resolve_parts(sel_hero * 6, parts);
                     sel_pd[sel_hero] = paperdoll_load(g_assets_root, parts,
                                                       paperdoll_arch(sel_hero * 6));
                 }
-                select_draw(vp, sel_hero, sel_pd[sel_hero], &g_text);
-                if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
-                    sel_hero = (sel_hero + 1) % 3;
-                    audio_play_sfx(g_audio, 0x1b);
+                selecthero_paint(g_select, vp, &g_text, sel_hero,
+                                 sel_pd[sel_hero]);
+                int skey = 0;
+                if (sa_pressed(SA_LEFT, frame_no)) skey = -3;
+                if (sa_pressed(SA_RIGHT, frame_no)) skey = -4;
+                if (sa_pressed(SA_CONFIRM, frame_no)) skey = -5;
+                if (sa_pressed(SA_CANCEL, frame_no)) skey = -0x10;
+                int sres = skey ? selecthero_key(g_select, g_audio, skey,
+                                                 &sel_hero)
+                                : SELH_NONE;
+                if (sres == SELH_NONE &&
+                    IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
+                    Vector2 mp = GetMousePosition();
+                    sres = selecthero_touch(g_select, g_audio,
+                                            (int)(mp.x * vp->w /
+                                                  GetScreenWidth()),
+                                            (int)(mp.y * vp->h /
+                                                  GetScreenHeight()),
+                                            &sel_hero);
                 }
-                if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
-                    sel_hero = (sel_hero + 2) % 3;
-                    audio_play_sfx(g_audio, 0x1b);
-                }
-                if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
-                    audio_play_sfx(g_audio, 0x1c);
+                if (sres == SELH_CONFIRM) {
+                    /* setLoadType(1) -> carga del area; puente provisional
+                     * a world_setup hasta portar la carga (fallo #10). */
                     if (world_setup(sel_hero * 6) == 0) {
                         g_app_state = APP_PLAYING;
                         /* setGameStatusGamePlaying caso 1 @0x5a8c4: contador
@@ -1642,20 +2017,35 @@ int main(int argc, char **argv)
                          * arranca play2 @0x68b64 tras 0x14 ticks). */
                         s_bgm_tick = 1;
                     }
+                } else if (sres == SELH_CANCEL) {
+                    /* setGameStatusGameMenu(8): seleccion de slot
+                     * (drawNewGame @0x4af70, sin port: fallo #10) -> de
+                     * momento menu principal. */
+                    if (g_boot) {
+                        boot_reenter_title(g_boot);
+                        g_app_state = APP_BOOT;
+                    } else {
+                        g_app_state = APP_TITLE;
+                    }
                 }
-                if (IsKeyPressed(KEY_ESCAPE))
-                    g_app_state = APP_TITLE;
             }
+            /* El BGM de los menus (boot case 6: audio_play_bgm(b->audio, 0)
+             * @0x3a1ec) necesita UpdateMusicStream cada frame; sin esto el
+             * stream no avanza y BGM 0 calla en los menus. */
+            audio_update(g_audio);
             if (!headless) {
+                if (getenv("RAYAPP_DUMP_CANVAS"))
+                    stbi_write_png("/tmp/canvas_win.png", vp->w, vp->h, 4,
+                                   vp->px, (int)vp->w * 4);
                 UpdateTexture(screen_tex, vp->px);
                 BeginDrawing();
                 ClearBackground((Color){24, 24, 28, 255});
                 DrawTexturePro(screen_tex,
-                               (Rectangle){0, 0, VIEW_W, VIEW_H},
+                               (Rectangle){0, 0, vp->w, vp->h},
                                (Rectangle){0, 0, GetScreenWidth(),
                                            GetScreenHeight()},
                                (Vector2){0, 0}, 0.0f, WHITE);
-                fe_draw_uitext(&g_text);
+                fe_draw_uitext(&g_text, vp);
                 EndDrawing();
             }
             /* --shot tambien debe poder salir desde las pantallas de
@@ -1676,6 +2066,57 @@ int main(int argc, char **argv)
             continue;
         }
 
+        /* el gameplay vuelve al canvas 480x320 1:1 (excepcion documentada). */
+        vp = app_ensure_canvas(vp, &screen_tex, headless, VIEW_W, VIEW_H);
+
+        /* entrada al mapa: putEvent(2,4,0,0) @0x65886 (updateGamePlaying,
+         * estado 8, al completar la carga) en el primer frame de juego;
+         * los records de trig [2,4,...] del mapData toman el relevo
+         * (mapa 1: rec 0 -> setCutScene(3), rec 5 -> globals[143]=4). */
+        if (g_map_entry_pending) {
+            g_map_entry_pending = 0;
+            event_put(&g_eenv, 2, 4, 0, 0);
+            event_run(&g_eenv);
+        }
+
+        g_dlg_img_number = sel_hero;   /* dialogImgNumber */
+
+        if (g_cs_active) {
+            /* status 6 @0x65d9e: el sistema de dialogo (op 8 -> status 2
+             * @0x5a8c4) sigue tomando input para avanzar; al cerrar,
+             * nextDialogSetting @0x5a6b8 restaura la cutscene (sin
+             * putEvent(2,6,9): ese es el cierre de dialogKeyPressed
+             * @0x5abac en juego). El interprete NO corre con dialogo
+             * abierto (el status 2 lo bloquea en el original). */
+            if (g_dlg_open && g_dialog) {
+                if (sa_pressed(SA_DIALOG, frame_no) ||
+                    IsMouseButtonReleased(MOUSE_LEFT_BUTTON) ||
+                    (g_autoplay && frame_no % 45 == 0)) {
+                    g_dlg_entry++;
+                    while (g_dlg_open && g_dlg_entry < g_dialog->count &&
+                           dlg_entry_is_marker(&g_dialog->entries[g_dlg_entry]))
+                        g_dlg_entry++;
+                    if (g_dlg_entry >= g_dialog->count) {
+                        g_dlg_open = 0;
+                    } else {
+                        dlg_apply_entry();
+                    }
+                }
+            } else {
+                refresh_unit_arrays();
+                camera_update(&g_cam, &g_camenv, g_upx, g_upy, MAX_UNITS);
+                camera_draw_limits(&g_cam);
+                /* pacing de drawCutScene @0x58174..0x58196: img_a++ por
+                 * frame; con img_a > 0x1e -> pass++ e img_a = (s16)img_b
+                 * (incondicional; passCutScene se hereda). */
+                g_cs.img_a++;
+                if (g_cs.img_a > 0x1e) {
+                    g_cs.pass = (signed char)(g_cs.pass + 1);
+                    g_cs.img_a = (short)g_cs.img_b;
+                }
+                cutscene_run(&g_cs, &g_csenv);
+            }
+        } else {
         /* ---------- input ---------- */
         int mdx = 0, mdy = 0;
         if (sa_down(SA_RIGHT, frame_no)) mdx += 1;
@@ -1796,9 +2237,7 @@ int main(int argc, char **argv)
                           *(const short *)(g_units +
                               (size_t)occ * 0x1e0 + 0xa6) == 2;
                 event_put(&g_eenv, 2, npc ? 1 : 2, ntx, nty);
-                int matched = event_run(&g_eenv);
-                if (!matched && !g_dlg_open)
-                    eh_on_dialog(&g_eenv, 3);   /* demo: escena 3 */
+                event_run(&g_eenv);
             }
         }
 
@@ -1884,6 +2323,7 @@ int main(int argc, char **argv)
         }
         if (g_camenv.shake_flag && g_shake_byte == 0) g_camenv.shake_flag = 0;
         if (g_shake_byte > 0 && frame_no % 10 == 0) g_shake_byte--;
+        }   /* fin if (!g_cs_active): input + simulacion */
 
         /* ---------- audio de juego ---------- */
         /* play2 @0x68b64 (llamado por paintGame2 @0x32ec4): si hay audio,
@@ -2129,6 +2569,59 @@ int main(int argc, char **argv)
             }
         }
 
+        /* overlay del fade (op 6 @0x356cc): el flag @0x89480 lo activa el
+         * IN @0x3574a y lo quita el OUT al completar @0x356ec; nivel
+         * @0x89488: 0=negro, 0xff=visible. En bss flag=0: sin overlay. */
+        if (g_fade_flag && g_fade_level < 0xff)
+            fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x000000, 255 - g_fade_level);
+
+        /* dialogo (drawDialog @0x5ac54): retrato anclado abajo (x=0 si
+         * speaker<=0xb; si no x=sw-ancho) DETRAS de la caja de 100px
+         * (drawGameUIDialogueBox param_4=100), placa de nombre sobre la
+         * caja (y=sh-100-alto; derecha si el retrato va a la derecha) con
+         * el nombre centrado (CHAR_NAME[speaker*0x39+8] -> strtable via
+         * drawNPCName) y el texto dentro de la caja (drawTextImage). */
+        if (g_dlg_open && g_dialog && g_dlg_entry < g_dialog->count) {
+            const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
+            int right = e->speaker > 0xb;
+            if (g_dlg_head && g_dlg_head_idx >= 0) {
+                int hx = right ? vp->w - g_dlg_head_w : 0;
+                int hy = vp->h - g_dlg_head_h;
+                for (int j = 0; j < g_dlg_head_h; j++) {
+                    int yy = hy + j;
+                    if (yy < 0 || yy >= vp->h) continue;
+                    for (int i = 0; i < g_dlg_head_w; i++) {
+                        int xx = hx + i;
+                        if (xx < 0 || xx >= vp->w) continue;
+                        const uint8_t *s =
+                            g_dlg_head + ((size_t)j * g_dlg_head_w + i) * 4;
+                        if (s[3] == 0) continue;
+                        uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
+                        int ea = s[3];
+                        p[0] = (uint8_t)((p[0] * (255 - ea) + s[0] * ea) / 255);
+                        p[1] = (uint8_t)((p[1] * (255 - ea) + s[1] * ea) / 255);
+                        p[2] = (uint8_t)((p[2] * (255 - ea) + s[2] * ea) / 255);
+                        p[3] = 0xff;
+                    }
+                }
+            }
+            int box_y = vp->h - 100;
+            fe_fill_rect(vp, 0, box_y, vp->w, 100, 0x000000, 0xcc);
+            fe_draw_box(vp, 0, box_y, vp->w, 100, 0x71717fu);
+            const char *nm = dlg_speaker_name(e->speaker);
+            if (nm && *nm) {
+                int pw = (int)strlen(nm) * 6 + 10;
+                int px = right ? vp->w - pw : 0;
+                int py = box_y - 18;
+                fe_fill_rect(vp, px, py, pw, 0x12, 0x000000, 0x99);
+                fe_draw_box(vp, px, py, pw, 0x10, 0x63d2u);
+                uitext_push(&g_text, nm, px + pw / 2, py + 4, 4, 0xd1b0ffu);
+            }
+            for (int l = 0; l < g_dlg_lines; l++)
+                uitext_push(&g_text, g_dlg_wrapped[l], 18,
+                            box_y + 14 + l * 22, 0, 0xffffffffu);
+        }
+
         if (!headless) UpdateTexture(screen_tex, vp->px);
 
         /* BGM (streaming) + pausa mientras hay dialogo abierto. */
@@ -2139,7 +2632,7 @@ int main(int argc, char **argv)
         BeginDrawing();
         ClearBackground((Color){24, 24, 28, 255});
         DrawTexturePro(screen_tex,
-                       (Rectangle){0, 0, VIEW_W, VIEW_H},
+                       (Rectangle){0, 0, vp->w, vp->h},
                        (Rectangle){0, 0, GetScreenWidth(), GetScreenHeight()},
                        (Vector2){0, 0}, 0.0f, WHITE);
 
@@ -2147,7 +2640,7 @@ int main(int argc, char **argv)
          * placa de NPC, overlay M) vive en la UiTextList; rasterizarlo en la
          * capa de ventana como en las pantallas de menu (sustitucion
          * documentada de la fuente de sistema). */
-        fe_draw_uitext(&g_text);
+        fe_draw_uitext(&g_text, vp);
 
         /* FALLO #2: el original no dibuja nada de esto (HUD real = drawWarStat
          * en canvas + UiTextList). Solo visible con F1 (debug). */
@@ -2173,19 +2666,6 @@ int main(int argc, char **argv)
                  8, GetScreenHeight() - 88, 15, (Color){170, 170, 170, 255});
         }
 
-        if (g_dlg_open) {
-            DrawRectangle(8, GetScreenHeight() - 190, GetScreenWidth() - 16, 110, (Color){10, 10, 40, 220});
-            DrawRectangleLinesEx((Rectangle){8, GetScreenHeight() - 190, GetScreenWidth() - 16, 110}, 2,
-                                 (Color){120, 160, 255, 255});
-            if (g_dlg_entry < g_dialog->count) {
-                char sp[64];
-                snprintf(sp, sizeof sp, "escena 3, entrada %d/%d",
-                         g_dlg_entry + 1, g_dialog->count);
-                DrawText(sp, 18, GetScreenHeight() - 184, 15, (Color){255, 200, 100, 255});
-                for (int l = 0; l < g_dlg_lines; l++)
-                    DrawText(g_dlg_wrapped[l], 18, GetScreenHeight() - 160 + l * 22, 18, WHITE);
-            }
-        }
         EndDrawing();
         }
 
@@ -2198,11 +2678,13 @@ int main(int argc, char **argv)
     for (int i = 0; i < N_HEROES; i++)
         if (g_hero[i].pd) paperdoll_free(g_hero[i].pd);
     hud_free();
+    free(g_dlg_head);
     if (g_mm_ready) minimap_free(&g_mm);
     settings_save();   /* saveOption: persistir al salir (tambien al back) */
     if (g_audio) audio_free(g_audio);
     for (int i = 0; i < 3; i++)
         if (sel_pd[i]) paperdoll_free(sel_pd[i]);
+    selecthero_free(g_select);
     if (g_dialog) dialog_free(g_dialog);
     for (int i = 0; i < 0x91; i++)
         free(g_objimg[i]);

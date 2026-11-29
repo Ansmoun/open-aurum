@@ -76,7 +76,8 @@ typedef struct {
 
     /* --- acciones (handlers de runResult; NULL = no-op) --- */
     void (*on_dialog)(struct EventEnv *ev, int scene);    /* id 7 C==0: F = escena de dialogo */
-    void (*on_ui)(struct EventEnv *ev, int c, int f);     /* id 7 C!=0 (2=tienda F, 11=cutscene F, menus 0x15..0x20) */
+    void (*on_cutscene)(struct EventEnv *ev, int scene);  /* id 7 C==11: setUnitStatus(leader,0) + setCutScene(F&0xff) @0x36a80 */
+    void (*on_ui)(struct EventEnv *ev, int c, int f);     /* id 7 C restantes (2=tienda F, menus 0x15..0x20) */
     void (*on_group)(struct EventEnv *ev, int add, int c); /* id 8: add=1 spawn / 0 delete, grupo C */
     void (*on_teleport)(struct EventEnv *ev, int tile_x, int tile_y); /* id 11 (tile = D, A) */
     void (*on_quest)(struct EventEnv *ev, int c, int state); /* id 0: state = (s8)F (0/2/3) */

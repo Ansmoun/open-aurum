@@ -37,8 +37,16 @@ void uitext_draw_canvas(UiTextList *l, Canvas *vp)
         int len = (int)strlen(r->text);
         int w = len * 6;
         int x0 = r->x, y0 = r->y;
-        if (r->align == 1 || r->align == 4)
+        /* Misma tabla de align que fe_draw_uitext (GRP_SetAlign @0x7ccaa):
+         * 1/2 centro-x, 3 centro-y, 4/5 centro-x+y, 6/7/8 fondo-y; alto de
+         * glifo 7. */
+        if (r->align == 1 || r->align == 2 || r->align == 4 ||
+            r->align == 5 || r->align == 7 || r->align == 8)
             x0 -= w / 2;
+        if (r->align == 3 || r->align == 4 || r->align == 5)
+            y0 -= 3;
+        else if (r->align >= 6)
+            y0 -= 7;
         for (int c = 0; c < len; c++) {
             const unsigned char *rows = NULL;
             for (size_t g = 0; g < sizeof GLYPHS / sizeof GLYPHS[0]; g++)

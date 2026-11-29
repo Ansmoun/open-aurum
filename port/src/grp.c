@@ -19,6 +19,9 @@ void grp_set_color(uint32_t c) { g_color = c; }
 void grp_set_scale(int n) { g_scale = n * 0.1f + 1.0f; }
 
 /* GRP_SetAlign @0x7ccaa (exacto del binario). */
+/* Tabla 1:1 de GRP_SetAlign @0x7ccaa (0=nada, 1=centro-x, 2=der-x,
+ * 3=centro-y, 4/5=centro-centro, 6=fondo-y, 7=centro-x+fondo-y,
+ * 8=der-x+fondo-y). */
 void grp_set_align(int *x, int *y, int w, int h, int align)
 {
     if (align - 1u >= 8)
@@ -31,20 +34,26 @@ void grp_set_align(int *x, int *y, int w, int h, int align)
         *x -= w;
         return;
     case 4:
+        *x -= w >> 1;
+        *y -= h >> 1;
+        return;
     case 5:
         *x -= w >> 1;
         *y -= h >> 1;
         return;
     case 7:
         *x -= w >> 1;
-        *y -= h >> 1;
+        *y -= h;
         return;
     case 8:
         *x -= w;
-        *y -= h >> 1;
+        *y -= h;
         return;
     case 3:
         *y -= h >> 1;
+        return;
+    case 6:
+        *y -= h;
         return;
     }
 }
@@ -174,23 +183,122 @@ void grp_draw_box(Canvas *vp, int x, int y, int w, int h, int align)
 void grp_ui_width_box(Canvas *vp, const uint8_t *img, int iw, int ih,
                       int x, int y, int w)
 {
-    const int edge = 0x1b, slice_h = 0x20, tile = 7, srcx = 0, srcy = 0;
-    int n, i, rem;
-    grp_set_alpha(0xff);                                  /* puVar1[9] */
+    grp_ui_width_box_case(vp, img, iw, ih, x, y, w, 0xf);
+}
+
+/* drawGameUIWidthBox @0x71964: casos 0xf, 0x10, 0x11 y 0x14. Case 0xf:
+ * strip 0x3c, slice 0x20, edge 0x1b, tile 7, src (0,0), alpha 0xff
+ * (botones del menu). Case 0x10: strip 0x1e, slice 0x16, edge 0xe, tile 6,
+ * src (0,0) (caja de titulo de drawMainMenuOption @0x3d8bc). Case 0x11:
+ * cap 0x14, slice 0x14, edge 6, tile 8, src (0x3c,0), alpha 0xb2 @ELF
+ * 0x619e6 (caja de titulo de drawSelectHero @0x40adc). Case 0x14: strip
+ * 0x14, slice 0x14, edge 10, tile 3, src (0x1e,0x20), alpha 0xff (toggles
+ * de drawOptionData @0x3944c). Skins en base_0 (100x56: strip grande en
+ * y0..0x20, cajas pequenas en y0x20..0x38). */
+void grp_ui_width_box_case(Canvas *vp, const uint8_t *img, int iw, int ih,
+                           int x, int y, int w, int wb_case)
+{
+    int edge, slice_h, tile, srcx, srcy, cap_off, alpha, n, i, rem;
+    if (wb_case == 0x11) {
+        edge = 6; slice_h = 0x14; tile = 8;
+        srcx = 0x3c; srcy = 0; cap_off = 0x14;
+        alpha = 0xb2;
+    } else if (wb_case == 0x14) {
+        edge = 10; slice_h = 0x14; tile = 3;
+        srcx = 0x1e; srcy = 0x20; cap_off = 0x14;
+        alpha = 0xff;
+    } else if (wb_case == 0x10) {
+        edge = 0xe; slice_h = 0x16; tile = 6;
+        srcx = 0; srcy = 0; cap_off = 0x1e;
+        alpha = 0xff;
+    } else {
+        edge = 0x1b; slice_h = 0x20; tile = 7;
+        srcx = 0; srcy = 0; cap_off = 0x3c;
+        alpha = 0xff;
+    }
+    grp_set_alpha(alpha);          /* [+0x24]: 0xff comun; 0xb2 en caso 0x11 */
     grp_draw_subimage(vp, img, iw, ih, x, y, edge, slice_h, srcx, srcy, 0);
-    grp_set_alpha(0xff);
+    grp_set_alpha(alpha);
     grp_draw_subimage(vp, img, iw, ih, x + w - edge, y, edge, slice_h,
-                      srcx + 0x3c - edge, srcy, 0);
+                      srcx + cap_off - edge, srcy, 0);
     n = (w - edge * 2) / tile;
     for (i = 0; i < n; i++) {
-        grp_set_alpha(0xff);
+        grp_set_alpha(alpha);
         grp_draw_subimage(vp, img, iw, ih, x + edge + i * tile, y, tile,
                           slice_h, srcx + edge, srcy, 0);
     }
     rem = (w - edge * 2) % tile;
     for (i = 0; i < rem; i++) {
-        grp_set_alpha(0xff);
+        grp_set_alpha(alpha);
         grp_draw_subimage(vp, img, iw, ih, x + edge + n * tile + i, y, 1,
                           slice_h, srcx + edge, srcy, 0);
+    }
+}
+
+/* drawGameUIBox @0x71670 + drawGameUIBase4EdgeBox @0x70ea8: caja 9-slice
+ * con skin 30x30 de base_1 (360x30, srcx = case*0x1e, casos 0..11).
+ * Esquinas 10x10 (aligns 0/2/6/8), tiles 10px desde el centro del skin
+ * (horizontal y vertical, con restos de 1px) y fill plano del color del
+ * caso a alpha 0xcc (flag de fill activo, p6[8]=0 en el caso 0).
+ * Color del caso 0 = 0x040f1f (DAT_00071774 = literal 0x40f1f; coincide
+ * con el pixel interior del skin base_1 (4,15,31)). */
+void grp_ui_box(Canvas *vp, const uint8_t *img, int iw, int ih,
+                int x, int y, int w, int h, int case_idx, uint32_t fill,
+                int alpha_fill)
+{
+    const int edge = 10, tile = 10, strip = 0x1e;
+    int srcx = case_idx * strip, n, i, rem;
+    if (!img || w < edge * 2 || h < edge * 2)
+        return;
+    grp_set_alpha(alpha_fill);
+    grp_draw_subimage(vp, img, iw, ih, x, y, edge, edge, srcx, 0, 0);
+    grp_set_alpha(alpha_fill);
+    grp_draw_subimage(vp, img, iw, ih, x + w, y, edge, edge,
+                      srcx + strip - edge, 0, 2);
+    grp_set_alpha(alpha_fill);
+    grp_draw_subimage(vp, img, iw, ih, x, y + h, edge, edge, srcx,
+                      strip - edge, 6);
+    grp_set_alpha(alpha_fill);
+    grp_draw_subimage(vp, img, iw, ih, x + w, y + h, edge, edge,
+                      srcx + strip - edge, strip - edge, 8);
+    grp_set_color(fill);
+    grp_set_alpha(alpha_fill);
+    grp_fill_box(vp, x + edge, y + edge, w - edge * 2, h - edge * 2, 0, 0);
+    n = (w - edge * 2) / tile;
+    rem = (w - edge * 2) % tile;
+    for (i = 0; i < n; i++) {
+        grp_set_alpha(alpha_fill);
+        grp_draw_subimage(vp, img, iw, ih, x + edge + i * tile, y, tile, edge,
+                          srcx + edge, 0, 0);
+        grp_set_alpha(alpha_fill);
+        grp_draw_subimage(vp, img, iw, ih, x + edge + i * tile, y + h - edge,
+                          tile, edge, srcx + edge, strip - edge, 0);
+    }
+    for (i = 0; i < rem; i++) {
+        grp_set_alpha(alpha_fill);
+        grp_draw_subimage(vp, img, iw, ih, x + edge + n * tile + i, y, 1,
+                          edge, srcx + edge, 0, 0);
+        grp_set_alpha(alpha_fill);
+        grp_draw_subimage(vp, img, iw, ih, x + edge + n * tile + i,
+                          y + h - edge, 1, edge, srcx + edge, strip - edge, 0);
+    }
+    n = (h - edge * 2) / tile;
+    rem = (h - edge * 2) % tile;
+    for (i = 0; i < n; i++) {
+        grp_set_alpha(alpha_fill);
+        grp_draw_subimage(vp, img, iw, ih, x, y + edge + i * tile, edge, tile,
+                          srcx, edge, 0);
+        grp_set_alpha(alpha_fill);
+        grp_draw_subimage(vp, img, iw, ih, x + w - edge, y + edge + i * tile,
+                          edge, tile, srcx + strip - edge, edge, 0);
+    }
+    for (i = 0; i < rem; i++) {
+        grp_set_alpha(alpha_fill);
+        grp_draw_subimage(vp, img, iw, ih, x, y + edge + n * tile + i, edge,
+                          1, srcx, edge, 0);
+        grp_set_alpha(alpha_fill);
+        grp_draw_subimage(vp, img, iw, ih, x + w - edge,
+                          y + edge + n * tile + i, edge, 1,
+                          srcx + strip - edge, edge, 0);
     }
 }

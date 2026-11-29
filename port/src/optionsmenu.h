@@ -8,10 +8,11 @@
  * setGameStatusGameMenu(7)).
  *
  * Sustituciones documentadas: drawImageAlphabet (bitmap font del motor) ->
- * UiTextList (fuente del front-end); drawGameUIBox (skins con pools DAT sin
- * resolver) -> minimap_ui_box con los colores reales del motor (0x8e7652/
- * 0x25252f de drawGameUIBox @0x4d30c); drawCancelButton omitido (touch-only,
+ * UiTextList (fuente del front-end); drawCancelButton omitido (touch-only,
  * en PC back = ESC, igual que el menu principal).
+ *
+ * drawGameUIBox @0x71670 case 0 y drawGameUIWidthBox @0x71964 case 0x14
+ * portados 1:1 en grp.c (skins reales: base_1.png 360x30 y base_0.png).
  *
  * Seccion PORT (autorizada por el usuario): fullscreen, vsync, resolucion,
  * filtro de texturas, volumenes, telemetria debug y mapeo de teclas. */
@@ -46,6 +47,8 @@ typedef struct OptionsMenu {
     int apply;         /* bitmask OPT_APPLY_* pendiente de aplicar */
     unsigned char *base0;
     int base0_w, base0_h;
+    unsigned char *base1;
+    int base1_w, base1_h;
 } OptionsMenu;
 
 OptionsMenu *optionsmenu_init(const char *assets_root);

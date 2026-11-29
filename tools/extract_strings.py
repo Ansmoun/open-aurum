@@ -65,16 +65,27 @@ def read_string_pool(data, off):
 
 
 def key_number(key_name):
-    """'KEY_STR_261' -> 261; '261' -> 261; otro -> None."""
+    """'KEY_STR_261' -> 261; '261' -> 261; 'HERO_0' -> -1 (tabla
+    HERO_FEATURE_STRING @ELF 0xf0241 del binario, resuelta por
+    getLocalizedString); otro -> None."""
     m = re.match(r"KEY_STR_(\d+)$", key_name or "")
     if m:
         return int(m.group(1))
+    m = re.match(r"HERO_(\d+)$", key_name or "")
+    if m:
+        return -(int(m.group(1)) + 1)
     if key_name and key_name.isdigit():
         return int(key_name)
     return None
 
 
 def extract(arsc_path):
+    """Devuelve {locale: {num: texto}} con TODOS los chunks TYPE de 'string'
+    del arsc. El original trae 3 locales (descubrimiento de esta sesion):
+    default (EN) @0x5f5b8, 'ja' @0x6c57c y 'ko' @0x79540 (chunks contiguos
+    de 53188 bytes; el language del ResTable_config va en cfg+8 del header
+    de 68). NO existe locale 'es': como SDIADATA (dialogos, docs/dialogos.md
+    9.2), el espanol de los menus del port vive en strtable_es_data.h."""
     data = open(arsc_path, "rb").read()
     # El header de tabla (tipo 0x0002) esta recortado a 12 bytes (ofuscacion;
     # el estandar son 28): el string pool global empieza justo detras.
@@ -82,7 +93,21 @@ def extract(arsc_path):
     pool = read_string_pool(data, table_hdr_size)
     key_pool = read_string_pool(data, 0x50854)  # nombres de recurso (chunk swappeado)
 
+    locales = {}
     off = STRING_TYPE_CHUNK
+    while off + 80 <= len(data):
+        chunk_type, hdr_size = struct.unpack_from("<HH", data, off)
+        if chunk_type != 0x0201 or hdr_size != 68:
+            break
+        size, = struct.unpack_from("<I", data, off + 4)
+        lang2 = data[off + 28:off + 30]
+        locale = lang2.decode("ascii", "replace") if lang2.isalpha() else ""
+        locales[locale] = extract_chunk(data, off, pool, key_pool)
+        off += size
+    return locales
+
+
+def extract_chunk(data, off, pool, key_pool):
     chunk_type, hdr_size = struct.unpack_from("<HH", data, off)
     assert chunk_type == 0x0201, "TYPE chunk invalido en 0x5f5b8: 0x%04x" % chunk_type
     # Ofuscacion: el header estandar de ResTable_type trae un dword extra
@@ -116,33 +141,43 @@ def extract(arsc_path):
     return entries
 
 
-def emit_c(entries, out_path):
-    nums = sorted(entries)
+def emit_c(locales, out_path):
+    names = [("", "STRTABLE"), ("ja", "STRTABLE_JA"), ("ko", "STRTABLE_KO")]
+    total = 0
     with open(out_path, "w") as f:
         f.write("/* strtable_data.h - GENERADO por tools/extract_strings.py.\n")
-        f.write(" * Fuente: extracted/resources.arsc (pool 'string', chunk TYPE\n")
-        f.write(" * @0x5f5b8; arsc ofuscado con chunks TYPE/KEYSTRING swappeados:\n")
-        f.write(" * ver la cabecera de tools/extract_strings.py). getLocalizedString\n")
-        f.write(" * @0x2cc74 resuelve estas claves via JNI en el juego original.\n")
-        f.write(" * NO editar a mano. */\n")
+        f.write(" * Fuente: extracted/resources.arsc (pool 'string', chunks TYPE\n")
+        f.write(" * @0x5f5b8 (default EN), @0x6c57c (ja) y @0x79540 (ko); arsc\n")
+        f.write(" * ofuscado con chunks TYPE/KEYSTRING swappeados: ver la cabecera\n")
+        f.write(" * de tools/extract_strings.py). getLocalizedString @0x2cc74 resuelve\n")
+        f.write(" * estas claves via JNI en el juego original. NO editar a mano.\n")
+        f.write(" * El locale ES no existe en el arsc (el original solo trae EN/JP/KO):\n")
+        f.write(" * el espanol de menus vive en strtable_es_data.h (traduccion del\n")
+        f.write(" * port, mismo criterio que SDIADATA). */\n")
         f.write("#ifndef STRTABLE_DATA_H\n#define STRTABLE_DATA_H\n\n")
         f.write("typedef struct { int num; const char *text; } StrEntry;\n\n")
-        f.write("#define STRTABLE_N %d\n" % len(nums))
-        f.write("static const StrEntry STRTABLE[] = {\n")
-        for n in nums:
-            t = entries[n].replace("\\", "\\\\").replace('"', '\\"')
-            t = t.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
-            f.write('    {%d, "%s"},\n' % (n, t))
-        f.write("};\n\n#endif\n")
-    return len(nums)
+        for locale, sym in names:
+            entries = locales.get(locale, {})
+            nums = sorted(entries)
+            f.write("#define %s_N %d\n" % (sym, len(nums)))
+            f.write("static const StrEntry %s[] = {\n" % sym)
+            for n in nums:
+                t = entries[n].replace("\\", "\\\\").replace('"', '\\"')
+                t = t.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+                f.write('    {%d, "%s"},\n' % (n, t))
+            f.write("};\n\n")
+            total += len(nums)
+        f.write("#endif\n")
+    return total
 
 
 def main():
     arsc = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_ARSC
     out = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_OUT
-    entries = extract(arsc)
-    n = emit_c(entries, out)
-    print("strtable: %d strings -> %s" % (n, out))
+    locales = extract(arsc)
+    n = emit_c(locales, out)
+    print("strtable: %d strings en %d locales (%s) -> %s" %
+          (n, len(locales), ",".join(sorted(locales)), out))
 
 
 if __name__ == "__main__":

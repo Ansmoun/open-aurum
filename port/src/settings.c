@@ -9,14 +9,32 @@
 enum { RL_KEY_ESC = 256, RL_KEY_ENTER = 257, RL_KEY_RIGHT = 262,
        RL_KEY_LEFT = 263, RL_KEY_DOWN = 264, RL_KEY_UP = 265 };
 
-static Settings s_settings = {
-    1, 1, 1, 1,       /* vibration, minimap, music, sfx (original) */
-    0, 0, 2, 0,       /* fullscreen, vsync, win_scale, filter */
-    10, 10,           /* bgm_vol, sfx_vol */
-    0,                /* debug_overlay */
-    { RL_KEY_UP, RL_KEY_DOWN, RL_KEY_LEFT, RL_KEY_RIGHT,
-      RL_KEY_ENTER, RL_KEY_ESC, 32 /* SPACE */, 77 /* M */, 69 /* E */ }
-};
+#define SETTINGS_DEFAULTS { SETTINGS_VERSION, \
+    1, 1, 1, 1,       /* vibration, minimap, music, sfx (original) */ \
+    0, 0, 2, 0,       /* fullscreen, vsync, win_scale, filter */ \
+    10, 10,           /* bgm_vol, sfx_vol */ \
+    0,                /* debug_overlay */ \
+    1,                /* lang: ES (traduccion del port, peticion del usuario) */ \
+    { RL_KEY_UP, RL_KEY_DOWN, RL_KEY_LEFT, RL_KEY_RIGHT, \
+      RL_KEY_ENTER, RL_KEY_ESC, 32 /* SPACE */, 77 /* M */, 69 /* E */ } }
+
+static const Settings S_DEFAULTS = SETTINGS_DEFAULTS;
+static Settings s_settings = SETTINGS_DEFAULTS;
+
+/* tecla por defecto de cada accion (para resetear slots corruptos). */
+static int s_key_default(int act)
+{
+    static const int d[SA_COUNT] = {
+        RL_KEY_UP, RL_KEY_DOWN, RL_KEY_LEFT, RL_KEY_RIGHT,
+        RL_KEY_ENTER, RL_KEY_ESC, 32, 77, 69
+    };
+    return (act >= 0 && act < SA_COUNT) ? d[act] : 0;
+}
+
+static Settings s_defaults(void)
+{
+    return S_DEFAULTS;
+}
 
 const Settings *settings_get(void) { return &s_settings; }
 Settings *settings_mut(void) { return &s_settings; }
@@ -48,9 +66,34 @@ void settings_load(void)
     Settings st = s_settings;
     int *fields = (int *)&st;
     size_t n = sizeof(Settings) / sizeof(int);
-    if (fread(fields, sizeof(int), n, f) == n)
+    /* lectura tolerante: ficheros de versiones previas del port tienen menos
+     * campos (lang se anadio al final); los que falten quedan a default en
+     * vez de descartar el fichero entero. */
+    if (fread(fields, sizeof(int), n, f) > 0)
         s_settings = st;
     fclose(f);
+    /* layout distinto (fichero de un port anterior): los campos no significan
+     * lo mismo -> defaults, no mezclar. */
+    if (s_settings.version != SETTINGS_VERSION) {
+        s_settings = s_defaults();
+        return;
+    }
+    if (s_settings.lang < 0 || s_settings.lang > 3)
+        s_settings.lang = 1;
+    if (s_settings.win_scale < 1 || s_settings.win_scale > 4)
+        s_settings.win_scale = 2;
+    if (s_settings.filter != 0 && s_settings.filter != 1)
+        s_settings.filter = 0;
+    if (s_settings.bgm_vol < 0 || s_settings.bgm_vol > 10)
+        s_settings.bgm_vol = 10;
+    if (s_settings.sfx_vol < 0 || s_settings.sfx_vol > 10)
+        s_settings.sfx_vol = 10;
+    for (int i = 0; i < SA_COUNT; i++) {
+        int k = s_settings.keys[i];
+        int ok = (k >= 32 && k <= 126) || (k >= 256 && k <= 348);
+        if (!ok)                    /* tecla corrupta/desalineada -> default */
+            s_settings.keys[i] = s_key_default(i);
+    }
 }
 
 void settings_save(void)

@@ -10,6 +10,7 @@ tiempo resolviendo de nuevo los problemas del entorno del sandbox.
 | `CHECKLIST.md` | 5 comandos para dejar el entorno operativo (<2 min). EMPEZAR AQUI. |
 | `MAQUINA-ANSMOUN.md` | Rutas y comandos de la MAQUINA REAL del usuario (repo en `/home/ansmoun/proyectos/open-aurum`, raylib en `/home/ansmoun/Descargas/raylib`): pull + build + run. Ahi NO aplican los parches del sandbox. |
 | `ENV.md` | Todo lo que hay que saber: reglas del proyecto, limitaciones del sandbox, receta raylib 6+rlsw, build/ejecucion, metodo de verificacion, lecciones aprendidas. |
+| `REFERENCIA-VISUAL.md` | Reglas del trabajo visual (acordadas con el usuario): ningun fix visual sin referencia del original; receta storyboards/thumbnails; bloqueo de descarga de YouTube documentado; alternativas (grabacion del usuario = la mejor). LEER antes de portear presentacion. |
 | `setup_x11root.sh` | Reconstruye `/workspace/x11root` (stack X11/GL + Xvfb + gdb sin root, via apt download + dpkg -x). |
 | `setup_raylib6_rlsw.sh` | Clona raylib 6.2, aplica el parche y compila con backend RGFW + renderer software (rlsw). |
 | `patches/raylib-6.2-rlsw-xvfb.patch` | Los 2 parches exactos a raylib 6.2 (timeout del show-event de RGFW; no pedir contexto GLX en modo software). Solo necesarios sin GPU/GLX; en PC normal no aplican. |
@@ -31,7 +32,7 @@ tambien `rayapp --png` (canvas CPU puro) para diffs pixel-exactos.
 
 - NADA inventado: port 1:1 con direccion de origen citada; el binario gana.
 - 1 fix = 1 commit, se anuncia y se PRUEBA antes del siguiente; suite dorada
-  (21 suites) verde en cada commit.
+  (24 suites) verde en cada commit.
 - Trabajo directo en `main`.
 - Verificacion visual: 1 captura por fix; NUNCA analisis por-frame.
 - Docs vivos: `docs/ROADMAP.md` (plan R1-R8), `docs/FALLOS.md` (fallos),

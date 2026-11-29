@@ -4,12 +4,12 @@ CC      ?= cc
 CFLAGS  ?= -O2 -std=c99 -Wall -Wextra -Isrc
 LDFLAGS ?= -lm
 
-SRC := src/datfile.c src/raster.c src/atlas.c src/map.c src/dialog.c src/event.c src/move.c src/npc.c src/camera.c src/bossanim.c src/boss.c src/objdraw.c src/unitstat.c src/item.c src/mystat.c src/resetstat.c src/unitpool.c src/paperdoll.c src/combat.c src/hud.c src/strtable.c src/npcname.c src/minimap.c src/uitext.c src/settings.c src/main.c
+SRC := src/datfile.c src/raster.c src/atlas.c src/map.c src/dialog.c src/event.c src/cutscene.c src/move.c src/npc.c src/camera.c src/bossanim.c src/boss.c src/objdraw.c src/unitstat.c src/item.c src/mystat.c src/resetstat.c src/unitpool.c src/paperdoll.c src/combat.c src/hud.c src/strtable.c src/npcname.c src/minimap.c src/uitext.c src/settings.c src/main.c
 BIN := build/paperdoll
 
 all: $(BIN)
 
-$(BIN): $(SRC) src/paperdoll.h src/map.h src/datfile.h src/atlas.h src/raster.h src/dialog.h src/event.h src/move.h src/npc.h src/combat.h src/camera.h src/bossanim.h src/bossanim_tables.h src/boss.h src/objdraw.h src/hud.h src/tables.h
+$(BIN): $(SRC) src/paperdoll.h src/map.h src/datfile.h src/atlas.h src/raster.h src/dialog.h src/event.h src/cutscene.h src/move.h src/npc.h src/combat.h src/camera.h src/bossanim.h src/bossanim_tables.h src/boss.h src/objdraw.h src/hud.h src/tables.h
 >mkdir -p build
 >$(CC) $(CFLAGS) $(SRC) $(LDFLAGS) -o $@
 
@@ -20,7 +20,7 @@ clean:
 # raylib con libraylib.a en $(RAYLIB_HOME)/src; en el sandbox: ../raylib-src).
 RAYLIB_HOME ?= ../raylib-src
 RAYLIB_LDFLAGS ?= -lX11 -lXrandr -lXi -lXcursor -lXinerama -lGL
-RAYAPP_SRC := $(filter-out src/main.c src/audio.c,$(SRC)) src/audio.c src/grp.c src/openimgs.c src/boot.c src/mainmenu.c src/optionsmenu.c src/rayapp.c
+RAYAPP_SRC := $(filter-out src/main.c src/audio.c,$(SRC)) src/audio.c src/grp.c src/openimgs.c src/boot.c src/mainmenu.c src/optionsmenu.c src/selecthero.c src/rayapp.c
 
 build/rayapp: $(RAYAPP_SRC) $(RAYLIB_HOME)/src/libraylib.a
 >mkdir -p build

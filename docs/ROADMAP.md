@@ -87,6 +87,13 @@ usuario con raylib 6 + GPU no hacen falta. Enlace raylib-6/rgfw:
       con las del original), y ninguna inventa contenido de juego.
       Verificacion: captura del estado options + dorados.
 - [ ] **R4 — Inicio de la historia** (consume FALLOS #6 parcial, #5 parcial)
+      PARCIAL (sesion cableado-intro): NEW GAME ya juega la intro real del
+      original 1:1 — mapData_1 + putEvent(2,4,0,0) @0x65886 -> rec 0 ->
+      setCutScene(3) (handler 7 C==11) -> rama status 6 con runCutScene
+      (pacing drawCutScene, walk op0 sub2, dialogos con bloqueo status 2) ->
+      putEvent(2,7,0x13,id) @0x35274 encadena 3->4 (rec 4); cs5 bloqueada
+      por el productor drawWarStat guia de quest @0x5cc16 (sin portear).
+      Detalle + evidencia en docs/contract_events.md §9.
       Fuente: jumptable `updateGamePlaying @0x65718`, flujo NEW GAME ->
       intro/primer mapa, spawn REAL de los 3 compa ieros (hoy son spawn de
       demo), eventos de intro del corpus ES, BGM por area (`runSound

@@ -95,6 +95,11 @@ static unsigned char g_party_struct[0x100];
 
 static ResetstatEnv g_renv;
 
+/* play2 @0x68b64: contador de ticks del productor del BGM del area.
+ * setGameStatusGamePlaying caso 1 @0x5a8c4 lo pone a 1 al entrar a jugar;
+ * play2 lo incrementa por frame y al superar 0x14 resuelve el BGM del mapa. */
+static int s_bgm_tick = 0;
+
 static void hook_reset_my_stat(unsigned char *u)
 {
     resetstat_reset_my_stat(u, &g_renv);
@@ -1311,6 +1316,7 @@ int main(int argc, char **argv)
         } else {
             if (world_setup(0) != 0) return 1;
             g_app_state = APP_PLAYING;
+            s_bgm_tick = 1;   /* setGameStatusGamePlaying caso 1 @0x5a8c4 */
         }
     }
 
@@ -1447,8 +1453,10 @@ int main(int argc, char **argv)
                     audio_play_sfx(g_audio, 0x1c);
                     if (world_setup(sel_hero * 6) == 0) {
                         g_app_state = APP_PLAYING;
-                        /* BGM provisional (productor real no recuperado). */
-                        audio_play_bgm(g_audio, 0);
+                        /* setGameStatusGamePlaying caso 1 @0x5a8c4: contador
+                         * del productor del BGM del area a 1 (el BGM real lo
+                         * arranca play2 @0x68b64 tras 0x14 ticks). */
+                        s_bgm_tick = 1;
                     }
                 }
                 if (IsKeyPressed(KEY_ESCAPE))
@@ -1653,6 +1661,31 @@ int main(int argc, char **argv)
         }
         if (g_camenv.shake_flag && g_shake_byte == 0) g_camenv.shake_flag = 0;
         if (g_shake_byte > 0 && frame_no % 10 == 0) g_shake_byte--;
+
+        /* ---------- audio de juego ---------- */
+        /* play2 @0x68b64 (llamado por paintGame2 @0x32ec4): si hay audio,
+         * con el contador > 0 (setGameStatusGamePlaying caso 1) cuenta ticks
+         * y al superar 0x14 resuelve el BGM del area: status 2 y tipo 1/2
+         * (el port solo juega mapas de campo, g_dungeon_play = 0 -> tipo 1;
+         * la tabla de excepciones de mazmorra del original, ids 0x6a/0x6b/
+         * 0x6e, no tiene equivalente todavia). Los gates del tipo 1 son los
+         * flags de buffer de dialogo 0x89844/0x89840 (loadDialogBuffer
+         * @0x5a77c los pone a 1, clearDialogVariable @0x5a008 y loadMap
+         * @0x35b6c los limpian) -> g_dlg_open. Con id != -1 en
+         * MAP_DATA[mapa * 0x24 + 0x12] y sin BGM sonando (BGM_GetSoundNumber
+         * @0x7c168 < 0) -> play(id, 1) @0x68a20. El byte de peticion
+         * pendiente 0x89698 no existe aqui: audio_play_bgm es sincrono. */
+        if (g_audio && s_bgm_tick > 0)
+            s_bgm_tick++;
+        if (g_audio && s_bgm_tick > 0x14 && !g_dlg_open && g_dungeon_play == 0) {
+            int bgm = (short)MAP_DATA[(int)g_cur_map * 0x24 + 0x12];
+            if (bgm != -1 && audio_get_bgm(g_audio) < 0) {
+                audio_play_bgm(g_audio, bgm);
+                if (g_trace)
+                    fprintf(stderr, "play2: BGM %d del mapa %d (tick %d)\n",
+                            bgm, g_cur_map, s_bgm_tick);
+            }
+        }
 
         /* ---------- render (drawMap @0x33b3c) ---------- */
         memset(vp->px, 0, (size_t)vp->w * vp->h * 4);

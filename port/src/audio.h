@@ -6,11 +6,10 @@
  * tick). El front-end raylib usa LoadMusicStream/LoadSound sobre los mismos
  * mp3 de sound/.
  *
- * MAPEO PROVISIONAL BGM por mapa: el productor real (que llama
- * BGM_SetSoundNumber segun el mapa) vive en la jumptable NO recuperada de
- * updateGamePlaying @0x65718 / updateGame2; no hay evidencia en el pdc. El
- * port usa bgm_for_map(): track 0 para el grupo 1000 exterior (mapData_0),
- * heuristica documentada hasta recuperar la jumptable.
+ * BGM por area: play2 @0x68b64 (via paintGame2 @0x32ec4) cuenta ticks
+ * desde setGameStatusGamePlaying caso 1 @0x5a8c4 y, tras 0x14 ticks con
+ * status 2 y sin dialogo, si BGM_GetSoundNumber @0x7c168 < 0 llama a
+ * play(MAP_DATA[mapa * 0x24 + 0x12], 1).
  */
 #ifndef AUDIO_H
 #define AUDIO_H
@@ -23,6 +22,9 @@ void audio_free(Audio *a);
 
 /* BGM_SetSoundNumber + BGM_PlayMusic (id 0..11); cambia solo si difiere. */
 void audio_play_bgm(Audio *a, int id);
+
+/* BGM_GetSoundNumber @0x7c168: id del BGM activo o -1. */
+int audio_get_bgm(Audio *a);
 
 /* play(id, flag) @0x68a20: SFX 12..31 (play(0x1b)=27 UI select,
  * play(0x1c)=28 confirm); ids < 12 se ignoran (son BGM). */

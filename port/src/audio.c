@@ -67,6 +67,12 @@ void audio_play_bgm(Audio *a, int id)
     a->bgm_current = id;
 }
 
+int audio_get_bgm(Audio *a)
+{
+    /* BGM_GetSoundNumber @0x7c168: numero de pista activo o -1. */
+    return a ? a->bgm_current : -1;
+}
+
 void audio_play_sfx(Audio *a, int id)
 {
     if (!a || id < 12 || id >= N_SFX)

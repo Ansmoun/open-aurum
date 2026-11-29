@@ -363,4 +363,17 @@ la base. Cada una esta en `docs/FALLOS.md` con detalles:
 - [Pendiente al iniciar este turno] FIX botones (seccion 5.1): ui_width_box
   usa srcy=0x20 y debe ser srcy=0 (caso 0xf). Evidencia: huecos transparentes
   en base_0 franja inferior x30/x49 cruzados por tiles/caps. (HECHO, ver arriba)
+- [Sesion actual] MAP_DATA CONFIRMADA byte a byte: vaddr ELF 0xbe2d6 = file
+  offset 0xbd2d6 (v2o: -0x1000 en la 2a LOAD 0x790c4->0x780c4); el test
+  gamedata_test ya la validaba por simbolos. Campo +0x12 = id BGM (s16,
+  rango -1..11; unicos {1,4,5,6,7,10,11} en los 278 mapas). Los campos
+  0x89324/0x89508 de combat.h NO son de arma: 0x89324 = ptr al short id de
+  mapa actual, 0x89508 = MAP_DATA (resetstat.c:71 lo usa igual).
+- [Sesion actual] FALLO #5 (pieza a) BGM por area 1:1: play2 @0x68b64
+  replicado en rayapp.c (contador de setGameStatusGamePlaying caso 1
+  @0x5a8c4, 0x14 ticks, gates g_dlg_open = flags 0x89844/0x89840 de
+  loadDialogBuffer @0x5a77c, tipo 1 = campo); audio_get_bgm nuevo
+  (BGM_GetSoundNumber @0x7c168); BGM provisional 0 eliminado. Runtime:
+  "play2: BGM 4 del mapa 0 (tick 21)" con RAYAPP_TRACE=1; evidencia
+  docs/evidencia/fix5a_bgm_mapa4_play.png; suite 21/21.
 - (agrega aqui una linea por fix completado esta noche, con commit hash)

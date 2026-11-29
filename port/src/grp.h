@@ -56,4 +56,17 @@ void grp_draw_box(Canvas *vp, int x, int y, int w, int h, int align);
 void grp_ui_width_box(Canvas *vp, const uint8_t *img, int iw, int ih,
                       int x, int y, int w);
 
+/* drawGameUIWidthBox @0x71964 con caso explicito (0xf y 0x14; el 0x14 son
+ * los toggles 20x20 de drawOptionData @0x3944c, src (0x1e,0x20) de base_0). */
+void grp_ui_width_box_case(Canvas *vp, const uint8_t *img, int iw, int ih,
+                           int x, int y, int w, int wb_case);
+
+/* drawGameUIBox @0x71670 + drawGameUIBase4EdgeBox @0x70ea8: caja 9-slice
+ * con skin 30x30 de base_1 (srcx = case*0x1e, casos 0..11), esquinas 10x10,
+ * tiles 10px y fill plano del color dado a alpha 0xcc (caso 0 del original:
+ * fill 0x040f1f). */
+void grp_ui_box(Canvas *vp, const uint8_t *img, int iw, int ih,
+                int x, int y, int w, int h, int case_idx, uint32_t fill,
+                int alpha_fill);
+
 #endif

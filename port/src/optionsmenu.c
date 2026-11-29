@@ -7,7 +7,6 @@
 #include "atlas.h"
 #include "audio.h"
 #include "grp.h"
-#include "minimap.h"
 #include "settings.h"
 #include "strtable.h"
 
@@ -315,9 +314,10 @@ void optionsmenu_paint(OptionsMenu *m, Canvas *vp, UiTextList *text,
                                                         : "KEY BINDINGS");
     uitext_push(text, title, 0x4b, 0x1e, 4, OPT_COL_TITLE);
 
-    /* caja de datos (drawGameUIBox @0x71670 case 0; sustituto documentado). */
-    minimap_ui_box(vp, OPT_BOX_X, OPT_BOX_Y, OPT_BOX_W, OPT_BOX_H, 0x8e7652,
-                   0x25252f, 0xcc);
+    /* caja de datos: drawGameUIBox @0x71670 case 0 (skin 9-slice 30x30 de
+     * base_1.png, fill 0x040f1f alpha 0xcc) -> grp_ui_box 1:1. */
+    grp_ui_box(vp, m->base1, m->base1_w, m->base1_h, OPT_BOX_X, OPT_BOX_Y,
+               OPT_BOX_W, OPT_BOX_H, 0, 0x040f1f, 0xcc);
 
     int n = opt_n_rows(m);
     int rpc = opt_rows_per_col(m->page);
@@ -325,8 +325,8 @@ void optionsmenu_paint(OptionsMenu *m, Canvas *vp, UiTextList *text,
         int col = i / rpc;
         int ry = opt_row_y(m->page, i);
         int tx = OPT_BOX_X + opt_col_toggle_dx(col);
-        grp_ui_width_box(vp, m->base0, m->base0_w, m->base0_h, tx, ry,
-                         OPT_TOGGLE_W);
+        grp_ui_width_box_case(vp, m->base0, m->base0_w, m->base0_h, tx, ry,
+                              OPT_TOGGLE_W, 0x14);
         char val[32];
         opt_value(m, i, val, sizeof val);
         uitext_push(text, val, tx + OPT_TOGGLE_W / 2, ry + 6, 1, OPT_COL_LABEL);
@@ -362,6 +362,8 @@ OptionsMenu *optionsmenu_init(const char *assets_root)
     char p[512];
     snprintf(p, sizeof p, "%s/img/base/base_0.png", assets_root);
     m->base0 = image_load_png(p, &m->base0_w, &m->base0_h);
+    snprintf(p, sizeof p, "%s/img/base/base_1.png", assets_root);
+    m->base1 = image_load_png(p, &m->base1_w, &m->base1_h);
     m->capture = -1;
     return m;
 }
@@ -369,5 +371,6 @@ OptionsMenu *optionsmenu_init(const char *assets_root)
 void optionsmenu_free(OptionsMenu *m)
 {
     free(m->base0);
+    free(m->base1);
     free(m);
 }

@@ -61,6 +61,9 @@
 #include "tables.h"
 #include "atlas.h"
 
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "stb_image_write.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1306,35 +1309,63 @@ int main(int argc, char **argv)
     g_assets_root = argv[1];
     const char *shot_path = NULL;
     int shot_frames = 0;
-    for (int i = 2; i + 2 < argc; i++) {
-        if (!strcmp(argv[i], "--shot")) {
+    const char *png_path = NULL;
+    int png_frames = 0;
+    int png_screen = APP_PLAYING;
+    for (int i = 2; i < argc; i++) {
+        if (!strcmp(argv[i], "--shot") && i + 2 < argc) {
             shot_path = argv[i + 1];
             shot_frames = atoi(argv[i + 2]);
         }
+        if (!strcmp(argv[i], "--png") && i + 2 < argc) {
+            png_path = argv[i + 1];
+            png_frames = atoi(argv[i + 2]);
+        }
+        if (!strcmp(argv[i], "--screen") && i + 1 < argc) {
+            if (!strcmp(argv[i + 1], "title")) png_screen = APP_TITLE;
+            if (!strcmp(argv[i + 1], "select")) png_screen = APP_SELECT_HERO;
+            if (!strcmp(argv[i + 1], "play")) png_screen = APP_PLAYING;
+        }
     }
-    g_demo_active = (shot_path != NULL);
+    /* --png: captura 100% headless (sin ventana ni GL): el canvas por
+     * software del port se escribe directo a PNG. Modo de verificacion
+     * (entornos sin GLX); --shot sigue siendo el capturador con ventana. */
+    int headless = (png_path != NULL);
+    g_demo_active = (shot_path != NULL) || headless;
 
     /* --- raylib --- */
     SetTraceLogLevel(LOG_ERROR);
-    InitWindow(WIN_W, WIN_H, "AurumBladeEX - port minimo (raylib)");
-    /* Tick = 20Hz: el onDrawFrame del GLSurfaceView (classes.dex, clase w)
-     * mide el dt de ndkOpenGLDraw y hace Thread.sleep(50 - dt) -> frame
-     * minimo 50ms. El updateGame (unitWarMove 8px) corre 1 vez por frame. */
-    SetTargetFPS(20);
+    if (!headless) {
+        InitWindow(WIN_W, WIN_H, "AurumBladeEX - port minimo (raylib)");
+        /* Tick = 20Hz: el onDrawFrame del GLSurfaceView (classes.dex, clase w)
+         * mide el dt de ndkOpenGLDraw y hace Thread.sleep(50 - dt) -> frame
+         * minimo 50ms. El updateGame (unitWarMove 8px) corre 1 vez por frame. */
+        SetTargetFPS(20);
+    }
 
     g_audio = audio_init(g_assets_root);
 
-    /* --shot: smoke test headless, sin pantallas de titulo (lider = char 0,
-     * como la demo anterior). */
+    /* --shot/--png: smoke test headless, sin pantallas de titulo (lider =
+     * char 0, como la demo anterior); --png --screen title|select captura
+     * las pantallas de menu. */
     if (g_demo_active) {
-        if (world_setup(0) != 0) return 1;
-        g_app_state = APP_PLAYING;
+        if (png_screen == APP_SELECT_HERO) {
+            g_app_state = APP_SELECT_HERO;
+        } else if (png_screen == APP_TITLE) {
+            g_app_state = APP_TITLE;
+        } else {
+            if (world_setup(0) != 0) return 1;
+            g_app_state = APP_PLAYING;
+        }
     }
 
     Canvas *vp = canvas_new(VIEW_W, VIEW_H);
-    Image img = { .data = vp->px, .width = VIEW_W, .height = VIEW_H,
-                  .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
-    Texture2D screen_tex = LoadTextureFromImage(img);
+    Texture2D screen_tex = { 0 };
+    if (!headless) {
+        Image img = { .data = vp->px, .width = VIEW_W, .height = VIEW_H,
+                      .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
+        screen_tex = LoadTextureFromImage(img);
+    }
 
     int debug = 0;
     int frame_no = 0;
@@ -1364,7 +1395,22 @@ int main(int argc, char **argv)
     int sel_hero = 0;
     Paperdoll *sel_pd[3] = {0, 0, 0};
 
-    while (!WindowShouldClose()) {
+    while (1) {
+        if (headless) {
+            if (frame_no >= png_frames) {
+                if (stbi_write_png(png_path, vp->w, vp->h, 4, vp->px,
+                                   (int)vp->w * 4) == 0) {
+                    fprintf(stderr, "no se pudo escribir %s\n", png_path);
+                    return 1;
+                }
+                break;
+            }
+        } else if (WindowShouldClose()) {
+            break;
+        }
+        /* el contador avanza en TODAS las ramas (las de menu hacen
+         * continue); sin esto, --png --screen title|select no termina. */
+        frame_no++;
         /* ---------- pantallas de menu (drawMainMenu @0x39338 /
          * drawSelectHero @0x50adc adaptadas) ---------- */
         if (g_app_state != APP_PLAYING) {
@@ -1413,21 +1459,25 @@ int main(int argc, char **argv)
                 if (IsKeyPressed(KEY_ESCAPE))
                     g_app_state = APP_TITLE;
             }
-            UpdateTexture(screen_tex, vp->px);
-            BeginDrawing();
-            ClearBackground((Color){24, 24, 28, 255});
-            DrawTexturePro(screen_tex,
-                           (Rectangle){0, 0, VIEW_W, VIEW_H},
-                           (Rectangle){0, 0, WIN_W, WIN_H},
-                           (Vector2){0, 0}, 0.0f, WHITE);
-            fe_draw_uitext(&g_text);
-            EndDrawing();
+            if (!headless) {
+                UpdateTexture(screen_tex, vp->px);
+                BeginDrawing();
+                ClearBackground((Color){24, 24, 28, 255});
+                DrawTexturePro(screen_tex,
+                               (Rectangle){0, 0, VIEW_W, VIEW_H},
+                               (Rectangle){0, 0, WIN_W, WIN_H},
+                               (Vector2){0, 0}, 0.0f, WHITE);
+                fe_draw_uitext(&g_text);
+                EndDrawing();
+            }
             continue;
         }
         if (!g_world_ready) {
-            BeginDrawing();
-            ClearBackground((Color){24, 24, 28, 255});
-            EndDrawing();
+            if (!headless) {
+                BeginDrawing();
+                ClearBackground((Color){24, 24, 28, 255});
+                EndDrawing();
+            }
             continue;
         }
 
@@ -1821,12 +1871,13 @@ int main(int argc, char **argv)
             }
         }
 
-        UpdateTexture(screen_tex, vp->px);
+        if (!headless) UpdateTexture(screen_tex, vp->px);
 
         /* BGM (streaming) + pausa mientras hay dialogo abierto. */
         audio_update(g_audio);
         audio_set_paused(g_audio, g_dlg_open);
 
+        if (!headless) {
         BeginDrawing();
         ClearBackground((Color){24, 24, 28, 255});
         DrawTexturePro(screen_tex,
@@ -1868,9 +1919,9 @@ int main(int argc, char **argv)
             }
         }
         EndDrawing();
+        }
 
-        frame_no++;
-        if (shot_path && frame_no >= shot_frames) {
+        if (!headless && shot_path && frame_no >= shot_frames) {
             TakeScreenshot(shot_path);
             break;
         }
@@ -1887,8 +1938,8 @@ int main(int argc, char **argv)
     for (int i = 0; i < 0x91; i++)
         free(g_objimg[i]);
     canvas_free(vp);
-    UnloadTexture(screen_tex);
-    CloseWindow();
+    if (!headless) UnloadTexture(screen_tex);
+    if (!headless) CloseWindow();
     free(g_board);
     map_free(g_m);
     canvas_free(g_floor);

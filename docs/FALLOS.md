@@ -1,36 +1,46 @@
 # FALLOS de la demo actual (ordenados por ganancia/dificultad)
 
-Auditoria sobre `main` (commit 4f0c5d3, working tree limpio) + pseudocodigo
-`extracted/pdc/` + assets `extracted/assets/res/`. Cada fallo se resuelve uno
-por uno, con prueba (golden/screenshot) antes de pasar al siguiente.
-Principio: nada inventado; 1:1 con el binario salvo imposibilidad justificada.
+**Baseline re-escaneado (post-fusion):** `main` = 4f0c5d3 + sesiones 6-13 de la
+rama `dialogos-es` (eventos/NPCs/combate/movimiento/HUD/minimapa/strtable/audio/
+titulo/seleccion) + FIX 1. Suite de tests: 21/21 verdes. Capturas headless
+(`rayapp --png`, sin GL) en `docs/evidencia/` cuando aplica.
 
-Estado de la auditoria inicial: la demo de `main` (`port/src/rayapp.c`) NO tiene
-menu principal, ni seleccion de personaje, ni HUD con barras, ni minimapa, ni
-opciones/save/load: lo unico dibujado sobre el viewport son overlay de texto de
-raylib (FPS, "mapa/cam/fase boss hp", "objdraw ops", linea de controles y la
-caja de dialogo). Las quejas del usuario se mapean a: overlays inventados por
-arreglar + subsistemas enteros ausentes que hay que portar 1:1.
+Principio: nada inventado; 1:1 con el binario salvo imposibilidad justificada
+(p.ej. GL_DrawString @0x7c414 del original crea texturas con la fuente del
+SISTEMA via GL_CreateTextTexture; el port usa la fuente por defecto de raylib
+como sustitucion documentada — no es un invento de composicion).
 
 ## Lista (orden ganancia/dificultad, de mayor a menor ratio)
 
-| # | Fallo (queja del usuario) | Causa raiz (evidencia) | Dificultad | Ganancia | Estado |
+| # | Fallo (queja del usuario) | Estado tras re-escaneo | Dificultad | Ganancia | Siguiente paso |
 |---|---|---|---|---|---|
-| 1 | Render roto de Simurg/Enoshu en gameplay | `rayapp.c:837/976` y `draw_frame_core` eligen bloque `base+dir` directo; el original resuelve con la cadena de fallbacks de `getSetNameDefineIdx @0x6c258` (portada en `paperdoll_state_block_full`) y los bloques attack/death de entry 6/12 estan vacios -> unidad invisible. Repro: `paperdoll ... attack 3 6 6` dice "bloque vacio"; `attack/death` de 12 igual | Baja | Muy alta | **RESUELTO**: `paperdoll_block_frames`/`draw_frame_core` ahora resuelven via `paperdoll_state_block_full`; 3 heroes x 4 estados renderizan; goldens (pixel, scaled, frame) verdes |
-| 2 | Overlays inventados: barra de vida de enemigo en texto, FPS, ops, controles | `rayapp.c:1053-1065` dibujan "fase boss hp=..." (la "barra de enemigo inventada"), FPS y ayuda. Nada de eso existe en el original | Baja | Alta | pendiente |
-| 3 | HUD 1:1: barras hp/mp/exp con las imagenes reales + nivel del personaje debajo de las barras + ajuste a la resolucion | No existe HUD; el original lo dibuja con `res/img/playing/base_*` + cajas `drawGameUIWidthBox`/`drawGameUIBox`; nivel = u[0x34] del heroe | Media | Alta | pendiente |
-| 4 | Seguidores trabados por spawn no propicio | Spawn fijo (12,10)/(10,12) puede caer en tile bloqueado/ocupado; el original suelta via `dropUnit @0x238cc` (espiral 4 bordes radios 1..4) | Baja | Media | pendiente |
-| 5 | Sin audio: sin BGM del area, sin SFX de ataque | `sound/*.mp3` existen; `JNI_LoadBGMResource @0x2c398`; MAP_DATA tiene campo de BGM; ataque usa sonidos cargados (`JNI_loadEffectSound @0x2c5bc`) | Media-Baja | Alta | pendiente |
-| 6 | NPCs: dialogo generico cuando no encuentra el dialogo; a veces no devuelve el control a Allen | La demo usa UNA escena fija (escena 3) para cualquier NPC; faltan triggers por NPC de capa3/eventos y el lock/unlock del input de lider (pause byte / estado de dialogo) | Media | Alta | pendiente |
-| 7 | Sprites de estrella/estela de ataque ausentes | Los ataques disparan efectos (`effect_*` / `playing_*` + bloques 16-19 de animData = anims de skill). Falta hook de efectos de golpe | Media | Media | pendiente |
-| 8 | Minimap extensor inventado / minimapa no ajustado | No existe minimapa; el original es `drawMiniMap @0x51098` (caja 200x200 + `drawDetailMiniMap2`) | Media | Media | pendiente |
-| 9 | Menu principal inventado con botones de raylib | No existe menu; el original: `drawGameTitle @0x38ee0` (logo con zoom/alpha por fases) + `drawMainMenu @0x39338` (4 opciones con `drawGameUIWidthBox`, sin botones) | Alta | Alta | pendiente |
-| 10 | Seleccion de personaje no respeta la original | No existe; original: `drawSelectHero` + `selectHeroTouch @0x4a7b0` (charIdx = seleccion*6) | Alta | Alta | pendiente |
-| 11 | Opciones, guardar y cargar partida ausentes | Original: `drawMainMenuOption @0x3d8bc`, `inGameMenuSetSystem*`, `canISave @0x44614`, `JNI_SaveData @0x2c0bc`/`JNI_LoadData @0x2c190`, `specialSave/` | Alta | Media | pendiente |
+| 1 | Render roto de Simurg/Enoshu en gameplay | **RESUELTO** (commit 0da7e4a): `paperdoll_block_frames`/`draw_frame_core` ahora resuelven el bloque con la cadena de fallbacks de `getSetNameDefineIdx @0x6c258`; 3 heroes x 4 estados renderizan; goldens verdes | — | — | hecho |
+| 2 | Overlays inventados: "barra de vida de enemigo" en texto, FPS, ops, controles | PRESENTE: `rayapp.c` ~1838-1854 dibuja DrawFPS, "Lv HP MP" (duplicado del warstat), "mapa 0 cam= fase boss hp=..." (la barra inventada), item_msg, combat_msg, "objdraw ops", linea de controles. Nada de eso existe en el original | Baja | Alta | quitar todos; lo informativo (debug) detras de F1 |
+| 3 | HUD: barras sin nivel debajo / no ajustadas a pantalla | PARCIAL: `hud_draw_war_stat @0x5bfd4` + `drawHPMPGage @0x37de2` portados y verificados (hud_test verde; captura headless OK a 480x320, barras dentro del marco). El NIVEL (`u+0x90`) se calcula y se pasa a UiTextList, pero el texto sale por la capa raylib (no visible en captura headless; en ventana si) | Baja | Alta | FIX 2: rasterizar el texto de la UiTextList en el canvas (fuente del motor a determinar) |
+| 4 | Seguidores trabados por spawn | PARCIAL: cadena real portada (f1->lider, f2->f1), spawns de capa3 reales (loadMap @0x35b6c), movimiento decompilado con tests (move_test verde). Falta validacion runtime larga | Baja | Media | traza RAYAPP_TRACE + captura larga; si se traba, repro y fix |
+| 5 | Sin audio / BGM del area incorrecto | PARCIAL: `audio.c` (BGM 0-11, SFX 12-31, play @0x68a20); BGM 0 al empezar partida. El original resuelve el BGM del AREA (runSound @0x68ad0 + startSound @0x68a94 con id pendiente por frame; el id viene del mapa/eventos) | Media-Baja | Alta | FIX 3: resolver id de BGM por mapa (MAP_DATA/eventos) y dispararlo en cambio de mapa |
+| 6 | NPCs: dialogo generico; no devuelve el control | PARCIAL: eventos portados (runEvent/checkEvent + searchDialogCheck/eventGateCheck/checkNpcBox), corpus ES 419 escenas, placas NPC (drawNPCName @0x57eb0). Falta auditar el unlock del input al cerrar dialogo | Media | Alta | FIX 4: repro de dialogo con NPC real + lock/unlock |
+| 7 | Sprites de estrella/estela de ataque ausentes | AUSENTE: no hay hook de efectos de golpe. Los ataques disparan efectos (effect_*/playing_*; bloques 16-19 = anims de skill) | Media | Media | localizar el efecto por ataque en el decomp (addHit/commonAct) |
+| 8 | Minimap extensor inventado | **RESUELTO por el baseline fusionado**: `minimap.c` = drawMiniMap @0x51098 + createDetailMiniMap @0x494e0 + drawDetailMiniMap @0x4d30c, HUD clip 45x45 + overlay con M; captura headless: caja dentro de pantalla con marcadores | — | — | verificar overlay M con captura |
+| 9 | Menu principal inventado | PARCIAL: `menu_draw` usa logo real (`img/open/open_0.png`) + 4 cajas; el original ancla a screenW-0xe2/screenH-0x5b y en 480x320 no cabe -> centrado DOCUMENTADO. Opciones = KEY_STR_0..3 del strtable real | Media | Alta | comparar con drawMainMenu @0x39338 y ajustar posicion/estilo |
+| 10 | Seleccion de personaje no respeta la original | PARCIAL: `select_draw` (drawSelectHero @0x50adc) con paperdoll real y charIdx=sel*6 (selectHeroTouch @0x4a7b0). Captura headless: preview central correcto, faltan etiquetas/nombres de la original | Media | Alta | comparar con drawSelectHero y ajustar 1:1 |
+| 11 | Opciones, guardar y cargar partida ausentes | AUSENTE: drawMainMenuOption @0x3d8bc, inGameMenuSetSystem*, canISave @0x44614, JNI_SaveData @0x2c0bc / JNI_LoadData @0x2c190, specialSave/ | Alta | Media | port por partes: CONTINUE (load) primero |
 
 ## Regla de trabajo
 
-- 1 fix por commit; verificar (golden/screenshot PNG headless) ANTES de pasar
-  al siguiente; si el fix rompe otro golden, se arregla en el mismo commit.
-- Todo 1:1 citando direccion del binario. Solo si es imposible (p.ej. fuente
-  de texto del motor), sustituir por lo mas cercano y documentarlo.
+- Trabajo directo en `main` (decision del usuario); 1 fix por commit.
+- Verificar (golden/screenshot headless) ANTES de pasar al siguiente; si el fix
+  rompe otro golden, se arregla en el mismo commit.
+- Todo 1:1 citando direccion del binario. Solo si es imposible, sustituir por
+  lo mas cercano y documentarlo (ej.: fuente de texto = fuente del sistema
+  en el original -> fuente default de raylib, comentario en el codigo).
+
+## Herramientas del sandbox (para reproducibilidad)
+
+- raylib 5.5 compilado en `/workspace/raylib-src` (`make rayapp
+  RAYLIB_HOME=/workspace/raylib-src`).
+- Stack X11/GL local (sin root) en `/workspace/x11root` (dpkg -x de .deb).
+- Este sandbox NO tiene GLX (el modulo glx de Xvfb no se puede cargar sin
+  root) -> `InitWindow` falla. Por eso existe `rayapp --png out.png N
+  [--screen title|select|play]`: captura 100% headless del canvas por
+  software (verificacion); `--shot` sigue siendo el capturador con ventana.

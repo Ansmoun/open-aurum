@@ -19,15 +19,14 @@
 #define OPT_XC (OPT_SCREEN_W / 2)
 #define OPT_YC (OPT_SCREEN_H / 2)
 
-/* geometria 1:1 de drawOptionData @0x3944c */
+/* geometria 1:1 de drawOptionData @0x3944c. drawMainMenuOption @0x3d8bc la
+ * llama con (screenW/2 - 0x8c, screenH/2 - 0x54) -> caja y = 160-0x54 = 0x4c. */
 #define OPT_BOX_W 0x118
-#define OPT_BOX_H_GAME 0xc4      /* no-pad (isPad()==0 en PC) */
-#define OPT_BOX_X (OPT_XC - OPT_BOX_W / 2)   /* base sin resolver: centrada */
-#define OPT_BOX_Y_GAME 0x50
+#define OPT_BOX_H 0xc4           /* no-pad (isPad()==0 en PC) */
+#define OPT_BOX_X (OPT_XC - OPT_BOX_W / 2)   /* 480/2 - 0x8c = 100 */
+#define OPT_BOX_Y 0x4c
 #define OPT_ROW0_DY 0x1b
 #define OPT_ROW_STEP 0x24
-#define OPT_LABEL_DX 0x46
-#define OPT_TOGGLE_DX 0xd7
 #define OPT_TOGGLE_W 0x46
 #define OPT_TOGGLE_H 0x14
 
@@ -50,17 +49,26 @@ static int opt_n_rows(const OptionsMenu *m)
     return SA_COUNT;
 }
 
-static int opt_row_y(int page, int i)
+/* Paginas PORT/KEYS (adicion del port, la 5a fila original era touch-only):
+ * 2 columnas con el MISMO ritmo de filas que la pagina de juego (step 0x24,
+ * toggles 0x46x0x14) para que nada quede apretado y que la ultima fila
+ * quepa dentro de la caja. El toggle de la col 1 desborda 6px el borde derecho de
+ * la caja, igual que el original (0xd7+0x46 > 0x118). */
+static int opt_rows_per_col(int page)
 {
     if (page == OPT_PAGE_GAME)
-        return OPT_BOX_Y_GAME + OPT_ROW0_DY + i * OPT_ROW_STEP;
-    return 0x32 + OPT_ROW0_DY + i * 0x1c;
+        return 5;
+    if (page == OPT_PAGE_PORT)
+        return 4;
+    return 5;
 }
 
-static int opt_box_y(int page) { return page == OPT_PAGE_GAME ? 0x50 : 0x32; }
-static int opt_box_h(int page)
+static int opt_col_label_dx(int col) { return col ? 0x9e : 0x10; }
+static int opt_col_toggle_dx(int col) { return col ? 0xd8 : 0x50; }
+
+static int opt_row_y(int page, int i)
 {
-    return page == OPT_PAGE_GAME ? OPT_BOX_H_GAME : 0xf6;
+    return OPT_BOX_Y + OPT_ROW0_DY + (i % opt_rows_per_col(page)) * OPT_ROW_STEP;
 }
 
 /* valores de cada fila: escribe buf y devuelve tipo. */
@@ -114,11 +122,11 @@ static const char *opt_label(int page, int row)
         port_labels[0] = "FULLSCREEN";
         port_labels[1] = "V-SYNC";
         port_labels[2] = "RESOLUTION";
-        port_labels[3] = "TEXTURE FILTER";
-        port_labels[4] = "MUSIC VOLUME";
-        port_labels[5] = "SFX VOLUME";
-        port_labels[6] = "DEBUG TELEMETRY";
-        port_labels[7] = "KEY BINDINGS";
+        port_labels[3] = "FILTER";
+        port_labels[4] = "MUSIC VOL";
+        port_labels[5] = "SFX VOL";
+        port_labels[6] = "DEBUG";
+        port_labels[7] = "KEYS >";
         return port_labels[row];
     }
     return SA_NAMES[row];
@@ -308,23 +316,31 @@ void optionsmenu_paint(OptionsMenu *m, Canvas *vp, UiTextList *text,
     uitext_push(text, title, 0x4b, 0x1e, 4, OPT_COL_TITLE);
 
     /* caja de datos (drawGameUIBox @0x71670 case 0; sustituto documentado). */
-    int by = opt_box_y(m->page), bh = opt_box_h(m->page);
-    minimap_ui_box(vp, OPT_BOX_X, by, OPT_BOX_W, bh, 0x8e7652, 0x25252f, 0xcc);
+    minimap_ui_box(vp, OPT_BOX_X, OPT_BOX_Y, OPT_BOX_W, OPT_BOX_H, 0x8e7652,
+                   0x25252f, 0xcc);
 
     int n = opt_n_rows(m);
+    int rpc = opt_rows_per_col(m->page);
     for (int i = 0; i < n; i++) {
+        int col = i / rpc;
         int ry = opt_row_y(m->page, i);
-        grp_ui_width_box(vp, m->base0, m->base0_w, m->base0_h,
-                         OPT_BOX_X + OPT_TOGGLE_DX, ry, OPT_TOGGLE_W);
+        int tx = OPT_BOX_X + opt_col_toggle_dx(col);
+        grp_ui_width_box(vp, m->base0, m->base0_w, m->base0_h, tx, ry,
+                         OPT_TOGGLE_W);
         char val[32];
         opt_value(m, i, val, sizeof val);
-        uitext_push(text, val, OPT_BOX_X + OPT_TOGGLE_DX + OPT_TOGGLE_W / 2,
-                    ry + 6, 1, OPT_COL_LABEL);
+        uitext_push(text, val, tx + OPT_TOGGLE_W / 2, ry + 6, 1, OPT_COL_LABEL);
         const char *label = opt_label(m->page, i);
         if (label)
-            uitext_push(text, label, OPT_BOX_X + OPT_LABEL_DX, ry,
+            uitext_push(text, label, OPT_BOX_X + opt_col_label_dx(col), ry,
                         4, i == m->cursor[m->page] ? 0xffffff : OPT_COL_DIM);
     }
+    if (m->page == OPT_PAGE_PORT)
+        uitext_push(text, "LEFT/RIGHT ADJUST   ENTER SELECT", OPT_XC, 0x104,
+                    4, OPT_COL_DIM);
+    else if (m->page == OPT_PAGE_KEYS)
+        uitext_push(text, "ENTER REBIND   ESC BACK", OPT_XC, 0x104, 4,
+                    OPT_COL_DIM);
     if (m->capture >= 0)
         uitext_push(text, "PRESS A KEY (ESC CANCELS)", OPT_XC, 0x108, 1,
                     0xe7ad60);

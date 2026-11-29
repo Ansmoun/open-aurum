@@ -14,22 +14,37 @@ export GIT_PAGER=cat
 RAIZ="$(cd "$(dirname "$0")" && pwd)"
 RAYLIB_HOME="${RAYLIB_HOME:-/home/ansmoun/Descargas/raylib}"
 
-# ---- 1) actualizar codigo ----
+# ---- 1) actualizar codigo (paso a paso, para ver donde se detiene) ----
 echo "== actualizando codigo =="
+export GIT_TERMINAL_PROMPT=0
 HEAD_ANTES="$(git -C "$RAIZ" rev-parse HEAD)"
-if git -C "$RAIZ" pull --rebase origin main; then
-    :
-else
-    echo "!! el pull --rebase fallo (tu main local divergio de origin/main)."
-    if [ "${FORCE_RESET:-0}" = "1" ]; then
-        echo "   FORCE_RESET=1: reset --hard a origin/main (se descarta el local)."
-        git -C "$RAIZ" fetch origin
-        git -C "$RAIZ" reset --hard origin/main
+echo "-- estado local:"
+git --no-pager -C "$RAIZ" status -sb | head -3
+echo "-- descargando (git fetch origin main)..."
+if git -C "$RAIZ" fetch --progress origin main; then
+    REMOTO="$(git -C "$RAIZ" rev-parse FETCH_HEAD)"
+    if [ "$HEAD_ANTES" = "$REMOTO" ]; then
+        echo "-- ya estas en la ultima version"
+    elif git -C "$RAIZ" merge-base --is-ancestor "$HEAD_ANTES" "$REMOTO"; then
+        echo "-- actualizando (fast-forward)..."
+        git -C "$RAIZ" merge --ff-only "$REMOTO"
     else
-        echo "   si NADA local te importa, corre: FORCE_RESET=1 ./build.sh"
-        echo "   o manualmente: git fetch origin && git reset --hard origin/main"
-        exit 1
+        echo "-- tu main local tiene commits propios; aplicando rebase..."
+        if ! git -C "$RAIZ" rebase "$REMOTO"; then
+            echo "!! el rebase tuvo conflicto."
+            if [ "${FORCE_RESET:-0}" = "1" ]; then
+                echo "   FORCE_RESET=1: reset --hard a origin/main (se descarta el local)."
+                git -C "$RAIZ" rebase --abort 2>/dev/null || true
+                git -C "$RAIZ" reset --hard "$REMOTO"
+            else
+                echo "   si NADA local te importa, corre: FORCE_RESET=1 ./build.sh"
+                exit 1
+            fi
+        fi
     fi
+else
+    echo "!! git fetch fallo (red o credenciales). Revisa conexion y corre de nuevo."
+    exit 1
 fi
 
 git --no-pager -C "$RAIZ" log --oneline -3 | cut -c1-140

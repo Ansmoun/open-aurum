@@ -62,17 +62,17 @@ static void ui_width_box(Canvas *vp, const uint8_t *img, int iw, int ih,
 /* drawMainMenuBG @0x392b4 (exacto). */
 static void draw_main_menu_bg(Canvas *vp)
 {
-    int w, h;
-    const uint8_t *o0 = openimgs_get(0, &w, &h);
-    const uint8_t *o1 = openimgs_get(1, &w, &h);
+    int w0, h0, w1, h1;
+    const uint8_t *o0 = openimgs_get(0, &w0, &h0);
+    const uint8_t *o1 = openimgs_get(1, &w1, &h1);
     grp_set_color(0);
     grp_fill_box(vp, 0, 0, MM_SCREEN_W, MM_SCREEN_H, 0, 0);
     grp_set_scale(3);
     if (o0)
-        grp_draw_image_ex(vp, o0, w, h, MM_XC, MM_YC, 4);
+        grp_draw_image_ex(vp, o0, w0, h0, MM_XC, MM_YC, 4);
     grp_set_scale(3);
     if (o1)
-        grp_draw_image_ex(vp, o1, w, h, MM_XC + 0x31, MM_YC - 2, 4);
+        grp_draw_image_ex(vp, o1, w1, h1, MM_XC + 0x31, MM_YC - 2, 4);
     grp_set_scale(0);
 }
 

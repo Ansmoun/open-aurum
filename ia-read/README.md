@@ -31,7 +31,7 @@ tambien `rayapp --png` (canvas CPU puro) para diffs pixel-exactos.
 
 - NADA inventado: port 1:1 con direccion de origen citada; el binario gana.
 - 1 fix = 1 commit, se anuncia y se PRUEBA antes del siguiente; suite dorada
-  (23 suites) verde en cada commit.
+  (24 suites) verde en cada commit.
 - Trabajo directo en `main`.
 - Verificacion visual: 1 captura por fix; NUNCA analisis por-frame.
 - Docs vivos: `docs/ROADMAP.md` (plan R1-R8), `docs/FALLOS.md` (fallos),

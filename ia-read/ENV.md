@@ -1,6 +1,7 @@
 # ENTORNO DEL SANDBOX — todo lo que una IA sucesora debe saber de antemano
 
-Ultima actualizacion: sesion "cutscenes + build.sh robusto + fix de controles" (ver §10).
+Ultima actualizacion: sesion "cableado del flujo de nuevo juego (intro por
+cutscene 3->4, mapa 1)" (ver §10c). Suite 24/24.
 
 ## 0. Reglas del proyecto (leer ANTES de tocar codigo)
 
@@ -150,6 +151,10 @@ Ejecucion:
     #                       textos del canvas con la fuente 5x7 CPU
     #                       (uitext_font.inc, 47 glifos) para poder leerlos en el
     #                       PNG. NO activar en paths normales.
+    #   RAYAPP_AUTOPLAY=1   hook SOLO de verificacion (patron MM_OVERLAY):
+    #                       avanza el dialogo de cutscene cada 45 frames para
+    #                       recorrer la cadena de intro completa en una
+    #                       corrida headless (traza START/END en stderr).
     #   RAYAPP_WHITE_BG=1   hook SOLO de verificacion: en optionsmenu_paint llena
     #                       el fondo de BLANCO en vez de negro, para comparacion
     #                       pixel a pixel (numpy) del skin de cajas alpha 0xb2:
@@ -333,14 +338,32 @@ Ejecucion:
      caller: runResult @0x362ec, caso instr B==10, sub-caso C==11
      (jumptable interna @0x36650 entrada 11 -> 0x36a80): setCutScene(F&0xff)
      de la instruccion de evento. Disparo: mapa 1 (NO el 0), rec 0,
-     trig [2,4,0,0,0,0] + cond globals[0]==13, instr B=10 C=11 A=0x13 F=3.
+     trig [2,4,0,0,0,0] + cond globals[0]==0 (CORRECCION: el comparando
+     del tipo 3 es A@7=0, getStatusValue(0)=0; el 13 esta en E@6, campo
+     que el tipo 3 NO lee — checkEvent @0x34890: globals[B] op A),
+     instr B=10 C=11 A=0x13 F=3.
      Cadena en mapa 1: 3 ->(rec 4) 4 ->(rec 1) ... ->(rec 2) 5 ->(rec 3).
      Cross-check: dialogos 0,1 (tortura) / 3,4,5 (batalla) / 6,7,8,9
      (resurreccion, «Hoya») siguen el orden del corpus ES. Detalle
      completo en docs/contract_events.md §9.
-  c. Cablear flujo real de nuevo juego en rayapp.c (~linea 1241,
-     world_setup): reemplazar dialogo demo (escena 3) por
-     setCutScene -> runCutScene -> putEvent(2,7,0x13,id) -> records mapa.
+  c. Cablear flujo real de nuevo juego en rayapp.c — RESUELTO: world_setup
+     carga mapData_1.dat, lider en (13,12) dir 4 (sitio A @0x52680-0x5268c
+     + setUnitDirection(leader,4) @0x52670), sin dialogo demo; primer
+     frame de APP_PLAYING: putEvent(2,4,0,0) + event_run (@0x65886) ->
+     rec 0 -> setCutScene(3) via handler 7 C==11 (nuevo hook on_cutscene
+     en event.h/c: prefijo comun globals[143]=(s16)F @0x36a6a +
+     setUnitStatus(leader,0) @0x36a88 + setCutScene(F&0xff) @0x36a92);
+     bucle con rama status 6: pacing drawCutScene @0x58174-0x58196 +
+     cutscene_run; dialogo de op 8 bloquea el interprete (status 2) y se
+     avanza con E/tap (sin putEvent(2,6,9): ese es el cierre de juego);
+     on_end -> putEvent(2,7,0x13,id) @0x35274 + event_run + s_bgm_tick=1.
+     Verificado headless (RAYAPP_AUTOPLAY=1, hook de verificacion):
+     cs3 -> rec4 (spawn grupo 212 + cs4) -> rec1; walk del op0 sub2 real
+     (lider camina a (16,20) en cs4). cs5 queda bloqueado por el
+     productor del trig (2,15,3,x): drawWarStat guia de quest @0x5cc16
+     (byte==0x19), sin portear (lote f). Overlay del fade: flag @0x89480
+     (IN lo activa @0x3574a, OUT lo quita al completar) + nivel @0x89488
+     alpha 255-nivel. Evidencia: docs/evidencia/newgame_intro_mapa1.png.
   d. Fallo #10 (FALLOS.md): drawNewGame @0x4af70 (seleccion de slot) sin
      portear; cancelar en seleccion va al menu en vez de slots.
   e. Render JP/KO: fuente sin glifos CJK (mostrara '?'); decision pendiente.

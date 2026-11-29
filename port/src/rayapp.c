@@ -48,6 +48,7 @@
 #include "resetstat.h"
 #include "item.h"
 #include "event.h"
+#include "cutscene.h"
 #include "npc.h"
 #include "move.h"
 #include "combat.h"
@@ -143,7 +144,19 @@ static unsigned char *g_board;
 static EventEnv g_eenv;
 static unsigned short g_event_globals[1024];  /* globals s16 (tipo 3 / handler 1) */
 static unsigned char g_flagbytes[1024];       /* flagbytes (0x16/0x19, handlers 19/22) */
-static int g_dialog_scene = 3;                /* escena abierta (dialogKeyPressed) */
+static int g_dialog_scene;                   /* escena abierta (dialogKeyPressed) */
+
+/* ---- cutscene de la apertura (setCutScene @0x3516c / runCutScene
+ * @0x352c8; status 6 del motor @0x65d9e). g_cs se pone a cero UNA vez en
+ * world_setup (equivale al bss inicial: passCutScene se hereda entre
+ * cutscenes encadenadas, setCutScene NO la toca). ---- */
+static CutScene g_cs;
+static CutSceneEnv g_csenv;
+static int g_cs_active;         /* status 6: cutscene en marcha */
+static int g_fade_level;        /* nivel @0x89488: 0=negro, 0xff=visible */
+static int g_fade_flag;         /* flag @0x89480: overlay activo (IN/OUT) */
+static int g_cs_walk_tx, g_cs_walk_ty; /* objetivo del op 0 sub 2 en curso */
+static int g_map_entry_pending; /* putEvent(2,4,0,0) del primer frame @0x65886 */
 static char g_item_msg[128] = "I: muestra items";
 
 /* ---- movimiento (move.c: unitWarMove/moveMap) ---- */
@@ -891,13 +904,17 @@ static void eh_equip_count(struct EventEnv *ev, int which, int *have, int *used)
     *have = 0; *used = 0;
 }
 
-/* handler 7 C==0: abre la escena de dialogo F (lang 1 -> SDIADATA).
- * putEvent(2,0) de move.c entra por frame con movimiento: si la misma
- * escena ya esta abierta no se reabre (el original corta el encolado con
- * el dialogo activo). */
-static void eh_on_dialog(struct EventEnv *ev, int scene)
+static void eh_log(struct EventEnv *ev, int id, const EventOp *op)
 {
     (void)ev;
+    snprintf(g_item_msg, sizeof g_item_msg, "EVENT id %d op %d", id, op->op);
+}
+
+/* Abre la escena de dialogo F (lang 1 -> SDIADATA); maquinaria comun de
+ * eh_on_dialog (handler 7 C==0) y del op 8 de runCutScene (status 2
+ * @0x5a8c4). Si la misma escena ya esta abierta no se reabre. */
+static void open_dialog_scene(int scene)
+{
     if (g_dlg_open && g_dialog_scene == scene)
         return;
     char path[512];
@@ -919,6 +936,199 @@ static void eh_on_dialog(struct EventEnv *ev, int scene)
     }
     const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
     wrap_dialog_text(e->text, e->len);
+}
+
+static void eh_on_dialog(struct EventEnv *ev, int scene)
+{
+    (void)ev;
+    open_dialog_scene(scene);
+}
+
+/* ------------------------------------------------------------------ */
+/* hooks de CutSceneEnv: runCutScene @0x352c8 sobre el mundo real */
+
+static int csh_leader(void *ud)
+{
+    (void)ud;
+    return g_hero[0].pool_idx;      /* lider [0x89318] */
+}
+
+/* isHeroUnit @0x68d48: sel 0 = heroe; sel > 0 = unit.id@2 == sel
+ * (fallback lider 0x35376 lo resuelve cutscene_run). */
+static int csh_unit_find(void *ud, int sel)
+{
+    (void)ud;
+    if (sel == 0)
+        return g_hero[0].pool_idx;
+    for (int i = 0; i < MAX_UNITS; i++) {
+        const unsigned char *u = g_units + (size_t)i * 0x1e0;
+        if (u[0xd8] && *(const short *)(u + 2) == sel)
+            return i;
+    }
+    return -1;
+}
+
+static void csh_unit_status(void *ud, int unit, int st)
+{
+    (void)ud;
+    unit_set_status((UnitStat *)(g_units + (size_t)unit * 0x1e0), st,
+                    &g_uhooks, &g_pause_byte);   /* setUnitStatus @0x68df0 */
+}
+
+static void csh_unit_dir(void *ud, int unit, int dir)
+{
+    (void)ud;
+    combat_set_unit_direction(g_units + (size_t)unit * 0x1e0,
+                              dir);   /* setUnitDirection @0x68de8 */
+}
+
+/* cPtO de +0x92/+0x94 @0x70d10; ademas recuerda el objetivo (s4,s5) del
+ * step de walk en curso para csh_unit_walk (0x35a2c). */
+static void csh_unit_tile(void *ud, int unit, int *tx, int *ty)
+{
+    (void)ud;
+    g_cs_walk_tx = *tx;
+    g_cs_walk_ty = *ty;
+    const unsigned char *u = g_units + (size_t)unit * 0x1e0;
+    *tx = board_cpto(*(const short *)(u + 0x92));
+    *ty = board_cpto(*(const short *)(u + 0x94));
+}
+
+static void csh_unit_walk(void *ud, int unit)
+{
+    (void)ud;
+    unsigned char *u = g_units + (size_t)unit * 0x1e0;
+    unit_set_status((UnitStat *)u, 1, &g_uhooks, &g_pause_byte);
+    int px = *(const short *)(u + 0x92), py = *(const short *)(u + 0x94);
+    int tx = unitpool_c_otp(g_cs_walk_tx), ty = unitpool_c_otp(g_cs_walk_ty);
+    if (px == tx && py == ty)
+        return;
+    /* moveMapP @0x6a12c: 3 px por frame (eje dominante primero) hasta el
+     * tile objetivo; la llegada la detecta cutscene_run con unit_tile. */
+    int sx = (tx > px) ? 3 : -3, sy = (ty > py) ? 3 : -3;
+    if (tx != px && (ty == py || abs(tx - px) >= abs(ty - py)))
+        *(short *)(u + 0x92) = (short)(px + ((abs(tx - px) < 3) ? tx - px : sx));
+    else if (ty != py)
+        *(short *)(u + 0x94) = (short)(py + ((abs(ty - py) < 3) ? ty - py : sy));
+    u[0x97] = (unsigned char)((*(const short *)(u + 0x92) != px) ?
+                              ((tx > px) ? 6 : 2) : ((ty > py) ? 0 : 4));
+}
+
+/* sub4 @0x35476: addNewUnit(s3,2) @0x56df8 + dropUnit(map,s4,s5,ret,1) @0x338cc. */
+static void csh_unit_drop(void *ud, int id, int tx, int ty)
+{
+    (void)ud;
+    unsigned char *u = unitpool_add_new_unit(&g_pool, id, 2);
+    if (!u)
+        return;
+    u[0] = (unsigned char)((u - g_units) / 0x1e0);
+    unitpool_drop_unit(&g_pool, (unsigned)tx, (unsigned)ty, u[0], 1);
+}
+
+static void csh_unit_delete(void *ud, int idx)
+{
+    (void)ud;
+    snprintf(g_item_msg, sizeof g_item_msg, "CS delete %d", idx);
+}
+
+static Camera g_cam;   /* setCamera @0x33fe4; la usan csh_camera_* y el bucle */
+
+static void csh_camera_tile(void *ud, int tx, int ty, int mode)
+{
+    (void)ud;
+    camera_set(&g_cam, mode, tx, ty, g_upx, g_upy, MAX_UNITS);
+}
+
+static void csh_camera_unit(void *ud, int unit)
+{
+    (void)ud;
+    camera_set(&g_cam, 2, -1, unit, g_upx, g_upy, MAX_UNITS);
+}
+
+/* updateCamera @0x34098 != 0; en el port la camara avanza por el
+ * camera_update por frame del status 6, no en el hook (adaptacion
+ * documentada: llegada inmediata, como el CLI). */
+static int csh_camera_moved(void *ud)
+{
+    (void)ud;
+    return 1;
+}
+
+/* op 6 @0x356cc con el nivel @0x89488 real (modelo cs_fade del CLI):
+ * OUT -15 hasta 0 (flag=0 al completar), IN +15 hasta 0xff (flag=1 al
+ * empezar, @0x3574a). */
+static int csh_fade(void *ud, int dir, int gate)
+{
+    (void)ud;
+    if (gate != 0) {
+        g_fade_level = dir == 0 ? 0 : 0xff;
+        return 1;
+    }
+    if (dir == 0) {
+        if (g_fade_level > 15) { g_fade_level -= 15; return 0; }
+        g_fade_level = 0;
+        g_fade_flag = 0;   /* OUT completa: quita el overlay @0x356ec */
+        return 1;
+    }
+    if (g_fade_level < 0xf0) { g_fade_level += 15; return 0; }
+    g_fade_level = 0xff;
+    return 1;
+}
+
+static void csh_dialog(void *ud, int scene)
+{
+    (void)ud;
+    open_dialog_scene(scene);   /* dialogStore @0x893A4 + status 2 @0x5a8c4 */
+}
+
+/* loadCutSceneImage @0x570c0 / freeCutSceneImage @0x571d8: no-op (las
+ * imagenes de cutscene son rutas construidas en runtime sin ficheros en
+ * res/; el interprete espera sobre pass igualmente). */
+static void csh_image_load(void *ud, int mode)
+{
+    (void)ud;
+    fprintf(stderr, "cutscene image %d: sin asset (no-op)\n", mode);
+}
+
+static void csh_image_free(void *ud)
+{
+    (void)ud;
+}
+
+/* checkRunCutScene @0x35274: setGameStatusGamePlaying(1) +
+ * putEvent(2,7,0x13,id); los records de trigger [2,7,0,19,id] del mapa
+ * toman el relevo (cadena 3->4->5). El BGM (play2 @0x68b64) se rearma
+ * con el contador a 1 (setGameStatusGamePlaying caso 1). */
+static void csh_on_end(void *ud, int id)
+{
+    (void)ud;
+    fprintf(stderr, "cutscene %d END (putEvent(2,7,0x13,%d))\n", id, id);
+    g_cs_active = 0;   /* un encadenado (rec -> C==11) lo reactiva */
+    event_put(&g_eenv, 2, 7, 0x13, id);
+    event_run(&g_eenv);
+    s_bgm_tick = 1;
+}
+
+static void csh_log(void *ud, int idx, const short *st)
+{
+    (void)ud;
+    fprintf(stderr, "cutscene step %d: %d %d %d %d %d %d\n",
+            idx, st[0], st[1], st[2], st[3], st[4], st[5]);
+}
+
+/* handler 7 C==11 @0x36a80: setUnitStatus(leader,0) @0x36a88 +
+ * setCutScene(F&0xff) @0x36a92 (0x3516c NO re-memset: pass heredado). */
+static void eh_on_cutscene(struct EventEnv *ev, int scene)
+{
+    (void)ev;
+    unsigned char *u = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
+    unit_set_status((UnitStat *)u, 0, &g_uhooks, &g_pause_byte);
+    if (cutscene_set(&g_cs, g_assets_root, scene) != 0) {
+        fprintf(stderr, "cutscene %d: sin fichero\n", scene);
+        return;
+    }
+    g_cs_active = 1;
+    fprintf(stderr, "cutscene %d START (setCutScene @0x3516c)\n", scene);
 }
 
 static void eh_on_ui(struct EventEnv *ev, int c, int f)
@@ -993,12 +1203,6 @@ static void eh_on_var_set(struct EventEnv *ev, int idx, int value)
     snprintf(g_item_msg, sizeof g_item_msg, "VAR %d = %d", idx, value);
 }
 
-static void eh_log(struct EventEnv *ev, int id, const EventOp *op)
-{
-    (void)ev;
-    snprintf(g_item_msg, sizeof g_item_msg, "EVENT id %d op %d", id, op->op);
-}
-
 /* ------------------------------------------------------------------ */
 
 static const char *g_assets_root;
@@ -1021,7 +1225,6 @@ static SelectHero *g_select;
 static GameMap *g_m;
 static Canvas *g_floor;
 static ScreenSize g_ss;
-static Camera g_cam;
 static CameraEnv g_camenv;
 static BossUnit g_boss;
 static BossHooks g_bhooks;
@@ -1045,7 +1248,7 @@ static void cenv_play_sound(void *ud, int id)
 
 static int g_world_ready;
 
-/* world_setup: instala el mundo completo (mapa 0 + pool + eventos +
+/* world_setup: instala el mundo completo (mapa 1 + pool + eventos +
  * movimiento + combate + boss + camara). Se llama UNA vez, al confirmar
  * la seleccion de heroe (o al arrancar con --shot: lider = char 0).
  * selectHeroTouch @0x4a7b0: charIdx = seleccion * 6. */
@@ -1066,8 +1269,8 @@ static int world_setup(int leader_char)
     g_renv.fun_5d95e = NULL;
     g_renv.tail_hook = NULL;
     g_renv.map_data = MAP_DATA;
-    g_renv.current_field_map = 0;
-    g_renv.next_field_map = 0;
+    g_renv.current_field_map = 1;
+    g_renv.next_field_map = 1;
     g_renv.hardcore_mode = 0;
     g_renv.g_11bbf6 = 0;
     g_renv.g_11bc09 = g_class_by_group;
@@ -1076,9 +1279,15 @@ static int world_setup(int leader_char)
     g_renv.wave_level_5 = g_wave5;
     g_renv.wave_level_6 = g_wave6;
 
-    /* --- mapa --- */
+    /* --- mapa 1: la cadena de intro vive aqui (rec 0 con trig
+     * [2,4,0,0,0,0] + cond globals[0]==getStatusValue(0)==0 ->
+     * setCutScene(3); initGamePlaying @0x636c8 pone globals a 0). El sitio
+     * A (init partida nueva @0x5253c: next_map=3 @0x52674, atribucion
+     * abierta) no contradice: mapData_3 es 24x16 y los records de la
+     * intro estan en el 1. PREGUNTA ABIERTA en contract_events.md 9. --- */
+    g_cur_map = g_next_map = 1;
     char path[512];
-    snprintf(path, sizeof path, "%s/mapData/mapData_0.dat", g_assets_root);
+    snprintf(path, sizeof path, "%s/mapData/mapData_1.dat", g_assets_root);
     g_m = map_load_file(path, g_assets_root);
     if (!g_m) { fprintf(stderr, "no se pudo cargar %s\n", path); return -1; }
     g_floor = map_compose_floor(g_m, g_assets_root);
@@ -1128,10 +1337,15 @@ static int world_setup(int leader_char)
      * cae en la celda propia (cPtO(px+8) == tile propio cuando px%18<=9)
      * y el lider se auto-intercambia + dropUnit detras = -18 px/tick
      * marcha atras (bug del reporte de la demo). */
-    /* selectHeroTouch @0x4a7b0: charIdx = seleccion * 6 -> 0/6/12 */
-    spawn_hero(0, leader_char, 10, 10);
+    /* selectHeroTouch @0x4a7b0: charIdx = seleccion * 6 -> 0/6/12.
+     * Lider en (13,12) mirando dir 4: sitio A del init de partida nueva
+     * @0x52680/0x5268c (cOtP(0xd)/cOtP(0xc)) + setUnitDirection(leader,4)
+     * @0x52670. Compañeros: posiciones demo conservadas (adaptacion
+     * documentada; spawn real de 3 heroes en la carga, sin cerrar). */
+    spawn_hero(0, leader_char, 13, 12);
     spawn_hero(1, leader_char + 1, 12, 10);
     spawn_hero(2, leader_char + 2, 10, 12);
+    combat_set_unit_direction(g_units + (size_t)g_hero[0].pool_idx * 0x1e0, 4);
 
     /* --- NPCs/enemigos de capa3 (loop de loadMap @0x35b6c sobre la copia
      * del board, stride 0x33 columnas; ANTES de eventGateCheck, que escribe
@@ -1158,6 +1372,7 @@ static int world_setup(int leader_char)
     g_eenv.hooks.get_byte_global = eh_get_byte_global;
     g_eenv.hooks.equip_count = eh_equip_count;
     g_eenv.hooks.on_dialog = eh_on_dialog;
+    g_eenv.hooks.on_cutscene = eh_on_cutscene;
     g_eenv.hooks.on_ui = eh_on_ui;
     g_eenv.hooks.on_group = eh_on_group;
     g_eenv.hooks.on_teleport = eh_on_teleport;
@@ -1239,12 +1454,36 @@ static int world_setup(int leader_char)
     g_camenv = (CameraEnv){ g_ss.off_x, g_ss.off_y, g_ss.render_w, g_ss.render_h,
                             0, 1, &g_shake_byte };
 
-    /* --- dialogo inicial demo (escena 3, idioma de settings: 0=EN
-     * EDIADATA, 1=ES SDIADATA, 2=JP, 3=KO); los dialogos de eventos ya
-     * entran por eh_on_dialog (handler 7). --- */
-    dialog_scene_path(path, sizeof path, g_assets_root,
-                      settings_get()->lang, g_dialog_scene);
-    g_dialog = dialog_load(path);
+    /* --- cutscene (setCutScene @0x3516c): estado a cero UNA vez
+     * (equivale al bss inicial; passCutScene se hereda entre
+     * cutscenes encadenadas). El disparo real es el record 0 del
+     * mapa via putEvent(2,4,0,0) @0x65886 en el primer frame. --- */
+    memset(&g_cs, 0, sizeof g_cs);
+    memset(&g_csenv, 0, sizeof g_csenv);
+    g_cs_active = 0;
+    g_fade_level = 0;
+    g_fade_flag = 0;
+    g_map_entry_pending = 1;
+    g_csenv.ud = NULL;
+    g_csenv.gate = 0;                     /* byte 0x894E8, siempre 0 */
+    g_csenv.unit_find = csh_unit_find;
+    g_csenv.leader_unit = csh_leader;
+    g_csenv.unit_status = csh_unit_status;
+    g_csenv.unit_dir = csh_unit_dir;
+    g_csenv.unit_tile = csh_unit_tile;
+    g_csenv.unit_walk = csh_unit_walk;
+    g_csenv.unit_teleport = NULL;         /* solo gate != 0 */
+    g_csenv.unit_drop = csh_unit_drop;
+    g_csenv.unit_delete = csh_unit_delete;
+    g_csenv.camera_tile = csh_camera_tile;
+    g_csenv.camera_unit = csh_camera_unit;
+    g_csenv.camera_moved = csh_camera_moved;
+    g_csenv.fade = csh_fade;
+    g_csenv.dialog = csh_dialog;
+    g_csenv.image_load = csh_image_load;
+    g_csenv.image_free = csh_image_free;
+    g_csenv.on_end = csh_on_end;
+    g_csenv.log = csh_log;
 
     /* --- items demo --- */
     g_demo_idx = 0;
@@ -1483,6 +1722,10 @@ int main(int argc, char **argv)
     int frame_no = 0;
     /* RAYAPP_TRACE=1: traza por frame del lider/camara/seguidores (stderr). */
     int g_trace = getenv("RAYAPP_TRACE") != NULL;
+    /* RAYAPP_AUTOPLAY=1: hook SOLO de verificacion (patron RAYAPP_MM_OVERLAY):
+     * avanza el dialogo de cutscene cada 45 frames para que una sola
+     * corrida headless recorra la cadena completa de intro. */
+    int g_autoplay = getenv("RAYAPP_AUTOPLAY") != NULL;
 
     if (g_trace) {
         for (int i = 0; i < MAX_UNITS; i++) {
@@ -1769,6 +2012,53 @@ int main(int argc, char **argv)
         /* el gameplay vuelve al canvas 480x320 1:1 (excepcion documentada). */
         vp = app_ensure_canvas(vp, &screen_tex, headless, VIEW_W, VIEW_H);
 
+        /* entrada al mapa: putEvent(2,4,0,0) @0x65886 (updateGamePlaying,
+         * estado 8, al completar la carga) en el primer frame de juego;
+         * los records de trig [2,4,...] del mapData toman el relevo
+         * (mapa 1: rec 0 -> setCutScene(3), rec 5 -> globals[143]=4). */
+        if (g_map_entry_pending) {
+            g_map_entry_pending = 0;
+            event_put(&g_eenv, 2, 4, 0, 0);
+            event_run(&g_eenv);
+        }
+
+        if (g_cs_active) {
+            /* status 6 @0x65d9e: el sistema de dialogo (op 8 -> status 2
+             * @0x5a8c4) sigue tomando input para avanzar; al cerrar,
+             * nextDialogSetting @0x5a6b8 restaura la cutscene (sin
+             * putEvent(2,6,9): ese es el cierre de dialogKeyPressed
+             * @0x5abac en juego). El interprete NO corre con dialogo
+             * abierto (el status 2 lo bloquea en el original). */
+            if (g_dlg_open && g_dialog) {
+                if (sa_pressed(SA_DIALOG, frame_no) ||
+                    IsMouseButtonReleased(MOUSE_LEFT_BUTTON) ||
+                    (g_autoplay && frame_no % 45 == 0)) {
+                    g_dlg_entry++;
+                    while (g_dlg_open && g_dlg_entry < g_dialog->count &&
+                           dlg_entry_is_marker(&g_dialog->entries[g_dlg_entry]))
+                        g_dlg_entry++;
+                    if (g_dlg_entry >= g_dialog->count) {
+                        g_dlg_open = 0;
+                    } else {
+                        const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
+                        wrap_dialog_text(e->text, e->len);
+                    }
+                }
+            } else {
+                refresh_unit_arrays();
+                camera_update(&g_cam, &g_camenv, g_upx, g_upy, MAX_UNITS);
+                camera_draw_limits(&g_cam);
+                /* pacing de drawCutScene @0x58174..0x58196: img_a++ por
+                 * frame; con img_a > 0x1e -> pass++ e img_a = (s16)img_b
+                 * (incondicional; passCutScene se hereda). */
+                g_cs.img_a++;
+                if (g_cs.img_a > 0x1e) {
+                    g_cs.pass = (signed char)(g_cs.pass + 1);
+                    g_cs.img_a = (short)g_cs.img_b;
+                }
+                cutscene_run(&g_cs, &g_csenv);
+            }
+        } else {
         /* ---------- input ---------- */
         int mdx = 0, mdy = 0;
         if (sa_down(SA_RIGHT, frame_no)) mdx += 1;
@@ -1889,9 +2179,7 @@ int main(int argc, char **argv)
                           *(const short *)(g_units +
                               (size_t)occ * 0x1e0 + 0xa6) == 2;
                 event_put(&g_eenv, 2, npc ? 1 : 2, ntx, nty);
-                int matched = event_run(&g_eenv);
-                if (!matched && !g_dlg_open)
-                    eh_on_dialog(&g_eenv, 3);   /* demo: escena 3 */
+                event_run(&g_eenv);
             }
         }
 
@@ -1977,6 +2265,7 @@ int main(int argc, char **argv)
         }
         if (g_camenv.shake_flag && g_shake_byte == 0) g_camenv.shake_flag = 0;
         if (g_shake_byte > 0 && frame_no % 10 == 0) g_shake_byte--;
+        }   /* fin if (!g_cs_active): input + simulacion */
 
         /* ---------- audio de juego ---------- */
         /* play2 @0x68b64 (llamado por paintGame2 @0x32ec4): si hay audio,
@@ -2222,6 +2511,12 @@ int main(int argc, char **argv)
             }
         }
 
+        /* overlay del fade (op 6 @0x356cc): el flag @0x89480 lo activa el
+         * IN @0x3574a y lo quita el OUT al completar @0x356ec; nivel
+         * @0x89488: 0=negro, 0xff=visible. En bss flag=0: sin overlay. */
+        if (g_fade_flag && g_fade_level < 0xff)
+            fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x000000, 255 - g_fade_level);
+
         if (!headless) UpdateTexture(screen_tex, vp->px);
 
         /* BGM (streaming) + pausa mientras hay dialogo abierto. */
@@ -2272,8 +2567,8 @@ int main(int argc, char **argv)
                                  (Color){120, 160, 255, 255});
             if (g_dlg_entry < g_dialog->count) {
                 char sp[64];
-                snprintf(sp, sizeof sp, "escena 3, entrada %d/%d",
-                         g_dlg_entry + 1, g_dialog->count);
+                snprintf(sp, sizeof sp, "escena %d, entrada %d/%d",
+                         g_dialog_scene, g_dlg_entry + 1, g_dialog->count);
                 DrawText(sp, 18, GetScreenHeight() - 184, 15, (Color){255, 200, 100, 255});
                 for (int l = 0; l < g_dlg_lines; l++)
                     DrawText(g_dlg_wrapped[l], 18, GetScreenHeight() - 160 + l * 22, 18, WHITE);

@@ -317,15 +317,27 @@ static void run_result(struct EventEnv *ev, int idx)
                 h->on_reward(ev, ins->d, c16, event_get_status_value(ins->f));
             break;
         case 7:
-            /* dialogo/UI @0x36630: D!=0 -> skip. switch(C) (tabla u16
-             * inline @0x36650, 33 entradas): C==0 -> dialogo escena F;
-             * C==2 tienda F; C==11 setCutScene(F); C==5/15/16/18/4/9/6/12
-             * menus, portal y efectos. */
+            /* dialogo/UI/cutscene @0x36630: D!=0 -> skip. switch(C)
+             * (jumptable u16 inline @0x36650, 33 entradas): C==0 ->
+             * dialogo escena F; C==10 (0x36a68) y C==11 (0x36a80)
+             * comparten el prefijo globals[143]=(s16)F @0x36a6a; C==11
+             * ademas setUnitStatus(leader,0) @0x36a88 + setCutScene(F&0xff)
+             * @0x36a92; C==2 tienda F; C==5/15/16/18/4/9/6/12 menus,
+             * portal y efectos. */
             if (ins->d != 0)
                 continue;
             if ((ins->c & 0xffff) == 0) {
                 if (h->on_dialog)
                     h->on_dialog(ev, ins->f & 0xffff);
+            } else if ((ins->c & 0xffff) == 10 ||
+                       (ins->c & 0xffff) == 11) {
+                /* prefijo comun @0x36a6a: globals[143] = (s16)F
+                 * (ldrsh r0,[r6] + bl 0x7baf4), tanto en C==10 (0x36a68,
+                 * rec 5 del mapa 1) como en C==11 (0x36a80). */
+                if (h->on_flag)
+                    h->on_flag(ev, 143, 0, ins->f & 0xffff);
+                if ((ins->c & 0xffff) == 11 && h->on_cutscene)
+                    h->on_cutscene(ev, ins->f & 0xff);
             } else if (h->on_ui) {
                 h->on_ui(ev, c16, ins->f & 0xffff);
             }

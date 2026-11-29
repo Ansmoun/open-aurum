@@ -251,15 +251,16 @@ Cadena real de la apertura (mapData_1, 6 records; verificacion con
 
 | rec | trigger | cond | instrucciones | efecto |
 |---|---|---|---|---|
-| 0 | [2,4,0,0,0,0] | tipo 3: globals[0]==13 | B=10 C=11 A=0x13 F=3 | **setCutScene(3)** (inicio de partida) |
+| 0 | [2,4,0,0,0,0] | tipo 3: globals[0]==0 (comparando A@7=0 via ev_op ==; E@6=13 NO lo lee el tipo 3, checkEvent @0x34890) | B=10 C=11 A=0x13 F=3 | **setCutScene(3)** (inicio de partida) |
 | 4 | [2,7,0,19,3,0] (fin cutscene 3) | - | B=11 C=212 (x3, grupos 212 entradas 0/1/2) + B=10 C=11 F=4 | addNewUnit x3 + **setCutScene(4)** |
-| 1 | [2,7,0,19,4,0] (fin cutscene 4) | - | B=3 (quest C=0 F=2) + B=28 | quest + no-op |
+| 1 | [2,7,0,19,4,0] (fin cutscene 4) | - | B=3 (quest C=0 F=2) + B=28 | quest + putNewAlert(3, 0xe) |
 | 2 | [2,15,0,3,0,0] (drawWarStat) | - | B=3 (quest C=0 F=3) + B=10 C=11 F=5 | quest[0]=3 + **setCutScene(5)** |
-| 3 | [2,7,0,19,5,0] (fin cutscene 5) | - | B=14 | no-op/portal |
-| 5 | [2,4,0,0,0,0] | sin cond | B=10 C=10 A=12 F=4 | sub-caso C=10 (0x3670c) |
+| 3 | [2,7,0,19,5,0] (fin cutscene 5) | - | B=14 C=0 D=13 A=11 | teleport del lider a (13,11) |
+| 5 | [2,4,0,0,0,0] | sin cond | B=10 C=10 A=12 F=4 | globals[143]=(s16)4 @0x36a68 (corre en la ENTRADA al mapa junto al rec 0) |
 
 Cutscene **3 = la inicial de partida nueva** (disparo: trigger B=4 +
-globals[0]==13). Cross-check narrativo: cutsceneData_3 encadena los
+globals[0]==0; getStatusValue(0)=0 con initGamePlaying @0x636c8 poniendo
+globals a 0). Cross-check narrativo: cutsceneData_3 encadena los
 dialogos 0 y 1 (los dos primeros del corpus ES: la tortura de Marduk
 "¿Dónde está la chica?" / "¡Duque Marduk!"), la 4 los 3,4,5 (batalla del
 pueblo, "¡¡Celty!!", "Hoy es el fin, duque Marduk") y la 5 los 6,7,8,9
@@ -359,8 +360,56 @@ solo usan 0,1,6,8,11): el port los reporta por el hook log y completa
 (cs3 = 226 frames con pacing real de imagen, cs4 = 10, cs5 aislado = 115
 y sin IMG: ver nota del test sobre passCutScene heredado).
 
+### Cableado del nuevo juego (rayapp.c, RESUELTO)
+
+- `world_setup`: carga **mapData_1.dat** (la cadena de intro vive ahi;
+  initGamePlaying @0x636c8 pone globals a 0 y solo asi el rec 0 dispara),
+  lider en (13,12) dir 4 (init de partida nueva @0x5253c: cOtP(0xd)/
+  cOtP(0xc) @0x52680-0x5268c + setUnitDirection(leader,4) @0x52670;
+  siguiente_map=3 @0x52674 con atribucion abierta, ver abajo) y sin
+  dialogo demo.
+- Primer frame de APP_PLAYING: `putEvent(2,4,0,0)` @0x65886
+  (updateGamePlaying, estado 8, al completar la carga) + event_run.
+- Handler 7 de runResult @0x36630, jumptable @0x36650: C==0 -> dialogo F;
+  **C==10 (0x36a68)** -> globals[143]=(s16)F (ldrsh + bl 0x7baf4);
+  **C==11 (0x36a80)** -> el MISMO prefijo globals[143]=(s16)F @0x36a6a +
+  setUnitStatus(leader,0) @0x36a88 + setCutScene(F&0xff) @0x36a92. En el
+  port: hook `on_cutscene` (event.h/c) + `on_flag(143, 0, F)` para el
+  prefijo comun; C==10 y C==11 comparten el prefijo (rec 5 del mapa 1
+  usa C==10 en la entrada al mapa).
+- Rama status 6 del bucle (0x65d9e): pacing drawCutScene @0x58174-0x58196
+  (img_a++ por frame; > 0x1e -> pass++ e img_a=(s16)img_b) + cutscene_run;
+  sin input ni simulacion de unidades. Op 8 abre el dialogo (status 2
+  @0x5a8c4): el interprete NO corre con dialogo abierto y el dialogo se
+  avanza con E/tap; al cerrar, nextDialogSetting @0x5a6b8 restaura la
+  cutscene SIN putEvent(2,6,9) (ese es el cierre de dialogKeyPressed
+  @0x5abac en juego).
+- on_end = checkRunCutScene @0x35274: putEvent(2,7,0x13,id) + event_run;
+  los records [2,7,0,19,id] encadenan (3->4 via rec 4, 5 via rec 2).
+- Overlay del fade: flag @0x89480 (IN lo activa @0x3574a junto a u32
+  @0x89484=0; OUT lo quita al completar @0x356ec-0x35708) + nivel u16
+  @0x89488, alpha = 255 - nivel (0=negro, 0xff=visible). En bss flag=0:
+  sin overlay.
+- Verificado headless (RAYAPP_AUTOPLAY=1, hook de verificacion estilo
+  RAYAPP_MM_OVERLAY): cs3 START -> END -> rec4 (on_group x3 + cs4 START)
+  -> walk op0 sub2 real (lider a (16,20)) -> cs4 END -> rec1. Evidencia:
+  docs/evidencia/newgame_intro_mapa1.png. cs5 requiere el productor del
+  trig (2,15,3,x): **drawWarStat @0x5bfd4** guia de quest @0x5cc16
+  (byte==0x19; dispara con el estado de la tabla de quests), sin portear
+  (lote f).
+
 Preguntas abiertas (no bloquean): writer del gate byte @0x894E8 (unico
 writer encontrado: setCutScene =0; candidato indirecto: setUnitStatus
 @0x68df0 limpia *(u8*)(*(u32*)0x893A0) para heroes con status 4/6/0xb/0x2d);
 significado exacto de 0x894F0 (op6 subs 2/3); 0x58c2e/0x58a88 (variantes
-de drawCutScene, nombres no en INDEX).
+de drawCutScene, nombres no en INDEX); **atribucion del sitio A**
+(@0x5253c: estado de menu 30/31 + popupType 4->0x14 -> init de partida
+nueva + next_map=3; setPopupType(0x14) tambien aparece en forge*
+(forgeEnchant/forgeMelting/forgeSoketting) y los writers de 0x893D4 (30/31)
+no se localizaron por escaneo de inmediatos); **spawn real de los 3 heroes**
+en el flujo de carga original (selectHeroTouch solo hace setLoadType(1);
+BL a addNewUnit ELF 0x46df8 en 0x4547e/0x45fa8/0x4607e/0x47226/0x4734e/
+0x4a0ce/0x5a86e/0x5a9ce sin patron claro de 3 spawns); **imagenes de
+cutscene**: loadCutSceneImage @0x570c0 construye rutas en runtime y no hay
+ficheros en res/cutsceneImage (hook image_load no-op documentado);
+**tabla de quests bss** (puntero @0x8980c, la lee el op 2 y drawWarStat).

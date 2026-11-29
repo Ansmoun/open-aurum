@@ -1,0 +1,107 @@
+# ROADMAP del port — orden top-down (flujos de juego, de arriba hacia abajo)
+
+**Decision del usuario (turno 3):** ir de arriba hacia abajo: menu principal
+1:1 -> seleccion de personaje -> opciones -> inicio de la historia -> etc.
+"Actualmente solo tomamos lo mas importante y lo pegamos a lo loco."
+
+Este documento define las REBANAS VERTICALES (R1..R10) en ese orden, y se
+apoya en `README_TAREAS.md` (milestones M0-M9, contratos, fase tecnica) y en
+`docs/FALLOS.md` (lista de fallos por ganancia/dificultad). Las rebanadas
+consumen fallos de FALLOS.md cuando los intersectan.
+
+Regla de oro (no negociable): nada inventado. Cada elemento de UI se saca del
+pseudocodigo/maquina (`extracted/pdc/*.c`, convencion addr = ELF + 0x10000):
+imagenes reales de assets, posiciones/anchos reales, cadenas del strtable
+(arsc), layout original. Si el original no cabe en 480x320 o hay imposibilidad
+(fuente de texto = fuente del SISTEMA en `GL_DrawString @0x7c414`), se adapta
+lo minimo y se DOCUMENTA junto al codigo.
+
+## Metodo de verificacion (ligero, no quema contexto)
+
+1. **`rayapp --shot out.png N [--screen title|select]`** con raylib 6 +
+   rlsw (renderer OpenGL por software, backend RGFW): corre con ventana bajo
+   Xvfb SIN GLX en este sandbox; es el mismo camino de render que en el PC
+   del usuario (raylib 6). Compatibilidad raylib 6 VERIFICADA
+   (docs/evidencia/v6_shot_title.png, v6_shot_select.png, v6_shot_play.png).
+2. **`rayapp --png out.png N [--screen ...]`**: canvas CPU puro (ni ventana
+   ni raylib-render); para diffs pixel-exactos contra goldens.
+3. **Regla anti-quema de contexto**: 1 captura representativa por fix (o
+   contact-sheet) + pixel-diff programatico contra golden cuando exista.
+   Prohibido analizar captura por frame.
+4. Suite dorada: `for t in tests/*_test.py; do python3 $t; done` (21/21 hoy).
+   Todo fix debe dejarla verde en el mismo commit.
+
+Nota de reproducibilidad del sandbox (no afecta al repo): raylib 6.2 necesita
+2 ajustes locales para rlsw+Xvfb sin GLX — (a) timeout en
+`RGFW_waitForShowEvent_X11` (RGFW.h), (b) no pasar `RGFW_windowOpenGL` ni
+llamar `makeCurrent` en modo software (rcore_desktop_rgfw.c). En el PC del
+usuario con raylib 6 + GPU no hacen falta. Enlace raylib-6/rgfw:
+`RAYLIB_LDFLAGS="-lX11 -lXrandr -lXext -lXrender -lGL -lGLX -lGLdispatch -lxcb -lXau -lXdmcp"`.
+
+## Rebanas (orden de ejecucion)
+
+- [ ] **R1 — Menu principal 1:1** (consume FALLOS #9)
+      Fuente: `drawMainMenu @0x39338`, `drawGameTitle @0x3b8b0` (logo:
+      zoom/alpha por fases 0-0x14/0x1c/0x22/0x2c/0x2d), `mainMenuKey @0x3a324`.
+      Deliverable: logo real con su secuencia de entrada, las 4 cajas de
+      `drawGameUIWidthBox` (200px) con `KEY_STR_0..3` reales, posicion
+      original (ancla screenW-0xe2/screenH-0x5b; en 480x320 se adapta y se
+      documenta), boton cancel, SFX de navegacion reales.
+      Verificacion: captura `--shot --screen title` vs composicion calculada
+      desde el pdc; dorados verdes.
+- [ ] **R2 — Seleccion de personaje 1:1** (consume FALLOS #10)
+      Fuente: `drawSelectHero @0x50adc` + `selectHeroTouch @0x4a7b0`.
+      Deliverable: layout exacto (cajas, dots, nombre CHAR_NAME, preview
+      paperdoll con la misma maquina que gameplay), navegacion izq/der,
+      confirmacion charIdx=sel*6, ESC -> titulo (flujo original).
+      Verificacion: captura `--shot --screen select` + dorados.
+- [ ] **R3 — Opciones del menu 1:1** (consume FALLOS #11, parte menu)
+      Fuente: `drawMainMenuOption @0x3d8bc` + su jumptable/estados.
+      Deliverable: las opciones que existan en el binario (volumen/idioma/etc.
+      segun el decomp), navegacion y SFX reales. Nada de opciones inventadas.
+      Verificacion: captura del estado options + dorados.
+- [ ] **R4 — Inicio de la historia** (consume FALLOS #6 parcial, #5 parcial)
+      Fuente: jumptable `updateGamePlaying @0x65718`, flujo NEW GAME ->
+      intro/primer mapa, spawn REAL de los 3 compa ieros (hoy son spawn de
+      demo), eventos de intro del corpus ES, BGM por area (`runSound
+      @0x68ad0` + `startSound @0x68a94`: id pendiente por frame desde
+      mapa/eventos), lock/unlock de input al abrir/cerrar dialogo
+      (checkNpcBox/runEvent; repro con NPC real hasta que Allen recupere el
+      control).
+      Deliverable: NEW GAME desde el menu deja jugando la intro del original
+      con compa ieros y BGM correctos, sin demo hardcode.
+      Verificacion: captura de la intro/primer mapa + traza de eventos +
+      dorados.
+- [ ] **R5 — Limpieza de overlays inventados + HUD texto** (consume FALLOS
+      #2 y #3)
+      Deliverable: eliminar TODOS los overlays que no existen en el original
+      (DrawFPS, "mapa 0 cam= fase boss hp=...", item_msg, combat_msg,
+      "objdraw ops", linea de controles, duplicado "Lv HP MP"); lo util
+      queda detras de F1; el nivel y los textos de la UiTextList se
+      rasterizan en el canvas (o via fuente raylib documentada como
+      sustitucion de GL_DrawString) para que la captura headless los muestre.
+      Verificacion: captura antes/despues; dorados.
+- [ ] **R6 — Save / Load (CONTINUE)** (consume FALLOS #11, parte juego)
+      Fuente: `canISave @0x44614`, `JNI_SaveData @0x2c0bc`,
+      `JNI_LoadData @0x2c190`, `specialSave/specialLoad`, menu in-game
+      system (`inGameMenuSetSystem*`).
+      Deliverable: CONTINUE carga una partida real; guardar desde el menu
+      in-game donde el original lo permite.
+      Verificacion: guardar -> recargar -> estado identico (hash de stats/
+      posicion) + capturas.
+- [ ] **R7 — Runtime de combate pulido** (consume FALLOS #4 y #7)
+      Deliverable: seguidores sin trabas (traza larga RAYAPP_TRACE + repro),
+      sprites de estrella/estela de ataque (efectos reales de addHit/
+      commonAct, img/effects), SFX de ataque reales (play @0x68a20).
+      Verificacion: captura del frame de impacto con estrella + dorados.
+- [ ] **R8+ — Continua de README_TAREAS.md**: M2b/M2d (combo/skills/drops),
+      M5 efectos, M3 restante (inventario/skill tree/tienda), M7 zonas,
+      M8 persistencia completa, M9 Frida end-to-end.
+
+## Reglas de trabajo (sin cambios)
+
+- Trabajo directo en `main`. 1 fix = 1 commit; se anuncia y se prueba ANTES
+  de pasar al siguiente (peticion explicita del usuario).
+- Todo port cita su direccion de origen. El binario gana sobre los docs.
+- Si hay que adaptar (no cabe, no existe), documentarlo en el codigo y en
+  FALLOS.md/ROADMAP.md.

@@ -1470,6 +1470,13 @@ int main(int argc, char **argv)
                 fe_draw_uitext(&g_text);
                 EndDrawing();
             }
+            /* --shot tambien debe poder salir desde las pantallas de
+             * menu (el corte general esta al final del bucle, detras del
+             * continue de la rama APP_PLAYING). */
+            if (!headless && shot_path && frame_no >= shot_frames) {
+                TakeScreenshot(shot_path);
+                break;
+            }
             continue;
         }
         if (!g_world_ready) {

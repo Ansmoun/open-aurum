@@ -37,10 +37,15 @@ como sustitucion documentada — no es un invento de composicion).
 
 ## Herramientas del sandbox (para reproducibilidad)
 
-- raylib 5.5 compilado en `/workspace/raylib-src` (`make rayapp
-  RAYLIB_HOME=/workspace/raylib-src`).
+- raylib 5.5 compilado en `/workspace/raylib-src`; raylib 6.2 (rgfw + rlsw
+  software) en `/workspace/raylib-src-6` (el usuario usa raylib 6:
+  compatibilidad verificada, ver docs/ROADMAP.md).
 - Stack X11/GL local (sin root) en `/workspace/x11root` (dpkg -x de .deb).
 - Este sandbox NO tiene GLX (el modulo glx de Xvfb no se puede cargar sin
-  root) -> `InitWindow` falla. Por eso existe `rayapp --png out.png N
-  [--screen title|select|play]`: captura 100% headless del canvas por
-  software (verificacion); `--shot` sigue siendo el capturador con ventana.
+  root) -> `InitWindow` con GLFW falla. Por eso existe `rayapp --png
+  out.png N [--screen title|select|play]`: captura 100% headless del canvas
+  por software (verificacion). `--shot` TAMBIEN funciona headless ahora: con
+  raylib 6 + backend RGFW + rlsw (renderer OpenGL por software) la ventana
+  renderiza en CPU sin GLX; requiere 2 parches locales a raylib (no del
+  repo): timeout en `RGFW_waitForShowEvent_X11` y no pedir contexto GLX en
+  modo software (detalles en docs/ROADMAP.md).

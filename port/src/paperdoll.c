@@ -175,25 +175,14 @@ int paperdoll_mini_dir(int unit_dir)
     return (d < 5) ? MINI_DIR_TABLE[d] : 0;
 }
 
-/* getSetNameDefineIdx @0x6c258: estado -> bloque base (idle 0, walk 4,
- * attack 8, muerte 12; + dir). El estado 4 NO es 4*4=16. */
-static int state_base_block(int state)
-{
-    switch (state) {
-    case 0: return 0;
-    case 1: return 4;
-    case 2: return 8;
-    case 4: return 12;
-    }
-    return -1;
-}
-
+/* getSetNameDefineIdx @0x6c258: el bloque SIEMPRE se resuelve con la cadena
+ * de fallbacks (paperdoll_state_block_full); los archetypes 6/12 (Simurg,
+ * Enoshu) tienen bloques attack/death vacios y el binario los redirige.
+ * Sin esta resolucion las unidades desaparecen en gameplay. */
 int paperdoll_block_frames(const Paperdoll *p, int state, int dir)
 {
-    int base = state_base_block(state);
-    if (base < 0) return 0;
-    int block = base + dir;
-    if (block >= anim_nblocks(p->anim, p->entry)) return 0;
+    int block = paperdoll_state_block_full(p, state, dir, 1);
+    if (block < 0 || block >= anim_nblocks(p->anim, p->entry)) return 0;
     return anim_block_len(p->anim, p->entry, block);
 }
 
@@ -272,10 +261,8 @@ static int draw_frame_core(const Paperdoll *p, int state, int dir, int frame,
                            Canvas *canvas, int ox, int oy,
                            int scaled, int mode, int scale)
 {
-    int base = state_base_block(state);
-    if (base < 0) return -1;
-    int block = base + dir;
-    if (block >= anim_nblocks(p->anim, p->entry)) return -1;
+    int block = paperdoll_state_block_full(p, state, dir, 1);
+    if (block < 0 || block >= anim_nblocks(p->anim, p->entry)) return -1;
     int blen = anim_block_len(p->anim, p->entry, block);
     if (blen <= 0) return -1;
     int rec_idx = anim_block(p->anim, p->entry, block)[frame % blen];

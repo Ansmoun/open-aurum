@@ -40,9 +40,21 @@ usuario con raylib 6 + GPU no hacen falta. Enlace raylib-6/rgfw:
 
 ## Rebanas (orden de ejecucion)
 
+- [x] **R0 — Arranque 1:1** (HECHA, commit boot)
+      Fuente: `startGameInit @0x32934`, `openPaint @0x50ccc`, `drawViolence
+      @0x3a7f0`, `drawPublishLogo @0x2a4e8`, `drawOddyArtsLogo @0x38e3c`,
+      `handleLogo @0x38db4`, `setLoadType @0x32884`, `updateLoad @0x32b90`,
+      `drawLoadStatus @0x32a00`, `drawGameTitle @0x38ee0` (fases
+      0-0x14/0x1c/0x22/0x2c/0x2d), `gameTitleTouch/Key @0x2a4d0/0x2a4ac`,
+      `loadBaseImg @0x70288` (base_24), `loadOpenImgs @0x70354` (open_0..6).
+      Codigo: `port/src/boot.c` (reloj virtual 50 ms, 20 fps como el GLSurface
+      original). BGM 0 en loop desde setGameStatusGameMenu(6).
+      Verificado: logo OddyArts, violencia (locale ko), carga (barra
+      172->700 px, pasos 1-8, tip TIP_TEXT_0), titulo por fases, handover a
+      menu; suite 21/21. Evidencia: `docs/evidencia/boot_*.png`.
 - [ ] **R1 — Menu principal 1:1** (consume FALLOS #9)
-      Fuente: `drawMainMenu @0x39338`, `drawGameTitle @0x3b8b0` (logo:
-      zoom/alpha por fases 0-0x14/0x1c/0x22/0x2c/0x2d), `mainMenuKey @0x3a324`.
+      Fuente: `drawMainMenu @0x39338`, `mainMenuKey @0x3a324` (el logo
+      `drawGameTitle @0x3b8b0` ya esta portado en R0/boot.c).
       Deliverable: logo real con su secuencia de entrada, las 4 cajas de
       `drawGameUIWidthBox` (200px) con `KEY_STR_0..3` reales, posicion
       original (ancla screenW-0xe2/screenH-0x5b; en 480x320 se adapta y se

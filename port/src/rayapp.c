@@ -57,6 +57,7 @@
 #include "minimap.h"
 #include "uitext.h"
 #include "audio.h"
+#include "boot.h"
 #include "gamedata.h"
 #include "tables.h"
 #include "atlas.h"
@@ -919,11 +920,15 @@ static void eh_log(struct EventEnv *ev, int id, const EventOp *op)
 
 static const char *g_assets_root;
 
-/* Estados de la app (gameStatus del motor): titulo -> seleccion -> juego. */
+/* Estados de la app (gameStatus del motor): boot -> titulo -> seleccion ->
+ * juego. APP_BOOT reproduce el arranque original 1:1 (boot.c: logos +
+ * carga + titulo) y hace handover a APP_TITLE en setGameStatusGameMenu(7). */
 #define APP_TITLE 0
 #define APP_SELECT_HERO 1
 #define APP_PLAYING 2
-static int g_app_state = APP_TITLE;
+#define APP_BOOT 3
+static int g_app_state = APP_BOOT;
+static Boot *g_boot;
 
 /* Mundo (instalado por world_setup una sola vez, tras la seleccion). */
 static GameMap *g_m;
@@ -1325,6 +1330,7 @@ int main(int argc, char **argv)
             if (!strcmp(argv[i + 1], "title")) png_screen = APP_TITLE;
             if (!strcmp(argv[i + 1], "select")) png_screen = APP_SELECT_HERO;
             if (!strcmp(argv[i + 1], "play")) png_screen = APP_PLAYING;
+            if (!strcmp(argv[i + 1], "boot")) png_screen = APP_BOOT;
         }
     }
     /* --png: captura 100% headless (sin ventana ni GL): el canvas por
@@ -1346,13 +1352,15 @@ int main(int argc, char **argv)
     g_audio = audio_init(g_assets_root);
 
     /* --shot/--png: smoke test headless, sin pantallas de titulo (lider =
-     * char 0, como la demo anterior); --png --screen title|select captura
-     * las pantallas de menu. */
+     * char 0, como la demo anterior); --png --screen boot|title|select
+     * captura las pantallas de arranque/menu. */
     if (g_demo_active) {
         if (png_screen == APP_SELECT_HERO) {
             g_app_state = APP_SELECT_HERO;
         } else if (png_screen == APP_TITLE) {
             g_app_state = APP_TITLE;
+        } else if (png_screen == APP_BOOT) {
+            g_app_state = APP_BOOT;
         } else {
             if (world_setup(0) != 0) return 1;
             g_app_state = APP_PLAYING;
@@ -1415,7 +1423,24 @@ int main(int argc, char **argv)
          * drawSelectHero @0x50adc adaptadas) ---------- */
         if (g_app_state != APP_PLAYING) {
             uitext_clear(&g_text);
-            if (g_app_state == APP_TITLE) {
+            if (g_app_state == APP_BOOT) {
+                /* arranque 1:1 (boot.c): logos + carga + titulo; handover
+                 * al menu en setGameStatusGameMenu(7). */
+                if (!g_boot)
+                    g_boot = boot_init(g_assets_root, g_audio);
+                /* gameTitleTouch @0x3a4d0 / gameTitleKey @0x3a4ac (solo
+                 * actua en estado 6 con counter > 0x2d). */
+                if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
+                    IsKeyPressed(KEY_SPACE) ||
+                    IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+                    boot_confirm(g_boot);
+                boot_frame(g_boot, vp, &g_text);
+                if (boot_finished(g_boot)) {
+                    boot_free(g_boot);
+                    g_boot = NULL;
+                    g_app_state = APP_TITLE;   /* menu provisional (fallo #9) */
+                }
+            } else if (g_app_state == APP_TITLE) {
                 menu_draw(vp, sel_hero, &g_text);
                 if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) {
                     sel_hero = (sel_hero + 1) % MENU_N;

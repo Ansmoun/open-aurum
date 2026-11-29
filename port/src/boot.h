@@ -1,0 +1,49 @@
+/* boot.h — arranque 1:1 de AurumBladeEX (rebanada R1 del ROADMAP).
+ *
+ * Secuencia original (direcciones en espacio Ghidra = ELF + 0x10000):
+ *   ndkOpenGLDraw @0x2b398 = updateGame() + paintGame() por frame.
+ *   GameMainInit @0x33098 -> startGameInit @0x32934: setLocaleType
+ *     (ko_KR/ko->1, ja_JP/ja->2, resto->0); locale 1 ->
+ *     setGameStatusGameMenu(1) (violencia), resto -> (4) (logo OddyArts);
+ *     setGamePlayStatus(1) (0x106758).
+ *   paintGame2 @0x32ec4 (jumptable de gamePlayStatus, ELF 0x22ede):
+ *     playStatus 1 -> openPaint @0x50ccc (jumptable de gameMenuStatus
+ *     0x10edec); playStatus 3 -> drawLoadStatus @0x32a00.
+ *   updateGame2 @0x32d0c: playStatus 3 -> updateLoad @0x32b90.
+ *
+ * Estados del boot (gameMenuStatus): 1=violencia -> 4=logo OddyArts ->
+ *   carga (playStatus 3, pasos 0..8) -> 6=titulo animado -> 7=menu.
+ * En locale no-coreano (el caso del APK es) el arranque entra directo en 4.
+ *
+ * Ritmo: el original corre el paint a 20fps (el GLSurfaceView mide el dt de
+ * ndkOpenGLDraw y duerme hasta 50ms), asi que aqui 1 llamada a boot_frame =
+ * 1 frame = 50ms de reloj virtual; handleLogo @0x38db4 usa getProcessTime
+ * (ms reales) y aqui se mide sobre ese reloj virtual (identico en ventana a
+ * 20Hz, determinista en --png).
+ */
+#ifndef BOOT_H
+#define BOOT_H
+
+#include "raster.h"
+#include "uitext.h"
+
+typedef struct Audio Audio;
+typedef struct Boot Boot;
+
+/* startGameInit @0x32934 + setGameStatusGameMenu @0x39eac (case 4 o 1). */
+Boot *boot_init(const char *assets_root, Audio *audio);
+void boot_free(Boot *b);
+
+/* 1 frame: updateGame2 @0x32d0c (updateLoad si playStatus 3) + openPaint
+ * @0x50ccc / drawLoadStatus @0x32a00 (paintGame2 @0x32ec4). */
+void boot_frame(Boot *b, Canvas *vp, UiTextList *text);
+
+/* gameTitleTouch @0x3a4d0 / gameTitleKey @0x3a4ac: play(0x1c) +
+ * setGameStatusGameMenu(7). Solo actua en estado 6 con counter > 0x2d
+ * (openPaint @0x50ccc solo las llama en esa ventana). */
+void boot_confirm(Boot *b);
+
+/* setGameStatusGameMenu(7) ejecutado: handover al menu principal. */
+int boot_finished(const Boot *b);
+
+#endif

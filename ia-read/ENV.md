@@ -150,6 +150,10 @@ Ejecucion:
     #                       textos del canvas con la fuente 5x7 CPU
     #                       (uitext_font.inc, 47 glifos) para poder leerlos en el
     #                       PNG. NO activar en paths normales.
+    #   RAYAPP_ASPECT=x.xx    SOLO headless (--png): aspecto de la ventana simulado
+    #                       para el canvas dinamico de menus (default 1.5 = 480x320;
+    #                       1.7777 = 16:9 -> canvas 569x320, 1.3333 = 4:3 -> clamp
+    #                       440x320). El gameplay siempre vuelve a 480x320.
 
     # binarios CLI por subsistema (port/build/): paperdoll, map, dialog,
     # event, move, npc, camera, boss, objdraw, unitstat, item, mystat,

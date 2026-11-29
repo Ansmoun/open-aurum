@@ -325,6 +325,10 @@ la base. Cada una esta en `docs/FALLOS.md` con detalles:
   0xff9c00 con R/B de captura intercambiados); FALLOS #3 parcial.
 - [Sesion actual] NUEVO GOTCHA: --shot sale ademas con R/B intercambiados
   (artefacto rlsw, documentado en ENV.md 7).
+- [Sesion actual] Overlay M del minimapa VERIFICADO (FALLOS #8 cerrado del todo):
+  hook RAYAPP_MM_OVERLAY=1 en rayapp.c (solo pruebas); --png: fondo 0x7d +
+  caja 200x200 centrada con borde 0x715c3c en los 4 lados; evidencia
+  docs/evidencia/fix8_overlay_m_canvas.png.
 - [Sesion actual] RE R2 INICIADO (NO commit de codigo): drawSelectHero @0x50adc
   desensamblado completo (dis2.py reconstruido en ia-read/src/ con
   capstone+pyelftools). Constantes resueltas: r4 base = 0x89eb4 (Ghidra);

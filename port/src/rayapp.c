@@ -948,7 +948,8 @@ static UiTextList g_text;
 static MiniMapTex g_mm;
 static int g_mm_ready;
 static int g_mm_hud_on = 1;
-static int g_mm_overlay_on;
+static int g_mm_overlay_on;   /* RAYAPP_MM_OVERLAY=1: hook de verificacion
+                               * (equivalente a pulsar M; solo pruebas) */
 static Audio *g_audio;
 static int g_world_ready;
 
@@ -1283,6 +1284,7 @@ int main(int argc, char **argv)
      * (entornos sin GLX); --shot sigue siendo el capturador con ventana. */
     int headless = (png_path != NULL);
     g_demo_active = (shot_path != NULL) || headless;
+    if (getenv("RAYAPP_MM_OVERLAY")) g_mm_overlay_on = 1;
 
     /* --- raylib --- */
     SetTraceLogLevel(LOG_ERROR);

@@ -1,26 +1,26 @@
 #!/bin/sh
-# notify-daemon.sh: pita (beep3.wav, 3 pitidos en 1.5s) cada vez que aparece
-# un commit nuevo en origin/main del repo. La IA del port hace push a main
-# al terminar cada unidad de trabajo verificada: push = senal.
+# notify-daemon.sh: pita (beep3.wav, 3 pitidos en 1.5s) cuando la IA ACTUALIZA
+# LA RAMA `notify`. Convencion de senal:
+#   - push a `main`          = trabajo normal (NO pita)
+#   - push a rama `notify`   = LOTE TERMINADO: revisar el avance (PITA)
 #
-# Instalacion (servicio de usuario, sobrevive al reboot):
-#   mkdir -p ~/.config/systemd/user
-#   cp ia-read/notify/open-aurum-notify.service ~/.config/systemd/user/
-#   systemctl --user daemon-reload
-#   systemctl --user enable --now open-aurum-notify
-#   journalctl --user -u open-aurum-notify -f     # ver actividad
+# La rama notify se actualiza con un commit vacio etiquetando el lote:
+#   git commit --allow-empty -m "LOTE: <resumen>" && git push origin notify
+# (forzado sobre el hash anterior: git push -f origin HEAD:notify)
 #
-# Probar a mano (sin servicio):
-#   OPENAURUM_POLL=10 ia-read/notify/notify-daemon.sh
+# Instalacion en Void (runit, sin systemd): ver README.md (autostart de
+# sesion, cron @reboot, o notify-start.sh a mano).
 #
 # Env vars:
 #   OPENAURUM_REPO   ruta del clone (default ~/proyectos/open-aurum)
 #   OPENAURUM_POLL   intervalo de sondeo en segundos (default 30)
+#   OPENAURUM_REF    ref vigilada (default refs/heads/notify)
 #   NOTIFY_PLAY_CMD  comando alternativo de reproduccion (para probar:
 #                    NOTIFY_PLAY_CMD='echo BEEP')
 
 REPO="${OPENAURUM_REPO:-$HOME/proyectos/open-aurum}"
 INTERVAL="${OPENAURUM_POLL:-30}"
+REF="${OPENAURUM_REF:-refs/heads/notify}"
 WAV="$(cd "$(dirname "$0")" && pwd)/beep3.wav"
 
 play_beep() {
@@ -42,13 +42,13 @@ play_beep() {
     printf '\a'    # sin reproductor de audio: campana de consola
 }
 
-echo "notify-daemon: repo=$REPO poll=${INTERVAL}s wav=$WAV"
+echo "notify-daemon: repo=$REPO ref=$REF poll=${INTERVAL}s"
 last=""
 while :; do
-    cur=$(git -C "$REPO" ls-remote origin -h refs/heads/main 2>/dev/null |
+    cur=$(git -C "$REPO" ls-remote origin -h "$REF" 2>/dev/null |
           cut -f1)
     if [ -n "$cur" ] && [ -n "$last" ] && [ "$cur" != "$last" ]; then
-        echo "notify-daemon: commit nuevo en origin/main ($cur) -> BEEP"
+        echo "notify-daemon: senal nueva en $REF ($cur) -> BEEP"
         play_beep
     fi
     [ -n "$cur" ] && last=$cur

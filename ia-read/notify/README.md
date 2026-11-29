@@ -1,46 +1,57 @@
-# Notificacion por beep (maquina de Ansmoun)
+# Notificacion por beep (maquina de Ansmoun, Void Linux)
 
-La IA no puede contactar tu maquina directamente: la senal es **un push a
-`origin/main`** (la IA pushea un commit por cada unidad verificada). Este
-daemon hace polling de `git ls-remote` y, cuando cambia el hash de main,
-reproduce `beep3.wav` = 3 pitidos de 0.2s en 1.5s.
+La IA no puede contactar tu maquina directamente. La senal es **una rama
+dedicada `notify` en GitHub**:
 
-## Instalacion (una sola vez)
+- push a `main` = trabajo normal incremental (NO pita)
+- push a la rama `notify` = **LOTE TERMINADO: revisar el avance** (PITA:
+  3 pitidos en 1.5s con `beep3.wav`)
 
-```bash
-cd ~/proyectos/open-aurum
-mkdir -p ~/.config/systemd/user
-cp ia-read/notify/open-aurum-notify.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now open-aurum-notify
-```
+La IA solo actualiza `notify` al cerrar un lote de trabajo para revision.
 
-Comprobar que vive:
+## Instalacion en Void (runit, sin systemd)
+
+Probar el sonido a mano primero (deben sonar 3 pitidos en 1.5s):
 
 ```bash
-systemctl --user status open-aurum-notify
-journalctl --user -u open-aurum-notify -f
-```
-
-Probar el sonido a mano (debe pitar 3 veces en 1.5s):
-
-```bash
+cd ~/proyectos/open-aurum && git pull
 paplay ia-read/notify/beep3.wav    # o: aplay ia-read/notify/beep3.wav
 ```
 
-Probar el ciclo completo (debe pitar ~30s despues de un push):
+Arrancar el daemon ahora mismo (vive hasta apagar):
 
 ```bash
-OPENAURUM_POLL=5 ia-read/notify/notify-daemon.sh
+~/proyectos/open-aurum/ia-read/notify/notify-start.sh
+cat ~/.cache/open-aurum-notify.log   # confirmar: repo=... ref=refs/heads/notify
 ```
+
+Que arranque solo al iniciar sesion (elegir UNA):
+
+1. **Autostart de sesion X** (lo mas simple en Void): anadir al final de
+   `~/.xinitrc` (o `~/.xprofile` si usas display manager), ANTES de ejecutar
+   el WM:
+   ```bash
+   ~/proyectos/open-aurum/ia-read/notify/notify-start.sh &
+   ```
+2. **cron** (si tienes crond activo):
+   ```bash
+   crontab -e
+   # anadir la linea:
+   @reboot ~/proyectos/open-aurum/ia-read/notify/notify-start.sh
+   ```
+3. **runit de usuario** (si lo tienes montado): enlazar un dir de servicio
+   que ejecute `notify-daemon.sh` con `chpst -u` de tu usuario.
+
+El guard con pidfile hace que sea seguro llamarlo varias veces: si ya corre,
+no duplica el proceso.
 
 ## Notas
 
-- Requiere un reproductor: `paplay` (PulseAudio) / `pw-play` (PipeWire) /
-  `aplay` (ALSA) / `ffplay`. Si no hay ninguno, usa la campana de consola.
-- No hace falta `git fetch`: usa `git ls-remote` (una peticion ligera cada
-  30s por defecto, `OPENAURUM_POLL` para cambiarlo).
-- El primer sondeo tras arrancar solo establece el hash base (no pita).
-- Si tu repo no esta en `~/proyectos/open-aurum`, editar
-  `Environment=OPENAURUM_REPO=...` en el .service o exportar la variable.
-- La latencia maxima de la notificacion = `OPENAURUM_POLL` (30s default).
+- Reproductores soportados en orden: `paplay` (PulseAudio) / `pw-play`
+  (PipeWire) / `aplay` (ALSA) / `ffplay`; sin ninguno, campana de consola.
+- No hace falta `git fetch`: usa `git ls-remote` (1 peticion ligera cada
+  30s; `OPENAURUM_POLL` para cambiar).
+- El primer sondeo tras arrancar solo fija el hash base (no pita).
+- Latencia maxima de la notificacion = intervalo de sondeo.
+- Log: `~/.cache/open-aurum-notify.log`. Parar: `kill $(cat
+  ~/.cache/open-aurum-notify.pid)`.

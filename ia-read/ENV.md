@@ -208,14 +208,22 @@ Ejecucion:
 - `extracted/pdc/INDEX.txt` — indice de las 1492 funciones.
 - Git: trabajo directo en `main`; 1 fix = 1 commit; push a origin/main.
 
-## 9. Notificacion al usuario (beep en su maquina)
+## 9. Notificacion al usuario (beep en su maquina, Void Linux SIN systemd)
 
-- Canal: **push a `origin/main` = senal**. Cada unidad de trabajo verificada
-  se pushea; el daemon del usuario (`ia-read/notify/`) hace polling de
-  `git ls-remote` y pita 3 veces en 1.5s (`beep3.wav`) cuando main cambia.
-- Instalacion/instrucciones: `ia-read/notify/README.md`. Latencia = intervalo
-  de sondeo (30s default). Probado en sandbox: 2 pushes -> 2 beeps, sin falso
-  pitido inicial.
-- Las notificaciones web/email de GitHub NO le llegaron al usuario (issue #4);
-  este daemon es EL canal de notificacion. Por tanto: SIEMPRE push al
-  terminar trabajo; el beep es lo que el usuario espera oir.
+- Canal: **rama dedicada `notify`**. Convencion:
+  - push a `main` = trabajo incremental normal (NO dispara beep).
+  - push a la rama `notify` = LOTE TERMINADO, el usuario debe revisar el
+    avance (el daemon de su maquina pita 3 veces en 1.5s, beep3.wav).
+- Como mandar la senal: `git push --force-with-lease origin notify`
+  (rama notify = puntero movil, se reescribe sobre el hash anterior; NO es
+  parte de main). Antes: `git branch -f notify HEAD` o
+  `git checkout -B notify && git checkout -` ... mas simple: crear commit
+  vacio directamente en la rama notify.
+- El daemon (`ia-read/notify/notify-daemon.sh`) hace polling de
+  `git ls-remote origin refs/heads/notify` cada 30s. Instalacion en Void:
+  `ia-read/notify/README.md` (notify-start.sh + autostart de sesion o cron;
+  NO systemd, su maquina no lo tiene).
+- Probado en sandbox: push a main NO pita; push a notify SI pita; sin falso
+  pitido al arrancar.
+- Regla para la IA sucesora: al cerrar cada lote de trabajo verificado,
+  actualizar la rama `notify` ademas de pushear main.

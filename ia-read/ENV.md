@@ -264,3 +264,40 @@ Ejecucion:
   pitido al arrancar.
 - Regla para la IA sucesora: al cerrar cada lote de trabajo verificado,
   actualizar la rama `notify` ademas de pushear main.
+
+## 10. Estado del lote (actualizar al cierre de cada sesion)
+
+- ULTIMO LOTE (commits 89fc082, 5e46583, c775e7a, bc6f1d2; suite 22/22):
+  1. Encabezado de settings 1:1 (caja caso 0x11 de grp_ui_width_box, titulo
+     0x94a6c4, KEY_STR_2). Verificado con RAYAPP_WHITE_BG=1 + numpy.
+  2. Preview idle animado en seleccion de heroe (SelectHero.frame_ac replica
+     u16@0xac de la unidad; bloque idle dir 0 = 8 frames). Fix de artefacto:
+     el demo script de gameplay contaminaba capturas `--screen select`
+     (g_demo_none en rayapp.c).
+  3. Idioma en Opciones, ES por defecto. El arsc trae 3 locales (EN default
+     @0x5F5B8, ja @0x6C57C, ko @0x79540; NO existe 'es' -> ES es traduccion
+     del port en strtable_es_data.h, sin acentos). settings.lang
+     0=EN 1=ES 2=JP 3=KO (mismo codigo que loadDialogBuffer), fila LANGUAGE
+     en pagina PORT (9 filas 5+4).
+  4. Cutscenes: setCutScene @0x3516c porteado (port/src/cutscene.{c,h} + CLI
+     `cutscene <id>` + test golden 16/16). Formato: [u8 0x01][u16 LE=3*n]
+     [n x 3 shorts LE]; op 1 = dialogo de escena D. checkRunCutScene
+     @0x35280: count>=total -> setGameStatusGamePlaying(1) +
+     putEvent(2,7,0x13,id) — la apertura de la historia va por cutscene,
+     el mapa 0 NO tiene handler de dialogo (B=7).
+- PENDIENTE SIGUIENTE LOTE (en orden):
+  a. runCutScene (interprete de steps) — NO porteado; Ghidra da veneer
+     mangleado, desensamblar con /tmp/armdis.py desde ELF ~0x252e4+.
+     Semantica observada: op 1 = dialogo escena D; tripletas (0,13,32) =
+     movimientos de unidad; (0,0,1)/(0,0,4)/(0,0,5) = camara/modos.
+  b. Id de la cutscene inicial: byte leido en fcn.000267b4
+     (ELF 0x26a8c, ldrb r0,[r6]) — trazar origen de [r6].
+  c. Cablear flujo real de nuevo juego en rayapp.c (~linea 1241,
+     world_setup): reemplazar dialogo demo (escena 3) por
+     setCutScene -> runCutScene -> putEvent(2,7,0x13,id) -> records mapa.
+  d. Fallo #10 (FALLOS.md): drawNewGame @0x4af70 (seleccion de slot) sin
+     portear; cancelar en seleccion va al menu en vez de slots.
+  e. Render JP/KO: fuente sin glifos CJK (mostrara '?'); decision pendiente.
+- Recordatorios: RAYAPP_TEXT_CANVAS=1 para ver texto en capturas headless;
+  RAYAPP_OPTIONS=/tmp/xxx.bin SIEMPRE (el estado persiste cross-run);
+  tests dorados desde la RAIZ del repo.

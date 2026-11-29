@@ -956,6 +956,13 @@ static int g_mm_hud_on = 1;
 static int g_mm_overlay_on;   /* RAYAPP_MM_OVERLAY=1: hook de verificacion
                                * (equivalente a pulsar M; solo pruebas) */
 static Audio *g_audio;
+
+static void cenv_play_sound(void *ud, int id)
+{
+    (void)ud;
+    audio_play_sfx(g_audio, id);
+}
+
 static int g_world_ready;
 
 /* world_setup: instala el mundo completo (mapa 0 + pool + eventos +
@@ -1119,6 +1126,11 @@ static int world_setup(int leader_char)
     g_cenv.char_data = CHAR_DATA;
     g_cenv.rand_less = cenv_rand;
     g_cenv.set_damage_print = cenv_print;
+    g_cenv.play_sound = cenv_play_sound;
+    /* hitSwordAttack @0x63f04: cur_map_id_ptr (0x89324) = &g_cur_map;
+     * map_data_tbl (0x89508) = MAP_DATA. */
+    g_cenv.cur_map_id_ptr = (const unsigned char *)&g_cur_map;
+    g_cenv.map_data_tbl = MAP_DATA;
     g_cenv.put_event = cenv_put_event;
     g_cenv.set_status = cenv_set_status;
     g_cenv.kill_streak = 1;   /* init del fichero (0x89c38) */

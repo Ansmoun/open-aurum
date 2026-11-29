@@ -312,10 +312,12 @@ void combat_hit_sword_attack(CombatEnv *env, unsigned char *attacker)
         return;
     }
 
-    /* enemigo atacando: arma tipo 6 rompe armadura del objetivo marcado */
-    if (env->weapon_type_tbl && env->weapon_struct_tbl) {
-        int widx = rd_s16(env->weapon_type_tbl, 0);
-        if (rd_s16(env->weapon_struct_tbl, widx * 0x24) == 6) {
+    /* enemigo atacando: el original comprueba el TIPO DE MAPA (no de arma):
+     * *(short*)(*(0x89324)) * 0x24 + MAP_DATA (*(0x89508)), short@+0 == 6
+     * -> la espada del mapa tipo 6 mata al objetivo marcado de un golpe. */
+    if (env->cur_map_id_ptr && env->map_data_tbl) {
+        int widx = rd_s16(env->cur_map_id_ptr, 0);
+        if (rd_s16(env->map_data_tbl, widx * 0x24) == 6) {
             int tidx = rd_s16(attacker, 0xa2);
             if (tidx >= 0) {
                 unsigned char *t = units + (size_t)tidx * 0x1e0;
@@ -329,7 +331,10 @@ void combat_hit_sword_attack(CombatEnv *env, unsigned char *attacker)
                             env->delete_unit(env->ud, 2, t[0]);
                         if (env->set_game_status)
                             env->set_game_status(env->ud, 0x11);
-                        /* setPopupInfo/play/checkDefenseMode: deuda (presentacion) */
+                        /* play(0xc, 0) @0x63f04: SFX de muerte por espada
+                         * (setPopupInfo/checkDefenseMode: deuda presentacion) */
+                        if (env->play_sound)
+                            env->play_sound(env->ud, 0xc);
                         if (combat_decide_run_by_random_rate(env, 0x28) &&
                             env->particle)
                             env->particle(env->ud, rd_s16(t, 0x92),
@@ -536,7 +541,7 @@ int combat_normal_hit_unit(CombatEnv *env, unsigned char *attacker,
             return 1;
         }
         if (combat_is_hero_unit(env, target) &&
-            (env->weapon_type_tbl ? rd_s16(env->weapon_type_tbl, 0) : 0) != 1) {
+            (env->cur_map_id_ptr ? rd_s16(env->cur_map_id_ptr, 0) : 0) != 1) {
             if (env->set_game_status)
                 env->set_game_status(env->ud, 5);
         }

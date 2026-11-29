@@ -70,9 +70,13 @@ typedef struct CombatEnv {
     const unsigned char *skill_use_tbl;      /* (0x895cc): stride 0x1a, 0x62
                                               * records; short@+4 = kind */
     const signed char *buff_index_tbl;       /* (0x878b4): 7 bytes (0x37..0x3d) */
-    const unsigned char *weapon_type_tbl;    /* (0x89324): ptr a short idx arma */
-    const unsigned char *weapon_struct_tbl;  /* (0x89508): structs 0x24;
-                                              * short@+0 = tipo de arma */
+    const unsigned char *cur_map_id_ptr;     /* (0x89324): ptr al short id
+                                              * del mapa actual (NO es de arma:
+                                              * hitSwordAttack @0x63f04 lo usa
+                                              * como indice de MAP_DATA) */
+    const unsigned char *map_data_tbl;       /* (0x89508): MAP_DATA, records
+                                              * 0x24; short@+0 = tipo de MAPA
+                                              * (6 = espada instakill) */
     const unsigned char *boss_damage_status; /* (0x899a0): 4 status que
                                               * bloquean daño a boss */
     const unsigned char *char_data;          /* (0x899b8): CHAR_DATA @ELF 0x10049c */
@@ -92,6 +96,7 @@ typedef struct CombatEnv {
     void (*set_status)(void *ud, unsigned char *u, int st);    /* setUnitStatus */
     void (*delete_unit)(void *ud, int type, int idx);          /* deleteUnit */
     void (*particle)(void *ud, int px, int py, int a, int type, int flag);
+    void (*play_sound)(void *ud, int id);    /* play(id, 0) @0x68a20 (SFX) */
     void *ud;
     void *status_ud;                 /* ud del hook set_status */
 } CombatEnv;
@@ -169,8 +174,9 @@ void combat_set_unit_attack_direction(CombatEnv *env, unsigned char *u);
 void combat_search_sword_unit_attack(CombatEnv *env, unsigned char *u);
 
 /* hitSwordAttack @0x63f04: normalHitUnit sobre la lista contraria dentro
- * del rango^2 (u32 @0x14); rama weaponType6 (enemigo con arma tipo 6) solo
- * con weapon_type_tbl + weapon_struct_tbl. */
+ * del rango^2 (u32 @0x14); rama de mapa tipo 6 (espada instakill sobre el
+ * objetivo marcado) solo con cur_map_id_ptr (0x89324) + map_data_tbl
+ * (0x89508). */
 void combat_hit_sword_attack(CombatEnv *env, unsigned char *attacker);
 
 /* normalHitUnit @0x61634: núcleo melee completo (gates, esquiva, puntería,

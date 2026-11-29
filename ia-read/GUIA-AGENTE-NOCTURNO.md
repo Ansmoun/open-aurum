@@ -376,4 +376,12 @@ la base. Cada una esta en `docs/FALLOS.md` con detalles:
   (BGM_GetSoundNumber @0x7c168); BGM provisional 0 eliminado. Runtime:
   "play2: BGM 4 del mapa 0 (tick 21)" con RAYAPP_TRACE=1; evidencia
   docs/evidencia/fix5a_bgm_mapa4_play.png; suite 21/21.
+- [Sesion actual] FALLO #5 (pieza b) SFX 0xc espada instakill 1:1: hook
+  play_sound en CombatEnv cableado a audio_play_sfx; tablas renombradas
+  weapon_* -> cur_map_id_ptr (0x89324) / map_data_tbl (0x89508) y CABLEADAS
+  en rayapp (&g_cur_map + MAP_DATA; el original comprueba el TIPO DE MAPA
+  6, no de arma; normalHitUnit @0x61634 usa el mismo ptr: mapa != 1 ->
+  game over). FIX UB latente: main.c modo CLI move no inicializaba los
+  hooks on_* de MoveEnv (garbage de stack saltaba a direcciones invalidas;
+  memset 0). Suite 21/21.
 - (agrega aqui una linea por fix completado esta noche, con commit hash)

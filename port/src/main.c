@@ -1177,6 +1177,9 @@ int main(int argc, char **argv)
         printf("START %d %d\n", *(const short *)(u + 0x92), *(const short *)(u + 0x94));
 
         MoveEnv mv;
+        /* hooks on_* NULL-guardados en move_unit_war_move: sin memset el
+         * stack garbage hacia saltar a direcciones invalidas. */
+        memset(&mv, 0, sizeof mv);
         mv.pool = &pool;
         mv.put_event = move_cli_put_event;
         mv.set_status = move_cli_set_status;

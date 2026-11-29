@@ -1444,8 +1444,15 @@ int main(int argc, char **argv)
                    "AurumBladeEX - port minimo (raylib)");
         /* ESC es CANCEL/back en los menus del original (optionDataKey
          * @0x3d660 back = -0x10); el exit-key por defecto de raylib cerraria
-         * la ventana antes de que el port la vea. */
-        SetExitKey(KEY_NULL);
+         * la ventana antes de que el port la vea.
+         * BUG RGFW (rcore_desktop_rgfw.c:738): con exitKey=0 (KEY_NULL) el
+         * check currentKeyState[0] se dispara con cualquier tecla no mapeada
+         * en RGFW_KEYMAP (entradas implicitas a 0) y cierra la ventana con
+         * flag sticky. KEY_MENU (5, boton Android) no lo genera ningun
+         * teclado fisico (RGFW_keyMenu -> KEY_KB_MENU=348, raylib.h:680/701)
+         * y mantiene el exit-key desactivado; el boton X de la ventana
+         * sigue funcionando por RGFW_window_shouldClose (linea 762). */
+        SetExitKey(KEY_MENU);
         if (s0->fullscreen)
             ToggleFullscreen();
         /* Tick = 20Hz: el onDrawFrame del GLSurfaceView (classes.dex, clase w)

@@ -15,6 +15,7 @@ RAYLIB_HOME="${RAYLIB_HOME:-/home/ansmoun/Descargas/raylib}"
 
 # ---- 1) actualizar codigo ----
 echo "== actualizando codigo =="
+HEAD_ANTES="$(git -C "$RAIZ" rev-parse HEAD)"
 if git -C "$RAIZ" pull --rebase origin main; then
     :
 else
@@ -32,14 +33,21 @@ fi
 
 git -C "$RAIZ" log --oneline -3
 
-# ---- 2) compilar ----
-echo "== compilando =="
-cd "$RAIZ/port"
-if make rayapp RAYLIB_HOME="$RAYLIB_HOME"; then
-    :
+# ---- 2) compilar (solo si hubo cambios nuevos o fuentes sucias) ----
+HEAD_DESPUES="$(git -C "$RAIZ" rev-parse HEAD)"
+BINARIO="$RAIZ/port/build/rayapp"
+SUCIO="$(git -C "$RAIZ" status --porcelain -- port | head -1)"
+if [ "$HEAD_ANTES" = "$HEAD_DESPUES" ] && [ -z "$SUCIO" ] && [ -x "$BINARIO" ]; then
+    echo "== sin cambios nuevos: salto la compilacion =="
 else
-    echo "!! fallo la compilacion (revisa el error de arriba)."
-    exit 1
+    echo "== compilando =="
+    cd "$RAIZ/port"
+    if make rayapp RAYLIB_HOME="$RAYLIB_HOME"; then
+        :
+    else
+        echo "!! fallo la compilacion (revisa el error de arriba)."
+        exit 1
+    fi
 fi
 
 # ---- 3) ejecutar ----

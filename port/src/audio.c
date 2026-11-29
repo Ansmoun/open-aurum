@@ -1,6 +1,7 @@
 #include "audio.h"
 
 #include "raylib.h"
+#include "settings.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,10 +14,18 @@ struct Audio {
     Music bgm[N_BGM];
     int bgm_loaded[N_BGM];
     int bgm_current;
+    int bgm_last;      /* ultima pista pedida (re-arranque desde opciones) */
     Sound sfx[N_SFX];
     int sfx_loaded[N_SFX];
     int paused;
 };
+
+static float vol01(int v)
+{
+    if (v < 0) v = 0;
+    if (v > 10) v = 10;
+    return (float)v / 10.0f;
+}
 
 Audio *audio_init(const char *res_root)
 {
@@ -26,6 +35,8 @@ Audio *audio_init(const char *res_root)
     Audio *a = calloc(1, sizeof *a);
     snprintf(a->root, sizeof a->root, "%s", res_root);
     a->bgm_current = -1;
+    a->bgm_last = -1;
+    audio_apply_volumes(a);
     return a;
 }
 
@@ -45,9 +56,37 @@ void audio_free(Audio *a)
     CloseAudioDevice();
 }
 
+void audio_stop_bgm(Audio *a)
+{
+    if (!a)
+        return;
+    if (a->bgm_current >= 0 && a->bgm_loaded[a->bgm_current])
+        StopMusicStream(a->bgm[a->bgm_current]);
+    a->bgm_current = -1;
+}
+
+int audio_get_last_bgm(Audio *a)
+{
+    return a ? a->bgm_last : -1;
+}
+
+void audio_apply_volumes(Audio *a)
+{
+    if (!a)
+        return;
+    const Settings *s = settings_get();
+    if (a->bgm_current >= 0 && a->bgm_loaded[a->bgm_current])
+        SetMusicVolume(a->bgm[a->bgm_current], vol01(s->bgm_vol));
+    for (int i = 0; i < N_SFX; i++)
+        if (a->sfx_loaded[i])
+            SetSoundVolume(a->sfx[i], vol01(s->sfx_vol));
+}
+
 void audio_play_bgm(Audio *a, int id)
 {
     if (!a || id < 0 || id >= N_BGM || a->paused)
+        return;
+    if (!settings_get()->music)   /* opciones: musica off (BGM_StopMusic) */
         return;
     if (a->bgm_current == id)
         return;
@@ -63,8 +102,10 @@ void audio_play_bgm(Audio *a, int id)
         }
         a->bgm_loaded[id] = 1;
     }
+    SetMusicVolume(a->bgm[id], vol01(settings_get()->bgm_vol));
     PlayMusicStream(a->bgm[id]);
     a->bgm_current = id;
+    a->bgm_last = id;
 }
 
 int audio_get_bgm(Audio *a)
@@ -77,6 +118,8 @@ void audio_play_sfx(Audio *a, int id)
 {
     if (!a || id < 12 || id >= N_SFX)
         return;
+    if (!settings_get()->sfx)   /* opciones: efectos off */
+        return;
     if (!a->sfx_loaded[id]) {
         char path[600];
         snprintf(path, sizeof path, "%s/sound/%d.mp3", a->root, id);
@@ -84,6 +127,7 @@ void audio_play_sfx(Audio *a, int id)
         if (a->sfx[id].frameCount == 0)
             return;
         a->sfx_loaded[id] = 1;
+        SetSoundVolume(a->sfx[id], vol01(settings_get()->sfx_vol));
     }
     PlaySound(a->sfx[id]);
 }

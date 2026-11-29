@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "raster.h"
+
 void uitext_clear(UiTextList *l) { l->n = 0; }
 
 void uitext_push(UiTextList *l, const char *text, int x, int y, int align,
@@ -16,4 +18,49 @@ void uitext_push(UiTextList *l, const char *text, int x, int y, int align,
     r->y = y;
     r->align = align;
     r->color = color;
+}
+
+/* Rasterizacion CPU de la UiTextList sobre el canvas: SOLO verificacion
+ * headless (RAYAPP_TEXT_CANVAS=1 en modo --png; el juego normal rasteriza
+ * el texto en la capa de ventana con fe_draw_uitext). Fuente bitmap 5x7
+ * propia (sustitucion documentada de la fuente del sistema del motor,
+ * igual que DrawText en la capa de ventana). Unknowns se dibujan como
+ * caja llena. */
+static const struct { unsigned char ch, rows[7]; } GLYPHS[] = {
+#include "uitext_font.inc"
+};
+
+void uitext_draw_canvas(UiTextList *l, Canvas *vp)
+{
+    for (int i = 0; i < l->n; i++) {
+        const UiTextReq *r = &l->req[i];
+        int len = (int)strlen(r->text);
+        int w = len * 6;
+        int x0 = r->x, y0 = r->y;
+        if (r->align == 1 || r->align == 4)
+            x0 -= w / 2;
+        for (int c = 0; c < len; c++) {
+            const unsigned char *rows = NULL;
+            for (size_t g = 0; g < sizeof GLYPHS / sizeof GLYPHS[0]; g++)
+                if (GLYPHS[g].ch == (unsigned char)r->text[c]) {
+                    rows = GLYPHS[g].rows;
+                    break;
+                }
+            for (int j = 0; j < 7; j++) {
+                int bits = rows ? rows[j] : 0x1e;
+                for (int k = 0; k < 5; k++) {
+                    if (!((bits >> (4 - k)) & 1))
+                        continue;
+                    int xx = x0 + c * 6 + k, yy = y0 + j;
+                    if (xx < 0 || yy < 0 || xx >= vp->w || yy >= vp->h)
+                        continue;
+                    uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
+                    p[0] = (uint8_t)(r->color >> 16);
+                    p[1] = (uint8_t)(r->color >> 8);
+                    p[2] = (uint8_t)r->color;
+                    p[3] = 0xff;
+                }
+            }
+        }
+    }
 }

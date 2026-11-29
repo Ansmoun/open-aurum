@@ -26,6 +26,16 @@ void audio_play_bgm(Audio *a, int id);
 /* BGM_GetSoundNumber @0x7c168: id del BGM activo o -1. */
 int audio_get_bgm(Audio *a);
 
+/* BGM_StopMusic (opciones: toggle musica off @OptionDataKey case 2). */
+void audio_stop_bgm(Audio *a);
+
+/* Ultima pista pedida con exito (para re-arrancar la musica desde las
+ * opciones; el original repite play(track,1) con el track del mapa). */
+int audio_get_last_bgm(Audio *a);
+
+/* Volumenes del port (settings: 0..10 -> gain 0..1). */
+void audio_apply_volumes(Audio *a);
+
 /* play(id, flag) @0x68a20: SFX 12..31 (play(0x1b)=27 UI select,
  * play(0x1c)=28 confirm); ids < 12 se ignoran (son BGM). */
 void audio_play_sfx(Audio *a, int id);

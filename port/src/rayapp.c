@@ -59,6 +59,8 @@
 #include "audio.h"
 #include "boot.h"
 #include "mainmenu.h"
+#include "optionsmenu.h"
+#include "settings.h"
 #include "gamedata.h"
 #include "tables.h"
 #include "atlas.h"
@@ -73,7 +75,7 @@
 #define VIEW_W 480
 #define VIEW_H 320
 #define WIN_W  (VIEW_W * 2)
-#define WIN_H  (VIEW_H * 2)
+#define WIN_H  (VIEW_H * 2)   /* default: settings.win_scale = 2 */
 #define N_HEROES 3
 #define MAX_UNITS 0x28   /* pool de unidades: 40 slots (unitpool.c, getUnitFromPool) */
 
@@ -205,23 +207,96 @@ static const DemoKey g_demo[] = {
     {60, KEY_SPACE}, {80, KEY_E}, {90, KEY_E}, {100, KEY_E}, {110, KEY_E},
     {120, KEY_I}, {135, KEY_R}, {150, KEY_Q}, {165, KEY_K}, {180, KEY_H},
 };
+/* Script de la pantalla de opciones (--png --screen options): toggles,
+ * ajustes (resolucion/filtro/volumenes) y pagina KEY BINDINGS. Solo
+ * verificacion. */
+static const DemoKey g_demo_options[] = {
+    {20, KEY_DOWN}, {40, KEY_DOWN}, {60, KEY_DOWN},
+    {80, KEY_ENTER}, {100, KEY_ENTER},
+    {120, KEY_DOWN}, {140, KEY_ENTER},
+    {160, KEY_RIGHT},
+    {180, KEY_DOWN}, {200, KEY_DOWN},
+    {220, KEY_RIGHT}, {240, KEY_LEFT},
+    {260, KEY_DOWN}, {280, KEY_RIGHT}, {300, KEY_LEFT},
+    {320, KEY_DOWN}, {340, KEY_RIGHT}, {360, KEY_LEFT},
+    {380, KEY_DOWN}, {400, KEY_RIGHT},
+    {420, KEY_DOWN}, {440, KEY_ENTER},
+    {460, KEY_DOWN}, {480, KEY_ENTER},
+    {500, KEY_DOWN},
+};
+/* Script del flujo titulo -> SETTINGS -> opciones -> back (handover). */
+static const DemoKey g_demo_title[] = {
+    {15, KEY_DOWN}, {35, KEY_DOWN}, {55, KEY_ENTER}, {100, KEY_ESCAPE},
+};
+static const DemoKey *g_demo_cur = g_demo;
+static size_t g_demo_n = sizeof g_demo / sizeof g_demo[0];
 /* El demo scriptado SOLO corre en modo --shot; en juego normal no toca
  * el input del jugador. */
 static int g_demo_active;
 static int demo_hit(int frame, int k)
 {
     if (!g_demo_active) return 0;
-    for (size_t i = 0; i < sizeof g_demo / sizeof g_demo[0]; i++)
-        if (g_demo[i].f == frame && g_demo[i].k == k) return 1;
+    for (size_t i = 0; i < g_demo_n; i++)
+        if (g_demo_cur[i].f == frame && g_demo_cur[i].k == k) return 1;
     return 0;
 }
 static int demo_down(int frame, int k)
 {
     if (!g_demo_active) return 0;
-    for (size_t i = 0; i < sizeof g_demo / sizeof g_demo[0]; i++)
-        if (g_demo[i].k == k && frame >= g_demo[i].f && frame < g_demo[i].f + 12)
+    for (size_t i = 0; i < g_demo_n; i++)
+        if (g_demo_cur[i].k == k && frame >= g_demo_cur[i].f &&
+            frame < g_demo_cur[i].f + 12)
             return 1;
     return 0;
+}
+
+/* --- capa de input mapeable (settings: keys por accion SA_*; opciones ->
+ * KEY BINDINGS). Los scripts de demo/replay siguen usando las teclas
+ * DEFAULT (documentado: demo_hit/demo_down entran SIEMPRE). --- */
+static const int SA_DEFAULT_KEY[SA_COUNT] = {
+    KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_ESCAPE,
+    KEY_SPACE, KEY_M, KEY_E
+};
+
+int sa_pressed(int act, int frame)
+{
+    int k = settings_get()->keys[act];
+    if (k > 0 && IsKeyPressed(k)) return 1;
+    return demo_hit(frame, SA_DEFAULT_KEY[act]);
+}
+
+int sa_down(int act, int frame)
+{
+    int k = settings_get()->keys[act];
+    if (k > 0 && IsKeyDown(k)) return 1;
+    return demo_down(frame, SA_DEFAULT_KEY[act]);
+}
+
+const char *sa_key_name(int key)
+{
+    switch (key) {
+    case KEY_ESCAPE: return "ESC";
+    case KEY_ENTER: return "ENTER";
+    case KEY_KP_ENTER: return "ENTER";
+    case KEY_SPACE: return "SPACE";
+    case KEY_TAB: return "TAB";
+    case KEY_BACKSPACE: return "BKSP";
+    case KEY_UP: return "UP";
+    case KEY_DOWN: return "DOWN";
+    case KEY_LEFT: return "LEFT";
+    case KEY_RIGHT: return "RIGHT";
+    case KEY_LEFT_SHIFT: return "LSHIFT";
+    case KEY_LEFT_CONTROL: return "LCTRL";
+    case KEY_LEFT_ALT: return "LALT";
+    default: break;
+    }
+    static char buf[8];
+    if (key >= 32 && key < 127) {
+        buf[0] = (char)key; buf[1] = 0;
+        return buf;
+    }
+    snprintf(buf, sizeof buf, "K%d", key);
+    return buf;
 }
 
 /* ------------------------------------------------------------------ */
@@ -933,9 +1008,11 @@ static const char *g_assets_root;
 #define APP_SELECT_HERO 1
 #define APP_PLAYING 2
 #define APP_BOOT 3
+#define APP_OPTIONS 4    /* estado 10 del motor: drawMainMenuOption @0x3d8bc */
 static int g_app_state = APP_BOOT;
 static Boot *g_boot;
 static MainMenu *g_menu;
+static OptionsMenu *g_options;
 
 /* Mundo (instalado por world_setup una sola vez, tras la seleccion). */
 static GameMap *g_m;
@@ -1294,6 +1371,7 @@ int main(int argc, char **argv)
             if (!strcmp(argv[i + 1], "select")) png_screen = APP_SELECT_HERO;
             if (!strcmp(argv[i + 1], "play")) png_screen = APP_PLAYING;
             if (!strcmp(argv[i + 1], "boot")) png_screen = APP_BOOT;
+            if (!strcmp(argv[i + 1], "options")) png_screen = APP_OPTIONS;
         }
     }
     /* --png: captura 100% headless (sin ventana ni GL): el canvas por
@@ -1303,10 +1381,19 @@ int main(int argc, char **argv)
     g_demo_active = (shot_path != NULL) || headless;
     if (getenv("RAYAPP_MM_OVERLAY")) g_mm_overlay_on = 1;
 
+    /* --- settings (antes de la ventana: vsync y tamaño inicial) --- */
+    settings_load();
+    const Settings *s0 = settings_get();
+
     /* --- raylib --- */
     SetTraceLogLevel(LOG_ERROR);
     if (!headless) {
-        InitWindow(WIN_W, WIN_H, "AurumBladeEX - port minimo (raylib)");
+        if (s0->vsync)
+            SetConfigFlags(FLAG_VSYNC_HINT);
+        InitWindow(VIEW_W * s0->win_scale, VIEW_H * s0->win_scale,
+                   "AurumBladeEX - port minimo (raylib)");
+        if (s0->fullscreen)
+            ToggleFullscreen();
         /* Tick = 20Hz: el onDrawFrame del GLSurfaceView (classes.dex, clase w)
          * mide el dt de ndkOpenGLDraw y hace Thread.sleep(50 - dt) -> frame
          * minimo 50ms. El updateGame (unitWarMove 8px) corre 1 vez por frame. */
@@ -1325,6 +1412,8 @@ int main(int argc, char **argv)
             g_app_state = APP_TITLE;
         } else if (png_screen == APP_BOOT) {
             g_app_state = APP_BOOT;
+        } else if (png_screen == APP_OPTIONS) {
+            g_app_state = APP_OPTIONS;
         } else {
             if (world_setup(0) != 0) return 1;
             g_app_state = APP_PLAYING;
@@ -1338,12 +1427,14 @@ int main(int argc, char **argv)
         Image img = { .data = vp->px, .width = VIEW_W, .height = VIEW_H,
                       .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
         screen_tex = LoadTextureFromImage(img);
-        /* Escalado puro (nearest), sin filtro bilinear: el original renderiza
-         * a la resolucion virtual y el GLSurface la escala sin filtrar. */
-        SetTextureFilter(screen_tex, TEXTURE_FILTER_POINT);
+        /* Escalado puro (nearest) por defecto: el original renderiza a la
+         * resolucion virtual y el GLSurface la escala sin filtrar. La opcion
+         * TEXTURE FILTER (settings.filter) puede activar bilinear. */
+        SetTextureFilter(screen_tex, s0->filter ? TEXTURE_FILTER_BILINEAR
+                                                : TEXTURE_FILTER_POINT);
     }
 
-    int debug = 0;
+    int debug = settings_get()->debug_overlay;   /* telemetria (opciones) */
     int frame_no = 0;
     /* RAYAPP_TRACE=1: traza por frame del lider/camara/seguidores (stderr). */
     int g_trace = getenv("RAYAPP_TRACE") != NULL;
@@ -1371,9 +1462,22 @@ int main(int argc, char **argv)
     int sel_hero = 0;
     Paperdoll *sel_pd[3] = {0, 0, 0};
 
+    /* RAYAPP_TEXT_CANVAS=1 (solo --png): rasteriza la UiTextList sobre el
+     * canvas CPU con fuente 5x7 (verificacion headless de menus/textos). */
+    int text_canvas = getenv("RAYAPP_TEXT_CANVAS") != NULL;
+    if (png_screen == APP_OPTIONS) {   /* script propio de la pantalla */
+        g_demo_cur = g_demo_options;
+        g_demo_n = sizeof g_demo_options / sizeof g_demo_options[0];
+    } else if (png_screen == APP_TITLE) {
+        g_demo_cur = g_demo_title;
+        g_demo_n = sizeof g_demo_title / sizeof g_demo_title[0];
+    }
+
     while (1) {
         if (headless) {
             if (frame_no >= png_frames) {
+                if (text_canvas)
+                    uitext_draw_canvas(&g_text, vp);
                 if (stbi_write_png(png_path, vp->w, vp->h, 4, vp->px,
                                    (int)vp->w * 4) == 0) {
                     fprintf(stderr, "no se pudo escribir %s\n", png_path);
@@ -1418,12 +1522,10 @@ int main(int argc, char **argv)
                 mainmenu_paint(g_menu, vp, &g_text);
                 /* codigos de tecla del motor: -1 arriba, -2 abajo, -5
                  * confirmar, -0x10 back (mainMenuKey @0x3a324). */
-                if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) key = -1;
-                if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) key = -2;
-                if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
-                    IsKeyPressed(KEY_SPACE)) key = -5;
-                if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE))
-                    key = -0x10;
+                if (sa_pressed(SA_UP, frame_no)) key = -1;
+                if (sa_pressed(SA_DOWN, frame_no)) key = -2;
+                if (sa_pressed(SA_CONFIRM, frame_no)) key = -5;
+                if (sa_pressed(SA_CANCEL, frame_no)) key = -0x10;
                 if (key)
                     mainmenu_key(g_menu, g_audio, key);
                 if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
@@ -1435,15 +1537,81 @@ int main(int argc, char **argv)
                     int dest = mainmenu_pending(g_menu);
                     mainmenu_clear_pending(g_menu);
                     if (dest == 6) {
-                        boot_reenter_title(g_boot);  /* re-anima el titulo */
-                        g_app_state = APP_BOOT;
+                        if (g_boot) {
+                            boot_reenter_title(g_boot); /* re-anima el titulo */
+                            g_app_state = APP_BOOT;
+                        } else {
+                            g_app_state = APP_TITLE;  /* --png sin boot */
+                        }
                     } else if (dest == 8) {
                         /* NEW GAME: puente a la seleccion provisional hasta
                          * portar drawNewGame @0x4af70 (R2, fallo #10). */
                         sel_hero = 0;
                         g_app_state = APP_SELECT_HERO;
+                    } else if (dest == 10) {
+                        /* SETTINGS: estado 10 del motor (drawMainMenuOption
+                         * @0x3d8bc); port en optionsmenu.c. */
+                        if (!g_options)
+                            g_options = optionsmenu_init(g_assets_root);
+                        g_app_state = APP_OPTIONS;
                     }
-                    /* 9/10/11/12: sin port todavia (fallo #9/#11). */
+                    /* 9/11/12: sin port todavia (fallo #11). */
+                }
+            } else if (g_app_state == APP_OPTIONS) {
+                if (!g_options)
+                    g_options = optionsmenu_init(g_assets_root);
+                optionsmenu_paint(g_options, vp, &g_text, g_audio);
+                if (optionsmenu_capture_active(g_options)) {
+                    int k = GetKeyPressed();
+                    if (k)
+                        optionsmenu_capture(g_options, k, g_audio);
+                } else {
+                    int okey = 0;
+                    if (sa_pressed(SA_UP, frame_no)) okey = -1;
+                    if (sa_pressed(SA_DOWN, frame_no)) okey = -2;
+                    if (sa_pressed(SA_LEFT, frame_no)) okey = OPT_KEY_LEFT;
+                    if (sa_pressed(SA_RIGHT, frame_no)) okey = OPT_KEY_RIGHT;
+                    if (sa_pressed(SA_CONFIRM, frame_no)) okey = -5;
+                    if (sa_pressed(SA_CANCEL, frame_no)) okey = -0x10;
+                    if (okey)
+                        optionsmenu_key(g_options, okey, g_audio);
+                }
+                int oapply = optionsmenu_take_apply(g_options);
+                if (oapply & OPT_APPLY_AUDIO)
+                    audio_apply_volumes(g_audio);
+                if (!headless) {
+                    if (oapply & OPT_APPLY_FILTER)
+                        SetTextureFilter(screen_tex,
+                                         settings_get()->filter
+                                             ? TEXTURE_FILTER_BILINEAR
+                                             : TEXTURE_FILTER_POINT);
+                    if (oapply & OPT_APPLY_VSYNC) {
+                        if (settings_get()->vsync)
+                            SetWindowState(FLAG_VSYNC_HINT);
+                        else
+                            ClearWindowState(FLAG_VSYNC_HINT);
+                    }
+                    if (oapply & OPT_APPLY_FULLSCREEN) {
+                        if (settings_get()->fullscreen &&
+                            !IsWindowFullscreen())
+                            ToggleFullscreen();
+                        else if (!settings_get()->fullscreen &&
+                                 IsWindowFullscreen())
+                            ToggleFullscreen();
+                    }
+                    if (oapply & OPT_APPLY_WINDOW)
+                        SetWindowSize(VIEW_W * settings_get()->win_scale,
+                                      VIEW_H * settings_get()->win_scale);
+                }
+                if (optionsmenu_pending(g_options)) {
+                    optionsmenu_clear_pending(g_options);
+                    /* status 7: menu principal (optionDataKey @0x3d778). */
+                    if (g_boot) {
+                        boot_reenter_title(g_boot);
+                        g_app_state = APP_BOOT;
+                    } else {
+                        g_app_state = APP_TITLE;
+                    }
                 }
             } else if (g_app_state == APP_SELECT_HERO) {
                 if (!sel_pd[sel_hero]) {
@@ -1480,7 +1648,8 @@ int main(int argc, char **argv)
                 ClearBackground((Color){24, 24, 28, 255});
                 DrawTexturePro(screen_tex,
                                (Rectangle){0, 0, VIEW_W, VIEW_H},
-                               (Rectangle){0, 0, WIN_W, WIN_H},
+                               (Rectangle){0, 0, GetScreenWidth(),
+                                           GetScreenHeight()},
                                (Vector2){0, 0}, 0.0f, WHITE);
                 fe_draw_uitext(&g_text);
                 EndDrawing();
@@ -1505,10 +1674,10 @@ int main(int argc, char **argv)
 
         /* ---------- input ---------- */
         int mdx = 0, mdy = 0;
-        if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D) || demo_down(frame_no, KEY_RIGHT)) mdx += 1;
-        if (IsKeyDown(KEY_LEFT)  || IsKeyDown(KEY_A) || demo_down(frame_no, KEY_LEFT)) mdx -= 1;
-        if (IsKeyDown(KEY_DOWN)  || IsKeyDown(KEY_S) || demo_down(frame_no, KEY_DOWN)) mdy += 1;
-        if (IsKeyDown(KEY_UP)    || IsKeyDown(KEY_W) || demo_down(frame_no, KEY_UP)) mdy -= 1;
+        if (sa_down(SA_RIGHT, frame_no)) mdx += 1;
+        if (sa_down(SA_LEFT, frame_no)) mdx -= 1;
+        if (sa_down(SA_DOWN, frame_no)) mdy += 1;
+        if (sa_down(SA_UP, frame_no)) mdy -= 1;
 
         Hero *h0 = &g_hero[0];
         unsigned char *u0 = g_units + (size_t)h0->pool_idx * 0x1e0;
@@ -1525,7 +1694,7 @@ int main(int argc, char **argv)
         /* ataque del lider: byte global de ataque pendiente (unitWarMove
          * @0x64808 lo consume via searchSwordUnitAttack @0x5bef0); el
          * status 2 lo pone searchSwordUnitAttack, no el input. */
-        if ((IsKeyPressed(KEY_SPACE) || demo_hit(frame_no, KEY_SPACE)) && !dying
+        if (sa_pressed(SA_ATTACK, frame_no) && !dying
             && h0->state != STATE_ATTACK) {
             h0->state = STATE_ATTACK;
             h0->attack_done = 0;
@@ -1586,10 +1755,13 @@ int main(int argc, char **argv)
             snprintf(g_item_msg, sizeof g_item_msg,
                      "resetMyStat fase A: u[0x34]=%d", lv);
         }
-        if (IsKeyPressed(KEY_F1)) debug = !debug;
-        if (IsKeyPressed(KEY_M))
+        if (IsKeyPressed(KEY_F1)) {
+            debug = !debug;
+            settings_mut()->debug_overlay = debug;
+        }
+        if (sa_pressed(SA_MAP, frame_no))
             g_mm_overlay_on = !g_mm_overlay_on;
-        if (IsKeyPressed(KEY_E) || demo_hit(frame_no, KEY_E)) {
+        if (sa_pressed(SA_DIALOG, frame_no)) {
             if (g_dlg_open && g_dialog) {
                 g_dlg_entry++;
                 while (g_dlg_open && g_dlg_entry < g_dialog->count &&
@@ -1918,7 +2090,7 @@ int main(int argc, char **argv)
 
         /* minimapa HUD (drawDetailMiniMap @0x4d30c, clip 45x45) y overlay
          * completo con M (drawMiniMap @0x51098 + drawDetailMiniMap2). */
-        if (g_mm_ready && g_mm_hud_on) {
+        if (g_mm_ready && g_mm_hud_on && settings_get()->minimap) {
             const unsigned char *u0h = g_units +
                 (size_t)g_hero[0].pool_idx * 0x1e0;
             minimap_draw_hud(vp, &g_mm, VIEW_W - 0x30, 3,
@@ -1964,7 +2136,7 @@ int main(int argc, char **argv)
         ClearBackground((Color){24, 24, 28, 255});
         DrawTexturePro(screen_tex,
                        (Rectangle){0, 0, VIEW_W, VIEW_H},
-                       (Rectangle){0, 0, WIN_W, WIN_H},
+                       (Rectangle){0, 0, GetScreenWidth(), GetScreenHeight()},
                        (Vector2){0, 0}, 0.0f, WHITE);
 
         /* FALLO #3: el texto del HUD (nombre + Lv de drawWarStat @0x5bfd4,
@@ -1988,26 +2160,26 @@ int main(int argc, char **argv)
                  "mapa 0  cam=(%d,%d)  fase boss=%d hp=%d/%d  pool: %d enemigos",
                  g_cam.draw_x, g_cam.draw_y, boss_phase_of(g_boss.hp, g_boss.hp_max),
                  g_boss.hp, g_boss.hp_max, (signed char)g_unit_counts[1]);
-        DrawText(hud, 8, WIN_H - 66, 18, (Color){255, 230, 120, 255});
-        DrawText(g_item_msg, 8, WIN_H - 44, 18, (Color){140, 220, 255, 255});
-        DrawText(g_combat_msg, 8, WIN_H - 44 + 22, 18, (Color){255, 160, 140, 255});
+        DrawText(hud, 8, GetScreenHeight() - 66, 18, (Color){255, 230, 120, 255});
+        DrawText(g_item_msg, 8, GetScreenHeight() - 44, 18, (Color){140, 220, 255, 255});
+        DrawText(g_combat_msg, 8, GetScreenHeight() - 44 + 22, 18, (Color){255, 160, 140, 255});
         DrawText(TextFormat("objdraw ops: %d  frame %d", g_obj_ops, frame_no),
                  8, 26, 15, (Color){170, 170, 170, 255});
-        DrawText("WASD mover | ESPACIO atacar | E dialogo | I items | R resetstat | Q boss | K muerte | H shake | M minimapa | F1 debug | ESC salir",
-                 8, WIN_H - 88, 15, (Color){170, 170, 170, 255});
+        DrawText("movimiento = teclas mapeadas | E dialogo | I items | R resetstat | Q boss | K muerte | H shake | M minimapa | F1 debug | ESC salir",
+                 8, GetScreenHeight() - 88, 15, (Color){170, 170, 170, 255});
         }
 
         if (g_dlg_open) {
-            DrawRectangle(8, WIN_H - 190, WIN_W - 16, 110, (Color){10, 10, 40, 220});
-            DrawRectangleLinesEx((Rectangle){8, WIN_H - 190, WIN_W - 16, 110}, 2,
+            DrawRectangle(8, GetScreenHeight() - 190, GetScreenWidth() - 16, 110, (Color){10, 10, 40, 220});
+            DrawRectangleLinesEx((Rectangle){8, GetScreenHeight() - 190, GetScreenWidth() - 16, 110}, 2,
                                  (Color){120, 160, 255, 255});
             if (g_dlg_entry < g_dialog->count) {
                 char sp[64];
                 snprintf(sp, sizeof sp, "escena 3, entrada %d/%d",
                          g_dlg_entry + 1, g_dialog->count);
-                DrawText(sp, 18, WIN_H - 184, 15, (Color){255, 200, 100, 255});
+                DrawText(sp, 18, GetScreenHeight() - 184, 15, (Color){255, 200, 100, 255});
                 for (int l = 0; l < g_dlg_lines; l++)
-                    DrawText(g_dlg_wrapped[l], 18, WIN_H - 160 + l * 22, 18, WHITE);
+                    DrawText(g_dlg_wrapped[l], 18, GetScreenHeight() - 160 + l * 22, 18, WHITE);
             }
         }
         EndDrawing();
@@ -2023,6 +2195,7 @@ int main(int argc, char **argv)
         if (g_hero[i].pd) paperdoll_free(g_hero[i].pd);
     hud_free();
     if (g_mm_ready) minimap_free(&g_mm);
+    settings_save();   /* saveOption: persistir al salir (tambien al back) */
     if (g_audio) audio_free(g_audio);
     for (int i = 0; i < 3; i++)
         if (sel_pd[i]) paperdoll_free(sel_pd[i]);

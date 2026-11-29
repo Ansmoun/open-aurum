@@ -49,4 +49,11 @@ void grp_fill_box(Canvas *vp, int x, int y, int w, int h, int align,
 /* GRP_DrawBox @0x79468: contorno 1px con el color actual; resetea alpha. */
 void grp_draw_box(Canvas *vp, int x, int y, int w, int h, int align);
 
+/* drawGameUIBaseWidthBox @0x71208 (caso 0xf de drawGameUIWidthBox @0x71964):
+ * caja ancha con skin base_0 (edge 0x1b, slice 0x20, tile 7, strip 0x3c,
+ * src (0,0), alpha 255). Funcion global del motor compartida por el menu
+ * principal y las opciones. */
+void grp_ui_width_box(Canvas *vp, const uint8_t *img, int iw, int ih,
+                      int x, int y, int w);
+
 #endif

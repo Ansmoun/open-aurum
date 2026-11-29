@@ -29,35 +29,9 @@ static int close_point_to_rect(int px, int py, int x, int y, int w, int h)
     return x <= px && px <= x + w && y <= py && py <= y + h;
 }
 
-/* drawGameUIBaseWidthBox @0x71208 con el struct del caso 0xf (drawGameUIWidthBox
- * @0x71964): alpha 255, edge 0x1b, slice h 0x20, tile 7, src (0,0) (p5[1]=0:
- * boton superior y0..31 de base_0; la franja inferior y32..55 tiene huecos
- * transparentes en x30/x49 que cruzan los tiles), strip
- * 0x3c, align tabla[0] @Ghidra 0x878f2 = -1 (sin ajuste). El struct del
- * original es el global 0x11c8b4; aqui es local (un solo caso). */
-static void ui_width_box(Canvas *vp, const uint8_t *img, int iw, int ih,
-                         int x, int y, int w)
-{
-    const int edge = 0x1b, slice_h = 0x20, tile = 7, srcx = 0, srcy = 0;
-    int n, i, rem;
-    grp_set_alpha(0xff);                                  /* puVar1[9] */
-    grp_draw_subimage(vp, img, iw, ih, x, y, edge, slice_h, srcx, srcy, 0);
-    grp_set_alpha(0xff);
-    grp_draw_subimage(vp, img, iw, ih, x + w - edge, y, edge, slice_h,
-                      srcx + 0x3c - edge, srcy, 0);
-    n = (w - edge * 2) / tile;
-    for (i = 0; i < n; i++) {
-        grp_set_alpha(0xff);
-        grp_draw_subimage(vp, img, iw, ih, x + edge + i * tile, y, tile,
-                          slice_h, srcx + edge, srcy, 0);
-    }
-    rem = (w - edge * 2) % tile;
-    for (i = 0; i < rem; i++) {
-        grp_set_alpha(0xff);
-        grp_draw_subimage(vp, img, iw, ih, x + edge + n * tile + i, y, 1,
-                          slice_h, srcx + edge, srcy, 0);
-    }
-}
+/* drawGameUIBaseWidthBox @0x71208: port compartido en grp.c (es una
+ * funcion global del motor; tambien la usa el menu de opciones). */
+#define ui_width_box grp_ui_width_box
 
 /* drawMainMenuBG @0x392b4 (exacto). */
 static void draw_main_menu_bg(Canvas *vp)

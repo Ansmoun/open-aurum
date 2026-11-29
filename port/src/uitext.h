@@ -12,6 +12,8 @@
 
 #include <stdint.h>
 
+#include "raster.h"
+
 #define UITEXT_MAX 24
 #define UITEXT_LEN 128
 
@@ -30,5 +32,10 @@ typedef struct {
 void uitext_clear(UiTextList *l);
 void uitext_push(UiTextList *l, const char *text, int x, int y, int align,
                  uint32_t color);
+
+/* Hook de verificacion headless (RAYAPP_TEXT_CANVAS=1 con --png): rasteriza
+ * la lista sobre el canvas CPU con fuente 5x7 propia. NO se usa en juego
+ * normal (alli el texto va a la capa de ventana, fe_draw_uitext). */
+void uitext_draw_canvas(UiTextList *l, Canvas *vp);
 
 #endif

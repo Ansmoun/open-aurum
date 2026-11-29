@@ -219,8 +219,11 @@ Ejecucion:
   - push a la rama `notify` = LOTE TERMINADO, el usuario debe revisar el
     avance (el daemon de su maquina pita 3 veces en 1.5s, beep3.wav).
 - Como mandar la senal (commit de senal SOLO en la rama notify, main
-  intacto; fast-forward, sin fuerza):
-      NEW=$(git commit-tree 'HEAD^{tree}' -p HEAD -m "SENAL: <resumen del lote>")
+  intacto; fast-forward, sin fuerza). IMPORTANTE: el padre debe ser la
+  cabeza REMOTA de notify (git fetch origin notify; usar FETCH_HEAD), NO
+  HEAD de main (si notify esta adelantada el push seria non-fast-forward):
+      git fetch origin notify
+      NEW=$(git commit-tree 'FETCH_HEAD^{tree}' -p FETCH_HEAD -m "SENAL: <resumen del lote>")
       git push origin $NEW:refs/heads/notify
   Verificar con `git ls-remote origin refs/heads/notify` que el hash cambio.
 - El daemon (`ia-read/notify/notify-daemon.sh`) hace polling de

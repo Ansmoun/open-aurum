@@ -54,7 +54,10 @@ Instalacion (~1 min, pip user, sin root):
   12482). Probados sin exito: clientes visionos/android/tv/web_embedded/
   mweb/web_safari/tv_simply, --impersonate chrome, descarga nativa y via
   ffmpeg. Sin cookies del usuario no hay via conocida. NO perder mas sesiones
-  reintentando esto.
+  reintentando esto. Rutas alternativas sin cookies TAMBIEN BLOQUEADAS
+  (probado 2025-11-29): Invidious (6 instancias sanas de api.invidious.io,
+  todas 403 a IP datacenter), Piped (3 APIs, 403/500), cobalt (api.cobalt.tools
+  400 exige clave; instancias comunitarias muertas/SSL).
 - **FUNCIONA — storyboards** (miniaturas del video completo, sin cookies):
       yt-dlp --no-playlist --js-runtimes node -f sb0 -o sb0.%(ext)s <URL>
   sb0 = 160x90 por tile (~1 tile / 2.2 s, video de 18 min = 5 hojas mhtml).
@@ -79,7 +82,13 @@ Instalacion (~1 min, pip user, sin root):
   Con eso hay referencia 1280x720+ de la intro REAL: retratos, nombres,
   transformacion, esqueletos. Coste para el usuario: 2 minutos.
 - **(B) Cookies de YouTube** del usuario (--cookies-from-browser) para
-  desbloquear la descarga de los videos de arriba.
+  desbloquear la descarga de los videos de arriba. (El usuario encontro
+  dificil/riesgosa la extraccion de cookies; usar solo si cambia de opinion.)
+- **(B2) Capturas de pantalla del movil del usuario** (bajo costo de subida:
+  10-30 PNG de ~100-500 KB en los momentos clave de la intro - dialogo con
+  retrato y nombre, transformacion de Marduk, esqueletos - pusheados a una
+  rama o subidos a cualquier hosting de imagenes; alternativa realista a
+  cookies cuando el ancho de banda es limitado).
 - **(C) Storyboards + thumbnails** (lo que funciona hoy; sin texto legible).
 - **(D) Assets del APK + asm** (siempre disponible; para geometria, sprites y
   formatos de retrato es suficiente — el video aporta la COMPOSICION).

@@ -1392,6 +1392,10 @@ int main(int argc, char **argv)
             SetConfigFlags(FLAG_VSYNC_HINT);
         InitWindow(VIEW_W * s0->win_scale, VIEW_H * s0->win_scale,
                    "AurumBladeEX - port minimo (raylib)");
+        /* ESC es CANCEL/back en los menus del original (optionDataKey
+         * @0x3d660 back = -0x10); el exit-key por defecto de raylib cerraria
+         * la ventana antes de que el port la vea. */
+        SetExitKey(KEY_NULL);
         if (s0->fullscreen)
             ToggleFullscreen();
         /* Tick = 20Hz: el onDrawFrame del GLSurfaceView (classes.dex, clase w)

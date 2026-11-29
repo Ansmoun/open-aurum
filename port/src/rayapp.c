@@ -1885,6 +1885,12 @@ int main(int argc, char **argv)
                        (Rectangle){0, 0, WIN_W, WIN_H},
                        (Vector2){0, 0}, 0.0f, WHITE);
 
+        /* FALLO #3: el texto del HUD (nombre + Lv de drawWarStat @0x5bfd4,
+         * placa de NPC, overlay M) vive en la UiTextList; rasterizarlo en la
+         * capa de ventana como en las pantallas de menu (sustitucion
+         * documentada de la fuente de sistema). */
+        fe_draw_uitext(&g_text);
+
         /* FALLO #2: el original no dibuja nada de esto (HUD real = drawWarStat
          * en canvas + UiTextList). Solo visible con F1 (debug). */
         if (debug) {

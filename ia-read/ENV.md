@@ -162,6 +162,7 @@ Ejecucion:
   ...")` y muere porque /usr/bin/xkbcomp no existe. El shim
   (`ia-read/src/xkbshim2.c`, LD_PRELOAD) reescribe la ruta a la copia local.
   Compilarlo: `cc -shared -fPIC -O2 -o /tmp/xkbshim2.so ia-read/src/xkbshim2.c -ldl`.
+- **Los `--shot` de ventana en el sandbox salen CON CANALES R/B INTERCAMBIADOS** (verificado 2025-11-29: barra HP 0xf32f06 capturada como (6,47,243); texto 0xb3b3c4 capturado como (196,179,179)). Es un ARTEFACTO DE CAPTURA de rlsw/TakeScreenshot, igual que el flip vertical: en la GPU real del usuario los colores son correctos. No "arreglar" el port; para medir colores: intercambiar R<->B del PNG antes de comparar.
 - **Los `--shot` de ventana en el sandbox salen VERTICALMENTE VOLTEADOS**
   (verificado con experimento aislado `t_rlsw`: patron G=fila se lee
   G=alto-fila). Causa: rlsw entrega el framebuffer con origen arriba-

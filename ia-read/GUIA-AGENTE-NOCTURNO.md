@@ -261,6 +261,9 @@ la base. Cada una esta en `docs/FALLOS.md` con detalles:
    real del usuario la imagen es correcta. NO "arregles" el port por esto.
    Para analizar un --shot: `im.transpose(Image.FLIP_TOP_BOTTOM)` con PIL.
    Para logica del canvas usa `--png` (sin flip, pero sin texto overlay).
+   ADEMAS (2025-11-29): el `--shot` sale con CANALES R/B INTERCAMBIADOS
+   (artefacto de captura rlsw; ver ENV.md seccion 7). Para comparar colores,
+   intercambia R<->B del PNG.
 4. **Para bugs de render:** dump del canvas en modo ventana (temporal, con
    getenv, BORRARLO antes del commit), o comparar `--png` vs `--shot`
    des-flipeado: si el canvas esta bien y el shot no, es presentacion; si
@@ -313,6 +316,12 @@ la base. Cada una esta en `docs/FALLOS.md` con detalles:
 - [Sesion actual] FIX 1 botones del menu: ui_width_box srcy 0x20->0 (caso 0xf,
   p5[1]=0); banda boton 0 60.5%->99.3% relleno; evidencia
   docs/evidencia/fix1_botones_title.png; FALLOS #9 RESUELTO.
+- [Sesion actual] FIX 3 (parte 1) texto HUD: fe_draw_uitext ahora tambien en la
+  rama APP_PLAYING (antes solo menu -> nombre/Lv invisibles jugando); texto
+  "Lv 1" + nombre verificados por pixel-diff (color 0x009cff capturado =
+  0xff9c00 con R/B de captura intercambiados); FALLOS #3 parcial.
+- [Sesion actual] NUEVO GOTCHA: --shot sale ademas con R/B intercambiados
+  (artefacto rlsw, documentado en ENV.md 7).
 - [Sesion actual] FIX 2 overlays inventados (rayapp.c): DrawFPS/LvHPMP/mapa
   cam/objdraw/item_msg/combat_msg/controles detras de F1 (debug); caja de
   dialogo de ventana CONSERVADA (sustitucion de fuente documentada);

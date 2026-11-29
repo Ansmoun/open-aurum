@@ -214,11 +214,11 @@ Ejecucion:
   - push a `main` = trabajo incremental normal (NO dispara beep).
   - push a la rama `notify` = LOTE TERMINADO, el usuario debe revisar el
     avance (el daemon de su maquina pita 3 veces en 1.5s, beep3.wav).
-- Como mandar la senal: `git push --force-with-lease origin notify`
-  (rama notify = puntero movil, se reescribe sobre el hash anterior; NO es
-  parte de main). Antes: `git branch -f notify HEAD` o
-  `git checkout -B notify && git checkout -` ... mas simple: crear commit
-  vacio directamente en la rama notify.
+- Como mandar la senal (commit de senal SOLO en la rama notify, main
+  intacto; fast-forward, sin fuerza):
+      NEW=$(git commit-tree 'HEAD^{tree}' -p HEAD -m "SENAL: <resumen del lote>")
+      git push origin $NEW:refs/heads/notify
+  Verificar con `git ls-remote origin refs/heads/notify` que el hash cambio.
 - El daemon (`ia-read/notify/notify-daemon.sh`) hace polling de
   `git ls-remote origin refs/heads/notify` cada 30s. Instalacion en Void:
   `ia-read/notify/README.md` (notify-start.sh + autostart de sesion o cron;

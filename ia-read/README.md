@@ -8,6 +8,7 @@ tiempo resolviendo de nuevo los problemas del entorno del sandbox.
 | Archivo | Que es |
 |---|---|
 | `CHECKLIST.md` | 5 comandos para dejar el entorno operativo (<2 min). EMPEZAR AQUI. |
+| `MAQUINA-ANSMOUN.md` | Rutas y comandos de la MAQUINA REAL del usuario (repo en `/home/ansmoun/proyectos/open-aurum`, raylib en `/home/ansmoun/Descargas/raylib`): pull + build + run. Ahi NO aplican los parches del sandbox. |
 | `ENV.md` | Todo lo que hay que saber: reglas del proyecto, limitaciones del sandbox, receta raylib 6+rlsw, build/ejecucion, metodo de verificacion, lecciones aprendidas. |
 | `setup_x11root.sh` | Reconstruye `/workspace/x11root` (stack X11/GL + Xvfb + gdb sin root, via apt download + dpkg -x). |
 | `setup_raylib6_rlsw.sh` | Clona raylib 6.2, aplica el parche y compila con backend RGFW + renderer software (rlsw). |

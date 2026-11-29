@@ -162,6 +162,16 @@ Ejecucion:
   ...")` y muere porque /usr/bin/xkbcomp no existe. El shim
   (`ia-read/src/xkbshim2.c`, LD_PRELOAD) reescribe la ruta a la copia local.
   Compilarlo: `cc -shared -fPIC -O2 -o /tmp/xkbshim2.so ia-read/src/xkbshim2.c -ldl`.
+- **Los `--shot` de ventana en el sandbox salen VERTICALMENTE VOLTEADOS**
+  (verificado con experimento aislado `t_rlsw`: patron G=fila se lee
+  G=alto-fila). Causa: rlsw entrega el framebuffer con origen arriba-
+  izquierda y raylib vuelve a hacer flip-Y del glReadPixels (correcto en
+  GPU real, doble flip con rlsw). Es un ARTEFACTO DEL SANDBOX: en la
+  maquina del usuario (GPU real) la imagen es correcta. No "arreglar" el
+  port por esto. Para analizar un --shot: `im.transpose(Image.FLIP_TOP_BOTTOM)`
+  con PIL antes de medir. El texto de la capa raylib (fe_draw_uitext) TAMBIEN
+  sale volteado dentro del shot. Para logica del canvas usar `--png` (sin
+  flip, sin texto).
 - `audio_init` devuelve NULL sin dispositivo de audio: NO es un fallo; el
   rayapp degrada a silencio. No "arreglar" eso.
 - El parseo de args del rayapp empieza en i=2 (argv[1] = assets_root).

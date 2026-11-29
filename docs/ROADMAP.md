@@ -52,15 +52,23 @@ usuario con raylib 6 + GPU no hacen falta. Enlace raylib-6/rgfw:
       Verificado: logo OddyArts, violencia (locale ko), carga (barra
       172->700 px, pasos 1-8, tip TIP_TEXT_0), titulo por fases, handover a
       menu; suite 21/21. Evidencia: `docs/evidencia/boot_*.png`.
-- [ ] **R1 — Menu principal 1:1** (consume FALLOS #9)
-      Fuente: `drawMainMenu @0x39338`, `mainMenuKey @0x3a324` (el logo
-      `drawGameTitle @0x3b8b0` ya esta portado en R0/boot.c).
-      Deliverable: logo real con su secuencia de entrada, las 4 cajas de
-      `drawGameUIWidthBox` (200px) con `KEY_STR_0..3` reales, posicion
-      original (ancla screenW-0xe2/screenH-0x5b; en 480x320 se adapta y se
-      documenta), boton cancel, SFX de navegacion reales.
-      Verificacion: captura `--shot --screen title` vs composicion calculada
-      desde el pdc; dorados verdes.
+- [x] **R1 — Menu principal 1:1** (consume FALLOS #9) — HECHA
+      Fuente: `drawMainMenuBG @0x392b4`, `drawMainMenu @0x39338`,
+      `mainMenuKey @0x3a324`, `mainMenuTouch @0x3a3d0`
+      (`port/src/mainmenu.c` + helpers GRP en `grp.c`, globals open_* en
+      `openimgs.c`).
+      Entregado: BG 1:1 (open_0/open_1 scale 3=1.3x), 4 cajas
+      `drawGameUIWidthBox` tipo 0xf (skin base_0, edge 0x1b/slice 0x20/tile 7),
+      texto KEY_STR_0..3 (NEW GAME/CONTINUE/SETTINGS/HELP) color 0xded7de,
+      navegacion de teclas y touch con SFX 0x1b, tabla de destinos
+      {8,9,10,11,12} @Ghidra 0x87788 leida del ELF, open_6 (Facebook),
+      ESC/back -> estado 6 (boot_reenter_title, re-anima el titulo).
+      Adaptaciones documentadas en mainmenu.c: cancel omitido (solo touch),
+      gotoFaceBook sin efecto, fuente de sistema -> raylib.
+      Verificacion: capturas --png/--shot con cajas+texto+open_6 correctos,
+      handover boot->menu OK, suite 21/21. Evidencia:
+      `docs/evidencia/menu_1to1*.png`.
+      Pendiente de esta rebana: destinos 9/10/11/12 sin port (fallo #11/R3).
 - [ ] **R2 — Seleccion de personaje 1:1** (consume FALLOS #10)
       Fuente: `drawSelectHero @0x50adc` + `selectHeroTouch @0x4a7b0`.
       Deliverable: layout exacto (cajas, dots, nombre CHAR_NAME, preview

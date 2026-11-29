@@ -58,6 +58,7 @@
 #include "uitext.h"
 #include "audio.h"
 #include "boot.h"
+#include "mainmenu.h"
 #include "gamedata.h"
 #include "tables.h"
 #include "atlas.h"
@@ -929,6 +930,7 @@ static const char *g_assets_root;
 #define APP_BOOT 3
 static int g_app_state = APP_BOOT;
 static Boot *g_boot;
+static MainMenu *g_menu;
 
 /* Mundo (instalado por world_setup una sola vez, tras la seleccion). */
 static GameMap *g_m;
@@ -1200,39 +1202,6 @@ static void fe_draw_box(Canvas *vp, int x, int y, int w, int h, uint32_t c)
     fe_fill_rect(vp, x + w - 1, y, 1, h, c, 255);
 }
 
-static void fe_blit(Canvas *vp, const uint8_t *img, int iw, int ih,
-                    int x, int y)
-{
-    if (!img)
-        return;
-    for (int j = 0; j < ih; j++)
-        for (int i = 0; i < iw; i++) {
-            int xx = x + i, yy = y + j;
-            if (xx < 0 || yy < 0 || xx >= vp->w || yy >= vp->h)
-                continue;
-            const uint8_t *s = img + ((size_t)j * iw + i) * 4;
-            if (s[3] == 0)
-                continue;
-            uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
-            p[0] = s[0]; p[1] = s[1]; p[2] = s[2]; p[3] = 0xff;
-        }
-}
-
-/* carga cacheada de un png de assets (logo de titulo, etc.). */
-static uint8_t *fe_img_open(const char *rel, int *w, int *h)
-{
-    static uint8_t *img;
-    static int iw, ih;
-    if (!img) {
-        char p[256];
-        snprintf(p, sizeof p, "%s/%s", g_assets_root, rel);
-        img = image_load_png(p, &iw, &ih);
-    }
-    *w = iw;
-    *h = ih;
-    return img;
-}
-
 /* Texto del UiTextList tras UpdateTexture: coords canvas x2 en la ventana
  * 960x640, igual que el dialogo. Fuente 12 px (bitmap del motor ~6 px/char). */
 static void fe_draw_uitext(const UiTextList *l)
@@ -1250,30 +1219,6 @@ static void fe_draw_uitext(const UiTextList *l)
     }
 }
 
-/* drawMainMenu @0x39338 adaptado a 480x320: logo open_0 centrado arriba y
- * 4 cajas de 200 px (KEY_STR_0..3 = NEW GAME/CONTINUE/SETTINGS/HELP). El
- * original ancla a screenW-0xe2 con screenH-0x5b; en el canvas de 480x320
- * el menu no cabe (y0+3*0x32 desborda): centrado documentado. */
-#define MENU_N 4
-static int menu_draw(Canvas *vp, int sel, UiTextList *text)
-{
-    fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x101018, 255);
-    int lw, lh;
-    uint8_t *logo = fe_img_open("img/open/open_0.png", &lw, &lh);
-    if (logo)
-        fe_blit(vp, logo, lw, lh, (vp->w - lw) / 2, 10);
-    int x = (vp->w - 200) / 2, y0 = 150;
-    for (int i = 0; i < MENU_N; i++) {
-        fe_draw_box(vp, x, y0 + i * 0x32, 200, 0x13, 0x71717f);
-        fe_fill_rect(vp, x + 1, y0 + i * 0x32 + 1, 198, 0x11, 0x25252f,
-                     (i == sel) ? 0xcc : 0x66);
-        const char *label = strtable_get(i);
-        if (label)
-            uitext_push(text, label, vp->w / 2, y0 + i * 0x32 + 4, 1,
-                        (i == sel) ? 0xd1b0ffu : 0xb3b3c4u);
-    }
-    return y0;
-}
 
 /* drawSelectHero @0x50adc adaptado: fondo oscuro, titulo CHARACTER
  * (KEY_STR_5), nombre CHAR_NAME[sel*6], preview del paperdoll y 3 puntos. */
@@ -1439,26 +1384,46 @@ int main(int argc, char **argv)
                     boot_confirm(g_boot);
                 boot_frame(g_boot, vp, &g_text);
                 if (boot_finished(g_boot)) {
-                    boot_free(g_boot);
-                    g_boot = NULL;
-                    g_app_state = APP_TITLE;   /* menu provisional (fallo #9) */
+                    /* el Boot persiste (como los globals del original): se
+                     * reusa en boot_reenter_title al volver atras. */
+                    g_app_state = APP_TITLE;   /* menu 1:1 (mainmenu.c) */
                 }
             } else if (g_app_state == APP_TITLE) {
-                menu_draw(vp, sel_hero, &g_text);
-                if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) {
-                    sel_hero = (sel_hero + 1) % MENU_N;
-                    audio_play_sfx(g_audio, 0x1b);
+                /* estado 7 de gameMenuStatus: drawMainMenuBG @0x392b4 +
+                 * drawMainMenu @0x39338 + mainMenuTouch/Key @0x3a3d0/0x3a324
+                 * (port 1:1 en mainmenu.c). */
+                int key = 0;
+                if (!g_menu)
+                    g_menu = mainmenu_init(g_assets_root);
+                mainmenu_paint(g_menu, vp, &g_text);
+                /* codigos de tecla del motor: -1 arriba, -2 abajo, -5
+                 * confirmar, -0x10 back (mainMenuKey @0x3a324). */
+                if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) key = -1;
+                if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) key = -2;
+                if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
+                    IsKeyPressed(KEY_SPACE)) key = -5;
+                if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE))
+                    key = -0x10;
+                if (key)
+                    mainmenu_key(g_menu, g_audio, key);
+                if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
+                    Vector2 mp = GetMousePosition();
+                    mainmenu_touch(g_menu, g_audio, (int)mp.x / 2,
+                                   (int)mp.y / 2);
                 }
-                if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) {
-                    sel_hero = (sel_hero + MENU_N - 1) % MENU_N;
-                    audio_play_sfx(g_audio, 0x1b);
-                }
-                if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
-                    audio_play_sfx(g_audio, 0x1c);
-                    /* mainMenuKey @0x3a324: NEW GAME (KEY_STR_0) ->
-                     * seleccion de heroe; el resto sin port todavia. */
-                    if (sel_hero == 0)
+                if (mainmenu_pending(g_menu)) {
+                    int dest = mainmenu_pending(g_menu);
+                    mainmenu_clear_pending(g_menu);
+                    if (dest == 6) {
+                        boot_reenter_title(g_boot);  /* re-anima el titulo */
+                        g_app_state = APP_BOOT;
+                    } else if (dest == 8) {
+                        /* NEW GAME: puente a la seleccion provisional hasta
+                         * portar drawNewGame @0x4af70 (R2, fallo #10). */
+                        sel_hero = 0;
                         g_app_state = APP_SELECT_HERO;
+                    }
+                    /* 9/10/11/12: sin port todavia (fallo #9/#11). */
                 }
             } else if (g_app_state == APP_SELECT_HERO) {
                 if (!sel_pd[sel_hero]) {

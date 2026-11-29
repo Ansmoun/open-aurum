@@ -46,4 +46,10 @@ void boot_confirm(Boot *b);
 /* setGameStatusGameMenu(7) ejecutado: handover al menu principal. */
 int boot_finished(const Boot *b);
 
+/* setGameStatusGameMenu(6) @0x39eac: volver al titulo desde el menu
+ * (mainMenuKey @0x3a324 con tecla back / mainMenuTouch zona cancel). El
+ * original resetea counter y relanza el BGM: la animacion del titulo se
+ * repite completa. El Boot se reusa (no boot_init: no re-corre logos). */
+void boot_reenter_title(Boot *b);
+
 #endif

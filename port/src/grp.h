@@ -1,0 +1,52 @@
+/* Helpers de render GRP/GL del motor — port de las funciones reales del
+ * binario (libGameNDKLIB.so). Compartidos por boot.c y mainmenu.c porque en
+ * el original son funciones globales del motor.
+ *
+ * Estado de render global (los resets por-llamada replican los del binario):
+ *   g_alpha  GL_SetAlpha @0x7cda0 (negativo->0, >=256->255)
+ *   g_color  GRP_SetColor @0x69228
+ *   g_scale  GRP_SetScale(n) @0x79240: factor = n*0.1 + 1.0 (DAT_00079268)
+ *
+ * Mezcla: out = src*A + dst*(1-A), A = alpha_imagen x g_alpha
+ * (glBlendFunc SRC_ALPHA/ONE_MINUS_SRC_ALPHA).
+ */
+#ifndef GRP_H
+#define GRP_H
+
+#include <stdint.h>
+
+#include "raster.h"
+
+void grp_set_alpha(int a);
+void grp_set_color(uint32_t c);
+void grp_set_scale(int n);
+
+/* GRP_SetAlign @0x7ccaa (param_1=x, param_2=y; w/h YA escalados). */
+void grp_set_align(int *x, int *y, int w, int h, int align);
+
+/* GL_DrawSubImageEX @0x7dd00: (x,y) dest, (w,h) dest SIN escalar, sub-rect
+ * (sx,sy) de img; aplica g_scale a w/h (trunc, __fixsfsi), luego align;
+ * muestreo con clamp de borde (GLES CLAMP_TO_EDGE para NPOT). Reset final
+ * de alpha=255 y scale=1.0 como el binario. */
+void grp_draw_subimage_ex(Canvas *vp, const uint8_t *img, int iw, int ih,
+                          int x, int y, int w, int h,
+                          int sx, int sy, int align);
+
+/* GRP_DrawImageEX @0x79736 -> GL_DrawImageEX @0x7de50: imagen completa. */
+void grp_draw_image_ex(Canvas *vp, const uint8_t *img, int iw, int ih,
+                       int x, int y, int align);
+
+/* GRP_DrawSubImage @0x79618 -> GL_DrawSubImage @0x7da80: SIN escala. */
+void grp_draw_subimage(Canvas *vp, const uint8_t *img, int iw, int ih,
+                       int x, int y, int w, int h, int sx, int sy,
+                       int align);
+
+/* GRP_FillBox @0x79370: mode 0 = rect completo; mode 1 = 3 rects (borde
+ * sup/inf inset 1px + centro completo). Resetea alpha. */
+void grp_fill_box(Canvas *vp, int x, int y, int w, int h, int align,
+                  int mode);
+
+/* GRP_DrawBox @0x79468: contorno 1px con el color actual; resetea alpha. */
+void grp_draw_box(Canvas *vp, int x, int y, int w, int h, int align);
+
+#endif

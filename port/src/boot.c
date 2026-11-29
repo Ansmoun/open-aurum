@@ -63,6 +63,8 @@
 
 #include "atlas.h"
 #include "audio.h"
+#include "grp.h"
+#include "openimgs.h"
 
 #define BOOT_SCREEN_W 480   /* screenW 0x1ec190 (canvas del port = virtual) */
 #define BOOT_SCREEN_H 320   /* screenH 0x1ec18c */
@@ -86,9 +88,6 @@ struct Boot {
     uint8_t *tmp_img;            /* 0x11c5cc (GOT 0x8965c) */
     int tmp_w, tmp_h;
 
-    uint8_t *open_imgs[7];       /* 0x11c798 (GOT 0x89664), loadOpenImgs */
-    int open_w[7], open_h[7];
-
     uint8_t *load_img;           /* base_24, elem 24 de 0x11c7b4 (GOT 0x892bc) */
     int load_w, load_h;
 
@@ -100,175 +99,6 @@ struct Boot {
     int confirm_at;              /* RAYAPP_BOOT_CONFIRM_AT (-1 = off) */
     int finished;
 };
-
-/* ---- estado de render global del motor (GL_Set*; lo resetea cada draw) --- */
-static int g_alpha = 255;        /* GL_SetAlpha @0x7cda0 */
-static uint32_t g_color;         /* GRP_SetColor @0x69228 */
-static float g_scale = 1.0f;     /* GL_SetScale @0x69240 */
-
-static void set_alpha(int a)     /* GL_SetAlpha @0x7cda0 */
-{
-    if (a < 0) a = 0;
-    if (a >= 256) a = 255;
-    g_alpha = a;
-}
-
-static void set_color(uint32_t c) { g_color = c; }
-
-/* GRP_SetScale(n) @0x79240: factor = n * 0.1 + 1.0 (DAT_00079268 = 0.1f). */
-static void set_scale(int n) { g_scale = n * 0.1f + 1.0f; }
-
-/* GRP_SetAlign @0x7ccaa (param_1=x, param_2=y; w/h YA escalados). */
-static void grp_set_align(int *x, int *y, int w, int h, int align)
-{
-    if (align - 1u >= 8)
-        return;
-    switch (align) {
-    case 1:
-        *x -= w >> 1;
-        return;
-    case 2:
-        *x -= w;
-        return;
-    case 4:
-    case 5:
-        *x -= w >> 1;
-        *y -= h >> 1;
-        return;
-    case 7:
-        *x -= w >> 1;
-        *y -= h >> 1;
-        return;
-    case 8:
-        *x -= w;
-        *y -= h >> 1;
-        return;
-    case 3:
-        *y -= h >> 1;
-        return;
-    }
-}
-
-/* Mezcla "over" del motor: out = src*A + dst*(1-A), A = alpha_imagen *
- * g_alpha (glBlendFunc SRC_ALPHA/ONE_MINUS_SRC_ALPHA con glColor4f alpha). */
-static void blit_one(Canvas *vp, const uint8_t *s, int xx, int yy)
-{
-    int a = (s[3] * g_alpha) / 255;
-    uint8_t *p;
-    if (a <= 0)
-        return;
-    if (xx < 0 || yy < 0 || xx >= vp->w || yy >= vp->h)
-        return;
-    p = vp->px + ((size_t)yy * vp->w + xx) * 4;
-    if (a >= 255) {
-        p[0] = s[0]; p[1] = s[1]; p[2] = s[2];
-    } else {
-        p[0] = (uint8_t)((s[0] * a + p[0] * (255 - a)) / 255);
-        p[1] = (uint8_t)((s[1] * a + p[1] * (255 - a)) / 255);
-        p[2] = (uint8_t)((s[2] * a + p[2] * (255 - a)) / 255);
-    }
-    p[3] = 0xff;
-}
-
-/* GL_DrawSubImageEX @0x7dd00: (x,y) dest, (w,h) dest SIN escalar, sub-rect
- * (sx,sy) de img; aplica g_scale a w/h (trunc, __fixsfsi), luego align;
- * flip sin uso en el boot (todas las llamadas pasan 0). */
-static void grp_draw_subimage_ex(Canvas *vp, const uint8_t *img, int iw, int ih,
-                                 int x, int y, int w, int h,
-                                 int sx, int sy, int align)
-{
-    int dw, dh, x0, y0, x1, y1, i, j;
-    if (!img || w <= 0 || h <= 0)
-        return;
-    dw = (int)(w * g_scale);
-    dh = (int)(h * g_scale);
-    grp_set_align(&x, &y, dw, dh, align);
-    x0 = x > 0 ? x : 0;
-    y0 = y > 0 ? y : 0;
-    x1 = x + dw < vp->w ? x + dw : vp->w;
-    y1 = y + dh < vp->h ? y + dh : vp->h;
-    for (j = y0; j < y1; j++) {
-        int v = sy + (j - y) * h / dh;
-        const uint8_t *row = img + ((size_t)v * iw) * 4;
-        for (i = x0; i < x1; i++) {
-            int u = sx + (i - x) * w / dw;
-            if (u < 0 || v < 0 || u >= iw || v >= ih)
-                continue;
-            blit_one(vp, row + (size_t)u * 4, i, j);
-        }
-    }
-    set_alpha(0xff);            /* GL_SetAlpha(0xff) al final @0x7dd00 */
-    g_scale = 1.0f;             /* GL_SetScale(0x3f800000) al final */
-}
-
-/* GRP_DrawImageEX @0x79736 -> GL_DrawImageEX @0x7de50: imagen completa. */
-static void grp_draw_image_ex(Canvas *vp, const uint8_t *img, int iw, int ih,
-                              int x, int y, int align)
-{
-    grp_draw_subimage_ex(vp, img, iw, ih, x, y, iw, ih, 0, 0, align);
-}
-
-/* GRP_DrawSubImage @0x79618 -> GL_DrawSubImage @0x7da80: SIN escala. */
-static void grp_draw_subimage(Canvas *vp, const uint8_t *img, int iw, int ih,
-                              int x, int y, int w, int h, int sx, int sy,
-                              int align)
-{
-    float keep = g_scale;
-    g_scale = 1.0f;
-    grp_draw_subimage_ex(vp, img, iw, ih, x, y, w, h, sx, sy, align);
-    g_scale = keep;   /* GL_DrawSubImage solo resetea alpha (ya hecho arriba) */
-}
-
-static void fill_rect_alpha(Canvas *vp, int x, int y, int w, int h)
-{
-    int i, j;
-    if (w <= 0 || h <= 0)
-        return;
-    for (j = 0; j < h; j++)
-        for (i = 0; i < w; i++) {
-            int xx = x + i, yy = y + j;
-            int a = g_alpha;
-            uint8_t *p;
-            if (xx < 0 || yy < 0 || xx >= vp->w || yy >= vp->h)
-                continue;
-            p = vp->px + ((size_t)yy * vp->w + xx) * 4;
-            p[0] = (uint8_t)(((g_color >> 16) & 0xff) * a / 255 +
-                             p[0] * (255 - a) / 255);
-            p[1] = (uint8_t)(((g_color >> 8) & 0xff) * a / 255 +
-                             p[1] * (255 - a) / 255);
-            p[2] = (uint8_t)((g_color & 0xff) * a / 255 +
-                             p[2] * (255 - a) / 255);
-            p[3] = 0xff;
-        }
-}
-
-/* GRP_FillBox @0x79370: mode 0 = GL_FillRect completo; mode 1 = FUN_00078f9e
- * (3 rects: borde sup/inf inset 1px + centro completo). Resetea alpha. */
-static void grp_fill_box(Canvas *vp, int x, int y, int w, int h, int align,
-                         int mode)
-{
-    grp_set_align(&x, &y, w, h, align);
-    if (mode == 1) {
-        fill_rect_alpha(vp, x + 1, y, w - 2, 1);
-        fill_rect_alpha(vp, x, y + 1, w, h - 2);
-        fill_rect_alpha(vp, x + 1, y + h - 1, w - 2, 1);
-    } else {
-        fill_rect_alpha(vp, x, y, w, h);
-    }
-    set_alpha(0xff);   /* GRP_SetAlpha(0xff) al final @0x79370 */
-}
-
-/* GRP_DrawBox @0x79468: contorno 1px con el color actual (case 1 del
- * jumptable); resetea alpha al final. */
-static void grp_draw_box(Canvas *vp, int x, int y, int w, int h, int align)
-{
-    grp_set_align(&x, &y, w, h, align);
-    fill_rect_alpha(vp, x, y, w, 1);
-    fill_rect_alpha(vp, x, y + h - 1, w, 1);
-    fill_rect_alpha(vp, x, y, 1, h);
-    fill_rect_alpha(vp, x + w - 1, y, 1, h);
-    set_alpha(0xff);
-}
 
 /* ---- carga de imagenes (createImage @0x60662 guarda el puntero) --------- */
 
@@ -288,20 +118,6 @@ static void boot_free_tmp(Boot *b)
     free(b->tmp_img);
     b->tmp_img = NULL;
     b->tmp_w = b->tmp_h = 0;
-}
-
-/* loadOpenImgs @0x70354: "res/img/open/open_%d.png" para i 0..6 (solo si el
- * slot esta vacio, como el sprintf+createImage original). */
-static void load_open_imgs(Boot *b)
-{
-    int i;
-    for (i = 0; i < 7; i++) {
-        char p[512];
-        if (b->open_imgs[i])
-            continue;
-        snprintf(p, sizeof p, "%s/img/open/open_%d.png", b->root, i);
-        b->open_imgs[i] = image_load_png(p, &b->open_w[i], &b->open_h[i]);
-    }
 }
 
 /* ---- logica del boot ---------------------------------------------------- */
@@ -381,9 +197,9 @@ static int handle_logo(Boot *b, unsigned hold_ms)
 /* drawViolence @0x3a7f0 (estado 1; solo locale ko — inalcanzable en es). */
 static void draw_violence(Boot *b, Canvas *vp)
 {
-    set_color(0xffffff);   /* pool @ELF 0x2a850 = 0xffffff */
+    grp_set_color(0xffffff);   /* pool @ELF 0x2a850 = 0xffffff */
     grp_fill_box(vp, 0, 0, BOOT_SCREEN_W, BOOT_SCREEN_H, 0, 0);
-    set_alpha(b->logo_alpha);
+    grp_set_alpha(b->logo_alpha);
     grp_draw_image_ex(vp, b->tmp_img, b->tmp_w, b->tmp_h,
                       BOOT_XC, BOOT_YC - 0x14, 4);
     if (handle_logo(b, 0xbb8))              /* pool @ELF 0x2a870 = 3000 ms */
@@ -393,9 +209,9 @@ static void draw_violence(Boot *b, Canvas *vp)
 /* drawOddyArtsLogo @0x38e3c (estado 4). */
 static void draw_oddy_arts_logo(Boot *b, Canvas *vp)
 {
-    set_color(0xffffff);   /* pool @ELF 0x28ec0 = 0xffffff */
+    grp_set_color(0xffffff);   /* pool @ELF 0x28ec0 = 0xffffff */
     grp_fill_box(vp, 0, 0, BOOT_SCREEN_W, BOOT_SCREEN_H, 0, 0);
-    set_alpha(b->logo_alpha);
+    grp_set_alpha(b->logo_alpha);
     /* GRP_DrawSubImage(x, y, w-1, h-1, logo2, 0, 0, 4, 0) — sin escala */
     grp_draw_subimage(vp, b->tmp_img, b->tmp_w, b->tmp_h,
                       BOOT_XC, BOOT_YC, b->tmp_w - 1, b->tmp_h - 1, 0, 0, 4);
@@ -423,7 +239,7 @@ static void update_load(Boot *b)
     if (b->load_type == 0 && p >= 1 && p <= 8) {
         switch (p) {
         case 6:
-            load_open_imgs(b);       /* loadOpenImgs @0x70354 */
+            openimgs_load(b->root);  /* loadOpenImgs @0x70354 (globals 0x11c798) */
             break;
         case 8:                      /* @ELF 0x22c5c */
             set_game_status_game_menu(b, 6);
@@ -444,16 +260,16 @@ static void update_load(Boot *b)
 static void draw_load_status(Boot *b, Canvas *vp, UiTextList *text)
 {
     int fill_w;
-    set_color(0);
+    grp_set_color(0);
     grp_fill_box(vp, 0, 0, BOOT_SCREEN_W, BOOT_SCREEN_H, 0, 0);
-    set_scale(10);   /* factor 2.0 */
+    grp_set_scale(10);   /* factor 2.0 */
     /* DrawImageEX(base_24, -0x3c, screenH-0x3c, 3): engranaje grande abajo-
      * izquierda, medio fuera de pantalla (geometria original). */
     grp_draw_image_ex(vp, b->load_img, b->load_w, b->load_h,
                       -0x3c, BOOT_SCREEN_H - 0x3c, 3);
-    set_color(0x413a2f);   /* pool @ELF 0x22b00 */
+    grp_set_color(0x413a2f);   /* pool @ELF 0x22b00 */
     grp_draw_box(vp, BOOT_XC - 0x60, BOOT_SCREEN_H - 0x18, 0xb4, 8, 0);
-    set_color(0xcf680d);   /* pool @ELF 0x22b04 */
+    grp_set_color(0xcf680d);   /* pool @ELF 0x22b04 */
     fill_w = (int)((signed char)b->paso) * 0xb0 / (int)((signed char)b->total);
     grp_fill_box(vp, BOOT_XC - 0x5e, BOOT_SCREEN_H - 0x16, fill_w, 4, 0, 1);
     /* SetFontType(3) + drawSimpleText(strtable[0x1066e8] = "TIP_TEXT_0" (el
@@ -471,19 +287,22 @@ static void draw_game_title(Boot *b, Canvas *vp, UiTextList *text)
     int sw = BOOT_SCREEN_W, sh = BOOT_SCREEN_H;
     int xc = BOOT_XC, yc = BOOT_YC;
     int frame = b->counter;
-    const uint8_t *o0 = b->open_imgs[0], *o1 = b->open_imgs[1];
-    const uint8_t *o2 = b->open_imgs[2], *o4 = b->open_imgs[4];
-    const uint8_t *o5 = b->open_imgs[5];
+    int w0, h0, w1, h1, w2, h2, w4, h4, w5, h5;
+    const uint8_t *o0 = openimgs_get(0, &w0, &h0);
+    const uint8_t *o1 = openimgs_get(1, &w1, &h1);
+    const uint8_t *o2 = openimgs_get(2, &w2, &h2);
+    const uint8_t *o4 = openimgs_get(4, &w4, &h4);
+    const uint8_t *o5 = openimgs_get(5, &w5, &h5);
 
-    set_color(0);
+    grp_set_color(0);
     grp_fill_box(vp, 0, 0, sw, sh, 0, 0);
 
     if (frame < 0x14) {
         /* fundido de negro: alpha = 255 - frame*20 */
-        set_scale(3);
-        grp_draw_image_ex(vp, o0, b->open_w[0], b->open_h[0], xc, yc, 4);
-        set_color(0);
-        set_alpha(0xff - frame * 0x14);
+        grp_set_scale(3);
+        grp_draw_image_ex(vp, o0, w0, h0, xc, yc, 4);
+        grp_set_color(0);
+        grp_set_alpha(0xff - frame * 0x14);
         grp_fill_box(vp, 0, 0, sw, sh, 0, 0);
         /* vestigio del original: logoAlpha decae 15/frame (clamp 0) */
         if (b->logo_alpha > 0xf)
@@ -493,84 +312,84 @@ static void draw_game_title(Boot *b, Canvas *vp, UiTextList *text)
     } else if (frame < 0x1c) {
         if (frame - 0x18 < 2) {
             /* pulsillo de entrada del logo: scale 3 (frame 0x18), 2 (0x19) */
-            set_scale(0x1b - frame);
-            grp_draw_image_ex(vp, o0, b->open_w[0], b->open_h[0],
+            grp_set_scale(0x1b - frame);
+            grp_draw_image_ex(vp, o0, w0, h0,
                               xc - 4, yc - 4, 4);
         } else {
-            set_scale(3);
-            grp_draw_image_ex(vp, o0, b->open_w[0], b->open_h[0], xc, yc, 4);
+            grp_set_scale(3);
+            grp_draw_image_ex(vp, o0, w0, h0, xc, yc, 4);
         }
         if (frame > 0x18) {
-            set_scale(3);
-            grp_draw_image_ex(vp, o1, b->open_w[1], b->open_h[1],
+            grp_set_scale(3);
+            grp_draw_image_ex(vp, o1, w1, h1,
                               xc + 0x31, yc - 2, 4);
             /* GRP_SetScaleType(scaleType==0): no-op (documentado) */
             return;
         }
         /* emblema gigante encogiendo: alpha 1000-frame*40, scale 150-frame*5 */
-        set_alpha(1000 - frame * 0x28);
-        set_scale(150 - frame * 5);
-        grp_draw_image_ex(vp, o1, b->open_w[1], b->open_h[1],
+        grp_set_alpha(1000 - frame * 0x28);
+        grp_set_scale(150 - frame * 5);
+        grp_draw_image_ex(vp, o1, w1, h1,
                           xc + 0x31, yc - 2, 4);
     } else if (frame <= 0x22) {
-        set_scale(3);
-        grp_draw_image_ex(vp, o0, b->open_w[0], b->open_h[0], xc, yc, 4);
-        set_scale(3);
-        grp_draw_image_ex(vp, o1, b->open_w[1], b->open_h[1],
+        grp_set_scale(3);
+        grp_draw_image_ex(vp, o0, w0, h0, xc, yc, 4);
+        grp_set_scale(3);
+        grp_draw_image_ex(vp, o1, w1, h1,
                           xc + 0x31, yc - 2, 4);
     } else if (frame <= 0x2c) {
-        set_scale(3);
-        grp_draw_image_ex(vp, o0, b->open_w[0], b->open_h[0], xc, yc, 4);
-        set_scale(3);
-        grp_draw_image_ex(vp, o1, b->open_w[1], b->open_h[1],
+        grp_set_scale(3);
+        grp_draw_image_ex(vp, o0, w0, h0, xc, yc, 4);
+        grp_set_scale(3);
+        grp_draw_image_ex(vp, o1, w1, h1,
                           xc + 0x31, yc - 2, 4);
         /* banner (open_2) fade-in: alpha = frame*20 - 661 (DAT_00039278) */
-        set_alpha(frame * 0x14 - 661);
+        grp_set_alpha(frame * 0x14 - 661);
         if (sw > 299) {   /* DAT_0003927c = 0x12b */
-            set_scale(3);
-            grp_draw_image_ex(vp, o2, b->open_w[2], b->open_h[2],
+            grp_set_scale(3);
+            grp_draw_image_ex(vp, o2, w2, h2,
                               xc, yc + 5, 1);
         } else {
-            set_scale(3);
-            grp_draw_subimage_ex(vp, o2, b->open_w[2], b->open_h[2],
+            grp_set_scale(3);
+            grp_draw_subimage_ex(vp, o2, w2, h2,
                                  xc, yc + 5, 0x98, 0x28, 0, 0, 1);
-            set_alpha(frame * 0x14 - 661);
-            set_scale(3);
-            grp_draw_subimage_ex(vp, o2, b->open_w[2], b->open_h[2],
+            grp_set_alpha(frame * 0x14 - 661);
+            grp_set_scale(3);
+            grp_draw_subimage_ex(vp, o2, w2, h2,
                                  xc, yc + 5, 0x82, 0x28, 0xa3, 0, 1);
         }
         if (frame == 0x2c)
             b->proc_t0 = b->now_ms;   /* setProcessTime() @0x2c */
     } else {
-        set_scale(3);
-        grp_draw_image_ex(vp, o0, b->open_w[0], b->open_h[0], xc, yc, 4);
-        set_scale(3);
-        grp_draw_image_ex(vp, o1, b->open_w[1], b->open_h[1],
+        grp_set_scale(3);
+        grp_draw_image_ex(vp, o0, w0, h0, xc, yc, 4);
+        grp_set_scale(3);
+        grp_draw_image_ex(vp, o1, w1, h1,
                           xc + 0x31, yc - 2, 4);
         if (sw > 299) {
-            set_scale(3);
-            grp_draw_image_ex(vp, o2, b->open_w[2], b->open_h[2],
+            grp_set_scale(3);
+            grp_draw_image_ex(vp, o2, w2, h2,
                               xc, yc + 5, 1);
         } else {
-            set_scale(3);
-            grp_draw_subimage_ex(vp, o2, b->open_w[2], b->open_h[2],
+            grp_set_scale(3);
+            grp_draw_subimage_ex(vp, o2, w2, h2,
                                  xc, yc + 5, 0x98, 0x28, 0, 0, 1);
-            set_scale(3);
-            grp_draw_subimage_ex(vp, o2, b->open_w[2], b->open_h[2],
+            grp_set_scale(3);
+            grp_draw_subimage_ex(vp, o2, w2, h2,
                                  xc, yc + 5, 0x82, 0x28, 0xa3, 0, 1);
         }
         /* strcpy(buf, version) + GL_DrawString(buf, 5, 5, 0) color 0x8a8fb4
          * (pool @ELF 0x29288); version = versionName del APK (documentado). */
         uitext_push(text, "1.0.2", 5, 5, 0, 0x8a8fb4);
-        set_scale(3);
-        grp_draw_image_ex(vp, o5, b->open_w[5], b->open_h[5],
+        grp_set_scale(3);
+        grp_draw_image_ex(vp, o5, w5, h5,
                           xc, sh - 0x14, 4);
         /* prompt parpadeante: paint_counter % 10 <= 7 */
         if (b->paint_counter % 10 <= 7) {
             /* isThisTouchPhone()==1 en Android: camino touch (src (0,0),
              * 0x9d x 0xc de open_4, align 1) — documentado. */
-            set_scale(3);
-            grp_draw_subimage_ex(vp, o4, b->open_w[4], b->open_h[4],
+            grp_set_scale(3);
+            grp_draw_subimage_ex(vp, o4, w4, h4,
                                  xc, sh - 0x34, 0x9d, 0xc, 0, 0, 1);
         }
     }
@@ -640,12 +459,9 @@ Boot *boot_init(const char *assets_root, Audio *audio)
 
 void boot_free(Boot *b)
 {
-    int i;
     if (!b)
         return;
     boot_free_tmp(b);
-    for (i = 0; i < 7; i++)
-        free(b->open_imgs[i]);
     free(b->load_img);
     free(b);
 }
@@ -677,6 +493,14 @@ void boot_confirm(Boot *b)
         audio_play_sfx(b->audio, 0x1c);   /* play(0x1c) @0x3a4d0 */
         set_game_status_game_menu(b, 7);  /* setGameStatusGameMenu(7) */
     }
+}
+
+void boot_reenter_title(Boot *b)
+{
+    b->game_play_status = 1;
+    set_game_status_game_menu(b, 6);
+    b->finished = 0;
+    /* paint_counter NO se resetea (global 0x1ea100 persiste en el original). */
 }
 
 int boot_finished(const Boot *b) { return b->finished; }

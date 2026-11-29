@@ -316,12 +316,22 @@ Ejecucion:
   (lang ES, ENTER confirma, ESC atras). build.sh le muestra probe de
   conexion + ticker; si github no responde, compila y corre con lo local.
 - PENDIENTE SIGUIENTE LOTE (en orden):
-  a. runCutScene (interprete de steps) — NO porteado; Ghidra da veneer
-     mangleado, desensamblar con /tmp/armdis.py desde ELF ~0x252e4+.
-     Semantica observada: op 1 = dialogo escena D; tripletas (0,13,32) =
-     movimientos de unidad; (0,0,1)/(0,0,4)/(0,0,5) = camara/modos.
-  b. Id de la cutscene inicial: byte leido en fcn.000267b4
-     (ELF 0x26a8c, ldrb r0,[r6]) — trazar origen de [r6].
+  a. runCutScene (interprete de steps) — EN CURSO: dispatcher RE-echado
+     (runCutScene @0x352c8 = switch por step sobre step[1] (op 0..0xb,
+     tabla @0x352ec); caller unico 0x65dce por frame; checkRunCutScene
+     real @0x35274 = putEvent(2,7,0x13,id) cuando count>=total; los steps
+     vivos en cutSceneData[i] se liberan con free al terminar, 0x7bfc4).
+     Falta: portar los handlers (ops 0,1,6,8,11 para la apertura) y el
+     walk-loop del tail.
+  b. Id de la cutscene inicial: RESUELTO = 3. setCutScene tiene UN solo
+     caller: runResult @0x362ec, caso instr B==10, sub-caso C==11
+     (jumptable interna @0x36650 entrada 11 -> 0x36a80): setCutScene(F&0xff)
+     de la instruccion de evento. Disparo: mapa 1 (NO el 0), rec 0,
+     trig [2,4,0,0,0,0] + cond globals[0]==13, instr B=10 C=11 A=0x13 F=3.
+     Cadena en mapa 1: 3 ->(rec 4) 4 ->(rec 1) ... ->(rec 2) 5 ->(rec 3).
+     Cross-check: dialogos 0,1 (tortura) / 3,4,5 (batalla) / 6,7,8,9
+     (resurreccion, «Hoya») siguen el orden del corpus ES. Detalle
+     completo en docs/contract_events.md §9.
   c. Cablear flujo real de nuevo juego en rayapp.c (~linea 1241,
      world_setup): reemplazar dialogo demo (escena 3) por
      setCutScene -> runCutScene -> putEvent(2,7,0x13,id) -> records mapa.

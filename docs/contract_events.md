@@ -223,3 +223,65 @@ Devuelve 1 para "ocupado/sólido/fuera de mapa", 0 para celda vacía, y
 - `eventsim` ejercita: parseo, putEvent (reconstrucción del slot de 6 shorts
   desde 4 args), matching de trigger, checkEvent (estado a cero), dispatcher
   runResult con hooks de log y eventGateCheck sobre un struct crudo sintético.
+
+## 9. Apertura de la historia: cadena de cutscenes del mapa 1 (RE 2025, sesion cutscene-run)
+
+`setCutScene @0x3516c` tiene UN solo caller en .text: `runResult @0x362ec`,
+caso instr `B==10` (id 7), sub-caso `C==11` (jumptable interna u16 inline
+@0x36650, 33 entradas; la entrada 11 apunta a 0x36a80). Semantica del
+sub-caso (0x36a6a..0x36a94):
+
+```
+ldrsh r0,[r6]          ; F (s16) de la instruccion actual
+bl 0x7baf4             ; guarda F en global+0x11e ([r5-0xa1c]+0xfe+0x20)
+bl 0x37582             ; avanza a la siguiente instruccion (r6 += 0x14)
+setUnitStatus(leader,0)  ; 0x68df0 con [r5-0xb9c]
+ldrb r0,[r6]           ; F & 0xff
+bl 0x3516c             ; setCutScene(F)
+```
+
+R6 = &F de la instruccion en curso: runResult @0x362ec deriva
+`r6 = tabla + (idx*0x80 + ncond*10 + 0x10)*2` (0x3631e..0x3633a), es decir
+&instr[0].F (la tabla de records del mapa, 256 B/record, ncond en +0xc);
+`r6-0xe` = &instr[0].B y el switch externo es `(B - 3)` sobre la tabla
+@0x3635c. En la instruccion B==10/C==11, `F & 0xff` = **id de cutscene**.
+
+Cadena real de la apertura (mapData_1, 6 records; verificacion con
+`paperdoll <root> events 1`):
+
+| rec | trigger | cond | instrucciones | efecto |
+|---|---|---|---|---|
+| 0 | [2,4,0,0,0,0] | tipo 3: globals[0]==13 | B=10 C=11 A=0x13 F=3 | **setCutScene(3)** (inicio de partida) |
+| 4 | [2,7,0,19,3,0] (fin cutscene 3) | - | B=11 C=212 (x3, grupos 212 entradas 0/1/2) + B=10 C=11 F=4 | addNewUnit x3 + **setCutScene(4)** |
+| 1 | [2,7,0,19,4,0] (fin cutscene 4) | - | B=3 (quest C=0 F=2) + B=28 | quest + no-op |
+| 2 | [2,15,0,3,0,0] (drawWarStat) | - | B=3 (quest C=0 F=3) + B=10 C=11 F=5 | quest[0]=3 + **setCutScene(5)** |
+| 3 | [2,7,0,19,5,0] (fin cutscene 5) | - | B=14 | no-op/portal |
+| 5 | [2,4,0,0,0,0] | sin cond | B=10 C=10 A=12 F=4 | sub-caso C=10 (0x3670c) |
+
+Cutscene **3 = la inicial de partida nueva** (disparo: trigger B=4 +
+globals[0]==13). Cross-check narrativo: cutsceneData_3 encadena los
+dialogos 0 y 1 (los dos primeros del corpus ES: la tortura de Marduk
+"¿Dónde está la chica?" / "¡Duque Marduk!"), la 4 los 3,4,5 (batalla del
+pueblo, "¡¡Celty!!", "Hoy es el fin, duque Marduk") y la 5 los 6,7,8,9
+(resurreccion en el circulo magico, "Conviértete en mi «Hoya»"). El orden
+de dialogos del corpus sigue exactamente la cadena 3 → 4 → 5.
+
+Mecanismo por frame (caller unico de runCutScene: 0x65dce, dentro del
+update de gameplay @0x65xxx):
+
+```
+bl 0x34098              ; gate: ¿cutscene activa? (r0 != 0 -> si)
+bl 0x35274              ; checkRunCutScene: count >= total ->
+                        ;   putEvent(2,7,0x13,id) + setGameStatusGamePlaying(...)
+subs r4, r0, #0
+beq -> liberar los 12 steps (free(cutSceneData[i]), 0x7bfc4 = free) y fin
+runCutScene(cutSceneDataCount)   ; ldrsb [global 0xfffff62c]
+bl 0x77060              ; update por frame comun
+```
+
+`runCutScene @0x352c8` = dispatcher por-step: `step = cutSceneData[count]`
+(array de punteros instalado por setCutScene, malloc(0xc)/step) y switch
+sobre `step[1]` (op, 0..0xb, case_uhi con tabla @0x352ec): handlers
+op0=0x53344, op1=0x543b8, op2=0x38b4e, op3=0x3990a, op4=0x4232c,
+op5=0x3b582, op6=0x398cc, op7=0x478ec, op8=0x398ee, op9=0x5332e,
+op10=0x548f6, op11=0x3e306 (fuera del cuerpo, regresan por cola comun).

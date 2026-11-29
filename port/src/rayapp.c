@@ -1699,6 +1699,10 @@ int main(int argc, char **argv)
                 if (IsKeyPressed(KEY_ESCAPE))
                     g_app_state = APP_TITLE;
             }
+            /* El BGM de los menus (boot case 6: audio_play_bgm(b->audio, 0)
+             * @0x3a1ec) necesita UpdateMusicStream cada frame; sin esto el
+             * stream no avanza y BGM 0 calla en los menus. */
+            audio_update(g_audio);
             if (!headless) {
                 if (getenv("RAYAPP_DUMP_CANVAS"))
                     stbi_write_png("/tmp/canvas_win.png", vp->w, vp->h, 4,

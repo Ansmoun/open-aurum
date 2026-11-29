@@ -388,6 +388,21 @@ Ejecucion:
      0x63d2). Evidencia: docs/evidencia/intro_dialogo_retrato.png.
      Suite 24/24. Cola restante de REFERENCIA-VISUAL 2: b (animacion NPC),
      c (cs5/productor), d (esqueletos/transformacion).
+  c3. Animacion idle de NPCs (regla 2b de REFERENCIA-VISUAL): RESUELTO.
+     updateUnitActionCount @0x68ecc corre en el original por TODA unidad
+     viva cada frame (updateOurUnit/updateEnemyUnitCommon); el port solo
+     lo ticleaba para los 3 heroes, y drawUnit de no-heroes usaba SIEMPRE
+     el frame 0 (paperdoll_draw_frame(...,0,...)). Ahora: tick universal
+     (u[0xd8] && status!=4) + frame = frame_ac % bloque idle (mismo
+     patron que los heroes). Efecto colateral corregido: el pass de SFX
+     de ataque enemigo (0x19/0x1a) ahora filtra status==2 (solo dispara
+     al INICIO del ataque; antes frame_ac congelado lo tenia latente y el
+     tick universal lo habria disparado en idle). Verificado headless:
+     2781 px cambian entre frames 2000/2003 post-intro (sprites NPC del
+     mapa 1; a frame 1400, en transicion, diff=0). Evidencia:
+     docs/evidencia/intro_npc_anim_f2000.png / f2003.png. Suite 24/24.
+     Pendiente de la regla 2: gestos/emoticons (checkDialogHeadAndEmoticon
+     rama 2, emot/ del APK), cs5 (productor), esqueletos/transformacion.
   d. Fallo #10 (FALLOS.md): drawNewGame @0x4af70 (seleccion de slot) sin
      portear; cancelar en seleccion va al menu en vez de slots.
   e. Render JP/KO: fuente sin glifos CJK (mostrara '?'); decision pendiente.

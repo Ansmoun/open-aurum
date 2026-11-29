@@ -2242,11 +2242,15 @@ int main(int argc, char **argv)
         }
 
         /* ---------- simulacion ---------- */
-        unit_update_action_count((UnitStat *)u0, g_pause_byte);
-        for (int i = 1; i < N_HEROES; i++)
-            unit_update_action_count(
-                (UnitStat *)(g_units + (size_t)g_hero[i].pool_idx * 0x1e0),
-                g_pause_byte);
+        /* updateUnitActionCount @0x68ecc corre por TODA unidad viva cada
+         * frame (updateOurUnit/updateEnemyUnitCommon); los no-heroes
+         * avanzan asi su animacion idle (drawUnit: frame = ac % bloque). */
+        for (int i = 0; i < MAX_UNITS; i++) {
+            unsigned char *uu = g_units + (size_t)i * 0x1e0;
+            if (!uu[0xd8] || ((UnitStat *)uu)->status_96 == 4)
+                continue;
+            unit_update_action_count((UnitStat *)uu, g_pause_byte);
+        }
 
         /* drawUnitEffect @0x6b464 (rama SFX con param_4 == 0xffffffff y
          * unidad viva u[0x96] != 4): SFX de INICIO de ataque enemigo con
@@ -2263,8 +2267,9 @@ int main(int argc, char **argv)
             static int sfx_boss_latch, sfx_enemy_latch;
             for (int i = 0; i < MAX_UNITS; i++) {
                 UnitStat *su = (UnitStat *)(g_units + (size_t)i * 0x1e0);
-                if (su->s16_a6 != 1 || su->status_96 == 4)
-                    continue;
+                if (su->s16_a6 != 1 || su->status_96 != 2)
+                    continue;   /* SFX solo al INICIO del ataque (status 2);
+                                 * el frame_ac ahora avanza en idle tambien */
                 if (su->flag_12 == 0xa && su->field_14 < 1) {
                     if (sfx_boss_latch == 0 && su->frame_ac == 2) {
                         sfx_boss_latch = 1;
@@ -2436,7 +2441,8 @@ int main(int argc, char **argv)
                         int mini = paperdoll_mini_dir(u[0x97]);
                         int nf = paperdoll_block_frames(pd, STATE_IDLE, mini);
                         if (nf > 0)
-                            paperdoll_draw_frame(pd, STATE_IDLE, mini, 0,
+                            paperdoll_draw_frame(pd, STATE_IDLE, mini,
+                                                 ((UnitStat *)u)->frame_ac % nf,
                                                  vp, spx, spy);
                     } else if (*(const short *)(u + 4) >= 0) {
                         for (int r = -4; r <= 4; r++) {

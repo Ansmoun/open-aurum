@@ -384,4 +384,12 @@ la base. Cada una esta en `docs/FALLOS.md` con detalles:
   game over). FIX UB latente: main.c modo CLI move no inicializaba los
   hooks on_* de MoveEnv (garbage de stack saltaba a direcciones invalidas;
   memset 0). Suite 21/21.
+- [Sesion actual] FALLO #5 (pieza c) SFX de inicio de ataque enemigo 1:1
+  (drawUnitEffect @0x6b464, rama param_4 == 0xffffffff): pass por frame
+  sobre el pool en rayapp; boss kind 0xa con s32@0x14 < 1 -> play(0x1a)
+  (latch 0x12c420), resto enemigos a6==1 -> play(0x19) (latch 0x12c320);
+  frame_ac s16@0xac == 2 dispara, == 3 resetea; unidades nuestras (a6==0)
+  sin SFX (el original no tiene swing del jugador). Dormido hasta que la
+  IA de enemigos porte ataques (M2b). FALLO #5 nucleo RESUELTO (FALLOS.md
+  actualizado; deuda: spawn SFX 0x1f/0x18 y golpes 0xd/0xe/0xf M2b).
 - (agrega aqui una linea por fix completado esta noche, con commit hash)

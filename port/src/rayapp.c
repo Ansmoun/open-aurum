@@ -1633,6 +1633,41 @@ int main(int argc, char **argv)
                 (UnitStat *)(g_units + (size_t)g_hero[i].pool_idx * 0x1e0),
                 g_pause_byte);
 
+        /* drawUnitEffect @0x6b464 (rama SFX con param_4 == 0xffffffff y
+         * unidad viva u[0x96] != 4): SFX de INICIO de ataque enemigo con
+         * latch global unico. Boss (kind u[0x12] == 0xa con rango s32@0x14
+         * < 1): play(0x1a) cuando frame_ac (s16@0xac) == 2, latch global
+         * 0x12c420, reset en frame_ac == 3. Resto de enemigos (a6 == 1):
+         * play(0x19) con el mismo esquema sobre el latch 0x12c320 (el tipo
+         * 3 de getEnemyType @0x6b44c comparte latch; su animacion de carga
+         * frame_ac 2..5 es deuda visual M2b). Las unidades nuestras
+         * (a6 == 0) no suenan: el original no tiene SFX de swing del
+         * jugador. En el port los enemigos todavia no atacan (IA M2b);
+         * el pass queda armado y dispara en cuanto exista status 2. */
+        {
+            static int sfx_boss_latch, sfx_enemy_latch;
+            for (int i = 0; i < MAX_UNITS; i++) {
+                UnitStat *su = (UnitStat *)(g_units + (size_t)i * 0x1e0);
+                if (su->s16_a6 != 1 || su->status_96 == 4)
+                    continue;
+                if (su->flag_12 == 0xa && su->field_14 < 1) {
+                    if (sfx_boss_latch == 0 && su->frame_ac == 2) {
+                        sfx_boss_latch = 1;
+                        audio_play_sfx(g_audio, 0x1a);
+                    }
+                    if (su->frame_ac == 3)
+                        sfx_boss_latch = 0;
+                    continue;
+                }
+                if (sfx_enemy_latch == 0 && su->frame_ac == 2) {
+                    sfx_enemy_latch = 1;
+                    audio_play_sfx(g_audio, 0x19);
+                }
+                if (su->frame_ac == 3)
+                    sfx_enemy_latch = 0;
+            }
+        }
+
         g_boss.frame++;
         boss_update(&g_boss, &g_bhooks);
         if (g_boss.mode_c9 == 4 && g_boss.frame % 30 == 0) {

@@ -16,6 +16,7 @@
 #include "resetstat.h"
 #include "unitpool.h"
 #include "event.h"
+#include "cutscene.h"
 #include "move.h"
 #include "npc.h"
 #include "combat.h"
@@ -1018,6 +1019,20 @@ int main(int argc, char **argv)
         map_free(m);
         canvas_free(floor);
         return rc == 0 ? 0 : 1;
+    }
+    if (!strcmp(argv[2], "cutscene")) {
+        /* cutscene <id> — setCutScene @0x3516c: carga + estado inicial. */
+        CutScene cs;
+        if (cutscene_set(&cs, root, atoi(argv[3])) != 0) {
+            fprintf(stderr, "cutsceneData_%s.dat no encontrado\n", argv[3]);
+            return 1;
+        }
+        printf("CS %d total %d count %d init %d effect %d pass %d\n",
+               cs.id, cs.total, cs.count, cs.init, cs.effect_counter, cs.pass);
+        for (int i = 0; i < cs.total; i++)
+            printf("S %d %d %d %d\n", i, cs.steps[i][0], cs.steps[i][1],
+                   cs.steps[i][2]);
+        return 0;
     }
     if (!strcmp(argv[2], "events")) {
         /* events <mapId> — volcado de loadEvent @0x34584 (parseo del bloque

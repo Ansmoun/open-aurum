@@ -369,6 +369,25 @@ Ejecucion:
      (byte==0x19), sin portear (lote f). Overlay del fade: flag @0x89480
      (IN lo activa @0x3574a, OUT lo quita al completar) + nivel @0x89488
      alpha 255-nivel. Evidencia: docs/evidencia/newgame_intro_mapa1.png.
+  c2. Presentacion del dialogo (regla 2a de REFERENCIA-VISUAL): RESUELTO.
+     Retrato + nombre del hablante en los dialogos de la intro (y de todo
+     dialogo del motor): checkDialogHeadAndEmoticon @0x5a100 (speaker por
+     linea -> indice dialogHead: 0=heroe(dialogImgNumber), 0xf->3, 0x11->4,
+     0x12->5, 0x14->6, 0x15->7, resto sin retrato) + loadDialogHeadImg
+     @0x5a0b8 (res/dialogHead/dialogHead_N.png, 8 imagenes) + composicion de
+     drawDialog @0x5ac54 (retrato anclado abajo, izq si speaker<=0xb / der
+     si no, DETRAS de la caja de 100px; placa de nombre sobre la caja con
+     el nombre centrado; texto dentro) + nombre via CHAR_NAME @0x102210
+     (speaker*0x39+8 -> clave strtable; verificado: 17=Simon 18=Marduk
+     20=Gordon 21=Kirie 45=Village People 0=Allen). Eliminada la caja de
+     debug ("escena N, entrada M/K"). Caja con fill plano 0x000000@cc +
+     borde 0x71717f (aproximacion del 9-slice de drawGameUIBaseDialogueBox
+     @0x718ac, pendiente de referencia visual). Verificado headless
+     (RAYAPP_AUTOPLAY=1 RAYAPP_TEXT_CANVAS=1, frames 60/120/180): retrato,
+     caja, placa y texto por pixel (texto blanco, nombre 0xd1b0ff, borde
+     0x63d2). Evidencia: docs/evidencia/intro_dialogo_retrato.png.
+     Suite 24/24. Cola restante de REFERENCIA-VISUAL 2: b (animacion NPC),
+     c (cs5/productor), d (esqueletos/transformacion).
   d. Fallo #10 (FALLOS.md): drawNewGame @0x4af70 (seleccion de slot) sin
      portear; cancelar en seleccion va al menu en vez de slots.
   e. Render JP/KO: fuente sin glifos CJK (mostrara '?'); decision pendiente.

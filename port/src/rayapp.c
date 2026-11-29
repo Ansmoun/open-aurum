@@ -64,6 +64,7 @@
 #include "selecthero.h"
 #include "settings.h"
 #include "gamedata.h"
+#include "atlas.h"
 #include "tables.h"
 #include "atlas.h"
 
@@ -817,6 +818,10 @@ static int g_dlg_entry;
 static int g_dlg_open;
 static char g_dlg_wrapped[8][96];
 static int g_dlg_lines;
+static uint8_t *g_dlg_head;      /* dialogHeadImg (createImage @0x5a0b8) */
+static int g_dlg_head_w, g_dlg_head_h;
+static int g_dlg_head_idx = -1;
+static int g_dlg_img_number;     /* dialogImgNumber (sel de heroe) */
 
 /* Entradas marcador de prueba ('이티' en EUC-KR = C0 CC C6 BC): re-inyectadas
  * byte a byte en SDIADATA para mantener 1:1 con EDIADATA (docs/dialogos.md
@@ -910,6 +915,59 @@ static void eh_log(struct EventEnv *ev, int id, const EventOp *op)
     snprintf(g_item_msg, sizeof g_item_msg, "EVENT id %d op %d", id, op->op);
 }
 
+/* checkDialogHeadAndEmoticon @0x5a100: speaker (short por linea de
+ * diaData) -> indice de dialogHead: 0 -> dialogImgNumber (heroe),
+ * 0xf->3, 0x11->4, 0x12->5, 0x14->6, 0x15->7, resto 0xff (sin retrato). */
+static int dlg_head_of(int speaker)
+{
+    switch (speaker) {
+    case 0:    return g_dlg_img_number;
+    case 0xf:  return 3;
+    case 0x11: return 4;
+    case 0x12: return 5;
+    case 0x14: return 6;
+    case 0x15: return 7;
+    default:   return -1;
+    }
+}
+
+/* loadDialogHeadImg @0x5a0b8: sprintf "dialogHead/dialogHead_%d.png"
+ * + createImage (freeDialogHeadImg antes). */
+static void dlg_load_head(int idx)
+{
+    if (idx == g_dlg_head_idx) return;
+    free(g_dlg_head);
+    g_dlg_head = NULL;
+    g_dlg_head_idx = idx;
+    if (idx < 0) return;
+    char p[512];
+    snprintf(p, sizeof p, "%s/dialogHead/dialogHead_%d.png", g_assets_root, idx);
+    g_dlg_head = image_load_png(p, &g_dlg_head_w, &g_dlg_head_h);
+}
+
+/* Nombre del hablante: drawDialog @0x5aec2 dibuja nombres[speaker] con
+ * stride 0x39 (misma tabla que drawNPCName @0x57eb0); el port la tiene
+ * como CHAR_NAME @0x102210 con la clave de strtable en +8. */
+static const char *dlg_speaker_name(int speaker)
+{
+    if (speaker < 0) return NULL;
+    size_t off = (size_t)speaker * 0x39 + 8;
+    if (off + 1 >= sizeof CHAR_NAME) return NULL;
+    const char *key = (const char *)(CHAR_NAME + off);
+    if (!key[0]) return NULL;
+    return strtable_get_key(key);
+}
+
+/* Entrada corriente: texto envuelto + retrato (nextDialogSetting @0x5a6b8
+ * llama checkDialogHeadAndEmoticon por linea). */
+static void dlg_apply_entry(void)
+{
+    if (!g_dialog || g_dlg_entry >= g_dialog->count) return;
+    const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
+    wrap_dialog_text(e->text, e->len);
+    dlg_load_head(dlg_head_of(e->speaker));
+}
+
 /* Abre la escena de dialogo F (lang 1 -> SDIADATA); maquinaria comun de
  * eh_on_dialog (handler 7 C==0) y del op 8 de runCutScene (status 2
  * @0x5a8c4). Si la misma escena ya esta abierta no se reabre. */
@@ -934,8 +992,7 @@ static void open_dialog_scene(int scene)
         g_dlg_open = 0;
         return;
     }
-    const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
-    wrap_dialog_text(e->text, e->len);
+    dlg_apply_entry();
 }
 
 static void eh_on_dialog(struct EventEnv *ev, int scene)
@@ -2022,6 +2079,8 @@ int main(int argc, char **argv)
             event_run(&g_eenv);
         }
 
+        g_dlg_img_number = sel_hero;   /* dialogImgNumber */
+
         if (g_cs_active) {
             /* status 6 @0x65d9e: el sistema de dialogo (op 8 -> status 2
              * @0x5a8c4) sigue tomando input para avanzar; al cerrar,
@@ -2040,8 +2099,7 @@ int main(int argc, char **argv)
                     if (g_dlg_entry >= g_dialog->count) {
                         g_dlg_open = 0;
                     } else {
-                        const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
-                        wrap_dialog_text(e->text, e->len);
+                        dlg_apply_entry();
                     }
                 }
             } else {
@@ -2517,6 +2575,53 @@ int main(int argc, char **argv)
         if (g_fade_flag && g_fade_level < 0xff)
             fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x000000, 255 - g_fade_level);
 
+        /* dialogo (drawDialog @0x5ac54): retrato anclado abajo (x=0 si
+         * speaker<=0xb; si no x=sw-ancho) DETRAS de la caja de 100px
+         * (drawGameUIDialogueBox param_4=100), placa de nombre sobre la
+         * caja (y=sh-100-alto; derecha si el retrato va a la derecha) con
+         * el nombre centrado (CHAR_NAME[speaker*0x39+8] -> strtable via
+         * drawNPCName) y el texto dentro de la caja (drawTextImage). */
+        if (g_dlg_open && g_dialog && g_dlg_entry < g_dialog->count) {
+            const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
+            int right = e->speaker > 0xb;
+            if (g_dlg_head && g_dlg_head_idx >= 0) {
+                int hx = right ? vp->w - g_dlg_head_w : 0;
+                int hy = vp->h - g_dlg_head_h;
+                for (int j = 0; j < g_dlg_head_h; j++) {
+                    int yy = hy + j;
+                    if (yy < 0 || yy >= vp->h) continue;
+                    for (int i = 0; i < g_dlg_head_w; i++) {
+                        int xx = hx + i;
+                        if (xx < 0 || xx >= vp->w) continue;
+                        const uint8_t *s =
+                            g_dlg_head + ((size_t)j * g_dlg_head_w + i) * 4;
+                        if (s[3] == 0) continue;
+                        uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
+                        int ea = s[3];
+                        p[0] = (uint8_t)((p[0] * (255 - ea) + s[0] * ea) / 255);
+                        p[1] = (uint8_t)((p[1] * (255 - ea) + s[1] * ea) / 255);
+                        p[2] = (uint8_t)((p[2] * (255 - ea) + s[2] * ea) / 255);
+                        p[3] = 0xff;
+                    }
+                }
+            }
+            int box_y = vp->h - 100;
+            fe_fill_rect(vp, 0, box_y, vp->w, 100, 0x000000, 0xcc);
+            fe_draw_box(vp, 0, box_y, vp->w, 100, 0x71717fu);
+            const char *nm = dlg_speaker_name(e->speaker);
+            if (nm && *nm) {
+                int pw = (int)strlen(nm) * 6 + 10;
+                int px = right ? vp->w - pw : 0;
+                int py = box_y - 18;
+                fe_fill_rect(vp, px, py, pw, 0x12, 0x000000, 0x99);
+                fe_draw_box(vp, px, py, pw, 0x10, 0x63d2u);
+                uitext_push(&g_text, nm, px + pw / 2, py + 4, 4, 0xd1b0ffu);
+            }
+            for (int l = 0; l < g_dlg_lines; l++)
+                uitext_push(&g_text, g_dlg_wrapped[l], 18,
+                            box_y + 14 + l * 22, 0, 0xffffffffu);
+        }
+
         if (!headless) UpdateTexture(screen_tex, vp->px);
 
         /* BGM (streaming) + pausa mientras hay dialogo abierto. */
@@ -2561,19 +2666,6 @@ int main(int argc, char **argv)
                  8, GetScreenHeight() - 88, 15, (Color){170, 170, 170, 255});
         }
 
-        if (g_dlg_open) {
-            DrawRectangle(8, GetScreenHeight() - 190, GetScreenWidth() - 16, 110, (Color){10, 10, 40, 220});
-            DrawRectangleLinesEx((Rectangle){8, GetScreenHeight() - 190, GetScreenWidth() - 16, 110}, 2,
-                                 (Color){120, 160, 255, 255});
-            if (g_dlg_entry < g_dialog->count) {
-                char sp[64];
-                snprintf(sp, sizeof sp, "escena %d, entrada %d/%d",
-                         g_dialog_scene, g_dlg_entry + 1, g_dialog->count);
-                DrawText(sp, 18, GetScreenHeight() - 184, 15, (Color){255, 200, 100, 255});
-                for (int l = 0; l < g_dlg_lines; l++)
-                    DrawText(g_dlg_wrapped[l], 18, GetScreenHeight() - 160 + l * 22, 18, WHITE);
-            }
-        }
         EndDrawing();
         }
 
@@ -2586,6 +2678,7 @@ int main(int argc, char **argv)
     for (int i = 0; i < N_HEROES; i++)
         if (g_hero[i].pd) paperdoll_free(g_hero[i].pd);
     hud_free();
+    free(g_dlg_head);
     if (g_mm_ready) minimap_free(&g_mm);
     settings_save();   /* saveOption: persistir al salir (tambien al back) */
     if (g_audio) audio_free(g_audio);

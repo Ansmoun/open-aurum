@@ -110,8 +110,8 @@ lineas) es el indice de funciones con sus direcciones: BUSCA AHI PRIMERO.
 - Jump tables thumb: `case_uqi @ELF 0x6e990` (target=ret+2*byte),
   `case_uhi @ELF 0x6e9a4` (halfwords). Base del tbh = insn_addr + 4.
 - `dis2.py` siempre en espacio Ghidra y SIEMPRE desensamblando por funcion:
-  `python3 /tmp/re/dis2.py <addr_ghidra>`. Scripts/notes en `/tmp/re/`
-  (regenerar con ia-read/ENV.md si faltan).
+  `python3 ia-read/src/dis2.py <addr_ghidra> [nbytes]` (pip: pyelftools+capstone).
+  Anota los literal pools en cada `ldr rX,[pc,...]`. Copia a /tmp/re/ si quieres.
 - GOT slots = R_ARM_RELATIVE: contenido = direccion del global.
   Doble `ldr rX,[rX]` = array→elemento.
 - `add rX,pc` NO alinea; `ldr rX,[pc,#imm]` SI.
@@ -273,13 +273,18 @@ la base. Cada una esta en `docs/FALLOS.md` con detalles:
 6. **Regla anti-alucinacion visual:** el analizador de imagenes ALCUCINA con
    pixel art pequeno (ej. leyo "cirilico" en la fuente de 12px). Confirmar
    SIEMPRE con crops ampliados + medicion numerica de pixeles.
-7. **RE cuando el pdc no alcanza:** `python3 /tmp/re/dis2.py <addr_ghidra>`;
+7. **RE cuando el pdc no alcanza:** `python3 ia-read/src/dis2.py <addr_ghidra> [nbytes]`;
    leer tablas de datos con xxd sobre el ELF (espacio ELF = Ghidra - 0x10000
    para codigo, vaddr para datos).
 
 ## 8. Trampas y lecciones acumuladas (leer TODAS)
 
-- **--shot volteado en sandbox** (seccion 7.3). No "arreglar".
+- **--shot volteado en sandbox** (seccion 7.3). No "arreglar". ADEMAS sale con
+  canales R/B intercambiados (artefacto de captura rlsw, ENV.md 7).
+- **screenW (0x1ec190) en el original = ancho virtual real del dispositivo**
+  (alto fijo 320, ancho por aspect): los UI se anclan a screenW-0xfa/-0xe2/-0x1f.
+  El port usa canvas 480x320 fijo (ventana 3:2 => 480, coincide en sandbox);
+  para aspect distinto habria que hacer virtualW dinamico (PENDIENTE, fallo #3).
 - **audio_init NULL sin dispositivo = NORMAL** (degrada a silencio). No arreglar.
 - **argv**: parseo desde i=2 (argv[1] = assets_root).
 - **--png/--shot con --screen title|select**: el frame counter avanza en el
@@ -311,8 +316,6 @@ la base. Cada una esta en `docs/FALLOS.md` con detalles:
 
 - [Sesiones anteriores] R0 boot 1:1 (b5f1b83), filtro POINT (ec73933), R1 menu
   1:1 (925cbbd), guia nocturna (5f8f62b). Suite 21/21.
-- [Sesion actual] ENTORNO reconstruido desde cero (x11root + raylib6 rlsw +
-  Xvfb + pip pillow/numpy/pyelftools): suite 21/21, smoke test OK.
 - [Sesion actual] FIX 1 botones del menu: ui_width_box srcy 0x20->0 (caso 0xf,
   p5[1]=0); banda boton 0 60.5%->99.3% relleno; evidencia
   docs/evidencia/fix1_botones_title.png; FALLOS #9 RESUELTO.
@@ -322,11 +325,37 @@ la base. Cada una esta en `docs/FALLOS.md` con detalles:
   0xff9c00 con R/B de captura intercambiados); FALLOS #3 parcial.
 - [Sesion actual] NUEVO GOTCHA: --shot sale ademas con R/B intercambiados
   (artefacto rlsw, documentado en ENV.md 7).
+- [Sesion actual] RE R2 INICIADO (NO commit de codigo): drawSelectHero @0x50adc
+  desensamblado completo (dis2.py reconstruido en ia-read/src/ con
+  capstone+pyelftools). Constantes resueltas: r4 base = 0x89eb4 (Ghidra);
+  r5 = *(0x1ec190)=screenW, r6 = *(0x1ec184)=screenH/2=160; caja preview
+  drawGameUIBox @0x71670 (skin global base_imgs 0x11c7b4, edge 0xa,
+  strip/slice 0x1e, src(0,0), alpha=rand()%33, color 0x040f1f, caso 0);
+  widthBox caso 0x11 (titulo): edge 6, slice/strip 0x14, tile 8, src(0x3c,0),
+  alpha 0xb2, color 0x172a39; caso 0x10: edge 0xe, slice 0x16, strip 0x1e,
+  tile 6; bg select: GRP_DrawImage(*(*(0x798bc)), 0, *(0x1ec18c), 6, 1)
+  (anclado abajo; imagen del global 0x11085c, WRITER SIN IDENTIFICAR);
+  flechas = *(base_imgs+0x98)/(+0x9c) en (screenW-0xe1, screenH/2+0x46) y
+  (screenW-0x37, ...); 3 puntos drawSubImage desde base_imgs+0x10, 6x6,
+  offset src 6 si no seleccionado, paso 0xf desde screenW-0xa4;
+  texto descripcion: drawSimpleText @0x722ac (tabla *(0x798c0)?? revisar,
+  stride 0x9d, ancho 0xb4, 5 lineas?); nombre: drawThickString @0x71e82
+  (tabla *(0x797a4), stride 0x10); decision abajo: widthBox caso 0xf
+  (screenW-0xf0, screenH/2+0x6e, 200) + GL_DrawString @str+pc.
+  FALTA: identificar bg global 0x11085c y tablas de textos; portear
+  drawThickString/drawSimpleText/drawUnit/drawCancelButton;
+  selectHeroTouch 1:1 (pdc completo ya leido: flechas izq/der 0x28x0x28,
+  boton abajo 200x0x20 -> setLoadType(1), cancel (screenW-0x1f,0,0x1f,0x1f)
+  -> setGameStatusGameMenu(8)+play(0x1c)).
 - [Sesion actual] FIX 2 overlays inventados (rayapp.c): DrawFPS/LvHPMP/mapa
   cam/objdraw/item_msg/combat_msg/controles detras de F1 (debug); caja de
   dialogo de ventana CONSERVADA (sustitucion de fuente documentada);
   pixel-diff vs binario pre-fix: evidencia docs/evidencia/fix2_sin_overlays_play.png;
   FALLOS #2 RESUELTO.
+- [Sesion actual] ENTORNO reconstruido desde cero (x11root + raylib6 rlsw +
+  Xvfb + pip pillow/numpy/pyelftools/capstone): suite 21/21, smoke test OK.
+  OJO: PIL/numpy/pyelftools/capstone se instalan con pip3 --user (se pierden
+  entre sesiones, ~1 min reinstalar).
 - [Pendiente al iniciar este turno] FIX botones (seccion 5.1): ui_width_box
   usa srcy=0x20 y debe ser srcy=0 (caso 0xf). Evidencia: huecos transparentes
   en base_0 franja inferior x30/x49 cruzados por tiles/caps. (HECHO, ver arriba)

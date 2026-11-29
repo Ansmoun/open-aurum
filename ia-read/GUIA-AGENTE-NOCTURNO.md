@@ -392,4 +392,22 @@ la base. Cada una esta en `docs/FALLOS.md` con detalles:
   sin SFX (el original no tiene swing del jugador). Dormido hasta que la
   IA de enemigos porte ataques (M2b). FALLO #5 nucleo RESUELTO (FALLOS.md
   actualizado; deuda: spawn SFX 0x1f/0x18 y golpes 0xd/0xe/0xf M2b).
+- [Sesion actual] FALLO #6 AUDITADO (sin fix, para el siguiente turno):
+  (1) Cierre 1:1 en el original = dialogKeyPressed @0x5abac: keys
+  -5/0x23/0x35/0x84 avanzan (nextDialogSetting @0x5a6b8); al fin ->
+  clearDialogBuffer + putEvent(2,6,9) + setGameStatusGamePlaying(status
+  GUARDADO al abrir): el control vuelve restaurando el status de juego
+  anterior; el port ya hace clear (g_dlg_open = 0) + putEvent(2,6,9,escena)
+  pero NO tiene maquina de status que restaurar (ok mientras solo exista
+  APP_PLAYING). (2) REPRO con demo scriptado (4 E en frames 80-110): escena
+  3 tiene ~7 entradas -> 4 E NO la cierran; con E continuo (cada 5 frames)
+  cierra y REABRE con el siguiente E: el control SÍ vuelve en el demo; el
+  fallo del usuario requiere repro con NPC REAL (a6==2 -> putEvent(2,1) ->
+  searchDialogCheck) y auditar si la cadena (2,6,9) post-cierre re-encadena
+  dialogo/cutscene. (3) GAP detectado: el port NO bloquea el input de
+  movimiento mientras g_dlg_open (el original cambia de status al abrir via
+  loadDialogBuffer y el bucle pasa a dialogTouch/dialogKeyPressed):
+  portear el gate de input + el bucle de dialogo es la mitad principal del
+  fix del #6. Demo scriptado temporal usado para el repro REVERTIDO (no
+  commiteado).
 - (agrega aqui una linea por fix completado esta noche, con commit hash)

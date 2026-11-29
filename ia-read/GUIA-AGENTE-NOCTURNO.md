@@ -313,6 +313,11 @@ la base. Cada una esta en `docs/FALLOS.md` con detalles:
 - [Sesion actual] FIX 1 botones del menu: ui_width_box srcy 0x20->0 (caso 0xf,
   p5[1]=0); banda boton 0 60.5%->99.3% relleno; evidencia
   docs/evidencia/fix1_botones_title.png; FALLOS #9 RESUELTO.
+- [Sesion actual] FIX 2 overlays inventados (rayapp.c): DrawFPS/LvHPMP/mapa
+  cam/objdraw/item_msg/combat_msg/controles detras de F1 (debug); caja de
+  dialogo de ventana CONSERVADA (sustitucion de fuente documentada);
+  pixel-diff vs binario pre-fix: evidencia docs/evidencia/fix2_sin_overlays_play.png;
+  FALLOS #2 RESUELTO.
 - [Pendiente al iniciar este turno] FIX botones (seccion 5.1): ui_width_box
   usa srcy=0x20 y debe ser srcy=0 (caso 0xf). Evidencia: huecos transparentes
   en base_0 franja inferior x30/x49 cruzados por tiles/caps. (HECHO, ver arriba)

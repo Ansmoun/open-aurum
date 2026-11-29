@@ -1885,6 +1885,9 @@ int main(int argc, char **argv)
                        (Rectangle){0, 0, WIN_W, WIN_H},
                        (Vector2){0, 0}, 0.0f, WHITE);
 
+        /* FALLO #2: el original no dibuja nada de esto (HUD real = drawWarStat
+         * en canvas + UiTextList). Solo visible con F1 (debug). */
+        if (debug) {
         DrawFPS(8, 6);
         DrawText(TextFormat("Lv %d  HP %d/%d  MP %d/%d",
                             g_hud_lvl, g_hud_hp, g_hud_hpmax,
@@ -1899,11 +1902,12 @@ int main(int argc, char **argv)
                  g_boss.hp, g_boss.hp_max, (signed char)g_unit_counts[1]);
         DrawText(hud, 8, WIN_H - 66, 18, (Color){255, 230, 120, 255});
         DrawText(g_item_msg, 8, WIN_H - 44, 18, (Color){140, 220, 255, 255});
-        DrawText(g_combat_msg, 8, WIN_H - 22, 18, (Color){255, 160, 140, 255});
+        DrawText(g_combat_msg, 8, WIN_H - 44 + 22, 18, (Color){255, 160, 140, 255});
         DrawText(TextFormat("objdraw ops: %d  frame %d", g_obj_ops, frame_no),
                  8, 26, 15, (Color){170, 170, 170, 255});
         DrawText("WASD mover | ESPACIO atacar | E dialogo | I items | R resetstat | Q boss | K muerte | H shake | M minimapa | F1 debug | ESC salir",
-                 8, WIN_H - 22, 15, (Color){170, 170, 170, 255});
+                 8, WIN_H - 88, 15, (Color){170, 170, 170, 255});
+        }
 
         if (g_dlg_open) {
             DrawRectangle(8, WIN_H - 190, WIN_W - 16, 110, (Color){10, 10, 40, 220});

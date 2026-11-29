@@ -308,7 +308,12 @@ la base. Cada una esta en `docs/FALLOS.md` con detalles:
 
 - [Sesiones anteriores] R0 boot 1:1 (b5f1b83), filtro POINT (ec73933), R1 menu
   1:1 (925cbbd), guia nocturna (5f8f62b). Suite 21/21.
+- [Sesion actual] ENTORNO reconstruido desde cero (x11root + raylib6 rlsw +
+  Xvfb + pip pillow/numpy/pyelftools): suite 21/21, smoke test OK.
+- [Sesion actual] FIX 1 botones del menu: ui_width_box srcy 0x20->0 (caso 0xf,
+  p5[1]=0); banda boton 0 60.5%->99.3% relleno; evidencia
+  docs/evidencia/fix1_botones_title.png; FALLOS #9 RESUELTO.
 - [Pendiente al iniciar este turno] FIX botones (seccion 5.1): ui_width_box
   usa srcy=0x20 y debe ser srcy=0 (caso 0xf). Evidencia: huecos transparentes
-  en base_0 franja inferior x30/x49 cruzados por tiles/caps.
+  en base_0 franja inferior x30/x49 cruzados por tiles/caps. (HECHO, ver arriba)
 - (agrega aqui una linea por fix completado esta noche, con commit hash)

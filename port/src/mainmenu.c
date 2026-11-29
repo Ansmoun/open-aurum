@@ -30,13 +30,15 @@ static int close_point_to_rect(int px, int py, int x, int y, int w, int h)
 }
 
 /* drawGameUIBaseWidthBox @0x71208 con el struct del caso 0xf (drawGameUIWidthBox
- * @0x71964): alpha 255, edge 0x1b, slice h 0x20, tile 7, src (0,0x20), strip
+ * @0x71964): alpha 255, edge 0x1b, slice h 0x20, tile 7, src (0,0) (p5[1]=0:
+ * boton superior y0..31 de base_0; la franja inferior y32..55 tiene huecos
+ * transparentes en x30/x49 que cruzan los tiles), strip
  * 0x3c, align tabla[0] @Ghidra 0x878f2 = -1 (sin ajuste). El struct del
  * original es el global 0x11c8b4; aqui es local (un solo caso). */
 static void ui_width_box(Canvas *vp, const uint8_t *img, int iw, int ih,
                          int x, int y, int w)
 {
-    const int edge = 0x1b, slice_h = 0x20, tile = 7, srcx = 0, srcy = 0x20;
+    const int edge = 0x1b, slice_h = 0x20, tile = 7, srcx = 0, srcy = 0;
     int n, i, rem;
     grp_set_alpha(0xff);                                  /* puVar1[9] */
     grp_draw_subimage(vp, img, iw, ih, x, y, edge, slice_h, srcx, srcy, 0);

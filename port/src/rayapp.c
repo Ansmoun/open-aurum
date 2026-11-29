@@ -1312,8 +1312,16 @@ static void fe_draw_uitext(const UiTextList *l, const Canvas *vp)
         const UiTextReq *r = &l->req[i];
         int w = MeasureText(r->text, fs);
         int x = (int)(r->x * sx), y = (int)(r->y * sy);
-        if (r->align == 1 || r->align == 4)
+        /* Align del motor (GRP_SetAlign @0x7ccaa, mismo convenio en
+         * GL_DrawString via GL_DrawSubImage): 1/2 = centro-x, 3 = centro-y,
+         * 4/5 = centro-x+y, 6/7/8 = fondo-y (bottom). */
+        if (r->align == 1 || r->align == 2 || r->align == 4 ||
+            r->align == 5 || r->align == 7 || r->align == 8)
             x -= w / 2;
+        if (r->align == 3 || r->align == 4 || r->align == 5)
+            y -= fs / 2;
+        if (r->align >= 6)
+            y -= fs;
         DrawText(r->text, x, y, fs,
                  (Color){(unsigned char)(r->color >> 16),
                          (unsigned char)(r->color >> 8),

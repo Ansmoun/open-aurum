@@ -55,9 +55,10 @@ static void draw_main_menu_bg(Canvas *vp)
  *    propio motor, pool @ELF 0x22b1c, el mismo de boot TIP_TEXT_0); el
  *    original pinta las 4 filas con el color unico DAT_00039440 0xded7de
  *    y no marca el cursor.
- *  - texto centrado verticalmente en el boton (y+0xd); el original usa
- *    y+0x10 con GL_SetFontType(3): con la fuente sustituta de 6px eso
- *    dejaba el glifo 3px por debajo del centro del boton de 0x20.
+ *  - texto centrado en el boton: y+0x10 (original) con align 4, que en
+ *    fe_draw_uitext ahora centra X e Y (semantica exacta de GL_DrawString
+ *    via GRP_SetAlign @0x7ccaa; medido: centro de glifo 2y+31 vs centro del
+ *    boton 2y+32).
  *  - sin el icono de Facebook (GRP_DrawImage open_6 @0x28,screenH-0x28 =
  *    gotoFaceBook() via JNI; sin funcion en el port, peticion explicita). */
 static void draw_main_menu(MainMenu *m, Canvas *vp, UiTextList *text)
@@ -74,7 +75,7 @@ static void draw_main_menu(MainMenu *m, Canvas *vp, UiTextList *text)
         grp_set_color(0xded7de);                    /* DAT_00039440 */
         const char *s = strtable_get_key(keys[i]);
         if (s)
-            uitext_push(text, s, vp->w - 0x7e, y + 0xd, 4,
+            uitext_push(text, s, vp->w - 0x7e, y + 0x10, 4,
                         (i == m->cursor) ? 0xe7ad60 : 0xded7de);
         y += 0x32;
     }

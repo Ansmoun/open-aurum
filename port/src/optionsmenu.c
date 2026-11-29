@@ -29,8 +29,23 @@
 #define OPT_BOX_Y 0x4c
 #define OPT_ROW0_DY 0x1b
 #define OPT_ROW_STEP 0x24
-#define OPT_TOGGLE_W 0x46
 #define OPT_TOGGLE_H 0x14
+
+/* Geometria por pagina. drawOptionData @0x3944c (pagina GAME, 1:1): las
+ * anclas de fila son CENTROS (align 4 de GRP_SetAlign @0x7ccaa centra X e
+ * Y): label centrado en box_x+0x46, toggle 0x46x0x14 centrado en
+ * box_x+0xd7, valor centrado en el mismo punto. Paginas PORT/KEYS
+ * (adicion del port, la 5a fila original era touch-only): 2 columnas con
+ * el MISMO ritmo de filas (step 0x24) y toggles 0x32 de ancho (autorizado
+ * por el usuario: los 0x46 no dejaban sitio a 2 columnas en la caja de
+ * 0x118); labels alineados a la izquierda, toggle centrado en +0x82/+0xf0,
+ * todo dentro de la caja. */
+#define OPT_TOGGLE_W_GAME 0x46
+#define OPT_TOGGLE_W_PORT 0x32
+#define OPT_LABEL_DX_GAME 0x46   /* centro del label (align 4) */
+#define OPT_TOGGLE_CX_GAME 0xd7  /* centro del toggle */
+#define OPT_LABEL_DX(col) ((col) ? 0x9a : 0x10)    /* izquierda (align 0) */
+#define OPT_TOGGLE_CX(col) ((col) ? 0xf0 : 0x82)   /* centro del toggle */
 
 /* colores del motor */
 #define OPT_COL_LABEL 0xded7de   /* DAT de drawMainMenu (mainmenu.c) */
@@ -65,9 +80,12 @@ static int opt_rows_per_col(int page)
     return 5;
 }
 
-static int opt_col_label_dx(int col) { return col ? 0x9e : 0x10; }
-static int opt_col_toggle_dx(int col) { return col ? 0xd8 : 0x50; }
+static int opt_toggle_w(int page)
+{
+    return (page == OPT_PAGE_GAME) ? OPT_TOGGLE_W_GAME : OPT_TOGGLE_W_PORT;
+}
 
+/* centro Y de la fila (las anclas del original son centros). */
 static int opt_row_y(int page, int i)
 {
     return OPT_BOX_Y + OPT_ROW0_DY + (i % opt_rows_per_col(page)) * OPT_ROW_STEP;
@@ -92,8 +110,10 @@ static int opt_value(const OptionsMenu *m, int row, char *buf, int cap)
         case 0: snprintf(buf, cap, s->fullscreen ? "ON" : "OFF"); return OR_TOGGLE;
         case 1: snprintf(buf, cap, s->vsync ? "ON" : "OFF"); return OR_TOGGLE;
         case 2:
-            snprintf(buf, cap, "%dx %dx%d", s->win_scale,
-                     480 * s->win_scale, 320 * s->win_scale);
+            /* sin el prefijo "2x ": no cabe en el toggle 0x32 de la pagina
+             * PORT (la escala se ve en la propia ventana). */
+            snprintf(buf, cap, "%dx%d", 480 * s->win_scale,
+                     320 * s->win_scale);
             return OR_CYCLE;
         case 3:
             snprintf(buf, cap, s->filter ? "BILINEAR" : "POINT");
@@ -324,19 +344,27 @@ void optionsmenu_paint(OptionsMenu *m, Canvas *vp, UiTextList *text,
 
     int n = opt_n_rows(m);
     int rpc = opt_rows_per_col(m->page);
+    int game_page = (m->page == OPT_PAGE_GAME);
     for (int i = 0; i < n; i++) {
         int col = i / rpc;
         int ry = opt_row_y(m->page, i);
-        int tx = OPT_BOX_X + opt_col_toggle_dx(col);
-        grp_ui_width_box_case(vp, m->base0, m->base0_w, m->base0_h, tx, ry,
-                              OPT_TOGGLE_W, 0x14);
+        int cx = OPT_BOX_X + (game_page ? OPT_TOGGLE_CX_GAME
+                                        : OPT_TOGGLE_CX(col));
+        int tw = opt_toggle_w(m->page);
+        /* align 4 del original: el ancla es el centro; grp_ui_width_box_case
+         * dibuja desde top-left -> convertir centro a esquina. */
+        grp_ui_width_box_case(vp, m->base0, m->base0_w, m->base0_h,
+                              cx - tw / 2, ry - OPT_TOGGLE_H / 2, tw, 0x14);
         char val[32];
         opt_value(m, i, val, sizeof val);
-        uitext_push(text, val, tx + OPT_TOGGLE_W / 2, ry + 6, 1, OPT_COL_LABEL);
+        uitext_push(text, val, cx, ry, 4, OPT_COL_LABEL);
         const char *label = opt_label(m->page, i);
-        if (label)
-            uitext_push(text, label, OPT_BOX_X + opt_col_label_dx(col), ry,
-                        4, i == m->cursor[m->page] ? 0xffffff : OPT_COL_DIM);
+        if (label) {
+            int lx = OPT_BOX_X + (game_page ? OPT_LABEL_DX_GAME
+                                            : OPT_LABEL_DX(col));
+            uitext_push(text, label, lx, ry, game_page ? 4 : 0,
+                        i == m->cursor[m->page] ? 0xffffff : OPT_COL_DIM);
+        }
     }
     if (m->page == OPT_PAGE_PORT)
         uitext_push(text, "LEFT/RIGHT ADJUST   ENTER SELECT", OPT_XC, 0x104,
@@ -368,6 +396,10 @@ OptionsMenu *optionsmenu_init(const char *assets_root)
     snprintf(p, sizeof p, "%s/img/base/base_1.png", assets_root);
     m->base1 = image_load_png(p, &m->base1_w, &m->base1_h);
     m->capture = -1;
+    /* Hook de verificacion (como RAYAPP_ASPECT): pagina inicial fija para
+     * capturar una pagina sin depender del script de demo. */
+    if (getenv("RAYAPP_OPT_PAGE"))
+        m->page = atoi(getenv("RAYAPP_OPT_PAGE")) % 3;
     return m;
 }
 

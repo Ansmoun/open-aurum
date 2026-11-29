@@ -139,7 +139,17 @@ Ejecucion:
     # captura con ventana real (camino de render del PC del usuario):
     port/build/rayapp ../extracted/assets/res --shot out.png 240 [--screen title|select]
     # captura 100% headless del canvas CPU (sin raylib-render, sin X):
-    port/build/rayapp ../extracted/assets/res --png out.png 240 [--screen title|select|play]
+    port/build/rayapp ../extracted/assets/res --png out.png 240 [--screen title|select|play|options]
+
+    # variables de entorno del port (rayapp):
+    #   RAYAPP_OPTIONS      ruta alternativa del fichero de settings persistentes
+    #                       (default: $HOME/.openaurum_options.bin, magic "AUOPT").
+    #                       En verificaciones usar siempre un tmp: dos runs con el
+    #                       mismo fichero comparten estado (toggles cross-run).
+    #   RAYAPP_TEXT_CANVAS=1  hook SOLO de verificacion: en modo --png dibuja los
+    #                       textos del canvas con la fuente 5x7 CPU
+    #                       (uitext_font.inc, 47 glifos) para poder leerlos en el
+    #                       PNG. NO activar en paths normales.
 
     # binarios CLI por subsistema (port/build/): paperdoll, map, dialog,
     # event, move, npc, camera, boss, objdraw, unitstat, item, mystat,
@@ -148,8 +158,10 @@ Ejecucion:
 
 ## 6. Metodo de verificacion (ligero; regla anti-quema-contexto)
 
-1. Suite dorada SIEMPRE: `for t in tests/*_test.py; do python3 $t; done`
-   (21/21 en el baseline actual). Verde antes de commit.
+1. Suite dorada SIEMPRE, desde la RAIZ del repo (no desde port/):
+   `for t in tests/*_test.py; do python3 $t >/dev/null 2>&1 || echo FALLA: $t; done`
+   (21/21 en el baseline actual; requieren `port/build/paperdoll`:
+   `make` en port/ primero). Verde antes de commit.
 2. Para cambios visuales: UNA captura representativa por fix con `--shot`
    (o `--png` si es logica pura del canvas) + pixel-diff programatico contra
    golden cuando exista. PROHIBIDO analizar captura por frame.

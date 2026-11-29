@@ -9,8 +9,11 @@
 
 typedef struct { int num; const char *text; } StrEntry;
 
-#define STRTABLE_N 2059
+#define STRTABLE_N 2062
 static const StrEntry STRTABLE[] = {
+    {-3, "An Arc Wizard with powerful magic. The might of her destruction is feared by her foes"},
+    {-2, "Known as a Blood Striker. His powerful attack with heavy weapons destroys everything in front of him."},
+    {-1, "A Shadow Knight with fast and splendid sword fighting skills. Relentless in combat and feared by enemies"},
     {0, "NEW GAME"},
     {1, "CONTINUE"},
     {2, "SETTINGS"},

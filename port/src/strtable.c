@@ -24,6 +24,14 @@ const char *strtable_get(int num)
     return NULL;
 }
 
+/* HERO_0 -> -1, HERO_1 -> -2, HERO_2 -> -3 (tools/extract_strings.py). */
+const char *strtable_get_hero_feature(int sel)
+{
+    if (sel < 0 || sel > 2)
+        return NULL;
+    return strtable_get(-(sel + 1));
+}
+
 const char *strtable_get_key(const char *key)
 {
     if (!key)

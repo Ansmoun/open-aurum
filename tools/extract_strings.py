@@ -65,10 +65,15 @@ def read_string_pool(data, off):
 
 
 def key_number(key_name):
-    """'KEY_STR_261' -> 261; '261' -> 261; otro -> None."""
+    """'KEY_STR_261' -> 261; '261' -> 261; 'HERO_0' -> -1 (tabla
+    HERO_FEATURE_STRING @ELF 0xf0241 del binario, resuelta por
+    getLocalizedString); otro -> None."""
     m = re.match(r"KEY_STR_(\d+)$", key_name or "")
     if m:
         return int(m.group(1))
+    m = re.match(r"HERO_(\d+)$", key_name or "")
+    if m:
+        return -(int(m.group(1)) + 1)
     if key_name and key_name.isdigit():
         return int(key_name)
     return None

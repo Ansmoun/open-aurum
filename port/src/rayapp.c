@@ -60,6 +60,7 @@
 #include "boot.h"
 #include "mainmenu.h"
 #include "optionsmenu.h"
+#include "selecthero.h"
 #include "settings.h"
 #include "gamedata.h"
 #include "tables.h"
@@ -1013,6 +1014,7 @@ static int g_app_state = APP_BOOT;
 static Boot *g_boot;
 static MainMenu *g_menu;
 static OptionsMenu *g_options;
+static SelectHero *g_select;
 
 /* Mundo (instalado por world_setup una sola vez, tras la seleccion). */
 static GameMap *g_m;
@@ -1373,36 +1375,6 @@ static Canvas *app_ensure_canvas(Canvas *vp, Texture2D *tex, int headless,
 }
 
 
-/* drawSelectHero @0x50adc adaptado: fondo oscuro, titulo CHARACTER
- * (KEY_STR_5), nombre CHAR_NAME[sel*6], preview del paperdoll y 3 puntos. */
-static void select_draw(Canvas *vp, int sel, Paperdoll *pd, UiTextList *text)
-{
-    fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x101018, 255);
-    fe_draw_box(vp, vp->w / 2 - 200, 20, 400, 0x18, 0x71717f);
-    const char *title = strtable_get(5);
-    if (title)
-        uitext_push(text, title, vp->w / 2, 24, 1, 0xd1b0ff);
-
-    int char_idx = sel * 6;   /* selectHeroTouch @0x4a7b0: sel*6 -> 0/6/12 */
-    char key[64], name[64];
-    snprintf(key, sizeof key, "%s",
-             (const char *)(CHAR_NAME + (size_t)char_idx * 0x39 + 8));
-    const char *resolved = strtable_get_key(key);
-    snprintf(name, sizeof name, "%s", resolved ? resolved : key);
-    uitext_push(text, name, vp->w / 2, 70, 1, 0xc083ff);
-
-    if (pd)
-        paperdoll_draw_frame(pd, STATE_IDLE, 0, 0, vp, vp->w / 2, 230);
-
-    for (int i = 0; i < 3; i++)
-        fe_fill_rect(vp, vp->w / 2 - 12 + i * 12, 260, 6, 6,
-                     (i == sel) ? 0xd1b0ffu : 0x5e5e5eu, 255);
-
-    const char *go = strtable_get(6);   /* "Select" */
-    if (go)
-        uitext_push(text, go, vp->w / 2, 290, 1, 0xefddb1);
-}
-
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -1616,9 +1588,12 @@ int main(int argc, char **argv)
                             g_app_state = APP_TITLE;  /* --png sin boot */
                         }
                     } else if (dest == 8) {
-                        /* NEW GAME: puente a la seleccion provisional hasta
-                         * portar drawNewGame @0x4af70 (R2, fallo #10). */
-                        sel_hero = 0;
+                        /* NEW GAME: estado 8 del motor = seleccion de slot
+                         * (drawNewGame @0x4af70, sin port: fallo #10);
+                         * puente directo al estado 0x17. */
+                        if (!g_select)
+                            g_select = selecthero_init(g_assets_root);
+                        selecthero_enter(g_select, &sel_hero);
                         g_app_state = APP_SELECT_HERO;
                     } else if (dest == 10) {
                         /* SETTINGS: estado 10 del motor (drawMainMenuOption
@@ -1686,23 +1661,44 @@ int main(int argc, char **argv)
                     }
                 }
             } else if (g_app_state == APP_SELECT_HERO) {
+                /* estado 0x17 del motor (jumptable de openPaint @0x40fd8);
+                 * entrada 1:1 en selecthero_enter (setGameStatusGameMenu
+                 * case 0x17 @0x2a0b8). */
+                if (!g_select) {
+                    g_select = selecthero_init(g_assets_root);
+                    /* entrada 1:1 (case 0x17 @0x2a0b8); en el camino normal
+                     * ya la hizo el dest==8 del menu. */
+                    selecthero_enter(g_select, &sel_hero);
+                }
                 if (!sel_pd[sel_hero]) {
                     int parts[NUM_SLOTS];
                     paperdoll_resolve_parts(sel_hero * 6, parts);
                     sel_pd[sel_hero] = paperdoll_load(g_assets_root, parts,
                                                       paperdoll_arch(sel_hero * 6));
                 }
-                select_draw(vp, sel_hero, sel_pd[sel_hero], &g_text);
-                if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
-                    sel_hero = (sel_hero + 1) % 3;
-                    audio_play_sfx(g_audio, 0x1b);
+                selecthero_paint(g_select, vp, &g_text, sel_hero,
+                                 sel_pd[sel_hero]);
+                int skey = 0;
+                if (sa_pressed(SA_LEFT, frame_no)) skey = -3;
+                if (sa_pressed(SA_RIGHT, frame_no)) skey = -4;
+                if (sa_pressed(SA_CONFIRM, frame_no)) skey = -5;
+                if (sa_pressed(SA_CANCEL, frame_no)) skey = -0x10;
+                int sres = skey ? selecthero_key(g_select, g_audio, skey,
+                                                 &sel_hero)
+                                : SELH_NONE;
+                if (sres == SELH_NONE &&
+                    IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
+                    Vector2 mp = GetMousePosition();
+                    sres = selecthero_touch(g_select, g_audio,
+                                            (int)(mp.x * vp->w /
+                                                  GetScreenWidth()),
+                                            (int)(mp.y * vp->h /
+                                                  GetScreenHeight()),
+                                            &sel_hero);
                 }
-                if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
-                    sel_hero = (sel_hero + 2) % 3;
-                    audio_play_sfx(g_audio, 0x1b);
-                }
-                if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
-                    audio_play_sfx(g_audio, 0x1c);
+                if (sres == SELH_CONFIRM) {
+                    /* setLoadType(1) -> carga del area; puente provisional
+                     * a world_setup hasta portar la carga (fallo #10). */
                     if (world_setup(sel_hero * 6) == 0) {
                         g_app_state = APP_PLAYING;
                         /* setGameStatusGamePlaying caso 1 @0x5a8c4: contador
@@ -1710,9 +1706,17 @@ int main(int argc, char **argv)
                          * arranca play2 @0x68b64 tras 0x14 ticks). */
                         s_bgm_tick = 1;
                     }
+                } else if (sres == SELH_CANCEL) {
+                    /* setGameStatusGameMenu(8): seleccion de slot
+                     * (drawNewGame @0x4af70, sin port: fallo #10) -> de
+                     * momento menu principal. */
+                    if (g_boot) {
+                        boot_reenter_title(g_boot);
+                        g_app_state = APP_BOOT;
+                    } else {
+                        g_app_state = APP_TITLE;
+                    }
                 }
-                if (IsKeyPressed(KEY_ESCAPE))
-                    g_app_state = APP_TITLE;
             }
             /* El BGM de los menus (boot case 6: audio_play_bgm(b->audio, 0)
              * @0x3a1ec) necesita UpdateMusicStream cada frame; sin esto el
@@ -2281,6 +2285,7 @@ int main(int argc, char **argv)
     if (g_audio) audio_free(g_audio);
     for (int i = 0; i < 3; i++)
         if (sel_pd[i]) paperdoll_free(sel_pd[i]);
+    selecthero_free(g_select);
     if (g_dialog) dialog_free(g_dialog);
     for (int i = 0; i < 0x91; i++)
         free(g_objimg[i]);

@@ -20,7 +20,7 @@ clean:
 # raylib con libraylib.a en $(RAYLIB_HOME)/src; en el sandbox: ../raylib-src).
 RAYLIB_HOME ?= ../raylib-src
 RAYLIB_LDFLAGS ?= -lX11 -lXrandr -lXi -lXcursor -lXinerama -lGL
-RAYAPP_SRC := $(filter-out src/main.c src/audio.c,$(SRC)) src/audio.c src/grp.c src/openimgs.c src/boot.c src/mainmenu.c src/optionsmenu.c src/rayapp.c
+RAYAPP_SRC := $(filter-out src/main.c src/audio.c,$(SRC)) src/audio.c src/grp.c src/openimgs.c src/boot.c src/mainmenu.c src/optionsmenu.c src/selecthero.c src/rayapp.c
 
 build/rayapp: $(RAYAPP_SRC) $(RAYLIB_HOME)/src/libraylib.a
 >mkdir -p build

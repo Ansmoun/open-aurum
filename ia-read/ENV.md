@@ -451,6 +451,47 @@ Ejecucion:
      se puede deducir sin referencia visual (el panel funcional actual:
      fill 0x0c0c1a@e0 + linea 0x5a5a9c + borde 0x3a3a6c queda hasta
      tener capturas del movil).
+  c6. IA de enemigos + invocacion de esqueletos en el mapa 1 (updateEnemy
+      UnitCommon @0x64260 completo -> port/src/enemyai.{c,h}; suite 24/24):
+      (1) Handler 8 REAL (runResult @0x3714a): la tabla de grupos ES la
+      de triples de spawn de loadMap (0x101 records stride 6, ELF vaddr
+      0xc2f5c via slot GOT 0x7951c = file offset 0xc1f5c por LOAD1 -0x1000;
+      ERROR a evitar: 0xc2f5c NO es offset de fichero). Record = {id_capa3
+      s16, char_idx s16, type s16/s8@+4}; C se valida contra 0x101 e indexa
+      directo; C>=0x101 -> addNewUnit(0xffff,0xff) = no-op. D==1 add:
+      addNewUnit(entry[2], entry[4]) + dropUnit(spawnX[F], spawnY[F], u[0],1)
+      + createParticleObject (deuda render); D==2: deleteGroupUnit. A=12
+      solo se usa en el caso especial monster 0x112 (boss evento) - no
+      aplica al grupo 212. spawnX/spawnY = celdas capa3 0xb7 (cap 20,
+      spawnpoint_x/y del NpcLayer3Result del port; mapa 1 tiene 3: (12,16),
+      (15,18), (18,17)).
+      (2) Grupo 212 = CURSED SKELETON: record {-1, 239, 1} -> char_idx 239,
+      type 1 (enemigo); nombre via CHAR_NAME[239*0x39+8] -> strtable
+      "Cursed Skeleton". CHAR_DATA[239]: kind 0, speed 3, rng 50
+      (u[0x14] = rango^2 = 2500).
+      (3) searchAndSetEnemyTarget @0x57b80 portado (enemyai_search_target):
+      comparador inicial 0xf4240, rango global u32 @ELF 0x7cd78 (slot GOT
+      0x79b64) init 15876 = 126^2 (7 tiles); enemigos buscan lista tipo 0
+      (party), heroes lista tipo 1; u[0xa0/0xa2] = modo/idx del objetivo.
+      (4) Maquina de estados completa: 0xa spawn, 0 busqueda + free move,
+      1 paseo (rotate +-1 por decideRun 0x32), 3 persecucion (gates 0x3c/
+      0xf0 map6) con moveFieldUnitToTarget @0x6a2b4 (probes diag/y/x,
+      wall-slide 8 intentos), 2 ataque (frame_ac % len == len-1 ->
+      ACTION_ATTACK_commonAct, len via paperdoll_block_frames), 4 muerte
+      (particle + delete en ac>=6), 5 skill/tinte, 0x2d, veneno frame%5.
+      DEUDAS documentadas en enemyai.c: getRewardFromTarget (loot, M2d),
+      rama map-type 6 (cash dungeon), particulas de muerte/materiales.
+      (5) Cableado: tick por unidad a6==1 tras unit_update_action_count;
+      u[0] = pool idx ahora lo fija unitpool_add_new_unit; draw de no-
+      heroes por status (idle/walk/attack/death, rombo si ac>=6 en muerte);
+      ELIMINADOS los 3 enemigos demo de tiles fijos. Verificado headless:
+      3 esqueletos spawn en los spawn points (rec 4 trig [2,7,0,19,3] al
+      fin de cs3), persiguen al party con pasos de speed 3 (diag 7/10) y
+      deambulan al salir del rango de 126px; evidencia docs/evidencia/
+      esqueletos_f3000.png y esqueletos_f3200.png (diff bbox 2,2..449,277
+      entre f3000 y f3200 = movimiento). Trazas de diagnostico:
+      RAYAPP_EVENT_TRACE (matcheo de records) y RAYAPP_EAI_TRACE
+      (resultado de search).
   d. Fallo #10 (FALLOS.md): drawNewGame @0x4af70 (seleccion de slot) sin
      portear; cancelar en seleccion va al menu en vez de slots.
   e. Render JP/KO: fuente sin glifos CJK (mostrara '?'); decision pendiente.

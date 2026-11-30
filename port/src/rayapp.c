@@ -36,6 +36,7 @@
 #undef Camera
 
 #include "paperdoll.h"
+#include "enemyai.h"
 #include "map.h"
 #include "camera.h"
 #include "dialog.h"
@@ -146,6 +147,10 @@ static EventEnv g_eenv;
 static unsigned short g_event_globals[1024];  /* globals s16 (tipo 3 / handler 1) */
 static unsigned char g_flagbytes[1024];       /* flagbytes (0x16/0x19, handlers 19/22) */
 static int g_dialog_scene;                   /* escena abierta (dialogKeyPressed) */
+
+/* ---- IA de enemigos (enemyai.c: updateEnemyUnitCommon @0x64260) ---- */
+static EnemyAIEnv g_eaienv;
+static NpcLayer3Result g_npc_layer3;   /* spawnX/spawnY = puntos 0xb7 de capa3 */
 
 /* ---- cutscene de la apertura (setCutScene @0x3516c / runCutScene
  * @0x352c8; status 6 del motor @0x65d9e). g_cs se pone a cero UNA vez en
@@ -526,6 +531,41 @@ static void mv_on_sword_attack(void *ud, unsigned char *u)
 {
     (void)ud;
     combat_search_sword_unit_attack(&g_cenv, u);
+}
+
+/* ---- hooks de enemyai.c (updateEnemyUnitCommon) ---- */
+static void eai_set_status(unsigned char *u, int st)
+{
+    unit_set_status((UnitStat *)u, st, &g_uhooks, &g_pause_byte);
+}
+
+static void eai_delete_unit(int type, int idx)
+{
+    unitpool_delete_unit(&g_pool, type, idx);
+}
+
+static void eai_attack_act(unsigned char *u)
+{
+    combat_action_attack_common_act(&g_cenv, u);
+}
+
+/* largo del bloque de ataque del paperdoll de la unidad (estado 2):
+ * equivalente de getArrayDataLength sobre la tabla de anims que lee el
+ * original en el case 2 de updateEnemyUnitCommon. */
+static int eai_attack_anim_len(unsigned char *u)
+{
+    int id = (int)((u - g_units) / 0x1e0);
+    Paperdoll *pd = unit_vis_paperdoll(id);
+    if (!pd)
+        return 0;
+    return paperdoll_block_frames(pd, STATE_ATTACK,
+                                  paperdoll_mini_dir(u[0x97]));
+}
+
+static void eai_put_event(int p1, int p2, int p3, int p4)
+{
+    event_put(&g_eenv, p1, p2, p3, p4);
+    event_run(&g_eenv);
 }
 
 /* MEJORA pedida (desviacion consciente): el original solo soporta 1 seguidor
@@ -1226,11 +1266,41 @@ static void eh_on_ui(struct EventEnv *ev, int c, int f)
     snprintf(g_item_msg, sizeof g_item_msg, "UI %d %d", c, f);
 }
 
-static void eh_on_group(struct EventEnv *ev, int add, int c)
+static void eh_on_group(struct EventEnv *ev, int add, int c, int pos_idx)
 {
     (void)ev;
-    snprintf(g_item_msg, sizeof g_item_msg, "GROUP %s %d",
-             add ? "spawn" : "delete", c);
+    /* handler 8 @0x3714a: la tabla de grupos es la de triples de spawn
+     * (0x101 records @ELF 0xc2f5c via slot GOT 0x7951c; C indexa directo
+     * con validacion < 0x101, el fallback del original es no-op).
+     * add: addNewUnit(entry[2], entry[4]) + dropUnit(spawnX[F], spawnY[F])
+     * + createParticleObject; delete: deleteGroupUnit(entry[4], entry[2]).
+     * spawnX/spawnY = los puntos 0xb7 de capa3 (cap 20, loadMap @0x35b6c). */
+    if (c < 0 || c >= NPC_SPAWN_TABLE_COUNT)
+        return;
+    const NpcSpawnRec *r = &npc_spawn_table()[c];
+    if (!add) {
+        unitpool_delete_group_unit(&g_pool, r->type, r->char_idx);
+        snprintf(g_item_msg, sizeof g_item_msg, "GROUP delete %d", c);
+        return;
+    }
+    if (r->char_idx < 0)
+        return;
+    unsigned char *u = unitpool_add_new_unit(&g_pool, r->char_idx, r->type);
+    if (!u)
+        return;
+    if (r->type == 1)
+        u[0xd9] = 1;
+    int px = 0, py = 0;
+    if (pos_idx >= 0 && pos_idx < g_npc_layer3.n_spawnpoint) {
+        px = g_npc_layer3.spawnpoint_x[pos_idx];
+        py = g_npc_layer3.spawnpoint_y[pos_idx];
+    }
+    unitpool_drop_unit(&g_pool, (unsigned)px, (unsigned)py, u[0], 1);
+    /* createParticleObject(cOtP(x), cOtP(y) - 0xa, 1, 5, 2) @0x372a8:
+     * el id de particula iria a u[0x1dc]; el pool de particulas es deuda
+     * del render (objdraw). */
+    snprintf(g_item_msg, sizeof g_item_msg, "GROUP spawn %d (char %d)",
+             c, r->char_idx);
 }
 
 /* handler 11: teleport del lider al tile (D, A); removeUnitPosition +
@@ -1441,7 +1511,6 @@ static int world_setup(int leader_char)
     /* --- NPCs/enemigos de capa3 (loop de loadMap @0x35b6c sobre la copia
      * del board, stride 0x33 columnas; ANTES de eventGateCheck, que escribe
      * 200 en celdas de trigger que la tabla podria consumir) --- */
-    static NpcLayer3Result g_npc_layer3;
     int n_npc = npc_load_layer3((unsigned short *)(g_board + 0x32da), g_m->w,
                                 g_m->h, 0x33, &g_pool, 1, &g_npc_layer3);
     npc_register_occ(&g_pool);
@@ -1493,14 +1562,6 @@ static int world_setup(int leader_char)
     g_moveenv.on_sword_attack = mv_on_sword_attack;
     g_moveenv.on_reset_combo = NULL;   /* resetCombo: deuda M2b */
 
-    /* enemigos (setMyStat rama enemigo + CHAR_DATA real) */
-    for (int i = 0; i < 3; i++) {
-        unsigned char *u = unitpool_add_new_unit(&g_pool, 1 + i, 1);
-        u[0] = (unsigned char)((u - g_units) / 0x1e0); /* byte 0 = indice */
-        u[0xd9] = 1;
-        unitpool_drop_unit(&g_pool, (unsigned)(14 + i * 2), (unsigned)(9 + i), u[0], 1);
-    }
-
     /* --- combate (M2a): env con globals de fichero; la rama lider queda
      * inactiva (weapon_combo_short = -1, combo/arma M2b). leader_idx =
      * pool idx del heroe 0. --- */
@@ -1520,6 +1581,22 @@ static int world_setup(int leader_char)
     g_cenv.put_event = cenv_put_event;
     g_cenv.set_status = cenv_set_status;
     g_cenv.kill_streak = 1;   /* init del fichero (0x89c38) */
+
+    /* --- IA de enemigos (updateEnemyUnitCommon @0x64260): rango de
+     * busqueda *(0x7cd78) = 15876 px^2 (126 px), init del fichero. --- */
+    memset(&g_eaienv, 0, sizeof g_eaienv);
+    g_eaienv.pool = &g_pool;
+    g_eaienv.set_status = eai_set_status;
+    g_eaienv.set_damage_print = cenv_print;
+    g_eaienv.delete_unit = eai_delete_unit;
+    g_eaienv.put_event = eai_put_event;
+    g_eaienv.attack_act = eai_attack_act;
+    g_eaienv.rand_less = cenv_rand;
+    g_eaienv.attack_anim_len = eai_attack_anim_len;
+    g_eaienv.cur_map_id = (const unsigned char *)&g_cur_map;
+    g_eaienv.map_data = MAP_DATA;
+    g_eaienv.search_range = 15876;
+    g_eaienv.leader_idx = (unsigned char)g_hero[0].pool_idx;
 
     /* --- boss (Marduk id 0x6f) --- */
     memset(&g_boss, 0, sizeof g_boss);
@@ -2295,6 +2372,16 @@ int main(int argc, char **argv)
             unit_update_action_count((UnitStat *)uu, g_pause_byte);
         }
 
+        /* updateEnemyUnitCommon @0x64260: corre por TODA unidad enemiga
+         * (a6 == 1) viva o en status 4 (la limpieza de muerte es su case 4;
+         * el delete del pool invalida la entrada, no el slot del loop). */
+        for (int i = 0; i < MAX_UNITS; i++) {
+            unsigned char *uu = g_units + (size_t)i * 0x1e0;
+            if (!uu[0xd8] || *(short *)(uu + 0xa6) != 1)
+                continue;
+            enemyai_update(&g_eaienv, uu);
+        }
+
         /* productor de guia de quest (drawWarStat @0x5cc16), aproximacion
          * funcional: en el original, con el byte de guia a 0x19 y el
          * progreso de la guia al objetivo de su tabla, hace
@@ -2381,6 +2468,14 @@ int main(int argc, char **argv)
                     g_units + (size_t)g_hero[i].pool_idx * 0x1e0;
                 fprintf(stderr, " f%d(%d,%d)", i,
                         *(const short *)(uu + 0x92), *(const short *)(uu + 0x94));
+            }
+            for (int i = 0; i < MAX_UNITS; i++) {
+                const unsigned char *uu = g_units + (size_t)i * 0x1e0;
+                if (!uu[0xd8] || *(const short *)(uu + 0xa6) != 1) continue;
+                fprintf(stderr, " e%d[%d](%d,%d)st%d",
+                        i, *(const short *)(uu + 2),
+                        *(const short *)(uu + 0x92), *(const short *)(uu + 0x94),
+                        ((const UnitStat *)uu)->status_96);
             }
             fprintf(stderr, "\n");
         }
@@ -2496,10 +2591,31 @@ int main(int argc, char **argv)
                     const unsigned char *u = g_units + (size_t)id * 0x1e0;
                     Paperdoll *pd = unit_vis_paperdoll(id);
                     if (*(const short *)(u + 4) >= 0 && pd) {
+                        /* estado visual por status de unidad (drawUnit
+                         * @0x31991 via getMyAnimNumber): 0/0xa idle,
+                         * 1/3 caminar, 2 ataque, 4 muerte (el original
+                         * elimina la unidad en frame_ac >= 6). */
+                        int st = ((const UnitStat *)u)->status_96;
+                        int pst = STATE_IDLE;
+                        if (st == 1 || st == 3) pst = STATE_WALK;
+                        else if (st == 2) pst = STATE_ATTACK;
+                        else if (st == 4) pst = STATE_DEATH;
                         int mini = paperdoll_mini_dir(u[0x97]);
-                        int nf = paperdoll_block_frames(pd, STATE_IDLE, mini);
-                        if (nf > 0)
-                            paperdoll_draw_frame(pd, STATE_IDLE, mini,
+                        int nf = paperdoll_block_frames(pd, pst, mini);
+                        if (st == 4 && ((const UnitStat *)u)->frame_ac >= 6) {
+                            for (int r = -4; r <= 4; r++) {
+                                int yy = spy + r;
+                                if (yy < 0 || yy >= vp->h) continue;
+                                int half = 4 - abs(r);
+                                for (int c = -half; c <= half; c++) {
+                                    int xx = spx + c;
+                                    if (xx < 0 || xx >= vp->w) continue;
+                                    uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
+                                    p[0] = 0xc0; p[1] = 0x20; p[2] = 0x20; p[3] = 0xff;
+                                }
+                            }
+                        } else if (nf > 0)
+                            paperdoll_draw_frame(pd, pst, mini,
                                                  ((UnitStat *)u)->frame_ac % nf,
                                                  vp, spx, spy);
                     } else if (*(const short *)(u + 4) >= 0) {

@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "unitpool.h"
 #include "gamedata.h"
 #include "paperdoll.h"
@@ -96,6 +97,7 @@ unsigned char *unitpool_add_new_unit(const UnitPoolEnv *env, int monster_id,
     unsigned char *u = unitpool_get_unit_from_pool(env);
     if (!u)
         return 0;
+    u[0] = (unsigned char)((u - env->units) / 0x1e0);
     *(short *)(u + 0xa6) = (short)type;
     unsigned char *counts = env->unit_counts;
     unsigned char *list = env->unit_index;
@@ -297,5 +299,68 @@ void unitpool_spawn_monster(const UnitPoolEnv *env, unsigned char *event_unit,
         unit_set_status((UnitStat *)u, 10, env->status_hooks,
                         env->pause_byte);
         u[0xd9] = 1;
+    }
+}
+
+/* removeUnitPosition @0x33598 (compartido por deleteUnit/deleteGroupUnit). */
+static void pool_remove_unit_position(const UnitPoolEnv *env, int tx, int ty,
+                                      int idx)
+{
+    unsigned char *board = env->field_map;
+    if (tx < 0 || ty < 0 || tx >= (signed char)board[0x5155] ||
+        ty >= (signed char)board[0x5156])
+        return;
+    unsigned char *cell = board + tx * 0x33 + ty + 0x4728 + 4;
+    if (*cell == (unsigned char)idx)
+        *cell = 0xff;
+}
+
+/* deleteUnit @0x5911c. */
+void unitpool_delete_unit(const UnitPoolEnv *env, int type, int idx)
+{
+    if (type < 0 || type > 1)
+        return;
+    int count = (signed char)env->unit_counts[type];
+    unsigned int *list = (unsigned int *)(env->unit_index + type * 0xa0);
+    int found = -1;
+    for (int i = 0; i < count; i++) {
+        unsigned char *u = env->units + (size_t)list[i] * 0x1e0;
+        if (u[0] == idx) {
+            found = i;
+            break;
+        }
+    }
+    if (found < 0)
+        return;
+    unsigned char *u = env->units + (size_t)list[found] * 0x1e0;
+    pool_remove_unit_position(env, (int)*(short *)(u + 0x92) / 0x12,
+                              (int)*(short *)(u + 0x94) / 0x12, u[0]);
+    u[0xd8] = 0;
+    for (int i = found; i < count - 1; i++)
+        list[i] = list[i + 1];
+    env->unit_counts[type] = (unsigned char)(count - 1);
+}
+
+/* deleteGroupUnit @0x59088. */
+void unitpool_delete_group_unit(const UnitPoolEnv *env, int type,
+                                int monster_id)
+{
+    if (type < 0 || type > 1)
+        return;
+    int count = (signed char)env->unit_counts[type];
+    unsigned int *list = (unsigned int *)(env->unit_index + type * 0xa0);
+    for (int i = 0; i < count; ) {
+        unsigned char *u = env->units + (size_t)list[i] * 0x1e0;
+        if (*(short *)(u + 2) != (short)monster_id) {
+            i++;
+            continue;
+        }
+        pool_remove_unit_position(env, (int)*(short *)(u + 0x92) / 0x12,
+                                  (int)*(short *)(u + 0x94) / 0x12, u[0]);
+        u[0xd8] = 0;
+        for (int j = i; j < count - 1; j++)
+            list[j] = list[j + 1];
+        count--;
+        env->unit_counts[type] = (unsigned char)count;
     }
 }

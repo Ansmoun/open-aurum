@@ -10,6 +10,7 @@
  * El estado del juego (globals, items, oro, unidades) vive fuera: EventHooks.
  * Hook NULL = el motor con ese global a cero / accion descartada.
  */
+#include <stdio.h>
 #include "event.h"
 #include "unitpool.h"
 
@@ -96,6 +97,11 @@ int event_run_one_line(struct EventEnv *ev, int slot)
         }
         if (ok && event_check(ev, i, 1) && ev->match_count < 256)
             ev->matches[ev->match_count++] = (uint16_t)i;
+        if (ok && getenv("RAYAPP_EVENT_TRACE"))
+            fprintf(stderr, "traza rec %d: trig[%d %d %d %d %d %d] ok=%d check=%d\n",
+                    i, rec->trig[0], rec->trig[1], rec->trig[2], rec->trig[3],
+                    rec->trig[4], rec->trig[5], ok,
+                    event_check(ev, i, 1));
     }
     for (j = 0; j < ev->match_count; j++)
         run_result(ev, ev->matches[j]);
@@ -344,10 +350,12 @@ static void run_result(struct EventEnv *ev, int idx)
             break;
         case 8:
             /* grupos @0x3714a: D==1 addNewUnit(entry[2], entry[4]) +
-             * dropUnit/particulas; D==2 deleteGroupUnit. La tabla de grupos
-             * (6 B/entry, count en pool) vive en el juego. */
+             * dropUnit(spawnX[F], spawnY[F]) + particulas; D==2
+             * deleteGroupUnit. La tabla es la de triples de spawn
+             * (0x101 records @ELF 0xc2f5c via slot GOT 0x7951c);
+             * C se valida contra el conteo (0x101) y indexa directo. */
             if (h->on_group)
-                h->on_group(ev, ins->d == 1, c16);
+                h->on_group(ev, ins->d == 1, c16, ins->f);
             break;
         case 11:
             /* teleport @0x3639a: C!=0 -> skip. px = cOtP(D), py = cOtP(A)

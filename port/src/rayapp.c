@@ -821,6 +821,15 @@ static int g_dlg_lines;
 static uint8_t *g_dlg_head;      /* dialogHeadImg (createImage @0x5a0b8) */
 static int g_dlg_head_w, g_dlg_head_h;
 static int g_dlg_head_idx = -1;
+/* imagenes de cutscene (loadCutSceneImage @0x570c0): rutas extraidas del
+ * ELF (literal pool 0x471a0..0x471d4). modo 0 (op 11 sub 0, 6 imgs):
+ * effect_244/278/279/33/208/209; modo 1 (sub 1, 5 imgs):
+ * effect_191/290/291/292/294 (res/img/effect/). */
+#define CSFX_MAX 6
+static uint8_t *g_csfx_img[CSFX_MAX];
+static int g_csfx_w[CSFX_MAX], g_csfx_h[CSFX_MAX];
+static int g_csfx_n;
+
 /* questState (putQuestReceiveData @0x36462: questState[C] = (s8)F);
  * el port solo trackea las 8 primeras quests de la intro. */
 static int8_t g_quest_state[8];
@@ -1144,18 +1153,35 @@ static void csh_dialog(void *ud, int scene)
     open_dialog_scene(scene);   /* dialogStore @0x893A4 + status 2 @0x5a8c4 */
 }
 
-/* loadCutSceneImage @0x570c0 / freeCutSceneImage @0x571d8: no-op (las
- * imagenes de cutscene son rutas construidas en runtime sin ficheros en
- * res/; el interprete espera sobre pass igualmente). */
+/* loadCutSceneImage @0x570c0 (port): carga las imagenes del efecto segun
+ * el modo (sub del op 11). */
+static const int CSFX_MODE0[] = { 244, 278, 279, 33, 208, 209 };
+static const int CSFX_MODE1[] = { 191, 290, 291, 292, 294 };
+static void csh_image_free(void *ud);
 static void csh_image_load(void *ud, int mode)
 {
     (void)ud;
-    fprintf(stderr, "cutscene image %d: sin asset (no-op)\n", mode);
+    csh_image_free(NULL);
+    const int *ids = (mode == 0) ? CSFX_MODE0 : CSFX_MODE1;
+    g_csfx_n = (mode == 0) ? (int)(sizeof CSFX_MODE0 / sizeof CSFX_MODE0[0])
+                           : (int)(sizeof CSFX_MODE1 / sizeof CSFX_MODE1[0]);
+    for (int i = 0; i < g_csfx_n; i++) {
+        char p[256];
+        snprintf(p, sizeof p, "%s/img/effect/effect_%d.png", g_assets_root, ids[i]);
+        g_csfx_img[i] = image_load_png(p, &g_csfx_w[i], &g_csfx_h[i]);
+        if (!g_csfx_img[i])
+            fprintf(stderr, "cutscene image %d: no se pudo cargar %s\n", mode, p);
+    }
 }
 
 static void csh_image_free(void *ud)
 {
     (void)ud;
+    for (int i = 0; i < CSFX_MAX; i++) {
+        free(g_csfx_img[i]);
+        g_csfx_img[i] = NULL;
+    }
+    g_csfx_n = 0;
 }
 
 /* checkRunCutScene @0x35274: setGameStatusGamePlaying(1) +
@@ -2114,15 +2140,24 @@ int main(int argc, char **argv)
                 refresh_unit_arrays();
                 camera_update(&g_cam, &g_camenv, g_upx, g_upy, MAX_UNITS);
                 camera_draw_limits(&g_cam);
-                /* pacing de drawCutScene @0x58174..0x58196: img_a++ por
-                 * frame; con img_a > 0x1e -> pass++ e img_a = (s16)img_b
-                 * (incondicional; passCutScene se hereda). */
-                g_cs.img_a++;
-                if (g_cs.img_a > 0x1e) {
-                    g_cs.pass = (signed char)(g_cs.pass + 1);
-                    g_cs.img_a = (short)g_cs.img_b;
-                }
                 cutscene_run(&g_cs, &g_csenv);
+                /* pacing de drawCutScene @0x58174..0x58196: img_a++ por
+                 * frame; con img_a > 0x1e -> pass++ e img_a = (s16)img_b.
+                 * ADAPTACION port: el original avanza el contador con el
+                 * efecto cargado en su fase de dibujo y el tail del
+                 * interprete solo resetea pass con (st[0]==0 && pass==0);
+                 * aqui el pacing solo corre con efecto activo (img_b 0/1)
+                 * para que el op 11 encuentre pass==-1 y dispare su init:
+                 * sin esto el pass heredado avanza entre steps y el efecto
+                 * se salta entero (verificado headless: cs op11 con pass=0
+                 * img_b=-1 x222, sin imagenes). */
+                if (g_cs.img_b == 0 || g_cs.img_b == 1) {
+                    g_cs.img_a++;
+                    if (g_cs.img_a > 0x1e) {
+                        g_cs.pass = (signed char)(g_cs.pass + 1);
+                        g_cs.img_a = (short)g_cs.img_b;
+                    }
+                }
             }
         } else {
         /* ---------- input ---------- */
@@ -2603,6 +2638,44 @@ int main(int argc, char **argv)
          * @0x89488: 0=negro, 0xff=visible. En bss flag=0: sin overlay. */
         if (g_fade_flag && g_fade_level < 0xff)
             fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x000000, 255 - g_fade_level);
+
+        /* efecto de cutscene (drawCutScene @0x58154, rama del efecto):
+         * mientras el op 11 tiene el efecto activo (img_b = sub 0/1),
+         * blit de la imagen del pass actual centrada en pantalla. Aproxi
+         * macion: el original elige posicion/alpha por pass con jumptable
+         * (FUN_000581ae); aqui imagen por indice de pass, alpha completo. */
+        if (g_cs_active && (g_cs.img_b == 0 || g_cs.img_b == 1) &&
+            g_csfx_n > 0) {
+            static int s_fx_last = -1;
+            int fx_key = g_cs.id * 10 + g_cs.img_b;
+            if (fx_key != s_fx_last) {
+                s_fx_last = fx_key;
+                fprintf(stderr, "cutscene FX activo (cs=%d img_b=%d pass=%d) en frame %d\n",
+                        g_cs.id, g_cs.img_b, g_cs.pass, frame_no);
+            }
+            int pi = g_cs.pass;
+            if (pi < 0) pi = 0;
+            if (pi >= g_csfx_n) pi = g_csfx_n - 1;
+            const uint8_t *s = g_csfx_img[pi];
+            if (s) {
+                int iw = g_csfx_w[pi], ih = g_csfx_h[pi];
+                int ox = (vp->w - iw) / 2, oy = (vp->h - ih) / 2;
+                for (int j = 0; j < ih; j++) {
+                    int yy = oy + j;
+                    if (yy < 0 || yy >= vp->h) continue;
+                    for (int i = 0; i < iw; i++) {
+                        int xx = ox + i;
+                        if (xx < 0 || xx >= vp->w) continue;
+                        const uint8_t *q =
+                            s + ((size_t)j * iw + i) * 4;
+                        if (q[3] == 0) continue;
+                        uint8_t *p =
+                            vp->px + ((size_t)yy * vp->w + xx) * 4;
+                        p[0] = q[0]; p[1] = q[1]; p[2] = q[2]; p[3] = 0xff;
+                    }
+                }
+            }
+        }
 
         /* dialogo (drawDialog @0x5ac54 + composicion del original segun la
          * referencia visual acordada): SOLO los que tienen dialogHead

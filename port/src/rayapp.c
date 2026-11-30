@@ -821,6 +821,12 @@ static int g_dlg_lines;
 static uint8_t *g_dlg_head;      /* dialogHeadImg (createImage @0x5a0b8) */
 static int g_dlg_head_w, g_dlg_head_h;
 static int g_dlg_head_idx = -1;
+/* questState (putQuestReceiveData @0x36462: questState[C] = (s8)F);
+ * el port solo trackea las 8 primeras quests de la intro. */
+static int8_t g_quest_state[8];
+/* productor de guia de quest (drawWarStat @0x5cc16): temporizador del
+ * banner de guia (el short de guia del original). */
+static int s_guide_tick;
 static int g_dlg_img_number;     /* dialogImgNumber (sel de heroe) */
 
 /* Entradas marcador de prueba ('이티' en EUC-KR = C0 CC C6 BC): re-inyectadas
@@ -1217,6 +1223,8 @@ static void eh_on_teleport(struct EventEnv *ev, int tx, int ty)
 static void eh_on_quest(struct EventEnv *ev, int c, int state)
 {
     (void)ev;
+    if (c >= 0 && c < (int)(sizeof g_quest_state / sizeof g_quest_state[0]))
+        g_quest_state[c] = (int8_t)state;
     snprintf(g_item_msg, sizeof g_item_msg, "QUEST %d estado %d", c, state);
 }
 
@@ -2250,6 +2258,21 @@ int main(int argc, char **argv)
             if (!uu[0xd8] || ((UnitStat *)uu)->status_96 == 4)
                 continue;
             unit_update_action_count((UnitStat *)uu, g_pause_byte);
+        }
+
+        /* productor de guia de quest (drawWarStat @0x5cc16), aproximacion
+         * funcional: en el original, con el byte de guia a 0x19 y el
+         * progreso de la guia al objetivo de su tabla, hace
+         * putEvent(2,0xf,3,id) y apaga la guia. Aqui: quest 0 aceptada
+         * (state 2 via rec 1, fin de cs4) -> banner 90 frames ->
+         * putEvent(2,15,3,0) (rec 2 del mapa 1: quest 0 completada +
+         * setCutScene(5)). Pendiente 1:1: tablas de guia del juego. */
+        if (!g_cs_active && g_quest_state[0] == 2) {
+            if (++s_guide_tick >= 90) {
+                s_guide_tick = 0;
+                event_put(&g_eenv, 2, 15, 3, 0);
+                event_run(&g_eenv);
+            }
         }
 
         /* drawUnitEffect @0x6b464 (rama SFX con param_4 == 0xffffffff y

@@ -262,9 +262,9 @@ static void ev_sim_ui(EventEnv *e, int c, int f)
 {
     (void)e; printf("UI %d %d\n", c, f);
 }
-static void ev_sim_group(EventEnv *e, int add, int c)
+static void ev_sim_group(EventEnv *e, int add, int c, int pos_idx)
 {
-    (void)e; printf("GROUP %d %d\n", add, c);
+    (void)e; (void)pos_idx; printf("GROUP %d %d\n", add, c);
 }
 static void ev_sim_teleport(EventEnv *e, int x, int y)
 {

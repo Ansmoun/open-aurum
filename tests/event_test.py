@@ -195,6 +195,12 @@ def run_result_ref(rec, out):
                 continue
             if (ins.c & 0xFFFF) == 0:
                 out.append("DIALOG %d" % (ins.f & 0xFFFF))
+            elif (ins.c & 0xFFFF) in (10, 11):
+                # C==10 (0x36a68) y C==11 (0x36a80) comparten el prefijo
+                # globals[143]=(s16)F @0x36a6a (ldrsh r0 + bl 0x7baf4); C==11
+                # ademas setUnitStatus(leader,0) @0x68df0 + setCutScene
+                # @0x3516c (hook on_cutscene, sin salida en eventsim).
+                out.append("FLAG 143 0 %d" % (ins.f & 0xFFFF))
             else:
                 out.append("UI %d %d" % (c16, ins.f & 0xFFFF))
         elif ident == 8:

@@ -517,6 +517,9 @@ int event_set_parse(EventSet *set, const uint8_t *data, int len)
     memset(set, 0, sizeof *set);
     if (len < 1)
         return -1;
+    if (getenv("RAYAPP_EVENT_DUMP"))
+        fprintf(stderr, "event_set_parse: %d records, %d bytes\n", data[0],
+                len);
     count = data[pos++];
     set->rec = (EventRecord *)calloc(count > 0 ? count : 1, sizeof(EventRecord));
     if (!set->rec)
@@ -575,6 +578,16 @@ int event_set_parse(EventSet *set, const uint8_t *data, int len)
             op->a = o[7];
             op->f = o[8];
             op->g = o[9];
+        }
+        if (getenv("RAYAPP_EVENT_DUMP")) {
+            fprintf(stderr, "rec %d: trig[%d %d %d %d %d %d] ncond=%d nins=%d\n",
+                    set->count, rec->trig[0], rec->trig[1], rec->trig[2],
+                    rec->trig[3], rec->trig[4], rec->trig[5], ncond, limit);
+            for (int k = 0; k < limit; k++)
+                fprintf(stderr, "  ins %d: type=%d B=%d C=%d D=%d E=%d "
+                        "A=%d F=%d\n", k, rec->instr[k].type,
+                        rec->instr[k].b, rec->instr[k].c, rec->instr[k].d,
+                        rec->instr[k].e, rec->instr[k].a, rec->instr[k].f);
         }
         pos += n * 2;
         set->count++;

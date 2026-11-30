@@ -117,6 +117,15 @@ static void pair_lookup(int slot, int costume, int *file_id, int *variant)
     }
 }
 
+/* file id del atlas de la espada (swordImage_N / swordData_N, estela del
+ * arma via loadMySword @0x69074 -> checkAndCreateSword @0x53b78). */
+int paperdoll_sword_file_id(int sword_id)
+{
+    int fid, variant;
+    pair_lookup(SLOT_SWORD, sword_id, &fid, &variant);
+    return fid;
+}
+
 Paperdoll *paperdoll_load(const char *assets_root, const int part_id[NUM_SLOTS], int entry)
 {
     Paperdoll *p = calloc(1, sizeof(Paperdoll));

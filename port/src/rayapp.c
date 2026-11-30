@@ -169,6 +169,10 @@ static char g_item_msg[128] = "I: muestra items";
 static MoveEnv g_moveenv;
 static unsigned char g_input_buffer = 8;      /* dir bufferizada de respaldo */
 static unsigned char g_attack_pending = 0;    /* byte global de ataque pendiente */
+/* cola de encadenado del combo (warKeyFire @0x5796c pone el queue byte a 1
+ * aunque el lider este en status 2; updateCombo @0x5be14 lo consume al
+ * terminar el swing para lanzar el siguiente golpe). */
+static unsigned char g_attack_chain = 0;
 
 /* ---- combate (combat.c: normalHitUnit @0x61634 y órbita, M2a) ---- */
 static CombatEnv g_cenv;
@@ -327,6 +331,7 @@ typedef struct {
     int state;
     int dir;
     int attack_done;
+    int combo;       /* golpe actual de la cadena (updateCombo @0x5be14) */
     int wall_dir;    /* u[0x97] en modo rozar-pared (0xb4) */
     int wall_sign;   /* u[0xb6]: sentido de rotacion contra paredes */
     Paperdoll *pd;
@@ -409,6 +414,36 @@ static Paperdoll *unit_vis_paperdoll(int id)
         fprintf(stderr, "paperdoll de unidad %d (char %d) no cargo\n",
                 id, *(const short *)(u + 2));
     return v->pd;
+}
+
+/* Estela del arma (loadMySword @0x69074 -> checkAndCreateSword @0x53b78):
+ * atlas swordData/swordData_%d.dat + swordImage/swordImage_%d.png con el
+ * file id de la espada equipada (SLOT_SWORD via pairs del ELF). El dat
+ * verifica el formato atlas del port: [hp u32 BE=4][n][fw][fh] + n x (w,h)
+ * (swordData_0: n=12, fw=28, fh=26, 58 bytes EOF exacto; imagen 140x78 =
+ * grid 5x3). Variant -1: el dat de espada no lleva tabla de paleta en el
+ * offset 4 (createChangePaletteImage solo recolora con variant >= 0).
+ * El barrido 1:1 (struct 0x1fc del objeto espada, moveMapSword @0x6a1c0,
+ * hitWeaponAttack @0x6340c con createAttackEffect) sigue siendo deuda M2b:
+ * aqui la estela avanza sus frames con la animacion de ataque, anclada
+ * frente al lider. */
+static int s_estela_fid = -1;
+static Atlas *s_estela;
+
+static Atlas *estela_get(int sword_slot_id)
+{
+    int fid = paperdoll_sword_file_id(sword_slot_id);
+    if (fid == s_estela_fid && s_estela)
+        return s_estela;
+    if (s_estela) { atlas_free(s_estela); s_estela = NULL; }
+    s_estela_fid = fid;
+    if (fid < 0)
+        return NULL;
+    char dat[256], png[256];
+    snprintf(dat, sizeof dat, "%s/swordData/swordData_%d.dat", g_assets_root, fid);
+    snprintf(png, sizeof png, "%s/swordImage/swordImage_%d.png", g_assets_root, fid);
+    s_estela = atlas_load_variant(dat, png, -1);
+    return s_estela;
 }
 
 /* Colision REAL: checkPositionMoveO @0x23728 (portada en unitpool.c).
@@ -2249,7 +2284,9 @@ int main(int argc, char **argv)
         int dying = ((UnitStat *)u0)->status_96 == 4;
 
         int input_dir = 8;
-        if (mdx || mdy) {
+        /* warKeyFire/unitWarMove: en status 2 el motor ignora el movimiento
+         * (case 2 -> ACTION_ATTACK_commonAct + return): sin giro ni avance. */
+        if ((mdx || mdy) && ((UnitStat *)u0)->status_96 != 2) {
             h0->dir = (mdx > 0) ? ((mdy > 0) ? 7 : (mdy < 0 ? 5 : 6))
                     : (mdx < 0) ? ((mdy > 0) ? 1 : (mdy < 0 ? 3 : 2))
                     : (mdy > 0) ? 0 : 4;
@@ -2258,23 +2295,50 @@ int main(int argc, char **argv)
         }
         /* ataque del lider: byte global de ataque pendiente (unitWarMove
          * @0x64808 lo consume via searchSwordUnitAttack @0x5bef0); el
-         * status 2 lo pone searchSwordUnitAttack, no el input. */
-        if (sa_pressed(SA_ATTACK, frame_no) && !dying
-            && h0->state != STATE_ATTACK) {
-            h0->state = STATE_ATTACK;
-            h0->attack_done = 0;
-            g_attack_pending = 1;
+         * status 2 lo pone searchSwordUnitAttack, no el input. La cadena
+         * es del estilo warKeyFire @0x5796c: UN golpe por pulsacion; un
+         * press durante el ataque encola el siguiente (updateCombo
+         * @0x5be14 lo consume al terminar el swing). */
+        if (sa_pressed(SA_ATTACK, frame_no) && !dying) {
+            if (((UnitStat *)u0)->status_96 != 2) {
+                h0->state = STATE_ATTACK;
+                h0->attack_done = 0;
+                h0->combo = 0;
+                g_attack_chain = 0;
+                g_attack_pending = 1;
+            } else if (h0->combo < 2) {
+                g_attack_chain = 1;
+            }
         }
         if (h0->state == STATE_ATTACK) {
             int nf = paperdoll_block_frames(h0->pd, STATE_ATTACK,
                                             paperdoll_mini_dir(h0->dir));
             /* getSetNameDefineIdx case -1: frame = frame_ac % nf, +1 por
              * tick (updateUnitActionCount @0x68ecc); setUnitStatus @0x694ac
-             * lo resetea a 0. Fin visual de ataque = bloque completo
-             * (aproximacion documentada hasta M2b/commonAct). */
-            if (((UnitStat *)u0)->frame_ac >= nf) {
-                h0->state = STATE_IDLE;
-                unit_set_status((UnitStat *)u0, 0, &g_uhooks, &g_pause_byte);
+             * lo resetea a 0. Golpe del swing a mitad de bloque (aproximacion
+             * del barrido de la espada/estela; el 1:1 con moveMapSword
+             * @0x6a1c0 + hitWeaponAttack @0x6340c es deuda M2b) + fin de
+             * bloque: encadena si el queue byte esta a 1 (hasta 3 golpes,
+             * combo del arma base) y si no vuelve a idle. */
+            if (nf > 0) {
+                if (!h0->attack_done &&
+                    ((UnitStat *)u0)->frame_ac >= nf / 2) {
+                    h0->attack_done = 1;
+                    combat_hit_sword_attack(&g_cenv, u0);
+                }
+                if (((UnitStat *)u0)->frame_ac >= nf) {
+                    if (g_attack_chain) {
+                        h0->combo++;
+                        h0->attack_done = 0;
+                        g_attack_chain = 0;
+                        ((UnitStat *)u0)->frame_ac = 0;
+                    } else {
+                        h0->state = STATE_IDLE;
+                        h0->combo = 0;
+                        unit_set_status((UnitStat *)u0, 0, &g_uhooks,
+                                        &g_pause_byte);
+                    }
+                }
             }
         }
         /* updateOurLeader @0x64f78: unitWarMove(leader, map) SIEMPRE que no
@@ -2582,6 +2646,35 @@ int main(int argc, char **argv)
                     if (nf > 0) {
                         int fi = (((UnitStat *)(g_units + (size_t)id * 0x1e0))->frame_ac) % nf;
                         paperdoll_draw_frame(hh->pd, hh->state, mini, fi, vp, spx, spy);
+                        /* estela del arma durante el ataque (swing del
+                         * lider); frames del atlas de la espada equipada. */
+                        if (hh->state == STATE_ATTACK) {
+                            const unsigned char *hu =
+                                g_units + (size_t)id * 0x1e0;
+                            Atlas *est =
+                                estela_get((signed char)hu[0xa]);
+                            if (est && est->n > 0) {
+                                int efi = ((UnitStat *)hu)->frame_ac *
+                                          est->n / nf;
+                                if (efi >= est->n) efi = est->n - 1;
+                                int sw2, sh2;
+                                uint8_t *spr =
+                                    atlas_sprite(est, efi, &sw2, &sh2);
+                                if (spr) {
+                                    int ddx = DIRVEC[hh->dir][0];
+                                    int ddy = DIRVEC[hh->dir][1];
+                                    int ex = spx + ddx * 14 - sw2 / 2;
+                                    int ey = spy - 12 + ddy * 14 - sh2 / 2;
+                                    if (ddx < 0)
+                                        canvas_blit_flip(vp, spr, sw2, sh2,
+                                                         ex, ey);
+                                    else
+                                        canvas_blit(vp, spr, sw2, sh2,
+                                                    ex, ey);
+                                    free(spr);
+                                }
+                            }
+                        }
                     }
                 } else {
                     /* no-heroe (NPC/enemigo): paperdoll desde u[6..0x10]

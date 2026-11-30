@@ -97,4 +97,8 @@ int paperdoll_state_block_full(const Paperdoll *p, int state, int dir, int is_he
  * (skill < 0x3f, counter < 0x23); -1 = motion terminado (record 0). */
 int paperdoll_hero_skill_frame(int skill, int counter);
 
+/* file id del atlas de la espada (swordImage_N) para el id de item u[0xa]
+ * (pairs del ELF; -1 fuera de tabla). */
+int paperdoll_sword_file_id(int sword_id);
+
 #endif

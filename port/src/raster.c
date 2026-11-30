@@ -53,6 +53,30 @@ void canvas_blit(Canvas *dst, const uint8_t *src, int sw, int sh, int x, int y)
  * calcScaledSize @0x5fa5c). El filtrado del motor es GL; aqui se aproxima con
  * muestreo nearest por centro del texel (misma convencion que PIL NEAREST)
  * para que el golden contra la referencia Python sea determinista. */
+void canvas_blit_flip(Canvas *dst, const uint8_t *src, int sw, int sh, int x, int y)
+{
+    for (int sy = 0; sy < sh; sy++) {
+        int dy = y + sy;
+        if (dy < 0 || dy >= dst->h) continue;
+        for (int sx = 0; sx < sw; sx++) {
+            int dx = x + sx;
+            if (dx < 0 || dx >= dst->w) continue;
+            const uint8_t *s = src + ((size_t)sy * sw + (sw - 1 - sx)) * 4;
+            uint8_t *dp = dst->px + ((size_t)dy * dst->w + dx) * 4;
+            if (s[3] == 0) continue;
+            UINT32 blend = (UINT32)dp[3] * (255 - s[3]);
+            UINT32 outa255 = (UINT32)s[3] * 255 + blend;
+            UINT32 coef1 = (UINT32)s[3] * 255 * 255 * 128 / outa255;
+            UINT32 coef2 = 255 * 128 - coef1;
+            for (int ch = 0; ch < 3; ch++) {
+                UINT32 t = (UINT32)s[ch] * coef1 + (UINT32)dp[ch] * coef2;
+                dp[ch] = SHIFTFORDIV255(t + (0x80 << 7)) >> 7;
+            }
+            dp[3] = SHIFTFORDIV255(outa255 + 0x80);
+        }
+    }
+}
+
 void canvas_blit_scaled(Canvas *dst, const uint8_t *src, int sw, int sh,
                         int x, int y, int dw, int dh)
 {

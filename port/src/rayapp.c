@@ -2581,18 +2581,22 @@ int main(int argc, char **argv)
         if (g_fade_flag && g_fade_level < 0xff)
             fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x000000, 255 - g_fade_level);
 
-        /* dialogo (drawDialog @0x5ac54): retrato anclado abajo (x=0 si
-         * speaker<=0xb; si no x=sw-ancho) DETRAS de la caja de 100px
-         * (drawGameUIDialogueBox param_4=100), placa de nombre sobre la
-         * caja (y=sh-100-alto; derecha si el retrato va a la derecha) con
+        /* dialogo (drawDialog @0x5ac54 + composicion del original segun la
+         * referencia visual acordada): SOLO los que tienen dialogHead
+         * (checkDialogHeadAndEmoticon @0x5a100; 0 = heroe). HEROE: derecha y
+         * anclado ABAJO (nace del borde inferior; la caja le tapa la base).
+         * NPC: izquierda y JUSTO ENCIMA de la caja. El retrato se dibuja
+         * ANTES de la caja (drawDialog). Placa de nombre sobre la caja con
          * el nombre centrado (CHAR_NAME[speaker*0x39+8] -> strtable via
-         * drawNPCName) y el texto dentro de la caja (drawTextImage). */
+         * drawNPCName) y texto dentro (drawTextImage). */
         if (g_dlg_open && g_dialog && g_dlg_entry < g_dialog->count) {
             const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
-            int right = e->speaker > 0xb;
+            int hero_spk = e->speaker == 0;
+            int box_y = vp->h - 100;
             if (g_dlg_head && g_dlg_head_idx >= 0) {
-                int hx = right ? vp->w - g_dlg_head_w : 0;
-                int hy = vp->h - g_dlg_head_h;
+                int hx = hero_spk ? vp->w - g_dlg_head_w : 0;
+                int hy = hero_spk ? (vp->h - g_dlg_head_h)
+                                  : (box_y - g_dlg_head_h);
                 for (int j = 0; j < g_dlg_head_h; j++) {
                     int yy = hy + j;
                     if (yy < 0 || yy >= vp->h) continue;
@@ -2611,13 +2615,16 @@ int main(int argc, char **argv)
                     }
                 }
             }
-            int box_y = vp->h - 100;
-            fe_fill_rect(vp, 0, box_y, vp->w, 100, 0x000000, 0xcc);
-            fe_draw_box(vp, 0, box_y, vp->w, 100, 0x71717fu);
+            /* caja (drawGameUIDialogueBox @0x718ac): panel propio funcional
+             * mientras no se porte el 9-slice real del original. */
+            fe_fill_rect(vp, 0, box_y, vp->w, 100, 0x0c0c1a, 0xe0);
+            fe_fill_rect(vp, 0, box_y, vp->w, 2, 0x5a5a9c, 0xff);
+            fe_fill_rect(vp, 0, vp->h - 2, vp->w, 2, 0x242448, 0xff);
+            fe_draw_box(vp, 0, box_y, vp->w, 100, 0x3a3a6cu);
             const char *nm = dlg_speaker_name(e->speaker);
             if (nm && *nm) {
                 int pw = (int)strlen(nm) * 6 + 10;
-                int px = right ? vp->w - pw : 0;
+                int px = hero_spk ? vp->w - pw : 0;
                 int py = box_y - 18;
                 fe_fill_rect(vp, px, py, pw, 0x12, 0x000000, 0x99);
                 fe_draw_box(vp, px, py, pw, 0x10, 0x63d2u);

@@ -380,12 +380,20 @@ Ejecucion:
      el nombre centrado; texto dentro) + nombre via CHAR_NAME @0x102210
      (speaker*0x39+8 -> clave strtable; verificado: 17=Simon 18=Marduk
      20=Gordon 21=Kirie 45=Village People 0=Allen). Eliminada la caja de
-     debug ("escena N, entrada M/K"). Caja con fill plano 0x000000@cc +
-     borde 0x71717f (aproximacion del 9-slice de drawGameUIBaseDialogueBox
-     @0x718ac, pendiente de referencia visual). Verificado headless
+     debug ("escena N, entrada M/K"). Verificado headless
      (RAYAPP_AUTOPLAY=1 RAYAPP_TEXT_CANVAS=1, frames 60/120/180): retrato,
      caja, placa y texto por pixel (texto blanco, nombre 0xd1b0ff, borde
-     0x63d2). Evidencia: docs/evidencia/intro_dialogo_retrato.png.
+     0x63d2). Suite 24/24.
+     CORRECCION de composicion (feedback del usuario + storyboard del
+     original): la 1a version ponia el retrato NPC a la derecha/abajo; el
+     original pone el retrato NPC a la IZQUIERDA y JUSTO ENCIMA de la
+     caja; solo el retrato del HEROE (speaker 0) va a la derecha anclado
+     abajo. Caja rehecha como panel funcional (fill 0x0c0c1a@e0, linea
+     superior 0x5a5a9c, borde 0x3a3a6c) mientras no se porte el 9-slice
+     de drawGameUIBaseDialogueBox @0x718ac. Re-verificado por pixel
+     (frame 120: nombre 0xd1b0ff en x=5,y=203 sobre la caja y=220; fill
+     caja 28k px; linea sup a lo ancho). Evidencia: /tmp/f120.png;
+     intro_dialogo_retrato.png queda de la 1a version (obsoleta).
      Suite 24/24. Cola restante de REFERENCIA-VISUAL 2: b (animacion NPC),
      c (cs5/productor), d (esqueletos/transformacion).
   c3. Animacion idle de NPCs (regla 2b de REFERENCIA-VISUAL): RESUELTO.

@@ -410,7 +410,36 @@ Ejecucion:
      mapa 1; a frame 1400, en transicion, diff=0). Evidencia:
      docs/evidencia/intro_npc_anim_f2000.png / f2003.png. Suite 24/24.
      Pendiente de la regla 2: gestos/emoticons (checkDialogHeadAndEmoticon
-     rama 2, emot/ del APK), cs5 (productor), esqueletos/transformacion.
+     rama 2, emot/ del APK), esqueletos/transformacion.
+  c4. cs5 DESATASCADA + efecto de cutscene (regla 2c/2d de REFERENCIA-VISUAL):
+     RESUELTO (funcional, 2 commits).
+     (1) Productor de guia de quest drawWarStat @0x5cc16 (aproximacion
+     funcional): original = con byte de guia 0x19 y progreso de guia al
+     objetivo de su tabla (tipo 1 stride 8 / tipo 2 stride 6),
+     putEvent(2,0xf,3,id) + guia a 0. Port: questState ahora se GUARDA
+     (g_quest_state[8]; el hook on_quest antes solo mostraba un toast);
+     quest 0 aceptada (state 2 via rec 1 = fin de cs4) -> banner 90
+     frames -> event_put(2,15,3,0) -> rec 2 del mapa 1 (trig
+     [2,15,0,3,0,0], decodificado con id=b-3: questState[0]=3 + handler
+     C==11 setCutScene(5)). Pendiente 1:1: tablas de guia reales del
+     juego (estan en el lado Java/DEX) y el byte 0x19.
+     (2) Efecto op 11 @0x3591c con imagenes REALES: loadCutSceneImage
+     @0x570c0 portado (rutas extraidas del literal pool del ELF:
+     modo 0 = effect_244/278/279/33/208/209, modo 1 =
+     effect_191/290/291/292/294, en res/img/effect/; antes no-op) + blit
+     centrado mientras img_b=0/1 (aproximacion del jumptable
+     FUN_000581ae del original).
+     (3) FIX de pacing (causa raiz del efecto saltado): en el original
+     el tail de runCutScene solo resetea pass/img con (st[0]==0 &&
+     pass==0) y drawCutScene corre en la fase de dibujo; el port hacia
+     pacing->run con avance incondicional -> pass heredado entre steps
+     -> el op 11 nunca ve pass==-1 y se salta entero (evidencia: 222
+     logs 'pass=0 img_b=-1'). Ahora: run primero, pacing despues, y el
+     pacing solo avanza con efecto activo (img_b 0/1).
+     Verificado headless: cadena completa cs3->cs4->rec1->cs5 (START
+     ~f1810-1891)->cs5 END->teleport->juego jugable (heroer+HUD+unidades
+     en f2300); FX visibles: docs/evidencia/cs3_efecto_f400.png y
+     cs5_efecto_f1930.png (aura magica azul). Suite 24/24.
   d. Fallo #10 (FALLOS.md): drawNewGame @0x4af70 (seleccion de slot) sin
      portear; cancelar en seleccion va al menu en vez de slots.
   e. Render JP/KO: fuente sin glifos CJK (mostrara '?'); decision pendiente.

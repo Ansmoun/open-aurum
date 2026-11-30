@@ -440,6 +440,17 @@ Ejecucion:
      ~f1810-1891)->cs5 END->teleport->juego jugable (heroer+HUD+unidades
      en f2300); FX visibles: docs/evidencia/cs3_efecto_f400.png y
      cs5_efecto_f1930.png (aura magica azul). Suite 24/24.
+  c5. 9-slice del cuadro de dialogo (drawGameUIDialogueBox @0x718ac /
+     drawGameUIBaseDialogueBox @0x7131c): DATOS EXTRAIDOS, sin portar a
+     ciegas. Fuente = gamePlayingImg[2] = res/img/playing/playing_2.png
+     (210x20). Parametros con param_6==0xe: src rect (0,0,20,48),
+     esquinas 7x24, tile horizontal 6, alpha 0xcc, centro fill color
+     0x2d2e59, y caja indicadora 0x17x0x14 en la base (param_7 1/2 la
+     posiciona a w*30/100+0x2a o w*70/100-0x2a). INCONSISTENCIA: rect
+     alto 48 > imagen 20 -> DrawSubImage escala/recorta de forma que no
+     se puede deducir sin referencia visual (el panel funcional actual:
+     fill 0x0c0c1a@e0 + linea 0x5a5a9c + borde 0x3a3a6c queda hasta
+     tener capturas del movil).
   d. Fallo #10 (FALLOS.md): drawNewGame @0x4af70 (seleccion de slot) sin
      portear; cancelar en seleccion va al menu en vez de slots.
   e. Render JP/KO: fuente sin glifos CJK (mostrara '?'); decision pendiente.

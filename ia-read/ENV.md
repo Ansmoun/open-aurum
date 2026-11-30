@@ -26,6 +26,20 @@ cutscene 3->4, mapa 1)" (ver §10c). Suite 24/24.
    `README_TAREAS.md` (milestones M0-M9, contratos, fase tecnica).
 6. NO analizar capturas por-frame (quema contexto): 1 captura representativa
    por fix + pixel-diff programatico contra golden cuando exista.
+7. **METODO ESCENA-COMPLETA (regla del usuario).** Prohibido seguir
+   acumulando rebanas sueltas inexactas: el trabajo se ordena por ESCENAS,
+   y cada sesion porta UNA escena al 100% antes de tocar otra. "100%" =
+   todos los subsistemas que esa escena pinta en pantalla funcionando de
+   verdad: cuadro de dialogo + retratos + nombres en su posicion correcta,
+   gestos/idle de los NPC que hablan, efectos animados (motor
+   createEffectObject @0x76c64 + EDIADATA*.dat), HUD, cutscene, audio hooks
+   y logica de eventos de esa escena, sin aproximaciones con imagen estatica
+   si el dato animado existe en assets. Orden propuesto: (1) dialogo de la
+   plaza (retratos + 9-slice + gestos), (2) cutscene de Marduk/cs4 (efectos
+   animados: rayo + explosion de la transformacion aldeano->esqueleto),
+   (3) combate del mapa 1 (dano lider<->enemigo end-to-end + efectos de
+   impacto). Lo que quede fuera de la escena en curso NO se toca. Criterio
+   de cierre: walkthrough headless + PNG de evidencia + suite dorada 24/24.
 
 ## 1. Mapa del repo
 

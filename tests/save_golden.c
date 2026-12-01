@@ -36,6 +36,12 @@
  *   decap <size>          decapData sobre buf -> "R <v>" + "D <hex>"
  *   fexist <a> <b> <c>    flags de existencia de save0/save1/save2
  *   csf                   checkSaveFile -> "R <v>"
+ * Unidad 3 (saveData):
+ *   rpat <idx> <mult> <add> <len>   ref[idx][i] = (u8)(mult*i + add)
+ *   sd <slot>             saveData(slot) -> "A/F/S/M/H/P" via hooks
+ *   sdfile <path>         vuelca buf[0..pos) a un archivo -> "W <n>"
+ *   metadump              5 lineas "E <hex>" con la metadata del slot
+ *   share <v>             retorno scripteado de shareSaveData
  */
 #include <stdio.h>
 #include <string.h>
@@ -49,6 +55,90 @@ static int16_t cis_arr[SAVE_CIS_ENTRIES];
 static int16_t cis_one_val;
 static int rand_a = 1, rand_b = 2;
 static int fexist_flags[3];
+static int share_val = 1;
+
+/* arena de saveData (malloc scripteado) */
+static unsigned char arena[0x4e20];
+
+/* arrays de SaveDataRefs (contenido de cada slot GOT) */
+static unsigned char unit_rec[0x1d8];
+static void *unit_slot;
+static unsigned char a_b794a4[1], a_b79a8c[1];
+static unsigned char a_obf[8][2];
+static unsigned char a_s16[5][2];
+static unsigned char a_i32[3][4];
+static unsigned char a_b11[0x11], a_b2[2];
+static unsigned char a_it70[0x70 * 0x6a], a_it20[0x20 * 0x6a];
+static unsigned char a_it30[0x60 * 0x6a], a_it8[8 * 0x6a];
+static unsigned char a_by62[0x62], a_by6[6], a_rec3[0x12], a_b7958c[1];
+static unsigned char a_b22[0x22];
+static unsigned char a_s16a7[0x14e], a_cnt[2], a_cntd[0x40];
+static unsigned char a_qs8[0x50], a_s16a0[0x140], a_b1e[0x1e];
+static unsigned char a_b79360[1], a_b9[9];
+static unsigned char a_s3[3][2];
+static unsigned char a_bl7957c[1], a_b796c4[1], a_b79a98[1], a_bl794bc[1];
+static unsigned char a_map[2];
+static int16_t meta_79870[4];
+static int32_t meta_79264[4];
+static uint32_t meta_79260[4];
+static uint8_t meta_792a8[4];
+static uint16_t meta_79278[4];
+static void *gem_slot;
+static unsigned char gem_dummy[4];
+
+static struct {
+    unsigned char *p;
+    int size;
+} refs_tbl[] = {
+    {unit_rec, 0x1d8}, {a_b794a4, 1}, {a_b79a8c, 1},
+    {a_obf[0], 2}, {a_obf[1], 2}, {a_obf[2], 2}, {a_obf[3], 2},
+    {a_obf[4], 2}, {a_obf[5], 2}, {a_obf[6], 2}, {a_obf[7], 2},
+    {a_s16[0], 2}, {a_s16[1], 2}, {a_s16[2], 2}, {a_s16[3], 2},
+    {a_s16[4], 2},
+    {a_i32[0], 4}, {a_i32[1], 4}, {a_i32[2], 4},
+    {a_b11, 0x11}, {a_b2, 2},
+    {a_it70, 0x70 * 0x6a}, {a_it20, 0x20 * 0x6a},
+    {a_it30, 0x60 * 0x6a}, {a_it8, 8 * 0x6a},
+    {a_by62, 0x62}, {a_by6, 6}, {a_rec3, 0x12}, {a_b7958c, 1},
+    {a_b22, 0x22}, {a_s16a7, 0x14e}, {a_cnt, 2}, {a_cntd, 0x40},
+    {a_qs8, 0x50}, {a_s16a0, 0x140}, {a_b1e, 0x1e}, {a_b79360, 1},
+    {a_b9, 9}, {a_s3[0], 2}, {a_s3[1], 2}, {a_s3[2], 2},
+    {a_bl7957c, 1}, {a_b796c4, 1}, {a_b79a98, 1}, {a_bl794bc, 1},
+    {a_map, 2},
+};
+
+static void *scripted_alloc(int size)
+{
+    printf("A %d\n", size);
+    (void)size;
+    return arena;
+}
+
+static void scripted_free(void *p)
+{
+    (void)p;
+    printf("F\n");
+}
+
+static int scripted_file_save(const char *name, const unsigned char *b,
+                              int size)
+{
+    (void)b;
+    printf("S %s %d\n", name, size);
+    return size;
+}
+
+static void scripted_gem(void *g)
+{
+    (void)g;
+    printf("M\n");
+}
+
+static int scripted_share(void)
+{
+    printf("H %d\n", share_val);
+    return share_val;
+}
 
 static int scripted_rand(int n)
 {
@@ -106,6 +196,64 @@ static void rec_write(int off, const char *tok)
     }
 }
 
+static void refs_fill(SaveDataRefs *r)
+{
+    unit_slot = unit_rec;
+    gem_slot = gem_dummy;
+    r->cur_map = (const int16_t *)(const void *)a_map;
+    r->unit_ref = (void *const *)&unit_slot;
+    r->b_794a4 = (const int8_t *)a_b794a4;
+    r->b_79a8c = (const int8_t *)a_b79a8c;
+    r->obf_79708 = (const uint16_t *)(const void *)a_obf[0];
+    r->obf_797a8 = (const uint16_t *)(const void *)a_obf[1];
+    r->obf_79710 = (const uint16_t *)(const void *)a_obf[2];
+    r->obf_797ac = (const uint16_t *)(const void *)a_obf[3];
+    r->obf_79718 = (const uint16_t *)(const void *)a_obf[4];
+    r->obf_797b0 = (const uint16_t *)(const void *)a_obf[5];
+    r->obf_79720 = (const uint16_t *)(const void *)a_obf[6];
+    r->obf_797b4 = (const uint16_t *)(const void *)a_obf[7];
+    r->s16_797c0 = (const int16_t *)(const void *)a_s16[0];
+    r->s16_797b8 = (const int16_t *)(const void *)a_s16[1];
+    r->s16_797c4 = (const int16_t *)(const void *)a_s16[2];
+    r->s16_797bc = (const int16_t *)(const void *)a_s16[3];
+    r->s16_797c8 = (const int16_t *)(const void *)a_s16[4];
+    r->i32_79a90 = (const int32_t *)(const void *)a_i32[0];
+    r->i32_79a94 = (const int32_t *)(const void *)a_i32[1];
+    r->i32_79380 = (const int32_t *)(const void *)a_i32[2];
+    r->b11_795a4 = a_b11;
+    r->b2_795a8 = a_b2;
+    r->it70_792e8 = a_it70;
+    r->it20_7961c = a_it20;
+    r->it30_79314 = a_it30;
+    r->it8_795c0 = a_it8;
+    r->by62_795ec = a_by62;
+    r->by6_79550 = a_by6;
+    r->rec3_79590 = a_rec3;
+    r->b_7958c = (const int8_t *)a_b7958c;
+    r->b22_794c0 = a_b22;
+    r->s16a7_7949c = (const int16_t *)(const void *)a_s16a7;
+    r->cnt_79424 = (const int16_t *)(const void *)a_cnt;
+    r->cntd_79670 = (const int16_t *)(const void *)a_cntd;
+    r->qs8_795c4 = a_qs8;
+    r->s16a0_79498 = (const int16_t *)(const void *)a_s16a0;
+    r->b1e_794b8 = a_b1e;
+    r->b_79360 = (const int8_t *)a_b79360;
+    r->b9_79864 = a_b9;
+    r->s16_79580 = (const int16_t *)(const void *)a_s3[0];
+    r->s16_79584 = (const int16_t *)(const void *)a_s3[1];
+    r->s16_79588 = (const int16_t *)(const void *)a_s3[2];
+    r->bl_7957c = a_bl7957c;
+    r->b_796c4 = (const int8_t *)a_b796c4;
+    r->b_79a98 = (const int8_t *)a_b79a98;
+    r->bl_794bc = a_bl794bc;
+    r->meta_79870 = meta_79870;
+    r->meta_79264 = meta_79264;
+    r->meta_79260 = meta_79260;
+    r->meta_792a8 = meta_792a8;
+    r->meta_79278 = meta_79278;
+    r->gem_ref = (void *const *)&gem_slot;
+}
+
 int main(void)
 {
     char cmd[32];
@@ -115,6 +263,11 @@ int main(void)
     C.load_my = scripted_load_my;
     C.cis_arr = cis_arr;
     C.cis_one = &cis_one_val;
+    C.mem_alloc = scripted_alloc;
+    C.mem_free = scripted_free;
+    C.file_save_ns = scripted_file_save;
+    C.save_gem_data = scripted_gem;
+    C.share_save_data = scripted_share;
     memset(buf, 0, sizeof buf);
     memset(rec, 0, sizeof rec);
     C.pos = 0;
@@ -252,6 +405,47 @@ int main(void)
                 return 1;
         } else if (!strcmp(cmd, "csf")) {
             printf("R %d\n", save_check_save_file(&C));
+        } else if (!strcmp(cmd, "rpat")) {
+            int idx, mult, add, len, i;
+            if (scanf("%d %d %d %d", &idx, &mult, &add, &len) != 4)
+                return 1;
+            if (idx < 0 || (unsigned)idx >= sizeof refs_tbl / sizeof refs_tbl[0])
+                return 1;
+            if (len > refs_tbl[idx].size)
+                len = refs_tbl[idx].size;
+            for (i = 0; i < len; i++)
+                refs_tbl[idx].p[i] =
+                    (unsigned char)(mult * i + add);
+        } else if (!strcmp(cmd, "share")) {
+            if (scanf("%d", &share_val) != 1)
+                return 1;
+        } else if (!strcmp(cmd, "sd")) {
+            int slot;
+            SaveDataRefs r;
+            if (scanf("%d", &slot) != 1)
+                return 1;
+            refs_fill(&r);
+            save_save_data(&C, slot, &r);
+            printf("P %d\n", C.pos);
+        } else if (!strcmp(cmd, "adump")) {
+            put_hex(arena, C.pos);
+        } else if (!strcmp(cmd, "sdfile")) {
+            char path[256];
+            FILE *f;
+            if (scanf("%255s", path) != 1)
+                return 1;
+            f = fopen(path, "wb");
+            if (!f)
+                return 1;
+            fwrite(C.buf, 1, (size_t)C.pos, f);
+            fclose(f);
+            printf("W %d\n", C.pos);
+        } else if (!strcmp(cmd, "metadump")) {
+            put_hex((const unsigned char *)meta_79870, 8);
+            put_hex((const unsigned char *)meta_79264, 16);
+            put_hex((const unsigned char *)meta_79260, 16);
+            put_hex(meta_792a8, 4);
+            put_hex((const unsigned char *)meta_79278, 8);
         } else {
             return 1;
         }

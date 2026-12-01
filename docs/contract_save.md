@@ -147,18 +147,76 @@ Mismos archivos que §1. Tests: S11-S16 (espejo total: 119 checks).
   hook disparado y comprueba el orden exacto (todos con el patron
   base; variante "todo -1" emite ninguno).
 
-## §2 Unidad 2 — saveData @0x5cfb8 (PENDIENTE)
+## §2 Unidad 2 — saveData @0x5cfb8 (PORTEADA, ELF 0x4cfb8)
 
-Requiere resolver ~40 DAT_ del GOT (tabla base 0x5cfc4) sobre las
-globals del motor ya modeladas (unitpool/item/quest/zone) + malloc del
-buffer + FILE_SaveNSData/JNI_SaveData (wrapper JNI: se hooka) +
-saveGemData + shareSaveData. Numeros fijos del pdc: pos inicial 8;
-shorts ofuscados (+0x7b/+0x141/+0xde/+0x6f/+0x14d/+0xd3/+0x138/+0x70);
-0x11 booleans; items 0x70/0x20/0x30/8 con stride 0x6a; 0x62+6 bytes;
-0x12 registros de 3 bytes; 0x22 booleans; 0xa7 shorts (0x14e/2); tabla
-count-prefijada; 8 quickslots (10 bytes); 0xa0 shorts (0x140/2); 0x1e
-booleans; 9 booleans; cola de slots 0x30..0x5f (0x30 items mas);
-metadata del slot (param_1) en 0x106980-area.
+Porteada 1:1 en `save_save_data` (port/src/save.c), con los ~46 slots
+GOT modelados como `SaveDataRefs` (port/src/save.h): cada campo es el
+CONTENIDO del slot que el asm carga con `ldr rX, [r5, off]`. Base r5
+resuelta del prologo: r5 = lit@0x4d214 (0x2cef0) + pc 0x4cfc4 =
+0x79eb4 ELF; slot = r5 + s32(literal) (pool 0x4d214-0x4d2b4 +
+0x4d2b8-0x4d49c, codigo reanudado en 0x4d2b8 con loop count-prefijado).
+
+Hooks ( funciones externas al lane): mem_alloc (malloc 0x1acb0),
+mem_free (MC_knlFree 0x6bfc4), file_save_ns (FILE_SaveNSData 0x6c214,
+wrapper JNI), save_gem_data (0x4cf0c, doble deref de 0x79400) y
+share_save_data (0x4cf18, retorno descartado con subs/sbcs
+@0x5d41e-20).
+
+Orden 1:1 verificado (addrs ELF):
+- *(0x7945c) = malloc(0x4e20) @0x5cfcc-d8; *(0x79460) = 8 @0x5cfd4-de
+  (globals buf/pos de §1).
+- writeDataShort(*(s16*)(*0x79324)) @0x5cfe2-e8 (mapa actual);
+  writeDataUnit(**0x79318) @0x5cfec-f2; writeDataByte(*(s8*)(*0x794a4))
+  @0x5cff6; writeDataByte(*(s8*)(*0x79a8c)) @0x5d002.
+- 8 shorts ofuscados (u16 + K, truncado a s16): 0x79708+0x7b
+  @0x5d00e, 0x797a8+0x141 @0x5d01e, 0x79710+0xde @0x5d030,
+  0x797ac+0x6f @0x5d040, 0x79718+0x14d @0x5d052, 0x797b0+0xd3
+  @0x5d064, 0x79720+0x138 @0x5d074, 0x797b4+0x70 @0x5d086.
+- 5 writeDataShort: 0x797c0/0x797b8/0x797c4/0x797bc/0x797c8
+  @0x5d096-d0.
+- 3 writeDataInt con constante: *(0x79a90)+0xc34 @0x5d0d4,
+  *(0x79a94)+0x10e5 @0x5d0e2, *(0x79380)+0x4da @0x5d0ee.
+- 0x11 writeDataBoolean desde *(0x795a4) @0x5d0fc; 2 desde *(0x795a8)
+  @0x5d10c.
+- writeDataItem x0x70 desde *(0x792e8) @0x5d11e, x0x20 desde
+  *(0x7961c) @0x5d12e, x0x30 desde *(0x79314) @0x5d146, x8 desde
+  *(0x795c0) @0x5d160; stride 0x6a.
+- writeDataByte x0x62 desde *(0x795ec) @0x5d17e; x6 desde *(0x79550)
+  @0x5d190; 6 registros de 3 bytes desde *(0x79590) @0x5d1a2;
+  writeDataByte(*(s8*)(*0x7958c)) @0x5d1cc.
+- 0x22 writeDataBoolean desde *(0x794c0) @0x5d1da; 0xa7
+  writeDataShort desde *(0x7949c) @0x5d1ea.
+- Count-prefijada: writeDataShort(*(s16*)(*0x79424)) @0x5d204 y count
+  writeDataShort desde *(0x79670) en loop @0x5d2b8-ca (condicion
+  cmp/blt contra *0x79424; lit@0x4d438 = 0xfffff7bc -> 0x79670).
+- writeDataQuickSlot x8 desde *(0x795c4), stride 0xa @0x5d2ce;
+  0xa0 writeDataShort desde *(0x79498) @0x5d2ea; 0x1e writeDataBoolean
+  desde *(0x794b8) @0x5d304; writeDataByte(*(s8*)(*0x79360)) @0x5d316;
+  9 writeDataBoolean desde *(0x79864) @0x5d324; 3 writeDataShort
+  (0x79580/0x79584/0x79588) @0x5d334-56; writeDataBoolean(*(0x7957c))
+  @0x5d35a; writeDataByte(*(s8*)(*0x796c4)) @0x5d364;
+  writeDataByte(*(s8*)(*0x79a98)) @0x5d370; writeDataBoolean(*(0x794bc))
+  @0x5d37c; writeDataByte(1) constante @0x5d386.
+- Cola de items 0x30..0x5f desde *(0x79314) @0x5d38c-9c (0x30 items
+  mas sobre el mismo array).
+- Metadata del slot @0x5d39e-3e4: meta_79870[slot] = *(s16*)(u+0x90);
+  meta_79264[slot] = (int)(s16)(u+0x90); meta_79260[slot] =
+  *(u32*)(u+0x88); meta_792a8[slot] = *(u8*)(*0x794a4) @0x5d3d8;
+  meta_79278[slot] = *(u16*)(*0x79324) @0x5d3e4 (u = **0x79318).
+- sprintf("save%d") @0x5d3e6-ec (fmt @ELF vaddr 0x77150, lit@0x4d48c);
+  encapData(*0x7945c, *0x79460) @0x5d3f6-fc; FILE_SaveNSData @0x5d400
+  (bl 0x6c214); MC_knlFree @0x5d40c (bl 0x6bfc4); saveGemData(**0x79400)
+  @0x5d410 (bl 0x4cf0c); shareSaveData @0x5d41a (bl 0x4cf18, retorno
+  descartado). Stack check contra slot 0x792f4.
+
+Espejo dorado: S17-S19 en tests/save_test.py (173 checks totales).
+S17: los 46 refs con patron, count = 3, rand 9/77, adump + metadump.
+S18: patron parcial (resto a 0), share 0, count = 2 con datos
+0xffff. S19: count = 0, dos sd seguidos al slot 2 (metadata se
+sobreescribe, arena persiste). Comandos nuevos del driver:
+rpat/share/sd/sdfile/metadump/adump. Traza hook de `sd`: "A 20000 /
+G r1 / G r2 / S save<slot> <size> / F / M / H <share> / P <size>"
+(save1 patronado = 18844 bytes < 0x4e20).
 
 ## §3 Unidad 3 — loadData @0x5d9b0 (PENDIENTE)
 

@@ -4,6 +4,11 @@
 writeDataBoolean @0x498ec, writeDataQuickSlot @0x49458, writeDataBuff
 @0x677bc, writeDataUnit @0x6a8f6, writeDataItem @0x7370c), canISave
 @0x34614 y encapData @0x4cd5c (+ intToByte @0x6bdf6 inlined).
+Unidad 2: readData* (@0x49a2c/@0x49a50/@0x49a94/@0x49c38/@0x49a7c/
+0x677d4/0x6aace/0x737e4), decapData @0x4d4a0 y checkSaveFile @0x606d4.
+Unidad 3: saveData @0x5cfb8 (base GOT r5 = 0x79eb4 ELF, ~46 slots del
+pool 0x4d214-0x4d2b4 + 0x4d2b8-0x4d49c, metadata del slot, encapData y
+FILE_SaveNSData @0x6c214).
 El espejo recalcula TODO en Python desde el asm/pdc (independiente del C).
 Compila tests/save_golden.c + port/src/save.c.
 """
@@ -23,6 +28,54 @@ def s8(v):
     return v - 0x100 if v >= 0x80 else v
 
 
+def s16le(b):
+    v = b[0] | (b[1] << 8)
+    return v - 0x10000 if v >= 0x8000 else v
+
+
+def s32le(b):
+    v = b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)
+    return v - 0x100000000 if v >= 0x80000000 else v
+
+
+def le16(v):
+    return bytes((v & 0xFF, (v >> 8) & 0xFF))
+
+
+def le32(v):
+    return bytes((v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF,
+                  (v >> 24) & 0xFF))
+
+
+# saveData: tamano del CONTENIDO de cada slot GOT (orden 1:1 del asm,
+# indices de refs_tbl en save_golden.c):
+#   0 unit 0x1d8 | 1 b_794a4 | 2 b_79a8c | 3-10 obf (2 c/u) |
+#   11-15 s16 (2 c/u) | 16-18 i32 (4 c/u) | 19 b11 0x11 | 20 b2 2 |
+#   21 it70 0x70*0x6a | 22 it20 0x20*0x6a | 23 it30 0x60*0x6a |
+#   24 it8 8*0x6a | 25 by62 0x62 | 26 by6 6 | 27 rec3 0x12 |
+#   28 b_7958c | 29 b22 0x22 | 30 s16a7 0x14e | 31 cnt 2 | 32 cntd 0x40 |
+#   33 qs8 0x50 | 34 s16a0 0x140 | 35 b1e 0x1e | 36 b_79360 | 37 b9 9 |
+#   38-40 s3 (2 c/u) | 41 bl_7957c | 42 b_796c4 | 43 b_79a98 |
+#   44 bl_794bc | 45 map 2
+REF_SIZES = [
+    0x1D8, 1, 1,
+    2, 2, 2, 2, 2, 2, 2, 2,
+    2, 2, 2, 2, 2,
+    4, 4, 4,
+    0x11, 2,
+    0x70 * 0x6A, 0x20 * 0x6A, 0x60 * 0x6A, 8 * 0x6A,
+    0x62, 6, 0x12, 1,
+    0x22, 0x14E, 2, 0x40,
+    0x50, 0x140, 0x1E, 1,
+    9, 2, 2, 2,
+    1, 1, 1, 1,
+    2,
+]
+
+# constantes de ofuscacion de los 8 shorts (idx 3-10, asm 0x5d00e-90)
+OBF_KEYS = (0x7B, 0x141, 0xDE, 0x6F, 0x14D, 0xD3, 0x138, 0x70)
+
+
 class Model:
     def __init__(self):
         self.buf = bytearray(0x1000)
@@ -32,6 +85,12 @@ class Model:
         self.cis_one = 0
         self.rec = bytearray(0x1D8)
         self.fexist = [0, 0, 0]
+        self.rtbl = [bytearray(sz) for sz in REF_SIZES]
+        self.share = 1
+        self.meta = [bytearray(8), bytearray(16), bytearray(16),
+                     bytearray(4), bytearray(8)]
+        self.arena = bytearray(0x4E20)
+        self.trace = []
 
     def reset(self):
         self.buf = bytearray(0x1000)
@@ -306,6 +365,141 @@ class Model:
     def can_i_save(self):
         return 0 if self.cis_one in self.cis_arr else 1
 
+    # ---- unidad 3: saveData @0x5cfb8 (ELF) ----
+    def save_data(self, slot):
+        self.trace = []
+        tr = self.trace
+        rt = self.rtbl
+        tr.append("A 20000")               # malloc 0x4e20 @0x5cfcc
+        out = bytearray(8)                 # pos = 8 @0x5cfde
+
+        def wb(v):
+            out.append(v & 0xFF)
+
+        def ws(v):
+            out.append(v & 0xFF)
+            out.append((v >> 8) & 0xFF)
+
+        def wi(v):
+            v &= 0xFFFFFFFF
+            out.extend(le32(v))
+
+        def wbool(v):
+            out.append(1 if v == 1 else 0)
+
+        sc = Model()
+
+        def ser(src, writer):
+            sc.rec[0:len(src)] = src
+            sc.pos = 0
+            writer()
+            return bytes(sc.buf[:sc.pos])
+
+        ws(s16le(rt[45]))                  # cur_map @0x5cfe2
+        out += ser(rt[0], sc.w_unit)       # writeDataUnit @0x5cfec
+        wb(rt[1][0])                       # b_794a4 @0x5cff6
+        wb(rt[2][0])                       # b_79a8c @0x5d002
+        for k in range(8):                 # ofuscados u16+K @0x5d00e-90
+            ws((rt[3 + k][0] | (rt[3 + k][1] << 8)) + OBF_KEYS[k] & 0xFFFF)
+        for idx in range(11, 16):          # 5 shorts @0x5d096-d0
+            ws(s16le(rt[idx]))
+        wi(s32le(rt[16]) + 0xC34)          # @0x5d0d4
+        wi(s32le(rt[17]) + 0x10E5)         # @0x5d0e2
+        wi(s32le(rt[18]) + 0x4DA)          # @0x5d0ee
+        for i in range(0x11):              # @0x5d0fc
+            wbool(rt[19][i])
+        wbool(rt[20][0])                   # @0x5d10c
+        wbool(rt[20][1])                   # @0x5d112
+        for i in range(0x70):              # items @0x5d11e
+            out += ser(rt[21][i * 0x6A:(i + 1) * 0x6A], sc.w_item)
+        for i in range(0x20):              # @0x5d12e
+            out += ser(rt[22][i * 0x6A:(i + 1) * 0x6A], sc.w_item)
+        for i in range(0x30):              # @0x5d146
+            out += ser(rt[23][i * 0x6A:(i + 1) * 0x6A], sc.w_item)
+        for i in range(8):                 # @0x5d160
+            out += ser(rt[24][i * 0x6A:(i + 1) * 0x6A], sc.w_item)
+        for i in range(0x62):              # @0x5d17e
+            wb(rt[25][i])
+        for i in range(6):                 # @0x5d190
+            wb(rt[26][i])
+        for i in range(6):                 # 6 registros de 3 @0x5d1a2
+            wb(rt[27][i * 3])
+            wb(rt[27][i * 3 + 1])
+            wb(rt[27][i * 3 + 2])
+        wb(rt[28][0])                      # @0x5d1cc
+        for i in range(0x22):              # @0x5d1da
+            wbool(rt[29][i])
+        for i in range(0xA7):              # @0x5d1ea
+            ws(s16le(rt[30][2 * i:2 * i + 2]))
+        cnt = s16le(rt[31])
+        ws(cnt)                            # count @0x5d204
+        for i in range(cnt):               # loop @0x5d2b8
+            ws(s16le(rt[32][2 * i:2 * i + 2]))
+        for i in range(8):                 # quickslots @0x5d2ce
+            q = rt[33][i * 0xA:i * 0xA + 4]
+            wb(q[0])
+            ws(s16le(q[2:4]))
+        for i in range(0xA0):              # @0x5d2ea
+            ws(s16le(rt[34][2 * i:2 * i + 2]))
+        for i in range(0x1E):              # @0x5d304
+            wbool(rt[35][i])
+        wb(rt[36][0])                      # @0x5d316
+        for i in range(9):                 # @0x5d324
+            wbool(rt[37][i])
+        ws(s16le(rt[38]))                  # @0x5d334
+        ws(s16le(rt[39]))                  # @0x5d340
+        ws(s16le(rt[40]))                  # @0x5d34c
+        wbool(rt[41][0])                   # @0x5d35a
+        wb(rt[42][0])                      # @0x5d364
+        wb(rt[43][0])                      # @0x5d370
+        wbool(rt[44][0])                   # @0x5d37c
+        wb(1)                              # constante @0x5d386
+        for i in range(0x30, 0x60):        # cola de items @0x5d38c
+            out += ser(rt[23][i * 0x6A:(i + 1) * 0x6A], sc.w_item)
+
+        # metadata del slot @0x5d39e-3e4
+        u = rt[0]
+        sv = s16le(u[0x90:0x92])
+        self.meta[0][2 * slot:2 * slot + 2] = u[0x90:0x92]
+        self.meta[1][4 * slot:4 * slot + 4] = le32(sv & 0xFFFFFFFF)
+        self.meta[2][4 * slot:4 * slot + 4] = u[0x88:0x8C]
+        self.meta[3][slot] = rt[1][0] & 0xFF
+        self.meta[4][2 * slot:2 * slot + 2] = rt[45][0:2]
+
+        # encapData @0x5d3f6-fc (formula de @0x4cd5c, verde en S9/S10)
+        r1 = self.rand[0]
+        tr.append("G %d" % r1)
+        self.rand = [self.rand[1], 0]
+        r2 = self.rand[0]
+        tr.append("G %d" % r2)
+        self.rand = [self.rand[1], 0]
+        size = len(out)
+        b0 = size & 0x800000FF
+        if b0 & 0x80000000:
+            b0 = ((b0 - 1) | 0xFFFFFF00) + 1
+        out[0] = b0 & 0xFF
+        out[1] = (r1 + 1) & 0xFF
+        out[2] = (r2 + 1) & 0xFF
+        v = (size & 0xFFFFFFFF) >> 8
+        out[4] = v & 0xFF
+        out[5] = (v >> 8) & 0xFF
+        out[6] = (v >> 16) & 0xFF
+        out[7] = (v >> 24) & 0xFF
+        acc = 0
+        for i in range(4, size):
+            b = out[i]
+            acc ^= s8(b)
+            out[i] = (out[i % 3] ^ b ^ (i & 0xFF)) & 0xFF
+        out[3] = acc & 0xFF
+
+        self.arena[0:size] = out
+        self.pos = size
+        tr.append("S save%d %d" % (slot, size))   # FILE_SaveNSData @0x5d406
+        tr.append("F")                            # MC_knlFree @0x5d40c
+        tr.append("M")                            # saveGemData @0x5d410
+        tr.append("H %d" % self.share)            # shareSaveData @0x5d41a
+        return size
+
     def encap(self, size):
         b0 = size & 0x800000FF
         if b0 & 0x80000000:
@@ -427,6 +621,29 @@ def run_script(m, script):
             m.fexist = [int(parts[1]), int(parts[2]), int(parts[3])]
         elif cmd == "csf":
             expected.append("R %d" % (1 if any(m.fexist) else 0))
+        elif cmd == "rpat":
+            idx = int(parts[1])
+            mult = int(parts[2])
+            add = int(parts[3])
+            ln = min(int(parts[4]), len(m.rtbl[idx]))
+            for i in range(ln):
+                m.rtbl[idx][i] = (mult * i + add) & 0xFF
+        elif cmd == "share":
+            m.share = int(parts[1])
+        elif cmd == "sd":
+            m.save_data(int(parts[1]))
+            expected.extend(m.trace)
+            expected.append("P %d" % m.pos)
+        elif cmd == "adump":
+            expected.append(hexs(m.arena, m.pos))
+        elif cmd == "metadump":
+            for mbuf, n in ((m.meta[0], 8), (m.meta[1], 16), (m.meta[2], 16),
+                            (m.meta[3], 4), (m.meta[4], 8)):
+                expected.append(hexs(mbuf, n))
+        elif cmd == "sdfile":
+            with open(parts[1], "wb") as f:
+                f.write(bytes(m.arena[:m.pos]))
+            expected.append("W %d" % m.pos)
         else:
             raise ValueError(cmd)
     return expected
@@ -652,6 +869,67 @@ def main():
         ["fexist", "1", "0", "0"], ["csf"],
         ["fexist", "0", "0", "1"], ["csf"],
         ["fexist", "1", "1", "1"], ["csf"],
+    ])
+
+    # S17: saveData slot 1 - TODOS los refs con patron, count = 3
+    # (rpat 31 con len 1: bytes [3,0] -> count LE 3, dentro de cntd 0x40)
+    pat17 = [["init"]]
+    pats = {
+        0: (53, 7), 1: (1, 1), 2: (2, 2), 3: (5, 11), 4: (7, 13),
+        5: (9, 15), 6: (11, 17), 7: (13, 19), 8: (15, 21), 9: (17, 23),
+        10: (19, 25), 11: (21, 27), 12: (23, 29), 13: (25, 31),
+        14: (27, 33), 15: (29, 35), 16: (31, 37), 17: (33, 39),
+        18: (35, 41), 19: (1, 1), 20: (3, 1), 21: (7, 11), 22: (5, 3),
+        23: (13, 9), 24: (29, 2), 25: (11, 4), 26: (17, 6), 27: (23, 8),
+        28: (1, 1), 29: (19, 1), 30: (7, 3), 31: (0, 3), 32: (5, 1),
+        33: (13, 2), 34: (3, 7), 35: (21, 5), 36: (1, 2), 37: (31, 4),
+        38: (6, 1), 39: (6, 2), 40: (6, 3), 41: (1, 1), 42: (1, 3),
+        43: (1, 5), 44: (1, 7), 45: (4, 2),
+    }
+    for idx in sorted(pats):
+        mult, add = pats[idx]
+        ln = 1 if idx == 31 else REF_SIZES[idx]
+        pat17.append(["rpat", str(idx), str(mult), str(add), str(ln)])
+    pat17 += [
+        ["rand", "9", "77"],
+        ["sd", "1"],
+        ["adump"],
+        ["metadump"],
+    ]
+    ok &= scenario("S17 saveData", pat17)
+
+    # S18: saveData slot 0 - patron parcial (resto a 0), share 0,
+    # count = 2 con datos negativos (0xffff)
+    ok &= scenario("S18 saveData slot 0", [
+        ["init"],
+        ["rpat", "0", "53", "7", "480"],
+        ["rpat", "19", "0", "1", "17"],
+        ["rpat", "21", "1", "1", "4420"],
+        ["rpat", "31", "0", "2", "1"],
+        ["rpat", "32", "255", "0", "4"],
+        ["rpat", "33", "1", "128", "80"],
+        ["rpat", "45", "0", "0", "2"],
+        ["rand", "5", "66"],
+        ["share", "0"],
+        ["sd", "0"],
+        ["metadump"],
+    ])
+
+    # S19: saveData slot 2 - count = 0, dos sd seguidos (metadata del
+    # slot 2 se sobreescribe; arena persiste)
+    ok &= scenario("S19 saveData slot 2", [
+        ["init"],
+        ["rpat", "0", "11", "3", "480"],
+        ["rpat", "31", "0", "0", "2"],
+        ["rand", "3", "200"],
+        ["sd", "2"],
+        ["metadump"],
+        ["rpat", "0", "29", "5", "480"],
+        ["rpat", "1", "0", "7", "1"],
+        ["rand", "8", "9"],
+        ["sd", "2"],
+        ["metadump"],
+        ["adump"],
     ])
 
     print("save_test: %d checks %s" % (checks, "OK" if ok else "FALLO"))

@@ -57,6 +57,16 @@ typedef struct {
      * 0x59074 sword, 0x590c8 shield, 0x59130 armor, 0x59184 righthand,
      * 0x591d8 lefthand, 0x5922c boots, 0x59280 etclayer). */
     void (*load_my)(int id, uint8_t *u);
+
+    /* ===== hooks de saveData @0x5cfb8 (Ghidra 0x5cfb8) =====
+     * malloc @0x1acb0 (0x4e20 = 20000 bytes) / MC_knlFree @0x6bfc4 /
+     * FILE_SaveNSData @0x6c214 / saveGemData @0x4cf0c /
+     * shareSaveData @0x4cf18 (retorno descartado @0x5d41e-20). */
+    void *(*mem_alloc)(int size);
+    void (*mem_free)(void *p);
+    int (*file_save_ns)(const char *name, const uint8_t *buf, int size);
+    void (*save_gem_data)(void *g);
+    int (*share_save_data)(void);
 } SaveCtx;
 
 /* ids de hook load_my (orden de llamada del asm @0x5ab1e..0x5abb0) */
@@ -155,6 +165,114 @@ int save_decap_data(uint8_t *p, int size);
  * retorna 1 (MC_fsIsExist @0x6c00e == 0); si ninguno existe -> 0.
  * memset de 10 bytes @0x606e0-ec; blx sprintf 0x1ad34 @0x606fa. */
 int save_check_save_file(SaveCtx *s);
+
+/* ===== unidad 3: saveData @0x5cfb8 (Ghidra 0x5cfb8) =====
+ *
+ * Cada campo de SaveDataRefs es el CONTENIDO del slot GOT que el asm
+ * carga con `ldr rX, [r5, off]` (r5 = base GOT 0x79eb4, ELF; offsets
+ * resueltos del pool 0x4d214-0x4d2b4 + 0x4d2b8-0x4d49c). Los slots que
+ * el asm desreferencia dos veces (unit, gem) se modelan como
+ * `T *const *`.
+ *
+ * Orden 1:1 del asm (addr ELF): *(0x7945c) = malloc(0x4e20) @0x5cfcc-d8;
+ * *(0x79460) = 8 @0x5cfd4-de; writeDataShort(*(s16*)(*0x79324))
+ * @0x5cfe2-e8; writeDataUnit(**(0x79318)) @0x5cfec-f2; writeDataByte
+ * (*(s8*)(*0x794a4)) @0x5cff6-ffe; writeDataByte(*(s8*)(*0x79a8c))
+ * @0x5d002-0a; 8 writeDataShort ofuscados (u16 + K truncado a s16 via
+ * lsls/asrs #0x10): 0x79708+0x7b @0x5d00e-1a, 0x797a8+0x141
+ * @0x5d01e-2c (adds #0x42 + adds #0xff), 0x79710+0xde @0x5d030-3c,
+ * 0x797ac+0x6f @0x5d040-4c, 0x79718+0x14d @0x5d052-5e, 0x797b0+0xd3
+ * @0x5d064-6e, 0x79720+0x138 @0x5d074-80, 0x797b4+0x70 @0x5d086-90;
+ * 5 writeDataShort: 0x797c0 @0x5d096-9c, 0x797b8 @0x5d0a0-a8, 0x797c4
+ * @0x5d0ac-b6, 0x797bc @0x5d0ba-c4, 0x797c8 @0x5d0c8-d0; 3 writeDataInt
+ * con constante: *(0x79a90)+0xc34 @0x5d0d4-de, *(0x79a94)+0x10e5
+ * @0x5d0e2-ea, *(0x79380)+0x4da @0x5d0ee-f8; 0x11 writeDataBoolean
+ * desde *(0x795a4) @0x5d0fc-10a; 2 writeDataBoolean desde *(0x795a8)
+ * @0x5d10c-1a; writeDataItem x0x70 desde *(0x792e8) @0x5d11e-2c, x0x20
+ * desde *(0x7961c) @0x5d12e-44, x0x30 desde *(0x79314) @0x5d146-5c,
+ * x8 desde *(0x795c0) @0x5d160-7a; writeDataByte x0x62 desde
+ * *(0x795ec) @0x5d17e-8c; x6 desde *(0x79550) @0x5d190-9e; 6 registros
+ * de 3 bytes desde *(0x79590) @0x5d1a2-c6; writeDataByte(*(s8*)
+ * (*0x7958c)) @0x5d1cc-d6; 0x22 writeDataBoolean desde *(0x794c0)
+ * @0x5d1da-e8; 0xa7 writeDataShort desde *(0x7949c) @0x5d1ea-202;
+ * count-prefijada: writeDataShort(*(s16*)(*0x79424)) @0x5d204-0e y
+ * count writeDataShort desde *(0x79670) @0x5d2b8-ca; writeDataQuickSlot
+ * x8 desde *(0x795c4) @0x5d2ce-e8; 0xa0 writeDataShort desde
+ * *(0x79498) @0x5d2ea-302; 0x1e writeDataBoolean desde *(0x794b8)
+ * @0x5d304-14; writeDataByte(*(s8*)(*0x79360)) @0x5d316-20; 9
+ * writeDataBoolean desde *(0x79864) @0x5d324-32; 3 writeDataShort:
+ * *(0x79580) @0x5d334-3c, *(0x79584) @0x5d340-8, *(0x79588)
+ * @0x5d34c-56; writeDataBoolean(*(0x7957c)) @0x5d35a-60;
+ * writeDataByte(*(s8*)(*0x796c4)) @0x5d364-6c; writeDataByte(*(s8*)
+ * (*0x79a98)) @0x5d370-8; writeDataBoolean(*(0x794bc)) @0x5d37c-82;
+ * writeDataByte(1) @0x5d386-8; cola de items 0x30..0x5f desde
+ * *(0x79314) @0x5d38c-9c; metadata del slot @0x5d39e-3e4; sprintf
+ * (fmt "save%d" @0x77150, lit 0x4d48c + pc 0x5d3ee) @0x5d3e6-ec;
+ * encapData(*0x7945c, *0x79460) @0x5d3f0-fc; FILE_SaveNSData @0x5d406;
+ * MC_knlFree @0x5d40c; saveGemData(**(0x79400)) @0x5d410-16;
+ * shareSaveData @0x5d41a. */
+typedef struct {
+    const int16_t *cur_map;    /* 0x79324: s16 del mapa actual */
+    void *const *unit_ref;     /* 0x79318: ** -> record de la unidad */
+    const int8_t *b_794a4;     /* 0x794a4: byte (tambien va a metadata) */
+    const int8_t *b_79a8c;     /* 0x79a8c: byte */
+    const uint16_t *obf_79708; /* +0x7b  */
+    const uint16_t *obf_797a8; /* +0x141 */
+    const uint16_t *obf_79710; /* +0xde  */
+    const uint16_t *obf_797ac; /* +0x6f  */
+    const uint16_t *obf_79718; /* +0x14d */
+    const uint16_t *obf_797b0; /* +0xd3  */
+    const uint16_t *obf_79720; /* +0x138 */
+    const uint16_t *obf_797b4; /* +0x70  */
+    const int16_t *s16_797c0;
+    const int16_t *s16_797b8;
+    const int16_t *s16_797c4;
+    const int16_t *s16_797bc;
+    const int16_t *s16_797c8;
+    const int32_t *i32_79a90;  /* + 0xc34 */
+    const int32_t *i32_79a94;  /* + 0x10e5 */
+    const int32_t *i32_79380;  /* + 0x4da */
+    const uint8_t *b11_795a4;  /* 0x11 booleans */
+    const uint8_t *b2_795a8;   /* 2 booleans */
+    const uint8_t *it70_792e8; /* items x0x70, stride 0x6a */
+    const uint8_t *it20_7961c; /* items x0x20 */
+    const uint8_t *it30_79314; /* items x0x30 (+ cola 0x30..0x5f) */
+    const uint8_t *it8_795c0;  /* items x8 */
+    const uint8_t *by62_795ec; /* 0x62 bytes */
+    const uint8_t *by6_79550;  /* 6 bytes */
+    const uint8_t *rec3_79590; /* 6 registros de 3 bytes (0x12) */
+    const int8_t *b_7958c;     /* byte */
+    const uint8_t *b22_794c0;  /* 0x22 booleans */
+    const int16_t *s16a7_7949c;/* 0xa7 shorts (0x14e bytes) */
+    const int16_t *cnt_79424;  /* count-prefijada: [0] = count */
+    const int16_t *cntd_79670; /* datos de la count-prefijada */
+    const uint8_t *qs8_795c4;  /* 8 quickslots, stride 0xa */
+    const int16_t *s16a0_79498;/* 0xa0 shorts (0x140 bytes) */
+    const uint8_t *b1e_794b8;  /* 0x1e booleans */
+    const int8_t *b_79360;     /* byte */
+    const uint8_t *b9_79864;   /* 9 booleans */
+    const int16_t *s16_79580;
+    const int16_t *s16_79584;
+    const int16_t *s16_79588;
+    const uint8_t *bl_7957c;   /* boolean */
+    const int8_t *b_796c4;     /* byte */
+    const int8_t *b_79a98;     /* byte */
+    const uint8_t *bl_794bc;   /* boolean */
+    int16_t *meta_79870;       /* [slot] = (s16)(unidad+0x90) */
+    int32_t *meta_79264;       /* [slot] = (int)(s16)(unidad+0x90) */
+    uint32_t *meta_79260;      /* [slot] = *(u32*)(unidad+0x88) */
+    uint8_t *meta_792a8;       /* [slot] = *(u8*)(*0x794a4) */
+    uint16_t *meta_79278;      /* [slot] = *(u16*)(*0x79324) */
+    void *const *gem_ref;      /* 0x79400: ** -> saveGemData */
+} SaveDataRefs;
+
+/* saveData @0x5cfb8: serializa TODO el estado en un buffer nuevo
+ * (malloc 0x4e20), pos inicial 8, y al final encapData(buf, pos) +
+ * FILE_SaveNSData("save%d", buf, pos) (fmt @0x77150) + MC_knlFree +
+ * saveGemData + shareSaveData (retorno descartado @0x5d41e-20).
+ * Escribe la metadata del slot en los 5 arrays de refs ANTES del
+ * sprintf @0x5d39e-3e4. */
+void save_save_data(SaveCtx *s, int slot, const SaveDataRefs *r);
 
 /* encapData @0x4cd5c: encapsula/obfusca el buffer in place.
  *   p[0] = (u8)(size & 0x800000ff, con fixup de signo @0x4cd6c-74)

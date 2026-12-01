@@ -441,3 +441,123 @@ void save_encap_data(SaveCtx *s, uint8_t *p, uint32_t size)
     }
     p[3] = (uint8_t)acc;                        /* strb r7 @0x4cdc4 */
 }
+
+/* ===== unidad 3: saveData @0x5cfb8 (Ghidra 0x5cfb8) ===== */
+
+/* Obfuscated shorts: ldrh (u16) + adds K + lsls/asrs #0x10 =
+ * (int16_t)(uint16_t)(v + K) @0x5d014-18 y similares. */
+static int sd_obf_short(const uint16_t *p, int k)
+{
+    return (int16_t)(uint16_t)(*p + (uint16_t)k);
+}
+
+void save_save_data(SaveCtx *s, int slot, const SaveDataRefs *r)
+{
+    uint8_t *buf;
+    const uint8_t *u;
+    int16_t sv;
+    int i;
+
+    buf = (uint8_t *)s->mem_alloc(0x4e20);     /* malloc @0x5cfcc */
+    s->buf = buf;                              /* *(0x7945c) @0x5cfd8 */
+    s->pos = 8;                                /* *(0x79460) @0x5cfde */
+
+    save_write_data_short(s, *(const int16_t *)(const void *)r->cur_map);
+    u = (const uint8_t *)*r->unit_ref;
+    save_write_data_unit(s, u);                /* @0x5cfec */
+    save_write_data_byte(s, *r->b_794a4);      /* @0x5cff6 */
+    save_write_data_byte(s, *r->b_79a8c);      /* @0x5d002 */
+
+    save_write_data_short(s, sd_obf_short(r->obf_79708, 0x7b));
+    save_write_data_short(s, sd_obf_short(r->obf_797a8, 0x141));
+    save_write_data_short(s, sd_obf_short(r->obf_79710, 0xde));
+    save_write_data_short(s, sd_obf_short(r->obf_797ac, 0x6f));
+    save_write_data_short(s, sd_obf_short(r->obf_79718, 0x14d));
+    save_write_data_short(s, sd_obf_short(r->obf_797b0, 0xd3));
+    save_write_data_short(s, sd_obf_short(r->obf_79720, 0x138));
+    save_write_data_short(s, sd_obf_short(r->obf_797b4, 0x70));
+
+    save_write_data_short(s, *r->s16_797c0);   /* @0x5d096 */
+    save_write_data_short(s, *r->s16_797b8);   /* @0x5d0a0 */
+    save_write_data_short(s, *r->s16_797c4);   /* @0x5d0ac */
+    save_write_data_short(s, *r->s16_797bc);   /* @0x5d0ba */
+    save_write_data_short(s, *r->s16_797c8);   /* @0x5d0c8 */
+
+    save_write_data_int(s, (uint32_t)(*r->i32_79a90 + 0xc34));
+    save_write_data_int(s, (uint32_t)(*r->i32_79a94 + 0x10e5));
+    save_write_data_int(s, (uint32_t)(*r->i32_79380 + 0x4da));
+
+    for (i = 0; i < 0x11; i++)                 /* @0x5d0fc */
+        save_write_data_boolean(s, r->b11_795a4[i]);
+    save_write_data_boolean(s, r->b2_795a8[0]);  /* @0x5d112 */
+    save_write_data_boolean(s, r->b2_795a8[1]);  /* @0x5d118 */
+
+    for (i = 0; i < 0x70; i++)                 /* @0x5d11e */
+        save_write_data_item(s, r->it70_792e8 + i * 0x6a);
+    for (i = 0; i < 0x20; i++)                 /* @0x5d12e */
+        save_write_data_item(s, r->it20_7961c + i * 0x6a);
+    for (i = 0; i < 0x30; i++)                 /* @0x5d146 */
+        save_write_data_item(s, r->it30_79314 + i * 0x6a);
+    for (i = 0; i < 8; i++)                    /* @0x5d160 */
+        save_write_data_item(s, r->it8_795c0 + i * 0x6a);
+
+    for (i = 0; i < 0x62; i++)                 /* @0x5d17e */
+        save_write_data_byte(s, r->by62_795ec[i]);
+    for (i = 0; i < 6; i++)                    /* @0x5d190 */
+        save_write_data_byte(s, r->by6_79550[i]);
+    for (i = 0; i < 6; i++) {                  /* 6 registros de 3 @0x5d1a2 */
+        save_write_data_byte(s, r->rec3_79590[i * 3]);
+        save_write_data_byte(s, r->rec3_79590[i * 3 + 1]);
+        save_write_data_byte(s, r->rec3_79590[i * 3 + 2]);
+    }
+    save_write_data_byte(s, *r->b_7958c);      /* @0x5d1cc */
+
+    for (i = 0; i < 0x22; i++)                 /* @0x5d1da */
+        save_write_data_boolean(s, r->b22_794c0[i]);
+    for (i = 0; i < 0xa7; i++)                 /* @0x5d1ea */
+        save_write_data_short(s, r->s16a7_7949c[i]);
+
+    save_write_data_short(s, *r->cnt_79424);   /* count @0x5d204 */
+    for (i = 0; i < *r->cnt_79424; i++)        /* @0x5d2b8-ca */
+        save_write_data_short(s, r->cntd_79670[i]);
+
+    for (i = 0; i < 8; i++)                    /* @0x5d2ce */
+        save_write_data_quickslot(s, (const int8_t *)(const void *)(r->qs8_795c4 + i * 0xa));
+    for (i = 0; i < 0xa0; i++)                 /* @0x5d2ea */
+        save_write_data_short(s, r->s16a0_79498[i]);
+    for (i = 0; i < 0x1e; i++)                 /* @0x5d304 */
+        save_write_data_boolean(s, r->b1e_794b8[i]);
+    save_write_data_byte(s, *r->b_79360);      /* @0x5d316 */
+    for (i = 0; i < 9; i++)                    /* @0x5d324 */
+        save_write_data_boolean(s, r->b9_79864[i]);
+    save_write_data_short(s, *r->s16_79580);   /* @0x5d334 */
+    save_write_data_short(s, *r->s16_79584);   /* @0x5d340 */
+    save_write_data_short(s, *r->s16_79588);   /* @0x5d34c */
+    save_write_data_boolean(s, *r->bl_7957c);  /* @0x5d35a */
+    save_write_data_byte(s, *r->b_796c4);      /* @0x5d364 */
+    save_write_data_byte(s, *r->b_79a98);      /* @0x5d370 */
+    save_write_data_boolean(s, *r->bl_794bc);  /* @0x5d37c */
+    save_write_data_byte(s, 1);                /* const @0x5d386 */
+
+    for (i = 0x30; i < 0x60; i++)              /* cola @0x5d38c */
+        save_write_data_item(s, r->it30_79314 + i * 0x6a);
+
+    /* metadata del slot @0x5d39e-3e4 */
+    sv = *(const int16_t *)(const void *)(u + 0x90);
+    r->meta_79870[slot] = sv;                  /* strh [r2, r1] @0x5d3b6 */
+    r->meta_79264[slot] = (int32_t)sv;         /* asrs #0x10 @0x5d3ba */
+    r->meta_79260[slot] = *(const uint32_t *)(const void *)(u + 0x88);
+    r->meta_792a8[slot] = (uint8_t)*r->b_794a4; /* strb [r3, r6] @0x5d3d8 */
+    r->meta_79278[slot] =
+        *(const uint16_t *)(const void *)r->cur_map; /* strh @0x5d3e4 */
+
+    {
+        char name[16];
+        snprintf(name, sizeof name, "save%d", slot); /* fmt @0x77150 */
+        save_encap_data(s, buf, (uint32_t)s->pos);   /* @0x5d3fc */
+        s->file_save_ns(name, buf, s->pos);          /* @0x5d406 */
+    }
+    s->mem_free(buf);                          /* MC_knlFree @0x5d40c */
+    s->save_gem_data(*r->gem_ref);             /* @0x5d410 */
+    s->share_save_data();                      /* ret descartado @0x5d41e */
+}

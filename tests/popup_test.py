@@ -37,7 +37,7 @@ class Mirror:
         self.area = bytearray(0x40)
         self.clr1 = bytearray(0x18)
         self.clr2 = bytearray(0x24)
-        self.proc_n = 0
+        self.proc = 0
         self.type_g = 0
         self.b11c3fa = 0
         self.scr_a = 0
@@ -145,7 +145,7 @@ class Mirror:
         self.clr1[:] = bytes(0x18)
         self.clr2[:] = bytes(0x24)
         self.set_type(0)
-        self.proc_n += 1
+        self.proc = 0
         self.base[0] = 0
 
     def cmd(self, tokens):
@@ -186,6 +186,8 @@ class Mirror:
                 self.clr1[i] = v & 0xFF
             if w == 2 and 0 <= i < 0x24:
                 self.clr2[i] = v & 0xFF
+        elif c == "procv":
+            self.proc = int(tokens[1], 0) & 0xFF
         elif c == "init":
             self.init()
         elif c == "dump":
@@ -212,6 +214,7 @@ class Mirror:
             self.out.append("Z %d %d" % (
                 sum(1 for b in self.clr1 if b),
                 sum(1 for b in self.clr2 if b)))
+            self.out.append("P %d" % self.proc)
 
 
 def run_case(name, lines, m, checks):
@@ -414,8 +417,9 @@ def main():
     if not ok:
         return 1
 
-    # S2: init con buffers ya limpios (idempotente) y contadores de hooks.
-    ok = run_case("init_twice", ["info 1 2 5 9 A B", "init", "init"],
+    # S2: init con buffers ya limpios (idempotente) y procbyte reseteado.
+    ok = run_case("init_twice", ["info 1 2 5 9 A B", "procv 0x2a",
+                                 "init", "init"],
                   Mirror(), checks)
     if not ok:
         return 1

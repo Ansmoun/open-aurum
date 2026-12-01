@@ -80,7 +80,7 @@ typedef struct PopupEnv {
     /* initPopupInfo */
     unsigned char *clr_10eac0;        /* *(GOT 0x79648) = 0x10eac0 */
     unsigned char *clr_10ea9c;        /* *(GOT 0x7964c) = 0x10ea9c */
-    void (*set_processing_type)(int type); /* setProcessingType @0x27c10 */
+    unsigned char *proc_type;         /* *(GOT 0x795e4) = 0x10eb0d */
     /* hooks (side-effects de setPopupType y eventPopupKey) */
     void (*set_button_info_index)(int idx);
     void (*set_draw_item_info_start_y)(int y);
@@ -129,9 +129,15 @@ void popup_event_key(const PopupEnv *env);
  *   memset(*(GOT 0x7964c) = 0x10ea9c, 0, 0x24) (lit@0x2cb8c = 0x4cae4
  *   + pc(0x2cb68); r2=0x24 @0x2cb62).
  *   setPopupType(0) (movs r0,#0; bl 0x29e14 @0x2cb6c..6e).
- *   setProcessingType(0) (bl 0x27c10 @0x2cb74; INDEX 00037c10; hook).
+ *   setProcessingType(0) (bl 0x27c10 @0x2cb74; INDEX 00037c10:
+ *   ldr r3,[pc,#8] = lit@0x27c1c 0x519ce + pc(0x27c16) = 0x795e4;
+ *   ldr r3,[r3] = 0x10eb0d; strb r0,[r3] @0x27c16 — portado, sin
+ *   hook).
  *   setPopupNextStepType(0) (bl 0x277d8 @0x2cb7a).
  */
 void popup_init_info(PopupEnv *env);
+
+/* setProcessingType @0x27c10: *(u8*)*(GOT 0x795e4) = (u8)v. */
+void popup_set_processing_type(const PopupEnv *env, int v);
 
 #endif

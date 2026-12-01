@@ -131,6 +131,12 @@ void popup_init_info(PopupEnv *env)
     memset(env->clr_10eac0, 0, 0x18);        /* blx memset @0x2cb5a */
     memset(env->clr_10ea9c, 0, 0x24);        /* blx memset @0x2cb68 */
     popup_set_type(env, 0);                  /* bl 0x29e14 @0x2cb6e */
-    env->set_processing_type(0);             /* bl 0x27c10 @0x2cb74 */
+    popup_set_processing_type(env, 0);       /* bl 0x27c10 @0x2cb74 */
     popup_set_next_step_type(env, 0);        /* bl 0x277d8 @0x2cb7a */
+}
+
+/* setProcessingType @0x27c10. */
+void popup_set_processing_type(const PopupEnv *env, int v)
+{
+    *env->proc_type = (unsigned char)v;      /* strb r0,[r3] @0x27c16 */
 }

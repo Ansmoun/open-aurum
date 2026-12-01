@@ -171,6 +171,9 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11c670 | Struct runtime de popups de imagen (puntero en *(GOT 0x792d4) = 0x11c670): drawImagePopup @0x2797c lee *(int*)(main+0x8c) y *(int*)(main+0xac) (ldr [r3,#0x8c] @0x279fe, adds r4,#0xac @0x27a16) como handles de imagen para GRP_DrawImage; +0xac solo se usa cuando p5 == 2000. |
 | 0x11c5ec | Array de punteros a imagen del drawImagePopup (puntero en *(GOT 0x792dc) = 0x11c5ec): img = arr[(s8)entry[8]] con ldr [r1,r3] y r1 = idx<<2 @0x27a40..42; alimenta GRP_DrawSubImage (sp[0] y r2... r3 del call @0x27a5e). |
 | 0xeeaf0 | Tabla de animaciones del drawImagePopup (puntero en *(GOT 0x792e0) = 0xeeaf0): entry = table + p5*9 (lsls/adds @0x27a2a..32); entry[3] (s8) * 0x12 = offset de subimagen (muls @0x27a52), entry[8] (s8) = indice en el array 0x11c5ec (ldrsb @0x27a3a). |
+| 0x10eb0d | Byte de processing type (u8, *(GOT 0x795e4) = 0x10eb0d, vecino del next-step 0x10eb0c): setProcessingType @0x27c10 hace strb r0,[r3]; initPopupInfo @0x2cb30 lo pone a 0 (bl 0x27c10 @0x2cb74). |
+| 0x10eac0 | Buffer borrado por initPopupInfo (0x18 bytes, *(GOT 0x79648) = 0x10eac0): memset(...,0,0x18) @0x2cb5a. Solo escritura conocida: el memset. |
+| 0x10ea9c | Buffer borrado por initPopupInfo (0x24 bytes, *(GOT 0x7964c) = 0x10ea9c): memset(...,0,0x24) @0x2cb68. Solo escritura conocida: el memset. |
 | 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. |
 | 0x1ec188 | screen_a (int, doble indireccion *(0x79210) @0x2780e..10): H para setPopupPos. |
 | 0x00ffffff | Sentinel DAT_00068ec8 (word crudo @0x58ec8 = ff ff ff 00): setUnitStatus lo escribe en u[0xcc] cuando el status 5 apaga un bit & 0xb9, y status 0x2d compara u[0xcc] contra el para restaurar u[0xc9]=0. |

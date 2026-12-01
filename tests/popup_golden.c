@@ -28,6 +28,7 @@ static unsigned char base[0x40 + 0x300];
 static unsigned char area[0x40];
 static unsigned char clr1[0x18];
 static unsigned char clr2[0x24];
+static unsigned char procbyte;
 static int type_g;
 static unsigned char byte_11c3fa;
 static int scr_a, scr_b;
@@ -40,7 +41,6 @@ static int cb_btn_v, cb_btn_n, cb_draw_v, cb_draw_n, cb_dead_n;
 static int cb_strln_len, cb_strln_w, cb_strln_n;
 static int cb_ncnt_n, cb_nidx_v, cb_nidx_n;
 static int cb_gp_v, cb_gp_n;
-static int cb_proc_n;
 static int na_ret, na_n;
 
 static void h_btn(int v) { cb_btn_v = v; cb_btn_n++; }
@@ -56,11 +56,6 @@ static void h_ncnt(void) { cb_ncnt_n++; }
 static void h_nidx(int v) { cb_nidx_v = v; cb_nidx_n++; }
 static int h_na(void) { na_n++; return na_ret; }
 static void h_gp(int v) { cb_gp_v = v; cb_gp_n++; }
-static void h_proc(int v)
-{
-    (void)v;
-    cb_proc_n++;
-}
 
 static char *tok(void)
 {
@@ -94,7 +89,7 @@ int main(void)
     env.set_game_status_game_playing = h_gp;
     env.clr_10eac0 = clr1;
     env.clr_10ea9c = clr2;
-    env.set_processing_type = h_proc;
+    env.proc_type = &procbyte;
 
     while (fgets(line, sizeof line, stdin)) {
         char *t = strtok(line, " \t\r\n");
@@ -143,6 +138,8 @@ int main(void)
                 clr1[i] = (unsigned char)v;
             if (w == 2 && i >= 0 && i < 0x24)
                 clr2[i] = (unsigned char)v;
+        } else if (!strcmp(t, "procv")) {
+            procbyte = (unsigned char)strtol(tok(), 0, 0);
         } else if (!strcmp(t, "init")) {
             popup_init_info(&env);
         } else if (!strcmp(t, "dump")) {
@@ -174,6 +171,7 @@ int main(void)
                     z2 += (clr2[i] != 0);
                 printf("Z %d %d\n", z1, z2);
             }
+            printf("P %d\n", procbyte);
         }
     }
     return 0;

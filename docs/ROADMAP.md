@@ -138,3 +138,40 @@ usuario con raylib 6 + GPU no hacen falta. Enlace raylib-6/rgfw:
 - Todo port cita su direccion de origen. El binario gana sobre los docs.
 - Si hay que adaptar (no cabe, no existe), documentarlo en el codigo y en
   FALLOS.md/ROADMAP.md.
+
+## Sesion nocturna 30/11 -> 2am Caracas (sin comprobacion visual del usuario)
+
+Criterio de alcance pedido por el usuario: SOLO sistemas confirmables al 100%
+sin comprobacion visual — o sea, verificables por logs de eventos, trazas de
+frames y golden tests numericos. Lo que exige autoridad visual (comparar con
+el video del original) queda BLOQUEADO con su id de FALLOS.
+
+- [ ] **N1 — Verificar F2 en run largo (log-based, modo CPU --png)**
+      Cadena cs3->cs4->cs5 con autoplay: drop perezoso del lider en cs4 S4
+      (16,23), walk op0 sub2 -> (16,20), TELEPORT 13 11 del rec 3 tras cs5,
+      revelado post-teleport. Verificacion: grep del log (cutscene START/
+      GROUP/TELEPORT/QUEST) + brillo de 2-3 frames. Sin capturas que analizar.
+- [ ] **N2 — F3: NPCs que sobran en la escena 1** (capa3)
+      La escena 1 solo lleva Gordon/Simon/Kirie (cultistas), cultistas y 3
+      aldeanos (el usuario lo confirmo como autoridad). La exclusión es
+      data-driven (lista de exclusión de capa3 en npc.c): verificable por el
+      log "capa3: N unidades spawneadas" + ids de char en traza. Falta
+      confirmar el INVENTARIO exacto de NPCs del video (pedirlo al usuario).
+- [ ] **N3 — F4: mecanismo aldeanos->esqueletos**
+      Inspeccionar cs5 (fichero de cutscene + traza de eventos): si la
+      transformacion es op-driven (delete/add de char ids, o cambio de
+      imagen), se porta y se verifica por logs de GROUP; si es solo visual
+      (sprites/efectos), documentar bloqueado pidiendo refs al usuario.
+- [ ] **N4 — Sistema de enemigos y niveles** (pedido explicito)
+      Stats/nivel de enemigos: CHAR_DATA (stride 0x1a) + setMyStat/resetstat
+      para enemigos, escalado por nivel u[0x90]/u[0x34], drops/exp si son
+      tablas. Verificacion 100% numerica: golden tests (semejantes a
+      resetstat golden y unitstat 8642 checks) contra expectativas del asm.
+- [ ] **N5 — Eventos: ops sin portear**
+      Ampliar handlers de event.c que sean puros (item/reward/quest/flag)
+      con golden event_test. Log-verificable.
+- [x] **BLOQUEADOS (exigen video del original como autoridad, pedir refs):**
+      F5 HUD fuera de cinematicas (falta comparar en que estados el original
+      no pinta drawWarStat), F6 posicion de retratos, F7 ventana de
+      controles (texto/layout), F8-F11 efectos EDIADATA de la transmutacion
+      y ciclo completo. La mecanica logica de F4 (N3) NO esta bloqueada.

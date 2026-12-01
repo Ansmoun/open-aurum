@@ -20,6 +20,7 @@
 #include "move.h"
 #include "npc.h"
 #include "combat.h"
+#include "blade.h"
 #include "skill.h"
 #include "hud.h"
 #include "strtable.h"
@@ -357,6 +358,42 @@ static int sk_nhit(unsigned char *att, unsigned char *tgt)
     printf("NHIT %d %d\n", (int)(signed char)att[0],
            (int)(signed char)tgt[0]);
     return 1;
+}
+
+/* Hooks de log para el golden de blade (M2b unidad 4, blade.c). */
+static int bl_boss_val, bl_etype_val, bl_run_val;
+static int bl_boss(void *ud, const unsigned char *u)
+{
+    (void)ud;
+    (void)u;
+    return bl_boss_val;
+}
+static int bl_etype(void *ud, const unsigned char *u)
+{
+    (void)ud;
+    (void)u;
+    return bl_etype_val;
+}
+static int bl_run(int rate)
+{
+    printf("RUN %d\n", rate);
+    return bl_run_val;
+}
+static void bl_status(unsigned char *u, int st)
+{
+    (void)u;
+    printf("BSTATUS %d\n", st);
+}
+static void bl_bwe(void *ud, unsigned char *u, int eff)
+{
+    (void)ud;
+    (void)u;
+    printf("BWE %d\n", eff);
+}
+static void bl_dmgp(void *ud, int type, int px, int py, int v)
+{
+    (void)ud;
+    printf("DMGP %d %d %d %d\n", type, px, py, v);
 }
 
 /* combo <fn>: tablas hex M2b "0a1f.." -> bytes (cap = tamano buffer). */
@@ -1824,6 +1861,7 @@ int main(int argc, char **argv)
         const char *fn = argc > 3 ? argv[3] : "";
         int ticks = 1, mv_dir = 0, mv_step = 0, mv_dx = 0, mv_dy = 0;
         int chk_tx = 0, chk_ty = 0, chk_idx = 0, chk_flag5 = 0;
+        int chk_occ = 0;
         memset(cb_board, 0, sizeof cb_board);
         memset(cb_units, 0, sizeof cb_units);
         memset(cb_counts, 0, sizeof cb_counts);
@@ -1937,9 +1975,11 @@ int main(int argc, char **argv)
                 if (*p == ':')
                     wi = (int)strtol(p + 1, (char **)&p, 0);
                 if (wx >= 0 && wx < 32 && wy >= 0 && wy < 32) {
-                    if (is_occ)
+                    if (is_occ) {
                         cb_board[wx * 0x33 + wy + 0x472c] =
                             (unsigned char)wi;
+                        chk_occ = wi;
+                    }
                     else
                         cb_board[wx * 0x33 + wy + 0xd] = 1;
                 }
@@ -1992,6 +2032,9 @@ int main(int argc, char **argv)
                 *(short *)(leader + 0x94) = (short)strtol(a + 3, 0, 0);
             else if (!strncmp(a, "a6=", 3))
                 *(short *)(leader + 0xa6) = (short)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "oa6=", 4))
+                *(short *)(cb_units + (size_t)chk_occ * 0x1e0 + 0xa6) =
+                    (short)strtol(a + 4, 0, 0);
             else if (!strncmp(a, "traceflag=", 10))
                 cenv.sword_trace_flag =
                     (unsigned char)strtol(a + 10, 0, 0);
@@ -2163,6 +2206,104 @@ int main(int argc, char **argv)
                 (size_t)i * SKILL_MISSILE_STRIDE;
             printf("MS %d %d %d %d %d %d %d %d %d %d %d\n", i, m[0], m[1],
                    m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9]);
+        }
+        return 0;
+    }
+    if (!strcmp(argv[2], "blade")) {
+        /* blade <fn> — habilidades de blade M2b unidad 4 (blade.c):
+         * bdv/bsv/eff/sdv/gai/gpi. */
+        if (argc < 4) { fprintf(stderr, "blade necesita <fn>\n"); return 2; }
+        const char *bfn = argv[3];
+        int b_idx = 0, b_base = 0, b_recid = 0;
+        static unsigned char bl_btbl[BLADE_TBL_ROWS * BLADE_TBL_STRIDE];
+        static unsigned char bl_stbl[8 * BLADE_SKILL_TYPE_STRIDE];
+        static unsigned char bl_atbl[BLADE_ACTIVE_ROWS * BLADE_ACTIVE_STRIDE];
+        static unsigned char bl_ptbl[BLADE_PASSIVE_ROWS * BLADE_PASSIVE_STRIDE];
+        static unsigned char bl_lvl[16], bl_slot[48], bl_bonus[48];
+        static unsigned char bl_leader[0x98];
+        memset(bl_leader, 0, sizeof bl_leader);
+        bl_boss_val = 0;
+        bl_etype_val = 0;
+        bl_run_val = 0;
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "idx=", 4))
+                b_idx = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "base=", 5))
+                b_base = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "recid=", 6))
+                b_recid = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "boss=", 5))
+                bl_boss_val = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "etype=", 6))
+                bl_etype_val = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "run=", 4))
+                bl_run_val = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "bt=", 3))
+                combo_parse_hex(a + 3, bl_btbl, (int)sizeof bl_btbl);
+            else if (!strncmp(a, "st=", 3))
+                combo_parse_hex(a + 3, bl_stbl, (int)sizeof bl_stbl);
+            else if (!strncmp(a, "ad=", 3))
+                combo_parse_hex(a + 3, bl_atbl, (int)sizeof bl_atbl);
+            else if (!strncmp(a, "pd=", 3))
+                combo_parse_hex(a + 3, bl_ptbl, (int)sizeof bl_ptbl);
+            else if (!strncmp(a, "lv=", 3))
+                combo_parse_hex(a + 3, bl_lvl, (int)sizeof bl_lvl);
+            else if (!strncmp(a, "sl=", 3))
+                combo_parse_hex(a + 3, bl_slot, (int)sizeof bl_slot);
+            else if (!strncmp(a, "bn=", 3))
+                combo_parse_hex(a + 3, bl_bonus, (int)sizeof bl_bonus);
+            else if (!strncmp(a, "ld=", 3))
+                combo_parse_hex(a + 3, bl_leader, (int)sizeof bl_leader);
+        }
+        BladeEnv benv;
+        memset(&benv, 0, sizeof benv);
+        benv.blade_tbl = bl_btbl;
+        benv.skill_type_tbl = bl_stbl;
+        benv.active_tbl = bl_atbl;
+        benv.passive_tbl = bl_ptbl;
+        benv.lvl_tbl = bl_lvl;
+        benv.slot_tbl = bl_slot;
+        benv.bonus_tbl = bl_bonus;
+        benv.leader = bl_leader;
+        benv.is_boss = bl_boss;
+        benv.enemy_type = bl_etype;
+        benv.decide_run = bl_run;
+        benv.set_unit_status = bl_status;
+        benv.set_base_weapon_effect = bl_bwe;
+        benv.set_damage_print = bl_dmgp;
+
+        if (!strcmp(bfn, "bdv")) {
+            printf("BDV %d\n", blade_get_blade_data_value_lvl(&benv, b_idx));
+        } else if (!strcmp(bfn, "bsv")) {
+            printf("BSV %d\n", blade_get_blade_skill_value(&benv, b_idx));
+        } else if (!strcmp(bfn, "eff")) {
+            unsigned char rec[4];
+            rec[0] = rec[1] = 0;
+            rec[2] = (unsigned char)(b_recid & 0xff);
+            rec[3] = (unsigned char)((b_recid >> 8) & 0xff);
+            blade_set_blade_skill_effect(&benv, rec, bl_leader, 0);
+            const unsigned char *l = bl_leader;
+            printf("LDR %d %d %d %d\n",
+                   (int)(l[0x24] | (l[0x25] << 8) | (l[0x26] << 16) |
+                         (l[0x27] << 24)),
+                   (int)(l[0x28] | (l[0x29] << 8) | (l[0x2a] << 16) |
+                         (l[0x2b] << 24)),
+                   (int)(short)(l[0x92] | (l[0x93] << 8)),
+                   (int)(unsigned short)(l[0x94] | (l[0x95] << 8)));
+        } else if (!strcmp(bfn, "sdv")) {
+            printf("SDV %d\n", blade_get_skill_detail_data_value(&benv,
+                                                                 b_idx,
+                                                                 b_base));
+        } else if (!strcmp(bfn, "gai")) {
+            printf("GAI %d\n", blade_get_active_skill_detail_index(&benv,
+                                                                   b_idx));
+        } else if (!strcmp(bfn, "gpi")) {
+            printf("GPI %d\n", blade_get_passive_skill_detail_index(&benv,
+                                                                    b_idx));
+        } else {
+            fprintf(stderr, "blade: fn desconocida '%s'\n", bfn);
+            return 2;
         }
         return 0;
     }

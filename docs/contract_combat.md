@@ -177,11 +177,16 @@ status sobre records.
   skillHitUnit @0x62818): flyMeToTheMoon @0x5778c, shootGrenade @0x5ba0c,
   setShake @0x58124, attackEnemyInRect @0x632e0 / attackEnemyInCircle
   @0x631bc (hoy log de golden).
-- **Skills**: putMissile/updateMissile PORTADOS (ver §11); quedan
-  setBladeSkillEffect, getSkillDetailDataValue (skill 0x52 del atacante
-  héroe saltada), getSkillDetailDataValue de 0x2f/0x30..0x38/0x3c/0x51
+- **Skills**: putMissile/updateMissile PORTADOS (ver §11); blade
+  PORTADO (ver §12); quedan getSkillDetailDataValue de
+  0x2f/0x30..0x38/0x3c/0x51 en los callers skillHitUnit/normalHitUnit
   (sin efecto con tablas NULL) y el llamador de updateMissile (probable
   puntero de funcion; no resuelto en el binario, no se cablea al loop).
+- **Blade (§12)**: getBladeDataValue casos 0-1/3-9 del dispatcher
+  @0x680d8 sin portar (solo caso 2); tablas *(0x895bc)/(*(0x897f0)/
+  *(0x897f8)/(*(0x89550)/(*(0x89c04)/(*(0x89590) pobladas en runtime
+  (slots a 0 en el ELF, escritor no resuelto) -> NULL en rayapp;
+  setBaseWeaponEffect @0x57712 sin portar (hook NULL).
 - **M2c (AI enemiga)**: solo queda la jumptable de updateGamePlaying (M4);
   searchAndSetEnemyTarget @0x57b80 ya está portada (enemyai.c,
   enemyai_search_target) y la cadena de ataque enemigo está verificada 1:1
@@ -249,8 +254,11 @@ neutro (convención M2a). Mapa de slots completo en docs/globals.md §1
 - **checkPositionMoveO @0x33728**: bordes fuera → 0; margen interior
   (ty/tx < 1 o ≥ w-1/h-1 → 0) SOLO si ocupante tiene bit7 CLEAR y ≠ 0x7f
   (`mvns r7,r7; lsls #0x18; bpl`) y el que se mueve tiene a6 == 1;
-  transitable si kind (u8@0x12) == 6 o flag tile (+0xd) == 0; ocupante
-  ≠ self, ≠ -1, ≠ 0x7f y a6 ≠ 2 → exige flag5.
+  transitable si kind (u8@0x12) == 6 o flag tile (+0xd) == 0; epílogo
+  @0x337d0-0x337f8: o == -1 u o == unit_idx → 1; occ == 0x7f → 0;
+  ldrsh units+occ*0x1e0+0xa6 == 2 → 0; si no → flag5 != 0 (fix por
+  deep-audit de BRAVO #28: antes retornaba 1 en los dos casos de
+  bloqueo; golden checkpos_7f/a6_2 ampliados).
 - **moveMapP @0x6a12c**: removeUnitPosition @0x33598 inline (libera celda
   si ocupante == u[0]) + `px += dx; py += dy` + setUnitMapObjPosition
   @0x235d0; devuelve 1 si cambió de tile.
@@ -411,3 +419,65 @@ Evidencia: asm 0x5b494..0x5b600, 0x63bb8..0x63edc, 0x70da2 (Ghidra = ELF
 + 0x10000); updateMissile sin llamador directo (scan BL del .text y pdc
 sin xrefs: probable puntero de funcion) -> no se cablea al loop, igual
 que la tabla dir 0x89490.
+
+## 12. M2b unidad 4: habilidades de blade (PORTADO 1:1)
+
+port/src/blade.{h,c}. Llamador de setBladeSkillEffect resuelto por scan
+BL del .text: UNA llamada desde normalHitUnit @0x622b6 (ya portada en
+M2a; hook `set_blade_skill_effect` del CombatEnv, hoy cableado en
+rayapp.c con g_blenv).
+
+- **getBladeDataValue @0x6809c (solo caso 2)**: prologo idx < 0 ->
+  -1 (@0x680a4-08), nivel s8 *(0x89550)[idx] <= 0 -> -1 (@0x680aa-b8);
+  caso 2 @0x68158: acc u8 suma bonus *(0x89590)[idx*3+k] donde slot
+  *(0x89c04)[idx*3+k] == 2 (k = 0..2), retorno `(s8)acc + 1`
+  (@0x681a8-ae; saturacion u8 -> negativo, cubierto en golden).
+  Deuda: casos 0-1/3-9 del dispatcher case_uhi @0x680d8 (lr 0x680dc).
+- **getBladeSkillValue @0x684cc**: v = getBladeDataValue(idx, 2)
+  (bl @0x684d2, r1 = 2); tipo = s16 blade_tbl[idx*10+8] @0x684e6;
+  case_uqi @0x684ee (lr 0x684f2): 0 -> v*2+5 (@0x684f6), 1 ->
+  (v+1)*5 (@0x684fe cae a 0x68508), 2/5 -> v*5 (@0x68508), 3/4 ->
+  v*10 (@0x68502), default (>5) -> 0 (@0x684ea-ec).
+- **setBladeSkillEffect @0x68518**: busca fila i en 6x10 con
+  s16(fila+2) == s16(rec+2) (@0x6852e-46; el loop NO corta: ultimo
+  match gana); sin match -> return (@0x6854c). tipo = u16(fila+8)
+  @0x68558; v = getBladeSkillValue(i) @0x6855a (r0 = match).
+  tipo 2 @0x685a2: leader->0x24 += v con clamp s16 a leader->0x28
+  (cmp ble @0x685b0-b4) + setDamagePrint(0xe, s16(leader+0x92),
+  (s16)(u16(leader+0x94)-0xf), v) @0x685f4 (bl 0x566c0; los "7 args"
+  del pdc son el truco push {r0,r1,r2} + str r5,[sp,#4] @0x68528 — el
+  callee solo usa 4 args). tipo 5 @0x685cc: igual con 0x1c/0x20 y
+  print 0xf. tipo 1 @0x68570: isBoss (bl 0x57778) o getEnemyType
+  (bl 0x6b44c) != 0 -> return; decideRunByRandomRate(v) (bl 0x7bb80)
+  == 0 -> setUnitStatus(target,5) (bl 0x68df0) @0x68598, si no
+  setBaseWeaponEffect(target,0x22) (bl 0x57712) @0x6858e. Retorno:
+  r0 = param_1, r1 = blade_tbl (pop {r0,r1,r2,...} con sp+4
+  sobreescrito).
+- **getActiveSkillDetailDataIndex @0x669b8**: tabla *(0x897f0), id
+  s16 @0, stride 0xe; 63 comparaciones (r0 != 0x3f @0x669d0: filas
+  0..62); -1 si no esta.
+- **getPassiveSkillDetailDataIndex @0x669e0**: tabla *(0x897f8), id
+  s8 @0 (ldrsb @0x669ec), stride 5; 35 comparaciones (r0 != 0x23);
+  -1 si no esta.
+- **getSkillDetailDataValue @0x6757c**: tipo = s8
+  skill_type[idx*0x1a] (tabla *(0x895cc)) @0x67588-8e. tipo 0:
+  i = getActiveSkillDetailDataIndex(idx) (bl @0x67598, r0 = idx);
+  i < 0 -> 0; fila = *(0x897f0) + i*0xe; retorno base*s16@6 + s16@8.
+  tipo 1: i = getPassiveSkillDetailDataIndex(idx); i < 0 -> 0; fila =
+  *(0x897f8) + i*5; retorno base*s8@1 + s8@2 (@0x675d0-da, asrs).
+  otros -> 0.
+
+Divergencias defensivas (documentadas): guard idx < 0 en
+getSkillDetailDataValue y getBladeSkillValue (el asm leería OOB);
+tablas NULL = no-op neutral (buscador sin match, bdv -> 1).
+
+Golden: `tests/blade_test.py` (28 escenarios CLI, espejo Python
+independiente): bdv (negativo/lvl0/base/mejoras/saturacion u8), bsv
+(tipos 0/1/2/5/3/4/6/0xffff), eff (sin match, tipo 2 con clamp, tipo
+5, tipo 1 con boss/etype/run 0/run 1, tipo 3, ultimo match gana), gai
+(fila 0/62/63/no presente), gpi, sdv (tipo 0 con indice -1, tipo 1
+negativos, tipo 2, tipo -128). make 0 warnings; suite completa 0 FALLA.
+
+Evidencia: asm 0x669b8..0x669f8, 0x6757c..0x675e0, 0x6809c..0x680c8 +
+0x68158..0x681ae, 0x684cc..0x68510, 0x68518..0x685fa (Ghidra = ELF +
+0x10000); scan BL con decodificador thumb BL (J1/J2/I1/I2) propio.

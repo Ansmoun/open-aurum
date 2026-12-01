@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Golden de popupdraw.c (drawSimplePopup @0x278b8 / drawMutiBoxPopup
+@0x27910). El espejo se calcula desde el asm (capstone). Compila
+tests/popupdraw_golden.c + popupdraw.c.
+"""
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "port", "src")
+TESTS = os.path.join(ROOT, "tests")
+BIN = "/tmp/popupdraw_golden_bin"
+
+sys.path.insert(0, TESTS)
+
+
+class Mirror:
+    def __init__(self):
+        self.area = [0] * 14
+        self.p2 = 0
+        self.p4 = 0
+        self.half = 0
+        self.log = []
+        self.out = []
+
+    def simple(self):
+        a = self.area
+        self.log.append("BG OK")
+        h10 = a[4]           # area[0x10] -> indice 4
+        self.log.append("h %d" % (h10 - 0x14))
+        y = a[1] - self._asr(a[5], 3) - self.half
+        self.log.append("D %d %d %d %d %d %d" % (
+            a[0], y, h10 - 0x28, 5, 1, self.p4))
+
+    def mutibox(self):
+        a = self.area
+        self.log.append("BG OK")
+        if self.p2 != -1:
+            self.log.append("C %d" % self.p2)
+            self.log.append("S %d %d %d" % (a[0], a[3] + 0xC, 1))
+        h10 = a[4]
+        self.log.append("h %d" % (h10 - 0xF))
+        y = a[1] - self.half - 0x1E
+        self.log.append("D %d %d %d %d %d %d" % (
+            a[0], y, h10 - 0x1E, 3, 1, self.p4))
+
+    @staticmethod
+    def _asr(v, n):
+        return v >> n if v >= 0 else -(((-v - 1) >> n) + 1)
+
+    def cmd(self, tokens):
+        c = tokens[0]
+        if c == "setarea":
+            i, v = int(tokens[1]), int(tokens[2], 0)
+            if 0 <= i < 14:
+                self.area[i] = v
+        elif c == "p2":
+            self.p2 = int(tokens[1], 0)
+        elif c == "p4":
+            self.p4 = int(tokens[1], 0)
+        elif c == "half":
+            self.half = int(tokens[1], 0)
+        elif c == "simple":
+            self.simple()
+        elif c == "mutibox":
+            self.mutibox()
+        elif c == "dump":
+            self.out.extend(self.log)
+            self.log = []
+
+
+def run_case(name, lines, m, checks):
+    inp = "\n".join(lines) + "\ndump\n"
+    r = subprocess.run([BIN], input=inp, capture_output=True, text=True)
+    if r.returncode != 0:
+        print("FALLO %s: driver rc=%d\n%s" % (name, r.returncode, r.stderr))
+        return False
+    exp = []
+    m.out = exp
+    for ln in lines:
+        m.cmd(ln.split())
+    m.cmd(["dump"])
+    got = [l for l in r.stdout.splitlines() if l.strip()]
+    if got != exp:
+        print("FALLO %s:\n  esperado: %s\n  obtenido: %s" % (name, exp, got))
+        return False
+    checks[0] += 1
+    return True
+
+
+def main():
+    cc = subprocess.run(["cc", "-O2", "-std=c99", "-Wall", "-Wextra",
+                         "-I" + SRC,
+                         os.path.join(TESTS, "popupdraw_golden.c"),
+                         os.path.join(SRC, "popupdraw.c"), "-o", BIN],
+                        capture_output=True, text=True)
+    if cc.returncode != 0:
+        print(cc.stderr)
+        return 1
+    if cc.stderr.strip():
+        print("WARNINGS:\n" + cc.stderr)
+        return 1
+
+    checks = [0]
+    base = ["setarea 0 0x1e", "setarea 1 0xdc", "setarea 3 0x82",
+            "setarea 4 0xf0", "setarea 5 0xb4", "p4 0x2a", "half 7"]
+
+    # S1: drawSimplePopup con area tipica (setPopupPos ya escrito).
+    ok = run_case("simple", base + ["simple"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S2: drawSimplePopup con area[0x14] negativo (asr aritmetico).
+    ok = run_case("simple_neg", base + [
+        "setarea 5 -16", "setarea 1 5", "simple"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S3: drawMutiBoxPopup con p2 >= 0 (side-effect + draw_string).
+    ok = run_case("mutibox_full", base + ["p2 5", "mutibox"], Mirror(),
+                  checks)
+    if not ok:
+        return 1
+
+    # S4: drawMutiBoxPopup con p2 == -1 (sin side-effect ni draw_string).
+    ok = run_case("mutibox_skip", base + ["p2 -1", "mutibox"], Mirror(),
+                  checks)
+    if not ok:
+        return 1
+
+    # S5: half = 0 y valores de area en los limites del setPopupPos.
+    ok = run_case("edges", base + [
+        "half 0", "setarea 1 0", "setarea 5 0x7fffffff", "p2 0",
+        "mutibox", "simple"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S6: secuencia simple + mutibox (log acumulado).
+    ok = run_case("both", base + ["p2 3", "simple", "mutibox"], Mirror(),
+                  checks)
+    if not ok:
+        return 1
+
+    print("popupdraw_test: %d checks OK" % checks[0])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

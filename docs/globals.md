@@ -156,6 +156,14 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110840 | Anillo de types de alertas (u8[17], GOT 0x79a2c -> 0x110840): putNewAlert escribe types[idx] = (u8)p2 (strb @0x4b36a); setEventPopup recibe (s8)types[idx] (ldrsb @0x4b32a/@0x4b41c). |
 | 0x110854 | writeIdx del anillo de alertas (int, GOT 0x793c4 -> 0x110854): avanza putNewAlert con wrap >0x10 -> 0 (cmp #0x10/ble @0x4b370, str @0x4b376); 17 entradas (0..0x10). |
 | 0x110858 | readIdx del anillo de alertas (int, GOT 0x793c0 -> 0x110858): nextAlert AVANZA siempre (aunque la cola este vacia) con wrap >0x10 -> 0 (0x4b3fa..04); isAlert compara readIdx != writeIdx SIN avanzar (cmp @0x4b320). |
+| 0x110af8 | show_flag del quest book (s16, GOT 0x79808 -> 0x110af8): checkShowQuest @0x33dbc lo pone a 0 al entrar (strh @0x33dbe), 1 si el id esta en la tabla main (0x33dd4), 2 si esta en la side (0x33e0a). |
+| 0x110afc | show_index del quest book (s16, GOT 0x79810): indice del record hallado ((u16)i, strh @0x33ddc/@0x33e12). |
+| 0x110afa | show_value del quest book (s16, GOT 0x79814): main = *(u16*)(value_table + (s16)rec[4]*2) (0x33dec); side = *(u16*)(searchItemFromInven((s16)rec[2]) + 2) o 0 si NULL (0x33e2a/e). |
+| 0xcb904 | Tabla main de quests (statica en ELF, *(GOT 0x7980c) = 0xcb904): 0x49 = 73 records de 8 bytes {s16 id; s16 x; s16 value_idx; s16 y}; primeros: {60,0xb4,0x24,0xf}, {61,0xb6,0x24,0xf}, {62,0xb7,0x24,0xf}, {63,0xb8,0x24,0xf}. |
+| 0xcb820 | Tabla side de quests (statica, *(GOT 0x79818) = 0xcb820): 0x26 = 38 records de 6 bytes {s16 id; s16 item_id; s16 x}; primeros: {9,0x2d8,1}, {16,0x2d9,1}, {35,0x2de,1}, {46,0x2df,1}, {48,0x2e0,1}, {50,0x2e1,1}. |
+| 0x110c6e | Tabla de valores u16 del quest book (.bss runtime, *(GOT 0x79498) = 0x110c6e): indexada por (s16)rec[4]*2 bytes en checkShowQuest. |
+| 0x110b00 | Total de quests para getQuestList (s16, GOT 0x79424 -> 0x110b00; ldrsh @0x29938): limite del bucle (page*6 + k < total). |
+| 0x110b02 | Tabla fuente u16 plana de getQuestList (.bss, *(GOT 0x79670) = 0x110b02): 6 u16 por pagina, out[k] = src[page*6+k]; out s16[6] @0x10edf4 (GOT 0x7966c) se rellena con 0xffff primero (0x2991e..28). |
 | 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. |
 | 0x1ec188 | screen_a (int, doble indireccion *(0x79210) @0x2780e..10): H para setPopupPos. |
 | 0x00ffffff | Sentinel DAT_00068ec8 (word crudo @0x58ec8 = ff ff ff 00): setUnitStatus lo escribe en u[0xcc] cuando el status 5 apaga un bit & 0xb9, y status 0x2d compara u[0xcc] contra el para restaurar u[0xc9]=0. |

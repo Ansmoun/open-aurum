@@ -47,6 +47,10 @@ def le32(v):
                   (v >> 24) & 0xFF))
 
 
+class _LoadFail(Exception):
+    pass
+
+
 # saveData: tamano del CONTENIDO de cada slot GOT (orden 1:1 del asm,
 # indices de refs_tbl en save_golden.c):
 #   0 unit 0x1d8 | 1 b_794a4 | 2 b_79a8c | 3-10 obf (2 c/u) |
@@ -91,6 +95,16 @@ class Model:
                      bytearray(4), bytearray(8)]
         self.arena = bytearray(0x4E20)
         self.trace = []
+        self.lx = {
+            "map2": bytearray(2), "flag": bytearray(1),
+            "sums": [bytearray(2) for _ in range(4)],
+            "cnt70": bytearray(1), "cnt20": bytearray(1),
+            "cnt30": bytearray(1), "cnt8": bytearray(1),
+            "cnt22": bytearray(1),
+        }
+        self.file_blob = b""
+        self.file_size = 0
+        self.share2 = 1
 
     def reset(self):
         self.buf = bytearray(0x1000)
@@ -500,6 +514,154 @@ class Model:
         tr.append("H %d" % self.share)            # shareSaveData @0x5d41a
         return size
 
+    # ---- unidad 4: loadData @0x5d9b0 (ELF) ----
+    @staticmethod
+    def _first_free(arr, cap, cnt):
+        for i in range(cap):
+            if s16le(arr[i * 0x6A:i * 0x6A + 2]) == -1:
+                cnt[0] = i
+                return
+
+    def load_data(self, slot):
+        self.trace = []
+        tr = self.trace
+        rt = self.rtbl
+        lx = self.lx
+        tr.append("A 20000")               # malloc+memset @0x5d9b6-c4
+        blob = bytearray(0x4E20)
+        blob[0:len(self.file_blob)] = self.file_blob
+        tr.append("O save%d" % slot)       # sprintf+FILE_LoadNSData @0x5d9dc-ec
+        m2 = Model()
+        m2.buf = blob
+        m2.pos = 0
+        try:
+            if m2.decap(self.file_size) == 0:   # @0x5d9fc
+                raise _LoadFail()
+            v = m2.r_short()               # @0x5da06
+            lx["map2"][0:2] = le16(v & 0xFFFF)
+            rt[45][0:2] = le16(v & 0xFFFF)
+            lx["flag"][0] = 1
+            tr.append("U")                 # getUnitFromPool @0x5da1e
+            m2.rec = memoryview(rt[0])[0:0x1D8]
+            for lid in m2.r_unit():        # readDataUnit @0x5da28
+                tr.append("L %d" % lid)
+            rt[1][0] = m2.r_byte() & 0xFF  # @0x5da34
+            rt[2][0] = m2.r_byte() & 0xFF  # @0x5d03e
+            for k in range(4):             # 4 pares des-ofuscados
+                a = (m2.r_short() - OBF_KEYS[2 * k]) & 0xFFFF
+                rt[3 + 2 * k][0:2] = le16(a)
+                if a > 0x190:
+                    raise _LoadFail()
+                b = (m2.r_short() - OBF_KEYS[2 * k + 1]) & 0xFFFF
+                rt[4 + 2 * k][0:2] = le16(b)
+                if b > 0x3E7:
+                    raise _LoadFail()
+                lx["sums"][k][0:2] = le16((a + b) & 0xFFFF)
+            for idx in range(11, 16):      # 5 shorts @0x5db3c-6c
+                rt[idx][0:2] = le16(m2.r_short() & 0xFFFF)
+            for idx, k, lim in ((16, -0xC34, 0x1869F),
+                                (17, -0x10E5, 0x1869F),
+                                (18, -0x4DA, 0x77359400)):
+                val = (m2.r_int() + k) & 0xFFFFFFFF
+                rt[idx][0:4] = le32(val)
+                if val > lim:
+                    raise _LoadFail()
+            for i in range(0x11):          # @0x5dbd2-e0
+                rt[19][i] = m2.r_bool()
+            rt[20][0] = m2.r_bool()        # @0x5dbe2
+            rt[20][1] = m2.r_bool()        # @0x5dbec
+            lx["cnt70"][0] = 0x70          # @0x5dbf4
+            for i in range(0x70):          # items @0x5dc04
+                m2.rec = memoryview(rt[21])[i * 0x6A:(i + 1) * 0x6A]
+                m2.r_item()
+            self._first_free(rt[21], 0x70, lx["cnt70"])
+            lx["cnt20"][0] = 0x20          # @0x5dc34
+            for i in range(0x20):          # @0x5dc44
+                m2.rec = memoryview(rt[22])[i * 0x6A:(i + 1) * 0x6A]
+                m2.r_item()
+            self._first_free(rt[22], 0x20, lx["cnt20"])
+            lx["cnt30"][0] = 0x30          # @0x5dc72
+            for i in range(0x30):          # @0x5dc84
+                m2.rec = memoryview(rt[23])[i * 0x6A:(i + 1) * 0x6A]
+                m2.r_item()
+            self._first_free(rt[23], 0x30, lx["cnt30"])
+            f1c = s32le(rt[0][0x1C:0x20])  # salva +0x1c/20/24/28 @0x5dd70
+            f20 = s32le(rt[0][0x20:0x24])
+            f24 = s32le(rt[0][0x24:0x28])
+            f28 = s32le(rt[0][0x28:0x2C])
+            lx["cnt8"][0] = 8              # @0x5dd86
+            for i in range(8):             # equipados + wearItemWithData
+                m2.rec = memoryview(rt[24])[i * 0x6A:(i + 1) * 0x6A]
+                m2.r_item()
+                iid = s16le(rt[24][i * 0x6A:i * 0x6A + 2])
+                if iid >= 0:
+                    tr.append("E %d %d" % (i, iid))  # @0x5ddbc
+            self._first_free(rt[24], 8, lx["cnt8"])
+            for i in range(0x62):          # @0x5dde4
+                rt[25][i] = m2.r_byte() & 0xFF
+            for i in range(6):             # @0x5ddf4
+                rt[26][i] = m2.r_byte() & 0xFF
+            for i in range(6):             # 6 registros de 3
+                rt[27][i * 3] = m2.r_byte() & 0xFF
+                rt[27][i * 3 + 1] = m2.r_byte() & 0xFF
+                rt[27][i * 3 + 2] = m2.r_byte() & 0xFF
+            rt[28][0] = m2.r_byte() & 0xFF  # @0x5de26
+            if s32le(rt[0][0x1C:0x20]) < f1c and \
+                    f20 == s32le(rt[0][0x20:0x24]):
+                rt[0][0x1C:0x20] = le32(f1c & 0xFFFFFFFF)  # @0x5de48
+            if s32le(rt[0][0x24:0x28]) < f24 and \
+                    f28 == s32le(rt[0][0x28:0x2C]):
+                rt[0][0x24:0x28] = le32(f24 & 0xFFFFFFFF)  # @0x5de5a
+            lx["cnt22"][0] = 0             # @0x5de5e
+            for i in range(0x22):          # @0x5de64
+                v = m2.r_bool()
+                rt[29][i] = v
+                if v != 0:
+                    lx["cnt22"][0] += 1
+            for i in range(0xA7):          # @0x5de7e
+                rt[30][2 * i:2 * i + 2] = le16(m2.r_short() & 0xFFFF)
+            cnt = m2.r_short()             # count @0x5de94
+            rt[31][0:2] = le16(cnt & 0xFFFF)
+            for i in range(cnt):           # @0x5dea2
+                rt[32][2 * i:2 * i + 2] = le16(m2.r_short() & 0xFFFF)
+            for i in range(8):             # quickslots @0x5deb8
+                m2.rec = memoryview(rt[33])[i * 0xA:(i + 1) * 0xA]
+                m2.r_qs()
+                tr.append("Q %d" % i)      # resetSlotSum @0x5ded4
+            for i in range(0xA0):          # @0x5dedc
+                rt[34][2 * i:2 * i + 2] = le16(m2.r_short() & 0xFFFF)
+            for i in range(0x1E):          # @0x5def2
+                rt[35][i] = m2.r_bool()
+            rt[36][0] = m2.r_byte() & 0xFF  # @0x5df04
+            for i in range(9):             # @0x5df10
+                rt[37][i] = m2.r_bool()
+            rt[38][0:2] = le16(m2.r_short() & 0xFFFF)  # @0x5df20
+            rt[39][0:2] = le16(m2.r_short() & 0xFFFF)  # @0x5df2a
+            rt[40][0:2] = le16(m2.r_short() & 0xFFFF)  # @0x5df34
+            rt[41][0] = m2.r_bool()        # @0x5df3e
+            rt[42][0] = m2.r_byte() & 0xFF  # @0x5df48
+            rt[43][0] = m2.r_byte() & 0xFF  # @0x5df52
+            rt[44][0] = m2.r_bool()        # @0x5df5c
+            v = m2.r_byte()                # @0x5df66
+            if v == 1:                     # cmp #1 @0x5df6a
+                lx["cnt30"][0] = 0x60      # @0x5df6e
+                for i in range(0x30, 0x60):  # cola @0x5df7e
+                    m2.rec = memoryview(rt[23])[i * 0x6A:(i + 1) * 0x6A]
+                    m2.r_item()
+                self._first_free(rt[23], 0x60, lx["cnt30"])
+        except _LoadFail:
+            tr.append("S 1")               # setGamePlayStatus(1) @0x5dbc0
+            tr.append("T 24")              # setGameStatusGameMenu(0x18)
+            tr.append("F")                 # MC_knlFree @0x5dbca
+            self.pos = 8 + m2.pos
+            return 0
+        tr.append("M")                     # resetMyStat @0x5dfae
+        tr.append("F")                     # MC_knlFree @0x5dfb6
+        tr.append("J")                     # loadGemDataFromFile @0x5dfbc
+        tr.append("H %d" % self.share2)    # shareLoadData @0x5dfc0
+        self.pos = 8 + m2.pos
+        return 1 if self.share2 != 0 else 0
+
     def encap(self, size):
         b0 = size & 0x800000FF
         if b0 & 0x80000000:
@@ -644,6 +806,33 @@ def run_script(m, script):
             with open(parts[1], "wb") as f:
                 f.write(bytes(m.arena[:m.pos]))
             expected.append("W %d" % m.pos)
+        elif cmd == "ldfile":
+            with open(parts[1], "rb") as f:
+                m.file_blob = f.read()
+            m.file_size = len(m.file_blob)
+        elif cmd == "fsize":
+            m.file_size = int(parts[1])
+        elif cmd == "fset":
+            o = int(parts[1])
+            m.file_blob = (m.file_blob[:o] +
+                           bytes((int(parts[2]) & 0xFF,)) +
+                           m.file_blob[o + 1:])
+        elif cmd == "uset":
+            m.rtbl[0][int(parts[1])] = int(parts[2]) & 0xFF
+        elif cmd == "share2":
+            m.share2 = int(parts[1])
+        elif cmd == "ld":
+            ret = m.load_data(int(parts[1]))
+            expected.extend(m.trace)
+            expected.append("V %d" % ret)
+            expected.append("P %d" % m.pos)
+        elif cmd == "ldump":
+            expected.append(hexs(m.lx["map2"], 2))
+            expected.append(hexs(m.lx["flag"], 1))
+            for s in m.lx["sums"]:
+                expected.append(hexs(s, 2))
+            for k in ("cnt70", "cnt20", "cnt30", "cnt8", "cnt22"):
+                expected.append(hexs(m.lx[k], 1))
         else:
             raise ValueError(cmd)
     return expected
@@ -929,6 +1118,110 @@ def main():
         ["rand", "8", "9"],
         ["sd", "2"],
         ["metadump"],
+        ["adump"],
+    ])
+
+    # S20: roundtrip completo save -> load -> save (mismo rand): el
+    # segundo fichero debe ser IDENTICO al primero. Items a 0 (el quirk
+    # it[0x49]=0 de readDataItem pisa el ultimo byte; con patron no
+    # lineal a 0 el roundtrip de items no es identidad). Guardas de
+    # load respetadas: obf pares primeros <= 0x190 (len 1), segundos
+    # <= 0x3e7, ints <= 0x1869f (len 2).
+    pat20 = [["init"]]
+    pats20 = {
+        0: (53, 7), 1: (1, 1), 2: (2, 2), 3: (0, 100), 4: (0, 3),
+        5: (0, 101), 6: (0, 4), 7: (0, 102), 8: (0, 5), 9: (0, 103),
+        10: (0, 6), 11: (21, 27), 12: (23, 29), 13: (25, 31),
+        14: (27, 33), 15: (29, 35), 16: (1, 5), 17: (1, 7), 18: (1, 9),
+        19: (1, 1), 20: (3, 1), 25: (11, 4), 26: (17, 6), 27: (23, 8),
+        28: (1, 1), 29: (19, 1), 30: (7, 3), 31: (0, 3), 32: (5, 1),
+        33: (13, 2), 34: (3, 7), 35: (21, 5), 36: (1, 2), 37: (31, 4),
+        38: (6, 1), 39: (6, 2), 40: (6, 3), 41: (1, 1), 42: (1, 3),
+        43: (1, 5), 44: (1, 7), 45: (4, 2),
+    }
+    for idx in sorted(pats20):
+        mult, add = pats20[idx]
+        ln = 1 if idx == 31 else REF_SIZES[idx]
+        pat20.append(["rpat", str(idx), str(mult), str(add), str(ln)])
+    pat20 += [
+        ["rand", "9", "77"],
+        ["sd", "1"],
+        ["adump"],
+        ["sdfile", "/tmp/s20.bin"],
+        ["ldfile", "/tmp/s20.bin"],
+        ["ld", "1"],
+        ["ldump"],
+        ["rand", "9", "77"],
+        ["sd", "1"],
+        ["adump"],
+    ]
+    ok &= scenario("S20 load roundtrip", pat20)
+
+    # S21: decap falla (fsize no cuadra con la cabecera) ->
+    # setGamePlayStatus(1) + setGameStatusGameMenu(0x18) + free, ret 0
+    ok &= scenario("S21 load decap fail", [
+        ["init"],
+        ["rpat", "0", "53", "7", "480"],
+        ["rand", "5", "66"],
+        ["sd", "1"],
+        ["sdfile", "/tmp/s21.bin"],
+        ["ldfile", "/tmp/s21.bin"],
+        ["fsize", "100"],
+        ["ld", "1"],
+    ])
+
+    # S22: guarda del primer obfuscado falla (0x191 > 0x190) tras
+    # consumir mapa+unidad+2 bytes+1 short (pos = 287)
+    ok &= scenario("S22 load guard fail", [
+        ["init"],
+        ["rpat", "0", "53", "7", "480"],
+        ["rpat", "3", "256", "145", "2"],
+        ["rand", "3", "200"],
+        ["sd", "1"],
+        ["sdfile", "/tmp/s22.bin"],
+        ["ldfile", "/tmp/s22.bin"],
+        ["ld", "1"],
+    ])
+
+    # S23: byte de cola != 1 (fset en el offset del writeDataByte(1),
+    # 15429 con count = 0) -> cola 0x30..0x5f omitida; primer slot
+    # libre hallado en el item 0 (id -1) -> cnt30 = 0
+    ok &= scenario("S23 load no cola", [
+        ["init"],
+        ["rpat", "0", "53", "7", "480"],
+        ["rpat", "3", "0", "100", "1"], ["rpat", "4", "0", "3", "2"],
+        ["rpat", "5", "0", "101", "1"], ["rpat", "6", "0", "4", "2"],
+        ["rpat", "7", "0", "102", "1"], ["rpat", "8", "0", "5", "2"],
+        ["rpat", "9", "0", "103", "1"], ["rpat", "10", "0", "6", "2"],
+        ["rpat", "16", "1", "5", "2"], ["rpat", "17", "1", "7", "2"],
+        ["rpat", "18", "1", "9", "2"],
+        ["rpat", "23", "0", "255", "2"],
+        ["rpat", "24", "29", "2", "544"],
+        ["rpat", "31", "0", "0", "2"],
+        ["rand", "6", "55"],
+        ["sd", "1"],
+        ["sdfile", "/tmp/s23.bin"],
+        ["ldfile", "/tmp/s23.bin"],
+        ["fset", "15429", "0"],
+        ["ld", "1"],
+        ["ldump"],
+    ])
+
+    # S24: restore condicional del unit: saved +0x1c (0x7fffffff via
+    # uset) > stream +0x1c y saved +0x20 == actual -> +0x1c restaurado;
+    # el segundo save escribe ff ff ff 7f en el offset 0x2a del stream
+    ok &= scenario("S24 load unit restore", [
+        ["init"],
+        ["rpat", "0", "53", "7", "480"],
+        ["rand", "3", "200"],
+        ["sd", "1"],
+        ["sdfile", "/tmp/s24.bin"],
+        ["uset", "28", "255"], ["uset", "29", "255"],
+        ["uset", "30", "255"], ["uset", "31", "127"],
+        ["ldfile", "/tmp/s24.bin"],
+        ["ld", "1"],
+        ["rand", "3", "200"],
+        ["sd", "1"],
         ["adump"],
     ])
 

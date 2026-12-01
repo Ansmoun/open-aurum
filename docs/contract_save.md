@@ -218,12 +218,100 @@ rpat/share/sd/sdfile/metadump/adump. Traza hook de `sd`: "A 20000 /
 G r1 / G r2 / S save<slot> <size> / F / M / H <share> / P <size>"
 (save1 patronado = 18844 bytes < 0x4e20).
 
-## §3 Unidad 3 — loadData @0x5d9b0 (PENDIENTE)
+## §3 loadData @0x5d9b0 (PORTEADA, ELF 0x4d9b0)
 
-365 lineas. readData* equivalentes (readDataByte/etc: localizar en
-INDEX) + descap (inverso de encapData). BLOQUEA la rama CONTINUE del
-menu (drawLoadGame @0x4ae64, loadGameKey @0x3b580, loadGameTouch
-@0x3b39c, loadList @0x59acc).
+Porteada 1:1 en `save_load_data` (port/src/save.c), con los ~50 slots
+GOT modelados como `LoadDataRefs` (port/src/save.h). Base r5 =
+lit@0x4dcb4 (0x2c4e6) + pc 0x4d9ce = 0x79eb4 ELF (LA MISMA que
+saveData). `add r5, pc` @0x5d9ca con PC = addr + 4 SIN alinear
+(verificado empiricamente contra slot 0xfffff5a8 -> 0x7945c = buf).
+
+Hooks: mem_alloc (malloc 0x2acb0), memset 0x2ad10, sprintf
+(fmt "save%d" @0x77150, el MISMO string que saveData), file_load_ns
+(FILE_LoadNSData 0x6c220), file_ns_size (FILE_GetNSDataSize 0x6c240),
+decapData 0x4d4a0, get_unit_from_pool (0x46dc0), readData*
+(§1b), readDataItem 0x637e4, readDataUnit 0x5aace,
+wear_item_with_data (wearItemWithData 0x665e0), reset_slot_sum
+(0x284cc), reset_my_stat (0x5d174), load_gem_data_from_file (0x4d510),
+share_load_data (0x4d668), set_game_play_status (0x22850),
+set_game_status_game_menu (0x29eac), mem_free (MC_knlFree 0x6bfc4).
+
+Orden 1:1 verificado (addrs ELF):
+- malloc(0x4e20) + memset @0x5d9b6-c4; *(0x7945c) = buf @0x5d9d4;
+  *(0x79460) = 8 @0x5d9da; sprintf("save%d") @0x5d9dc-ec;
+  FILE_LoadNSData @0x5d9ec; FILE_GetNSDataSize @0x5d9f4; decapData
+  @0x5d9fc (0 -> tail de fallo).
+- readDataShort -> *(0x79328) y *(0x79324) (map2/cur_map) @0x5da06-16;
+  *(0x794c4) = 1 (flag) @0x5da1c; getUnitFromPool @0x5da1e;
+  *(0x79418) = unit @0x5da26; readDataUnit @0x5da28.
+- readDataByte -> *(0x794a4) @0x5da34 y *(0x79a8c) @0x5d03e.
+- 4 pares des-ofuscados con guardas (falla si (u16)(v - K) fuera de
+  rango; tail @0x5dbc0-d0): 0x79708-0x7b @0x5da40 (guarda > 0x190
+  @0x5da56, movs #0xc8 + lsls #1), 0x797a8-0x141 @0x5da5e (guarda >
+  0x3e7, lit@0x4dce8), suma -> *(0x795f4) @0x5da72; 0x79710-0xde /
+  0x797ac-0x6f -> *(0x795f8) @0x5da7e-b8; 0x79718-0x14d / 0x797b0-0xd3
+  -> *(0x795fc) @0x5daba-f6; 0x79720-0x138 / 0x797b4-0x70 ->
+  *(0x79600) @0x5daf8-0x5db3a.
+- 5 readDataShort -> 0x797c0/0x797b8/0x797c4/0x797bc/0x797c8
+  @0x5db3c-6c.
+- 3 readDataInt con constante y guarda u32: *(0x79a90) + (-0xc34),
+  guarda > 0x1869f (lit@0x4dd14) @0x5db78-7c; *(0x79a94) + (-0x10e5),
+  guarda 0x1869f @0x5db80-90; *(0x79380) + (-0x4da), guarda >
+  0x77359400 (lit@0x4dd44) @0x5dba8-ba.
+- 0x11 readDataBoolean -> *(0x795a4) @0x5dbd2-e0; 2 -> *(0x795a8)
+  @0x5dbe2-ec.
+- readDataItem x0x70 desde *(0x792e8) @0x5dc04, stride 0x6a; antes
+  *(0x792e4) = 0x70 @0x5dbf4; primer id -1 (ldrsh + adds #1
+  @0x5dc1e-22) recalcula el contador. Igual 0x20 desde *(0x7961c)
+  (cnt *(0x794ac) = 0x20) @0x5dc34-70 y 0x30 desde *(0x79314) (cnt
+  *(0x794b0) = 0x30) @0x5dc72-ae.
+- Salva unit +0x1c/0x20/0x24/0x28 en stack @0x5dd70-84.
+- readDataItem x8 desde *(0x795c0) (cnt *(0x79aac) = 8) @0x5dd94-c4;
+  si id >= 0 wearItemWithData(unit, item, (s8)i) @0x5ddbc (bl
+  0x665e0); primer id -1 tras el loop @0x5ddc6-e2.
+- readDataByte x0x62 -> *(0x795ec) @0x5dde4; x6 -> *(0x79550)
+  @0x5ddf4; 6 registros de 3 bytes -> *(0x79590) @0x5de06;
+  readDataByte -> *(0x7958c) @0x5de26.
+- Restore condicional del unit @0x5de30-5a: si actual +0x1c < salvado
+  y salvado +0x20 == actual +0x20 -> +0x1c = salvado; idem +0x24/+0x28.
+- *(0x79ab0) = 0 (CONTADOR) @0x5de5e; 0x22 readDataBoolean ->
+  *(0x794c0) @0x5de64-7c, cada 1 incrementa *(0x79ab0).
+- 0xa7 readDataShort -> *(0x7949c) @0x5de7e; count-prefijada:
+  readDataShort -> *(0x79424) @0x5de94 y count shorts -> *(0x79670)
+  @0x5dea2-b6.
+- readDataQuickSlot x8 desde *(0x795c4) @0x5deb8; resetSlotSum(i) tras
+  CADA uno @0x5ded4 (bl 0x284cc).
+- 0xa0 readDataShort -> *(0x79498) @0x5dedc; 0x1e readDataBoolean ->
+  *(0x794b8) @0x5def2; readDataByte -> *(0x79360) @0x5df04; 9
+  readDataBoolean -> *(0x79864) @0x5df10; 3 readDataShort ->
+  0x79580/0x79584/0x79588 @0x5df20-34; readDataBoolean -> *(0x7957c)
+  @0x5df3e; readDataByte -> *(0x796c4) @0x5df48; readDataByte ->
+  *(0x79a98) @0x5df52; readDataBoolean -> *(0x794bc) @0x5df5c.
+- readDataByte @0x5df66; si == 1 (cmp #1 @0x5df6a): *(0x794b0) = 0x60
+  @0x5df6e y cola de items 0x30..0x5f desde *(0x79314) @0x5df7e +
+  primer id -1 con cap 0x60.
+- resetMyStat(unit) @0x5dfae (bl 0x5d174); MC_knlFree @0x5dfb6;
+  loadGemDataFromFile @0x5dfbc (bl 0x4d510); shareLoadData @0x5dfc0
+  (bl 0x4d668), retorno = (share != 0) via subs/sbcs @0x5dfc4-c8.
+- Tail de fallo @0x5dbc0-d0: setGamePlayStatus(1) +
+  setGameStatusGameMenu(0x18) + MC_knlFree + return 0. Decap 0 salta
+  al mismo tail @0x5dbbe.
+
+Espejo dorado: S20-S24 en tests/save_test.py (294 checks totales).
+S20: roundtrip save -> load -> save con el mismo rand (los dos adump
+byte-identicos; items a 0 por el quirk it[0x49] = 0 de readDataItem;
+patrones respetando las guardas 0x190/0x3e7/0x1869f). S21: decap
+falla (fsize 100) -> traza "S 1 / T 24 / F", ret 0, pos 8. S22:
+guarda del primer obfuscado falla (rpat 3 256 145 2 -> 0x191 >
+0x190), pos 287. S23: byte de cola != 1 (fset 15429 0) -> cola
+omitida, item 0 con id -1 (cnt30 = 0), pos 15430. S24: restore del
+unit (uset +0x1c = 0x7fffffff > stream y +0x20 intacto -> ff ff ff
+7f en el offset 0x2a del segundo save). Comandos nuevos: ldfile/fsize/
+fset/uset/share2/ld/ldump. Traza hook de `ld` exitoso: "A 20000 / O
+save<slot> / U / L <id>... / E <i> <id>... / Q 0..7 / M / F / J / H
+<share2> / V <ret> / P <pos>". Tecnica del espejo: memoryview sobre
+los refs para que readData* escriba DIRECTO en el target preservando
+los bytes que no toca (gaps de items), replicando el quirk it[0x49].
 
 ## §4 Resto del lane
 

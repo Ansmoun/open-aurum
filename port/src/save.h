@@ -67,6 +67,23 @@ typedef struct {
     int (*file_save_ns)(const char *name, const uint8_t *buf, int size);
     void (*save_gem_data)(void *g);
     int (*share_save_data)(void);
+
+    /* ===== hooks de loadData @0x5d9b0 (Ghidra 0x5d9b0) =====
+     * FILE_LoadNSData @0x6c220 / FILE_GetNSDataSize @0x6c240 /
+     * getUnitFromPool @0x46dc0 / wearItemWithData @0x665e0 /
+     * resetSlotSum @0x284cc / resetMyStat @0x5d174 /
+     * loadGemDataFromFile @0x4d510 / shareLoadData @0x4d668 /
+     * setGamePlayStatus @0x22850 / setGameStatusGameMenu @0x29eac. */
+    int (*file_load_ns)(const char *name, uint8_t *buf);
+    int (*file_ns_size)(const char *name);
+    void *(*get_unit_from_pool)(void);
+    void (*wear_item_with_data)(void *unit, const void *item, int idx);
+    void (*reset_slot_sum)(int idx);
+    void (*reset_my_stat)(void *unit);
+    void (*load_gem_data_from_file)(void);
+    int (*share_load_data)(void);
+    void (*set_game_play_status)(int v);
+    void (*set_game_status_game_menu)(int v);
 } SaveCtx;
 
 /* ids de hook load_my (orden de llamada del asm @0x5ab1e..0x5abb0) */
@@ -273,6 +290,136 @@ typedef struct {
  * Escribe la metadata del slot en los 5 arrays de refs ANTES del
  * sprintf @0x5d39e-3e4. */
 void save_save_data(SaveCtx *s, int slot, const SaveDataRefs *r);
+
+/* ===== unidad 4: loadData @0x5d9b0 (Ghidra 0x5d9b0) =====
+ *
+ * Misma base GOT que saveData (r5 = lit@0x4dcb4 0x2c4e6 + pc 0x4d9ce
+ * = 0x79eb4 ELF). Cada campo de LoadDataRefs es el CONTENIDO del slot
+ * destino. Ademas de los slots de saveData, loadData escribe:
+ *   0x79328 (copia del mapa), 0x794c4 (flag = 1), las sumas de los
+ *   4 pares de ofuscados (0x795f4/0x795f8/0x795fc/0x79600), los
+ *   contadores de primer slot libre (0x792e4/0x794ac/0x794b0/0x79aac
+ *   y el contador de true 0x79ab0) y el buffer del nombre (*0x7922c).
+ *
+ * Orden 1:1 del asm (addr ELF): malloc(0x4e20)+memset @0x5d9b6-c4;
+ * *(0x7945c) = buf @0x5d9d4; *(0x79460) = 8 @0x5d9da; sprintf
+ * ("save%d", slot) @0x5d9dc-e4 (fmt @0x77150); FILE_LoadNSData
+ * @0x5d9ec (bl 0x6c220); FILE_GetNSDataSize @0x5d9f4 (bl 0x6c240);
+ * decapData @0x5d9fc (bl 0x4d4a0); si 0 -> fallo. Lectura:
+ * readDataShort -> *(0x79328) y *(0x79324) @0x5da06-16; *(0x794c4) = 1
+ * @0x5da1c; getUnitFromPool @0x5da1e (bl 0x46dc0) -> *(0x79418);
+ * readDataUnit(unidad) @0x5da28 (bl 0x5aace); readDataByte ->
+ * *(0x794a4) @0x5da34 y *(0x79a8c) @0x5d03e; 4 pares de shorts
+ * des-ofuscados con guardas (falla -> tail): (s-0x7b -> 0x79708, si
+ * u16 <= 0x190 @0x5da56-8: s-0x141 -> 0x797a8, si u16 <= 0x3e7
+ * @0x5da6c-70: (u16)(a+b) -> 0x795f4 @0x5da72-7c); (s-0xde ->
+ * 0x79710, s-0x6f -> 0x797ac, suma -> 0x795f8 @0x5da7e-b8);
+ * (s-0x14d -> 0x79718, s-0xd3 -> 0x797b0, suma -> 0x795fc
+ * @0x5daba-f6); (s-0x138 -> 0x79720, s-0x70 -> 0x797b4, suma ->
+ * 0x79600 @0x5daf8-3a); 5 shorts -> 0x797c0/0x797b8/0x797c4/
+ * 0x797bc/0x797c8 @0x5db3c-6c; 3 ints: (u32)s-0xc34 -> 0x79a90, si
+ * <= 0x1869f @0x5db7c-7e; (u32)s-0x10e5 -> 0x79a94, si <= 0x1869f;
+ * (u32)s-0x4da -> 0x79380, si <= 0x77359400 (lit@0x4dd44)
+ * @0x5dba8-bc; 0x11 booleans -> 0x795a4 @0x5dbd2-e0; 2 -> 0x795a8
+ * @0x5dbe2-f2; *(0x792e4) = 0x70 @0x5dbf4-fa; readDataItem x0x70 en
+ * 0x792e8 @0x5dc04-16 y busqueda del primer item con id -1 ->
+ * *(0x792e4) @0x5dc18-30; *(0x794ac) = 0x20, items x0x20 en 0x7961c
+ * + busqueda @0x5dc32-70; *(0x794b0) = 0x30, items x0x30 en 0x79314
+ * + busqueda @0x5dc72-ae; salva unidad+0x1c/0x20/0x24/0x28
+ * @0x5dd70-84; *(0x79aac) = 8, items x8 en 0x795c0 con
+ * wearItemWithData(unidad, item, (s8)i) si id >= 0 @0x5dd86-bc
+ * (bl 0x665e0 @0x5ddbc) + busqueda @0x5ddc6-e2; 0x62 bytes ->
+ * 0x795ec @0x5dde4-f2; 6 -> 0x79550 @0x5ddf4-0x5de04; 0x12 registros
+ * de 3 -> 0x79590 @0x5de06-24; byte -> 0x7958c @0x5de26-2e; restore
+ * condicional: si unidad+0x1c < salvado y salvado+0x20 == actual+0x20
+ * -> unidad+0x1c = salvado @0x5de30-48; idem +0x24/+0x28 @0x5de4a-5a;
+ * *(0x79ab0) = 0; 0x22 booleans -> 0x794c0 con contador de true en
+ * 0x79ab0 @0x5de5c-7c; 0xa7 shorts -> 0x7949c @0x5de7e-92;
+ * count-prefijada: readDataShort -> 0x79424 y count shorts -> 0x79670
+ * @0x5de94-b6; readDataQuickSlot x8 en 0x795c4 (stride 0xa) con
+ * resetSlotSum((s8)i) @0x5deb8-da (bl 0x284cc @0x5ded4); 0xa0 shorts
+ * -> 0x79498 @0x5dedc-f0; 0x1e booleans -> 0x794b8 @0x5def2-0x5df02;
+ * byte -> 0x79360 @0x5df04-0e; 9 booleans -> 0x79864 @0x5df10-1e;
+ * 3 shorts -> 0x79580/0x79584/0x79588 @0x5df20-3c; boolean ->
+ * 0x7957c @0x5df3e-46; byte -> 0x796c4 @0x5df48-50; byte -> 0x79a98
+ * @0x5df52-5a; boolean -> 0x794bc @0x5df5c-64; readDataByte y si == 1
+ * @0x5df66-6c: *(0x794b0) = 0x60, readDataItem x0x30 (0x30..0x5f) en
+ * 0x79314 @0x5df6e-8e y busqueda sobre 0x60 desde la base
+ * @0x5df90-ac; resetMyStat(unidad) @0x5dfae-b2 (bl 0x5d174);
+ * MC_knlFree @0x5dfb6-b8 (bl 0x6bfc4); loadGemDataFromFile @0x5dfbc
+ * (bl 0x4d510); shareLoadData @0x5dfc0 (bl 0x4d668); retorno
+ * (share != 0) via subs/sbcs @0x5dfc4-c8. Tail de fallo (decap 0 o
+ * cualquier guarda): setGamePlayStatus(1) (bl 0x22850) +
+ * setGameStatusGameMenu(0x18) (bl 0x29eac) + MC_knlFree + return 0
+ * (@0x5db92-a6 / 0x5dbbe-d0). */
+typedef struct {
+    int16_t *map_79328;   /* 0x79328: copia del mapa actual */
+    int16_t *cur_map;     /* 0x79324 */
+    uint8_t *flag_794c4;  /* 0x794c4: se fija a 1 @0x5da1c */
+    void **unit_slot;     /* 0x79418: getUnitFromPool -> objeto unidad */
+    int8_t *b_794a4;      /* 0x794a4 */
+    int8_t *b_79a8c;      /* 0x79a8c */
+    uint16_t *obf_79708;  /* par 1 (con 0x797a8), guarda u16 <= 0x190 */
+    uint16_t *obf_797a8;  /* guarda u16 <= 0x3e7 */
+    int16_t *sum_795f4;   /* (u16)(a + b) @0x5da72 */
+    uint16_t *obf_79710;  /* par 2 (con 0x797ac) */
+    uint16_t *obf_797ac;
+    int16_t *sum_795f8;
+    uint16_t *obf_79718;  /* par 3 (con 0x797b0) */
+    uint16_t *obf_797b0;
+    int16_t *sum_795fc;
+    uint16_t *obf_79720;  /* par 4 (con 0x797b4) */
+    uint16_t *obf_797b4;
+    int16_t *sum_79600;
+    int16_t *s16_797c0;
+    int16_t *s16_797b8;
+    int16_t *s16_797c4;
+    int16_t *s16_797bc;
+    int16_t *s16_797c8;
+    uint32_t *i32_79a90;  /* (u32)s - 0xc34, guarda <= 0x1869f */
+    uint32_t *i32_79a94;  /* (u32)s - 0x10e5, guarda <= 0x1869f */
+    uint32_t *i32_79380;  /* (u32)s - 0x4da, guarda <= 0x77359400 */
+    uint8_t *b11_795a4;   /* 0x11 booleans */
+    uint8_t *b2_795a8;    /* 2 booleans */
+    uint8_t *cnt70_792e4; /* capacidad 0x70 -> primer id -1 */
+    uint8_t *it70_792e8;
+    uint8_t *cnt20_794ac; /* capacidad 0x20 */
+    uint8_t *it20_7961c;
+    uint8_t *cnt30_794b0; /* capacidad 0x30 (0x60 si byte == 1) */
+    uint8_t *it30_79314;
+    uint8_t *cnt8_79aac;  /* capacidad 8 */
+    uint8_t *it8_795c0;
+    uint8_t *by62_795ec;
+    uint8_t *by6_79550;
+    uint8_t *rec3_79590;
+    int8_t *b_7958c;
+    uint8_t *b22_794c0;   /* 0x22 booleans */
+    uint8_t *cnt22_79ab0; /* contador de true @0x5de5c */
+    int16_t *s16a7_7949c; /* 0xa7 shorts */
+    int16_t *cnt_79424;   /* count-prefijada */
+    int16_t *cntd_79670;
+    uint8_t *qs8_795c4;   /* 8 quickslots, stride 0xa */
+    int16_t *s16a0_79498; /* 0xa0 shorts */
+    uint8_t *b1e_794b8;   /* 0x1e booleans */
+    int8_t *b_79360;
+    uint8_t *b9_79864;    /* 9 booleans */
+    int16_t *s16_79580;
+    int16_t *s16_79584;
+    int16_t *s16_79588;
+    uint8_t *bl_7957c;
+    int8_t *b_796c4;
+    int8_t *b_79a98;
+    uint8_t *bl_794bc;
+    char **name_ref;      /* 0x7922c: buffer del nombre (sprintf) */
+} LoadDataRefs;
+
+/* loadData @0x5d9b0: lee "save<slot>" (FILE_LoadNSData @0x6c220),
+ * decapData @0x4d4a0 y vuelca TODO el estado a los slots de
+ * LoadDataRefs; en cualquier guarda fallida (o decap 0) hace
+ * setGamePlayStatus(1) + setGameStatusGameMenu(0x18) + MC_knlFree y
+ * retorna 0; al final resetMyStat + MC_knlFree + loadGemDataFromFile
+ * + shareLoadData (retorna share != 0). */
+int save_load_data(SaveCtx *s, int slot, const LoadDataRefs *r);
 
 /* encapData @0x4cd5c: encapsula/obfusca el buffer in place.
  *   p[0] = (u8)(size & 0x800000ff, con fixup de signo @0x4cd6c-74)

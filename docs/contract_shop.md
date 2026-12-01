@@ -456,10 +456,68 @@ epilogo `add sp,#0x24; pop {r4-r7,pc}` @0x46e92). 214 lineas pdc.
   page_cnt<=cur, flag 0/2, tab invalido, tablas de mult t=0..4 y t>4,
   reset de idlist_var con idlv0, cancel=1, dims impares, sort=0xff).
 
-## 8. Pendiente (alquimia + firmas)
-1. Alquimia: checkCraftAlchemy @0x383b0 / getCheckCraftAlchemy @0x384bc
-   (si sobra tiempo).
-2. Confirmar firma real de shopKey/shopTouch con los callers (loop de
+## 8. Port unidad 6 — checkCraftAlchemy @ELF 0x283b0..0x2848e +
+   getCheckCraftAlchemy @ELF 0x284bc (Ghidra 0x383b0/0x384bc)
+
+Rango verificado instruccion a instruccion (capstone, GOT base ELF
+0x79eb4; prologo `push {r0,r1,r2,r4-r7,lr}` @0x283b0, epilogo pop @0x2848c).
+
+- **Recorrido**: bucle exterior i (byte [sp]) 0..0x21 (@0x2847e..84:
+  `cmp r4,#0x22; beq`), r6 = offset de receta con stride 0xe
+  (@0x2845e, consumido en `adds r3,r3,r6` @0x283c0 sobre *(GOT
+  0x79618) = EQUIP_RECIPE_DATA). 0x22 recetas exactas.
+- **Bucle interno de 3 slots** (r7 u8): primero gate de ok acumulado
+  (`cmp r3,#0; beq 0x2845a` @0x28440 — un ok=0 CORTA y los slots
+  restantes NO se evaluan, sin getItemInvenType/TotalCount/SetColor),
+  luego gate del slot `(u8)(signo((s8)r7) + carry(2 >=u (s8)r7)) !=
+  0` (@0x28444..58). Par u16 (id, need) segun slot: 0 -> rec+2/+4
+  (@0x283c6), 1 -> rec+6/+8 (@0x283d0), otro -> rec+0xa/+0xc
+  (@0x283d6); ambos con sxth (lsls/asrs #16 @0x283da/0x2842e).
+- **id >= 0** (@0x283e2..e4 `cmp r4,#0; blt`): getItemInvenType(id)
+  (bl 0x62930 @0x283e8; hook `get_item_inven_type`); t==1 -> inv
+  *(GOT 0x122e08 stuff) + cntp *(GOT 0x794a8) (@0x28400), t==2 ->
+  0x120646 card + *(GOT 0x79310) (@0x28408), t==0 -> 0x123b4a main +
+  *(GOT 0x792e4) (@0x283f8), OTRO -> have 0 SIN getItemTotalCount
+  (@0x2841e). Con t∈{0,1,2}: getItemTotalCount(inv, (s8)*cntp, id)
+  (bl 0x65018 @0x28416, ldrsb del count @0x28414; hook
+  `get_item_total_count`). SIEMPRE despues GRP_SetColor(0xff0000)
+  (bl 0x69228 @0x28424) incluso con tipo desconocido (token c en el
+  golden). id < 0: ingrediente vacio, ok=1, sin llamadas.
+- **ok de slot** (@0x28432..38 + cmp @0x28440): `ok = (signo(need) +
+  carry(have >=u (s16)need) + (have>>31 aritmetico)) != 0` (have =
+  (s16)retorno, sxth @0x2842a..2c). Quirk de signos del asm.
+- **Peso final** (@0x2845a..7c): money = *(int*)*(GOT 0x79380 =
+  money_ptr u3); needg = (s8)need_gold[i] (ldrsb sobre *(GOT
+  0x79620)); `r4 = (money>>31 arit) + signo(needg) + carry(money >=u
+  needg)` (@0x2846a..70); `chk[i] = (u8)(ok & (-r4))` (rsbs/ands/strb
+  @0x28472..7c sobre *(GOT 0x79614) = crystalCraftCheck u8[0x22]).
+  Casos: money>=0, needg>=0, money>=needg -> ok; money>=0, needg<0 ->
+  ok (el oro negativo se considera cubierto); money<0 -> 0 salvo
+  money >=u needg con ambos negativos.
+- **getCheckCraftAlchemy** @0x284bc: `return *(GOT 0x79614)[idx]`
+  (ldrb [r3,r0] @0x284c2, SIN limites); port: `s->al_check ?
+  s->al_check[idx] : 0`.
+- **Port** (port/src/shop.c): `shop_check_craft_alchemy(Shop *s)` /
+  `shop_get_check_craft_alchemy(const Shop *s, int idx)`; campos
+  `al_recipes` (0x79618), `al_need_gold` (0x79620, s8[0x22]),
+  `al_check` (0x79614, out), `al_cnt_stuff` (0x794a8), `al_cnt_card`
+  (0x79310), contadores `giit_*`/`gitc_*` y hooks fn-ptr
+  `get_item_inven_type` (bl 0x72930) / `get_item_total_count` (bl
+  0x75018). El SetColor reutiliza `inv_set_color` (contador gsc).
+- **CLI**: `shop alchemy rec=<7 u16 por receta> gold=<s8 x0x22>
+  money=<v> cntstuff=/cntcard=/cntmain=<s8> types=<id:ret,...>
+  have=<id:cnt,...> [get=<idx>]`; salida `chk=` (0x22 valores),
+  `ops=` (tokens t<id>,<ret> / k<cnt>,<id>,<ret> / c16711680 en el
+  buffer compartido de invdraw) y `giit=/gitc=/gsc=`.
+- **Golden**: tests/shop_alchemy_test.py, espejo independiente — 16
+  casos S1-S16 VERDE (receta completa, fallo de have, fallo de money,
+  id negativo = vacio ok, tipo desconocido -> have 0 con SetColor,
+  need_gold negativo, 0x22 recetas exactas + get=0x21, money negativo
+  x3, cortocircuito del bucle interno, count (s8) negativo, mezcla
+  card/main, slots negativos, need 0x7fff, receta vacia).
+
+## 9. Pendiente
+1. Confirmar firma real de shopKey/shopTouch con los callers (loop de
    input del estado de tienda).
-3. Corroboracion cruzada BRAVO de las unidades 1-5 (canal #45/#49/#55/
-   #57).
+2. Corroboracion cruzada BRAVO de las unidades 1-6 (canal #45/#49/#55/
+   #57/#58).

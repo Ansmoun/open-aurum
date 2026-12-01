@@ -550,6 +550,41 @@ struct Shop {
     int gsp_count;
     int gsp_last;
     int ds_ipw_last;   /* offset del ultimo write-back *item_ptr (venta) */
+
+    /* ---- checkCraftAlchemy @ELF 0x283b0..0x2848e +
+     * getCheckCraftAlchemy @ELF 0x284bc (unidad 6) ----
+     * Recorre 0x22 recetas (stride 0xe) de *(GOT 0x79618)
+     * (EQUIP_RECIPE_DATA): 3 ingredientes como pares u16 (id,
+     * cantidad) @+2/+4, +6/+8, +0xa/+0xc; por ingrediente con
+     * (s16)id >= 0 llama getItemInvenType (bl 0x72930; 1 = stuff
+     * 0x122e08/count *(GOT 0x794a8), 2 = card 0x120646/count *(GOT
+     * 0x79310), 0 = main 0x123b4a/count *(GOT 0x792e4 = ds_cnt_p0),
+     * otro -> have 0 SIN llamada) y luego getItemTotalCount (bl
+     * 0x75018, args: inven, (s8)*count, id) y GRP_SetColor(0xff0000)
+     * @0x38424 (SIEMPRE que id >= 0, incluso con tipo desconocido).
+     * ok por ingrediente: carry(have >=u (s16)need) + signo(need) -
+     * signo(have) != 0 (quirk de signos del asm @0x38432..38; un
+     * ingrediente con ok=0 CORTA el bucle interno @0x38440: los slots
+     * restantes no se evaluan). Peso final: r4 = carry(*money(0x79380
+     * = money_ptr u3) >=u (s8)need_gold[i](0x79620, ldrsb)) +
+     * signo(need_gold) - signo(money) (@0x3846a..70) y check =
+     * ok & (-r4) escrito en
+     * *(GOT 0x79614) (crystalCraftCheck u8[0x22]) @0x3847c. El getter
+     * @0x284bc lee check[idx] sin limites (ldrb [r3,r0]). */
+    const uint8_t *al_recipes;     /* *(GOT 0x79618) */
+    const uint8_t *al_need_gold;   /* *(GOT 0x79620): s8[0x22] */
+    uint8_t *al_check;             /* *(GOT 0x79614): u8[0x22] out */
+    const uint8_t *al_cnt_stuff;   /* *(GOT 0x794a8) */
+    const uint8_t *al_cnt_card;    /* *(GOT 0x79310) */
+    int (*get_item_inven_type)(int id);       /* bl 0x72930 */
+    int giit_count;
+    int giit_last_id;
+    int giit_last;
+    int (*get_item_total_count)(const void *inven, int cnt, int id);
+    int gitc_count;                           /* bl 0x75018 */
+    int gitc_last_cnt;
+    int gitc_last_id;
+    int gitc_last;
 };
 
 Shop *shop_init(void);
@@ -569,5 +604,11 @@ void shop_inventory_draw(Shop *s, int px, int py);
 
 /* drawShop @ELF 0x36928 (Ghidra 0x46928). */
 void shop_draw(Shop *s);
+
+/* checkCraftAlchemy @ELF 0x283b0 (Ghidra 0x383b0). */
+void shop_check_craft_alchemy(Shop *s);
+
+/* getCheckCraftAlchemy @ELF 0x284bc (Ghidra 0x384bc). */
+uint8_t shop_get_check_craft_alchemy(const Shop *s, int idx);
 
 #endif /* SHOP_H */

@@ -1688,3 +1688,117 @@ void shop_draw(Shop *s)
             s->draw_cancel_button();
     }
 }
+
+/* ========= checkCraftAlchemy @ELF 0x283b0..0x2848e (unidad 6) ============ */
+
+void shop_check_craft_alchemy(Shop *s)
+{
+    int i;                       /* [sp]: indice de receta 0..0x21 */
+    int off = 0;                 /* r6: offset de receta, stride 0xe */
+
+    if (!s->al_recipes || !s->al_check || !s->al_need_gold ||
+        !s->money_ptr)
+        return;
+    for (i = 0; i != 0x22; i++, off += 0xe) {
+                                            /* strb/ldrsb [sp] @0x2847c..80 */
+        const uint8_t *rec = s->al_recipes + off;
+                                            /* adds r3,r3,r6 @0x283c0 */
+        int ok = 1;              /* movs r3,#1 @0x28486 (r3: ok acumulado,
+                                  * un 0 corta el bucle interno) */
+        int k;                   /* r7: slot de ingrediente */
+
+        for (k = 0; ok != 0; k++) {
+                                            /* cmp r3,#0 @0x28440 */
+            int id, need, have = 0, t;
+
+            if ((uint8_t)(((uint32_t)(int8_t)k >> 31) +
+                          (2u >= (uint32_t)(int8_t)k)) == 0)
+                break;           /* gate del slot u8 @0x28444..58 */
+            if (k == 0) {        /* cmp r7,#0 @0x283c2 */
+                id = (int16_t)(rec[2] | (rec[3] << 8));
+                                            /* ldrh [r3,#2] sxth */
+                need = (int16_t)(rec[4] | (rec[5] << 8));
+                                            /* ldrh [r3,#4] */
+            } else if (k == 1) { /* cmp r1,#1 @0x283cc */
+                id = (int16_t)(rec[6] | (rec[7] << 8));
+                                            /* ldrh [r3,#6] */
+                need = (int16_t)(rec[8] | (rec[9] << 8));
+                                            /* ldrh [r3,#8] */
+            } else {             /* caida @0x283d6 */
+                id = (int16_t)(rec[0xa] | (rec[0xb] << 8));
+                                            /* ldrh [r3,#0xa] */
+                need = (int16_t)(rec[0xc] | (rec[0xd] << 8));
+                                            /* ldrh [r3,#0xc] */
+            }
+            ok = 1;              /* movs r3,#1 @0x283e0 */
+            if (id >= 0) {       /* cmp r4,#0 blt @0x283e2..e4 */
+                const uint8_t *cntp = 0;
+                const void *inven = 0;
+
+                s->giit_count++;
+                t = s->get_item_inven_type ?
+                    s->get_item_inven_type(id) : 0;
+                                            /* bl 0x62930 @0x283e8 */
+                s->giit_last_id = id;
+                s->giit_last = t;
+                if (t == 1) {    /* beq 0x28400 */
+                    inven = s->items_122e08;
+                    cntp = s->al_cnt_stuff;
+                } else if (t == 2) {
+                                            /* beq 0x28408 */
+                    inven = s->items_120646;
+                    cntp = s->al_cnt_card;
+                } else if (t == 0) {
+                                            /* bne/beq 0x283f8 */
+                    inven = s->items_123b4a;
+                    cntp = s->ds_cnt_p0;
+                }
+                                            /* otro: r4=0 @0x2841e */
+                if (cntp && inven) {
+                    s->gitc_count++;
+                    s->gitc_last_cnt = (int8_t)*cntp;
+                                            /* ldrsb r1,[r3,r1]
+                                             * @0x28414 */
+                    s->gitc_last_id = id;
+                    have = s->get_item_total_count ?
+                        s->get_item_total_count(inven,
+                                                s->gitc_last_cnt,
+                                                id) : 0;
+                                            /* bl 0x65018 @0x28416 */
+                    s->gitc_last = have;
+                }
+                inv_set_color(s, 0xff0000);
+                                            /* bl 0x69228 @0x28424
+                                             * (siempre con id>=0) */
+                have = (int16_t)have;   /* sxth @0x2842a..2c */
+                ok = (((uint32_t)need >> 31) +
+                      ((uint32_t)have >= (uint32_t)need) +
+                      (have >> 31)) != 0;
+                                            /* lsrs/asrs/cmp/adcs
+                                             * @0x28432..38, cmp r3,#0 */
+            }
+        }
+        {
+            int money = *s->money_ptr;   /* ldr r1,[r1] @0x28464 */
+            int needg = (int8_t)s->al_need_gold[i];
+                                            /* ldrsb r2,[r2,r4]
+                                             * @0x28468 */
+            int r4 = (money >> 31) +
+                     ((uint32_t)needg >> 31) +
+                     ((uint32_t)money >= (uint32_t)needg);
+                                            /* asrs/lsrs/cmp/adcs
+                                             * @0x2846a..70 */
+
+            s->al_check[i] = (uint8_t)(ok & (-r4));
+                                            /* rsbs/ands/strb
+                                             * @0x28472..7c */
+        }
+    }
+}
+
+uint8_t shop_get_check_craft_alchemy(const Shop *s, int idx)
+{
+    return s->al_check ? s->al_check[idx] : 0;
+                                            /* ldrb r0,[r3,r0]
+                                             * @0x284c2, sin limites */
+}

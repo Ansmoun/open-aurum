@@ -819,6 +819,44 @@ static int ds_gsp_h(void)
     return shop_draw_gsp_v;
 }
 
+/* hooks del CLI `shop alchemy` (unidad 6, checkCraftAlchemy): retorno
+ * scriptado de getItemInvenType (types= id:ret) y getItemTotalCount
+ * (have= id:cnt); tokens t/k en el mismo buffer ops= (evitan colision
+ * con n de la font). */
+static int ds_al_ntypes;
+static int ds_al_types[32][2];
+static int ds_al_nhave;
+static int ds_al_have[32][2];
+
+static int ds_giit_h(int id)
+{
+    int ret = 0, j;
+
+    for (j = 0; j < ds_al_ntypes; j++) {
+        if (ds_al_types[j][0] == id) {
+            ret = ds_al_types[j][1];
+            break;
+        }
+    }
+    inv_log("t%d,%d", id, ret);
+    return ret;
+}
+
+static int ds_gitc_h(const void *inven, int cnt, int id)
+{
+    int ret = 0, j;
+
+    (void)inven;
+    for (j = 0; j < ds_al_nhave; j++) {
+        if (ds_al_have[j][0] == id) {
+            ret = ds_al_have[j][1];
+            break;
+        }
+    }
+    inv_log("k%d,%d,%d", cnt, id, ret);
+    return ret;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 4 && (argc < 3 || strcmp(argv[2], "events") != 0)) {
@@ -3389,6 +3427,109 @@ int main(int argc, char **argv)
                    s->dts_count, s->mi_count, s->si_count,
                    s->dis2_count, s->disi_count, s->cb_count,
                    s->gsc_count, s->gfb_count, s->gds_count);
+        } else if (!strcmp(fn, "alchemy")) {
+            /* shop alchemy [k=v ...] — checkCraftAlchemy @0x283b0 +
+             * getCheckCraftAlchemy @0x284bc. rec=: 7 u16 por receta
+             * (w0, id0,n0, id1,n1, id2,n2), hasta 0x22 recetas (stride
+             * 0xe). gold=: s8 por receta (need_gold[0x22]). money=:
+             * *money_ptr. cntstuff=/cntcard=/cntmain=: (s8)*count
+             * segun tipo (stuff/card/main). types= id:ret lista de
+             * getItemInvenType; have= id:cnt lista de
+             * getItemTotalCount. get=: indice para la lectura de
+             * getCheckCraftAlchemy. Salida chk= (0x22 valores), ops=
+             * (tokens c/t/k) y contadores giit=/gitc=/gsc=. */
+            static uint16_t al_rec[0x22 * 7];
+            static signed char al_gold[0x22];
+            static unsigned char al_chk[0x22];
+            static unsigned char al_inv[4];
+            static int money_v;
+            static unsigned char cnt_stuff, cnt_card, cnt_main;
+            int get_idx = -1;
+
+            memset(al_rec, 0, sizeof al_rec);
+            memset(al_inv, 0, sizeof al_inv);
+            memset(al_gold, 0, sizeof al_gold);
+            memset(al_chk, 0, sizeof al_chk);
+            money_v = 0;
+            cnt_stuff = cnt_card = cnt_main = 0;
+            ds_al_ntypes = 0;
+            ds_al_nhave = 0;
+            shop_inv_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "rec=", 4)) {
+                    const char *p = a + 4;
+                    int nr = 0;
+
+                    while (*p && nr < 0x22 * 7) {
+                        al_rec[nr++] =
+                            (uint16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "gold=", 5)) {
+                    const char *p = a + 5;
+                    int ng = 0;
+
+                    while (*p && ng < 0x22) {
+                        al_gold[ng++] =
+                            (signed char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "money=", 6))
+                    money_v = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "cntstuff=", 9))
+                    cnt_stuff = (uint8_t)strtol(a + 9, 0, 0);
+                else if (!strncmp(a, "cntcard=", 8))
+                    cnt_card = (uint8_t)strtol(a + 8, 0, 0);
+                else if (!strncmp(a, "cntmain=", 8))
+                    cnt_main = (uint8_t)strtol(a + 8, 0, 0);
+                else if (!strncmp(a, "types=", 6) ||
+                         !strncmp(a, "have=", 5)) {
+                    int *dst = a[0] == 't' ? ds_al_types[0]
+                                           : ds_al_have[0];
+                    int *cnt = a[0] == 't' ? &ds_al_ntypes
+                                           : &ds_al_nhave;
+                    const char *p = a + (a[0] == 't' ? 6 : 5);
+
+                    while (*p && *cnt < 32) {
+                        dst[*cnt * 2] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ':')
+                            dst[*cnt * 2 + 1] =
+                                (int)strtol(p + 1, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                        (*cnt)++;
+                    }
+                } else if (!strncmp(a, "get=", 4))
+                    get_idx = (int)strtol(a + 4, 0, 0);
+            }
+            s->al_recipes = (const uint8_t *)al_rec;
+            s->al_need_gold = (const uint8_t *)al_gold;
+            s->al_check = al_chk;
+            s->al_cnt_stuff = &cnt_stuff;
+            s->al_cnt_card = &cnt_card;
+            s->ds_cnt_p0 = &cnt_main;
+            s->money_ptr = &money_v;
+            s->items_122e08 = al_inv;
+            s->items_120646 = al_inv;
+            s->items_123b4a = al_inv;
+            s->get_item_inven_type = ds_giit_h;
+            s->get_item_total_count = ds_gitc_h;
+            s->grp_set_color = inv_set_color;
+            shop_check_craft_alchemy(s);
+            printf("chk=");
+            for (i = 0; i < 0x22; i++)
+                printf("%s%d", i ? "," : "", al_chk[i]);
+            printf("\nops=%s\n", shop_inv_ops);
+            printf("giit=%d gitc=%d gsc=%d\n", s->giit_count,
+                   s->gitc_count, s->gsc_count);
+            if (get_idx >= 0)
+                printf("get=%d\n",
+                       shop_get_check_craft_alchemy(s, get_idx));
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

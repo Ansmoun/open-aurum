@@ -43,5 +43,10 @@ rayapp: `Platform backend: DESKTOP (RGFW)` + `RLSW` + `Screenshot taken
 successfully`. La captura /tmp/smoke.png debe mostrar el titulo (logo + 4
 opciones con texto).
 
-Luego: leer `ENV.md` (reglas), `docs/ROADMAP.md` (que toca ahora),
-`docs/FALLOS.md` (fallos vivos) y `git log` reciente.
+Luego (orden completo en `ia-read/README.md`):
+1. `ia-read/ORDENES.md` — TODAS las reglas vigentes (obligatorio antes de
+   tocar codigo).
+2. `Agentics-Guide.md` (raiz del repo) — si la sesion es con 2 agentes
+   agenticas (ALFA + BRAVO); revisar tambien `docs/canal_agenticas.md`.
+3. `ENV.md` (detalle del sandbox), `docs/FALLOS.md` (fallos vivos),
+   `docs/globals.md` y `git log` reciente.

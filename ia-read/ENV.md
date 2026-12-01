@@ -5,6 +5,10 @@ cutscene 3->4, mapa 1)" (ver §10c). Suite 24/24.
 
 ## 0. Reglas del proyecto (leer ANTES de tocar codigo)
 
+> NOTA: la lista de reglas vigente esta en `ia-read/ORDENES.md` (fuente
+> unica, la mantiene al dia una IA sucesora). Este §0 se conserva como
+> referencia historica.
+
 1. **NADA inventado.** Port 1:1 desde pseudocodigo de Ghidra (`extracted/pdc/`)
    y maquina real. Todo port cita su direccion de origen
    (convencion: addr citada = ELF + 0x10000; p.ej. `@0x6c258` Ghidra =

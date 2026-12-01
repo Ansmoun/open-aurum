@@ -72,6 +72,25 @@ class Mirror:
             return
         self.out.append("qk=0")
 
+    # --- cashItemPayquestionPopupKey @0x2042c ---
+    def cashpay(self):
+        if self.flag == 0:
+            self.out.append("ck=0")
+            return
+        self.log.append("N")
+        key = self.key
+        if key in TOGGLE:
+            self.conf ^= 1
+            self.out.append("ck=0")
+            return
+        if key in ACCEPT:
+            self.log.append("T0")
+            if key == 0x30 or key == -0x10:
+                self.conf = 1
+            self.out.append("ck=1")
+            return
+        self.out.append("ck=0")
+
     def qdraw(self):
         if self.ptype == 1:
             self.log.append("S")
@@ -102,6 +121,8 @@ class Mirror:
             self.gsort = int(tokens[1], 0)
         elif c == "lrkey":
             self.lrkey()
+        elif c == "cashpay":
+            self.cashpay()
         elif c == "dump":
             self.out.append("C %d" % self.conf)
             self.out.extend(self.log)
@@ -229,6 +250,23 @@ def main():
         "keyv 0x35", "lrkey",
         "flag 1", "keyv 0", "lrkey", "keyv 0x37", "lrkey",
         "keyv -1", "lrkey", "keyv -6", "lrkey"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S12: cashItemPayquestionPopupKey — side-effect N + toggle/accept.
+    ok = run_case("cashpay", [
+        "flag 1", "keyv 0x34", "cashpay", "keyv 0x36", "cashpay",
+        "keyv -3", "cashpay", "keyv -4", "cashpay", "dump",
+        "keyv 0x30", "cashpay", "keyv -0x10", "cashpay",
+        "keyv 0x35", "cashpay", "keyv -5", "cashpay"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S13: cashpay con gate 0 (sin side-effect) y teclas invalidas.
+    ok = run_case("cashpay_gate", [
+        "keyv 0x35", "cashpay",
+        "flag 1", "keyv 0", "cashpay", "keyv 0x37", "cashpay",
+        "keyv -1", "cashpay", "keyv -6", "cashpay"], Mirror(), checks)
     if not ok:
         return 1
 

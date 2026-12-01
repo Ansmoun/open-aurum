@@ -38,6 +38,9 @@ typedef struct QuestionEnv {
     void (*draw_simple)(void);        /* drawSimplePopup @0x278b8 */
     void (*draw_mutibox)(void);       /* drawMutiBoxPopup @0x27910 */
     void (*draw_image)(void);         /* drawImagePopup @0x2797c */
+    void (*set_net_no_touch_time)(void);
+                                      /* setNetNoTouchTime @0x6b0e4
+                                       * (solo cashItemPayquestionPopupKey) */
 } QuestionEnv;
 
 /* questionPopupKey @0x2b1f8: 1 si cerro el popup con tecla de aceptar. */
@@ -76,5 +79,28 @@ typedef struct LeftRightEnv {
 
 /* leftRightQuestionPopupKey @0x2b050. */
 void question_leftright_key(const LeftRightEnv *env);
+
+/* cashItemPayquestionPopupKey @ELF 0x2042c (Ghidra 0x3042c; el pdc
+ * decia 0x2f42c por el mismo desvio de -0x1000... verificado: INDEX
+ * 0003042c, y en 0x2f42c ELF hay otra funcion). Gemela de
+ * questionPopupKey con un side-effect:
+ *   gate: *(u8*)*(GOT 0x79254) (= 0x1066f8, mismo draw_flag) == 0 ->
+ *   return 0 (ldrb/cmp @0x20436..3a).
+ *   setNetNoTouchTime() (bl 0x6b0e4 @0x2043c; INDEX 0007b0e4: llama a
+ *   getCurrentMilliseconds @0x6c050 y guarda r0/r1 en el struct net de
+ *   *(GOT 0x79e1c); en el caller es puro side-effect, r0/r1 sin usar).
+ *   key = *(int*)*(GOT 0x79258) (= 0x1066f4) (ldr r3,[r5] @0x20444).
+ *   TOGGLE: key 0x34 (beq @0x2045c), 0x36 (cae @0x20468..6c), -3/-4
+ *   (adds r2,r3,#4; bge @0x20448..4c): confirm ^= 1 (ldrb/eors/strb
+ *   @0x20474..78 con *(GOT 0x79238) = 0x10ede0) y return 0.
+ *   ACCEPT @0x2047c: key 0x30 (beq @0x20486), 0x35 (beq @0x20468),
+ *   -5 (adds r3,#5; bne @0x20454..56) y -0x10 (adds r2,r3,#0x10; beq
+ *   @0x20452): setPopupType(0) (movs r0,#0/bl 0x29e14 @0x2047c..7e);
+ *   relee key (ldr r3,[r5] @0x20482) y si key == 0x30 (beq @0x20486) o
+ *   key == -0x10 (adds r3,#0x10; bne @0x2048c) -> confirm = 1 (strb
+ *   @0x20494); return 1 en ambos casos.
+ *   resto: return 0 (0x20498).
+ */
+int question_cash_pay_key(const QuestionEnv *env);
 
 #endif

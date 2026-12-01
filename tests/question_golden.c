@@ -42,6 +42,10 @@ static void h_wear(int id, int idx, int slot)
     snprintf(logbuf[nlog++ % 64], sizeof logbuf[0], "W %d %d %d",
              id, idx, slot);
 }
+static void h_set_net(void)
+{
+    snprintf(logbuf[nlog++ % 64], sizeof logbuf[0], "N");
+}
 
 static char *tok(void)
 {
@@ -61,6 +65,7 @@ int main(void)
     env.draw_simple = h_draw_simple;
     env.draw_mutibox = h_draw_mutibox;
     env.draw_image = h_draw_image;
+    env.set_net_no_touch_time = h_set_net;
 
     LeftRightEnv lenv;
     lenv.draw_flag = &drawflag;
@@ -96,11 +101,14 @@ int main(void)
             gsort_ret = (int)strtol(tok(), 0, 0);
         } else if (!strcmp(t, "lrkey")) {
             question_leftright_key(&lenv);
+        } else if (!strcmp(t, "cashpay")) {
+            printf("ck=%d\n", question_cash_pay_key(&env));
         } else if (!strcmp(t, "dump")) {
             int i;
             printf("C %d\n", conf);
             for (i = 0; i < nlog && i < 64; i++)
                 printf("%s\n", logbuf[i]);
+            nlog = 0;
         }
     }
     return 0;

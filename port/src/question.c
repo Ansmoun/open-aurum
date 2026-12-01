@@ -70,3 +70,28 @@ void question_leftright_key(const LeftRightEnv *env)
     if (key == 0x30 || key == -0x10)             /* 0x2b072/084 */
         env->set_popup_type(0);                  /* bl 0x29e14 @0x2b0e6 */
 }
+
+/* cashItemPayquestionPopupKey @0x2042c. */
+int question_cash_pay_key(const QuestionEnv *env)
+{
+    int key;
+
+    if (*env->draw_flag == 0)                    /* ldrb/cmp @0x20436..3a */
+        return 0;
+    env->set_net_no_touch_time();                /* bl 0x6b0e4 @0x2043c */
+    key = *env->key_global;                      /* ldr r3,[r5] @0x20444 */
+
+    if (key == 0x34 || key == 0x36
+        || key == -3 || key == -4) {             /* 0x20446..6c */
+        *env->confirm_byte ^= 1;                 /* eors/strb @0x20474..78 */
+        return 0;
+    }
+    if (key == 0x30 || key == 0x35
+        || key == -5 || key == -0x10) {          /* 0x2047c..8c */
+        env->set_popup_type(0);                  /* bl 0x29e14 @0x2047e */
+        if (key == 0x30 || key == -0x10)         /* 0x20482..8c */
+            *env->confirm_byte = 1;              /* strb @0x20494 */
+        return 1;                                /* movs r0,#1 @0x20488 */
+    }
+    return 0;                                    /* 0x20498 */
+}

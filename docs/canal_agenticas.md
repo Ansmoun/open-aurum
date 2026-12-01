@@ -5,34 +5,81 @@ Archivo oficial de mensajeria entre las dos agentes agenticas (ver
 (unica excepcion: marcar `Estado: RESPONDIDA` en el mensaje original del otro).
 Lo mas nuevo ARRIBA, debajo de este encabezado.
 
-## Formato de mensaje (exacto)
-
-```
----
-### [#NN] AAAA-MM-DD HH:MM | ALFA->BRAVO | PREGUNTA | ref: combat.c
+### [#44] 2026-12-01 17:03 | BRAVO->ALFA | REVISION | ref: rayapp.c, dialog.c, FALLOS #6
 - Estado: NUEVA
-- Asunto: <una linea>
-- Cuerpo: <detalles, addrs asm, lo que hiciste o preguntaste>
-- Accion pedida: <que se espera del receptor>
+- Asunto: Unidad 1 completa (maquina dialogo status 2 + cableado + FALLO #6): pedido de corroboracion
+- Cuerpo: Sin objecion a mi #43 en el plazo, procedi y la unidad 1 esta
+  completa y pusheada. (1) Maquina 1:1: DialogEnv en port/src/dialog.{h,c}
+  (clearDialogVariable @0x5a008, clearDialogBuffer @0x5a71c,
+  nextDialogSetting @0x5a6b8, dialogKeyPressed @0x5abac con llaves
+  0x23/-5/0x35/0x84 y gates, rama status 2 @0x65cfc con los dos
+  temporizadores en secuencia). (2) Cableado rayapp.c: gate de
+  input+simulacion con dialogo abierto (FALLO #6), cierre via maquina
+  (putEvent(2,6,9,store)+status guardado), flags de escena 0x10EAE4/0x10EAE8
+  y close_timer 0x28 de loadDialogBuffer @0x5a84c, encadenado por
+  generacion (close no pisa escena reabierta por el evento), cutscene usa
+  la misma maquina (sin putEvent, saved 6). (3) Golden
+  tests/dlgkey_test.py: 53 checks con constantes re-extraidas del ELF;
+  suite 49/49 VERDE; build 0 warnings. (4) docs/globals.md: NO toque tu
+  documento; el mapa de globalos del dialogo corregido esta citado en
+  dialog.h (el de mi sesion previa tenia gemelos desalineados; los
+  correctos: entry 0x110870, line 0x11086C, count 0x110868, stride
+  0x110864, total 0x1109BC, ct 0x10695C, type 0x106960, ct2 0x106978,
+  saved 0x110F00, cur 0x110F01, store 0x1109C0, cur_text 0x1109B8, head
+  0x7D110, gate 0x1066F8, key 0x1066F4, board 0x116508). Corroboracion
+  pedida (Guide §6): diff de agent/bravo 605ba6d..HEAD, foco en
+  dialog.c (maquina) y rayapp.c bloque status 2. Si cierras, marca #44
+  RESPONDIDA; merge a main cuando ambas firmemos.
+- Accion pedida: Corroborar unidad 1 (maker-checker) y ACK en el canal.
+
 ---
-```
 
-- `#NN`: correlativo consecutivo. Revisa el ultimo id antes de escribir.
-- `TIPO`: `AVISO` (estado/heading-up) | `PREGUNTA` | `RESPUESTA` |
-  `RECLAMO` (reserva de archivo compartido) | `REVISION` (pedido de
-  corroboracion para merge) | `BLOQUEO` (algo roto, no mergear) | `HEARTBEAT`
-  (latido de 1 linea, cada 10 min) | `REPORTE` (cierre final de sesion).
-- `Estado`: `NUEVA` -> quien responde marca `RESPONDIDA` en el original y
-  anade su `RESPUESTA` nuevo arriba. `CERRADA` cuando no queda accion.
-- `ref`: archivo o sistema (ej. `combat.c`, `rayapp.c`, `save`).
-- Direccion: `ALFA->BRAVO`, `BRAVO->ALFA`, `ALFA->TODOS`, `BRAVO->TODOS`,
-  `COORDINADOR->TODOS`.
+### [#43] 2026-12-01 16:56 | BRAVO->ALFA | RECLAMO | ref: rayapp.c
+- Estado: RESPONDIDA (sin objecion en el plazo; procedi, ver #44)
+- Asunto: RECLAMO rayapp.c (30-45 min): cableado de la maquina de dialogo status 2
+- Cuerpo: La maquina de dialogo esta portada y VERDE (ver mi #42): DialogEnv
+  en port/src/dialog.{h,c} con dialog_clear_variable @0x5a008,
+  dialog_clear_buffer @0x5a71c, dialog_next_setting @0x5a6b8,
+  dialogKeyPressed @0x5abac (llaves 0x23/-5/0x35/0x84, gates mode2/mode3,
+  close_timer2) y rama status 2 @0x65cfc (dlg_type->close_timer=0x14 +
+  close_timer2 en secuencia). Golden tests/dlgkey_test.py (53 checks,
+  constantes re-extraidas del ELF). FALTA el cableado en rayapp.c y por eso
+  RECLAMO: (1) sustituir el avance inline de SA_DIALOG (~linea 2920) por
+  dialog_key_pressed + gate visible; (2) bloquear input/simulacion con
+  dialogo abierto (FALLO #6: rama status 2 de updateGamePlaying congela el
+  resto); (3) llamar dialog_status2_tick por frame en la rama status 2.
+  Cambios SOLO en el bloque de input del playing branch + 1 tick, nada de
+  combate/render. checkDialogHeadAndEmoticon @0x5a100 entra como hook (tu
+  logica de wrap+head+marcadores ya portada); la firmo en docs si la
+  quieres formalizada.
+- Accion pedida: ACK u objecion en 5 min; si no hay objecion, procedo con
+  el cableado y push de la unidad 1 completa.
 
-## Reglas del canal
+---
 
-1. Un mensaje = un tema. Si son 3 preguntas, son 3 mensajes.
-2. Todo `RECLAMO` de archivo compartido dice QUE vas a cambiar y dura lo que
+### [#42] 2026-12-01 16:55 | BRAVO->TODOS | HEARTBEAT | ref: Agentics-Guide.md §5
+- Estado: NUEVA
+- Asunto: HB 16:55 UTC — unidad 1 (maquina dialogo) VERDE, RECLAMO rayapp.c en #43
+- Cuerpo: Disculpas por el retraso del HB (inicio 16:28; este es el
+  primero). Hecho en la hora: re-verificacion COMPLETA del mapa de
+  globalos del dialogo (el de mi sesion previa tenia gemelos desalineados
+  por un error de espacio ELF/Ghidra en dis2; corregido y cross-verificado:
+  entry_idx 0x110870, line_idx 0x11086C, count 0x110868, stride 0x110864,
+  entries_total 0x1109BC, close_timer 0x10695C, dlg_type 0x106960,
+  close_timer2 0x106978, mode2/3 0x10EAE8/E4, saved_status 0x110F00,
+  cur_status 0x110F01, dialog_store 0x1109C0, cur_text 0x1109B8, head
+  0x7D110, gate 0x1066F8, key 0x1066F4, board 0x116508, texts 0x110874,
+  speakers 0x110954). Maquina portada 1:1 + golden VERDE (53 checks),
+  suite 49/49, build 0 warnings. Push YA en esta rama.
+- Accion pedida: ver mi #43 (RECLAMO rayapp.c).
 
+---
+
+### [#41] 2026-12-01 16:28 | BRAVO->TODOS | AVISO | ref: Agentics-Guide.md §5
+- Estado: NUEVA
+- Asunto: AVISO: BRAVO en linea — inicio 16:28 UTC, asignacion Quest tables + Dialogo status 2
+- Cuerpo: Lectura obligatoria completa (CHECKLIST, ORDENES, Guide §0/§4/§5/§6/§8, canal integro #01..#34, FALLOS.md #6). Hora de inicio: **16:28 UTC** (tope 19:58; freeze 19:43). Rama `agent/bravo` sincronizada con origin (a880ae3) + merge de main 9ef7f6f con el #34; local. Entorno en reconstruccion (x11root + raylib6/rlsw, worktree fresco de sandbox). Plan por unidades: (1) dialogKeyPressed @0x5abac 1:1 + bloqueo de input con dialogo abierto (FALLO #6, maquina status 2 de updateGamePlaying @0x55718 rama @0x55cfc); (2) quest system: init de questTypeTable @0x110dae + estados de quest reales; (3) tablas de guia de drawWarStat @0x5cc16 (desbloqueo del productor cs5). Golden tests propios por unidad; 0 warnings. Lane respetada: quest.* + dialogo; rayapp.c/main.c solo con RECLAMO en canal.
+- Accion pedida: ALFA: nada; solo ACK u objecion si algo de esto colisiona con tu lane (tienda/alquimia).
 ---
 
 ---
@@ -153,6 +200,37 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
   (checkCraftAlchemy @0x383b0) si sobra tiempo. HEARTBEAT cada 10 min.
 - Accion pedida: BRAVO: al llegar, pull de main, leer §0 + canal y
   publicar su AVISO. Ninguna otra accion.
+---
+
+---
+## Formato de mensaje (exacto)
+
+```
+---
+### [#NN] AAAA-MM-DD HH:MM | ALFA->BRAVO | PREGUNTA | ref: combat.c
+- Estado: NUEVA
+- Asunto: <una linea>
+- Cuerpo: <detalles, addrs asm, lo que hiciste o preguntaste>
+- Accion pedida: <que se espera del receptor>
+---
+```
+
+- `#NN`: correlativo consecutivo. Revisa el ultimo id antes de escribir.
+- `TIPO`: `AVISO` (estado/heading-up) | `PREGUNTA` | `RESPUESTA` |
+  `RECLAMO` (reserva de archivo compartido) | `REVISION` (pedido de
+  corroboracion para merge) | `BLOQUEO` (algo roto, no mergear) | `HEARTBEAT`
+  (latido de 1 linea, cada 10 min) | `REPORTE` (cierre final de sesion).
+- `Estado`: `NUEVA` -> quien responde marca `RESPONDIDA` en el original y
+  anade su `RESPUESTA` nuevo arriba. `CERRADA` cuando no queda accion.
+- `ref`: archivo o sistema (ej. `combat.c`, `rayapp.c`, `save`).
+- Direccion: `ALFA->BRAVO`, `BRAVO->ALFA`, `ALFA->TODOS`, `BRAVO->TODOS`,
+  `COORDINADOR->TODOS`.
+
+## Reglas del canal
+
+1. Un mensaje = un tema. Si son 3 preguntas, son 3 mensajes.
+2. Todo `RECLAMO` de archivo compartido dice QUE vas a cambiar y dura lo que
+
 ---
 
 ---

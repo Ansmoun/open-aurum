@@ -66,9 +66,11 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110a14 | @0x110a14 (u16, maptype 5); 0x79b98 -> waveLevel @0x10fdbe (u16, (+1) |
 | 0x110efc | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
 | 0x110efe | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
-| 0x111818 | - Globals de spawnMonster: party-count = *(0x111818)+1 (char), cap de (+4) |
-| 0x11181c | - `unitIndex *(0x11181c)`: lista de enemigos en +0xa0. (+3) |
-| 0x1119fc | - `getUnitFromPool @0x46dc0`: pool `directPoint **(0x1119fc)`, 40 (+1) |
+| 0x111818 | - Globals de spawnMonster: party-count = *(0x111818)+1 (char), cap de (+4). questEmoticonCheck @0x24e74: (s8)[+2] (GOT 0x794c4) = count del array de unit ptrs (+2) |
+| 0x11181c | - `unitIndex *(0x11181c)`: lista de enemigos en +0xa0. questEmoticonCheck: 0x11181c+0x140 = 0x11195c = array de unit* (GOT 0x79318, ldr [r3] @0x24e92) (+3) |
+| 0x1119fc | - `getUnitFromPool @0x46dc0`: pool `directPoint **(0x1119fc)`, 40 (+1). questEmoticonCheck y searchDialogCheck lo usan SIN doble indireccion (GOT 0x7935c: unit = 0x1119fc + idx*0x1e0, asm 0x24ff8/0x24e30) |
+| 0x106a36 | - Buffer de records de evento (0x100 B por record); questEmoticonCheck lo lee via GOT 0x79494; en el port vive en ev->set (EventEnv) |
+| 0x472b | - Grid de ocupantes ALTERNATIVO del board (questEmoticonCheck trig[1]==2 @0x24fc4 y searchDialogCheck sub==2: base 0x4727+4; sin check de u[0xa6] en questEmoticonCheck) |
 | 0x1164fc | 0x794bc -> hardcoreMode @0x1164fc; 0x79324 -> currentFieldMap |
 | 0x116508 | ### 9.2 Layout del board (base `fieldMap **(0x116508)`) (+1) |
 | 0x11bbec | 0x11bbec/0x10fb20 de la primera resolucion eran ERRONEOS por alinear pc): |

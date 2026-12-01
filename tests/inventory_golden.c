@@ -55,6 +55,7 @@ static void seed(int cat, int max, int cur, int nfilled, int countper, int id)
     memset(arr, 0, (size_t)slots_of(cat) * INVEN_RECORD_STRIDE);
     *max_of(cat) = (unsigned char)max;
     *cur_of(cat) = (unsigned char)cur;
+    inven_hook_byte_1101e1 = 0;
     for (int i = 0; i < nfilled; i++) {
         unsigned char *rec = arr + i * INVEN_RECORD_STRIDE;
         rec[0] = (unsigned char)(id & 0xFF);
@@ -89,7 +90,8 @@ int main(int argc, char **argv)
         printf("%d\n", inven_check_full(id, atoi(argv[8])));
         return 0;
     }
-    if (strcmp(argv[1], "search") && strcmp(argv[1], "totals")) {
+    if (strcmp(argv[1], "search") && strcmp(argv[1], "totals") &&
+        strcmp(argv[1], "put")) {
         fprintf(stderr, "modo desconocido: %s\n", argv[1]);
         return 2;
     }
@@ -107,6 +109,52 @@ int main(int argc, char **argv)
         printf("%d %d\n",
                inven_get_item_total_num(arr, max, id),
                inven_get_item_total_count(arr, max, id));
+        return 0;
+    }
+    if (!strcmp(argv[1], "put")) {
+        /* put <cat> <max> <cur> <nA> <countA> <nB> <countB> <nEmpty>
+         *     <id> <count> <param2>
+         * slots: nA x (id, countA), nB x (id+1, countB), nEmpty x (-1, 0),
+         * resto 0 (fresh). Imprime: ret cur slots... hook */
+        int nA = atoi(argv[5]);
+        int countA = atoi(argv[6]);
+        int nB = atoi(argv[7]);
+        int countB = atoi(argv[8]);
+        int nEmpty = atoi(argv[9]);
+        int pid = atoi(argv[10]);
+        int count = atoi(argv[11]);
+        int param2 = atoi(argv[12]);
+        unsigned char *arr = arr_of(cat);
+        int i, ret;
+        seed(cat, max, cur, 0, 0, 0);
+        for (i = 0; i < nA; i++) {
+            unsigned char *rec = arr + i * INVEN_RECORD_STRIDE;
+            rec[0] = (unsigned char)(pid & 0xFF);
+            rec[1] = (unsigned char)((pid >> 8) & 0xFF);
+            rec[2] = (unsigned char)(countA & 0xFF);
+            rec[3] = (unsigned char)((countA >> 8) & 0xFF);
+        }
+        for (i = 0; i < nB; i++) {
+            unsigned char *rec = arr + (nA + i) * INVEN_RECORD_STRIDE;
+            int id2 = pid + 1;
+            rec[0] = (unsigned char)(id2 & 0xFF);
+            rec[1] = (unsigned char)((id2 >> 8) & 0xFF);
+            rec[2] = (unsigned char)(countB & 0xFF);
+            rec[3] = (unsigned char)((countB >> 8) & 0xFF);
+        }
+        for (i = 0; i < nEmpty; i++) {
+            unsigned char *rec = arr + (nA + nB + i) * INVEN_RECORD_STRIDE;
+            rec[0] = rec[1] = 0xFF;
+            rec[2] = rec[3] = 0;
+        }
+        ret = inven_put_item(pid, count, param2);
+        printf("%d %d", ret, *cur_of(cat));
+        for (i = 0; i < max; i++) {
+            unsigned char *rec = arr + i * INVEN_RECORD_STRIDE;
+            printf(" %d:%d", (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8)),
+                   (unsigned)rec[2] | ((unsigned)rec[3] << 8));
+        }
+        printf(" %d\n", inven_hook_byte_1101e1);
         return 0;
     }
     fprintf(stderr, "modo desconocido: %s\n", argv[1]);

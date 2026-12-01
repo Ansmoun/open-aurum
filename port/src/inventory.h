@@ -68,4 +68,28 @@ unsigned char *inven_search_item_from_inven(int id);
  * Categoria no manejada (no ocurre con la tabla actual): max=cur=arr=0. */
 int inven_check_full(int id, int count);
 
+/* Byte global @ELF 0x1101e1 (.bss): escrito por el hook del item 0x312
+ * (setter @0x4edcc, llamado por putItemToInven con r0=1). */
+extern unsigned char inven_hook_byte_1101e1;
+
+/* putItemToInven @0x65178 (ELF, Thumb, verificado con capstone):
+ * id<0 -> 1; checkFullInven != 2 -> devuelve su codigo (3); hook del item
+ * 0x312 (*0x1101e1 = 1); b5 != 0: primer slot vacio (id s16 < 0) via
+ * fn_627ae @0x627ae, setItem + count, cur++ -> 0; b5 == 0: bucle con
+ * fn_65144 @0x65144 (slot apilable id==id con count<=0x31, si no vacio):
+ * merge count en u16 con reparto 50/slot (0x32) o setItem en vacio,
+ * hasta agotar count; al final *cur = cur y total = getItemTotalCount;
+ * devuelve 0 si cupo todo, 1 si sobro (parcial: *cur NO se actualiza y
+ * el sobrante se pierde; el asm original llama hooks @0x63634 (id,total)
+ * y @0x28548 (id) — efectos de misiones/UI pendientes, no-op aqui).
+ *
+ * DESVIOS documentados (regiones fuera del array en el ELF):
+ * 1. fn_65144: el fallback del asm busca vacios desde array[max]
+ *    (0x6516c: r0 = array + max*0x6a, leeria .bss adyacente tras
+ *    mainItemInven); el port devuelve -1 en ese caso.
+ * 2. Bucle de put: si fn_65144 devuelve -1, el asm leería arr[-0x6a]
+ *    (basura previa al array, 0x6522c); el port corta el bucle.
+ * 3. Hooks @0x63634 y @0x28548: pendientes (no-op). */
+int inven_put_item(int id, int count, int param_2);
+
 #endif

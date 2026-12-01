@@ -1,4 +1,5 @@
 #include "inventory.h"
+#include "item.h"
 #include "gamedata.h"
 
 unsigned char inven_main_max_size;      /* 0x123b48 */
@@ -166,4 +167,137 @@ int inven_check_full(int id, int count)
     if (used + count > cap)
         return 3;
     return 2;
+}
+
+unsigned char inven_hook_byte_1101e1;   /* 0x1101e1 */
+
+/* fn_627ae @0x627ae (ELF, Thumb, verificado con capstone): primer slot
+ * con id (s16) < 0 en [0, max); -1 si no hay. */
+static int inven_find_empty(unsigned char *arr, int max)
+{
+    unsigned char i;
+    for (i = 0; (signed char)i < max; i++) {
+        unsigned char *rec = arr + i * INVEN_RECORD_STRIDE;
+        short rid = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+        if (rid < 0)
+            return i;
+    }
+    return -1;
+}
+
+/* fn_65144 @0x65144 (ELF, Thumb, verificado con capstone): primer slot
+ * con id == id y count (s16) <= 0x31 en [0, max); si no, primer vacio.
+ * DESVIO 1: el fallback del asm (0x6516c) llama a fn_627ae con
+ * r0 = array + max*0x6a (busca en .bss adyacente, fuera del array); el
+ * port busca solo en [0, max) y devuelve -1. */
+static int inven_find_stack_or_empty(unsigned char *arr, int max, int id)
+{
+    unsigned char i;
+    for (i = 0; (signed char)i < max; i++) {
+        unsigned char *rec = arr + i * INVEN_RECORD_STRIDE;
+        short rid = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+        if (rid == (short)id) {
+            short cnt = (short)((unsigned)rec[2] | ((unsigned)rec[3] << 8));
+            if (cnt <= 0x31)
+                return i;
+        }
+    }
+    return inven_find_empty(arr, max);
+}
+
+/* putItemToInven @0x65178 (ELF, Thumb, verificado con capstone). */
+int inven_put_item(int id, int count, int param_2)
+{
+    unsigned char *maxp, *curp, *arr;
+    unsigned char cur;
+    unsigned short restante = 0;
+    int max, cat, b5, total;
+
+    if (id < 0)
+        return 1;                       /* 0x65188..8c */
+    cat = inven_get_item_inven_type(id);
+    inven_pick(cat, &maxp, &curp, &arr);
+    max = maxp ? (signed char)*maxp : 0;
+    cur = curp ? *curp : 0;
+
+    if (inven_check_full(id, count) != 2)   /* bl 0x65074 @0x651de; r4 = ret */
+        return 3;                       /* 0x651e4..e8: solo puede ser 3 */
+
+    if (id == 0x312)                    /* 0x651ea..f2 */
+        inven_hook_byte_1101e1 = 1;     /* bl 0x4edcc(1) */
+
+    b5 = (signed char)ITEM_DATA[id * 9 + 5];   /* 0x65202 */
+    total = count;                      /* [sp] = count (0x65182) */
+    if (b5 != 0) {
+        /* camino no apilable 0x652a8..d2 */
+        int idx = inven_find_empty(arr, max);      /* bl 0x627ae */
+        unsigned char *rec;
+        if (idx < 0)
+            return 1;                   /* 0x652b0..b4 */
+        rec = arr + idx * INVEN_RECORD_STRIDE;
+        cur = (unsigned char)(cur + 1); /* 0x652be */
+        item_set(rec, id, param_2);     /* bl 0x64230 @0x652c6 */
+        rec[2] = (unsigned char)(count & 0xFF);        /* 0x652cc..d2 */
+        rec[3] = (unsigned char)((count >> 8) & 0xFF);
+    } else {
+        /* camino apilable 0x65210..7c: r4 = count (u16) */
+        restante = (unsigned short)count;
+        for (;;) {
+            int idx = inven_find_stack_or_empty(arr, max, id);
+            unsigned char *rec;
+            if (idx < 0)
+                break;                  /* DESVIO 2: el asm leería arr[-0x6a] */
+            rec = arr + idx * INVEN_RECORD_STRIDE;
+            {
+                short rid = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+                if (rid >= 0) {
+                    /* merge 0x65258..72 */
+                    unsigned old = (unsigned)rec[2] | ((unsigned)rec[3] << 8);
+                    unsigned sum = (restante + old) & 0xFFFFu;
+                    rec[2] = (unsigned char)(sum & 0xFF);
+                    rec[3] = (unsigned char)(sum >> 8);
+                    if ((short)sum <= 0x31) {
+                        restante = 0;
+                        break;          /* 0x6530e */
+                    }
+                    restante = (unsigned short)((sum - 0x32) & 0xFFFF);
+                    rec[2] = 0x32;
+                    rec[3] = 0;
+                } else {
+                    /* slot vacio 0x65232..56 */
+                    item_set(rec, id, param_2);    /* bl 0x64230 */
+                    if (restante > 0x31) {
+                        restante = (unsigned short)((restante - 0x32) & 0xFFFF);
+                        rec[2] = 0x32;
+                        rec[3] = 0;
+                    } else {
+                        rec[2] = (unsigned char)(restante & 0xFF);
+                        rec[3] = (unsigned char)(restante >> 8);
+                        restante = 0;
+                    }
+                    cur = (unsigned char)(cur + 1);    /* 0x65250 */
+                }
+            }
+            if ((short)restante <= 0)      /* 0x65274 */
+                break;
+        }
+        total = inven_get_item_total_count(arr, (signed char)cur, id);
+    }
+
+    if (b5 == 0 && (short)restante > 0) {
+        /* 0x65290..a6: parcial — *cur NO se actualiza, el sobrante se pierde */
+        if (total != 0) {
+            /* bl 0x63634(id, total) @0x6529a — PENDIENTE (no-op) */
+        }
+        /* bl 0x28548(id) @0x6529e — PENDIENTE (no-op) */
+        return 1;
+    }
+    /* bloque comun 0x652d4..304 */
+    if (curp)
+        *curp = cur;                    /* strb r7 @0x652ee */
+    if (total != 0) {
+        /* bl 0x63634(id, total) @0x652fa — PENDIENTE (no-op) */
+    }
+    /* bl 0x28548(id) @0x652fe — PENDIENTE (no-op) */
+    return 0;
 }

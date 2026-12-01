@@ -32,6 +32,7 @@
 #include "tables.h"
 #include "ingamemenu.h"
 #include "shop.h"
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -668,6 +669,97 @@ static int shop_popup_mist(int id)
 {
     (void)id;
     return shop_popup_mret_v;
+}
+
+/* hooks del CLI `shop invdraw` (unidad 4, drawShopInventory): registran
+ * cada op GRP en un log global ops_log para el golden. */
+static char shop_inv_ops[8192];
+static int shop_inv_slen_v, shop_inv_wear_v = 1;
+
+static void inv_log(const char *fmt, ...)
+{
+    va_list ap;
+    char buf[128];
+    int n = (int)strlen(shop_inv_ops);
+
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    if (n > 0 && n < (int)sizeof shop_inv_ops - 1)
+        shop_inv_ops[n++] = ';';
+    snprintf(shop_inv_ops + n, sizeof shop_inv_ops - (size_t)n, "%s",
+             buf);
+}
+
+static void inv_set_color(int c)
+{
+    inv_log("c%d", c);
+}
+
+static void inv_set_alpha(int a)
+{
+    inv_log("a%d", a);
+}
+
+static void inv_set_scale(int v)
+{
+    inv_log("s%d", v);
+}
+
+static void inv_fill_box(int x, int y, int w, int h, int a, int b)
+{
+    inv_log("f%d,%d,%d,%d,%d,%d", x, y, w, h, a, b);
+}
+
+static void inv_draw_image(int id, int x, int y)
+{
+    inv_log("i%d,%d,%d", id, x, y);
+}
+
+static void inv_active_box(int x, int y, int w, int h)
+{
+    inv_log("b%d,%d,%d,%d", x, y, w, h);
+}
+
+static int inv_str_len(const char *s)
+{
+    (void)s;
+    inv_log("l%d", shop_inv_slen_v);
+    return shop_inv_slen_v;
+}
+
+static void inv_item_str_color(int c)
+{
+    inv_log("g%d", c);
+}
+
+static void inv_draw_string(const char *s, int x, int y, int f)
+{
+    (void)s;
+    (void)f;
+    inv_log("d%d,%d", x, y);
+}
+
+static int inv_check_wear(const void *rec, int flag)
+{
+    (void)rec;
+    (void)flag;
+    inv_log("w%d", shop_inv_wear_v);
+    return shop_inv_wear_v;
+}
+
+static void inv_draw_sub(int x, int y, int w, int h, int spr, int row)
+{
+    (void)x;
+    (void)y;
+    (void)w;
+    (void)h;
+    inv_log("p%d,%d", spr, row);
+}
+
+static void inv_draw_gold(int x, int y, int val)
+{
+    inv_log("y%d,%d,%d", x, y, val);
 }
 
 int main(int argc, char **argv)
@@ -2889,6 +2981,182 @@ int main(int argc, char **argv)
                    s->spif_last_a, s->spif_last_msg, s->spif_last_c,
                    s->spif_last_d, s->spif_last_e);
             printf("dste=%d\n", (int)(popup_dst_holder != 0));
+        } else if (!strcmp(fn, "invdraw")) {
+            /* invdraw (drawShopInventory @ELF 0x36304): px/py de la
+             * ventana + estado inyectable. Salidas: ops= (log de ops
+             * GRP en orden), nm= (offset del ultimo strcpy) e idlw=
+             * (desplazamiento del holder de idlist tras el run). */
+            static uint32_t inv_assets[0x94 / 4];
+            static uint8_t inv_recs_a[0x10 * 0x6a];
+            static uint8_t inv_recs_b[0x10 * 0x6a];
+            static uint8_t inv_cnt_a, inv_cnt_b, inv_cnt_c;
+            static uint8_t inv_cur_a, inv_cur_b, inv_cur_c;
+            static int32_t inv_flag;
+            static char inv_namebuf[0x40];
+            static uint8_t inv_itemdb[0x180 + 0x300];
+            static int32_t inv_sprtab[0x80 + 0x100];
+            static int16_t inv_idl[0x10];
+            static intptr_t inv_idl_var, inv_idl_init;
+            static int32_t inv_gold_y, inv_gold_val;
+            int px = 0, py = 0;
+            int itab = 0, img_sel = 0, img_emp = 0;
+            int idlv0 = 0, nidb = 0, nidl = 0;
+            int k;
+
+            shop_inv_ops[0] = '\0';
+            shop_inv_slen_v = 0;
+            shop_inv_wear_v = 1;
+            memset(inv_assets, 0, sizeof inv_assets);
+            memset(inv_recs_a, 0, sizeof inv_recs_a);
+            memset(inv_recs_b, 0, sizeof inv_recs_b);
+            memset(inv_itemdb, 0, sizeof inv_itemdb);
+            memset(inv_sprtab, 0, sizeof inv_sprtab);
+            memset(inv_idl, 0, sizeof inv_idl);
+            inv_cnt_a = inv_cnt_b = inv_cnt_c = 0;
+            inv_cur_a = inv_cur_b = inv_cur_c = 0;
+            inv_flag = 0;
+            inv_gold_y = 0;
+            inv_gold_val = 0;
+            inv_namebuf[0] = '\0';
+            for (k = 4; k < argc; k++) {
+                const char *a = argv[k];
+                if (!strncmp(a, "x=", 2))
+                    px = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "y=", 2))
+                    py = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "itab=", 5))
+                    itab = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "img_sel=", 8))
+                    img_sel = (int)strtol(a + 8, 0, 0);
+                else if (!strncmp(a, "img_emp=", 8))
+                    img_emp = (int)strtol(a + 8, 0, 0);
+                else if (!strncmp(a, "cnta=", 5))
+                    inv_cnt_a = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cura=", 5))
+                    inv_cur_a = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cntb=", 5))
+                    inv_cnt_b = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "curb=", 5))
+                    inv_cur_b = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cntc=", 5))
+                    inv_cnt_c = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "curc=", 5))
+                    inv_cur_c = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "flag=", 5))
+                    inv_flag = (int32_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "slen=", 5))
+                    shop_inv_slen_v = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "wear=", 5))
+                    shop_inv_wear_v = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "gy=", 3))
+                    inv_gold_y = (int32_t)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "gv=", 3))
+                    inv_gold_val = (int32_t)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "idlv0=", 6))
+                    idlv0 = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "idb=", 4)) {
+                    const char *p = a + 4;
+
+                    while (*p && nidb < 0x40) {
+                        long id = strtol(p, (char **)&p, 0);
+                        long row = 0, type = 0;
+
+                        if (*p == ':') {
+                            row = strtol(p + 1, (char **)&p, 0);
+                            if (*p == ':')
+                                type = strtol(p + 1, (char **)&p, 0);
+                        }
+                        if (*p == ',')
+                            p++;
+                        inv_itemdb[0x180 + id * 9 + 3] = (uint8_t)row;
+                        inv_itemdb[0x180 + id * 9 + 8] = (uint8_t)type;
+                        nidb++;
+                    }
+                } else if (!strncmp(a, "spr=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x100) {
+                        inv_sprtab[0x80 + ns++] =
+                            (int32_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "idl=", 4)) {
+                    const char *p = a + 4;
+
+                    while (*p && nidl < 0x10) {
+                        inv_idl[nidl++] =
+                            (int16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "resa=", 5) ||
+                           !strncmp(a, "resb=", 5)) {
+                    uint8_t *dst = a[3] == 'a' ? inv_recs_a : inv_recs_b;
+                    const char *p = a + 5;
+                    int nr = 0;
+
+                    while (*p && nr < 0x10) {
+                        long id = strtol(p, (char **)&p, 0);
+                        long col = 0;
+
+                        if (*p == ':')
+                            col = strtol(p + 1, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                        dst[nr * 0x6a] = (uint8_t)(id & 0xff);
+                        dst[nr * 0x6a + 1] = (uint8_t)((id >> 8) & 0xff);
+                        dst[nr * 0x6a + 0x12] = (uint8_t)col;
+                        nr++;
+                    }
+                }
+            }
+            inv_assets[0x8c / 4] = (uint32_t)img_emp;
+            inv_assets[0x90 / 4] = (uint32_t)img_sel;
+            inv_idl_var = (intptr_t)(inv_idl + idlv0);
+            inv_idl_init = (intptr_t)inv_idl;
+            s->inv_tab = (const uint8_t *)&itab;
+            s->inv_assets = inv_assets;
+            s->inv_recs_a = inv_recs_a;
+            s->inv_cnt_a = &inv_cnt_a;
+            s->inv_cur_a = &inv_cur_a;
+            s->inv_recs_b = inv_recs_b;
+            s->inv_cnt_b = &inv_cnt_b;
+            s->inv_cur_b = &inv_cur_b;
+            s->inv_cnt_c = &inv_cnt_c;
+            s->inv_cur_c = &inv_cur_c;
+            s->inv_flag = &inv_flag;
+            s->inv_namebuf = inv_namebuf;
+            s->inv_itemdb = inv_itemdb + 0x180;
+            s->inv_sprtab = inv_sprtab + 0x80;
+            s->inv_idlist_var = &inv_idl_var;
+            s->inv_idlist_init = &inv_idl_init;
+            s->inv_gold_y = &inv_gold_y;
+            s->inv_gold_val = &inv_gold_val;
+            s->grp_set_color = inv_set_color;
+            s->grp_set_alpha = inv_set_alpha;
+            s->grp_set_scale = inv_set_scale;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image = inv_draw_image;
+            s->draw_game_ui_active_box = inv_active_box;
+            s->get_image_string_length = inv_str_len;
+            s->get_item_str_color = inv_item_str_color;
+            s->gl_draw_string = inv_draw_string;
+            s->check_wear_item_inven = inv_check_wear;
+            s->grp_draw_sub_image = inv_draw_sub;
+            s->draw_gold = inv_draw_gold;
+            shop_inventory_draw(s, px, py);
+            printf("ops=%s\n", shop_inv_ops);
+            printf("nm=%d gsc=%d gsa=%d gss=%d gfb=%d gdi=%d gab=%d"
+                   " gisl=%d gisc=%d gds=%d cwi=%d gsi=%d dg=%d,%d,%d\n",
+                   s->inv_name_last, s->gsc_count, s->gsa_count,
+                   s->gss_count, s->gfb_count, s->gdi_count, s->gab_count,
+                   s->gisl_count, s->gisc_count, s->gds_count,
+                   s->cwi_count, s->gsi_count, s->dg_count,
+                   s->dg_last[1], s->dg_last[2]);
+            printf("idlw=%d\n",
+                   (int)(inv_idl_var - (intptr_t)inv_idl));
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

@@ -409,6 +409,78 @@ struct Shop {
     int spif_last_c;
     int spif_last_d;
     int spif_last_e;
+
+    /* --- drawShopInventory @ELF 0x36304 (unidad 4) ---
+     * Globals via GOT base 0x79eb4 (slots SIN relocar, mapeo por rol y
+     * cruce con unidad 3/popup): tab 0x7972c, assets 0x792d4 (+0x8c img
+     * vacia / +0x90 img seleccion), recs_a 0x79754, cnt_a 0x79750,
+     * cur_a 0x79748 (= shop3 del popup), recs_b 0x7975c, cnt_b 0x79758,
+     * cur_b 0x7974c (= shop4), cnt_c 0x796d8, cur_c 0x79638 (= dst del
+     * popup), flag nombres 0x79704, namebuf 0x7922c, itemdb 0x792e0
+     * (recs 9B: +3 fila, +8 tipo), sprtab 0x792dc, idlist_var 0x79630,
+     * idlist_init 0x79634 (= src del popup), namebase 0x792fc (recs
+     * 0x2d), gold_y 0x79200, gold_val 0x79380 (= money del popup). */
+    const uint8_t *inv_tab;
+    const uint32_t *inv_assets;
+    const void *inv_recs_a;
+    const uint8_t *inv_cnt_a;
+    const uint8_t *inv_cur_a;
+    const void *inv_recs_b;
+    const uint8_t *inv_cnt_b;
+    const uint8_t *inv_cur_b;
+    const uint8_t *inv_cnt_c;
+    const uint8_t *inv_cur_c;
+    const int32_t *inv_flag;
+    char *inv_namebuf;
+    const void *inv_itemdb;
+    const int32_t *inv_sprtab;
+    intptr_t *inv_idlist_var;    /* ** = lista de ids (s16) */
+    intptr_t *inv_idlist_init;   /* ** = valor escrito en idlist_var */
+    const void *inv_namebase;
+    const int32_t *inv_gold_y;
+    const int32_t *inv_gold_val;
+    void (*grp_set_color)(int color);        /* bl 0x79228 */
+    int gsc_count;
+    int gsc_last;
+    void (*grp_set_alpha)(int alpha);        /* bl 0x79230 */
+    int gsa_count;
+    int gsa_last;
+    void (*grp_set_scale)(int v);            /* bl 0x79240 */
+    int gss_count;
+    int gss_last;
+    void (*grp_fill_box)(int x, int y, int w, int h, int a, int b);
+    int gfb_count;                           /* bl 0x79370 */
+    int gfb_last[6];
+    void (*grp_draw_image)(int id, int x, int y);   /* bl 0x79736 */
+    int gdi_count;
+    int gdi_last_id;
+    int gdi_last_x;
+    int gdi_last_y;
+    void (*draw_game_ui_active_box)(int x, int y, int w, int h);
+    int gab_count;                           /* bl 0x717a4 */
+    int gab_last[4];
+    int (*get_image_string_length)(const char *s);  /* bl 0x71e64 */
+    int gisl_count;
+    int gisl_last;
+    void (*get_item_str_color)(int c);       /* bl 0x39b40 */
+    int gisc_count;
+    int gisc_last;
+    void (*gl_draw_string)(const char *s, int x, int y, int f);
+    int gds_count;                           /* bl 0x7c414 */
+    int gds_last_x;
+    int gds_last_y;
+    int (*check_wear_item_inven)(const void *rec, int flag);
+    int cwi_count;                           /* bl 0x381a0 */
+    int cwi_last;
+    void (*grp_draw_sub_image)(int x, int y, int w, int h, int spr,
+                               int row);     /* bl 0x79668 */
+    int gsi_count;
+    int gsi_last_spr;
+    int gsi_last_row;
+    void (*draw_gold)(int x, int y, int val);/* bl 0x40ed8 */
+    int dg_count;
+    int dg_last[3];
+    int inv_name_last;   /* offset del strcpy: cur*0x6a+0x2a o id*0x2d */
 };
 
 Shop *shop_init(void);
@@ -422,5 +494,8 @@ void shop_touch(Shop *s);
 
 /* handleShopPopup @ELF 0x37b5c (Ghidra 0x47b5c). */
 void shop_popup(Shop *s, int param);
+
+/* drawShopInventory @ELF 0x36304 (Ghidra 0x46304). */
+void shop_inventory_draw(Shop *s, int px, int py);
 
 #endif /* SHOP_H */

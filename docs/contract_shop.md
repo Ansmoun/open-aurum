@@ -296,10 +296,77 @@ ancla 0x79eb4 ELF, verificados en los pools 0x371cc..0x3750c.)
   t>4 mult 0, sin dinero, full 3, full otro; compra inventario ok, sin
   dinero, full 3; norec compra).
 
-## 6. Pendiente (unidades 4-5)
-1. drawShopInventory @ELF 0x36304 (185 lineas pdc).
-2. drawShop @ELF 0x36928 (214).
-3. Alquimia: checkCraftAlchemy @0x383b0 / getCheckCraftAlchemy @0x384bc
+## 6. Port unidad 4: drawShopInventory @ELF 0x36304..0x368fa (sesion 2026-12-01, ALFA)
+
+(Ghidra 0x46304, 185 lineas pdc.)
+
+- **GOT**: misma base 0x79eb4 (r4 = 0x36332 + 0x43b82, pool @0x36650).
+  Slots sin relocar mapeados por rol y cruce con unidad 3: tab 0x7972c
+  (byte, == 3/4/otro), assets 0x792d4 (struct con +0x8c img vacia /
+  +0x90 img seleccion), recs_a 0x79754, cnt_a 0x79750, cur_a 0x79748
+  (= shop3 del popup), recs_b 0x7975c, cnt_b 0x79758, cur_b 0x7974c
+  (= shop4), cnt_c 0x796d8, cur_c 0x79638 (= dst del popup), flag
+  nombres 0x79704 (compartida A/C), namebuf 0x7922c (compartido),
+  itemdb 0x792e0 (recs 9B: +3 fila s8, +8 tipo s8), sprtab 0x792dc,
+  idlist_var 0x79630 (** = lista ids s16), idlist_init 0x79634 (= src
+  del popup unidad 3), namebase 0x792fc (recs 0x2d), gold_y 0x79200,
+  gold_val 0x79380 (= money del popup).
+- **Prologo @0x46304..0x46352**: GRP_SetColor(0x2e466c) (pool
+  0x4664c) + GRP_FillBox(px-0x19, py-0xb, 0xeb, 0xb4, 0, 3); tab =
+  (s8)**(0x7972c); dispatcher: ==3 -> loop A, ==4 -> loop B, otro ->
+  loop C.
+- **Loops A/B @0x46352..0x46526 / 0x46528..0x4673c** (identicos salvo
+  slots): grilla 4x4, i = 0..0x10: x2 = px+(i&3)*0x32, y2 =
+  py+(i>>2)*0x28, x14 = x2+0x14, y14 = y2+0x14.
+  - cur == i (seleccion): GRP_SetScale(**r0 = i**, contador del bucle,
+    @0x463ae) + GRP_DrawImageEX(*(assets+0x90), x14, y14, 4,0,0) +
+    drawGameUIActiveBox(x14, y14, 0x24, 0x24, 4, 0xc).
+  - nombre (solo si i < count && *flag != 1): strcpy(namebuf,
+    ps + cur*0x6a + 0x2a); len = getImageStringLength; SetColor(0) +
+    SetAlpha(100); FillBox(x2+0xc-(len>>1)-2, y2-0x11, len+4, 0x10,
+    0, 1); getItemStrColor((s8)ps[cur*0x6a+0x12]); SetColor(0);
+    GL_DrawString(namebuf, x2+0xc-(len>>1), y2-0x11, 0).
+  - cur != i: SetScale(3) + DrawImageEX(*(assets+0x8c), x14, y14,
+    4,0,0).
+  - i < count: w = checkWearItemInven(ps+i*0x6a, -1) (bl 0x381a0); w==0
+    -> SetAlpha(0x50) + SetColor(0xff0000) + FillBox(x14, y14, 0x19,
+    0x18, 4, 0); SetScale(3); id = (s16)ps[i*0x6a]; subimagen:
+    sprtab[(s8)itemdb[id*9+8]], fila (s8)itemdb[id*9+3]*0x12,
+    GRP_DrawSubImageEX(x14, y14, 0x12, 0x12, spr, fila, 0, 4, 0, 0)
+    (bl 0x79668).
+- **Loop C @0x4673e..0x468e2** (tab otro): misma grilla; idlist =
+  *idlist_var (doble puntero); seleccion con SetScale(**3** (movs
+  r0,#3 @0x46774), no i); nombre: id = (s16)idlist[cur],
+  strcpy(namebuf, namebase + id*0x2d), color = (s8)itemdb[id*9+1];
+  write-back POR CELDA con i<count: *idlist_var = *idlist_init
+  (@0x4688c..98, ANTES del SetScale(3)); subimagen con id =
+  (s16)idlist[i] (por INDICE, no cursor); SIN checkWearItemInven ni
+  caja roja.
+- **Cola comun @0x468e4..f4**: drawGold(0xf0, *gold_y - 0x19,
+  *gold_val) (bl 0x40ed8).
+- **Port**: `shop_inventory_draw(Shop*, int px, int py)` + helpers
+  (inv_set_color/alpha/scale, inv_fill_box, inv_draw_image,
+  inv_active_box, inv_str_len, inv_item_str_color, inv_draw_string,
+  inv_check_wear, inv_draw_sub, inv_name_block, inv_draw_sub_for,
+  inv_draw_recs, inv_draw_list) en `port/src/shop.c`; hooks draw con
+  registro (gsc/gsa/gss/gfb/gdi/gab/gisl/gisc/gds/cwi/gsi/dg +
+  inv_name_last). src/dst de unidad 3 y cursoreas A/B/C son las MISMAS
+  globals (0x79630/0x79634/0x79638, 0x79748, 0x7974c) — modelado con
+  holders intptr_t inyectables.
+- **CLI**: `paperdoll x shop invdraw x= y= itab= img_sel= img_emp=
+  cnta= cura= cntb= curb= cntc= curc= flag= slen= wear= gy= gv= idb=
+  (id:fila:tipo) spr= idl= idlv0= resa=/resb= (id:color)`; salidas
+  `ops=` (log completo de ops GRP en orden), `nm=`, contadores, `dg=`
+  e `idlw=` (desplazamiento del holder de idlist tras el run).
+- **Golden**: `tests/shop_inv_test.py`, espejo Python independiente,
+  17 casos VERDE (fondo, loops A/B con seleccion/quirk SetScale(i),
+  flag=1, cur>count, wear=0 caja roja, 16 celdas, tab 4, ids negativos
+  s16; loop C con nombres por cursor vs subimagen por indice,
+  write-back idlw, flag=1, vacio, cur=15, wear ignorado, idl corta).
+
+## 7. Pendiente (unidad 5 + alquimia)
+1. drawShop @ELF 0x36928 (214 lineas pdc).
+2. Alquimia: checkCraftAlchemy @0x383b0 / getCheckCraftAlchemy @0x384bc
    (si sobra tiempo).
-4. Confirmar firma real de shopKey/shopTouch con los callers (loop de
+3. Confirmar firma real de shopKey/shopTouch con los callers (loop de
    input del estado de tienda) al portar drawShop.

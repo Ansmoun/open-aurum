@@ -1030,3 +1030,299 @@ static int popup_remove_item(Shop *s, int id, int n, int sort)
         return s->remove_item_from_inven_use_idx(id, n, sort);
     return 0;
 }
+
+/* ===================== drawShopInventory @0x46304 =====================
+ * ELF 0x36304..0x368fa (Ghidra 0x46304). Grilla 4x4 de items de la
+ * tienda, 3 variantes segun *(u8*)tab (slot 0x7972c):
+ *   tab==3 -> loop A sobre records 0x6a (recs_a/cnt_a/cur_a=shop3);
+ *   tab==4 -> loop B identico con recs_b/cnt_b/cur_b=shop4;
+ *   otro   -> loop C sobre lista de ids (idlist_var doble puntero,
+ *             cur_c=dst del popup, write-back del holder por celda).
+ * SetScale de celda seleccionada: loops A/B pasan r0=i (bucle), loop C
+ * pasa 3 (movs r0,#3 @0x46774). Cola comun: drawGold(0xf0,
+ * *gold_y-0x19, *gold_val) @0x468e4..f4. */
+
+#define INV_BG_COLOR 0x2e466c       /* GRP_SetColor(DAT_0004664c) @0x4630a */
+
+static uint32_t inv_asset(const Shop *s, int off)
+{
+    return s->inv_assets ? *(const uint32_t *)((const char *)s->inv_assets
+                                               + off) : 0;
+}
+
+static int inv_idlist_id(const Shop *s, int idx)
+{
+    const int16_t *arr;
+
+    if (!s->inv_idlist_var)
+        return 0;
+    arr = (const int16_t *)(intptr_t)*s->inv_idlist_var;
+    return arr ? arr[idx] : 0;
+}
+
+static int inv_item_color(const Shop *s, int id, int off)
+{
+    const uint8_t *ir = (const uint8_t *)s->inv_itemdb;
+
+    if (!ir)
+        return 0;
+    return (int8_t)ir[id * 9 + off];
+}
+
+static void inv_set_color(Shop *s, int c)
+{
+    s->gsc_count++;
+    s->gsc_last = c;
+    if (s->grp_set_color)
+        s->grp_set_color(c);
+}
+
+static void inv_set_alpha(Shop *s, int a)
+{
+    s->gsa_count++;
+    s->gsa_last = a;
+    if (s->grp_set_alpha)
+        s->grp_set_alpha(a);
+}
+
+static void inv_set_scale(Shop *s, int v)
+{
+    s->gss_count++;
+    s->gss_last = v;
+    if (s->grp_set_scale)
+        s->grp_set_scale(v);
+}
+
+static void inv_fill_box(Shop *s, int x, int y, int w, int h, int a, int b)
+{
+    s->gfb_count++;
+    s->gfb_last[0] = x;
+    s->gfb_last[1] = y;
+    s->gfb_last[2] = w;
+    s->gfb_last[3] = h;
+    s->gfb_last[4] = a;
+    s->gfb_last[5] = b;
+    if (s->grp_fill_box)
+        s->grp_fill_box(x, y, w, h, a, b);
+}
+
+static void inv_draw_image(Shop *s, int id, int x, int y)
+{
+    s->gdi_count++;
+    s->gdi_last_id = id;
+    s->gdi_last_x = x;
+    s->gdi_last_y = y;
+    if (s->grp_draw_image)
+        s->grp_draw_image(id, x, y);
+}
+
+static void inv_active_box(Shop *s, int x, int y, int w, int h)
+{
+    s->gab_count++;
+    s->gab_last[0] = x;
+    s->gab_last[1] = y;
+    s->gab_last[2] = w;
+    s->gab_last[3] = h;
+    if (s->draw_game_ui_active_box)
+        s->draw_game_ui_active_box(x, y, w, h);
+}
+
+static int inv_str_len(Shop *s)
+{
+    int r;
+
+    s->gisl_count++;
+    r = s->get_image_string_length ? s->get_image_string_length("")
+                                   : 0;
+    s->gisl_last = r;
+    return r;
+}
+
+static void inv_item_str_color(Shop *s, int c)
+{
+    s->gisc_count++;
+    s->gisc_last = c;
+    if (s->get_item_str_color)
+        s->get_item_str_color(c);
+}
+
+static void inv_draw_string(Shop *s, int x, int y, int f)
+{
+    s->gds_count++;
+    s->gds_last_x = x;
+    s->gds_last_y = y;
+    if (s->gl_draw_string)
+        s->gl_draw_string(s->inv_namebuf, x, y, f);
+}
+
+static int inv_check_wear(Shop *s, int idx, const void *recs)
+{
+    const char *p = (const char *)recs;
+    int r;
+
+    s->cwi_count++;
+    r = s->check_wear_item_inven
+        ? s->check_wear_item_inven(p ? p + idx * 0x6a : NULL, -1) : 1;
+    s->cwi_last = r;
+    return r;
+}
+
+static void inv_draw_sub(Shop *s, int x, int y, int spr, int row)
+{
+    s->gsi_count++;
+    s->gsi_last_spr = spr;
+    s->gsi_last_row = row;
+    if (s->grp_draw_sub_image)
+        s->grp_draw_sub_image(x, y, 0x12, 0x12, spr, row);
+}
+
+/* Bloque de nombre @0x463e8..0x46470 (A/B) y @0x467ca..0x46864 (C):
+ * strcpy(namebuf, src) + len + caja + color + draw. */
+static void inv_name_block(Shop *s, int off, int color, int x2, int y2)
+{
+    int len;
+    int tx;
+    int ty;
+
+    s->inv_name_last = off;
+    len = inv_str_len(s);
+    inv_set_color(s, 0);                    /* adds r0,r5/#0, r5=0 */
+    inv_set_alpha(s, 0x64);                 /* movs r0,#0x64 @0x4641c */
+    tx = x2 + 0xc - (len >> 1);             /* @0x46424..2c */
+    ty = y2 - 0x11;                         /* subs #0x11 @0x46434 */
+    inv_fill_box(s, tx - 2, ty, len + 4, 0x10, 0, 1);
+    inv_item_str_color(s, color);           /* bl 0x39b40 @0x4645c */
+    inv_set_color(s, 0);                    /* @0x46460 */
+    inv_draw_string(s, tx, ty, 0);          /* bl 0x7c414 @0x4646c */
+}
+
+static void inv_draw_sub_for(Shop *s, int id, int x14, int y14)
+{
+    const uint8_t *ir = (const uint8_t *)s->inv_itemdb;
+    int type;
+    int spr;
+    int row;
+
+    type = ir ? (int8_t)ir[id * 9 + 8] : 0;     /* ldrsb [r1,#8] */
+    spr = s->inv_sprtab ? s->inv_sprtab[type] : 0;  /* ldr [r2,r3<<2] */
+    row = ir ? (int8_t)ir[id * 9 + 3] * 0x12 : 0;   /* ldrsb #3, muls 0x12 */
+    inv_draw_sub(s, x14, y14, spr, row);        /* bl 0x79668 @0x46510 */
+}
+
+/* Loops A/B (tab 3/4): records de 0x6a (id s16 @+0, color @+0x12,
+ * nombre @+0x2a). SetScale(i) en celda seleccionada (@0x463ae con
+ * r0 = contador del bucle). */
+static void inv_draw_recs(Shop *s, int px, int py, const void *recs,
+                          const uint8_t *cntp, const uint8_t *curp)
+{
+    const uint8_t *ps = (const uint8_t *)recs;
+    int count = cntp ? (int8_t)*cntp : 0;   /* ldrsb @0x463e2 */
+    int cursor = curp ? (int8_t)*curp : 0;  /* ldrsb @0x463a4 */
+    int i;
+
+    for (i = 0; i < 0x10; i++) {
+        int x2 = px + (i & 3) * 0x32;       /* @0x4635c..72 */
+        int y2 = py + ((int8_t)i >> 2) * 0x28;
+        int x14 = x2 + 0x14;
+        int y14 = y2 + 0x14;
+
+        if (cursor == i) {                  /* cmp @0x463aa */
+            inv_set_scale(s, i);            /* bl 0x79240, r0=i @0x463ae */
+            inv_draw_image(s, (int)inv_asset(s, 0x90), x14, y14);
+            inv_active_box(s, x14, y14, 0x24, 0x24);   /* bl 0x717a4 */
+            if (i < count && (!s->inv_flag || *s->inv_flag != 1)) {
+                int off = cursor * 0x6a + 0x2a; /* @0x463fe..406 */
+
+                inv_name_block(s, off,
+                               ps ? (int8_t)ps[cursor * 0x6a + 0x12] : 0,
+                               x2, y2);
+            }
+        } else {
+            inv_set_scale(s, 3);            /* movs r0,#3 @0x46472 */
+            inv_draw_image(s, (int)inv_asset(s, 0x8c), x14, y14);
+        }
+        if (i < count) {                    /* cmp @0x46496 */
+            int w = inv_check_wear(s, i, ps);   /* bl 0x381a0 @0x464a8 */
+
+            if (w == 0) {                   /* subs r5; bne @0x464ac */
+                inv_set_alpha(s, 0x50);     /* @0x464b0 */
+                inv_set_color(s, 0xff0000); /* 0xff<<16 @0x464b6 */
+                inv_fill_box(s, x14, y14, 0x19, 0x18, 4, 0);
+            }
+            inv_set_scale(s, 3);            /* movs r0,#3 @0x464d0 */
+            {
+                int id = 0;
+
+                if (ps)
+                    id = (int16_t)(ps[i * 0x6a] | (ps[i * 0x6a + 1] << 8));
+                                            /* ldrsh [ps+i*0x6a] @0x464de */
+                inv_draw_sub_for(s, id, x14, y14);
+            }
+        }
+    }
+}
+
+/* Loop C (tab otro): lista de ids s16; write-back
+ * *idlist_var = *idlist_init por celda con i<count (@0x4688c..98);
+ * nombre por idlist[cur] (0x2d), subimagen por idlist[i]. */
+static void inv_draw_list(Shop *s, int px, int py)
+{
+    int count = s->inv_cnt_c ? (int8_t)*s->inv_cnt_c : 0;
+    int cursor = s->inv_cur_c ? (int8_t)*s->inv_cur_c : 0;
+    int i;
+
+    for (i = 0; i < 0x10; i++) {
+        int x2 = px + (i & 3) * 0x32;       /* @0x4673e..52 */
+        int y2 = py + ((int8_t)i >> 2) * 0x28;
+        int x14 = x2 + 0x14;
+        int y14 = y2 + 0x14;
+
+        if (cursor == i) {                  /* cmp @0x4678c */
+            inv_set_scale(s, 3);            /* movs r0,#3 @0x46774 */
+            inv_draw_image(s, (int)inv_asset(s, 0x90), x14, y14);
+            inv_active_box(s, x14, y14, 0x24, 0x24);
+            if (i < count && (!s->inv_flag || *s->inv_flag != 1)) {
+                int id = inv_idlist_id(s, cursor);  /* ldrsh @0x467ea */
+                int off = id * 0x2d;        /* muls #0x2d @0x467ee */
+
+                inv_name_block(s, off,
+                               inv_item_color(s, id, 1), x2, y2);
+            }
+        } else {
+            inv_set_scale(s, 3);
+            inv_draw_image(s, (int)inv_asset(s, 0x8c), x14, y14);
+        }
+        if (i < count) {                    /* cmp @0x46888 */
+            if (s->inv_idlist_var && s->inv_idlist_init)
+                *s->inv_idlist_var = *s->inv_idlist_init;
+                                            /* str r3,[r5] @0x46898 */
+            inv_set_scale(s, 3);            /* movs r0,#3 @0x4688e */
+            inv_draw_sub_for(s, inv_idlist_id(s, i), x14, y14);
+        }
+    }
+}
+
+void shop_inventory_draw(Shop *s, int px, int py)
+{
+    int tab;
+
+    inv_set_color(s, INV_BG_COLOR);         /* bl 0x79228 @0x4630e */
+    inv_fill_box(s, px - 0x19, py - 0xb, 0xeb, 0xb4, 0, 3);
+                                            /* bl 0x79370 @0x46328 */
+    tab = s->inv_tab ? (int8_t)*s->inv_tab : 0;     /* ldrsb @0x4633a */
+    if (tab == 3)                           /* cmp r2,r6(3) @0x46344 */
+        inv_draw_recs(s, px, py, s->inv_recs_a, s->inv_cnt_a,
+                      s->inv_cur_a);
+    else if (tab == 4)                      /* cmp r3,#4 @0x4634a */
+        inv_draw_recs(s, px, py, s->inv_recs_b, s->inv_cnt_b,
+                      s->inv_cur_b);
+    else
+        inv_draw_list(s, px, py);           /* b 0x4673e @0x4634e */
+    /* drawGold @0x468e4..f4 (cola comun de las 3 ramas). */
+    s->dg_count++;
+    s->dg_last[0] = 0xf0;
+    s->dg_last[1] = s->inv_gold_y ? *s->inv_gold_y - 0x19 : -0x19;
+    s->dg_last[2] = s->inv_gold_val ? *s->inv_gold_val : 0;
+    if (s->draw_gold)
+        s->draw_gold(0xf0, s->dg_last[1], s->dg_last[2]);
+}

@@ -1,0 +1,39 @@
+/* question.c \u2014 questionPopupKey + drawEventPopup (ver question.h). */
+#include "question.h"
+
+/* questionPopupKey @0x2b1f8. */
+int question_popup_key(const QuestionEnv *env)
+{
+    int key;
+
+    if (*env->draw_flag == 0)                    /* ldrb/cmp @0x2b202..06 */
+        return 0;
+    key = *env->key_global;                      /* ldr r3,[r5] @0x2b20c */
+
+    if (key == 0x34 || key == 0x36
+        || key == -3 || key == -4) {             /* 0x2b212..36 */
+        *env->confirm_byte ^= 1;                 /* eors/strb @0x2b23c..40 */
+        return 0;
+    }
+    if (key == 0x30 || key == 0x35
+        || key == -5 || key == -0x10) {          /* 0x2b218..30 */
+        env->set_popup_type(0);                  /* bl 0x29e14 @0x2b246 */
+        if (key == 0x30 || key == -0x10)         /* 0x2b24c..54 */
+            *env->confirm_byte = 1;              /* strb @0x2b25c */
+        return 1;                                /* movs r0,#1 @0x2b258 */
+    }
+    return 0;                                    /* 0x2b260 */
+}
+
+/* drawEventPopup @0x4b388. */
+void question_draw_event(const QuestionEnv *env)
+{
+    int t = env->get_popup_type();               /* bl 0x277c8 @0x4b38a */
+
+    if (t == 1)                                  /* beq/bne @0x4b39a */
+        env->draw_simple();                      /* bl 0x278b8 @0x4b3a8 */
+    else if (t == 2 || t == 0x17)                /* 0x4b392/a2..a4 */
+        env->draw_mutibox();                     /* bl 0x27910 @0x4b3ae */
+    else if (t == 3)                             /* beq @0x4b3a0 */
+        env->draw_image();                       /* bl 0x2797c @0x4b3b4 */
+}

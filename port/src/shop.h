@@ -1,0 +1,737 @@
+/* shop.h — port 1:1 del sistema de tienda (M-lane ALFA).
+ *
+ * Unidad 1: shopKey @ELF 0x36f00..0x374bc (Ghidra 0x46f00; INDEX dice
+ * 406 lineas y su rango ELF real 0x36f00 lo confirma el prologo
+ * `push {r3,r4,r5,r6,lr}` b5 f0 — ver docs/contract_shop.md §1: el
+ * pseudocodigo vive en extracted/pdc/shopKey.c como @00046f00).
+ *
+ * Unidad 2: shopTouch @ELF 0x37510..0x37b0a (Ghidra 0x47510; prologo
+ * `push {r4,r5,r6,r7,lr}` f0 b5 + `sub sp,#0x24` 89 b0 verificado en
+ * bytes @0x37510; el pseudocodigo extracted/pdc/shopTouch.c vive como
+ * @00047510 = ELF+0x10000). Estructura (asm verificado):
+ *
+ *   Prologo @0x37510..0x37552:
+ *     touch = getTouchEvent() bl 0x22e24 @0x37514 (struct: x @+0,
+ *       y @+4, estado @+0x10); r4 = GOT base 0x79eb4.
+ *     page = *(u8*)0x10ea3a @0x37522; page==1 -> base = 0x122e08
+ *       @0x3753c; (s8)page==2 -> 0x120646 @0x37540; (s8)page==0 ->
+ *       0x123b4a @0x37544; otro -> base = 0 @0x37536.
+ *     readyTouchPress() bl 0x22d60 @0x3754a = (touch[0x10] != 0);
+ *       != 0 -> EXIT @0x37b06.
+ *     screen_a = *(int*)0x1ec188 @0x37558 (ancho H).
+ *
+ *   Rects (closePointToRect bl 0x22fac, caja INCLUSIVA):
+ *     rect1 @0x37570: (screen_a-0x55, 0, 0x50, 0x1e) -> modo venta:
+ *       *0x10e9d2=1 @0x37586, *0x10ea3b=2 @0x3758c, ceroes a3d/a4f/
+ *       a4b/a4a @0x37592..0x375a4; switch (s8)*0x11c918 @0x375aa:
+ *       ==3 -> guard (s8)*0x11d9ef > 0 @0x375c4 (si no EXIT), *0x10eddc=1,
+ *       *(int*)0x10ea58 = 0x11d9f0 @0x375f4..f6 (valor del slot GOT),
+ *       setButtonInfoIndex(0) bl 0x29b5c @0x375fa, setDrawItemInfoStartY2
+ *       (0x3e) bl 0x2cba0 @0x37600, EXIT.
+ *       ==4 -> igual con 0x11ccad / 0x11ccae @0x375d8..0x375f6.
+ *       otro -> *0x11c944 = *0x11c938 @0x3760a..10; guard (s8)*0x11c941
+ *       > 0 @0x3761c (si no EXIT sin play); *0x10eddc=1 @0x37626;
+ *       setButtonInfoIndex(0)/setDrawItemInfoStartY2(0x3e), EXIT.
+ *       (Esta rama NO llama play.)
+ *     rect2 @0x3763c: (screen_a+5, 0, 0x50, 0x1e) -> modo compra:
+ *       *0x10e9d2=0 @0x37648, *0x10ea3b=1 @0x3764e, ceroes a51/a4d/a3e/
+ *       a3d @0x37654..66; guard *(i16*)0x123b4a >= 0 @0x3766e (si no
+ *       EXIT); *(int*)0x10ea58 = 0x123b4a @0x3767c (base pagina 0);
+ *       *0x10eddc=1 @0x37682; setButtonInfoIndex(0)/setDIISY2(0x3e), EXIT.
+ *       (NO llama play.)
+ *
+ *   Franja de paginas (solo si *0x10e9d2 == 0) @0x3768e..0x37732:
+ *     3 rects (0x72 + i*0x2d, 0x1b, 0x28, 0x28) i=0..2:
+ *       hit -> *0x10ea3a = i (1->items 0x122e08, 2->0x120646, 0->
+ *       0x123b4a), *0x10ea51=0, *0x10ea3e=0 @0x376d6..da; guard
+ *       *(i16*)base >= 0 @0x376de; *0x10eddc=1 @0x376ec;
+ *       setButtonInfoIndex(0)/setDIISY2(0x3e); *(int*)0x10ea58 = base +
+ *       (s8)*0x10ea51*0x6a @0x376fa..0x37706; EXIT. (NO play.)
+ *     rect sort @0x37724: (0xa, 0x1b, 0x28, 0x28) -> sortAllItemInven(0)
+ *       bl 0x65b78 @0x3772e (r0 = resultado previo del rect = 0), EXIT.
+ *
+ *   Grid 4x4 tab1 (*0x10ea3b == 1) @0x37746..0x377d2: 16 rects
+ *     ((i&3)*0x32+0x21, (i>>2)*0x28+0x65, 0x23, 0x23):
+ *       hit -> *0x10ea3e = i @0x3777a; idx = (u8)(i + ((s8)*0x10ea51
+ *       /16 redondeo a piso)*16) @0x37782..92 (asrs #0x1f/lsrs #0x1c/
+ *       asrs #4/lsls #4); *0x10ea51 = *0x10ea4e = *0x10ea50 = idx
+ *       @0x37794..a2; guard *(i16*)(base + idx*0x6a) >= 0 @0x377b0;
+ *       *0x10eddc=1 @0x377c0; *(int*)0x10ea58 = base + idx*0x6a
+ *       @0x377c6; setButtonInfoIndex(0)/setDIISY2(0x3e) via 0x375fa;
+ *       EXIT. (NO play.)
+ *
+ *   Grid 4x4 tab2 (*0x10ea3b == 2) @0x37848..0x37924: mismos 16 rects:
+ *       hit -> ceroes... no: *0x10ea3d = *0x10ea4f = *0x10ea4b =
+ *       *0x10ea4a = i @0x3787a..8c; switch (s8)*0x11c918 @0x37898:
+ *       ==3 -> guard (s8)*0x11d9ef > i @0x378ac (falla -> 0x37948 play);
+ *       *0x10eddc=1 @0x378b6; *(int*)0x10ea58 = i*0x6a + 0x11d9f0
+ *       @0x378e4..e8. ==4 -> igual con 0x11ccad / 0x11ccae @0x378c4..
+ *       e8. otro -> *0x11c944 = *0x11c938 @0x378f4; guard (s8)*0x11c941
+ *       > i @0x37902; *0x10eddc=1 @0x3790c. Tras TODAS: setButtonInfoIndex
+ *       (0) @0x37910, setDIISY2(0x3e) @0x37916, y 0x37948: play(0x1b, 0)
+ *       bl 0x58a20 @0x3794c (SIEMPRE, guard falle o no).
+ *
+ *   Rect salir @0x37926 (tras grids sin hit o tab no 1/2):
+ *     (screen_b-0x28, 0, 0x28, 0x28) con screen_b = *(int*)0x1ec184
+ *     @0x3792e: hit -> setGamePlayStatus(2) bl 0x22850 @0x37944 y cae a
+ *     0x37948: play(0x1b, 0) @0x3794c. Sin hit -> colas @0x37952.
+ *
+ *   Colas @0x37952 (tab = (s8)*0x10ea3b):
+ *     tab==1 @0x3795e: yv = isPad() bl 0x6c090 ? *(int*)0x1ec184+0x78 :
+ *       0x11a @0x37966..72; rect scroll- (0xb, yv-0x14, 0x28, 0x28)
+ *       @0x37982: re-check tab==1 @0x3798e (si no EXIT); guard
+ *       (s8)*0x10ea51 > 0xf @0x379a0; *0x10ea51 -= 0x10 @0x379a6..ac;
+ *       guard *(i16*)(base + (s8)*a51*0x6a) >= 0 @0x379b8; via 0x37a46:
+ *       *0x10eddc = 1 (r2=1 del re-check), setButtonInfoIndex(0)
+ *       @0x37a4a, setDIISY2(0x3e) @0x37a50, *(int*)0x10ea58 = base +
+ *       (s8)*0x10ea51*0x6a @0x37a54..62, EXIT. (NO play.)
+ *       rect scroll+ (0xd1, yv-0x14, 0x28, 0x28) @0x379e8: sin hit ->
+ *       colas no-tab1 @0x37a66. Con hit: cnt = *(u8*)count de la pagina
+ *       ACTIVA (*0x10ea3a: 1->0x122e06 @pool 0x37b54, 2->0x120644
+ *       @0x37b58, 0->0x123b48 @0x37b50, otro -> 0 @0x37a00); guard
+ *       (s8)*0x10ea51 < (s8)cnt-0x10 @0x37a1c..24 (mismo techo que kc
+ *       0x23 de shopKey); *0x10ea51 += 0x10 @0x37a28..2e; guard item
+ *       >= 0 @0x37a3a; *0x10eddc=1 @0x37a42; cola 0x37a46 comun, EXIT.
+ *       (NO play.)
+ *     tab!=1 @0x37a66: si *(int*)0x10eddc != 1 -> EXIT @0x37a6e.
+ *       tab==2 @0x37a76: switch (s8)*0x11c918: ==3 -> guard (s8)*0x11d9ef
+ *       <= (s8)*0x10ea4b -> EXIT @0x37aa4; ==4 -> igual con 0x11ccad /
+ *       0x10ea4a @0x37ac0; otro -> (s8)*0x11c941 <= (s8)*0x10ea4f
+ *       @0x37ada. Si el guard pasa: r0 = *(int*)0x1ec188 @0x37aa8 y
+ *       0x37afe: buttonInfoWindowTouch2(r0+0xa, 0x1e) bl 0x35924
+ *       @0x37b02, EXIT.
+ *       tab!=2 (0 u otro) @0x37ae4: guard *(i16*)(base + (s8)*0x10ea51*
+ *       0x6a) >= 0 @0x37af6 (si no EXIT); igual buttonInfoWindowTouch2.
+ *
+ *   Sustitucion base NULL (page invalida): el original leeria la
+ *   direccion absoluta idx*0x6a; el port lee 0 y *(int*)0x10ea58 recibe
+ *   idx*0x6a (misma sustitucion de la unidad 1).
+ *
+ * Estructura del original (verificado instruccion a instruccion con
+ * capstone + tools/elfread.py, GOT base ELF 0x79eb4):
+ *
+ *   Prologo @0x36f00..0x36f70:
+ *     page = (s8)*(u8*)0x10ea3a                    @0x36f08..0x36f0e
+ *     page==1 -> cnt = (u8)(((s8)*(u8*)0x122e06 + sign>>30) >> 2),
+ *                base = 0x122e08                   @0x36f36..0x36f6a
+ *     page==2 -> cnt de 0x120644, base 0x120646    @0x36f50..0x36f6a
+ *     page==0 -> cnt de 0x123b48, base 0x123b4a    @0x36f1c..0x36f6a
+ *     otro    -> cnt = 0, base = NULL              @0x36f6c
+ *     (division (x + (x<0 ? 3 : 0)) >> 2, aritmetica; cnt enmascarado u8;
+ *      las bases son ARRAYS de items stride 0x6a cuyo i16 [0] es el id,
+ *      confirmado por ldrsh [idx*0x6a + base] @0x3729a.)
+ *
+ *   Gates @0x36f70..0x36f9e:
+ *     st = *(int*)0x10eddc; ==1 -> buttonInfoWindowKey() y EXIT @0x36f84;
+ *     ==2|==0 -> sigue; otro -> EXIT @0x36f82.
+ *     bkey = *(u8*)0x1066f8; ==0 -> EXIT @0x36f94.
+ *     *(int*)0x10eddc = 0 @0x36f98; kc = *(int*)0x1066f4 @0x36f9e.
+ *
+ *   Dispatcher @0x36fa0..0x37008 (arbol adds/beq, mismo patron que
+ *   CharInfoKey @0x30738):
+ *     0x30/-0x10/0x10 -> EXIT-salir   @0x37380
+ *     -3/0x34         -> cursor-      @0x370fc
+ *     -5/0x35/0x37    -> ACCION       @0x37278
+ *     -4/0x36         -> cursor+      @0x3717e (asm: -4 cae en 0x3717e
+ *                        via bgt @0x36fbc, MISMO cuerpo que 0x36)
+ *     -1/0x32         -> lateral-     @0x3700a
+ *     -2/0x38         -> lateral+     @0x37074
+ *     0x23            -> pagina +0x10 @0x3747e (techo (s8)count-0x10,
+ *                        SIN dividir entre 4 @0x374ac..0x374b6)
+ *     0x2a            -> cursor -0x10 @0x37460 (piso (s8)0xf)
+ *     0x33            -> modo 1->2->0->1 @0x373f6
+ *     0x31            -> sortAllItemInven(0) @0x37420 (r0 = *(u8*)0x10e9d2
+ *                        = 0 demostrado: el guard previo exige ==0)
+ *     0x39            -> toggle 0x10e9d2 + tab 2/1 @0x3742c
+ *     default         -> EXIT @0x374bc (pop)
+ *
+ *   Cola comun @0x3745c: `strb r3,[r2]` escribe (u8) en la global cuyo
+ *   puntero llega en r2 (pool del propio handler); inlined por caso.
+ *
+ *   Escritura modular @0x371b6..0x371c8 (tabs 1, cursores u8):
+ *     r3 = v & 0x8000000f; si < 0: r3 = ((r3-1) | 0xfffffff0) + 1;
+ *     *0x10ea3e = (u8)r3  (misma convencion %16 de CharInfoKey).
+ *
+ *   Handlers tab2 (seleccion de puntero por (s8)*(u8*)0x11c918):
+ *     3 -> 0x10ea4b, 4 -> 0x10ea4a, otro -> 0x10ea4f @0x37054..0x37064
+ *     (y equivalentes 0x3714c/0x37162/0x37174, 0x3720c..0x37214,
+ *      0x37242..0x3726e, 0x374c8..0x374d0).
+ *
+ *   ACCION @0x37278 (tab1): item = *(i16*)(base + (s8)*0x10ea51*0x6a);
+ *     item < 0 -> EXIT @0x3729e; si no: *0x10eddc = 1 @0x372a2,
+ *     setButtonInfoIndex(0) bl 0x29b5c @0x372a6,
+ *     setDrawItemInfoStartY(0x3e) bl 0x29e04 @0x372ac,
+ *     *(int*)0x10ea58 = base + idx*0x6a @0x372ba..0x372bc, EXIT.
+ *     (tab1 NO toca play.)
+ *   ACCION (tab2): sel==3 -> guard *0x10ea4b < (s8)*0x11d9ef @0x372e6;
+ *     setDrawItemInfoStartY2(0x3e) bl 0x2cba0 @0x372f6;
+ *     *0x10ea58 = idx*0x6a + *(int*)0x11d9f0 @0x3733e..0x37342.
+ *     sel==4 -> igual con 0x10ea4a/0x11ccad/0x11ccae @0x3730a..0x37344.
+ *     otro   -> *(int*)0x11c944 = *(int*)0x11c938 @0x3734e..0x37350;
+ *     guard *0x10ea4f < (s8)*0x11c941 @0x37366.
+ *     TODAS las ramas de tab2 terminan play(0x1b, 0) @0x3737a..0x373f0
+ *     (incluso con guard fallado: bge 0x3737a salta directo al play).
+ *
+ *   EXIT-salir @0x37380 (tab==1 @0x37396 / tab==2 @0x373c0; otro EXIT):
+ *     ceroes 0x10ea3e/0x10ea51/0x10ea4f/0x10ea4b/0x10ea4a (strb #0 x5),
+ *     setGameStatusGamePlaying(1) bl 0x4a8c4 @0x373b8/0x373e2 (r0 = 1
+ *     en AMBAS ramas: tab1 pasa r6=tab=1, tab2 hace movs r0,#1
+ *     @0x373c4), setGamePlayStatus(tab) bl 0x22850 @0x373e8 (r0 = tab:
+ *     1 o 2), play(0x1c, 0) @0x373ec..0x373f0.
+ *     setGamePlayStatus @0x32850: *(int*)0x106758 = p @0x3285a,
+ *     *(u8*)0x10ea41 = 0x19 @0x32862; si p==4 ademas setUnitStatus
+ *     (inalcanzable desde shopKey: p = tab ∈ {1,2}; hook documentado).
+ *
+ *   Modo 0x33 @0x373f6: *(u8*)0x10e9d2 == 0; new = (page==1) ? 2 :
+ *     (page==2) ? 0 : (page==0 ? 1 : sin cambio) @0x373fc..0x37412;
+ *     *0x10ea51 = 0 @0x3741a; *0x10ea3e = 0 @0x3745c.
+ *
+ *   Toggle 0x39 @0x3742c: *0x10e9d2 = !*0x10e9d2; *0x10ea3b = 2 si el
+ *     nuevo valor es 1, 1 si es 0 @0x3743a..0x37448; *0x10ea51 = 0
+ *     @0x37450; *0x10ea3e = 0 @0x37456; *0x10ea3d = 0 @0x3745c.
+ *
+ * Sustituciones documentadas (regla 1 de ia-read/ORDENES.md):
+ *   - buttonInfoWindowKey @0x450f4, sortAllItemInven @0x75b78 (que llama
+ *     a sortItemInven, inventario no porteado) y setGameStatusGamePlaying
+ *     @0x5a8c4 (toca GL_SetFontType y globals del motor de escena): HOOKS
+ *     con registro de llamada (patron popup.h). Los args reales del asm
+ *     se citan en cada hook.
+ *   - setButtonInfoIndex @0x39b5c = *(int*)0x10eb04 (slot ELF 0x79684),
+ *     setDrawItemInfoStartY @0x39e04 = *(int*)0x10eaf8 (slot ELF
+ *     0x79694), setDrawItemInfoStartY2 @0x3cba0 = *(int*)0x10eaf0:
+ *     escrituras locales directas (verificadas con elfread).
+ *
+ * Sin inventar: los campos usan el nombre g_<addr> de la global original.
+ */
+#ifndef SHOP_H
+#define SHOP_H
+
+#include <stdint.h>
+
+typedef struct Shop Shop;
+
+struct Shop {
+    /* globals del original (bytes salvo que se indique) */
+    uint8_t g_10ea3a;            /* page/modo de la tienda */
+    uint8_t g_10ea3b;            /* tab (1 = lista tienda, 2 = sub-tabs) */
+    uint8_t g_10e9d2;            /* gate de sort/pagina (0 = activo) */
+    uint8_t g_10ea3d;            /* cursor sub-tab */
+    uint8_t g_10ea3e;            /* cursor pagina (u8, %16 modular) */
+    uint8_t g_10ea4a;            /* cursor sel==4 */
+    uint8_t g_10ea4b;            /* cursor sel==3 */
+    uint8_t g_10ea4d;            /* cursor aux (rect compra, cero) */
+    uint8_t g_10ea4e;            /* cursor aux (grid tab1) */
+    uint8_t g_10ea4f;            /* cursor sel==otro */
+    uint8_t g_10ea50;            /* cursor aux (grid tab1) */
+    uint8_t g_10ea51;            /* cursor principal (idx de item) */
+    uint8_t g_10eb04_pad;        /* separador (alineacion int) */
+    int g_10ea58;                /* *(int*)0x10ea58: puntero de trabajo
+                                    (base + idx*0x6a o idx*0x6a + base2) */
+    int g_10eddc;                /* *(int*)0x10eddc: estado/popup flag */
+    int g_10eaf8;                /* m_nScrollStartY (setDrawItemInfoStartY) */
+    int g_10eaf0;                /* m_nScrollStartY2 */
+    int g_10eb04;                /* m_nButtonInfoIndex */
+
+    uint8_t g_11c918;            /* seleccion de puntero tab2 (3/4/otro) */
+    int g_11c938;                /* word @0x11c938 (fuente del copy) */
+    uint8_t g_11c941;            /* bound del caso "otro" */
+    int g_11c944;                /* word @0x11c944 (destino del copy) */
+    uint8_t g_11ccad;            /* bound sel==4 */
+    int g_11ccae;                /* base sel==4 */
+    uint8_t g_11d9ef;            /* bound sel==3 */
+    int g_11d9f0;                /* base sel==3 */
+
+    /* counts de pagina (u8) y bases de items (arrays stride 0x6a) */
+    uint8_t g_123b48;            /* count page 0 */
+    const uint8_t *items_123b4a; /* array @0x123b4a */
+    uint8_t g_122e06;            /* count page 1 */
+    const uint8_t *items_122e08; /* array @0x122e08 */
+    uint8_t g_120644;            /* count page 2 */
+    const uint8_t *items_120646; /* array @0x120646 */
+
+    /* **(0x1066f8)/ **(0x1066f4): inputs de menu (patron ingamemenu) */
+    const uint8_t *bkey_1066f8;
+    const int *keycode_1066f4;
+
+    /* inputs de touch (unidad 2): struct touch *(0x1066d0) (int x @+0,
+     * int y @+4, byte estado @+0x10; la leen getTouchEvent @0x22e24 y
+     * readyTouchPress @0x22d60); pantalla (AREA struct del popup:
+     * 0x1ec188 = H ancho, 0x1ec184 = V alto) e isPad @0x7c090 (flag
+     * global del motor, inyectable). */
+    const uint8_t *touch_1066d0;
+    int screen_a;                /* *(int*)0x1ec188 (default 480) */
+    int screen_b;                /* *(int*)0x1ec184 (default 320) */
+    int is_pad;                  /* isPad() @0x7c090 (0 = no pad) */
+
+    /* setGamePlayStatus @0x32850 (EXIT-salir): *(int*)0x106758 = p y
+     * *(u8*)0x10ea41 = 0x19. p==4 llamaria a setUnitStatus (hook; desde
+     * shopKey p = tab ∈ {1,2}, inalcanzable). */
+    int set_play_status_106758;
+    uint8_t status_10ea41;
+    int set_play_status_count;
+    void (*set_unit_status)(int a, int b, int c, int d, int e);
+
+    /* hooks (sistemas no porteados; el registro local es el observable
+     * del golden; NULL = solo registro) */
+    void (*button_info_window_key)(void); /* bl 0x350f4, sin args */
+    int button_info_window_key_count;
+    void (*sort_all_item_inven)(int param); /* bl 0x65b78, r0=0 */
+    int sort_all_item_inven_count;
+    int sort_all_item_inven_param;
+    void (*set_game_status_game_playing)(int v); /* bl 0x4a8c4, r0=1 */
+    int ssgp_count;
+    int ssgp_last_v;
+    void (*button_info_window_touch2)(int a, int b); /* bl 0x35924,
+                                     * r0 = *(int*)0x1ec188 + 0xa, r1=0x1e */
+    int biwt2_count;
+    int biwt2_last_a;
+    int biwt2_last_b;
+
+    /* play @0x68a20 (bl @0x3794c en touch; cola unica): play(id, flag) */
+    int play_count;
+    int last_play_id;
+    int last_play_flag;
+
+    /* registro de closePointToRect bl 0x22fac (geometria de los rects
+     * para el golden): secuencia (bx, by, bw, bh) de cada llamada */
+    int rects[48][4];
+    int rect_count;
+
+    /* ---- unidad 3: handleShopPopup @ELF 0x37b5c..0x37d1a ----
+     *
+     * Dispatcher de popups de la tienda (param_1 = tipo de popup):
+     *   0 -> shopTouch() + shopKey() y return;
+     *   4 -> drawQuestionPopup + questionPopupTouch + questionPopupKey;
+     *        si key != 0 y *(u8*)0x10ede0 == 0 ejecuta la VENTA
+     *        (*(GOT 0x7967c) == 0) o la COMPRA; else return;
+     *   0xe -> drawBuyMultiItemPopup + touch + key;
+     *   0xf -> drawSellMultiItemPopup + touch + key;
+     *   otro -> drawBasePopup().
+     *
+     * VENTA (slot GOT 0x7967c == 0): price = getItemSellPrice(rec)
+     * (bl 0x63b4c, rec = *(void**)item_ptr); resetMyMoney(price, 0)
+     * (bl 0x60e54); ret = removeItemFromInvenUseIdx((s16)[rec], 1,
+     * (s8)*0x10ea51) (bl 0x62f88); ret==0 -> rollback:
+     * resetMyMoney(getItemSellPrice(rec), 1) y return; ret!=0 ->
+     * setPopupInfo(0,-1,MSG_VENDIDO,0xfff9d7,-1,1) (bl 0x2b334;
+     * msg = str @0x75d91 "KEY_STR_1915").
+     *
+     * COMPRA (flag != 0): rec = *(void**)item_ptr (NULL -> return);
+     * kind = *(u8*)kind_ptr (slot 0x79554); ptbl = *(const int**)slot
+     * 0x79640 (ITEM_PRICE_DATA):
+     *   kind 3/4: t = rec[0x12]; mult = (t<=4) ? (s8)TABLA[t] : 0
+     *     (tabla inline @0x777f8 = 1,5,0xa,1,1); id = (s16)[rec];
+     *     price = ptbl[id] * mult; full = checkFullInven(id, 1)
+     *     (bl 0x65074).
+     *   otro: src = *(int*)src_ptr (slot 0x79634); *(int*)dst_ptr
+     *     (slot 0x79638) = src; id = (s16)src[(s8)*0x10ea51] (u16);
+     *     full = checkFullInven(id, 1); price = ptbl[id].
+     * money = *(int*)money_ptr (slot 0x79380): money < price ->
+     *   setPopupInfo(0,-1,MSG_SIN_DINERO,0xf03300,-1,1) (msg = str
+     *   @0x75db7 "KEY_STR_1917"); return.
+     *   full==2 -> resetMyMoney(price, 1); kind==3 -> id3 = (s8)
+     *     *(int8_t**)slot 0x79748: r = moveItemShopToInven(id3)
+     *     (bl 0x654dc); r!=0 -> removeShopItem(id3) (bl 0x62840);
+     *     kind==4 -> idem con slot 0x7974c; otro -> putItemToInven(id,
+     *     1, 0) (bl 0x65178); luego setPopupInfo(0,-1,MSG_COMPRADO,
+     *     0xfff9d7,-1,1) (msg = str @0x75daa "KEY_STR_1916").
+     *   full==3 -> setPopupInfo(0,-1,MSG_SIN_ESPACIO,0xf03300,-1,1)
+     *     (msg = str @0x7632c, coreano "inventario sin espacio!!").
+     *   otro full -> return sin efecto.
+     *
+     * Los slots GOT (0x79238/0x7967c/0x79624/0x79554/0x79640/0x79634/
+     * 0x79638/0x796cc/0x79380/0x79748/0x7974c) estan SIN relocar en el
+     * .so (R_ARM_RELATIVE con addend 0xffffffff, .so ofuscado); las
+     * direcciones 0x10ede0 y 0x10ea51 vienen de docs/globals.md (uso
+     * comun con questionPopupKey/leftRightQuestionPopup); el resto se
+     * modela por su rol semantico con punteros inyectables. */
+    uint8_t g_10ede0;            /* confirm del questionPopup */
+    uint8_t popup_flag;          /* *(GOT 0x7967c): 0 = vender */
+    const void *const *item_ptr; /* *(GOT 0x79624): [0] = rec */
+    const uint8_t *kind_ptr;     /* *(GOT 0x79554): 3/4/otro */
+    const int32_t *price_table;  /* *(GOT 0x79640): ITEM_PRICE_DATA */
+    const intptr_t *src_ptr;     /* *(GOT 0x79634): *(p) = ptr array ids
+                                  * (word 32-bit en ARM; intptr_t aqui) */
+    intptr_t *dst_ptr;           /* *(GOT 0x79638): *(p) = *src_ptr */
+    const int32_t *money_ptr;    /* *(GOT 0x79380): dinero */
+    const int8_t *shop3_ptr;     /* *(GOT 0x79748): id tienda kind 3 */
+    const int8_t *shop4_ptr;     /* *(GOT 0x7974c): id tienda kind 4 */
+
+    /* hooks del dispatcher (registro local = observable del golden) */
+    void (*draw_question_popup)(void);       /* bl 0x27ab0 */
+    int dqp_count;
+    void (*question_popup_touch)(void);      /* bl 0x27b84 */
+    int qpt_count;
+    int (*question_popup_key)(void);         /* bl 0x2b1f8 */
+    int qpk_count;
+    void (*draw_base_popup)(void);           /* bl 0x2b2d8 */
+    int dbp_count;
+    void (*draw_buy_multi_popup)(void);      /* bl 0x2884c */
+    int dbmp_count;
+    void (*buy_multi_touch)(void);           /* bl 0x2c2e8 */
+    int bmt_count;
+    void (*buy_multi_key)(void);             /* bl 0x2c068 */
+    int bmk_count;
+    void (*draw_sell_multi_popup)(void);     /* bl 0x285dc */
+    int dsmp_count;
+    void (*sell_multi_touch)(void);          /* bl 0x2be84 */
+    int smt_count;
+    void (*sell_multi_key)(void);            /* bl 0x2bd24 */
+    int smk_count;
+    int (*get_item_sell_price)(const void *rec);  /* bl 0x63b4c */
+    int gisp_count;
+    int gisp_last_rec;
+    void (*reset_my_money)(int price, int flag);  /* bl 0x60e54 */
+    int rmm_count;
+    int rmm_last_price;
+    int rmm_last_flag;
+    int (*remove_item_from_inven_use_idx)(int id, int n, int sort);
+    int rem_count;                           /* bl 0x62f88 */
+    int rem_last_id;
+    int rem_last_sort;
+    uint8_t (*check_full_inven)(int id, int n);   /* bl 0x65074 */
+    int cfi_count;
+    int cfi_last_id;
+    void (*put_item_to_inven)(int id, int n, int flag); /* bl 0x65178 */
+    int pit_count;
+    int pit_last_id;
+    int (*move_item_shop_to_inven)(int id);  /* bl 0x654dc */
+    int mist_count;
+    int mist_last_id;
+    void (*remove_shop_item)(int id);        /* bl 0x62840 */
+    int rsi_count;
+    int rsi_last_id;
+    void (*set_popup_info)(int a, int b, const void *msg, int c, int d,
+                           int e);           /* bl 0x2b334 */
+    int spif_count;
+    int spif_last_a;
+    int spif_last_msg;   /* 1915/1916/1917/0 = str FULL @0x7632c */
+    int spif_last_c;
+    int spif_last_d;
+    int spif_last_e;
+
+    /* --- drawShopInventory @ELF 0x36304 (unidad 4) ---
+     * Globals via GOT base 0x79eb4 (slots SIN relocar, mapeo por rol y
+     * cruce con unidad 3/popup): tab 0x7972c, assets 0x792d4 (+0x8c img
+     * vacia / +0x90 img seleccion), recs_a 0x79754, cnt_a 0x79750,
+     * cur_a 0x79748 (= shop3 del popup), recs_b 0x7975c, cnt_b 0x79758,
+     * cur_b 0x7974c (= shop4), cnt_c 0x796d8, cur_c 0x79638 (= dst del
+     * popup), flag nombres 0x79704, namebuf 0x7922c, itemdb 0x792e0
+     * (recs 9B: +3 fila, +8 tipo), sprtab 0x792dc, idlist_var 0x79630,
+     * idlist_init 0x79634 (= src del popup), namebase 0x792fc (recs
+     * 0x2d), gold_y 0x79200, gold_val 0x79380 (= money del popup). */
+    const uint8_t *inv_tab;
+    const uint32_t *inv_assets;
+    const void *inv_recs_a;
+    const uint8_t *inv_cnt_a;
+    const uint8_t *inv_cur_a;
+    const void *inv_recs_b;
+    const uint8_t *inv_cnt_b;
+    const uint8_t *inv_cur_b;
+    const uint8_t *inv_cnt_c;
+    const uint8_t *inv_cur_c;
+    const int32_t *inv_flag;
+    char *inv_namebuf;
+    const void *inv_itemdb;
+    const int32_t *inv_sprtab;
+    intptr_t *inv_idlist_var;    /* ** = lista de ids (s16) */
+    intptr_t *inv_idlist_init;   /* ** = valor escrito en idlist_var */
+    const void *inv_namebase;
+    const int32_t *inv_gold_y;
+    const int32_t *inv_gold_val;
+    void (*grp_set_color)(int color);        /* bl 0x79228 */
+    int gsc_count;
+    int gsc_last;
+    void (*grp_set_alpha)(int alpha);        /* bl 0x79230 */
+    int gsa_count;
+    int gsa_last;
+    void (*grp_set_scale)(int v);            /* bl 0x79240 */
+    int gss_count;
+    int gss_last;
+    void (*grp_fill_box)(int x, int y, int w, int h, int a, int b);
+    int gfb_count;                           /* bl 0x79370 */
+    int gfb_last[6];
+    void (*grp_draw_image)(int id, int x, int y);   /* bl 0x79736 */
+    int gdi_count;
+    int gdi_last_id;
+    int gdi_last_x;
+    int gdi_last_y;
+    void (*draw_game_ui_active_box)(int x, int y, int w, int h);
+    int gab_count;                           /* bl 0x717a4 */
+    int gab_last[4];
+    int (*get_image_string_length)(const char *s);  /* bl 0x71e64 */
+    int gisl_count;
+    int gisl_last;
+    int (*get_item_str_color)(int c);        /* bl 0x39b40: RETORNA
+                                  * el color (usado por
+                                  * drawItemSimpleInfoUsingItemIdFor
+                                  * Craft u11) */
+    int gisc_count;
+    int gisc_last;
+    void (*gl_draw_string)(const char *s, int x, int y, int f);
+    int gds_count;                           /* bl 0x7c414 */
+    int gds_last_x;
+    int gds_last_y;
+    int (*check_wear_item_inven)(const void *rec, int flag);
+    int cwi_count;                           /* bl 0x381a0 */
+    int cwi_last;
+    void (*grp_draw_sub_image)(int x, int y, int w, int h, int spr,
+                               int row);     /* bl 0x79668 */
+    int gsi_count;
+    int gsi_last_spr;
+    int gsi_last_row;
+    void (*draw_gold)(int x, int y, int val);/* bl 0x40ed8 */
+    int dg_count;
+    int dg_last[3];
+    int inv_name_last;   /* offset del strcpy: cur*0x6a+0x2a o id*0x2d */
+
+    /* ---- drawShop @ELF 0x36928..0x36e96 (unidad 5) ----
+     * Prologo: tab byte = **(GOT 0x79730) (rol: tab de tienda 1/2/0,
+     * coherente con 0x10ea3b de unidades 1-2; slot sin relocar);
+     * dispatch por tab: cnt byte = **(0x794ac tab1 / 0x794b0 tab2 /
+     * 0x792e4 tab0) y records = *(0x7961c = items_122e08 / 0x79314 =
+     * items_120646 / 0x792e8 = items_123b4a); otro -> cnt 0, recs NULL
+     * (ambos re-dispachados @0x469c2 tras el titulo). Dimensiones por
+     * DOBLE indireccion: w = *(GOT 0x791f8) -> 0x1ec190 (scrwidth),
+     * h = *(GOT 0x79200) -> 0x1ec184 (el mismo slot que gold_y de la
+     * unidad 4), split = *(GOT 0x79210) -> 0x1ec188 (screen_a).
+     * mode = *(u8*)(GOT 0x7967c) (= popup_flag unidad 3); tab2 =
+     * *(u8*)(GOT 0x79554) (= kind_ptr); cursor venta = (s8)*(GOT
+     * 0x796cc) (= 0x10ea51, g_10ea51); write-back venta **(GOT
+     * 0x79624) (= item_ptr) = recs + (s8)*0x10ea51*0x6a; sprtab de
+     * precios = *(GOT 0x79640) (= price_table); idlist = *(GOT
+     * 0x79630/0x79634) (= inv_idlist_var/inv_idlist_init); namebuf =
+     * *(GOT 0x7922c) (= inv_namebuf); gate item-info = *(int*)(GOT
+     * 0x79704) (= inv_flag) == 1; tab de grid = *(u8*)(GOT 0x7972c)
+     * (= inv_tab); cola cancel = *(int*)(GOT 0x795d4) == 0 (TYPE
+     * 0x10edd8, docs/globals.md). Strings pc-rel: titulo "KEY_STR_37"
+     * @G0x86318, etiquetas "BUY" @G0x86323 / "SELL" @G0x86327, caja
+     * "Price" @G0x85c1f (comun a venta/tab3/tab4/otro), formato
+     * sprintf "%d" @G0x84e30 (comun); tablas de multiplicador (s8)
+     * {1,5,0xa,1,1} @G0x877ee (tab2==3) y @G0x877f3 (tab2==4), mismo
+     * contenido que la tabla inline 0x777f8 de la unidad 3. */
+    const uint8_t *ds_tab_ptr;     /* *(GOT 0x79730): tab byte */
+    const uint8_t *ds_cnt_p1;      /* *(GOT 0x794ac): count page 1 */
+    const uint8_t *ds_cnt_p2;      /* *(GOT 0x794b0): count page 2 */
+    const uint8_t *ds_cnt_p0;      /* *(GOT 0x792e4): count page 0 */
+    const int32_t *ds_w;           /* *(GOT 0x791f8): scrwidth */
+    const int32_t *ds_h;           /* *(GOT 0x79200): alto (gold_y u4) */
+    const int32_t *ds_split;       /* *(GOT 0x79210): screen_a */
+    const int32_t *ds_cancel_flag; /* *(GOT 0x795d4): TYPE popup */
+
+    void (*draw_game_ui_box)(int x, int y, int w, int h, int a, int b);
+    int dgx_count;                 /* bl 0x71670 */
+    int dgx_last[6];
+    void (*draw_game_ui_width_box)(int x, int y, int w, int a, int b);
+    int dgw_count;                 /* bl 0x71964 */
+    int dgw_last[5];
+    void (*gl_set_font_type)(int v);          /* bl 0x7c278 */
+    int gsft_count;
+    int gsft_last;
+    void (*draw_thick_string)(const char *s, int x, int y, int f);
+    int dts_count;                 /* bl 0x71e82 */
+    int dts_last_x;
+    int dts_last_y;
+    int dts_last_f;
+    void (*draw_my_inventory_on_menu)(void);  /* bl 0x41ca4 */
+    int mi_count;
+    void (*grp_draw_shop_inventory)(int px, int py);  /* bl 0x46304 */
+    int si_count;
+    int si_last_x;
+    int si_last_y;
+    void (*draw_item_simple_info2)(int off, int x, int y);
+    int dis2_count;                /* bl 0x3e9e8; off = rec - base */
+    int dis2_last[3];
+    void (*draw_item_simple_info_using_item_id)(int id, int x, int y,
+                                                int f);
+    int disi_count;                /* bl 0x3f318 */
+    int disi_last[4];
+    void (*draw_cancel_button)(void);         /* bl 0x70bdc */
+    int cb_count;
+    int (*get_sell_price)(void);   /* bl 0x73b4c, sin args (lee
+                                    * *(int*)0x10ea58 del item_ptr) */
+    int gsp_count;
+    int gsp_last;
+    int ds_ipw_last;   /* offset del ultimo write-back *item_ptr (venta) */
+
+    /* ---- checkCraftAlchemy @ELF 0x283b0..0x2848e +
+     * getCheckCraftAlchemy @ELF 0x284bc (unidad 6) ----
+     * Recorre 0x22 recetas (stride 0xe) de *(GOT 0x79618)
+     * (EQUIP_RECIPE_DATA): 3 ingredientes como pares u16 (id,
+     * cantidad) @+2/+4, +6/+8, +0xa/+0xc; por ingrediente con
+     * (s16)id >= 0 llama getItemInvenType (bl 0x72930; 1 = stuff
+     * 0x122e08/count *(GOT 0x794a8), 2 = card 0x120646/count *(GOT
+     * 0x79310), 0 = main 0x123b4a/count *(GOT 0x792e4 = ds_cnt_p0),
+     * otro -> have 0 SIN llamada) y luego getItemTotalCount (bl
+     * 0x75018, args: inven, (s8)*count, id) y GRP_SetColor(0xff0000)
+     * @0x38424 (SIEMPRE que id >= 0, incluso con tipo desconocido).
+     * ok por ingrediente: carry(have >=u (s16)need) + signo(need) -
+     * signo(have) != 0 (quirk de signos del asm @0x38432..38; un
+     * ingrediente con ok=0 CORTA el bucle interno @0x38440: los slots
+     * restantes no se evaluan). Peso final: r4 = carry(*money(0x79380
+     * = money_ptr u3) >=u (s8)need_gold[i](0x79620, ldrsb)) +
+     * signo(need_gold) - signo(money) (@0x3846a..70) y check =
+     * ok & (-r4) escrito en
+     * *(GOT 0x79614) (crystalCraftCheck u8[0x22]) @0x3847c. El getter
+     * @0x284bc lee check[idx] sin limites (ldrb [r3,r0]). */
+    const uint8_t *al_recipes;     /* *(GOT 0x79618) */
+    const uint8_t *al_need_gold;   /* *(GOT 0x79620): s8[0x22] */
+    uint8_t *al_check;             /* *(GOT 0x79614): u8[0x22] out */
+    const uint8_t *al_cnt_stuff;   /* *(GOT 0x794a8) */
+    const uint8_t *al_cnt_card;    /* *(GOT 0x79310) */
+    int (*get_item_inven_type)(int id);       /* bl 0x72930 */
+    int giit_count;
+    int giit_last_id;
+    int giit_last;
+    int (*get_item_total_count)(const void *inven, int cnt, int id);
+    int gitc_count;                           /* bl 0x75018 */
+    int gitc_last_cnt;
+    int gitc_last_id;
+    int gitc_last;
+
+    /* ---- checkCraftCrystal @ELF 0x2834c..0x2838e +
+     * getCheckCraftCrystal @ELF 0x283a0 (unidad 7) ----
+     * Recorre 0x30 entradas (stride 0xe) de *(GOT 0x79610): solo lee
+     * el id u16 en +2 de cada bloque (ldrsh @0x3836e) y llama
+     * getItemTotalCount (bl 0x75018 @0x38372) con inventario FIJO
+     * *(GOT 0x79314 = items_120646, cards) y count (s8)**(GOT
+     * 0x794b0 = ds_cnt_p2 u5); sin tipo ni dinero. check[i] = have >
+     * 2 (cmp r0,#2 bgt con signo @0x38380..84) escrito en *(GOT
+     * 0x79514) (u8[0x30]) @0x38388. El getter @0x283a0 lee
+     * check[idx] sin limites (ldrb [r3,r0] @0x383a6). */
+    const uint8_t *cr_recipes;     /* *(GOT 0x79610) */
+    const uint8_t *cr_cnt;         /* *(GOT 0x794b0) = ds_cnt_p2 */
+    uint8_t *cr_check;             /* *(GOT 0x79514): u8[0x30] out */
+
+    /* ---- drawCraftCrystalPopup @ELF 0x2f684..0x2f81e (unidad 8) ----
+     * Popup de forja de cristal. getPopupArea (bl 0x277bc) -> area;
+     * box(x=*(area+8), y=*(area+0xc), 0xf0, 0xb4, 0, 1); widthboxes
+     * (split-0x4b, y+0x96, 0x3e, 0, 0x10) y (split+0xe, ...) con
+     * split = **(GOT 0x79210 = ds_split u5); drawImageAlphabet("YES"
+     * @ELF 0x7521d, split-0x2c, y+0x9b, 1,0,1,0,0) y ("NO" @0x75221,
+     * split+0x2d, ...) (bl 0x70998 G). id_info = (s16)rec[idx].w0 y
+     * id_cnt = (s16)rec[idx].w1 (ldrsh @0x2f71e / @0x2f756) con idx
+     * = (s8)**(GOT 0x796fc) y rec = *(GOT 0x79610 = cr_recipes u7);
+     * drawItemSimpleInfoUsingItemIdForCraft(id_info, split-0x5a,
+     * yb-0x3c) (bl 0x2f5bc) con yb = **(GOT 0x79214). have =
+     * getItemTotalCount (bl 0x65018; items_120646, (s8)*cr_cnt u7,
+     * id_cnt); SetColor(have > 2 ? 0xffffff : 0xf03300) @0x2f764..6e;
+     * strcpy(namebuf 0x7922c u4, namebase 0x792fc u4 + 0x2d*id_cnt);
+     * GL_DrawString(namebuf, split-0x46, yb+0x23, 0); sprintf
+     * (namebuf, "%d/%d" @ELF 0x75ea1, have, 3); GL_DrawString
+     * (namebuf, split, yb+0xa, 1). Loop i=0..2 (x = split-0x28 +
+     * i*0x28, y = yb-0xf): GRP_DrawImage(*(int*)(assets 0x792d4 u4 +
+     * 0xc4), x, y, 4, 0) (bl 0x7964a, 5 args) SIEMPRE; si (s16)i <
+     * have: GRP_DrawSubImage(x, y, 0x12, 0x12,
+     * sprtab[(s8)itemdb[id_cnt*9+8]], (s8)itemdb[id_cnt*9+3]*0x12,
+     * 0, 4, 0) (bl 0x79618, 9 args; ldrsb con signo en ambos
+     * campos). */
+    const uint8_t *ccp_idx_ptr;    /* *(GOT 0x796fc): idx receta (s8) */
+    const int32_t *ccp_ybase;      /* *(GOT 0x79214): y base */
+    const void *(*get_popup_area)(void);      /* bl 0x277bc */
+    int gpa_count;
+    void (*draw_image_alphabet)(const char *s, int x, int y, int a,
+                                int b, int c, int d, int e);
+    int gia_count;                            /* bl 0x70998 */
+    int gia_last_x;
+    int gia_last_y;
+    void (*draw_item_simple_info_using_item_id_for_craft)(int id,
+                                                          int x, int y);
+    int dic_count;                            /* bl 0x2f5bc */
+    int dic_last[3];
+    void (*grp_draw_image_full)(int id, int x, int y, int a, int b);
+    int gdi5_count;                           /* bl 0x7964a */
+    int gdi5_last[5];
+    void (*grp_draw_sub_image_full)(int x, int y, int w, int h,
+                                    int spr, int row, int a, int b,
+                                    int c);
+    int gsi9_count;                           /* bl 0x79618 */
+    int gsi9_last[9];
+
+    /* ---- drawCraftItemPopup @ELF 0x2f864..0x2fa48 (unidad 9) ----
+     * Popup de forja de equipo (hermano de la unidad 8). Misma
+     * cabecera (area/box/widthboxes/YES-NO), info con offsets
+     * DISTINTOS (split-0x5f, yb-0x46). idx = (s8)**(GOT 0x796fc =
+     * ccp_idx_ptr u8) e yb = **(GOT 0x79214 = ccp_ybase u8);
+     * recetas = *(GOT 0x79618 = al_recipes u6), id_info =
+     * (s16)rec[idx].w0. Gate con *(GOT 0x794c0) (slot NUEVO, u8 por
+     * receta; NO es el crystalCraftCheck 0x79614 de la unidad 6):
+     * check[idx] == 0 -> NO craftable: SetColor(0xff0000), sprintf
+     * (namebuf, "%s \xed\x95\x84\xec\x9a\x94!" @ELF 0x75ea7, msgtbl
+     * (GOT 0x797a0, strings stride 0x31) + 0x31*(s8)idx) y
+     * GL_DrawString(namebuf, split, yb+0x1c, 4). Craftable: loop k =
+     * 0..2 (y = yb-0x20, paso 0x10) con pares u16 (id, need) en
+     * rec+2/+4, +6/+8, +0xa/+0xc (mismos slots que la unidad 6);
+     * strcpy(namebuf, namebase 0x792fc + 0x2d*id) SIEMPRE; id >= 0 ->
+     * getItemInvenType (bl 0x62930; OJO counts de PAGINA u5, no los
+     * de alquimia: t==1 -> items_122e08/cnt *(GOT 0x794ac =
+     * ds_cnt_p1), t==2 -> items_120646/cnt *(GOT 0x794b0 =
+     * ds_cnt_p2 = cr_cnt), t==0 -> items_123b4a/cnt *(GOT 0x792e4 =
+     * ds_cnt_p0), otro -> have 0) + getItemTotalCount (bl 0x65018,
+     * contadores gitc_* compartidos); SetColor(0xff0000) SIEMPRE y
+     * SetColor(0xffffff) si have >= need (cmp/blt con signo tras
+     * sxth de ambos); GL_DrawString(name, split-0x4f, y, 0) +
+     * sprintf(namebuf, "%d/%d" @ELF 0x75ea1, have, need) +
+     * GL_DrawString(buf, split+0x51, y, 2). id < 0: solo strcpy, sin
+     * draws (y avanza igual). */
+    const uint8_t *cip_check;      /* *(GOT 0x794c0): u8 por receta */
+    const void *cip_msgtbl;        /* *(GOT 0x797a0): stride 0x31 */
+};
+
+Shop *shop_init(void);
+void shop_free(Shop *s);
+
+/* shopKey @ELF 0x36f00 (Ghidra 0x46f00). */
+void shop_key(Shop *s);
+
+/* shopTouch @ELF 0x37510 (Ghidra 0x47510). */
+void shop_touch(Shop *s);
+
+/* handleShopPopup @ELF 0x37b5c (Ghidra 0x47b5c). */
+void shop_popup(Shop *s, int param);
+
+/* drawShopInventory @ELF 0x36304 (Ghidra 0x46304). */
+void shop_inventory_draw(Shop *s, int px, int py);
+
+/* drawShop @ELF 0x36928 (Ghidra 0x46928). */
+void shop_draw(Shop *s);
+
+/* checkCraftAlchemy @ELF 0x283b0 (Ghidra 0x383b0). */
+void shop_check_craft_alchemy(Shop *s);
+
+/* getCheckCraftAlchemy @ELF 0x284bc (Ghidra 0x384bc). */
+uint8_t shop_get_check_craft_alchemy(const Shop *s, int idx);
+
+/* checkCraftCrystal @ELF 0x2834c (Ghidra 0x3834c). */
+void shop_check_craft_crystal(Shop *s);
+
+/* getCheckCraftCrystal @ELF 0x283a0 (Ghidra 0x383a0). */
+uint8_t shop_get_check_craft_crystal(const Shop *s, int idx);
+
+/* drawCraftCrystalPopup @ELF 0x2f684 (Ghidra 0x3f684). */
+void shop_draw_craft_crystal_popup(Shop *s);
+
+/* drawCraftItemPopup @ELF 0x2f864 (Ghidra 0x3f864). */
+void shop_draw_craft_item_popup(Shop *s);
+
+/* drawItemSimpleInfoUsingItemIdForCraft @ELF 0x2f5bc..0x2f664
+ * (Ghidra 0x3f5bc). param_2 (r1) NO se usa en el asm; solo y (r2,
+ * [sp,0x20]). itemdb = *(GOT 0x792e0) (entradas 9B: +1 color, +3
+ * fila, +8 tipo), sprtab = *(GOT 0x792dc), x-anchor = *ds_split
+ * (0x79210), namebase 0x792fc, namebuf 0x7922c; color default
+ * 0x84ff (literal @0x2f670) si db[9id+1] == 0. */
+void shop_draw_item_simple_info_using_item_id_for_craft(Shop *s,
+                                                        int id,
+                                                        int y);
+
+/* craftItemPopupKey @ELF 0x2b274..0x2b28c (Ghidra 0x3b274).
+ * questionPopupKey() != 0 && (s8)g_10ede0 == 0 (ldrsb de *(GOT
+ * 0x79238 -> 0x10ede0, campo g_10ede0 de la unidad 3) + rsbs/adcs
+ * @0x2b288-8a: 1 solo si el byte de confirmacion es 0). */
+int shop_craft_item_popup_key(Shop *s);
+
+/* craftItemPopupTouch @ELF 0x28344..0x2834a (Ghidra 0x38344):
+ * wrapper puro de questionPopupTouch (bl 0x27b84 @0x28346), void. */
+void shop_craft_item_popup_touch(Shop *s);
+
+#endif /* SHOP_H */

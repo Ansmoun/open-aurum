@@ -78,3 +78,26 @@ como sustitucion documentada — no es un invento de composicion).
 - F5: HUD siempre visible en cinematicas (verificar contra original).
 - F6: posicion de los retratos de dialogo (necesita captura nativa).
 - F7: estela del arma no visible jugando (wiring fuera del path demo).
+
+## F4 (diagnostico 30/11 nocturno): aldeanos -> esqueletos de la escena 1
+
+Sintoma: en el port los aldeanos (grupo 212) siguen visibles tras la
+explosion de cs5.
+
+Evidencia (sin visual, por logs y asm):
+- cs5 = 7 steps: dialogo 6, efecto (op11 sub1, img_b=1), dialogo 7,
+  fade-out, setUnitDirection(heroe,4), dialogos 8/9. SIN ops de unidad.
+- rec 4 (fin cs3) = 3x GROUP-add grupo 212 (spawnpoints 0/1/2) + cs4.
+- rec 2 (guia quest) = quest 13 estado 3 + cs5. Sin GROUP ops.
+- rec 3 (fin cs5) = teleport heroe (13,11).
+- deleteGroupUnit @0x59088: unicos llamadores = runCutScene @0x354bc (op0
+  sub5; cs5 no lo usa) y handler 8 @0x371ee (no hay instrucciones GROUP
+  delete en el mapa 1).
+- Los 3 esqueletos (char 239) los coloca capa3 desde la carga del mapa y
+  quedan en status 3 (traza: f1623 e13[239](225,279) e14[239](261,315)
+  e15[239](315,297), st3).
+
+Hipotesis a verificar (PENDIENTE, requiere asm): la activacion/borrado
+ocurre en la finalizacion del efecto op11 (0x3591c..0x359e6) o en un cambio
+de imagen de los grupos (setUnitImageNumber/createChangePaletteImage). No
+cablear nada sin ese analisis (regla: nada inventado).

@@ -146,7 +146,7 @@ sin comprobacion visual — o sea, verificables por logs de eventos, trazas de
 frames y golden tests numericos. Lo que exige autoridad visual (comparar con
 el video del original) queda BLOQUEADO con su id de FALLOS.
 
-- [ ] **N1 — Verificar F2 en run largo (log-based, modo CPU --png)**
+- [x] **N1 — Verificar F2 en run largo (log-based, modo CPU --png)**
       Cadena cs3->cs4->cs5 con autoplay: drop perezoso del lider en cs4 S4
       (16,23), walk op0 sub2 -> (16,20), TELEPORT 13 11 del rec 3 tras cs5,
       revelado post-teleport. Verificacion: grep del log (cutscene START/
@@ -162,7 +162,8 @@ el video del original) queda BLOQUEADO con su id de FALLOS.
       transformacion es op-driven (delete/add de char ids, o cambio de
       imagen), se porta y se verifica por logs de GROUP; si es solo visual
       (sprites/efectos), documentar bloqueado pidiendo refs al usuario.
-- [ ] **N4 — Sistema de enemigos y niveles** (pedido explicito)
+- [~] **N4 — Sistema de enemigos y niveles** (pedido explicito) — HECHA
+      la parte de nivel/exp: levelup.c (commit cdb6f47); falta drops.
       Stats/nivel de enemigos: CHAR_DATA (stride 0x1a) + setMyStat/resetstat
       para enemigos, escalado por nivel u[0x90]/u[0x34], drops/exp si son
       tablas. Verificacion 100% numerica: golden tests (semejantes a
@@ -170,6 +171,18 @@ el video del original) queda BLOQUEADO con su id de FALLOS.
 - [ ] **N5 — Eventos: ops sin portear**
       Ampliar handlers de event.c que sean puros (item/reward/quest/flag)
       con golden event_test. Log-verificable.
+- [ ] **N6 — F4 diagnosticado (log-based, sin visual): cs5 NO contiene ops
+      de unidades** (7 steps: dialog 6, efecto, dialog 7, fade-out, dir heroe
+      4, dialogs 8/9; decodificado con el formato 3B header + 6 shorts/step).
+      Los aldeanos = grupo 212 (rec 4, x3 add + setCutScene(4)); los
+      esqueletos (char 239) existen DESDE capa3 en status 3 (traza f1623:
+      e13/14/15 en (225,279)/(261,315)/(315,297)). deleteGroupUnit @0x59088
+      solo lo llaman runCutScene @0x354bc (op0 sub5, que cs5 no usa) y el
+      handler 8 @0x371ee (sin instrucciones GROUP-delete en los records).
+      Conclusión: la conversión ocurre en el camino del op11 (efecto:
+      finalización @0x3591c..0x359e6, o cambio de imagen de unidad) —
+      PENDIENTE análisis asm de esa ventana. Los skeletons no atacan todavía
+      (enemyai no los activa desde status 3).
 - [x] **BLOQUEADOS (exigen video del original como autoridad, pedir refs):**
       F5 HUD fuera de cinematicas (falta comparar en que estados el original
       no pinta drawWarStat), F6 posicion de retratos, F7 ventana de

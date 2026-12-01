@@ -429,6 +429,13 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x89c54 | \| 0x89c54/0x89c58 \| combo flag_f/flag_10 \| 0 \| addHit \| |
 | 0x89c58 | \| 0x89c54/0x89c58 \| combo flag_f/flag_10 \| 0 \| addHit \| |
 | 0x89c5c | \| 0x89250 / 0x89c5c \| hit_cur / hit_last \| 0 \| runtime \| |
+| 0x895bc | **M2b unidad 4 (RESUELTO)**: ptr a la tabla de blade (6 filas x 10 B: id s16 @2, tipo u16 @8); poblada en runtime, escritor no resuelto -> NULL en rayapp. |
+| 0x895cc | **M2b unidad 4 (RESUELTO)**: ptr a la tabla de skill types (filas de 0x1a B: tipo s8 @0, activo s16 @2, pasivo s16 @4, base s16 @6, s16 @8); poblada en runtime -> NULL. |
+| 0x897f0 | **M2b unidad 4 (RESUELTO)**: ptr a la tabla activa de detail data (63 filas x 0xe B, getSkillDetailDataValue tipo 0: base*s16@6 + s16@8); poblada en runtime -> NULL. |
+| 0x897f8 | **M2b unidad 4 (RESUELTO)**: ptr a la tabla pasiva de detail data (35 filas x 5 B, tipo 1: base*s8@1 + s8@2); poblada en runtime -> NULL. |
+| 0x89550 | **M2b unidad 4 (RESUELTO)**: ptr al array de niveles de blade (s8 por idx; lvl <= 0 -> getBladeDataValue devuelve -1); poblada en runtime -> NULL. |
+| 0x89c04 | **M2b unidad 4 (RESUELTO)**: ptr al array de slots de blade (u8 idx*3+k; slot == 2 suma el bonus k); poblada en runtime -> NULL. |
+| 0x89590 | **M2b unidad 4 (RESUELTO)**: ptr al array de bonuses de blade (s8 idx*3+k, se acumulan con &= 0xff por paso); poblada en runtime -> NULL. |
 | 0x89eb4 | ## 5. Globals runtime (base GOT 0x89eb4, valores de fichero) (+2) |
 
 ## 2. Offsets de unidad (stride 0x1e0) citados en el port

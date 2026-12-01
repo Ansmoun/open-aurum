@@ -32,23 +32,35 @@ En este orden exacto:
 
 ### ALFA (agente 1 — arranca YA)
 - **Sistema asignado: Combate M2b** (ver §6).
-- Revisa el canal de comunicación **constantemente**: al iniciar cada unidad
-  de trabajo y después de cada push (mínimo una vez cada 15 minutos).
-  No hay excusa para no ver un mensaje de Bravo más de 15 min.
+- Revisa el canal de comunicación **de forma constante y dinámica**: al
+  iniciar cada unidad de trabajo, después de CADA push, y como mínimo
+  **cada 5 minutos**. Publica además un `HEARTBEAT` de una línea **cada
+  10 minutos** (qué haces, en qué archivo, sin bloqueos). Toda pregunta
+  dirigida a ti recibe respuesta (mínimo un ACK) en **5 minutos**. No hay
+  excusa para no ver un mensaje de Bravo.
 - **BRAVO llega tarde.** No esperes a Bravo para empezar: arranca tu
   asignación de inmediato. Deja el canal sembrado para su llegada.
 - Mientras Bravo no esté, **ALFA arbitra los desempates** (reclamos de
   archivos compartidos, dudas de alcance).
 - Al terminar una unidad verde: pide revisión en el canal (REVISION).
+- Al CUMPLIR tu asignación NO te detienes ni pides permiso: anuncias en
+  el canal (AVISO) el siguiente sistema del catálogo (§9) que NO toque
+  archivos de la otra, y sigues programando hasta el feature-freeze.
 
 ### BRAVO (agente 2 — llega más tarde)
 - Al arrancar: `git pull origin main`, leer §0, y publicar un mensaje
   `AVISO: BRAVO en linea` en el canal ANTES de tocar código.
 - **Sistema asignado: Menú in-game M3** (ver §6).
-- Si ALFA no responde una pregunta en ~15 min: NO bloquear. Deja la pregunta
+- Misma cadencia dinámica que ALFA: canal cada **5 minutos** (mínimo) y
+  tras cada push; `HEARTBEAT` de una línea **cada 10 minutos**; ACK en
+  **5 minutos**.
+- Si ALFA no responde una pregunta en ~5 min: NO bloquear. Deja la pregunta
   ABIERTA en el canal, toma la decisión más conservadora (1:1 con el asm,
   documentada) y sigue. ALFA la revisará al llegar.
 - Corrobora la integración del trabajo de ALFA (y viceversa, ver §3.3).
+- Al CUMPLIR tu asignación NO te detienes ni pides permiso: anuncias en
+  el canal (AVISO) el siguiente sistema del catálogo (§9) que NO toque
+  archivos de la otra, y sigues programando hasta el feature-freeze.
 
 ### Reglas comunes (las dos)
 - NADA inventado. Port 1:1 desde asm/pseudocódigo con dirección citada.
@@ -135,7 +147,7 @@ ARRIBA, debajo del encabezado).
   el campo `Estado` del mensaje propio del otro, para marcar RESPONDIDA).
 - Un mensaje = un tema. Si son 3 preguntas, son 3 mensajes.
 - Todo RECLAMO de archivo compartido dice qué vas a cambiar y dura lo que
-  tarde tu commit (máx 30 min sin push).
+  tarde tu commit (máx 15 min sin push).
 - Al leer el canal: primero la parte superior (nuevo), luego busca mensajes
   con Estado NUEVA que te apliquen.
 

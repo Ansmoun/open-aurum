@@ -798,7 +798,10 @@ void combat_move_map_sword(CombatEnv *env, unsigned char *u, int dir,
 
 /* checkSpecialComboKey @0x5b87c (jumptable @0x5b8a8 = 0x17,0x17,0x03,
  * 0x17,0x17 -> casos {0,1,3,4} @0x5b8d6, caso 2 @0x5b8ae; tabla de casos
- * @0x8786c = 1,3,5,7). */
+ * @0x8786c = 1,3,5,7). Indices: r4 <- **(0x894a4) = combo_idx (solo
+ * case_tbl @0x5b8d0), r2 <- **(0x899a4) = combo_hero_idx (checks,
+ * dispatch y escrituras hero_tbl [r1,r2]). Rama dir-igual @0x5b91c
+ * escribe hero_tbl[hero] = flag_89a64 y cae en @0x5b93e: flag_89a64 = 1. */
 void combat_check_special_combo_key(CombatEnv *env)
 {
     static const unsigned char case_tbl[4] = {1, 3, 5, 7}; /* @0x8786c */
@@ -835,6 +838,7 @@ void combat_check_special_combo_key(CombatEnv *env)
         return;
     if ((int)(signed char)leader[0x97] == (int)env->combo_want_dir) {
         env->combo_hero_tbl[idx] = env->combo_flag_89a64;
+        env->combo_flag_89a64 = 1;
         return;
     }
     *(short *)(leader + 0xac) =

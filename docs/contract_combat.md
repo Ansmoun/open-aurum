@@ -229,7 +229,14 @@ neutro (convención M2a). Mapa de slots completo en docs/globals.md §1
   (0x89370) == 0 → keygate (0x8940c, s8) > 0 activa flag_89a64; si no:
   `sword_queue = flag_89a64; state2(0x8936c) = 8`; next < 0x80 → nada;
   dir líder (u8@0x97 como s8) == want_dir (0x89a68) → `herotbl[idx] =
-  flag_89a64`; else `s16@0xac = (s8)delay`.
+  flag_89a64` y `flag_89a64 = 1` (la rama dir-igual @0x5b91c escribe
+  `[r1,r2]` y cae con `b @0x5b91e` en @0x5b93e `movs r3,#1; strb
+  r3,[r0]`, r0 = &0x89a64); else `s16@0xac = (s8)delay`.
+  Índices (auditado tras objeción BRAVO #16): @0x5b880-86 carga
+  `r4 ← **(0x894a4)` = combo_idx y @0x5b888-8c `r2 ← **(0x899a4)` =
+  combo_hero_idx; checks (s8)<0 / >4 / herotbl≤0x7f, dispatch
+  (`adds r0,r2` @0x5b8a2) y escrituras `[r1,r2]` @0x5b8d2/0x5b91c usan
+  hero; solo `case_tbl` @0x5b8d0 se indexa con cidx (`[r3,r4]`).
 - **updateCombo @0x5be14**: líder NULL → no-op. `state(0x89368) == 8 ||
   gate(0x89a6c) == 0` → `gate = 0; weapon_combo_short++`;
   checkSpecialComboKey; `s16@0xac < (s8)delay` → return;

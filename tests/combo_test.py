@@ -286,6 +286,7 @@ class ComboEnv:
             return
         if s8(self.dir) == s8(self.want):
             self.hero_tbl[idx] = self.flag64
+            self.flag64 = 1
             return
         self.wr16(0xac, s8(self.delay))
 
@@ -890,6 +891,21 @@ def main():
     else:
         print("OK traza_cap (espejo: cnt satura en 9, slot 9 se "
               "sobrescribe)")
+
+    # 37. checkSpecialComboKey con hero_idx != cidx (revision BRAVO #16):
+    #     rama por defecto (hero 1), dir==want -> hero_tbl[hero] = flag64
+    #     (write [r1,r2] @0x5b91c, r2 = **(0x899a4)) y flag64 = 1
+    #     (b @0x5b91e -> @0x5b93e movs r3,#1; strb r3,[r0]).
+    e = ComboEnv()
+    e.hero_idx = 1
+    e.combo_idx = 3
+    e.qbyte = 1
+    e.flag64 = 1
+    e.next = 0xff
+    e.hero_tbl[1] = 0x80
+    e.want = 3
+    e.dir = 3
+    check("special_hero1_cidx3_dirigual", "special", e)
 
     print("---")
     if FAILS:

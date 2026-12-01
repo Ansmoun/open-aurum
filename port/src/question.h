@@ -46,4 +46,35 @@ int question_popup_key(const QuestionEnv *env);
 /* drawEventPopup @0x4b388. */
 void question_draw_event(const QuestionEnv *env);
 
+/* leftRightQuestionPopupKey @ELF 0x2b050 (Ghidra 0x3b050):
+ *   gate draw_flag (0x1066f8, GOT 0x79254) == 0 -> return (ldrb/cmp
+ *   @0x2b05a..5e); key = *(int*)*(GOT 0x79258) = 0x1066f4 (@0x2b060..64).
+ *   TOGGLE @0x2b08e (confirm ^= 1 con *(GOT 0x79238) = 0x10ede0, igual
+ *   que questionPopupKey): teclas 0x34 (beq @0x2b07c), 0x36 (@0x2b08a..8c
+ *   bne falla->cae), -3/-4 (adds r1,r2,#4; bge @0x2b06a..6c).
+ *   WEAR @0x2b09c: teclas 0x35 (beq @0x2b088) y -5 (adds r2,#5; bne
+ *   @0x2b074..76): c = confirm; si c == 0 -> wearItem(*(int*)*(GOT
+ *   0x79318) = *(int*)0x11181c, getSortIndex((s8)*(GOT 0x796cc) =
+   *(u8*)0x10ea51) (bl 0x630d4 @0x2b0b4, (s8) por lsls/asrs 0x18
+ *   @0x2b0b8..ba), 3) (bl 0x5fa70 @0x2b0e0, r2=3 @0x2b0be); si c == 1
+ *   (cmp #1/bne @0x2b0c2..c4) -> igual con r2=4 (@0x2b0de); otro c ->
+ *   solo setPopupType(0). Despues setPopupType(0) (movs r0,#0/bl 0x29e14
+ *   @0x2b0e4..e6) en TODOS los caminos wear/accept.
+ *   ACCEPT @0x2b0e4: teclas 0x30 (beq @0x2b084) y -0x10 (adds r1,r2,#0x10;
+ *   beq @0x2b072): solo setPopupType(0).
+ *   resto: return. */
+typedef struct LeftRightEnv {
+    const unsigned char *draw_flag;   /* 0x1066f8 (GOT 0x79254) */
+    const int *key_global;            /* 0x1066f4 (GOT 0x79258) */
+    unsigned char *confirm_byte;      /* *(GOT 0x79238) = 0x10ede0 */
+    const int *wear_item_id;          /* *(GOT 0x79318) = 0x11181c */
+    const unsigned char *sort_byte;   /* *(GOT 0x796cc) = 0x10ea51 */
+    int (*get_sort_index)(int b);     /* getSortIndex @0x630d4 */
+    void (*wear_item)(int id, int idx, int slot); /* wearItem @0x5fa70 */
+    void (*set_popup_type)(int type); /* setPopupType @0x29e14 */
+} LeftRightEnv;
+
+/* leftRightQuestionPopupKey @0x2b050. */
+void question_leftright_key(const LeftRightEnv *env);
+
 #endif

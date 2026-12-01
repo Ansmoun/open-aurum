@@ -19,6 +19,8 @@
 
 static unsigned char drawflag, conf;
 static int keyg, ptype;
+static int wid, gsort_ret;
+static unsigned char sbyte;
 static char logbuf[64][16];
 static int nlog;
 
@@ -30,6 +32,16 @@ static int h_get_popup_type(void) { return ptype; }
 static void h_draw_simple(void) { snprintf(logbuf[nlog++ % 64], sizeof logbuf[0], "S"); }
 static void h_draw_mutibox(void) { snprintf(logbuf[nlog++ % 64], sizeof logbuf[0], "M"); }
 static void h_draw_image(void) { snprintf(logbuf[nlog++ % 64], sizeof logbuf[0], "I"); }
+static int h_gsort(int b)
+{
+    snprintf(logbuf[nlog++ % 64], sizeof logbuf[0], "G %d", b);
+    return gsort_ret;
+}
+static void h_wear(int id, int idx, int slot)
+{
+    snprintf(logbuf[nlog++ % 64], sizeof logbuf[0], "W %d %d %d",
+             id, idx, slot);
+}
 
 static char *tok(void)
 {
@@ -50,6 +62,16 @@ int main(void)
     env.draw_mutibox = h_draw_mutibox;
     env.draw_image = h_draw_image;
 
+    LeftRightEnv lenv;
+    lenv.draw_flag = &drawflag;
+    lenv.key_global = &keyg;
+    lenv.confirm_byte = &conf;
+    lenv.wear_item_id = &wid;
+    lenv.sort_byte = &sbyte;
+    lenv.get_sort_index = h_gsort;
+    lenv.wear_item = h_wear;
+    lenv.set_popup_type = h_set_popup_type;
+
     while (fgets(line, sizeof line, stdin)) {
         char *t = strtok(line, " \t\r\n");
         if (!t)
@@ -66,6 +88,14 @@ int main(void)
             printf("qk=%d\n", question_popup_key(&env));
         } else if (!strcmp(t, "qdraw")) {
             question_draw_event(&env);
+        } else if (!strcmp(t, "wid")) {
+            wid = (int)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "sb")) {
+            sbyte = (unsigned char)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "gsort")) {
+            gsort_ret = (int)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "lrkey")) {
+            question_leftright_key(&lenv);
         } else if (!strcmp(t, "dump")) {
             int i;
             printf("C %d\n", conf);

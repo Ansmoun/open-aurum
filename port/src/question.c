@@ -37,3 +37,36 @@ void question_draw_event(const QuestionEnv *env)
     else if (t == 3)                             /* beq @0x4b3a0 */
         env->draw_image();                       /* bl 0x2797c @0x4b3b4 */
 }
+
+/* leftRightQuestionPopupKey @0x2b050. */
+void question_leftright_key(const LeftRightEnv *env)
+{
+    int key, c;
+
+    if (*env->draw_flag == 0)                    /* ldrb/cmp @0x2b05a..5e */
+        return;
+    key = *env->key_global;                      /* ldr r2,[r2] @0x2b064 */
+
+    if (key == 0x34 || key == 0x36
+        || key == -3 || key == -4) {             /* 0x2b06a..8e */
+        *env->confirm_byte ^= 1;                 /* eors/strb @0x2b094..98 */
+        return;
+    }
+    if (key == 0x35 || key == -5) {              /* 0x2b074..88 */
+        c = *env->confirm_byte;                  /* ldrb @0x2b0a0 */
+        if (c == 0)                              /* cmp/bne @0x2b0a4 */
+            env->wear_item(*env->wear_item_id,   /* ldr r4,[r2] @0x2b0ac */
+                           env->get_sort_index(  /* bl 0x630d4 @0x2b0b4 */
+                               (int)(signed char)*env->sort_byte),
+                           3);                   /* movs r2,#3 @0x2b0be */
+        else if (c == 1)                         /* cmp #1 @0x2b0c2 */
+            env->wear_item(*env->wear_item_id,
+                           env->get_sort_index(
+                               (int)(signed char)*env->sort_byte),
+                           4);                   /* movs r2,#4 @0x2b0de */
+        env->set_popup_type(0);                  /* bl 0x29e14 @0x2b0e6 */
+        return;
+    }
+    if (key == 0x30 || key == -0x10)             /* 0x2b072/084 */
+        env->set_popup_type(0);                  /* bl 0x29e14 @0x2b0e6 */
+}

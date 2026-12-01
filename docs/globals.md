@@ -164,7 +164,9 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110c6e | Tabla de valores u16 del quest book (.bss runtime, *(GOT 0x79498) = 0x110c6e): indexada por (s16)rec[4]*2 bytes en checkShowQuest. |
 | 0x110b00 | Total de quests para getQuestList (s16, GOT 0x79424 -> 0x110b00; ldrsh @0x29938): limite del bucle (page*6 + k < total). |
 | 0x110b02 | Tabla fuente u16 plana de getQuestList (.bss, *(GOT 0x79670) = 0x110b02): 6 u16 por pagina, out[k] = src[page*6+k]; out s16[6] @0x10edf4 (GOT 0x7966c) se rellena con 0xffff primero (0x2991e..28). |
-| 0x10ede0 | Byte de confirmacion del questionPopup (u8, *(GOT 0x79238) = 0x10ede0): questionPopupKey @0x2b1f8 hace confirm ^= 1 con teclas 0x34/0x36/-3/-4 (eors/strb @0x2b23c..40) y confirm = 1 con 0x30/-0x10 tras setPopupType(0) (strb @0x2b25c). |
+| 0x10ede0 | Byte de confirmacion del questionPopup (u8, *(GOT 0x79238) = 0x10ede0): questionPopupKey @0x2b1f8 hace confirm ^= 1 con teclas 0x34/0x36/-3/-4 (eors/strb @0x2b23c..40) y confirm = 1 con 0x30/-0x10 tras setPopupType(0) (strb @0x2b25c). leftRightQuestionPopupKey @0x2b050 lo usa igual (toggle @0x2b094..98) y como selector de slot de wearItem (0 -> slot 3 @0x2b0be, 1 -> slot 4 @0x2b0de). |
+| 0x10ea51 | Byte de sort para leftRightQuestionPopup (u8, *(GOT 0x796cc) = 0x10ea51): getSortIndex((s8)*ptr) (ldrsb @0x2b0b2, bl 0x630d4) alimenta el idx de wearItem @0x5fa70. |
+| 0x11181c | Id del item a equipar del leftRightQuestionPopup (int, *(GOT 0x79318) = 0x11181c): ldr r4,[r2] @0x2b0ac -> wearItem(*(int*)0x11181c, sortIdx, 3/4). |
 | 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. |
 | 0x1ec188 | screen_a (int, doble indireccion *(0x79210) @0x2780e..10): H para setPopupPos. |
 | 0x00ffffff | Sentinel DAT_00068ec8 (word crudo @0x58ec8 = ff ff ff 00): setUnitStatus lo escribe en u[0xcc] cuando el status 5 apaga un bit & 0xb9, y status 0x2d compara u[0xcc] contra el para restaurar u[0xc9]=0. |

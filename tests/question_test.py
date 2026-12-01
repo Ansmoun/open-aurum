@@ -18,14 +18,42 @@ TOGGLE = (0x34, 0x36, -3, -4)
 ACCEPT = (0x30, 0x35, -5, -0x10)
 
 
+def s8(v):
+    v &= 0xFF
+    return v - 0x100 if v >= 0x80 else v
+
+
 class Mirror:
     def __init__(self):
         self.flag = 0
         self.key = 0
         self.conf = 0
         self.ptype = 0
+        self.wid = 0
+        self.sbyte = 0
+        self.gsort = 0
         self.out = []
         self.log = []
+
+    # --- leftRightQuestionPopupKey @0x2b050 ---
+    def lrkey(self):
+        if self.flag == 0:
+            return
+        key = self.key
+        if key in (0x34, 0x36, -3, -4):
+            self.conf ^= 1
+            return
+        if key in (0x35, -5):
+            if self.conf == 0:
+                self.log.append("G %d" % s8(self.sbyte))
+                self.log.append("W %d %d %d" % (self.wid, self.gsort, 3))
+            elif self.conf == 1:
+                self.log.append("G %d" % s8(self.sbyte))
+                self.log.append("W %d %d %d" % (self.wid, self.gsort, 4))
+            self.log.append("T0")
+            return
+        if key in (0x30, -0x10):
+            self.log.append("T0")
 
     def qkey(self):
         if self.flag == 0:
@@ -66,6 +94,14 @@ class Mirror:
             self.qkey()
         elif c == "qdraw":
             self.qdraw()
+        elif c == "wid":
+            self.wid = int(tokens[1], 0)
+        elif c == "sb":
+            self.sbyte = int(tokens[1], 0) & 0xFF
+        elif c == "gsort":
+            self.gsort = int(tokens[1], 0)
+        elif c == "lrkey":
+            self.lrkey()
         elif c == "dump":
             self.out.append("C %d" % self.conf)
             self.out.extend(self.log)
@@ -159,6 +195,40 @@ def main():
     ok = run_case("accept_neg10", [
         "flag 1", "conf 0", "keyv -0x10", "qkey",
         "conf 0", "keyv 0x35", "qkey"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S8-S10: leftRightQuestionPopupKey.
+    # S8: gate + toggles (0x34/0x36/-3/-4) -> conf ^= 1.
+    ok = run_case("lr_toggle", [
+        "flag 1", "conf 0",
+        "keyv 0x34", "lrkey", "keyv 0x36", "lrkey",
+        "keyv -3", "lrkey", "keyv -4", "lrkey"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S9: wear con confirm 0 (slot 3) y 1 (slot 4); conf 2 -> solo T0.
+    ok = run_case("lr_wear", [
+        "flag 1", "conf 0", "wid 0x1234", "sb 0x7f", "gsort 9",
+        "keyv 0x35", "lrkey",
+        "conf 1", "keyv -5", "lrkey",
+        "conf 2", "keyv 0x35", "lrkey"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S10: accept solo (0x30/-0x10) y sb negativo (s8).
+    ok = run_case("lr_accept", [
+        "flag 1", "conf 0", "wid 7", "sb 0x80", "gsort -1",
+        "keyv 0x30", "lrkey", "keyv -0x10", "lrkey",
+        "conf 0", "keyv -5", "lrkey"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S11: gate flag=0 y teclas invalidas.
+    ok = run_case("lr_gate", [
+        "keyv 0x35", "lrkey",
+        "flag 1", "keyv 0", "lrkey", "keyv 0x37", "lrkey",
+        "keyv -1", "lrkey", "keyv -6", "lrkey"], Mirror(), checks)
     if not ok:
         return 1
 

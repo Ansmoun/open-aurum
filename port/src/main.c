@@ -2606,6 +2606,127 @@ int main(int argc, char **argv)
                    s->sort_all_item_inven_count,
                    s->sort_all_item_inven_param, s->ssgp_count,
                    s->ssgp_last_v);
+        } else if (!strcmp(fn, "touch")) {
+            /* touch (shopTouch @ELF 0x37510): mismos params de estado que
+             * key + tx= ty= tst= (touch[0x10]) + screen_a= screen_b= pad=
+             * + a4d= a4e= a50=. Salidas: estado + modo + rects= (log
+             * closePointToRect) + biwt2= (buttonInfoWindowTouch2). */
+            static unsigned char shop_tbuf[0x14];
+            int tx = 0, ty = 0, tst = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+                if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "page=", 5))
+                    s->g_10ea3a = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "tab=", 4))
+                    s->g_10ea3b = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d2=", 5))
+                    s->g_10e9d2 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a3e=", 4))
+                    s->g_10ea3e = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a4a=", 4))
+                    s->g_10ea4a = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a4b=", 4))
+                    s->g_10ea4b = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a4d=", 4))
+                    s->g_10ea4d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a4e=", 4))
+                    s->g_10ea4e = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a4f=", 4))
+                    s->g_10ea4f = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a50=", 4))
+                    s->g_10ea50 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a51=", 4))
+                    s->g_10ea51 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "eddc=", 5))
+                    s->g_10eddc = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "eb04=", 5))
+                    s->g_10eb04 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "c918=", 5))
+                    s->g_11c918 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "c938=", 5))
+                    s->g_11c938 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "c941=", 5))
+                    s->g_11c941 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "c944=", 5))
+                    s->g_11c944 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "ccad=", 5))
+                    s->g_11ccad = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "ccae=", 5))
+                    s->g_11ccae = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "d9ef=", 5))
+                    s->g_11d9ef = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "d9f0=", 5))
+                    s->g_11d9f0 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cnt0=", 5))
+                    s->g_123b48 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cnt1=", 5))
+                    s->g_122e06 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cnt2=", 5))
+                    s->g_120644 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "items0=", 7))
+                    combo_parse_hex(a + 7, shop_items0 + 0x6a * 2,
+                                    0x6a * 10);
+                else if (!strncmp(a, "items1=", 7))
+                    combo_parse_hex(a + 7, shop_items1 + 0x6a * 2,
+                                    0x6a * 10);
+                else if (!strncmp(a, "items2=", 7))
+                    combo_parse_hex(a + 7, shop_items2 + 0x6a * 2,
+                                    0x6a * 10);
+                else if (!strncmp(a, "screen_a=", 9))
+                    s->screen_a = (int)strtol(a + 9, 0, 0);
+                else if (!strncmp(a, "screen_b=", 9))
+                    s->screen_b = (int)strtol(a + 9, 0, 0);
+                else if (!strncmp(a, "pad=", 4))
+                    s->is_pad = (int)strtol(a + 4, 0, 0);
+            }
+            *(int *)(shop_tbuf + 0) = tx;
+            *(int *)(shop_tbuf + 4) = ty;
+            shop_tbuf[0x10] = (unsigned char)tst;
+            s->items_123b4a = shop_items0 + 0x6a * 2;
+            s->items_122e08 = shop_items1 + 0x6a * 2;
+            s->items_120646 = shop_items2 + 0x6a * 2;
+            s->touch_1066d0 = shop_tbuf;
+            shop_touch(s);
+            printf("a3a=%u a3b=%u e9d2=%u\n", s->g_10ea3a, s->g_10ea3b,
+                   s->g_10e9d2);
+            printf("a3d=%u a3e=%u a4a=%u a4b=%u a4d=%u a4e=%u a4f=%u"
+                   " a50=%u a51=%u\n",
+                   s->g_10ea3d, s->g_10ea3e, s->g_10ea4a, s->g_10ea4b,
+                   s->g_10ea4d, s->g_10ea4e, s->g_10ea4f, s->g_10ea50,
+                   s->g_10ea51);
+            printf("eddc=%d a58d=%d a58r=%d\n", s->g_10eddc,
+                   s->g_10ea58 - (int)(size_t)(s->items_123b4a),
+                   s->g_10ea58);
+            printf("eaf8=%d eaf0=%d eb04=%d\n", s->g_10eaf8, s->g_10eaf0,
+                   s->g_10eb04);
+            printf("c944=%d c941=%u\n", s->g_11c944, s->g_11c941);
+            printf("play106758=%d status41=%u\n",
+                   s->set_play_status_106758, s->status_10ea41);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("sort=%d,%d ssgp=%d,%d\n",
+                   s->sort_all_item_inven_count,
+                   s->sort_all_item_inven_param, s->ssgp_count,
+                   s->ssgp_last_v);
+            printf("biwt2=%d", s->biwt2_count);
+            if (s->biwt2_count > 0)
+                printf(",%d,%d", s->biwt2_last_a, s->biwt2_last_b);
+            printf("\n");
+            printf("rects=%d", s->rect_count);
+            for (i = 0; i < s->rect_count &&
+                        i < (int)(sizeof s->rects / sizeof s->rects[0]);
+                 i++)
+                printf(";%d,%d,%d,%d", s->rects[i][0], s->rects[i][1],
+                       s->rects[i][2], s->rects[i][3]);
+            printf("\n");
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

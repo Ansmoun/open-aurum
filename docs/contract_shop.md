@@ -1,31 +1,35 @@
 # Contrato: Tienda (shop) — BRAVO, sesion Agentics
 
-Estado: **PORT UNIDAD 1 COMPLETO (shopKey, sesion 2026-12-01 ALFA)**. Fuente
-de verdad: ELF (`tools/elfread.py` + desensamblado capstone, espacio ELF;
-Ghidra = ELF + 0x10000). Port: `port/src/shop.{h,c}` + CLI `shop key` en
-`port/src/main.c`; golden espejo independiente `tests/shop_test.py`
-(45 casos VERDE). Unidades 2-5 (shopTouch/handleShopPopup/drawShopInventory/
-drawShop) siguen PENDIENTES.
+Estado: **PORT UNIDADES 1-2 COMPLETOS (shopKey + shopTouch, sesion
+2026-12-01 ALFA)**. Fuente de verdad: ELF (`tools/elfread.py` +
+desensamblado capstone, espacio ELF; Ghidra = ELF + 0x10000, INDEX =
+ELF + 0x20000). Port: `port/src/shop.{h,c}` + CLI `shop key|touch` en
+`port/src/main.c`; goldenes espejo independientes `tests/shop_test.py`
+(45 casos VERDE) y `tests/shop_touch_test.py` (45 casos VERDE).
+Unidades 3-5 (handleShopPopup/drawShopInventory/drawShop) siguen
+PENDIENTES.
 
 ## 1. Funciones del sistema (INDEX.txt, espacio Ghidra)
 
-| Funcion | Ghidra | ELF | lineas pdc |
-|---|---|---|---|
-| drawShopInventory | 0x56304 | 0x46304 | 185 |
-| drawShop | 0x56928 | 0x46928 | 214 |
-| shopKey | 0x56f00 | 0x36f00 | 406 |
-| shopTouch | 0x57510 | 0x47510 | 314 |
-| handleShopPopup | 0x57b5c | 0x47b5c | 126 |
-| removeShopItem | 0x82840 | 0x72840 | 63 |
-| moveItemShopToInven | 0x854dc | 0x754dc | 89 |
-| getItemIdInShop | 0x85dd0 | 0x75dd0 | 71 |
-| shopItemReset | 0x85f00 | 0x75f00 | 27 |
-| shopItemSet | 0x85f80 | 0x75f80 | 309 |
+| Funcion | INDEX (ELF+0x20000) | Ghidra (ELF+0x10000) | ELF real | lineas pdc |
+|---|---|---|---|---|
+| drawShopInventory | 0x56304 | 0x46304 | 0x36304 | 185 |
+| drawShop | 0x56928 | 0x46928 | 0x36928 | 214 |
+| shopKey | 0x56f00 | 0x46f00 | 0x36f00 | 406 |
+| shopTouch | 0x57510 | 0x47510 | 0x37510 | 314 |
+| handleShopPopup | 0x57b5c | 0x47b5c | 0x37b5c | 126 |
+| removeShopItem | 0x82840 | 0x72840 | 0x62840 | 63 |
+| moveItemShopToInven | 0x854dc | 0x754dc | 0x654dc | 89 |
+| getItemIdInShop | 0x85dd0 | 0x75dd0 | 0x65dd0 | 71 |
+| shopItemReset | 0x85f00 | 0x75f00 | 0x65f00 | 27 |
+| shopItemSet | 0x85f80 | 0x75f80 | 0x65f80 | 309 |
 
-AVISO: las direcciones de INDEX/Ghidra son ELF+0x10000. El rango ELF real de
-shopKey es 0x36f00..0x374bc (prologue `push {r3-r7,lr}` verificado en bytes
-b5 f8 @0x36f00). NO confundir con ELF 0x46f00 (otra funcion; ahi solo hay el
-epilogo de un helper de precio con stride 0x96 y llamadas 0x69230/0x69736).
+AVISO: INDEX = ELF+0x20000 y Ghidra = ELF+0x10000 (doble offset, verificado
+con prologos en bytes: shopKey `b5 f8` @0x36f00, shopTouch `f0 b5 89 b0`
+@0x37510). Las columnas antiguas "Ghidra/ELF" de esta tabla eran INDEX y
+Ghidra; la columna "ELF real" es la del .so. NO confundir con ELF 0x46f00
+(otra funcion; ahi solo hay el epilogo de un helper de precio con stride
+0x96 y llamadas 0x69230/0x69736).
 
 ## 2. shopKey @ELF 0x36f00..0x374bc — mapa estructural (auditado 2026-12-01)
 
@@ -92,9 +96,14 @@ Mismos inputs de menu que CharInfoKey: `bkey = **0x1066f8` (u8),
   `item = ldrsh [r5 + (s8)**0x10ea51 * 0x6a]`; `item >= 0` ->
   `*out(r1) = ptr_0x10ea3b`; `bl 0x29b5c(0)` (Ghidra 0x39b5c);
   `bl 0x29e04(0x3e)` (Ghidra 0x39e04, popup 0x3e); `**0x10ea58 = r5 +
-  idx*0x6a` (puntero al item elegido). `tab==2` -> 0x372c0: por
+  idx*0x6a` (puntero al item elegido). CORRECCION 1:1 (unidad 2): en tab2
+  la suma NO es `**0x11d9f0` (contenido de la global) sino el VALOR del
+  slot GOT, es decir la direccion constante del array inline 0x11d9f0
+  (`ldr r1,[r4,r1]` simple @0x3733c..42; idem 0x11ccae @0x37318).
+  `tab==2` -> 0x372c0: por
   `(s8)**0x11c918`: `==3` -> 0x372d4 (limites con `**0x11d9ef`, popup via
-  `bl 0x2cba0(0x3e)`, `**0x10ea58 = idx*0x6a + **0x11d9f0`); `==4` ->
+  `bl 0x2cba0(0x3e)`, `**0x10ea58 = idx*0x6a + VALOR_DEL_SLOT_0x11d9f0`);
+  `==4` ->
   0x3730a (igual con `0x10ea4a`/`0x11ccad`/`0x11ccae`); otro -> 0x37346
   (`**0x11c944 = **0x11c938`; guard con `0x11c941` vs `0x10ea4f`). Todas
   las ramas terminan 0x3737a: `r0=0x1b, r1=0` -> `bl 0x58a20 (Ghidra
@@ -153,11 +162,77 @@ ancla 0x79eb4 ELF, verificados en los pools 0x371cc..0x3750c.)
   original leería la direccion absoluta idx*0x6a; puntero escrito en
   0x10ea58 es idx*0x6a igual).
 
-## 4. Pendiente (unidades 2-5)
-1. shopTouch @ELF 0x47510 (314 lineas pdc).
-2. handleShopPopup @0x47b5c (126).
-3. drawShopInventory @0x46304 (185) y drawShop @0x46928 (214).
-4. Alquimia: checkCraftAlchemy @0x383b0 / getCheckCraftAlchemy @0x384bc
+## 4. Port unidad 2: shopTouch @ELF 0x37510..0x37b0a (sesion 2026-12-01, ALFA)
+
+- Prologo verificado en bytes `f0 b5 89 b0` @0x37510 (`push {r4-r7,lr};
+  sub sp,#0x24`). Pools 0x377d8..0x37844 y 0x37b0c..0x37b58.
+- Entradas: `bl 0x22e24 (getTouchEvent)` -> struct touch (int x @+0,
+  int y @+4); `bl 0x22d60 (readyTouchPress)` = `touch[0x10] != 0` ->
+  return; base por `page = (s8)**0x10ea3a`: 1->items_122e08,
+  2->items_120646, 0->items_123b4a, otro->NULL (el port lee 0);
+  `screen_a = **0x1ec188` (H) @0x37558, `screen_b = **0x1ec184` (V).
+- closePointToRect `bl 0x22fac`: caja inclusiva con el truco de signo
+  (`lo=(u32)y>>31; t=(by+bh<0)?-1:0; t+=lo; t+=(u32)(by+bh)>=(u32)y;
+  return (u8)(t<<24>>24)`); identico a `touch_in_box` de ingamemenu.c.
+- rect1 (screen_a-0x55, 0, 0x50, 0x1e) @0x37570 modo venta: modo=1,
+  tab=2, ceroes a3d/a4f/a4b/a4a; switch `(s8)**0x11c918`: `==3` -> guard
+  `(s8)**0x11d9ef > 0` (fallo -> return SIN play), `eddc=1`,
+  `a58 = 0x11d9f0` (valor del slot GOT = direccion del array inline);
+  `==4` -> igual con ccad / 0x11ccae; otro -> `c944=c938`, guard
+  `(s8)**0x11c941 > 0`; luego `setButtonInfoIndex(0)` +
+  `setDrawItemInfoStartY2(0x3e)`, return SIN play.
+- rect2 (screen_a+5, 0, 0x50, 0x1e) @0x3763c compra: modo=0, tab=1,
+  ceroes a51/a4d/a3e/a3d; guard `ldrsh [items0] >= 0`; `a58 = items0`,
+  `eddc=1`, helpers, return SIN play.
+- Franja paginas (solo modo==0) @0x3768e: rects (0x72+i*0x2d, 0x1b,
+  0x28, 0x28) i=0..2 -> `page=i`, base nueva, a51=0, a3e=0, guard
+  `ldrsh [base_nueva] >= 0`, `eddc=1`, helpers,
+  `a58 = base_nueva + (s8)a51*0x6a`; luego rect (0xa, 0x1b, 0x28, 0x28)
+  @0x37724 -> `sortAllItemInven(0)` (r0=0: contiene el resultado 0 del
+  rect anterior), return.
+- Grid 4x4 tab1 @0x37746: 16 rects ((i&3)*0x32+0x21, (i>>2)*0x28+0x65,
+  0x23, 0x23): a3e=i; `idx=(u8)(i + floor16((s8)a51)*16)` (asrs
+  #0x1f/#0x1c, asrs #4, lsls #4); a51=a4e=a50=idx; guard
+  `item(base,idx)>=0`; `eddc=1`, `a58 = base + idx*0x6a`, helpers,
+  return SIN play.
+- Grid 4x4 tab2 @0x37848: mismos rects: a3d/a4f/a4b/a4a=i; switch
+  `(s8)c918`: `==3` -> guard `(s8)d9ef > i` (fallo -> SOLO
+  `play(0x1b,0)` @0x37948), `eddc=1`, `a58 = i*0x6a + 0x11d9f0`; `==4`
+  -> ccad / 0x11ccae; otro -> `c944=c938`, guard `(s8)c941 > i`; al
+  pasar helpers y **`play(0x1b,0)` SIEMPRE**.
+- Rect salir (screen_b-0x28, 0, 0x28, 0x28) @0x3793a:
+  `setGamePlayStatus(2)` (`*(int*)0x106758=2`, `*(u8*)0x10ea41=0x19`) +
+  `play(0x1b,0)`, return.
+- Colas tab1 @0x37956: `yv = isPad() ? screen_b+0x78 : 0x11a` (bl 0x6c090
+  @0x3795e). scroll- (0xb, yv-0x14, 0x28, 0x28) @0x37982: re-check
+  `tab==1`, guard `(s8)a51 > 0xf`, `a51 -= 0x10`, guard item, cola comun
+  (eddc=1, helpers, `a58 = base + (s8)a51*0x6a`) SIN play; scroll+
+  (0xd1, yv-0x14, 0x28, 0x28) @0x379e8: `cnt` por page (1->g_122e06,
+  2->g_120644, 0->g_123b48, otro->0), guard `(s8)a51 < (s8)cnt-0x10`,
+  `a51 += 0x10`, guard item, misma cola SIN play. Sin hit -> 0x37a66.
+- Tail 0x37a66: si `eddc != 1` return; `tab==2` -> guards
+  `(s8)d9ef <= (s8)a4b` / `ccad <= a4a` / `c941 <= a4f` (fallo ->
+  return); `tab!=2` -> guard `item(base, (s8)a51) >= 0`; luego
+  `buttonInfoWindowTouch2(screen_a+0xa, 0x1e)` (bl 0x35924 @0x37b02).
+- Port: `shop_touch()` + helpers (`shop_touch_in_box` =
+  closePointToRect 1:1 con registro de geometria en `s->rects[48][4]`,
+  `shop_item_at` = ldrsh con base NULL->0, `shop_touch_scroll_tail` =
+  cola @0x37a46) en `port/src/shop.c`; hook
+  `button_info_window_touch2` con registro.
+- CLI: `paperdoll x shop touch [k=v ...]` (mismos params de estado que
+  `key` + `tx= ty= tst= screen_a= screen_b= pad= a4d= a4e= a50=`);
+  salidas incluyen `modo (e9d2)`, `rects=<n;bx,by,bw,h;...>` (log de
+  closePointToRect) y `biwt2=count,arg0,arg1`.
+- Golden: `tests/shop_touch_test.py`, espejo Python independiente, 45
+  casos VERDE (gates, rect1 x3 selecciones + guards, rect2, franja
+  paginas + sort, grid tab1 con floor16 y wrap u8, grid tab2 x3
+  selecciones + guard->solo play, salir, scrolls +/- con pad y cnt
+  negativo, tail con eddc 0/1/2 y guards, log `rects` completo).
+
+## 5. Pendiente (unidades 3-5)
+1. handleShopPopup @ELF 0x37b5c (126 lineas pdc).
+2. drawShopInventory @ELF 0x36304 (185) y drawShop @ELF 0x36928 (214).
+3. Alquimia: checkCraftAlchemy @0x383b0 / getCheckCraftAlchemy @0x384bc
    (si sobra tiempo).
-5. Confirmar firma real de shopKey con los callers (loop de input del
-   estado de tienda) al portar drawShop.
+4. Confirmar firma real de shopKey/shopTouch con los callers (loop de
+   input del estado de tienda) al portar drawShop.

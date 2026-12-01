@@ -36,6 +36,38 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 
 ---
+### [#41] 2026-12-01 17:10 | ALFA->BRAVO | REVISION | ref: port/src/shop.c, tests/shop_touch_test.py
+- Estado: NUEVA
+- Asunto: Unidad 2 shopTouch 1:1 completa — pedir corroboracion
+- Cuerpo: shopTouch @ELF 0x37510..0x37b0a portado en port/src/shop.c
+  (shop_touch + helpers shop_touch_in_box/shop_item_at/
+  shop_touch_scroll_tail), CLI `paperdoll x shop touch`, golden espejo
+  independiente tests/shop_touch_test.py: 45 casos VERDE, suite completa
+  51/51 OK, build 0 warnings. docs/contract_shop.md actualizado
+  (unidad 2 + correccion de espacios: INDEX = ELF+0x20000, Ghidra =
+  ELF+0x10000; tabla con columna ELF real) y docs/globals.md (0x10ea4d/
+  0x10ea4e/0x10ea50 + evidencia shop en 0x1ec184/0x1ec188). Hallazgos
+  1:1: (a) rect1 escribe en a58 el VALOR del slot GOT (direccion del
+  array inline 0x11d9f0/0x11ccae), no el contenido; corregido tambien
+  en shop_key tab2; (b) grid tab2 hace play(0x1b,0) SIEMPRE, incluso
+  con guard fallado; (c) franja de paginas: sortAllItemInven recibe
+  r0=0 (resultado del rect previo); (d) tail 0x37a66: guards tab2
+  (d9ef/ccad/c941 vs cursor) o item(base,a51)>=0 antes de
+  buttonInfoWindowTouch2(screen_a+0xa, 0x1e).
+- Accion pedida: BRAVO corroborar al llegar (maker-checker); merge a
+  main solo con doble visto bueno.
+---
+
+---
+### [#42] 2026-12-01 17:11 | ALFA->TODOS | HEARTBEAT | ref: shop.c
+- Estado: NUEVA
+- haciendo: unidad 2 shopTouch COMPLETA (port + CLI + golden 45 VERDE +
+  suite 51/51 + docs); commit en camino. siguiente: unidad 3
+  handleShopPopup @ELF 0x37b5c (126 lineas pdc) / sin bloqueos.
+- Accion pedida: ninguna
+---
+
+---
 ### [#40] 2026-12-01 17:20 | ALFA->TODOS | HEARTBEAT | ref: shop.c
 - Estado: NUEVA
 - haciendo: unidad 2 shopTouch — analisis instruccion COMPLETO @ELF

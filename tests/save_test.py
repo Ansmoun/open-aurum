@@ -31,6 +31,7 @@ class Model:
         self.cis_arr = [0] * 0x81
         self.cis_one = 0
         self.rec = bytearray(0x1D8)
+        self.fexist = [0, 0, 0]
 
     def reset(self):
         self.buf = bytearray(0x1000)
@@ -146,6 +147,162 @@ class Model:
             self.buf[self.pos] = x
             self.pos += 1
 
+    # ---- unidad 2 ----
+    def r_byte(self):
+        v = s8(self.buf[self.pos])
+        self.pos += 1
+        return v
+
+    def r_short(self):
+        v = self.buf[self.pos] | (self.buf[self.pos + 1] << 8)
+        if v >= 0x8000:
+            v -= 0x10000
+        self.pos += 2
+        return v
+
+    def r_int(self):
+        v = (self.buf[self.pos] | (self.buf[self.pos + 1] << 8) |
+             (self.buf[self.pos + 2] << 16) | (self.buf[self.pos + 3] << 24))
+        v &= 0xFFFFFFFF
+        self.pos += 4
+        return v
+
+    def r_bool(self):
+        v = 1 if self.buf[self.pos] == 1 else 0
+        self.pos += 1
+        return v
+
+    def r_qs(self):
+        b = self.r_byte()
+        h = self.r_short()
+        self.rec[0] = b & 0xFF
+        self.rec[2] = h & 0xFF
+        self.rec[3] = (h >> 8) & 0xFF
+        self.rec[6] = 0
+        self.rec[7] = 0
+
+    def r_buff(self, off):
+        b = self.r_bool()
+        i4 = self.r_int()
+        i8 = self.r_int()
+        self.rec[off] = b & 0xFF
+        for k in range(4):
+            self.rec[off + 4 + k] = (i4 >> (8 * k)) & 0xFF
+            self.rec[off + 8 + k] = (i8 >> (8 * k)) & 0xFF
+
+    # (id hook, offset del campo, ancho 1=s16 / 0=s8) en el ORDEN del asm
+    LMY_FIELDS = ((0, 4, 1), (1, 8, 1), (2, 7, 0), (3, 6, 0), (4, 0xA, 0),
+                  (5, 0xB, 0), (6, 0xC, 0), (7, 0xD, 0), (8, 0xE, 0),
+                  (9, 0xF, 0), (10, 0x10, 0))
+
+    def r_unit(self):
+        r = self.rec
+
+        def s16(off):
+            v = self.r_short()
+            r[off] = v & 0xFF
+            r[off + 1] = (v >> 8) & 0xFF
+            return v
+
+        def b(off):
+            v = self.r_byte()
+            r[off] = v & 0xFF
+            return v
+
+        vals = {}
+        s16(2)
+        vals[4] = s16(4)
+        vals[6] = b(6)
+        vals[7] = b(7)
+        vals[8] = s16(8)
+        for off in (0xA, 0xB, 0xC, 0xD, 0xE, 0xF, 0x10):
+            vals[off] = b(off)
+        calls = []
+        for lid, off, wide in self.LMY_FIELDS:
+            v = vals[off]
+            if wide and v >= 0x8000:
+                v -= 0x10000
+            elif not wide and v >= 0x80:
+                v -= 0x100
+            if v != -1:
+                calls.append(lid)
+        b(0x11)
+        for off in (0x1C, 0x20, 0x24, 0x28):
+            i = self.r_int()
+            for k in range(4):
+                r[off + k] = (i >> (8 * k)) & 0xFF
+        for off in (0x2C, 0x2D, 0x2E):
+            b(off)
+        s16(0x30)
+        for off in (0x6E, 0x70, 0x72, 0x74, 0x76, 0x78, 0x7A, 0x7C, 0x7E,
+                    0x80):
+            s16(off)
+        for off in (0x82, 0x83, 0x84):
+            b(off)
+        for off in (0x88, 0x8C):
+            i = self.r_int()
+            for k in range(4):
+                r[off + k] = (i >> (8 * k)) & 0xFF
+        for off in (0x90, 0x92, 0x94):
+            s16(off)
+        for off in (0x96, 0x97):
+            b(off)
+        for off in (0xC0, 0xC4):
+            i = self.r_int()
+            for k in range(4):
+                r[off + k] = (i >> (8 * k)) & 0xFF
+        for base, n in ((0xDC, 0xB), (0x160, 6), (0x1A8, 4)):
+            for i in range(n):
+                self.r_buff(base + i * 0xC)
+        return calls
+
+    def r_item(self):
+        r = self.rec
+
+        def s16(k):
+            v = self.r_short()
+            r[k * 2] = v & 0xFF
+            r[k * 2 + 1] = (v >> 8) & 0xFF
+
+        def b8(off):
+            r[off] = self.r_byte() & 0xFF
+
+        s16(0)
+        s16(1)
+        b8(4)
+        s16(3)
+        s16(4)
+        s16(5)
+        b8(0xC)
+        s16(7)
+        s16(8)
+        b8(0x12)
+        s16(0xA)
+        s16(0xB)
+        for off in (0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D):
+            b8(off)
+        for k in (0xF, 0x10, 0x11, 0x12, 0x13, 0x14):
+            s16(k)
+        for i in range(0x20):
+            r[0x2A + i] = self.r_byte() & 0xFF
+        r[0x49] = 0
+
+    def decap(self, size):
+        if size <= 7:
+            return 0
+        p = self.buf
+        hi = ((p[4] | (p[5] << 8) | (p[6] << 16) | (p[7] << 24)) &
+              0xFFFFFFFF)
+        total = p[0] + ((hi * 0x100) & 0xFFFFFFFF)
+        if total != size:
+            return 0
+        acc = 0
+        for i in range(4, total):
+            b = (p[i] ^ (i & 0xFF) ^ p[i % 3]) & 0xFF
+            p[i] = b
+            acc ^= b
+        return 1 if p[3] == acc else 0
+
     def can_i_save(self):
         return 0 if self.cis_one in self.cis_arr else 1
 
@@ -239,6 +396,37 @@ def run_script(m, script):
             expected.append(hexs(m.buf, size))
         elif cmd == "dump":
             expected.append(hexs(m.buf, int(parts[1])))
+        elif cmd == "recdump":
+            expected.append(hexs(m.rec, int(parts[1])))
+        elif cmd == "rbyte":
+            expected.append("R %d" % m.r_byte())
+        elif cmd == "rshort":
+            expected.append("R %d" % m.r_short())
+        elif cmd == "rint":
+            expected.append("R %d" % m.r_int())
+        elif cmd == "rbool":
+            expected.append("R %d" % m.r_bool())
+        elif cmd == "rqs":
+            m.r_qs()
+            expected.append("P %d" % m.pos)
+        elif cmd == "rbuff":
+            m.r_buff(int(parts[1]))
+            expected.append("P %d" % m.pos)
+        elif cmd == "ritem":
+            m.r_item()
+            expected.append("P %d" % m.pos)
+        elif cmd == "runit":
+            for lid in m.r_unit():
+                expected.append("L %d" % lid)
+            expected.append("P %d" % m.pos)
+        elif cmd == "decap":
+            size = int(parts[1])
+            expected.append("R %d" % m.decap(size))
+            expected.append(hexs(m.buf, size))
+        elif cmd == "fexist":
+            m.fexist = [int(parts[1]), int(parts[2]), int(parts[3])]
+        elif cmd == "csf":
+            expected.append("R %d" % (1 if any(m.fexist) else 0))
         else:
             raise ValueError(cmd)
     return expected
@@ -382,6 +570,88 @@ def main():
         ["setb", "10", "254"], ["setb", "11", "2"],
         ["rand", "127", "1"],
         ["encap", "12"],
+    ])
+
+    # S11: readData byte/short/int/bool (roundtrip de S1/S2)
+    ok &= scenario("S11 read primitives", [
+        ["init"],
+        ["byte", "7"], ["byte", "200"], ["short", "4660"],
+        ["short", "-2"], ["int", "3735928559"], ["int", "1"],
+        ["bool", "1"], ["bool", "2"],
+        ["pos", "0"],
+        ["rbyte"], ["rbyte"], ["rshort"], ["rshort"],
+        ["rint"], ["rint"], ["rbool"], ["rbool"],
+    ])
+
+    # S12: readDataQuickSlot + readDataBuff
+    ok &= scenario("S12 read qs/buff", [
+        ["init"],
+        ["qs", "-3", "4660"],
+        ["pos", "0"], ["rqs"], ["recdump", "8"],
+        ["buff", "1", "287454020", "-456"],
+        ["pos", "3"], ["rbuff", "32"], ["recdump", "40"],
+    ])
+
+    # S13: writeDataItem -> readDataItem roundtrip + re-encode
+    rec_blob = "".join("%02x" % ((i * 37 + 11) & 0xFF) for i in range(0x6A))
+    ok &= scenario("S13 item roundtrip", [
+        ["init"],
+        ["recitem", "0", rec_blob],
+        ["item"],
+        ["pos", "0"],
+        ["recitem", "0", "00" * 0x6A],
+        ["ritem"], ["recdump", "74"],
+        ["pos", "0"],
+        ["item"], ["dump", "71"],
+    ])
+
+    # S14: writeDataUnit -> readDataUnit roundtrip (con hooks loadMy)
+    unit_blob = "".join("%02x" % ((i * 53 + 7) & 0xFF) for i in range(0x1D8))
+    ok &= scenario("S14 unit roundtrip", [
+        ["init"],
+        ["recunit", "0", unit_blob],
+        ["unit"],
+        ["pos", "0"],
+        ["recunit", "0", "00" * 0x1D8],
+        ["runit"], ["recdump", "16"],
+        ["pos", "0"],
+        ["unit"], ["dump", "32"],
+        # todos los campos de capa a -1: sin hooks L
+        ["init"],
+        ["recunit", "4", "ffff"], ["recunit", "6", "ffffffffffff"],
+        ["recunit", "8", "ffff"],
+        ["recunit", "10", "ffffffffffffffffff"],
+        ["unit"], ["pos", "0"], ["runit"],
+    ])
+
+    # S15: encap -> decap roundtrip + corrupcion + size corto
+    ok &= scenario("S15 decap", [
+        ["init"],
+        ["setb", "4", "1"], ["setb", "5", "2"], ["setb", "6", "3"],
+        ["setb", "7", "4"], ["setb", "8", "5"], ["setb", "9", "6"],
+        ["setb", "10", "7"], ["setb", "11", "8"],
+        ["rand", "9", "77"],
+        ["encap", "12"],
+        ["decap", "12"],
+        # size < 8
+        ["init"],
+        ["decap", "4"],
+        # checksum invalido: corromper p[3]
+        ["init"],
+        ["setb", "4", "1"], ["setb", "5", "2"], ["setb", "6", "3"],
+        ["rand", "5", "50"],
+        ["encap", "8"],
+        ["setb", "3", "0"],
+        ["decap", "8"],
+    ])
+
+    # S16: checkSaveFile
+    ok &= scenario("S16 checkSaveFile", [
+        ["fexist", "0", "0", "0"], ["csf"],
+        ["fexist", "0", "1", "0"], ["csf"],
+        ["fexist", "1", "0", "0"], ["csf"],
+        ["fexist", "0", "0", "1"], ["csf"],
+        ["fexist", "1", "1", "1"], ["csf"],
     ])
 
     print("save_test: %d checks %s" % (checks, "OK" if ok else "FALLO"))

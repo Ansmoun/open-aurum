@@ -6,6 +6,7 @@
  * docs/contract_save.md.
  */
 #include "save.h"
+#include <stdio.h>
 
 /* writeDataByte @ELF 0x49404: strb r0,[r1,r2]; pos++ @0x49416-1a. */
 void save_write_data_byte(SaveCtx *s, int v)
@@ -170,6 +171,241 @@ int save_can_i_save(const SaveCtx *s)
             return 0;
     }
     return 1;
+}
+
+/* ===== unidad 2 ===== */
+
+/* readDataByte @ELF 0x49a2c: ldrb [buf,pos] + lsls/asrs #0x18
+ * @0x49a42-44; pos++ @0x49a3e-40. */
+int save_read_data_byte(SaveCtx *s)
+{
+    int v = (int8_t)s->buf[s->pos];
+
+    s->pos = s->pos + 1;
+    return v;
+}
+
+/* readDataShort @ELF 0x49a50: ldrb [..,+1] asrs/lsls #0x18/#8 + orr
+ * @0x49a62-6e; pos += 2 @0x49a66-70. */
+int save_read_data_short(SaveCtx *s)
+{
+    int v = (int)(int8_t)s->buf[s->pos + 1] * 0x100 |
+            (int)s->buf[s->pos];
+
+    s->pos = s->pos + 2;
+    return v;
+}
+
+/* readDataInt @ELF 0x49a94: ldrsb [..,+3] lsls #0x18 | b0 | b1<<8 |
+ * b2<<0x10 @0x49aaa-c2; pos += 4 @0x49aae/0x49ab8. */
+uint32_t save_read_data_int(SaveCtx *s)
+{
+    const uint8_t *p = s->buf + s->pos;
+    uint32_t v = (uint32_t)(int32_t)(int8_t)p[3] << 24 |
+                 (uint32_t)p[0] | (uint32_t)p[1] << 8 |
+                 (uint32_t)p[2] << 16;
+
+    s->pos = s->pos + 4;
+    return v;
+}
+
+/* readDataBoolean @ELF 0x49c38: ldrsb + subs #1 + rsbs/adcs
+ * @0x49c4c-52 = (v == 1); pos++ @0x49c40-42. */
+int save_read_data_boolean(SaveCtx *s)
+{
+    int v = s->buf[s->pos] == 1;
+
+    s->pos = s->pos + 1;
+    return v;
+}
+
+/* readDataQuickSlot @ELF 0x49a7c: byte->[0], short->[2],
+ * *(u16*)(qs+6) = 0 (pdc: *(undefined2 *)(param_1 + 6) = 0). */
+void save_read_data_quickslot(SaveCtx *s, uint8_t *qs)
+{
+    int b = save_read_data_byte(s);
+    int h = save_read_data_short(s);
+
+    qs[0] = (uint8_t)b;
+    *(uint16_t *)(void *)(qs + 2) = (uint16_t)h;
+    *(uint16_t *)(void *)(qs + 6) = 0;
+}
+
+/* readDataBuff @ELF 0x677d4: boolean->[0], int->[4], int->[8]. */
+void save_read_data_buff(SaveCtx *s, uint8_t *r)
+{
+    int b = save_read_data_boolean(s);
+    uint32_t i4 = save_read_data_int(s);
+    uint32_t i8 = save_read_data_int(s);
+
+    r[0] = (uint8_t)b;
+    *(uint32_t *)(void *)(r + 4) = i4;
+    *(uint32_t *)(void *)(r + 8) = i8;
+}
+
+/* readDataUnit @ELF 0x6aace. Hooks loadMy* @0x5ab1e-0x5abb0 (condicion
+ * adds #1 + beq = campo != -1; s16 con ldrsh en +4/+8, s8 con ldrsb en
+ * el resto), ANTES de leer +0x11 @0x5abb4. */
+void save_read_data_unit(SaveCtx *s, uint8_t *u)
+{
+    int16_t *h = (int16_t *)(void *)u;
+    int i;
+
+    h[1] = (int16_t)save_read_data_short(s);   /* +2  */
+    h[2] = (int16_t)save_read_data_short(s);   /* +4  */
+    u[6] = (uint8_t)save_read_data_byte(s);
+    u[7] = (uint8_t)save_read_data_byte(s);
+    h[4] = (int16_t)save_read_data_short(s);   /* +8  */
+    u[0xa] = (uint8_t)save_read_data_byte(s);
+    u[0xb] = (uint8_t)save_read_data_byte(s);
+    u[0xc] = (uint8_t)save_read_data_byte(s);
+    u[0xd] = (uint8_t)save_read_data_byte(s);
+    u[0xe] = (uint8_t)save_read_data_byte(s);
+    u[0xf] = (uint8_t)save_read_data_byte(s);
+    u[0x10] = (uint8_t)save_read_data_byte(s);
+
+    if (h[2] != -1)                            /* ldrsh +4 @0x5ab18-20 */
+        s->load_my(SAVE_LMY_ANIM, u);          /* bl 0x59120 @0x5ab24 */
+    if (h[4] != -1)                            /* ldrsh +8 @0x5ab28-2e */
+        s->load_my(SAVE_LMY_BODY, u);          /* bl 0x59020 @0x5ab32 */
+    if ((int8_t)u[7] != -1)                    /* ldrsb +7 @0x5ab36-3c */
+        s->load_my(SAVE_LMY_HEAD, u);          /* bl 0x58fc8 @0x5ab40 */
+    if ((int8_t)u[6] != -1)                    /* @0x5ab44-4e */
+        s->load_my(SAVE_LMY_HELMET, u);
+    if ((int8_t)u[0xa] != -1)                  /* @0x5ab52-5c */
+        s->load_my(SAVE_LMY_SWORD, u);
+    if ((int8_t)u[0xb] != -1)                  /* @0x5ab60-6a */
+        s->load_my(SAVE_LMY_SHIELD, u);
+    if ((int8_t)u[0xc] != -1)                  /* @0x5ab6e-78 */
+        s->load_my(SAVE_LMY_ARMOR, u);
+    if ((int8_t)u[0xd] != -1)                  /* @0x5ab7c-86 */
+        s->load_my(SAVE_LMY_RHAND, u);
+    if ((int8_t)u[0xe] != -1)                  /* @0x5ab8a-94 */
+        s->load_my(SAVE_LMY_LHAND, u);
+    if ((int8_t)u[0xf] != -1)                  /* @0x5ab98-a2 */
+        s->load_my(SAVE_LMY_BOOTS, u);
+    if ((int8_t)u[0x10] != -1)                 /* @0x5aba6-b0 */
+        s->load_my(SAVE_LMY_ETC, u);
+
+    u[0x11] = (uint8_t)save_read_data_byte(s);
+    *(uint32_t *)(void *)(u + 0x1c) = save_read_data_int(s);
+    *(uint32_t *)(void *)(u + 0x20) = save_read_data_int(s);
+    *(uint32_t *)(void *)(u + 0x24) = save_read_data_int(s);
+    *(uint32_t *)(void *)(u + 0x28) = save_read_data_int(s);
+    u[0x2c] = (uint8_t)save_read_data_byte(s);
+    u[0x2d] = (uint8_t)save_read_data_byte(s);
+    u[0x2e] = (uint8_t)save_read_data_byte(s);
+    h[0x18] = (int16_t)save_read_data_short(s); /* +0x30 */
+    h[0x37] = (int16_t)save_read_data_short(s); /* +0x6e */
+    h[0x38] = (int16_t)save_read_data_short(s); /* +0x70 */
+    h[0x39] = (int16_t)save_read_data_short(s); /* +0x72 */
+    h[0x3a] = (int16_t)save_read_data_short(s); /* +0x74 */
+    h[0x3b] = (int16_t)save_read_data_short(s); /* +0x76 */
+    h[0x3c] = (int16_t)save_read_data_short(s); /* +0x78 */
+    h[0x3d] = (int16_t)save_read_data_short(s); /* +0x7a */
+    h[0x3e] = (int16_t)save_read_data_short(s); /* +0x7c */
+    h[0x3f] = (int16_t)save_read_data_short(s); /* +0x7e */
+    h[0x40] = (int16_t)save_read_data_short(s); /* +0x80 */
+    u[0x82] = (uint8_t)save_read_data_byte(s);
+    u[0x83] = (uint8_t)save_read_data_byte(s);
+    u[0x84] = (uint8_t)save_read_data_byte(s);
+    *(uint32_t *)(void *)(u + 0x88) = save_read_data_int(s);
+    *(uint32_t *)(void *)(u + 0x8c) = save_read_data_int(s);
+    h[0x48] = (int16_t)save_read_data_short(s); /* +0x90 */
+    h[0x49] = (int16_t)save_read_data_short(s); /* +0x92 */
+    h[0x4a] = (int16_t)save_read_data_short(s); /* +0x94 */
+    u[0x96] = (uint8_t)save_read_data_byte(s);
+    u[0x97] = (uint8_t)save_read_data_byte(s);
+    *(uint32_t *)(void *)(u + 0xc0) = save_read_data_int(s);
+    *(uint32_t *)(void *)(u + 0xc4) = save_read_data_int(s);
+
+    for (i = 0; i < 0xb; i++)
+        save_read_data_buff(s, u + i * 0xc + 0xdc);
+    for (i = 0; i < 6; i++)
+        save_read_data_buff(s, u + i * 0xc + 0x160);
+    for (i = 0; i < 4; i++)
+        save_read_data_buff(s, u + i * 0xc + 0x1a8);
+}
+
+/* readDataItem @ELF 0x737e4; cola p[0x49] = 0 (pdc). */
+void save_read_data_item(SaveCtx *s, uint8_t *it)
+{
+    uint16_t *h = (uint16_t *)(void *)it;
+    int i;
+
+    h[0] = (uint16_t)save_read_data_short(s);
+    h[1] = (uint16_t)save_read_data_short(s);
+    it[4] = (uint8_t)save_read_data_byte(s);   /* strb @+4 */
+    h[3] = (uint16_t)save_read_data_short(s);
+    h[4] = (uint16_t)save_read_data_short(s);
+    h[5] = (uint16_t)save_read_data_short(s);
+    it[0xc] = (uint8_t)save_read_data_byte(s); /* strb @+0xc */
+    h[7] = (uint16_t)save_read_data_short(s);
+    h[8] = (uint16_t)save_read_data_short(s);
+    it[0x12] = (uint8_t)save_read_data_byte(s);
+    h[0xa] = (uint16_t)save_read_data_short(s);
+    h[0xb] = (uint16_t)save_read_data_short(s);
+    it[0x18] = (uint8_t)save_read_data_byte(s);
+    it[0x19] = (uint8_t)save_read_data_byte(s);
+    it[0x1a] = (uint8_t)save_read_data_byte(s);
+    it[0x1b] = (uint8_t)save_read_data_byte(s);
+    it[0x1c] = (uint8_t)save_read_data_byte(s);
+    it[0x1d] = (uint8_t)save_read_data_byte(s);
+    h[0xf] = (uint16_t)save_read_data_short(s);
+    h[0x10] = (uint16_t)save_read_data_short(s);
+    h[0x11] = (uint16_t)save_read_data_short(s);
+    h[0x12] = (uint16_t)save_read_data_short(s);
+    h[0x13] = (uint16_t)save_read_data_short(s);
+    h[0x14] = (uint16_t)save_read_data_short(s);
+    for (i = 0; i < 0x20; i++)
+        it[0x2a + i] = (uint8_t)save_read_data_byte(s);
+    it[0x49] = 0;
+}
+
+/* decapData @ELF 0x4d4a0: guard 7 < size @0x4d4xx; p[0] con fixup de
+ * signo (+0x100); byteToInt BE @p[4..7] (pos local 4); size = p[0] +
+ * v*0x100; loop i=4..size-1: p[i] = p[i] ^ i ^ p[i%3] (idivmod(i,3)
+ * blx 0x6ea94); checksum p[3] vs XOR acumulado. */
+int save_decap_data(uint8_t *p, int size)
+{
+    int b0;
+    int hi;
+    int total;
+    int i;
+    uint8_t acc = 0;
+
+    if (size <= 7)
+        return 0;
+    b0 = p[0];                                 /* if <0 +0x100 */
+    hi = (int)(int8_t)p[7] << 24 |             /* byteToInt @0x6be10 */
+         (int)p[4] | (int)p[5] << 8 | (int)p[6] << 16;
+    total = b0 + hi * 0x100;
+    if (total != size)
+        return 0;
+    for (i = 4; i < total; i++) {
+        uint8_t b = (uint8_t)(p[i] ^ (uint8_t)i ^ p[i % 3]);
+
+        p[i] = b;
+        acc ^= b;
+    }
+    return p[3] == acc;
+}
+
+/* checkSaveFile @ELF 0x606d4: sprintf("save%d") @0x606fa (fmt @0x77150
+ * via pool 0x6072c+0x606f6); MC_fsIsExist(name,1) bl 0x6c00e
+ * @0x60702; == 0 (existe) -> movs #1 @0x60714; 3 existentes -> movs
+ * #0 @0x60710. */
+int save_check_save_file(SaveCtx *s)
+{
+    char name[16];
+    int slot;
+
+    for (slot = 0; slot < 3; slot++) {
+        snprintf(name, sizeof name, "save%d", slot);
+        if (s->file_exist(name))
+            return 1;
+    }
+    return 0;
 }
 
 /* encapData @ELF 0x4cd5c. intToByte @0x6bdf6 inlined (pos local en

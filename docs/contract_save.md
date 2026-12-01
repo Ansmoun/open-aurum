@@ -66,6 +66,87 @@ Archivos: `port/src/save.{h,c}` (nuevos). Tests: S1-S10, 57 checks.
   igual que Shop; el cableado 1:1 a las globals del motor llega con
   saveData/loadData en unidades siguientes).
 
+## §1b Unidad 1b — primitivas readData* + decapData + checkSaveFile (PORTEADA)
+
+Mismos archivos que §1. Tests: S11-S16 (espejo total: 119 checks).
+
+### Globals (compartidas con §1)
+
+| Slot ELF | Rol | Evidencia |
+|---|---|---|
+| 0x7945c | `int*` buf (lectura) | pools @0x499d0-0x499f4 en readDataByte/Short/Int/Boolean (ELF 0x49a2c-0x49c38) |
+| 0x79460 | `int*` pos (lectura) | idem; pos++ con `adds #1` inmediato tras cada lectura |
+
+### Funciones (addr ELF; Ghidra = +0x10000)
+
+- `readDataByte @0x49a2c`: `v = (s8)buf[pos]` (ldrsb @0x49a34); pos++.
+- `readDataShort @0x49a50`: low = (u8)buf[pos] (ldrb @0x49a5c);
+  high = (s8)buf[pos+1] (ldrsb @0x49a64); result = high*0x100 + low
+  (lsls #8 @0x49a6a con high YA sign-extendido; el byte bajo siempre
+  aporta 0..255); pos += 2. QUIRK: el high es ARITMETICO, igual que
+  writeDataShort.
+- `readDataInt @0x49a94`: 4 bytes LE; byte 3 con `ldrsb` + `lsls #0x18`
+  @0x49ab0-b6 (sign-extend antes del shift); bytes 0..2 con ldrb y
+  lsls #8/#0x10; pos += 4.
+- `readDataQuickSlot @0x49a7c` (Ghidra 0x59a7c): readDataByte ->
+  [r4] @0x59a80-84, readDataShort -> [r4,#2] @0x59a86-8c, cola
+  `*(u16*)(qs+6) = 0` (movs #0; strh [r4,#6] @0x59a8a-e).
+- `readDataBoolean @0x49c38` (Ghidra 0x59c38): pos++ @0x59c40-42
+  (adds #1; str), ldrsb [buf,pos] @0x59c4c, `subs #1 + rsbs + adcs`
+  @0x59c4e-52 = (v == 1). Simetrico al write: solo 1 lee true.
+- `readDataBuff` @Ghidra 0x677d4 (ELF 0x577d4): boolean + int + int
+  (9 bytes), espejo de writeDataBuff.
+- `readDataUnit` @Ghidra 0x6aace (ELF 0x5aace): 273 bytes/unidad.
+  ORDEN 1:1 (verificado capstone ELF 0x5aace-0x5ad16): shorts +2/+4, bytes +6/+7, short +8,
+  bytes +0xa..+0x10; HOOKS loadMy* en este orden exacto ANTES de leer
+  +0x11 (addrs ELF = Ghidra -0x10000): anim(+4, ldrsh @ELF
+  0x5ab18-20, bl 0x59120), body(+8, ldrsh, bl 0x59020), head(+7,
+  ldrsb, bl 0x58fc8), helmet(+6, bl 0x58f70), sword(+0xa, bl
+  0x59074), shield(+0xb, bl 0x590c8), armor(+0xc, bl 0x59130),
+  rhand(+0xd, bl 0x59184), lhand(+0xe, bl 0x591d8), boots(+0xf, bl
+  0x5922c), etc(+0x10, bl 0x59280); condicion comun `adds #1 + beq` = campo
+  != -1. Luego: byte +0x11, ints +0x1c/+0x20/+0x24/+0x28, bytes
+  +0x2c/+0x2d/+0x2e, short +0x30, shorts +0x6e..+0x80 (10), bytes
+  +0x82/+0x83/+0x84, ints +0x88/+0x8c, shorts +0x90/+0x92/+0x94,
+  bytes +0x96/+0x97, ints +0xc0/+0xc4, buffs 11 @+0xdc + 6 @+0x160
+  + 4 @+0x1a8 (segundo loop base 0x61+0xff @0x5acf0-a, tercero
+  0xa9+0xff @0x5ad08-e).
+- `readDataItem` @Ghidra 0x737e4 (ELF 0x637e4): 71 bytes/item.
+  ORDEN 1:1 (verificado ELF 0x637e4-0x6388f): short +0, short +2, byte +4, shorts +6/+8/+0xa,
+  byte +0xc, shorts +0xe/+0x10, byte +0x12, shorts +0x14/+0x16,
+  bytes +0x18..+0x1d (6), shorts +0x1e..+0x28 (6), 0x20 bytes
+  @+0x2a (loop @0x63876-88), cola `it[0x49] = 0` @0x6388a-e (el
+  ultimo byte del loop queda pisado).
+- `decapData @0x4d4a0` (Ghidra 0x5d4a0): guard `size <= 7 -> 0` (cmp
+  #7 + ble @0x4d4aa-ac); b0 = (s8)p[0] con fixup de signo (ldrsb
+  @0x4d4b0; bge/adds #1 + adds #0xff = +0x100 @0x4d4b4-b8); hi =
+  byteToInt BE p[4..7] (bl 0x5be10 @0x4d4c2, pos local 4 @0x4d4ba-c0);
+  total = b0 + (hi << 8) (lsls #8 @0x4d4c6, adds @0x4d4c8);
+  `total != size -> 0` @0x4d4d0-d2; loop i=4..total-1 @0x4d4da-fc:
+  idivmod(i,3) blx 0x5ea94 @0x4d4de, p[i] = (u8)(p[i] ^ i ^
+  p[i%3]) (ldrb/ldrb/eors r7,r4/eors r7,r3 @0x4d4e2-e8, strb
+  @0x4d4ee), acc ^= (s8)resultado (lsls/asrs #0x18 + eors r6
+  @0x4d4f0-f4); return `p[3] == acc` (ldrsb @0x4d500, subs/rsbs/adcs
+  @0x4d506-a). Espejo S15: encap->decap roundtrip, decap de size 4
+  -> 0, corrupcion de p[3] -> 0.
+- `checkSaveFile @0x606d4` (Ghidra 0x706d4): memset(sp,0,0xa)
+  @0x606e0-ec; loop slot 0..2 @0x606f0-0x6070e (sprintf via blx
+  0x2ad34 @0x606fa; fmt `"save%d"` en ELF vaddr 0x77150, vecino de
+  "empdata"); `MC_fsIsExist(name,1)` bl 0x6c00e @0x60702 (wrapper
+  JNI @0x2c304; devuelve 0 si el archivo existe, -1 si no); si
+  devuelve 0 (existe) -> `movs #1` @0x60714 = hay algun slot ocupado;
+  3 slots libres -> `movs #0` @0x60710. Hook `SaveCtx.file_exist`
+  con semantica "existe" (compone la inversion de MC_fsIsExist).
+
+### Sustituciones documentadas (regla 1 de ORDENES)
+
+- Hooks `load_my(id, unit)` y `file_exist(path)` en SaveCtx (igual
+  convencion que get_random de §1): los destinos reales (loadMyAnim
+  @Ghidra 0x69120, etc., y file_exist del motor) se cablean en la
+  unidad loadData. El golden los scripta: S14 emite "L <id>" por cada
+  hook disparado y comprueba el orden exacto (todos con el patron
+  base; variante "todo -1" emite ninguno).
+
 ## §2 Unidad 2 — saveData @0x5cfb8 (PENDIENTE)
 
 Requiere resolver ~40 DAT_ del GOT (tabla base 0x5cfc4) sobre las
@@ -88,7 +169,8 @@ menu (drawLoadGame @0x4ae64, loadGameKey @0x3b580, loadGameTouch
 
 ## §4 Resto del lane
 
-- `checkSaveFile @0x706d4` (35 lineas pdc) — candidata a unidad corta.
+- `checkSaveFile @0x706d4` — PORTEADA en §1b (checkSaveFile @ELF
+  0x606d4; falta cablear el file_exist real).
 - `drawSaveSlot @0x4ad84` / `drawLoadGame @0x4ae64` — draw-heavy [V].
 - `saveOption/loadOption @0x59914/0x5f0d4` — opciones; candidatos [G].
 - `saveJoypad2File/loadJoypadFromFile` — [D] (dispositivo).

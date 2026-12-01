@@ -25,6 +25,17 @@
  *   rand <a> <b>          inyecta los 2 retornos de getRandom
  *   encap <size>          encapData sobre buf[0..size-1] -> "D <hex>"
  *   dump <n>              "D <hex de buf[0..n-1]>"
+ *   recdump <n>           "D <hex de rec[0..n-1]>"
+ * Unidad 2:
+ *   rbyte / rshort / rint / rbool   readData* -> "R <v>"
+ *   rqs                   readDataQuickSlot sobre rec -> "P <pos>"
+ *   rbuff <off>           readDataBuff sobre rec+off -> "P <pos>"
+ *   ritem                 readDataItem sobre rec -> "P <pos>"
+ *   runit                 readDataUnit sobre rec (hook load_my ->
+ *                         "L <id>") -> "P <pos>"
+ *   decap <size>          decapData sobre buf -> "R <v>" + "D <hex>"
+ *   fexist <a> <b> <c>    flags de existencia de save0/save1/save2
+ *   csf                   checkSaveFile -> "R <v>"
  */
 #include <stdio.h>
 #include <string.h>
@@ -37,6 +48,7 @@ static unsigned char rec[0x1d8];
 static int16_t cis_arr[SAVE_CIS_ENTRIES];
 static int16_t cis_one_val;
 static int rand_a = 1, rand_b = 2;
+static int fexist_flags[3];
 
 static int scripted_rand(int n)
 {
@@ -47,6 +59,23 @@ static int scripted_rand(int n)
     rand_b = 0;
     printf("G %d\n", v);
     return v;
+}
+
+static int scripted_file_exist(const char *name)
+{
+    if (!strcmp(name, "save0"))
+        return fexist_flags[0];
+    if (!strcmp(name, "save1"))
+        return fexist_flags[1];
+    if (!strcmp(name, "save2"))
+        return fexist_flags[2];
+    return 0;
+}
+
+static void scripted_load_my(int id, uint8_t *u)
+{
+    (void)u;
+    printf("L %d\n", id);
 }
 
 static void put_hex(const unsigned char *p, int n)
@@ -82,6 +111,8 @@ int main(void)
     char cmd[32];
     C.buf = buf;
     C.get_random = scripted_rand;
+    C.file_exist = scripted_file_exist;
+    C.load_my = scripted_load_my;
     C.cis_arr = cis_arr;
     C.cis_one = &cis_one_val;
     memset(buf, 0, sizeof buf);
@@ -181,6 +212,46 @@ int main(void)
             if (scanf("%d", &n) != 1)
                 return 1;
             put_hex(buf, n);
+        } else if (!strcmp(cmd, "recdump")) {
+            int n;
+            if (scanf("%d", &n) != 1)
+                return 1;
+            put_hex(rec, n);
+        } else if (!strcmp(cmd, "rbyte")) {
+            printf("R %d\n", save_read_data_byte(&C));
+        } else if (!strcmp(cmd, "rshort")) {
+            printf("R %d\n", save_read_data_short(&C));
+        } else if (!strcmp(cmd, "rint")) {
+            printf("R %u\n", save_read_data_int(&C));
+        } else if (!strcmp(cmd, "rbool")) {
+            printf("R %d\n", save_read_data_boolean(&C));
+        } else if (!strcmp(cmd, "rqs")) {
+            save_read_data_quickslot(&C, rec);
+            printf("P %d\n", C.pos);
+        } else if (!strcmp(cmd, "rbuff")) {
+            int off;
+            if (scanf("%d", &off) != 1)
+                return 1;
+            save_read_data_buff(&C, rec + off);
+            printf("P %d\n", C.pos);
+        } else if (!strcmp(cmd, "ritem")) {
+            save_read_data_item(&C, rec);
+            printf("P %d\n", C.pos);
+        } else if (!strcmp(cmd, "runit")) {
+            save_read_data_unit(&C, rec);
+            printf("P %d\n", C.pos);
+        } else if (!strcmp(cmd, "decap")) {
+            int sz;
+            if (scanf("%d", &sz) != 1)
+                return 1;
+            printf("R %d\n", save_decap_data(buf, sz));
+            put_hex(buf, sz);
+        } else if (!strcmp(cmd, "fexist")) {
+            if (scanf("%d %d %d", &fexist_flags[0], &fexist_flags[1],
+                      &fexist_flags[2]) != 3)
+                return 1;
+        } else if (!strcmp(cmd, "csf")) {
+            printf("R %d\n", save_check_save_file(&C));
         } else {
             return 1;
         }

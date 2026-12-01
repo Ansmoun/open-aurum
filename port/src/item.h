@@ -17,7 +17,55 @@ typedef struct {
     unsigned char plus;
 } ItemRef;
 
+/* ItemRef real construido por setItem @0x74230 (Ghidra; ELF 0x64230):
+ * 87 = 0x57 bytes. getWeaponItemType @0x73894 (ELF 0x63894) decide rama.
+ * Rama weapon (tipo 0..0x10) llama setItemLevel @0x73bb0 con
+ * (s16)ITEM_OPTION_DATA[id*0x1a + 6] (GOT ELF 0x795f0 -> 0xe7bc2;
+ * stride 0x1a confirmado: 0x5828 = 868*0x1a) — pendiente de portear
+ * (jumptables 0x73d70/0x73fd0/0x740dc/0x73ea8/0x73d22/0x73e26 + RNG).
+ * Rama no-weapon (getItemItemType == -1) es determinista y ya esta
+ * portada en item_set(). */
+#pragma pack(push, 1)
+typedef struct {
+    short id;               /* +0x00 */
+    short f_02;             /* +0x02 = 1 */
+    unsigned char f_04;     /* +0x04 = 0 (rareza; RNG solo en rama weapon) */
+    unsigned char f_05;     /* +0x05 SIN tocar por setItem (rama no-weapon) */
+    short f_06;             /* +0x06 = -1 */
+    short f_08;             /* +0x08 = -1 */
+    short f_0a;             /* +0x0a = -1 */
+    unsigned char f_0c;     /* +0x0c = 0 */
+    unsigned char f_0d;     /* +0x0d SIN tocar */
+    short f_0e;             /* +0x0e = 0 */
+    short f_10;             /* +0x10 = 0 (getItemSellPrice: multiplicando) */
+    unsigned char f_12;     /* +0x12 = ITEM_DATA[id*9+1] (sell price: plus) */
+    unsigned char f_13;     /* +0x13 SIN tocar */
+    short f_14;             /* +0x14 = -1 */
+    short f_16;             /* +0x16 = -1 */
+    unsigned char f_18[6];  /* +0x18..0x1d = 0xff */
+    short f_1e[6];          /* +0x1e..0x28 = 0 */
+    char name[45];          /* +0x2a: strcpy de ITEM_NAME[id*0x2d] (clave
+                             * KEY_STR_n cruda; el render resuelve via
+                             * getLocalizedString @0x2cc74) */
+} ItemRefFull;              /* 0x57 = 87 bytes */
+#pragma pack(pop)
+
 int item_check_equip(unsigned char type);
 int item_sell_price(const ItemRef *it);
+
+/* getWeaponItemType @0x73894 (ELF 0x63894, Thumb): id<0 o
+ * ITEM_DATA[id*9] > 0x10 -> -1; si no WEAPON_TYPE_TAB[tipo] con la tabla
+ * de 17 bytes @ELF 0x779f3 (pool 0x14138 @0x638aa + PC 0x638b0 + 0xb):
+ * tipos 0..8 -> 0, tipos 9..16 -> 1. */
+int item_get_weapon_type(int id);
+
+/* setItem @0x74230 (ELF 0x64230, Thumb): constructor del ItemRef real.
+ * out87 = buffer de 87 bytes (el asm no lo inicializa). param_3 se escribe
+ * en +0x12 y luego se SOBREESCRIBE con ITEM_DATA[id*9+1] (0x64288 ->
+ * 0x642a8); se transcribe en el orden exacto del asm. Rama weapon
+ * (getWeaponItemType != -1): setItemLevel @0x73bb0 pendiente; el buffer
+ * queda intacto (documentado arriba). Precondicion del asm: 0 <= id < 868
+ * (los llamadores nunca pasan ids fuera de la tabla). */
+void item_set(unsigned char *out87, int id, int param_3);
 
 #endif

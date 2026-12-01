@@ -1,6 +1,8 @@
 #include "item.h"
 #include "gamedata.h"
 
+#include <string.h>
+
 /* checkEquipItem @0x63b3c:
  *   lsls r3,r0,#24; lsrs r3,r3,#24   ; r3 = (u8)type
  *   movs r2,#0x10; movs r0,#0
@@ -36,4 +38,90 @@ int item_sell_price(const ItemRef *it)
     unsigned int price = (unsigned)p[0] | ((unsigned)p[1] << 8) |
                          ((unsigned)p[2] << 16) | ((unsigned)p[3] << 24);
     return (int)(price / 10u);
+}
+
+/* getWeaponItemType @0x63894 (ELF, Thumb, verificado con capstone):
+ *   r2 = 0xff
+ *   if (id >= 0) {
+ *       r1 = ITEM_DATA[id*9]            (pool 0x15a3c @0x6389a + PC 0x638a4
+ *                                        -> GOT ELF 0x792e0 -> 0xeeaf0)
+ *       if (r1 <= 0x10) {
+ *           r3 = pool 0x14138 @0x638aa + PC 0x638b0 + 0xb = 0x779f3
+ *           r2 = WEAPON_TYPE_TAB[r1]    (0x638b0: ldrb r2,[r3,r1])
+ *       }
+ *   }
+ *   return (s8)r2                       (lsls/asrs 0x18)
+ * Tabla @0x779f3 (17 B): {0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1}. */
+static const signed char WEAPON_TYPE_TAB[17] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1,
+};
+
+int item_get_weapon_type(int id)
+{
+    signed char ret = -1;
+    if (id >= 0) {
+        unsigned char type = ITEM_DATA[id * 9];
+        if (type <= 0x10)
+            ret = WEAPON_TYPE_TAB[type];
+    }
+    return ret;
+}
+
+/* setItem @0x64230 (ELF, Thumb, verificado con capstone):
+ *   push {r0,r1,r2,r4-r7,lr}; r4 = out; r7 = id; [sp,#4] = param_3
+ *   r6 = getWeaponItemType(id)                            (bl 0x63894)
+ *   if (r6 != -1)                                         (0x64240/42)
+ *       setItemLevel(out, id, param_3,
+ *                    (s16)ITEM_OPTION_DATA[id*0x1a + 6])  (0x64244..5a;
+ *                    GOT ELF 0x795f0 -> 0xe7bc2, stride 0x1a = 868*0x1a)
+ *       return                                            (0x6425e)
+ *   rama no-weapon, en el orden exacto del asm:
+ *     0x64262 *(short*)(out+0x02) = 1
+ *     0x64268 *(short*)(out+0x00) = (short)id
+ *     0x6427a strcpy(out+0x2a, ITEM_NAME + id*0x2d)  (blx 0x1ad28)
+ *     0x64276 *(short*)(out+0x10) = 0
+ *     0x64288 *(out+0x12) = (u8)param_3   (ldr r0,[sp,#4])
+ *     0x64284 *(out+0x04) = 0
+ *     0x64296/98/9a *(short*)(out+0x06/08/0a) = r6 = -1
+ *     0x6429c *(out+0x0c) = 0
+ *     0x6429e *(short*)(out+0x0e) = 0
+ *     0x642a2 r2 = ITEM_DATA[id*9 + 1]   (pool 0x1504e @0x64286 + PC 0x64292
+ *                                         -> GOT ELF 0x792e0 -> 0xeeaf0)
+ *     0x642a4/6 *(short*)(out+0x14/0x16) = -1
+ *     0x642a8 *(out+0x12) = r2           (sobrescribe el param_3)
+ *     0x642aa..b4 *(out+0x18..0x1d) = r6 = 0xff
+ *     0x642b6..c0 *(short*)(out+0x1e..0x28) = 0
+ *   Bytes 0x05, 0x0d y 0x13 quedan sin tocar. */
+void item_set(unsigned char *out, int id, int param_3)
+{
+    int wt = item_get_weapon_type(id);
+    if (wt != -1) {
+        /* rama weapon: setItemLevel @0x73bb0 pendiente (jumptables + RNG) */
+        return;
+    }
+    ItemRefFull *it = (ItemRefFull *)out;
+    it->f_02 = 1;
+    it->id = (short)id;
+    strcpy(it->name, ITEM_NAME[id]);
+    it->f_10 = 0;
+    it->f_12 = (unsigned char)param_3;
+    it->f_04 = 0;
+    it->f_06 = -1;
+    it->f_08 = -1;
+    it->f_0a = -1;
+    it->f_0c = 0;
+    it->f_0e = 0;
+    {
+        unsigned char b1 = ITEM_DATA[id * 9 + 1];
+        it->f_14 = -1;
+        it->f_16 = -1;
+        it->f_12 = b1;
+    }
+    {
+        int i;
+        for (i = 0; i < 6; i++)
+            it->f_18[i] = 0xff;
+        for (i = 0; i < 6; i++)
+            it->f_1e[i] = 0;
+    }
 }

@@ -39,6 +39,22 @@ INTERESTING = (
     "BOSS_PATTERN_GOBLINLORD", "BOSS_PATTERN_MARDUK", "BOSS_PATTERN_SIREN",
     "BOSS_PATTERN_WOODENDESTRUCTOR", "DISTANCE_ENEMY_UNIT_SEARCH_DISTANCE",
     "MAP_DATA", "WEAPON_DETAIL_ABILITY_DATA", "ITEM_EQUIP_DETAIL_DATA",
+    "ITEM_NAME",
+)
+
+# Tablas de strings (records C terminados en NUL): nombre -> (records, stride).
+# El asm las consume via strcpy (setItem @0x74230 copia ITEM_NAME[id*0x2d]),
+# asi que solo importa el string hasta NUL; el resto del record es 0.
+STRING_TABLES = {
+    "ITEM_NAME": (868, 0x2d),
+}
+
+# Tablas de bytes con record/stride conocido que NO estan en .dynsym
+# (MAP_NAME @ELF 0xbad9f: 278 records x 0x31; termina justo antes de
+# MAP_DATA @0xbe2d6. Clave getLocalizedString (KEY_STR_n) o texto crudo
+# UTF-8 en el ultimo record; por eso no puede ir como C string).
+BYTE_TABLES = (
+    ("MAP_NAME", 0xbad9f, 13622),
 )
 
 
@@ -110,10 +126,32 @@ def main():
     lines.append("#ifndef GAMEDATA_H")
     lines.append("#define GAMEDATA_H")
     lines.append("")
+    extra = []
+    for nm, va, sz in BYTE_TABLES:
+        extra.append((nm, va, sz))
+    found = sorted(found + extra, key=lambda t: t[1])
     for nm, va, sz in found:
         off = vaddr_to_off(data, va)
         raw = data[off:off + sz]
-        lines.append("/* %s @ELF 0x%x (%d bytes) */" % (nm, va, sz))
+        if nm == "MAP_NAME":
+            lines.append("/* %s @ELF 0x%x (%d bytes) */" % (nm, va, sz))
+            lines.append("/* 278 records x 0x31; termina justo antes de MAP_DATA @0xbe2d6. "
+                         "Clave getLocalizedString (KEY_STR_n) o texto crudo UTF-8 "
+                         "en el ultimo record; stride 0x31. */")
+        else:
+            lines.append("/* %s @ELF 0x%x (%d bytes) */" % (nm, va, sz))
+        if nm in STRING_TABLES:
+            nrec, stride = STRING_TABLES[nm]
+            assert nrec * stride == sz, (nm, nrec, stride, sz)
+            lines.append("static const char %s[%d][%d] = {" % (ident(nm), nrec, stride))
+            for i in range(nrec):
+                rec = raw[i * stride:(i + 1) * stride]
+                s = rec.split(b"\0")[0]
+                assert all(32 <= c < 127 for c in s), (nm, i, s)
+                lines.append('    "%s",' % s.decode("ascii"))
+            lines.append("};")
+            lines.append("")
+            continue
         lines.append("static const unsigned char %s[%d] = {" % (ident(nm), sz))
         for i in range(0, sz, 16):
             chunk = raw[i:i + 16]

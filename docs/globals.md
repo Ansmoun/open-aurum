@@ -1,0 +1,1453 @@
+# Manuscrito de variables (semilla automatica + evidencia citada)
+
+Generado por cosecha automatica de `port/src/*.c`, `docs/*.md` y
+`extracted/pdc/*.c`. REGLA: nunca se escribe significado sin direccion asm
+como evidencia; las filas se completan cuando una escena toca la variable.
+Convencion de direcciones: Ghidra addr = ELF + 0x10000 para .text; los
+globals 0x89xxx viven en .data (ELF 0x7a000..0x1062d4) y .bss (0x1062d8+).
+Ancla GOT principal de unidades: `0x89EB4` (ELF 0x79EB4); global = ancla +
+word negativo del literal pool (ver docs/contract_unit.md §1).
+
+## 1. Globals con evidencia citada (seccion .data/.bss y anclas)
+
+| direccion | evidencia (linea(s) que la citan) |
+|---|---|
+| 0x100241 | \| 10 \| Seleccion de personaje no respeta la original \| **RESUELTO (1:1, lote seleccion)**: `port/src/selecthero.{c,h}` = estado 0x17 de gameMenuStatus |
+| 0x100460 | 0x79a9c -> CLASS_BASE_STAT_DATA @0x100460 (consumidor localizado). |
+| 0x10049c | - Slots: 0x799b8 -> CHAR_DATA @0x10049c (stride 0x1a: +0 kind u8, +2 u16 |
+| 0x100a0e | - Shake: 0x100a0e (flag), 0x100a0f (amplitud, cap 2), 0x1da100 (signo). (+2) |
+| 0x100a0f | - Shake: 0x100a0e (flag), 0x100a0f (amplitud, cap 2), 0x1da100 (signo). (+2) |
+| 0x10181c | 0x10181c raiz de juego (drawDropItem/particulas), 0x1dc178/0x1dc17c overlay. |
+| 0x1019fc | - ELF 0x1019fc unit array (stride 0x1e0), 0x1dc1ac tabla de objetos (0x10/obj), (+2) |
+| 0x102210 | * como CHAR_NAME @0x102210 con la clave de strtable en +8. */ (+1) |
+| 0x1052d4 | 0x1062d8, off 0x1052d4) igual. Leer la vaddr como file offset da basura |
+| 0x1062d8 | 0x1062d8, off 0x1052d4) igual. Leer la vaddr como file offset da basura |
+| 0x106408 | 0xD0/4=52 (no un struct @0x106408). (+2) |
+| 0x1066b0 | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ (+1) |
+| 0x1066e8 | * indice 0x1066e8 solo lo escribe _INIT_0: siempre 0), (xc, yc-0x19), (+1) |
+| 0x106730 | - `shadow_type` byte = **0x106730** (no 0x10673C). (+1) |
+| 0x10673c | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ |
+| 0x10674a | b->total = 8;      /* 0x10674a = 8 */ (+1) |
+| 0x10674c | b->paso = 0;           /* 0x10674c = 0 */ (+1) |
+| 0x106750 | b->load_type = lt;     /* 0x106750 */ (+1) |
+| 0x106758 | int game_play_status;        /* 0x106758 (GOT 0x893d0) */ |
+| 0x10675c | @0x10675c, selector de dispositivo byte @0x106978. (+1) |
+| 0x106978 | - Para i == 0x49 (73) y 0x46 (70) el sufijo depende de *(0x106978): (+2) |
+| 0x106980 | - gate byte id 0x30 = **0x106980** (no 0x11BBEC). (+1) |
+| 0x10e998 | /* heroSel @0x10e998 (GOT 0x796ac), dialogImgNumber, tmpHeroUnit y los |
+| 0x10ede8 | *                                 counter 0x10ede8 += 1 en TODOS los estados (+3) |
+| 0x10edec | int game_menu_status;        /* 0x10edec (GOT 0x8969c) */ |
+| 0x10edf0 | unsigned char cursor;        /* 0x10edf0 (GOT 0x8925c) */ |
+| 0x10ee80 | - ptrArray por slot → .bss (0x10f82c helmet ... 0x10ee80 etc), stride 4 por id de traje. (+3) |
+| 0x10ef30 | \| boots  \| 0x10ef30        \| 0x7c516       \| 0x7c504        \| (+1) |
+| 0x10efe8 | \| lh     \| 0x10efe8        \| 0x7c586       \| 0x7c572        \| (+1) |
+| 0x10f0a8 | \| rh     \| 0x10f0a8        \| 0x7c5ff       \| 0x7c5e6        \| (+1) |
+| 0x10f1a4 | \| armor  \| 0x10f1a4        \| 0x7c6b4       \| 0x7c67d        \| (+1) |
+| 0x10f2f0 | \| shield +0xb\| 0x89900 → 0x10f2f0 \| 0x89954 → 0x7c75a (47 B) \| 0x7c789 (u8×2) \| 47 \| (+1) |
+| 0x10f3ac | \| sword  \| 0x10f3ac        \| 0x7c824       \| 0x7c7e7        \| (+1) |
+| 0x10f4a0 | \| body +8    \| 0x898f0 → 0x10f4a0 \| 0x89934 → 0x7c89e (116 B) \| 0x7c912 (u16×2, stride 4) \| 172 \| |
+| 0x10f750 | \| head   \| 0x10f750        \| 0x7cbf9       \| 0x7cbc2        \| (+1) |
+| 0x10f82c | - ptrArray por slot → .bss (0x10f82c helmet ... 0x10ee80 etc), stride 4 por id de traje. (+2) |
+| 0x10f8cc | DAT_0005571c = 0x349e6): ptrArrays (.bss 0x10ee80..0x10f8cc), pairs y realcounts |
+| 0x10fb20 | 0x11bbec/0x10fb20 de la primera resolucion eran ERRONEOS por alinear pc): |
+| 0x10fb34 | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ |
+| 0x10fdb0 | (0x10fdb0) fuera de drawMapObject (tick de escena). (+3) |
+| 0x10fdbe | (u16)*0x10fdbe y u[0x83] = 2 (sin cap). (+2) |
+| 0x10fdcd | @0x10fdcd; 10 u16 de party exp @0x11c570/0x11c56c/0x11c59a/0x11c594/ |
+| 0x10ff9a | `spawnMonsterCount **(0x10ff9a)`. |
+| 0x110020 | - `maxEnemySpawn **(0x7d03a)`; `spawnUnit **(0x110020)`; (+2) |
+| 0x110864 | maptype 6); 0x793b8 -> ptr runtime @0x110864 (copia viva de CHAR_DATA, |
+| 0x1109cc | - Se guarda en el global **byte @0x1109cc** (slot GOT 0x79c80) por el setter (+1) |
+| 0x110a14 | @0x110a14 (u16, maptype 5); 0x79b98 -> waveLevel @0x10fdbe (u16, (+1) |
+| 0x110efc | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
+| 0x110efe | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
+| 0x111818 | - Globals de spawnMonster: party-count = *(0x111818)+1 (char), cap de (+4) |
+| 0x11181c | - `unitIndex *(0x11181c)`: lista de enemigos en +0xa0. (+3) |
+| 0x1119fc | - `getUnitFromPool @0x46dc0`: pool `directPoint **(0x1119fc)`, 40 (+1) |
+| 0x1164fc | 0x794bc -> hardcoreMode @0x1164fc; 0x79324 -> currentFieldMap |
+| 0x116508 | ### 9.2 Layout del board (base `fieldMap **(0x116508)`) (+1) |
+| 0x11bbec | 0x11bbec/0x10fb20 de la primera resolucion eran ERRONEOS por alinear pc): |
+| 0x11bbf6 | - Slots: 0x79564 -> byte @0x11bbf6 (grupo de clase, s8); 0x79550 -> (+1) |
+| 0x11bc09 | (s8)*0x11bc09[g]; si cls > 0x13 se usa la ultima entrada del grupo: (+1) |
+| 0x11c440 | 5. Contador de repeticiones **@0x11c440** (slot 0x79d08) = `data[idx2]` (+2) |
+| 0x11c444 | * en los globals 0x11c44c/0x11c444; aqui van en el state del llamador). (+3) |
+| 0x11c44c | * en los globals 0x11c44c/0x11c444; aqui van en el state del llamador). (+2) |
+| 0x11c470 | **@0x11c470** (slot 0x79ca0) = **timer universal** de la AI de boss (+6) |
+| 0x11c56c | @0x10fdcd; 10 u16 de party exp @0x11c570/0x11c56c/0x11c59a/0x11c594/ |
+| 0x11c570 | (10 u16 @0x11c570...) a 0, u[0x83] = 8, u[0x90] = 1. (+1) |
+| 0x11c576 | 0x11c58e/0x11c588/0x11c57c/0x11c57a/0x11c578/0x11c576 (init -1 en |
+| 0x11c578 | 0x11c58e/0x11c588/0x11c57c/0x11c57a/0x11c578/0x11c576 (init -1 en |
+| 0x11c57a | 0x11c58e/0x11c588/0x11c57c/0x11c57a/0x11c578/0x11c576 (init -1 en |
+| 0x11c57c | 0x11c58e/0x11c588/0x11c57c/0x11c57a/0x11c578/0x11c576 (init -1 en |
+| 0x11c588 | 0x11c58e/0x11c588/0x11c57c/0x11c57a/0x11c578/0x11c576 (init -1 en |
+| 0x11c58e | 0x11c58e/0x11c588/0x11c57c/0x11c57a/0x11c578/0x11c576 (init -1 en |
+| 0x11c594 | @0x10fdcd; 10 u16 de party exp @0x11c570/0x11c56c/0x11c59a/0x11c594/ |
+| 0x11c59a | @0x10fdcd; 10 u16 de party exp @0x11c570/0x11c56c/0x11c59a/0x11c594/ |
+| 0x11c5ca | short logo_alpha;            /* 0x11c5ca (GOT 0x89658) */ |
+| 0x11c5cc | uint8_t *tmp_img;            /* 0x11c5cc (GOT 0x8965c) */ |
+| 0x11c62c | (17 imagenes), tabla = `*(ELF 0x11c62c)`, formato (0x7735a): (+4) |
+| 0x11c670 | (`res/img/playing/playing_%d.png`, global 0x11c670) y tabla de efectos (+5) |
+| 0x11c798 | openimgs_load(assets_root);          /* BG y Facebook (globals 0x11c798) */ (+1) |
+| 0x11c7b4 | uint8_t *base0;              /* base_imgs[0] @0x11c7b4: skin de las cajas */ (+2) |
+| 0x11c8b4 | * original es el global 0x11c8b4; aqui es local (un solo caso). */ |
+| 0x11e872 | getItemWeaponStyle, struct heroe 0x11e872 weapon@0x9f/shield@0xd4, (+1) |
+| 0x12c320 | * play(0x19) con el mismo esquema sobre el latch 0x12c320 (el tipo |
+| 0x12c420 | * 0x12c420, reset en frame_ac == 3. Resto de enemigos (a6 == 1): |
+| 0x1c64c8 | (global ELF 0x1c64c8, via GOT slot 0x89E1C). drawMap la blitea con UN |
+| 0x1da100 | - Shake: 0x100a0e (flag), 0x100a0f (amplitud, cap 2), 0x1da100 (signo). (+2) |
+| 0x1dc178 | (color/alpha globales ELF 0x1dc178/0x1dc17c si el screen effect lo pide). (+1) |
+| 0x1dc17c | (color/alpha globales ELF 0x1dc178/0x1dc17c si el screen effect lo pide). (+1) |
+| 0x1dc180 | - si (w,h) fisico != view -> flag ELF 0x1dc180 = 1 (letterbox) y (+3) |
+| 0x1dc184 | - ELF 0x1dc188 / 0x1dc184: **screen_offX/offY = render_w >> 1 / render_h >> 1**. (+4) |
+| 0x1dc188 | - ELF 0x1dc188 / 0x1dc184: **screen_offX/offY = render_w >> 1 / render_h >> 1**. (+4) |
+| 0x1dc18c | - ELF 0x1dc190 / 0x1dc18c: **W/H de render** (los que updateCamera usa como (+3) |
+| 0x1dc190 | - ELF 0x1dc190 / 0x1dc18c: **W/H de render** (los que updateCamera usa como (+3) |
+| 0x1dc194 | 0x1dc190 render_w, 0x1dc18c render_h, 0x1dc198/0x1dc194 viewport ideal, |
+| 0x1dc198 | 0x1dc190 render_w, 0x1dc18c render_h, 0x1dc198/0x1dc194 viewport ideal, |
+| 0x1dc19c | - ELF 0x1dc1a0 / 0x1dc19c: W/H fisicos (param_1/param_2, sin tocar). (+2) |
+| 0x1dc1a0 | - ELF 0x1dc1a0 / 0x1dc19c: W/H fisicos (param_1/param_2, sin tocar). (+3) |
+| 0x1dc1ac | - ELF 0x1019fc unit array (stride 0x1e0), 0x1dc1ac tabla de objetos (0x10/obj), (+1) |
+| 0x1dc1b4 | - ELF 0x1dc1b8/0x1dc1b4 camara publicada para el resto del motor. (+1) |
+| 0x1dc1b8 | - Antes de blitear, escribe camX_draw/camY_draw en globals ELF 0x1dc1b8 / (+1) |
+| 0x1ea100 | * 0x1ea100/0x10fdb0 (counter_b +1 por drawMapObject en el tick); (+4) |
+| 0x1ec180 | (= Ghidra 0x1ec180-0x1ec1a0; misma zona que usa updateCamera): |
+| 0x1ec184 | * contadores de pantalla (SCRWIDTH 0x1ec190, CX 0x1ec188, CY 0x1ec184) |
+| 0x1ec188 | * contadores de pantalla (SCRWIDTH 0x1ec190, CX 0x1ec188, CY 0x1ec184) |
+| 0x1ec18c | /* screenW/screenH 0x1ec190/0x1ec18c: ahora vienen del canvas dinamico |
+| 0x1ec190 | * contadores de pantalla (SCRWIDTH 0x1ec190, CX 0x1ec188, CY 0x1ec184) (+1) |
+| 0x1ec1a0 | (= Ghidra 0x1ec180-0x1ec1a0; misma zona que usa updateCamera): |
+| 0x781ec | - `.got` (sh_addr=0x791ec, sh_offset=0x781ec) y `.data` (sh_addr=0x7a000, |
+| 0x78df0 | * Fuente: extracted/pdc/setUnitStatus.c (Ghidra 0x78df0 -> ELF 0x68df0), |
+| 0x78ecc | * updateUnitActionCount.c (0x78ecc -> 0x68ecc), spawnBossMonster.c |
+| 0x79000 | sh_offset=0x79000) tienen `file_off = vaddr - 0x1000`; `.bss` (addr |
+| 0x791ec | - `.got` (sh_addr=0x791ec, sh_offset=0x781ec) y `.data` (sh_addr=0x7a000, |
+| 0x79240 | *   GRP_SetScale(n) @0x79240: factor = n*0.1 + 1.0 (DAT_00079268 = 0.1f). (+4) |
+| 0x79268 | (constante del pool 0x79268 = 0x3dcccccd = 0.1f). |
+| 0x7928c | /* GRP_SetScaleType(0): no-op efectivo (GRP_getScaleType @0x7928c sin |
+| 0x792e0 | *   type = (u8)ITEM_DATA[id*9 + 0]        (slot GOT 0x792e0) |
+| 0x79318 | @0xc378e (120 x 0x10, u16@+4 = nivel extra en maptype 1); 0x79318 -> (+1) |
+| 0x79324 | 0x794bc -> hardcoreMode @0x1164fc; 0x79324 -> currentFieldMap |
+| 0x79328 | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
+| 0x79370 | *   GRP_FillBox @0x79370: mode 0 = rect entero, mode 1 = 3 rects con bordes (+4) |
+| 0x793b8 | maptype 6); 0x793b8 -> ptr runtime @0x110864 (copia viva de CHAR_DATA, |
+| 0x79468 | /* GRP_DrawBox @0x79468 (case 1 del jumptable). */ |
+| 0x794bc | 0x794bc -> hardcoreMode @0x1164fc; 0x79324 -> currentFieldMap |
+| 0x79508 | 0x79508 -> MAP_DATA @0xbe2d6 (278 x 0x24: +0 maptype s16, +8 nivel, |
+| 0x79510 | - Puntero estático @ELF `0x79510` (Ghidra `0x89510`) → tabla @ELF |
+| 0x79514 | 0x79514/0x79518 apuntan a .bss, arrays runtime). (+1) |
+| 0x79518 | 0x79514/0x79518 apuntan a .bss, arrays runtime). (+1) |
+| 0x7951c | * (0x101 records @ELF 0xc2f5c via slot GOT 0x7951c); (+3) |
+| 0x79520 | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
+| 0x79550 | - Slots: 0x79564 -> byte @0x11bbf6 (grupo de clase, s8); 0x79550 -> |
+| 0x79564 | - Slots: 0x79564 -> byte @0x11bbf6 (grupo de clase, s8); 0x79550 -> |
+| 0x7956c | bytes @0x11bc09 (clase por grupo, s8); 0x7956c -> BLADE_DUNGEON_DATA |
+| 0x79640 | *   price = *(u32*)&ITEM_PRICE_DATA[id*4]  (slot GOT 0x79640) (+2) |
+| 0x796ac | /* heroSel @0x10e998 (GOT 0x796ac), dialogImgNumber, tmpHeroUnit y los |
+| 0x798dc | (u16)*(P+0x90), case 10 usa (s16)*(P+0x20)); 0x798dc -> waveLevel-add |
+| 0x799b8 | - Slots: 0x799b8 -> CHAR_DATA @0x10049c (stride 0x1a: +0 kind u8, +2 u16 |
+| 0x79a9c | 0x79a9c -> CLASS_BASE_STAT_DATA @0x100460 (consumidor localizado). |
+| 0x79b98 | @0x110a14 (u16, maptype 5); 0x79b98 -> waveLevel @0x10fdbe (u16, |
+| 0x79bb8 | - **hero_skill_motion @ELF 0xd91c8** (via GOT slot 0x79bb8, R_ARM_RELATIVE): (+1) |
+| 0x79bf8 | - `skillDescTable` @ELF **0xd9a66** (slot 0x79bf8): entradas de 0x12=18 B, |
+| 0x79c80 | - Se guarda en el global **byte @0x1109cc** (slot GOT 0x79c80) por el setter |
+| 0x79ca0 | **@0x11c470** (slot 0x79ca0) = **timer universal** de la AI de boss |
+| 0x79d08 | 5. Contador de repeticiones **@0x11c440** (slot 0x79d08) = `data[idx2]` |
+| 0x79eb4 | Globales (slots GOT del binario; base r5 = 0x79eb4, pc SIN alinear — |
+| 0x7a000 | - `.got` (sh_addr=0x791ec, sh_offset=0x781ec) y `.data` (sh_addr=0x7a000, |
+| 0x7a00c | - `charImageDefine` @ELF 0x7a00c: array stride 0x16 (11 u16). (+1) |
+| 0x7b8f8 | - `setPartyDefine` @ELF 0x7b8f8: array stride 0x14 (10 u16) indexado por (+1) |
+| 0x7baf4 | * (ldrsh r0,[r6] + bl 0x7baf4), tanto en C==10 (0x36a68, (+2) |
+| 0x7bb80 | /* decideRunByRandomRate @0x7bb80 (consume rand_less(10000) siempre). */ (+1) |
+| 0x7bd74 | - UTIL_ByteToInt @0x7bd74 = BIG-endian 4 B; UTIL_ByteToShort @0x7bd9e = BIG-endian 2 B. |
+| 0x7bd9e | - UTIL_ByteToInt @0x7bd74 = BIG-endian 4 B; UTIL_ByteToShort @0x7bd9e = BIG-endian 2 B. |
+| 0x7bfc4 | beq -> liberar los 12 steps (free(cutSceneData[i]), 0x7bfc4 = free) y fin |
+| 0x89250 | dependiente del tick global `*(ELF 0x89250)` y de la unidad jugador (+2) |
+| 0x8925c | unsigned char cursor;        /* 0x10edf0 (GOT 0x8925c) */ |
+| 0x89268 | \| 0x89268 \| kill_count_tbl[4] \| 0 \| addKill \| |
+| 0x8926c | \| 0x8926c \| combo_max_tbl[4] \| 0 \| addHit \| |
+| 0x892bc | uint8_t *load_img;           /* base_24, elem 24 de 0x11c7b4 (GOT 0x892bc) */ |
+| 0x892e0 | \| 0x892e0 \| tbl9 (9 B por kind) \| 0 \| runtime \| |
+| 0x89318 | - `isHeroUnit @0x68d48` = `u[0] == *(byte*)0x89318` — "es la unidad líder", (+3) |
+| 0x89320 | \| 0x89320 \| leader-count \| 0 \| runtime \| |
+| 0x89324 | * *(short*)(*(0x89324)) * 0x24 + MAP_DATA (*(0x89508)), short@+0 == 6 (+4) |
+| 0x89328 | 2. paso 1: `loadMap(map, mapId, 1)` — llamada en 0x657c2 (map en global 0x89420, mapId short en 0x89328) |
+| 0x89350 | (`drawObjectShadow(img, x, y-6)` si el byte global `*(ELF 0x89350) < 2`) |
+| 0x89354 | \| 0x89354 \| gate dir \| 0 \| no encontrado \| |
+| 0x89370 | (x e y, u16 c/u, máx 20 entradas, contador en `*(ELF 0x89370)`). (+1) |
+| 0x89378 | \| 8 \| 0x3580e \| 0 \| dialogStore @0x893A4 = s3; completa + setGameStatusGamePlaying(2) @0x5a8c4 (el sistema de dialogo toma el control; al cerrar, el c |
+| 0x893cc | int load_type;               /* 0x106750 (GOT 0x893cc) */ |
+| 0x893d0 | int game_play_status;        /* 0x106758 (GOT 0x893d0) */ |
+| 0x893d8 | unsigned char paso;          /* 0x10674c (GOT 0x893d8) */ |
+| 0x893dc | unsigned char total;         /* 0x10674a (GOT 0x893dc) */ |
+| 0x8941c | (Ghidra 0x8941c), que `drawMap` pinta 1:1 con la cámara. |
+| 0x89420 | (`base + v*0x10`, base = `*(ELF 0x89420)`): un struct compartido por (+1) |
+| 0x8945c | (2 B **LE**); cursor y buffer en globals (buffer ptr = Ghidra 0x8945c). |
+| 0x89460 | Globals (ancla Ghidra 0x89EB4): buffer del lector 0x8945C, cursor 0x89460, |
+| 0x89480 | * flag @0x89480 este activo; el op6 @0x356cc lo anima. */ (+6) |
+| 0x89484 | * @0x89484 = 0 negro via 0x7ce00, setAlpha nivel/255 via 0x7cda0, rect (+4) |
+| 0x89488 | * 0x79370): alfa = nivel @0x89488 (0=visible, 0xff=negro). sub0 (dir 0) (+7) |
+| 0x89490 | la tabla de direccion @0x89490 + updateCamera 0x34098) acaba en (+3) |
+| 0x89494 | `eventos_base + i*0x100` (globals: base = `*(ELF 0x89494)`). (+1) |
+| 0x894a4 | - **M2b (combo/arma)**: rama líder de commonAct (0x899a8/0x899a4/0x894a4), (+1) |
+| 0x894c4 | \| 0x894c4 \| counts[4] \| 0 \| addNewUnit \| |
+| 0x89500 | \| `+0x519E` \| cámara X (short) — publicada al global 0x89500 \| |
+| 0x89504 | \| `+0x51A0` \| cámara Y (short) — publicada al global 0x89504 \| |
+| 0x89508 | * *(short*)(*(0x89324)) * 0x24 + MAP_DATA (*(0x89508)), short@+0 == 6 (+4) |
+| 0x89510 | - Puntero estático @ELF `0x79510` (Ghidra `0x89510`) → tabla @ELF (+1) |
+| 0x89514 | La celda 0xB7 usa los arrays en `*(ELF 0x89514)` / `*(ELF 0x89518)` (+1) |
+| 0x89518 | La celda 0xB7 usa los arrays en `*(ELF 0x89514)` / `*(ELF 0x89518)` (+1) |
+| 0x8951c | `base + 0xfffff660/64/68` (= 0x89514/0x89518/0x8951c Ghidra). **Los valores |
+| 0x895c0 | /* esquiva derivada de buffs (unidad global 0x895c0 + tbl9); (+1) |
+| 0x895cc | \| 0x895cc \| skill_use_tbl (0x62×0x1a, short@+4 = kind) \| 0 \| runtime \| |
+| 0x89658 | short logo_alpha;            /* 0x11c5ca (GOT 0x89658) */ |
+| 0x8965c | uint8_t *tmp_img;            /* 0x11c5cc (GOT 0x8965c) */ |
+| 0x89660 | int counter;                 /* 0x10ede8 (GOT 0x89660) */ |
+| 0x89698 | * pendiente 0x89698 no existe aqui: audio_play_bgm es sincrono. */ |
+| 0x8969c | int game_menu_status;        /* 0x10edec (GOT 0x8969c) */ |
+| 0x8980c | **tabla de quests bss** (puntero @0x8980c, la lee el op 2 y drawWarStat). |
+| 0x89840 | * flags de buffer de dialogo 0x89844/0x89840 (loadDialogBuffer (+1) |
+| 0x89844 | * flags de buffer de dialogo 0x89844/0x89840 (loadDialogBuffer (+1) |
+| 0x898e0 | \| helmet +6  \| Ghidra 0x898e0 → .bss 0x10f82c \| 0x8993c → ELF 0x7cc67 (14 B) \| 0x7cc75 (u8×2) \| 40 \| |
+| 0x898e8 | \| head +7    \| 0x898e8 → 0x10f750 \| 0x89938 → 0x7cbc2 (55 B) \| 0x7cbf9 (u8×2) \| 55 \| |
+| 0x898f0 | \| body +8    \| 0x898f0 → 0x10f4a0 \| 0x89934 → 0x7c89e (116 B) \| 0x7c912 (u16×2, stride 4) \| 172 \| |
+| 0x898f8 | \| sword +0xa \| 0x898f8 → 0x10f3ac \| 0x8994c → 0x7c7e7 (61 B) \| 0x7c824 (u8×2) \| 61 \| |
+| 0x89900 | \| shield +0xb\| 0x89900 → 0x10f2f0 \| 0x89954 → 0x7c75a (47 B) \| 0x7c789 (u8×2) \| 47 \| |
+| 0x89908 | \| armor +0xc \| 0x89908 → 0x10f1a4 \| 0x89940 → 0x7c67d (55 B) \| 0x7c6b4 (u8×2) \| 83 \| |
+| 0x89910 | \| rh +0xd    \| 0x89910 → 0x10f0a8 \| 0x89950 → 0x7c5e6 (25 B) \| 0x7c5ff (u8×2) \| 63 \| |
+| 0x89918 | \| lh +0xe    \| 0x89918 → 0x10efe8 \| 0x89958 → 0x7c572 (20 B) \| 0x7c586 (u8×2) \| 48 \| |
+| 0x89920 | \| boots +0xf \| 0x89920 → 0x10ef30 \| 0x89944 → 0x7c504 (18 B) \| 0x7c516 (u8×2) \| 46 \| |
+| 0x89928 | \| etc +0x10  \| 0x89928 → 0x10ee80 \| 0x89948 → 0x7c49c (16 B) \| 0x7c4ac (u8×2) \| 44 \| |
+| 0x89934 | \| body +8    \| 0x898f0 → 0x10f4a0 \| 0x89934 → 0x7c89e (116 B) \| 0x7c912 (u16×2, stride 4) \| 172 \| |
+| 0x89938 | \| head +7    \| 0x898e8 → 0x10f750 \| 0x89938 → 0x7cbc2 (55 B) \| 0x7cbf9 (u8×2) \| 55 \| |
+| 0x8993c | \| helmet +6  \| Ghidra 0x898e0 → .bss 0x10f82c \| 0x8993c → ELF 0x7cc67 (14 B) \| 0x7cc75 (u8×2) \| 40 \| |
+| 0x89940 | \| armor +0xc \| 0x89908 → 0x10f1a4 \| 0x89940 → 0x7c67d (55 B) \| 0x7c6b4 (u8×2) \| 83 \| |
+| 0x89944 | \| boots +0xf \| 0x89920 → 0x10ef30 \| 0x89944 → 0x7c504 (18 B) \| 0x7c516 (u8×2) \| 46 \| |
+| 0x89948 | \| etc +0x10  \| 0x89928 → 0x10ee80 \| 0x89948 → 0x7c49c (16 B) \| 0x7c4ac (u8×2) \| 44 \| |
+| 0x8994c | \| sword +0xa \| 0x898f8 → 0x10f3ac \| 0x8994c → 0x7c7e7 (61 B) \| 0x7c824 (u8×2) \| 61 \| |
+| 0x89950 | \| rh +0xd    \| 0x89910 → 0x10f0a8 \| 0x89950 → 0x7c5e6 (25 B) \| 0x7c5ff (u8×2) \| 63 \| |
+| 0x89954 | \| shield +0xb\| 0x89900 → 0x10f2f0 \| 0x89954 → 0x7c75a (47 B) \| 0x7c789 (u8×2) \| 47 \| |
+| 0x89958 | \| lh +0xe    \| 0x89918 → 0x10efe8 \| 0x89958 → 0x7c572 (20 B) \| 0x7c586 (u8×2) \| 48 \| |
+| 0x8995c | - zorder_table confirmada: GOT 0x8995c → ELF 0x7cfac. (+1) |
+| 0x8996c | - **Presentación (hooks)**: setDamagePrint pool 0x8996c (hook → HUD/CLI), (+2) |
+| 0x899a0 | \| 0x899a0 \| boss_damage_status (4) \| 0 \| runtime \| |
+| 0x899a4 | - **M2b (combo/arma)**: rama líder de commonAct (0x899a8/0x899a4/0x894a4), (+2) |
+| 0x899a8 | - **M2b (combo/arma)**: rama líder de commonAct (0x899a8/0x899a4/0x894a4), (+2) |
+| 0x899b8 | \| 0x899b8 \| char_data ptr \| CHAR_DATA \| init \| |
+| 0x89a70 | \| 0x89a70 \| sword_active \| 0 \| searchSwordUnitAttack → 1 \| |
+| 0x89b48 | /* stats del atacante (par por mode-flag 0x89b48) y defensa del objetivo */ (+3) |
+| 0x89b4c | tabla dir 0x89490 (escritor no encontrado), varianza héroe (0x89b4c..58 + (+1) |
+| 0x89b58 | \| 0x89b4c..0x89b58 \| tablas varianza héroe \| 0 \| runtime (M2b) \| |
+| 0x89c34 | \| 0x89c34/0x89c3c/0x89c44 \| kill_prev/flag_f/flag_10 \| 0 \| addKill \| |
+| 0x89c38 | g_cenv.kill_streak = 1;   /* init del fichero (0x89c38) */ (+1) |
+| 0x89c3c | \| 0x89c34/0x89c3c/0x89c44 \| kill_prev/flag_f/flag_10 \| 0 \| addKill \| |
+| 0x89c44 | \| 0x89c34/0x89c3c/0x89c44 \| kill_prev/flag_f/flag_10 \| 0 \| addKill \| |
+| 0x89c48 | \| 0x89c48/0x89c4c/0x89c50 \| combo counter/byte/max \| 0 \| addHit \| |
+| 0x89c4c | \| 0x89c48/0x89c4c/0x89c50 \| combo counter/byte/max \| 0 \| addHit \| |
+| 0x89c50 | \| 0x89c48/0x89c4c/0x89c50 \| combo counter/byte/max \| 0 \| addHit \| |
+| 0x89c54 | \| 0x89c54/0x89c58 \| combo flag_f/flag_10 \| 0 \| addHit \| |
+| 0x89c58 | \| 0x89c54/0x89c58 \| combo flag_f/flag_10 \| 0 \| addHit \| |
+| 0x89c5c | \| 0x89250 / 0x89c5c \| hit_cur / hit_last \| 0 \| runtime \| |
+| 0x89eb4 | ## 5. Globals runtime (base GOT 0x89eb4, valores de fichero) (+2) |
+
+## 2. Offsets de unidad (stride 0x1e0) citados en el port
+
+Tabla completa con tipos: `docs/contract_unit.md` §2-4. Offsets citados en
+codigo/docs con al menos una linea de evidencia:
+
+| offset | evidencia |
+|---|---|
+| 0x00 | \| +0x00  \| u16    \| typeId / clase de dibujo                  \| |
+| 0x02 | \| +0x02  \| u16    \| charIdx (índice en charImageDefine, stride 0x16) \| |
+| 0x2 | \| 0 \| 0x35304 \| - \| seleccion de unidad: s3==0 -> primer isHeroUnit @0x68d48 en 0x28 unidades (stride 0x1e0); s3>0 -> (short)unit+0x2 == s3; no encont |
+| 0x04 | \| +0x04  \| u16    \| setname (= charImageDefine[charIdx].u16[0]) \| |
+| 0x06 | \| +0x06  \| u8     \| helmet image id (índice de traje)         \| |
+| 0x07 | \| +0x07  \| u8     \| head image id                             \| |
+| 0x08 | `status_96` en +0x08 (slot body del paperdoll) en vez de +0x96. Ahora |
+| 0xa | (s8)MAP_DATA[map+8] normal / (s16)MAP_DATA[map+0xa]+0x46 hardcore, exp |
+| 0x0a | \| +0x0a  \| u8     \| sword image id                            \| |
+| 0xb | (signed char)u[0xb], (signed char)u[0xc], |
+| 0x0b | \| +0x0b  \| u8     \| shield image id                           \| |
+| 0xc | &instr[0].F (la tabla de records del mapa, 256 B/record, ncond en +0xc); |
+| 0x0c | \| +0x0c  \| u8     \| armor image id                            \| |
+| 0xd | (`1 <= tx <= w-2`, `1 <= ty <= h-2`). Resultado = `board[tx*0x33+ty+0xd] == 0` |
+| 0x0d | \| +0x0d  \| u8     \| righthand image id                        \| |
+| 0xe | (signed char)u[0xd], (signed char)u[0xe], |
+| 0x0e | \| +0x0e  \| u8     \| lefthand image id                         \| |
+| 0xf | (signed char)u[0xf], (signed char)u[0x10], |
+| 0x0f | \| +0x0f  \| u8     \| boots image id                            \| |
+| 0x10 | (signed char)u[0xf], (signed char)u[0x10], |
+| 0x11 | -> u[0x11], +4 s16 -> u[0x18] y u[0x14]=cuadrado, +6 u16 -> u[0x83]); |
+| 0x12 | #define MM_TILE 2          /* createDetailMiniMap(0): 9*0x12/-10 + 0x12 */ |
+| 0x14 | * de CHAR_DATA (rec+0x14/0x16/0x18, byte bajo con signo, sin lookup de |
+| 0x16 | +0xa s16, +0x16 u16 elemento normal, +0x18 u16 elemento hardcore); |
+| 0x18 | *(int *)(u + 0x18) = v4; |
+| 0x1a | case 2: draw_line(vp, mid_x, by + 0x1a, mid_x, by + 0x24); break; |
+| 0x1b | \| 11 \| Opciones, guardar y cargar partida ausentes \| **GEOMETRIA 1:1 REAL (lote 2025-11-29, quejas: caja pequena/toggles enormes/superpuesto/KEYS inus |
+| 0x1c | *(int *)(leader + 0x1c) = atoi(argv[3]); |
+| 0x1d | * el id de particula iria a u[0x1dc]; el pool de particulas es deuda |
+| 0x1e | *(unsigned short *)(target + 0x1e) = 0; |
+| 0x1f | u[0x1f] = 0; |
+| 0x20 | (u16)*(P+0x90), case 10 usa (s16)*(P+0x20)); 0x798dc -> waveLevel-add |
+| 0x24 | *(int *)(leader + 0x24) = atoi(argv[5]); |
+| 0x25 | op_imgex(emit, env->img_e0, x + 4, y + 0x25, 4, 7, 1); |
+| 0x26 | case 10: draw_line(vp, bx + 0x18, by + 0x26, bx + 0x26, by + 0x18); break; |
+| 0x28 | *(int *)(leader + 0x28) = atoi(argv[6]); |
+| 0x2c | u[0x2c] = 0; |
+| 0x2d | u[0x2d] = 0; |
+| 0x2e | *(int *)(u + 0x1c) -= (int)u[0x2e]; |
+| 0x30 | uitext_push(text, title, 0x1a + 0x30, 0x16 + 0xb, 4, OPT_COL_TITLE); |
+| 0x31 | grp_draw_image_ex(vp, o1, w1, h1, vp->w / 2 + 0x31, vp->h / 2 - 2, 4); |
+| 0x32 | /* flecha der (SCRWIDTH-0x4b, CY+0x32, 0x28, 0x28) */ |
+| 0x33 | memset(grid, 0xff, (size_t)n_tiles * 0x33 + 0x33); |
+| 0x34 | "resetMyStat fase A: u[0x34]=%d", lv); |
+| 0x38 | *(int *)(u + 0x38) = 1; |
+| 0x3c | *(int *)(u + 0x3c) = 1; |
+| 0x40 | *(int *)(u + 0x40) = 1; |
+| 0x44 | *(int *)(u + 0x44) = 0; |
+| 0x46 | (s8)MAP_DATA[map+8] normal / (s16)MAP_DATA[map+0xa]+0x46 hardcore, exp |
+| 0x48 | *(int *)(u + 0x48) = 0; |
+| 0x4c | *(int *)(u + 0x4c) = 0; |
+| 0x50 | * la lista de NPCs (unitIndex + 0x50, count = unit_counts[2]). */ |
+| 0x54 | *(int *)(u + 0x54) = 0; |
+| 0x58 | *(int *)(u + 0x58) = 0; |
+| 0x5c | *(int *)(u + 0x5c) = 0; |
+| 0x60 | *(int *)(u + 0x60) = 0; |
+| 0x64 | *(unsigned short *)(u + 0x64) = 0; |
+| 0x66 | * con putNewAlert((s8)(C+0x66), 0x11). */ |
+| 0x68 | *(unsigned short *)(u + 0x68) = 0; |
+| 0x6a | *(unsigned short *)(u + 0x6a) = 0; |
+| 0x6c | (*(const unsigned char *)(leader + 0x6c) != 0) ? 0xc083ffu |
+| 0x6e | /* confirm (SCRWIDTH-0xf0, CY+0x6e, 200, 0x20): dialogImgNumber=0 + |
+| 0x70 | * confirma; u+0x70 era un campo distinto). El texto sale por |
+| 0x73 | fill_box_alpha(vp, cx - 0x1e, cy + 0x73, 0x96, 0x14, 0x000000, 0x7d); |
+| 0x75 | uitext_push(text, "Switch to Detail Map", cx + 0x2d, cy + 0x75, 4, |
+| 0x78 | *(unsigned short *)(u + 0x78) = 1; |
+| 0x7a | *(unsigned short *)(u + 0x7a) = 1; |
+| 0x7c | *(unsigned short *)(u + 0x7c) = 0; |
+| 0x7e | *(unsigned short *)(u + 0x7e) = 0; |
+| 0x80 | *(unsigned short *)(u + 0x80) = 0; |
+| 0x82 | * 0x118); labels alineados a la izquierda, toggle centrado en +0x82/+0xf0, |
+| 0x83 | ## 2. Velocidad real: `u[0x83]` px/frame |
+| 0x84 | u[0x84] = 1; |
+| 0x88 | *(int *)(leader + 0x88) = atoi(argv[7]); |
+| 0x8c | *(int *)(leader + 0x8c) = atoi(argv[8]); |
+| 0x90 | (10 u16 @0x11c570...) a 0, u[0x83] = 8, u[0x90] = 1. |
+| 0x92 | &cenv, att, *(const short *)(att + 0x92), |
+| 0x94 | (int)*(short *)(u + 0x94) / 0x12, u[0]); |
+| 0x96 | ## 7. Bucle de AI — `updateBossUnit` @0x5cd68 (estados `unit[0x96]`) |
+| 0x97 | (`back = getRotateDirection(u[0x97], 4)`, `dropUnit(board, px+dv[back]*18, |
+| 0x98 | - `unit[0x98]` = **anim-set / skill-set actual** (lo escribe `useBossSkill` |
+| 0x9a | \| 11 \| Opciones, guardar y cargar partida ausentes \| **GEOMETRIA 1:1 REAL (lote 2025-11-29, quejas: caja pequena/toggles enormes/superpuesto/KEYS inus |
+| 0xa0 | * (+0xa0, counts[1]). Entradas de 4 B con el pool-idx (divergencia |
+| 0xa1 | `u[0xa0] = u[0xa1] = 0`. |
+| 0xa2 | *(short *)(u + 0xa2) = |
+| 0xa4 | *(short *)(u + 0xa4) = (short)y; |
+| 0xa6 | "d9 %d\n", i, u[0xd8], *(short *)(u + 0xa6), |
+| 0xa7 | int status = (int16_t)(u[0xa6] \| (u[0xa7] << 8)); |
+| 0xac | * frame = unit[0xac] (contador de frames del skill). */ |
+| 0xae | *(unsigned short *)(u + 0xae) = (unsigned short)w10; |
+| 0xb4 | *(short *)(u + 0xb4) = 0; |
+| 0xb5 | *(short *)(u + 0xb5) = 0; |
+| 0xb6 | (signed char)u[0xb6])); |
+| 0xb7 | u[0xb7] = -1; |
+| 0xb8 | *(unsigned short *)(target + 0xb8) = 6; |
+| 0xbe | *(unsigned short *)(target + 0xbe) = |
+| 0xc0 | *(int *)(u + 0xc0) = 0; |
+| 0xc4 | *(int *)(u + 0xc4) = 0; |
+| 0xc8 | u[0xc8] = 0xff; |
+| 0xc9 | (signed char)u[0x12], u[0xc9], *(int *)(u + 0xcc), |
+| 0xca | - `setUnitStatus @0x68df0` (estado 5, golpe): guarda modo/escala en +0xca/+0xd0 y |
+| 0xcc | (signed char)u[0x12], u[0xc9], *(int *)(u + 0xcc), |
+| 0xd0 | *(int *)(u + 0xcc) = *(int *)(u + 0xd0); |
+| 0xd2 | p[2] = (uint8_t)((p[2] + 0xd2) / 2); p[3] = 0xff; |
+| 0xd4 | * setEnemyUnitType, que pone u[0xd4] = 0xff). */ |
+| 0xd5 | if (u[0xd5] < 0x80) { |
+| 0xd6 | *(short *)(u + 0xd6) = -1; |
+| 0xd7 | * box_x+0xd7, valor centrado en el mismo punto. Paginas PORT/KEYS |
+| 0xd8 | "d9 %d\n", i, u[0xd8], *(short *)(u + 0xa6), |
+| 0xd9 | *(short *)(u + 0x92), *(short *)(u + 0x94), u[0xd9]); |
+| 0xda | u[0xda] = 0; |
+| 0xdb | u[0xdb] = 0; |
+| 0xdc | /* initUnitAllBuffInfo @0x569a0: 11 buffs usados (+0xdc), 6 summon (+0x160), |
+
+## 3. Indice GOT por funcion (pdc -> slot DAT_)
+
+Cada entrada `DAT_000xxx` de un pseudocodigo es un slot de GOT; el valor
+cargado es el ancla/ptr de la seccion de globals de ese subsistema. Para
+resolver una direccion real: leer la entrada .got del slot en el ELF y
+sumar los offsets negativos del literal pool de la funcion.
+
+| funcion (pdc) | slots usados |
+|---|---|
+| ACTION_ATTACK_commonAct | 0x000642 |
+| BGM_GetSoundNumber | 0x0007c1 |
+| BGM_SetSoundNumber | 0x0007c1 |
+| GL_CopyScreen | 0x0007df, 0x0007e0 |
+| GL_CreateDataMultiTextTexture | 0x0007cc |
+| GL_CreateDataTextTexture | 0x0007cc |
+| GL_CreateMultiTextTexture | 0x0007cb |
+| GL_CreateSubTextureByImage | 0x0007ca, 0x0007cb |
+| GL_CreateTextTexture | 0x0007cb |
+| GL_DrawDataMultiString | 0x0007c7 |
+| GL_DrawDataString | 0x0007c6 |
+| GL_DrawLine | 0x0007cf |
+| GL_DrawMultiString | 0x0007c5 |
+| GL_DrawRect | 0x0007d0 |
+| GL_DrawShadowImage | 0x0007e1 |
+| GL_DrawShadowTexture | 0x0007da |
+| GL_DrawString | 0x0007c4 |
+| GL_DrawSubImage | 0x0007db |
+| GL_DrawSubImageEX | 0x0007de |
+| GL_DrawSubImageFull | 0x0007dc |
+| GL_DrawTexture | 0x0007d2 |
+| GL_DrawTextureEX | 0x0007d6, 0x0007d7, 0x0007d9 |
+| GL_FillRect | 0x0007d1 |
+| GL_FontInit | 0x0007c3 |
+| GL_GetAlpha | 0x0007cd |
+| GL_GetAlphaFloat | 0x0007cd |
+| GL_GetColor | 0x0007ce |
+| GL_GetFlipType | 0x0007ce |
+| GL_GetFontName | 0x0007c3 |
+| GL_GetFontSize | 0x0007c3 |
+| GL_GetFontType | 0x0007c2 |
+| GL_GetRotate | 0x0007ce |
+| GL_GetScale | 0x0007ce |
+| GL_GetSubStringWidth | 0x0007c3 |
+| GL_GraphicInit | 0x0007c8 |
+| GL_Init | 0x0007c8 |
+| GL_MakeTexture | 0x0007ca |
+| GL_ReleaseFont | 0x0007c2 |
+| GL_SetAlpha | 0x0007cd |
+| GL_SetClip | 0x0007cd |
+| GL_SetColor | 0x0007ce |
+| GL_SetCurrentBuffer | 0x0007e2 |
+| GL_SetFlipType | 0x0007ce |
+| GL_SetFontInfo | 0x0007c2 |
+| GL_SetFontType | 0x0007c2 |
+| GL_SetRotate | 0x0007ce |
+| GL_SetScale | 0x0007ce |
+| GRP_BufferEffect | 0x000799 |
+| GRP_BufferEffectExceptImage | 0x0007a7 |
+| GRP_BufferEffectUsingImage | 0x00079c, 0x0007a0 |
+| GRP_DrawBufferAlpha | 0x0007a9 |
+| GRP_Get16bitColor | 0x000792 |
+| GRP_GetBufOPLevel | 0x000792 |
+| GRP_GetBufferEffect | 0x000799 |
+| GRP_GetScale | 0x000792 |
+| GRP_GetTransparentColor | 0x000792 |
+| GRP_Init | 0x000799 |
+| GRP_ResetDrawPos | 0x000793 |
+| GRP_Set16bitColor | 0x000792 |
+| GRP_SetBufOPLevel | 0x000792 |
+| GRP_SetBufferEffect | 0x000797 |
+| GRP_SetScale | 0x000792 |
+| GRP_SetScaleType | 0x000792 |
+| GRP_SetTransparentColor | 0x000791 |
+| GRP_getScaleType | 0x000792 |
+| GameMainInit | 0x000330 |
+| JNI_CreateANSIMultiTextImage | 0x0002bc |
+| JNI_CreateANSITextImage | 0x0002bb |
+| JNI_CreateBitmapImage | 0x0002cc |
+| JNI_CreateDataImage | 0x0002b7 |
+| JNI_CreateImage | 0x0002b5 |
+| JNI_CreateSubImage | 0x0002b5 |
+| JNI_CreateSubImageByImage | 0x0002b6 |
+| JNI_CreateUTFMultiTextImage | 0x0002b8 |
+| JNI_CreateUTFTextImage | 0x0002b7, 0x0002b8 |
+| JNI_GetANSIMultiTextHeight | 0x0002bd |
+| JNI_GetANSITextWidth | 0x0002bc |
+| JNI_GetDataSize | 0x0002c3 |
+| JNI_GetPhoneModel | 0x0002cb |
+| JNI_GetPhoneNumber | 0x0002ca, 0x0002cb |
+| JNI_GetResourceData | 0x0002bf, 0x0002c0 |
+| JNI_GetResourceSize | 0x0002c0 |
+| JNI_GetUTFMultiTextHeight | 0x0002ba |
+| JNI_GetUTFTextWidth | 0x0002b9 |
+| JNI_IsPlayingBGMSound | 0x0002c5 |
+| JNI_LoadBGMResource | 0x0002c3, 0x0002c4 |
+| JNI_LoadData | 0x0002c2 |
+| JNI_PlayEffectSound | 0x0002c6 |
+| JNI_ReleaseBGMResource | 0x0002c4 |
+| JNI_RemoveData | 0x0002c2, 0x0002c3 |
+| JNI_SaveData | 0x0002c1 |
+| JNI_StartBGMSound | 0x0002c4 |
+| JNI_StartVibrator | 0x0002c9 |
+| JNI_StopAllEffectSound | 0x0002c6, 0x0002c7 |
+| JNI_StopBGMSound | 0x0002c5 |
+| JNI_StopVibrator | 0x0002ca |
+| JNI_loadEffectSound | 0x0002c6 |
+| Java_com_oddyarts_AurumBladeEXNative_Natives_nativeStart | 0x0002c8 |
+| Java_com_oddyarts_AurumBladeEXNative_Natives_ndkOpenGLInit | 0x0002b3 |
+| Java_com_oddyarts_AurumBladeEXNative_Natives_ndkSurfaceChanged | 0x0002b3 |
+| KStoJohabBytes | 0x00071e |
+| KStoJohabUint16 | 0x00071e |
+| LzmaDecode | 0x0007ac, 0x0007b0 |
+| NET_CloseSocket | 0x0007e5 |
+| NET_CloseSocket1 | 0x0007b2 |
+| NET_InitNetwork | 0x0007e4 |
+| NET_InitNetwork1 | 0x0007b0 |
+| NET_ReadByteInfo | 0x0007e6 |
+| NET_ReadData2 | 0x0007e9 |
+| NET_ReadDataInfo | 0x0007e7 |
+| NET_ReadIntInfo | 0x0007e6 |
+| NET_ReadShortInfo | 0x0007e6 |
+| NET_ReadStirngInfo | 0x0007e7 |
+| NET_RunNetwork | 0x0007b3 |
+| NET_TCPConnect | 0x0007e6 |
+| NET_WriteByteInfo | 0x0007e6 |
+| NET_WriteData2 | 0x0007e8 |
+| NET_WriteDataInfo | 0x0007e7 |
+| NET_WriteIntInfo | 0x0007e6 |
+| NET_WriteShortInfo | 0x0007e6 |
+| NET_WriteStringInfo | 0x0007e7 |
+| PNG_Calculate_CRC | 0x0007bf |
+| PNG_Make_CRC_Table | 0x0007be |
+| _FINI_0 | 0x0002b0 |
+| _INIT_0 | 0x00032f |
+| addGem | 0x00059c |
+| addHit | 0x0006b0 |
+| addKill | 0x0006af |
+| addNewUnit | 0x00056e |
+| attackEnemyInCircle | 0x000632 |
+| attackEnemyInRect | 0x000633, 0x000634 |
+| attackEnemyUsingSkill | 0x000675 |
+| bladeSimpleInfoKey | 0x00042d |
+| bladeSimpleInfoTouch | 0x00042d |
+| buttonInfoWindowKey | 0x000451 |
+| buttonInfoWindowTouch | 0x0003db |
+| buttonInfoWindowTouch2 | 0x00045a |
+| buyMultiItemPopupKey | 0x0003c2 |
+| buyMultiItemPopupTouch | 0x0003c5 |
+| calcScaledSize | 0x0005fa |
+| calculTextImage | 0x000724 |
+| callBossReadyAttackEffect | 0x0006cb |
+| callSystemPopup | 0x0002d0 |
+| callWebBrowser | 0x0002cf |
+| callWebView | 0x0002ce |
+| canBossDamage | 0x000577 |
+| canISave | 0x000446 |
+| cashItemPayquestionPopupIphoneTouch | 0x0004fa, 0x0004fb |
+| cashItemPayquestionPopupKey | 0x000304 |
+| cashItemPayquestionPopupTouch | 0x000304 |
+| cashShopTouch | 0x0004f3 |
+| changeInGameMenu | 0x0003ce |
+| changeWeaponPopupSelect | 0x0003cb |
+| checkActivatedSkillBuff | 0x000678 |
+| checkAndCreateArmor | 0x000541 |
+| checkAndCreateBody | 0x00053b |
+| checkAndCreateBoots | 0x000548 |
+| checkAndCreateEtclayer | 0x00054a |
+| checkAndCreateHead | 0x000539 |
+| checkAndCreateHelmet | 0x000537 |
+| checkAndCreateLefthand | 0x000545, 0x000546 |
+| checkAndCreateRighthand | 0x000543 |
+| checkAndCreateSetAndAnim | 0x00054d |
+| checkAndCreateShield | 0x00053f |
+| checkAndCreateSword | 0x00053d |
+| checkAndDo | 0x0005eb |
+| checkAndFreeArmor | 0x000541 |
+| checkAndFreeBody | 0x00053b |
+| checkAndFreeBoots | 0x000548 |
+| checkAndFreeEtclayer | 0x00054a |
+| checkAndFreeHead | 0x000539 |
+| checkAndFreeHelmet | 0x000537 |
+| checkAndFreeLefthand | 0x000546 |
+| checkAndFreeRighthand | 0x000544 |
+| checkAndFreeSetAndAnim | 0x00054d |
+| checkAndFreeShield | 0x00053f |
+| checkAndFreeSword | 0x00053d |
+| checkAndRemoveWarUnitToTarget | 0x000570 |
+| checkAutoLootItem | 0x0005f0 |
+| checkBlockSocketItem | 0x000743 |
+| checkCanUseSkillMap | 0x0005f4 |
+| checkCashDugeonMap | 0x00035a |
+| checkCraftAlchemy | 0x000384 |
+| checkCraftCrystal | 0x000383 |
+| checkDialogHeadAndEmoticon | 0x0005a4, 0x0005a6 |
+| checkDropObjOk | 0x0005e0 |
+| checkEmptySocketItem | 0x000743 |
+| checkEquipGroupTypeItem | 0x0006d1 |
+| checkEvent | 0x00034b, 0x00034d |
+| checkFreePowerDungeon | 0x00059f |
+| checkFullInven | 0x000751 |
+| checkFullStashInven | 0x000756, 0x000757 |
+| checkGatePos | 0x000574 |
+| checkHaveEvent | 0x000346 |
+| checkInvenItemUse | 0x0005f2 |
+| checkLefthandEquipGroupTypeItem | 0x0006d1 |
+| checkMonsterCostumeStatus | 0x00068d |
+| checkMoreFieldSpawn | 0x000654, 0x000655, 0x000656, 0x000657 |
+| checkNetworkStatus | 0x0002c7 |
+| checkNewFreePowerDungeon | 0x00059f |
+| checkNextFieldMovePos | 0x000345 |
+| checkNpcBox | 0x000345 |
+| checkOpenPackageItem | 0x000769 |
+| checkPackageItem | 0x000766 |
+| checkPositionMove | 0x000337 |
+| checkPositionMoveBoss | 0x000338 |
+| checkPositionMoveO | 0x000338 |
+| checkQuestItemNum | 0x000736, 0x000737 |
+| checkQuickSlotItem | 0x000399 |
+| checkRegistQuickSlotSkill | 0x000399 |
+| checkReturnKey | 0x00070b |
+| checkRighthandEquipGroupTypeItem | 0x0006d1 |
+| checkRunCutScene | 0x000352 |
+| checkSaveFile | 0x000707 |
+| checkShowQuest | 0x00043e |
+| checkSpecialComboKey | 0x0005b9 |
+| checkUseStatInit | 0x000736 |
+| checkWearItem | 0x0003ba |
+| checkWearItemInven | 0x000382 |
+| clearAllDialogEmoticon | 0x0005a6 |
+| clearDialogBuffer | 0x0005a7 |
+| clearDialogVariable | 0x0005a0 |
+| clearDropItem | 0x0005e0 |
+| clearFieldAllUnit | 0x00057a |
+| clearLocalBitmap | 0x0002b4 |
+| clearMapTile | 0x000333 |
+| clearMissile | 0x0005b4 |
+| clearUnitPosition | 0x000336 |
+| communityListKey | 0x0002d9 |
+| communityListTouch | 0x0002d8 |
+| controlCustomTouch | 0x000605 |
+| copyReadBuffer | 0x0007b1 |
+| craftItemPopupKey | 0x0003b2 |
+| createAttackEffect | 0x000330 |
+| createBackBuffer | 0x0007e3 |
+| createCashDungeonStruct | 0x000309 |
+| createCashItemListStruct | 0x0002fa |
+| createDetailMiniMap | 0x000498, 0x00049a |
+| createEffectObject | 0x00076c |
+| createEventBoss | 0x0006c0 |
+| createFullMap | 0x00049b |
+| createPackageItemStruct | 0x0002fb |
+| createParticleObject | 0x00077c |
+| createSkillEffect | 0x00066c |
+| createSkillObject | 0x0007b9 |
+| createSkillScreenEffect | 0x00066b |
+| createTempBuffer | 0x0007e3 |
+| crystalEquipPopupSelect | 0x0003b8 |
+| crystalEqupInvenQuestionPopupKey | 0x0003af |
+| crystalEqupInvenQuestionPopupTouch | 0x0003ae |
+| crystalExtractSelect | 0x0003b7 |
+| cutSceneKey | 0x000572 |
+| cutSceneTouch | 0x000572 |
+| decideRunByRandomRate | 0x0007bb |
+| deleteBackBuffer | 0x0007e1 |
+| deleteGroupUnit | 0x000591 |
+| deleteMovingEffectObject | 0x000670 |
+| deleteMultiItemPopupKey | 0x0003c7 |
+| deleteMultiItemPopupTouch | 0x0003c9 |
+| deletePet | 0x0006bd |
+| deleteTempBuffer | 0x0007e1 |
+| deleteUnit | 0x000591 |
+| destroyMonster | 0x000593 |
+| dialogKeyPressed | 0x0005ac |
+| dialogTouch | 0x0005ab |
+| downloadSaveDataKey | 0x0002ec |
+| downloadSaveDataTouch | 0x0002ec |
+| dragGameTouchEvent | 0x00032d |
+| dragTouchEvent | 0x000332 |
+| drawAlphaUnit | 0x0006ca |
+| drawBackAllEffect | 0x00078f |
+| drawBackScreenEffect | 0x000779, 0x00077a |
+| drawBasePopup | 0x0003b3 |
+| drawBladeSimpleInfo | 0x00042b, 0x00042c |
+| drawBossCanonBeam | 0x000776 |
+| drawBossMardukBeam | 0x000777 |
+| drawBossSkillLaser | 0x000776 |
+| drawButtonInfoWindow | 0x00039c |
+| drawButtonInfoWindow2 | 0x00039d, 0x00039e |
+| drawBuyMultiItemPopup | 0x00038a |
+| drawCancelButton | 0x00070c |
+| drawCashItemPayQuestionPopup | 0x000302, 0x000303 |
+| drawCashItemPayQuestionPopupIphone | 0x0004f7 |
+| drawCashShop | 0x0004f2 |
+| drawCharEquip | 0x000411 |
+| drawCharInfoBox | 0x0003fb, 0x0003fc |
+| drawCharString | 0x000725, 0x000726 |
+| drawChars | 0x000721, 0x000722 |
+| drawCommunityList | 0x0002d8 |
+| drawControlCustom | 0x000602 |
+| drawCraftCrystalPopup | 0x0003f8 |
+| drawCraftItemPopup | 0x0003fa |
+| drawCriticalPrint | 0x00058d |
+| drawCrystalEqupInvenQuestionPopup | 0x000381 |
+| drawCutScene | 0x000584 |
+| drawDamagePrint | 0x00056a, 0x00056b |
+| drawDarkBackground | 0x000502 |
+| drawDeleteMultiItemPopup | 0x00038c |
+| drawDetailMiniMap | 0x0004d4 |
+| drawDetailMiniMap2 | 0x0004d7, 0x0004d8 |
+| drawDialog | 0x0005af |
+| drawDownArrow | 0x00070b |
+| drawDownloadSaveData | 0x0002eb |
+| drawDropItem | 0x0005ed |
+| drawEmoticon | 0x00069a |
+| drawEquipDetail | 0x000414, 0x000415 |
+| drawForgeCrystalCraft | 0x000486, 0x000487 |
+| drawForgeEquipCraft | 0x00048d, 0x00048e |
+| drawForgeInchant | 0x000517, 0x000519, 0x00051a |
+| drawForgeMelting | 0x000514, 0x000515 |
+| drawForgeSoketting | 0x00051c, 0x00051d |
+| drawFrontAllEffect | 0x00078e |
+| drawFrontScreenEffect | 0x00077a |
+| drawGage | 0x00049e |
+| drawGameInfo | 0x0004eb |
+| drawGameTitle | 0x000392 |
+| drawGameUIActiveBox | 0x000718 |
+| drawGameUIBaseDialogueBox | 0x000716 |
+| drawGameUIBoardBox | 0x000718 |
+| drawGameUIBox | 0x000717 |
+| drawGameUICashItemBox | 0x0002ff |
+| drawGameUICashItemBoxIphone | 0x0004f0 |
+| drawGameUIDialogueBox | 0x000719 |
+| drawGameUIGemItemBoxIphone | 0x0004fc |
+| drawGameUIMapBox | 0x00071a |
+| drawGameUISubjectBox | 0x00071c |
+| drawGameUIWidthBox | 0x00071a |
+| drawGemShop | 0x0004fe |
+| drawGetGiftBox | 0x00071c |
+| drawGold | 0x00040f |
+| drawGrenade | 0x0005b6 |
+| drawHPMPGage | 0x00057e |
+| drawHeroBuffIcon | 0x00067f |
+| drawHeroInfo | 0x0004b3, 0x0004b4, 0x0004b5 |
+| drawImageAlphabet | 0x00070a |
+| drawImageNumber | 0x000709 |
+| drawImagePopup | 0x00037a |
+| drawInGameBagButton | 0x0004bb, 0x0004bc |
+| drawInGameMenuCharInfo | 0x0003ff, 0x000400, 0x000401, 0x000404, 0x000407 |
+| drawInGameMenuEquipItem | 0x000417 |
+| drawInGameMenuHelp | 0x0004ec |
+| drawInGameMenuInventory | 0x00041e, 0x00041f |
+| drawInGameMenuLostMemory | 0x0004d0 |
+| drawInGameMenuQuestBook | 0x000444, 0x000445 |
+| drawInGameMenuSelect | 0x000507 |
+| drawInGameMenuSetSystem | 0x000520 |
+| drawInGameMenuSkillTree | 0x000437, 0x00043b, 0x00043c |
+| drawInGameMenuStash | 0x0004c3 |
+| drawItemSelectPopup | 0x000422 |
+| drawItemSelectPopup2 | 0x000426 |
+| drawItemSimpleInfo | 0x0003e3, 0x0003e4, 0x0003e7, 0x0003e9 |
+| drawItemSimpleInfo2 | 0x0003ec, 0x0003ed, 0x0003f0, 0x0003f2, 0x0003f3 |
+| drawItemSimpleInfoUsingItemId | 0x0003f5 |
+| drawItemSimpleInfoUsingItemIdForCraft | 0x0003f6 |
+| drawItemTmpInven | 0x000421, 0x000422 |
+| drawItemTmpInven2 | 0x000425 |
+| drawKeyInfo | 0x0004d3 |
+| drawKill | 0x0006b1 |
+| drawLaserEffect | 0x000775 |
+| drawLeftArrow | 0x00070a |
+| drawLeftRightQuestionPopup | 0x000380 |
+| drawLoadGame | 0x0004af |
+| drawLoadStatus | 0x00032a, 0x00032b |
+| drawMainMenu | 0x000394 |
+| drawMainMenuBG | 0x000393 |
+| drawMainMenuHelp | 0x0004ee |
+| drawMainMenuOption | 0x0003d9 |
+| drawMakingItemPopup | 0x0003bc, 0x0003bd |
+| drawMap | 0x00033e |
+| drawMapBoard | 0x000494 |
+| drawMapBox | 0x000493 |
+| drawMapObject | 0x000563, 0x000566 |
+| drawMiniMap | 0x000511 |
+| drawMissile | 0x0005b6 |
+| drawMonsterBuffIcon | 0x000680 |
+| drawMutiBoxPopup | 0x000379 |
+| drawMyInventory | 0x000419, 0x00041c |
+| drawMyInventoryOnMenu | 0x00041d |
+| drawMyRankingInfo | 0x0002e1, 0x0002e2 |
+| drawMyStashInven | 0x0004be, 0x0004c0 |
+| drawNPCName | 0x000580, 0x000581 |
+| drawNetInputPhoneNumberPopup | 0x0004ea |
+| drawNetNoticePopup | 0x0002d5, 0x0002d6 |
+| drawNetProcessPopup | 0x0002d2 |
+| drawNetSendGiftSelectInvenPopup | 0x00037e |
+| drawNetworkCashShop | 0x000306 |
+| drawNetworkGetGift | 0x0002f8, 0x0002f9 |
+| drawNetworkGiftMenu | 0x0002ed |
+| drawNetworkMenu | 0x0002da |
+| drawNetworkSendGift | 0x0002f3 |
+| drawNewGame | 0x0004b0 |
+| drawNormalSizeUnit | 0x000550, 0x000554 |
+| drawObjectAnimation | 0x00055f |
+| drawOddyArtsLogo | 0x00038e |
+| drawOkPopupBox | 0x000385 |
+| drawOptionData | 0x000396 |
+| drawParticleObject | 0x00078e |
+| drawPowerDungeonMenu | 0x000504, 0x000505 |
+| drawProcessItem | 0x0004a1, 0x0004a4, 0x0004a5, 0x0004a7 |
+| drawProcessingAni | 0x00071d |
+| drawProcessingPopup | 0x00037c |
+| drawPublishLogo | 0x0003a7 |
+| drawQuestionPopup | 0x00037b |
+| drawQuickSlot | 0x0004e1, 0x0004e3 |
+| drawQuickSlot4iPad | 0x0004db, 0x0004dd |
+| drawQuickSlotPopup | 0x0004e4 |
+| drawRankingInfo | 0x000398, 0x000399 |
+| drawRedRushBeam | 0x000771 |
+| drawRightArrow | 0x00070b |
+| drawSaveSlot | 0x0004ae |
+| drawScalingUnit | 0x000557, 0x00055b |
+| drawSelectHero | 0x00050c |
+| drawSellMultiItemPopup | 0x000388 |
+| drawServerRankingInfo | 0x0002e6 |
+| drawSetDungeonMenu | 0x000503 |
+| drawShadow | 0x000570 |
+| drawShop | 0x00046c, 0x00046e |
+| drawShopInventory | 0x000466, 0x000468, 0x000469 |
+| drawSimpleInfoAni | 0x0005bf |
+| drawSimplePopup | 0x000379 |
+| drawSkillSimpleInfo | 0x000430, 0x000433 |
+| drawSmokeAnimation | 0x000560 |
+| drawStatUpgrade | 0x00040c |
+| drawTextImage | 0x000723 |
+| drawTouchEffect | 0x00032e |
+| drawUDCursor | 0x00070c |
+| drawUnit | 0x0006ca |
+| drawUnitEffect | 0x0006b7, 0x0006b8 |
+| drawUnitHalo | 0x00056f |
+| drawUnitImg | 0x000708 |
+| drawUpArrow | 0x00070b |
+| drawUploadSaveData | 0x0002e8, 0x0002e9 |
+| drawViolence | 0x0003a8 |
+| drawVirtualPad | 0x0005f8 |
+| drawVirtualPad4iPad | 0x0005fd, 0x0005fe |
+| drawWarStat | 0x0005c2, 0x0005c5, 0x0005c8, 0x0005cb, 0x0005cd |
+| drawWarpGate | 0x00050a |
+| drawYellowFocusBeam | 0x000772 |
+| dropUnit | 0x00033b |
+| dropValidCheck | 0x0005e2 |
+| elementDamage | 0x000576 |
+| encapData | 0x0005cd |
+| endEvenPlayTime | 0x000361 |
+| equipSetItemTypeCount | 0x00075d |
+| equiplimitvalue | 0x00076b |
+| eventGateCheck | 0x000347 |
+| eventPopupKey | 0x0005b4 |
+| fakeSaveGemData | 0x00059d |
+| fieldKeyPressed | 0x0005f7 |
+| flyMeToTheMoon | 0x000579 |
+| forgeCrystalCraftKey | 0x000488 |
+| forgeCrystalCraftTouch | 0x000489 |
+| forgeEnchantKey | 0x00047e, 0x00047f |
+| forgeEnchantTouch | 0x000480, 0x000481 |
+| forgeEquipCraftKey | 0x00048f |
+| forgeEquipCraftTouch | 0x000491 |
+| forgeMeltingKey | 0x000491 |
+| forgeMeltingTouch | 0x000492 |
+| forgeSokettingKey | 0x000481 |
+| forgeSokettingTouch | 0x000482 |
+| freeAllEffectImages | 0x00076e |
+| freeAllParticleImages | 0x00077d |
+| freeAttackEffectImages | 0x000770 |
+| freeCashDungeonInfo | 0x000362 |
+| freeCashDungeonStruct | 0x000308 |
+| freeCashItemListStruct | 0x0002f9 |
+| freeCombatEffectImgs | 0x000704, 0x000705 |
+| freeCutSceneImage | 0x000572 |
+| freeDialogHeadImg | 0x0005a0 |
+| freeEffectImage | 0x00076e |
+| freeEffectImagesByEffectType | 0x000770 |
+| freeEffectObjectUsingIndex | 0x00076b |
+| freeEmoticonImgs | 0x000705 |
+| freeItemIconImgs | 0x000705 |
+| freeMyAnim | 0x000691 |
+| freeMyArmor | 0x000691 |
+| freeMyBody | 0x000690 |
+| freeMyBoots | 0x000692 |
+| freeMyEtclayer | 0x000697 |
+| freeMyHead | 0x00068f |
+| freeMyHelmet | 0x00068f |
+| freeMyLefthand | 0x000692 |
+| freeMyRighthand | 0x000691 |
+| freeMyShield | 0x000690 |
+| freeMySword | 0x000690 |
+| freeObject | 0x000573 |
+| freeOpenImgs | 0x000703 |
+| freePackageItemStruct | 0x0002fb |
+| freeParticleObjectUsingIndex | 0x00077c |
+| freePigDungeonInfo | 0x000362 |
+| freePlayingImgs | 0x000704 |
+| freeSkillIconImgs | 0x000706 |
+| freeTmpImgs | 0x000706 |
+| freeTmpItemInven | 0x000739 |
+| gameMenuPaint | 0x000523 |
+| gamePlayingKeyReleased | 0x000572 |
+| gamePlayingPaint | 0x000662 |
+| gamePlayingPressTouch | 0x000608 |
+| gamePlayingPressTouch4iPad | 0x00060c |
+| gamePlayingReleaseTouch | 0x000608, 0x000609 |
+| gamePlayingReleaseTouch4iPad | 0x00060d |
+| gameTitleKey | 0x0003a4 |
+| gatherOverlapItem | 0x00075a |
+| gemShopTouch | 0x0004ff, 0x000500 |
+| getActionPopupType | 0x00039b |
+| getActiveSkillDetailDataIndex | 0x000669 |
+| getActiveSkillDetailDataTotalCounter | 0x000677 |
+| getActiveSkillRequireMp | 0x000676 |
+| getAutoLootState | 0x0005ee |
+| getBladeDataValue | 0x000683, 0x000684 |
+| getBladeSkill | 0x000686 |
+| getBladeSkillValue | 0x000685 |
+| getBodyCostumeImgIdx | 0x000699 |
+| getBossDataValue | 0x0006bf |
+| getBossSkillMotionAnimNumber | 0x0006c2 |
+| getBossSkillReadyMotionAnimNumber | 0x0006c1 |
+| getBossStatusGuardOff | 0x0006c0 |
+| getBoxUIInfo | 0x00038c |
+| getButtonInfoIndex | 0x00039b |
+| getButtonUIInfo | 0x00038d |
+| getCashDungeonMapIndex | 0x00035a |
+| getCashDungeonMonsterTotalCount | 0x00035b |
+| getCashDungeonPlayStruct | 0x00060d |
+| getCashDungeonTempStruct | 0x000309 |
+| getCashItemID | 0x0002fb |
+| getCashItemListTempStruct | 0x0002fa |
+| getCharSetType | 0x0006b3 |
+| getCheckCraftAlchemy | 0x000384 |
+| getCheckCraftCrystal | 0x000383 |
+| getColotInt | 0x0007cb |
+| getCostumeImgNo | 0x000699 |
+| getCrystalSocketCount | 0x000743 |
+| getCurrentMilliseconds | 0x0007c0 |
+| getCurrentSkillCount | 0x0007b9 |
+| getCurrentTime | 0x00057d |
+| getCurrentWeaponType | 0x0006b4 |
+| getDeadServerTime | 0x0007b1 |
+| getDeviceType | 0x0007c0 |
+| getDrawEventTime | 0x000377 |
+| getDrawItemInfoStartY | 0x0003cb |
+| getDrawItemInfoStartY2 | 0x0003d9 |
+| getDropItem | 0x0005e9 |
+| getEffectObjectUsingIndex | 0x00076b |
+| getEffectTotalFrame | 0x00076b |
+| getEnemyType | 0x0006b4 |
+| getEquipGroupItemId | 0x00074d |
+| getEquipItemPosFromInvenItem | 0x000739 |
+| getEquipItemWithEnemyLevel | 0x00074c |
+| getEventPlayTime | 0x000377 |
+| getEventTotalPlayTime | 0x000377 |
+| getExp | 0x0006fd |
+| getFPSEnvP | 0x0002c9 |
+| getFoodGroupItemId | 0x00073b |
+| getGameReadyStatus | 0x00057a |
+| getGameServiceType | 0x000701 |
+| getGetGiftListStruct | 0x0002f6 |
+| getHeroSkillMotionAnimNumber | 0x00068d |
+| getInvenCooltimeCounter | 0x0005f2 |
+| getItemIdInShop | 0x00075e |
+| getItemInfoTotalLine | 0x0003d9 |
+| getItemInvenType | 0x000729 |
+| getItemList | 0x000746, 0x000749, 0x00074a |
+| getItemListFromData | 0x000739 |
+| getItemSelectIndex | 0x000383 |
+| getItemSellPrice | 0x00073b |
+| getItemStrColor | 0x00039b |
+| getItemUseDataIdx | 0x000731 |
+| getItemUseDataType | 0x000731 |
+| getItemWeaponStyle | 0x000738 |
+| getLoadType | 0x000328 |
+| getLocaleType | 0x0002cc |
+| getLocalizedString | 0x0002cd |
+| getLogoStatus | 0x00038d |
+| getMachineInfoP | 0x0007b3 |
+| getMainInvenItemIndex | 0x000383 |
+| getMapParticleIndex | 0x00033b |
+| getMeltingResultRate | 0x00075c, 0x00075d |
+| getMeltingResutItemId | 0x00075d |
+| getMiniDirectionOld | 0x00070d |
+| getMovingSkillIndex | 0x00066a |
+| getMultiObjectCount | 0x00066a |
+| getNetConnectPointType | 0x0007b0 |
+| getNetDelayTime | 0x0007b0 |
+| getNetEmptyPacketSendTime | 0x0007b1 |
+| getNetHandleResult | 0x0007b1 |
+| getNetNoTouchTime | 0x0007b1 |
+| getNetRankingStruct | 0x0002d3 |
+| getNetworkP | 0x0007e3 |
+| getNetworkStruct | 0x0007b0 |
+| getNewAccessoryOpenCashBox | 0x00074f |
+| getNewCrystalOpenCashBox | 0x00074d |
+| getNewDefenseItemOpenCashBox | 0x00074f |
+| getNewItem | 0x00074e |
+| getNewWeaponOpenCashBox | 0x00074f |
+| getNextComboType | 0x0005b7 |
+| getNothingServerSaveData | 0x0002d3 |
+| getNoticeIndex | 0x0002d4 |
+| getNoticeTotalLineCount | 0x0002d5 |
+| getPackageItemExplanation | 0x000768 |
+| getPackageItemIndex | 0x000766 |
+| getPackageItemTempStruct | 0x0002fb |
+| getPassiveSkillDetailDataIndex | 0x00066a |
+| getPhoneModel | 0x000701 |
+| getPhoneNumber | 0x000701 |
+| getPlusAbilityByBuf | 0x000680 |
+| getPopupArea | 0x000377 |
+| getPopupInfo | 0x000378 |
+| getPopupNextStepType | 0x000377 |
+| getPopupType | 0x000377 |
+| getProcessTime | 0x00071d |
+| getProcessingType | 0x00037c |
+| getPstSkillObject | 0x0007b9 |
+| getQuestList | 0x000399 |
+| getRandom | 0x0007bb |
+| getRegistExperience | 0x0002d3 |
+| getResFileExt | 0x0007c2 |
+| getResFileName | 0x0007c1 |
+| getRewardFromTarget | 0x000610, 0x000613, 0x000614, 0x000615, 0x000616 |
+| getScreenEffect | 0x000779 |
+| getSelectIndex | 0x00038d |
+| getSelectedButtonType | 0x00039b |
+| getSendGiftInvenIndex | 0x0002ef |
+| getSendGiftInvenType | 0x0002ef |
+| getSendGiftItem | 0x0002f0 |
+| getSendGiftPhoneNumber | 0x0002ef |
+| getSendGiftPhoneNumberIndex | 0x0002ef |
+| getSetBonusIdx | 0x00075d |
+| getSetBonusValue | 0x000726 |
+| getSetItemTypeId | 0x00073a |
+| getSetNameDefineIdx | 0x0006c5, 0x0006c8 |
+| getSimpleInfo | 0x0005bf |
+| getSkillDetailDataValue | 0x000675 |
+| getSkillObject | 0x0007b8 |
+| getSortIndex | 0x000730 |
+| getStartDataP | 0x0007b3 |
+| getStatusValue | 0x000348 |
+| getTouchEvent | 0x00032e |
+| getUTFSTR | 0x0002be, 0x0002bf |
+| getUnitAffectedBuffIndex | 0x00066a |
+| getUnitFromPool | 0x00056d |
+| getUnitUseBuffIndex | 0x00066a |
+| getViewType | 0x000791 |
+| getWallDirection | 0x00069c |
+| getWeaponEffectDataIndex | 0x00076d |
+| getWeaponItemType | 0x000738 |
+| getWeaponStylePointIdx | 0x0006b8 |
+| goBackTownHero | 0x00065f |
+| gotoFaceBook | 0x0002cf |
+| handleCashDungeonQuestion | 0x000313 |
+| handleForge | 0x00051f |
+| handleGameOverUseItem | 0x0005aa |
+| handleItemInvenPopup | 0x0004e7, 0x0004e8 |
+| handleLogo | 0x00038e |
+| handleLootDropItem | 0x0005ea |
+| handlePurchaseResultOK | 0x000332 |
+| handlePutCouponItemToInven | 0x0002fa |
+| handleReadData | 0x000316 |
+| handleReadData1 | 0x0007b7 |
+| handleRemoveDropItem | 0x0005ee |
+| handleShopPopup | 0x00047d |
+| hitSwordAttack | 0x000640 |
+| hitTargetByLauncher | 0x000625 |
+| hitWeaponAttack | 0x000636 |
+| inGameMenuCharInfoKey | 0x000408, 0x000409 |
+| inGameMenuCharInfoTouch | 0x000409 |
+| inGameMenuEquipItemKey | 0x000459 |
+| inGameMenuEquipItemTouch | 0x000461 |
+| inGameMenuHelpKey | 0x000462 |
+| inGameMenuHelpTouch | 0x000462, 0x000463 |
+| inGameMenuItemInvenKey | 0x000456, 0x000457 |
+| inGameMenuItemInvenTouch | 0x00045f, 0x000460 |
+| inGameMenuLostMemoryKey | 0x0004d1 |
+| inGameMenuLostMemoryTouch | 0x0004d2 |
+| inGameMenuQuestBookKey | 0x000440, 0x000441 |
+| inGameMenuQuestBookTouch | 0x00043d |
+| inGameMenuSelectKey | 0x0004b7 |
+| inGameMenuSelectTouch | 0x0004ba |
+| inGameMenuSetSystemKey | 0x000447 |
+| inGameMenuSetSystemTouch | 0x000446 |
+| inGameMenuSkillTreeKey | 0x000454 |
+| inGameMenuSkillTreeTouch | 0x00045c, 0x00045d |
+| inGameMenuStashKey | 0x0004c6, 0x0004c7, 0x0004c8 |
+| inGameMenuStashTouch | 0x0004cb, 0x0004cd |
+| initAllPet | 0x0006b8 |
+| initAllRankingScore | 0x0002dc |
+| initCashDungeonMonsterCount | 0x00035b |
+| initCashDungeonPlayStruct | 0x00060d |
+| initCriticalPrint | 0x00056b |
+| initDamagePrint | 0x00056b |
+| initDefenseMode | 0x00063b |
+| initDropItem | 0x0005ee |
+| initEffectObject | 0x00077b |
+| initEventBoss | 0x0006be |
+| initFunction | 0x000327, 0x000328 |
+| initGamePlaying | 0x000639, 0x00063a |
+| initItemFunction | 0x000726 |
+| initNetData | 0x0007b4 |
+| initParticleEffectObject | 0x00077a |
+| initPopupInfo | 0x0003cb |
+| initRankingScore | 0x0002dd |
+| initScreenSize | 0x0002b2 |
+| initSendGiftPhoneNumber | 0x0002ef |
+| initSkillObject | 0x0007b8 |
+| initSound | 0x000689 |
+| initTouchEvent | 0x00032e |
+| initUIBaseBox | 0x00070e |
+| initUsingCrystalSlotInfo | 0x000750 |
+| initUtil_LIB | 0x0007be |
+| isAlert | 0x0005b3 |
+| isCardAll | 0x000750 |
+| isHeroUnit | 0x00068d |
+| isPad | 0x0007c0 |
+| isRecipeAll | 0x00074f |
+| isThisPortalUnit | 0x0006b8 |
+| isThisTouchPhone | 0x000791 |
+| itemSelectPopupKey | 0x0003dc |
+| itemSelectPopupTouch | 0x0003de |
+| itemSelectPopupTouch2 | 0x0003e0 |
+| keyPressed2 | 0x00032b |
+| keyReleased2 | 0x00032b |
+| leftRightQuestionPopupKey | 0x0003b0, 0x0003b1 |
+| leftRightQuestionPopupTouch | 0x0003b0 |
+| levelUp | 0x0006fd |
+| loadAllEffectImages | 0x00076d |
+| loadAllParticleImages | 0x00077c |
+| loadAttackEffectImages | 0x00076f |
+| loadBaseImg | 0x000703 |
+| loadCombatEffectImgs | 0x000704 |
+| loadCutSceneImage | 0x000571 |
+| loadData | 0x0005dc, 0x0005dd, 0x0005df, 0x0005e0 |
+| loadDialogBuffer | 0x0005a8 |
+| loadDialogHeadImg | 0x0005a0 |
+| loadEffectImage | 0x00076c |
+| loadEmoticonImgs | 0x000705 |
+| loadEvent | 0x000345 |
+| loadFieldEnemy | 0x00057a |
+| loadGameKey | 0x0003b6 |
+| loadGameTouch | 0x0003b4 |
+| loadGemDataFromFile | 0x0005d5 |
+| loadImageGameObject | 0x00055e |
+| loadItemIconImgs | 0x000705 |
+| loadJoypadFromFile | 0x00059f |
+| loadList | 0x00059b, 0x00059c |
+| loadMap | 0x00035e, 0x000361 |
+| loadObject | 0x000573 |
+| loadOpenImgs | 0x000703 |
+| loadOption | 0x0005f1, 0x0005f2 |
+| loadPlayingImgs | 0x000704 |
+| loadSkillIconImgs | 0x000706 |
+| loadTempGemFile | 0x0005d6 |
+| loadTile | 0x000334, 0x000335 |
+| mainMenuHelpKey | 0x0003a2 |
+| mainMenuHelpTouch | 0x0003a3 |
+| mainMenuKey | 0x0003a3 |
+| mainMenuTouch | 0x0003a4 |
+| makeDataPacket | 0x00030c, 0x00030f |
+| makeDataPacket1 | 0x0007b6 |
+| makeRecoverySaveData | 0x0002d4 |
+| makeSkillEffect | 0x00066d |
+| makeTempDataBuffer | 0x0007b2 |
+| makeWriteDataBuffer | 0x0007b2 |
+| mathCos | 0x0007bc |
+| mathSin | 0x0007bc |
+| miniMapKey | 0x00049d |
+| miniMapTouch | 0x00049c |
+| moveBoss2Target | 0x0006cc |
+| moveFieldUnitToTarget | 0x0006a5 |
+| moveItemInvenToStash | 0x000759 |
+| moveItemShopToInven | 0x000756 |
+| moveItemStashToInven | 0x000754 |
+| moveMap | 0x00069f |
+| moveMapP | 0x0006a1 |
+| moveMapSword | 0x0006a2 |
+| myRankingInfoKey | 0x000311 |
+| myRankingInfoTouch | 0x0002e2 |
+| netInputPhoneNumberPopupKey | 0x0003b1 |
+| netInputPhoneNumberPopupTouch | 0x00037d |
+| netNoticePopupKey | 0x0002d7 |
+| netSendGiftSelectInvenPopupKey | 0x0003b1 |
+| netSendGiftSelectInvenPopupTouch | 0x00037f |
+| networkCashShopKey | 0x000308 |
+| networkCashShopTouch | 0x000307 |
+| networkGetGiftKey | 0x000310 |
+| networkGetGiftTouch | 0x0002f9 |
+| networkGiftMenuKey | 0x0002ee, 0x0002ef |
+| networkGiftMenuTouch | 0x0002ee |
+| networkMenuKey | 0x0002db |
+| networkMenuTouch | 0x0002db |
+| networkSendGiftKey | 0x0002f5, 0x0002f6 |
+| networkSendGiftTouch | 0x0002f4 |
+| newGameKey | 0x0003b7 |
+| newGameMap | 0x000335 |
+| newGameTouch | 0x0003b5 |
+| newGameUnit | 0x00068c |
+| nextAlert | 0x0005b4 |
+| nextDialogSetting | 0x0005a7 |
+| normalHitUnit | 0x00061b, 0x00061e, 0x000622, 0x000625 |
+| openPaint | 0x00050f, 0x000510 |
+| optionDataKey | 0x0003d7 |
+| optionDataTouch | 0x0003d8 |
+| paintGame | 0x000331 |
+| paintGame2 | 0x00032f |
+| play | 0x00068a |
+| play2 | 0x00068c |
+| portalVisitCheck | 0x00057a |
+| powerDungeonMenuTouch | 0x000500 |
+| pressGameTouchEvent | 0x00032d |
+| pressTouchEvent | 0x000331 |
+| pressTouchKeyEvent | 0x00032f |
+| pushFootStep | 0x000351 |
+| putEvent | 0x000346 |
+| putItemToInven | 0x000753 |
+| putMissile | 0x0005b5 |
+| putNewAlert | 0x0005b3 |
+| putPackageItemToInven | 0x00076a |
+| putQuestReceiveData | 0x00056c |
+| questEmoticonCheck | 0x000350 |
+| questionPopupKey | 0x0003b2 |
+| questionPopupTouch | 0x00037b |
+| quickSlotPopupKey | 0x0003aa |
+| quickSlotPopupTouch | 0x0003ac, 0x0003ad |
+| rankingInfoTouch | 0x0003a1 |
+| readDataBoolean | 0x00059c |
+| readDataByte | 0x00059a |
+| readDataInt | 0x00059a |
+| readDataShort | 0x00059a |
+| readDataString | 0x00059c |
+| readyTouchPress | 0x00032d |
+| releaseAllEffectObjects | 0x00076b |
+| releaseAllParticleObjects | 0x00077c |
+| releaseAllSkillObjects | 0x0007b9 |
+| releaseGameTouchEvent | 0x00032e |
+| releaseTouchEvent | 0x000331, 0x000332 |
+| removeCopyItem | 0x00072f |
+| removeItemFromInven | 0x000730 |
+| removeItemFromInvenUseIdx | 0x000730 |
+| removeQuestReceiveData | 0x00056c |
+| removeShopItem | 0x000729 |
+| removeStashItem | 0x000728 |
+| removeUnitFromGroup | 0x00057d |
+| removeUnitPosition | 0x000335 |
+| requestPurchase | 0x0002c9 |
+| resetCombo | 0x0005b9 |
+| resetCutSceneAlphaEffect | 0x000566 |
+| resetGrenade | 0x0005ba |
+| resetJoyPad4iPad | 0x0005fb |
+| resetJoyPadTouchdata4iPad | 0x0005fc |
+| resetKill | 0x0006ae, 0x0006af |
+| resetMapBoard | 0x000336 |
+| resetMyMoney | 0x00070e |
+| resetMyStat | 0x0006d4, 0x0006d8, 0x0006db, 0x0006dc, 0x0006e1, 0x0006e4, 0x0006e7, 0x0006e8, 0x0006e9, 0x0006ec, 0x0006f0, 0x0006f4, 0x0006f6, 0x0006f8 |
+| resetSlotSum | 0x000385 |
+| resetSlotSumItemId | 0x000385 |
+| returnUnitToPool | 0x00056d |
+| runCutScene | 0x000355, 0x000359, 0x00035a |
+| runEvent | 0x000377 |
+| runEventOneLine | 0x000376 |
+| runNetwork | 0x0007b8 |
+| runResult | 0x000365 |
+| runSound | 0x00068b |
+| runVib | 0x00070c, 0x00070d |
+| saveData | 0x0005d2, 0x0005d4 |
+| saveGemData2File | 0x0005ce |
+| saveJoypad2File | 0x00059e |
+| saveList | 0x000595, 0x000596 |
+| saveOption | 0x000599, 0x00059a |
+| saveTempGemFile | 0x0005ce, 0x0005cf |
+| saveUseFreePowerDungeon | 0x0005a0 |
+| searchAndSetEnemyTarget | 0x00057c |
+| searchCloseTarget | 0x0005bb |
+| searchCloseTargetInsideRange | 0x0005bd |
+| searchDialogCheck | 0x00034e |
+| searchItemFromInven | 0x000729 |
+| searchItemFromStash | 0x000757 |
+| searchMissileSlot | 0x0005b4 |
+| searchSwordUnitAttack | 0x0005bf |
+| searchUnit | 0x000592 |
+| searchUnitByPos | 0x000592 |
+| selectHeroTouch | 0x0004a9 |
+| selectWeaponKey | 0x0004aa |
+| sellMultiItemPopupKey | 0x0003be |
+| sellMultiItemPopupTouch | 0x0003c0 |
+| serverRankingInfoKey | 0x0002e7 |
+| serverRankingInfoTouch | 0x0002e6 |
+| setAllUnitPosition | 0x000575 |
+| setAutoLootState | 0x0005ed |
+| setBladeSkillEffect | 0x000685, 0x000686 |
+| setBoomerangInitPos | 0x00066c |
+| setBossDifficultiy | 0x0006c0 |
+| setBossGuardOff | 0x0006bf |
+| setBossNextPattern | 0x0006cc |
+| setBossTargetArea | 0x0006cb |
+| setBoxUIInfo | 0x00038c |
+| setButtonInfoIndex | 0x00039b |
+| setButtonUIBaseInfo | 0x00038d |
+| setButtonUIInfoByBoxInfo | 0x00038d |
+| setCamera | 0x000340 |
+| setCanUseSkillMap | 0x0005f4 |
+| setCombo | 0x0005b8 |
+| setCriticalPrint | 0x00056b |
+| setCutScene | 0x000352 |
+| setDamagePrint | 0x000567 |
+| setDeadServerTime | 0x0007b1 |
+| setDeviceType | 0x0007c0 |
+| setDrawItemInfoStartY | 0x00039e |
+| setDrawItemInfoStartY2 | 0x0003cb |
+| setDrawLimit | 0x00033f |
+| setDropItem | 0x0005e7 |
+| setDropItemForEquip | 0x0005e5, 0x0005e6 |
+| setDungeonMenuTouch | 0x000501 |
+| setEnemyUnitType | 0x000697 |
+| setEventPopup | 0x0005b2, 0x0005b3 |
+| setGamePlayStatus | 0x000328 |
+| setGameReadyStatus | 0x000579 |
+| setGameServiceType | 0x000701 |
+| setGameSpeed | 0x0005f0 |
+| setGameStatusGameMenu | 0x0003a0, 0x0003a1 |
+| setGameStatusGamePlaying | 0x0005a9, 0x0005aa |
+| setHeroCharSetNumber | 0x00056d |
+| setHeroStartPos | 0x00068d |
+| setInvenCooltimeCounter | 0x0005f2 |
+| setInvenSameGroupTypeCooltime | 0x0005f3 |
+| setItem | 0x000742 |
+| setItemInfoTotalLine | 0x0003d9 |
+| setItemLevel | 0x00073e, 0x000742 |
+| setItemSelectIndex | 0x000383 |
+| setLoadType | 0x000329 |
+| setLocaleType | 0x0002ce |
+| setLogoStatus | 0x00038d |
+| setMapParticleIndex | 0x00033b |
+| setMyRankingInfo | 0x0002df |
+| setMyStat | 0x000700, 0x000701 |
+| setNetConnectPointType | 0x0007b0 |
+| setNetDelayTime | 0x0007b0 |
+| setNetEmptyPacketSendTime | 0x0007b1 |
+| setNetHandleResult | 0x0007b1 |
+| setNetNoTouchTime | 0x0007b0 |
+| setNetPopupDisConnect | 0x0002d3 |
+| setNetPopupFailConnect | 0x0002d2 |
+| setNewFreeMove | 0x000593, 0x000594 |
+| setNewUnitAndItem | 0x0005d9 |
+| setNothingServerSaveData | 0x0002d3 |
+| setNoticeIndex | 0x0002d4 |
+| setNoticeTotalLineCount | 0x0002d5 |
+| setNpcUnitType | 0x000697 |
+| setPackageItemInfoIphone | 0x000767 |
+| setPopupInfo | 0x0003b3 |
+| setPopupNextStepType | 0x000377 |
+| setPopupPos | 0x000378 |
+| setPopupType | 0x00039e |
+| setPressNumberButton | 0x00037d |
+| setProcessTime | 0x00071d |
+| setProcessingCounter | 0x00037c |
+| setProcessingType | 0x00037c |
+| setQuickSlotSameGroupTypeCooltime | 0x0005f3 |
+| setRegistExperience | 0x0002d3 |
+| setRegistQuickSlotCooltime | 0x0005f3 |
+| setScreenEffect | 0x000779 |
+| setSecurityKey | 0x0002c7, 0x0002c8 |
+| setSelectIndex | 0x00038d |
+| setSelectedButtonType | 0x00039b |
+| setSendGiftInvenIndex | 0x0002ef |
+| setSendGiftInvenType | 0x0002ef |
+| setSendGiftItem | 0x0002f0 |
+| setSendGiftPhoneNumber | 0x0002ef |
+| setSendSaveData | 0x0002d4 |
+| setShake | 0x000581 |
+| setSimpleInfo | 0x0005bf |
+| setSkillAffectedBuff | 0x000679 |
+| setSkillAllAffectedBuff | 0x00067b |
+| setSkillBuff | 0x00067b |
+| setSummonBuff | 0x000688 |
+| setTouchPhone | 0x000791 |
+| setUnitAttackDirection | 0x0005be |
+| setUnitImageNumber | 0x000695, 0x000696 |
+| setUnitMapObjPosition | 0x000336 |
+| setUnitStatus | 0x00068e |
+| setViewType | 0x000791 |
+| setWeaponDamageEffect | 0x00058f |
+| setWeaponEffectDataIndex | 0x00076d |
+| settingDisplayTxt | 0x000590 |
+| shareLoadData | 0x0005d7 |
+| shareSaveData | 0x0005cf |
+| shootGrenade | 0x0005bb |
+| shopItemReset | 0x00075f |
+| shopItemSet | 0x000763, 0x000765 |
+| shopKey | 0x000471, 0x000472, 0x000474, 0x000475 |
+| shopTouch | 0x000477, 0x000478, 0x00047b |
+| showGemDataChangeWarning | 0x0007c0 |
+| showHideObject | 0x00055e, 0x00055f |
+| skillHitUnit | 0x000629, 0x00062d, 0x000630, 0x000631 |
+| skipMakeEffect | 0x00066a |
+| sortAllItemInven | 0x00075b |
+| sortInventory | 0x00072c, 0x00072d |
+| sortItemInven | 0x00075b |
+| soundSetting | 0x000689 |
+| spawnBossMonster | 0x0006cc |
+| spawnMonster | 0x000593 |
+| spawnMyUnit | 0x0006ba |
+| specialFont | 0x00071e |
+| startEventPlayTime | 0x000361 |
+| startGameInit | 0x000329 |
+| statUpgradeTouch | 0x00040e |
+| stop | 0x00068b |
+| stopVib | 0x00070c |
+| stripItem | 0x0006fa |
+| stripItemInven | 0x0006f9 |
+| stuffPocketKey | 0x000427, 0x000428 |
+| successSaveFileUpload | 0x0002dc |
+| totalPopupKey | 0x0003b2 |
+| unitWarMove | 0x00064a, 0x00064d, 0x00064f |
+| updateAllEffectObject | 0x000771 |
+| updateAllParticleObject | 0x000780 |
+| updateAllPet | 0x0006ba |
+| updateAllSkillObject | 0x0007ba |
+| updateBaseMovingPos | 0x00066d |
+| updateBossUnit | 0x0006d0 |
+| updateCamera | 0x000343, 0x000344 |
+| updateCashDungeonMonsterTotalCount | 0x00035b |
+| updateChaseEnemyPos | 0x000671 |
+| updateCombo | 0x0005be |
+| updateCriticalPrint | 0x00056c |
+| updateDamagePrint | 0x000567 |
+| updateDrawWar | 0x0005f0 |
+| updateEnemyParty | 0x000647, 0x000648 |
+| updateEnemyUnitCommon | 0x000645, 0x000646, 0x000647 |
+| updateEventPlayTime | 0x000377 |
+| updateGame2 | 0x00032d |
+| updateGamePlaying | 0x000659 |
+| updateGolemCanonPos | 0x000673 |
+| updateGrenade | 0x000627, 0x000628 |
+| updateKill | 0x0006b0, 0x0006b1 |
+| updateLoad | 0x00032c |
+| updateMeteorPos | 0x000671 |
+| updateMissile | 0x00063e, 0x00063f |
+| updateMovingToEnemyPos | 0x00066f |
+| updateOurLeader | 0x000651, 0x000652 |
+| updateOurUnit | 0x0006bc, 0x0006bd |
+| updateRandomRotationMovingPos | 0x000672 |
+| updateRighthandRotationMovingPos | 0x00066e |
+| updateScreenEffect | 0x000779 |
+| updateShake | 0x00058f |
+| updateShurikenAttakPos | 0x000673 |
+| updateSkill | 0x00067d |
+| updateStraightPauseMovingPos | 0x00066e |
+| updateTimeCount | 0x00032d |
+| updateTouchPressCounter | 0x00032e |
+| updateUnitActionCount | 0x00068f |
+| updateUnitMovingForward | 0x000670 |
+| uploadSaveDataKey | 0x0002e9, 0x0002ea |
+| uploadSaveDataTouch | 0x0002e9 |
+| useBossSkill | 0x0006cd |
+| useItem | 0x000734, 0x000735 |
+| useSkill | 0x000677 |
+| useSlot | 0x0005f5 |
+| vib | 0x00070c |
+| virtualPad4iPadTouch | 0x0005ff |
+| virtualPadTouch | 0x0005fa |
+| volumeDown | 0x000689 |
+| volumeUp | 0x00068a |
+| warKeyFire | 0x000579 |
+| warpGateKey | 0x0004ab |
+| warpGateTouch | 0x0004ad |
+| wearItem | 0x0006fc |
+| wearItemWithData | 0x000766 |
+| writeDataBoolean | 0x000599 |
+| writeDataByte | 0x000594 |
+| writeDataInt | 0x000594 |
+| writeDataLong | 0x000598 |
+| writeDataNumberToString | 0x000596 |
+| writeDataShort | 0x000594 |
+| writeDataString | 0x00059c |

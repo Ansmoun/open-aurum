@@ -738,3 +738,294 @@ tail_not1:                                  /* 0x37a66 */
         s->button_info_window_touch2(screen_a + 0xa, 0x1e);
     return;                                 /* 0x37b06: add sp,#0x24; pop */
 }
+
+/* ---- unidad 3: handleShopPopup @ELF 0x37b5c..0x37d1a (Ghidra 0x47b5c) ---- */
+
+/* Tabla inline de multiplicadores @0x777f8 (pool 0x37d34 = 0x3fbe2,
+ * add r2,pc @0x37bf6 -> base 0x777dc + 0x1c): t = rec[0x12] con
+ * t <= 4; otro -> 0. Bytes: 1, 5, 0x0a, 1, 1. */
+static const int8_t popup_mult_tab[5] = {1, 5, 0x0a, 1, 1};
+
+/* Mensajes setPopupInfo (add r2,pc):
+ * 0x75d91 "KEY_STR_1915" (venta ok, bl-rama @0x37cee),
+ * 0x75daa "KEY_STR_1916" (compra ok, @0x37c9a),
+ * 0x75db7 "KEY_STR_1917" (sin dinero, @0x37cb6),
+ * 0x7632c coreano "inventario sin espacio!!" (@0x37cac).
+ * 4to arg constante: 0x37d5c = 0x00f03300 (sin dinero / sin espacio),
+ * 0x37d64 = 0x00fff9d7 (venta ok / compra ok); el .so esta ofuscado y
+ * esas words no son direcciones reales: se portan 1:1 como constantes. */
+#define MSG_VENDIDO     1915
+#define MSG_COMPRADO    1916
+#define MSG_SIN_DINERO  1917
+#define MSG_SIN_ESPACIO 0
+#define SPIF_C_NOMONEY  0x00f03300
+#define SPIF_C_OK       0x00fff9d7
+
+static const void *msg_vendido = (const void *)0x75d91;
+static const void *msg_comprado = (const void *)0x75daa;
+static const void *msg_sin_dinero = (const void *)0x75db7;
+static const void *msg_sin_espacio = (const void *)0x7632c;
+
+static int msg_id_of(const void *msg)
+{
+    if (msg == msg_vendido)
+        return MSG_VENDIDO;
+    if (msg == msg_comprado)
+        return MSG_COMPRADO;
+    if (msg == msg_sin_dinero)
+        return MSG_SIN_DINERO;
+    if (msg == msg_sin_espacio)
+        return MSG_SIN_ESPACIO;
+    return -1;
+}
+
+static int popup_get_sell_price(Shop *s, const void *rec)
+{
+    s->gisp_count++;
+    s->gisp_last_rec = (int)(size_t)rec;
+    if (s->get_item_sell_price)
+        return s->get_item_sell_price(rec);
+    return 0;
+}
+
+static void popup_reset_my_money(Shop *s, int price, int flag)
+{
+    s->rmm_count++;
+    s->rmm_last_price = price;
+    s->rmm_last_flag = flag;
+    if (s->reset_my_money)
+        s->reset_my_money(price, flag);
+}
+
+static void popup_spif(Shop *s, const void *msg, int c);
+static uint8_t popup_check_full(Shop *s, int id, int n);
+static void popup_put_item(Shop *s, int id, int n, int flag);
+static int popup_move_item(Shop *s, int id);
+static void popup_remove_shop_item(Shop *s, int id);
+static int popup_remove_item(Shop *s, int id, int n, int sort);
+
+/* handleShopPopup @0x37b5c (push {r4-r7,lr}; sub sp,#0x14). */
+void shop_popup(Shop *s, int param)
+{
+    const void *rec;
+    int price;
+    int full;
+
+    if (param == 4) {                       /* beq 0x37ba2 @0x37b64 */
+        s->dqp_count++;                     /* bl 0x27ab0 @0x37ba2 */
+        if (s->draw_question_popup)
+            s->draw_question_popup();
+        s->qpt_count++;                     /* bl 0x27b84 @0x37ba6 */
+        if (s->question_popup_touch)
+            s->question_popup_touch();
+        s->qpk_count++;                     /* bl 0x2b1f8 @0x37baa */
+        {
+            int kr = s->question_popup_key ? s->question_popup_key() : 0;
+
+            if (kr == 0)                    /* cmp r0,#0; bne @0x37bae */
+                return;                     /* b 0x37d18 */
+        }
+        if (s->g_10ede0 != 0)               /* ldrsb @0x37bb8; bne salir */
+            return;
+        goto dispatcher_body;
+    }
+    if (param > 4) {                        /* bgt 0x37b70 @0x37b68 */
+        if (param == 0xe) {                 /* cmp #0xe beq @0x37b70 */
+            s->dbmp_count++;                /* bl 0x2884c @0x37b86 */
+            if (s->draw_buy_multi_popup)
+                s->draw_buy_multi_popup();
+            s->bmt_count++;                 /* bl 0x2c2e8 @0x37b8a */
+            if (s->buy_multi_touch)
+                s->buy_multi_touch();
+            s->bmk_count++;                 /* bl 0x2c068 @0x37b8e */
+            if (s->buy_multi_key)
+                s->buy_multi_key();
+            return;
+        }
+        if (param == 0xf) {                 /* cmp #0xf beq @0x37b74 */
+            s->dsmp_count++;                /* bl 0x285dc @0x37b94 */
+            if (s->draw_sell_multi_popup)
+                s->draw_sell_multi_popup();
+            s->smt_count++;                 /* bl 0x2be84 @0x37b98 */
+            if (s->sell_multi_touch)
+                s->sell_multi_touch();
+            s->smk_count++;                 /* bl 0x2bd24 @0x37b9c */
+            if (s->sell_multi_key)
+                s->sell_multi_key();
+            return;
+        }
+    } else if (param == 0) {                /* cmp #0 beq @0x37b6a */
+        shop_touch(s);                      /* bl 0x37510 @0x37b7c */
+        shop_key(s);                        /* bl 0x36f00 @0x37b80 */
+        return;
+    }
+    s->dbp_count++;                         /* bl 0x2b2d8 @0x37d14 */
+    if (s->draw_base_popup)
+        s->draw_base_popup();
+    return;
+
+dispatcher_body:                            /* 0x37bb4 */
+    if (s->popup_flag != 0) {               /* ldrb r6 @0x37bc6;
+                                             * cmp #0; bne 0x37bd2 */
+        const int32_t *ptbl;
+        const uint8_t *kindp;
+        int id;
+        int mult;
+        int money;
+
+        rec = s->item_ptr ? s->item_ptr[0] : NULL;  /* ldr r3,[r4] */
+        if (rec == NULL)                    /* cmp #0 bne @0x37bd6 */
+            return;                         /* b 0x37d18 @0x37bd8 */
+        kindp = s->kind_ptr;                /* slot 0x79554 @0x37bda */
+        ptbl = s->price_table;              /* slot 0x79640 @0x37be6 */
+        {
+            unsigned k = kindp ? *kindp : 0;    /* ldrb @0x37bde */
+            int issel = (k - 3 <= 1);           /* subs #3; cmp #1; bhi */
+
+            if (issel) {                        /* 0x37bec: kind 3/4 */
+                int t = rec ? ((const uint8_t *)rec)[0x12] : 0;
+                                            /* ldrb [r3,#0x12] @0x37bec */
+                mult = 0;                   /* adds r4,r2,#0 (r2=0) */
+                if (t <= 4)                 /* cmp #4; bhi @0x37bf0 */
+                    mult = popup_mult_tab[t];   /* ldrb [r2,#0x1c] */
+                id = (int16_t)(((const uint8_t *)rec)[0] |
+                               (((const uint8_t *)rec)[1] << 8));
+                                            /* ldrsh [r3] @0x37bfe */
+                price = ptbl ? ptbl[id] : 0;    /* ldr [r7,r3] @0x37c06 */
+                price *= mult;                  /* muls r4,r3,r4 */
+                full = popup_check_full(s, id, 1);  /* bl 0x65074 */
+            } else {                        /* 0x37c14: kind otro */
+                intptr_t src;
+                int idx;
+
+                src = s->src_ptr ? *s->src_ptr : 0;  /* ldr [r3] */
+                if (s->dst_ptr)                 /* str r3,[r2] */
+                    *s->dst_ptr = src;
+                idx = (int8_t)s->g_10ea51;  /* slot 0x796cc ldrb+sxtb */
+                id = 0;
+                if (s->src_ptr && src) {
+                    const uint16_t *arr = (const uint16_t *)src;
+
+                    id = (int16_t)arr[idx]; /* ldrh [r2,r3] @0x37c2e */
+                }
+                full = popup_check_full(s, id, 1);  /* bl 0x65074 */
+                price = ptbl ? ptbl[id] : 0;    /* ldr [r7,r4] @0x37c3c */
+            }
+        }
+        money = s->money_ptr ? *s->money_ptr : 0;   /* **0x79380 */
+        if (money < price) {                /* cmp r3,r4; blt @0x37c46 */
+            popup_spif(s, msg_sin_dinero, SPIF_C_NOMONEY);
+            return;                         /* 0x37cb6 -> 0x37cbe..d00 */
+        }
+        if (full == 2) {                    /* cmp #2 beq @0x37c4e */
+            const int8_t *q;
+            int id2;
+            int r;
+
+            popup_reset_my_money(s, price, 1);  /* bl 0x60e54 @0x37c5a */
+            {
+                int k = (int8_t)(kindp ? *kindp : 0);   /* ldrb @0x37c60 */
+
+                if (k == 3) {               /* cmp #3 beq @0x37c68 */
+                    q = s->shop3_ptr;       /* slot 0x79748 @0x37c70 */
+                } else if (k == 4) {        /* cmp #4 bne @0x37c6c */
+                    q = s->shop4_ptr;       /* slot 0x7974c @0x37c74 */
+                } else {
+                    q = NULL;
+                    popup_put_item(s, id, 1, 0);    /* bl 0x65178 */
+                    goto spif_comprado;     /* 0x37c8e..96 -> 0x37c9a */
+                }
+                id2 = q ? (int)q[0] : 0;    /* ldrsb [r4,r0] @0x37c7a */
+                r = popup_move_item(s, id2);    /* bl 0x654dc @0x37c7c */
+                if (r != 0)                 /* cmp #0; beq @0x37c82 */
+                    popup_remove_shop_item(s, id2); /* bl 0x62840 */
+            }
+spif_comprado:
+            popup_spif(s, msg_comprado, SPIF_C_OK);
+            return;                         /* 0x37cfe..d04 */
+        }
+        if (full != 3)                      /* cmp #3 bne @0x37c52 */
+            return;                         /* b 0x37d18 */
+        popup_spif(s, msg_sin_espacio, SPIF_C_NOMONEY);
+        return;                             /* 0x37cac -> 0x37cbe..d00 */
+    }
+    /* VENTA (flag == 0) @0x37cca */
+    rec = s->item_ptr ? s->item_ptr[0] : NULL;  /* ldr r0,[r4] @0x37cca */
+    price = popup_get_sell_price(s, rec);   /* bl 0x63b4c @0x37ccc */
+    popup_reset_my_money(s, price, 0);      /* adds r1,r6 (r6=0); bl */
+    {
+        int id = 0;
+        int ret;
+
+        if (rec)
+            id = (int16_t)(((const uint8_t *)rec)[0] |
+                           (((const uint8_t *)rec)[1] << 8));
+                                            /* ldrsh [r3] @0x37cdc */
+        ret = popup_remove_item(s, id, 1, (int8_t)s->g_10ea51);
+                                            /* bl 0x62f88 @0x37ce6 */
+        if (ret == 0) {                     /* cmp #0; beq @0x37d06 */
+            price = popup_get_sell_price(s, rec);   /* bl 0x63b4c */
+            popup_reset_my_money(s, price, 1);  /* movs r1,#1; bl */
+            return;
+        }
+    }
+    popup_spif(s, msg_vendido, SPIF_C_OK);  /* 0x37cee -> 0x37cfa..d00 */
+}
+
+/* setPopupInfo bl 0x2b334 con (0, -1, msg, c, -1, 1): r1=-1 (rsbs),
+ * sp[0]=-1, sp[1]=1 (0x37c9a..ca6 / 0x37cac..cc8 / 0x37cee..cfa). */
+static void popup_spif(Shop *s, const void *msg, int c)
+{
+    s->spif_count++;
+    s->spif_last_a = 0;
+    s->spif_last_msg = msg_id_of(msg);
+    s->spif_last_c = c;
+    s->spif_last_d = -1;
+    s->spif_last_e = 1;
+    if (s->set_popup_info)
+        s->set_popup_info(0, -1, msg, c, -1, 1);
+}
+
+static uint8_t popup_check_full(Shop *s, int id, int n)
+{
+    s->cfi_count++;
+    s->cfi_last_id = id;
+    if (s->check_full_inven)
+        return s->check_full_inven(id, n);
+    return 0;
+}
+
+static void popup_put_item(Shop *s, int id, int n, int flag)
+{
+    s->pit_count++;
+    s->pit_last_id = id;
+    if (s->put_item_to_inven)
+        s->put_item_to_inven(id, n, flag);
+}
+
+static int popup_move_item(Shop *s, int id)
+{
+    s->mist_count++;
+    s->mist_last_id = id;
+    if (s->move_item_shop_to_inven)
+        return s->move_item_shop_to_inven(id);
+    return 0;
+}
+
+static void popup_remove_shop_item(Shop *s, int id)
+{
+    s->rsi_count++;
+    s->rsi_last_id = id;
+    if (s->remove_shop_item)
+        s->remove_shop_item(id);
+}
+
+static int popup_remove_item(Shop *s, int id, int n, int sort)
+{
+    s->rem_count++;
+    s->rem_last_id = id;
+    s->rem_last_sort = sort;
+    if (s->remove_item_from_inven_use_idx)
+        return s->remove_item_from_inven_use_idx(id, n, sort);
+    return 0;
+}

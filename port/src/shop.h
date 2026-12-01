@@ -296,6 +296,119 @@ struct Shop {
      * para el golden): secuencia (bx, by, bw, bh) de cada llamada */
     int rects[48][4];
     int rect_count;
+
+    /* ---- unidad 3: handleShopPopup @ELF 0x37b5c..0x37d1a ----
+     *
+     * Dispatcher de popups de la tienda (param_1 = tipo de popup):
+     *   0 -> shopTouch() + shopKey() y return;
+     *   4 -> drawQuestionPopup + questionPopupTouch + questionPopupKey;
+     *        si key != 0 y *(u8*)0x10ede0 == 0 ejecuta la VENTA
+     *        (*(GOT 0x7967c) == 0) o la COMPRA; else return;
+     *   0xe -> drawBuyMultiItemPopup + touch + key;
+     *   0xf -> drawSellMultiItemPopup + touch + key;
+     *   otro -> drawBasePopup().
+     *
+     * VENTA (slot GOT 0x7967c == 0): price = getItemSellPrice(rec)
+     * (bl 0x63b4c, rec = *(void**)item_ptr); resetMyMoney(price, 0)
+     * (bl 0x60e54); ret = removeItemFromInvenUseIdx((s16)[rec], 1,
+     * (s8)*0x10ea51) (bl 0x62f88); ret==0 -> rollback:
+     * resetMyMoney(getItemSellPrice(rec), 1) y return; ret!=0 ->
+     * setPopupInfo(0,-1,MSG_VENDIDO,0xfff9d7,-1,1) (bl 0x2b334;
+     * msg = str @0x75d91 "KEY_STR_1915").
+     *
+     * COMPRA (flag != 0): rec = *(void**)item_ptr (NULL -> return);
+     * kind = *(u8*)kind_ptr (slot 0x79554); ptbl = *(const int**)slot
+     * 0x79640 (ITEM_PRICE_DATA):
+     *   kind 3/4: t = rec[0x12]; mult = (t<=4) ? (s8)TABLA[t] : 0
+     *     (tabla inline @0x777f8 = 1,5,0xa,1,1); id = (s16)[rec];
+     *     price = ptbl[id] * mult; full = checkFullInven(id, 1)
+     *     (bl 0x65074).
+     *   otro: src = *(int*)src_ptr (slot 0x79634); *(int*)dst_ptr
+     *     (slot 0x79638) = src; id = (s16)src[(s8)*0x10ea51] (u16);
+     *     full = checkFullInven(id, 1); price = ptbl[id].
+     * money = *(int*)money_ptr (slot 0x79380): money < price ->
+     *   setPopupInfo(0,-1,MSG_SIN_DINERO,0xf03300,-1,1) (msg = str
+     *   @0x75db7 "KEY_STR_1917"); return.
+     *   full==2 -> resetMyMoney(price, 1); kind==3 -> id3 = (s8)
+     *     *(int8_t**)slot 0x79748: r = moveItemShopToInven(id3)
+     *     (bl 0x654dc); r!=0 -> removeShopItem(id3) (bl 0x62840);
+     *     kind==4 -> idem con slot 0x7974c; otro -> putItemToInven(id,
+     *     1, 0) (bl 0x65178); luego setPopupInfo(0,-1,MSG_COMPRADO,
+     *     0xfff9d7,-1,1) (msg = str @0x75daa "KEY_STR_1916").
+     *   full==3 -> setPopupInfo(0,-1,MSG_SIN_ESPACIO,0xf03300,-1,1)
+     *     (msg = str @0x7632c, coreano "inventario sin espacio!!").
+     *   otro full -> return sin efecto.
+     *
+     * Los slots GOT (0x79238/0x7967c/0x79624/0x79554/0x79640/0x79634/
+     * 0x79638/0x796cc/0x79380/0x79748/0x7974c) estan SIN relocar en el
+     * .so (R_ARM_RELATIVE con addend 0xffffffff, .so ofuscado); las
+     * direcciones 0x10ede0 y 0x10ea51 vienen de docs/globals.md (uso
+     * comun con questionPopupKey/leftRightQuestionPopup); el resto se
+     * modela por su rol semantico con punteros inyectables. */
+    uint8_t g_10ede0;            /* confirm del questionPopup */
+    uint8_t popup_flag;          /* *(GOT 0x7967c): 0 = vender */
+    const void *const *item_ptr; /* *(GOT 0x79624): [0] = rec */
+    const uint8_t *kind_ptr;     /* *(GOT 0x79554): 3/4/otro */
+    const int32_t *price_table;  /* *(GOT 0x79640): ITEM_PRICE_DATA */
+    const intptr_t *src_ptr;     /* *(GOT 0x79634): *(p) = ptr array ids
+                                  * (word 32-bit en ARM; intptr_t aqui) */
+    intptr_t *dst_ptr;           /* *(GOT 0x79638): *(p) = *src_ptr */
+    const int32_t *money_ptr;    /* *(GOT 0x79380): dinero */
+    const int8_t *shop3_ptr;     /* *(GOT 0x79748): id tienda kind 3 */
+    const int8_t *shop4_ptr;     /* *(GOT 0x7974c): id tienda kind 4 */
+
+    /* hooks del dispatcher (registro local = observable del golden) */
+    void (*draw_question_popup)(void);       /* bl 0x27ab0 */
+    int dqp_count;
+    void (*question_popup_touch)(void);      /* bl 0x27b84 */
+    int qpt_count;
+    int (*question_popup_key)(void);         /* bl 0x2b1f8 */
+    int qpk_count;
+    void (*draw_base_popup)(void);           /* bl 0x2b2d8 */
+    int dbp_count;
+    void (*draw_buy_multi_popup)(void);      /* bl 0x2884c */
+    int dbmp_count;
+    void (*buy_multi_touch)(void);           /* bl 0x2c2e8 */
+    int bmt_count;
+    void (*buy_multi_key)(void);             /* bl 0x2c068 */
+    int bmk_count;
+    void (*draw_sell_multi_popup)(void);     /* bl 0x285dc */
+    int dsmp_count;
+    void (*sell_multi_touch)(void);          /* bl 0x2be84 */
+    int smt_count;
+    void (*sell_multi_key)(void);            /* bl 0x2bd24 */
+    int smk_count;
+    int (*get_item_sell_price)(const void *rec);  /* bl 0x63b4c */
+    int gisp_count;
+    int gisp_last_rec;
+    void (*reset_my_money)(int price, int flag);  /* bl 0x60e54 */
+    int rmm_count;
+    int rmm_last_price;
+    int rmm_last_flag;
+    int (*remove_item_from_inven_use_idx)(int id, int n, int sort);
+    int rem_count;                           /* bl 0x62f88 */
+    int rem_last_id;
+    int rem_last_sort;
+    uint8_t (*check_full_inven)(int id, int n);   /* bl 0x65074 */
+    int cfi_count;
+    int cfi_last_id;
+    void (*put_item_to_inven)(int id, int n, int flag); /* bl 0x65178 */
+    int pit_count;
+    int pit_last_id;
+    int (*move_item_shop_to_inven)(int id);  /* bl 0x654dc */
+    int mist_count;
+    int mist_last_id;
+    void (*remove_shop_item)(int id);        /* bl 0x62840 */
+    int rsi_count;
+    int rsi_last_id;
+    void (*set_popup_info)(int a, int b, const void *msg, int c, int d,
+                           int e);           /* bl 0x2b334 */
+    int spif_count;
+    int spif_last_a;
+    int spif_last_msg;   /* 1915/1916/1917/0 = str FULL @0x7632c */
+    int spif_last_c;
+    int spif_last_d;
+    int spif_last_e;
 };
 
 Shop *shop_init(void);
@@ -306,5 +419,8 @@ void shop_key(Shop *s);
 
 /* shopTouch @ELF 0x37510 (Ghidra 0x47510). */
 void shop_touch(Shop *s);
+
+/* handleShopPopup @ELF 0x37b5c (Ghidra 0x47b5c). */
+void shop_popup(Shop *s, int param);
 
 #endif /* SHOP_H */

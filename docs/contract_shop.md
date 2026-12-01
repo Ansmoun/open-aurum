@@ -229,9 +229,76 @@ ancla 0x79eb4 ELF, verificados en los pools 0x371cc..0x3750c.)
   selecciones + guard->solo play, salir, scrolls +/- con pad y cnt
   negativo, tail con eddc 0/1/2 y guards, log `rects` completo).
 
-## 5. Pendiente (unidades 3-5)
-1. handleShopPopup @ELF 0x37b5c (126 lineas pdc).
-2. drawShopInventory @ELF 0x36304 (185) y drawShop @ELF 0x36928 (214).
+## 5. Port unidad 3: handleShopPopup @ELF 0x37b5c..0x37d1a (sesion 2026-12-01, ALFA)
+
+(Ghidra 0x47b5c, 126 lineas pdc.)
+
+- **GOT**: base 0x79eb4 (r5 = 0x37b66 + 0x4234e, `add rX,pc` usa a+4
+  SIN alinear). Slots R_ARM_RELATIVE SIN relocar en este .so ofuscado
+  (addend 0xffffffff en disco): mapeados por docs/globals.md (cruce con
+  questionPopupKey/leftRightQuestionPopupKey) y por rol semantico con
+  punteros inyectables en el port:
+  0x79238->0x10ede0 (confirm questionPopup), 0x796cc->0x10ea51 (sort),
+  0x7967c flag venta/compra, 0x79624 item_ptr, 0x79554 kind_ptr,
+  0x79640 ITEM_PRICE_DATA, 0x79634 src_ptr, 0x79638 dst_ptr,
+  0x79380 money_ptr, 0x79748/0x7974c shop3/shop4.
+- **Dispatcher @0x37b5c..0x37bb4**:
+  - param 0 -> shopTouch(0x37510) + shopKey(0x36f00), return.
+  - param 4 -> drawQuestionPopup(0x27ab0) + questionPopupTouch(0x27b84)
+    + questionPopupKey(0x2b1f8); key==0 -> return; (s8)*0x10ede0 != 0 ->
+    return; si no CAE a la logica venta/compra (0x37bb4).
+  - param 0xe -> drawBuyMulti(0x2884c)/buyTouch(0x2c2e8)/buyKey(0x2c068).
+  - param 0xf -> drawSellMulti(0x285dc)/sellTouch(0x2be84)/sellKey(0x2bd24).
+  - otro -> drawBasePopup(0x2b2d8) @0x37d14 (cola de funcion), return.
+- **VENTA (flag 0x7967c == 0) @0x37cca**: price = getItemSellPrice(rec)
+  (bl 0x63b4c; rec puede ser NULL, la funcion original no lo gatea aqui);
+  resetMyMoney(price,0) (bl 0x60e54); id = (s16)[rec] (0 si NULL);
+  ret = removeItemFromInvenUseIdx(id,1,(s8)*0x10ea51) (bl 0x62f88);
+  ret==0 -> rollback: gisp + resetMyMoney(price,1), SIN spif; ret!=0 ->
+  setPopupInfo(0,-1,KEY_STR_1915,0x00fff9d7,-1,1).
+- **COMPRA (flag != 0) @0x37bd2**: rec = *(void**)item_ptr; NULL ->
+  return. kind = *(u8*)kind_ptr; (u8)(kind-3) <= 1 -> kind 3/4:
+  t = rec[0x12], mult = TAB[t] con t>4 -> 0 (tabla inline: base
+  0x777dc = pool 0x37d34 = 0x3fbe2 con pc=0x37bfa; bytes @0x777f8:
+  **1, 5, 0x0a, 1, 1**), id = (s16)[rec], price = pt[id]*mult;
+  otro kind: src = *(int*)src_ptr, *(int*)dst_ptr = src,
+  id = (s16)((u16*)src)[(s8)*0x10ea51], price = pt[id]. Ambos:
+  full = checkFullInven(id,1) (bl 0x65074).
+  - money = *(int*)money_ptr; money < price -> setPopupInfo(0,-1,
+    KEY_STR_1917, 0x00f03300,-1,1), return.
+  - full==2 -> resetMyMoney(price,1); kind==3 -> id2 = (s8)*shop3,
+    r = moveItemShopToInven(id2) (bl 0x654dc), r!=0 ->
+    removeShopItem(id2) (bl 0x62840); kind==4 -> idem con shop4;
+    otro -> putItemToInven(id,1,0) (bl 0x65178); luego setPopupInfo
+    (0,-1,KEY_STR_1916,0x00fff9d7,-1,1).
+  - full==3 -> setPopupInfo(0,-1,msg coreano 0x7632c "inventario sin
+    espacio!!", 0x00f03300,-1,1) (msg id 0 en la tabla). Otro full ->
+    return.
+- **setPopupInfo** (bl 0x2b334): (r0=0, r1=-1 rsbs, r2=msg, r3=word
+  pool, sp[0]=-1, sp[1]=1). Words 4o arg: pool 0x37d5c = 0x00f03300
+  (sin dinero / sin espacio), pool 0x37d64 = 0x00fff9d7 (venta/compra
+  ok) — words no-direccion (ofuscado), portadas 1:1 como constantes.
+- **Port**: `shop_popup(Shop*, int)` + helpers (`popup_get_sell_price`,
+  `popup_reset_my_money`, `popup_spif`, `popup_check_full`,
+  `popup_put_item`, `popup_move_item`, `popup_remove_shop_item`,
+  `popup_remove_item`) en `port/src/shop.c` con registro de hooks
+  (dqp/qpt/qpk/dbp/dbmp/bmt/bmk/dsmp/smt/smk/gisp/rmm/rem/cfi/pit/
+  mist/rsi/spif). Nota de modelado: src_ptr/dst_ptr son words 32-bit en
+  ARM pero contienen punteros; en el host de 64 bits se declaran
+  `intptr_t` (holder), nunca `int32_t` (truncaba y daba SEGV).
+- **CLI**: `paperdoll x shop popup fn= qpk= price= remret= mret= full=
+  ede0= flg= kind= sort= money= rec_id= rec_t= id3= id4= norec= pt=
+  srcv=`; salidas `br=` (rama del dispatcher), contadores, `spif=` y
+  `dste=` (dst escrito).
+- **Golden**: `tests/shop_popup_test.py`, espejo Python independiente,
+  22 casos VERDE (dispatcher 0/4/7/0xe/0xf y gates de param 4; venta ok,
+  rollback, sort negativo, norec; compra kind 3/4 con tabla 1/5/0xa/1/1,
+  t>4 mult 0, sin dinero, full 3, full otro; compra inventario ok, sin
+  dinero, full 3; norec compra).
+
+## 6. Pendiente (unidades 4-5)
+1. drawShopInventory @ELF 0x36304 (185 lineas pdc).
+2. drawShop @ELF 0x36928 (214).
 3. Alquimia: checkCraftAlchemy @0x383b0 / getCheckCraftAlchemy @0x384bc
    (si sobra tiempo).
 4. Confirmar firma real de shopKey/shopTouch con los callers (loop de

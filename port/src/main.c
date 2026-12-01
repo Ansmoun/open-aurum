@@ -631,6 +631,45 @@ static void ui_print_rows(const Canvas *c)
     }
 }
 
+/* hooks scripted del CLI `shop popup` (unidad 3): retornos inyectables
+ * para questionPopupKey/getItemSellPrice/removeItemFromInvenUseIdx/
+ * checkFullInven/moveItemShopToInven. */
+static int shop_popup_qpk_v, shop_popup_price_v, shop_popup_remret_v;
+static int shop_popup_mret_v;
+static uint8_t shop_popup_full_v;
+
+static int shop_popup_qpk(void)
+{
+    return shop_popup_qpk_v;
+}
+
+static int shop_popup_price(const void *rec)
+{
+    (void)rec;
+    return shop_popup_price_v;
+}
+
+static int shop_popup_rem(int id, int n, int sort)
+{
+    (void)id;
+    (void)n;
+    (void)sort;
+    return shop_popup_remret_v;
+}
+
+static uint8_t shop_popup_full(int id, int n)
+{
+    (void)id;
+    (void)n;
+    return shop_popup_full_v;
+}
+
+static int shop_popup_mist(int id)
+{
+    (void)id;
+    return shop_popup_mret_v;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 4 && (argc < 3 || strcmp(argv[2], "events") != 0)) {
@@ -2727,6 +2766,129 @@ int main(int argc, char **argv)
                 printf(";%d,%d,%d,%d", s->rects[i][0], s->rects[i][1],
                        s->rects[i][2], s->rects[i][3]);
             printf("\n");
+        } else if (!strcmp(fn, "popup")) {
+            /* popup (handleShopPopup @ELF 0x37b5c): fn= (param_1: 0/4/
+             * 0xe/0xf/otro) + hooks scripted: qpk= (return de
+             * questionPopupKey), price= (getItemSellPrice), remret=,
+             * mret=, full=; estado: ede0= flg= kind= sort= money=
+             * rec_id= rec_t= id3= id4= pt= srcv=. Salidas: br= (rama),
+             * contadores de hooks y spif= (0,a,msg,c,-1,1). */
+            static uint8_t popup_kind;
+            static int8_t popup_id3, popup_id4;
+            static int32_t popup_money;
+            static uint8_t popup_rec[0x20];
+            static void *popup_item_struct[1];
+            static int32_t popup_ptbl[0x40 + 0x40];
+            static uint16_t popup_src[0x10 + 0x10];
+            static intptr_t popup_src_holder;
+            static intptr_t popup_dst_holder;
+            int pfn = 0;
+            int npt = 0, nsrc = 0;
+            int popup_norec = 0;
+            s->bkey_1066f8 = &shop_bkey;
+            s->keycode_1066f4 = &shop_keycode;
+            memset(popup_rec, 0, sizeof popup_rec);
+            memset(popup_ptbl, 0, sizeof popup_ptbl);
+            memset(popup_src, 0, sizeof popup_src);
+            popup_kind = 0;
+            popup_id3 = 0;
+            popup_id4 = 0;
+            popup_money = 0;
+            shop_popup_qpk_v = 0;
+            shop_popup_price_v = 0;
+            shop_popup_remret_v = 0;
+            shop_popup_mret_v = 0;
+            shop_popup_full_v = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+                if (!strncmp(a, "fn=", 3))
+                    pfn = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qpk=", 4))
+                    shop_popup_qpk_v = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "price=", 6))
+                    shop_popup_price_v = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "remret=", 7))
+                    shop_popup_remret_v = (int)strtol(a + 7, 0, 0);
+                else if (!strncmp(a, "mret=", 5))
+                    shop_popup_mret_v = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "full=", 5))
+                    shop_popup_full_v = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "ede0=", 5))
+                    s->g_10ede0 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "flg=", 4))
+                    s->popup_flag = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "kind=", 5))
+                    popup_kind = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "sort=", 5))
+                    s->g_10ea51 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "money=", 6))
+                    popup_money = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "rec_id=", 7))
+                    popup_rec[0] = (uint8_t)strtol(a + 7, 0, 0);
+                else if (!strncmp(a, "rec_t=", 6))
+                    popup_rec[0x12] = (uint8_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "id3=", 4))
+                    popup_id3 = (int8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "id4=", 4))
+                    popup_id4 = (int8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "norec=", 6))
+                    popup_norec = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "pt=", 3)) {
+                    const char *p = a + 3;
+
+                    while (*p && npt < 0x40) {
+                        popup_ptbl[0x40 + npt++] =
+                            (int32_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "srcv=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && nsrc < 0x10) {
+                        popup_src[0x10 + nsrc++] =
+                            (uint16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                }
+            }
+            popup_item_struct[0] = popup_norec ? NULL : popup_rec;
+            s->item_ptr = (const void *const *)popup_item_struct;
+            s->kind_ptr = &popup_kind;
+            s->price_table = popup_ptbl + 0x40;
+            popup_src_holder = (intptr_t)(popup_src + 0x10);
+            s->src_ptr = &popup_src_holder;
+            s->dst_ptr = &popup_dst_holder;
+            s->money_ptr = &popup_money;
+            s->shop3_ptr = &popup_id3;
+            s->shop4_ptr = &popup_id4;
+            s->question_popup_key = shop_popup_qpk;
+            s->get_item_sell_price = shop_popup_price;
+            s->remove_item_from_inven_use_idx = shop_popup_rem;
+            s->check_full_inven = shop_popup_full;
+            s->move_item_shop_to_inven = shop_popup_mist;
+            shop_popup(s, pfn);
+            printf("br=%s\n",
+                   pfn == 0 ? "shop" : pfn == 4 ? "question"
+                   : pfn == 0xe ? "buymulti" : pfn == 0xf ? "sellmulti"
+                   : "base");
+            printf("dqp=%d qpt=%d qpk=%d dbp=%d dbmp=%d bmt=%d bmk=%d"
+                   " dsmp=%d smt=%d smk=%d\n",
+                   s->dqp_count, s->qpt_count, s->qpk_count, s->dbp_count,
+                   s->dbmp_count, s->bmt_count, s->bmk_count,
+                   s->dsmp_count, s->smt_count, s->smk_count);
+            printf("gisp=%d rmm=%d,%d,%d rem=%d,%d,%d cfi=%d,%d\n",
+                   s->gisp_count, s->rmm_count, s->rmm_last_price,
+                   s->rmm_last_flag, s->rem_count, s->rem_last_id,
+                   s->rem_last_sort, s->cfi_count, s->cfi_last_id);
+            printf("pit=%d,%d mist=%d,%d rsi=%d,%d\n",
+                   s->pit_count, s->pit_last_id, s->mist_count,
+                   s->mist_last_id, s->rsi_count, s->rsi_last_id);
+            printf("spif=%d,%d,%d,%d,%d,%d\n", s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("dste=%d\n", (int)(popup_dst_holder != 0));
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

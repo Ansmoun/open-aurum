@@ -409,6 +409,273 @@ struct Shop {
     int spif_last_c;
     int spif_last_d;
     int spif_last_e;
+
+    /* --- drawShopInventory @ELF 0x36304 (unidad 4) ---
+     * Globals via GOT base 0x79eb4 (slots SIN relocar, mapeo por rol y
+     * cruce con unidad 3/popup): tab 0x7972c, assets 0x792d4 (+0x8c img
+     * vacia / +0x90 img seleccion), recs_a 0x79754, cnt_a 0x79750,
+     * cur_a 0x79748 (= shop3 del popup), recs_b 0x7975c, cnt_b 0x79758,
+     * cur_b 0x7974c (= shop4), cnt_c 0x796d8, cur_c 0x79638 (= dst del
+     * popup), flag nombres 0x79704, namebuf 0x7922c, itemdb 0x792e0
+     * (recs 9B: +3 fila, +8 tipo), sprtab 0x792dc, idlist_var 0x79630,
+     * idlist_init 0x79634 (= src del popup), namebase 0x792fc (recs
+     * 0x2d), gold_y 0x79200, gold_val 0x79380 (= money del popup). */
+    const uint8_t *inv_tab;
+    const uint32_t *inv_assets;
+    const void *inv_recs_a;
+    const uint8_t *inv_cnt_a;
+    const uint8_t *inv_cur_a;
+    const void *inv_recs_b;
+    const uint8_t *inv_cnt_b;
+    const uint8_t *inv_cur_b;
+    const uint8_t *inv_cnt_c;
+    const uint8_t *inv_cur_c;
+    const int32_t *inv_flag;
+    char *inv_namebuf;
+    const void *inv_itemdb;
+    const int32_t *inv_sprtab;
+    intptr_t *inv_idlist_var;    /* ** = lista de ids (s16) */
+    intptr_t *inv_idlist_init;   /* ** = valor escrito en idlist_var */
+    const void *inv_namebase;
+    const int32_t *inv_gold_y;
+    const int32_t *inv_gold_val;
+    void (*grp_set_color)(int color);        /* bl 0x79228 */
+    int gsc_count;
+    int gsc_last;
+    void (*grp_set_alpha)(int alpha);        /* bl 0x79230 */
+    int gsa_count;
+    int gsa_last;
+    void (*grp_set_scale)(int v);            /* bl 0x79240 */
+    int gss_count;
+    int gss_last;
+    void (*grp_fill_box)(int x, int y, int w, int h, int a, int b);
+    int gfb_count;                           /* bl 0x79370 */
+    int gfb_last[6];
+    void (*grp_draw_image)(int id, int x, int y);   /* bl 0x79736 */
+    int gdi_count;
+    int gdi_last_id;
+    int gdi_last_x;
+    int gdi_last_y;
+    void (*draw_game_ui_active_box)(int x, int y, int w, int h);
+    int gab_count;                           /* bl 0x717a4 */
+    int gab_last[4];
+    int (*get_image_string_length)(const char *s);  /* bl 0x71e64 */
+    int gisl_count;
+    int gisl_last;
+    int (*get_item_str_color)(int c);        /* bl 0x39b40: RETORNA
+                                  * el color (usado por
+                                  * drawItemSimpleInfoUsingItemIdFor
+                                  * Craft u11) */
+    int gisc_count;
+    int gisc_last;
+    void (*gl_draw_string)(const char *s, int x, int y, int f);
+    int gds_count;                           /* bl 0x7c414 */
+    int gds_last_x;
+    int gds_last_y;
+    int (*check_wear_item_inven)(const void *rec, int flag);
+    int cwi_count;                           /* bl 0x381a0 */
+    int cwi_last;
+    void (*grp_draw_sub_image)(int x, int y, int w, int h, int spr,
+                               int row);     /* bl 0x79668 */
+    int gsi_count;
+    int gsi_last_spr;
+    int gsi_last_row;
+    void (*draw_gold)(int x, int y, int val);/* bl 0x40ed8 */
+    int dg_count;
+    int dg_last[3];
+    int inv_name_last;   /* offset del strcpy: cur*0x6a+0x2a o id*0x2d */
+
+    /* ---- drawShop @ELF 0x36928..0x36e96 (unidad 5) ----
+     * Prologo: tab byte = **(GOT 0x79730) (rol: tab de tienda 1/2/0,
+     * coherente con 0x10ea3b de unidades 1-2; slot sin relocar);
+     * dispatch por tab: cnt byte = **(0x794ac tab1 / 0x794b0 tab2 /
+     * 0x792e4 tab0) y records = *(0x7961c = items_122e08 / 0x79314 =
+     * items_120646 / 0x792e8 = items_123b4a); otro -> cnt 0, recs NULL
+     * (ambos re-dispachados @0x469c2 tras el titulo). Dimensiones por
+     * DOBLE indireccion: w = *(GOT 0x791f8) -> 0x1ec190 (scrwidth),
+     * h = *(GOT 0x79200) -> 0x1ec184 (el mismo slot que gold_y de la
+     * unidad 4), split = *(GOT 0x79210) -> 0x1ec188 (screen_a).
+     * mode = *(u8*)(GOT 0x7967c) (= popup_flag unidad 3); tab2 =
+     * *(u8*)(GOT 0x79554) (= kind_ptr); cursor venta = (s8)*(GOT
+     * 0x796cc) (= 0x10ea51, g_10ea51); write-back venta **(GOT
+     * 0x79624) (= item_ptr) = recs + (s8)*0x10ea51*0x6a; sprtab de
+     * precios = *(GOT 0x79640) (= price_table); idlist = *(GOT
+     * 0x79630/0x79634) (= inv_idlist_var/inv_idlist_init); namebuf =
+     * *(GOT 0x7922c) (= inv_namebuf); gate item-info = *(int*)(GOT
+     * 0x79704) (= inv_flag) == 1; tab de grid = *(u8*)(GOT 0x7972c)
+     * (= inv_tab); cola cancel = *(int*)(GOT 0x795d4) == 0 (TYPE
+     * 0x10edd8, docs/globals.md). Strings pc-rel: titulo "KEY_STR_37"
+     * @G0x86318, etiquetas "BUY" @G0x86323 / "SELL" @G0x86327, caja
+     * "Price" @G0x85c1f (comun a venta/tab3/tab4/otro), formato
+     * sprintf "%d" @G0x84e30 (comun); tablas de multiplicador (s8)
+     * {1,5,0xa,1,1} @G0x877ee (tab2==3) y @G0x877f3 (tab2==4), mismo
+     * contenido que la tabla inline 0x777f8 de la unidad 3. */
+    const uint8_t *ds_tab_ptr;     /* *(GOT 0x79730): tab byte */
+    const uint8_t *ds_cnt_p1;      /* *(GOT 0x794ac): count page 1 */
+    const uint8_t *ds_cnt_p2;      /* *(GOT 0x794b0): count page 2 */
+    const uint8_t *ds_cnt_p0;      /* *(GOT 0x792e4): count page 0 */
+    const int32_t *ds_w;           /* *(GOT 0x791f8): scrwidth */
+    const int32_t *ds_h;           /* *(GOT 0x79200): alto (gold_y u4) */
+    const int32_t *ds_split;       /* *(GOT 0x79210): screen_a */
+    const int32_t *ds_cancel_flag; /* *(GOT 0x795d4): TYPE popup */
+
+    void (*draw_game_ui_box)(int x, int y, int w, int h, int a, int b);
+    int dgx_count;                 /* bl 0x71670 */
+    int dgx_last[6];
+    void (*draw_game_ui_width_box)(int x, int y, int w, int a, int b);
+    int dgw_count;                 /* bl 0x71964 */
+    int dgw_last[5];
+    void (*gl_set_font_type)(int v);          /* bl 0x7c278 */
+    int gsft_count;
+    int gsft_last;
+    void (*draw_thick_string)(const char *s, int x, int y, int f);
+    int dts_count;                 /* bl 0x71e82 */
+    int dts_last_x;
+    int dts_last_y;
+    int dts_last_f;
+    void (*draw_my_inventory_on_menu)(void);  /* bl 0x41ca4 */
+    int mi_count;
+    void (*grp_draw_shop_inventory)(int px, int py);  /* bl 0x46304 */
+    int si_count;
+    int si_last_x;
+    int si_last_y;
+    void (*draw_item_simple_info2)(int off, int x, int y);
+    int dis2_count;                /* bl 0x3e9e8; off = rec - base */
+    int dis2_last[3];
+    void (*draw_item_simple_info_using_item_id)(int id, int x, int y,
+                                                int f);
+    int disi_count;                /* bl 0x3f318 */
+    int disi_last[4];
+    void (*draw_cancel_button)(void);         /* bl 0x70bdc */
+    int cb_count;
+    int (*get_sell_price)(void);   /* bl 0x73b4c, sin args (lee
+                                    * *(int*)0x10ea58 del item_ptr) */
+    int gsp_count;
+    int gsp_last;
+    int ds_ipw_last;   /* offset del ultimo write-back *item_ptr (venta) */
+
+    /* ---- checkCraftAlchemy @ELF 0x283b0..0x2848e +
+     * getCheckCraftAlchemy @ELF 0x284bc (unidad 6) ----
+     * Recorre 0x22 recetas (stride 0xe) de *(GOT 0x79618)
+     * (EQUIP_RECIPE_DATA): 3 ingredientes como pares u16 (id,
+     * cantidad) @+2/+4, +6/+8, +0xa/+0xc; por ingrediente con
+     * (s16)id >= 0 llama getItemInvenType (bl 0x72930; 1 = stuff
+     * 0x122e08/count *(GOT 0x794a8), 2 = card 0x120646/count *(GOT
+     * 0x79310), 0 = main 0x123b4a/count *(GOT 0x792e4 = ds_cnt_p0),
+     * otro -> have 0 SIN llamada) y luego getItemTotalCount (bl
+     * 0x75018, args: inven, (s8)*count, id) y GRP_SetColor(0xff0000)
+     * @0x38424 (SIEMPRE que id >= 0, incluso con tipo desconocido).
+     * ok por ingrediente: carry(have >=u (s16)need) + signo(need) -
+     * signo(have) != 0 (quirk de signos del asm @0x38432..38; un
+     * ingrediente con ok=0 CORTA el bucle interno @0x38440: los slots
+     * restantes no se evaluan). Peso final: r4 = carry(*money(0x79380
+     * = money_ptr u3) >=u (s8)need_gold[i](0x79620, ldrsb)) +
+     * signo(need_gold) - signo(money) (@0x3846a..70) y check =
+     * ok & (-r4) escrito en
+     * *(GOT 0x79614) (crystalCraftCheck u8[0x22]) @0x3847c. El getter
+     * @0x284bc lee check[idx] sin limites (ldrb [r3,r0]). */
+    const uint8_t *al_recipes;     /* *(GOT 0x79618) */
+    const uint8_t *al_need_gold;   /* *(GOT 0x79620): s8[0x22] */
+    uint8_t *al_check;             /* *(GOT 0x79614): u8[0x22] out */
+    const uint8_t *al_cnt_stuff;   /* *(GOT 0x794a8) */
+    const uint8_t *al_cnt_card;    /* *(GOT 0x79310) */
+    int (*get_item_inven_type)(int id);       /* bl 0x72930 */
+    int giit_count;
+    int giit_last_id;
+    int giit_last;
+    int (*get_item_total_count)(const void *inven, int cnt, int id);
+    int gitc_count;                           /* bl 0x75018 */
+    int gitc_last_cnt;
+    int gitc_last_id;
+    int gitc_last;
+
+    /* ---- checkCraftCrystal @ELF 0x2834c..0x2838e +
+     * getCheckCraftCrystal @ELF 0x283a0 (unidad 7) ----
+     * Recorre 0x30 entradas (stride 0xe) de *(GOT 0x79610): solo lee
+     * el id u16 en +2 de cada bloque (ldrsh @0x3836e) y llama
+     * getItemTotalCount (bl 0x75018 @0x38372) con inventario FIJO
+     * *(GOT 0x79314 = items_120646, cards) y count (s8)**(GOT
+     * 0x794b0 = ds_cnt_p2 u5); sin tipo ni dinero. check[i] = have >
+     * 2 (cmp r0,#2 bgt con signo @0x38380..84) escrito en *(GOT
+     * 0x79514) (u8[0x30]) @0x38388. El getter @0x283a0 lee
+     * check[idx] sin limites (ldrb [r3,r0] @0x383a6). */
+    const uint8_t *cr_recipes;     /* *(GOT 0x79610) */
+    const uint8_t *cr_cnt;         /* *(GOT 0x794b0) = ds_cnt_p2 */
+    uint8_t *cr_check;             /* *(GOT 0x79514): u8[0x30] out */
+
+    /* ---- drawCraftCrystalPopup @ELF 0x2f684..0x2f81e (unidad 8) ----
+     * Popup de forja de cristal. getPopupArea (bl 0x277bc) -> area;
+     * box(x=*(area+8), y=*(area+0xc), 0xf0, 0xb4, 0, 1); widthboxes
+     * (split-0x4b, y+0x96, 0x3e, 0, 0x10) y (split+0xe, ...) con
+     * split = **(GOT 0x79210 = ds_split u5); drawImageAlphabet("YES"
+     * @ELF 0x7521d, split-0x2c, y+0x9b, 1,0,1,0,0) y ("NO" @0x75221,
+     * split+0x2d, ...) (bl 0x70998 G). id_info = (s16)rec[idx].w0 y
+     * id_cnt = (s16)rec[idx].w1 (ldrsh @0x2f71e / @0x2f756) con idx
+     * = (s8)**(GOT 0x796fc) y rec = *(GOT 0x79610 = cr_recipes u7);
+     * drawItemSimpleInfoUsingItemIdForCraft(id_info, split-0x5a,
+     * yb-0x3c) (bl 0x2f5bc) con yb = **(GOT 0x79214). have =
+     * getItemTotalCount (bl 0x65018; items_120646, (s8)*cr_cnt u7,
+     * id_cnt); SetColor(have > 2 ? 0xffffff : 0xf03300) @0x2f764..6e;
+     * strcpy(namebuf 0x7922c u4, namebase 0x792fc u4 + 0x2d*id_cnt);
+     * GL_DrawString(namebuf, split-0x46, yb+0x23, 0); sprintf
+     * (namebuf, "%d/%d" @ELF 0x75ea1, have, 3); GL_DrawString
+     * (namebuf, split, yb+0xa, 1). Loop i=0..2 (x = split-0x28 +
+     * i*0x28, y = yb-0xf): GRP_DrawImage(*(int*)(assets 0x792d4 u4 +
+     * 0xc4), x, y, 4, 0) (bl 0x7964a, 5 args) SIEMPRE; si (s16)i <
+     * have: GRP_DrawSubImage(x, y, 0x12, 0x12,
+     * sprtab[(s8)itemdb[id_cnt*9+8]], (s8)itemdb[id_cnt*9+3]*0x12,
+     * 0, 4, 0) (bl 0x79618, 9 args; ldrsb con signo en ambos
+     * campos). */
+    const uint8_t *ccp_idx_ptr;    /* *(GOT 0x796fc): idx receta (s8) */
+    const int32_t *ccp_ybase;      /* *(GOT 0x79214): y base */
+    const void *(*get_popup_area)(void);      /* bl 0x277bc */
+    int gpa_count;
+    void (*draw_image_alphabet)(const char *s, int x, int y, int a,
+                                int b, int c, int d, int e);
+    int gia_count;                            /* bl 0x70998 */
+    int gia_last_x;
+    int gia_last_y;
+    void (*draw_item_simple_info_using_item_id_for_craft)(int id,
+                                                          int x, int y);
+    int dic_count;                            /* bl 0x2f5bc */
+    int dic_last[3];
+    void (*grp_draw_image_full)(int id, int x, int y, int a, int b);
+    int gdi5_count;                           /* bl 0x7964a */
+    int gdi5_last[5];
+    void (*grp_draw_sub_image_full)(int x, int y, int w, int h,
+                                    int spr, int row, int a, int b,
+                                    int c);
+    int gsi9_count;                           /* bl 0x79618 */
+    int gsi9_last[9];
+
+    /* ---- drawCraftItemPopup @ELF 0x2f864..0x2fa48 (unidad 9) ----
+     * Popup de forja de equipo (hermano de la unidad 8). Misma
+     * cabecera (area/box/widthboxes/YES-NO), info con offsets
+     * DISTINTOS (split-0x5f, yb-0x46). idx = (s8)**(GOT 0x796fc =
+     * ccp_idx_ptr u8) e yb = **(GOT 0x79214 = ccp_ybase u8);
+     * recetas = *(GOT 0x79618 = al_recipes u6), id_info =
+     * (s16)rec[idx].w0. Gate con *(GOT 0x794c0) (slot NUEVO, u8 por
+     * receta; NO es el crystalCraftCheck 0x79614 de la unidad 6):
+     * check[idx] == 0 -> NO craftable: SetColor(0xff0000), sprintf
+     * (namebuf, "%s \xed\x95\x84\xec\x9a\x94!" @ELF 0x75ea7, msgtbl
+     * (GOT 0x797a0, strings stride 0x31) + 0x31*(s8)idx) y
+     * GL_DrawString(namebuf, split, yb+0x1c, 4). Craftable: loop k =
+     * 0..2 (y = yb-0x20, paso 0x10) con pares u16 (id, need) en
+     * rec+2/+4, +6/+8, +0xa/+0xc (mismos slots que la unidad 6);
+     * strcpy(namebuf, namebase 0x792fc + 0x2d*id) SIEMPRE; id >= 0 ->
+     * getItemInvenType (bl 0x62930; OJO counts de PAGINA u5, no los
+     * de alquimia: t==1 -> items_122e08/cnt *(GOT 0x794ac =
+     * ds_cnt_p1), t==2 -> items_120646/cnt *(GOT 0x794b0 =
+     * ds_cnt_p2 = cr_cnt), t==0 -> items_123b4a/cnt *(GOT 0x792e4 =
+     * ds_cnt_p0), otro -> have 0) + getItemTotalCount (bl 0x65018,
+     * contadores gitc_* compartidos); SetColor(0xff0000) SIEMPRE y
+     * SetColor(0xffffff) si have >= need (cmp/blt con signo tras
+     * sxth de ambos); GL_DrawString(name, split-0x4f, y, 0) +
+     * sprintf(namebuf, "%d/%d" @ELF 0x75ea1, have, need) +
+     * GL_DrawString(buf, split+0x51, y, 2). id < 0: solo strcpy, sin
+     * draws (y avanza igual). */
+    const uint8_t *cip_check;      /* *(GOT 0x794c0): u8 por receta */
+    const void *cip_msgtbl;        /* *(GOT 0x797a0): stride 0x31 */
 };
 
 Shop *shop_init(void);
@@ -422,5 +689,49 @@ void shop_touch(Shop *s);
 
 /* handleShopPopup @ELF 0x37b5c (Ghidra 0x47b5c). */
 void shop_popup(Shop *s, int param);
+
+/* drawShopInventory @ELF 0x36304 (Ghidra 0x46304). */
+void shop_inventory_draw(Shop *s, int px, int py);
+
+/* drawShop @ELF 0x36928 (Ghidra 0x46928). */
+void shop_draw(Shop *s);
+
+/* checkCraftAlchemy @ELF 0x283b0 (Ghidra 0x383b0). */
+void shop_check_craft_alchemy(Shop *s);
+
+/* getCheckCraftAlchemy @ELF 0x284bc (Ghidra 0x384bc). */
+uint8_t shop_get_check_craft_alchemy(const Shop *s, int idx);
+
+/* checkCraftCrystal @ELF 0x2834c (Ghidra 0x3834c). */
+void shop_check_craft_crystal(Shop *s);
+
+/* getCheckCraftCrystal @ELF 0x283a0 (Ghidra 0x383a0). */
+uint8_t shop_get_check_craft_crystal(const Shop *s, int idx);
+
+/* drawCraftCrystalPopup @ELF 0x2f684 (Ghidra 0x3f684). */
+void shop_draw_craft_crystal_popup(Shop *s);
+
+/* drawCraftItemPopup @ELF 0x2f864 (Ghidra 0x3f864). */
+void shop_draw_craft_item_popup(Shop *s);
+
+/* drawItemSimpleInfoUsingItemIdForCraft @ELF 0x2f5bc..0x2f664
+ * (Ghidra 0x3f5bc). param_2 (r1) NO se usa en el asm; solo y (r2,
+ * [sp,0x20]). itemdb = *(GOT 0x792e0) (entradas 9B: +1 color, +3
+ * fila, +8 tipo), sprtab = *(GOT 0x792dc), x-anchor = *ds_split
+ * (0x79210), namebase 0x792fc, namebuf 0x7922c; color default
+ * 0x84ff (literal @0x2f670) si db[9id+1] == 0. */
+void shop_draw_item_simple_info_using_item_id_for_craft(Shop *s,
+                                                        int id,
+                                                        int y);
+
+/* craftItemPopupKey @ELF 0x2b274..0x2b28c (Ghidra 0x3b274).
+ * questionPopupKey() != 0 && (s8)g_10ede0 == 0 (ldrsb de *(GOT
+ * 0x79238 -> 0x10ede0, campo g_10ede0 de la unidad 3) + rsbs/adcs
+ * @0x2b288-8a: 1 solo si el byte de confirmacion es 0). */
+int shop_craft_item_popup_key(Shop *s);
+
+/* craftItemPopupTouch @ELF 0x28344..0x2834a (Ghidra 0x38344):
+ * wrapper puro de questionPopupTouch (bl 0x27b84 @0x28346), void. */
+void shop_craft_item_popup_touch(Shop *s);
 
 #endif /* SHOP_H */

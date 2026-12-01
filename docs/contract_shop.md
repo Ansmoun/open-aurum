@@ -296,10 +296,482 @@ ancla 0x79eb4 ELF, verificados en los pools 0x371cc..0x3750c.)
   t>4 mult 0, sin dinero, full 3, full otro; compra inventario ok, sin
   dinero, full 3; norec compra).
 
-## 6. Pendiente (unidades 4-5)
-1. drawShopInventory @ELF 0x36304 (185 lineas pdc).
-2. drawShop @ELF 0x36928 (214).
-3. Alquimia: checkCraftAlchemy @0x383b0 / getCheckCraftAlchemy @0x384bc
-   (si sobra tiempo).
-4. Confirmar firma real de shopKey/shopTouch con los callers (loop de
-   input del estado de tienda) al portar drawShop.
+## 6. Port unidad 4: drawShopInventory @ELF 0x36304..0x368fa (sesion 2026-12-01, ALFA)
+
+(Ghidra 0x46304, 185 lineas pdc.)
+
+- **GOT**: misma base 0x79eb4 (r4 = 0x36332 + 0x43b82, pool @0x36650).
+  Slots sin relocar mapeados por rol y cruce con unidad 3: tab 0x7972c
+  (byte, == 3/4/otro), assets 0x792d4 (struct con +0x8c img vacia /
+  +0x90 img seleccion), recs_a 0x79754, cnt_a 0x79750, cur_a 0x79748
+  (= shop3 del popup), recs_b 0x7975c, cnt_b 0x79758, cur_b 0x7974c
+  (= shop4), cnt_c 0x796d8, cur_c 0x79638 (= dst del popup), flag
+  nombres 0x79704 (compartida A/C), namebuf 0x7922c (compartido),
+  itemdb 0x792e0 (recs 9B: +3 fila s8, +8 tipo s8), sprtab 0x792dc,
+  idlist_var 0x79630 (** = lista ids s16), idlist_init 0x79634 (= src
+  del popup unidad 3), namebase 0x792fc (recs 0x2d), gold_y 0x79200,
+  gold_val 0x79380 (= money del popup).
+- **Prologo @0x46304..0x46352**: GRP_SetColor(0x2e466c) (pool
+  0x4664c) + GRP_FillBox(px-0x19, py-0xb, 0xeb, 0xb4, 0, 3); tab =
+  (s8)**(0x7972c); dispatcher: ==3 -> loop A, ==4 -> loop B, otro ->
+  loop C.
+- **Loops A/B @0x46352..0x46526 / 0x46528..0x4673c** (identicos salvo
+  slots): grilla 4x4, i = 0..0x10: x2 = px+(i&3)*0x32, y2 =
+  py+(i>>2)*0x28, x14 = x2+0x14, y14 = y2+0x14.
+  - cur == i (seleccion): GRP_SetScale(**r0 = i**, contador del bucle,
+    @0x463ae) + GRP_DrawImageEX(*(assets+0x90), x14, y14, 4,0,0) +
+    drawGameUIActiveBox(x14, y14, 0x24, 0x24, 4, 0xc).
+  - nombre (solo si i < count && *flag != 1): strcpy(namebuf,
+    ps + cur*0x6a + 0x2a); len = getImageStringLength; SetColor(0) +
+    SetAlpha(100); FillBox(x2+0xc-(len>>1)-2, y2-0x11, len+4, 0x10,
+    0, 1); getItemStrColor((s8)ps[cur*0x6a+0x12]); SetColor(0);
+    GL_DrawString(namebuf, x2+0xc-(len>>1), y2-0x11, 0).
+  - cur != i: SetScale(3) + DrawImageEX(*(assets+0x8c), x14, y14,
+    4,0,0).
+  - i < count: w = checkWearItemInven(ps+i*0x6a, -1) (bl 0x381a0); w==0
+    -> SetAlpha(0x50) + SetColor(0xff0000) + FillBox(x14, y14, 0x19,
+    0x18, 4, 0); SetScale(3); id = (s16)ps[i*0x6a]; subimagen:
+    sprtab[(s8)itemdb[id*9+8]], fila (s8)itemdb[id*9+3]*0x12,
+    GRP_DrawSubImageEX(x14, y14, 0x12, 0x12, spr, fila, 0, 4, 0, 0)
+    (bl 0x79668).
+- **Loop C @0x4673e..0x468e2** (tab otro): misma grilla; idlist =
+  *idlist_var (doble puntero); seleccion con SetScale(**3** (movs
+  r0,#3 @0x46774), no i); nombre: id = (s16)idlist[cur],
+  strcpy(namebuf, namebase + id*0x2d), color = (s8)itemdb[id*9+1];
+  write-back POR CELDA con i<count: *idlist_var = *idlist_init
+  (@0x4688c..98, ANTES del SetScale(3)); subimagen con id =
+  (s16)idlist[i] (por INDICE, no cursor); SIN checkWearItemInven ni
+  caja roja.
+- **Cola comun @0x468e4..f4**: drawGold(0xf0, *gold_y - 0x19,
+  *gold_val) (bl 0x40ed8).
+- **Port**: `shop_inventory_draw(Shop*, int px, int py)` + helpers
+  (inv_set_color/alpha/scale, inv_fill_box, inv_draw_image,
+  inv_active_box, inv_str_len, inv_item_str_color, inv_draw_string,
+  inv_check_wear, inv_draw_sub, inv_name_block, inv_draw_sub_for,
+  inv_draw_recs, inv_draw_list) en `port/src/shop.c`; hooks draw con
+  registro (gsc/gsa/gss/gfb/gdi/gab/gisl/gisc/gds/cwi/gsi/dg +
+  inv_name_last). src/dst de unidad 3 y cursoreas A/B/C son las MISMAS
+  globals (0x79630/0x79634/0x79638, 0x79748, 0x7974c) — modelado con
+  holders intptr_t inyectables.
+- **CLI**: `paperdoll x shop invdraw x= y= itab= img_sel= img_emp=
+  cnta= cura= cntb= curb= cntc= curc= flag= slen= wear= gy= gv= idb=
+  (id:fila:tipo) spr= idl= idlv0= resa=/resb= (id:color)`; salidas
+  `ops=` (log completo de ops GRP en orden), `nm=`, contadores, `dg=`
+  e `idlw=` (desplazamiento del holder de idlist tras el run).
+- **Golden**: `tests/shop_inv_test.py`, espejo Python independiente,
+  17 casos VERDE (fondo, loops A/B con seleccion/quirk SetScale(i),
+  flag=1, cur>count, wear=0 caja roja, 16 celdas, tab 4, ids negativos
+  s16; loop C con nombres por cursor vs subimagen por indice,
+  write-back idlw, flag=1, vacio, cur=15, wear ignorado, idl corta).
+
+## 7. Port unidad 5 — drawShop @ELF 0x36928..0x36e96 (Ghidra 0x46928)
+
+Rango verificado instruccion a instruccion (capstone, GOT base ELF
+0x79eb4; prologue `push {r4,r5,r6,r7,lr}` + `sub sp,#0x24` @0x46928,
+epilogo `add sp,#0x24; pop {r4-r7,pc}` @0x46e92). 214 lineas pdc.
+
+- **Dimensiones por DOBLE indireccion**: w = *(int*)*(GOT 0x791f8)
+  (-> 0x1ec190 scrwidth), h = *(int*)*(GOT 0x79200) (-> 0x1ec184; el
+  MISMO slot que gold_y de la unidad 4), split = *(int*)*(GOT 0x79210)
+  (-> 0x1ec188 screen_a).
+- **Dispatch de pagina DUPLICADO** (@0x4692c..0x46976 y copia
+  @0x469c2..0x46a00, entre titulo y boxes): tab byte = **(GOT
+  0x79730) (rol tab de tienda 1/2/0, coherente con 0x10ea3b; slot sin
+  relocar); tab==1 -> cnt **(0x794ac), recs *(0x7961c = items_122e08);
+  ==2 -> **(0x794b0), *(0x79314 = items_120646); ==0 -> **(0x792e4),
+  *(0x792e8 = items_123b4a); otro -> cnt 0, recs NULL (@0x46970).
+- **Cabecera**: drawGameUIBox(0,0,w,h,0,2) (bl 0x71670 @0x4698e);
+  drawGameUIWidthBox(4,4,0x41,0,0x11) (bl 0x71964 @0x4699e);
+  SetColor(0xded7de) @0x469a4; GL_SetFontType(2) (bl 0x7c278);
+  drawThickString("KEY_STR_37" @G0x86318, 0x24, 0xe, 4) (bl 0x71e82
+  @0x469b8); GL_SetFontType(0). Boxes de split:
+  drawGameUIWidthBox(split-0x55,6,0x50,0,0x10) y (split+5,6,0x50,0,
+  0x10) @0x46a14/0x46a24.
+- **Etiquetas por modo** (mode = *(u8*)*(GOT 0x7967c) = popup_flag u3,
+  @0x46a2c): mode!=0 (compra) -> SetColor(0x1d8ff) + GL_DrawString
+  ("BUY" @G0x86323, split-0x2d, 10, 1), SetColor(0x99b2da) +
+  GL_DrawString("SELL" @G0x86327, split+0x2d, 10, 1), luego
+  drawShopInventory(0x1e,0x5f) (bl 0x46304 @0x46a64, REENTRANCIA:
+  token unico X en el golden); mode==0 (venta) -> colores invertidos
+  (0x99b2da "BUY", 0x1d8ff "SELL") + drawMyInventoryOnMenu() (bl
+  0x41ca4 @0x46a96).
+- **Divisor** @0x46a9a..0x46ac6: SetColor(0x313958);
+  GRP_FillBox(split+0xa, 0x28, (w>>1)-0x14, h-0x41, 0, 2) (bl 0x79370
+  @0x46abe); GL_SetFontType(1) @0x46ac2.
+- **Precio venta (mode 0) @0x46d2a..0x46daa**: gate page_cnt >
+  (s8)*(GOT 0x796cc) (= 0x10ea51, cursor venta) @0x46d3c (si no, salta
+  a item-info); SetColor(0x292c4a); FillBox(10, h-0x19, 0x66, 0xe, 0,
+  2); SetColor(0xa8bbf8); GL_DrawString("Price" @G0x85c1f, 0xe, h-0x1a,
+  0); write-back **(GOT 0x79624) (= item_ptr u3) = recs + (s8)
+  *0x10ea51*0x6a @0x46d86; getItemSellPrice() bl 0x73b4c @0x46d88 (sin
+  args, lee el item_ptr); sprintf(namebuf, "%d" @G0x84e30, price);
+  SetColor(0xf8d60b); GL_DrawString(buf, 0x6b, h-0x1a, 2).
+- **Precio compra** @0x46ad4: SetColor(0xf8d60b) ANTES del dispatch
+  (visible aunque el gate falle) y [sp] = split-0x7d; kind = *(u8*)
+  *(GOT 0x79554) (= kind_ptr u3):
+  - kind 3 @0x46af8 / 4 @0x46b6e: gate (s8)cur < (s8)cnt (cur_a/
+    cnt_a 0x79748/0x79750, cur_b/cnt_b 0x7974c/0x79758 = shop3/shop4;
+    si no -> item-info); SetColor(0x292c4a); FillBox(split-0x7d,
+    0x3a, 0x66, 0xe, 0, 2); SetColor(0xa8bbf8); GL_DrawString("Price",
+    split-0x79, 0x39, 0); t = recs[cur*0x6a+0x12]; mult = (s8)
+    TABLA[t] si t<=4, si no 0 (TABLA = {1,5,0xa,1,1} @G0x877ee kind3 /
+    @G0x877f3 kind4, mismo contenido que la inline 0x777f8 de u3);
+    id = (s16)recs[cur*0x6a] (@0x46bf8); sprintf + SetColor(0xe09e00)
+    @0x46d1c + GL_DrawString(buf, split-0x1f, 0x39, 2) (cola comun
+    @0x46d14..0x46daa via b 0x46da8).
+  - otro @0x46ca0: gate (s8)*dst(0x79638) < (s8)**(0x796d8); misma
+    caja/etiqueta; write-back *(int*)(*(0x79630)) = *(int*)(*(0x79634))
+    @0x46cfa (idlist_var/idlist_init = mismos slots u4); id = (s16)
+    idlist[(s8)*dst] con base **(0x79634) (@0x46d0c); price = ptbl[id]
+    (GOT 0x79640 = price_table u3) SIN multiplicador (@0x46d12).
+- **Item info** @0x46dae..0x46e82 (gate *(int*)(GOT 0x79704) (= inv_flag
+  u4) == 1 @0x46db4; x = split+0xa @0x46dbe): venta -> gate page_cnt >
+  cursor @0x46e66 y *(u8*)(GOT 0x7972c) (= inv_tab u4) == 1 @0x46e72 ->
+  drawItemSimpleInfo2(recs + cursor*0x6a, x, 0x1e) (bl 0x3e9e8
+  @0x46e80); compra kind 3/4 -> gate cnt > cur @0x46dec/0x46e0c ->
+  drawItemSimpleInfo2(recs_a/b + cur*0x6a, x, 0x1e) (@0x46e7c); otro ->
+  gate cnt_c > cur_c @0x46e30 y inv_tab == 2 @0x46e3e ->
+  drawItemSimpleInfoUsingItemId((s16)idlist[cur], x, 0x1e, 0) (bl
+  0x3f318 @0x46e4e; base idlist = **(0x79630) aqui, ya sincronizada
+  con el write-back del precio).
+- **Cola** @0x46e84..0x46e8e: *(int*)(GOT 0x795d4) == 0 (TYPE 0x10edd8,
+  docs/globals.md) -> drawCancelButton() (bl 0x70bdc).
+- **Port**: `shop_draw(Shop*)` + helpers (ds_page_pick, ds_ui_box,
+  ds_ui_width_box, ds_font, ds_thick_string, ds_price_tail,
+  ds_price_recs, ds_price_otro, ds_price_sell, ds_item_info) en
+  `port/src/shop.c`; reutiliza popup_flag/kind_ptr/price_table/
+  item_ptr (u3) e inv_tab/inv_flag/inv_cur_a..c/inv_cnt_a..c/
+  inv_recs_a/b/inv_namebuf/inv_idlist_var/inv_idlist_init (u4) y los
+  hooks gsc/gfb/gds; hooks nuevos dgx/dgw/gsft/dts/mi/si/dis2/disi/cb/
+  gsp + ds_ipw_last (offset del write-back de venta).
+- **CLI**: `paperdoll x shop draw tab= mode= kind= sort= itab= w= h=
+  split= cancel= flag= cnt1= cnt2= cnt0= cnta= cura= cntb= curb= cntc=
+  curc= gisp= idlv0= spr= idl= resa=/resb=`; salidas `ops=` (log GRP
+  con tokens U/W/n/T/M/X/2/3/C/P + c/f/d de u4), `buf=` (namebuf final:
+  precio formateado), `ipw=` (offset write-back venta), `gsp=` y
+  contadores.
+- **Golden**: `tests/shop_draw_test.py`, espejo Python independiente,
+  16 casos VERDE (compra tab1/tab2/tab0 con kind 3/4/otro, venta con
+  getItemSellPrice y write-back ipw negativo, gates cur>=cnt y
+  page_cnt<=cur, flag 0/2, tab invalido, tablas de mult t=0..4 y t>4,
+  reset de idlist_var con idlv0, cancel=1, dims impares, sort=0xff).
+
+## 8. Port unidad 6 — checkCraftAlchemy @ELF 0x283b0..0x2848e +
+   getCheckCraftAlchemy @ELF 0x284bc (Ghidra 0x383b0/0x384bc)
+
+Rango verificado instruccion a instruccion (capstone, GOT base ELF
+0x79eb4; prologo `push {r0,r1,r2,r4-r7,lr}` @0x283b0, epilogo pop @0x2848c).
+
+- **Recorrido**: bucle exterior i (byte [sp]) 0..0x21 (@0x2847e..84:
+  `cmp r4,#0x22; beq`), r6 = offset de receta con stride 0xe
+  (@0x2845e, consumido en `adds r3,r3,r6` @0x283c0 sobre *(GOT
+  0x79618) = EQUIP_RECIPE_DATA). 0x22 recetas exactas.
+- **Bucle interno de 3 slots** (r7 u8): primero gate de ok acumulado
+  (`cmp r3,#0; beq 0x2845a` @0x28440 — un ok=0 CORTA y los slots
+  restantes NO se evaluan, sin getItemInvenType/TotalCount/SetColor),
+  luego gate del slot `(u8)(signo((s8)r7) + carry(2 >=u (s8)r7)) !=
+  0` (@0x28444..58). Par u16 (id, need) segun slot: 0 -> rec+2/+4
+  (@0x283c6), 1 -> rec+6/+8 (@0x283d0), otro -> rec+0xa/+0xc
+  (@0x283d6); ambos con sxth (lsls/asrs #16 @0x283da/0x2842e).
+- **id >= 0** (@0x283e2..e4 `cmp r4,#0; blt`): getItemInvenType(id)
+  (bl 0x62930 @0x283e8; hook `get_item_inven_type`); t==1 -> inv
+  *(GOT 0x122e08 stuff) + cntp *(GOT 0x794a8) (@0x28400), t==2 ->
+  0x120646 card + *(GOT 0x79310) (@0x28408), t==0 -> 0x123b4a main +
+  *(GOT 0x792e4) (@0x283f8), OTRO -> have 0 SIN getItemTotalCount
+  (@0x2841e). Con t∈{0,1,2}: getItemTotalCount(inv, (s8)*cntp, id)
+  (bl 0x65018 @0x28416, ldrsb del count @0x28414; hook
+  `get_item_total_count`). SIEMPRE despues GRP_SetColor(0xff0000)
+  (bl 0x69228 @0x28424) incluso con tipo desconocido (token c en el
+  golden). id < 0: ingrediente vacio, ok=1, sin llamadas.
+- **ok de slot** (@0x28432..38 + cmp @0x28440): `ok = (signo(need) +
+  carry(have >=u (s16)need) + (have>>31 aritmetico)) != 0` (have =
+  (s16)retorno, sxth @0x2842a..2c). Quirk de signos del asm.
+- **Peso final** (@0x2845a..7c): money = *(int*)*(GOT 0x79380 =
+  money_ptr u3); needg = (s8)need_gold[i] (ldrsb sobre *(GOT
+  0x79620)); `r4 = (money>>31 arit) + signo(needg) + carry(money >=u
+  needg)` (@0x2846a..70); `chk[i] = (u8)(ok & (-r4))` (rsbs/ands/strb
+  @0x28472..7c sobre *(GOT 0x79614) = crystalCraftCheck u8[0x22]).
+  Casos: money>=0, needg>=0, money>=needg -> ok; money>=0, needg<0 ->
+  ok (el oro negativo se considera cubierto); money<0 -> 0 salvo
+  money >=u needg con ambos negativos.
+- **getCheckCraftAlchemy** @0x284bc: `return *(GOT 0x79614)[idx]`
+  (ldrb [r3,r0] @0x284c2, SIN limites); port: `s->al_check ?
+  s->al_check[idx] : 0`.
+- **Port** (port/src/shop.c): `shop_check_craft_alchemy(Shop *s)` /
+  `shop_get_check_craft_alchemy(const Shop *s, int idx)`; campos
+  `al_recipes` (0x79618), `al_need_gold` (0x79620, s8[0x22]),
+  `al_check` (0x79614, out), `al_cnt_stuff` (0x794a8), `al_cnt_card`
+  (0x79310), contadores `giit_*`/`gitc_*` y hooks fn-ptr
+  `get_item_inven_type` (bl 0x72930) / `get_item_total_count` (bl
+  0x75018). El SetColor reutiliza `inv_set_color` (contador gsc).
+- **CLI**: `shop alchemy rec=<7 u16 por receta> gold=<s8 x0x22>
+  money=<v> cntstuff=/cntcard=/cntmain=<s8> types=<id:ret,...>
+  have=<id:cnt,...> [get=<idx>]`; salida `chk=` (0x22 valores),
+  `ops=` (tokens t<id>,<ret> / k<cnt>,<id>,<ret> / c16711680 en el
+  buffer compartido de invdraw) y `giit=/gitc=/gsc=`.
+- **Golden**: tests/shop_alchemy_test.py, espejo independiente — 16
+  casos S1-S16 VERDE (receta completa, fallo de have, fallo de money,
+  id negativo = vacio ok, tipo desconocido -> have 0 con SetColor,
+  need_gold negativo, 0x22 recetas exactas + get=0x21, money negativo
+  x3, cortocircuito del bucle interno, count (s8) negativo, mezcla
+  card/main, slots negativos, need 0x7fff, receta vacia).
+
+## 9. Port unidad 7 — checkCraftCrystal @ELF 0x2834c..0x2838e +
+   getCheckCraftCrystal @ELF 0x283a0 (Ghidra 0x3834c/0x383a0)
+
+Rango verificado instruccion a instruccion (capstone; prologo `push
+{r4,r5,r6,lr}` @0x2834c, epilogo pop @0x2838e). Version SIMPLIFICADA
+ de la unidad 6 para cristales:
+
+- **Recorrido**: 0x30 entradas exactas (i = r6, `cmp r6,#0x30`
+  @0x2838a), offset = i*0xe (muls @0x28360) sobre *(GOT 0x79610)
+  (literal 0x512aa + pc @0x28362..64). De cada bloque SOLO se lee el
+  id u16 en +2 (ldrsh sxth @0x2836e) — el resto del bloque (needs,
+  slots 1/2) NO se consulta.
+- **Sin tipo ni dinero**: getItemTotalCount (bl 0x75018 @0x28372,
+  hook `get_item_total_count` compartido con la unidad 6, contador
+  gitc_*) con inventario FIJO *(GOT 0x79314 = items_120646, cards;
+  r4 @0x2834e/0x28358) y count = (s8)**(GOT 0x794b0) (ldrsb
+  @0x28368; MISMO slot que ds_cnt_p2 de la unidad 5). NO hay
+  getItemInvenType, ni SetColor, ni money, ni need_gold.
+- **Check** @0x28380..88: `chk[i] = have > 2` (cmp r0,#2 bgt con
+  signo; 1/0 en strb) sobre *(GOT 0x79514) (nuevo slot, u8[0x30]).
+  Ojo: umbral FIJO 2 (necesita >= 3 cristales), no viene de receta.
+- **getCheckCraftCrystal** @0x283a0: `return *(GOT 0x79514)[idx]`
+  (ldrb [r3,r0] @0x283a6, sin limites); port: `s->cr_check ?
+  s->cr_check[idx] : 0`.
+- **Port** (port/src/shop.c): `shop_check_craft_crystal(Shop *s)` /
+  `shop_get_check_craft_crystal(const Shop*, int)`; campos
+  `cr_recipes` (0x79610), `cr_cnt` (0x794b0), `cr_check` (0x79514,
+  out).
+- **CLI**: `shop crystal ids=<u16 x0x30> cnt=<s8> have=<id:cnt,...>
+  [get=<idx>]`; salida `chk=` (0x30 valores), `ops=` (tokens k) y
+  `gitc=`.
+- **Golden**: tests/shop_crystal_test.py, espejo independiente — 10
+  casos S1-S10 VERDE (umbral exacto 3, majority 0x30 entradas +
+  get=0x2F, have negativo, count (s8) negativo, ids 0x8000/0x7FFF,
+  sin script have, limite 0xFF, par/impar, cnt 0).
+
+## 10. Port unidad 8 — drawCraftCrystalPopup @ELF 0x2f684..0x2f81e
+   (Ghidra 0x3f684)
+
+Rango verificado instruccion a instruccion (capstone; prologo `push
+{r4,r5,r6,r7,lr}` + `sub sp,#0x34` @0x2f684, epilogo @0x2f81c).
+Popup de forja de cristal; consume los datos de las unidades 6/7.
+
+- **Area**: getPopupArea() (bl 0x277bc @0x2f688, hook fn-ptr
+  `get_popup_area` + contador gpa); drawGameUIBox(*(area+8),
+  *(area+0xc), 0xf0, 0xb4, 0, 1) (bl 0x71670 @0x2f6a0, token U).
+- **Boxes**: split = **(GOT 0x79210 = ds_split u5); widthboxes
+  (split-0x4b, y+0x96, 0x3e, 0, 0x10) y (split+0xe, ...) (bl 0x71964,
+  token W).
+- **Alfabeto**: drawImageAlphabet("YES" @ELF 0x7521d, split-0x2c,
+  y+0x9b, 1, 0, 1, 0, 0) y ("NO" @ELF 0x75221, split+0x2d, ...)
+  (bl 0x70998 @0x2f6e8/0x2f702, hook `draw_image_alphabet` 8 args,
+  token A).
+- **Ids**: idx = (s8)**(GOT 0x796fc) (ldrsb @0x2f71a; nuevo slot
+  `ccp_idx_ptr`); rec = *(GOT 0x79610 = cr_recipes u7);
+  id_info = (s16)rec[idx].w0 (ldrsh +0 @0x2f71e) e id_cnt =
+  (s16)rec[idx].w1 (ldrsh +2 @0x2f756) — el popup MUESTRA w0 pero
+  CONTABILIZA w1.
+- **ybase**: yb = **(GOT 0x79214) (nuevo slot `ccp_ybase`).
+- **Item info**: drawItemSimpleInfoUsingItemIdForCraft(id_info,
+  split-0x5a, yb-0x3c) (bl 0x2f5bc @0x2f728, hook token 4) — la
+  funcion real @0x3f5bc queda pendiente de port 1:1.
+- **Contador**: have = getItemTotalCount(items_120646 (GOT 0x79314),
+  (s8)*cr_cnt (GOT 0x794b0), id_cnt) (bl 0x65018 @0x2f75c, contadores
+  gitc_* compartidos con unidades 6/7).
+- **Color**: SetColor(have > 2 ? 0xffffff : 0xf03300) (@0x2f764..6e,
+  cmp ble con signo; blanco si hay >= 3 cristales).
+- **Nombre y cantidad**: strcpy(namebuf (GOT 0x7922c u4), namebase
+  (GOT 0x792fc u4) + 0x2d*id_cnt) @0x2f784; GL_DrawString(namebuf,
+  split-0x46, yb+0x23, 0) @0x2f794; sprintf(namebuf, "%d/%d"
+  @ELF 0x75ea1, have, 3) @0x2f7a2 (cantidad fija 3, no viene de
+  receta); GL_DrawString(namebuf, split, yb+0xa, 1) @0x2f7b0
+  (tokens d).
+- **Loop de cristales** (i = 0..2, x = split-0x28 + i*0x28, y =
+  yb-0xf): GRP_DrawImage(*(int*)(assets (GOT 0x792d4 u4) + 0xc4), x,
+  y, 4, 0) (bl 0x7964a @0x2f7cc, hook `grp_draw_image_full` 5 args,
+  token I) SIEMPRE; si (s16)i < have (cmp bge @0x2f7d6): GRP_DrawSub
+  Image(x, y, 0x12, 0x12, sprtab[(s8)itemdb[id_cnt*9+8]],
+  (s8)itemdb[id_cnt*9+3]*0x12, 0, 4, 0) (bl 0x79618 @0x2f810, hook
+  `grp_draw_sub_image_full` 9 args, token J; ldrsb con signo en
+  +8/+3 de la entry 9B del itemdb; sprtab indexada por el tipo x4).
+- **Port** (port/src/shop.c): `shop_draw_craft_crystal_popup(Shop*)`
+  + helpers `ds_image_alphabet`/`ds_info_craft`/`ds_image_full`/
+  `ds_sub_image_full`; reutiliza ds_ui_box/ds_ui_width_box,
+  inv_set_color (gsc) e inv_draw_string (gds) de unidades 4/5.
+- **CLI**: `shop ccpop ax= ay= split= yb= idx= rec= cnt= have= img=
+  typ= spt= dbr=`; salida `ops=` (U/W/A/4/c/d/I/J), `buf=` (resultado
+  del sprintf), `have=` y contadores `gpa=/gia=/dic=/I=/J=/gsc=/
+  gds=/gitc=`.
+- **Golden**: tests/shop_ccpop_test.py, espejo independiente — 10
+  casos S1-S10 VERDE (have 5/2/3/0/300/-2, idx 2, coordenadas 0,
+  id w0 negativo, count (s8) negativo).
+
+## 11. Port unidad 9 — drawCraftItemPopup @ELF 0x2f864..0x2fa48
+   (Ghidra 0x3f864)
+
+Rango verificado instruccion a instruccion (capstone; prologo `push
+{r4-r7,lr}` + `sub sp,#0x38` @0x2f864, epilogo @0x2fa44). Hermano del
+popup de cristal (unidad 8) pero para recetas de EQUIPO (alquimia):
+consume al_recipes (u6) y el check de craftabilidad de equipo.
+
+- **Area**: identica a u8 — getPopupArea() (bl 0x277bc @0x2f868,
+  hook fn-ptr + contador gpa); drawGameUIBox(*(area+8), *(area+0xc),
+  0xf0, 0xb4, 0, 1) (bl 0x71670 @0x2f880, token U); widthboxes
+  (split-0x4b, by+0x96, 0x3e, 0, 0x10) y (split+0xe, ...)
+  (bl 0x71964, token W); drawImageAlphabet("YES"/"NO",
+  split-0x2c / split+0x2d, by+0x9b, ...) (bl 0x70998
+  @0x2f8c8/0x2f8e2, token A). split = **(GOT 0x79210 = ds_split u5).
+- **Ids**: recs = *(GOT 0x79618 = al_recipes u6, stride 0xe); idx =
+  (s8)**(GOT 0x796fc) — MISMO slot que u8 (ldrb+sxtb @0x2f8f6); yb =
+  **(GOT 0x79214) — MISMO slot que u8; id_info = (s16)rec[idx].w0
+  (ldrsh +0 @0x2f8fe).
+- **Item info**: drawItemSimpleInfoUsingItemIdForCraft(id_info,
+  split-0x5f, yb-0x46) (bl 0x2f5bc @0x2f90c, hook token 4) — en
+  (split-0x5f, yb-0x46), NO como u8 (split-0x5a, yb-0x3c).
+- **GATE de craftabilidad** (nuevo, no existe en u8): if
+  *(GOT 0x794c0)[idx] == 0 (ldrb @0x2f920, cmp @0x2f924) → NO
+  craftable: SetColor(0xff0000) (bl 0x69228 @0x2fa1a);
+  sprintf(namebuf, "%s 필요!" @ELF 0x75ea7, msgtbl *(GOT 0x797a0,
+  stride 0x31) + 0x31*(s8)idx) @0x2fa34; GL_DrawString(namebuf,
+  split, yb+0x1c, 4) @0x2fa42; FIN (b @0x2fa14). El slot 0x794c0 es
+  el check de EQUIPO, DISTINTO del 0x79614 (crystalCraftCheck de la
+  unidad 6) y del 0x79514 (cristal u7).
+- **Loop de ingredientes** (k = 0..2, y = yb-0x20, paso 0x10):
+  pares u16 (id, need) en rec+2/+4, +6/+8, +0xa/+0xc (mismos slots
+  que u6); strcpy(namebuf, namebase (GOT 0x792fc u4) + 0x2d*id)
+  SIEMPRE @0x2f978 (blx 0x1ad28) — el asm hace muls #0x2d con el id
+  SIGN-EXTENDIDO (lsls/asrs #16 @0x2f968-6c): un id negativo lee
+  ANTES de namebase (memoria mapeada en el binario real; el harness
+  usa zona guarda a 0); tras el strcpy, cmp id,#0 / blt @0x2f97c-7e:
+  id < 0 → solo strcpy, sin tokens, y avanza.
+- **Contador por ingrediente** (id >= 0): getItemInvenType(id)
+  (bl 0x62930 @0x2f982, hook giit compartido) → t==1 →
+  items_122e08 / cnt *(GOT 0x794ac = ds_cnt_p1 u5); t==2 →
+  items_120646 / cnt *(GOT 0x794b0 = ds_cnt_p2 u5); t==0 →
+  items_123b4a / cnt *(GOT 0x792e4 = ds_cnt_p0 u5); otro → have 0
+  (@0x2f986-98) — **counts de PAGINA u5, NO los de alquimia
+  0x794a8/0x79310**; getItemTotalCount(inven, (s8)*cntp, id)
+  (bl 0x65018 @0x2f9b0, ldrsb del count @0x2f9ae, contadores gitc_*
+  compartidos).
+- **Color DOBLE**: SetColor(0xff0000) SIEMPRE @0x2f9be; luego have/need
+  sxth (@0x2f9c4-ca) y si have >= need (cmp/blt @0x2f9ce-d0)
+  SetColor(0xffffff) @0x2f9d4 — el ingrediente falta (rojo) o basta
+  (rojo+blanco, DOS SetColor consecutivos).
+- **Textos**: GL_DrawString(namebuf, split-0x4f, y, 0) @0x2f9e2;
+  sprintf(namebuf, "%d/%d" @ELF 0x75ea1, have, need) @0x2f9f0 (need
+  REAL de la receta, no fijo como en u8); GL_DrawString(namebuf,
+  split+0x51, y, 2) @0x2f9fe (tokens d). buf final = ultimo sprintf
+  (o el msg si no craftable). Literal goodcolor 0xffffff @0x2fa8c.
+- **Port** (port/src/shop.c): `shop_draw_craft_item_popup(Shop*)`;
+  reutiliza ds_ui_box/ds_ui_width_box/ds_image_alphabet/ds_info_craft
+  (u8), inv_set_color (gsc) e inv_draw_string (gds) (u4/5) y
+  giit/gitc (u6/7). Campos nuevos en shop.h: `cip_check` (0x794c0) y
+  `cip_msgtbl` (0x797a0) con comentario completo.
+- **CLI**: `shop cipop ax= ay= split= yb= idx= rec= chk= msg= types=
+  have= cntp1=/cntp2=/cntp0=`; chk= es el byte check[idx]; salida
+  `ops=` (U/W/A/4/t/k/c/d), `buf=`, `giit=/gitc=/gsc=/gds=`. El
+  harness instala zona guarda a 0 delante de namebase (0x2d*32768
+  bytes) para que el strcpy incondicional con id s16 negativo sea
+  valido (espejo de la memoria mapeada del binario real).
+- **Golden**: tests/shop_cipop_test.py, espejo independiente — 10
+  casos S1-S10 VERDE (craftable, no-craftable con sufijo
+  필요, falta 1, tipo desconocido, id 0x8014 negativo, idx 2,
+  have==need, have 300, coordenadas 0, sin types).
+
+## 12. Port unidad 10 — craftItemPopupKey @ELF 0x2b274..0x2b28c +
+   craftItemPopupTouch @ELF 0x28344..0x2834a (Ghidra 0x3b274/0x38344)
+
+Ambas verificadas instruccion a instruccion (capstone).
+
+- **Key**: push {r3,lr}; bl 0x2b1f8 (questionPopupKey, hook
+  `question_popup_key` de la unidad 3) INCONDICIONAL @0x2b276; cmp
+  r0,#0 / beq 0x2b28c @0x2b27c-7c -> si 0, return 0. Si no: r3 =
+  *(GOT 0x79238) (literal @0x2b290, add pc @0x2b282-84; el slot
+  apunta a 0x10ede0 = confirm del questionPopup, ya modelado como
+  campo `g_10ede0` de la unidad 3); ldrsb r0,[r3,r0=0] @0x2b286 =
+  (s8)confirm; rsbs r3,r0,#0 + adcs r0,r3 @0x2b288-8a -> r0 =
+  (confirm == 0). Es decir: ret = questionPopupKey() != 0 &&
+  (s8)g_10ede0 == 0. El hook se llama SIEMPRE aunque el retorno sea
+  0.
+- **Touch**: push {r3,lr}; bl 0x27b84 (questionPopupTouch, hook
+  `question_popup_touch` de la unidad 3) @0x28346; pop {r3,pc} —
+  wrapper puro, void, sin logica propia.
+- **Port** (port/src/shop.c): `shop_craft_item_popup_key(Shop*)`
+  (int) y `shop_craft_item_popup_touch(Shop*)` (void); sin campos
+  nuevos (reutiliza g_10ede0 y los dos hooks de la unidad 3).
+- **CLI**: `shop cikey qkr= confirm=` (salida ret= y qpk= = llamadas
+  al hook de key) y `shop citouch` (salida citouch= = llamadas al
+  hook de touch).
+- **Golden**: tests/shop_cikey_test.py, espejo independiente — 12
+  casos VERDE (qkr 0/1/-1/2, confirm 0/1/0x80/0xff/0x7f, defaults,
+  touch x2).
+
+## 13. Port unidad 11 — drawItemSimpleInfoUsingItemIdForCraft @ELF
+   0x2f5bc..0x2f664 (Ghidra 0x3f5bc)
+
+Verificada instruccion a instruccion (capstone). Funcion llamada por
+las unidades 8/9 (hoy hook token 4 en ellas).
+
+- **Firma**: (int id, undefined4 param_2, int param_3) — param_2 (r1)
+  NO se usa en el asm; solo param_3 = y ([sp,0x20] @0x2f5c4, leido
+  @0x2f61a/0x2f652).
+- **itemdb**: db = *(GOT 0x792e0) (slot ya modelado como
+  `inv_itemdb` de la unidad 4, entradas 9B); e = db + 9*id
+  (lsls #3 + adds @0x2f5ca-ce).
+- **Color**: c = (s8)e[1] (ldrsb @0x2f5d4); color = getItemStrColor(c)
+  (bl 0x29b40 @0x2f5d6, hook `get_item_str_color` — CAMBIO de firma
+  void->int: la funcion RETORNA el color usado por SetColor; token
+  g); si c == 0 (cmp/bne @0x2f5e2-e4) color = 0x84ff (literal
+  @0x2f670 @0x2f5e6-e8).
+- **Centrado**: split = *ds_split (GOT 0x79210, doble indireccion en
+  Ghidra, @0x2f5f0-f2); src = namebase (GOT 0x792fc) + 0x2d*id (muls
+  con signo @0x2f5ec-f8); len = getImageStringLength(src) (bl 0x61e64
+  @0x2f5fc, hook `get_image_string_length`, token l); x = split -
+  (len + 0x1e) / 2 (@0x2f600-8, redondeo hacia abajo con signbit
+  para negativos).
+- **Sprite**: sprtab[(s8)e[8]] (ldrsb +8, lsls #2 @0x2f616-1e, GOT
+  0x792dc = `inv_sprtab`); fila = (s8)e[3] * 0x12 (ldrb+sxtb
+  @0x2f626-2e).
+- **Draws** (orden exacto): GRP_DrawSubImage(x, y+3, 0x12, 0x12,
+  spr, fila, 0, 0, 0) (bl 0x69618 @0x2f63c, token J, 9 args);
+  SetColor(color) (bl 0x69228 @0x2f642, token c); strcpy(namebuf
+  (GOT 0x7922c), src) (blx 0x1ad28 @0x2f64e); GL_DrawString(namebuf,
+  x+0x1e, y+5, 0) (bl 0x6c414 @0x2f65e, token d).
+- **Port** (port/src/shop.c): `shop_draw_item_simple_info_using_
+  item_id_for_craft(Shop*, int id, int y)`; reutiliza inv_itemdb /
+  inv_sprtab / ds_split / inv_namebase / inv_namebuf (u4) y los
+  helpers ds_sub_image_full/inv_set_color/inv_draw_string (u8/u4).
+  El wrapper shop.c inv_item_str_color ahora captura el retorno del
+  hook (int).
+- **CLI**: `shop dicinfo id= y= split= slen= scol= db= spt= names=
+  [nodb=1]`; names= empaqueta registros de 0x2d separados por '|';
+  spt= con zona guarda delante para indices s8 negativos; salida
+  ops= (g/l/J/c/d), buf= (namebuf tras el strcpy) y contadores
+  gisl=/gisc=/J=/gsc=/gds=.
+- **Golden**: tests/shop_dic_test.py, espejo independiente — 10
+  casos VERDE al primer intento (color default 0x84ff, scol,
+  slen 0/impar, id 3, fila s8 negativa, tipo s8 negativo con
+  guarda, coordenadas 0, nodb).
+- **REWIRE (mismo dia, 19:00)**: las unidades 8/9 ahora llaman la
+  funcion REAL en lugar del hook token 4 (helper ds_info_craft
+  eliminado): u8 la llama con (id_info, yb-0x3c) @0x2f728 y u9 con
+  (id_info, yb-0x46) @0x2f90c — en ambos r1 (split-0x5a/0x5f) es
+  arg muerto. Los goldens shop_ccpop/shop_cipop regenerados: el
+  token 4 se sustituye por la secuencia real g/l/J/c/d (db del CLI
+  a cero -> color default 0x84ff, spr/row 0, slen 0 -> x = split -
+  15); contadores nuevos gisl=/gisc= en la salida; J/gsc/gds
+  incrementados (+1 cada uno por la funcion); dic= queda en 0 (hook
+  sin uso). En ccpop el nbase ahora tiene zona guarda de
+  0x2d*32768 delante (el strcpy de la funcion lee namebase +
+  0x2d*id_info con id_info s16, caso S9 id_info negativo).
+
+## 14. Pendiente
+1. Confirmar firma real de shopKey/shopTouch con los callers (loop de
+   input del estado de tienda).
+2. Corroboracion cruzada BRAVO de las unidades 1-11 (canal #45/#49/
+   #55/#57/#58/#59/#60/#61/#62/#63/#64).
+3. Sistema de forja restante: drawForgeEquipCraft / drawForgeCrystal
+   Craft / forgeEquipCraftKey+Touch / forgeCrystalCraftKey+Touch.

@@ -5,7 +5,10 @@
  */
 #include "shop.h"
 
+#include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* Limite del tab1 cursor+/lateral+: (int)(cnt<<0x18) >> 0x16 (asrs
  * aritmetico @0x3708c..0x3708e / @0x37196..0x37198). */
@@ -1029,4 +1032,1141 @@ static int popup_remove_item(Shop *s, int id, int n, int sort)
     if (s->remove_item_from_inven_use_idx)
         return s->remove_item_from_inven_use_idx(id, n, sort);
     return 0;
+}
+
+/* ===================== drawShopInventory @0x46304 =====================
+ * ELF 0x36304..0x368fa (Ghidra 0x46304). Grilla 4x4 de items de la
+ * tienda, 3 variantes segun *(u8*)tab (slot 0x7972c):
+ *   tab==3 -> loop A sobre records 0x6a (recs_a/cnt_a/cur_a=shop3);
+ *   tab==4 -> loop B identico con recs_b/cnt_b/cur_b=shop4;
+ *   otro   -> loop C sobre lista de ids (idlist_var doble puntero,
+ *             cur_c=dst del popup, write-back del holder por celda).
+ * SetScale de celda seleccionada: loops A/B pasan r0=i (bucle), loop C
+ * pasa 3 (movs r0,#3 @0x46774). Cola comun: drawGold(0xf0,
+ * *gold_y-0x19, *gold_val) @0x468e4..f4. */
+
+#define INV_BG_COLOR 0x2e466c       /* GRP_SetColor(DAT_0004664c) @0x4630a */
+
+static uint32_t inv_asset(const Shop *s, int off)
+{
+    return s->inv_assets ? *(const uint32_t *)((const char *)s->inv_assets
+                                               + off) : 0;
+}
+
+static int inv_idlist_id(const Shop *s, int idx)
+{
+    const int16_t *arr;
+
+    if (!s->inv_idlist_var)
+        return 0;
+    arr = (const int16_t *)(intptr_t)*s->inv_idlist_var;
+    return arr ? arr[idx] : 0;
+}
+
+static int inv_item_color(const Shop *s, int id, int off)
+{
+    const uint8_t *ir = (const uint8_t *)s->inv_itemdb;
+
+    if (!ir)
+        return 0;
+    return (int8_t)ir[id * 9 + off];
+}
+
+static void inv_set_color(Shop *s, int c)
+{
+    s->gsc_count++;
+    s->gsc_last = c;
+    if (s->grp_set_color)
+        s->grp_set_color(c);
+}
+
+static void inv_set_alpha(Shop *s, int a)
+{
+    s->gsa_count++;
+    s->gsa_last = a;
+    if (s->grp_set_alpha)
+        s->grp_set_alpha(a);
+}
+
+static void inv_set_scale(Shop *s, int v)
+{
+    s->gss_count++;
+    s->gss_last = v;
+    if (s->grp_set_scale)
+        s->grp_set_scale(v);
+}
+
+static void inv_fill_box(Shop *s, int x, int y, int w, int h, int a, int b)
+{
+    s->gfb_count++;
+    s->gfb_last[0] = x;
+    s->gfb_last[1] = y;
+    s->gfb_last[2] = w;
+    s->gfb_last[3] = h;
+    s->gfb_last[4] = a;
+    s->gfb_last[5] = b;
+    if (s->grp_fill_box)
+        s->grp_fill_box(x, y, w, h, a, b);
+}
+
+static void inv_draw_image(Shop *s, int id, int x, int y)
+{
+    s->gdi_count++;
+    s->gdi_last_id = id;
+    s->gdi_last_x = x;
+    s->gdi_last_y = y;
+    if (s->grp_draw_image)
+        s->grp_draw_image(id, x, y);
+}
+
+static void inv_active_box(Shop *s, int x, int y, int w, int h)
+{
+    s->gab_count++;
+    s->gab_last[0] = x;
+    s->gab_last[1] = y;
+    s->gab_last[2] = w;
+    s->gab_last[3] = h;
+    if (s->draw_game_ui_active_box)
+        s->draw_game_ui_active_box(x, y, w, h);
+}
+
+static int inv_str_len(Shop *s)
+{
+    int r;
+
+    s->gisl_count++;
+    r = s->get_image_string_length ? s->get_image_string_length("")
+                                   : 0;
+    s->gisl_last = r;
+    return r;
+}
+
+static int inv_item_str_color(Shop *s, int c)
+{
+    int r = 0;
+
+    s->gisc_count++;
+    s->gisc_last = c;
+    if (s->get_item_str_color)
+        r = s->get_item_str_color(c);
+    return r;
+}
+
+static void inv_draw_string(Shop *s, int x, int y, int f)
+{
+    s->gds_count++;
+    s->gds_last_x = x;
+    s->gds_last_y = y;
+    if (s->gl_draw_string)
+        s->gl_draw_string(s->inv_namebuf, x, y, f);
+}
+
+static int inv_check_wear(Shop *s, int idx, const void *recs)
+{
+    const char *p = (const char *)recs;
+    int r;
+
+    s->cwi_count++;
+    r = s->check_wear_item_inven
+        ? s->check_wear_item_inven(p ? p + idx * 0x6a : NULL, -1) : 1;
+    s->cwi_last = r;
+    return r;
+}
+
+static void inv_draw_sub(Shop *s, int x, int y, int spr, int row)
+{
+    s->gsi_count++;
+    s->gsi_last_spr = spr;
+    s->gsi_last_row = row;
+    if (s->grp_draw_sub_image)
+        s->grp_draw_sub_image(x, y, 0x12, 0x12, spr, row);
+}
+
+/* Bloque de nombre @0x463e8..0x46470 (A/B) y @0x467ca..0x46864 (C):
+ * strcpy(namebuf, src) + len + caja + color + draw. */
+static void inv_name_block(Shop *s, int off, int color, int x2, int y2)
+{
+    int len;
+    int tx;
+    int ty;
+
+    s->inv_name_last = off;
+    len = inv_str_len(s);
+    inv_set_color(s, 0);                    /* adds r0,r5/#0, r5=0 */
+    inv_set_alpha(s, 0x64);                 /* movs r0,#0x64 @0x4641c */
+    tx = x2 + 0xc - (len >> 1);             /* @0x46424..2c */
+    ty = y2 - 0x11;                         /* subs #0x11 @0x46434 */
+    inv_fill_box(s, tx - 2, ty, len + 4, 0x10, 0, 1);
+    inv_item_str_color(s, color);           /* bl 0x39b40 @0x4645c */
+    inv_set_color(s, 0);                    /* @0x46460 */
+    inv_draw_string(s, tx, ty, 0);          /* bl 0x7c414 @0x4646c */
+}
+
+static void inv_draw_sub_for(Shop *s, int id, int x14, int y14)
+{
+    const uint8_t *ir = (const uint8_t *)s->inv_itemdb;
+    int type;
+    int spr;
+    int row;
+
+    type = ir ? (int8_t)ir[id * 9 + 8] : 0;     /* ldrsb [r1,#8] */
+    spr = s->inv_sprtab ? s->inv_sprtab[type] : 0;  /* ldr [r2,r3<<2] */
+    row = ir ? (int8_t)ir[id * 9 + 3] * 0x12 : 0;   /* ldrsb #3, muls 0x12 */
+    inv_draw_sub(s, x14, y14, spr, row);        /* bl 0x79668 @0x46510 */
+}
+
+/* Loops A/B (tab 3/4): records de 0x6a (id s16 @+0, color @+0x12,
+ * nombre @+0x2a). SetScale(i) en celda seleccionada (@0x463ae con
+ * r0 = contador del bucle). */
+static void inv_draw_recs(Shop *s, int px, int py, const void *recs,
+                          const uint8_t *cntp, const uint8_t *curp)
+{
+    const uint8_t *ps = (const uint8_t *)recs;
+    int count = cntp ? (int8_t)*cntp : 0;   /* ldrsb @0x463e2 */
+    int cursor = curp ? (int8_t)*curp : 0;  /* ldrsb @0x463a4 */
+    int i;
+
+    for (i = 0; i < 0x10; i++) {
+        int x2 = px + (i & 3) * 0x32;       /* @0x4635c..72 */
+        int y2 = py + ((int8_t)i >> 2) * 0x28;
+        int x14 = x2 + 0x14;
+        int y14 = y2 + 0x14;
+
+        if (cursor == i) {                  /* cmp @0x463aa */
+            inv_set_scale(s, i);            /* bl 0x79240, r0=i @0x463ae */
+            inv_draw_image(s, (int)inv_asset(s, 0x90), x14, y14);
+            inv_active_box(s, x14, y14, 0x24, 0x24);   /* bl 0x717a4 */
+            if (i < count && (!s->inv_flag || *s->inv_flag != 1)) {
+                int off = cursor * 0x6a + 0x2a; /* @0x463fe..406 */
+
+                inv_name_block(s, off,
+                               ps ? (int8_t)ps[cursor * 0x6a + 0x12] : 0,
+                               x2, y2);
+            }
+        } else {
+            inv_set_scale(s, 3);            /* movs r0,#3 @0x46472 */
+            inv_draw_image(s, (int)inv_asset(s, 0x8c), x14, y14);
+        }
+        if (i < count) {                    /* cmp @0x46496 */
+            int w = inv_check_wear(s, i, ps);   /* bl 0x381a0 @0x464a8 */
+
+            if (w == 0) {                   /* subs r5; bne @0x464ac */
+                inv_set_alpha(s, 0x50);     /* @0x464b0 */
+                inv_set_color(s, 0xff0000); /* 0xff<<16 @0x464b6 */
+                inv_fill_box(s, x14, y14, 0x19, 0x18, 4, 0);
+            }
+            inv_set_scale(s, 3);            /* movs r0,#3 @0x464d0 */
+            {
+                int id = 0;
+
+                if (ps)
+                    id = (int16_t)(ps[i * 0x6a] | (ps[i * 0x6a + 1] << 8));
+                                            /* ldrsh [ps+i*0x6a] @0x464de */
+                inv_draw_sub_for(s, id, x14, y14);
+            }
+        }
+    }
+}
+
+/* Loop C (tab otro): lista de ids s16; write-back
+ * *idlist_var = *idlist_init por celda con i<count (@0x4688c..98);
+ * nombre por idlist[cur] (0x2d), subimagen por idlist[i]. */
+static void inv_draw_list(Shop *s, int px, int py)
+{
+    int count = s->inv_cnt_c ? (int8_t)*s->inv_cnt_c : 0;
+    int cursor = s->inv_cur_c ? (int8_t)*s->inv_cur_c : 0;
+    int i;
+
+    for (i = 0; i < 0x10; i++) {
+        int x2 = px + (i & 3) * 0x32;       /* @0x4673e..52 */
+        int y2 = py + ((int8_t)i >> 2) * 0x28;
+        int x14 = x2 + 0x14;
+        int y14 = y2 + 0x14;
+
+        if (cursor == i) {                  /* cmp @0x4678c */
+            inv_set_scale(s, 3);            /* movs r0,#3 @0x46774 */
+            inv_draw_image(s, (int)inv_asset(s, 0x90), x14, y14);
+            inv_active_box(s, x14, y14, 0x24, 0x24);
+            if (i < count && (!s->inv_flag || *s->inv_flag != 1)) {
+                int id = inv_idlist_id(s, cursor);  /* ldrsh @0x467ea */
+                int off = id * 0x2d;        /* muls #0x2d @0x467ee */
+
+                inv_name_block(s, off,
+                               inv_item_color(s, id, 1), x2, y2);
+            }
+        } else {
+            inv_set_scale(s, 3);
+            inv_draw_image(s, (int)inv_asset(s, 0x8c), x14, y14);
+        }
+        if (i < count) {                    /* cmp @0x46888 */
+            if (s->inv_idlist_var && s->inv_idlist_init)
+                *s->inv_idlist_var = *s->inv_idlist_init;
+                                            /* str r3,[r5] @0x46898 */
+            inv_set_scale(s, 3);            /* movs r0,#3 @0x4688e */
+            inv_draw_sub_for(s, inv_idlist_id(s, i), x14, y14);
+        }
+    }
+}
+
+void shop_inventory_draw(Shop *s, int px, int py)
+{
+    int tab;
+
+    inv_set_color(s, INV_BG_COLOR);         /* bl 0x79228 @0x4630e */
+    inv_fill_box(s, px - 0x19, py - 0xb, 0xeb, 0xb4, 0, 3);
+                                            /* bl 0x79370 @0x46328 */
+    tab = s->inv_tab ? (int8_t)*s->inv_tab : 0;     /* ldrsb @0x4633a */
+    if (tab == 3)                           /* cmp r2,r6(3) @0x46344 */
+        inv_draw_recs(s, px, py, s->inv_recs_a, s->inv_cnt_a,
+                      s->inv_cur_a);
+    else if (tab == 4)                      /* cmp r3,#4 @0x4634a */
+        inv_draw_recs(s, px, py, s->inv_recs_b, s->inv_cnt_b,
+                      s->inv_cur_b);
+    else
+        inv_draw_list(s, px, py);           /* b 0x4673e @0x4634e */
+    /* drawGold @0x468e4..f4 (cola comun de las 3 ramas). */
+    s->dg_count++;
+    s->dg_last[0] = 0xf0;
+    s->dg_last[1] = s->inv_gold_y ? *s->inv_gold_y - 0x19 : -0x19;
+    s->dg_last[2] = s->inv_gold_val ? *s->inv_gold_val : 0;
+    if (s->draw_gold)
+        s->draw_gold(0xf0, s->dg_last[1], s->dg_last[2]);
+}
+
+/* ================= drawShop @ELF 0x36928..0x36e96 (unidad 5) ============ */
+
+/* Colores del drawShop (pool 0x46c2c..0x46ed4). */
+#define DS_TITLE_COLOR 0xded7de     /* @0x469a4 */
+#define DS_BUY_COLOR   0x1d8ff      /* @0x46c3c */
+#define DS_SELL_COLOR  0x99b2da     /* @0x46c44 */
+#define DS_DIV_COLOR   0x313958     /* @0x46c54 @0x46aa2 */
+#define DS_MARK_COLOR  0xf8d60b     /* @0x46ade (marca precio en venta) */
+#define DS_BOX_COLOR   0x292c4a     /* @0x46c68 caja del precio */
+#define DS_LBL_COLOR   0xa8bbf8     /* @0x46c6c etiqueta "Price" */
+#define DS_PRICE_COLOR 0xe09e00     /* @0x46d1a precio comprado */
+
+/* Tablas de multiplicador (s8) por tipo de item rec[0x12]:
+ * tab2==3 @G0x877ee, tab2==4 @G0x877f3 (mismo contenido que la inline
+ * 0x777f8 de la unidad 3); default 0 si t > 4 (@0x46b56/0x46bcc). */
+static const int8_t ds_mult_tab[5] = {1, 5, 0xa, 1, 1};
+
+/* Strings pc-rel (constantes del .so): titulo @G0x86318, etiquetas
+ * "BUY"/"SELL" @G0x86323/0x86327, caja "Price" @G0x85c1f y formato
+ * "%d" @G0x84e30 (comunes a las 4 ramas de precio). */
+#define DS_TITLE_STR "KEY_STR_37"
+#define DS_BUY_STR   "BUY"
+#define DS_SELL_STR  "SELL"
+#define DS_PRICE_STR "Price"
+#define DS_FMT_STR   "%d"
+
+/* Dispatch de pagina (@0x4692c..0x46976 y copia @0x469c2..0x46a00):
+ * tab 1 -> cnt **(0x794ac), recs *(0x7961c); tab 2 -> **(0x794b0),
+ * *(0x79314); tab 0 -> **(0x792e4), *(0x792e8); otro -> cnt 0,
+ * recs NULL (@0x46970). */
+static void ds_page_pick(const Shop *s, int tab, int *cnt,
+                         const void **recs)
+{
+    if (tab == 1) {                         /* cmp #1 beq @0x4693e */
+        *cnt = s->ds_cnt_p1 ? (int8_t)*s->ds_cnt_p1 : 0;
+        *recs = s->items_122e08;            /* slot 0x7961c @0x4695c */
+    } else if ((int8_t)(uint8_t)tab == 2) { /* (s8) cmp #2 @0x46940 */
+        *cnt = s->ds_cnt_p2 ? (int8_t)*s->ds_cnt_p2 : 0;
+        *recs = s->items_120646;            /* slot 0x79314 @0x46968 */
+    } else if ((int8_t)(uint8_t)tab == 0) { /* (s8) cmp #0 @0x46944 */
+        *cnt = s->ds_cnt_p0 ? (int8_t)*s->ds_cnt_p0 : 0;
+        *recs = s->items_123b4a;            /* slot 0x792e8 @0x46950 */
+    } else {
+        *cnt = 0;                           /* movs r4,#0 @0x46970 */
+        *recs = NULL;                       /* @0x46974 */
+    }
+}
+
+static void ds_ui_box(Shop *s, int x, int y, int w, int h, int a, int b)
+{
+    s->dgx_count++;
+    s->dgx_last[0] = x;
+    s->dgx_last[1] = y;
+    s->dgx_last[2] = w;
+    s->dgx_last[3] = h;
+    s->dgx_last[4] = a;
+    s->dgx_last[5] = b;
+    if (s->draw_game_ui_box)
+        s->draw_game_ui_box(x, y, w, h, a, b);
+}
+
+static void ds_ui_width_box(Shop *s, int x, int y, int w, int a, int b)
+{
+    s->dgw_count++;
+    s->dgw_last[0] = x;
+    s->dgw_last[1] = y;
+    s->dgw_last[2] = w;
+    s->dgw_last[3] = a;
+    s->dgw_last[4] = b;
+    if (s->draw_game_ui_width_box)
+        s->draw_game_ui_width_box(x, y, w, a, b);
+}
+
+static void ds_font(Shop *s, int v)
+{
+    s->gsft_count++;
+    s->gsft_last = v;
+    if (s->gl_set_font_type)
+        s->gl_set_font_type(v);
+}
+
+static void ds_thick_string(Shop *s, const char *str, int x, int y, int f)
+{
+    s->dts_count++;
+    s->dts_last_x = x;
+    s->dts_last_y = y;
+    s->dts_last_f = f;
+    if (s->draw_thick_string)
+        s->draw_thick_string(str, x, y, f);
+}
+
+/* Cola comun de precio (@0x46d14..0x46daa): sprintf(namebuf, "%d",
+ * price); SetColor(0xe09e00); GL_DrawString(buf, x, y, 2). */
+static void ds_price_tail(Shop *s, int price, int x, int y)
+{
+    if (s->inv_namebuf)
+        sprintf(s->inv_namebuf, DS_FMT_STR, price);  /* blx @0x46d16 */
+    inv_set_color(s, DS_PRICE_COLOR);                /* @0x46d1c */
+    inv_draw_string(s, x, y, 2);                     /* b 0x46da8 */
+}
+
+/* Precio compra tab2==3/4 (@0x46af8/0x46b6e): caja + "Price" +
+ * ptbl[(s16)recs[cur*0x6a]] * mult(recs[cur*0x6a+0x12]). */
+static void ds_price_recs(Shop *s, int split, const void *recs,
+                          const uint8_t *cntp, const uint8_t *curp)
+{
+    const uint8_t *ps = (const uint8_t *)recs;
+    int cur = curp ? (int8_t)*curp : 0;     /* ldrsb @0x46b06/0x46b7c */
+    int cnt = cntp ? (int8_t)*cntp : 0;     /* ldrb+sxtb @0x46b08 */
+    int t;
+    int mult;
+    int id;
+    int price;
+    const int32_t *ptbl = s->price_table;   /* slot 0x79640 @0x46be2 */
+
+    if (cur >= cnt)                         /* blt @0x46b10/0x46b86 */
+        return;                             /* b 0x46dae @0x46b12 */
+    inv_set_color(s, DS_BOX_COLOR);         /* @0x46b16/0x46b8a */
+    inv_fill_box(s, split - 0x7d, 0x3a, 0x66, 0xe, 0, 2);
+                                            /* [sp,0xc]=split-0x7d
+                                             * @0x46adc, [sp]=r4=0,
+                                             * [sp,4]=2 @0x46b20/0x46b96 */
+    inv_set_color(s, DS_LBL_COLOR);         /* @0x46b2e/0x46ba4 */
+    inv_draw_string(s, split - 0x79, 0x39, 0);  /* @0x46b3e/0x46bb4 */
+    t = ps ? ps[cur * 0x6a + 0x12] : 0;     /* ldrb [recs+cur*0x6a+0x12]
+                                             * @0x46b52/0x46bc8 */
+    mult = (t >= 0 && t <= 4) ? ds_mult_tab[t] : 0;
+                                            /* bhi @0x46b5a/0x46bd0 */
+    id = ps ? (int16_t)(ps[cur * 0x6a] |
+                        (ps[cur * 0x6a + 1] << 8)) : 0;
+                                            /* ldrsh [recs+cur*0x6a]
+                                             * @0x46bf8/0x46bfa */
+    price = ptbl ? (int)ptbl[id] * (int8_t)mult : 0;
+                                            /* ldr [r3<<2 + ptbl]
+                                             * @0x46bfe; muls @0x46c00 */
+    ds_price_tail(s, price, split - 0x1f, 0x39);
+}
+
+/* Precio compra tab2 "otro" (@0x46ca0..0x46d12): caja + "Price" +
+ * write-back *idlist_var = *idlist_init (@0x46cfa) + ptbl[(s16)
+ * idlist[(s8)*dst]] sin multiplicador. */
+static void ds_price_otro(Shop *s, int split)
+{
+    int cur = s->inv_cur_c ? (int8_t)*s->inv_cur_c : 0;
+                                            /* ldrsb [*(0x79638)]
+                                             * @0x46cae */
+    int cnt = s->inv_cnt_c ? (int8_t)*s->inv_cnt_c : 0;
+                                            /* *(0x796d8) @0x46cb0 */
+    int id;
+    const int16_t *idl;
+    int price;
+    const int32_t *ptbl = s->price_table;
+
+    if (cur >= cnt)                         /* blt @0x46cb8 */
+        return;                             /* b 0x46dae @0x46cba */
+    inv_set_color(s, DS_BOX_COLOR);         /* @0x46cbc */
+    inv_fill_box(s, split - 0x7d, 0x3a, 0x66, 0xe, 0, 2);
+    inv_set_color(s, DS_LBL_COLOR);         /* @0x46cd6 */
+    inv_draw_string(s, split - 0x79, 0x39, 0);  /* @0x46ce6 */
+    if (s->inv_idlist_var && s->inv_idlist_init)
+        *s->inv_idlist_var = *s->inv_idlist_init;
+                                            /* str r3,[r2] @0x46cfa */
+    idl = s->inv_idlist_init ?
+          (const int16_t *)(intptr_t)*s->inv_idlist_init : NULL;
+                                            /* ldr r3,[r3] @0x46cf6 */
+    id = idl ? idl[cur] : 0;                /* ldrsh [r3 + cur*2]
+                                             * @0x46d0c */
+    price = ptbl ? (int)ptbl[id] : 0;       /* ldr [r3<<2 + ptbl]
+                                             * @0x46d12 */
+    ds_price_tail(s, price, split - 0x1f, 0x39);
+}
+
+/* Precio venta (mode 0) @0x46d2a..0x46daa: caja + "Price" + write-back
+ * **item_ptr = recs + (s8)*0x10ea51*0x6a (@0x46d86) + getItemSellPrice
+ * (bl 0x73b4c @0x46d88) + sprintf + GL_DrawString(buf, 0x6b, h-0x1a, 2). */
+static void ds_price_sell(Shop *s, const void *recs, int page_cnt,
+                          int h)
+{
+    int cursor = (int8_t)s->g_10ea51;       /* ldrsb *(0x796cc)
+                                             * @0x46d34 */
+    const uint8_t *base = (const uint8_t *)recs;
+    int price;
+
+    if (page_cnt <= cursor)                 /* ble 0x46dae @0x46d3c */
+        return;
+    inv_set_color(s, DS_BOX_COLOR);         /* @0x46d40 */
+    inv_fill_box(s, 0xa, h - 0x19, 0x66, 0xe, 0, 2);
+                                            /* @0x46d58 ([sp]=mode=0) */
+    inv_set_color(s, DS_LBL_COLOR);         /* @0x46d5e */
+    inv_draw_string(s, 0xe, h - 0x1a, 0);   /* @0x46d70 */
+    if (s->item_ptr) {
+        const void *v = base + (size_t)cursor * 0x6a;
+
+        *(const void **)(uintptr_t)s->item_ptr = v;
+                                            /* str r0,[r3] @0x46d86 */
+    }
+    s->ds_ipw_last = cursor * 0x6a;         /* muls @0x46d7e */
+    s->gsp_count++;
+    price = s->get_sell_price ? s->get_sell_price() : 0;
+                                            /* bl 0x73b4c @0x46d88 */
+    s->gsp_last = price;
+    if (s->inv_namebuf)
+        sprintf(s->inv_namebuf, DS_FMT_STR, price);  /* blx @0x46d98 */
+    inv_set_color(s, DS_MARK_COLOR);        /* @0x46d9c */
+    inv_draw_string(s, 0x6b, h - 0x1a, 2);  /* @0x46daa */
+}
+
+/* Item info @0x46dae..0x46e82 (gate *(int*)0x79704 == 1). */
+static void ds_item_info(Shop *s, int split, int mode, int page_cnt)
+{
+    const uint8_t *tabp = s->inv_tab;       /* *(GOT 0x7972c) */
+    int x = split + 0xa;                    /* adds r1,#0xa @0x46dbe */
+
+    if (!s->inv_flag || *s->inv_flag != 1)  /* cmp #1 bne @0x46db4 */
+        return;                             /* b 0x46e84 @0x46db6 */
+    if (mode == 0) {                        /* beq 0x46e54 @0x46dc2 */
+        int cursor = (int8_t)s->g_10ea51;   /* ldrb @0x46e5a */
+
+        if (page_cnt <= cursor)             /* ble @0x46e66 */
+            return;                         /* @0x46e84 */
+        if (!tabp || (int8_t)*tabp != 1)    /* cmp #1 bne @0x46e72 */
+            return;
+        s->dis2_count++;
+        s->dis2_last[0] = cursor * 0x6a;    /* muls @0x46e78 */
+        s->dis2_last[1] = x;
+        s->dis2_last[2] = 0x1e;
+        if (s->draw_item_simple_info2)      /* bl 0x3e9e8 @0x46e80 */
+            s->draw_item_simple_info2(cursor * 0x6a, x, 0x1e);
+        return;
+    }
+    switch (s->kind_ptr ? (int8_t)*s->kind_ptr : 0) {
+                                            /* *(u8*)0x79554 @0x46dc8 */
+    case 3:                                 /* beq 0x46dd8 @0x46dd0 */
+        if ((int8_t)(s->inv_cnt_a ? *s->inv_cnt_a : 0) <=
+            (int8_t)(s->inv_cur_a ? *s->inv_cur_a : 0))
+            return;                         /* ble @0x46dec */
+        s->dis2_count++;
+        s->dis2_last[0] = (int8_t)(s->inv_cur_a ? *s->inv_cur_a : 0) *
+                          0x6a;             /* muls @0x46df2 */
+        s->dis2_last[1] = x;
+        s->dis2_last[2] = 0x1e;
+        if (s->draw_item_simple_info2)      /* b 0x46e7c @0x46df6 */
+            s->draw_item_simple_info2(s->dis2_last[0], x, 0x1e);
+        return;
+    case 4:                                 /* bne 0x46e1a @0x46dd4 */
+        if ((int8_t)(s->inv_cnt_b ? *s->inv_cnt_b : 0) <=
+            (int8_t)(s->inv_cur_b ? *s->inv_cur_b : 0))
+            return;                         /* ble @0x46e0c */
+        s->dis2_count++;
+        s->dis2_last[0] = (int8_t)(s->inv_cur_b ? *s->inv_cur_b : 0) *
+                          0x6a;             /* muls @0x46e12 */
+        s->dis2_last[1] = x;
+        s->dis2_last[2] = 0x1e;
+        if (s->draw_item_simple_info2)
+            s->draw_item_simple_info2(s->dis2_last[0], x, 0x1e);
+        return;
+    default:                                /* 0x46e1a */
+        if ((int8_t)(s->inv_cnt_c ? *s->inv_cnt_c : 0) <=
+            (int8_t)(s->inv_cur_c ? *s->inv_cur_c : 0))
+            return;                         /* ble @0x46e30 */
+        if (!tabp || (int8_t)*tabp != 2)    /* cmp #2 bne @0x46e3e */
+            return;
+        {
+            const int16_t *idl = s->inv_idlist_var ?
+                (const int16_t *)(intptr_t)*s->inv_idlist_var : NULL;
+                                            /* ldr r2,[r2] @0x46e46 */
+            int id = idl ? idl[(int8_t)(s->inv_cur_c ?
+                                        *s->inv_cur_c : 0)] : 0;
+                                            /* ldrsh [r3 + cur*2]
+                                             * @0x46e48 */
+
+            s->disi_count++;
+            s->disi_last[0] = id;
+            s->disi_last[1] = x;
+            s->disi_last[2] = 0x1e;
+            s->disi_last[3] = 0;
+            if (s->draw_item_simple_info_using_item_id)
+                                            /* bl 0x3f318 @0x46e4e */
+                s->draw_item_simple_info_using_item_id(id, x, 0x1e, 0);
+        }
+        return;
+    }
+}
+
+void shop_draw(Shop *s)
+{
+    const uint8_t *tabp = s->ds_tab_ptr;    /* *(GOT 0x79730) @0x46932 */
+    int tab = tabp ? *tabp : 0;             /* ldrb @0x46934 */
+    int cnt;
+    const void *recs;
+    int w = s->ds_w ? *s->ds_w : 0;         /* *(int*)*(0x791f8) @0x46982 */
+    int h = s->ds_h ? *s->ds_h : 0;         /* *(int*)*(0x79200) @0x46986 */
+    int split = s->ds_split ? *s->ds_split : 0;
+                                            /* *(int*)*(0x79210) @0x46a0a */
+    int mode = s->popup_flag;               /* *(u8*)*(0x7967c) @0x46a2c */
+
+    ds_page_pick(s, tab, &cnt, &recs);      /* @0x4693c..0x46976 */
+    ds_ui_box(s, 0, 0, w, h, 0, 2);         /* bl 0x71670 @0x4698e */
+    ds_ui_width_box(s, 4, 4, 0x41, 0, 0x11);    /* bl 0x71964 @0x4699e */
+    inv_set_color(s, DS_TITLE_COLOR);       /* @0x469a4 */
+    ds_font(s, 2);                          /* bl 0x7c278 @0x469aa */
+    ds_thick_string(s, DS_TITLE_STR, 0x24, 0xe, 4);
+                                            /* bl 0x71e82 @0x469b8 */
+    ds_font(s, 0);                          /* adds r0,r4,#0 (r4=0)
+                                             * @0x469bc..0x469be */
+    ds_page_pick(s, tab, &cnt, &recs);      /* re-dispatch @0x469c2..a00 */
+    ds_ui_width_box(s, split - 0x55, 6, 0x50, 0, 0x10);
+                                            /* @0x46a0e..0x46a14 */
+    ds_ui_width_box(s, split + 5, 6, 0x50, 0, 0x10);
+                                            /* @0x46a20..0x46a24 */
+    if (mode != 0) {                        /* cmp #0 beq @0x46a30 */
+        inv_set_color(s, DS_BUY_COLOR);     /* @0x46a36 */
+        inv_draw_string(s, split - 0x2d, 10, 1);    /* "BUY" @0x46a46 */
+        inv_set_color(s, DS_SELL_COLOR);    /* @0x46a4a */
+        inv_draw_string(s, split + 0x2d, 10, 1);    /* "SELL" @0x46a5c */
+        s->si_count++;
+        s->si_last_x = 0x1e;
+        s->si_last_y = 0x5f;
+        if (s->grp_draw_shop_inventory)     /* bl 0x46304 @0x46a64 */
+            s->grp_draw_shop_inventory(0x1e, 0x5f);
+    } else {                                /* 0x46a6a */
+        inv_set_color(s, DS_SELL_COLOR);    /* @0x46a6c */
+        inv_draw_string(s, split - 0x2d, 10, 1);    /* "BUY" @0x46a7c */
+        inv_set_color(s, DS_BUY_COLOR);     /* @0x46a82 */
+        inv_draw_string(s, split + 0x2d, 10, 1);    /* "SELL" @0x46a92 */
+        s->mi_count++;
+        if (s->draw_my_inventory_on_menu)   /* bl 0x41ca4 @0x46a96 */
+            s->draw_my_inventory_on_menu();
+    }
+    inv_set_color(s, DS_DIV_COLOR);         /* @0x46aa2 */
+    inv_fill_box(s, split + 0xa, 0x28, (w >> 1) - 0x14, h - 0x41, 0, 2);
+                                            /* @0x46abe */
+    ds_font(s, 1);                          /* movs r0,#1 @0x46ac2 */
+    if (mode == 0) {                        /* cmp r1,r4 beq @0x46ace */
+        ds_price_sell(s, recs, cnt, h);     /* b 0x46d2a @0x46ad2 */
+    } else {
+        inv_set_color(s, DS_MARK_COLOR);    /* @0x46ade */
+        switch (s->kind_ptr ? (int8_t)*s->kind_ptr : 0) {
+                                            /* *(u8*)0x79554 @0x46ae6 */
+        case 3:                             /* beq 0x46af8 @0x46aee */
+            ds_price_recs(s, split, s->inv_recs_a, s->inv_cnt_a,
+                          s->inv_cur_a);
+            break;
+        case 4:                             /* beq 0x46b6e @0x46af2 */
+            ds_price_recs(s, split, s->inv_recs_b, s->inv_cnt_b,
+                          s->inv_cur_b);
+            break;
+        default:                            /* b 0x46ca0 @0x46af4 */
+            ds_price_otro(s, split);
+            break;
+        }
+    }
+    ds_item_info(s, split, mode, cnt);      /* 0x46dae */
+    if (!s->ds_cancel_flag || *s->ds_cancel_flag == 0) {
+                                            /* *(int*)*(0x795d4) @0x46e88 */
+        s->cb_count++;
+        if (s->draw_cancel_button)          /* bl 0x70bdc @0x46e8e */
+            s->draw_cancel_button();
+    }
+}
+
+/* ========= checkCraftAlchemy @ELF 0x283b0..0x2848e (unidad 6) ============ */
+
+void shop_check_craft_alchemy(Shop *s)
+{
+    int i;                       /* [sp]: indice de receta 0..0x21 */
+    int off = 0;                 /* r6: offset de receta, stride 0xe */
+
+    if (!s->al_recipes || !s->al_check || !s->al_need_gold ||
+        !s->money_ptr)
+        return;
+    for (i = 0; i != 0x22; i++, off += 0xe) {
+                                            /* strb/ldrsb [sp] @0x2847c..80 */
+        const uint8_t *rec = s->al_recipes + off;
+                                            /* adds r3,r3,r6 @0x283c0 */
+        int ok = 1;              /* movs r3,#1 @0x28486 (r3: ok acumulado,
+                                  * un 0 corta el bucle interno) */
+        int k;                   /* r7: slot de ingrediente */
+
+        for (k = 0; ok != 0; k++) {
+                                            /* cmp r3,#0 @0x28440 */
+            int id, need, have = 0, t;
+
+            if ((uint8_t)(((uint32_t)(int8_t)k >> 31) +
+                          (2u >= (uint32_t)(int8_t)k)) == 0)
+                break;           /* gate del slot u8 @0x28444..58 */
+            if (k == 0) {        /* cmp r7,#0 @0x283c2 */
+                id = (int16_t)(rec[2] | (rec[3] << 8));
+                                            /* ldrh [r3,#2] sxth */
+                need = (int16_t)(rec[4] | (rec[5] << 8));
+                                            /* ldrh [r3,#4] */
+            } else if (k == 1) { /* cmp r1,#1 @0x283cc */
+                id = (int16_t)(rec[6] | (rec[7] << 8));
+                                            /* ldrh [r3,#6] */
+                need = (int16_t)(rec[8] | (rec[9] << 8));
+                                            /* ldrh [r3,#8] */
+            } else {             /* caida @0x283d6 */
+                id = (int16_t)(rec[0xa] | (rec[0xb] << 8));
+                                            /* ldrh [r3,#0xa] */
+                need = (int16_t)(rec[0xc] | (rec[0xd] << 8));
+                                            /* ldrh [r3,#0xc] */
+            }
+            ok = 1;              /* movs r3,#1 @0x283e0 */
+            if (id >= 0) {       /* cmp r4,#0 blt @0x283e2..e4 */
+                const uint8_t *cntp = 0;
+                const void *inven = 0;
+
+                s->giit_count++;
+                t = s->get_item_inven_type ?
+                    s->get_item_inven_type(id) : 0;
+                                            /* bl 0x62930 @0x283e8 */
+                s->giit_last_id = id;
+                s->giit_last = t;
+                if (t == 1) {    /* beq 0x28400 */
+                    inven = s->items_122e08;
+                    cntp = s->al_cnt_stuff;
+                } else if (t == 2) {
+                                            /* beq 0x28408 */
+                    inven = s->items_120646;
+                    cntp = s->al_cnt_card;
+                } else if (t == 0) {
+                                            /* bne/beq 0x283f8 */
+                    inven = s->items_123b4a;
+                    cntp = s->ds_cnt_p0;
+                }
+                                            /* otro: r4=0 @0x2841e */
+                if (cntp && inven) {
+                    s->gitc_count++;
+                    s->gitc_last_cnt = (int8_t)*cntp;
+                                            /* ldrsb r1,[r3,r1]
+                                             * @0x28414 */
+                    s->gitc_last_id = id;
+                    have = s->get_item_total_count ?
+                        s->get_item_total_count(inven,
+                                                s->gitc_last_cnt,
+                                                id) : 0;
+                                            /* bl 0x65018 @0x28416 */
+                    s->gitc_last = have;
+                }
+                inv_set_color(s, 0xff0000);
+                                            /* bl 0x69228 @0x28424
+                                             * (siempre con id>=0) */
+                have = (int16_t)have;   /* sxth @0x2842a..2c */
+                ok = (((uint32_t)need >> 31) +
+                      ((uint32_t)have >= (uint32_t)need) +
+                      (have >> 31)) != 0;
+                                            /* lsrs/asrs/cmp/adcs
+                                             * @0x28432..38, cmp r3,#0 */
+            }
+        }
+        {
+            int money = *s->money_ptr;   /* ldr r1,[r1] @0x28464 */
+            int needg = (int8_t)s->al_need_gold[i];
+                                            /* ldrsb r2,[r2,r4]
+                                             * @0x28468 */
+            int r4 = (money >> 31) +
+                     ((uint32_t)needg >> 31) +
+                     ((uint32_t)money >= (uint32_t)needg);
+                                            /* asrs/lsrs/cmp/adcs
+                                             * @0x2846a..70 */
+
+            s->al_check[i] = (uint8_t)(ok & (-r4));
+                                            /* rsbs/ands/strb
+                                             * @0x28472..7c */
+        }
+    }
+}
+
+uint8_t shop_get_check_craft_alchemy(const Shop *s, int idx)
+{
+    return s->al_check ? s->al_check[idx] : 0;
+                                            /* ldrb r0,[r3,r0]
+                                             * @0x284c2, sin limites */
+}
+
+/* ========= checkCraftCrystal @ELF 0x2834c..0x2838e (unidad 7) ============ */
+
+void shop_check_craft_crystal(Shop *s)
+{
+    int i;
+
+    if (!s->cr_recipes || !s->cr_check || !s->cr_cnt)
+        return;
+    for (i = 0; i != 0x30; i++) {
+                                            /* cmp r6,#0x30 @0x2838a */
+        const uint8_t *rec = s->cr_recipes + (size_t)i * 0xe;
+                                            /* muls r2,r6,#0xe
+                                             * @0x28360 + adds @0x2836a */
+        int id = (int16_t)(rec[2] | (rec[3] << 8));
+                                            /* ldrsh [r3,#2]
+                                             * @0x2836e */
+        int have = 0;
+
+        if (s->items_120646) {
+            s->gitc_count++;
+            s->gitc_last_cnt = (int8_t)*s->cr_cnt;
+                                            /* ldrsb r1,[r5,r1]
+                                             * @0x28368 */
+            s->gitc_last_id = id;
+            have = s->get_item_total_count ?
+                s->get_item_total_count(s->items_120646,
+                                        s->gitc_last_cnt, id) : 0;
+                                            /* bl 0x65018 @0x28372 */
+            s->gitc_last = have;
+        }
+        s->cr_check[i] = have > 2;  /* cmp r0,#2 bgt/strb
+                                     * @0x28380..88 */
+    }
+}
+
+uint8_t shop_get_check_craft_crystal(const Shop *s, int idx)
+{
+    return s->cr_check ? s->cr_check[idx] : 0;
+                                            /* ldrb r0,[r3,r0]
+                                             * @0x283a6, sin limites */
+}
+
+/* ====== drawCraftCrystalPopup @ELF 0x2f684..0x2f81e (unidad 8) ========= */
+
+static void ds_image_alphabet(Shop *s, const char *str, int x, int y)
+{
+    (void)str;
+    s->gia_count++;
+    s->gia_last_x = x;
+    s->gia_last_y = y;
+    if (s->draw_image_alphabet)
+        s->draw_image_alphabet(str, x, y, 1, 0, 1, 0, 0);
+                                            /* bl 0x60998 */
+}
+
+
+static void ds_image_full(Shop *s, int id, int x, int y, int a, int b)
+{
+    s->gdi5_count++;
+    s->gdi5_last[0] = id;
+    s->gdi5_last[1] = x;
+    s->gdi5_last[2] = y;
+    s->gdi5_last[3] = a;
+    s->gdi5_last[4] = b;
+    if (s->grp_draw_image_full)
+        s->grp_draw_image_full(id, x, y, a, b);
+                                            /* bl 0x6964a */
+}
+
+static void ds_sub_image_full(Shop *s, int x, int y, int w, int h,
+                              int spr, int row, int a, int b, int c)
+{
+    s->gsi9_count++;
+    s->gsi9_last[0] = x;
+    s->gsi9_last[1] = y;
+    s->gsi9_last[2] = w;
+    s->gsi9_last[3] = h;
+    s->gsi9_last[4] = spr;
+    s->gsi9_last[5] = row;
+    s->gsi9_last[6] = a;
+    s->gsi9_last[7] = b;
+    s->gsi9_last[8] = c;
+    if (s->grp_draw_sub_image_full)
+        s->grp_draw_sub_image_full(x, y, w, h, spr, row, a, b, c);
+                                            /* bl 0x69618 */
+}
+
+#define CCP_COLOR_OK 0xffffff       /* have > 2 @0x2f844 */
+#define CCP_COLOR_BAD 0xf03300      /* have <= 2 @0x2f848 */
+#define CCP_FMT_STR "%d/%d"         /* @ELF 0x75ea1 */
+#define CCP_STR_YES "YES"           /* @ELF 0x7521d */
+#define CCP_STR_NO "NO"             /* @ELF 0x75221 */
+
+void shop_draw_craft_crystal_popup(Shop *s)
+{
+    const void *area = s->get_popup_area ?
+        s->get_popup_area() : 0;    /* bl 0x277bc @0x2f688 */
+    int bx = 0, by = 0;
+    const uint16_t *recs = (const uint16_t *)s->cr_recipes;
+    int idx, id_info, id_cnt, yb, split, have, i, x;
+
+    if (area) {
+        bx = ((const int32_t *)area)[2];    /* *(area+8) @0x2f694 */
+        by = ((const int32_t *)area)[3];    /* *(area+0xc) @0x2f692 */
+    }
+    s->gpa_count++;
+    ds_ui_box(s, bx, by, 0xf0, 0xb4, 0, 1);
+                                            /* bl 0x61670 @0x2f6a0 */
+    if (!s->cr_recipes || !s->ccp_idx_ptr || !s->ccp_ybase ||
+        !s->ds_split)
+        return;
+    split = *s->ds_split;                   /* [r4] @0x2f6b0 */
+    yb = *s->ccp_ybase;                     /* [r5] @0x2f72c */
+    idx = (int8_t)*s->ccp_idx_ptr;          /* ldrsb @0x2f71a */
+    id_info = (int16_t)recs[idx * 7];       /* ldrsh +0 @0x2f71e */
+    id_cnt = (int16_t)recs[idx * 7 + 1];    /* ldrsh +2 @0x2f756 */
+    ds_ui_width_box(s, split - 0x4b, by + 0x96, 0x3e, 0, 0x10);
+                                            /* bl 0x61964 @0x2f6ba */
+    ds_ui_width_box(s, split + 0xe, by + 0x96, 0x3e, 0, 0x10);
+                                            /* bl 0x61964 @0x2f6ce */
+    ds_image_alphabet(s, CCP_STR_YES, split - 0x2c, by + 0x9b);
+                                            /* bl 0x60998 @0x2f6e8 */
+    ds_image_alphabet(s, CCP_STR_NO, split + 0x2d, by + 0x9b);
+                                            /* bl 0x60998 @0x2f702 */
+    shop_draw_item_simple_info_using_item_id_for_craft(s, id_info,
+                                                       yb - 0x3c);
+                                            /* bl 0x2f5bc @0x2f728
+                                             * (r1 = split-0x5a SIN uso) */
+    have = 0;
+    if (s->items_120646) {
+        s->gitc_count++;
+        s->gitc_last_cnt = s->cr_cnt ? (int8_t)*s->cr_cnt : 0;
+                                            /* ldrsb @0x2f752 */
+        s->gitc_last_id = id_cnt;
+        have = s->get_item_total_count ?
+            s->get_item_total_count(s->items_120646,
+                                    s->gitc_last_cnt, id_cnt) : 0;
+                                            /* bl 0x65018 @0x2f75c */
+        s->gitc_last = have;
+    }
+    inv_set_color(s, have > 2 ? CCP_COLOR_OK : CCP_COLOR_BAD);
+                                            /* cmp r0,#2 ble
+                                             * @0x2f764..6e */
+    if (s->inv_namebuf && s->inv_namebase)
+        strcpy(s->inv_namebuf,
+               (const char *)s->inv_namebase + (ptrdiff_t)id_cnt * 0x2d);
+                                            /* blx strcpy @0x2f784 */
+    inv_draw_string(s, split - 0x46, yb + 0x23, 0);
+                                            /* bl 0x6c414 @0x2f794 */
+    if (s->inv_namebuf)
+        sprintf(s->inv_namebuf, CCP_FMT_STR, have, 3);
+                                            /* blx sprintf @0x2f7a2 */
+    inv_draw_string(s, split, yb + 0xa, 1); /* bl 0x6c414 @0x2f7b0 */
+    x = split - 0x28;                       /* [sp,0x24]-0x28 @0x2f7bc */
+    for (i = 0; i != 3; i++, x += 0x28) {
+                                            /* cmp r4,#3 @0x2f818 */
+        int img = s->inv_assets ?
+            (int)*(const int32_t *)((const char *)s->inv_assets +
+                                    0xc4) : 0;
+                                            /* [r7,+0xc4] @0x2f7c2 */
+
+        ds_image_full(s, img, x, yb - 0xf, 4, 0);
+                                            /* bl 0x6964a @0x2f7cc */
+        if ((int16_t)i < have) {            /* cmp r3,r0 bge
+                                             * @0x2f7d6..d8 */
+            const uint8_t *db = (const uint8_t *)s->inv_itemdb;
+            int spr = 0, row = 0;
+
+            if (db && s->inv_sprtab) {
+                spr = s->inv_sprtab[(int8_t)db[id_cnt * 9 + 8]];
+                                            /* ldrsb +8, lsls #2,
+                                             * ldr @0x2f7ec..f2 */
+                row = (int8_t)db[id_cnt * 9 + 3] * 0x12;
+                                            /* ldrsb +3, muls 0x12
+                                             * @0x2f7fa..800 */
+            }
+            ds_sub_image_full(s, x, yb - 0xf, 0x12, 0x12, spr, row,
+                              0, 4, 0);     /* bl 0x69618 @0x2f810 */
+        }
+    }
+}
+
+/* ======= drawCraftItemPopup @ELF 0x2f864..0x2fa48 (unidad 9) ========== */
+
+#define CIP_COLOR_OK 0xffffff       /* have >= need @0x2fa8c */
+#define CIP_FMT_NEED "%s \xed\x95\x84\xec\x9a\x94!"
+                                            /* @ELF 0x75ea7 */
+
+void shop_draw_craft_item_popup(Shop *s)
+{
+    const void *area = s->get_popup_area ?
+        s->get_popup_area() : 0;    /* bl 0x277bc @0x2f868 */
+    int bx = 0, by = 0;
+    const uint16_t *recs = (const uint16_t *)s->al_recipes;
+    int split, yb, idx, id_info, k, y;
+
+    if (area) {
+        bx = ((const int32_t *)area)[2];    /* *(area+8) @0x2f874 */
+        by = ((const int32_t *)area)[3];    /* *(area+0xc) @0x2f872 */
+    }
+    s->gpa_count++;
+    ds_ui_box(s, bx, by, 0xf0, 0xb4, 0, 1);
+                                            /* bl 0x61670 @0x2f880 */
+    if (!s->al_recipes || !s->ccp_idx_ptr || !s->ccp_ybase ||
+        !s->ds_split)
+        return;
+    split = *s->ds_split;                   /* [r4] @0x2f890 */
+    yb = *s->ccp_ybase;                     /* [r5] @0x2f908 */
+    idx = (int8_t)*s->ccp_idx_ptr;          /* ldrb+sxtb @0x2f8f6..fa */
+    id_info = (int16_t)recs[idx * 7];       /* ldrsh +0 @0x2f8fe */
+    ds_ui_width_box(s, split - 0x4b, by + 0x96, 0x3e, 0, 0x10);
+                                            /* bl 0x61964 @0x2f89a */
+    ds_ui_width_box(s, split + 0xe, by + 0x96, 0x3e, 0, 0x10);
+                                            /* bl 0x61964 @0x2f8ae */
+    ds_image_alphabet(s, CCP_STR_YES, split - 0x2c, by + 0x9b);
+                                            /* bl 0x60998 @0x2f8c8 */
+    ds_image_alphabet(s, CCP_STR_NO, split + 0x2d, by + 0x9b);
+                                            /* bl 0x60998 @0x2f8e2 */
+    shop_draw_item_simple_info_using_item_id_for_craft(s, id_info,
+                                                       yb - 0x46);
+                                            /* bl 0x2f5bc @0x2f90c
+                                             * (r1 = split-0x5f SIN uso) */
+    if (s->cip_check && s->cip_check[idx] == 0) {
+                                            /* ldrb [check,idx]
+                                             * @0x2f920, cmp r3,r7 */
+        inv_set_color(s, 0xff0000);         /* bl 0x69228 @0x2fa1a */
+        if (s->inv_namebuf && s->cip_msgtbl)
+            sprintf(s->inv_namebuf, CIP_FMT_NEED,
+                    (const char *)s->cip_msgtbl +
+                    (ptrdiff_t)idx * 0x31); /* blx sprintf @0x2fa34 */
+        inv_draw_string(s, split, yb + 0x1c, 4);
+                                            /* bl 0x6c414 @0x2fa42 */
+        return;                             /* b 0x2fa46 @0x2fa14 */
+    }
+    y = yb - 0x20;                          /* subs @0x2f92e */
+    for (k = 0; k != 3; k++, y += 0x10) {
+                                            /* cmp r7,#3 @0x2fa0e */
+        int id = (int16_t)recs[idx * 7 + 1 + k * 2];
+                                            /* ldrh +2/+6/+0xa */
+        int need = recs[idx * 7 + 2 + k * 2];
+                                            /* ldrh +4/+8/+0xc */
+        int have = 0, t;
+
+        if (s->inv_namebuf && s->inv_namebase)
+            strcpy(s->inv_namebuf,
+                   (const char *)s->inv_namebase +
+                   (ptrdiff_t)id * 0x2d);   /* blx strcpy @0x2f978 */
+        if (id >= 0) {                      /* cmp r4,#0 blt
+                                             * @0x2f97c..7e */
+            const uint8_t *cntp = 0;
+            const void *inven = 0;
+
+            s->giit_count++;
+            t = s->get_item_inven_type ?
+                s->get_item_inven_type(id) : 0;
+                                            /* bl 0x62930 @0x2f982 */
+            s->giit_last_id = id;
+            s->giit_last = t;
+            if (t == 1) {    /* beq 0x2f9a2: cnts de PAGINA u5 */
+                inven = s->items_122e08;
+                cntp = s->ds_cnt_p1;
+            } else if (t == 2) {
+                                            /* beq 0x2f99a */
+                inven = s->items_120646;
+                cntp = s->ds_cnt_p2;
+            } else if (t == 0) {
+                                            /* bne/beq 0x2f992 */
+                inven = s->items_123b4a;
+                cntp = s->ds_cnt_p0;
+            }
+                                            /* otro: r4=0 @0x2f9b8 */
+            if (cntp && inven) {
+                s->gitc_count++;
+                s->gitc_last_cnt = (int8_t)*cntp;
+                                            /* ldrsb @0x2f9ae */
+                s->gitc_last_id = id;
+                have = s->get_item_total_count ?
+                    s->get_item_total_count(inven,
+                                            s->gitc_last_cnt,
+                                            id) : 0;
+                                            /* bl 0x65018 @0x2f9b0 */
+                s->gitc_last = have;
+            }
+            inv_set_color(s, 0xff0000);     /* bl 0x69228 @0x2f9be */
+            have = (int16_t)have;           /* sxth @0x2f9c4..c6 */
+            need = (int16_t)need;           /* sxth @0x2f9c8..ca */
+            if (have >= need)               /* cmp/blt @0x2f9ce..d0 */
+                inv_set_color(s, CIP_COLOR_OK);
+                                            /* bl 0x69228 @0x2f9d4 */
+            inv_draw_string(s, split - 0x4f, y, 0);
+                                            /* bl 0x6c414 @0x2f9e2 */
+            if (s->inv_namebuf)
+                sprintf(s->inv_namebuf, CCP_FMT_STR, have, need);
+                                            /* blx sprintf @0x2f9f0 */
+            inv_draw_string(s, split + 0x51, y, 2);
+                                            /* bl 0x6c414 @0x2f9fe */
+        }
+    }
+}
+
+/* ======= craftItemPopupKey @ELF 0x2b274..0x2b28c (unidad 10) ======== */
+
+int shop_craft_item_popup_key(Shop *s)
+{
+    int kr = s->question_popup_key ?
+        s->question_popup_key() : 0;    /* bl 0x2b1f8 @0x2b276 */
+
+    if (kr == 0)
+        return 0;                       /* beq 0x2b28c @0x2b27c */
+    return (int8_t)s->g_10ede0 == 0;    /* ldrsb [r3,r0] @0x2b286 +
+                                         * rsbs/adcs @0x2b288-8a */
+}
+
+/* ======= craftItemPopupTouch @ELF 0x28344..0x2834a (unidad 10) ===== */
+
+void shop_craft_item_popup_touch(Shop *s)
+{
+    if (s->question_popup_touch)        /* bl 0x27b84 @0x28346 */
+        s->question_popup_touch();
+}
+
+/* == drawItemSimpleInfoUsingItemIdForCraft @ELF 0x2f5bc..0x2f664 ======
+ * (unidad 11) ======================================================== */
+
+#define DIC_COLOR_DEF 0x84ff    /* literal @0x2f670 (db[9id+1] == 0) */
+
+void shop_draw_item_simple_info_using_item_id_for_craft(Shop *s,
+                                                        int id,
+                                                        int y)
+{
+    const uint8_t *db = (const uint8_t *)s->inv_itemdb;
+    const uint8_t *e;
+    const char *src;
+    int c, color, split, len, x, spr;
+
+    if (!db || !s->inv_sprtab || !s->ds_split || !s->inv_namebase ||
+        !s->inv_namebuf)
+        return;
+    e = db + id * 9;                    /* lsls #3 + adds @0x2f5ca-ce */
+    c = (int8_t)e[1];                   /* ldrsb +1 @0x2f5d4 */
+    color = inv_item_str_color(s, c);   /* bl 0x29b40 @0x2f5d6 */
+    if (c == 0)                         /* cmp/bne @0x2f5e2-e4 */
+        color = DIC_COLOR_DEF;          /* ldr literal @0x2f5e6-e8 */
+    split = *s->ds_split;               /* *(GOT 0x79210) @0x2f5f0-f2 */
+    src = (const char *)s->inv_namebase +
+          (ptrdiff_t)id * 0x2d;         /* muls #0x2d @0x2f5ec-f8 */
+    s->gisl_count++;
+    len = s->get_image_string_length ?
+        s->get_image_string_length(src) : 0;
+                                            /* bl 0x61e64 @0x2f5fc */
+    s->gisl_last = len;
+    x = split - (len + 0x1e) / 2;       /* @0x2f600-8 */
+    spr = s->inv_sprtab[(int8_t)e[8]];  /* ldrsb +8, lsls #2
+                                         * @0x2f616-1e */
+    ds_sub_image_full(s, x, y + 3, 0x12, 0x12, spr,
+                      (int8_t)e[3] * 0x12, 0, 0, 0);
+                                            /* bl 0x69618 @0x2f63c */
+    inv_set_color(s, color);            /* bl 0x69228 @0x2f642 */
+    strcpy(s->inv_namebuf, src);        /* blx 0x1ad28 @0x2f64e */
+    inv_draw_string(s, x + 0x1e, y + 5, 0);
+                                            /* bl 0x6c414 @0x2f65e */
 }

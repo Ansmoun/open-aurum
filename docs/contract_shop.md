@@ -880,9 +880,17 @@ dispatch). GOT base 0x79eb4 (verificada con el metodo de las unidades
 2. Corroboracion cruzada BRAVO de las unidades 1-14 (canal #45/#49/
    #55/#57/#58/#59/#60/#61/#62/#63/#64).
 3. Sistema de forja restante: RESUELTO u16 — drawForgeEquipCraft
-   (§17; drawForgeCrystalCraft en u15, §16). Quedan: touch handler
-   forja @ELF 0x2452c + cola de touch (si hay tiempo), corroboracion
+   (§17; drawForgeCrystalCraft en u15, §16). Queda corroboracion
    BRAVO del lote u15/u16 (canal #76).
+4. RESUELTO (verificacion 2026-12-01, ALFA, canal #77): el pendiente
+   heredado de #72 "touch handler @ELF 0x2452c + cola touch" ya
+   estaba cubierto por lanes anteriores — checkNextFieldMovePos
+   @ELF 0x2452c = port/src/move.c:98 (con su dependencia
+   checkPositionMove @ELF 0x2369c en move.c:70, contract_move.md) y
+   "cola touch @0x34584" = loadEvent @ELF 0x24584 con lectores
+   readDataByte @0x59a2c / readDataShort @0x59a50 = port/src/event.c:513
+   + cursor de map.h (era el cargador de eventos, no una cola de
+   touch). Nada nuevo que portear.
 
 ## 16. Port unidad 15 - drawForgeCrystalCraft @ELF 0x382ec..0x3871e
 (Ghidra 0x482ec, sesion 2026-12-01, ALFA)

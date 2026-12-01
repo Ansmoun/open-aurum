@@ -33,10 +33,23 @@ Ghidra; la columna "ELF real" es la del .so. NO confundir con ELF 0x46f00
 
 ## 2. shopKey @ELF 0x36f00..0x374bc — mapa estructural (auditado 2026-12-01)
 
-Firma (inferida del asm, a confirmar con callers): `shopKey(r0=unit*,
-r1=out* (palabra escrita con ptr/flag en las ramas de accion), r2=?)`.
-Mismos inputs de menu que CharInfoKey: `bkey = **0x1066f8` (u8),
-`keycode = **0x1066f4` (word).
+Firma CONFIRMADA con callers (u12, sesion 2026-12-01): en el original es
+`void shopKey(void)`. Evidencia: (a) pdc `void shopKey(void)`; (b) asm
+prologo `push {r3,r4,r5,r6,lr}` @0x36f00 y r0 no se lee antes de escribirse
+(`lsls r0, r3, #0x18` @0x36f0c); (c) SIN callers internos en el .so: escaneo
+exhaustivo BL Thumb manual (0 hits contra shopKey/shopTouch/drawShop/
+drawShopInventory/handleShopPopup, con control positivo: si reproduce el
+`bl 0x65b78` @0x3742a citado abajo), words 0x36f00/0x36f01/0x37510/0x37511
+en todo el archivo (solo .dynsym), y relocs R_ARM_RELATIVE/ABS32/GLOB_DAT
+contra esos simbolos (ninguna). Es funcion exportada para dispatch externo
+(maquina de estados); la entrada de estado vive en globals (0x10ea3a pagina,
+0x10eddc status, 0x1066f8/0x1066f4 key). El Shop* del port es la sustitucion
+documentada del bloque de globals (convencion de casa, igual que
+ingamemenu_charinfo_key). Mismo veredicto para shopTouch: `void
+shopTouch(void)` (prologo @0x37510..14, r0 = retorno de getTouchEvent antes
+de cualquier lectura), handleShopPopup: `void handleShopPopup(int)`
+(`cmp r0,#4` @0x37b64) y drawShop: `void drawShop(void)` (pdc; dynsym
+@ELF 0x36928).
 
 ### 2.1 Gates de entrada (0x36f00..0x36f96)
 1. `page = (s8)***0x10ea3a` (byte de modo de la tienda):
@@ -769,8 +782,11 @@ las unidades 8/9 (hoy hook token 4 en ellas).
   0x2d*id_info con id_info s16, caso S9 id_info negativo).
 
 ## 14. Pendiente
-1. Confirmar firma real de shopKey/shopTouch con los callers (loop de
-   input del estado de tienda).
+1. RESUELTO (u12, sesion 2026-12-01, ALFA): firma real confirmada —
+   `shopKey(void)`, `shopTouch(void)`, `handleShopPopup(int)`, `drawShop
+   (void)`; sin callers internos en el .so (dispatch externo); evidencia en
+   port/src/shop.h y SS2 de este contrato. El Shop* del port = bloque de
+   globals (sustitucion documentada, convencion de casa).
 2. Corroboracion cruzada BRAVO de las unidades 1-11 (canal #45/#49/
    #55/#57/#58/#59/#60/#61/#62/#63/#64).
 3. Sistema de forja restante: drawForgeEquipCraft / drawForgeCrystal

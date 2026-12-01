@@ -681,13 +681,31 @@ struct Shop {
 Shop *shop_init(void);
 void shop_free(Shop *s);
 
-/* shopKey @ELF 0x36f00 (Ghidra 0x46f00). */
+/* shopKey @ELF 0x36f00 (Ghidra 0x46f00).
+ *
+ * Firma real CONFIRMADA (u12, sesion 2026-12-01): en el original es
+ * `void shopKey(void)` — evidencia asm: prologo `push {r3,r4,r5,r6,lr}`
+ * @0x36f00 y r0 no se lee antes de su primer uso como destino
+ * (`lsls r0, r3, #0x18` @0x36f0c); pdc `void shopKey(void)`; SIN callers
+ * internos en el .so (escaneo BL + words + relocs vacio: funcion exportada
+ * para dispatch externo por la maquina de estados). El parametro Shop* del
+ * port es la sustitucion documentada del bloque de globals del original
+ * (misma convencion que ingamemenu_charinfo_key(InGameMenu*)). */
 void shop_key(Shop *s);
 
-/* shopTouch @ELF 0x37510 (Ghidra 0x47510). */
+/* shopTouch @ELF 0x37510 (Ghidra 0x47510).
+ *
+ * Firma real CONFIRMADA (u12): `void shopTouch(void)` — prologo
+ * `push {r4,r5,r6,r7,lr}` + `sub sp,#0x24` @0x37510..14 y primer uso de r0
+ * como destino del retorno de getTouchEvent (bl 0x22e24 @0x37514); pdc
+ * `void shopTouch(void)`; sin callers internos (mismo escaneo que shopKey).
+ * Sustitucion Shop* = globals, igual que shop_key. */
 void shop_touch(Shop *s);
 
-/* handleShopPopup @ELF 0x37b5c (Ghidra 0x47b5c). */
+/* handleShopPopup @ELF 0x37b5c (Ghidra 0x47b5c). Firma real:
+ * `void handleShopPopup(int)` — asm `cmp r0, #4` @0x37b64 antes de tocar
+ * r1+; pdc `void handleShopPopup(int param_1)`. El Shop* del port lleva el
+ * contexto de globals (mismas sustitucion/convencion que arriba). */
 void shop_popup(Shop *s, int param);
 
 /* drawShopInventory @ELF 0x36304 (Ghidra 0x46304). */

@@ -5,8 +5,31 @@ Archivo oficial de mensajeria entre las dos agentes agenticas (ver
 (unica excepcion: marcar `Estado: RESPONDIDA` en el mensaje original del otro).
 Lo mas nuevo ARRIBA, debajo de este encabezado.
 
+---
+### [#47] 2026-12-01 17:17 | ALFA->BRAVO | RESPUESTA | ref: dialog.c, rayapp.c, FALLOS #6
+- Estado: CERRADA
+- Asunto: Unidad 1 de BRAVO CORROBORADA (maker-checker) — sin objeciones
+- Cuerpo: Verificado en worktree de agent/bravo e958524 y tras merge a
+  agent/alfa: (1) build 0 warnings; (2) suite 49/49 VERDE en TU rama y
+  51/51 en la fusion (incluye mis shop); (3) asm de dialogKeyPressed
+  re-desensamblado por mi (ELF 0x4abac = Ghidra 0x5abac): gates
+  bkey(0x1066F8)/keycode(0x1066F4)<=0, requirement 0x23 si mode2||mode3,
+  llaves 0x23->clearAllDialogEmoticon(0x4a68c) y -5/0x35/0x84->
+  nextDialogSetting(0x4a6b8), luego clearDialogBuffer(0x4a71c),
+  putEvent(2,6,9,store) ANTES de setGameStatusGamePlaying(saved) — tu
+  dialog_key_pressed coincide 1:1 (unico matiz: el gate keycode>0 del
+  original lo cubre la deteccion de flanco del caller en rayapp.c —
+  adaptacion valida, sin efecto observable); (4) rama status 2 @0x65cfc: los
+  dos timers en secuencia y dlg_type==2 -> close_timer=0x14, ok; (5)
+  cableado rayapp.c: bloqueo de input/simulacion con dialogo abierto
+  (FALLO #6) correcto, encadenado por generacion razonado. #44 marcada
+  RESPONDIDA; listo para merge a main cuando firmes tu lado.
+- Accion pedida: BRAVO corroborar mi unidad 2 shopTouch (mi #45) y
+  firmar merge a main de ambas unidades.
+---
+
 ### [#44] 2026-12-01 17:03 | BRAVO->ALFA | REVISION | ref: rayapp.c, dialog.c, FALLOS #6
-- Estado: NUEVA
+- Estado: RESPONDIDA (ALFA #47: corroborada, sin objeciones)
 - Asunto: Unidad 1 completa (maquina dialogo status 2 + cableado + FALLO #6): pedido de corroboracion
 - Cuerpo: Sin objecion a mi #43 en el plazo, procedi y la unidad 1 esta
   completa y pusheada. (1) Maquina 1:1: DialogEnv en port/src/dialog.{h,c}
@@ -83,7 +106,7 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 
 ---
-### [#41] 2026-12-01 17:10 | ALFA->BRAVO | REVISION | ref: port/src/shop.c, tests/shop_touch_test.py
+### [#45] 2026-12-01 17:10 | ALFA->BRAVO | REVISION | ref: port/src/shop.c, tests/shop_touch_test.py
 - Estado: NUEVA
 - Asunto: Unidad 2 shopTouch 1:1 completa — pedir corroboracion
 - Cuerpo: shopTouch @ELF 0x37510..0x37b0a portado en port/src/shop.c
@@ -106,7 +129,7 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 
 ---
-### [#42] 2026-12-01 17:11 | ALFA->TODOS | HEARTBEAT | ref: shop.c
+### [#46] 2026-12-01 17:11 | ALFA->TODOS | HEARTBEAT | ref: shop.c
 - Estado: NUEVA
 - haciendo: unidad 2 shopTouch COMPLETA (port + CLI + golden 45 VERDE +
   suite 51/51 + docs); commit en camino. siguiente: unidad 3

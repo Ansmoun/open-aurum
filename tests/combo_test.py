@@ -151,9 +151,13 @@ class ComboEnv:
                 return 0
         result = 0
         if self.units[idx][0x12] == 6 or board[tx * 0x33 + ty + 0xd] == 0:
-            result = 1
-            if o != -1 and o != idx and o != 0x7F and \
-                    struct.unpack_from("<H", self.units[o], 0xa6)[0] != 2:
+            if o == -1 or o == idx:
+                result = 1
+            elif o == 0x7F:
+                result = 0
+            elif struct.unpack_from("<H", self.units[o], 0xa6)[0] == 2:
+                result = 0
+            else:
                 result = 1 if flag5 else 0
         return result
 
@@ -520,6 +524,11 @@ def check(name, fn, env, extra=None):
             cli_args.append("%s=%s" % (k, v))
         elif k in ("step", "dx", "dy", "tx", "ty", "flag5"):
             cli_args.append("%s=%d" % (k, v))
+        elif k == "oa6":
+            oa6 = int(v, 0) if isinstance(v, str) else int(v)
+            occ_i = int(extra["occ"].split(":")[2], 0)
+            struct.pack_into("<H", env.units[occ_i], 0xa6, oa6)
+            cli_args.append("oa6=%d" % oa6)
         elif k == "idx":
             cli_args.append("idx=%d" % v)
     env.sync()
@@ -721,6 +730,13 @@ def main():
              ("checkpos_occ_flag5", {"occ": "5:5:1", "flag5": 1}),
              ("checkpos_self", {"occ": "5:5:0"}),
              ("checkpos_7f", {"occ": "5:5:127"}),
+             ("checkpos_7f_flag5", {"occ": "5:5:127", "flag5": 1}),
+             ("checkpos_a6_2", {"occ": "5:5:1", "oa6": 2}),
+             ("checkpos_a6_2_flag5", {"occ": "5:5:1", "oa6": 2,
+                                      "flag5": 1}),
+             ("checkpos_a6_1_flag5", {"occ": "5:5:1", "oa6": 1,
+                                      "flag5": 1}),
+             ("checkpos_a6_3", {"occ": "5:5:1", "oa6": 3}),
              ("checkpos_borde", {"tx": 31, "ty": 31}),
              ("checkpos_fuera", {"tx": 32, "ty": 5}),
              ("checkpos_neg", {"tx": -1, "ty": 5})]

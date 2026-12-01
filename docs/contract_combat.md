@@ -254,8 +254,11 @@ neutro (convención M2a). Mapa de slots completo en docs/globals.md §1
 - **checkPositionMoveO @0x33728**: bordes fuera → 0; margen interior
   (ty/tx < 1 o ≥ w-1/h-1 → 0) SOLO si ocupante tiene bit7 CLEAR y ≠ 0x7f
   (`mvns r7,r7; lsls #0x18; bpl`) y el que se mueve tiene a6 == 1;
-  transitable si kind (u8@0x12) == 6 o flag tile (+0xd) == 0; ocupante
-  ≠ self, ≠ -1, ≠ 0x7f y a6 ≠ 2 → exige flag5.
+  transitable si kind (u8@0x12) == 6 o flag tile (+0xd) == 0; epílogo
+  @0x337d0-0x337f8: o == -1 u o == unit_idx → 1; occ == 0x7f → 0;
+  ldrsh units+occ*0x1e0+0xa6 == 2 → 0; si no → flag5 != 0 (fix por
+  deep-audit de BRAVO #28: antes retornaba 1 en los dos casos de
+  bloqueo; golden checkpos_7f/a6_2 ampliados).
 - **moveMapP @0x6a12c**: removeUnitPosition @0x33598 inline (libera celda
   si ocupante == u[0]) + `px += dx; py += dy` + setUnitMapObjPosition
   @0x235d0; devuelve 1 si cambió de tile.

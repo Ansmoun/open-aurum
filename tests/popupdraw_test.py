@@ -45,6 +45,15 @@ class Mirror:
         self.log.append("D %d %d %d %d %d %d" % (
             a[0], y, h10 - 0x1E, 3, 1, self.p4))
 
+    def basebg(self):
+        a = self.area
+        self.log.append("B %d %d %d %d %d %d" % (
+            a[2], a[3], a[4], a[5], 0, 1))
+        self.log.append("W %d %d %d %d %d" % (a[6], a[7], a[12], 0, 0x10))
+        self.log.append("A %d %d %d %d %d %d %d" % (
+            self._asr(a[12], 1) + a[6], self._asr(a[13], 1) + a[7],
+            4, 0, 1, 0, 0))
+
     @staticmethod
     def _asr(v, n):
         return v >> n if v >= 0 else -(((-v - 1) >> n) + 1)
@@ -61,6 +70,8 @@ class Mirror:
             self.p4 = int(tokens[1], 0)
         elif c == "half":
             self.half = int(tokens[1], 0)
+        elif c == "basebg":
+            self.basebg()
         elif c == "simple":
             self.simple()
         elif c == "mutibox":
@@ -139,6 +150,19 @@ def main():
     # S6: secuencia simple + mutibox (log acumulado).
     ok = run_case("both", base + ["p2 3", "simple", "mutibox"], Mirror(),
                   checks)
+    if not ok:
+        return 1
+
+    # S7: drawSimpleBaseBGPopup con area del setPopupPos real.
+    ok = run_case("basebg", base + ["setarea 12 0x50", "setarea 13 0x16",
+                                    "basebg"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S8: basebg con area[0x30]/area[0x34] negativos (asr).
+    ok = run_case("basebg_neg", base + [
+        "setarea 12 -9", "setarea 13 -1", "setarea 6 0x28",
+        "setarea 7 0x5a", "basebg"], Mirror(), checks)
     if not ok:
         return 1
 

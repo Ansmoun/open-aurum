@@ -47,3 +47,23 @@ void popupdraw_mutibox(const PopupDrawEnv *env)
     env->draw_text(text, *(const int *)area, y, h10 - 0x1e,
                    3, 1, p4);                    /* bl 0x622ac @0x2796e */
 }
+
+/* drawSimpleBaseBGPopup @0x27868. */
+void popupdraw_base_bg(const PopupDrawEnv *env, const char *label)
+{
+    const unsigned char *a = env->area;          /* r4 = param_1 */
+
+    env->draw_ui_box(*(const int *)(a + 8),      /* 0x27874..80 */
+                     *(const int *)(a + 0xc),
+                     *(const int *)(a + 0x10),
+                     *(const int *)(a + 0x14), 0, 1);
+    env->draw_ui_width_box(*(const int *)(a + 0x18),   /* 0x27886..90 */
+                           *(const int *)(a + 0x1c),
+                           *(const int *)(a + 0x30), 0, 0x10);
+    env->draw_image_alphabet(label,              /* 0x27894..b0 */
+                             (*(const int *)(a + 0x30) >> 1)
+                                 + *(const int *)(a + 0x18),
+                             (*(const int *)(a + 0x34) >> 1)
+                                 + *(const int *)(a + 0x1c),
+                             4, 0, 1, 0, 0);
+}

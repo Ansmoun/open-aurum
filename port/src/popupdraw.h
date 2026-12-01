@@ -48,6 +48,11 @@ typedef struct PopupDrawEnv {
     void (*draw_string)(const char *text, int x, int y, int flag);
     void (*draw_text)(const char *text, int x, int y, int w, int a4,
                       int a5, int p4);
+    /* drawSimpleBaseBGPopup @0x27868 */
+    void (*draw_ui_box)(int x, int y, int w, int h, int a4, int a5);
+    void (*draw_ui_width_box)(int x, int y, int w, int a4, int a5);
+    void (*draw_image_alphabet)(const char *label, int x, int y, int a4,
+                                int a5, int a6, int a7, int a8);
 } PopupDrawEnv;
 
 /* drawSimplePopup @0x278b8. */
@@ -55,5 +60,18 @@ void popupdraw_simple(const PopupDrawEnv *env);
 
 /* drawMutiBoxPopup @0x27910. */
 void popupdraw_mutibox(const PopupDrawEnv *env);
+
+/* drawSimpleBaseBGPopup @0x27868 (Ghidra 0x37868): el hook "OK" de los
+ * dos draws de arriba, aqui 1:1 con sus 3 draws de motor:
+ *   drawGameUIBox @0x61670(area[2], area[3], area[4], area[5], 0, 1)
+ *     (args r0..r3 @0x27874..7a, sp[0]=0 @0x2787c, sp[4]=1 @0x2787e,
+ *     bl @0x27880);
+ *   drawGameUIWidthBox @0x61964(area[6], area[7], area[0xc], 0, 0x10)
+ *     (0x27886..8e, sp[0]=0x10 @0x2788c, bl @0x27890);
+ *   drawImageAlphabet @0x60998(label, (area[0xc] asrs 1) + area[6],
+ *     (area[0x34] asrs 1) + area[7], 4, 0, 1, 0, 0) (asrs r1,r6
+ *     @0x2789a con r6=1, adds @0x2789c/a4, r3=4 @0x278a6, sp[0..0xc]=
+ *     0,1,0,0 @0x278a8..ae, bl @0x278b0). */
+void popupdraw_base_bg(const PopupDrawEnv *env, const char *label);
 
 #endif

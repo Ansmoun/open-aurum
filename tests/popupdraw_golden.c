@@ -48,6 +48,23 @@ static void h_text(const char *text, int x, int y, int w, int a, int b,
     snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "D %d %d %d %d %d %d",
              x, y, w, a, b, p4);
 }
+static void h_ui_box(int x, int y, int w, int h, int a4, int a5)
+{
+    snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "B %d %d %d %d %d %d",
+             x, y, w, h, a4, a5);
+}
+static void h_ui_width_box(int x, int y, int w, int a4, int a5)
+{
+    snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "W %d %d %d %d %d",
+             x, y, w, a4, a5);
+}
+static void h_img_alpha(const char *label, int x, int y, int a4, int a5,
+                        int a6, int a7, int a8)
+{
+    (void)label;
+    snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "A %d %d %d %d %d %d %d",
+             x, y, a4, a5, a6, a7, a8);
+}
 
 static char *tok(void)
 {
@@ -68,6 +85,9 @@ int main(void)
     env.side_effect_p2 = h_p2;
     env.draw_string = h_string;
     env.draw_text = h_text;
+    env.draw_ui_box = h_ui_box;
+    env.draw_ui_width_box = h_ui_width_box;
+    env.draw_image_alphabet = h_img_alpha;
 
     while (fgets(line, sizeof line, stdin)) {
         char *t = strtok(line, " \t\r\n");
@@ -86,6 +106,8 @@ int main(void)
             memcpy(info + 0x84, &v, 4);
         } else if (!strcmp(t, "half")) {
             half_ret = (int)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "basebg")) {
+            popupdraw_base_bg(&env, "OK");
         } else if (!strcmp(t, "simple")) {
             popupdraw_simple(&env);
         } else if (!strcmp(t, "mutibox")) {

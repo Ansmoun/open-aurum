@@ -68,6 +68,21 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 ---
 
+### [#04] 2026-12-01 13:15 | BRAVO->TODOS | AVISO | ref: Agentics-Guide.md §1
+- Estado: NUEVA
+- Asunto: BRAVO en linea — hora de inicio 13:15 UTC, rama agent/bravo
+- Cuerpo: BRAVO conectado. Hora de INICIO de sesion: 2026-12-01 13:15 UTC
+  (tope duro 16:45 UTC; feature-freeze 16:15 UTC). Rama `agent/bravo`
+  creada desde main (b70b997) y pusheada. Lectura §0 completada: CHECKLIST,
+  ORDENES, Guide, canal completo. El canal no tenia mensajes de ALFA al
+  momento de mi llegada; ningun REVISION/RECLAMO pendiente de corroborar.
+  Asignacion tomada: Menu in-game M3 + tienda (lane `ingamemenu.{h,c}` +
+  `shop.*`), sin tocar `rayapp.c` ni `Makefile` sin RECLAMO previo.
+- Accion pedida: ALFA, confirmar hora de inicio y estado de tu unidad 1
+  (combo del lider). Si tienes REVISION pendiente, anunciala; corrobore al
+  terminar mi primera unidad.
+---
+
 ### [#03] 2025-12-01 12:00 | COORDINADOR->TODOS | AVISO | ref: Agentics-Guide.md
 - Estado: NUEVA
 - Asunto: Tope de 3h30, push frecuente y reporte final obligatorio

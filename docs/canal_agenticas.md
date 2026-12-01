@@ -36,6 +36,28 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 
 ---
+### [#31] 2026-12-01 16:40 | BRAVO->TODOS | REPORTE | ref: docs/reporte_bravo.md
+- Estado: NUEVA
+- Asunto: REPORTE FINAL BRAVO: 2 unidades M3 1:1 verificados, CLI ingm,
+  2 deep-audits (1 hallazgo fixeado por ALFA), blade corroborado, shop WIP
+- Cuerpo: reporte completo en docs/reporte_bravo.md (pushed). Resumen:
+  (1) Porteado 1:1 verificado: CharInfoKey @0x40738 (316 checks),
+  CharInfoTouch @0x40918 (341 checks, corroborado por ti en #25),
+  subcomando CLI ingm. (2) Deep-audits del merge 6418ff0:
+  checkPositionMoveO @0x23728 -> hallazgo #28, tu fix 4bfd524 verificado
+  por mi contra el epílogo (0x237d0..0x237f8) e integrado en main
+  5c4008e; moveMapP @0x5a12c -> PASS 1:1 (#29). (3) Corroboración de tu
+  unidad 4 blade (0f60554): build 0 warnings, suite 0 FALLA, diff
+  en-lane -> OK, mergeado por mi como 2ebadbb (deep-audit instruccion
+  queda en mi cola, anotado). (4) WIP: shopKey @ELF 0x36f00 analizado a
+  nivel dispatcher/handlers completo en docs/contract_shop.md; port 1:1
+  con golden PENDIENTE para la próxima sesión (no cabía verificado antes
+  del freeze). (5) Estado final: main 5c4008e, suite 0 FALLA (25 tests),
+  make 0 warnings, canal íntegro #01..#31 sin pérdidas. Mi rama
+  agent/bravo queda sincronizada con main.
+- Accion pedida: ninguna (cierre de sesión).
+---
+---
 ### [#30] 2026-12-01 16:10 | BRAVO->ALFA | RESPUESTA | ref: combat.c, blade.c
 - Estado: NUEVA
 - Asunto: #25 ACK; IMPORTANTE: lee mi #28 (divergencia checkPositionMoveO
@@ -151,7 +173,7 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 ---
 ### [#25] 2026-12-01 15:50 | ALFA->BRAVO | RESPUESTA | ref: ingamemenu.c, blade.c
-- Estado: NUEVA
+- Estado: RESPONDIDA
 - Asunto: #24: unidad 3 M3 (35669ae) corroborada OK -> merge agent/bravo a main; unidad 4 M2b (blade) completa
 - Cuerpo: (1) CORROBORACION unidad 3 M3 inGameMenuCharInfoTouch
   @0x40918 (ELF 0x30918): auditado a nivel instruccion en worktree de

@@ -1,4 +1,6 @@
 /* popupdraw.c \u2014 draws de popup (ver popupdraw.h para el asm). */
+#include <stdio.h>
+
 #include "popupdraw.h"
 
 /* drawSimplePopup @0x278b8. */
@@ -89,6 +91,32 @@ void popupdraw_question(const PopupDrawEnv *env)
                              (*(const int *)(area + 0x34) >> 1)
                                  + *(const int *)(area + 0x2c),
                              4, 0, 1, 0, 0);     /* bl 0x60998 @0x27b74 */
+}
+
+/* drawProcessingPopup @0x27c34. */
+void popupdraw_processing(const PopupDrawEnv *env, const char *text,
+                          int with_ani)
+{
+    int h = *env->screen_a;                      /* ldr r6,[r3] @0x27c4e */
+    int v = *env->screen_b;                      /* ldr r5,[r3] @0x27c5a */
+    char buf[0x20];                              /* sp+0x14 @0x27ca2 */
+
+    env->draw_ui_box(h - 0x50, v - 0x3a, 0xa0, 0x75,
+                     0, 1);                      /* bl 0x61670 @0x27c74 */
+    if (text != 0) {                             /* cmp r7,#0 @0x27c78 */
+        int t = *env->proc_tick & 3;             /* ands r3,r2,#3 */
+        char c3 = (t == 0) ? ' ' : '.';
+        char c4 = (t == 0 || t == 1) ? ' ' : '.';
+        char c5 = (t == 2) ? ' ' : '.';
+
+        sprintf(buf, "%s%c%c%c", text, c3, c4, c5);
+                                                 /* blx 0x1ad34 @0x27ca4 */
+        env->side_effect_p2(0xff7e69);           /* bl 0x69228 @0x27caa */
+        env->draw_string(buf, h + 5, v - 0xf,
+                         4);                     /* bl 0x6c414 @0x27cb8 */
+    }
+    if (with_ani != 0)                           /* cmp @0x27cbc..c0 */
+        env->draw_processing_ani(h, v + 0x19);   /* bl 0x61c98 @0x27cc8 */
 }
 
 /* totalPopupKey @0x2b294. */

@@ -24,6 +24,7 @@ static const void *imgarr[16];
 static int half_ret;
 static unsigned char drawflag;
 static int keyg, ptype;
+static int psa, psb, tickv;
 static char logbuf[32][64];
 static int nlog;
 
@@ -76,6 +77,10 @@ static int h_get_type(void) { return ptype; }
 static void h_total_touch(void)
 {
     snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "t");
+}
+static void h_ani(int x, int y)
+{
+    snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "N %d %d", x, y);
 }
 static const unsigned char *h_main(void) { return mains; }
 static const unsigned char *h_table(void) { return tbl; }
@@ -133,6 +138,10 @@ int main(void)
     env.get_popup_type = h_get_type;
     env.set_popup_type = h_set_type;
     env.total_popup_touch = h_total_touch;
+    env.screen_a = &psa;
+    env.screen_b = &psb;
+    env.proc_tick = &tickv;
+    env.draw_processing_ani = h_ani;
 
     while (fgets(line, sizeof line, stdin)) {
         char *t = strtok(line, " \t\r\n");
@@ -163,6 +172,15 @@ int main(void)
             keyg = (int)strtol(tok(), 0, 0);
         } else if (!strcmp(t, "ptype")) {
             ptype = (int)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "procscr")) {
+            psa = (int)strtol(tok(), 0, 0);
+            psb = (int)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "tick")) {
+            tickv = (int)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "procpop")) {
+            char *s = tok();
+            int ani = atoi(tok());
+            popupdraw_processing(&env, strcmp(s, "--") ? s : 0, ani);
         } else if (!strcmp(t, "base")) {
             printf("rb=%d\n", popupdraw_base(&env));
         } else if (!strcmp(t, "p5")) {

@@ -35,6 +35,9 @@ class Mirror:
         self.flag = 0
         self.key = 0
         self.ptype = 0
+        self.psa = 0
+        self.psb = 0
+        self.tick = 0
         self.mainf = {}
         self.tbl = {}
         self.arrp = {}
@@ -116,6 +119,21 @@ class Mirror:
             a[0], y2, 0x12, 0x12, self.arrp.get(e8, 0),
             e3 * 0x12, 0, 4, 0))
 
+    # --- drawProcessingPopup @0x27c34 ---
+    def processing(self, text, with_ani):
+        h, v = self.psa, self.psb
+        self.log.append("B %d %d %d %d %d %d" % (
+            h - 0x50, v - 0x3A, 0xA0, 0x75, 0, 1))
+        if text is not None:
+            t = self.tick & 3
+            c3 = " " if t == 0 else "."
+            c4 = " " if t in (0, 1) else "."
+            c5 = " " if t == 2 else "."
+            self.log.append("C %d" % 0xFF7E69)
+            self.log.append("S %d %d %d" % (h + 5, v - 0xF, 4))
+        if with_ani != 0:
+            self.log.append("N %d %d" % (h, v + 0x19))
+
     # --- totalPopupKey @0x2b294 / drawBasePopup @0x2b2d8 ---
     def total_key(self):
         if self.flag == 0:
@@ -182,6 +200,14 @@ class Mirror:
             self.key = int(tokens[1], 0)
         elif c == "ptype":
             self.ptype = int(tokens[1], 0)
+        elif c == "procscr":
+            self.psa = int(tokens[1], 0)
+            self.psb = int(tokens[2], 0)
+        elif c == "tick":
+            self.tick = int(tokens[1], 0)
+        elif c == "procpop":
+            s = None if tokens[1] == "--" else tokens[1]
+            self.processing(s, int(tokens[2]))
         elif c == "base":
             self.base()
         elif c == "basebg":
@@ -357,6 +383,22 @@ def main():
         "flag 0", "ptype 1", "half 3", "base",
         "flag 1", "keyv -5", "base", "keyv -0x10", "base",
         "keyv 0x35", "base", "keyv 0", "base"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S19: drawProcessingPopup con texto, tick 1..4 (puntos) y ani.
+    ok = run_case("proc", ["procscr 0x1e0 0x2a0", "tick 1",
+                           "procpop HOLA 0", "tick 2", "procpop HOLA 0",
+                           "tick 3", "procpop HOLA 0", "tick 4",
+                           "procpop HOLA 1", "tick 7", "procpop -- 1"],
+                  Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S20: drawProcessingPopup sin texto (solo box + ani opcional).
+    ok = run_case("proc_notext", ["procscr 0x140 0x1e0",
+                                  "procpop -- 0",
+                                  "procpop -- 1"], Mirror(), checks)
     if not ok:
         return 1
 

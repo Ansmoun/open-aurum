@@ -74,6 +74,12 @@ typedef struct PopupDrawEnv {
     void (*set_popup_type)(int type); /* setPopupType @0x29e14 */
     void (*total_popup_touch)(void);  /* totalPopupTouch @0x27a78
                                        * (touch engine pendiente) */
+    /* drawProcessingPopup @0x27c34 */
+    const int *screen_a;              /* **(0x79210) -> 0x1ec188 */
+    const int *screen_b;              /* **(0x79214) -> 0x1ec184 */
+    const int *proc_tick;             /* **(GOT 0x79250) -> 0x1ea100 */
+    void (*draw_processing_ani)(int x, int y);
+                                      /* drawProcessingAni bl 0x61c98 */
 } PopupDrawEnv;
 
 /* drawSimplePopup @0x278b8. */
@@ -186,5 +192,30 @@ int popupdraw_total_key(const PopupDrawEnv *env);
  *   00037a78; hook) + return totalPopupKey (bl 0x2b294 @0x2b326).
  */
 int popupdraw_base(const PopupDrawEnv *env);
+
+/* drawProcessingPopup @0x27c34 (Ghidra 0x37c34; el popup de
+ * "Procesando..." con puntos animados):
+ *   h = **(0x79210) (ldr r6,[r3] @0x27c4e), v = **(0x79214)
+ *   (ldr r5,[r3] @0x27c5a), tick = **(GOT 0x79250) (str [sp,#8]
+ *   @0x27c68; *(0x79250) = 0x1ea100).
+ *   drawGameUIBox(h-0x50, v-0x3a, 0xa0, 0x75, 0, 1) (bl 0x61670
+ *   @0x27c74; sp[0]=0, sp[4]=1).
+ *   if (text != 0) (cmp r7,#0 @0x27c78): t = tick & 3
+ *   (ands r3,r2,#3 @0x27c7e..80); puntos: t==0 -> ' ',' ',' '
+ *   (0x27cce..d6..90); t==1 -> '.',' ',' ' (0x27cd2); t==2 ->
+ *   '.','.',' ' (0x27c88..92); t==3 -> '.','.','.' (0x27c94..96).
+ *   sprintf(sp+0x14, "%s%c%c%c" (lit@0x27cf8 = 0x4df46 +
+ *   pc(0x27ca2) = 0x75be8, elfread 25 73 25 63 25 63 25 63 00),
+ *   text, p3, p4, p5) (blx 0x1ad34 @0x27ca4).
+ *   GRP_SetColor(0xff7e69) (ldr r0,[pc,#0x50] = lit@0x27cfc
+ *   0xff7e69 CONSTANTE directa; bl 0x69228 @0x27caa).
+ *   GL_DrawString(buf, h+5, v-0xf, 4) (bl 0x6c414 @0x27cb8).
+ *   if (param2 != 0) (ldr [sp,#0xc]/cmp @0x27cbc..c0):
+ *   drawProcessingAni(h, v+0x19) (bl 0x61c98 @0x27cc8).
+ *   (El stack protector con *(GOT 0x792f4) es artefacto del host
+ *   ARM y no se porta.)
+ */
+void popupdraw_processing(const PopupDrawEnv *env, const char *text,
+                          int with_ani);
 
 #endif

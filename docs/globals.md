@@ -1649,3 +1649,11 @@ sumar los offsets negativos del literal pool de la funcion.
 | writeDataNumberToString | 0x000596 |
 | writeDataShort | 0x000594 |
 | writeDataString | 0x00059c |
+
+## Save/Load M8 (unidad 1, sesion BRAVO 2026-12-01/03)
+
+| Dir | Significado |
+|---|---|
+| 0x7945c (Ghidra 0x8945c) | `int*` base del buffer de SERIALIZACION (saveData fija con malloc @0x5cfd8); writeData* escriben `*(buf + pos)`. Ver docs/contract_save.md §1. (+1) |
+| 0x79460 (Ghidra 0x89460) | `int*` cursor de escritura de saveData (writeData* hacen `(*pos)++`; saveData lo inicia a 8 @0x5cfda). (+1) |
+| 0x79824 (Ghidra 0x89824) | `int*` a tabla de 0x81 s16: ids donde NO se puede guardar; canISave @0x34614 la recorre (0x102 bytes) contra `*(s16*)*(0x79324)`. (+1) |

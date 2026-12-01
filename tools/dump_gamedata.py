@@ -55,6 +55,14 @@ STRING_TABLES = {
 # UTF-8 en el ultimo record; por eso no puede ir como C string).
 BYTE_TABLES = (
     ("MAP_NAME", 0xbad9f, 13622),
+    # 868 records x 0x1a (GOT 0x795f0; stride confirmado: 0x5828 = 868*0x1a,
+    # campo +6 consumido por setItemLevel @0x73bb0 y setDropItem @0x4e7e8).
+    ("ITEM_OPTION_DATA", 0xe7bc2, 868 * 0x1a),
+    # Pre-pad para lecturas con offset negativo: setDropItem @0x4e6ec con
+    # id = -2 (camino legitimo del asm, guarda del strcpy en 0x4e796) lee
+    # ITEM_DATA[-17] @0xeeadf y ITEM_OPTION_DATA[-0x2e] @0xe7b94.
+    ("ITEM_DATA_PRE", 0xeead0, 32),
+    ("ITEM_OPTION_DATA_PRE", 0xe7b92, 48),
 )
 
 

@@ -69,6 +69,10 @@ def main():
         r"/\* (\w+) @ELF 0x([0-9a-f]+) \((\d+) bytes\) \*/\s*\n"
         r"static const unsigned char (\w+)\[\d+\] = \{(.*?)\};", re.S)
 
+    # Tablas sinteticas sin simbolo ELF (direcciones derivadas de GOT o
+    # pre-pad para lecturas con offset negativo; ver dump_gamedata.py).
+    SIN_SIMBOLO = {"ITEM_DATA_PRE", "ITEM_OPTION_DATA_PRE"}
+
     total = 0
     fails = 0
     for m in decl.finditer(hdr):
@@ -76,10 +80,13 @@ def main():
         va, sz = int(va_s, 16), int(sz_s)
         sym = syms.get(name)
         if sym is None:
-            print("FALLO %s: simbolo inexistente en ELF" % name)
-            fails += 1
-            continue
-        if sym != (va, sz):
+            if name in SIN_SIMBOLO:
+                pass
+            else:
+                print("FALLO %s: simbolo inexistente en ELF" % name)
+                fails += 1
+                continue
+        elif sym != (va, sz):
             print("FALLO %s: header=(0x%x,%d) ELF=%s" % (name, va, sz, sym))
             fails += 1
         off = vaddr_to_off(data, va)

@@ -1,0 +1,110 @@
+#ifndef DROP_H
+#define DROP_H
+
+/* Subsistema de drops en el suelo (drop array 15 x 0x54).
+ *
+ * Globals .bss del ELF:
+ *   dropArray  @ELF 0x1101e4 (15 x 0x54; seccion NOBITS idx16, zero-init:
+ *              los records nacen con id=0, el juego los vacia a -1 al
+ *              cargar mapa; la inicializacion original esta pendiente).
+ *   dropFlag   @ELF 0x10fedf (u8): "hay drop" — setDropItem lo pone a 1
+ *              tras alocar un slot (0x4e7bc..be).
+ *
+ * Record de drop (0x54 B, strh/str/strb verificados con capstone en
+ * setDropItem @0x4e73c..0x4e7ac):
+ *   +0x00 id (s16, -1 = slot libre)   +0x04 px (u32, cOtP(cPtO(pixel)))
+ *   +0x08 py (u32, idem)              +0x0c count (u32, (s16)param_5)
+ *   +0x10 (u8) ITEM_DATA[id*9+1]      +0x14 u32 = 0x19
+ *   +0x18 u32 = 0xf0                  +0x1c s16 createParticleObject (equip)
+ *   +0x20 (u16) ITEM_OPTION_DATA[id*0x1a+6]   +0x22 name strcpy ITEM_NAME[id*0x2d]
+ *
+ * Helpers de coordenadas (ELF, Thumb, verificados con capstone):
+ *   cPtO @0x60d10: (s16)(x / 18u)  — __aeabi_uidiv, DIVISION SIN SIGNO.
+ *   cOtP @0x60d04: (s16)(x*18 + 9) — pixel -> centro de tile.
+ *
+ * checkEquipItem @0x63b3c ya portado en item.h (item_check_equip,
+ * (u8)t < 0x11; el asm llamador hace ldrsb del tipo y checkEquipItem
+ * re-trunca a u8, bits identicos).
+ */
+
+#define DROP_ARRAY_SLOTS 15
+#define DROP_RECORD_STRIDE 0x54
+
+#pragma pack(push, 1)
+typedef struct {
+    short id;               /* +0x00 */
+    unsigned char pad_02[2];
+    unsigned int px;        /* +0x04 */
+    unsigned int py;        /* +0x08 */
+    unsigned int count;     /* +0x0c */
+    unsigned char f10;      /* +0x10 */
+    unsigned char pad_11[3];
+    unsigned int f14;       /* +0x14 = 0x19 */
+    unsigned int f18;       /* +0x18 = 0xf0 */
+    int particle;           /* +0x1c (s16 del retorno) */
+    unsigned short f20;     /* +0x20 */
+    char name[0x32];        /* +0x22, relleno hasta 0x54 */
+} DropRecord;               /* = 0x54 */
+#pragma pack(pop)
+
+typedef char drop_record_size_ok[(sizeof(DropRecord) == DROP_RECORD_STRIDE) ? 1 : -1];
+
+extern DropRecord drop_array[DROP_ARRAY_SLOTS];   /* 0x1101e4 */
+extern unsigned char drop_flag_any;               /* 0x10fedf */
+
+/* Hooks inyectables (NULL = no-op, desvio documentado):
+ *   drop_hook_set_for_equip: setDropItemForEquip @0x4e284 (241 lineas pdc,
+ *     pendiente). El asm llama con r0..r3 = (map, id, -1, -1) y stack
+ *     (-1, px, py, 1) — 8 argumentos.
+ *   drop_hook_create_particle: createParticleObject @0x67b50; el asm usa
+ *     el retorno como (s16) en rec+0x1c. */
+extern int (*drop_hook_set_for_equip)(void *map, int id, int a2, int a3,
+                                      int a4, int a5, int a6, int a7);
+extern int (*drop_hook_create_particle)(int px, int py, int a2, int a3, int a4);
+
+int drop_c_pto(unsigned int v);
+int drop_c_otp(int v);
+
+/* checkDropObjOk @0x4e078 (Thumb, verificado con capstone): tile (tx,ty)
+ * del mapa owner valido para soltar un drop.
+ *   ty<0 || tx<0 -> 0; tx >= (s8)map[0x5155] -> 0; ty >= (s8)map[0x5156] -> 0;
+ *   (s8)map[tx*0x33 + ty + 0xd] != 0 -> 0 (tile bloqueado);
+ *   colision: otro drop (id != -1, idx != self) con cPtO(rec+4)==tx &&
+ *   cPtO(rec+8)==ty -> 0 (recorre los 15 slots del dropArray, GOT 0x79ab4).
+ * Devuelve r0 (el asm ignora la mitad alta del retorno u64 de Ghidra). */
+int drop_check_obj_ok(const unsigned char *map, int self_idx, int tx, int ty);
+
+/* dropValidCheck @0x4e0f4 (Thumb, verificado con capstone 0x4e0f4..0x4e27c):
+ * rec = dropArray[slot]. tx = cPtO(rec+4), ty = cPtO(rec+8).
+ * Si el tile inicial no sirve, busca anillos r=1..4 en el orden exacto
+ * del asm (revisita esquinas, tal cual): fila superior y-r con x creciente,
+ * columna izquierda x-r con y creciente, fila inferior y+r con x creciente,
+ * columna derecha x+r con y creciente; al hallar, reescribe rec+4 y rec+8
+ * con cOtP del tile encontrado. r==5 sin hallar -> return 0 (rec queda con
+ * las coords originales).
+ * Luego (0x4e270): id = (s16)rec[0]; id < 0 -> 1. Equip (item_check_equip):
+ * sub = ITEM_DATA[id*9+1]; sub==3 -> tipo 2; sub==4 -> tipo 1; otro -> 1
+ * sin particula; si no, rec+0x1c = (s16)createParticleObject(rec+4,
+ * rec+8 - 0x12, 1, tipo, 1) (hook). Devuelve 1 salvo el caso r==5. */
+int drop_valid_check(void *owner, int slot);
+
+/* setDropItem @0x4e6ec (ELF, Thumb, verificado con capstone 0x4e6ec..0x4e7d8;
+ * GOT base r6 = 0x79eb4 via lit@0x4e7dc):
+ *   id == -1 -> return (0x4e704..06).
+ *   id >= 0 && item_check_equip((s8)ITEM_DATA[id*9] como u8) ->
+ *     setDropItemForEquip(*(GOT 0x79420), id, -1, -1, -1, px, py, 1)
+ *     @0x4e71e..36 (hook PENDIENTE) y return.
+ *   Drop array (tambien para id < 0, p.ej. -2; 0x4e7cc): primer slot con
+ *     (s16)rec[0] == -1 entre 15; ninguno -> return.
+ *   Inicializacion en el orden exacto del asm: rec[0]=(u16)id (0x4e750);
+ *     rec+4 = cOtP(cPtO(px)) (0x4e752..60); rec+8 = cOtP(cPtO(py))
+ *     (0x4e762..78); rec+0x18 = 0xf0 (0x4e76c); rec+0x14 = 0x19 (0x4e774);
+ *     rec+0x0c = (u32)(s16)count (0x4e77a); rec+0x10 = (u8)
+ *     ITEM_DATA[id*9+1] (0x4e784); rec+0x20 = (u16)
+ *     ITEM_OPTION_DATA[id*0x1a+6] (GOT 0x795f0, 0x4e78a..94);
+ *     id != -2: strcpy(rec+0x22, ITEM_NAME + id*0x2d) (GOT 0x792fc,
+ *     PLT 0x1ad28, 0x4e796..ac); dropValidCheck(owner, slot) (0x4e7b4);
+ *     drop_flag_any = 1 (GOT 0x79ab8 -> 0x10fedf, 0x4e7b8..be). */
+void drop_set_item(void *owner, int id, int px, int py, int count);
+
+#endif

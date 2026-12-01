@@ -2110,3 +2110,24 @@ void shop_draw_craft_item_popup(Shop *s)
         }
     }
 }
+
+/* ======= craftItemPopupKey @ELF 0x2b274..0x2b28c (unidad 10) ======== */
+
+int shop_craft_item_popup_key(Shop *s)
+{
+    int kr = s->question_popup_key ?
+        s->question_popup_key() : 0;    /* bl 0x2b1f8 @0x2b276 */
+
+    if (kr == 0)
+        return 0;                       /* beq 0x2b28c @0x2b27c */
+    return (int8_t)s->g_10ede0 == 0;    /* ldrsb [r3,r0] @0x2b286 +
+                                         * rsbs/adcs @0x2b288-8a */
+}
+
+/* ======= craftItemPopupTouch @ELF 0x28344..0x2834a (unidad 10) ===== */
+
+void shop_craft_item_popup_touch(Shop *s)
+{
+    if (s->question_popup_touch)        /* bl 0x27b84 @0x28346 */
+        s->question_popup_touch();
+}

@@ -644,6 +644,21 @@ static int shop_popup_qpk(void)
     return shop_popup_qpk_v;
 }
 
+static int cikey_qkr_v, cikey_n;
+
+static int cikey_qpk(void)
+{
+    cikey_n++;
+    return cikey_qkr_v;
+}
+
+static int citouch_n;
+
+static void citouch_h(void)
+{
+    citouch_n++;
+}
+
 static int shop_popup_price(const void *rec)
 {
     (void)rec;
@@ -3898,6 +3913,37 @@ int main(int argc, char **argv)
             printf("buf=%s giit=%d gitc=%d gsc=%d gds=%d\n",
                    cip_namebuf, s->giit_count, s->gitc_count,
                    s->gsc_count, s->gds_count);
+        } else if (!strcmp(fn, "cikey")) {
+            /* shop cikey [k=v ...] — craftItemPopupKey @0x2b274.
+             * qkr=: retorno de questionPopupKey (bl 0x2b1f8, llamada
+             * incondicional @0x2b276). confirm=: byte g_10ede0
+             * (*(GOT 0x79238), ldrsb con signo @0x2b286). ret= 1 solo
+             * si qkr != 0 y confirm == 0 (rsbs/adcs @0x2b288-8a).
+             * Salida ret= y qpk= (llamadas al hook). */
+            int ret;
+
+            cikey_qkr_v = 0;
+            cikey_n = 0;
+            s->g_10ede0 = 0;
+            s->question_popup_key = cikey_qpk;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "qkr=", 4))
+                    cikey_qkr_v = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "confirm=", 8))
+                    s->g_10ede0 = (uint8_t)strtol(a + 8, 0, 0);
+            }
+            ret = shop_craft_item_popup_key(s);
+            printf("ret=%d qpk=%d\n", ret, cikey_n);
+        } else if (!strcmp(fn, "citouch")) {
+            /* shop citouch — craftItemPopupTouch @0x28344: wrapper
+             * puro de questionPopupTouch (bl 0x27b84 @0x28346).
+             * Salida citouch= (llamadas al hook). */
+            citouch_n = 0;
+            s->question_popup_touch = citouch_h;
+            shop_craft_item_popup_touch(s);
+            printf("citouch=%d\n", citouch_n);
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

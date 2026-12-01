@@ -711,4 +711,14 @@ void shop_draw_craft_crystal_popup(Shop *s);
 /* drawCraftItemPopup @ELF 0x2f864 (Ghidra 0x3f864). */
 void shop_draw_craft_item_popup(Shop *s);
 
+/* craftItemPopupKey @ELF 0x2b274..0x2b28c (Ghidra 0x3b274).
+ * questionPopupKey() != 0 && (s8)g_10ede0 == 0 (ldrsb de *(GOT
+ * 0x79238 -> 0x10ede0, campo g_10ede0 de la unidad 3) + rsbs/adcs
+ * @0x2b288-8a: 1 solo si el byte de confirmacion es 0). */
+int shop_craft_item_popup_key(Shop *s);
+
+/* craftItemPopupTouch @ELF 0x28344..0x2834a (Ghidra 0x38344):
+ * wrapper puro de questionPopupTouch (bl 0x27b84 @0x28346), void. */
+void shop_craft_item_popup_touch(Shop *s);
+
 #endif /* SHOP_H */

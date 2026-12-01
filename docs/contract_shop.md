@@ -681,15 +681,40 @@ consume al_recipes (u6) y el check de craftabilidad de equipo.
   필요, falta 1, tipo desconocido, id 0x8014 negativo, idx 2,
   have==need, have 300, coordenadas 0, sin types).
 
-## 12. Pendiente
+## 12. Port unidad 10 — craftItemPopupKey @ELF 0x2b274..0x2b28c +
+   craftItemPopupTouch @ELF 0x28344..0x2834a (Ghidra 0x3b274/0x38344)
+
+Ambas verificadas instruccion a instruccion (capstone).
+
+- **Key**: push {r3,lr}; bl 0x2b1f8 (questionPopupKey, hook
+  `question_popup_key` de la unidad 3) INCONDICIONAL @0x2b276; cmp
+  r0,#0 / beq 0x2b28c @0x2b27c-7c -> si 0, return 0. Si no: r3 =
+  *(GOT 0x79238) (literal @0x2b290, add pc @0x2b282-84; el slot
+  apunta a 0x10ede0 = confirm del questionPopup, ya modelado como
+  campo `g_10ede0` de la unidad 3); ldrsb r0,[r3,r0=0] @0x2b286 =
+  (s8)confirm; rsbs r3,r0,#0 + adcs r0,r3 @0x2b288-8a -> r0 =
+  (confirm == 0). Es decir: ret = questionPopupKey() != 0 &&
+  (s8)g_10ede0 == 0. El hook se llama SIEMPRE aunque el retorno sea
+  0.
+- **Touch**: push {r3,lr}; bl 0x27b84 (questionPopupTouch, hook
+  `question_popup_touch` de la unidad 3) @0x28346; pop {r3,pc} —
+  wrapper puro, void, sin logica propia.
+- **Port** (port/src/shop.c): `shop_craft_item_popup_key(Shop*)`
+  (int) y `shop_craft_item_popup_touch(Shop*)` (void); sin campos
+  nuevos (reutiliza g_10ede0 y los dos hooks de la unidad 3).
+- **CLI**: `shop cikey qkr= confirm=` (salida ret= y qpk= = llamadas
+  al hook de key) y `shop citouch` (salida citouch= = llamadas al
+  hook de touch).
+- **Golden**: tests/shop_cikey_test.py, espejo independiente — 12
+  casos VERDE (qkr 0/1/-1/2, confirm 0/1/0x80/0xff/0x7f, defaults,
+  touch x2).
+
+## 13. Pendiente
 1. Confirmar firma real de shopKey/shopTouch con los callers (loop de
    input del estado de tienda).
-2. Corroboracion cruzada BRAVO de las unidades 1-9 (canal #45/#49/#55/
-   #57/#58/#59/#60/#61).
+2. Corroboracion cruzada BRAVO de las unidades 1-10 (canal #45/#49/
+   #55/#57/#58/#59/#60/#61/#62).
 3. drawItemSimpleInfoUsingItemIdForCraft @ELF 0x2f5bc (llamado por las
    unidades 8/9, hoy hook): port 1:1 si hay tiempo.
-4. craftItemPopupKey @ELF 0x2b274 / craftItemPopupTouch @ELF 0x28344
-   (wrappers triviales de questionPopupKey/Touch + check de
-   **(char**)GOT == 0).
-5. Sistema de forja restante: drawForgeEquipCraft / drawForgeCrystal
+4. Sistema de forja restante: drawForgeEquipCraft / drawForgeCrystal
    Craft / forgeEquipCraftKey+Touch / forgeCrystalCraftKey+Touch.

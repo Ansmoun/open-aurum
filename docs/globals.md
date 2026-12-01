@@ -64,6 +64,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110864 | maptype 6); 0x793b8 -> ptr runtime @0x110864 (copia viva de CHAR_DATA, |
 | 0x1109cc | - Se guarda en el global **byte @0x1109cc** (slot GOT 0x79c80) por el setter (+1) |
 | 0x110a14 | @0x110a14 (u16, maptype 5); 0x79b98 -> waveLevel @0x10fdbe (u16, (+1) |
+| 0x110a16 | - u16 que updateEventPlayTime @0x2771c borra al terminar el timer (GOT 0x7953c, strh r4 @0x27778) |
 | 0x110efc | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
 | 0x110efe | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
 | 0x111818 | - Globals de spawnMonster: party-count = *(0x111818)+1 (char), cap de (+4). questEmoticonCheck @0x24e74: (s8)[+2] (GOT 0x794c4) = count del array de unit ptrs (+2) |
@@ -72,7 +73,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x106a36 | - Buffer de records de evento (0x100 B por record); questEmoticonCheck lo lee via GOT 0x79494; en el port vive en ev->set (EventEnv) |
 | 0x472b | - Grid de ocupantes ALTERNATIVO del board (questEmoticonCheck trig[1]==2 @0x24fc4 y searchDialogCheck sub==2: base 0x4727+4; sin check de u[0xa6] en questEmoticonCheck) |
 | 0x1164fc | 0x794bc -> hardcoreMode @0x1164fc; 0x79324 -> currentFieldMap |
-| 0x116508 | ### 9.2 Layout del board (base `fieldMap **(0x116508)`) (+1) |
+| 0x116508 | - EventEnv global usado por putEvent desde updateEventPlayTime @0x2771c (GOT 0x79420). ### 9.2 Layout del board (base `fieldMap **(0x116508)`) (+1) |
 | 0x11bbec | 0x11bbec/0x10fb20 de la primera resolucion eran ERRONEOS por alinear pc): |
 | 0x11bbf6 | - Slots: 0x79564 -> byte @0x11bbf6 (grupo de clase, s8); 0x79550 -> (+1) |
 | 0x11bc09 | (s8)*0x11bc09[g]; si cls > 0x13 se usa la ultima entrada del grupo: (+1) |
@@ -141,7 +142,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110a0d | Byte de "accion/flag del heroe" (GOT 0x793a0): setUnitStatus @0x58df0 lo pone a 0 cuando el status es 4 u 0xb y isHeroUnit(u) @0x58d48 dice que es la unidad lider (0x58e2a..32). |
 | 0x11019c | Buffer de setSimpleInfo (GOT 0x79a74, char[0x44+]): setSimpleInfo @0x4bf24 hace strcpy(buf, msg) (PLT 0x1ad28) y store de WORD 0x23 en buf+0x40 (buf[0x40]='#', [0x41..0x43]=0, 0x4bf34..36). |
 | 0x11018e | Puntero global (int) que getCashDungeonPlayStruct @0x50d90 devuelve tal cual (ldr r0, [GOT 0x79b20]); la struct cash-dungeon real vive en 0x10e958 (ver kill.h). |
-| 0x10e940 | Struct even-play-time 0x10e940 = {u8 flag; int t} (GOT 0x7952c): endEvenPlayTime @0x261c8 hace st[0]=0 y *(int*)(st+4)=0 (0x261d0..d2). |
+| 0x10e940 | Struct even-play-time 0x10e940 = {u8 flag; int ticks; u64 ms; int total} (GOT 0x7952c): endEvenPlayTime @0x261c8 hace st[0]=0 y *(int*)(st+4)=0 (0x261d0..d2); startEventPlayTime @0x261a8: st[0]=1, st[+4]=param, st[+0x10]=param, (u64)(st+8)=getCurrentMilliseconds @0x7c050; updateEventPlayTime @0x2771c: tick si elapsed>999 (lit 0x3e7), count--, al llegar a <=0: putEvent(*(GOT 0x79420)=0x116508, 2,0x10,0x12,0), end, *(u8*)getCashDungeonPlayStruct=0, *(u16*)*(GOT 0x7953c)=0. |
 | 0x00ffffff | Sentinel DAT_00068ec8 (word crudo @0x58ec8 = ff ff ff 00): setUnitStatus lo escribe en u[0xcc] cuando el status 5 apaga un bit & 0xb9, y status 0x2d compara u[0xcc] contra el para restaurar u[0xc9]=0. |
 | 0x781ec | - `.got` (sh_addr=0x791ec, sh_offset=0x781ec) y `.data` (sh_addr=0x7a000, |
 | 0x78df0 | * Fuente: extracted/pdc/setUnitStatus.c (Ghidra 0x78df0 -> ELF 0x68df0), |

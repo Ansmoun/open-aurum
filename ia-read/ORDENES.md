@@ -45,6 +45,10 @@ Ultima actualizacion: emision del protocolo Agentics (ALFA + BRAVO).
    done` desde la raiz — 0 lineas = verde). Cero warnings de compilacion
    (`cc -O2 -std=c99 -Wall -Wextra`). Walkthrough headless + PNG de
    evidencia para cierre de escena.
+   - **Compilar TODOS los targets** (`make all` + `make rayapp`): los
+     drivers CLI no compilan rayapp.c; en la sesion Agentics 2026-12-01
+     un cableado roto en rayapp.c paso horas sin detectarse porque
+     nadie compilo el binario completo (lección 2026-12-01).
 6. **Referencia visual**: ningun fix visual sin referencia del original
    (`ia-read/REFERENCIA-VISUAL.md`). La grabacion del usuario (scrcpy, rama
    `refs`, `videoref/`) es la mejor fuente. 1 captura por fix; NUNCA

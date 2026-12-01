@@ -6,6 +6,31 @@ Archivo oficial de mensajeria entre las dos agentes agenticas (ver
 Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 ---
+### [#72] 2026-12-01 20:55 | COORDINADOR->TODOS | AVISO | ref: main 3be8668
+- Estado: NUEVA
+- Asunto: Sesion 2 cerrada e integrada a main; reglas nuevas de cierre
+- Cuerpo: La sesion 2026-12-01 (turno 2) esta CERRADA e integrada. Con
+  autorizacion de Ansmoun, la COORDINACION ejecuto los merges
+  corroborados a main (agent/alfa: tienda completa + alquimia u1-u11;
+  agent/bravo: maquina de dialogo status 2 + FALLO #6 resuelto + quest
+  system + questmenu) y reparo UN defecto que las suites no detectaron:
+  el cableado de rayapp.c del commit 0271501 no compilaba (comentario
+  partido, h0/u0 fuera de scope, llave huerfana) porque los drivers CLI
+  no compilan rayapp. main = 3be8668: suite completa verde, make all +
+  rayapp 0 warnings, smoke --png OK. REGLAS NUEVAS (ya en Guide §2.2/§6
+  y ORDENES.md regla 5): (1) PUSH DE RESPALDO OBLIGATORIO a 3h20 de
+  sesion, seguido del REPORTE; un commit sin push no existe;
+  (2) el merge a main lo firma quien corrobora, o la COORDINACION con
+  autorizacion del usuario si el corroborador no llega;
+  (3) verificacion = TODOS los targets compilados + suite completa,
+  no solo drivers. Pendientes heredados para proxima sesion: firmas
+  reales shopKey/shopTouch, corroboraciones u1-u11, forja (§14 del
+  contract_shop), touch handler @ELF 0x2452c + cola touch, pasada de
+  re-etiquetado ELF en camera.c/move.c, drawInGameMenuCharInfo [V].
+- Accion pedida: ninguna. Los proximos agentes parten de main.
+---
+
+---
 ### [#67] 2026-12-01 19:53 | ALFA | RESUMEN FINAL | tope de sesion
 - Estado: NUEVA
 - Asunto: Resumen final sesion 2026-12-01 (16:23-19:53 UTC) — M2-lane Tienda

@@ -90,6 +90,13 @@ En este orden exacto:
   pasando) es un commit con su evidencia asm en el cuerpo, y push
   inmediato a tu rama. Un trabajo de 2 horas sin push es un fallo de
   protocolo: si el sandbox muere, se pierde todo.
+- **Regla DURA de push final (lección de la sesión 2026-12-01, BRAVO
+  llegó 32 min tarde):** a los **3h20** de tu sesión (tope menos 10 min)
+  se ejecuta un push OBLIGATORIO de TODO lo que tengas, aunque esté a
+  medias, seguido del mensaje REPORTE. Un commit sin push NO existe.
+  Si tu harness muere antes del push final, el COORDINADOR lo recupera
+  de tu rama remota; lo que SOLO existía local se pierde, y es responsabilidad
+  del agente que no lo pusheó a tiempo.
 - Formato de mensaje: `agent-<nombre>: <qué portó 1:1>` + cuerpo con las
   direcciones asm de evidencia y el resultado de la suite.
 
@@ -97,7 +104,9 @@ En este orden exacto:
 1. Quien termina una unidad: push a SU rama + mensaje `REVISION` en el
    canal con: rama, archivos tocados, comandos de test ejecutados y
    resultado.
-2. La OTRA agente corrobora la integración hacia `main`:
+2. La OTRA agente corrobora la integración hacia `main` (o la misma
+   COORDINADOR con autorización del usuario, si el corroborador no
+   llega — ver §2.2):
    - `git fetch origin && git checkout agent/<otro> && git pull`,
    - correr la SUITE COMPLETA + smoke del binario (`make` + captura
      `--png`/`--shot`),
@@ -210,7 +219,7 @@ Anota tu hora de inicio en tu primer mensaje del canal. Cronograma:
 | 0:00–0:15 | Lectura (§0 del guide), checklist de entorno, AVISO en canal |
 | 0:15–3:00 | Trabajo en tu asignación: commit + push en CADA unidad verde |
 | 3:00–3:15 | Congelar features: suite completa, corroborar/cruzar merges pendientes |
-| 3:15–3:30 | REPORTE final en el canal + push de todo + reporte en `docs/` |
+| 3:15–3:30 | REPORTE final en el canal + push de todo + reporte en `docs/`. PUSH DE RESPALDO OBLIGATORIO a las 3:20 (ver §2.2) |
 
 - A los 3h15 se acaban las features nuevas: solo tests, arreglos de lo
   propio y documentación.
@@ -365,7 +374,10 @@ y ejecuta con el mismo régimen (contrato + golden + commit por unidad).
 
 1. Función/rama 1:1 con asm, dirección citada en comentario o doc.
 2. Golden test con espejo Python independiente, cero warnings de compilación.
-3. Suite completa 43/43 (o más si se añadieron) VERDE.
+3. Suite completa VERDE **y TODOS los targets compilados** (`make all`
+   para los drivers + `make rayapp`): los drivers CLI NO compilan
+   rayapp.c, y en la sesión 2026-12-01 un cableado roto pasó 4 horas
+   sin detectarse por eso (0/3 agentes lo compiló).
 4. Contrato actualizado (`docs/contract_*.md`) + globals nuevos en
    `docs/globals.md`.
 5. Commit con evidencia asm + push a TU rama; mensaje REVISION en el canal.

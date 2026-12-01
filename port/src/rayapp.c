@@ -340,7 +340,11 @@ typedef struct {
 static Hero g_hero[N_HEROES];
 static unsigned short g_upx[MAX_UNITS], g_upy[MAX_UNITS];
 
-static void spawn_hero(int hero, int charIdx, int tx, int ty)
+/* addNewUnit @0x2a0b8 case 0x17 (seleccion de personaje): crea la unidad
+ * nuestra SIN dropUnit -> existe en el pool (slot 0 reservado, u[0xd8]=1,
+ * px/py=0) pero fuera del mapa. El init de partida nueva @0x5253c solo la
+ * POSICIONA despues de la intro. */
+static void spawn_hero_nodrop(int hero, int charIdx)
 {
     unsigned char *u = unitpool_add_new_unit(&g_pool, charIdx, 0);
     if (!u) { fprintf(stderr, "pool agotado\n"); exit(1); }
@@ -349,7 +353,6 @@ static void spawn_hero(int hero, int charIdx, int tx, int ty)
     g_hero[hero].state = STATE_IDLE;
     g_hero[hero].dir = 0;
     g_hero[hero].attack_done = 0;
-    unitpool_drop_unit(&g_pool, (unsigned)tx, (unsigned)ty, u[0], 1);
     u[0xd9] = 0;
 
     int parts[NUM_SLOTS];
@@ -1094,9 +1097,12 @@ static void eh_on_dialog(struct EventEnv *ev, int scene)
 /* ------------------------------------------------------------------ */
 /* hooks de CutSceneEnv: runCutScene @0x352c8 sobre el mundo real */
 
+static void ensure_leader(void);
+
 static int csh_leader(void *ud)
 {
     (void)ud;
+    ensure_leader();
     return g_hero[0].pool_idx;      /* lider [0x89318] */
 }
 
@@ -1105,8 +1111,10 @@ static int csh_leader(void *ud)
 static int csh_unit_find(void *ud, int sel)
 {
     (void)ud;
-    if (sel == 0)
+    if (sel == 0) {
+        ensure_leader();
         return g_hero[0].pool_idx;
+    }
     for (int i = 0; i < MAX_UNITS; i++) {
         const unsigned char *u = g_units + (size_t)i * 0x1e0;
         if (u[0xd8] && *(const short *)(u + 2) == sel)
@@ -1127,6 +1135,8 @@ static void csh_unit_dir(void *ud, int unit, int dir)
     (void)ud;
     combat_set_unit_direction(g_units + (size_t)unit * 0x1e0,
                               dir);   /* setUnitDirection @0x68de8 */
+    if (unit == g_hero[0].pool_idx)
+        g_hero[0].dir = dir;   /* el draw del heroe usa Hero.dir */
 }
 
 /* cPtO de +0x92/+0x94 @0x70d10; ademas recuerda el objetivo (s4,s5) del
@@ -1159,6 +1169,8 @@ static void csh_unit_walk(void *ud, int unit)
         *(short *)(u + 0x94) = (short)(py + ((abs(ty - py) < 3) ? ty - py : sy));
     u[0x97] = (unsigned char)((*(const short *)(u + 0x92) != px) ?
                               ((tx > px) ? 6 : 2) : ((ty > py) ? 0 : 4));
+    if (unit == g_hero[0].pool_idx)
+        g_hero[0].dir = u[0x97];   /* el draw del heroe usa Hero.dir */
 }
 
 /* sub4 @0x35476: addNewUnit(s3,2) @0x56df8 + dropUnit(map,s4,s5,ret,1) @0x338cc. */
@@ -1199,6 +1211,29 @@ static int csh_camera_moved(void *ud)
 {
     (void)ud;
     return 1;
+}
+
+/* Drop perezoso del lider reservado: primer consumo de sel 0 en cutscene
+ * (cs4 S4, camera_unit). Spawn en (16,23): 3 tiles debajo del objetivo del
+ * walk op0 sub2 (16,20) = 54 px, ~los 59 px de marcha medidos en el video
+ * (refs); dir 4 (arriba) consistente con setUnitDirection(leader,4)
+ * @0x52670. Aproximacion F2 documentada en docs/FALLOS.md: el estado
+ * exacto del lider entre la seleccion y cs4 no esta en .text. Idempotente:
+ * el slot 0 ya existe desde world_setup (spawn_hero_nodrop). */
+static int g_leader_dropped;
+static void ensure_leader(void)
+{
+    if (g_leader_dropped || g_hero[0].pool_idx < 0)
+        return;
+    g_leader_dropped = 1;
+    unitpool_drop_unit(&g_pool, 16, 23, g_hero[0].pool_idx, 1);
+    combat_set_unit_direction(g_units + (size_t)g_hero[0].pool_idx * 0x1e0, 4);
+    g_hero[0].dir = 4;
+    refresh_unit_arrays();
+    g_cenv.leader_idx = (unsigned char)g_hero[0].pool_idx;
+    g_eaienv.leader_idx = (unsigned char)g_hero[0].pool_idx;
+    camera_set(&g_cam, 2, g_upx[g_hero[0].pool_idx], g_hero[0].pool_idx,
+               g_upx, g_upy, MAX_UNITS);
 }
 
 /* op 6 @0x356cc: el overlay lo pinta el JNI @0x33dd6 (setColor latch
@@ -1539,15 +1574,23 @@ static int world_setup(int leader_char)
      * cae en la celda propia (cPtO(px+8) == tile propio cuando px%18<=9)
      * y el lider se auto-intercambia + dropUnit detras = -18 px/tick
      * marcha atras (bug del reporte de la demo). */
-    /* selectHeroTouch @0x4a7b0: charIdx = seleccion * 6 -> 0/6/12.
-     * Lider en (13,12) mirando dir 4: sitio A del init de partida nueva
-     * @0x52680/0x5268c (cOtP(0xd)/cOtP(0xc)) + setUnitDirection(leader,4)
-     * @0x52670. Compañeros: posiciones demo conservadas (adaptacion
-     * documentada; spawn real de 3 heroes en la carga, sin cerrar). */
-    spawn_hero(0, leader_char, 13, 12);
-    spawn_hero(1, leader_char + 1, 12, 10);
-    spawn_hero(2, leader_char + 2, 10, 12);
-    combat_set_unit_direction(g_units + (size_t)g_hero[0].pool_idx * 0x1e0, 4);
+    /* F2: SIN heroes visibles en la escena inicial (video refs: solo
+     * Gordon/Simon/Kirie, cultistas y aldeanos; el lider entra caminando
+     * desde abajo en cs4). El original crea al lider en la seleccion de
+     * personaje (addNewUnit @0x2a0b8 case 0x17) SIN drop — existe en el
+     * pool (slot 0, px/py=0, fuera de camara) y el init @0x5253c solo lo
+     * POSICIONA con la entrada a playing tras la intro. Compañeros: no se
+     * crean hasta los eventos de reclutamiento (sin portear). */
+    spawn_hero_nodrop(0, leader_char);
+    for (int i = 1; i < N_HEROES; i++) {
+        if (g_hero[i].pd) paperdoll_free(g_hero[i].pd);
+        g_hero[i].pool_idx = -1;
+        g_hero[i].state = STATE_IDLE;
+        g_hero[i].dir = 0;
+        g_hero[i].attack_done = 0;
+        g_hero[i].pd = NULL;
+    }
+    g_leader_dropped = 0;
 
     /* --- NPCs/enemigos de capa3 (loop de loadMap @0x35b6c sobre la copia
      * del board, stride 0x33 columnas; ANTES de eventGateCheck, que escribe
@@ -2297,6 +2340,11 @@ int main(int argc, char **argv)
                 }
             }
         } else {
+        /* red de seguridad: al jugar el lider debe estar en el mapa (el
+         * init @0x5253c lo posiciona tras la intro; en el port el drop lo
+         * hace ensure_leader en el primer consumo de sel 0 de cs4). */
+        ensure_leader();
+
         /* ---------- input ---------- */
         int mdx = 0, mdy = 0;
         if (sa_down(SA_RIGHT, frame_no)) mdx += 1;
@@ -2374,7 +2422,8 @@ int main(int argc, char **argv)
             move_unit_war_move(&g_moveenv, u0, input_dir);
         h0->dir = u0[0x97];   /* setUnitDirection escribe u[0x97] */
         for (int i = 1; i < N_HEROES; i++)
-            if (((UnitStat *)(g_units + (size_t)g_hero[i].pool_idx * 0x1e0))->status_96 != 4)
+            if (g_hero[i].pool_idx >= 0 &&
+                ((UnitStat *)(g_units + (size_t)g_hero[i].pool_idx * 0x1e0))->status_96 != 4)
                 follow_leader(&g_hero[i], g_hero[i - 1].pool_idx, g_m);
 
         if (IsKeyPressed(KEY_K) || demo_hit(frame_no, KEY_K)) {
@@ -2553,8 +2602,9 @@ int main(int argc, char **argv)
                     g_cam.cur_x, g_cam.cur_y, g_cam.draw_col0, g_cam.draw_col1,
                     g_cam.draw_row0, g_cam.draw_row1);
             for (int i = 1; i < N_HEROES; i++) {
-                const unsigned char *uu =
-                    g_units + (size_t)g_hero[i].pool_idx * 0x1e0;
+                const unsigned char *uu;
+                if (g_hero[i].pool_idx < 0) continue;
+                uu = g_units + (size_t)g_hero[i].pool_idx * 0x1e0;
                 fprintf(stderr, " f%d(%d,%d)", i,
                         *(const short *)(uu + 0x92), *(const short *)(uu + 0x94));
             }

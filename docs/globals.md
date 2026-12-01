@@ -66,8 +66,11 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10ea50 | M3 unidad 1: ver 0x10ea4a. (+1) |
 | 0x10ea51 | M3 unidad 1: ver 0x10ea4a (caso 2: indice de records 0x123b4a). (+1) |
 | 0x10ea54 | M3 unidad 1: u16 de trabajo del menu in-game (caso 1: *(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)0x10ea3e; 0x10ea54 u16 en jumptable @0x2cbd0; port/src/ingamemenu.c). (+1) |
-| 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). (+1) |
-| 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). (+1) |
+| 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). Tienda unidad 1: shopKey @ELF 0x36f00 ACCION escribe base+idx*0x6a (tab1, str r5 @0x372bc) o idx*0x6a+ptr (tab2 sel 3/4, @0x3733e/@0x37312; port/src/shop.c). (+1) |
+| 0x10eaf0 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab2: setDrawItemInfoStartY2 @0x2cba0 escribe 0x3e; slots GOT 0x793d8; port/src/shop.c). (+1) |
+| 0x10eaf8 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab1: setDrawItemInfoStartY @0x29e04 escribe 0x3e; slot GOT 0x793d4; port/src/shop.c). (+1) |
+| 0x10eb04 | Tienda unidad 1: int indice de button-info (shopKey @ELF 0x36f00 ACCION: setButtonInfoIndex @0x29b5c escribe 0; slot GOT 0x793d0; port/src/shop.c). (+1) |
+| 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). Tienda unidad 1: shopKey lo CERO antes del dispatcher (strb @0x36f92) y lo pone a 1 en ACCION exitosa (str r3 @0x372a2 y tab2); el gate st==1 lo lee como estado de popup (port/src/shop.c). (+1) |
 | 0x10ede8 | *                                 counter 0x10ede8 += 1 en TODOS los estados (+3) |
 | 0x10edec | int game_menu_status;        /* 0x10edec (GOT 0x8969c) */ |
 | 0x10edf0 | unsigned char cursor;        /* 0x10edf0 (GOT 0x8925c) */ |
@@ -94,7 +97,12 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11d9ef | M3 unidad 1: byte check caso 0x15 rama 3: (s8)0x11d9ef > 0 (port/src/ingamemenu.c). (+1) |
 | 0x11d9f0 | M3 unidad 1: ptr caso 0x15 rama 3: item actual = 0x11d9f0 (port/src/ingamemenu.c). (+1) |
 | 0x11ebc4 | M3 unidad 1: i16 check caso 0x1b: si (s16)0x11ebc4 >= 0, ptr = 0x11ebc4 direccion (port/src/ingamemenu.c). (+1) |
-| 0x123b4a | M3 unidad 1: base de records de 0x6a bytes (caso 2: *(int*)0x10ea58 = 0x123b4a + 0x6a*(s8)0x10ea51; port/src/ingamemenu.c). (+1) |
+| 0x120644 | Tienda unidad 1: count (byte, s8) de la base de items 0x120646 (pagina 2 de tienda); shopKey @ELF 0x36f00: cnt = (u8)(((s8)c + ((s8)c>>31 & 3)) >> 2); pool 0x371cc..0x3750c; port/src/shop.c. (+1) |
+| 0x120646 | Tienda unidad 1: base de items de 0x6a bytes, i16[0]=id (pagina 2 de tienda); shopKey ACCION tab1 lee (s16)[idx*0x6a] y sale si <0; port/src/shop.c. (+1) |
+| 0x122e06 | Tienda unidad 1: count (byte, s8) de la base de items 0x122e08 (pagina 1 de tienda); ver 0x120644 (port/src/shop.c). (+1) |
+| 0x122e08 | Tienda unidad 1: base de items de 0x6a bytes, i16[0]=id (pagina 1 de tienda); ver 0x120646 (port/src/shop.c). (+1) |
+| 0x123b48 | Tienda unidad 1: count (byte, s8) de la base de records 0x123b4a (pagina 0 de tienda); ver 0x120644 (port/src/shop.c). (+1) |
+| 0x123b4a | M3 unidad 1: base de records de 0x6a bytes (caso 2: *(int*)0x10ea58 = 0x123b4a + 0x6a*(s8)0x10ea51; port/src/ingamemenu.c). Tienda unidad 1: pagina 0 de shopKey @ELF 0x36f00 (ldr r5 @0x36f4a via GOT; port/src/shop.c). (+1) |
 | 0x1ea100 | Contador de frames global (int): updateGame2 @0x22d40 lo incrementa y envuelve en 0xf4240 (kill_frame_tick en kill.c); addKill lo compara contra 0x11c438 para la racha de kills por frame.; tambien counter_b +1 por drawMapObject en el tick (0x1ea100/0x10fdb0). |
 | 0x10ef30 | \| boots  \| 0x10ef30        \| 0x7c516       \| 0x7c504        \| (+1) |
 | 0x10efe8 | \| lh     \| 0x10efe8        \| 0x7c586       \| 0x7c572        \| (+1) |

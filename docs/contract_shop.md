@@ -1,10 +1,11 @@
 # Contrato: Tienda (shop) — BRAVO, sesion Agentics
 
-Estado: **ANALISIS WIP (sin port aun)**. Fuente de verdad: ELF
-(`tools/elfread.py` + desensamblado capstone, espacio ELF; Ghidra = ELF +
-0x10000). Este archivo deja constancia del analisis a nivel instruccion
-hecho hasta el feature-freeze de la sesion; el port 1:1 con golden queda
-PENDIENTE para la siguiente sesion (regla: nada sin verificacion completa).
+Estado: **PORT UNIDAD 1 COMPLETO (shopKey, sesion 2026-12-01 ALFA)**. Fuente
+de verdad: ELF (`tools/elfread.py` + desensamblado capstone, espacio ELF;
+Ghidra = ELF + 0x10000). Port: `port/src/shop.{h,c}` + CLI `shop key` en
+`port/src/main.c`; golden espejo independiente `tests/shop_test.py`
+(45 casos VERDE). Unidades 2-5 (shopTouch/handleShopPopup/drawShopInventory/
+drawShop) siguen PENDIENTES.
 
 ## 1. Funciones del sistema (INDEX.txt, espacio Ghidra)
 
@@ -82,9 +83,11 @@ Mismos inputs de menu que CharInfoKey: `bkey = **0x1066f8` (u8),
   `r1 = (s8)*cursor`; 0x371b6: `r3 = r1 & 0x8000000f` (si negativo:
   `r3 = (r1 | 0xfffffff0) + 1`) -> 0x3745c: `**0x10ea3e = (u8)r3`
   (misma convencion de indice modular %16 que CharInfoKey case E).
-- **0x3717e (kc 0x36)**: incremento espejo (guard `< cnt/4` con
-  `lsls/asrs #0x16` = division entre 4 del conteo leido del byte de pagina;
-  +1 con `strb` @0x371aa) y misma escritura final en `0x10ea3e`.
+- **0x3717e (kc 0x36)**: incremento espejo (guard `< techo escalado`:
+  `(int)(cnt << 0x18) >> 0x16` con asrs aritmetico = **cnt*4** (el byte de
+  pagina guarda el conteo ya dividido entre 4; el limbo del cursor usa
+  el valor escalado x4, NO cnt/4); +1 con `strb` @0x371aa) y misma
+  escritura final en `0x10ea3e`.
 - **0x37278 (kc 0x35/-5/0x37) — ACCION**: `tab==1` -> 0x3728e:
   `item = ldrsh [r5 + (s8)**0x10ea51 * 0x6a]`; `item >= 0` ->
   `*out(r1) = ptr_0x10ea3b`; `bl 0x29b5c(0)` (Ghidra 0x39b5c);
@@ -96,26 +99,31 @@ Mismos inputs de menu que CharInfoKey: `bkey = **0x1066f8` (u8),
   (`**0x11c944 = **0x11c938`; guard con `0x11c941` vs `0x10ea4f`). Todas
   las ramas terminan 0x3737a: `r0=0x1b, r1=0` -> `bl 0x58a20 (Ghidra
   0x68a20 = play SFX 0x1b)`.
-- **0x37380 (kc 0x30/-0x10/0x10) — salir**: `tab==1` -> ceroes
-  `0x10ea3e/0x10ea51/0x10ea4f/0x10ea4b/0x10ea4a` (strb #0 x5),
-  `bl 0x4a8c4 (Ghidra 0x5a8c4)`, `r0=2`; `tab==2` -> mismos ceroes con
-  `r0=1`; luego 0x373e8: `bl 0x22850 (Ghidra 0x32850)` y 0x373ec:
-  `r0=0x1c, r1=0` -> `bl 0x58a20 (play 0x1b)`. Coincide con el patron
-  `changeInGameMenu(0x1c,0) + play(0x1b,0)` de mi unidad 3 (touch).
+- **0x37380 (kc 0x30/-0x10/0x10) — salir**: `tab = (s8)**0x10ea3b`; si
+  `tab` no es 1 ni 2 -> salida sin efecto. Ambas ramas (tab1 @0x37396 /
+  tab2 @0x373c0): ceroes `0x10ea3e/0x10ea51/0x10ea4f/0x10ea4b/0x10ea4a`
+  (strb #0 x5), luego `bl 0x4a8c4 (setGameStatusGamePlaying)` con
+  **r0=1 en AMBAS ramas** (tab1 pasa r6=tab=1 @0x3739a; tab2 hace
+  `movs r0,#1` @0x373c4); luego 0x373e8 `bl 0x22850
+  (setGamePlayStatus)` con **r0 = tab (1 o 2)** (escribe `*(int*)0x106758
+  = tab` y `*(u8*)0x10ea41 = 0x19`; p==4 -> hook setUnitStatus,
+  inalcanzable aqui); y 0x373ec: `play(0x1c, 0)` (SFX 0x1c, NO 0x1b).
 - **0x373f6 (kc 0x33)**: si `**0x10e9d2 == 0`: `r3 = 2/0/1` segun
   `r0==1/2/0` y `strb r3,[r6]` con `r6 = **0x10ea3a` (el modo de la
   tienda cicla 1->2->0->1); ademas `**0x10ea51 = 0` y `**0x10ea3e = 0`
   (0x37414..0x3745a).
 - **0x37420 (kc 0x31)**: si `**0x10e9d2 == 0` -> `bl 0x65b78 (Ghidra
-  0x75b78)`.
+  0x75b78 = sortAllItemInven)` con **r0 = 0** (el guard previo
+  `cmp **0x10e9d2, #0` deja r0=0 demostrado a nivel instruccion).
 - **0x3742c (kc 0x39)**: toggle `*0x10e9d2` (0->1 / 1->0), `**0x10ea3b = 2
   o 1` segun el nuevo valor, `**0x10ea51 = 0`, `**0x10ea3e = 0`,
   `**0x10ea3d = 0` (0x37438..0x3745e).
 - **0x37460 (kc 0x2a)**: si `**0x10e9d2 == 0` y `(s8)**0x10ea51 > 0xf`:
   `**0x10ea51 -= 0x10` (0x37478).
 - **0x3747e (kc 0x23)**: si `**0x10e9d2 == 0`: lee el conteo del byte de
-  pagina segun `r0==0/1/2` (`0x123b48` / `0x122e06` / `0x120644`), techo
-  `cnt-0x10`: si `(s8)**0x10ea51 < cnt-0x10` -> `+= 0x10` (0x374b8).
+  pagina segun `r0==0/1/2` (`0x123b48` / `0x122e06` / `0x120644`) como
+  **s8 CRUDO (SIN dividir entre 4)**, techo `cnt-0x10`: si
+  `(s8)**0x10ea51 < cnt-0x10` -> `+= 0x10` (0x374b8).
 
 ### 2.4 Globals nuevas detectadas (para docs/globals.md cuando se porte)
 0x10e9d2, 0x10ea58, 0x10eddc, 0x11c918, 0x11c938, 0x11c941, 0x11c944,
@@ -124,14 +132,32 @@ Mismos inputs de menu que CharInfoKey: `bkey = **0x1066f8` (u8),
 `ldr rX,[pc,#..]; add rX,pc; ldr rX,[rX]` — offsets negativos contra el
 ancla 0x79eb4 ELF, verificados en los pools 0x371cc..0x3750c.)
 
-## 3. Pendiente (siguiente sesion)
-1. Confirmar firma real de shopKey con los callers (`drawShop`/loop de
-   input del estado de tienda).
-2. Identificar el significado semantico de cada global (compra/venta/
-   paginas 0x10ea3b, modo 0x10ea3a) cruzando con drawShop @0x46928 y
-   KAPRA_SERVICE_DATA.
-3. Port 1:1 de shopKey + golden espejo independiente (modos key) +
-   shopTouch 0x47510 + handleShopPopup 0x47b5c si el tiempo lo permite.
-4. helpers 0x29b5c/0x29e04/0x2cba0/0x22850/0x4a8c4/0x65b78: mapear a los
-   hooks existentes del port (setPopupType/play/change) o documentar como
-   pendientes.
+## 3. Port unidad 1 (sesion 2026-12-01, ALFA)
+
+- `port/src/shop.{h,c}`: `shop_key()` 1:1 de shopKey @ELF 0x36f00..0x374bc
+  (prologue verificado en bytes b5 f8). Estructura de globals en struct
+  `Shop` con campos `g_<addr>`; cada bloque cita su target ELF.
+- CLI: `paperdoll x shop key [k=v ...]` en `port/src/main.c` (bloque
+  aditivo tras `ingm`); bases de items via `items0/1/2=` (hex, buffer con
+  0x6a*2 de padding a cero DELANTE de la base para idx<0); salidas
+  key=valor con `a58d` (delta vs base pagina 0) y `a58r` (valor absoluto,
+  para tab2).
+- Golden: `tests/shop_test.py`, espejo Python independiente, 45 casos
+  VERDE (gates, ACCION tab1/tab2, cursores, laterales, paginas, modo,
+  sort, toggle, exit, keycodes sin efecto).
+- Sustituciones documentadas (hooks con registro local, patron `popup.h`):
+  `buttonInfoWindowKey` @0x350f4 (gate st==1), `sortAllItemInven` @0x65b78
+  (kc 0x31, r0=0), `setGameStatusGamePlaying` @0x4a8c4 (exit, r0=1),
+  `setUnitStatus` (setGamePlayStatus p==4, inalcanzable desde shopKey).
+  Con base NULL (pagina invalida/cnt 0) ACCION tab1 lee item 0 (el
+  original leería la direccion absoluta idx*0x6a; puntero escrito en
+  0x10ea58 es idx*0x6a igual).
+
+## 4. Pendiente (unidades 2-5)
+1. shopTouch @ELF 0x47510 (314 lineas pdc).
+2. handleShopPopup @0x47b5c (126).
+3. drawShopInventory @0x46304 (185) y drawShop @0x46928 (214).
+4. Alquimia: checkCraftAlchemy @0x383b0 / getCheckCraftAlchemy @0x384bc
+   (si sobra tiempo).
+5. Confirmar firma real de shopKey con los callers (loop de input del
+   estado de tienda) al portar drawShop.

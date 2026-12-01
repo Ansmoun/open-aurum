@@ -58,6 +58,10 @@ static void h_ui_width_box(int x, int y, int w, int a4, int a5)
     snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "W %d %d %d %d %d",
              x, y, w, a4, a5);
 }
+static void h_scale(int n)
+{
+    snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "X %d", n);
+}
 static void h_img_alpha(const char *label, int x, int y, int a4, int a5,
                         int a6, int a7, int a8)
 {
@@ -88,6 +92,7 @@ int main(void)
     env.draw_ui_box = h_ui_box;
     env.draw_ui_width_box = h_ui_width_box;
     env.draw_image_alphabet = h_img_alpha;
+    env.grp_set_scale = h_scale;
 
     while (fgets(line, sizeof line, stdin)) {
         char *t = strtok(line, " \t\r\n");
@@ -112,6 +117,8 @@ int main(void)
             popupdraw_simple(&env);
         } else if (!strcmp(t, "mutibox")) {
             popupdraw_mutibox(&env);
+        } else if (!strcmp(t, "question")) {
+            popupdraw_question(&env);
         } else if (!strcmp(t, "dump")) {
             int i;
             for (i = 0; i < nlog && i < 32; i++)

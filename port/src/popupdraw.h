@@ -48,11 +48,12 @@ typedef struct PopupDrawEnv {
     void (*draw_string)(const char *text, int x, int y, int flag);
     void (*draw_text)(const char *text, int x, int y, int w, int a4,
                       int a5, int p4);
-    /* drawSimpleBaseBGPopup @0x27868 */
+    /* drawSimpleBaseBGPopup @0x27868 / drawQuestionPopup @0x27ab0 */
     void (*draw_ui_box)(int x, int y, int w, int h, int a4, int a5);
     void (*draw_ui_width_box)(int x, int y, int w, int a4, int a5);
     void (*draw_image_alphabet)(const char *label, int x, int y, int a4,
                                 int a5, int a6, int a7, int a8);
+    void (*grp_set_scale)(int n);     /* bl 0x69240 @0x27ace */
 } PopupDrawEnv;
 
 /* drawSimplePopup @0x278b8. */
@@ -73,5 +74,27 @@ void popupdraw_mutibox(const PopupDrawEnv *env);
  *     @0x2789a con r6=1, adds @0x2789c/a4, r3=4 @0x278a6, sp[0..0xc]=
  *     0,1,0,0 @0x278a8..ae, bl @0x278b0). */
 void popupdraw_base_bg(const PopupDrawEnv *env, const char *label);
+
+/* drawQuestionPopup @0x27ab0 (Ghidra 0x37ab0; el draw de la ventana
+ * YES/NO — la de controles de la intro usa esta familia):
+ *   if ((info + 0x88) != 0) (cmp r7,#0 @0x27ac4):
+ *   GRP_SetScale(0) (movs r0,#0/bl 0x69240 @0x27ac8..ce);
+ *   drawGameUIBox(area[2], area[3], area[4], area[5], 0, 1)
+ *     (0x27ad2..de); h10 = area[0x10]; half = getStrHalfHeight(info+0x88,
+ *   h10-0x14) (bl 0x62622 @0x27aec); drawSimpleText(info+0x88, area[0],
+ *   area[4] - (area[5] asrs 3) - half - 5, h10-0x28, 3, 1,
+ *   *(int*)(info+0x84)) (0x27af0..b12; subs #5 @0x27b0a, subs #0x28
+ *   @0x27b0c, sp = 3,1,p4);
+ *   drawGameUIWidthBox(area[8], area[9], area[0xc], 0, 0x10)
+ *     (bl 0x61964 @0x27b22);
+ *   drawGameUIWidthBox(area[0xa], area[0xb], area[0xc], 0, 0x10)
+ *     (bl 0x61964 @0x27b30);
+ *   drawImageAlphabet("YES" (lit@0x27b7c = 0x4d6d5+pc = 0x7521d,
+ *   elfread), (area[0xc] asrs 1) + area[8], (area[0x34] asrs 1) +
+ *   area[9], 4, 0, 1, 0, 0) (bl 0x60998 @0x27b52);
+ *   drawImageAlphabet("NO" (lit@0x27b80 = 0x4d6b7+pc = 0x75221),
+ *   (area[0xc] asrs 1) + area[0xa], (area[0x34] asrs 1) + area[0xb],
+ *   4, 0, 1, 0, 0) (bl 0x60998 @0x27b74). */
+void popupdraw_question(const PopupDrawEnv *env);
 
 #endif

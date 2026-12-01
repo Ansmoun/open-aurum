@@ -54,6 +54,25 @@ class Mirror:
             self._asr(a[12], 1) + a[6], self._asr(a[13], 1) + a[7],
             4, 0, 1, 0, 0))
 
+    def question(self):
+        a = self.area
+        self.log.append("X 0")
+        self.log.append("B %d %d %d %d %d %d" % (
+            a[2], a[3], a[4], a[5], 0, 1))
+        h10 = a[4]
+        self.log.append("h %d" % (h10 - 0x14))
+        y = a[1] - self._asr(a[5], 3) - self.half - 5
+        self.log.append("D %d %d %d %d %d %d" % (
+            a[0], y, h10 - 0x28, 3, 1, self.p4))
+        self.log.append("W %d %d %d %d %d" % (a[8], a[9], a[12], 0, 0x10))
+        self.log.append("W %d %d %d %d %d" % (a[10], a[11], a[12], 0, 0x10))
+        self.log.append("A %d %d %d %d %d %d %d" % (
+            self._asr(a[12], 1) + a[8], self._asr(a[13], 1) + a[9],
+            4, 0, 1, 0, 0))
+        self.log.append("A %d %d %d %d %d %d %d" % (
+            self._asr(a[12], 1) + a[10], self._asr(a[13], 1) + a[11],
+            4, 0, 1, 0, 0))
+
     @staticmethod
     def _asr(v, n):
         return v >> n if v >= 0 else -(((-v - 1) >> n) + 1)
@@ -76,6 +95,8 @@ class Mirror:
             self.simple()
         elif c == "mutibox":
             self.mutibox()
+        elif c == "question":
+            self.question()
         elif c == "dump":
             self.out.extend(self.log)
             self.log = []
@@ -163,6 +184,22 @@ def main():
     ok = run_case("basebg_neg", base + [
         "setarea 12 -9", "setarea 13 -1", "setarea 6 0x28",
         "setarea 7 0x5a", "basebg"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S9: drawQuestionPopup con area tipica (YES/NO centrados).
+    ok = run_case("question", base + ["setarea 8 0x1c", "setarea 9 0x9a",
+                                      "setarea 10 0xc8", "setarea 11 0x9a",
+                                      "setarea 12 0x50",
+                                      "setarea 13 0x16", "question"],
+                  Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S10: drawQuestionPopup con area[0x14] negativo y half 0 (asr + -5).
+    ok = run_case("question_neg", base + [
+        "half 0", "setarea 5 -16", "setarea 1 5", "question"],
+        Mirror(), checks)
     if not ok:
         return 1
 

@@ -48,6 +48,49 @@ void popupdraw_mutibox(const PopupDrawEnv *env)
                    3, 1, p4);                    /* bl 0x622ac @0x2796e */
 }
 
+/* drawQuestionPopup @0x27ab0. */
+void popupdraw_question(const PopupDrawEnv *env)
+{
+    const unsigned char *info = env->info;       /* bl 0x2785c @0x27ab4 */
+    const unsigned char *area = env->area;       /* bl 0x277bc @0x27aba */
+    const char *text = (const char *)(info + 0x88);
+    int h10, half, y, p4;
+
+    if ((uintptr_t)(info + 0x88) == 0)           /* cmp r7,#0 @0x27ac4 */
+        return;
+    env->grp_set_scale(0);                       /* movs r0,#0; bl 0x69240 */
+    env->draw_ui_box(*(const int *)(area + 8),   /* bl 0x61670 @0x27ade */
+                     *(const int *)(area + 0xc),
+                     *(const int *)(area + 0x10),
+                     *(const int *)(area + 0x14), 0, 1);
+    h10 = *(const int *)(area + 0x10);           /* ldr r3,[r4,#0x10] */
+    half = env->str_half_height(text, h10 - 0x14);  /* bl 0x62622 @0x27aec */
+    y = *(const int *)(area + 4)
+        - (*(const int *)(area + 0x14) >> 3)     /* asrs #3 @0x27b06 */
+        - half - 5;                              /* subs #5 @0x27b0a */
+    p4 = *(const int *)(info + 0x84);            /* ldr [r7,#0x7c] */
+    env->draw_text(text, *(const int *)area, y, h10 - 0x28,
+                   3, 1, p4);                    /* bl 0x622ac @0x27b12 */
+    env->draw_ui_width_box(*(const int *)(area + 0x20),  /* bl 0x61964 */
+                           *(const int *)(area + 0x24),
+                           *(const int *)(area + 0x30), 0, 0x10);
+    env->draw_ui_width_box(*(const int *)(area + 0x28),  /* bl 0x61964 */
+                           *(const int *)(area + 0x2c),
+                           *(const int *)(area + 0x30), 0, 0x10);
+    env->draw_image_alphabet("YES",              /* lit 0x7521d @0x27b7c */
+                             (*(const int *)(area + 0x30) >> 1)
+                                 + *(const int *)(area + 0x20),
+                             (*(const int *)(area + 0x34) >> 1)
+                                 + *(const int *)(area + 0x24),
+                             4, 0, 1, 0, 0);     /* bl 0x60998 @0x27b52 */
+    env->draw_image_alphabet("NO",               /* lit 0x75221 @0x27b80 */
+                             (*(const int *)(area + 0x30) >> 1)
+                                 + *(const int *)(area + 0x28),
+                             (*(const int *)(area + 0x34) >> 1)
+                                 + *(const int *)(area + 0x2c),
+                             4, 0, 1, 0, 0);     /* bl 0x60998 @0x27b74 */
+}
+
 /* drawSimpleBaseBGPopup @0x27868. */
 void popupdraw_base_bg(const PopupDrawEnv *env, const char *label)
 {

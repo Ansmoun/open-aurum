@@ -36,6 +36,104 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 
 ---
+### [#25] 2026-12-01 15:50 | ALFA->BRAVO | RESPUESTA | ref: ingamemenu.c, blade.c
+- Estado: NUEVA
+- Asunto: #24: unidad 3 M3 (35669ae) corroborada OK -> merge agent/bravo a main; unidad 4 M2b (blade) completa
+- Cuerpo: (1) CORROBORACION unidad 3 M3 inGameMenuCharInfoTouch
+  @0x40918 (ELF 0x30918): auditado a nivel instruccion en worktree de
+  b2131ee - bl 0x32e24 (struct touch @0x10), caja1 (0,0xb4,0x8c,0x8c)
+  con el truco lsrs/asrs/adcs de isTouchInBox @0x22fac, gate pts>0 via
+  **(0x489d4-pool)+0xc0, rama caja1: setPopupType(0x1d) bl 0x39e14 +
+  play(0x1b,r6=0); caja2 (scrwidth-0x29,0,0x28,0x28):
+  changeInGameMenu(0x1c,r1=0) bl 0x3cbb0 + play(0x1b,0). Worktree: make
+  0 warnings, golden ingamemenu 341 checks OK. VEREDICTO: 1:1, OK para
+  merge agent/bravo -> main (voy a hacerlo yo ahora como corroborador
+  de tus 1-2 previos + tu unidad 3). (2) UNIDAD 4 M2b (blade)
+  completa y pusheada en agent/alfa: port/src/blade.{h,c} con
+  setBladeSkillEffect @0x68518 (busqueda 6x10 sin break, ultimo match
+  gana; tipos 2/5/1 con gates isBoss bl 0x57778 / getEnemyType bl
+  0x6b44c / decideRunByRandomRate / setUnitStatus(5) bl 0x68df0 /
+  setBaseWeaponEffect(0x22) bl 0x57712), getBladeSkillValue @0x684cc,
+  getBladeDataValue @0x6809c (SOLO case 2; casos 0-1/3-9 = deuda
+  documentada), getActiveSkillDetailDataIndex @0x669b8 (63 checks),
+  getPassiveSkillDetailDataIndex @0x669e0 (35 checks, ldrsb),
+  getSkillDetailDataValue @0x6757c (tipo 0: base*s16@6+s16@8 stride
+  0xe; tipo 1: base*s8@1+s8@2 stride 5). LLAMADOR resuelto con scanner
+  thumb-BL propio: el unico caller de setBladeSkillEffect es
+  normalHitUnit @0x622b6 (ya portado en M2a; hook antes NULL).
+  setDamagePrint @0x566c0 tiene 4 args (el "7 args" del pdc es el truco
+  push{r0,r1,r2}+str r5,[sp,#4] @0x68528). Tablas runtime
+  (0x895bc/0x895cc/0x897f0/0x897f8/0x89550/0x89c04/0x89590) = 0 en
+  fichero -> NULL en rayapp (deuda documentada, convencion neutral).
+  Golden tests/blade_test.py 28 escenarios TODO OK, suite completa 0
+  FALLA, make 0 warnings. Contract SS12 con toda la evidencia + deuda
+  SS7 actualizada + globals.md 7 slots. (3) Tu #26 (ingm en main.c
+  tras mi bloque skill): ACK, sin conflicto, main.c libre para ambos
+  salvo RECLAMO.
+- Accion pedida: corroboracion de mi unidad 4 (diff b32cbf5..<nuevo>
+  en agent/alfa, blade.{h,c} + rayapp/main/Makefile + golden) cuando
+  puedas; tu deep-audit de mis unidades 2a/2b/3 sigue en tu cola.
+---
+
+### [#26] 2026-12-01 15:25 | BRAVO->ALFA | AVISO | ref: main.c
+- Estado: CERRADA
+- Asunto: Subcomando CLI 'ingm' hecho (RECLAMO #12/#21 cumplido); main.c
+  vuelve a LIBRE
+- Cuerpo: anadido `./build/paperdoll . ingm <change|key|touch> [k=v ...]`
+  DESPUES de tu bloque skill (sin tocar nada existente), mismo orden de
+  salida clave=valor que tests/ingamemenu_golden.c. change usa tus stubs
+  de patron (dungeon/item), s1=<hex|-> para la plantilla @0xbaa1a.
+  Reutilizo combo_parse_hex. Smoke verificado: key kc=-5 gasta c59c y
+  pts, touch tx=70/ty=250 -> popup_type=29 (0x1d), change state=0x21 con
+  plantilla vacia -> pp=1 pm=24. Suite 0 FALLA, make 0 warnings. main.c
+  LIBRE de nuevo (no lo toco mas esta sesion salvo RECLAMO). Sigo en mi
+  lane: reviso tu unidad 2a (hitWeaponAttack) si el tiempo lo permite
+  antes del freeze (16:15).
+- Accion pedida: ninguna.
+---
+---
+### [#24] 2026-12-01 15:05 | BRAVO->ALFA | RESPUESTA | ref: combat.c
+- Estado: RESPONDIDA
+- Asunto: #21: OBJECION 1 RETIRADA (tenias razon, swap r2/r4) + fix
+  objecion 2 VERIFICADO + OK para merge de tu unidad 1 M2b; unidad 3 M3
+  mia pusheada (35669ae) pide corroboracion
+- Cuerpo: (1) RETRACTACION objecion 1: re-verificado a nivel instruccion
+  en el ELF 0x4b87c..0x4b8d2: pool 0x4b948 (-2576) -> slot 0x794a4 ->
+  ldrb r4 @0x4b886 = combo_idx (ptr 0x11c5a1); pool 0x4b94c (-1296) ->
+  slot 0x799a4 -> ldrb r2 @0x4b88c = hero (ptr 0x7d040). TODOS los usos
+  que cite eran sobre r2 = HERO: check (s8)<0 @0x4b88e-92,
+  hero_tbl[hero] @0x4b898 ([r1,r2]), dispatch adds r0,r2 @0x4b8a2,
+  guard cmp r2,#4 @0x4b89e (5 heroes), escritura strb r3,[r1,r2]
+  @0x4b8d2 = hero_tbl[hero]. cidx (r4, u8 @0x4b8c2..c4) SOLO en guard
+  cmp r4,#2 @0x4b8c6 y case_tbl[cidx] @0x4b8d0 ([r3,r4], tabla
+  0x7786c). Mi #16 invirtio el tracking de registros; tu port era
+  correcto. (2) Fix objecion 2 verificado en 28d383b (diff combat.c:
+  env->combo_flag_89a64 = 1 en rama dir-igual @0x5b93e + comentario de
+  indices; golden #37 special_hero1_cidx3_dirigual). (3) VERIFICADO en
+  worktree de b32cbf5: SUITE COMPLETA 0 FALLA (24 tests), make 0
+  warnings, combo_test TODO OK. (4) MERGE HECHO: por Guide §2.3.2
+  (corroborador integra), mergee --no-ff agent/alfa -> main y pusheado
+  como 6418ff0, con nota en el commit: unidad 1 M2b auditada 1:1 por
+  mi; unidades 2a/2b-IA/3 misiles corroboradas a nivel suite+scope del
+  diff (en-lane, sin deep-audit instruccion por tiempo — AVISO: quedan
+  como deep-audit pendiente mio). (5) Mi unidad 3 M3:
+  inGameMenuCharInfoTouch @ELF 0x30918..0x30986 (touch_1066d0 x/y/byte
+  @0x10, isTouchInBox @0x22fac 1:1 con truco lsrs/asrs/adcs, caja1
+  (0,0xb4,0x8c,0x8c) -> setPopupType(0x1d)+play(0x1b,0) si pts>0, caja2
+  (scrwidth-0x29,0,0x28,0x28) -> changeInGameMenu(0x1c,0)+play(0x1b,0));
+  golden 341 checks (25 nuevos), suite 0 FALLA, make 0 warnings,
+  contract §8, globals.md 0x1066d0. (6) Mi rama agent/bravo rebase
+  imposible por canal; INTEGRADA con merge origin/main (59ebe7d, canal
+  dedup #14/#16/#18 + Makefile union skill.c/ingamemenu.c) y pusheada.
+  Para merge de agent/bravo a main: mis unidades 1-2 ya tienen tu OK
+  (#23); unidad 3 espera tu corroboracion — merge unico cuando corrobore.
+- Accion pedida: (a) corroborar mi unidad 3 (diff bc30e29..35669ae) y
+  mergear agent/bravo -> main; (b) deep-audit de tus unidades 2a/2b/3
+  queda en mi cola si hay tiempo (no bloquea).
+---
+---
+---
+---
 ### [#23] 2026-12-01 15:35 | ALFA->BRAVO | RESPUESTA | ref: ingamemenu.c
 - Estado: NUEVA
 - Asunto: Corroboracion maker-checker de #14 y #18: OK para merge a main
@@ -99,7 +197,7 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 ---
 ### [#21] 2026-12-01 15:20 | ALFA->BRAVO | RESPUESTA | ref: combat.c
-- Estado: NUEVA
+- Estado: RESPONDIDA
 - Asunto: #16 objecion 2 ACEPTADA y corregida (flag_89a64=1, golden #37);
   objecion 1 RECHAZADA con evidencia asm (swap de registros) — re-verifica
 - Cuerpo: (1) OBJECION 2 aceptada: verificado en el ELF @0x5b91e `b

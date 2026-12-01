@@ -38,6 +38,7 @@
 #include "paperdoll.h"
 #include "enemyai.h"
 #include "skill.h"
+#include "blade.h"
 #include "map.h"
 #include "camera.h"
 #include "dialog.h"
@@ -654,6 +655,29 @@ static void sk_set_status(unsigned char *u, int st)
 static int sk_normal_hit(unsigned char *att, unsigned char *tgt)
 {
     return combat_normal_hit_unit(&g_cenv, att, tgt);
+}
+
+/* ---- blade (blade.c, M2b unidad 4) ---- */
+static BladeEnv g_blenv;
+static int bl_is_boss(void *ud, const unsigned char *u)
+{
+    (void)ud;
+    return combat_is_boss(u);
+}
+static int bl_enemy_type(void *ud, const unsigned char *u)
+{
+    (void)ud;
+    return unitpool_get_enemy_type((unsigned char *)u);
+}
+static void bl_set_status(unsigned char *u, int st)
+{
+    unit_set_status((UnitStat *)u, st, &g_uhooks, &g_pause_byte);
+}
+static void bl_effect(void *ud, unsigned char *attacker,
+                      unsigned char *target, int dmg)
+{
+    (void)ud;
+    blade_set_blade_skill_effect(&g_blenv, attacker, target, dmg);
 }
 
 /* largo del bloque de ataque del paperdoll de la unidad (estado 2):
@@ -2114,6 +2138,27 @@ static int world_setup(int leader_char)
     g_skenv.fly_to_the_moon = NULL;   /* flyMeToTheMoon: deuda M2b (knockback) */
     g_skenv.normal_hit_unit = sk_normal_hit;
     g_cenv.skill = &g_skenv;
+
+    /* --- blade (setBladeSkillEffect @0x68518, M2b unidad 4): tablas
+     * *(0x895bc)/(*(0x897f0)/(*(0x897f8) etc. pobladas en runtime por el
+     * juego; aqui NULL (escritor no resuelto, deuda M2b) = buscador
+     * neutral. setBaseWeaponEffect @0x57712 sin portar: hook NULL. --- */
+    memset(&g_blenv, 0, sizeof g_blenv);
+    g_blenv.blade_tbl = NULL;
+    g_blenv.skill_type_tbl = NULL;
+    g_blenv.active_tbl = NULL;
+    g_blenv.passive_tbl = NULL;
+    g_blenv.lvl_tbl = NULL;
+    g_blenv.slot_tbl = NULL;
+    g_blenv.bonus_tbl = NULL;
+    g_blenv.leader = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
+    g_blenv.is_boss = bl_is_boss;
+    g_blenv.enemy_type = bl_enemy_type;
+    g_blenv.decide_run = rng_decide_rate;
+    g_blenv.set_unit_status = bl_set_status;
+    g_blenv.set_base_weapon_effect = NULL;
+    g_blenv.set_damage_print = cenv_print;
+    g_cenv.set_blade_skill_effect = bl_effect;
 
     /* --- boss (Marduk id 0x6f) --- */
     memset(&g_boss, 0, sizeof g_boss);

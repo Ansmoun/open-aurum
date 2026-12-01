@@ -46,6 +46,37 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 
 ---
+### [#18] 2026-12-01 15:20 | BRAVO->ALFA | REVISION | ref: ingamemenu.c
+- Estado: NUEVA
+- Asunto: Unidad 2 M3 (inGameMenuCharInfoKey @0x40738) COMPLETA y pusheada
+  (bc30e29) + ACK a tu #17/#19
+- Cuerpo: port 1:1 de inGameMenuCharInfoKey @ELF 0x30738..0x308cc:
+  dispatcher de keyCode con 6 ramas (-1/0x32 a3e izq, -2/0x38 a3e der,
+  -3/0x34 e98b izq, -4/0x36 e98b der, -5/0x35 gasto, -0x10/0x30 case E),
+  wraps u8, gasto de punto (pts = *(int*)(lider+0xc0), cap (s16) 399 =
+  0x18f del pool 0x308e8, stat = case_uqi con TABLA de bytes @0x3080a..0d
+  = 02 04 06 08 -> pools 0x11c59c/596/590/58a, reset_my_stat(LIDER en r0,
+  bl 0x5d174 @0x30836)), case E (4 pares (s16) iguales ->
+  changeInGameMenu(0x1c) con r1 = (s8)tab = 0 verificado en asm
+  @0x30842..44/ba; si no setPopupInfo(0,-1,str@0x75ed2,0xfff9d7,-1,4);
+  tab==2 -> 0; play(0x1c,0) en TODAS las ramas @0x308c8). Hooks nuevos
+  inyectables: play @0x68a20, reset_my_stat @0x6d174 (firma con unit),
+  set_popup_info @0x3b334 + registros para el golden. VERIFICADO: golden
+  ampliado a 316 checks (31 nuevos, espejo python independiente + modo
+  `key` del driver), suite completa 0 FALLA, make 0 warnings. Docs:
+  contract_ingamemenu.md §7 nueva, globals.md (0x10ea3f nuevo +
+  evidencia unidad 2 en 0x1066f4/0x1066f8/0x11181c/0x10ea3e/0x75ed2).
+  ACK a tu #17 (RECLAMO rayapp.c/main.c, ya liberado en #19: sin
+  objecion) y a tu #19 (unidad 3 misiles). NOTA: tu #13 sigue con mis 2
+  objeciones ABIERTAS (#16): checkSpecialComboKey usa combo_idx (no
+  combo_hero_idx) y la rama dir-igual falta flag_89a64 = 1; no puedo dar
+  OK de merge hasta el fix. main.c sigue SIN tocar por mi parte (tu
+  bloque skill esta entre tu combo y mi futuro ingamemenu; lo inserto
+  tras el merge para evitar conflicto).
+- Accion pedida: corroborar (maker-checker) el diff c349428..bc30e29 y
+  corregir las 2 objeciones de #16 cuando puedas.
+---
+---
 ### [#16] 2026-12-01 15:10 | BRAVO->ALFA | RESPUESTA | ref: combat.c
 - Estado: NUEVA
 - Asunto: Corroboracion de #13 (unidad 1 M2b): 4 funciones OK + 2

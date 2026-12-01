@@ -91,6 +91,53 @@ void popupdraw_question(const PopupDrawEnv *env)
                              4, 0, 1, 0, 0);     /* bl 0x60998 @0x27b74 */
 }
 
+/* totalPopupKey @0x2b294. */
+int popupdraw_total_key(const PopupDrawEnv *env)
+{
+    int key;
+
+    if (*env->draw_flag == 0)                    /* ldrb/cmp @0x2b29c..a0 */
+        return 0;
+    key = *env->key_global;                      /* ldr r3,[r3] @0x2b2a8 */
+
+    if (key == 0x30 || key == 0x35
+        || key == -5 || key == -0x10) {          /* 0x2b2aa..be */
+        env->set_popup_type(0);                  /* bl 0x29e14 @0x2b2c2 */
+        return 1;                                /* movs r0,#1 @0x2b2c6 */
+    }
+    return 0;                                    /* 0x2b2ca */
+}
+
+static int popupdraw_tail(const PopupDrawEnv *env)
+{
+    env->total_popup_touch();                    /* bl 0x27a78 @0x2b322 */
+    return popupdraw_total_key(env);             /* bl 0x2b294 @0x2b326 */
+}
+
+/* drawBasePopup @0x2b2d8. */
+int popupdraw_base(const PopupDrawEnv *env)
+{
+    int t = env->get_popup_type();               /* bl 0x277c8 @0x2b2da */
+
+    if (t == 0)                                  /* subs/beq @0x2b2e0..e2 */
+        return 0;
+    env->grp_set_scale(0);                       /* bl 0x69240 @0x2b2e6 */
+    if (t == 1) {                                /* 0x2b2f0..f4 */
+        popupdraw_simple(env);                   /* bl 0x278b8 @0x2b300 */
+        return popupdraw_tail(env);              /* b 0x2b322 */
+    }
+    if (t == 2 || t == 0x17) {                   /* 0x2b2ea..ec, fa..fe */
+        popupdraw_mutibox(env);                  /* bl 0x27910 @0x2b306 */
+    } else if (t == 3) {                         /* 0x2b2f6..f8 */
+        popupdraw_image(env);                    /* bl 0x2797c @0x2b30c */
+        return popupdraw_tail(env);              /* b 0x2b322 */
+    }
+    if (t <= 0x17 && ((1u << t) & 0x80000eu) != 0)
+                                                 /* 0x2b312..20 */
+        return popupdraw_tail(env);
+    return 0;                                    /* 0x2b32c */
+}
+
 /* drawImagePopup @0x2797c. */
 void popupdraw_image(const PopupDrawEnv *env)
 {

@@ -32,6 +32,9 @@ class Mirror:
         self.p4 = 0
         self.half = 0
         self.p5 = 0
+        self.flag = 0
+        self.key = 0
+        self.ptype = 0
         self.mainf = {}
         self.tbl = {}
         self.arrp = {}
@@ -113,6 +116,40 @@ class Mirror:
             a[0], y2, 0x12, 0x12, self.arrp.get(e8, 0),
             e3 * 0x12, 0, 4, 0))
 
+    # --- totalPopupKey @0x2b294 / drawBasePopup @0x2b2d8 ---
+    def total_key(self):
+        if self.flag == 0:
+            return 0
+        if self.key in (0x30, 0x35, -5, -0x10):
+            self.log.append("T0")
+            return 1
+        return 0
+
+    def tail(self):
+        self.log.append("t")
+        return self.total_key()
+
+    def base(self):
+        t = self.ptype
+        if t == 0:
+            self.out.append("rb=0")
+            return
+        self.log.append("X 0")
+        if t == 1:
+            self.simple()
+            self.out.append("rb=%d" % self.tail())
+            return
+        if t in (2, 0x17):
+            self.mutibox()
+        elif t == 3:
+            self.image()
+            self.out.append("rb=%d" % self.tail())
+            return
+        if t <= 0x17 and ((1 << t) & 0x80000E):
+            self.out.append("rb=%d" % self.tail())
+            return
+        self.out.append("rb=0")
+
     @staticmethod
     def _asr(v, n):
         return v >> n if v >= 0 else -(((-v - 1) >> n) + 1)
@@ -139,6 +176,14 @@ class Mirror:
             self.tbl[(i, 8)] = int(tokens[3], 0) & 0xFF
         elif c == "arrp":
             self.arrp[int(tokens[1])] = int(tokens[2], 0)
+        elif c == "flag":
+            self.flag = int(tokens[1], 0) & 0xFF
+        elif c == "keyv":
+            self.key = int(tokens[1], 0)
+        elif c == "ptype":
+            self.ptype = int(tokens[1], 0)
+        elif c == "base":
+            self.base()
         elif c == "basebg":
             self.basebg()
         elif c == "simple":
@@ -283,6 +328,35 @@ def main():
                                        "tbl 1 0xfb 3",
                                        "arrp 3 0x777", "image"],
                   Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S15: drawBasePopup t=1 (simple) con accept 0x30 -> rb=1.
+    ok = run_case("base_t1", base + ["flag 1", "keyv 0x30", "ptype 1",
+                                     "base"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S16: drawBasePopup t=2 y t=0x17 (mutibox + mascara) y t=3 (image).
+    ok = run_case("base_t2_t17_t3", base + [
+        "flag 1", "p2 3", "ptype 2", "base",
+        "ptype 0x17", "base", "ptype 3", "p5 1", "mainf 0x8c 0x9",
+        "tbl 1 0 1", "arrp 1 0x31", "base"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S17: drawBasePopup t=0, t>0x17 y mascara falla; key invalida.
+    ok = run_case("base_zero", base + [
+        "ptype 0", "base", "ptype 0x18", "base", "ptype 5", "base",
+        "flag 1", "keyv 0x36", "ptype 1", "base"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S18: totalPopupKey con gate 0 (rb=0 aunque dibuje) y key -5/-0x10.
+    ok = run_case("base_gate", base + [
+        "flag 0", "ptype 1", "half 3", "base",
+        "flag 1", "keyv -5", "base", "keyv -0x10", "base",
+        "keyv 0x35", "base", "keyv 0", "base"], Mirror(), checks)
     if not ok:
         return 1
 

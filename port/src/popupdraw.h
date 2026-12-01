@@ -67,6 +67,13 @@ typedef struct PopupDrawEnv {
                                       /* *(GOT 0x792e0) = 0xeeaf0 */
     const void *const *(*grp_img_array)(void);
                                       /* *(GOT 0x792dc) = 0x11c5ec */
+    /* drawBasePopup @0x2b2d8 / totalPopupKey @0x2b294 */
+    const unsigned char *draw_flag;   /* *(GOT 0x79254) = 0x1066f8 */
+    const int *key_global;            /* *(GOT 0x79258) = 0x1066f4 */
+    int (*get_popup_type)(void);      /* getPopupType @0x277c8 */
+    void (*set_popup_type)(int type); /* setPopupType @0x29e14 */
+    void (*total_popup_touch)(void);  /* totalPopupTouch @0x27a78
+                                       * (touch engine pendiente) */
 } PopupDrawEnv;
 
 /* drawSimplePopup @0x278b8. */
@@ -146,5 +153,38 @@ void popupdraw_question(const PopupDrawEnv *env);
  *   @0x27a5e).
  */
 void popupdraw_image(const PopupDrawEnv *env);
+
+/* totalPopupKey @0x2b294 (Ghidra 0x3b294; llamado por drawBasePopup
+ * tras totalPopupTouch):
+ *   gate: *(u8*)*(GOT 0x79254) (= 0x1066f8, draw_flag) == 0 -> return 0
+ *   (ldrb/cmp/beq @0x2b29c..a0).
+ *   key = *(int*)*(GOT 0x79258) (= 0x1066f4) (ldr r3,[r3] @0x2b2a8).
+ *   ACCEPT: key 0x30 (beq @0x2b2ba), 0x35 (beq @0x2b2be), -5 (adds
+ *   r2,r3,#5; beq @0x2b2aa..ac) y -0x10 (adds r3,#0x10; bne @0x2b2b2..4):
+ *   setPopupType(0) (movs r0,#0/bl 0x29e14 @0x2b2c0..c2) y return 1
+ *   (movs r0,#1 @0x2b2c6). SIN toggle keys y SIN escribir confirm
+ *   (a diferencia de questionPopupKey).
+ *   resto: return 0 (0x2b2ca).
+ */
+int popupdraw_total_key(const PopupDrawEnv *env);
+
+/* drawBasePopup @0x2b2d8 (Ghidra 0x3b2d8; dispatcher de los draws de
+ * popup + input total):
+ *   t = getPopupType() (bl 0x277c8 @0x2b2da); t == 0 -> return 0
+ *   (subs/beq @0x2b2e0..e2).
+ *   GRP_SetScale(0) (movs r0,#0; bl 0x69240 @0x2b2e6).
+ *   t == 1 (cmp/bne @0x2b2f0..f2) -> drawSimplePopup (bl 0x278b8
+ *   @0x2b300) y va al tail.
+ *   t == 2 o 0x17 (beq @0x2b2ec; cmp/beq @0x2b2fa..fc) ->
+ *   drawMutiBoxPopup (bl 0x27910 @0x2b306) y CAE a la mascara
+ *   (b 0x2b312 @0x2b30a).
+ *   t == 3 (cmp/beq @0x2b2f6..f8) -> drawImagePopup (bl 0x2797c
+ *   @0x2b30c) y va al tail.
+ *   mascara @0x2b312..20: t > 0x17 (bhi) o ((1 << t) & 0x80000e) == 0
+ *   (lit@0x2b330 = 0x80000e; lsls r3,r4; tst) -> return 0.
+ *   tail @0x2b322: totalPopupTouch (bl 0x27a78 @0x2b322, INDEX
+ *   00037a78; hook) + return totalPopupKey (bl 0x2b294 @0x2b326).
+ */
+int popupdraw_base(const PopupDrawEnv *env);
 
 #endif

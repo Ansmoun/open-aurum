@@ -22,6 +22,8 @@ static unsigned char mains[0xb0];
 static unsigned char tbl[9 * 32];
 static const void *imgarr[16];
 static int half_ret;
+static unsigned char drawflag;
+static int keyg, ptype;
 static char logbuf[32][64];
 static int nlog;
 
@@ -65,6 +67,15 @@ static void h_ui_width_box(int x, int y, int w, int a4, int a5)
 static void h_scale(int n)
 {
     snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "X %d", n);
+}
+static void h_set_type(int t)
+{
+    snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "T%d", t);
+}
+static int h_get_type(void) { return ptype; }
+static void h_total_touch(void)
+{
+    snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "t");
 }
 static const unsigned char *h_main(void) { return mains; }
 static const unsigned char *h_table(void) { return tbl; }
@@ -117,6 +128,11 @@ int main(void)
     env.grp_main = h_main;
     env.grp_anim_table = h_table;
     env.grp_img_array = h_imgarr;
+    env.draw_flag = &drawflag;
+    env.key_global = &keyg;
+    env.get_popup_type = h_get_type;
+    env.set_popup_type = h_set_type;
+    env.total_popup_touch = h_total_touch;
 
     while (fgets(line, sizeof line, stdin)) {
         char *t = strtok(line, " \t\r\n");
@@ -141,6 +157,14 @@ int main(void)
             popupdraw_simple(&env);
         } else if (!strcmp(t, "mutibox")) {
             popupdraw_mutibox(&env);
+        } else if (!strcmp(t, "flag")) {
+            drawflag = (unsigned char)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "keyv")) {
+            keyg = (int)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "ptype")) {
+            ptype = (int)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "base")) {
+            printf("rb=%d\n", popupdraw_base(&env));
         } else if (!strcmp(t, "p5")) {
             short v = (short)strtol(tok(), 0, 0);
             memcpy(info + 0x288, &v, 2);

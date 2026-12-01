@@ -1,10 +1,10 @@
 /* questmenu.h — unidad 3 M3 BRAVO: scroller del libro de quests.
  *
  * Funciones (ELF = Ghidra - 0x10000):
- *   questmenu_scroll_update @ELF 0x34098 (Ghidra 0x44098)
- *   questmenu_delta_calc    @ELF 0x33e78 (Ghidra 0x43e78)
- *   questmenu_set_page      @ELF 0x33fe4 (Ghidra 0x43fe4; gemelo de
- *                           camera_set @0x2b1f4 con globals propias)
+ *   questmenu_scroll_update @ELF 0x24098 (Ghidra 0x34098)
+ *   questmenu_delta_calc    @ELF 0x23e78 (Ghidra 0x33e78)
+ *   questmenu_set_page      @ELF 0x23fe4 (Ghidra 0x33fe4; gemelo de
+ *                           camera_set @0x1b1f4 con globals propias)
  *
  * Campos del struct (offsets de byte del original, base r4):
  *   0x5155 s8  lim_px        0x5156 s8  lim_py

@@ -3,9 +3,9 @@
  * Global central: questTypeTable @0x110dae (.bss, s16 por quest id,
  * 167 entradas = 0xa7; slot espejo 0x8949c -> 0x110dae). Estados reales
  * del binario: 0 = inicial/abandonada, 2 = aceptada/activa, 3 = completada
- * (escritores: runResult op0 @0x36462 "quest" del VM de eventos y
- * runCutScene case 2 @0x35530 "quest" de cutscenes; initGamePlaying
- * @0x6374a..0x6376e la inicializa a 0 junto con la lista de recibidas).
+ * (escritores: runResult op0 @0x26462 "quest" del VM de eventos y
+ * runCutScene case 2 @0x25530 "quest" de cutscenes; initGamePlaying
+ * @0x5374a..0x5376e la inicializa a 0 junto con la lista de recibidas).
  *
  * Mapa de globals verificado (contenido de slot = direccion citada;
  * .bss = runtime, tablas estaticas = leidas del fichero ELF):
@@ -26,12 +26,12 @@
  *   0x11181c  unit_list (puntero pasado a getExp) — pool 0x265f4
  *
  * Funciones del binario cubiertas:
- *   initGamePlaying @0x636c8 (bloque quests @0x6374a..0x6376e)
- *   putQuestReceiveData    @0x56c58 (ELF)
- *   removeQuestReceiveData @0x56ca4 (ELF)
- *   runResult op0 "quest"  @0x36462..0x36566 (ramas F=0/2/3, guard D!=0 ya
+ *   initGamePlaying @0x536c8 (bloque quests @0x5374a..0x5376e)
+ *   putQuestReceiveData    @0x46c58 (ELF)
+ *   removeQuestReceiveData @0x46ca4 (ELF)
+ *   runResult op0 "quest"  @0x26462..0x26566 (ramas F=0/2/3, guard D!=0 ya
  *   aplicado por event.c antes del hook on_quest)
- *   runCutScene case 2     @0x35530..0x355c2 (sub 0/1; para el dueno de
+ *   runCutScene case 2     @0x25530..0x255c2 (sub 0/1; para el dueno de
  *   cutscene.c — aditivo, no cablea nada por su cuenta)
  *   sortArray @0x7bcd6 (estatico, selection sort s16 ascendente/descendente)
  */
@@ -40,7 +40,7 @@
 
 #include <stdint.h>
 
-#define QUEST_TABLE_LEN 167 /* 0xa7: bucle initGamePlaying @0x63764..0x6376e */
+#define QUEST_TABLE_LEN 167 /* 0xa7: bucle initGamePlaying @0x53764..0x5376e */
 
 typedef struct QuestEnv {
     short *qtt;             /* 0x110dae questTypeTable (s16) */
@@ -58,7 +58,7 @@ typedef struct QuestEnv {
     void (*sort_array)(short *a, int n, int mode); /* sortArray @0x7bcd6 */
     void (*put_new_alert)(void *ud, int param, int type); /* @0x5b350 */
     void (*get_exp)(void *ud, void *units, int exp);      /* @0x6fd74 */
-    void (*quest_emoticon_check)(void *ud);               /* @0x34e74 */
+    void (*quest_emoticon_check)(void *ud);               /* @0x24e74 */
     void *ud;
 } QuestEnv;
 
@@ -68,21 +68,21 @@ const int8_t *quest_kind_table(void);     /* 0xd8c90, QUEST_TABLE_LEN s8 */
 /* sortArray @0x7bcd6 (ELF): asignar al hook sort_array del env. */
 void quest_sort_array(short *a, int n, int mode);
 
-/* initGamePlaying @0x6374a..0x6376e: *recv_count = 0; qtt[i] = 0;
+/* initGamePlaying @0x5374a..0x5376e: *recv_count = 0; qtt[i] = 0;
  * recv_list[i] = -1 (0xffff) para i en 0..166. */
 void quest_type_table_init(QuestEnv *q);
 
-/* putQuestReceiveData @0x56c58: append sin duplicados + sortArray(asc). */
+/* putQuestReceiveData @0x46c58: append sin duplicados + sortArray(asc). */
 void quest_put_receive(QuestEnv *q, int id);
 
-/* removeQuestReceiveData @0x56ca4: busca id, compacta, count-1. */
+/* removeQuestReceiveData @0x46ca4: busca id, compacta, count-1. */
 void quest_remove_receive(QuestEnv *q, int id);
 
-/* runResult op0 "quest" @0x36462..0x36566 (camino D==0; el guard D!=0 lo
+/* runResult op0 "quest" @0x26462..0x26566 (camino D==0; el guard D!=0 lo
  * aplica event.c). state = (s8)F: 0 abandonar, 2 aceptar, 3 completar. */
 void quest_event_quest(QuestEnv *q, int id, int state);
 
-/* runCutScene case 2 @0x35530..0x355c2: sub 0 completar (3), sub 1 aceptar
+/* runCutScene case 2 @0x25530..0x255c2: sub 0 completar (3), sub 1 aceptar
  * (2); otros sub: solo questEmoticonCheck. Aditivo para cutscene.c. */
 void quest_cutscene_quest(QuestEnv *q, int id, int sub);
 

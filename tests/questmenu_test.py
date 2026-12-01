@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Golden de questmenu.c (unidad 3 BRAVO). Espejo independiente del
 conductor tests/questmenu_golden.c: modela questmenu_scroll_update
-@0x34098, questmenu_delta_calc @0x33e78 y questmenu_set_page @0x33fe4
-(gemelo de camera_set @0x2b1f4) a nivel instruccion desde el asm
+@0x24098, questmenu_delta_calc @0x23e78 y questmenu_set_page @0x23fe4
+(gemelo de camera_set @0x1b1f4) a nivel instruccion desde el asm
 (capstone via ia-read/src/dis2.py). cOtP @0x70d04 = s16(t*18 + 9).
 """
 import os
@@ -434,7 +434,7 @@ def main():
     add("f dx 95", "f dy 40", "f tx 100", "f ty 95", "f limpx 10",
         "f limpy 10", "delta", "f dx -40", "delta")
 
-    # S13: tile_check @0x3447c: grid 0xff/0x7f -> 1; estado 2 -> 1,
+    # S13: tile_check @0x2447c: grid 0xff/0x7f -> 1; estado 2 -> 1,
     # estado 1 -> 0, estado 0 -> 0.
     add("lim 3 4", "unit 37 55", "pair 0 0 0", "grid 2 3 255",
         "tchk 0", "grid 2 3 127", "tchk 0", "grid 2 3 1",
@@ -445,8 +445,8 @@ def main():
     add("unit -20 55", "tchk 0", "unit 37 300", "tchk 0",
         "pair 1 -3 0", "unit 37 55", "tchk 1")
 
-    # S15: log_push @0x345dc (b/d con >>8 aritmetico) + wrap >0x27 +
-    # log_pending @0x34640 (resta unsigned).
+    # S15: log_push @0x245dc (b/d con >>8 aritmetico) + wrap >0x27 +
+    # log_pending @0x24640 (resta unsigned).
     add("cnt 0 0", "log 5 4660 7 -2", "rec 1", "cnt 0 39",
         "log 1 2 3 4", "rec 0", "cnt 5 3", "pend", "cnt 3 3",
         "pend", "cnt 2 3", "pend")
@@ -480,8 +480,8 @@ def main():
         ok = False
     if not ok:
         return 1
-    print("questmenu_test: %d lineas OK (S1-S12 scroller @0x34098, "
-          "S13-S14 tile_check @0x3447c, S15-S16 log @0x345dc/0x34640)" %
+    print("questmenu_test: %d lineas OK (S1-S12 scroller @0x24098, "
+          "S13-S14 tile_check @0x2447c, S15-S16 log @0x245dc/0x24640)" %
           len(got))
     return 0
 

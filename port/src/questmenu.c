@@ -1,6 +1,6 @@
 /* questmenu.c — unidad 3 M3 BRAVO: scroller del libro de quests.
- * questmenu_scroll_update @0x34098, questmenu_delta_calc @0x33e78,
- * questmenu_set_page @0x33fe4 (gemelo de camera_set @0x2b1f4). Detalle de
+ * questmenu_scroll_update @0x24098, questmenu_delta_calc @0x23e78,
+ * questmenu_set_page @0x23fe4 (gemelo de camera_set @0x1b1f4). Detalle de
  * campos en questmenu.h. Tabla: entry = tbl + page*0x1e0 + 0x90, x/y s16
  * en +2/+4. cOtP @0x70d04 reusada de camera.c. */
 #include "questmenu.h"
@@ -17,7 +17,7 @@ static const unsigned char *page_entry(const unsigned char *tbl, int page)
     return tbl + page * 0x1e0 + 0x90;
 }
 
-/* questmenu_set_page @0x33fe4: gemelo de camera_set. mode 0 -> targets
+/* questmenu_set_page @0x23fe4: gemelo de camera_set. mode 0 -> targets
  * cOtP(a)/cOtP(b) y px/py = targets; mode 1 -> si el mode previo era 2,
  * px/py desde la tabla de la pagina actual; targets cOtP(a)/cOtP(b);
  * mode 2 -> targets = (a,b) y px/py desde la tabla de la pagina b. */
@@ -48,7 +48,7 @@ void questmenu_set_page(QuestMenu *m, int mode, int a, int b)
     m->mode = (int8_t)mode;
 }
 
-/* questmenu_delta_calc @0x33e78: dadas las deltas dx/dy y los targets
+/* questmenu_delta_calc @0x23e78: dadas las deltas dx/dy y los targets
  * tx/ty (s16 @0x519e/0x51a0/0x51a2/0x51a4) calcula paginas y scroll en
  * palabras de 32 bits. Div/mod por 0x12 (18); limites s8 @0x5155/0x5156. */
 void questmenu_delta_calc(QuestMenu *m)
@@ -103,7 +103,7 @@ void questmenu_delta_calc(QuestMenu *m)
 }
 
 /* Aproximacion con paso 0x12 y snap si la distancia queda en 0x11: usado
- * por scroll_update (case 1 @0x34188/0x341aa y target -1 @0x34100/0x3413e). */
+ * por scroll_update (case 1 @0x24188/0x241aa y target -1 @0x24100/0x2413e). */
 static short approach(short cur, short target)
 {
     short diff;
@@ -120,7 +120,7 @@ static short approach(short cur, short target)
     return target;
 }
 
-/* questmenu_scroll_update @0x34098: retorna 1 si el scroller quedo
+/* questmenu_scroll_update @0x24098: retorna 1 si el scroller quedo
  * asentado (mode != 1, o mode 1 con px/py en destino), 0 si sigue
  * moviendose. Al asentarse con target != -1 resetea mode a 0. */
 int questmenu_scroll_update(QuestMenu *m)
@@ -228,7 +228,7 @@ static int div18(int v)
     return (short)(v / 18);
 }
 
-/* questmenu_tile_check @0x3447c: dada la unidad (tile s16 en +0x92/+0x94)
+/* questmenu_tile_check @0x2447c: dada la unidad (tile s16 en +0x92/+0x94)
  * y un indice a la tabla de pares s8, retorna 1 si la celda de quest NO
  * es seleccionable: fuera de rango (res<0 o >= limites s8 @0x5155/0x5156),
  * grid vacio (0xff @arena+0x4728+51*res1+res2+4), marcador 0x7f, o el
@@ -267,7 +267,7 @@ int questmenu_tile_check(const unsigned char *arena,
     return state == 1;
 }
 
-/* questmenu_log_push @0x345dc: escribe un registro de 12 bytes del log de
+/* questmenu_log_push @0x245dc: escribe un registro de 12 bytes del log de
  * quest (base arena+0x5470, stride 12) en el slot del contador circular
  * u32 @arena+0x5370 (wrap a 0 si pasa de 0x27). Campos u16: +0x5476 = a;
  * +0x5478 = b; +0x547a = b>>8; +0x547c = c; +0x547e = d; +0x5480 = d>>8. */
@@ -290,7 +290,7 @@ void questmenu_log_push(unsigned char *arena, int a, int b, int c, int d)
     *(short *)(base + 0x5480) = (short)(d >> 8);
 }
 
-/* questmenu_log_pending @0x34640: 1 si (u32 @0x536c - u32 @0x5370) >= 1
+/* questmenu_log_pending @0x24640: 1 si (u32 @0x536c - u32 @0x5370) >= 1
  * (trick subs/sbcs: resta unsigned). */
 int questmenu_log_pending(const unsigned char *arena)
 {

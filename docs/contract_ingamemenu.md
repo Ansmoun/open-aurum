@@ -247,3 +247,40 @@ Los wraps usan lsls/lsrs #0x18 (u8) @0x307d8..da.
   = 0 (ver 7.2); si el init real importara, revisar con el draw/touch.
 - **PENDIENTE**: drawInGameMenuCharInfo @0x3fc08 (ELF 0x2fc08) e
   inGameMenuCharInfoTouch @0x40918 (ELF 0x30918) no porteados todavia.
+
+## 8. Unidad 3: inGameMenuCharInfoTouch @0x40918 (ELF 0x30918..0x30986)
+
+Port 1:1 en `ingamemenu_charinfo_touch` (port/src/ingamemenu.c). Prologo
+`push {r0,r1,r4,r5,r6,lr}`; epilogo @0x30986 (pop).
+
+- `r4 = *(0x1066d0)` (struct touch del motor) via `bl 0x22e24` @0x3091a
+  (helper @0x22e24: devuelve el contenido del slot GOT 0x7932c).
+- estado = (touch[0x10] != 0) via `bl 0x22d60` @0x30920 (ldrb @0x22d66,
+  subs/sbcs @0x22d68..6a); si != 0 -> epilogo (bne @0x30926).
+- `isTouchInBox` @0x22fac (ELF) portado 1:1 como `touch_in_box` estatico:
+  caja INCLUSIVA en los 4 bordes, incluido el truco de signo
+  `lsrs r0,r1,#0x1f` / `asrs r2,r3,#0x1f` / `adcs r0,r2` @0x22fc4..cc y
+  enmascarado u8 @0x22fce..d0. Args: (x, y, x0, y0, w, h) con w/h en
+  pila (sp[0xc]/sp[0x10]).
+- **hit1** @0x30936: caja (0, 0xb4, 0x8c, 0x8c) (boton + stat). Si hay
+  hit: pts = *(int*)(lider+0xc0) via \*\*0x79318 @0x30942..48; `ble`
+  @0x3094c si <= 0 -> epilogo; si no `setPopupType(0x1d)` (movs r0,#0x1d
+  @0x3094e, bl 0x29e14 @0x30950) y `play(0x1b, 0)` (r1 = r6 = 0
+  @0x30956).
+- **hit2** @0x3096e: caja (scrwidth - 0x29, 0, 0x28, 0x28) (cerrar;
+  scrwidth = \*(0x1ec190) via GOT 0x791f8 @0x30962, `subs r2,#0x29`
+  @0x3096a). Si hay hit: `changeInGameMenu(0x1c, 0)` (movs r0,#0x1c
+  @0x30976, r1 = r5 = 0 EXPLICITO, bl 0x2cbb0 @0x3097a) y `play(0x1b,0)`
+  (r1 = r5 = 0 @0x30980).
+- Sin hit: epilogo, sin efecto.
+
+AVISOs:
+- **AVISO**: `0x1066d0` (struct touch) no estaba documentada en
+  globals.md; se porta como inyectable `touch_1066d0` (x @+0, y @+4,
+  byte estado @+0x10). Los helpers 0x22e24/0x22d60 se inlinean leyendo
+  esa struct (derivan del mismo slot 0x7932c).
+- **AVISO**: el gate de estado `touch[0x10] != 0 -> return` implica que
+  el original procesa el tap cuando el byte de estado es 0; el nombre
+  real del campo (pulsado / consumido / soltado) no se verifica.
+- **PENDIENTE**: drawInGameMenuCharInfo @0x3fc08 (ELF 0x2fc08) no
+  portado (draw-heavy); drawItemIcon sobre ITEM_DATA idem.

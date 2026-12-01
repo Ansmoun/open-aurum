@@ -176,6 +176,10 @@ struct InGameMenu {
     const void *unit_index_11181c; /* contenido de 0x11181c: ptr a word
                                     * cuyo [0] es la unit lider
                                     * (ldr r2,[r3] @0x307ec). */
+    const uint8_t *touch_1066d0; /* *(0x1066d0) (GOT 0x7932c): struct touch
+                                  * del motor (int x @+0, int y @+4,
+                                  * byte estado @+0x10); la leen los
+                                  * helpers 0x22e24/0x22d60 (unidad 3). */
 
     /* hooks a sistemas externos (patron popupdraw.h) */
     void (*set_popup_type)(int type);              /* @0x39e14 */
@@ -226,5 +230,8 @@ void ingamemenu_change(InGameMenu *m, int state, int init);
 
 /* inGameMenuCharInfoKey @0x40738 (Ghidra; ELF 0x30738), unidad 2. */
 void ingamemenu_charinfo_key(InGameMenu *m);
+
+/* inGameMenuCharInfoTouch @0x40918 (Ghidra; ELF 0x30918), unidad 3. */
+void ingamemenu_charinfo_touch(InGameMenu *m);
 
 #endif

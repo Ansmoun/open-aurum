@@ -27,6 +27,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x106473 | M3 unidad 1: initSendGiftPhoneNumber @0x2ef0c pone 0x106473=0 y 0x106474[0]=0 (escritura pura sin red; port/src/ingamemenu.c). (+1) |
 | 0x106474 | M3 unidad 1: buffer phone number, initSendGiftPhoneNumber @0x2ef0c (port/src/ingamemenu.c). (+1) |
 | 0x1066b0 | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ (+1) |
+| 0x1066d0 | M3 unidad 3: struct touch del motor (ptr, GOT 0x7932c): inGameMenuCharInfoTouch @0x30918 (ELF) la obtiene via bl 0x22e24 @0x3091a (x int @+0 ldr @0x3092a, y int @+4 ldr @0x3092c) y su byte de estado @+0x10 via bl 0x22d60 @0x30920 (ldrb @0x22d66; != 0 -> return @0x30926). Contenido/semantica del campo de estado sin verificar (AVISO en contract_ingamemenu.md §8). (+1) |
 | 0x1066e8 | * indice 0x1066e8 solo lo escribe _INIT_0: siempre 0), (xc, yc-0x19), (+1) |
 | 0x106730 | - `shadow_type` byte = **0x106730** (no 0x10673C). (+1) |
 | 0x10673c | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ |

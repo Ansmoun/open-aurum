@@ -17,6 +17,13 @@
  *   pts: *(int*)(lider+0xc0); lider simulado en buffer propio.
  *   status: inGameStatus 0x10ea41 inicial (para el swap del change 0x1c).
  *
+ * Modo unidad 3 (inGameMenuCharInfoTouch @0x40918):
+ *   ingm touch <tx> <ty> <tstate> <scrwidth> <pts> <status>
+ *
+ *   tx/ty/tstate: struct touch *(0x1066d0) (x @+0, y @+4, byte @+0x10).
+ *   scrwidth: *(0x1ec190) (default 480).
+ *   pts: *(int*)(lider+0xc0); status: inGameStatus inicial.
+ *
  *   d0: retval checkFreePowerDungeon @0x59fbc (hook; default 0)
  *   d1: searchItemFromInven @0x7295c: -1 = NULL; 0..0xffff = buffer con
  *       *(u16*)(ptr+2) = d1
@@ -68,6 +75,52 @@ static unsigned char g_bkey_1066f8;
 static int g_keycode_1066f4;
 static unsigned char g_leader[0x100];
 static const void *g_leader_slot;
+
+/* ---- modo unidad 3 (inGameMenuCharInfoTouch @0x40918) ---- */
+static unsigned char g_touch[0x20];
+
+static int run_touch_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[6], i;
+
+    if (argc != 8) {
+        fprintf(stderr, "uso: %s touch tx ty tstate scrwidth pts status\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 6; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[2] < 0 || v[2] > 0xff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    memset(g_touch, 0, sizeof g_touch);
+    memset(g_leader, 0, sizeof g_leader);
+    *(int *)(g_touch + 0) = v[0];
+    *(int *)(g_touch + 4) = v[1];
+    g_touch[0x10] = (unsigned char)v[2];
+    g_leader_slot = g_leader;
+    *(int *)(g_leader + 0xc0) = v[4];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->touch_1066d0 = g_touch;
+    m->unit_index_11181c = &g_leader_slot;
+    m->scrwidth = v[3];
+    m->in_game_status = (uint8_t)v[5];
+
+    ingamemenu_charinfo_touch(m);
+
+    printf("play=%d,%d,%d\n", m->play_count, m->last_play_id,
+           m->last_play_flag);
+    printf("pre=%d status=%d popup_type=%d eddc=%d a3e=%u\n",
+           m->in_game_pre_status, m->in_game_status, m->popup_type,
+           m->g_10eddc, m->g_10ea3e);
+    ingamemenu_free(m);
+    return 0;
+}
 
 static int run_key_mode(int argc, char **argv)
 {
@@ -155,6 +208,8 @@ int main(int argc, char **argv)
 
     if (argc >= 2 && strcmp(argv[1], "key") == 0)
         return run_key_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "touch") == 0)
+        return run_touch_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

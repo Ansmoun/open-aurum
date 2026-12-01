@@ -565,3 +565,74 @@ void ingamemenu_charinfo_key(InGameMenu *m)
     }
     /* default: epilogo @0x308cc (pop), sin efecto. */
 }
+
+/* ---- unidad 3: inGameMenuCharInfoTouch @0x40918 (Ghidra; ELF 0x30918) -- */
+
+/* isTouchInBox @0x22fac (Ghidra 0x32fac) 1:1, incluido el truco de signo
+ * lsrs r0,r1,#0x1f / asrs r2,r3,#0x1f / adcs r0,r2 @0x22fc4..cc y el
+ * enmascarado u8 @0x22fce..d0. Caja INCLUSIVA en los 4 bordes. */
+static uint8_t touch_in_box(int x, int y, int bx, int by, int bw, int bh)
+{
+    uint32_t t;
+    int lo, hi;
+
+    if (bx > x)                             /* cmp r2,r4; bgt @0x22fb2 */
+        return 0;
+    hi = bx + bw;                           /* adds r2,r2,r5 @0x22fb8 */
+    if (x > hi)                             /* cmp r4,r2; bgt @0x22fba */
+        return 0;
+    if (by > y)                             /* cmp r3,r1; bgt @0x22fbe */
+        return 0;
+    lo = (int)((uint32_t)y >> 31);          /* lsrs r0,r1,#0x1f @0x22fc4 */
+    t = ((by + bh) < 0) ? 0xFFFFFFFFu : 0u; /* asrs r2,r3,#0x1f @0x22fc8 */
+    t += (uint32_t)lo;                      /* adcs r0,r2 @0x22fcc (C = */
+    t += ((uint32_t)(by + bh) >= (uint32_t)y) ? 1u : 0u;
+    return (uint8_t)((t << 24) >> 24);      /* lsls/lsrs #0x18 @0x22fce..d0 */
+}
+
+/* inGameMenuCharInfoTouch @0x30918 (ELF; push {r0,r1,r4,r5,r6,lr}).
+ * r4 = *(0x1066d0) via bl 0x22e24 @0x3091a (devuelve la struct touch);
+ * estado = (touch[0x10] != 0) via bl 0x22d60 @0x30920 (ldrb @0x22d66,
+ * subs/sbcs @0x22d68..6a); si != 0 -> epilogo @0x30986 (bne @0x30926).
+ * Dos cajas con isTouchInBox @0x22fac:
+ *   hit1 @0x30936: (x, y, 0, 0xb4, 0x8c, 0x8c) -> boton + stat.
+ *   hit2 @0x3096e: (x, y, scrwidth-0x29, 0, 0x28, 0x28) -> cerrar
+ *     (scrwidth = *(0x1ec190) via GOT 0x791f8, ldr r2,[r3] @0x30962,
+ *     subs r2,#0x29 @0x3096a).
+ * hit1: pts = *(int*)(lider+0xc0) via **0x79318 @0x30942..48; ble ->
+ *   epilogo; si no setPopupType(0x1d) (bl 0x29e14 @0x30950) y
+ *   play(0x1b, 0) (r1 = r6 = 0 @0x30956).
+ * hit2: changeInGameMenu(0x1c, 0) (movs r0,#0x1c @0x30976, r1 = r5 = 0,
+ *   bl 0x2cbb0 @0x3097a) y play(0x1b, 0) (r1 = r5 = 0 @0x30980). */
+void ingamemenu_charinfo_touch(InGameMenu *m)
+{
+    const uint8_t *t;
+    const void *leader;
+    int x, y;
+
+    if (m->touch_1066d0 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    t = m->touch_1066d0;
+    x = (int)((const uint32_t *)t)[0];      /* ldr r0,[r4] @0x3092a */
+    y = (int)((const uint32_t *)t)[1];      /* ldr r1,[r4,#4] @0x3092c */
+    if (t[0x10] != 0)
+        return;                             /* bne 0x30986 @0x30926 */
+
+    if (touch_in_box(x, y, 0, 0xb4, 0x8c, 0x8c) != 0) {   /* @0x30936 */
+        if (m->unit_index_11181c == NULL)
+            return;                         /* AVISO: slot siempre valido */
+        leader = *(void *const *)m->unit_index_11181c;    /* @0x30944 */
+        if (leader == NULL)
+            return;                         /* AVISO: lider siempre valido */
+        if (*(const int *)((const uint8_t *)leader + 0xc0) <= 0)
+            return;                         /* ble 0x30986 @0x3094c */
+        call_set_popup_type(m, 0x1d);       /* movs r0,#0x1d @0x3094e */
+        do_play(m, 0x1b, 0);                /* r1 = r6 = 0 @0x30956/82 */
+        return;
+    }
+    if (touch_in_box(x, y, m->scrwidth - 0x29, 0, 0x28, 0x28) != 0) {
+        ingamemenu_change(m, 0x1c, 0);      /* r1 = r5 = 0 @0x3097a */
+        do_play(m, 0x1b, 0);                /* r1 = r5 = 0 @0x30980/82 */
+    }
+    /* default: epilogo @0x30986 (pop), sin efecto. */
+}

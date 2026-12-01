@@ -189,6 +189,59 @@ def u16(x):
     return x & 0xFFFF
 
 
+# ------------------------------------------- unidad 3: CharInfoTouch @0x40918
+def u32(x):
+    return x & 0xFFFFFFFF
+
+
+def touch_in_box(x, y, bx, by, bw, bh):
+    """Espejo 1:1 de isTouchInBox @ELF 0x22fac (caja inclusiva, truco
+    lsrs/asrs/adcs @0x22fc4..cc + u8 @0x22fce..d0)."""
+    if bx > x:
+        return 0
+    if x > bx + bw:
+        return 0
+    if by > y:
+        return 0
+    c = 1 if u32(by + bh) >= u32(y) else 0      # cmp r3,r1 @0x22fca
+    t = (0xFFFFFFFF if (by + bh) < 0 else 0)    # asrs r2,r3,#0x1f
+    t += u32(y) >> 31                           # lsrs r0,r1,#0x1f
+    t += c                                      # adcs r0,r2
+    return u8((u32(t) << 24) >> 24)
+
+
+def run_touch(tx, ty, tstate, scrw, pts, status):
+    args = [BIN, "touch", str(tx), str(ty), str(tstate), str(scrw),
+            str(pts), str(status)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (tx, ty, tstate, r.stderr)
+    return r.stdout
+
+
+def mirror_touch(tx, ty, tstate, scrw, pts, status):
+    g = st_new([0] * 10)
+    g["status"] = u8(status)
+    plays = []
+    changed = False
+    pop = -1
+    if tstate == 0:                              # bl 0x22d60 / bne @0x30926
+        if touch_in_box(tx, ty, 0, 0xb4, 0x8c, 0x8c) != 0:   # @0x30936
+            if pts > 0:                          # ble @0x3094c
+                pop = 0x1d                       # setPopupType @0x30950
+                plays.append([1, 0x1b, 0])       # play(0x1b,0) @0x30956
+        elif touch_in_box(tx, ty, scrw - 0x29, 0, 0x28, 0x28) != 0:
+            changed = True                       # change(0x1c,0) @0x3097a
+            mirror_change(g, 0x1c, 0, [0] * 10, bytes(0xB0))
+            plays.append([1, 0x1b, 0])           # play(0x1b,0) @0x30980
+    return {
+        "play": plays[0] if plays else [0, 0, 0],
+        "pre": g["pre"], "status": g["status"],
+        "popup_type": g["popup"] if changed else pop,
+        "eddc": g["eddc"],
+        "a3e": g["a3e"] if changed else 0,
+    }
+
+
 # ------------------------------------------- unidad 2: CharInfoKey @0x40738
 def run_key(bkey, kc, a3e, e98b, tab, stats, pts, status):
     args = ([BIN, "key", str(bkey), str(kc), str(a3e), str(e98b), str(tab)] +
@@ -709,6 +762,50 @@ def main():
         bkey, kc, a3e, e98b, tab, stats, pts, status = case
         got = parse(run_key(bkey, kc, a3e, e98b, tab, stats, pts, status))
         exp = mirror_key(bkey, kc, a3e, e98b, tab, stats, pts, status)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # 9) unidad 3: inGameMenuCharInfoTouch @0x40918 (ELF 0x30918)
+    #    caja1 = (0, 0xb4, 0x8c, 0x8c); caja2 = (scrwidth-0x29, 0, 0x28, 0x28)
+    W = 480
+    TOUCH = [
+        # estado != 0: sin efecto
+        (70, 250, 1, W, 5, 7),
+        # caja1: interior, 4 bordes exactos (inclusiva) y fuera por cada lado
+        (70, 250, 0, W, 5, 7),
+        (0, 0xb4, 0, W, 5, 7),
+        (0x8c, 0xb4 + 0x8c, 0, W, 5, 7),
+        (0x8c, 180, 0, W, 5, 7),
+        (0, 0xb4 + 0x8c, 0, W, 5, 7),
+        (-1, 250, 0, W, 5, 7),
+        (0x8d, 250, 0, W, 5, 7),
+        (70, 0xb3, 0, W, 5, 7),
+        (70, 0xb4 + 0x8d, 0, W, 5, 7),
+        # caja1 con pts = 0 / negativo: se abre el popup igual? NO: ble -> nada
+        (70, 250, 0, W, 0, 7),
+        (70, 250, 0, W, -2, 7),
+        # caja2: interior, bordes exactos y fuera (scrwidth 480 -> x0 = 0x1b7)
+        (W - 0x29 + 0x14, 0x14, 0, W, 5, 7),
+        (W - 0x29, 0, 0, W, 5, 7),
+        (W - 1, 0x28, 0, W, 5, 7),
+        (W - 0x29, 0x28, 0, W, 5, 7),
+        (W - 0x2a, 0x14, 0, W, 5, 7),
+        (W, 0x14, 0, W, 5, 7),
+        (W - 0x29 + 0x14, -1, 0, W, 5, 7),
+        (W - 0x29 + 0x14, 0x29, 0, W, 5, 7),
+        # fuera de ambas: sin efecto
+        (200, 100, 0, W, 5, 7),
+        (70, 250, 0, W - 1, 5, 7),
+        # caja2 con scrwidth distinta
+        (320 - 0x29 + 5, 5, 0, 320, 5, 7),
+        (320, 5, 0, 320, 5, 7),
+        # estado != 0 dentro de caja1: sin efecto (gate antes de cajas)
+        (0, 0xb4, 0x80, W, 5, 7),
+    ]
+    for case in TOUCH:
+        tx, ty, tstate, scrw, pts, status = case
+        got = parse(run_touch(tx, ty, tstate, scrw, pts, status))
+        exp = mirror_touch(tx, ty, tstate, scrw, pts, status)
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 

@@ -3763,6 +3763,141 @@ int main(int argc, char **argv)
                    s->gitc_last, s->gpa_count, s->gia_count,
                    s->dic_count, s->gdi5_count, s->gsi9_count,
                    s->gsc_count, s->gds_count, s->gitc_count);
+        } else if (!strcmp(fn, "cipop")) {
+            /* shop cipop [k=v ...] — drawCraftItemPopup @0x2f864.
+             * ax=/ay=/split=/yb=/idx=: como ccpop. rec=: u16 flat (7
+             * por receta, tabla de alquimia 0x79618). chk=: byte
+             * *(GOT 0x794c0)[idx] (0 = NO craftable). msg=: texto
+             * para la tabla de mensajes (stride 0x31, GOT 0x797a0).
+             * types=/have=: scripting de getItemInvenType/
+             * getItemTotalCount. cntp1=/cntp2=/cntp0=: counts de
+             * pagina (0x794ac/0x794b0/0x792e4). Salida ops= (U/W/A/4/
+             * t/k/c/d), buf=, giit=/gitc=/gsc=/gds=. */
+            static uint16_t cip_rec[0x22 * 7];
+            static char cip_msg[0x31 * 4];
+            /* guarda delante de nbase: el asm hace strcpy(namebuf,
+             * namebase + 0x2d*(s16)id) SIN condicion (@0x2f978), y un
+             * id negativo lee antes de la tabla (memoria mapeada en el
+             * binario real); la zona guarda (puesta a 0) hace valida
+             * esa lectura para cualquier id s16. */
+            static char cip_narea[0x2d * 32768 + 0x2d * 8];
+            char *cip_nbase = cip_narea + 0x2d * 32768;
+            static char cip_namebuf[0x40];
+            static unsigned char cip_inv[4];
+            static uint8_t cip_checkv[0x22];
+            static uint8_t cip_c1, cip_c2, cip_c0;
+            static signed char cip_idxv;
+            static int32_t cip_splitv, cip_ybv;
+            int chkv = 0;
+
+            memset(cip_rec, 0, sizeof cip_rec);
+            memset(cip_msg, 0, sizeof cip_msg);
+            memset(cip_narea, 0, sizeof cip_narea);
+            memset(cip_namebuf, 0, sizeof cip_namebuf);
+            memset(cip_inv, 0, sizeof cip_inv);
+            memset(cip_checkv, 0, sizeof cip_checkv);
+            cip_c1 = cip_c2 = cip_c0 = 0;
+            cip_idxv = 0;
+            cip_splitv = 0;
+            cip_ybv = 0;
+            ccp_area[0] = ccp_area[1] = 0;
+            ccp_area[2] = ccp_area[3] = 0;
+            ds_al_ntypes = 0;
+            ds_al_nhave = 0;
+            shop_inv_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "ax=", 3))
+                    ccp_area[2] = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ay=", 3))
+                    ccp_area[3] = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    cip_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "yb=", 3))
+                    cip_ybv = (int32_t)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "idx=", 4))
+                    cip_idxv = (signed char)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "rec=", 4)) {
+                    const char *p = a + 4;
+                    int nr = 0;
+
+                    while (*p && nr < 0x22 * 7) {
+                        cip_rec[nr++] =
+                            (uint16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "chk=", 4))
+                    chkv = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "msg=", 4))
+                    snprintf(cip_msg + (cip_idxv & 3) * 0x31,
+                             0x30, "%s", a + 4);
+                else if (!strncmp(a, "types=", 6)) {
+                    const char *p = a + 6;
+
+                    while (*p && ds_al_ntypes < 64) {
+                        ds_al_types[ds_al_ntypes][0] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ':')
+                            ds_al_types[ds_al_ntypes][1] =
+                                (int)strtol(p + 1, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                        ds_al_ntypes++;
+                    }
+                } else if (!strncmp(a, "have=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && ds_al_nhave < 64) {
+                        ds_al_have[ds_al_nhave][0] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ':')
+                            ds_al_have[ds_al_nhave][1] =
+                                (int)strtol(p + 1, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                        ds_al_nhave++;
+                    }
+                } else if (!strncmp(a, "cntp1=", 6))
+                    cip_c1 = (uint8_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "cntp2=", 6))
+                    cip_c2 = (uint8_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "cntp0=", 6))
+                    cip_c0 = (uint8_t)strtol(a + 6, 0, 0);
+            }
+            if (cip_idxv >= 0 &&
+                cip_idxv < (int)sizeof cip_checkv)
+                cip_checkv[cip_idxv] = (uint8_t)chkv;
+            s->get_popup_area = ccp_gpa_h;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->draw_image_alphabet = ccp_dia_h;
+            s->draw_item_simple_info_using_item_id_for_craft =
+                ccp_dic_h;
+            s->al_recipes = (const uint8_t *)cip_rec;
+            s->ccp_idx_ptr = (const uint8_t *)&cip_idxv;
+            s->ccp_ybase = &cip_ybv;
+            s->ds_split = &cip_splitv;
+            s->cip_check = cip_checkv;
+            s->cip_msgtbl = cip_msg;
+            s->inv_namebuf = cip_namebuf;
+            s->inv_namebase = cip_nbase;
+            s->items_122e08 = cip_inv;
+            s->items_120646 = cip_inv;
+            s->items_123b4a = cip_inv;
+            s->ds_cnt_p1 = &cip_c1;
+            s->ds_cnt_p2 = &cip_c2;
+            s->ds_cnt_p0 = &cip_c0;
+            s->get_item_inven_type = ds_giit_h;
+            s->get_item_total_count = ds_gitc_h;
+            s->grp_set_color = inv_set_color;
+            s->gl_draw_string = inv_draw_string;
+            shop_draw_craft_item_popup(s);
+            printf("ops=%s\n", shop_inv_ops);
+            printf("buf=%s giit=%d gitc=%d gsc=%d gds=%d\n",
+                   cip_namebuf, s->giit_count, s->gitc_count,
+                   s->gsc_count, s->gds_count);
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

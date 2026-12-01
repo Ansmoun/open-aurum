@@ -644,6 +644,35 @@ struct Shop {
                                     int c);
     int gsi9_count;                           /* bl 0x79618 */
     int gsi9_last[9];
+
+    /* ---- drawCraftItemPopup @ELF 0x2f864..0x2fa48 (unidad 9) ----
+     * Popup de forja de equipo (hermano de la unidad 8). Misma
+     * cabecera (area/box/widthboxes/YES-NO), info con offsets
+     * DISTINTOS (split-0x5f, yb-0x46). idx = (s8)**(GOT 0x796fc =
+     * ccp_idx_ptr u8) e yb = **(GOT 0x79214 = ccp_ybase u8);
+     * recetas = *(GOT 0x79618 = al_recipes u6), id_info =
+     * (s16)rec[idx].w0. Gate con *(GOT 0x794c0) (slot NUEVO, u8 por
+     * receta; NO es el crystalCraftCheck 0x79614 de la unidad 6):
+     * check[idx] == 0 -> NO craftable: SetColor(0xff0000), sprintf
+     * (namebuf, "%s \xed\x95\x84\xec\x9a\x94!" @ELF 0x75ea7, msgtbl
+     * (GOT 0x797a0, strings stride 0x31) + 0x31*(s8)idx) y
+     * GL_DrawString(namebuf, split, yb+0x1c, 4). Craftable: loop k =
+     * 0..2 (y = yb-0x20, paso 0x10) con pares u16 (id, need) en
+     * rec+2/+4, +6/+8, +0xa/+0xc (mismos slots que la unidad 6);
+     * strcpy(namebuf, namebase 0x792fc + 0x2d*id) SIEMPRE; id >= 0 ->
+     * getItemInvenType (bl 0x62930; OJO counts de PAGINA u5, no los
+     * de alquimia: t==1 -> items_122e08/cnt *(GOT 0x794ac =
+     * ds_cnt_p1), t==2 -> items_120646/cnt *(GOT 0x794b0 =
+     * ds_cnt_p2 = cr_cnt), t==0 -> items_123b4a/cnt *(GOT 0x792e4 =
+     * ds_cnt_p0), otro -> have 0) + getItemTotalCount (bl 0x65018,
+     * contadores gitc_* compartidos); SetColor(0xff0000) SIEMPRE y
+     * SetColor(0xffffff) si have >= need (cmp/blt con signo tras
+     * sxth de ambos); GL_DrawString(name, split-0x4f, y, 0) +
+     * sprintf(namebuf, "%d/%d" @ELF 0x75ea1, have, need) +
+     * GL_DrawString(buf, split+0x51, y, 2). id < 0: solo strcpy, sin
+     * draws (y avanza igual). */
+    const uint8_t *cip_check;      /* *(GOT 0x794c0): u8 por receta */
+    const void *cip_msgtbl;        /* *(GOT 0x797a0): stride 0x31 */
 };
 
 Shop *shop_init(void);
@@ -678,5 +707,8 @@ uint8_t shop_get_check_craft_crystal(const Shop *s, int idx);
 
 /* drawCraftCrystalPopup @ELF 0x2f684 (Ghidra 0x3f684). */
 void shop_draw_craft_crystal_popup(Shop *s);
+
+/* drawCraftItemPopup @ELF 0x2f864 (Ghidra 0x3f864). */
+void shop_draw_craft_item_popup(Shop *s);
 
 #endif /* SHOP_H */

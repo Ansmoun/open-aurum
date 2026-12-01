@@ -609,11 +609,87 @@ Popup de forja de cristal; consume los datos de las unidades 6/7.
   casos S1-S10 VERDE (have 5/2/3/0/300/-2, idx 2, coordenadas 0,
   id w0 negativo, count (s8) negativo).
 
-## 11. Pendiente
+## 11. Port unidad 9 — drawCraftItemPopup @ELF 0x2f864..0x2fa48
+   (Ghidra 0x3f864)
+
+Rango verificado instruccion a instruccion (capstone; prologo `push
+{r4-r7,lr}` + `sub sp,#0x38` @0x2f864, epilogo @0x2fa44). Hermano del
+popup de cristal (unidad 8) pero para recetas de EQUIPO (alquimia):
+consume al_recipes (u6) y el check de craftabilidad de equipo.
+
+- **Area**: identica a u8 — getPopupArea() (bl 0x277bc @0x2f868,
+  hook fn-ptr + contador gpa); drawGameUIBox(*(area+8), *(area+0xc),
+  0xf0, 0xb4, 0, 1) (bl 0x71670 @0x2f880, token U); widthboxes
+  (split-0x4b, by+0x96, 0x3e, 0, 0x10) y (split+0xe, ...)
+  (bl 0x71964, token W); drawImageAlphabet("YES"/"NO",
+  split-0x2c / split+0x2d, by+0x9b, ...) (bl 0x70998
+  @0x2f8c8/0x2f8e2, token A). split = **(GOT 0x79210 = ds_split u5).
+- **Ids**: recs = *(GOT 0x79618 = al_recipes u6, stride 0xe); idx =
+  (s8)**(GOT 0x796fc) — MISMO slot que u8 (ldrb+sxtb @0x2f8f6); yb =
+  **(GOT 0x79214) — MISMO slot que u8; id_info = (s16)rec[idx].w0
+  (ldrsh +0 @0x2f8fe).
+- **Item info**: drawItemSimpleInfoUsingItemIdForCraft(id_info,
+  split-0x5f, yb-0x46) (bl 0x2f5bc @0x2f90c, hook token 4) — en
+  (split-0x5f, yb-0x46), NO como u8 (split-0x5a, yb-0x3c).
+- **GATE de craftabilidad** (nuevo, no existe en u8): if
+  *(GOT 0x794c0)[idx] == 0 (ldrb @0x2f920, cmp @0x2f924) → NO
+  craftable: SetColor(0xff0000) (bl 0x69228 @0x2fa1a);
+  sprintf(namebuf, "%s 필요!" @ELF 0x75ea7, msgtbl *(GOT 0x797a0,
+  stride 0x31) + 0x31*(s8)idx) @0x2fa34; GL_DrawString(namebuf,
+  split, yb+0x1c, 4) @0x2fa42; FIN (b @0x2fa14). El slot 0x794c0 es
+  el check de EQUIPO, DISTINTO del 0x79614 (crystalCraftCheck de la
+  unidad 6) y del 0x79514 (cristal u7).
+- **Loop de ingredientes** (k = 0..2, y = yb-0x20, paso 0x10):
+  pares u16 (id, need) en rec+2/+4, +6/+8, +0xa/+0xc (mismos slots
+  que u6); strcpy(namebuf, namebase (GOT 0x792fc u4) + 0x2d*id)
+  SIEMPRE @0x2f978 (blx 0x1ad28) — el asm hace muls #0x2d con el id
+  SIGN-EXTENDIDO (lsls/asrs #16 @0x2f968-6c): un id negativo lee
+  ANTES de namebase (memoria mapeada en el binario real; el harness
+  usa zona guarda a 0); tras el strcpy, cmp id,#0 / blt @0x2f97c-7e:
+  id < 0 → solo strcpy, sin tokens, y avanza.
+- **Contador por ingrediente** (id >= 0): getItemInvenType(id)
+  (bl 0x62930 @0x2f982, hook giit compartido) → t==1 →
+  items_122e08 / cnt *(GOT 0x794ac = ds_cnt_p1 u5); t==2 →
+  items_120646 / cnt *(GOT 0x794b0 = ds_cnt_p2 u5); t==0 →
+  items_123b4a / cnt *(GOT 0x792e4 = ds_cnt_p0 u5); otro → have 0
+  (@0x2f986-98) — **counts de PAGINA u5, NO los de alquimia
+  0x794a8/0x79310**; getItemTotalCount(inven, (s8)*cntp, id)
+  (bl 0x65018 @0x2f9b0, ldrsb del count @0x2f9ae, contadores gitc_*
+  compartidos).
+- **Color DOBLE**: SetColor(0xff0000) SIEMPRE @0x2f9be; luego have/need
+  sxth (@0x2f9c4-ca) y si have >= need (cmp/blt @0x2f9ce-d0)
+  SetColor(0xffffff) @0x2f9d4 — el ingrediente falta (rojo) o basta
+  (rojo+blanco, DOS SetColor consecutivos).
+- **Textos**: GL_DrawString(namebuf, split-0x4f, y, 0) @0x2f9e2;
+  sprintf(namebuf, "%d/%d" @ELF 0x75ea1, have, need) @0x2f9f0 (need
+  REAL de la receta, no fijo como en u8); GL_DrawString(namebuf,
+  split+0x51, y, 2) @0x2f9fe (tokens d). buf final = ultimo sprintf
+  (o el msg si no craftable). Literal goodcolor 0xffffff @0x2fa8c.
+- **Port** (port/src/shop.c): `shop_draw_craft_item_popup(Shop*)`;
+  reutiliza ds_ui_box/ds_ui_width_box/ds_image_alphabet/ds_info_craft
+  (u8), inv_set_color (gsc) e inv_draw_string (gds) (u4/5) y
+  giit/gitc (u6/7). Campos nuevos en shop.h: `cip_check` (0x794c0) y
+  `cip_msgtbl` (0x797a0) con comentario completo.
+- **CLI**: `shop cipop ax= ay= split= yb= idx= rec= chk= msg= types=
+  have= cntp1=/cntp2=/cntp0=`; chk= es el byte check[idx]; salida
+  `ops=` (U/W/A/4/t/k/c/d), `buf=`, `giit=/gitc=/gsc=/gds=`. El
+  harness instala zona guarda a 0 delante de namebase (0x2d*32768
+  bytes) para que el strcpy incondicional con id s16 negativo sea
+  valido (espejo de la memoria mapeada del binario real).
+- **Golden**: tests/shop_cipop_test.py, espejo independiente — 10
+  casos S1-S10 VERDE (craftable, no-craftable con sufijo
+  필요, falta 1, tipo desconocido, id 0x8014 negativo, idx 2,
+  have==need, have 300, coordenadas 0, sin types).
+
+## 12. Pendiente
 1. Confirmar firma real de shopKey/shopTouch con los callers (loop de
    input del estado de tienda).
-2. Corroboracion cruzada BRAVO de las unidades 1-8 (canal #45/#49/#55/
-   #57/#58/#59/#60).
-3. drawItemSimpleInfoUsingItemIdForCraft @ELF 0x2f5bc (llamado por la
-   unidad 8, hoy hook): port 1:1 si hay tiempo.
-4. drawCraftItemPopup @ELF 0x2f864 (hermano del popup de cristal).
+2. Corroboracion cruzada BRAVO de las unidades 1-9 (canal #45/#49/#55/
+   #57/#58/#59/#60/#61).
+3. drawItemSimpleInfoUsingItemIdForCraft @ELF 0x2f5bc (llamado por las
+   unidades 8/9, hoy hook): port 1:1 si hay tiempo.
+4. craftItemPopupKey @ELF 0x2b274 / craftItemPopupTouch @ELF 0x28344
+   (wrappers triviales de questionPopupKey/Touch + check de
+   **(char**)GOT == 0).
+5. Sistema de forja restante: drawForgeEquipCraft / drawForgeCrystal
+   Craft / forgeEquipCraftKey+Touch / forgeCrystalCraftKey+Touch.

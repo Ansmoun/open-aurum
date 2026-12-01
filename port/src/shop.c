@@ -5,6 +5,7 @@
  */
 #include "shop.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1957,7 +1958,7 @@ void shop_draw_craft_crystal_popup(Shop *s)
                                              * @0x2f764..6e */
     if (s->inv_namebuf && s->inv_namebase)
         strcpy(s->inv_namebuf,
-               (const char *)s->inv_namebase + (size_t)id_cnt * 0x2d);
+               (const char *)s->inv_namebase + (ptrdiff_t)id_cnt * 0x2d);
                                             /* blx strcpy @0x2f784 */
     inv_draw_string(s, split - 0x46, yb + 0x23, 0);
                                             /* bl 0x6c414 @0x2f794 */
@@ -1990,6 +1991,122 @@ void shop_draw_craft_crystal_popup(Shop *s)
             }
             ds_sub_image_full(s, x, yb - 0xf, 0x12, 0x12, spr, row,
                               0, 4, 0);     /* bl 0x69618 @0x2f810 */
+        }
+    }
+}
+
+/* ======= drawCraftItemPopup @ELF 0x2f864..0x2fa48 (unidad 9) ========== */
+
+#define CIP_COLOR_OK 0xffffff       /* have >= need @0x2fa8c */
+#define CIP_FMT_NEED "%s \xed\x95\x84\xec\x9a\x94!"
+                                            /* @ELF 0x75ea7 */
+
+void shop_draw_craft_item_popup(Shop *s)
+{
+    const void *area = s->get_popup_area ?
+        s->get_popup_area() : 0;    /* bl 0x277bc @0x2f868 */
+    int bx = 0, by = 0;
+    const uint16_t *recs = (const uint16_t *)s->al_recipes;
+    int split, yb, idx, id_info, k, y;
+
+    if (area) {
+        bx = ((const int32_t *)area)[2];    /* *(area+8) @0x2f874 */
+        by = ((const int32_t *)area)[3];    /* *(area+0xc) @0x2f872 */
+    }
+    s->gpa_count++;
+    ds_ui_box(s, bx, by, 0xf0, 0xb4, 0, 1);
+                                            /* bl 0x61670 @0x2f880 */
+    if (!s->al_recipes || !s->ccp_idx_ptr || !s->ccp_ybase ||
+        !s->ds_split)
+        return;
+    split = *s->ds_split;                   /* [r4] @0x2f890 */
+    yb = *s->ccp_ybase;                     /* [r5] @0x2f908 */
+    idx = (int8_t)*s->ccp_idx_ptr;          /* ldrb+sxtb @0x2f8f6..fa */
+    id_info = (int16_t)recs[idx * 7];       /* ldrsh +0 @0x2f8fe */
+    ds_ui_width_box(s, split - 0x4b, by + 0x96, 0x3e, 0, 0x10);
+                                            /* bl 0x61964 @0x2f89a */
+    ds_ui_width_box(s, split + 0xe, by + 0x96, 0x3e, 0, 0x10);
+                                            /* bl 0x61964 @0x2f8ae */
+    ds_image_alphabet(s, CCP_STR_YES, split - 0x2c, by + 0x9b);
+                                            /* bl 0x60998 @0x2f8c8 */
+    ds_image_alphabet(s, CCP_STR_NO, split + 0x2d, by + 0x9b);
+                                            /* bl 0x60998 @0x2f8e2 */
+    ds_info_craft(s, id_info, split - 0x5f, yb - 0x46);
+                                            /* bl 0x2f5bc @0x2f90c */
+    if (s->cip_check && s->cip_check[idx] == 0) {
+                                            /* ldrb [check,idx]
+                                             * @0x2f920, cmp r3,r7 */
+        inv_set_color(s, 0xff0000);         /* bl 0x69228 @0x2fa1a */
+        if (s->inv_namebuf && s->cip_msgtbl)
+            sprintf(s->inv_namebuf, CIP_FMT_NEED,
+                    (const char *)s->cip_msgtbl +
+                    (ptrdiff_t)idx * 0x31); /* blx sprintf @0x2fa34 */
+        inv_draw_string(s, split, yb + 0x1c, 4);
+                                            /* bl 0x6c414 @0x2fa42 */
+        return;                             /* b 0x2fa46 @0x2fa14 */
+    }
+    y = yb - 0x20;                          /* subs @0x2f92e */
+    for (k = 0; k != 3; k++, y += 0x10) {
+                                            /* cmp r7,#3 @0x2fa0e */
+        int id = (int16_t)recs[idx * 7 + 1 + k * 2];
+                                            /* ldrh +2/+6/+0xa */
+        int need = recs[idx * 7 + 2 + k * 2];
+                                            /* ldrh +4/+8/+0xc */
+        int have = 0, t;
+
+        if (s->inv_namebuf && s->inv_namebase)
+            strcpy(s->inv_namebuf,
+                   (const char *)s->inv_namebase +
+                   (ptrdiff_t)id * 0x2d);   /* blx strcpy @0x2f978 */
+        if (id >= 0) {                      /* cmp r4,#0 blt
+                                             * @0x2f97c..7e */
+            const uint8_t *cntp = 0;
+            const void *inven = 0;
+
+            s->giit_count++;
+            t = s->get_item_inven_type ?
+                s->get_item_inven_type(id) : 0;
+                                            /* bl 0x62930 @0x2f982 */
+            s->giit_last_id = id;
+            s->giit_last = t;
+            if (t == 1) {    /* beq 0x2f9a2: cnts de PAGINA u5 */
+                inven = s->items_122e08;
+                cntp = s->ds_cnt_p1;
+            } else if (t == 2) {
+                                            /* beq 0x2f99a */
+                inven = s->items_120646;
+                cntp = s->ds_cnt_p2;
+            } else if (t == 0) {
+                                            /* bne/beq 0x2f992 */
+                inven = s->items_123b4a;
+                cntp = s->ds_cnt_p0;
+            }
+                                            /* otro: r4=0 @0x2f9b8 */
+            if (cntp && inven) {
+                s->gitc_count++;
+                s->gitc_last_cnt = (int8_t)*cntp;
+                                            /* ldrsb @0x2f9ae */
+                s->gitc_last_id = id;
+                have = s->get_item_total_count ?
+                    s->get_item_total_count(inven,
+                                            s->gitc_last_cnt,
+                                            id) : 0;
+                                            /* bl 0x65018 @0x2f9b0 */
+                s->gitc_last = have;
+            }
+            inv_set_color(s, 0xff0000);     /* bl 0x69228 @0x2f9be */
+            have = (int16_t)have;           /* sxth @0x2f9c4..c6 */
+            need = (int16_t)need;           /* sxth @0x2f9c8..ca */
+            if (have >= need)               /* cmp/blt @0x2f9ce..d0 */
+                inv_set_color(s, CIP_COLOR_OK);
+                                            /* bl 0x69228 @0x2f9d4 */
+            inv_draw_string(s, split - 0x4f, y, 0);
+                                            /* bl 0x6c414 @0x2f9e2 */
+            if (s->inv_namebuf)
+                sprintf(s->inv_namebuf, CCP_FMT_STR, have, need);
+                                            /* blx sprintf @0x2f9f0 */
+            inv_draw_string(s, split + 0x51, y, 2);
+                                            /* bl 0x6c414 @0x2f9fe */
         }
     }
 }

@@ -1,0 +1,919 @@
+#!/usr/bin/env python3
+"""Test del combo de arma del lider (unidad 1 M2b) via el modo CLI `combo`:
+
+    paperdoll <assets_root> combo <fn> [k=v ...]
+
+Referencia independiente en Python: reimplementa cPtO @0x70d10,
+getNextComboType @0x5b6f0, setCombo @0x5b76c, resetCombo @0x5b980,
+checkSpecialComboKey @0x5b87c (jumptable @0x5b8a8 = [0x17,0x17,0x03,0x17,
+0x17]; tabla de casos @0x8786c = 1,3,5,7), updateCombo @0x5be14,
+checkPositionMoveO @0x33728, moveMapP @0x6a12c (removeUnitPosition
+@0x33598 inline + setUnitMapObjPosition @0x235d0), moveMapSword @0x6a1c0,
+getRotateDirection @0x60dfe y la rama lider de ACTION_ATTACK_commonAct
+@0x64090..0x64194, y compara linea a linea con la salida del binario.
+
+Tablas del combo: punteros runtime escritos por el init del party (slots
+GOT base 0x89eb4 / 0x89eb8); aqui se inyectan por hex (tblA/tblB/tblC/
+tblD/herotbl/acttbl/dirtbl). setUnitAttackDirection es no-op sin el gate
+(attack_dir_gate = 0) y hitWeaponAttack @0x6340c es unidad 2 (hook NULL).
+
+Escenarios: cadena activa de getNext (cursor/limite), sumas column-major
+de setCombo (sum_b1 exclusivo / sum_b2 inclusivo, bit7 salta), resetCombo,
+maquina de frames de updateCombo (bit mask 0x1b, (mask<<29) para hero
+2/3/4, gate 0x89a6c), key especial (caso idx!=2 con sword_queue y keygate,
+caso idx==2 con tabla de casos y flag60), checkPositionMoveO (bordes,
+wall, ocupante self/otro/0x7f/bit7, flag5), moveMapSword (pre-chequeo del
+medio paso, paso final, step en pixels) y commonAct (accion 0 resetea
+traza, bit7 rota dir 4, traza, EVENT 2 0 cPtO(px) cPtO(py)).
+"""
+import os
+import struct
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS = os.path.join(ROOT, "extracted", "assets", "res")
+BIN = os.path.join(ROOT, "port", "build", "paperdoll")
+
+TBL_A_N, TBL_B_N, TBL_C_N, TBL_D_N = 0x40, 0x200, 0x20, 0x200
+HERO_N, ACT_N, DIR_N = 8, 0x400, 0x20
+HIT_N, AREA_N = 0x400, 0x200
+DIRT = "0000010000ff0000"    # dir 1 = (1,0), dir 2 = (0,-1)
+SFX = (0xd, 0xe, 0xf, 0xd, 0xe)   # jumptable @0x6364e: por hero
+
+
+def s8(v):
+    return v - 256 if v >= 128 else v
+
+
+def s16(v):
+    return v - 0x10000 if v >= 0x8000 else v
+
+
+def c_pto(px):
+    return int(px / 18)          # cPtO @0x70d10: division con truncado a 0
+
+
+def rotate_direction(d, s):
+    d += s
+    while d > 7:
+        d -= 8
+    while d < 0:
+        d += 8
+    return d
+
+
+def hexbuf(spec, size):
+    b = bytearray(size)
+    raw = bytes.fromhex(spec)
+    b[:len(raw)] = raw
+    return b
+
+
+class ComboEnv:
+    """Estado minimo del harness: board 32x32 libre, lider en (10,10)."""
+
+    def __init__(self):
+        self.board = bytearray(0x5200)
+        self.board[0x5155] = 32
+        self.board[0x5156] = 32
+        for x in range(32):
+            for y in range(32):
+                self.board[x * 0x33 + y + 0x472c] = 0xff
+        self.units = [bytearray(0x1e0) for _ in range(0x28)]
+        self.u = self.units[0]           # lider, pool idx 0
+        self.u[0] = 0
+        self.px = 10 * 18 + 9            # c_otp(10) = 189
+        self.py = 10 * 18 + 9
+        self.dir = 0
+        self.hero_idx = 0
+        self.combo_idx = 0
+        self.wcs = -1
+        self.state = 0
+        self.state2 = 0
+        self.gate6c = 0
+        self.delay = 0
+        self.next = 0
+        self.flag64 = 0
+        self.flag60 = 0
+        self.special = 0
+        self.keygate = 0
+        self.want = 0
+        self.hero2 = 0
+        self.cursor = 0
+        self.qbyte = 0
+        self.trace_flag = 0
+        self.trace_dir = 0
+        self.trace_cnt = 0
+        self.trace_x = [0] * 10
+        self.trace_y = [0] * 10
+        self.action_byte = 0
+        self.statmode = 0
+        self.a8978 = 0
+        self.sword_active = 0
+        self.hit_tbl = bytearray(HIT_N)
+        self.area_tbl = [bytearray(AREA_N) for _ in range(5)]
+        self.tbl_a = bytearray(TBL_A_N)
+        self.tbl_b = bytearray(TBL_B_N)
+        self.tbl_c = bytearray(TBL_C_N)
+        self.tbl_d = bytearray(TBL_D_N)
+        self.hero_tbl = bytearray(HERO_N)
+        self.act_tbl = bytearray(ACT_N)
+        self.dir_tbl = bytearray(DIR_N)
+        self.lines = []
+
+    # --- record 0x1e0 del lider ---
+    def rds16(self, off):
+        return s16(struct.unpack_from("<H", self.u, off)[0])
+
+    def wr16(self, off, v):
+        struct.pack_into("<H", self.u, off, v & 0xFFFF)
+
+    def occ(self, tx, ty):
+        return self.board[tx * 0x33 + ty + 0x472c]
+
+    def sync(self):
+        struct.pack_into("<H", self.u, 0x92, self.px & 0xffff)
+        struct.pack_into("<H", self.u, 0x94, self.py & 0xffff)
+
+    # --- checkPositionMoveO @0x33728 ---
+    def check_position_move_o(self, tx, ty, idx, flag5):
+        board = self.board
+        w = s8(board[0x5155])
+        h = s8(board[0x5156])
+        if ty < 0 or tx < 0 or tx >= w or ty >= h:
+            return 0
+        occ = board[tx * 0x33 + ty + 0x472c]
+        o = s8(occ)
+        if o != 0x7F and not (occ & 0x80) and \
+                struct.unpack_from("<H", self.units[idx], 0xa6)[0] == 1:
+            if ty < 1 or tx < 1 or tx >= w - 1 or ty >= h - 1:
+                return 0
+        result = 0
+        if self.units[idx][0x12] == 6 or board[tx * 0x33 + ty + 0xd] == 0:
+            result = 1
+            if o != -1 and o != idx and o != 0x7F and \
+                    struct.unpack_from("<H", self.units[o], 0xa6)[0] != 2:
+                result = 1 if flag5 else 0
+        return result
+
+    # --- setUnitMapObjPosition @0x235d0 ---
+    def set_unit_map_obj_position(self, tx, ty, idx, force):
+        board = self.board
+        if tx < s8(board[0x5155]) and ty < s8(board[0x5156]) and \
+                (force != 0 or s8(board[tx * 0x33 + ty + 0x472c]) == -1):
+            board[tx * 0x33 + ty + 0x472c] = idx
+            return 1
+        return 0
+
+    # --- moveMapP @0x6a12c ---
+    def move_map_p(self, dx, dy, flag5):
+        tx = c_pto(self.px)
+        ty = c_pto(self.py)
+        if tx < s8(self.board[0x5155]) and ty < s8(self.board[0x5156]) and \
+                self.occ(tx, ty) == self.u[0]:
+            self.board[tx * 0x33 + ty + 0x472c] = 0xff
+        self.px = s16(self.px + dx)
+        self.py = s16(self.py + dy)
+        self.sync()
+        ntx = c_pto(self.px)
+        nty = c_pto(self.py)
+        self.set_unit_map_obj_position(ntx, nty, self.u[0], flag5)
+        return 1 if (tx != ntx or ty != nty) else 0
+
+    # --- moveMapSword @0x6a1c0 ---
+    def move_map_sword(self, d, step):
+        dt = self.dir_tbl
+        x1 = self.px + s8(dt[d * 2]) * 0x12
+        y1 = self.py + s8(dt[d * 2 + 1]) * 0x12
+        tx1 = c_pto(x1)
+        ty1 = c_pto(y1)
+        w = s8(self.board[0x5155])
+        h = s8(self.board[0x5156])
+        if 0 <= tx1 < w and 0 <= ty1 < h:
+            solid = self.occ(tx1, ty1)
+            if solid > 0x7F and \
+                    not self.check_position_move_o(tx1, ty1, self.u[0], 0):
+                return
+        dx = step * s8(dt[d * 2])
+        dy = step * s8(dt[d * 2 + 1])
+        if self.check_position_move_o(c_pto(self.px + dx),
+                                      c_pto(self.py + dy), self.u[0], 0):
+            self.move_map_p(dx, dy, 0)
+
+    # --- getNextComboType @0x5b6f0 ---
+    def get_next_combo_type(self):
+        wcs = s16(self.wcs)
+        b = self.tbl_c[wcs]
+        if b & 0x80:
+            row = s8(self.hero2) * 5 + wcs
+            cur = s8(self.cursor)
+            b = self.tbl_d[row * 0x14 + cur]
+            limit = s8(self.tbl_a[row])
+            if cur != limit - 1:
+                self.cursor = (cur + 1) & 0xFF
+            else:
+                self.cursor = 0
+            return s8(b)
+        self.tbl_c[wcs] = 0xff
+        self.cursor = 0
+        return s8(b)
+
+    # --- setCombo @0x5b76c ---
+    def set_combo(self):
+        hero = s8(self.hero_idx)
+        if hero < 0:
+            return
+        self.wr16(0xac, 0)
+        count = s8(self.combo_idx)
+        sum_a = 0
+        for k in range(count):
+            sum_a = (sum_a + self.tbl_a[hero + k * 5]) & 0xFF
+        nxt = self.get_next_combo_type()
+        self.next = nxt & 0xFF
+        row = s8(self.combo_idx) * 5 + hero
+        base = row * 10
+        sum_b1 = 0
+        for i in range(nxt - sum_a):
+            b = self.tbl_b[base + i]
+            if not b & 0x80:
+                sum_b1 = (sum_b1 + b) & 0xFF
+        sum_b2 = 0
+        for i in range(nxt - sum_a + 1):
+            b = self.tbl_b[base + i]
+            if not b & 0x80:
+                sum_b2 = (sum_b2 + b) & 0xFF
+        self.delay = sum_b2
+        self.wr16(0xac, s8(sum_b1))
+        self.wcs = s8(sum_b1)
+
+    # --- resetCombo @0x5b980 ---
+    def reset_combo(self):
+        hero = s8(self.hero_idx)
+        if hero < 0:
+            return
+        self.tbl_c[0] = 0
+        self.next = 0xff
+        self.wcs = -1
+        self.hero_tbl[hero] = 0xff
+        self.flag60 = 0
+
+    # --- checkSpecialComboKey @0x5b87c ---
+    def check_special_combo_key(self):
+        case_tbl = (1, 3, 5, 7)          # @0x8786c
+        idx = s8(self.hero_idx)
+        if idx < 0 or idx > 4:
+            return
+        if self.hero_tbl[idx] <= 0x7F:
+            return
+        cidx = self.combo_idx
+        if idx == 2:
+            if self.special == 0:
+                return
+            if self.flag60 != 0:
+                return
+            self.hero_tbl[idx] = case_tbl[cidx] if cidx <= 2 else self.flag60
+            return
+        if self.flag64 != 0:
+            return
+        if self.qbyte == 0:
+            if s8(self.keygate) > 0:
+                self.flag64 = 1
+            return
+        self.qbyte = self.flag64
+        self.state2 = 8
+        if self.next <= 0x7F:
+            return
+        if s8(self.dir) == s8(self.want):
+            self.hero_tbl[idx] = self.flag64
+            self.flag64 = 1
+            return
+        self.wr16(0xac, s8(self.delay))
+
+    # --- updateCombo @0x5be14 ---
+    def status(self, st):
+        self.lines.append("STATUS %d %d" % (self.u[0], st))
+
+    def update_combo(self):
+        if self.state == 8 or self.gate6c == 0:
+            self.gate6c = 0
+            self.wcs = s16(self.wcs + 1)
+            self.check_special_combo_key()
+            if self.rds16(0xac) < s8(self.delay):
+                return
+            # setUnitAttackDirection: no-op sin attack_dir_gate
+            if s8(self.hero_idx) > 4:
+                return
+            mask = 1 << (self.hero_idx & 0xFF)
+            if mask & 0x1B:
+                if self.flag64 == 0:
+                    self.status(0)
+                    return
+                self.flag64 = 0
+            else:
+                if ((mask << 29) & 0xFFFFFFFF) < 0x80000000:
+                    return
+                if self.special != 0:
+                    if self.hero_tbl[2] > 0x7F:
+                        self.status(0)
+                        return
+                    self.flag60 = 1
+            self.set_combo()
+        else:
+            self.status(0)
+
+    # --- setHitNewPos @0x673e8 ---
+    def set_hit_new_pos(self, x, y, w, h, d):
+        if d == 2 or d == 6:
+            w, h = h, w
+        return x - (w >> 1), y - (h >> 1), w, h
+
+    # --- hitWeaponAttack @0x6340c ---
+    def hit_weapon_attack(self):
+        if self.wcs < 0:
+            return
+        hero = s8(self.hero_idx)
+        cidx = s8(self.combo_idx)
+        entry = (cidx * 5 + hero) * 0x58 + s16(self.wcs)
+        if entry < 0:
+            return
+        self.lines.append("EFFECT %d" % (cidx * 5 + hero))
+        self.statmode = 0
+        action = s8(self.hit_tbl[entry])
+        if action < 0:
+            return
+        if action > 1:
+            if action != 2:
+                return
+            if hero < 0 or hero > 4:
+                return
+            if hero == 2:
+                return
+            v = 2 if hero == 0 else 4
+            self.lines.append("SHAKE %d %d" % (v, v))
+            return
+        self.statmode = action
+        if hero < 0 or hero > 4:
+            shape = mode2 = mult = bw = bh = fly = 0
+        else:
+            nxt = s8(self.next)
+            rec = 0 if nxt < 0 else nxt
+            t = self.area_tbl[hero]
+            if hero == 2:
+                self.a8978 = 0x1081
+                shape = s16(struct.unpack_from("<H", t, rec * 0xe)[0])
+                mode2 = s16(struct.unpack_from("<H", t, rec * 0xe + 2)[0])
+                mult = s16(struct.unpack_from("<H", t, rec * 0xe + 4)[0])
+                bw = s16(struct.unpack_from("<H", t, rec * 0xe + 6)[0])
+                bh = s16(struct.unpack_from("<H", t, rec * 0xe + 8)[0])
+                fly = s16(struct.unpack_from("<H", t, rec * 0xe + 0xc)[0])
+            else:
+                shape = s8(t[rec * 7])
+                mode2 = s8(t[rec * 7 + 1])
+                mult = s8(t[rec * 7 + 2])
+                bw = s8(t[rec * 7 + 3])
+                bh = s8(t[rec * 7 + 4])
+                fly = s8(t[rec * 7 + 6])
+        d = s8(self.dir)
+        x, y = self.px, self.py
+        if mult != 0:
+            dt = self.dir_tbl
+            x += mult * s8(dt[d * 2])
+            y += mult * s8(dt[d * 2 + 1])
+        if shape == 0:
+            x, y, bw, bh = self.set_hit_new_pos(x, y, bw, bh, d)
+        if mode2 == 0:
+            found = None          # board sin enemigos en rango
+            if cidx == 2:
+                self.lines.append("GRENADE %d %d" %
+                                  (-1 if found is None else found[0],
+                                   self.sword_active))
+                self.lines.append("SHAKE 4 4")   # grenada devuelve 1
+            elif found is not None:
+                raise AssertionError("golden sin enemigos en board")
+        elif mode2 == 1:
+            if shape == 0:
+                self.lines.append("AREARECT %d %d %d %d %d %d" %
+                                  (x, y, bw, bh, fly, -1))
+            elif shape == 1:
+                self.lines.append("AREACIRCLE %d %d %d %d %d" %
+                                  (x, y, bw, fly, -1))
+        if hero < 0 or hero > 4:
+            return
+        self.lines.append("SOUND %d" % SFX[hero])
+
+    # --- rama lider de ACTION_ATTACK_commonAct @0x64090 ---
+    def common_act(self):
+        if self.rds16(0xa6) == 0 and self.u[0] == 0:
+            if self.wcs < 0:
+                return
+            entry = (self.combo_idx * 5 + s8(self.hero_idx)) * 0x58 + \
+                s16(self.wcs)
+            action = self.act_tbl[entry]
+            self.action_byte = action
+            if action == 0:
+                self.trace_cnt = 0
+            else:
+                d = rotate_direction(self.dir, 4) if action & 0x80 \
+                    else self.dir
+                if self.trace_flag == 0:
+                    self.trace_dir = s8(d)
+                    self.trace_flag = 1
+                    cnt = self.trace_cnt
+                    self.trace_x[cnt] = struct.unpack_from(
+                        "<H", self.u, 0x92)[0]
+                    self.trace_y[cnt] = struct.unpack_from(
+                        "<H", self.u, 0x94)[0]
+                    if cnt < 9:
+                        self.trace_cnt = cnt + 1
+                self.move_map_sword(d, s8(action))
+            self.hit_weapon_attack()   # hitWeaponAttack @0x6340c
+            self.update_combo()
+            self.lines.append("EVENT 2 0 %d %d" % (c_pto(self.px),
+                                                   c_pto(self.py)))
+            return
+        raise AssertionError("commonAct: solo rama lider en el golden")
+
+    # --- dump identico al CLI ---
+    def dump(self):
+        self.lines.append("WCS %d" % self.wcs)
+        self.lines.append("AC %d" % self.rds16(0xac))
+        self.lines.append("DELAY %d" % self.delay)
+        self.lines.append("NEXT %d" % self.next)
+        self.lines.append("CURSOR %d" % self.cursor)
+        self.lines.append("STATE2 %d" % self.state2)
+        self.lines.append("FLAG64 %d" % self.flag64)
+        self.lines.append("FLAG60 %d" % self.flag60)
+        self.lines.append("QBYTE %d" % self.qbyte)
+        self.lines.append("STATMODE %d" % self.statmode)
+        if 0 <= s8(self.hero_idx) < HERO_N:
+            ht = self.hero_tbl[s8(self.hero_idx)]
+        else:
+            ht = -1
+        self.lines.append("HEROTBL %d" % ht)
+        self.lines.append("ACTION %d" % self.action_byte)
+        self.lines.append("TRACE %d %d %d" % (self.trace_flag,
+                                              s8(self.trace_dir),
+                                              self.trace_cnt))
+        for t in range(min(self.trace_cnt, 10)):
+            self.lines.append("PT %d %d %d" % (t, self.trace_x[t],
+                                               self.trace_y[t]))
+        self.lines.append("PX %d PY %d" % (self.px, self.py))
+        self.lines.append("DIR %d" % self.dir)
+
+    def hexify(self):
+        a = ["hero=%d" % s8(self.hero_idx), "cidx=%d" % self.combo_idx,
+             "wcs=%d" % self.wcs, "state=%d" % self.state,
+             "state2=%d" % self.state2, "gate6c=%d" % self.gate6c,
+             "delay=%d" % self.delay, "next=%d" % self.next,
+             "flag64=%d" % self.flag64, "flag60=%d" % self.flag60,
+             "special=%d" % self.special, "keygate=%d" % self.keygate,
+             "want=%d" % self.want, "hero2=%d" % self.hero2,
+             "cursor=%d" % self.cursor, "qbyte=%d" % self.qbyte,
+             "ac=%d" % self.rds16(0xac), "dir=%d" % self.dir,
+             "px=%d" % self.px, "py=%d" % self.py,
+             "traceflag=%d" % self.trace_flag,
+             "tracecnt=%d" % self.trace_cnt,
+             "tracedir=%d" % s8(self.trace_dir),
+             "tblA=" + self.tbl_a.hex(),
+             "tblB=" + self.tbl_b.hex(),
+             "tblC=" + self.tbl_c.hex(),
+             "tblD=" + self.tbl_d.hex(),
+             "herotbl=" + self.hero_tbl.hex(),
+             "acttbl=" + self.act_tbl.hex(),
+             "dirtbl=" + self.dir_tbl.hex(),
+             "hit=" + self.hit_tbl.hex(),
+             "area0=" + self.area_tbl[0].hex(),
+             "area1=" + self.area_tbl[1].hex(),
+             "area2=" + self.area_tbl[2].hex(),
+             "area3=" + self.area_tbl[3].hex(),
+             "area4=" + self.area_tbl[4].hex()]
+        return a
+
+
+def run_cli(fn, args):
+    p = subprocess.run([BIN, ASSETS, "combo", fn] + args,
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError("combo %s rc=%d: %s" % (fn, p.returncode,
+                                                   p.stderr.strip()))
+    return p.stdout.splitlines()
+
+
+FAILS = []
+
+
+def check(name, fn, env, extra=None):
+    """Aplica extras al espejo, captura el estado INICIAL como args del
+    CLI, corre el espejo y compara su salida linea a linea con el
+    binario."""
+    extra = dict(extra or {})
+    cli_args = env.hexify()
+    for k, v in extra.items():
+        if k in ("wall", "occ"):
+            parts = v.split(":")
+            x, y = int(parts[0], 0), int(parts[1], 0)
+            if k == "wall":
+                env.board[x * 0x33 + y + 0xd] = 1
+            else:
+                env.board[x * 0x33 + y + 0x472c] = int(parts[2], 0) & 0xff
+            cli_args.append("%s=%s" % (k, v))
+        elif k in ("step", "dx", "dy", "tx", "ty", "flag5"):
+            cli_args.append("%s=%d" % (k, v))
+        elif k == "idx":
+            cli_args.append("idx=%d" % v)
+    env.sync()
+    expected = []
+    if fn == "setcombo":
+        env.set_combo()
+    elif fn == "reset":
+        env.reset_combo()
+    elif fn == "special":
+        env.check_special_combo_key()
+    elif fn == "update":
+        env.update_combo()
+    elif fn == "commonact":
+        env.common_act()
+    elif fn == "hitweapon":
+        env.hit_weapon_attack()
+    elif fn == "movemap":
+        env.move_map_sword(extra.get("dir", env.dir), extra["step"])
+    elif fn == "movep":
+        expected.append("MOVED %d" % env.move_map_p(extra["dx"],
+                                                    extra["dy"],
+                                                    extra.get("flag5", 0)))
+    elif fn == "checkpos":
+        expected.append("CHECKPOS %d" % env.check_position_move_o(
+            extra["tx"], extra["ty"], extra["idx"],
+            extra.get("flag5", 0)))
+    else:
+        raise AssertionError(fn)
+    env.dump()
+    expected += env.lines
+    got = run_cli(fn, cli_args)
+    if got != expected:
+        FAILS.append(name)
+        print("FALLA %s" % name)
+        print("  cmd: %s combo %s %s" % (BIN, fn,
+                                         " ".join(cli_args[:6])) + " ...")
+        for i in range(max(len(got), len(expected))):
+            g = got[i] if i < len(got) else "<falta>"
+            e = expected[i] if i < len(expected) else "<sobra>"
+            if g != e:
+                print("  linea %d: esperado '%s' obtenido '%s'" % (i, e, g))
+    else:
+        print("OK %s" % name)
+
+
+def main():
+    # 1. setCombo cadena activa: next=8 de tblD[0x14+0] (row=hero2*5+wcs),
+    #    cursor 0->1 (limite tblA[1]=9), sum_a = tblA[0] (cidx=1),
+    #    sum_b1 excluyendo bit7 (18), sum_b2 inclusivo (25).
+    e = ComboEnv()
+    e.tbl_a = hexbuf("0209000000", TBL_A_N)
+    e.tbl_c = hexbuf("00ff", TBL_C_N)
+    e.tbl_d = hexbuf("00" * 20 + "08", TBL_D_N)
+    e.tbl_b = hexbuf("00" * 50 + "01028004050607", TBL_B_N)
+    e.combo_idx = 1
+    e.wcs = 1
+    check("setcombo_cadena", "setcombo", e)
+
+    # 2. setCombo con tblC[wcs] inactivo: escribe 0xff, cursor 0, next 0.
+    e = ComboEnv()
+    e.tbl_a = hexbuf("01", TBL_A_N)
+    e.combo_idx = 1
+    e.wcs = 0
+    check("setcombo_inactivo", "setcombo", e)
+
+    # 3. setCombo neutro con hero < 0 (wcs intacto).
+    e = ComboEnv()
+    e.hero_idx = -1
+    e.wcs = 7
+    check("setcombo_hero_neg", "setcombo", e)
+
+    # 4. resetCombo: tblC[0]=0, next=0xff, wcs=-1, herotbl[0]=0xff,
+    #    flag60=0.
+    e = ComboEnv()
+    e.wcs = 3
+    e.flag60 = 1
+    check("reset", "reset", e)
+
+    # 5. updateCombo: tick con flag64 -> setCombo (wcs 5->6->0 con tablas
+    #    a 0 y ac<delay corta); el STATUS sale al final del dump de lines.
+    e = ComboEnv()
+    e.state = 8
+    e.wr16(0xac, 200)
+    e.delay = 10
+    e.flag64 = 1
+    e.gate6c = 1
+    e.wcs = 5
+    check("update_flag64", "update", e)
+
+    # 6. updateCombo con flag64 ya 0: STATUS y return sin setCombo
+    #    (wcs 5->6 queda).
+    e = ComboEnv()
+    e.state = 8
+    e.wr16(0xac, 200)
+    e.delay = 10
+    e.wcs = 5
+    check("update_status", "update", e)
+
+    # 7. updateCombo hero 2 con special y herotbl[2] libre: flag60=1 y
+    #    setCombo ((mask<<29) negativo para idx 2).
+    e = ComboEnv()
+    e.hero_idx = 2
+    e.state = 8
+    e.wr16(0xac, 200)
+    e.delay = 10
+    e.special = 1
+    e.hero_tbl[2] = 0
+    e.wcs = 5
+    check("update_hero2", "update", e)
+
+    # 8. updateCombo hero 4: (mask<<29) >= 0 -> return sin setCombo
+    #    (wcs 5->6, delay/flag64 intactos, sin STATUS).
+    e = ComboEnv()
+    e.hero_idx = 4
+    e.state = 8
+    e.wr16(0xac, 200)
+    e.delay = 10
+    e.flag64 = 1
+    e.wcs = 5
+    check("update_hero4_corto", "update", e)
+
+    # 9. key especial idx!=2 con sword_queue: qbyte=flag64, state2=8,
+    #    dir==want -> herotbl[idx]=flag64; delay no tocado.
+    e = ComboEnv()
+    e.qbyte = 1
+    e.next = 0xff
+    e.keygate = 1
+    e.hero_tbl[0] = 0x80
+    e.want = 2
+    e.dir = 2
+    e.delay = 7
+    check("special_queue", "special", e)
+
+    # 10. key especial con qbyte 0 y keygate>0 -> flag64=1.
+    e = ComboEnv()
+    e.keygate = 1
+    e.hero_tbl[0] = 0x80
+    check("special_keygate", "special", e)
+
+    # 11. key especial idx==2: tabla de casos (cidx 1 -> 3).
+    e = ComboEnv()
+    e.hero_idx = 2
+    e.special = 1
+    e.combo_idx = 1
+    e.hero_tbl[2] = 0x80
+    check("special_idx2", "special", e)
+
+    # 12. key especial idx==2 con cidx>2: herotbl = flag60 (0).
+    e = ComboEnv()
+    e.hero_idx = 2
+    e.special = 1
+    e.combo_idx = 3
+    e.hero_tbl[2] = 0x80
+    check("special_idx2_c3", "special", e)
+
+    # 13. key especial idx==2 con flag60: return sin tocar.
+    e = ComboEnv()
+    e.hero_idx = 2
+    e.special = 1
+    e.flag60 = 1
+    e.combo_idx = 1
+    e.hero_tbl[2] = 0x80
+    check("special_idx2_flag60", "special", e)
+
+    # 14. moveMapSword libre: step 2 px en dir 1 (189 -> 191).
+    e = ComboEnv()
+    e.dir_tbl = hexbuf(DIR, TBL_N) if False else hexbuf(DIRT, DIR_N)
+    e.dir = 1
+    check("movemap_libre", "movemap", e, {"dir": 1, "step": 2})
+
+    # 15. moveMapSword con wall en el medio paso (tile 11,10): no se mueve.
+    e = ComboEnv()
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.dir = 1
+    check("movemap_wall_medio", "movemap", e,
+          {"dir": 1, "step": 18, "wall": "11:10"})
+
+    # 16. moveMapSword con ocupante no-NPC en destino: bloqueado.
+    e = ComboEnv()
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.dir = 1
+    check("movemap_occ", "movemap", e,
+          {"dir": 1, "step": 18, "occ": "11:10:1"})
+
+    # 17. moveMapSword dir 2 (0,-1) step 9: py 189 -> 180.
+    e = ComboEnv()
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.dir = 2
+    check("movemap_dir2", "movemap", e, {"dir": 2, "step": 9})
+
+    # 18. moveMapP cambio de tile: dx=18 -> tile 11 (MOVED 1).
+    e = ComboEnv()
+    check("movep_tile", "movep", e, {"dx": 18, "dy": 0})
+
+    # 19. checkPositionMoveO variantes.
+    cases = [("checkpos_libre", {}),
+             ("checkpos_wall", {"wall": "5:5"}),
+             ("checkpos_occ", {"occ": "5:5:1"}),
+             ("checkpos_occ_flag5", {"occ": "5:5:1", "flag5": 1}),
+             ("checkpos_self", {"occ": "5:5:0"}),
+             ("checkpos_7f", {"occ": "5:5:127"}),
+             ("checkpos_borde", {"tx": 31, "ty": 31}),
+             ("checkpos_fuera", {"tx": 32, "ty": 5}),
+             ("checkpos_neg", {"tx": -1, "ty": 5})]
+    for name, extra in cases:
+        e = ComboEnv()
+        kw = {"tx": 5, "ty": 5, "idx": 0}
+        kw.update({k: v for k, v in extra.items()
+                   if k not in ("wall", "occ")})
+        check(name, "checkpos", e, dict(extra, **kw))
+
+    # 20. commonAct accion 1: traza dir 1 con punto (189,189), paso 1 px,
+    #     EVENT cPtO.
+    e = ComboEnv()
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.act_tbl = hexbuf("0001", ACT_N)
+    e.wcs = 1
+    e.dir = 1
+    check("commonact_accion1", "commonact", e)
+
+    # 21. commonAct accion 0: resetea la traza (cnt 0).
+    e = ComboEnv()
+    e.act_tbl = hexbuf("00", ACT_N)
+    e.wcs = 0
+    e.trace_flag = 1
+    e.trace_dir = 2
+    e.trace_cnt = 3
+    check("commonact_accion0", "commonact", e)
+
+    # 22. commonAct accion 0x81: bit7 -> dir rotada 4 (1 -> 5).
+    e = ComboEnv()
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.act_tbl = hexbuf("0081", ACT_N)
+    e.wcs = 1
+    e.dir = 1
+    check("commonact_bit7", "commonact", e)
+
+    # 23. commonAct sin arma (wcs < 0): no-op total (sin EVENT).
+    e = ComboEnv()
+    e.wcs = -1
+    check("commonact_sin_arma", "commonact", e)
+
+    # 24. hitWeaponAttack @0x6340c: accion 2 hero 0 -> setShake(2,2)
+    #     (jt2 @0x6366e caso 3).
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("02", HIT_N)
+    e.wcs = 0
+    check("hitweapon_shake_h0", "hitweapon", e)
+
+    # 25. accion 2 hero 1 -> setShake(4,4); entry = 5*0x58 = 0x1b8.
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("00" * 0x1b8 + "02", HIT_N)
+    e.wcs = 0
+    e.hero_idx = 1
+    check("hitweapon_shake_h1", "hitweapon", e)
+
+    # 26. accion 2 hero 2 -> jt2 caso 9: return SIN shake.
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("00" * 0x370 + "02", HIT_N)
+    e.wcs = 0
+    e.hero_idx = 2
+    check("hitweapon_shake_h2", "hitweapon", e)
+
+    # 27. accion 0, board sin enemigos: solo EFFECT + SOUND 13 (sfx[0]).
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("01", HIT_N)
+    e.wcs = 0
+    check("hitweapon_accion0_h0", "hitweapon", e)
+
+    # 28. accion 1 hero 1 area rect: mult=2 dir 1 -> x=191;
+    #     setHitNewPos w=4 h=6 -> 189/186; fly=3.
+    e = ComboEnv()
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.hit_tbl = hexbuf("00" * 0x1b8 + "01", HIT_N)
+    e.area_tbl[1] = hexbuf("00010204060003", AREA_N)
+    e.wcs = 0
+    e.dir = 1
+    e.hero_idx = 1
+    check("hitweapon_rect_h1", "hitweapon", e)
+
+    # 29. accion 1 hero 2 area s16 (stride 0xe, 0x89b78=0x1081): circulo
+    #     shape=1 mult=1 w=50 fly=2 -> AREACIRCLE 190 189 50 2 -1.
+    e = ComboEnv()
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.hit_tbl = hexbuf("00" * 0x370 + "01", HIT_N)
+    e.area_tbl[2] = hexbuf("0100010001003200000000000200", AREA_N)
+    e.wcs = 0
+    e.dir = 1
+    e.hero_idx = 2
+    check("hitweapon_circle_h2", "hitweapon", e)
+
+    # 30. hero 3: sfx[3]=0xd; area s8[3] a 0 (mode2=0, sin salida extra).
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("00" * 0x108 + "01", HIT_N)
+    e.wcs = 0
+    e.hero_idx = 3
+    check("hitweapon_h3_sfx13", "hitweapon", e)
+
+    # 31. wcs < 0: no-op total (ni EFFECT).
+    e = ComboEnv()
+    e.wcs = -1
+    check("hitweapon_sin_arma", "hitweapon", e)
+
+    # 32. hero 4 mult=0: sin offset de dir_tbl; setHitNewPos w=9 h=9 ->
+    #     185/185; sfx[4]=0xe.
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("00" * 0x160 + "01", HIT_N)
+    e.area_tbl[4] = hexbuf("00010009090005", AREA_N)
+    e.wcs = 0
+    e.dir = 1
+    e.hero_idx = 4
+    check("hitweapon_mult0_h4", "hitweapon", e)
+
+    # 33. cidx=2 rama grenada: shootGrenade(NULL,0,0) devuleve 1 ->
+    #     setShake(4,4) del asm.
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("00" * 0x370 + "01", HIT_N)
+    e.wcs = 0
+    e.combo_idx = 2
+    check("hitweapon_grenada", "hitweapon", e)
+
+    # 34. accion 3 (>2, !=2): return tras EFFECT, sin shake ni sound.
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("03", HIT_N)
+    e.wcs = 0
+    check("hitweapon_accion3", "hitweapon", e)
+
+    # 35. traza (espejo puro): con el flag activo solo se registra UN
+    #     punto por activacion (12 commonAct -> cnt 1, PT 0 = 189).
+    m = ComboEnv()
+    m.dir_tbl = hexbuf(DIRT, DIR_N)
+    m.act_tbl = hexbuf("0001", ACT_N)
+    m.wcs = 1
+    m.dir = 1
+    m.sync()
+    for _ in range(12):
+        m.common_act()
+        m.wcs = 1
+        m.state = 8
+        m.wr16(0xac, 0)
+        m.delay = 0
+    if m.trace_cnt != 1 or m.trace_x[0] != 189:
+        FAILS.append("traza_un_punto")
+        print("FALLA traza_un_punto: cnt=%d x[0]=%d" % (m.trace_cnt,
+                                                        m.trace_x[0]))
+    else:
+        print("OK traza_un_punto (espejo: flag bloquea 2do punto)")
+
+    # 36. traza cap (espejo puro): re-activacion por tick (flag a 0 antes
+    #     de cada golpe) llena los 10 slots y satura cnt en 9
+    #     (guard cnt<9 del asm).
+    m = ComboEnv()
+    m.dir_tbl = hexbuf(DIRT, DIR_N)
+    m.act_tbl = hexbuf("0001", ACT_N)
+    m.wcs = 1
+    m.dir = 1
+    m.sync()
+    for _ in range(12):
+        m.trace_flag = 0
+        m.common_act()
+        m.wcs = 1
+        m.state = 8
+        m.wr16(0xac, 0)
+        m.delay = 0
+    if m.trace_cnt != 9 or m.trace_x[9] != 200:
+        FAILS.append("traza_cap")
+        print("FALLA traza_cap: cnt=%d x[9]=%d" % (m.trace_cnt,
+                                                   m.trace_x[9]))
+    else:
+        print("OK traza_cap (espejo: cnt satura en 9, slot 9 se "
+              "sobrescribe)")
+
+    # 37. checkSpecialComboKey con hero_idx != cidx (revision BRAVO #16):
+    #     rama por defecto (hero 1), dir==want -> hero_tbl[hero] = flag64
+    #     (write [r1,r2] @0x5b91c, r2 = **(0x899a4)) y flag64 = 1
+    #     (b @0x5b91e -> @0x5b93e movs r3,#1; strb r3,[r0]).
+    e = ComboEnv()
+    e.hero_idx = 1
+    e.combo_idx = 3
+    e.qbyte = 1
+    e.flag64 = 1
+    e.next = 0xff
+    e.hero_tbl[1] = 0x80
+    e.want = 3
+    e.dir = 3
+    check("special_hero1_cidx3_dirigual", "special", e)
+
+    print("---")
+    if FAILS:
+        print("FALLAS: %d -> %s" % (len(FAILS), ", ".join(FAILS)))
+        return 1
+    print("TODO OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

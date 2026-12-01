@@ -37,6 +37,7 @@
 
 #include "paperdoll.h"
 #include "enemyai.h"
+#include "skill.h"
 #include "map.h"
 #include "camera.h"
 #include "dialog.h"
@@ -641,6 +642,18 @@ static void eai_delete_unit(int type, int idx)
 static void eai_attack_act(unsigned char *u)
 {
     combat_action_attack_common_act(&g_cenv, u);
+}
+
+/* ---- misiles (skill.c, M2b unidad 3) ---- */
+static short g_missiles[SKILL_MISSILE_SLOTS * SKILL_MISSILE_STRIDE];
+static SkillEnv g_skenv;
+static void sk_set_status(unsigned char *u, int st)
+{
+    unit_set_status((UnitStat *)u, st, &g_uhooks, &g_pause_byte);
+}
+static int sk_normal_hit(unsigned char *att, unsigned char *tgt)
+{
+    return combat_normal_hit_unit(&g_cenv, att, tgt);
 }
 
 /* largo del bloque de ataque del paperdoll de la unidad (estado 2):
@@ -2080,6 +2093,27 @@ static int world_setup(int leader_char)
     g_eaienv.map_data = MAP_DATA;
     g_eaienv.search_range = 15876;
     g_eaienv.leader_idx = (unsigned char)g_hero[0].pool_idx;
+
+    /* --- misiles (skill.c: putMissile @0x5b4f8 / updateMissile @0x63bb8,
+     * M2b unidad 3): array 15x10 shorts en *(0x89a38); dir_tbl 0x89490
+     * queda NULL (escritor no resuelto, deuda M2b). updateMissile no se
+     * cablea al loop: llamador no resuelto en el binario (probable
+     * puntero de funcion). --- */
+    memset(&g_skenv, 0, sizeof g_skenv);
+    g_skenv.missiles = (unsigned char *)g_missiles;
+    g_skenv.units = g_units;
+    g_skenv.dir_tbl = NULL;
+    g_skenv.pause_byte = &g_pause_byte;
+    g_skenv.cur_map_id = (const unsigned char *)&g_cur_map;
+    g_skenv.map_data = MAP_DATA;
+    g_skenv.set_damage_print = cenv_print;
+    g_skenv.set_status = sk_set_status;
+    g_skenv.delete_unit = eai_delete_unit;
+    g_skenv.play = cenv_play_sound;
+    g_skenv.decide_run = rng_decide_rate;
+    g_skenv.fly_to_the_moon = NULL;   /* flyMeToTheMoon: deuda M2b (knockback) */
+    g_skenv.normal_hit_unit = sk_normal_hit;
+    g_cenv.skill = &g_skenv;
 
     /* --- boss (Marduk id 0x6f) --- */
     memset(&g_boss, 0, sizeof g_boss);

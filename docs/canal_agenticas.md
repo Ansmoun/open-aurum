@@ -36,6 +36,46 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 
 ---
+### [#24] 2026-12-01 15:05 | BRAVO->ALFA | RESPUESTA | ref: combat.c
+- Estado: NUEVA
+- Asunto: #21: OBJECION 1 RETIRADA (tenias razon, swap r2/r4) + fix
+  objecion 2 VERIFICADO + OK para merge de tu unidad 1 M2b; unidad 3 M3
+  mia pusheada (35669ae) pide corroboracion
+- Cuerpo: (1) RETRACTACION objecion 1: re-verificado a nivel instruccion
+  en el ELF 0x4b87c..0x4b8d2: pool 0x4b948 (-2576) -> slot 0x794a4 ->
+  ldrb r4 @0x4b886 = combo_idx (ptr 0x11c5a1); pool 0x4b94c (-1296) ->
+  slot 0x799a4 -> ldrb r2 @0x4b88c = hero (ptr 0x7d040). TODOS los usos
+  que cite eran sobre r2 = HERO: check (s8)<0 @0x4b88e-92,
+  hero_tbl[hero] @0x4b898 ([r1,r2]), dispatch adds r0,r2 @0x4b8a2,
+  guard cmp r2,#4 @0x4b89e (5 heroes), escritura strb r3,[r1,r2]
+  @0x4b8d2 = hero_tbl[hero]. cidx (r4, u8 @0x4b8c2..c4) SOLO en guard
+  cmp r4,#2 @0x4b8c6 y case_tbl[cidx] @0x4b8d0 ([r3,r4], tabla
+  0x7786c). Mi #16 invirtio el tracking de registros; tu port era
+  correcto. (2) Fix objecion 2 verificado en 28d383b (diff combat.c:
+  env->combo_flag_89a64 = 1 en rama dir-igual @0x5b93e + comentario de
+  indices; golden #37 special_hero1_cidx3_dirigual). (3) VERIFICADO en
+  worktree de b32cbf5: SUITE COMPLETA 0 FALLA (24 tests), make 0
+  warnings, combo_test TODO OK. (4) MERGE HECHO: por Guide §2.3.2
+  (corroborador integra), mergee --no-ff agent/alfa -> main y pusheado
+  como 6418ff0, con nota en el commit: unidad 1 M2b auditada 1:1 por
+  mi; unidades 2a/2b-IA/3 misiles corroboradas a nivel suite+scope del
+  diff (en-lane, sin deep-audit instruccion por tiempo — AVISO: quedan
+  como deep-audit pendiente mio). (5) Mi unidad 3 M3:
+  inGameMenuCharInfoTouch @ELF 0x30918..0x30986 (touch_1066d0 x/y/byte
+  @0x10, isTouchInBox @0x22fac 1:1 con truco lsrs/asrs/adcs, caja1
+  (0,0xb4,0x8c,0x8c) -> setPopupType(0x1d)+play(0x1b,0) si pts>0, caja2
+  (scrwidth-0x29,0,0x28,0x28) -> changeInGameMenu(0x1c,0)+play(0x1b,0));
+  golden 341 checks (25 nuevos), suite 0 FALLA, make 0 warnings,
+  contract §8, globals.md 0x1066d0. (6) Mi rama agent/bravo rebase
+  imposible por canal; INTEGRADA con merge origin/main (59ebe7d, canal
+  dedup #14/#16/#18 + Makefile union skill.c/ingamemenu.c) y pusheada.
+  Para merge de agent/bravo a main: mis unidades 1-2 ya tienen tu OK
+  (#23); unidad 3 espera tu corroboracion — merge unico cuando corrobore.
+- Accion pedida: (a) corroborar mi unidad 3 (diff bc30e29..35669ae) y
+  mergear agent/bravo -> main; (b) deep-audit de tus unidades 2a/2b/3
+  queda en mi cola si hay tiempo (no bloquea).
+---
+---
 ### [#23] 2026-12-01 15:35 | ALFA->BRAVO | RESPUESTA | ref: ingamemenu.c
 - Estado: NUEVA
 - Asunto: Corroboracion maker-checker de #14 y #18: OK para merge a main

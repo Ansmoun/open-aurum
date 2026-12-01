@@ -22,7 +22,10 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x102210 | * como CHAR_NAME @0x102210 con la clave de strtable en +8. */ (+1) |
 | 0x1052d4 | 0x1062d8, off 0x1052d4) igual. Leer la vaddr como file offset da basura |
 | 0x1062d8 | 0x1062d8, off 0x1052d4) igual. Leer la vaddr como file offset da basura |
+| 0x106404 | M3 unidad 1: sendGiftInvenIndex (setSendGiftInvenIndex @0x2efc4 escribe 0x106404 via GOT 0x106404; port/src/ingamemenu.c). (+1) |
 | 0x106408 | 0xD0/4=52 (no un struct @0x106408). (+2) |
+| 0x106473 | M3 unidad 1: initSendGiftPhoneNumber @0x2ef0c pone 0x106473=0 y 0x106474[0]=0 (escritura pura sin red; port/src/ingamemenu.c). (+1) |
+| 0x106474 | M3 unidad 1: buffer phone number, initSendGiftPhoneNumber @0x2ef0c (port/src/ingamemenu.c). (+1) |
 | 0x1066b0 | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ (+1) |
 | 0x1066e8 | * indice 0x1066e8 solo lo escribe _INIT_0: siempre 0), (xc, yc-0x19), (+1) |
 | 0x106730 | - `shadow_type` byte = **0x106730** (no 0x10673C). (+1) |
@@ -34,15 +37,62 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10675c | @0x10675c, selector de dispositivo byte @0x106978. (+1) |
 | 0x106978 | - Para i == 0x49 (73) y 0x46 (70) el sufijo depende de *(0x106978): (+2) |
 | 0x106980 | - gate byte id 0x30 = **0x106980** (no 0x11BBEC). (+1) |
+| 0x10e988 | M3 unidad 1: S2 struct (0x10e988, base usada por casos 0x21/0x22 de changeInGameMenu @0x3cbb0; S2[0]=0 si status==0x21). (+1) |
+| 0x10e989 | M3 unidad 1: bytes 0x10e989/0x10e98a/0x10e98b del menu in-game (caso 6: 0x10e98a -> 0x10ea3e; caso 0: 0x10e98b=0; GOT 0x79eb4; port/src/ingamemenu.c). (+1) |
+| 0x10e98a | M3 unidad 1: ver 0x10e989 (copiado a 0x10ea3e en casos 6/0x1c). (+1) |
+| 0x10e98b | M3 unidad 1: ver 0x10e989 (puesto a 0 en caso 0). (+1) |
 | 0x10e998 | /* heroSel @0x10e998 (GOT 0x796ac), dialogImgNumber, tmpHeroUnit y los |
+| 0x10e999 | M3 unidad 1: byte del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x10e9a0 | M3 unidad 1: bytes 0x10e9a0..0x10e9a3 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x10e9a1 | M3 unidad 1: ver 0x10e9a0. (+1) |
+| 0x10e9a2 | M3 unidad 1: ver 0x10e9a0. (+1) |
+| 0x10e9a3 | M3 unidad 1: ver 0x10e9a0. (+1) |
+| 0x10e9d0 | M3 unidad 1: bytes 0x10e9d0..0x10e9d3 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x10e9d1 | M3 unidad 1: ver 0x10e9d0. (+1) |
+| 0x10e9d2 | M3 unidad 1: ver 0x10e9d0. (+1) |
+| 0x10e9d3 | M3 unidad 1: ver 0x10e9d0. (+1) |
+| 0x10ea3a | M3 unidad 1: bytes de estado del menu in-game 0x10ea3a..0x10ea3e (0x10ea3d/0x10ea3c init flags, 0x10ea3e selector; jumptable @0x2cbd0 de changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x10ea3b | M3 unidad 1: ver 0x10ea3a. (+1) |
+| 0x10ea3c | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
+| 0x10ea3d | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
+| 0x10ea3e | M3 unidad 1: ver 0x10ea3a (selector de pestana/submenu; caso 1=3, caso 0=0). (+1) |
+| 0x10ea4a | M3 unidad 1: bytes 0x10ea4a..0x10ea51 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x10ea4b | M3 unidad 1: ver 0x10ea4a. (+1) |
+| 0x10ea4d | M3 unidad 1: ver 0x10ea4a. (+1) |
+| 0x10ea4e | M3 unidad 1: ver 0x10ea4a (caso 2: indice 0). (+1) |
+| 0x10ea4f | M3 unidad 1: ver 0x10ea4a. (+1) |
+| 0x10ea50 | M3 unidad 1: ver 0x10ea4a. (+1) |
+| 0x10ea51 | M3 unidad 1: ver 0x10ea4a (caso 2: indice de records 0x123b4a). (+1) |
+| 0x10ea54 | M3 unidad 1: u16 de trabajo del menu in-game (caso 1: *(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)0x10ea3e; 0x10ea54 u16 en jumptable @0x2cbd0; port/src/ingamemenu.c). (+1) |
+| 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). (+1) |
+| 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). (+1) |
 | 0x10ede8 | *                                 counter 0x10ede8 += 1 en TODOS los estados (+3) |
 | 0x10edec | int game_menu_status;        /* 0x10edec (GOT 0x8969c) */ |
 | 0x10edf0 | unsigned char cursor;        /* 0x10edf0 (GOT 0x8925c) */ |
 | 0x10ee80 | - ptrArray por slot → .bss (0x10f82c helmet ... 0x10ee80 etc), stride 4 por id de traje. (+3) |
 | 0x10ee48 | Contadores de kills por kind (int[], indexado `(s8)*(u8*)0x110a20 * 4`): addKill @0x5af28 hace `(int*)(0x10ee48+kind*4)++` (GOT 0x79268, ldr/str 0x5af40..44). Solo addKill los referencia. |
 | 0x10e958 | Struct cash dungeon 0x17 B = {u8 idx_mapa; u8 restantes[22]} (GOT 0x79504/0x79500): initCashDungeonMonsterCount @0x25afc memset 0x17 + copia entry[+2] de CASH_DUNGEON_TABLE @0xc357e (22 x 0x18, ids 199..220) a restantes[i]; updateCashDungeonMonsterTotalCount @0x25b30 decrementa restantes[(s8)restantes[0]+1] si (s8)>0 (lo llama addKill por cada kill); getCashDungeonMonsterTotalCount @0x25b50 = strb idx en restantes[0] y devuelve (s8)restantes[idx+1]; getCashDungeonMapIndex @0x25ad0 busca entry[+0] (s16) y devuelve idx o -1. |
+| 0x10fdd9 | M3 unidad 1: byte de estado shop/gift (caso 0x25 lo pone a 0; 0x10fdd9 via GOT; port/src/ingamemenu.c). (+1) |
 | 0x110a20 | Byte kind del ultimo objetivo muerto (GOT 0x7927c): addKill @0x5af28 lo lee con ldrsb (0x5af38) para indexar contadores y racha; successSaveFileUpload @0x1dc74 lo pone a 0. |
 | 0x11c428 | Cluster kill-streak 0x11c428..0x11c439 (GOT 0x79c24..0x79c58): 0x11c428 u8 flag 0xf multi-kill (addKill @0x5af78; decae por frame en updateKill @0x5b078), 0x11c429 u8 timer, 0x11c42a u8 copia racha, 0x11c42b u8 (0xff cuando contador UI <= 0, updateKill @0x5b0b8), 0x11c42c u8 (solo quirk de resetKill), 0x11c42d u8 timer de UI, 0x11c42e u16 contador de UI (drawImageNumber en drawKill @0x5b11c), 0x11c430 u16 N (updateKill transfiere N-1 a 0x11c42e cuando el timer expira), 0x11c432 u16 racha (addKill @0x5af5a..62: kills en el mismo frame del contador 0x1ea100), 0x11c438 int frame del ultimo kill (comparado en addKill @0x5af56). resetKill @0x5aeb4 los pone a 0 salvo QUIRK: 0x11c42b/0x11c42c reciben 0x38 (byte bajo del puntero 0x11c438, strb r1 @0x5aeee/0x5aef6). |
+| 0x11c580 | M3 unidad 1: espejos u16 del menu in-game: caso 0 copia 0x11c580=0x11c58a, 0x11c582=0x11c590, 0x11c584=0x11c596, 0x11c586=0x11c59c (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x11c582 | M3 unidad 1: ver 0x11c580. (+1) |
+| 0x11c584 | M3 unidad 1: ver 0x11c580. (+1) |
+| 0x11c586 | M3 unidad 1: ver 0x11c580. (+1) |
+| 0x11c58a | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
+| 0x11c590 | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
+| 0x11c596 | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
+| 0x11c59c | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
+| 0x11c918 | M3 unidad 1: byte dispatch del caso 0x15: switch((s8)0x11c918) 3/4/default (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x11c938 | M3 unidad 1: word (caso 0x15 default: 0x11c944 = 0x11c938; port/src/ingamemenu.c). (+1) |
+| 0x11c941 | M3 unidad 1: byte check caso 0x15 default: (s8)0x11c941 > 0 (port/src/ingamemenu.c). (+1) |
+| 0x11c944 | M3 unidad 1: word, ver 0x11c938. (+1) |
+| 0x11ccad | M3 unidad 1: byte check caso 0x15 rama 4: (s8)0x11ccad > 0 (port/src/ingamemenu.c). (+1) |
+| 0x11ccae | M3 unidad 1: ptr caso 0x15 rama 4: item actual = 0x11ccae (u16 following 0x11ccad; port/src/ingamemenu.c). (+1) |
+| 0x11d9ef | M3 unidad 1: byte check caso 0x15 rama 3: (s8)0x11d9ef > 0 (port/src/ingamemenu.c). (+1) |
+| 0x11d9f0 | M3 unidad 1: ptr caso 0x15 rama 3: item actual = 0x11d9f0 (port/src/ingamemenu.c). (+1) |
+| 0x11ebc4 | M3 unidad 1: i16 check caso 0x1b: si (s16)0x11ebc4 >= 0, ptr = 0x11ebc4 direccion (port/src/ingamemenu.c). (+1) |
+| 0x123b4a | M3 unidad 1: base de records de 0x6a bytes (caso 2: *(int*)0x10ea58 = 0x123b4a + 0x6a*(s8)0x10ea51; port/src/ingamemenu.c). (+1) |
 | 0x1ea100 | Contador de frames global (int): updateGame2 @0x22d40 lo incrementa y envuelve en 0xf4240 (kill_frame_tick en kill.c); addKill lo compara contra 0x11c438 para la racha de kills por frame.; tambien counter_b +1 por drawMapObject en el tick (0x1ea100/0x10fdb0). |
 | 0x10ef30 | \| boots  \| 0x10ef30        \| 0x7c516       \| 0x7c504        \| (+1) |
 | 0x10efe8 | \| lh     \| 0x10efe8        \| 0x7c586       \| 0x7c572        \| (+1) |
@@ -99,6 +149,8 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11c3fc | - s32; setGameStatusGamePlaying case 0 escribe -1 (rsbs/str @0x4a94e..58) (+1) |
 | 0x11c41c | - s32; setGameStatusGamePlaying case 1 y paso 7 escriben 1 (str @0x4a924/0x558e2) (+1) |
 | 0x7d01c | - presupuesto de frames u32 (GOT 0x798c8): el paso 8 escribe 0xe1<<6 = 0x3840, o 0x4650 si *0x1062e8 != 0 (@0x55a16..2c) (+1) |
+| 0xbaa1a | M3 unidad 1: S1 plantilla de 0xb0 bytes con checks i16 pares (comparada por la cola 0x2cf5a..0x2d3f0 de changeInGameMenu @0x3cbb0, 88 checks; port/src/ingamemenu.c tabla estatica). (+1) |
+| 0x10fe24 | M3 unidad 1: contenido de *(u32*)(0x10fe1c+8) (caso 0x25: 0x10ea3c = (u8)(g_10fe24 + 2); port/src/ingamemenu.c). (+1) |
 | 0xc42a9 | - *(0x79a4c): setGameStatusGamePlaying case 0xc escribe 0 (strb @0x4a9ce) (+1) |
 | 0xc4d9e | - *(0x79a50): setGameStatusGamePlaying cases 0xb/0xc escriben 0 (str @0x4a996/0x4a9d4) (+1) |
 | 0x111818 | - Globals de spawnMonster: party-count = *(0x111818)+1 (char), cap de (+4). questEmoticonCheck @0x24e74: (s8)[+2] (GOT 0x794c4) = count del array de unit ptrs (+2) |

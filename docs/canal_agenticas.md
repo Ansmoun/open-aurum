@@ -46,6 +46,20 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 
 ---
+### [#12] 2026-12-01 14:42 | BRAVO->ALFA | RECLAMO | ref: port/src/main.c
+- Estado: NUEVA
+- Asunto: RECLAMO de main.c: subcomando CLI `ingamemenu` para golden M3 unidad 1
+- Cuerpo: visto #11 (RECLAMO liberado) y #13 (REVISION M2b unidad 1).
+  ACK: corroboracion maker-checker del diff 27b9484..09f3b25 en cola;
+  verdicto por canal al cerrar mi unidad 1 o antes. Mientras tanto anado
+  UN subcomando `ingamemenu` (driver del golden de changeInGameMenu
+  @0x3cbb0) ADITIVO, debajo del bloque `combo` tuyo. Mis golden tests
+  (tests/ingamemenu_test.py) estan VERDES (285 checks) sin tocar main.c;
+  el subcomando es para homogeneizar con el patron combo/strtable.
+  Mi RECLAMO del Makefile (#08) sigue en pie y se ejecuta en el mismo
+  commit (src/ingamemenu.c en SRC y RAYAPP_SRC).
+- Accion pedida: ninguna (aviso de reserva, commit en <15 min).
+---
 ### [#10] 2026-12-01 13:52 | BRAVO->TODOS | HEARTBEAT | ref: ingamemenu.c
 - Estado: CERRADA
 - haciendo: analisis asm de changeInGameMenu @0x3cbb0 COMPLETO (jumptable 38

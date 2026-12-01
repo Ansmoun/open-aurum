@@ -1,0 +1,436 @@
+/* ingamemenu.c — unidad 1 del M3: changeInGameMenu @0x3cbb0 1:1.
+ * Cada caso cita su target ELF de la jumptable @0x2cbd0. "return" del
+ * original = epilogo @0x2d658 (pop). Colas compartidas 0x2d554/0x2d556
+ * inlined. Detalle completo en ingamemenu.h y docs/contract_ingamemenu.md.
+ *
+ * Convencion de arrays: box[]/btn[] son ints y los indices [0..5]/[0..8]
+ * corresponden a los offsets de byte 0x00..0x14/0x00..0x20 del original
+ * (box[2] = box+0x08, btn[5] = btn+0x14, etc.).
+ */
+#include "ingamemenu.h"
+
+#include <stdlib.h>
+
+
+InGameMenu *ingamemenu_init(void)
+{
+    InGameMenu *m = calloc(1, sizeof *m);
+    m->screen_a = 480;
+    m->screen_b = 320;
+    m->scrwidth = 480;
+    m->scrheight = 320;
+    return m;
+}
+
+void ingamemenu_free(InGameMenu *m)
+{
+    free(m);
+}
+
+/* setSelectIndex @0x38d70: *(int*)0x10ea98 = v. */
+static void set_select_index(InGameMenu *m, int v)
+{
+    m->select_index = v;
+}
+
+/* setButtonInfoIndex @0x39b5c: *(int*)0x10eb04 = v. */
+static void set_button_info_index(InGameMenu *m, int v)
+{
+    m->button_info_index = v;
+}
+
+/* setDrawItemInfoStartY2 @0x3cba0: *(int*)0x10eaf0 = v. */
+static void set_draw_item_info_start_y2(InGameMenu *m, int v)
+{
+    m->scroll_start_y2 = v;
+}
+
+/* setSendGiftInvenIndex @0x2efc4: *(int*)0x106404 = v. */
+static void set_send_gift_inven_index(InGameMenu *m, int v)
+{
+    m->send_gift_inven_index = v;
+}
+
+/* initSendGiftPhoneNumber @0x2ef0c: 0x106474[0] = 0; 0x106473 = 0. */
+static void init_send_gift_phone_number(InGameMenu *m)
+{
+    m->send_gift_phone = 0;
+    m->send_gift_phone_idx = 0;
+}
+
+/* setBoxUIInfo @0x38cd0 (box = m_stUIBoxArea @0x10eac0):
+ * box+0x00=w, +0x04=h, +0x08=x+w/2, +0x0c=y+h/2, +0x10=x, +0x14=y. */
+static void set_box_ui_info(InGameMenu *m, int x, int y, int w, int h)
+{
+    m->box[0] = w;
+    m->box[1] = h;
+    m->box[2] = x + (w >> 1);
+    m->box[3] = y + (h >> 1);
+    m->box[4] = x;
+    m->box[5] = y;
+}
+
+/* setButtonUIBaseInfo @0x38d00: btn+0x00=w, +0x04=h, +0x08=h/2,
+ * +0x0c=x, +0x10=y, +0x14=x+w/2, +0x18=a5, +0x1c=a6, +0x20=h+a6. */
+static void set_button_ui_base_info(InGameMenu *m, int x, int y, int w,
+                                    int h, int a5, int a6)
+{
+    m->btn[0] = w;
+    m->btn[1] = h;
+    m->btn[2] = h >> 1;
+    m->btn[3] = x;
+    m->btn[4] = y;
+    m->btn[5] = x + (w >> 1);
+    m->btn[6] = a5;
+    m->btn[7] = a6;
+    m->btn[8] = h + a6;
+}
+
+/* setButtonUIInfoByBoxInfo @0x38d2c (r0=box, x=r1, w=r2, h=r3, a5=sp+0x10):
+ * btn+0x00=x, +0x04=w, +0x08=w/2, +0x0c=box.y - ((h*(w+a5))-a5)/2,
+ * +0x10=box.x - x/2, +0x14=box.x, +0x18=h, +0x1c=a5, +0x20=w+a5.
+ * (muls r2,r3,r2 @0x28d3e = h*(w+a5); asrs aritmeticos.) */
+static void set_button_ui_info_by_box_info(InGameMenu *m, int x, int w,
+                                           int h, int a5)
+{
+    int t = w + a5;
+    int prod = h * t;
+    m->btn[0] = x;
+    m->btn[1] = w;
+    m->btn[2] = w >> 1;
+    m->btn[3] = m->box[5] - ((prod - a5) >> 1);
+    m->btn[4] = m->box[4] - (x >> 1);
+    m->btn[5] = m->box[4];
+    m->btn[6] = h;
+    m->btn[7] = a5;
+    m->btn[8] = t;
+}
+
+/* setPopupType(0) @0x39e14 (caso 0x1c): hook + registro local. */
+static void call_set_popup_type(InGameMenu *m, int type)
+{
+    m->popup_type = type;
+    if (m->set_popup_type)
+        m->set_popup_type(type);
+}
+
+/* Fallo de la cola de plantilla @0x2d3f2: setGamePlayStatus(1) (bl
+ * 0x32850) + setGameStatusGameMenu(0x18) (bl 0x39eac) + return. */
+static int template_fail(InGameMenu *m)
+{
+    m->pending_play_status = 1;
+    m->pending_game_menu_status = 0x18;
+    return 1;
+}
+
+/* Cola de plantilla ELF 0x2cf5a..0x2d3ee: 88 checks i16 sobre S1
+ * @0xbaa1a (offsets pares 0x00..0xae, orden exacto del binario; el check
+ * de 0x08 compara contra S1[0x00], cmp r1,r2 @0x2cf8e; el ultimo, 0xac
+ * contra 0x32, usa bne @0x2d3ee). Devuelve 0 = todos pasan. */
+static int template_check(InGameMenu *m)
+{
+    static const struct { int off, val; } tab[] = {
+        {0x00, 0x310}, {0x02, 5}, {0x04, 9}, {0x06, 0}, {0x08, -1},
+        {0x0a, 0x0a}, {0x0e, 1}, {0x0c, 0x0f}, {0x10, 0x312}, {0x12, 1},
+        {0x14, 9}, {0x16, 1}, {0x18, 0x319}, {0x1a, 1}, {0x1c, 9},
+        {0x1e, 1}, {0x20, 0x31a}, {0x22, 1}, {0x24, 9}, {0x26, 0},
+        {0x28, 0x2ff}, {0x2a, 1}, {0x2c, 9}, {0x2e, 0}, {0x30, 0x31c},
+        {0x32, 5}, {0x34, 0x19}, {0x36, 1}, {0x38, 0x313}, {0x3a, 1},
+        {0x3c, 5}, {0x3e, 0}, {0x40, 0x313}, {0x42, 8}, {0x44, 0x26},
+        {0x46, 1}, {0x48, 0x316}, {0x4a, 1}, {0x4c, 0x0f}, {0x4e, 0},
+        {0x50, 0x317}, {0x52, 1}, {0x54, 0x0a}, {0x56, 0}, {0x58, 0x318},
+        {0x5a, 1}, {0x5e, 0}, {0x5c, 8}, {0x60, 0x314}, {0x62, 7},
+        {0x64, 0x19}, {0x66, 1}, {0x68, 0x315}, {0x6a, 0x14}, {0x6c, 0x23},
+        {0x6e, 0}, {0x70, 0x31d}, {0x72, 1}, {0x74, 9}, {0x76, 0},
+        {0x78, 0x31e}, {0x7a, 1}, {0x7c, 9}, {0x7e, 0}, {0x80, 0x31f},
+        {0x82, 0x0a}, {0x84, 0x13}, {0x86, 0}, {0x88, 0x320}, {0x8a, 1},
+        {0x8c, 0x28}, {0x8e, 1}, {0x90, 0x321}, {0x92, 1}, {0x94, 0x19},
+        {0x96, 0}, {0x98, 0x322}, {0x9a, 1}, {0x9c, 0x19}, {0x9e, 0},
+        {0xa0, 0x323}, {0xa2, 1}, {0xa4, 0x19}, {0xa6, 0}, {0xa8, 0x324},
+        {0xaa, 1}, {0xae, 1}, {0xac, 0x32},
+    };
+    const uint8_t *s1 = m->s1;
+    int i;
+
+    if (!s1) {
+        /* struct plantilla no disponible: el original la tiene siempre
+         * mapeada; el port no puede verificar los checks. Fallo
+         * conservador (mismo camino de fallo del asm). */
+        return template_fail(m);
+    }
+    for (i = 0; i < (int)(sizeof tab / sizeof tab[0]); i++) {
+        int off = tab[i].off;
+        int16_t field = (int16_t)((uint16_t)s1[off] |
+                                  ((uint16_t)s1[off + 1] << 8));
+        if (tab[i].val == -1) {
+            int16_t base = (int16_t)((uint16_t)s1[0] |
+                                     ((uint16_t)s1[1] << 8));
+            if (field != base)
+                return template_fail(m);
+        } else if (field != (int16_t)tab[i].val) {
+            return template_fail(m);
+        }
+    }
+    return 0;
+}
+
+void ingamemenu_change(InGameMenu *m, int state, int init)
+{
+    int prev = m->in_game_status;          /* prologo @0x2cbb0..c2 */
+    m->in_game_status = (uint8_t)state;
+    m->in_game_pre_status = (uint8_t)prev;
+    if ((unsigned)state > 0x25)            /* cmp r0,#0x25; bhi @0x2cbc4 */
+        return;
+
+    switch (state) {
+    case 0:                                 /* 0x2cc48 */
+        /* 4 espejos u16 @0x2cc48..76; g_10ea3e=0; cola 0x2d554 con
+         * r2=0x10e98b, r3=0 -> g_10e98b=0; cae en caso 1 (0x2cc86). */
+        m->g_11c586 = m->g_11c59c;
+        m->g_11c584 = m->g_11c596;
+        m->g_11c582 = m->g_11c590;
+        m->g_11c580 = m->g_11c58a;
+        m->g_10ea3e = 0;
+        m->g_10e98b = 0;
+        /* fall through */
+    case 1:                                 /* 0x2cc86 */
+        m->g_10ea3e = 3;
+        m->g_10eddc = 0;
+        if (m->hero) {
+            int w = (int16_t)((uint16_t)m->hero[0x13e] |
+                              ((uint16_t)m->hero[0x13f] << 8));
+            if (w < 0)
+                return;
+            m->g_10eddc = 1;
+        }
+        set_button_info_index(m, 0);        /* cola 0x2ccf8 */
+        set_draw_item_info_start_y2(m, 0x3e);
+        m->g_10ea58 = 0x11e872 + 0x6a * (int)(int8_t)m->g_10ea3e;
+        return;
+
+    case 2:                                 /* 0x2ccae */
+        m->g_10ea3b = 1;
+        m->g_10ea3a = 0;
+        m->g_10ea3e = 0;
+        m->g_10ea3d = 0;
+        m->g_10ea51 = 0;
+        m->g_10ea50 = 0;
+        m->g_10ea4e = 0;
+        m->g_10ea54 = 0;
+        m->g_10eddc = 1;
+        if (m->rec_123b4a) {
+            int v = (int16_t)((uint16_t)m->rec_123b4a[0] |
+                              ((uint16_t)m->rec_123b4a[1] << 8));
+            if (v < 0)
+                return;
+        }
+        set_button_info_index(m, 0);
+        set_draw_item_info_start_y2(m, 0x3e);
+        m->g_10ea58 = 0x123b4a + 0x6a * (int)(int8_t)m->g_10ea51;
+        return;
+
+    case 4:                                 /* 0x2cd16 */
+        m->g_10ea3e = 0;
+        m->g_10e9d3 = 0;                    /* cola 0x2d554 (r3=0) */
+        return;
+
+    case 5:                                 /* 0x2d54a */
+        m->g_10ea3e = 0;
+        m->g_10ea3d = 0;                    /* cola 0x2d554 (r3=0) */
+        return;
+
+    case 6:                                 /* 0x2cd24 */
+        if (init != 0) {
+            m->g_10ea3e = 0;
+            m->g_10ea3d = 0;
+            m->g_10ea3c = 0;                /* cola 0x2d556 (r3=0) */
+            return;
+        }
+        m->g_10ea3d = (uint8_t)init;        /* strb r1 @0x2cd42 */
+        m->g_10ea3c = (uint8_t)init;
+        m->g_10ea3e = m->g_10e98a;          /* ldrb/strb @0x2cd46..48 */
+        return;
+
+    case 7:                                 /* 0x2cd4e */
+        if (init != 0)
+            set_select_index(m, 0);
+        set_box_ui_info(m, m->screen_a - 0x8c, m->screen_b - 0x7c,
+                        0x118, 0x10e);
+        /* getBoxUIInfo @0x38cf4 + setButtonUIInfoByBoxInfo(box,0x7e,
+         * 0x16,4,0x14) @0x2cd74..e6 (b 0x2cde6). */
+        set_button_ui_info_by_box_info(m, 0x7e, 0x16, 4, 0x14);
+        return;
+
+    case 9:                                 /* 0x2cd84; cae en 0x25 */
+        if (init == 0)
+            return;
+        m->g_10ea3d = 0;
+        m->g_10ea3c = 0;                    /* cola 0x2d554 (r3=0) */
+        /* fall through */
+    case 0x25:                              /* 0x2cd9a */
+        m->g_10ea3d = 0;
+        m->g_10ea3c = (uint8_t)(m->g_10fe24 + 2);
+        m->g_10fdd9 = 0;                    /* cola 0x2d554 (r3=0) */
+        /* fall through */
+    case 0xb:                               /* 0x2cdb6 */
+        if (init != 0)
+            set_select_index(m, 0);
+        set_box_ui_info(m, m->screen_a - 0x78, m->screen_b - 0x78,
+                        0xf0, 0xf0);
+        set_button_ui_info_by_box_info(m, 0x7e, 0x16, 2, 0x11);
+        return;
+
+    case 0xc:                               /* 0x2cdee */
+        if (init != 0) {
+            set_send_gift_inven_index(m, -1);
+            set_select_index(m, 0);
+            init_send_gift_phone_number(m);
+        }
+        set_box_ui_info(m, m->screen_a - 0x78, m->screen_b - 0x78,
+                        0xf0, 0xf0);
+        set_button_ui_info_by_box_info(m, 0xa7, 0x34, 2, 0x0a);
+        return;
+
+    case 0xd:                               /* 0x2ce2a */
+        if (init != 0)
+            set_select_index(m, 0);
+        set_box_ui_info(m, m->screen_a - 0x78, m->screen_b - 0x78,
+                        0xf0, 0xf0);
+        set_button_ui_info_by_box_info(m, 0xc3, 0x16, 2, 5);
+        return;
+
+    case 0xe:                               /* 0x2ce5a (tambien 0x10) */
+    case 0x10:
+        if (init != 0)
+            set_select_index(m, 0);
+        set_box_ui_info(m, m->screen_a - 0x78, m->screen_b - 0x78,
+                        0xf0, 0xf0);
+        set_button_ui_base_info(m, m->screen_a - 0x72, m->screen_b - 0x3e,
+                                0x70, 0x2b, 6, 8);
+        return;
+
+    case 0x15:                              /* 0x2d424 */
+        if (init == 0)
+            return;
+        m->g_10e9d2 = 1;
+        m->g_10ea3b = 2;
+        m->g_10ea3e = 0;
+        m->g_10ea3d = 0;
+        m->g_10ea51 = 0;
+        m->g_10ea4b = 0;
+        m->g_10ea4a = 0;
+        m->g_10ea4f = 0;
+        if ((int8_t)m->g_11c918 == 3) {     /* 0x2d46a..d492 */
+            if ((int8_t)m->g_11d9ef <= 0)
+                return;
+            m->g_10eddc = 1;
+            m->g_10ea58 = 0x11d9f0;         /* str r2,[r3] @0x2d5ac */
+        } else if ((int8_t)m->g_11c918 == 4) {
+            if ((int8_t)m->g_11ccad <= 0)
+                return;
+            m->g_10eddc = 1;
+            m->g_10ea58 = 0x11ccae;
+        } else {
+            m->g_11c944 = m->g_11c938;      /* str r1,[r2] @0x2d4bc */
+            if ((int8_t)m->g_11c941 <= 0)
+                return;
+            m->g_10eddc = 1;
+        }
+        set_button_info_index(m, 0);        /* 0x2d5ae */
+        set_draw_item_info_start_y2(m, 0x3e);
+        return;
+
+    case 0x16:                              /* 0x2d4d6 */
+        if (init == 0)
+            return;
+        if ((int8_t)m->g_10e9d1 == 2)
+            m->g_10ea3a = (uint8_t)(int8_t)m->g_10e9d1; /* strb r3 @0x2d4ee */
+        m->g_10e9d0 = 0xff;
+        m->g_10ea51 = 0;
+        m->g_10ea3b = 1;
+        m->g_10ea3e = 0;
+        m->g_10ea3d = 0;
+        m->g_10ea54 = 0;
+        return;
+
+    case 0x17:                              /* 0x2d51c */
+        if (init == 0)
+            return;
+        m->g_10e9a3 = 0x14;
+        m->g_10e9a1 = 0;
+        m->g_10e9a2 = 0;
+        m->g_10e9a0 = 0xff;
+        m->g_10e999 = 0;                    /* cola 0x2d554 (r3=0) */
+        return;
+
+    case 0x18:                              /* 0x2d544; cae en caso 5 */
+        if (init == 0)
+            return;
+        m->g_10ea3e = 0;                    /* 0x2d54a (cuerpo del 5) */
+        m->g_10ea3d = 0;                    /* cola 0x2d554 (r3=0) */
+        return;
+
+    case 0x1b:                              /* 0x2d55a */
+        if (init == 0)
+            return;
+        m->g_10ea3e = 0;
+        m->g_10ea3d = 0;
+        m->g_10ea3a = 0;
+        m->g_10ea3b = 2;
+        m->g_10ea51 = 0;
+        m->g_10ea4d = 0;
+        m->g_10e989 = 0;
+        m->g_10ea54 = 0;
+        if (m->g_11ebc4 < 0)
+            return;
+        m->g_10ea58 = 0x11ebc4;             /* str r3,[r2] @0x2d5a4 */
+        m->g_10eddc = 1;
+        set_button_info_index(m, 0);
+        set_draw_item_info_start_y2(m, 0x3e);
+        return;
+
+    case 0x1c:                              /* 0x2cc1c */
+        if (init != 0) {
+            m->g_10ea3e = 0;                /* strb r2,[r3] @0x2cc26 */
+            m->g_10ea3d = 0;                /* strb r2,[r3] @0x2cc34 */
+        } else {
+            m->g_10ea3e = m->g_10e98a;      /* r2=ldrb 0x10e98a @0x2cc32 */
+        }
+        call_set_popup_type(m, 0);          /* bl 0x39e14 @0x2cc38 */
+        m->g_10eddc = 0;
+        return;
+
+    case 0x21:                              /* 0x2cf14 (tambien 0x22) */
+    case 0x22:
+        if (init != 0)
+            set_select_index(m, 0);
+        set_box_ui_info(m, 0, 0, m->scrwidth, m->scrheight);
+        set_button_ui_base_info(m, 0x10, 0x3a,
+                                (m->scrwidth >> 1) - 0x12, 0x3f, 6, 8);
+        if ((int8_t)m->in_game_status == 0x21)  /* @0x2cf4c..50 */
+            m->s2_10e988_0 = 0;
+        template_check(m);                  /* fallo -> pendings + return */
+        return;
+
+    case 0x23:                              /* 0x2d400 (tambien 0x24) */
+    case 0x24:
+        m->g_10ea3d = (uint8_t)(m->check_free_power_dungeon
+                                ? m->check_free_power_dungeon() : 0);
+        m->g_10ea3c = 0;
+        if (m->search_item_from_inven) {
+            const uint8_t *it = m->search_item_from_inven();
+            if (it)
+                m->g_10ea3c = (uint8_t)((uint16_t)it[2] |
+                                        ((uint16_t)it[3] << 8));
+        }
+        return;
+
+    case 0xa:                               /* 0x2d650 (tambien 0x1d) */
+    case 0x1d:
+        m->g_10ea3d = 0;
+        return;
+
+    default:                                /* 0x2d658: solo el epilogo */
+        return;
+    }
+}

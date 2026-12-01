@@ -152,10 +152,11 @@ void shop_key(Shop *s)
         s->g_10ea4b = 0;                        /* @0x373b0/0x373da */
         s->g_10ea4a = 0;                        /* @0x373b6/0x373e0 */
         /* r0 = 1 en AMBAS ramas: tab1 pasa r6=tab=1 @0x3739a; tab2 hace
-         * movs r0,#1 @0x373c4. */
+         * movs r0,#1 @0x373c4. setGamePlayStatus recibe 2 CONSTANTE:
+         * tab1 movs r0,#2 @0x373bc; tab2 adds r0,r6,#0 con r6=(s8)tab=2
+         * @0x473e6 (CORRECCION corroboracion BRAVO #45). */
         set_game_status_game_playing(s, 1);     /* bl 0x4a8c4 @0x373b8/e2 */
-        set_game_play_status(s, tab);           /* bl 0x22850 @0x373e8,
-                                                   r0 = tab (1 o 2) */
+        set_game_play_status(s, 2);             /* bl 0x32850 @0x373e8 */
         do_play(s, 0x1c, 0);                    /* movs r0,#0x1c @0x373ec */
         return;                                 /* b 0x374bc @0x373f4 */
     }

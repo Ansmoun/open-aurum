@@ -49,3 +49,32 @@ como sustitucion documentada — no es un invento de composicion).
   renderiza en CPU sin GLX; requiere 2 parches locales a raylib (no del
   repo): timeout en `RGFW_waitForShowEvent_X11` y no pedir contexto GLX en
   modo software (detalles en docs/ROADMAP.md).
+
+## Aproximaciones activas (escena intro)
+
+- **Revelado post-teleport (fix F1, M2x)**: tras cs5 (op6 sub1 -> negro) el
+  teleport del rec 3 devuelve a playing; el original revela la escena
+  gradualmente (~17-18 frames en `videoref/intro.mp4`, refs s93-95: brillo
+  3 -> 86), mismo ritmo que el op6 sub0, pero el escritor de ese revelado NO
+  esta identificado en .text (los unicos writers de flag @0x89480 / nivel
+  @0x89488 son la nueva partida @0x52696-0x526aa, la funcion de estado de
+  entrada al mapa @0x5d948-0x5d95e y el op6 @0x356cc; setGameStatusGamePlaying
+  @0x5a8c4 y el handler de teleport @0x3639a no tocan el fade). El port aplica
+  una aproximacion M2x: tick del sub0 (nivel -= 15 hasta 0, flag=0) cuando no
+  hay cutscene activa y el overlay sigue en negro. Unica desviacion del 1:1
+  del fix F1; si aparece el escritor real en el decomp, sustituir.
+
+## Cola de la escena intro (prioridad del usuario)
+
+- F2: los 3 heroes del party no deben existir en la escena inicial (solo
+  Gordon/Simon/Kirie + cultistas + 3 aldeanos; el lider entra caminando desde
+  abajo en cs4 y el teleport del rec 3 lo deja en (13,11)). Seguidores = deuda
+  del fallo 4.
+- F3: sistema de enemigos y niveles (guia/byte 0x19 de cs5, tablas lado DEX;
+  ligado al fallo D: cs5 se dispara por quest en vez de al matar los 3
+  esqueletos).
+- F4: deleteGroupUnit de cs3 S16-18 (aldeanos -> esqueletos) no elimina la
+  unidad del pool/draw.
+- F5: HUD siempre visible en cinematicas (verificar contra original).
+- F6: posicion de los retratos de dialogo (necesita captura nativa).
+- F7: estela del arma no visible jugando (wiring fuera del path demo).

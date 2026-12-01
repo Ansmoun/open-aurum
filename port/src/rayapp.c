@@ -159,8 +159,8 @@ static NpcLayer3Result g_npc_layer3;   /* spawnX/spawnY = puntos 0xb7 de capa3 *
 static CutScene g_cs;
 static CutSceneEnv g_csenv;
 static int g_cs_active;         /* status 6: cutscene en marcha */
-static int g_fade_level;        /* nivel @0x89488: 0=negro, 0xff=visible */
-static int g_fade_flag;         /* flag @0x89480: overlay activo (IN/OUT) */
+static int g_fade_level;        /* nivel @0x89488: alfa del overlay, 0=visible..0xff=negro */
+static int g_fade_flag;         /* flag @0x89480: overlay activo */
 static int g_cs_walk_tx, g_cs_walk_ty; /* objetivo del op 0 sub 2 en curso */
 static int g_map_entry_pending; /* putEvent(2,4,0,0) del primer frame @0x65886 */
 static char g_item_msg[128] = "I: muestra items";
@@ -1201,22 +1201,28 @@ static int csh_camera_moved(void *ud)
     return 1;
 }
 
-/* op 6 @0x356cc con el nivel @0x89488 real (modelo cs_fade del CLI):
- * OUT -15 hasta 0 (flag=0 al completar), IN +15 hasta 0xff (flag=1 al
- * empezar, @0x3574a). */
+/* op 6 @0x356cc: el overlay lo pinta el JNI @0x33dd6 (setColor latch
+ * @0x89484 = 0 negro via 0x7ce00, setAlpha nivel/255 via 0x7cda0, rect
+ * 0x79370): alfa = nivel @0x89488 (0=visible, 0xff=negro). sub0 (dir 0)
+ * = revelar: nivel -= 15 hasta <=15 -> nivel=0 y flag=0 @0x3570c-0x35734.
+ * sub1 (dir 1) = a negro: 1a ejecucion con req @0x894D8 != 0 (setCutScene
+ * @0x35210) -> req=0, flag=1 @0x3574a, latch=0 @0x35750; luego nivel += 15
+ * hasta 0xff y completa con el flag en 1 (@0x35752-0x35784). */
 static int csh_fade(void *ud, int dir, int gate)
 {
     (void)ud;
     if (gate != 0) {
-        g_fade_level = dir == 0 ? 0 : 0xff;
+        if (dir == 0) { g_fade_level = 0; g_fade_flag = 0; }
+        else          { g_fade_level = 0xff; }
         return 1;
     }
     if (dir == 0) {
         if (g_fade_level > 15) { g_fade_level -= 15; return 0; }
         g_fade_level = 0;
-        g_fade_flag = 0;   /* OUT completa: quita el overlay @0x356ec */
+        g_fade_flag = 0;   /* sub0 completa: quita el overlay @0x359f6 */
         return 1;
     }
+    g_fade_flag = 1;   /* 1a ejecucion del sub1: req de setCutScene @0x35210 */
     if (g_fade_level < 0xf0) { g_fade_level += 15; return 0; }
     g_fade_level = 0xff;
     return 1;
@@ -1664,8 +1670,11 @@ static int world_setup(int leader_char)
     memset(&g_cs, 0, sizeof g_cs);
     memset(&g_csenv, 0, sizeof g_csenv);
     g_cs_active = 0;
-    g_fade_level = 0;
-    g_fade_flag = 0;
+    /* nueva partida/entrada al mapa: overlay en negro (flag=1, latch=0,
+     * nivel=0xff @0x52696-0x526aa y @0x5d948-0x5d95e); la cutscene de
+     * entrada lo revela con su op6 sub0 (cs3 S9). */
+    g_fade_level = 0xff;
+    g_fade_flag = 1;
     g_map_entry_pending = 1;
     g_csenv.ud = NULL;
     g_csenv.gate = 0;                     /* byte 0x894E8, siempre 0 */
@@ -2223,6 +2232,22 @@ int main(int argc, char **argv)
             g_map_entry_pending = 0;
             event_put(&g_eenv, 2, 4, 0, 0);
             event_run(&g_eenv);
+        }
+
+        /* revelado al volver a playing con el overlay en negro (fin de
+         * cutscene que acaba en op6 sub1, p.ej. cs5 -> teleport rec 3):
+         * el escritor de ese revelado no esta identificado en .text (los
+         * unicos writers de flag/nivel son 0x52696/0x5d948 y el op6); el
+         * video (refs s93-95) muestra un revelado gradual del mismo ritmo
+         * que el sub0 (~17 frames). Aproximacion M2x: tick sub0 cuando no
+         * hay cutscene activa. */
+        if (!g_cs_active && g_fade_flag && g_fade_level > 0) {
+            if (g_fade_level > 15)
+                g_fade_level -= 15;
+            else {
+                g_fade_level = 0;
+                g_fade_flag = 0;
+            }
         }
 
         g_dlg_img_number = sel_hero;   /* dialogImgNumber */
@@ -2842,11 +2867,11 @@ int main(int argc, char **argv)
             }
         }
 
-        /* overlay del fade (op 6 @0x356cc): el flag @0x89480 lo activa el
-         * IN @0x3574a y lo quita el OUT al completar @0x356ec; nivel
-         * @0x89488: 0=negro, 0xff=visible. En bss flag=0: sin overlay. */
-        if (g_fade_flag && g_fade_level < 0xff)
-            fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x000000, 255 - g_fade_level);
+        /* overlay del fade (pintor JNI @0x33dd6 -> rect 0x79370): rect
+         * negro (latch @0x89484 = 0) con alfa = nivel @0x89488 mientras el
+         * flag @0x89480 este activo; el op6 @0x356cc lo anima. */
+        if (g_fade_flag && g_fade_level > 0)
+            fe_fill_rect(vp, 0, 0, vp->w, vp->h, 0x000000, g_fade_level);
 
         /* efecto de cutscene (drawCutScene @0x58154, rama del efecto):
          * mientras el op 11 tiene el efecto activo (img_b = sub 0/1),

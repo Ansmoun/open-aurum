@@ -462,7 +462,10 @@ struct Shop {
     int (*get_image_string_length)(const char *s);  /* bl 0x71e64 */
     int gisl_count;
     int gisl_last;
-    void (*get_item_str_color)(int c);       /* bl 0x39b40 */
+    int (*get_item_str_color)(int c);        /* bl 0x39b40: RETORNA
+                                  * el color (usado por
+                                  * drawItemSimpleInfoUsingItemIdFor
+                                  * Craft u11) */
     int gisc_count;
     int gisc_last;
     void (*gl_draw_string)(const char *s, int x, int y, int f);
@@ -710,6 +713,16 @@ void shop_draw_craft_crystal_popup(Shop *s);
 
 /* drawCraftItemPopup @ELF 0x2f864 (Ghidra 0x3f864). */
 void shop_draw_craft_item_popup(Shop *s);
+
+/* drawItemSimpleInfoUsingItemIdForCraft @ELF 0x2f5bc..0x2f664
+ * (Ghidra 0x3f5bc). param_2 (r1) NO se usa en el asm; solo y (r2,
+ * [sp,0x20]). itemdb = *(GOT 0x792e0) (entradas 9B: +1 color, +3
+ * fila, +8 tipo), sprtab = *(GOT 0x792dc), x-anchor = *ds_split
+ * (0x79210), namebase 0x792fc, namebuf 0x7922c; color default
+ * 0x84ff (literal @0x2f670) si db[9id+1] == 0. */
+void shop_draw_item_simple_info_using_item_id_for_craft(Shop *s,
+                                                        int id,
+                                                        int y);
 
 /* craftItemPopupKey @ELF 0x2b274..0x2b28c (Ghidra 0x3b274).
  * questionPopupKey() != 0 && (s8)g_10ede0 == 0 (ldrsb de *(GOT

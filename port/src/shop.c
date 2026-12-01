@@ -1141,12 +1141,15 @@ static int inv_str_len(Shop *s)
     return r;
 }
 
-static void inv_item_str_color(Shop *s, int c)
+static int inv_item_str_color(Shop *s, int c)
 {
+    int r = 0;
+
     s->gisc_count++;
     s->gisc_last = c;
     if (s->get_item_str_color)
-        s->get_item_str_color(c);
+        r = s->get_item_str_color(c);
+    return r;
 }
 
 static void inv_draw_string(Shop *s, int x, int y, int f)
@@ -2130,4 +2133,46 @@ void shop_craft_item_popup_touch(Shop *s)
 {
     if (s->question_popup_touch)        /* bl 0x27b84 @0x28346 */
         s->question_popup_touch();
+}
+
+/* == drawItemSimpleInfoUsingItemIdForCraft @ELF 0x2f5bc..0x2f664 ======
+ * (unidad 11) ======================================================== */
+
+#define DIC_COLOR_DEF 0x84ff    /* literal @0x2f670 (db[9id+1] == 0) */
+
+void shop_draw_item_simple_info_using_item_id_for_craft(Shop *s,
+                                                        int id,
+                                                        int y)
+{
+    const uint8_t *db = (const uint8_t *)s->inv_itemdb;
+    const uint8_t *e;
+    const char *src;
+    int c, color, split, len, x, spr;
+
+    if (!db || !s->inv_sprtab || !s->ds_split || !s->inv_namebase ||
+        !s->inv_namebuf)
+        return;
+    e = db + id * 9;                    /* lsls #3 + adds @0x2f5ca-ce */
+    c = (int8_t)e[1];                   /* ldrsb +1 @0x2f5d4 */
+    color = inv_item_str_color(s, c);   /* bl 0x29b40 @0x2f5d6 */
+    if (c == 0)                         /* cmp/bne @0x2f5e2-e4 */
+        color = DIC_COLOR_DEF;          /* ldr literal @0x2f5e6-e8 */
+    split = *s->ds_split;               /* *(GOT 0x79210) @0x2f5f0-f2 */
+    src = (const char *)s->inv_namebase +
+          (ptrdiff_t)id * 0x2d;         /* muls #0x2d @0x2f5ec-f8 */
+    s->gisl_count++;
+    len = s->get_image_string_length ?
+        s->get_image_string_length(src) : 0;
+                                            /* bl 0x61e64 @0x2f5fc */
+    s->gisl_last = len;
+    x = split - (len + 0x1e) / 2;       /* @0x2f600-8 */
+    spr = s->inv_sprtab[(int8_t)e[8]];  /* ldrsb +8, lsls #2
+                                         * @0x2f616-1e */
+    ds_sub_image_full(s, x, y + 3, 0x12, 0x12, spr,
+                      (int8_t)e[3] * 0x12, 0, 0, 0);
+                                            /* bl 0x69618 @0x2f63c */
+    inv_set_color(s, color);            /* bl 0x69228 @0x2f642 */
+    strcpy(s->inv_namebuf, src);        /* blx 0x1ad28 @0x2f64e */
+    inv_draw_string(s, x + 0x1e, y + 5, 0);
+                                            /* bl 0x6c414 @0x2f65e */
 }

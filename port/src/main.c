@@ -743,9 +743,12 @@ static int inv_str_len(const char *s)
     return shop_inv_slen_v;
 }
 
-static void inv_item_str_color(int c)
+static int shop_inv_scol_v;
+
+static int inv_item_str_color(int c)
 {
     inv_log("g%d", c);
+    return shop_inv_scol_v;
 }
 
 static void inv_draw_string(const char *s, int x, int y, int f)
@@ -3913,6 +3916,101 @@ int main(int argc, char **argv)
             printf("buf=%s giit=%d gitc=%d gsc=%d gds=%d\n",
                    cip_namebuf, s->giit_count, s->gitc_count,
                    s->gsc_count, s->gds_count);
+        } else if (!strcmp(fn, "dicinfo")) {
+            /* shop dicinfo [k=v ...] — drawItemSimpleInfoUsingItemId
+             * ForCraft @0x2f5bc. id=/y=: args r0/r2 (r1 SIN uso en el
+             * asm). split=: *ds_split (GOT 0x79210). slen=: retorno de
+             * getImageStringLength (bl 0x61e64). scol=: retorno de
+             * getItemStrColor (bl 0x29b40; se ignora si db[9id+1]==0,
+             * color default 0x84ff). db=: bytes planos (9 por entrada,
+             * itemdb GOT 0x792e0). spt=: sprtab (GOT 0x792dc, con
+             * guarda delante para indices s8 negativos). names=:
+             * registros de 0x2d separados por '|' (namebase 0x792fc).
+             * Salida ops= (g/l/J/c/d), buf= (namebuf tras el strcpy)
+             * y contadores gisl=/gisc=/J=/gsc=/gds=. */
+            static uint8_t dic_db[64 * 9];
+            static int32_t dic_sprarea[32768 + 128];
+            int32_t *dic_spr = dic_sprarea + 32768;
+            static char dic_narea[0x2d * 32768 + 0x2d * 8];
+            char *dic_nbase = dic_narea + 0x2d * 32768;
+            static char dic_namebuf[0x40];
+            int dic_id = 0, dic_y = 0, dic_split = 0, nodb = 0;
+            int nd = 0, ns = 0;
+
+            memset(dic_db, 0, sizeof dic_db);
+            memset(dic_sprarea, 0, sizeof dic_sprarea);
+            memset(dic_narea, 0, sizeof dic_narea);
+            memset(dic_namebuf, 0, sizeof dic_namebuf);
+            shop_inv_scol_v = 0;
+            shop_inv_slen_v = 0;
+            shop_inv_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "id=", 3))
+                    dic_id = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "y=", 2))
+                    dic_y = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    dic_split = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "slen=", 5))
+                    shop_inv_slen_v = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "scol=", 5))
+                    shop_inv_scol_v = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "nodb=", 5))
+                    nodb = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+
+                    while (*p && nd < 64 * 9) {
+                        dic_db[nd++] =
+                            (uint8_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+
+                    while (*p && ns < 128) {
+                        dic_spr[ns++] =
+                            (int32_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int rec = 0, col = 0;
+
+                    while (*p && rec < 64) {
+                        if (*p == '|') {
+                            p++;
+                            rec++;
+                            col = 0;
+                        } else if (col < 0x2d) {
+                            dic_nbase[rec * 0x2d + col++] = *p++;
+                        } else {
+                            p++;
+                        }
+                    }
+                }
+            }
+            if (!nodb)
+                s->inv_itemdb = dic_db;
+            s->inv_sprtab = dic_spr;
+            s->ds_split = &dic_split;
+            s->inv_namebase = dic_nbase;
+            s->inv_namebuf = dic_namebuf;
+            s->get_item_str_color = inv_item_str_color;
+            s->get_image_string_length = inv_str_len;
+            s->grp_set_color = inv_set_color;
+            s->gl_draw_string = inv_draw_string;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            shop_draw_item_simple_info_using_item_id_for_craft(
+                s, dic_id, dic_y);
+            printf("ops=%s\n", shop_inv_ops);
+            printf("buf=%s gisl=%d gisc=%d J=%d gsc=%d gds=%d\n",
+                   dic_namebuf, s->gisl_count, s->gisc_count,
+                   s->gsi9_count, s->gsc_count, s->gds_count);
         } else if (!strcmp(fn, "cikey")) {
             /* shop cikey [k=v ...] — craftItemPopupKey @0x2b274.
              * qkr=: retorno de questionPopupKey (bl 0x2b1f8, llamada

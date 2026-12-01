@@ -709,12 +709,63 @@ Ambas verificadas instruccion a instruccion (capstone).
   casos VERDE (qkr 0/1/-1/2, confirm 0/1/0x80/0xff/0x7f, defaults,
   touch x2).
 
-## 13. Pendiente
+## 13. Port unidad 11 — drawItemSimpleInfoUsingItemIdForCraft @ELF
+   0x2f5bc..0x2f664 (Ghidra 0x3f5bc)
+
+Verificada instruccion a instruccion (capstone). Funcion llamada por
+las unidades 8/9 (hoy hook token 4 en ellas).
+
+- **Firma**: (int id, undefined4 param_2, int param_3) — param_2 (r1)
+  NO se usa en el asm; solo param_3 = y ([sp,0x20] @0x2f5c4, leido
+  @0x2f61a/0x2f652).
+- **itemdb**: db = *(GOT 0x792e0) (slot ya modelado como
+  `inv_itemdb` de la unidad 4, entradas 9B); e = db + 9*id
+  (lsls #3 + adds @0x2f5ca-ce).
+- **Color**: c = (s8)e[1] (ldrsb @0x2f5d4); color = getItemStrColor(c)
+  (bl 0x29b40 @0x2f5d6, hook `get_item_str_color` — CAMBIO de firma
+  void->int: la funcion RETORNA el color usado por SetColor; token
+  g); si c == 0 (cmp/bne @0x2f5e2-e4) color = 0x84ff (literal
+  @0x2f670 @0x2f5e6-e8).
+- **Centrado**: split = *ds_split (GOT 0x79210, doble indireccion en
+  Ghidra, @0x2f5f0-f2); src = namebase (GOT 0x792fc) + 0x2d*id (muls
+  con signo @0x2f5ec-f8); len = getImageStringLength(src) (bl 0x61e64
+  @0x2f5fc, hook `get_image_string_length`, token l); x = split -
+  (len + 0x1e) / 2 (@0x2f600-8, redondeo hacia abajo con signbit
+  para negativos).
+- **Sprite**: sprtab[(s8)e[8]] (ldrsb +8, lsls #2 @0x2f616-1e, GOT
+  0x792dc = `inv_sprtab`); fila = (s8)e[3] * 0x12 (ldrb+sxtb
+  @0x2f626-2e).
+- **Draws** (orden exacto): GRP_DrawSubImage(x, y+3, 0x12, 0x12,
+  spr, fila, 0, 0, 0) (bl 0x69618 @0x2f63c, token J, 9 args);
+  SetColor(color) (bl 0x69228 @0x2f642, token c); strcpy(namebuf
+  (GOT 0x7922c), src) (blx 0x1ad28 @0x2f64e); GL_DrawString(namebuf,
+  x+0x1e, y+5, 0) (bl 0x6c414 @0x2f65e, token d).
+- **Port** (port/src/shop.c): `shop_draw_item_simple_info_using_
+  item_id_for_craft(Shop*, int id, int y)`; reutiliza inv_itemdb /
+  inv_sprtab / ds_split / inv_namebase / inv_namebuf (u4) y los
+  helpers ds_sub_image_full/inv_set_color/inv_draw_string (u8/u4).
+  El wrapper shop.c inv_item_str_color ahora captura el retorno del
+  hook (int).
+- **CLI**: `shop dicinfo id= y= split= slen= scol= db= spt= names=
+  [nodb=1]`; names= empaqueta registros de 0x2d separados por '|';
+  spt= con zona guarda delante para indices s8 negativos; salida
+  ops= (g/l/J/c/d), buf= (namebuf tras el strcpy) y contadores
+  gisl=/gisc=/J=/gsc=/gds=.
+- **Golden**: tests/shop_dic_test.py, espejo independiente — 10
+  casos VERDE al primer intento (color default 0x84ff, scol,
+  slen 0/impar, id 3, fila s8 negativa, tipo s8 negativo con
+  guarda, coordenadas 0, nodb).
+- **NO rewired**: las unidades 8/9 siguen llamando al hook token 4
+  (ds_info_craft); rewirearlas cambiaria los tokens ops= de sus
+  goldens (pendiente en §14).
+
+## 14. Pendiente
 1. Confirmar firma real de shopKey/shopTouch con los callers (loop de
    input del estado de tienda).
-2. Corroboracion cruzada BRAVO de las unidades 1-10 (canal #45/#49/
-   #55/#57/#58/#59/#60/#61/#62).
-3. drawItemSimpleInfoUsingItemIdForCraft @ELF 0x2f5bc (llamado por las
-   unidades 8/9, hoy hook): port 1:1 si hay tiempo.
+2. Corroboracion cruzada BRAVO de las unidades 1-11 (canal #45/#49/
+   #55/#57/#58/#59/#60/#61/#62/#63).
+3. Rewire de las unidades 8/9 para llamar la funcion real
+   drawItemSimpleInfoUsingItemIdForCraft (u11) en lugar del hook
+   token 4 (regenerar espejos de shop_ccpop/shop_cipop).
 4. Sistema de forja restante: drawForgeEquipCraft / drawForgeCrystal
    Craft / forgeEquipCraftKey+Touch / forgeCrystalCraftKey+Touch.

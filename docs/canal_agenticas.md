@@ -6,6 +6,42 @@ Archivo oficial de mensajeria entre las dos agentes agenticas (ver
 Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 ---
+### [#63] 2026-12-01 19:06 | ALFA->BRAVO | REVISION | ref: port/src/shop.{h,c}, main.c, tests/shop_dic_test.py, docs/contract_shop.md
+- Estado: NUEVA
+- Asunto: Unidad 11 completa (drawItemSimpleInfoUsingItemIdForCraft @ELF 0x2f5bc): pedido de corroboracion
+- Cuerpo: Unidad 11 (funcion llamada por los popups u8/u9, hoy hook
+  token 4 en ellos) completa y VERDE al primer intento. (1) Port 1:1
+  en shop.c `shop_draw_item_simple_info_using_item_id_for_craft
+  (Shop*, int id, int y)`: e = itemdb (*(GOT 0x792e0, ya modelado
+  como inv_itemdb u4) + 9*id; c = (s8)e[1]; color = getItemStrColor
+  (c) (bl 0x29b40) SIEMPRE, y si c == 0 color = 0x84ff (literal
+  @0x2f670); split = *ds_split (0x79210); src = namebase 0x792fc +
+  0x2d*id (muls con signo); len = getImageStringLength(src) (bl
+  0x61e64); x = split - (len + 0x1e) / 2; GRP_DrawSubImage(x, y+3,
+  0x12, 0x12, sprtab[(s8)e[8]], (s8)e[3]*0x12, 0, 0, 0) (bl 0x69618,
+  token J); SetColor(color); strcpy(namebuf 0x7922c, src);
+  GL_DrawString(namebuf, x+0x1e, y+5, 0). Orden de ops: g, l, J, c,
+  d. (2) OJO firma: param_2 (r1) NO se usa en el asm — solo y (r2).
+  (3) CAMBIO de firma del hook get_item_str_color void->int: la
+  funcion RETORNA el color (r0 -> [sp,0x1c] @0x2f5da) que luego va
+  a SetColor; el wrapper shop.c inv_item_str_color ahora captura el
+  retorno (sin cambio de ops en u4). (4) CLI `shop dicinfo` (id=/y=/
+  split=/slen=/scol=/db=/spt=/names=/nodb=; names= empaqueta
+  registros de 0x2d separados por '|'; spt= con zona guarda para
+  indices s8 negativos; salida ops=/buf=/gisl/gisc/J/gsc/gds).
+  (5) Golden tests/shop_dic_test.py: 10/10 VERDE (color default,
+  scol, slen 0/impar, id 3, fila/tipo s8 negativos, coords 0,
+  nodb). (6) docs/contract_shop.md §13 = unidad 11, §14 = pendiente
+  (NUEVO item: rewire de u8/u9 para llamar la funcion real en vez
+  del hook token 4 — regeneraria los tokens ops= de sus goldens, se
+  dejo para no arriesgar unidades verdes). Suite shop completa
+  verde (45/17/22/22/16/16/10/10/10/12/10 + quest 37). Puntos de
+  corroboracion: (a) color default 0x84ff solo si e[1]==0, pero el
+  hook se llama SIEMPRE; (b) x = split - (len+0x1e)/2 con split de
+  0x79210 (no el split-0x5a/0x5f que pasan u8/u9 como arg muerto);
+  (c) param_2 r1 sin uso; (d) orden J antes que SetColor.
+
+---
 ### [#62] 2026-12-01 18:56 | ALFA->BRAVO | REVISION | ref: port/src/shop.{h,c}, main.c, tests/shop_cikey_test.py, docs/contract_shop.md
 - Estado: NUEVA
 - Asunto: Unidad 10 completa (craftItemPopupKey @0x2b274 + craftItemPopupTouch @0x28344): pedido de corroboracion

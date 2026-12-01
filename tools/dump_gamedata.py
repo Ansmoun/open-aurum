@@ -73,6 +73,40 @@ BYTE_TABLES = (
     # (decideRunByRandomRate @0x6bb80).
     ("QUEST_TABLE", 0xcb904, 584),
     ("DROP_TABLE", 0xcbb4c, 130),
+    # Subsistema cash dungeon (addKill @0x5af28 + initCashDungeonMonsterCount
+    # @0x25afc): 22 entradas x 0x18 @0xc357e (GOT 0x79500). entry[+0] (s16)
+    # id de mapa (getCashDungeonMapIndex @0x25ad0 compara con ldrsh),
+    # entry[+2] (u8) count inicial de monstruos (0x0f; ultima 0x01),
+    # entry[+4..] 10 x (s16) ids de monstruo del mapa.
+    ("CASH_DUNGEON_TABLE", 0xc357e, 22 * 0x18),
+    # Segunda mitad de getRewardFromTarget @0x50d9c (tail @0x51152..0x515e8):
+    # REWARD_B4_ITEMS: tabla u16[8] leida en la rama B==4 @0x51194 (base
+    #   0x77840 lit 0x266a4 + PC 0x5119c, +0x4e); ids de item 0x284..0x2b5.
+    # REWARD_B2_ITEMS: tabla u16[10] leida en la rama *P<0 && B==2 @0x51200
+    #   (base 0x77840 lit 0x26638 + PC 0x51208, +0x5e); ids 0x310..0x31f.
+    ("REWARD_B4_ITEMS", 0x7788e, 16),
+    ("REWARD_B2_ITEMS", 0x7789e, 20),
+    # Tabla de pesos del loop multi-drop @0x512dc: 4 ventanas CONTIGUAS de
+    # 4 filas x 6 u16 (stride fila 12 bytes), cada fila suma 100. La fila la
+    # elige (s8)[sp+0x24] (= tipo de enemigo; tipos 1/4 -> fila 1) y la
+    # columna el jumptable @0x512e8: B'0 -> +0x90 (0x7ee16), B'1 -> +0x30
+    # (0x7edb6), B'2 -> +0x60 (0x7ede6), B'3 -> +0x00 (0x7ed86).
+    ("REWARD_WEIGHTS", 0x7ed86, 0xc0),
+    # kindTable @0x7ed80 (6 u8, via GOT 0x79b3c): convierte la columna
+    # elegida en kind 0..5 del switch @0x51338.
+    ("REWARD_KIND_TAB", 0x7ed80, 6),
+    # Opciones de equip del kind 2 @0x51344: optBase u16[8] (4 filas x 2:
+    # p1 tasa directa, p2 rescate p2*100/(100-p1) con __aeabi_uidiv SIN
+    # signo @0x6e9b8; byte-offset de fila = (s8)[sp+0x24]*4) y optKind
+    # u8[2] (0 -> path A @0x5144c, 1 -> path B @0x5148c).
+    ("REWARD_OPT_KIND", 0x7ed6e, 2),
+    ("REWARD_OPT_BASE", 0x7ed70, 16),
+    # Tabla de stats por grupo enemigo @0xd91c8 (GOT 0x79bb8), filas de
+    # 0x1a indexadas por (s16)u[+2]: +0 (u16) V del ajuste kind 2
+    # (@0x514ce: V-3<=2 o V==7 -> +1; V==6 -> +2), +0xc (u16) item del
+    # kind 5 @0x5153c, +0xe (u16) item del kind 3 @0x513d6. Se dumpan 258
+    # filas: el maximo id de grupo en QUEST/DROP/CASH_DUNGEON es 257.
+    ("GRP_TABLE", 0xd91c8, 258 * 0x1a),
 )
 
 

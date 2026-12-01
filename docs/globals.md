@@ -39,6 +39,11 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10edec | int game_menu_status;        /* 0x10edec (GOT 0x8969c) */ |
 | 0x10edf0 | unsigned char cursor;        /* 0x10edf0 (GOT 0x8925c) */ |
 | 0x10ee80 | - ptrArray por slot → .bss (0x10f82c helmet ... 0x10ee80 etc), stride 4 por id de traje. (+3) |
+| 0x10ee48 | Contadores de kills por kind (int[], indexado `(s8)*(u8*)0x110a20 * 4`): addKill @0x5af28 hace `(int*)(0x10ee48+kind*4)++` (GOT 0x79268, ldr/str 0x5af40..44). Solo addKill los referencia. |
+| 0x10e958 | Struct cash dungeon 0x17 B = {u8 idx_mapa; u8 restantes[22]} (GOT 0x79504/0x79500): initCashDungeonMonsterCount @0x25afc memset 0x17 + copia entry[+2] de CASH_DUNGEON_TABLE @0xc357e (22 x 0x18, ids 199..220) a restantes[i]; updateCashDungeonMonsterTotalCount @0x25b30 decrementa restantes[(s8)restantes[0]+1] si (s8)>0 (lo llama addKill por cada kill); getCashDungeonMonsterTotalCount @0x25b50 = strb idx en restantes[0] y devuelve (s8)restantes[idx+1]; getCashDungeonMapIndex @0x25ad0 busca entry[+0] (s16) y devuelve idx o -1. |
+| 0x110a20 | Byte kind del ultimo objetivo muerto (GOT 0x7927c): addKill @0x5af28 lo lee con ldrsb (0x5af38) para indexar contadores y racha; successSaveFileUpload @0x1dc74 lo pone a 0. |
+| 0x11c428 | Cluster kill-streak 0x11c428..0x11c439 (GOT 0x79c24..0x79c58): 0x11c428 u8 flag 0xf multi-kill (addKill @0x5af78; decae por frame en updateKill @0x5b078), 0x11c429 u8 timer, 0x11c42a u8 copia racha, 0x11c42b u8 (0xff cuando contador UI <= 0, updateKill @0x5b0b8), 0x11c42c u8 (solo quirk de resetKill), 0x11c42d u8 timer de UI, 0x11c42e u16 contador de UI (drawImageNumber en drawKill @0x5b11c), 0x11c430 u16 N (updateKill transfiere N-1 a 0x11c42e cuando el timer expira), 0x11c432 u16 racha (addKill @0x5af5a..62: kills en el mismo frame del contador 0x1ea100), 0x11c438 int frame del ultimo kill (comparado en addKill @0x5af56). resetKill @0x5aeb4 los pone a 0 salvo QUIRK: 0x11c42b/0x11c42c reciben 0x38 (byte bajo del puntero 0x11c438, strb r1 @0x5aeee/0x5aef6). |
+| 0x1ea100 | Contador de frames global (int): updateGame2 @0x22d40 lo incrementa y envuelve en 0xf4240 (kill_frame_tick en kill.c); addKill lo compara contra 0x11c438 para la racha de kills por frame.; tambien counter_b +1 por drawMapObject en el tick (0x1ea100/0x10fdb0). |
 | 0x10ef30 | \| boots  \| 0x10ef30        \| 0x7c516       \| 0x7c504        \| (+1) |
 | 0x10efe8 | \| lh     \| 0x10efe8        \| 0x7c586       \| 0x7c572        \| (+1) |
 | 0x10f0a8 | \| rh     \| 0x10f0a8        \| 0x7c5ff       \| 0x7c5e6        \| (+1) |
@@ -109,13 +114,28 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x1dc1ac | - ELF 0x1019fc unit array (stride 0x1e0), 0x1dc1ac tabla de objetos (0x10/obj), (+1) |
 | 0x1dc1b4 | - ELF 0x1dc1b8/0x1dc1b4 camara publicada para el resto del motor. (+1) |
 | 0x1dc1b8 | - Antes de blitear, escribe camX_draw/camY_draw en globals ELF 0x1dc1b8 / (+1) |
-| 0x1ea100 | * 0x1ea100/0x10fdb0 (counter_b +1 por drawMapObject en el tick); (+4) |
 | 0x1ec180 | (= Ghidra 0x1ec180-0x1ec1a0; misma zona que usa updateCamera): |
 | 0x1ec184 | * contadores de pantalla (SCRWIDTH 0x1ec190, CX 0x1ec188, CY 0x1ec184) |
 | 0x1ec188 | * contadores de pantalla (SCRWIDTH 0x1ec190, CX 0x1ec188, CY 0x1ec184) |
 | 0x1ec18c | /* screenW/screenH 0x1ec190/0x1ec18c: ahora vienen del canvas dinamico |
 | 0x1ec190 | * contadores de pantalla (SCRWIDTH 0x1ec190, CX 0x1ec188, CY 0x1ec184) (+1) |
 | 0x1ec1a0 | (= Ghidra 0x1ec180-0x1ec1a0; misma zona que usa updateCamera): |
+| 0x771ac | String rodata "New Boar King Spawned!": el bloque boss de getRewardFromTarget @0x50d9c lo pasa a setSimpleInfo @0x4bf24 (ldr r0, =0x771ac @0x51080). |
+| 0x7788e | REWARD_B4_ITEMS @0x7788e (u16[8] = {0x284,0x28b,0x292,0x299,0x2a0,0x2a7,0x2ae,0x2b5}): rama B==4 del tail de getRewardFromTarget @0x51194 (GOT 0x798c8 via lit 0xfffff928). |
+| 0x7789e | REWARD_B2_ITEMS @0x7789e (u16[10] = {0x310,0x310,0x31f,0x31f,0x314,0x314,0x311,0x311,0x311,0x31c}): rama *pTime<0 && B==2 @0x51200 (getRandom(10), >9 -> 0x311). |
+| 0x7d01c | pTime (int, .data init 0x101d0, GOT 0x798c8): tail de getRewardFromTarget @0x511e0; si *pTime < 0 dropea item especial (B2_ITEMS/0x311) y lo resetea a 0x3840 (B==2) o 0x101d0 (resto), con 0x7530 si b2AltFlag != 0. |
+| 0x7ed6e | REWARD_OPT_KIND @0x7ed6e (u8[2] = {0,1}): elige path A/B del kind 2 en el tail de getRewardFromTarget @0x513e4 (GOT 0xfffffc90 -> 0x79b24). |
+| 0x7ed70 | REWARD_OPT_BASE @0x7ed70 (u16[8], filas (p1,p2) por type: {90,100},{70,30},{50,50},{50,100}): decide doble del kind 2 @0x51352/0x51374; segunda tasa = 100*p2/(100-p1) (__divsi3 @0x51370). |
+| 0x7ed80 | REWARD_KIND_TAB @0x7ed80 (u8[6] = {0,1,2,3,4,5}): mapea el indice de la seleccion ponderada a kind @0x51318 (GOT 0x79b3c, lit 0xfffffc88). |
+| 0x7ed86 | REWARD_WEIGHTS @0x7ed86 (0xc0 = 4 ventanas x 4 filas x 6 u16, fila suma 100): seleccion ponderada del tail @0x512e8; la ventana la da slot20 (B'0 -> +0x90, B'1 -> +0x30, B'2 -> +0x60, B'3 -> +0, GOT 0x79b30/0x79b2c/0x79b34/0x79b38) y la fila (s8)type*12. |
+| 0x1062e8 | b2AltFlag (u8, GOT 0x7930c): si != 0, el reset de pTime en la rama B==2 del tail escribe 0x7530 en vez de 0x3840 (getRewardFromTarget @0x5123c). |
+| 0x110006 | lastType (u8, GOT 0x79b28): el tail de getRewardFromTarget guarda (u8)type tras el switch de limites @0x512a6 (type 1/4 se reescriben a 1 antes). |
+| 0x110a11 | bossFlagA (u8 = 0, GOT 0x79ad4): el bloque boss de getRewardFromTarget lo pone a 0 @0x50ff6. |
+| 0x110a12 | bossFlagD (u8, GOT 0x798d8): el bloque boss lo pone a 0 @0x5106a (tras el jumptable o via bhi). |
+| 0x110a18 | bossB (u16, write, GOT 0x798d4): jumptable del boss @0x51038 escribe {0x18,0x1a,0x16,0x1a,0x20,0x19} segun idx (wrap mod 6 de bossSeed). |
+| 0x110a1a | bossA (u16, write, GOT 0x798d0): jumptable del boss escribe {0x16,0x19,0x1b,0x14,0x1b,0x26}. |
+| 0x110a1c | bossSeed (u16, read/write, GOT 0x798cc): el bloque boss hace r4 = (u16)(bossSeed - 0xee + getRandom(4)) @0x50ffe, wrap -6 si (s16)>5, luego store (u16)(r4 + 0xef) y loop de spawns mientras (s8)(getRandom(4)+5) > (s16)r4. |
+| 0x110a1e | b4State (u8, read, GOT 0x79598): rama B==4 del tail @0x51188; si (s8)==8 usa getRandom(8) como indice y suma 1 extra al item. |
 | 0x781ec | - `.got` (sh_addr=0x791ec, sh_offset=0x781ec) y `.data` (sh_addr=0x7a000, |
 | 0x78df0 | * Fuente: extracted/pdc/setUnitStatus.c (Ghidra 0x78df0 -> ELF 0x68df0), |
 | 0x78ecc | * updateUnitActionCount.c (0x78ecc -> 0x68ecc), spawnBossMonster.c |
@@ -147,7 +167,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x799b8 | - Slots: 0x799b8 -> CHAR_DATA @0x10049c (stride 0x1a: +0 kind u8, +2 u16 |
 | 0x79a9c | 0x79a9c -> CLASS_BASE_STAT_DATA @0x100460 (consumidor localizado). |
 | 0x79b98 | @0x110a14 (u16, maptype 5); 0x79b98 -> waveLevel @0x10fdbe (u16, |
-| 0x79bb8 | - **hero_skill_motion @ELF 0xd91c8** (via GOT slot 0x79bb8, R_ARM_RELATIVE): (+1) |
+| 0x79bb8 | - GOT slot 0x79bb8 -> 0xd91c8 = GRP_TABLE (258 filas x 0x1a, indexada por (s16)u[+2]): el tail de getRewardFromTarget lee +0 (V ajuste kind 2), +0xc (item kind 5) y +0xe (item kind 3) via GOT 0x799b8 (lit 0xfffffb04 @0x51482); otra referencia via 0x79bb8 (hero_skill_motion en pdc, revisar consumidor). (+1) |
 | 0x79bf8 | - `skillDescTable` @ELF **0xd9a66** (slot 0x79bf8): entradas de 0x12=18 B, |
 | 0x79c80 | - Se guarda en el global **byte @0x1109cc** (slot GOT 0x79c80) por el setter |
 | 0x79ca0 | **@0x11c470** (slot 0x79ca0) = **timer universal** de la AI de boss |

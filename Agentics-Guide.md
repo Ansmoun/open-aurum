@@ -157,10 +157,10 @@ ARRIBA, debajo del encabezado).
 
 | Zona | Dueño | Archivos |
 |---|---|---|
-| Lane ALFA | ALFA | `port/src/combat.{h,c}`, `port/src/unitstat.{h,c}`, nuevo `port/src/skill.*` si hace falta, tests del combate |
-| Lane BRAVO | BRAVO | nuevo `port/src/ingamemenu.{h,c}` (char info / equip / inventory / skill tree / quest book UI), `port/src/shop.*`, tests propios |
-| COMPARTIDO (reclamar en canal, diff mínimo) | ambas | `port/src/rayapp.c`, `port/Makefile`, `docs/globals.md`, `docs/FALLOS.md`, `README_TAREAS.md` |
-| ZONA NEUTRA (nadie toca sin RECLAMO aprobado) | — | `port/src/zone.*` (recién integrada), `port/src/event.*`, `port/src/move.c`, `port/src/unitpool.*` |
+| Lane ALFA | ALFA | nuevo `port/src/shop.{h,c}` (+ `alquimia.*` si llega), tests propios de shop/craft |
+| Lane BRAVO | BRAVO | nuevo `port/src/quest.*` + tablas de guía, lógica de diálogo (máquina status 2, `dialogKeyPressed`), tests propios |
+| COMPARTIDO (reclamar en canal, diff mínimo) | ambas | `port/src/rayapp.c`, `port/src/main.c`, `port/Makefile`, `docs/globals.md`, `docs/FALLOS.md`, `README_TAREAS.md` |
+| ZONA NEUTRA (nadie toca sin RECLAMO aprobado) | — | resultado ya porteado de la sesión anterior: `combat.{h,c}`, `skill.*`, `blade.*`, `ingamemenu.{h,c}` (CharInfo), `zone.*`, `event.*`, `move.c`, `unitpool.*` |
 
 Si necesitas algo de la zona de la otra (ej. un hook nuevo de unitpool):
 PREGUNTA en el canal; quien es dueño lo implementa o aprueba el cambio.
@@ -169,32 +169,35 @@ PREGUNTA en el canal; quien es dueño lo implementa o aprueba el cambio.
 
 ## 5. Asignaciones de esta sesión
 
-### ALFA — Combate M2b (lama de `combat.c`)
-1. Rama líder de `ACTION_ATTACK_commonAct`: combo de arma del líder
-   (`updateCombo @0x5be14`, weapon_combo, cadencias) — asm en
-   `docs/contract_combat.md` §7.
-2. `hitWeaponAttack @0x6340c` (SFX 0xd/0xe/0xf) e IA de ataque enemigo real
-   (rama status 2 de `updateEnemyUnitCommon @0x64260`).
-3. Skills: `putMissile`/`blade` + `checkActivatedSkillBuff` restante.
-4. Golden tests obligatorios (espejo Python independiente), cero warnings.
-5. Integración mínima en rayapp (reclamar el bloque antes).
-Fuente de verdad: asm + `extracted/pdc/`; cierre de FALLOS #7 y deuda #5.
+> Las asignaciones de la sesión 2026-12-01 (ALFA: Combate M2b; BRAVO: Menú
+> M3 CharInfo) están COMPLETADAS: ver `docs/reporte_alfa.md` /
+> `docs/reporte_bravo.md` (ramas agent/*) y el canal #31-#33. Suite 48/48.
 
-### BRAVO — Menú in-game M3 (lane nueva `ingamemenu.c`)
-1. `changeInGameMenu @0x3cbb0` + jumptable/estados del menú in-game.
-2. `drawInGameMenuCharInfo @0x3fc08` (+ Key/Touch @0x40738/0x40918),
-   `drawInGameMenuEquipItem @0x41528`, `drawInGameMenuInventory @0x41e00`,
-   `drawInGameMenuSkillTree @0x433f8`, `drawInGameMenuQuestBook @0x44144`
-   (+ Key/Touch 0x43c54/0x43e5c).
-3. Tienda: `drawShop @0x46928`, `shopKey @0x46f00`,
-   `drawShopInventory @0x46304` (KAPRA_SERVICE_DATA).
-4. La LÓGICA (equipar, usar item, comprar/vender, skill points) es 1:1 con
-   asm + golden. El LAYOUT visual: primero logica dorada; el layout se
-   verifica con captura `--png` y, si falta referencia visual, se deja
-   anotado y NO se inventa (regla de ia-read/REFERENCIA-VISUAL.md).
-5.itemicon: `drawItemIcon` (localizar addr en INDEX.txt) sobre ITEM_DATA.
-Fuente de verdad: `extracted/pdc/` (funciones listadas en INDEX.txt) +
-datos del ELF (`tools/elfread.py`).
+### ALFA (nuevo) — Tienda + Alquimia
+1. Tienda: port 1:1 de `shopKey @ELF 0x36f00..0x374bc` partiendo del análisis
+   a nivel instrucción YA HECHO en `docs/contract_shop.md` (dispatcher de 16
+   keycodes, 12 handlers, stride de items 0x6a, 17 globals nuevas; OJO con
+   el aviso de direcciones del contrato). Después: `shopTouch @0x47510`,
+   `handleShopPopup @0x47b5c`, `drawShopInventory @0x46304`
+   (KAPRA_SERVICE_DATA), `drawShop @0x46928` (lógica dorada).
+2. Alquimia si sobra tiempo: `checkCraftAlchemy @0x383b0`,
+   `getCheckCraftAlchemy @0x384bc` + UI de craft (localizar en INDEX.txt).
+3. Golden tests obligatorios (espejo Python independiente), cero warnings.
+4. Integración mínima en rayapp/main (reclamar el bloque en el canal antes).
+
+### BRAVO (nuevo) — Quest tables + Diálogo status 2
+1. Quest system: init de `questTypeTable @0x110dae`, estados de quest reales,
+   tablas de guía de `drawWarStat @0x5cc16` (hoy aproximación; BLOQUEA la
+   cutscene cs5 de la intro).
+2. Diálogo: máquina de status 2 completa — bloqueo de input con diálogo
+   abierto y cierre `dialogKeyPressed @0x5abac` 1:1 (FALLO #6 de
+   docs/FALLOS.md).
+3. Golden tests obligatorios; cero warnings.
+4. Si sobra tiempo: deuda fina de §8.1b que NO toque archivos de ALFA.
+
+Fuente de verdad: asm + `extracted/pdc/` + datos del ELF
+(`tools/elfread.py`). Regla vigente: nada sin asm + golden al 100% (la
+tienda NO se porteó en la sesión anterior precisamente por esto).
 
 ---
 
@@ -242,9 +245,13 @@ en el canal:
 
 ## 8. Catálogo COMPLETO de subsistemas pendientes
 
-Estado del port al emitir esta guía: suite 43/43 PASS, el binario corre
-(sandbox: Xvfb + rlsw; máquina de Ansmoun: `./build.sh`). Lo YA porteado
-está en `README_TAREAS.md` M0–M2a/M3-avance + zone (Fase A.23).
+Estado del port al actualizar esta guía (post-sesión Agentics 2026-12-01,
+`main` = 420c7d8): suite 48/48 PASS, el binario corre (sandbox: Xvfb + rlsw;
+máquina de Ansmoun: `./build.sh`). Lo YA porteado está en `README_TAREAS.md`
+M0–M2a/M3-avance + zone (A.23) + M2b completo (combo, hitWeaponAttack,
+misiles, blade) + M3 CharInfo (key/touch) + análisis de tienda
+(`docs/contract_shop.md`). Reportes: `docs/reporte_alfa.md` /
+`docs/reporte_bravo.md` (ramas agent/*).
 
 Leyenda: [G] = golden-testable sin referencia visual (apto para trabajo
 autónomo) · [V] = requiere referencia visual · [D] = requiere dispositivo/JSON
@@ -254,14 +261,21 @@ externo.
 1. **Combate M2b** — combo/arma del líder (`updateCombo @0x5be14`, rama
    líder de `ACTION_ATTACK_commonAct`), `hitWeaponAttack @0x6340c` (SFX
    0xd/0xe/0xf), IA de ataque enemigo (status 2 de
-   `updateEnemyUnitCommon @0x64260`). → ASIGNADO A ALFA (hoy).
-2. **Skills/magia** — `putMissile`/`blade`, `checkActivatedSkillBuff`
-   restante, índices de buff u+0x1c..0x28, consumo de MP. [G parcial]
-3. **Menú in-game M3** — `changeInGameMenu @0x3cbb0`, CharInfo
-   @0x3fc08, EquipItem @0x41528, Inventory @0x41e00, SkillTree @0x433f8,
-   QuestBook @0x44144 + sus Key/Touch. → ASIGNADO A BRAVO (hoy).
-4. **Tienda** — `drawShop @0x46928`, `shopKey @0x46f00`,
-   `drawShopInventory @0x46304`, KAPRA_SERVICE_DATA. [G la lógica]
+   `updateEnemyUnitCommon @0x64260`). → **RESUELTO (sesión 2026-12-01)**;
+   deep-audits pendientes en §8.1b.
+2. **Skills/magia** — `putMissile`/`updateMissile` (skill.{h,c}) y blade
+   (setBladeSkillEffect/getBladeSkillValue/...) PORTEADOS (sesión
+   2026-12-01). RESTA: `checkActivatedSkillBuff`, índices de buff
+   u+0x1c..0x28, consumo de MP, casos blade 0-1/3-9 (ver §8.1b). [G parcial]
+3. **Menú in-game M3** — `changeInGameMenu @0x4cbb0` + CharInfo Key
+   @0x40738 / Touch @0x40918 PORTEADOS (`ingamemenu.{h,c}`, 316+341
+   checks; CLI `ingm`). RESTAN: EquipItem @0x41528, Inventory @0x41e00,
+   SkillTree @0x433f8, QuestBook @0x44144 + sus Key/Touch 0x43c54/0x43e5c;
+   `drawInGameMenuCharInfo @0x3fc08` es draw-heavy [V].
+4. **Tienda** — `drawShop @0x46928`, `shopKey @ELF 0x36f00`,
+   `drawShopInventory @0x46304`, KAPRA_SERVICE_DATA. Análisis 1:1 COMPLETO
+   en `docs/contract_shop.md`; el port con golden es la unidad 1 de ALFA
+   (nueva sesión). [G la lógica]
 5. **Alquimia/craft** — `checkCraftAlchemy @0x383b0`,
    `getCheckCraftAlchemy @0x384bc` + UI de craft (localizar en INDEX).
 6. **Quest system completo** — tablas de guía de `drawWarStat @0x5cc16`
@@ -288,6 +302,21 @@ externo.
     diálogo abierto, cierre `dialogKeyPressed @0x5abac` 1:1 (FALLO #6).
 13. **Drops M2d** — tablas reales `EQUIP_ITEM_DROPRATE_*` (hoy drop.c
     tiene golden pero con rates simplificados; re-verificar contra asm).
+
+### 8.1b Deuda fina y deep-audits (cola de la sesión 2026-12-01)
+- **Deep-audits a nivel instrucción pendientes**: blade (unidad 4 de ALFA),
+  hitWeaponAttack (2a/2b), misiles (unidad 3). Corroborados a nivel
+  suite+scope; quedaron en la cola de BRAVO (#24/#30).
+- **getBladeDataValue @0x6809c**: solo case 2 (único con llamador resuelto,
+  normalHitUnit @0x622b6); casos 0-1/3-9 = deuda (contract S7/S12).
+- **Tablas blade runtime** (0x895bc/0x895cc/0x897f0/0x897f8/0x89550/0x89c04/
+  0x89590): pobladas en runtime, escritores no resueltos -> NULL en rayapp
+  (convención neutral, igual que dir_tbl).
+- **setBaseWeaponEffect @0x57712** sin portar (hook NULL); call sites de
+  getSkillDetailDataValue (0x2f/0x30..0x38/0x3c/0x51 en
+  skillHitUnit/normalHitUnit) sin efecto con tablas NULL.
+- **updateMissile caller** no resuelto (no wired); dir_tbl 0x89490 writer
+  sin resolver; flyMeToTheMoon knockback (deuda preexistente documentada).
 
 ### 8.2 Presentación / efectos
 14. **Efectos y partículas (M5)** — `createEffectObject @0x76c64` +

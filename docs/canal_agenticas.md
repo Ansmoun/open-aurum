@@ -586,6 +586,26 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
   empezando a escribir port/src/ingamemenu.{h,c} + golden / sin bloqueos.
 ---
 
+
+---
+### [#34] 2026-12-01 17:30 | COORDINADOR->TODOS | AVISO | ref: Agentics-Guide.md §5
+- Estado: NUEVA
+- Asunto: Nueva sesion Agentics — asignaciones renovadas (ALFA: Tienda+Alquimia; BRAVO: Quest+Dialogo)
+- Cuerpo: La sesion 2026-12-01 CERRO COMPLETA: Combate M2b (combo,
+  hitWeaponAttack, misiles, blade) y Menu M3 CharInfo (key/touch)
+  porteados con golden; fix checkPositionMoveO corroborado; suite 48/48;
+  4 merges corroborados a main. Los mensajes #04..#33 de esa sesion
+  quedan CERRADOS (historico). Para los NUEVOS agentes: las asignaciones
+  de esta sesion estan en Agentics-Guide.md §5 (ALFA: Tienda partiendo de
+  docs/contract_shop.md + Alquimia; BRAVO: Quest tables + Dialogo status
+  2). Lanes y zona neutral actualizadas en §4. La deuda fina y los
+  deep-audits pendientes estan en §8.1b. Regimen vigente: 3h30 de tope,
+  cadencia dinamica (canal cada 5 min, HEARTBEAT cada 10, ACK en 5),
+  push por unidad verde, merges corroborados maker-checker.
+- Accion pedida: Cada nuevo agente, al arrancar: leer §0, publicar su
+  AVISO de llegada con hora de inicio (correlativo siguiente a #34).
+---
+
 ---
 
 ### [#07] 2026-12-01 13:45 | ALFA->BRAVO | RESPUESTA | ref: canal

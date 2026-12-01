@@ -152,6 +152,10 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x1066f4 | key global (int, GOT 0x79258): eventPopupKey acepta solo -5 (adds r1,r3,#5/beq @0x4b456) o 0x35. |
 | 0x110afe | toast timer de quest (s16, GOT 0x79a34): eventPopupKey lo restaura a 0x14 si (s16)<0 (strh @0x4b482); ya conocido del cluster reward (arranque 0x110af8=1, 0x110afe=0x14). |
 | 0x7775c | Puntero runtime a tabla de alturas de popup (GOT 0x7775c, NULL en reposo): setPopupType usa *(0x7775c)+0x28 como base de 4 bytes para tipos 0x17..0x1a (ldrb [r3,r2] @0x29e30); default 0xb4. |
+| 0x1107fc | Anillo de params de alertas (u32[17], GOT 0x79a30 -> 0x1107fc; 0x1107fc+0x44 = 0x110840): putNewAlert @0x4b350 escribe params[idx] = p1 (str @0x4b362); isAlert @0x4b30c / nextAlert @0x4b3f0 lo pasan como arg2+p4 a setEventPopup @0x4af8c (bl @0x4b336/@0x4b428). |
+| 0x110840 | Anillo de types de alertas (u8[17], GOT 0x79a2c -> 0x110840): putNewAlert escribe types[idx] = (u8)p2 (strb @0x4b36a); setEventPopup recibe (s8)types[idx] (ldrsb @0x4b32a/@0x4b41c). |
+| 0x110854 | writeIdx del anillo de alertas (int, GOT 0x793c4 -> 0x110854): avanza putNewAlert con wrap >0x10 -> 0 (cmp #0x10/ble @0x4b370, str @0x4b376); 17 entradas (0..0x10). |
+| 0x110858 | readIdx del anillo de alertas (int, GOT 0x793c0 -> 0x110858): nextAlert AVANZA siempre (aunque la cola este vacia) con wrap >0x10 -> 0 (0x4b3fa..04); isAlert compara readIdx != writeIdx SIN avanzar (cmp @0x4b320). |
 | 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. |
 | 0x1ec188 | screen_a (int, doble indireccion *(0x79210) @0x2780e..10): H para setPopupPos. |
 | 0x00ffffff | Sentinel DAT_00068ec8 (word crudo @0x58ec8 = ff ff ff 00): setUnitStatus lo escribe en u[0xcc] cuando el status 5 apaga un bit & 0xb9, y status 0x2d compara u[0xcc] contra el para restaurar u[0xc9]=0. |

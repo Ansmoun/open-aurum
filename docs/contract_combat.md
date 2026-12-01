@@ -177,10 +177,11 @@ status sobre records.
   skillHitUnit @0x62818): flyMeToTheMoon @0x5778c, shootGrenade @0x5ba0c,
   setShake @0x58124, attackEnemyInRect @0x632e0 / attackEnemyInCircle
   @0x631bc (hoy log de golden).
-- **Skills**: putMissile (attackType 1), setBladeSkillEffect,
-  getSkillDetailDataValue (skill 0x52 del atacante héroe saltada),
-  getSkillDetailDataValue de 0x2f/0x30..0x38/0x3c/0x51 (sin efecto con
-  tablas NULL).
+- **Skills**: putMissile/updateMissile PORTADOS (ver §11); quedan
+  setBladeSkillEffect, getSkillDetailDataValue (skill 0x52 del atacante
+  héroe saltada), getSkillDetailDataValue de 0x2f/0x30..0x38/0x3c/0x51
+  (sin efecto con tablas NULL) y el llamador de updateMissile (probable
+  puntero de funcion; no resuelto en el binario, no se cablea al loop).
 - **M2c (AI enemiga)**: solo queda la jumptable de updateGamePlaying (M4);
   searchAndSetEnemyTarget @0x57b80 ya está portada (enemyai.c,
   enemyai_search_target) y la cadena de ataque enemigo está verificada 1:1
@@ -337,3 +338,69 @@ existe en rayapp.c. Verificacion contra asm (unidad 2b de M2b):
   hitWeaponAttack (EFFECT/SFX/shake/area) dentro del mismo commonAct.
 
 Sin cambios de codigo: la auditoria no encontro divergencias.
+
+## 11. M2b unidad 3: sistema de misiles (PORTADO 1:1)
+
+`port/src/skill.{h,c}` (SkillEnv + hooks). Record de misil: 10 shorts
+(0x14 B) en el array *(int*)0x89a38 (15 slots, 300 B): [0]=id (-100 libre,
+-50 impacto en curso, -1 teledirigido), [1]=px, [2]=py, [3]=p2 (<<1 si
+p5), [4]=target idx (-1 = recto), [5]=shooter idx, [6]=ttl, [7]=0xe (paso
+por tick), [8]=dir, [9]=cnt.
+
+- **searchMissileSlot @0x5b4d0**: primer slot con [0] == -100 (cmp #0x64
+  negado), 15 slots stride 0x14; -1 si no hay.
+- **clearMissile @0x5b494**: slot[0] = 0xff9c en los 15.
+- **putMissile @0x5b4f8**: QUIRK del binario: el indice devuelto por
+  searchMissileSlot (bl @0x5b50c) se IGNORA y siempre se escribe el slot
+  0. Campos: [0]=id; [3]=p2 (&0xffff, <<1 si p5 != 0, asm 0x5b522 lsls
+  #0x11); [1]/[2]=px/py del shooter (u[0x92]/u[0x94]); [4]=target ?
+  (s8)target[0] : -1; [5]=(s8)shooter[0]; [6]=ttl (id==-1: p5 ? 0xb4 :
+  u16 u[0x18]; si no 1000 = 0xfa<<2 @0x5b560); [7]=0xe; [8]=dir
+  (target == -1: (s8)shooter[0x97] @0x5b596; si no getTargetDirection
+  @0x70da2 con (shooter.px, shooter.py, target.px, target.py)); [9]=0.
+- **getTargetDirection @0x70da2** (4 args; el pdc de 6 era espurio):
+  x2==x1 -> (dy<0)<<2; x2<x1 -> 1 / 3-(dy==0) si dy<1; x2>x1 -> 7 /
+  6-(dy!=0) si dy<1.
+- **updateMissile @0x63bb8**: gate **(char**)0x893a0 (pausa) != 0 ->
+  return. Por slot: id==-50 -> cnt++ y >2 libera; id!=-100 -> cnt++ y:
+  target==-1 (recto): step = min(speed, ttl) (asm: ttl-speed si
+  speed>ttl), ttl -= speed, ttl<1 libera, si no px += (s8)dt[dir*2]*step,
+  py += (s8)dt[dir*2+1]*step (dir_tbl = *(int*)0x89490; NULL -> sin
+  movimiento, deuda compartida con hitWeaponAttack); target!=-1
+  (teledirigido): dx/dy contra px/py del target (pool *(int*)0x8935c);
+  si speed < |dx|: px += signo(dx)*speed; elif |dy| <= speed: IMPACTO
+  (rama asimetrica del asm, verificada contra pdc): id!=-1 ->
+  normalHitUnit(shooter, target); id==-1 -> (mapa tipo 6 && target u[+2]
+  == 0x112 && shooter u[0xa6]==1: golpe de boss: setDamagePrint(1,...,1),
+  hp(int u+0x1c)-1, muerte -> setUnitStatus(4) + deleteUnit(2, idx) +
+  setGameStatusGamePlaying(0x11) + setPopupInfo(0,-1,0x871c3,0xfff9d7,-1,1)
+  + play(0xc) + checkDefenseMode; luego decideRun(0x28) ->
+  createParticleObject(px, py-0xf, 1, 7, 0); slot liberado) — si no:
+  normalHitUnit; r==0 libera; r!=0 y shooter u[0xa6]==0: id=-50, snap
+  px/py al target y flyMeToTheMoon(shooter, target, 0x12); a6!=0 libera;
+  cnt=0. Fuera del impacto: si speed < |dy|: py += signo(dy)*speed;
+  ttl -= speed; ttl<1 libera.
+- **Llamador de putMissile**: rama no-lider de commonAct @0x641e2:
+  putMissile(-1, attack_type(=1), target|NULL, attacker, 0) cuando
+  CHAR_DATA[charIdx*0x1a+2] == 1 (target NULL si u[0xa0]!=1 o muerto).
+  Cableado en combat_action_attack_common_act via env->skill.
+
+Hooks (NULL = no-op): setDamagePrint, setUnitStatus, deleteUnit,
+setGameStatusGamePlaying (0x11), setPopupInfo (constantes asm 0x871c3 /
+0xfff9d7), play, checkDefenseMode, createParticleObject,
+decideRunByRandomRate (rng_decide_rate), flyMeToTheMoon (deuda M2b),
+normalHitUnit (combat_normal_hit_unit). Slots GOT base 0x89eb4: 0x893a0
+pausa (doble puntero; el port usa el byte directo), 0x89a38 array,
+0x8935c units, 0x89324 map id, 0x89508 map data, 0x89490 dir_tbl.
+
+Golden: `tests/skill_test.py` (15 escenarios CLI, espejo Python
+independiente): getTargetDirection (4 casos), put recto/teledirigido/p5,
+update recto (2 ticks), ttl agotado, impacto homing (NHIT + -50 + FLY
+0x12 + snap), acercamiento, -50 expira, ttl 0, search y clear. La rama
+boss (mapa tipo 6 + 0x112) no es alcanzable en el golden: el CLI no
+engancha cur_map_id/map_data.
+
+Evidencia: asm 0x5b494..0x5b600, 0x63bb8..0x63edc, 0x70da2 (Ghidra = ELF
++ 0x10000); updateMissile sin llamador directo (scan BL del .text y pdc
+sin xrefs: probable puntero de funcion) -> no se cablea al loop, igual
+que la tabla dir 0x89490.

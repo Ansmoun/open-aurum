@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""Test del sistema de misiles (M2b unidad 3; docs/contract_combat.md 11)
+via el modo CLI `skill`:
+
+    paperdoll <assets_root> skill <fn> [k=v ...]
+
+Referencia independiente en Python: reimplementa searchMissileSlot
+@0x5b4d0, clearMissile @0x5b494, putMissile @0x5b4f8 (quirk: el indice
+de search se ignora, siempre slot 0), getTargetDirection @0x70da2 y
+updateMissile @0x63bb8 (recto con dir_tbl, teledirigido con umbral de
+impacto, -50 = impacto en curso 3 ticks), y compara linea a linea con
+el binario (hooks DMGP/ESTATUS/DELU/GS/POPUP/SOUND/DEFENSE/PARTICLE/
+FLY/NHIT + volcado MS de los 15 slots).
+
+La rama boss del impacto (mapa tipo 6 + 0x112 + a6==1) no es alcanzable
+en el golden: el CLI no engancha cur_map_id/map_data (documentado).
+"""
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS = os.path.join(ROOT, "extracted", "assets", "res")
+BIN = os.path.join(ROOT, "port", "build", "paperdoll")
+
+SLOTS, STRIDE = 15, 10
+
+
+def s16(v):
+    v &= 0xFFFF
+    return v - 0x10000 if v >= 0x8000 else v
+
+
+def s8s(v):
+    return v - 0x100 if v >= 0x80 else v
+
+
+def hexwrap(spec, size):
+    b = bytearray(size)
+    raw = bytes.fromhex(spec)
+    b[:len(raw)] = raw
+    return b
+
+
+def u16rd(rec, off):
+    return int.from_bytes(rec[off:off + 2], "little")
+
+
+class SkillEnv:
+    def __init__(self):
+        self.slots = [[-100] + [0] * (STRIDE - 1) for _ in range(SLOTS)]
+        self.units = [bytearray(0x1e0) for _ in range(4)]
+        self.dt = bytearray(16)
+        self.lines = []
+
+    def get_target_direction(self, x1, y1, x2, y2):
+        dy = y2 - y1
+        if x2 == x1:
+            return (dy >> 31) << 2 if dy < 0 else 0
+        if x2 - x1 < 1:
+            if dy < 1:
+                return 3 - (1 if dy == 0 else 0)
+            return 1
+        if dy < 1:
+            return 6 - (1 if dy != 0 else 0)
+        return 7
+
+    def search(self):
+        for i in range(SLOTS):
+            if s16(self.slots[i][0]) == -100:
+                return i
+        return -1
+
+    def clear(self):
+        for i in range(SLOTS):
+            self.slots[i][0] = -100
+
+    def put(self, mid, p2, tgt, src, p5):
+        self.search()
+        m = self.slots[0]
+        sh = self.units[src]
+        m[0] = mid & 0xFFFF
+        m[3] = (p2 * 2 if p5 else p2) & 0xFFFF
+        m[1] = u16rd(sh, 0x92)
+        m[2] = u16rd(sh, 0x94)
+        m[4] = (tgt[0] if tgt else -1) & 0xFFFF
+        m[5] = s8s(sh[0]) & 0xFFFF
+        if s16(m[0]) == -1:
+            m[6] = 0xB4 if p5 else u16rd(sh, 0x18)
+        else:
+            m[6] = 1000
+        m[7] = 0xE
+        if s16(m[4]) == -1:
+            m[8] = s8s(sh[0x97]) & 0xFFFF
+        else:
+            m[8] = self.get_target_direction(
+                m[1], m[2], u16rd(tgt, 0x92), u16rd(tgt, 0x94)) & 0xFFFF
+        m[9] = 0
+
+    def hit(self, m):
+        sh = self.units[s16(m[5])]
+        t = self.units[s16(m[4])]
+        if s16(m[0]) != -1:
+            self.lines.append("NHIT %d %d" % (sh[0], t[0]))
+            return
+        self.lines.append("NHIT %d %d" % (sh[0], t[0]))
+        r = 1
+        if r == 0:
+            m[0] = -100
+            return
+        if s16(u16rd(sh, 0xa6)) == 0:
+            m[0] = -50
+            m[1] = u16rd(t, 0x92)
+            m[2] = u16rd(t, 0x94)
+            self.lines.append("FLY %d %d" % (t[0], 0x12))
+        else:
+            m[0] = -100
+        m[9] = 0
+
+    def update(self):
+        for i in range(SLOTS):
+            m = self.slots[i]
+            if s16(m[0]) == -50:
+                m[9] += 1
+                if s16(m[9]) > 2:
+                    m[0] = -100
+            elif s16(m[0]) != -100:
+                m[9] += 1
+                if s16(m[4]) == -1:
+                    speed = s16(m[7])
+                    ttl = s16(m[6])
+                    step = speed if speed <= ttl else ttl - speed
+                    m[6] = (ttl - speed) & 0xFFFF
+                    if s16(ttl - speed) < 1:
+                        m[0] = -100
+                        continue
+                    d = s16(m[8])
+                    m[1] = (m[1] + s8s(self.dt[d * 2]) * step) & 0xFFFF
+                    m[2] = (m[2] + s8s(self.dt[d * 2 + 1]) * step) & 0xFFFF
+                else:
+                    t = self.units[s16(m[4])]
+                    sh = self.units[s16(m[5])]
+                    dx = s16(u16rd(t, 0x92)) - s16(m[1])
+                    dy = s16(u16rd(t, 0x94)) - s16(m[2])
+                    speed = s16(m[7])
+                    ady = abs(dy)
+                    if speed < abs(dx):
+                        m[1] = (m[1] + (-speed if dx < 1 else speed)) & 0xFFFF
+                    elif ady <= speed:
+                        self.hit(m)
+                        continue
+                    if speed < ady:
+                        m[2] = (m[2] + (-speed if dy < 1 else speed)) & 0xFFFF
+                    m[6] = (s16(m[6]) - speed) & 0xFFFF
+                    if s16(m[6]) < 1:
+                        m[0] = -100
+
+    def dump(self):
+        for i in range(SLOTS):
+            m = self.slots[i]
+            self.lines.append("MS %d %s" % (i, " ".join(
+                str(s16(v)) for v in m)))
+
+
+def run_cli(fn, args):
+    p = subprocess.run([BIN, ASSETS, "skill", fn] + args,
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError("skill %s rc=%d: %s" % (fn, p.returncode,
+                                                   p.stderr.strip()))
+    return p.stdout.splitlines()
+
+
+FAILS = []
+
+
+def check(name, fn, env, extra=None):
+    extra = dict(extra or {})
+    args = []
+    for k, v in extra.items():
+        if k.startswith("u"):
+            args.append("u=%d:%s:%d:%d" % (v[0], v[1], v[2], v[3]))
+        elif k == "gtd":
+            args.append("gtd=%d,%d,%d,%d" % v)
+        else:
+            args.append("%s=%s" % (k, v))
+    for k, v in extra.items():
+        if k.startswith("u"):
+            ui, off, val, w = v
+            rec = env.units[ui]
+            offi = int(off, 0)
+            if w == 2:
+                rec[offi:offi + 2] = (val & 0xFFFF).to_bytes(2, "little")
+            else:
+                rec[offi] = val & 0xFF
+    got = run_cli(fn, args)
+    if fn == "put":
+        tgt = None
+        ti = extra.get("tgt", -1)
+        if 0 <= ti < 4:
+            tgt = env.units[ti]
+        env.put(extra.get("id", -1), extra.get("p2", 1), tgt,
+                extra.get("src", 0), extra.get("p5", 0))
+    elif fn == "update":
+        for _ in range(extra.get("n", 1)):
+            env.update()
+    elif fn == "clear":
+        env.clear()
+    elif fn == "search":
+        env.lines.append("SLOT %d" % env.search())
+    elif fn == "gtd":
+        env.lines.append("GTD %d" % env.get_target_direction(
+            *extra["gtd"]))
+    env.dump()
+    expected = env.lines
+    if got != expected:
+        FAILS.append(name)
+        print("FALLA %s" % name)
+        print("  cmd: %s skill %s %s" % (BIN, fn, " ".join(args)))
+        for i in range(max(len(got), len(expected))):
+            g = got[i] if i < len(got) else "<falta>"
+            e = expected[i] if i < len(expected) else "<sobra>"
+            if g != e:
+                print("  linea %d: esperado '%s' obtenido '%s'" % (i, e, g))
+    else:
+        print("OK %s" % name)
+
+
+def seed_ms(env):
+    raw = b"".join(
+        b"".join(int(v & 0xFFFF).to_bytes(2, "little") for v in slot)
+        for slot in env.slots)
+    return raw.hex()
+
+
+def seeded(name, env, ticks=1, units=()):
+    extra = {"ms": seed_ms(env), "dt": bytes(env.dt).hex(), "n": ticks}
+    for i, (ui, off, val, w) in enumerate(units):
+        extra["u%d" % i if i else "u"] = (ui, off, val, w)
+    check(name, "update", env, extra)
+
+
+def main():
+    # 1. getTargetDirection @0x70da2 (casos: 7, 3, 4, 5).
+    e = SkillEnv()
+    check("gtd_diag", "gtd", e, {"gtd": (10, 10, 19, 19)})
+    e = SkillEnv()
+    check("gtd_izq", "gtd", e, {"gtd": (19, 19, 10, 10)})
+    e = SkillEnv()
+    check("gtd_arr", "gtd", e, {"gtd": (10, 19, 10, 10)})
+    e = SkillEnv()
+    check("gtd_abaj", "gtd", e, {"gtd": (10, 19, 19, 10)})
+
+    # 2. put recto (tgt -1): ttl = u16@0x18 del shooter (id == -1, p5 = 0),
+    #    dir = s8 u[0x97] del shooter.
+    e = SkillEnv()
+    check("put_recto", "put", e,
+          {"id": -1, "p2": 1, "tgt": -1, "src": 0,
+           "u": (0, "0x92", 189, 2), "u2": (0, "0x94", 189, 2),
+           "u3": (0, "0x18", 200, 2)})
+
+    # 3. put teledirigido: dir = getTargetDirection(shooter->target).
+    e = SkillEnv()
+    check("put_homing", "put", e,
+          {"id": -1, "p2": 1, "tgt": 1, "src": 0,
+           "u": (0, "0x92", 189, 2), "u2": (0, "0x94", 189, 2),
+           "u3": (1, "0x92", 300, 2), "u4": (1, "0x94", 260, 2),
+           "u5": (1, "0", 1, 1)})
+
+    # 4. put con p5 = 1: p2 << 1 y ttl 0xb4.
+    e = SkillEnv()
+    check("put_p5", "put", e,
+          {"id": -1, "p2": 3, "p5": 1, "tgt": -1, "src": 0,
+           "u": (0, "0x92", 100, 2), "u2": (0, "0x94", 100, 2),
+           "u3": (0, "0x18", 200, 2)})
+
+    # 5. update recto: dir 1 = (+1, 0) x 14 px/tick; ttl baja de a 14.
+    e = SkillEnv()
+    e.dt = hexwrap("0000010000ff0000", 16)
+    e.slots[0] = [-1, 100, 100, 0, -1, 0, 100, 14, 1, 0]
+    seeded("update_recto", e, 2)
+
+    # 6. update recto con ttl agotado: ttl 10 < paso 14 -> libre en 1 tick.
+    e = SkillEnv()
+    e.dt = hexwrap("0000010000ff0000", 16)
+    e.slots[0] = [-1, 100, 100, 0, -1, 0, 10, 14, 1, 0]
+    seeded("update_ttl", e, 1)
+
+    # 7. update teledirigido: |dx| <= speed -> NHIT + rama a6==0 (-50,
+    #    snap a px/py del target, FLY 0x12) y cnt a 0.
+    e = SkillEnv()
+    e.slots[0] = [-1, 100, 100, 0, 1, 0, 500, 14, 0, 0]
+    e.units[1][0] = 1
+    e.units[1][0x92:0x94] = (104).to_bytes(2, "little")
+    e.units[1][0x94:0x96] = (100).to_bytes(2, "little")
+    seeded("update_homing_hit", e, 1,
+           units=[(1, "0x92", 104, 2), (1, "0x94", 100, 2),
+                  (1, "0", 1, 1)])
+
+    # 8. update teledirigido lejos: acerca 14 px por eje dominante.
+    e = SkillEnv()
+    e.slots[0] = [-1, 100, 100, 0, 1, 0, 500, 14, 0, 0]
+    e.units[1][0] = 1
+    e.units[1][0x92:0x94] = (200).to_bytes(2, "little")
+    e.units[1][0x94:0x96] = (100).to_bytes(2, "little")
+    seeded("update_homing_far", e, 1,
+           units=[(1, "0x92", 200, 2), (1, "0x94", 100, 2),
+                  (1, "0", 1, 1)])
+
+    # 9. impacto en curso (-50): cnt 2 -> 1 tick lo libera (>2).
+    e = SkillEnv()
+    e.slots[0] = [-50, 100, 100, 0, -1, 0, 0, 14, 0, 2]
+    seeded("update_m50", e, 1)
+
+    # 10. teledirigido con ttl que llega a 0: libre.
+    e = SkillEnv()
+    e.slots[0] = [-1, 100, 100, 0, 1, 0, 14, 14, 0, 0]
+    e.units[1][0] = 1
+    e.units[1][0x92:0x94] = (400).to_bytes(2, "little")
+    e.units[1][0x94:0x96] = (400).to_bytes(2, "little")
+    seeded("update_ttl0", e, 1,
+           units=[(1, "0x92", 400, 2), (1, "0x94", 400, 2),
+                  (1, "0", 1, 1)])
+
+    # 11. search: slot 0 ocupado -> SLOT 1; clear libera los 15.
+    e = SkillEnv()
+    e.slots[0][0] = -1
+    check("search", "search", e, {"ms": seed_ms(e)})
+    e = SkillEnv()
+    e.slots[3][0] = -1
+    e.slots[7][0] = -1
+    check("clear", "clear", e)
+
+    print("---")
+    if FAILS:
+        print("FALLAS: %d -> %s" % (len(FAILS), ", ".join(FAILS)))
+        return 1
+    print("TODO OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

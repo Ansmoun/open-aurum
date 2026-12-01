@@ -28,6 +28,8 @@
 #ifndef COMBAT_H
 #define COMBAT_H
 
+struct SkillEnv;
+
 #include "unitpool.h"
 
 #define COMBAT_INIT_RANGE2 0xf4240   /* DAT_0005bd30: cota de búsqueda */
@@ -122,6 +124,7 @@ typedef struct CombatEnv {
     unsigned char *combo_tbl_d;      /* *(int*)0x89a4c: fila (hero*5+wcs)*0x14 */
     const unsigned char *col_map_base; /* *(int*)0x89420: struct compartido;
                                       * bytes de colision +x*0x33+y+0x472c */
+    struct SkillEnv *skill;          /* putMissile @0x5b4f8 (M2b unidad 3) */
 
     /* --- M2b unidad 2: hitWeaponAttack @0x6340c --- */
     const unsigned char *combo_hit_tbl; /* *(int*)0x89b70: accion =

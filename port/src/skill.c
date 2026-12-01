@@ -1,0 +1,251 @@
+/* skill.c — sistema de misiles (M2b unidad 3):
+ *   searchMissileSlot @0x5b4d0, clearMissile @0x5b494,
+ *   putMissile @0x5b4f8, getTargetDirection @0x70da2,
+ *   updateMissile @0x63bb8.
+ * Slots GOT (base 0x89eb4 salvo indicado): array de misiles 0x89a38,
+ * pool de unidades 0x8935c, dir_tbl 0x89490, byte de pausa *(0x893a0),
+ * map id 0x89324, map data 0x89508. Ghidra = ELF + 0x10000.
+ */
+#include <stddef.h>
+
+#include "skill.h"
+
+static short rd_s16(const unsigned char *p, int off)
+{
+    return (short)((unsigned short)p[off] | ((unsigned short)p[off + 1] << 8));
+}
+
+static unsigned short rd_u16(const unsigned char *p, int off)
+{
+    return (unsigned short)((unsigned short)p[off] |
+                            ((unsigned short)p[off + 1] << 8));
+}
+
+static short abs_s(int v)
+{
+    return (short)((v < 0) ? -v : v);
+}
+
+static int rd_s32(const unsigned char *p, int off)
+{
+    return (int)((unsigned int)p[off] |
+                 ((unsigned int)p[off + 1] << 8) |
+                 ((unsigned int)p[off + 2] << 16) |
+                 ((unsigned int)p[off + 3] << 24));
+}
+
+/* searchMissileSlot @0x5b4d0: primer slot con [0] == -100, 15 slots. */
+int skill_search_missile_slot(const SkillEnv *env)
+{
+    int i;
+    const short *m;
+
+    if (!env->missiles)
+        return -1;
+    m = (const short *)env->missiles;
+    for (i = 0; i < SKILL_MISSILE_SLOTS; i++) {
+        if (m[i * SKILL_MISSILE_STRIDE] == -100)
+            return i;
+    }
+    return -1;
+}
+
+/* clearMissile @0x5b494: libera los 15 slots (slot[0] = 0xff9c). */
+void skill_clear_missile(const SkillEnv *env)
+{
+    int i;
+    short *m;
+
+    if (!env->missiles)
+        return;
+    m = (short *)env->missiles;
+    for (i = 0; i < SKILL_MISSILE_SLOTS; i++)
+        m[i * SKILL_MISSILE_STRIDE] = -100;
+}
+
+/* getTargetDirection @0x70da2 (4 args; el pdc de 6 era espurio). */
+int skill_get_target_direction(int x1, int y1, int x2, int y2)
+{
+    int dy = y2 - y1;
+
+    if (x2 == x1)
+        return (dy >> 31) << 2;
+    if (x2 - x1 < 1) {
+        if (dy < 1)
+            return 3 - (int)(dy == 0);
+        return 1;
+    }
+    if (dy < 1)
+        return 6 - (int)(dy != 0);
+    return 7;
+}
+
+/* putMissile @0x5b4f8. Quirk del binario: el indice devuelto por
+ * searchMissileSlot (@0x5b50c) se IGNORA y siempre se escribe el slot 0. */
+void skill_put_missile(SkillEnv *env, int id, int p2,
+                       const unsigned char *target,
+                       const unsigned char *shooter, int p5)
+{
+    short *m;
+
+    (void)skill_search_missile_slot(env);
+    if (!env->missiles || !shooter)
+        return;
+    m = (short *)env->missiles;
+    m[0] = (short)id;
+    m[3] = (short)(p5 ? (int)((unsigned short)(p2 * 2)) :
+                        (int)((unsigned short)p2));
+    m[1] = (short)rd_u16(shooter, 0x92);
+    m[2] = (short)rd_u16(shooter, 0x94);
+    m[4] = target ? (short)(signed char)target[0] : -1;
+    m[5] = (short)(signed char)shooter[0];
+    if (id == -1)
+        m[6] = p5 ? (short)0xb4 : rd_u16(shooter, 0x18);
+    else
+        m[6] = 1000;
+    m[7] = 0xe;
+    if (m[4] == -1) {
+        m[8] = (short)(signed char)shooter[0x97];
+    } else {
+        m[8] = (short)skill_get_target_direction(
+            rd_s16(shooter, 0x92), rd_s16(shooter, 0x94),
+            rd_s16(target, 0x92), rd_s16(target, 0x94));
+    }
+    m[9] = 0;
+}
+
+/* Rama de impacto del misil con id == -1 (boss 0x112 en mapa tipo 6). */
+static void missile_hit_boss(SkillEnv *env, unsigned char *shooter,
+                             unsigned char *t)
+{
+    int hp;
+
+    (void)shooter;
+    if (t[0x96] != 4) {
+        if (env->set_damage_print)
+            env->set_damage_print(env->ud, 1, rd_s16(t, 0x92),
+                                  rd_s16(t, 0x94), 1);
+        hp = rd_s32(t, 0x1c);
+        *(int *)(t + 0x1c) = hp - 1;
+        if (hp - 1 < 1) {
+            if (env->set_status)
+                env->set_status(t, 4);
+            if (env->delete_unit)
+                env->delete_unit(2, (int)(signed char)t[0]);
+            if (env->set_game_status_game_playing)
+                env->set_game_status_game_playing(0x11);
+            if (env->set_popup_info)
+                env->set_popup_info(env->ud, 0, -1, 0x871c3, 0xfff9d7,
+                                    -1, 1);
+            if (env->play)
+                env->play(env->ud, 0xc);
+            if (env->check_defense_mode)
+                env->check_defense_mode(env->ud);
+        }
+    }
+    if (env->decide_run && env->decide_run(0x28) && env->create_particle)
+        env->create_particle(rd_s16(t, 0x92), rd_s16(t, 0x94) - 0xf,
+                             1, 7, 0);
+}
+
+static void missile_advance(SkillEnv *env, short *m, unsigned char *shooter,
+                            unsigned char *t)
+{
+    int r;
+
+    if (m[0] != -1) {
+        if (env->normal_hit_unit)
+            (void)env->normal_hit_unit(shooter, t);
+        return;
+    }
+    if (env->map_data && env->cur_map_id &&
+        rd_s16(env->map_data, (int)rd_s16(env->cur_map_id, 0) * 0x24) == 6 &&
+        rd_s16(t, 2) == 0x112 && rd_s16(shooter, 0xa6) == 1) {
+        missile_hit_boss(env, shooter, t);
+        m[0] = -100;
+        return;
+    }
+    if (!env->normal_hit_unit)
+        return;
+    r = env->normal_hit_unit(shooter, t);
+    if (r == 0) {
+        m[0] = -100;
+        return;
+    }
+    if (rd_s16(shooter, 0xa6) == 0) {
+        m[0] = -50;
+        m[1] = rd_s16(t, 0x92);
+        m[2] = rd_s16(t, 0x94);
+        if (env->fly_to_the_moon)
+            env->fly_to_the_moon(shooter, t, 0x12);
+    } else {
+        m[0] = -100;
+    }
+    m[9] = 0;
+}
+
+/* updateMissile @0x63bb8 (gate: **(0x893a0) == 0). */
+void skill_update_missile(SkillEnv *env)
+{
+    short *ms;
+    int i;
+
+    if (!env->missiles || !env->units)
+        return;
+    if (env->pause_byte && *env->pause_byte)
+        return;
+    ms = (short *)env->missiles;
+    for (i = 0; i < SKILL_MISSILE_SLOTS; i++) {
+        short *m = ms + i * SKILL_MISSILE_STRIDE;
+
+        if (m[0] == -50) {
+            m[9] = (short)(m[9] + 1);
+            if (m[9] > 2)
+                m[0] = -100;
+        } else if (m[0] != -100) {
+            m[9] = (short)(m[9] + 1);
+            if (m[4] == -1) {
+                int speed = m[7];
+                int ttl = m[6];
+                int step = (speed <= ttl) ? speed : ttl - speed;
+                int d;
+
+                m[6] = (short)(ttl - speed);
+                if ((short)(ttl - speed) < 1) {
+                    m[0] = -100;
+                    continue;
+                }
+                if (env->dir_tbl) {
+                    d = m[8];
+                    m[1] = (short)(m[1] +
+                                   (int)(signed char)env->dir_tbl[d * 2] *
+                                       step);
+                    m[2] = (short)(m[2] +
+                                   (int)(signed char)env->dir_tbl[d * 2 + 1] *
+                                       step);
+                }
+            } else {
+                unsigned char *t = env->units +
+                    (size_t)(int)m[4] * 0x1e0;
+                unsigned char *shooter = env->units +
+                    (size_t)(int)m[5] * 0x1e0;
+                int dx = (int)rd_s16(t, 0x92) - (int)m[1];
+                int dy = (int)rd_s16(t, 0x94) - (int)m[2];
+                int speed = m[7];
+                int ady = abs_s(dy);
+
+                if (speed < abs_s(dx)) {
+                    m[1] = (short)(m[1] + ((dx < 1) ? -speed : speed));
+                } else if (ady <= speed) {
+                    missile_advance(env, m, shooter, t);
+                    continue;
+                }
+                if (speed < ady)
+                    m[2] = (short)(m[2] + ((dy < 1) ? -speed : speed));
+                m[6] = (short)(m[6] - m[7]);
+                if (m[6] < 1)
+                    m[0] = -100;
+            }
+        }
+    }
+}

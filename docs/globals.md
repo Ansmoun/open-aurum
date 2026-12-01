@@ -350,6 +350,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x89a68 | **M2b unidad 1 (RESUELTO)**: combo_want_dir (s8); checkSpecialComboKey compara con dir del líder (u8@0x97 con signo). |
 | 0x89a6c | **M2b unidad 1 (RESUELTO)**: combo_gate_89a6c; updateCombo entra con state==8 O gate==0 y la fuerza a 0. |
 | 0x89a70 | sword_active (ptr a byte). **M2b unidad 2 (RESUELTO)**: hitWeaponAttack lee el arg de shootGrenade como (s8)**ptr; el port lo expone como env->sword_active. |
+| 0x89a38 | **M2b unidad 3 (RESUELTO)**: ptr al array de misiles (15 slots x 10 shorts, 300 B); putMissile @0x5b4f8 escribe SIEMPRE el slot 0 (indice de searchMissileSlot ignorado). |
 | 0x89b48 | **M2b unidad 2 (RESUELTO)**: ptr al mode-byte del CombatEnv (stat_pair_mode); hitWeaponAttack escribe `*ptr = (action == 1)`. |
 | 0x89b9c | **M2b unidad 1 (RESUELTO)**: combo_action_tbl (ptr runtime); rama líder de commonAct: accion = tbl[(cidx*5+hero)*0x58 + wcs]; bit7 = rotar dir 4, valor = step px de moveMapSword. |
 | 0x89ba0 | **M2b unidad 1 (RESUELTO)**: sword_trace_flag; traza de la espada activa (commonAct solo registra punto si == 0). |

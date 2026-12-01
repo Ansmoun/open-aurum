@@ -5,6 +5,7 @@
  * = byte 2n); aquí se usa el pool crudo de bytes con lecturas explícitas.
  */
 #include "combat.h"
+#include "skill.h"
 #include "move.h"
 
 #include <stddef.h>
@@ -1047,7 +1048,10 @@ void combat_action_attack_common_act(CombatEnv *env, unsigned char *u)
         w10 = rd_u16(env->char_data, rec * 0x1a + 0x10);
     }
     if (attack_type == 1) {
-        /* putMissile: deuda M2b (skills/proyectiles) */
+        /* @0x641e2: putMissile(-1, attack_type, target|NULL, u, 0);
+         * target NULL si u[0xa0] != 1 o el record esta muerto (0x96==4). */
+        if (env->skill)
+            skill_put_missile(env->skill, -1, attack_type, target, u, 0);
     } else {
         combat_hit_sword_attack(env, u);
     }

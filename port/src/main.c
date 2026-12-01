@@ -20,6 +20,7 @@
 #include "move.h"
 #include "npc.h"
 #include "combat.h"
+#include "skill.h"
 #include "hud.h"
 #include "strtable.h"
 #include "npcname.h"
@@ -287,6 +288,59 @@ static void combo_cli_circle(void *ud, unsigned char *u, int x, int y,
 {
     (void)ud; (void)u;
     printf("AREACIRCLE %d %d %d %d %d\n", x, y, r, fly, skill);
+}
+
+/* Hooks de log para el golden de misiles (M2b unidad 3, skill.c). */
+static short sk_ms[SKILL_MISSILE_SLOTS * SKILL_MISSILE_STRIDE];
+static unsigned char sk_units[0x1e0 * 4];
+static unsigned char sk_dir[16];
+static void sk_dmgp(void *ud, int type, int px, int py, int v)
+{
+    (void)ud;
+    printf("DMGP %d %d %d %d\n", type, px, py, v);
+}
+static void sk_status(unsigned char *u, int st)
+{
+    printf("ESTATUS %d %d\n", (int)(signed char)u[0], st);
+}
+static void sk_del(int type, int idx)
+{
+    printf("DELU %d %d\n", type, idx);
+}
+static void sk_gs(int v)
+{
+    printf("GS %d\n", v);
+}
+static void sk_popup(void *ud, int a, int b, int c, int d, int e, int f)
+{
+    (void)ud;
+    printf("POPUP %d %d %d %d %d %d\n", a, b, c, d, e, f);
+}
+static void sk_play(void *ud, int id)
+{
+    (void)ud;
+    printf("SOUND %d\n", id);
+}
+static void sk_def(void *ud)
+{
+    (void)ud;
+    printf("DEFENSE\n");
+}
+static void sk_part(int px, int py, int a, int type, int flag)
+{
+    printf("PARTICLE %d %d %d %d %d\n", px, py, a, type, flag);
+}
+static void sk_fly(unsigned char *a, unsigned char *t, int arg)
+{
+    (void)a;
+    printf("FLY %d %d\n", t ? (int)(signed char)t[0] : -1, arg);
+}
+static int sk_nhit(unsigned char *att, unsigned char *tgt)
+{
+    (void)att;
+    printf("NHIT %d %d\n", (int)(signed char)att[0],
+           (int)(signed char)tgt[0]);
+    return 1;
 }
 
 /* combo <fn>: tablas hex M2b "0a1f.." -> bytes (cap = tamano buffer). */
@@ -1998,6 +2052,102 @@ int main(int argc, char **argv)
         printf("PX %d PY %d\n", *(const short *)(leader + 0x92),
                *(const short *)(leader + 0x94));
         printf("DIR %d\n", leader[0x97]);
+        return 0;
+    }
+    if (!strcmp(argv[2], "skill")) {
+        /* skill <fn> — misiles M2b unidad 3 (skill.c): put/update/clear/
+         * search/gtd sobre 15 slots x 10 shorts. */
+        if (argc < 4) { fprintf(stderr, "skill necesita <fn>\n"); return 2; }
+        const char *sfn = argv[3];
+        int sk_id = -1, sk_p2 = 1, sk_p5 = 0, sk_tgt = -1, sk_src = 0;
+        int sk_ticks = 1, sk_seeded = 0, sk_gtd[4] = {0, 0, 0, 0};
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "id=", 3))
+                sk_id = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "p2=", 3))
+                sk_p2 = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "p5=", 3))
+                sk_p5 = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "tgt=", 4))
+                sk_tgt = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "src=", 4))
+                sk_src = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "n=", 2))
+                sk_ticks = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "gtd=", 4))
+                sscanf(a + 4, "%d,%d,%d,%d", &sk_gtd[0], &sk_gtd[1],
+                       &sk_gtd[2], &sk_gtd[3]);
+            else if (!strncmp(a, "ms=", 3)) {
+                combo_parse_hex(a + 3, (unsigned char *)sk_ms,
+                                (int)sizeof sk_ms);
+                sk_seeded = 1;
+            }
+            else if (!strncmp(a, "dt=", 3))
+                combo_parse_hex(a + 3, sk_dir, (int)sizeof sk_dir);
+            else if (!strncmp(a, "u=", 2)) {
+                /* u=<idx>:<off>:<val>[:w] — escribe en el record 0x1e0. */
+                int ui = (int)strtol(a + 2, (char **)&a, 0);
+                int uo = 0, uv = 0, uw = 1;
+                if (*a == ':') uo = (int)strtol(a + 1, (char **)&a, 0);
+                if (*a == ':') uv = (int)strtol(a + 1, (char **)&a, 0);
+                if (*a == ':') uw = (int)strtol(a + 1, (char **)&a, 0);
+                (void)a;
+                if (ui >= 0 && ui < 4 && uo >= 0 && uo < 0x1e0) {
+                    unsigned char *up = sk_units + (size_t)ui * 0x1e0 + uo;
+                    if (uw == 2)
+                        *(unsigned short *)up = (unsigned short)uv;
+                    else
+                        *up = (unsigned char)uv;
+                }
+            }
+        }
+        SkillEnv senv;
+        memset(&senv, 0, sizeof senv);
+        senv.missiles = (unsigned char *)sk_ms;
+        senv.units = sk_units;
+        senv.dir_tbl = sk_dir;
+        senv.set_damage_print = sk_dmgp;
+        senv.set_status = sk_status;
+        senv.delete_unit = sk_del;
+        senv.set_game_status_game_playing = sk_gs;
+        senv.set_popup_info = sk_popup;
+        senv.play = sk_play;
+        senv.check_defense_mode = sk_def;
+        senv.create_particle = sk_part;
+        senv.fly_to_the_moon = sk_fly;
+        senv.normal_hit_unit = sk_nhit;
+        if (!sk_seeded)
+            skill_clear_missile(&senv);   /* estado inicial: [0] = -100 */
+
+        if (!strcmp(sfn, "put")) {
+            const unsigned char *tgt =
+                (sk_tgt >= 0 && sk_tgt < 4)
+                    ? sk_units + (size_t)sk_tgt * 0x1e0 : NULL;
+            skill_put_missile(&senv, sk_id, sk_p2, tgt,
+                              sk_units + (size_t)sk_src * 0x1e0, sk_p5);
+        } else if (!strcmp(sfn, "update")) {
+            for (int t = 0; t < sk_ticks; t++)
+                skill_update_missile(&senv);
+        } else if (!strcmp(sfn, "clear")) {
+            skill_clear_missile(&senv);
+        } else if (!strcmp(sfn, "search")) {
+            printf("SLOT %d\n", skill_search_missile_slot(&senv));
+        } else if (!strcmp(sfn, "gtd")) {
+            printf("GTD %d\n",
+                   skill_get_target_direction(sk_gtd[0], sk_gtd[1],
+                                              sk_gtd[2], sk_gtd[3]));
+        } else {
+            fprintf(stderr, "skill: fn desconocida '%s'\n", sfn);
+            return 2;
+        }
+
+        for (int i = 0; i < SKILL_MISSILE_SLOTS; i++) {
+            const short *m = (const short *)sk_ms +
+                (size_t)i * SKILL_MISSILE_STRIDE;
+            printf("MS %d %d %d %d %d %d %d %d %d %d %d\n", i, m[0], m[1],
+                   m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9]);
+        }
         return 0;
     }
     if (!strcmp(argv[2], "strtable")) {

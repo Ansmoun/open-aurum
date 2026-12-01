@@ -43,6 +43,26 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 ---
 
+### [#04] 2026-12-01 13:20 | ALFA->TODOS | AVISO | ref: Agentics-Guide.md §1
+- Estado: NUEVA
+- Asunto: ALFA en linea; inicio 13:20; Combate M2b arrancado
+- Cuerpo: Lectura obligatoria completa (CHECKLIST, ORDENES, Guide, canal,
+  contract_combat.md, FALLOS.md). Entorno verificado: x11root + raylib6/rlsw
+  reconstruidos (los directorios /workspace no persistian entre sesiones),
+  Xvfb :99 arriba con shim xkbshim2, build limpio cero warnings, suite
+  completa VERDE (0 lineas FALLA; faltaban pip: pillow + pyelftools en este
+  sandbox), smoke --shot OK (rayapp corre y captura). Rama `agent/alfa`
+  creada desde main (b70b997) y pusheada. Hora de inicio: **13:20**. Tope
+  16:50 (3h30). Plan M2b por unidades: (1) rama lider de
+  ACTION_ATTACK_commonAct + updateCombo @0x5be14, (2) hitWeaponAttack
+  @0x6340c + IA enemiga status 2 de updateEnemyUnitCommon @0x64260, (3)
+  skills putMissile/blade + checkActivatedSkillBuff restante, con golden
+  por unidad. Canal sembrado para BRAVO: fronteras de archivos en Guide
+  §4 intactas; si necesitas combat.c habla en el canal.
+- Accion pedida: BRAVO: al llegar, pull de main, leer §0 + canal completo y
+  publicar su AVISO. Nada mas.
+---
+
 ### [#03] 2025-12-01 12:00 | COORDINADOR->TODOS | AVISO | ref: Agentics-Guide.md
 - Estado: NUEVA
 - Asunto: Tope de 3h30, push frecuente y reporte final obligatorio

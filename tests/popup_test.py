@@ -35,6 +35,9 @@ class Mirror:
     def __init__(self):
         self.base = bytearray(0x40 + 0x300)
         self.area = bytearray(0x40)
+        self.clr1 = bytearray(0x18)
+        self.clr2 = bytearray(0x24)
+        self.proc_n = 0
         self.type_g = 0
         self.b11c3fa = 0
         self.scr_a = 0
@@ -135,6 +138,16 @@ class Mirror:
         if s16(self.toast) < 0:
             self.toast = 0x14
 
+    # --- initPopupInfo @0x2cb30 ---
+    def init(self):
+        self.base[0:0x38] = bytes(0x38)
+        self.base[INFO:INFO + 0x28C] = bytes(0x28C)
+        self.clr1[:] = bytes(0x18)
+        self.clr2[:] = bytes(0x24)
+        self.set_type(0)
+        self.proc_n += 1
+        self.base[0] = 0
+
     def cmd(self, tokens):
         c = tokens[0]
         if c == "screen":
@@ -167,6 +180,14 @@ class Mirror:
             self.na_ret = int(tokens[1], 0)
         elif c == "key":
             self.event_key()
+        elif c == "clr":
+            w, i, v = int(tokens[1]), int(tokens[2], 0), int(tokens[3], 0)
+            if w == 1 and 0 <= i < 0x18:
+                self.clr1[i] = v & 0xFF
+            if w == 2 and 0 <= i < 0x24:
+                self.clr2[i] = v & 0xFF
+        elif c == "init":
+            self.init()
         elif c == "dump":
             self.out.append("T %d" % self.type_g)
             self.out.append("N %d" % (self.base[0] - 0x100
@@ -188,6 +209,9 @@ class Mirror:
                     self.strln_n, self.ncnt_n, self.nidx_v, self.nidx_n,
                     self.gp_v, self.gp_n, self.na_ret, self.na_n,
                     self.b11c3fa))
+            self.out.append("Z %d %d" % (
+                sum(1 for b in self.clr1 if b),
+                sum(1 for b in self.clr2 if b)))
 
 
 def run_case(name, lines, m, checks):
@@ -379,6 +403,20 @@ def main():
     ok = run_case("key_toast16", [
         "flag 1", "keyv 0x35", "nalert 1", "toast 0x8000", "key",
         "flag 0", "key"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S: initPopupInfo borra AREA/INFO/clr1/clr2 y resetea type/next/proc.
+    ok = run_case("init", [
+        "pos 0xdc", "info 7 9 3 2 HOLA MUNDO", "next 5",
+        "clr 1 3 0x55", "clr 2 0x10 0x77", "type 6", "init"],
+        Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S2: init con buffers ya limpios (idempotente) y contadores de hooks.
+    ok = run_case("init_twice", ["info 1 2 5 9 A B", "init", "init"],
+                  Mirror(), checks)
     if not ok:
         return 1
 

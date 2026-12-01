@@ -77,6 +77,10 @@ typedef struct PopupEnv {
     const unsigned char *draw_flag;   /* *(0x79254) -> 0x1066f8 */
     const int *key_global;            /* *(0x79258) -> 0x1066f4 */
     unsigned short *toast_timer;      /* *(0x79a34) -> 0x110afe */
+    /* initPopupInfo */
+    unsigned char *clr_10eac0;        /* *(GOT 0x79648) = 0x10eac0 */
+    unsigned char *clr_10ea9c;        /* *(GOT 0x7964c) = 0x10ea9c */
+    void (*set_processing_type)(int type); /* setProcessingType @0x27c10 */
     /* hooks (side-effects de setPopupType y eventPopupKey) */
     void (*set_button_info_index)(int idx);
     void (*set_draw_item_info_start_y)(int y);
@@ -113,5 +117,21 @@ int popup_get_next_step_type(const PopupEnv *env);
 
 /* eventPopupKey @0x4b440. */
 void popup_event_key(const PopupEnv *env);
+
+/* initPopupInfo @ELF 0x2cb30 (Ghidra 0x3cb30, INDEX 0003cb30 14): 4
+ * memsets (blx 0x1ad10) + 3 setters:
+ *   memset(*(GOT 0x795d0) = 0x10eb14 (AREA), 0, 0x38) (lit@0x2cb80 =
+ *   0x4ca94 + pc(0x2cb3c); r2=0x38 @0x2cb36).
+ *   memset(*(GOT 0x795dc) = 0x10eb4c (INFO), 0, 0x28c) (lit@0x2cb84 =
+ *   0x4ca92 + pc(0x2cb4a); r2 = 0xa3<<2 = 0x28c @0x2cb42..48).
+ *   memset(*(GOT 0x79648) = 0x10eac0, 0, 0x18) (lit@0x2cb88 = 0x4caee
+ *   + pc(0x2cb5a); r2=0x18 @0x2cb54).
+ *   memset(*(GOT 0x7964c) = 0x10ea9c, 0, 0x24) (lit@0x2cb8c = 0x4cae4
+ *   + pc(0x2cb68); r2=0x24 @0x2cb62).
+ *   setPopupType(0) (movs r0,#0; bl 0x29e14 @0x2cb6c..6e).
+ *   setProcessingType(0) (bl 0x27c10 @0x2cb74; INDEX 00037c10; hook).
+ *   setPopupNextStepType(0) (bl 0x277d8 @0x2cb7a).
+ */
+void popup_init_info(PopupEnv *env);
 
 #endif

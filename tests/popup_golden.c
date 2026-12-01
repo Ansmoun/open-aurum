@@ -26,6 +26,8 @@
  * (env->info[-0x40] = 0x10eb0c = 0x10eb4c-0x40) quede en base[0]. */
 static unsigned char base[0x40 + 0x300];
 static unsigned char area[0x40];
+static unsigned char clr1[0x18];
+static unsigned char clr2[0x24];
 static int type_g;
 static unsigned char byte_11c3fa;
 static int scr_a, scr_b;
@@ -38,6 +40,7 @@ static int cb_btn_v, cb_btn_n, cb_draw_v, cb_draw_n, cb_dead_n;
 static int cb_strln_len, cb_strln_w, cb_strln_n;
 static int cb_ncnt_n, cb_nidx_v, cb_nidx_n;
 static int cb_gp_v, cb_gp_n;
+static int cb_proc_n;
 static int na_ret, na_n;
 
 static void h_btn(int v) { cb_btn_v = v; cb_btn_n++; }
@@ -53,6 +56,11 @@ static void h_ncnt(void) { cb_ncnt_n++; }
 static void h_nidx(int v) { cb_nidx_v = v; cb_nidx_n++; }
 static int h_na(void) { na_n++; return na_ret; }
 static void h_gp(int v) { cb_gp_v = v; cb_gp_n++; }
+static void h_proc(int v)
+{
+    (void)v;
+    cb_proc_n++;
+}
 
 static char *tok(void)
 {
@@ -84,6 +92,9 @@ int main(void)
     env.set_notice_index = h_nidx;
     env.next_alert = h_na;
     env.set_game_status_game_playing = h_gp;
+    env.clr_10eac0 = clr1;
+    env.clr_10ea9c = clr2;
+    env.set_processing_type = h_proc;
 
     while (fgets(line, sizeof line, stdin)) {
         char *t = strtok(line, " \t\r\n");
@@ -124,6 +135,16 @@ int main(void)
             na_ret = (int)strtol(tok(), 0, 0);
         } else if (!strcmp(t, "key")) {
             popup_event_key(&env);
+        } else if (!strcmp(t, "clr")) {
+            int w = atoi(tok());
+            int i = atoi(tok());
+            int v = (int)strtol(tok(), 0, 0);
+            if (w == 1 && i >= 0 && i < 0x18)
+                clr1[i] = (unsigned char)v;
+            if (w == 2 && i >= 0 && i < 0x24)
+                clr2[i] = (unsigned char)v;
+        } else if (!strcmp(t, "init")) {
+            popup_init_info(&env);
         } else if (!strcmp(t, "dump")) {
             int i;
             printf("T %d\n", type_g);
@@ -145,6 +166,14 @@ int main(void)
                    cb_strln_len, cb_strln_w, cb_strln_n,
                    cb_ncnt_n, cb_nidx_v, cb_nidx_n,
                    cb_gp_v, cb_gp_n, na_ret, na_n, byte_11c3fa);
+            {
+                int z1 = 0, z2 = 0;
+                for (i = 0; i < 0x18; i++)
+                    z1 += (clr1[i] != 0);
+                for (i = 0; i < 0x24; i++)
+                    z2 += (clr2[i] != 0);
+                printf("Z %d %d\n", z1, z2);
+            }
         }
     }
     return 0;

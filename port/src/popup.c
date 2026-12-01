@@ -122,3 +122,15 @@ void popup_event_key(const PopupEnv *env)
     if ((int16_t)*env->toast_timer < 0)          /* ldrsh @0x4b47a */
         *env->toast_timer = 0x14;                /* strh @0x4b482 */
 }
+
+/* initPopupInfo @0x2cb30. */
+void popup_init_info(PopupEnv *env)
+{
+    memset(env->area, 0, 0x38);              /* blx memset @0x2cb3c */
+    memset(env->info, 0, 0x28c);             /* blx memset @0x2cb4c */
+    memset(env->clr_10eac0, 0, 0x18);        /* blx memset @0x2cb5a */
+    memset(env->clr_10ea9c, 0, 0x24);        /* blx memset @0x2cb68 */
+    popup_set_type(env, 0);                  /* bl 0x29e14 @0x2cb6e */
+    env->set_processing_type(0);             /* bl 0x27c10 @0x2cb74 */
+    popup_set_next_step_type(env, 0);        /* bl 0x277d8 @0x2cb7a */
+}

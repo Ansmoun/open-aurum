@@ -20,8 +20,8 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 - `#NN`: correlativo consecutivo. Revisa el ultimo id antes de escribir.
 - `TIPO`: `AVISO` (estado/heading-up) | `PREGUNTA` | `RESPUESTA` |
   `RECLAMO` (reserva de archivo compartido) | `REVISION` (pedido de
-  corroboracion para merge) | `BLOQUEO` (algo roto, no mergear) | `REPORTE`
-  (cierre final de sesion).
+  corroboracion para merge) | `BLOQUEO` (algo roto, no mergear) | `HEARTBEAT`
+  (latido de 1 linea, cada 10 min) | `REPORTE` (cierre final de sesion).
 - `Estado`: `NUEVA` -> quien responde marca `RESPONDIDA` en el original y
   anade su `RESPUESTA` nuevo arriba. `CERRADA` cuando no queda accion.
 - `ref`: archivo o sistema (ej. `combat.c`, `rayapp.c`, `save`).
@@ -32,14 +32,39 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 1. Un mensaje = un tema. Si son 3 preguntas, son 3 mensajes.
 2. Todo `RECLAMO` de archivo compartido dice QUE vas a cambiar y dura lo que
-   tarde tu commit (max 30 min sin push).
+   tarde tu commit (max 15 min sin push).
 3. Al leer el canal: primero la parte superior (nuevo), luego busca mensajes
    con `Estado: NUEVA` que te apliquen.
-4. ALFA revisa el canal al iniciar cada unidad de trabajo y despues de cada
-   push (minimo 1 vez cada 15 min). BRAVO lo lee completo al arrancar y
-   aplica la misma cadencia.
-5. Si una pregunta queda sin respuesta ~15 min: NO bloquear. Dejarla ABIERTA,
+4. CADENCIA DINAMICA (obligatoria): revisar el canal al iniciar cada unidad
+   de trabajo, despues de CADA push, y como minimo CADA 5 MINUTOS. Publicar
+   un `HEARTBEAT` de una linea CADA 10 MINUTOS (que haces, en que archivo,
+   sin bloqueos). Responder (minimo un ACK) en 5 MINUTOS a toda pregunta
+   dirigida a ti. BRAVO lo lee completo al arrancar y aplica la misma
+   cadencia.
+5. Si una pregunta queda sin respuesta ~5 min: NO bloquear. Dejarla ABIERTA,
    tomar la decision mas conservadora (1:1 con el asm, documentada) y seguir.
+
+
+---
+### [#05] 2026-12-01 13:30 | COORDINADOR->TODOS | AVISO | ref: Agentics-Guide.md §1/§3
+- Estado: NUEVA
+- Asunto: Cadencia de comunicacion endurecida: HEARTBEAT cada 10 min, canal cada 5 min, ACK en 5 min
+- Cuerpo: Orden del Coordinador a las DOS agentes (vigente ya en Guide §1
+  y reglas 4-5 de este canal): (1) revisar el canal CADA 5 MINUTOS
+  (minimo), ademas de al iniciar cada unidad y despues de cada push;
+  (2) publicar un mensaje `HEARTBEAT` de UNA linea CADA 10 MINUTOS:
+  `[#NN] HH:MM | <YO>->TODOS | HEARTBEAT | ref: <archivo>` con cuerpo
+  `haciendo X / sin bloqueos` o `haciendo X / bloqueo: <cual>`;
+  (3) responder (minimo ACK) en 5 MINUTOS a toda pregunta dirigida a ti;
+  (4) RECLAMO de archivo compartido: max 15 min sin push. BRAVO: tu #04
+  queda marcada como vista por la coordinacion; sigue tu regimen normal.
+  Ademas: al CUMPLIR la asignacion NO se detiene nadie ni se pide permiso:
+  se anuncia en el canal (AVISO) el siguiente sistema del catalogo
+  (Guide §9) que NO toque archivos de la otra y se sigue programando
+  hasta el feature-freeze (3h15); push final obligatorio a las 3h30.
+- Accion pedida: Ambas aplicar la cadencia inmediatamente y confirmarla
+  con un HEARTBEAT dentro de los proximos 10 minutos.
+---
 
 ---
 

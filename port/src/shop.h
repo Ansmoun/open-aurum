@@ -739,6 +739,13 @@ struct Shop {
     char *forge_ops;
     int forge_ops_cap;
     int forge_ops_n;
+
+    /* u16 specifics (drawForgeEquipCraft): 0x792d4+0xcc = imagen de
+     * fila bloqueada (itemlist[base+i] == 0 -> DrawImage @0x38bd4);
+     * y del detalle locked = **(GOT 0x79214 = ccp_ybase u8) @0x38dbe;
+     * recetas = al_recipes (GOT 0x79618, NO cr_recipes 0x79610);
+     * checks = al_check via getCheckCraftAlchemy @0x284bc;
+     * checkEquipItem @0x63b3c = item_check_equip (item.c). */
 };
 
 Shop *shop_init(void);
@@ -903,5 +910,39 @@ void shop_forge_equip_craft_touch(Shop *s);
  * Cada op se registra en forge_ops ("op:args";) ademas de los
  * contadores/hooks; hooks NULL = solo registro. */
 void shop_draw_forge_crystal_craft(Shop *s);
+
+/* drawForgeEquipCraft @ELF 0x389c8..0x38e46 (Ghidra 0x489c8, u16).
+ *
+ * Misma arquitectura que u15 con estas DIFERENCIAS (todo verificado
+ * contra capstone):
+ * - Tabs "Crystal"/"Alchemy" iguales, pero colores INTERCAMBIADOS:
+ *   Crystal = 0x99b2da (W@0x38d4c @0x38a78), Alchemy = 0x1d8ff
+ *   (W@0x38d50 @0x38a9a).
+ * - Recetas = al_recipes (GOT 0x79618, tabla de 0x22 entradas), NO
+ *   cr_recipes (0x79610); gate de filas base+i > 0x21 (bgt @0x38b42).
+ * - checks via getCheckCraftAlchemy bl 0x284bc (al_check GOT 0x79614).
+ * - Filas bloqueadas: itemlist[base+i] == 0 (GOT 0x794c0) ->
+ *   DrawImage(assets+0xcc, 0x18, y-2,0,0) @0x38bd4 + SetColor(0xaaaaaa)
+ *   @0x38bda, SIN subimage ni color rem (assets+0xcc es nuevo vs u15).
+ * - GL_DrawString(namebase + id*0x2d, 0x8c, y, 1) DIRECTO @0x38bec: sin
+ *   strcpy ni namebuf (u15 hacia strcpy a inv_namebuf @0x384dc); y de
+ *   string = r7 = 0x3a+i*0x25 (rect y = r7-3 = 0x37+i*0x25, mismo y
+ *   efectivo que u15).
+ * - Detalle: gate (s8)cursor > 0x21 (cmp/ble @0x38c02-4), NO
+ *   (s16)(base+rem) <= 0x2f; id2 = (s16)cr[cursor] (ldrsh @0x38c1e).
+ *   Locked: itemlist[cursor] == 0 -> SetColor(0xfff9d7) @0x38daa +
+ *   GL_DrawString("KEY_STR_191" @0x763b7, split + (split>>1),
+ *   **(GOT 0x79214), 4) @0x38dc2 (sin imagen/desc/KEY_STR_2040).
+ *   Normal: igual que u15 pero drawSimpleText SOLO si
+ *   checkEquipItem((s8)db[id2*9]) bl 0x63b3c @0x38cc2 == 0, y descidx
+ *   = id2 > 0x283 ? id2-0x684 : 0 (W@0x38d94 = -0x684 @0x38cd2-4;
+ *   u15 usaba id2-0x284).
+ * - 6 dots (cmp #6 @0x38e18), x = 0x6a+i*0xa, mismo y = 0x11b
+ *   (W@0x38e58); mismas flechas grp+0x98/+0x9c @0x38e30/40.
+ *
+ * Sustituciones documentadas: cursor = g_10ea3d (asm **(GOT 0x796fc),
+ * mismo byte @0x389f0-f8); guards NULL de slots GOT; hooks NULL =
+ * solo registro; ops en forge_ops (r:/d:/D:). */
+void shop_draw_forge_equip_craft(Shop *s);
 
 #endif /* SHOP_H */

@@ -4590,6 +4590,212 @@ int main(int argc, char **argv)
                    s->gfb_count, s->dgx_count, s->dgw_count,
                    s->gsft_count, s->dts_count, s->gdi5_count,
                    s->gsi9_count);
+        } else if (!strcmp(fn, "fedraw")) {
+            /* shop fedraw [k=v ...] - drawForgeEquipCraft @ELF 0x389c8
+             * (u16). Mismos params que fcdraw, con: rec= -> al_recipes
+             * (GOT 0x79618, stride 0xe), chk= -> al_check (GOT 0x79614),
+             * il= -> itemlist 0x794c0 (filas bloqueadas), acc= ->
+             * *(assets+0xcc), yb= -> **(GOT 0x79214, y detalle locked).
+             * Salida como fcdraw. */
+            static uint16_t fe_rec[0x22 * 7];
+            static unsigned char fe_chk[0x22];
+            static unsigned char fe_il[0x23];
+            static unsigned char fe2_db[9 * 0x700];
+            static int fe2_spr[128];
+            static int fe2_assets[0x34];
+            static int fe2_grp[0x28];
+            static char fe2_narea[0x2d * 0x700];
+            static char fe2_tstr[0x1d * 16];
+            static char fe2_desc[0x99 * 4];
+            static int32_t fe2_splitv, fe2_ybv;
+            static char fe2_ops[16384];
+            int fe_w = 0, fe_h = 0;
+
+            memset(fe_rec, 0, sizeof fe_rec);
+            memset(fe_chk, 0, sizeof fe_chk);
+            memset(fe_il, 0, sizeof fe_il);
+            memset(fe2_db, 0, sizeof fe2_db);
+            memset(fe2_spr, 0, sizeof fe2_spr);
+            memset(fe2_assets, 0, sizeof fe2_assets);
+            memset(fe2_grp, 0, sizeof fe2_grp);
+            memset(fe2_narea, 0, sizeof fe2_narea);
+            memset(fe2_tstr, 0, sizeof fe2_tstr);
+            memset(fe2_desc, 0, sizeof fe2_desc);
+            fe2_splitv = 0;
+            fe2_ybv = 0;
+            fe2_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "w=", 2))
+                    fe_w = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "h=", 2))
+                    fe_h = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    fe2_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "yb=", 3))
+                    fe2_ybv = (int32_t)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "rec=", 4)) {
+                    const char *p = a + 4;
+                    int nr = 0;
+
+                    while (*p && nr < 0x22 * 7) {
+                        fe_rec[nr++] =
+                            (uint16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "chk=", 4)) {
+                    const char *p = a + 4;
+                    int nc = 0;
+
+                    while (*p && nc < 0x22) {
+                        fe_chk[nc++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "il=", 3)) {
+                    const char *p = a + 3;
+                    int ni = 0;
+
+                    while (*p && ni < 0x23) {
+                        fe_il[ni++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int nb = 0;
+
+                    while (*p && nb < 9 * 0x700) {
+                        fe2_db[nb++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < 9 * 0x700)
+                            fe2_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 128) {
+                        fe2_spr[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x700) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(fe2_narea + nn * 0x2d, p,
+                               (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "tstr=", 5)) {
+                    const char *p = a + 5;
+                    int nt = 0;
+
+                    while (*p && nt < 16) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x1c)
+                            len = 0x1c;
+                        memcpy(fe2_tstr + nt * 0x1d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nt++;
+                    }
+                } else if (!strncmp(a, "desc=", 5)) {
+                    const char *p = a + 5;
+                    int nd = 0;
+
+                    while (*p && nd < 4) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x98)
+                            len = 0x98;
+                        memcpy(fe2_desc + nd * 0x99, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nd++;
+                    }
+                } else if (!strncmp(a, "a8c=", 4))
+                    fe2_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "ac0=", 4))
+                    fe2_assets[0xc0 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "acc=", 4))
+                    fe2_assets[0xcc / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "g10=", 4))
+                    fe2_grp[0x10 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "g98=", 4))
+                    fe2_grp[0x98 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "g9c=", 4))
+                    fe2_grp[0x9c / 4] = (int)strtol(a + 4, 0, 0);
+            }
+            s->area_1ec190 = fe_w;
+            s->area_1ec18c = fe_h;
+            s->ds_split = &fe2_splitv;
+            s->ccp_ybase = &fe2_ybv;
+            s->al_recipes = (const uint8_t *)fe_rec;
+            s->al_check = fe_chk;
+            s->itemlist_10e9a5 = fe_il;
+            s->inv_itemdb = fe2_db;
+            s->inv_sprtab = (const int32_t *)fe2_spr;
+            s->inv_assets = (const uint32_t *)fe2_assets;
+            s->inv_namebase = fe2_narea;
+            s->forge_grp_792bc = fe2_grp;
+            s->tstr_79784 = fe2_tstr;
+            s->desc_79300 = fe2_desc;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->gl_set_font_type = ds_font_h;
+            s->draw_thick_string = ds_thick_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->forge_ops = fe2_ops;
+            s->forge_ops_cap = (int)sizeof fe2_ops;
+            shop_draw_forge_equip_craft(s);
+            printf("ops=%s\n", fe2_ops);
+            printf("fds=%d dst=%d gsc=%d gfb=%d dgx=%d dgw=%d"
+                   " gsft=%d dts=%d gdi5=%d gsi9=%d\n",
+                   s->fds_count, s->dst_count, s->gsc_count,
+                   s->gfb_count, s->dgx_count, s->dgw_count,
+                   s->gsft_count, s->dts_count, s->gdi5_count,
+                   s->gsi9_count);
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

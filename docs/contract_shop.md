@@ -879,8 +879,10 @@ dispatch). GOT base 0x79eb4 (verificada con el metodo de las unidades
    globals (sustitucion documentada, convencion de casa).
 2. Corroboracion cruzada BRAVO de las unidades 1-14 (canal #45/#49/
    #55/#57/#58/#59/#60/#61/#62/#63/#64).
-3. Sistema de forja restante: drawForgeEquipCraft (u16;
-   drawForgeCrystalCraft resuelto en u15, §16).
+3. Sistema de forja restante: RESUELTO u16 — drawForgeEquipCraft
+   (§17; drawForgeCrystalCraft en u15, §16). Quedan: touch handler
+   forja @ELF 0x2452c + cola de touch (si hay tiempo), corroboracion
+   BRAVO del lote u15/u16 (canal #76).
 
 ## 16. Port unidad 15 - drawForgeCrystalCraft @ELF 0x382ec..0x3871e
 (Ghidra 0x482ec, sesion 2026-12-01, ALFA)
@@ -973,3 +975,111 @@ dispatch). GOT base 0x79eb4 (verificada con el metodo de las unidades
   (a3d >= 0x80) deja (int16_t)(base+rem) <= 0x2f con indice cr fuera
   de tabla (OOB no determinista, igual que en el original); ids s16
   negativos indexarian db antes del inicio.
+
+## 17. Port unidad 16 - drawForgeEquipCraft @ELF 0x389c8..0x38e46
+(Ghidra 0x489c8, sesion 2026-12-01, ALFA)
+
+- **Estructura asm** (capstone, GOT base 0x79eb4 verificado: r4 =
+  0x389e4 + W@0x38d28 = 0x389e4 + 0x414d0): main 0x389c8..0x38d22
+  (`b 0x38dc0` al tail compartido), locked-detail 0x38da8..0x38dbf
+  embebido en la zona del literal pool, tail compartido 0x38dc0..0x38e46
+  (dots + flechas + rama locked-detail via lr), pool 0x38d24..0x38dbf y
+  0x38e48..0x38e5b.
+- **Tabs y colores**: "Crystal" -> [sp,0x48] / "Alchemy" -> [sp,0x58]
+  (W@0x38d24/2c y 0x38d30/34 @0x389d6-ec); widthbox(4,4,0x5a,0,0x11)
+  @0x38a44; SetColor(0x94a6c4), FontType(2),
+  drawThickString("KEY_STR_19" @0x76394,0x31,0xe,4) @0x38a5e;
+  **colores SWAP vs u15**: Crystal -> SetColor(0x99b2da) +
+  GL_DrawString("Crystal",0x91,0x1f,4) @0x38a86, Alchemy ->
+  SetColor(0x1d8ff) + GL_DrawString("Alchemy",0xd2,0x1f,4) @0x38aa8;
+  SetColor(0x313958) @0x38aba; FillBox(split+0xa,0x28,(w>>1)-0x14,
+  h-0x41,0,2) bl 0x69370 @0x38ad4.
+- **Recipes = 0x79618, NO 0x79610**: W@0x38d60 = 0xfffff764 ->
+  0x79eb4 + (-0x89c) = 0x79618, la misma tabla que lee
+  checkCraftAlchemy @0x284bc (verificado por u6 pool 0x28490); chk =
+  getCheckCraftAlchemy @0x284bc lee 0x79614 (W@0x284c8 + 0x284c2);
+  itemlist = *(GOT 0x794c0) (W@0x38d68 = 0xfffff60c).
+- **cursor/base/rem**: cursor = (s8)**(GOT 0x796fc) @0x389f0-f8
+  (doble indireccion, igual que u15; port lee g_10ea3d directo);
+  base = (u16)((s8)(cursor/6)*6) blx 0x6e9b8 @0x389fc, muls 6
+  @0x38a06 [sp,0x34/0x3c]; rem = (u16)(s8)(cursor%6) blx 0x6ea94
+  @0x38a12 [sp,0x40].
+- **Bucle de filas** (i = 0..5, y = 0x3a + i*0x25):
+  - id = (s16)cr[(base+i)*7]: ldrh **incondicional** @0x38adc-f0 ANTES
+    del gate (port solo carga in-bounds; valor sin usar tras gate,
+    sustitucion documentada); fop "r:" (sustitucion port del log).
+  - SetColor(0x233145); FillBox(0x14,y-3,0xdc,0x15,0,2) @0x38b0e;
+    overlay rem -> SetColor(0x4263a6) + FillBox @0x38b24-3a.
+  - Gate `base+i > 0x21` bgt @0x38b3e-42 (u15 usaba 0x2f).
+  - **itemlist[base+i] == 0 -> fila bloqueada**: DrawImage(assets+0xcc,
+    0x18,y-2,0,0) @0x38bd4 + SetColor(0xaaaaaa) @0x38bda; SIN
+    subimagen, SIN color rem, SIN check (u15 siempre dibujaba
+    subimagen).
+  - **Fila abierta**: DrawSubImage(0x18,y-1,0x12,0x12,
+    sprtab[(s8)db[id*9+8]], (s8)db[id*9+3]*0x12,0,0,0) @0x38b90;
+    SetColor(i==rem ? 0xffc000 : 0x298ad9) @0x38b94-ba;
+    getCheckCraftAlchemy((s16)(base+i)) bl 0x284bc @0x38bae == 0 ->
+    SetColor(0xaaaaaa); nombre SIEMPRE: GL_DrawString(namebase +
+    id*0x2d, 0x8c, y, 1) @0x38bec — **draw directo, SIN
+    strcpy/namebuf** (difiere de u15).
+- **Gate del detalle**: `(s8)cursor > 0x21` -> skip (cmp/ble
+  @0x38c02-4) — u15 usaba (s16)(base+rem) <= 0x2f.
+- **Detalle bloqueado** (itemlist[(s8)cursor]==0, ldr @0x38c0e):
+  SetColor(**0xfff9d7**, W@0x38e48) @0x38daa; GL_DrawString(
+  "KEY_STR_191" @0x763b7, split + (split>>1) [asrs #1 @0x38db6-b8],
+  **(GOT 0x79214)** @0x38dba-be, 4) via tail @0x38dc2; SIN
+  assets+0xc0 ni KEY_STR_2040. y = *(0x79214) = screen_b (misma
+  indireccion que ccp_ybase del port, ver globals 0x1ec184).
+- **Detalle normal**: id2 = (s16)cr[(s8)cursor*7] ldrsh @0x38c14-1e;
+  FontType(1); DrawImage(assets+0x8c, split+0x16,0x34,0,0) @0x38c3c;
+  DrawSubImage(split+0x19,0x36,0x12,0x12,...) @0x38c7a;
+  GL_DrawString(namebase + id2*0x2d, split+0x37,0x37,0) @0x38c90;
+  SetColor(0xbbf9ff); GL_DrawString(tstr + (s8)db[id2*9]*0x1d,
+  split+0xd2,0x5a,2) @0x38cb8; **checkEquipItem((s8)db[id2*9]) bl
+  0x63b3c @0x38cc2 — drawSimpleText SOLO si ret==0** @0x38cca
+  (checkEquipItem @0x63b3c = 4 instrucciones: cmp r2,#0x10 + adcs
+  r0,r0 -> ret = (type <= 0x10); port item_check_equip, item.c:16);
+  **didx = id2 > 0x283 ? id2 - 0x684 : 0** (W@0x38d94 = 0xfffffd7c
+  @0x38cd2-4; **u15 usaba -0x284**); drawSimpleText(desc + didx*0x99,
+  split+0x1e,0x6e,0xb4,5,0,0xbdb6ce) bl 0x622ac @0x38cf4;
+  DrawImage(assets+0xc0, split+0x78, h-0x3c, 1,0) @0x38d0c;
+  SetColor(0x443419); GL_DrawString("KEY_STR_2040" @0x7639f,
+  split+0x78, h-0x30, 4) via tail @0x38dc2.
+- **Dots y flechas** (tail 0x38dc0..0x38e46): page = cursor/6 (ldrsb +
+  blx __divsi3 DENTRO del bucle @0x38dca-d2, mismo valor por iteracion);
+  **6 iteraciones** (cmp #6 @0x38e18; u15 tenia 8); DrawSubImage
+  (0x6a+i*0xa, 0x11b, 6,6, *(grp+0x10), (i==page)?0:6, 0,0,1) bl
+  0x69618 @0x38e12; DrawImage(*(grp+0x98), 0x1e, 0x11e, 4,1) @0x38e30;
+  DrawImage(*(grp+0x9c), 0xeb, 0x11e, 4,1) @0x38e40; grp = *(GOT
+  0x792bc) @0x38dd6-8.
+- **Globales nuevas/resueltas** (globals.md): 0x79614 (chk u8[0x22]),
+  0x79618 (recipes u16 stride 0xe), 0x794c0 (+u16), 0x79214 (+u16 y
+  detalle bloqueado), 0x792d4 (+0x8c/0xc0/0xcc), 0x792bc (+u16).
+- **Port**: `shop_draw_forge_equip_craft(Shop *s)` en port/src/shop.c
+  (tras u15), con cr = s->al_recipes (u16, stride 7), itemlist =
+  s->itemlist_10e9a5, chk via shop_get_check_craft_alchemy, gate
+  checkEquipItem via item_check_equip; logging forge_ops ("r:" por
+  fila) + hooks (ds_ui_box_h, ds_ui_width_h, ds_font_h, ds_thick_h,
+  inv_set_color, inv_fill_box, ccp_gdi5_h, ccp_gsi9_h, ds_str,
+  ds_simple_text). Sustituciones documentadas: guards NULL de slots
+  GOT (en el asm siempre validos); cursor leido de g_10ea3d directo
+  (doble indireccion 0x796fc); id incondicional solo in-bounds; yb
+  desde s->ccp_ybase (= *(0x79214)).
+- **CLI**: `shop fedraw [a3d= w= h= split= yb= rec= chk= il= db= dbat=
+  spt= names= tstr= desc= a8c= ac0= acc= g10= g98= g9c=]`. rec= u16
+  flat (7 por receta x 0x22); chk= u8[0x22]; il= u8[0x23]
+  (itemlist); db= bytes flat (9 por item) + dbat= idx:val; names=
+  stride 0x2d; tstr=/desc= stride 0x1d/0x99; a8c=/ac0=/acc= assets
+  +0x8c/+0xc0/+0xcc; yb= *(0x79214). Salida: ops= + contadores
+  fds= dst= gsc= gfb= dgx= dgw= gsft= dts= gdi5= gsi9=.
+- **Golden**: tests/shop_fedraw_test.py, 21 casos, espejo Python
+  independiente. Cubre: todo bloqueado, todo abierto, il mixto,
+  splits base/rem, cursor 0x21 borde (detalle on) / 0x22 (off),
+  cursor 0x7f (solo dots), tstr, checkEquipItem borde 0x10/0x11,
+  descidx 0x684/0x685/0x687 (didx 0/1/3) y 0x283 borde, split 0 +
+  yb, w impar/h pequena, names stride 0x2d, paginas de dots 0..21,
+  detalle bloqueado con cursor abierto, filas bloqueadas con cursor
+  abierto. UB evitado (igual que en el original): cursor negativo
+  (a3d >= 0x80) pasa el gate (s8) <= 0x21 con itemlist[cursor] OOB;
+  id2 en (0x283, 0x684) -> didx negativo (lee antes de desc); ids
+  s16 negativos indexan db antes del inicio.

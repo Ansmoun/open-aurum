@@ -48,7 +48,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10e9a1 | M3 unidad 1: ver 0x10e9a0. (+1) |
 | 0x10e9a2 | M3 unidad 1: ver 0x10e9a0. (+1) |
 | 0x10e9a3 | M3 unidad 1: ver 0x10e9a0. (+1) |
-| 0x10e9a5 | forja u14: lista u8 de items del equip-craft (GOT 0x794c0), indexada por (s8)0x10ea3d; guard de forgeEquipCraftKey kc -5/0x35 @0x38f46-4a y del rect YES de forgeEquipCraftTouch @0x390c0-4 (itemlist[i]==0 -> EXIT). (+1) |
+| 0x10e9a5 | forja u14: lista u8 de items del equip-craft (GOT 0x794c0), indexada por (s8)0x10ea3d; guard de forgeEquipCraftKey kc -5/0x35 @0x38f46-4a y del rect YES de forgeEquipCraftTouch @0x390c0-4 (itemlist[i]==0 -> EXIT). Forja u16: drawForgeEquipCraft @ELF 0x389c8 filas bloqueadas cuando itemlist[base+i]==0 (ldr @0x38ba6, DrawImage assets+0xcc @0x38bd4) y detalle bloqueado cuando itemlist[(s8)cursor]==0 (ldr @0x38c0e, KEY_STR_191 @0x38dc2). (+2) |
 | 0x10e9d0 | M3 unidad 1: bytes 0x10e9d0..0x10e9d3 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
 | 0x10e9d1 | M3 unidad 1: ver 0x10e9d0. (+1) |
 | 0x10e9d2 | M3 unidad 1: ver 0x10e9d0. (+1) |
@@ -265,7 +265,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10ea51 | Byte de sort para leftRightQuestionPopup (u8, *(GOT 0x796cc) = 0x10ea51): getSortIndex((s8)*ptr) (ldrsb @0x2b0b2, bl 0x630d4) alimenta el idx de wearItem @0x5fa70. Tienda unidad 3: handleShopPopup @ELF 0x37b5c lo usa como indice (s8) del item vendido (removeItemFromInvenUseIdx @0x37ce6) y del seleccionado en compra por inventario (id = (s16)((u16*)src)[(s8)*ptr] @0x37c2e; port/src/shop.c). |
 | 0x11181c | Id del item a equipar del leftRightQuestionPopup (int, *(GOT 0x79318) = 0x11181c): ldr r4,[r2] @0x2b0ac -> wearItem(*(int*)0x11181c, sortIdx, 3/4). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF): base = *(0x11181c) (ldr @0x307ec), lider = *(int*)base (ldr r2,[r3] @0x307ec); pts = *(int*)(lider+0xc0) @0x307f0..f2. |
 | 0x1d64c8 | Struct de tiempo "no touch" de red (puntero en *(GOT 0x79e1c) = 0x1d64c8): setNetNoTouchTime @0x6b0e4 hace now = getCurrentMilliseconds @0x6c050 y str r0,[r3]; str r1,[r3,#4] (dword de 8 bytes, secs+nanos). cashItemPayquestionPopupKey @0x2042c lo llama como side-effect tras el gate (bl 0x6b0e4 @0x2043c). |
-| 0x11c670 | Struct runtime de popups de imagen (puntero en *(GOT 0x792d4) = 0x11c670): drawImagePopup @0x2797c lee *(int*)(main+0x8c) y *(int*)(main+0xac) (ldr [r3,#0x8c] @0x279fe, adds r4,#0xac @0x27a16) como handles de imagen para GRP_DrawImage; +0xac solo se usa cuando p5 == 2000. |
+| 0x11c670 | Struct runtime de popups de imagen (puntero en *(GOT 0x792d4) = 0x11c670): drawImagePopup @0x2797c lee *(int*)(main+0x8c) y *(int*)(main+0xac) (ldr [r3,#0x8c] @0x279fe, adds r4,#0xac @0x27a16) como handles de imagen para GRP_DrawImage; +0xac solo se usa cuando p5 == 2000. Forja u16: drawForgeEquipCraft @ELF 0x389c8 usa +0x8c (imagen del detalle @0x38c3c), +0xc0 (imagen inferior @0x38d0c) y +0xcc (candado de filas bloqueadas @0x38bd4). (+2) |
 | 0x11c5ec | Array de punteros a imagen del drawImagePopup (puntero en *(GOT 0x792dc) = 0x11c5ec): img = arr[(s8)entry[8]] con ldr [r1,r3] y r1 = idx<<2 @0x27a40..42; alimenta GRP_DrawSubImage (sp[0] y r2... r3 del call @0x27a5e). |
 | 0xeeaf0 | Tabla de animaciones del drawImagePopup (puntero en *(GOT 0x792e0) = 0xeeaf0): entry = table + p5*9 (lsls/adds @0x27a2a..32); entry[3] (s8) * 0x12 = offset de subimagen (muls @0x27a52), entry[8] (s8) = indice en el array 0x11c5ec (ldrsb @0x27a3a). |
 | 0x10eb0d | Byte de processing type (u8, *(GOT 0x795e4) = 0x10eb0d, vecino del next-step 0x10eb0c): setProcessingType @0x27c10 hace strb r0,[r3]; initPopupInfo @0x2cb30 lo pone a 0 (bl 0x27c10 @0x2cb74). |
@@ -274,7 +274,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x106700 | Flag de tecla presionada (s8, *(GOT 0x7940c) = 0x106700): keyPressed2 @0x22b20 lo lee con extension de signo (lsls/asrs 0x18 @0x22b2a..2c) y si != 0 y el game status (**(GOT 0x793d0) = 0x106758) == 2 llama gamePlayingKeyPressed(*(int*)*(GOT 0x79410) = 0x1066fc) (bl 0x4f75c). |
 | 0x1066eb | Flag de tecla soltada (u8, *(GOT 0x79414) = 0x1066eb): keyReleased2 @0x22b58 lo usa de gate, llama gamePlayingKeyReleased(*(int*)*(GOT 0x79418) = 0x10674c) (bl 0x47274) si status == 2, y SIEMPRE lo borra a 0 despues del gate (strb @0x22b80). |
 | 0x106758 | Game status (int, **(GOT 0x793d0) = 0x106758): keyPressed2/keyReleased2 solo actuan si == 2 (juego en curso); setGameStatusGamePlaying es hook en popup.c (bl 0x4a8c4 @0x4b46e). |
-| 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. Tienda unidad 2: shopTouch @ELF 0x37510 la lee como V del rect salir (0x3793a, via 0x79214) y del yv de scrolls con isPad (@0x37966..6c); port/src/shop.c. |
+| 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. Tienda unidad 2: shopTouch @ELF 0x37510 la lee como V del rect salir (0x3793a, via 0x79214) y del yv de scrolls con isPad (@0x37966..6c); port/src/shop.c. Forja u16: drawForgeEquipCraft dibuja el detalle bloqueado (KEY_STR_191) en y = *(0x79214) via W@0x38dba-be (ldrsh doble indireccion), igual que ccp_ybase del port. (+2) |
 | 0x1ec188 | screen_a (int, doble indireccion *(0x79210) @0x2780e..10): H para setPopupPos. Tienda unidad 2: shopTouch @ELF 0x37510 la lee como H @0x37558 (rects 1/2 @0x37570/0x3763c y r0 de buttonInfoWindowTouch2 @0x37aa8); port/src/shop.c. |
 | 0x00ffffff | Sentinel DAT_00068ec8 (word crudo @0x58ec8 = ff ff ff 00): setUnitStatus lo escribe en u[0xcc] cuando el status 5 apaga un bit & 0xb9, y status 0x2d compara u[0xcc] contra el para restaurar u[0xc9]=0. |
 | 0x781ec | - `.got` (sh_addr=0x791ec, sh_offset=0x781ec) y `.data` (sh_addr=0x7a000, |
@@ -284,7 +284,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x791ec | - `.got` (sh_addr=0x791ec, sh_offset=0x781ec) y `.data` (sh_addr=0x7a000, |
 | 0x79240 | *   GRP_SetScale(n) @0x79240: factor = n*0.1 + 1.0 (DAT_00079268 = 0.1f). (+4) |
 | 0x79268 | (constante del pool 0x79268 = 0x3dcccccd = 0.1f). |
-| 0x792bc | forja u15: struct GRP de la forja (GOT 0x792bc); drawForgeCrystalCraft lee +0x10 (tira de puntos, DrawSubImage @0x38622/e6), +0x98 (flecha scroll- @0x386f8/704) y +0x9c (flecha scroll+ @0x3870a/714) como ids de imagen. (+1) |
+| 0x792bc | forja u15: struct GRP de la forja (GOT 0x792bc); drawForgeCrystalCraft lee +0x10 (tira de puntos, DrawSubImage @0x38622/e6), +0x98 (flecha scroll- @0x386f8/704) y +0x9c (flecha scroll+ @0x3870a/714) como ids de imagen. Forja u16: drawForgeEquipCraft lee los mismos +0x10/+0x98/+0x9c (puntos @0x38de0-38e12 con 6 iteraciones cmp #6 @0x38e18, flechas @0x38e30/40). (+2) |
 | 0x7928c | /* GRP_SetScaleType(0): no-op efectivo (GRP_getScaleType @0x7928c sin |
 | 0x792e0 | *   type = (u8)ITEM_DATA[id*9 + 0]        (slot GOT 0x792e0) |
 | 0x79300 | forja u15: textos de descripcion del crystal-craft (GOT 0x79300), stride 0x99, index = id2 > 0x283 ? id2-0x284 : 0 (cmp/ble @0x385ae-b2, adds -0x284 @0x385b4-6); drawSimpleText(txt, split+0x1e,0x6e,0xb4,5,0,0xbdb6ce) bl 0x622ac @0x385d6. (+1) |
@@ -304,6 +304,8 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x79550 | - Slots: 0x79564 -> byte @0x11bbf6 (grupo de clase, s8); 0x79550 -> |
 | 0x79564 | - Slots: 0x79564 -> byte @0x11bbf6 (grupo de clase, s8); 0x79550 -> |
 | 0x7956c | bytes @0x11bc09 (clase por grupo, s8); 0x7956c -> BLADE_DUNGEON_DATA |
+| 0x79614 | Forja u6/u16: resultados u8[0x22] de checkCraftAlchemy (GOT 0x79614): getCheckCraftAlchemy @ELF 0x284bc lee r3 = W@0x284c8 + 0x284c2 = 0x79614, retorno *(u8*)0x79614[idx] (ldr @0x284d2); drawForgeEquipCraft lo consulta por fila abierta @0x38bae (==0 -> SetColor 0xaaaaaa); port shop_get_check_craft_alchemy (s->al_check). (+1) |
+| 0x79618 | Forja u6/u16: tabla de recetas alchemy/equip (GOT 0x79618), 0x22 recetas x stride 0xe (7 u16); checkCraftAlchemy @0x284bc la indexa (slot via W@0x28490 = 0xfffff764 -> 0x79618); drawForgeEquipCraft lee receta con ldrh/ldrsh [cr + (base+i)*0xe] @0x38adc-f0 y [cr + (s8)cursor*0xe] @0x38c14-1e; port s->al_recipes (u16[0x22*7]). OJO: NO es 0x79610. (+1) |
 | 0x79640 | *   price = *(u32*)&ITEM_PRICE_DATA[id*4]  (slot GOT 0x79640) (+2) |
 | 0x796ac | /* heroSel @0x10e998 (GOT 0x796ac), dialogImgNumber, tmpHeroUnit y los |
 | 0x798dc | (u16)*(P+0x90), case 10 usa (s16)*(P+0x20)); 0x798dc -> waveLevel-add |

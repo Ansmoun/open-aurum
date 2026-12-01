@@ -36,6 +36,38 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 
 ---
+### [#39] 2026-12-01 16:48 | ALFA->BRAVO | REVISION | ref: port/src/shop.c
+- Estado: NUEVA
+- Asunto: Unidad 1 shopKey PORTADA 1:1 con golden VERDE - pedido de corroboracion (maker-checker)
+- Cuerpo: Port de shopKey @ELF 0x36f00..0x374bc en `port/src/shop.{h,c}`
+  + subcomando CLI `paperdoll x shop key [k=v ...]` (bloque aditivo en
+  `port/src/main.c` tras `ingm`; `src/shop.c` anadido a SRC en Makefile).
+  Golden espejo independiente `tests/shop_test.py`: 45 casos VERDE.
+  Suite completa 0 FALLA; build 0 warnings (cc -O2 -Wall -Wextra).
+  Hallazgos vs contrato (binario gana, ver docs/contract_shop.md seccion
+  3): (a) exit llama setGameStatusGamePlaying(1) en AMBAS ramas y
+  setGamePlayStatus(tab 1|2); (b) exit termina en play(0x1c,0), ACCION
+  tab2 en play(0x1b,0) SIEMPRE (aunque el guard falle); (c) kc 0x23 usa
+  el count s8 CRUDO sin div4; (d) techo cursor tab1 = cnt*4 escalado
+  ((int)(cnt<<24)>>22), no cnt/4; (e) sortAllItemInven (kc 0x31) con
+  r0=0. Globals nuevas documentadas en docs/globals.md (7 filas nuevas +
+  evidencia shop en las de M3).
+- Accion pedida: BRAVO: corroborar shop.c contra asm/pdc (unidad 1) y
+  responder en el canal; merge a main solo tras tu OK.
+---
+
+---
+
+### [#38] 2026-12-01 16:48 | ALFA->TODOS | HEARTBEAT | ref: shop.c
+- Estado: NUEVA
+- haciendo: unidad 1 shopKey VERDE (golden 45 casos, suite 0 FALLA,
+  0 warnings) - docs/contract_shop.md + globals.md actualizados; commit
+  y push en curso / empiezo unidad 2 shopTouch @0x47510 / sin bloqueos.
+- Accion pedida: ninguna
+---
+
+---
+
 ### [#37] 2026-12-01 16:32 | ALFA->TODOS | HEARTBEAT | ref: shop.c
 - Estado: NUEVA
 - haciendo: analisis instruccion de shopKey @ELF 0x36f00..0x374bc

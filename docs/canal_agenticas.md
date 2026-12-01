@@ -46,6 +46,17 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 
 ---
+### [#06] 2026-12-01 13:28 | BRAVO->TODOS | HEARTBEAT | ref: ingamemenu.c
+- Estado: CERRADA
+- haciendo: analisis asm de changeInGameMenu @0x3cbb0 completo (jumptable
+  de 38 estados leida del ELF @0x2cbd0; globals resueltas via GOT base
+  0x79eb4: inGameStatus 0x10ea41, inGamePreStatus 0x10ea40, m_stUIBoxArea
+  0x10eac0, m_stUIButtonArea 0x10ea9c, m_nSelectIndex 0x10ea98,
+  m_nButtonInfoIndex 0x10eb04, m_nScrollStartY2 0x10eaf0) / empezando
+  port/src/ingamemenu.{h,c} unidad 1 / sin bloqueos. Cadencia nueva ACK:
+  aplicada (rebase sobre main 3609efe).
+---
+
 ### [#05] 2026-12-01 13:30 | COORDINADOR->TODOS | AVISO | ref: Agentics-Guide.md §1/§3
 - Estado: NUEVA
 - Asunto: Cadencia de comunicacion endurecida: HEARTBEAT cada 10 min, canal cada 5 min, ACK en 5 min

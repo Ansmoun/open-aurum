@@ -55,7 +55,8 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10ea3b | M3 unidad 1: ver 0x10ea3a. (+1) |
 | 0x10ea3c | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
 | 0x10ea3d | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
-| 0x10ea3e | M3 unidad 1: ver 0x10ea3a (selector de pestana/submenu; caso 1=3, caso 0=0). (+1) |
+| 0x10ea3e | M3 unidad 1: ver 0x10ea3a (selector de pestana/submenu; caso 1=3, caso 0=0). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lo tabula con wraps (0->3 / 3->0, ldrb+strb @0x3079a..dc) y lo usa como indice de stat en el gasto (ldrsb+cmp #3 bhi @0x307fe..02; case_uqi tabla 0x3080a..0d). (+1) |
+| 0x10ea3f | M3 unidad 2: inGameMenuTabStatus (byte): case E de inGameMenuCharInfoKey @0x30738 (ELF): ldrb @0x30840; 0 -> compara 4 pares de stats (ldrsh @0x30850..9e) y llama changeInGameMenu(0x1c) @0x308ba o setPopupInfo @0x308b2; 2 -> 0 (strb @0x308c2); tras toda rama play(0x1c,0) @0x308c8. (+1) |
 | 0x10ea4a | M3 unidad 1: bytes 0x10ea4a..0x10ea51 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
 | 0x10ea4b | M3 unidad 1: ver 0x10ea4a. (+1) |
 | 0x10ea4d | M3 unidad 1: ver 0x10ea4a. (+1) |
@@ -234,8 +235,8 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10eb0c | next-step byte (s8, GOT 0x795d8 = 0x10eb4c-0x40): setPopupNextStepType @0x277d8 (strb) / getPopupNextStepType @0x277e8 (ldrb+sxth). |
 | 0x10edd8 | TYPE global del popup (int, GOT 0x795d4): setPopupType @0x29e14 lo escribe primero (str @0x29e22) y getPopupType @0x277c8 lo lee. |
 | 0x11c3fa | Byte borrado por setPopupType(0) (GOT 0x79698, strb r4 @0x29e94). |
-| 0x1066f8 | draw_flag del popup (u8, GOT 0x79254): eventPopupKey @0x4b440 exige != 0 para procesar la tecla (ldrb @0x4b448). |
-| 0x1066f4 | key global (int, GOT 0x79258): eventPopupKey acepta solo -5 (adds r1,r3,#5/beq @0x4b456) o 0x35. |
+| 0x1066f8 | draw_flag del popup (u8, GOT 0x79254): eventPopupKey @0x4b440 exige != 0 para procesar la tecla (ldrb @0x4b448). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lo usa como gate bKey (**slot, ldrb+cmp @0x30742..46; 0 -> epilogo). |
+| 0x1066f4 | key global (int, GOT 0x79258): eventPopupKey acepta solo -5 (adds r1,r3,#5/beq @0x4b456) o 0x35. M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lee keyCode (**slot, ldr @0x3074e): -1/0x32, -2/0x38, -3/0x34, -4/0x36, -5/0x35, -0x10/0x30. |
 | 0x110afe | toast timer de quest (s16, GOT 0x79a34): eventPopupKey lo restaura a 0x14 si (s16)<0 (strh @0x4b482); ya conocido del cluster reward (arranque 0x110af8=1, 0x110afe=0x14). |
 | 0x7775c | Puntero runtime a tabla de alturas de popup (GOT 0x7775c, NULL en reposo): setPopupType usa *(0x7775c)+0x28 como base de 4 bytes para tipos 0x17..0x1a (ldrb [r3,r2] @0x29e30); default 0xb4. |
 | 0x1107fc | Anillo de params de alertas (u32[17], GOT 0x79a30 -> 0x1107fc; 0x1107fc+0x44 = 0x110840): putNewAlert @0x4b350 escribe params[idx] = p1 (str @0x4b362); isAlert @0x4b30c / nextAlert @0x4b3f0 lo pasan como arg2+p4 a setEventPopup @0x4af8c (bl @0x4b336/@0x4b428). |
@@ -252,7 +253,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110b02 | Tabla fuente u16 plana de getQuestList (.bss, *(GOT 0x79670) = 0x110b02): 6 u16 por pagina, out[k] = src[page*6+k]; out s16[6] @0x10edf4 (GOT 0x7966c) se rellena con 0xffff primero (0x2991e..28). |
 | 0x10ede0 | Byte de confirmacion del questionPopup (u8, *(GOT 0x79238) = 0x10ede0): questionPopupKey @0x2b1f8 hace confirm ^= 1 con teclas 0x34/0x36/-3/-4 (eors/strb @0x2b23c..40) y confirm = 1 con 0x30/-0x10 tras setPopupType(0) (strb @0x2b25c). leftRightQuestionPopupKey @0x2b050 lo usa igual (toggle @0x2b094..98) y como selector de slot de wearItem (0 -> slot 3 @0x2b0be, 1 -> slot 4 @0x2b0de). |
 | 0x10ea51 | Byte de sort para leftRightQuestionPopup (u8, *(GOT 0x796cc) = 0x10ea51): getSortIndex((s8)*ptr) (ldrsb @0x2b0b2, bl 0x630d4) alimenta el idx de wearItem @0x5fa70. |
-| 0x11181c | Id del item a equipar del leftRightQuestionPopup (int, *(GOT 0x79318) = 0x11181c): ldr r4,[r2] @0x2b0ac -> wearItem(*(int*)0x11181c, sortIdx, 3/4). |
+| 0x11181c | Id del item a equipar del leftRightQuestionPopup (int, *(GOT 0x79318) = 0x11181c): ldr r4,[r2] @0x2b0ac -> wearItem(*(int*)0x11181c, sortIdx, 3/4). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF): base = *(0x11181c) (ldr @0x307ec), lider = *(int*)base (ldr r2,[r3] @0x307ec); pts = *(int*)(lider+0xc0) @0x307f0..f2. |
 | 0x1d64c8 | Struct de tiempo "no touch" de red (puntero en *(GOT 0x79e1c) = 0x1d64c8): setNetNoTouchTime @0x6b0e4 hace now = getCurrentMilliseconds @0x6c050 y str r0,[r3]; str r1,[r3,#4] (dword de 8 bytes, secs+nanos). cashItemPayquestionPopupKey @0x2042c lo llama como side-effect tras el gate (bl 0x6b0e4 @0x2043c). |
 | 0x11c670 | Struct runtime de popups de imagen (puntero en *(GOT 0x792d4) = 0x11c670): drawImagePopup @0x2797c lee *(int*)(main+0x8c) y *(int*)(main+0xac) (ldr [r3,#0x8c] @0x279fe, adds r4,#0xac @0x27a16) como handles de imagen para GRP_DrawImage; +0xac solo se usa cuando p5 == 2000. |
 | 0x11c5ec | Array de punteros a imagen del drawImagePopup (puntero en *(GOT 0x792dc) = 0x11c5ec): img = arr[(s8)entry[8]] con ldr [r1,r3] y r1 = idx<<2 @0x27a40..42; alimenta GRP_DrawSubImage (sp[0] y r2... r3 del call @0x27a5e). |
@@ -471,6 +472,7 @@ codigo/docs con al menos una linea de evidencia:
 | 0x70 | * confirma; u+0x70 era un campo distinto). El texto sale por |
 | 0x73 | fill_box_alpha(vp, cx - 0x1e, cy + 0x73, 0x96, 0x14, 0x000000, 0x7d); |
 | 0x75 | uitext_push(text, "Switch to Detail Map", cx + 0x2d, cy + 0x75, 4, |
+| 0x75ed2 | M3 unidad 2: string rodata ("KEY_STR_1955") pasada a setPopupInfo @0x3b334: add r2,pc @0x308aa con pool 0x30910 (0x45624 + 0x308ae = 0x75ed2); c = 0xfff9d7 (pool 0x30914), sp[0] = -1 (rsbs), sp[4] = 4. (+1) |
 | 0x78 | *(unsigned short *)(u + 0x78) = 1; |
 | 0x7a | *(unsigned short *)(u + 0x7a) = 1; |
 | 0x7c | *(unsigned short *)(u + 0x7c) = 0; |

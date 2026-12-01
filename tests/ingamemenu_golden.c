@@ -7,6 +7,16 @@
  *   ingm <state> <init> <d0> <d1> <d2> <d3> <d4> <d5> <d6> <d7> <d8>
  *        <d9> <s1hex|->
  *
+ * Modo unidad 2 (inGameMenuCharInfoKey @0x40738):
+ *   ingm key <bkey> <kc> <a3e> <e98b> <tab> <c59c> <c596> <c590> <c58a>
+ *            <c586> <c584> <c582> <c580> <pts> <status>
+ *
+ *   bkey/kc: contenidos de **(0x1066f8) y **(0x1066f4).
+ *   a3e/e98b/tab: globals 0x10ea3e / 0x10e98b / 0x10ea3f.
+ *   c59c..c580: stats u16 0x11c59c/596/590/58a/586/584/582/580.
+ *   pts: *(int*)(lider+0xc0); lider simulado en buffer propio.
+ *   status: inGameStatus 0x10ea41 inicial (para el swap del change 0x1c).
+ *
  *   d0: retval checkFreePowerDungeon @0x59fbc (hook; default 0)
  *   d1: searchItemFromInven @0x7295c: -1 = NULL; 0..0xffff = buffer con
  *       *(u16*)(ptr+2) = d1
@@ -53,6 +63,80 @@ static unsigned char g_hero[0x140];
 static unsigned char g_rec[16];
 static unsigned char g_s1[INGAMEMENU_S1_LEN];
 
+/* ---- modo unidad 2 (inGameMenuCharInfoKey @0x40738) ---- */
+static unsigned char g_bkey_1066f8;
+static int g_keycode_1066f4;
+static unsigned char g_leader[0x100];
+static const void *g_leader_slot;
+
+static int run_key_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[15], i;
+
+    if (argc != 17) {
+        fprintf(stderr, "uso: %s key bkey kc a3e e98b tab c59c c596 c590 "
+                        "c58a c586 c584 c582 c580 pts status\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 15; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[0] < 0 || v[0] > 0xff || v[2] < 0 || v[2] > 0xff ||
+        v[3] < 0 || v[3] > 0xff || v[4] < 0 || v[4] > 0xff ||
+        v[5] < 0 || v[5] > 0xffff || v[6] < 0 || v[6] > 0xffff ||
+        v[7] < 0 || v[7] > 0xffff || v[8] < 0 || v[8] > 0xffff ||
+        v[9] < 0 || v[9] > 0xffff || v[10] < 0 || v[10] > 0xffff ||
+        v[11] < 0 || v[11] > 0xffff || v[12] < 0 || v[12] > 0xffff ||
+        v[14] < 0 || v[14] > 0xffff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    memset(g_leader, 0, sizeof g_leader);
+    g_bkey_1066f8 = (unsigned char)v[0];
+    g_keycode_1066f4 = v[1];
+    g_leader_slot = g_leader;
+    *(int *)(g_leader + 0xc0) = v[13];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->bkey_1066f8 = &g_bkey_1066f8;
+    m->keycode_1066f4 = &g_keycode_1066f4;
+    m->unit_index_11181c = &g_leader_slot;
+    m->g_10ea3e = (uint8_t)v[2];
+    m->g_10e98b = (uint8_t)v[3];
+    m->g_10ea3f = (uint8_t)v[4];
+    m->g_11c59c = (uint16_t)v[5];
+    m->g_11c596 = (uint16_t)v[6];
+    m->g_11c590 = (uint16_t)v[7];
+    m->g_11c58a = (uint16_t)v[8];
+    m->g_11c586 = (uint16_t)v[9];
+    m->g_11c584 = (uint16_t)v[10];
+    m->g_11c582 = (uint16_t)v[11];
+    m->g_11c580 = (uint16_t)v[12];
+    m->in_game_status = (uint8_t)v[14];
+
+    ingamemenu_charinfo_key(m);
+
+    printf("a3e=%u e98b=%u tab=%u\n", m->g_10ea3e, m->g_10e98b,
+           m->g_10ea3f);
+    printf("c59c=%u c596=%u c590=%u c58a=%u c586=%u c584=%u c582=%u "
+           "c580=%u\n", m->g_11c59c, m->g_11c596, m->g_11c590,
+           m->g_11c58a, m->g_11c586, m->g_11c584, m->g_11c582,
+           m->g_11c580);
+    printf("pts=%d\n", *(int *)(g_leader + 0xc0));
+    printf("play=%d,%d,%d reset=%d\n", m->play_count, m->last_play_id,
+           m->last_play_flag, m->reset_stat_count);
+    printf("popup=%d,%d,%d,%d,%d,%d,%lu\n", m->popup_info_count,
+           m->popup_info_a, m->popup_info_b, m->popup_info_c,
+           m->popup_info_d, m->popup_info_e,
+           (unsigned long)m->popup_info_str);
+    printf("pre=%d status=%d popup_type=%d eddc=%d\n", m->in_game_pre_status,
+           m->in_game_status, m->popup_type, m->g_10eddc);
+    ingamemenu_free(m);
+    return 0;
+}
+
 static int hexval(char c)
 {
     if (c >= '0' && c <= '9')
@@ -68,6 +152,9 @@ int main(int argc, char **argv)
 {
     InGameMenu *m;
     int state, init, d[10], i;
+
+    if (argc >= 2 && strcmp(argv[1], "key") == 0)
+        return run_key_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

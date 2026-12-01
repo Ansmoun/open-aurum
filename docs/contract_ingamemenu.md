@@ -164,5 +164,86 @@ original (box[2] = box+0x08, btn[5] = btn+0x14, etc.).
   los estados default (12) solo hacen el swap de status — verificado contra
   el epílogo 0x2d658.
 - **PENDIENTE**: subcomando CLI `ingamemenu` en port/src/main.c se añadirá
-  tras el merge de la unidad M2b de ALFA (evita conflicto en el mismo punto
-  de inserción; el golden no lo necesita, patrón tests/*_golden.c).
+  tras el push de ALFA de su subcomando `skill` (#17 reclama main.c otra
+  vez para unidad 3 misiles; el golden no lo necesita, patrón
+  tests/*_golden.c). Inserción pactada: DESPUÉS de los bloques combo y
+  skill de ALFA.
+
+## 7. Unidad 2: inGameMenuCharInfoKey @0x40738 (ELF 0x30738..0x308cc)
+
+Port 1:1 en `ingamemenu_charinfo_key` (port/src/ingamemenu.c). Prologo
+`push {r0,r1,r2,r4,r5,lr}`; epilogo @0x308cc (pop). Gates: **(0x1066f8)
+bKey (ldrb+cmp @0x30742..46, 0 -> epilogo) y **(0x1066f4) keyCode (ldr
+@0x3074e). Dispatch por arbol de adds/beq @0x30750..0x30798:
+
+| keyCode | target ELF | semantica |
+|---|---|---|
+| -1 / 0x32 | 0x3079a | a3e (0x10ea3e) izq: 0 -> 3, si no -1 (u8) |
+| -2 / 0x38 | 0x307a6 | a3e der: 3 -> 0, si no +1 (u8) |
+| -3 / 0x34 | 0x307b6 | e98b (0x10e98b) izq: 0 -> 2, si no -1 (u8) |
+| -4 / 0x36 | 0x307c8 | e98b der: 2 -> 0, si no +1 (u8) |
+| -5 / 0x35 | 0x307e0 | gasto de punto de stat (case D) |
+| -0x10 / 0x30 | 0x3083c | case E de tab (0x10ea3f) |
+| resto | 0x308cc | epilogo, sin efecto |
+
+Los wraps usan lsls/lsrs #0x18 (u8) @0x307d8..da.
+
+### 7.1 Case D: gasto de punto @0x307e0
+
+1. `play(0x1b, 0)` (bl 0x58a20 @0x307e4; r1 = 0 @0x307e0).
+2. base = *(0x11181c) (ldr @0x307ec); lider = *(int*)base (ldr r2,[r3]
+   @0x307ec); pts = *(int*)(lider + 0xc0) @0x307f0..f2; `ble` si pts <= 0.
+3. (s8)a3e con `cmp r0,#3; bhi` @0x307fe..02 (ldrsb @0x307fe): solo 0..3.
+4. Dispatch case_uqi (bl 0x6e990 @0x30806, lr = 0x3080a): la TABLA de
+   bytes esta en ELF 0x3080a..0d = `02 04 06 08` (los `lsls r2,r0,#0x10` /
+   `lsrs r6,r0,#0x20` que muestra capstone en 0x3080a..0d SON la tabla, no
+   codigo). Targets: 0x3080e/12/16/1a -> pools 0x11c59c/596/590/58a.
+5. Cap: (s16)\*stat con `cmp r0,r3` @0x30824, r3 = 399 (0x18f, pool
+   0x308e8 cargado @0x30804 ANTES del bl; case_uqi preserva r3): si > 399
+   -> epilogo.
+6. Si pasa: \*stat = u16(\*stat + 1) (adds r5,#1 @0x3082a, strh @0x30830);
+   \*(int*)(lider+0xc0) = pts - 1 (subs r1,#1 @0x3082e, str @0x30834);
+   `reset_my_stat(lider)` (adds r0,r2,#0 @0x30832, bl 0x5d174 @0x30836:
+   la firma original recibe la unit lider en r0).
+
+### 7.2 Case E: tab @0x3083c
+
+- r1 = (s8)\*tab (lsls/asrs @0x30842..44) en toda la entrada del caso.
+- tab == 0 (@0x30848 beq 0x30850): compara 4 pares (s16) ldrsh+cmp
+  @0x30850..9e: (c586,c59c), (c584,c596), (c582,c590), (c580,c58a).
+  - Todos iguales -> `changeInGameMenu(0x1c)` (movs r0,#0x1c @0x308b8, bl
+    0x2cbb0 @0x308ba). **r1 = (s8)tab = 0** en esta rama (el valor de r1
+    que llega al bl es el fijado en 0x30842..44; tab == 0 aqui) -> port
+    llama `ingamemenu_change(m, 0x1c, 0)`.
+  - Si no -> `setPopupInfo` (bl 0x2b334 @0x308b2): r0=0, r1=-1 (rsbs r1,
+    r1,#0 @0x308a6), r2 = string rodata 0x75ed2 ("KEY_STR_1955"; add r2,pc
+    @0x308aa con pool 0x30910 = 0x45624), r3 = 0xfff9d7 (pool 0x30914),
+    sp[0] = -1, sp[4] = 4.
+- (s8)tab == 2 (@0x3084a cmp, bne 0x308c4): \*tab = 0 (movs r2,#0; strb
+  @0x308c0..c2).
+- (s8)tab resto: sin escritura.
+- TODAS las ramas terminan en `play(0x1c, 0)` (movs r0,#0x1c; movs r1,#0;
+  bl 0x58a20 @0x308c4..c8) y epilogo.
+
+### 7.3 Hooks y registros (unidad 2)
+
+- `play(id, flag)` @0x68a20 (Ghidra), `reset_my_stat(unit)` @0x6d174,
+  `set_popup_info(a,b,str,c,d,e)` @0x3b334 (d,e por pila). Si el hook es
+  NULL el port no lo invoca, pero los registros `play_count` /
+  `last_play_*` / `reset_stat_count` / `last_reset_unit` /
+  `popup_info_*` se actualizan SIEMPRE (el asm hace los bl
+  incondicionalmente; el golden mira los registros).
+- `INGAMEMENU_STR_KEY_1955` = 0x75ed2 (addr ELF de rodata; el port pasa
+  esa direccion como puntero simbolico).
+- Inyectables: `bkey_1066f8` (ptr a byte), `keycode_1066f4` (ptr a int),
+  `unit_index_11181c` (ptr a word cuyo [0] es el lider).
+
+### 7.4 AVISOs (unidad 2)
+
+- **AVISO**: slots **(0x1066f8) / **(0x1066f4) / 0x11181c son validos
+  siempre en el original; el port devuelve sin efecto si son NULL (estado
+  inalcanzable en el binario; evita UB).
+- **AVISO**: `changeInGameMenu(0x1c)` recibe r1 = valor residual = (s8)tab
+  = 0 (ver 7.2); si el init real importara, revisar con el draw/touch.
+- **PENDIENTE**: drawInGameMenuCharInfo @0x3fc08 (ELF 0x2fc08) e
+  inGameMenuCharInfoTouch @0x40918 (ELF 0x30918) no porteados todavia.

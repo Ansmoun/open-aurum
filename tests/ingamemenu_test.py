@@ -185,6 +185,73 @@ def u8(x):
     return x & 0xFF
 
 
+def u16(x):
+    return x & 0xFFFF
+
+
+# ------------------------------------------- unidad 2: CharInfoKey @0x40738
+def run_key(bkey, kc, a3e, e98b, tab, stats, pts, status):
+    args = ([BIN, "key", str(bkey), str(kc), str(a3e), str(e98b), str(tab)] +
+            [str(x) for x in stats] + [str(pts), str(status)])
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (bkey, kc, r.stderr)
+    return r.stdout
+
+
+def mirror_key(bkey, kc, a3e, e98b, tab, stats, pts, status):
+    """Espejo 1:1 de inGameMenuCharInfoKey @ELF 0x30738. stats =
+    [c59c, c596, c590, c58a, c586, c584, c582, c580] (u16)."""
+    stats = list(stats)
+    plays = []
+    resets = 0
+    popups = []
+    changed = False
+    g = st_new([0] * 10)
+    g["status"] = u8(status)
+    if bkey != 0:                                    # @0x30742..48
+        if kc in (-1, 0x32):                         # a3e izq @0x3079a
+            a3e = 3 if a3e == 0 else u8(a3e - 1)
+        elif kc in (-2, 0x38):                       # a3e der @0x307a6
+            a3e = 0 if a3e == 3 else u8(a3e + 1)
+        elif kc in (-3, 0x34):                       # e98b izq @0x307b6
+            e98b = 2 if e98b == 0 else u8(e98b - 1)
+        elif kc in (-4, 0x36):                       # e98b der @0x307c8
+            e98b = 0 if e98b == 2 else u8(e98b + 1)
+        elif kc in (-5, 0x35):                       # gasto @0x307e0
+            plays.append([1, 0x1b, 0])               # bl play(0x1b,0)
+            if pts > 0 and a3e <= 3:                 # ble / bhi
+                if i16(stats[a3e]) <= 399:           # cap 0x18f @0x30824
+                    stats[a3e] = u16(stats[a3e] + 1)  # strh @0x30830
+                    pts -= 1                          # str @0x30834
+                    resets += 1                       # bl 0x5d174 (r0=lider)
+        elif kc in (-0x10, 0x30):                    # case E @0x3083c
+            if tab == 0:
+                if (i16(stats[4]) == i16(stats[0]) and
+                        i16(stats[5]) == i16(stats[1]) and
+                        i16(stats[6]) == i16(stats[2]) and
+                        i16(stats[7]) == i16(stats[3])):
+                    changed = True                   # bl change(0x1c) @0x308ba
+                    mirror_change(g, 0x1c, 0, [0] * 10, bytes(0xB0))
+                else:
+                    popups.append([1, 0, -1, 0xfff9d7, -1, 4, 0x75ED2])
+            elif s8(tab) == 2:                       # cmp r1,#2 @0x3084a
+                tab = 0                              # strb @0x308c2
+            plays.append([1, 0x1c, 0])               # bl play(0x1c,0) @0x308c8
+    return {
+        "a3e": g["a3e"] if changed else a3e,
+        "e98b": e98b, "tab": tab,
+        "c59c": stats[0], "c596": stats[1], "c590": stats[2],
+        "c58a": stats[3], "c586": stats[4], "c584": stats[5],
+        "c582": stats[6], "c580": stats[7],
+        "pts": pts,
+        "play": plays[0] if plays else [0, 0, 0],
+        "reset": resets,
+        "popup": popups[0] if popups else [0, 0, 0, 0, 0, 0, 0],
+        "pre": g["pre"], "status": g["status"], "popup_type": g["popup"],
+        "eddc": g["eddc"],
+    }
+
+
 def set_box(g, x, y, w, h):
     g["box"] = [w, h, x + (w >> 1), y + (h >> 1), x, y]
 
@@ -595,6 +662,54 @@ def main():
         got = parse(run(st, 1, d, zeros))
         exp = mirror_out(want)
         assert got == exp, (st, got, exp)
+        checks += 1
+
+    # 8) unidad 2: inGameMenuCharInfoKey @0x40738 (ELF 0x30738)
+    Z8 = [0, 0, 0, 0, 0, 0, 0, 0]
+    KEY = [
+        # bkey=0: retorno inmediato @0x30748
+        (0, -1, 1, 2, 0, [10, 20, 30, 40, 10, 20, 30, 40], 5, 7),
+        # tabs: 4 ramas x wrap y normal (asm + teclas positivas)
+        (1, -1, 0, 2, 0, Z8, 5, 7),
+        (1, 0x32, 2, 1, 0, Z8, 5, 7),
+        (1, -1, 255, 2, 0, Z8, 5, 7),
+        (1, -2, 3, 1, 0, Z8, 5, 7),
+        (1, 0x38, 1, 0, 0, Z8, 5, 7),
+        (1, -3, 1, 0, 0, Z8, 5, 7),
+        (1, 0x34, 1, 1, 0, Z8, 5, 7),
+        (1, -4, 1, 2, 0, Z8, 5, 7),
+        (1, 0x36, 1, 1, 0, Z8, 5, 7),
+        # gasto: normal, cap 399->400, sobre cap, u16 wrap, a3e fuera
+        (1, -5, 0, 0, 0, [10, 20, 30, 40, 0, 0, 0, 0], 5, 7),
+        (1, 0x35, 3, 0, 0, [10, 20, 30, 40, 0, 0, 0, 0], 1, 7),
+        (1, -5, 2, 0, 0, [10, 20, 30, 399, 0, 0, 0, 0], 2, 7),
+        (1, 0x35, 1, 0, 0, [10, 400, 30, 40, 0, 0, 0, 0], 2, 7),
+        (1, -5, 0, 0, 0, [0xFFFF, 20, 30, 40, 0, 0, 0, 0], 2, 7),
+        (1, -5, 4, 0, 0, [10, 20, 30, 40, 0, 0, 0, 0], 2, 7),
+        (1, -5, 0x83, 0, 0, [10, 20, 30, 40, 0, 0, 0, 0], 2, 7),
+        (1, -5, 1, 0, 0, [10, 20, 30, 40, 0, 0, 0, 0], 0, 7),
+        (1, 0x35, 1, 0, 0, [10, 20, 30, 40, 0, 0, 0, 0], -3, 7),
+        # case E: pares iguales (change 0x1c), distintos (popup), tab 1/2/3
+        (1, -0x10, 1, 2, 0, [10, 20, 30, 40, 10, 20, 30, 40], 5, 7),
+        (1, 0x30, 1, 2, 0, [10, 20, 30, 40, 11, 20, 30, 40], 5, 7),
+        (1, 0x30, 1, 2, 0, [10, 20, 30, 40, 10, 20, 30, 41], 5, 7),
+        (1, 0x30, 1, 2, 0, [0x8000, 0x8000, 7, 9, 0x8000, 0x8000, 8, 9],
+         5, 7),
+        (1, 0x30, 1, 2, 2, [10, 20, 30, 40, 0, 0, 0, 0], 5, 7),
+        (1, 0x30, 1, 2, 1, [10, 20, 30, 40, 0, 0, 0, 0], 5, 7),
+        (1, 0x30, 1, 2, 3, [10, 20, 30, 40, 0, 0, 0, 0], 5, 7),
+        (1, 0x30, 1, 2, 0x83, [10, 20, 30, 40, 0, 0, 0, 0], 5, 7),
+        # default: sin efecto (kc no mapeado)
+        (1, 1, 1, 2, 0, Z8, 5, 7),
+        (1, 0x33, 1, 2, 0, Z8, 5, 7),
+        (1, -6, 1, 2, 0, Z8, 5, 7),
+        (1, 0x31, 1, 2, 0, Z8, 5, 7),
+    ]
+    for case in KEY:
+        bkey, kc, a3e, e98b, tab, stats, pts, status = case
+        got = parse(run_key(bkey, kc, a3e, e98b, tab, stats, pts, status))
+        exp = mirror_key(bkey, kc, a3e, e98b, tab, stats, pts, status)
+        assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 
     print("ingamemenu golden: %d checks OK" % checks)

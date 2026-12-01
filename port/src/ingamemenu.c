@@ -1,7 +1,8 @@
-/* ingamemenu.c — unidad 1 del M3: changeInGameMenu @0x3cbb0 1:1.
- * Cada caso cita su target ELF de la jumptable @0x2cbd0. "return" del
- * original = epilogo @0x2d658 (pop). Colas compartidas 0x2d554/0x2d556
- * inlined. Detalle completo en ingamemenu.h y docs/contract_ingamemenu.md.
+/* ingamemenu.c — unidad 1 del M3: changeInGameMenu @0x3cbb0 1:1, y unidad
+ * 2: inGameMenuCharInfoKey @0x30738. Cada caso cita su target ELF de la
+ * jumptable @0x2cbd0. "return" del original = epilogo @0x2d658 (pop).
+ * Colas compartidas 0x2d554/0x2d556 inlined. Detalle completo en
+ * ingamemenu.h y docs/contract_ingamemenu.md.
  *
  * Convencion de arrays: box[]/btn[] son ints y los indices [0..5]/[0..8]
  * corresponden a los offsets de byte 0x00..0x14/0x00..0x20 del original
@@ -433,4 +434,134 @@ void ingamemenu_change(InGameMenu *m, int state, int init)
     default:                                /* 0x2d658: solo el epilogo */
         return;
     }
+}
+
+/* ---- unidad 2: inGameMenuCharInfoKey @0x40738 (Ghidra; ELF 0x30738) ---- */
+
+/* play @0x68a20 (Ghidra), bl @0x307e4 / @0x308c8: play(id, flag).
+ * r1 = flag = 0 en ambas llamadas del original. */
+static void do_play(InGameMenu *m, int id, int flag)
+{
+    m->play_count++;
+    m->last_play_id = id;
+    m->last_play_flag = flag;
+    if (m->play)
+        m->play(id, flag);
+}
+
+/* setPopupInfo @0x3b334 (Ghidra), bl @0x308b2: a=r0, b=r1, str=r2,
+ * c=r3, d=sp[0], e=sp[4] (d = -1 via rsbs @0x308a6, e = 4 @0x308a2). */
+static void do_set_popup_info(InGameMenu *m, int a, int b, const char *str,
+                              int c, int d, int e)
+{
+    m->popup_info_count++;
+    m->popup_info_a = a;
+    m->popup_info_b = b;
+    m->popup_info_str = (uintptr_t)str;
+    m->popup_info_c = c;
+    m->popup_info_d = d;
+    m->popup_info_e = e;
+    if (m->set_popup_info)
+        m->set_popup_info(a, b, str, c, d, e);
+}
+
+/* inGameMenuCharInfoKey @0x30738 (ELF; push {r0,r1,r2,r4,r5,lr}).
+ * Dispatch de keyCode (arbol de adds/beq @0x30750..0x30798):
+ *   -1 / 0x32 -> a3e izq   @0x3079a      -3 / 0x34 -> e98b izq @0x307b6
+ *   -2 / 0x38 -> a3e der   @0x307a6      -4 / 0x36 -> e98b der @0x307c8
+ *   -5 / 0x35 -> gasto     @0x307e0      -0x10 / 0x30 -> case E @0x3083c
+ *   resto     -> epilogo @0x308cc (pop), sin efecto.
+ * Wraps de tabs con lsls/lsrs #0x18 (u8) @0x307d8..da. */
+void ingamemenu_charinfo_key(InGameMenu *m)
+{
+    int kc;
+
+    /* **(0x1066f8) bKey: ldrb+cmp @0x30742..46; 0 -> epilogo @0x30748. */
+    if (m->bkey_1066f8 == NULL || *m->bkey_1066f8 == 0)
+        return;
+    /* **(0x1066f4) keyCode: ldr r3,[r3] @0x3074e. El original no puede
+     * tener el slot a NULL; el port devuelve sin efecto (AVISO). */
+    if (m->keycode_1066f4 == NULL)
+        return;
+    kc = *m->keycode_1066f4;
+
+    if (kc == -1 || kc == 0x32) {           /* @0x3079a: a3e izq */
+        /* r3 = 3 @0x307a2; beq (==0) conserva 3; si no, r2-1 @0x307c4. */
+        m->g_10ea3e = (m->g_10ea3e == 0) ? 3 : (uint8_t)(m->g_10ea3e - 1);
+        return;                             /* b 0x308cc @0x307de */
+    }
+    if (kc == -2 || kc == 0x38) {           /* @0x307a6: a3e der */
+        /* r3 = 0 @0x307ae; bne (!=3) -> r2+1 @0x307d6; ==3 conserva 0. */
+        m->g_10ea3e = (m->g_10ea3e == 3) ? 0 : (uint8_t)(m->g_10ea3e + 1);
+        return;
+    }
+    if (kc == -3 || kc == 0x34) {           /* @0x307b6: e98b izq */
+        /* r3 = 2 @0x307be; beq (==0) conserva 2; si no, r2-1 @0x307c4. */
+        m->g_10e98b = (m->g_10e98b == 0) ? 2 : (uint8_t)(m->g_10e98b - 1);
+        return;
+    }
+    if (kc == -4 || kc == 0x36) {           /* @0x307c8: e98b der */
+        /* r3 = 0 @0x307d0; bne (!=2) -> r2+1 @0x307d6; ==2 conserva 0. */
+        m->g_10e98b = (m->g_10e98b == 2) ? 0 : (uint8_t)(m->g_10e98b + 1);
+        return;
+    }
+    if (kc == -5 || kc == 0x35) {           /* case D @0x307e0: gastar */
+        const void *leader;
+        uint16_t *stat;
+        int pts;
+
+        do_play(m, 0x1b, 0);                /* r0=0x1b r1=0 @0x307e0..e4 */
+        if (m->unit_index_11181c == NULL)
+            return;                         /* AVISO: slot siempre valido */
+        leader = *(void *const *)m->unit_index_11181c;  /* ldr r2,[r3] @0x307ec */
+        if (leader == NULL)
+            return;                         /* AVISO: lider siempre valido */
+        /* pts = *(int*)(lider + 0xc0) @0x307f0..f2; ble -> epilogo. */
+        pts = *(const int *)((const uint8_t *)leader + 0xc0);
+        if (pts <= 0)
+            return;                         /* ble 0x308cc @0x307f6 */
+        /* (s8)a3e con cmp r0,#3 bhi @0x307fe..02: solo 0..3 pasa. */
+        if (m->g_10ea3e > 3)
+            return;                         /* bhi 0x308cc @0x30802 */
+        /* dispatch case_uqi @0x30806 (lr=0x3080a), tabla de bytes en
+         * ELF 0x3080a..0d = 02 04 06 08 (los lsls/lsrs del desensamblado
+         * son la tabla, no codigo); targets @0x3080e/12/16/1a. */
+        stat = (m->g_10ea3e == 0) ? &m->g_11c59c
+             : (m->g_10ea3e == 1) ? &m->g_11c596
+             : (m->g_10ea3e == 2) ? &m->g_11c590 : &m->g_11c58a;
+        /* cap 399 (0x18f, pool @0x308e8): ldrsh+sxt; cmp r0,r3 bgt. */
+        if ((int16_t)*stat > 399)
+            return;                         /* bgt 0x308cc @0x30826 */
+        *stat = (uint16_t)(*stat + 1);      /* adds r5,#1; strh @0x3082a/30 */
+        *(int *)((uint8_t *)leader + 0xc0) = pts - 1;   /* @0x3082e/34 */
+        m->reset_stat_count++;              /* bl 0x5d174 @0x30836, r0=lider */
+        m->last_reset_unit = leader;
+        if (m->reset_my_stat)
+            m->reset_my_stat(leader);
+        return;                             /* b 0x308cc @0x3083a */
+    }
+
+    if (kc == -0x10 || kc == 0x30) {        /* case E @0x3083c: tab */
+        uint8_t tab = m->g_10ea3f;          /* ldrb @0x30840 */
+
+        if (tab == 0) {                     /* beq 0x30850 @0x30848 */
+            /* 4 pares ldrsh+cmp @0x30850..9e; iguales -> change, si no
+             * popup. r1 en el bl @0x308ba = (s8)tab fijado @0x30842..44
+             * = 0 en esta rama. */
+            if ((int16_t)m->g_11c586 == (int16_t)m->g_11c59c &&
+                (int16_t)m->g_11c584 == (int16_t)m->g_11c596 &&
+                (int16_t)m->g_11c582 == (int16_t)m->g_11c590 &&
+                (int16_t)m->g_11c580 == (int16_t)m->g_11c58a)
+                ingamemenu_change(m, 0x1c, 0);  /* movs r0,#0x1c @0x308b8 */
+            else
+                do_set_popup_info(m, 0, -1,     /* rsbs r1 @0x308a6 */
+                                  (const char *)(uintptr_t)INGAMEMENU_STR_KEY_1955,
+                                  (int)0xfff9d7, -1, 4);  /* r3 / sp[0] / sp[4] */
+        } else if ((int8_t)tab == 2) {      /* cmp r1,#2 bne @0x3084a..4c */
+            m->g_10ea3f = 0;                /* movs r2,#0; strb @0x308c0..c2 */
+        }
+        do_play(m, 0x1c, 0);                /* r0=0x1c r1=0 @0x308c4..c8 */
+        return;
+    }
+    /* default: epilogo @0x308cc (pop), sin efecto. */
 }

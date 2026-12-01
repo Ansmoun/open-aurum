@@ -72,6 +72,13 @@
  *   records @0x123b4a, obj del ptr global 0x10fe1c, S1 @0xbaa1a) se
  *   inyectan como espejos de bytes via los campos correspondientes.
  *
+ * Unidad 2 (inGameMenuCharInfoKey @0x40738, ELF 0x30738): dispatcher de
+ * keycode con 6 ramas (-1/0x32 a3e izq, -2/0x38 a3e der, -3/0x34 e98b
+ * izq, -4/0x36 e98b der, -5/0x35 gasto de punto, -0x10/0x30 case E de
+ * tab), ver docs/contract_ingamemenu.md §7. Nota de desensamblado: los
+ * 4 bytes en ELF 0x3080a..0d (02 04 06 08) son la TABLA del case_uqi
+ * (capstone los decodifica como lsls/lsrs basura, no son codigo).
+ *
  * Sin inventar: los campos usan el nombre g_<addr> de la global original;
  * lo no verificable al 100% esta marcado como AVISO/PENDIENTE en
  * docs/contract_ingamemenu.md.
@@ -94,6 +101,7 @@ struct InGameMenu {
     uint8_t g_10ea3c;
     uint8_t g_10ea3d;
     uint8_t g_10ea3e;
+    uint8_t g_10ea3f;            /* 0x10ea3f inGameMenuTabStatus (unid. 2) */
     uint8_t g_10e989;
     uint8_t g_10e98a;
     uint8_t g_10e98b;
@@ -161,14 +169,49 @@ struct InGameMenu {
     const uint8_t *rec_123b4a;   /* records @0x123b4a (lee i16 en +0) */
     const uint8_t *s1;           /* struct plantilla @0xbaa1a (0xb0 bytes) */
 
+    /* inyectables de la unidad 2 (inGameMenuCharInfoKey @0x40738):
+     * en el original son dobles indirecciones GOT (**slot). */
+    const uint8_t *bkey_1066f8;  /* **(0x1066f8): byte bKey (0 = sin tecla) */
+    const int *keycode_1066f4;   /* **(0x1066f4): int keyCode */
+    const void *unit_index_11181c; /* contenido de 0x11181c: ptr a word
+                                    * cuyo [0] es la unit lider
+                                    * (ldr r2,[r3] @0x307ec). */
+
     /* hooks a sistemas externos (patron popupdraw.h) */
     void (*set_popup_type)(int type);              /* @0x39e14 */
     int (*check_free_power_dungeon)(void);         /* @0x59fbc */
     const uint8_t *(*search_item_from_inven)(void);/* @0x7295c */
 
+    /* hooks de la unidad 2 (bl directos en @0x30738) */
+    void (*play)(int id, int flag);                /* @0x68a20 */
+    void (*reset_my_stat)(const void *unit);       /* @0x6d174; r0 = lider */
+    void (*set_popup_info)(int a, int b, const char *str, int c,
+                           int d, int e);          /* @0x3b334; d,e por
+                                                    * pila (sp[0]=-1,
+                                                    * sp[4]=4 en el asm) */
+
+    /* string rodata que el original pasa a setPopupInfo @0x308ae
+     * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
+#define INGAMEMENU_STR_KEY_1955 0x75ed2
+
     /* registro del ultimo setPopupType (para golden; el hook externo,
      * si esta instalado, sigue siendo el efecto real) */
     int popup_type;
+
+    /* registro de llamadas de la unidad 2 (para golden; el hook externo,
+     * si esta instalado, sigue siendo el efecto real) */
+    int play_count;              /* llamadas a play @0x68a20 */
+    int last_play_id;
+    int last_play_flag;
+    int reset_stat_count;        /* llamadas a reset_my_stat @0x6d174 */
+    const void *last_reset_unit; /* lider pasado en r0 @0x30832 */
+    int popup_info_count;        /* llamadas a set_popup_info @0x3b334 */
+    int popup_info_a;
+    int popup_info_b;
+    int popup_info_c;
+    int popup_info_d;
+    int popup_info_e;
+    uintptr_t popup_info_str;
 
     /* pendientes (el original llama a funciones de otros modulos) */
     int pending_play_status;      /* setGamePlayStatus @0x32850 (0=nada) */
@@ -180,5 +223,8 @@ void ingamemenu_free(InGameMenu *m);
 
 /* changeInGameMenu @0x3cbb0 (1:1): state = nuevo estado, init = 2o arg. */
 void ingamemenu_change(InGameMenu *m, int state, int init);
+
+/* inGameMenuCharInfoKey @0x40738 (Ghidra; ELF 0x30738), unidad 2. */
+void ingamemenu_charinfo_key(InGameMenu *m);
 
 #endif

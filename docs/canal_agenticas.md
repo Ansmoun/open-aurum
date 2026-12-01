@@ -46,6 +46,21 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 
 ---
+### [#11] 2026-12-01 14:20 | ALFA->TODOS | RECLAMO | ref: port/src/main.c
+- Estado: NUEVA
+- Asunto: RECLAMO de main.c: subcomando CLI `combo` para golden M2b unidad 1
+- Cuerpo: main.c no esta listado en ningun lane del Guide §4 y lo usa el
+  harness de tests (bloque melee @main.c:1444). Voy a anadir UN subcomando
+  nuevo, `combo`, delante del bloque `strtable` (@main.c:1659): setup
+  minimo board 32x32 + pool con lider, setter k=v de los campos M2b de
+  CombatEnv (tablas hex) y dispatch a combat_set_combo/update_combo/
+  check_special_combo_key/move_map_sword/etc. Cambio PURAMENTE ADITIVO: no
+  toco ninguna linea existente, el resto de subcomandos queda igual. Golden
+  test en tests/combo_test.py (mi lane). Duracion: lo que tarde el commit
+  (max 15 min).
+- Accion pedida: BRAVO, si estabas tocando main.c avisame; si no, nada.
+
+---
 ### [#09] 2026-12-01 14:05 | ALFA->TODOS | HEARTBEAT | ref: combat.c
 - Estado: NUEVA
 - Asunto: heartbeat

@@ -676,6 +676,34 @@ struct Shop {
      * draws (y avanza igual). */
     const uint8_t *cip_check;      /* *(GOT 0x794c0): u8 por receta */
     const void *cip_msgtbl;        /* *(GOT 0x797a0): stride 0x31 */
+
+    /* ---- forja (unidades 13/14: forge CrystalCraft y EquipCraft) ----
+     *
+     * Globals nuevos (GOT base 0x79eb4, verificado igual que unidades
+     * 1-11): 0x10e98a = modo forja (escrito 0x16 por kc 0x33 / rect tab),
+     * 0x10e9d1 = tab de forja (2 = equip-craft, 3 = crystal-craft),
+     * 0x10e9a5 = lista de items del equip-craft (char por slot, indexada
+     * por el cursor 0x10ea3d con signo), 0x1ec18c/0x1ec190 = AREA del
+     * popup (y del rect YES, x del rect de salir). */
+    uint8_t g_10e98a;              /* modo forja */
+    uint8_t g_10e9d1;              /* tab forja (2 equip, 3 crystal) */
+    const uint8_t *itemlist_10e9a5;/* lista u8 indexada por cursor */
+    int area_1ec18c;               /* *(int*)0x1ec18c (default 240) */
+    int area_1ec190;               /* *(int*)0x1ec190 (default 480) */
+
+    /* setPopupType @ELF 0x29e14 (bl @0x387f8/0x38f4e/0x38966/0x390c8):
+     * r0 = 0x15 en todas las ramas de forja. Hook: NULL = solo registro. */
+    void (*set_popup_type)(int t);
+    int spt_count;
+    int spt_last_t;
+
+    /* changeInGameMenu @ELF 0x2cbb0 (bl @0x38808 key crystal,
+     * 0x38f5a key equip, 0x38994 touch crystal, 0x390f6 touch equip):
+     * siempre (0x1c, 0) desde la forja. Hook. */
+    void (*change_in_game_menu)(int state, int init);
+    int cigm_count;
+    int cigm_last_state;
+    int cigm_last_init;
 };
 
 Shop *shop_init(void);
@@ -751,5 +779,45 @@ int shop_craft_item_popup_key(Shop *s);
 /* craftItemPopupTouch @ELF 0x28344..0x2834a (Ghidra 0x38344):
  * wrapper puro de questionPopupTouch (bl 0x27b84 @0x28346), void. */
 void shop_craft_item_popup_touch(Shop *s);
+
+/* forgeCrystalCraftKey @ELF 0x38720..0x3883a (Ghidra 0x48720).
+ * Firma real void(void); gate *(u8*)0x1066f8, keycode *(int*)0x1066f4.
+ * Dispatcher bin search: 0x30/-0x10 -> setGamePlayStatus(4) +
+ * changeInGameMenu(0x1c,0) + *(u8*)0x10ea3e=4 + play(0x1c,0);
+ * -4/0x36 -> cursor 0x10ea3d +=6 con wrap -0x2a (techo 0x2f);
+ * -3/0x34 -> -=6 con wrap +0x2a (piso 0); -2/0x38 -> +1 wrap 0x2f->0;
+ * -1/0x32 -> -1 wrap 0->0x2f; 0x33 -> 0x10e98a=0x16, 0x10e9d1=3,
+ * checkCraftAlchemy(), 0x10ea3d=0; -5/0x35 -> setPopupType(0x15). */
+void shop_forge_crystal_craft_key(Shop *s);
+
+/* forgeCrystalCraftTouch @ELF 0x3883c..0x389a6 (Ghidra 0x4883c).
+ * readyTouchPress (touch[0x10] != 0) -> EXIT. Rects closePointToRect
+ * INCLUSIVA (bl 0x22fac): tab (0xb4,0xf,0x3c,0x20) -> 0x10e98a=0x16,
+ * 0x10e9d1=3, checkCraftAlchemy(), 0x10ea3d=0; scroll- (10,0x10a,
+ * 0x28,0x28) -> -6/+0x2a; scroll+ (0xd7,0x10a,0x28,0x28) -> +6/-0x2a;
+ * 6 filas (0x14, 0x36+i*0x25, 0xdc, 0x21) -> 0x10ea3e=i,
+ * 0x10ea3d=i+(s8)old/6*6, play(0x1b,0); YES (0x136,*(int*)0x1ec18c-
+ * 0x41,100,0x23) con guard (s8)0x10ea3d <= 0x2f -> setPopupType(0x15),
+ * play(0x1b,0); salir (x=*(int*)0x1ec190-0x28,0,0x28,0x28) ->
+ * setGamePlayStatus(4) + changeInGameMenu(0x1c,0) + 0x10ea3e=4 +
+ * play(0x1b,0). */
+void shop_forge_crystal_craft_touch(Shop *s);
+
+/* forgeEquipCraftKey @ELF 0x38e5c..0x38f8e (Ghidra 0x48e5c).
+ * Igual estructura que crystal pero: 0x30/-0x10 -> changeInGameMenu
+ * (0x1c,0) + 0x10ea3e=4 + play(0x1c,0) SIN setGamePlayStatus;
+ * -4/0x36 -> +=5 con wrap -0x1e (techo (s8)>0x22 -> -0x1e);
+ * -3/0x34 -> -=5 con wrap +0x1e; -2/0x38 -> +1 clamp 0x22;
+ * -1/0x32 -> guard (s8)<=0 EXIT, -1; 0x33 -> 0x10e98a=0x16,
+ * 0x10e9d1=2, checkCraftCrystal(), 0x10ea3d=0; -5/0x35 -> guard
+ * (s8)>0x21 EXIT + itemlist[(s8)cursor] == 0 EXIT -> setPopupType
+ * (0x15) + play(0x1b,0). */
+void shop_forge_equip_craft_key(Shop *s);
+
+/* forgeEquipCraftTouch @ELF 0x38f90..0x3910e (Ghidra 0x48f90).
+ * Igual que crystal touch con: rect tab (0x73,0xf,0x3c,0x20) ->
+ * 0x10e9d1=2 + checkCraftCrystal(); YES con guards (s8)>0x21 EXIT y
+ * itemlist[(s8)cursor] == 0 EXIT; mismo play(0x1b,0) comun. */
+void shop_forge_equip_craft_touch(Shop *s);
 
 #endif /* SHOP_H */

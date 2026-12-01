@@ -48,6 +48,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10e9a1 | M3 unidad 1: ver 0x10e9a0. (+1) |
 | 0x10e9a2 | M3 unidad 1: ver 0x10e9a0. (+1) |
 | 0x10e9a3 | M3 unidad 1: ver 0x10e9a0. (+1) |
+| 0x10e9a5 | forja u14: lista u8 de items del equip-craft (GOT 0x794c0), indexada por (s8)0x10ea3d; guard de forgeEquipCraftKey kc -5/0x35 @0x38f46-4a y del rect YES de forgeEquipCraftTouch @0x390c0-4 (itemlist[i]==0 -> EXIT). (+1) |
 | 0x10e9d0 | M3 unidad 1: bytes 0x10e9d0..0x10e9d3 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
 | 0x10e9d1 | M3 unidad 1: ver 0x10e9d0. (+1) |
 | 0x10e9d2 | M3 unidad 1: ver 0x10e9d0. (+1) |

@@ -4056,6 +4056,342 @@ int main(int argc, char **argv)
             s->question_popup_touch = citouch_h;
             shop_craft_item_popup_touch(s);
             printf("citouch=%d\n", citouch_n);
+        } else if (!strcmp(fn, "fckey")) {
+            /* shop fckey [k=v ...] — forgeCrystalCraftKey @ELF 0x38720.
+             * bkey= kc= (slots 0x79254/0x79258) + estado forja: a3d=
+             * (cursor 0x10ea3d) a3e= (0x10ea3e) e98a= (0x10e98a) e9d1=
+             * (0x10e9d1). rec=/gold=/types=/have=: tablas de
+             * checkCraftAlchemy (bl 0x283b0 @0x3878c, solo kc 0x33);
+             * si alguna se pasa, se cablean y se imprime chk=. Salidas:
+             * e98a= e9d1= a3d= a3e= sps= status41= cigm= play= spt=[
+             * chk=]. */
+            static uint16_t fc_rec[0x22 * 7];
+            static signed char fc_gold[0x22];
+            static unsigned char fc_chk[0x22];
+            static unsigned char fc_inv[4];
+            static int fc_money;
+            static unsigned char fc_cnt_stuff, fc_cnt_card, fc_cnt_main;
+            int fc_wired = 0;
+
+            memset(fc_rec, 0, sizeof fc_rec);
+            memset(fc_gold, 0, sizeof fc_gold);
+            memset(fc_chk, 0, sizeof fc_chk);
+            memset(fc_inv, 0, sizeof fc_inv);
+            fc_money = 0;
+            fc_cnt_stuff = fc_cnt_card = fc_cnt_main = 0;
+            ds_al_ntypes = 0;
+            ds_al_nhave = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a3e=", 4))
+                    s->g_10ea3e = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e98a=", 5))
+                    s->g_10e98a = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "e9d1=", 5))
+                    s->g_10e9d1 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "rec=", 4)) {
+                    const char *p = a + 4;
+                    int nr = 0;
+
+                    while (*p && nr < 0x22 * 7) {
+                        fc_rec[nr++] =
+                            (uint16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                    fc_wired = 1;
+                } else if (!strncmp(a, "gold=", 5)) {
+                    const char *p = a + 5;
+                    int ng = 0;
+
+                    while (*p && ng < 0x22) {
+                        fc_gold[ng++] =
+                            (signed char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                    fc_wired = 1;
+                } else if (!strncmp(a, "types=", 6) ||
+                           !strncmp(a, "have=", 5)) {
+                    int *dst = a[0] == 't' ? ds_al_types[0]
+                                           : ds_al_have[0];
+                    int *cnt = a[0] == 't' ? &ds_al_ntypes
+                                           : &ds_al_nhave;
+                    const char *p = a + (a[0] == 't' ? 6 : 5);
+
+                    while (*p && *cnt < 64) {
+                        dst[*cnt * 2] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ':')
+                            dst[*cnt * 2 + 1] =
+                                (int)strtol(p + 1, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                        (*cnt)++;
+                    }
+                    fc_wired = 1;
+                }
+            }
+            if (fc_wired) {
+                s->al_recipes = (const uint8_t *)fc_rec;
+                s->al_need_gold = (const uint8_t *)fc_gold;
+                s->al_check = fc_chk;
+                s->al_cnt_stuff = &fc_cnt_stuff;
+                s->al_cnt_card = &fc_cnt_card;
+                s->ds_cnt_p0 = &fc_cnt_main;
+                s->money_ptr = &fc_money;
+                s->items_122e08 = fc_inv;
+                s->items_120646 = fc_inv;
+                s->items_123b4a = fc_inv;
+                s->get_item_inven_type = ds_giit_h;
+                s->get_item_total_count = ds_gitc_h;
+                s->grp_set_color = inv_set_color;
+            }
+            shop_forge_crystal_craft_key(s);
+            printf("e98a=%u e9d1=%u\n", s->g_10e98a, s->g_10e9d1);
+            printf("a3d=%u a3e=%u\n", s->g_10ea3d, s->g_10ea3e);
+            printf("sps=%d status41=%u\n",
+                   s->set_play_status_106758, s->status_10ea41);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            if (fc_wired) {
+                printf("chk=");
+                for (i = 0; i < 0x22; i++)
+                    printf("%s%d", i ? "," : "", fc_chk[i]);
+                printf("\n");
+            }
+        } else if (!strcmp(fn, "fctouch")) {
+            /* shop fctouch [k=v ...] — forgeCrystalCraftTouch @ELF
+             * 0x3883c. tx= ty= tst= (touch[0x10]) + a3d= a3e= e98a=
+             * e9d1= a18c= a190= (*(int*)0x1ec18c/0x1ec190). Salidas:
+             * e98a= e9d1= a3d= a3e= sps= status41= cigm= play= spt= y
+             * rects= (log closePointToRect). */
+            static unsigned char fc_tbuf[0x14];
+            int tx = 0, ty = 0, tst = 0;
+
+            memset(fc_tbuf, 0, sizeof fc_tbuf);
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a3e=", 4))
+                    s->g_10ea3e = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e98a=", 5))
+                    s->g_10e98a = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "e9d1=", 5))
+                    s->g_10e9d1 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a18c=", 5))
+                    s->area_1ec18c = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a190=", 5))
+                    s->area_1ec190 = (int)strtol(a + 5, 0, 0);
+            }
+            *(int *)(fc_tbuf + 0) = tx;
+            *(int *)(fc_tbuf + 4) = ty;
+            fc_tbuf[0x10] = (unsigned char)tst;
+            s->touch_1066d0 = fc_tbuf;
+            shop_forge_crystal_craft_touch(s);
+            printf("e98a=%u e9d1=%u\n", s->g_10e98a, s->g_10e9d1);
+            printf("a3d=%u a3e=%u\n", s->g_10ea3d, s->g_10ea3e);
+            printf("sps=%d status41=%u\n",
+                   s->set_play_status_106758, s->status_10ea41);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("rects=%d", s->rect_count);
+            for (i = 0; i < s->rect_count &&
+                        i < (int)(sizeof s->rects / sizeof s->rects[0]);
+                 i++)
+                printf(";%d,%d,%d,%d", s->rects[i][0], s->rects[i][1],
+                       s->rects[i][2], s->rects[i][3]);
+            printf("\n");
+        } else if (!strcmp(fn, "fekey")) {
+            /* shop fekey [k=v ...] — forgeEquipCraftKey @ELF 0x38e5c.
+             * Mismos params que fckey; receta via ids=/cnt=/have= de
+             * checkCraftCrystal (bl 0x2834c @0x38ec8, solo kc 0x33) y
+             * items= (lista u8 de 0x10e9a5 para el guard de kc -5/0x35,
+             * indexada por (s8)cursor). Salidas: como fckey. */
+            static uint8_t fe_rec[0x30 * 0xe];
+            static unsigned char fe_chk[0x30];
+            static unsigned char fe_inv[4];
+            static unsigned char fe_cnt;
+            static unsigned char fe_items[0x23];
+            int fe_wired = 0;
+
+            memset(fe_rec, 0, sizeof fe_rec);
+            memset(fe_chk, 0, sizeof fe_chk);
+            memset(fe_inv, 0, sizeof fe_inv);
+            fe_cnt = 0;
+            memset(fe_items, 0, sizeof fe_items);
+            ds_al_nhave = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a3e=", 4))
+                    s->g_10ea3e = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e98a=", 5))
+                    s->g_10e98a = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "e9d1=", 5))
+                    s->g_10e9d1 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "ids=", 4)) {
+                    const char *p = a + 4;
+                    int ni = 0;
+
+                    while (*p && ni < 0x30) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        fe_rec[ni * 0xe + 2] =
+                            (uint8_t)(v & 0xff);
+                        fe_rec[ni * 0xe + 3] =
+                            (uint8_t)((v >> 8) & 0xff);
+                        if (*p == ',')
+                            p++;
+                        ni++;
+                    }
+                    fe_wired = 1;
+                } else if (!strncmp(a, "cnt=", 4)) {
+                    fe_cnt = (uint8_t)strtol(a + 4, 0, 0);
+                    fe_wired = 1;
+                } else if (!strncmp(a, "have=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && ds_al_nhave < 64) {
+                        ds_al_have[ds_al_nhave][0] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ':')
+                            ds_al_have[ds_al_nhave][1] =
+                                (int)strtol(p + 1, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                        ds_al_nhave++;
+                    }
+                    fe_wired = 1;
+                } else if (!strncmp(a, "items=", 6)) {
+                    const char *p = a + 6;
+                    int ni = 0;
+
+                    while (*p && ni < 0x23) {
+                        fe_items[ni++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                    s->itemlist_10e9a5 = fe_items;
+                }
+            }
+            if (fe_wired) {
+                s->cr_recipes = fe_rec;
+                s->cr_cnt = &fe_cnt;
+                s->cr_check = fe_chk;
+                s->items_120646 = fe_inv;
+                s->get_item_total_count = ds_gitc_h;
+            }
+            shop_forge_equip_craft_key(s);
+            printf("e98a=%u e9d1=%u\n", s->g_10e98a, s->g_10e9d1);
+            printf("a3d=%u a3e=%u\n", s->g_10ea3d, s->g_10ea3e);
+            printf("sps=%d status41=%u\n",
+                   s->set_play_status_106758, s->status_10ea41);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            if (fe_wired) {
+                printf("chk=");
+                for (i = 0; i < 0x30; i++)
+                    printf("%s%d", i ? "," : "", fe_chk[i]);
+                printf("\n");
+            }
+        } else if (!strcmp(fn, "fetouch")) {
+            /* shop fetouch [k=v ...] — forgeEquipCraftTouch @ELF 0x38f90.
+             * Mismos params que fctouch + items= (lista u8 de 0x10e9a5
+             * para el guard del rect YES, indexada por (s8)cursor).
+             * Salidas: como fctouch. */
+            static unsigned char fe_tbuf[0x14];
+            static unsigned char fe2_items[0x23];
+            int tx = 0, ty = 0, tst = 0;
+
+            memset(fe_tbuf, 0, sizeof fe_tbuf);
+            memset(fe2_items, 0, sizeof fe2_items);
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a3e=", 4))
+                    s->g_10ea3e = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e98a=", 5))
+                    s->g_10e98a = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "e9d1=", 5))
+                    s->g_10e9d1 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a18c=", 5))
+                    s->area_1ec18c = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a190=", 5))
+                    s->area_1ec190 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "items=", 6)) {
+                    const char *p = a + 6;
+                    int ni = 0;
+
+                    while (*p && ni < 0x23) {
+                        fe2_items[ni++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                    s->itemlist_10e9a5 = fe2_items;
+                }
+            }
+            *(int *)(fe_tbuf + 0) = tx;
+            *(int *)(fe_tbuf + 4) = ty;
+            fe_tbuf[0x10] = (unsigned char)tst;
+            s->touch_1066d0 = fe_tbuf;
+            shop_forge_equip_craft_touch(s);
+            printf("e98a=%u e9d1=%u\n", s->g_10e98a, s->g_10e9d1);
+            printf("a3d=%u a3e=%u\n", s->g_10ea3d, s->g_10ea3e);
+            printf("sps=%d status41=%u\n",
+                   s->set_play_status_106758, s->status_10ea41);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("rects=%d", s->rect_count);
+            for (i = 0; i < s->rect_count &&
+                        i < (int)(sizeof s->rects / sizeof s->rects[0]);
+                 i++)
+                printf(";%d,%d,%d,%d", s->rects[i][0], s->rects[i][1],
+                       s->rects[i][2], s->rects[i][3]);
+            printf("\n");
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

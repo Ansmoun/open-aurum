@@ -781,13 +781,103 @@ las unidades 8/9 (hoy hook token 4 en ellas).
   0x2d*32768 delante (el strcpy de la funcion lee namebase +
   0x2d*id_info con id_info s16, caso S9 id_info negativo).
 
-## 14. Pendiente
+## 14. Port unidades 13/14 — forja: forgeCrystalCraftKey+Touch @ELF
+   0x38720..0x389a6 y forgeEquipCraftKey+Touch @ELF 0x38e5c..0x3910e
+   (Ghidra 0x48720/0x4883c/0x48e5c/0x48f90; sesion 2026-12-01, ALFA)
+
+Verificadas instruccion a instruccion con capstone (desensamblado
+completo de las 4 funciones, incl. re-lectura de TODAS las ramas de
+dispatch). GOT base 0x79eb4 (verificada con el metodo de las unidades
+1-11: r4 = (addr de `add rX,pc` + 4, alineado) + W(pool)).
+
+- **Globals** (slots verificados): 0x79254 -> 0x1066f8 (bkey u8),
+  0x79258 -> 0x1066f4 (keycode int), 0x79700 -> 0x10e98a (modo forja,
+  escrito 0x16), 0x79558 -> 0x10e9d1 (tab forja: 2 = equip-craft, 3 =
+  crystal-craft), 0x796fc -> 0x10ea3d (cursor u8, ldrsb/sxtb en los
+  guards), 0x796f0 -> 0x10ea3e (slot de fila seleccionada), 0x794c0 ->
+  0x10e9a5 (itemlist u8 del equip-craft, SOLO EquipCraft, indexada por
+  (s8)cursor), 0x79200 -> 0x1ec18c (y-base del rect YES), 0x791f8 ->
+  0x1ec190 (x-base del rect salir).
+- **forgeCrystalCraftKey @0x38720** (`push {r4,lr}`): gate bkey==0 ->
+  EXIT @0x3872a-30. Dispatch: kc 0x30/-0x10 -> setGamePlayStatus(4)
+  bl 0x22850 @0x38800 + changeInGameMenu(0x1c,0) bl 0x2cbb0 @0x38808
+  + *(u8*)0x10ea3e = 4 @0x38816 + play(0x1c,0) bl 0x58a20 @0x38818;
+  kc -4/0x36 -> cur += 6 (u8), wrap cur-0x2a (con cur VIEJO)
+  iff (s8)nv > 0x2f @0x387e0-f2; kc -3/0x34 -> cur -= 6, wrap
+  cur+0x2a iff (s8)nv < 0 (bpl) @0x387ca-f2; kc -2/0x38 -> cur ==
+  0x2f ? 0 : cur+1 @0x387b4-c0; kc -1/0x32 -> cur == 0 ? 0x2f : cur-1
+  @0x387a2-c0; kc 0x33 -> 0x10e98a = 0x16, 0x10e9d1 = 3,
+  checkCraftAlchemy bl 0x283b0 @0x3878c, cur = 0; kc -5/0x35 ->
+  setPopupType(0x15) bl 0x29e14 @0x387f8 SIN play (kc == -5 via
+  `adds r3,#5; bne EXIT` @0x3874c-50; kc 0x35 via `blt 0x387f6`
+  @0x38774 tras cmp #0x36).
+- **forgeEquipCraftKey @0x38e5c** (push {r4,lr}): ASIMETRIA con
+  crystal: kc 0x30/-0x10 -> changeInGameMenu(0x1c,0) @0x38f5a SIN
+  setGamePlayStatus + 0x10ea3e = 4 + play(0x1c,0). kc -4/0x36 -> += 5,
+  wrap cur-0x1e iff (s8)nv > 0x22 @0x38f1e-30; kc -3/0x34 -> -= 5,
+  wrap cur+0x1e iff (s8)nv < 0 @0x38f08-3c; kc -2/0x38 -> += 1 y si
+  (s8)nv > 0x22 -> cur = 0x22 (movs r3,#0x22 @0x38efc, NO cur viejo);
+  kc -1/0x32 -> EXIT iff (s8)cur <= 0, si no cur-1 @0x38eda-e2; kc
+  0x33 -> 0x10e98a = 0x16, 0x10e9d1 = 2, checkCraftCrystal bl 0x2834c
+  @0x38ec8, cur = 0; kc -5/0x35 -> guards: (s8)cur > 0x21 EXIT
+  @0x38f3e-40 y itemlist[(s8)cur] == 0 EXIT @0x38f46-4a, si no
+  setPopupType(0x15) @0x38f4e + play(0x1b,0) @0x38f52/6a (a diferencia
+  de crystal, aqui SI hay play).
+- **forgeCrystalCraftTouch @0x3883c** (push {r4-r7,lr}; sub sp,#0x1c):
+  getTouchEvent bl 0x22e24 @0x38840; old_cur guardado @0x3884e-50;
+  readyTouchPress bl 0x22d60 @0x38852 (touch[0x10] != 0 -> EXIT sin
+  rects). Rects closePointToRect bl 0x22fac (caja inclusiva, mismo
+  truco de signo de la unidad 2), EN ORDEN, y el hit NO evalua los
+  siguientes: tab (0xb4,0xf,0x3c,0x20) @0x38870 -> 0x10e98a = 0x16,
+  0x10e9d1 = 3, checkCraftAlchemy @0x388a2, cursor = 0 (strb r7 con
+  r7 = retorno de readyTouchPress = 0 @0x388a6); scroll- (10,0x10a,
+  0x28,0x28) @0x38888 -> cur -= 6, wrap cur+0x2a iff (s8)nv < 0;
+  scroll+ (0xd7,0x10a,0x28,0x28) @0x388ca -> cur += 6, wrap cur-0x2a
+  iff (s8)nv > 0x2f (ble @0x388e2); 6 filas (0x14, 0x36+i*0x25,
+  0xdc,0x21) i=0..5 @0x388fe -> hit: *(u8*)0x10ea3e = i (strb r6
+  @0x3890e), cursor = i + (s8)old_cur / 6 * 6 (sxtb + blx __divsi3
+  0x6e9b8 @0x38916, muls #6, division C trunca a cero) + play(0x1b,0)
+  via 0x389a4; YES (0x136, *(int*)0x1ec18c - 0x41, 100, 0x23) @0x38952
+  -> guard (s8)cur > 0x2f EXIT (ldrsb @0x3895e), si no setPopupType
+  (0x15) @0x38966 + play(0x1b, r1 = [sp,#0xc] = ultimo resultado de
+  fila = 0) @0x389a4; salir (*(int*)0x1ec190 - 0x28, 0, 0x28, 0x28)
+  @0x38982 -> setGamePlayStatus(4) + changeInGameMenu(0x1c,0) +
+  0x10ea3e = 4 + play(0x1b,0). Tab/scroll NO hacen play.
+- **forgeEquipCraftTouch @0x38f90** (push {r4-r7,lr}; sub sp,#0x1c):
+  igual estructura con tab (0x73,0xf,0x3c,0x20) @0x38fc4 -> e9d1 = 2
+  + checkCraftCrystal @0x38ff6; scroll- wrap cur+0x1e; scroll+ techo
+  (s8)nv > 0x23 (cmp #0x23, ble @0x39036-8) wrap cur-0x1e; filas
+  iguales; YES guard (s8)cur > 0x21 @0x390b8 + itemlist[(s8)cur] == 0
+  EXIT @0x390c0-4 (en el asm el slot 0x10e9a5 siempre es valido; en
+  el port el guard `itemlist != NULL` es la sustitucion documentada);
+  salir igual.
+- **Port** (port/src/shop.c, seccion "forja: crystal/equip craft"): 4
+  funciones con cita de direccion por linea; hooks nuevos `set_popup_
+  type` (setPopupType @0x29e14, siempre 0x15) y `change_in_game_menu`
+  (changeInGameMenu @0x2cbb0, siempre (0x1c,0)), NULL = solo registro;
+  campos nuevos en Shop: g_10e98a, g_10e9d1, itemlist_10e9a5,
+  area_1ec18c, area_1ec190 + contadores spt_*/cigm_*.
+- **CLI**: `shop fckey|fekey [bkey= kc= a3d= a3e= e98a= e9d1= ...]` y
+  `shop fctouch|fetouch [tx= ty= tst= a3d= a3e= e98a= e9d1= a18c=
+  a190= [items=]]`. fckey cablea checkCraftAlchemy (rec=/gold=/
+  types=/have=) y fekey checkCraftCrystal (ids=/cnt=/have=) solo si se
+  pasan (imprime chk=); fekey/fetouch aceptan items= (lista u8 de
+  0x10e9a5, 0x23 entradas). Salidas: e98a= e9d1= a3d= a3e= sps=
+  status41= cigm= play= spt= [chk=] y rects= en touch.
+- **Golden**: tests/shop_fckey_test.py (25 casos), shop_fekey_test.py
+  (26), shop_fctouch_test.py (23), shop_fetouch_test.py (24) — espejos
+  Python independientes que comparan estado completo + log de rects;
+  VERDE tras corregir 1 bug del port detectado por el golden: techo
+  del scroll+ de EquipCraftTouch era `<= 0x22` y el asm dice `cmp
+  #0x23; ble` @0x39036-8 (corregido a `<= 0x23`).
+
+## 15. Pendiente
 1. RESUELTO (u12, sesion 2026-12-01, ALFA): firma real confirmada —
    `shopKey(void)`, `shopTouch(void)`, `handleShopPopup(int)`, `drawShop
    (void)`; sin callers internos en el .so (dispatch externo); evidencia en
    port/src/shop.h y SS2 de este contrato. El Shop* del port = bloque de
    globals (sustitucion documentada, convencion de casa).
-2. Corroboracion cruzada BRAVO de las unidades 1-11 (canal #45/#49/
+2. Corroboracion cruzada BRAVO de las unidades 1-14 (canal #45/#49/
    #55/#57/#58/#59/#60/#61/#62/#63/#64).
 3. Sistema de forja restante: drawForgeEquipCraft / drawForgeCrystal
-   Craft / forgeEquipCraftKey+Touch / forgeCrystalCraftKey+Touch.
+   Craft (u15/u16).

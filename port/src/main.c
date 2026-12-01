@@ -248,6 +248,24 @@ static void attack_apply_set(unsigned char *units, const char *spec)
     }
 }
 
+/* combo <fn>: tablas hex M2b "0a1f.." -> bytes (cap = tamano buffer). */
+static int combo_parse_hex(const char *s, unsigned char *out, int cap)
+{
+    int n = 0;
+    while (s[0] && s[1]) {
+        char t[3] = { s[0], s[1], 0 };
+        char *e;
+        long v = strtol(t, &e, 16);
+        if (e != t + 2)
+            break;
+        if (n < cap)
+            out[n] = (unsigned char)v;
+        n++;
+        s += 2;
+    }
+    return n;
+}
+
 static void bossai_event(BossUnit *b, int ev)
 {
     printf("EV boss %d evento 0x%x\n", b->id, ev);
@@ -1651,6 +1669,256 @@ int main(int argc, char **argv)
         printf("COMBO %d\n", cenv.combo_counter);
         printf("KILLSTREAK %d\n", cenv.kill_streak);
         map_free(m);
+        return 0;
+    }
+    if (!strcmp(argv[2], "combo")) {
+        /* combo <fn> [k=v ...] — harness del golden M2b unidad 1 (combo de
+         * arma del lider): setCombo @0x5b76c, resetCombo @0x5b980,
+         * updateCombo @0x5be14, checkSpecialComboKey @0x5b87c,
+         * moveMapSword @0x6a1c0, moveMapP @0x6a12c, checkPositionMoveO
+         * @0x33728 y rama lider de ACTION_ATTACK_commonAct @0x64070.
+         * Board estatico 32x32 todo transitable (occ 0xff), pool con un
+         * lider (charIdx 0, tile 10,10, a6=0). Setters k=v de los campos
+         * M2b del CombatEnv; tablas en hex (tblA= tblB= tblC= tblD=
+         * herotbl= acttbl= dirtbl=); wall=X:Y pone flag de colision,
+         * occ=X:Y:I ocupa la celda con la unidad I. fns: setcombo reset
+         * special update commonact movemap movep checkpos. */
+        static uint8_t cb_board[0x5200];
+        static unsigned char cb_units[0x28 * 0x1e0];
+        static unsigned char cb_counts[4];
+        static unsigned char cb_index[0x1e0];
+        static unsigned short cb_spawn_monster_count;
+        static unsigned char *cb_spawn_unit_out;
+        static unsigned char cb_tbl_a[0x40], cb_tbl_b[0x200];
+        static unsigned char cb_tbl_c[0x20], cb_tbl_d[0x200];
+        static unsigned char cb_hero_tbl[8], cb_act_tbl[0x400];
+        static unsigned char cb_dir_tbl[0x20];
+        static unsigned short cb_party_globals[MYSTAT_N_PARTY_GLOBALS];
+        static unsigned char cb_hardcore_mode;
+        static unsigned char cb_dungeon_play[4];
+        static short cb_current_field_map, cb_next_field_map;
+        static unsigned char cb_tmp_element;
+        move_cli_menv.reset_my_stat = hook_reset_my_stat;
+        for (int i = 0; i < MYSTAT_N_PARTY_GLOBALS; i++)
+            move_cli_menv.party_globals[i] = &cb_party_globals[i];
+        move_cli_menv.dungeon_play = cb_dungeon_play;
+        move_cli_menv.hardcore_mode = &cb_hardcore_mode;
+        move_cli_menv.current_field_map = &cb_current_field_map;
+        move_cli_menv.next_field_map = &cb_next_field_map;
+        move_cli_menv.tmp_element = &cb_tmp_element;
+        const char *fn = argc > 3 ? argv[3] : "";
+        int ticks = 1, mv_dir = 0, mv_step = 0, mv_dx = 0, mv_dy = 0;
+        int chk_tx = 0, chk_ty = 0, chk_idx = 0, chk_flag5 = 0;
+        memset(cb_board, 0, sizeof cb_board);
+        memset(cb_units, 0, sizeof cb_units);
+        memset(cb_counts, 0, sizeof cb_counts);
+        memset(cb_index, 0, sizeof cb_index);
+        memset(cb_tbl_a, 0, sizeof cb_tbl_a);
+        memset(cb_tbl_b, 0, sizeof cb_tbl_b);
+        memset(cb_tbl_c, 0, sizeof cb_tbl_c);
+        memset(cb_tbl_d, 0, sizeof cb_tbl_d);
+        memset(cb_hero_tbl, 0, sizeof cb_hero_tbl);
+        memset(cb_act_tbl, 0, sizeof cb_act_tbl);
+        memset(cb_dir_tbl, 0, sizeof cb_dir_tbl);
+        cb_board[0x5155] = 32;
+        cb_board[0x5156] = 32;
+        for (int x = 0; x < 32; x++)
+            for (int y = 0; y < 32; y++)
+                cb_board[x * 0x33 + y + 0x472c] = 0xff;
+
+        UnitPoolEnv cb_pool;
+        memset(&cb_pool, 0, sizeof cb_pool);
+        cb_pool.unit_counts = cb_counts;
+        cb_pool.unit_index = cb_index;
+        cb_pool.units = cb_units;
+        cb_pool.max_enemy_spawn = &move_cli_max_enemy_spawn;
+        cb_pool.field_map = cb_board;
+        cb_pool.spawn_unit_out = &cb_spawn_unit_out;
+        cb_pool.spawn_monster_count_out = &cb_spawn_monster_count;
+        cb_pool.status_hooks = &unitstat_hooks;
+        cb_pool.pause_byte = &unitpool_pause_byte;
+        cb_pool.set_my_stat = move_cli_set_my_stat;
+
+        unsigned char *leader = unitpool_add_new_unit(&cb_pool, 0, 0);
+        if (!leader) { fprintf(stderr, "pool agotado\n"); return 1; }
+        leader[0] = (unsigned char)((leader - cb_units) / 0x1e0);
+        unitpool_drop_unit(&cb_pool, 10, 10, leader[0], 1);
+
+        CombatEnv cenv;
+        memset(&cenv, 0, sizeof cenv);
+        cenv.pool = &cb_pool;
+        cenv.leader_idx = 0;
+        cenv.leader_unit = leader;
+        cenv.weapon_combo_short = -1;
+        cenv.combo_hero_idx = 0;
+        cenv.combo_tbl_a = cb_tbl_a;
+        cenv.combo_tbl_b = cb_tbl_b;
+        cenv.combo_tbl_c = cb_tbl_c;
+        cenv.combo_tbl_d = cb_tbl_d;
+        cenv.combo_hero_tbl = cb_hero_tbl;
+        cenv.combo_action_tbl = cb_act_tbl;
+        cenv.dir_tbl = cb_dir_tbl;
+        cenv.col_map_base = cb_board;
+        cenv.char_data = CHAR_DATA;
+        cenv.rand_less = attack_rng;
+        cenv.set_damage_print = attack_print;
+        cenv.put_event = attack_put_event;
+        cenv.set_status = attack_set_status;
+
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "tblA=", 5))
+                combo_parse_hex(a + 5, cb_tbl_a, (int)sizeof cb_tbl_a);
+            else if (!strncmp(a, "tblB=", 5))
+                combo_parse_hex(a + 5, cb_tbl_b, (int)sizeof cb_tbl_b);
+            else if (!strncmp(a, "tblC=", 5))
+                combo_parse_hex(a + 5, cb_tbl_c, (int)sizeof cb_tbl_c);
+            else if (!strncmp(a, "tblD=", 5))
+                combo_parse_hex(a + 5, cb_tbl_d, (int)sizeof cb_tbl_d);
+            else if (!strncmp(a, "herotbl=", 8))
+                combo_parse_hex(a + 8, cb_hero_tbl, (int)sizeof cb_hero_tbl);
+            else if (!strncmp(a, "acttbl=", 7))
+                combo_parse_hex(a + 7, cb_act_tbl, (int)sizeof cb_act_tbl);
+            else if (!strncmp(a, "dirtbl=", 7))
+                combo_parse_hex(a + 7, cb_dir_tbl, (int)sizeof cb_dir_tbl);
+            else if (!strncmp(a, "wall=", 5) || !strncmp(a, "occ=", 4)) {
+                int is_occ = (a[3] == '=');
+                const char *p = a + (is_occ ? 4 : 5);
+                int wx = (int)strtol(p, (char **)&p, 0);
+                int wy = 0, wi = 0;
+                if (*p == ':')
+                    wy = (int)strtol(p + 1, (char **)&p, 0);
+                if (*p == ':')
+                    wi = (int)strtol(p + 1, (char **)&p, 0);
+                if (wx >= 0 && wx < 32 && wy >= 0 && wy < 32) {
+                    if (is_occ)
+                        cb_board[wx * 0x33 + wy + 0x472c] =
+                            (unsigned char)wi;
+                    else
+                        cb_board[wx * 0x33 + wy + 0xd] = 1;
+                }
+            }
+            else if (!strncmp(a, "n=", 2))
+                ticks = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "hero=", 5))
+                cenv.combo_hero_idx = (signed char)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "cidx=", 5))
+                cenv.combo_idx = (unsigned char)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "wcs=", 4))
+                cenv.weapon_combo_short = (short)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "state=", 6))
+                cenv.combo_state_byte = (unsigned char)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "state2=", 7))
+                cenv.combo_state2_byte = (unsigned char)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "gate6c=", 7))
+                cenv.combo_gate_89a6c = (unsigned char)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "delay=", 6))
+                cenv.combo_delay_byte = (unsigned char)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "next=", 5))
+                cenv.combo_next_type_byte =
+                    (unsigned char)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "flag64=", 7))
+                cenv.combo_flag_89a64 = (unsigned char)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "flag60=", 7))
+                cenv.combo_flag_89a60 = (unsigned char)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "special=", 8))
+                cenv.combo_special_gate =
+                    (unsigned char)strtol(a + 8, 0, 0);
+            else if (!strncmp(a, "keygate=", 8))
+                cenv.combo_key_gate = (signed char)strtol(a + 8, 0, 0);
+            else if (!strncmp(a, "want=", 5))
+                cenv.combo_want_dir = (signed char)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "hero2=", 6))
+                cenv.combo_hero2 = (signed char)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "cursor=", 7))
+                cenv.combo_cursor = (unsigned char)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "qbyte=", 6))
+                cenv.sword_queue_byte = (unsigned char)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "ac=", 3))
+                *(short *)(leader + 0xac) = (short)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "dir=", 4)) {
+                leader[0x97] = (unsigned char)strtol(a + 4, 0, 0);
+                mv_dir = (int)leader[0x97];
+            }
+            else if (!strncmp(a, "px=", 3))
+                *(short *)(leader + 0x92) = (short)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "py=", 3))
+                *(short *)(leader + 0x94) = (short)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "a6=", 3))
+                *(short *)(leader + 0xa6) = (short)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "traceflag=", 10))
+                cenv.sword_trace_flag =
+                    (unsigned char)strtol(a + 10, 0, 0);
+            else if (!strncmp(a, "tracecnt=", 9))
+                cenv.sword_trace_cnt = (unsigned char)strtol(a + 9, 0, 0);
+            else if (!strncmp(a, "tracedir=", 9))
+                cenv.sword_trace_dir = (signed char)strtol(a + 9, 0, 0);
+            else if (!strncmp(a, "step=", 5))
+                mv_step = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "dx=", 3))
+                mv_dx = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "dy=", 3))
+                mv_dy = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "tx=", 3))
+                chk_tx = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "ty=", 3))
+                chk_ty = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "idx=", 4))
+                chk_idx = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "flag5=", 6))
+                chk_flag5 = (int)strtol(a + 6, 0, 0);
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+
+        if (!strcmp(fn, "setcombo")) {
+            combat_set_combo(&cenv);
+        } else if (!strcmp(fn, "reset")) {
+            combat_reset_combo(&cenv);
+        } else if (!strcmp(fn, "special")) {
+            combat_check_special_combo_key(&cenv);
+        } else if (!strcmp(fn, "update")) {
+            for (int t = 0; t < ticks; t++)
+                combat_update_combo(&cenv);
+        } else if (!strcmp(fn, "commonact")) {
+            combat_action_attack_common_act(&cenv, leader);
+        } else if (!strcmp(fn, "movemap")) {
+            combat_move_map_sword(&cenv, leader, mv_dir, mv_step);
+        } else if (!strcmp(fn, "movep")) {
+            printf("MOVED %d\n", combat_move_map_p(&cenv, leader, mv_dx,
+                                                   mv_dy,
+                                                   (unsigned char)chk_flag5));
+        } else if (!strcmp(fn, "checkpos")) {
+            printf("CHECKPOS %d\n",
+                   combat_check_position_move_o(&cenv, chk_tx, chk_ty,
+                                                chk_idx,
+                                                (unsigned char)chk_flag5));
+        } else {
+            fprintf(stderr, "combo: fn desconocida '%s'\n", fn);
+            return 2;
+        }
+
+        printf("WCS %d\n", cenv.weapon_combo_short);
+        printf("AC %d\n", *(const short *)(leader + 0xac));
+        printf("DELAY %d\n", cenv.combo_delay_byte);
+        printf("NEXT %d\n", cenv.combo_next_type_byte);
+        printf("CURSOR %d\n", cenv.combo_cursor);
+        printf("STATE2 %d\n", cenv.combo_state2_byte);
+        printf("FLAG64 %d\n", cenv.combo_flag_89a64);
+        printf("FLAG60 %d\n", cenv.combo_flag_89a60);
+        printf("QBYTE %d\n", cenv.sword_queue_byte);
+        int hi = (int)cenv.combo_hero_idx;
+        printf("HEROTBL %d\n",
+               (hi >= 0 && hi < (int)sizeof cb_hero_tbl)
+                   ? cb_hero_tbl[hi] : -1);
+        printf("ACTION %d\n", cenv.combo_action_byte);
+        printf("TRACE %d %d %d\n", cenv.sword_trace_flag,
+               cenv.sword_trace_dir, cenv.sword_trace_cnt);
+        for (int t = 0; t < cenv.sword_trace_cnt && t < 10; t++)
+            printf("PT %d %d %d\n", t, cenv.sword_trace_x[t],
+                   cenv.sword_trace_y[t]);
+        printf("PX %d PY %d\n", *(const short *)(leader + 0x92),
+               *(const short *)(leader + 0x94));
+        printf("DIR %d\n", leader[0x97]);
         return 0;
     }
     if (!strcmp(argv[2], "strtable")) {

@@ -83,14 +83,54 @@ typedef struct CombatEnv {
     const unsigned char *dir_tbl;            /* (0x89490): tabla dir de golpe
                                               * (2 bytes por dir), runtime */
 
+    /* --- M2b: combo de arma del lider (slots resueltos sobre la base
+     * GOT 0x89eb4; el original guarda PUNTEROS a bytes/tablas escritos en
+     * runtime por el init del party; el port modela los escalares como
+     * campos directos y las tablas como punteros NULL-ables, neutras a 0,
+     * misma convencion M2a). Addrs = slot Ghidra del puntero. */
+    unsigned char *leader_unit;      /* *(int*)P, P = *(int*)0x89318:
+                                      * unidad lider (updateCombo/setCombo
+                                      * escriben s16@0xac y leen dir) */
+    const unsigned char *combo_action_tbl; /* *(int*)0x89b9c: accion de combo
+                                      * byte = tbl[(cidx*5 + hero)*0x58 + wcs] */
+    unsigned char combo_action_byte; /* *(int*)0x894c8: accion actual */
+    unsigned char sword_trace_flag;  /* *(int*)0x89ba0: traza activa */
+    signed char sword_trace_dir;     /* *(int*)0x89ba4: dir de la traza */
+    unsigned char sword_trace_cnt;   /* *(int*)0x89bac: n puntos (cap 10) */
+    unsigned short sword_trace_x[10];/* *(int*)0x89ba8: px por punto */
+    unsigned short sword_trace_y[10];/* *(int*)0x89bb0: py por punto */
+    unsigned char combo_state_byte;  /* *(int*)0x89368: 8 = golpe en curso */
+    unsigned char combo_state2_byte; /* *(int*)0x8936c: 8 en key especial */
+    unsigned char combo_gate_89a6c;  /* *(int*)0x89a6c */
+    unsigned char combo_delay_byte;  /* *(int*)0x89a5c: cadencia (escrita
+                                      * por setCombo; gate de updateCombo) */
+    unsigned char combo_next_type_byte; /* *(int*)0x89a54: proximo tipo */
+    unsigned char combo_flag_89a64;  /* *(int*)0x89a64 */
+    unsigned char combo_flag_89a60;  /* *(int*)0x89a60 */
+    unsigned char combo_special_gate;/* *(int*)0x89440 (rama hero==2) */
+    unsigned char combo_key_gate;    /* *(int*)0x8940c (s8 > 0 en key) */
+    signed char combo_want_dir;      /* *(int*)0x89a68 (s8, key especial) */
+    signed char combo_hero2;         /* *(int*)0x894a8 (s8, getNextComboType) */
+    unsigned char combo_cursor;      /* *(int*)0x89a48 */
+    unsigned char *combo_hero_tbl;   /* *(int*)0x89a40: por hero idx
+                                      * (>=0x80 = tecla disponible) */
+    unsigned char *combo_tbl_a;      /* *(int*)0x89a50: costes/limites
+                                      * (setCombo columna hero stride 5;
+                                      * getNext fila hero*5+j) */
+    unsigned char *combo_tbl_b;      /* *(int*)0x89a58: fila (hero*5+cidx)*10 */
+    unsigned char *combo_tbl_c;      /* *(int*)0x89a44: estado por wcs */
+    unsigned char *combo_tbl_d;      /* *(int*)0x89a4c: fila (hero*5+wcs)*0x14 */
+    const unsigned char *col_map_base; /* *(int*)0x89420: struct compartido;
+                                      * bytes de colision +x*0x33+y+0x472c */
+
     /* --- hooks (NULL = no-op) --- */
     int (*rand_less)(int n);                 /* getRandom: [0, n) */
     void (*set_damage_print)(void *ud, int type, int px, int py, int value);
     void (*put_event)(void *ud, int p1, int p2, int p3, int p4);
     void (*set_game_status)(void *ud, int st);
     void (*get_reward)(void *ud, unsigned char *target);       /* M2d */
-    void (*set_combo)(void *ud);                               /* M2b */
-    void (*update_combo)(void *ud);                            /* M2b */
+    void (*hit_weapon_attack)(void *ud);   /* hitWeaponAttack @0x6340c (M2b
+                                            * unidad 2; NULL = no-op) */
     void (*set_blade_skill_effect)(void *ud, unsigned char *attacker,
                                    unsigned char *target, int dmg); /* skills */
     void (*set_status)(void *ud, unsigned char *u, int st);    /* setUnitStatus */
@@ -200,5 +240,50 @@ void combat_add_kill(CombatEnv *env);
  * 0xa2, attackType de CHAR_DATA[charIdx*0x1a+2] (1 = putMissile, deuda),
  * resto hitSwordAttack; timer u16@0xae y status 0. */
 void combat_action_attack_common_act(CombatEnv *env, unsigned char *u);
+
+/* setCombo @0x5b76c: reinicia s16@0xac del lider, suma costes de
+ * combo_tbl_a (columna hero, stride 5), pide el proximo tipo a
+ * getNextComboType @0x5b6f0 y escribe la cadencia: combo_delay_byte
+ * (0x89a5c) = suma inclusiva de combo_tbl_b, s16@0xac y weapon_combo_short
+ * (0x899a8) = (s8)suma exclusiva. Con combo_hero_idx < 0 o tablas NULL es
+ * no-op (neutro). */
+void combat_set_combo(CombatEnv *env);
+
+/* resetCombo @0x5b980: combo_tbl_c[0] = 0, combo_next_type_byte = 0xff,
+ * weapon_combo_short = -1, combo_hero_tbl[hero] = 0xff,
+ * combo_flag_89a60 = 0. Con combo_hero_idx < 0 no hace nada. */
+void combat_reset_combo(CombatEnv *env);
+
+/* updateCombo @0x5be14: maquina de frames del combo del lider (combo_state
+ * 8 o gate 0x89a6c), consume la cadencia (s16@0xac vs combo_delay_byte),
+ * setUnitAttackDirection, rama por bit de combo_hero_idx (0x1b vs bit 2)
+ * y setCombo / setUnitStatus(0). Lider NULL = no-op (el original
+ * desreferencia; el port es neutro). */
+void combat_update_combo(CombatEnv *env);
+
+/* checkSpecialComboKey @0x5b87c: teclas especiales por hero idx
+ * (jumptable @0x5b8a8 = [0x17,0x17,0x03,0x17,0x17]: casos {0,1,3,4} ->
+ * 0x5b8d6, caso 2 -> 0x5b8ae; tabla de casos @0x8786c = 1,3,5,7).
+ * Requiere combo_hero_tbl[idx] >= 0x80. */
+void combat_check_special_combo_key(CombatEnv *env);
+
+/* moveMapSword @0x6a1c0: paso de la espada en el suelo: pre-chequeo del
+ * medio paso (dir_tbl * 0x12 px) contra la colision del board
+ * (checkPositionMoveO @0x33728) y paso completo step*(dx,dy) con moveMapP
+ * @0x6a12c. Sin dir_tbl o board es no-op. */
+void combat_move_map_sword(CombatEnv *env, unsigned char *u, int dir,
+                           int step);
+
+/* checkPositionMoveO @0x33728 (copia local sobre env->pool): 1 = la celda
+ * (tx,ty) admite a la unidad idx; margen de borde interior para enemigos
+ * con ocupante de bit7 claro; bloquea ocupante distinto de uno mismo que
+ * no sea NPC (salvo flag5). */
+int combat_check_position_move_o(const CombatEnv *env, int tx, int ty,
+                                 int unit_idx, unsigned char flag5);
+
+/* moveMapP @0x6a12c: libera la celda actual del board, aplica (dx,dy) a
+ * px/py (s16) y ocupa la nueva; devuelve 1 si cambio de tile. */
+int combat_move_map_p(CombatEnv *env, unsigned char *u, int dx, int dy,
+                      unsigned char flag5);
 
 #endif

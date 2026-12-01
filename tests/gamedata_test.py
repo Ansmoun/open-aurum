@@ -71,7 +71,8 @@ def main():
 
     # Tablas sinteticas sin simbolo ELF (direcciones derivadas de GOT o
     # pre-pad para lecturas con offset negativo; ver dump_gamedata.py).
-    SIN_SIMBOLO = {"ITEM_DATA_PRE", "ITEM_OPTION_DATA_PRE"}
+    SIN_SIMBOLO = {"ITEM_DATA_PRE", "ITEM_OPTION_DATA_PRE",
+                   "QUEST_TABLE", "DROP_TABLE"}
 
     total = 0
     fails = 0

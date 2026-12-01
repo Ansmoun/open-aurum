@@ -63,6 +63,16 @@ BYTE_TABLES = (
     # ITEM_DATA[-17] @0xeeadf y ITEM_OPTION_DATA[-0x2e] @0xe7b94.
     ("ITEM_DATA_PRE", 0xeead0, 32),
     ("ITEM_OPTION_DATA_PRE", 0xe7b92, 48),
+    # Tablas de misiones y drops de getRewardFromTarget @0x50d9c (GOT-only):
+    # QUEST_TABLE 73 x 8 (el asm itera offsets 0..0x240 hasta 0x248=584;
+    # termina justo antes de DROP_TABLE): entry[+0] id (indice de la tabla
+    # de tipos @0x110dae), +2 grupo enemigo (u[+2]), +4 indice de la tabla
+    # de kills @0x110c6e, +6 cantidad requerida.
+    # DROP_TABLE 13 x 10 (offsets 0..0x78 hasta 0x82=130): entry[+0] id,
+    # +2 grupo, +4 item id, +6 poseer-suficiente para saltar, +8 tasa
+    # (decideRunByRandomRate @0x6bb80).
+    ("QUEST_TABLE", 0xcb904, 584),
+    ("DROP_TABLE", 0xcbb4c, 130),
 )
 
 

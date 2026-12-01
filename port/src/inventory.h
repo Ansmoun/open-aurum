@@ -1,0 +1,71 @@
+/* Subsistema de inventario principal (main/stuff/card).
+ *
+ * Globals .bss del ELF (cero-init; los max-size quedan en 0 hasta que corra
+ * la inicializacion original, pendiente de portear):
+ *   mainInvenMaxSize      @ELF 0x123b48 (u8)
+ *   currentMainInvenSize  @ELF 0x123b49 (u8)
+ *   mainItemInven         @ELF 0x123b4a (0x2e60 = 112 records x 0x6a)
+ *   stuffInvenMaxSize     @ELF 0x122e06 (u8)
+ *   currentStuffInvenSize @ELF 0x122e07 (u8)
+ *   stuffItemInven        @ELF 0x122e08 (0xd40 = 32 records x 0x6a)
+ *   cardInvenMaxSize      @ELF 0x120644 (u8)
+ *   currentCardInvenSize  @ELF 0x120645 (u8)
+ *   cardItemInven         @ELF 0x120646 (0x27c0 = 104 records x 0x6a)
+ *
+ * Record de inventario (0x6a = 106 B; el ItemRefFull de setItem @0x74230
+ * ocupa los primeros 0x57):
+ *   +0x00 id (s16)   +0x02 count (u16)   +0x57..0x69 sin mapear todavia.
+ *
+ * Funciones porteadas 1:1 (Thumb, verificado con capstone):
+ *   getItemInvenType    @ELF 0x62930 (Ghidra 0x72930)
+ *   searchItemFromInven @ELF 0x6295c
+ *   getItemTotalCount   @ELF 0x65018
+ *   getItemTotalNum     @ELF 0x65046
+ *   checkFullInven      @ELF 0x65074
+ */
+#ifndef INVENTORY_H
+#define INVENTORY_H
+
+#define INVEN_RECORD_STRIDE 0x6a
+#define INVEN_MAIN_SLOTS 112
+#define INVEN_STUFF_SLOTS 32
+#define INVEN_CARD_SLOTS 104
+
+extern unsigned char inven_main_max_size;      /* 0x123b48 */
+extern unsigned char inven_main_cur_size;      /* 0x123b49 */
+extern unsigned char inven_main[INVEN_MAIN_SLOTS][INVEN_RECORD_STRIDE];
+extern unsigned char inven_stuff_max_size;     /* 0x122e06 */
+extern unsigned char inven_stuff_cur_size;     /* 0x122e07 */
+extern unsigned char inven_stuff[INVEN_STUFF_SLOTS][INVEN_RECORD_STRIDE];
+extern unsigned char inven_card_max_size;      /* 0x120644 */
+extern unsigned char inven_card_cur_size;      /* 0x120645 */
+extern unsigned char inven_card[INVEN_CARD_SLOTS][INVEN_RECORD_STRIDE];
+
+/* getItemInvenType @0x62930: categoria de inventario del item id.
+ * type = ITEM_DATA[id*9]; if ((u8)(type - 0x12) <= 0xa)
+ * cat = INVEN_CAT_TAB[type - 0x12] (11 B @ELF 0x779e8:
+ * {2,0,0,0,0,0,0,0,0,0,1}); si no cat = 0.
+ * 0 = main, 1 = stuff (materiales), 2 = card. */
+int inven_get_item_inven_type(int id);
+
+/* getItemTotalCount @0x65018: suma de count (u16, saturado a 0xffff)
+ * de los slots con id, iterando size slots. Devuelve (short). */
+int inven_get_item_total_count(const unsigned char *arr, int size, int id);
+
+/* getItemTotalNum @0x65046: numero de slots con id (u16). (short). */
+int inven_get_item_total_num(const unsigned char *arr, int size, int id);
+
+/* searchItemFromInven @0x6295c: puntero al primer record con id en la
+ * tabla de su categoria (itera MAX slots, incluidos los vacios con id 0;
+ * buscar id 0 devuelve el primer slot vacio), NULL si no esta. */
+unsigned char *inven_search_item_from_inven(int id);
+
+/* checkFullInven @0x65074: 2 = cabe, 3 = lleno (0/1 no se producen).
+ * b5 = (s8)ITEM_DATA[id*9+5]:
+ *   b5 == 0 (apilable): si cur != max -> 2 (hay slot libre); si cur == max,
+ *     libre = 50*num_slots_con_id - total_count; libre < count -> 3.
+ *   b5 != 0: cur + count > max -> 3, si no 2.
+ * Categoria no manejada (no ocurre con la tabla actual): max=cur=arr=0. */
+int inven_check_full(int id, int count);
+
+#endif

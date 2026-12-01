@@ -64,6 +64,7 @@
 #include "optionsmenu.h"
 #include "selecthero.h"
 #include "settings.h"
+#include "rng.h"
 #include "gamedata.h"
 #include "atlas.h"
 #include "tables.h"
@@ -121,7 +122,9 @@ static void pool_set_my_stat(unsigned char *u, int is_enemy)
     mystat_set_my_stat(u, is_enemy, &g_menv);
 }
 
-static int app_rng(int n) { return n > 0 ? rand() % n : 0; }
+/* getRandom @0x6baf4 real (xorshift 0xb777c + srand48(time+estado)); el
+ * placeholder rand() % n se retiró al portar rng.c. */
+static int app_rng(int n) { return rng_get(n); }
 
 static int hook_is_hero_unit(UnitStat *u)
 {

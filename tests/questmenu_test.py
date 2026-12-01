@@ -53,6 +53,10 @@ class Mirror:
         self.w = dict(xp=0, yp=0, txp=0, typ=0, dxa=0, dya=0, pgx=0,
                       pgy=0, bx=0, by=0, sx=0, sy=0)
         self.tbl = [bytearray(8 * REC + HDR + 8) for _ in range(3)]
+        self.arena = bytearray(0x5660)
+        self.unit = bytearray(0x96)
+        self.pair = bytearray(64)
+        self.stbl = bytearray(8 * REC + 0xB0)
         self.g = dict(t1=0, t2=0, a1=0, a2=0, gate=0, uif=0, sign=0)
         self.out = []
 
@@ -217,6 +221,49 @@ class Mirror:
                 ret = 1 if s16(f["py"]) - ty_e == 0 else 0
         return ret
 
+    def tile_check(self, idx):
+        ux = s16(self.unit[0x92] | (self.unit[0x93] << 8))
+        uy = s16(self.unit[0x94] | (self.unit[0x95] << 8))
+        res1 = s16(trunc_div(ux + 18 * s8(self.pair[idx * 2]), 18))
+        res2 = s16(trunc_div(uy + 18 * s8(self.pair[idx * 2 + 1]), 18))
+        if res2 < 0:
+            return 1
+        if res1 < 0:
+            return 1
+        if res1 >= s8(self.arena[0x5155]):
+            return 1
+        if res2 >= s8(self.arena[0x5156]):
+            return 1
+        grid = self.arena[0x4728 + 51 * res1 + res2 + 4]
+        if grid == 0xFF:
+            return 1
+        if s8(grid) == 0x7F:
+            return 1
+        off = 0x1E0 * s8(grid) + 0xA6
+        state = s16(self.stbl[off] | (self.stbl[off + 1] << 8))
+        if state == 2:
+            return 1
+        return 1 if state == 1 else 0
+
+    def log_push(self, a, b, c, d):
+        a32 = int.from_bytes(self.arena[0x5370:0x5374], "little")
+        idx = (a32 + 1) & 0xFFFFFFFF
+        self.arena[0x5370:0x5374] = idx.to_bytes(4, "little")
+        if idx > 0x27:
+            idx = 0
+            self.arena[0x5370:0x5374] = (0).to_bytes(4, "little")
+        base = 12 * idx
+        for off, val in ((0x5476, a), (0x5478, b), (0x547A, b >> 8),
+                         (0x547C, c), (0x547E, d), (0x5480, d >> 8)):
+            v = s16(val) & 0xFFFF
+            self.arena[base + off] = v & 0xFF
+            self.arena[base + off + 1] = (v >> 8) & 0xFF
+
+    def log_pending(self):
+        rd = int.from_bytes(self.arena[0x536C:0x5370], "little")
+        wr = int.from_bytes(self.arena[0x5370:0x5374], "little")
+        return 1 if ((rd - wr) & 0xFFFFFFFF) >= 1 else 0
+
     def fields_line(self, tag):
         f = self.f
         return ("%s mode=%d pxt=%d page=%d px=%d py=%d dx=%d dy=%d tx=%d"
@@ -265,6 +312,54 @@ class Mirror:
             o.append(self.words_line())
         elif c == "d":
             o.append(self.fields_line("f"))
+        elif c == "unit":
+            x, y = int(parts[1]), int(parts[2])
+            self.unit[0x92] = x & 0xFF
+            self.unit[0x93] = (x >> 8) & 0xFF
+            self.unit[0x94] = y & 0xFF
+            self.unit[0x95] = (y >> 8) & 0xFF
+            o.append("unit %d %d" % (x, y))
+        elif c == "pair":
+            i, b0, b1 = int(parts[1]), int(parts[2]), int(parts[3])
+            self.pair[i * 2] = b0 & 0xFF
+            self.pair[i * 2 + 1] = b1 & 0xFF
+            o.append("pair %d %d %d" % (i, b0, b1))
+        elif c == "state":
+            i, v = int(parts[1]), int(parts[2])
+            self.stbl[i * 0x1E0 + 0xA6] = v & 0xFF
+            self.stbl[i * 0x1E0 + 0xA7] = (v >> 8) & 0xFF
+            o.append("state %d %d" % (i, v))
+        elif c == "grid":
+            x, y, v = int(parts[1]), int(parts[2]), int(parts[3])
+            self.arena[0x4728 + 51 * x + y + 4] = v & 0xFF
+            o.append("grid %d %d %d" % (x, y, v))
+        elif c == "lim":
+            px, py = int(parts[1]), int(parts[2])
+            self.arena[0x5155] = px & 0xFF
+            self.arena[0x5156] = py & 0xFF
+            o.append("lim %d %d" % (px, py))
+        elif c == "cnt":
+            rd, wr = int(parts[1]), int(parts[2])
+            self.arena[0x536C:0x5370] = (rd & 0xFFFFFFFF).to_bytes(4, "little")
+            self.arena[0x5370:0x5374] = (wr & 0xFFFFFFFF).to_bytes(4, "little")
+            o.append("cnt %d %d" % (rd, wr))
+        elif c == "tchk":
+            i = int(parts[1])
+            o.append("tchk %d ret=%d" % (i, self.tile_check(i)))
+        elif c == "log":
+            a, b, cc, d = (int(v) for v in parts[1:5])
+            self.log_push(a, b, cc, d)
+            wr = int.from_bytes(self.arena[0x5370:0x5374], "little")
+            o.append("log wr=%d" % wr)
+        elif c == "pend":
+            o.append("pend ret=%d" % self.log_pending())
+        elif c == "rec":
+            i = int(parts[1])
+            p = 12 * i + 0x5476
+            vals = [s16(self.arena[p + k] | (self.arena[p + k + 1] << 8))
+                    for k in (0, 2, 4, 6, 8, 10)]
+            o.append("rec %d a=%d b=%d b8=%d c=%d d=%d d8=%d" % (
+                i, vals[0], vals[1], vals[2], vals[3], vals[4], vals[5]))
 
 
 def run_case(m, lines):
@@ -339,6 +434,27 @@ def main():
     add("f dx 95", "f dy 40", "f tx 100", "f ty 95", "f limpx 10",
         "f limpy 10", "delta", "f dx -40", "delta")
 
+    # S13: tile_check @0x3447c: grid 0xff/0x7f -> 1; estado 2 -> 1,
+    # estado 1 -> 0, estado 0 -> 0.
+    add("lim 3 4", "unit 37 55", "pair 0 0 0", "grid 2 3 255",
+        "tchk 0", "grid 2 3 127", "tchk 0", "grid 2 3 1",
+        "state 1 2", "tchk 0", "state 1 1", "tchk 0", "state 1 0",
+        "tchk 0")
+
+    # S14: tile_check fuera de rango (res1 negativo por trunc C; lims).
+    add("unit -20 55", "tchk 0", "unit 37 300", "tchk 0",
+        "pair 1 -3 0", "unit 37 55", "tchk 1")
+
+    # S15: log_push @0x345dc (b/d con >>8 aritmetico) + wrap >0x27 +
+    # log_pending @0x34640 (resta unsigned).
+    add("cnt 0 0", "log 5 4660 7 -2", "rec 1", "cnt 0 39",
+        "log 1 2 3 4", "rec 0", "cnt 5 3", "pend", "cnt 3 3",
+        "pend", "cnt 2 3", "pend")
+
+    # S16: log wrap en el borde exacto (0x27 <= 0x27 se queda).
+    add("cnt 0 38", "log 9 9 9 9", "rec 39", "log 8 8 8 8",
+        "rec 0")
+
     run_case(m, lines)
 
     inp = "\n".join(lines) + "\n"
@@ -364,7 +480,8 @@ def main():
         ok = False
     if not ok:
         return 1
-    print("questmenu_test: %d lineas OK (S1-S12, scroller @0x34098)" %
+    print("questmenu_test: %d lineas OK (S1-S12 scroller @0x34098, "
+          "S13-S14 tile_check @0x3447c, S15-S16 log @0x345dc/0x34640)" %
           len(got))
     return 0
 

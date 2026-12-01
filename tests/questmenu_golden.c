@@ -9,6 +9,10 @@
 
 static QuestMenu M;
 static unsigned char tbl[3][8 * 0x1e0 + 0x90 + 8];
+static unsigned char arena[0x5660];
+static unsigned char unit[0x96];
+static unsigned char pair_tbl[64];
+static unsigned char state_tbl[8 * 0x1e0 + 0xb0];
 static int g_target1;
 static int g_target2;
 static int g_add1;
@@ -135,6 +139,72 @@ int main(void)
             dump_words();
         } else if (!strcmp(cmd, "d")) {
             dump_fields("f");
+        } else if (!strcmp(cmd, "unit")) {
+            if (scanf("%d %d", &a, &b) != 2)
+                break;
+            unit[0x92] = (unsigned char)(a & 0xff);
+            unit[0x93] = (unsigned char)((a >> 8) & 0xff);
+            unit[0x94] = (unsigned char)(b & 0xff);
+            unit[0x95] = (unsigned char)((b >> 8) & 0xff);
+            printf("unit %d %d\n", a, b);
+        } else if (!strcmp(cmd, "pair")) {
+            if (scanf("%d %d %d", &a, &b, &c) != 3)
+                break;
+            pair_tbl[a * 2] = (unsigned char)b;
+            pair_tbl[a * 2 + 1] = (unsigned char)c;
+            printf("pair %d %d %d\n", a, b, c);
+        } else if (!strcmp(cmd, "state")) {
+            if (scanf("%d %d", &a, &b) != 2)
+                break;
+            state_tbl[a * 0x1e0 + 0xa6] = (unsigned char)(b & 0xff);
+            state_tbl[a * 0x1e0 + 0xa7] = (unsigned char)((b >> 8) & 0xff);
+            printf("state %d %d\n", a, b);
+        } else if (!strcmp(cmd, "grid")) {
+            if (scanf("%d %d %d", &a, &b, &c) != 3)
+                break;
+            arena[0x4728 + 51 * a + b + 4] = (unsigned char)c;
+            printf("grid %d %d %d\n", a, b, c);
+        } else if (!strcmp(cmd, "lim")) {
+            if (scanf("%d %d", &a, &b) != 2)
+                break;
+            arena[0x5155] = (unsigned char)a;
+            arena[0x5156] = (unsigned char)b;
+            printf("lim %d %d\n", a, b);
+        } else if (!strcmp(cmd, "cnt")) {
+            if (scanf("%d %d", &a, &b) != 2)
+                break;
+            *(int *)(arena + 0x536c) = a;
+            *(int *)(arena + 0x5370) = b;
+            printf("cnt %d %d\n", a, b);
+        } else if (!strcmp(cmd, "tchk")) {
+            int r;
+
+            if (scanf("%d", &a) != 1)
+                break;
+            r = questmenu_tile_check(arena, unit, a, pair_tbl, state_tbl);
+            printf("tchk %d ret=%d\n", a, r);
+        } else if (!strcmp(cmd, "log")) {
+            int d;
+
+            if (scanf("%d %d %d %d", &a, &b, &c, &d) != 4)
+                break;
+            questmenu_log_push(arena, a, b, c, d);
+            printf("log wr=%d\n", *(int *)(arena + 0x5370));
+        } else if (!strcmp(cmd, "pend")) {
+            printf("pend ret=%d\n", questmenu_log_pending(arena));
+        } else if (!strcmp(cmd, "rec")) {
+            const unsigned char *p;
+
+            if (scanf("%d", &a) != 1)
+                break;
+            p = arena + 12 * a + 0x5476;
+            printf("rec %d a=%d b=%d b8=%d c=%d d=%d d8=%d\n", a,
+                   (short)(p[0] | (p[1] << 8)),
+                   (short)(p[2] | (p[3] << 8)),
+                   (short)(p[4] | (p[5] << 8)),
+                   (short)(p[6] | (p[7] << 8)),
+                   (short)(p[8] | (p[9] << 8)),
+                   (short)(p[10] | (p[11] << 8)));
         }
     }
     return 0;

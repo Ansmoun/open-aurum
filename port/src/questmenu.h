@@ -75,5 +75,11 @@ typedef struct QuestMenu {
 void questmenu_set_page(QuestMenu *m, int mode, int a, int b);
 void questmenu_delta_calc(QuestMenu *m);
 int questmenu_scroll_update(QuestMenu *m);
+int questmenu_tile_check(const unsigned char *arena,
+                         const unsigned char *unit, int idx,
+                         const unsigned char *pair_tbl,
+                         const unsigned char *state_tbl);
+void questmenu_log_push(unsigned char *arena, int a, int b, int c, int d);
+int questmenu_log_pending(const unsigned char *arena);
 
 #endif

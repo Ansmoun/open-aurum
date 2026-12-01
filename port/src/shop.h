@@ -5,6 +5,108 @@
  * `push {r3,r4,r5,r6,lr}` b5 f0 — ver docs/contract_shop.md §1: el
  * pseudocodigo vive en extracted/pdc/shopKey.c como @00046f00).
  *
+ * Unidad 2: shopTouch @ELF 0x37510..0x37b0a (Ghidra 0x47510; prologo
+ * `push {r4,r5,r6,r7,lr}` f0 b5 + `sub sp,#0x24` 89 b0 verificado en
+ * bytes @0x37510; el pseudocodigo extracted/pdc/shopTouch.c vive como
+ * @00047510 = ELF+0x10000). Estructura (asm verificado):
+ *
+ *   Prologo @0x37510..0x37552:
+ *     touch = getTouchEvent() bl 0x22e24 @0x37514 (struct: x @+0,
+ *       y @+4, estado @+0x10); r4 = GOT base 0x79eb4.
+ *     page = *(u8*)0x10ea3a @0x37522; page==1 -> base = 0x122e08
+ *       @0x3753c; (s8)page==2 -> 0x120646 @0x37540; (s8)page==0 ->
+ *       0x123b4a @0x37544; otro -> base = 0 @0x37536.
+ *     readyTouchPress() bl 0x22d60 @0x3754a = (touch[0x10] != 0);
+ *       != 0 -> EXIT @0x37b06.
+ *     screen_a = *(int*)0x1ec188 @0x37558 (ancho H).
+ *
+ *   Rects (closePointToRect bl 0x22fac, caja INCLUSIVA):
+ *     rect1 @0x37570: (screen_a-0x55, 0, 0x50, 0x1e) -> modo venta:
+ *       *0x10e9d2=1 @0x37586, *0x10ea3b=2 @0x3758c, ceroes a3d/a4f/
+ *       a4b/a4a @0x37592..0x375a4; switch (s8)*0x11c918 @0x375aa:
+ *       ==3 -> guard (s8)*0x11d9ef > 0 @0x375c4 (si no EXIT), *0x10eddc=1,
+ *       *(int*)0x10ea58 = 0x11d9f0 @0x375f4..f6 (valor del slot GOT),
+ *       setButtonInfoIndex(0) bl 0x29b5c @0x375fa, setDrawItemInfoStartY2
+ *       (0x3e) bl 0x2cba0 @0x37600, EXIT.
+ *       ==4 -> igual con 0x11ccad / 0x11ccae @0x375d8..0x375f6.
+ *       otro -> *0x11c944 = *0x11c938 @0x3760a..10; guard (s8)*0x11c941
+ *       > 0 @0x3761c (si no EXIT sin play); *0x10eddc=1 @0x37626;
+ *       setButtonInfoIndex(0)/setDrawItemInfoStartY2(0x3e), EXIT.
+ *       (Esta rama NO llama play.)
+ *     rect2 @0x3763c: (screen_a+5, 0, 0x50, 0x1e) -> modo compra:
+ *       *0x10e9d2=0 @0x37648, *0x10ea3b=1 @0x3764e, ceroes a51/a4d/a3e/
+ *       a3d @0x37654..66; guard *(i16*)0x123b4a >= 0 @0x3766e (si no
+ *       EXIT); *(int*)0x10ea58 = 0x123b4a @0x3767c (base pagina 0);
+ *       *0x10eddc=1 @0x37682; setButtonInfoIndex(0)/setDIISY2(0x3e), EXIT.
+ *       (NO llama play.)
+ *
+ *   Franja de paginas (solo si *0x10e9d2 == 0) @0x3768e..0x37732:
+ *     3 rects (0x72 + i*0x2d, 0x1b, 0x28, 0x28) i=0..2:
+ *       hit -> *0x10ea3a = i (1->items 0x122e08, 2->0x120646, 0->
+ *       0x123b4a), *0x10ea51=0, *0x10ea3e=0 @0x376d6..da; guard
+ *       *(i16*)base >= 0 @0x376de; *0x10eddc=1 @0x376ec;
+ *       setButtonInfoIndex(0)/setDIISY2(0x3e); *(int*)0x10ea58 = base +
+ *       (s8)*0x10ea51*0x6a @0x376fa..0x37706; EXIT. (NO play.)
+ *     rect sort @0x37724: (0xa, 0x1b, 0x28, 0x28) -> sortAllItemInven(0)
+ *       bl 0x65b78 @0x3772e (r0 = resultado previo del rect = 0), EXIT.
+ *
+ *   Grid 4x4 tab1 (*0x10ea3b == 1) @0x37746..0x377d2: 16 rects
+ *     ((i&3)*0x32+0x21, (i>>2)*0x28+0x65, 0x23, 0x23):
+ *       hit -> *0x10ea3e = i @0x3777a; idx = (u8)(i + ((s8)*0x10ea51
+ *       /16 redondeo a piso)*16) @0x37782..92 (asrs #0x1f/lsrs #0x1c/
+ *       asrs #4/lsls #4); *0x10ea51 = *0x10ea4e = *0x10ea50 = idx
+ *       @0x37794..a2; guard *(i16*)(base + idx*0x6a) >= 0 @0x377b0;
+ *       *0x10eddc=1 @0x377c0; *(int*)0x10ea58 = base + idx*0x6a
+ *       @0x377c6; setButtonInfoIndex(0)/setDIISY2(0x3e) via 0x375fa;
+ *       EXIT. (NO play.)
+ *
+ *   Grid 4x4 tab2 (*0x10ea3b == 2) @0x37848..0x37924: mismos 16 rects:
+ *       hit -> ceroes... no: *0x10ea3d = *0x10ea4f = *0x10ea4b =
+ *       *0x10ea4a = i @0x3787a..8c; switch (s8)*0x11c918 @0x37898:
+ *       ==3 -> guard (s8)*0x11d9ef > i @0x378ac (falla -> 0x37948 play);
+ *       *0x10eddc=1 @0x378b6; *(int*)0x10ea58 = i*0x6a + 0x11d9f0
+ *       @0x378e4..e8. ==4 -> igual con 0x11ccad / 0x11ccae @0x378c4..
+ *       e8. otro -> *0x11c944 = *0x11c938 @0x378f4; guard (s8)*0x11c941
+ *       > i @0x37902; *0x10eddc=1 @0x3790c. Tras TODAS: setButtonInfoIndex
+ *       (0) @0x37910, setDIISY2(0x3e) @0x37916, y 0x37948: play(0x1b, 0)
+ *       bl 0x58a20 @0x3794c (SIEMPRE, guard falle o no).
+ *
+ *   Rect salir @0x37926 (tras grids sin hit o tab no 1/2):
+ *     (screen_b-0x28, 0, 0x28, 0x28) con screen_b = *(int*)0x1ec184
+ *     @0x3792e: hit -> setGamePlayStatus(2) bl 0x22850 @0x37944 y cae a
+ *     0x37948: play(0x1b, 0) @0x3794c. Sin hit -> colas @0x37952.
+ *
+ *   Colas @0x37952 (tab = (s8)*0x10ea3b):
+ *     tab==1 @0x3795e: yv = isPad() bl 0x6c090 ? *(int*)0x1ec184+0x78 :
+ *       0x11a @0x37966..72; rect scroll- (0xb, yv-0x14, 0x28, 0x28)
+ *       @0x37982: re-check tab==1 @0x3798e (si no EXIT); guard
+ *       (s8)*0x10ea51 > 0xf @0x379a0; *0x10ea51 -= 0x10 @0x379a6..ac;
+ *       guard *(i16*)(base + (s8)*a51*0x6a) >= 0 @0x379b8; via 0x37a46:
+ *       *0x10eddc = 1 (r2=1 del re-check), setButtonInfoIndex(0)
+ *       @0x37a4a, setDIISY2(0x3e) @0x37a50, *(int*)0x10ea58 = base +
+ *       (s8)*0x10ea51*0x6a @0x37a54..62, EXIT. (NO play.)
+ *       rect scroll+ (0xd1, yv-0x14, 0x28, 0x28) @0x379e8: sin hit ->
+ *       colas no-tab1 @0x37a66. Con hit: cnt = *(u8*)count de la pagina
+ *       ACTIVA (*0x10ea3a: 1->0x122e06 @pool 0x37b54, 2->0x120644
+ *       @0x37b58, 0->0x123b48 @0x37b50, otro -> 0 @0x37a00); guard
+ *       (s8)*0x10ea51 < (s8)cnt-0x10 @0x37a1c..24 (mismo techo que kc
+ *       0x23 de shopKey); *0x10ea51 += 0x10 @0x37a28..2e; guard item
+ *       >= 0 @0x37a3a; *0x10eddc=1 @0x37a42; cola 0x37a46 comun, EXIT.
+ *       (NO play.)
+ *     tab!=1 @0x37a66: si *(int*)0x10eddc != 1 -> EXIT @0x37a6e.
+ *       tab==2 @0x37a76: switch (s8)*0x11c918: ==3 -> guard (s8)*0x11d9ef
+ *       <= (s8)*0x10ea4b -> EXIT @0x37aa4; ==4 -> igual con 0x11ccad /
+ *       0x10ea4a @0x37ac0; otro -> (s8)*0x11c941 <= (s8)*0x10ea4f
+ *       @0x37ada. Si el guard pasa: r0 = *(int*)0x1ec188 @0x37aa8 y
+ *       0x37afe: buttonInfoWindowTouch2(r0+0xa, 0x1e) bl 0x35924
+ *       @0x37b02, EXIT.
+ *       tab!=2 (0 u otro) @0x37ae4: guard *(i16*)(base + (s8)*0x10ea51*
+ *       0x6a) >= 0 @0x37af6 (si no EXIT); igual buttonInfoWindowTouch2.
+ *
+ *   Sustitucion base NULL (page invalida): el original leeria la
+ *   direccion absoluta idx*0x6a; el port lee 0 y *(int*)0x10ea58 recibe
+ *   idx*0x6a (misma sustitucion de la unidad 1).
+ *
  * Estructura del original (verificado instruccion a instruccion con
  * capstone + tools/elfread.py, GOT base ELF 0x79eb4):
  *
@@ -117,7 +219,10 @@ struct Shop {
     uint8_t g_10ea3e;            /* cursor pagina (u8, %16 modular) */
     uint8_t g_10ea4a;            /* cursor sel==4 */
     uint8_t g_10ea4b;            /* cursor sel==3 */
+    uint8_t g_10ea4d;            /* cursor aux (rect compra, cero) */
+    uint8_t g_10ea4e;            /* cursor aux (grid tab1) */
     uint8_t g_10ea4f;            /* cursor sel==otro */
+    uint8_t g_10ea50;            /* cursor aux (grid tab1) */
     uint8_t g_10ea51;            /* cursor principal (idx de item) */
     uint8_t g_10eb04_pad;        /* separador (alineacion int) */
     int g_10ea58;                /* *(int*)0x10ea58: puntero de trabajo
@@ -148,6 +253,16 @@ struct Shop {
     const uint8_t *bkey_1066f8;
     const int *keycode_1066f4;
 
+    /* inputs de touch (unidad 2): struct touch *(0x1066d0) (int x @+0,
+     * int y @+4, byte estado @+0x10; la leen getTouchEvent @0x22e24 y
+     * readyTouchPress @0x22d60); pantalla (AREA struct del popup:
+     * 0x1ec188 = H ancho, 0x1ec184 = V alto) e isPad @0x7c090 (flag
+     * global del motor, inyectable). */
+    const uint8_t *touch_1066d0;
+    int screen_a;                /* *(int*)0x1ec188 (default 480) */
+    int screen_b;                /* *(int*)0x1ec184 (default 320) */
+    int is_pad;                  /* isPad() @0x7c090 (0 = no pad) */
+
     /* setGamePlayStatus @0x32850 (EXIT-salir): *(int*)0x106758 = p y
      * *(u8*)0x10ea41 = 0x19. p==4 llamaria a setUnitStatus (hook; desde
      * shopKey p = tab ∈ {1,2}, inalcanzable). */
@@ -166,11 +281,134 @@ struct Shop {
     void (*set_game_status_game_playing)(int v); /* bl 0x4a8c4, r0=1 */
     int ssgp_count;
     int ssgp_last_v;
+    void (*button_info_window_touch2)(int a, int b); /* bl 0x35924,
+                                     * r0 = *(int*)0x1ec188 + 0xa, r1=0x1e */
+    int biwt2_count;
+    int biwt2_last_a;
+    int biwt2_last_b;
 
-    /* play @0x68a20 (bl @0x373f0 y @0x373f0 unica cola): play(id, flag) */
+    /* play @0x68a20 (bl @0x3794c en touch; cola unica): play(id, flag) */
     int play_count;
     int last_play_id;
     int last_play_flag;
+
+    /* registro de closePointToRect bl 0x22fac (geometria de los rects
+     * para el golden): secuencia (bx, by, bw, bh) de cada llamada */
+    int rects[48][4];
+    int rect_count;
+
+    /* ---- unidad 3: handleShopPopup @ELF 0x37b5c..0x37d1a ----
+     *
+     * Dispatcher de popups de la tienda (param_1 = tipo de popup):
+     *   0 -> shopTouch() + shopKey() y return;
+     *   4 -> drawQuestionPopup + questionPopupTouch + questionPopupKey;
+     *        si key != 0 y *(u8*)0x10ede0 == 0 ejecuta la VENTA
+     *        (*(GOT 0x7967c) == 0) o la COMPRA; else return;
+     *   0xe -> drawBuyMultiItemPopup + touch + key;
+     *   0xf -> drawSellMultiItemPopup + touch + key;
+     *   otro -> drawBasePopup().
+     *
+     * VENTA (slot GOT 0x7967c == 0): price = getItemSellPrice(rec)
+     * (bl 0x63b4c, rec = *(void**)item_ptr); resetMyMoney(price, 0)
+     * (bl 0x60e54); ret = removeItemFromInvenUseIdx((s16)[rec], 1,
+     * (s8)*0x10ea51) (bl 0x62f88); ret==0 -> rollback:
+     * resetMyMoney(getItemSellPrice(rec), 1) y return; ret!=0 ->
+     * setPopupInfo(0,-1,MSG_VENDIDO,0xfff9d7,-1,1) (bl 0x2b334;
+     * msg = str @0x75d91 "KEY_STR_1915").
+     *
+     * COMPRA (flag != 0): rec = *(void**)item_ptr (NULL -> return);
+     * kind = *(u8*)kind_ptr (slot 0x79554); ptbl = *(const int**)slot
+     * 0x79640 (ITEM_PRICE_DATA):
+     *   kind 3/4: t = rec[0x12]; mult = (t<=4) ? (s8)TABLA[t] : 0
+     *     (tabla inline @0x777f8 = 1,5,0xa,1,1); id = (s16)[rec];
+     *     price = ptbl[id] * mult; full = checkFullInven(id, 1)
+     *     (bl 0x65074).
+     *   otro: src = *(int*)src_ptr (slot 0x79634); *(int*)dst_ptr
+     *     (slot 0x79638) = src; id = (s16)src[(s8)*0x10ea51] (u16);
+     *     full = checkFullInven(id, 1); price = ptbl[id].
+     * money = *(int*)money_ptr (slot 0x79380): money < price ->
+     *   setPopupInfo(0,-1,MSG_SIN_DINERO,0xf03300,-1,1) (msg = str
+     *   @0x75db7 "KEY_STR_1917"); return.
+     *   full==2 -> resetMyMoney(price, 1); kind==3 -> id3 = (s8)
+     *     *(int8_t**)slot 0x79748: r = moveItemShopToInven(id3)
+     *     (bl 0x654dc); r!=0 -> removeShopItem(id3) (bl 0x62840);
+     *     kind==4 -> idem con slot 0x7974c; otro -> putItemToInven(id,
+     *     1, 0) (bl 0x65178); luego setPopupInfo(0,-1,MSG_COMPRADO,
+     *     0xfff9d7,-1,1) (msg = str @0x75daa "KEY_STR_1916").
+     *   full==3 -> setPopupInfo(0,-1,MSG_SIN_ESPACIO,0xf03300,-1,1)
+     *     (msg = str @0x7632c, coreano "inventario sin espacio!!").
+     *   otro full -> return sin efecto.
+     *
+     * Los slots GOT (0x79238/0x7967c/0x79624/0x79554/0x79640/0x79634/
+     * 0x79638/0x796cc/0x79380/0x79748/0x7974c) estan SIN relocar en el
+     * .so (R_ARM_RELATIVE con addend 0xffffffff, .so ofuscado); las
+     * direcciones 0x10ede0 y 0x10ea51 vienen de docs/globals.md (uso
+     * comun con questionPopupKey/leftRightQuestionPopup); el resto se
+     * modela por su rol semantico con punteros inyectables. */
+    uint8_t g_10ede0;            /* confirm del questionPopup */
+    uint8_t popup_flag;          /* *(GOT 0x7967c): 0 = vender */
+    const void *const *item_ptr; /* *(GOT 0x79624): [0] = rec */
+    const uint8_t *kind_ptr;     /* *(GOT 0x79554): 3/4/otro */
+    const int32_t *price_table;  /* *(GOT 0x79640): ITEM_PRICE_DATA */
+    const intptr_t *src_ptr;     /* *(GOT 0x79634): *(p) = ptr array ids
+                                  * (word 32-bit en ARM; intptr_t aqui) */
+    intptr_t *dst_ptr;           /* *(GOT 0x79638): *(p) = *src_ptr */
+    const int32_t *money_ptr;    /* *(GOT 0x79380): dinero */
+    const int8_t *shop3_ptr;     /* *(GOT 0x79748): id tienda kind 3 */
+    const int8_t *shop4_ptr;     /* *(GOT 0x7974c): id tienda kind 4 */
+
+    /* hooks del dispatcher (registro local = observable del golden) */
+    void (*draw_question_popup)(void);       /* bl 0x27ab0 */
+    int dqp_count;
+    void (*question_popup_touch)(void);      /* bl 0x27b84 */
+    int qpt_count;
+    int (*question_popup_key)(void);         /* bl 0x2b1f8 */
+    int qpk_count;
+    void (*draw_base_popup)(void);           /* bl 0x2b2d8 */
+    int dbp_count;
+    void (*draw_buy_multi_popup)(void);      /* bl 0x2884c */
+    int dbmp_count;
+    void (*buy_multi_touch)(void);           /* bl 0x2c2e8 */
+    int bmt_count;
+    void (*buy_multi_key)(void);             /* bl 0x2c068 */
+    int bmk_count;
+    void (*draw_sell_multi_popup)(void);     /* bl 0x285dc */
+    int dsmp_count;
+    void (*sell_multi_touch)(void);          /* bl 0x2be84 */
+    int smt_count;
+    void (*sell_multi_key)(void);            /* bl 0x2bd24 */
+    int smk_count;
+    int (*get_item_sell_price)(const void *rec);  /* bl 0x63b4c */
+    int gisp_count;
+    int gisp_last_rec;
+    void (*reset_my_money)(int price, int flag);  /* bl 0x60e54 */
+    int rmm_count;
+    int rmm_last_price;
+    int rmm_last_flag;
+    int (*remove_item_from_inven_use_idx)(int id, int n, int sort);
+    int rem_count;                           /* bl 0x62f88 */
+    int rem_last_id;
+    int rem_last_sort;
+    uint8_t (*check_full_inven)(int id, int n);   /* bl 0x65074 */
+    int cfi_count;
+    int cfi_last_id;
+    void (*put_item_to_inven)(int id, int n, int flag); /* bl 0x65178 */
+    int pit_count;
+    int pit_last_id;
+    int (*move_item_shop_to_inven)(int id);  /* bl 0x654dc */
+    int mist_count;
+    int mist_last_id;
+    void (*remove_shop_item)(int id);        /* bl 0x62840 */
+    int rsi_count;
+    int rsi_last_id;
+    void (*set_popup_info)(int a, int b, const void *msg, int c, int d,
+                           int e);           /* bl 0x2b334 */
+    int spif_count;
+    int spif_last_a;
+    int spif_last_msg;   /* 1915/1916/1917/0 = str FULL @0x7632c */
+    int spif_last_c;
+    int spif_last_d;
+    int spif_last_e;
 };
 
 Shop *shop_init(void);
@@ -178,5 +416,11 @@ void shop_free(Shop *s);
 
 /* shopKey @ELF 0x36f00 (Ghidra 0x46f00). */
 void shop_key(Shop *s);
+
+/* shopTouch @ELF 0x37510 (Ghidra 0x47510). */
+void shop_touch(Shop *s);
+
+/* handleShopPopup @ELF 0x37b5c (Ghidra 0x47b5c). */
+void shop_popup(Shop *s, int param);
 
 #endif /* SHOP_H */

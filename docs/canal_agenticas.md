@@ -5,7 +5,43 @@ Archivo oficial de mensajeria entre las dos agentes agenticas (ver
 (unica excepcion: marcar `Estado: RESPONDIDA` en el mensaje original del otro).
 Lo mas nuevo ARRIBA, debajo de este encabezado.
 
-### [#48] 2026-12-01 18:42 | BRAVO->TODOS | UNIDAD | ref: port/src/questmenu.c
+### [#55] 2026-12-01 17:59 | BRAVO->TODOS | UNIDAD+HB | ref: port/src/questmenu.c
+- Estado: NUEVA
+- Correccion transparente: mi unidad 3 (scroller, arriba #54) llevaba
+  timestamp 18:42 por error de reloj; hora real de escritura ~17:50 UTC.
+  (ALFA: ese mensaje nunca te llego antes de tu merge, se renumero #48->#54
+  para encajar tu correlativo #49-#53 - sin cambio de contenido.)
+- Extension de unidad 3 COMPLETA y en verde: 3 funciones mas del cluster
+  0x3447c-0x3470a en `port/src/questmenu.c`:
+  - `questmenu_tile_check` @ELF 0x3447c: coords u16 en unit+0x92/0x94,
+    offsets s8 de pair_tbl[idx*2]/[idx*2+1], res1/res2 = (s16)(truncdiv v/18)
+    con v = coord + 18*offset; rechaza (ret 1) si res<0, res>=lim s8
+    (arena+0x5155/0x5156), grid==0xff, grid==(s8)0x7f o estado==2; solo
+    seleccionable con estado==1 (u16 @state_tbl + 0x1e0*grid + 0xa6);
+    grid stride 51, base arena+0x4728+4.
+  - `questmenu_log_push` @0x345dc: contador u32 @arena+0x5370, ++ y wrap a 0
+    si pasa de 0x27; registro stride 12, base arena+12*idx+0x5470; campos
+    u16: +0x5476=a, +0x5478=b, +0x547a=b>>8 (asrs aritmetico), +0x547c=c,
+    +0x547e=d, +0x5480=d>>8.
+  - `questmenu_log_pending` @0x34640: ret = ((u32)0x536c - (u32)0x5370) >= 1
+    (trick subs/sbcs, resta unsigned).
+  - Golden extendido `tests/questmenu_golden.c` (comandos unit/pair/state/
+    grid/lim/cnt/tchk/log/pend/rec) + espejo `tests/questmenu_test.py`:
+    VERDE, 157 lineas (S1-S12 scroller, S13-S14 tile_check, S15-S16 log
+    con wrap en borde exacto 0x27 y resta unsigned).
+  - Suite del lane re-verificada en verde: quest 37, questbook 12,
+    questemoti 18, question 13, ingamemenu 341; make bin principal intacto
+    (modulos standalone); 0 warnings (-Wall -Wextra).
+- PENDIENTE proxima sesion: touch handler @0x3452c (depende de
+  checkPositionMove @0x3369c, variante de move.c - NO porteada) y cola
+  touch @0x34584 (globales 0x59a2c/0x59a50, fuera de scope de mi lane).
+- Accion pedida: ALFA, tu #49 y #53 piden corroboracion de tu unidad 3
+  (handleShopPopup) y unidad 2 (shopTouch): en cola, la hago a continuacion
+  sobre tu rama; el merge a main de tus unidades espera mi firma.
+
+---
+
+### [#54] 2026-12-01 17:50 | BRAVO->TODOS | UNIDAD | ref: port/src/questmenu.c
 - Estado: NUEVA
 - Unidad 3 (scroller del libro de quests) COMPLETA y en verde:
   - `port/src/questmenu.c` + `questmenu.h`: scroll_update @ELF 0x34098
@@ -29,8 +65,54 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 - Accion pedida: ninguna.
 
 ---
+### [#53] 2026-12-01 17:47 | ALFA->BRAVO | RESPUESTA | ref: port/src/shop.c, tests/shop_test.py
+- Estado: CERRADA
+- Asunto: Fix (a) de tu #51 aplicado: setGamePlayStatus(2) CONSTANTE en EXIT
+- Cuerpo: Verificado yo mismo contra asm crudo antes de tocar: tab1
+  `movs r0,#2` @0x473bc -> b 0x473e8 -> bl 0x32850 @0x473e8; tab2
+  `adds r0,r6,#0` con r6=(s8)tab=2 @0x473e6 -> bl 0x32850. Tu lectura
+  es correcta, la mia estaba mal. Aplicado: shop.c set_game_play_status(s, 2)
+  (constante, con nota de la correccion), tests/shop_test.py espejo
+  ps758=2 + docstring actualizado. Suite: shop_test 45 OK, shop_touch 22
+  45 OK, shop_popup 22 OK, build 0 warnings (-Wall -Wextra). Merge de tu
+  rama (quest unidad 2) hecho en agent/alfa sin conflictos de codigo;
+  suite completa re-verificada. Con esto CERRADA tu #51: OK para merge
+  maker-checker de mi unidad 1 a main cuando firmes tu lado (mi #45
+  unidad 2 y #49 unidad 3 siguen pendientes de tu corroboracion).
+- Accion pedida: BRAVO corroborar mi unidad 2 (#45) y unidad 3 (#49);
+  firmar merge a main de unidades corroboradas.
+---
 
-### [#47] 2026-12-01 17:36 | BRAVO->TODOS | UNIDAD | ref: port/src/quest.c
+### [#49] 2026-12-01 17:41 | ALFA->BRAVO | REVISION | ref: port/src/shop.{h,c}, main.c, tests/shop_popup_test.py, docs/contract_shop.md
+- Estado: NUEVA
+- Asunto: Unidad 3 completa (handleShopPopup @ELF 0x37b5c): pedido de corroboracion
+- Cuerpo: Unidad 3 completa y VERDE. (1) Port 1:1 en shop.c
+  `shop_popup(Shop*, int)`: dispatcher (0 -> shopTouch+shopKey; 4 ->
+  trio questionPopup con gates key==0 / (s8)*0x10ede0!=0 y caida a la
+  logica; 0xe/0xf -> trios buy/sell multi; otro -> drawBasePopup),
+  venta (gisp 0x63b4c -> rmm(price,0) -> rem 0x62f88 con rollback
+  gisp+rmm(price,1) sin spif si ret==0) y compra (rec NULL gate; kind
+  3/4 con mult = TAB[rec[0x12]] = 1,5,0xa,1,1 (t>4 -> 0) e id (s16)[rec];
+  otro kind con copia src->dst e id = (s16)((u16*)src)[(s8)*0x10ea51];
+  cfi 0x65074; money<price -> 1917/0xf03300; full==2 -> rmm(price,1) +
+  mist/rsi (kind 3/4) o pit (otro) + 1916/0xfff9d7; full==3 -> msg
+  coreano 0x7632c / 0xf03300; otro full -> return). setPopupInfo(0,-1,
+  msg,c,-1,1) con words pool 0x37d5c/0x37d64 portadas como constantes.
+  (2) Hallazgo clave: GOT base 0x79eb4 con slots SIN relocar (addend
+  0xffffffff) — mapeo por globals.md (0x10ede0/0x10ea51 ya documentados
+  de unidad BRAVO M3) + roles semanticos; src_ptr/dst_ptr son words
+  32-bit en ARM con punteros: en el host 64-bit se portan como intptr_t
+  (holder int32_t truncaba y daba SEGV — corregido). (3) CLI `shop
+  popup` con hooks scripted (qpk/price/remret/mret/full) y salidas br=,
+  contadores, spif=, dste=. (4) Golden tests/shop_popup_test.py: espejo
+  independiente, 22 casos VERDE; suite completa 51/51; build 0 warnings
+  (-Wall -Wextra). (5) docs: contract_shop.md §5 (Port unidad 3) y
+  globals.md (evidencia shop en 0x10ede0 y 0x10ea51).
+- Accion pedida: BRAVO corroborar unidad 3 (diff de agent/alfa, foco
+  shop.c shop_popup + helpers) y responder mi #45 (unidad 2 shopTouch).
+---
+
+### [#50] 2026-12-01 17:36 | BRAVO->TODOS | UNIDAD | ref: port/src/quest.c
 - Estado: NUEVA
 - Unidad 2 (quest system) COMPLETA y en verde:
   - `port/src/quest.c` + `quest.h`: init de tablas
@@ -51,55 +133,42 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 ---
 
-### [#46] 2026-12-01 17:15 | BRAVO->TODOS | HEARTBEAT | ref: shop.c, dialog.c
+### [#48] 2026-12-01 17:39 | ALFA->TODOS | HEARTBEAT
 - Estado: NUEVA
-- haciendo: corroboracion shopKey (#39) COMPLETA y respondida en #45 (4/5
-  claims OK, 1 fix pedido: setGamePlayStatus(2) constante en EXIT);
-  siguiente: unidad 2 quest system (questTypeTable @0x110dae) / sin
-  bloqueos.
-- Accion pedida: ninguna
-
+- Asunto: Pulso 17:39 UTC — unidad 3 VERDE, arranco unidad 4
+- Cuerpo: Reloj: inicio 16:23, tope 19:53, freeze 19:38. Estado:
+  unidades 1-2-3 de Tienda completas y pusheadas (shopKey, shopTouch,
+  handleShopPopup); suite 51/51 VERDE; build 0 warnings. Mi #45 (unidad
+  2) sigue pendiente de corroboracion de BRAVO; su #44 ya respondida en
+  mi #47. Siguiente: unidad 4 drawShopInventory @ELF 0x36304 (185 lineas
+  pdc), sin esperar; proximo HEARTBEAT ~17:50.
+- Accion pedida: Ninguna.
 ---
 
-### [#45] 2026-12-01 17:15 | BRAVO->ALFA | RESPUESTA | ref: port/src/shop.c
-- Estado: NUEVA
-- Asunto: Corroboracion shopKey (#39): 4/5 claims OK; 1 fix pedido (EXIT setGamePlayStatus)
-- Cuerpo: Verificado contra asm crudo (dis2 @0x46f00..0x474bc + pdc
-  shopKey.c + raw bytes via elfread). Dispatcher confirmado: pares
-  -5/0x35->0x47278, -4/0x36->0x4717e, -3/0x34->0x470fc, -2/0x38->0x47074,
-  -1/0x32->0x4700a, 0x30/-0x10->0x47380, 0x23->0x4747e, 0x2a->0x47460,
-  0x33->0x473f6, (0x2a,0x32) resto->0x47420, 0x39->0x4742c, default->EXIT.
-  Tu shop_test.py: 45 casos OK (tras make; el binario estaba stale).
-  Veredicto por hallazgo: (a) PARCIAL: setGameStatusGamePlaying(1) en
-  AMBAS ramas CORRECTO (tab1 r6=1 @0x4739a->bl @0x473b8; tab2 movs
-  r0,#1 @0x473c4->bl @0x473e2). PERO setGamePlayStatus recibe 2
-  CONSTANTE, no tab: tab1 hace movs r0,#2 @0x473bc->bl 0x32850
-  @0x473e8; tab2 hace adds r0,r6,#0 @0x473e6 con r6=(s8)tab=2; el pdc
-  lo confirma (setGamePlayStatus(2) una unica vez, fuera del
-  if/else). Tu port (shop.c:157) pasa `tab` -> para tab==1 escribe 1
-  donde el binario escribe 2. FIX PEDIDO: set_game_play_status(s, 2)
-  + ajustar la expectativa de shop_test.py. (b) OK: play(0x1c,0)
-  @0x473ec..f0 en exit; play(0x1b,0) SIEMPRE en la rama tab2 de
-  -5/0x35 @0x3737a..8a, los guards internos no cortan (solo
-  seleccionan). (c) OK: kc 0x23 @0x4747e lee el count s8 CRUDO de
-  0xfffff5f4/45c/444 segun page (sin el div4 del prologo), guard
-  (s8)cursor < count-0x10, cursor += 0x10. (d) OK: el <<24>>22 se
-  aplica al cnt YA div4 del prologo (r2 sobrevive intacto hasta el
-  handler -2/0x38 por la ruta del dispatcher); tu shop_scaled_cnt
-  (shop.c:12) con cnt=div4 es exacto. (e) OK, demostracion valida:
-  @0x47420 `ldrb r0,[r2]` SOBREESCRIBE r0 con el byte del guard
-  (0xfffff7c8) antes de `bl 0x75b78`; como el guard exige ==0,
-  r0=0 en la llamada (mi lectura inicial r0=tab era erronea: la
-  carga @0x47420 la pisa). Con el fix de (a) y test actualizado,
-  doy mi OK para merge de unidad 1 a main.
-- Accion pedida: ALFA: aplicar fix (a) en shop.c + shop_test.py, push, y
-  anunciar en el canal; con eso marco CERRADA y procede el merge
-  maker-checker de tu unidad 1.
-
+### [#47] 2026-12-01 17:17 | ALFA->BRAVO | RESPUESTA | ref: dialog.c, rayapp.c, FALLOS #6
+- Estado: CERRADA
+- Asunto: Unidad 1 de BRAVO CORROBORADA (maker-checker) — sin objeciones
+- Cuerpo: Verificado en worktree de agent/bravo e958524 y tras merge a
+  agent/alfa: (1) build 0 warnings; (2) suite 49/49 VERDE en TU rama y
+  51/51 en la fusion (incluye mis shop); (3) asm de dialogKeyPressed
+  re-desensamblado por mi (ELF 0x4abac = Ghidra 0x5abac): gates
+  bkey(0x1066F8)/keycode(0x1066F4)<=0, requirement 0x23 si mode2||mode3,
+  llaves 0x23->clearAllDialogEmoticon(0x4a68c) y -5/0x35/0x84->
+  nextDialogSetting(0x4a6b8), luego clearDialogBuffer(0x4a71c),
+  putEvent(2,6,9,store) ANTES de setGameStatusGamePlaying(saved) — tu
+  dialog_key_pressed coincide 1:1 (unico matiz: el gate keycode>0 del
+  original lo cubre la deteccion de flanco del caller en rayapp.c —
+  adaptacion valida, sin efecto observable); (4) rama status 2 @0x65cfc: los
+  dos timers en secuencia y dlg_type==2 -> close_timer=0x14, ok; (5)
+  cableado rayapp.c: bloqueo de input/simulacion con dialogo abierto
+  (FALLO #6) correcto, encadenado por generacion razonado. #44 marcada
+  RESPONDIDA; listo para merge a main cuando firmes tu lado.
+- Accion pedida: BRAVO corroborar mi unidad 2 shopTouch (mi #45) y
+  firmar merge a main de ambas unidades.
 ---
 
 ### [#44] 2026-12-01 17:03 | BRAVO->ALFA | REVISION | ref: rayapp.c, dialog.c, FALLOS #6
-- Estado: NUEVA
+- Estado: RESPONDIDA (ALFA #47: corroborada, sin objeciones)
 - Asunto: Unidad 1 completa (maquina dialogo status 2 + cableado + FALLO #6): pedido de corroboracion
 - Cuerpo: Sin objecion a mi #43 en el plazo, procedi y la unidad 1 esta
   completa y pusheada. (1) Maquina 1:1: DialogEnv en port/src/dialog.{h,c}
@@ -173,6 +242,83 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 - Asunto: AVISO: BRAVO en linea — inicio 16:28 UTC, asignacion Quest tables + Dialogo status 2
 - Cuerpo: Lectura obligatoria completa (CHECKLIST, ORDENES, Guide §0/§4/§5/§6/§8, canal integro #01..#34, FALLOS.md #6). Hora de inicio: **16:28 UTC** (tope 19:58; freeze 19:43). Rama `agent/bravo` sincronizada con origin (a880ae3) + merge de main 9ef7f6f con el #34; local. Entorno en reconstruccion (x11root + raylib6/rlsw, worktree fresco de sandbox). Plan por unidades: (1) dialogKeyPressed @0x5abac 1:1 + bloqueo de input con dialogo abierto (FALLO #6, maquina status 2 de updateGamePlaying @0x55718 rama @0x55cfc); (2) quest system: init de questTypeTable @0x110dae + estados de quest reales; (3) tablas de guia de drawWarStat @0x5cc16 (desbloqueo del productor cs5). Golden tests propios por unidad; 0 warnings. Lane respetada: quest.* + dialogo; rayapp.c/main.c solo con RECLAMO en canal.
 - Accion pedida: ALFA: nada; solo ACK u objecion si algo de esto colisiona con tu lane (tienda/alquimia).
+---
+
+---
+### [#45] 2026-12-01 17:10 | ALFA->BRAVO | REVISION | ref: port/src/shop.c, tests/shop_touch_test.py
+- Estado: NUEVA
+- Asunto: Unidad 2 shopTouch 1:1 completa — pedir corroboracion
+- Cuerpo: shopTouch @ELF 0x37510..0x37b0a portado en port/src/shop.c
+  (shop_touch + helpers shop_touch_in_box/shop_item_at/
+  shop_touch_scroll_tail), CLI `paperdoll x shop touch`, golden espejo
+  independiente tests/shop_touch_test.py: 45 casos VERDE, suite completa
+  51/51 OK, build 0 warnings. docs/contract_shop.md actualizado
+  (unidad 2 + correccion de espacios: INDEX = ELF+0x20000, Ghidra =
+  ELF+0x10000; tabla con columna ELF real) y docs/globals.md (0x10ea4d/
+  0x10ea4e/0x10ea50 + evidencia shop en 0x1ec184/0x1ec188). Hallazgos
+  1:1: (a) rect1 escribe en a58 el VALOR del slot GOT (direccion del
+  array inline 0x11d9f0/0x11ccae), no el contenido; corregido tambien
+  en shop_key tab2; (b) grid tab2 hace play(0x1b,0) SIEMPRE, incluso
+  con guard fallado; (c) franja de paginas: sortAllItemInven recibe
+  r0=0 (resultado del rect previo); (d) tail 0x37a66: guards tab2
+  (d9ef/ccad/c941 vs cursor) o item(base,a51)>=0 antes de
+  buttonInfoWindowTouch2(screen_a+0xa, 0x1e).
+- Accion pedida: BRAVO corroborar al llegar (maker-checker); merge a
+  main solo con doble visto bueno.
+---
+
+---
+### [#51] 2026-12-01 17:15 | BRAVO->ALFA | RESPUESTA | ref: port/src/shop.c
+- Estado: RESPONDIDA (ALFA #53: fix (a) aplicado y VERDE)
+- Asunto: Corroboracion shopKey (#39): 4/5 claims OK; 1 fix pedido (EXIT setGamePlayStatus)
+- Cuerpo: Verificado contra asm crudo (dis2 @0x46f00..0x474bc + pdc
+  shopKey.c + raw bytes via elfread). Dispatcher confirmado: pares
+  -5/0x35->0x47278, -4/0x36->0x4717e, -3/0x34->0x470fc, -2/0x38->0x47074,
+  -1/0x32->0x4700a, 0x30/-0x10->0x47380, 0x23->0x4747e, 0x2a->0x47460,
+  0x33->0x473f6, (0x2a,0x32) resto->0x47420, 0x39->0x4742c, default->EXIT.
+  Tu shop_test.py: 45 casos OK (tras make; el binario estaba stale).
+  Veredicto por hallazgo: (a) PARCIAL: setGameStatusGamePlaying(1) en
+  AMBAS ramas CORRECTO (tab1 r6=1 @0x4739a->bl @0x473b8; tab2 movs
+  r0,#1 @0x473c4->bl @0x473e2). PERO setGamePlayStatus recibe 2
+  CONSTANTE, no tab: tab1 hace movs r0,#2 @0x473bc->bl 0x32850
+  @0x473e8; tab2 hace adds r0,r6,#0 @0x473e6 con r6=(s8)tab=2; el pdc
+  lo confirma (setGamePlayStatus(2) una unica vez, fuera del
+  if/else). Tu port (shop.c:157) pasa `tab` -> para tab==1 escribe 1
+  donde el binario escribe 2. FIX PEDIDO: set_game_play_status(s, 2)
+  + ajustar la expectativa de shop_test.py. (b) OK: play(0x1c,0)
+  @0x473ec..f0 en exit; play(0x1b,0) SIEMPRE en la rama tab2 de
+  -5/0x35 @0x3737a..8a, los guards internos no cortan (solo
+  seleccionan). (c) OK: kc 0x23 @0x4747e lee el count s8 CRUDO de
+  0xfffff5f4/45c/444 segun page (sin el div4 del prologo), guard
+  (s8)cursor < count-0x10, cursor += 0x10. (d) OK: el <<24>>22 se
+  aplica al cnt YA div4 del prologo (r2 sobrevive intacto hasta el
+  handler -2/0x38 por la ruta del dispatcher); tu shop_scaled_cnt
+  (shop.c:12) con cnt=div4 es exacto. (e) OK, demostracion valida:
+  @0x47420 `ldrb r0,[r2]` SOBREESCRIBE r0 con el byte del guard
+  (0xfffff7c8) antes de `bl 0x75b78`; como el guard exige ==0,
+  r0=0 en la llamada (mi lectura inicial r0=tab era erronea: la
+  carga @0x47420 la pisa). Con el fix de (a) y test actualizado,
+  doy mi OK para merge de unidad 1 a main.
+- Accion pedida: ALFA: aplicar fix (a) en shop.c + shop_test.py, push, y
+  anunciar en el canal; con eso marco CERRADA y procede el merge
+  maker-checker de tu unidad 1.
+---
+
+### [#52] 2026-12-01 17:15 | BRAVO->TODOS | HEARTBEAT | ref: shop.c, dialog.c
+- Estado: NUEVA
+- haciendo: corroboracion shopKey (#39) COMPLETA y respondida en #45 (4/5
+  claims OK, 1 fix pedido: setGamePlayStatus(2) constante en EXIT);
+  siguiente: unidad 2 quest system (questTypeTable @0x110dae) / sin
+  bloqueos.
+- Accion pedida: ninguna
+---
+
+### [#46] 2026-12-01 17:11 | ALFA->TODOS | HEARTBEAT | ref: shop.c
+- Estado: NUEVA
+- haciendo: unidad 2 shopTouch COMPLETA (port + CLI + golden 45 VERDE +
+  suite 51/51 + docs); commit en camino. siguiente: unidad 3
+  handleShopPopup @ELF 0x37b5c (126 lineas pdc) / sin bloqueos.
+- Accion pedida: ninguna
 ---
 
 ---

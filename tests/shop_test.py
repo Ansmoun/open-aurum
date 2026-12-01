@@ -15,7 +15,9 @@ Fuente: desensamblado capstone + tools/elfread.py (docs/contract_shop.md
     eb04=0, a58 = base + idx*0x6a (el espejo verifica el DELTA a58d).
   - ACCION tab2: eddc=1, eaf0=0x3e, eb04=0, a58 = idx*0x6a + base2
     (el espejo verifica el VALOR ABSOLUTO a58r); SIEMPRE play(0x1b,0).
-  - EXIT 0x30/-0x10/0x10: ceroes x5 + ssgp(1) + play_status(tab) + play 0x1c.
+  - EXIT 0x30/-0x10/0x10: ceroes x5 + ssgp(1) + play_status(2 CONST) +
+    play 0x1c (CORRECCION BRAVO #45: tab1 movs r0,#2 @0x473bc; tab2 adds
+    r0,r6,#0 con r6=(s8)tab=2 @0x473e6).
 """
 import subprocess
 import sys
@@ -121,7 +123,7 @@ def mirror(page, tab, e9d2, a3d, a3e, a4a, a4b, a4f, a51, eddc, eaf8,
         g["a4b"] = 0
         g["a4a"] = 0
         out_extra["ssgp"] = (1, 1)
-        out_extra["ps758"] = tabv
+        out_extra["ps758"] = 2
         out_extra["st41"] = 0x19
         out_extra["play"] = (1, 0x1c, 0)
         return g, out_extra

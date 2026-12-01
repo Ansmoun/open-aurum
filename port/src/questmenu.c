@@ -222,3 +222,80 @@ int questmenu_scroll_update(QuestMenu *m)
     res = m->py - rd16(e + 4);
     return res == 0;
 }
+
+static int div18(int v)
+{
+    return (short)(v / 18);
+}
+
+/* questmenu_tile_check @0x3447c: dada la unidad (tile s16 en +0x92/+0x94)
+ * y un indice a la tabla de pares s8, retorna 1 si la celda de quest NO
+ * es seleccionable: fuera de rango (res<0 o >= limites s8 @0x5155/0x5156),
+ * grid vacio (0xff @arena+0x4728+51*res1+res2+4), marcador 0x7f, o el
+ * estado de la quest (u16 @state_tbl+0x1e0*grid+0xa6) != 1. */
+int questmenu_tile_check(const unsigned char *arena,
+                         const unsigned char *unit, int idx,
+                         const unsigned char *pair_tbl,
+                         const unsigned char *state_tbl)
+{
+    short ux = (short)(unit[0x92] | (unit[0x93] << 8));
+    short uy = (short)(unit[0x94] | (unit[0x95] << 8));
+    int res1;
+    int res2;
+    int grid;
+    int state;
+
+    res1 = div18(ux + 18 * (signed char)pair_tbl[idx * 2]);
+    res2 = div18(uy + 18 * (signed char)pair_tbl[idx * 2 + 1]);
+    if (res2 < 0)
+        return 1;
+    if (res1 < 0)
+        return 1;
+    if (res1 >= (signed char)arena[0x5155])
+        return 1;
+    if (res2 >= (signed char)arena[0x5156])
+        return 1;
+    grid = arena[0x4728 + 51 * res1 + res2 + 4];
+    if (grid == 0xff)
+        return 1;
+    if ((signed char)grid == 0x7f)
+        return 1;
+    state = (short)(state_tbl[0x1e0 * (signed char)grid + 0xa4 + 2] |
+                    (state_tbl[0x1e0 * (signed char)grid + 0xa4 + 3] << 8));
+    if (state == 2)
+        return 1;
+    return state == 1;
+}
+
+/* questmenu_log_push @0x345dc: escribe un registro de 12 bytes del log de
+ * quest (base arena+0x5470, stride 12) en el slot del contador circular
+ * u32 @arena+0x5370 (wrap a 0 si pasa de 0x27). Campos u16: +0x5476 = a;
+ * +0x5478 = b; +0x547a = b>>8; +0x547c = c; +0x547e = d; +0x5480 = d>>8. */
+void questmenu_log_push(unsigned char *arena, int a, int b, int c, int d)
+{
+    unsigned char *base;
+    int idx = *(int *)(arena + 0x5370) + 1;
+
+    *(int *)(arena + 0x5370) = idx;
+    if (idx > 0x27) {
+        idx = 0;
+        *(int *)(arena + 0x5370) = 0;
+    }
+    base = arena + 12 * idx;
+    *(short *)(base + 0x5476) = (short)a;
+    *(short *)(base + 0x5478) = (short)b;
+    *(short *)(base + 0x547a) = (short)(b >> 8);
+    *(short *)(base + 0x547c) = (short)c;
+    *(short *)(base + 0x547e) = (short)d;
+    *(short *)(base + 0x5480) = (short)(d >> 8);
+}
+
+/* questmenu_log_pending @0x34640: 1 si (u32 @0x536c - u32 @0x5370) >= 1
+ * (trick subs/sbcs: resta unsigned). */
+int questmenu_log_pending(const unsigned char *arena)
+{
+    unsigned int rd = *(const unsigned int *)(arena + 0x536c);
+    unsigned int wr = *(const unsigned int *)(arena + 0x5370);
+
+    return (rd - wr) >= 1u;
+}

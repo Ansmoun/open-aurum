@@ -174,6 +174,9 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10eb0d | Byte de processing type (u8, *(GOT 0x795e4) = 0x10eb0d, vecino del next-step 0x10eb0c): setProcessingType @0x27c10 hace strb r0,[r3]; initPopupInfo @0x2cb30 lo pone a 0 (bl 0x27c10 @0x2cb74). |
 | 0x10eac0 | Buffer borrado por initPopupInfo (0x18 bytes, *(GOT 0x79648) = 0x10eac0): memset(...,0,0x18) @0x2cb5a. Solo escritura conocida: el memset. |
 | 0x10ea9c | Buffer borrado por initPopupInfo (0x24 bytes, *(GOT 0x7964c) = 0x10ea9c): memset(...,0,0x24) @0x2cb68. Solo escritura conocida: el memset. |
+| 0x106700 | Flag de tecla presionada (s8, *(GOT 0x7940c) = 0x106700): keyPressed2 @0x22b20 lo lee con extension de signo (lsls/asrs 0x18 @0x22b2a..2c) y si != 0 y el game status (**(GOT 0x793d0) = 0x106758) == 2 llama gamePlayingKeyPressed(*(int*)*(GOT 0x79410) = 0x1066fc) (bl 0x4f75c). |
+| 0x1066eb | Flag de tecla soltada (u8, *(GOT 0x79414) = 0x1066eb): keyReleased2 @0x22b58 lo usa de gate, llama gamePlayingKeyReleased(*(int*)*(GOT 0x79418) = 0x10674c) (bl 0x47274) si status == 2, y SIEMPRE lo borra a 0 despues del gate (strb @0x22b80). |
+| 0x106758 | Game status (int, **(GOT 0x793d0) = 0x106758): keyPressed2/keyReleased2 solo actuan si == 2 (juego en curso); setGameStatusGamePlaying es hook en popup.c (bl 0x4a8c4 @0x4b46e). |
 | 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. |
 | 0x1ec188 | screen_a (int, doble indireccion *(0x79210) @0x2780e..10): H para setPopupPos. |
 | 0x00ffffff | Sentinel DAT_00068ec8 (word crudo @0x58ec8 = ff ff ff 00): setUnitStatus lo escribe en u[0xcc] cuando el status 5 apaga un bit & 0xb9, y status 0x2d compara u[0xcc] contra el para restaurar u[0xc9]=0. |

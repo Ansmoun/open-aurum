@@ -1,4 +1,4 @@
-# Reporte de noche — Fases A.14 a A.21 (port 1:1, sin verificación visual)
+# Reporte de noche — Fases A.14 a A.22 (port 1:1, sin verificación visual)
 
 Fecha: 30 nov → 1 dic, corte 02:00 Caracas. Estrategia: solo sistemas
 100% verificables con golden tests contra el asm (sin checker visual).
@@ -18,6 +18,7 @@ capstone, suite completa desde la raíz del repo.
 | A.19 | `f9975d6` | `initPopupInfo` → `popup_init_info` | 0x2cb30 | +2 (popup 25) |
 | A.20 | `cedb51e` | `setProcessingType` → `popup_set_processing_type` (reemplaza hook de A.19) | 0x27c10 | popup 25 |
 | A.21 | `02942b0` | `drawProcessingPopup` → `popupdraw_processing` | 0x27c34 | +2 (popupdraw 20) |
+| A.22 | (ver git log) | `keyPressed2`+`keyReleased2` → `keyevt.{h,c}` nuevo módulo | 0x22b20 / 0x22b58 | 2 (keyevt) |
 
 Commits anteriores de la noche (A.4–A.13): `8cdef0b`, `f64892c`,
 `67c8041`, `5b718c0`, `4e79a08`, `ac64923`, `e2cd2c0`, `dfcd56e`,
@@ -25,10 +26,12 @@ Commits anteriores de la noche (A.4–A.13): `8cdef0b`, `f64892c`,
 
 ## Estado final
 
-- Suite completa: **40/40 archivos PASS** desde la raíz del repo.
+- Suite completa: **41/41 archivos PASS** desde la raíz del repo.
 - Build del port (`cd port && make`): sin warnings.
 - Módulos nuevos: `strhalf.{h,c}` (getStrHalfHeight; antes era hook en
-  PopupDrawEnv, ahora existe el módulo canónico).
+  PopupDrawEnv, ahora existe el módulo canónico) y `keyevt.{h,c}
+  (keyPressed2/keyReleased2: puente NDK → juego, gated por game
+  status == 2; keyReleased2 borra su flag aunque el status no sea 2).
 - Módulos extendidos: `popupdraw.{h,c}` (question/image/base/
   total_key/processing + PopupDrawEnv creció con grp_set_scale,
   grp_draw_image, grp_draw_subimage, grp_main, grp_anim_table,
@@ -61,7 +64,8 @@ Commits anteriores de la noche (A.4–A.13): `8cdef0b`, `f64892c`,
 Filas nuevas: 0x1d64c8 (struct net no-touch), 0x11c670 (struct
 runtime popups de imagen), 0x11c5ec (array de imágenes), 0xeeaf0
 (tabla de anims), 0x10eb0d (processing type), 0x10eac0 y 0x10ea9c
-(buffers memseteados por initPopupInfo).
+(buffers memseteados por initPopupInfo), 0x106700/0x1066eb (flags de
+tacla pressed/released), 0x106758 (game status).
 
 ## Pendiente de trabajo visual (deferred, requiere el checker con el video de la intro)
 

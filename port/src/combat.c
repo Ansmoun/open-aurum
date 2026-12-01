@@ -717,7 +717,9 @@ void combat_reset_combo(CombatEnv *env)
     env->combo_flag_89a60 = 0;
 }
 
-/* checkPositionMoveO @0x33728 (board de env->pool). */
+/* checkPositionMoveO @0x33728 (board de env->pool).
+ * Epilogo @0x337d0-0x337f8: o==-1 y o==unit_idx -> 1; occ==0x7f -> 0;
+ * ldrsh units+occ*0x1e0+0xa6 == 2 -> 0; si no -> flag5!=0. */
 int combat_check_position_move_o(const CombatEnv *env, int tx, int ty,
                                  int unit_idx, unsigned char flag5)
 {
@@ -741,10 +743,15 @@ int combat_check_position_move_o(const CombatEnv *env, int tx, int ty,
     int result = 0;
     if ((units[unit_idx * 0x1e0 + 0x12] == 6) ||
         board[tx * 0x33 + ty + 0xd] == 0) {
-        result = 1;
-        if (o != -1 && o != unit_idx && o != 0x7f &&
-            *(const short *)(units + (size_t)o * 0x1e0 + 0xa6) != 2)
+        if (o == -1 || o == unit_idx) {
+            result = 1;
+        } else if (o == 0x7f) {
+            result = 0;
+        } else if (*(const short *)(units + (size_t)o * 0x1e0 + 0xa6) == 2) {
+            result = 0;
+        } else {
             result = (flag5 != 0);
+        }
     }
     return result;
 }

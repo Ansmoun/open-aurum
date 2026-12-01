@@ -1845,6 +1845,7 @@ int main(int argc, char **argv)
         const char *fn = argc > 3 ? argv[3] : "";
         int ticks = 1, mv_dir = 0, mv_step = 0, mv_dx = 0, mv_dy = 0;
         int chk_tx = 0, chk_ty = 0, chk_idx = 0, chk_flag5 = 0;
+        int chk_occ = 0;
         memset(cb_board, 0, sizeof cb_board);
         memset(cb_units, 0, sizeof cb_units);
         memset(cb_counts, 0, sizeof cb_counts);
@@ -1958,9 +1959,11 @@ int main(int argc, char **argv)
                 if (*p == ':')
                     wi = (int)strtol(p + 1, (char **)&p, 0);
                 if (wx >= 0 && wx < 32 && wy >= 0 && wy < 32) {
-                    if (is_occ)
+                    if (is_occ) {
                         cb_board[wx * 0x33 + wy + 0x472c] =
                             (unsigned char)wi;
+                        chk_occ = wi;
+                    }
                     else
                         cb_board[wx * 0x33 + wy + 0xd] = 1;
                 }
@@ -2013,6 +2016,9 @@ int main(int argc, char **argv)
                 *(short *)(leader + 0x94) = (short)strtol(a + 3, 0, 0);
             else if (!strncmp(a, "a6=", 3))
                 *(short *)(leader + 0xa6) = (short)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "oa6=", 4))
+                *(short *)(cb_units + (size_t)chk_occ * 0x1e0 + 0xa6) =
+                    (short)strtol(a + 4, 0, 0);
             else if (!strncmp(a, "traceflag=", 10))
                 cenv.sword_trace_flag =
                     (unsigned char)strtol(a + 10, 0, 0);

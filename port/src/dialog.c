@@ -79,3 +79,120 @@ void dialog_scene_path(char *buf, int bufsize, const char *assets_root,
     else
         snprintf(buf, (size_t)bufsize, "%s/diaData/diaData_%d.dat", assets_root, scene);
 }
+
+/* ------------------------------------------------------------------ */
+/* Maquina de dialogo (status 2). Ver dialog.h para el mapa de         */
+/* globalos y las direcciones de cada funcion original.                */
+
+void dialog_env_init(DialogEnv *env)
+{
+    memset(env, 0, sizeof *env);
+}
+
+/* clearDialogVariable @0x5a008 (orden literal del desensamblado
+ * 0x5a008..0x5a060). */
+void dialog_clear_variable(DialogEnv *env)
+{
+    env->entry_idx = -1;        /* 0x110870 = -1 */
+    env->line_idx = 0;          /* 0x11086C */
+    env->count = 0;             /* 0x110868 */
+    env->stride = 0;            /* 0x110864 */
+    env->unk_110860 = 0;        /* 0x110860 */
+    env->close_timer2 = 0;      /* 0x106978 */
+    env->close_timer = 0;       /* 0x10695C */
+    env->mode3 = 0;             /* 0x10EAE4 */
+    env->mode2 = 0;             /* 0x10EAE8 */
+    env->dlg_type = 0;          /* 0x106960 */
+    env->emo_11c8e0 = 0;        /* 0x11C8E0 */
+    env->emo_11c8dc = 0;        /* 0x11C8DC */
+    env->emo_11c8e4 = 0;        /* 0x11C8E4 */
+}
+
+/* clearDialogBuffer @0x5a71c (0x5a71c..0x5a762). En el original libera
+ * texts[i] (MC_knlFree @0x7bfc4) y pone speakers[i] = 0xffff por entry
+ * (i < (s8)entries_total @0x1109BC); en el port los texts/speakers
+ * pertenecen al Dialog cargado y se liberan con dialog_free en el close
+ * del caller (comportamiento observable identico). */
+void dialog_clear_buffer(DialogEnv *env)
+{
+    if (env->free_head_img)             /* freeDialogHeadImg @0x5a09c */
+        env->free_head_img(env->ud);
+    env->entries_total = 0;             /* *(s8*)0x1109BC = 0 */
+    env->head_flag = 0xff;              /* *(u8*)0x7D110 = 0xff */
+    env->unk_10670c = 0;                /* *(int*)0x10670C = 0 */
+}
+
+/* nextDialogSetting @0x5a6b8 (0x5a6b8..0x5a702): paginacion 1:1.
+ * Devuelve 1 cuando se agotan las entries (el caller cierra el dialogo). */
+int dialog_next_setting(DialogEnv *env)
+{
+    for (;;) {
+        int v = env->line_idx + env->stride;
+        if (v < env->count) {           /* 0x11086C + 0x110864 < 0x110868 */
+            env->line_idx = v;
+            return 0;
+        }
+        env->entry_idx += 1;            /* 0x110870 */
+        if (env->entry_idx >= (int)(signed char)env->entries_total)
+            return 1;
+        if (!env->check_head_emoticon)  /* checkDialogHeadAndEmoticon */
+            return 0;
+        if (env->check_head_emoticon(env->ud, env->entry_idx) == 0)
+            return 0;
+    }
+}
+
+static void dlg_close(DialogEnv *env)
+{
+    /* putEvent(board @0x116508, 2, 6, 9, dialog_store @0x1109C0) +
+     * setGameStatusGamePlaying((s8)saved_status @0x110F00). */
+    if (env->on_close)
+        env->on_close(env->ud, env->dialog_store);
+    if (env->set_status)
+        env->set_status(env->ud, (int)(signed char)env->saved_status);
+}
+
+/* dialogKeyPressed @0x5abac (0x5abac..0x5ac2e). */
+void dialog_key_pressed(DialogEnv *env, int key)
+{
+    if (!env->visible)                          /* gate *(u8*)0x1066F8 */
+        return;
+    if (env->close_timer2 > 0)                  /* *(int*)0x106978 */
+        return;
+    if ((env->mode3 || env->mode2) && key != 0x23)
+        return;
+    if (key == 0x23) {
+        if (env->clear_all_emoticon)            /* clearAllDialogEmoticon */
+            env->clear_all_emoticon(env->ud);
+    } else {
+        if (key != -5 && key != 0x35 && key != 0x84)
+            return;
+        if (!dialog_next_setting(env))
+            return;
+    }
+    dialog_clear_buffer(env);
+    dlg_close(env);
+}
+
+/* Rama status 2 de updateGamePlaying @0x65cfc (0x65cfc..0x65d9c): los dos
+ * temporizadores de autocierre corren EN SECUENCIA (el cierre no corta la
+ * ejecucion de la rama, igual que el original). */
+void dialog_status2_tick(DialogEnv *env)
+{
+    unsigned char t;
+
+    if (env->dlg_type == 2)                     /* *(u8*)0x106960 */
+        env->close_timer = 0x14;                /* *(u8*)0x10695C = 20 */
+    t = env->close_timer;
+    if (t > 0) {
+        t = (unsigned char)(t - 1);
+        env->close_timer = t;
+        if (t == 0 && dialog_next_setting(env))
+            dlg_close(env);
+    }
+    if (env->close_timer2 > 0) {                /* *(int*)0x106978 */
+        env->close_timer2 -= 1;
+        if (env->close_timer2 == 0 && dialog_next_setting(env))
+            dlg_close(env);
+    }
+}

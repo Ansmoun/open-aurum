@@ -481,6 +481,75 @@ struct Shop {
     int dg_count;
     int dg_last[3];
     int inv_name_last;   /* offset del strcpy: cur*0x6a+0x2a o id*0x2d */
+
+    /* ---- drawShop @ELF 0x36928..0x36e96 (unidad 5) ----
+     * Prologo: tab byte = **(GOT 0x79730) (rol: tab de tienda 1/2/0,
+     * coherente con 0x10ea3b de unidades 1-2; slot sin relocar);
+     * dispatch por tab: cnt byte = **(0x794ac tab1 / 0x794b0 tab2 /
+     * 0x792e4 tab0) y records = *(0x7961c = items_122e08 / 0x79314 =
+     * items_120646 / 0x792e8 = items_123b4a); otro -> cnt 0, recs NULL
+     * (ambos re-dispachados @0x469c2 tras el titulo). Dimensiones por
+     * DOBLE indireccion: w = *(GOT 0x791f8) -> 0x1ec190 (scrwidth),
+     * h = *(GOT 0x79200) -> 0x1ec184 (el mismo slot que gold_y de la
+     * unidad 4), split = *(GOT 0x79210) -> 0x1ec188 (screen_a).
+     * mode = *(u8*)(GOT 0x7967c) (= popup_flag unidad 3); tab2 =
+     * *(u8*)(GOT 0x79554) (= kind_ptr); cursor venta = (s8)*(GOT
+     * 0x796cc) (= 0x10ea51, g_10ea51); write-back venta **(GOT
+     * 0x79624) (= item_ptr) = recs + (s8)*0x10ea51*0x6a; sprtab de
+     * precios = *(GOT 0x79640) (= price_table); idlist = *(GOT
+     * 0x79630/0x79634) (= inv_idlist_var/inv_idlist_init); namebuf =
+     * *(GOT 0x7922c) (= inv_namebuf); gate item-info = *(int*)(GOT
+     * 0x79704) (= inv_flag) == 1; tab de grid = *(u8*)(GOT 0x7972c)
+     * (= inv_tab); cola cancel = *(int*)(GOT 0x795d4) == 0 (TYPE
+     * 0x10edd8, docs/globals.md). Strings pc-rel: titulo "KEY_STR_37"
+     * @G0x86318, etiquetas "BUY" @G0x86323 / "SELL" @G0x86327, caja
+     * "Price" @G0x85c1f (comun a venta/tab3/tab4/otro), formato
+     * sprintf "%d" @G0x84e30 (comun); tablas de multiplicador (s8)
+     * {1,5,0xa,1,1} @G0x877ee (tab2==3) y @G0x877f3 (tab2==4), mismo
+     * contenido que la tabla inline 0x777f8 de la unidad 3. */
+    const uint8_t *ds_tab_ptr;     /* *(GOT 0x79730): tab byte */
+    const uint8_t *ds_cnt_p1;      /* *(GOT 0x794ac): count page 1 */
+    const uint8_t *ds_cnt_p2;      /* *(GOT 0x794b0): count page 2 */
+    const uint8_t *ds_cnt_p0;      /* *(GOT 0x792e4): count page 0 */
+    const int32_t *ds_w;           /* *(GOT 0x791f8): scrwidth */
+    const int32_t *ds_h;           /* *(GOT 0x79200): alto (gold_y u4) */
+    const int32_t *ds_split;       /* *(GOT 0x79210): screen_a */
+    const int32_t *ds_cancel_flag; /* *(GOT 0x795d4): TYPE popup */
+
+    void (*draw_game_ui_box)(int x, int y, int w, int h, int a, int b);
+    int dgx_count;                 /* bl 0x71670 */
+    int dgx_last[6];
+    void (*draw_game_ui_width_box)(int x, int y, int w, int a, int b);
+    int dgw_count;                 /* bl 0x71964 */
+    int dgw_last[5];
+    void (*gl_set_font_type)(int v);          /* bl 0x7c278 */
+    int gsft_count;
+    int gsft_last;
+    void (*draw_thick_string)(const char *s, int x, int y, int f);
+    int dts_count;                 /* bl 0x71e82 */
+    int dts_last_x;
+    int dts_last_y;
+    int dts_last_f;
+    void (*draw_my_inventory_on_menu)(void);  /* bl 0x41ca4 */
+    int mi_count;
+    void (*grp_draw_shop_inventory)(int px, int py);  /* bl 0x46304 */
+    int si_count;
+    int si_last_x;
+    int si_last_y;
+    void (*draw_item_simple_info2)(int off, int x, int y);
+    int dis2_count;                /* bl 0x3e9e8; off = rec - base */
+    int dis2_last[3];
+    void (*draw_item_simple_info_using_item_id)(int id, int x, int y,
+                                                int f);
+    int disi_count;                /* bl 0x3f318 */
+    int disi_last[4];
+    void (*draw_cancel_button)(void);         /* bl 0x70bdc */
+    int cb_count;
+    int (*get_sell_price)(void);   /* bl 0x73b4c, sin args (lee
+                                    * *(int*)0x10ea58 del item_ptr) */
+    int gsp_count;
+    int gsp_last;
+    int ds_ipw_last;   /* offset del ultimo write-back *item_ptr (venta) */
 };
 
 Shop *shop_init(void);
@@ -497,5 +566,8 @@ void shop_popup(Shop *s, int param);
 
 /* drawShopInventory @ELF 0x36304 (Ghidra 0x46304). */
 void shop_inventory_draw(Shop *s, int px, int py);
+
+/* drawShop @ELF 0x36928 (Ghidra 0x46928). */
+void shop_draw(Shop *s);
 
 #endif /* SHOP_H */

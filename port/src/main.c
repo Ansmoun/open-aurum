@@ -762,6 +762,63 @@ static void inv_draw_gold(int x, int y, int val)
     inv_log("y%d,%d,%d", x, y, val);
 }
 
+/* hooks del CLI `shop draw` (unidad 5, drawShop @ELF 0x36928): mismo
+ * buffer ops= que invdraw (gsc/gfb/gds reutilizados); tokens nuevos
+ * U/W/n/T/M/X/2/3/C/P en orden de llamada. */
+static int shop_draw_gsp_v;   /* retorno scriptado de getItemSellPrice */
+
+static void ds_ui_box_h(int x, int y, int w, int h, int a, int b)
+{
+    inv_log("U%d,%d,%d,%d,%d,%d", x, y, w, h, a, b);
+}
+
+static void ds_ui_width_h(int x, int y, int w, int a, int b)
+{
+    inv_log("W%d,%d,%d,%d,%d", x, y, w, a, b);
+}
+
+static void ds_font_h(int v)
+{
+    inv_log("n%d", v);
+}
+
+static void ds_thick_h(const char *s, int x, int y, int f)
+{
+    (void)s;
+    inv_log("T%d,%d,%d", x, y, f);
+}
+
+static void ds_mi_h(void)
+{
+    inv_log("M");
+}
+
+static void ds_si_h(int px, int py)
+{
+    inv_log("X%d,%d", px, py);
+}
+
+static void ds_dis2_h(int off, int x, int y)
+{
+    inv_log("2%d,%d,%d", off, x, y);
+}
+
+static void ds_disi_h(int id, int x, int y, int f)
+{
+    inv_log("3%d,%d,%d,%d", id, x, y, f);
+}
+
+static void ds_cb_h(void)
+{
+    inv_log("C");
+}
+
+static int ds_gsp_h(void)
+{
+    inv_log("P%d", shop_draw_gsp_v);
+    return shop_draw_gsp_v;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 4 && (argc < 3 || strcmp(argv[2], "events") != 0)) {
@@ -3157,6 +3214,181 @@ int main(int argc, char **argv)
                    s->dg_last[1], s->dg_last[2]);
             printf("idlw=%d\n",
                    (int)(inv_idl_var - (intptr_t)inv_idl));
+        } else if (!strcmp(fn, "draw")) {
+            /* draw (drawShop @ELF 0x36928): estado inyectable de la
+             * ventana de tienda. Salidas: ops= (log GRP en orden),
+             * buf= (namebuf tras el run: precio formateado o nombre),
+             * ipw= (offset del write-back *item_ptr en venta), gsp=
+             * (retorno de getItemSellPrice) y contadores. */
+            static uint8_t ds_page[0x10 * 0x6a];
+            static uint8_t ds_recs_a[0x10 * 0x6a];
+            static uint8_t ds_recs_b[0x10 * 0x6a];
+            static uint8_t ds_cnt_p1, ds_cnt_p2, ds_cnt_p0;
+            static uint8_t ds_cnt_a, ds_cnt_b, ds_cnt_c;
+            static uint8_t ds_cur_a, ds_cur_b, ds_cur_c;
+            static uint8_t ds_tab, ds_kind, ds_sort, ds_itab;
+            static int32_t ds_w, ds_h, ds_split, ds_cancel, ds_flag;
+            static int32_t ds_ptab[0x80 + 0x100];
+            static int16_t ds_idl[0x10];
+            static intptr_t ds_idl_var, ds_idl_init;
+            static char ds_namebuf[0x40];
+            static const void *ds_iptr;
+            int mode = 1, gisp = 0, idlv0 = 0;
+            int nidl = 0;
+            int k;
+
+            shop_inv_ops[0] = '\0';
+            memset(ds_page, 0, sizeof ds_page);
+            memset(ds_recs_a, 0, sizeof ds_recs_a);
+            memset(ds_recs_b, 0, sizeof ds_recs_b);
+            memset(ds_ptab, 0, sizeof ds_ptab);
+            memset(ds_idl, 0, sizeof ds_idl);
+            ds_cnt_p1 = ds_cnt_p2 = ds_cnt_p0 = 0;
+            ds_cnt_a = ds_cnt_b = ds_cnt_c = 0;
+            ds_cur_a = ds_cur_b = ds_cur_c = 0;
+            ds_tab = ds_kind = ds_sort = ds_itab = 0;
+            ds_w = ds_h = ds_split = ds_cancel = ds_flag = 0;
+            ds_namebuf[0] = '\0';
+            shop_draw_gsp_v = 0;
+            for (k = 4; k < argc; k++) {
+                const char *a = argv[k];
+
+                if (!strncmp(a, "tab=", 4))
+                    ds_tab = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "mode=", 5))
+                    mode = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kind=", 5))
+                    ds_kind = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "sort=", 5))
+                    ds_sort = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "itab=", 5))
+                    ds_itab = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "w=", 2))
+                    ds_w = (int32_t)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "h=", 2))
+                    ds_h = (int32_t)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    ds_split = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "cancel=", 7))
+                    ds_cancel = (int32_t)strtol(a + 7, 0, 0);
+                else if (!strncmp(a, "flag=", 5))
+                    ds_flag = (int32_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cnt1=", 5))
+                    ds_cnt_p1 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cnt2=", 5))
+                    ds_cnt_p2 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cnt0=", 5))
+                    ds_cnt_p0 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cnta=", 5))
+                    ds_cnt_a = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cura=", 5))
+                    ds_cur_a = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cntb=", 5))
+                    ds_cnt_b = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "curb=", 5))
+                    ds_cur_b = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cntc=", 5))
+                    ds_cnt_c = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "curc=", 5))
+                    ds_cur_c = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "gisp=", 5)) {
+                    gisp = (int)strtol(a + 5, 0, 0);
+                    shop_draw_gsp_v = gisp;
+                } else if (!strncmp(a, "idlv0=", 6))
+                    idlv0 = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "spr=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x100) {
+                        ds_ptab[0x80 + ns++] =
+                            (int32_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "idl=", 4)) {
+                    const char *p = a + 4;
+
+                    while (*p && nidl < 0x10) {
+                        ds_idl[nidl++] =
+                            (int16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "resa=", 5) ||
+                           !strncmp(a, "resb=", 5)) {
+                    uint8_t *dst = a[3] == 'a' ? ds_recs_a : ds_recs_b;
+                    const char *p = a + 5;
+                    int nr = 0;
+
+                    while (*p && nr < 0x10) {
+                        long id = strtol(p, (char **)&p, 0);
+                        long col = 0;
+
+                        if (*p == ':')
+                            col = strtol(p + 1, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                        dst[nr * 0x6a] = (uint8_t)(id & 0xff);
+                        dst[nr * 0x6a + 1] = (uint8_t)((id >> 8) & 0xff);
+                        dst[nr * 0x6a + 0x12] = (uint8_t)col;
+                        nr++;
+                    }
+                }
+            }
+            ds_idl_var = (intptr_t)(ds_idl + idlv0);
+            ds_idl_init = (intptr_t)ds_idl;
+            s->ds_tab_ptr = &ds_tab;
+            s->ds_cnt_p1 = &ds_cnt_p1;
+            s->ds_cnt_p2 = &ds_cnt_p2;
+            s->ds_cnt_p0 = &ds_cnt_p0;
+            s->ds_w = &ds_w;
+            s->ds_h = &ds_h;
+            s->ds_split = &ds_split;
+            s->ds_cancel_flag = &ds_cancel;
+            s->items_122e08 = ds_page;
+            s->items_120646 = ds_page;
+            s->items_123b4a = ds_page;
+            s->popup_flag = (uint8_t)mode;
+            s->g_10ea51 = ds_sort;
+            s->kind_ptr = &ds_kind;
+            s->inv_tab = (const uint8_t *)&ds_itab;
+            s->inv_flag = &ds_flag;
+            s->inv_namebuf = ds_namebuf;
+            s->inv_recs_a = ds_recs_a;
+            s->inv_cnt_a = &ds_cnt_a;
+            s->inv_cur_a = &ds_cur_a;
+            s->inv_recs_b = ds_recs_b;
+            s->inv_cnt_b = &ds_cnt_b;
+            s->inv_cur_b = &ds_cur_b;
+            s->inv_cnt_c = &ds_cnt_c;
+            s->inv_cur_c = &ds_cur_c;
+            s->price_table = ds_ptab + 0x80;
+            s->inv_idlist_var = &ds_idl_var;
+            s->inv_idlist_init = &ds_idl_init;
+            s->item_ptr = &ds_iptr;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->gl_set_font_type = ds_font_h;
+            s->draw_thick_string = ds_thick_h;
+            s->draw_my_inventory_on_menu = ds_mi_h;
+            s->grp_draw_shop_inventory = ds_si_h;
+            s->draw_item_simple_info2 = ds_dis2_h;
+            s->draw_item_simple_info_using_item_id = ds_disi_h;
+            s->draw_cancel_button = ds_cb_h;
+            s->get_sell_price = ds_gsp_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_fill_box = inv_fill_box;
+            s->gl_draw_string = inv_draw_string;
+            shop_draw(s);
+            printf("ops=%s\n", shop_inv_ops);
+            printf("buf=%s ipw=%d gsp=%d U=%d W=%d n=%d T=%d M=%d"
+                   " X=%d I2=%d I3=%d C=%d gsc=%d gfb=%d gds=%d\n",
+                   ds_namebuf, s->ds_ipw_last, s->gsp_last,
+                   s->dgx_count, s->dgw_count, s->gsft_count,
+                   s->dts_count, s->mi_count, s->si_count,
+                   s->dis2_count, s->disi_count, s->cb_count,
+                   s->gsc_count, s->gfb_count, s->gds_count);
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

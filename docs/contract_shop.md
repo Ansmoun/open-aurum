@@ -364,9 +364,102 @@ ancla 0x79eb4 ELF, verificados en los pools 0x371cc..0x3750c.)
   s16; loop C con nombres por cursor vs subimagen por indice,
   write-back idlw, flag=1, vacio, cur=15, wear ignorado, idl corta).
 
-## 7. Pendiente (unidad 5 + alquimia)
-1. drawShop @ELF 0x36928 (214 lineas pdc).
-2. Alquimia: checkCraftAlchemy @0x383b0 / getCheckCraftAlchemy @0x384bc
+## 7. Port unidad 5 — drawShop @ELF 0x36928..0x36e96 (Ghidra 0x46928)
+
+Rango verificado instruccion a instruccion (capstone, GOT base ELF
+0x79eb4; prologue `push {r4,r5,r6,r7,lr}` + `sub sp,#0x24` @0x46928,
+epilogo `add sp,#0x24; pop {r4-r7,pc}` @0x46e92). 214 lineas pdc.
+
+- **Dimensiones por DOBLE indireccion**: w = *(int*)*(GOT 0x791f8)
+  (-> 0x1ec190 scrwidth), h = *(int*)*(GOT 0x79200) (-> 0x1ec184; el
+  MISMO slot que gold_y de la unidad 4), split = *(int*)*(GOT 0x79210)
+  (-> 0x1ec188 screen_a).
+- **Dispatch de pagina DUPLICADO** (@0x4692c..0x46976 y copia
+  @0x469c2..0x46a00, entre titulo y boxes): tab byte = **(GOT
+  0x79730) (rol tab de tienda 1/2/0, coherente con 0x10ea3b; slot sin
+  relocar); tab==1 -> cnt **(0x794ac), recs *(0x7961c = items_122e08);
+  ==2 -> **(0x794b0), *(0x79314 = items_120646); ==0 -> **(0x792e4),
+  *(0x792e8 = items_123b4a); otro -> cnt 0, recs NULL (@0x46970).
+- **Cabecera**: drawGameUIBox(0,0,w,h,0,2) (bl 0x71670 @0x4698e);
+  drawGameUIWidthBox(4,4,0x41,0,0x11) (bl 0x71964 @0x4699e);
+  SetColor(0xded7de) @0x469a4; GL_SetFontType(2) (bl 0x7c278);
+  drawThickString("KEY_STR_37" @G0x86318, 0x24, 0xe, 4) (bl 0x71e82
+  @0x469b8); GL_SetFontType(0). Boxes de split:
+  drawGameUIWidthBox(split-0x55,6,0x50,0,0x10) y (split+5,6,0x50,0,
+  0x10) @0x46a14/0x46a24.
+- **Etiquetas por modo** (mode = *(u8*)*(GOT 0x7967c) = popup_flag u3,
+  @0x46a2c): mode!=0 (compra) -> SetColor(0x1d8ff) + GL_DrawString
+  ("BUY" @G0x86323, split-0x2d, 10, 1), SetColor(0x99b2da) +
+  GL_DrawString("SELL" @G0x86327, split+0x2d, 10, 1), luego
+  drawShopInventory(0x1e,0x5f) (bl 0x46304 @0x46a64, REENTRANCIA:
+  token unico X en el golden); mode==0 (venta) -> colores invertidos
+  (0x99b2da "BUY", 0x1d8ff "SELL") + drawMyInventoryOnMenu() (bl
+  0x41ca4 @0x46a96).
+- **Divisor** @0x46a9a..0x46ac6: SetColor(0x313958);
+  GRP_FillBox(split+0xa, 0x28, (w>>1)-0x14, h-0x41, 0, 2) (bl 0x79370
+  @0x46abe); GL_SetFontType(1) @0x46ac2.
+- **Precio venta (mode 0) @0x46d2a..0x46daa**: gate page_cnt >
+  (s8)*(GOT 0x796cc) (= 0x10ea51, cursor venta) @0x46d3c (si no, salta
+  a item-info); SetColor(0x292c4a); FillBox(10, h-0x19, 0x66, 0xe, 0,
+  2); SetColor(0xa8bbf8); GL_DrawString("Price" @G0x85c1f, 0xe, h-0x1a,
+  0); write-back **(GOT 0x79624) (= item_ptr u3) = recs + (s8)
+  *0x10ea51*0x6a @0x46d86; getItemSellPrice() bl 0x73b4c @0x46d88 (sin
+  args, lee el item_ptr); sprintf(namebuf, "%d" @G0x84e30, price);
+  SetColor(0xf8d60b); GL_DrawString(buf, 0x6b, h-0x1a, 2).
+- **Precio compra** @0x46ad4: SetColor(0xf8d60b) ANTES del dispatch
+  (visible aunque el gate falle) y [sp] = split-0x7d; kind = *(u8*)
+  *(GOT 0x79554) (= kind_ptr u3):
+  - kind 3 @0x46af8 / 4 @0x46b6e: gate (s8)cur < (s8)cnt (cur_a/
+    cnt_a 0x79748/0x79750, cur_b/cnt_b 0x7974c/0x79758 = shop3/shop4;
+    si no -> item-info); SetColor(0x292c4a); FillBox(split-0x7d,
+    0x3a, 0x66, 0xe, 0, 2); SetColor(0xa8bbf8); GL_DrawString("Price",
+    split-0x79, 0x39, 0); t = recs[cur*0x6a+0x12]; mult = (s8)
+    TABLA[t] si t<=4, si no 0 (TABLA = {1,5,0xa,1,1} @G0x877ee kind3 /
+    @G0x877f3 kind4, mismo contenido que la inline 0x777f8 de u3);
+    id = (s16)recs[cur*0x6a] (@0x46bf8); sprintf + SetColor(0xe09e00)
+    @0x46d1c + GL_DrawString(buf, split-0x1f, 0x39, 2) (cola comun
+    @0x46d14..0x46daa via b 0x46da8).
+  - otro @0x46ca0: gate (s8)*dst(0x79638) < (s8)**(0x796d8); misma
+    caja/etiqueta; write-back *(int*)(*(0x79630)) = *(int*)(*(0x79634))
+    @0x46cfa (idlist_var/idlist_init = mismos slots u4); id = (s16)
+    idlist[(s8)*dst] con base **(0x79634) (@0x46d0c); price = ptbl[id]
+    (GOT 0x79640 = price_table u3) SIN multiplicador (@0x46d12).
+- **Item info** @0x46dae..0x46e82 (gate *(int*)(GOT 0x79704) (= inv_flag
+  u4) == 1 @0x46db4; x = split+0xa @0x46dbe): venta -> gate page_cnt >
+  cursor @0x46e66 y *(u8*)(GOT 0x7972c) (= inv_tab u4) == 1 @0x46e72 ->
+  drawItemSimpleInfo2(recs + cursor*0x6a, x, 0x1e) (bl 0x3e9e8
+  @0x46e80); compra kind 3/4 -> gate cnt > cur @0x46dec/0x46e0c ->
+  drawItemSimpleInfo2(recs_a/b + cur*0x6a, x, 0x1e) (@0x46e7c); otro ->
+  gate cnt_c > cur_c @0x46e30 y inv_tab == 2 @0x46e3e ->
+  drawItemSimpleInfoUsingItemId((s16)idlist[cur], x, 0x1e, 0) (bl
+  0x3f318 @0x46e4e; base idlist = **(0x79630) aqui, ya sincronizada
+  con el write-back del precio).
+- **Cola** @0x46e84..0x46e8e: *(int*)(GOT 0x795d4) == 0 (TYPE 0x10edd8,
+  docs/globals.md) -> drawCancelButton() (bl 0x70bdc).
+- **Port**: `shop_draw(Shop*)` + helpers (ds_page_pick, ds_ui_box,
+  ds_ui_width_box, ds_font, ds_thick_string, ds_price_tail,
+  ds_price_recs, ds_price_otro, ds_price_sell, ds_item_info) en
+  `port/src/shop.c`; reutiliza popup_flag/kind_ptr/price_table/
+  item_ptr (u3) e inv_tab/inv_flag/inv_cur_a..c/inv_cnt_a..c/
+  inv_recs_a/b/inv_namebuf/inv_idlist_var/inv_idlist_init (u4) y los
+  hooks gsc/gfb/gds; hooks nuevos dgx/dgw/gsft/dts/mi/si/dis2/disi/cb/
+  gsp + ds_ipw_last (offset del write-back de venta).
+- **CLI**: `paperdoll x shop draw tab= mode= kind= sort= itab= w= h=
+  split= cancel= flag= cnt1= cnt2= cnt0= cnta= cura= cntb= curb= cntc=
+  curc= gisp= idlv0= spr= idl= resa=/resb=`; salidas `ops=` (log GRP
+  con tokens U/W/n/T/M/X/2/3/C/P + c/f/d de u4), `buf=` (namebuf final:
+  precio formateado), `ipw=` (offset write-back venta), `gsp=` y
+  contadores.
+- **Golden**: `tests/shop_draw_test.py`, espejo Python independiente,
+  16 casos VERDE (compra tab1/tab2/tab0 con kind 3/4/otro, venta con
+  getItemSellPrice y write-back ipw negativo, gates cur>=cnt y
+  page_cnt<=cur, flag 0/2, tab invalido, tablas de mult t=0..4 y t>4,
+  reset de idlist_var con idlv0, cancel=1, dims impares, sort=0xff).
+
+## 8. Pendiente (alquimia + firmas)
+1. Alquimia: checkCraftAlchemy @0x383b0 / getCheckCraftAlchemy @0x384bc
    (si sobra tiempo).
-3. Confirmar firma real de shopKey/shopTouch con los callers (loop de
-   input del estado de tienda) al portar drawShop.
+2. Confirmar firma real de shopKey/shopTouch con los callers (loop de
+   input del estado de tienda).
+3. Corroboracion cruzada BRAVO de las unidades 1-5 (canal #45/#49/#55/
+   #57).

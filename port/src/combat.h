@@ -123,14 +123,36 @@ typedef struct CombatEnv {
     const unsigned char *col_map_base; /* *(int*)0x89420: struct compartido;
                                       * bytes de colision +x*0x33+y+0x472c */
 
+    /* --- M2b unidad 2: hitWeaponAttack @0x6340c --- */
+    const unsigned char *combo_hit_tbl; /* *(int*)0x89b70: accion =
+                                      * tbl[(cidx*5+hero)*0x58 + wcs] */
+    const unsigned char *combo_area_tbl[5]; /* tablas de area por hero
+                                      * (records: 0/1/3/4 = s8[7] en
+                                      * 0x89b4c/0x89b50/0x89b54/0x89b58,
+                                      * index next*7; 2 = s16 stride 0xe
+                                      * en 0x89b74, index next*0xe) */
+    unsigned int combo_89b78;        /* *(int*)0x89b78: la rama s16
+                                      * escribe 0x1081 */
+
     /* --- hooks (NULL = no-op) --- */
     int (*rand_less)(int n);                 /* getRandom: [0, n) */
     void (*set_damage_print)(void *ud, int type, int px, int py, int value);
     void (*put_event)(void *ud, int p1, int p2, int p3, int p4);
     void (*set_game_status)(void *ud, int st);
     void (*get_reward)(void *ud, unsigned char *target);       /* M2d */
-    void (*hit_weapon_attack)(void *ud);   /* hitWeaponAttack @0x6340c (M2b
-                                            * unidad 2; NULL = no-op) */
+    void (*create_attack_effect)(void *ud, unsigned char *u, int kind);
+                                      /* createAttackEffect @0x32fec */
+    void (*set_shake)(void *ud, int a, int b); /* setShake @0x58124 */
+    void (*fly_to_the_moon)(void *ud, unsigned char *attacker,
+                            unsigned char *target, int arg); /* @0x5778c */
+    int (*shoot_grenade)(void *ud, unsigned char *target, int arg);
+                                      /* shootGrenade @0x5ba0c; 0 = fallo */
+    void (*attack_enemy_in_rect)(void *ud, unsigned char *u, int x, int y,
+                                 int w, int h, int fly, int skill);
+                                      /* attackEnemyInRect @0x632e0 */
+    void (*attack_enemy_in_circle)(void *ud, unsigned char *u, int x,
+                                   int y, int radius, int fly, int skill);
+                                      /* attackEnemyInCircle @0x631bc */
     void (*set_blade_skill_effect)(void *ud, unsigned char *attacker,
                                    unsigned char *target, int dmg); /* skills */
     void (*set_status)(void *ud, unsigned char *u, int st);    /* setUnitStatus */
@@ -285,5 +307,16 @@ int combat_check_position_move_o(const CombatEnv *env, int tx, int ty,
  * px/py (s16) y ocupa la nueva; devuelve 1 si cambio de tile. */
 int combat_move_map_p(CombatEnv *env, unsigned char *u, int dx, int dy,
                       unsigned char flag5);
+
+/* hitWeaponAttack @0x6340c: golpe de arma del lider. Gate wcs >= 0 y
+ * tabla de accion (0x89b70) no NULL; accion = tbl[(cidx*5+hero)*0x58 +
+ * wcs] (bit7 = sin golpe); action 2 = setShake(2|4) por hero (hero 2
+ * sale sin shake); action 0/1 = mode-byte 0x89b48 (stat_pair_mode),
+ * record de area por hero (tbl 0x89b4c/50/74/54/58 index (s8)next):
+ * [0] shape (0 = rect + setHitNewPos, 1 = circle), [1] modo (0 = busqueda
+ * + normalHitUnit + flyMeToTheMoon, 2 en cidx == grenade), [2] multiplicador
+ * de dir_tbl sobre px/py, [3]/[4] w/h, [6] arg de fly; SFX play(0xd/0xe/0xf)
+ * por hero (0/3, 1/4, 2). Tablas NULL = neutro. */
+void combat_hit_weapon_attack(CombatEnv *env);
 
 #endif

@@ -37,7 +37,9 @@ BIN = os.path.join(ROOT, "port", "build", "paperdoll")
 
 TBL_A_N, TBL_B_N, TBL_C_N, TBL_D_N = 0x40, 0x200, 0x20, 0x200
 HERO_N, ACT_N, DIR_N = 8, 0x400, 0x20
+HIT_N, AREA_N = 0x400, 0x200
 DIRT = "0000010000ff0000"    # dir 1 = (1,0), dir 2 = (0,-1)
+SFX = (0xd, 0xe, 0xf, 0xd, 0xe)   # jumptable @0x6364e: por hero
 
 
 def s8(v):
@@ -106,6 +108,11 @@ class ComboEnv:
         self.trace_x = [0] * 10
         self.trace_y = [0] * 10
         self.action_byte = 0
+        self.statmode = 0
+        self.a8978 = 0
+        self.sword_active = 0
+        self.hit_tbl = bytearray(HIT_N)
+        self.area_tbl = [bytearray(AREA_N) for _ in range(5)]
         self.tbl_a = bytearray(TBL_A_N)
         self.tbl_b = bytearray(TBL_B_N)
         self.tbl_c = bytearray(TBL_C_N)
@@ -314,6 +321,86 @@ class ComboEnv:
         else:
             self.status(0)
 
+    # --- setHitNewPos @0x673e8 ---
+    def set_hit_new_pos(self, x, y, w, h, d):
+        if d == 2 or d == 6:
+            w, h = h, w
+        return x - (w >> 1), y - (h >> 1), w, h
+
+    # --- hitWeaponAttack @0x6340c ---
+    def hit_weapon_attack(self):
+        if self.wcs < 0:
+            return
+        hero = s8(self.hero_idx)
+        cidx = s8(self.combo_idx)
+        entry = (cidx * 5 + hero) * 0x58 + s16(self.wcs)
+        if entry < 0:
+            return
+        self.lines.append("EFFECT %d" % (cidx * 5 + hero))
+        self.statmode = 0
+        action = s8(self.hit_tbl[entry])
+        if action < 0:
+            return
+        if action > 1:
+            if action != 2:
+                return
+            if hero < 0 or hero > 4:
+                return
+            if hero == 2:
+                return
+            v = 2 if hero == 0 else 4
+            self.lines.append("SHAKE %d %d" % (v, v))
+            return
+        self.statmode = action
+        if hero < 0 or hero > 4:
+            shape = mode2 = mult = bw = bh = fly = 0
+        else:
+            nxt = s8(self.next)
+            rec = 0 if nxt < 0 else nxt
+            t = self.area_tbl[hero]
+            if hero == 2:
+                self.a8978 = 0x1081
+                shape = s16(struct.unpack_from("<H", t, rec * 0xe)[0])
+                mode2 = s16(struct.unpack_from("<H", t, rec * 0xe + 2)[0])
+                mult = s16(struct.unpack_from("<H", t, rec * 0xe + 4)[0])
+                bw = s16(struct.unpack_from("<H", t, rec * 0xe + 6)[0])
+                bh = s16(struct.unpack_from("<H", t, rec * 0xe + 8)[0])
+                fly = s16(struct.unpack_from("<H", t, rec * 0xe + 0xc)[0])
+            else:
+                shape = s8(t[rec * 7])
+                mode2 = s8(t[rec * 7 + 1])
+                mult = s8(t[rec * 7 + 2])
+                bw = s8(t[rec * 7 + 3])
+                bh = s8(t[rec * 7 + 4])
+                fly = s8(t[rec * 7 + 6])
+        d = s8(self.dir)
+        x, y = self.px, self.py
+        if mult != 0:
+            dt = self.dir_tbl
+            x += mult * s8(dt[d * 2])
+            y += mult * s8(dt[d * 2 + 1])
+        if shape == 0:
+            x, y, bw, bh = self.set_hit_new_pos(x, y, bw, bh, d)
+        if mode2 == 0:
+            found = None          # board sin enemigos en rango
+            if cidx == 2:
+                self.lines.append("GRENADE %d %d" %
+                                  (-1 if found is None else found[0],
+                                   self.sword_active))
+                self.lines.append("SHAKE 4 4")   # grenada devuelve 1
+            elif found is not None:
+                raise AssertionError("golden sin enemigos en board")
+        elif mode2 == 1:
+            if shape == 0:
+                self.lines.append("AREARECT %d %d %d %d %d %d" %
+                                  (x, y, bw, bh, fly, -1))
+            elif shape == 1:
+                self.lines.append("AREACIRCLE %d %d %d %d %d" %
+                                  (x, y, bw, fly, -1))
+        if hero < 0 or hero > 4:
+            return
+        self.lines.append("SOUND %d" % SFX[hero])
+
     # --- rama lider de ACTION_ATTACK_commonAct @0x64090 ---
     def common_act(self):
         if self.rds16(0xa6) == 0 and self.u[0] == 0:
@@ -339,7 +426,7 @@ class ComboEnv:
                     if cnt < 9:
                         self.trace_cnt = cnt + 1
                 self.move_map_sword(d, s8(action))
-            # hit_weapon_attack = NULL (unidad 2)
+            self.hit_weapon_attack()   # hitWeaponAttack @0x6340c
             self.update_combo()
             self.lines.append("EVENT 2 0 %d %d" % (c_pto(self.px),
                                                    c_pto(self.py)))
@@ -357,6 +444,7 @@ class ComboEnv:
         self.lines.append("FLAG64 %d" % self.flag64)
         self.lines.append("FLAG60 %d" % self.flag60)
         self.lines.append("QBYTE %d" % self.qbyte)
+        self.lines.append("STATMODE %d" % self.statmode)
         if 0 <= s8(self.hero_idx) < HERO_N:
             ht = self.hero_tbl[s8(self.hero_idx)]
         else:
@@ -392,7 +480,13 @@ class ComboEnv:
              "tblD=" + self.tbl_d.hex(),
              "herotbl=" + self.hero_tbl.hex(),
              "acttbl=" + self.act_tbl.hex(),
-             "dirtbl=" + self.dir_tbl.hex()]
+             "dirtbl=" + self.dir_tbl.hex(),
+             "hit=" + self.hit_tbl.hex(),
+             "area0=" + self.area_tbl[0].hex(),
+             "area1=" + self.area_tbl[1].hex(),
+             "area2=" + self.area_tbl[2].hex(),
+             "area3=" + self.area_tbl[3].hex(),
+             "area4=" + self.area_tbl[4].hex()]
         return a
 
 
@@ -439,6 +533,8 @@ def check(name, fn, env, extra=None):
         env.update_combo()
     elif fn == "commonact":
         env.common_act()
+    elif fn == "hitweapon":
+        env.hit_weapon_attack()
     elif fn == "movemap":
         env.move_map_sword(extra.get("dir", env.dir), extra["step"])
     elif fn == "movep":
@@ -665,7 +761,92 @@ def main():
     e.wcs = -1
     check("commonact_sin_arma", "commonact", e)
 
-    # 24. traza (espejo puro): con el flag activo solo se registra UN
+    # 24. hitWeaponAttack @0x6340c: accion 2 hero 0 -> setShake(2,2)
+    #     (jt2 @0x6366e caso 3).
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("02", HIT_N)
+    e.wcs = 0
+    check("hitweapon_shake_h0", "hitweapon", e)
+
+    # 25. accion 2 hero 1 -> setShake(4,4); entry = 5*0x58 = 0x1b8.
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("00" * 0x1b8 + "02", HIT_N)
+    e.wcs = 0
+    e.hero_idx = 1
+    check("hitweapon_shake_h1", "hitweapon", e)
+
+    # 26. accion 2 hero 2 -> jt2 caso 9: return SIN shake.
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("00" * 0x370 + "02", HIT_N)
+    e.wcs = 0
+    e.hero_idx = 2
+    check("hitweapon_shake_h2", "hitweapon", e)
+
+    # 27. accion 0, board sin enemigos: solo EFFECT + SOUND 13 (sfx[0]).
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("01", HIT_N)
+    e.wcs = 0
+    check("hitweapon_accion0_h0", "hitweapon", e)
+
+    # 28. accion 1 hero 1 area rect: mult=2 dir 1 -> x=191;
+    #     setHitNewPos w=4 h=6 -> 189/186; fly=3.
+    e = ComboEnv()
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.hit_tbl = hexbuf("00" * 0x1b8 + "01", HIT_N)
+    e.area_tbl[1] = hexbuf("00010204060003", AREA_N)
+    e.wcs = 0
+    e.dir = 1
+    e.hero_idx = 1
+    check("hitweapon_rect_h1", "hitweapon", e)
+
+    # 29. accion 1 hero 2 area s16 (stride 0xe, 0x89b78=0x1081): circulo
+    #     shape=1 mult=1 w=50 fly=2 -> AREACIRCLE 190 189 50 2 -1.
+    e = ComboEnv()
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.hit_tbl = hexbuf("00" * 0x370 + "01", HIT_N)
+    e.area_tbl[2] = hexbuf("0100010001003200000000000200", AREA_N)
+    e.wcs = 0
+    e.dir = 1
+    e.hero_idx = 2
+    check("hitweapon_circle_h2", "hitweapon", e)
+
+    # 30. hero 3: sfx[3]=0xd; area s8[3] a 0 (mode2=0, sin salida extra).
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("00" * 0x108 + "01", HIT_N)
+    e.wcs = 0
+    e.hero_idx = 3
+    check("hitweapon_h3_sfx13", "hitweapon", e)
+
+    # 31. wcs < 0: no-op total (ni EFFECT).
+    e = ComboEnv()
+    e.wcs = -1
+    check("hitweapon_sin_arma", "hitweapon", e)
+
+    # 32. hero 4 mult=0: sin offset de dir_tbl; setHitNewPos w=9 h=9 ->
+    #     185/185; sfx[4]=0xe.
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("00" * 0x160 + "01", HIT_N)
+    e.area_tbl[4] = hexbuf("00010009090005", AREA_N)
+    e.wcs = 0
+    e.dir = 1
+    e.hero_idx = 4
+    check("hitweapon_mult0_h4", "hitweapon", e)
+
+    # 33. cidx=2 rama grenada: shootGrenade(NULL,0,0) devuleve 1 ->
+    #     setShake(4,4) del asm.
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("00" * 0x370 + "01", HIT_N)
+    e.wcs = 0
+    e.combo_idx = 2
+    check("hitweapon_grenada", "hitweapon", e)
+
+    # 34. accion 3 (>2, !=2): return tras EFFECT, sin shake ni sound.
+    e = ComboEnv()
+    e.hit_tbl = hexbuf("03", HIT_N)
+    e.wcs = 0
+    check("hitweapon_accion3", "hitweapon", e)
+
+    # 35. traza (espejo puro): con el flag activo solo se registra UN
     #     punto por activacion (12 commonAct -> cnt 1, PT 0 = 189).
     m = ComboEnv()
     m.dir_tbl = hexbuf(DIRT, DIR_N)
@@ -686,7 +867,7 @@ def main():
     else:
         print("OK traza_un_punto (espejo: flag bloquea 2do punto)")
 
-    # 25. traza cap (espejo puro): re-activacion por tick (flag a 0 antes
+    # 36. traza cap (espejo puro): re-activacion por tick (flag a 0 antes
     #     de cada golpe) llena los 10 slots y satura cnt en 9
     #     (guard cnt<9 del asm).
     m = ComboEnv()

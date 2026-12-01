@@ -248,6 +248,47 @@ static void attack_apply_set(unsigned char *units, const char *spec)
     }
 }
 
+/* Hooks de log para el golden de hitWeaponAttack (M2b unidad 2). */
+static void combo_cli_effect(void *ud, unsigned char *u, int kind)
+{
+    (void)ud; (void)u;
+    printf("EFFECT %d\n", kind);
+}
+static void combo_cli_shake(void *ud, int a, int b)
+{
+    (void)ud;
+    printf("SHAKE %d %d\n", a, b);
+}
+static void combo_cli_fly(void *ud, unsigned char *a, unsigned char *t,
+                          int arg)
+{
+    (void)ud; (void)a;
+    printf("FLY %d %d\n", t ? t[0] : -1, arg);
+}
+static int combo_cli_grenade(void *ud, unsigned char *t, int arg)
+{
+    (void)ud;
+    printf("GRENADE %d %d\n", t ? t[0] : -1, arg);
+    return 1;
+}
+static void combo_cli_sound(void *ud, int id)
+{
+    (void)ud;
+    printf("SOUND %d\n", id);
+}
+static void combo_cli_rect(void *ud, unsigned char *u, int x, int y,
+                           int w, int h, int fly, int skill)
+{
+    (void)ud; (void)u;
+    printf("AREARECT %d %d %d %d %d %d\n", x, y, w, h, fly, skill);
+}
+static void combo_cli_circle(void *ud, unsigned char *u, int x, int y,
+                             int r, int fly, int skill)
+{
+    (void)ud; (void)u;
+    printf("AREACIRCLE %d %d %d %d %d\n", x, y, r, fly, skill);
+}
+
 /* combo <fn>: tablas hex M2b "0a1f.." -> bytes (cap = tamano buffer). */
 static int combo_parse_hex(const char *s, unsigned char *out, int cap)
 {
@@ -1693,6 +1734,10 @@ int main(int argc, char **argv)
         static unsigned char cb_tbl_c[0x20], cb_tbl_d[0x200];
         static unsigned char cb_hero_tbl[8], cb_act_tbl[0x400];
         static unsigned char cb_dir_tbl[0x20];
+        static unsigned char cb_hit_tbl[0x400];
+        static unsigned char cb_area0[0x200], cb_area1[0x200];
+        static unsigned char cb_area2[0x200], cb_area3[0x200];
+        static unsigned char cb_area4[0x200];
         static unsigned short cb_party_globals[MYSTAT_N_PARTY_GLOBALS];
         static unsigned char cb_hardcore_mode;
         static unsigned char cb_dungeon_play[4];
@@ -1720,6 +1765,12 @@ int main(int argc, char **argv)
         memset(cb_hero_tbl, 0, sizeof cb_hero_tbl);
         memset(cb_act_tbl, 0, sizeof cb_act_tbl);
         memset(cb_dir_tbl, 0, sizeof cb_dir_tbl);
+        memset(cb_hit_tbl, 0, sizeof cb_hit_tbl);
+        memset(cb_area0, 0, sizeof cb_area0);
+        memset(cb_area1, 0, sizeof cb_area1);
+        memset(cb_area2, 0, sizeof cb_area2);
+        memset(cb_area3, 0, sizeof cb_area3);
+        memset(cb_area4, 0, sizeof cb_area4);
         cb_board[0x5155] = 32;
         cb_board[0x5156] = 32;
         for (int x = 0; x < 32; x++)
@@ -1757,7 +1808,20 @@ int main(int argc, char **argv)
         cenv.combo_tbl_d = cb_tbl_d;
         cenv.combo_hero_tbl = cb_hero_tbl;
         cenv.combo_action_tbl = cb_act_tbl;
+        cenv.combo_hit_tbl = cb_hit_tbl;
+        cenv.combo_area_tbl[0] = cb_area0;
+        cenv.combo_area_tbl[1] = cb_area1;
+        cenv.combo_area_tbl[2] = cb_area2;
+        cenv.combo_area_tbl[3] = cb_area3;
+        cenv.combo_area_tbl[4] = cb_area4;
         cenv.dir_tbl = cb_dir_tbl;
+        cenv.create_attack_effect = combo_cli_effect;
+        cenv.set_shake = combo_cli_shake;
+        cenv.fly_to_the_moon = combo_cli_fly;
+        cenv.shoot_grenade = combo_cli_grenade;
+        cenv.attack_enemy_in_rect = combo_cli_rect;
+        cenv.attack_enemy_in_circle = combo_cli_circle;
+        cenv.play_sound = combo_cli_sound;
         cenv.col_map_base = cb_board;
         cenv.char_data = CHAR_DATA;
         cenv.rand_less = attack_rng;
@@ -1781,6 +1845,18 @@ int main(int argc, char **argv)
                 combo_parse_hex(a + 7, cb_act_tbl, (int)sizeof cb_act_tbl);
             else if (!strncmp(a, "dirtbl=", 7))
                 combo_parse_hex(a + 7, cb_dir_tbl, (int)sizeof cb_dir_tbl);
+            else if (!strncmp(a, "hit=", 4))
+                combo_parse_hex(a + 4, cb_hit_tbl, (int)sizeof cb_hit_tbl);
+            else if (!strncmp(a, "area0=", 6))
+                combo_parse_hex(a + 6, cb_area0, (int)sizeof cb_area0);
+            else if (!strncmp(a, "area1=", 6))
+                combo_parse_hex(a + 6, cb_area1, (int)sizeof cb_area1);
+            else if (!strncmp(a, "area2=", 6))
+                combo_parse_hex(a + 6, cb_area2, (int)sizeof cb_area2);
+            else if (!strncmp(a, "area3=", 6))
+                combo_parse_hex(a + 6, cb_area3, (int)sizeof cb_area3);
+            else if (!strncmp(a, "area4=", 6))
+                combo_parse_hex(a + 6, cb_area4, (int)sizeof cb_area4);
             else if (!strncmp(a, "wall=", 5) || !strncmp(a, "occ=", 4)) {
                 int is_occ = (a[3] == '=');
                 const char *p = a + (is_occ ? 4 : 5);
@@ -1892,6 +1968,8 @@ int main(int argc, char **argv)
                    combat_check_position_move_o(&cenv, chk_tx, chk_ty,
                                                 chk_idx,
                                                 (unsigned char)chk_flag5));
+        } else if (!strcmp(fn, "hitweapon")) {
+            combat_hit_weapon_attack(&cenv);
         } else {
             fprintf(stderr, "combo: fn desconocida '%s'\n", fn);
             return 2;
@@ -1906,6 +1984,7 @@ int main(int argc, char **argv)
         printf("FLAG64 %d\n", cenv.combo_flag_89a64);
         printf("FLAG60 %d\n", cenv.combo_flag_89a60);
         printf("QBYTE %d\n", cenv.sword_queue_byte);
+        printf("STATMODE %d\n", cenv.stat_pair_mode);
         int hi = (int)cenv.combo_hero_idx;
         printf("HEROTBL %d\n",
                (hi >= 0 && hi < (int)sizeof cb_hero_tbl)

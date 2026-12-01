@@ -167,13 +167,16 @@ status sobre records.
 
 ## 7. Deuda
 
-- **M2b (combo/arma) — unidad 1 RESUELTA (ver §8)**: queda hitWeaponAttack
-  @0x6340c (SFX 0xd/0xe/0xf, unidad 2), tabla dir 0x89490 (escritor no
-  encontrado; el port la inyecta por CLI/tests), varianza héroe
-  (0x89b4c..58 + floats, mode-flag 0x89b48 — el port usa siempre el camino
-  recto modo 0), addHit cableado en normalHitUnit, knockback
-  flyMeToTheMoon, setBaseWeaponEffect (muerto con decideRun(0)=false),
-  searchAndSetEnemyTarget.
+- **M2b (combo/arma) — unidades 1 y 2a RESUELTAS (ver §8 y §9)**: queda la
+  IA de ataque enemigo (status 2 de updateEnemyUnitCommon @0x64260,
+  unidad 2b), tabla dir 0x89490 (escritor no encontrado; el port la inyecta
+  por CLI/tests), varianza héroe (floats junto a 0x89b4c..58 — el port usa
+  siempre el camino recto modo 0), addHit cableado en normalHitUnit,
+  setBaseWeaponEffect (muerto con decideRun(0)=false),
+  searchAndSetEnemyTarget. Hooks pendientes de cuerpo real (unidad 3,
+  skillHitUnit @0x62818): flyMeToTheMoon @0x5778c, shootGrenade @0x5ba0c,
+  setShake @0x58124, attackEnemyInRect @0x632e0 / attackEnemyInCircle
+  @0x631bc (hoy log de golden).
 - **Skills**: putMissile (attackType 1), setBladeSkillEffect,
   getSkillDetailDataValue (skill 0x52 del atacante héroe saltada),
   getSkillDetailDataValue de 0x2f/0x30..0x38/0x3c/0x51 (sin efecto con
@@ -252,9 +255,62 @@ neutro (convención M2a). Mapa de slots completo en docs/globals.md §1
   action == 0 → `trace_cnt = 0`; si no: `dir = (action & 0x80) ?
   getRotateDirection(dir, 4) @0x60dfe : u[0x97]`; si trace_flag == 0:
   registra dir + (px,py) en trace[cnt] y `cnt < 9 → cnt++`;
-  moveMapSword(u, dir, (s8)action); hitWeaponAttack @0x6340c (hook,
-  unidad 2); updateCombo; `put_event(2, 0, cPtO(px), cPtO(py))`.
+  moveMapSword(u, dir, (s8)action); hitWeaponAttack @0x6340c (unidad 2a,
+  ver §9); updateCombo; `put_event(2, 0, cPtO(px), cPtO(py))`.
 
 Evidencia: asm 0x5b6f0..0x5bec2, 0x64090..0x64194, 0x6a12c..0x6a2a2,
 0x33728 (Ghidra = ELF + 0x10000); golden VERDE (26 comprobaciones,
 espejo Python independiente).
+
+## 9. M2b unidad 2a: hitWeaponAttack @0x6340c (PORTADO 1:1)
+
+`combat_hit_weapon_attack(env)` en `port/src/combat.c`, llamado directo desde
+la rama lider de commonAct (reemplaza el hook de la unidad 1). Prologo:
+sin lider o `weapon_combo_short < 0` o tabla de acciones (0x89b70) NULL
+-> return; `entry = (cidx*5 + hero)*0x58 + wcs`; `entry < 0` -> return;
+`createAttackEffect(u, cidx*5 + hero)` @0x32fec (hook EFFECT);
+`*(*(int*)0x89b48) = 0` (mode-byte).
+
+- **action = (s8)tbl[0x89b70 + entry]**: `< 0` -> return; `> 1`: `!= 2` ->
+  return; `== 2` -> jumptable @0x6366e (helper `__gnu_thumb1_case_uqi`
+  @0x7e990, casos `[3,5,9,5,5]`): hero 0 -> `setShake(2,2)` @0x58124,
+  hero 1/3/4 -> `setShake(4,4)`, hero 2 -> return sin shake; hero fuera de
+  0..4 -> return.
+- **action 0/1**: `mode-byte = action`; record de area por hero
+  (guard `bhi` `(s8)hero > 4` unsigned antes de los tres switches):
+  jt1 @0x634c0 casos `[3,5,7,31,33]` -> tablas s8[7] 0x89b4c (hero 0),
+  0x89b50 (hero 1), 0x89b54 (hero 3), 0x89b58 (hero 4); hero 2 ->
+  0x634ce: tabla s16 stride 0xe @0x89b74 y `*(int*)0x89b78 = 0x1081`.
+  Indice = `(s8)next` (negativo -> record 0, divergencia conservadora:
+  OOB en el original). Campos: [0]=shape, [1]=mode2, [2]=mult, [3]=w,
+  [4]=h, [6]=fly (s16: 0,2,4,6,8,0xc).
+- **Posicion**: `x,y = u[0x92]/u[0x94]`; si `mult != 0` y dir_tbl (0x89490)
+  no NULL: `x += mult*dt[dir*2]; y += mult*dt[dir*2+1]` (mult == 0 o tabla
+  NULL salta el offset — divergencia documentada); `shape == 0` ->
+  `setHitNewPos(&x,&y,&w,&h,dir)` @0x673e8 (dirs 2/6 intercambian w/h y
+  centran; ya portado en M2a).
+- **mode2 == 0** (busqueda single-target,
+  `searchCloseTargetInsideRange(..., shape)` @0x5bbe8, strict = shape):
+  `cidx == 2` (unsigned) -> rama grenada: `shootGrenade(found, (s8)**0x89a70,
+  0)` @0x5ba0c (hook GRENADE, arg = env->sword_active); retorno `!= 0` ->
+  `setShake(4,4)`. Si no: `found` -> `normalHitUnit @0x61634` +
+  `flyMeToTheMoon(u, found, fly)` @0x5778c (hook FLY).
+- **mode2 == 1** (area): shape 0 -> `attackEnemyInRect(u, x, y, w, h, fly,
+  -1)` @0x632e0; shape 1 -> `attackEnemyInCircle(u, x, y, w, fly, -1)`
+  @0x631bc (hooks AREARECT/AREACIRCLE; cuerpos reales en unidad 3 cuando
+  exista skillHitUnit @0x62818).
+- **SFX** (jt3 @0x6364e casos `[3,5,7,3,5]`, tras el guard de hero):
+  `play(sfx[hero], 0)` con `sfx = {0xd, 0xe, 0xf, 0xd, 0xe}` (hook SOUND).
+
+Tablas NULL -> no-op neutro (convencion M2a). Golden: `tests/combo_test.py`
+ampliado (34 comparaciones CLI + 2 de espejo puro) con escenarios de shake
+por hero, rect/circle con mult + setHitNewPos, tabla s16 del hero 2,
+grenada, SFX por hero y no-ops (wcs<0, action<0, action>2).
+
+Evidencia: asm 0x6340c..0x63682; jumptables 0x634c0 / 0x6364e / 0x6366e
+recuperadas de los bytes del ELF (pdc tenia las tres sin resolver y leia
+`next` como indice del switch de shake en 0x6366e — el indice real es
+`hero` en las tres); slots GOT base 0x89eb4: 0x89318 lider, 0x899a8 wcs,
+0x894a4 cidx, 0x899a4 hero, 0x89a54 next, 0x89b48 mode-byte,
+0x89b70 acciones, 0x89b4c/50/54/58 + 0x89b74/78 area, 0x89490 dir_tbl,
+0x89a70 grenada (Ghidra = ELF + 0x10000).

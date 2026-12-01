@@ -349,16 +349,21 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x89a64 | **M2b unidad 1 (RESUELTO)**: combo_flag_89a64; keygate>0 la activa; updateCombo la consume antes de setCombo (mask & 0x1b). |
 | 0x89a68 | **M2b unidad 1 (RESUELTO)**: combo_want_dir (s8); checkSpecialComboKey compara con dir del líder (u8@0x97 con signo). |
 | 0x89a6c | **M2b unidad 1 (RESUELTO)**: combo_gate_89a6c; updateCombo entra con state==8 O gate==0 y la fuerza a 0. |
-| 0x89a70 | \| 0x89a70 \| sword_active \| 0 \| searchSwordUnitAttack → 1 \| |
-| 0x89b48 | /* stats del atacante (par por mode-flag 0x89b48) y defensa del objetivo */ (+3) |
+| 0x89a70 | sword_active (ptr a byte). **M2b unidad 2 (RESUELTO)**: hitWeaponAttack lee el arg de shootGrenade como (s8)**ptr; el port lo expone como env->sword_active. |
+| 0x89b48 | **M2b unidad 2 (RESUELTO)**: ptr al mode-byte del CombatEnv (stat_pair_mode); hitWeaponAttack escribe `*ptr = (action == 1)`. |
 | 0x89b9c | **M2b unidad 1 (RESUELTO)**: combo_action_tbl (ptr runtime); rama líder de commonAct: accion = tbl[(cidx*5+hero)*0x58 + wcs]; bit7 = rotar dir 4, valor = step px de moveMapSword. |
 | 0x89ba0 | **M2b unidad 1 (RESUELTO)**: sword_trace_flag; traza de la espada activa (commonAct solo registra punto si == 0). |
 | 0x89ba4 | **M2b unidad 1 (RESUELTO)**: sword_trace_dir (s8); dir registrada en la traza. |
 | 0x89ba8 | **M2b unidad 1 (RESUELTO)**: sword_trace_x[10] (u16 px por punto, cap 10, guard cnt<9). |
 | 0x89bac | **M2b unidad 1 (RESUELTO)**: sword_trace_cnt; action==0 la resetea a 0. |
 | 0x89bb0 | **M2b unidad 1 (RESUELTO)**: sword_trace_y[10] (u16 py por punto). |
-| 0x89b4c | tabla dir 0x89490 (escritor no encontrado), varianza héroe (0x89b4c..58 + (+1) |
-| 0x89b58 | \| 0x89b4c..0x89b58 \| tablas varianza héroe \| 0 \| runtime (M2b) \| |
+| 0x89b4c | **M2b unidad 2 (RESUELTO)**: tabla de área hero 0 (s8[7] por record: shape/mode2/mult/w/h/-/fly; índice (s8)next*7). |
+| 0x89b50 | **M2b unidad 2 (RESUELTO)**: tabla de área hero 1 (s8[7], mismo layout). |
+| 0x89b54 | **M2b unidad 2 (RESUELTO)**: tabla de área hero 3 (s8[7], mismo layout). |
+| 0x89b58 | **M2b unidad 2 (RESUELTO)**: tabla de área hero 4 (s8[7], mismo layout). |
+| 0x89b70 | **M2b unidad 2 (RESUELTO)**: tabla de acciones de hitWeaponAttack: action = (s8)tbl[(cidx*5+hero)*0x58 + wcs]; 0/1 = golpe (setea mode-byte), 2 = setShake (jt @0x6366e: hero0→(2,2), 1/3/4→(4,4), hero2→nada), <0 o >2 → return. |
+| 0x89b74 | **M2b unidad 2 (RESUELTO)**: tabla de área hero 2 (s16, stride 0xe: shape/mode2/mult/w/h/-/fly en 0,2,4,6,8,0xc). |
+| 0x89b78 | **M2b unidad 2 (RESUELTO)**: int escrito a 0x1081 cuando el hero 2 usa su tabla s16 @0x89b74. |
 | 0x89c34 | \| 0x89c34/0x89c3c/0x89c44 \| kill_prev/flag_f/flag_10 \| 0 \| addKill \| |
 | 0x89c38 | g_cenv.kill_streak = 1;   /* init del fichero (0x89c38) */ (+1) |
 | 0x89c3c | \| 0x89c34/0x89c3c/0x89c44 \| kill_prev/flag_f/flag_10 \| 0 \| addKill \| |

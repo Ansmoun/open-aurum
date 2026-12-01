@@ -880,6 +880,123 @@ void combat_update_combo(CombatEnv *env)
     }
 }
 
+/* hitWeaponAttack @0x6340c (asm 0x6340c..0x63682). Jumptables:
+ * @0x634c0 (accion 2, index (u8)hero = [2,4,ret,4,4] -> setShake(2,2)
+ * hero 0 / (4,4) hero 1/3/4 / return hero 2), @0x6364e (SFX index hero =
+ * [0xd,0xe,0xf,0xd,0xe] -> play @0x68a20) y @0x6366e (igual al SFX).
+ * Tabla de accion *(int*)0x89b70; tablas de area por hero *(int*)
+ * 0x89b4c/0x89b50/0x89b74/0x89b54/0x89b58 (0x89b74 con records s16
+ * stride 0xe y escribe 0x1081 en *(int*)0x89b78); mode-byte 0x89b48 =
+ * (action == 1); dir_tbl = *(int*)0x89490. */
+void combat_hit_weapon_attack(CombatEnv *env)
+{
+    unsigned char *leader = env->leader_unit;
+    if (!leader)
+        return;
+    if (env->weapon_combo_short < 0)
+        return;
+    if (!env->combo_hit_tbl)
+        return;
+    int hero = (int)(signed char)env->combo_hero_idx;
+    int cidx = (int)(signed char)env->combo_idx;
+    int entry = (cidx * 5 + hero) * 0x58 + env->weapon_combo_short;
+    if (entry < 0)
+        return;
+    if (env->create_attack_effect)
+        env->create_attack_effect(env->ud, leader, cidx * 5 + hero);
+    env->stat_pair_mode = 0;
+    int action = (int)(signed char)env->combo_hit_tbl[entry];
+    if (action < 0)
+        return;
+    if (action > 1) {
+        if (action != 2)
+            return;
+        if (hero < 0 || hero > 4)
+            return;
+        if (hero == 2)
+            return;
+        int v = (hero == 0) ? 2 : 4;
+        if (env->set_shake)
+            env->set_shake(env->ud, v, v);
+        return;
+    }
+    env->stat_pair_mode = (unsigned char)action;
+    int shape, mode2, mult, bw, bh, fly;
+    if (hero < 0 || hero > 4) {
+        shape = 0;
+        mode2 = 0;
+        mult = 0;
+        bw = 0;
+        bh = 0;
+        fly = 0;
+    } else {
+        int nxt = (int)(signed char)env->combo_next_type_byte;
+        int rec = (nxt < 0) ? 0 : nxt; /* next con bit7 = OOB en el
+                                        * original; el port usa el
+                                        * record 0 */
+        const unsigned char *t = env->combo_area_tbl[hero];
+        if (!t)
+            return;
+        if (hero == 2) {
+            env->combo_89b78 = 0x1081u;
+            shape = rd_s16(t, rec * 0xe);
+            mode2 = rd_s16(t, rec * 0xe + 2);
+            mult = rd_s16(t, rec * 0xe + 4);
+            bw = rd_s16(t, rec * 0xe + 6);
+            bh = rd_s16(t, rec * 0xe + 8);
+            fly = rd_s16(t, rec * 0xe + 0xc);
+        } else {
+            shape = (int)(signed char)t[rec * 7];
+            mode2 = (int)(signed char)t[rec * 7 + 1];
+            mult = (int)(signed char)t[rec * 7 + 2];
+            bw = (int)(signed char)t[rec * 7 + 3];
+            bh = (int)(signed char)t[rec * 7 + 4];
+            fly = (int)(signed char)t[rec * 7 + 6];
+        }
+    }
+    int dir = (int)(signed char)leader[0x97];
+    int x = rd_s16(leader, 0x92);
+    int y = rd_s16(leader, 0x94);
+    if (mult != 0 && env->dir_tbl) {
+        const signed char *dt = (const signed char *)env->dir_tbl;
+        x += mult * (int)dt[dir * 2];
+        y += mult * (int)dt[dir * 2 + 1];
+    }
+    if (shape == 0)
+        combat_set_hit_new_pos(&x, &y, &bw, &bh, dir);
+    if (mode2 == 0) {
+        unsigned char *found = combat_search_close_target_inside_range(
+            env, leader, x, y, bw, bh, (unsigned char)shape);
+        if (cidx == 2) {
+            int g = 0;
+            if (env->shoot_grenade)
+                g = env->shoot_grenade(env->ud, found,
+                                       (int)env->sword_active);
+            if (g != 0 && env->set_shake)
+                env->set_shake(env->ud, 4, 4);
+        } else if (found) {
+            combat_normal_hit_unit(env, leader, found);
+            if (env->fly_to_the_moon)
+                env->fly_to_the_moon(env->ud, leader, found, fly);
+        }
+    } else if (mode2 == 1) {
+        if (shape == 0) {
+            if (env->attack_enemy_in_rect)
+                env->attack_enemy_in_rect(env->ud, leader, x, y, bw, bh,
+                                          fly, -1);
+        } else if (shape == 1) {
+            if (env->attack_enemy_in_circle)
+                env->attack_enemy_in_circle(env->ud, leader, x, y, bw,
+                                            fly, -1);
+        }
+    }
+    if (hero < 0 || hero > 4)
+        return;
+    static const int sfx[5] = {0xd, 0xe, 0xf, 0xd, 0xe};
+    if (env->play_sound)
+        env->play_sound(env->ud, sfx[hero]);
+}
+
 /* ACTION_ATTACK_commonAct @0x64070. */
 void combat_action_attack_common_act(CombatEnv *env, unsigned char *u)
 {
@@ -909,8 +1026,7 @@ void combat_action_attack_common_act(CombatEnv *env, unsigned char *u)
             }
             combat_move_map_sword(env, u, dir, (signed char)action);
         }
-        if (env->hit_weapon_attack)
-            env->hit_weapon_attack(env->ud);   /* @0x6340c: unidad 2 */
+        combat_hit_weapon_attack(env);     /* hitWeaponAttack @0x6340c */
         combat_update_combo(env);
         if (env->put_event)
             env->put_event(env->ud, 2, 0, c_pto(rd_s16(u, 0x92)),

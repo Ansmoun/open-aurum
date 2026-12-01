@@ -1971,6 +1971,11 @@ static int world_setup(int leader_char)
      * intro estan en el 1. PREGUNTA ABIERTA en contract_events.md 9. --- */
     g_cur_map = g_next_map = 1;
 
+    /* board ANTES del wiring del pool (field_map captura el puntero; el
+     * bloque es unico y load_map_world lo rellena en cada recarga). */
+    if (!g_board)
+        g_board = calloc(0x5200, 1);
+
     /* --- unitpool (antes del spawn de capa3; el orden del original es
      * loadMap: spawn de capa3 -> luego heroes via selectHeroTouch) --- */
     g_pool.unit_counts = g_unit_counts;

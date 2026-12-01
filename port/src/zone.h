@@ -1,0 +1,206 @@
+/* zone.h — subsistema de Zonas: transito entre mapas (teleport/warp-gate),
+ * setGameStatusGamePlaying y la maquina de recarga del loader.
+ *
+ * Contrato: docs/contract_map.md §7 (addrs ELF; Ghidra = ELF + 0x10000).
+ *   zone_cotp / cPtO      @0x60d04 / 0x60d10  (celda <-> pixel centro)
+ *   setGameStatusGamePlaying @0x4a8c4
+ *   updateGamePlaying (case modo 0 = loader) @0x55718
+ *     - switch de modo: cmp #6 bhi -> epilogo @0x55df4; tabla u16 @0x55734
+ *       (base = bl+4): modo 0 -> 0x55742 (maquina de paso), modo 1 -> 0x55b4a
+ *       (playing), modo 2 -> 0x55cfc, modos 3/4 -> 0x55df4, modo 5 -> 0x55bec,
+ *       modo 6 -> 0x55d9e. Solo el modo 0 vive en este modulo.
+ *     - switch de paso: (s8)paso - 1, tabla u16 @0x5575a, casos 1..8:
+ *         paso 1 @0x5576a, 2 @0x557ae, 3 @0x557c8, 4 @0x557d8, 5 @0x557e4,
+ *         6 @0x557fe, 7 @0x5580e, 8 @0x559cc; cola comun @0x55b40 (paso++ u8,
+ *         un paso por frame; con paso-1 > 7 solo incrementa).
+ *   teleport (accion 11 de runResult) @0x2639a..0x26462
+ *   warp-gate (case 7, C==0x11) @0x26adc..0x26b1e
+ *
+ * Estado global del motor (targets GOT verificados word a word):
+ *   0x110efe currentFieldMap s16 (slot 0x79324)
+ *   0x110efc nextFieldMap    s16 (slot 0x79328)
+ *   0x10674c paso loader     u8  (slot 0x793d8)
+ *   0x110f01 modo de updateGamePlaying u8 (slot 0x79374; 0=loader 1=playing)
+ *   0x10670c tick de campo   s32 (slot 0x79458; reset a 0 en los pasos 1..6)
+ *   0x10fdcd tmpElement      u8  (slot 0x79520)
+ *   0x116508 mega-struct board+eventos (slot 0x79420; en el port, el board)
+ *   0x11181c puntero a la unidad lider (slot 0x79318; byte 0 = id del pool,
+ *            +0x92/+0x94 px/py)
+ *   0xbe2d6  MAP_DATA, records de 0x24 (slot 0x79508)
+ *
+ * Las llamadas al motor son hooks (NULL = no-op, como el binario con el
+ * motor a cero); el driver de golden las loguea como letras.
+ */
+#ifndef ZONE_H
+#define ZONE_H
+
+struct ZoneEnv;
+
+typedef struct {
+    /* --- maquina de recarga (pasos 1..8) --- */
+    void (*clear_all_ui_effects)(struct ZoneEnv *z);            /* bl 0x4b4b4 */
+    int (*get_game_ready_status)(struct ZoneEnv *z);            /* bl 0x479f0 */
+    void (*set_new_unit_and_item)(struct ZoneEnv *z);           /* bl 0x4d76c */
+    void (*load_data)(struct ZoneEnv *z, int arg);              /* bl 0x4d9b0; arg = (s8)*load_data_arg (0x10edf1) */
+    void (*free_object)(struct ZoneEnv *z);                     /* bl 0x47330 */
+    void (*clear_drop_item)(struct ZoneEnv *z);                 /* bl 0x4e038 */
+    void (*clear_field_all_unit)(struct ZoneEnv *z, int flag);  /* bl 0x47a54 */
+    void (*clear_map_tile)(struct ZoneEnv *z, void *board);     /* bl 0x23300 */
+    void (*load_map)(struct ZoneEnv *z, void *board, int map_id, int flag); /* bl 0x25b6c (next, 1) */
+    void (*load_tile)(struct ZoneEnv *z, void *board);          /* bl 0x23358 */
+    void (*load_game_playing_imgs)(struct ZoneEnv *z);          /* bl 0x606a0 */
+    void (*load_object)(struct ZoneEnv *z, void *board);        /* bl 0x472a4 */
+    void (*event_gate_check)(struct ZoneEnv *z, void *board);   /* bl 0x24658 */
+    void (*load_field_enemy)(struct ZoneEnv *z, void *board);   /* bl 0x47ab8 */
+    void (*set_all_unit_position)(struct ZoneEnv *z, void *board); /* bl 0x474a0 */
+    void (*set_camera)(struct ZoneEnv *z, void *board, int a, int b, int c, int side); /* bl 0x23fe4 (2, -1, 3, (s8)**(0x79318)) */
+    void (*update_camera)(struct ZoneEnv *z, void *board);      /* bl 0x24098 */
+    void (*set_can_use_skill_map)(struct ZoneEnv *z, int map_id); /* bl 0x4f3e0 */
+    void (*on_cur_zero)(struct ZoneEnv *z);                     /* bl 0x65f80 con cur==0 (nombre INDEX "shopItemSet", dudoso) */
+    int (*get_random)(struct ZoneEnv *z, int n);                /* bl 0x6baf4 */
+    void (*put_event)(struct ZoneEnv *z, int p1, int p2, int p3, int p4); /* bl 0x245dc */
+    int (*check_have_event)(struct ZoneEnv *z);                 /* bl 0x24640 */
+    void (*run_event)(struct ZoneEnv *z);                       /* bl 0x276e0 */
+    void (*quest_emoticon_check)(struct ZoneEnv *z, void *ctx); /* bl 0x24e74 (ctx = mega/event env) */
+    void (*create_detail_mini_map)(struct ZoneEnv *z, int flag);/* bl 0x394e0 (1 y 0) */
+    void (*dialog_table_init)(struct ZoneEnv *z, int off);      /* bl 0x4bf24 (cur*0x31 + *(0x7986c) = 0xbad9f) */
+    void (*fn_6aeb4)(struct ZoneEnv *z);                        /* bl 0x5aeb4 */
+    void (*reset_grenade)(struct ZoneEnv *z);                   /* bl 0x4b9d8 (INDEX 0x5b9d8 resetGrenade) */
+    void (*check_more_field_spawn)(struct ZoneEnv *z);          /* bl 0x55204 (INDEX 0x65204) */
+    void (*case7_party)(struct ZoneEnv *z);                     /* loop 0x558ea..0x55978: recoloca/dropea la party */
+    void (*check_auto_loot_item)(struct ZoneEnv *z);            /* bl 0x4f070 (INDEX 0x5f070 checkAutoLootItem) */
+    int (*fn_49f5c)(struct ZoneEnv *z);                         /* bl 0x49f5c; !=0 -> putNewAlert(1, 0x15) */
+    void (*put_new_alert)(struct ZoneEnv *z, int a, int b);     /* bl 0x4b350 */
+    unsigned char *(*fn_50d90)(struct ZoneEnv *z);              /* bl 0x50d90; devuelve byte de intro (se llama 2 veces) */
+    void (*set_game_play_status)(struct ZoneEnv *z, int v);     /* bl 0x22850 (setGamePlayStatus) */
+    void (*start_event_play_time)(struct ZoneEnv *z, int t);    /* bl 0x261a8 (0x708 / 0x4b0) */
+    int (*fn_46df8)(struct ZoneEnv *z, int unit, int flag);     /* bl 0x46df8 (MAP_DATA[cur].+6, 1) */
+    void (*fn_1ad7c)(struct ZoneEnv *z, int r1, int r2, int r3);/* blx 0x1ad7c (str 0x771d4, s16 0x110a1a, s16 0x110a18, (s8)ret) */
+    void (*drop_unit)(struct ZoneEnv *z, void *board, int tx, int ty, int uid, int flag); /* bl 0x238cc */
+    void (*fn_58df0)(struct ZoneEnv *z, int a, int b);          /* bl 0x58df0 (ret_46df8, 0xa) */
+    int (*fn_34614)(struct ZoneEnv *z);                         /* bl 0x34614 */
+    void (*fn_4cfb8)(struct ZoneEnv *z, int arg);               /* bl 0x4cfb8 ((s8)*p_b875c) */
+    void (*fn_494b4)(struct ZoneEnv *z);                        /* bl 0x494b4 */
+    void (*fn_58a20)(struct ZoneEnv *z, int a, int b);          /* bl 0x58a20 (0x1b, b_106738) y case 5/0xb */
+    void (*fn_48ff8)(struct ZoneEnv *z, int a, int b);          /* bl 0x48ff8 (str 0x7689b, 0xaaaaaa) */
+
+    /* --- setGameStatusGamePlaying @0x4a8c4 --- */
+    void (*bgm_stop_music)(struct ZoneEnv *z);                  /* bl 0x6c124 (0x7c124 BGM_StopMusic) */
+    void (*stop)(struct ZoneEnv *z);                            /* bl 0x68b48 (INDEX stop) */
+    void (*gl_set_font_type)(struct ZoneEnv *z);                /* bl 0x6c278 (0x7c278 GL_SetFontType) */
+    void (*fn_4a77c)(struct ZoneEnv *z);                        /* bl 0x4a77c (case 2) */
+    void (*set_game_ready_status)(struct ZoneEnv *z, int v);    /* bl 0x479e0 (0x579e0 setGameReadyStatus) */
+    void (*fn_70280)(struct ZoneEnv *z, int which, int str_id); /* bl 0x60280 x2 (case 0xb: strs 0x76fcc/0x76fe1) */
+    void (*on_status_default)(struct ZoneEnv *z, int p);        /* cases 3/4/6..9: solo stores */
+
+    /* --- despachos no portados --- */
+    void (*on_mode)(struct ZoneEnv *z, int mode);               /* modos 1..6 de updateGamePlaying (0x55b4a+) */
+
+    /* --- acceso a la unidad lider (pool crudo, stride 0x1e0) --- */
+    int (*unit_id)(void *unit);                                 /* ldrb [unit] (byte 0 = id del pool) */
+    void (*unit_get_pos)(void *unit, int *px, int *py);         /* ldrsh +0x92/+0x94 */
+    void (*unit_set_pos)(void *unit, int px, int py);           /* strh +0x92/+0x94 */
+    void (*remove_unit_position)(struct ZoneEnv *z, void *board, int tx, int ty, int uid); /* bl 0x23598 */
+} ZoneHooks;
+
+typedef struct ZoneEnv {
+    /* estado (globales del motor) */
+    short *cur;                          /* 0x110efe (slot 0x79324) */
+    short *next;                         /* 0x110efc (slot 0x79328) */
+    unsigned char *paso;                 /* 0x10674c (slot 0x793d8) */
+    unsigned char *mode;                 /* 0x110f01 (slot 0x79374; setGameStatusGamePlaying escribe) */
+    int *tick;                           /* 0x10670c (slot 0x79458) */
+    unsigned char *tmp_element;          /* 0x10fdcd (slot 0x79520) */
+    const short *map_data;               /* 0xbe2d6 (slot 0x79508); record = map_data + id*0x24 */
+    void *board;                         /* *(0x79420) = 0x116508 (mega-struct del motor) */
+    void *const *leader_ref;             /* *(0x79318) = 0x11181c -> unidad lider */
+    const signed char *load_data_arg;    /* 0x10edf1 (slot 0x7925c) */
+    const signed char *cam_side;         /* *(0x79318) -> byte leido por setCamera (id del lider) */
+
+    /* stores exactos de setGameStatusGamePlaying */
+    unsigned char *status_aux;           /* 0x110f00 (slot 0x79378): r3 del pre-switch */
+    unsigned char *b_74b;                /* 0x10674b (slot 0x793dc): case 0 escribe 8 */
+    unsigned char *b_74a;                /* 0x10674a (slot 0x793e0): case 1 escribe 0 */
+    unsigned char *b_11f05;              /* 0x110f05 (slot 0x79368): case 1 escribe 8 */
+    int *w_11c3fc;                       /* 0x11c3fc: case 0 escribe -1 */
+    unsigned char *b_10fb20;             /* 0x10fb20: case 0 = getRandom(0x42) */
+    int *w_11c41c;                       /* 0x11c41c: case 1 y paso 7 escriben 1 */
+    unsigned char *b_10fddc;             /* 0x10fddc (slot 0x796d0): case 1 y paso 7 escriben 0 */
+    const int *p_10fdc8;                 /* 0x10fdc8 (slot 0x79a0c): case 0xa con ==3 -> status 1 */
+    int *p_110a34;                       /* 0x110a34 (slot 0x79394): case 5 escribe 0x1e */
+    int *p_case_b;                       /* *(0x79a50): case 0xb/0xc escriben 0 */
+    unsigned char *p_case_c;             /* *(0x79a4c): case 0xc escribe 0 */
+    unsigned char *b_10fdcc;             /* 0x10fdcc (slot 0x79b0c): case 0xc escribe 0 */
+
+    /* stores exactos del paso 7 */
+    short *s_10698c;                     /* 0x10698c (slot 0x79488): -1 */
+    unsigned char *b_10fee0;             /* 0x10fee0 (slot 0x7931c): 0xff */
+    unsigned char *b_106731;             /* 0x106731 (slot 0x799dc): 0xff */
+
+    /* presupuesto de frames del paso 8 */
+    unsigned int *frame_budget;          /* 0x7d01c (slot 0x798c8): 0x3840 / 0x4650 */
+    const unsigned char *budget_alt;     /* 0x1062e8 (slot 0x79308): !=0 -> 0x4650 */
+
+    /* bloque de spawn del paso 8 (0x55a3e..0x55ae2) */
+    short *p_106744;                     /* 0x106744 (slot 0x7933c): 1 -> 2, ==2 habilita */
+    const short *p_110a1c;               /* 0x110a1c (slot 0x798cc): == cur */
+    const unsigned char *p_110a12;       /* 0x110a12 (slot 0x798d8): == 0 */
+    const short *p_110a1a;               /* 0x110a1a (slot 0x798d0): tx del dropUnit */
+    const short *p_110a18;               /* 0x110a18 (slot 0x798d4): ty del dropUnit */
+
+    /* bloque final del paso 8 (0x55ae4..0x55b3e) */
+    const unsigned char *p_106739;       /* 0x106739 (slot 0x79358): gate 1 */
+    unsigned char *p_106738;             /* 0x106738 (slot 0x793e4): gate 2, arg de fn_58a20, 0 al final */
+    const int *p_110f03;                 /* 0x110f03 (slot 0x79b1c): lado A de la diferencia */
+    int *p_106734;                       /* 0x106734 (slot 0x79bc0): lado B y copia final */
+    const signed char *p_b875c;          /* 0xb875c (.rodata, 0x75 en el fichero): arg de fn_4cfb8 */
+
+    /* warp-gate (0x106980..0x106986, slots 0x7957c/0x79580/0x79584/0x79588) */
+    unsigned char *warp_gate;
+    const short *warp_map;
+    const short *warp_px;
+    const short *warp_py;
+
+    ZoneHooks hooks;
+} ZoneEnv;
+
+/* cOtP @0x60d04: celda -> pixel centro. */
+int zone_cotp(int v);
+
+/* cPtO @0x60d10: pixel -> celda (division C, trunca a 0 como el asm). */
+int zone_cpto(int v);
+
+/* setGameStatusGamePlaying @0x4a8c4: r3 = (modo!=0 && modo!=2) ? modo
+ * : *status_aux; switch (p): 0 -> loader (modo 0, b_74b=8, paso=0,
+ * BGM_StopMusic, stop, *w_11c3fc=-1, *b_10fb20=getRandom(0x42),
+ * setGameReadyStatus(2)); 1 -> jugar (modo 1, b_11f05=8, b_74a=0,
+ * *w_11c41c=1, *b_10fddc=0, GL_SetFontType); 2 -> dialogo (modo 2, fn_4a77c);
+ * 0xa con *p_10fdc8==3 -> cae al caso 1 (@0x4a8e0 movs r5,#1); 0xa -> modo 0xa;
+ * 5 -> modo 5, *p_case_b?(0x110a34)=0x1e, fn_58a20(0xc,0); 0xb -> modo 0xb,
+ * *p_case_b=0, fn_70280 x2, fn_58a20(9,1); 0xc -> modo 0xc, *b?(0x10fdcc)=0,
+ * *p_case_c=0, *p_case_b=0; default (3/4/6..9) -> modo = p. Todos los casos
+ * escriben *status_aux = r3. */
+void zone_set_game_status(ZoneEnv *z, int p);
+
+/* updateGamePlaying modo 0 @0x55718: un paso de la maquina de recarga por
+ * llamada (un paso por frame). Si modo > 6 no hace nada; modos 1..6 -> hook
+ * on_mode; modo 0 ejecuta el caso paso y SIEMPRE la cola @0x55b40 (paso++). */
+void zone_step(ZoneEnv *z);
+
+/* Accion 11 de runResult @0x2639a..0x26462 (C==0 garantizado por el
+ * dispatcher; C!=0 ya corto en event.c):
+ *   *next = (s16)map_id;                         @0x263a8..0x263b6
+ *   removeUnitPosition(board, cPtO(px), cPtO(py), (s8)*lider);   @0x23598
+ *   lider.px = cOtP(tile_x); lider.py = cOtP(tile_y);            @0x60d04
+ *   si *cur == *next: dropUnit(board, cPtO(px), cPtO(py), id, 0) y status 1;
+ *   si no: status 0 (maquina de recarga).        @0x4a8c4
+ * El bl 0x27582 final es la cola del loop de runResult (continue). */
+void zone_teleport(ZoneEnv *z, int map_id, int tile_x, int tile_y);
+
+/* Case 7 (C==0x11) @0x26adc..0x26b1e: con *warp_gate == 0 no hace nada
+ * (bl 0x27582 = continue); si no: *next = *warp_map, lider.px = *warp_px,
+ * lider.py = *warp_py (pixeles directos, sin cOtP), *warp_gate = 0,
+ * setGamePlayStatus(2) y setGameStatusGamePlaying(0). */
+void zone_warp_gate(ZoneEnv *z);
+
+#endif

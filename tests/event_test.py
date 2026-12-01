@@ -208,7 +208,9 @@ def run_result_ref(rec, out):
         elif ident == 11:
             if c16 != 0:
                 continue
-            out.append("TELEPORT %d %d" % (ins.d, ins.a))
+            # teleport @0x3639a (ELF 0x2639a): nextFieldMap = op (strh
+            # @0x363b6); el hook recibe (op, D, A) = (map_id, tx, ty).
+            out.append("TELEPORT %d %d %d" % (ins.op, ins.d, ins.a))
         elif ident == 15:
             out.append("VAR %d %d" % (c16, sv(ins.f)))
         elif ident == 19:

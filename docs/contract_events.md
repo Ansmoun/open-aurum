@@ -150,7 +150,7 @@ pasan. `param_3` = 1 en runEventOneLine, 0 en searchDialogCheck.
 | 5 | 0x36f18 | recompensas: D==1 (C≤8: oro capped + alerta 2; otras ramas exp/var/flags), D==2 quitar oro (C==0), D==3 tirar frontal | hook `on_reward(d, C, amount)` |
 | 7 | 0x36630 | diálogo/UI: D≠0→skip; switch(C) con tabla u16 INLINE @0x36650 (33 entradas, `target = base + entry*2`): C==0 → **diálogo escena F** (setGameStatusGamePlaying), C==2 tienda F (getItemListFromData+menú 0x15), C==11 setCutScene(F), C==1/4/5/6/7/9/12/15/16/18 menús/portal/vibración/cámara | hook `on_dialog(F)` (C==0) / `on_ui(C, F)` |
 | 8 | 0x3714a | grupos: D==1 addNewUnit(tabla6B[C][2], tabla6B[C][4]) + dropUnit + partículas; D==2 deleteGroupUnit; tabla en pool del motor | hook `on_group(add, C)` |
-| 11 | 0x3639a | teleport: C≠0→skip; removeUnitPosition; px=cOtP(D), py=cOtP(A); dropUnit si global==type; setGameStatusGamePlaying(1) | hook `on_teleport(D, A)` |
+| 11 | 0x3639a | teleport (COMPLETO en zone.c, `zone_teleport`; ver contract_map §7.4): C≠0→continue (bl 0x37582 = cola del loop); nextFieldMap = (s16)op @0x363b6; removeUnitPosition(board, cPtO(px), cPtO(py), lider) @0x363ea; lider.px/py = cOtP(D)/cOtP(A) @0x363f8/0x3640c; mismo mapa -> dropUnit(board, cPtO(px_NUEVOS), cPtO(py_NUEVOS), uid, 0) + setGameStatusGamePlaying(1) @0x36454..5a (quirk: lee los px/py YA actualizados); otro mapa -> setGameStatusGamePlaying(0) = maquina de recarga | hook `on_teleport(op, D, A)` = (map_id, tx, ty) |
 | 15 | 0x372b4 | `var u32[(s16)C] = getStatusValue(F)`; extras de globals si C==0/C>0 | hook `on_var_set(idx, value)` |
 | 19 | 0x372e8 | D==1 → `flagbyte[(s16)C] = 1` + `putNewAlert(C, 0xf)` | `on_flag(C,3,1)` + `on_alert(C,0xf)` |
 | 22 | 0x37306 | D==1 → ídem con `putNewAlert(C, 0x10)` | ídem |

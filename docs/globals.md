@@ -67,6 +67,40 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110a16 | - u16 que updateEventPlayTime @0x2771c borra al terminar el timer (GOT 0x7953c, strh r4 @0x27778) |
 | 0x110efc | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
 | 0x110efe | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
+| 0x10670c | - tick de campo s32 (GOT 0x79458); la maquina de recarga lo resetea a 0 en los pasos 1..6 (str r3 @0x557aa..0x55808) (+1) |
+| 0x106731 | - u8 que el paso 7 del loader pone a 0xff (strb @0x558da; GOT 0x799dc) (+1) |
+| 0x106734 | - s32 lado B del bloque final del paso 8 (GOT 0x79bc0): if (B - A > 0xc8) fn_4cfb8.. y copia final B = A (str @0x55b36) (+1) |
+| 0x106738 | - u8 gate 2 del bloque final del paso 8 (GOT 0x793e4): arg de fn_58a20(0x1b,.) y SIEMPRE 0 al final del paso (strb @0x55b3e) (+1) |
+| 0x106739 | - u8 gate 1 del bloque final del paso 8 (GOT 0x79358; ldrb/cmp #0 @0x55aec) (+1) |
+| 0x10674c | - paso del loader u8 (GOT 0x793d8): la maquina @0x55718 lee (s8)paso-1 y la cola @0x55b40 hace paso++ u8; setGameStatusGamePlaying case 0 lo pone a 0 (+1) |
+| 0x106744 | - s16 (GOT 0x7933c): el paso 8 hace 1 -> 2 (strh @0x55a4a) y con ==2 habilita el bloque de spawn (@0x55a68) (+1) |
+| 0x10674a | - u8 (GOT 0x793e0); setGameStatusGamePlaying case 1 escribe 0 (movs r3,#0 @0x4a91c) (+1) |
+| 0x10674b | - u8 (GOT 0x793dc); setGameStatusGamePlaying case 0 escribe 8 (movs r2,#8 @0x4a93c) (+1) |
+| 0x1062e8 | - u8 alt del presupuesto de frames (GOT 0x79308): != 0 -> 0x7d01c = 0x4650 en el paso 8 (@0x55a24) (+1) |
+| 0x106980 | - gate byte id 0x30 = **0x106980** (no 0x11BBEC). (+1) |
+| 0x106982 | - warp py s16 (GOT 0x79588): case 7 C==0x11 copia DIRECTA a lider.py (strh @0x26b16, sin cOtP) (+1) |
+| 0x106984 | - warp px s16 (GOT 0x79584): case 7 C==0x11 copia DIRECTA a lider.px (strh @0x26b08) (+1) |
+| 0x106986 | - warp map s16 (GOT 0x79580): case 7 C==0x11 hace nextFieldMap = *0x106986 (strh @0x26af4) (+1) |
+| 0x10698c | - s16 (GOT 0x79488); el paso 7 escribe -1 (strh @0x558c8) (+1) |
+| 0x10edf1 | - arg s8 de loadData en el paso 1 del loader (GOT 0x7925c; ldrsb @0x5578a) (+1) |
+| 0x10fdc8 | - s32 (GOT 0x79a0c): setGameStatusGamePlaying case 0xa con *0x10fdc8 == 3 cae al case 1 (cmp #3 @0x4a96c) (+1) |
+| 0x10fdcc | - u8 (GOT 0x79b0c): setGameStatusGamePlaying case 0xc escribe 0 (@0x4a9c8); DISTINTO de 0x10fddc (GOT 0x796d0, case 1 y paso 7) (+1) |
+| 0x10fddc | - u8 (GOT 0x796d0); setGameStatusGamePlaying case 1 y paso 7 escriben 0 (@0x4a92a/0x558e8) (+1) |
+| 0x10fee0 | - u8 (GOT 0x7931c); el paso 7 escribe 0xff (strb r3(-1) @0x558ce) (+1) |
+| 0x110a12 | - u8 (GOT 0x798d8): bloque de spawn del paso 8 exige == 0 (cmp #0 @0x55a94) (+1) |
+| 0x110a18 | - s16 ty del drop del bloque de spawn del paso 8 (GOT 0x798d4) (+1) |
+| 0x110a1a | - s16 tx del drop del bloque de spawn del paso 8 (GOT 0x798d0) (+1) |
+| 0x110a1c | - s16 (GOT 0x798cc): bloque de spawn del paso 8 exige == currentFieldMap (cmp @0x55a8c) (+1) |
+| 0x110a34 | - s32 (GOT 0x79394); setGameStatusGamePlaying case 5 escribe 0x1e (@0x4a982) (+1) |
+| 0x110f00 | - status aux u8 (GOT 0x79378): r3 de setGameStatusGamePlaying = (modo!=0 && modo!=2) ? modo : *0x110f00; todos los casos escriben r3 (@0x4a906..0x4a9d4) (+1) |
+| 0x110f01 | - modo de updateGamePlaying u8 (GOT 0x79374): 0 = loader, 1 = playing, 2 = dialogo; escrito por setGameStatusGamePlaying @0x4a8c4 (+1) |
+| 0x110f03 | - s32 lado A del bloque final del paso 8 (GOT 0x79b1c; ldr @0x55b08) (+1) |
+| 0x110f05 | - u8 (GOT 0x79368); setGameStatusGamePlaying case 1 escribe 8 (movs r2,#8 @0x4a914) (+1) |
+| 0x11c3fc | - s32; setGameStatusGamePlaying case 0 escribe -1 (rsbs/str @0x4a94e..58) (+1) |
+| 0x11c41c | - s32; setGameStatusGamePlaying case 1 y paso 7 escriben 1 (str @0x4a924/0x558e2) (+1) |
+| 0x7d01c | - presupuesto de frames u32 (GOT 0x798c8): el paso 8 escribe 0xe1<<6 = 0x3840, o 0x4650 si *0x1062e8 != 0 (@0x55a16..2c) (+1) |
+| 0xc42a9 | - *(0x79a4c): setGameStatusGamePlaying case 0xc escribe 0 (strb @0x4a9ce) (+1) |
+| 0xc4d9e | - *(0x79a50): setGameStatusGamePlaying cases 0xb/0xc escriben 0 (str @0x4a996/0x4a9d4) (+1) |
 | 0x111818 | - Globals de spawnMonster: party-count = *(0x111818)+1 (char), cap de (+4). questEmoticonCheck @0x24e74: (s8)[+2] (GOT 0x794c4) = count del array de unit ptrs (+2) |
 | 0x11181c | - `unitIndex *(0x11181c)`: lista de enemigos en +0xa0. questEmoticonCheck: 0x11181c+0x140 = 0x11195c = array de unit* (GOT 0x79318, ldr [r3] @0x24e92) (+3) |
 | 0x1119fc | - `getUnitFromPool @0x46dc0`: pool `directPoint **(0x1119fc)`, 40 (+1). questEmoticonCheck y searchDialogCheck lo usan SIN doble indireccion (GOT 0x7935c: unit = 0x1119fc + idx*0x1e0, asm 0x24ff8/0x24e30) |

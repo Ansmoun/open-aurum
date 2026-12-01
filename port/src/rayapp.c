@@ -65,6 +65,9 @@
 #include "selecthero.h"
 #include "settings.h"
 #include "rng.h"
+#include "zone.h"
+#include "eventtime.h"
+#include "questemoti.h"
 #include "gamedata.h"
 #include "atlas.h"
 #include "tables.h"
@@ -95,6 +98,56 @@ static unsigned char g_dungeon_play = 0;
 static unsigned char g_hardcore = 0;
 static unsigned char g_tmp_element = 0;
 static short g_cur_map = 0, g_next_map = 0;
+
+/* --- Zonas (zone.h): estado de la maquina de recarga del motor. Cada
+ * campo replica un global del ELF (addrs y slots GOT en zone.h y
+ * docs/globals.md); los targets aun sin dueno en el port son bytes
+ * privados con el nombre de su addr. --- */
+static ZoneEnv g_zenv;
+static unsigned char g_zone_mode;          /* 0x110f01 (0=loader 1=playing) */
+static unsigned char g_zone_paso;          /* 0x10674c */
+static unsigned char g_zone_status_aux;    /* 0x110f00 */
+static int g_zone_tick;                    /* 0x10670c */
+static signed char g_zone_load_arg;        /* 0x10edf1 */
+static unsigned char g_z_b74b;             /* 0x10674b (case 0: 8) */
+static unsigned char g_z_b74a;             /* 0x10674a (case 1: 0) */
+static unsigned char g_z_b11f05;           /* 0x110f05 (case 1: 8) */
+static int g_z_w11c3fc;                    /* 0x11c3fc (case 0: -1) */
+static unsigned char g_z_b10fb20;          /* 0x10fb20 (case 0: getRandom(0x42)) */
+static int g_z_w11c41c;                    /* 0x11c41c (case 1/paso 7: 1) */
+static unsigned char g_z_b10fddc;          /* 0x10fddc (case 1/paso 7: 0) */
+static int g_z_p10fdc8;                    /* 0x10fdc8 (case 0xa) */
+static int g_z_p110a34;                    /* 0x110a34 (case 5: 0x1e) */
+static int g_z_case_b;                     /* *(0x79a50) -> 0xc4d9e */
+static unsigned char g_z_case_c;           /* *(0x79a4c) -> 0xc42a9 */
+static unsigned char g_z_b10fdcc;          /* 0x10fdcc (case 0xc: 0; DISTINTO de 0x10fddc) */
+static short g_z_s10698c;                  /* 0x10698c (paso 7: -1) */
+static unsigned char g_z_b10fee0;          /* 0x10fee0 (paso 7: 0xff) */
+static unsigned char g_z_b106731;          /* 0x106731 (paso 7: 0xff) */
+static unsigned int g_z_frame_budget;      /* 0x7d01c (paso 8: 0x3840/0x4650) */
+static unsigned char g_z_budget_alt;       /* 0x1062e8 */
+static short g_z_p106744;                  /* 0x106744 (1->2; ==2 spawn) */
+static short g_z_p110a1c;                  /* 0x110a1c (== cur) */
+static unsigned char g_z_p110a12;          /* 0x110a12 (== 0) */
+static short g_z_p110a1a;                  /* 0x110a1a (tx del spawn) */
+static short g_z_p110a18;                  /* 0x110a18 (ty del spawn) */
+static unsigned char g_z_p106739;          /* 0x106739 (gate 1) */
+static unsigned char g_z_p106738;          /* 0x106738 (gate 2, 0 al final) */
+static int g_z_p110f03;                    /* 0x110f03 (diff A) */
+static int g_z_p106734;                    /* 0x106734 (diff B + copia) */
+static unsigned char g_z_warp_gate;        /* 0x106980 */
+static short g_z_warp_map;                 /* 0x106986 */
+static short g_z_warp_px;                  /* 0x106984 */
+static short g_z_warp_py;                  /* 0x106982 */
+static void *g_zone_leader;                /* *(0x79318) = 0x11181c -> lider */
+static unsigned char g_z_cash_byte;        /* byte 0 del struct de fn_50d90/0x50d90 */
+static unsigned short g_z_110a16;          /* *(GOT 0x7953c) = 0x110a16 */
+static unsigned char g_z_poolmgr[0x10];    /* 0x111818 (questEmoticonCheck) */
+static unsigned char *g_z_unit_ptrs[0x50]; /* 0x11195c array de unit* */
+static short g_quest_type_table[0x100];    /* 0x110dae questTypeTable (.bss) */
+static unsigned char g_z_timest[0x20];     /* 0x10e940 struct de eventtime */
+static unsigned char g_game_play_status;   /* target de setGamePlayStatus @0x22850 */
+static const signed char ZONE_B875C = 0x75; /* .rodata @0xb875c (arg de fn_4cfb8) */
 static unsigned short g_party_globals[MYSTAT_N_PARTY_GLOBALS];
 static unsigned short g_wave5 = 0, g_wave6 = 0;
 static unsigned char g_class_by_group[16] = {0,1,2,3,4,5,6,7,8,9,10,0,0,0,0,0};
@@ -1382,17 +1435,16 @@ static void eh_on_group(struct EventEnv *ev, int add, int c, int pos_idx)
              c, r->char_idx);
 }
 
-/* handler 11: teleport del lider al tile (D, A); removeUnitPosition +
- * cOtP (tile*18+9) equivale a occupy + nueva posicion en pixeles. */
-static void eh_on_teleport(struct EventEnv *ev, int tx, int ty)
+/* handler 11: teleport @0x2639a..0x26462 (1:1 en zone.c, zone_teleport):
+ * nextFieldMap = op; removeUnitPosition(board, cPtO(px), cPtO(py), lider);
+ * lider.px/py = cOtP(D)/cOtP(A); mismo mapa -> dropUnit + status(1),
+ * otro -> status(0) = maquina de recarga. */
+static void eh_on_teleport(struct EventEnv *ev, int map_id, int tx, int ty)
 {
     (void)ev;
-    unsigned char *u = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
-    int px = *(const short *)(u + 0x92), py = *(const short *)(u + 0x94);
-    occupy(board_cpto(px), board_cpto(py), tx, ty, g_hero[0].pool_idx);
-    *(short *)(u + 0x92) = unitpool_c_otp(tx);
-    *(short *)(u + 0x94) = unitpool_c_otp(ty);
-    snprintf(g_item_msg, sizeof g_item_msg, "TELEPORT %d %d", tx, ty);
+    zone_teleport(&g_zenv, map_id, tx, ty);
+    snprintf(g_item_msg, sizeof g_item_msg, "TELEPORT map=%d (%d,%d)",
+             map_id, tx, ty);
 }
 
 static void eh_on_quest(struct EventEnv *ev, int c, int state)
@@ -1488,6 +1540,398 @@ static void cenv_play_sound(void *ud, int id)
 
 static int g_world_ready;
 
+/* ---- Zonas (zone.h): hooks del demo + cargador de mundo ----
+ * El motor original resuelve estos bl con funciones propias del runtime;
+ * aqui cada hook delega en el subsistema port correspondiente. Un hook
+ * NULL = el camino del binario con el motor a cero (no-op). */
+
+/* adapters para el env de eventtime (startEventPlayTime @0x261a8). */
+static void zt_put_event_fwd(int p1, int p2, int p3, int p4)
+{
+    event_put(&g_eenv, p1, p2, p3, p4);
+}
+
+static unsigned char *zt_get_cash(void)
+{
+    return &g_z_cash_byte;   /* getCashDungeonPlayStruct @0x50d90 */
+}
+
+static const EventTimeEnv g_ztenv = {
+    g_z_timest, eventtime_current_ms, zt_put_event_fwd, zt_get_cash,
+    &g_z_110a16,
+};
+
+/* Asignacion de los ~24 hooks del interprete de eventos (extraida de
+ * world_setup: event_env_init limpia el env, asi que la recarga de mapa
+ * debe re-asignarlos antes de re-parsear). */
+static void event_env_wire(void)
+{
+    event_env_init(&g_eenv);
+    g_eenv.hooks.get_global = eh_get_global;
+    g_eenv.hooks.get_status2 = eh_get_status2;
+    g_eenv.hooks.item_count = eh_item_count;
+    g_eenv.hooks.get_counter0 = eh_get_counter0;
+    g_eenv.hooks.get_hero_stat90 = eh_get_hero_stat90;
+    g_eenv.hooks.recipe_all = eh_recipe_all;
+    g_eenv.hooks.card_all = eh_card_all;
+    g_eenv.hooks.get_playtime = eh_get_playtime;
+    g_eenv.hooks.get_intvar = eh_get_intvar;
+    g_eenv.hooks.get_flagbyte = eh_get_flagbyte;
+    g_eenv.hooks.get_byte_global = eh_get_byte_global;
+    g_eenv.hooks.equip_count = eh_equip_count;
+    g_eenv.hooks.on_dialog = eh_on_dialog;
+    g_eenv.hooks.on_cutscene = eh_on_cutscene;
+    g_eenv.hooks.on_ui = eh_on_ui;
+    g_eenv.hooks.on_group = eh_on_group;
+    g_eenv.hooks.on_teleport = eh_on_teleport;
+    g_eenv.hooks.on_quest = eh_on_quest;
+    g_eenv.hooks.on_flag = eh_on_flag;
+    g_eenv.hooks.on_item = eh_on_item;
+    g_eenv.hooks.on_reward = eh_on_reward;
+    g_eenv.hooks.on_alert = eh_on_alert;
+    g_eenv.hooks.on_var_set = eh_on_var_set;
+    g_eenv.hooks.log = eh_log;
+    g_eenv.hooks.ud = NULL;
+}
+
+/* loadMap @0x35b6c, factorizado de world_setup: carga el mapData_N,
+ * reconstruye el board in situ (el calloc es unico: los envs guardan el
+ * puntero), limpia las unidades de campo, respawnea la capa3, re-parsea
+ * los eventos y re-ata camara + minimapa. Lo invoca world_setup (mapa 1)
+ * y el hook load_map de la maquina de recarga (paso 2, bl 0x25b6c
+ * @0x557c2 con nextFieldMap). */
+static int load_map_world(int map_id)
+{
+    char path[512];
+
+    snprintf(path, sizeof path, "%s/mapData/mapData_%d.dat", g_assets_root,
+             map_id);
+    if (g_m)
+        map_free(g_m);
+    if (g_floor)
+        canvas_free(g_floor);
+    g_m = map_load_file(path, g_assets_root);
+    if (!g_m) { fprintf(stderr, "no se pudo cargar %s\n", path); return -1; }
+    g_floor = map_compose_floor(g_m, g_assets_root);
+    if (!g_floor) { fprintf(stderr, "faltan atlas resultimage_%d/%d\n", g_m->vv, g_m->id2); return -1; }
+    map_compose_objects(g_floor, g_m, g_assets_root);
+
+    /* --- board (struct de mapa del motor), reconstruido sobre el mismo
+     * bloque (los envs del pool/movimiento guardan el puntero) --- */
+    if (!g_board)
+        g_board = calloc(0x5200, 1);
+    g_board[0x5155] = (unsigned char)g_m->w;
+    g_board[0x5156] = (unsigned char)g_m->h;
+    /* resetMapBoard @0x2366c: pixelW/pixelH = w*0x12 / h*0x12 (los usa
+     * unitWarMove en la cota de la rama bloqueada). */
+    *(unsigned short *)(g_board + 0x5158) = (unsigned short)(g_m->w * 0x12);
+    *(unsigned short *)(g_board + 0x515a) = (unsigned short)(g_m->h * 0x12);
+    for (int x = 0; x < g_m->w; x++)
+        for (int y = 0; y < g_m->h; y++) {
+            g_board[x * 0x33 + y + 0xd] = (g_m->flags[x * g_m->h + y] != 0);
+            g_board[x * 0x33 + y + 0x472c] = 0xff;
+            /* capa3 en el struct del motor: u16 en +0x32DA + x*0x66 + y*2
+             * (contract_map.md §3); eventGateCheck escribe 200 en las
+             * celdas warp y checkAndDo compara != 0xFFFF. */
+            *(unsigned short *)(g_board + 0x32da + x * 0x66 + y * 2) =
+                g_m->capa3[x * g_m->h + y];
+        }
+    /* grid ALTERNATIVO 0x472b (sub 2 de questEmoticonCheck): mismo
+     * vaciado 0xff que el grid 0x472c (aproximacion del reinicio de
+     * grids del loader; clearMapTile @0x23300 sin decodificar completo). */
+    memset(g_board + 0x472b, 0xff, (size_t)g_m->w * g_m->h);
+
+    /* clearFieldAllUnit @0x47a54 (paso 1 de la maquina): en el port solo
+     * hay que desactivar las unidades de campo (no-heroes); el lider
+     * (pool idx 0) sobrevive a la recarga. */
+    for (int i = 1; i < MAX_UNITS; i++)
+        g_units[(size_t)i * 0x1e0 + 0xd8] = 0;
+
+    /* --- NPCs/enemigos de capa3 (loop de loadMap @0x35b6c sobre la copia
+     * del board, stride 0x33 columnas; ANTES de eventGateCheck, que escribe
+     * 200 en celdas de trigger que la tabla podria consumir) --- */
+    g_npc_layer3.n_spawnpoint = 0;
+    int n_npc = npc_load_layer3((unsigned short *)(g_board + 0x32da), g_m->w,
+                                g_m->h, 0x33, &g_pool, 1, &g_npc_layer3);
+    npc_register_occ(&g_pool);
+    fprintf(stderr, "capa3: %d unidades spawneadas, %d spawn points\n",
+            n_npc, g_npc_layer3.n_spawnpoint);
+
+    /* --- eventos (eventGateCheck @0x34658 al cargar el mapa) --- */
+    event_env_wire();
+    if (event_set_parse(&g_eenv.set, g_m->events, g_m->events_len) < 0)
+        fprintf(stderr, "loadEvent: eventos del mapa %d no parseables\n", g_m->id);
+    else
+        event_gate_check(&g_eenv, g_board, g_m->w * 0x33);
+
+    /* --- camara (setCamera @0x33fe4 modo 2: seguir unidad 0) --- */
+    refresh_unit_arrays();
+    camera_init(&g_cam, g_floor->w, g_floor->h, g_floor->w / 18, g_floor->h / 18);
+    /* setCamera @0x33fe4 modo 2: target_y = INDICE de unidad seguida;
+     * runCutScene case 1 (entrada de mapa) usa el idx del LIDER. Los NPCs
+     * de capa3 spawnean antes que los heroes: el idx 0 del pool NO es el
+     * lider (la demo seguia a un NPC y la camara quedaba clavada). */
+    camera_set(&g_cam, 2, g_upx[g_hero[0].pool_idx], g_hero[0].pool_idx,
+               g_upx, g_upy, MAX_UNITS);
+    g_camenv = (CameraEnv){ g_ss.off_x, g_ss.off_y, g_ss.render_w, g_ss.render_h,
+                            0, 1, &g_shake_byte };
+
+    /* --- minimapa: createDetailMiniMap(0) @0x494e0 sobre el board ya
+     * spawneado (flags + ocupantes + capa3 de warps). --- */
+    g_mm_ready = minimap_build(&g_mm, g_board, 0x33, g_m->w, g_m->h,
+                               g_units, MAX_UNITS);
+    if (!g_mm_ready)
+        fprintf(stderr, "minimap_build fallo (sin minimapa)\n");
+
+    /* entrada al mapa: overlay en negro (flag=1, nivel=0xff @0x5d948;
+     * el paso 7 de la maquina dispara el putEvent(2,4,0,0) de entrada
+     * @0x55886, asi que el latch del port se consume aqui). */
+    g_fade_level = 0xff;
+    g_fade_flag = 1;
+    g_map_entry_pending = 0;
+    return 0;
+}
+
+/* --- hooks de ZoneEnv para el demo --- */
+
+static void zh_load_map(ZoneEnv *z, void *board, int map_id, int flag)
+{
+    (void)z; (void)board; (void)flag;
+    load_map_world(map_id);          /* bl 0x25b6c(board, next, 1) @0x557c2 */
+}
+
+static void zh_set_camera(ZoneEnv *z, void *board, int a, int b, int c, int side)
+{
+    (void)z; (void)board; (void)a; (void)b; (void)c; (void)side;
+    /* setCamera @0x33fe4 (2, -1, 3, (s8)*lider): re-ata la camara a las
+     * dims del mapa nuevo; el port usa el modo 2 con el idx del lider. */
+    refresh_unit_arrays();
+    camera_init(&g_cam, g_floor->w, g_floor->h, g_floor->w / 18, g_floor->h / 18);
+    camera_set(&g_cam, 2, g_upx[g_hero[0].pool_idx], g_hero[0].pool_idx,
+               g_upx, g_upy, MAX_UNITS);
+}
+
+static void zh_update_camera(ZoneEnv *z, void *board)
+{
+    (void)z; (void)board;
+    refresh_unit_arrays();
+    camera_update(&g_cam, &g_camenv, g_upx, g_upy, MAX_UNITS); /* bl 0x24098 */
+}
+
+static void zh_set_all_unit_position(ZoneEnv *z, void *board)
+{
+    (void)z; (void)board;
+    /* setAllUnitPosition @0x474a0: re-registra las unidades en el grid
+     * del board nuevo. En el port solo el lider sobrevive a la recarga. */
+    unsigned char *u = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
+    occupy(-1, -1, board_cpto(*(const short *)(u + 0x92)),
+           board_cpto(*(const short *)(u + 0x94)), g_hero[0].pool_idx);
+}
+
+static int zh_get_random(ZoneEnv *z, int n)
+{
+    (void)z;
+    return rng_get(n);               /* getRandom @0x7baf4 */
+}
+
+static void zh_put_event(ZoneEnv *z, int p1, int p2, int p3, int p4)
+{
+    (void)z;
+    event_put(&g_eenv, p1, p2, p3, p4);   /* putEvent @0x245dc */
+}
+
+static int zh_check_have_event(ZoneEnv *z)
+{
+    (void)z;
+    return event_have(&g_eenv);           /* checkHaveEvent @0x24640 */
+}
+
+static void zh_run_event(ZoneEnv *z)
+{
+    (void)z;
+    event_run(&g_eenv);                   /* runEvent @0x276e0 */
+}
+
+static void zh_quest_emoticon(ZoneEnv *z, void *ctx)
+{
+    QuestEmoticonEnv qe;
+    (void)z; (void)ctx;
+    /* questEmoticonCheck @0x24e74: pool @0x111818 con (s8)[2] = count de
+     * unit*; en el port la party es solo el lider (companeros sin portear). */
+    g_z_unit_ptrs[0] = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
+    g_z_poolmgr[2] = 1;
+    qe.poolmgr = g_z_poolmgr;
+    qe.unit_ptrs = (unsigned char *const *)g_z_unit_ptrs;
+    qe.board = g_board;
+    qe.units = g_units;
+    qe.quest_type = (const unsigned char *)g_quest_type_table;
+    event_quest_emoticon(&g_eenv, &qe);
+}
+
+static void zh_minimap(ZoneEnv *z, int flag)
+{
+    (void)z; (void)flag;
+    /* createDetailMiniMap @0x394e0 (1 y 0): el port construye un unico
+     * nivel de detalle. */
+    g_mm_ready = minimap_build(&g_mm, g_board, 0x33, g_m->w, g_m->h,
+                               g_units, MAX_UNITS);
+}
+
+static void zh_set_game_play_status(ZoneEnv *z, int v)
+{
+    (void)z;
+    g_game_play_status = (unsigned char)v;  /* setGamePlayStatus @0x22850 */
+}
+
+static void zh_start_event_play_time(ZoneEnv *z, int t)
+{
+    (void)z;
+    eventtime_start(&g_ztenv, t);     /* startEventPlayTime @0x261a8 */
+}
+
+static void zh_bgm_stop(ZoneEnv *z)
+{
+    (void)z;
+    if (g_audio)
+        audio_stop_bgm(g_audio);      /* BGM_StopMusic @0x7c124 */
+}
+
+static void zh_stop(ZoneEnv *z)
+{
+    (void)z;
+    if (g_audio)
+        audio_stop_bgm(g_audio);      /* stop @0x68b48 */
+}
+
+static void zh_remove_unit_position(ZoneEnv *z, void *board, int tx, int ty,
+                                    int uid)
+{
+    (void)z;
+    board_remove_unit_cell((unsigned char *)board + 0x472c,
+                           (signed char)g_board[0x5155],
+                           (signed char)g_board[0x5156], tx, ty,
+                           (unsigned char)uid);   /* removeUnitPosition @0x23598 */
+}
+
+static void zh_drop_unit(ZoneEnv *z, void *board, int tx, int ty, int uid,
+                         int flag)
+{
+    (void)board;
+    unitpool_drop_unit(&g_pool, (unsigned)tx, (unsigned)ty, uid,
+                       flag);        /* dropUnit @0x238cc */
+    (void)z;
+}
+
+static int zh_unit_id(void *unit)
+{
+    return *(unsigned char *)unit;    /* ldrb [unit]: byte 0 = id del pool */
+}
+
+static void zh_unit_get_pos(void *unit, int *px, int *py)
+{
+    const unsigned char *u = unit;
+    *px = *(const short *)(u + 0x92);
+    *py = *(const short *)(u + 0x94);
+}
+
+static void zh_unit_set_pos(void *unit, int px, int py)
+{
+    unsigned char *u = unit;
+    *(short *)(u + 0x92) = (short)px;
+    *(short *)(u + 0x94) = (short)py;
+}
+
+static unsigned char *zh_fn_50d90(ZoneEnv *z)
+{
+    (void)z;
+    return &g_z_cash_byte;            /* getCashDungeonPlayStruct @0x50d90 */
+}
+
+/* Cableado de ZoneEnv (zone.h): punteros al estado replicado y hooks.
+ * Se llama UNA vez en world_setup; los punteros a statics no cambian y
+ * load_map_world rellena el mismo board. */
+static void zone_env_wire(void)
+{
+    ZoneEnv *z = &g_zenv;
+
+    memset(z, 0, sizeof *z);
+    z->cur = &g_cur_map;                  /* 0x110efe */
+    z->next = &g_next_map;                /* 0x110efc */
+    z->paso = &g_zone_paso;               /* 0x10674c */
+    z->mode = &g_zone_mode;               /* 0x110f01 */
+    z->tick = &g_zone_tick;               /* 0x10670c */
+    z->tmp_element = &g_tmp_element;      /* 0x10fdcd */
+    z->map_data = (const short *)MAP_DATA; /* 0xbe2d6 */
+    z->board = g_board;                   /* 0x116508 (bloque unico) */
+    g_zone_leader = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
+    z->leader_ref = &g_zone_leader;       /* 0x79318 */
+    z->cam_side = (const signed char *)g_zone_leader;
+    z->load_data_arg = &g_zone_load_arg;  /* 0x10edf1 */
+    z->status_aux = &g_zone_status_aux;   /* 0x110f00 */
+    z->b_74b = &g_z_b74b;                 /* 0x10674b */
+    z->b_74a = &g_z_b74a;                 /* 0x10674a */
+    z->b_11f05 = &g_z_b11f05;             /* 0x110f05 */
+    z->w_11c3fc = &g_z_w11c3fc;           /* 0x11c3fc */
+    z->b_10fb20 = &g_z_b10fb20;           /* 0x10fb20 */
+    z->w_11c41c = &g_z_w11c41c;           /* 0x11c41c */
+    z->b_10fddc = &g_z_b10fddc;           /* 0x10fddc */
+    z->p_10fdc8 = &g_z_p10fdc8;           /* 0x10fdc8 */
+    z->p_110a34 = &g_z_p110a34;           /* 0x110a34 */
+    z->p_case_b = &g_z_case_b;            /* 0x79a50 */
+    z->p_case_c = &g_z_case_c;            /* 0x79a4c */
+    z->b_10fdcc = &g_z_b10fdcc;           /* 0x10fdcc */
+    z->s_10698c = &g_z_s10698c;           /* 0x10698c */
+    z->b_10fee0 = &g_z_b10fee0;           /* 0x10fee0 */
+    z->b_106731 = &g_z_b106731;           /* 0x106731 */
+    z->frame_budget = &g_z_frame_budget;  /* 0x7d01c */
+    z->budget_alt = &g_z_budget_alt;      /* 0x1062e8 */
+    z->p_106744 = &g_z_p106744;           /* 0x106744 */
+    z->p_110a1c = &g_z_p110a1c;           /* 0x110a1c */
+    z->p_110a12 = &g_z_p110a12;           /* 0x110a12 */
+    z->p_110a1a = &g_z_p110a1a;           /* 0x110a1a */
+    z->p_110a18 = &g_z_p110a18;           /* 0x110a18 */
+    z->p_106739 = &g_z_p106739;           /* 0x106739 */
+    z->p_106738 = &g_z_p106738;           /* 0x106738 */
+    z->p_110f03 = &g_z_p110f03;           /* 0x110f03 */
+    z->p_106734 = &g_z_p106734;           /* 0x106734 */
+    z->p_b875c = &ZONE_B875C;             /* 0xb875c */
+    z->warp_gate = &g_z_warp_gate;        /* 0x106980 */
+    z->warp_map = &g_z_warp_map;          /* 0x106986 */
+    z->warp_px = &g_z_warp_px;            /* 0x106984 */
+    z->warp_py = &g_z_warp_py;            /* 0x106982 */
+
+    z->hooks.load_map = zh_load_map;                      /* 0x25b6c */
+    z->hooks.set_camera = zh_set_camera;                  /* 0x23fe4 */
+    z->hooks.update_camera = zh_update_camera;            /* 0x24098 */
+    z->hooks.set_all_unit_position = zh_set_all_unit_position; /* 0x474a0 */
+    z->hooks.get_random = zh_get_random;                  /* 0x6baf4 */
+    z->hooks.put_event = zh_put_event;                    /* 0x245dc */
+    z->hooks.check_have_event = zh_check_have_event;      /* 0x24640 */
+    z->hooks.run_event = zh_run_event;                    /* 0x276e0 */
+    z->hooks.quest_emoticon_check = zh_quest_emoticon;    /* 0x24e74 */
+    z->hooks.create_detail_mini_map = zh_minimap;         /* 0x394e0 */
+    z->hooks.set_game_play_status = zh_set_game_play_status; /* 0x22850 */
+    z->hooks.start_event_play_time = zh_start_event_play_time; /* 0x261a8 */
+    z->hooks.bgm_stop_music = zh_bgm_stop;                /* 0x6c124 */
+    z->hooks.stop = zh_stop;                              /* 0x68b48 */
+    z->hooks.remove_unit_position = zh_remove_unit_position; /* 0x23598 */
+    z->hooks.drop_unit = zh_drop_unit;                    /* 0x238cc */
+    z->hooks.unit_id = zh_unit_id;
+    z->hooks.unit_get_pos = zh_unit_get_pos;
+    z->hooks.unit_set_pos = zh_unit_set_pos;
+    z->hooks.fn_50d90 = zh_fn_50d90;                      /* 0x50d90 */
+    /* NULL: clear_all_ui_effects, get_game_ready_status, set_new_unit_and_item,
+     * load_data, free_object, clear_drop_item, clear_field_all_unit,
+     * clear_map_tile (load_map_world reconstruye el board entero),
+     * load_tile, load_game_playing_imgs, load_object, event_gate_check,
+     * load_field_enemy, set_can_use_skill_map, on_cur_zero, dialog_table_init,
+     * fn_6aeb4, reset_grenade, check_more_field_spawn, case7_party,
+     * check_auto_loot_item, fn_49f5c, put_new_alert, set_game_ready_status,
+     * fn_70280, on_status_default, on_mode, fn_46df8, fn_1ad7c, fn_58df0,
+     * fn_34614, fn_4cfb8, fn_494b4, fn_58a20, fn_48ff8, bgm helpers ya
+     * cubiertos, gl_set_font_type, fn_4a77c. */
+}
+
 /* world_setup: instala el mundo completo (mapa 1 + pool + eventos +
  * movimiento + combate + boss + camara). Se llama UNA vez, al confirmar
  * la seleccion de heroe (o al arrancar con --shot: lider = char 0).
@@ -1526,33 +1970,6 @@ static int world_setup(int leader_char)
      * abierta) no contradice: mapData_3 es 24x16 y los records de la
      * intro estan en el 1. PREGUNTA ABIERTA en contract_events.md 9. --- */
     g_cur_map = g_next_map = 1;
-    char path[512];
-    snprintf(path, sizeof path, "%s/mapData/mapData_1.dat", g_assets_root);
-    g_m = map_load_file(path, g_assets_root);
-    if (!g_m) { fprintf(stderr, "no se pudo cargar %s\n", path); return -1; }
-    g_floor = map_compose_floor(g_m, g_assets_root);
-    if (!g_floor) { fprintf(stderr, "faltan atlas resultimage_%d/%d\n", g_m->vv, g_m->id2); return -1; }
-    map_compose_objects(g_floor, g_m, g_assets_root);
-    hud_load(g_assets_root);
-
-    /* --- board (struct de mapa del motor) --- */
-    g_board = calloc(0x5200, 1);
-    g_board[0x5155] = (unsigned char)g_m->w;
-    g_board[0x5156] = (unsigned char)g_m->h;
-    /* resetMapBoard @0x2366c: pixelW/pixelH = w*0x12 / h*0x12 (los usa
-     * unitWarMove en la cota de la rama bloqueada). */
-    *(unsigned short *)(g_board + 0x5158) = (unsigned short)(g_m->w * 0x12);
-    *(unsigned short *)(g_board + 0x515a) = (unsigned short)(g_m->h * 0x12);
-    for (int x = 0; x < g_m->w; x++)
-        for (int y = 0; y < g_m->h; y++) {
-            g_board[x * 0x33 + y + 0xd] = (g_m->flags[x * g_m->h + y] != 0);
-            g_board[x * 0x33 + y + 0x472c] = 0xff;
-            /* capa3 en el struct del motor: u16 en +0x32DA + x*0x66 + y*2
-             * (contract_map.md §3); eventGateCheck escribe 200 en las
-             * celdas warp y checkAndDo compara != 0xFFFF. */
-            *(unsigned short *)(g_board + 0x32da + x * 0x66 + y * 2) =
-                g_m->capa3[x * g_m->h + y];
-        }
 
     /* --- unitpool (antes del spawn de capa3; el orden del original es
      * loadMap: spawn de capa3 -> luego heroes via selectHeroTouch) --- */
@@ -1595,46 +2012,20 @@ static int world_setup(int leader_char)
     }
     g_leader_dropped = 0;
 
-    /* --- NPCs/enemigos de capa3 (loop de loadMap @0x35b6c sobre la copia
-     * del board, stride 0x33 columnas; ANTES de eventGateCheck, que escribe
-     * 200 en celdas de trigger que la tabla podria consumir) --- */
-    int n_npc = npc_load_layer3((unsigned short *)(g_board + 0x32da), g_m->w,
-                                g_m->h, 0x33, &g_pool, 1, &g_npc_layer3);
-    npc_register_occ(&g_pool);
-    fprintf(stderr, "capa3: %d unidades spawneadas, %d spawn points\n",
-            n_npc, g_npc_layer3.n_spawnpoint);
+    /* --- carga del mundo via el cargador real (loadMap @0x35b6c,
+     * factorizado en load_map_world: mapa + board + capa3 + eventos +
+     * camara + minimapa; la maquina de zonas lo re-invoca en cada
+     * recarga via el hook load_map del paso 2) --- */
+    screen_size_init(&g_ss, VIEW_W, VIEW_H, 0);
+    hud_load(g_assets_root);
+    if (load_map_world(1) < 0)
+        return -1;
 
-    /* --- eventos (eventGateCheck @0x34658 al cargar el mapa) --- */
-    event_env_init(&g_eenv);
-    g_eenv.hooks.get_global = eh_get_global;
-    g_eenv.hooks.get_status2 = eh_get_status2;
-    g_eenv.hooks.item_count = eh_item_count;
-    g_eenv.hooks.get_counter0 = eh_get_counter0;
-    g_eenv.hooks.get_hero_stat90 = eh_get_hero_stat90;
-    g_eenv.hooks.recipe_all = eh_recipe_all;
-    g_eenv.hooks.card_all = eh_card_all;
-    g_eenv.hooks.get_playtime = eh_get_playtime;
-    g_eenv.hooks.get_intvar = eh_get_intvar;
-    g_eenv.hooks.get_flagbyte = eh_get_flagbyte;
-    g_eenv.hooks.get_byte_global = eh_get_byte_global;
-    g_eenv.hooks.equip_count = eh_equip_count;
-    g_eenv.hooks.on_dialog = eh_on_dialog;
-    g_eenv.hooks.on_cutscene = eh_on_cutscene;
-    g_eenv.hooks.on_ui = eh_on_ui;
-    g_eenv.hooks.on_group = eh_on_group;
-    g_eenv.hooks.on_teleport = eh_on_teleport;
-    g_eenv.hooks.on_quest = eh_on_quest;
-    g_eenv.hooks.on_flag = eh_on_flag;
-    g_eenv.hooks.on_item = eh_on_item;
-    g_eenv.hooks.on_reward = eh_on_reward;
-    g_eenv.hooks.on_alert = eh_on_alert;
-    g_eenv.hooks.on_var_set = eh_on_var_set;
-    g_eenv.hooks.log = eh_log;
-    g_eenv.hooks.ud = NULL;
-    if (event_set_parse(&g_eenv.set, g_m->events, g_m->events_len) < 0)
-        fprintf(stderr, "loadEvent: eventos del mapa %d no parseables\n", g_m->id);
-    else
-        event_gate_check(&g_eenv, g_board, g_m->w * 0x33);
+    /* --- Zonas: env cableado UNA vez; el estado de la maquina arranca
+     * en playing (0x110f01 = 1); el loader solo corre cuando un teleport
+     * entre mapas llama setGameStatusGamePlaying(0). --- */
+    zone_env_wire();
+    g_zone_mode = 1;
 
     /* --- movimiento (unitWarMove @0x64808 / moveMap @0x69cc8, move.c):
      * velocidad real u[0x83] (setMyStat heroe = 8). --- */
@@ -1696,19 +2087,6 @@ static int world_setup(int leader_char)
                             bh_on_event };
     boss_refresh_phase(&g_boss);
 
-    /* --- camara (setCamera modo 2: seguir unidad 0) --- */
-    refresh_unit_arrays();
-    screen_size_init(&g_ss, VIEW_W, VIEW_H, 0);
-    camera_init(&g_cam, g_floor->w, g_floor->h, g_floor->w / 18, g_floor->h / 18);
-    /* setCamera @0x33fe4 modo 2: target_y = INDICE de unidad seguida;
-     * runCutScene case 1 (entrada de mapa) usa el idx del LIDER. Los NPCs
-     * de capa3 spawnean antes que los heroes: el idx 0 del pool NO es el
-     * lider (la demo seguia a un NPC y la camara quedaba clavada). */
-    camera_set(&g_cam, 2, g_upx[g_hero[0].pool_idx], g_hero[0].pool_idx,
-               g_upx, g_upy, MAX_UNITS);
-    g_camenv = (CameraEnv){ g_ss.off_x, g_ss.off_y, g_ss.render_w, g_ss.render_h,
-                            0, 1, &g_shake_byte };
-
     /* --- cutscene (setCutScene @0x3516c): estado a cero UNA vez
      * (equivale al bss inicial; passCutScene se hereda entre
      * cutscenes encadenadas). El disparo real es el record 0 del
@@ -1758,13 +2136,6 @@ static int world_setup(int leader_char)
     g_oenv.img_ec = 5;
     g_oenv.img_a18 = 6;
     g_oenv.img_smoke = 7;
-
-    /* minimapa: createDetailMiniMap(0) @0x494e0 sobre el board ya
-     * spawneado (flags + ocupantes + capa3 de warps). */
-    g_mm_ready = minimap_build(&g_mm, g_board, 0x33, g_m->w, g_m->h,
-                               g_units, MAX_UNITS);
-    if (!g_mm_ready)
-        fprintf(stderr, "minimap_build fallo (sin minimapa)\n");
 
     g_world_ready = 1;
     return 0;
@@ -2342,6 +2713,11 @@ int main(int argc, char **argv)
                     }
                 }
             }
+        } else if (g_zone_mode == 0) {
+        /* updateGamePlaying modo 0 @0x55718: maquina de recarga del mapa,
+         * UN paso por frame; el paso 8 restaura modo 1 (playing) via la
+         * zone_set_game_status(1) interna @0x559d8. */
+        zone_step(&g_zenv);
         } else {
         /* red de seguridad: al jugar el lider debe estar en el mapa (el
          * init @0x5253c lo posiciona tras la intro; en el port el drop lo

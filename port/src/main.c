@@ -266,9 +266,9 @@ static void ev_sim_group(EventEnv *e, int add, int c, int pos_idx)
 {
     (void)e; (void)pos_idx; printf("GROUP %d %d\n", add, c);
 }
-static void ev_sim_teleport(EventEnv *e, int x, int y)
+static void ev_sim_teleport(EventEnv *e, int map_id, int tx, int ty)
 {
-    (void)e; printf("TELEPORT %d %d\n", x, y);
+    (void)e; printf("TELEPORT %d %d %d\n", map_id, tx, ty);
 }
 static void ev_sim_quest(EventEnv *e, int c, int st)
 {

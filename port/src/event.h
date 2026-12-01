@@ -79,7 +79,7 @@ typedef struct {
     void (*on_cutscene)(struct EventEnv *ev, int scene);  /* id 7 C==11: setUnitStatus(leader,0) + setCutScene(F&0xff) @0x36a80 */
     void (*on_ui)(struct EventEnv *ev, int c, int f);     /* id 7 C restantes (2=tienda F, menus 0x15..0x20) */
     void (*on_group)(struct EventEnv *ev, int add, int c, int pos_idx); /* id 8: add=1 spawn / 0 delete, grupo C; pos_idx = F (indice en spawnX/spawnY del dropUnit @0x37242) */
-    void (*on_teleport)(struct EventEnv *ev, int tile_x, int tile_y); /* id 11 (tile = D, A) */
+    void (*on_teleport)(struct EventEnv *ev, int map_id, int tile_x, int tile_y); /* id 11: map_id = op (id de mapa real), tile = D, A */
     void (*on_quest)(struct EventEnv *ev, int c, int state); /* id 0: state = (s8)F (0/2/3) */
     void (*on_flag)(struct EventEnv *ev, int idx, int op, int val); /* id 1 (op 0=set/1=add/2=sub en globals s16) y 19/22 (op=3: flag byte = 1) */
     void (*on_item)(struct EventEnv *ev, int d, int item, int amount); /* id 3 (d=1 dar, 2 quitar, 3 tirar) */

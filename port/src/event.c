@@ -358,12 +358,17 @@ static void run_result(struct EventEnv *ev, int idx)
                 h->on_group(ev, ins->d == 1, c16, ins->f);
             break;
         case 11:
-            /* teleport @0x3639a: C!=0 -> skip. px = cOtP(D), py = cOtP(A)
-             * tras removeUnitPosition/dropUnit + setGameStatusGamePlaying(1). */
+            /* teleport @0x3639a (ELF 0x2639a): C!=0 -> continue (bl 0x37582,
+             * cola del loop de runResult). nextFieldMap = op (strh @0x263b6);
+             * removeUnitPosition(board, cPtO(px), cPtO(py), lider) @0x263ea;
+             * lider.px/py = cOtP(D)/cOtP(A) @0x263f8/0x2640c; mismo mapa ->
+             * dropUnit(board, ..., 0) + setGameStatusGamePlaying(1) @0x26454..5a,
+             * otro mapa -> setGameStatusGamePlaying(0) (maquina de recarga).
+             * Implementacion completa en zone.c (zone_teleport). */
             if (c16 != 0)
                 continue;
             if (h->on_teleport)
-                h->on_teleport(ev, ins->d, ins->a);
+                h->on_teleport(ev, ins->op, ins->d, ins->a);
             break;
         case 15:
             /* var u32 @0x372b4: var[(s16)C] = getStatusValue(F);

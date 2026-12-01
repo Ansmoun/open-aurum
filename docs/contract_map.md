@@ -309,20 +309,79 @@ p4/p7/p8 con valores 0/4/7/1 — semantica de los flags GRP sin mapear
   playing_59. El traza golden (objanim) ahora emite `FILE <png>` antes de
   cada op que dibuja un overlay (5808 checks, 0 fallas).
 
-## 7. Orden de carga (updateGamePlaying @0x65718, caso 0)
+## 7. Transito de zonas (RE 2025, sesion zonas; addr ELF, Ghidra = ELF + 0x10000)
 
-Máquina de estados de carga (state byte en global 0x893D8; la jumptable
-de 0x65730 no fue recuperada por Ghidra, casos leídos del desensamblado):
+CORRECCION sobre esta seccion (re-verificacion asm completa con jumptables
+resueltas): el despachador es `updateGamePlaying @0x55718` (Ghidra 0x65718)
+y la maquina de carga son los PASOS 1..8 (el resumen antiguo decia 0..7 por
+un desfase del `subs #1`). Todo el camino modo 0 esta portado 1:1 en
+`port/src/zone.c` con golden (`tests/zone_golden.c` + espejo Python, 15/15).
 
-1. paso 0: init general (0x5b4b4, 0x579f0, 0x5d76c/0x5d9b0, 0x57330, 0x5e038, 0x57a54, 0x33300)
-2. paso 1: `loadMap(map, mapId, 1)` — llamada en 0x657c2 (map en global 0x89420, mapId short en 0x89328)
-3. paso 2: `loadTile(map)` — llamada en 0x657d2
-4. paso 3: 0x706a0
-5. paso 4: 0x572a4(map), 0x34658(map)
-6. paso 5: 0x57ab8(map)
+### 7.1 Despachador de modo @0x55718
 
-`loadMap` ANTES que `loadTile`: por eso los flags=1 de rango de loadTile
-sobreviven (loadMap ya limpió los flags al parsear).
+- `mode` u8 @0x110f01 (GOT 0x79374). `cmp #6; bhi` -> epilogo @0x55df4.
+- Jumptable u16 @0x55734 (base = bl+4): modo 0 -> 0x55742 (maquina de
+  paso), 1 -> 0x55b4a (playing), 2 -> 0x55cfc, 3/4 -> 0x55df4,
+  5 -> 0x55bec, 6 -> 0x55d9e. Solo el modo 0 vive en zone.c.
+
+### 7.2 Maquina de recarga (modo 0): pasos 1..8
+
+Switch con `(s8)paso - 1`, jumptable u16 @0x5575a; casos 1..8; cola comun
+@0x55b40 (`paso++` u8, UN paso por frame; con paso-1 > 7 solo incrementa):
+
+| paso | target | contenido |
+|------|--------|-----------|
+| 1 | 0x5576a | clearAllUiEffects @0x4b4b4; getGameReadyStatus @0x479f0: 0 -> setNewUnitAndItem @0x4d76c, 1 -> loadData((s8)*0x10edf1) @0x4d9b0; freeObject @0x47330; clearDropItem @0x4e038; clearFieldAllUnit(0) @0x47a54; **clearMapTile(board) @0x23300** (NO createDetailMiniMap); tick=0 |
+| 2 | 0x557ae | tick=0; `loadMap(board, nextFieldMap, 1)` @0x25b6c |
+| 3 | 0x557c8 | tick=0; loadTile(board) @0x23358 |
+| 4 | 0x557d8 | tick=0; @0x606a0 (loadGamePlayingImgs) |
+| 5 | 0x557e4 | tick=0; loadObject @0x472a4; eventGateCheck @0x24658 |
+| 6 | 0x557fe | tick=0; loadFieldEnemy @0x47ab8 |
+| 7 | 0x5580e | setAllUnitPosition @0x474a0; setCamera(board, 2, -1, 3, (s8)*lider) @0x23fe4 + updateCamera @0x24098; cur=next (strh); setCanUseSkillMap(cur) @0x4f3e0; cur==0 -> @0x65f80 (INDEX "shopItemSet", dudoso); MAP_DATA[cur].+0x16==5 -> tmpElement = getRandom(4)+1; putEvent(2,4,0,0); checkHaveEvent -> runEvent; questEmoticonCheck @0x24e74; createDetailMiniMap(1) y (0) @0x394e0; dialogTableInit(cur*0x31 + *(0xbad9f)) @0x4bf24; stores: s16@0x10698c=-1, u8@0x10fee0=0xff, @0x5aeb4, u8@0x106731=0xff, s32@0x11c41c=1, u8@0x10fddc=0; resetGrenade @0x4b9d8; checkMoreFieldSpawn @0x55204; loop party 0x558ea..0x55978 (recoloca/dropea units del array de punteros) |
+| 8 | 0x559cc | paso=8; checkAutoLootItem @0x4f070; **setGameStatusGamePlaying(1) @0x4a8c4** (restaura playing); fn_49f5c != 0 -> putNewAlert(1, 0x15); doble fn_50d90 (getCashDungeonPlayStruct @0x50d90): si (s8)*p == 1 -> *p2 = 2, setGamePlayStatus(2) @0x22850, setGameStatusGamePlaying(1), startEventPlayTime(0xe1<<3 = 0x708) @0x261a8, *0x7d01c = 0xe1<<6 = 0x3840 (o 0x4650 si *0x1062e8 != 0), putEvent(2,0x1a,0,0); si s16@0x106744 == 1 -> =2, startEventPlayTime(0x96<<3 = 0x4b0), putEvent(2,0x1c,0,0); si s16@0x106744 == 2 && MAP_DATA[cur].+0x16 == 5 && s16@0x110a1c == cur && u8@0x110a12 == 0 -> fn_46df8(MAP_DATA[cur].+6, 1) -> r4, fn_1ad7c(s16@0x110a1a, s16@0x110a18, (s8)r4) [str 0x771d4], dropUnit(board, tx, ty, (s8)r4, 1) @0x238cc, fn_58df0(r4, 0xa) @0x58df0; bloque final 0x55ae4..0x55b3e (parcial: reposicion party + auto-walk): si u8@0x106739 != 0 && u8@0x106738 == 0 && fn_34614() != 0 && *0x106734 - *0x110f03 > 0xc8 -> fn_4cfb8((s8)*0xb875c) [rodata 0x75], fn_494b4, fn_58a20(0x1b, *0x106738), fn_48ff8(0, 0xaaaaaa) [str 0x7689b], *0x106734 = *0x110f03; SIEMPRE u8@0x106738 = 0 al final |
+
+`loadMap` (paso 2) ANTES que `loadTile` (paso 3): por eso los flags=1 de
+rango de loadTile sobreviven (loadMap ya limpio los flags al parsear).
+
+### 7.3 setGameStatusGamePlaying @0x4a8c4 (COMPLETA)
+
+`r3 = (modo != 0 && modo != 2) ? modo : *(u8*)0x110f00` (status aux,
+GOT 0x79378); switch (p); TODOS los casos escriben `*status_aux = r3`:
+
+| p | target | stores + llamadas |
+|---|--------|-------------------|
+| 0 | 0x4a932 | modo=0; u8@0x10674b=8; paso=0; BGM_StopMusic @0x7c124; stop @0x68b48; s32@0x11c3fc=-1; u8@0x10fb20=getRandom(0x42) @0x7baf4; setGameReadyStatus(2) @0x579e0 |
+| 1 | 0x4a90a | modo=1; u8@0x110f05=8; u8@0x10674a=0; s32@0x11c41c=1; u8@0x10fddc=0; GL_SetFontType @0x7c278 |
+| 2 | 0x4a9d8 | modo=2; fn_4a77c |
+| 5 | 0x4a978 | modo=5; s32@0x110a34=0x1e; fn_58a20(0xc, 0) |
+| 0xa | 0x4a96c | si s32@0x10fdc8 == 3 -> salta a 0x4a8e0 con r5=1 = switch(1); si no modo=0xa |
+| 0xb | 0x4a98c | modo=0xb; *(s32*)*(0x79a50)=0 (ptr 0xc4d9e); fn_70280(0, str 0x76fcc) + fn_70280(1, str 0x76fe1) @0x60280; fn_58a20(9, 1) |
+| 0xc | 0x4a9bc | modo=0xc; u8@0x10fdcc=0 (GOT 0x79b0c; DISTINTO de 0x10fddc); *(u8*)*(0x79a4c)=0 (ptr 0xc42a9); *(s32*)*(0x79a50)=0 |
+| default (3/4/6..9) | 0x4a906 | modo = p |
+
+### 7.4 Teleport (accion 11 de runResult) @0x2639a..0x26462
+
+- C != 0 -> `bl 0x27582` = continue (la cola del loop, NO una llamada).
+- `nextFieldMap = (s16)op` @0x263b6.
+- `removeUnitPosition(board, cPtO(px), cPtO(py), (s8)lider[0])` @0x23598
+  (lider = *(0x79318) = 0x11181c; byte 0 = id del pool, px/py +0x92/+0x94).
+- `lider.px = cOtP(tile_x)`, `lider.py = cOtP(tile_y)` (cOtP = v*18+9
+  @0x60d04) @0x263f8/0x2640c.
+- Si `cur == next` (mismo mapa): `dropUnit(board, cPtO(px), cPtO(py), uid, 0)`
+  @0x26454 **leyendo los px/py YA actualizados** (quirk: cPtO(cOtP(D)) != D
+  para D negativo) + `setGameStatusGamePlaying(1)`.
+- Si no: `setGameStatusGamePlaying(0)` = maquina de recarga.
+- Port: `zone_teleport` en zone.c; hook `on_teleport(ev, op, D, A)`.
+
+### 7.5 Warp-gate (case 7 de runResult, C==0x11) @0x26adc..0x26b1e
+
+`warp_gate` u8 @0x106980 (GOT 0x7957c): si == 0 -> continue; si no:
+`nextFieldMap = *(s16*)0x106986` (GOT 0x79580), `lider.px = *(s16*)0x106984`,
+`lider.py = *(s16*)0x106982` (GOT 0x79584/0x79588; PIXELES DIRECTOS, sin
+cOtP), `warp_gate = 0`, `setGamePlayStatus(2) @0x22850`,
+`setGameStatusGamePlaying(0)`. Los escritores de los globals de warp viven
+en la ruta checkAndDo (sin portear); Port: `zone_warp_gate` expuesto en
+zone.c, sin cablear aun en el demo.
 
 ## 8. Pendientes del subsistema mapa
 

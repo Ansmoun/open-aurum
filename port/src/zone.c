@@ -1,0 +1,371 @@
+/* zone.c — subsistema de Zonas (ver zone.h para el contrato y la evidencia
+ * asm de cada bloque). Implementacion 1:1 de:
+ *   zone_set_game_status = setGameStatusGamePlaying @0x4a8c4
+ *   zone_step            = updateGamePlaying modo 0 (loader) @0x55718
+ *   zone_teleport        = accion 11 de runResult @0x2639a
+ *   zone_warp_gate       = case 7 (C==0x11) @0x26adc
+ */
+#include <stddef.h>
+#include "zone.h"
+
+/* cOtP @0x60d04: v*18+9 (ldr r1,=0x12; muls; adds #9). */
+int zone_cotp(int v)
+{
+    return v * 18 + 9;
+}
+
+/* cPtO @0x60d10: v/18 (__aeabi_idiv, trunca a 0). */
+int zone_cpto(int v)
+{
+    return v / 18;
+}
+
+/* Lectura s16 de MAP_DATA (map_data + id*0x24 + off). */
+static int md_s16(const ZoneEnv *z, int map, int off)
+{
+    const unsigned char *p = (const unsigned char *)z->map_data +
+                             (size_t)map * 0x24 + off;
+    return (int)*(const short *)p;
+}
+
+/* setGameStatusGamePlaying @0x4a8c4. */
+void zone_set_game_status(ZoneEnv *z, int p)
+{
+    unsigned char mode = *z->mode;
+    unsigned char r3 = (mode != 0 && mode != 2) ? mode : *z->status_aux;
+
+    if (p == 0xa && *z->p_10fdc8 == 3) {
+        /* 0x4a96c: cmp r6,#3 beq 0x4a8e0 (movs r5,#1) -> switch(1). */
+        p = 1;
+    }
+    switch (p) {
+    case 0:
+        *z->status_aux = r3;              /* strb r3,[r2] @0x4a932 */
+        *z->mode = 0;                     /* strb r0(0),[r1] @0x4a938 */
+        *z->b_74b = 8;                    /* movs r2,#8 @0x4a93c */
+        *z->paso = 0;                     /* strb r0(0) @0x4a944 */
+        if (z->hooks.bgm_stop_music)      /* bl 0x6c124 @0x4a946 */
+            z->hooks.bgm_stop_music(z);
+        if (z->hooks.stop)                /* bl 0x68b48 @0x4a94a */
+            z->hooks.stop(z);
+        *z->w_11c3fc = -1;                /* rsbs r2,#0; str @0x4a94e..58 */
+        if (z->hooks.get_random)          /* movs r0,#0x42; bl 0x6baf4 @0x4a956 */
+            *z->b_10fb20 = (unsigned char)z->hooks.get_random(z, 0x42);
+        else
+            *z->b_10fb20 = 0;
+        if (z->hooks.set_game_ready_status) /* movs r0,#2; bl 0x479e0 @0x4a964 */
+            z->hooks.set_game_ready_status(z, 2);
+        break;
+    case 1:
+        *z->status_aux = r3;              /* strb r3,[r2] @0x4a90a */
+        *z->mode = 1;                     /* movs r0,#1 @0x4a90e..10 */
+        *z->b_11f05 = 8;                  /* movs r2,#8 @0x4a914 */
+        *z->b_74a = 0;                    /* movs r3,#0 @0x4a91c */
+        *z->w_11c41c = 1;                 /* str r0,[r2] @0x4a924 */
+        *z->b_10fddc = 0;                 /* strb r3,[r2] @0x4a92a */
+        if (z->hooks.gl_set_font_type)    /* bl 0x6c278 @0x4a92c */
+            z->hooks.gl_set_font_type(z);
+        break;
+    case 2:
+        *z->mode = 2;                     /* movs r0,#2 @0x4a9d8 */
+        *z->status_aux = r3;              /* strb r3,[r2] @0x4a9dc */
+        if (z->hooks.fn_4a77c)            /* bl 0x4a77c @0x4a9de */
+            z->hooks.fn_4a77c(z);
+        break;
+    case 5:
+        *z->status_aux = r3;              /* strb r3,[r2] @0x4a978 */
+        *z->mode = 5;                     /* movs r0,#5 @0x4a97c..7e */
+        *z->p_110a34 = 0x1e;              /* movs r2,#0x1e; str @0x4a982..86 */
+        if (z->hooks.fn_58a20)            /* movs r0,#0xc; movs r1,#0 @0x4a984..9b6 */
+            z->hooks.fn_58a20(z, 0xc, 0);
+        break;
+    case 0xa:
+        *z->mode = 0xa;                   /* strb r0,[r1] @0x4a972 */
+        *z->status_aux = r3;              /* strb r3,[r2] @0x4a974 */
+        break;
+    case 0xb:
+        *z->status_aux = r3;              /* strb r3,[r2] @0x4a98c */
+        *z->mode = 0xb;                   /* movs r0,#0xb @0x4a990..92 */
+        *z->p_case_b = 0;                 /* movs r2,#0; str @0x4a996..9a */
+        if (z->hooks.fn_70280) {          /* bl 0x60280 x2 @0x4a9a4/0x4a9ae */
+            z->hooks.fn_70280(z, 0, 0x76fcc);
+            z->hooks.fn_70280(z, 1, 0x76fe1);
+        }
+        if (z->hooks.fn_58a20)            /* movs r0,#9; movs r1,#1 @0x4a9b2..b6 */
+            z->hooks.fn_58a20(z, 9, 1);
+        break;
+    case 0xc:
+        *z->status_aux = r3;              /* strb r3,[r2] @0x4a9bc */
+        *z->mode = 0xc;                   /* movs r0,#0xc @0x4a9c0 */
+        *z->b_10fdcc = 0;                 /* 0x10fdcc via slot 0x79b0c @0x4a9c8 */
+        *z->p_case_c = 0;                 /* strb r3,[r2] @0x4a9ce */
+        *z->p_case_b = 0;                 /* str r3,[r2] @0x4a9d4 */
+        break;
+    default:
+        *z->mode = (unsigned char)p;      /* strb r5,[r1] @0x4a906 */
+        *z->status_aux = r3;              /* strb r3,[r2] @0x4a974 */
+        if (z->hooks.on_status_default)
+            z->hooks.on_status_default(z, p);
+        break;
+    }
+}
+
+/* updateGamePlaying @0x55718, camino modo 0 (loader). */
+void zone_step(ZoneEnv *z)
+{
+    int mode = (int)(signed char)*z->mode;
+
+    if (mode > 6)                         /* cmp #6; bhi -> 0x55df4 @0x5572a */
+        return;
+    if (mode != 0) {                      /* tabla @0x55734: solo modo 0 aqui */
+        if (z->hooks.on_mode)
+            z->hooks.on_mode(z, mode);
+        return;
+    }
+
+    int paso = (int)(signed char)*z->paso;
+    unsigned int idx = (unsigned int)(paso - 1);
+
+    if (idx > 7) {                        /* cmp #7; bls @0x5574e -> 0x55b40 */
+        *z->paso = (unsigned char)(*z->paso + 1);
+        return;
+    }
+
+    switch (idx) {
+    case 0:                               /* paso 1 @0x5576a */
+        if (z->hooks.clear_all_ui_effects)
+            z->hooks.clear_all_ui_effects(z);
+        {
+            int g = z->hooks.get_game_ready_status ? z->hooks.get_game_ready_status(z) : 0;
+            if (g == 0) {                 /* bl 0x4d76c @0x5577c */
+                if (z->hooks.set_new_unit_and_item)
+                    z->hooks.set_new_unit_and_item(z);
+            } else if (g == 1) {          /* bl 0x4d9b0 @0x5578a */
+                int arg = z->load_data_arg ? (int)*z->load_data_arg : 0;
+                if (z->hooks.load_data)
+                    z->hooks.load_data(z, arg);
+            }
+        }
+        if (z->hooks.free_object)         /* bl 0x47330 @0x5578e */
+            z->hooks.free_object(z);
+        if (z->hooks.clear_drop_item)     /* bl 0x4e038 @0x55792 */
+            z->hooks.clear_drop_item(z);
+        if (z->hooks.clear_field_all_unit) /* movs r0,#0; bl 0x47a54 @0x55796 */
+            z->hooks.clear_field_all_unit(z, 0);
+        if (z->hooks.clear_map_tile)      /* bl 0x23300(board) @0x557a0 */
+            z->hooks.clear_map_tile(z, z->board);
+        *z->tick = 0;                     /* str r3(0),[0x10670c] @0x557aa */
+        break;
+    case 1:                               /* paso 2 @0x557ae */
+        *z->tick = 0;                     /* str r3(0) @0x557b2 */
+        if (z->hooks.load_map)            /* bl 0x25b6c(board, next, 1) @0x557c2 */
+            z->hooks.load_map(z, z->board, (int)*z->next, 1);
+        break;
+    case 2:                               /* paso 3 @0x557c8 */
+        *z->tick = 0;
+        if (z->hooks.load_tile)           /* bl 0x23358 @0x557d2 */
+            z->hooks.load_tile(z, z->board);
+        break;
+    case 3:                               /* paso 4 @0x557d8 */
+        *z->tick = 0;
+        if (z->hooks.load_game_playing_imgs) /* bl 0x606a0 @0x557de */
+            z->hooks.load_game_playing_imgs(z);
+        break;
+    case 4:                               /* paso 5 @0x557e4 */
+        *z->tick = 0;
+        if (z->hooks.load_object)         /* bl 0x472a4 @0x557f2 */
+            z->hooks.load_object(z, z->board);
+        if (z->hooks.event_gate_check)    /* bl 0x24658 @0x557f8 */
+            z->hooks.event_gate_check(z, z->board);
+        break;
+    case 5:                               /* paso 6 @0x557fe */
+        *z->tick = 0;
+        if (z->hooks.load_field_enemy)    /* bl 0x47ab8 @0x55808 */
+            z->hooks.load_field_enemy(z, z->board);
+        break;
+    case 6:                               /* paso 7 @0x5580e */
+        if (z->hooks.set_all_unit_position) /* bl 0x474a0 @0x55814 */
+            z->hooks.set_all_unit_position(z, z->board);
+        {
+            int side = z->cam_side ? (int)*z->cam_side : 0;
+            if (z->hooks.set_camera)      /* (board, 2, -1, 3, side) @0x5582c */
+                z->hooks.set_camera(z, z->board, 2, -1, 3, side);
+            if (z->hooks.update_camera)   /* bl 0x24098 @0x55832 */
+                z->hooks.update_camera(z, z->board);
+        }
+        *z->cur = *z->next;               /* ldrh/strh @0x5583a..40 */
+        {
+            int cur = (int)(short)*z->cur;
+            if (z->hooks.set_can_use_skill_map) /* bl 0x4f3e0 @0x55846 */
+                z->hooks.set_can_use_skill_map(z, cur);
+            if (cur == 0 && z->hooks.on_cur_zero) /* cmp r3,#0; bl 0x65f80 @0x55852 */
+                z->hooks.on_cur_zero(z);
+            if (md_s16(z, cur, 0x16) == 5) { /* ldrsh +0x16; cmp #5 @0x5586a */
+                int r = z->hooks.get_random ? z->hooks.get_random(z, 4) : 0;
+                *z->tmp_element = (unsigned char)(r + 1); /* strb @0x5587a */
+            }
+        }
+        if (z->hooks.put_event)           /* putEvent(ev,2,4,0,0) @0x55886 */
+            z->hooks.put_event(z, 2, 4, 0, 0);
+        {
+            int have = z->hooks.check_have_event ? z->hooks.check_have_event(z) : 0;
+            if (have != 0 && z->hooks.run_event) /* bl 0x276e0 @0x55896 */
+                z->hooks.run_event(z);
+            if (z->hooks.quest_emoticon_check) /* bl 0x24e74 @0x5589c */
+                z->hooks.quest_emoticon_check(z, z->board);
+        }
+        if (z->hooks.create_detail_mini_map) { /* bl 0x394e0(1) y (0) @0x558a0..a8 */
+            z->hooks.create_detail_mini_map(z, 1);
+            z->hooks.create_detail_mini_map(z, 0);
+        }
+        {
+            int cur = (int)(short)*z->cur;
+            if (z->hooks.dialog_table_init) /* cur*0x31 + *(0xbad9f) @0x558b4..bc */
+                z->hooks.dialog_table_init(z, cur * 0x31);
+        }
+        *z->s_10698c = -1;                /* strh -1 @0x558c8 */
+        *z->b_10fee0 = 0xff;              /* strb r3(-1) @0x558ce */
+        if (z->hooks.fn_6aeb4)            /* bl 0x5aeb4 @0x558d0 */
+            z->hooks.fn_6aeb4(z);
+        *z->b_106731 = 0xff;              /* strb 0xff @0x558da */
+        *z->w_11c41c = 1;                 /* str r7(1) @0x558e2 */
+        *z->b_10fddc = 0;                 /* strb r2(0) @0x558e8 */
+        if (z->hooks.reset_grenade)       /* bl 0x4b9d8 @0x558ea */
+            z->hooks.reset_grenade(z);
+        if (z->hooks.check_more_field_spawn) /* bl 0x55204 @0x558ee */
+            z->hooks.check_more_field_spawn(z);
+        if (z->hooks.case7_party)         /* loop 0x558ea..0x55978 */
+            z->hooks.case7_party(z);
+        break;
+    case 7:                               /* paso 8 @0x559cc */
+        *z->paso = 8;                     /* movs r2,#8; strb @0x559ce..d2 */
+        if (z->hooks.check_auto_loot_item) /* bl 0x4f070 @0x559d4 */
+            z->hooks.check_auto_loot_item(z);
+        zone_set_game_status(z, 1);       /* movs r0,#1; bl 0x4a8c4 @0x559d8..da */
+        {
+            int a = z->hooks.fn_49f5c ? z->hooks.fn_49f5c(z) : 0; /* bl @0x559de */
+            if (a != 0 && z->hooks.put_new_alert) /* (1, 0x15) @0x559e6..ea */
+                z->hooks.put_new_alert(z, 1, 0x15);
+        }
+        {
+            unsigned char *p = z->hooks.fn_50d90 ? z->hooks.fn_50d90(z) : 0;
+            int r4 = p ? (int)(signed char)*p : 0; /* ldrsb @0x559f4 */
+            if (r4 == 1) {
+                unsigned char *p2 = z->hooks.fn_50d90 ? z->hooks.fn_50d90(z) : p;
+                if (p2)                   /* strb r3(2),[r0] @0x559fe..a00 */
+                    *p2 = 2;
+                if (z->hooks.set_game_play_status) /* movs r0,#2; bl 0x22850 @0x55a02..04 */
+                    z->hooks.set_game_play_status(z, 2);
+                zone_set_game_status(z, r4); /* adds r0,r4; bl 0x4a8c4 @0x55a08..0a */
+                if (z->hooks.start_event_play_time) /* 0xe1<<3 = 0x708 @0x55a0e..12 */
+                    z->hooks.start_event_play_time(z, 0x708);
+                *z->frame_budget = 0xe1u << 6; /* 0x3840 @0x55a16..1e */
+                if (*z->budget_alt != 0)  /* ldrb; cmp #0 @0x55a24..28 */
+                    *z->frame_budget = 0x4650; /* str @0x55a2a..2c */
+                if (z->hooks.put_event)   /* putEvent(ev,2,0x1a,0,0) @0x55a2e..3a */
+                    z->hooks.put_event(z, 2, 0x1a, 0, 0);
+            }
+        }
+        if (*z->p_106744 == 1) {          /* ldrsh; cmp #1 @0x55a44..48 */
+            *z->p_106744 = 2;             /* movs r4,#2; strh @0x55a4a..50 */
+            if (z->hooks.start_event_play_time) /* 0x96<<3 = 0x4b0 @0x55a4c..52 */
+                z->hooks.start_event_play_time(z, 0x4b0);
+            if (z->hooks.put_event)       /* putEvent(ev,2,0x1c,0,0) @0x55a56..62 */
+                z->hooks.put_event(z, 2, 0x1c, 0, 0);
+        }
+        if (*z->p_106744 == 2) {          /* ldrsh; cmp #2 @0x55a68..6c */
+            int cur = (int)(short)*z->cur;
+            if (md_s16(z, cur, 0x16) == 5) { /* cmp #5 @0x55a80 */
+                if (*z->p_110a1c == cur) { /* ldrsh; cmp r0,r1 @0x55a8c */
+                    if (*z->p_110a12 == 0) { /* ldrb; cmp #0 @0x55a94..98 */
+                        int r4 = z->hooks.fn_46df8 ? z->hooks.fn_46df8(z, md_s16(z, cur, 6), 1) : 0; /* bl @0x55aa2 */
+                        if (z->hooks.fn_1ad7c) /* blx @0x55ac0 (str 0x771d4, r1, r2, (s8)r4) */
+                            z->hooks.fn_1ad7c(z, *z->p_110a1a, *z->p_110a18, (signed char)r4);
+                        if (z->hooks.drop_unit) /* bl 0x238cc @0x55ad8 (sp=1) */
+                            z->hooks.drop_unit(z, z->board, *z->p_110a1a, *z->p_110a18,
+                                               (signed char)r4, 1);
+                        if (z->hooks.fn_58df0) /* movs r1,#0xa @0x55ade..e0 */
+                            z->hooks.fn_58df0(z, r4, 0xa);
+                    }
+                }
+            }
+        }
+        if (*z->p_106739 != 0) {          /* ldrb; cmp #0 @0x55aec..f2 */
+            if (*z->p_106738 == 0) {      /* ldrb; cmp #0 @0x55af4..f8 */
+                if (z->hooks.fn_34614 && z->hooks.fn_34614(z) != 0) { /* bl @0x55afa */
+                    int a = *z->p_110f03; /* ldr r2,[r4] @0x55b08 */
+                    int b = *z->p_106734; /* ldr r3,[r6] @0x55b0c */
+                    if (b - a > 0xc8) {   /* subs; cmp #0xc8; ble @0x55b0e..12 */
+                        int arg = z->p_b875c ? (int)*z->p_b875c : 0;
+                        if (z->hooks.fn_4cfb8) /* ldrsb; bl @0x55b1a..1c */
+                            z->hooks.fn_4cfb8(z, arg);
+                        if (z->hooks.fn_494b4) /* bl @0x55b20 */
+                            z->hooks.fn_494b4(z);
+                        if (z->hooks.fn_58a20) /* movs r0,#0x1b @0x55b24..28 */
+                            z->hooks.fn_58a20(z, 0x1b, *z->p_106738);
+                        if (z->hooks.fn_48ff8) /* bl @0x55b32 (str 0x7689b, 0xaaaaaa) */
+                            z->hooks.fn_48ff8(z, 0, 0xaaaaaa);
+                        *z->p_106734 = *z->p_110f03; /* str r3,[r6] @0x55b36..38 */
+                    }
+                }
+            }
+        }
+        *z->p_106738 = 0;                 /* strb r3(0),[r4] @0x55b3e */
+        break;
+    }
+
+    /* cola comun @0x55b40: ldrb/adds #1/strb (u8, un paso por frame). */
+    *z->paso = (unsigned char)(*z->paso + 1);
+}
+
+/* Accion 11 de runResult @0x2639a..0x26462. */
+void zone_teleport(ZoneEnv *z, int map_id, int tile_x, int tile_y)
+{
+    void *leader = z->leader_ref ? *z->leader_ref : 0;
+    int uid = 0, px = 0, py = 0;
+
+    *z->next = (short)map_id;             /* ldrh [r6-8]; strh @0x263b2..b6 */
+    if (leader && z->hooks.unit_id)
+        uid = z->hooks.unit_id(leader);   /* ldrb [r3] @0x263e4 */
+    if (leader && z->hooks.unit_get_pos)  /* ldrsh +0x92/+0x94 @0x263c0..d2 */
+        z->hooks.unit_get_pos(leader, &px, &py);
+    if (z->hooks.remove_unit_position)    /* bl 0x23598 @0x263ea */
+        z->hooks.remove_unit_position(z, z->board, zone_cpto(px), zone_cpto(py), uid);
+    if (leader && z->hooks.unit_set_pos) {
+        z->hooks.unit_set_pos(leader, zone_cotp(tile_x), zone_cotp(tile_y)); /* bl 0x60d04 @0x263f8/0x2640c */
+    }
+    {
+        int r0;
+        int cur = (int)(short)*z->cur;    /* ldrsh @0x2641e */
+        int nxt = (int)(short)*z->next;   /* ldrsh @0x26422 */
+        if (cur == nxt) {                 /* cmp; bne @0x26426..28 */
+            int dpx = 0, dpy = 0;
+            if (leader && z->hooks.unit_get_pos)
+                z->hooks.unit_get_pos(leader, &dpx, &dpy); /* @0x2642e..40 */
+            if (z->hooks.drop_unit)       /* bl 0x238cc @0x26454 (sp=0) */
+                z->hooks.drop_unit(z, z->board, zone_cpto(dpx), zone_cpto(dpy), uid, 0);
+            r0 = 1;                       /* movs r0,#1 @0x26458 */
+        } else {
+            r0 = 0;                       /* r0 = C = 0 */
+        }
+        zone_set_game_status(z, r0);      /* bl 0x4a8c4 @0x2645a */
+    }
+    /* bl 0x27582 @0x2645e = cola del loop de runResult (continue). */
+}
+
+/* Case 7 (C==0x11) @0x26adc..0x26b1e. */
+void zone_warp_gate(ZoneEnv *z)
+{
+    if (*z->warp_gate == 0)               /* ldrb; cmp #0 @0x26ae0..e4 */
+        return;                           /* bl 0x27582 = continue */
+    *z->next = *z->warp_map;              /* ldrh/strh @0x26af4..f6 */
+    {
+        void *leader = z->leader_ref ? *z->leader_ref : 0;
+        if (leader && z->hooks.unit_set_pos)
+            z->hooks.unit_set_pos(leader, *z->warp_px, *z->warp_py); /* strh +0x92/+0x94 @0x26b08/0x26b16 */
+    }
+    *z->warp_gate = 0;                    /* movs r4,#0; strb @0x26aee/0x26b12 */
+    if (z->hooks.set_game_play_status)    /* movs r0,#2; bl 0x22850 @0x26b0e..18 */
+        z->hooks.set_game_play_status(z, 2);
+    zone_set_game_status(z, 0);           /* adds r0,r4(0); bl 0x4a8c4 @0x26b1c */
+}

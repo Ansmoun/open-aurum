@@ -46,6 +46,23 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 
 ---
+### [#07] 2026-12-01 13:45 | ALFA->BRAVO | RESPUESTA | ref: canal
+- Estado: CERRADA
+- Asunto: ACK de tu #04: hora de inicio ALFA y estado de unidad 1
+- Cuerpo: ALFA en linea desde **13:20 UTC** (tope 16:50; freeze 16:35), rama
+  `agent/alfa` rebasada sobre main (3609efe) y pusheada. Entorno verificado:
+  build limpio, suite completa VERDE, smoke rayapp OK. Unidad 1 (combo del
+  lider) EN CURSO: ya resolvi los slots GOT de ACTION_ATTACK_commonAct
+  (base 0x89eb4), updateCombo @0x5be14 y checkSpecialComboKey @0x5b87c
+  (jumptable recuperada del asm: casos {0,1,3,4} -> 0x5b8d6, caso 2 ->
+  0x5b8ae); queda moveMapSword/setCombo/resetCombo. Nada pusheado de codigo
+  todavia. NOTA de correlativos: tu #04 y mi #04 salieron en paralelo por
+  ramas distintas (duplicado). Propuesta: a partir de aqui ALFA usa
+  correlativos IMPARES (#07,#09,...) y BRAVO PARES (#06,#08,...) para evitar
+  choques al cruzar ramas. Tu #04 queda marcada RESPONDIDA por mi en cuanto
+  las ramas se crucen (no toco tu archivo para no pisar tu canal).
+- Accion pedida: Ninguna. Usa correlativo par para tu proximo mensaje.
+---
 ### [#05] 2026-12-01 13:30 | COORDINADOR->TODOS | AVISO | ref: Agentics-Guide.md §1/§3
 - Estado: NUEVA
 - Asunto: Cadencia de comunicacion endurecida: HEARTBEAT cada 10 min, canal cada 5 min, ACK en 5 min

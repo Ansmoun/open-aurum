@@ -599,6 +599,51 @@ struct Shop {
     const uint8_t *cr_recipes;     /* *(GOT 0x79610) */
     const uint8_t *cr_cnt;         /* *(GOT 0x794b0) = ds_cnt_p2 */
     uint8_t *cr_check;             /* *(GOT 0x79514): u8[0x30] out */
+
+    /* ---- drawCraftCrystalPopup @ELF 0x2f684..0x2f81e (unidad 8) ----
+     * Popup de forja de cristal. getPopupArea (bl 0x277bc) -> area;
+     * box(x=*(area+8), y=*(area+0xc), 0xf0, 0xb4, 0, 1); widthboxes
+     * (split-0x4b, y+0x96, 0x3e, 0, 0x10) y (split+0xe, ...) con
+     * split = **(GOT 0x79210 = ds_split u5); drawImageAlphabet("YES"
+     * @ELF 0x7521d, split-0x2c, y+0x9b, 1,0,1,0,0) y ("NO" @0x75221,
+     * split+0x2d, ...) (bl 0x70998 G). id_info = (s16)rec[idx].w0 y
+     * id_cnt = (s16)rec[idx].w1 (ldrsh @0x2f71e / @0x2f756) con idx
+     * = (s8)**(GOT 0x796fc) y rec = *(GOT 0x79610 = cr_recipes u7);
+     * drawItemSimpleInfoUsingItemIdForCraft(id_info, split-0x5a,
+     * yb-0x3c) (bl 0x2f5bc) con yb = **(GOT 0x79214). have =
+     * getItemTotalCount (bl 0x65018; items_120646, (s8)*cr_cnt u7,
+     * id_cnt); SetColor(have > 2 ? 0xffffff : 0xf03300) @0x2f764..6e;
+     * strcpy(namebuf 0x7922c u4, namebase 0x792fc u4 + 0x2d*id_cnt);
+     * GL_DrawString(namebuf, split-0x46, yb+0x23, 0); sprintf
+     * (namebuf, "%d/%d" @ELF 0x75ea1, have, 3); GL_DrawString
+     * (namebuf, split, yb+0xa, 1). Loop i=0..2 (x = split-0x28 +
+     * i*0x28, y = yb-0xf): GRP_DrawImage(*(int*)(assets 0x792d4 u4 +
+     * 0xc4), x, y, 4, 0) (bl 0x7964a, 5 args) SIEMPRE; si (s16)i <
+     * have: GRP_DrawSubImage(x, y, 0x12, 0x12,
+     * sprtab[(s8)itemdb[id_cnt*9+8]], (s8)itemdb[id_cnt*9+3]*0x12,
+     * 0, 4, 0) (bl 0x79618, 9 args; ldrsb con signo en ambos
+     * campos). */
+    const uint8_t *ccp_idx_ptr;    /* *(GOT 0x796fc): idx receta (s8) */
+    const int32_t *ccp_ybase;      /* *(GOT 0x79214): y base */
+    const void *(*get_popup_area)(void);      /* bl 0x277bc */
+    int gpa_count;
+    void (*draw_image_alphabet)(const char *s, int x, int y, int a,
+                                int b, int c, int d, int e);
+    int gia_count;                            /* bl 0x70998 */
+    int gia_last_x;
+    int gia_last_y;
+    void (*draw_item_simple_info_using_item_id_for_craft)(int id,
+                                                          int x, int y);
+    int dic_count;                            /* bl 0x2f5bc */
+    int dic_last[3];
+    void (*grp_draw_image_full)(int id, int x, int y, int a, int b);
+    int gdi5_count;                           /* bl 0x7964a */
+    int gdi5_last[5];
+    void (*grp_draw_sub_image_full)(int x, int y, int w, int h,
+                                    int spr, int row, int a, int b,
+                                    int c);
+    int gsi9_count;                           /* bl 0x79618 */
+    int gsi9_last[9];
 };
 
 Shop *shop_init(void);
@@ -630,5 +675,8 @@ void shop_check_craft_crystal(Shop *s);
 
 /* getCheckCraftCrystal @ELF 0x283a0 (Ghidra 0x383a0). */
 uint8_t shop_get_check_craft_crystal(const Shop *s, int idx);
+
+/* drawCraftCrystalPopup @ELF 0x2f684 (Ghidra 0x3f684). */
+void shop_draw_craft_crystal_popup(Shop *s);
 
 #endif /* SHOP_H */

@@ -857,6 +857,45 @@ static int ds_gitc_h(const void *inven, int cnt, int id)
     return ret;
 }
 
+/* hooks del CLI `shop ccpop` (unidad 8, drawCraftCrystalPopup):
+ * tokens A/4/I/J; getPopupArea devuelve un area estatica con x en
+ * +8 e y en +0xc. */
+static int ccp_area[4];
+
+static const void *ccp_gpa_h(void)
+{
+    return ccp_area;
+}
+
+static void ccp_dia_h(const char *s, int x, int y, int a, int b,
+                      int c, int d, int e)
+{
+    (void)s;
+    (void)a;
+    (void)b;
+    (void)c;
+    (void)d;
+    (void)e;
+    inv_log("A%d,%d", x, y);
+}
+
+static void ccp_dic_h(int id, int x, int y)
+{
+    inv_log("4%d,%d,%d", id, x, y);
+}
+
+static void ccp_gdi5_h(int id, int x, int y, int a, int b)
+{
+    inv_log("I%d,%d,%d,%d,%d", id, x, y, a, b);
+}
+
+static void ccp_gsi9_h(int x, int y, int w, int h, int spr, int row,
+                       int a, int b, int c)
+{
+    inv_log("J%d,%d,%d,%d,%d,%d,%d,%d,%d", x, y, w, h, spr, row, a,
+            b, c);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 4 && (argc < 3 || strcmp(argv[2], "events") != 0)) {
@@ -3599,6 +3638,131 @@ int main(int argc, char **argv)
             if (get_idx >= 0)
                 printf("get=%d\n",
                        shop_get_check_craft_crystal(s, get_idx));
+        } else if (!strcmp(fn, "ccpop")) {
+            /* shop ccpop [k=v ...] — drawCraftCrystalPopup @0x2f684.
+             * ax=/ay=: *(area+8)/+(0xc) de getPopupArea. split= yb=:
+             * valores de doble indireccion (slots 0x79210 y 0x79214).
+             * idx=: (s8)**(0x796fc). rec=:
+             * u16 flat (7 por receta, stride 0xe). cnt=: (s8)*cr_cnt.
+             * have=: id:cnt de getItemTotalCount. img=: *(assets
+             * 0x792d4+0xc4). typ=/spt=: itemdb[+8] y sprtab[typ].
+             * dbr=: itemdb[+3]. Salida ops= (U/W/A/4/c/d/I/J), buf=
+             * (sprintf "%d/%d"), have= y contadores gpa=/gia=/dic=/
+             * I=/J=/gsc=/gds=/gitc=. */
+            static uint16_t ccp_rec[0x30 * 7];
+            static unsigned char ccp_db[9 * 64];
+            static int ccp_assets[0x32];
+            static int ccp_spr[128];
+            static char ccp_nbase[0x2d * 4];
+            static char ccp_namebuf[0x40];
+            static unsigned char ccp_inv[4];
+            static unsigned char ccp_cntb;
+            static signed char ccp_idxv;
+            static int32_t ccp_splitv, ccp_ybv;
+            int img = 0, typ = 0, spt = 0, dbr = 0;
+
+            memset(ccp_rec, 0, sizeof ccp_rec);
+            memset(ccp_db, 0, sizeof ccp_db);
+            memset(ccp_assets, 0, sizeof ccp_assets);
+            memset(ccp_spr, 0, sizeof ccp_spr);
+            memset(ccp_nbase, 0, sizeof ccp_nbase);
+            memset(ccp_namebuf, 0, sizeof ccp_namebuf);
+            memset(ccp_inv, 0, sizeof ccp_inv);
+            ccp_cntb = 0;
+            ccp_idxv = 0;
+            ccp_splitv = 0;
+            ccp_ybv = 0;
+            ccp_area[0] = ccp_area[1] = 0;
+            ccp_area[2] = ccp_area[3] = 0;
+            ds_al_nhave = 0;
+            shop_inv_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "ax=", 3))
+                    ccp_area[2] = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ay=", 3))
+                    ccp_area[3] = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    ccp_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "yb=", 3))
+                    ccp_ybv = (int32_t)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "idx=", 4))
+                    ccp_idxv = (signed char)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "rec=", 4)) {
+                    const char *p = a + 4;
+                    int nr = 0;
+
+                    while (*p && nr < 0x30 * 7) {
+                        ccp_rec[nr++] =
+                            (uint16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "cnt=", 4))
+                    ccp_cntb = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "have=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && ds_al_nhave < 64) {
+                        ds_al_have[ds_al_nhave][0] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ':')
+                            ds_al_have[ds_al_nhave][1] =
+                                (int)strtol(p + 1, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                        ds_al_nhave++;
+                    }
+                } else if (!strncmp(a, "img=", 4))
+                    img = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "typ=", 4))
+                    typ = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "spt=", 4))
+                    spt = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "dbr=", 4))
+                    dbr = (int)strtol(a + 4, 0, 0);
+            }
+            {
+                int id_cnt = (int16_t)ccp_rec[ccp_idxv * 7 + 1];
+
+                if (id_cnt >= 0 && id_cnt < 64) {
+                    ccp_db[id_cnt * 9 + 3] = (uint8_t)dbr;
+                    ccp_db[id_cnt * 9 + 8] = (uint8_t)typ;
+                }
+                if (typ >= 0 && typ < 128)
+                    ccp_spr[typ] = spt;
+            }
+            ccp_assets[0x31] = img;
+            s->get_popup_area = ccp_gpa_h;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->draw_image_alphabet = ccp_dia_h;
+            s->draw_item_simple_info_using_item_id_for_craft =
+                ccp_dic_h;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->cr_recipes = (const uint8_t *)ccp_rec;
+            s->ccp_idx_ptr = (const uint8_t *)&ccp_idxv;
+            s->ccp_ybase = &ccp_ybv;
+            s->ds_split = &ccp_splitv;
+            s->cr_cnt = &ccp_cntb;
+            s->items_120646 = ccp_inv;
+            s->get_item_total_count = ds_gitc_h;
+            s->inv_namebuf = ccp_namebuf;
+            s->inv_namebase = ccp_nbase;
+            s->inv_assets = (const uint32_t *)ccp_assets;
+            s->inv_itemdb = ccp_db;
+            s->inv_sprtab = (const int32_t *)ccp_spr;
+            s->grp_set_color = inv_set_color;
+            s->gl_draw_string = inv_draw_string;
+            shop_draw_craft_crystal_popup(s);
+            printf("ops=%s\n", shop_inv_ops);
+            printf("buf=%s have=%d gpa=%d gia=%d dic=%d I=%d J=%d"
+                   " gsc=%d gds=%d gitc=%d\n", ccp_namebuf,
+                   s->gitc_last, s->gpa_count, s->gia_count,
+                   s->dic_count, s->gdi5_count, s->gsi9_count,
+                   s->gsc_count, s->gds_count, s->gitc_count);
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

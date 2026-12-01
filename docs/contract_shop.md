@@ -552,8 +552,68 @@ Rango verificado instruccion a instruccion (capstone; prologo `push
   get=0x2F, have negativo, count (s8) negativo, ids 0x8000/0x7FFF,
   sin script have, limite 0xFF, par/impar, cnt 0).
 
-## 10. Pendiente
+## 10. Port unidad 8 — drawCraftCrystalPopup @ELF 0x2f684..0x2f81e
+   (Ghidra 0x3f684)
+
+Rango verificado instruccion a instruccion (capstone; prologo `push
+{r4,r5,r6,r7,lr}` + `sub sp,#0x34` @0x2f684, epilogo @0x2f81c).
+Popup de forja de cristal; consume los datos de las unidades 6/7.
+
+- **Area**: getPopupArea() (bl 0x277bc @0x2f688, hook fn-ptr
+  `get_popup_area` + contador gpa); drawGameUIBox(*(area+8),
+  *(area+0xc), 0xf0, 0xb4, 0, 1) (bl 0x71670 @0x2f6a0, token U).
+- **Boxes**: split = **(GOT 0x79210 = ds_split u5); widthboxes
+  (split-0x4b, y+0x96, 0x3e, 0, 0x10) y (split+0xe, ...) (bl 0x71964,
+  token W).
+- **Alfabeto**: drawImageAlphabet("YES" @ELF 0x7521d, split-0x2c,
+  y+0x9b, 1, 0, 1, 0, 0) y ("NO" @ELF 0x75221, split+0x2d, ...)
+  (bl 0x70998 @0x2f6e8/0x2f702, hook `draw_image_alphabet` 8 args,
+  token A).
+- **Ids**: idx = (s8)**(GOT 0x796fc) (ldrsb @0x2f71a; nuevo slot
+  `ccp_idx_ptr`); rec = *(GOT 0x79610 = cr_recipes u7);
+  id_info = (s16)rec[idx].w0 (ldrsh +0 @0x2f71e) e id_cnt =
+  (s16)rec[idx].w1 (ldrsh +2 @0x2f756) — el popup MUESTRA w0 pero
+  CONTABILIZA w1.
+- **ybase**: yb = **(GOT 0x79214) (nuevo slot `ccp_ybase`).
+- **Item info**: drawItemSimpleInfoUsingItemIdForCraft(id_info,
+  split-0x5a, yb-0x3c) (bl 0x2f5bc @0x2f728, hook token 4) — la
+  funcion real @0x3f5bc queda pendiente de port 1:1.
+- **Contador**: have = getItemTotalCount(items_120646 (GOT 0x79314),
+  (s8)*cr_cnt (GOT 0x794b0), id_cnt) (bl 0x65018 @0x2f75c, contadores
+  gitc_* compartidos con unidades 6/7).
+- **Color**: SetColor(have > 2 ? 0xffffff : 0xf03300) (@0x2f764..6e,
+  cmp ble con signo; blanco si hay >= 3 cristales).
+- **Nombre y cantidad**: strcpy(namebuf (GOT 0x7922c u4), namebase
+  (GOT 0x792fc u4) + 0x2d*id_cnt) @0x2f784; GL_DrawString(namebuf,
+  split-0x46, yb+0x23, 0) @0x2f794; sprintf(namebuf, "%d/%d"
+  @ELF 0x75ea1, have, 3) @0x2f7a2 (cantidad fija 3, no viene de
+  receta); GL_DrawString(namebuf, split, yb+0xa, 1) @0x2f7b0
+  (tokens d).
+- **Loop de cristales** (i = 0..2, x = split-0x28 + i*0x28, y =
+  yb-0xf): GRP_DrawImage(*(int*)(assets (GOT 0x792d4 u4) + 0xc4), x,
+  y, 4, 0) (bl 0x7964a @0x2f7cc, hook `grp_draw_image_full` 5 args,
+  token I) SIEMPRE; si (s16)i < have (cmp bge @0x2f7d6): GRP_DrawSub
+  Image(x, y, 0x12, 0x12, sprtab[(s8)itemdb[id_cnt*9+8]],
+  (s8)itemdb[id_cnt*9+3]*0x12, 0, 4, 0) (bl 0x79618 @0x2f810, hook
+  `grp_draw_sub_image_full` 9 args, token J; ldrsb con signo en
+  +8/+3 de la entry 9B del itemdb; sprtab indexada por el tipo x4).
+- **Port** (port/src/shop.c): `shop_draw_craft_crystal_popup(Shop*)`
+  + helpers `ds_image_alphabet`/`ds_info_craft`/`ds_image_full`/
+  `ds_sub_image_full`; reutiliza ds_ui_box/ds_ui_width_box,
+  inv_set_color (gsc) e inv_draw_string (gds) de unidades 4/5.
+- **CLI**: `shop ccpop ax= ay= split= yb= idx= rec= cnt= have= img=
+  typ= spt= dbr=`; salida `ops=` (U/W/A/4/c/d/I/J), `buf=` (resultado
+  del sprintf), `have=` y contadores `gpa=/gia=/dic=/I=/J=/gsc=/
+  gds=/gitc=`.
+- **Golden**: tests/shop_ccpop_test.py, espejo independiente — 10
+  casos S1-S10 VERDE (have 5/2/3/0/300/-2, idx 2, coordenadas 0,
+  id w0 negativo, count (s8) negativo).
+
+## 11. Pendiente
 1. Confirmar firma real de shopKey/shopTouch con los callers (loop de
    input del estado de tienda).
-2. Corroboracion cruzada BRAVO de las unidades 1-7 (canal #45/#49/#55/
-   #57/#58/#59).
+2. Corroboracion cruzada BRAVO de las unidades 1-8 (canal #45/#49/#55/
+   #57/#58/#59/#60).
+3. drawItemSimpleInfoUsingItemIdForCraft @ELF 0x2f5bc (llamado por la
+   unidad 8, hoy hook): port 1:1 si hay tiempo.
+4. drawCraftItemPopup @ELF 0x2f864 (hermano del popup de cristal).

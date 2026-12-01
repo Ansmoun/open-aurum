@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* Limite del tab1 cursor+/lateral+: (int)(cnt<<0x18) >> 0x16 (asrs
  * aritmetico @0x3708c..0x3708e / @0x37196..0x37198). */
@@ -1843,4 +1844,152 @@ uint8_t shop_get_check_craft_crystal(const Shop *s, int idx)
     return s->cr_check ? s->cr_check[idx] : 0;
                                             /* ldrb r0,[r3,r0]
                                              * @0x283a6, sin limites */
+}
+
+/* ====== drawCraftCrystalPopup @ELF 0x2f684..0x2f81e (unidad 8) ========= */
+
+static void ds_image_alphabet(Shop *s, const char *str, int x, int y)
+{
+    (void)str;
+    s->gia_count++;
+    s->gia_last_x = x;
+    s->gia_last_y = y;
+    if (s->draw_image_alphabet)
+        s->draw_image_alphabet(str, x, y, 1, 0, 1, 0, 0);
+                                            /* bl 0x60998 */
+}
+
+static void ds_info_craft(Shop *s, int id, int x, int y)
+{
+    s->dic_count++;
+    s->dic_last[0] = id;
+    s->dic_last[1] = x;
+    s->dic_last[2] = y;
+    if (s->draw_item_simple_info_using_item_id_for_craft)
+        s->draw_item_simple_info_using_item_id_for_craft(id, x, y);
+                                            /* bl 0x2f5bc */
+}
+
+static void ds_image_full(Shop *s, int id, int x, int y, int a, int b)
+{
+    s->gdi5_count++;
+    s->gdi5_last[0] = id;
+    s->gdi5_last[1] = x;
+    s->gdi5_last[2] = y;
+    s->gdi5_last[3] = a;
+    s->gdi5_last[4] = b;
+    if (s->grp_draw_image_full)
+        s->grp_draw_image_full(id, x, y, a, b);
+                                            /* bl 0x6964a */
+}
+
+static void ds_sub_image_full(Shop *s, int x, int y, int w, int h,
+                              int spr, int row, int a, int b, int c)
+{
+    s->gsi9_count++;
+    s->gsi9_last[0] = x;
+    s->gsi9_last[1] = y;
+    s->gsi9_last[2] = w;
+    s->gsi9_last[3] = h;
+    s->gsi9_last[4] = spr;
+    s->gsi9_last[5] = row;
+    s->gsi9_last[6] = a;
+    s->gsi9_last[7] = b;
+    s->gsi9_last[8] = c;
+    if (s->grp_draw_sub_image_full)
+        s->grp_draw_sub_image_full(x, y, w, h, spr, row, a, b, c);
+                                            /* bl 0x69618 */
+}
+
+#define CCP_COLOR_OK 0xffffff       /* have > 2 @0x2f844 */
+#define CCP_COLOR_BAD 0xf03300      /* have <= 2 @0x2f848 */
+#define CCP_FMT_STR "%d/%d"         /* @ELF 0x75ea1 */
+#define CCP_STR_YES "YES"           /* @ELF 0x7521d */
+#define CCP_STR_NO "NO"             /* @ELF 0x75221 */
+
+void shop_draw_craft_crystal_popup(Shop *s)
+{
+    const void *area = s->get_popup_area ?
+        s->get_popup_area() : 0;    /* bl 0x277bc @0x2f688 */
+    int bx = 0, by = 0;
+    const uint16_t *recs = (const uint16_t *)s->cr_recipes;
+    int idx, id_info, id_cnt, yb, split, have, i, x;
+
+    if (area) {
+        bx = ((const int32_t *)area)[2];    /* *(area+8) @0x2f694 */
+        by = ((const int32_t *)area)[3];    /* *(area+0xc) @0x2f692 */
+    }
+    s->gpa_count++;
+    ds_ui_box(s, bx, by, 0xf0, 0xb4, 0, 1);
+                                            /* bl 0x61670 @0x2f6a0 */
+    if (!s->cr_recipes || !s->ccp_idx_ptr || !s->ccp_ybase ||
+        !s->ds_split)
+        return;
+    split = *s->ds_split;                   /* [r4] @0x2f6b0 */
+    yb = *s->ccp_ybase;                     /* [r5] @0x2f72c */
+    idx = (int8_t)*s->ccp_idx_ptr;          /* ldrsb @0x2f71a */
+    id_info = (int16_t)recs[idx * 7];       /* ldrsh +0 @0x2f71e */
+    id_cnt = (int16_t)recs[idx * 7 + 1];    /* ldrsh +2 @0x2f756 */
+    ds_ui_width_box(s, split - 0x4b, by + 0x96, 0x3e, 0, 0x10);
+                                            /* bl 0x61964 @0x2f6ba */
+    ds_ui_width_box(s, split + 0xe, by + 0x96, 0x3e, 0, 0x10);
+                                            /* bl 0x61964 @0x2f6ce */
+    ds_image_alphabet(s, CCP_STR_YES, split - 0x2c, by + 0x9b);
+                                            /* bl 0x60998 @0x2f6e8 */
+    ds_image_alphabet(s, CCP_STR_NO, split + 0x2d, by + 0x9b);
+                                            /* bl 0x60998 @0x2f702 */
+    ds_info_craft(s, id_info, split - 0x5a, yb - 0x3c);
+                                            /* bl 0x2f5bc @0x2f728 */
+    have = 0;
+    if (s->items_120646) {
+        s->gitc_count++;
+        s->gitc_last_cnt = s->cr_cnt ? (int8_t)*s->cr_cnt : 0;
+                                            /* ldrsb @0x2f752 */
+        s->gitc_last_id = id_cnt;
+        have = s->get_item_total_count ?
+            s->get_item_total_count(s->items_120646,
+                                    s->gitc_last_cnt, id_cnt) : 0;
+                                            /* bl 0x65018 @0x2f75c */
+        s->gitc_last = have;
+    }
+    inv_set_color(s, have > 2 ? CCP_COLOR_OK : CCP_COLOR_BAD);
+                                            /* cmp r0,#2 ble
+                                             * @0x2f764..6e */
+    if (s->inv_namebuf && s->inv_namebase)
+        strcpy(s->inv_namebuf,
+               (const char *)s->inv_namebase + (size_t)id_cnt * 0x2d);
+                                            /* blx strcpy @0x2f784 */
+    inv_draw_string(s, split - 0x46, yb + 0x23, 0);
+                                            /* bl 0x6c414 @0x2f794 */
+    if (s->inv_namebuf)
+        sprintf(s->inv_namebuf, CCP_FMT_STR, have, 3);
+                                            /* blx sprintf @0x2f7a2 */
+    inv_draw_string(s, split, yb + 0xa, 1); /* bl 0x6c414 @0x2f7b0 */
+    x = split - 0x28;                       /* [sp,0x24]-0x28 @0x2f7bc */
+    for (i = 0; i != 3; i++, x += 0x28) {
+                                            /* cmp r4,#3 @0x2f818 */
+        int img = s->inv_assets ?
+            (int)*(const int32_t *)((const char *)s->inv_assets +
+                                    0xc4) : 0;
+                                            /* [r7,+0xc4] @0x2f7c2 */
+
+        ds_image_full(s, img, x, yb - 0xf, 4, 0);
+                                            /* bl 0x6964a @0x2f7cc */
+        if ((int16_t)i < have) {            /* cmp r3,r0 bge
+                                             * @0x2f7d6..d8 */
+            const uint8_t *db = (const uint8_t *)s->inv_itemdb;
+            int spr = 0, row = 0;
+
+            if (db && s->inv_sprtab) {
+                spr = s->inv_sprtab[(int8_t)db[id_cnt * 9 + 8]];
+                                            /* ldrsb +8, lsls #2,
+                                             * ldr @0x2f7ec..f2 */
+                row = (int8_t)db[id_cnt * 9 + 3] * 0x12;
+                                            /* ldrsb +3, muls 0x12
+                                             * @0x2f7fa..800 */
+            }
+            ds_sub_image_full(s, x, yb - 0xf, 0x12, 0x12, spr, row,
+                              0, 4, 0);     /* bl 0x69618 @0x2f810 */
+        }
+    }
 }

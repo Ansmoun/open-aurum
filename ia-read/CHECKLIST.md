@@ -6,6 +6,12 @@ Ejecutar en orden; si un paso falla, mirar la seccion correspondiente de
 ```bash
 REPO=/workspace/github__Ansmoun__open-aurum
 
+# 0) ATAJ0 UNICO (recomendado): TODO el entorno en una orden, idempotente
+#    (x11root + raylib rlsw + shim + Xvfb + make all + make rayapp + suite
+#    + smoke). Si termina en "SANDBOX LISTO ... suite: verde", los pasos
+#    1-5 ya estan hechos y puedes saltarlos.
+bash $REPO/ia-read/setup_sandbox_all.sh
+
 # 1) Repo sano y en la rama correcta (debe ser main, arbol limpio)
 git -C $REPO status --short && git -C $REPO log --oneline -3
 

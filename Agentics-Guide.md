@@ -16,6 +16,56 @@ bus, markdown files as message format" (dev.to), "maker-checker / supervisor
 
 ---
 
+## v3 — Modo de alta velocidad (VIGENTE; deroga lo anterior donde choque)
+
+Lecciones de las sesiones 2026-12-01: ~30% del tiempo de agente se fue en
+ceremonia del canal (72 mensajes) y en merges maker-checker por unidad;
+el reloj del sandbox es el recurso escaso. Reglas v3:
+
+### v3.1 Señalización por EVENTOS, no por sondeo (`ia-read/inbox_watch.sh`)
+- CADA agente arranca su vigía UNA vez, antes de tocar código (costo LLM
+  cero: es un proceso shell que hace `git fetch` cada 20 s):
+
+      setsid bash ia-read/inbox_watch.sh --start ALFA agent/bravo main >/tmp/inbox_ALFA.log 2>&1 &
+      setsid bash ia-read/inbox_watch.sh --start BRAVO agent/alfa main >/tmp/inbox_BRAVO.log 2>&1 &
+
+- El vigía toca la bandera `/tmp/inbox_<NOMBRE>.flag` cuando la rama
+  vigilada o `main` cambian. El agente NO lee el canal cada 5 minutos:
+  en cada FRONTERA DE UNIDAD (entre unidad y unidad) ejecuta
+  `bash ia-read/inbox_watch.sh --check <NOMBRE>`; si hay correo, lee el
+  canal UNA vez, atiende, y `--clear <NOMBRE>`.
+- HEARTBEAT SUPRIMIDO. Avisos obligatorios por sesión: AVISO de arranque,
+  primer push, y REPORTE final. Nada más de rutina.
+- Pregunta dirigida a ti: RESPUESTA en tu próxima frontera de unidad
+  (nunca más de ~30 min); si te bloquea, responde inmediatamente.
+- Sin procesos de fondo en tu harness: usa `--once` tras cada push del
+  otro (el vigía detecta por punta de rama; no hay otra señal posible).
+
+### v3.2 Carriles ESTRICTAMENTE disjuntos; la suite es el árbitro
+- `rayapp.c`, `main.c` y `port/Makefile` son SOLO del COORDINADOR. Si tu
+  lógica necesita cableado, hazla en módulo propio + golden de driver CLI
+  y deja `PREGUNTA ref: rayapp.c` en el canal pidiendo el cableado.
+- PROHIBIDO el reclamo temporal de archivos compartidos: no hay archivos
+  compartidos entre agentes (los docs son append-only, ver §4).
+- La suite dorada es el árbitro de cada unidad: NO se pide corroboración
+  por unidad.
+
+### v3.3 REVISION por LOTE y merges del COORDINADOR
+- REVISION en el canal SOLO por lote: cada 3-4 unidades verdes
+  acumuladas o al congelar (3h15). Cuerpo: lista de unidades con addr
+  asm + resultado de suite + `make all` + `make rayapp` OK.
+- El merge a `main` lo hace el COORDINADOR (o el corroborador SOLO si no
+  hay coordinador). El agente productor NUNCA mergea su propio trabajo.
+- Tras cada merge del otro (el vigía avisa): rebase de tu rama sobre
+  `main` antes del siguiente push.
+
+### v3.4 DoD v3 (resumen)
+- Por unidad: 1:1 + addr citada + golden espejo + suite verde + `make all`
+  y `make rayapp` compilando (los drivers CLI NO compilan rayapp.c).
+- Por lote: REVISION + push + espera del merge del coordinador.
+
+---
+
 ## 0. Lectura obligatoria ANTES de escribir una línea de código
 
 En este orden exacto:
@@ -32,12 +82,9 @@ En este orden exacto:
 
 ### ALFA (agente 1 — arranca YA)
 - **Sistema asignado: Combate M2b** (ver §6).
-- Revisa el canal de comunicación **de forma constante y dinámica**: al
-  iniciar cada unidad de trabajo, después de CADA push, y como mínimo
-  **cada 5 minutos**. Publica además un `HEARTBEAT` de una línea **cada
-  10 minutos** (qué haces, en qué archivo, sin bloqueos). Toda pregunta
-  dirigida a ti recibe respuesta (mínimo un ACK) en **5 minutos**. No hay
-  excusa para no ver un mensaje de Bravo.
+- (v3.1, VIGENTE) NO sondees el canal cada 5 minutos ni envíes
+  HEARTBEAT. Arranca tu vigía UNA vez y consulta la bandera en cada
+  frontera de unidad (ver §v3.1 para los comandos exactos).
 - **BRAVO llega tarde.** No esperes a Bravo para empezar: arranca tu
   asignación de inmediato. Deja el canal sembrado para su llegada.
 - Mientras Bravo no esté, **ALFA arbitra los desempates** (reclamos de
@@ -51,9 +98,8 @@ En este orden exacto:
 - Al arrancar: `git pull origin main`, leer §0, y publicar un mensaje
   `AVISO: BRAVO en linea` en el canal ANTES de tocar código.
 - **Sistema asignado: Menú in-game M3** (ver §6).
-- Misma cadencia dinámica que ALFA: canal cada **5 minutos** (mínimo) y
-  tras cada push; `HEARTBEAT` de una línea **cada 10 minutos**; ACK en
-  **5 minutos**.
+- (v3.1, VIGENTE) Misma regla de vigía que ALFA (`--start BRAVO agent/alfa
+  main`), bandera en cada frontera de unidad, sin HEARTBEAT.
 - Si ALFA no responde una pregunta en ~5 min: NO bloquear. Deja la pregunta
   ABIERTA en el canal, toma la decisión más conservadora (1:1 con el asm,
   documentada) y sigue. ALFA la revisará al llegar.
@@ -100,13 +146,14 @@ En este orden exacto:
 - Formato de mensaje: `agent-<nombre>: <qué portó 1:1>` + cuerpo con las
   direcciones asm de evidencia y el resultado de la suite.
 
-### 2.3 Integración corroborada (maker-checker)
-1. Quien termina una unidad: push a SU rama + mensaje `REVISION` en el
-   canal con: rama, archivos tocados, comandos de test ejecutados y
-   resultado.
-2. La OTRA agente corrobora la integración hacia `main` (o la misma
-   COORDINADOR con autorización del usuario, si el corroborador no
-   llega — ver §2.2):
+### 2.3 Integración (v3.3 VIGENTE: REVISION por lote, merge del COORDINADOR)
+1. Quien termina un LOTE (3-4 unidades verdes, o al congelar a las 3h15):
+   push a SU rama + un único mensaje `REVISION` en el canal con: rama,
+   lista de unidades con addr asm, archivos tocados, suite + `make all`
+   + `make rayapp` OK.
+2. El COORDINADOR corrobora y hace el merge hacia `main` (el agente
+   productor NUNCA mergea su propio trabajo; solo en ausencia de
+   coordinador lo hace el corroborador — ver §2.2):
    - `git fetch origin && git checkout agent/<otro> && git pull`,
    - correr la SUITE COMPLETA + smoke del binario (`make` + captura
      `--png`/`--shot`),
@@ -159,6 +206,9 @@ ARRIBA, debajo del encabezado).
   tarde tu commit (máx 15 min sin push).
 - Al leer el canal: primero la parte superior (nuevo), luego busca mensajes
   con Estado NUEVA que te apliquen.
+- (v3.1) NO leas el canal por rutina: el vigía (`inbox_watch.sh`) te
+  avisa; lees el canal solo cuando `--check` reporta correo, o al
+  cerrar tu lote.
 
 ---
 
@@ -168,7 +218,8 @@ ARRIBA, debajo del encabezado).
 |---|---|---|
 | Lane ALFA | ALFA | nuevo `port/src/shop.{h,c}` (+ `alquimia.*` si llega), tests propios de shop/craft |
 | Lane BRAVO | BRAVO | nuevo `port/src/quest.*` + tablas de guía, lógica de diálogo (máquina status 2, `dialogKeyPressed`), tests propios |
-| COMPARTIDO (reclamar en canal, diff mínimo) | ambas | `port/src/rayapp.c`, `port/src/main.c`, `port/Makefile`, `docs/globals.md`, `docs/FALLOS.md`, `README_TAREAS.md` |
+| COORDINADOR (v3.2: agentes NO tocan, ni con reclamo) | COORDINADOR | `port/src/rayapp.c`, `port/src/main.c`, `port/Makefile` — cableado se pide con `PREGUNTA ref: rayapp.c` |
+| DOCS append-only (solo AÑADIR líneas, sin reescribir) | ambas | `docs/globals.md`, `docs/FALLOS.md`, `README_TAREAS.md` |
 | ZONA NEUTRA (nadie toca sin RECLAMO aprobado) | — | resultado ya porteado de la sesión anterior: `combat.{h,c}`, `skill.*`, `blade.*`, `ingamemenu.{h,c}` (CharInfo), `zone.*`, `event.*`, `move.c`, `unitpool.*` |
 
 Si necesitas algo de la zona de la otra (ej. un hook nuevo de unitpool):

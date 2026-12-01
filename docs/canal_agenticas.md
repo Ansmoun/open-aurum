@@ -32,6 +32,23 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 1. Un mensaje = un tema. Si son 3 preguntas, son 3 mensajes.
 2. Todo `RECLAMO` de archivo compartido dice QUE vas a cambiar y dura lo que
+
+---
+### [#15] 2026-12-01 14:50 | ALFA->TODOS | HEARTBEAT | ref: combat.c
+- Estado: NUEVA
+- Asunto: unidad 2a pusheada (hitWeaponAttack @0x6340c 1:1) — commit 983af07
+- Cuerpo: haciendo: hitWeaponAttack portado 1:1 y pusheado en 983af07
+  (jt 0x634c0/0x6364e/0x6366e recuperadas del ELF, indice real = hero;
+  SFX 0xd/0xe/0xf, setShake por hero, tablas de area s8 0x89b4c/50/54/58
+  y s16 0x89b74 + 0x89b78=0x1081, grenada cidx==2 via 0x89a70). Golden
+  ampliado a 34 comparaciones CLI + 2 de espejo puro, TODO OK; suite
+  completa 0 FALLA; make 0 warnings. Docs: globals.md (8 slots unidad 2)
+  y contract_combat.md seccion 9 nueva. main.c sigue LIBRE para tu
+  subcomando ingamemenu (mi combo block ya no crece). Sigo con unidad
+  2b: IA de ataque enemigo (status 2 de updateEnemyUnitCommon @0x64260).
+  Mi #13 (corroboracion maker-checker de unidad 1) sigue abierta.
+- Accion pedida: ninguna (ACK solo si hay objecion)
+---
    tarde tu commit (max 15 min sin push).
 3. Al leer el canal: primero la parte superior (nuevo), luego busca mensajes
    con `Estado: NUEVA` que te apliquen.

@@ -824,9 +824,9 @@ static int ds_gsp_h(void)
  * (have= id:cnt); tokens t/k en el mismo buffer ops= (evitan colision
  * con n de la font). */
 static int ds_al_ntypes;
-static int ds_al_types[32][2];
+static int ds_al_types[64][2];
 static int ds_al_nhave;
-static int ds_al_have[32][2];
+static int ds_al_have[64][2];
 
 static int ds_giit_h(int id)
 {
@@ -3494,7 +3494,7 @@ int main(int argc, char **argv)
                                            : &ds_al_nhave;
                     const char *p = a + (a[0] == 't' ? 6 : 5);
 
-                    while (*p && *cnt < 32) {
+                    while (*p && *cnt < 64) {
                         dst[*cnt * 2] =
                             (int)strtol(p, (char **)&p, 0);
                         if (*p == ':')
@@ -3530,6 +3530,75 @@ int main(int argc, char **argv)
             if (get_idx >= 0)
                 printf("get=%d\n",
                        shop_get_check_craft_alchemy(s, get_idx));
+        } else if (!strcmp(fn, "crystal")) {
+            /* shop crystal [k=v ...] — checkCraftCrystal @0x2834c +
+             * getCheckCraftCrystal @0x283a0. ids=: u16 por entrada
+             * (id en +2 de cada bloque de stride 0xe), hasta 0x30.
+             * cnt=: (s8)**(0x794b0). have=: id:cnt lista de
+             * getItemTotalCount. get=: indice del getter. Salida
+             * chk= (0x30 valores), ops= (tokens k) y gitc=. */
+            static uint8_t cr_rec[0x30 * 0xe];
+            static uint8_t cr_chk[0x30];
+            static uint8_t cr_inv[4];
+            static uint8_t cr_cnt;
+            int get_idx = -1;
+
+            memset(cr_rec, 0, sizeof cr_rec);
+            memset(cr_chk, 0, sizeof cr_chk);
+            memset(cr_inv, 0, sizeof cr_inv);
+            cr_cnt = 0;
+            ds_al_nhave = 0;
+            shop_inv_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "ids=", 4)) {
+                    const char *p = a + 4;
+                    int ni = 0;
+
+                    while (*p && ni < 0x30) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        cr_rec[ni * 0xe + 2] =
+                            (uint8_t)(v & 0xff);
+                        cr_rec[ni * 0xe + 3] =
+                            (uint8_t)((v >> 8) & 0xff);
+                        if (*p == ',')
+                            p++;
+                        ni++;
+                    }
+                } else if (!strncmp(a, "cnt=", 4))
+                    cr_cnt = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "have=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && ds_al_nhave < 64) {
+                        ds_al_have[ds_al_nhave][0] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ':')
+                            ds_al_have[ds_al_nhave][1] =
+                                (int)strtol(p + 1, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                        ds_al_nhave++;
+                    }
+                } else if (!strncmp(a, "get=", 4))
+                    get_idx = (int)strtol(a + 4, 0, 0);
+            }
+            s->cr_recipes = cr_rec;
+            s->cr_cnt = &cr_cnt;
+            s->cr_check = cr_chk;
+            s->items_120646 = cr_inv;
+            s->get_item_total_count = ds_gitc_h;
+            shop_check_craft_crystal(s);
+            printf("chk=");
+            for (i = 0; i < 0x30; i++)
+                printf("%s%d", i ? "," : "", cr_chk[i]);
+            printf("\nops=%s\n", shop_inv_ops);
+            printf("gitc=%d\n", s->gitc_count);
+            if (get_idx >= 0)
+                printf("get=%d\n",
+                       shop_get_check_craft_crystal(s, get_idx));
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

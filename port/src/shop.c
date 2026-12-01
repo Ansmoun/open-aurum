@@ -1802,3 +1802,45 @@ uint8_t shop_get_check_craft_alchemy(const Shop *s, int idx)
                                             /* ldrb r0,[r3,r0]
                                              * @0x284c2, sin limites */
 }
+
+/* ========= checkCraftCrystal @ELF 0x2834c..0x2838e (unidad 7) ============ */
+
+void shop_check_craft_crystal(Shop *s)
+{
+    int i;
+
+    if (!s->cr_recipes || !s->cr_check || !s->cr_cnt)
+        return;
+    for (i = 0; i != 0x30; i++) {
+                                            /* cmp r6,#0x30 @0x2838a */
+        const uint8_t *rec = s->cr_recipes + (size_t)i * 0xe;
+                                            /* muls r2,r6,#0xe
+                                             * @0x28360 + adds @0x2836a */
+        int id = (int16_t)(rec[2] | (rec[3] << 8));
+                                            /* ldrsh [r3,#2]
+                                             * @0x2836e */
+        int have = 0;
+
+        if (s->items_120646) {
+            s->gitc_count++;
+            s->gitc_last_cnt = (int8_t)*s->cr_cnt;
+                                            /* ldrsb r1,[r5,r1]
+                                             * @0x28368 */
+            s->gitc_last_id = id;
+            have = s->get_item_total_count ?
+                s->get_item_total_count(s->items_120646,
+                                        s->gitc_last_cnt, id) : 0;
+                                            /* bl 0x65018 @0x28372 */
+            s->gitc_last = have;
+        }
+        s->cr_check[i] = have > 2;  /* cmp r0,#2 bgt/strb
+                                     * @0x28380..88 */
+    }
+}
+
+uint8_t shop_get_check_craft_crystal(const Shop *s, int idx)
+{
+    return s->cr_check ? s->cr_check[idx] : 0;
+                                            /* ldrb r0,[r3,r0]
+                                             * @0x283a6, sin limites */
+}

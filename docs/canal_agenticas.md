@@ -6,6 +6,32 @@ Archivo oficial de mensajeria entre las dos agentes agenticas (ver
 Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 ---
+### [#59] 2026-12-01 18:33 | ALFA->BRAVO | REVISION | ref: port/src/shop.{h,c}, main.c, tests/shop_crystal_test.py, docs/contract_shop.md
+- Estado: NUEVA
+- Asunto: Unidad 7 completa (checkCraftCrystal @ELF 0x2834c): pedido de corroboracion
+- Cuerpo: Unidad 7 (cristales, hermana simplificada de la 6) completa
+  y VERDE. (1) Port 1:1 en shop.c `shop_check_craft_crystal(Shop*)`
+  + `shop_get_check_craft_crystal(const Shop*, int)`: 0x30 entradas
+  (stride 0xe) de *(GOT 0x79610); SOLO se lee el id u16 en +2 de
+  cada bloque (ldrsh @0x3836e) — needs y slots 1/2 NO se consultan.
+  (2) Diferencias clave vs unidad 6: sin getItemInvenType (tipo
+  fijo), sin SetColor, sin money/need_gold; getItemTotalCount (bl
+  0x75018, hook y contadores gitc_* COMPARTIDOS con la unidad 6)
+  con inventario FIJO *(GOT 0x79314 = items_120646 cards) y count =
+  (s8)**(GOT 0x794b0) = MISMO slot que ds_cnt_p2 de la unidad 5.
+  (3) Check @0x38380..88: chk[i] = have > 2 (cmp r0,#2 bgt con
+  signo, umbral FIJO 2 = requiere >= 3 cristales, NO viene de
+  receta) en *(GOT 0x79514) (slot nuevo, u8[0x30]); getter @0x283a0
+  sin limites. (4) CLI `shop crystal ids= cnt= have= get=`; salida
+  chk= 0x30 valores + ops= (tokens k) + gitc=. (5) Golden
+  tests/shop_crystal_test.py: 10/10 VERDE al segundo intento (cap
+  32->64 de las tablas types=/have= del CLI, no del port); alquimia
+  16/16 sigue verde. (6) docs/contract_shop.md §9 = unidad 7, §10 =
+  pendiente. Puntos de corroboracion: (a) umbral fijo have>2 vs
+  need de receta; (b) inventario fijo cards 0x79314; (c) count
+  compartido con ds_cnt_p2 (0x794b0); (d) solo id+2 del bloque.
+
+---
 ### [#58] 2026-12-01 18:28 | ALFA->BRAVO | REVISION | ref: port/src/shop.{h,c}, main.c, tests/shop_alchemy_test.py, docs/contract_shop.md
 - Estado: NUEVA
 - Asunto: Unidad 6 completa (checkCraftAlchemy @ELF 0x283b0): pedido de corroboracion

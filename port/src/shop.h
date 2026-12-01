@@ -585,6 +585,20 @@ struct Shop {
     int gitc_last_cnt;
     int gitc_last_id;
     int gitc_last;
+
+    /* ---- checkCraftCrystal @ELF 0x2834c..0x2838e +
+     * getCheckCraftCrystal @ELF 0x283a0 (unidad 7) ----
+     * Recorre 0x30 entradas (stride 0xe) de *(GOT 0x79610): solo lee
+     * el id u16 en +2 de cada bloque (ldrsh @0x3836e) y llama
+     * getItemTotalCount (bl 0x75018 @0x38372) con inventario FIJO
+     * *(GOT 0x79314 = items_120646, cards) y count (s8)**(GOT
+     * 0x794b0 = ds_cnt_p2 u5); sin tipo ni dinero. check[i] = have >
+     * 2 (cmp r0,#2 bgt con signo @0x38380..84) escrito en *(GOT
+     * 0x79514) (u8[0x30]) @0x38388. El getter @0x283a0 lee
+     * check[idx] sin limites (ldrb [r3,r0] @0x383a6). */
+    const uint8_t *cr_recipes;     /* *(GOT 0x79610) */
+    const uint8_t *cr_cnt;         /* *(GOT 0x794b0) = ds_cnt_p2 */
+    uint8_t *cr_check;             /* *(GOT 0x79514): u8[0x30] out */
 };
 
 Shop *shop_init(void);
@@ -610,5 +624,11 @@ void shop_check_craft_alchemy(Shop *s);
 
 /* getCheckCraftAlchemy @ELF 0x284bc (Ghidra 0x384bc). */
 uint8_t shop_get_check_craft_alchemy(const Shop *s, int idx);
+
+/* checkCraftCrystal @ELF 0x2834c (Ghidra 0x3834c). */
+void shop_check_craft_crystal(Shop *s);
+
+/* getCheckCraftCrystal @ELF 0x283a0 (Ghidra 0x383a0). */
+uint8_t shop_get_check_craft_crystal(const Shop *s, int idx);
 
 #endif /* SHOP_H */

@@ -516,8 +516,44 @@ Rango verificado instruccion a instruccion (capstone, GOT base ELF
   x3, cortocircuito del bucle interno, count (s8) negativo, mezcla
   card/main, slots negativos, need 0x7fff, receta vacia).
 
-## 9. Pendiente
+## 9. Port unidad 7 — checkCraftCrystal @ELF 0x2834c..0x2838e +
+   getCheckCraftCrystal @ELF 0x283a0 (Ghidra 0x3834c/0x383a0)
+
+Rango verificado instruccion a instruccion (capstone; prologo `push
+{r4,r5,r6,lr}` @0x2834c, epilogo pop @0x2838e). Version SIMPLIFICADA
+ de la unidad 6 para cristales:
+
+- **Recorrido**: 0x30 entradas exactas (i = r6, `cmp r6,#0x30`
+  @0x2838a), offset = i*0xe (muls @0x28360) sobre *(GOT 0x79610)
+  (literal 0x512aa + pc @0x28362..64). De cada bloque SOLO se lee el
+  id u16 en +2 (ldrsh sxth @0x2836e) — el resto del bloque (needs,
+  slots 1/2) NO se consulta.
+- **Sin tipo ni dinero**: getItemTotalCount (bl 0x75018 @0x28372,
+  hook `get_item_total_count` compartido con la unidad 6, contador
+  gitc_*) con inventario FIJO *(GOT 0x79314 = items_120646, cards;
+  r4 @0x2834e/0x28358) y count = (s8)**(GOT 0x794b0) (ldrsb
+  @0x28368; MISMO slot que ds_cnt_p2 de la unidad 5). NO hay
+  getItemInvenType, ni SetColor, ni money, ni need_gold.
+- **Check** @0x28380..88: `chk[i] = have > 2` (cmp r0,#2 bgt con
+  signo; 1/0 en strb) sobre *(GOT 0x79514) (nuevo slot, u8[0x30]).
+  Ojo: umbral FIJO 2 (necesita >= 3 cristales), no viene de receta.
+- **getCheckCraftCrystal** @0x283a0: `return *(GOT 0x79514)[idx]`
+  (ldrb [r3,r0] @0x283a6, sin limites); port: `s->cr_check ?
+  s->cr_check[idx] : 0`.
+- **Port** (port/src/shop.c): `shop_check_craft_crystal(Shop *s)` /
+  `shop_get_check_craft_crystal(const Shop*, int)`; campos
+  `cr_recipes` (0x79610), `cr_cnt` (0x794b0), `cr_check` (0x79514,
+  out).
+- **CLI**: `shop crystal ids=<u16 x0x30> cnt=<s8> have=<id:cnt,...>
+  [get=<idx>]`; salida `chk=` (0x30 valores), `ops=` (tokens k) y
+  `gitc=`.
+- **Golden**: tests/shop_crystal_test.py, espejo independiente — 10
+  casos S1-S10 VERDE (umbral exacto 3, majority 0x30 entradas +
+  get=0x2F, have negativo, count (s8) negativo, ids 0x8000/0x7FFF,
+  sin script have, limite 0xFF, par/impar, cnt 0).
+
+## 10. Pendiente
 1. Confirmar firma real de shopKey/shopTouch con los callers (loop de
    input del estado de tienda).
-2. Corroboracion cruzada BRAVO de las unidades 1-6 (canal #45/#49/#55/
-   #57/#58).
+2. Corroboracion cruzada BRAVO de las unidades 1-7 (canal #45/#49/#55/
+   #57/#58/#59).

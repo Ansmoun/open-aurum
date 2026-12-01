@@ -143,6 +143,17 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11019c | Buffer de setSimpleInfo (GOT 0x79a74, char[0x44+]): setSimpleInfo @0x4bf24 hace strcpy(buf, msg) (PLT 0x1ad28) y store de WORD 0x23 en buf+0x40 (buf[0x40]='#', [0x41..0x43]=0, 0x4bf34..36). |
 | 0x11018e | Puntero global (int) que getCashDungeonPlayStruct @0x50d90 devuelve tal cual (ldr r0, [GOT 0x79b20]); la struct cash-dungeon real vive en 0x10e958 (ver kill.h). |
 | 0x10e940 | Struct even-play-time 0x10e940 = {u8 flag; int ticks; u64 ms; int total} (GOT 0x7952c): endEvenPlayTime @0x261c8 hace st[0]=0 y *(int*)(st+4)=0 (0x261d0..d2); startEventPlayTime @0x261a8: st[0]=1, st[+4]=param, st[+0x10]=param, (u64)(st+8)=getCurrentMilliseconds @0x7c050; updateEventPlayTime @0x2771c: tick si elapsed>999 (lit 0x3e7), count--, al llegar a <=0: putEvent(*(GOT 0x79420)=0x116508, 2,0x10,0x12,0), end, *(u8*)getCashDungeonPlayStruct=0, *(u16*)*(GOT 0x7953c)=0. |
+| 0x10eb14 | AREA struct del popup (u8[0x38], GOT 0x795d0): setPopupPos @0x277fc escribe 14 ints — [0x00]=H, [0x04]=V, [0x08]=H-0x78, [0x0c]=V-(param>>1), [0x10]=0xf0, [0x14]=param, [0x18]=H-0x28, [0x1c]=[0x24]=V-(param>>1)+param-0x21, [0x20]=H-0x50, [0x28]=H+0xf, [0x30]=0x50, [0x34]=0x16 (H/**(0x1ec188)**, V/**(0x1ec184)**; eventPopupTouch usa [0]..[0xc] como rect x0,y0,x1,y1). |
+| 0x10eb4c | INFO struct del popup (GOT 0x795dc): [0x00] int p2 (str @0x2b348, antes de las validaciones); +0x04 char text[0x80] (len>0x80 -> early return de setPopupInfo @0x2b394); +0x84 int p4; +0x88 char text2[0x200] (len>0x200 -> early return); +0x288 s16 p5; setPopupType(param_6) al final (bl 0x29e14 @0x2b390). |
+| 0x10eb0c | next-step byte (s8, GOT 0x795d8 = 0x10eb4c-0x40): setPopupNextStepType @0x277d8 (strb) / getPopupNextStepType @0x277e8 (ldrb+sxth). |
+| 0x10edd8 | TYPE global del popup (int, GOT 0x795d4): setPopupType @0x29e14 lo escribe primero (str @0x29e22) y getPopupType @0x277c8 lo lee. |
+| 0x11c3fa | Byte borrado por setPopupType(0) (GOT 0x79698, strb r4 @0x29e94). |
+| 0x1066f8 | draw_flag del popup (u8, GOT 0x79254): eventPopupKey @0x4b440 exige != 0 para procesar la tecla (ldrb @0x4b448). |
+| 0x1066f4 | key global (int, GOT 0x79258): eventPopupKey acepta solo -5 (adds r1,r3,#5/beq @0x4b456) o 0x35. |
+| 0x110afe | toast timer de quest (s16, GOT 0x79a34): eventPopupKey lo restaura a 0x14 si (s16)<0 (strh @0x4b482); ya conocido del cluster reward (arranque 0x110af8=1, 0x110afe=0x14). |
+| 0x7775c | Puntero runtime a tabla de alturas de popup (GOT 0x7775c, NULL en reposo): setPopupType usa *(0x7775c)+0x28 como base de 4 bytes para tipos 0x17..0x1a (ldrb [r3,r2] @0x29e30); default 0xb4. |
+| 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. |
+| 0x1ec188 | screen_a (int, doble indireccion *(0x79210) @0x2780e..10): H para setPopupPos. |
 | 0x00ffffff | Sentinel DAT_00068ec8 (word crudo @0x58ec8 = ff ff ff 00): setUnitStatus lo escribe en u[0xcc] cuando el status 5 apaga un bit & 0xb9, y status 0x2d compara u[0xcc] contra el para restaurar u[0xc9]=0. |
 | 0x781ec | - `.got` (sh_addr=0x791ec, sh_offset=0x781ec) y `.data` (sh_addr=0x7a000, |
 | 0x78df0 | * Fuente: extracted/pdc/setUnitStatus.c (Ghidra 0x78df0 -> ELF 0x68df0), |

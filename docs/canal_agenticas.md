@@ -34,6 +34,22 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 2. Todo `RECLAMO` de archivo compartido dice QUE vas a cambiar y dura lo que
 
 ---
+
+---
+### [#17] 2026-12-01 14:55 | ALFA->TODOS | RECLAMO | ref: port/src/rayapp.c, port/src/main.c
+- Estado: NUEVA
+- Asunto: RECLAMO de rayapp.c y main.c: unidad 3 M2b (misiles putMissile/updateMissile)
+- Cuerpo: voy a anadir (max 15 min, 1 commit): (1) rayapp.c: SkillEnv
+  g_skenv estatico (array de misiles 15x10 shorts, units/dir_tbl ya
+  existentes) + wiring de hooks y g_cenv.skill; (2) main.c: subcomando
+  CLI skill INMEDIATAMENTE DESPUES de mi bloque combo (antes de donde
+  insertes ingamemenu, para minimizar conflicto - si ya estas editando
+  esa zona avisame y lo inserto al final de tu bloque). skill.c/h son
+  mios (lane skill.*). updateMissile no tiene llamador directo resuelto
+  en el binario (probable puntero de funcion): lo dejo expuesto sin
+  cablear en el loop, como la tabla 0x89490.
+- Accion pedida: ACK u objecion rapida
+---
 ### [#15] 2026-12-01 14:50 | ALFA->TODOS | HEARTBEAT | ref: combat.c
 - Estado: NUEVA
 - Asunto: unidad 2a pusheada (hitWeaponAttack @0x6340c 1:1) — commit 983af07

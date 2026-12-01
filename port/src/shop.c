@@ -5,6 +5,7 @@
  */
 #include "shop.h"
 
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -2599,4 +2600,273 @@ void shop_forge_equip_craft_touch(Shop *s)
         return;                             /* add sp,#0x1c @0x3910a */
     }
     return;                                 /* b 0x3910a @0x390ae/0x390ea */
+}
+
+/* ====== drawForgeCrystalCraft @ELF 0x382ec..0x3871e (u15) ============== */
+
+/* Log de ops del draw de forja (sustitucion documentada del log de
+ * hooks de las unidades 8/9: mismo proposito, golden). Escribe en
+ * forge_ops entradas "op:args;" sin pasarse de forge_ops_cap. */
+static void fop(Shop *s, const char *fmt, ...)
+{
+    va_list ap;
+    int n;
+
+    if (!s->forge_ops || s->forge_ops_cap <= 0)
+        return;
+    if (s->forge_ops_n >= s->forge_ops_cap - 1)
+        return;
+    va_start(ap, fmt);
+    n = vsnprintf(s->forge_ops + s->forge_ops_n,
+                  (size_t)(s->forge_ops_cap - s->forge_ops_n), fmt, ap);
+    va_end(ap);
+    if (n > 0)
+        s->forge_ops_n += n;
+    if (s->forge_ops_n > s->forge_ops_cap - 1)
+        s->forge_ops_n = s->forge_ops_cap - 1;
+}
+
+/* GL_DrawString bl 0x6c414 con string arbitrario (el wrapper
+ * inv_draw_string u2 siempre manda inv_namebuf). */
+static void ds_str(Shop *s, const char *str, int x, int y, int f)
+{
+    s->fds_count++;
+    s->fds_last_x = x;
+    s->fds_last_y = y;
+    fop(s, "d:%s,%x,%x,%x;", str ? str : "", x, y, f);
+    if (s->gl_draw_string)
+        s->gl_draw_string(str, x, y, f);
+}
+
+/* drawSimpleText bl 0x622ac (7 args: txt, x, y, w, m, f, color). */
+static void ds_simple_text(Shop *s, const char *txt, int x, int y,
+                           int w, int m, int f, int color)
+{
+    s->dst_count++;
+    s->dst_last[0] = x;
+    s->dst_last[1] = y;
+    s->dst_last[2] = w;
+    s->dst_last[3] = m;
+    s->dst_last[4] = f;
+    s->dst_last[5] = color;
+    fop(s, "D:%s,%x,%x,%x,%x,%x,%x;", txt ? txt : "", x, y, w, m, f,
+        color);
+    if (s->draw_simple_text)
+        s->draw_simple_text(txt, x, y, w, m, f, color);
+}
+
+void shop_draw_forge_crystal_craft(Shop *s)
+{
+    char tabs[0x20];
+    int w = s->area_1ec190;                 /* *(int*)0x1ec190 @0x3834a
+                                             * (ldr [r7], GOT 0x791f8) */
+    int h = s->area_1ec18c;                 /* *(int*)0x1ec18c @0x38350
+                                             * (ldr [r5], GOT 0x79200) */
+    int split = s->ds_split ? *s->ds_split : 0;
+                                            /* ldr [r3] @0x383d8 (GOT
+                                             * 0x79210); sustitucion
+                                             * NULL del port */
+    const uint16_t *cr = (const uint16_t *)s->cr_recipes;
+                                            /* ldr [r4,r1] @0x3840e
+                                             * (GOT 0x79610) */
+    const uint8_t *db = (const uint8_t *)s->inv_itemdb;
+                                            /* @0x38472 (GOT 0x792e0) */
+    const int32_t *sprtab = s->inv_sprtab;  /* @0x3846a (GOT 0x792dc) */
+    int cursor = (int8_t)s->g_10ea3d;       /* ldrb+lsls/asrs
+                                             * @0x38316-1c */
+    int base = (uint16_t)((int8_t)(cursor / 6) * 6);
+                                            /* blx __divsi3 0x6e9b8
+                                             * @0x38320; (s8) @0x38324-8;
+                                             * muls #6; (u16)
+                                             * @0x3832a-30 [sp,0x30/38] */
+    int rem = (uint16_t)(int8_t)(cursor % 6);
+                                            /* blx __aeabi_idivmod
+                                             * 0x6ea94 @0x38336; (s8)
+                                            * lsls/asrs @0x3833a-3e;
+                                            * (u16) [sp,0x3c] */
+    int img8c = s->inv_assets ?
+        (int)*(const int32_t *)((const char *)s->inv_assets + 0x8c) : 0;
+                                            /* ldr [r3,+0x8c] @0x38526 */
+    int imgc0 = s->inv_assets ?
+        (int)*(const int32_t *)((const char *)s->inv_assets + 0xc0) : 0;
+                                            /* ldr [r3,+0xc0] @0x385e4 */
+    int grp10 = s->forge_grp_792bc ?
+        (int)s->forge_grp_792bc[4] : 0;     /* ldr [r5,+0x10] @0x38622 */
+    int grp98 = s->forge_grp_792bc ?
+        (int)s->forge_grp_792bc[0x26] : 0;  /* ldr [r3,+0x98] @0x386f8 */
+    int grp9c = s->forge_grp_792bc ?
+        (int)s->forge_grp_792bc[0x27] : 0;  /* ldr [r5,+0x9c] @0x3870a */
+    int i, y, id, id2, page;
+
+    memset(tabs, 0, 0x20);                  /* blx 0x1ad10 @0x382f6 */
+    memcpy(tabs, "Crystal", 8);             /* W@0x38640/48 -> [sp,0x48/
+                                             * 0x4c] @0x38300-8 */
+    memcpy(tabs + 0x10, "Alchemy", 8);      /* W@0x3864c/50 -> [sp,0x58/
+                                             * 0x5c] @0x3830c-10 */
+
+    ds_ui_box(s, 0, 0, w, h, 0, 2);         /* bl 0x61670 @0x38358 */
+    ds_ui_width_box(s, 4, 4, 0x5a, 0, 0x11);
+                                            /* bl 0x61964 @0x38368 */
+    inv_set_color(s, 0x94a6c4);             /* W@0x38660 @0x3836e */
+    ds_font(s, 2);                          /* bl 0x6c278 @0x38374 */
+    ds_thick_string(s, "KEY_STR_19", 0x31, 0xe, 4);
+                                            /* 0x76394 via W@0x38664 +
+                                             * add pc @0x38380; bl
+                                             * 0x61e82 @0x38382 */
+    ds_font(s, 1);                          /* bl 0x6c278 @0x38388 */
+    ds_ui_width_box(s, 0x73, 0x14, 0x3c, 0, 0x10);
+                                            /* bl 0x61964 @0x38398 */
+    inv_set_color(s, 0x1d8ff);              /* W@0x38668 @0x3839e */
+    ds_str(s, tabs, 0x91, 0x1f, 4);         /* bl 0x6c414 @0x383aa */
+    ds_ui_width_box(s, 0xb4, 0x14, 0x3c, 0, 0x10);
+                                            /* bl 0x61964 @0x383ba */
+    inv_set_color(s, 0x99b2da);             /* W@0x3866c @0x383c0 */
+    ds_str(s, tabs + 0x10, 0xd2, 0x1f, 4);  /* bl 0x6c414 @0x383cc */
+    inv_set_color(s, 0x313958);             /* W@0x38674 @0x383de */
+    inv_fill_box(s, split + 0xa, 0x28, (w >> 1) - 0x14, h - 0x41, 0, 2);
+                                            /* bl 0x69370 @0x383f6
+                                             * (asrs #1 - 0x14 @0x383e8-ee;
+                                             * subs #0x41 @0x383f0) */
+
+    for (i = 0, y = 0x37; i != 6; i++, y += 0x25) {
+                                            /* movs r1,#0x37 @0x383fa;
+                                             * adds #0x25 @0x384f2; cmp
+                                             * #6 @0x384f6 */
+        id = (base + i <= 0x2f && cr) ?
+            (int16_t)cr[(base + i) * 7] : 0; /* ldrh [cr + base*0xe +
+                                             * i*0xe] @0x38404-14: muls
+                                             * 0xe (s16)base + muls 0xe
+                                             * i -> elemento (base+i)*7
+                                             * de u16 (stride 0xe) */
+        fop(s, "r:%d;", id);
+        inv_set_color(s, 0x233145);         /* W@0x3867c @0x3841a */
+        inv_fill_box(s, 0x14, y, 0xdc, 0x15, 0, 2);
+                                            /* bl 0x69370 @0x3842e */
+        if ((int16_t)i == (int16_t)rem) {   /* lsls/asrs + cmp
+                                             * @0x38432-442 */
+            inv_set_color(s, 0x4263a6);     /* W@0x38680 @0x38448 */
+            inv_fill_box(s, 0x14, y, 0xdc, 0x15, 0, 2);
+                                            /* bl 0x69370 @0x3845c */
+        }
+        if (base + i > 0x2f)                /* adds r3,r6,r7; cmp
+                                             * #0x2f; bgt @0x38460-4 */
+            continue;                       /* b 0x384ee */
+        {
+            int spr = 0, row = 0;
+
+            if (db && sprtab) {
+                spr = sprtab[(int8_t)db[id * 9 + 8]];
+                                            /* ldrsb +8; lsls #2; ldr
+                                             * @0x3847c-82 */
+                row = (int8_t)db[id * 9 + 3] * 0x12;
+                                            /* ldrsb +3; muls 0x12
+                                             * @0x3848a-90 */
+            }
+            ds_sub_image_full(s, 0x18, y + 2, 0x12, 0x12, spr, row,
+                              0, 0, 0);     /* bl 0x69618 @0x3849e
+                                             * (adds r1,#2 @0x38484) */
+        }
+        inv_set_color(s, ((int16_t)i == (int16_t)rem) ? 0xffc000 :
+                      0x298ad9);            /* W@0x3868c / W@0x38690
+                                             * @0x384aa-b0 */
+        if (shop_get_check_craft_crystal(s, (int16_t)(base + i)) == 0)
+                                            /* (s16)(base+i) via
+                                             * lsls/asrs @0x384b6-ba;
+                                             * bl 0x283a0 @0x384bc */
+            inv_set_color(s, 0xaaaaaa);     /* W@0x38694 @0x384c6 */
+        if (s->inv_namebuf && s->inv_namebase)
+            strcpy(s->inv_namebuf,
+                   (const char *)s->inv_namebase +
+                   (ptrdiff_t)id * 0x2d);   /* muls 0x2d @0x384ce;
+                                             * blx 0x1ad28 @0x384dc */
+        ds_str(s, s->inv_namebuf, 0x8c, y + 3, 1);
+                                            /* adds r2,#3 @0x384e6;
+                                             * bl 0x6c414 @0x384ea */
+    }
+
+    if ((int16_t)(base + rem) > 0x2f)       /* adds r7,r7,r3 @0x384fe;
+                                             * cmp #0x2f; ble @0x38500-2 */
+        goto dots;                          /* b 0x3860a @0x38504 */
+    id2 = cr ? (int16_t)cr[(base + rem) * 7] : 0;
+                                            /* ldrsh [cr + (base+rem)*0xe]
+                                             * @0x38506-0e (muls 0xe
+                                             * @0x38506-8; idx = base+rem
+                                             * = cursor) */
+    ds_font(s, 1);                          /* bl 0x6c278 @0x38512 */
+    ds_image_full(s, img8c, split + 0x16, 0x34, 0, 0);
+                                            /* bl 0x6964a @0x3852e */
+    {
+        int spr = 0, row = 0;
+
+        if (db && sprtab) {
+            spr = sprtab[(int8_t)db[id2 * 9 + 8]];
+                                            /* ldrsb +8 @0x3854e; lsls
+                                             * #2; ldr @0x38552-4 */
+            row = (int8_t)db[id2 * 9 + 3] * 0x12;
+                                            /* ldrsb +3 @0x3855c; muls
+                                             * @0x38562 */
+        }
+        ds_sub_image_full(s, split + 0x19, 0x36, 0x12, 0x12, spr, row,
+                          0, 0, 0);         /* bl 0x69618 @0x3856c */
+    }
+    if (s->inv_namebase)
+        ds_str(s, (const char *)s->inv_namebase +
+               (ptrdiff_t)id2 * 0x2d, split + 0x37, 0x37, 0);
+                                            /* muls 0x2d @0x38572-4;
+                                             * bl 0x6c414 @0x38582 */
+    inv_set_color(s, 0xbbf9ff);             /* W@0x386a4 @0x38588 */
+    ds_font(s, 1);                          /* bl 0x6c278 @0x3858e */
+    if (s->tstr_79784 && db)
+        ds_str(s, s->tstr_79784 + (int8_t)db[id2 * 9] * 0x1d,
+               split + 0xd2, 0x5a, 2);      /* ldrsb [db+id2*9]
+                                             * @0x38598; muls 0x1d
+                                             * @0x3859e; bl 0x6c414
+                                             * @0x385aa */
+    if (s->desc_79300) {
+        int didx = (id2 > 0x283) ? id2 - 0x284 : 0;
+                                            /* cmp r7,#0x283; ble
+                                             * @0x385ae-b2; adds r5,r7,
+                                             * -0x284 (W@0x386b0)
+                                             * @0x385b4-6 */
+
+        ds_simple_text(s, s->desc_79300 + didx * 0x99, split + 0x1e,
+                       0x6e, 0xb4, 5, 0, 0xbdb6ce);
+                                            /* muls 0x99 @0x385bc; bl
+                                             * 0x622ac @0x385d6 (color
+                                             * W@0x386b8) */
+    }
+    ds_image_full(s, imgc0, split + 0x78, h - 0x3c, 1, 0);
+                                            /* subs #0x3c @0x385e6; bl
+                                             * 0x6964a @0x385ee */
+    inv_set_color(s, 0x443419);             /* W@0x386bc @0x385f4 */
+    ds_str(s, "KEY_STR_2040", split + 0x78, h - 0x30, 4);
+                                            /* 0x7639f via W@0x386c0 +
+                                             * add pc @0x38600; subs
+                                             * #0x30 @0x38604; bl
+                                             * 0x6c414 @0x38606 */
+
+dots:
+    page = cursor / 6;                      /* ldrsb @0x38612; blx
+                                             * 0x6e9b8 @0x38616 */
+    for (i = 0; i != 8; i++) {              /* movs r6,#0 @0x3860c;
+                                             * adds #1 @0x386e4; cmp #8
+                                             * @0x386ec */
+        ds_sub_image_full(s, 0x62 + i * 0xa, 0x11b, 6, 6, grp10,
+                          (i == page) ? 0 : 6, 0, 0, 1);
+                                            /* x = i*0xa+0x62 (muls #0xa
+                                             * @0x38626; adds #0x62
+                                             * @0x38634) o r7 acumulado
+                                             * (mismo valor); y =
+                                             * W@0x386c8 = 0x11b (rama
+                                             * pagina actual) y
+                                             * W@0x3871c = 0x11b (resto):
+                                             * MISMO literal; bl
+                                             * 0x69618 @0x386e6 */
+    }
+    ds_image_full(s, grp98, 0x1e, 0x11e, 4, 1);
+                                            /* r2 = 0x8f<<1 = 0x11e
+                                             * @0x386f6-fa; bl 0x6964a
+                                             * @0x38704 */
+    ds_image_full(s, grp9c, 0xeb, 0x11e, 4, 1);
+                                            /* @0x38714 */
 }

@@ -704,6 +704,41 @@ struct Shop {
     int cigm_count;
     int cigm_last_state;
     int cigm_last_init;
+
+    /* ---- forja draw (unidades 15/16: drawForgeCrystalCraft /
+     * drawForgeEquipCraft) ----
+     *
+     * Globals nuevos (GOT base 0x79eb4): 0x79784 = tabla de strings
+     * de tipo del item (stride 0x1d, indexada por (s8)itemdb[id*9]),
+     * 0x79300 = tabla de textos de descripcion (stride 0x99, indice
+     * id > 0x283 ? id-0x284 : 0), 0x792bc = struct GRP de la forja
+     * (+0x10 strip de 8 dots, +0x98/+0x9c flechas de scroll).
+     * Reusa: 0x791f8/0x79200 (screenW/H), 0x79210 (ds_split),
+     * 0x792d4 (assets +0x8c/+0xc0), 0x792dc/0x792e0/0x7922c/0x792fc
+     * (sprtab/itemdb/namebuf/namebase), 0x79610 (cr_recipes). */
+    const char *tstr_79784;        /* strings de tipo, stride 0x1d */
+    const char *desc_79300;        /* descripciones, stride 0x99 */
+    const int32_t *forge_grp_792bc;/* struct GRP forja */
+
+    /* drawSimpleText @ELF 0x622ac (bl @0x385d6): 7 args
+     * (txt, x, y, w, m, f, color). Hook: NULL = solo registro. */
+    void (*draw_simple_text)(const char *txt, int x, int y, int w,
+                             int m, int f, int color);
+    int dst_count;
+    int dst_last[7];
+
+    /* GL_DrawString con string arbitrario (bl 0x6c414; el wrapper
+     * inv_draw_string u2 siempre manda inv_namebuf). */
+    int fds_count;
+    int fds_last_x;
+    int fds_last_y;
+
+    /* Log de ops del draw de forja (sustitucion documentada del log
+     * de hooks de las unidades 8/9): entradas "op:args" separadas
+     * por ';' escritas por el port; forge_ops = buffer del CLI. */
+    char *forge_ops;
+    int forge_ops_cap;
+    int forge_ops_n;
 };
 
 Shop *shop_init(void);
@@ -819,5 +854,54 @@ void shop_forge_equip_craft_key(Shop *s);
  * 0x10e9d1=2 + checkCraftCrystal(); YES con guards (s8)>0x21 EXIT y
  * itemlist[(s8)cursor] == 0 EXIT; mismo play(0x1b,0) comun. */
 void shop_forge_equip_craft_touch(Shop *s);
+
+/* drawForgeCrystalCraft @ELF 0x382ec..0x3871e (Ghidra 0x482ec).
+ *
+ * void drawForgeCrystalCraft(void) en el original (pdc); Shop* =
+ * bloque de globals (convencion de casa). Secuencia 1:1:
+ * memset(0x20) + strings de stack "Crystal"/"Alchemy" (W@0x38640/48/
+ * 4c/50 @0x38300-10); base = (u16)((s8)cursor/6*6) (__divsi3 blx
+ * 0x6e9b8 @0x38320) y rem = (u16)(s8)(cursor%6) (idivmod blx 0x6ea94
+ * @0x38336); drawGameUIBox(0,0,screenW,screenH,0,2) bl 0x61670
+ * @0x38358; widthbox(4,4,0x5a,0,0x11) bl 0x61964 @0x38368;
+ * SetColor(0x94a6c4) @0x3836e; SetFontType(2) bl 0x6c278 @0x38374;
+ * drawThickString("KEY_STR_19" @0x76394, 0x31,0xe,4) bl 0x61e82
+ * @0x38382; SetFontType(1) @0x38388; widthbox(0x73,0x14,0x3c,0,0x10)
+ * @0x38398; SetColor(0x1d8ff) @0x3839e; GL_DrawString("Crystal",
+ * 0x91,0x1f,4) bl 0x6c414 @0x383aa; widthbox(0xb4,0x14,0x3c,0,0x10)
+ * @0x383ba; SetColor(0x99b2da) @0x383c0; GL_DrawString("Alchemy",
+ * 0xd2,0x1f,4) @0x383cc; SetColor(0x313958) @0x383de; FillBox(split+
+ * 0xa,0x28,screenW>>1-0x14,screenH-0x41,0,2) bl 0x69370 @0x383f6
+ * (split = *0x79210); loop 6 filas y=0x37+i*0x25: id = (s16)cr[
+ * base+i] (ldrh stride 0xe @0x38414), SetColor(0x233145) +
+ * FillBox(0x14,y,0xdc,0x15,0,2) @0x3842e, si (s16)i == rem:
+ * SetColor(0x4263a6) + FillBox otra vez @0x38448-5c, si base+i <=
+ * 0x2f: DrawSubImage(0x18,y+2,0x12,0x12,sprtab[(s8)db[id*9+8]],
+ * (s8)db[id*9+3]*0x12,0,0,0) bl 0x69618 @0x3849e, SetColor(i==rem ?
+ * 0xffc000 : 0x298ad9) @0x384aa-b0, si getCheckCraftCrystal((s16)
+ * (base+i)) bl 0x283a0 @0x384bc == 0: SetColor(0xaaaaaa) @0x384c6,
+ * strcpy(namebuf, namebase + id*0x2d) blx @0x384dc +
+ * GL_DrawString(namebuf, 0x8c,y+3,1) @0x384ea; panel de detalle si
+ * (s16)(base+rem) <= 0x2f @0x384fe-504: id2 = (s16)cr[cursor]
+ * (ldrsh @0x3850e), DrawImage(assets+0x8c, split+0x16,0x34,0,0) bl
+ * 0x6964a @0x3852e, DrawSubImage(split+0x19,0x36,0x12,0x12,...) bl
+ * 0x69618 @0x3856c, GL_DrawString(namebase + id2*0x2d, split+0x37,
+ * 0x37,0) @0x38582, SetColor(0xbbf9ff) @0x38588, SetFontType(1)
+ * @0x3858e, GL_DrawString(tstr_79784 + (s8)db[id2*9]*0x1d,
+ * split+0xd2,0x5a,2) @0x385aa, drawSimpleText(desc_79300 + (id2 >
+ * 0x283 ? id2-0x284 : 0)*0x99, split+0x1e,0x6e,0xb4,5,0,0xbdb6ce) bl
+ * 0x622ac @0x385d6, DrawImage(assets+0xc0, split+0x78, screenH-0x3c,
+ * 1,0) @0x385ee, SetColor(0x443419) @0x385f4, GL_DrawString
+ * ("KEY_STR_2040" @0x7639f, split+0x78, screenH-0x30,4) @0x38606;
+ * 8 dots @0x3860a..0x386ee: page = (s8)cursor/6 (__divsi3 @0x38616),
+ * DrawSubImage(0x62+i*0xa, 0x11b, 6,6, *(grp+0x10), i==page ? 0 : 6,
+ * 0,0,1) bl 0x69618 @0x386e6 (y = W@0x386c8 = 0x11b en la pagina
+ * actual y W@0x3871c = 0x11b en el resto: MISMO valor); DrawImage(
+ * *(grp+0x98), 0x1e,0x11e,4,1) bl 0x6964a @0x38704; DrawImage(
+ * *(grp+0x9c), 0xeb,0x11e,4,1) @0x38714.
+ *
+ * Cada op se registra en forge_ops ("op:args";) ademas de los
+ * contadores/hooks; hooks NULL = solo registro. */
+void shop_draw_forge_crystal_craft(Shop *s);
 
 #endif /* SHOP_H */

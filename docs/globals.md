@@ -284,8 +284,10 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x791ec | - `.got` (sh_addr=0x791ec, sh_offset=0x781ec) y `.data` (sh_addr=0x7a000, |
 | 0x79240 | *   GRP_SetScale(n) @0x79240: factor = n*0.1 + 1.0 (DAT_00079268 = 0.1f). (+4) |
 | 0x79268 | (constante del pool 0x79268 = 0x3dcccccd = 0.1f). |
+| 0x792bc | forja u15: struct GRP de la forja (GOT 0x792bc); drawForgeCrystalCraft lee +0x10 (tira de puntos, DrawSubImage @0x38622/e6), +0x98 (flecha scroll- @0x386f8/704) y +0x9c (flecha scroll+ @0x3870a/714) como ids de imagen. (+1) |
 | 0x7928c | /* GRP_SetScaleType(0): no-op efectivo (GRP_getScaleType @0x7928c sin |
 | 0x792e0 | *   type = (u8)ITEM_DATA[id*9 + 0]        (slot GOT 0x792e0) |
+| 0x79300 | forja u15: textos de descripcion del crystal-craft (GOT 0x79300), stride 0x99, index = id2 > 0x283 ? id2-0x284 : 0 (cmp/ble @0x385ae-b2, adds -0x284 @0x385b4-6); drawSimpleText(txt, split+0x1e,0x6e,0xb4,5,0,0xbdb6ce) bl 0x622ac @0x385d6. (+1) |
 | 0x79318 | @0xc378e (120 x 0x10, u16@+4 = nivel extra en maptype 1); 0x79318 -> (+1) |
 | 0x79324 | 0x794bc -> hardcoreMode @0x1164fc; 0x79324 -> currentFieldMap |
 | 0x79328 | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
@@ -306,6 +308,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x796ac | /* heroSel @0x10e998 (GOT 0x796ac), dialogImgNumber, tmpHeroUnit y los |
 | 0x798dc | (u16)*(P+0x90), case 10 usa (s16)*(P+0x20)); 0x798dc -> waveLevel-add |
 | 0x799b8 | - Slots: 0x799b8 -> CHAR_DATA @0x10049c (stride 0x1a: +0 kind u8, +2 u16 |
+| 0x79784 | forja u15: strings de tipo del item (GOT 0x79784), stride 0x1d, index = (s8)ITEM_DATA[id2*9+0] (ldrsb @0x38598, muls 0x1d @0x3859e); GL_DrawString(tstr, split+0xd2,0x5a,2) @0x385aa. (+1) |
 | 0x79a9c | 0x79a9c -> CLASS_BASE_STAT_DATA @0x100460 (consumidor localizado). |
 | 0x79b98 | @0x110a14 (u16, maptype 5); 0x79b98 -> waveLevel @0x10fdbe (u16, |
 | 0x79bb8 | - GOT slot 0x79bb8 -> 0xd91c8 = GRP_TABLE (258 filas x 0x1a, indexada por (s16)u[+2]): el tail de getRewardFromTarget lee +0 (V ajuste kind 2), +0xc (item kind 5) y +0xe (item kind 3) via GOT 0x799b8 (lit 0xfffffb04 @0x51482); otra referencia via 0x79bb8 (hero_skill_motion en pdc, revisar consumidor). (+1) |

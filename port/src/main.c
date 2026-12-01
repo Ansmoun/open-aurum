@@ -4392,6 +4392,204 @@ int main(int argc, char **argv)
                 printf(";%d,%d,%d,%d", s->rects[i][0], s->rects[i][1],
                        s->rects[i][2], s->rects[i][3]);
             printf("\n");
+        } else if (!strcmp(fn, "fcdraw")) {
+            /* shop fcdraw [k=v ...] - drawForgeCrystalCraft @ELF 0x382ec
+             * (u15). a3d=: cursor (s8)*(0x10ea3d). w=/h=: screenW/H
+             * (GOT 0x791f8/0x79200). split=: valor de doble indireccion
+             * (GOT 0x79210). rec=: u16 flat (7 por receta, stride 0xe,
+             * GOT 0x79610). chk=: u8 flat (GOT 0x79514, lee
+             * getCheckCraftCrystal bl 0x283a0). db=: bytes flat (9 por
+             * item, GOT 0x792e0; +0 tipo*0x1d, +3 fila*0x12, +8
+             * sprtab). spt=: int flat (GOT 0x792dc). names=: strings
+             * separadas por coma, namebase stride 0x2d (GOT 0x792fc).
+             * tstr=: strings de tipo stride 0x1d (GOT 0x79784). desc=:
+             * descripciones stride 0x99 (GOT 0x79300). a8c=/ac0=:
+             * *(assets+0x8c)/(assets+0xc0) (GOT 0x792d4). g10=/g98=/
+             * g9c=: *(grp+0x10)/(grp+0x98)/(grp+0x9c) (GOT 0x792bc).
+             * Salida ops= (log forge_ops: B/W/n/T/c/f/r/d/D/I/J) +
+             * contadores. */
+            static uint16_t fc_rec[0x30 * 7];
+            static unsigned char fc_chk[0x30];
+            static unsigned char fc_db[9 * 0x300];
+            static int fc_spr[128];
+            static int fc_assets[0x32];
+            static int fc_grp[0x28];
+            static char fc_narea[0x2d * 0x300];
+            static char fc_tstr[0x1d * 16];
+            static char fc_desc[0x99 * 4];
+            static char fc_namebuf[0x40];
+            static int32_t fc_splitv;
+            static char fc_ops[16384];
+            int fc_w = 0, fc_h = 0;
+
+            memset(fc_rec, 0, sizeof fc_rec);
+            memset(fc_chk, 0, sizeof fc_chk);
+            memset(fc_db, 0, sizeof fc_db);
+            memset(fc_spr, 0, sizeof fc_spr);
+            memset(fc_assets, 0, sizeof fc_assets);
+            memset(fc_grp, 0, sizeof fc_grp);
+            memset(fc_narea, 0, sizeof fc_narea);
+            memset(fc_tstr, 0, sizeof fc_tstr);
+            memset(fc_desc, 0, sizeof fc_desc);
+            memset(fc_namebuf, 0, sizeof fc_namebuf);
+            fc_splitv = 0;
+            fc_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "w=", 2))
+                    fc_w = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "h=", 2))
+                    fc_h = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    fc_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "rec=", 4)) {
+                    const char *p = a + 4;
+                    int nr = 0;
+
+                    while (*p && nr < 0x30 * 7) {
+                        fc_rec[nr++] =
+                            (uint16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "chk=", 4)) {
+                    const char *p = a + 4;
+                    int nc = 0;
+
+                    while (*p && nc < 0x30) {
+                        fc_chk[nc++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int nb = 0;
+
+                    while (*p && nb < 9 * 0x300) {
+                        fc_db[nb++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < 9 * 0x300)
+                            fc_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 128) {
+                        fc_spr[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x30) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(fc_narea + nn * 0x2d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "tstr=", 5)) {
+                    const char *p = a + 5;
+                    int nt = 0;
+
+                    while (*p && nt < 16) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x1c)
+                            len = 0x1c;
+                        memcpy(fc_tstr + nt * 0x1d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nt++;
+                    }
+                } else if (!strncmp(a, "desc=", 5)) {
+                    const char *p = a + 5;
+                    int nd = 0;
+
+                    while (*p && nd < 4) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x98)
+                            len = 0x98;
+                        memcpy(fc_desc + nd * 0x99, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nd++;
+                    }
+                } else if (!strncmp(a, "a8c=", 4))
+                    fc_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "ac0=", 4))
+                    fc_assets[0xc0 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "g10=", 4))
+                    fc_grp[0x10 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "g98=", 4))
+                    fc_grp[0x98 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "g9c=", 4))
+                    fc_grp[0x9c / 4] = (int)strtol(a + 4, 0, 0);
+            }
+            s->area_1ec190 = fc_w;
+            s->area_1ec18c = fc_h;
+            s->ds_split = &fc_splitv;
+            s->cr_recipes = (const uint8_t *)fc_rec;
+            s->cr_check = fc_chk;
+            s->inv_namebuf = fc_namebuf;
+            s->inv_namebase = fc_narea;
+            s->inv_itemdb = fc_db;
+            s->inv_sprtab = (const int32_t *)fc_spr;
+            s->inv_assets = (const uint32_t *)fc_assets;
+            s->forge_grp_792bc = fc_grp;
+            s->tstr_79784 = fc_tstr;
+            s->desc_79300 = fc_desc;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->gl_set_font_type = ds_font_h;
+            s->draw_thick_string = ds_thick_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->forge_ops = fc_ops;
+            s->forge_ops_cap = (int)sizeof fc_ops;
+            shop_draw_forge_crystal_craft(s);
+            printf("ops=%s\n", fc_ops);
+            printf("fds=%d dst=%d gsc=%d gfb=%d dgx=%d dgw=%d"
+                   " gsft=%d dts=%d gdi5=%d gsi9=%d\n",
+                   s->fds_count, s->dst_count, s->gsc_count,
+                   s->gfb_count, s->dgx_count, s->dgw_count,
+                   s->gsft_count, s->dts_count, s->gdi5_count,
+                   s->gsi9_count);
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

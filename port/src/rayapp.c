@@ -992,6 +992,9 @@ static int g_dlg_lines;
 static uint8_t *g_dlg_head;      /* dialogHeadImg (createImage @0x5a0b8) */
 static int g_dlg_head_w, g_dlg_head_h;
 static int g_dlg_head_idx = -1;
+static DialogEnv g_denv;         /* maquina de dialogo (status 2 @0x65cfc) */
+static unsigned g_dlg_gen;       /* re-apertura durante el close (encadenado) */
+static unsigned g_dlg_close_gen;
 /* imagenes de cutscene (loadCutSceneImage @0x570c0): rutas extraidas del
  * ELF (literal pool 0x471a0..0x471d4). modo 0 (op 11 sub 0, 6 imgs):
  * effect_244/278/279/33/208/209; modo 1 (sub 1, 5 imgs):
@@ -1146,12 +1149,71 @@ static const char *dlg_speaker_name(int speaker)
 
 /* Entrada corriente: texto envuelto + retrato (nextDialogSetting @0x5a6b8
  * llama checkDialogHeadAndEmoticon por linea). */
-static void dlg_apply_entry(void)
+static void dlg_apply_entry_idx(int idx)
 {
-    if (!g_dialog || g_dlg_entry >= g_dialog->count) return;
-    const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
+    if (!g_dialog || idx < 0 || idx >= g_dialog->count) return;
+    const DialogEntry *e = &g_dialog->entries[idx];
     wrap_dialog_text(e->text, e->len);
     dlg_load_head(dlg_head_of(e->speaker));
+    /* checkDialogHeadAndEmoticon @0x5a100 fija count/stride/line_idx
+     * (0x110868/0x110864/0x11086C). ADAPTACION port: la unidad de pagina
+     * es el texto envuelto completo (el render no pagina por ancho
+     * todavia), luego stride = count = g_dlg_lines. */
+    g_denv.count = g_dlg_lines;
+    g_denv.stride = g_dlg_lines;
+    g_denv.line_idx = 0;
+}
+
+/* checkDialogHeadAndEmoticon @0x5a100 como hook de la maquina: aplica la
+ * entry y devuelve 1 si es comando/marcador (se salta), 0 si queda en
+ * pantalla. */
+static int dhk_check_head(void *ud, int entry)
+{
+    (void)ud;
+    if (!g_dialog || entry < 0 || entry >= g_dialog->count) return 1;
+    if (dlg_entry_is_marker(&g_dialog->entries[entry])) return 1;
+    dlg_apply_entry_idx(entry);
+    g_dlg_entry = entry;
+    return 0;
+}
+
+/* clearAllDialogEmoticon @0x5a68c: re-aplica la entry en curso. */
+static void dhk_clear_emo(void *ud)
+{
+    dhk_check_head(ud, g_denv.entry_idx);
+}
+
+/* freeDialogHeadImg @0x5a09c. */
+static void dhk_free_head_img(void *ud)
+{
+    (void)ud;
+    free(g_dlg_head);
+    g_dlg_head = NULL;
+    g_dlg_head_idx = -1;
+}
+
+static void dhk_on_close(void *ud, int store)
+{
+    (void)ud;
+    /* dialogKeyPressed @0x5abac: putEvent(board,2,6,9,escena). En
+     * cutscene el cierre NO emite el evento (ver comentario del status 6
+     * en la rama de cutscene). */
+    g_dlg_close_gen = g_dlg_gen;
+    if (!g_cs_active) {
+        event_put(&g_eenv, 2, 6, 9, store);
+        event_run(&g_eenv);
+    }
+}
+
+/* setGameStatusGamePlaying @0x5a8c4 con el status guardado: cierra el
+ * buffer del dialogo. Si el evento del close abrio OTRO dialogo
+ * (g_dlg_gen cambio) el close no pisa la nueva escena. */
+static void dhk_set_status(void *ud, int st)
+{
+    (void)ud;
+    (void)st;
+    if (g_dlg_close_gen == g_dlg_gen)
+        g_dlg_open = 0;
 }
 
 /* Abre la escena de dialogo F (lang 1 -> SDIADATA); maquinaria comun de
@@ -1170,15 +1232,37 @@ static void open_dialog_scene(int scene)
     g_dialog = d;
     g_dialog_scene = scene;
     g_dlg_open = 1;
-    g_dlg_entry = 0;
-    while (g_dlg_entry < g_dialog->count &&
-           dlg_entry_is_marker(&g_dialog->entries[g_dlg_entry]))
-        g_dlg_entry++;
-    if (g_dlg_entry >= g_dialog->count) {
+    /* loadDialogBuffer @0x5a77c: clearDialogVariable + clearDialogBuffer +
+     * carga de texts/speakers + nextDialogSetting inicial; la maquina de
+     * status 2 (@0x65cfc) toma el control de entries/paginacion. */
+    g_dlg_gen++;
+    dialog_env_init(&g_denv);
+    g_denv.dlg = d;
+    g_denv.dialog_store = scene;
+    g_denv.entries_total = (signed char)d->count;
+    g_denv.saved_status = (signed char)(g_cs_active ? 6 : 1);
+    g_denv.check_head_emoticon = dhk_check_head;
+    g_denv.clear_all_emoticon = dhk_clear_emo;
+    g_denv.free_head_img = dhk_free_head_img;
+    g_denv.on_close = dhk_on_close;
+    g_denv.set_status = dhk_set_status;
+    /* loadDialogBuffer @0x5a84c..0x5a86c: speaker de la entry 0
+     * 0x6a/0x6b -> flag 0x10EAE4, 0x6e -> flag 0x10EAE8, y close_timer
+     * 0x28 (autocierre de la escena; 0x6b no lo fija). Con esos flags
+     * dialogKeyPressed @0x5abac solo acepta la tecla 0x23. */
+    if (d->count > 0) {
+        int spk = d->entries[0].speaker;
+        if (spk == 0x6a || spk == 0x6b)
+            g_denv.mode3 = 1;
+        else if (spk == 0x6e)
+            g_denv.mode2 = 1;
+        if (spk == 0x6a || spk == 0x6e)
+            g_denv.close_timer = 0x28;
+    }
+    if (dialog_next_setting(&g_denv)) {
         g_dlg_open = 0;
         return;
     }
-    dlg_apply_entry();
 }
 
 static void eh_on_dialog(struct EventEnv *ev, int scene)
@@ -2760,20 +2844,14 @@ int main(int argc, char **argv)
              * putEvent(2,6,9): ese es el cierre de dialogKeyPressed
              * @0x5abac en juego). El interprete NO corre con dialogo
              * abierto (el status 2 lo bloquea en el original). */
-            if (g_dlg_open && g_dialog) {
+            if (g_dlg_open && g_denv.dlg) {
+                g_denv.visible = 1;         /* gate *(u8*)0x1066F8 */
                 if (sa_pressed(SA_DIALOG, frame_no) ||
                     IsMouseButtonReleased(MOUSE_LEFT_BUTTON) ||
-                    (g_autoplay && frame_no % 45 == 0)) {
-                    g_dlg_entry++;
-                    while (g_dlg_open && g_dlg_entry < g_dialog->count &&
-                           dlg_entry_is_marker(&g_dialog->entries[g_dlg_entry]))
-                        g_dlg_entry++;
-                    if (g_dlg_entry >= g_dialog->count) {
-                        g_dlg_open = 0;
-                    } else {
-                        dlg_apply_entry();
-                    }
-                }
+                    (g_autoplay && frame_no % 45 == 0))
+                    dialog_key_pressed(&g_denv, -5);
+                dialog_status2_tick(&g_denv);
+                g_dlg_entry = g_denv.entry_idx;
             } else {
                 refresh_unit_arrays();
                 camera_update(&g_cam, &g_camenv, g_upx, g_upy, MAX_UNITS);
@@ -2808,6 +2886,19 @@ int main(int argc, char **argv)
          * hace ensure_leader en el primer consumo de sel 0 de cs4). */
         ensure_leader();
 
+        /* rama status 2 de updateGamePlaying @0x65cfc (FALLO #6): con el
+         * dialogo abierto SOLO corre la maquina de dialogo (port/src/
+         * dialog.c); el input de juego y la simulacion quedan congelados.
+         * El render/audio siguen, como gamePlayingPaint en el original. */
+        if (g_dlg_open && g_denv.dlg) {
+            g_denv.visible = 1;             /* gate *(u8*)0x1066F8 */
+            if (sa_pressed(SA_DIALOG, frame_no))
+                dialog_key_pressed(&g_denv, -5);
+            dialog_status2_tick(&g_denv);
+            g_dlg_entry = g_denv.entry_idx;
+        }
+
+        if (!(g_dlg_open && g_denv.dlg)) {
         /* ---------- input ---------- */
         int mdx = 0, mdy = 0;
         if (sa_down(SA_RIGHT, frame_no)) mdx += 1;
@@ -2928,23 +3019,8 @@ int main(int argc, char **argv)
         if (sa_pressed(SA_MAP, frame_no))
             g_mm_overlay_on = !g_mm_overlay_on;
         if (sa_pressed(SA_DIALOG, frame_no)) {
-            if (g_dlg_open && g_dialog) {
-                g_dlg_entry++;
-                while (g_dlg_open && g_dlg_entry < g_dialog->count &&
-                       dlg_entry_is_marker(&g_dialog->entries[g_dlg_entry]))
-                    g_dlg_entry++;
-                if (g_dlg_entry >= g_dialog->count) {
-                    g_dlg_open = 0;
-                    /* dialogKeyPressed @0x5abac: fin de dialogo ->
-                     * putEvent(2,6,9,escena) + runEvent. */
-                    event_put(&g_eenv, 2, 6, 9, g_dialog_scene);
-                    event_run(&g_eenv);
-                } else {
-                    const DialogEntry *e = &g_dialog->entries[g_dlg_entry];
-                    wrap_dialog_text(e->text, e->len);
-                }
-            } else {
-                /* checkAndDo @0x5ea18: celda frontal del lider.
+            /* checkAndDo @0x5ea18: celda frontal del lider.
+             * (el dialogo abierto se atiende arriba, rama status 2). */
                  * Ocupante con status (u+0xa6) == 2 -> putEvent(2,1)
                  * (NPC); si no, capa3 del tile != 0xFFFF -> putEvent(2,2)
                  * (evento de celda/puerta) + runEvent. */
@@ -3051,6 +3127,7 @@ int main(int argc, char **argv)
          * por frame duplicaba la velocidad de fuente/portal. */
         g_oenv.aux_a = g_oenv.counter_a;
         g_oenv.aux_b = g_oenv.counter_b;
+        } /* fin if (!dialogo): input + simulacion congelados con status 2 */
 
         refresh_unit_arrays();
         camera_update(&g_cam, &g_camenv, g_upx, g_upy, MAX_UNITS);

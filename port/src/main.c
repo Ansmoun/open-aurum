@@ -3671,7 +3671,8 @@ int main(int argc, char **argv)
             static unsigned char ccp_db[9 * 64];
             static int ccp_assets[0x32];
             static int ccp_spr[128];
-            static char ccp_nbase[0x2d * 4];
+            static char ccp_narea[0x2d * 32768 + 0x2d * 64];
+            char *ccp_nbase = ccp_narea + 0x2d * 32768;
             static char ccp_namebuf[0x40];
             static unsigned char ccp_inv[4];
             static unsigned char ccp_cntb;
@@ -3683,7 +3684,7 @@ int main(int argc, char **argv)
             memset(ccp_db, 0, sizeof ccp_db);
             memset(ccp_assets, 0, sizeof ccp_assets);
             memset(ccp_spr, 0, sizeof ccp_spr);
-            memset(ccp_nbase, 0, sizeof ccp_nbase);
+            memset(ccp_narea, 0, sizeof ccp_narea);
             memset(ccp_namebuf, 0, sizeof ccp_namebuf);
             memset(ccp_inv, 0, sizeof ccp_inv);
             ccp_cntb = 0;
@@ -3772,15 +3773,18 @@ int main(int argc, char **argv)
             s->inv_assets = (const uint32_t *)ccp_assets;
             s->inv_itemdb = ccp_db;
             s->inv_sprtab = (const int32_t *)ccp_spr;
+            s->get_item_str_color = inv_item_str_color;
+            s->get_image_string_length = inv_str_len;
             s->grp_set_color = inv_set_color;
             s->gl_draw_string = inv_draw_string;
             shop_draw_craft_crystal_popup(s);
             printf("ops=%s\n", shop_inv_ops);
             printf("buf=%s have=%d gpa=%d gia=%d dic=%d I=%d J=%d"
-                   " gsc=%d gds=%d gitc=%d\n", ccp_namebuf,
-                   s->gitc_last, s->gpa_count, s->gia_count,
-                   s->dic_count, s->gdi5_count, s->gsi9_count,
-                   s->gsc_count, s->gds_count, s->gitc_count);
+                   " gsc=%d gds=%d gitc=%d gisl=%d gisc=%d\n",
+                   ccp_namebuf, s->gitc_last, s->gpa_count,
+                   s->gia_count, s->dic_count, s->gdi5_count,
+                   s->gsi9_count, s->gsc_count, s->gds_count,
+                   s->gitc_count, s->gisl_count, s->gisc_count);
         } else if (!strcmp(fn, "cipop")) {
             /* shop cipop [k=v ...] — drawCraftItemPopup @0x2f864.
              * ax=/ay=/split=/yb=/idx=: como ccpop. rec=: u16 flat (7
@@ -3798,7 +3802,9 @@ int main(int argc, char **argv)
              * id negativo lee antes de la tabla (memoria mapeada en el
              * binario real); la zona guarda (puesta a 0) hace valida
              * esa lectura para cualquier id s16. */
-            static char cip_narea[0x2d * 32768 + 0x2d * 8];
+            static uint8_t cip_db[64 * 9];
+            static int32_t cip_spr[128];
+            static char cip_narea[0x2d * 32768 + 0x2d * 64];
             char *cip_nbase = cip_narea + 0x2d * 32768;
             static char cip_namebuf[0x40];
             static unsigned char cip_inv[4];
@@ -3810,6 +3816,8 @@ int main(int argc, char **argv)
 
             memset(cip_rec, 0, sizeof cip_rec);
             memset(cip_msg, 0, sizeof cip_msg);
+            memset(cip_db, 0, sizeof cip_db);
+            memset(cip_spr, 0, sizeof cip_spr);
             memset(cip_narea, 0, sizeof cip_narea);
             memset(cip_namebuf, 0, sizeof cip_namebuf);
             memset(cip_inv, 0, sizeof cip_inv);
@@ -3901,6 +3909,11 @@ int main(int argc, char **argv)
             s->cip_msgtbl = cip_msg;
             s->inv_namebuf = cip_namebuf;
             s->inv_namebase = cip_nbase;
+            s->inv_itemdb = cip_db;
+            s->inv_sprtab = cip_spr;
+            s->get_item_str_color = inv_item_str_color;
+            s->get_image_string_length = inv_str_len;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
             s->items_122e08 = cip_inv;
             s->items_120646 = cip_inv;
             s->items_123b4a = cip_inv;
@@ -3913,9 +3926,10 @@ int main(int argc, char **argv)
             s->gl_draw_string = inv_draw_string;
             shop_draw_craft_item_popup(s);
             printf("ops=%s\n", shop_inv_ops);
-            printf("buf=%s giit=%d gitc=%d gsc=%d gds=%d\n",
-                   cip_namebuf, s->giit_count, s->gitc_count,
-                   s->gsc_count, s->gds_count);
+            printf("buf=%s giit=%d gitc=%d gsc=%d gds=%d gisl=%d"
+                   " gisc=%d\n", cip_namebuf, s->giit_count,
+                   s->gitc_count, s->gsc_count, s->gds_count,
+                   s->gisl_count, s->gisc_count);
         } else if (!strcmp(fn, "dicinfo")) {
             /* shop dicinfo [k=v ...] — drawItemSimpleInfoUsingItemId
              * ForCraft @0x2f5bc. id=/y=: args r0/r2 (r1 SIN uso en el

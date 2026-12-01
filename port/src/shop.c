@@ -1863,16 +1863,6 @@ static void ds_image_alphabet(Shop *s, const char *str, int x, int y)
                                             /* bl 0x60998 */
 }
 
-static void ds_info_craft(Shop *s, int id, int x, int y)
-{
-    s->dic_count++;
-    s->dic_last[0] = id;
-    s->dic_last[1] = x;
-    s->dic_last[2] = y;
-    if (s->draw_item_simple_info_using_item_id_for_craft)
-        s->draw_item_simple_info_using_item_id_for_craft(id, x, y);
-                                            /* bl 0x2f5bc */
-}
 
 static void ds_image_full(Shop *s, int id, int x, int y, int a, int b)
 {
@@ -1942,8 +1932,10 @@ void shop_draw_craft_crystal_popup(Shop *s)
                                             /* bl 0x60998 @0x2f6e8 */
     ds_image_alphabet(s, CCP_STR_NO, split + 0x2d, by + 0x9b);
                                             /* bl 0x60998 @0x2f702 */
-    ds_info_craft(s, id_info, split - 0x5a, yb - 0x3c);
-                                            /* bl 0x2f5bc @0x2f728 */
+    shop_draw_item_simple_info_using_item_id_for_craft(s, id_info,
+                                                       yb - 0x3c);
+                                            /* bl 0x2f5bc @0x2f728
+                                             * (r1 = split-0x5a SIN uso) */
     have = 0;
     if (s->items_120646) {
         s->gitc_count++;
@@ -2034,8 +2026,10 @@ void shop_draw_craft_item_popup(Shop *s)
                                             /* bl 0x60998 @0x2f8c8 */
     ds_image_alphabet(s, CCP_STR_NO, split + 0x2d, by + 0x9b);
                                             /* bl 0x60998 @0x2f8e2 */
-    ds_info_craft(s, id_info, split - 0x5f, yb - 0x46);
-                                            /* bl 0x2f5bc @0x2f90c */
+    shop_draw_item_simple_info_using_item_id_for_craft(s, id_info,
+                                                       yb - 0x46);
+                                            /* bl 0x2f5bc @0x2f90c
+                                             * (r1 = split-0x5f SIN uso) */
     if (s->cip_check && s->cip_check[idx] == 0) {
                                             /* ldrb [check,idx]
                                              * @0x2f920, cmp r3,r7 */

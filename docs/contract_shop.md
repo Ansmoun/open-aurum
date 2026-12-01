@@ -755,17 +755,23 @@ las unidades 8/9 (hoy hook token 4 en ellas).
   casos VERDE al primer intento (color default 0x84ff, scol,
   slen 0/impar, id 3, fila s8 negativa, tipo s8 negativo con
   guarda, coordenadas 0, nodb).
-- **NO rewired**: las unidades 8/9 siguen llamando al hook token 4
-  (ds_info_craft); rewirearlas cambiaria los tokens ops= de sus
-  goldens (pendiente en §14).
+- **REWIRE (mismo dia, 19:00)**: las unidades 8/9 ahora llaman la
+  funcion REAL en lugar del hook token 4 (helper ds_info_craft
+  eliminado): u8 la llama con (id_info, yb-0x3c) @0x2f728 y u9 con
+  (id_info, yb-0x46) @0x2f90c — en ambos r1 (split-0x5a/0x5f) es
+  arg muerto. Los goldens shop_ccpop/shop_cipop regenerados: el
+  token 4 se sustituye por la secuencia real g/l/J/c/d (db del CLI
+  a cero -> color default 0x84ff, spr/row 0, slen 0 -> x = split -
+  15); contadores nuevos gisl=/gisc= en la salida; J/gsc/gds
+  incrementados (+1 cada uno por la funcion); dic= queda en 0 (hook
+  sin uso). En ccpop el nbase ahora tiene zona guarda de
+  0x2d*32768 delante (el strcpy de la funcion lee namebase +
+  0x2d*id_info con id_info s16, caso S9 id_info negativo).
 
 ## 14. Pendiente
 1. Confirmar firma real de shopKey/shopTouch con los callers (loop de
    input del estado de tienda).
 2. Corroboracion cruzada BRAVO de las unidades 1-11 (canal #45/#49/
-   #55/#57/#58/#59/#60/#61/#62/#63).
-3. Rewire de las unidades 8/9 para llamar la funcion real
-   drawItemSimpleInfoUsingItemIdForCraft (u11) en lugar del hook
-   token 4 (regenerar espejos de shop_ccpop/shop_cipop).
-4. Sistema de forja restante: drawForgeEquipCraft / drawForgeCrystal
+   #55/#57/#58/#59/#60/#61/#62/#63/#64).
+3. Sistema de forja restante: drawForgeEquipCraft / drawForgeCrystal
    Craft / forgeEquipCraftKey+Touch / forgeCrystalCraftKey+Touch.

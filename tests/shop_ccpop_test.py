@@ -58,7 +58,20 @@ def mirror_ccpop(ax, ay, split, yb, idx, rec, cnt, have, img=0,
     ops.append(f"W{split + 0xe},{ay + 0x96},62,0,16")
     ops.append(f"A{split - 0x2c},{ay + 0x9b}")
     ops.append(f"A{split + 0x2d},{ay + 0x9b}")
-    ops.append(f"4{id_info},{split - 0x5a},{yb - 0x3c}")
+    # drawItemSimpleInfoUsingItemIdForCraft REAL (u11): e = db + 9*
+    # id_info; el CLI solo escribe db en id_cnt (+3 dbr, +8 typ), y
+    # en estos casos id_info != id_cnt -> e[1]=0 (color default
+    # 0x84ff), e[3]=e[8]=0; slen=0 -> x = split - 15; y = yb-0x3c.
+    same = id_info == id_cnt
+    e8 = typ if same else 0
+    e3 = dbr if same else 0
+    spr = spt if e8 == typ and 0 <= typ < 128 else 0
+    xd = split - 15
+    ops.append("g0")
+    ops.append("l0")
+    ops.append(f"J{xd},{yb - 0x39},18,18,{spr},{e3 * 18},0,0,0")
+    ops.append(f"c{0x84ff}")
+    ops.append(f"d{xd + 0x1e},{yb - 0x37}")
     ops.append(f"k{s8(cnt)},{id_cnt},{have_v}")
     ops.append(f"c{0xffffff if have_v > 2 else 0xf03300}")
     ops.append(f"d{split - 0x46},{yb + 0x23}")
@@ -76,12 +89,14 @@ def mirror_ccpop(ax, ay, split, yb, idx, rec, cnt, have, img=0,
         "have": have_v,
         "gpa": 1,
         "gia": 2,
-        "dic": 1,
+        "dic": 0,
         "I": 3,
-        "J": sum(1 for i in range(3) if i < have_v),
-        "gsc": 1,
-        "gds": 2,
+        "J": 1 + sum(1 for i in range(3) if i < have_v),
+        "gsc": 2,
+        "gds": 3,
         "gitc": 1,
+        "gisl": 1,
+        "gisc": 1,
     }
 
 
@@ -127,7 +142,7 @@ def check(name, ax, ay, split, yb, idx, rec, cnt, get_have, **kw):
             eq("ops(len)", len(eops), len(gops))
     eq("buf", exp["buf"], got.get("buf", ""))
     for k in ("have", "gpa", "gia", "dic", "I", "J", "gsc", "gds",
-              "gitc"):
+              "gitc", "gisl", "gisc"):
         eq(k, exp[k], int(got.get(k, "0")))
     print(f"S {name}: ops={len(exp['ops'].split(';'))} "
           f"buf={exp['buf']} have={exp['have']} J={exp['J']}")

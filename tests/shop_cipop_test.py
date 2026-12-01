@@ -55,7 +55,15 @@ def mirror_cipop(ax, ay, split, yb, idx, rec, chk, msg, types, have,
            f"A{split - 0x2c},{ay + 0x9b}",
            f"A{split + 0x2d},{ay + 0x9b}"]
     id_info = s16(rec[idx][0])
-    ops.append(f"4{id_info},{split - 0x5f},{yb - 0x46}")
+    # drawItemSimpleInfoUsingItemIdForCraft REAL (u11): db del CLI a
+    # cero -> e[1]=0 (color default 0x84ff), e[3]=e[8]=0; slen=0 ->
+    # x = split - 15; y = yb-0x46. param_2 (split-0x5f) sin uso.
+    xd = split - 15
+    ops.append("g0")
+    ops.append("l0")
+    ops.append(f"J{xd},{yb - 0x43},18,18,0,0,0,0,0")
+    ops.append(f"c{0x84ff}")
+    ops.append(f"d{xd + 0x1e},{yb - 0x41}")
     buf = None
     giit = gitc = gsc = gds = 0
     if chk == 0:
@@ -95,13 +103,16 @@ def mirror_cipop(ax, ay, split, yb, idx, rec, chk, msg, types, have,
         "buf": buf if buf is not None else "",
         "giit": giit,
         "gitc": gitc,
-        "gsc": gsc,
-        "gds": gds,
+        "gsc": gsc + 1,
+        "gds": gds + 1,
+        "gisl": 1,
+        "gisc": 1,
     }
 
 
 BUF_RE = re.compile(r"buf=(.*?) giit=(-?\d+) gitc=(-?\d+) "
-                    r"gsc=(-?\d+) gds=(-?\d+)\s*$")
+                    r"gsc=(-?\d+) gds=(-?\d+) gisl=(-?\d+) "
+                    r"gisc=(-?\d+)\s*$")
 
 
 def run_c(args):
@@ -115,6 +126,7 @@ def run_c(args):
                 got["buf"] = m.group(1)
                 got["giit"], got["gitc"] = m.group(2), m.group(3)
                 got["gsc"], got["gds"] = m.group(4), m.group(5)
+                got["gisl"], got["gisc"] = m.group(6), m.group(7)
                 continue
         for tok in line.split():
             k, _, v = tok.partition("=")
@@ -158,7 +170,7 @@ def check(name, ax, ay, split, yb, idx, rec, chk, msg, types, have,
         else:
             eq("ops(len)", len(eops), len(gops))
     eq("buf", exp["buf"], got.get("buf", ""))
-    for k in ("giit", "gitc", "gsc", "gds"):
+    for k in ("giit", "gitc", "gsc", "gds", "gisl", "gisc"):
         eq(k, exp[k], int(got.get(k, "0")))
     print(f"S {name}: ops={len(exp['ops'].split(';'))} "
           f"buf={exp['buf']} gsc={exp['gsc']}")

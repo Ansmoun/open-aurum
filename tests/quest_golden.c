@@ -102,7 +102,7 @@ int main(void)
 {
     QuestEnv q;
 
-    /* S1: init (initGamePlaying @0x6374a..0x6376e). */
+    /* S1: init (initGamePlaying @0x5374a..0x5376e). */
     reset();
     env_init(&q);
     {
@@ -116,7 +116,7 @@ int main(void)
         rec("S1 count=%d zeros=%d ffff=%d", g_count, zeros, ffff, 0);
     }
 
-    /* S2: put (putQuestReceiveData @0x56c58). */
+    /* S2: put (putQuestReceiveData @0x46c58). */
     reset();
     quest_put_receive(&q, 60);
     quest_put_receive(&q, 50);
@@ -125,7 +125,7 @@ int main(void)
     rec("S2 count=%d l0=%d l1=%d", g_count, g_recv[0], g_recv[1], 0);
     rec("S2 l2=%d sorts=%d", g_recv[2], g_sort_calls, 0);
 
-    /* S3: remove (removeQuestReceiveData @0x56ca4). */
+    /* S3: remove (removeQuestReceiveData @0x46ca4). */
     quest_remove_receive(&q, 60);
     quest_remove_receive(&q, 99);
     rec("S3 count=%d l0=%d l1=%d", g_count, g_recv[0], g_recv[1], 0);

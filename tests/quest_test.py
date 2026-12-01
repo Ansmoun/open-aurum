@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Golden de quest.c (unidad 2 BRAVO). Espejo independiente del conductor
-tests/quest_golden.c: modela putQuestReceiveData @0x56c58 (dup skip +
-orden), removeQuestReceiveData @0x56ca4 (compactar), runResult @0x36488
-(estados 3/2/0 con guards exp>0/gold>0 del asm @0x364de/@0x364f8) y
-runCutScene @0x341a0 case 2 (sub 0/1). Lee las tablas reales 0xd8220
+tests/quest_golden.c: modela putQuestReceiveData @0x46c58 (dup skip +
+orden), removeQuestReceiveData @0x46ca4 (compactar), runResult @0x26488
+(estados 3/2/0 con guards exp>0/gold>0 del asm @0x264de/@0x264f8) y
+runCutScene @0x241a0 case 2 (sub 0/1). Lee las tablas reales 0xd8220
 (recompensas u32 x4) y 0xd8c90 (kind s8) del ELF.
 """
 import os

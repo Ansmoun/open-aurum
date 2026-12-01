@@ -1,3 +1,54 @@
+## Reporte BRAVO — sesión 2026-12-01, bloque 2 (inicio ~17:30 UTC / fin ~18:06 UTC)
+
+### Porteado (1:1 verificado)
+- **quest system** — unidad 2: `port/src/quest.{h,c}`: init de tablas
+  (initGamePlaying @ELF 0x5374a, bloque quests), putQuestReceiveData @ELF
+  0x46c58 (dup skip + sort), removeQuestReceiveData @ELF 0x46ca4
+  (compactar), runResult op0 @ELF 0x26462 (estados 3/2/0, guards exp>0 /
+  gold>0 @0x264de/0x264f8 confirmados en binario, cap oro
+  1999999999->2000000000, book_id+toast 0x14 si kind==2), runCutScene case
+  2 @ELF 0x25530. Golden `tests/quest_golden.c` (S1-S11, 37 líneas) +
+  espejo `tests/quest_test.py` con tablas ELF reales (0xd8220/0xd8c90)
+  (commit d2f03cf, canal #47→#50 tras renumber de ALFA).
+- **questmenu scroller** — unidad 3: `port/src/questmenu.{h,c}`:
+  scroll_update @ELF 0x24098 (la misión decía 0x44144 Ghidra = target
+  interno; prólogo en Ghidra 0x34098), delta_calc @ELF 0x23e78 (divmod
+  18, límites s8), set_page @ELF 0x23fe4 (gemelo de camera_set @ELF
+  0x1b1f4, reusa cOtP @0x70d04), tile_check @ELF 0x2447c (grid stride 51
+  base arena+0x4728+4, estado u16 @state_tbl+0x1e0*grid+0xa6), log_push
+  @ELF 0x245dc (contador u32 @0x5370 wrap >0x27→0, registro stride 12
+  base 0x5470, campos u16 con >>8 aritmético), log_pending @ELF 0x24640
+  (resta unsigned vía subs/sbcs). Golden stdin-driven (S1-S16, 157
+  líneas) + espejo (commit 2dfacd5 + f62654e, canal #54/#55).
+
+### Corroboraciones
+- **ALFA unidad 1 shopKey fix** (setGamePlayStatus(2) CONSTANTE): mi
+  lectura confirmada por ALFA contra asm 0x473bc/0x473e6 (canal #53).
+- **ALFA unidades 2 (shopTouch) y 3 (handleShopPopup)**: verificadas a
+  nivel instrucción contra bytes crudos del ELF: prólogos 0x37510/0x37b5c,
+  closePointToRect @0x22fac 1:1, dispatcher de popup, tabla mult
+  {1,5,0xa,1,1} @ELF 0x777f8, strings 0x75db7/0x75daa/0x7632c, colores
+  0xf03300/0xfff9d7, helpers rmm/gisp/rem/mist/rsi/pit/cfi. Autorizado
+  merge a main (canal #56).
+
+### Hallazgos de método
+- **dis2.py espera dirección GHIDRA** (resta 0x10000): mis etiquetas de
+  unidades 2/3 estaban en espacio Ghidra marcadas como ELF. Re-etiquetado
+  completo a ELF real (solo comentarios/docstrings; suite verde). La
+  sesión anterior ya documentó ingamemenu en ELF correctamente; quedan por
+  revisar camera.c/move.c en próxima pasada.
+- Regla reforzada: desensamblar SIEMPRE desde el prólogo (desde dirección
+  media el desensamblado driftéa 2 bytes) y verificar direcciones con
+  bytes crudos (tools/elfread.py bytes) antes de documentarlas.
+
+### Pendiente (próxima sesión)
+- Touch handler @ELF 0x2452c (depende de checkPositionMove @0x2369c) y
+  cola touch @0x24584 (globales 0x59a2c/0x59a50).
+- Re-etiquetado ELF de camera.c/move.c (módulos con etiquetas en espacio
+  Ghidra).
+
+---
+
 ## Reporte BRAVO — sesion 2026-12-01 (inicio 13:15 UTC / fin 16:45 UTC)
 
 ### Porteado (1:1 verificado)

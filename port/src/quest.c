@@ -4,7 +4,7 @@
 
 #include <stddef.h>
 
-/* Tabla de recompensas @0xd8220 (Ghidra): rec[i] = {exp, oro, exp_hard,
+/* Tabla de recompensas @0xd8220 (ELF): rec[i] = {exp, oro, exp_hard,
  * oro_hard} u32, 167 records; extraida del ELF con tools/elfread.py. */
 static const uint32_t quest_reward_data[QUEST_TABLE_LEN][4] = {
 /* rec 0..166: {exp, oro, exp_hard, oro_hard} (u32). */
@@ -52,7 +52,7 @@ static const uint32_t quest_reward_data[QUEST_TABLE_LEN][4] = {
     {0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u}, {0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u}, {0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u}
 };
 
-/* Tabla de tipos @0xd8c90 (Ghidra): s8 por quest id, {0,1,2}; extraida del
+/* Tabla de tipos @0xd8c90 (ELF): s8 por quest id, {0,1,2}; extraida del
  * ELF con tools/elfread.py. */
 static const int8_t quest_kind_data[QUEST_TABLE_LEN] = {
 /* ids 0..166; kind 2 = main story (0,7,28,44,56), 1 = side. */
@@ -116,9 +116,9 @@ void quest_sort_array(short *a, int n, int mode)
     }
 }
 
-/* putQuestReceiveData @0x56c58 (ELF): busca id en recv_list[0..count);
- * si no esta: *recv_count = (u16)(count+1) @0x56c80..88, recv_list[count] =
- * (s16)id @0x56c8c, sortArray(list, (s16)(count+1), 0) @0x56c96. */
+/* putQuestReceiveData @0x46c58 (ELF): busca id en recv_list[0..count);
+ * si no esta: *recv_count = (u16)(count+1) @0x46c80..88, recv_list[count] =
+ * (s16)id @0x46c8c, sortArray(list, (s16)(count+1), 0) @0x46c96. */
 void quest_put_receive(QuestEnv *q, int id)
 {
     short n = *q->recv_count;
@@ -135,7 +135,7 @@ void quest_put_receive(QuestEnv *q, int id)
         q->sort_array(q->recv_list, (int)(short)(uint16_t)(n + 1), 0);
 }
 
-/* removeQuestReceiveData @0x56ca4 (ELF): busca id; compacta hacia abajo y
+/* removeQuestReceiveData @0x46ca4 (ELF): busca id; compacta hacia abajo y
  * *recv_count = count-1 (pdc removeQuestReceiveData.c). */
 void quest_remove_receive(QuestEnv *q, int id)
 {
@@ -154,9 +154,9 @@ void quest_remove_receive(QuestEnv *q, int id)
     *q->recv_count = (short)(n - 1);
 }
 
-/* initGamePlaying @0x6374a..0x6376e: strh #0 a recv_count @0x6374e;
+/* initGamePlaying @0x5374a..0x5376e: strh #0 a recv_count @0x5374e;
  * bucle r3 = 0..0x14c paso 2 (167 entradas): qtt[i] = 0 (strh r0 @0x6375e)
- * y recv_list[i] = -1 (strh r2=-1 @0x63760). */
+ * y recv_list[i] = -1 (strh r2=-1 @0x53760). */
 void quest_type_table_init(QuestEnv *q)
 {
     *q->recv_count = 0;
@@ -166,15 +166,15 @@ void quest_type_table_init(QuestEnv *q)
     }
 }
 
-/* runResult op0 "quest" @0x36462..0x36566 (Ghidra), camino D==0 (el guard
+/* runResult op0 "quest" @0x26462..0x26566 (ELF), camino D==0 (el guard
  * D!=0 + continue lo aplica event.c antes del hook). Orden 1:1:
- *   strh (s8)F -> qtt[id] @0x36486; rama F==3 @0x3648c (recompensas de
+ *   strh (s8)F -> qtt[id] @0x26486; rama F==3 @0x2648c (recompensas de
  *   reward_tbl[id] con columna normal/hard segun *hard_flag, last_id=id,
  *   removeQuestReceiveData, alerta (id,1) si kind!=2, getExp+alerta(4),
- *   oro capped 1999999999->2000000000 + alerta(2)); F==2 @0x36516
+ *   oro capped 1999999999->2000000000 + alerta(2)); F==2 @0x26516
  *   (last_id=id, putQuestReceiveData, kind==2 -> book_id + toast 0x14,
- *   si no alerta(id,0)); F==0 @0x36550 (last_id=id, removeQuestReceiveData);
- *   siempre questEmoticonCheck @0x36562. */
+ *   si no alerta(id,0)); F==0 @0x26550 (last_id=id, removeQuestReceiveData);
+ *   siempre questEmoticonCheck @0x26562. */
 void quest_event_quest(QuestEnv *q, int id, int state)
 {
     int exp;
@@ -222,7 +222,7 @@ void quest_event_quest(QuestEnv *q, int id, int state)
         q->quest_emoticon_check(q->ud);
 }
 
-/* runCutScene case 2 @0x35530..0x355c2 (Ghidra): sub 0 -> qtt=3 + last_id +
+/* runCutScene case 2 @0x25530..0x255c2 (ELF): sub 0 -> qtt=3 + last_id +
  * removeQuestReceiveData + alerta(id,1); sub 1 -> qtt=2 + last_id +
  * putQuestReceiveData + alerta(id,0); siempre questEmoticonCheck. */
 void quest_cutscene_quest(QuestEnv *q, int id, int sub)

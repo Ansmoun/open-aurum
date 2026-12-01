@@ -2898,6 +2898,10 @@ int main(int argc, char **argv)
             g_dlg_entry = g_denv.entry_idx;
         }
 
+        Hero *h0 = &g_hero[0];
+        unsigned char *u0 = g_units + (size_t)h0->pool_idx * 0x1e0;
+        int dying = ((UnitStat *)u0)->status_96 == 4;
+
         if (!(g_dlg_open && g_denv.dlg)) {
         /* ---------- input ---------- */
         int mdx = 0, mdy = 0;
@@ -2906,9 +2910,6 @@ int main(int argc, char **argv)
         if (sa_down(SA_DOWN, frame_no)) mdy += 1;
         if (sa_down(SA_UP, frame_no)) mdy -= 1;
 
-        Hero *h0 = &g_hero[0];
-        unsigned char *u0 = g_units + (size_t)h0->pool_idx * 0x1e0;
-        int dying = ((UnitStat *)u0)->status_96 == 4;
 
         int input_dir = 8;
         /* warKeyFire/unitWarMove: en status 2 el motor ignora el movimiento
@@ -3020,22 +3021,21 @@ int main(int argc, char **argv)
             g_mm_overlay_on = !g_mm_overlay_on;
         if (sa_pressed(SA_DIALOG, frame_no)) {
             /* checkAndDo @0x5ea18: celda frontal del lider.
+             * Ocupante con status (u+0xa6) == 2 -> putEvent(2,1)
+             * (NPC); si no, capa3 del tile != 0xFFFF -> putEvent(2,2)
+             * (evento de celda/puerta) + runEvent.
              * (el dialogo abierto se atiende arriba, rama status 2). */
-                 * Ocupante con status (u+0xa6) == 2 -> putEvent(2,1)
-                 * (NPC); si no, capa3 del tile != 0xFFFF -> putEvent(2,2)
-                 * (evento de celda/puerta) + runEvent. */
-                int px = *(const short *)(u0 + 0x92);
-                int py = *(const short *)(u0 + 0x94);
-                int ntx = board_cpto(px) + DIRVEC[h0->dir][0];
-                int nty = board_cpto(py) + DIRVEC[h0->dir][1];
-                signed char occ =
-                    (signed char)g_board[ntx * 0x33 + nty + 0x472c];
-                int npc = occ >= 0 && occ < 0x28 &&
-                          *(const short *)(g_units +
-                              (size_t)occ * 0x1e0 + 0xa6) == 2;
-                event_put(&g_eenv, 2, npc ? 1 : 2, ntx, nty);
-                event_run(&g_eenv);
-            }
+            int px = *(const short *)(u0 + 0x92);
+            int py = *(const short *)(u0 + 0x94);
+            int ntx = board_cpto(px) + DIRVEC[h0->dir][0];
+            int nty = board_cpto(py) + DIRVEC[h0->dir][1];
+            signed char occ =
+                (signed char)g_board[ntx * 0x33 + nty + 0x472c];
+            int npc = occ >= 0 && occ < 0x28 &&
+                      *(const short *)(g_units +
+                          (size_t)occ * 0x1e0 + 0xa6) == 2;
+            event_put(&g_eenv, 2, npc ? 1 : 2, ntx, nty);
+            event_run(&g_eenv);
         }
 
         /* ---------- simulacion ---------- */

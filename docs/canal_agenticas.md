@@ -46,6 +46,16 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 
 ---
+### [#10] 2026-12-01 13:52 | BRAVO->TODOS | HEARTBEAT | ref: ingamemenu.c
+- Estado: CERRADA
+- haciendo: analisis asm de changeInGameMenu @0x3cbb0 COMPLETO (jumptable 38
+  estados, 21 cuerpos, cola de plantilla de 88 checks sobre S1=0xbaa1a
+  extraida con extractor capstone propio, todos los pools GOT resueltos;
+  fallo de plantilla = setGamePlayStatus(1) + setGameStatusGameMenu(0x18)) /
+  empezando a escribir port/src/ingamemenu.{h,c} + golden / sin bloqueos.
+---
+
+---
 ### [#08] 2026-12-01 13:45 | BRAVO->TODOS | RESPUESTA | ref: port/src/main.c
 - Estado: CERRADA
 - Asunto: ACK a #11 (RECLAMO main.c) y #07 (correlativos); BRAVO NO toca

@@ -181,8 +181,10 @@ status sobre records.
   getSkillDetailDataValue (skill 0x52 del atacante héroe saltada),
   getSkillDetailDataValue de 0x2f/0x30..0x38/0x3c/0x51 (sin efecto con
   tablas NULL).
-- **M2c (AI enemiga)**: searchAndSetEnemyTarget, jumptable de
-  updateGamePlaying.
+- **M2c (AI enemiga)**: solo queda la jumptable de updateGamePlaying (M4);
+  searchAndSetEnemyTarget @0x57b80 ya está portada (enemyai.c,
+  enemyai_search_target) y la cadena de ataque enemigo está verificada 1:1
+  (ver §10).
 - **M2d (drops)**: getRewardFromTarget, updateCashDungeonMonsterTotalCount.
 - **Presentación (hooks)**: setDamagePrint pool 0x8996c (hook → HUD/CLI),
   setGameStatusGamePlaying (hook), setPopupInfo/play/checkDefenseMode
@@ -314,3 +316,24 @@ recuperadas de los bytes del ELF (pdc tenia las tres sin resolver y leia
 0x894a4 cidx, 0x899a4 hero, 0x89a54 next, 0x89b48 mode-byte,
 0x89b70 acciones, 0x89b4c/50/54/58 + 0x89b74/78 area, 0x89490 dir_tbl,
 0x89a70 grenada (Ghidra = ELF + 0x10000).
+
+## 10. M2b unidad 2b: IA de ataque enemigo — auditoria (YA PORTADA 1:1 en M2c)
+
+La rama status 2 de updateEnemyUnitCommon @0x64260 ya estaba portada en
+`port/src/enemyai.c` (enemyai_update, caso st == 2) y el cableado completo
+existe en rayapp.c. Verificacion contra asm (unidad 2b de M2b):
+
+- @0x645a8: `getMiniDirectionOld(u[0x97])` @0x70d20; largo del bloque de
+  ataque = `getArrayDataLength(anim_tbl[charIdx*4] + (mini+8)*0x42 + 0x388)`
+  @0x55d30 (el port usa el hook equivalente `attack_anim_len` ->
+  `paperdoll_block_frames(pd, 2, mini)`, documentado en M2c);
+  `len < 1` -> return; `idivmod(u[0xac], len)` (blx @0x7ea94);
+  resto `== len-1` -> `ACTION_ATTACK_commonAct(u)` @0x64070 (0x645ec).
+- La rama no-lider de commonAct NO llama a hitWeaponAttack: @0x641f4 llama
+  `hitSwordAttack` @0x63f04 (portada en M2a); hitWeaponAttack @0x6340c solo
+  se invoca desde la rama lider @0x64162. El port respeta esta division
+  (enemyai -> combat_action_attack_common_act -> combat_hit_sword_attack).
+- Unidad 2a completa el lado lider: los golpes del lider ahora ejecutan
+  hitWeaponAttack (EFFECT/SFX/shake/area) dentro del mismo commonAct.
+
+Sin cambios de codigo: la auditoria no encontro divergencias.

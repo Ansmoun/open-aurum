@@ -22,8 +22,12 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x102210 | * como CHAR_NAME @0x102210 con la clave de strtable en +8. */ (+1) |
 | 0x1052d4 | 0x1062d8, off 0x1052d4) igual. Leer la vaddr como file offset da basura |
 | 0x1062d8 | 0x1062d8, off 0x1052d4) igual. Leer la vaddr como file offset da basura |
+| 0x106404 | M3 unidad 1: sendGiftInvenIndex (setSendGiftInvenIndex @0x2efc4 escribe 0x106404 via GOT 0x106404; port/src/ingamemenu.c). (+1) |
 | 0x106408 | 0xD0/4=52 (no un struct @0x106408). (+2) |
+| 0x106473 | M3 unidad 1: initSendGiftPhoneNumber @0x2ef0c pone 0x106473=0 y 0x106474[0]=0 (escritura pura sin red; port/src/ingamemenu.c). (+1) |
+| 0x106474 | M3 unidad 1: buffer phone number, initSendGiftPhoneNumber @0x2ef0c (port/src/ingamemenu.c). (+1) |
 | 0x1066b0 | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ (+1) |
+| 0x1066d0 | M3 unidad 3: struct touch del motor (ptr, GOT 0x7932c): inGameMenuCharInfoTouch @0x30918 (ELF) la obtiene via bl 0x22e24 @0x3091a (x int @+0 ldr @0x3092a, y int @+4 ldr @0x3092c) y su byte de estado @+0x10 via bl 0x22d60 @0x30920 (ldrb @0x22d66; != 0 -> return @0x30926). Contenido/semantica del campo de estado sin verificar (AVISO en contract_ingamemenu.md §8). (+1) |
 | 0x1066e8 | * indice 0x1066e8 solo lo escribe _INIT_0: siempre 0), (xc, yc-0x19), (+1) |
 | 0x106730 | - `shadow_type` byte = **0x106730** (no 0x10673C). (+1) |
 | 0x10673c | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ |
@@ -34,15 +38,63 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10675c | @0x10675c, selector de dispositivo byte @0x106978. (+1) |
 | 0x106978 | - Para i == 0x49 (73) y 0x46 (70) el sufijo depende de *(0x106978): (+2) |
 | 0x106980 | - gate byte id 0x30 = **0x106980** (no 0x11BBEC). (+1) |
+| 0x10e988 | M3 unidad 1: S2 struct (0x10e988, base usada por casos 0x21/0x22 de changeInGameMenu @0x3cbb0; S2[0]=0 si status==0x21). (+1) |
+| 0x10e989 | M3 unidad 1: bytes 0x10e989/0x10e98a/0x10e98b del menu in-game (caso 6: 0x10e98a -> 0x10ea3e; caso 0: 0x10e98b=0; GOT 0x79eb4; port/src/ingamemenu.c). (+1) |
+| 0x10e98a | M3 unidad 1: ver 0x10e989 (copiado a 0x10ea3e en casos 6/0x1c). (+1) |
+| 0x10e98b | M3 unidad 1: ver 0x10e989 (puesto a 0 en caso 0). (+1) |
 | 0x10e998 | /* heroSel @0x10e998 (GOT 0x796ac), dialogImgNumber, tmpHeroUnit y los |
+| 0x10e999 | M3 unidad 1: byte del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x10e9a0 | M3 unidad 1: bytes 0x10e9a0..0x10e9a3 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x10e9a1 | M3 unidad 1: ver 0x10e9a0. (+1) |
+| 0x10e9a2 | M3 unidad 1: ver 0x10e9a0. (+1) |
+| 0x10e9a3 | M3 unidad 1: ver 0x10e9a0. (+1) |
+| 0x10e9d0 | M3 unidad 1: bytes 0x10e9d0..0x10e9d3 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x10e9d1 | M3 unidad 1: ver 0x10e9d0. (+1) |
+| 0x10e9d2 | M3 unidad 1: ver 0x10e9d0. (+1) |
+| 0x10e9d3 | M3 unidad 1: ver 0x10e9d0. (+1) |
+| 0x10ea3a | M3 unidad 1: bytes de estado del menu in-game 0x10ea3a..0x10ea3e (0x10ea3d/0x10ea3c init flags, 0x10ea3e selector; jumptable @0x2cbd0 de changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x10ea3b | M3 unidad 1: ver 0x10ea3a. (+1) |
+| 0x10ea3c | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
+| 0x10ea3d | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
+| 0x10ea3e | M3 unidad 1: ver 0x10ea3a (selector de pestana/submenu; caso 1=3, caso 0=0). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lo tabula con wraps (0->3 / 3->0, ldrb+strb @0x3079a..dc) y lo usa como indice de stat en el gasto (ldrsb+cmp #3 bhi @0x307fe..02; case_uqi tabla 0x3080a..0d). (+1) |
+| 0x10ea3f | M3 unidad 2: inGameMenuTabStatus (byte): case E de inGameMenuCharInfoKey @0x30738 (ELF): ldrb @0x30840; 0 -> compara 4 pares de stats (ldrsh @0x30850..9e) y llama changeInGameMenu(0x1c) @0x308ba o setPopupInfo @0x308b2; 2 -> 0 (strb @0x308c2); tras toda rama play(0x1c,0) @0x308c8. (+1) |
+| 0x10ea4a | M3 unidad 1: bytes 0x10ea4a..0x10ea51 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x10ea4b | M3 unidad 1: ver 0x10ea4a. (+1) |
+| 0x10ea4d | M3 unidad 1: ver 0x10ea4a. (+1) |
+| 0x10ea4e | M3 unidad 1: ver 0x10ea4a (caso 2: indice 0). (+1) |
+| 0x10ea4f | M3 unidad 1: ver 0x10ea4a. (+1) |
+| 0x10ea50 | M3 unidad 1: ver 0x10ea4a. (+1) |
+| 0x10ea51 | M3 unidad 1: ver 0x10ea4a (caso 2: indice de records 0x123b4a). (+1) |
+| 0x10ea54 | M3 unidad 1: u16 de trabajo del menu in-game (caso 1: *(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)0x10ea3e; 0x10ea54 u16 en jumptable @0x2cbd0; port/src/ingamemenu.c). (+1) |
+| 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). (+1) |
+| 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). (+1) |
 | 0x10ede8 | *                                 counter 0x10ede8 += 1 en TODOS los estados (+3) |
 | 0x10edec | int game_menu_status;        /* 0x10edec (GOT 0x8969c) */ |
 | 0x10edf0 | unsigned char cursor;        /* 0x10edf0 (GOT 0x8925c) */ |
 | 0x10ee80 | - ptrArray por slot → .bss (0x10f82c helmet ... 0x10ee80 etc), stride 4 por id de traje. (+3) |
 | 0x10ee48 | Contadores de kills por kind (int[], indexado `(s8)*(u8*)0x110a20 * 4`): addKill @0x5af28 hace `(int*)(0x10ee48+kind*4)++` (GOT 0x79268, ldr/str 0x5af40..44). Solo addKill los referencia. |
 | 0x10e958 | Struct cash dungeon 0x17 B = {u8 idx_mapa; u8 restantes[22]} (GOT 0x79504/0x79500): initCashDungeonMonsterCount @0x25afc memset 0x17 + copia entry[+2] de CASH_DUNGEON_TABLE @0xc357e (22 x 0x18, ids 199..220) a restantes[i]; updateCashDungeonMonsterTotalCount @0x25b30 decrementa restantes[(s8)restantes[0]+1] si (s8)>0 (lo llama addKill por cada kill); getCashDungeonMonsterTotalCount @0x25b50 = strb idx en restantes[0] y devuelve (s8)restantes[idx+1]; getCashDungeonMapIndex @0x25ad0 busca entry[+0] (s16) y devuelve idx o -1. |
+| 0x10fdd9 | M3 unidad 1: byte de estado shop/gift (caso 0x25 lo pone a 0; 0x10fdd9 via GOT; port/src/ingamemenu.c). (+1) |
 | 0x110a20 | Byte kind del ultimo objetivo muerto (GOT 0x7927c): addKill @0x5af28 lo lee con ldrsb (0x5af38) para indexar contadores y racha; successSaveFileUpload @0x1dc74 lo pone a 0. |
 | 0x11c428 | Cluster kill-streak 0x11c428..0x11c439 (GOT 0x79c24..0x79c58): 0x11c428 u8 flag 0xf multi-kill (addKill @0x5af78; decae por frame en updateKill @0x5b078), 0x11c429 u8 timer, 0x11c42a u8 copia racha, 0x11c42b u8 (0xff cuando contador UI <= 0, updateKill @0x5b0b8), 0x11c42c u8 (solo quirk de resetKill), 0x11c42d u8 timer de UI, 0x11c42e u16 contador de UI (drawImageNumber en drawKill @0x5b11c), 0x11c430 u16 N (updateKill transfiere N-1 a 0x11c42e cuando el timer expira), 0x11c432 u16 racha (addKill @0x5af5a..62: kills en el mismo frame del contador 0x1ea100), 0x11c438 int frame del ultimo kill (comparado en addKill @0x5af56). resetKill @0x5aeb4 los pone a 0 salvo QUIRK: 0x11c42b/0x11c42c reciben 0x38 (byte bajo del puntero 0x11c438, strb r1 @0x5aeee/0x5aef6). |
+| 0x11c580 | M3 unidad 1: espejos u16 del menu in-game: caso 0 copia 0x11c580=0x11c58a, 0x11c582=0x11c590, 0x11c584=0x11c596, 0x11c586=0x11c59c (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x11c582 | M3 unidad 1: ver 0x11c580. (+1) |
+| 0x11c584 | M3 unidad 1: ver 0x11c580. (+1) |
+| 0x11c586 | M3 unidad 1: ver 0x11c580. (+1) |
+| 0x11c58a | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
+| 0x11c590 | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
+| 0x11c596 | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
+| 0x11c59c | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
+| 0x11c918 | M3 unidad 1: byte dispatch del caso 0x15: switch((s8)0x11c918) 3/4/default (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x11c938 | M3 unidad 1: word (caso 0x15 default: 0x11c944 = 0x11c938; port/src/ingamemenu.c). (+1) |
+| 0x11c941 | M3 unidad 1: byte check caso 0x15 default: (s8)0x11c941 > 0 (port/src/ingamemenu.c). (+1) |
+| 0x11c944 | M3 unidad 1: word, ver 0x11c938. (+1) |
+| 0x11ccad | M3 unidad 1: byte check caso 0x15 rama 4: (s8)0x11ccad > 0 (port/src/ingamemenu.c). (+1) |
+| 0x11ccae | M3 unidad 1: ptr caso 0x15 rama 4: item actual = 0x11ccae (u16 following 0x11ccad; port/src/ingamemenu.c). (+1) |
+| 0x11d9ef | M3 unidad 1: byte check caso 0x15 rama 3: (s8)0x11d9ef > 0 (port/src/ingamemenu.c). (+1) |
+| 0x11d9f0 | M3 unidad 1: ptr caso 0x15 rama 3: item actual = 0x11d9f0 (port/src/ingamemenu.c). (+1) |
+| 0x11ebc4 | M3 unidad 1: i16 check caso 0x1b: si (s16)0x11ebc4 >= 0, ptr = 0x11ebc4 direccion (port/src/ingamemenu.c). (+1) |
+| 0x123b4a | M3 unidad 1: base de records de 0x6a bytes (caso 2: *(int*)0x10ea58 = 0x123b4a + 0x6a*(s8)0x10ea51; port/src/ingamemenu.c). (+1) |
 | 0x1ea100 | Contador de frames global (int): updateGame2 @0x22d40 lo incrementa y envuelve en 0xf4240 (kill_frame_tick en kill.c); addKill lo compara contra 0x11c438 para la racha de kills por frame.; tambien counter_b +1 por drawMapObject en el tick (0x1ea100/0x10fdb0). |
 | 0x10ef30 | \| boots  \| 0x10ef30        \| 0x7c516       \| 0x7c504        \| (+1) |
 | 0x10efe8 | \| lh     \| 0x10efe8        \| 0x7c586       \| 0x7c572        \| (+1) |
@@ -99,6 +151,8 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11c3fc | - s32; setGameStatusGamePlaying case 0 escribe -1 (rsbs/str @0x4a94e..58) (+1) |
 | 0x11c41c | - s32; setGameStatusGamePlaying case 1 y paso 7 escriben 1 (str @0x4a924/0x558e2) (+1) |
 | 0x7d01c | - presupuesto de frames u32 (GOT 0x798c8): el paso 8 escribe 0xe1<<6 = 0x3840, o 0x4650 si *0x1062e8 != 0 (@0x55a16..2c) (+1) |
+| 0xbaa1a | M3 unidad 1: S1 plantilla de 0xb0 bytes con checks i16 pares (comparada por la cola 0x2cf5a..0x2d3f0 de changeInGameMenu @0x3cbb0, 88 checks; port/src/ingamemenu.c tabla estatica). (+1) |
+| 0x10fe24 | M3 unidad 1: contenido de *(u32*)(0x10fe1c+8) (caso 0x25: 0x10ea3c = (u8)(g_10fe24 + 2); port/src/ingamemenu.c). (+1) |
 | 0xc42a9 | - *(0x79a4c): setGameStatusGamePlaying case 0xc escribe 0 (strb @0x4a9ce) (+1) |
 | 0xc4d9e | - *(0x79a50): setGameStatusGamePlaying cases 0xb/0xc escriben 0 (str @0x4a996/0x4a9d4) (+1) |
 | 0x111818 | - Globals de spawnMonster: party-count = *(0x111818)+1 (char), cap de (+4). questEmoticonCheck @0x24e74: (s8)[+2] (GOT 0x794c4) = count del array de unit ptrs (+2) |
@@ -182,8 +236,8 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10eb0c | next-step byte (s8, GOT 0x795d8 = 0x10eb4c-0x40): setPopupNextStepType @0x277d8 (strb) / getPopupNextStepType @0x277e8 (ldrb+sxth). |
 | 0x10edd8 | TYPE global del popup (int, GOT 0x795d4): setPopupType @0x29e14 lo escribe primero (str @0x29e22) y getPopupType @0x277c8 lo lee. |
 | 0x11c3fa | Byte borrado por setPopupType(0) (GOT 0x79698, strb r4 @0x29e94). |
-| 0x1066f8 | draw_flag del popup (u8, GOT 0x79254): eventPopupKey @0x4b440 exige != 0 para procesar la tecla (ldrb @0x4b448). |
-| 0x1066f4 | key global (int, GOT 0x79258): eventPopupKey acepta solo -5 (adds r1,r3,#5/beq @0x4b456) o 0x35. |
+| 0x1066f8 | draw_flag del popup (u8, GOT 0x79254): eventPopupKey @0x4b440 exige != 0 para procesar la tecla (ldrb @0x4b448). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lo usa como gate bKey (**slot, ldrb+cmp @0x30742..46; 0 -> epilogo). |
+| 0x1066f4 | key global (int, GOT 0x79258): eventPopupKey acepta solo -5 (adds r1,r3,#5/beq @0x4b456) o 0x35. M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lee keyCode (**slot, ldr @0x3074e): -1/0x32, -2/0x38, -3/0x34, -4/0x36, -5/0x35, -0x10/0x30. |
 | 0x110afe | toast timer de quest (s16, GOT 0x79a34): eventPopupKey lo restaura a 0x14 si (s16)<0 (strh @0x4b482); ya conocido del cluster reward (arranque 0x110af8=1, 0x110afe=0x14). |
 | 0x7775c | Puntero runtime a tabla de alturas de popup (GOT 0x7775c, NULL en reposo): setPopupType usa *(0x7775c)+0x28 como base de 4 bytes para tipos 0x17..0x1a (ldrb [r3,r2] @0x29e30); default 0xb4. |
 | 0x1107fc | Anillo de params de alertas (u32[17], GOT 0x79a30 -> 0x1107fc; 0x1107fc+0x44 = 0x110840): putNewAlert @0x4b350 escribe params[idx] = p1 (str @0x4b362); isAlert @0x4b30c / nextAlert @0x4b3f0 lo pasan como arg2+p4 a setEventPopup @0x4af8c (bl @0x4b336/@0x4b428). |
@@ -200,7 +254,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110b02 | Tabla fuente u16 plana de getQuestList (.bss, *(GOT 0x79670) = 0x110b02): 6 u16 por pagina, out[k] = src[page*6+k]; out s16[6] @0x10edf4 (GOT 0x7966c) se rellena con 0xffff primero (0x2991e..28). |
 | 0x10ede0 | Byte de confirmacion del questionPopup (u8, *(GOT 0x79238) = 0x10ede0): questionPopupKey @0x2b1f8 hace confirm ^= 1 con teclas 0x34/0x36/-3/-4 (eors/strb @0x2b23c..40) y confirm = 1 con 0x30/-0x10 tras setPopupType(0) (strb @0x2b25c). leftRightQuestionPopupKey @0x2b050 lo usa igual (toggle @0x2b094..98) y como selector de slot de wearItem (0 -> slot 3 @0x2b0be, 1 -> slot 4 @0x2b0de). |
 | 0x10ea51 | Byte de sort para leftRightQuestionPopup (u8, *(GOT 0x796cc) = 0x10ea51): getSortIndex((s8)*ptr) (ldrsb @0x2b0b2, bl 0x630d4) alimenta el idx de wearItem @0x5fa70. |
-| 0x11181c | Id del item a equipar del leftRightQuestionPopup (int, *(GOT 0x79318) = 0x11181c): ldr r4,[r2] @0x2b0ac -> wearItem(*(int*)0x11181c, sortIdx, 3/4). |
+| 0x11181c | Id del item a equipar del leftRightQuestionPopup (int, *(GOT 0x79318) = 0x11181c): ldr r4,[r2] @0x2b0ac -> wearItem(*(int*)0x11181c, sortIdx, 3/4). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF): base = *(0x11181c) (ldr @0x307ec), lider = *(int*)base (ldr r2,[r3] @0x307ec); pts = *(int*)(lider+0xc0) @0x307f0..f2. |
 | 0x1d64c8 | Struct de tiempo "no touch" de red (puntero en *(GOT 0x79e1c) = 0x1d64c8): setNetNoTouchTime @0x6b0e4 hace now = getCurrentMilliseconds @0x6c050 y str r0,[r3]; str r1,[r3,#4] (dword de 8 bytes, secs+nanos). cashItemPayquestionPopupKey @0x2042c lo llama como side-effect tras el gate (bl 0x6b0e4 @0x2043c). |
 | 0x11c670 | Struct runtime de popups de imagen (puntero en *(GOT 0x792d4) = 0x11c670): drawImagePopup @0x2797c lee *(int*)(main+0x8c) y *(int*)(main+0xac) (ldr [r3,#0x8c] @0x279fe, adds r4,#0xac @0x27a16) como handles de imagen para GRP_DrawImage; +0xac solo se usa cuando p5 == 2000. |
 | 0x11c5ec | Array de punteros a imagen del drawImagePopup (puntero en *(GOT 0x792dc) = 0x11c5ec): img = arr[(s8)entry[8]] con ldr [r1,r3] y r1 = idx<<2 @0x27a40..42; alimenta GRP_DrawSubImage (sp[0] y r2... r3 del call @0x27a5e). |
@@ -449,6 +503,7 @@ codigo/docs con al menos una linea de evidencia:
 | 0x70 | * confirma; u+0x70 era un campo distinto). El texto sale por |
 | 0x73 | fill_box_alpha(vp, cx - 0x1e, cy + 0x73, 0x96, 0x14, 0x000000, 0x7d); |
 | 0x75 | uitext_push(text, "Switch to Detail Map", cx + 0x2d, cy + 0x75, 4, |
+| 0x75ed2 | M3 unidad 2: string rodata ("KEY_STR_1955") pasada a setPopupInfo @0x3b334: add r2,pc @0x308aa con pool 0x30910 (0x45624 + 0x308ae = 0x75ed2); c = 0xfff9d7 (pool 0x30914), sp[0] = -1 (rsbs), sp[4] = 4. (+1) |
 | 0x78 | *(unsigned short *)(u + 0x78) = 1; |
 | 0x7a | *(unsigned short *)(u + 0x7a) = 1; |
 | 0x7c | *(unsigned short *)(u + 0x7c) = 0; |

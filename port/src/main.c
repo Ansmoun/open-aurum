@@ -29,6 +29,7 @@
 #include "boss.h"
 #include "objdraw.h"
 #include "tables.h"
+#include "ingamemenu.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -288,6 +289,21 @@ static void combo_cli_circle(void *ud, unsigned char *u, int x, int y,
 {
     (void)ud; (void)u;
     printf("AREACIRCLE %d %d %d %d %d\n", x, y, r, fly, skill);
+}
+
+/* Stubs de hooks para el subcomando ingm (menu in-game M3). */
+static int igm_check_dungeon(void);
+static const uint8_t *igm_search_item(void);
+static unsigned char igm_item_buf_igm[16];
+static const uint8_t *igm_item_ptr;
+static int igm_dungeon_ret;
+static int igm_check_dungeon(void)
+{
+    return igm_dungeon_ret;
+}
+static const uint8_t *igm_search_item(void)
+{
+    return igm_item_ptr;
 }
 
 /* Hooks de log para el golden de misiles (M2b unidad 3, skill.c). */
@@ -2148,6 +2164,190 @@ int main(int argc, char **argv)
             printf("MS %d %d %d %d %d %d %d %d %d %d %d\n", i, m[0], m[1],
                    m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9]);
         }
+        return 0;
+    }
+    if (!strcmp(argv[2], "ingm")) {
+        /* ingm <fn> [k=v ...] — menu in-game M3 (ingamemenu.c): change
+         * (changeInGameMenu @0x3cbb0), key (inGameMenuCharInfoKey
+         * @0x40738) y touch (inGameMenuCharInfoTouch @0x40918). Salida
+         * clave=valor identica al driver tests/ingamemenu_golden.c.
+         * change: state= init= d0..d9= s1=<hex 0xb0|->; key: bkey= kc=
+         * a3e= e98b= tab= c59c..c580= pts= status=; touch: tx= ty= st=
+         * sw= pts= status=. Lider simulado (pts en +0xc0). */
+        static unsigned char igm_leader[0x100];
+        static const void *igm_leader_slot;
+        static unsigned char igm_touch[0x20];
+        static unsigned char igm_bkey;
+        static int igm_keycode;
+        static unsigned char igm_hero[0x140], igm_rec[16];
+        static unsigned char igm_s1[INGAMEMENU_S1_LEN];
+        InGameMenu *m = ingamemenu_init();
+        const char *fn = (argc > 3) ? argv[3] : "";
+        int i;
+
+        if (!fn[0]) {
+            fprintf(stderr, "ingm necesita <change|key|touch>\n");
+            return 2;
+        }
+        memset(igm_leader, 0, sizeof igm_leader);
+        memset(igm_touch, 0, sizeof igm_touch);
+        memset(igm_hero, 0, sizeof igm_hero);
+        memset(igm_rec, 0, sizeof igm_rec);
+        memset(igm_s1, 0, sizeof igm_s1);
+        memset(igm_item_buf_igm, 0, sizeof igm_item_buf_igm);
+        igm_item_ptr = NULL;
+        igm_bkey = 0;
+        igm_keycode = 0;
+        igm_dungeon_ret = 0;
+        m->check_free_power_dungeon = igm_check_dungeon;
+        m->search_item_from_inven = igm_search_item;
+        m->popup_type = -1;
+        m->hero = igm_hero;
+        m->rec_123b4a = igm_rec;
+        m->s1 = igm_s1;
+        m->bkey_1066f8 = &igm_bkey;
+        m->keycode_1066f4 = &igm_keycode;
+        igm_leader_slot = igm_leader;
+        m->unit_index_11181c = &igm_leader_slot;
+        m->touch_1066d0 = igm_touch;
+
+        if (!strcmp(fn, "change")) {
+            int state = 0, init = 0, d[10] = {0};
+            const char *s1hex = "-";
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+                if (!strncmp(a, "state=", 6))
+                    state = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "init=", 5))
+                    init = (int)strtol(a + 5, 0, 0);
+                else if (a[0] == 'd' && a[1] >= '0' && a[1] <= '9' &&
+                         a[2] == '=')
+                    d[a[1] - '0'] = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "s1=", 3))
+                    s1hex = a + 3;
+            }
+            igm_dungeon_ret = d[0];
+            if (d[1] >= 0) {
+                igm_item_buf_igm[2] = (unsigned char)(d[1] & 0xff);
+                igm_item_buf_igm[3] = (unsigned char)((d[1] >> 8) & 0xff);
+                igm_item_ptr = igm_item_buf_igm;
+            }
+            igm_hero[0x13e] = (unsigned char)(d[2] & 0xff);
+            igm_hero[0x13f] = (unsigned char)((d[2] >> 8) & 0xff);
+            igm_rec[0] = (unsigned char)(d[3] & 0xff);
+            igm_rec[1] = (unsigned char)((d[3] >> 8) & 0xff);
+            m->g_10fe24 = d[4];
+            m->g_11ebc4 = (int16_t)d[5];
+            m->g_11c918 = (uint8_t)d[6];
+            m->g_11d9ef = (uint8_t)d[7];
+            m->g_11ccad = (uint8_t)d[8];
+            m->g_11c941 = (uint8_t)d[9];
+            if (strcmp(s1hex, "-") != 0)
+                combo_parse_hex(s1hex, igm_s1, (int)sizeof igm_s1);
+            ingamemenu_change(m, state, init);
+            printf("status=%d pre=%d popup=%d pp=%d pm=%d\n",
+                   m->in_game_status, m->in_game_pre_status, m->popup_type,
+                   m->pending_play_status, m->pending_game_menu_status);
+            printf("a3a=%u a3b=%u a3c=%u a3d=%u a3e=%u\n", m->g_10ea3a,
+                   m->g_10ea3b, m->g_10ea3c, m->g_10ea3d, m->g_10ea3e);
+            printf("e989=%u e98a=%u e98b=%u e999=%u\n", m->g_10e989,
+                   m->g_10e98a, m->g_10e98b, m->g_10e999);
+            printf("box=%d,%d,%d,%d,%d,%d\n", m->box[0], m->box[1],
+                   m->box[2], m->box[3], m->box[4], m->box[5]);
+            printf("sel=%d binfo=%d scroll=%d\n", m->select_index,
+                   m->button_info_index, m->scroll_start_y2);
+            printf("fdd9=%u c918=%u c941=%u eddc=%d s2=%u\n",
+                   m->g_10fdd9, m->g_11c918, m->g_11c941, m->g_10eddc,
+                   m->s2_10e988_0);
+        } else if (!strcmp(fn, "key")) {
+            int st = 7, pts = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+                if (!strncmp(a, "bkey=", 5))
+                    igm_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    igm_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "a3e=", 4))
+                    m->g_10ea3e = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e98b=", 5))
+                    m->g_10e98b = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "tab=", 4))
+                    m->g_10ea3f = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "c59c=", 5))
+                    m->g_11c59c = (uint16_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "c596=", 5))
+                    m->g_11c596 = (uint16_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "c590=", 5))
+                    m->g_11c590 = (uint16_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "c58a=", 5))
+                    m->g_11c58a = (uint16_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "c586=", 5))
+                    m->g_11c586 = (uint16_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "c584=", 5))
+                    m->g_11c584 = (uint16_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "c582=", 5))
+                    m->g_11c582 = (uint16_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "c580=", 5))
+                    m->g_11c580 = (uint16_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "pts=", 4))
+                    pts = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "status=", 7))
+                    st = (int)strtol(a + 7, 0, 0);
+            }
+            *(int *)(igm_leader + 0xc0) = pts;
+            m->in_game_status = (uint8_t)st;
+            ingamemenu_charinfo_key(m);
+            printf("a3e=%u e98b=%u tab=%u\n", m->g_10ea3e, m->g_10e98b,
+                   m->g_10ea3f);
+            printf("c59c=%u c596=%u c590=%u c58a=%u c586=%u c584=%u "
+                   "c582=%u c580=%u\n", m->g_11c59c, m->g_11c596,
+                   m->g_11c590, m->g_11c58a, m->g_11c586, m->g_11c584,
+                   m->g_11c582, m->g_11c580);
+            printf("pts=%d\n", *(int *)(igm_leader + 0xc0));
+            printf("play=%d,%d,%d reset=%d\n", m->play_count,
+                   m->last_play_id, m->last_play_flag, m->reset_stat_count);
+            printf("popup=%d,%d,%d,%d,%d,%d,%lu\n", m->popup_info_count,
+                   m->popup_info_a, m->popup_info_b, m->popup_info_c,
+                   m->popup_info_d, m->popup_info_e,
+                   (unsigned long)m->popup_info_str);
+            printf("pre=%d status=%d popup_type=%d eddc=%d\n",
+                   m->in_game_pre_status, m->in_game_status, m->popup_type,
+                   m->g_10eddc);
+        } else if (!strcmp(fn, "touch")) {
+            int tx = 0, ty = 0, tst = 0, sw = 480, pts = 0, st = 7;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+                if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "st=", 3))
+                    tst = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "sw=", 3))
+                    sw = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "pts=", 4))
+                    pts = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "status=", 7))
+                    st = (int)strtol(a + 7, 0, 0);
+            }
+            *(int *)(igm_touch + 0) = tx;
+            *(int *)(igm_touch + 4) = ty;
+            igm_touch[0x10] = (unsigned char)tst;
+            *(int *)(igm_leader + 0xc0) = pts;
+            m->scrwidth = sw;
+            m->in_game_status = (uint8_t)st;
+            ingamemenu_charinfo_touch(m);
+            printf("play=%d,%d,%d\n", m->play_count, m->last_play_id,
+                   m->last_play_flag);
+            printf("pre=%d status=%d popup_type=%d eddc=%d a3e=%u\n",
+                   m->in_game_pre_status, m->in_game_status, m->popup_type,
+                   m->g_10eddc, m->g_10ea3e);
+        } else {
+            fprintf(stderr, "ingm: fn desconocida '%s'\n", fn);
+            ingamemenu_free(m);
+            return 2;
+        }
+        ingamemenu_free(m);
         return 0;
     }
     if (!strcmp(argv[2], "strtable")) {

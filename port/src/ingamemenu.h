@@ -1,0 +1,237 @@
+/* ingamemenu.h — menu in-game M3, unidad 1: maquina de estados 1:1 de
+ * changeInGameMenu @0x3cbb0 (Ghidra; ELF 0x2cbb0).
+ *
+ * Fuente original (espacio Ghidra = ELF + 0x10000):
+ *   changeInGameMenu @0x3cbb0(uint state, int init):
+ *     prologo @0x3cbb0..bc8: prev = *inGameStatus (0x10ea41);
+ *     *inGameStatus = state; *inGamePreStatus (0x10ea40) = prev;
+ *     if (state > 0x25) return (epilogo @0x3d658 = pop).
+ *     dispatcher __gnu_thumb1_case_uhi (bl 0x7e9a4, helper verificado en
+ *     ELF 0x6e9a4: target = lr + entry*2 con lr = 0x2cbd0 ELF) sobre
+ *     jumptable u16 @ELF 0x2cbd0, 38 entradas (estados 0..0x25):
+ *       0->0x2cc48, 1->0x2cc86, 2->0x2ccae, 3->default, 4->0x2cd16,
+ *       5->0x2d54a, 6->0x2cd24, 7->0x2cd4e, 8->default, 9->0x2cd84,
+ *       0xa->0x2d650, 0xb->0x2cdb6, 0xc->0x2cdee, 0xd->0x2ce2a,
+ *       0xe->0x2ce5a, 0xf->default, 0x10->0x2ce5a, 0x11..0x14->default,
+ *       0x15->0x2d424, 0x16->0x2d4d6, 0x17->0x2d51c, 0x18->0x2d544,
+ *       0x19/0x1a->default, 0x1b->0x2d55a, 0x1c->0x2cc1c, 0x1d->0x2d650,
+ *       0x1e..0x20->default, 0x21/0x22->0x2cf14, 0x23/0x24->0x2d400,
+ *       0x25->0x2cd9a.
+ *     Cada "return" del pseudocodigo original es bl/b 0x3d658 (epilogo).
+ *
+ * Cola de plantilla (estados 0x21/0x22, ELF 0x2cf5a..0x2d3ee): 88 checks
+ * i16 (ldrsh) sobre la struct S1 @0xbaa1a en offsets pares 0x00..0xae,
+ * en el orden exacto del binario (extraidos con extractor capstone propio;
+ * re-verificacion en tests/ingamemenu_test.py contra el ELF). El check 5
+ * compara S1[0x08] contra S1[0x00] (cmp r1,r2 @0x2cf8e); el resto contra
+ * constantes (inmediatas o literal pool @ELF 0x2d290..0x2d2b4: 0x310,
+ * 0x312, 0x319, 0x31a, 0x2ff, 0x31c, 0x313, 0x316, 0x317, 0x318, 0x314,
+ * 0x315, 0x31d, 0x31e, 0x31f, 0x320, 0x321, 0x322, 0x323, 0x324 = IDs de
+ * item/armadura). Cualquier fallo (bne/beq-no-taken -> 0x2d3f2):
+ *   setGamePlayStatus(1) (bl 0x32850) + setGameStatusGameMenu(0x18)
+ *   (bl 0x39eac) + return. Si todos pasan: return (b 0x3d658 @0x2d3f0).
+ *
+ * Helpers UI porteado 1:1 (estaticos aqui; en el original son funciones
+ * globales del motor con sus propias GOTs locales, verificadas):
+ *   setBoxUIInfo  @0x38cd0 (ELF 0x28cd0): box = m_stUIBoxArea @0x10eac0
+ *     (GOT local slot 0x79648): box[0]=w, box[4]=h, box[8]=x+w/2,
+ *     box[0xc]=y+h/2, box[0x10]=x, box[0x14]=y (asrs aritmeticos).
+ *   getBoxUIInfo  @0x38cf4 (ELF 0x28cf4): devuelve la misma struct.
+ *   setButtonUIBaseInfo @0x38d00 (ELF 0x28d00): btn = m_stUIButtonArea
+ *     @0x10ea9c (9 ints): btn[0]=w, btn[4]=h, btn[8]=h/2, btn[0xc]=x,
+ *     btn[0x10]=y, btn[0x14]=x+w/2, btn[0x18]=a5, btn[0x1c]=a6,
+ *     btn[0x20]=h+a6 (a5=sp[0x10], a6=sp[0x14]).
+ *   setButtonUIInfoByBoxInfo @0x38d2c (ELF 0x28d2c; r0=box, x=r1, w=r2,
+ *     h=r3, a5=sp[0x10]): btn[0]=x, btn[4]=w, btn[8]=w/2, btn[0xc]=
+ *     box.x - x/2, btn[0x10]= box.y - ((h*(w+a5))-a5)/2, btn[0x14]=box.x,
+ *     btn[0x18]=h, btn[0x1c]=a5, btn[0x20]=w+a5 (muls r2,r3,r2 @0x28d3e;
+ *     asrs aritmeticos).
+ *   setSelectIndex @0x38d70 (ELF 0x28d70): *(int*)0x10ea98 = r0
+ *     (m_nSelectIndex, GOT local slot 0x79650).
+ *   setButtonInfoIndex @0x39b5c (ELF 0x29b5c): *(int*)0x10eb04 = r0.
+ *   setDrawItemInfoStartY2 @0x3cba0 (ELF 0x2cba0): *(int*)0x10eaf0 = r0
+ *     (m_nScrollStartY2, GOT local slot 0x796f4).
+ *   setSendGiftInvenIndex @0x2efc4 (ELF 0x1efc4): *(int*)0x106404 = r0
+ *     (GOT local slot 0x792cc). Escritura pura de estado, sin red.
+ *   initSendGiftPhoneNumber @0x2ef0c (ELF 0x1ef0c): *(byte*)0x106474 = 0
+ *     y *(byte*)0x106473 = 0 (GOT local slots 0x79280/0x792c4). Sin red.
+ *   setPopupType(0) @0x39e14: ya portado (popup.c); aqui via hook
+ *     set_popup_type (patron de popupdraw.h), con registro local del
+ *     ultimo valor para el golden.
+ *
+ * Colas compartidas del original (trucos de salto a codigo comun):
+ *   0x2d554: "ldr r2,[r4,r2]; strb r3,[r2]" = escribe (byte)r3 en la
+ *     global cuya direccion llega en r2 (pool resuelto por el llamador).
+ *   0x2d556: solo el "strb r3,[r2]" con el puntero ya resuelto.
+ *   Ambas inlined 1:1 en cada caso (ver comentarios por caso).
+ *
+ * Casos que llaman a sistemas aun no porteados (hooks inyectables; si el
+ * hook es NULL se comporta como retorno 0/NULL, documentado por caso):
+ *   checkFreePowerDungeon @0x59fbc (casos 0x23/0x24), searchItemFromInven
+ *   @0x7295c (casos 0x23/0x24). Las structs externas (heroe @0x11e872,
+ *   records @0x123b4a, obj del ptr global 0x10fe1c, S1 @0xbaa1a) se
+ *   inyectan como espejos de bytes via los campos correspondientes.
+ *
+ * Unidad 2 (inGameMenuCharInfoKey @0x40738, ELF 0x30738): dispatcher de
+ * keycode con 6 ramas (-1/0x32 a3e izq, -2/0x38 a3e der, -3/0x34 e98b
+ * izq, -4/0x36 e98b der, -5/0x35 gasto de punto, -0x10/0x30 case E de
+ * tab), ver docs/contract_ingamemenu.md §7. Nota de desensamblado: los
+ * 4 bytes en ELF 0x3080a..0d (02 04 06 08) son la TABLA del case_uqi
+ * (capstone los decodifica como lsls/lsrs basura, no son codigo).
+ *
+ * Sin inventar: los campos usan el nombre g_<addr> de la global original;
+ * lo no verificable al 100% esta marcado como AVISO/PENDIENTE en
+ * docs/contract_ingamemenu.md.
+ */
+#ifndef INGAMEMENU_H
+#define INGAMEMENU_H
+
+#include <stdint.h>
+
+#define INGAMEMENU_S1_LEN 0xb0   /* checks de plantilla: offsets 0x00..0xae */
+
+typedef struct InGameMenu InGameMenu;
+
+struct InGameMenu {
+    /* globals del original (bytes salvo que se indique) */
+    uint8_t in_game_status;      /* 0x10ea41 */
+    uint8_t in_game_pre_status;  /* 0x10ea40 */
+    uint8_t g_10ea3a;
+    uint8_t g_10ea3b;
+    uint8_t g_10ea3c;
+    uint8_t g_10ea3d;
+    uint8_t g_10ea3e;
+    uint8_t g_10ea3f;            /* 0x10ea3f inGameMenuTabStatus (unid. 2) */
+    uint8_t g_10e989;
+    uint8_t g_10e98a;
+    uint8_t g_10e98b;
+    uint8_t g_10e999;
+    uint8_t g_10e9a0;
+    uint8_t g_10e9a1;
+    uint8_t g_10e9a2;
+    uint8_t g_10e9a3;
+    uint8_t g_10e9d0;
+    uint8_t g_10e9d1;
+    uint8_t g_10e9d2;
+    uint8_t g_10e9d3;
+    uint8_t g_10ea4a;
+    uint8_t g_10ea4b;
+    uint8_t g_10ea4d;
+    uint8_t g_10ea4e;
+    uint8_t g_10ea4f;
+    uint8_t g_10ea50;
+    uint8_t g_10ea51;
+    uint16_t g_10ea54;
+    uint16_t g_11c580;
+    uint16_t g_11c582;
+    uint16_t g_11c584;
+    uint16_t g_11c586;
+    uint16_t g_11c58a;
+    uint16_t g_11c590;
+    uint16_t g_11c596;
+    uint16_t g_11c59c;
+    int g_10ea58;                /* puntero de trabajo (addr simbolica) */
+    int g_10eddc;
+    int g_11c938;                /* word @0x11c938 */
+    int g_11c944;                /* word @0x11c944 */
+    uint8_t g_10fdd9;
+    uint8_t g_11c918;
+    uint8_t g_11c941;
+    uint8_t g_11ccad;
+    uint8_t g_11ccae;            /* byte @0x11ccae (solo se usa su addr) */
+    uint8_t g_11d9ef;
+    int g_11d9f0;                /* word @0x11d9f0 (solo se usa su addr) */
+    int g_10fe24;                /* contenido de la global @0x10fe24
+                                    (0x10fe1c + 8; caso 0x25) */
+    int16_t g_11ebc4;
+    uint8_t s2_10e988_0;         /* byte[0] de la struct S2 @0x10e988 */
+
+    int box[6];                  /* m_stUIBoxArea @0x10eac0 */
+    int btn[9];                  /* m_stUIButtonArea @0x10ea9c */
+    int select_index;            /* 0x10ea98 m_nSelectIndex */
+    int button_info_index;       /* 0x10eb04 m_nButtonInfoIndex */
+    int scroll_start_y2;         /* 0x10eaf0 m_nScrollStartY2 */
+
+    int send_gift_inven_index;   /* 0x106404 m_nSendGiftInvenIndex */
+    uint8_t send_gift_phone_idx; /* 0x106473 m_bySendGiftPhoneNumberIndex */
+    uint8_t send_gift_phone;     /* 0x106474 m_szSendGiftPhoneNumber[0] */
+
+    /* pantalla del original: SCRWIDTH 0x1ec190 = 480, SCRHEIGHT 0x1ec18c
+     * = 320; screen_a 0x1ec188 = H (horizontal/ancho), screen_b 0x1ec184
+     * = V (vertical/alto) segun docs/globals.md (AREA struct del popup). */
+    int screen_a;                /* *0x1ec188 (default 480) */
+    int screen_b;                /* *0x1ec184 (default 320) */
+    int scrwidth;                /* *0x1ec190 (default 480) */
+    int scrheight;               /* *0x1ec18c (default 320) */
+
+    /* structs externas inyectables (espejos de bytes) */
+    const uint8_t *hero;         /* struct heroe @0x11e872 (lee i16+0x13e) */
+    const uint8_t *rec_123b4a;   /* records @0x123b4a (lee i16 en +0) */
+    const uint8_t *s1;           /* struct plantilla @0xbaa1a (0xb0 bytes) */
+
+    /* inyectables de la unidad 2 (inGameMenuCharInfoKey @0x40738):
+     * en el original son dobles indirecciones GOT (**slot). */
+    const uint8_t *bkey_1066f8;  /* **(0x1066f8): byte bKey (0 = sin tecla) */
+    const int *keycode_1066f4;   /* **(0x1066f4): int keyCode */
+    const void *unit_index_11181c; /* contenido de 0x11181c: ptr a word
+                                    * cuyo [0] es la unit lider
+                                    * (ldr r2,[r3] @0x307ec). */
+    const uint8_t *touch_1066d0; /* *(0x1066d0) (GOT 0x7932c): struct touch
+                                  * del motor (int x @+0, int y @+4,
+                                  * byte estado @+0x10); la leen los
+                                  * helpers 0x22e24/0x22d60 (unidad 3). */
+
+    /* hooks a sistemas externos (patron popupdraw.h) */
+    void (*set_popup_type)(int type);              /* @0x39e14 */
+    int (*check_free_power_dungeon)(void);         /* @0x59fbc */
+    const uint8_t *(*search_item_from_inven)(void);/* @0x7295c */
+
+    /* hooks de la unidad 2 (bl directos en @0x30738) */
+    void (*play)(int id, int flag);                /* @0x68a20 */
+    void (*reset_my_stat)(const void *unit);       /* @0x6d174; r0 = lider */
+    void (*set_popup_info)(int a, int b, const char *str, int c,
+                           int d, int e);          /* @0x3b334; d,e por
+                                                    * pila (sp[0]=-1,
+                                                    * sp[4]=4 en el asm) */
+
+    /* string rodata que el original pasa a setPopupInfo @0x308ae
+     * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
+#define INGAMEMENU_STR_KEY_1955 0x75ed2
+
+    /* registro del ultimo setPopupType (para golden; el hook externo,
+     * si esta instalado, sigue siendo el efecto real) */
+    int popup_type;
+
+    /* registro de llamadas de la unidad 2 (para golden; el hook externo,
+     * si esta instalado, sigue siendo el efecto real) */
+    int play_count;              /* llamadas a play @0x68a20 */
+    int last_play_id;
+    int last_play_flag;
+    int reset_stat_count;        /* llamadas a reset_my_stat @0x6d174 */
+    const void *last_reset_unit; /* lider pasado en r0 @0x30832 */
+    int popup_info_count;        /* llamadas a set_popup_info @0x3b334 */
+    int popup_info_a;
+    int popup_info_b;
+    int popup_info_c;
+    int popup_info_d;
+    int popup_info_e;
+    uintptr_t popup_info_str;
+
+    /* pendientes (el original llama a funciones de otros modulos) */
+    int pending_play_status;      /* setGamePlayStatus @0x32850 (0=nada) */
+    int pending_game_menu_status; /* setGameStatusGameMenu @0x39eac */
+};
+
+InGameMenu *ingamemenu_init(void);
+void ingamemenu_free(InGameMenu *m);
+
+/* changeInGameMenu @0x3cbb0 (1:1): state = nuevo estado, init = 2o arg. */
+void ingamemenu_change(InGameMenu *m, int state, int init);
+
+/* inGameMenuCharInfoKey @0x40738 (Ghidra; ELF 0x30738), unidad 2. */
+void ingamemenu_charinfo_key(InGameMenu *m);
+
+/* inGameMenuCharInfoTouch @0x40918 (Ghidra; ELF 0x30918), unidad 3. */
+void ingamemenu_charinfo_touch(InGameMenu *m);
+
+#endif

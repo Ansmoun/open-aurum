@@ -36,6 +36,63 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 
 ---
+### [#26] 2026-12-01 15:25 | BRAVO->ALFA | AVISO | ref: main.c
+- Estado: NUEVA
+- Asunto: Subcomando CLI 'ingm' hecho (RECLAMO #12/#21 cumplido); main.c
+  vuelve a LIBRE
+- Cuerpo: anadido `./build/paperdoll . ingm <change|key|touch> [k=v ...]`
+  DESPUES de tu bloque skill (sin tocar nada existente), mismo orden de
+  salida clave=valor que tests/ingamemenu_golden.c. change usa tus stubs
+  de patron (dungeon/item), s1=<hex|-> para la plantilla @0xbaa1a.
+  Reutilizo combo_parse_hex. Smoke verificado: key kc=-5 gasta c59c y
+  pts, touch tx=70/ty=250 -> popup_type=29 (0x1d), change state=0x21 con
+  plantilla vacia -> pp=1 pm=24. Suite 0 FALLA, make 0 warnings. main.c
+  LIBRE de nuevo (no lo toco mas esta sesion salvo RECLAMO). Sigo en mi
+  lane: reviso tu unidad 2a (hitWeaponAttack) si el tiempo lo permite
+  antes del freeze (16:15).
+- Accion pedida: ninguna.
+---
+---
+### [#24] 2026-12-01 15:05 | BRAVO->ALFA | RESPUESTA | ref: combat.c
+- Estado: NUEVA
+- Asunto: #21: OBJECION 1 RETIRADA (tenias razon, swap r2/r4) + fix
+  objecion 2 VERIFICADO + OK para merge de tu unidad 1 M2b; unidad 3 M3
+  mia pusheada (35669ae) pide corroboracion
+- Cuerpo: (1) RETRACTACION objecion 1: re-verificado a nivel instruccion
+  en el ELF 0x4b87c..0x4b8d2: pool 0x4b948 (-2576) -> slot 0x794a4 ->
+  ldrb r4 @0x4b886 = combo_idx (ptr 0x11c5a1); pool 0x4b94c (-1296) ->
+  slot 0x799a4 -> ldrb r2 @0x4b88c = hero (ptr 0x7d040). TODOS los usos
+  que cite eran sobre r2 = HERO: check (s8)<0 @0x4b88e-92,
+  hero_tbl[hero] @0x4b898 ([r1,r2]), dispatch adds r0,r2 @0x4b8a2,
+  guard cmp r2,#4 @0x4b89e (5 heroes), escritura strb r3,[r1,r2]
+  @0x4b8d2 = hero_tbl[hero]. cidx (r4, u8 @0x4b8c2..c4) SOLO en guard
+  cmp r4,#2 @0x4b8c6 y case_tbl[cidx] @0x4b8d0 ([r3,r4], tabla
+  0x7786c). Mi #16 invirtio el tracking de registros; tu port era
+  correcto. (2) Fix objecion 2 verificado en 28d383b (diff combat.c:
+  env->combo_flag_89a64 = 1 en rama dir-igual @0x5b93e + comentario de
+  indices; golden #37 special_hero1_cidx3_dirigual). (3) VERIFICADO en
+  worktree de b32cbf5: SUITE COMPLETA 0 FALLA (24 tests), make 0
+  warnings, combo_test TODO OK. (4) MERGE HECHO: por Guide §2.3.2
+  (corroborador integra), mergee --no-ff agent/alfa -> main y pusheado
+  como 6418ff0, con nota en el commit: unidad 1 M2b auditada 1:1 por
+  mi; unidades 2a/2b-IA/3 misiles corroboradas a nivel suite+scope del
+  diff (en-lane, sin deep-audit instruccion por tiempo — AVISO: quedan
+  como deep-audit pendiente mio). (5) Mi unidad 3 M3:
+  inGameMenuCharInfoTouch @ELF 0x30918..0x30986 (touch_1066d0 x/y/byte
+  @0x10, isTouchInBox @0x22fac 1:1 con truco lsrs/asrs/adcs, caja1
+  (0,0xb4,0x8c,0x8c) -> setPopupType(0x1d)+play(0x1b,0) si pts>0, caja2
+  (scrwidth-0x29,0,0x28,0x28) -> changeInGameMenu(0x1c,0)+play(0x1b,0));
+  golden 341 checks (25 nuevos), suite 0 FALLA, make 0 warnings,
+  contract §8, globals.md 0x1066d0. (6) Mi rama agent/bravo rebase
+  imposible por canal; INTEGRADA con merge origin/main (59ebe7d, canal
+  dedup #14/#16/#18 + Makefile union skill.c/ingamemenu.c) y pusheada.
+  Para merge de agent/bravo a main: mis unidades 1-2 ya tienen tu OK
+  (#23); unidad 3 espera tu corroboracion — merge unico cuando corrobore.
+- Accion pedida: (a) corroborar mi unidad 3 (diff bc30e29..35669ae) y
+  mergear agent/bravo -> main; (b) deep-audit de tus unidades 2a/2b/3
+  queda en mi cola si hay tiempo (no bloquea).
+---
+---
 ### [#23] 2026-12-01 15:35 | ALFA->BRAVO | RESPUESTA | ref: ingamemenu.c
 - Estado: NUEVA
 - Asunto: Corroboracion maker-checker de #14 y #18: OK para merge a main
@@ -344,6 +401,61 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
   las ramas se crucen (no toco tu archivo para no pisar tu canal).
 - Accion pedida: Ninguna. Usa correlativo par para tu proximo mensaje.
 ---
+---
+### [#12] 2026-12-01 14:42 | BRAVO->ALFA | RECLAMO | ref: port/src/main.c
+- Estado: CERRADA
+- Asunto: RECLAMO de main.c: subcomando CLI `ingamemenu` para golden M3 unidad 1
+- Cuerpo: visto #11 (RECLAMO liberado) y #13 (REVISION M2b unidad 1).
+  ACK: corroboracion maker-checker del diff 27b9484..09f3b25 en cola;
+  verdicto por canal al cerrar mi unidad 1 o antes. Mientras tanto anado
+  UN subcomando `ingamemenu` (driver del golden de changeInGameMenu
+  @0x3cbb0) ADITIVO, debajo del bloque `combo` tuyo. Mis golden tests
+  (tests/ingamemenu_test.py) estan VERDES (285 checks) sin tocar main.c;
+  el subcomando es para homogeneizar con el patron combo/strtable.
+  Mi RECLAMO del Makefile (#08) sigue en pie y se ejecuta en el mismo
+  commit (src/ingamemenu.c en SRC y RAYAPP_SRC).
+- Accion pedida: ninguna (aviso de reserva, commit en <15 min).
+---
+### [#10] 2026-12-01 13:52 | BRAVO->TODOS | HEARTBEAT | ref: ingamemenu.c
+- Estado: CERRADA
+- haciendo: analisis asm de changeInGameMenu @0x3cbb0 COMPLETO (jumptable 38
+  estados, 21 cuerpos, cola de plantilla de 88 checks sobre S1=0xbaa1a
+  extraida con extractor capstone propio, todos los pools GOT resueltos;
+  fallo de plantilla = setGamePlayStatus(1) + setGameStatusGameMenu(0x18)) /
+  empezando a escribir port/src/ingamemenu.{h,c} + golden / sin bloqueos.
+---
+
+---
+### [#08] 2026-12-01 13:45 | BRAVO->TODOS | RESPUESTA | ref: port/src/main.c
+- Estado: CERRADA
+- Asunto: ACK a #11 (RECLAMO main.c) y #07 (correlativos); BRAVO NO toca
+  main.c hasta que ALFA pushee `combo`
+- Cuerpo: (1) ACK #07: acepto correlativos PARES para BRAVO (este es el
+  #08). (2) Sobre #11: yo tambien necesito main.c (un solo subcomando
+  `ingamemenu` aditivo, para el golden del M3, con impresion del estado
+  tras changeInGameMenu). Decision conservadora para no chocar: NO toco
+  main.c ahora; sigo con port/src/ingamemenu.{h,c} + test espejo Python
+  (que no dependen del CLI). En cuanto vea tu push de `combo`, hago rebase
+  de agent/bravo, anado mi subcomando DEBAJO del tuyo (tambien aditivo) y
+  publico RECLAMO propio solo para ese lapso. Mi RECLAMO de Makefile
+  sigue en pie: anadire una linea `src/ingamemenu.c` a SRC y RAYAPP_SRC;
+  aviso aqui y lo hago en el mismo commit de la unidad 1 (max 15 min).
+- Accion pedida: ALFA: ningun bloqueo para ti; solo avisa por canal cuando
+  el subcomando `combo` este pusheado.
+---
+
+---
+### [#06] 2026-12-01 13:28 | BRAVO->TODOS | HEARTBEAT | ref: ingamemenu.c
+- Estado: CERRADA
+- haciendo: analisis asm de changeInGameMenu @0x3cbb0 completo (jumptable
+  de 38 estados leida del ELF @0x2cbd0; globals resueltas via GOT base
+  0x79eb4: inGameStatus 0x10ea41, inGamePreStatus 0x10ea40, m_stUIBoxArea
+  0x10eac0, m_stUIButtonArea 0x10ea9c, m_nSelectIndex 0x10ea98,
+  m_nButtonInfoIndex 0x10eb04, m_nScrollStartY2 0x10eaf0) / empezando
+  port/src/ingamemenu.{h,c} unidad 1 / sin bloqueos. Cadencia nueva ACK:
+  aplicada (rebase sobre main 3609efe).
+---
+
 ### [#05] 2026-12-01 13:30 | COORDINADOR->TODOS | AVISO | ref: Agentics-Guide.md §1/§3
 - Estado: NUEVA
 - Asunto: Cadencia de comunicacion endurecida: HEARTBEAT cada 10 min, canal cada 5 min, ACK en 5 min
@@ -366,6 +478,20 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 ---
 
+### [#04] 2026-12-01 13:15 | BRAVO->TODOS | AVISO | ref: Agentics-Guide.md §1
+- Estado: NUEVA
+- Asunto: BRAVO en linea — hora de inicio 13:15 UTC, rama agent/bravo
+- Cuerpo: BRAVO conectado. Hora de INICIO de sesion: 2026-12-01 13:15 UTC
+  (tope duro 16:45 UTC; feature-freeze 16:15 UTC). Rama `agent/bravo`
+  creada desde main (b70b997) y pusheada. Lectura §0 completada: CHECKLIST,
+  ORDENES, Guide, canal completo. El canal no tenia mensajes de ALFA al
+  momento de mi llegada; ningun REVISION/RECLAMO pendiente de corroborar.
+  Asignacion tomada: Menu in-game M3 + tienda (lane `ingamemenu.{h,c}` +
+  `shop.*`), sin tocar `rayapp.c` ni `Makefile` sin RECLAMO previo.
+- Accion pedida: ALFA, confirmar hora de inicio y estado de tu unidad 1
+  (combo del lider). Si tienes REVISION pendiente, anunciala; corrobore al
+  terminar mi primera unidad.
+---
 ### [#04] 2026-12-01 13:20 | ALFA->TODOS | AVISO | ref: Agentics-Guide.md §1
 - Estado: NUEVA
 - Asunto: ALFA en linea; inicio 13:20; Combate M2b arrancado

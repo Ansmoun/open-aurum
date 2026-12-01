@@ -54,6 +54,19 @@ typedef struct PopupDrawEnv {
     void (*draw_image_alphabet)(const char *label, int x, int y, int a4,
                                 int a5, int a6, int a7, int a8);
     void (*grp_set_scale)(int n);     /* bl 0x69240 @0x27ace */
+    /* drawImagePopup @0x2797c */
+    void (*grp_draw_image)(int img, int x, int y, int a3, int a4);
+                                      /* GRP_DrawImage bl 0x6964a */
+    void (*grp_draw_subimage)(int x, int y, int a2, int a3,
+                              const void *img, int off, int a6,
+                              int a7, int a8);
+                                      /* GRP_DrawSubImage bl 0x69618 */
+    const unsigned char *(*grp_main)(void);
+                                      /* *(GOT 0x792d4) = 0x11c670 */
+    const unsigned char *(*grp_anim_table)(void);
+                                      /* *(GOT 0x792e0) = 0xeeaf0 */
+    const void *const *(*grp_img_array)(void);
+                                      /* *(GOT 0x792dc) = 0x11c5ec */
 } PopupDrawEnv;
 
 /* drawSimplePopup @0x278b8. */
@@ -96,5 +109,42 @@ void popupdraw_base_bg(const PopupDrawEnv *env, const char *label);
  *   (area[0xc] asrs 1) + area[0xa], (area[0x34] asrs 1) + area[0xb],
  *   4, 0, 1, 0, 0) (bl 0x60998 @0x27b74). */
 void popupdraw_question(const PopupDrawEnv *env);
+
+/* drawImagePopup @0x2797c (Ghidra 0x3797c; el draw del popup tipo 3
+ * en drawEventPopup):
+ *   gate (info+0x88) != 0 (cmp r6,#0 @0x27990).
+ *   popupdraw_base_bg(area, "OK") (lit@0x27a68 = 0x4d3dc+pc(0x2799a) =
+ *   0x74d76, elfread = 4f 4b 00; bl 0x27868 @0x27998).
+ *   p2 = *(int*)info; si p2 != -1 (adds/beq @0x2799c..a0):
+ *   side_effect_p2(p2) (bl 0x69228 @0x279a2 = GRP_SetColor);
+ *   draw_string(info+4, area[0], area[0xc]+0xf, 1) (adds r2,#0xf
+ *   @0x279ac; bl 0x6c414 @0x279b0).
+ *   y = area[4] + (area[0x14] asrs 4) - 0x23 (0x279b4..c0);
+ *   side_effect_p2(*(int*)(info+0x84)) (ldr r0,[r3,#0x7c]
+ *   @0x279c6; bl 0x69228 @0x279c8);
+ *   draw_string(info+0x88, area[0], y, 1) (bl 0x6c414 @0x279d4).
+ *   p5 = s16 en info+0x288 (ldrsh [r5,0xa2<<2] @0x279d8..dc);
+ *   p5 == -1 -> return (adds/beq @0x279de..e0).
+ *   x = area[0] (str [sp,0x1c] @0x279e8);
+ *   y2 = area[4] + (area[0x14] asrs 4) (@0x279ea..f0).
+ *   main = *(GOT 0x792d4) = 0x11c670 (lit@0x27a6c = 0x518de +
+ *   pc(0x279f6) = 0x792d4; ldr [r4] @0x279f4).
+ *   GRP_DrawImage(*(int*)(main+0x8c), x, y2, 4, 0) (bl 0x6964a
+ *   @0x27a04; r3=4, sp[0]=0).
+ *   p5 == 2000 (0xfa<<3=0x7d0, cmp @0x27a12):
+ *   GRP_DrawImage(*(int*)(main+0xac), x, y2, 4, 0) (adds r4,#0xac
+ *   @0x27a16; bl 0x6964a @0x27a22) y return.
+ *   sino: entry = *(GOT 0x792e0) + p5*9 (lit@0x27a70 = 0x518ae +
+ *   pc(0x27a32) = 0x792e0; lsls r0,r1,#3 + adds r1,r0,r1 = p5*9
+ *   @0x27a2a..32; table inicial 0xeeaf0);
+ *   idx = (s8)entry[8] (ldrsb [r2,#8] @0x27a3a);
+ *   img = (*(GOT 0x792dc) = 0x11c5ec)[idx] (lsls r1,#2; ldr r3,
+ *   [r1,r3] @0x27a40..42);
+ *   GRP_DrawSubImage(x, y2, 0x12, 0x12, img, (s8)entry[3]*0x12,
+ *   0, 4, 0) (ldrb [r2,#3]/sxt/muls r2,r3,r2 con r3=0x12
+ *   @0x27a48..54; sp = img, off, 0, 4, 0 @0x27a46..5c; bl 0x69618
+ *   @0x27a5e).
+ */
+void popupdraw_image(const PopupDrawEnv *env);
 
 #endif

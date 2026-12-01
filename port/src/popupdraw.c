@@ -91,6 +91,57 @@ void popupdraw_question(const PopupDrawEnv *env)
                              4, 0, 1, 0, 0);     /* bl 0x60998 @0x27b74 */
 }
 
+/* drawImagePopup @0x2797c. */
+void popupdraw_image(const PopupDrawEnv *env)
+{
+    const unsigned char *info = env->info;       /* bl 0x2785c @0x27980 */
+    const unsigned char *area = env->area;       /* bl 0x277bc @0x27986 */
+    const char *text = (const char *)(info + 0x88);
+    const unsigned char *main_s;
+    const unsigned char *entry;
+    const void *const *arr;
+    int p2, y, x, y2, p5;
+
+    if ((uintptr_t)(info + 0x88) == 0)           /* cmp r6,#0 @0x27990 */
+        return;
+    popupdraw_base_bg(env, "OK");                /* lit 0x74d76 @0x27998 */
+    p2 = *(const int *)info;                     /* ldr r0,[r5] @0x2799c */
+    if (p2 != -1) {                              /* adds/beq @0x2799e..a0 */
+        env->side_effect_p2(p2);                 /* bl 0x69228 @0x279a2 */
+        env->draw_string((const char *)(info + 4),
+                         *(const int *)area,
+                         *(const int *)(area + 0xc) + 0xf,
+                         1);                     /* adds r2,#0xf @0x279ac */
+    }
+    y = *(const int *)(area + 4)
+        + (*(const int *)(area + 0x14) >> 4)     /* asrs #4 @0x279ba */
+        - 0x23;                                  /* subs #0x23 @0x279be */
+    env->side_effect_p2(*(const int *)(info + 0x84));
+                                                 /* ldr [r3,#0x7c] @0x279c6 */
+    env->draw_string(text, *(const int *)area, y,
+                     1);                         /* bl 0x6c414 @0x279d4 */
+    p5 = *(const short *)(info + 0x288);         /* ldrsh [r5,0x288] */
+    if (p5 == -1)                                /* adds/beq @0x279de..e0 */
+        return;
+    x = *(const int *)area;                      /* str [sp,0x1c] @0x279e8 */
+    y2 = *(const int *)(area + 4)
+         + (*(const int *)(area + 0x14) >> 4);   /* @0x279ea..f0 */
+    main_s = env->grp_main();                    /* *(GOT 0x792d4) */
+    env->grp_draw_image(*(const int *)(main_s + 0x8c), x, y2,
+                        4, 0);                   /* bl 0x6964a @0x27a04 */
+    if (p5 == 2000) {                            /* cmp 0x7d0 @0x27a12 */
+        env->grp_draw_image(*(const int *)(main_s + 0xac), x, y2,
+                            4, 0);               /* bl 0x6964a @0x27a22 */
+        return;
+    }
+    entry = env->grp_anim_table() + p5 * 9;      /* @0x27a2a..36 */
+    arr = env->grp_img_array();                  /* *(GOT 0x792dc) */
+    env->grp_draw_subimage(x, y2, 0x12, 0x12,
+                           arr[(int)(signed char)entry[8]],
+                           (int)(signed char)entry[3] * 0x12,
+                           0, 4, 0);             /* bl 0x69618 @0x27a5e */
+}
+
 /* drawSimpleBaseBGPopup @0x27868. */
 void popupdraw_base_bg(const PopupDrawEnv *env, const char *label)
 {

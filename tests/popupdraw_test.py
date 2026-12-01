@@ -15,12 +15,26 @@ BIN = "/tmp/popupdraw_golden_bin"
 sys.path.insert(0, TESTS)
 
 
+def s16(v):
+    v &= 0xFFFF
+    return v - 0x10000 if v >= 0x8000 else v
+
+
+def s8(v):
+    v &= 0xFF
+    return v - 0x100 if v >= 0x80 else v
+
+
 class Mirror:
     def __init__(self):
         self.area = [0] * 14
         self.p2 = 0
         self.p4 = 0
         self.half = 0
+        self.p5 = 0
+        self.mainf = {}
+        self.tbl = {}
+        self.arrp = {}
         self.log = []
         self.out = []
 
@@ -73,6 +87,32 @@ class Mirror:
             self._asr(a[12], 1) + a[10], self._asr(a[13], 1) + a[11],
             4, 0, 1, 0, 0))
 
+    # --- drawImagePopup @0x2797c ---
+    def image(self):
+        a = self.area
+        self.basebg()
+        if self.p2 != -1:
+            self.log.append("C %d" % self.p2)
+            self.log.append("S %d %d %d" % (a[0], a[3] + 0xF, 1))
+        y = a[1] + self._asr(a[5], 4) - 0x23
+        self.log.append("C %d" % self.p4)
+        self.log.append("S %d %d %d" % (a[0], y, 1))
+        p5 = s16(self.p5)
+        if p5 == -1:
+            return
+        y2 = a[1] + self._asr(a[5], 4)
+        self.log.append("G %d %d %d %d %d" % (
+            self.mainf.get(0x8C, 0), a[0], y2, 4, 0))
+        if p5 == 2000:
+            self.log.append("G %d %d %d %d %d" % (
+                self.mainf.get(0xAC, 0), a[0], y2, 4, 0))
+            return
+        e3 = s8(self.tbl.get((p5, 3), 0))
+        e8 = s8(self.tbl.get((p5, 8), 0))
+        self.log.append("U %d %d %d %d %d %d %d %d %d" % (
+            a[0], y2, 0x12, 0x12, self.arrp.get(e8, 0),
+            e3 * 0x12, 0, 4, 0))
+
     @staticmethod
     def _asr(v, n):
         return v >> n if v >= 0 else -(((-v - 1) >> n) + 1)
@@ -89,6 +129,16 @@ class Mirror:
             self.p4 = int(tokens[1], 0)
         elif c == "half":
             self.half = int(tokens[1], 0)
+        elif c == "p5":
+            self.p5 = int(tokens[1], 0)
+        elif c == "mainf":
+            self.mainf[int(tokens[1], 0)] = int(tokens[2], 0)
+        elif c == "tbl":
+            i = int(tokens[1])
+            self.tbl[(i, 3)] = int(tokens[2], 0) & 0xFF
+            self.tbl[(i, 8)] = int(tokens[3], 0) & 0xFF
+        elif c == "arrp":
+            self.arrp[int(tokens[1])] = int(tokens[2], 0)
         elif c == "basebg":
             self.basebg()
         elif c == "simple":
@@ -97,6 +147,8 @@ class Mirror:
             self.mutibox()
         elif c == "question":
             self.question()
+        elif c == "image":
+            self.image()
         elif c == "dump":
             self.out.extend(self.log)
             self.log = []
@@ -200,6 +252,37 @@ def main():
     ok = run_case("question_neg", base + [
         "half 0", "setarea 5 -16", "setarea 1 5", "question"],
         Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S11: drawImagePopup con p2 >= 0, p5 con entrada de tabla y array.
+    ok = run_case("image", base + ["p2 5", "setarea 8 0x1c",
+                                   "mainf 0x8c 0x77", "p5 2",
+                                   "tbl 2 3 2", "arrp 2 0x4242",
+                                   "image"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S12: drawImagePopup con p5 == 2000 (segundo GRP_DrawImage).
+    ok = run_case("image_2000", base + ["p2 -1", "p5 2000",
+                                        "mainf 0x8c 0x11",
+                                        "mainf 0xac 0x22",
+                                        "image"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S13: drawImagePopup con p5 == -1 (sin draws GRP).
+    ok = run_case("image_skip", base + ["p5 -1", "image"],
+                  Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S14: drawImagePopup con area[0x14] negativo, entry[3] con signo
+    # (0xfb -> -5) y entry[8] positivo (s8 en el offset, no en el idx).
+    ok = run_case("image_neg", base + ["setarea 5 -32", "p5 1",
+                                       "tbl 1 0xfb 3",
+                                       "arrp 3 0x777", "image"],
+                  Mirror(), checks)
     if not ok:
         return 1
 

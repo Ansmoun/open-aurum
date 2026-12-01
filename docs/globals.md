@@ -168,6 +168,9 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10ea51 | Byte de sort para leftRightQuestionPopup (u8, *(GOT 0x796cc) = 0x10ea51): getSortIndex((s8)*ptr) (ldrsb @0x2b0b2, bl 0x630d4) alimenta el idx de wearItem @0x5fa70. |
 | 0x11181c | Id del item a equipar del leftRightQuestionPopup (int, *(GOT 0x79318) = 0x11181c): ldr r4,[r2] @0x2b0ac -> wearItem(*(int*)0x11181c, sortIdx, 3/4). |
 | 0x1d64c8 | Struct de tiempo "no touch" de red (puntero en *(GOT 0x79e1c) = 0x1d64c8): setNetNoTouchTime @0x6b0e4 hace now = getCurrentMilliseconds @0x6c050 y str r0,[r3]; str r1,[r3,#4] (dword de 8 bytes, secs+nanos). cashItemPayquestionPopupKey @0x2042c lo llama como side-effect tras el gate (bl 0x6b0e4 @0x2043c). |
+| 0x11c670 | Struct runtime de popups de imagen (puntero en *(GOT 0x792d4) = 0x11c670): drawImagePopup @0x2797c lee *(int*)(main+0x8c) y *(int*)(main+0xac) (ldr [r3,#0x8c] @0x279fe, adds r4,#0xac @0x27a16) como handles de imagen para GRP_DrawImage; +0xac solo se usa cuando p5 == 2000. |
+| 0x11c5ec | Array de punteros a imagen del drawImagePopup (puntero en *(GOT 0x792dc) = 0x11c5ec): img = arr[(s8)entry[8]] con ldr [r1,r3] y r1 = idx<<2 @0x27a40..42; alimenta GRP_DrawSubImage (sp[0] y r2... r3 del call @0x27a5e). |
+| 0xeeaf0 | Tabla de animaciones del drawImagePopup (puntero en *(GOT 0x792e0) = 0xeeaf0): entry = table + p5*9 (lsls/adds @0x27a2a..32); entry[3] (s8) * 0x12 = offset de subimagen (muls @0x27a52), entry[8] (s8) = indice en el array 0x11c5ec (ldrsb @0x27a3a). |
 | 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. |
 | 0x1ec188 | screen_a (int, doble indireccion *(0x79210) @0x2780e..10): H para setPopupPos. |
 | 0x00ffffff | Sentinel DAT_00068ec8 (word crudo @0x58ec8 = ff ff ff 00): setUnitStatus lo escribe en u[0xcc] cuando el status 5 apaga un bit & 0xb9, y status 0x2d compara u[0xcc] contra el para restaurar u[0xc9]=0. |

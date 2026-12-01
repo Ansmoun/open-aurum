@@ -9,6 +9,7 @@
  *   simple / mutibox   popupdraw_simple / popupdraw_mutibox
  *   dump               log de hooks (BG/C/S/D/h) + half scriptado
  */
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +18,9 @@
 
 static unsigned char area[0x40];
 static unsigned char info[0x290];
+static unsigned char mains[0xb0];
+static unsigned char tbl[9 * 32];
+static const void *imgarr[16];
 static int half_ret;
 static char logbuf[32][64];
 static int nlog;
@@ -62,6 +66,21 @@ static void h_scale(int n)
 {
     snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "X %d", n);
 }
+static const unsigned char *h_main(void) { return mains; }
+static const unsigned char *h_table(void) { return tbl; }
+static const void *const *h_imgarr(void) { return imgarr; }
+static void h_gimg(int img, int x, int y, int a3, int a4)
+{
+    snprintf(logbuf[nlog++ % 32], sizeof logbuf[0],
+             "G %d %d %d %d %d", img, x, y, a3, a4);
+}
+static void h_gsub(int x, int y, int a2, int a3, const void *img,
+                   int off, int a6, int a7, int a8)
+{
+    snprintf(logbuf[nlog++ % 32], sizeof logbuf[0],
+             "U %d %d %d %d %d %d %d %d %d",
+             x, y, a2, a3, (int)(uintptr_t)img, off, a6, a7, a8);
+}
 static void h_img_alpha(const char *label, int x, int y, int a4, int a5,
                         int a6, int a7, int a8)
 {
@@ -93,6 +112,11 @@ int main(void)
     env.draw_ui_width_box = h_ui_width_box;
     env.draw_image_alphabet = h_img_alpha;
     env.grp_set_scale = h_scale;
+    env.grp_draw_image = h_gimg;
+    env.grp_draw_subimage = h_gsub;
+    env.grp_main = h_main;
+    env.grp_anim_table = h_table;
+    env.grp_img_array = h_imgarr;
 
     while (fgets(line, sizeof line, stdin)) {
         char *t = strtok(line, " \t\r\n");
@@ -117,6 +141,29 @@ int main(void)
             popupdraw_simple(&env);
         } else if (!strcmp(t, "mutibox")) {
             popupdraw_mutibox(&env);
+        } else if (!strcmp(t, "p5")) {
+            short v = (short)strtol(tok(), 0, 0);
+            memcpy(info + 0x288, &v, 2);
+        } else if (!strcmp(t, "mainf")) {
+            int o = (int)strtol(tok(), 0, 0);
+            int v = (int)strtol(tok(), 0, 0);
+            if (o >= 0 && o < 0xb0)
+                memcpy(mains + o, &v, 4);
+        } else if (!strcmp(t, "tbl")) {
+            int i = atoi(tok());
+            int b3 = (int)strtol(tok(), 0, 0);
+            int b8 = (int)strtol(tok(), 0, 0);
+            if (i >= 0 && i < 32) {
+                tbl[i * 9 + 3] = (unsigned char)b3;
+                tbl[i * 9 + 8] = (unsigned char)b8;
+            }
+        } else if (!strcmp(t, "arrp")) {
+            int i = atoi(tok());
+            int v = (int)strtol(tok(), 0, 0);
+            if (i >= 0 && i < 16)
+                imgarr[i] = (const void *)(uintptr_t)v;
+        } else if (!strcmp(t, "image")) {
+            popupdraw_image(&env);
         } else if (!strcmp(t, "question")) {
             popupdraw_question(&env);
         } else if (!strcmp(t, "dump")) {

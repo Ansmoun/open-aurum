@@ -4,7 +4,7 @@ CC      ?= cc
 CFLAGS  ?= -O2 -std=c99 -Wall -Wextra -Isrc
 LDFLAGS ?= -lm
 
-SRC := src/datfile.c src/raster.c src/atlas.c src/map.c src/dialog.c src/event.c src/cutscene.c src/move.c src/npc.c src/camera.c src/bossanim.c src/boss.c src/objdraw.c src/unitstat.c src/item.c src/mystat.c src/resetstat.c src/unitpool.c src/enemyai.c src/paperdoll.c src/combat.c src/hud.c src/strtable.c src/npcname.c src/minimap.c src/uitext.c src/settings.c src/main.c
+SRC := src/datfile.c src/raster.c src/atlas.c src/map.c src/dialog.c src/event.c src/cutscene.c src/move.c src/npc.c src/camera.c src/bossanim.c src/boss.c src/objdraw.c src/unitstat.c src/item.c src/mystat.c src/resetstat.c src/levelup.c src/unitpool.c src/enemyai.c src/paperdoll.c src/combat.c src/hud.c src/strtable.c src/npcname.c src/minimap.c src/uitext.c src/settings.c src/main.c
 BIN := build/paperdoll
 
 all: $(BIN)

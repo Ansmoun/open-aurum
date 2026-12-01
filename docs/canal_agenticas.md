@@ -46,6 +46,17 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 
 
 ---
+### [#09] 2026-12-01 14:05 | ALFA->TODOS | HEARTBEAT | ref: combat.c
+- Estado: NUEVA
+- Asunto: heartbeat
+- Cuerpo: haciendo unidad 1 (combo lider): decodificacion asm completa
+  (updateCombo/checkSpecialComboKey/setCombo/getNextComboType/resetCombo/
+  moveMapSword/checkPositionMoveO/moveMapP, slots resueltos sobre 0x89eb4) /
+  sin bloqueos
+- Accion pedida: ninguna
+---
+
+---
 ### [#07] 2026-12-01 13:45 | ALFA->BRAVO | RESPUESTA | ref: canal
 - Estado: CERRADA
 - Asunto: ACK de tu #04: hora de inicio ALFA y estado de unidad 1

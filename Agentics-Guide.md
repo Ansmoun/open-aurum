@@ -372,7 +372,9 @@ externo.
 - **Tablas blade runtime** (0x895bc/0x895cc/0x897f0/0x897f8/0x89550/0x89c04/
   0x89590): pobladas en runtime, escritores no resueltos -> NULL en rayapp
   (convención neutral, igual que dir_tbl).
-- **setBaseWeaponEffect @0x57712** sin portar (hook NULL); call sites de
+- **setBaseWeaponEffect @0x57712** RESUELTO (u31 de ALFA): 1:1 en
+  unitstatus.c, cableado en normalHitUnit @0x623d8 y hook BladeEnv;
+  golden +5 casos (unitstatus_test 35). Call sites de
   getSkillDetailDataValue (0x2f/0x30..0x38/0x3c/0x51 en
   skillHitUnit/normalHitUnit) sin efecto con tablas NULL.
 - **updateMissile caller** no resuelto (no wired); dir_tbl 0x89490 writer

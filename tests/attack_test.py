@@ -447,6 +447,13 @@ class Sim:
         if tgt.b[0x12] != 6 and enemy_type(tgt) == 0:
             if not decide_run(self.rng, 0):
                 self.set_status(tgt, 5)
+            else:
+                # setBaseWeaponEffect @0x57712 (u31; con rate 0 la rama
+                # es inalcanzable, se refleja por 1:1).
+                tgt.b[0xD4] = 0x22
+                tgt.b[0xC9] = 0
+                self.set_status(tgt, 0x2D)
+                tgt.b[0xD5] = 0x1E
         return 1
 
     def hit_sword_attack(self, att):

@@ -64,6 +64,8 @@ class Mirror:
             self.rng = rng_test.Rng()
         elif c == "setst":
             self.set_status(int(tokens[1], 0))
+        elif c == "bwe":
+            self.set_bwe(int(tokens[1], 0))
         elif c == "si":
             txt = tokens[1].encode()
             self.buf = bytearray(0x80)
@@ -81,18 +83,29 @@ class Mirror:
         elif c == "cashget":
             self.line("CASH %d" % self.cash)
         elif c == "dump":
-            self.line("US ac=%d c9=%d ca=%d cc=%d d0=%d x14=%d st=%d "
-                      "hf=%d ef=%d,%d cash=%d buf=%s" % (
+            self.line("US ac=%d c9=%d ca=%d cc=%d d0=%d d4=%d d5=%d x14=%d "
+                      "st=%d hf=%d ef=%d,%d cash=%d buf=%s" % (
                           self.u[0xac] | (self.u[0xad] << 8), self.u[0xc9],
                           self.u[0xca], int.from_bytes(self.u[0xcc:0xd0],
                                                        "little", signed=True),
                           int.from_bytes(self.u[0xd0:0xd4],
                                          "little", signed=True),
+                          self.u[0xd4], self.u[0xd5],
                           int.from_bytes(self.u[0x14:0x18],
                                          "little", signed=True),
                           s8(self.u[0x96]), self.hero_flag, self.ef[0],
                           int.from_bytes(self.ef[4:8], "little", signed=True),
                           self.cash, self.buf[:0x44].hex()))
+
+    def set_bwe(self, effect):
+        # setBaseWeaponEffect @0x47712: u[0xd4] = effect; si 0x22:
+        # u[0xc9] = 0 + setUnitStatus(u, 0x2d) + u[0xd5] = 0x1e.
+        self.u[0xD4] = effect & 0xFF
+        if effect != 0x22:
+            return
+        self.u[0xC9] = 0
+        self.set_status(0x2D)
+        self.u[0xD5] = 0x1E
 
     def decide(self, rate):
         if self.rng is None:
@@ -188,6 +201,19 @@ def main():
          D],
         # status sin caso: solo el clear condicional y el store.
         ["uinit", "ub 150 1", "setst 1", D],
+        # setBaseWeaponEffect @0x47712: effect != 0x22 solo escribe d4.
+        ["uinit", "bwe 5", D],
+        ["uinit", "bwe 0x22", D],
+        # bwe 0x22 con cc == 0x00ffffff: setUnitStatus(0x2d) resetea c9
+        # (que bwe ya habia puesto a 0) y d5 = 0x1e.
+        ["uinit", "uw 204 0x00ffffff", "bwe 0x22", D],
+        # bwe 0x22 con cc != 0x00ffffff: c9 queda 0, d5 = 0x1e.
+        ["uinit", "uw 204 1234", "ub 201 7", "bwe 0x22", D],
+        # bwe 0x22 con status previo 4 y kind 0xa: consume decide(0x5a)
+        # del rng real (camino 4/0xb NO se toma desde 0x2d, pero el
+        # reset de 0xac por prev != status si ocurre).
+        ["uinit", "ub 150 4", "ub 18 10", "uh 172 0x1234",
+         "heroflag 7", "hero 1", "rngreset", "bwe 0x22", D],
         # setSimpleInfo / endEvenPlayTime / getCashDungeonPlayStruct.
         ["si New_Boar_King_Spawned!", D],
         ["si A", "si B", D],

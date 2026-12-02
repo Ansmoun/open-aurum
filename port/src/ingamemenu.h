@@ -160,6 +160,42 @@
  *    - 0x10 (A: count por tab de ENTRADA; B: (s8)0x11ebc2); -0x10 gated
  *    por (s8)cur <= 0xf. Ancla GOT r3 = word(ELF 0x3c66c) + 0x4c3ae =
  *    0x89eb4 (misma ancla de las unidades 4/5/6).
+ *
+ * Unidad 8 (inGameMenuStashTouch @0x4c808, ELF 0x3c808): dispatcher touch
+ *    de la pantalla Stash. Pre-bloque @0x4c80c..3e: misma lista activa
+ *    que la unidad 5 segun (s8)0x10ea3a; readyTouchPress @0x32d60 (bl
+ *    0x4c83e) -> return. Boton stash @0x4c856..b6: rect (*(0x1ec188)-
+ *    0x55, 0, 0x50, 0x1e) -> 0x10e989 = 0, 0x10ea3b = 2, zeros de
+ *    0x10ea51/4d/3e/3d, id = ldrsh [0x11ebc4] (id<0 -> return),
+ *    *(int*)0x10ea58 = 0x11ebc4 (simbolico), eddc = 1, cola biw(0) +
+ *    setDrawItemInfoStartY2(0x3e) @0x3cba0 (0x10eaf0). Boton lista A
+ *    @0x4c8b8..94a: rect (*(0x1ec188)+5, 0, 0x50, 0x1e) -> 0x10ea3b = 1,
+ *    0x10e989 = 1, zeros de los 4 cursores, id = ldrsh [base del tab]
+ *    (base 0 si tab invalido: el original dereferea NULL, el port
+ *    retorna), eddc = 1, cola, ptr = base + 0x6a*(s8)0x10ea51. Loop tabs
+ *    @0x4c94c..9e2 gateado por 0x10ea3b == 1: 3 tabs (0x72+i*0x2d, 0x1b,
+ *    0x28, 0x28); hit -> tab = i, 0x10ea51 = 0, 0x10ea3e = 0, id >= 0 ->
+ *    cola + ptr. Rejilla A @0x4c9e4..a7e (gate 1) y B @0x4ca80..ade
+ *    (gate 2): 16 celdas ((i&3)*0x32+0x21, (i>>2)*0x28+0x65, 0x23,
+ *    0x23); A: 0x10ea3e = i y cur = (u8)(i + ((s8)cur/16 trunc)*16) en
+ *    0x10ea51 (SOLO 0x10ea51, sin 0x10ea4e/50 a dif. de la unidad 6);
+ *    B: 0x10ea3d = i y cur en 0x10ea4d, base stash 0x11ebc4; id<0 ->
+ *    return; si no ptr + eddc = 1 + cola. Orden @0x4cade..fa: (0xa,
+ *    0x1b, 0x28, 0x28) -> sortAllItemInven(1) (movs r0,#1 @0x4caf4, NO
+ *    residuo de pila). Pagina -0x10 @0x4cafc..4cbe y +0x10
+ *    @0x4cbe0..cc74: ry = isPad() ? *(0x1ec184)+0x78 : 0x11a (bl 0x7c090
+ *    @0x4cafc/0x4cbe0), rects (0xb/0xd1, ry-0x14, 0x28, 0x28); cada una
+ *    con variante A (gate 1: limite <= 0xf / >= (s8)count-0x10 con count
+ *    por tab de ENTRADA) y B (gate 2: count = (s8)0x11ebc2); id>=0 ->
+ *    ptr + eddc = 1 + cola. Boton salir @0x4ccb6..ce4: rect
+ *    (*(0x1ec190)-0x28, 0, 0x28, 0x28) (ldm r5! relee touch) ->
+ *    setGamePlayStatus(2) @0x32850 + play(0x1b, 0) (r1 = retval 0 del
+ *    rect anterior) + *(u8*)0x10edf1 = 2. Cola sin hit @0x4cce6..d34:
+ *    gate eddc==1; id = ldrsh [0x11ebc4 + 0x6a*(s8)0x10ea4d] si gate==2,
+ *    si no [base + 0x6a*(s8)0x10ea51]; id<0 -> return; si no
+ *    buttonInfoWindowTouch2(*(0x1ec188)+0xa, 0x1e) @bl 0x45924
+ *    @0x4cd32. Ancla GOT r4 = word(ELF 0x3cb10) + 0x4c81a = 0x89eb4
+ *    (misma ancla de las unidades 4/5/6/7).
  * 2 mas el status 0x10eddc). Ancla GOT r4 = word(ELF 0x35904) + 0x35726
  * = 0x79eb4 (semantica ADD Rd, PC = instr+4 sin alinear; ver contrato
  * SS8). Jumptables case_uqi: jt1 @ELF 0x357ba (lr=0x357ba; targets
@@ -222,6 +258,8 @@ struct InGameMenu {
     uint16_t g_11c59c;
     int g_10ea58;                /* puntero de trabajo (addr simbolica) */
     int g_10eddc;
+    uint8_t g_10edf1;            /* estado de salida del touch del stash
+                                  * (unidad 8: = 2 en el boton salir) */
     int draw_item_info_start_y;  /* 0x10eaf8 m_nDrawItemInfoStartY: espejo
                                   * local del setter @0x39e04 (unidad 4);
                                   * inventory.c tiene el getter espejo de
@@ -397,5 +435,8 @@ void ingamemenu_item_inven_touch(InGameMenu *m);
 
 /* inGameMenuStashKey @0x4c3a4 (Ghidra; ELF 0x2c3a4), unidad 7. */
 void ingamemenu_stash_key(InGameMenu *m);
+
+/* inGameMenuStashTouch @0x4c808 (Ghidra; ELF 0x3c808), unidad 8. */
+void ingamemenu_stash_touch(InGameMenu *m);
 
 #endif

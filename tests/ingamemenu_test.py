@@ -1145,6 +1145,236 @@ def mirror_stashkey(status, bkey, kc, tab, a3b, a51, a4d, e989, counts,
     return out()                            # default: pop @0x4c7de
 
 
+# ------------------------------------------ unidad 8: StashTouch @0x3c808
+def run_stashtouch(tx, ty, tstate, pad, tab, a3b, a51, a4d, e3e, e3d, e989,
+                   eddc, sA, sB, sW, counts, smax, ids, sid):
+    args = ([BIN, "stashtouch", str(tx), str(ty), str(tstate), str(pad),
+             str(tab), str(a3b), str(a51), str(a4d), str(e3e), str(e3d),
+             str(e989), str(eddc), str(sA), str(sB), str(sW)] +
+            [str(c) for c in counts] + [str(smax)] +
+            [str(x) for x in ids] + [str(sid)])
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (tx, ty, tab, r.stderr)
+    return r.stdout
+
+
+def mirror_stashtouch(tx, ty, tstate, pad, tab, a3b, a51, a4d, e3e, e3d,
+                      e989, eddc, sA, sB, sW, counts, smax, ids, sid):
+    """Espejo 1:1 de inGameMenuStashTouch @ELF 0x3c808. Los ids[p] se
+    inyectan en TODAS las posiciones base + k*0x6a (k = -128..127) y sid
+    en TODAS las posiciones 0x11ebc4 + k*0x6a: cualquier ldrsh
+    [base + (s8)cur*0x6a] devuelve el id del tab / sid."""
+    tab_s = s8(tab)
+    sym = SYM_BASE.get(tab_s, 0)
+
+    g = st_new([0] * 10)
+    g["eddc"] = eddc
+    g["a3a"] = u8(tab)
+    g["a3b"] = u8(a3b)
+    g["ea51"] = u8(a51)
+    g["ea4d"] = u8(a4d)
+    g["a3e"] = u8(e3e)
+    g["a3d"] = u8(e3d)
+    g["e989"] = u8(e989)
+    g["edf1"] = 0
+    sortn = sortp = 0
+    biwt = biwta = biwtb = 0
+    pstat = 0
+    plays = []
+
+    def out():
+        return {"eddc": g["eddc"], "a3a": g["a3a"], "a3b": g["a3b"],
+                "a3d": g["a3d"], "a3e": g["a3e"], "a51": g["ea51"],
+                "a4d": g["ea4d"], "e989": g["e989"], "ptr": g["ptr"],
+                "diy2": g["scroll"], "binfo": g["binfo"], "pstat": pstat,
+                "edf1": g["edf1"], "sortn": sortn, "sortp": sortp,
+                "biwt": biwt, "biwta": biwta, "biwtb": biwtb,
+                "play": plays[0] if plays else [0, 0, 0]}
+
+    def tail():
+        g["binfo"] = 0                           # movs r0,#0; bl 0x39b5c
+        g["scroll"] = 0x3E                       # movs #0x3e; bl 0x3cba0
+
+    if tstate != 0:                              # bl 0x32d60 @0x4c83e
+        return out()
+
+    # boton stash @0x4c856..b6
+    if touch_in_box(tx, ty, sA - 0x55, 0, 0x50, 0x1E) != 0:
+        g["e989"] = 0                            # strb r7(0) @0x4c87a
+        g["a3b"] = 2                             # movs r3,#2 @0x4c87c..7e
+        g["ea51"] = 0                            # strb @0x4c884
+        g["ea4d"] = 0                            # strb @0x4c88a
+        g["a3e"] = 0                             # strb @0x4c890
+        g["a3d"] = 0                             # strb @0x4c896
+        if sid < 0:                              # ldrsh [0x11ebc4]/blt
+            return out()                         # @0x4c89e..a4
+        g["ptr"] = STASH_BASE                    # str r3 @0x4c8ac
+        g["eddc"] = 1                            # movs r2,#1 @0x4c8b0..b4
+        tail()                                   # via 0x4ca68..6e
+        return out()
+
+    # boton lista A @0x4c8b8..94a
+    if touch_in_box(tx, ty, sA + 5, 0, 0x50, 0x1E) != 0:
+        g["a3b"] = 1                             # strb r3(1) @0x4c8dc
+        g["e989"] = 1                            # strb r3(1) @0x4c8de
+        g["ea51"] = 0                            # strb r1(0) @0x4c8ea
+        g["ea4d"] = 0                            # strb @0x4c8ee
+        g["a3e"] = 0                             # strb @0x4c8f4
+        g["a3d"] = 0                             # strb @0x4c8fa
+        if sym == 0:                             # AVISO tab invalido
+            return out()
+        if ids[tab_s] < 0:                       # ldrsh [r6]/bge @0x4c920..26
+            return out()
+        g["eddc"] = 1                            # @0x4c92e..30
+        tail()                                   # bl 0x39b5c/0x3cba0 @0x4c932..38
+        g["ptr"] = sym + 0x6A * s8(g["ea51"])    # @0x4c93c..4c
+        return out()
+
+    # loop 1: 3 tabs @0x4c94c..9e2 (gate == 1)
+    if g["a3b"] == 1:                            # ldrsb/cmp/bne @0x4c950..54
+        hit = -1
+        for i in range(3):
+            if touch_in_box(tx, ty, 0x72 + i * 0x2D, 0x1B, 0x28, 0x28) != 0:
+                hit = i
+                break
+        if hit >= 0:
+            g["a3a"] = u8(hit)                   # strb @0x4c982/8c/94
+            sym = SYM_BASE[hit]
+            g["ea51"] = 0                        # strb @0x4c99e
+            g["a3e"] = 0                         # strb @0x4c9a4
+            if ids[hit] < 0:                     # ldrsh [r5]/bge @0x4c9a8..ae
+                return out()                     # SIN play
+            g["eddc"] = 1                        # @0x4c9b2..b6
+            tail()                               # @0x4c9b8..be
+            g["ptr"] = sym + 0x6A * s8(g["ea51"])    # @0x4c9c2..d0
+            return out()
+
+    # rejilla 4x4 @0x4c9e4..ade (A gate 1 / B gate 2)
+    ghit = -1
+    for i in range(0x10):
+        if touch_in_box(tx, ty, (i & 3) * 0x32 + 0x21,
+                        (i >> 2) * 0x28 + 0x65, 0x23, 0x23) != 0:
+            ghit = i
+            break
+    if ghit >= 0 and g["a3b"] == 1:              # cmp r2,#1/bne @0x4c9ec..ee
+        g["a3e"] = u8(ghit)                      # strb @0x4ca28
+        cur = s8(g["ea51"])                      # ldrsb @0x4ca30
+        page = cur // 16 if cur >= 0 else -((-cur) // 16)  # trunc @0x4ca32..3a
+        g["ea51"] = u8(ghit + page * 16)         # adds/u8 @0x4ca3e..42
+        if sym == 0:                             # AVISO tab invalido
+            return out()
+        if ids[tab_s] < 0:                       # ldrsh/blt @0x4ca50..56
+            return out()
+        g["ptr"] = sym + 0x6A * s8(g["ea51"])    # @0x4ca58..5c
+        g["eddc"] = 1                            # @0x4ca5e..66
+        tail()                                   # @0x4ca68..6e
+        return out()
+    if ghit >= 0 and g["a3b"] == 2:              # cmp r3,#2 @0x4ca80..82
+        g["a3d"] = u8(ghit)                      # strb @0x4cab8
+        cur = s8(g["ea4d"])                      # ldrsb @0x4cac0
+        page = cur // 16 if cur >= 0 else -((-cur) // 16)
+        g["ea4d"] = u8(ghit + page * 16)         # @0x4cac2..d2 + 0x4cbd8..dc
+        if sid < 0:                              # ldrsh/blt @0x4cca6..aa
+            return out()
+        g["ptr"] = STASH_BASE + 0x6A * s8(g["ea4d"])    # @0x4ccae..b2
+        g["eddc"] = 1                            # via 0x4ca5e..66
+        tail()                                   # @0x4ca68..6e
+        return out()
+
+    # boton ordenar @0x4cade..fa
+    if touch_in_box(tx, ty, 0xA, 0x1B, 0x28, 0x28) != 0:
+        sortn, sortp = 1, 1                      # movs r0,#1; bl 0x75b78
+        return out()
+
+    # pagina -0x10 @0x4cafc..4cbe
+    ry = (sB + 0x78) if pad != 0 else 0x11A      # bl 0x7c090 @0x4cafc
+    if touch_in_box(tx, ty, 0xB, ry - 0x14, 0x28, 0x28) != 0:
+        if g["a3b"] == 1:                        # cmp/beq @0x4cb72..74
+            cur = s8(g["ea51"])                  # ldrb+sxtb @0x4cb7a..7e
+            if cur <= 0xF:                       # cmp/bgt @0x4cb80..84
+                return out()
+            g["ea51"] = u8(cur - 0x10)           # subs/strb @0x4cb86..8c
+            if sym == 0:                         # AVISO tab invalido
+                return out()
+            if ids[tab_s] < 0:                   # ldrsh/blt @0x4cb96..9c
+                return out()
+            g["eddc"] = 1                        # str r3(1) @0x4cba2
+            tail()                               # @0x4cba4..ac
+            g["ptr"] = sym + 0x6A * s8(g["ea51"])    # @0x4cbb0..bc
+            return out()
+        if g["a3b"] != 2:                        # cmp #2/bne @0x4cbc0..c4
+            return out()
+        cur = s8(g["ea4d"])                      # @0x4cbca..ce
+        if cur <= 0xF:
+            return out()
+        g["ea4d"] = u8(cur - 0x10)               # @0x4cbd6..dc
+        if sid < 0:                              # via 0x4cc9a..a6
+            return out()
+        g["ptr"] = STASH_BASE + 0x6A * s8(g["ea4d"])    # @0x4ccae..b2
+        g["eddc"] = 1                            # via 0x4ca5e..66
+        tail()
+        return out()
+
+    # pagina +0x10 @0x4cbe0..cc74
+    ry = (sB + 0x78) if pad != 0 else 0x11A      # bl 0x7c090 @0x4cbe0
+    if touch_in_box(tx, ty, 0xD1, ry - 0x14, 0x28, 0x28) != 0:
+        if g["a3b"] == 1:                        # cmp r2,#1/bne @0x4cc16..18
+            if tab_s == 1:                       # @0x4cc1a..3c
+                count = s8(counts[1])
+            elif tab_s == 2:
+                count = s8(counts[2])
+            elif tab_s == 0:
+                count = s8(counts[0])
+            else:
+                count = 0                        # movs r2,#0 @0x4cc2a
+            cur = s8(g["ea51"])                  # ldrb+sxtb @0x4cc48..4c
+            if cur >= count - 0x10:              # subs/cmp/bge @0x4cc46..52
+                return out()
+            g["ea51"] = u8(cur + 0x10)           # adds/strb @0x4cc54..5a
+            if sym == 0:                         # AVISO tab invalido
+                return out()
+            if ids[tab_s] < 0:                   # ldrsh/blt @0x4cc64..68
+                return out()
+            g["eddc"] = 1                        # @0x4cc6a..70
+            tail()                               # via b 0x4cba4 @0x4cc72
+            g["ptr"] = sym + 0x6A * s8(g["ea51"])    # @0x4cbb0..bc
+            return out()
+        if g["a3b"] != 2:                        # cmp #2/bne @0x4cc74..76
+            return out()
+        count = s8(smax)                         # ldrb+sxtb @0x4cc80..86
+        cur = s8(g["ea4d"])                      # @0x4cc82..8c
+        if cur >= count - 0x10:                  # @0x4cc8a..90
+            return out()
+        g["ea4d"] = u8(cur + 0x10)               # adds/strb @0x4cc92..98
+        if sid < 0:                              # via 0x4cc9a..a6
+            return out()
+        g["ptr"] = STASH_BASE + 0x6A * s8(g["ea4d"])    # @0x4ccae..b2
+        g["eddc"] = 1
+        tail()
+        return out()
+
+    # boton salir @0x4ccb6..ce4
+    if touch_in_box(tx, ty, sW - 0x28, 0, 0x28, 0x28) != 0:
+        pstat = 2                                # movs r0,#2; bl 0x32850
+        plays.append([1, 0x1B, 0])               # bl 0x68a20 @0x4ccd4..d8
+        g["edf1"] = 2                            # movs r2,#2; strb @0x4ccdc..e2
+        return out()
+
+    # cola sin hit @0x4cce6..d34
+    if g["eddc"] != 1:                           # ldr/cmp/bne @0x4cce6..ee
+        return out()
+    if g["a3b"] == 2:                            # cmp #2/bne @0x4ccf6..fa
+        if sid < 0:                              # ldrsh/blt @0x4cd0c..10
+            return out()
+    else:
+        if sym == 0:                             # AVISO tab invalido
+            return out()
+        if ids[tab_s] < 0:                       # ldrsh [r6]/blt @0x4cd24..28
+            return out()
+    biwt, biwta, biwtb = 1, sA + 0xA, 0x1E       # bl 0x45924 @0x4cd32
+    return out()
+
+
 def run_eqkey(status, bkey, kc, a3e, e98b, item_id):
     args = [BIN, "eqkey", str(status), str(bkey), str(kc), str(a3e),
             str(e98b), str(item_id)]
@@ -1798,6 +2028,176 @@ def main():
                                  e989, counts, smax, ids, sid))
         exp = mirror_stashkey(status, bkey, kc, tab, a3b, a51, a4d,
                               e989, counts, smax, ids, sid)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+
+    # ---------------- unidad 8: inGameMenuStashTouch @0x3c808
+    SA, SB, SW = 480, 320, 480        # *(0x1ec188)/(*(0x1ec184))/(*(0x1ec190))
+    STASHTOUCH = [
+        # tstate != 0: sin efecto
+        (450, 10, 1, 0, 0, 1, 3, 5, 0, 0, 0, 1, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (40, 110, 0x55, 0, 0, 1, 3, 5, 0, 0, 0, 1, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        # boton stash (450,10): sid ok/sid<0/e989 1->0/cursors con valores/
+        # bordes del rect
+        (450, 10, 0, 0, 1, 1, 3, 5, 7, 9, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (450, 10, 0, 0, 1, 1, 0x80, 0xF4, 0, 0, 0, 2, SA, SB, SW, C50, 40,
+         IDP, SNEG),
+        (450, 10, 0, 1, 0x55, 2, 5, 5, 5, 5, 0x80, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (426, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (475, 10, 0, 0, 0, 1, 3, 5, 0, 0, 0, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        # boton lista A (500,10): tab ok/id<0 (tab1)/tab invalido/borde
+        (500, 10, 0, 0, 0, 2, 7, 5, 1, 1, 0, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (500, 10, 0, 0, 1, 2, 7, 5, 1, 1, 0, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (500, 10, 0, 0, 0x55, 2, 7, 5, 1, 1, 0, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (486, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        # loop tabs (gate 1): tab 0/1/2; tab1 id<0; tab invalido; gate 2
+        # skip; borde y0
+        (130, 40, 0, 0, 1, 1, 3, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (170, 40, 0, 0, 2, 1, 3, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (220, 40, 0, 0, 0, 1, 3, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (170, 40, 0, 0, 0, 1, 3, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (130, 40, 0, 0, 0x55, 1, 3, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (130, 40, 0, 0, 0, 2, 3, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (130, 27, 0, 0, 0, 1, 3, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        # rejilla A (gate 1): celdas 0/5/15, page +16, id<0, tab invalido,
+        # cur 0x80, gate 2 -> rejilla B
+        (40, 110, 0, 0, 0, 1, 0, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (100, 160, 0, 0, 0, 1, 0x13, 5, 0, 0, 1, 1, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (200, 240, 0, 0, 2, 1, 0x24, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (40, 110, 0, 0, 1, 1, 0, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (40, 110, 0, 0, 0x55, 1, 0, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (40, 110, 0, 0, 0, 1, 0x80, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (40, 110, 0, 0, 0, 2, 3, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        # rejilla B (gate 2): sid ok/sid<0, curB page +16, cell 15,
+        # curB 0x80
+        (40, 110, 0, 0, 0, 2, 5, 0, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (100, 160, 0, 0, 0, 2, 5, 0x13, 0, 0, 1, 1, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (200, 240, 0, 0, 1, 2, 5, 0x24, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (40, 110, 0, 0, 0, 2, 5, 0x80, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        # boton ordenar (30,40): r0 = 1 inmediato; gate 2/0 tambien llegan
+        (30, 40, 0, 0, 0, 1, 3, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (30, 40, 0, 0, 0, 2, 3, 5, 0, 0, 0, 2, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (30, 40, 0, 0, 0, 0, 3, 5, 0, 0, 0, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        # pagina -0x10 (30,270): A ok/cur 0x10->0/bloqueado 0x0F/0x80;
+        # ids[1]<0; B; gate 0; pad
+        (30, 270, 0, 0, 0, 1, 0x20, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (30, 270, 0, 0, 0, 1, 0x10, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (30, 270, 0, 0, 0, 1, 0x0F, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (30, 270, 0, 0, 0, 1, 0x80, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (30, 270, 0, 0, 1, 1, 0x20, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (30, 270, 0, 0, 0, 2, 5, 0x20, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (30, 270, 0, 0, 0, 2, 5, 0x0F, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (30, 270, 0, 0, 0, 0, 5, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (30, 430, 0, 1, 0, 1, 0x20, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (30, 270, 0, 0, 0x55, 1, 0x20, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        # pagina +0x10 (220,270): limites count/smax exactos (0x3F/0x40,
+        # 0x1F/0x0F, 0x4F), CNEG, tab invalido (count 0), B ok/bloqueado/
+        # smax 0, sid<0, gate 0, pad
+        (220, 270, 0, 0, 0, 1, 0x3F, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (220, 270, 0, 0, 0, 1, 0x40, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (220, 270, 0, 0, 1, 1, 0x1F, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (220, 270, 0, 0, 1, 1, 0x0F, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (220, 270, 0, 0, 2, 1, 0x4F, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (220, 270, 0, 0, 0, 1, 0x80, 5, 0, 0, 1, 0, SA, SB, SW, CNEG, 40,
+         IDP, SIDOK),
+        (220, 270, 0, 0, 0x55, 1, 0x80, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (220, 270, 0, 0, 0, 1, 0, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (220, 270, 0, 0, 0, 2, 5, 0x4F, 0, 0, 1, 0, SA, SB, SW, C50, 0x60,
+         IDP, SIDOK),
+        (220, 270, 0, 0, 0, 2, 5, 0x50, 0, 0, 1, 0, SA, SB, SW, C50, 0x60,
+         IDP, SIDOK),
+        (220, 270, 0, 0, 0, 2, 5, 0x80, 0, 0, 1, 0, SA, SB, SW, C50, 0,
+         IDP, SIDOK),
+        (220, 270, 0, 0, 0, 2, 5, 0, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SNEG),
+        (220, 270, 0, 0, 0, 0, 5, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (220, 430, 0, 1, 0, 1, 0x3F, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        # boton salir (465,10): pstat 2 + play(0x1b,0) + edf1 2; bordes
+        (465, 10, 0, 0, 0, 1, 3, 5, 0, 0, 1, 1, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (465, 10, 0, 1, 2, 2, 5, 7, 1, 1, 0, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (457, 0, 0, 0, 0, 1, 3, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (480, 10, 0, 0, 0, 1, 3, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        # cola (300,300): A ok, B ok, sid<0, ids[1]<0, eddc 0, tab
+        # invalido, gate 3 -> A
+        (300, 300, 0, 0, 0, 1, 3, 5, 0, 0, 1, 1, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (300, 300, 0, 0, 1, 2, 5, 7, 0, 0, 1, 1, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (300, 300, 0, 0, 0, 2, 5, 7, 0, 0, 1, 1, SA, SB, SW, C50, 40,
+         IDP, SNEG),
+        (300, 300, 0, 0, 1, 1, 3, 5, 0, 0, 1, 1, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (300, 300, 0, 0, 0, 1, 3, 5, 0, 0, 1, 0, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (300, 300, 0, 0, 0x55, 1, 3, 5, 0, 0, 1, 1, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+        (300, 300, 0, 0, 0, 3, 3, 5, 0, 0, 1, 1, SA, SB, SW, C50, 40,
+         IDP, SIDOK),
+    ]
+    for case in STASHTOUCH:
+        (tx, ty, tstate, pad, tab, a3b, a51, a4d, e3e, e3d, e989, eddc,
+         sA, sB, sW, counts, smax, ids, sid) = case
+        got = parse(run_stashtouch(tx, ty, tstate, pad, tab, a3b, a51,
+                                   a4d, e3e, e3d, e989, eddc, sA, sB, sW,
+                                   counts, smax, ids, sid))
+        exp = mirror_stashtouch(tx, ty, tstate, pad, tab, a3b, a51, a4d,
+                                e3e, e3d, e989, eddc, sA, sB, sW, counts,
+                                smax, ids, sid)
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 

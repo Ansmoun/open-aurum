@@ -702,5 +702,132 @@ como instrucciones basura, no son codigo.
   pagina se inyectan en `base + (s8)a51*0x6a` y el sid del stash en
   TODAS las posiciones `0x11ebc4 + k*0x6a` (k = -128..127). Suite:
   610 checks OK (527 + 83).
-- **PENDIENTE**: inGameMenuStashTouch @0x4c808 (u26, siguiente de la
-  lane B2) y el draw de la pantalla Stash (draw-heavy, regla 6).
+- **PENDIENTE**: el draw de la pantalla Stash (draw-heavy, regla 6).
+
+## 13. Unidad 8: inGameMenuStashTouch @0x4c808 (ELF 0x3c808..0x3cd38)
+
+Dispatcher de touch de la pantalla Stash (almacen). Ancla GOT:
+`r4 = word(ELF 0x3cb10) + 0x4c81a = 0x0003d69a + 0x4c81a = 0x89eb4`
+(misma ancla de las unidades 4/5/6/7; ADD Rd, PC = instr+4 sin alinear).
+Prologo `push {r4,r5,r6,r7,lr}` @0x4c808; epilogo `pop` @0x4cd36..38.
+Literal pools entre medias: 0x4cb0e..0x4cb50 (DAT_0004cb10..4e) y
+0x4cd3a..0x4cd80 (DAT_0004cd3c..7e). getTouchEvent @0x32e24 (bl
+0x4c80c; r5), readyTouchPress @0x32d60 (bl 0x4c83e; != 0 -> return b
+0x4cd36 @0x4c846), closePointToRect @0x32fac (= touch_in_box),
+setButtonInfoIndex @0x39b5c, setDrawItemInfoStartY2 @0x3cba0 (escribe
+0x10eaf0; a diferencia de la unidad 7, que usaba setDrawItemInfoStartY
+@0x39e04 / 0x10eaf8), sortAllItemInven @0x75b78, isPad @0x7c090,
+setGamePlayStatus @0x32850, play @0x68a20, buttonInfoWindowTouch2
+@0x45924.
+
+- **Slots GOT** (slot_ghidra = 0x89eb4 + word con signo; slot_elf =
+  slot_ghidra - 0x10000; global = *(slot)):
+  | pool | word | slot ELF | global |
+  |---|---|---|---|
+  | 0x3cb10 | 0xfffff87c | 0x79730 | 0x10ea3a (tab) |
+  | 0x3cb14 | 0xfffff460 | 0x7961c | 0x122e08 (cnt tab1) |
+  | 0x3cb18 | 0xfffff434 | 0x79314 | 0x120646 (base tab2) |
+  | 0x3cb1c | 0xfffff468 | 0x792e8 | 0x123b4a (base tab0) |
+  | 0x3cb20 | 0xfffff05c | 0x79210 | 0x1ec188 (screen_a) |
+  | 0x3cb24 | 0xfffff620 | 0x7972c | 0x10ea3b (gate sub-lista) |
+  | 0x3cb28 | 0xfffff434 | 0x79680 | 0x10e989 |
+  | 0x3cb2c | 0xfffff258 | 0x796cc | 0x10ea51 (curA) |
+  | 0x3cb30 | 0xfffff0d8 | 0x79778 | 0x10ea4d (curB) |
+  | 0x3cb34 | 0xfffff138 | 0x796f0 | 0x10ea3e |
+  | 0x3cb38 | 0xfffff124 | 0x796fc | 0x10ea3d |
+  | 0x3cb3c | 0xfffff0a4 | 0x7977c | 0x11ebc4 (stashItemInven) |
+  | 0x3cb40 | 0xfffff454 | 0x79624 | 0x10ea58 (ptr) |
+  | 0x3cb44 | 0xfffff1e4 | 0x79704 | 0x10eddc (eddc) |
+  | 0x3cb48 | 0xfffff058 | 0x79214 | 0x1ec184 (screen_b) |
+  | 0x3cb4c | 0xfffff464 | 0x792f8 | 0x123b48 (cnt tab0) |
+  | 0x3cb50 | 0xfffff2ee | 0x794a8 | 0x122e06 (cnt tab1) |
+  | 0x3cb58 | 0xfffff438 | 0x79310 | 0x120644 (cnt tab2) |
+  | 0x3cb68 | 0xffffec8c | 0x79828 | 0x11ebc2 (smax) |
+  | 0x3cb70 | 0xfffff098 | 0x791f8 | 0x1ec190 (scrwidth) |
+  | 0x3cb8c | 0xfffff9e0 | 0x7925c | 0x10edf1 (NUEVO; salida) |
+  (21 slots unicos; 0x794a8/0x79310 extraidos de pools secundarios
+  0x4cb10..4e/0x4cd3c..7e con la misma formula.)
+- **Pre-bloque** @0x4c818..3e: tab = (s8)*0x10ea3a (ldrb+sxtb,
+  ptr salvado en sp[0x14]); base de lista como la unidad 5
+  (`iteminven_active_base`): tab 0 -> 0x123b4a, 1 -> 0x122e08, 2 ->
+  0x120646, invalido -> r6 = 0 (el original derefereceria NULL en
+  select A; el port retorna temprano con AVISO). readyTouchPress:
+  touch[0x10] != 0 -> return.
+- **Boton stash** @0x4c868..90: rect (screen_a - 0x55, 0, 0x50, 0x1e)
+  (screen_a = *(int*)0x1ec188). Hit -> `0x10e989 = 0` (strb @0x4c878),
+  `0x10ea3b = 2` (movs/strb @0x4c87c..80), ceros 0x10ea51 @0x4c884,
+  0x10ea4d @0x4c886, 0x10ea3e @0x4c888, 0x10ea3d @0x4c88a; id =
+  ldrsh [0x11ebc4 + 0x6a*(s8)curB] (curB = *0x10ea4d, ya 0); id<0 ->
+  return; si no 0x10ea58 = 0x11ebc4 + off (adds/str @0x4c896..9a,
+  simbolico), 0x10eddc = 1 (movs/strb @0x4c89c..a0), cola comun.
+- **Boton lista A** @0x4c8a4..cc: rect (screen_a + 5, 0, 0x50, 0x1e)
+  (adds#5 @0x4c8aa). Hit -> gate 0x10ea3b = 1 @0x4c8b4, 0x10e989 = 1
+  @0x4c8b8, ceros (mismo orden); id sobre la base del tab de ENTRADA;
+  id<0 -> return; si no 0x10ea58 = base + 0x6a*(s8)curA, eddc = 1,
+  cola comun.
+- **Loop de tabs** @0x4c8cc..f2: gate (s8)*0x10ea3b == 1 (ldrsb/cmp
+  @0x4c8d0..6). 3 rects (0x72 + i*0x2d, 0x1b, 0x28, 0x28) con i =
+  0..2 (adds r1,#0x2d por iteracion @0x4c8e0). Hit -> tab = i
+  (strb @0x4c8f2), 0x10ea51 = 0, 0x10ea3e = 0, id check sobre la base
+  del tab de ENTRADA y cola comun (via b 0x4ca68).
+- **Rejilla A** (gate 1) @0x4c940..be: 16 celdas ((i&3)*0x32 + 0x21,
+  (i>>2)*0x28 + 0x65, 0x23, 0x23) (and#3/lsl#2/uxtb/adds#0x21 /
+  lsr#2/lsl#2/adds#0x65 @0x4c94a..6e). Hit -> 0x10ea3e = i (strb
+  @0x4c972), 0x10ea51 = (u8)(i + (cur/16 trunc)*16) (and#0xf0/orr
+  @0x4c97a..86) — SOLO escribe 0x10ea51, a diferencia de la unidad 6
+  (que tambien escribia 0x10ea4e/50); id sobre base de entrada; id<0
+  -> return; si no ptr, eddc = 1, cola comun.
+- **Rejilla B** (gate 2) @0x4c9c0..a4: mismas 16 celdas; hit ->
+  0x10ea3d = i @0x4c9f2, 0x10ea4d = (u8)(i + (cur/16)*16) @0x4c9fa
+  ..06; id = ldrsh [0x11ebc4 + 0x6a*(s8)curB]; id<0 -> return; si no
+  ptr + eddc = 1 + cola comun.
+- **Sort** @0x4caa6..ba: rect (0xa, 0x1b, 0x28, 0x28) (movs/movs#
+  inmediatos @0x4cab0..b6); hit -> sortAllItemInven(1) (movs r0,#1
+  @0x4cab6; bl 0x75b78 @0x4cab8) y return — r0 = 1 inmediato, NO
+  residuo de stack (la unidad 6 usaba r0 = residuo de
+  buttonInfoWindowTouch2).
+- **Paginas** @0x4cabc..c4 (up, -0x10) / @0x4cb52..d4 (down, +0x10):
+  ry = isPad() ? *(int*)0x1ec184 + 0x78 : 0x11a (bl 0x7c090 / ldr
+  0x1ec184 / adds#0x78 / movs 0x11a @0x4cac2..ce y 0x4cb5e..6a); rects
+  (0xb, ry - 0x14, 0x28, 0x28) y (0xd1, ry - 0x14, 0x28, 0x28)
+  (sub#0x14 @0x4cad2/0x4cb6c). Variante A (gate 1): up — si (s8)curA
+  <= 0xf -> return (cmp#0xf/ble @0x4cae6..a); down — count por tab de
+  ENTRADA (0 -> *0x123b48 @0x4cb88, 1 -> *0x122e06 @0x4cb8c, 2 ->
+  *0x120644 @0x4cb90, invalido -> r0 = 0 SIN deref @0x4cb80); si
+  (s8)curA >= (s8)count - 0x10 -> return (subs#0x10/sxtb/cmp/bge
+  @0x4cb94..a4); curA = (u8)(curA +- 0x10) @0x4cae2/0x4cba6. Variante
+  B (gate 2): count = (s8)*0x11ebc2 (ldrb+sxtb @0x4cbc2..c8);
+  mismos gates con 0x10ea4d @0x4cbc2..d4; curB = (u8)(curB +- 0x10)
+  @0x4cc4a/0x4cc4c. Tras mover: id = ldrsh [base (A) o 0x11ebc4 (B) +
+  0x6a*(s8)cur]; id<0 -> return; si no ptr + eddc = 1 + cola comun.
+- **Boton salir** @0x4cc52..e2: rect (*(int*)0x1ec190 - 0x28, 0,
+  0x28, 0x28) (ldr 0x1ec190/subs#0x28 @0x4cc58..5e). Hit ->
+  setGamePlayStatus(2) (movs r0,#2; bl 0x32850 @0x4cc66..6a),
+  play(0x1b, 0) (movs/movs/bl 0x68a20 @0x4cc6c..72) y `*0x10edf1 = 2`
+  (movs r0,#2; strb @0x4ccdc..e2 via slot 0x7925c) — NUEVO global
+  (byte); la unidad 7 no tocaba 0x10edf1 y usaba play 0x1c +
+  setGameStatusGamePlaying(1), ausentes aqui.
+- **Cola** @0x4cd04..36: gate `*0x10eddc == 1` (ldrb/cmp @0x4cd06..a);
+  si (s8)0x10ea3b == 2: id = ldrsh [0x11ebc4 + 0x6a*(s8)curB]
+  @0x4cd16..28; si no: id = ldrsh [base_entrada + 0x6a*(s8)curA]
+  (r6 preservado del pre-bloque) @0x4cd2c..2e; id<0 -> return; si no
+  buttonInfoWindowTouch2(screen_a + 0xa, 0x1e) (ldr 0x1ec188/adds#0xa;
+  movs r1,#0x1e; bl 0x45924 @0x4cd30..34).
+- **Diferencias vs unidad 6 (inGameMenuItemInvenTouch)**: dos botones
+  superiores (stash/lista A) en vez de uno; loop de tabs GATED por
+  0x10ea3b == 1 (unidad 6 sin gate); rejilla A escribe solo 0x10ea51;
+  sort con r0 = 1 inmediato; salida escribe 0x10edf1 = 2 y usa
+  setDrawItemInfoStartY2 (0x10eaf0) en vez de setDrawItemInfoStartY
+  (0x10eaf8).
+- **AVISOs**: tab invalido en el pre-bloque deja r6 = 0 (deref
+  potencial; el port retorna temprano con AVISO, 1:1 en semantica
+  observable); los slots 0x11ebc2/0x11ebc4 son siempre validos en el
+  original (GOT) — el port usa campos inyectables con retorno
+  temprano + AVISO si NULL; 0x10edf1 es un global nuevo (byte,
+  antes registrado como "arg s8 de loadData").
+- **Golden**: modo `stashtouch` de tests/ingamemenu_golden.c (argc 25)
+  + `mirror_stashtouch` + 64 casos en tests/ingamemenu_test.py (SA =
+  480, SB = 320, SW = 480). Los ids por pagina se inyectan en TODAS
+  las posiciones `k*0x6a` (k = -128..127) y el sid del stash en
+  `g_stash+0x4000 + k*0x6a`. Suite: 677 checks OK (613 + 64).
+- **PENDIENTE**: el draw de la pantalla Stash (draw-heavy, regla 6).

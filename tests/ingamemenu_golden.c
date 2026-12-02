@@ -35,6 +35,21 @@
  *   ingm stashkey <status> <bkey> <kc> <tab> <a3b> <a51> <a4d> <e989>
  *              <c0> <c1> <c2> <smax> <id0> <id1> <id2> <sid>
  *
+ * Modo unidad 8 (inGameMenuStashTouch @0x4c808):
+ *   ingm stashtouch <tx> <ty> <tstate> <pad> <tab> <a3b> <a51> <a4d>
+ *              <e3e> <e3d> <e989> <eddc> <sA> <sB> <sW>
+ *              <c0> <c1> <c2> <smax> <id0> <id1> <id2> <sid>
+ *
+ *   tx/ty/tstate: struct touch *(0x1066d0). pad: isPad() @0x7c090.
+ *   tab: 0x10ea3a (u8, s8). a3b: 0x10ea3b (sub-lista: 1 = cursor A,
+ *   2 = cursor B). a51/a4d: cursores A/B. e3e/e3d: celdas 0x10ea3e/
+ *   0x10ea3d. e989: 0x10e989. eddc: 0x10eddc inicial. sA/sB/sW:
+ *   *(0x1ec188)/(*(0x1ec184))/(*(0x1ec190)) (screen_a/screen_b/
+ *   scrwidth). c0/c1/c2: counts (s8) de las 3 paginas. smax:
+ *   stashInvenMaxSize 0x11ebc2 (u8, s8). id0/id1/id2: i16 en base_p +
+ *   k*0x6a para TODO k = -128..127. sid: i16 en stashItemInven 0x11ebc4
+ *   en TODOS los offsets k*0x6a (k = -128..127).
+ *
  *   tx/ty/tstate: struct touch *(0x1066d0) (readyTouchPress @0x32d60
  *   = (tstate != 0)). pad: isPad() @0x7c090 (0 = no pad).
  *   tab: 0x10ea3a (lista activa: 0=records, 1=stuff, 2=card). a3b:
@@ -218,6 +233,96 @@ static int run_stashkey_mode(int argc, char **argv)
            m->biw_key_count, m->pending_play_status,
            m->pending_game_playing_status, m->play_count,
            m->last_play_id, m->last_play_flag);
+    ingamemenu_free(m);
+    return 0;
+}
+
+/* ---- modo unidad 8 (inGameMenuStashTouch @0x4c808) ----
+ * ingm stashtouch <tx> <ty> <tstate> <pad> <tab> <a3b> <a51> <a4d>
+ *            <e3e> <e3d> <e989> <eddc> <sA> <sB> <sW>
+ *            <c0> <c1> <c2> <smax> <id0> <id1> <id2> <sid> */
+static int run_stashtouch_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[23], i, p, k;
+
+    if (argc != 25) {
+        fprintf(stderr, "uso: %s stashtouch tx ty tstate pad tab a3b a51 "
+                "a4d e3e e3d e989 eddc sA sB sW c0 c1 c2 smax id0 id1 id2 sid\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 23; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[2] < 0 || v[2] > 0xff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < 0 || v[5] > 0xff ||
+        v[6] < 0 || v[6] > 0xff || v[7] < 0 || v[7] > 0xff ||
+        v[8] < 0 || v[8] > 0xff || v[9] < 0 || v[9] > 0xff ||
+        v[10] < 0 || v[10] > 0xff || v[11] < 0 || v[11] > 0xff ||
+        v[15] < 0 || v[15] > 0xff || v[16] < 0 || v[16] > 0xff ||
+        v[17] < 0 || v[17] > 0xff || v[18] < 0 || v[18] > 0xff ||
+        v[19] < -0x8000 || v[19] > 0x7fff ||
+        v[20] < -0x8000 || v[20] > 0x7fff ||
+        v[21] < -0x8000 || v[21] > 0x7fff ||
+        v[22] < -0x8000 || v[22] > 0x7fff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    for (p = 0; p < 3; p++) {
+        unsigned char *base = g_iipage[p] + 0x4000;
+
+        memset(g_iipage[p], 0, sizeof g_iipage[p]);
+        base[-2] = (unsigned char)v[15 + p];
+        for (k = -128; k < 128; k++)
+            *(int16_t *)(base + k * 0x6a) = (int16_t)v[19 + p];
+    }
+    memset(g_stash, 0, sizeof g_stash);
+    for (k = -128; k < 128; k++)
+        *(int16_t *)(g_stash + 0x4000 + k * 0x6a) = (int16_t)v[22];
+    g_smax = (unsigned char)v[18];
+
+    memset(g_touch, 0, sizeof g_touch);
+    *(int *)(g_touch + 0) = v[0];
+    *(int *)(g_touch + 4) = v[1];
+    g_touch[0x10] = (unsigned char)v[2];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->touch_1066d0 = g_touch;
+    m->is_pad = v[3];
+    m->g_10ea3a = (uint8_t)v[4];
+    m->g_10ea3b = (uint8_t)v[5];
+    m->g_10ea51 = (uint8_t)v[6];
+    m->g_10ea4d = (uint8_t)v[7];
+    m->g_10ea3e = (uint8_t)v[8];
+    m->g_10ea3d = (uint8_t)v[9];
+    m->g_10e989 = (uint8_t)v[10];
+    m->g_10eddc = v[11];
+    m->screen_a = v[12];
+    m->screen_b = v[13];
+    m->scrwidth = v[14];
+    m->cnt_123b48 = g_iipage[0] + 0x3ffe;
+    m->rec_123b4a = g_iipage[0] + 0x4000;
+    m->cnt_122e06 = g_iipage[1] + 0x3ffe;
+    m->base_122e08 = g_iipage[1] + 0x4000;
+    m->cnt_120644 = g_iipage[2] + 0x3ffe;
+    m->base_120646 = g_iipage[2] + 0x4000;
+    m->cnt_11ebc2 = &g_smax;
+    m->base_11ebc4 = g_stash + 0x4000;
+
+    ingamemenu_stash_touch(m);
+
+    printf("eddc=%d a3a=%u a3b=%u a3d=%u a3e=%u a51=%u a4d=%u e989=%u "
+           "ptr=%d diy2=%d binfo=%d pstat=%d edf1=%u\n",
+           m->g_10eddc, m->g_10ea3a, m->g_10ea3b, m->g_10ea3d, m->g_10ea3e,
+           m->g_10ea51, m->g_10ea4d, m->g_10e989, m->g_10ea58,
+           m->scroll_start_y2, m->button_info_index,
+           m->pending_play_status, m->g_10edf1);
+    printf("sortn=%d sortp=%d biwt=%d biwta=%d biwtb=%d play=%d,%d,%d\n",
+           m->sort_all_item_inven_count, m->sort_all_item_inven_param,
+           m->biw_touch2_count, m->biw_touch2_a, m->biw_touch2_b,
+           m->play_count, m->last_play_id, m->last_play_flag);
     ingamemenu_free(m);
     return 0;
 }
@@ -556,6 +661,8 @@ int main(int argc, char **argv)
         return run_iitouch_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "stashkey") == 0)
         return run_stashkey_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "stashtouch") == 0)
+        return run_stashtouch_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

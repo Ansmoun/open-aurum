@@ -1,3 +1,82 @@
+## Reporte BRAVO — sesión 2026-12-02, bloque nocturno (inicio ~04:23 UTC / fin ~05:57 UTC, congelamiento)
+
+### Porteado (1:1 verificado, 8 unidades u14–u21, rama agent/bravo)
+- **u14** `getFoodGroupItemId @0x63a44` -> `inven_get_food_group_item_id`
+  (commit dbf1605): bucle 1 cuenta ítems tipo 0x12, bucle 2 camina tipo
+  0x19 (el pdc MIENTE: decía 0x12 en ambos); sel = currentFieldMap
+  0x110efe -> MAP_DATA 0xbe2d6 + sel*0x24, foodId (u16)[+0xc]; golden
+  `food <sel> <seed>` con inven_rng inyectado, 42 casos. Datos reales:
+  278 foodId = 0xFFFF y 0 ítems tipo 0x19 -> SIEMPRE -1 (camino muerto
+  documentado). Global nueva `short inven_current_field_map`.
+- **u15** `getCrystalSocketCount @0x6436c` -> `inven_get_crystal_socket_count`
+  (cfaf523): rec==0 -> -1; check_equip; n=(s8)rec[2]; bit = 1 sii
+  (s16)rec[3+i] >= 0 (~v)>>31 lógico. Golden `csk`, 12 casos.
+- **u16** `isRecipeAll @0x64fc0` + `isCardAll @0x64fdc` (144ebac):
+  global nueva `unsigned char inven_recipe_slot_used[30]` (0x110c50);
+  isCardAll escanea inven_card (0x120646) paso 0x6a -> 96 records (NO
+  104 slots; slots 96..103 sin escanear, verificado con golden); bug
+  corregido: lectura (s16) con ldrsh, no byte bajo. Goldens `rcpall` +
+  `cardall`, 14 casos.
+- **u17** `initUsingCrystalSlotInfo @0x65004` (2a87833): escribe -1 en
+  los 2 shorts de global nueva `short inven_using_crystal_sel[2]`
+  (0x11c914). Golden `icsi`, 4 casos.
+- **u18** `checkCardItem @0x64a20` -> `inven_check_card_item` (979002c):
+  6 instrucciones puras; d = (u8)(id-0x11); return d <= 1. Golden
+  `cardit`, 15 casos.
+- **u19** `getMeltingResutItemId @0x65d04` -> `inven_get_melting_result_item_id`
+  (c9edbad): d = (u16)(id-778) — el literal 0xfffffcf6 es -778 (primer
+  intento con -810 falló el golden y se corrigió con evidencia); >5 ->
+  -1; tabla nueva `MELTING_RESULT_TAB[12]` @0x77a60 (6 u16 = 706..711)
+  extraída del ELF. Golden `melt`, 15 casos.
+- **u20** `getItemInfoTotalLine @0x2d968` -> `inven_get_item_info_total_line`
+  (58bf1e5): getter puro de 5 instrucciones de 0x10eaf4 (GOT 0x79780).
+  Global nueva `int inven_item_info_total_line`. Golden `itline`, 5 casos.
+- **u21** `getDrawItemInfoStartY @0x2cb90` + `setItemInfoTotalLine @0x2d958`
+  (1f831ea): getter puro de 0x10eaf8 (GOT 0x79694, global nueva
+  `int inven_draw_item_info_start_y`) + setter puro de 0x10eaf4 (par de
+  u20). Goldens `diy`/`sitl`, 10 casos. DEFER: getDrawItemInfoStartY2
+  @0x2d948 (lee 0x10eaf0, writer modelado como campo de InGameMenu
+  m->scroll_start_y2 — refactor cruzado ingamemenu/shop).
+
+### Verificación
+- inventory golden: 3456 -> 3573 checks OK (+117).
+- Suite completa: 68 tests, 0 fallas (patrón `for t in tests/*_test.py`).
+- `make all` + `make rayapp`: rc=0, 0 warnings (1 warning pre-existente
+  benigno de [-Warray-bounds] solo al compilar el golden driver,
+  código viejo no tocado).
+- HEAD final: 1f831ea, push a origin agent/bravo por unidad verde.
+
+### Hallazgos de método
+- El pdc es NO fiable para constantes de tipo: getFoodGroupItemId.c
+  decía tipo 0x12 en ambos bucles; el binario muestra cmp 0x19 en el
+  bucle 2 (binario gana).
+- Restricción de goldens: MAP_DATA / ITEM_DATA son `static const`
+  por-TU (.rodata) — el driver NO puede parchearlas (segfault) ni
+  afectar la copia del port; los goldens usan solo datos reales del ELF
+  o globals BSS mutables.
+- GOT slots resueltos con anchors pc-rel (GOT base 0x79eb4); convención
+  ELF = Ghidra − 0x10000 mantenida.
+- /tmp se limpia entre sesiones: decoder (disx2.py, capstone Thumb con
+  resolución de literals pc-rel) reconstruido; los scripts por unidad
+  viven en commits como contracts, no en /tmp.
+
+### Pendiente (próxima sesión)
+- `gatherOverlapItem @0x65964`: port fácil pero golden exige mirrors
+  INCREMENTALES de removeItemFromInvenUseIdx + putItemToInven (los
+  actuales reconstruyen estado por llamada). Anotado regla 4.
+- `getDrawItemInfoStartY2 @0x2d948`: refactor cruzado ingamemenu/shop
+  (ver u21). Anotado en inventory.h SS21.
+- `getItemList @0x643b4` / `getItemListFromData @0x6392c`: dependen de
+  fn no portada 0x638dc.
+- `shopItemReset @0x65f00`: globals de shop (territorio ALFA).
+- `getMeltingResultRate @0x65bf8`: llama helper no portado 0x6e990,
+  jump tables, lee estado de shop (stride 0x6a) — evaluada esta sesión,
+  no cabe verificable antes del freeze.
+- Stale SUBSISTEMAS 0x630f8/0x63124 (getItemUseDataType/Idx ya portadas
+  en save.c) — posible corrección stale.
+
+---
+
 ## Reporte BRAVO — sesión 2026-12-01, bloque 2 (inicio ~17:30 UTC / fin ~18:06 UTC)
 
 ### Porteado (1:1 verificado)

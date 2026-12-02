@@ -39,7 +39,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10675c | @0x10675c, selector de dispositivo byte @0x106978. (+1) |
 | 0x106978 | - Para i == 0x49 (73) y 0x46 (70) el sufijo depende de *(0x106978): (+2) |
 | 0x106980 | - gate byte id 0x30 = **0x106980** (no 0x11BBEC). (+1) |
-| 0x10e988 | M3 unidad 1: S2 struct (0x10e988, base usada por casos 0x21/0x22 de changeInGameMenu @0x3cbb0; S2[0]=0 si status==0x21). (+1) |
+| 0x10e988 | M3 unidad 1: S2 struct (0x10e988, base usada por casos 0x21/0x22 de changeInGameMenu @0x3cbb0; S2[0]=0 si status==0x21). (+1) u28 A2: gemShopTouch lee (u8)*0x10e988 como gate del rect medio (GOT 0x79740, ldrb @0x3ffce; == 0 -> changeInGameMenu(0x21,1)). (+1) |
 | 0x10e989 | M3 unidad 1: bytes 0x10e989/0x10e98a/0x10e98b del menu in-game (caso 6: 0x10e98a -> 0x10ea3e; caso 0: 0x10e98b=0; GOT 0x79eb4; port/src/ingamemenu.c). (+1) |
 | 0x10e98a | M3 unidad 1: ver 0x10e989 (copiado a 0x10ea3e en casos 6/0x1c). (+1) |
 | 0x10e98b | M3 unidad 1: ver 0x10e989 (puesto a 0 en caso 0). (+1) |
@@ -284,7 +284,11 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10eac0 | Buffer borrado por initPopupInfo (0x18 bytes, *(GOT 0x79648) = 0x10eac0): memset(...,0,0x18) @0x2cb5a. Solo escritura conocida: el memset. |
 | 0x10ea9c | Buffer borrado por initPopupInfo (0x24 bytes, *(GOT 0x7964c) = 0x10ea9c): memset(...,0,0x24) @0x2cb68. Solo escritura conocida: el memset. |
 | 0x106700 | Flag de tecla presionada (s8, *(GOT 0x7940c) = 0x106700): keyPressed2 @0x22b20 lo lee con extension de signo (lsls/asrs 0x18 @0x22b2a..2c) y si != 0 y el game status (**(GOT 0x793d0) = 0x106758) == 2 llama gamePlayingKeyPressed(*(int*)*(GOT 0x79410) = 0x1066fc) (bl 0x4f75c). |
-| 0x1066eb | Flag de tecla soltada (u8, *(GOT 0x79414) = 0x1066eb): keyReleased2 @0x22b58 lo usa de gate, llama gamePlayingKeyReleased(*(int*)*(GOT 0x79418) = 0x10674c) (bl 0x47274) si status == 2, y SIEMPRE lo borra a 0 despues del gate (strb @0x22b80). |
+| 0x1066eb | Flag de tecla soltada (u8, *(GOT 0x79414) = 0x1066eb): keyReleased2 @0x22b58 lo usa de gate, llama gamePlayingKeyReleased(*(int*)*(GOT 0x79418) = 0x10674c) (bl 0x47274) si status == 2, y SIEMPRE lo borra a 0 despues del gate (strb @0x22b80). u28 A2: mismo almacen reutilizado como array de precios int del gemShop (gemShopTouch @0x3fe44: ldr [r0,r3] @0x3fee8 con r0 = sel*4, base = *(GOT 0x79414); en BSS, sin contenido en file). (+1) |
+| 0x110ae8 | u28 A2: gemas/money del jugador (*(GOT 0x79400) -> 0x110ae8; gemShopTouch @0x3fe44 ldr r4,[r3] @0x3fedc; save.h ya lo tenia como **gem_ref de saveGemData). (+1) |
+| 0x7cda0 | u28 A2: tabla .rodata de 6 punteros a class names Java (0x7593a/0x75958/0x75976/0x75994/0x759b2/0x759d1, "com.oddyarts.aur*"); gemShopTouch la copia a stack (ldm/stm @0x3fe66-70) y pasa strs[sel] al helper JNI 0x1c8c4. (+1) |
+| 0x7cdb8 | u28 A2: byte B de request de compra del gemShop (.data, 0xff en file; GOT 0x79884): gemShopTouch @0x3fe44 lo lee como (s8) (@0x3ff54), decide (2 -> setGamePlayStatus(2)+setGameStatusGamePlaying(A); 4 -> setGamePlayStatus(4)+changeInGameMenu(A,1)) y lo resetea a 0xff con A (@0x3ffa6-aa). (+1) |
+| 0x7cdb9 | u28 A2: byte A de request de compra del gemShop (.data, 0xff en file; GOT 0x79888): leido como (s8) @0x3ff4c; ambos -1 -> setGamePlayStatus(2)+setGameStatusGamePlaying(1); A == 5 (con B == 2) -> setUnitStatus(*(GOT 0x79318), 4) @0x3ff8e. (+1) |
 | 0x106758 | Game status (int, **(GOT 0x793d0) = 0x106758): keyPressed2/keyReleased2 solo actuan si == 2 (juego en curso); setGameStatusGamePlaying es hook en popup.c (bl 0x4a8c4 @0x4b46e). |
 | 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. Tienda unidad 2: shopTouch @ELF 0x37510 la lee como V del rect salir (0x3793a, via 0x79214) y del yv de scrolls con isPad (@0x37966..6c); port/src/shop.c. Forja u16: drawForgeEquipCraft dibuja el detalle bloqueado (KEY_STR_191) en y = *(0x79214) via W@0x38dba-be (ldrsh doble indireccion), igual que ccp_ybase del port. (+2) |
 | 0x1ec188 | screen_a (int, doble indireccion *(0x79210) @0x2780e..10): H para setPopupPos. Tienda unidad 2: shopTouch @ELF 0x37510 la lee como H @0x37558 (rects 1/2 @0x37570/0x3763c y r0 de buttonInfoWindowTouch2 @0x37aa8); port/src/shop.c. |

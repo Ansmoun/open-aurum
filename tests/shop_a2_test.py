@@ -508,6 +508,138 @@ CASES += [
 ]
 
 
+
+ZERO28 = {"sel": 0, "rect": 0, "goa": (0, 0, 0), "gsus": (0, 0, 0),
+          "sgps": (0, 0), "sps": (0, 0, 0), "cigm": (0, 0, 0),
+          "spif": (0, 0), "ga": 0, "gb": 0}
+U28_STRS = [0x7593a, 0x75958, 0x75976, 0x75994, 0x759b2, 0x759d1]
+U28_BTN = [40, 40, 0, 100, 100, 0, 0, 80, 60]
+U28_BTN_ARG = "btn=40,40,0,100,100,0,0,80,60"
+
+
+def m_gemt(tx, ty, press, btn, box, money, prices, strs, a190,
+           ga, gb, g10, sel0):
+    """gemShopTouch @0x3fe44."""
+    out = dict(ZERO28)
+    out["ga"], out["gb"] = ga, gb
+    if press:
+        return out
+    bw = btn[0] if btn else 0
+    bh = btn[1] if btn else 0
+    x0 = btn[3] if btn else 0
+    y0 = btn[4] if btn else 0
+    cw = btn[7] if btn else 0
+    ch = btn[8] if btn else 0
+    idx = 0
+    while True:
+        bx = x0 + (idx & 1) * (bw + (cw >> 1))
+        by = y0 + (idx >> 1) * ch
+        if uib(tx, ty, bx, by, bw, bh):
+            out["sel"] = idx
+            out["rect"] = idx + 1
+            if money + prices[idx] > 0x3e8:
+                out["spif"] = (1, 0x76692)
+                return out
+            out["goa"] = (1, strs[idx], idx)
+            return out
+        if idx == 5:
+            break
+        idx += 1
+    out["rect"] = 6
+    b0 = box[0] if box else 0
+    b8 = box[2] if box else 0
+    if uib(tx, ty, a190 - 0x1f, 0, 0x1f, 0x1f):
+        out["rect"] = 7
+        a = ga - 256 if ga > 127 else ga
+        b = gb - 256 if gb > 127 else gb
+        if a != -1 or b != -1:
+            if gb == 2:
+                out["sps"] = (1, 2, 0x19)
+                out["sgps"] = (1, a)
+                if a == 5:
+                    out["gsus"] = (1, 119, 4)
+            elif b == 4:
+                out["sps"] = (1, 4, 0x19)
+                out["cigm"] = (1, a, 1)
+        else:
+            out["sps"] = (1, 2, 0x19)
+            out["sgps"] = (1, 1)
+        out["ga"] = out["gb"] = 255
+        return out
+    out["rect"] = 8
+    if uib(tx, ty, (b0 >> 1) + b8 - 0x14, 0, 0xc8, 0x28) and g10 == 0:
+        out["cigm"] = (1, 0x21, 1)
+    return out
+
+
+CASES += [
+    ("gemt_press", ["mode=gemt", "tx=190", "ty=110", "press=1",
+                    U28_BTN_ARG], dict(
+        mode="gemt", tx=190, ty=110, press=1, btn=U28_BTN, box=None,
+        money=0, prices=[0] * 6, strs=U28_STRS, a190=480, ga=0, gb=0,
+        g10=0, sel0=0)),
+    ("gemt_hit1", ["mode=gemt", "tx=190", "ty=110", U28_BTN_ARG,
+                   "money=100", "prices=0,50,0,0,0,0"], dict(
+        mode="gemt", tx=190, ty=110, press=0, btn=U28_BTN, box=None,
+        money=100, prices=[0, 50, 0, 0, 0, 0], strs=U28_STRS, a190=480,
+        ga=0, gb=0, g10=0, sel0=0)),
+    ("gemt_hit2", ["mode=gemt", "tx=110", "ty=170", U28_BTN_ARG,
+                   "money=0", "prices=0,0,7,0,0,0"], dict(
+        mode="gemt", tx=110, ty=170, press=0, btn=U28_BTN, box=None,
+        money=0, prices=[0, 0, 7, 0, 0, 0], strs=U28_STRS, a190=480,
+        ga=0, gb=0, g10=0, sel0=0)),
+    ("gemt_err", ["mode=gemt", "tx=190", "ty=110", U28_BTN_ARG,
+                  "money=990", "prices=0,50,0,0,0,0"], dict(
+        mode="gemt", tx=190, ty=110, press=0, btn=U28_BTN, box=None,
+        money=990, prices=[0, 50, 0, 0, 0, 0], strs=U28_STRS, a190=480,
+        ga=0, gb=0, g10=0, sel0=0)),
+    ("gemt_hit0_strs", ["mode=gemt", "tx=110", "ty=110", U28_BTN_ARG,
+                        "strs=11,22,33,44,55,66"], dict(
+        mode="gemt", tx=110, ty=110, press=0, btn=U28_BTN, box=None,
+        money=0, prices=[0] * 6, strs=[11, 22, 33, 44, 55, 66],
+        a190=480, ga=0, gb=0, g10=0, sel0=0)),
+    ("gemt_hit5", ["mode=gemt", "tx=190", "ty=230", U28_BTN_ARG,
+                   "money=5", "prices=0,0,0,0,0,9"], dict(
+        mode="gemt", tx=190, ty=230, press=0, btn=U28_BTN, box=None,
+        money=5, prices=[0, 0, 0, 0, 0, 9], strs=U28_STRS, a190=480,
+        ga=0, gb=0, g10=0, sel0=0)),
+    ("gemt_corner_reset", ["mode=gemt", "tx=470", "ty=10", "ga=255",
+                           "gb=255", "a190=480"], dict(
+        mode="gemt", tx=470, ty=10, press=0, btn=None, box=None,
+        money=0, prices=[0] * 6, strs=U28_STRS, a190=480, ga=255,
+        gb=255, g10=0, sel0=0)),
+    ("gemt_corner_b2a5", ["mode=gemt", "tx=470", "ty=10", "ga=5",
+                          "gb=2", "a190=480"], dict(
+        mode="gemt", tx=470, ty=10, press=0, btn=None, box=None,
+        money=0, prices=[0] * 6, strs=U28_STRS, a190=480, ga=5, gb=2,
+        g10=0, sel0=0)),
+    ("gemt_corner_b2a3", ["mode=gemt", "tx=470", "ty=10", "ga=3",
+                          "gb=2", "a190=480"], dict(
+        mode="gemt", tx=470, ty=10, press=0, btn=None, box=None,
+        money=0, prices=[0] * 6, strs=U28_STRS, a190=480, ga=3, gb=2,
+        g10=0, sel0=0)),
+    ("gemt_corner_b4", ["mode=gemt", "tx=470", "ty=10", "ga=7", "gb=4",
+                        "a190=480"], dict(
+        mode="gemt", tx=470, ty=10, press=0, btn=None, box=None,
+        money=0, prices=[0] * 6, strs=U28_STRS, a190=480, ga=7, gb=4,
+        g10=0, sel0=0)),
+    ("gemt_mid", ["mode=gemt", "tx=300", "ty=20", "box=480,0,0,0",
+                  "g10=0"], dict(
+        mode="gemt", tx=300, ty=20, press=0, btn=None,
+        box=[480, 0, 0, 0], money=0, prices=[0] * 6, strs=U28_STRS,
+        a190=480, ga=0, gb=0, g10=0, sel0=0)),
+    ("gemt_mid_gate", ["mode=gemt", "tx=300", "ty=20",
+                       "box=480,0,0,0", "g10=1"], dict(
+        mode="gemt", tx=300, ty=20, press=0, btn=None,
+        box=[480, 0, 0, 0], money=0, prices=[0] * 6, strs=U28_STRS,
+        a190=480, ga=0, gb=0, g10=1, sel0=0)),
+    ("gemt_miss", ["mode=gemt", "tx=800", "ty=800"], dict(
+        mode="gemt", tx=800, ty=800, press=0, btn=None, box=None,
+        money=0, prices=[0] * 6, strs=U28_STRS, a190=480, ga=0, gb=0,
+        g10=0, sel0=0)),
+]
+
+
 def main():
     fails = 0
     for name, args, kw in CASES:
@@ -533,6 +665,11 @@ def main():
         elif m == "ceqt":
             exp = m_ceqt(kw["tx"], kw["ty"], kw["press"], kw["area"],
                          split_recs(kw["recs"]), kw["db"])
+        elif m == "gemt":
+            exp = m_gemt(kw["tx"], kw["ty"], kw["press"], kw["btn"],
+                         kw["box"], kw["money"], kw["prices"],
+                         kw["strs"], kw["a190"], kw["ga"], kw["gb"],
+                         kw["g10"], kw["sel0"])
         else:
             exp = m_ceqk(kw["bkey"], kw["key"],
                          split_recs(kw["recs"]), kw["db"],

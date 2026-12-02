@@ -815,6 +815,35 @@ static int a2_u27_key;
 static int a2_u27_area[0xe];
 static int a2_fti_n;
 static int a2_gil_n, a2_gil_last;
+static int a2_prices[6];
+static int a2_money;
+static unsigned char a2_ga, a2_gb, a2_g10;
+static int a2_sel;
+static int a2_a190 = 480;      /* *(int*)0x1ec190 (default) */
+static void *a2_u28_unitp = (void *)0x77;   /* *(GOT 0x79318) */
+static int a2_ssgpn, a2_ssgpv;
+static int a2_cigmn, a2_cigms, a2_cigmi;
+static int a2_spsn, a2_spsp;
+
+static void a2_ssgp_h(int v)
+{
+    a2_ssgpn++;
+    a2_ssgpv = v;
+}
+
+static void a2_cigm_h(int state, int init)
+{
+    a2_cigmn++;
+    a2_cigms = state;
+    a2_cigmi = init;
+}
+
+static void a2_sps_h(int a, int b, int c, int d, int e)
+{
+    (void)b; (void)c; (void)d; (void)e;
+    a2_spsn++;
+    a2_spsp = a;
+}
 
 static void *a2_alloc_h(int size)
 {
@@ -836,6 +865,42 @@ static void a2_gil_h(int n)
 {
     a2_gil_n++;
     a2_gil_last = n;
+}
+
+/* hooks u28 del CLI `shop a2` mode=gemt: gemShopTouch @0x3fe44.
+ * getBoxUIInfo @0x28cf4 / getButtonUIInfo @0x28d64 devuelven structs
+ * estaticos; 0x1c8c4 (helper JNI) y 0x58df0 (setUnitStatus directo)
+ * son hooks con registro. */
+static int a2_u28_box[4];      /* [0],[4],[8],[0xc] */
+static int a2_u28_btn[9];      /* struct 0x24: [0],[4],[0xc],[0x10],
+                                * [0x1c],[0x20] usados */
+static int a2_u28_strs[6];     /* copia tabla 0x7cda0 (0 = default) */
+static int a2_u28_goan, a2_u28_goas, a2_u28_goai;
+static int a2_u28_gsusn, a2_u28_gsusst;
+static void *a2_u28_unit;
+
+static const int32_t *a2_u28_box_h(void)
+{
+    return a2_u28_box;
+}
+
+static const int32_t *a2_u28_btn_h(void)
+{
+    return a2_u28_btn;
+}
+
+static void a2_u28_goa_h(int str_addr, int idx)
+{
+    a2_u28_goan++;
+    a2_u28_goas = str_addr;
+    a2_u28_goai = idx;
+}
+
+static void a2_u28_gsus_h(void *unit, int st)
+{
+    a2_u28_gsusn++;
+    a2_u28_unit = unit;
+    a2_u28_gsusst = st;
 }
 
 static void inv_draw_string(const char *s, int x, int y, int f)
@@ -6531,6 +6596,58 @@ int main(int argc, char **argv)
                         if (*p == ',')
                             p++;
                     }
+                } else if (!strncmp(a, "box=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    while (*p && n < 4) {
+                        a2_u28_box[n++] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "btn=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    while (*p && n < 9) {
+                        a2_u28_btn[n++] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "strs=", 5)) {
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    while (*p && n < 6) {
+                        a2_u28_strs[n++] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "prices=", 7)) {
+                    const char *p = a + 7;
+                    int n = 0;
+
+                    while (*p && n < 6) {
+                        a2_prices[n++] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "money=", 6)) {
+                    a2_money = (int)strtol(a + 6, 0, 0);
+                } else if (!strncmp(a, "ga=", 3)) {
+                    a2_ga = (unsigned char)strtol(a + 3, 0, 0);
+                } else if (!strncmp(a, "gb=", 3)) {
+                    a2_gb = (unsigned char)strtol(a + 3, 0, 0);
+                } else if (!strncmp(a, "g10=", 4)) {
+                    a2_g10 = (unsigned char)strtol(a + 4, 0, 0);
+                } else if (!strncmp(a, "sel=", 4)) {
+                    a2_sel = (int)strtol(a + 4, 0, 0);
+                } else if (!strncmp(a, "a190=", 5)) {
+                    a2_a190 = (int)strtol(a + 5, 0, 0);
                 } else if (!strncmp(a, "erecs=", 6)) {
                     const char *p = a + 6;
                     int n = 0;
@@ -6693,6 +6810,47 @@ int main(int argc, char **argv)
                        a2_fti_n, a2_gil_n, a2_gil_last,
                        s->ceq_pt_count, s->rect_count,
                        s->last_play_id, s->g_10ea4f);
+            } else if (!strcmp(mode, "gemt")) {
+                /* mode=gemt: gemShopTouch @0x3fe44. tx/ty/press sobre
+                 * el touch estatico de a2_u27t (mismo layout 0x14). */
+                int i;
+
+                s->touch_1066d0 = a2_u27t;
+                s->get_box_ui_info = a2_u28_box_h;
+                s->get_button_ui_info = a2_u28_btn_h;
+                s->gem_open_activity = a2_u28_goa_h;
+                s->gem_set_unit_status = a2_u28_gsus_h;
+                s->set_game_status_game_playing = a2_ssgp_h;
+                s->change_in_game_menu = a2_cigm_h;
+                s->set_unit_status = a2_sps_h;
+                s->area_1ec190 = a2_a190;
+                s->gem_money_110ae8 = a2_money;
+                for (i = 0; i < 6; i++) {
+                    s->gem_prices_1066eb[i] = a2_prices[i];
+                    if (a2_u28_strs[i])
+                        s->gem_strs_7cda0[i] = a2_u28_strs[i];
+                }
+                s->gem_req_a_7cdb9 = a2_ga;
+                s->gem_req_b_7cdb8 = a2_gb;
+                s->s2_10e988_0 = a2_g10;
+                s->select_index_10ea98 = a2_sel;
+                s->gis_79318 = (const void *)&a2_u28_unitp;
+                shop_gem_shop_touch(s);
+                printf("sel=%d rect=%d goa=%d,%d,%d gsus=%d,%lu,%d "
+                       "sgps=%d,%d sps=%d,%d,%u cigm=%d,%d,%d "
+                       "spif=%d,%d ga=%d gb=%d\n",
+                       s->select_index_10ea98, s->rect_count,
+                       a2_u28_goan, a2_u28_goas, a2_u28_goai,
+                       a2_u28_gsusn,
+                       (unsigned long)(size_t)a2_u28_unit,
+                       a2_u28_gsusst,
+                       a2_ssgpn, a2_ssgpv,
+                       s->set_play_status_count,
+                       s->set_play_status_106758,
+                       s->status_10ea41,
+                       a2_cigmn, a2_cigms, a2_cigmi,
+                       s->spif_count, s->spif_last_msg,
+                       s->gem_req_a_7cdb9, s->gem_req_b_7cdb8);
             } else {
                 fprintf(stderr, "shop a2: modo desconocido '%s'\n",
                         mode);

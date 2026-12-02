@@ -793,6 +793,46 @@ struct Shop {
     int ceq_pt_count;              /* calls a 0x64320 en el scan */
     int ceq_spt_count;             /* setPopupType via set_popup_type */
 
+    /* ---- u28: gemShopTouch @ELF 0x3fe44 (drawGemShop @0x3fc30 es
+     * render-only, NO portado en sesion [G], regla 4) ----
+     *
+     * Globals (GOT base 0x79eb4): 0x79400 -> 0x110ae8 (gemas/money,
+     * ldr r4,[r3] @0x3fedc); 0x79414 -> 0x1066eb (BSS, array de
+     * precios int, ldr [r0,r3] @0x3fee8 con r0 = sel*4); 0x79888 ->
+     * 0x7cdb9 (byte A request compra, .data ff en file); 0x79884 ->
+     * 0x7cdb8 (byte B estado, .data ff en file); 0x79740 -> 0x10e988
+     * (gate u8, ldrb @0x3ffce); 0x791f8 -> 0x1ec190 NO se usa aqui
+     * (el rect medio usa box[0]/2 + box[8] - 0x14, ldr [r7]/[r7,#8]
+     * @0x3ffae-b6). Tabla .rodata 0x7cda0 = 6 class names Java
+     * (0x7593a..0x759d1, "com.oddyarts.aur*"), copiada a stack
+     * (ldm/stm @0x3fe66-70). setSelectIndex/getSelectIndex
+     * @0x28d70/@0x28d80 = writer/reader de 0x10ea98 (inline).
+     * getBoxUIInfo @0x28cf4 y getButtonUIInfo @0x28d64 = hooks
+     * (structs de layout del menu in-game, no portadas). 0x1c8c4 =
+     * helper JNI (blx vtable @0x1c8e6/@0x1c902) -> hook. 0x22850
+     * (setGamePlayStatus) y 0x4a8c4 (setGameStatusGamePlaying) y
+     * 0x2cbb0 (changeInGameMenu) reutilizan helpers/campos
+     * existentes; setUnitStatus directo @0x3ff8e (r1 = 4) -> hook
+     * propio (el hook set_unit_status existente firma 5 args para el
+     * path p==4 de setGamePlayStatus). */
+    const int32_t *(*get_box_ui_info)(void);    /* bl 0x28cf4 @0x3fe4e */
+    const int32_t *(*get_button_ui_info)(void); /* bl 0x28d64 @0x3fe54 */
+    int select_index_10ea98;       /* 0x10ea98 (set/get 0x28d70/0x28d80) */
+    int gem_money_110ae8;          /* *(0x110ae8) @0x3fedc */
+    int gem_prices_1066eb[6];      /* *(0x1066eb + sel*4) @0x3fee8 */
+    int gem_strs_7cda0[6];         /* copia tabla .rodata 0x7cda0 */
+    uint8_t gem_req_a_7cdb9;       /* byte A @0x3ff4c (ldrsb) */
+    uint8_t gem_req_b_7cdb8;       /* byte B @0x3ff54 (ldrsb) */
+    uint8_t s2_10e988_0;           /* gate (u8)*0x10e988 @0x3ffce */
+    void (*gem_open_activity)(int str_addr, int idx); /* bl 0x1c8c4 */
+    int goa_count;
+    int goa_last_str;
+    int goa_last_idx;
+    void (*gem_set_unit_status)(void *unit, int st); /* bl 0x58df0 */
+    int gsus_count;
+    void *gsus_last_unit;
+    int gsus_last_st;
+
     /* setPopupType @ELF 0x29e14 (bl @0x387f8/0x38f4e/0x38966/0x390c8):
      * r0 = 0x15 en todas las ramas de forja. Hook: NULL = solo registro. */
     void (*set_popup_type)(int t);
@@ -1762,5 +1802,38 @@ void shop_crystal_equip_popup_select(Shop *s);
  * solo registro. */
 void shop_crystal_equip_inven_question_popup_touch(Shop *s);
 void shop_crystal_equip_inven_question_popup_key(Shop *s);
+
+/* ---- u28: gemShopTouch @ELF 0x3fe44..0x3ffde (A2 10/12).
+ *
+ * Contrato asm: gate readyTouchPress bl 0x22d60 @0x3fe74 (igual que
+ * u27: procede SOLO si (u8)t[0x10] == 0); bucle idx 0..5 con rect
+ * paridad: bx = btn[0xc] + (idx&1)*(btn[0] + btn[0x1c]/2), by =
+ * btn[0x10] + ((s8)idx>>1)*btn[0x20], bw = btn[0], bh = btn[4]
+ * (@0x3fe8a-c2), bl 0x22fac @0x3feca; hit -> setSelectIndex(idx)
+ * (bl 0x28d70 @0x3fed4), total = *(0x110ae8) + *(int*)(0x1066eb +
+ * sel*4) (@0x3fedc-8, sel = getSelectIndex bl 0x28d80 @0x3fede);
+ * total > 0x3e8 (0xfa<<2) -> setPopupInfo(0,-1,0x76692,0xf03300,-1,1)
+ * (@0x3fef4-06, KEY_STR_2043) y return; si no ->
+ * openActivity(strs[sel], sel) (bl 0x1c8c4 @0x3ff1e, helper JNI) y
+ * return. Sin hit en 0..5: rect esquina (scrwidth_1ec190 - 0x1f, 0,
+ * 0x1f, 0x1f) via **(GOT 0x791f8) (@0x3ff2e-3a); hit -> maquina A/B
+ * (bytes .data 0x7cdb9/0x7cdb8): ambos (s8)-1 -> setGamePlayStatus(2)
+ * (bl 0x22850 @0x3ff5c) + setGameStatusGamePlaying(1) (bl 0x4a8c4
+ * @0x3ff62); si no, B[0] == 2 -> setGamePlayStatus(2) +
+ * setGameStatusGamePlaying((s8)A[0]) + (A[0] == 5 ->
+ * setUnitStatus(*(GOT 0x79318), 4) bl 0x58df0 @0x3ff8e); B[0] == 4 ->
+ * setGamePlayStatus(4) (p==4 -> setUnitStatus interno del helper) +
+ * changeInGameMenu((s8)A[0], 1) (bl 0x2cbb0 @0x3ffa2); en ambos ->
+ * A[0] = B[0] = 0xff (@0x3ffa6-aa). Esquina sin hit: rect medio
+ * (box[0]/2 + box[8] - 0x14, 0, 0xc8, 0x28) (@0x3ffae-c2); hit y
+ * (u8)*0x10e988 == 0 -> changeInGameMenu(0x21, 1) (@0x3ffd4-8).
+ * drawGemShop @0x3fc30: render-only (0x61670/0x6c278/0x61964/
+ * 0x69240/0x69736/0x69228/0x61e82/0x3fb10), NO portado (regla 4).
+ * Sustituciones: touch_1066d0 NULL -> no-op; get_box_ui_info o
+ * get_button_ui_info NULL -> campos leidos como 0 (rects degenerados;
+ * el asm derefencia sin check); gem_open_activity /
+ * gem_set_unit_status NULL -> solo registro; gem_strs_7cda0 sin
+ * inicializar (0) -> openActivity recibe 0. */
+void shop_gem_shop_touch(Shop *s);
 
 #endif /* SHOP_H */

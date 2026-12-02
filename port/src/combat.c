@@ -7,6 +7,7 @@
 #include "combat.h"
 #include "skill.h"
 #include "move.h"
+#include "blade.h"
 
 #include <stddef.h>
 
@@ -1268,4 +1269,429 @@ void combat_action_attack_common_act(CombatEnv *env, unsigned char *u)
     *(unsigned short *)(u + 0xae) = (unsigned short)w10;
     if (u[0x96] != 4)
         combat_set_status(env, u, 0);
+}
+
+/* --- skillHitUnit @0x62818 (ELF 0x52818) --- */
+
+/* Nivel de buff: 1 por defecto; con flag de heroe (o bloque 0x52 sobre
+ * objetivo heroe) = (s8)my[kind] + (s8)add[kind] (ldrsb @0x529e6 / ldrb +
+ * sxtb @0x529ee; GOT 0x795ec -> 0x11c37f y 0x797ec -> 0x11c31d). Tablas
+ * NULL = estado .bss a 0 (nivel 0). */
+static int skill_buff_lvl(const BladeEnv *benv, int kind, int use_lvl)
+{
+    if (!use_lvl)
+        return 1;
+    if (!benv->my_skill_lvl_tbl || !benv->add_skill_lvl_tbl)
+        return 0;
+    return (int)(signed char)benv->my_skill_lvl_tbl[kind] +
+           (int)(signed char)benv->add_skill_lvl_tbl[kind];
+}
+
+/* getfluctuantNumber @0x6bbd4 con el RNG del env: n == 0 -> 0 sin
+ * consumir; si no 1 + rand_less(n), negado si decide(0x32). */
+static int skill_fluctuant(const CombatEnv *env, int n)
+{
+    int r;
+    if (n == 0)
+        return 0;
+    r = (env->rand_less ? env->rand_less(n) : 0) + 1;
+    if (combat_decide_run_by_random_rate(env, 0x32) != 0)
+        r = -r;
+    return r;
+}
+
+/* getEffectTotalFrame @0x76b58 + createEffectObject @0x76c64 (A5, deuda):
+ * orden del asm (frame primero); NULL = frames 0 / no-op. */
+static void skill_effect(const CombatEnv *env, int px, int py, int a,
+                         int dir, int type)
+{
+    int frames = env->effect_total_frame
+                     ? env->effect_total_frame(env->ud, type) : 0;
+    if (env->create_effect_object)
+        env->create_effect_object(env->ud, px, py, a, dir, type, frames);
+}
+
+/* skillHitUnit @0x62818 (ELF 0x52818..0x531a0): dano de skill activa.
+ * skill = id de skill (SFX en skill_use_tbl[skill*0x1a+0xa] y detalle
+ * getSkillDetailDataValue(skill, detail_base)); benv aporta los detalles
+ * (0x2f..0x53), my/add lvl y getBladeSkill(4). */
+void combat_skill_hit_unit(CombatEnv *env, const struct BladeEnv *benv,
+                           unsigned char *attacker, int skill,
+                           int detail_base, unsigned char *target)
+{
+    int hero, nonhero, local_28, local_2c, rate, acc, diff;
+    int local_40, local_38, iVar13, local_3c, sp10, dmg, lvl, v;
+    int print_type;
+
+    /* gates: charIdx < 0 en ambos, objetivo NPC (tipo 2) o muerto
+     * (0x52830..0x52866) */
+    if (rd_s16(attacker, 2) < 0)
+        return;
+    if (rd_s16(target, 2) < 0)
+        return;
+    if (rd_s16(target, 0xa6) == 2)
+        return;
+    if ((signed char)target[0x96] == 4)
+        return;
+
+    hero = combat_is_hero_unit(env, attacker);
+    nonhero = !hero;
+
+    if (nonhero) {
+        local_28 = (rd_s16(attacker, 0xa6) == 0);
+        /* gate global *(int*)0x11bba8 > 0 = fallo fijo (0x52892..9a) */
+        if (env->skill_miss_gate > 0) {
+            dmg_print(env, 7, (short)(rd_u16(target, 0x92) - 0xf),
+                      rd_s16(target, 0x94), -1);
+            return;
+        }
+        /* esquiva: eff = (s16)combo_unit[0x1a8] (mismo slot que u43);
+         * tbl9[eff*9] == 9 -> rate = (s16)u2[0x80] / 2 (trunc, asm
+         * 0x528c2..c8); si no 0 */
+        rate = 0;
+        if (env->combo_unit) {
+            int eff = rd_s16(env->combo_unit, 0x1a8);
+            if (eff >= 0 && env->tbl9 && env->tbl9[eff * 9] == 9)
+                rate = rd_s16(target, 0x80) / 2;
+        }
+    } else {
+        local_28 = 0;
+        rate = 0;
+    }
+    /* decideRun(rate) consume RNG SIEMPRE (hero: rate 0) */
+    if (combat_decide_run_by_random_rate(env, rate)) {
+        dmg_print(env, 7, (short)(rd_u16(target, 0x92) - 0xf),
+                  rd_s16(target, 0x94), -1);
+        return;
+    }
+
+    local_2c = (local_28 | (hero & 0xff)) & 0xff;
+
+    /* punteria (solo attacker de party y objetivo et != 3; asm 0x528f8) */
+    if (local_2c != 0 && unitpool_get_enemy_type(target) != 3) {
+        diff = rd_s16(target, 0x90) - rd_s16(attacker, 0x90);
+        acc = rd_s16(attacker, 0x78);
+        if (diff >= 1)
+            acc = (diff < 4) ? acc - 10
+                : (diff < 7) ? acc - 0x1e
+                : (diff < 0xb) ? acc - 0x32 : acc - 0x5a;
+        if (acc > 0x5f)
+            acc = 0x5f;
+        else if (acc < 5)
+            acc = 5;
+        if (combat_decide_run_by_random_rate(env, acc)) {
+            if (!combat_can_boss_damage(env, target)) {
+                dmg_print(env, 7, (short)(rd_u16(target, 0x92) - 0xf),
+                          rd_s16(target, 0x94), -1);
+                return;
+            }
+        } else {
+            dmg_print(env, 2, (short)(rd_u16(target, 0x92) - 0xf),
+                      rd_s16(target, 0x94), -1);
+            return;
+        }
+    }
+
+    /* stats base + bloques de buff (asm 0x529bc..0x52ce0) */
+    local_40 = rd_s32(attacker, 0x34);
+    local_38 = rd_s16(target, 0x70);
+    iVar13 = rd_s32(attacker, 0x38);
+
+    /* 0x2f/0x31/0x35 (nivel heroe): escalan ataque (u1[0x38]) y
+     * local_40 (u1[0x34]) con divisor 100 */
+    {
+        static const int atk_kinds[3] = {0x2f, 0x31, 0x35};
+        for (int i = 0; i < 3; i++) {
+            if (!combat_check_activated_skill_buff(env, attacker,
+                                                   atk_kinds[i]))
+                continue;
+            lvl = skill_buff_lvl(benv, atk_kinds[i], hero);
+            v = blade_get_skill_detail_data_value(benv, atk_kinds[i], lvl);
+            iVar13 += iVar13 * v / 100;
+            local_40 += local_40 * v / 100;
+        }
+    }
+    /* 0x37 (byte u1[idx*0xc+0x1a8], nivel NO-heroe, divisor -100) */
+    {
+        int idx = combat_get_unit_affected_buff_index(env, 0x37);
+        if (attacker[idx * 0xc + 0x1a8] != 0) {
+            lvl = skill_buff_lvl(benv, 0x37, nonhero);
+            v = blade_get_skill_detail_data_value(benv, 0x37, lvl);
+            iVar13 += iVar13 * v / -100;
+            local_40 += local_40 * v / -100;
+        }
+    }
+    /* 0x51 (heroe, nivel > 0 y hp < max*40/100): +100 sobre ambos */
+    if (hero) {
+        lvl = skill_buff_lvl(benv, 0x51, 1);
+        if (lvl > 0 && rd_s32(attacker, 0x1c) <
+                           rd_s32(attacker, 0x20) * 40 / 100) {
+            v = blade_get_skill_detail_data_value(benv, 0x51, lvl);
+            iVar13 += iVar13 * v / 100;
+            local_40 += local_40 * v / 100;
+        }
+    }
+    /* 0x30/0x32 (checkActivatedSkillBuff u2, nivel NO-heroe): solo
+     * local_38, divisor 100 */
+    {
+        static const int def_kinds[2] = {0x30, 0x32};
+        for (int i = 0; i < 2; i++) {
+            if (!combat_check_activated_skill_buff(env, target,
+                                                   def_kinds[i]))
+                continue;
+            lvl = skill_buff_lvl(benv, def_kinds[i], nonhero);
+            v = blade_get_skill_detail_data_value(benv, def_kinds[i], lvl);
+            local_38 += local_38 * v / 100;
+        }
+    }
+    /* 0x38 (byte u2, nivel heroe, divisor -100): solo local_38 */
+    {
+        int idx = combat_get_unit_affected_buff_index(env, 0x38);
+        if (target[idx * 0xc + 0x1a8] != 0) {
+            lvl = skill_buff_lvl(benv, 0x38, hero);
+            v = blade_get_skill_detail_data_value(benv, 0x38, lvl);
+            local_38 += local_38 * v / -100;
+        }
+    }
+    /* 0x3c (byte u2 y getBladeSkill(4) > 0, divisor -100) */
+    {
+        int idx = combat_get_unit_affected_buff_index(env, 0x3c);
+        if (target[idx * 0xc + 0x1a8] != 0) {
+            int bs = blade_get_blade_skill_value(benv, 4);
+            if (bs > 0)
+                local_38 += local_38 * bs / -100;
+        }
+    }
+    /* 0x52 (attacker NO-heroe; nivel 1 o my+add si u2 es heroe con
+     * nivel > 0; hp u2 <= max*40/100): local_38, divisor 100 */
+    if (nonhero) {
+        lvl = 1;
+        if (combat_is_hero_unit(env, target)) {
+            lvl = skill_buff_lvl(benv, 0x52, 1);
+            if (lvl <= 0)
+                goto buff_2d;
+        }
+        if (rd_s32(target, 0x1c) <= rd_s32(target, 0x20) * 40 / 100) {
+            v = blade_get_skill_detail_data_value(benv, 0x52, lvl);
+            local_38 += local_38 * v / 100;
+        }
+    }
+
+buff_2d:
+    /* 0x2d (nivel heroe): decideRun(v) -> ataque puro; si no media
+     * floor((iVar13 + local_40) / 2) (asrs 0x52d2c) */
+    if (combat_check_activated_skill_buff(env, attacker, 0x2d)) {
+        lvl = skill_buff_lvl(benv, 0x2d, hero);
+        v = blade_get_skill_detail_data_value(benv, 0x2d, lvl);
+        if (combat_decide_run_by_random_rate(env, v) != 0)
+            local_3c = iVar13;
+        else
+            local_3c = (iVar13 + local_40) >> 1;
+    } else {
+        local_3c = (iVar13 + local_40) >> 1;
+    }
+
+    /* detalle de la skill invocada (0x52d30..3e) */
+    v = blade_get_skill_detail_data_value(benv, skill, detail_base);
+    local_40 = local_3c * v / 100;
+
+    /* 0x53 (heroe): base = (s16)skill_party_stat (0x11c57e); mismo gate
+     * hp < max*40/100; luego local_40 += local_40 * r4 / 500 (asm
+     * 0x53186: 0xfa << 1) */
+    if (hero) {
+        int r4 = env->skill_party_stat;
+        lvl = skill_buff_lvl(benv, 0x53, 1);
+        if (lvl > 0 && rd_s32(attacker, 0x1c) <
+                           rd_s32(attacker, 0x20) * 40 / 100) {
+            v = blade_get_skill_detail_data_value(benv, 0x53, lvl);
+            r4 += r4 * v / 100;
+        }
+        local_40 += local_40 * r4 / 500;
+    }
+
+    /* fluctuacion (getfluctuantNumber(local_40 / 20), asm 0x52d96..9e) y
+     * base: u2[0x6c] != 0 = invulnerable (dano 1) */
+    dmg = 1;
+    if (target[0x6c] == 0) {
+        dmg = local_40 + skill_fluctuant(env, local_40 / 20) - local_38;
+        if (dmg <= 0)
+            dmg = 1;
+    }
+
+    /* elementos: stat_pair_mode (0x11c574, el mismo byte que u43/M2b)
+     * elige el par de stats i32 del atacante; resistencias s16 del
+     * objetivo 0x66/0x64/0x68/0x6a (asm 0x52dbc..0x52e34) */
+    {
+        int e1, e2, e3, e4;
+        if (env->stat_pair_mode == 0) {
+            e1 = rd_s32(attacker, 0x48);
+            e2 = rd_s32(attacker, 0x44);
+            e3 = rd_s32(attacker, 0x4c);
+            e4 = rd_s32(attacker, 0x50);
+        } else {
+            e1 = rd_s32(attacker, 0x58);
+            e2 = rd_s32(attacker, 0x54);
+            e3 = rd_s32(attacker, 0x5c);
+            e4 = rd_s32(attacker, 0x60);
+        }
+        sp10 = dmg + combat_element_damage(
+                          e1, e2, e3, e4, rd_s16(target, 0x66),
+                          rd_s16(target, 0x64), rd_s16(target, 0x68),
+                          rd_s16(target, 0x6a));
+    }
+
+    /* 0x34 ABSORBE (nivel no-heroe): el atacante roba sp10 hp; print
+     * type hero?1:0; muerte del atacante con map-id != 1 en heroe
+     * (asm 0x52e36..0x52f16) */
+    if (combat_check_activated_skill_buff(env, target, 0x34)) {
+        lvl = skill_buff_lvl(benv, 0x34, nonhero);
+        v = blade_get_skill_detail_data_value(benv, 0x34, lvl);
+        if (combat_decide_run_by_random_rate(env, v) != 0) {
+            *(int *)(attacker + 0x1c) -= sp10;
+            dmg_print(env, hero ? 1 : 0, rd_s16(attacker, 0x92),
+                      rd_s16(attacker, 0x94), sp10);
+            if (*(int *)(attacker + 0x1c) <= 0 &&
+                (signed char)attacker[0x96] != 4) {
+                if (hero) {
+                    if (env->cur_map_id_ptr &&
+                        rd_s16(env->cur_map_id_ptr, 0) != 1)
+                        if (env->set_game_status)
+                            env->set_game_status(env->ud, 5);
+                } else if (!combat_is_boss(attacker)) {
+                    if (env->get_reward)
+                        env->get_reward(env->ud, attacker);
+                    if (env->put_event)
+                        env->put_event(env->ud, 2, 0xb, 7,
+                                       rd_s16(attacker, 2));
+                }
+                combat_set_status(env, attacker, 4);
+            }
+            skill_effect(env, rd_s16(target, 0x92), rd_s16(target, 0x94),
+                         1, (signed char)target[0x97], 0xb0);
+            return;
+        }
+    }
+
+    /* 0x36 BARRERA (nivel no-heroe, gate u2[0x24] i32 > 0): absorbe en
+     * el contenedor 0x24; el print muestra sp10 completo aunque la
+     * barrera la absorba (asm 0x52f18..0x52f9c) */
+    {
+        int barrier = 0;
+        if (combat_check_activated_skill_buff(env, target, 0x36) &&
+            rd_s32(target, 0x24) > 0) {
+            lvl = skill_buff_lvl(benv, 0x36, nonhero);
+            v = blade_get_skill_detail_data_value(benv, 0x36, lvl);
+            barrier = combat_decide_run_by_random_rate(env, v);
+            if (barrier) {
+                if (rd_s32(target, 0x24) > sp10)
+                    *(int *)(target + 0x24) -= sp10;
+                else {
+                    *(unsigned int *)(target + 0x24) = 0;
+                    barrier = 0;
+                }
+                skill_effect(env, rd_s16(target, 0x92),
+                             rd_s16(target, 0x94), 1,
+                             (signed char)target[0x97], 0xb2);
+            }
+        }
+        if (!barrier) {
+            *(int *)(target + 0x1c) -= sp10;
+            if (hero) {
+                /* max dano por kind: index = (s8)*0x110a20 * 4 sobre
+                 * *(int*)0x10ee20 (asm 0x52fac..c2) */
+                if (env->dmg_kind_byte && env->max_dmg_tbl) {
+                    int k = (int)(signed char)*env->dmg_kind_byte;
+                    if (env->max_dmg_tbl[k * 4] < sp10)
+                        env->max_dmg_tbl[k * 4] = sp10;
+                }
+                print_type = 0;
+            } else {
+                print_type = local_28 ? 0 : 1;
+            }
+        } else {
+            print_type = hero ? 0 : (local_28 ? 0 : 1);
+        }
+    }
+    dmg_print(env, print_type, rd_s16(target, 0x92), rd_s16(target, 0x94),
+              sp10);
+
+    if (*(int *)(target + 0x1c) <= 0) {
+        /* muerte: limpia target idx del atacante (u16 u1[0xa0] = 0) */
+        *(unsigned short *)(attacker + 0xa0) = 0;
+        if (local_2c == 0) {
+            /* atacante enemigo: mata al heroe objetivo (map id != 1) */
+            if (combat_is_hero_unit(env, target) && env->cur_map_id_ptr &&
+                rd_s16(env->cur_map_id_ptr, 0) != 1)
+                if (env->set_game_status)
+                    env->set_game_status(env->ud, 5);
+            combat_set_status(env, target, 4);
+            return;
+        }
+        if ((signed char)target[0x96] != 4) {
+            if (!combat_is_boss(target)) {
+                if (env->get_reward)
+                    env->get_reward(env->ud, target);
+                if (env->put_event)
+                    env->put_event(env->ud, 2, 0xb, 7, rd_s16(target, 2));
+            }
+            combat_set_status(env, target, 4);
+        }
+    } else {
+        /* sobrevive: flinch 6 en u16@0xb8 + dir del golpe (s8)u1[0x11]
+         * en s16@0xbe (strh asm 0x53096/0x5309e) */
+        *(unsigned short *)(target + 0xb8) = 6;
+        *(short *)(target + 0xbe) = (short)(signed char)attacker[0x11];
+        if (local_2c == 0) {
+            if ((signed char)target[0x96] == 0xb)
+                return;
+            combat_set_status(env, target, 5);
+            return;
+        }
+        if (!combat_is_boss(target)) {
+            if (unitpool_get_enemy_type(target) == 0)
+                combat_set_status(env, target, 5);
+            /* mapa tipo 6 (espada) y enemigo et 4: reasigna objetivo
+             * (asm 0x530c0..0x530f6) */
+            if (env->cur_map_id_ptr && env->map_data_tbl &&
+                rd_s16(env->map_data_tbl,
+                       rd_s16(env->cur_map_id_ptr, 0) * 0x24) == 6 &&
+                unitpool_get_enemy_type(target) == 4 &&
+                env->search_enemy_target &&
+                env->search_enemy_target(env->ud, target, 1,
+                                         env->enemy_target_range2) != 0)
+                combat_set_status(env, target, 3);
+        }
+        /* SFX de la skill: s16 skill_use_tbl[skill*0x1a+0xa] >= 0
+         * (asm 0x530fa..0x53114); solo en la rama de party */
+        if (env->skill_use_tbl) {
+            int sfx = rd_s16(env->skill_use_tbl, skill * 0x1a + 0xa);
+            if (sfx >= 0 && env->play_sound)
+                env->play_sound(env->ud, sfx);
+        }
+    }
+
+    if (!hero)
+        return;
+    /* tail del heroe (asm 0x5312e..0x53184): pick byte 0x110a39 = u[0]
+     * del objetivo salvo que el pick actual este muerto (status 4) o su
+     * unidad de roster no heroe; pick < 0x80 pone 0x14 en 0x110a38 */
+    {
+        unsigned char *pb = env->skill_pick_byte;
+        if (!pb)
+            return;
+        if ((signed char)*pb < 0) {
+            if ((signed char)target[0x96] == 4)
+                goto tail_end;
+        } else if (env->roster_units) {
+            const unsigned char *ru = env->roster_units +
+                (size_t)(int)(signed char)*pb * 0x1e0;
+            if ((signed char)ru[0x96] != 4 &&
+                unitpool_get_enemy_type((unsigned char *)ru) == 1)
+                goto tail_end;
+        }
+        *pb = target[0];
+tail_end:
+        if (env->skill_gate_byte && *pb < 0x80)
+            *env->skill_gate_byte = 0x14;
+    }
 }

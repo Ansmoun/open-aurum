@@ -15,6 +15,7 @@
 #include "mystat.h"
 #include "resetstat.h"
 #include "unitpool.h"
+#include "enemyai.h"
 #include "event.h"
 #include "cutscene.h"
 #include "move.h"
@@ -217,6 +218,69 @@ static void attack_set_status(void *ud, unsigned char *u, int st)
     printf("STATUS %d %d\n", u[0], st);
     if (st == 4)
         printf("DEAD %d\n", u[0]);
+}
+
+/* Hooks del modo skhit (skillHitUnit @0x62818). Los hooks de busqueda
+ * usan un pool minimo sobre skh_units (3 records); las listas del
+ * unit_index del original: ours @+0, enemigos @+0xa0. */
+static unsigned char skh_units[3 * 0x1e0];
+static unsigned char skh_pool_counts[2];
+static unsigned int skh_pool_index[0xa0 / 4 + 3];
+static short skhit_herostat;
+static int skhit_missgate;
+static unsigned skhit_range2 = 0x3e04; /* *(int*)0x7cd78 estatico */
+static unsigned char skhit_spmode, skhit_leader;
+
+static void skhit_game_status(void *ud, int st)
+{
+    (void)ud;
+    printf("GAMESTATUS %d\n", st);
+}
+static void skhit_reward(void *ud, unsigned char *u)
+{
+    (void)ud;
+    printf("REWARD %d\n", u[0]);
+}
+static void skhit_play(void *ud, int id)
+{
+    (void)ud;
+    printf("SFX %d\n", id);
+}
+static int skhit_frame(void *ud, int type)
+{
+    (void)ud;
+    printf("FRAME %d\n", type);
+    return 0x10;
+}
+static void skhit_effect(void *ud, int px, int py, int a, int dir, int type,
+                         int f)
+{
+    (void)ud;
+    printf("EFFECT %d %d %d %d %d %d\n", px, py, a, dir, type, f);
+}
+static int skhit_search_tgt(void *ud, unsigned char *u, int mode,
+                            unsigned int range2)
+{
+    UnitPoolEnv pool;
+    EnemyAIEnv eai;
+    (void)ud;
+    memset(&pool, 0, sizeof pool);
+    memset(&eai, 0, sizeof eai);
+    skh_pool_counts[0] = 3;
+    skh_pool_counts[1] = 3;
+    skh_pool_index[0] = 0;
+    skh_pool_index[1] = 1;
+    skh_pool_index[2] = 2;
+    skh_pool_index[0xa0 / 4] = 0;
+    skh_pool_index[0xa0 / 4 + 1] = 1;
+    skh_pool_index[0xa0 / 4 + 2] = 2;
+    pool.unit_counts = skh_pool_counts;
+    pool.unit_index = (unsigned char *)skh_pool_index;
+    pool.units = skh_units;
+    eai.pool = &pool;
+    int ret = enemyai_search_target(&eai, u, mode, range2);
+    printf("SEARCHTGT %d\n", ret);
+    return ret;
 }
 
 static void attack_parse_xy(const char *s, int *x, int *y)
@@ -2257,6 +2321,182 @@ int main(int argc, char **argv)
         combat_set_weapon_damage_effect(&wenv, wdeff_st, wdeff_fx,
                                         (const unsigned short *)wdeff_t1b,
                                         wdeff_t2b, kind, elem);
+        return 0;
+    }
+    if (!strcmp(argv[2], "skhit")) {
+        /* skhit <skill> <base> [k=v ...] - skillHitUnit @0x62818 (ELF
+         * 0x52818). Pool crudo de 3 records (0 = lider/hero, 1 =
+         * atacante, 2 = objetivo; a=/t= eligen); setters set= (bytes
+         * del record, attack_apply_set), tablas hex (t9= combo=
+         * skilluse= bidx= st= ad= pd= my= adl= bt= lv= sl= bn=
+         * mapdata=), globals (herostat= missgate= kindbyte= pick=
+         * range2= mapid= mtype= spmode= leader=). Salida: DMG/STATUS/
+         * DEAD/EVENT/SFX/EFFECT/GAMESTATUS/SEARCHTGT por hook + dump
+         * U <i> hp max st a0 b8 be barrier. */
+        static unsigned char skh_t9[0x400];
+        static unsigned char skh_combo[0x200];
+        static unsigned char skh_skilluse[0x62 * 0x1a];
+        static unsigned char skh_bidx[8];
+        static unsigned char skh_my[98], skh_adl[98];
+        static unsigned char skh_st[98 * 0x1a];
+        static unsigned char skh_ad[0x3f * 0xe];
+        static unsigned char skh_pd[0x23 * 5];
+        static unsigned char skh_bt[6 * 10], skh_lv[16], skh_sl[48];
+        static unsigned char skh_bn[48];
+        static unsigned char skh_mapdata[0x400];
+        static unsigned char skh_kindbyte, skh_pick, skh_gate;
+        static short skh_mapid;
+        static int skh_maxdmg[64];
+        CombatEnv senv;
+        BladeEnv sbenv;
+        int skill, base, att_i = 1, tgt_i = 2;
+        const char *set_spec = NULL;
+        if (argc < 4) {
+            fprintf(stderr, "skhit necesita <skill> <base> [k=v ...]\n");
+            return 2;
+        }
+        skill = (int)strtol(argv[3], 0, 0);
+        base = argc > 4 ? (int)strtol(argv[4], 0, 0) : 0;
+        memset(skh_units, 0, sizeof skh_units);
+        memset(skh_t9, 0, sizeof skh_t9);
+        memset(skh_combo, 0, sizeof skh_combo);
+        memset(skh_skilluse, 0, sizeof skh_skilluse);
+        memset(skh_bidx, 0, sizeof skh_bidx);
+        memset(skh_my, 0, sizeof skh_my);
+        memset(skh_adl, 0, sizeof skh_adl);
+        memset(skh_st, 0, sizeof skh_st);
+        memset(skh_ad, 0, sizeof skh_ad);
+        memset(skh_pd, 0, sizeof skh_pd);
+        memset(skh_bt, 0, sizeof skh_bt);
+        memset(skh_lv, 0, sizeof skh_lv);
+        memset(skh_sl, 0, sizeof skh_sl);
+        memset(skh_bn, 0, sizeof skh_bn);
+        memset(skh_mapdata, 0, sizeof skh_mapdata);
+        skh_kindbyte = skh_pick = skh_gate = 0;
+        skh_mapid = 1;
+        memset(skh_maxdmg, 0, sizeof skh_maxdmg);
+        skhit_herostat = 0;
+        skhit_missgate = 0;
+        skhit_range2 = 0x3e04;
+        skhit_spmode = 0;
+        skhit_leader = 0;
+        for (int i = 0; i < 3; i++)
+            skh_units[i * 0x1e0] = (unsigned char)i;
+        for (int i = 5; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "a=", 2))
+                att_i = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "t=", 2))
+                tgt_i = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "seed=", 5))
+                attack_lcg_state = (unsigned)strtoul(a + 5, 0, 0);
+            else if (!strncmp(a, "set=", 4))
+                set_spec = a + 4;
+            else if (!strncmp(a, "herostat=", 9))
+                skhit_herostat = (short)strtol(a + 9, 0, 0);
+            else if (!strncmp(a, "missgate=", 9))
+                skhit_missgate = (int)strtol(a + 9, 0, 0);
+            else if (!strncmp(a, "kindbyte=", 9))
+                skh_kindbyte = (unsigned char)strtol(a + 9, 0, 0);
+            else if (!strncmp(a, "pick=", 5))
+                skh_pick = (unsigned char)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "range2=", 7))
+                skhit_range2 = (unsigned)strtoul(a + 7, 0, 0);
+            else if (!strncmp(a, "mapid=", 6))
+                skh_mapid = (short)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "mtype=", 6))
+                *(short *)(skh_mapdata + (unsigned)skh_mapid * 0x24) =
+                    (short)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "spmode=", 7))
+                skhit_spmode = (unsigned char)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "leader=", 7))
+                skhit_leader = (unsigned char)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "t9=", 3))
+                combo_parse_hex(a + 3, skh_t9, (int)sizeof skh_t9);
+            else if (!strncmp(a, "combo=", 6))
+                combo_parse_hex(a + 6, skh_combo, (int)sizeof skh_combo);
+            else if (!strncmp(a, "skilluse=", 9))
+                combo_parse_hex(a + 9, skh_skilluse,
+                                (int)sizeof skh_skilluse);
+            else if (!strncmp(a, "bidx=", 5))
+                combo_parse_hex(a + 5, skh_bidx, (int)sizeof skh_bidx);
+            else if (!strncmp(a, "my=", 3))
+                combo_parse_hex(a + 3, skh_my, (int)sizeof skh_my);
+            else if (!strncmp(a, "adl=", 4))
+                combo_parse_hex(a + 4, skh_adl, (int)sizeof skh_adl);
+            else if (!strncmp(a, "st=", 3))
+                combo_parse_hex(a + 3, skh_st, (int)sizeof skh_st);
+            else if (!strncmp(a, "ad=", 3))
+                combo_parse_hex(a + 3, skh_ad, (int)sizeof skh_ad);
+            else if (!strncmp(a, "pd=", 3))
+                combo_parse_hex(a + 3, skh_pd, (int)sizeof skh_pd);
+            else if (!strncmp(a, "bt=", 3))
+                combo_parse_hex(a + 3, skh_bt, (int)sizeof skh_bt);
+            else if (!strncmp(a, "lv=", 3))
+                combo_parse_hex(a + 3, skh_lv, (int)sizeof skh_lv);
+            else if (!strncmp(a, "sl=", 3))
+                combo_parse_hex(a + 3, skh_sl, (int)sizeof skh_sl);
+            else if (!strncmp(a, "bn=", 3))
+                combo_parse_hex(a + 3, skh_bn, (int)sizeof skh_bn);
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        if (set_spec)
+            attack_apply_set(skh_units, set_spec);
+
+        memset(&senv, 0, sizeof senv);
+        senv.leader_idx = skhit_leader;
+        senv.combo_unit = skh_combo;
+        senv.tbl9 = skh_t9;
+        senv.skill_use_tbl = skh_skilluse;
+        senv.buff_index_tbl = (const signed char *)skh_bidx;
+        senv.cur_map_id_ptr = (const unsigned char *)&skh_mapid;
+        senv.map_data_tbl = skh_mapdata;
+        senv.skill_party_stat = skhit_herostat;
+        senv.skill_miss_gate = skhit_missgate;
+        senv.dmg_kind_byte = &skh_kindbyte;
+        senv.max_dmg_tbl = skh_maxdmg;
+        senv.skill_pick_byte = &skh_pick;
+        senv.skill_gate_byte = &skh_gate;
+        senv.roster_units = skh_units;
+        senv.enemy_target_range2 = skhit_range2;
+        senv.stat_pair_mode = skhit_spmode;
+        senv.rand_less = attack_rng;
+        senv.set_damage_print = attack_print;
+        senv.put_event = attack_put_event;
+        senv.set_status = attack_set_status;
+        senv.set_game_status = skhit_game_status;
+        senv.get_reward = skhit_reward;
+        senv.play_sound = skhit_play;
+        senv.search_enemy_target = skhit_search_tgt;
+        senv.effect_total_frame = skhit_frame;
+        senv.create_effect_object = skhit_effect;
+
+        memset(&sbenv, 0, sizeof sbenv);
+        sbenv.blade_tbl = skh_bt;
+        sbenv.skill_type_tbl = skh_st;
+        sbenv.active_tbl = skh_ad;
+        sbenv.passive_tbl = skh_pd;
+        sbenv.slot_tbl = skh_sl;
+        sbenv.bonus_tbl = skh_bn;
+        sbenv.lvl_tbl = skh_lv;
+        sbenv.my_skill_lvl_tbl = skh_my;
+        sbenv.add_skill_lvl_tbl = skh_adl;
+
+        combat_skill_hit_unit(&senv, &sbenv, skh_units + att_i * 0x1e0,
+                              skill, base, skh_units + tgt_i * 0x1e0);
+        for (int i = 0; i < 3; i++) {
+            const unsigned char *u = skh_units + i * 0x1e0;
+            printf("U %d %d %d %d %d %d %d\n", i,
+                   *(const int *)(u + 0x1c), *(const int *)(u + 0x20),
+                   u[0x96], *(const unsigned short *)(u + 0xa0),
+                   *(const unsigned short *)(u + 0xb8),
+                   *(const short *)(u + 0xbe));
+        }
+        printf("BARR %d\n",
+               *(const int *)(skh_units + tgt_i * 0x1e0 + 0x24));
+        printf("PICK %d %d\n", skh_pick, skh_gate);
+        printf("MAXDMG %d %d %d %d\n", skh_maxdmg[0], skh_maxdmg[4],
+               skh_maxdmg[8], skh_maxdmg[12]);
         return 0;
     }
     if (!strcmp(argv[2], "melee")) {

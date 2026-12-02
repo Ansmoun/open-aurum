@@ -30,6 +30,7 @@
 #define COMBAT_H
 
 struct SkillEnv;
+struct BladeEnv;
 
 #include "unitpool.h"
 
@@ -138,6 +139,30 @@ typedef struct CombatEnv {
     unsigned int combo_89b78;        /* *(int*)0x89b78: la rama s16
                                       * escribe 0x1081 */
 
+    /* --- u44: skillHitUnit @0x62818 (globals runtime; el original
+     * guarda PUNTEROS, el port modela escalares como campos y pools/
+     * tablas como punteros NULL-ables, neutros a 0). */
+    short skill_party_stat;          /* *(s16)*(0x897c0) -> 0x11c57e:
+                                      * stat del heroe del scaling 0x53 */
+    int skill_miss_gate;             /* *(int)*(0x89320) -> 0x11bba8:
+                                      * > 0 = fallo fijo (print 7) */
+    const unsigned char *dmg_kind_byte; /* *(int*)0x8927c -> 0x110a20:
+                                      * byte kind del ultimo objetivo
+                                      * (indexa max_dmg_tbl, s8) */
+    int *max_dmg_tbl;                /* *(int*)0x89270 -> 0x10ee20:
+                                      * max dano por kind (int[4] via *4) */
+    unsigned char *skill_pick_byte;  /* *(int*)0x8938c -> 0x110a39:
+                                      * unidad elegida por el heroe
+                                      * (se escribe u[0] del objetivo) */
+    unsigned char *skill_gate_byte;  /* *(int*)0x89390 -> 0x110a38:
+                                      * se escribe 0x14 si pick < 0x80 */
+    const unsigned char *roster_units; /* *(int*)0x8935c -> 0x1119fc:
+                                      * pool para el look del tail
+                                      * (records 0x1e0, status @0x96) */
+    unsigned int enemy_target_range2; /* *(int)*(0x89b64) -> 0x7cd78
+                                      * (estatico 0x3e04): rango^2 de
+                                      * searchAndSetEnemyTarget */
+
     /* --- hooks (NULL = no-op) --- */
     int (*rand_less)(int n);                 /* getRandom: [0, n) */
     void (*set_damage_print)(void *ud, int type, int px, int py, int value);
@@ -163,6 +188,12 @@ typedef struct CombatEnv {
     void (*delete_unit)(void *ud, int type, int idx);          /* deleteUnit */
     void (*particle)(void *ud, int px, int py, int a, int type, int flag);
     void (*play_sound)(void *ud, int id);    /* play(id, 0) @0x68a20 (SFX) */
+    int (*search_enemy_target)(void *ud, unsigned char *u, int mode,
+                               unsigned int range2); /* @0x47b80 */
+    int (*effect_total_frame)(void *ud, int type);  /* getEffectTotalFrame
+                                      * @0x76b58 (A5, deuda) */
+    void (*create_effect_object)(void *ud, int px, int py, int a, int dir,
+                                 int type, int frames); /* @0x76c64 (A5) */
     void *ud;
     void *status_ud;                 /* ud del hook set_status */
 } CombatEnv;
@@ -330,6 +361,15 @@ int combat_check_position_move_o(const CombatEnv *env, int tx, int ty,
  * px/py (s16) y ocupa la nueva; devuelve 1 si cambio de tile. */
 int combat_move_map_p(CombatEnv *env, unsigned char *u, int dx, int dy,
                       unsigned char flag5);
+
+/* skillHitUnit @0x62818 (ELF 0x52818): dano de skill activa unidad a
+ * unidad. skill = id de skill (indice de skill_use_tbl para el SFX y de
+ * getSkillDetailDataValue), detail_base = 3er arg de la misma. Requiere
+ * BladeEnv (detalles de skill 0x2d..0x53, my/add lvl, getBladeSkill(4)).
+ * Contrato completo en docs/contract_combat.md 12.11. */
+void combat_skill_hit_unit(CombatEnv *env, const struct BladeEnv *benv,
+                           unsigned char *attacker, int skill,
+                           int detail_base, unsigned char *target);
 
 /* hitWeaponAttack @0x6340c: golpe de arma del lider. Gate wcs >= 0 y
  * tabla de accion (0x89b70) no NULL; accion = tbl[(cidx*5+hero)*0x58 +

@@ -914,6 +914,843 @@ for kind in (0, 1):
 # param_1 == 0 (record nulo): sin salida.
 wdeff_check("nullstats", None, FX, wdeff_build_t1(1), T2_REAL, 1, 0)
 
+# ==== skhit: skillHitUnit @0x62818 (ELF 0x52818) ==========================
+# Driver CLI: paperdoll <assets> skhit <skill> <base> [flags]. Pool crudo
+# de 3 records 0x1e0 (u[0] = idx), globals del CombatEnv por flags hex.
+
+SKH_EFF = 0x1A8   # combo_unit[eff] (s16), el mismo slot que u43
+
+
+class SkhitSim:
+    """Estado del modo skhit: 3 records + globals del CombatEnv."""
+
+    def __init__(self, seed):
+        self.rng = LCG(seed)
+        self.lines = []
+        self.units = [Unit(i) for i in range(3)]
+        for i, u in enumerate(self.units):
+            u.b[0] = i
+        self.att = 1
+        self.tgt = 2
+        self.leader = 0
+        self.herostat = 0
+        self.missgate = 0
+        self.spmode = 0
+        self.kindbyte = 0
+        self.pick = 0
+        self.gate = 0
+        self.mapid = 1
+        self.maptype = None
+        self.range2 = 0x3E04
+        self.sets = []
+        self.maxdmg = [0] * 64
+        self.tbl9 = bytearray(0x400)
+        self.combo = bytearray(0x200)
+        self.skilluse = bytearray(0x62 * 0x1A)
+        self.bidx = bytearray(8)
+        self.mapdata = bytearray(0x400)
+        self.st = bytearray(98 * 0x1A)
+        self.ad = bytearray(0x3F * 0xE)
+        self.pd = bytearray(0x23 * 5)
+        self.my = bytearray(98)
+        self.adl = bytearray(98)
+        self.bt = bytearray(6 * 10)
+        self.lv = bytearray(16)
+        self.sl = bytearray(48)
+        self.bn = bytearray(48)
+
+    def dmg_print(self, t, px, py, val):
+        self.lines.append("DMG %d %d %d %d" % (t, px, py, val))
+
+    def set_status(self, u, st):
+        if u.b[0x96] != st:
+            u.w16(0xAC, 0)
+        u.b[0x96] = st & 0xFF
+        self.lines.append("STATUS %d %d" % (u.b[0], st))
+        if st == 4:
+            self.lines.append("DEAD %d" % u.b[0])
+
+    def skill_effect(self, px, py, a, d, t):
+        self.lines.append("FRAME %d" % t)
+        self.lines.append("EFFECT %d %d %d %d %d %d" %
+                          (px, py, a, s8(d), t, 0x10))
+
+    def px_miss(self, u):
+        return s16((u.u16(0x92) - 0xF) & 0xFFFF)
+
+
+def skhit_check_buff(sim, u, skill):
+    """checkActivatedSkillBuff @0x677ec: kind = s8 tbl[skill*0x1a+4];
+    idx = matches previos del mismo kind; kind 1 -> u[idx*0xc+0x160],
+    kind 2 -> u[idx*0xc+0xdc]."""
+    kind = s8(sim.skilluse[skill * 0x1A + 4])
+    if kind == 0:
+        return 0
+    matches = 0
+    for i in range(0x62):
+        if s16(struct.unpack_from("<H", sim.skilluse, i * 0x1A + 4)[0]) == kind:
+            if i == skill:
+                off = 0x160 if kind == 1 else 0xDC
+                return u.b[matches * 0xC + off]
+            matches += 1
+    return u.b[-0xC + (0x160 if kind == 1 else 0xDC)]
+
+
+def skhit_affected_idx(sim, skill):
+    """getUnitAffectedBuffIndex @0x66a84: bidx[skill-0x37] (s8) si
+    0x37..0x3d, si no -1."""
+    if 0x37 <= skill <= 0x3D:
+        return s8(sim.bidx[skill - 0x37])
+    return -1
+
+
+def skhit_buff_lvl(sim, kind, use_lvl):
+    if not use_lvl:
+        return 1
+    return s8(sim.my[kind]) + s8(sim.adl[kind])
+
+
+def skhit_detail(sim, idx, base):
+    """getSkillDetailDataValue @0x6757c: tipo 0 -> active (base*v3+v2),
+    tipo 1 -> passive (base*v3+v2), resto 0."""
+    t = s8(sim.st[idx * 0x1A])
+    if t == 0:
+        for i in range(0x3F):
+            if s16(struct.unpack_from("<H", sim.ad, i * 0xE)[0]) == idx:
+                row = i * 0xE
+                v3 = s16(struct.unpack_from("<h", sim.ad, row + 6)[0])
+                v2 = s16(struct.unpack_from("<h", sim.ad, row + 8)[0])
+                return base * v3 + v2
+        return 0
+    if t == 1:
+        for i in range(0x23):
+            if s8(sim.pd[i * 5]) == idx:
+                return base * s8(sim.pd[i * 5 + 1]) + s8(sim.pd[i * 5 + 2])
+        return 0
+    return 0
+
+
+def skhit_blade4(sim):
+    """getBladeSkillValue(4) @0x684cc: v = getBladeDataValue(4, 2)
+    (lvl<=0 -> -1; slot sum tipo 2 + 1), type = s16 bt[4*10+8];
+    tipo 2/5 -> v*5."""
+    lvl = s8(sim.lv[4])
+    if lvl <= 0:
+        v = -1
+    else:
+        acc = 0
+        for k in range(3):
+            if s8(sim.sl[4 * 3 + k]) == 2:
+                acc = (acc + sim.bn[4 * 3 + k]) & 0xFF
+        v = s8(acc) + 1
+    t = s16(struct.unpack_from("<H", sim.bt, 4 * 10 + 8)[0])
+    if (t & 0xFFFF) > 5:
+        return 0
+    if t == 2 or t == 5:
+        return v * 5
+    if t == 0:
+        return v * 2 + 5
+    if t == 1:
+        return (v + 1) * 5
+    return v * 10
+
+
+def skhit_fluct(sim, n):
+    """getfluctuantNumber @0x6bbd4: n==0 -> 0 sin RNG; si no 1+get(n),
+    negado si decide(0x32)."""
+    if n == 0:
+        return 0
+    r = sim.rng.rand_less(n) + 1
+    if decide_run(sim.rng, 0x32):
+        r = -r
+    return r
+
+
+def skhit_search_tgt(sim, u):
+    """Hook SEARCHTGT del driver: pool de 3 records, listas ours/enemigos
+    = [0,1,2]; searchAndSetEnemyTarget @0x57b80 modo 1."""
+    a6 = u.s16(0xA6)
+    lst = (0, 1, 2) if a6 == 0 or a6 == 1 else None
+    best = 0xF4240
+    bi = -1
+    if lst:
+        for i in lst:
+            t = sim.units[i]
+            if t.b[0x96] == 4:
+                continue
+            d2 = close_between(u, t)
+            if d2 < best:
+                best = d2
+                bi = i
+    if best > sim.range2 or bi < 0:
+        return 0
+    u.w16(0xA0, 1)
+    u.w16(0xA2, sim.units[bi].b[0])
+    u.w16(0xB4, 0)
+    if a6 == 1:
+        return 0 if enemy_type(u) == 4 else 1
+    return 1
+
+
+def skhit_mirror(sim, skill, base):
+    """Espejo independiente de skillHitUnit @0x62818 (docs/contract_combat.md
+    12.11). Deja en sim.lines la salida esperada y muta los records."""
+    L = sim.lines
+    rng = sim.rng
+    u1 = sim.units[sim.att]
+    u2 = sim.units[sim.tgt]
+
+    if u1.s16(2) < 0 or u2.s16(2) < 0:
+        return
+    if u2.s16(0xA6) == 2 or s8(u2.b[0x96]) == 4:
+        return
+
+    hero = 1 if u1.b[0] == sim.leader else 0
+    nonhero = 1 - hero
+
+    if nonhero:
+        local_28 = 1 if u1.s16(0xA6) == 0 else 0
+        if sim.missgate > 0:
+            sim.dmg_print(7, sim.px_miss(u2), u2.s16(0x94), -1)
+            return
+        rate = 0
+        eff = s16(struct.unpack_from("<H", sim.combo, SKH_EFF)[0])
+        if eff >= 0 and sim.tbl9[eff * 9] == 9:
+            rate = trunc_div(u2.s16(0x80), 2)
+    else:
+        local_28 = 0
+        rate = 0
+    if decide_run(rng, rate):
+        sim.dmg_print(7, sim.px_miss(u2), u2.s16(0x94), -1)
+        return
+
+    local_2c = (local_28 | hero) & 0xFF
+
+    if local_2c != 0 and enemy_type(u2) != 3:
+        diff = u2.s16(0x90) - u1.s16(0x90)
+        acc = u1.s16(0x78)
+        if diff >= 1:
+            acc = (acc - 10) if diff < 4 else ((acc - 0x1E) if diff < 7
+                else ((acc - 0x32) if diff < 0xB else acc - 0x5A))
+        if acc > 0x5F:
+            acc = 0x5F
+        elif acc < 5:
+            acc = 5
+        if decide_run(rng, acc):
+            # canBossDamage @0x57734: boss_damage_status NULL -> 1
+            pass
+        else:
+            sim.dmg_print(2, sim.px_miss(u2), u2.s16(0x94), -1)
+            return
+
+    local_40 = u1.s32(0x34)
+    local_38 = u2.s16(0x70)
+    iVar13 = u1.s32(0x38)
+
+    for kind in (0x2F, 0x31, 0x35):
+        if not skhit_check_buff(sim, u1, kind):
+            continue
+        lvl = skhit_buff_lvl(sim, kind, hero)
+        v = skhit_detail(sim, kind, lvl)
+        iVar13 = s32(iVar13 + trunc_div(iVar13 * v, 100))
+        local_40 = s32(local_40 + trunc_div(local_40 * v, 100))
+
+    idx = skhit_affected_idx(sim, 0x37)
+    if u1.b[idx * 0xC + 0x1A8] != 0:
+        lvl = skhit_buff_lvl(sim, 0x37, nonhero)
+        v = skhit_detail(sim, 0x37, lvl)
+        iVar13 = s32(iVar13 + trunc_div(iVar13 * v, -100))
+        local_40 = s32(local_40 + trunc_div(local_40 * v, -100))
+
+    if hero:
+        lvl = skhit_buff_lvl(sim, 0x51, 1)
+        if lvl > 0 and u1.s32(0x1C) < trunc_div(u1.s32(0x20) * 40, 100):
+            v = skhit_detail(sim, 0x51, lvl)
+            iVar13 = s32(iVar13 + trunc_div(iVar13 * v, 100))
+            local_40 = s32(local_40 + trunc_div(local_40 * v, 100))
+
+    for kind in (0x30, 0x32):
+        if not skhit_check_buff(sim, u2, kind):
+            continue
+        lvl = skhit_buff_lvl(sim, kind, nonhero)
+        v = skhit_detail(sim, kind, lvl)
+        local_38 = s32(local_38 + trunc_div(local_38 * v, 100))
+
+    idx = skhit_affected_idx(sim, 0x38)
+    if u2.b[idx * 0xC + 0x1A8] != 0:
+        lvl = skhit_buff_lvl(sim, 0x38, hero)
+        v = skhit_detail(sim, 0x38, lvl)
+        local_38 = s32(local_38 + trunc_div(local_38 * v, -100))
+
+    idx = skhit_affected_idx(sim, 0x3C)
+    if u2.b[idx * 0xC + 0x1A8] != 0:
+        bs = skhit_blade4(sim)
+        if bs > 0:
+            local_38 = s32(local_38 + trunc_div(local_38 * bs, -100))
+
+    if nonhero:
+        lvl = 1
+        skip52 = False
+        if u2.b[0] == sim.leader:
+            lvl = skhit_buff_lvl(sim, 0x52, 1)
+            if lvl <= 0:
+                skip52 = True
+        if not skip52 and u2.s32(0x1C) <= trunc_div(u2.s32(0x20) * 40, 100):
+            v = skhit_detail(sim, 0x52, lvl)
+            local_38 = s32(local_38 + trunc_div(local_38 * v, 100))
+
+    if skhit_check_buff(sim, u1, 0x2D):
+        lvl = skhit_buff_lvl(sim, 0x2D, hero)
+        v = skhit_detail(sim, 0x2D, lvl)
+        if decide_run(rng, v):
+            local_3c = iVar13
+        else:
+            local_3c = s32(iVar13 + local_40) >> 1
+    else:
+        local_3c = s32(iVar13 + local_40) >> 1
+
+    v = skhit_detail(sim, skill, base)
+    local_40 = s32(trunc_div(local_3c * v, 100))
+
+    if hero:
+        r4 = sim.herostat
+        lvl = skhit_buff_lvl(sim, 0x53, 1)
+        if lvl > 0 and u1.s32(0x1C) < trunc_div(u1.s32(0x20) * 40, 100):
+            v = skhit_detail(sim, 0x53, lvl)
+            r4 = s32(r4 + trunc_div(r4 * v, 100))
+        local_40 = s32(local_40 + trunc_div(local_40 * r4, 500))
+
+    dmg = 1
+    if u2.b[0x6C] == 0:
+        dmg = s32(local_40 + skhit_fluct(sim, trunc_div(local_40, 20))
+                  - local_38)
+        if dmg <= 0:
+            dmg = 1
+
+    if sim.spmode == 0:
+        e1, e2, e3, e4 = (u1.s32(0x48), u1.s32(0x44), u1.s32(0x4C),
+                          u1.s32(0x50))
+    else:
+        e1, e2, e3, e4 = (u1.s32(0x58), u1.s32(0x54), u1.s32(0x5C),
+                          u1.s32(0x60))
+    sp10 = s32(dmg + element_damage(e1, e2, e3, e4, u2.s16(0x66),
+                                    u2.s16(0x64), u2.s16(0x68),
+                                    u2.s16(0x6A)))
+
+    if skhit_check_buff(sim, u2, 0x34):
+        lvl = skhit_buff_lvl(sim, 0x34, nonhero)
+        v = skhit_detail(sim, 0x34, lvl)
+        if decide_run(rng, v):
+            u1.w32(0x1C, s32(u1.s32(0x1C) - sp10))
+            sim.dmg_print(1 if hero else 0, u1.s16(0x92), u1.s16(0x94),
+                          sp10)
+            if u1.s32(0x1C) <= 0 and s8(u1.b[0x96]) != 4:
+                if hero:
+                    if sim.mapid != 1:
+                        L.append("GAMESTATUS 5")
+                elif u1.b[0x12] != 6:
+                    L.append("REWARD %d" % u1.b[0])
+                    L.append("EVENT 2 11 7 %d" % u1.s16(2))
+                sim.set_status(u1, 4)
+            sim.skill_effect(u2.s16(0x92), u2.s16(0x94), 1, s8(u2.b[0x97]),
+                             0xB0)
+            return
+
+    barrier = 0
+    if skhit_check_buff(sim, u2, 0x36) and u2.s32(0x24) > 0:
+        lvl = skhit_buff_lvl(sim, 0x36, nonhero)
+        v = skhit_detail(sim, 0x36, lvl)
+        barrier = 1 if decide_run(rng, v) else 0
+        if barrier:
+            if u2.s32(0x24) > sp10:
+                u2.w32(0x24, s32(u2.s32(0x24) - sp10))
+            else:
+                u2.w32(0x24, 0)
+                barrier = 0
+            sim.skill_effect(u2.s16(0x92), u2.s16(0x94), 1, s8(u2.b[0x97]),
+                             0xB2)
+
+    if not barrier:
+        u2.w32(0x1C, s32(u2.s32(0x1C) - sp10))
+        if hero:
+            k = s8(sim.kindbyte)
+            if sim.maxdmg[k * 4] < sp10:
+                sim.maxdmg[k * 4] = sp10
+    print_type = 0 if hero else (0 if local_28 else 1)
+    sim.dmg_print(print_type, u2.s16(0x92), u2.s16(0x94), sp10)
+
+    if u2.s32(0x1C) <= 0:
+        u1.w16(0xA0, 0)
+        if local_2c == 0:
+            if u2.b[0] == sim.leader and sim.mapid != 1:
+                L.append("GAMESTATUS 5")
+            sim.set_status(u2, 4)
+            return
+        if s8(u2.b[0x96]) != 4:
+            if u2.b[0x12] != 6:
+                L.append("REWARD %d" % u2.b[0])
+                L.append("EVENT 2 11 7 %d" % u2.s16(2))
+            sim.set_status(u2, 4)
+    else:
+        u2.w16(0xB8, 6)
+        u2.w16(0xBE, s8(u1.b[0x11]) & 0xFFFF)
+        if local_2c == 0:
+            if s8(u2.b[0x96]) == 0xB:
+                return
+            sim.set_status(u2, 5)
+            return
+        if u2.b[0x12] != 6:
+            if enemy_type(u2) == 0:
+                sim.set_status(u2, 5)
+            if (s16(struct.unpack_from("<h", sim.mapdata,
+                                       sim.mapid * 0x24)[0]) == 6 and
+                    enemy_type(u2) == 4):
+                ret = skhit_search_tgt(sim, u2)
+                L.append("SEARCHTGT %d" % ret)
+                if ret:
+                    sim.set_status(u2, 3)
+        sfx = s16(struct.unpack_from("<H", sim.skilluse,
+                                     skill * 0x1A + 0xA)[0])
+        if sfx >= 0:
+            L.append("SFX %d" % sfx)
+
+    if not hero:
+        return
+    skip = False
+    if s8(sim.pick & 0xFF) < 0:
+        if s8(u2.b[0x96]) == 4:
+            skip = True
+    else:
+        ru = sim.units[sim.pick & 0xFF]
+        if ru.b[0x96] != 4 and enemy_type(ru) == 1:
+            skip = True
+    if not skip:
+        sim.pick = u2.b[0]
+    if (sim.pick & 0xFF) < 0x80:
+        sim.gate = 0x14
+
+
+def skhit_apply_sets(sim):
+    for tok in sim.sets:
+        parts = tok.split(":")
+        idx = int(parts[0], 0)
+        off = int(parts[1], 0)
+        val = int(parts[2], 0)
+        wide = int(parts[3], 0) if len(parts) > 3 else 1
+        u = sim.units[idx]
+        if wide == 2:
+            u.w16(off, val)
+        else:
+            u.b[off] = val & 0xFF
+
+
+def skhit_case(tag, skill, base, sim):
+    skhit_apply_sets(sim)
+    if sim.maptype is not None:
+        struct.pack_into("<h", sim.mapdata, sim.mapid * 0x24, sim.maptype)
+    flags = ["a=%d" % sim.att, "t=%d" % sim.tgt,
+             "seed=%d" % sim.rng.s, "leader=%d" % sim.leader,
+             "spmode=%d" % sim.spmode, "mapid=%d" % sim.mapid]
+    if sim.herostat:
+        flags.append("herostat=%d" % sim.herostat)
+    if sim.missgate:
+        flags.append("missgate=%d" % sim.missgate)
+    if sim.kindbyte:
+        flags.append("kindbyte=%d" % sim.kindbyte)
+    if sim.pick:
+        flags.append("pick=%d" % sim.pick)
+    if sim.range2 != 0x3E04:
+        flags.append("range2=%d" % sim.range2)
+    if sim.maptype is not None:
+        flags.append("mtype=%d" % sim.maptype)
+    if sim.sets:
+        flags.append("set=" + ",".join(sim.sets))
+    for name, buf in (("t9", sim.tbl9), ("combo", sim.combo),
+                      ("skilluse", sim.skilluse), ("bidx", sim.bidx),
+                      ("my", sim.my), ("adl", sim.adl), ("st", sim.st),
+                      ("ad", sim.ad), ("pd", sim.pd), ("bt", sim.bt),
+                      ("lv", sim.lv), ("sl", sim.sl), ("bn", sim.bn)):
+        if any(buf):
+            flags.append("%s=%s" % (name, bytes(buf).hex()))
+    p = subprocess.run([BIN, ASSETS, "skhit", str(skill), str(base)] + flags,
+                       capture_output=True, text=True)
+    skhit_mirror(sim, skill, base)
+    want = list(sim.lines)
+    for i in range(3):
+        u = sim.units[i]
+        want.append("U %d %d %d %d %d %d %d" %
+                    (i, u.s32(0x1C), u.s32(0x20), u.b[0x96], u.u16(0xA0),
+                     u.u16(0xB8), u.s16(0xBE)))
+    want.append("BARR %d" % sim.units[sim.tgt].s32(0x24))
+    want.append("PICK %d %d" % (sim.pick, sim.gate))
+    want.append("MAXDMG %d %d %d %d" % (sim.maxdmg[0], sim.maxdmg[4],
+                                        sim.maxdmg[8], sim.maxdmg[12]))
+    if p.stdout.splitlines() != want or p.returncode != 0:
+        FAILS.append("skhit_%s" % tag)
+        print("FALLA skhit %s (rc=%d)" % (tag, p.returncode))
+        got = p.stdout.splitlines()
+        for i in range(max(len(got), len(want))):
+            g = got[i] if i < len(got) else "<falta>"
+            w = want[i] if i < len(want) else "<falta>"
+            if g != w:
+                print("  linea %d: got %r want %r" % (i, g, w))
+    else:
+        print("OK skhit_%s" % tag)
+
+
+def skhit_std(seed=7, att=1, tgt=2, a6a=0, a6t=1, hp=1000, mx=1000,
+              atk=200, mgc=300, acc=60, dfn=50, ax=100, tx=120,
+              ay=100, ty=100, kind=None, u11=3, dirv=3):
+    sim = SkhitSim(seed)
+    sim.att = att
+    sim.tgt = tgt
+    s = sim.sets
+    s += ["%d:0x34:%d:2" % (att, atk & 0xFFFF),
+          "%d:0x36:%d:2" % (att, (atk >> 16) & 0xFFFF),
+          "%d:0x38:%d:2" % (att, mgc & 0xFFFF),
+          "%d:0x3a:%d:2" % (att, (mgc >> 16) & 0xFFFF),
+          "%d:0x78:%d:2" % (att, acc & 0xFFFF),
+          "%d:0x92:%d:2" % (att, ax & 0xFFFF),
+          "%d:0x94:%d:2" % (att, ay & 0xFFFF),
+          "%d:0x11:%d" % (att, u11),
+          "%d:0x97:%d" % (att, dirv),
+          "%d:0xa6:%d:2" % (att, a6a & 0xFFFF),
+          "%d:0x70:%d:2" % (tgt, dfn & 0xFFFF),
+          "%d:0x1c:%d:2" % (tgt, hp & 0xFFFF),
+          "%d:0x1e:%d:2" % (tgt, (hp >> 16) & 0xFFFF),
+          "%d:0x20:%d:2" % (tgt, mx & 0xFFFF),
+          "%d:0x22:%d:2" % (tgt, (mx >> 16) & 0xFFFF),
+          "%d:0x92:%d:2" % (tgt, tx & 0xFFFF),
+          "%d:0x94:%d:2" % (tgt, ty & 0xFFFF),
+          "%d:0xa6:%d:2" % (tgt, a6t & 0xFFFF)]
+    if kind is not None:
+        s.append("%d:0x12:%d" % (tgt, kind))
+    return sim
+
+
+def skhit_set_adrow(sim, idx, v3, v2, row=0):
+    off = row * 0xE
+    struct.pack_into("<h", sim.ad, off, idx)
+    struct.pack_into("<h", sim.ad, off + 6, v3)
+    struct.pack_into("<h", sim.ad, off + 8, v2)
+
+
+def skhit_set_kind(sim, skill, kind, slot):
+    """skilluse[skill*0x1a+4] = kind y enciende el byte de buff del
+    record slot (u[0x160] kind 1 / u[0xdc] kind 2) segun matches."""
+    sim.skilluse[skill * 0x1A + 4] = kind
+    matches = 0
+    for i in range(0x62):
+        if i == skill:
+            break
+        if s16(struct.unpack_from("<H", sim.skilluse, i * 0x1A + 4)[0]) == kind:
+            matches += 1
+    off = 0x160 if kind == 1 else 0xDC
+    sim.sets.append("%d:0x%x:%d" % (sim.att if kind == 1 else sim.tgt,
+                                    matches * 0xC + off, 1))
+
+
+# --- gates (4): sin salida ---------------------------------------------
+sim = skhit_std(); sim.sets.append("1:2:65535:2")
+skhit_case("gate_att_chridx", 5, 0, sim)
+sim = skhit_std(); sim.sets.append("2:2:65535:2")
+skhit_case("gate_tgt_chridx", 5, 0, sim)
+sim = skhit_std(); sim.sets.append("2:0xa6:2:2")
+skhit_case("gate_tgt_npc", 5, 0, sim)
+sim = skhit_std(); sim.sets.append("2:0x96:4")
+skhit_case("gate_tgt_dead", 5, 0, sim)
+
+# --- miss-gate global y esquiva ----------------------------------------
+sim = skhit_std(); sim.missgate = 5
+skhit_case("missgate", 5, 0, sim)
+sim = skhit_std(a6a=1)
+sim.combo[0] = 9   # eff 0 -> tbl9[0] = 9
+skhit_case("dodge_none", 5, 0, sim)
+sim = skhit_std(a6a=1)
+sim.combo[0] = 9
+sim.sets.append("2:0x80:202:2")   # rate = 101 >= 0x65 -> esquiva fija
+skhit_case("dodge_always", 5, 0, sim)
+sim = skhit_std(a6a=1)
+struct.pack_into("<H", sim.combo, SKH_EFF, 0xFFFF)  # eff < 0 -> sin rate
+sim.sets.append("2:0x80:202:2")
+skhit_case("dodge_effneg", 5, 0, sim)
+sim = skhit_std(a6a=1)
+sim.combo[0] = 9
+sim.sets.append("2:0x80:9:2")     # rate = 4 (trunc de 9/2), trunca hacia 0
+skhit_case("dodge_trunc", 5, 0, sim)
+
+# --- heroe consume RNG con rate 0; punteria ----------------------------
+sim = skhit_std(att=0)
+skhit_case("hero_punteria", 5, 0, sim)
+sim = skhit_std()
+sim.leader = 5
+skhit_case("punteria_ladder", 5, 0, sim)
+sim = skhit_std()
+sim.leader = 5
+sim.sets.append("2:0x92:300:2")   # diff 200 >= 0xb -> acc 60-0x5a = 6
+skhit_case("punteria_far", 5, 0, sim)
+sim = skhit_std(att=0)
+sim.sets.append("0:0x78:0:2")     # acc clamp bajo -> 5
+skhit_case("punteria_clamp", 5, 0, sim)
+
+# --- dano base, invulnerable, clamp 1, elementos -----------------------
+sim = skhit_std(kind=9)             # et 3 -> sin punteria
+skhit_set_adrow(sim, 5, 100, 0)     # detalle skill 5: v = base*100
+skhit_case("dmg_basic", 5, 10, sim)
+sim = skhit_std(kind=9)
+skhit_set_adrow(sim, 5, 100, 0)
+sim.sets.append("2:0x6c:1")        # invulnerable -> dano 1
+skhit_case("dmg_invuln", 5, 10, sim)
+sim = skhit_std(kind=9)
+skhit_set_adrow(sim, 5, 100, 0)
+sim.sets.append("2:0x70:10000:2")  # defensa enorme -> clamp a 1
+skhit_case("dmg_clamp1", 5, 10, sim)
+sim = skhit_std(kind=9)
+skhit_set_adrow(sim, 5, 100, 0)
+sim.sets += ["1:0x48:100:2", "2:0x66:100:2"]
+skhit_case("elem_pos", 5, 10, sim)
+sim = skhit_std(kind=9)
+skhit_set_adrow(sim, 5, 100, 0)
+sim.sets += ["1:0x48:100:2", "2:0x66:65436:2"]  # -100 -> +33
+skhit_case("elem_neg", 5, 10, sim)
+sim = skhit_std(kind=9)
+sim.spmode = 1
+skhit_set_adrow(sim, 5, 100, 0)
+sim.sets += ["1:0x58:80:2", "1:0x54:40:2", "2:0x66:100:2", "2:0x64:200:2"]
+skhit_case("elem_spmode1", 5, 10, sim)
+sim = skhit_std(kind=9)
+sim.sets += ["1:0x34:65486:2", "1:0x36:65535:2",   # atk -50
+             "1:0x38:65486:2", "1:0x3a:65535:2"]  # mag -50
+skhit_set_adrow(sim, 5, 100, 0)
+sim.sets.append("2:0x70:90:2")
+skhit_case("dmg_neg_fluct", 5, 10, sim)
+
+# --- buffs de ataque 0x2f/0x31/0x35 (heroe) ----------------------------
+sim = skhit_std(att=0)
+skhit_set_kind(sim, 0x2F, 1, 0)
+sim.my[0x2F] = 2
+skhit_set_adrow(sim, 0x2F, 50, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+sim.kindbyte = 1
+skhit_case("buff_2f", 5, 10, sim)
+sim = skhit_std(att=0)
+skhit_set_kind(sim, 0x31, 1, 0)
+skhit_set_kind(sim, 0x35, 1, 0)
+sim.my[0x31] = 1
+sim.my[0x35] = 3
+skhit_set_adrow(sim, 0x31, 20, 0)
+skhit_set_adrow(sim, 0x35, 10, 0, row=1)
+skhit_set_adrow(sim, 5, 100, 0, row=2)
+skhit_case("buff_31_35", 5, 10, sim)
+
+# --- 0x37 (byte idx, no-heroe, divisor -100) ---------------------------
+sim = skhit_std()
+sim.bidx[0] = 1
+sim.sets.append("1:0x1b4:1")
+sim.my[0x37] = 1
+sim.st[0x37 * 0x1A] = 1
+sim.pd[0] = 0x37
+sim.pd[1] = 0xCE                   # -50
+skhit_set_adrow(sim, 5, 100, 0)
+skhit_case("buff_37", 5, 10, sim)
+
+# --- 0x51 (heroe, hp<40%) y 0x30/0x32 (defensa objetivo) ----------------
+sim = skhit_std(att=0)
+sim.sets.append("0:0x1c:300:2")
+sim.my[0x51] = 1
+skhit_set_adrow(sim, 0x51, 100, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("buff_51", 5, 10, sim)
+sim = skhit_std(att=0)
+sim.sets.append("0:0x1c:500:2")   # hp >= 40% -> sin buff
+sim.my[0x51] = 1
+skhit_set_adrow(sim, 0x51, 100, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("buff_51_gate", 5, 10, sim)
+sim = skhit_std(att=0)
+skhit_set_kind(sim, 0x30, 2, 0)
+skhit_set_kind(sim, 0x32, 2, 0)
+skhit_set_adrow(sim, 0x30, 20, 0)
+skhit_set_adrow(sim, 0x32, 50, 0, row=1)
+skhit_set_adrow(sim, 5, 100, 0, row=2)
+skhit_case("buff_30_32", 5, 10, sim)
+
+# --- 0x38 (byte u2, heroe, -100) y 0x3c (blade skill 4) ----------------
+sim = skhit_std(att=0)
+sim.bidx[1] = 2
+sim.sets.append("2:0x1c0:1")
+sim.st[0x38 * 0x1A] = 1
+sim.pd[5] = 0x38
+sim.pd[6] = 50
+skhit_set_adrow(sim, 5, 100, 0)
+skhit_case("buff_38", 5, 10, sim)
+sim = skhit_std(att=0)
+sim.bidx[5] = 3
+sim.sets.append("2:0x1cc:1")
+sim.lv[4] = 1
+sim.bt[4 * 10 + 8] = 2             # tipo 2 -> v*5 = 5
+skhit_set_adrow(sim, 5, 100, 0)
+skhit_case("buff_3c", 5, 10, sim)
+
+# --- 0x52 (atacante no-heroe, objetivo heroe) ---------------------------
+sim = skhit_std()
+sim.leader = 2                     # el objetivo (record 2) es heroe
+sim.my[0x52] = 2
+sim.sets.append("2:0x1c:350:2")
+skhit_set_adrow(sim, 0x52, 50, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("buff_52", 5, 10, sim)
+sim = skhit_std()
+sim.leader = 2
+sim.sets.append("2:0x1c:350:2")   # lvl 0 -> skip
+skhit_set_adrow(sim, 0x52, 50, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("buff_52_skip", 5, 10, sim)
+
+# --- 0x2d (decide -> puro o media >>1) ----------------------------------
+sim = skhit_std(kind=9)
+skhit_set_kind(sim, 0x2D, 1, 0)
+sim.my[0x2D] = 1
+skhit_set_adrow(sim, 0x2D, 100, 0)   # decide(100) fija -> puro
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("buff_2d_puro", 5, 10, sim)
+sim = skhit_std(kind=9)
+skhit_set_kind(sim, 0x2D, 1, 0)
+sim.my[0x2D] = 0                     # lvl 0 -> v 0 -> decide(0) falsa
+skhit_set_adrow(sim, 0x2D, 100, 5)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("buff_2d_media", 5, 10, sim)
+
+# --- 0x53 (heroe, skill_party_stat / 500) -------------------------------
+sim = skhit_std(att=0)
+sim.herostat = 500
+sim.sets.append("0:0x1c:300:2")
+sim.my[0x53] = 1
+skhit_set_adrow(sim, 0x53, 100, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("buff_53", 5, 10, sim)
+sim = skhit_std(att=0)
+sim.herostat = 500
+skhit_set_adrow(sim, 5, 100, 0)
+skhit_case("buff_53_sinstats", 5, 10, sim)
+
+# --- 0x34 ABSORBE --------------------------------------------------------
+sim = skhit_std(kind=9)
+skhit_set_kind(sim, 0x34, 2, 0)
+sim.my[0x34] = 1
+skhit_set_adrow(sim, 0x34, 100, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("absorb", 5, 10, sim)
+sim = skhit_std(att=0, kind=9)
+sim.sets.append("0:0x1c:5:2")
+skhit_set_kind(sim, 0x34, 2, 0)
+sim.my[0x34] = 1
+skhit_set_adrow(sim, 0x34, 100, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("absorb_death_hero", 5, 10, sim)
+sim = skhit_std(att=0, kind=9)
+sim.mapid = 2
+sim.sets.append("0:0x1c:5:2")
+skhit_set_kind(sim, 0x34, 2, 0)
+sim.my[0x34] = 1
+skhit_set_adrow(sim, 0x34, 100, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("absorb_death_mapid", 5, 10, sim)
+sim = skhit_std(a6a=1, kind=9)
+sim.sets.append("1:0x1c:5:2")
+skhit_set_kind(sim, 0x34, 2, 0)
+sim.my[0x34] = 1
+skhit_set_adrow(sim, 0x34, 100, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("absorb_death_enemy", 5, 10, sim)
+
+# --- 0x36 BARRERA ---------------------------------------------------------
+sim = skhit_std(kind=9)
+sim.sets += ["2:0x24:34464:2", "2:0x26:1:2"]   # 100000
+skhit_set_kind(sim, 0x36, 2, 0)
+sim.my[0x36] = 1
+skhit_set_adrow(sim, 0x36, 100, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("barrier_partial", 5, 10, sim)
+sim = skhit_std(kind=9)
+sim.sets.append("2:0x24:5:2")     # barrera < dano -> se rompe
+skhit_set_kind(sim, 0x36, 2, 0)
+sim.my[0x36] = 1
+skhit_set_adrow(sim, 0x36, 100, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("barrier_break", 5, 10, sim)
+sim = skhit_std(kind=9)
+sim.sets.append("2:0x24:5:2")
+skhit_set_kind(sim, 0x36, 2, 0)
+sim.my[0x36] = 0                   # lvl 0 -> v 0 -> decide(0) falsa
+skhit_set_adrow(sim, 0x36, 100, 0)
+skhit_set_adrow(sim, 5, 100, 0, row=1)
+skhit_case("barrier_decide0", 5, 10, sim)
+
+# --- muerte / survive / flinch / mapa tipo 6 / SFX -----------------------
+sim = skhit_std()
+sim.sets.append("2:2:77:2")
+sim.sets.append("2:0x1c:3:2")
+skhit_case("kill", 5, 10, sim)
+sim = skhit_std(att=0, a6t=1)
+sim.leader = 2
+sim.mapid = 2
+sim.sets.append("2:0x1c:3:2")
+skhit_case("kill_hero_tgt", 5, 10, sim)
+sim = skhit_std()
+sim.sets.append("2:0x1c:3:2")
+sim.sets.append("2:0x12:6")       # boss: sin REWARD/EVENT
+skhit_case("kill_boss", 5, 10, sim)
+sim = skhit_std()
+sim.sets.append("2:0x1c:900:2")   # sobrevive -> flinch
+skhit_case("flinch", 5, 10, sim)
+sim = skhit_std(a6a=1)
+sim.sets.append("2:0x96:11")      # status 0xb -> return sin status 5
+sim.sets.append("2:0x1c:900:2")
+skhit_case("survive_statusB", 5, 10, sim)
+sim = skhit_std(a6a=1)
+sim.sets.append("2:0x1c:900:2")
+skhit_case("survive_enemy_att", 5, 10, sim)
+sim = skhit_std()
+sim.maptype = 6
+sim.sets.append("2:0x12:7")       # et 4 + mapa tipo 6 -> search
+sim.sets.append("2:0x1c:900:2")
+skhit_case("map6_et4_a6_1", 5, 10, sim)
+sim = skhit_std(a6t=0)
+sim.maptype = 6
+sim.sets.append("2:0x12:7")
+sim.sets.append("2:0x1c:900:2")
+skhit_case("map6_et4_a6_0", 5, 10, sim)
+sim = skhit_std()
+sim.skilluse[5 * 0x1A + 0xA] = 0x23
+sim.skilluse[5 * 0x1A + 0xB] = 0x01   # sfx 0x123 = 291
+skhit_set_adrow(sim, 5, 100, 0)
+skhit_case("sfx", 5, 10, sim)
+sim = skhit_std()
+sim.skilluse[5 * 0x1A + 0xA] = 0xFF
+sim.skilluse[5 * 0x1A + 0xB] = 0xFF   # sfx -1 -> silencio
+skhit_set_adrow(sim, 5, 100, 0)
+skhit_case("sfx_neg", 5, 10, sim)
+
+# --- tail del heroe (pick byte + gate 0x14) ------------------------------
+sim = skhit_std(att=0)
+skhit_set_adrow(sim, 5, 100, 0)
+skhit_case("tail_write", 5, 10, sim)
+sim = skhit_std(att=0)
+sim.pick = 2
+sim.sets.append("2:0x12:3")       # roster unit 2 vivo y et 1 -> skip
+skhit_set_adrow(sim, 5, 100, 0)
+skhit_case("tail_skip", 5, 10, sim)
+sim = skhit_std(att=0)
+sim.pick = 255                    # (s8)-1 y objetivo muerto -> skip
+sim.sets.append("2:0x1c:3:2")
+skhit_set_adrow(sim, 5, 100, 0)
+skhit_case("tail_neg_dead", 5, 10, sim)
+sim = skhit_std(att=0)
+sim.kindbyte = 2                  # maxdmg[(s8)2*4] = maxdmg[8]
+skhit_set_adrow(sim, 5, 100, 0)
+skhit_case("maxdmg", 5, 10, sim)
+
 if FAILS:
     print("FALLOS: %s" % ", ".join(FAILS))
     sys.exit(1)

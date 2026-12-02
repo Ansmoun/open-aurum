@@ -1942,6 +1942,259 @@ usk_adrow(sim, 5, 50, 20)
 sim.pick = 7
 usk_case("pick_previo", 5, sim)
 
+# --- u46: makeSkillEffect @0x66cd0 (skeff_*) -------------------------------
+
+MO_REAL = bytes.fromhex(
+    "050008007b007c00" "250008004c00ffff"
+    "280008007b007c00" "2b0008009600ffff")
+MV_ROWS = [(0x00,3,0x0a,0,0xff),(0x02,3,0x14,2,0xff),(0x03,3,0x16,1,0xff),
+           (0x05,7,0x19,0,0xff),(0x12,5,0x37,1,0xff),(0x14,0x0c,0x32,3,0xff),
+           (0x15,7,0x32,4,0xff),(0x18,7,0xff,5,0xff),(0x1a,4,0x0a,0,0xff),
+           (0x1b,4,0x0f,0,0xff),(0x1c,4,0x14,0,0xff),(0x07,2,0x0f,6,0xff),
+           (0x08,9,0x0f,6,0xff),(0x12,3,0x0f,6,0xff),(0x1d,3,0x0a,7,0xff),
+           (0x1e,0,0xff,5,0xff),(0x1f,0,0x32,8,0xff),(0x22,0,0xff,9,0xff),
+           (0x24,2,0x32,1,0xff),(0x25,0,0x19,0x0a,0xff),(0x26,0,0x0a,7,0xff),
+           (0x27,5,0x0a,7,0xff),(0x28,0x12,0x19,0,0xff),(0x29,7,0x32,4,0xff),
+           (0x2a,6,0x32,3,0xff),(0x2b,0x14,0x19,0,0xff)]
+MV_REAL = b"".join(bytes(r) for r in MV_ROWS)
+BDT_REAL = bytes([0,1,255,1,255,0,255,255,0,255,1,255,1,0,1,1,
+                  0,0,0,1,255,0,0,255,1,0,0,0,50,0,0,0])
+
+
+class SkeffSim:
+    def __init__(self):
+        self.pool = [bytearray(0x5C) for _ in range(50)]
+        for rec in self.pool:
+            struct.pack_into("<i", rec, 0, -1)
+        self.counts = [0] * 50
+        self.active = 0
+        self.u = Unit(0)
+        self.u.b[0] = 0
+        self.skd = bytearray(0x62 * 0x1A)
+        self.mo = None
+        self.mv = None
+        self.t12 = None
+        self.bdt = None
+        self.busy = 0
+        self.cnt = 0
+        self.sets = []
+
+    def set(self, off, val, wide=1):
+        self.sets.append("0:0x%x:%d%s" % (off, val,
+                                          ":2" if wide == 2 else ""))
+
+
+def skeff_get_object(sim):
+    for i in range(50):
+        if struct.unpack_from("<i", sim.pool[i], 0)[0] < 0:
+            struct.pack_into("<i", sim.pool[i], 0, i)
+            return i
+    return None
+
+
+def skeff_multi_object_count(sim, skill):
+    if sim.mo is None:
+        return 1
+    for i in range(4):
+        if s16(struct.unpack_from("<H", sim.mo, i * 8)[0]) == skill:
+            return s16(struct.unpack_from("<H", sim.mo, i * 8 + 2)[0])
+    return 1
+
+
+def skeff_moving_index(sim, skill):
+    if sim.mv is None:
+        return -1
+    for i in range(0x1A):
+        if s8(sim.mv[i * 5]) == skill:
+            return i
+    return -1
+
+
+def skeff_divide_direction(d, count, idx):
+    if count == 3:
+        d = (d + 1) & 0xFF
+        step = 3
+    else:
+        step = trunc_div(8, count)
+    d += (idx if idx >= 0 else 0) * step
+    while True:
+        d &= 0xFF
+        c = s8(d)
+        if c > 7:
+            d -= 8
+            continue
+        if c >= 0:
+            break
+        d += 8
+    return d
+
+
+def skeff_create_object(sim, x, y, d, skill, caster, p6):
+    ri = skeff_get_object(sim)
+    if ri is None:
+        return None
+    if sim.active < 0:
+        return None
+    ptr = 0x1E8B04 + ri * 0x5C
+    if sim.active < 50:
+        sim.counts[sim.active] = ptr
+    else:
+        struct.pack_into("<I", sim.pool[0], 0, ptr & 0xFFFFFFFF)
+    sim.active += 1
+    if sim.active > 0x32:
+        return None
+    rec = sim.pool[ri]
+    struct.pack_into("<i", rec, 8, caster)
+    rec[0x30] = 0
+    struct.pack_into("<i", rec, 4, skill)
+    struct.pack_into("<i", rec, 0x10, x)
+    struct.pack_into("<i", rec, 0x14, y)
+    struct.pack_into("<i", rec, 0x20, x)
+    struct.pack_into("<i", rec, 0x24, y)
+    rec[0xC] = d & 0xFF
+    rec[0xD] = 0
+    struct.pack_into("<i", rec, 0x28, -1)
+    struct.pack_into("<i", rec, 0x2C, p6)
+    for j in range(0, 0x28, 4):
+        struct.pack_into("<i", rec, 0x34 + j, -1)
+    return ri
+
+
+def skeff_boomerang(sim, ri, d):
+    dd = d + 1
+    while dd > 7:
+        dd -= 8
+    while dd < 0:
+        dd += 8
+    step = 0x69 if dd < 0 else 0x96
+    rec = sim.pool[ri]
+    x = struct.unpack_from("<i", rec, 0x10)[0]
+    y = struct.unpack_from("<i", rec, 0x14)[0]
+    dx = s8(sim.bdt[dd * 2])
+    dy = s8(sim.bdt[dd * 2 + 1])
+    struct.pack_into("<i", rec, 0x18, x + step * dx)
+    struct.pack_into("<i", rec, 0x1C, y + step * dy)
+
+
+def skeff_mirror(sim, skill):
+    L = []
+    sb = s8(skill & 0xFF)
+    count = skeff_multi_object_count(sim, sb)
+    midx = skeff_moving_index(sim, sb)
+    sfx = s16(struct.unpack_from("<H", sim.skd, sb * 0x1A + 8)[0])
+    if sfx >= 0:
+        L.append("SFX %d" % sfx)
+    dirbase = s8(sim.u.b[0x97])
+    x = s16(struct.unpack_from("<H", sim.u.b, 0x92)[0])
+    y = s16(struct.unpack_from("<H", sim.u.b, 0x94)[0])
+    caster = s8(sim.u.b[0])
+    for i in range(count):
+        d = skeff_divide_direction(dirbase, count, i)
+        p6 = (s16(struct.unpack_from("<H", sim.t12, sb * 0x12)[0])
+              if sim.t12 is not None else 0)
+        ri = skeff_create_object(sim, x, y, d, sb, caster, p6)
+        if ri is None:
+            break
+        sim.pool[ri][0xD] = i & 0xFF
+        if midx >= 0 and sim.mv is not None and sim.mv[midx * 5 + 3] == 2:
+            skeff_boomerang(sim, ri, d)
+    L.append("CNT %d" % sim.active)
+    for i in range(50):
+        if struct.unpack_from("<i", sim.pool[i], 0)[0] >= 0:
+            L.append("REC %d %s" % (i, bytes(sim.pool[i][4:]).hex()))
+    return L
+
+
+def skeff_case(tag, skill, sim):
+    for tok in sim.sets:
+        parts = tok.split(":")
+        off = int(parts[1], 0)
+        val = int(parts[2], 0)
+        wide = int(parts[3], 0) if len(parts) > 3 else 1
+        if wide == 2:
+            sim.u.w16(off, val)
+        else:
+            sim.u.b[off] = val & 0xFF
+    for i in range(sim.busy):
+        struct.pack_into("<i", sim.pool[i], 0, i)
+    sim.active = sim.cnt
+    flags = []
+    if sim.sets:
+        flags.append("set=" + ",".join(sim.sets))
+    if sim.busy:
+        flags.append("busy=%d" % sim.busy)
+    if sim.cnt:
+        flags.append("cnt=%d" % sim.cnt)
+    for name, buf in (("skd", sim.skd), ("mo", sim.mo), ("mv", sim.mv),
+                      ("t12", sim.t12), ("bdt", sim.bdt)):
+        if buf is not None:
+            flags.append("%s=%s" % (name, bytes(buf).hex()))
+    p = subprocess.run([BIN, ASSETS, "skilleffect", str(skill)] + flags,
+                       capture_output=True, text=True)
+    want = skeff_mirror(sim, skill)
+    got = p.stdout.splitlines()
+    if got != want or p.returncode != 0:
+        FAILS.append("skeff_%s" % tag)
+        print("FALLA skeff %s (rc=%d)" % (tag, p.returncode))
+        for i in range(max(len(got), len(want))):
+            g = got[i] if i < len(got) else "<falta>"
+            w = want[i] if i < len(want) else "<falta>"
+            if g != w:
+                print("  linea %d: got %r want %r" % (i, g, w))
+    else:
+        print("OK skeff_%s" % tag)
+
+
+sim = SkeffSim()
+skeff_case("basic", 1, sim)
+
+sim = SkeffSim(); sim.mo = MO_REAL; sim.set(0x97, 2)
+skeff_case("multiobj5", 5, sim)
+
+sim = SkeffSim(); sim.mo = MO_REAL
+skeff_case("multiobj_fallback", 9, sim)
+
+sim = SkeffSim(); sim.mo = struct.pack("<hhhh", 7, 3, 0, 0); sim.set(0x97, 5)
+skeff_case("count3", 7, sim)
+
+sim = SkeffSim(); sim.set(0x97, 255)
+skeff_case("negdir", 1, sim)
+
+sim = SkeffSim(); sim.mo = struct.pack("<hhhh", 7, 3, 0, 0)
+sim.set(0x97, 255)
+skeff_case("negdir3", 7, sim)
+
+sim = SkeffSim(); sim.skd = bytearray(0x62 * 0x1A)
+struct.pack_into("<h", sim.skd, 3 * 0x1A + 8, -1)
+skeff_case("sfx_neg", 3, sim)
+
+sim = SkeffSim(); sim.mv = MV_REAL; sim.bdt = BDT_REAL
+sim.set(0x97, 3); sim.set(0x92, 100, 2); sim.set(0x94, 50, 2)
+skeff_case("boom", 2, sim)
+
+sim = SkeffSim(); sim.mv = MV_REAL; sim.bdt = BDT_REAL
+sim.set(0x97, 6); sim.set(0x92, -5, 2); sim.set(0x94, 9, 2)
+skeff_case("boom_dir7", 2, sim)
+
+sim = SkeffSim(); sim.mv = MV_REAL; sim.set(0x97, 2)
+skeff_case("noboom", 5, sim)
+
+sim = SkeffSim(); sim.busy = 50
+skeff_case("pool_full", 1, sim)
+
+sim = SkeffSim(); sim.cnt = 0x32
+skeff_case("cnt50", 1, sim)
+
+sim = SkeffSim(); sim.busy = 2; sim.mo = MO_REAL; sim.set(0x97, 1)
+skeff_case("busy_partial", 5, sim)
+
+sim = SkeffSim(); sim.set(0, 0x80); sim.set(0x92, -3, 2); sim.set(0x94, -7, 2)
+skeff_case("neg_xy_caster", 1, sim)
+
+sim = SkeffSim(); sim.t12 = bytearray(0x62 * 0x12)
+struct.pack_into("<h", sim.t12, 9 * 0x12, 23)
+skeff_case("p6", 9, sim)
+
 if FAILS:
     print("FALLOS: %s" % ", ".join(FAILS))
     sys.exit(1)

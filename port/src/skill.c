@@ -15,6 +15,7 @@
 
 #include "blade.h"
 #include "combat.h"
+#include "move.h"
 #include "skill.h"
 
 static short rd_s16(const unsigned char *p, int off)
@@ -465,4 +466,174 @@ int skill_use(const SkillUseEnv *env, const struct BladeEnv *benv,
     if (env->make_skill_effect)
         env->make_skill_effect(env->ud, u);
     return 1;
+}
+
+/* ---- makeSkillEffect @0x66cd0 (u46) + helpers ---- */
+
+/* getMultiObjectCount @0x66a28: tabla 4 x {s16 skill, s16 count}
+ * (stride 8, *(GOT 0x79bd0) -> 0xd91a8); devuelve el count de la
+ * primera fila cuyo skill (s16, ldrsh @0x56a38) coincide con el
+ * parametro, o 1 si ninguna (movs r0,#1 @0x56a4a). */
+int skill_multi_object_count(const SkillFxEnv *env, int skill)
+{
+    if (!env || !env->multiobj_tbl)
+        return 1;
+    for (int i = 0; i < 4; i++) {
+        if (rd_s16(env->multiobj_tbl, i * 8) == skill)
+            return rd_s16(env->multiobj_tbl, i * 8 + 2);
+    }
+    return 1;
+}
+
+/* getMovingSkillIndex @0x66a04: tabla 26 filas de 5 B (*(GOT
+ * 0x79bcc) -> 0xdd00c); devuelve el indice de la fila cuyo byte 0
+ * (ldrsb, s8 @0x56a10) coincide con el skill, o -1 (rsbs @0x56a1e).
+ * Port unico: blade_get_moving_skill_index delega aqui. */
+int skill_moving_index(const unsigned char *tbl, int skill)
+{
+    if (!tbl)
+        return -1;
+    for (int i = 0; i < 0x1a; i++) {
+        if ((int)(signed char)tbl[i * 5] == skill)
+            return i;
+    }
+    return -1;
+}
+
+/* getDivideDirection @0x70e16: si count == 3, dir = (dir+1)&0xff
+ * (@0x60e20..24) y paso 3 (r0 = r1 @0x60e26); si no, paso =
+ * 8/count (__divsi3(8, count) @0x60e4e, division trunc). Suma
+ * (idx >= 0 ? idx : 0) * paso (mvns/asrs #31/ands @0x60e28..2e) y
+ * envuelve a 0..7 con aritmetica de char (loop @0x60e32..48:
+ * (s8)dir > 7 -> -8; (s8)dir < 0 -> +8, con &0xff en cada vuelta). */
+int skill_divide_direction(int dir, int count, int idx)
+{
+    int step;
+
+    if (count == 3) {
+        dir = (dir + 1) & 0xff;
+        step = 3;
+    } else {
+        step = 8 / count;
+    }
+    dir += (idx >= 0 ? idx : 0) * step;
+    for (;;) {
+        dir &= 0xff;
+        if ((signed char)dir > 7) {
+            dir -= 8;
+            continue;
+        }
+        if ((signed char)dir >= 0)
+            break;
+        dir += 8;
+    }
+    return dir;
+}
+
+/* createSkillObject @0x7b8b8: toma record via getSkillObject (bl
+ * 0x6b88c), lo anade al array de activos (*(GOT 0x79e3c) ->
+ * 0x1e8a3c) con el contador (*(GOT 0x79e40) -> 0x1e8a38; gate < 0
+ * @0x6b8d2 y nuevo valor > 0x32 @0x6b8e4 -> NULL) e inicializa:
+ * +4 skill, +8 caster, +0xc dir, +0xd 0, +0x10/0x14 y +0x20/0x24
+ * x/y, +0x28 -1, +0x2c p6, +0x30 0 (byte), +0x34..+0x58 -1 (10
+ * words, loop @0x6b90e..16). */
+unsigned char *skill_create_object(const SkillFxEnv *env, int x, int y,
+                                   int dir, int skill, int caster,
+                                   int p6)
+{
+    const SkillObjEnv *so;
+    unsigned char *rec;
+    int cnt;
+
+    if (!env || !env->sobj)
+        return NULL;
+    so = env->sobj;
+    rec = skill_get_object(so);
+    if (!rec || !so->active_count || !so->counts)
+        return NULL;
+    cnt = *so->active_count;
+    if (cnt < 0)
+        return NULL;
+    so->counts[cnt] = (unsigned int)(size_t)rec;
+    cnt++;
+    *so->active_count = cnt;
+    if (cnt > 0x32)
+        return NULL;
+    *(int *)(rec + 0x8) = caster;
+    rec[0x30] = 0;
+    *(int *)(rec + 0x4) = skill;
+    *(int *)(rec + 0x10) = x;
+    *(int *)(rec + 0x14) = y;
+    *(int *)(rec + 0x20) = x;
+    *(int *)(rec + 0x24) = y;
+    rec[0xc] = (unsigned char)dir;
+    rec[0xd] = 0;
+    *(int *)(rec + 0x28) = -1;
+    *(int *)(rec + 0x2c) = p6;
+    for (int j = 0; j != 0x28; j += 4)
+        *(int *)(rec + 0x34 + j) = -1;
+    return rec;
+}
+
+/* setBoomerangInitPos @0x66c94: dir+1 via getRotateDirection (bl
+ * 0x60dfe con r1 = 1) y offsets de la tabla de pares s8 (*(GOT
+ * 0x79490) -> 0x7d8c0): paso 0x96, o 0x69 si el dir rotado es
+ * negativo (lsls r0,#31 / bpl @0x56ca2..a6); +0x18 = +0x10 +
+ * paso*(s8)tbl[d*2], +0x1c = +0x14 + paso*(s8)tbl[d*2+1]
+ * (@0x56cb2..c8). */
+void skill_boomerang_init_pos(const SkillFxEnv *env, unsigned char *obj,
+                              int dir)
+{
+    int d, step;
+
+    if (!env || !env->boom_dir_tbl || !obj)
+        return;
+    d = move_rotate_direction(dir, 1);
+    step = d < 0 ? 0x69 : 0x96;
+    *(int *)(obj + 0x18) = *(int *)(obj + 0x10) +
+        step * (int)(signed char)env->boom_dir_tbl[d * 2];
+    *(int *)(obj + 0x1c) = *(int *)(obj + 0x14) +
+        step * (int)(signed char)env->boom_dir_tbl[d * 2 + 1];
+}
+
+/* makeSkillEffect @0x66cd0: skill = (s8)u[0x98] (ldrsb @0x56cd4);
+ * sfx = (s16)SKILL_DATA[skill*0x1a+8] (ldrsh @0x56cf8 via *(GOT
+ * 0x795cc); NOTA +8, no +0xa como el sfx de skillHitUnit) >= 0 ->
+ * play(sfx, 0) (bl 0x58a20); para i en 0..count-1 con count =
+ * getMultiObjectCount(skill): dir = getDivideDirection((s8)u[0x97],
+ * count, i) (bl 0x60e16) y objeto = createSkillObject(x, y, dir,
+ * skill, caster, p6) con x/y = (s16)u[0x92]/u[0x94] (ldrsh
+ * @0x56d24/8), caster = (s8)u[0] (ldrsb @0x56d2c) y p6 =
+ * (s16)tbl0x12[skill*0x12] (ldrsh @0x56d38 via *(GOT 0x79bf8));
+ * objeto NULL -> corte (beq 0x56d6e); obj[0xd] = (u8)i (strb
+ * @0x56d48) y si midx >= 0 y moving_tbl[midx*5+3] == 2 (ldrb @0x56d5a)
+ * -> setBoomerangInitPos(obj, dir) (bl 0x56c94). */
+void skill_make_effect(const SkillFxEnv *env, unsigned char *u)
+{
+    int skill, count, midx, sfx;
+
+    if (!env || !u)
+        return;
+    skill = (signed char)u[0x98];
+    count = skill_multi_object_count(env, skill);
+    midx = skill_moving_index(env->moving_tbl, skill);
+    if (env->skill_data) {
+        sfx = rd_s16(env->skill_data, skill * 0x1a + 8);
+        if (sfx >= 0 && env->play)
+            env->play(env->ud, sfx, 0);
+    }
+    for (int i = 0; i < count; i++) {
+        int dir = skill_divide_direction((signed char)u[0x97], count, i);
+        int p6 = env->tbl0x12 ? rd_s16(env->tbl0x12, skill * 0x12) : 0;
+        unsigned char *obj = skill_create_object(env, rd_s16(u, 0x92),
+                                                 rd_s16(u, 0x94), dir,
+                                                 skill,
+                                                 (signed char)u[0], p6);
+        if (!obj)
+            break;
+        obj[0xd] = (unsigned char)i;
+        if (midx >= 0 && env->moving_tbl &&
+            env->moving_tbl[midx * 5 + 3] == 2)
+            skill_boomerang_init_pos(env, obj, dir);
+    }
 }

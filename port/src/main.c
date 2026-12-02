@@ -2143,6 +2143,17 @@ int main(int argc, char **argv)
         hud_free();
         return 0;
     }
+    if (!strcmp(argv[2], "helem")) {
+        /* helem <a> <b> <c> <d> <elem> — hitElementDamage @0x47664. */
+        if (argc < 8) {
+            fprintf(stderr, "helem necesita <a> <b> <c> <d> <elem>\n");
+            return 2;
+        }
+        printf("HELEM %d\n", combat_hit_element_damage(
+                   atoi(argv[3]), atoi(argv[4]), atoi(argv[5]),
+                   atoi(argv[6]), atoi(argv[7])));
+        return 0;
+    }
     if (!strcmp(argv[2], "melee")) {
         /* melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N]
          * [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1|2 src=N]

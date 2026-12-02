@@ -697,6 +697,24 @@ check("S5 close-slot-vacio",
       ["find=2", "src=1", "set=2:0:255"],
       1, 0, (-1,), 0, 0, 2, "2:0:255", src=1)
 
+# E: hitElementDamage @0x57664 (elemento (s8) 5o arg, x3 por caso:
+# 1->a, 2->c, 3->b, 4->d, resto 0).
+for a, b, c, d, el, want in ((10, 20, 30, 40, 1, 30),
+                             (10, 20, 30, 40, 2, 90),
+                             (10, 20, 30, 40, 3, 60),
+                             (10, 20, 30, 40, 4, 120),
+                             (10, 20, 30, 40, 0, 0),
+                             (10, 20, 30, 40, 5, 0),
+                             (-3, 0, 0, 0, 1, -9)):
+    p = subprocess.run([BIN, ASSETS, "helem", str(a), str(b), str(c),
+                        str(d), str(el)], capture_output=True, text=True)
+    if p.stdout != "HELEM %d\n" % want or p.returncode != 0:
+        FAILS.append("helem_%d" % el)
+        print("FALLA helem %d,%d,%d,%d,%d: %r" % (a, b, c, d, el,
+                                                  p.stdout))
+    else:
+        print("OK helem_%d" % el)
+
 if FAILS:
     print("FALLOS: %s" % ", ".join(FAILS))
     sys.exit(1)

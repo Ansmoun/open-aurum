@@ -682,3 +682,19 @@ Se anade golden directo: CLI `skill rdir rd=<dir> rn=<delta>` ->
 `RDIR %d`, con 10 casos en `tests/skill_test.py` (wrap +, wrap -,
 (s8) truncado, idempotencia). Espejo: normalizacion (dir+delta) a
 0..7 con aritmetica de char (mismo contrato que @0x60dfe ELF).
+
+### 12.7 hitElementDamage @0x57664 (u40, PORTADO 1:1)
+
+`int combat_hit_element_damage(int a, int b, int c, int d, int elem)`
+(combat.c). Asm @0x47664 ELF: el elemento es el 5o argumento (byte con
+signo en [sp,#0xc]); jump table via `__gnu_thumb1_case_uqi`
+(bl 0x6e990) sobre (elem - 1) con rango 0..3:
+
+- 1 -> a * 3, 2 -> c * 3, 3 -> b * 3, 4 -> d * 3, resto -> 0
+  (r5 = 0 por defecto y bhi del rango).
+
+Nota: el orden de casos NO es (a,b,c,d) secuencial; 2 y 3 estan
+cruzados en el binario (r2 = 3er arg, r1 = 2do arg).
+
+Golden: `tests/attack_test.py` +7 escenarios helem_* (4 elementos,
+default 0 y 5, negativo). CLI `helem <a> <b> <c> <d> <elem>`.

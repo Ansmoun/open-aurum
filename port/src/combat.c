@@ -85,6 +85,25 @@ int combat_within_range(int x1, int y1, int x2, int y2)
     return (x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2);
 }
 
+/* hitElementDamage @0x57664 (ELF 0x47664): dano elemental x3 segun el
+ * elemento ((s8) 5o arg; jump table via __gnu_thumb1_case_uqi):
+ * 1 -> a*3, 2 -> c*3, 3 -> b*3, 4 -> d*3, resto 0. */
+int combat_hit_element_damage(int a, int b, int c, int d, int elem)
+{
+    switch ((signed char)elem) {
+    case 1:
+        return a * 3;
+    case 2:
+        return c * 3;
+    case 3:
+        return b * 3;
+    case 4:
+        return d * 3;
+    default:
+        return 0;
+    }
+}
+
 /* closeUnitBetweenPoint @0x57cfc (replica literal). */
 unsigned combat_close_unit_between_point(int px, int py, int w, int h,
                                          int ux, int uy)

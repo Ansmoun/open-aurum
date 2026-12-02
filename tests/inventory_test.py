@@ -2047,6 +2047,50 @@ def main():
         assert got == want, ("csk", vals, got, want)
         checks += 1
 
+    # isRecipeAll @0x64fc0 + isCardAll @0x64fdc.
+    def mirror_rcpall(bs):
+        for v in bs:
+            if (v & 0xFF) == 0:
+                return 0
+        return 1
+
+    def mirror_cardall(ids):
+        for i in range(96):
+            v = ids[i] if i < len(ids) else 0
+            if s16(v & 0xFFFF) < 0:
+                return 0
+        return 1
+
+    rcp_cases = [
+        [1] * 30,
+        [255] * 30,
+        [1] * 15 + [0] + [1] * 14,
+        [0] + [1] * 29,
+        [1] * 29 + [0],
+        [7] * 30,
+    ]
+    for bs in rcp_cases:
+        got = int(run("rcpall", *bs))
+        want = mirror_rcpall(bs)
+        assert got == want, ("rcpall", bs, got, want)
+        checks += 1
+
+    card_cases = [
+        [],
+        [-1] + [5] * 95,
+        [5] * 95 + [-1],
+        [5] * 96,
+        [5] * 96 + [-1],
+        [5] * 103 + [-1],
+        [-32768] + [1] * 95,
+        [5] * 50 + [-2] + [5] * 45,
+    ]
+    for ids in card_cases:
+        got = int(run("cardall", len(ids), *ids))
+        want = mirror_cardall(ids)
+        assert got == want, ("cardall", ids, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

@@ -806,3 +806,22 @@ int inven_get_food_group_item_id(void);
  *   (nvals=0 -> puntero NULL para cubrir el primer retorno).
  */
 int inven_get_crystal_socket_count(const short *rec);
+
+/* ------------------------------------------------------------------ */
+/* SS16 (u16): isRecipeAll @0x64fc0 + isCardAll @0x64fdc (ELF; forma
+ * Ghidra +0x10000).
+ *
+ * int isRecipeAll(void): recorre 30 bytes de 0x110c50 (GOT ELF
+ *   0x794b8, global nueva inven_recipe_slot_used[30]); el primer byte
+ *   == 0 -> 0 (beq @0x64fcc -> bx lr con r0 = 0); agota 30 -> 1
+ *   (movs @0x64fd4).
+ *
+ * int isCardAll(void): recorre inven_card (GOT 0x79314 -> 0x120646)
+ *   con paso 0x6a mientras r2 != 0x9f<<6 = 0x27c0 = 96*0x6a: 96
+ *   records (los slots 96..103 del array de 104 NO se escanean).
+ *   Algun (s16)card[i][0] < 0 (ldrsh @0x64fea, blt @0x64fee) -> 0;
+ *   todos >= 0 -> 1.
+ */
+extern unsigned char inven_recipe_slot_used[30];   /* 0x110c50 */
+int inven_is_recipe_all(void);
+int inven_is_card_all(void);

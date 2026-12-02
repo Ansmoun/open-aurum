@@ -987,6 +987,27 @@ int main(int argc, char **argv)
         printf("%d\n", inven_get_crystal_socket_count(nvals ? vals : 0));
         return 0;
     }
+    if (!strcmp(argv[1], "rcpall") && argc == 32) {
+        int i;
+
+        for (i = 0; i < 30; i++)
+            inven_recipe_slot_used[i] = (unsigned char)atoi(argv[2 + i]);
+        printf("%d\n", inven_is_recipe_all());
+        return 0;
+    }
+    if (!strcmp(argv[1], "cardall") && argc >= 3) {
+        int nids = atoi(argv[2]);
+        int i;
+
+        if (nids < 0 || nids > 104 || argc != 3 + nids)
+            return 2;
+        memset(inven_card, 0, (size_t)INVEN_CARD_SLOTS *
+               INVEN_RECORD_STRIDE);
+        for (i = 0; i < nids; i++)
+            put_s16(inven_card[i], atoi(argv[3 + i]));
+        printf("%d\n", inven_is_card_all());
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

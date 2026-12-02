@@ -1871,3 +1871,40 @@ int inven_get_crystal_socket_count(const short *rec)
     }
     return count;                                   /* pop @0x643ac */
 }
+
+/* ============ SS16 (u16): isRecipeAll + isCardAll ======================= */
+
+unsigned char inven_recipe_slot_used[30];    /* 0x110c50 (GOT ELF 0x794b8) */
+
+/* isRecipeAll @0x64fc0 (ELF, Thumb, verificado con capstone): recorre
+ * 30 bytes de 0x110c50 (ldrb @0x64fc8); el PRIMER byte == 0 devuelve 0
+ * (beq @0x64fcc -> bx lr con r0 = 0); si agota los 30 -> 1 (movs
+ * @0x64fd4). */
+int inven_is_recipe_all(void)
+{
+    int i;                                          /* movs r2,#0 @0x64fc2 */
+
+    for (i = 0; i < 30; i++) {                      /* cmp #0x1e @0x64fd0 */
+        if (inven_recipe_slot_used[i] == 0)         /* ldrb @0x64fc8 */
+            return 0;                               /* beq @0x64fcc */
+    }
+    return 1;                                       /* movs r0,#1 @0x64fd4 */
+}
+
+/* isCardAll @0x64fdc (ELF, Thumb, verificado con capstone): recorre
+ * inven_card (GOT 0x79314 -> 0x120646) con paso 0x6a mientras
+ * r2 != 0x9f<<6 = 0x27c0 = 96*0x6a: OJO, son 96 records, no los 104
+ * slots del array (los slots 96..103 NO se escanean). Si algun
+ * (s16)card[i][0] < 0 (ldrsh @0x64fea, blt @0x64fee) -> 0 (movs
+ * @0x64ffa); si todos >= 0 -> 1 (movs @0x64ff6). */
+int inven_is_card_all(void)
+{
+    int i;                                          /* movs r2,#0 @0x64fe2 */
+
+    for (i = 0; i < 96; i++) {                      /* 0x27c0/0x6a = 96 */
+        if ((short)(inven_card[i][0] |
+                    (inven_card[i][1] << 8)) < 0)   /* ldrsh/blt @0x64fea */
+            return 0;                               /* movs r0,#0 @0x64ffa */
+    }
+    return 1;                                       /* movs r0,#1 @0x64ff6 */
+}

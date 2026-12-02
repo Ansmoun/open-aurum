@@ -112,7 +112,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x63b4c | 0x73b4c | `getItemSellPrice` | PORTADA | item.c, item.h, main.c … |
 | 0x37b5c | 0x47b5c | `handleShopPopup` | PORTADA | main.c, shop.c, shop.h |
 | 0x65004 | 0x75004 | `initUsingCrystalSlotInfo` | FALTANTE | — |
-| 0x64fc0 | 0x74fc0 | `isRecipeAll` | FALTANTE | — |
+| 0x64fc0 | 0x74fc0 | `isRecipeAll` | PORTADA | inventory.c, inventory.h |
 | 0x654dc | 0x754dc | `moveItemShopToInven` | PORTADA | main.c, shop.c, shop.h |
 | 0x62840 | 0x72840 | `removeShopItem` | PORTADA | shop.c, shop.h |
 | 0x2bd24 | 0x3bd24 | `sellMultiItemPopupKey` | PORTADA | shop.c, shop.h |
@@ -556,7 +556,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x63894 | 0x73894 | `getWeaponItemType` | PORTADA | inventory.c, item.c, item.h |
 | 0x4aa30 | 0x5aa30 | `handleGameOverUseItem` | FALTANTE | — |
 | 0x6263c | 0x7263c | `initItemFunction` | FALTANTE | — |
-| 0x64fdc | 0x74fdc | `isCardAll` | FALTANTE | — |
+| 0x64fdc | 0x74fdc | `isCardAll` | PORTADA | inventory.c, inventory.h |
 | 0x65144 | 0x75144 | `itemCountPlusIdx` | PORTADA | inventory.c, inventory.h |
 | 0x2db30 | 0x3db30 | `itemSelectPopupKey` | FALTANTE | — |
 | 0x2dc50 | 0x3dc50 | `itemSelectPopupTouch` | FALTANTE | — |

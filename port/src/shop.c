@@ -5190,3 +5190,289 @@ void shop_draw_forge_inchant(Shop *s)
     /* drawCancelButton @0x60bdc (bl @0x419ca): touch-only, omitido en
      * PC (precedent selecthero.c:277). EXIT @0x419ce-d0. */
 }
+
+/* =================== forja: dispatcher handleForge (u24) ================= */
+
+/* getItemSelectIndex @ELF 0x28324..0x2832e (Ghidra 0x38324): ldr r3,
+ * [pc,#8] @0x28324 (slot 0x28330, W = 0x12da; add r3,pc @0x28326 ->
+ * base 0x2832a -> GOT 0x79604 -> 0x10eafe); ldr r3,[r3] @0x28328;
+ * movs r2,#0 @0x2832a; ldrsh r0,[r3,r2] @0x2832c; bx lr @0x2832e. */
+int shop_get_item_select_index(const Shop *s)
+{
+    return (int)(int16_t)s->g_10eafe;
+}
+
+/* Bloque comun del evento 0x13 @0x41ece..0x41f18: popup de seleccion de
+ * item sobre items_123b4a y re-colocacion del cursor de la forja. */
+static void forge_item_select_popup(Shop *s)
+{
+    const uint8_t *tab;
+    int idx, t;
+
+    s->disp_count++;                        /* bl 0x3221c @0x41ed2 */
+    if (s->draw_item_select_popup)
+        s->draw_item_select_popup(s->items_123b4a);
+                                            /* r0 = *(GOT 0x792e8 =
+                                             * items_123b4a) @0x41ece-d0 */
+    s->dispt_count++;                       /* bl 0x2dc50 @0x41ed6 */
+    if (s->item_select_popup_touch)
+        s->item_select_popup_touch();
+    s->dispk_count++;                       /* bl 0x2db30 @0x41eda */
+    if (s->item_select_popup_key)
+        s->item_select_popup_key();
+    idx = shop_get_item_select_index(s);    /* bl 0x28324 @0x41ede */
+    if (idx < 0)                            /* cmp r0,#0; blt @0x41ee2-4 */
+        return;                             /* b 0x41f40 */
+    t = (int8_t)s->g_10ea4f;                /* ldrb @0x41ef0 + lsls/asrs
+                                             * @0x41ef4-6 (slot 0x79638) */
+    tab = s->tab_11c948;                    /* ldr r2,[r2] @0x41ef2 (slot
+                                             * 0x796e0; doble indireccion) */
+    s->g_10e9d0 = tab ? tab[t] : (uint8_t)0;
+                                            /* ldrb r2,[r2,r3] @0x41ef8;
+                                             * strb @0x41efe (slot 0x79760);
+                                             * sustitucion NULL del port */
+    s->g_10ea3d = 1;                        /* movs r2,#1 @0x41f02; strb
+                                             * @0x41f06 (slot 0x796fc) */
+    forge_set_popup_type(s, 0);             /* movs r0,#0 @0x41eea; bl
+                                             * 0x29e14 @0x41f08 */
+    s->fti_count++;                         /* bl 0x638dc @0x41f0c */
+    if (s->free_tmp_item_inven)
+        s->free_tmp_item_inven();
+    do_play(s, 0x1b, 0);                    /* movs r0,#0x1b; movs r1,#0;
+                                             * bl 0x58a20 @0x41f10-14 */
+}
+
+/* Bloque comun del evento 0x14 confirmado @0x41f26..0x41f3a. */
+static void forge_process_item(Shop *s)
+{
+    int x = s->screen_a - 0x5a;             /* ldr r0,[r3] @0x41f2a (slot
+                                             * 0x79210) + subs #0x5a
+                                             * @0x41f2e */
+    int y = s->screen_b - 0x29;             /* ldr r1,[r3] @0x41f32 (slot
+                                             * 0x79214) + subs #0x29
+                                             * @0x41f34 */
+
+    s->dpro_count++;                        /* bl 0x39e24 @0x41f36 */
+    s->dpro_last_x = x;
+    s->dpro_last_y = y;
+    if (s->draw_process_item)
+        s->draw_process_item(x, y);
+}
+
+/* drawBasePopup @ELF 0x2b2d8 (bl @0x41f3c, rama "otro" del dispatcher). */
+static void forge_draw_base_popup(Shop *s)
+{
+    s->dbp_count++;
+    if (s->draw_base_popup)
+        s->draw_base_popup();
+}
+
+/* Cola de los eventos 0x15 de crystal/equip: setPopupType(0x14) + strh
+ * en 0x10ea54 + strb 0 en 0x106754 (@0x41e8e..0x41ea4; el strh recibe
+ * 0x8b desde la rama crystal via b 0x41dfe -> 0x41e9a y 0x8c desde la
+ * rama equip @0x41e96). */
+static void forge_craft_popup_confirm(Shop *s, int id)
+{
+    forge_set_popup_type(s, 0x14);          /* movs r0,#0x14 @0x41df2/
+                                             * 0x41e8e; bl 0x29e14
+                                             * @0x41df4/0x41e90 */
+    s->g_10ea54 = (uint16_t)id;             /* movs r2,#0x8b/0x8c
+                                             * @0x41dfa/0x41e96; strh
+                                             * @0x41e9a (slot 0x79734) */
+    s->g_106754 = 0;                        /* movs r2,#0 @0x41e9e; strb
+                                             * @0x41ea2 (slot 0x79838) */
+}
+
+/* handleForge @ELF 0x41d30..0x41f40 (Ghidra 0x51d30): dispatcher de la
+ * forja. push {r0,r1,r2,r4,r5,lr} @0x41d30 guarda param_1/param_2 y el
+ * pop {r0,r1,r2,r4,r5,pc} @0x41f40 restaura param_1 en r0 (ret = type).
+ * state = (s8)*(u8*)*(GOT 0x79558 -> 0x10e9d1) @0x41d34-3e; guard
+ * unsigned cmp #5; bls @0x41d40-2. Switch __gnu_thumb1_case_uhi (bl
+ * 0x6e9a4 @0x41d46) con tabla @0x41d4a = {6,0x1d,0x34,0x63,0xfb,0xb5}:
+ * 0 soketting / 1 inchant / 2 crystal / 3 equip / 4 return / 5 melting. */
+int shop_handle_forge(Shop *s, int type)
+{
+    unsigned state = (unsigned)(int)(int8_t)s->g_10e9d1;
+                                            /* ldrsb r0,[r3,#0] @0x41d3e
+                                             * (slot 0x79558) */
+
+    if (state > 5)                          /* cmp r0,#5; bls @0x41d40-2 */
+        return type;                        /* b 0x41f40 */
+    switch (state) {                        /* tabla @0x41d4a */
+    case 0:                                 /* 0x41d56 */
+        shop_draw_forge_soketting(s);       /* bl 0x41a2c @0x41d56 */
+        if (type == 0x13) {                 /* cmp r5,#0x13 @0x41d5a */
+            forge_item_select_popup(s);     /* b 0x41ece */
+            return type;                    /* b 0x41f40 */
+        }
+        if (type == 0x14) {                 /* cmp r5,#0x14 @0x41d60 */
+            if ((int16_t)s->g_10ea54 == 0x83)
+                                            /* ldrsh @0x41d7a (slot
+                                             * 0x79734); cmp #0x83
+                                             * @0x41d7c; beq 0x41d82 */
+                forge_process_item(s);      /* b 0x41f26 */
+            return type;                    /* b 0x41f40 */
+        }
+        if (type == 0) {                    /* cmp r5,#0 @0x41d64 */
+            shop_forge_soketting_touch(s);  /* bl 0x381fc @0x41d6a */
+            shop_forge_soketting_key(s);    /* bl 0x38138 @0x41d6e */
+            return type;                    /* b 0x41f40 @0x41d72 */
+        }
+        forge_draw_base_popup(s);           /* b 0x41f3c: bl 0x2b2d8 */
+        return type;
+    case 1:                                 /* 0x41d84 */
+        shop_draw_forge_inchant(s);         /* bl 0x41504 @0x41d84 */
+        if (type == 0x13) {                 /* cmp r5,#0x13 @0x41d88 */
+            forge_item_select_popup(s);     /* b 0x41ece */
+            return type;
+        }
+        if (type == 0x14) {                 /* cmp r5,#0x14 @0x41d8e */
+            if ((int16_t)s->g_10ea54 == 0x84)
+                                            /* ldrsh @0x41da8; cmp #0x84
+                                             * @0x41daa-c */
+                forge_process_item(s);
+            return type;
+        }
+        if (type == 0) {                    /* cmp r5,#0 @0x41d92 */
+            shop_forge_enchant_touch(s);    /* bl 0x37f40 @0x41d98 */
+            shop_forge_enchant_key(s);      /* bl 0x37d68 @0x41d9c */
+            return type;                    /* b 0x41f40 @0x41da0 */
+        }
+        forge_draw_base_popup(s);
+        return type;
+    case 2:                                 /* 0x41db2 */
+        shop_draw_forge_crystal_craft(s);   /* bl 0x382ec @0x41db2 */
+        if (type == 0x14) {                 /* cmp r5,#0x14 @0x41db6 */
+            if ((int16_t)s->g_10ea54 == 0x8b)
+                                            /* ldrsh @0x41e06; cmp #0x8b
+                                             * @0x41e08-c */
+                forge_process_item(s);
+            return type;
+        }
+        if (type == 0x15) {                 /* cmp r5,#0x15 @0x41dba */
+            int idx;
+                                            /* 0x41dce */
+            shop_draw_craft_crystal_popup(s);
+                                            /* bl 0x2f684 @0x41dce */
+            shop_craft_item_popup_touch(s); /* bl 0x28344 @0x41dd2 */
+            if (shop_craft_item_popup_key(s) == 0)
+                                            /* bl 0x2b274 @0x41dd6; cmp
+                                             * r0,#0; bne @0x41dda-c */
+                return type;                /* b 0x41f40 @0x41dde */
+            idx = (int8_t)s->g_10ea3d;      /* ldrsb @0x41de2-6 (slot
+                                             * 0x796fc) */
+            if (shop_get_check_craft_crystal(s, idx) != 0) {
+                                            /* bl 0x283a0 @0x41de8; cmp
+                                             * r0,#0; bne @0x41dec-ee */
+                forge_craft_popup_confirm(s, 0x8b);
+                                            /* setPopupType(0x14) +
+                                             * strh 0x8b + strb 0 */
+            }
+            return type;                    /* b 0x41f40 @0x41df0 */
+        }
+        if (type == 0) {                    /* cmp r5,#0 @0x41dbe */
+            shop_forge_crystal_craft_touch(s);
+                                            /* bl 0x3883c @0x41dc4 */
+            shop_forge_crystal_craft_key(s);
+                                            /* bl 0x38720 @0x41dc8 */
+            if (s->draw_cancel_button)      /* b 0x41e2a: bl 0x60bdc */
+                s->draw_cancel_button();
+            return type;                    /* b 0x41f40 @0x41e2e */
+        }
+        forge_draw_base_popup(s);
+        return type;
+    case 3:                                 /* 0x41e10 */
+        shop_draw_forge_equip_craft(s);     /* bl 0x389c8 @0x41e10 */
+        if (type == 0x14) {                 /* cmp r5,#0x14 @0x41e14 */
+            if ((int16_t)s->g_10ea54 == 0x8c)
+                                            /* ldrsh @0x41eac; cmp #0x8c
+                                             * @0x41eae-b0 */
+                forge_process_item(s);
+            return type;
+        }
+        if (type == 0x15) {                 /* cmp r5,#0x15 @0x41e18 */
+            int idx, id;
+            const uint8_t *il;
+                                            /* 0x41e30 */
+            shop_draw_craft_item_popup(s);  /* bl 0x2f864 @0x41e30 */
+            shop_craft_item_popup_touch(s); /* bl 0x28344 @0x41e34 */
+            if (shop_craft_item_popup_key(s) == 0)
+                                            /* bl 0x2b274 @0x41e38; cmp
+                                             * r0,#0; bne @0x41e3c-e */
+                return type;                /* b 0x41f40 @0x41e40 */
+            idx = (int8_t)s->g_10ea3d;      /* ldrsb @0x41e48 (slot
+                                             * 0x796fc via r5) */
+            if (shop_get_check_craft_crystal(s, idx) != 0) {
+                                            /* bl 0x283a0 @0x41e4a (quirk
+                                             * del original, ver shop.h);
+                                             * cmp r0,#0; bne @0x41e4e-50 */
+                il = s->itemlist_10e9a5;    /* ldr r2 (slot 0x794c0)
+                                             * @0x41e54-5a */
+                if (il && il[idx] == 0)     /* ldrb r2,[r2,r3] @0x41e5c;
+                                             * cmp #0; beq @0x41e5e-60;
+                                             * sustitucion NULL del port */
+                    return type;            /* b 0x41f40 @0x41e60 */
+                id = s->al_recipes ?
+                    (int)(int16_t)((const uint16_t *)
+                                   (const void *)s->al_recipes)[idx] : 0;
+                                            /* muls r3,r1,r3 (r1 = 0xe)
+                                             * @0x41e64-6; ldrsh
+                                             * r0,[r3,r2] @0x41e6a (slot
+                                             * 0x79618); sustitucion NULL
+                                             * del port */
+                if (popup_check_full(s, id, 1) == 2) {
+                                            /* movs r1,#1 @0x41e6c; bl
+                                             * 0x65074 @0x41e6e; cmp
+                                             * r0,#2; beq @0x41e72-4 */
+                    forge_craft_popup_confirm(s, 0x8c);
+                                            /* 0x41e8e..0x41ea4 */
+                } else {
+                    forge_popup_info(s, (const void *)0x7616a, 1);
+                                            /* KEY_STR_1989: r2 = 0x41e84
+                                             * + W@0x41f5c (0x342e6)
+                                             * @0x41e76-e2; [sp,4] = 1
+                                             * @0x41e7e; [sp] = -1
+                                             * @0x41e86; r3 = W@0x41f60
+                                             * (0xf03300) @0x41e84; bl
+                                             * 0x2b334 @0x41e88 */
+                }
+            }
+            return type;                    /* b 0x41f40 @0x41e52 */
+        }
+        if (type == 0) {                    /* cmp r5,#0 @0x41e1c */
+            shop_forge_equip_craft_touch(s);
+                                            /* bl 0x38f90 @0x41e22 */
+            shop_forge_equip_craft_key(s);  /* bl 0x38e5c @0x41e26 */
+            if (s->draw_cancel_button)      /* 0x41e2a: bl 0x60bdc */
+                s->draw_cancel_button();
+            return type;                    /* b 0x41f40 @0x41e2e */
+        }
+        forge_draw_base_popup(s);
+        return type;
+    case 4:                                 /* 0x41f40: return directo */
+        return type;
+    default:                                /* case 5: 0x41eb4 */
+        shop_draw_forge_melting(s);         /* bl 0x411b8 @0x41eb4 */
+        if (type == 0x13) {                 /* cmp r5,#0x13; beq
+                                             * 0x41ece @0x41eb8-ba */
+            forge_item_select_popup(s);
+            return type;
+        }
+        if (type == 0x14) {                 /* cmp r5,#0x14; beq
+                                             * 0x41f1a @0x41ebc-e */
+            if ((int16_t)s->g_10ea54 == 0x8a)
+                                            /* ldrsh @0x41f20; cmp #0x8a
+                                             * @0x41f22-4 */
+                forge_process_item(s);
+            return type;
+        }
+        if (type == 0) {                    /* cmp r5,#0; bne 0x41f3c
+                                             * @0x41ec0-2 */
+            shop_forge_melting_touch(s);    /* bl 0x391fc @0x41ec4 */
+            shop_forge_melting_key(s);      /* bl 0x39130 @0x41ec8 */
+            return type;                    /* b 0x41f40 @0x41ecc */
+        }
+        forge_draw_base_popup(s);
+        return type;
+    }
+}

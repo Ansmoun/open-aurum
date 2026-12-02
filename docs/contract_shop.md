@@ -1774,3 +1774,106 @@ en port/src/shop.h.
   rate_c12, rate_c14, c15_lo, c15_hi, id_31c, prob_neg) con espejo
   Python independiente (ramas por db[sel*9] y (s8)P[0xc], tabla de
   bonus @0x77830, rate c*247+0x7f, id == 0x31c).
+
+## 25. handleForge @ELF 0x41d30..0x41f40 (Ghidra 0x51d30) — u24
+
+Dispatcher de la forja: lee el estado (s8)*0x10e9d1 y reparte el evento
+a la pantalla activa (soketting/inchant/crystal/equip/melting) o al
+popup comun (item-select, process-item, confirm de craft). Ultima
+funcion de la lane A1 FORJA (12/12). Port: `shop_handle_forge` y
+`shop_get_item_select_index` (port/src/shop.c), declaracion con
+evidencia en port/src/shop.h. Firma C: `int shop_handle_forge(Shop *s,
+int type)` — el epilogo `pop {r0,r1,r2,r4,r5,pc}` @0x41f40 restaura
+param_1 en r0, asi que el retorno es el propio type.
+
+### 25.1 Secuencia 1:1 (todas las citas en port/src/shop.c)
+
+1. Cabecera @0x41d30: `push {r0,r1,r2,r4,r5,lr}` (guarda param_1/param_2);
+   r4 = GOT base 0x79EB4 (W@0x41f44 = 0x38178); state = (s8)*(u8*)
+   *(GOT 0x79558 -> 0x10e9d1) @0x41d3e; guard UNSIGNED
+   `cmp #5; bls` @0x41d40-2 (negativo -> return @0x41f40).
+2. Switch por state: `bl 0x6e9a4` = `__gnu_thumb1_case_uhi` (helper
+   libgcc, NO funcion real); tabla u16 @0x41d4a = {6, 0x1d, 0x34, 0x63,
+   0xfb, 0xb5}, target = 0x41d4a + 2*e:
+   0 -> 0x41d56 soketting, 1 -> 0x41d84 inchant, 2 -> 0x41db2
+   crystalCraft, 3 -> 0x41e10 equipCraft, 4 -> 0x41f40 (return
+   directo), 5 -> 0x41eb4 melting. Los bytes de la tabla se
+   desensamblan como instrucciones falsas (`movs r6,r0 / movs r5,r3 /
+   movs r4,r6 / lsls...`); el codigo real sigue en 0x41d56.
+3. Cada rama de pantalla (todas con el mismo esqueleto):
+   - type 0x13 -> bloque comun item-select @0x41ece (ver 4).
+   - type 0x14 -> compara (s16)*(GOT 0x79734 -> 0x10ea54) contra el id
+     de popup de la pantalla (soketting 0x83 @0x41d7c, inchant 0x84
+     @0x41daa, crystal 0x8b @0x41e08, equip 0x8c @0x41eae, melting
+     0x8a @0x41f22); si coincide @0x41f26: drawProcessItem
+     (bl 0x39e24) con screen_a - 0x5a, screen_b - 0x29
+     (screen_a = *(int*)0x1ec188, screen_b = *(int*)0x1ec184).
+   - type 0 (solo crystal/equip @0x41e2a/@0x41f2c): touch+key del
+     estado (soketting 0x381fc/0x38138, inchant 0x37f40/0x37d68,
+     crystal 0x3883c/0x38720, equip 0x38f90/0x38e5c — ambos craft
+     caen en drawCancelButton bl 0x60bdc @0x41e2a, melting
+     0x391fc/0x39130).
+   - otro type -> drawBasePopup (bl 0x2b2d8 @0x41f3c).
+4. Bloque comun 0x13 @0x41ece..0x41f18: drawItemSelectPopup
+   (r0 = *(GOT 0x792e8 = items_123b4a); bl 0x3221c) +
+   itemSelectPopupTouch (bl 0x2dc50) + itemSelectPopupKey (bl 0x2db30)
+   + getItemSelectIndex (bl 0x28324 @ELF; devuelve (s16)*(GOT 0x79604
+   -> 0x10eafe); idx < 0 -> EXIT @0x41ee2-4); tab = *(int*)(GOT
+   0x796e0 -> 0x11c948, BSS) @0x41ef2; *(u8*)0x10e9d0 =
+   tab[(s8)*(u8*)0x10ea4f] @0x41efe (slot 0x79760); *(u8*)0x10ea3d = 1
+   @0x41f06; setPopupType(0) @0x41f08; freeTmpItemInven (bl 0x638dc);
+   play(0x1b, 0) (bl 0x58a20 @0x41f10-14).
+5. Evento 0x15 (solo crystal/equip): drawCraftCrystalPopup (bl 0x2f684)
+   / drawCraftItemPopup (bl 0x2f864) + craftItemPopupTouch (bl 0x28344)
+   + craftItemPopupKey (bl 0x2b274); ret != 0 -> idx = (s8)*(u8*)
+   0x10ea3d (slot 0x796fc); getCheckCraftCrystal(idx) (bl 0x283a0)
+   != 0 -> setPopupType(0x14) + *(u16*)0x10ea54 = 0x8b (crystal,
+   strh @0x41e9a via b 0x41dfe) o 0x8c (equip) + *(u8*)0x106754 = 0
+   (strb @0x41ea2, slot 0x79838). RAMA EQUIP (desde 0x41e30): tras el
+   getCheckCraftCrystal (bl 0x283a0 @0x41e4a — QUIRK del original: NO
+   usa getCheckCraftAlchemy 0x284bc, verificado decodificando el bl),
+   itemlist = *(GOT 0x794c0 -> 0x10e9a5); itemlist[idx] == 0 -> EXIT;
+   id = (s16)*(GOT 0x79618 -> 0xcb600 + idx*0xe) @0x41e6a (primera
+   columna de la receta); checkFullInven(id, 1) (bl 0x65074) == 2 ->
+   setPopupType(0x14) + 0x10ea54 = 0x8c + 0x106754 = 0; otro ->
+   setPopupInfo(0, -1, "KEY_STR_1989" @0x7616a, 0xf03300, -1, 1)
+   @0x41e76-88.
+
+Nota de mapeo (el binario gana): el comentario antiguo de shop.h decia
+"0x10e9d1 = tab de forja (2 = equip-craft, 3 = crystal-craft)" —
+INVERTIDO; el dispatcher prueba 2 = crystal, 3 = equip (coherente con
+pdc: forgeCrystalCraftKey kc 0x33 -> tab 3 + checkCraftAlchemy = "ir a
+la otra pestana"; forgeEquipCraftKey -> tab 2 + checkCraftCrystal).
+Corregido en shop.h.
+
+### 25.2 Hooks, campos y sustituciones
+
+- Portados reales: getItemSelectIndex @0x28324 (5 instrucciones) como
+  `shop_get_item_select_index` con campo nuevo `int16_t g_10eafe`.
+- Hooks + contadores struct (NULL = solo registro, precedente
+  shop_popup): drawItemSelectPopup/itemSelectPopupTouch/
+  itemSelectPopupKey/freeTmpItemInven/drawProcessItem (disp/dispt/
+  dispk/fti/dpro + dpro_last_x/y); drawCancelButton via hook existente
+  (hf_dcb_n en el CLI); drawBasePopup via wrapper con dbp_count;
+  setPopupInfo equip reusa forge_popup_info (KEY_STR_1989 @0x7616a,
+  0xf03300); checkFullInven reusa popup_check_full (cfi_count, == 2);
+  cola comun 0x15 factorizada en forge_craft_popup_confirm(s, id).
+- Sustituciones documentadas junto al codigo: tab_11c948 NULL ->
+  0x10e9d0 = 0; itemlist NULL -> NO hace EXIT (continua, precedente
+  shop.h:923); al_recipes NULL -> id 0.
+- El indice tab[(s8)0x10ea4f] con 0x10ea4f >= 0x80 es lectura OOB en el
+  binario original (ldrb [r2,r3] sin guard); el golden no lo cubre
+  (no observable en el CLI sin definir UB). Caso limite probado:
+  a4f = 0x7f con tabla de 128.
+
+### 25.3 CLI y golden
+
+- CLI: `shop hforge` con type= state= pid= cur= a4f= e9d0= ispi= ede0=
+  sa= sb= qkey= full= bkey= kc= tab= chk= ilist= recs=. Los draws
+  corren inertes (buffers cero para items_123b4a/inv_*/forge_grp).
+  Salida: ret= state= pid= cur= e9d0= c754= spt=, spif=, play=, dbp=,
+  disp= dispt= dispk= fti= dpro=, dcb=.
+- Golden: tests/shop_hforge_test.py (36 casos: guard_hi, guard_neg,
+  st4_return, st4_tick, sel_neg, sel_ok, sel_st1, sel_st5, sel_notab,
+  sel_a4f_hi, proc_*, tick_*, other_*, cry_*, eq_*) con espejo Python
+  independiente que replica solo observables del dispatcher.

@@ -683,7 +683,8 @@ struct Shop {
      *
      * Globals nuevos (GOT base 0x79eb4, verificado igual que unidades
      * 1-11): 0x10e98a = modo forja (escrito 0x16 por kc 0x33 / rect tab),
-     * 0x10e9d1 = tab de forja (2 = equip-craft, 3 = crystal-craft),
+     * 0x10e9d1 = tab de forja (dispatcher handleForge @0x41d4a: 2 =
+     * crystal-craft, 3 = equip-craft; el binario gana),
      * 0x10e9a5 = lista de items del equip-craft (char por slot, indexada
      * por el cursor 0x10ea3d con signo), 0x1ec18c/0x1ec190 = AREA del
      * popup (y del rect YES, x del rect de salir). */
@@ -691,10 +692,33 @@ struct Shop {
     uint8_t g_10e9d0;              /* slot de melting (item colocado;
                                     * getMeltingResultRate @0x65bf8 lee
                                     * (s16)items[(s8)*0x10e9d0*0x6a]) */
-    uint8_t g_10e9d1;              /* tab forja (2 equip, 3 crystal) */
+    uint8_t g_10e9d1;              /* tab forja (2 crystal, 3 equip) */
     const uint8_t *itemlist_10e9a5;/* lista u8 indexada por cursor */
     int area_1ec18c;               /* *(int*)0x1ec18c (default 240) */
     int area_1ec190;               /* *(int*)0x1ec190 (default 480) */
+
+    /* u24 handleForge @ELF 0x41d30: dispatcher de la forja. 0x10eafe =
+     * (s16) que devuelve getItemSelectIndex @0x28324 (GOT 0x79604);
+     * 0x11c948 = puntero (BSS) a tabla u8 indexada por (s8)0x10ea4f
+     * (evento 0x13 escribe tab[(s8)0x10ea4f] en 0x10e9d0 @0x41efe).
+     * Hooks de funciones aun no porteadas: drawItemSelectPopup 0x3221c,
+     * itemSelectPopupTouch 0x2dc50, itemSelectPopupKey 0x2db30,
+     * freeTmpItemInven 0x638dc, drawProcessItem 0x39e24 (bl @0x41ed2/
+     * 0x41ed6/0x41eda/0x41f0c/0x41f36). Hook: NULL = solo registro. */
+    int16_t g_10eafe;              /* (s16) @0x10eafe (GOT 0x79604) */
+    const uint8_t *tab_11c948;     /* *(int*)0x11c948 (u8 por 0x10ea4f) */
+    void (*draw_item_select_popup)(const void *items);  /* bl 0x3221c */
+    void (*item_select_popup_touch)(void);              /* bl 0x2dc50 */
+    void (*item_select_popup_key)(void);                /* bl 0x2db30 */
+    void (*free_tmp_item_inven)(void);                  /* bl 0x638dc */
+    void (*draw_process_item)(int x, int y);            /* bl 0x39e24 */
+    int disp_count;                /* bl 0x3221c @0x41ed2 */
+    int dispt_count;               /* bl 0x2dc50 @0x41ed6 */
+    int dispk_count;               /* bl 0x2db30 @0x41eda */
+    int fti_count;                 /* bl 0x638dc @0x41f0c */
+    int dpro_count;                /* bl 0x39e24 @0x41f36 */
+    int dpro_last_x;
+    int dpro_last_y;
 
     /* setPopupType @ELF 0x29e14 (bl @0x387f8/0x38f4e/0x38966/0x390c8):
      * r0 = 0x15 en todas las ramas de forja. Hook: NULL = solo registro. */
@@ -1437,5 +1461,71 @@ void shop_draw_forge_soketting(Shop *s);
  * sustituciones documentadas: P NULL -> sel 0, color 0 y nombres ""
  * (el original no tiene gate). */
 void shop_draw_forge_inchant(Shop *s);
+
+/* handleForge @ELF 0x41d30..0x41f40 (Ghidra 0x51d30; u24). Firma real:
+ * push {r0,r1,r2,r4,r5,lr} @0x41d30 guarda param_1/param_2 en stack y el
+ * pop {r0,r1,r2,r4,r5,pc} @0x41f40 los restaura -> ret = param_1.
+ * GOT base r4 = 0x41d3c + W@0x41f44 (0x38178) = 0x79eb4.
+ * state = (s8)*(u8*)*(GOT 0x79558 -> 0x10e9d1) @0x41d34-3e; cmp #5; bls
+ * @0x41d40-2 (comparacion UNSIGNED; negativo -> EXIT). Switch
+ * __gnu_thumb1_case_uhi (bl 0x6e9a4 @0x41d46), tabla @0x41d4a = {6,
+ * 0x1d,0x34,0x63,0xfb,0xb5} (u16; target = 0x41d4a + 2*e): 0 -> 0x41d56
+ * (drawForgeSoketting), 1 -> 0x41d84 (drawForgeInchant), 2 -> 0x41db2
+ * (drawForgeCrystalCraft), 3 -> 0x41e10 (drawForgeEquipCraft), 4 ->
+ * 0x41f40 (return directo), 5 -> 0x41eb4 (drawForgeMelting).
+ * Dispatcher por param_1 (type) tras el draw del estado:
+ * - 0x13 -> bloque item-select @0x41ece..0x41f18: drawItemSelectPopup(
+ *   items_123b4a) (r0 = *(GOT 0x792e8) @0x41ece-d0; bl 0x3221c
+ *   @0x41ed2) + itemSelectPopupTouch (bl 0x2dc50 @0x41ed6) +
+ *   itemSelectPopupKey (bl 0x2db30 @0x41eda) + getItemSelectIndex (bl
+ *   0x28324 @0x41ede: (s16)*(GOT 0x79604 -> 0x10eafe) @0x2832c); idx <
+ *   0 -> EXIT @0x41ee2-4. tab = *(int*)(GOT 0x796e0 -> 0x11c948)
+ *   @0x41ef2; *(u8*)0x10e9d0 = tab[(s8)*(u8*)0x10ea4f] (ldrb @0x41ef0 +
+ *   lsls/asrs @0x41ef4-6 + ldrb [r2,r3] @0x41ef8 + strb @0x41efe, slot
+ *   0x79760); *(u8*)0x10ea3d = 1 (movs r2,#1 @0x41f02; strb @0x41f06,
+ *   slot 0x796fc); setPopupType(0) (r0 = 0 @0x41eea; bl 0x29e14
+ *   @0x41f08); freeTmpItemInven (bl 0x638dc @0x41f0c); play(0x1b,0)
+ *   (bl 0x58a20 @0x41f14).
+ * - 0x14 -> (s16)*(GOT 0x79734 -> 0x10ea54) vs 0x83 (soketting,
+ *   ldrsh @0x41d7a + cmp @0x41d7c) / 0x84 (inchant @0x41da8-c) / 0x8b
+ *   (crystal @0x41e06-c) / 0x8c (equip @0x41eac-b0) / 0x8a (melting
+ *   @0x41f20-4); si coincide -> @0x41f26..0x41f3a: drawProcessItem(
+ *   screen_a - 0x5a, screen_b - 0x29) (ldr r0,[GOT 0x79210] @0x41f28-a
+ *   + subs #0x5a @0x41f2e; ldr r1,[GOT 0x79214] @0x41f30-2 + subs
+ *   #0x29 @0x41f34; bl 0x39e24 @0x41f36).
+ * - 0 -> touch+key del estado (soketting bl 0x381fc/0x38138 @0x41d6a-e;
+ *   inchant bl 0x37f40/0x37d68 @0x41d98-c; crystal bl 0x3883c/0x38720
+ *   @0x41dc4-8; equip bl 0x38f90/0x38e5c @0x41e22-6; ambos craft caen
+ *   en drawCancelButton bl 0x60bdc @0x41e2a; melting bl 0x391fc/0x39130
+ *   @0x41ec4-8).
+ * - otro -> drawBasePopup (bl 0x2b2d8 @0x41f3c).
+ * - 0x15 (solo crystal @0x41dba/equip @0x41e18): crystal @0x41dce:
+ *   drawCraftCrystalPopup (bl 0x2f684) + craftItemPopupTouch (bl
+ *   0x28344 @0x41dd2) + craftItemPopupKey (bl 0x2b274 @0x41dd6); ret !=
+ *   0 (cmp r0,#0; bne @0x41dda-c) -> idx = (s8)*(u8*)0x10ea3d (ldrsb
+ *   @0x41de2-6, slot 0x796fc); getCheckCraftCrystal(idx) (bl 0x283a0
+ *   @0x41de8) != 0 -> setPopupType(0x14) (movs r0,#0x14 @0x41df2; bl
+ *   @0x41df4) + *(u16*)0x10ea54 = 0x8b (movs r2,#0x8b @0x41dfa; strh
+ *   @0x41e9a via b 0x41dfe) + *(u8*)0x106754 = 0 (movs r2,#0 @0x41e9e;
+ *   strb @0x41ea2, slot 0x79838).
+ *   equip @0x41e30: drawCraftItemPopup (bl 0x2f864) + touch/key idem
+ *   @0x41e34-8; ret != 0 -> idx idem @0x41e42-8 (via r5); getCheckCraf-
+ *   tCrystal (bl 0x283a0 @0x41e4a; QUIRK del original: usa el check de
+ *   crystal, NO getCheckCraftAlchemy 0x284bc) != 0 -> itemlist = *(GOT
+ *   0x794c0 -> 0x10e9a5) @0x41e54-5a; itemlist[(s8)idx] == 0 -> EXIT
+ *   (ldrb [r2,r3] @0x41e5c; cmp #0; beq @0x41e5e-60); id = (s16)*(GOT
+ *   0x79618 -> 0xcb600 + (s8)idx*0xe) @0x41e64-6a (muls r3,r1,r3 con
+ *   r1 = 0xe; primera columna de la receta idx); checkFullInven(id,1)
+ *   (movs r1,#1 @0x41e6c; bl 0x65074 @0x41e6e) == 2 -> setPopupType
+ *   (0x14) @0x41e8e-90 + *(u16*)0x10ea54 = 0x8c @0x41e96-9a + *(u8*)
+ *   0x106754 = 0 @0x41e9c-e2; otro -> setPopupInfo(0, -1, "KEY_STR_1989"
+ *   @0x7616a (W@0x41f5c + add r2,pc @0x41e80), 0xf03300 (W@0x41f60,
+ *   r3 literal @0x41e84), -1, 1) @0x41e76-88 (helper forge_popup_info,
+ *   mismo patron que u18).
+ * Sustituciones documentadas: tab_11c948 NULL -> 0x10e9d0 = 0 (sin
+ * gate en el original); itemlist NULL -> EXIT del check (sin gate);
+ * al_recipes NULL -> id 0 (sin gate). */
+int shop_get_item_select_index(const Shop *s);
+int shop_handle_forge(Shop *s, int type);
 
 #endif /* SHOP_H */

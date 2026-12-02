@@ -751,6 +751,15 @@ static int inv_item_str_color(int c)
     return shop_inv_scol_v;
 }
 
+/* hooks del CLI `shop hforge` (u24, handleForge): drawCancelButton
+ * (bl 0x60bdc @0x41e2a) con contador propio. */
+static int hf_dcb_n;
+
+static void hf_dcb_h(void)
+{
+    hf_dcb_n++;
+}
+
 static void inv_draw_string(const char *s, int x, int y, int f)
 {
     (void)s;
@@ -6012,6 +6021,177 @@ int main(int argc, char **argv)
                    s->gss_count, s->gdi5_count, s->gsi9_count,
                    s->gdx_count, s->dts_count, s->gisc_count,
                    dm_namebuf);
+        } else if (!strcmp(fn, "hforge")) {
+            /* shop hforge [k=v ...] - handleForge @ELF 0x41d30 (u24).
+             * type= (param_1 del dispatcher), state= (0x10e9d1), pid=
+             * (0x10ea54), cur= (0x10ea3d), a4f= (0x10ea4f), e9d0=
+             * (0x10e9d0), ispi= (0x10eafe, retorno getItemSelectIndex),
+             * ede0= (0x10ede0), sa=/sb= (screen_a/b 0x1ec188/0x1ec184),
+             * qkey= (questionPopupKey scriptado), full= (checkFullInven
+             * scriptado), bkey=/kc= (0x1066f8/0x1066f4, inertes a 0),
+             * tab= (bytes de *(int*)0x11c948), chk= (cr_check u8),
+             * ilist= (itemlist 0x10e9a5 u8), recs= (al_recipes u16).
+             * Los draws y touch/key de cada estado corren con hooks sin
+             * cablear (inertes); el golden compara solo observables del
+             * dispatcher. Salidas: ret= + estado + spt/spif/play/dbp +
+             * disp/dispt/dispk/fti/dpro + dcb=. */
+            static unsigned char hf_db[9 * 0x400];
+            static int hf_spt[0x40];
+            static unsigned char hf_items[0x6a * 0x10];
+            static int hf_assets[0x40];
+            static int hf_grp[0x40];
+            static char hf_narea[0x2d * 0x400];
+            static char hf_nbuf[0x40];
+            static unsigned char hf_tab[0x100];
+            static unsigned char hf_chk[0x40];
+            static unsigned char hf_ilist[0x40];
+            static uint16_t hf_recs[0x40];
+            static unsigned char hf_bkey;
+            static int hf_kc;
+            static int hf_split, hf_ybase;
+            int hf_type = 0, hf_state = 0, hf_pid = 0, hf_cur = 0;
+            int hf_a4f = 0, hf_e9d0 = 0, hf_ispi = 0, hf_ede0 = 0;
+            int hf_sa = 0, hf_sb = 0, hf_qkey = 0, hf_full = 0;
+            int hf_have_tab = 0, hf_have_chk = 0, hf_have_ilist = 0;
+            int hf_have_recs = 0;
+
+            memset(hf_db, 0, sizeof hf_db);
+            memset(hf_spt, 0, sizeof hf_spt);
+            memset(hf_items, 0, sizeof hf_items);
+            memset(hf_assets, 0, sizeof hf_assets);
+            memset(hf_grp, 0, sizeof hf_grp);
+            memset(hf_narea, 0, sizeof hf_narea);
+            memset(hf_nbuf, 0, sizeof hf_nbuf);
+            memset(hf_tab, 0, sizeof hf_tab);
+            memset(hf_chk, 0, sizeof hf_chk);
+            memset(hf_ilist, 0, sizeof hf_ilist);
+            memset(hf_recs, 0, sizeof hf_recs);
+            hf_bkey = 0;
+            hf_kc = 0;
+            hf_split = hf_ybase = 0;
+            hf_dcb_n = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "type=", 5))
+                    hf_type = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "state=", 6))
+                    hf_state = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "pid=", 4))
+                    hf_pid = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "cur=", 4))
+                    hf_cur = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a4f=", 4))
+                    hf_a4f = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    hf_e9d0 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "ispi=", 5))
+                    hf_ispi = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "ede0=", 5))
+                    hf_ede0 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "sa=", 3))
+                    hf_sa = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "sb=", 3))
+                    hf_sb = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qkey=", 5))
+                    hf_qkey = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "full=", 5))
+                    hf_full = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "bkey=", 5))
+                    hf_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    hf_kc = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tab=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    hf_have_tab = 1;
+                    while (*p && n < 0x100) {
+                        hf_tab[n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "chk=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    hf_have_chk = 1;
+                    while (*p && n < 0x40) {
+                        hf_chk[n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "ilist=", 6)) {
+                    const char *p = a + 6;
+                    int n = 0;
+
+                    hf_have_ilist = 1;
+                    while (*p && n < 0x40) {
+                        hf_ilist[n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "recs=", 5)) {
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    hf_have_recs = 1;
+                    while (*p && n < 0x40) {
+                        hf_recs[n++] =
+                            (uint16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                }
+            }
+            s->g_10e9d1 = (uint8_t)hf_state;
+            s->g_10ea54 = (uint16_t)hf_pid;
+            s->g_10ea3d = (uint8_t)hf_cur;
+            s->g_10ea4f = (uint8_t)hf_a4f;
+            s->g_10e9d0 = (uint8_t)hf_e9d0;
+            s->g_10eafe = (int16_t)hf_ispi;
+            s->g_10ede0 = (uint8_t)hf_ede0;
+            s->screen_a = hf_sa;
+            s->screen_b = hf_sb;
+            s->items_123b4a = hf_items;
+            s->inv_namebuf = hf_nbuf;
+            s->inv_namebase = hf_narea;
+            s->inv_itemdb = hf_db;
+            s->inv_sprtab = (const int32_t *)hf_spt;
+            s->inv_assets = (const uint32_t *)hf_assets;
+            s->forge_grp_792bc = hf_grp;
+            s->tab_11c948 = hf_have_tab ? hf_tab : NULL;
+            s->cr_check = hf_have_chk ? hf_chk : NULL;
+            s->itemlist_10e9a5 = hf_have_ilist ? hf_ilist : NULL;
+            s->al_recipes = hf_have_recs ?
+                (const uint8_t *)hf_recs : NULL;
+            s->bkey_1066f8 = &hf_bkey;
+            s->keycode_1066f4 = &hf_kc;
+            s->ds_split = &hf_split;
+            s->ccp_ybase = &hf_ybase;
+            s->question_popup_key = shop_popup_qpk;
+            shop_popup_qpk_v = hf_qkey;
+            s->check_full_inven = shop_popup_full;
+            shop_popup_full_v = (uint8_t)hf_full;
+            s->draw_cancel_button = hf_dcb_h;
+            printf("ret=%d\n", shop_handle_forge(s, hf_type));
+            printf("state=%u pid=%u cur=%u e9d0=%u c754=%u\n",
+                   s->g_10e9d1, s->g_10ea54, s->g_10ea3d, s->g_10e9d0,
+                   s->g_106754);
+            printf("spt=%d,%d spif=%d,%d,%d,%d,%d,%d\n",
+                   s->spt_count, s->spt_last_t, s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("play=%d,%d,%d dbp=%d\n", s->play_count,
+                   s->last_play_id, s->last_play_flag, s->dbp_count);
+            printf("disp=%d dispt=%d dispk=%d fti=%d dpro=%d,%d,%d"
+                   " dcb=%d\n",
+                   s->disp_count, s->dispt_count, s->dispk_count,
+                   s->fti_count, s->dpro_count, s->dpro_last_x,
+                   s->dpro_last_y, hf_dcb_n);
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

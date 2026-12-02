@@ -212,7 +212,7 @@ struct InGameMenu {
                                                     * sp[4]=4 en el asm) */
 
     /* hooks de la unidad 4 (bl directos en @0x3571c) */
-    void (*button_info_window_key)(void);          /* @0x550f4 (bl 0x45736);
+    void (*button_info_window_key)(void);          /* @0x450f4 (bl 0x45736);
                                                     * ya portado en shop.c
                                                     * como hook de ShopEnv */
     void (*get_item_list)(void);                   /* @0x743b4 (bl 0x458b0);
@@ -245,7 +245,7 @@ struct InGameMenu {
     uintptr_t popup_info_str;
 
     /* registro de llamadas de la unidad 4 (para golden) */
-    int biw_key_count;           /* llamadas a buttonInfoWindowKey @0x550f4 */
+    int biw_key_count;           /* llamadas a buttonInfoWindowKey @0x450f4 */
     int get_item_list_count;     /* llamadas a getItemList @0x743b4 */
 
     /* pendientes (el original llama a funciones de otros modulos) */

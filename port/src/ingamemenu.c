@@ -639,7 +639,7 @@ void ingamemenu_charinfo_touch(InGameMenu *m)
 
 /* ---- unidad 4: inGameMenuEquipItemKey @0x4571c (Ghidra; ELF 0x3571c) --- */
 
-/* buttonInfoWindowKey @0x550f4 (Ghidra), bl @0x45736 (sin args). */
+/* buttonInfoWindowKey @0x450f4 (Ghidra), bl @0x45736 (sin args). */
 static void do_biw_key(InGameMenu *m)
 {
     m->biw_key_count++;
@@ -734,7 +734,7 @@ void ingamemenu_equip_item_key(InGameMenu *m)
 
     status = m->g_10eddc;                   /* ldr r3,[r2] @0x45726 */
     if (status == 1) {                      /* beq 0x45736 */
-        do_biw_key(m);                      /* bl 0x550f4 @0x45736 */
+        do_biw_key(m);                      /* bl 0x450f4 @0x45736 */
         return;                             /* b 0x45902 */
     }
     if (status != 2 && status != 0)         /* cmp #2/#0 @0x4572c..32 */

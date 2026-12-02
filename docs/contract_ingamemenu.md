@@ -301,7 +301,7 @@ Prologo `push {r3,r4,r5,r6,r7,lr}`; epilogo @0x45902 (pop).
   - 0xfffff770 -> GOT 0x79624 -> **0x10ea58** (int, ptr trabajo = base+sel*0x6a)
   - 0xfffff874 -> GOT 0x79728 -> **0x10e98b** (u8, popup toggle)
 - **Gate inicial** @0x45726..4c: status==1 -> `buttonInfoWindowKey`
-  (bl 0x550f4 @0x45736) y return; status∉{0,2} -> return; bKey==0 ->
+  (bl 0x450f4 @0x45736) y return; status∉{0,2} -> return; bKey==0 ->
   return; luego `0x10eddc = 0` (str @0x4574c) antes de despachar.
 - **Dispatch** (arbol adds/beq/blt @0x45756..0x457a4):
   - -1/0x32 -> jt1; -2/0x38 -> jt2; -3/0x34 -> cursor up @0x457fe;
@@ -330,7 +330,7 @@ Prologo `push {r3,r4,r5,r6,r7,lr}`; epilogo @0x45902 (pop).
   (bl 0x29b5c @0x458c4), `setDrawItemInfoStartY(0x3e)` (bl 0x29e04
   @0x458c8), `*(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)sel` @0x458ce..d8.
   En ambos casos `play(0x1b, 0)` @0x458da.
-- **Hooks**: `buttonInfoWindowKey` @0x550f4 (ya existia como hook en
+- **Hooks**: `buttonInfoWindowKey` @0x450f4 (ya existia como hook en
   shop.c), `getItemList` @0x743b4 (**AUN NO PORTEADO** -> hook con
   registro `gil_count`), `setDrawItemInfoStartY` @0x39e04 (hook con
   mirror `draw_item_info_start_y` + registro).

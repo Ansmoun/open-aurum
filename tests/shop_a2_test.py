@@ -118,6 +118,67 @@ def m_giis(p0, p1, base, db, y, rnd):
     return -1
 
 
+def rec_bytes(spec):
+    """rec=id,n,gem0,gem1,... -> bytes de un record 0x6a."""
+    b = [0] * 0x6a
+    ident, n = spec[0], spec[1]
+    b[0] = ident & 0xff
+    b[1] = (ident >> 8) & 0xff
+    b[4] = n & 0xff
+    for j, g in enumerate(spec[2:]):
+        b[6 + 2 * j] = g & 0xff
+        b[7 + 2 * j] = (g >> 8) & 0xff
+    return b
+
+
+def m_cext(spec, iptr):
+    """crystalExtractSelect @0x2b754."""
+    b = rec_bytes(spec)
+    pit = []
+    for i in range(s8(b[4])):
+        gem = s16(b[6 + 2 * i] | (b[7 + 2 * i] << 8))
+        if gem >= 0:
+            pit.append(gem)
+            b[6 + 2 * i] = 0xff
+            b[7 + 2 * i] = 0xff
+    ident = s16(iptr & 0xffff)
+    return {"pit": (len(pit), pit[-1] if pit else 0),
+            "rifn": (1, ident, 1),
+            "rci": (0, 0),
+            "rms": (0, 0),
+            "spif": (1, 0, 0x75d0a, 0xfff9d7, 1),
+            "play": 0x1b,
+            "gem": tuple(s16(b[6 + 2 * j] | (b[7 + 2 * j] << 8))
+                         for j in range(8))}
+
+
+def m_ceps(spec, epsel, c, ctab):
+    """crystalEquipPopupSelect @0x2b7d0."""
+    b = rec_bytes(spec)
+    equip = s8(epsel) == 1
+    rci = (0, 0)
+    spif = (0, 0, 0, 0, 0)
+    for i in range(s8(b[4])):
+        gem = s16(b[6 + 2 * i] | (b[7 + 2 * i] << 8))
+        if gem < 0:
+            if ctab is None:
+                continue
+            cid = s16(ctab[s8(c)] if 0 <= s8(c) < len(ctab) else 0)
+            b[6 + 2 * i] = cid & 0xff
+            b[7 + 2 * i] = (cid >> 8) & 0xff
+            rci = (1, cid)
+            spif = (1, 0, 0x75d17, 0xfff9d7, 1)
+            break
+    return {"pit": (0, 0),
+            "rifn": (0, 0, 0),
+            "rci": rci,
+            "rms": (1, 1) if equip else (0, 0),
+            "spif": spif,
+            "play": 0x1b,
+            "gem": tuple(s16(b[6 + 2 * j] | (b[7 + 2 * j] << 8))
+                         for j in range(8))}
+
+
 def mk_db(matches):
     db = [0] * (868 * 9)
     for i, (p0, p1) in matches:
@@ -164,6 +225,38 @@ CASES = [
                                      ra=[1, 2, 3, 4, 5], rb=[9, 8, 7])),
     ("sir_zero", ["mode=sir", "ra=1,2", "rb=3"], dict(
         mode="sir", na=0, nb=0, ra=[1, 2], rb=[3])),
+    # --- u26: popups crystal-equip ---
+    ("cext_basic", ["mode=cext", "rec=5,3,11,-1,22,-1,33", "idx=1",
+                    "iptr=5"], dict(mode="cext",
+                                    spec=[5, 3, 11, -1, 22, -1, 33],
+                                    iptr=5)),
+    ("cext_none", ["mode=cext", "rec=5,2,-1,-1", "iptr=9"], dict(
+        mode="cext", spec=[5, 2, -1, -1], iptr=9)),
+    ("cext_zero_gem", ["mode=cext", "rec=5,2,0,-1", "iptr=1"], dict(
+        mode="cext", spec=[5, 2, 0, -1], iptr=1)),
+    ("cext_n0", ["mode=cext", "rec=5,0", "iptr=1"], dict(
+        mode="cext", spec=[5, 0], iptr=1)),
+    ("cext_negid", ["mode=cext", "rec=5,1,7", "iptr=-3"], dict(
+        mode="cext", spec=[5, 1, 7], iptr=-3)),
+    ("ceps_fill", ["mode=ceps", "rec=7,3,-1,-1,-1", "epsel=0", "c=2",
+                   "ctab=101,102,103"], dict(mode="ceps",
+                                             spec=[7, 3, -1, -1, -1],
+                                             epsel=0, c=2,
+                                             ctab=[101, 102, 103])),
+    ("ceps_full", ["mode=ceps", "rec=7,2,5,6", "epsel=0", "c=0",
+                   "ctab=50"], dict(mode="ceps", spec=[7, 2, 5, 6],
+                                    epsel=0, c=0, ctab=[50])),
+    ("ceps_second", ["mode=ceps", "rec=7,3,5,-1,-1", "epsel=0", "c=0",
+                     "ctab=77"], dict(mode="ceps",
+                                      spec=[7, 3, 5, -1, -1],
+                                      epsel=0, c=0, ctab=[77])),
+    ("ceps_equip", ["mode=ceps", "rec=7,3,-1,8,-1", "epsel=1", "c=1",
+                    "ctab=201,202"], dict(mode="ceps",
+                                          spec=[7, 3, -1, 8, -1],
+                                          epsel=1, c=1,
+                                          ctab=[201, 202])),
+    ("ceps_equip_noctab", ["mode=ceps", "rec=7,2,-1,-1", "epsel=1"],
+     dict(mode="ceps", spec=[7, 2, -1, -1], epsel=1, c=0, ctab=None)),
 ]
 
 DB2 = mk_db([(5, (3, 4)), (9, (3, 4))])
@@ -220,9 +313,16 @@ def main():
             ca, cb, oa, ob = m_sir(kw["na"], kw["nb"], kw["ra"],
                                    kw["rb"])
             exp = {"ca": ca, "cb": cb, "ra": tuple(oa), "rb": tuple(ob)}
-        else:
+        elif m == "giis":
             exp = {"id": m_giis(kw["p0"], kw["p1"], kw["base"],
                                 kw["db"], kw["y"], kw["rnd"])}
+        elif m == "cext":
+            exp = m_cext(kw["spec"], kw["iptr"])
+        else:
+            exp = m_ceps(kw["spec"], kw["epsel"], kw["c"], kw["ctab"])
+        if m in ("cext", "ceps") and exp["rms"][0]:
+            assert out["rms"][1] > 0, "rms: puntero de unidad nulo"
+            exp["rms"] = (1, out["rms"][1])
         if out != exp:
             fails += 1
             print("FALLA %s" % name)

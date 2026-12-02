@@ -3294,17 +3294,18 @@ int shop_get_melting_result_item_id(int id)
 /* setPopupInfo bl 0x2b334 de la forja enchant: (0, -1, msg, 0xf03300,
  * -1, e). e = r4 = (s8)*(u8*)0x10ea3d en la Key, 1 en el Touch
  * ([sp]=-1, [sp,4]=e @0x37e04-6/0x37e2a-c y 0x37fde-e0/0x38006-8). */
-static void forge_popup_info(Shop *s, const void *msg, int e)
+static void forge_popup_info(Shop *s, const void *msg, int c, int e)
 {
     s->spif_count++;
     s->spif_last_a = 0;
     s->spif_last_msg = (int)(size_t)msg;    /* addr del string 0x76355/
-                                             * 0x7637a/0x76387 */
-    s->spif_last_c = 0xf03300;
+                                             * 0x7637a/0x76387/0x7616a/
+                                             * 0x75d0a/0x75d17 */
+    s->spif_last_c = c;
     s->spif_last_d = -1;
     s->spif_last_e = e;
     if (s->set_popup_info)
-        s->set_popup_info(0, -1, msg, 0xf03300, -1, e);
+        s->set_popup_info(0, -1, msg, c, -1, e);
 }
 
 /* setItem @ELF 0x64230 (bl @0x37e74/0x37ecc/0x38068/0x380c0):
@@ -3475,7 +3476,8 @@ void shop_forge_enchant_key(Shop *s)
         if (forge_can_i_save(s) == 0) {     /* bl 0x34614 @0x37dda;
                                              * cmp r0,#0; beq
                                              * @0x37dde-e0 */
-            forge_popup_info(s, (const void *)0x7637a, r4);
+            forge_popup_info(s, (const void *)0x7637a, 0xf03300,
+                             r4);
                                             /* KEY_STR_1991: r2 = 0x37e26
                                              * + W@0x37f28 = 0x7637a
                                              * @0x37e22-8; [sp]=-1,
@@ -3490,7 +3492,8 @@ void shop_forge_enchant_key(Shop *s)
                                             /* ldrb [r3,#0xc] @0x37df2;
                                              * sxtb @0x37df4-6; cmp #0xe;
                                              * ble @0x37df8-fa */
-            forge_popup_info(s, (const void *)0x76355, r4);
+            forge_popup_info(s, (const void *)0x76355, 0xf03300,
+                             r4);
                                             /* texto coreano: r2 = 0x37e06
                                              * + W@0x37f10 (0x3e54f) =
                                              * 0x76355 @0x37dfc-e2 */
@@ -3564,7 +3567,8 @@ void shop_forge_enchant_touch(Shop *s)
         if (forge_can_i_save(s) == 0) {     /* bl 0x34614 @0x37fb2;
                                              * cmp r0,#0; beq
                                              * @0x37fb6-b8 */
-            forge_popup_info(s, (const void *)0x7637a, 1);
+            forge_popup_info(s, (const void *)0x7637a, 0xf03300,
+                             1);
                                             /* KEY_STR_1991: r2 = 0x38006
                                              * + W@0x3810c = 0x7637a
                                              * @0x37ffc-6; [sp]=-1,
@@ -3586,7 +3590,8 @@ void shop_forge_enchant_touch(Shop *s)
                                             /* ldrb [r3,#0xc] @0x37fca;
                                              * sxtb @0x37fcc-e; cmp #0xe;
                                              * ble @0x37fd0-2 */
-                forge_popup_info(s, (const void *)0x76387, 1);
+                forge_popup_info(s, (const void *)0x76387, 0xf03300,
+                             1);
                                             /* KEY_STR_1990: r2 = 0x37fe0
                                              * + W@0x38100 = 0x76387
                                              * @0x37fd4-e0 */
@@ -5427,7 +5432,8 @@ int shop_handle_forge(Shop *s, int type)
                     forge_craft_popup_confirm(s, 0x8c);
                                             /* 0x41e8e..0x41ea4 */
                 } else {
-                    forge_popup_info(s, (const void *)0x7616a, 1);
+                    forge_popup_info(s, (const void *)0x7616a, 0xf03300,
+                             1);
                                             /* KEY_STR_1989: r2 = 0x41e84
                                              * + W@0x41f5c (0x342e6)
                                              * @0x41e76-e2; [sp,4] = 1
@@ -5720,4 +5726,166 @@ int shop_get_item_id_in_shop(Shop *s, int p0, int p1)
         }
     }
     return -1;                              /* tail 0x65edc */
+}
+
+/* =================== u26: popups crystal-equip =================== */
+
+/* getMainInvenItemIndex @0x28334 (B2 de BRAVO: inven_get_main_item_index
+ * en inventory.c, global 0x10eafc = inven_main_sel_ptr) y removeCopyItem
+ * @0x62d60 / removeItemFromInven @0x6301c / resetMyStat @0x5d174 aun no
+ * en el port. Definiciones WEAK en este TU para enlazar en solitario; al
+ * fusionar la rama de BRAVO (o el port de las otras) ganan las strong. */
+extern short *inven_main_sel_ptr;
+extern int inven_get_main_item_index(void);
+short *inven_main_sel_ptr __attribute__((weak));
+__attribute__((weak)) int inven_get_main_item_index(void)
+{
+    if (!inven_main_sel_ptr)
+        return 0;                       /* sustitucion: NULL -> idx 0 */
+    return (int)*inven_main_sel_ptr;    /* ldrsh [r3,#0] @0x2833c */
+}
+
+/* removeItemFromInven @0x6301c (bl @0x2b794): hook con registro. OJO:
+ * SUBSISTEMAS.md lo marca "PORTADA event.c" pero no existe en port/src
+ * (entrada stale); mientras tanto, hook. */
+static void u26_remove_item_from_inven(Shop *s, int id, int n)
+{
+    s->rifn_count++;
+    s->rifn_last_id = id;
+    s->rifn_last_n = n;
+    if (s->remove_item_from_inven)
+        s->remove_item_from_inven(id, n);
+}
+
+/* removeCopyItem @0x62d60 (bl @0x2b826): A6 FALTANTE -> hook. */
+static void u26_remove_copy_item(Shop *s, int id)
+{
+    s->rci_count++;
+    s->rci_last_id = id;
+    if (s->remove_copy_item)
+        s->remove_copy_item(id);
+}
+
+/* resetMyStat @0x5d174 (bl @0x2b85a): hook con registro de la unidad. */
+static void u26_reset_my_stat(Shop *s, const void *unit)
+{
+    s->rms_count++;
+    s->rms_last_unit = unit;
+    if (s->reset_my_stat)
+        s->reset_my_stat(unit);
+}
+
+/* crystalExtractSelect @ELF 0x2b754..0x2b7be (Touch "extraer" del popup
+ * crystal-equip). */
+void shop_crystal_extract_select(Shop *s)
+{
+    int idx = inven_get_main_item_index();
+                                            /* bl 0x28334 @0x2b758 */
+    uint8_t *rec;
+    int n, i;
+
+    if (!s->items_123b4a)                   /* GOT 0x792e8 @0x2b75c-c4 */
+        return;                             /* sustitucion: NULL -> no-op */
+    rec = (uint8_t *)s->items_123b4a + (size_t)idx * 0x6a;
+                                            /* ldrsh idx + lsls/movs
+                                             * 0x6a/str... r3 += idx*0x6a
+                                             * @0x2b768-70 */
+    n = (int8_t)rec[4];                     /* ldrsb [r0,#4] @0x2b786-8a */
+    for (i = 0; i < n; i++) {               /* cmp/ble @0x2b770-6 */
+        int16_t gem = (int16_t)(rec[6 + 2 * i] |
+                                (rec[7 + 2 * i] << 8));
+                                            /* ldrsh [r3, r4] @0x2b776
+                                             * (r4 = 2*i) */
+        if (gem >= 0) {                     /* blt skip @0x2b77e */
+            popup_put_item(s, gem, 1, 0);   /* r1 = 1, r2 = 0; bl 0x65178
+                                             * @0x2b77a */
+            rec[6 + 2 * i] = 0xff;          /* strh -1 @0x2b780 */
+            rec[7 + 2 * i] = 0xff;
+        }
+    }
+    {
+        int id = 0;
+        if (s->item_ptr)                    /* r3 = *(GOT 0x79624 =
+                                            * 0x10ea58) @0x2b79a */
+            id = (int16_t)*(const int16_t *)(const void *)s->item_ptr;
+                                            /* ldrsh [r3,#0] @0x2b79a:
+                                            * lee el (s16) BAJO de la
+                                            * variable item_ptr[0] (1:1) */
+        u26_remove_item_from_inven(s, id, 1);
+                                            /* r1 = 1 (movs @0x2b790);
+                                             * bl 0x6301c @0x2b794 */
+    }
+    forge_popup_info(s, (const void *)0x75d0a, 0xfff9d7, 1);
+                                            /* r2 = 0x2b7ac + W@0x2b7c8
+                                             * (0x3635e) = 0x75d0a;
+                                             * W@0x2b7cc = 0xfff9d7;
+                                             * [sp]=-1, [sp,4]=1;
+                                             * bl 0x2b334 @0x2b7a8 */
+    do_play(s, 0x1b, 0);                    /* movs r0,#0x1b; bl 0x58a20
+                                             * @0x2b7b2 (r1 = 0) */
+}
+
+/* crystalEquipPopupSelect @ELF 0x2b7d0..0x2b862 (Touch "equipar gem" del
+ * popup crystal-equip). */
+void shop_crystal_equip_popup_select(Shop *s)
+{
+    int idx = inven_get_main_item_index();
+                                            /* bl 0x28334 @0x2b7da */
+    uint8_t *recs, *rec;
+    int n, i, equip;
+
+    equip = ((int8_t)s->g_10ea92 == 1);     /* ldrsb [r3] @0x2b7e4; cmp
+                                             * #1 @0x2b7e8-e */
+    if (equip)
+        recs = s->equip_inv_11e872;         /* GOT 0x795c0 @0x2b7f0-6 */
+    else
+        recs = (uint8_t *)s->items_123b4a;  /* GOT 0x792e8 @0x2b7f8-fe */
+    if (!recs)
+        return;                             /* sustitucion: NULL -> no-op */
+    rec = recs + (size_t)idx * 0x6a;        /* lsls/movs 0x6a @0x2b800-8 */
+    n = (int8_t)rec[4];                     /* ldrsb @0x2b80a-e */
+    for (i = 0; i < n; i++) {               /* cmp/ble @0x2b810 */
+        int16_t gem = (int16_t)(rec[6 + 2 * i] |
+                                (rec[7 + 2 * i] << 8));
+                                            /* ldrsh [r3, r4] @0x2b812-8 */
+        if (gem < 0) {                      /* bge siguiente @0x2b81a */
+            int c = (int8_t)s->g_10ea4e;    /* ldrsb; *(GOT 0x796e8 ->
+                                             * 0x10ea4e) @0x2b81c */
+            uint8_t *ctab = (uint8_t *)s->items_120646 +
+                            (size_t)c * 0x6a;
+                                            /* r6 = c*0x6a; r0 = *(GOT
+                                             * 0x79314 = 0x120646)
+                                             * @0x2b81e (puede ser NULL,
+                                             * se comprueba abajo) */
+            int16_t cid;
+
+            if (!s->items_120646)           /* sustitucion: NULL -> sin
+                                             * escritura (el original
+                                             * leeria basura) */
+                continue;
+            cid = (int16_t)(ctab[0] | (ctab[1] << 8));
+                                            /* ldrh [r0, r6] @0x2b81e */
+            rec[6 + 2 * i] = (uint8_t)(uint16_t)cid;
+            rec[7 + 2 * i] = (uint8_t)((uint16_t)cid >> 8);
+                                            /* strh cid @0x2b820 */
+            u26_remove_copy_item(s, (int)cid);
+                                            /* sxtb/sxth r0; bl 0x62d60
+                                             * @0x2b826 */
+            forge_popup_info(s, (const void *)0x75d17, 0xfff9d7, 1);
+                                            /* r2 = 0x2b82c + W@0x2b87c
+                                             * (0x363eb) = 0x75d17;
+                                             * W@0x2b880 = 0xfff9d7;
+                                             * bl 0x2b334 @0x2b828 */
+            break;                          /* b 0x2b848 @0x2b82e */
+        }
+    }
+    if (equip && s->gis_79318) {            /* (s8)0x10ea92 == 1;
+                                             * r3 = *(GOT 0x79318 ->
+                                             * 0x11181c) @0x2b852 */
+        u26_reset_my_stat(s, *(void *const *)s->gis_79318);
+                                            /* ldr r0,[r3] @0x2b854;
+                                             * bl 0x5d174 @0x2b85a */
+    }
+    do_play(s, 0x1b, 0);                    /* movs r0,#0x1b; bl 0x58a20
+                                             * @0x2b85e (r1 = 0) */
 }

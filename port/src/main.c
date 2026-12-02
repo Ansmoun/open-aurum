@@ -771,6 +771,40 @@ static int a2_rnd_h(int n)
     return a2_rnd_i < a2_rnd_n ? a2_rnd_seq[a2_rnd_i++] : 0;
 }
 
+extern short *inven_main_sel_ptr;   /* weak en shop.c (u26); strong
+                                     * en inventory.c de BRAVO (B2) */
+
+/* gem (s16) en offset off del record r del CLI `shop a2` u26. */
+#define A2_GEM(r, off) \
+    ((int)(int16_t)((r)[off] | ((r)[(off) + 1] << 8)))
+
+/* hooks u26 del CLI `shop a2` (removeItemFromInven 0x6301c,
+ * removeCopyItem 0x62d60, resetMyStat 0x5d174): solo registro. */
+static int a2_rifn_count, a2_rifn_id, a2_rifn_n;
+static int a2_rci_count, a2_rci_id;
+static int a2_rms_count;
+static const void *a2_rms_unit;
+
+static int a2_rifn_h(int id, int n)
+{
+    a2_rifn_count++;
+    a2_rifn_id = id;
+    a2_rifn_n = n;
+    return 0;
+}
+
+static void a2_rci_h(int id)
+{
+    a2_rci_count++;
+    a2_rci_id = id;
+}
+
+static void a2_rms_h(const void *unit)
+{
+    a2_rms_count++;
+    a2_rms_unit = unit;
+}
+
 static void inv_draw_string(const char *s, int x, int y, int f)
 {
     (void)s;
@@ -6214,7 +6248,16 @@ int main(int argc, char **argv)
              * mode=giis: getItemIdInShop @0x65dd0; p0= p1= base= (id en
              *            +0x90), db= flat 9 bytes/entry, y= valores s16
              *            escritos en Y[i*0x1a+6], rnd= secuencia del hook
-             *            getRandom (0 si se agota). -> id= */
+             *            getRandom (0 si se agota). -> id=
+             * mode=cext: crystalExtractSelect @0x2b754; rec= id,n,gem0..
+             *            (record 0x6a de items_123b4a), idx= (s16 de
+             *            inven_main_sel_ptr 0x10eafc, weak). -> pit=,
+             *            rifn=, spif=, play=, gem=
+             * mode=ceps: crystalEquipPopupSelect @0x2b7d0; epsel= (s8
+             *            0x10ea92), c= (s8 0x10ea4e), ctab= ids u16
+             *            (records de items_120646), rec= id,n,gem0.. del
+             *            buffer elegido. -> rci=, rms=, spif=, play=,
+             *            gem= */
             static unsigned char a2_tab[0x1e];
             static unsigned char a2_slot[4];
             static unsigned char a2_item[0x30];
@@ -6227,10 +6270,16 @@ int main(int argc, char **argv)
             static uint8_t *a2_rap = a2_ra[0];
             static uint8_t *a2_rbp = a2_rb[0];
             static uint8_t *a2_stp = a2_struct;
+            static unsigned char a2_rec[0x6a];
+            static unsigned char a2_ctab[8][0x6a];
+            static short a2_mis;
             const char *mode = "";
             int a2_p0 = 0, a2_p1 = 0, a2_base = 0;
             int a2_have_tab = 0, a2_have_db = 0, a2_have_y = 0;
             int a2_nra = 0, a2_nrb = 0, a2_nitem = 0;
+            int a2_nctab = 0;
+            int a2_iptr = 0;
+            static void *a2_iptr_var;
 
             memset(a2_tab, 0, sizeof a2_tab);
             memset(a2_slot, 0, sizeof a2_slot);
@@ -6240,12 +6289,22 @@ int main(int argc, char **argv)
             memset(a2_y, 0, sizeof a2_y);
             memset(a2_ra, 0, sizeof a2_ra);
             memset(a2_rb, 0, sizeof a2_rb);
+            memset(a2_rec, 0, sizeof a2_rec);
+            memset(a2_ctab, 0, sizeof a2_ctab);
             a2_ca = 0;
             a2_cb = 0;
             a2_na = 0;
             a2_nb = 0;
             a2_rnd_n = 0;
             a2_rnd_i = 0;
+            a2_mis = 0;
+            a2_rifn_count = 0;
+            a2_rifn_id = 0;
+            a2_rifn_n = 0;
+            a2_rci_count = 0;
+            a2_rci_id = 0;
+            a2_rms_count = 0;
+            a2_rms_unit = NULL;
             for (i = 4; i < argc; i++) {
                 const char *a = argv[i];
 
@@ -6350,6 +6409,52 @@ int main(int argc, char **argv)
                             p++;
                     }
                     a2_nrb = n;
+                } else if (!strncmp(a, "idx=", 4)) {
+                    a2_mis = (short)strtol(a + 4, 0, 0);
+                } else if (!strncmp(a, "epsel=", 6)) {
+                    s->g_10ea92 = (unsigned char)strtol(a + 6, 0, 0);
+                } else if (!strncmp(a, "c=", 2)) {
+                    s->g_10ea4e = (unsigned char)strtol(a + 2, 0, 0);
+                } else if (!strncmp(a, "iptr=", 5)) {
+                    a2_iptr = (int)strtol(a + 5, 0, 0);
+                } else if (!strncmp(a, "rec=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    while (*p && n < 0x2a) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        if (n == 0) {
+                            a2_rec[0] = (unsigned char)(v & 0xff);
+                            a2_rec[1] = (unsigned char)(v >> 8);
+                            n = 2;
+                        } else if (n == 2) {
+                            a2_rec[4] = (unsigned char)v;
+                            n = 3;
+                        } else {
+                            a2_rec[6 + 2 * (n - 3)] =
+                                (unsigned char)(v & 0xff);
+                            a2_rec[7 + 2 * (n - 3)] =
+                                (unsigned char)(v >> 8);
+                            n++;
+                        }
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "ctab=", 5)) {
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    while (*p && n < 8) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        a2_ctab[n][0] = (unsigned char)(v & 0xff);
+                        a2_ctab[n][1] = (unsigned char)(v >> 8);
+                        n++;
+                        if (*p == ',')
+                            p++;
+                    }
+                    a2_nctab = n;
                 } else if (!strncmp(a, "rnd=", 4)) {
                     const char *p = a + 4;
                     int n = 0;
@@ -6413,6 +6518,60 @@ int main(int argc, char **argv)
                 s->get_random = a2_rnd_h;
                 printf("id=%d\n", shop_get_item_id_in_shop(s, a2_p0,
                                                            a2_p1));
+            } else if (!strcmp(mode, "cext") ||
+                       !strcmp(mode, "ceps")) {
+                static unsigned char a2_recs8[8][0x6a];
+
+                inven_main_sel_ptr = &a2_mis;
+                if (a2_mis < 0 || a2_mis > 7) {
+                    fprintf(stderr, "shop a2: idx fuera de rango\n");
+                    shop_free(s);
+                    return 2;
+                }
+                memcpy(a2_recs8[a2_mis & 7], a2_rec, 0x6a);
+                s->remove_item_from_inven = a2_rifn_h;
+                s->remove_copy_item = a2_rci_h;
+                s->reset_my_stat = a2_rms_h;
+                if (!strcmp(mode, "cext")) {
+                    s->items_123b4a = a2_recs8[0];
+                    /* 1:1: el asm lee el (s16) BAJO de la variable
+                     * 0x10ea58 (item_ptr), no *(item_ptr[0]). El CLI
+                     * apunta item_ptr a una variable cuyo low half es
+                     * el id. */
+                    a2_iptr_var = (void *)(size_t)a2_iptr;
+                    s->item_ptr =
+                        (const void *const *)&a2_iptr_var;
+                    shop_crystal_extract_select(s);
+                } else {
+                    if (s->g_10ea92 == 1)
+                        s->equip_inv_11e872 = a2_recs8[0];
+                    else
+                        s->items_123b4a = a2_recs8[0];
+                    s->items_120646 =
+                        a2_nctab ? (const uint8_t *)a2_ctab : NULL;
+                    s->gis_79318 = &a2_stp;
+                    shop_crystal_equip_popup_select(s);
+                }
+                printf("pit=%d,%d rifn=%d,%d,%d rci=%d,%d rms=%d,%lu "
+                       "spif=%d,%d,%d,%d,%d play=%d "
+                       "gem=%d,%d,%d,%d,%d,%d,%d,%d\n",
+                       s->pit_count, s->pit_last_id,
+                       a2_rifn_count, a2_rifn_id, a2_rifn_n,
+                       a2_rci_count, a2_rci_id,
+                       a2_rms_count,
+                       (unsigned long)(size_t)a2_rms_unit,
+                       s->spif_count, s->spif_last_a,
+                       s->spif_last_msg, s->spif_last_c,
+                       s->spif_last_e,
+                       s->last_play_id,
+                       A2_GEM(a2_recs8[a2_mis & 7], 6),
+                       A2_GEM(a2_recs8[a2_mis & 7], 8),
+                       A2_GEM(a2_recs8[a2_mis & 7], 10),
+                       A2_GEM(a2_recs8[a2_mis & 7], 12),
+                       A2_GEM(a2_recs8[a2_mis & 7], 14),
+                       A2_GEM(a2_recs8[a2_mis & 7], 16),
+                       A2_GEM(a2_recs8[a2_mis & 7], 18),
+                       A2_GEM(a2_recs8[a2_mis & 7], 20));
             } else {
                 fprintf(stderr, "shop a2: modo desconocido '%s'\n",
                         mode);

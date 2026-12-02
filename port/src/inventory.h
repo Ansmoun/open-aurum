@@ -861,3 +861,14 @@ int inven_check_card_item(int id);
  *   0..5 alcanzables. Pura, sin globals BSS.
  */
 int inven_get_melting_result_item_id(int id);
+
+/* ------------------------------------------------------------------ */
+/* SS20 (u20): getItemInfoTotalLine @0x2d968 (ELF; forma Ghidra
+ * +0x10000).
+ *
+ * int getItemInfoTotalLine(void): 5 instrucciones, getter puro:
+ *   return *(u32*)0x10eaf4 (ldr r3,[GOT 0x79780] = &global; ldr
+ *   r0,[r3] @0x2d96e). Global nueva inven_item_info_total_line.
+ */
+extern int inven_item_info_total_line;         /* 0x10eaf4 */
+int inven_get_item_info_total_line(void);

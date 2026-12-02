@@ -2126,6 +2126,13 @@ def main():
         assert got == want, ("melt", item_id, got, want)
         checks += 1
 
+    # getItemInfoTotalLine @0x2d968: getter puro de 0x10eaf4.
+    for v in (0, 1, 42, -7, 0x7FFFFFFF):
+        got = int(run("itline", v))
+        want = v
+        assert got == want, ("itline", v, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

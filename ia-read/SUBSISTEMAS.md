@@ -538,7 +538,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2cb90 | 0x3cb90 | `getDrawItemInfoStartY` | FALTANTE | — |
 | 0x2d948 | 0x3d948 | `getDrawItemInfoStartY2` | FALTANTE | — |
 | 0x63a44 | 0x73a44 | `getFoodGroupItemId` | PORTADA | inventory.c, inventory.h |
-| 0x2d968 | 0x3d968 | `getItemInfoTotalLine` | FALTANTE | — |
+| 0x2d968 | 0x3d968 | `getItemInfoTotalLine` | PORTADA | inventory.c, inventory.h |
 | 0x643b4 | 0x743b4 | `getItemList` | FALTANTE | — |
 | 0x28324 | 0x38324 | `getItemSelectIndex` | PORTADA | shop.c |
 | 0x29b40 | 0x39b40 | `getItemStrColor` | PORTADA | main.c, shop.c, shop.h |

@@ -982,3 +982,23 @@ Verificacion:
 - `python3 tests/inventory_test.py` -> 3558 checks OK (3543+15).
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## 20. SS20 (u20): getItemInfoTotalLine
+
+Funcion (ELF; forma Ghidra +0x10000):
+
+- getItemInfoTotalLine @0x2d968 -> inven_get_item_info_total_line
+  (void): 5 instrucciones, getter puro: return *(u32*)0x10eaf4
+  (ldr r3,[GOT 0x79780] = &global @0x2d96c; ldr r0,[r3]
+  @0x2d96e). Global nueva inven_item_info_total_line (u32 BSS),
+  contador de lineas de info de item (lectores de HUD pendientes
+  de cablear).
+
+Golden: modo `itline <v>` (5 casos: 0, 1, 42, -7, 0x7FFFFFFF).
+Espejo trivial independiente.
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3563 checks OK (3558+5).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

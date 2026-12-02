@@ -1961,3 +1961,15 @@ int inven_get_melting_result_item_id(int id)
     return (short)(unsigned short)(MELTING_RESULT_TAB[d * 2] |
                                    (MELTING_RESULT_TAB[d * 2 + 1] << 8));
 }
+
+/* ============ SS20 (u20): getItemInfoTotalLine ========================== */
+
+int inven_item_info_total_line;              /* 0x10eaf4 (GOT ELF 0x79780) */
+
+/* getItemInfoTotalLine @0x2d968 (ELF, Thumb, verificado con capstone):
+ * 5 instrucciones: r3 = *(GOT 0x79780) = &0x10eaf4; return *(u32*)r3
+ * (ldr @0x2d96e). Getter puro del contador de lineas de info de item. */
+int inven_get_item_info_total_line(void)
+{
+    return inven_item_info_total_line;              /* ldr @0x2d96e */
+}

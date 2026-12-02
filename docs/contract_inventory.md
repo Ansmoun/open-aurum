@@ -514,3 +514,35 @@ argumentos (H/B/A + tabla, weapon 0x57, R). Total test: 3304 checks OK
 - `python3 tests/inventory_test.py` -> 3304 checks OK.
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+---
+
+## SS7 - B2 u7: getMainInvenItemIndex @0x28334 + addGem @0x49cd0 (2026-12-02, BRAVO)
+
+### Globals
+
+- 0x10eafc (GOT 0x7960c): puntero al s16 con el indice del item
+  seleccionado del inventario main (lo escriben los handlers de menu).
+- 0x110ae8 (GOT 0x79400): contador de gems (s32).
+
+### Semantica asm
+
+getMainInvenItemIndex @0x28334: return (s16)del puntero @0x10eafc
+(doble deref, ldrsh @0x2833c); si el puntero no esta inicializado el
+asm tambien fallaria (sin gate, reproducido).
+
+addGem @0x49cd0: sum = v + *0x110ae8 (adds @0x49cd8); store @0x49cdc;
+si sum > 1000 signed (cmp 0x3e8/ble @0x49ce0) -> store 1000. Logica
+local pura; los callers de compra (cash shop) estan OMITIDOS (regla
+19 de ORDENES.md).
+
+### Cobertura golden
+
+Modos `miidx <v>` (7 valores, incluye extremos s16) y `addgem <cur>
+<v>` (10 casos: cap 1000, suma exacta 1001, negativos, cruce de 600+
+401). Total test: 3321 checks OK (3304 previos + 17).
+
+### Verificacion
+
+- `python3 tests/inventory_test.py` -> 3321 checks OK.
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

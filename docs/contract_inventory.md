@@ -919,3 +919,22 @@ Verificacion:
 - `python3 tests/inventory_test.py` -> 3524 checks OK (3510+14).
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## 17. SS17 (u17): initUsingCrystalSlotInfo
+
+Funcion (ELF; forma Ghidra +0x10000):
+
+- initUsingCrystalSlotInfo @0x65004 -> inven_init_using_crystal_slot_info
+  (void): escribe -1 (movs/rsbs @0x65006..08) en los 2 shorts de la
+  global nueva 0x11c914 (GOT ELF 0x79d84,
+  inven_using_crystal_sel[2]): strh @0x6500e y strh [r3,#2]
+  @0x65010. Sin retorno.
+
+Golden: modo `icsi <a> <b>` (4 casos: siembra valores distintos y
+verifica que quedan -1 -1). Espejo trivial independiente.
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3528 checks OK (3524+4).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

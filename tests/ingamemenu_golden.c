@@ -23,6 +23,17 @@
  * Modo unidad 4 (inGameMenuEquipItemKey @0x4571c):
  *   ingm eqkey <status> <bkey> <kc> <a3e> <e98b> <id>
  *
+ * Modo unidad 5 (inGameMenuItemInvenKey @0x4543c):
+ *   ingm iikey <status> <bkey> <kc> <tab> <a3b> <a51>
+ *              <c0> <c1> <c2> <id0> <id1> <id2>
+ *
+ *   tab: 0x10ea3a (lista activa: 0=records, 1=stuff, 2=card).
+ *   a3b: 0x10ea3b (gate u8 de cursores/select/change).
+ *   a51: 0x10ea51 (cursor u8, leido como s8).
+ *   c0/c1/c2: counts (s8) de las 3 paginas (bytes @0x123b48/0x122e06/
+ *   0x120644, leidos en el pre-bloque y en el kc 0x23).
+ *   id0/id1/id2: i16 en base_p + (s8)a51*0x6a de cada pagina.
+ *
  *   status: 0x10eddc inicial (0/2 procesan tecla; 1 -> buttonInfoWindow).
  *   bkey/kc: contenidos de **(0x1066f8) y **(0x1066f4).
  *   a3e: 0x10ea3e inicial (u8, sin limitar: el select usa (s8)a3e).
@@ -90,6 +101,12 @@ static unsigned char g_touch[0x20];
 
 /* ---- modo unidad 4 (inGameMenuEquipItemKey @0x4571c) ---- */
 static unsigned char g_ebase[0x8000];   /* margen 0x4000: (s8)a3e*0x6a +/- */
+
+/* ---- modo unidad 5 (inGameMenuItemInvenKey @0x4543c) ----
+ * 3 paginas (records 0x123b4a / stuff 0x122e08 / card 0x120646); en el
+ * original el count (s8) vive en base-2 (0x123b48/0x122e06/0x120644).
+ * Margen 0x4000 para offsets (s8)a51*0x6a negativos. */
+static unsigned char g_iipage[3][0x8000];
 
 static int run_touch_mode(int argc, char **argv)
 {
@@ -250,6 +267,77 @@ static int run_eqkey_mode(int argc, char **argv)
     return 0;
 }
 
+/* ---- modo unidad 5 (inGameMenuItemInvenKey @0x4543c) ----
+ * ingm iikey <status> <bkey> <kc> <tab> <a3b> <a51> <c0> <c1> <c2>
+ *          <id0> <id1> <id2>
+ *
+ * tab/a3b/a51: globals 0x10ea3a (u8, leido como s8), 0x10ea3b (u8 gate)
+ * y 0x10ea51 (u8 cursor). c0/c1/c2: counts (s8) de records/stuff/card.
+ * id0/id1/id2: i16 inyectado en base_p + (s8)a51*0x6a de cada pagina. */
+static int run_iikey_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[12], i, p;
+
+    if (argc != 14) {
+        fprintf(stderr, "uso: %s iikey status bkey kc tab a3b a51 "
+                "c0 c1 c2 id0 id1 id2\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 12; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[1] < 0 || v[1] > 0xff || v[3] < 0 || v[3] > 0xff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < 0 || v[5] > 0xff ||
+        v[6] < 0 || v[6] > 0xff || v[7] < 0 || v[7] > 0xff ||
+        v[8] < 0 || v[8] > 0xff ||
+        v[9] < -0x8000 || v[9] > 0x7fff ||
+        v[10] < -0x8000 || v[10] > 0x7fff ||
+        v[11] < -0x8000 || v[11] > 0x7fff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    for (p = 0; p < 3; p++) {
+        unsigned char *base = g_iipage[p] + 0x4000;
+        int off = (int)(int8_t)(unsigned char)v[5] * 0x6a;
+
+        memset(g_iipage[p], 0, sizeof g_iipage[p]);
+        base[-2] = (unsigned char)v[6 + p];
+        *(int16_t *)(base + off) = (int16_t)v[9 + p];
+    }
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->g_10eddc = v[0];
+    m->bkey_1066f8 = &g_bkey_1066f8;
+    m->keycode_1066f4 = &g_keycode_1066f4;
+    g_bkey_1066f8 = (unsigned char)v[1];
+    g_keycode_1066f4 = v[2];
+    m->g_10ea3a = (uint8_t)v[3];
+    m->g_10ea3b = (uint8_t)v[4];
+    m->g_10ea51 = (uint8_t)v[5];
+    m->cnt_123b48 = g_iipage[0] + 0x3ffe;
+    m->rec_123b4a = g_iipage[0] + 0x4000;
+    m->cnt_122e06 = g_iipage[1] + 0x3ffe;
+    m->base_122e08 = g_iipage[1] + 0x4000;
+    m->cnt_120644 = g_iipage[2] + 0x3ffe;
+    m->base_120646 = g_iipage[2] + 0x4000;
+
+    ingamemenu_item_inven_key(m);
+
+    printf("eddc=%d a3a=%u a3b=%u a51=%u a3e=%u a4e=%u a50=%u ptr=%d "
+           "diysy=%d binfo=%d\n",
+           m->g_10eddc, m->g_10ea3a, m->g_10ea3b, m->g_10ea51,
+           m->g_10ea3e, m->g_10ea4e, m->g_10ea50, m->g_10ea58,
+           m->draw_item_info_start_y, m->button_info_index);
+    printf("sortn=%d sortp=%d biw=%d popup=%d play=%d,%d,%d\n",
+           m->sort_all_item_inven_count, m->sort_all_item_inven_param,
+           m->biw_key_count, m->popup_type, m->play_count,
+           m->last_play_id, m->last_play_flag);
+    ingamemenu_free(m);
+    return 0;
+}
+
 static int hexval(char c)
 {
     if (c >= '0' && c <= '9')
@@ -272,6 +360,8 @@ int main(int argc, char **argv)
         return run_touch_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "eqkey") == 0)
         return run_eqkey_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "iikey") == 0)
+        return run_iikey_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

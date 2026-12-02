@@ -651,6 +651,155 @@ def mirror_eqkey(status, bkey, kc, a3e, e98b, item_id):
             "popup": popup, "play": plays[0] if plays else [0, 0, 0]}
 
 
+# ------------------------------------------- unidad 5: ItemInvenKey @0x3543c
+SYM_BASE = {0: 0x123B4A, 1: 0x122E08, 2: 0x120646}
+
+
+def trunc4(a):
+    return a // 4 if a >= 0 else -((-a) // 4)
+
+
+def run_iikey(status, bkey, kc, tab, a3b, a51, counts, ids):
+    args = ([BIN, "iikey", str(status), str(bkey), str(kc), str(tab),
+             str(a3b), str(a51)] + [str(c) for c in counts] +
+            [str(x) for x in ids])
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (status, bkey, kc, r.stderr)
+    return r.stdout
+
+
+def mirror_iikey(status, bkey, kc, tab, a3b, a51, counts, ids):
+    """Espejo 1:1 de inGameMenuItemInvenKey @ELF 0x3543c."""
+    tab_s = s8(tab)
+    if tab_s == 0:
+        cnt, sym = counts[0], SYM_BASE[0]
+    elif tab_s == 1:
+        cnt, sym = counts[1], SYM_BASE[1]
+    elif tab_s == 2:
+        cnt, sym = counts[2], SYM_BASE[2]
+    else:
+        cnt, sym = None, 0
+    uvar5 = (trunc4(s8(cnt)) & 0xFF) if cnt is not None else 0
+
+    g = st_new([0] * 10)
+    g["eddc"] = status
+    g["a3a"] = u8(tab)
+    g["a3b"] = u8(a3b)
+    g["ea51"] = u8(a51)
+    sortn = sortp = biw = 0
+    plays = []
+    changed = False
+
+    def out():
+        return {"eddc": g["eddc"], "a3a": g["a3a"], "a3b": g["a3b"],
+                "a51": g["ea51"], "a3e": g["a3e"], "a4e": g["ea4e"],
+                "a50": g["ea50"], "ptr": g["ptr"], "diysy": g["scroll"],
+                "binfo": g["binfo"], "sortn": sortn, "sortp": sortp,
+                "biw": biw, "popup": g["popup"],
+                "play": plays[0] if plays else [0, 0, 0]}
+
+    def epi():
+        r1 = s8(g["ea51"])                       # ldrsb @0x455aa/0x455da
+        f = r1 & 0xF                             # ands 0x8000000f @0x455e4
+        g["a3e"] = u8(f if r1 >= 0 else (f - 16 if f else 0))
+
+    if status == 1:                              # beq 0x454c2
+        biw = 1                                  # bl 0x450f4
+        return out()
+    if status not in (0, 2):                     # @0x454b8..c0
+        return out()
+    if bkey == 0:                                # @0x454cc..d2
+        return out()
+    g["eddc"] = 0                                # str 0 @0x454d8
+
+    if kc == 0x2A:                               # @0x4568a..9c
+        cur = s8(a51)
+        if cur > 0xF:
+            g["ea51"] = u8(cur - 0x10)
+        return out()
+    if kc == 0x33:                               # @0x4565c..82
+        if s8(g["a3a"]) == 1:
+            g["a3a"] = 2                         # movs r3,#2 @0x4566c
+        elif s8(g["a3a"]) == 2:
+            g["a3a"] = 0                         # strb r0(0) @0x45672
+        elif s8(g["a3a"]) == 0:
+            g["a3a"] = 1                         # movs r3,#1 @0x45664
+        g["ea51"] = 0                            # strb @0x4567a
+        g["a3e"] = 0                             # strb @0x45680
+        return out()
+    if kc == 0x31:                               # b 0x45684 @0x4551e
+        sortn, sortp = 1, 0                      # bl 0x75b78 (r0 = 0)
+        return out()
+    if kc == 0x23:                               # @0x4569e..d0
+        if tab_s == 1:
+            count = s8(counts[1])
+        elif tab_s == 2:
+            count = s8(counts[2])
+        elif tab_s == 0:
+            count = s8(counts[0])
+        else:
+            count = 0                            # movs r3,#0 @0x456a6
+        cur = s8(g["ea51"])
+        if cur < count - 0x10:
+            g["ea51"] = u8(cur + 0x10)
+        return out()
+    if kc in (-5, 0x35):                         # LAB_000455f4
+        if s8(a3b) != 1 or sym == 0:             # ldrsb/bne; AVISO tab inv
+            return out()
+        cur = u8(g["ea51"])
+        g["ea4e"] = cur                          # strb @0x4560c
+        g["ea50"] = cur                          # strb @0x45612
+        if ids[tab_s] < 0:                       # ldrsh/cmp/bge @0x4561a..1e
+            return out()                         # SIN play (a dif. de u22)
+        g["eddc"] = 1                            # str r2(1) @0x45622
+        g["binfo"] = 0                           # bl 0x39b5c
+        g["scroll"] = 0x3E                       # bl 0x39e04
+        g["ptr"] = sym + 0x6A * s8(cur)          # adds/str @0x4563a..3c
+        return out()
+    if kc in (-3, 0x34):                         # LAB_00045586
+        if s8(a3b) != 1:
+            return out()
+        cur = u8(g["ea51"])
+        if s8(cur) > 0:
+            g["ea51"] = u8(cur - 1)
+        epi()
+        return out()
+    if kc in (-4, 0x36):                         # LAB_000455b0
+        if s8(a3b) != 1:
+            return out()
+        limit = (s8(uvar5) >> 2) - 1
+        cur = u8(g["ea51"])
+        if s8(cur) < limit:
+            g["ea51"] = u8(cur + 1)
+        epi()
+        return out()
+    if kc in (-2, 0x38):                         # LAB_0004555e
+        if s8(a3b) != 1:
+            return out()
+        limit = (s8(uvar5) >> 2) - 4
+        cur = u8(g["ea51"])
+        if s8(cur) < limit:
+            g["ea51"] = u8(cur + 4)
+        epi()
+        return out()
+    if kc in (-1, 0x32):                         # LAB_0004553c
+        if s8(a3b) != 1:
+            return out()
+        cur = u8(g["ea51"])
+        if s8(cur) > 3:
+            g["ea51"] = u8(cur - 4)
+        epi()
+        return out()
+    if kc in (-0x10, 0x30):                      # LAB_00045640
+        if a3b != 1:                             # ldrb+cmp u8 (sin sxtb)
+            return out()
+        mirror_change(g, 0x1C, 0, [0] * 10, bytes(0xB0))
+        changed = True
+        plays.append([1, 0x1C, 0])               # play(0x1c,0) @0x45656
+        return out()
+    return out()
+
+
 def run_eqkey(status, bkey, kc, a3e, e98b, item_id):
     args = [BIN, "eqkey", str(status), str(bkey), str(kc), str(a3e),
             str(e98b), str(item_id)]
@@ -994,6 +1143,98 @@ def main():
         status, bkey, kc, a3e, e98b, item_id = case
         got = parse(run_eqkey(status, bkey, kc, a3e, e98b, item_id))
         exp = mirror_eqkey(status, bkey, kc, a3e, e98b, item_id)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # ---------------- unidad 5: inGameMenuItemInvenKey @0x3543c
+    C50 = (0x50, 0x20, 0x60)          # uvar5: tab0 0x14, tab1 8, tab2 0x18
+    CNEG = (0xFF, 0x83, 0x00)         # counts s8 -1/-125/0 (div trunc)
+    IIKEY = [
+        # gates
+        (1, 1, -3, 0, 1, 3, C50, (5, -7, 9)),
+        (3, 1, -3, 0, 1, 3, C50, (5, -7, 9)),
+        (0, 0, -3, 0, 1, 3, C50, (5, -7, 9)),
+        (2, 1, 0x2A, 0, 1, 0x20, C50, (5, -7, 9)),
+        # cursor -1 (up1): tab0 limit1 = 4
+        (0, 1, -3, 0, 1, 0, C50, (5, -7, 9)),
+        (0, 1, -3, 0, 1, 3, C50, (5, -7, 9)),
+        (0, 1, -3, 0, 1, 0x80, C50, (5, -7, 9)),
+        (0, 1, 0x34, 0, 1, 3, C50, (5, -7, 9)),
+        (0, 1, -3, 0, 0, 3, C50, (5, -7, 9)),
+        # cursor +1 (down1)
+        (0, 1, -4, 0, 1, 4, C50, (5, -7, 9)),
+        (0, 1, -4, 0, 1, 3, C50, (5, -7, 9)),
+        (0, 1, -4, 0, 1, 0xFF, C50, (5, -7, 9)),
+        (0, 1, 0x36, 0, 1, 3, C50, (5, -7, 9)),
+        # cursor -4 (up4): tab0
+        (0, 1, -1, 0, 1, 5, C50, (5, -7, 9)),
+        (0, 1, -1, 0, 1, 4, C50, (5, -7, 9)),
+        (0, 1, -1, 0, 1, 3, C50, (5, -7, 9)),
+        (0, 1, 0x32, 0, 1, 5, C50, (5, -7, 9)),
+        # cursor +4 (down4): tab0 limit4 = 1
+        (0, 1, -2, 0, 1, 0, C50, (5, -7, 9)),
+        (0, 1, -2, 0, 1, 1, C50, (5, -7, 9)),
+        (0, 1, -2, 0, 1, 2, C50, (5, -7, 9)),
+        (0, 1, 0x38, 0, 1, 0, C50, (5, -7, 9)),
+        # limites por tab: tab1 count 0x20 (limit1 = 1, limit4 = -2)
+        (0, 1, -4, 1, 1, 0, C50, (5, -7, 9)),
+        (0, 1, -2, 1, 1, 0, C50, (5, -7, 9)),
+        (0, 1, -1, 1, 1, 5, C50, (5, -7, 9)),
+        # tab2 count 0x60 (limit1 = 5, limit4 = 2)
+        (0, 1, -4, 2, 1, 5, C50, (5, -7, 9)),
+        (0, 1, -4, 2, 1, 4, C50, (5, -7, 9)),
+        (0, 1, -2, 2, 1, 1, C50, (5, -7, 9)),
+        (0, 1, -2, 2, 1, 2, C50, (5, -7, 9)),
+        # counts negativos: div trunc + shift aritmetico
+        (0, 1, -4, 1, 1, 0, CNEG, (5, -7, 9)),
+        (0, 1, -2, 1, 1, 0, CNEG, (5, -7, 9)),
+        (0, 1, -3, 0, 1, 0x84, CNEG, (5, -7, 9)),
+        (0, 1, -3, 0, 1, 0x85, CNEG, (5, -7, 9)),
+        # select (-5/0x35): id >= 0 / id < 0 / por tab
+        (0, 1, -5, 0, 1, 0, C50, (5, -7, 9)),
+        (0, 1, 0x35, 0, 1, 0, C50, (-7, 5, 9)),
+        (0, 1, -5, 1, 1, 2, C50, (5, 0x123, 9)),
+        (0, 1, -5, 2, 1, 7, C50, (5, -7, 0x2AA)),
+        (0, 1, -5, 0, 1, 3, C50, (0x2AA, -7, 9)),
+        (0, 1, -5, 0, 0, 0, C50, (5, -7, 9)),
+        (0, 1, -5, 0x55, 1, 0, C50, (5, -7, 9)),
+        # pagina -0x10 (kc 0x2a, sin gate)
+        (0, 1, 0x2A, 0, 0, 0x20, C50, (5, -7, 9)),
+        (0, 1, 0x2A, 0, 1, 0x10, C50, (5, -7, 9)),
+        (0, 1, 0x2A, 0, 1, 0x0F, C50, (5, -7, 9)),
+        (0, 1, 0x2A, 0, 1, 0x90, C50, (5, -7, 9)),
+        # pagina +0x10 (kc 0x23, sin gate)
+        (0, 1, 0x23, 0, 1, 0, C50, (5, -7, 9)),
+        (0, 1, 0x23, 0, 1, 0x3F, C50, (5, -7, 9)),
+        (0, 1, 0x23, 0, 1, 0x40, C50, (5, -7, 9)),
+        (0, 1, 0x23, 0, 1, 0xFF, C50, (5, -7, 9)),
+        (0, 1, 0x23, 0x55, 1, 0, C50, (5, -7, 9)),
+        (0, 1, 0x23, 0x55, 1, 0x80, C50, (5, -7, 9)),
+        (0, 1, 0x23, 0x55, 1, 0xFF, C50, (5, -7, 9)),
+        # ciclo de tab (kc 0x33, sin gate)
+        (0, 1, 0x33, 0, 1, 7, C50, (5, -7, 9)),
+        (0, 1, 0x33, 1, 1, 7, C50, (5, -7, 9)),
+        (0, 1, 0x33, 2, 1, 7, C50, (5, -7, 9)),
+        (0, 1, 0x33, 0x55, 1, 7, C50, (5, -7, 9)),
+        (0, 1, 0x33, 0x80, 1, 0, C50, (5, -7, 9)),
+        # sort (kc 0x31, sin gate)
+        (0, 1, 0x31, 0, 1, 3, C50, (5, -7, 9)),
+        (0, 1, 0x31, 2, 0, 0, C50, (5, -7, 9)),
+        # change de pantalla (-0x10/0x30) con gate
+        (0, 1, -0x10, 0, 1, 3, C50, (5, -7, 9)),
+        (0, 1, 0x30, 0, 1, 3, C50, (5, -7, 9)),
+        (0, 1, 0x30, 0, 0, 3, C50, (5, -7, 9)),
+        (0, 1, 0x30, 0x55, 1, 3, C50, (5, -7, 9)),
+        # default: sin efecto
+        (0, 1, 1, 0, 1, 3, C50, (5, -7, 9)),
+        (0, 1, 0x37, 0, 1, 3, C50, (5, -7, 9)),
+        (0, 1, -6, 0, 1, 3, C50, (5, -7, 9)),
+        (0, 1, 0x39, 0, 1, 3, C50, (5, -7, 9)),
+    ]
+    for case in IIKEY:
+        status, bkey, kc, tab, a3b, a51, counts, ids = case
+        got = parse(run_iikey(status, bkey, kc, tab, a3b, a51, counts, ids))
+        exp = mirror_iikey(status, bkey, kc, tab, a3b, a51, counts, ids)
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 

@@ -343,3 +343,95 @@ AVISOs:
   El golden usa buffer con margenes para observarlo.
 - **PENDIENTE**: drawEquipItemMenu / draw del popup de equip no portados
   (draw-heavy, regla 6).
+
+## 10. Unidad 5: inGameMenuItemInvenKey @0x4543c (ELF 0x3543c..0x356d2)
+
+Port 1:1 en `ingamemenu_item_inven_key` (port/src/ingamemenu.c, unidad 5).
+Prologo `push {r3,r4,r5,r6,r7,lr}`; epilogo @0x456d2 (pop).
+
+- **Ancla GOT**: `r4 = word(ELF 0x356d4) + 0x45446 = 0x79eb4` (misma
+  ancla de la unidad 4). 15 slots usados:
+  - 0xfffff87c -> GOT 0x79730 -> **0x10ea3a** (u8, tab: lista activa)
+  - 0xfffff850 -> GOT 0x79704 -> **0x10eddc** (int, status del menu)
+  - 0xfffff3a0 -> GOT 0x79254 -> **0x1066f8** (u8, bKey)
+  - 0xfffff3a4 -> GOT 0x79258 -> **0x1066f4** (int, keyCode)
+  - 0xfffff444 -> GOT 0x792f8 -> **0x123b48** (s8, count records pg0)
+  - 0xfffff434 -> GOT 0x792e8 -> **0x123b4a** (records pg0, i16 en +0)
+  - 0xfffff5f4 -> GOT 0x794a8 -> **0x122e06** (s8, count stuff pg1)
+  - 0xfffff768 -> GOT 0x7961c -> **0x122e08** (records stuff pg1)
+  - 0xfffff45c -> GOT 0x79310 -> **0x120644** (s8, count card pg2)
+  - 0xfffff460 -> GOT 0x79314 -> **0x120646** (records card pg2)
+  - 0xfffff878 -> GOT 0x7972c -> **0x10ea3b** (u8, gate de cursores)
+  - 0xfffff818 -> GOT 0x796cc -> **0x10ea51** (u8, cursor de lista)
+  - 0xfffff834 -> GOT 0x796e8 -> **0x10ea4e** (u8, escrito en select)
+  - 0xfffff838 -> GOT 0x796ec -> **0x10ea50** (u8, escrito en select)
+  - 0xfffff83c -> GOT 0x796f0 -> **0x10ea3e** (u8, epilogo de cursores)
+  - 0xfffff770 -> GOT 0x79624 -> **0x10ea58** (int, ptr trabajo)
+- **Pre-bloque** @0x45446..aa (antes del dispatcher; NO se recomputa
+  aunque kc 0x33 cambie el tab): segun (s8)\*0x10ea3a elige lista activa
+  (0 = records 0x123b4a/0x123b48, 1 = stuff 0x122e08/0x122e06,
+  2 = card 0x120646/0x120644; otro -> r5 = 0, uvar5 = 0) y calcula
+  `uvar5 = (uint8_t)((int8_t)*count / 4)` (division C truncada hacia 0,
+  secuencia asrs#0x1f/lsrs#0x1e/adds/asrs#2 @0x4545c..68 + u8 mask).
+- **Gate inicial** @0x454b0..d8: status==1 -> `buttonInfoWindowKey`
+  (bl 0x450f4 @0x454c2, misma funcion que la unidad 4); status∉{0,2} ->
+  return; bKey==0 -> return; `0x10eddc = 0` @0x454d8 (este `movs r0,#0`
+  es el que deja r0 = 0 para el `sortAllItemInven` del kc 0x31).
+- **Dispatch** (arbol adds/beq/bgt/blt @0x454e0..0x4553a):
+  - -1/0x32 -> cursor -4 (LAB_0004553c); -2/0x38 -> cursor +4
+    (LAB_0004555e); -3/0x34 -> cursor -1 (LAB_00045586); -4/0x36 ->
+    cursor +1 (LAB_000455b0); -5/0x35 -> select (LAB_000455f4);
+    -0x10/0x30 -> change(0x1c)+play(0x1c) (LAB_00045640);
+  - 0x23 -> pagina +0x10 (0x4569e..d0, SIN gate de 0x10ea3b);
+    0x2a -> pagina -0x10 (0x4568a..9c, SIN gate);
+    0x31 -> `sortAllItemInven(0)` (bl 0x75b78 @0x45684, SIN gate;
+    portado en inventory.c SS10, aqui via hook);
+    0x33 -> cicla tab 0->1->2->0 + `0x10ea51 = 0` + `0x10ea3e = 0`
+    (0x4565c..82, SIN gate; tab invalido -> sin escritura a 0x10ea3a);
+    resto -> epilogo sin efecto.
+- **Cursores** (todos con gate `(s8)0x10ea3b == 1`, ldrb+sxtb):
+  - up1 @0x45586: si (s8)cur > 0 -> cur -= 1 (lsls24+cmp#0/ble @0x4559c).
+  - down1 @0x455b0: si (s8)cur < limit1 -> cur += 1;
+    `limit1 = ((s8)uvar5 >> 2) - 1` (lsls24/asrs26/subs#1 @0x455c2..c8).
+  - up4 @0x4553c: si (s8)cur > 3 -> cur -= 4 (cmp#3/bgt @0x45558).
+  - down4 @0x4555e: si (s8)cur < limit4 -> cur += 4;
+    `limit4 = ((s8)uvar5 >> 2) - 4` (@0x45570..76).
+  - **Epilogo comun** @0x455a6/d8 -> 0x455e2..f2 + strb @0x45680:
+    `r1 = (s8)0x10ea51` tras el movimiento; `r3 = r1 & 0x8000000f`;
+    si r3 >= 0 (bpl @0x455e6) -> `0x10ea3e = r1 & 0xf`; si no ->
+    `r3 = (r3 - 1 | -0x10) + 1` @0x455e8..f0 (equivale a `r1 % 16` en C
+    con trunc hacia 0 para negativos; verificado con valores -1/-5/-16/-17/-31).
+- **Select** (-5/0x35) @0x455f4..3e: gate `(s8)0x10ea3b == 1` (ldrsb
+  @0x455fa); `cur = (u8)0x10ea51`; escribe cur en **0x10ea4e** (strb
+  @0x4560c) y **0x10ea50** (strb @0x45612); `id = ldrsh [base + (s8)cur*0x6a]`
+  (sxtb+muls r7=#0x6a @0x45614..18, ldrsh @0x4561a). Si id < 0 ->
+  return SIN play y SIN getItemList (a diferencia de la unidad 4). Si
+  id >= 0: `0x10eddc = 1` (str r2=1 @0x45622; r2 viene del ldrsb del
+  gate), `setButtonInfoIndex(0)` (bl 0x39b5c @0x45626),
+  `setDrawItemInfoStartY(0x3e)` (bl 0x39e04 @0x4562c),
+  `*(int*)0x10ea58 = base_simbolica + 0x6a*(s8)cur` (adds/str
+  @0x4563a..3c). **SIN play() en ningun camino del select**.
+- **Change** (-0x10/0x30) @0x45640..5a: gate `0x10ea3b == 1` (ldrb+cmp
+  u8 SIN sxtb @0x45640..48); `changeInGameMenu(0x1c, 0)` (bl 0x3cbb0
+  @0x4564e) + `play(0x1c, 0)` (bl 0x68a20 @0x45656).
+- **Pagina +0x10** (0x23) @0x4569e..d0: relee el count de la lista
+  segun el tab ACTUAL (slots 0xfffff5f4/0xfffff45c/0xfffff444;
+  tab invalido -> count = 0 via `movs r3,#0` @0x456a6); si
+  `(s8)cur < (s8)count - 0x10` -> `cur += 0x10` (@0x456c2..d0; con
+  cur = 0xff el u8 hace wrap a 0x0f, bug-compatible).
+- **Pagina -0x10** (0x2a) @0x4568a..9c: si `(s8)cur > 0xf` ->
+  `cur -= 0x10`.
+
+AVISOs:
+- **AVISO**: con tab invalido el pre-bloque deja r5 = 0; el select del
+  original haria `ldrsh [r3, r5]` con r5 = 0 (lee de la direccion
+  (s8)cur*0x6a, memoria baja de contenido desconocido en el dispositivo).
+  El port hace return antes de escribir (guard `base == NULL`), el golden
+  no ejercita ese camino y el mirror replica el guard. Anotado como
+  comportamiento no observable.
+- **AVISO**: `sortAllItemInven` ya esta portado en inventory.c (SS10);
+  aqui queda como hook inyectable con registro (`sort_all_item_inven`,
+  `sort_all_item_inven_count/param`); el cableado cruzado de modulos es
+  tarea del COORDINADOR.
+- **PENDIENTE**: drawItemInvenMenu / draw de la lista no portados
+  (draw-heavy, regla 6).

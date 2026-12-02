@@ -825,3 +825,277 @@ void ingamemenu_equip_item_key(InGameMenu *m)
     }
     /* default: epilogo @0x45902 (pop), sin efecto. */
 }
+
+/* ---- unidad 5: inGameMenuItemInvenKey @0x4543c (Ghidra; ELF 0x3543c) --- */
+
+/* sortAllItemInven @0x75b78 (Ghidra; ELF 0x65b78), bl @0x45684 con r0 = 0
+ * (movs r0,#0 @0x454d6 del gate inicial; el camino kc 0x31 no toca r0).
+ * Portado en inventory.c (SS10); aqui via hook + registro. */
+static void do_sort_all_item_inven(InGameMenu *m, int with_stash)
+{
+    m->sort_all_item_inven_count++;
+    m->sort_all_item_inven_param = with_stash;
+    if (m->sort_all_item_inven)
+        m->sort_all_item_inven(with_stash);
+}
+
+/* Pre-bloque @0x45446..aa: lista activa segun (s8)0x10ea3a.
+ *   tab 0: cnt = **(0xfffff444 -> GOT 0x792f8 -> 0x123b48); base = 0x123b4a
+ *   tab 1: cnt = **(0xfffff5f4 -> GOT 0x794a8 -> 0x122e06); base = 0x122e08
+ *   tab 2: cnt = **(0xfffff45c -> GOT 0x79310 -> 0x120644); base = 0x120646
+ *   otro : r5 = 0, uvar5 = 0 (movs @0x454a8..aa).
+ * Devuelve la direccion simbolica de la base (0 si tab invalido) y deja
+ * *base_ptr apuntando a los records (pagina cero si tab invalido: el
+ * ldrsh del original leeria [0 + cur*0x6a]; AVISO en el contract). */
+static int iteminven_active_base(const InGameMenu *m, int tab,
+                                 const uint8_t **cnt,
+                                 const uint8_t **base_ptr)
+{
+    switch (tab) {
+    case 0:
+        *cnt = m->cnt_123b48;
+        *base_ptr = m->rec_123b4a;
+        return 0x123b4a;
+    case 1:
+        *cnt = m->cnt_122e06;
+        *base_ptr = m->base_122e08;
+        return 0x122e08;
+    case 2:
+        *cnt = m->cnt_120644;
+        *base_ptr = m->base_120646;
+        return 0x120646;
+    default:
+        *cnt = NULL;
+        *base_ptr = NULL;
+        return 0;
+    }
+}
+
+/* Epilogo comun de los cursores @0x455e2..f2 + strb @0x45680:
+ * r1 = (s8)0x10ea51 tras el movimiento; r3 = r1 & 0x8000000f;
+ * si r3 >= 0 (bpl @0x455e6): 0x10ea3e = r3 (low byte = r1 & 0xf);
+ * si no: r3 = (r3 - 1 | -0x10) + 1 @0x455e8..f0 (idem C: r1 % 16
+ * con trunc hacia 0 para negativos). */
+static void iteminven_cursor_epilogue(InGameMenu *m)
+{
+    int r1 = (int)(int8_t)m->g_10ea51;
+    int r3 = r1 & 0x8000000f;               /* ands @0x455e4 */
+
+    if (r3 >= 0) {                          /* bpl @0x455e6 */
+        m->g_10ea3e = (uint8_t)r3;          /* strb @0x45680 */
+    } else {
+        r3 = ((r3 - 1) | -0x10) + 1;        /* @0x455e8..f0 */
+        m->g_10ea3e = (uint8_t)r3;
+    }
+}
+
+/* cursor -4 (LAB_0004553c, kc -1/0x32): gate 0x10ea3b==1 (s8, ldrb+sxtb
+ * @0x4553e..44); si (s8)cur > 3 -> cur -= 4 (subs/strb @0x45556,a4). */
+static void iteminven_cursor_up4(InGameMenu *m)
+{
+    uint8_t cur;
+
+    if ((int)(int8_t)m->g_10ea3b != 1)
+        return;                             /* b 0x456d2 @0x4554a */
+    cur = m->g_10ea51;                      /* ldrb @0x45550 */
+    if ((int)(int8_t)cur > 3)               /* cmp r1,#3 bgt @0x45558..5c */
+        m->g_10ea51 = (uint8_t)(cur - 4);   /* subs/strb @0x45556,a4 */
+    iteminven_cursor_epilogue(m);           /* 0x455a6 -> 0x455e2 */
+}
+
+/* cursor +4 (LAB_0004555e, kc -2/0x38): gate ==1; si (s8)cur < limit4
+ * -> cur += 4; limit4 = ((s8)uvar5 >> 2) - 4 (lsls24/asrs26/subs#4
+ * @0x45570..76). Escritura via 0x455d6, epilogo via 0x455d8. */
+static void iteminven_cursor_down4(InGameMenu *m, int uvar5)
+{
+    uint8_t cur;
+    int limit;
+
+    if ((int)(int8_t)m->g_10ea3b != 1)      /* @0x4555e..6c */
+        return;
+    limit = ((int)(int8_t)(uint8_t)uvar5 >> 2) - 4;
+    cur = m->g_10ea51;                      /* ldrb @0x45578 */
+    if ((int)(int8_t)cur < limit)           /* cmp/blt @0x45580..82 */
+        m->g_10ea51 = (uint8_t)(cur + 4);   /* adds/strb @0x4557e,d6 */
+    iteminven_cursor_epilogue(m);           /* 0x455d8 -> 0x455e2 */
+}
+
+/* cursor -1 (LAB_00045586, kc -3/0x34): gate ==1; si (s8)cur > 0
+ * -> cur -= 1 (lsls24+cmp#0 ble @0x4559c..a0, subs/strb @0x455a2,a4). */
+static void iteminven_cursor_up1(InGameMenu *m)
+{
+    uint8_t cur;
+
+    if ((int)(int8_t)m->g_10ea3b != 1)      /* @0x45586..94 */
+        return;
+    cur = m->g_10ea51;                      /* ldrb @0x4559a */
+    if ((int)(int8_t)cur > 0)               /* lsls/cmp/ble @0x4559c..a0 */
+        m->g_10ea51 = (uint8_t)(cur - 1);   /* subs/strb @0x455a2,a4 */
+    iteminven_cursor_epilogue(m);           /* 0x455a6 -> 0x455e2 */
+}
+
+/* cursor +1 (LAB_000455b0, kc -4/0x36): gate ==1; si (s8)cur < limit1
+ * -> cur += 1; limit1 = ((s8)uvar5 >> 2) - 1 (lsls24/asrs26/subs#1
+ * @0x455c2..c8). Escritura via 0x455d6, epilogo via 0x455d8. */
+static void iteminven_cursor_down1(InGameMenu *m, int uvar5)
+{
+    uint8_t cur;
+    int limit;
+
+    if ((int)(int8_t)m->g_10ea3b != 1)      /* @0x455b0..be */
+        return;
+    limit = ((int)(int8_t)(uint8_t)uvar5 >> 2) - 1;
+    cur = m->g_10ea51;                      /* ldrb @0x455ca */
+    if ((int)(int8_t)cur < limit)           /* cmp/bge @0x455d0..d2 */
+        m->g_10ea51 = (uint8_t)(cur + 1);   /* adds/strb @0x455d4,d6 */
+    iteminven_cursor_epilogue(m);           /* 0x455d8 -> 0x455e2 */
+}
+
+/* select (LAB_000455f4, kc -5/0x35): gate (s8)0x10ea3b==1 (ldrsb
+ * @0x455fa); cur = (u8)0x10ea51; escribe cur en 0x10ea4e (strb @0x4560c)
+ * y 0x10ea50 (strb @0x45612); id = ldrsh [base + (s8)cur*0x6a]
+ * (muls r7 @0x45618, ldrsh @0x4561a): id < 0 -> return SIN play;
+ * id >= 0 -> eddc=1 (str r2(1) @0x45622), setButtonInfoIndex(0)
+ * (bl 0x39b5c @0x45626), setDrawItemInfoStartY(0x3e) (bl 0x39e04
+ * @0x4562c), *(int*)0x10ea58 = base + 0x6a*(s8)cur (adds/str
+ * @0x4563a..3c). A diferencia de la unidad 4, SIN play() en ningun
+ * camino y SIN getItemList en id<0. */
+static void iteminven_select(InGameMenu *m, const uint8_t *base, int sym)
+{
+    int cur, off, id;
+
+    if ((int)(int8_t)m->g_10ea3b != 1)      /* ldrsb+cmp @0x455fa..fe */
+        return;
+    if (base == NULL)
+        return;                             /* AVISO: tab invalido */
+    cur = m->g_10ea51;                      /* ldrb @0x4560a */
+    m->g_10ea4e = (uint8_t)cur;             /* strb @0x4560c */
+    m->g_10ea50 = (uint8_t)cur;             /* strb @0x45612 */
+    off = (int)(int8_t)(uint8_t)cur * 0x6a; /* sxtb+muls @0x45614..18 */
+    id = (int16_t)((uint16_t)base[off] |    /* ldrsh [r3,r5] @0x4561a */
+                   ((uint16_t)base[off + 1] << 8));
+    if (id < 0)                             /* cmp/bge @0x4561c..1e */
+        return;                             /* b 0x456d2 */
+    m->g_10eddc = 1;                        /* mov r3,ip; str r2(1) @0x45620..22 */
+    m->button_info_index = 0;               /* movs r0,#0; bl 0x39b5c @0x45624..26 */
+    do_set_draw_item_info_start_y(m, 0x3e); /* movs r0,#0x3e; bl 0x39e04 @0x4562a..2c */
+    m->g_10ea58 = sym + 0x6a * (int)(int8_t)(uint8_t)m->g_10ea51;
+}                                           /* ldrsb/muls/adds/str @0x45630..3c */
+
+/* change de pantalla (LAB_00045640, kc -0x10/0x30): gate 0x10ea3b==1
+ * (ldrb+cmp u8 @0x45640..48, sin sxtb); changeInGameMenu(0x1c,0)
+ * (bl 0x3cbb0 @0x4564e) + play(0x1c,0) (bl 0x68a20 @0x45656). */
+static void iteminven_change(InGameMenu *m)
+{
+    if (m->g_10ea3b != 1)                   /* ldrb+cmp/bne @0x45640..48 */
+        return;
+    ingamemenu_change(m, 0x1c, 0);          /* movs r0,#0x1c; r1=0 @0x4564a..4e */
+    do_play(m, 0x1c, 0);                    /* movs r0,#0x1c; r1=0 @0x45652..56 */
+}
+
+/* pagina +0x10 (kc 0x23, @0x4569e..d0): count segun (s8)0x10ea3a ACTUAL
+ * (slots 0xfffff5f4/0xfffff45c/0xfffff444 @0x456ac..b8; tab invalido ->
+ * r3 = 0 @0x456a6); si (s8)cur < (s8)count - 0x10 -> cur += 0x10
+ * (subs/ldr/cmp/bge @0x456c2..cc, adds/strb @0x456ce..d0). */
+static void iteminven_page_down(InGameMenu *m)
+{
+    int tab = (int)(int8_t)m->g_10ea3a;     /* r1 = cVar1 del pre-bloque */
+    const uint8_t *cnt = NULL;
+    int count, cur;
+
+    if (tab == 1)                           /* beq 0x456b0 @0x4569e..a0 */
+        cnt = m->cnt_122e06;
+    else if (tab == 2)                      /* beq 0x456b4 @0x456a2..a4 */
+        cnt = m->cnt_120644;
+    else if (tab == 0)                      /* movs r3,#0; cmp/bne @0x456a6..aa */
+        cnt = m->cnt_123b48;                /* ldr 0xfffff444 @0x456ac */
+    /* tab invalido: r3 = 0 (movs @0x456a6) -> count = 0 */
+    count = (cnt != NULL) ? (int)(int8_t)*cnt : 0;
+    cur = (int)(int8_t)m->g_10ea51;         /* ldrb+sxtb @0x456c4..c8 */
+    if (cur >= count - 0x10)                /* subs/cmp/bge @0x456c2..cc */
+        return;                             /* b 0x456d2 */
+    m->g_10ea51 = (uint8_t)(cur + 0x10);    /* adds/strb @0x456ce..d0 */
+}
+
+void ingamemenu_item_inven_key(InGameMenu *m)
+{
+    const uint8_t *cnt;
+    const uint8_t *base;
+    int sym, uvar5, status, kc;
+
+    /* pre-bloque @0x45446..aa (lista activa al ENTRAR; kc 0x33 cambia el
+     * tab DESPUES y no recomputa). */
+    sym = iteminven_active_base(m, (int)(int8_t)m->g_10ea3a, &cnt, &base);
+    if (base != NULL)                       /* r5 = base o 0 @0x454a4..aa */
+        uvar5 = (int)((int)(int8_t)*cnt) / 4 & 0xff; /* div trunc + u8 @0x4545c..6c */
+    else
+        uvar5 = 0;
+
+    status = m->g_10eddc;                   /* ldr r3,[r0] @0x454b0 */
+    if (status == 1) {                      /* beq 0x454c2 */
+        do_biw_key(m);                      /* bl 0x450f4 @0x454c2 */
+        return;                             /* b 0x456d2 */
+    }
+    if (status != 2 && status != 0)         /* cmp #2/#0 @0x454b8..c0 */
+        return;                             /* b 0x456d2 */
+    if (m->bkey_1066f8 == NULL || *m->bkey_1066f8 == 0)
+        return;                             /* ldrb+cmp @0x454cc..d2 */
+    m->g_10eddc = 0;                        /* movs r0,#0; str @0x454d6..d8 */
+    if (m->keycode_1066f4 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    kc = *m->keycode_1066f4;                /* ldr r3,[r3] @0x454dc..de */
+
+    if (kc == 0x2a) {                       /* cmp/beq @0x454e0..e4 -> 0x4568a */
+        int cur = (int)(int8_t)m->g_10ea51; /* ldrb+sxtb @0x4568e..92 */
+
+        if (cur > 0xf)                      /* cmp #0xf ble @0x45694..96 */
+            m->g_10ea51 = (uint8_t)(cur - 0x10); /* subs/strb @0x45698..9a */
+        return;                             /* b 0x456d2 @0x4569c */
+    }
+    if (kc == 0x33) {                       /* beq 0x45516 -> 0x4565c */
+        if ((int)(int8_t)m->g_10ea3a == 1)  /* cmp r1,#1 @0x4565c (r1 = tab
+                                             * de ENTRADA, sxtb @0x45448..4a) */
+            m->g_10ea3a = 2;                /* movs r3,#2 @0x4566c */
+        else if ((int)(int8_t)m->g_10ea3a == 2)
+            m->g_10ea3a = 0;                /* strb r0(0) @0x45672 */
+        else if ((int)(int8_t)m->g_10ea3a == 0)
+            m->g_10ea3a = 1;                /* movs r3,#1 @0x45664..6e */
+        /* otro tab: SIN escritura a 0x10ea3a (b 0x45674 con r3=1) */
+        m->g_10ea51 = 0;                    /* movs r3,#0; strb @0x45678..7a */
+        m->g_10ea3e = 0;                    /* strb r3,[0x10ea3e] @0x45680 */
+        return;                             /* b 0x456d2 @0x45682 */
+    }
+    if (kc == 0x31) {                       /* cmp/beq @0x4551a..1e */
+        do_sort_all_item_inven(m, 0);       /* bl 0x75b78 @0x45684 (r0 = 0) */
+        return;                             /* b 0x456d2 @0x45688 */
+    }
+    if (kc == 0x23) {                       /* cmp/beq @0x4550a..10 */
+        iteminven_page_down(m);
+        return;
+    }
+    if (kc == -5 || kc == 0x35) {           /* adds r1,r3,#5 beq / cmp beq */
+        iteminven_select(m, base, sym);     /* LAB_000455f4 */
+        return;
+    }
+    if (kc == -3 || kc == 0x34) {           /* adds r0,r3,#3 beq / cmp beq */
+        iteminven_cursor_up1(m);            /* LAB_00045586 */
+        return;
+    }
+    if (kc == -4 || kc == 0x36) {           /* adds r0,r3,#5 bgt / cmp beq */
+        iteminven_cursor_down1(m, uvar5);   /* LAB_000455b0 */
+        return;
+    }
+    if (kc == -2 || kc == 0x38) {           /* adds r0,r3,#1 blt / cmp beq */
+        iteminven_cursor_down4(m, uvar5);   /* LAB_0004555e */
+        return;
+    }
+    if (kc == -1 || kc == 0x32) {           /* adds r0,r3,#1 beq / bgt 0x4553c */
+        iteminven_cursor_up4(m);            /* LAB_0004553c */
+        return;
+    }
+    if (kc == -0x10 || kc == 0x30) {        /* adds r3,#0x10 beq / cmp beq */
+        iteminven_change(m);                /* LAB_00045640 */
+        return;
+    }
+    /* default: epilogo @0x456d2 (pop), sin efecto. */
+}

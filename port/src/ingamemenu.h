@@ -81,6 +81,20 @@
  *
  * Unidad 4 (inGameMenuEquipItemKey @0x4571c, ELF 0x3571c): dispatcher de
  * keycode de la pantalla Equip (misma familia de globals que la unidad
+ * 5: inGameMenuItemInvenKey @0x4543c (ELF 0x3543c): dispatcher keycode de
+ *    la lista de items. Pre-bloque @0x45446..aa: elige lista activa segun
+ *    *(s8*)0x10ea3a (0=records 0x123b4a, 1=stuff 0x122e08, 2=card
+ *    0x120646) y uvar5 = (s8)*count/4 (division C truncada) & 0xff.
+ *    Dispatch @0x454ac..d0 (misma forma que la unidad 4): kc -1/0x32
+ *    cursor-4, -2/0x38 cursor+4, -3/0x34 cursor-1, -4/0x36 cursor+1
+ *    (limites = (s8)uvar5>>2 -1/-4), -5/0x35 select (id = *(s16*)(base
+ *    + (s8)cur*0x6a); id>=0 -> eddc=1 + binfo=0 + diy=0x3e + ptr; SIN
+ *    play), -0x10/0x30 change(0x1c)+play(0x1c), 0x23 pagina+0x10,
+ *    0x2a pagina-0x10, 0x31 sortAllItemInven(0), 0x33 cicla tab
+ *    (0->1->2->0) + reset cur/3e. Epilogo de cursores @0x455e2..f2:
+ *    0x10ea3e = (cur & 0x8000000f >= 0) ? cur & 0xf : cur % 16 (C).
+ *    Ancla GOT r4 = word(ELF 0x356d4) + 0x45446 = 0x79eb4 (misma ancla
+ *    de la unidad 4).
  * 2 mas el status 0x10eddc). Ancla GOT r4 = word(ELF 0x35904) + 0x35726
  * = 0x79eb4 (semantica ADD Rd, PC = instr+4 sin alinear; ver contrato
  * SS8). Jumptables case_uqi: jt1 @ELF 0x357ba (lr=0x357ba; targets
@@ -184,6 +198,11 @@ struct InGameMenu {
     /* structs externas inyectables (espejos de bytes) */
     const uint8_t *hero;         /* struct heroe @0x11e872 (lee i16+0x13e) */
     const uint8_t *rec_123b4a;   /* records @0x123b4a (lee i16 en +0) */
+    const uint8_t *cnt_123b48;   /* **(0x123b48): count (s8) de rec_123b4a */
+    const uint8_t *cnt_122e06;   /* **(0x122e06): count (s8) lista stuff */
+    const uint8_t *base_122e08;  /* **(0x122e08): records stuff (i16 en +0) */
+    const uint8_t *cnt_120644;   /* **(0x120644): count (s8) lista card */
+    const uint8_t *base_120646;  /* **(0x120646): records card (i16 en +0) */
     const uint8_t *s1;           /* struct plantilla @0xbaa1a (0xb0 bytes) */
 
     /* inyectables de la unidad 2 (inGameMenuCharInfoKey @0x40738):
@@ -221,6 +240,12 @@ struct InGameMenu {
     void (*set_draw_item_info_start_y)(int y);     /* @0x39e04 (bl 0x458c8);
                                                     * escribe 0x10eaf8 */
 
+    /* hooks de la unidad 5 (bl directos en @0x3543c) */
+    void (*sort_all_item_inven)(int with_stash);   /* @0x75b78 (bl 0x45684;
+                                                    * r0 = 0 via movs @0x454d6);
+                                                    * portado en inventory.c
+                                                    * (cableado COORDINADOR) */
+
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
 #define INGAMEMENU_STR_KEY_1955 0x75ed2
@@ -247,6 +272,8 @@ struct InGameMenu {
     /* registro de llamadas de la unidad 4 (para golden) */
     int biw_key_count;           /* llamadas a buttonInfoWindowKey @0x450f4 */
     int get_item_list_count;     /* llamadas a getItemList @0x743b4 */
+    int sort_all_item_inven_count; /* llamadas a sortAllItemInven @0x75b78 */
+    int sort_all_item_inven_param; /* r0 de la ultima llamada (siempre 0) */
 
     /* pendientes (el original llama a funciones de otros modulos) */
     int pending_play_status;      /* setGamePlayStatus @0x32850 (0=nada) */
@@ -267,5 +294,8 @@ void ingamemenu_charinfo_touch(InGameMenu *m);
 
 /* inGameMenuEquipItemKey @0x4571c (Ghidra; ELF 0x3571c), unidad 4. */
 void ingamemenu_equip_item_key(InGameMenu *m);
+
+/* inGameMenuItemInvenKey @0x4543c (Ghidra; ELF 0x3543c), unidad 5. */
+void ingamemenu_item_inven_key(InGameMenu *m);
 
 #endif

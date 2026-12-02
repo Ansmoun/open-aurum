@@ -686,6 +686,9 @@ struct Shop {
      * por el cursor 0x10ea3d con signo), 0x1ec18c/0x1ec190 = AREA del
      * popup (y del rect YES, x del rect de salir). */
     uint8_t g_10e98a;              /* modo forja */
+    uint8_t g_10e9d0;              /* slot de melting (item colocado;
+                                    * getMeltingResultRate @0x65bf8 lee
+                                    * (s16)items[(s8)*0x10e9d0*0x6a]) */
     uint8_t g_10e9d1;              /* tab forja (2 equip, 3 crystal) */
     const uint8_t *itemlist_10e9a5;/* lista u8 indexada por cursor */
     int area_1ec18c;               /* *(int*)0x1ec18c (default 240) */
@@ -944,5 +947,35 @@ void shop_draw_forge_crystal_craft(Shop *s);
  * mismo byte @0x389f0-f8); guards NULL de slots GOT; hooks NULL =
  * solo registro; ops en forge_ops (r:/d:/D:). */
 void shop_draw_forge_equip_craft(Shop *s);
+
+/* getMeltingResultRate @ELF 0x65bf8..0x65cd5 (Ghidra 0x75bf8, u17).
+ * param (r0) = id del ingrediente (el 2o arg del caller, r1, NO se
+ * usa en el asm). id2 = (s16)items_123b4a[(s8)g_10e9d0*0x6a] (ldrsh
+ * @0x65c12); u4 = (u8)itemdb[id2*9] @0x65c22; switch u32 de
+ * (param - 0x30a) (W@0x65ce0 = -778 @0x65c16; cmp #5 bhi default
+ * @0x65c24-6; tabla uqi inline @0x65c2c via __gnu_thumb1_case_uqi
+ * bl 0x6e990 @0x65c28): case 0 @0x65c32 base=3, u4>0xd -> default,
+ * si no (u16)(s8)tbl0[u4] (tbl0 @0x77a2e, 14B); case 1 @0x65c44:
+ * u4<=0xd -> base 0x19, si (1<<u4)&0x67c (W@0x65cec) default, base
+ * 0xa, si (1<<u4)&0x3803 (W@0x65cf0) default, si no base 3 @0x65c90;
+ * case 2 @0x65cac base = 0xf; case 3 @0x65c60 base 3, u4>0x10 ->
+ * default, si no (u16)(s8)tbl3[u4] (tbl3 @0x77a3a, 17B); case 4
+ * @0x65c72: u4<0x11 -> base 0xf, si (1<<u4)&0x1c180 (W@0x65cf8)
+ * default, base 5, si (1<<u4)&0x3e7f (W@0x65cfc) default, si no base
+ * 3 @0x65c90, u4>=0x11 base 3; case 5 @0x65c94 base 3, u4>0x10 ->
+ * default, si no (u16)(s8)tbl5[u4] (tbl5 @0x77a4b, 17B). Cola comun
+ * @0x65cae: (s16)((s8)itemdb[id2*9+2]*2 + (s8)itemdb[id2*9+1]*10 +
+ * base) con clamp > 100 -> 100 (cmp #0x64 ble @0x65cca-cce).
+ * Sustituciones documentadas: guards NULL de items_123b4a/
+ * inv_itemdb y id2 < 0 (OOB de itemdb no determinista igual que en
+ * el asm) -> return 0. */
+int shop_get_melting_result_rate(const Shop *s, int id);
+
+/* getMeltingResutItemId @ELF 0x65d04..0x65d23 (Ghidra 0x75d04, u17;
+ * "Resut" [sic] es el simbolo original). idx = (u16)(id - 0x30a)
+ * (adds con W@0x65d24 = -778 @0x65d06; u16 @0x65d08-a); idx < 6 ->
+ * (s16)tbl[idx] (ldrh @0x65d18; tbl @0x77a60 = 6 u16: 0x2c2..0x2c7);
+ * idx >= 6 -> -1 (W@0x65d2c = 0xffff, (s16) @0x65d1e-20). */
+int shop_get_melting_result_item_id(int id);
 
 #endif /* SHOP_H */

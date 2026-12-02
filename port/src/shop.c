@@ -3148,3 +3148,143 @@ dots:
     ds_image_full(s, grp9c, 0xeb, 0x11e, 4, 1);
                                             /* @0x38e36-40 */
 }
+
+/* =================== forja: melting (u17) ================= */
+
+/* getMeltingResultRate @ELF 0x65bf8..0x65cd5 (Ghidra 0x75bf8).
+ * Param (r0) = id del ingrediente; el 2o arg del caller (r1) NO se
+ * usa en el asm. id2 = (s16)items_123b4a[(s8)*(u8*)0x10e9d0 * 0x6a]
+ * (ldrb @0x65c08 + s8 + muls 0x6a @0x65c10 + ldrsh @0x65c12; items
+ * via GOT 0x792e8, slot 0x10e9d0 via GOT 0x79760). u4 =
+ * (u8)itemdb[id2*9] (ldrb @0x65c22; itemdb via GOT 0x792e0).
+ * switch u32 de (param - 0x30a) (adds r0,r0,r4 con W@0x65ce0 = -778
+ * @0x65c16; cmp #5 bhi default @0x65c24-6; tabla uqi inline
+ * @0x65c2c via __gnu_thumb1_case_uqi bl 0x6e990 @0x65c28):
+ * - case 0 @0x65c32: base = 3 @0x65c36; u4 > 0xd (cmp/bhi
+ *   @0x65c38-a) -> default; base = (u16)(s8)tbl0[u4] (ldrsb
+ *   @0x65ca4 + u16 @0x65ca6-8; tbl0 @0x77a2e, 14 bytes).
+ * - case 1 @0x65c44: u4 > 0xd (cmp/bhi @0x65c44-6) -> base = 3
+ *   @0x65c90; si no base = 0x19 @0x65c54, si (1<<u4) & 0x67c
+ *   (tst W@0x65cec @0x65c56, bne default) se queda 0x19; base = 0xa
+ *   @0x65c5a, si (1<<u4) & 0x3803 (tst W@0x65cf0 @0x65c8c) se queda
+ *   0xa; si no base = 3 @0x65c90.
+ * - case 2 @0x65cac: base = 0xf (movs r4,#0xf; cae al default).
+ * - case 3 @0x65c60: base = 3 @0x65c64; u4 > 0x10 (cmp/bhi
+ *   @0x65c66-8) -> default; base = (u16)(s8)tbl3[u4] (tbl3
+ *   @0x77a3a, 17 bytes).
+ * - case 4 @0x65c72: u4 < 0x11 (cmp/bhi @0x65c72-4 a 0x65c90): base
+ *   = 0xf @0x65c82, si (1<<u4) & 0x1c180 (tst W@0x65cf8 @0x65c84)
+ *   se queda 0xf; base = 5 @0x65c8a, si (1<<u4) & 0x3e7f (tst
+ *   W@0x65cfc @0x65c8c) se queda 5; si no base = 3 @0x65c90.
+ *   u4 >= 0x11 -> base = 3.
+ * - case 5 @0x65c94: base = 3 @0x65c98; u4 > 0x10 (cmp/bhi
+ *   @0x65c9c-e) -> default; base = (u16)(s8)tbl5[u4] (tbl5
+ *   @0x77a4b, 17 bytes).
+ * Cola comun @0x65cae: add = (s8)itemdb[id2*9+2]*2 +
+ * (s8)itemdb[id2*9+1]*10 + base (ldrsb +1/+2 @0x65cb6/c, muls 0xa
+ * @0x65cbe, lsls #1 @0x65cc0, adds @0x65cc2/c4); (s16) @0x65cc6-8 y
+ * clamp > 100 -> 100 (cmp #0x64 ble @0x65cca-cce; movs r4,#0x64
+ * @0x65cce).
+ * Sustituciones documentadas: guards NULL de items_123b4a/
+ * inv_itemdb (en el asm los slots GOT siempre son validos) y id2 < 0
+ * (OOB de itemdb no determinista, igual que en el asm) -> return 0. */
+int shop_get_melting_result_rate(const Shop *s, int id)
+{
+    static const signed char tbl0[14] = {0, 0, 20, 20, 20, 20, 30, 30,
+                                         30, 3, 3, 30, 10, 10};
+    static const signed char tbl3[17] = {10, 10, 10, 10, 5, 5, 5, 5, 5,
+                                         5, 5, 25, 25, 5, 5, 5, 5};
+    static const signed char tbl5[17] = {5, 15, 15, 15, 5, 5, 5, 5, 5,
+                                         5, 5, 15, 15, 5, 5, 5, 5};
+    const uint8_t *db;
+    int id2, base, add;
+
+    if (!s->items_123b4a || !s->inv_itemdb)
+        return 0;                       /* sustitucion documentada */
+    id2 = shop_item_at(s->items_123b4a, s->g_10e9d0);
+                                            /* ldrsh @0x65c12 */
+    if (id2 < 0)
+        return 0;                       /* sustitucion documentada */
+    db = (const uint8_t *)s->inv_itemdb + id2 * 9;
+                                            /* lsls #3 + adds @0x65cae-b2 */
+    switch ((unsigned)(id - 0x30a)) {       /* adds @0x65c16; cmp #5
+                                             * bhi @0x65c24-6 */
+    case 0:                                 /* @0x65c32 */
+        base = 3;
+        if ((unsigned)db[0] > 0xd)          /* cmp #0xd; bhi @0x65c38-a */
+            break;
+        base = (uint16_t)(int32_t)tbl0[db[0]];
+                                            /* ldrsb @0x65ca4 + u16 */
+        break;
+    case 1:                                 /* @0x65c44 */
+        if ((unsigned)db[0] > 0xd) {        /* cmp #0xd; bhi @0x65c44-6 */
+            base = 3;                       /* @0x65c90 */
+            break;
+        }
+        base = 0x19;                        /* movs @0x65c54 */
+        if ((1u << db[0]) & 0x67c)          /* tst W@0x65cec @0x65c56 */
+            break;                          /* bne default @0x65c58 */
+        base = 0xa;                         /* movs @0x65c5a */
+        if ((1u << db[0]) & 0x3803)         /* tst W@0x65cf0 @0x65c8c */
+            break;                          /* bne default @0x65c8e */
+        base = 3;                           /* @0x65c90 */
+        break;
+    case 2:                                 /* @0x65cac */
+        base = 0xf;
+        break;
+    case 3:                                 /* @0x65c60 */
+        base = 3;
+        if ((unsigned)db[0] > 0x10)         /* cmp #0x10; bhi @0x65c66-8 */
+            break;
+        base = (uint16_t)(int32_t)tbl3[db[0]];
+        break;
+    case 4:                                 /* @0x65c72 */
+        if ((unsigned)db[0] < 0x11) {       /* cmp #0x10; bhi @0x65c72-4 */
+            base = 0xf;                     /* movs @0x65c82 */
+            if ((1u << db[0]) & 0x1c180)    /* tst W@0x65cf8 @0x65c84 */
+                break;                      /* bne default @0x65c86 */
+            base = 5;                       /* movs @0x65c8a */
+            if ((1u << db[0]) & 0x3e7f)     /* tst W@0x65cfc @0x65c8c */
+                break;                      /* bne default @0x65c8e */
+            base = 3;                       /* @0x65c90 */
+            break;
+        }
+        base = 3;                           /* @0x65c90 */
+        break;
+    case 5:                                 /* @0x65c94 */
+        base = 3;
+        if ((unsigned)db[0] > 0x10)         /* cmp #0x10; bhi @0x65c9c-e */
+            break;
+        base = (uint16_t)(int32_t)tbl5[db[0]];
+        break;
+    default:                                /* @0x65cae (r4 heredado) */
+        base = 3;
+        break;
+    }
+    add = (int8_t)db[1] * 10 + (int8_t)db[2] * 2 + base;
+                                            /* muls 0xa @0x65cbe; lsls #1
+                                             * @0x65cc0; adds @0x65cc2/c4 */
+    add = (int16_t)(add & 0xffff);          /* lsls/asrs #0x10
+                                             * @0x65cc6-8 */
+    if (add > 100)                          /* cmp #0x64; ble @0x65cca-ce */
+        add = 100;                          /* movs r4,#0x64 @0x65cce */
+    return add;
+}
+
+/* getMeltingResutItemId @ELF 0x65d04..0x65d23 (Ghidra 0x75d04;
+ * "Resut" [sic] es el simbolo original). idx = (u16)(id - 0x30a)
+ * (adds r0,r0,r3 con W@0x65d24 = -778 @0x65d06; u16 @0x65d08-a);
+ * idx < 6 (cmp #5 bhi @0x65c0c-e) -> (s16)tbl[idx] (ldrh
+ * @0x65d18; tbl @0x77a60 = 6 u16 via W@0x65d28 + add pc @0x65d14-6
+ * + adds #0x78 @0x65d16); idx >= 6 -> -1 (W@0x65d2c = 0xffff,
+ * (s16) @0x65d1e-20). */
+int shop_get_melting_result_item_id(int id)
+{
+    static const int16_t tbl[6] = {0x2c2, 0x2c3, 0x2c4, 0x2c5, 0x2c6,
+                                   0x2c7};
+    unsigned idx = (unsigned)(id - 0x30a) & 0xffff;
+
+    if (idx < 6)
+        return tbl[idx];
+    return -1;
+}

@@ -1091,3 +1091,47 @@ dispatch). GOT base 0x79eb4 (verificada con el metodo de las unidades
   (a3d >= 0x80) pasa el gate (s8) <= 0x21 con itemlist[cursor] OOB;
   id2 en (0x283, 0x684) -> didx negativo (lee antes de desc); ids
   s16 negativos indexan db antes del inicio.
+
+## 18. Port unidad 17 - getMeltingResultRate @ELF 0x65bf8..0x65cd5 +
+getMeltingResutItemId @ELF 0x65d04..0x65d23 (Ghidra 0x75bf8/0x75d04;
+sesion 2026-12-02, ALFA, lane A1 FORJA)
+
+- **getMeltingResultRate**: param (r0) = id del ingrediente; el 2o arg
+  del caller (r1, usado por drawForgeMelting) NO se usa en el asm
+  (pdc lo lista como param_2 fantasma). id2 = (s16)items_123b4a
+  [(s8)*(u8*)0x10e9d0 * 0x6a] (ldrb+s8+muls 0x6a @0x65c08-10, ldrsh
+  @0x65c12; items via GOT 0x792e8, slot via GOT 0x79760 -> 0x10e9d0).
+  u4 = (u8)itemdb[id2*9] @0x65c22. switch u32 de (param - 0x30a)
+  (W@0x65ce0 = -778 @0x65c16; cmp #5 bhi default @0x65c24-6; tabla
+  uqi inline @0x65c2c = 03 0c 40 1a 23 34 via __gnu_thumb1_case_uqi
+  bl 0x6e990 @0x65c28): case 0 @0x65c32 base 3, u4>0xd -> default,
+  si no (u16)(s8)tbl0[u4] (tbl0 @0x77a2e = 0,0,20,20,20,20,30,30,30,
+  3,3,30,10,10); case 1 @0x65c44 u4>0xd -> base 3 @0x65c90, si no
+  0x19 salvo (1<<u4)&0x67c (W@0x65cec), luego 0xa salvo
+  (1<<u4)&0x3803 (W@0x65cf0), luego 3; case 2 @0x65cac base 0xf;
+  case 3 @0x65c60 base 3, u4>0x10 -> default, si no (u16)(s8)tbl3[u4]
+  (tbl3 @0x77a3a = 10,10,10,10,5,5,5,5,5,5,5,25,25,5,5,5,5); case 4
+  @0x65c72 u4<0x11: 0xf salvo (1<<u4)&0x1c180 (W@0x65cf8), 5 salvo
+  (1<<u4)&0x3e7f (W@0x65cfc), si no 3; u4>=0x11 -> 3; case 5 @0x65c94
+  base 3, u4>0x10 -> default, si no (u16)(s8)tbl5[u4] (tbl5 @0x77a4b
+  = 5,15,15,15,5,5,5,5,5,5,5,15,15,5,5,5,5). Cola comun @0x65cae:
+  (s16)((s8)itemdb[id2*9+2]*2 + (s8)itemdb[id2*9+1]*10 + base) con
+  clamp > 100 -> 100 (cmp #0x64 ble @0x65cca-ce).
+- **getMeltingResutItemId** ("Resut" [sic], simbolo original): idx =
+  (u16)(id - 0x30a) (W@0x65d24 = -778 @0x65d06; u16 @0x65d08-a);
+  idx < 6 -> (s16)tbl[idx] (ldrh @0x65d18; tbl @0x77a60 =
+  0x2c2..0x2c7); idx >= 6 -> -1 (W@0x65d2c = 0xffff).
+- **Port** (port/src/shop.c, seccion u17): shop_get_melting_result_
+  rate(s, id) + shop_get_melting_result_item_id(id); campo nuevo
+  g_10e9d0 en Shop (slot de melting; byte 0 del bloque del menu
+  in-game, ya documentado en globals.md fila 0x10e9d0). Reusa
+  shop_item_at (ldrsh de items con (s8)slot) e inv_itemdb.
+- **Sustituciones documentadas**: guards NULL de items_123b4a/
+  inv_itemdb (slots GOT siempre validos en el asm) y id2 < 0 (OOB de
+  itemdb no determinista) -> return 0.
+- **CLI**: `shop melrate id= slot= [items= db=]` (items u16 flat de 4
+  entradas stride 0x6a; db bytes flat 9/item). Salida: rate= iid=.
+- **Golden**: tests/shop_melrate_test.py, 27 casos, espejo Python
+  independiente (switch u32 con wrap, masks, tablas, (s8)/(s16)
+  exactos, clamp 100, iid bordes). UB evitado: slot >= 0x80 e id2 >= 6
+  (OOB no determinista, igual que en el original).

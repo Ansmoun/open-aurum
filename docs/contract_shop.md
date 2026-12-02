@@ -2102,3 +2102,93 @@ evidencia en port/src/shop.h.
   accept/acceptneg/gate0/other) = 47/47 con espejo Python independiente
   (rec_usable @0x64320, m_ceqt, m_ceqk); suite completa VERDE; make all
   + make rayapp 0 warnings.
+
+## 29. gemShopTouch @ELF 0x3fe44..0x3ffde + drawGemShop @0x3fc30
+## (render-only) — u28 (A2 10/12)
+
+### 29.1 Contrato asm
+
+- gemShopTouch (touch de la tienda de gemas del menu in-game): gate
+  readyTouchPress bl 0x22d60 @0x3fe74 (idem u27: procede SOLO si
+  (u8)t[0x10] == 0); getTouchEvent bl 0x22e24 @0x3fe48; getBoxUIInfo
+  bl 0x28cf4 @0x3fe4e (r7); getButtonUIInfo bl 0x28d64 @0x3fe54
+  (sp+0x10); tabla .rodata 0x7cda0 (6 class names Java,
+  "com.oddyarts.aur*", palabras 0x7593a/0x75958/0x75976/0x75994/
+  0x759b2/0x759d1) copiada a stack sp+0x18 (ldm/stm @0x3fe66-70).
+- Bucle idx 0..5 (@0x3fe8a, incr @0x3fe84, exit cmp #5 @0x3ff24):
+  rect de paridad sobre la struct de getButtonUIInfo (indices int =
+  byte/4): bx = btn[3] + (idx&1)*(btn[0] + (btn[7] >> 1)) (asrs #1
+  @0x3fe90, muls @0x3fea4, add @0x3feb2); by = btn[4] +
+  ((s8)idx >> 1)*btn[8] (@0x3fea6-c4); bw = btn[0], bh = btn[1]
+  (@0x3feba-c6); closePointToRect bl 0x22fac @0x3feca.
+- Hit: setSelectIndex(idx) bl 0x28d70 @0x3fed4 (0x10ea98); total =
+  *(0x110ae8) (GOT 0x79400, ldr r4,[r3] @0x3fedc) + *(int*)
+  (0x1066eb + sel*4) (GOT 0x79414, ldr [r0,r3] @0x3fee6-8, sel =
+  getSelectIndex bl 0x28d80 @0x3fede); total > 0x3e8 (0xfa << 2;
+  cmp/ble @0x3fef0-2) -> setPopupInfo(0, -1, 0x76692, 0xf03300, -1, 1)
+  (@0x3fef4-06: msg "KEY_STR_2043" via add r2,pc @0x3fefe = 0x76692;
+  color W@0x3fff4; bl 0x2b334 @0x3ff06) y return; OK ->
+  openActivity(strs[sel], sel) (r4 = [sp+0x18 + sel*4] @0x3ff10-14;
+  r1 = getSelectIndex @0x3ff16; bl 0x1c8c4 @0x3ff1e — helper JNI con
+  blx vtable @0x1c8e6/@0x1c902: lanza la actividad Android de compra)
+  y return.
+- Sin hit 0..5 (@0x3ff28): rect esquina sup-dcha (scrwidth - 0x1f, 0,
+  0x1f, 0x1f): r2 = *(0x1ec190) via GOT 0x791f8 (ldr r2,[r6,r2]
+  @0x3ff2e + ldr r2,[r2] @0x3ff32), subs #0x1f @0x3ff38, sp = sp,4 =
+  0x1f, by = r3 = 0 (resto); bl 0x22fac @0x3ff3a. Hit -> maquina A/B
+  (bytes .data 0x7cdb9 = A via GOT 0x79888, 0x7cdb8 = B via GOT
+  0x79884; ambos 0xff en file): (s8)A == -1 y (s8)B == -1 (adds #1 +
+  bne @0x3ff4e-58) -> setGamePlayStatus(2) (bl 0x22850 @0x3ff5c) +
+  setGameStatusGamePlaying(1) (bl 0x4a8c4 @0x3ff62); si no: (u8)B == 2
+  (ldrb/cmp/bne @0x3ff68-70) -> setGamePlayStatus((s8)B = 2) (bl
+  0x22850 @0x3ff72) + setGameStatusGamePlaying((s8)A) (bl 0x4a8c4
+  @0x3ff7a) + si (s8)A == 5 -> setUnitStatus(*(GOT 0x79318), 4) (ldr
+  r0,[r3] @0x3ff8c; movs r1,#4; bl 0x58df0 @0x3ff8e); (s8)B == 4 (cmp
+  @0x3ff94) -> setGamePlayStatus(4) (bl 0x22850 @0x3ff98; p==4 ->
+  setUnitStatus interno de 0x32850) + changeInGameMenu((s8)A, 1) (bl
+  0x2cbb0 @0x3ffa2); en ambas -> A[0] = B[0] = 0xff (movs r3,#0xff;
+  strb [r5]/[r4] @0x3ffa6-aa) y return.
+- Esquina sin hit (@0x3ffae): rect medio (box[0]/2 + box[2] - 0x14,
+  0, 0xc8, 0x28) (ldr [r7] @0x3ffae; ldr [r7,#8] @0x3ffb0; asrs #1 +
+  add + subs #0x14 @0x3ffb4-bc; sp = 0xc8, sp,4 = 0x28; bl 0x22fac
+  @0x3ffc2). Hit y (u8)*0x10e988 == 0 (GOT 0x79740; ldrb/cmp/bne
+  @0x3ffca-d2) -> changeInGameMenu(0x21, 1) (bl 0x2cbb0 @0x3ffd4-8).
+- drawGemShop @0x3fc30..0x3fe44: RENDER-ONLY (bl 0x61670 x2, 0x6c278,
+  0x61964, 0x69240, 0x69736, 0x69228, 0x61e82, bucle de items con
+  0x3fb10) -> NO portado en sesion [G] (regla 4); pendiente sesion
+  visual.
+
+### 29.2 Hooks y sustituciones
+
+- getBoxUIInfo @0x28cf4 y getButtonUIInfo @0x28d64 (layout del menu
+  in-game, no portado) -> hooks que devuelven structs estaticos
+  (indices int = byte/4: btn[0]/[1]/[3]/[4]/[7]/[8]; box[0]/[2]).
+- 0x1c8c4 (helper JNI, blx vtable) -> hook gem_open_activity
+  (goa_count/goa_last_str/goa_last_idx). setUnitStatus directo
+  @0x3ff8e -> hook gem_set_unit_status (gsus_*); el hook
+  set_unit_status existente (firma 5 args) queda para el path p==4
+  interno de setGamePlayStatus @0x32850. setGamePlayStatus /
+  setGameStatusGamePlaying / changeInGameMenu reutilizan los helpers
+  y campos existentes del struct (set_play_status_106758,
+  status_10ea41, ssgp_*, cigm_*).
+- setSelectIndex/getSelectIndex @0x28d70/@0x28d80 = writer/reader de
+  0x10ea98 -> inline en campo select_index_10ea98 (sin hooks).
+- Sustituciones: touch_1066d0 NULL -> no-op (asm asume valido);
+  get_box_ui_info/get_button_ui_info NULL o hooks a 0 -> campos
+  leidos como 0 (rects degenerados; el asm derefencia sin check);
+  gem_strs_7cda0[i] == 0 -> default file 0x7593a.. (la copia de
+  stack del asm siempre tiene los valores del .rodata); hooks NULL
+  -> solo registro; el asm NO clampa sel (0..5 por construccion del
+  bucle).
+
+### 29.3 CLI y golden
+
+- CLI: `shop a2 mode=gemt` (tx= ty= press= btn=9ints box=4ints
+  money= prices=6ints strs=6ints ga= gb= g10= sel= a190=) -> sel=
+  rect= (sondas closePointToRect) goa= gsus= sgps= sps= cigm= spif=
+  ga= gb=.
+- Golden: tests/shop_a2_test.py +13 casos (gemt press/hit1/hit2/
+  err/hit0_strs/hit5/corner_reset/corner_b2a5/corner_b2a3/corner_b4/
+  mid/mid_gate/miss) = 60/60 con espejo Python independiente
+  (m_gemt + uib); suite completa VERDE; make all + make rayapp
+  0 warnings.

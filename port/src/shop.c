@@ -6082,3 +6082,182 @@ void shop_crystal_equip_inven_question_popup_key(Shop *s)
                                              * @0x2af44-6 */
     }
 }
+
+/* ---- unidad 28: gemShopTouch @ELF 0x3fe44..0x3ffde (Ghidra 0x4fe44).
+ * drawGemShop @0x3fc30 es render-only (0x61670/0x6c278/0x61964/0x69240/
+ * 0x69736/0x69228/0x61e82/0x3fb10): NO portado en sesion [G] (regla 4). */
+
+static const int32_t u28_strs_default[6] = {
+    0x7593a, 0x75958, 0x75976, 0x75994, 0x759b2, 0x759d1
+};                                          /* tabla .rodata 0x7cda0
+                                             * (class names Java), copiada
+                                             * a stack @0x3fe66-70 */
+
+void shop_gem_shop_touch(Shop *s)
+{
+    const uint8_t *t;
+    const int32_t *box, *btn;
+    int32_t strs[6];
+    int tx, ty, idx, i;
+
+    if (!s->touch_1066d0)                   /* getTouchEvent bl 0x22e24
+                                             * @0x3fe48 (AVISO: slot
+                                             * siempre valido) */
+        return;
+    t = s->touch_1066d0;
+    box = s->get_box_ui_info ? s->get_box_ui_info() : 0;
+                                            /* bl 0x28cf4 @0x3fe4e (r7) */
+    btn = s->get_button_ui_info ? s->get_button_ui_info() : 0;
+                                            /* bl 0x28d64 @0x3fe54
+                                             * (sp+0x10) */
+    for (i = 0; i < 6; i++) {               /* ldm/stm copia 0x7cda0 ->
+                                             * sp+0x18 @0x3fe5c-70 */
+        strs[i] = s->gem_strs_7cda0[i] ? s->gem_strs_7cda0[i]
+                                       : u28_strs_default[i];
+    }
+    if ((uint8_t)t[0x10] != 0)              /* readyTouchPress bl 0x22d60
+                                             * @0x3fe74 (1 <=> byte!=0);
+                                             * cmp #0; beq @0x3fe78-7e */
+        return;
+    tx = (int)((const uint32_t *)t)[0];     /* ldr r0,[r5] @0x3feb0 */
+    ty = (int)((const uint32_t *)t)[1];     /* ldr r1,[r5,#4] @0x3fe8e */
+    for (idx = 0; ; idx++) {                /* head 0x3fe8a; incr @0x3fe84 */
+        int bx, by, hit;
+        int b0 = btn ? btn[0] : 0;          /* sustitucion: btn NULL ->
+                                             * campos 0 (asm deref sin
+                                             * check); indices int =
+                                             * byte/4: [r4]=0, [r4,#4]=1,
+                                             * [r4,#0xc]=3, [r4,#0x10]=4,
+                                             * [r4,#0x1c]=7, [r4,#0x20]=8 */
+        int b4 = btn ? btn[1] : 0;
+        int bc = btn ? btn[3] : 0;
+        int b10 = btn ? btn[4] : 0;
+        int b1c = btn ? btn[7] : 0;
+        int b20 = btn ? btn[8] : 0;
+
+        bx = bc + (idx & 1) * (b0 + (b1c >> 1));
+                                            /* asrs r2,#1 @0x3fe90; muls
+                                             * @0x3fea4; add @0x3feb2 */
+        by = b10 + (((int8_t)(uint8_t)idx) >> 1) * b20;
+                                            /* (idx<<24)>>a25 @0x3fea6-aa;
+                                             * muls @0x3feb8; add @0x3fec4 */
+        hit = shop_touch_in_box(s, tx, ty, bx, by, b0, b4);
+                                            /* bl 0x22fac @0x3feca (sp =
+                                             * btn[0], sp,4 = btn[4]) */
+        if (hit != 0) {                     /* adds r3,r0,#0; beq
+                                             * @0x3fece-d2 */
+            int sel, total;
+            s->select_index_10ea98 = idx;   /* setSelectIndex bl 0x28d70
+                                             * @0x3fed4 (r0 = idx) */
+            total = s->gem_money_110ae8;    /* *(GOT 0x79400 -> 0x110ae8);
+                                             * ldr r4,[r3] @0x3fedc */
+            sel = s->select_index_10ea98;   /* getSelectIndex bl 0x28d80
+                                             * @0x3fede */
+            total += s->gem_prices_1066eb[sel];
+                                            /* ldr r3,[pc] -> GOT 0x79414
+                                             * -> 0x1066eb; ldr [r0,r3]
+                                             * @0x3fee6-8 (r0 = sel*4);
+                                             * sel 0..5 del bucle, el asm
+                                             * no clampa */
+            if (total > 0x3e8) {            /* 0xfa<<2 = 0x3e8; cmp; ble
+                                             * @0x3fef0-2 */
+                forge_popup_info(s, (const void *)0x76692, 0xf03300, 1);
+                                            /* r0=0, r1=rsbs -1 @0x3fef8-fa,
+                                             * msg 0x3ff02 (add r2,pc =
+                                             * 0x76692 KEY_STR_2043), color
+                                             * 0x3ff04, sp[0] = -1, sp[4] =
+                                             * 1; bl 0x2b334 @0x3ff06 */
+                return;                     /* b 0x3ffdc @0x3ff0a */
+            }
+            sel = s->select_index_10ea98;   /* getSelectIndex @0x3ff0c */
+            if (s->gem_open_activity) {
+                s->gem_open_activity(strs[sel], sel);
+                                            /* r4 = [sp+0x18 + sel*4]
+                                             * @0x3ff10-14; r1 = getSelect
+                                             * @0x3ff16; bl 0x1c8c4
+                                             * @0x3ff1e (helper JNI) */
+            }
+            return;                         /* b 0x3ffdc @0x3ff22 */
+        }
+        if (idx == 5)                       /* cmp #5; bne @0x3ff24-6 */
+            break;
+    }
+    /* Sin hit en idx 0..5 (@0x3ff28): esquina sup-dcha. */
+    {
+        int b0 = box ? box[0] : 0;          /* ldr r2,[r7] @0x3ffae */
+        int b8 = box ? box[2] : 0;          /* ldr r4,[r7,#8] @0x3ffb0
+                                             * (byte 8 = int idx 2) */
+        int bx = (b0 >> 1) + b8 - 0x14;     /* asrs #1 + add + subs #0x14
+                                             * @0x3ffb4-bc */
+        if (shop_touch_in_box(s, tx, ty, s->area_1ec190 - 0x1f, 0,
+                              0x1f, 0x1f) != 0) {
+                                            /* r2 = *(0x1ec190) via GOT
+                                             * 0x791f8; subs #0x1f; sp =
+                                             * sp,4 = 0x1f; by = r3 = 0;
+                                             * bl 0x22fac @0x3ff3a */
+            int a = (int8_t)s->gem_req_a_7cdb9;
+                                            /* ldrsb [r4] @0x3ff4c (GOT
+                                             * 0x79888 -> 0x7cdb9) */
+            int b = (int8_t)s->gem_req_b_7cdb8;
+                                            /* ldrsb [r5] @0x3ff54 (GOT
+                                             * 0x79884 -> 0x7cdb8) */
+            if (a != -1 || b != -1) {       /* adds #1; bne @0x3ff4e-50 /
+                                             * @0x3ff56-8 */
+                if ((uint8_t)s->gem_req_b_7cdb8 == 2) {
+                                            /* ldrb [r5]; cmp #2; bne
+                                             * @0x3ff68-70 */
+                    set_game_play_status(s, 2);
+                                            /* movs r0 pasa (s8)B[0] = 2;
+                                             * bl 0x22850 @0x3ff72 */
+                    set_game_status_game_playing(s, a);
+                                            /* r0 = (s8)A[0] @0x3ff76-8; bl
+                                             * 0x4a8c4 @0x3ff7a */
+                    if (a == 5 && s->gis_79318) {
+                                            /* ldrsb; cmp #5; bne
+                                             * @0x3ff7e-84 */
+                        if (s->gem_set_unit_status) {
+                            s->gem_set_unit_status(
+                                *(void *const *)s->gis_79318, 4);
+                                            /* r3 literal -> GOT 0x79318;
+                                             * ldr r0,[r3] @0x3ff8c; movs
+                                             * r1,#4; bl 0x58df0 @0x3ff8e */
+                        }
+                    }
+                } else if (b == 4) {        /* cmp r0,#4; bne @0x3ff94-6 */
+                    set_game_play_status(s, 4);
+                                            /* bl 0x22850 @0x3ff98 (p==4 ->
+                                             * setUnitStatus interno del
+                                             * helper 0x32850) */
+                    if (s->change_in_game_menu)
+                        s->change_in_game_menu(a, 1);
+                                            /* r0 = (s8)A[0] @0x3ff9c-8;
+                                             * movs r1,#1; bl 0x2cbb0
+                                             * @0x3ffa2 */
+                }
+            } else {
+                set_game_play_status(s, 2); /* movs r0,#2; bl 0x22850
+                                             * @0x3ff5a-c */
+                set_game_status_game_playing(s, 1);
+                                            /* movs r0,#1; bl 0x4a8c4
+                                             * @0x3ff60-2 */
+            }
+            s->gem_req_b_7cdb8 = 0xff;      /* movs r3,#0xff; strb [r5]
+                                             * @0x3ffa6-a8 */
+            s->gem_req_a_7cdb9 = 0xff;      /* strb [r4] @0x3ffaa */
+            return;                         /* b 0x3ffdc @0x3ffac */
+        }
+        if (shop_touch_in_box(s, tx, ty, bx, 0, 0xc8, 0x28) != 0) {
+                                            /* by = r3 = 0 (resto del probe
+                                             * anterior); sp = 0xc8; sp,4 =
+                                             * 0x28; bl 0x22fac @0x3ffc2 */
+            if (s->s2_10e988_0 == 0) {      /* ldrb [r3] @0x3ffce (GOT
+                                             * 0x79740 -> 0x10e988); cmp
+                                             * #0; bne @0x3ffd0-2 */
+                if (s->change_in_game_menu)
+                    s->change_in_game_menu(0x21, 1);
+                                            /* movs r0,#0x21; movs r1,#1;
+                                             * bl 0x2cbb0 @0x3ffd4-8 */
+            }
+        }
+    }
+}

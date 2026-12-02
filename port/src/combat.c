@@ -104,6 +104,20 @@ int combat_hit_element_damage(int a, int b, int c, int d, int elem)
     }
 }
 
+/* setWeaponEffectDataIndex @0x76d50 (ELF 0x66d50) /
+ * getWeaponEffectDataIndex @0x76d60 (ELF 0x66d60): par str/ldr del
+ * int de indice de efecto de arma (global 0x7f694 via *(GOT 0x79da4)). */
+void combat_set_weapon_effect_data_index(unsigned int *slot, int v)
+{
+    if (slot)
+        *slot = (unsigned int)v;
+}
+
+int combat_get_weapon_effect_data_index(const unsigned int *slot)
+{
+    return slot ? (int)*slot : 0;
+}
+
 /* closeUnitBetweenPoint @0x57cfc (replica literal). */
 unsigned combat_close_unit_between_point(int px, int py, int w, int h,
                                          int ux, int uy)

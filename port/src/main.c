@@ -2147,6 +2147,15 @@ int main(int argc, char **argv)
         hud_free();
         return 0;
     }
+    if (!strcmp(argv[2], "weff")) {
+        /* weff <v> — set/getWeaponEffectDataIndex @0x66d50/0x66d60. */
+        static unsigned int weff_slot;
+        combat_set_weapon_effect_data_index(&weff_slot,
+                                            (argc > 3) ? atoi(argv[3]) : 0);
+        printf("WEFF %d\n",
+               combat_get_weapon_effect_data_index(&weff_slot));
+        return 0;
+    }
     if (!strcmp(argv[2], "buff")) {
         /* buff <fn> [b=OFF:VAL[:2]]... [n=TICKS] — buffs de unidad
          * (skill.c): init/update/updateSkillBuff sobre sk_units[0].

@@ -376,7 +376,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x66b58 | 0x76b58 | `getEffectTotalFrame` | FALTANTE | — |
 | 0x23b2c | 0x33b2c | `getMapParticleIndex` | FALTANTE | — |
 | 0x67924 | 0x77924 | `getScreenEffect` | FALTANTE | — |
-| 0x66d60 | 0x76d60 | `getWeaponEffectDataIndex` | FALTANTE | — |
+| 0x66d60 | 0x76d60 | `getWeaponEffectDataIndex` | PORTADA | combat.c, combat.h |
 | 0x66ce8 | 0x76ce8 | `loadAllEffectImages` | FALTANTE | — |
 | 0x67c7c | 0x77c7c | `loadAllParticleImages` | FALTANTE | — |
 | 0x66be0 | 0x76be0 | `loadEffectImage` | FALTANTE | — |
@@ -388,7 +388,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x23b1c | 0x33b1c | `setMapParticleIndex` | FALTANTE | — |
 | 0x67904 | 0x77904 | `setScreenEffect` | FALTANTE | — |
 | 0x48124 | 0x58124 | `setShake` | PORTADA | combat.c, combat.h |
-| 0x66d50 | 0x76d50 | `setWeaponEffectDataIndex` | FALTANTE | — |
+| 0x66d50 | 0x76d50 | `setWeaponEffectDataIndex` | PORTADA | combat.c, combat.h |
 | 0x56a9c | 0x66a9c | `skipMakeEffect` | FALTANTE | — |
 | 0x67930 | 0x77930 | `updateScreenEffect` | FALTANTE | — |
 | 0x48fa8 | 0x58fa8 | `updateShake` | FALTANTE | — |

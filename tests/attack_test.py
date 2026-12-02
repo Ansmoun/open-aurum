@@ -715,6 +715,17 @@ for a, b, c, d, el, want in ((10, 20, 30, 40, 1, 30),
     else:
         print("OK helem_%d" % el)
 
+# W: set/getWeaponEffectDataIndex @0x66d50/0x66d60 (par str/ldr del
+# int 0x7f694 via GOT 0x79da4).
+for v in (0, 3, -1, 999):
+    p = subprocess.run([BIN, ASSETS, "weff", str(v)],
+                       capture_output=True, text=True)
+    if p.stdout != "WEFF %d\n" % v or p.returncode != 0:
+        FAILS.append("weff_%d" % v)
+        print("FALLA weff %d: %r" % (v, p.stdout))
+    else:
+        print("OK weff_%d" % v)
+
 if FAILS:
     print("FALLOS: %s" % ", ".join(FAILS))
     sys.exit(1)

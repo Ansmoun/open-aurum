@@ -21,6 +21,13 @@
  *                          la recursion del caso 4)
  *   c6         *(0x899b8) -> CHAR_DATA @0x10049c (stride 0x1a: +4 s16 caso 6,
  *                          +6 s16 caso 7, indexados por blade_tbl id @2)
+ * Otras (getters de skill, u33):
+ *   moving     *(GOT @0x79bcc) -> MOVING_SKILL_DATA @0xdd00c (26 filas x 5:
+ *                          id s8 @0; getMovingSkillIndex @0x66a04)
+ *   my_lvl     *(GOT @0x795ec) -> mySkillLevel @0x11c37f (98 B, .bss):
+ *                          nivel del jugador por skill id
+ *   add_lvl    *(GOT @0x797ec) -> addSkillLevel @0x11c31d (98 B, .bss):
+ *                          nivel anadido por skill id
  * Excepciones en .bss (runtime, mejoras de skill; NULL = estado inicial):
  *   lvl        *(0x89550) -> bladeLevel @0x11bc09 (6 bytes, .bss)
  *   bonus      *(0x89590) -> bladePoints @0x11bbf7 (18 bytes, .bss)
@@ -47,6 +54,9 @@ typedef struct BladeEnv {
     const unsigned char *rec_tbl;
     const unsigned char *c4_tbl;
     const unsigned char *c6_tbl;
+    const unsigned char *moving_skill_tbl;
+    const unsigned char *my_skill_lvl_tbl;
+    const unsigned char *add_skill_lvl_tbl;
     unsigned char *leader;
 
     void *ud;
@@ -67,5 +77,9 @@ int blade_get_active_skill_detail_index(const BladeEnv *env, int id);
 int blade_get_passive_skill_detail_index(const BladeEnv *env, int id);
 int blade_get_skill_detail_data_value(const BladeEnv *env, int idx,
                                       int base);
+int blade_get_active_skill_require_mp(const BladeEnv *env, int id, int lvl);
+int blade_get_active_skill_detail_data_total_counter(const BladeEnv *env,
+                                                     int id, int lvl);
+int blade_get_moving_skill_index(const BladeEnv *env, int id);
 
 #endif

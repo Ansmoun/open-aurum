@@ -243,8 +243,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x604d0 | 0x704d0 | `freeCombatEffectImgs` | FALTANTE | — |
 | 0x60638 | 0x70638 | `freeSkillIconImgs` | FALTANTE | — |
 | 0x569b8 | 0x669b8 | `getActiveSkillDetailDataIndex` | PORTADA | blade.c, blade.h |
-| 0x5772c | 0x6772c | `getActiveSkillDetailDataTotalCounter` | FALTANTE | — |
-| 0x575f0 | 0x675f0 | `getActiveSkillRequireMp` | FALTANTE | — |
+| 0x5772c | 0x6772c | `getActiveSkillDetailDataTotalCounter` | PORTADA | blade.c, blade.h |
+| 0x575f0 | 0x675f0 | `getActiveSkillRequireMp` | PORTADA | blade.c, blade.h |
 | 0x5809c | 0x6809c | `getBladeDataValue` | PORTADA | blade.c, blade.h |
 | 0x58608 | 0x68608 | `getBladeSkill` | FALTANTE | — |
 | 0x584cc | 0x684cc | `getBladeSkillValue` | PORTADA | blade.c, blade.h |
@@ -253,7 +253,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b974 | 0x7b974 | `getCurrentSkillCount` | FALTANTE | — |
 | 0x47698 | 0x57698 | `getElementDamageType` | FALTANTE | — |
 | 0x58d68 | 0x68d68 | `getHeroSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c … |
-| 0x56a04 | 0x66a04 | `getMovingSkillIndex` | FALTANTE | — |
+| 0x56a04 | 0x66a04 | `getMovingSkillIndex` | PORTADA | blade.c, blade.h |
 | 0x4b6f0 | 0x5b6f0 | `getNextComboType` | PORTADA | combat.c, combat.h |
 | 0x569e0 | 0x669e0 | `getPassiveSkillDetailDataIndex` | PORTADA | blade.c, blade.h |
 | 0x6b984 | 0x7b984 | `getPstSkillObject` | FALTANTE | — |

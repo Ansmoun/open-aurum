@@ -502,3 +502,38 @@ negativos, tipo 2, tipo -128). make 0 warnings; suite completa 0 FALLA.
 Evidencia: asm 0x669b8..0x669f8, 0x6757c..0x675e0, 0x6809c..0x680c8 +
 0x68158..0x681ae, 0x684cc..0x68510, 0x68518..0x685fa (Ghidra = ELF +
 0x10000); scan BL con decodificador thumb BL (J1/J2/I1/I2) propio.
+
+### 12.1 Getters de skill activa (u33, PORTADO 1:1)
+
+- **getActiveSkillRequireMp @0x675f0**: tipo = s8 SKILL_DATA[id*0x1a]
+  (tabla *(GOT 0x795cc) -> 0xe339e, 98 filas x 0x1a); tipo == 1 -> 0.
+  i = getActiveSkillDetailDataIndex(id) (bl @0x675fa->0x669b8, r0 = id);
+  i < 0 -> 0. mp = s16 ACTIVE_SKILL_DETAIL_DATA[i*0xe + 2] * lvl +
+  s16 @4 (@0x6761e-28). Si (s8)mySkillLevel[0x4c] > 0 (mySkillLevel
+  *(GOT 0x795ec) -> 0x11c37f, 98 B .bss): add = (s8)addSkillLevel[0x4c]
+  (addSkillLevel *(GOT 0x797ec) -> 0x11c31d, 98 B .bss);
+  v = getSkillDetailDataValue(0x4c, my+add) (bl @0x6764e, r0 = 0x4c
+  fijo); mp += (mp*v)/-100 (blx __aeabi_idiv @0x67658 con r1 = -0x64,
+  division truncante). Sin nivel de la skill 0x4c no hay descuento.
+- **getActiveSkillDetailDataTotalCounter @0x6772c**: flag = u8
+  SKILL_DATA[id*0x1a + 4]; flag == 0 -> 0; tipo = (s8)u16 @0; tipo == 1
+  -> 0. i = getActiveSkillDetailDataIndex(id); i < 0 -> 0. cnt = s16
+  ACTIVE[i*0xe + 0xa] * lvl + s16 @0xc (@0x57762-6c); flag != 1 -> cnt.
+  flag == 1: mismo descuento con la skill 0x4e (mySkillLevel[0x4e] +
+  addSkillLevel[0x4e], v = getSkillDetailDataValue(0x4e, my+add), cnt
+  += (cnt*v)/-100 @0x57796-a4). Callers: ninguno via BL Thumb (UI de
+  skills no portada).
+- **getMovingSkillIndex @0x66a04**: busca id (s8) en MOVING_SKILL_DATA
+  @0xdd00c (130 B = 26 filas x 5, id s8 @0, tabla *(GOT 0x79bcc),
+  valor estatico en fichero); devuelve el indice 0..25 o -1. Sin
+  callers via BL.
+
+Globals nuevas (docs/globals.md): punteros GOT 0x795cc (SKILL_DATA),
+0x795ec (mySkillLevel), 0x797ec (addSkillLevel), 0x79bcc
+(MOVING_SKILL_DATA); mySkillLevel/addSkillLevel en .bss (runtime;
+NULL en el port = nivel 0, estado inicial).
+
+Golden: `tests/blade_test.py` +7 escenarios (arm tipo1/basico/desc,
+atc flag0/basico/desc, gmi ok/miss); espejo Python independiente con
+tdiv. gamedata_test valida MOVING_SKILL_DATA contra el ELF (77
+tablas). make 0 warnings; suite completa 0 FALLA.

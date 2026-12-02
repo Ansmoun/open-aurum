@@ -306,3 +306,92 @@ int blade_get_skill_detail_data_value(const BladeEnv *env, int idx,
         return 0;
     }
 }
+
+/* Nivel efectivo de una skill (mySkillLevel[id] + addSkillLevel[id]):
+ * ambas en .bss (98 B indexadas por skill id); tbl NULL = nivel 0
+ * (estado inicial). */
+static int blade_skill_level(const unsigned char *tbl, int id)
+{
+    return tbl ? (int)(signed char)tbl[id] : 0;
+}
+
+/* getActiveSkillRequireMp @0x675f0: MP que cuesta lanzar la skill id al
+ * nivel lvl. SKILL_DATA tipo s8 @0 == 1 -> 0; i = active detail index,
+ * i < 0 -> 0; mp = s16 active[i*0xe + 2] * lvl + s16 @4; si el nivel
+ * efectivo (my+add) de la skill 0x4c es > 0, aplica el descuento
+ * getSkillDetailDataValue(0x4c, my+add) como porcentaje:
+ * mp += (mp * v) / -100 (idiv @0x67558 con r1 = -0x64, truncante). */
+int blade_get_active_skill_require_mp(const BladeEnv *env, int id, int lvl)
+{
+    int tipo, i, row, mp, my;
+    tipo = env->skill_type_tbl
+               ? (int)(signed char)env->skill_type_tbl[id *
+                                                       BLADE_SKILL_TYPE_STRIDE]
+               : 0;
+    if (tipo == 1)
+        return 0;
+    i = blade_get_active_skill_detail_index(env, id);
+    if (i < 0 || !env->active_tbl)
+        return 0;
+    row = i * BLADE_ACTIVE_STRIDE;
+    mp = rd_s16(env->active_tbl, row + 2) * lvl + rd_s16(env->active_tbl,
+                                                         row + 4);
+    my = blade_skill_level(env->my_skill_lvl_tbl, 0x4c);
+    if (my > 0) {
+        int add = blade_skill_level(env->add_skill_lvl_tbl, 0x4c);
+        int v = blade_get_skill_detail_data_value(env, 0x4c, my + add);
+        mp += mp * v / -100;
+    }
+    return mp;
+}
+
+/* getActiveSkillDetailDataTotalCounter @0x6772c: contador total del
+ * detail activo de la skill id. flag = u8 SKILL_DATA[id*0x1a + 4]:
+ * flag == 0 -> 0; tipo u16 @0 como s8 == 1 -> 0; i < 0 -> 0;
+ * cnt = s16 active[i*0xe + 0xa] * lvl + s16 @0xc; flag != 1 -> cnt;
+ * flag == 1: nivel efectivo de la skill 0x4e > 0 -> descuento
+ * getSkillDetailDataValue(0x4e, my+add) igual que requireMp. */
+int blade_get_active_skill_detail_data_total_counter(const BladeEnv *env,
+                                                     int id, int lvl)
+{
+    int flag, tipo, i, row, cnt, my;
+    if (!env->skill_type_tbl)
+        return 0;
+    flag = env->skill_type_tbl[id * BLADE_SKILL_TYPE_STRIDE + 4];
+    if (flag == 0)
+        return 0;
+    tipo = (int)(signed char)rd_u16(env->skill_type_tbl,
+                                    id * BLADE_SKILL_TYPE_STRIDE);
+    if (tipo == 1)
+        return 0;
+    i = blade_get_active_skill_detail_index(env, id);
+    if (i < 0 || !env->active_tbl)
+        return 0;
+    row = i * BLADE_ACTIVE_STRIDE;
+    cnt = rd_s16(env->active_tbl, row + 0xa) * lvl +
+          rd_s16(env->active_tbl, row + 0xc);
+    if (flag != 1)
+        return cnt;
+    my = blade_skill_level(env->my_skill_lvl_tbl, 0x4e);
+    if (my > 0) {
+        int add = blade_skill_level(env->add_skill_lvl_tbl, 0x4e);
+        int v = blade_get_skill_detail_data_value(env, 0x4e, my + add);
+        cnt += cnt * v / -100;
+    }
+    return cnt;
+}
+
+/* getMovingSkillIndex @0x66a04: busca id (s8) en MOVING_SKILL_DATA
+ * (26 filas x 5 B, id s8 @0; tabla *(GOT 0x79bcc)); devuelve el indice
+ * o -1. Tabla NULL = no hay skills moviles (neutral). */
+int blade_get_moving_skill_index(const BladeEnv *env, int id)
+{
+    int i;
+    if (!env->moving_skill_tbl)
+        return -1;
+    for (i = 0; i < 0x1a; i++) {
+        if ((int)(signed char)env->moving_skill_tbl[i * 5] == id)
+            return i;
+    }
+    return -1;
+}

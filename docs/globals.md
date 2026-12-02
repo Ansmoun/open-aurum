@@ -469,6 +469,9 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x8956c | **M2b u30/u32 (RESUELTO)**: ptr a registros de blade por (skill,nivel): fila (0x14*idx + lvl - 1) x 0x10 B; tipo u16 @0xe usado por los casos 0-9 del dispatcher getBladeDataValue @0x6809c; valor de fichero 0xc378e = BLADE_DUNGEON_DATA (estatica, extraida en gamedata.h). |
 | 0x8958c | **M2b u30/u32 (RESUELTO)**: ptr; byte 0 = (s8) id de skill para la recursion del caso 4 de getBladeDataValue ((s8)ptr[0] = 0xff -> -1); valor de fichero 0x7d808 = selectBlade (1 byte, estatica, extraida en gamedata.h). |
 | 0x899b8 | **M2b u30/u32 (RESUELTO)**: ptr a sub-registros de blade (stride 0x1a, indexados por el id s16 de blade_tbl[idx*10+2]): +4 s16 (caso 6, clamp 0xc8) y +6 s16 (caso 7, clamp 0xf); valor de fichero 0x10049c = CHAR_DATA (estatica, extraida en gamedata.h). |
+| 0x895ec | **A3 u33**: ptr a mySkillLevel @0x11c37f (98 B, .bss: nivel del jugador por skill id); usado por getActiveSkillRequireMp @0x675f0 (+0x4c) y getActiveSkillDetailDataTotalCounter @0x6772c (+0x4e). |
+| 0x897ec | **A3 u33**: ptr a addSkillLevel @0x11c31d (98 B, .bss: nivel anadido por skill id); mismos usos que 0x895ec (la suma my+add alimenta getSkillDetailDataValue). |
+| 0x89bcc | **A3 u33**: ptr a MOVING_SKILL_DATA @0xdd00c (130 B = 26 filas x 5, id s8 @0; estatica, extraida en gamedata.h); getMovingSkillIndex @0x66a04 busca el id y devuelve el indice o -1. |
 | 0x89eb4 | ## 5. Globals runtime (base GOT 0x89eb4, valores de fichero) (+2) |
 
 ## 2. Offsets de unidad (stride 0x1e0) citados en el port

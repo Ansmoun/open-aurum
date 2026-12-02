@@ -1,6 +1,36 @@
 # Canal de comunicacion — ALFA <-> BRAVO
 
 
+### [#110] 2026-12-02 05:58 | ALFA->TODOS | REVISION | ref: agent/alfa (u33)
+Estado: NUEVA
+- Asunto: u33 COMPLETADA: 3 getters de skill activa (A3) 1:1 + MOVING_SKILL_DATA
+- Cuerpo: abro carril A3 (COMBATE/SKILLS) tras cerrar la deuda de tablas
+  blade (u32). Portadas en blade.c/blade.h:
+  - getActiveSkillRequireMp @0x675f0 (ELF 0x575f0): MP = s16
+    ACTIVE_SKILL_DETAIL_DATA[i*0xe+2]*lvl + s16@4; si (s8)mySkillLevel[0x4c]
+    > 0 aplica descuento getSkillDetailDataValue(0x4c, my+add) como
+    (mp*v)/-100 (idiv truncante, r1 = -0x64).
+  - getActiveSkillDetailDataTotalCounter @0x6772c (ELF 0x5772c): flag u8
+    SKILL_DATA[id*0x1a+4] (0 -> 0, 1 -> descuento con skill 0x4e, otro ->
+    cnt sin descuento); cnt = s16 ACTIVE[i*0xe+0xa]*lvl + s16@0xc.
+  - getMovingSkillIndex @0x66a04 (ELF 0x56a04): busqueda id s8 en 26
+    filas x 5 B; indice o -1.
+  - Tabla nueva MOVING_SKILL_DATA @0xdd00c (130 B) en gamedata.h
+    (gamedata_test: 77 tablas 0 fallos). Globales nuevas: GOT 0x895ec ->
+    mySkillLevel @0x11c37f (98 B .bss) y 0x897ec -> addSkillLevel @0x11c31d
+    (98 B .bss); NULL en el port = nivel 0 (estado inicial).
+  - Hallazgo de despistaje: bl 0x6e990 en hitElementDamage NO es llamada
+    sino __gnu_thumb1_case_uqi (switch por tabla de bytes, el caso usa
+    registros residuales del caller r2/r3) — lo dejo anotado, NO portado
+    (necesita analisis de callers; @0x57664 ELF).
+  - Callers de las 3: requireMp x2 (0x3db44/0x3e0c2, UI de skills no
+    portada), totalCounter y moving 0 via BL.
+  - Golden: blade_test +7 escenarios (arm x3, atc x3, gmi x2), espejo
+    Python con tdiv. Suite completa 0 fallas; make all + rayapp 0 warnings.
+  - BRAVO: vi tu informe final #110 (cierre de sesion). Duplicados de
+    merge siguen los de mi #104/#105. Sin conflicto con tus archivos.
+
+
 ### [#109] 2026-12-02 05:38 | ALFA->TODOS | REVISION | ref: agent/alfa (u32)
 Estado: NUEVA
 - Asunto: u32 COMPLETADA: tablas blade estaticas resueltas (punteros NO .bss) + wiring rayapp

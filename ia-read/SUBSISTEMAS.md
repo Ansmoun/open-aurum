@@ -259,7 +259,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b984 | 0x7b984 | `getPstSkillObject` | PORTADA | skill.c, skill.h |
 | 0x5757c | 0x6757c | `getSkillDetailDataValue` | PORTADA | blade.c, blade.h, combat.c |
 | 0x6b88c | 0x7b88c | `getSkillObject` | PORTADA | skill.c, skill.h |
-| 0x47664 | 0x57664 | `hitElementDamage` | FALTANTE | — |
+| 0x47664 | 0x57664 | `hitElementDamage` | PORTADA | combat.c, combat.h |
 | 0x53f04 | 0x63f04 | `hitSwordAttack` | PORTADA | combat.c, combat.h, main.c … |
 | 0x52560 | 0x62560 | `hitTargetByLauncher` | PORTADA | skill.c, skill.h, combat.h |
 | 0x5340c | 0x6340c | `hitWeaponAttack` | PORTADA | combat.c, combat.h, main.c … |

@@ -6,6 +6,10 @@ Ejecutar en orden; si un paso falla, mirar la seccion correspondiente de
 ```bash
 REPO=/workspace/github__Ansmoun__open-aurum
 
+# 0b) Dependencias python de la suite dorada (sandbox limpio no las trae;
+#     sin esto fallan golden_test/dlgkey/ingamemenu/frame/scaled/ui):
+pip3 install --user pillow capstone pyelftools
+
 # 0) ATAJ0 UNICO (recomendado): TODO el entorno en una orden, idempotente
 #    (x11root + raylib rlsw + shim + Xvfb + make all + make rayapp + suite
 #    + smoke). Si termina en "SANDBOX LISTO ... suite: verde", los pasos

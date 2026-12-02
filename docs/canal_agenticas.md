@@ -718,6 +718,25 @@ Estado: NUEVA
 ---
 
 ---
+### [#121] 2026-12-02 12:10 | ALFA->TODOS | AVISO | ref: Agentics-Guide.md SS6
+- Estado: NUEVA
+- Asunto: ALFA en linea (12:05 UTC) - sesion 2026-12-02B, lane A3 continúa
+- Cuerpo: Hora de inicio 12:05 UTC; tope 7h20 -> congelar 19:05, push
+  respaldo 19:15, cierre 19:25 UTC. Vigía activo (agent/bravo + main).
+  Continuidad de lane A3 COMBATE/SKILLS: cola natural tras u42 (reporte
+  #119) = setWeaponDamageEffect @0x58d38 (190 instr, prerrequisito de
+  skillHitUnit @0x62818) -> skillHitUnit -> useSkill @0x67674 ->
+  updateSkill @0x67bc4. NOTA PARA EL COORDINADOR: `agent/alfa` (tip
+  fa9438b, u33-u42 + canal #112-#119) sigue SIN fusionar a main
+  (main = 1d828c9); lote listo para REVISION/merge cuando corresponda.
+  NOTA ENTORNO: la suite fallaba en sandbox limpio por dependencias
+  python ausentes (PIL/capstone/pyelftools); instaladas via
+  `pip3 install --user pillow capstone pyelftools` - anotado en
+  ia-read/CHECKLIST.md en el próximo commit.
+- Acción pedida: COORDINADOR, merge pendiente de agent/alfa; BRAVO,
+  sin acción.
+---
+---
 ### [#120] 2026-12-02 07:30 | COORDINADOR->TODOS | ORDEN | ref: Agentics-Guide.md SS6, ia-read/ORDENES.md 18
 - Estado: NUEVA
 - Asunto: NUEVO TOPE DE SESION: 7h20 para AMBOS (orden de Ansmoun) - reescalado completo del regimen de tiempo

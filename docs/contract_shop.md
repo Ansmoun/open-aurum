@@ -1416,3 +1416,139 @@ mkey/mtouch.
 tests/shop_stouch_test.py (18 casos), espejos Python independientes
 (dispatch completo, guards, popups, strh 0x83, gil 0xa, rects con
 bordes inclusivos, kc 0x30 con sps=0 en skey).
+
+## 22. Port unidad 21 - drawForgeMelting @ELF 0x411b8..0x4149e +
+    drawDarkBackground @ELF 0x401b4..0x4024a (Ghidra 0x511b8 / 0x501b4)
+
+**Funciones**: `shop_draw_forge_melting(Shop *s)` (port/src/shop.c) y
+`shop_forge_draw_dark_background(Shop *s)` (PUBLICA en shop.h: u22
+soketting / u23 inchant la reutilizan; drawForgeSoketting @0x51a2c la
+llama igual que drawForgeMelting).
+
+### 22.1 drawDarkBackground @0x501b4 (ELF 0x401b4)
+
+push {r3-r7, lr}; sub sp. Pool 0x4023c..0x40250 RESUELTO. Tres caminos:
+
+- isPad() (bl 0x7c090 via GOT) != 0: GRP_SetScale(3) (movs r0,#3; bl
+  0x79230) @0x40202-e + GRP_DrawImageEX(img, split, ybase, 4, 0, 1)
+  (r3=4; [sp]=0; [sp,4]=1; bl 0x79736) @0x40214-2c. img =
+  *(forge_grp_792bc[0x31]) (+0xc4, ldr r3,[slot 0x792bc]; ldr r0,[r3]
+  @0x401d6; adds #0xc4 @0x401dc).
+- getDeviceType() (bl 0x7c0b0) == 2: GRP_SetAlpha(0x7d) (bl 0x79230
+  @0x40238) + GRP_SetColor(0) (bl 0x7923a) + GRP_FillBox(0, 0, *ds_w,
+  *ds_h, 0, 0) (bl 0x79244 @0x40260) - oscurecido por color plano.
+- resto: GRP_DrawImageFull(img, split, ybase, 4, 1) (bl 0x7924a
+  @0x40242-8).
+
+Nota rama isPad: [sp]=0 Y [sp,4]=1 antes del DrawImageEX (verificado
+asm fresco; el resumen de sesion previa decia solo [sp]=0, error
+corregido).
+
+### 22.2 drawForgeMelting @0x511b8 (ELF 0x411b8)
+
+r4 = ancla GOT 0x79eb4 (W@0x414a8); r7 = split = *(int*)*(GOT 0x79210
+-> 0x1ec188); r5 = ybase = *(int*)*(GOT 0x79214 -> 0x1ec184) (W
+@0x411bc-d0). Secuencia (cada linea citada en port/src/shop.c):
+
+1. bl drawDarkBackground 0x401b4 @0x411d4.
+2. drawGameUIBox(split-0x8c, ybase-0x7c, 0x8c<<1, 0x87<<1, 0, 2)
+   (bl 0x61670 @0x411ee).
+3. drawGameUIWidthBox(split-0x88, ybase-0x78, 0x5e, 0, 0x11) (bl
+   0x61964 @0x41202; SOLO lee [sp], verificado 0x61964..0x61a82 ->
+   [sp,4] stale irrelevante; convencion port:
+   ds_ui_width_box(s, x, y, w, a=r3, b=[sp])).
+4. GL_SetAlpha? no: setColor(0xded7de) (bl 0x69228 @0x41208) +
+   drawThickString("KEY_STR_48" @0x76764, split-0x5d, ybase-0x6e, 4)
+   (bl 0x61e82 @0x4121a).
+5. drawGameUIBox(split-0x73, ybase-0x4f, 0xe6, 0x32, 0, 3) @0x41236;
+   setColor(0x314673) @0x4123c-e; GRP_FillBox(split-0x71, ybase-0x4d,
+   0x82, 0x10, 0, 1) (bl 0x69370 @0x41256); setColor(0x7698cf)
+   @0x4125a-c; ds_str("KEY_STR_49" @0x7676f, split-0x32, ybase-0x4d, 1)
+   (bl 0x6c414 @0x4126c).
+6. GRP_DrawImageFull(*(assets_0x792d4 + 0x8c), split-0x5f, ybase-0x3b,
+   1, 0) (bl 0x6964a @0x4128c; [sp,0x18] guarda el ptr 0x792d4 para el
+   reuso @0x4132e).
+7. sel = *(int*)*(GOT 0x7985c) (pool W@0x414c4 = -0x658; contenido del
+   slot = 0x10e9cc; ldr r3,[r2] @0x41296). if (sel >= 0) @0x4129a:
+   spr = spt[(s8)db[sel*9+8]] (slots 0x792e0 db / 0x792dc spt, ldrsb
+   [r3,#8] @0x412b2); row = 0x12 * (s8)db[sel*9+3] (muls @0x412c8);
+   GRP_DrawSubImageFull(split-0x5f, ybase-0x39, 0x12, 0x12, spr, row,
+   0, 1, 0) (bl 0x69618 @0x412d6); setColor(0xd7ecff) @0x412da-dc;
+   ds_str(nbase + 0x2d*sel, split-0x41, ybase-0x39, 0) (slot 0x792fc,
+   muls r0,#0x2d @0x412ec; bl 0x6c414 @0x412f6).
+8. setColor(0x363e63) @0x412fa-fc; GRP_FillBox(split-0x73, ybase-0x16,
+   0xe6, 0x87, 0, 1) @0x41312; drawGameUIBox(split-0x8c+0x1e,
+   ybase-0xc, 0xdc, 0x25, 0, 5) @0x41328; GRP_DrawImageFull(imgdet,
+   split-0x8c+0x32, ybase-6, 1, 0) @0x41340.
+9. e9d0 = (s8)*(u8*)0x10e9d0 (ldrb @0x41348 + lsls/asrs @0x4134c-e;
+   slot 0x79760 @0x41344). if (e9d0 >= 0) @0x41350:
+   id = (s16)items[e9d0*0x6a] (ldrsh r0,[r3,r2] @0x4135e; slot 0x792e8
+   @0x41356-c). if (id >= 0) @0x4136a: spr = spt[(s8)db[id*9+8]]
+   @0x41388; row = 0x12*(s8)db[id*9+3] @0x41394;
+   GRP_DrawSubImageFull(split-0x5a, ybase-3, 0x12, 0x12, spr, row, 0,
+   1, 0) (bl 0x69618 @0x413a2); setColor(itemStrColor((s8)items[+0x12]))
+   (bl 0x39b40 via hook); ds_str(nbase + 0x2d*id, split+0xa, ybase-1,
+   1) (r1 = [r6] = split @0x413c8; bl 0x6c414).
+10. Converge 0x413d6: setColor(0xeab369) @0x413d6-8; rate =
+    getMeltingResultRate((s16)sel) (bl 0x65bf8 @0x413e4; r0 = ldrsh
+    [ptr 0x7985c] @0x413e2); t1 = (int16_t)(rate/20) (blx 0x6e9b8
+    __aeabi_idiv r1=0x14 @0x413ea; lsls/asrs #0x10 @0x413ee-fa);
+    cnt = (s16)items[e9d0*0x6a+0x10] (ldrsh [r3,0x10] @0x41402);
+    total = t1 + 1 + (int16_t)(cnt/30) (blx idiv r1=0x1e @0x41406;
+    adds r7,#1 @0x4140c; adds r0,r7,r0 @0x41410).
+11. fmt = getLocalizedString("KEY_STR_1946" @0x7677a; bl 0x1cc74
+    @0x41418); itemid = getMeltingResutItemId((s16)sel) (bl 0x65d04
+    @0x41424); nm = getLocalizedString(nbase + 0x2d*itemid) (bl
+    0x1cc74 @0x41430); sprintf(namebuf, fmt, nm, total) (blx 0x1ad34
+    @0x41440; namebuf = [r4 + slot@0x41434]); ds_str(namebuf, split,
+    ybase+0x29, 1) (b 0x4145c @0x4144c; bl 0x6c414 @0x4145e).
+    RAMA else (e9d0 < 0, b 0x4144e @0x41354): setColor(0xa2f6ff)
+    @0x4144e-50; ds_str("KEY_STR_50" @0x76787, split, ybase-1, 1)
+    (bl 0x6c414 @0x4145e mismo tail).
+12. Tail comun: r4 = split ([r6] @0x41462); drawGameUIWidthBox(split,
+    ybase+0x47, 0x88, 1, 0x10) (bl 0x61964 @0x41472; [sp]=0x10);
+    setColor(*(u8*)0x10e9d0 <= 0x7f ? 0xd8ff : 0xaaaaaa) (ldrb [r2]
+    @0x41478; cmp #0x7f bhi @0x4147a-c; bl 0x69228 @0x41484);
+    ds_str("KEY_STR_51" @0x76792, split, ybase+0x49, 1) (bl 0x6c414
+    @0x41494); bl drawCancelButton 0x60bdc @0x41498 (OMITIDO en el
+    port: touch-only, mismo precedente selecthero.c:277).
+
+### 22.3 Hooks y campos nuevos
+
+- Hooks Shop nuevos: `grp_draw_image_ex` (bl 0x79736; cubre rama
+  id==0 del callee: SetScale(0)+SetAlpha(0xff)+SetFlipType(0)) y
+  `get_localized_string` (bl 0x1cc74 getLocalizedString @0x2cc74).
+- Campo nuevo: `sel_crystal_7985c` (global 0x10e9cc via GOT 0x7985c,
+  ver fila en docs/globals.md). `device_type` (getDeviceType @0x7c0b0)
+  como campo int.
+- getMeltingResultItemId: sel 0x30a..0x30f -> 0x2c2..0x2c7, si no -1
+  (tabla estatica ya portada y golden en u17/u19).
+
+### 22.4 Sustituciones documentadas
+
+- get_localized_string hook NULL -> la clave se usa como texto
+  (documentado junto al codigo; getLocalizedString @0x2cc74 depende
+  de locale del sistema).
+- drawCancelButton (bl 0x60bdc @0x41498) omitido: touch-only con
+  precedente selecthero.c:277.
+- ds_*/inv_* helpers NULL-safe (hooks NULL = solo registro), igual
+  que u16-u20.
+- UB evitado en el golden (documentado en el test): sel fuera de
+  0x30a..0x30f -> itemid=-1 -> namebase-0x2d OOB; e9d0 > 0x0f -> items
+  OOB; tipos itemdb > 0x3f -> sprtab OOB.
+
+### 22.5 CLI y golden
+
+- CLI: `shop dmelting split= ybase= w= h= is_pad= dev= e9d0= sel= a8c=
+  gc4= scol= db= dbat= spt= nameat=IDX:TEXT (x16) names= itid=/itid2=
+  icnt=/icnt2= icol= loc=KEY=VAL (x16)`. Salidas: `inv=` (tokens
+  hooks: U ui box, W width box, n font, T thick, c set color, f fill
+  box, a set alpha, s set scale, g item str color, I gdi5, J gsi9, E
+  grp_draw_image_ex; DECIMAL), `ops=` (solo ds_str "d:%s,%x,%x,%x;" y
+  ds_simple_text "D:"; drawThickString NO emite d:), `fds=...`
+  contadores + `namebuf=`.
+- Golden: tests/shop_dmelting_test.py (9 casos: full, rate_cap,
+  e9d0_neg, pad, dev2, e9d0_0x80, id_neg, loc_fallback, spr_row) con
+  espejo Python independiente (re-implementa getMeltingResultRate y
+  getMeltingResutItemId; rate trunc s16 tras la division entera sobre
+  el valor completo).

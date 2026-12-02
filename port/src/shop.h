@@ -262,6 +262,8 @@ struct Shop {
     int screen_a;                /* *(int*)0x1ec188 (default 480) */
     int screen_b;                /* *(int*)0x1ec184 (default 320) */
     int is_pad;                  /* isPad() @0x7c090 (0 = no pad) */
+    int device_type;             /* getDeviceType() @0x7c0b0 (s8; 2 =
+                                  * fondo plano en drawDarkBackground) */
 
     /* setGamePlayStatus @0x32850 (EXIT-salir): *(int*)0x106758 = p y
      * *(u8*)0x10ea41 = 0x19. p==4 llamaria a setUnitStatus (hook; desde
@@ -794,6 +796,24 @@ struct Shop {
     int (*can_i_save)(void);
     int cis_count;
     int cis_last_ret;
+
+    /* ---- drawForgeMelting @ELF 0x411b8..0x4149e (unidad 21) ----
+     * Globals propias: 0x7985c (int, id del cristal seleccionado en
+     * melting; se usa como idx de itemdb*9, namebase+0x2d*id y arg
+     * (s16) de getMeltingResultRate/getMeltingResutItemId). Hook
+     * GRP_DrawImageEX @0x79736 (bl @0x401e8 en drawDarkBackground):
+     * id==0 -> SetScale(0)+SetAlpha(0xff)+SetFlipType(0) (dentro del
+     * callee, cubierto por el hook); si no 0x6de50(id,x,y,p3,a,(b!=0)).
+     * getLocalizedString @0x1cc74 (bl @0x41418/0x41430): sin strtable
+     * en PC se resuelve por hook; NULL -> la clave se usa como texto
+     * (sustitucion documentada). */
+    int sel_crystal_7985c;       /* *(int*)0x7985c (u21) */
+    void (*grp_draw_image_ex)(int id, int x, int y, int p3,
+                              int a, int b);   /* bl 0x79736 */
+    const char *(*get_localized_string)(const char *key);
+                                            /* bl 0x1cc74 */
+    int gdx_count;               /* llamadas grp_draw_image_ex */
+    int gdx_last[6];
 };
 
 Shop *shop_init(void);
@@ -1213,5 +1233,81 @@ void shop_forge_soketting_key(Shop *s);
  *   play(0x1c, r7=0) @0x382c4.
  * Sustituciones documentadas: mismas que forgeMeltingTouch. */
 void shop_forge_soketting_touch(Shop *s);
+
+/* drawDarkBackground @ELF 0x401b4..0x4023a (Ghidra 0x501b4, u21;
+ * compartido por drawForgeMelting/Soketting/Inchant). IGNORA sus args
+ * (push {r0,r1,r2} solo padding). r5 = isPad() (bl 0x7c090 @0x401b6;
+ * ldr r4 = GOT base 0x79eb4 @0x401ba-be, W@0x4023c).
+ * - isPad() != 0 @0x401c0-2: GRP_SetScale(3) (movs r0,#3; bl 0x79240
+ *   @0x401c4-6); img = *(forge_grp 0x792bc + 0xc4) (@0x401ca-d0);
+ *   x = *(int*)*(0x79210) @0x401d2-d6; y = *(int*)*(0x79214)
+ *   @0x401d8-dc; GRP_DrawImageEX(img, x, y, 4, 0, 1) (movs r3,#0;
+ *   str [sp] @0x401de-e0; movs r3,#1; str [sp,4] @0x401e2-e4; movs
+ *   r3,#4 @0x401e6; bl 0x79736 @0x401e8); b EXIT @0x401ec.
+ * - isPad() == 0: dev = getDeviceType() (bl 0x7c0b0 @0x401ee, (s8));
+ *   dev == 2 @0x401f2-4: GRP_SetAlpha(0x7d) (bl 0x79230 @0x401f6-8);
+ *   GRP_SetColor(0) (adds r0,r5,#0 con r5=0; bl 0x79228 @0x401fc-fe);
+ *   GRP_FillBox(0, 0, *(int*)*(0x791f8), *(int*)*(0x79200), 0, 0)
+ *   (ldr w @0x40202-0a, ldr h @0x4020c-10; str r5 [sp]/[sp,4]
+ *   @0x40212-4; bl 0x69370 @0x40216); b EXIT @0x4021a.
+ * - dev != 2: img/x/y como arriba (@0x4021c-2e); GRP_DrawImageFull
+ *   (img, x, y, 4, 1) (movs r3,#1; str [sp] @0x40230-2; movs r3,#4
+ *   @0x40234; bl 0x6964a @0x40236).
+ * EXIT @0x4023a: pop {r0,r1,r2,r4,r5,pc}. Pool 0x4023c..0x40250:
+ * 0x792bc, 0x79210, 0x79214, 0x791f8, 0x79200. Hooks NULL = solo
+ * registro; is_pad/device_type son campos inyectables. */
+void shop_forge_draw_dark_background(Shop *s);
+
+/* drawForgeMelting @ELF 0x411b8..0x4149e (Ghidra 0x511b8, u21).
+ * push {r4-r7, lr}; sub sp,#0x34; r4 = GOT base 0x79eb4 (ldr
+ * [pc,#0x2e4] @0x411ba + add r4,pc @0x411c0; W@0x414a0). Pool
+ * 0x414a0..0x41500: 0x79210 (ds_split), 0x79214 (ccp_ybase), colores
+ * 0xded7de/0x314673/0x7698cf/0xd7ecff/0x363e63/0xeab369/0xa2f6ff/
+ * 0xd8ff/0xaaaaaa, strings "KEY_STR_48" @0x76764, "KEY_STR_49"
+ * @0x7676f, "KEY_STR_1946" @0x7677a, "KEY_STR_50" @0x76787,
+ * "KEY_STR_51" @0x76792, slots 0x792d4 (assets +0x8c), 0x7985c
+ * (sel cristal, NUEVA), 0x792e0 (itemdb), 0x792dc (sprtab), 0x792fc
+ * (namebase), 0x79760 -> 0x10e9d0, 0x792e8 (items_123b4a), 0x7922c
+ * (namebuf).
+ * Secuencia: drawDarkBackground (bl 0x401b4 @0x411d4); ui_box
+ * (split-0x8c, ybase-0x7c, 0x118, 0x10e, 0, 2) @0x411ee; width_box
+ * (split-0x88, ybase-0x78, 0x5e, 0, 0x11) @0x41202; SetColor(0xded7de)
+ * @0x41208; thick("KEY_STR_48", split-0x5d, ybase-0x6e, 4) @0x4121a;
+ * ui_box(split-0x73, ybase-0x4f, 0xe6, 0x32, 0, 3) @0x41236;
+ * SetColor(0x314673) @0x4123e; fill(split-0x71, ybase-0x4d, 0x82,
+ * 0x10, 0, 1) @0x41256; SetColor(0x7698cf) @0x4125c; str("KEY_STR_49",
+ * split-0x32, ybase-0x4d, 1) @0x4126c; image_full(*(assets+0x8c),
+ * split-0x5f, ybase-0x3b, 1, 0) @0x4128c.
+ * sel = *(int*)0x7985c @0x41294-6: sel >= 0 -> sub_image_full
+ * (split-0x5f, ybase-0x39, 0x12, 0x12, sprtab[(s8)db[sel*9+8]],
+ * 0x12*(s8)db[sel*9+3], 0, 1, 0) @0x412d6; SetColor(0xd7ecff)
+ * @0x412dc; str(namebase+0x2d*sel, split-0x41, ybase-0x39, 0)
+ * @0x412f6. Comun @0x412fc: SetColor(0x363e63); fill(split-0x73,
+ * ybase-0x16, 0xe6, 0x87, 0, 1) @0x41312; ui_box(split-0x6e,
+ * ybase-0xc, 0xdc, 0x25, 0, 5) @0x41328; image_full(*(assets+0x8c),
+ * split-0x5a, ybase-6, 1, 0) @0x41340.
+ * e9d0 = (s8)*(u8*)0x10e9d0 @0x41348-4e: >= 0 -> id = (s16)items
+ * [(s8)e9d0*0x6a] @0x41356-5e; id >= 0 -> sub_image_full(split-0x5a,
+ * ybase-3, 0x12, 0x12, spr, row, 0, 1, 0) @0x413a2; SetColor
+ * (getItemStrColor((s8)items[...+0x12])) bl 0x39b40+0x79228
+ * @0x413b8-bc; str(namebase+0x2d*id, split+0xa, ybase-1, 1) @0x413d2.
+ * Comun (e9d0 >= 0) @0x413d6: SetColor(0xeab369); rate =
+ * getMeltingResultRate((s16)sel) bl 0x65bf8 @0x413e4; t1 =
+ * (s16)(rate/20) blx __divsi3 @0x413ea; cnt = (s16)items[...+0x10]
+ * @0x41402; total = t1 + 1 + (s16)(cnt/30) @0x4140a-12; fmt =
+ * getLocalizedString("KEY_STR_1946") @0x41418; itemid =
+ * getMeltingResutItemId((s16)sel) bl 0x65d04 @0x41424; name =
+ * getLocalizedString(namebase+0x2d*itemid) @0x41430; sprintf
+ * (namebuf 0x7922c, fmt, name, total) blx 0x1ad34 @0x41440;
+ * str(namebuf, split, ybase+0x29, 1) @0x4145e.
+ * e9d0 < 0 @0x4144e: SetColor(0xa2f6ff); str("KEY_STR_50", split,
+ * ybase-1, 1) @0x4145e. Comun final: width_box(split, ybase+0x47,
+ * 0x88, 1, 0x10) @0x41472 (r3=1, [sp]=0x10; drawGameUIWidthBox solo
+ * lee [sp], verificado 0x61964..0x61a82); SetColor((u8)e9d0 > 0x7f ?
+ * 0xaaaaaa : 0xd8ff) @0x4147a-84; str("KEY_STR_51", split,
+ * ybase+0x49, 1) @0x41494. drawCancelButton (bl 0x60bdc @0x41498):
+ * touch-only, omitido en PC (precedent selecthero.c:277). EXIT
+ * @0x4149c-e. Hooks NULL = solo registro. */
+void shop_draw_forge_melting(Shop *s);
 
 #endif /* SHOP_H */

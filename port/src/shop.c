@@ -4010,3 +4010,411 @@ void shop_forge_soketting_touch(Shop *s)
                                              * en este camino); bl
                                              * 0x58a20 @0x382c4 */
 }
+
+
+/* ====== drawDarkBackground @ELF 0x401b4..0x4023a (u21) =================
+ * Ghidra 0x501b4. Helper compartido por drawForgeMelting/Soketting/
+ * Inchant. Firma asm (id, x, y, ...): IGNORA sus args (push {r0,r1,r2}
+ * solo padding). GOT base r4 = 0x79eb4 (ldr [pc,#0x80] @0x401ba; add
+ * r4,pc @0x401be; W@0x4023c = 0x38cf0). Pool 0x4023c..0x40250:
+ * 0x792bc (forge_grp), 0x79210 (ds_split), 0x79214 (ccp_ybase),
+ * 0x791f8 (ds_w), 0x79200 (ds_h). */
+void shop_forge_draw_dark_background(Shop *s)
+{
+    int img, x, y;
+
+    if (s->is_pad) {                        /* bl 0x7c090 (isPad) @0x401b6;
+                                             * subs r5,r0,#0 @0x401bc;
+                                             * cmp/beq @0x401c0-2 */
+        inv_set_scale(s, 3);                /* movs r0,#3 @0x401c4; bl
+                                             * 0x79240 (GRP_SetScale)
+                                             * @0x401c6 */
+        img = s->forge_grp_792bc ?
+            (int)s->forge_grp_792bc[0x31] : 0;
+                                            /* ldr r3,[r4,+0x38cf8]
+                                             * @0x401ca-cc; adds #0xc4
+                                             * @0x401ce; ldr r0,[r3]
+                                             * @0x401d0 */
+        x = s->ds_split ? (int)*s->ds_split : 0;
+                                            /* ldr r3,[r4,+0x38cfc]
+                                             * @0x401d2-d4; ldr r1,[r3]
+                                             * @0x401d6 */
+        y = s->ccp_ybase ? (int)*s->ccp_ybase : 0;
+                                            /* ldr r3,[r4,+0x38d00]
+                                             * @0x401d8-da; ldr r2,[r3]
+                                             * @0x401dc */
+        s->gdx_count++;                     /* bl 0x79736 @0x401e8 */
+        s->gdx_last[0] = img;
+        s->gdx_last[1] = x;
+        s->gdx_last[2] = y;
+        s->gdx_last[3] = 4;                 /* movs r3,#4 @0x401e6 */
+        s->gdx_last[4] = 0;                 /* movs r3,#0; str [sp]
+                                             * @0x401de-e0 */
+        s->gdx_last[5] = 1;                 /* movs r3,#1; str [sp,4]
+                                             * @0x401e2-e4 */
+        if (s->grp_draw_image_ex)
+            s->grp_draw_image_ex(img, x, y, 4, 0, 1);
+                                            /* bl 0x79736 @0x401e8 */
+        return;                             /* b 0x4023a @0x401ec */
+    }
+    if (s->device_type == 2) {              /* bl 0x7c0b0
+                                             * (getDeviceType, s8)
+                                             * @0x401ee; cmp #2 @0x401f2;
+                                             * bne @0x401f4 */
+        inv_set_alpha(s, 0x7d);             /* movs r0,#0x7d @0x401f6; bl
+                                             * 0x79230 (GRP_SetAlpha)
+                                             * @0x401f8 */
+        inv_set_color(s, 0);                /* adds r0,r5,#0 (r5 = 0 en
+                                             * esta rama) @0x401fc; bl
+                                             * 0x79228 @0x401fe */
+        inv_fill_box(s, 0, 0,
+                     s->ds_w ? (int)*s->ds_w : 0,
+                     s->ds_h ? (int)*s->ds_h : 0, 0, 0);
+                                            /* adds r0,r5 / adds r1,r5
+                                             * @0x40204-6; ldr r2,[r3]
+                                             * (ds_w) @0x40208-0a; ldr
+                                             * r3,[r3] (ds_h)
+                                             * @0x4020c-10; str r5,[sp]/
+                                             * [sp,4] @0x40212-4; bl
+                                             * 0x69370 @0x40216 */
+        return;                             /* b 0x4023a @0x4021a */
+    }
+    img = s->forge_grp_792bc ?
+        (int)s->forge_grp_792bc[0x31] : 0;  /* adds #0xc4 @0x40220; ldr
+                                             * r0,[r3] @0x40222 */
+    x = s->ds_split ? (int)*s->ds_split : 0;/* ldr r1,[r3] @0x40228 */
+    y = s->ccp_ybase ? (int)*s->ccp_ybase : 0;
+                                            /* ldr r2,[r3] @0x4022e */
+    ds_image_full(s, img, x, y, 4, 1);      /* movs r3,#1; str [sp]
+                                             * @0x40230-2; movs r3,#4
+                                             * @0x40234; bl 0x6964a
+                                             * @0x40236 */
+}
+
+/* ====== drawForgeMelting @ELF 0x411b8..0x4149e (u21) ===================
+ * Ghidra 0x511b8. push {r4-r7, lr}; sub sp,#0x34. GOT base r4 =
+ * 0x79eb4 (ldr [pc,#0x2e4] @0x411ba; add r4,pc @0x411c0; W@0x414a0).
+ * Pool 0x414a0..0x41500 (slots/colores/strings citados por linea).
+ * r7 = *(int*)*(0x79210) = split @0x411c2-4; r5 = *(int*)*(0x79214) =
+ * ybase @0x411d0-d2; [sp,0x20] = ptr ds_split @0x411c6. */
+void shop_draw_forge_melting(Shop *s)
+{
+    const uint8_t *db = (const uint8_t *)s->inv_itemdb;
+                                            /* slot 0x792e0 @0x412a6 */
+    const int32_t *spt = s->inv_sprtab;     /* slot 0x792dc @0x412b4 */
+    const char *nbase = (const char *)s->inv_namebase;
+                                            /* slot 0x792fc @0x412f0 */
+    const uint8_t *items = s->items_123b4a; /* slot 0x792e8 @0x4135c */
+    int split = s->ds_split ? (int)*s->ds_split : 0;
+                                            /* r7 @0x411c4 */
+    int ybase = s->ccp_ybase ? (int)*s->ccp_ybase : 0;
+                                            /* r5 @0x411d2 */
+    int imgdet = s->inv_assets ?
+        (int)*(const int32_t *)((const char *)s->inv_assets + 0x8c) : 0;
+                                            /* *(ptr 0x792d4 + 0x8c)
+                                             * @0x4127c-84 (y @0x4132e-8
+                                             * via [sp,0x18]) */
+    int sel = s->sel_crystal_7985c;         /* ldr r3,[slot 0x7985c]
+                                             * @0x41290-6 */
+    int e9d0 = (int8_t)s->g_10e9d0;         /* ldrb+lsls/asrs
+                                             * @0x41348-4e */
+    int id, spr, row, t1, total, itemid;
+    const char *fmt, *nm;
+
+    shop_forge_draw_dark_background(s);     /* bl 0x401b4 @0x411d4 */
+    ds_ui_box(s, split - 0x8c, ybase - 0x7c, 0x8c << 1, 0x87 << 1, 0, 2);
+                                            /* ldr r0,[sp,0x1c] (split-
+                                             * 0x8c) @0x411e8; subs r1,#0x7c
+                                             * @0x411e6; lsls r2,#1
+                                             * @0x411ea; lsls r3,#1
+                                             * @0x411ec; [sp]=0 [sp,4]=2
+                                             * @0x411d8-de; bl 0x61670
+                                             * @0x411ee */
+    ds_ui_width_box(s, split - 0x88, ybase - 0x78, 0x5e, 0, 0x11);
+                                            /* subs r0,#0x88 @0x411fc;
+                                             * subs r1,#0x78 @0x411f8;
+                                             * movs r2,#0x5e @0x411fa;
+                                             * movs r3,#0 @0x41200; str
+                                             * r3(0x11),[sp] @0x411fe; bl
+                                             * 0x61964 @0x41202 */
+    inv_set_color(s, 0xded7de);             /* ldr r0,[pc,#0x2a4]
+                                             * (W@0x414ac) @0x41206; bl
+                                             * 0x69228 @0x41208 */
+    ds_thick_string(s, "KEY_STR_48", split - 0x5d, ybase - 0x6e, 4);
+                                            /* str @0x76764 (W@0x414b0 +
+                                             * add r0,pc @0x41212); subs
+                                             * r1,#0x5d @0x41214; subs
+                                             * r2,#0x6e @0x41216; movs
+                                             * r3,#4 @0x41218; bl 0x61e82
+                                             * @0x4121a */
+    ds_ui_box(s, split - 0x73, ybase - 0x4f, 0xe6, 0x32, 0, 3);
+                                            /* subs r3,#0x73 @0x41220;
+                                             * str r3,[sp,0x24] @0x41222;
+                                             * subs r1,#0x4f @0x4122a;
+                                             * [sp]=0 [sp,4]=3
+                                             * @0x41224-30; bl 0x61670
+                                             * @0x41236 */
+    inv_set_color(s, 0x314673);             /* W@0x414b4 @0x4123c-e */
+    inv_fill_box(s, split - 0x71, ybase - 0x4d, 0x82, 0x10, 0, 1);
+                                            /* subs r0,#0x71 @0x4124c;
+                                             * subs r6,r5,#0x4d
+                                             * @0x41242; [sp]=0 [sp,4]=1
+                                             * @0x41244-50; bl 0x69370
+                                             * @0x41256 */
+    inv_set_color(s, 0x7698cf);             /* W@0x414b8 @0x4125a-c */
+    ds_str(s, "KEY_STR_49", split - 0x32, ybase - 0x4d, 1);
+                                            /* str @0x7676f (W@0x414bc +
+                                             * add r0,pc @0x41266); subs
+                                             * r1,#0x32 @0x41268; r2 =
+                                             * r6 = ybase-0x4d @0x41264;
+                                             * movs r3,#1 @0x4126a; bl
+                                             * 0x6c414 @0x4126c */
+    ds_image_full(s, imgdet, split - 0x5f, ybase - 0x3b, 1, 0);
+                                            /* subs r3,#0x5f @0x41272;
+                                             * str r3,[sp,0x28] @0x41274;
+                                             * ldr r3,[r4,+0x38d58]
+                                             * (0x792d4) @0x41276-8;
+                                             * str r3,[sp,0x18] @0x41280;
+                                             * adds #0x8c @0x41282; ldr
+                                             * r0,[r3] @0x41284; [sp]=0
+                                             * @0x41286; movs r3,#1
+                                             * @0x41288; subs r2,#0x3b
+                                             * @0x4127e; bl 0x6964a
+                                             * @0x4128c */
+    if (sel >= 0) {                         /* ldr r3,[r2] (sel)
+                                             * @0x41296; cmp r3,#0
+                                             * @0x4129a; blt 0x412fa
+                                             * @0x4129c */
+        spr = spt ? (int)spt[(int8_t)db[sel * 9 + 8]] : 0;
+                                            /* ldr r0,[r4,+0x38d64]
+                                             * (0x792e0) @0x412a6; lsls
+                                             * r1,r3,#3 + adds r3,r1,r3
+                                             * (sel*9) @0x412a8-ae;
+                                             * ldrsb r1,[r3,#8]
+                                             * @0x412b2; ldr r2,[r4,+0x38d68]
+                                             * (0x792dc) @0x412ac-b4;
+                                             * lsls r1,#2 @0x412b8; ldr
+                                             * r2,[r1,r2] @0x412ba */
+        row = 0x12 * (int)(int8_t)db[sel * 9 + 3];
+                                            /* ldrsb r2,[r3,#3]
+                                             * @0x412c2; movs r3,#0x12
+                                             * @0x412c4; muls r2,r3,r2
+                                             * @0x412c8 */
+        ds_sub_image_full(s, split - 0x5f, ybase - 0x39, 0x12, 0x12,
+                          spr, row, 0, 1, 0);
+                                            /* r0=[sp,0x28] @0x412d4; r1=
+                                             * [sp,0x2c] (r5-0x39
+                                             * @0x412a0-2); r2=r3=0x12
+                                             * @0x412d0; [sp]=spr
+                                             * @0x412be; [sp,4]=row
+                                             * @0x412cc; [sp,8]=0
+                                             * @0x412c6; [sp,c]=1
+                                             * @0x412ca; [sp,0x10]=0
+                                             * @0x412d2; bl 0x69618
+                                             * @0x412d6 */
+        inv_set_color(s, 0xd7ecff);         /* W@0x414d0 @0x412da-dc */
+        ds_str(s, nbase ? nbase + (ptrdiff_t)sel * 0x2d : "",
+               split - 0x41, ybase - 0x39, 0);
+                                            /* ldr r0,[r2] (sel)
+                                             * @0x412e6; muls r0,#0x2d
+                                             * @0x412ec; ldr r3,[r4,+0x38d70]
+                                             * (0x792fc) @0x412ee-f0; adds
+                                             * r0,r0,r3 @0x412f2; subs
+                                             * r1,#0x41 @0x412e8; r2 =
+                                             * [sp,0x2c] @0x412ea; movs
+                                             * r3,#0 @0x412f4; bl 0x6c414
+                                             * @0x412f6 */
+    }
+    inv_set_color(s, 0x363e63);             /* W@0x414d8 @0x412fa-fc */
+    inv_fill_box(s, split - 0x73, ybase - 0x16, 0xe6, 0x87, 0, 1);
+                                            /* movs r7,#0 @0x41304; subs
+                                             * r1,#0x16 @0x41306; [sp,4]=1
+                                             * @0x41308; r0=[sp,0x24]
+                                             * @0x4130a; [sp]=r7=0
+                                             * @0x41310; bl 0x69370
+                                             * @0x41312 */
+    ds_ui_box(s, split - 0x8c + 0x1e, ybase - 0xc, 0xdc, 0x25, 0, 5);
+                                            /* adds r0,#0x1e @0x4131c;
+                                             * subs r1,#0xc @0x4131e;
+                                             * [sp,4]=5 @0x41320; [sp]=0
+                                             * @0x41326; bl 0x61670
+                                             * @0x41328 */
+    ds_image_full(s, imgdet, split - 0x8c + 0x32, ybase - 6, 1, 0);
+                                            /* ldr r3,[sp,0x18]
+                                             * @0x4132e; adds r0,#0x32
+                                             * @0x41332; str r0,[sp,0x24]
+                                             * @0x41334; adds r3,#0x8c
+                                             * @0x41336; ldr r0,[r3]
+                                             * @0x41338; r1=[sp,0x24]
+                                             * @0x4133a; subs r2,r5,#6
+                                             * @0x41330; movs r3,#1
+                                             * @0x4133c; [sp]=r7=0
+                                             * @0x4133e; bl 0x6964a
+                                             * @0x41340 */
+    /* e9d0: ldr r3,[r4,+0x38d64] (0x79760 -> 0x10e9d0) @0x41344-6;
+     * ldrb r2,[r3] @0x41348; str r3,[sp,0x1c] @0x4134a; lsls/asrs
+     * @0x4134c-e; cmp r2,r7(0) @0x41350; bge 0x41356 @0x41352 (b
+     * 0x4144e @0x41354). */
+    if (e9d0 >= 0) {
+        id = items ?
+            (int)(int16_t)((uint16_t)items[e9d0 * 0x6a] |
+                           ((uint16_t)items[e9d0 * 0x6a + 1] << 8)) : 0;
+                                            /* movs r1,#0x6a @0x41358;
+                                             * muls r2,r1,r2 @0x4135a;
+                                             * ldr r3,[r4,+0x38d74]
+                                             * (0x792e8) @0x41356-c; ldrsh
+                                             * r0,[r3,r2] @0x4135e; str
+                                             * r0,[sp,0x18] @0x41362 */
+        if (id >= 0) {                      /* cmp r0,r7 @0x4136a; blt
+                                             * 0x413d6 @0x4136c */
+            int yb3 = ybase - 3;            /* subs r2,r5,#3 @0x4136e;
+                                             * mov ip,r2 @0x41370 */
+            spr = spt ? (int)spt[(int8_t)db[id * 9 + 8]] : 0;
+                                            /* ldr r2,[r4,+0x38d64]
+                                             * (0x792e0) @0x41372-8; lsls
+                                             * r1,r0,#3 + adds r1,r1,r0
+                                             * @0x41374-6; adds r1,r2,r1
+                                             * @0x4137e; ldrsb r2,[r1,#8]
+                                             * @0x41382; ldr r3,[r4,+0x38d68]
+                                             * @0x4137a-84; lsls r2,#2
+                                             * @0x41386; ldr r3,[r2,r3]
+                                             * @0x41388 */
+            row = 0x12 * (int)(int8_t)db[id * 9 + 3];
+                                            /* ldrsb r2,[r1,#3]
+                                             * @0x4138e; muls r2,r3,r2
+                                             * @0x41394 */
+            ds_sub_image_full(s, split - 0x8c + 0x32, yb3, 0x12, 0x12,
+                              spr, row, 0, 1, 0);
+                                            /* r0=[sp,0x24]
+                                             * (split-0x5a) @0x4139a; r1=
+                                             * ip @0x41392; [sp]=spr
+                                             * @0x4138c; [sp,4]=row
+                                             * @0x41398; [sp,8]=r7=0
+                                             * @0x4139e; [sp,c]=1
+                                             * @0x41396; [sp,0x10]=r7=0
+                                             * @0x413a0; bl 0x69618
+                                             * @0x413a2 */
+            inv_set_color(s, inv_item_str_color(
+                                 s, (int8_t)items[e9d0 * 0x6a + 0x12]));
+                                            /* ldrsb r3,[r1,#0]
+                                             * @0x413ac; muls r3,r2(0x6a)
+                                             * @0x413b0; adds r3,r0,r3
+                                             * @0x413b2; movs r0,#0x12;
+                                             * ldrsb r0,[r3,r0] @0x413b4-6;
+                                             * bl 0x39b40 @0x413b8; bl
+                                             * 0x79228 @0x413bc */
+            ds_str(s, nbase ? nbase + (ptrdiff_t)id * 0x2d : "",
+                   split + 0xa, ybase - 1, 1);
+                                            /* ldr r1,[sp,0x18] (id)
+                                             * @0x413c0; muls r0(0x2d),r1
+                                             * @0x413c6; ldr r1,[r6]
+                                             * (split; r6 = ptr ds_split)
+                                             * @0x413c8; adds r0,r2,r0
+                                             * @0x413ca; adds r1,#0xa
+                                             * @0x413ce; subs r2,r5,#1
+                                             * @0x413d0; movs r3,#1
+                                             * @0x413cc; bl 0x6c414
+                                             * @0x413d2 */
+        }
+        inv_set_color(s, 0xeab369);         /* W@0x414e4 @0x413d6-d8 */
+        t1 = (int16_t)(shop_get_melting_result_rate(s,
+                                                     (int16_t)sel) / 20);
+                                            /* ldr r3,[sp,0x20] @0x413dc;
+                                             * ldrsh r0,[r3,#0] @0x413e2;
+                                             * bl 0x65bf8 @0x413e4; movs
+                                             * r1,#0x14 @0x413e8; blx
+                                             * __divsi3 0x6e9b8 @0x413ea;
+                                             * lsls r7,r0,#0x10
+                                             * @0x413ee; asrs r7,#0x10
+                                             * @0x413fa */
+        {
+            int cnt = (int16_t)((uint16_t)items[e9d0 * 0x6a + 0x10] |
+                                ((uint16_t)items[e9d0 * 0x6a + 0x11]
+                                 << 8));
+                                            /* ldrsb r3,[r0,#0]
+                                             * @0x413f6; muls r3,r2(0x6a)
+                                             * @0x413fc; adds r3,r1,r3
+                                             * @0x413fe; ldrsh r0,[r3,#0x10]
+                                             * @0x41402 */
+            total = t1 + 1 + (int16_t)(cnt / 30);
+                                            /* asrs r7,#0x10 @0x413fa;
+                                             * movs r1,#0x1e @0x41404; blx
+                                             * __divsi3 @0x41406; lsls
+                                             * r0,#0x10 @0x4140a; adds
+                                             * r7,#1 @0x4140c; asrs
+                                             * r0,#0x10 @0x4140e; adds
+                                             * r0,r7,r0 @0x41410; str
+                                             * r0,[sp,0x18] @0x41412 */
+        }
+        fmt = s->get_localized_string ?
+            s->get_localized_string("KEY_STR_1946") : "KEY_STR_1946";
+                                            /* ldr r0,[pc,#0xd0] (str
+                                             * @0x7677a) @0x41414-16; bl
+                                             * 0x1cc74 @0x41418; adds
+                                             * r7,r0,#0 @0x4141e */
+        itemid = shop_get_melting_result_item_id((int16_t)sel);
+                                            /* ldrsh r0,[r3,#0]
+                                             * @0x41422; bl 0x65d04
+                                             * @0x41424 */
+        nm = s->get_localized_string ?
+            s->get_localized_string(nbase ?
+                nbase + (ptrdiff_t)itemid * 0x2d : "") : nbase;
+                                            /* muls r0,r3(0x2d) @0x41428;
+                                             * ldr r1,[sp,0x28] @0x4142c;
+                                             * adds r0,r1,r0 @0x4142e; bl
+                                             * 0x1cc74 @0x41430 */
+        sprintf(s->inv_namebuf, fmt, nm, total);
+                                            /* ldr r3,[r4,+0x38dc8]
+                                             * (0x7922c) @0x41434-a; adds
+                                             * r2,r0,#0 (name) @0x41436;
+                                             * adds r1,r7,#0 (fmt)
+                                             * @0x41438; ldr r3,[sp,0x18]
+                                             * (total) @0x4143c; adds
+                                             * r0,r4,#0 @0x4143e; blx
+                                             * 0x1ad34 @0x41440 */
+        ds_str(s, s->inv_namebuf, split, ybase + 0x29, 1);
+                                            /* adds r2,r5,#0 @0x41444;
+                                             * ldr r1,[r6] @0x41446; adds
+                                             * r2,#0x29 @0x41448; adds
+                                             * r0,r4,#0 @0x4144a; b
+                                             * 0x4145c @0x4144c; movs
+                                             * r3,#1 @0x4145c; bl 0x6c414
+                                             * @0x4145e */
+    } else {
+        inv_set_color(s, 0xa2f6ff);         /* W@0x414f0 @0x4144e-50 */
+        ds_str(s, "KEY_STR_50", split, ybase - 1, 1);
+                                            /* str @0x76787 (W@0x414f4 +
+                                             * add r0,pc @0x4145a); ldr
+                                             * r1,[r6] @0x41456; subs
+                                             * r2,r5,#1 @0x41458; bl
+                                             * 0x6c414 @0x4145e */
+    }
+    ds_ui_width_box(s, split, ybase + 0x47, 0x88, 1, 0x10);
+                                            /* ldr r4,[r6] @0x41462; movs
+                                             * r3,#0x10 @0x41464; str
+                                             * r3,[sp] @0x41468; movs
+                                             * r2,#0x88 @0x4146a; movs
+                                             * r3,#1 @0x4146c; adds
+                                             * r1,#0x47 @0x4146e; adds
+                                             * r0,r4,#0 @0x41470; bl
+                                             * 0x61964 @0x41472 */
+    inv_set_color(s, (s->g_10e9d0 <= 0x7f) ? 0xd8ff : 0xaaaaaa);
+                                            /* ldr r2,[sp,0x1c] @0x41476;
+                                             * ldrb r3,[r2] @0x41478; cmp
+                                             * r3,#0x7f @0x4147a; bhi
+                                             * @0x4147c; ldr r0,W@0x414f8
+                                             * (0xd8ff) @0x4147e; ldr
+                                             * r0,W@0x414fc (0xaaaaaa)
+                                             * @0x41482; bl 0x69228
+                                             * @0x41484 */
+    ds_str(s, "KEY_STR_51", split, ybase + 0x49, 1);
+                                            /* str @0x76792 (W@0x41500 +
+                                             * add r0,pc @0x4148e); adds
+                                             * r2,r5,#0 @0x4148a; adds
+                                             * r2,#0x49 @0x4148c; adds
+                                             * r1,r4,#0 @0x41490; movs
+                                             * r3,#1 @0x41492; bl 0x6c414
+                                             * @0x41494 */
+    /* drawCancelButton @0x60bdc (bl @0x41498): touch-only, omitido en
+     * PC (precedent selecthero.c:277). */
+}

@@ -983,6 +983,27 @@ static void ccp_gsi9_h(int x, int y, int w, int h, int spr, int row,
             b, c);
 }
 
+static void grp_dex_h(int id, int x, int y, int p3, int a, int b)
+{
+    inv_log("E%d,%d,%d,%d,%d,%d", id, x, y, p3, a, b);
+}
+
+/* getLocalizedString @0x1cc74 (u21 dmelting): tabla loc=KEY=VAL del
+ * CLI; sin match devuelve la clave (sustitucion documentada). */
+static char dm_lockeys[16][32];
+static char dm_locvals[16][96];
+static int dm_locn;
+
+static const char *dm_loc_h(const char *key)
+{
+    int i;
+
+    for (i = 0; i < dm_locn; i++)
+        if (!strcmp(dm_lockeys[i], key))
+            return dm_locvals[i];
+    return key;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 4 && (argc < 3 || strcmp(argv[2], "events") != 0)) {
@@ -5327,6 +5348,212 @@ int main(int argc, char **argv)
                            s->rects[i][3]);
                 printf("\n");
             }
+        } else if (!strcmp(fn, "dmelting")) {
+            /* shop dmelting [k=v ...] - drawForgeMelting @ELF
+             * 0x411b8 (u21; incluye drawDarkBackground @0x401b4).
+             * split=/ybase=: *(GOT 0x79210/0x79214). w=/h=: ds_w/ds_h
+             * (GOT 0x791f8/0x79200). is_pad=/dev=: isPad @0x7c090 /
+             * getDeviceType @0x7c0b0. e9d0=: *(u8*)0x10e9d0. sel=:
+             * *(int*)0x7985c. a8c=: *(assets 0x792d4 + 0x8c). gc4=:
+             * *(grp 0x792bc + 0xc4). db=: bytes flat (9 por item,
+             * GOT 0x792e0). spt=: int flat (GOT 0x792dc). names=:
+             * strings separadas por coma, namebase stride 0x2d (GOT
+             * 0x792fc). itid=/icnt=/icol=: id (s16 +0), count (s16
+             * +0x10) y color (s8 +0x12) escritos en el slot e9d0 de
+             * items_123b4a (GOT 0x792e8). scol=: retorno scriptado de
+             * getItemStrColor @0x39b40. loc=KEY=VAL: tabla de
+             * getLocalizedString @0x1cc74. Salida ops= (log forge_ops
+             * en orden de llamada: E=s97636, U/W/n/T/c/f/a/s/g/d/I/J)
+             * + contadores. */
+            static unsigned char dm_db[9 * 0x400];
+            static int dm_spt[0x40];
+            static unsigned char dm_items[0x6a * 0x10];
+            static int dm_assets[0x40];
+            static int dm_grp[0x40];
+            static char dm_narea[0x2d * 0x400];
+            static char dm_namebuf[0x40];
+            static int32_t dm_splitv, dm_ybasev, dm_w, dm_h;
+            static char dm_ops[16384];
+            int dm_ispad = 0, dm_dev = 0, dm_e9d0 = 0, dm_sel = 0;
+            int dm_scol = 0, dm_namen = 0, dm_nnameat = 0;
+
+            memset(dm_db, 0, sizeof dm_db);
+            memset(dm_spt, 0, sizeof dm_spt);
+            memset(dm_items, 0, sizeof dm_items);
+            memset(dm_assets, 0, sizeof dm_assets);
+            memset(dm_grp, 0, sizeof dm_grp);
+            memset(dm_narea, 0, sizeof dm_narea);
+            memset(dm_namebuf, 0, sizeof dm_namebuf);
+            dm_splitv = dm_ybasev = dm_w = dm_h = 0;
+            dm_ops[0] = 0;
+            dm_locn = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "split=", 6))
+                    dm_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    dm_ybasev = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "w=", 2))
+                    dm_w = (int32_t)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "h=", 2))
+                    dm_h = (int32_t)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "is_pad=", 7))
+                    dm_ispad = (int)strtol(a + 7, 0, 0);
+                else if (!strncmp(a, "dev=", 4))
+                    dm_dev = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    dm_e9d0 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "sel=", 4))
+                    dm_sel = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a8c=", 4))
+                    dm_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "gc4=", 4))
+                    dm_grp[0xc4 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "itid=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "itid2=", 6) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 1] =
+                        (unsigned char)(strtol(a + 6, 0, 0) & 0xff);
+                else if (!strncmp(a, "icnt=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 0x10] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "icnt2=", 6) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 0x11] =
+                        (unsigned char)(strtol(a + 6, 0, 0) & 0xff);
+                else if (!strncmp(a, "icol=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 0x12] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "scol=", 5))
+                    dm_scol = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int nb = 0;
+
+                    while (*p && nb < (int)sizeof dm_db) {
+                        dm_db[nb++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < (int)sizeof dm_db)
+                            dm_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "nameat=", 7) &&
+                           dm_nnameat < 16) {
+                    const char *p = a + 7;
+                    int idx = (int)strtol(p, (char **)&p, 0);
+
+                    if (*p == ':' && idx >= 0 &&
+                        idx < 0x400) {
+                        const char *q = strchr(p + 1, ',');
+                        int len = q ? (int)(q - p - 1)
+                                    : (int)strlen(p + 1);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dm_narea + idx * 0x2d, p + 1,
+                               (size_t)len);
+                        dm_namen = idx + 1 > dm_namen ?
+                            idx + 1 : dm_namen;
+                        dm_nnameat++;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x40) {
+                        dm_spt[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x40) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dm_narea + nn * 0x2d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "loc=", 4) && dm_locn < 16) {
+                    const char *p = a + 4;
+                    const char *eq = strchr(p, '=');
+                    int kl = eq ? (int)(eq - p) : (int)strlen(p);
+
+                    if (kl > 0 && kl < 32 && eq && eq[1]) {
+                        memcpy(dm_lockeys[dm_locn], p, (size_t)kl);
+                        dm_lockeys[dm_locn][kl] = 0;
+                        snprintf(dm_locvals[dm_locn],
+                                 sizeof dm_locvals[0], "%s", eq + 1);
+                        dm_locn++;
+                    }
+                }
+            }
+            s->g_10e9d0 = (uint8_t)dm_e9d0;
+            s->sel_crystal_7985c = dm_sel;
+            s->is_pad = dm_ispad;
+            s->device_type = dm_dev;
+            s->ds_split = &dm_splitv;
+            s->ccp_ybase = &dm_ybasev;
+            s->ds_w = &dm_w;
+            s->ds_h = &dm_h;
+            s->items_123b4a = dm_items;
+            s->inv_namebuf = dm_namebuf;
+            s->inv_namebase = dm_narea;
+            s->inv_itemdb = dm_db;
+            s->inv_sprtab = (const int32_t *)dm_spt;
+            s->inv_assets = (const uint32_t *)dm_assets;
+            s->forge_grp_792bc = dm_grp;
+            s->forge_ops = dm_ops;
+            s->forge_ops_cap = (int)sizeof dm_ops;
+            s->forge_ops_n = 0;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->draw_thick_string = ds_thick_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_set_alpha = inv_set_alpha;
+            s->grp_set_scale = inv_set_scale;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->grp_draw_image_ex = grp_dex_h;
+            s->get_item_str_color = inv_item_str_color;
+            shop_inv_scol_v = dm_scol;
+            s->get_localized_string = dm_loc_h;
+            shop_inv_ops[0] = '\0';
+            shop_draw_forge_melting(s);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("ops=%s\n", dm_ops);
+            printf("fds=%d dgx=%d dgw=%d gsc=%d gfb=%d gsa=%d"
+                   " gss=%d gdi5=%d gsi9=%d gdx=%d dts=%d"
+                   " gisc=%d namebuf=%s\n",
+                   s->fds_count, s->dgx_count, s->dgw_count,
+                   s->gsc_count, s->gfb_count, s->gsa_count,
+                   s->gss_count, s->gdi5_count, s->gsi9_count,
+                   s->gdx_count, s->dts_count, s->gisc_count,
+                   dm_namebuf);
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

@@ -304,7 +304,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57354 | 0x67354 | `updateShurikenAttakPos` | FALTANTE | — |
 | 0x57bc4 | 0x67bc4 | `updateSkill` | FALTANTE | — |
 | 0x5cd00 | 0x6cd00 | `useBossSkill` | PORTADA | boss.c, boss.h, bossanim.h … |
-| 0x57674 | 0x67674 | `useSkill` | FALTANTE | — |
+| 0x57674 | 0x67674 | `useSkill` | PORTADA | skill.c, skill.h, main.c |
 | 0x4796c | 0x5796c | `warKeyFire` | PORTADA | rayapp.c |
 | 0x47ad8 | 0x57ad8 | `withinRange` | PORTADA | combat.c, combat.h, npcname.c … |
 

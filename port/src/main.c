@@ -283,6 +283,20 @@ static int skhit_search_tgt(void *ud, unsigned char *u, int mode,
     return ret;
 }
 
+/* Hooks del modo useskill (useSkill @0x67674). */
+static unsigned char usk_leader;
+static void usk_set_status(void *ud, unsigned char *u, int st)
+{
+    (void)ud;
+    unit_set_status((UnitStat *)u, st, &unitstat_hooks, &unitpool_pause_byte);
+    printf("STATUS %d %d\n", u[0], st);
+}
+static void usk_make_effect(void *ud, unsigned char *u)
+{
+    (void)ud;
+    printf("SKILLEFFECT %d\n", u[0x98]);
+}
+
 static void attack_parse_xy(const char *s, int *x, int *y)
 {
     const char *c = strchr(s, ':');
@@ -2497,6 +2511,93 @@ int main(int argc, char **argv)
         printf("PICK %d %d\n", skh_pick, skh_gate);
         printf("MAXDMG %d %d %d %d\n", skh_maxdmg[0], skh_maxdmg[4],
                skh_maxdmg[8], skh_maxdmg[12]);
+        return 0;
+    }
+    if (!strcmp(argv[2], "useskill")) {
+        /* useskill <skill> [k=v ...] - useSkill @0x67674 (ELF 0x57674,
+         * u45). Unidad cruda (record 0x1e0, set=), MP (mp=), tablas
+         * hex (skilluse= my= adl= st= ad=), globals (leader= pick=
+         * gatea= gateb=). Salida: RC <ret>, STATUS por hook,
+         * SKILLEFFECT (hook de makeSkillEffect, u46) y dump MP/U98/
+         * PICK/GATES. */
+        static unsigned char usk_units[2 * 0x1e0];
+        static unsigned char usk_skilluse[0x62 * 0x1a];
+        static unsigned char usk_my[98], usk_adl[98];
+        static unsigned char usk_st[98 * 0x1a];
+        static unsigned char usk_ad[0x3f * 0xe];
+        static unsigned char usk_pick, usk_gatea, usk_gateb;
+        SkillUseEnv uenv;
+        BladeEnv ubenv;
+        int skill, unit_i = 0;
+        const char *set_spec = NULL;
+        if (argc < 3) {
+            fprintf(stderr, "useskill necesita <skill>\n");
+            return 2;
+        }
+        skill = (int)strtol(argv[3], 0, 0);
+        memset(usk_units, 0, sizeof usk_units);
+        memset(usk_skilluse, 0, sizeof usk_skilluse);
+        memset(usk_my, 0, sizeof usk_my);
+        memset(usk_adl, 0, sizeof usk_adl);
+        memset(usk_st, 0, sizeof usk_st);
+        memset(usk_ad, 0, sizeof usk_ad);
+        usk_units[0] = 0;
+        usk_units[0x1e0] = 1;
+        usk_leader = 0;
+        usk_pick = usk_gatea = usk_gateb = 0;
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "a=", 2))
+                unit_i = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "set=", 4))
+                set_spec = a + 4;
+            else if (!strncmp(a, "leader=", 7))
+                usk_leader = (unsigned char)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "pick=", 5))
+                usk_pick = (unsigned char)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "gatea=", 6))
+                usk_gatea = (unsigned char)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "gateb=", 6))
+                usk_gateb = (unsigned char)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "skilluse=", 9))
+                combo_parse_hex(a + 9, usk_skilluse,
+                                (int)sizeof usk_skilluse);
+            else if (!strncmp(a, "my=", 3))
+                combo_parse_hex(a + 3, usk_my, (int)sizeof usk_my);
+            else if (!strncmp(a, "adl=", 4))
+                combo_parse_hex(a + 4, usk_adl, (int)sizeof usk_adl);
+            else if (!strncmp(a, "st=", 3))
+                combo_parse_hex(a + 3, usk_st, (int)sizeof usk_st);
+            else if (!strncmp(a, "ad=", 3))
+                combo_parse_hex(a + 3, usk_ad, (int)sizeof usk_ad);
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        if (set_spec)
+            attack_apply_set(usk_units, set_spec);
+
+        memset(&uenv, 0, sizeof uenv);
+        uenv.skill_use_tbl = usk_skilluse;
+        uenv.leader_idx = usk_leader;
+        uenv.pick_byte = &usk_pick;
+        uenv.gate_byte_a = &usk_gatea;
+        uenv.gate_byte_b = &usk_gateb;
+        uenv.set_status = usk_set_status;
+        uenv.make_skill_effect = usk_make_effect;
+
+        memset(&ubenv, 0, sizeof ubenv);
+        ubenv.skill_type_tbl = usk_st;
+        ubenv.active_tbl = usk_ad;
+        ubenv.my_skill_lvl_tbl = usk_my;
+        ubenv.add_skill_lvl_tbl = usk_adl;
+
+        int rc = skill_use(&uenv, &ubenv, usk_units + unit_i * 0x1e0,
+                           skill);
+        printf("RC %d\n", rc);
+        printf("MP %d\n", *(const int *)(usk_units + unit_i * 0x1e0 + 0x24));
+        printf("U98 %d\n",
+               (usk_units + unit_i * 0x1e0)[0x98]);
+        printf("PICK %d\n", usk_pick);
+        printf("GATES %d %d\n", usk_gatea, usk_gateb);
         return 0;
     }
     if (!strcmp(argv[2], "melee")) {

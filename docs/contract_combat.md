@@ -870,3 +870,52 @@ tail write/skip/pick negativo y maxdmg). CLI `skhit <skill> <base>
 range2=/mapid=/mtype=/spmode=/leader= y tablas hex t9/combo/skilluse/
 bidx/my/adl/st/ad/pd/bt/lv/sl/bn). Espejo independiente en Python
 (SkitSim + skhit_mirror) con el mismo LCG.
+
+## 13. skill.c: useSkill @0x67674 (u45, PORTADO 1:1)
+
+`int skill_use(const SkillUseEnv *env, const struct BladeEnv *benv,
+unsigned char *u, int skill)` (skill.c/skill.h). Asm ELF
+0x57674..0x5770c (48 instr; Ghidra 0x67674). Hook `make_skill_effect`
+(modela makeSkillEffect @0x66cd0, aun no portada -> u46; NULL = no-op
+neutro, igual que el resto de hooks del env).
+
+- Evidencia de literales GOT (anchor r5 = 0x2282e + 0x57686 = 0x79eb4):
+  SKILL_DATA kind -> slot 0x795cc -> 0xe339e (coincide con u44);
+  my_lvl -> 0x795ec -> 0x11c37f; add_lvl -> 0x797ec -> 0x11c31d;
+  pick_byte -> 0x79a78 -> 0x110a0c (DISTINTO del 0x110a39 de
+  skillHitUnit, GOT 0x7938c); gate_byte_a -> 0x79368 -> 0x110f05;
+  gate_byte_b -> 0x7936c -> 0x110f04.
+- Gates de entrada: `(s8)u[0x96] == 0xb` -> return 0 (cmp/blt
+  @0x57686..0x5769e ELF); `(s16)SKILL_DATA[skill*0x1a+4] == 1` ->
+  return 0 (ldrsh + cmp @0x57690..0x5769e).
+- Camino del heroe (`u[0] == leader_idx`, isHeroUnit @0x68d48): MP via
+  getActiveSkillRequireMp (portada en blade.c, u33; tabla my/add con
+  nivel s8 por skill): `mp > (int)u[0x24]` -> return 0 ANTES de
+  escribir u[0x98] (asm bgt @0x576c0..0x5770a); resto con clamp a 0
+  (camino de resta alcanzable solo con mp negativo, asm @0x576c6..ca).
+- Escrituras comunes: `u[0x98] = (u8)skill` (strb @0x576cc);
+  `*0x110a0c = u[0]` (strb @0x576da via *(GOT 0x79a78)).
+- No-heroe: return 0 tras las escrituras (el skill queda "armado" en
+  u[0x98]/pick pero sin cambiar status).
+- Heroe (continua): si `(s8)*0x110f05 != 8` -> ambos bytes gate = 8,
+  orden 0x110f05 primero (strb @0x576f2) y 0x110f04 despues (strb
+  @0x576f8); `setUnitStatus(u, 0xb)` (bl 0x58df0; port unitstat.c:
+  reset u16@0xac si cambia, status escrito, is_hero -> pause_byte=0);
+  `makeSkillEffect(u)` (bl 0x56cd0 -> hook); return 1 SOLO en este
+  camino.
+
+Globals nuevas (docs/globals.md): 0x110a0c (pick byte de useSkill, GOT
+0x79a78), 0x110f04 (gate byte_b, GOT 0x7936c); 0x110f05 (gate byte_a,
+GOT 0x79368) ampliada con el uso de useSkill. my/add lvl ya estaban
+documentados en la seccion 12.1 (0x11c37f / 0x11c31d via GOT
+0x795ec/0x797ec).
+
+Golden: `tests/attack_test.py` +11 casos usk_* (gate casting 0xb,
+gate kind==1, MP insuficiente/exacto/suficiente, MP con nivel 2,
+descuento 0x4c del active row, no-heroe con PICK/U98 escritos y RC 0,
+gates set/ya-8, pick byte previo). CLI `useskill <skill> [flags]`
+(a=/set=/leader=/pick=/gatea=/gateb=/skilluse=/my=/adl=/st=/ad=; hooks
+`usk_set_status` -> STATUS y `usk_make_effect` -> SKILLEFFECT; salida
+RC/MP/U98/PICK/GATES). Espejo independiente en Python (UskSim +
+usk_mirror + usk_require_mp copia propia de require_mp con descuento
+0x4c).

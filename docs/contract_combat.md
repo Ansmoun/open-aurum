@@ -187,7 +187,9 @@ status sobre records.
   *(0x897f8)/(*(0x89550)/(*(0x89c04)/(*(0x89590)/(*(0x8956c)/
   (*(0x8958c)/(*(0x899b8) pobladas en runtime
   (slots a 0 en el ELF, escritor no resuelto) -> NULL en rayapp;
-  setBaseWeaponEffect @0x57712 sin portar (hook NULL).
+  setBaseWeaponEffect @0x57712 PORTADO (u31, unitstatus.c
+  unitstatus_set_base_weapon_effect; cableado en rayapp via bl_bwe y
+  en el call site de normalHitUnit @0x623d8).
 - **M2c (AI enemiga)**: solo queda la jumptable de updateGamePlaying (M4);
   searchAndSetEnemyTarget @0x57b80 ya está portada (enemyai.c,
   enemyai_search_target) y la cadena de ataque enemigo está verificada 1:1

@@ -52,6 +52,7 @@
 #include "item.h"
 #include "event.h"
 #include "cutscene.h"
+#include "unitstatus.h"
 #include "npc.h"
 #include "move.h"
 #include "combat.h"
@@ -672,6 +673,13 @@ static int bl_enemy_type(void *ud, const unsigned char *u)
 static void bl_set_status(unsigned char *u, int st)
 {
     unit_set_status((UnitStat *)u, st, &g_uhooks, &g_pause_byte);
+}
+static void bl_bwe(void *ud, unsigned char *u, int eff)
+{
+    (void)ud;
+    /* setBaseWeaponEffect @0x57712 (port fuerte en unitstatus.c); el
+     * setUnitStatus interno (0x2d) no usa env. */
+    unitstatus_set_base_weapon_effect(u, eff, NULL);
 }
 static void bl_effect(void *ud, unsigned char *attacker,
                       unsigned char *target, int dmg)
@@ -2240,7 +2248,7 @@ static int world_setup(int leader_char)
     g_blenv.enemy_type = bl_enemy_type;
     g_blenv.decide_run = rng_decide_rate;
     g_blenv.set_unit_status = bl_set_status;
-    g_blenv.set_base_weapon_effect = NULL;
+    g_blenv.set_base_weapon_effect = bl_bwe;
     g_blenv.set_damage_print = cenv_print;
     g_cenv.set_blade_skill_effect = bl_effect;
 

@@ -45,6 +45,23 @@ static void combat_set_status(const CombatEnv *env, unsigned char *u, int st)
         env->set_status(env->status_ud, u, st);
 }
 
+/* setBaseWeaponEffect @0x57712 (ELF 0x47712; port fuerte en
+ * unitstatus.c): u[0xd4] = effect; si effect == 0x22: u[0xc9] = 0,
+ * setUnitStatus(u, 0x2d) (bl 0x68df0, via el hook set_status como el
+ * resto de combat.c) y u[0xd5] = 0x1e. */
+static void combat_set_base_weapon_effect(const CombatEnv *env,
+                                          unsigned char *u, int effect)
+{
+    if (!u)
+        return;
+    u[0xd4] = (unsigned char)effect;
+    if (effect != 0x22)
+        return;
+    u[0xc9] = 0;
+    combat_set_status(env, u, 0x2d);
+    u[0xd5] = 0x1e;
+}
+
 /* elementDamage @0x575e0. */
 int combat_element_damage(int e1, int e2, int e3, int e4,
                           short r1, short r2, short r3, short r4)
@@ -565,8 +582,9 @@ int combat_normal_hit_unit(CombatEnv *env, unsigned char *attacker,
         if (unitpool_get_enemy_type(target) == 0) {
             if (!combat_decide_run_by_random_rate(env, 0)) {
                 combat_set_status(env, target, 5);
+            } else {
+                combat_set_base_weapon_effect(env, target, 0x22);
             }
-            /* else: setBaseWeaponEffect(target, 0x22) — deuda M2b */
         }
         /* arma tipo 6 -> searchAndSetEnemyTarget: deuda M2b (tablas NULL) */
     }

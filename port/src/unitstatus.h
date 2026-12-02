@@ -45,6 +45,12 @@ typedef struct {
 
 void unitstatus_set(unsigned char *u, int status, const UnitStatusEnv *env);
 
+/* setBaseWeaponEffect @ELF 0x47712 (Ghidra 0x57712): u[0xd4] = effect;
+ * si effect == 0x22: u[0xc9] = 0 + setUnitStatus(u, 0x2d) + u[0xd5] =
+ * 0x1e. */
+void unitstatus_set_base_weapon_effect(unsigned char *u, int effect,
+                                       const UnitStatusEnv *env);
+
 void info_set_simple_info(char *buf, const char *msg);
 void info_end_even_play_time(unsigned char *st);
 void *info_get_cash_play_struct(int *global);

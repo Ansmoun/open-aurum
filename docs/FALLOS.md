@@ -101,3 +101,21 @@ Hipotesis a verificar (PENDIENTE, requiere asm): la activacion/borrado
 ocurre en la finalizacion del efecto op11 (0x3591c..0x359e6) o en un cambio
 de imagen de los grupos (setUnitImageNumber/createChangePaletteImage). No
 cablear nada sin ese analisis (regla: nada inventado).
+
+## F8 (2026-12-02, BRAVO): writeDataLong @ELF 0x496b8 corrompe los bytes con hi < 0
+
+Sintoma: el serializador de longs del original NO escribe el LE64 del par
+(lo=r0, hi=r1) cuando el high word es negativo: los bytes 1-7 salen con
+mascaras de signo (0xff/0xffff/0xffffff/0xffffffff sumadas a lo, carry en
+hi y correcciones -1 por byte cuando hi+C < 0). Ej.: lo=0x89abcdef hi=-1
+escribe `ef cc aa 89 00 00 00 00` en vez de `ef cd ab 89 ff ff ff ff`.
+
+Estado: VERIFICADO a nivel instruccion (adds/adcs/bpl en 0x496d2-0x498d4)
+y reproducido 1:1 en save_write_data_long (port) + espejo Python
+(tests/save_test.py S2L). Para hi >= 0 equivale al LE64 plano (0/100000
+vectores aleatorios difieren; self-check de 1000 vectores en el espejo).
+
+Impacto: potencialmente nulo: en extracted/pdc/ NO hay ningun llamador de
+writeDataLong (solo INDEX.txt y su propio pdc; los slots 16-18 de saveData
+son writeDataInt de 4 bytes @0x5d1xx). Funcion muerta del original; el port
+preserva el quirk por fidelidad 1:1 (regla 1 de ORDENES).

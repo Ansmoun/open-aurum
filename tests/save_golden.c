@@ -12,6 +12,7 @@
  *   byte <v>              save_write_data_byte -> "P <pos>"
  *   short <v>             save_write_data_short -> "P <pos>"
  *   int <v>               save_write_data_int -> "P <pos>"
+ *   long <lo> <hi>        save_write_data_long(lo, hi) -> "P <pos>"
  *   bool <v>              save_write_data_boolean -> "P <pos>"
  *   qs <b> <s>            quickslot {s8 b; s16 s;} -> "P <pos>"
  *   buff <b0> <i4> <i8>   writeDataBuff -> "P <pos>"
@@ -452,6 +453,13 @@ int main(void)
             if (scanf("%u", &v) != 1)
                 return 1;
             save_write_data_int(&C, v);
+            printf("P %d\n", C.pos);
+        } else if (!strcmp(cmd, "long")) {
+            unsigned long long lo;
+            long long hi;
+            if (scanf("%llu %lld", &lo, &hi) != 2)
+                return 1;
+            save_write_data_long(&C, (uint32_t)lo, (int32_t)hi);
             printf("P %d\n", C.pos);
         } else if (!strcmp(cmd, "bool")) {
             int v;

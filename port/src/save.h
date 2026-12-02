@@ -127,6 +127,14 @@ void save_write_data_unit(SaveCtx *s, const uint8_t *u);
 /* writeDataItem @0x7370c: serializa un item (stride 0x6a) */
 void save_write_data_item(SaveCtx *s, const uint8_t *it);
 
+/* writeDataLong @0x496b8 (Ghidra 0x596b8): 8 bytes del par (lo=r0,
+ * hi=r1) con las cadenas adc del asm. Para hi >= 0 el resultado es el
+ * LE64 plano; con hi < 0 el asm original corrompe los bytes 1-7
+ * (mascaras de signo 0xff/0x00ffffff/0xffffffff sumadas a lo mas
+ * correcciones de acarreo): el port REPRODUCE el quirk 1:1 (espejo
+ * exacto en tests/save_test.py). */
+void save_write_data_long(SaveCtx *s, uint32_t lo, int32_t hi);
+
 /* canISave @0x34614: 0 si *(s16*)one esta en arr[0..0x80]; 1 si no.
  * (Retorna 0 => el mapa actual NO permite guardar.) */
 int save_can_i_save(const SaveCtx *s);

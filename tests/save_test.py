@@ -13,6 +13,7 @@ El espejo recalcula TODO en Python desde el asm/pdc (independiente del C).
 Compila tests/save_golden.c + port/src/save.c.
 """
 import os
+import random
 import subprocess
 import sys
 
@@ -140,6 +141,57 @@ class Model:
         self.w_bool(b0)
         self.w_int(i4)
         self.w_int(i8)
+
+    @staticmethod
+    def _u32(x):
+        return x & 0xFFFFFFFF
+
+    def w_long(self, lo, hi):
+        """writeDataLong @0x496b8: modelo exacto del asm (cadenas adc).
+        Con hi >= 0 equivale al LE64 del par (lo, hi); con hi < 0 el
+        original corrompe bytes 1-7 (quirk reproducido aqui y en C)."""
+        hu = hi & 0xFFFFFFFF
+        sgn = 0xFFFFFFFF if hi & 0x80000000 else 0
+        out = []
+        out.append(lo & 0xFF)
+        for sh, mask in ((8, (sgn >> 24) & 0xFF),
+                         (16, (sgn >> 16) & 0xFFFF),
+                         (24, (sgn >> 8) & 0xFFFFFF)):
+            m = mask
+            total = m + lo
+            c = 1 if total > 0xFFFFFFFF else 0
+            t = (hu + c) & 0xFFFFFFFF
+            b = (total >> sh) & 0xFF
+            if t & 0x80000000:
+                b = (b - 1) & 0xFF
+            out.append(b)
+        m = sgn
+        total = m + lo
+        c = 1 if total > 0xFFFFFFFF else 0
+        t = (hu + c) & 0xFFFFFFFF
+        b = t & 0xFF
+        if t & 0x80000000:
+            b = (b - 1) & 0xFF
+        out.append(b)
+        for sh in (8, 16):
+            m = ((sgn >> 24) | ((sgn << sh) & 0xFFFFFFFF)) & 0xFFFFFFFF
+            total = m + lo
+            c = 1 if total > 0xFFFFFFFF else 0
+            t = (hu + c) & 0xFFFFFFFF
+            ts = t - 0x100000000 if t & 0x80000000 else t
+            b = (ts >> sh) & 0xFF
+            if t & 0x80000000:
+                b = (b - 1) & 0xFF
+            out.append(b)
+        m = ((sgn << 24) & 0xFFFFFFFF) | (sgn >> 8)
+        total = m + lo
+        c = 1 if total > 0xFFFFFFFF else 0
+        t = (hu + c) & 0xFFFFFFFF
+        ts = t - 0x100000000 if t & 0x80000000 else t
+        out.append((ts >> 24) & 0xFF)
+        for k, v in enumerate(out):
+            self.buf[self.pos + k] = v & 0xFF
+        self.pos += 8
 
     def w_item(self):
         r = self.rec
@@ -710,6 +762,9 @@ def run_script(m, script):
         elif cmd == "int":
             m.w_int(int(parts[1]))
             expected.append("P %d" % m.pos)
+        elif cmd == "long":
+            m.w_long(int(parts[1]), int(parts[2]))
+            expected.append("P %d" % m.pos)
         elif cmd == "bool":
             m.w_bool(int(parts[1]))
             expected.append("P %d" % m.pos)
@@ -862,6 +917,7 @@ def scenario(name, script):
 
 
 def main():
+    global checks
     if not os.path.exists(BIN) or os.environ.get("FORCE_BUILD"):
         cc = subprocess.run(
             ["cc", "-O2", "-std=c99", "-Wall", "-Wextra", "-I", SRC,
@@ -893,6 +949,50 @@ def main():
         ["int", "3735928559"], ["int", "1"], ["int", "-1"],
         ["dump", "20"],
     ])
+
+    # S2L: writeDataLong @0x496b8. Grupo A: hi >= 0 (el asm equivale al
+    # LE64 del par). Grupo B: hi < 0 (quirk de mascaras de signo del
+    # original; el espejo reproduce el asm, no el LE64).
+    rnd = random.Random(0x496B8)
+    script_a = [["init"]]
+    for _ in range(6):
+        script_a.append(["long", str(rnd.getrandbits(32)),
+                         str(rnd.getrandbits(31))])
+    script_a += [["long", "0", "0"], ["long", "1", "0"],
+                 ["long", str(0x89ABCDEF), str(0x01234567)],
+                 ["long", str(0xFFFFFFFF), str(0x7FFFFFFF)],
+                 ["long", str(0x80000000), "0"],
+                 ["dump", "104"]]
+    ok &= scenario("S2L long hi>=0", script_a)
+
+    script_b = [["init"]]
+    for _ in range(6):
+        h = rnd.getrandbits(32) | 0x80000000
+        if h >= 0x80000000:
+            h -= 0x100000000
+        script_b.append(["long", str(rnd.getrandbits(32)), str(h)])
+    script_b += [["long", "0", "-1"], ["long", str(0x89ABCDEF), "-1"],
+                 ["long", "1", "-2"],
+                 ["long", "0", str(-0x80000000)],
+                 ["long", str(0xFFFFFFFF), "-1"],
+                 ["dump", "104"]]
+    ok &= scenario("S2L long hi<0 (quirk)", script_b)
+
+    # Self-check del espejo: para hi >= 0 el modelo del asm debe ser el
+    # LE64 plano (1000 vectores deterministas).
+    for _ in range(1000):
+        lo = rnd.getrandbits(32)
+        hi = rnd.getrandbits(31)
+        mm = Model()
+        mm.w_long(lo, hi)
+        le = bytes((lo >> (8 * k)) & 0xFF for k in range(4)) + \
+             bytes((hi >> (8 * k)) & 0xFF for k in range(4))
+        checks += 1
+        if bytes(mm.buf[0:8]) != le:
+            print("FALLO S2L espejo LE64: lo=%#x hi=%#x got %s exp %s" %
+                  (lo, hi, bytes(mm.buf[0:8]).hex(), le.hex()))
+            ok = False
+            break
 
     # S3: writeDataBoolean (quirk: solo 1 -> 1)
     ok &= scenario("S3 bool", [

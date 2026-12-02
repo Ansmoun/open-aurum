@@ -160,6 +160,104 @@ void save_write_data_item(SaveCtx *s, const uint8_t *it)
         save_write_data_byte(s, it[0x2a + i]);
 }
 
+/* writeDataLong @ELF 0x496b8: 8 bytes del par (lo=r0, hi=r1), base
+ * buf = *(GOT 0x79454) y pos = *(GOT 0x79468) (literales 0x2fd90/0x2fd98
+ * via pc @0x496ba-ce); pos += 8 @0x498da-dc.
+ *
+ * Bytes 1:1 del asm:
+ *   b0  @0x496d2-708  lo & 0xff (la rama negativa
+ *                     ((0xffffff00|(b-1))+1) deja el byte igual).
+ *   b1  @0x4970a-4e   ((m + lo) >> 8) & 0xff, m = (hi>>31)&0xff,
+ *                     con carry en hi y correccion -1 si hi+C < 0.
+ *   b2  @0x49750-96   igual con >> 0x10.
+ *   b3  @0x49798-da   m = (hi>>31 logico)>>8 = 0x00ffffff si hi<0,
+ *                     con >> 0x18.
+ *   b4  @0x497dc-81e  (hi + C) & 0xff, C del (m + lo) con
+ *                     m = (hi>>31 aritmetico); correccion -1 si < 0.
+ *   b5  @0x49820-6a   m = (hi>>31)>>24 | (hi>>31)<<8 (0xffffffff si
+ *                     hi<0); ((int)hi+C) >> 8 aritmetico.
+ *   b6  @0x4986c-b6   igual con >> 0x10 / << 0x10.
+ *   b7  @0x498b8-d4   m = (hi>>31)<<24 | (hi>>31)>>8; sin correccion
+ *                     final (strb directo del asrs #0x18).
+ *
+ * QUIRK (documentado en docs/FALLOS.md): con hi < 0 el original NO
+ * escribe el LE64 del par; el port reproduce la corrupcion exacta
+ * (verificado: para hi >= 0 equivale a LE64, 0/100000 vectores difieren). */
+void save_write_data_long(SaveCtx *s, uint32_t lo, int32_t hi)
+{
+    uint32_t hu = (uint32_t)hi;
+    uint32_t m, sum, t, c, b;
+
+    b = lo & 0xff;
+    s->buf[s->pos] = (uint8_t)b;
+
+    m = ((uint32_t)((int32_t)hu >> 31)) >> 24;
+    sum = m + lo;
+    c = (sum < m) ? 1u : 0u;
+    t = hu + c;
+    b = (sum >> 8) & 0xff;
+    if ((int32_t)t < 0)
+        b = (b - 1) & 0xff;
+    s->buf[s->pos + 1] = (uint8_t)b;
+
+    m = ((uint32_t)((int32_t)hu >> 31)) >> 16;
+    sum = m + lo;
+    c = (sum < m) ? 1u : 0u;
+    t = hu + c;
+    b = (sum >> 16) & 0xff;
+    if ((int32_t)t < 0)
+        b = (b - 1) & 0xff;
+    s->buf[s->pos + 2] = (uint8_t)b;
+
+    m = ((uint32_t)((int32_t)hu >> 31)) >> 8;
+    sum = m + lo;
+    c = (sum < m) ? 1u : 0u;
+    t = hu + c;
+    b = (sum >> 24) & 0xff;
+    if ((int32_t)t < 0)
+        b = (b - 1) & 0xff;
+    s->buf[s->pos + 3] = (uint8_t)b;
+
+    m = (uint32_t)((int32_t)hu >> 31);
+    sum = m + lo;
+    c = (sum < m) ? 1u : 0u;
+    t = hu + c;
+    b = t & 0xff;
+    if ((int32_t)t < 0)
+        b = (b - 1) & 0xff;
+    s->buf[s->pos + 4] = (uint8_t)b;
+
+    m = (((uint32_t)((int32_t)hu >> 31)) >> 24) |
+        (((uint32_t)((int32_t)hu >> 31)) << 8);
+    sum = m + lo;
+    c = (sum < m) ? 1u : 0u;
+    t = hu + c;
+    b = ((uint32_t)((int32_t)t >> 8)) & 0xff;
+    if ((int32_t)t < 0)
+        b = (b - 1) & 0xff;
+    s->buf[s->pos + 5] = (uint8_t)b;
+
+    m = (((uint32_t)((int32_t)hu >> 31)) >> 16) |
+        (((uint32_t)((int32_t)hu >> 31)) << 16);
+    sum = m + lo;
+    c = (sum < m) ? 1u : 0u;
+    t = hu + c;
+    b = ((uint32_t)((int32_t)t >> 16)) & 0xff;
+    if ((int32_t)t < 0)
+        b = (b - 1) & 0xff;
+    s->buf[s->pos + 6] = (uint8_t)b;
+
+    m = (((uint32_t)((int32_t)hu >> 31)) << 24) |
+        (((uint32_t)((int32_t)hu >> 31)) >> 8);
+    sum = m + lo;
+    c = (sum < m) ? 1u : 0u;
+    t = hu + c;
+    b = ((uint32_t)((int32_t)t >> 24)) & 0xff;
+    s->buf[s->pos + 7] = (uint8_t)b;
+
+    s->pos = s->pos + 8;
+}
+
 /* canISave @ELF 0x34614: ldrsh r4,[r2,r1] vs ldrsh r0,[r3] (solo el
  * primer elemento de one); loop 0x102 bytes con adds #2 @0x34632-36;
  * movs #1 si no hay match @0x34638. */

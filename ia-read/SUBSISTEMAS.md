@@ -159,8 +159,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6e7bc | 0x7e7bc | `encodeDataWithKey` | FALTANTE | — |
 | 0x45d30 | 0x55d30 | `getArrayDataLength` | PORTADA | enemyai.h, paperdoll.c, rayapp.c |
 | 0x6392c | 0x7392c | `getItemListFromData` | FALTANTE | — |
-| 0x63124 | 0x73124 | `getItemUseDataIdx` | FALTANTE | — |
-| 0x630f8 | 0x730f8 | `getItemUseDataType` | FALTANTE | — |
+| 0x63124 | 0x73124 | `getItemUseDataIdx` | PORTADA | save.c, save.h |
+| 0x630f8 | 0x730f8 | `getItemUseDataType` | PORTADA | save.c, save.h |
 | 0x22840 | 0x32840 | `getLoadType` | FALTANTE | — |
 | 0x6b3a0 | 0x7b3a0 | `getStartDataP` | FALTANTE | — |
 | 0x21360 | 0x31360 | `handleReadData` | FALTANTE | — |

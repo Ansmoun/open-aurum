@@ -1173,4 +1173,45 @@ void shop_forge_melting_key(Shop *s);
  * 0 (slots GOT siempre validos en asm); hooks NULL = solo registro. */
 void shop_forge_melting_touch(Shop *s);
 
+/* forgeSokettingKey @ELF 0x38138..0x381de (Ghidra 0x48138, u20).
+ * push {r4, lr}; r4 = GOT base 0x79eb4 (ldr [pc,#0xa4] @0x3813a +
+ * add r4,pc @0x3813e; W@0x381e0 = 0x41d72). Pool 0x381e0..0x381f8:
+ * slots IDENTICOS a melting key (0x79254 -> 0x1066f8 bkey, 0x79258 ->
+ * 0x1066f4 keycode, 0x796fc -> 0x10ea3d, 0x79760 -> 0x10e9d0,
+ * 0x79734 -> 0x10ea54, 0x79838 -> 0x106754). Mismo gate y mismo
+ * dispatch que forgeMeltingKey con DOS diferencias:
+ * - kc -5/0x35, rama (s8)0x10ea3d == 1: *(u16*)0x10ea54 = 0x83
+ *   (movs r2,#0x83 @0x381b0; strh @0x381b2-4) en vez de 0x8a.
+ * - kc -5/0x35, rama != 1: getItemList(0xa) (movs r0,#0xa @0x381c0;
+ *   bl 0x643b4 @0x381c2) en vez de 0xd.
+ * - kc 0x30/-0x10 @0x381ce: SIN setGamePlayStatus (a diferencia de
+ *   melting @0x391c6-8): directo changeInGameMenu(2, 1) (movs r0,#2;
+ *   movs r1,#1 @0x381ce-d0; bl 0x2cbb0 @0x381d2) + play(0x1c, 0)
+ *   (movs r0,#0x1c; movs r1,#0 @0x381d6-8; bl 0x58a20 @0x381da).
+ * EXIT @0x381de: pop {r4, pc}. Hooks NULL = solo registro. */
+void shop_forge_soketting_key(Shop *s);
+
+/* forgeSokettingTouch @ELF 0x381fc..0x382ca (Ghidra 0x481fc, u20).
+ * push {r4-r7, lr}; sub sp,#0x14; r5 = GOT base 0x79eb4 (ldr
+ * [pc,#0xc4] @0x38204 + add r5,pc @0x38208; W@0x382cc; 0x3820c + W =
+ * 0x79eb4). Pool 0x382cc..0x382e8: slots IDENTICOS a melting touch
+ * (0x79210 -> 0x1ec188 ds_split, 0x79214 -> 0x1ec184 ccp_ybase,
+ * 0x79760 -> 0x10e9d0, 0x79734 -> 0x10ea54, 0x79838 -> 0x106754,
+ * 0x791f8 -> 0x1ec190 ds_w, 0x79200 -> 0x1ec18c ds_h). Misma
+ * estructura de 3 rects con diferencias:
+ * - Rect1 @0x38232: y = *(int*)*(0x79214) - 0xc (subs @0x38224) en
+ *   vez de -0xa. Hit -> getItemList(0xa) @0x3823e + setPopupType(0x13)
+ *   @0x38244.
+ * - Rect2 @0x3825e: x = *(int*)*(0x79210) - 0x48 (subs @0x38254) en
+ *   vez de -0x44; w = 0x91 (movs r7,#0x91 @0x3824e; str [sp]
+ *   @0x38256) en vez de 0x88. Hit -> guard + setPopupType(0x14) +
+ *   *(u16*)0x10ea54 = 0x83 (movs r2,#0x83 @0x38278; strh @0x3827a-e)
+ *   + *(u8*)0x106754 = (u8)ret_Rect1.
+ * - Rect3 @0x382aa: IDENTICO a melting (ds_w - 0x24, ccp_ybase -
+ *   (ds_h >> 1) + 4, 0x1f, 0x1f; asrs #1 @0x3829e). Hit ->
+ *   setGamePlayStatus(4) @0x382b4 + changeInGameMenu(2, 1) @0x382bc +
+ *   play(0x1c, r7=0) @0x382c4.
+ * Sustituciones documentadas: mismas que forgeMeltingTouch. */
+void shop_forge_soketting_touch(Shop *s);
+
 #endif /* SHOP_H */

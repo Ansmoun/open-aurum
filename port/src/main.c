@@ -805,6 +805,39 @@ static void a2_rms_h(const void *unit)
     a2_rms_unit = unit;
 }
 
+/* hooks u27 del CLI `shop a2`: alloc 0x1acb0 devuelve un buffer estatico
+ * de 0x70 (el original es un malloc que nunca falla); popup area y
+ * touch estaticos. */
+static unsigned char a2_u27_buf[0x70];
+static unsigned char a2_u27_bkey;
+static unsigned char a2_u27_conf;
+static int a2_u27_key;
+static int a2_u27_area[0xe];
+static int a2_fti_n;
+static int a2_gil_n, a2_gil_last;
+
+static void *a2_alloc_h(int size)
+{
+    (void)size;
+    return a2_u27_buf;
+}
+
+static const void *a2_u27_area_h(void)
+{
+    return a2_u27_area;
+}
+
+static void a2_fti_h(void)
+{
+    a2_fti_n++;
+}
+
+static void a2_gil_h(int n)
+{
+    a2_gil_n++;
+    a2_gil_last = n;
+}
+
 static void inv_draw_string(const char *s, int x, int y, int f)
 {
     (void)s;
@@ -6257,7 +6290,16 @@ int main(int argc, char **argv)
              *            0x10ea92), c= (s8 0x10ea4e), ctab= ids u16
              *            (records de items_120646), rec= id,n,gem0.. del
              *            buffer elegido. -> rci=, rms=, spif=, play=,
-             *            gem= */
+             *            gem=
+             * mode=ceqt: crystalEqupInvenQuestionPopupTouch @0x2ad0c;
+             *            tx= ty= press= area= (9 ints: a2,a3,a4,a8,a9,
+             *            aa,ab,ac,ad del area) erecs= flat 8 records
+             *            0x6a, db= itemdb. -> spt= state= cnt= size=
+             *            bufa= bufb= list= fti= gil= pt= rect= play=
+             *            ea4f=
+             * mode=ceqk: crystalEqupInvenQuestionPopupKey @0x2ae4c;
+             *            bkey= key= erecs= db=. -> mismos observables
+             *            + conf= (0x10ede0) */
             static unsigned char a2_tab[0x1e];
             static unsigned char a2_slot[4];
             static unsigned char a2_item[0x30];
@@ -6272,6 +6314,8 @@ int main(int argc, char **argv)
             static uint8_t *a2_stp = a2_struct;
             static unsigned char a2_rec[0x6a];
             static unsigned char a2_ctab[8][0x6a];
+            static unsigned char a2_eirecs[8][0x6a];
+            static unsigned char a2_u27t[0x14];
             static short a2_mis;
             const char *mode = "";
             int a2_p0 = 0, a2_p1 = 0, a2_base = 0;
@@ -6305,6 +6349,13 @@ int main(int argc, char **argv)
             a2_rci_id = 0;
             a2_rms_count = 0;
             a2_rms_unit = NULL;
+            memset(a2_eirecs, 0, sizeof a2_eirecs);
+            memset(a2_u27_area, 0, sizeof a2_u27_area);
+            memset(a2_u27_buf, 0, sizeof a2_u27_buf);
+            a2_fti_n = 0;
+            a2_gil_n = 0;
+            a2_gil_last = 0;
+            memset(a2_u27t, 0, sizeof a2_u27t);
             for (i = 4; i < argc; i++) {
                 const char *a = argv[i];
 
@@ -6455,6 +6506,41 @@ int main(int argc, char **argv)
                             p++;
                     }
                     a2_nctab = n;
+                } else if (!strncmp(a, "tx=", 3)) {
+                    *(int *)&a2_u27t[0] = (int)strtol(a + 3, 0, 0);
+                } else if (!strncmp(a, "ty=", 3)) {
+                    *(int *)&a2_u27t[4] = (int)strtol(a + 3, 0, 0);
+                } else if (!strncmp(a, "press=", 6)) {
+                    a2_u27t[0x10] =
+                        (unsigned char)strtol(a + 6, 0, 0);
+                } else if (!strncmp(a, "bkey=", 5)) {
+                    a2_u27_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                } else if (!strncmp(a, "conf=", 5)) {
+                    a2_u27_conf = (unsigned char)strtol(a + 5, 0, 0);
+                } else if (!strncmp(a, "key=", 4)) {
+                    a2_u27_key = (int)strtol(a + 4, 0, 0);
+                } else if (!strncmp(a, "area=", 5)) {
+                    const char *p = a + 5;
+                    static const int idx[9] = { 2, 3, 4, 8, 9, 10,
+                                                11, 12, 13 };
+                    int n = 0;
+
+                    while (*p && n < 9) {
+                        a2_u27_area[idx[n++]] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "erecs=", 6)) {
+                    const char *p = a + 6;
+                    int n = 0;
+
+                    while (*p && n < 8 * 0x6a) {
+                        a2_eirecs[0][n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
                 } else if (!strncmp(a, "rnd=", 4)) {
                     const char *p = a + 4;
                     int n = 0;
@@ -6572,6 +6658,41 @@ int main(int argc, char **argv)
                        A2_GEM(a2_recs8[a2_mis & 7], 16),
                        A2_GEM(a2_recs8[a2_mis & 7], 18),
                        A2_GEM(a2_recs8[a2_mis & 7], 20));
+            } else if (!strcmp(mode, "ceqt") ||
+                       !strcmp(mode, "ceqk")) {
+                static int *a2_u27keyp = &a2_u27_key;
+
+                s->bkey_1066f8 = &a2_u27_bkey;
+                s->g_10ede0 = a2_u27_conf;
+                s->keycode_1066f4 = a2_u27keyp;
+                s->touch_1066d0 = a2_u27t;
+                s->get_popup_area = a2_u27_area_h;
+                s->alloc_1acb0 = a2_alloc_h;
+                s->free_tmp_item_inven = a2_fti_h;
+                s->get_item_list = a2_gil_h;
+                s->equip_inv_11e872 = a2_eirecs[0];
+                s->inv_itemdb = a2_have_db ? a2_db : NULL;
+                if (!strcmp(mode, "ceqt")) {
+                    shop_crystal_equip_inven_question_popup_touch(s);
+                } else {
+                    shop_crystal_equip_inven_question_popup_key(s);
+                }
+                printf("spt=%d,%d state=%u cnt=%u size=%u bufa=%d "
+                       "bufb=%d list=%d,%d,%d,%d,%d,%d,%d,%d conf=%u "
+                       "fti=%d gil=%d,%d pt=%d rect=%d play=%d "
+                       "ea4f=%u\n",
+                       s->spt_count, s->spt_last_t, s->g_10ea92,
+                       s->ceq_cnt_11c941, s->ceq_size_11c940,
+                       s->ceq_buf_11c93c != NULL,
+                       s->ceq_buf_11c948 != NULL,
+                       a2_u27_buf[0], a2_u27_buf[1],
+                       a2_u27_buf[2], a2_u27_buf[3],
+                       a2_u27_buf[4], a2_u27_buf[5],
+                       a2_u27_buf[6], a2_u27_buf[7],
+                       s->g_10ede0,
+                       a2_fti_n, a2_gil_n, a2_gil_last,
+                       s->ceq_pt_count, s->rect_count,
+                       s->last_play_id, s->g_10ea4f);
             } else {
                 fprintf(stderr, "shop a2: modo desconocido '%s'\n",
                         mode);

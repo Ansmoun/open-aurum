@@ -12,6 +12,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 
 | direccion | evidencia (linea(s) que la citan) |
 |---|---|
+| 0xe7bc2 | u25 A2: tabla (stride 0x1a, campo (s16)+6 = valor de ventana) usada por getItemIdInShop @ELF 0x65dd0 (ldsh [r1,r0] @0x65e5e/0x65eb0, GOT 0x795f0, W@0x65ef8 = 0xfffff73c; en .rodata). (+1) |
 | 0x100241 | \| 10 \| Seleccion de personaje no respeta la original \| **RESUELTO (1:1, lote seleccion)**: `port/src/selecthero.{c,h}` = estado 0x17 de gameMenuStatus |
 | 0x100460 | 0x79a9c -> CLASS_BASE_STAT_DATA @0x100460 (consumidor localizado). |
 | 0x10049c | - Slots: 0x799b8 -> CHAR_DATA @0x10049c (stride 0x1a: +0 kind u8, +2 u16 |
@@ -82,6 +83,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10e958 | Struct cash dungeon 0x17 B = {u8 idx_mapa; u8 restantes[22]} (GOT 0x79504/0x79500): initCashDungeonMonsterCount @0x25afc memset 0x17 + copia entry[+2] de CASH_DUNGEON_TABLE @0xc357e (22 x 0x18, ids 199..220) a restantes[i]; updateCashDungeonMonsterTotalCount @0x25b30 decrementa restantes[(s8)restantes[0]+1] si (s8)>0 (lo llama addKill por cada kill); getCashDungeonMonsterTotalCount @0x25b50 = strb idx en restantes[0] y devuelve (s8)restantes[idx+1]; getCashDungeonMapIndex @0x25ad0 busca entry[+0] (s16) y devuelve idx o -1. |
 | 0x10fdd9 | M3 unidad 1: byte de estado shop/gift (caso 0x25 lo pone a 0; 0x10fdd9 via GOT; port/src/ingamemenu.c). (+1) |
 | 0x110a20 | Byte kind del ultimo objetivo muerto (GOT 0x7927c): addKill @0x5af28 lo lee con ldrsb (0x5af38) para indexar contadores y racha; successSaveFileUpload @0x1dc74 lo pone a 0. |
+| 0x110c50 | u25 A2: tabla de 0x1e bytes u8 de flags recipe-all; isRecipeAll @ELF 0x64fc0 devuelve 1 sii los 0x1e bytes son != 0 (ldrb [r3,r2] @0x64fc8, cmp #0x1e @0x64fd0; GOT 0x794b8, W@0x64fd8 = 0x144f0). (+1) |
 | 0x11c428 | Cluster kill-streak 0x11c428..0x11c439 (GOT 0x79c24..0x79c58): 0x11c428 u8 flag 0xf multi-kill (addKill @0x5af78; decae por frame en updateKill @0x5b078), 0x11c429 u8 timer, 0x11c42a u8 copia racha, 0x11c42b u8 (0xff cuando contador UI <= 0, updateKill @0x5b0b8), 0x11c42c u8 (solo quirk de resetKill), 0x11c42d u8 timer de UI, 0x11c42e u16 contador de UI (drawImageNumber en drawKill @0x5b11c), 0x11c430 u16 N (updateKill transfiere N-1 a 0x11c42e cuando el timer expira), 0x11c432 u16 racha (addKill @0x5af5a..62: kills en el mismo frame del contador 0x1ea100), 0x11c438 int frame del ultimo kill (comparado en addKill @0x5af56). resetKill @0x5aeb4 los pone a 0 salvo QUIRK: 0x11c42b/0x11c42c reciben 0x38 (byte bajo del puntero 0x11c438, strb r1 @0x5aeee/0x5aef6). |
 | 0x11c580 | M3 unidad 1: espejos u16 del menu in-game: caso 0 copia 0x11c580=0x11c58a, 0x11c582=0x11c590, 0x11c584=0x11c596, 0x11c586=0x11c59c (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
 | 0x11c582 | M3 unidad 1: ver 0x11c580. (+1) |
@@ -91,14 +93,17 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11c590 | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
 | 0x11c596 | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
 | 0x11c59c | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
+| 0x11c914 | u25 A2: struct 2 x s16 del slot de cristal en uso; initUsingCrystalSlotInfo @ELF 0x65004 escribe -1 en ambos (strh @0x650e/@0x6510; GOT 0x79d84, W@0x65014 = 0x14d76). (+1) |
 | 0x11c918 | M3 unidad 1: byte dispatch del caso 0x15: switch((s8)0x11c918) 3/4/default (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
 | 0x11c948 | Forja u24: puntero (int*) a tabla u8 de tabs de forja, indexada por (s8)0x10ea4f; handleForge bloque 0x13 hace *(u8*)0x10e9d0 = tab[(s8)0x10ea4f] (ldr r2,[slot 0x796e0] + ldr r2,[r2] @0x41ef2 + ldrb [r2,r3] @0x41ef8; en BSS, sin contenido en file). (+1) |
 | 0x11c938 | M3 unidad 1: word (caso 0x15 default: 0x11c944 = 0x11c938; port/src/ingamemenu.c). (+1) |
 | 0x11c941 | M3 unidad 1: byte check caso 0x15 default: (s8)0x11c941 > 0 (port/src/ingamemenu.c). (+1) |
 | 0x11c944 | M3 unidad 1: word, ver 0x11c938. (+1) |
-| 0x11ccad | M3 unidad 1: byte check caso 0x15 rama 4: (s8)0x11ccad > 0 (port/src/ingamemenu.c). (+1) |
+| 0x11ccac | u25 A2: (s8) contador de records 0x6a de shopItemReset (bucle i < n sobre recs_b 0x11ccae, (s16)-1 por record; GOT 0x79b90, ldrb @0x65f42). (+1) |
+| 0x11ccad | M3 unidad 1: byte check caso 0x15 rama 4: (s8)0x11ccad > 0 (port/src/ingamemenu.c). u25 A2: shopItemReset @0x65f00 lo CERO (strb @0x65f16, GOT 0x79758). (+2) |
 | 0x11ccae | M3 unidad 1: ptr caso 0x15 rama 4: item actual = 0x11ccae (u16 following 0x11ccad; port/src/ingamemenu.c). (+1) |
-| 0x11d9ef | M3 unidad 1: byte check caso 0x15 rama 3: (s8)0x11d9ef > 0 (port/src/ingamemenu.c). (+1) |
+| 0x11d9ee | u25 A2: (s8) contador de records 0x6a de shopItemReset (bucle i < n sobre recs_a 0x11d9f0, (s16)-1 por record; GOT 0x79b8c, ldrb @0x65f1c). (+1) |
+| 0x11d9ef | M3 unidad 1: byte check caso 0x15 rama 3: (s8)0x11d9ef > 0 (port/src/ingamemenu.c). u25 A2: shopItemReset @0x65f00 lo CERO (strb @0x65f10, GOT 0x79750). (+2) |
 | 0x11d9f0 | M3 unidad 1: ptr caso 0x15 rama 3: item actual = 0x11d9f0 (port/src/ingamemenu.c). (+1) |
 | 0x11ebc4 | M3 unidad 1: i16 check caso 0x1b: si (s16)0x11ebc4 >= 0, ptr = 0x11ebc4 direccion (port/src/ingamemenu.c). (+1) |
 | 0x120644 | Tienda unidad 1: count (byte, s8) de la base de items 0x120646 (pagina 2 de tienda); shopKey @ELF 0x36f00: cnt = (u8)(((s8)c + ((s8)c>>31 & 3)) >> 2); pool 0x371cc..0x3750c; port/src/shop.c. (+1) |

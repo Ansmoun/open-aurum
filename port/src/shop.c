@@ -5476,3 +5476,248 @@ int shop_handle_forge(Shop *s, int type)
         return type;
     }
 }
+
+/* --- u25 utilidades A2 (TIENDA/ALQUIMIA/CRAFT) --- */
+
+int shop_is_recipe_all(const Shop *s)
+{
+    const uint8_t *t;
+    int i;
+
+    t = s->recipe_all_110c50;
+    if (!t)
+        return 0;               /* sustitucion: NULL no dereferenceable */
+    for (i = 0; i < 0x1e; i++) {
+                                            /* movs r2,#0 @0x64fc2 */
+        if (t[i] == 0)                      /* ldrb r0,[r3,r2] @0x64fc8 */
+            return t[i];                    /* cmp #0; beq 0x64fd6
+                                             * @0x64fca-c (bx lr con r0 =
+                                             * el byte, siempre 0) */
+    }
+    return 1;                               /* movs r0,#1 @0x64fd4 (bucle
+                                             * completo: cmp #0x1e; bne
+                                             * @0x64fd0-2) */
+}
+
+void shop_init_using_crystal_slot_info(Shop *s)
+{
+    int16_t *p;
+
+    p = s->crystal_slot_11c914;             /* ldr r3,[pc,#0xc] @0x65004 +
+                                             * add r3,pc @0x650a + ldr
+                                             * @0x650c (W@0x65014 = 0x14d76
+                                             * -> GOT 0x79d84) */
+    if (!p)
+        return;                             /* sustitucion: NULL no
+                                             * dereferenceable */
+    p[0] = -1;                              /* movs r2,#1 + rsbs r2,r2,#0
+                                             * @0x6506-8 -> -1; strh r2,
+                                             * [r3] @0x650e */
+    p[1] = -1;                              /* strh r2,[r3,#2] @0x6510 */
+}
+
+int shop_get_crystal_socket_count(const Shop *s, const void *item)
+{
+    const uint8_t *db;
+    const uint8_t *p;
+    int id, off, n, i, cnt, gem;
+
+    p = (const uint8_t *)item;
+    if (!p)
+        return -1;                          /* subs r4,r0,#0; beq 0x643a8
+                                             * @0x6436e-70 -> movs #1 +
+                                             * rsbs @0x643a8-aa */
+    db = (const uint8_t *)s->inv_itemdb;    /* ldr r3,[pc,#0x3c] @0x64372
+                                             * + add r3,pc @0x64378 + ldr
+                                             * @0x6437a (W@0x643b0 = 0x14f64
+                                             * -> GOT 0x792e0) */
+    if (!db)
+        return -1;                          /* sustitucion: NULL no
+                                             * dereferenceable */
+    id = (int)(int16_t) * (const int16_t *)p;
+                                            /* ldrsh r2,[r4,r1] @0x64376 */
+    off = id * 9;                           /* lsls r1,r2,#3 + adds
+                                             * r2,r1,r2 @0x6437c-80 */
+    if ((uint8_t)db[off] > 0x10)
+        return -1;                          /* ldrsb r0,[r2,r3] @0x64380 +
+                                             * bl 0x63b3c @0x64382 ((u8)v
+                                             * <= 0x10 -> 1: lsls #24/lsrs
+                                             * #24 + cmp #0x10 + adcs
+                                             * @0x63b3c-46); cmp #0; beq
+                                             * 0x643a8 @0x64386-8 */
+    n = (int)(int8_t)p[4];                  /* movs r2,#4 + ldrsb r2,
+                                             * [r4,r2] @0x6438a-e */
+    cnt = 0;                                /* movs r3,#0 @0x6438c */
+    for (i = 0; i < n; i++) {               /* cmp r3,r2; blt 0x64394
+                                             * @0x643a2-4 */
+        gem = (int)(int16_t) * (const int16_t *)(p + 6 + 2 * i);
+                                            /* movs r5,#6 + ldrsh r1,
+                                             * [r4,r5] @0x64394-6 (r4 += 2
+                                             * @0x6439a) */
+        cnt += ((uint32_t) ~ (uint32_t)gem >> 31) & 1;
+                                            /* mvns r1,r1 + lsrs r1,
+                                             * r1,#0x1f @0x6439c-9e (1 sii
+                                             * gem >= 0; -1 = vacio);
+                                             * adds r0,r0,r1 @0x643a0 */
+    }
+    return cnt;                             /* pop @0x643ac */
+}
+
+void shop_item_reset(Shop *s)
+{
+    uint8_t *ca, *cb;
+    const uint8_t *na, *nb;
+    uint8_t *ra, *rb;
+    int n, i;
+
+    ca = s->reset_cnt_a;                    /* ldr r1,[pc,#0x60] @0x65f04 +
+                                             * ldr r1,[r3,r2] @0x65f0a
+                                             * (W@0x65f68 -> GOT 0x79750) */
+    if (ca)
+        *ca = 0;                            /* movs r2,#0 + strb r2,[r1]
+                                             * @0x65f0c-10 */
+    cb = s->reset_cnt_b;                    /* ldr r1,[pc,#0x58] @0x65f12
+                                             * (W@0x65f6c -> GOT 0x79758) */
+    if (cb)
+        *cb = 0;                            /* strb r2,[r1] @0x65f16 */
+    na = s->reset_n_a;                      /* ldr r1,[pc,#0x54] @0x65f18
+                                             * (W@0x65f70 -> GOT 0x79b8c) */
+    n = na ? (int)(int8_t)*na : 0;          /* ldrb r5,[r1] + lsls/asrs
+                                             * @0x65f1c-24 */
+    ra = (uint8_t *)s->reset_recs_a;        /* ldr r1,[pc,#0x54] @0x65f1e
+                                             * (W@0x65f74 -> GOT 0x79754) */
+    for (i = 0; i < n; i++) {               /* lsls/asrs r0 + cmp r0,r5;
+                                             * blt @0x65f32-8 */
+        if (ra)
+            *(int16_t *)(ra + i * 0x6a) = -1;
+                                            /* rsbs r4 -> -1 @0x65f0e +
+                                             * strh r4,[r1] @0x65f2c
+                                             * (adds r1,#0x6a @0x65f30) */
+    }
+    nb = s->reset_n_b;                      /* ldr r2,[pc,#0x3c] @0x65f3a
+                                             * (W@0x65f78 -> GOT 0x79b90) */
+    n = nb ? (int)(int8_t)*nb : 0;          /* ldrb r4 + lsls/asrs
+                                             * @0x65f42-4a */
+    rb = (uint8_t *)s->reset_recs_b;        /* ldr r2,[pc,#0x34] @0x65f44
+                                             * (W@0x65f7c -> GOT 0x7975c) */
+    for (i = 0; i < n; i++) {               /* cmp r1,r4; blt @0x65f5a-60 */
+        if (rb)
+            *(int16_t *)(rb + i * 0x6a) = -1;
+                                            /* movs r0,#1 + rsbs @0x65f3c-e
+                                             * + strh r0,[r2] @0x65f54
+                                             * (adds r2,#0x6a @0x65f58) */
+    }
+}
+
+int shop_get_item_id_in_shop(Shop *s, int p0, int p1)
+{
+    const uint8_t *stp, *db, *y;
+    const uint8_t *base;
+    int id, q, r4, r7, r6b, count, target, seen, i, v;
+
+    if (p0 < 0)                             /* cmp r0,#0; bge 0x65de2
+                                             * @0x65ddc-e0 */
+        return -1;                          /* tail: ldr r3,[pc,#0x1c]
+                                             * @0x65edc (literal 0x65efc =
+                                             * 0xffff) + lsls/asrs
+                                             * @0x65ede-e2 */
+    stp = (const uint8_t *)s->gis_79318;    /* ldr r6,[r5,r3] @0x65de4
+                                             * (W@0x65eec -> GOT 0x79318) */
+    base = (stp && *(const void *const *)stp)
+               ? (const uint8_t *)*(const void *const *)stp : 0;
+                                            /* ldr r3,[r6] @0x65de6;
+                                             * sustitucion: NULL ->
+                                             * return -1 */
+    if (!base)
+        return -1;
+    base += 0x90;                           /* adds r3,#0x90 @0x65de8 */
+    id = (int)(int16_t) * (const int16_t *)base;
+                                            /* ldrsh r0,[r3,r1] @0x65dec */
+    q = id / 15;                            /* movs r1,#0xf + blx 0x6e9b8
+                                             * @0x65dee-f0 (__aeabi_idiv,
+                                             * veneer b 0x6f060) */
+    r4 = (q + 1) * 15;                      /* adds r0,#1 @0x65df4 + lsls
+                                             * r4,r0,#4 + subs r4,r4,r0
+                                             * @0x65df6-8 */
+    r7 = r4 + (s->get_random ? s->get_random(7) : 0);
+                                            /* movs r0,#7 + bl 0x6baf4
+                                             * @0x65dfa-fc; hook NULL ->
+                                             * 0 (sustitucion) */
+    r6b = s->get_random ? s->get_random(2) : 0;
+                                            /* movs r0,#2 + bl 0x6baf4
+                                             * @0x65e04-a */
+    if (r7 > 0x63) {                        /* cmp r7,#0x63; bgt 0x65e2e
+                                             * @0x65e10-12 */
+        r7 = 0x63;                          /* movs r7,#0x63 @0x65e2e */
+        r4 = 0x5a;                          /* movs r4,#0x5a @0x65e30 */
+    } else {
+        r4 = (id / 15) * 15;                /* ldrsh @0x65e14-6 + blx
+                                             * idiv @0x65e1a + lsls #4 +
+                                             * subs @0x65e1e-20 */
+        r4 = r4 - r6b - 2;                  /* subs r4,r4,r6 @0x65e22 +
+                                             * subs r4,#2 @0x65e24 */
+        if (r4 == -1)                       /* mvns r3,r4 + asrs r3,#31 +
+                                             * ands r4,r3 @0x65e26-2a */
+            r4 = 0;
+    }
+    db = (const uint8_t *)s->inv_itemdb;    /* ldr r6,[r5,r3] @0x65e36
+                                             * (W@0x65ef0 -> GOT 0x792e0) */
+    y = (const uint8_t *)s->gis_y_795f0;    /* W@0x65ef8 = 0xfffff73c ->
+                                             * GOT 0x795f0 */
+    if (!db || !y)
+        return -1;                          /* sustitucion: NULL no
+                                             * dereferenceable */
+    count = 0;                              /* adds r0,r3,#0 @0x65e3a */
+    for (i = 0; i < 868; i++) {             /* ip = W@0x65ef4 = 0x5828;
+                                             * cmp r3,ip; bne @0x65e74-6
+                                             * (0x5828/0x1a = 868) */
+        if ((int)(int8_t)db[i * 9] == p0 &&
+            (int)(int8_t)db[i * 9 + 1] == p1) {
+                                            /* ldrsb r6,[r2,r6] @0x65e44 +
+                                             * cmp [sp,#8] @0x65e46-8 +
+                                             * ldrsb [r2,#1] @0x65e4c + cmp
+                                             * [sp,#0xc] @0x65e50-2 */
+            v = (int)(int16_t) * (const int16_t *)(y + i * 0x1a + 6);
+                                            /* ldr r1,[pc,#0xa0] @0x65e56
+                                             * (r1 = *(r5+W) + r3) + movs
+                                             * #6 + ldrsh @0x65e5c-e */
+            if (r4 <= v && v <= r7)         /* cmp r4,r6; bgt + cmp
+                                             * r7,r6; blt @0x65e62-8 */
+                count = (uint16_t)(count + 1);
+                                            /* adds r0,#1 + lsls/lsrs #16
+                                             * @0x65e6a-e */
+        }
+    }
+    if (count == 0)                         /* cmp r0,#0; beq 0x65edc
+                                             * @0x65e7a-c */
+        return -1;
+    target = (s->get_random ? s->get_random((int)(int16_t)count) : 0) + 1;
+                                            /* lsls/asrs r0 @0x65e7e-80 +
+                                             * bl 0x6baf4 @0x65e82 + adds
+                                             * #1 @0x65e88 */
+    seen = 0;                               /* movs r2,#0 @0x65e8a */
+    for (i = 0; i < 868; i++) {             /* lsls/asrs r5 + cmp r5,ip;
+                                             * bne @0x65ed8-a */
+        if ((int)(int8_t)db[i * 9] == p0 &&
+            (int)(int8_t)db[i * 9 + 1] == p1) {
+                                            /* ldrsb [r6] @0x65e9c + cmp
+                                             * [sp,#8] + ldrsb [r6,#1]
+                                             * @0x65ea4-6 + cmp [sp,#0xc] */
+            v = (int)(int16_t) * (const int16_t *)(y + i * 0x1a + 6);
+                                            /* ldrsh r5,[r1,r0] @0x65eb0 */
+            if (r4 <= v && v <= r7) {       /* cmp r4,r5; bgt + cmp r7,
+                                             * r5; blt @0x65eb2-8 */
+                seen = (uint16_t)(seen + 1);
+                                            /* adds r2,#1 + lsls/lsrs #16
+                                             * @0x65eba-e */
+                if ((int)(int16_t)seen == target)
+                                            /* ldr r0,[sp,#4] + lsls/asrs
+                                             * r5 + cmp @0x65ec0-8 */
+                    return (int)(int16_t)i;
+                                            /* 0x65ede: lsls/asrs r3
+                                             * @0x65ede-e2 (r3 = i) */
+            }
+        }
+    }
+    return -1;                              /* tail 0x65edc */
+}

@@ -720,6 +720,33 @@ struct Shop {
     int dpro_last_x;
     int dpro_last_y;
 
+    /* --- u25 utilidades A2 (TIENDA/ALQUIMIA/CRAFT) ---
+     * GOT base 0x79eb4 en todas. isRecipeAll @0x64fc0: tabla = *(GOT
+     * 0x794b8 -> 0x110c50), 0x1e bytes u8. initUsingCrystalSlotInfo
+     * @0x65004: struct = *(GOT 0x79d84 -> 0x11c914), 2 x s16 a -1.
+     * shopItemReset @0x65f00: cnt_a = *(GOT 0x79750 -> 0x11d9ef) (a 0),
+     * cnt_b = *(GOT 0x79758 -> 0x11ccad) (a 0), n_a = (s8)*(u8*)
+     * *(GOT 0x79b8c -> 0x11d9ee), recs_a = *(GOT 0x79754 -> 0x11d9f0)
+     * (s16 -1 por record, stride 0x6a), n_b = (s8)*(u8*)*(GOT 0x79b90
+     * -> 0x11ccac), recs_b = *(GOT 0x7975c -> 0x11ccae).
+     * getItemIdInShop @0x65dd0: struct = *(GOT 0x79318 -> 0x11181c)
+     * (id (s16) en +0x90), ventana db = *(GOT 0x792e0, itemdb stride 9,
+     * 868 records (ip = 0x5828/0x1a)), tabla Y = *(GOT 0x795f0 ->
+     * 0xe7bc2, stride 0x1a, campo (s16)+6); getRandom @0x6baf4 (ya
+     * portado como hook rng). getCrystalSocketCount @0x6436c usa el
+     * itemdb 0x792e0 ya modelado (inv_itemdb). */
+    const uint8_t *recipe_all_110c50;   /* *(GOT 0x794b8) */
+    int16_t *crystal_slot_11c914;       /* *(GOT 0x79d84) */
+    uint8_t *reset_cnt_a;               /* *(GOT 0x79750) */
+    uint8_t *reset_cnt_b;               /* *(GOT 0x79758) */
+    const uint8_t *reset_n_a;           /* *(GOT 0x79b8c) */
+    const uint8_t *reset_n_b;           /* *(GOT 0x79b90) */
+    void *reset_recs_a;                 /* *(GOT 0x79754) */
+    void *reset_recs_b;                 /* *(GOT 0x7975c) */
+    const void *gis_79318;              /* *(GOT 0x79318) */
+    const void *gis_y_795f0;            /* *(GOT 0x795f0) */
+    int (*get_random)(int n);           /* bl 0x6baf4 */
+
     /* setPopupType @ELF 0x29e14 (bl @0x387f8/0x38f4e/0x38966/0x390c8):
      * r0 = 0x15 en todas las ramas de forja. Hook: NULL = solo registro. */
     void (*set_popup_type)(int t);
@@ -1527,5 +1554,74 @@ void shop_draw_forge_inchant(Shop *s);
  * al_recipes NULL -> id 0 (sin gate). */
 int shop_get_item_select_index(const Shop *s);
 int shop_handle_forge(Shop *s, int type);
+
+/* --- u25 utilidades A2 (TIENDA/ALQUIMIA/CRAFT) ---
+ * isRecipeAll @ELF 0x64fc0..0x64fd6 (Ghidra 0x74fc0): r3 = *(GOT
+ *   0x794b8 -> 0x110c50) (ldr [pc,#0x14] @0x64fc0 + add r3,pc @0x64fc4
+ *   + ldr @0x64fc6, W@0x64fd8 = 0x144f0); bucle r2 = 0..0x1d: r0 =
+ *   (u8)t[r2] @0x64fc8, == 0 -> bx lr con r0 = 0 (el byte, siempre 0)
+ *   @0x64fcc; bucle completo -> movs r0,#1 @0x64fd4. Devuelve 1 sii los
+ *   0x1e primeros bytes de la tabla son != 0.
+ * initUsingCrystalSlotInfo @ELF 0x65004..0x65012 (Ghidra 0x75004): r2 =
+ *   -1 (movs #1 + rsbs @0x65006-8); r3 = *(GOT 0x79d84 -> 0x11c914)
+ *   (ldr [pc,#0xc] @0x65004 + add r3,pc @0x650a, W@0x65014 = 0x14d76);
+ *   strh r2,[r3] @0x650e y strh r2,[r3,#2] @0x6510: (s16)[0] = -1 y
+ *   (s16)[1] = -1.
+ * getCrystalSocketCount @ELF 0x6436c..0x643ac (Ghidra 0x7436c): item ==
+ *   0 -> movs #1 + rsbs -> -1 @0x643a8-aa; id = (s16)*item (ldrsh
+ *   @0x64376); r2 = id*9 (lsls #3 + adds @0x6437c-80); r0 = (s8)
+ *   itemdb[id*9] (ldrsb [r2,r3] @0x64380, itemdb = *(GOT 0x792e0,
+ *   W@0x643b0 = 0x14f64); helper bl 0x63b3c @0x64382: (u8)v <= 0x10 ->
+ *   1 (lsls #24/lsrs #24 + cmp #0x10 + adcs @0x63b3c-46, vecino de
+ *   getItemSellPrice 0x63b4c); 0 -> -1 @0x64386-8a; n = (s8)item[4]
+ *   (movs #4 + ldrsb @0x6438a-e); bucle r3 = 0..n-1: gem = (s16)
+ *   item[6 + 2*i] (movs #6 + ldrsh @0x64394-6, r4 += 2 @0x6439a);
+ *   cuenta gem != -1 (mvns + lsrs #31 @0x6439c-9e: ~gem < 0 sii
+ *   gem >= 0; -1 = socket vacio). Devuelve gem sockets ocupados.
+ * shopItemReset @ELF 0x65f00..0x65f62 (Ghidra 0x75f00): GOT base r3 =
+ *   0x65f0c + W@0x65f64 (0x13fa8); *(u8*)*(GOT 0x79750) = 0 (strb
+ *   @0x65f10, W@0x65f68); *(u8*)*(GOT 0x79758) = 0 (strb @0x65f16,
+ *   W@0x65f6c); n_a = (s8)*(u8*)*(GOT 0x79b8c) (ldrb+sx @0x65f1c-24,
+ *   W@0x65f74... ldr [pc,#0x54] @0x65f18 -> literal 0x65f70 =
+ *   0xfffffcd8 -> slot 0x79b8c); bucle i < n_a: (s16)recs_a[i*0x6a] =
+ *   -1 (strh r4 @0x65f2c, r4 = -1 rsbs @0x65f0e, recs_a = *(GOT
+ *   0x79754), W@0x65f74 = 0xfffff8a0); n_b = (s8)*(u8*)*(GOT 0x79b90)
+ *   (W@0x65f78 = 0xfffffcdc); bucle i < n_b: (s16)recs_b[i*0x6a] = -1
+ *   (strh @0x65f54, recs_b = *(GOT 0x7975c), W@0x65f7c = 0xfffff8a8).
+ * getItemIdInShop @ELF 0x65dd0..0x65ee4 (Ghidra 0x75dd0): GOT base r5 =
+ *   0x65dde + W@0x65ee8 (0x140d6) = 0x79eb4. (int)p0 < 0 -> return -1
+ *   (cmp/bge @0x65ddc-e0; tail ldr r3,[pc,#0x1c] @0x65edc -> literal
+ *   0x65efc = 0xffff). base = *(u32*)*(GOT 0x79318 -> 0x11181c) + 0x90
+ *   (ldr r6,[r5,r3] @0x65de4, W@0x65eec = 0xfffff464 -> slot 0x79318;
+ *   ldr r3,[r6] + adds #0x90 @0x65de6-8); id = (s16)*base (ldrsh
+ *   @0x65dec); q1 = id / 15 (blx 0x6e9b8 = __aeabi_idiv, r1 = 0xf
+ *   @0x65df0; veneer b 0x6f060); r4 = (q1+1)*15 (adds #1 + lsls #4 +
+ *   subs @0x65df4-8); r7 = r4 + getRandom(7) (movs #7 + bl 0x6baf4
+ *   @0x65dfa-fc); r6b = getRandom(2) @0x65e04-0a; si r7 > 0x63 -> r7 =
+ *   0x63, r4 = 0x5a @0x65e10-30 (bgt); si no: r4 = (id/15)*15 (ldrsh +
+ *   blx idiv + lsls #4/subs @0x65e14-20), r4 -= r6b, r4 -= 2, y si r4
+ *   == -1 -> 0 (subs/mvns/asrs/ands @0x65e22-2a). Bucle 1 (i =
+ *   0..867, ip = W@0x65ef4 = 0x5828, r3 += 0x1a / r2 += 9
+ *   @0x65e70-6): match = (s8)itemdb[i*9] == p0 @0x65e44-4a && (s8)
+ *   itemdb[i*9+1] == p1 @0x65e4c-54 (itemdb = *(GOT 0x792e0),
+ *   W@0x65ef0 = 0xfffff42c -> slot 0x792e0); ventana v = (s16)Y[i*0x1a
+ *   + 6] @0x65e5c-e (Y = *(GOT 0x795f0 -> 0xe7bc2), W@0x65ef8 =
+ *   0xfffff73c -> slot 0x795f0); r4 <= v <= r7 -> count++ (u16)
+ *   @0x65e62-6e. count == 0 -> -1 @0x65e7a-c. target = getRandom((s16)
+ *   count) + 1 @0x65e7e-8a. Bucle 2 (mismo match/ventana, seen u16
+ *   @0x65eba-e): seen == target -> return (s16)i (lsls/asrs r3
+ *   @0x65ede-e2). Fin -> -1 (tail 0x65edc).
+ * Sustituciones documentadas: recipe_all_110c50 NULL -> return 0;
+ *   crystal_slot_11c914 NULL -> sin escritura; itemdb NULL en
+ *   getCrystalSocketCount -> -1 (el original crashearia); reset_* /
+ *   gis_* NULL -> sin escritura / return -1; get_random NULL -> 0
+ *   (determinista). Helper 0x64fdc (contiguo a isRecipeAll, escanea
+ *   150 records (s16) de items_120646 via GOT 0x79314, id < 0 -> 0):
+ *   fuera de la lista A2, no portado. */
+int shop_is_recipe_all(const Shop *s);
+void shop_init_using_crystal_slot_info(Shop *s);
+int shop_get_crystal_socket_count(const Shop *s, const void *item);
+void shop_item_reset(Shop *s);
+int shop_get_item_id_in_shop(Shop *s, int p0, int p1);
 
 #endif /* SHOP_H */

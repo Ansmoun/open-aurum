@@ -2091,6 +2091,13 @@ def main():
         assert got == want, ("cardall", ids, got, want)
         checks += 1
 
+    # initUsingCrystalSlotInfo @0x65004: -1 en ambos shorts de 0x11c914.
+    for a, b in ((0, 0), (123, -45), (-1, -1), (32767, -32768)):
+        got = run("icsi", a, b)
+        want = "-1 -1"
+        assert got == want, ("icsi", a, b, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

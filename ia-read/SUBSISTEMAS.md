@@ -111,7 +111,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x65dd0 | 0x75dd0 | `getItemIdInShop` | FALTANTE | — |
 | 0x63b4c | 0x73b4c | `getItemSellPrice` | PORTADA | item.c, item.h, main.c … |
 | 0x37b5c | 0x47b5c | `handleShopPopup` | PORTADA | main.c, shop.c, shop.h |
-| 0x65004 | 0x75004 | `initUsingCrystalSlotInfo` | FALTANTE | — |
+| 0x65004 | 0x75004 | `initUsingCrystalSlotInfo` | PORTADA | inventory.c, inventory.h |
 | 0x64fc0 | 0x74fc0 | `isRecipeAll` | PORTADA | inventory.c, inventory.h |
 | 0x654dc | 0x754dc | `moveItemShopToInven` | PORTADA | main.c, shop.c, shop.h |
 | 0x62840 | 0x72840 | `removeShopItem` | PORTADA | shop.c, shop.h |

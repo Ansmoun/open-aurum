@@ -129,6 +129,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110efc | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
 | 0x110efe | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement; lector getFoodGroupItemId @0x63a56 (s16 sel -> MAP_DATA*0x24) (+1) |
 | 0x110c50 | - u8[30] flags de slots de receta; lector isRecipeAll @0x64fc0 (GOT 0x794b8): 1 si los 30 son != 0 (+1) |
+| 0x11c914 | - short[2] seleccion de slot de cristal en uso; writer initUsingCrystalSlotInfo @0x65004 (GOT 0x79d84): -1 en ambos (+1) |
 | 0x10670c | - tick de campo s32 (GOT 0x79458); la maquina de recarga lo resetea a 0 en los pasos 1..6 (str r3 @0x557aa..0x55808) (+1) |
 | 0x106731 | - u8 que el paso 7 del loader pone a 0xff (strb @0x558da; GOT 0x799dc) (+1) |
 | 0x106734 | - s32 lado B del bloque final del paso 8 (GOT 0x79bc0): if (B - A > 0xc8) fn_4cfb8.. y copia final B = A (str @0x55b36) (+1) |

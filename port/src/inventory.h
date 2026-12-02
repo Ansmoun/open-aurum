@@ -825,3 +825,15 @@ int inven_get_crystal_socket_count(const short *rec);
 extern unsigned char inven_recipe_slot_used[30];   /* 0x110c50 */
 int inven_is_recipe_all(void);
 int inven_is_card_all(void);
+
+/* ------------------------------------------------------------------ */
+/* SS17 (u17): initUsingCrystalSlotInfo @0x65004 (ELF; forma Ghidra
+ * +0x10000).
+ *
+ * void initUsingCrystalSlotInfo(void): escribe -1 (movs/rsbs
+ *   @0x65006..08) en los 2 shorts de la global nueva 0x11c914 (GOT
+ *   ELF 0x79d84, inven_using_crystal_sel[2]): strh @0x6500e y
+ *   strh [r3,#2] @0x65010. Sin retorno.
+ */
+extern short inven_using_crystal_sel[2];       /* 0x11c914 */
+void inven_init_using_crystal_slot_info(void);

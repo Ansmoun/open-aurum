@@ -1008,6 +1008,14 @@ int main(int argc, char **argv)
         printf("%d\n", inven_is_card_all());
         return 0;
     }
+    if (!strcmp(argv[1], "icsi") && argc == 4) {
+        inven_using_crystal_sel[0] = (short)atoi(argv[2]);
+        inven_using_crystal_sel[1] = (short)atoi(argv[3]);
+        inven_init_using_crystal_slot_info();
+        printf("%d %d\n", inven_using_crystal_sel[0],
+               inven_using_crystal_sel[1]);
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

@@ -1908,3 +1908,17 @@ int inven_is_card_all(void)
     }
     return 1;                                       /* movs r0,#1 @0x64ff6 */
 }
+
+/* ============ SS17 (u17): initUsingCrystalSlotInfo ====================== */
+
+short inven_using_crystal_sel[2];            /* 0x11c914 (GOT ELF 0x79d84) */
+
+/* initUsingCrystalSlotInfo @0x65004 (ELF, Thumb, verificado con
+ * capstone): r3 = *(GOT 0x79d84) = 0x11c914; r2 = -1 (movs/rsbs
+ * @0x65006..08); strh r2,[r3] @0x6500e y strh r2,[r3,#2] @0x65010.
+ * Sin retorno (bx lr). */
+void inven_init_using_crystal_slot_info(void)
+{
+    inven_using_crystal_sel[0] = -1;                /* strh @0x6500e */
+    inven_using_crystal_sel[1] = -1;                /* strh [r3,#2] @0x65010 */
+}

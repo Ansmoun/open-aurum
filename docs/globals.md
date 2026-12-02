@@ -168,7 +168,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110f00 | - status aux u8 (GOT 0x79378): r3 de setGameStatusGamePlaying = (modo!=0 && modo!=2) ? modo : *0x110f00; todos los casos escriben r3 (@0x4a906..0x4a9d4) (+1) |
 | 0x110f01 | - modo de updateGamePlaying u8 (GOT 0x79374): 0 = loader, 1 = playing, 2 = dialogo; escrito por setGameStatusGamePlaying @0x4a8c4 (+1) |
 | 0x110f03 | - s32 lado A del bloque final del paso 8 (GOT 0x79b1c; ldr @0x55b08) (+1) |
-| 0x110f05 | - u8 (GOT 0x79368); setGameStatusGamePlaying case 1 escribe 8 (movs r2,#8 @0x4a914) (+1) |
+| 0x110f05 | - u8 (GOT 0x79368); setGameStatusGamePlaying case 1 escribe 8 (movs r2,#8 @0x4a914) (+1); u45 useSkill @0x67674 lo lee (ldrb @0x576e6 ELF) y en el camino del heroe, si `(s8)*b_a != 8` escribe 8 en 0x110f05 y 0x110f04 (strb @0x576f2/0x576f8 ELF) |
 | 0x11c3fc | - s32; setGameStatusGamePlaying case 0 escribe -1 (rsbs/str @0x4a94e..58) (+1) |
 | 0x11c41c | - s32; setGameStatusGamePlaying case 1 y paso 7 escriben 1 (str @0x4a924/0x558e2) (+1) |
 | 0x7d01c | - presupuesto de frames u32 (GOT 0x798c8): el paso 8 escribe 0xe1<<6 = 0x3840, o 0x4650 si *0x1062e8 != 0 (@0x55a16..2c) (+1) |
@@ -1715,3 +1715,5 @@ sumar los offsets negativos del literal pool de la funcion.
 | 0x110a38 | **u44 A3**: byte de gate escrito 0x14 por el tail del heroe de skillHitUnit cuando `*pb < 0x80` (strb @0x5317e ELF via *(GOT 0x79390)). |
 | 0x7cd78 | **u44 A3**: rango^2 de searchAndSetEnemyTarget (int, .data valor estatico 0x3e04 = 15876): skillHitUnit @0x530fa aprox lo pasa como 4o arg (ldr r3,[r7,r3] via *(GOT 0x79b64)); enemyai.c ya lo modelaba (fila de M2c). |
 | 0x795cc | **u44 A3**: slot GOT de SKILL_DATA (estatico 0xe339e): skillHitUnit lee el sfx `(s16)tbl[skill*0x1a+0xa]` @0x53104-14 ELF (>= 0 -> play); checkActivatedSkillBuff @0x677ec usa el kind s8 @+4 de la misma tabla (stride 0x1a). |
+| 0x110a0c | **u45 A3**: pick byte de useSkill (u8, .bss, GOT 0x79a78): useSkill @0x67674 escribe `*pb = u[0]` (strb @0x576da ELF) justo despues de `u[0x98] = (u8)skill` (strb @0x576cc) y antes del ramal del heroe. NOTA: es un byte DISTINTO del 0x110a39 de skillHitUnit (GOT 0x7938c). |
+| 0x110f04 | **u45 A3**: gate byte_b (u8, .bss, GOT 0x7936c): useSkill @0x67674 en el camino del heroe, si `(s8)*(GOT 0x79368 -> 0x110f05) != 8` escribe 8 en ambos bytes, orden 0x110f05 primero (strb @0x576f2) y 0x110f04 despues (strb @0x576f8 ELF). |

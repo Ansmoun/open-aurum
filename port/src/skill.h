@@ -85,3 +85,22 @@ int skill_check_can_use_map(const SkillObjEnv *env);
 void skill_init_buff(unsigned char *b);
 void skill_update_buff(unsigned char *b);
 void skill_update_buffs(unsigned char *u, void (*delete_pet)(int));
+
+/* useSkill @0x67674 (u45): cast de skill activa. skill_use_tbl =
+ * SKILL_DATA (stride 0x1a, kind s16 @+4); pick/gate bytes =
+ * *(GOT 0x79a78) -> 0x110a0c y *(GOT 0x79368/0x7936c) ->
+ * 0x110f05/0x110f04; make_skill_effect = makeSkillEffect @0x66cd0
+ * (u46, NULL = no-op neutro). */
+struct BladeEnv;
+typedef struct SkillUseEnv {
+    const unsigned char *skill_use_tbl;
+    unsigned char leader_idx;        /* isHeroUnit @0x68d48 */
+    unsigned char *pick_byte;
+    unsigned char *gate_byte_a;
+    unsigned char *gate_byte_b;
+    void *ud;
+    void (*set_status)(void *ud, unsigned char *u, int st);
+    void (*make_skill_effect)(void *ud, unsigned char *u);
+} SkillUseEnv;
+int skill_use(const SkillUseEnv *env, const struct BladeEnv *benv,
+              unsigned char *u, int skill);

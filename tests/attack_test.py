@@ -1751,6 +1751,197 @@ sim.kindbyte = 2                  # maxdmg[(s8)2*4] = maxdmg[8]
 skhit_set_adrow(sim, 5, 100, 0)
 skhit_case("maxdmg", 5, 10, sim)
 
+# ==== usk: useSkill @0x67674 (ELF 0x57674, u45) ============================
+# Driver CLI: paperdoll <assets> useskill <skill> [flags]. Sin RNG.
+
+
+class UskSim:
+    def __init__(self):
+        self.u = Unit(0)
+        self.u.b[0] = 0
+        self.skilluse = bytearray(0x62 * 0x1A)
+        self.my = bytearray(98)
+        self.adl = bytearray(98)
+        self.st = bytearray(98 * 0x1A)
+        self.ad = bytearray(0x3F * 0xE)
+        self.leader = 0
+        self.pick = 0
+        self.gatea = 0
+        self.gateb = 0
+        self.sets = []
+
+    def set(self, off, val, wide=1):
+        self.sets.append("0:0x%x:%d%s" % (off, val,
+                                          ":2" if wide == 2 else ""))
+
+
+def usk_require_mp(sim, sid, lvl):
+    """getActiveSkillRequireMp @0x675f0 (via BladeEnv del driver)."""
+    ty = s8(sim.st[sid * 0x1A])
+    if ty == 1:
+        return 0
+    idx = -1
+    for i in range(0x3F):
+        if s16(struct.unpack_from("<H", sim.ad, i * 0xE)[0]) == sid:
+            idx = i
+            break
+    if idx < 0:
+        return 0
+    row = idx * 0xE
+    mp = s16(struct.unpack_from("<h", sim.ad, row + 2)[0]) * lvl + \
+        s16(struct.unpack_from("<h", sim.ad, row + 4)[0])
+    if s8(sim.my[0x4C]) > 0:
+        lvl4c = s8(sim.my[0x4C]) + s8(sim.adl[0x4C])
+        i = -1
+        for k in range(0x3F):
+            if s16(struct.unpack_from("<H", sim.ad, k * 0xE)[0]) == 0x4C:
+                i = k
+                break
+        if i >= 0:
+            r = i * 0xE
+            v3 = s16(struct.unpack_from("<h", sim.ad, r + 6)[0])
+            v2 = s16(struct.unpack_from("<h", sim.ad, r + 8)[0])
+            v = lvl4c * v3 + v2
+        else:
+            v = 0
+        mp += trunc_div(mp * v, -100)
+    return mp
+
+
+def usk_mirror(sim, skill):
+    """Espejo independiente de useSkill @0x67674."""
+    L = []
+    u = sim.u
+    if s8(u.b[0x96]) == 0xB:
+        return L, 0
+    if s16(struct.unpack_from("<H", sim.skilluse,
+                              skill * 0x1A + 4)[0]) == 1:
+        return L, 0
+    hero = u.b[0] == sim.leader
+    if hero:
+        lvl = s8(sim.my[skill]) + s8(sim.adl[skill])
+        mp = usk_require_mp(sim, skill, lvl)
+        if mp > u.s32(0x24):
+            return L, 0
+        rest = u.s32(0x24) - mp
+        u.w32(0x24, rest if rest >= 0 else 0)
+    u.b[0x98] = skill & 0xFF
+    sim.pick = u.b[0]
+    if not hero:
+        return L, 0
+    if s8(sim.gatea) != 8:
+        sim.gatea = 8
+        sim.gateb = 8
+    if u.b[0x96] != 0xB:
+        u.w16(0xAC, 0)
+    u.b[0x96] = 0xB
+    L.append("STATUS %d 11" % u.b[0])
+    L.append("SKILLEFFECT %d" % (skill & 0xFF))
+    return L, 1
+
+
+def usk_case(tag, skill, sim):
+    for tok in sim.sets:
+        parts = tok.split(":")
+        off = int(parts[1], 0)
+        val = int(parts[2], 0)
+        wide = int(parts[3], 0) if len(parts) > 3 else 1
+        if wide == 2:
+            sim.u.w16(off, val)
+        else:
+            sim.u.b[off] = val & 0xFF
+    flags = ["leader=%d" % sim.leader]
+    if sim.pick:
+        flags.append("pick=%d" % sim.pick)
+    if sim.gatea:
+        flags.append("gatea=%d" % sim.gatea)
+    if sim.gateb:
+        flags.append("gateb=%d" % sim.gateb)
+    if sim.sets:
+        flags.append("set=" + ",".join(sim.sets))
+    for name, buf in (("skilluse", sim.skilluse), ("my", sim.my),
+                      ("adl", sim.adl), ("st", sim.st), ("ad", sim.ad)):
+        if any(buf):
+            flags.append("%s=%s" % (name, bytes(buf).hex()))
+    p = subprocess.run([BIN, ASSETS, "useskill", str(skill)] + flags,
+                       capture_output=True, text=True)
+    lines, ret = usk_mirror(sim, skill)
+    u = sim.u
+    want = list(lines)
+    want.append("RC %d" % ret)
+    want.append("MP %d" % u.s32(0x24))
+    want.append("U98 %d" % u.b[0x98])
+    want.append("PICK %d" % sim.pick)
+    want.append("GATES %d %d" % (sim.gatea, sim.gateb))
+    if p.stdout.splitlines() != want or p.returncode != 0:
+        FAILS.append("usk_%s" % tag)
+        print("FALLA usk %s (rc=%d)" % (tag, p.returncode))
+        got = p.stdout.splitlines()
+        for i in range(max(len(got), len(want))):
+            g = got[i] if i < len(got) else "<falta>"
+            w = want[i] if i < len(want) else "<falta>"
+            if g != w:
+                print("  linea %d: got %r want %r" % (i, g, w))
+    else:
+        print("OK usk_%s" % tag)
+
+
+def usk_adrow(sim, idx, cost, flat, v3=None, v2=None, row=0):
+    off = row * 0xE
+    struct.pack_into("<h", sim.ad, off, idx)
+    struct.pack_into("<h", sim.ad, off + 2, cost)
+    struct.pack_into("<h", sim.ad, off + 4, flat)
+    if v3 is not None:
+        struct.pack_into("<h", sim.ad, off + 6, v3)
+        struct.pack_into("<h", sim.ad, off + 8, v2 or 0)
+
+
+# --- gates ---------------------------------------------------------------
+sim = UskSim(); sim.set(0x96, 11)
+usk_case("gate_casting", 5, sim)
+sim = UskSim(); sim.skilluse[5 * 0x1A + 4] = 1
+usk_case("gate_kind1", 5, sim)
+
+# --- MP del heroe --------------------------------------------------------
+sim = UskSim(); sim.set(0x24, 10, 2)
+usk_adrow(sim, 5, 50, 20)
+usk_case("mp_insuf", 5, sim)
+sim = UskSim(); sim.set(0x24, 200, 2)
+usk_adrow(sim, 5, 50, 20)
+usk_case("mp_ok", 5, sim)
+sim = UskSim(); sim.set(0x24, 20, 2)
+usk_adrow(sim, 5, 50, 20)
+usk_case("mp_exacto", 5, sim)
+sim = UskSim(); sim.set(0x24, 200, 2)
+usk_adrow(sim, 5, 50, 20)
+sim.my[5] = 2
+usk_case("mp_lvl2", 5, sim)
+sim = UskSim(); sim.set(0x24, 200, 2)
+usk_adrow(sim, 5, 50, 20)
+usk_adrow(sim, 0x4C, 0, 0, v3=50, v2=0, row=1)
+sim.my[0x4C] = 1
+usk_case("mp_desc_4c", 5, sim)
+
+# --- no-heroe y pick/gates ------------------------------------------------
+sim = UskSim(); sim.leader = 5
+sim.set(0x24, 200, 2)
+usk_adrow(sim, 5, 50, 20)
+usk_case("nonhero", 5, sim)
+sim = UskSim(); sim.set(0x24, 200, 2)
+usk_adrow(sim, 5, 50, 20)
+sim.gatea = 2
+sim.gateb = 3
+usk_case("gates_set", 5, sim)
+sim = UskSim(); sim.set(0x24, 200, 2)
+usk_adrow(sim, 5, 50, 20)
+sim.gatea = 8
+sim.gateb = 3
+usk_case("gates_ya8", 5, sim)
+sim = UskSim(); sim.set(0x24, 200, 2)
+usk_adrow(sim, 5, 50, 20)
+sim.pick = 7
+usk_case("pick_previo", 5, sim)
+
 if FAILS:
     print("FALLOS: %s" % ", ".join(FAILS))
     sys.exit(1)

@@ -13,6 +13,7 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "blade.h"
 #include "combat.h"
 #include "skill.h"
 
@@ -408,4 +409,60 @@ void skill_update_buffs(unsigned char *u, void (*delete_pet)(int))
     }
     for (int i = 0; i < 4; i++)
         skill_update_buff(u + 0x1a8 + (size_t)i * 0xc);
+}
+
+/* useSkill @0x67674 (ELF 0x57674, u45): cast de skill activa.
+ * Gates (0x57686..0x5769e): (s8)u[0x96] == 0xb (ya casteando) o
+ * (s16)SKILL_DATA[skill*0x1a+4] == 1 (kind 1, via *(GOT 0x795cc))
+ * -> return 0. El heroe (u[0] == leader, isHeroUnit @0x68d48) paga
+ * MP: lvl = (s8)my[skill] + (s8)add[skill] (*(GOT 0x795ec/0x797ec) ->
+ * 0x11c37f/0x11c31d); mp = getActiveSkillRequireMp(skill, lvl)
+ * (bl 0x575f0); si *(int*)(u+0x24) < mp -> 0; resto = total - mp,
+ * clamp a 0 (0x576bc..ca). Luego u[0x98] = (u8)skill (0x576cc-d0) y
+ * byte 0x110a0c = u[0] (strb @0x576da via *(GOT 0x79a78)). Camino del
+ * heroe (0x576dc..0x57708): si (s8)*0x110f05 != 8 -> *0x110f05 = 8 y
+ * *0x110f04 = 8 (strb @0x576f2/0x576f8 via *(GOT 0x79368/0x7936c));
+ * setUnitStatus(u, 0xb) (bl 0x58df0); makeSkillEffect(u) (bl
+ * 0x56cd0); return 1. Return 0 en los demas caminos. */
+int skill_use(const SkillUseEnv *env, const struct BladeEnv *benv,
+              unsigned char *u, int skill)
+{
+    int hero, lvl, mp, rest;
+
+    if ((signed char)u[0x96] == 0xb)
+        return 0;
+    if (env->skill_use_tbl &&
+        rd_s16(env->skill_use_tbl, skill * 0x1a + 4) == 1)
+        return 0;
+    hero = (u[0] == env->leader_idx);
+    if (hero) {
+        lvl = (benv->my_skill_lvl_tbl
+                   ? (int)(signed char)benv->my_skill_lvl_tbl[skill]
+                   : 0) +
+              (benv->add_skill_lvl_tbl
+                   ? (int)(signed char)benv->add_skill_lvl_tbl[skill]
+                   : 0);
+        mp = blade_get_active_skill_require_mp(benv, skill, lvl);
+        if (mp > *(int *)(u + 0x24))
+            return 0;
+        rest = *(int *)(u + 0x24) - mp;
+        if (rest < 0)
+            rest = 0;
+        *(int *)(u + 0x24) = rest;
+    }
+    u[0x98] = (unsigned char)skill;
+    if (env->pick_byte)
+        *env->pick_byte = u[0];
+    if (!hero)
+        return 0;
+    if (env->gate_byte_a && (signed char)*env->gate_byte_a != 8) {
+        *env->gate_byte_a = 8;
+        if (env->gate_byte_b)
+            *env->gate_byte_b = 8;
+    }
+    if (env->set_status)
+        env->set_status(env->ud, u, 0xb);
+    if (env->make_skill_effect)
+        env->make_skill_effect(env->ud, u);
+    return 1;
 }

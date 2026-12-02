@@ -122,6 +122,12 @@ class Model:
             "qd": [0] * 3,
         }
         self.lexist = 0
+        # unidad 7: globals de getItemUseDataType/Idx + getItemListFromData
+        self.itbl = {"ut": bytearray(34 * 8), "ux": bytearray(34 * 8),
+                     "sd": bytearray(17 * 4)}
+        self.ivars = {"sel": 0, "cur": 0, "max": 0, "dptr16": 0,
+                      "idinven": 0, "a": 0, "b2": 0}
+        self.iarena = None
 
     def reset(self):
         self.buf = bytearray(0x1000)
@@ -677,6 +683,65 @@ class Model:
         self.trace = tr
         return 1 if fail else 0
 
+    # ---- unidad 7: getItemUseDataType/Idx + freeTmpItemInven +
+    # getItemListFromData (ELF 0x630f8 / 0x63124 / 0x638dc / 0x6392c) ----
+    def get_item_use_data_type(self, item_id):
+        for i in range(0x22):
+            e = self.itbl["ut"][i * 8:i * 8 + 8]
+            if s16le(bytes(e[0:2])) == item_id:
+                return e[2] - 0x100 if e[2] >= 0x80 else e[2]
+        return -1
+
+    def get_item_use_data_idx(self, item_id):
+        for i in range(0x22):
+            e = self.itbl["ux"][i * 8:i * 8 + 8]
+            if s16le(bytes(e[0:2])) == item_id:
+                return i - 0x100 if i >= 0x80 else i
+        return -1
+
+    def free_tmp_item_inven(self):
+        tr = []
+        if self.ivars["a"] != 0:
+            self.ivars["a"] = self.ivars["b2"]
+            tr.append("F")
+            self.ivars["a"] = 0
+        if self.ivars["idinven"] != 0:
+            self.ivars["idinven"] = self.ivars["dptr16"]
+            tr.append("F")
+            self.ivars["idinven"] = 0
+        return tr
+
+    def get_item_list_from_data(self, item_id):
+        tr = self.free_tmp_item_inven()
+        self.trace = tr
+        self.ivars["sel"] = 0
+        self.ivars["cur"] = 0
+        self.ivars["max"] = 0x60
+        tr.append("A 192")
+        arr = bytearray(0xc0)
+        self.iarena = arr
+        self.ivars["dptr16"] = 1
+        self.ivars["idinven"] = 1
+        i = 0
+        while True:
+            mx = self.ivars["max"]
+            if mx >= 0x80:
+                mx -= 0x100
+            ii = i - 0x10000 if i >= 0x8000 else i
+            if not (mx > ii):
+                break
+            arr[i * 2:i * 2 + 2] = b"\xff\xff"
+            i += 1
+        for i in range(0, 0x44, 4):
+            e = self.itbl["sd"][i:i + 4]
+            if s16le(bytes(e[0:2])) == item_id:
+                idx = self.ivars["cur"]
+                if idx >= 0x80:
+                    idx -= 0x100
+                arr[idx * 2:idx * 2 + 2] = e[2:4]
+                self.ivars["cur"] = (self.ivars["cur"] + 1) & 0xFF
+        return item_id
+
     # ---- unidad 4: loadData @0x5d9b0 (ELF) ----
     @staticmethod
     def _first_free(arr, cap, cnt):
@@ -1044,6 +1109,27 @@ def run_script(m, script):
             L = m.lst
             expected.append("E %d %s" % (L["idx"] & 0xFF,
                 " ".join(str(x) for x in L["list"][0:30])))
+        elif cmd == "usetbl":
+            tbl = parts[1]; i = int(parts[2], 0); v = int(parts[3], 0)
+            m.itbl[tbl][i] = v & 0xFF
+        elif cmd == "usetg":
+            m.ivars[parts[1]] = int(parts[2], 0) & 0xFFFFFFFF
+        elif cmd == "udt":
+            expected.append("R %d" % m.get_item_use_data_type(int(parts[1])))
+        elif cmd == "udi":
+            expected.append("R %d" % m.get_item_use_data_idx(int(parts[1])))
+        elif cmd == "gilf":
+            ret = m.get_item_list_from_data(int(parts[1]))
+            expected.extend(m.trace)
+            expected.append("R %d" % ret)
+        elif cmd == "idump":
+            expected.append(hexs(m.iarena, 0xc0))
+        elif cmd == "gdump":
+            v = m.ivars
+            expected.append("G %d %d %d %d %d %d %d" %
+                (v["sel"], v["cur"], v["max"],
+                 1 if v["dptr16"] else 0, 1 if v["idinven"] else 0,
+                 1 if v["a"] else 0, 1 if v["b2"] else 0))
         else:
             raise ValueError(cmd)
     return expected
@@ -1585,6 +1671,62 @@ def main():
         ["lexist", "0"],
         ["ll"],
         ["ldumpl"],
+    ])
+
+    # S29: getItemUseDataType + getItemUseDataIdx sobre tablas
+    # sinteticas (incluye id negativo s16 y no-match -> -1)
+    s29 = [["init"]]
+    for off, val in ((24, 0x03), (25, 0x03), (26, 2),
+                     (64, 0x05), (65, 0x03), (66, 7),
+                     (272 - 8, 0xFF), (272 - 7, 0xFF), (272 - 6, 9)):
+        s29.append(["usetbl", "ut", str(off), str(val)])
+    for off, val in ((40, 0x05), (41, 0x03),
+                     (33 * 8, 0xFF), (33 * 8 + 1, 0xFF)):
+        s29.append(["usetbl", "ux", str(off), str(val)])
+    s29 += [["udt", "771"], ["udt", "773"], ["udt", "768"],
+            ["udt", "-1"], ["udi", "773"], ["udi", "-1"],
+            ["udi", "999"]]
+    ok &= scenario("S29 use data type/idx", s29)
+
+    # S30: getItemListFromData primera llamada: free silencioso (vars a
+    # 0), A 192, init 96 words ffff, scan de SHOP_DATA grupo 0 (3 ids);
+    # gdump: dptr16/idinven activos, a/b2 en 0
+    s30 = [["init"]]
+    for k, (g, iid) in enumerate(((0, 768), (0, 769), (0, 770),
+                                  (0, 771), (1, 778), (2, 783))):
+        o = k * 4
+        s30 += [["usetbl", "sd", str(o), str(g & 0xFF)],
+                ["usetbl", "sd", str(o + 1), str((g >> 8) & 0xFF)],
+                ["usetbl", "sd", str(o + 2), str(iid & 0xFF)],
+                ["usetbl", "sd", str(o + 3), str((iid >> 8) & 0xFF)]]
+    s30 += [["gilf", "0"], ["idump"], ["gdump"]]
+    ok &= scenario("S30 getItemListFromData grupo 0", s30)
+
+    # S31: segunda llamada: free del par B (F), dptr16 queda colgando
+    # (quirk), array reiniciado; grupo 2 (1 id); grupo 1 (1 id)
+    ok &= scenario("S31 getItemListFromData re-llamada", [
+        ["init"],
+        ["usetbl", "sd", "0", "0"], ["usetbl", "sd", "2", "253"],
+        ["usetbl", "sd", "3", "3"],
+        ["usetbl", "sd", "16", "2"], ["usetbl", "sd", "18", "15"],
+        ["usetbl", "sd", "19", "3"],
+        ["usetbl", "sd", "4", "1"], ["usetbl", "sd", "6", "10"],
+        ["usetbl", "sd", "7", "3"],
+        ["gilf", "0"], ["idump"], ["gdump"],
+        ["gilf", "2"], ["gdump"],
+        ["gilf", "1"], ["idump"], ["gdump"],
+    ])
+
+    # S32: ids duplicados en SHOP_DATA: el contador crece por cada match
+    # (escritura en arr[(int8)*cur]) y sel_tmp_idx se pone a 0
+    ok &= scenario("S32 getItemListFromData duplicados", [
+        ["init"],
+        ["usetg", "sel", "9"], ["usetg", "cur", "200"],
+        ["usetg", "max", "5"],
+        ["usetbl", "sd", "0", "3"], ["usetbl", "sd", "2", "1"],
+        ["usetbl", "sd", "4", "3"], ["usetbl", "sd", "6", "2"],
+        ["usetbl", "sd", "8", "3"], ["usetbl", "sd", "10", "3"],
+        ["gilf", "3"], ["idump"], ["gdump"],
     ])
 
     print("save_test: %d checks %s" % (checks, "OK" if ok else "FALLO"))

@@ -875,6 +875,75 @@ static int ds_gitc_h(const void *inven, int cnt, int id)
     return ret;
 }
 
+/* hooks del CLI `shop enckey`/`enctouch` (u18, forgeEnchantKey/Touch):
+ * setItem/searchEmptyIdx/getItemList/canISave (bl 0x64230/0x627ae/
+ * 0x643b4/0x34614). searchEmptyIdx implementado 1:1 desde el asm
+ * @0x627ae-0x627d6: escanea idx = 0..(s8)flag-1 con stride 0x6a,
+ * devuelve el primer idx con (s16)id < 0 (cmp r2,#0; blt @0x627be-c0);
+ * si no hay, -1 (movs r3,#0xff @0x627d0, (s8) @0x627d4-6). */
+static int enc_cis_v;
+static int enc_gil_n;
+static int enc_gil_last;
+static int enc_sei_flag;
+static int enc_sei_ret;
+static int enc_sit_n;
+static int enc_sit_id;
+static int enc_sit_color;
+static char enc_sit_at[0x20];
+static uint8_t enc_item_buf[0x6a];
+static uint8_t enc_equip_buf[0x10][0x6a];
+static uint8_t enc_inv_buf[0x20][0x6a];
+static uint8_t *const enc_equip_base = enc_equip_buf[0];
+static uint8_t *const enc_inv_base = enc_inv_buf[0];
+static uint8_t enc_b49;
+static unsigned char enc_tbuf[0x14];
+
+static void enc_sit_h(void *dst, int id, int color)
+{
+    const uint8_t *d = (const uint8_t *)dst;
+
+    enc_sit_n++;
+    enc_sit_id = id;
+    enc_sit_color = color;
+    if (d >= enc_equip_base &&
+        d < enc_equip_base + sizeof enc_equip_buf)
+        snprintf(enc_sit_at, sizeof enc_sit_at, "e%ld",
+                 (long)(d - enc_equip_base));
+    else
+        snprintf(enc_sit_at, sizeof enc_sit_at, "i%ld",
+                 (long)(d - enc_inv_base));
+}
+
+static int enc_sei_h(const uint8_t *base, int flag)
+{
+    int idx;
+
+    (void)base;
+    enc_sei_flag = flag;
+    for (idx = 0; idx < (int)(int8_t)(uint8_t)flag; idx++) {
+        int id = (int16_t)(enc_inv_base[idx * 0x6a] |
+                           (enc_inv_base[idx * 0x6a + 1] << 8));
+
+        if (id < 0) {
+            enc_sei_ret = idx;
+            return idx;
+        }
+    }
+    enc_sei_ret = -1;
+    return -1;
+}
+
+static void enc_gil_h(int n)
+{
+    enc_gil_n++;
+    enc_gil_last = n;
+}
+
+static int enc_cis_h(void)
+{
+    return enc_cis_v;
+}
+
 /* hooks del CLI `shop ccpop` (unidad 8, drawCraftCrystalPopup):
  * tokens A/4/I/J; getPopupArea devuelve un area estatica con x en
  * +8 e y en +0xc. */
@@ -4845,6 +4914,258 @@ int main(int argc, char **argv)
             printf("rate=%d iid=%d\n",
                    shop_get_melting_result_rate(s, mel_id),
                    shop_get_melting_result_item_id(mel_id));
+        } else if (!strcmp(fn, "enckey")) {
+            /* shop enckey [k=v ...] - forgeEnchantKey @ELF 0x37d68 (u18).
+             * bkey= kc= a3d= (0x10ea3d) a3e= e9d0= (0x10e9d0) a40=
+             * (0x10ea40 estado) a92= (0x10ea92 slot equip) b48=
+             * (0x123b48) cis= (retorno canISave, default 1) item=
+             * (bytes del struct 0x6a de 0x11cc42) equip=/inv= (listas
+             * "id:color" por record 0x6a de 0x11e872 / 0x123b4a).
+             * Salidas: estado + gil/sit/sei/cis/spif + ids de equip
+             * (eq=) e inventario (iv=) + b49=. */
+            int ne, nv;
+
+            memset(enc_item_buf, 0, sizeof enc_item_buf);
+            memset(enc_equip_buf, 0, sizeof enc_equip_buf);
+            memset(enc_inv_buf, 0, sizeof enc_inv_buf);
+            enc_cis_v = 1;
+            enc_gil_n = enc_gil_last = 0;
+            enc_sei_flag = enc_sei_ret = 0;
+            enc_sit_n = enc_sit_id = enc_sit_color = 0;
+            enc_sit_at[0] = 0;
+            enc_b49 = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a3e=", 4))
+                    s->g_10ea3e = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    s->g_10e9d0 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a40=", 4))
+                    s->g_10ea40 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a92=", 4))
+                    s->g_10ea92 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "b48=", 4))
+                    s->g_123b48 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "cis=", 4))
+                    enc_cis_v = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "item=", 5)) {
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    while (*p && n < 0x6a) {
+                        enc_item_buf[n++] =
+                            (uint8_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "equip=", 6) ||
+                           !strncmp(a, "inv=", 4)) {
+                    const char *p = a + (a[1] == 'q' ? 6 : 4);
+                    uint8_t (*dst)[0x6a] =
+                        a[1] == 'q' ? enc_equip_buf : enc_inv_buf;
+                    int max = a[1] == 'q' ? 0x10 : 0x20;
+                    int n = 0;
+
+                    while (*p && n < max) {
+                        long id = strtol(p, (char **)&p, 0);
+                        long col = 0;
+
+                        if (*p == ':')
+                            col = strtol(p + 1, (char **)&p, 0);
+                        dst[n][0] = (uint8_t)(id & 0xff);
+                        dst[n][1] = (uint8_t)((id >> 8) & 0xff);
+                        dst[n][0x12] = (uint8_t)col;
+                        if (*p == ',')
+                            p++;
+                        n++;
+                    }
+                }
+            }
+            s->forge_item_11cc42 = enc_item_buf;
+            s->equip_inv_11e872 = enc_equip_base;
+            s->items_123b4a = enc_inv_base;
+            s->ds_cnt_p0 = &enc_b49;
+            s->set_item = enc_sit_h;
+            s->search_empty_idx = enc_sei_h;
+            s->get_item_list = enc_gil_h;
+            s->can_i_save = enc_cis_h;
+            shop_forge_enchant_key(s);
+            printf("a3d=%u a3e=%u\n", s->g_10ea3d, s->g_10ea3e);
+            printf("e9d0=%u a40=%u a92=%u\n",
+                   s->g_10e9d0, s->g_10ea40, s->g_10ea92);
+            printf("e954=%u g754=%u b49=%u\n",
+                   s->g_10ea54, s->g_106754, enc_b49);
+            printf("sps=%d status41=%u\n",
+                   s->set_play_status_106758, s->status_10ea41);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("spif=%d,%d,%d,%d,%d,%d\n", s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("gil=%d,%d sit=%d,%d,%d@%s sei=%d,%d,%d cis=%d,%d\n",
+                   enc_gil_n, enc_gil_last, enc_sit_n, enc_sit_id,
+                   enc_sit_color, enc_sit_at, s->sei_count,
+                   enc_sei_flag, enc_sei_ret, s->cis_count, enc_cis_v);
+            ne = 0x10;
+            nv = 0x20;
+            printf("eq=");
+            for (i = 0; i < ne; i++)
+                printf("%s%d", i ? "," : "",
+                       (int16_t)(enc_equip_buf[i][0] |
+                                 (enc_equip_buf[i][1] << 8)));
+            printf("\niv=");
+            for (i = 0; i < nv; i++)
+                printf("%s%d", i ? "," : "",
+                       (int16_t)(enc_inv_buf[i][0] |
+                                 (enc_inv_buf[i][1] << 8)));
+            printf("\n");
+        } else if (!strcmp(fn, "enctouch")) {
+            /* shop enctouch [k=v ...] - forgeEnchantTouch @ELF 0x37f40
+             * (u18). tx= ty= tst= (touch[0x10]) + split= (ds_split) +
+             * ybase= (ccp_ybase) + a18c= (ds_h) + a190= (ds_w) + el
+             * mismo estado que enckey. Salidas: las de enckey + rects=. */
+            static int enc_split, enc_ybase, enc_w, enc_h;
+            int tx = 0, ty = 0, tst = 0;
+            int ne, nv;
+
+            memset(enc_item_buf, 0, sizeof enc_item_buf);
+            memset(enc_equip_buf, 0, sizeof enc_equip_buf);
+            memset(enc_inv_buf, 0, sizeof enc_inv_buf);
+            enc_split = enc_ybase = enc_w = enc_h = 0;
+            enc_cis_v = 1;
+            enc_gil_n = enc_gil_last = 0;
+            enc_sei_flag = enc_sei_ret = 0;
+            enc_sit_n = enc_sit_id = enc_sit_color = 0;
+            enc_sit_at[0] = 0;
+            enc_b49 = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    enc_split = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    enc_ybase = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "a18c=", 5))
+                    enc_h = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a190=", 5))
+                    enc_w = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a3e=", 4))
+                    s->g_10ea3e = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    s->g_10e9d0 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a40=", 4))
+                    s->g_10ea40 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a92=", 4))
+                    s->g_10ea92 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "b48=", 4))
+                    s->g_123b48 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "cis=", 4))
+                    enc_cis_v = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "item=", 5)) {
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    while (*p && n < 0x6a) {
+                        enc_item_buf[n++] =
+                            (uint8_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "equip=", 6) ||
+                           !strncmp(a, "inv=", 4)) {
+                    const char *p = a + (a[1] == 'q' ? 6 : 4);
+                    uint8_t (*dst)[0x6a] =
+                        a[1] == 'q' ? enc_equip_buf : enc_inv_buf;
+                    int max = a[1] == 'q' ? 0x10 : 0x20;
+                    int n = 0;
+
+                    while (*p && n < max) {
+                        long id = strtol(p, (char **)&p, 0);
+                        long col = 0;
+
+                        if (*p == ':')
+                            col = strtol(p + 1, (char **)&p, 0);
+                        dst[n][0] = (uint8_t)(id & 0xff);
+                        dst[n][1] = (uint8_t)((id >> 8) & 0xff);
+                        dst[n][0x12] = (uint8_t)col;
+                        if (*p == ',')
+                            p++;
+                        n++;
+                    }
+                }
+            }
+            *(int *)(enc_tbuf + 0) = tx;
+            *(int *)(enc_tbuf + 4) = ty;
+            enc_tbuf[0x10] = (unsigned char)tst;
+            s->touch_1066d0 = enc_tbuf;
+            s->ds_split = &enc_split;
+            s->ccp_ybase = &enc_ybase;
+            s->ds_w = &enc_w;
+            s->ds_h = &enc_h;
+            s->forge_item_11cc42 = enc_item_buf;
+            s->equip_inv_11e872 = enc_equip_base;
+            s->items_123b4a = enc_inv_base;
+            s->ds_cnt_p0 = &enc_b49;
+            s->set_item = enc_sit_h;
+            s->search_empty_idx = enc_sei_h;
+            s->get_item_list = enc_gil_h;
+            s->can_i_save = enc_cis_h;
+            shop_forge_enchant_touch(s);
+            printf("a3d=%u a3e=%u\n", s->g_10ea3d, s->g_10ea3e);
+            printf("e9d0=%u a40=%u a92=%u\n",
+                   s->g_10e9d0, s->g_10ea40, s->g_10ea92);
+            printf("e954=%u g754=%u b49=%u\n",
+                   s->g_10ea54, s->g_106754, enc_b49);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("spif=%d,%d,%d,%d,%d,%d\n", s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("gil=%d,%d sit=%d,%d,%d@%s sei=%d,%d,%d cis=%d,%d\n",
+                   enc_gil_n, enc_gil_last, enc_sit_n, enc_sit_id,
+                   enc_sit_color, enc_sit_at, s->sei_count,
+                   enc_sei_flag, enc_sei_ret, s->cis_count, enc_cis_v);
+            printf("rects=%d", s->rect_count);
+            for (i = 0; i < s->rect_count &&
+                        i < (int)(sizeof s->rects / sizeof s->rects[0]);
+                 i++)
+                printf(";%d,%d,%d,%d", s->rects[i][0], s->rects[i][1],
+                       s->rects[i][2], s->rects[i][3]);
+            printf("\n");
+            ne = 0x10;
+            nv = 0x20;
+            printf("eq=");
+            for (i = 0; i < ne; i++)
+                printf("%s%d", i ? "," : "",
+                       (int16_t)(enc_equip_buf[i][0] |
+                                 (enc_equip_buf[i][1] << 8)));
+            printf("\niv=");
+            for (i = 0; i < nv; i++)
+                printf("%s%d", i ? "," : "",
+                       (int16_t)(enc_inv_buf[i][0] |
+                                 (enc_inv_buf[i][1] << 8)));
+            printf("\n");
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

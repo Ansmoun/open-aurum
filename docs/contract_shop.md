@@ -1135,3 +1135,97 @@ sesion 2026-12-02, ALFA, lane A1 FORJA)
   independiente (switch u32 con wrap, masks, tablas, (s8)/(s16)
   exactos, clamp 100, iid bordes). UB evitado: slot >= 0x80 e id2 >= 6
   (OOB no determinista, igual que en el original).
+
+## 19. Port unidad 18 - forgeEnchantKey @ELF 0x37d68..0x37ef6 +
+forgeEnchantTouch @ELF 0x37f40..0x380ea (Ghidra 0x47d68/0x47f40)
+
+- **forgeEnchantKey** (push {r4-r7,lr}; sub sp,#0x14). Gate *(u8*)
+  0x1066f8 == 0 -> EXIT @0x37d74-7a. kc = *(int*)0x1066f4 @0x37d80.
+  Dispatch (adds/beq + cmp/beq, verificado en desasm capstone):
+  - -1/0x32 @0x37db4/0x37d9a-c: *(u8*)0x10ea3d = 0 (via 0x37e1c ->
+    movs r2,#0; strb @0x37dca).
+  - -2/0x38 @0x37db8: guard *(u8*)0x10e9d0 > 0x7f -> EXIT @0x37dbc-c2;
+    si no *(u8*)0x10ea3d = 1 (strb r2=1 @0x37dc6-ca).
+  - -5/0x35 @0x37dce: r4 = (s8)*(u8*)0x10ea3d (ldrsb @0x37dd4).
+    r4 != 1 -> getItemList(0xe) bl 0x643b4 @0x37e38 + setPopupType
+    (0x13) bl 0x29e14 @0x37e3e. r4 == 1: canISave() bl 0x34614
+    @0x37dda; 0 -> setPopupInfo(0,-1,0x7637a "KEY_STR_1991",0xf03300,
+    -1,r4) bl 0x2b334 @0x37e30 ([sp]=-1, [sp,4]=r4). Guard *(u8*)
+    0x10e9d0 > 0x7f -> EXIT @0x37de6-ec. Guard (s8)(*(u8*)(*(int*)
+    0x11cc42 + 0xc)) > 0xe (ldrb +0xc @0x37df2; sxtb @0x37df4-6) ->
+    setPopupInfo(0,-1,0x76355 (texto coreano en el binario),0xf03300,
+    -1,r4) @0x37dfc-e2a (r2 = 0x37e06 + W@0x37f10 0x3e54f = 0x76355).
+    Si no: setPopupType(0x14) bl 0x29e14 @0x37e0e + *(u16*)0x10ea54 =
+    0x84 (strh @0x37e14-18) + *(u8*)0x106754 = 0 (via 0x37e1a: slot
+    0x79838 -> 0x106754; strb @0x37dca).
+  - 0x30/-0x10 @0x37e44: confirm comun (abajo).
+  - play comun: play(0x1c, 0) bl 0x58a20 @0x37ef0.
+- **forgeEnchantTouch** (push {r4-r7,lr}; sub sp,#0x14). touch =
+  getTouchEvent() bl 0x22e24 @0x37f44; readyTouchPress bl 0x22d60
+  @0x37f4e != 0 -> EXIT sin rects. Rects closePointToRect bl 0x22fac
+  (INCLUSIVA; tx=[r4], ty=[r4,#4]; ldm r4!,{r0,r1} lee tx/ty
+  @0x38014):
+  - Rect1 @0x37f7c: (tx, ty, *(int*)*(0x79210) - 0x62, *(int*)*
+    (0x79214) - 0xe, 0xc4, 0x25) (0x79210 -> 0x1ec188 = ds_split;
+    0x79214 -> 0x1ec184 = ccp_ybase; DOBLE indireccion). Hit ->
+    getItemList(0xe) @0x37f86 + setPopupType(0x13) @0x37f8c.
+  - Rect2 @0x37faa: (tx, ty, *(int*)*(0x79210) + 0x51, *(int*)*
+    (0x79214) - 0x46, 0x8c, 0x1e). Hit -> canISave() @0x37fb2; 0 ->
+    setPopupInfo(0,-1,0x7637a,0xf03300,-1,1) (r3 = W@0x38110 =
+    0xf03300 @0x3800a-c). Guard 0x10e9d0 > 0x7f -> EXIT @0x37fbc-c4.
+    Guard (s8)item[0xc] > 0xe -> setPopupInfo(0,-1,0x76387
+    "KEY_STR_1990",0xf03300,-1,1) (r2 = 0x37fe0 + W@0x38100). Si no:
+    setPopupType(0x14) @0x37fe8 + *(u16*)0x10ea54 = 0x84 @0x37ff2 +
+    *(u8*)0x106754 = 0 (strb r7=0; r7 = ret-0 de Rect1) @0x37ff8.
+  - Rect3 @0x38030: (tx, ty, *(int*)*(0x791f8) - 0x24, *(int*)*
+    (0x79214) - (*(int*)*(0x79200) >> 1) + 4, 0x1f, 0x1f) (0x791f8 ->
+    0x1ec190 = area_1ec190; 0x79200 -> 0x1ec18c = area_1ec18c; asrs #1
+    @0x38024). Miss -> EXIT sin play. Hit -> confirm comun.
+- **Confirm comun** (@0x37e44..0x37ef2 key / @0x38038..0x380e6 touch):
+  state = (s8)*(u8*)0x10ea40 (ldrb+sxtb @0x37e48-4c).
+  - state==1 @0x37e52: slot = (s8)*(u8*)0x10ea92 (ldrsb @0x37e5c);
+    dest = 0x11e872 + slot*0x6a (muls @0x37e60; adds @0x37e66);
+    setItem(dest, (s16)item[0], (s8)item[0x12]) bl 0x64230 @0x37e74
+    (item = *(int*)0x11cc42; ldrsh [r4,#0] + ldrsb [r4,#0x12]);
+    memcpy(dest, 0x11cc42, 0x6a) blx 0x1ad04 @0x37e88 (dest
+    recomputado igual @0x37e7e-84); changeInGameMenu(state, state) bl
+    0x2cbb0 @0x37e90 (adds r1,r6; adds r0,r6); *(u8*)0x10ea3e =
+    *(u8*)0x10ea92 (ldrb/strb @0x37e9a-c).
+  - state==2 @0x37ea4: idx = searchEmptyIdx(*(int*)0x123b4a, (s8)*(u8*)
+    0x123b48) bl 0x627ae @0x37eb2 (ldrsb [r3,0]); dest = 0x123b4a +
+    idx*0x6a (muls @0x37eba; adds @0x37ebe); setItem @0x37ecc; memcpy
+    @0x37ed6; (*(u8*)0x123b49)++ (ldrb/adds #1/strb @0x37ee2-6);
+    changeInGameMenu(2, 1) bl 0x2cbb0 @0x37ee8.
+  - state otro: sin Item/memcpy; play comun en TODOS los casos.
+- **searchEmptyIdx @0x627ae resuelto para el harness** (no porteado,
+  es del subsistema inventario): r3 = 0; loop mientras (s8)r3 < (s8)
+  flag: r2 = (s16)*(base + (u8)r3*0x6a) (ldrsh @0x627bc); id < 0 (cmp
+  #0; blt @0x627be-c0) -> return (s8)r3; si no r3 = (u8)(r3+1)
+  @0x627c2-6. Agotado -> 0xff (movs @0x627d0; (s8) @0x627d4-6 = -1).
+- **Port** (port/src/shop.c, seccion u18): shop_forge_enchant_key(s) +
+  shop_forge_enchant_touch(s) + helpers forge_popup_info (setPopupInfo
+  (0,-1,msg,0xf03300,-1,e)), forge_set_item, forge_search_empty_idx,
+  forge_get_item_list, forge_can_i_save, forge_enchant_confirm.
+  Campos nuevos en Shop: g_10ea40, g_10ea92, g_10ea54 (u16),
+  g_106754, forge_item_11cc42 (struct 0x6a), equip_inv_11e872;
+  hooks nuevos: set_item (bl 0x64230), search_empty_idx (bl 0x627ae),
+  get_item_list (bl 0x643b4), can_i_save (bl 0x34614), todos NULL =
+  solo registro + contadores. Reusa forge_set_popup_type,
+  forge_change_in_game_menu, do_play, shop_touch_in_box
+  (closePointToRect 1:1), ds_split/ccp_ybase/ds_w/ds_h, ds_cnt_p0
+  (0x123b49), items_123b4a, g_123b48.
+- **Sustituciones documentadas**: guards NULL de forge_item_11cc42 y
+  equip_inv_11e872/items_123b4a (slots GOT siempre validos en el asm;
+  con item NULL setItem registra id/color 0 y memcpy se omite);
+  ds_split/ccp_ybase/ds_w/ds_h NULL -> 0 (ya usados en u15/u16).
+- **CLI**: `shop enckey` (bkey= kc= a3d= a3e= e9d0= a40= a92= b48=
+  cis= item= equip= inv=; handlers enc_sit_h/enc_sei_h/enc_gil_h/
+  enc_cis_h; enc_sei_h implementa searchEmptyIdx 1:1 del asm) y
+  `shop enctouch` (mismo estado + tx= ty= tst= split= ybase= a190=
+  a18c=; rects= en salida). Salidas: estado completo + gil/sit/sei/
+  cis/spif + eq=/iv= (ids u16) + b49=.
+- **Golden**: tests/shop_enckey_test.py (28 casos) y
+  tests/shop_enctouch_test.py (18 casos), espejos Python
+  independientes (dispatch completo de kc, guards, popups con addrs
+  de msg 0x7637a/0x76355/0x76387, rects con bordes inclusivos, estado
+  1/2 con dest = e{slot*0x6a}/i{idx*0x6a}, b49, play comun).

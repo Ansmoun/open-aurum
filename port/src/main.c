@@ -1181,6 +1181,14 @@ int main(int argc, char **argv)
         return 2;
     }
     const char *root = argv[1];
+    if (!strcmp(argv[2], "bguard")) {
+        /* bguard <v> — setBossGuardOff @0x5bf3c + getBossStatusGuardOff
+         * @0x5c068 sobre el byte de guardia rota (global 0x11c43f). */
+        static unsigned char bg_flag;
+        boss_set_guard_off(&bg_flag, (argc > 3) ? atoi(argv[3]) : 0);
+        printf("BG %d\n", boss_get_status_guard_off(&bg_flag));
+        return 0;
+    }
     if (!strcmp(argv[2], "bossanim")) {
         /* bossanim <bossId(0x6f..0x74)> <fase 0-2> <patronAtq 0-3> <n_frames>
          * Vuelca la secuencia de anim de motion/ready de un boss
@@ -2658,6 +2666,7 @@ int main(int argc, char **argv)
         int sk_id = -1, sk_p2 = 1, sk_p5 = 0, sk_tgt = -1, sk_src = 0;
         int sk_ticks = 1, sk_seeded = 0, sk_gtd[4] = {0, 0, 0, 0};
         int sk_px = 0, sk_py = 0, sk_r2 = 0, sk_fly_arg = 0;
+        int sk_rdir = 0, sk_rdelta = 0;
         for (int i = 4; i < argc; i++) {
             const char *a = argv[i];
             if (!strncmp(a, "id=", 3))
@@ -2677,6 +2686,10 @@ int main(int argc, char **argv)
                        &sk_gtd[2], &sk_gtd[3]);
             else if (!strncmp(a, "cu=", 3))
                 sk_counts[1] = (unsigned char)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "rd=", 3))
+                sk_rdir = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "rn=", 3))
+                sk_rdelta = (int)strtol(a + 3, 0, 0);
             else if (!strncmp(a, "px=", 3))
                 sk_px = (int)strtol(a + 3, 0, 0);
             else if (!strncmp(a, "py=", 3))
@@ -2759,6 +2772,10 @@ int main(int argc, char **argv)
         } else if (!strcmp(sfn, "htl")) {
             skill_hit_target_by_launcher(&senv, sk_px, sk_py, sk_r2,
                                          sk_fly_arg);
+        } else if (!strcmp(sfn, "rdir")) {
+            printf("RDIR %d\n",
+                   move_rotate_direction(sk_rdir, sk_rdelta));
+            return 0;
         } else {
             fprintf(stderr, "skill: fn desconocida '%s'\n", sfn);
             return 2;

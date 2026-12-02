@@ -674,3 +674,11 @@ getBossStatusGuardOff @0x6c068 (u38): `int
 boss_get_status_guard_off(const unsigned char *flag)` (boss.c). Asm
 @0x5c068 ELF: 4 instrucciones, devuelve el byte *(0x11c43f) via
 *(GOT 0x89c9c). NULL = 0 por convencion del port.
+
+### 12.6 getRotateDirection @0x70dfe (u39, golden)
+
+Ya portado como `move_rotate_direction(dir, step)` (move.c, wrap 0..7).
+Se anade golden directo: CLI `skill rdir rd=<dir> rn=<delta>` ->
+`RDIR %d`, con 10 casos en `tests/skill_test.py` (wrap +, wrap -,
+(s8) truncado, idempotencia). Espejo: normalizacion (dir+delta) a
+0..7 con aritmetica de char (mismo contrato que @0x60dfe ELF).

@@ -216,8 +216,25 @@ def simulate(boss, hp, hp_max, n_ticks, seed, st0=0, guard0=0):
     return lines
 
 
+def check_guard_pair():
+    """setBossGuardOff @0x5bf3c (strb de 0x11c43f) + getBossStatusGuardOff
+    @0x5c068 (ldrb de 0x11c43f): par set/get sobre el mismo byte."""
+    fails = 0
+    for v in (0, 1, 5, 200, 255):
+        out = subprocess.run([BIN, "x", "bguard", str(v)],
+                             capture_output=True, text=True)
+        want = "BG %d\n" % (v & 0xff)
+        if out.stdout != want or out.returncode != 0:
+            fails += 1
+            print("FALLA bguard v=%d: %r" % (v, out.stdout))
+    print("boss_test bguard: %s" % ("OK" if not fails else
+                                    "%d fallos" % fails))
+    return fails
+
+
 def main():
-    ok = fail = 0
+    fail = check_guard_pair()
+    ok = 0
     cases = []
     for boss in (0x6F, 0x70, 0x71, 0x72, 0x73, 0x74):
         for hp, hp_max in ((1000, 1000), (500, 1000), (100, 1000), (0, 1000)):

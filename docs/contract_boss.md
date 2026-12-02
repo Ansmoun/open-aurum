@@ -200,3 +200,12 @@ tabla @ELF 0xd91c8 (slot 0x79bb8); -1 (0xff) = skill sin animacion
   goldens usan un LCG determinista identico en C y Python.
 - `spawnBossMonster` @0x5ccb4 (spawns por boss id) y eventos 0xb/0xf/0x11
   (`putEvent`): hooks sin port todavia.
+
+## Par guard-off global (u39)
+
+- **setBossGuardOff @0x6bf3c** (ELF 0x5bf3c): `void boss_set_guard_off(unsigned char *flag, int v)` — strb del byte de guardia rota
+  (global 0x11c43f via *(GOT 0x79c9c)). Callers: createEventBoss @0x6d0f0 y updateBossUnit @0x6cd68 (reset a 0).
+- **getBossStatusGuardOff @0x6c068** (ELF 0x5c068): `int boss_get_status_guard_off(const unsigned char *flag)` — ldrb del mismo byte.
+
+Golden: `tests/boss_test.py::check_guard_pair` (CLI `bguard <v>`, 5 valores). El estado del boss sigue modelado en
+`BossUnit.guard_off` (u2); el par de funciones del global se aporta ahora para callers fuera del bucle de AI.

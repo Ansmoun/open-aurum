@@ -730,3 +730,39 @@ con expiracion, upd inactivo, unit con DELPET). CLI
 inicial 0; vecinos 0x7f690 = 3, 0x7f698 = 1: tabla de efectos).
 
 Golden: `tests/attack_test.py` +4 casos weff_*. CLI `weff <v>`.
+
+### 12.10 setWeaponDamageEffect @0x58d38 (u43, PORTADO 1:1)
+
+`void combat_set_weapon_damage_effect(const CombatEnv *env,
+const unsigned char *stats, const unsigned char *fx,
+const unsigned short *wtype_tbl, const unsigned char *effbit_tbl,
+int kind, int elem)` (combat.c). Asm ELF 0x48d38..0x48fa8 (190 instr;
+jumptable via __gnu_thumb1_case_uqi inyectado por Ghidra).
+
+- `stats` (param_1): record de stats i32; `fx` (param_2): record con
+  resistencias s16 (0x66/0x64/0x68/0x6a) y x/y (0x92/0x94).
+- kind (param_3) == 0 -> stats 0x58/0x54/0x5c/0x60; resto ->
+  0x48/0x44/0x4c/0x50. elem (param_4) == 0 -> auto: cada stat se escala
+  v + v*r/-300 (DAT_00058fa0 = 0xfffffed4, trunc) y gana el maximo
+  (a<1 -> 0; luego b/c/d estrictos -> 4/1/2; si ninguno supera -> 3).
+- eff = (s16)wtype_tbl[kind==0 ? 0xd4 : 0x9f] (ldrh+asrs @0x48d56;
+  *(GOT 0x795c0) -> 0x11e872, .bss runtime: offset 0x13e = record 3
+  campo 0 y 0x1a8 = record 4 campo 0 del inventario de equip, stride
+  0x6a); eff < 0 -> return.
+- bit = (u8)effbit_tbl[eff*9] (ldrb @0x48e34; *(GOT 0x792e0) ->
+  0xeeaf0, byte 0 del record de 9; bit > 8 -> return); mask = 1<<bit.
+- Grupos: mask & 0x180 (bits 7/8) -> y exacto, tipos 9 / 0xd / 0x13 /
+  0xc / 0x12 (elem 0/1/2/3/4); mask & 0x70 (bits 4-6) ->
+  setShake(4,4) + y-0xf, tipos 8 / 0xd / 0x11 / 0xc / 0x10; mask & 0xf
+  (bits 0-3) -> y-0xf, tipos 7 / 0xd / 0xf / 0xc / 0xe; sin bit ->
+  return. Cierre: createParticleObject(x, y, 1, type, 0) (hooks
+  particle/set_shake del env; NULL = no-op neutro).
+- Sin llamadores BL directos en el binario (se invoca via puntero;
+  literal 0x48d39 en la tabla de descriptores @ELF 0x5b18). Cableado
+  real llegara con skillHitUnit @0x62818 (u44).
+
+Golden: `tests/attack_test.py` +24 casos wdeff_* (grupos A/B/C con t2
+real 0xeeaf0 y sinteticos, auto-deteccion kind 0/1, resistencias con
+division trunc, stats negativos, x/y negativos, eff<0, bit>8, sin bit,
+param_1 nulo). CLI `wdeff <kind> <elem> <stats_hex> <fx_hex> <t1_hex>
+<t2_hex>` (stats_hex "0" = record nulo).

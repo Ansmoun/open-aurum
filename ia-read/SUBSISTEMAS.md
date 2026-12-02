@@ -289,7 +289,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x466c0 | 0x566c0 | `setDamagePrint` | PORTADA | blade.c, enemyai.h, rayapp.c, hud.c |
 | 0x573e8 | 0x673e8 | `setHitNewPos` | PORTADA | combat.c, combat.h |
 | 0x4bd34 | 0x5bd34 | `setUnitAttackDirection` | PORTADA | combat.c, combat.h, main.c |
-| 0x48d38 | 0x58d38 | `setWeaponDamageEffect` | FALTANTE | — |
+| 0x48d38 | 0x58d38 | `setWeaponDamageEffect` | PORTADA | combat.c, combat.h, main.c |
 | 0x4ba0c | 0x5ba0c | `shootGrenade` | PORTADA | combat.h |
 | 0x52818 | 0x62818 | `skillHitUnit` | FALTANTE | — |
 | 0x6b990 | 0x7b990 | `updateAllSkillObject` | FALTANTE | — |

@@ -118,6 +118,116 @@ int combat_get_weapon_effect_data_index(const unsigned int *slot)
     return slot ? (int)*slot : 0;
 }
 
+/* setWeaponDamageEffect @0x58d38 (ELF 0x48d38): elige el efecto de
+ * particula del golpe de arma. param_3 (kind) = 0 usa los stats i32 del
+ * record hero (0x58/0x54/0x5c/0x60), resto los de 0x48/0x44/0x4c/0x50;
+ * param_4 (elem) = 0 auto-detecta el stat dominante (a<1 -> 0, luego
+ * mayor de b/c/d escalados -> 3/4/1/2). Cada stat se escala con su
+ * resistencia s16 del record fx (0x66/0x64/0x68/0x6a, divisor -300 =
+ * DAT_00058fa0). El id de efecto sale de wtype_tbl (u16; idx 0x9f si
+ * kind != 0, 0xd4 si kind == 0; *(GOT 0x795c0) -> 0x11e872, .bss
+ * runtime) y el bit de grupo de effbit_tbl[eff*9] (ldrb u8; *(GOT
+ * 0x792e0) -> 0xeeaf0, datos ELF): bit 7/8 = grupo y exacto (tipos 9,
+ * 0xd/0x13/0xc/0x12), bits 4-6 = setShake(4,4) + y-0xf (8,
+ * 0xd/0x11/0xc/0x10), bits 0-3 = y-0xf (7, 0xd/0xf/0xc/0xe), sin bit =
+ * return. createParticleObject(x, y, 1, type, 0). */
+void combat_set_weapon_damage_effect(const CombatEnv *env,
+                                     const unsigned char *stats,
+                                     const unsigned char *fx,
+                                     const unsigned short *wtype_tbl,
+                                     const unsigned char *effbit_tbl,
+                                     int kind, int elem)
+{
+    const int DIV = -300;   /* DAT_00058fa0 = 0xfffffed4 */
+    int eff, a, b, c, d, x, y, type;
+    unsigned int bit, mask;
+
+    if (!stats || !fx || !wtype_tbl || !effbit_tbl)
+        return;
+    eff = (int)(short)wtype_tbl[(kind == 0) ? 0xd4 : 0x9f];
+    if (eff < 0)
+        return;
+    if (elem == 0) {
+        int b0 = (kind == 0) ? 0x58 : 0x48;
+        int b1 = (kind == 0) ? 0x54 : 0x44;
+        int b2 = (kind == 0) ? 0x5c : 0x4c;
+        int b3 = (kind == 0) ? 0x60 : 0x50;
+
+        a = rd_s32(stats, b0);
+        a += a * rd_s16(fx, 0x66) / DIV;
+        b = rd_s32(stats, b1);
+        b += b * rd_s16(fx, 0x64) / DIV;
+        c = rd_s32(stats, b2);
+        c += c * rd_s16(fx, 0x68) / DIV;
+        d = rd_s32(stats, b3);
+        d += d * rd_s16(fx, 0x6a) / DIV;
+        if (a < 1) {
+            a = 0;
+            elem = 0;
+        } else {
+            elem = 3;
+        }
+        if (a < b) {
+            elem = 4;
+            a = b;
+        }
+        if (a < c) {
+            elem = 1;
+            a = c;
+        }
+        if (a < d)
+            elem = 2;
+    }
+    bit = effbit_tbl[eff * 9];
+    if (bit > 8)
+        return;
+    mask = 1u << (int)(signed char)bit;
+    x = rd_s16(fx, 0x92);
+    y = rd_s16(fx, 0x94);
+    if (mask & 0x180) {
+        if ((unsigned)(elem - 1) > 3)
+            type = 9;
+        else if (elem == 1)
+            type = 0xd;
+        else if (elem == 2)
+            type = 0x13;
+        else if (elem == 3)
+            type = 0xc;
+        else
+            type = 0x12;
+    } else if (mask & 0x70) {
+        if (env->set_shake)
+            env->set_shake(env->ud, 4, 4);
+        y -= 0xf;
+        if ((unsigned)(elem - 1) > 3)
+            type = 8;
+        else if (elem == 1)
+            type = 0xd;
+        else if (elem == 2)
+            type = 0x11;
+        else if (elem == 3)
+            type = 0xc;
+        else
+            type = 0x10;
+    } else if (mask & 0xf) {
+        y -= 0xf;
+        if ((unsigned)(elem - 1) > 3)
+            type = 7;
+        else if (elem == 1)
+            type = 0xd;
+        else if (elem == 2)
+            type = 0xf;
+        else if (elem == 3)
+            type = 0xc;
+        else
+            type = 0xe;
+    } else {
+        return;
+    }
+    if (env->particle)
+        env->particle(env->ud, x, y, 1, type, 0);
+}
+
 /* closeUnitBetweenPoint @0x57cfc (replica literal). */
 unsigned combat_close_unit_between_point(int px, int py, int w, int h,
                                          int ux, int uy)

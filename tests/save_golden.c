@@ -130,6 +130,10 @@ static SaveItemDataRefs IREF;
 static uint8_t xbuf[64];
 static char keybuf[16];
 
+static uint8_t mbase[64], mdst[64];
+static int mpos;
+static uint8_t uboot_unit[0x20];
+
 static struct {
     unsigned char *p;
     int size;
@@ -343,6 +347,11 @@ static void scripted_get_time(uint32_t *t5)
         t5[i] = lst_time[i];
 }
 
+static void scripted_boots(void)
+{
+    printf("B\n");
+}
+
 static void scripted_load_my(int id, uint8_t *u)
 {
     (void)u;
@@ -460,6 +469,7 @@ int main(void)
     C.set_game_play_status = scripted_play_status;
     C.set_game_status_game_menu = scripted_menu_status;
     C.get_time = scripted_get_time;
+    C.check_and_create_boots = scripted_boots;
     IREF.use_type_tbl = itbl_ut;
     IREF.use_idx_tbl = itbl_ux;
     IREF.shop_data = itbl_sd;
@@ -867,6 +877,32 @@ int main(void)
             if (scanf("%d", &n) != 1)
                 return 1;
             put_hex(xbuf, n);
+        } else if (!strcmp(cmd, "mrdb")) {
+            int i;
+            long long v;
+            if (scanf("%d %lld", &i, &v) != 2)
+                return 1;
+            if (i < 0 || i >= 64)
+                return 1;
+            mbase[i] = (uint8_t)v;
+        } else if (!strcmp(cmd, "mrdp")) {
+            if (scanf("%d", &mpos) != 1)
+                return 1;
+        } else if (!strcmp(cmd, "mrd")) {
+            int len, ret;
+            if (scanf("%d", &len) != 1)
+                return 1;
+            ret = save_my_read_file(mbase, &mpos, mdst, len);
+            printf("R %d\n", ret);
+            printf("P %d\n", mpos);
+            put_hex(mdst, 16);
+        } else if (!strcmp(cmd, "uboot")) {
+            long long v;
+            if (scanf("%lld", &v) != 1)
+                return 1;
+            uboot_unit[0xf] = (uint8_t)v;
+        } else if (!strcmp(cmd, "lmboot")) {
+            save_load_my_boots(&C, uboot_unit);
         } else {
             return 1;
         }

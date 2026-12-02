@@ -1151,3 +1151,30 @@ void save_decode_data_with_key(uint8_t *buf, int start, int len,
             ki = 0;
     }
 }
+
+/* MyReadFile @ELF 0x6b030. r0 = base, r1 = &pos (r5 = *pos), r2 = dst,
+ * r3 = len. Si len == 0 salta sin avanzar pos (@0x6b036); loop de
+ * copia byte a byte @0x6b03a-44 (dst[i] = base[pos+i]); pos += len
+ * @0x6b046-4a; retorno len @0x6b04c. */
+int save_my_read_file(const uint8_t *base, int *pos, uint8_t *dst,
+                      int len)
+{
+    int p = *pos;
+    int i;
+
+    if (len != 0) {
+        for (i = 0; i != len; i++)
+            dst[i] = base[p + i];
+        *pos = p + len;
+    }
+    return len;
+}
+
+/* loadMyBoots @ELF 0x5922c. ldrb + lsls/asrs #0x18 = byte con signo de
+ * unit[0xf]; bmi @0x59234 salta si negativo; bl 0x44658
+ * (checkAndCreateBoots). */
+void save_load_my_boots(SaveCtx *s, const uint8_t *unit)
+{
+    if ((int8_t)unit[0xf] >= 0)
+        s->check_and_create_boots();
+}

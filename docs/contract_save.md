@@ -440,3 +440,27 @@ los bytes que no toca (gaps de items), replicando el quirk it[0x49].
   0x1c4, 0x29c, 0x234, 0x5c) para obtener la clave desde el lado
   Java/Android; sin runtime JVM en el port. La clave que consumen
   encode/decodeDataWithKey la aportara el caller via refs/config.
+
+## §9 MyReadFile + loadMyBoots + cierre del bloque B1 (ELF 0x6b030 / 0x5922c; omisiones 0x6b3a0 / 0x1d42c; aplazadas 0x2d7e8 / 0x2b580 / 0x2b39c) — (2026-12-02, BRAVO)
+
+- MyReadFile @0x6b030 — PORTEADA: copia dst[i] = base[pos+i] para
+  [0,len), pos += len, retorna len; con len == 0 NO toca pos (bmi
+  @0x6b036). Exportada GLOBAL sin callers internos ni literales
+  (helper de stream de memoria para el lado Java/companion); se porta
+  por completitud del lane. Golden: mrdb/mrdp/mrd; S36.
+- loadMyBoots @0x5922c — PORTEADA: si (int8)unit[0xf] >= 0 (bmi
+  @0x59234) llama checkAndCreateBoots (bl 0x44658; hook
+  check_and_create_boots en SaveCtx; checkAndCreateBoots @0x44658 es
+  FALTANTE de otra tanda). Golden: uboot/lmboot; S37. save_test 1398.
+- getStartDataP @0x6b3a0 — OMITIDA: getter de 2 instrucciones que
+  retorna *(GOT 0x79e2c) -> 0x1e89a8 (estado de descarga del bloque
+  network; su unico caller interno es handleReadData1, omitida por
+  #81). Sin el network stack el getter no tiene consumidor.
+- makeRecoverySaveData @0x1d42c — OMITIDA: lee slots de datos del
+  network struct (getNetworkStruct bl 0x6b070 + offsets) y los escribe
+  con FILE_SaveNSData (recuperacion de saves descargados). Fuente de
+  datos = network omitido #81; sin descarga es codigo muerto.
+- optionDataTouch @0x2d7e8 y loadGameKey @0x2b580 / loadGameTouch
+  @0x2b39c — APLAZADAS a B3 MENU IN-GAME (mi lane): son handlers de
+  UI (getTouchEvent, closePointToRect, pressTouchKeyEvent,
+  changeInGameMenu), no de save/load; se portearan con su menu.

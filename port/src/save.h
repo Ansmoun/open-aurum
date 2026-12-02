@@ -89,6 +89,7 @@ typedef struct {
      * getCurrentTime @0x47d28: llena 5 u32 en *(GOT 0x794a0) ->
      * 0x10fff0. */
     void (*get_time)(uint32_t *t5);
+    void (*check_and_create_boots)(void);
 } SaveCtx;
 
 /* ids de hook load_my (orden de llamada del asm @0x5ab1e..0x5abb0) */
@@ -570,5 +571,16 @@ void save_encode_data_with_key(uint8_t *buf, int start, int len,
  * es involutivo); se mantiene duplicado 1:1 con el binario. */
 void save_decode_data_with_key(uint8_t *buf, int start, int len,
                                const char *key);
+
+/* MyReadFile @0x6b030: copia dst[i] = base[pos + i] para i en
+ * [0, len), avanza *pos en len y devuelve len; con len == 0 NO toca
+ * pos (bmi @0x6b036). Exportada del binario sin callers internos
+ * (helper de lectura de stream de memoria). */
+int save_my_read_file(const uint8_t *base, int *pos, uint8_t *dst,
+                      int len);
+
+/* loadMyBoots @0x5922c: si el byte con signo unit[0xf] >= 0 (bmi
+ * @0x59234) llama checkAndCreateBoots (bl 0x44658, aqui por hook). */
+void save_load_my_boots(SaveCtx *s, const uint8_t *unit);
 
 #endif

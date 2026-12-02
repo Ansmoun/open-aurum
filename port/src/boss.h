@@ -53,4 +53,7 @@ void boss_update(BossUnit *b, const BossHooks *h);
 /* useBossSkill @ELF 0x5cd00 (invocado al pasar de READY a SKILL). */
 void boss_use_skill(BossUnit *b, const BossHooks *h);
 
+/* getBossStatusGuardOff @0x6c068 (ELF 0x5c068): devuelve el byte de
+ * guardia rota (global 0x11c43f via GOT 0x89c9c). */
+int boss_get_status_guard_off(const unsigned char *flag);
 #endif

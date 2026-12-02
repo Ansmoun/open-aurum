@@ -261,7 +261,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b88c | 0x7b88c | `getSkillObject` | PORTADA | skill.c, skill.h |
 | 0x47664 | 0x57664 | `hitElementDamage` | FALTANTE | — |
 | 0x53f04 | 0x63f04 | `hitSwordAttack` | PORTADA | combat.c, combat.h, main.c … |
-| 0x52560 | 0x62560 | `hitTargetByLauncher` | FALTANTE | — |
+| 0x52560 | 0x62560 | `hitTargetByLauncher` | PORTADA | skill.c, skill.h, combat.h |
 | 0x5340c | 0x6340c | `hitWeaponAttack` | PORTADA | combat.c, combat.h, main.c … |
 | 0x351fc | 0x451fc | `inGameMenuSkillTreeKey` | FALTANTE | — |
 | 0x35ab0 | 0x45ab0 | `inGameMenuSkillTreeTouch` | FALTANTE | — |
@@ -315,7 +315,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x23810 | 0x33810 | `checkPositionMoveBoss` | FALTANTE | — |
 | 0x5bf4c | 0x6bf4c | `createEventBoss` | PORTADA | camera.h |
 | 0x5becc | 0x6becc | `getBossDataValue` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
-| 0x5c068 | 0x6c068 | `getBossStatusGuardOff` | FALTANTE | — |
+| 0x5c068 | 0x6c068 | `getBossStatusGuardOff` | PORTADA | boss.c, boss.h |
 | 0x5bd5c | 0x6bd5c | `initEventBoss` | FALTANTE | — |
 | 0x47778 | 0x57778 | `isBoss` | PORTADA | blade.c, combat.c, combat.h |
 | 0x5cc30 | 0x6cc30 | `moveBoss2Target` | PORTADA | boss.h |

@@ -312,6 +312,8 @@ static const uint8_t *igm_search_item(void)
 /* Hooks de log para el golden de misiles (M2b unidad 3, skill.c). */
 static short sk_ms[SKILL_MISSILE_SLOTS * SKILL_MISSILE_STRIDE];
 static unsigned char sk_units[0x1e0 * 4];
+static unsigned char sk_counts[4];
+static unsigned char sk_index[0x1e0];
 static unsigned char sk_dir[16];
 static void sk_dmgp(void *ud, int type, int px, int py, int v)
 {
@@ -2655,6 +2657,7 @@ int main(int argc, char **argv)
         const char *sfn = argv[3];
         int sk_id = -1, sk_p2 = 1, sk_p5 = 0, sk_tgt = -1, sk_src = 0;
         int sk_ticks = 1, sk_seeded = 0, sk_gtd[4] = {0, 0, 0, 0};
+        int sk_px = 0, sk_py = 0, sk_r2 = 0, sk_fly_arg = 0;
         for (int i = 4; i < argc; i++) {
             const char *a = argv[i];
             if (!strncmp(a, "id=", 3))
@@ -2672,6 +2675,26 @@ int main(int argc, char **argv)
             else if (!strncmp(a, "gtd=", 4))
                 sscanf(a + 4, "%d,%d,%d,%d", &sk_gtd[0], &sk_gtd[1],
                        &sk_gtd[2], &sk_gtd[3]);
+            else if (!strncmp(a, "cu=", 3))
+                sk_counts[1] = (unsigned char)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "px=", 3))
+                sk_px = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "py=", 3))
+                sk_py = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "r2=", 3))
+                sk_r2 = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "fly=", 4))
+                sk_fly_arg = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "ui=", 3)) {
+                /* ui=<idx>:<poolidx> — entrada de unitIndex. */
+                int ii = (int)strtol(a + 3, (char **)&a, 0);
+                int iv = 0;
+                if (*a == ':') iv = (int)strtol(a + 1, (char **)&a, 0);
+                (void)a;
+                if (ii >= 0 && ii < 120)
+                    *(unsigned int *)(sk_index + (size_t)ii * 4) =
+                        (unsigned)iv;
+            }
             else if (!strncmp(a, "ms=", 3)) {
                 combo_parse_hex(a + 3, (unsigned char *)sk_ms,
                                 (int)sizeof sk_ms);
@@ -2700,6 +2723,8 @@ int main(int argc, char **argv)
         memset(&senv, 0, sizeof senv);
         senv.missiles = (unsigned char *)sk_ms;
         senv.units = sk_units;
+        senv.unit_counts = sk_counts;
+        senv.unit_index = sk_index;
         senv.dir_tbl = sk_dir;
         senv.set_damage_print = sk_dmgp;
         senv.set_status = sk_status;
@@ -2731,6 +2756,9 @@ int main(int argc, char **argv)
             printf("GTD %d\n",
                    skill_get_target_direction(sk_gtd[0], sk_gtd[1],
                                               sk_gtd[2], sk_gtd[3]));
+        } else if (!strcmp(sfn, "htl")) {
+            skill_hit_target_by_launcher(&senv, sk_px, sk_py, sk_r2,
+                                         sk_fly_arg);
         } else {
             fprintf(stderr, "skill: fn desconocida '%s'\n", sfn);
             return 2;

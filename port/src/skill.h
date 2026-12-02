@@ -32,6 +32,8 @@ typedef struct SkillObjEnv {
 typedef struct SkillEnv {
     unsigned char *missiles;
     unsigned char *units;
+    const unsigned char *unit_counts;   /* *(0x894c4) -> 0x111818 */
+    const unsigned char *unit_index;    /* *(0x89318) -> 0x11181c */
     const unsigned char *dir_tbl;
     const unsigned char *pause_byte;
     const unsigned char *cur_map_id;
@@ -60,6 +62,12 @@ void skill_put_missile(SkillEnv *env, int id, int p2,
                        const unsigned char *shooter, int p5);
 void skill_update_missile(SkillEnv *env);
 int skill_get_target_direction(int x1, int y1, int x2, int y2);
+
+/* hitTargetByLauncher @0x62560 (A3): normalHitUnit + flyMeToTheMoon
+ * sobre los enemigos (unitIndex + 0xa0, counts[1]) en radio range2
+ * (withinRange @0x57ad8). Atacante = list[0] (lider). */
+void skill_hit_target_by_launcher(const SkillEnv *env, int px, int py,
+                                  int range2, int fly);
 
 /* Objetos de skill (A3). NULL en el pool = no-op neutro. */
 void skill_init_objects(const SkillObjEnv *env);

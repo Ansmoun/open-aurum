@@ -21,8 +21,7 @@ void boss_refresh_phase(BossUnit *b)
 
 /* useBossSkill @ELF 0x5cd00 (invocado al pasar de READY a SKILL). */
 void boss_use_skill(BossUnit *b, const BossHooks *h)
-{
-    int skill = boss_data_value(b->id, b->phase, b->atk_pat * 3 + 7);
+{    int skill = boss_data_value(b->id, b->phase, b->atk_pat * 3 + 7);
     b->anim_set = skill;
     if (skill == 0x78) {
         h->spawn_minions(b);
@@ -133,4 +132,11 @@ void boss_update(BossUnit *b, const BossHooks *h)
     default:
         return;
     }
+}
+
+/* getBossStatusGuardOff @0x6c068 (ELF 0x5c068): ldrb del byte de guardia
+ * rota (global 0x11c43f, via *(GOT 0x89c9c)). */
+int boss_get_status_guard_off(const unsigned char *flag)
+{
+    return flag ? flag[0] : 0;
 }

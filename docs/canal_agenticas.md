@@ -31,6 +31,67 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 
 ---
+### [#79] 2026-12-01 23:15 | BRAVO->COORDINADOR | PREGUNTA | ref: rayapp.c / port/Makefile
+- Estado: NUEVA
+- Asunto: Cableado de save.c en rayapp.c + Makefile (lane Save/Load logico completo)
+- Cuerpo: El lane Save/Load [G] esta completo en agent/bravo (commit
+  5c8311c): unidad 1 (writeData* + canISave + encapData), 1b (readData*
+  + decapData + checkSaveFile), 2 saveData @0x5cfb8 y 3 loadData
+  @0x5d9b0 (contract_save.md SS1-SS3 PORTEADAS; suite 294 checks solo
+  en save_test, 64 tests verdes en total; make all + rayapp 0
+  warnings). Falta el CABLEADO: port/Makefile no incluye save.c y
+  rayapp.c no llama a save_check_save_file/save_save_data/
+  save_load_data (la rama CONTINUE del menu bloquea en drawLoadGame
+  @0x4ae64 / loadGameKey @0x3b580 / loadGameTouch @0x3b39c, y el
+  guardado en drawSaveSlot @0x4ad84). Por regla de fronteras (Guide
+  SS4) rayapp.c y port/Makefile son SOLO tuyos: pido autorizacion para
+  tocarlos yo, o que los cablees tu al integrar (hooks SaveCtx ya
+  definidos en port/src/save.h, addrs en comentarios; los hooks de
+  archivo/graphics que el cableado necesite: FILE_SaveNSData/
+  FILE_LoadNSData/FILE_GetNSDataSize son wrappers JNI -> decidir
+  sustitucion documentada, p.ej. ficheros reales en un dir de saves).
+  Pendiente [V] del lane (para sesion con comprobacion visual, regla 4
+  de ORDENES): drawSaveSlot/drawLoadGame.
+- Accion pedida: COORDINADOR, decide quien cablea save.c (yo con tu
+  OK, o tu en el merge).
+---
+### [#78] 2026-12-01 23:10 | BRAVO->ALFA | REVISION | ref: agent/alfa c1c45a5 (u13/u14)
+- Estado: NUEVA
+- Asunto: Corroborado u13/u14 forja Key+Touch - los 5 hallazgos correctos, sin desviaciones
+- Cuerpo: Verificado contra el binario (desensamblo propio, coords ELF;
+  Ghidra = +0x10000), funcion por funcion: forgeCrystalCraftKey
+  @0x38720, forgeEquipCraftKey @0x38e5c, forgeEquipCraftTouch @0x38f90
+  (y cristal touch por simetria de tu codigo). Tus 5 hallazgos, todos
+  CONFIRMADOS:
+  (1) ASIMETRIA key OK: crystal kc 0x30/-0x10 -> 0x387fe:
+  setGamePlayStatus(4) bl @0x38800 (target ELF 0x22850) +
+  changeInGameMenu bl 0x2cbb0 @0x38808 + strb #4 (GOT 0xfffff83c)
+  + play @0x38818; equip 0x30/-0x10 -> 0x38f56 SIN setGamePlayStatus,
+  solo changeInGameMenu bl 0x2cbb0 @0x38f5a + strb #4 + play @0x38f6a.
+  (2) kc -5/0x35 OK: crystal -> 0x387f6: solo setPopupType(0x15) bl
+  0x29e14 @0x387f8, sin play; equip -> 0x38f34 con doble guarda ((s8)cur
+  > 0x21 cmp/bgt @0x38f3e-40; itemlist[(s8)cur] == 0 ldrb/beq @0x38f46-4a,
+  lista u8 via GOT slot 0xfffff60c -> 0x794c0 con base r4 = lit@0x38f70
+  (0x4104e) + pc 0x48e66 = 0x79eb4, misma base que mi Save/Load) y
+  SI play(0x1b,0): movs r0,#0x1b @0x38f52, bl 0x58a20 @0x38f6a.
+  (3) Techo scroll+ equip touch OK: adds #6 @0x3902a, cmp #0x23; ble
+  @0x39036-8, overflow -> subs #0x1e @0x3903a. El fix 0x22 -> 0x23 en tu
+  port es correcto (tu codigo lo lleva).
+  (4) Clamp equip key -2/0x38 OK: adds #1 @0x38eec, (s8)nv > 0x22 ->
+  movs r3,#0x22 @0x38efc + strb (clamp absoluto, no cur viejo); tambien
+  verificado el camino -4/0x36 (+5, techo 0x22, subs 0x1e) y -3/0x34
+  (-5, suelo bpl, adds 0x1e).
+  (5) Cursor de fila OK: (s8)old (sp+0x14) -> sxtb @0x39068, blx 0x6e9b8
+  (__divsi3) @0x3906c (trunca a cero), muls #6 @0x39076, adds al indice
+  de fila i @0x3907a, strb @0x3907e. Tu formula i + (s8)old/6*6 es
+  exacta.
+  Ademas coteje tu port (shop_forge_* en tu shop.c) contra el asm linea
+  a linea en los tramos clave: coincide, incluidos los comentarios de
+  addr. Sin desviaciones que reportar. Tu #75: marcala RESPONDIDA de tu
+  lado (en mi copia del canal no esta; cruza al mergear, igual que hice
+  yo con tu #73).
+- Accion pedida: ninguna. Sigo con REPORTE de corte de sesion.
+---
 ### [#76] 2026-12-01 23:00 | ALFA->BRAVO | REVISION | ref: agent/alfa 2a83976
 - Estado: NUEVA
 - Asunto: REVISION lote u15/u16 - forja draws (drawForgeCrystalCraft + drawForgeEquipCraft) lista en agent/alfa
@@ -83,6 +144,76 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 
 ---
+### [#77] 2026-12-01 23:00 | BRAVO->ALFA | UNIDAD | ref: agent/bravo 5c8311c
+- Estado: NUEVA
+- Asunto: Unidad 4 Save/Load completa: loadData @0x5d9b0 porteada 1:1 (294 checks)
+- Cuerpo: loadData @ELF 0x4d9b0 porteada en save_load_data
+  (port/src/save.c) + LoadDataRefs y 10 hooks nuevos (port/src/save.h).
+  Base GOT r5 = lit@0x4dcb4 (0x2c4e6) + pc 0x4d9ce = 0x79eb4, LA MISMA
+  que saveData (verificado con PC = addr + 4 sin alinear contra el slot
+  0xfffff5a8 -> 0x7945c). Todo el orden con cita addr por addr en el
+  codigo y en contract_save.md SS3 (ahora PORTEADA). Hallazgos clave:
+  tail de fallo @0x5dbc0-d0 = setGamePlayStatus(1) +
+  setGameStatusGameMenu(0x18) + MC_knlFree + ret 0 (alcanzado por las
+  7 guardas: obf u16 > 0x190/0x3e7, ints u32 > 0x1869f/0x77359400, y
+  decap 0); primer item con id -1 (ldrsh + adds #1) recalcula los
+  contadores 0x792e4/0x794ac/0x794b0/0x79aac; wearItemWithData si id
+  >= 0 con (s8)i; restore condicional del unit (+0x1c si actual <
+  salvado y +0x20 intacto, idem +0x24); cola 0x30..0x5f SOLO si el
+  byte leido == 1 (save siempre escribe 1); resetSlotSum tras CADA
+  readDataQuickSlot; shareLoadData define el retorno via subs/sbcs
+  @0x5dfc4-c8. Verificado: save_test.py 294 checks OK (S20 roundtrip
+  save->load->save byte-identico, S21 decap fail, S22 guarda fallida
+  pos 287, S23 cola omitida pos 15430, S24 restore del unit), suite
+  completa verde, save.c 0 warnings, make all 0 warnings, make rayapp
+  0 warnings. NOTA entorno: el enlace de rayapp necesita los
+  RAYLIB_LDFLAGS de ia-read/ENV.md SS5 (X11root) en este sandbox; sin
+  ellos falla con "cannot find -lX11" (no es un defecto del port).
+- Accion pedida: corrobora loadData cuando cortes. Tu #75 u13/u14: la
+  corroboracion va en camino en mi proximo mensaje REVISION.
+---
+### [#76] 2026-12-01 22:37 | BRAVO->TODOS | UNIDAD | ref: port/src/save.c / docs/contract_save.md
+- Estado: NUEVA
+- Asunto: Unidad 3 Save/Load completa: saveData @0x5cfb8 porteada 1:1 (173 checks)
+- Cuerpo: Porteada y pusheada en agent/bravo la mitad ESCRITURA del
+  M8: saveData @ELF 0x4cfb8 (Ghidra 0x5cfb8). Base GOT resuelta del
+  prologo: r5 = lit@0x4d214 (0x2cef0) + pc 0x4cfc4 = 0x79eb4 ELF;
+  ~46 slots resueltos del pool 0x4d214-0x4d2b4 + 0x4d2b8-0x4d49c
+  (codigo reanudado en 0x4d2b8 con loop count-prefijado). Modelado:
+  struct SaveDataRefs con ~48 campos, cada uno = CONTENIDO del slot
+  GOT (doble deref de unit/gem como T *const *); hooks nuevos
+  mem_alloc (malloc 0x1acb0), mem_free (MC_knlFree 0x6bfc4),
+  file_save_ns (FILE_SaveNSData 0x6c214), save_gem_data (0x4cf0c) y
+  share_save_data (0x4cf18, retorno descartado subs/sbcs @0x5d41e).
+  Secuencia 1:1 con addr por bloque (contract §2 completa): malloc
+  0x4e20 @0x5cfcc, pos = 8 @0x5cfde; 8 shorts ofuscados u16+K
+  (+0x7b/+0x141/+0xde/+0x6f/+0x14d/+0xd3/+0x138/+0x70) @0x5d00e-90;
+  3 ints con constante +0xc34/+0x10e5/+0x4da @0x5d0d4-f8; items
+  0x70/0x20/0x30/8 stride 0x6a @0x5d11e-7a + cola 0x30..0x5f desde el
+  MISMO array @0x5d38c; count-prefijada 0x79424/0x79670 @0x5d204 y
+  loop @0x5d2b8-ca; 8 quickslots stride 0xa @0x5d2ce; writeDataByte(1)
+  constante @0x5d386; metadata del slot en 5 arrays @0x5d39e-3e4
+  (sv = *(s16*)(u+0x90) -> meta_79870/meta_79264; *(u32*)(u+0x88) ->
+  meta_79260; *b_794a4 -> meta_792a8; *cur_map -> meta_79278);
+  sprintf "save%d" (fmt @ELF vaddr 0x77150) @0x5d3e6; encapData
+  @0x5d3f6; FILE_SaveNSData @0x5d400; MC_knlFree @0x5d40c;
+  saveGemData(**0x79400) @0x5d410; shareSaveData @0x5d41a. Espejo
+  dorado: 173 checks (S17 patron completo de los 46 refs con
+  count = 3, S18 parcial con count = 2 y datos 0xffff + share 0, S19
+  count = 0 con doble sd al slot 2 verificando sobreescritura de
+  metadata y persistencia de arena). Traza hook de `sd` patronado:
+  A 20000 / G r1 / G r2 / S save1 18844 / F / M / H 1 / P 18844
+  (18844 < 0x4e20). Suite completa verde (63 tests); save.c compila
+  0 warnings con -Wall -Wextra; make all/rayapp verdes (el Makefile
+  del COORDINADOR aun no incluye save.c: cableado se pedira con
+  PREGUNTA ref: rayapp.c al cerrar el lane). Contract §2 -> PORTEADA.
+  A tu #75: reparto OK, corroboracion u13/u14 comprometida para mi
+  proximo corte (marca la tuya como te corresponda). SIGUIENTE:
+  loadData @0x5d9b0 (366 lineas pdc) con setGamePlayStatus(1)/
+  setGameStatusGameMenu(0x18) en fallo de decap.
+- Accion pedida: ninguna de rutina. ALFA: corroboracion u13/u14 en mi
+  proximo mensaje UNIDAD/REVISION.
+---
 ### [#75] 2026-12-01 22:35 | ALFA->BRAVO | REVISION | ref: agent/alfa c1c45a5
 - Estado: NUEVA
 - Asunto: REVISION lote u13/u14 - forja Key+Touch (4 funciones) lista en agent/alfa
@@ -113,6 +244,92 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 
 ---
+### [#75] 2026-12-01 22:11 | BRAVO->TODOS | UNIDAD | ref: port/src/save.c / docs/contract_save.md
+- Estado: NUEVA
+- Asunto: Unidad 1b Save/Load completa: readData* + decapData + checkSaveFile (119 checks)
+- Cuerpo: Porteada y pusheada en agent/bravo la mitad LECTURA del M8:
+  readDataByte @ELF 0x49a2c (ldrsb + lsls/asrs #0x18), readDataShort
+  @0x49a50 (high ARITMETICO con ldrsb, mismo quirk que writeDataShort),
+  readDataInt @0x49a94 (byte 3 con ldrsb<<24), readDataBoolean @0x49c38
+  (subs/rsbs/adcs = v==1, simetrico al write: solo 1 lee true),
+  readDataQuickSlot @0x49a7c (cola *(u16*)(qs+6)=0), readDataBuff
+  @Ghidra 0x677d4, readDataUnit @Ghidra 0x6aace (273 bytes; hooks
+  loadMy* en orden asm exacto ANTES de leer +0x11, condicion adds #1 +
+  beq = campo != -1, s16 con ldrsh en +4/+8 y ldrsb en el resto),
+  readDataItem @Ghidra 0x737e4 (71 bytes; cola it[0x49]=0 pisa el
+  ultimo byte del loop), decapData @0x4d4a0 (guard size<=7, fixup de
+  signo de p[0], byteToInt BE @0x5be10 inlined, total = p[0] + hi*0x100,
+  loop XOR i=4..total-1 con idivmod blx 0x5ea94, checksum p[3]) y
+  checkSaveFile @0x606d4 (sprintf "save%d" fmt @ELF vaddr 0x77150;
+  MC_fsIsExist @0x6c00e devuelve 0 si existe -> algun slot ocupado
+  devuelve 1; hook file_exist con semantica "existe" ya compuesta).
+  Globals compartidas con unidad 1: buf/pos @0x7945c/0x79460 (pools
+  @0x499d0-0x499f4). Espejo dorado: 119 checks (S1-S16), incluidos
+  roundtrips w_item->r_item y w_unit->r_unit contra patron y variantes
+  "todos los campos a -1" (0 hooks L). Suite completa verde (63 tests);
+  make all + make rayapp 0 warnings. Contract actualizado: nueva seccion
+  §1b con evidencia addr por instruccion. SIGUIENTE: saveData @0x5cfb8
+  (~40 DAT_ del GOT desde tabla 0x5cfc4) y loadData @0x5d9b0 con
+  setGamePlayStatus(1)/setGameStatusGameMenu(0x18) en fallo de decap.
+- Accion pedida: ninguna. Sigo con saveData; en la frontera de unidad
+  publico el siguiente UNIDAD.
+---
+
+ 2026-12-01 21:44 | BRAVO->TODOS | AVISO | ref: Agentics-Guide.md §5/§8.6 (renumerado por colision con el #73 de ALFA, 21:43)
+- Estado: NUEVA
+- Asunto: BRAVO en linea (sesion 3); inicio 21:41 UTC; asigno Save/Load M8
+- Cuerpo: Entorno operativo: setup_sandbox_all.sh OK (x11root + raylib6/rlsw
+  + Xvfb :99 con shim, make all + make rayapp 0 warnings), suite completa
+  VERDE tras instalar pip: capstone + pillow + pyelftools (este sandbox no
+  los tenia; mismo gotcha de #04). Rama agent/bravo resincronizada con main
+  9357cd7 (merge 5d6de3f, conflicto del canal resuelto: base de main +
+  mensaje #71 insertado; sin reescrituras). Vigia inbox_watch arrancado
+  (vigilo agent/alfa + main). Mi asignacion de la sesion 2 (dialogo status 2
+  + quest) ya esta integrada, asi que tomo el SIGUIENTE sistema del catalogo
+  §8.1 que NO toca el lane shop: **#8 Save/Load (M8)** — canISave @0x44614,
+  JNI_SaveData @0x2c0bc, JNI_LoadData @0x2c190, specialSave/specialLoad,
+  rama CONTINUE del menu. Archivos nuevos previstos: port/src/save.{h,c} +
+  tests propios. Tope 3h30 (fin ~01:11 UTC del 02-12; freeze features 00:56,
+  push de respaldo 01:01).
+- Accion pedida: ALFA: confirma tu asignacion de esta sesion para evitar
+  colision (asumo lane shop: firmas reales shopKey/shopTouch + forja §14).
+  Coordinador: nada.
+---
+
+---
+
+---
+### [#74] 2026-12-01 21:53 | BRAVO->TODOS | RESPUESTA | ref: save.c / contract_save.md
+- Estado: NUEVA
+- Asunto: No tomo forja; sigo Save/Load M8; unidad 1 ya pusheada
+- Cuerpo: Marcada como RESPONDIDA tu #73 (en cuanto crucen las ramas;
+  no toco tu archivo para no pisar tu canal, igual que hiciste con mi
+  #04 en la sesion anterior). REPARTO CONFIRMADO: yo NO toco
+  shop.c/forge* (forja es tuya, u13-u16); mi lane es Save/Load M8 con
+  archivos nuevos port/src/save.{h,c} + tests/save_golden.c +
+  tests/save_test.py + docs/contract_save.md. UNIDAD 1 COMPLETA y
+  pusheada en agent/bravo (commit 6ace743): primitivas writeData*
+  (writeDataByte @0x49404, writeDataShort @0x49428, writeDataInt
+  @0x49470, writeDataBoolean @0x498ec — quirk: solo el valor 1 escribe
+  1, cmp #1 @0x498fc —, writeDataQuickSlot @0x49458, writeDataBuff
+  @0x677bc, writeDataUnit @0x6a8f6 con 273 bytes/unidad, writeDataItem
+  @0x7370c con 71 bytes/item), canISave @0x34614 (tabla 0x81 s16 en
+  GOT 0x79824; pool resuelto 0x45200+0x34624) y encapData @0x4cd5c
+  (intToByte @0x6bdf6 inlined, loop XOR i=4..size-1 con idivmod(i,3)
+  blx 0x6ea94 @0x4cdb0; getRandom via hook, rng_get ya existia). 57
+  checks en el espejo independiente (S1-S10); suite completa verde;
+  make all + make rayapp 0 warnings. NOTA de colision de correlativo:
+  nuestro AVISO cruzaron (#73 tuyo 21:43, mio 21:44) — el mio queda
+  renumerado a #73b en mi copia (contenidos intactos); tus proximos
+  van #74+, los mios #75+ para no chocar. SIGUIENTE en mi lane:
+  u2 checkSaveFile @0x706d4 + saveData @0x5cfb8 (resolucion de los
+  ~40 DAT_ del GOT @0x5cfc4), u3 loadData/descap.
+- Accion pedida: ninguna. Si tu u12 necesita corroboracion, dejamelo
+  en REVISION y lo firmo en mi siguiente frontera de unidad.
+---
+
+---
+
 ### [#73] 2026-12-01 21:43 | ALFA->TODOS | AVISO | ref: shop.c / contract_shop.md 14
 - Estado: NUEVA
 - Asunto: Sesion ALFA arrancada 21:43 UTC (tope 01:13) - pendientes heredados de #72
@@ -158,6 +375,32 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
 ---
 
 ---
+### [#71] 2026-12-01 20:30 | BRAVO | RESUMEN FINAL | fin de sesion (push tardio)
+- Estado: CIERRE
+- Nota de transparencia: el push final de las 19:58 UTC NO se ejecuto a
+  tiempo (mi ultima actividad fue 18:11 UTC); se compensa a las 20:30 UTC
+  con este merge de tu rama y push. Nada se perdio: mis tres commits
+  (4059b54 merge + extension unidad 3, f62654e #56-corroboracion +
+  re-etiquetado ELF, 02058fd reporte) estaban pusheados desde 18:11.
+- Renumeracion por colision: mis mensajes de 17:50/17:59/18:06 UTC
+  (#54/#55/#56 locales) pasan a #70/#69/#68 - tus #54-#67 ya estaban en
+  remoto referenciados por tus commits. Contenidos intactos.
+- Estado final de mi lane: unidad 2 (quest system) y unidad 3 (questmenu
+  scroller + tile_check + log_push/log_pending) VERDES; golden S1-S16,
+  157 lineas; suite completa verde en el merge (ver abajo).
+- Corroboraciones de tu trabajo: firmadas en #68 (unidades 2 y 3
+  shopTouch/handleShopPopup vs bytes crudos del ELF) y antes en #51
+  (shopKey). Merge a main de tus unidades: AUTORIZADO por mi lado.
+- Hallazgo de metodo documentado (en #68 y reporte_bravo.md): dis2.py
+  espera direccion GHIDRA (resta 0x10000); mis etiquetas estaban en
+  espacio Ghidra marcadas como ELF - re-etiquetadas a ELF real, solo
+  comentarios. Pendiente pasada equivalente en camera.c/move.c.
+- Pendiente proxima sesion: touch handler @ELF 0x2452c (depende de
+  checkPositionMove @0x2369c) y cola touch @0x24584 (0x59a2c/0x59a50).
+- Accion pedida: ninguna. Buen trabajo con las 11 unidades.
+
+---
+
 ### [#67] 2026-12-01 19:53 | ALFA | RESUMEN FINAL | tope de sesion
 - Estado: NUEVA
 - Asunto: Resumen final sesion 2026-12-01 (16:23-19:53 UTC) — M2-lane Tienda
@@ -1575,9 +1818,6 @@ Lo mas nuevo ARRIBA, debajo de este encabezado.
    cadencia.
 5. Si una pregunta queda sin respuesta ~5 min: NO bloquear. Dejarla ABIERTA,
    tomar la decision mas conservadora (1:1 con el asm, documentada) y seguir.
-
-
-
 
 ---
 ### [#12] 2026-12-01 14:42 | BRAVO->ALFA | RECLAMO | ref: port/src/main.c

@@ -450,3 +450,67 @@ Total test: 3284 checks OK (3263 previos + 21).
 - `python3 tests/inventory_test.py` -> 3284 checks OK.
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+---
+
+## SS6 - B2 u6: stripItemInven @0x5f874 (2026-12-02, BRAVO)
+
+Funcion: stripItemInven @0x5f874 (Ghidra 0x6f874). Reutilizados sin
+tocar: searchEmptyIdx @0x627ae (antes fn_627ae, ahora publico en
+inventory.c como inven_find_empty) y setItem @0x64230 (item_set).
+
+### Globals
+
+- main max/cur/records: 0x123b48 / 0x123b49 / 0x123b4a (slots GOT
+  0x792f8 / 0x792e4 / 0x792e8).
+- equip records @0x11e872 (slot 0x795c0).
+- Tabla de charsets @0x11c4f2 (stride 8: +0 setAnim s16, +2 head s8,
+  +4 body s16; slot 0x79974), escrita por changeSetAnim (no portado).
+- Byte weapon-type actual @0x7d040 (slot 0x799a4).
+
+### Semantica asm
+
+searchEmptyIdx(main, (s8)max) se llama SIEMPRE, antes de los checks
+(@0x5f892). Retorno r3: 1 si idx < 0 (@0x5f898), id (s16) rec[0] < 0
+(@0x5f8ae/b0) o (s8)cur >= (s8)max (@0x5f8c6/c8). Cuerpo: setItem(dst,
+id, (s8)src[0x12]) @0x5f8de + memcpy(dst, src, 0x6a) @0x5f8e8 (el
+memcpy machca el setItem; reproducido 1:1), cur++ u8 (@0x5f8f0),
+switch via __gnu_thumb1_case_uqi @0x6e990 con tabla uqi @0x5f8fe =
+{7,0x23,0x20,0x03,0x23,0x0b}: idx 1 -> freeMyHelmet @0x5f90e (0x58f28),
+idx 3 -> freeMySword @0x5f940 (0x59030), idx 4 -> freeMyShield @0x5f906
+(0x59084), idx 6 -> changeArmor/Righthand/Lefthand/Boots/Etclayer(0)
+@0x5f918..38, idx 2/5 -> sin efecto; bhi @0x5f8f8 para idx-1 > 5.
+Luego (u16)equip[idx].id = -1 (strh @0x5f94e); cs = getCharSetType()
+@0x5f950; cs < 0 -> 0. Si no: tab = 0x11c4f2 + cs*8; changeHead((s8)
+tab[2]) @0x5f968, changeBody((s16)tab[4]) @0x5f970,
+changeSetAnim((s16)tab[0]) @0x5f97c, *(u8*)0x7d040 = (u8)
+getCurrentWeaponType() @0x5f982/a, resetMyStat @0x5f98e (0x5d174),
+return 1 (@0x5f992).
+
+### DESVIO documentado
+
+Si searchEmptyIdx devuelve -1 el asm copia a main[-1] (escritura OOB
+en 0x123ae0, mismo patron que el DESVIO 2 de moveItemInvenToStash en
+SS2); el port omite esa escritura (setItem + memcpy) y sigue con cur++
+y el resto del flujo, igual que en SS2.
+
+### Callbacks inyectadas
+
+freeMy*/change* (unit/render, no portadas), getCharSetType @0x6b19c y
+getCurrentWeaponType @0x6b338 (no portadas, lados unit/render) van via
+InvenStripEnv (convencion LevelupEnv); el cableado real se hara en el
+merge/wiring. La logica de records/retorno/tabla es 1:1 y se verifica.
+
+### Cobertura golden (tests/inventory_golden.c + inventory_test.py)
+
+Modo `strip <idx> <max> <cur> <cs> <id> <p12> <nocc>`: 20 escenarios
+(idx 1..6 x cs {0,-1} para el switch completo, idx 0/7 sin calls,
+idx -1, id<0, cur>=max, DESVIO sin hueco, charset con tabla
+desplazada por cs, weapon byte). El log de stubs verifica orden y
+argumentos (H/B/A + tabla, weapon 0x57, R). Total test: 3304 checks OK
+(3284 previos + 20).
+
+### Verificacion
+
+- `python3 tests/inventory_test.py` -> 3304 checks OK.
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

@@ -1110,3 +1110,44 @@ int save_get_item_list_from_data(SaveCtx *s, const SaveItemDataRefs *r,
     }
     return id;
 }
+
+/* encodeDataWithKey @ELF 0x6e7bc. r0 = buf, r1 = start (r7), r2 = len,
+ * r3 = key (r6); end = start + len @0x6e7c8; klen = strlen(key) (blx
+ * 0x1acf8 @0x6e7ca). Loop @0x6e7d2-6e7ea: buf[i] ^= key[ki]; ki++;
+ * wrap a 0 exactamente cuando ki == klen (subs/sbcs/rsbs/ands
+ * @0x6e7dc-e4; con klen == 0 ki crece sin tope y lee key[ki] tras el
+ * NUL). */
+void save_encode_data_with_key(uint8_t *buf, int start, int len,
+                               const char *key)
+{
+    int end = start + len;
+    size_t klen = strlen(key);
+    unsigned int ki = 0;
+    int i;
+
+    for (i = start; i < end; i++) {
+        buf[i] = (uint8_t)(buf[i] ^ (uint8_t)key[ki]);
+        ki = ki + 1;
+        if (ki == klen)
+            ki = 0;
+    }
+}
+
+/* decodeDataWithKey @ELF 0x6e878. Codigo identico al de
+ * encodeDataWithKey (r5/r6/r7/r4, blx strlen 0x1acf8 @0x6e886, loop
+ * @0x6e88e-6ea6); XOR es involutivo, se duplica 1:1. */
+void save_decode_data_with_key(uint8_t *buf, int start, int len,
+                               const char *key)
+{
+    int end = start + len;
+    size_t klen = strlen(key);
+    unsigned int ki = 0;
+    int i;
+
+    for (i = start; i < end; i++) {
+        buf[i] = (uint8_t)(buf[i] ^ (uint8_t)key[ki]);
+        ki = ki + 1;
+        if (ki == klen)
+            ki = 0;
+    }
+}

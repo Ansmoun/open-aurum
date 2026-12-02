@@ -416,3 +416,27 @@ los bytes que no toca (gaps de items), replicando el quirk it[0x49].
   (literal 0x16c6e + 0x63102 = slot 0x79d70 alineado); verificado
   empinicamente contra el contenido del slot (punteros de tabla
   validos 0xe7ab2/0x110af6).
+
+## §8 encodeDataWithKey/decodeDataWithKey + omisiones de la unidad (ELF 0x6e7bc / 0x6e878; 0x21360 / 0x6b6bc / 0x1c778) — (2026-12-02, BRAVO)
+
+- encodeDataWithKey @0x6e7bc y decodeDataWithKey @0x6e878 — PORTEADAS:
+  XOR de buf[start..start+len) con clave C-string (klen = strlen, blx
+  0x1acf8); el indice de clave avanza por byte y vuelve a 0 exactamente
+  cuando alcanza klen (subs/sbcs/rsbs/ands @0x6e7dc-e4; verificado caso
+  a caso). Codigo identico en ambas (se duplica 1:1). QUIRK: con
+  klen == 0 el indice nunca vuelve a 0 y key[ki] se lee DEL NUL en
+  adelante (determinista si el buffer tiene bytes conocidos tras el
+  NUL; replicado). Golden: xset/kset/ek/dk/xdump; S33 (roundtrip
+  CLAVE), S34 (bordes de wrap), S35 (clave vacia). save_test 1387.
+- handleReadData @0x21360 — OMITIDA (network): getNetworkStruct (bl
+  0x6b070) + dispatch por jumptable de 15 comandos de paquete
+  (uVar5 = cmd-1, bls 0..14 @0x213da-de; tabla en 0x313e8). Del bloque
+  de servidores omitido por orden #81.
+- handleReadData1 @0x6b6bc — OMITIDA (network): getNetworkP,
+  NET_ReadIntInfo/NET_ReadStirngInfo, netCloseSocket, getStartDataP;
+  flujo de descarga por red. Mismo motivo #81.
+- setSecurityKey @0x1c778 (Ghidra 0x2c778) — OMITIDA (JNI glue):
+  __android_log_print + llamadas por vtable JNIEnv (offsets 0x10,
+  0x1c4, 0x29c, 0x234, 0x5c) para obtener la clave desde el lado
+  Java/Android; sin runtime JVM en el port. La clave que consumen
+  encode/decodeDataWithKey la aportara el caller via refs/config.

@@ -127,6 +127,9 @@ static uint8_t iv_sel, iv_cur, iv_max;
 static uint32_t iv_dptr16, iv_idinven, iv_a, iv_b2;
 static SaveItemDataRefs IREF;
 
+static uint8_t xbuf[64];
+static char keybuf[16];
+
 static struct {
     unsigned char *p;
     int size;
@@ -835,6 +838,35 @@ int main(void)
             printf("G %d %d %d %d %d %d %d\n", iv_sel, iv_cur, iv_max,
                    iv_dptr16 != 0, iv_idinven != 0, iv_a != 0,
                    iv_b2 != 0);
+        } else if (!strcmp(cmd, "xset")) {
+            int i;
+            long long v;
+            if (scanf("%d %lld", &i, &v) != 2)
+                return 1;
+            if (i < 0 || i >= 64)
+                return 1;
+            xbuf[i] = (uint8_t)v;
+        } else if (!strcmp(cmd, "kset")) {
+            int i;
+            long long v;
+            if (scanf("%d %lld", &i, &v) != 2)
+                return 1;
+            if (i < 0 || i >= 16)
+                return 1;
+            keybuf[i] = (char)(uint8_t)v;
+        } else if (!strcmp(cmd, "ek") || !strcmp(cmd, "dk")) {
+            int start, len;
+            if (scanf("%d %d", &start, &len) != 2)
+                return 1;
+            if (!strcmp(cmd, "ek"))
+                save_encode_data_with_key(xbuf, start, len, keybuf);
+            else
+                save_decode_data_with_key(xbuf, start, len, keybuf);
+        } else if (!strcmp(cmd, "xdump")) {
+            int n;
+            if (scanf("%d", &n) != 1)
+                return 1;
+            put_hex(xbuf, n);
         } else {
             return 1;
         }

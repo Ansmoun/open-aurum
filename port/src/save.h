@@ -558,4 +558,17 @@ void save_free_tmp_item_inven(SaveCtx *s, const SaveItemDataRefs *r);
 int save_get_item_list_from_data(SaveCtx *s, const SaveItemDataRefs *r,
                                  int id);
 
+/* encodeDataWithKey @0x6e7bc: XOR de buf[start..start+len) con la clave
+ * (char* C, strlen para el largo); el indice de clave avanza por byte y
+ * vuelve a 0 exactamente cuando alcanza klen; con klen == 0 el indice
+ * crece sin tope y lee key[ki] mas alla del NUL (quirk del original,
+ * replicado 1:1). */
+void save_encode_data_with_key(uint8_t *buf, int start, int len,
+                               const char *key);
+
+/* decodeDataWithKey @0x6e878: codigo identico a encodeDataWithKey (XOR
+ * es involutivo); se mantiene duplicado 1:1 con el binario. */
+void save_decode_data_with_key(uint8_t *buf, int start, int len,
+                               const char *key);
+
 #endif

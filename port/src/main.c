@@ -356,6 +356,10 @@ static void sk_fly(unsigned char *a, unsigned char *t, int arg)
     (void)a;
     printf("FLY %d %d\n", t ? (int)(signed char)t[0] : -1, arg);
 }
+static void sk_delpet(int idx)
+{
+    printf("DELPET %d\n", idx);
+}
 static int sk_nhit(unsigned char *att, unsigned char *tgt)
 {
     (void)att;
@@ -2141,6 +2145,59 @@ int main(int argc, char **argv)
         }
         canvas_free(gc);
         hud_free();
+        return 0;
+    }
+    if (!strcmp(argv[2], "buff")) {
+        /* buff <fn> [b=OFF:VAL[:2]]... [n=TICKS] — buffs de unidad
+         * (skill.c): init/update/updateSkillBuff sobre sk_units[0].
+         * Dump: 21 records (11 @0xdc, 6 @0x160, 4 @0x1a8). */
+        if (argc < 4) { fprintf(stderr, "buff necesita <fn>\n"); return 2; }
+        const char *bfn = argv[3];
+        int b_n = 1;
+        memset(sk_units, 0, 0x1e0);
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "b=", 2)) {
+                int bo = (int)strtol(a + 2, (char **)&a, 0);
+                int bv = 0, bw = 1;
+                if (*a == ':') bv = (int)strtol(a + 1, (char **)&a, 0);
+                if (*a == ':') bw = (int)strtol(a + 1, (char **)&a, 0);
+                (void)a;
+                if (bo >= 0 && bo < 0x1e0) {
+                    if (bw == 4)
+                        *(int *)(sk_units + bo) = bv;
+                    else if (bw == 2)
+                        *(short *)(sk_units + bo) = (short)bv;
+                    else
+                        sk_units[bo] = (unsigned char)bv;
+                }
+            }
+            else if (!strncmp(a, "n=", 2))
+                b_n = atoi(a + 2);
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        if (!strcmp(bfn, "init")) {
+            skill_init_buff(sk_units + 0xdc);
+        } else if (!strcmp(bfn, "upd")) {
+            for (int t = 0; t < b_n; t++)
+                skill_update_buff(sk_units + 0xdc);
+        } else if (!strcmp(bfn, "unit")) {
+            for (int t = 0; t < b_n; t++)
+                skill_update_buffs(sk_units, sk_delpet);
+        } else {
+            fprintf(stderr, "buff: fn desconocida '%s'\n", bfn);
+            return 2;
+        }
+        for (int g = 0; g < 3; g++) {
+            int base = (g == 0) ? 0xdc : (g == 1) ? 0x160 : 0x1a8;
+            int cnt = (g == 0) ? 11 : (g == 1) ? 6 : 4;
+            for (int i = 0; i < cnt; i++) {
+                const unsigned char *b =
+                    sk_units + base + (size_t)i * 0xc;
+                printf("B %d %d %d %d\n", g * 100 + i, b[0],
+                       *(const int *)(b + 4), *(const int *)(b + 8));
+            }
+        }
         return 0;
     }
     if (!strcmp(argv[2], "helem")) {

@@ -363,3 +363,49 @@ void skill_hit_target_by_launcher(const SkillEnv *env, int px, int py,
             env->fly_to_the_moon(att, u, fly);
     }
 }
+
+/* initBuffStruct @0x7ba6c (ELF 0x6ba6c): record de buff 0xc:
+ * [0] = activo, [4] = contador (i32), [8] = max (i32). */
+void skill_init_buff(unsigned char *b)
+{
+    if (!b)
+        return;
+    b[0] = 0;
+    *(int *)(b + 4) = -1;
+    *(int *)(b + 8) = 0;
+}
+
+/* updateBuffStruct @0x7ba7a (ELF 0x6ba7a): si activo, cnt++; si cnt
+ * >= max -> initBuffStruct. */
+void skill_update_buff(unsigned char *b)
+{
+    if (!b || b[0] == 0)
+        return;
+    int cnt = *(int *)(b + 4) + 1;
+    *(int *)(b + 4) = cnt;
+    if (cnt >= *(int *)(b + 8))
+        skill_init_buff(b);
+}
+
+/* updateSkillBuff @0x67dd8 (ELF 0x57dd8): barrido de buffs de la
+ * unidad: 11 records @+0xdc, 6 @+0x160 (deletePet(i) si
+ * [0x164+i] == [0x168+i] - 1, ANTES del update) y 4 @+0x1a8,
+ * stride 0xc. delete_pet = hook deletePet @0x6bd10 (fuera del
+ * modulo). */
+void skill_update_buffs(unsigned char *u, void (*delete_pet)(int))
+{
+    if (!u)
+        return;
+    for (int i = 0; i < 11; i++)
+        skill_update_buff(u + 0xdc + (size_t)i * 0xc);
+    for (int i = 0; i < 6; i++) {
+        unsigned char *b = u + 0x160 + (size_t)i * 0xc;
+        if (b[0] != 0) {
+            if (*(int *)(b + 4) == *(int *)(b + 8) - 1 && delete_pet)
+                delete_pet(i);
+            skill_update_buff(b);
+        }
+    }
+    for (int i = 0; i < 4; i++)
+        skill_update_buff(u + 0x1a8 + (size_t)i * 0xc);
+}

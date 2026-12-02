@@ -698,3 +698,25 @@ cruzados en el binario (r2 = 3er arg, r1 = 2do arg).
 
 Golden: `tests/attack_test.py` +7 escenarios helem_* (4 elementos,
 default 0 y 5, negativo). CLI `helem <a> <b> <c> <d> <elem>`.
+
+### 12.8 Buffs de unidad: updateSkillBuff @0x67dd8 (u41, PORTADO 1:1)
+
+- **initBuffStruct @0x7ba6c** (ELF 0x6ba6c, 7 instr): `skill_init_buff`
+  (skill.c) — [0] = 0, [4] = -1, [8] = 0. Nota: ya existia como static
+  en mystat.c (initUnitAllBuffInfo u?); skill.c aporta la copia publica
+  para el par update. Mismo cuerpo 1:1.
+- **updateBuffStruct @0x7ba7a** (ELF 0x6ba7a, 16 instr):
+  `skill_update_buff` — si [0] != 0: cnt ([4] i32)++; si cnt >= max
+  ([8] i32) -> initBuffStruct. (bl 0x6ba6c @0x6ba8e).
+- **updateSkillBuff @0x67dd8** (ELF 0x57dd8, 34 instr):
+  `skill_update_buffs(u, delete_pet)` — barrido con stride 0xc:
+  11 records @+0xdc (bl 0x6ba7a x11 @0x57de0-f0), 6 records @+0x160
+  (@0x57df8-34: si [0] != 0 y [0x164+i] == [0x168+i] - 1 ->
+  deletePet(i) (bl 0x5bd10 @0x57e1c) ANTES del update) y 4 records
+  @+0x1a8 (@0x57e36-50). deletePet @0x6bd10 queda como hook
+  (`void (*)(int idx)`) fuera del modulo (toca unit pool global).
+
+Golden: `tests/skill_test.py` +4 escenarios buff_* (init, upd, upd
+con expiracion, upd inactivo, unit con DELPET). CLI
+`buff <init|upd|unit> [b=OFF:VAL[:W]]... [n=TICKS]` con dump de los
+21 records (B <grupo><i> <activo> <cnt> <max>) y linea DELPET.

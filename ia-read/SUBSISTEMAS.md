@@ -341,7 +341,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x58018 | 0x68018 | `getPlusAbilityByBuf` | FALTANTE | — |
 | 0x56a84 | 0x66a84 | `getUnitAffectedBuffIndex` | PORTADA | combat.c, combat.h |
 | 0x56a54 | 0x66a54 | `getUnitUseBuffIndex` | PORTADA | combat.c, combat.h |
-| 0x6ba6c | 0x7ba6c | `initBuffStruct` | PORTADA | mystat.c, mystat.h |
+| 0x6ba6c | 0x7ba6c | `initBuffStruct` | PORTADA | mystat.c, skill.c, skill.h |
 | 0x56982 | 0x66982 | `initUnitAffectedBuff` | FALTANTE | — |
 | 0x569a0 | 0x669a0 | `initUnitAllBuffInfo` | PORTADA | mystat.c, mystat.h |
 | 0x56948 | 0x66948 | `initUnitUseBuff` | FALTANTE | — |
@@ -354,8 +354,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57b18 | 0x67b18 | `setSkillBuff` | FALTANTE | — |
 | 0x5867c | 0x6867c | `setSummonAffectedBuff` | FALTANTE | — |
 | 0x586b8 | 0x686b8 | `setSummonBuff` | FALTANTE | — |
-| 0x6ba7a | 0x7ba7a | `updateBuffStruct` | FALTANTE | — |
-| 0x57dd8 | 0x67dd8 | `updateSkillBuff` | FALTANTE | — |
+| 0x6ba7a | 0x7ba7a | `updateBuffStruct` | PORTADA | skill.c, skill.h |
+| 0x57dd8 | 0x67dd8 | `updateSkillBuff` | PORTADA | skill.c, skill.h |
 | 0x577bc | 0x677bc | `writeDataBuff` | FALTANTE | — |
 
 ### EFECTOS/PARTICULAS — 30 funciones (portadas 5, faltantes 25)

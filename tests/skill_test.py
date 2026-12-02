@@ -626,6 +626,115 @@ def main():
         else:
             print("OK rdir_%d_%+d" % (d, n))
 
+    # 18. buffs de unidad (A3): initBuffStruct @0x7ba6c,
+    #     updateBuffStruct @0x7ba7a, updateSkillBuff @0x67dd8.
+    def run_buff(fn, seeds=(), n=1):
+        args = []
+        for off, val, w in seeds:
+            args.append("b=%s:%d:%d" % (off, val, w))
+        if n != 1:
+            args.append("n=%d" % n)
+        p = subprocess.run([BIN, ASSETS, "buff", fn] + args,
+                           capture_output=True, text=True)
+        if p.returncode != 0:
+            raise RuntimeError("buff %s rc=%d: %s" % (fn, p.returncode,
+                                                      p.stderr.strip()))
+        return p.stdout.splitlines()
+
+    def dump_want(recs, dels=()):
+        lines = ["DELPET %d" % i for i in dels]
+        for g, (base, cnt) in enumerate(((0xdc, 11), (0x160, 6),
+                                         (0x1a8, 4))):
+            for i in range(cnt):
+                r = recs[base + i * 0xc:base + i * 0xc + 0xc]
+                lines.append("B %d %d %d %d" % (
+                    g * 100 + i, r[0],
+                    int.from_bytes(r[4:8], "little", signed=True),
+                    int.from_bytes(r[8:12], "little", signed=True)))
+        return lines
+
+    def buff_tick(recs, base, cnt):
+        for i in range(cnt):
+            b = base + i * 0xc
+            if recs[b] != 0:
+                c = int.from_bytes(recs[b + 4:b + 8], "little",
+                                   signed=True) + 1
+                recs[b + 4:b + 8] = (c & 0xffffffff).to_bytes(4, "little")
+                if c >= int.from_bytes(recs[b + 8:b + 12], "little",
+                                       signed=True):
+                    buff_init_rec(recs, b)
+
+    def buff_init_rec(recs, b):
+        recs[b:b + 0xc] = bytes([0]) + bytes(3) + b"\xff\xff\xff\xff" \
+            + bytes(4)
+
+    def buff_check(name, fn, seeds=(), n=1):
+        recs = bytearray(0x1e0)
+        for off, val, w in seeds:
+            offi = int(off, 0)
+            recs[offi:offi + w] = (val & ((1 << (8 * w)) - 1)) \
+                .to_bytes(w, "little", signed=(w == 4))
+        dels = []
+        if fn == "init":
+            buff_init_rec(recs, 0xdc)
+        elif fn == "upd":
+            buff_tick(recs, 0xdc, 1)
+            for _ in range(n - 1):
+                buff_tick(recs, 0xdc, 1)
+        elif fn == "unit":
+            for _ in range(n):
+                buff_tick(recs, 0xdc, 11)
+                for i in range(6):
+                    b = 0x160 + i * 0xc
+                    if recs[b] != 0:
+                        c = int.from_bytes(recs[b + 4:b + 8], "little",
+                                           signed=True)
+                        m = int.from_bytes(recs[b + 8:b + 12], "little",
+                                           signed=True)
+                        if c == m - 1:
+                            dels.append(i)
+                for i in range(6):
+                    b = 0x160 + i * 0xc
+                    if recs[b] != 0:
+                        c = int.from_bytes(recs[b + 4:b + 8], "little",
+                                           signed=True) + 1
+                        recs[b + 4:b + 8] = (c & 0xffffffff)\
+                            .to_bytes(4, "little")
+                        if c >= int.from_bytes(recs[b + 8:b + 12],
+                                               "little", signed=True):
+                            buff_init_rec(recs, b)
+                buff_tick(recs, 0x1a8, 4)
+        got = run_buff(fn, seeds, n)
+        want = dump_want(recs, dels)
+        if got != want:
+            HTL_FAILS.append(name)
+            print("FALLA %s" % name)
+            for i in range(max(len(got), len(want))):
+                g = got[i] if i < len(got) else "<falta>"
+                w = want[i] if i < len(want) else "<sobra>"
+                if g != w:
+                    print("  linea %d: esperado '%s' obtenido '%s'"
+                          % (i, w, g))
+        else:
+            print("OK %s" % name)
+
+    buff_check("buff_init", "init",
+               seeds=[("0xdc", 1, 1), ("0xe0", 5, 4), ("0xe4", 8, 4)])
+    buff_check("buff_upd", "upd",
+               seeds=[("0xdc", 1, 1), ("0xe0", 5, 4), ("0xe4", 8, 4)])
+    buff_check("buff_upd_expira", "upd",
+               seeds=[("0xdc", 1, 1), ("0xe0", 6, 4), ("0xe4", 8, 4)],
+               n=2)
+    buff_check("buff_upd_inactivo", "upd",
+               seeds=[("0xe0", 5, 4), ("0xe4", 8, 4)])
+    buff_check("buff_unit_delpet", "unit",
+               seeds=[("0x160", 1, 1), ("0x164", 2, 4),
+                      ("0x168", 3, 4), ("0x16c", 1, 1),
+                      ("0x170", 0, 4), ("0x174", 5, 4),
+                      ("0xdc", 1, 1), ("0xe0", 0, 4), ("0xe4", 2, 4),
+                      ("0x1a8", 1, 1), ("0x1ac", 1, 4),
+                      ("0x1b0", 2, 4)])
+
     print("---")
     if FAILS or SKOBJ_FAILS or HTL_FAILS:
         print("FALLAS: %d -> %s" % (len(FAILS) + len(SKOBJ_FAILS)

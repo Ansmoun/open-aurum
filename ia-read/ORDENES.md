@@ -93,7 +93,7 @@ Ultima actualizacion: emision del protocolo Agentics (ALFA + BRAVO).
 17. **Sesion Agentics (ALFA + BRAVO)**: regir por `Agentics-Guide.md` +
     `docs/canal_agenticas.md`. Reglas transversales de este archivo siguen
     aplicando (1, 2, 4, 5, 6, 11-15).
-18. **Tope de tiempo por agente agenetica**: 3h30 (regla dura del usuario;
+18. **Tope de tiempo por agente agenetica**: 3h50 (regla dura del usuario;
     cronograma en Guide §6). Al agotarse: push final obligatorio aunque sea
     WIP + REPORTE en canal + `docs/reporte_<nombre>.md`.
 

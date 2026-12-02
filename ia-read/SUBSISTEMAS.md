@@ -1,0 +1,1716 @@
+# Inventario completo de subsistemas — 1492 funciones del binario
+
+Generado por ALFA por orden de Ansmoun (2026-12-01, rama agent/alfa 5e2e837,
+main 18b31b7 = mismo arbol de port/src).
+Fuente: `extracted/pdc/INDEX.txt` (1492 funciones, dir = Ghidra; ELF = dir − 0x10000).
+
+**Decision del usuario (2026-12-01): los servidores se OMITEN** — todo el bloque
+de red/cash-shop/ranking/gifts/packages queda marcado `OMITIDA (red)` y no se porteara.
+
+**Metodo**: estado por funcion determinado por escaneo de `port/src/*.c|*.h`: se marca
+`PORTADA` si el NOMBRE de la funcion o su direccion (ELF o Ghidra, con frontera hex)
+aparece citada en el port. Puede haber equivalencias funcionales con otro nombre
+(p.ej. save.c de BRAVO cubre readData*/writeData* como `save_*`; raster.c/grp.c
+sustituyen GL/GRP) — estas casuisticas se anotan por subsistema. `no aplica` =
+middleware/sistema que el port sustituye globalmente (libc, JNI, GL, formatos).
+
+Leyenda: PORTADA = citada/porteeada en port/src · FALTANTE = sin cobertura ·
+no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
+
+## Resumen por subsistema
+
+| Subsistema | Total | Portadas | Faltantes | no aplica | omitidas (red) |
+|---|---:|---:|---:|---:|---:|
+| FORJA | 18 | 6 | 12 | 0 | 0 |
+| TIENDA/ALQUIMIA/CRAFT | 36 | 24 | 12 | 0 | 0 |
+| MENU IN-GAME | 16 | 4 | 12 | 0 | 0 |
+| SAVE/LOAD/DATOS | 55 | 19 | 36 | 0 | 0 |
+| COMBATE/SKILLS | 100 | 41 | 59 | 0 | 0 |
+| BOSS | 13 | 10 | 3 | 0 | 0 |
+| BUFFS | 27 | 8 | 19 | 0 | 0 |
+| EFECTOS/PARTICULAS | 30 | 5 | 25 | 0 | 0 |
+| UNIDADES/PROGRESION | 117 | 78 | 39 | 0 | 0 |
+| ITEMS (DB/INTERFAZ) | 54 | 19 | 35 | 0 | 0 |
+| INVENTARIO/EQUIPO | 67 | 13 | 54 | 0 | 0 |
+| QUICKSLOTS | 12 | 0 | 12 | 0 | 0 |
+| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 25 | 22 | 0 | 0 |
+| PAPERDOLL/OBJETOS ESCENA | 87 | 22 | 65 | 0 | 0 |
+| HUD/UI COMUN | 58 | 34 | 24 | 0 | 0 |
+| INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
+| LOOP PRINCIPAL/JUEGO | 40 | 27 | 13 | 0 | 0 |
+| BOOT/MENU/FLUJO | 14 | 8 | 6 | 0 | 0 |
+| AUDIO/VIBRACION | 25 | 11 | 14 | 0 | 0 |
+| TEXTO/FUENTE | 17 | 9 | 8 | 0 | 0 |
+| EMOTICONES | 6 | 3 | 3 | 0 | 0 |
+| MASCOTAS (PET) | 3 | 1 | 2 | 0 | 0 |
+| DUNGEONS ESPECIALES | 8 | 2 | 6 | 0 | 0 |
+| CARGA/GESTION IMAGENES | 5 | 3 | 2 | 0 | 0 |
+| RENDER GL/GRP (middleware) | 138 | 38 | 0 | 100 | 0 |
+| PUENTE JNI/ANDROID | 50 | 2 | 0 | 48 | 0 |
+| FORMATOS/MIDDLEWARE | 31 | 5 | 0 | 26 | 0 |
+| LIBC/COMPILADOR | 124 | 29 | 0 | 95 | 0 |
+| PLATAFORMA/PANTALLA | 12 | 5 | 0 | 7 | 0 |
+| UTIL/LOCALIZACION | 35 | 9 | 0 | 26 | 0 |
+| RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
+| OTROS | 5 | 3 | 2 | 0 | 0 |
+| **TOTAL** | **1492** | **510** | **515** | **302** | **165** |
+
+## Detalle (todas las funciones, sin excepcion)
+
+### FORJA — 18 funciones (portadas 6, faltantes 12)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x382ec | 0x482ec | `drawForgeCrystalCraft` | PORTADA | main.c, shop.c, shop.h |
+| 0x389c8 | 0x489c8 | `drawForgeEquipCraft` | PORTADA | main.c, shop.c, shop.h |
+| 0x41504 | 0x51504 | `drawForgeInchant` | FALTANTE | — |
+| 0x411b8 | 0x511b8 | `drawForgeMelting` | FALTANTE | — |
+| 0x41a2c | 0x51a2c | `drawForgeSoketting` | FALTANTE | — |
+| 0x38720 | 0x48720 | `forgeCrystalCraftKey` | PORTADA | main.c, shop.c, shop.h |
+| 0x3883c | 0x4883c | `forgeCrystalCraftTouch` | PORTADA | main.c, shop.c, shop.h |
+| 0x37d68 | 0x47d68 | `forgeEnchantKey` | FALTANTE | — |
+| 0x37f40 | 0x47f40 | `forgeEnchantTouch` | FALTANTE | — |
+| 0x38e5c | 0x48e5c | `forgeEquipCraftKey` | PORTADA | main.c, shop.c, shop.h |
+| 0x38f90 | 0x48f90 | `forgeEquipCraftTouch` | PORTADA | main.c, shop.c, shop.h |
+| 0x39130 | 0x49130 | `forgeMeltingKey` | FALTANTE | — |
+| 0x391fc | 0x491fc | `forgeMeltingTouch` | FALTANTE | — |
+| 0x38138 | 0x48138 | `forgeSokettingKey` | FALTANTE | — |
+| 0x381fc | 0x481fc | `forgeSokettingTouch` | FALTANTE | — |
+| 0x65bf8 | 0x75bf8 | `getMeltingResultRate` | FALTANTE | — |
+| 0x65d04 | 0x75d04 | `getMeltingResutItemId` | FALTANTE | — |
+| 0x41d30 | 0x51d30 | `handleForge` | FALTANTE | — |
+
+### TIENDA/ALQUIMIA/CRAFT — 36 funciones (portadas 24, faltantes 12)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x2c068 | 0x3c068 | `buyMultiItemPopupKey` | PORTADA | shop.c, shop.h |
+| 0x2c2e8 | 0x3c2e8 | `buyMultiItemPopupTouch` | PORTADA | shop.c, shop.h |
+| 0x283b0 | 0x383b0 | `checkCraftAlchemy` | PORTADA | main.c, shop.c, shop.h |
+| 0x2834c | 0x3834c | `checkCraftCrystal` | PORTADA | main.c, shop.c, shop.h |
+| 0x2b274 | 0x3b274 | `craftItemPopupKey` | PORTADA | main.c, shop.c, shop.h |
+| 0x28344 | 0x38344 | `craftItemPopupTouch` | PORTADA | main.c, shop.c, shop.h |
+| 0x2b7d0 | 0x3b7d0 | `crystalEquipPopupSelect` | FALTANTE | — |
+| 0x2ae4c | 0x3ae4c | `crystalEqupInvenQuestionPopupKey` | FALTANTE | — |
+| 0x2ad0c | 0x3ad0c | `crystalEqupInvenQuestionPopupTouch` | FALTANTE | — |
+| 0x2b754 | 0x3b754 | `crystalExtractSelect` | FALTANTE | — |
+| 0x2884c | 0x3884c | `drawBuyMultiItemPopup` | PORTADA | shop.c, shop.h |
+| 0x2f684 | 0x3f684 | `drawCraftCrystalPopup` | PORTADA | main.c, shop.c, shop.h |
+| 0x2f864 | 0x3f864 | `drawCraftItemPopup` | PORTADA | main.c, shop.c, shop.h |
+| 0x28078 | 0x38078 | `drawCrystalEqupInvenQuestionPopup` | FALTANTE | — |
+| 0x3fc30 | 0x4fc30 | `drawGemShop` | FALTANTE | — |
+| 0x2f5bc | 0x3f5bc | `drawItemSimpleInfoUsingItemIdForCraft` | PORTADA | main.c, shop.c, shop.h |
+| 0x285dc | 0x385dc | `drawSellMultiItemPopup` | PORTADA | shop.c, shop.h |
+| 0x36928 | 0x46928 | `drawShop` | PORTADA | main.c, shop.c, shop.h |
+| 0x36304 | 0x46304 | `drawShopInventory` | PORTADA | main.c, shop.c, shop.h |
+| 0x3fe44 | 0x4fe44 | `gemShopTouch` | FALTANTE | — |
+| 0x284bc | 0x384bc | `getCheckCraftAlchemy` | PORTADA | main.c, shop.c, shop.h |
+| 0x283a0 | 0x383a0 | `getCheckCraftCrystal` | PORTADA | main.c, shop.c, shop.h |
+| 0x6436c | 0x7436c | `getCrystalSocketCount` | FALTANTE | — |
+| 0x65dd0 | 0x75dd0 | `getItemIdInShop` | FALTANTE | — |
+| 0x63b4c | 0x73b4c | `getItemSellPrice` | PORTADA | item.c, item.h, main.c … |
+| 0x37b5c | 0x47b5c | `handleShopPopup` | PORTADA | main.c, shop.c, shop.h |
+| 0x65004 | 0x75004 | `initUsingCrystalSlotInfo` | FALTANTE | — |
+| 0x64fc0 | 0x74fc0 | `isRecipeAll` | FALTANTE | — |
+| 0x654dc | 0x754dc | `moveItemShopToInven` | PORTADA | main.c, shop.c, shop.h |
+| 0x62840 | 0x72840 | `removeShopItem` | PORTADA | shop.c, shop.h |
+| 0x2bd24 | 0x3bd24 | `sellMultiItemPopupKey` | PORTADA | shop.c, shop.h |
+| 0x2be84 | 0x3be84 | `sellMultiItemPopupTouch` | PORTADA | shop.c, shop.h |
+| 0x65f00 | 0x75f00 | `shopItemReset` | FALTANTE | — |
+| 0x65f80 | 0x75f80 | `shopItemSet` | PORTADA | hud.c, levelup.h, zone.c … |
+| 0x36f00 | 0x46f00 | `shopKey` | PORTADA | main.c, shop.c, shop.h |
+| 0x37510 | 0x47510 | `shopTouch` | PORTADA | main.c, shop.c, shop.h |
+
+### MENU IN-GAME — 16 funciones (portadas 4, faltantes 12)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x2cbb0 | 0x3cbb0 | `changeInGameMenu` | PORTADA | ingamemenu.c, ingamemenu.h, main.c … |
+| 0x2fc08 | 0x3fc08 | `drawInGameMenuCharInfo` | PORTADA | levelup.h |
+| 0x3eb28 | 0x4eb28 | `drawInGameMenuHelp` | FALTANTE | — |
+| 0x3cd6c | 0x4cd6c | `drawInGameMenuLostMemory` | FALTANTE | — |
+| 0x40534 | 0x50534 | `drawInGameMenuSelect` | FALTANTE | — |
+| 0x41f80 | 0x51f80 | `drawInGameMenuSetSystem` | FALTANTE | — |
+| 0x30738 | 0x40738 | `inGameMenuCharInfoKey` | PORTADA | ingamemenu.c, ingamemenu.h, main.c … |
+| 0x30918 | 0x40918 | `inGameMenuCharInfoTouch` | PORTADA | ingamemenu.c, ingamemenu.h, main.c |
+| 0x36194 | 0x46194 | `inGameMenuHelpKey` | FALTANTE | — |
+| 0x36218 | 0x46218 | `inGameMenuHelpTouch` | FALTANTE | — |
+| 0x3d09c | 0x4d09c | `inGameMenuLostMemoryKey` | FALTANTE | — |
+| 0x3d1b4 | 0x4d1b4 | `inGameMenuLostMemoryTouch` | FALTANTE | — |
+| 0x3b5c8 | 0x4b5c8 | `inGameMenuSelectKey` | FALTANTE | — |
+| 0x3b7dc | 0x4b7dc | `inGameMenuSelectTouch` | FALTANTE | — |
+| 0x34648 | 0x44648 | `inGameMenuSetSystemKey` | FALTANTE | — |
+| 0x3459c | 0x4459c | `inGameMenuSetSystemTouch` | FALTANTE | — |
+
+### SAVE/LOAD/DATOS — 55 funciones (portadas 19, faltantes 36)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x6b030 | 0x7b030 | `MyReadFile` | FALTANTE | — |
+| 0x34614 | 0x44614 | `canISave` | PORTADA | zone.h |
+| 0x606d4 | 0x706d4 | `checkSaveFile` | FALTANTE | — |
+| 0x4d4a0 | 0x5d4a0 | `decapData` | FALTANTE | — |
+| 0x6e878 | 0x7e878 | `decodeDataWithKey` | FALTANTE | — |
+| 0x6b050 | 0x7b050 | `decodeLZMAImage` | FALTANTE | — |
+| 0x3ae64 | 0x4ae64 | `drawLoadGame` | FALTANTE | — |
+| 0x2944c | 0x3944c | `drawOptionData` | PORTADA | grp.c, grp.h, optionsmenu.c … |
+| 0x4cd5c | 0x5cd5c | `encapData` | FALTANTE | — |
+| 0x6e7bc | 0x7e7bc | `encodeDataWithKey` | FALTANTE | — |
+| 0x45d30 | 0x55d30 | `getArrayDataLength` | PORTADA | enemyai.h, paperdoll.c, rayapp.c |
+| 0x6392c | 0x7392c | `getItemListFromData` | FALTANTE | — |
+| 0x63124 | 0x73124 | `getItemUseDataIdx` | FALTANTE | — |
+| 0x630f8 | 0x730f8 | `getItemUseDataType` | FALTANTE | — |
+| 0x22840 | 0x32840 | `getLoadType` | FALTANTE | — |
+| 0x6b3a0 | 0x7b3a0 | `getStartDataP` | FALTANTE | — |
+| 0x21360 | 0x31360 | `handleReadData` | FALTANTE | — |
+| 0x6b6bc | 0x7b6bc | `handleReadData1` | FALTANTE | — |
+| 0x60288 | 0x70288 | `loadBaseImg` | PORTADA | boot.c |
+| 0x4d9b0 | 0x5d9b0 | `loadData` | PORTADA | zone.c, zone.h |
+| 0x2b580 | 0x3b580 | `loadGameKey` | FALTANTE | — |
+| 0x606a0 | 0x706a0 | `loadGamePlayingImgs` | PORTADA | zone.c, zone.h |
+| 0x2b39c | 0x3b39c | `loadGameTouch` | FALTANTE | — |
+| 0x6057c | 0x7057c | `loadItemIconImgs` | FALTANTE | — |
+| 0x49e30 | 0x59e30 | `loadJoypadFromFile` | FALTANTE | — |
+| 0x49acc | 0x59acc | `loadList` | FALTANTE | — |
+| 0x5922c | 0x6922c | `loadMyBoots` | FALTANTE | — |
+| 0x60354 | 0x70354 | `loadOpenImgs` | PORTADA | boot.c, openimgs.h |
+| 0x4f0d4 | 0x5f0d4 | `loadOption` | PORTADA | settings.c, settings.h |
+| 0x603cc | 0x703cc | `loadPlayingImgs` | PORTADA | hud.h, objdraw.c |
+| 0x23358 | 0x33358 | `loadTile` | PORTADA | map.c, map.h, zone.c … |
+| 0x20914 | 0x30914 | `makeDataPacket` | FALTANTE | — |
+| 0x6b4a8 | 0x7b4a8 | `makeDataPacket1` | FALTANTE | — |
+| 0x1d42c | 0x2d42c | `makeRecoverySaveData` | FALTANTE | — |
+| 0x2d660 | 0x3d660 | `optionDataKey` | PORTADA | optionsmenu.c, optionsmenu.h, rayapp.c |
+| 0x2d7e8 | 0x3d7e8 | `optionDataTouch` | FALTANTE | — |
+| 0x49c38 | 0x59c38 | `readDataBoolean` | FALTANTE | — |
+| 0x49a2c | 0x59a2c | `readDataByte` | PORTADA | dialog.c, dialog.h, map.h |
+| 0x49a94 | 0x59a94 | `readDataInt` | FALTANTE | — |
+| 0x637e4 | 0x737e4 | `readDataItem` | FALTANTE | — |
+| 0x49a50 | 0x59a50 | `readDataShort` | PORTADA | cutscene.c, cutscene.h, dialog.c … |
+| 0x4cfb8 | 0x5cfb8 | `saveData` | PORTADA | zone.h |
+| 0x49d3c | 0x59d3c | `saveJoypad2File` | FALTANTE | — |
+| 0x494b4 | 0x594b4 | `saveList` | PORTADA | zone.h |
+| 0x49914 | 0x59914 | `saveOption` | PORTADA | optionsmenu.c, optionsmenu.h, rayapp.c … |
+| 0x22884 | 0x32884 | `setLoadType` | PORTADA | boot.c, rayapp.c, selecthero.c … |
+| 0x1c778 | 0x2c778 | `setSecurityKey` | FALTANTE | — |
+| 0x1d37c | 0x2d37c | `setSendSaveData` | FALTANTE | — |
+| 0x22b90 | 0x32b90 | `updateLoad` | PORTADA | boot.c, boot.h |
+| 0x498ec | 0x598ec | `writeDataBoolean` | FALTANTE | — |
+| 0x49404 | 0x59404 | `writeDataByte` | FALTANTE | — |
+| 0x49470 | 0x59470 | `writeDataInt` | PORTADA | settings.h |
+| 0x6370c | 0x7370c | `writeDataItem` | FALTANTE | — |
+| 0x496b8 | 0x596b8 | `writeDataLong` | FALTANTE | — |
+| 0x49428 | 0x59428 | `writeDataShort` | FALTANTE | — |
+
+### COMBATE/SKILLS — 100 funciones (portadas 41, faltantes 59)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x54070 | 0x64070 | `ACTION_ATTACK_commonAct` | PORTADA | combat.c, combat.h, enemyai.h … |
+| 0x5afa4 | 0x6afa4 | `addHit` | PORTADA | combat.c, combat.h, main.c |
+| 0x531bc | 0x631bc | `attackEnemyInCircle` | PORTADA | combat.h |
+| 0x532e0 | 0x632e0 | `attackEnemyInRect` | PORTADA | combat.h |
+| 0x57418 | 0x67418 | `attackEnemyUsingSkill` | FALTANTE | — |
+| 0x32c9c | 0x42c9c | `bladeSimpleInfoKey` | FALTANTE | — |
+| 0x32d48 | 0x42d48 | `bladeSimpleInfoTouch` | FALTANTE | — |
+| 0x5caa0 | 0x6caa0 | `callBossReadyAttackEffect` | FALTANTE | — |
+| 0x47734 | 0x57734 | `canBossDamage` | PORTADA | combat.c, combat.h |
+| 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | FALTANTE | — |
+| 0x29974 | 0x39974 | `checkRegistQuickSlotSkill` | FALTANTE | — |
+| 0x4b87c | 0x5b87c | `checkSpecialComboKey` | PORTADA | combat.c, combat.h, main.c |
+| 0x4b494 | 0x5b494 | `clearMissile` | PORTADA | skill.c, skill.h |
+| 0x22fec | 0x32fec | `createAttackEffect` | PORTADA | combat.h, rayapp.c |
+| 0x56b5c | 0x66b5c | `createSkillEffect` | FALTANTE | — |
+| 0x6b8b8 | 0x7b8b8 | `createSkillObject` | FALTANTE | — |
+| 0x56ad8 | 0x66ad8 | `createSkillScreenEffect` | FALTANTE | — |
+| 0x32810 | 0x42810 | `drawBladeSimpleInfo` | FALTANTE | — |
+| 0x67628 | 0x77628 | `drawBossCanonBeam` | FALTANTE | — |
+| 0x676bc | 0x776bc | `drawBossMardukBeam` | FALTANTE | — |
+| 0x67568 | 0x77568 | `drawBossSkillLaser` | FALTANTE | — |
+| 0x48c50 | 0x58c50 | `drawCriticalPrint` | FALTANTE | — |
+| 0x467c8 | 0x567c8 | `drawDamagePrint` | FALTANTE | — |
+| 0x4b5a8 | 0x5b5a8 | `drawGrenade` | FALTANTE | — |
+| 0x333f8 | 0x433f8 | `drawInGameMenuSkillTree` | FALTANTE | — |
+| 0x67260 | 0x77260 | `drawLaser` | FALTANTE | — |
+| 0x673dc | 0x773dc | `drawLaserEffect` | FALTANTE | — |
+| 0x4b620 | 0x5b620 | `drawMissile` | FALTANTE | — |
+| 0x67158 | 0x77158 | `drawRedRushBeam` | FALTANTE | — |
+| 0x32da4 | 0x42da4 | `drawSkillSimpleInfo` | FALTANTE | — |
+| 0x67190 | 0x77190 | `drawYellowFocusBeam` | FALTANTE | — |
+| 0x475e0 | 0x575e0 | `elementDamage` | PORTADA | combat.c, combat.h |
+| 0x67038 | 0x77038 | `freeAttackEffectImages` | FALTANTE | — |
+| 0x604d0 | 0x704d0 | `freeCombatEffectImgs` | FALTANTE | — |
+| 0x60638 | 0x70638 | `freeSkillIconImgs` | FALTANTE | — |
+| 0x569b8 | 0x669b8 | `getActiveSkillDetailDataIndex` | PORTADA | blade.c, blade.h |
+| 0x5772c | 0x6772c | `getActiveSkillDetailDataTotalCounter` | FALTANTE | — |
+| 0x575f0 | 0x675f0 | `getActiveSkillRequireMp` | FALTANTE | — |
+| 0x5809c | 0x6809c | `getBladeDataValue` | PORTADA | blade.c, blade.h |
+| 0x58608 | 0x68608 | `getBladeSkill` | FALTANTE | — |
+| 0x584cc | 0x684cc | `getBladeSkillValue` | PORTADA | blade.c, blade.h |
+| 0x5c184 | 0x6c184 | `getBossSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
+| 0x5c0bc | 0x6c0bc | `getBossSkillReadyMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
+| 0x6b974 | 0x7b974 | `getCurrentSkillCount` | FALTANTE | — |
+| 0x47698 | 0x57698 | `getElementDamageType` | FALTANTE | — |
+| 0x58d68 | 0x68d68 | `getHeroSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c … |
+| 0x56a04 | 0x66a04 | `getMovingSkillIndex` | FALTANTE | — |
+| 0x4b6f0 | 0x5b6f0 | `getNextComboType` | PORTADA | combat.c, combat.h |
+| 0x569e0 | 0x669e0 | `getPassiveSkillDetailDataIndex` | PORTADA | blade.c, blade.h |
+| 0x6b984 | 0x7b984 | `getPstSkillObject` | FALTANTE | — |
+| 0x5757c | 0x6757c | `getSkillDetailDataValue` | PORTADA | blade.c, blade.h, combat.c |
+| 0x6b88c | 0x7b88c | `getSkillObject` | FALTANTE | — |
+| 0x47664 | 0x57664 | `hitElementDamage` | FALTANTE | — |
+| 0x53f04 | 0x63f04 | `hitSwordAttack` | PORTADA | combat.c, combat.h, main.c … |
+| 0x52560 | 0x62560 | `hitTargetByLauncher` | FALTANTE | — |
+| 0x5340c | 0x6340c | `hitWeaponAttack` | PORTADA | combat.c, combat.h, main.c … |
+| 0x351fc | 0x451fc | `inGameMenuSkillTreeKey` | FALTANTE | — |
+| 0x35ab0 | 0x45ab0 | `inGameMenuSkillTreeTouch` | FALTANTE | — |
+| 0x46b68 | 0x56b68 | `initCriticalPrint` | FALTANTE | — |
+| 0x46b80 | 0x56b80 | `initDamagePrint` | FALTANTE | — |
+| 0x6b838 | 0x7b838 | `initSkillObject` | FALTANTE | — |
+| 0x66ebc | 0x76ebc | `loadAttackEffectImages` | FALTANTE | — |
+| 0x6048c | 0x7048c | `loadCombatEffectImgs` | PORTADA | objdraw.c |
+| 0x605f4 | 0x705f4 | `loadSkillIconImgs` | FALTANTE | — |
+| 0x56cd0 | 0x66cd0 | `makeSkillEffect` | PORTADA | boss.h |
+| 0x51634 | 0x61634 | `normalHitUnit` | PORTADA | combat.c, combat.h, main.c … |
+| 0x4b4f8 | 0x5b4f8 | `putMissile` | PORTADA | combat.c, combat.h, rayapp.c … |
+| 0x6b928 | 0x7b928 | `releaseAllSkillObjects` | FALTANTE | — |
+| 0x4b980 | 0x5b980 | `resetCombo` | PORTADA | combat.c, combat.h, main.c … |
+| 0x4b9d8 | 0x5b9d8 | `resetGrenade` | PORTADA | zone.c, zone.h |
+| 0x4bb3c | 0x5bb3c | `searchCloseTarget` | FALTANTE | — |
+| 0x4bbe8 | 0x5bbe8 | `searchCloseTargetInsideRange` | PORTADA | combat.c, combat.h |
+| 0x4b4d0 | 0x5b4d0 | `searchMissileSlot` | PORTADA | skill.c, skill.h |
+| 0x4bef0 | 0x5bef0 | `searchSwordUnitAttack` | PORTADA | combat.c, combat.h, move.c … |
+| 0x58518 | 0x68518 | `setBladeSkillEffect` | PORTADA | blade.c, blade.h, rayapp.c |
+| 0x56c94 | 0x66c94 | `setBoomerangInitPos` | FALTANTE | — |
+| 0x4f3e0 | 0x5f3e0 | `setCanUseSkillMap` | PORTADA | zone.c, zone.h |
+| 0x4b76c | 0x5b76c | `setCombo` | PORTADA | combat.c, combat.h, main.c |
+| 0x46ba0 | 0x56ba0 | `setCriticalPrint` | FALTANTE | — |
+| 0x466c0 | 0x566c0 | `setDamagePrint` | PORTADA | blade.c, enemyai.h, rayapp.c |
+| 0x573e8 | 0x673e8 | `setHitNewPos` | PORTADA | combat.c, combat.h |
+| 0x4bd34 | 0x5bd34 | `setUnitAttackDirection` | PORTADA | combat.c, combat.h, main.c |
+| 0x48d38 | 0x58d38 | `setWeaponDamageEffect` | FALTANTE | — |
+| 0x4ba0c | 0x5ba0c | `shootGrenade` | PORTADA | combat.h |
+| 0x52818 | 0x62818 | `skillHitUnit` | FALTANTE | — |
+| 0x6b990 | 0x7b990 | `updateAllSkillObject` | FALTANTE | — |
+| 0x56eb4 | 0x66eb4 | `updateBoomerangPos` | FALTANTE | — |
+| 0x4be14 | 0x5be14 | `updateCombo` | PORTADA | combat.c, combat.h, main.c … |
+| 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | FALTANTE | — |
+| 0x46734 | 0x56734 | `updateDamagePrint` | FALTANTE | — |
+| 0x57268 | 0x67268 | `updateGolemCanonPos` | FALTANTE | — |
+| 0x525ec | 0x625ec | `updateGrenade` | FALTANTE | — |
+| 0x57170 | 0x67170 | `updateMeteorPos` | FALTANTE | — |
+| 0x53bb8 | 0x63bb8 | `updateMissile` | PORTADA | rayapp.c, skill.c, skill.h |
+| 0x57354 | 0x67354 | `updateShurikenAttakPos` | FALTANTE | — |
+| 0x57bc4 | 0x67bc4 | `updateSkill` | FALTANTE | — |
+| 0x5cd00 | 0x6cd00 | `useBossSkill` | PORTADA | boss.c, boss.h, bossanim.h … |
+| 0x57674 | 0x67674 | `useSkill` | FALTANTE | — |
+| 0x4796c | 0x5796c | `warKeyFire` | PORTADA | rayapp.c |
+| 0x47ad8 | 0x57ad8 | `withinRange` | PORTADA | combat.c, combat.h, npcname.c … |
+
+### BOSS — 13 funciones (portadas 10, faltantes 3)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x23810 | 0x33810 | `checkPositionMoveBoss` | FALTANTE | — |
+| 0x5bf4c | 0x6bf4c | `createEventBoss` | PORTADA | camera.h |
+| 0x5becc | 0x6becc | `getBossDataValue` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
+| 0x5c068 | 0x6c068 | `getBossStatusGuardOff` | FALTANTE | — |
+| 0x5bd5c | 0x6bd5c | `initEventBoss` | FALTANTE | — |
+| 0x47778 | 0x57778 | `isBoss` | PORTADA | blade.c, combat.c, combat.h |
+| 0x5cc30 | 0x6cc30 | `moveBoss2Target` | PORTADA | boss.h |
+| 0x5c078 | 0x6c078 | `setBossDifficultiy` | PORTADA | boss.c, boss.h, bossanim.h … |
+| 0x5bf3c | 0x6bf3c | `setBossGuardOff` | PORTADA | boss.h |
+| 0x5cb88 | 0x6cb88 | `setBossNextPattern` | PORTADA | boss.c, bossanim.c, bossanim.h … |
+| 0x5cb34 | 0x6cb34 | `setBossTargetArea` | PORTADA | boss.h |
+| 0x5ccb4 | 0x6ccb4 | `spawnBossMonster` | PORTADA | boss.h, bossanim.h, bossanim_tables.h … |
+| 0x5cd68 | 0x6cd68 | `updateBossUnit` | PORTADA | boss.c, boss.h, main.c … |
+
+### BUFFS — 27 funciones (portadas 8, faltantes 19)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x577ec | 0x677ec | `checkActivatedSkillBuff` | PORTADA | combat.c, combat.h, move.c |
+| 0x4a71c | 0x5a71c | `clearDialogBuffer` | PORTADA | dialog.c, dialog.h, rayapp.c |
+| 0x6e33c | 0x7e33c | `createBackBuffer` | FALTANTE | — |
+| 0x6e280 | 0x7e280 | `createTempBuffer` | PORTADA | boot.c |
+| 0x6e180 | 0x7e180 | `deleteBackBuffer` | FALTANTE | — |
+| 0x6e1b8 | 0x7e1b8 | `deleteTempBuffer` | FALTANTE | — |
+| 0x57e50 | 0x67e50 | `drawHeroBuffIcon` | FALTANTE | — |
+| 0x57f20 | 0x67f20 | `drawMonsterBuffIcon` | FALTANTE | — |
+| 0x58018 | 0x68018 | `getPlusAbilityByBuf` | FALTANTE | — |
+| 0x56a84 | 0x66a84 | `getUnitAffectedBuffIndex` | PORTADA | combat.c, combat.h |
+| 0x56a54 | 0x66a54 | `getUnitUseBuffIndex` | PORTADA | combat.c, combat.h |
+| 0x6ba6c | 0x7ba6c | `initBuffStruct` | PORTADA | mystat.c, mystat.h |
+| 0x56982 | 0x66982 | `initUnitAffectedBuff` | FALTANTE | — |
+| 0x569a0 | 0x669a0 | `initUnitAllBuffInfo` | PORTADA | mystat.c, mystat.h |
+| 0x56948 | 0x66948 | `initUnitUseBuff` | FALTANTE | — |
+| 0x4a77c | 0x5a77c | `loadDialogBuffer` | PORTADA | dialog.c, dialog.h, main.c … |
+| 0x6b24c | 0x7b24c | `makeTempDataBuffer` | FALTANTE | — |
+| 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | FALTANTE | — |
+| 0x577d4 | 0x677d4 | `readDataBuff` | FALTANTE | — |
+| 0x57838 | 0x67838 | `setSkillAffectedBuff` | FALTANTE | — |
+| 0x57958 | 0x67958 | `setSkillAllAffectedBuff` | FALTANTE | — |
+| 0x57b18 | 0x67b18 | `setSkillBuff` | FALTANTE | — |
+| 0x5867c | 0x6867c | `setSummonAffectedBuff` | FALTANTE | — |
+| 0x586b8 | 0x686b8 | `setSummonBuff` | FALTANTE | — |
+| 0x6ba7a | 0x7ba7a | `updateBuffStruct` | FALTANTE | — |
+| 0x57dd8 | 0x67dd8 | `updateSkillBuff` | FALTANTE | — |
+| 0x577bc | 0x677bc | `writeDataBuff` | FALTANTE | — |
+
+### EFECTOS/PARTICULAS — 30 funciones (portadas 5, faltantes 25)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x4b4b4 | 0x5b4b4 | `clearAllUiEffects` | PORTADA | zone.h |
+| 0x68ed8 | 0x78ed8 | `drawBackAllEffect` | FALTANTE | — |
+| 0x679ac | 0x779ac | `drawBackScreenEffect` | FALTANTE | — |
+| 0x68e64 | 0x78e64 | `drawFrontAllEffect` | FALTANTE | — |
+| 0x67a04 | 0x77a04 | `drawFrontScreenEffect` | FALTANTE | — |
+| 0x22e6c | 0x32e6c | `drawTouchEffect` | FALTANTE | — |
+| 0x5b464 | 0x6b464 | `drawUnitEffect` | PORTADA | rayapp.c |
+| 0x66e84 | 0x76e84 | `freeAllEffectImages` | FALTANTE | — |
+| 0x67ce0 | 0x77ce0 | `freeAllParticleImages` | FALTANTE | — |
+| 0x66d70 | 0x76d70 | `freeEffectImage` | FALTANTE | — |
+| 0x66f60 | 0x76f60 | `freeEffectImagesByEffectType` | FALTANTE | — |
+| 0x66b58 | 0x76b58 | `getEffectTotalFrame` | FALTANTE | — |
+| 0x23b2c | 0x33b2c | `getMapParticleIndex` | FALTANTE | — |
+| 0x67924 | 0x77924 | `getScreenEffect` | FALTANTE | — |
+| 0x66d60 | 0x76d60 | `getWeaponEffectDataIndex` | FALTANTE | — |
+| 0x66ce8 | 0x76ce8 | `loadAllEffectImages` | FALTANTE | — |
+| 0x67c7c | 0x77c7c | `loadAllParticleImages` | FALTANTE | — |
+| 0x66be0 | 0x76be0 | `loadEffectImage` | FALTANTE | — |
+| 0x66b80 | 0x76b80 | `releaseAllEffectObjects` | FALTANTE | — |
+| 0x67c28 | 0x77c28 | `releaseAllParticleObjects` | FALTANTE | — |
+| 0x476de | 0x576de | `resetCardEffect` | PORTADA | enemyai.c |
+| 0x466a4 | 0x566a4 | `resetCutSceneAlphaEffect` | FALTANTE | — |
+| 0x47712 | 0x57712 | `setBaseWeaponEffect` | PORTADA | blade.c, combat.c, rayapp.c |
+| 0x23b1c | 0x33b1c | `setMapParticleIndex` | FALTANTE | — |
+| 0x67904 | 0x77904 | `setScreenEffect` | FALTANTE | — |
+| 0x48124 | 0x58124 | `setShake` | PORTADA | combat.c, combat.h |
+| 0x66d50 | 0x76d50 | `setWeaponEffectDataIndex` | FALTANTE | — |
+| 0x56a9c | 0x66a9c | `skipMakeEffect` | FALTANTE | — |
+| 0x67930 | 0x77930 | `updateScreenEffect` | FALTANTE | — |
+| 0x48fa8 | 0x58fa8 | `updateShake` | FALTANTE | — |
+
+### UNIDADES/PROGRESION — 117 funciones (portadas 78, faltantes 39)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x5af28 | 0x6af28 | `addKill` | PORTADA | combat.c, combat.h, kill.c … |
+| 0x46df8 | 0x56df8 | `addNewUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |
+| 0x47088 | 0x57088 | `checkAndRemoveWarUnitToTarget` | FALTANTE | — |
+| 0x4e078 | 0x5e078 | `checkDropObjOk` | PORTADA | drop.c, drop.h |
+| 0x1d34c | 0x2d34c | `checkExperienceNotRegist` | FALTANTE | — |
+| 0x5fd48 | 0x6fd48 | `checkLevelUp` | PORTADA | levelup.c, levelup.h |
+| 0x635b4 | 0x735b4 | `checkUseStatInit` | FALTANTE | — |
+| 0x4e038 | 0x5e038 | `clearDropItem` | PORTADA | zone.c, zone.h |
+| 0x47a54 | 0x57a54 | `clearFieldAllUnit` | PORTADA | rayapp.c, zone.c, zone.h |
+| 0x23624 | 0x33624 | `clearUnitPosition` | FALTANTE | — |
+| 0x47b52 | 0x57b52 | `closeUnitBetween` | PORTADA | combat.c, combat.h |
+| 0x47b22 | 0x57b22 | `closeUnitBetweenO` | FALTANTE | — |
+| 0x47ae8 | 0x57ae8 | `closeUnitBetweenP` | PORTADA | enemyai.c, rayapp.c |
+| 0x47cfc | 0x57cfc | `closeUnitBetweenPoint` | PORTADA | combat.c, combat.h |
+| 0x47cd0 | 0x57cd0 | `closeUnitBetweenUP` | FALTANTE | — |
+| 0x434e4 | 0x534e4 | `createNewUnitImage` | PORTADA | atlas.h |
+| 0x49088 | 0x59088 | `deleteGroupUnit` | PORTADA | cutscene.c, cutscene.h, enemyai.h … |
+| 0x4911c | 0x5911c | `deleteUnit` | PORTADA | boss.c, combat.h, enemyai.h … |
+| 0x49338 | 0x59338 | `destroyMonster` | FALTANTE | — |
+| 0x5ca54 | 0x6ca54 | `drawAlphaUnit` | FALTANTE | — |
+| 0x4eb48 | 0x5eb48 | `drawDropItem` | FALTANTE | — |
+| 0x3b07c | 0x4b07c | `drawHeroInfo` | FALTANTE | — |
+| 0x5b11c | 0x6b11c | `drawKill` | PORTADA | kill.c, kill.h |
+| 0x22a00 | 0x32a00 | `drawLoadStatus` | PORTADA | boot.c, boot.h |
+| 0x47eb0 | 0x57eb0 | `drawNPCName` | PORTADA | main.c, npcname.c, npcname.h … |
+| 0x44d50 | 0x54d50 | `drawNormalSizeUnit` | PORTADA | paperdoll.c, paperdoll.h |
+| 0x454b8 | 0x554b8 | `drawScalingUnit` | PORTADA | main.c, paperdoll.c, paperdoll.h … |
+| 0x40adc | 0x50adc | `drawSelectHero` | PORTADA | grp.c, rayapp.c, selecthero.h … |
+| 0x30990 | 0x40990 | `drawStatUpgrade` | FALTANTE | — |
+| 0x5c83c | 0x6c83c | `drawUnit` | PORTADA | camera.h, main.c, paperdoll.c … |
+| 0x46eb8 | 0x56eb8 | `drawUnitHalo` | FALTANTE | — |
+| 0x60730 | 0x70730 | `drawUnitImg` | PORTADA | boss.h, paperdoll.c, paperdoll.h |
+| 0x4bfd4 | 0x5bfd4 | `drawWarStat` | PORTADA | hud.c, hud.h, levelup.c … |
+| 0x238cc | 0x338cc | `dropUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |
+| 0x4e0f4 | 0x5e0f4 | `dropValidCheck` | PORTADA | drop.c, drop.h |
+| 0x4ee08 | 0x5ee08 | `getAutoLootState` | FALTANTE | — |
+| 0x5b338 | 0x6b338 | `getCurrentWeaponType` | PORTADA | move.c |
+| 0x4e7f8 | 0x5e7f8 | `getDropItem` | FALTANTE | — |
+| 0x5b44c | 0x6b44c | `getEnemyType` | PORTADA | blade.c, rayapp.c, reward.c … |
+| 0x5fd74 | 0x6fd74 | `getExp` | PORTADA | event.c, levelup.c, levelup.h … |
+| 0x479f0 | 0x579f0 | `getGameReadyStatus` | PORTADA | zone.h |
+| 0x28da0 | 0x38da0 | `getLogoStatus` | PORTADA | boot.c, shop.c |
+| 0x1d33c | 0x2d33c | `getRegistExperience` | FALTANTE | — |
+| 0x50d9c | 0x60d9c | `getRewardFromTarget` | PORTADA | enemyai.h, levelup.h, reward.c … |
+| 0x5c258 | 0x6c258 | `getSetNameDefineIdx` | PORTADA | paperdoll.c, paperdoll.h, rayapp.c |
+| 0x2471c | 0x3471c | `getStatusValue` | PORTADA | event.c, event.h, main.c … |
+| 0x60da2 | 0x70da2 | `getTargetDirection` | PORTADA | skill.c, skill.h |
+| 0x60dd2 | 0x70dd2 | `getTargetDirection1` | PORTADA | enemyai.c |
+| 0x60d3c | 0x70d3c | `getTargetDirectionU` | PORTADA | combat.c, combat.h |
+| 0x46dc0 | 0x56dc0 | `getUnitFromPool` | PORTADA | rayapp.c, unitpool.c, unitpool.h |
+| 0x55e24 | 0x65e24 | `goBackTownHero` | FALTANTE | — |
+| 0x4e9b0 | 0x5e9b0 | `handleLootDropItem` | FALTANTE | — |
+| 0x4ee18 | 0x5ee18 | `handleRemoveDropItem` | FALTANTE | — |
+| 0x4eddc | 0x5eddc | `initDropItem` | FALTANTE | — |
+| 0x56964 | 0x66964 | `initUnitUseSummon` | FALTANTE | — |
+| 0x4b30c | 0x5b30c | `isAlert` | PORTADA | alert.c, alert.h |
+| 0x58d48 | 0x68d48 | `isHeroUnit` | PORTADA | combat.c, combat.h, cutscene.h … |
+| 0x5b804 | 0x6b804 | `isThisPortalUnit` | PORTADA | minimap.c, minimap.h |
+| 0x5fca4 | 0x6fca4 | `levelUp` | PORTADA | levelup.c, levelup.h |
+| 0x47ab8 | 0x57ab8 | `loadFieldEnemy` | PORTADA | zone.c, zone.h |
+| 0x5a2b4 | 0x6a2b4 | `moveFieldUnitToTarget` | PORTADA | enemyai.c, enemyai.h |
+| 0x58c80 | 0x68c80 | `newGameUnit` | PORTADA | move.c |
+| 0x4b3f0 | 0x5b3f0 | `nextAlert` | PORTADA | alert.c, alert.h, popup.c … |
+| 0x4b350 | 0x5b350 | `putNewAlert` | PORTADA | alert.c, alert.h, event.c … |
+| 0x5aace | 0x6aace | `readDataUnit` | FALTANTE | — |
+| 0x47d78 | 0x57d78 | `removeUnitFromGroup` | FALTANTE | — |
+| 0x23598 | 0x33598 | `removeUnitPosition` | PORTADA | camera.c, camera.h, combat.c … |
+| 0x4fa8c | 0x5fa8c | `resetJoyPad4iPad` | FALTANTE | — |
+| 0x4fb5c | 0x5fb5c | `resetJoyPadTouchdata4iPad` | FALTANTE | — |
+| 0x5aeb4 | 0x6aeb4 | `resetKill` | PORTADA | kill.c, kill.h, zone.c … |
+| 0x691c4 | 0x791c4 | `resetLCDInfo` | FALTANTE | — |
+| 0x2366c | 0x3366c | `resetMapBoard` | PORTADA | main.c, map.c, map.h … |
+| 0x60e54 | 0x70e54 | `resetMyMoney` | PORTADA | shop.c, shop.h |
+| 0x5d174 | 0x6d174 | `resetMyStat` | PORTADA | ingamemenu.c, ingamemenu.h, levelup.c … |
+| 0x5ad1a | 0x6ad1a | `resetOurUnitStat` | FALTANTE | — |
+| 0x284cc | 0x384cc | `resetSlotSum` | FALTANTE | — |
+| 0x28548 | 0x38548 | `resetSlotSumItemId` | PORTADA | inventory.c, inventory.h |
+| 0x46d64 | 0x56d64 | `returnUnitToPool` | FALTANTE | — |
+| 0x47b80 | 0x57b80 | `searchAndSetEnemyTarget` | PORTADA | combat.c, enemyai.c, enemyai.h |
+| 0x491e4 | 0x591e4 | `searchUnit` | FALTANTE | — |
+| 0x49220 | 0x59220 | `searchUnitByPos` | FALTANTE | — |
+| 0x3a7b0 | 0x4a7b0 | `selectHeroTouch` | PORTADA | paperdoll.c, rayapp.c, selecthero.c … |
+| 0x474a0 | 0x574a0 | `setAllUnitPosition` | PORTADA | main.c, npc.c, npc.h … |
+| 0x4edcc | 0x5edcc | `setAutoLootState` | PORTADA | inventory.c, inventory.h |
+| 0x4e6ec | 0x5e6ec | `setDropItem` | PORTADA | drop.c, drop.h, reward.h |
+| 0x596f4 | 0x696f4 | `setEnemyUnitType` | PORTADA | unitpool.c, unitpool.h |
+| 0x22850 | 0x32850 | `setGamePlayStatus` | PORTADA | boot.c, boot.h, ingamemenu.c … |
+| 0x479e0 | 0x579e0 | `setGameReadyStatus` | PORTADA | zone.c, zone.h |
+| 0x29eac | 0x39eac | `setGameStatusGameMenu` | PORTADA | boot.c, boot.h, ingamemenu.c … |
+| 0x4a8c4 | 0x5a8c4 | `setGameStatusGamePlaying` | PORTADA | audio.h, cutscene.c, cutscene.h … |
+| 0x58db4 | 0x68db4 | `setHeroStartPos` | FALTANTE | — |
+| 0x63bb0 | 0x73bb0 | `setItemLevel` | PORTADA | item.c, item.h |
+| 0x28d90 | 0x38d90 | `setLogoStatus` | PORTADA | boot.c |
+| 0x5fda8 | 0x6fda8 | `setMyStat` | PORTADA | levelup.h, main.c, move.c … |
+| 0x5a870 | 0x6a870 | `setNewTarget` | PORTADA | enemyai.c, enemyai.h |
+| 0x4d76c | 0x5d76c | `setNewUnitAndItem` | PORTADA | zone.c, zone.h |
+| 0x59724 | 0x69724 | `setNpcUnitType` | PORTADA | npc.h, unitpool.c, unitpool.h |
+| 0x5975c | 0x6975c | `setOurUnitType` | PORTADA | npc.h, unitpool.c, unitpool.h |
+| 0x1d32c | 0x2d32c | `setRegistExperience` | FALTANTE | — |
+| 0x58de8 | 0x68de8 | `setUnitDirection` | PORTADA | boss.h, combat.c, combat.h … |
+| 0x59290 | 0x69290 | `setUnitImageNumber` | PORTADA | main.c, paperdoll.c, paperdoll.h … |
+| 0x235d0 | 0x335d0 | `setUnitMapObjPosition` | PORTADA | camera.c, camera.h, main.c … |
+| 0x58d94 | 0x68d94 | `setUnitObjPosition` | PORTADA | npc.h, unitpool.c, unitpool.h |
+| 0x58df0 | 0x68df0 | `setUnitStatus` | PORTADA | blade.c, boss.c, boss.h … |
+| 0x4926c | 0x5926c | `spawnMonster` | PORTADA | main.c, unitpool.c, unitpool.h … |
+| 0x5b898 | 0x6b898 | `spawnMyUnit` | FALTANTE | — |
+| 0x30cb0 | 0x40cb0 | `statUpgradeTouch` | FALTANTE | — |
+| 0x54808 | 0x64808 | `unitWarMove` | PORTADA | main.c, move.c, move.h … |
+| 0x570b0 | 0x670b0 | `updateChaseEnemyPos` | FALTANTE | — |
+| 0x54710 | 0x64710 | `updateEnemyParty` | FALTANTE | — |
+| 0x54260 | 0x64260 | `updateEnemyUnitCommon` | PORTADA | enemyai.c, enemyai.h, rayapp.c |
+| 0x5b078 | 0x6b078 | `updateKill` | PORTADA | kill.c, kill.h |
+| 0x56f28 | 0x66f28 | `updateMovingToEnemyPos` | FALTANTE | — |
+| 0x5bacc | 0x6bacc | `updateOurUnit` | PORTADA | rayapp.c |
+| 0x58ecc | 0x68ecc | `updateUnitActionCount` | PORTADA | main.c, rayapp.c, selecthero.c … |
+| 0x56f88 | 0x66f88 | `updateUnitMovingForward` | FALTANTE | — |
+| 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | FALTANTE | — |
+
+### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 19, faltantes 35)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x4f070 | 0x5f070 | `checkAutoLootItem` | PORTADA | zone.c, zone.h |
+| 0x64a20 | 0x74a20 | `checkCardItem` | FALTANTE | — |
+| 0x2c5e0 | 0x3c5e0 | `deleteMultiItemPopupKey` | FALTANTE | — |
+| 0x2c770 | 0x3c770 | `deleteMultiItemPopupTouch` | FALTANTE | — |
+| 0x28ad8 | 0x38ad8 | `drawDeleteMultiItemPopup` | FALTANTE | — |
+| 0x30ed8 | 0x40ed8 | `drawGold` | PORTADA | shop.c, shop.h |
+| 0x3221c | 0x4221c | `drawItemSelectPopup` | FALTANTE | — |
+| 0x325a8 | 0x425a8 | `drawItemSelectPopup2` | FALTANTE | — |
+| 0x2e0ec | 0x3e0ec | `drawItemSimpleInfo` | FALTANTE | — |
+| 0x2e9e8 | 0x3e9e8 | `drawItemSimpleInfo2` | PORTADA | shop.c, shop.h |
+| 0x2f318 | 0x3f318 | `drawItemSimpleInfoUsingItemId` | PORTADA | main.c, shop.c, shop.h |
+| 0x2ba70 | 0x3ba70 | `drawMakingItemPopup` | FALTANTE | — |
+| 0x39e24 | 0x49e24 | `drawProcessItem` | FALTANTE | — |
+| 0x4bf4c | 0x5bf4c | `drawSimpleInfoAni` | FALTANTE | — |
+| 0x605c0 | 0x705c0 | `freeItemIconImgs` | FALTANTE | — |
+| 0x65964 | 0x75964 | `gatherOverlapItem` | FALTANTE | — |
+| 0x2cb90 | 0x3cb90 | `getDrawItemInfoStartY` | FALTANTE | — |
+| 0x2d948 | 0x3d948 | `getDrawItemInfoStartY2` | FALTANTE | — |
+| 0x63a44 | 0x73a44 | `getFoodGroupItemId` | FALTANTE | — |
+| 0x2d968 | 0x3d968 | `getItemInfoTotalLine` | FALTANTE | — |
+| 0x643b4 | 0x743b4 | `getItemList` | FALTANTE | — |
+| 0x28324 | 0x38324 | `getItemSelectIndex` | PORTADA | shop.c |
+| 0x29b40 | 0x39b40 | `getItemStrColor` | PORTADA | main.c, shop.c, shop.h |
+| 0x65018 | 0x75018 | `getItemTotalCount` | PORTADA | inventory.c, inventory.h, main.c … |
+| 0x65046 | 0x75046 | `getItemTotalNum` | PORTADA | inventory.c, inventory.h |
+| 0x638c0 | 0x738c0 | `getItemWeaponStyle` | PORTADA | resetstat.h |
+| 0x626ec | 0x726ec | `getLegendBonusValue` | FALTANTE | — |
+| 0x64df4 | 0x74df4 | `getNewItem` | FALTANTE | — |
+| 0x28d80 | 0x38d80 | `getSelectIndex` | PORTADA | shop.c |
+| 0x65da4 | 0x75da4 | `getSetBonusIdx` | FALTANTE | — |
+| 0x62654 | 0x72654 | `getSetBonusValue` | FALTANTE | — |
+| 0x639f0 | 0x739f0 | `getSetItemTypeId` | FALTANTE | — |
+| 0x4bf40 | 0x5bf40 | `getSimpleInfo` | FALTANTE | — |
+| 0x630d4 | 0x730d4 | `getSortIndex` | PORTADA | question.c, question.h |
+| 0x63894 | 0x73894 | `getWeaponItemType` | PORTADA | inventory.c, item.c, item.h |
+| 0x4aa30 | 0x5aa30 | `handleGameOverUseItem` | FALTANTE | — |
+| 0x6263c | 0x7263c | `initItemFunction` | FALTANTE | — |
+| 0x64fdc | 0x74fdc | `isCardAll` | FALTANTE | — |
+| 0x65144 | 0x75144 | `itemCountPlusIdx` | PORTADA | inventory.c, inventory.h |
+| 0x2db30 | 0x3db30 | `itemSelectPopupKey` | FALTANTE | — |
+| 0x2dc50 | 0x3dc50 | `itemSelectPopupTouch` | FALTANTE | — |
+| 0x2deb4 | 0x3deb4 | `itemSelectPopupTouch2` | FALTANTE | — |
+| 0x65344 | 0x75344 | `itemUseFirstIdx` | FALTANTE | — |
+| 0x627ae | 0x727ae | `searchEmptyIdx` | PORTADA | inventory.c, inventory.h |
+| 0x62784 | 0x72784 | `searchItemIdx` | FALTANTE | — |
+| 0x29e04 | 0x39e04 | `setDrawItemInfoStartY` | PORTADA | popup.c, popup.h, shop.c … |
+| 0x2cba0 | 0x3cba0 | `setDrawItemInfoStartY2` | PORTADA | ingamemenu.c, ingamemenu.h, shop.c … |
+| 0x64230 | 0x74230 | `setItem` | PORTADA | inventory.c, inventory.h, item.c … |
+| 0x2d958 | 0x3d958 | `setItemInfoTotalLine` | FALTANTE | — |
+| 0x282f8 | 0x382f8 | `setItemSelectIndex` | FALTANTE | — |
+| 0x28d70 | 0x38d70 | `setSelectIndex` | PORTADA | ingamemenu.c, ingamemenu.h |
+| 0x4bf24 | 0x5bf24 | `setSimpleInfo` | PORTADA | reward.h, unitstatus.c, unitstatus.h … |
+| 0x5f9b8 | 0x6f9b8 | `stripItem` | FALTANTE | — |
+| 0x63150 | 0x73150 | `useItem` | FALTANTE | — |
+
+### INVENTARIO/EQUIPO — 67 funciones (portadas 13, faltantes 54)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x49cd0 | 0x59cd0 | `addGem` | FALTANTE | — |
+| 0x642d0 | 0x742d0 | `checkBlockSocketItem` | FALTANTE | — |
+| 0x64320 | 0x74320 | `checkEmptySocketItem` | FALTANTE | — |
+| 0x5d0c0 | 0x6d0c0 | `checkEquipGroupTypeItem` | FALTANTE | — |
+| 0x63b3c | 0x73b3c | `checkEquipItem` | PORTADA | drop.h, item.c, item.h … |
+| 0x65074 | 0x75074 | `checkFullInven` | PORTADA | inventory.c, inventory.h, main.c … |
+| 0x65644 | 0x75644 | `checkFullStashInven` | FALTANTE | — |
+| 0x4f224 | 0x5f224 | `checkInvenItemUse` | FALTANTE | — |
+| 0x5d144 | 0x6d144 | `checkLefthandEquipGroupTypeItem` | FALTANTE | — |
+| 0x5d114 | 0x6d114 | `checkRighthandEquipGroupTypeItem` | FALTANTE | — |
+| 0x2b888 | 0x3b888 | `checkWearItem` | FALTANTE | — |
+| 0x281a0 | 0x381a0 | `checkWearItemInven` | PORTADA | shop.c, shop.h |
+| 0x30f54 | 0x40f54 | `drawCharEquip` | FALTANTE | — |
+| 0x31180 | 0x41180 | `drawEquipDetail` | FALTANTE | — |
+| 0x3fb10 | 0x4fb10 | `drawGameUIGemItemBoxIphone` | FALTANTE | — |
+| 0x31528 | 0x41528 | `drawInGameMenuEquipItem` | FALTANTE | — |
+| 0x31e00 | 0x41e00 | `drawInGameMenuInventory` | FALTANTE | — |
+| 0x3c0ec | 0x4c0ec | `drawInGameMenuStash` | FALTANTE | — |
+| 0x29b30 | 0x39b30 | `drawInvenPopup` | FALTANTE | — |
+| 0x31f3c | 0x41f3c | `drawItemTmpInven` | FALTANTE | — |
+| 0x322dc | 0x422dc | `drawItemTmpInven2` | FALTANTE | — |
+| 0x31778 | 0x41778 | `drawMyInventory` | FALTANTE | — |
+| 0x31ca4 | 0x41ca4 | `drawMyInventoryOnMenu` | PORTADA | shop.c, shop.h |
+| 0x3bc18 | 0x4bc18 | `drawMyStashInven` | FALTANTE | — |
+| 0x65d30 | 0x75d30 | `equipSetItemTypeCount` | FALTANTE | — |
+| 0x66afc | 0x76afc | `equiplimitvalue` | FALTANTE | — |
+| 0x49cec | 0x59cec | `fakeSaveGemData` | FALTANTE | — |
+| 0x638dc | 0x738dc | `freeTmpItemInven` | FALTANTE | — |
+| 0x64cec | 0x74cec | `getEquipGroupItemId` | FALTANTE | — |
+| 0x639c4 | 0x739c4 | `getEquipItemPosFromInvenItem` | FALTANTE | — |
+| 0x64a34 | 0x74a34 | `getEquipItemWithEnemyLevel` | FALTANTE | — |
+| 0x30e90 | 0x40e90 | `getEquipPosX` | FALTANTE | — |
+| 0x30eb4 | 0x40eb4 | `getEquipPosY` | FALTANTE | — |
+| 0x4f214 | 0x5f214 | `getInvenCooltimeCounter` | FALTANTE | — |
+| 0x62930 | 0x72930 | `getItemInvenType` | PORTADA | inventory.c, inventory.h, main.c … |
+| 0x28334 | 0x38334 | `getMainInvenItemIndex` | FALTANTE | — |
+| 0x3e4ac | 0x4e4ac | `handleItemInvenPopup` | FALTANTE | — |
+| 0x1fa28 | 0x2fa28 | `handlePutCouponItemToInven` | FALTANTE | — |
+| 0x3571c | 0x4571c | `inGameMenuEquipItemKey` | FALTANTE | — |
+| 0x36034 | 0x46034 | `inGameMenuEquipItemTouch` | FALTANTE | — |
+| 0x3543c | 0x4543c | `inGameMenuItemInvenKey` | FALTANTE | — |
+| 0x35d14 | 0x45d14 | `inGameMenuItemInvenTouch` | FALTANTE | — |
+| 0x3c3a4 | 0x4c3a4 | `inGameMenuStashKey` | FALTANTE | — |
+| 0x3c808 | 0x4c808 | `inGameMenuStashTouch` | FALTANTE | — |
+| 0x4d510 | 0x5d510 | `loadGemDataFromFile` | FALTANTE | — |
+| 0x4d5d8 | 0x5d5d8 | `loadTempGemFile` | FALTANTE | — |
+| 0x65750 | 0x75750 | `moveItemInvenToStash` | FALTANTE | — |
+| 0x6537c | 0x7537c | `moveItemStashToInven` | FALTANTE | — |
+| 0x65178 | 0x75178 | `putItemToInven` | PORTADA | event.c, inventory.c, inventory.h … |
+| 0x6301c | 0x7301c | `removeItemFromInven` | PORTADA | event.c |
+| 0x62f88 | 0x72f88 | `removeItemFromInvenUseIdx` | PORTADA | main.c, shop.c, shop.h |
+| 0x627d8 | 0x727d8 | `removeStashItem` | FALTANTE | — |
+| 0x4cf0c | 0x5cf0c | `saveGemData` | FALTANTE | — |
+| 0x4cdd0 | 0x5cdd0 | `saveGemData2File` | FALTANTE | — |
+| 0x4ce7c | 0x5ce7c | `saveTempGemFile` | FALTANTE | — |
+| 0x6295c | 0x7295c | `searchItemFromInven` | PORTADA | ingamemenu.h, inventory.c, inventory.h … |
+| 0x65708 | 0x75708 | `searchItemFromStash` | FALTANTE | — |
+| 0x4e284 | 0x5e284 | `setDropItemForEquip` | PORTADA | drop.h, reward.h |
+| 0x4f204 | 0x5f204 | `setInvenCooltimeCounter` | FALTANTE | — |
+| 0x4f294 | 0x5f294 | `setInvenSameGroupTypeCooltime` | FALTANTE | — |
+| 0x6c0c4 | 0x7c0c4 | `showGemDataChangeWarning` | FALTANTE | — |
+| 0x65b78 | 0x75b78 | `sortAllItemInven` | PORTADA | shop.c, shop.h |
+| 0x629d8 | 0x729d8 | `sortInventory` | FALTANTE | — |
+| 0x65a40 | 0x75a40 | `sortItemInven` | PORTADA | shop.c, shop.h |
+| 0x5f874 | 0x6f874 | `stripItemInven` | FALTANTE | — |
+| 0x5fa70 | 0x6fa70 | `wearItem` | PORTADA | question.h |
+| 0x665e0 | 0x765e0 | `wearItemWithData` | FALTANTE | — |
+
+### QUICKSLOTS — 12 funciones (portadas 0, faltantes 12)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x299a4 | 0x399a4 | `checkQuickSlotItem` | FALTANTE | — |
+| 0x3ddf8 | 0x4ddf8 | `drawQuickSlot` | FALTANTE | — |
+| 0x3d840 | 0x4d840 | `drawQuickSlot4iPad` | FALTANTE | — |
+| 0x3e324 | 0x4e324 | `drawQuickSlotPopup` | FALTANTE | — |
+| 0x3ad84 | 0x4ad84 | `drawSaveSlot` | FALTANTE | — |
+| 0x2a874 | 0x3a874 | `quickSlotPopupKey` | FALTANTE | — |
+| 0x2aa58 | 0x3aa58 | `quickSlotPopupTouch` | FALTANTE | — |
+| 0x49a7c | 0x59a7c | `readDataQuickSlot` | FALTANTE | — |
+| 0x4f318 | 0x5f318 | `setQuickSlotSameGroupTypeCooltime` | FALTANTE | — |
+| 0x4f36c | 0x5f36c | `setRegistQuickSlotCooltime` | FALTANTE | — |
+| 0x4f450 | 0x5f450 | `useSlot` | FALTANTE | — |
+| 0x49458 | 0x59458 | `writeDataQuickSlot` | FALTANTE | — |
+
+### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 17)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x24890 | 0x34890 | `checkEvent` | PORTADA | event.c, event.h, main.c … |
+| 0x24640 | 0x34640 | `checkHaveEvent` | PORTADA | event.c, event.h, questmenu.c … |
+| 0x63634 | 0x73634 | `checkQuestItemNum` | PORTADA | inventory.c, inventory.h |
+| 0x25274 | 0x35274 | `checkRunCutScene` | PORTADA | cutscene.c, cutscene.h, rayapp.c |
+| 0x33db0 | 0x43db0 | `checkShowQuest` | PORTADA | questbook.c, questbook.h |
+| 0x4a008 | 0x5a008 | `clearDialogVariable` | PORTADA | dialog.c, dialog.h, rayapp.c |
+| 0x47244 | 0x57244 | `cutSceneKey` | FALTANTE | — |
+| 0x4720c | 0x5720c | `cutSceneTouch` | FALTANTE | — |
+| 0x4abac | 0x5abac | `dialogKeyPressed` | PORTADA | dialog.c, dialog.h, rayapp.c |
+| 0x4aae8 | 0x5aae8 | `dialogTouch` | FALTANTE | — |
+| 0x22db8 | 0x32db8 | `dragGameTouchEvent` | FALTANTE | — |
+| 0x23204 | 0x33204 | `dragTouchEvent` | FALTANTE | — |
+| 0x48154 | 0x58154 | `drawCutScene` | PORTADA | cutscene.h, main.c, rayapp.c |
+| 0x4ac54 | 0x5ac54 | `drawDialog` | PORTADA | rayapp.c |
+| 0x4b388 | 0x5b388 | `drawEventPopup` | PORTADA | popupdraw.h, question.c, question.h |
+| 0x6131c | 0x7131c | `drawGameUIBaseDialogueBox` | FALTANTE | — |
+| 0x618ac | 0x718ac | `drawGameUIDialogueBox` | PORTADA | rayapp.c |
+| 0x34144 | 0x44144 | `drawInGameMenuQuestBook` | FALTANTE | — |
+| 0x27f50 | 0x37f50 | `drawLeftRightQuestionPopup` | FALTANTE | — |
+| 0x27ab0 | 0x37ab0 | `drawQuestionPopup` | PORTADA | popupdraw.c, popupdraw.h, shop.c … |
+| 0x24658 | 0x34658 | `eventGateCheck` | PORTADA | event.c, event.h, main.c … |
+| 0x4b440 | 0x5b440 | `eventPopupKey` | PORTADA | popup.c, popup.h |
+| 0x4b3ba | 0x5b3ba | `eventPopupTouch` | PORTADA | popup.h |
+| 0x471d8 | 0x571d8 | `freeCutSceneImage` | PORTADA | cutscene.c, cutscene.h |
+| 0x2778c | 0x3778c | `getDrawEventTime` | PORTADA | eventtime.c, eventtime.h |
+| 0x2779c | 0x3779c | `getEventPlayTime` | PORTADA | eventtime.c, eventtime.h, shop.c |
+| 0x277ac | 0x377ac | `getEventTotalPlayTime` | PORTADA | eventtime.c, eventtime.h |
+| 0x29910 | 0x39910 | `getQuestList` | PORTADA | quest.h, questbook.c, questbook.h |
+| 0x22e24 | 0x32e24 | `getTouchEvent` | PORTADA | ingamemenu.c, ingamemenu.h, popup.h … |
+| 0x33e5c | 0x43e5c | `inGameMenuQuestBookKey` | FALTANTE | — |
+| 0x33c54 | 0x43c54 | `inGameMenuQuestBookTouch` | FALTANTE | — |
+| 0x22e50 | 0x32e50 | `initTouchEvent` | FALTANTE | — |
+| 0x2b050 | 0x3b050 | `leftRightQuestionPopupKey` | PORTADA | question.c, question.h |
+| 0x2af78 | 0x3af78 | `leftRightQuestionPopupTouch` | FALTANTE | — |
+| 0x470c0 | 0x570c0 | `loadCutSceneImage` | PORTADA | cutscene.c, cutscene.h, rayapp.c |
+| 0x24584 | 0x34584 | `loadEvent` | PORTADA | event.c, event.h, main.c … |
+| 0x4a6b8 | 0x5a6b8 | `nextDialogSetting` | PORTADA | cutscene.h, dialog.c, dialog.h … |
+| 0x22d74 | 0x32d74 | `pressGameTouchEvent` | FALTANTE | — |
+| 0x23104 | 0x33104 | `pressTouchEvent` | FALTANTE | — |
+| 0x22f88 | 0x32f88 | `pressTouchKeyEvent` | PORTADA | popup.h |
+| 0x245dc | 0x345dc | `putEvent` | PORTADA | boss.h, cutscene.c, cutscene.h … |
+| 0x46c58 | 0x56c58 | `putQuestReceiveData` | PORTADA | event.c, quest.c, quest.h … |
+| 0x2b1f8 | 0x3b1f8 | `questionPopupKey` | PORTADA | main.c, popupdraw.h, question.c … |
+| 0x27b84 | 0x37b84 | `questionPopupTouch` | PORTADA | main.c, shop.c, shop.h |
+| 0x22dec | 0x32dec | `releaseGameTouchEvent` | FALTANTE | — |
+| 0x2318c | 0x3318c | `releaseTouchEvent` | FALTANTE | — |
+| 0x46ca4 | 0x56ca4 | `removeQuestReceiveData` | PORTADA | event.c, quest.c, quest.h |
+| 0x1c8c4 | 0x2c8c4 | `requestPurchase` | FALTANTE | — |
+| 0x252c8 | 0x352c8 | `runCutScene` | PORTADA | camera.h, cutscene.c, cutscene.h … |
+| 0x276e0 | 0x376e0 | `runEvent` | PORTADA | event.c, event.h, main.c … |
+| 0x275b8 | 0x375b8 | `runEventOneLine` | PORTADA | event.c, event.h |
+| 0x24d40 | 0x34d40 | `searchDialogCheck` | PORTADA | event.c, event.h, questemoti.h |
+| 0x2516c | 0x3516c | `setCutScene` | PORTADA | cutscene.c, cutscene.h, event.c … |
+| 0x4af8c | 0x5af8c | `setEventPopup` | PORTADA | alert.h |
+| 0x261a8 | 0x361a8 | `startEventPlayTime` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
+| 0x2771c | 0x3771c | `updateEventPlayTime` | PORTADA | eventtime.c, eventtime.h |
+
+### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 25, faltantes 22)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x60d04 | 0x70d04 | `cOtP` | PORTADA | camera.c, camera.h, drop.c … |
+| 0x60d10 | 0x70d10 | `cPtO` | PORTADA | camera.c, camera.h, combat.c … |
+| 0x47364 | 0x57364 | `checkGatePos` | FALTANTE | — |
+| 0x55204 | 0x65204 | `checkMoreFieldSpawn` | PORTADA | zone.c, zone.h |
+| 0x2452c | 0x3452c | `checkNextFieldMovePos` | PORTADA | move.c, move.h |
+| 0x2447c | 0x3447c | `checkNpcBox` | PORTADA | event.c, event.h, questmenu.c |
+| 0x2369c | 0x3369c | `checkPositionMove` | PORTADA | map.c, move.c, move.h |
+| 0x23728 | 0x33728 | `checkPositionMoveO` | PORTADA | boss.c, combat.c, combat.h … |
+| 0x1b460 | 0x2b460 | `clearLocalBitmap` | FALTANTE | — |
+| 0x23300 | 0x33300 | `clearMapTile` | PORTADA | rayapp.c, zone.c, zone.h |
+| 0x58cd8 | 0x68cd8 | `clearMyField` | FALTANTE | — |
+| 0x6ba94 | 0x7ba94 | `closeRectBetweenRect` | FALTANTE | — |
+| 0x394e0 | 0x494e0 | `createDetailMiniMap` | PORTADA | main.c, minimap.c, minimap.h … |
+| 0x39aa4 | 0x49aa4 | `createFullMap` | PORTADA | main.c, map.c, map.h … |
+| 0x3d30c | 0x4d30c | `drawDetailMiniMap` | PORTADA | main.c, minimap.h, rayapp.c |
+| 0x3d4f8 | 0x4d4f8 | `drawDetailMiniMap2` | PORTADA | minimap.c, minimap.h, rayapp.c |
+| 0x61a98 | 0x71a98 | `drawGameUIMapBox` | FALTANTE | — |
+| 0x23b3c | 0x33b3c | `drawMap` | PORTADA | camera.h, main.c, map.c … |
+| 0x3931c | 0x4931c | `drawMapBoard` | FALTANTE | — |
+| 0x392ec | 0x492ec | `drawMapBox` | FALTANTE | — |
+| 0x41098 | 0x51098 | `drawMiniMap` | PORTADA | main.c, minimap.c, minimap.h … |
+| 0x407ec | 0x507ec | `drawWarpGate` | FALTANTE | — |
+| 0x4f5b8 | 0x5f5b8 | `fieldKeyPressed` | PORTADA | strtable_data.h |
+| 0x60e16 | 0x70e16 | `getDivideDirection` | FALTANTE | — |
+| 0x60e80 | 0x70e80 | `getIndexFromPosY` | FALTANTE | — |
+| 0x60d9c | 0x70d9c | `getLargeDirection` | PORTADA | levelup.h, reward.h |
+| 0x60d20 | 0x70d20 | `getMiniDirectionOld` | PORTADA | enemyai.h, paperdoll.c, paperdoll.h |
+| 0x60dfe | 0x70dfe | `getRotateDirection` | PORTADA | move.c, move.h, rayapp.c |
+| 0x59a74 | 0x69a74 | `getWallDirection` | PORTADA | enemyai.c, enemyai.h |
+| 0x25b6c | 0x35b6c | `loadMap` | PORTADA | main.c, map.c, map.h … |
+| 0x39c78 | 0x49c78 | `miniMapKey` | FALTANTE | — |
+| 0x39bd4 | 0x49bd4 | `miniMapTouch` | FALTANTE | — |
+| 0x59cc8 | 0x69cc8 | `moveMap` | PORTADA | main.c, move.c, move.h … |
+| 0x5a12c | 0x6a12c | `moveMapP` | PORTADA | combat.c, combat.h, cutscene.c … |
+| 0x23510 | 0x33510 | `newGameMap` | FALTANTE | — |
+| 0x232f4 | 0x332f4 | `newGameMapTile` | FALTANTE | — |
+| 0x47a04 | 0x57a04 | `portalVisitCheck` | FALTANTE | — |
+| 0x2507c | 0x3507c | `pushFootStep` | FALTANTE | — |
+| 0x62d60 | 0x72d60 | `removeCopyItem` | FALTANTE | — |
+| 0x23fe4 | 0x33fe4 | `setCamera` | PORTADA | camera.c, camera.h, cutscene.c … |
+| 0x49370 | 0x59370 | `setNewFreeMove` | PORTADA | enemyai.c, enemyai.h |
+| 0x56d80 | 0x66d80 | `updateBaseMovingPos` | FALTANTE | — |
+| 0x24098 | 0x34098 | `updateCamera` | PORTADA | camera.c, camera.h, cutscene.c … |
+| 0x571d0 | 0x671d0 | `updateRandomRotationMovingPos` | FALTANTE | — |
+| 0x56ddc | 0x66ddc | `updateStraightPauseMovingPos` | FALTANTE | — |
+| 0x3aa68 | 0x4aa68 | `warpGateKey` | FALTANTE | — |
+| 0x3abbc | 0x4abbc | `warpGateTouch` | FALTANTE | — |
+
+### PAPERDOLL/OBJETOS ESCENA — 87 funciones (portadas 22, faltantes 65)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x59884 | 0x69884 | `changeArmor` | FALTANTE | — |
+| 0x597e4 | 0x697e4 | `changeBody` | FALTANTE | — |
+| 0x598fc | 0x698fc | `changeEtclayer` | FALTANTE | — |
+| 0x59864 | 0x69864 | `changeHead` | FALTANTE | — |
+| 0x59844 | 0x69844 | `changeHelmet` | FALTANTE | — |
+| 0x598c0 | 0x698c0 | `changeLefthand` | FALTANTE | — |
+| 0x598a2 | 0x698a2 | `changeRighthand` | FALTANTE | — |
+| 0x59804 | 0x69804 | `changeSetAnim` | FALTANTE | — |
+| 0x597c4 | 0x697c4 | `changeShield` | FALTANTE | — |
+| 0x59824 | 0x69824 | `changeSword` | FALTANTE | — |
+| 0x43fdc | 0x53fdc | `checkAndCreateArmor` | FALTANTE | — |
+| 0x43978 | 0x53978 | `checkAndCreateBody` | FALTANTE | — |
+| 0x44874 | 0x54874 | `checkAndCreateEtclayer` | PORTADA | paperdoll.c |
+| 0x43778 | 0x53778 | `checkAndCreateHead` | PORTADA | paperdoll.c |
+| 0x4357c | 0x5357c | `checkAndCreateHelmet` | FALTANTE | — |
+| 0x44410 | 0x54410 | `checkAndCreateLefthand` | PORTADA | paperdoll.c |
+| 0x441f4 | 0x541f4 | `checkAndCreateRighthand` | FALTANTE | — |
+| 0x44a9c | 0x54a9c | `checkAndCreateSetAndAnim` | PORTADA | datfile.c |
+| 0x43d94 | 0x53d94 | `checkAndCreateShield` | PORTADA | paperdoll.c |
+| 0x43b78 | 0x53b78 | `checkAndCreateSword` | PORTADA | paperdoll.c, rayapp.c |
+| 0x441ac | 0x541ac | `checkAndFreeArmor` | FALTANTE | — |
+| 0x43b30 | 0x53b30 | `checkAndFreeBody` | FALTANTE | — |
+| 0x44a54 | 0x54a54 | `checkAndFreeEtclayer` | FALTANTE | — |
+| 0x43930 | 0x53930 | `checkAndFreeHead` | FALTANTE | — |
+| 0x43730 | 0x53730 | `checkAndFreeHelmet` | FALTANTE | — |
+| 0x44610 | 0x54610 | `checkAndFreeLefthand` | FALTANTE | — |
+| 0x443c8 | 0x543c8 | `checkAndFreeRighthand` | FALTANTE | — |
+| 0x44d30 | 0x54d30 | `checkAndFreeSetAndAnim` | FALTANTE | — |
+| 0x43f94 | 0x53f94 | `checkAndFreeShield` | FALTANTE | — |
+| 0x43d4c | 0x53d4c | `checkAndFreeSword` | FALTANTE | — |
+| 0x4a100 | 0x5a100 | `checkDialogHeadAndEmoticon` | PORTADA | dialog.c, dialog.h, rayapp.c |
+| 0x58d1c | 0x68d1c | `checkMonsterCostumeStatus` | PORTADA | paperdoll.c, paperdoll.h |
+| 0x66c64 | 0x76c64 | `createEffectObject` | FALTANTE | — |
+| 0x67b50 | 0x77b50 | `createParticleObject` | PORTADA | drop.h, enemyai.h, rayapp.c |
+| 0x57074 | 0x67074 | `deleteMovingEffectObject` | FALTANTE | — |
+| 0x46094 | 0x56094 | `drawMapObject` | PORTADA | camera.h, main.c, map.c … |
+| 0x45f58 | 0x55f58 | `drawObjectAnimation` | PORTADA | objdraw.h |
+| 0x466a0 | 0x566a0 | `drawObjectEffect` | FALTANTE | — |
+| 0x45f10 | 0x55f10 | `drawObjectShadow` | PORTADA | objdraw.c, objdraw.h |
+| 0x68d74 | 0x78d74 | `drawParticleObject` | FALTANTE | — |
+| 0x46f3c | 0x56f3c | `drawShadow` | FALTANTE | — |
+| 0x4a09c | 0x5a09c | `freeDialogHeadImg` | PORTADA | dialog.c, dialog.h, rayapp.c … |
+| 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | FALTANTE | — |
+| 0x45e14 | 0x55e14 | `freeImageGameObject` | FALTANTE | — |
+| 0x590d8 | 0x690d8 | `freeMyAnim` | FALTANTE | — |
+| 0x59140 | 0x69140 | `freeMyArmor` | FALTANTE | — |
+| 0x58fd8 | 0x68fd8 | `freeMyBody` | FALTANTE | — |
+| 0x59780 | 0x69780 | `freeMyEtclayer` | FALTANTE | — |
+| 0x58f80 | 0x68f80 | `freeMyHead` | FALTANTE | — |
+| 0x58f28 | 0x68f28 | `freeMyHelmet` | FALTANTE | — |
+| 0x591e8 | 0x691e8 | `freeMyLefthand` | FALTANTE | — |
+| 0x59194 | 0x69194 | `freeMyRighthand` | FALTANTE | — |
+| 0x59084 | 0x69084 | `freeMyShield` | FALTANTE | — |
+| 0x59030 | 0x69030 | `freeMySword` | FALTANTE | — |
+| 0x47330 | 0x57330 | `freeObject` | PORTADA | zone.c, zone.h |
+| 0x67c10 | 0x77c10 | `freeParticleObjectUsingIndex` | FALTANTE | — |
+| 0x5993c | 0x6993c | `getBodyCostumeImgIdx` | FALTANTE | — |
+| 0x5999c | 0x6999c | `getBootsCostumeImgNo` | FALTANTE | — |
+| 0x5b19c | 0x6b19c | `getCharSetType` | PORTADA | move.c |
+| 0x5991c | 0x6991c | `getCostumeImgNo` | FALTANTE | — |
+| 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | FALTANTE | — |
+| 0x599ac | 0x699ac | `getEtclayerCostumeImgNo` | FALTANTE | — |
+| 0x5998c | 0x6998c | `getLefthandCostumeImgNo` | FALTANTE | — |
+| 0x56a28 | 0x66a28 | `getMultiObjectCount` | FALTANTE | — |
+| 0x5997c | 0x6997c | `getRighthandCostumeImgNo` | FALTANTE | — |
+| 0x67ad0 | 0x77ad0 | `initEffectObject` | FALTANTE | — |
+| 0x67a5c | 0x77a5c | `initParticleEffectObject` | FALTANTE | — |
+| 0x4a0b8 | 0x5a0b8 | `loadDialogHeadImg` | PORTADA | rayapp.c, selecthero.c, selecthero.h |
+| 0x45d4c | 0x55d4c | `loadImageGameObject` | PORTADA | map.c, map.h |
+| 0x59120 | 0x69120 | `loadMyAnim` | PORTADA | rayapp.c |
+| 0x59130 | 0x69130 | `loadMyArmor` | FALTANTE | — |
+| 0x59020 | 0x69020 | `loadMyBody` | FALTANTE | — |
+| 0x59280 | 0x69280 | `loadMyEtclayer` | FALTANTE | — |
+| 0x58fc8 | 0x68fc8 | `loadMyHead` | PORTADA | paperdoll.c |
+| 0x58f70 | 0x68f70 | `loadMyHelmet` | FALTANTE | — |
+| 0x591d8 | 0x691d8 | `loadMyLefthand` | FALTANTE | — |
+| 0x59184 | 0x69184 | `loadMyRighthand` | FALTANTE | — |
+| 0x590c8 | 0x690c8 | `loadMyShield` | FALTANTE | — |
+| 0x59074 | 0x69074 | `loadMySword` | PORTADA | paperdoll.c, rayapp.c |
+| 0x472a4 | 0x572a4 | `loadObject` | PORTADA | zone.c, zone.h |
+| 0x5a1c0 | 0x6a1c0 | `moveMapSword` | PORTADA | combat.c, combat.h, main.c … |
+| 0x45d46 | 0x55d46 | `newGameObject` | FALTANTE | — |
+| 0x46cf4 | 0x56cf4 | `setHeroCharSetNumber` | FALTANTE | — |
+| 0x45e28 | 0x55e28 | `showHideObject` | FALTANTE | — |
+| 0x67060 | 0x77060 | `updateAllEffectObject` | FALTANTE | — |
+| 0x67d14 | 0x77d14 | `updateAllParticleObject` | FALTANTE | — |
+| 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | FALTANTE | — |
+
+### HUD/UI COMUN — 58 funciones (portadas 34, faltantes 24)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x350f4 | 0x450f4 | `buttonInfoWindowKey` | PORTADA | shop.c, shop.h |
+| 0x2d978 | 0x3d978 | `buttonInfoWindowTouch` | FALTANTE | — |
+| 0x35924 | 0x45924 | `buttonInfoWindowTouch2` | PORTADA | main.c, shop.c, shop.h |
+| 0x1cf8c | 0x2cf8c | `callSystemPopup` | FALTANTE | — |
+| 0x2c92c | 0x3c92c | `changeWeaponPopupSelect` | FALTANTE | — |
+| 0x2b2d8 | 0x3b2d8 | `drawBasePopup` | PORTADA | popupdraw.c, popupdraw.h, shop.c … |
+| 0x29b20 | 0x39b20 | `drawBaseResultPopup` | FALTANTE | — |
+| 0x29b9c | 0x39b9c | `drawButtonInfoWindow` | FALTANTE | — |
+| 0x29cf0 | 0x39cf0 | `drawButtonInfoWindow2` | FALTANTE | — |
+| 0x60bdc | 0x70bdc | `drawCancelButton` | PORTADA | mainmenu.h, optionsmenu.h, selecthero.c … |
+| 0x2fa9c | 0x3fa9c | `drawCharInfoBox` | FALTANTE | — |
+| 0x60b5c | 0x70b5c | `drawDownArrow` | FALTANTE | — |
+| 0x617a4 | 0x717a4 | `drawGameUIActiveBox` | PORTADA | shop.c, shop.h |
+| 0x60ea8 | 0x70ea8 | `drawGameUIBase4EdgeBox` | PORTADA | grp.c, grp.h |
+| 0x61208 | 0x71208 | `drawGameUIBaseWidthBox` | PORTADA | grp.c, grp.h, mainmenu.c |
+| 0x61814 | 0x71814 | `drawGameUIBoardBox` | FALTANTE | — |
+| 0x61670 | 0x71670 | `drawGameUIBox` | PORTADA | grp.c, grp.h, minimap.c … |
+| 0x61aec | 0x71aec | `drawGameUISubjectBox` | FALTANTE | — |
+| 0x61964 | 0x71964 | `drawGameUIWidthBox` | PORTADA | grp.c, grp.h, mainmenu.h … |
+| 0x6084c | 0x7084c | `drawImageNumber` | PORTADA | kill.h |
+| 0x2797c | 0x3797c | `drawImagePopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
+| 0x3ba68 | 0x4ba68 | `drawInGameBagButton` | FALTANTE | — |
+| 0x3d2bc | 0x4d2bc | `drawKeyInfo` | PORTADA | minimap.h |
+| 0x60aa8 | 0x70aa8 | `drawLeftArrow` | FALTANTE | — |
+| 0x27910 | 0x37910 | `drawMutiBoxPopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
+| 0x28580 | 0x38580 | `drawOkPopupBox` | FALTANTE | — |
+| 0x27c34 | 0x37c34 | `drawProcessingPopup` | PORTADA | popupdraw.c, popupdraw.h |
+| 0x60aec | 0x70aec | `drawRightArrow` | FALTANTE | — |
+| 0x27868 | 0x37868 | `drawSimpleBaseBGPopup` | PORTADA | popupdraw.c, popupdraw.h |
+| 0x278b8 | 0x378b8 | `drawSimplePopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
+| 0x60c10 | 0x70c10 | `drawUDCursor` | FALTANTE | — |
+| 0x60b34 | 0x70b34 | `drawUpArrow` | FALTANTE | — |
+| 0x299e8 | 0x399e8 | `getActionPopupType` | FALTANTE | — |
+| 0x28cf4 | 0x38cf4 | `getBoxUIInfo` | PORTADA | ingamemenu.c, ingamemenu.h, shop.c |
+| 0x29b6c | 0x39b6c | `getButtonInfoIndex` | FALTANTE | — |
+| 0x28d64 | 0x38d64 | `getButtonUIInfo` | PORTADA | shop.c |
+| 0x277bc | 0x377bc | `getPopupArea` | PORTADA | main.c, popup.c, popup.h … |
+| 0x2785c | 0x3785c | `getPopupInfo` | PORTADA | popup.c, popup.h, popupdraw.c … |
+| 0x277e8 | 0x377e8 | `getPopupNextStepType` | PORTADA | popup.c, popup.h |
+| 0x277c8 | 0x377c8 | `getPopupType` | PORTADA | popup.c, popup.h, popupdraw.c … |
+| 0x29b8c | 0x39b8c | `getSelectedButtonType` | FALTANTE | — |
+| 0x3477c | 0x4477c | `handlePressButton` | FALTANTE | — |
+| 0x2cb30 | 0x3cb30 | `initPopupInfo` | PORTADA | popup.c, popup.h |
+| 0x60e90 | 0x70e90 | `initUIBaseBox` | FALTANTE | — |
+| 0x28cd0 | 0x38cd0 | `setBoxUIInfo` | PORTADA | ingamemenu.c, ingamemenu.h |
+| 0x29b5c | 0x39b5c | `setButtonInfoIndex` | PORTADA | ingamemenu.c, ingamemenu.h, popup.c … |
+| 0x28d00 | 0x38d00 | `setButtonUIBaseInfo` | PORTADA | ingamemenu.c, ingamemenu.h |
+| 0x28d2c | 0x38d2c | `setButtonUIInfoByBoxInfo` | PORTADA | ingamemenu.c, ingamemenu.h |
+| 0x2b334 | 0x3b334 | `setPopupInfo` | PORTADA | combat.c, ingamemenu.c, ingamemenu.h … |
+| 0x277d8 | 0x377d8 | `setPopupNextStepType` | PORTADA | popup.c, popup.h |
+| 0x277fc | 0x377fc | `setPopupPos` | PORTADA | popup.c, popup.h |
+| 0x29e14 | 0x39e14 | `setPopupType` | PORTADA | boot.c, ingamemenu.c, ingamemenu.h … |
+| 0x27d00 | 0x37d00 | `setPressNumberButton` | FALTANTE | — |
+| 0x29b7c | 0x39b7c | `setSelectedButtonType` | FALTANTE | — |
+| 0x48ff8 | 0x58ff8 | `settingDisplayTxt` | PORTADA | zone.h |
+| 0x2b294 | 0x3b294 | `totalPopupKey` | PORTADA | popupdraw.c, popupdraw.h |
+| 0x27a78 | 0x37a78 | `totalPopupTouch` | PORTADA | popupdraw.c, popupdraw.h, shop.c |
+| 0x4eec4 | 0x5eec4 | `updateDrawWar` | FALTANTE | — |
+
+### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 13)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x60b88 | 0x70b88 | `checkReturnKey` | FALTANTE | — |
+| 0x50248 | 0x60248 | `controlCustomTouch` | FALTANTE | — |
+| 0x4ff78 | 0x5ff78 | `drawControlCustom` | FALTANTE | — |
+| 0x4f768 | 0x5f768 | `drawVirtualPad` | FALTANTE | — |
+| 0x4fc64 | 0x5fc64 | `drawVirtualPad4iPad` | FALTANTE | — |
+| 0x2a4ac | 0x3a4ac | `gameTitleKey` | PORTADA | boot.c, boot.h, rayapp.c |
+| 0x2a4d0 | 0x3a4d0 | `gameTitleTouch` | PORTADA | boot.c, boot.h, rayapp.c |
+| 0x22b20 | 0x32b20 | `keyPressed2` | PORTADA | keyevt.c, keyevt.h |
+| 0x22b58 | 0x32b58 | `keyReleased2` | PORTADA | keyevt.c, keyevt.h |
+| 0x2a1ac | 0x3a1ac | `mainMenuHelpKey` | FALTANTE | — |
+| 0x2a238 | 0x3a238 | `mainMenuHelpTouch` | FALTANTE | — |
+| 0x2a324 | 0x3a324 | `mainMenuKey` | PORTADA | boot.h, mainmenu.c, mainmenu.h … |
+| 0x2a3d0 | 0x3a3d0 | `mainMenuTouch` | PORTADA | boot.h, mainmenu.c, mainmenu.h … |
+| 0x2b668 | 0x3b668 | `newGameKey` | FALTANTE | — |
+| 0x2b490 | 0x3b490 | `newGameTouch` | FALTANTE | — |
+| 0x22d60 | 0x32d60 | `readyTouchPress` | PORTADA | ingamemenu.c, ingamemenu.h, mainmenu.h … |
+| 0x3a938 | 0x4a938 | `selectWeaponKey` | PORTADA | selecthero.c, selecthero.h, zone.c |
+| 0x32658 | 0x42658 | `stuffPocketKey` | FALTANTE | — |
+| 0x22e30 | 0x32e30 | `updateTouchPressCounter` | FALTANTE | — |
+| 0x4fe0c | 0x5fe0c | `virtualPad4iPadTouch` | FALTANTE | — |
+| 0x4f8f0 | 0x5f8f0 | `virtualPadTouch` | FALTANTE | — |
+
+### LOOP PRINCIPAL/JUEGO — 40 funciones (portadas 27, faltantes 13)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x23098 | 0x33098 | `GameMainInit` | PORTADA | boot.h |
+| 0x54f6a | 0x64f6a | `caseD_4` | PORTADA | move.c |
+| 0x4ea18 | 0x5ea18 | `checkAndDo` | PORTADA | rayapp.c |
+| 0x53bb4 | 0x63bb4 | `checkDefenseMode` | PORTADA | combat.c |
+| 0x225a2 | 0x325a2 | `destroyGameInfo` | FALTANTE | — |
+| 0x39d50 | 0x49d50 | `drawGage` | PORTADA | hud.h |
+| 0x3ea84 | 0x4ea84 | `drawGameInfo` | FALTANTE | — |
+| 0x47de0 | 0x57de0 | `drawHPMPGage` | PORTADA | hud.h, main.c, rayapp.c |
+| 0x61c98 | 0x71c98 | `drawProcessingAni` | PORTADA | popupdraw.c, popupdraw.h |
+| 0x2a7f0 | 0x3a7f0 | `drawViolence` | PORTADA | boot.c |
+| 0x4778c | 0x5778c | `flyMeToTheMoon` | PORTADA | combat.h, rayapp.c |
+| 0x606b8 | 0x706b8 | `freeGamePlayingImgs` | FALTANTE | — |
+| 0x4f75c | 0x5f75c | `gamePlayingKeyPressed` | PORTADA | keyevt.c, keyevt.h |
+| 0x47274 | 0x57274 | `gamePlayingKeyReleased` | PORTADA | keyevt.c, keyevt.h |
+| 0x55f80 | 0x65f80 | `gamePlayingPaint` | PORTADA | hud.c, hud.h, levelup.h … |
+| 0x5053c | 0x6053c | `gamePlayingPressTouch` | FALTANTE | — |
+| 0x5092c | 0x6092c | `gamePlayingPressTouch4iPad` | FALTANTE | — |
+| 0x50854 | 0x60854 | `gamePlayingReleaseTouch` | FALTANTE | — |
+| 0x50c84 | 0x60c84 | `gamePlayingReleaseTouch4iPad` | FALTANTE | — |
+| 0x61db4 | 0x71db4 | `getProcessTime` | PORTADA | boot.c, boot.h |
+| 0x27c20 | 0x37c20 | `getProcessingType` | FALTANTE | — |
+| 0x53b04 | 0x63b04 | `initDefenseMode` | FALTANTE | — |
+| 0x225b0 | 0x325b0 | `initFunction` | PORTADA | mystat.h |
+| 0x536c8 | 0x636c8 | `initGamePlaying` | PORTADA | boot.c, quest.c, quest.h … |
+| 0x230e4 | 0x330e4 | `paintGame` | PORTADA | boot.h |
+| 0x22ec4 | 0x32ec4 | `paintGame2` | PORTADA | audio.h, boot.c, boot.h … |
+| 0x225ac | 0x325ac | `pauseGameInfo` | FALTANTE | — |
+| 0x225ae | 0x325ae | `resumeGameInfo` | FALTANTE | — |
+| 0x262ec | 0x362ec | `runResult` | PORTADA | event.c, event.h, levelup.h … |
+| 0x23e78 | 0x33e78 | `setDrawLimit` | PORTADA | camera.c, camera.h, main.c … |
+| 0x4f0a0 | 0x5f0a0 | `setGameSpeed` | FALTANTE | — |
+| 0x61d9c | 0x71d9c | `setProcessTime` | PORTADA | boot.c |
+| 0x27c00 | 0x37c00 | `setProcessingCounter` | FALTANTE | — |
+| 0x27c10 | 0x37c10 | `setProcessingType` | PORTADA | popup.c, popup.h |
+| 0x22934 | 0x32934 | `startGameInit` | PORTADA | boot.c, boot.h |
+| 0x230d8 | 0x330d8 | `updateGame` | PORTADA | boot.h, rayapp.c |
+| 0x22d0c | 0x32d0c | `updateGame2` | PORTADA | boot.c, boot.h, kill.c … |
+| 0x55718 | 0x65718 | `updateGamePlaying` | PORTADA | cutscene.h, dialog.c, dialog.h … |
+| 0x54f78 | 0x64f78 | `updateOurLeader` | PORTADA | rayapp.c |
+| 0x22d40 | 0x32d40 | `updateTimeCount` | PORTADA | kill.c, kill.h |
+
+### BOOT/MENU/FLUJO — 14 funciones (portadas 8, faltantes 6)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x598de | 0x698de | `changeBoots` | FALTANTE | — |
+| 0x44658 | 0x54658 | `checkAndCreateBoots` | FALTANTE | — |
+| 0x4482c | 0x5482c | `checkAndFreeBoots` | FALTANTE | — |
+| 0x28ee0 | 0x38ee0 | `drawGameTitle` | PORTADA | boot.c, openimgs.h, optionsmenu.c … |
+| 0x29338 | 0x39338 | `drawMainMenu` | PORTADA | mainmenu.c, mainmenu.h, openimgs.h … |
+| 0x292b4 | 0x392b4 | `drawMainMenuBG` | PORTADA | boot.c, mainmenu.c, mainmenu.h … |
+| 0x3ecb0 | 0x4ecb0 | `drawMainMenuHelp` | FALTANTE | — |
+| 0x2d8bc | 0x3d8bc | `drawMainMenuOption` | PORTADA | grp.c, optionsmenu.c, optionsmenu.h … |
+| 0x3af70 | 0x4af70 | `drawNewGame` | PORTADA | mainmenu.h, rayapp.c, selecthero.h |
+| 0x28e3c | 0x38e3c | `drawOddyArtsLogo` | PORTADA | boot.c |
+| 0x2a4e8 | 0x3a4e8 | `drawPublishLogo` | PORTADA | boot.c |
+| 0x5923c | 0x6923c | `freeMyBoots` | FALTANTE | — |
+| 0x420b8 | 0x520b8 | `gameMenuPaint` | FALTANTE | — |
+| 0x28db4 | 0x38db4 | `handleLogo` | PORTADA | boot.c, boot.h |
+
+### AUDIO/VIBRACION — 25 funciones (portadas 11, faltantes 14)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x6c168 | 0x7c168 | `BGM_GetSoundNumber` | PORTADA | audio.c, audio.h, rayapp.c |
+| 0x6c10c | 0x7c10c | `BGM_GetVolume` | FALTANTE | — |
+| 0x6c134 | 0x7c134 | `BGM_LoadResource` | PORTADA | audio.h |
+| 0x6c106 | 0x7c106 | `BGM_PauseMusic` | PORTADA | audio.h |
+| 0x6c0fe | 0x7c0fe | `BGM_PlayMusic` | PORTADA | audio.h |
+| 0x6c0f6 | 0x7c0f6 | `BGM_ReleaseResource` | FALTANTE | — |
+| 0x6c108 | 0x7c108 | `BGM_ResumeMusic` | FALTANTE | — |
+| 0x6c114 | 0x7c114 | `BGM_SetSoundNumber` | PORTADA | audio.h |
+| 0x6c110 | 0x7c110 | `BGM_SetSoundSpeed` | FALTANTE | — |
+| 0x6c10a | 0x7c10a | `BGM_SetVolume` | FALTANTE | — |
+| 0x6c124 | 0x7c124 | `BGM_StopMusic` | PORTADA | audio.c, audio.h, boot.c … |
+| 0x6c0da | 0x7c0da | `getAudioChanelType` | FALTANTE | — |
+| 0x58c7c | 0x68c7c | `getVibLevel` | FALTANTE | — |
+| 0x5888c | 0x6888c | `initSound` | FALTANTE | — |
+| 0x58a20 | 0x68a20 | `play` | PORTADA | audio.h, boot.c, boot.h … |
+| 0x58b64 | 0x68b64 | `play2` | PORTADA | audio.h, rayapp.c |
+| 0x58ad0 | 0x68ad0 | `runSound` | PORTADA | audio.h |
+| 0x60cbc | 0x70cbc | `runVib` | FALTANTE | — |
+| 0x58948 | 0x68948 | `soundSetting` | FALTANTE | — |
+| 0x58a94 | 0x68a94 | `startSound` | FALTANTE | — |
+| 0x58b48 | 0x68b48 | `stop` | PORTADA | cutscene.c, rayapp.c, stb_image.h … |
+| 0x60ca0 | 0x70ca0 | `stopVib` | FALTANTE | — |
+| 0x60c40 | 0x70c40 | `vib` | PORTADA | optionsmenu.c, settings.h |
+| 0x589c8 | 0x689c8 | `volumeDown` | FALTANTE | — |
+| 0x589f4 | 0x689f4 | `volumeUp` | FALTANTE | — |
+
+### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 8)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x623c4 | 0x723c4 | `calculTextImage` | FALTANTE | — |
+| 0x62608 | 0x72608 | `checkStringLineNum` | PORTADA | popup.h |
+| 0x624c4 | 0x724c4 | `drawCharString` | FALTANTE | — |
+| 0x61eb8 | 0x71eb8 | `drawChars` | FALTANTE | — |
+| 0x60998 | 0x70998 | `drawImageAlphabet` | PORTADA | optionsmenu.h, popupdraw.c, popupdraw.h … |
+| 0x622ac | 0x722ac | `drawSimpleText` | PORTADA | boot.c, popupdraw.c, popupdraw.h … |
+| 0x622cc | 0x722cc | `drawTextImage` | PORTADA | rayapp.c |
+| 0x61e82 | 0x71e82 | `drawThickString` | PORTADA | selecthero.c, selecthero.h, shop.c … |
+| 0x6bcae | 0x7bcae | `getDecimalNumber` | FALTANTE | — |
+| 0x61e64 | 0x71e64 | `getImageStringLength` | PORTADA | main.c, npcname.c, npcname.h … |
+| 0x1cc74 | 0x2cc74 | `getLocalizedString` | PORTADA | alert.h, gamedata.h, item.h … |
+| 0x62622 | 0x72622 | `getStrHalfHeight` | PORTADA | popupdraw.c, popupdraw.h, strhalf.c … |
+| 0x61e74 | 0x71e74 | `getSubImageStringLength` | FALTANTE | — |
+| 0x49c60 | 0x59c60 | `readDataString` | PORTADA | dialog.c, dialog.h |
+| 0x61ea0 | 0x71ea0 | `specialFont` | FALTANTE | — |
+| 0x4961c | 0x5961c | `writeDataNumberToString` | FALTANTE | — |
+| 0x49c9c | 0x59c9c | `writeDataString` | FALTANTE | — |
+
+### EMOTICONES — 6 funciones (portadas 3, faltantes 3)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x4a68c | 0x5a68c | `clearAllDialogEmoticon` | PORTADA | dialog.c, dialog.h, rayapp.c |
+| 0x599bc | 0x699bc | `drawEmoticon` | FALTANTE | — |
+| 0x60548 | 0x70548 | `freeEmoticonImgs` | FALTANTE | — |
+| 0x60504 | 0x70504 | `loadEmoticonImgs` | FALTANTE | — |
+| 0x24e74 | 0x34e74 | `questEmoticonCheck` | PORTADA | event.c, quest.c, quest.h … |
+| 0x5aeac | 0x6aeac | `setEmoticionType` | PORTADA | questemoti.c, questemoti.h |
+
+### MASCOTAS (PET) — 3 funciones (portadas 1, faltantes 2)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x5bd10 | 0x6bd10 | `deletePet` | FALTANTE | — |
+| 0x5b87c | 0x6b87c | `initAllPet` | PORTADA | combat.c, combat.h, main.c |
+| 0x5ba94 | 0x6ba94 | `updateAllPet` | FALTANTE | — |
+
+### DUNGEONS ESPECIALES — 8 funciones (portadas 2, faltantes 6)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x49fbc | 0x59fbc | `checkFreePowerDungeon` | PORTADA | ingamemenu.h |
+| 0x49f5c | 0x59f5c | `checkNewFreePowerDungeon` | PORTADA | zone.h |
+| 0x403c4 | 0x503c4 | `drawPowerDungeonMenu` | FALTANTE | — |
+| 0x40254 | 0x50254 | `drawSetDungeonMenu` | FALTANTE | — |
+| 0x261dc | 0x361dc | `freePigDungeonInfo` | FALTANTE | — |
+| 0x4000c | 0x5000c | `powerDungeonMenuTouch` | FALTANTE | — |
+| 0x49fd8 | 0x59fd8 | `saveUseFreePowerDungeon` | FALTANTE | — |
+| 0x400e0 | 0x500e0 | `setDungeonMenuTouch` | FALTANTE | — |
+
+### CARGA/GESTION IMAGENES — 5 funciones (portadas 3, faltantes 2)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x601d4 | 0x701d4 | `createChangePaletteImage` | PORTADA | atlas.c, rayapp.c |
+| 0x60280 | 0x70280 | `createImage` | PORTADA | boot.c, rayapp.c, selecthero.c … |
+| 0x60398 | 0x70398 | `freeOpenImgs` | FALTANTE | — |
+| 0x60454 | 0x70454 | `freePlayingImgs` | FALTANTE | — |
+| 0x6066c | 0x7066c | `freeTmpImgs` | PORTADA | boot.c |
+
+### RENDER GL/GRP (middleware) — 138 funciones (portadas 38, faltantes 0)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x6de90 | 0x7de90 | `GL_CopyScreen` | no aplica | — |
+| 0x6cc30 | 0x7cc30 | `GL_CreateDataMultiTextTexture` | no aplica | — |
+| 0x6cbec | 0x7cbec | `GL_CreateDataTextTexture` | no aplica | — |
+| 0x6cb9c | 0x7cb9c | `GL_CreateMultiTextTexture` | PORTADA | selecthero.h |
+| 0x6ca94 | 0x7ca94 | `GL_CreateSubTexture` | no aplica | — |
+| 0x6cab4 | 0x7cab4 | `GL_CreateSubTextureByImage` | PORTADA | raster.h |
+| 0x6cb58 | 0x7cb58 | `GL_CreateTextTexture` | PORTADA | mainmenu.h |
+| 0x6ca80 | 0x7ca80 | `GL_CreateTexture` | no aplica | — |
+| 0x6cc80 | 0x7cc80 | `GL_CreateTextureWithData` | no aplica | — |
+| 0x6cc84 | 0x7cc84 | `GL_DestroyTexture` | no aplica | — |
+| 0x6c6b4 | 0x7c6b4 | `GL_DrawDataMultiString` | PORTADA | tables.h |
+| 0x6c5dc | 0x7c5dc | `GL_DrawDataString` | no aplica | — |
+| 0x6dba8 | 0x7dba8 | `GL_DrawImage` | no aplica | — |
+| 0x6de50 | 0x7de50 | `GL_DrawImageEX` | PORTADA | grp.h |
+| 0x6cee8 | 0x7cee8 | `GL_DrawLine` | no aplica | — |
+| 0x6c4f4 | 0x7c4f4 | `GL_DrawMultiString` | PORTADA | selecthero.c, selecthero.h |
+| 0x6cf94 | 0x7cf94 | `GL_DrawRect` | no aplica | — |
+| 0x6e020 | 0x7e020 | `GL_DrawShadowImage` | PORTADA | objdraw.c, rayapp.c |
+| 0x6d968 | 0x7d968 | `GL_DrawShadowTexture` | no aplica | — |
+| 0x6c414 | 0x7c414 | `GL_DrawString` | PORTADA | boot.c, mainmenu.c, mainmenu.h … |
+| 0x6da80 | 0x7da80 | `GL_DrawSubImage` | PORTADA | boot.c, grp.c, grp.h … |
+| 0x6dd00 | 0x7dd00 | `GL_DrawSubImageEX` | PORTADA | boot.c, grp.c, grp.h … |
+| 0x6dbe0 | 0x7dbe0 | `GL_DrawSubImageFull` | PORTADA | map.c |
+| 0x6d178 | 0x7d178 | `GL_DrawTexture` | no aplica | — |
+| 0x6d288 | 0x7d288 | `GL_DrawTextureEX` | no aplica | — |
+| 0x6d084 | 0x7d084 | `GL_FillRect` | PORTADA | hud.h |
+| 0x6c2b8 | 0x7c2b8 | `GL_FontInit` | no aplica | — |
+| 0x6cdd0 | 0x7cdd0 | `GL_GetAlpha` | no aplica | — |
+| 0x6cdf0 | 0x7cdf0 | `GL_GetAlphaFloat` | no aplica | — |
+| 0x6ce5c | 0x7ce5c | `GL_GetColor` | no aplica | — |
+| 0x6ced8 | 0x7ced8 | `GL_GetFlipType` | no aplica | — |
+| 0x6c320 | 0x7c320 | `GL_GetFontName` | no aplica | — |
+| 0x6c348 | 0x7c348 | `GL_GetFontSize` | no aplica | — |
+| 0x6c288 | 0x7c288 | `GL_GetFontType` | PORTADA | strhalf.c, strhalf.h |
+| 0x6cc9e | 0x7cc9e | `GL_GetImageHeight` | no aplica | — |
+| 0x6cc9a | 0x7cc9a | `GL_GetImageWidth` | no aplica | — |
+| 0x6c3de | 0x7c3de | `GL_GetMultilineStringHeight` | PORTADA | strhalf.c, strhalf.h |
+| 0x6c3f8 | 0x7c3f8 | `GL_GetMultilineStringLineCount` | no aplica | — |
+| 0x6ceb8 | 0x7ceb8 | `GL_GetRotate` | no aplica | — |
+| 0x6ce98 | 0x7ce98 | `GL_GetScale` | no aplica | — |
+| 0x6c3dc | 0x7c3dc | `GL_GetStringDimensions` | no aplica | — |
+| 0x6c364 | 0x7c364 | `GL_GetStringWidth` | no aplica | — |
+| 0x6c384 | 0x7c384 | `GL_GetSubStringWidth` | no aplica | — |
+| 0x6cca6 | 0x7cca6 | `GL_GetTextureHeight` | no aplica | — |
+| 0x6cca2 | 0x7cca2 | `GL_GetTextureWidth` | no aplica | — |
+| 0x6c820 | 0x7c820 | `GL_GraphicInit` | no aplica | — |
+| 0x6c7b0 | 0x7c7b0 | `GL_Init` | no aplica | — |
+| 0x6c8a8 | 0x7c8a8 | `GL_MakeTexture` | no aplica | — |
+| 0x6c248 | 0x7c248 | `GL_ReleaseFont` | no aplica | — |
+| 0x6cda0 | 0x7cda0 | `GL_SetAlpha` | PORTADA | boot.c, grp.c, grp.h … |
+| 0x6cce8 | 0x7cce8 | `GL_SetClip` | no aplica | — |
+| 0x6ce00 | 0x7ce00 | `GL_SetColor` | PORTADA | rayapp.c |
+| 0x6e1f0 | 0x7e1f0 | `GL_SetCurrentBuffer` | no aplica | — |
+| 0x6cec8 | 0x7cec8 | `GL_SetFlipType` | no aplica | — |
+| 0x6c298 | 0x7c298 | `GL_SetFontInfo` | no aplica | — |
+| 0x6c278 | 0x7c278 | `GL_SetFontType` | PORTADA | mainmenu.h, selecthero.h, shop.c … |
+| 0x6cea8 | 0x7cea8 | `GL_SetRotate` | no aplica | — |
+| 0x6ce88 | 0x7ce88 | `GL_SetScale` | PORTADA | grp.c, paperdoll.c |
+| 0x69968 | 0x79968 | `GRP_BufferEffect` | no aplica | — |
+| 0x6a6f8 | 0x7a6f8 | `GRP_BufferEffectExceptImage` | no aplica | — |
+| 0x69994 | 0x79994 | `GRP_BufferEffectUsingImage` | no aplica | — |
+| 0x6a924 | 0x7a924 | `GRP_CopyBuffer` | no aplica | — |
+| 0x6cb04 | 0x7cb04 | `GRP_CreateUIImageWithData` | no aplica | — |
+| 0x69468 | 0x79468 | `GRP_DrawBox` | PORTADA | grp.c, grp.h, npcname.h |
+| 0x6a72c | 0x7a72c | `GRP_DrawBuffer` | no aplica | — |
+| 0x6a730 | 0x7a730 | `GRP_DrawBufferAlpha` | no aplica | — |
+| 0x69768 | 0x79768 | `GRP_DrawFontImage` | no aplica | — |
+| 0x6964a | 0x7964a | `GRP_DrawImage` | PORTADA | kill.h, mainmenu.c, mainmenu.h … |
+| 0x69736 | 0x79736 | `GRP_DrawImageEX` | PORTADA | grp.h, objdraw.c, shop.h |
+| 0x69368 | 0x79368 | `GRP_DrawLine` | PORTADA | zone.h |
+| 0x696f2 | 0x796f2 | `GRP_DrawMapImage` | no aplica | — |
+| 0x69714 | 0x79714 | `GRP_DrawMapRectImage` | no aplica | — |
+| 0x696ba | 0x796ba | `GRP_DrawMapScaleImage` | no aplica | — |
+| 0x695f8 | 0x795f8 | `GRP_DrawRectImage` | no aplica | — |
+| 0x69618 | 0x79618 | `GRP_DrawSubImage` | PORTADA | boot.c, grp.h, hud.c … |
+| 0x69668 | 0x79668 | `GRP_DrawSubImageEX` | PORTADA | minimap.c, objdraw.c, shop.c … |
+| 0x694ea | 0x794ea | `GRP_FillBorderBox` | PORTADA | hud.h |
+| 0x69370 | 0x79370 | `GRP_FillBox` | PORTADA | boot.c, grp.c, grp.h … |
+| 0x695f0 | 0x795f0 | `GRP_FillMapRect` | PORTADA | drop.h, item.c, item.h |
+| 0x69218 | 0x79218 | `GRP_Get16bitColor` | no aplica | — |
+| 0x69238 | 0x79238 | `GRP_GetAlpha` | PORTADA | main.c, question.h, shop.h |
+| 0x692c0 | 0x792c0 | `GRP_GetBufOPLevel` | no aplica | — |
+| 0x6995c | 0x7995c | `GRP_GetBufferEffect` | no aplica | — |
+| 0x692a8 | 0x792a8 | `GRP_GetFlipType` | no aplica | — |
+| 0x6926c | 0x7926c | `GRP_GetScale` | no aplica | — |
+| 0x691f8 | 0x791f8 | `GRP_GetTransparentColor` | PORTADA | ingamemenu.c, main.c, shop.c … |
+| 0x697b4 | 0x797b4 | `GRP_Init` | PORTADA | mystat.h |
+| 0x692d0 | 0x792d0 | `GRP_ResetDrawPos` | no aplica | — |
+| 0x69208 | 0x79208 | `GRP_Set16bitColor` | no aplica | — |
+| 0x6ccaa | 0x7ccaa | `GRP_SetAlign` | PORTADA | boot.c, grp.c, grp.h … |
+| 0x69230 | 0x79230 | `GRP_SetAlpha` | PORTADA | grp.c, objdraw.c, rayapp.c … |
+| 0x692b0 | 0x792b0 | `GRP_SetBufOPLevel` | no aplica | — |
+| 0x69788 | 0x79788 | `GRP_SetBufferEffect` | no aplica | — |
+| 0x69228 | 0x79228 | `GRP_SetColor` | PORTADA | boot.c, grp.h, map.c … |
+| 0x692a0 | 0x792a0 | `GRP_SetFlipType` | PORTADA | paperdoll.c |
+| 0x69240 | 0x79240 | `GRP_SetScale` | PORTADA | boot.c, grp.c, grp.h … |
+| 0x6927c | 0x7927c | `GRP_SetScaleType` | PORTADA | boot.c, kill.h |
+| 0x691e8 | 0x791e8 | `GRP_SetTransparentColor` | no aplica | — |
+| 0x6928c | 0x7928c | `GRP_getScaleType` | PORTADA | boot.c |
+| 0x1aefc | 0x2aefc | `glActiveTexture` | no aplica | — |
+| 0x1af5c | 0x2af5c | `glBindFramebufferOES` | no aplica | — |
+| 0x1af80 | 0x2af80 | `glBindRenderbufferOES` | no aplica | — |
+| 0x1ae24 | 0x2ae24 | `glBindTexture` | no aplica | — |
+| 0x1adf4 | 0x2adf4 | `glBlendFunc` | PORTADA | grp.c, grp.h, map.c |
+| 0x1af98 | 0x2af98 | `glCheckFramebufferStatusOES` | no aplica | — |
+| 0x1acd4 | 0x2acd4 | `glClear` | no aplica | — |
+| 0x1ace0 | 0x2ace0 | `glClearColor` | no aplica | — |
+| 0x1ae90 | 0x2ae90 | `glColor4f` | no aplica | — |
+| 0x1af50 | 0x2af50 | `glDeleteFramebuffersOES` | no aplica | — |
+| 0x1af44 | 0x2af44 | `glDeleteRenderbuffersOES` | no aplica | — |
+| 0x1ae60 | 0x2ae60 | `glDeleteTextures` | no aplica | — |
+| 0x1ae84 | 0x2ae84 | `glDisable` | no aplica | — |
+| 0x1aec0 | 0x2aec0 | `glDisableClientState` | no aplica | — |
+| 0x1aeb4 | 0x2aeb4 | `glDrawArrays` | no aplica | — |
+| 0x1ae6c | 0x2ae6c | `glEnable` | no aplica | — |
+| 0x1ae9c | 0x2ae9c | `glEnableClientState` | no aplica | — |
+| 0x1af8c | 0x2af8c | `glFramebufferTexture2DOES` | no aplica | — |
+| 0x1af68 | 0x2af68 | `glGenFramebuffersOES` | no aplica | — |
+| 0x1af74 | 0x2af74 | `glGenRenderbuffersOES` | no aplica | — |
+| 0x1ae18 | 0x2ae18 | `glGenTextures` | no aplica | — |
+| 0x1add0 | 0x2add0 | `glLoadIdentity` | no aplica | — |
+| 0x1adc4 | 0x2adc4 | `glMatrixMode` | no aplica | — |
+| 0x1addc | 0x2addc | `glOrthof` | no aplica | — |
+| 0x1af20 | 0x2af20 | `glPopMatrix` | no aplica | — |
+| 0x1af14 | 0x2af14 | `glPushMatrix` | no aplica | — |
+| 0x1af2c | 0x2af2c | `glReadPixels` | no aplica | — |
+| 0x1af08 | 0x2af08 | `glRotatef` | no aplica | — |
+| 0x1ae78 | 0x2ae78 | `glScissor` | no aplica | — |
+| 0x1aecc | 0x2aecc | `glTexCoordPointer` | no aplica | — |
+| 0x1ae3c | 0x2ae3c | `glTexEnvf` | no aplica | — |
+| 0x1aef0 | 0x2aef0 | `glTexEnvfv` | no aplica | — |
+| 0x1aee4 | 0x2aee4 | `glTexEnvi` | no aplica | — |
+| 0x1ae48 | 0x2ae48 | `glTexImage2D` | no aplica | — |
+| 0x1ae30 | 0x2ae30 | `glTexParameterf` | no aplica | — |
+| 0x1af38 | 0x2af38 | `glTexParameteri` | no aplica | — |
+| 0x1aed8 | 0x2aed8 | `glTranslatef` | no aplica | — |
+| 0x1aea8 | 0x2aea8 | `glVertexPointer` | no aplica | — |
+| 0x1ade8 | 0x2ade8 | `glViewport` | no aplica | — |
+
+### PUENTE JNI/ANDROID — 50 funciones (portadas 2, faltantes 0)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x6c0d8 | 0x7c0d8 | `AV_Destroy` | no aplica | — |
+| 0x6c144 | 0x7c144 | `AV_Init` | no aplica | — |
+| 0x1ae00 | 0x2ae00 | `AndroidBitmap_getInfo` | no aplica | — |
+| 0x1ae0c | 0x2ae0c | `AndroidBitmap_lockPixels` | no aplica | — |
+| 0x1ae54 | 0x2ae54 | `AndroidBitmap_unlockPixels` | no aplica | — |
+| 0x1bb3c | 0x2bb3c | `JNI_CreateANSIMultiTextImage` | no aplica | — |
+| 0x1ba5c | 0x2ba5c | `JNI_CreateANSITextImage` | no aplica | — |
+| 0x1cbd8 | 0x2cbd8 | `JNI_CreateBitmapImage` | no aplica | — |
+| 0x1b698 | 0x2b698 | `JNI_CreateDataImage` | no aplica | — |
+| 0x1b490 | 0x2b490 | `JNI_CreateImage` | no aplica | — |
+| 0x1b53c | 0x2b53c | `JNI_CreateSubImage` | no aplica | — |
+| 0x1b600 | 0x2b600 | `JNI_CreateSubImageByImage` | no aplica | — |
+| 0x1b808 | 0x2b808 | `JNI_CreateUTFMultiTextImage` | no aplica | — |
+| 0x1b748 | 0x2b748 | `JNI_CreateUTFTextImage` | no aplica | — |
+| 0x1bd00 | 0x2bd00 | `JNI_GetANSIMultiTextHeight` | no aplica | — |
+| 0x1bc2c | 0x2bc2c | `JNI_GetANSITextWidth` | no aplica | — |
+| 0x1c304 | 0x2c304 | `JNI_GetDataSize` | no aplica | — |
+| 0x1cb0c | 0x2cb0c | `JNI_GetPhoneModel` | no aplica | — |
+| 0x1ca40 | 0x2ca40 | `JNI_GetPhoneNumber` | no aplica | — |
+| 0x1bf04 | 0x2bf04 | `JNI_GetResourceData` | no aplica | — |
+| 0x1c008 | 0x2c008 | `JNI_GetResourceSize` | no aplica | — |
+| 0x1b994 | 0x2b994 | `JNI_GetUTFMultiTextHeight` | no aplica | — |
+| 0x1b8d8 | 0x2b8d8 | `JNI_GetUTFTextWidth` | no aplica | — |
+| 0x1c4e0 | 0x2c4e0 | `JNI_IsPlayingBGMSound` | no aplica | — |
+| 0x1c398 | 0x2c398 | `JNI_LoadBGMResource` | no aplica | — |
+| 0x1c190 | 0x2c190 | `JNI_LoadData` | no aplica | — |
+| 0x1c62c | 0x2c62c | `JNI_PlayEffectSound` | no aplica | — |
+| 0x1c408 | 0x2c408 | `JNI_ReleaseBGMResource` | no aplica | — |
+| 0x1c26c | 0x2c26c | `JNI_RemoveData` | no aplica | — |
+| 0x1c0bc | 0x2c0bc | `JNI_SaveData` | no aplica | — |
+| 0x1c470 | 0x2c470 | `JNI_StartBGMSound` | no aplica | — |
+| 0x1c968 | 0x2c968 | `JNI_StartVibrator` | no aplica | — |
+| 0x1c69c | 0x2c69c | `JNI_StopAllEffectSound` | no aplica | — |
+| 0x1c554 | 0x2c554 | `JNI_StopBGMSound` | no aplica | — |
+| 0x1c9d8 | 0x2c9d8 | `JNI_StopVibrator` | no aplica | — |
+| 0x1c5bc | 0x2c5bc | `JNI_loadEffectSound` | no aplica | — |
+| 0x1c81c | 0x2c81c | `Java_com_oddyarts_AurumBladeEXNative_Natives_nativeStart` | no aplica | — |
+| 0x1b3e4 | 0x2b3e4 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkCloseSocket` | no aplica | — |
+| 0x1b3de | 0x2b3de | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkKeyPress` | no aplica | — |
+| 0x1b3e0 | 0x2b3e0 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkKeyRelease` | no aplica | — |
+| 0x1b3e2 | 0x2b3e2 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkKeyRepeat` | no aplica | — |
+| 0x1b398 | 0x2b398 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkOpenGLDraw` | PORTADA | boot.h |
+| 0x1b2f0 | 0x2b2f0 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkOpenGLInit` | PORTADA | popupdraw.c, popupdraw.h |
+| 0x1b3e6 | 0x2b3e6 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkResultPurchaseInt` | no aplica | — |
+| 0x1b3f4 | 0x2b3f4 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkResultPurchaseStr` | no aplica | — |
+| 0x1b45c | 0x2b45c | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkResumeStatus` | no aplica | — |
+| 0x1b338 | 0x2b338 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkSurfaceChanged` | no aplica | — |
+| 0x1b3d2 | 0x2b3d2 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkTouchDrag` | no aplica | — |
+| 0x1b3ba | 0x2b3ba | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkTouchPress` | no aplica | — |
+| 0x1b3c6 | 0x2b3c6 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkTouchRelease` | no aplica | — |
+
+### FORMATOS/MIDDLEWARE — 31 funciones (portadas 5, faltantes 0)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x6c234 | 0x7c234 | `FILE_FileExist` | no aplica | — |
+| 0x6c240 | 0x7c240 | `FILE_GetNSDataSize` | no aplica | — |
+| 0x6c20c | 0x7c20c | `FILE_GetResourceData` | PORTADA | cutscene.h |
+| 0x6c220 | 0x7c220 | `FILE_LoadNSData` | no aplica | — |
+| 0x6c228 | 0x7c228 | `FILE_RemoveData` | no aplica | — |
+| 0x6c214 | 0x7c214 | `FILE_SaveNSData` | PORTADA | settings.h |
+| 0x61de0 | 0x71de0 | `KStoJohabBytes` | no aplica | — |
+| 0x61e20 | 0x71e20 | `KStoJohabUint16` | no aplica | — |
+| 0x6a968 | 0x7a968 | `LzmaDecode` | no aplica | — |
+| 0x6a926 | 0x7a926 | `LzmaDecodeProperties` | no aplica | — |
+| 0x6c00e | 0x7c00e | `MC_fsIsExist` | no aplica | — |
+| 0x6bff2 | 0x7bff2 | `MC_grpGetImageProperty` | PORTADA | objdraw.h |
+| 0x6bfc4 | 0x7bfc4 | `MC_knlFree` | PORTADA | dialog.c |
+| 0x6bfd0 | 0x7bfd0 | `MC_knlGetResourceID` | no aplica | — |
+| 0x6bf0c | 0x7bf0c | `PNG_Calculate_CRC` | no aplica | — |
+| 0x6bf92 | 0x7bf92 | `PNG_GetColorPalette` | no aplica | — |
+| 0x6befc | 0x7befc | `PNG_Get_PLTE_Count` | no aplica | — |
+| 0x6bec0 | 0x7bec0 | `PNG_Get_PLTE_POS` | no aplica | — |
+| 0x6be3c | 0x7be3c | `PNG_Make_CRC_Table` | no aplica | — |
+| 0x6bea8 | 0x7bea8 | `PNG_ReadInt` | no aplica | — |
+| 0x6bf60 | 0x7bf60 | `PNG_ReadPalette` | no aplica | — |
+| 0x6be94 | 0x7be94 | `PNG_WriteInt` | no aplica | — |
+| 0x6bfac | 0x7bfac | `PNG_WritePColoralette` | no aplica | — |
+| 0x6bf7a | 0x7bf7a | `PNG_WritePalette` | no aplica | — |
+| 0x6bf3c | 0x7bf3c | `PNG_Write_CRC` | PORTADA | atlas.c |
+| 0x6c0e6 | 0x7c0e6 | `SND_PlaySound` | no aplica | — |
+| 0x6c0ee | 0x7c0ee | `SND_StopSound` | no aplica | — |
+| 0x6bd74 | 0x7bd74 | `UTIL_ByteToInt` | no aplica | — |
+| 0x6bd9e | 0x7bd9e | `UTIL_ByteToShort` | no aplica | — |
+| 0x6bd8c | 0x7bd8c | `UTIL_IntToByte` | no aplica | — |
+| 0x6bdaa | 0x7bdaa | `UTIL_ShortToByte` | no aplica | — |
+
+### LIBC/COMPILADOR — 124 funciones (portadas 29, faltantes 0)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x1b06c | 0x2b06c | `_FINI_0` | no aplica | — |
+| 0x22fd4 | 0x32fd4 | `_INIT_0` | PORTADA | boot.c |
+| 0x70a90 | 0x80a90 | `_Unwind_Backtrace` | no aplica | — |
+| 0x70828 | 0x80828 | `_Unwind_Complete` | no aplica | — |
+| 0x7082c | 0x8082c | `_Unwind_DeleteException` | no aplica | — |
+| 0x70a6c | 0x80a6c | `_Unwind_ForcedUnwind` | no aplica | — |
+| 0x706d4 | 0x806d4 | `_Unwind_GetCFA` | no aplica | — |
+| 0x70f44 | 0x80f44 | `_Unwind_GetDataRelBase` | no aplica | — |
+| 0x70f0c | 0x80f0c | `_Unwind_GetLanguageSpecificData` | no aplica | — |
+| 0x70ee0 | 0x80ee0 | `_Unwind_GetRegionStart` | no aplica | — |
+| 0x70f4c | 0x80f4c | `_Unwind_GetTextRelBase` | no aplica | — |
+| 0x70a00 | 0x80a00 | `_Unwind_RaiseException` | no aplica | — |
+| 0x70a24 | 0x80a24 | `_Unwind_Resume` | no aplica | — |
+| 0x70a48 | 0x80a48 | `_Unwind_Resume_or_Rethrow` | no aplica | — |
+| 0x6fef4 | 0x7fef4 | `_Unwind_VRS_Get` | no aplica | — |
+| 0x7037c | 0x8037c | `_Unwind_VRS_Pop` | no aplica | — |
+| 0x6ff60 | 0x7ff60 | `_Unwind_VRS_Set` | no aplica | — |
+| 0x6f388 | 0x7f388 | `__addsf3` | no aplica | — |
+| 0x6f948 | 0x7f948 | `__aeabi_cfcmple` | no aplica | — |
+| 0x6f938 | 0x7f938 | `__aeabi_cfrcmple` | no aplica | — |
+| 0x6eac0 | 0x7eac0 | `__aeabi_dadd` | no aplica | — |
+| 0x6f0d8 | 0x7f0d8 | `__aeabi_ddiv` | no aplica | — |
+| 0x6eab4 | 0x7eab4 | `__aeabi_drsub` | no aplica | — |
+| 0x6eabc | 0x7eabc | `__aeabi_dsub` | no aplica | — |
+| 0x6f95c | 0x7f95c | `__aeabi_fcmpeq` | no aplica | — |
+| 0x6f998 | 0x7f998 | `__aeabi_fcmpge` | no aplica | — |
+| 0x6f9ac | 0x7f9ac | `__aeabi_fcmpgt` | PORTADA | camera.c |
+| 0x6f984 | 0x7f984 | `__aeabi_fcmple` | no aplica | — |
+| 0x6f970 | 0x7f970 | `__aeabi_fcmplt` | no aplica | — |
+| 0x6f37c | 0x7f37c | `__aeabi_frsub` | no aplica | — |
+| 0x6ed90 | 0x7ed90 | `__aeabi_i2d` | no aplica | — |
+| 0x6ea94 | 0x7ea94 | `__aeabi_idivmod` | PORTADA | rng.h, shop.c, shop.h |
+| 0x6ee0c | 0x7ee0c | `__aeabi_l2d` | no aplica | — |
+| 0x6f550 | 0x7f550 | `__aeabi_l2f` | no aplica | — |
+| 0x6fa60 | 0x7fa60 | `__aeabi_ldiv0` | no aplica | — |
+| 0x6fa1c | 0x7fa1c | `__aeabi_ldivmod` | no aplica | — |
+| 0x6ed6c | 0x7ed6c | `__aeabi_ui2d` | no aplica | — |
+| 0x718ac | 0x818ac | `__aeabi_uidivmod` | PORTADA | rayapp.c |
+| 0x6edf8 | 0x7edf8 | `__aeabi_ul2d` | no aplica | — |
+| 0x6f540 | 0x7f540 | `__aeabi_ul2f` | no aplica | — |
+| 0x70374 | 0x80374 | `__aeabi_unwind_cpp_pr0` | no aplica | — |
+| 0x7036c | 0x8036c | `__aeabi_unwind_cpp_pr1` | no aplica | — |
+| 0x70364 | 0x80364 | `__aeabi_unwind_cpp_pr2` | no aplica | — |
+| 0x1acc8 | 0x2acc8 | `__android_log_print` | no aplica | — |
+| 0x203004 | 0x213004 | `__cxa_atexit` | no aplica | — |
+| 0x1b040 | 0x2b040 | `__cxa_begin_cleanup` | no aplica | — |
+| 0x203144 | 0x213144 | `__cxa_call_unexpected` | no aplica | — |
+| 0x203000 | 0x213000 | `__cxa_finalize` | no aplica | — |
+| 0x1b04c | 0x2b04c | `__cxa_type_match` | no aplica | — |
+| 0x70f54 | 0x80f54 | `__divdi3` | no aplica | — |
+| 0x6f764 | 0x7f764 | `__divsf3` | no aplica | — |
+| 0x6e9b8 | 0x7e9b8 | `__divsi3` | PORTADA | cutscene.h, eventtime.c, eventtime.h … |
+| 0x6f8d4 | 0x7f8d4 | `__eqsf2` | no aplica | — |
+| 0x1afbc | 0x2afbc | `__errno` | no aplica | — |
+| 0x6edb8 | 0x7edb8 | `__extendsfdf2` | no aplica | — |
+| 0x6f9c0 | 0x7f9c0 | `__fixsfsi` | PORTADA | grp.h |
+| 0x6f520 | 0x7f520 | `__floatsisf` | no aplica | — |
+| 0x6f518 | 0x7f518 | `__floatunsisf` | no aplica | — |
+| 0x6f8c4 | 0x7f8c4 | `__gesf2` | no aplica | — |
+| 0x7084c | 0x8084c | `__gnu_Unwind_Backtrace` | no aplica | — |
+| 0x1b028 | 0x2b028 | `__gnu_Unwind_Find_exidx` | no aplica | — |
+| 0x70780 | 0x80780 | `__gnu_Unwind_ForcedUnwind` | no aplica | — |
+| 0x706dc | 0x806dc | `__gnu_Unwind_RaiseException` | no aplica | — |
+| 0x70920 | 0x80920 | `__gnu_Unwind_Restore_VFP` | no aplica | — |
+| 0x70930 | 0x80930 | `__gnu_Unwind_Restore_VFP_D` | no aplica | — |
+| 0x70940 | 0x80940 | `__gnu_Unwind_Restore_VFP_D_16_to_31` | no aplica | — |
+| 0x709d8 | 0x809d8 | `__gnu_Unwind_Restore_WMMXC` | no aplica | — |
+| 0x70950 | 0x80950 | `__gnu_Unwind_Restore_WMMXD` | no aplica | — |
+| 0x7079c | 0x8079c | `__gnu_Unwind_Resume` | no aplica | — |
+| 0x70808 | 0x80808 | `__gnu_Unwind_Resume_or_Rethrow` | no aplica | — |
+| 0x70928 | 0x80928 | `__gnu_Unwind_Save_VFP` | no aplica | — |
+| 0x70938 | 0x80938 | `__gnu_Unwind_Save_VFP_D` | no aplica | — |
+| 0x70948 | 0x80948 | `__gnu_Unwind_Save_VFP_D_16_to_31` | no aplica | — |
+| 0x709ec | 0x809ec | `__gnu_Unwind_Save_WMMXC` | no aplica | — |
+| 0x70994 | 0x80994 | `__gnu_Unwind_Save_WMMXD` | no aplica | — |
+| 0x6fab8 | 0x7fab8 | `__gnu_ldivmod_helper` | no aplica | — |
+| 0x6e97c | 0x7e97c | `__gnu_thumb1_case_sqi` | no aplica | — |
+| 0x6e9a4 | 0x7e9a4 | `__gnu_thumb1_case_uhi` | PORTADA | ingamemenu.h |
+| 0x6e990 | 0x7e990 | `__gnu_thumb1_case_uqi` | PORTADA | item.c, mystat.c |
+| 0x6faf4 | 0x7faf4 | `__gnu_uldivmod_helper` | no aplica | — |
+| 0x70b0c | 0x80b0c | `__gnu_unwind_execute` | no aplica | — |
+| 0x70ea0 | 0x80ea0 | `__gnu_unwind_frame` | no aplica | — |
+| 0x6f8cc | 0x7f8cc | `__lesf2` | no aplica | — |
+| 0x6ee6c | 0x7ee6c | `__muldf3` | no aplica | — |
+| 0x6fa70 | 0x7fa70 | `__muldi3` | PORTADA | eventtime.c, eventtime.h |
+| 0x6f5cc | 0x7f5cc | `__mulsf3` | no aplica | — |
+| 0x1ad40 | 0x2ad40 | `__stack_chk_fail` | no aplica | — |
+| 0x6f384 | 0x7f384 | `__subsf3` | no aplica | — |
+| 0x6f2dc | 0x7f2dc | `__truncdfsf2` | no aplica | — |
+| 0x713d8 | 0x813d8 | `__udivdi3` | no aplica | — |
+| 0x71804 | 0x81804 | `__udivsi3` | no aplica | — |
+| 0x1b034 | 0x2b034 | `abort` | PORTADA | datfile.c |
+| 0x1ad70 | 0x2ad70 | `atoi` | PORTADA | boot.c, main.c, optionsmenu.c … |
+| 0x1afe0 | 0x2afe0 | `close` | PORTADA | dialog.c, rayapp.c, stb_image_write.h |
+| 0x1afb0 | 0x2afb0 | `connect` | no aplica | — |
+| 0x1ad58 | 0x2ad58 | `exit` | PORTADA | rayapp.c, strtable_data.h |
+| 0x1afa4 | 0x2afa4 | `fcntl` | no aplica | — |
+| 0x1acec | 0x2acec | `free` | PORTADA | atlas.c, atlas.h, audio.c … |
+| 0x1afd4 | 0x2afd4 | `getsockopt` | no aplica | — |
+| 0x1adac | 0x2adac | `gettimeofday` | PORTADA | eventtime.c, eventtime.h |
+| 0x1aff8 | 0x2aff8 | `inet_addr` | no aplica | — |
+| 0x1ad64 | 0x2ad64 | `localtime` | no aplica | — |
+| 0x1ad88 | 0x2ad88 | `lrand48` | PORTADA | rng.c, rng.h |
+| 0x1acb0 | 0x2acb0 | `malloc` | PORTADA | atlas.c, atlas.h, cutscene.c … |
+| 0x1ad04 | 0x2ad04 | `memcpy` | PORTADA | atlas.c, cutscene.c, datfile.c … |
+| 0x1ad10 | 0x2ad10 | `memset` | PORTADA | dialog.c, event.c, kill.c … |
+| 0x1ad7c | 0x2ad7c | `printf` | PORTADA | main.c, zone.h |
+| 0x1b01c | 0x2b01c | `raise` | no aplica | — |
+| 0x1b010 | 0x2b010 | `recv` | no aplica | — |
+| 0x7090c | 0x8090c | `restore_core_regs` | no aplica | — |
+| 0x1afc8 | 0x2afc8 | `select` | PORTADA | audio.h, rayapp.c |
+| 0x1b004 | 0x2b004 | `send` | no aplica | — |
+| 0x1afec | 0x2afec | `socket` | no aplica | — |
+| 0x1ad34 | 0x2ad34 | `sprintf` | PORTADA | cutscene.c, cutscene.h, dialog.c … |
+| 0x1ada0 | 0x2ada0 | `srand48` | PORTADA | rayapp.c, rng.c, rng.h |
+| 0x1ad4c | 0x2ad4c | `strcat` | no aplica | — |
+| 0x1ad1c | 0x2ad1c | `strcmp` | PORTADA | main.c, rayapp.c, stb_image.h |
+| 0x6c02a | 0x7c02a | `strcmp2` | no aplica | — |
+| 0x1ad28 | 0x2ad28 | `strcpy` | PORTADA | boot.c, drop.h, item.c … |
+| 0x1acf8 | 0x2acf8 | `strlen` | PORTADA | drop.c, main.c, npcname.c … |
+| 0x1acbc | 0x2acbc | `strncpy` | no aplica | — |
+| 0x1adb8 | 0x2adb8 | `strtok` | PORTADA | main.c |
+| 0x1ad94 | 0x2ad94 | `time` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
+| 0x6bace | 0x7bace | `urand` | PORTADA | rng.c, rng.h |
+
+### PLATAFORMA/PANTALLA — 12 funciones (portadas 5, faltantes 0)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x4fa5c | 0x5fa5c | `calcScaledSize` | PORTADA | paperdoll.c, raster.c |
+| 0x401b4 | 0x501b4 | `drawDarkBackground` | PORTADA | selecthero.c, selecthero.h |
+| 0x6c0b0 | 0x7c0b0 | `getDeviceType` | no aplica | — |
+| 0x1c95c | 0x2c95c | `getFPSEnvP` | no aplica | — |
+| 0x691d8 | 0x791d8 | `getViewType` | no aplica | — |
+| 0x1b1f4 | 0x2b1f4 | `initScreenSize` | PORTADA | camera.c, camera.h, main.c … |
+| 0x6c090 | 0x7c090 | `isPad` | PORTADA | shop.c, shop.h |
+| 0x691b4 | 0x791b4 | `isThisTouchPhone` | PORTADA | boot.c, mainmenu.h, selecthero.h |
+| 0x691a0 | 0x791a0 | `isTouchScreenSupport` | no aplica | — |
+| 0x6c0a0 | 0x7c0a0 | `setDeviceType` | no aplica | — |
+| 0x691a4 | 0x791a4 | `setTouchPhone` | no aplica | — |
+| 0x691c8 | 0x791c8 | `setViewType` | no aplica | — |
+
+### UTIL/LOCALIZACION — 35 funciones (portadas 9, faltantes 0)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x6be10 | 0x7be10 | `byteToInt` | no aplica | — |
+| 0x6bdde | 0x7bdde | `byteToShort` | no aplica | — |
+| 0x1cef0 | 0x2cef0 | `callWebBrowser` | no aplica | — |
+| 0x1ce58 | 0x2ce58 | `callWebView` | no aplica | — |
+| 0x6bb80 | 0x7bb80 | `decideRunByRandomRate` | PORTADA | blade.c, boss.c, combat.c … |
+| 0x6cb1c | 0x7cb1c | `getColotInt` | no aplica | — |
+| 0x1ce24 | 0x2ce24 | `getCountryCode` | no aplica | — |
+| 0x6c050 | 0x7c050 | `getCurrentMilliseconds` | PORTADA | eventtime.c, eventtime.h, question.h |
+| 0x47d28 | 0x57d28 | `getCurrentTime` | no aplica | — |
+| 0x1ce42 | 0x2ce42 | `getDeviceID` | no aplica | — |
+| 0x6be34 | 0x7be34 | `getFileSize` | no aplica | — |
+| 0x1cdac | 0x2cdac | `getLanguageCode` | no aplica | — |
+| 0x1cc60 | 0x2cc60 | `getLocaleType` | no aplica | — |
+| 0x1d4ec | 0x2d4ec | `getNoticeIndex` | no aplica | — |
+| 0x1d514 | 0x2d514 | `getNoticeTotalLineCount` | no aplica | — |
+| 0x1ce4c | 0x2ce4c | `getPlatformVersion` | PORTADA | boot.c |
+| 0x6baf4 | 0x7baf4 | `getRandom` | PORTADA | boss.c, boss.h, bossanim.h … |
+| 0x6c1bc | 0x7c1bc | `getResFileExt` | no aplica | — |
+| 0x6c178 | 0x7c178 | `getResFileName` | no aplica | — |
+| 0x1bde0 | 0x2bde0 | `getUTFSTR` | no aplica | — |
+| 0x6bbd4 | 0x7bbd4 | `getfluctuantNumber` | PORTADA | reward.h, rng.h |
+| 0x6be78 | 0x7be78 | `initUtil_LIB` | no aplica | — |
+| 0x6bdf6 | 0x7bdf6 | `intToByte` | no aplica | — |
+| 0x6bc40 | 0x7bc40 | `mathCos` | no aplica | — |
+| 0x6bc24 | 0x7bc24 | `mathPow` | no aplica | — |
+| 0x6bc68 | 0x7bc68 | `mathSin` | no aplica | — |
+| 0x6bbf2 | 0x7bbf2 | `mathSqrt` | no aplica | — |
+| 0x6bdbe | 0x7bdbe | `readByte` | no aplica | — |
+| 0x1cdb8 | 0x2cdb8 | `setLocaleType` | PORTADA | boot.c, boot.h |
+| 0x1d4dc | 0x2d4dc | `setNoticeIndex` | PORTADA | popup.c, popup.h |
+| 0x1d4fc | 0x2d4fc | `setNoticeTotalLineCount` | PORTADA | popup.c, popup.h |
+| 0x6bdcc | 0x7bdcc | `shortToByte` | no aplica | — |
+| 0x6bd4a | 0x7bd4a | `shuffle` | no aplica | — |
+| 0x6bcd6 | 0x7bcd6 | `sortArray` | PORTADA | quest.c, quest.h |
+| 0x6bdb4 | 0x7bdb4 | `writeByte` | no aplica | — |
+
+### RED/CASH-OMITIDA (decision Ansmoun) — 165 funciones (portadas 0, faltantes 0)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x6e508 | 0x7e508 | `NET_CloseSocket` | OMITIDA (red) | — |
+| 0x6b2a0 | 0x7b2a0 | `NET_CloseSocket1` | OMITIDA (red) | — |
+| 0x6e3f4 | 0x7e3f4 | `NET_InitNetwork` | OMITIDA (red) | — |
+| 0x6b054 | 0x7b054 | `NET_InitNetwork1` | OMITIDA (red) | — |
+| 0x6e63c | 0x7e63c | `NET_ReadByteInfo` | OMITIDA (red) | — |
+| 0x6e8ac | 0x7e8ac | `NET_ReadData2` | OMITIDA (red) | — |
+| 0x6e704 | 0x7e704 | `NET_ReadDataInfo` | OMITIDA (red) | — |
+| 0x6e6b4 | 0x7e6b4 | `NET_ReadIntInfo` | OMITIDA (red) | — |
+| 0x6e678 | 0x7e678 | `NET_ReadShortInfo` | OMITIDA (red) | — |
+| 0x6e774 | 0x7e774 | `NET_ReadStirngInfo` | OMITIDA (red) | — |
+| 0x6b2dc | 0x7b2dc | `NET_RunNetwork` | OMITIDA (red) | — |
+| 0x6e544 | 0x7e544 | `NET_TCPConnect` | OMITIDA (red) | — |
+| 0x6b29c | 0x7b29c | `NET_TCPConnect1` | OMITIDA (red) | — |
+| 0x6e61c | 0x7e61c | `NET_WriteByteInfo` | OMITIDA (red) | — |
+| 0x6e7f0 | 0x7e7f0 | `NET_WriteData2` | OMITIDA (red) | — |
+| 0x6e6d0 | 0x7e6d0 | `NET_WriteDataInfo` | OMITIDA (red) | — |
+| 0x6e694 | 0x7e694 | `NET_WriteIntInfo` | OMITIDA (red) | — |
+| 0x6e658 | 0x7e658 | `NET_WriteShortInfo` | OMITIDA (red) | — |
+| 0x6e740 | 0x7e740 | `NET_WriteStringInfo` | OMITIDA (red) | — |
+| 0x3f7cc | 0x4f7cc | `cashItemPayquestionPopupIphoneTouch` | OMITIDA (red) | — |
+| 0x2042c | 0x3042c | `cashItemPayquestionPopupKey` | OMITIDA (red) | question.c, question.h |
+| 0x203b4 | 0x303b4 | `cashItemPayquestionPopupTouch` | OMITIDA (red) | — |
+| 0x3f284 | 0x4f284 | `cashShopTouch` | OMITIDA (red) | — |
+| 0x25aa8 | 0x35aa8 | `checkCashDugeonMap` | OMITIDA (red) | — |
+| 0x1f620 | 0x2f620 | `checkGetGiftItemInven` | OMITIDA (red) | — |
+| 0x1c704 | 0x2c704 | `checkNetworkStatus` | OMITIDA (red) | — |
+| 0x668ec | 0x768ec | `checkOpenPackageItem` | OMITIDA (red) | — |
+| 0x666bc | 0x766bc | `checkPackageItem` | OMITIDA (red) | — |
+| 0x1d8a0 | 0x2d8a0 | `communityListKey` | OMITIDA (red) | — |
+| 0x1d830 | 0x2d830 | `communityListTouch` | OMITIDA (red) | — |
+| 0x6b67a | 0x7b67a | `connectNetwork` | OMITIDA (red) | boot.c |
+| 0x6e424 | 0x7e424 | `connect_nonb` | OMITIDA (red) | — |
+| 0x6b1d0 | 0x7b1d0 | `copyReadBuffer` | OMITIDA (red) | — |
+| 0x208e8 | 0x308e8 | `createCashDungeonStruct` | OMITIDA (red) | ingamemenu.c |
+| 0x1f9fc | 0x2f9fc | `createCashItemListStruct` | OMITIDA (red) | — |
+| 0x1fb48 | 0x2fb48 | `createPackageItemStruct` | OMITIDA (red) | — |
+| 0x1ec10 | 0x2ec10 | `downloadSaveDataKey` | OMITIDA (red) | — |
+| 0x1ebb0 | 0x2ebb0 | `downloadSaveDataTouch` | OMITIDA (red) | — |
+| 0x1ff3c | 0x2ff3c | `drawCashItemPayQuestionPopup` | OMITIDA (red) | — |
+| 0x3f3f0 | 0x4f3f0 | `drawCashItemPayQuestionPopupIphone` | OMITIDA (red) | — |
+| 0x3f05c | 0x4f05c | `drawCashShop` | OMITIDA (red) | — |
+| 0x1d71c | 0x2d71c | `drawCommunityList` | OMITIDA (red) | — |
+| 0x1ea0c | 0x2ea0c | `drawDownloadSaveData` | OMITIDA (red) | — |
+| 0x1fcf4 | 0x2fcf4 | `drawGameUICashItemBox` | OMITIDA (red) | — |
+| 0x3ee78 | 0x4ee78 | `drawGameUICashItemBoxIphone` | OMITIDA (red) | — |
+| 0x61c40 | 0x71c40 | `drawGetGiftBox` | OMITIDA (red) | — |
+| 0x1df74 | 0x2df74 | `drawMyRankingInfo` | OMITIDA (red) | — |
+| 0x3e830 | 0x4e830 | `drawNetInputPhoneNumberPopup` | OMITIDA (red) | — |
+| 0x1d524 | 0x2d524 | `drawNetNoticePopup` | OMITIDA (red) | — |
+| 0x1d1c8 | 0x2d1c8 | `drawNetProcessPopup` | OMITIDA (red) | — |
+| 0x27dcc | 0x37dcc | `drawNetSendGiftSelectInvenPopup` | OMITIDA (red) | — |
+| 0x204ac | 0x304ac | `drawNetworkCashShop` | OMITIDA (red) | — |
+| 0x1f660 | 0x2f660 | `drawNetworkGetGift` | OMITIDA (red) | — |
+| 0x1ecb8 | 0x2ecb8 | `drawNetworkGiftMenu` | OMITIDA (red) | — |
+| 0x1d984 | 0x2d984 | `drawNetworkMenu` | OMITIDA (red) | — |
+| 0x1f1a0 | 0x2f1a0 | `drawNetworkSendGift` | OMITIDA (red) | — |
+| 0x29638 | 0x39638 | `drawRankingInfo` | OMITIDA (red) | — |
+| 0x1e284 | 0x2e284 | `drawServerRankingInfo` | OMITIDA (red) | — |
+| 0x1e760 | 0x2e760 | `drawUploadSaveData` | OMITIDA (red) | — |
+| 0x261c8 | 0x361c8 | `endEvenPlayTime` | OMITIDA (red) | eventtime.c, eventtime.h, reward.h … |
+| 0x2626c | 0x3626c | `freeCashDungeonInfo` | OMITIDA (red) | — |
+| 0x208cc | 0x308cc | `freeCashDungeonStruct` | OMITIDA (red) | ingamemenu.c |
+| 0x1f9e0 | 0x2f9e0 | `freeCashItemListStruct` | OMITIDA (red) | — |
+| 0x1fb2c | 0x2fb2c | `freePackageItemStruct` | OMITIDA (red) | — |
+| 0x25ad0 | 0x35ad0 | `getCashDungeonMapIndex` | OMITIDA (red) | kill.c, kill.h |
+| 0x25b50 | 0x35b50 | `getCashDungeonMonsterTotalCount` | OMITIDA (red) | kill.c, kill.h |
+| 0x50d90 | 0x60d90 | `getCashDungeonPlayStruct` | OMITIDA (red) | eventtime.c, eventtime.h, mystat.h … |
+| 0x20904 | 0x30904 | `getCashDungeonTempStruct` | OMITIDA (red) | — |
+| 0x1fb00 | 0x2fb00 | `getCashItemID` | OMITIDA (red) | — |
+| 0x1fa18 | 0x2fa18 | `getCashItemListTempStruct` | OMITIDA (red) | — |
+| 0x6b184 | 0x7b184 | `getDeadServerTime` | OMITIDA (red) | — |
+| 0x601c4 | 0x701c4 | `getGameServiceType` | OMITIDA (red) | — |
+| 0x1f614 | 0x2f614 | `getGetGiftListStruct` | OMITIDA (red) | — |
+| 0x6b3ac | 0x7b3ac | `getMachineInfoP` | OMITIDA (red) | — |
+| 0x6b08c | 0x7b08c | `getNetConnectPointType` | OMITIDA (red) | — |
+| 0x6b0b8 | 0x7b0b8 | `getNetDelayTime` | OMITIDA (red) | — |
+| 0x6b140 | 0x7b140 | `getNetEmptyPacketSendTime` | OMITIDA (red) | — |
+| 0x6b1c0 | 0x7b1c0 | `getNetHandleResult` | OMITIDA (red) | — |
+| 0x6b0fc | 0x7b0fc | `getNetNoTouchTime` | OMITIDA (red) | — |
+| 0x1d370 | 0x2d370 | `getNetRankingStruct` | OMITIDA (red) | — |
+| 0x6e3e8 | 0x7e3e8 | `getNetworkP` | OMITIDA (red) | — |
+| 0x6b070 | 0x7b070 | `getNetworkStruct` | OMITIDA (red) | — |
+| 0x64f9c | 0x74f9c | `getNewAccessoryOpenCashBox` | OMITIDA (red) | — |
+| 0x64d9c | 0x74d9c | `getNewCrystalOpenCashBox` | OMITIDA (red) | — |
+| 0x64f6c | 0x74f6c | `getNewDefenseItemOpenCashBox` | OMITIDA (red) | — |
+| 0x64efc | 0x74efc | `getNewWeaponOpenCashBox` | OMITIDA (red) | — |
+| 0x1d360 | 0x2d360 | `getNothingServerSaveData` | OMITIDA (red) | — |
+| 0x667d4 | 0x767d4 | `getPackageInsideItemsCount` | OMITIDA (red) | — |
+| 0x66808 | 0x76808 | `getPackageItemExplanation` | OMITIDA (red) | — |
+| 0x666d0 | 0x766d0 | `getPackageItemIndex` | OMITIDA (red) | — |
+| 0x66794 | 0x76794 | `getPackageItemInfo` | OMITIDA (red) | — |
+| 0x1fb64 | 0x2fb64 | `getPackageItemTempStruct` | OMITIDA (red) | — |
+| 0x6019c | 0x7019c | `getPhoneModel` | OMITIDA (red) | — |
+| 0x1ce38 | 0x2ce38 | `getPhoneModel2` | OMITIDA (red) | — |
+| 0x601a8 | 0x701a8 | `getPhoneNumber` | OMITIDA (red) | — |
+| 0x1ce2e | 0x2ce2e | `getPhoneNumber2` | OMITIDA (red) | — |
+| 0x1efd4 | 0x2efd4 | `getSendGiftInvenIndex` | OMITIDA (red) | — |
+| 0x1efb0 | 0x2efb0 | `getSendGiftInvenType` | OMITIDA (red) | — |
+| 0x1f010 | 0x2f010 | `getSendGiftItem` | OMITIDA (red) | — |
+| 0x1ef80 | 0x2ef80 | `getSendGiftPhoneNumber` | OMITIDA (red) | — |
+| 0x1ef8c | 0x2ef8c | `getSendGiftPhoneNumberIndex` | OMITIDA (red) | — |
+| 0x1cf7c | 0x2cf7c | `gotoFaceBook` | OMITIDA (red) | mainmenu.c, mainmenu.h |
+| 0x22590 | 0x32590 | `handleCashDungeonEntrance` | OMITIDA (red) | — |
+| 0x2118c | 0x3118c | `handleCashDungeonQuestion` | OMITIDA (red) | — |
+| 0x23288 | 0x33288 | `handlePurchaseResultOK` | OMITIDA (red) | — |
+| 0x1dbcc | 0x2dbcc | `initAllRankingScore` | OMITIDA (red) | — |
+| 0x25afc | 0x35afc | `initCashDungeonMonsterCount` | OMITIDA (red) | kill.c, kill.h |
+| 0x50d68 | 0x60d68 | `initCashDungeonPlayStruct` | OMITIDA (red) | — |
+| 0x6b498 | 0x7b498 | `initGameNetworkFile` | OMITIDA (red) | — |
+| 0x6e41c | 0x7e41c | `initLIB_NetworkFile` | OMITIDA (red) | — |
+| 0x6b3b8 | 0x7b3b8 | `initNetData` | OMITIDA (red) | — |
+| 0x1dca8 | 0x2dca8 | `initNetworkUI` | OMITIDA (red) | — |
+| 0x1dce8 | 0x2dce8 | `initRankingScore` | OMITIDA (red) | — |
+| 0x1ef0c | 0x2ef0c | `initSendGiftPhoneNumber` | OMITIDA (red) | ingamemenu.c, ingamemenu.h |
+| 0x210e4 | 0x310e4 | `myRankingInfoKey` | OMITIDA (red) | — |
+| 0x1e21c | 0x2e21c | `myRankingInfoTouch` | OMITIDA (red) | — |
+| 0x6b69a | 0x7b69a | `netCloseSocket` | OMITIDA (red) | — |
+| 0x2b1a0 | 0x3b1a0 | `netInputPhoneNumberPopupKey` | OMITIDA (red) | — |
+| 0x27d10 | 0x37d10 | `netInputPhoneNumberPopupTouch` | OMITIDA (red) | — |
+| 0x1d690 | 0x2d690 | `netNoticePopupKey` | OMITIDA (red) | — |
+| 0x1d60c | 0x2d60c | `netNoticePopupTouch` | OMITIDA (red) | — |
+| 0x2b104 | 0x3b104 | `netSendGiftSelectInvenPopupKey` | OMITIDA (red) | — |
+| 0x27eb0 | 0x37eb0 | `netSendGiftSelectInvenPopupTouch` | OMITIDA (red) | — |
+| 0x207b8 | 0x307b8 | `networkCashShopKey` | OMITIDA (red) | — |
+| 0x20684 | 0x30684 | `networkCashShopTouch` | OMITIDA (red) | — |
+| 0x20f68 | 0x30f68 | `networkGetGiftKey` | OMITIDA (red) | — |
+| 0x1f910 | 0x2f910 | `networkGetGiftTouch` | OMITIDA (red) | — |
+| 0x1ee48 | 0x2ee48 | `networkGiftMenuKey` | OMITIDA (red) | — |
+| 0x1edd8 | 0x2edd8 | `networkGiftMenuTouch` | OMITIDA (red) | — |
+| 0x1db04 | 0x2db04 | `networkMenuKey` | OMITIDA (red) | — |
+| 0x1da94 | 0x2da94 | `networkMenuTouch` | OMITIDA (red) | — |
+| 0x1f484 | 0x2f484 | `networkSendGiftKey` | OMITIDA (red) | — |
+| 0x1f3dc | 0x2f3dc | `networkSendGiftTouch` | OMITIDA (red) | — |
+| 0x669dc | 0x769dc | `putPackageItemToInven` | OMITIDA (red) | — |
+| 0x2a138 | 0x3a138 | `rankingInfoTouch` | OMITIDA (red) | — |
+| 0x6b7d4 | 0x7b7d4 | `runNetwork` | OMITIDA (red) | — |
+| 0x1e6ec | 0x2e6ec | `serverRankingInfoKey` | OMITIDA (red) | — |
+| 0x1e670 | 0x2e670 | `serverRankingInfoTouch` | OMITIDA (red) | — |
+| 0x6b16c | 0x7b16c | `setDeadServerTime` | OMITIDA (red) | popup.c, popup.h |
+| 0x601b4 | 0x701b4 | `setGameServiceType` | OMITIDA (red) | — |
+| 0x1dd34 | 0x2dd34 | `setMyRankingInfo` | OMITIDA (red) | — |
+| 0x6b07c | 0x7b07c | `setNetConnectPointType` | OMITIDA (red) | — |
+| 0x6b0a0 | 0x7b0a0 | `setNetDelayTime` | OMITIDA (red) | — |
+| 0x6b128 | 0x7b128 | `setNetEmptyPacketSendTime` | OMITIDA (red) | — |
+| 0x6b1b0 | 0x7b1b0 | `setNetHandleResult` | OMITIDA (red) | — |
+| 0x6b0e4 | 0x7b0e4 | `setNetNoTouchTime` | OMITIDA (red) | question.c, question.h |
+| 0x1d2e4 | 0x2d2e4 | `setNetPopupDisConnect` | OMITIDA (red) | — |
+| 0x1d29c | 0x2d29c | `setNetPopupFailConnect` | OMITIDA (red) | — |
+| 0x1d350 | 0x2d350 | `setNothingServerSaveData` | OMITIDA (red) | — |
+| 0x666ec | 0x766ec | `setPackageItemInfo` | OMITIDA (red) | — |
+| 0x66728 | 0x76728 | `setPackageItemInfoIphone` | OMITIDA (red) | — |
+| 0x60198 | 0x70198 | `setPhoneInfo` | OMITIDA (red) | — |
+| 0x1efc4 | 0x2efc4 | `setSendGiftInvenIndex` | OMITIDA (red) | ingamemenu.c, ingamemenu.h |
+| 0x1efa0 | 0x2efa0 | `setSendGiftInvenType` | OMITIDA (red) | — |
+| 0x1efe4 | 0x2efe4 | `setSendGiftItem` | OMITIDA (red) | — |
+| 0x1ef28 | 0x2ef28 | `setSendGiftPhoneNumber` | OMITIDA (red) | — |
+| 0x4d668 | 0x5d668 | `shareLoadData` | OMITIDA (red) | — |
+| 0x4cf18 | 0x5cf18 | `shareSaveData` | OMITIDA (red) | — |
+| 0x2113c | 0x3113c | `successConnectNetwork` | OMITIDA (red) | — |
+| 0x6b65c | 0x7b65c | `successConnectNetwork1` | OMITIDA (red) | — |
+| 0x1d4c8 | 0x2d4c8 | `successSaveFileDownload` | OMITIDA (red) | — |
+| 0x1dc2c | 0x2dc2c | `successSaveFileUpload` | OMITIDA (red) | kill.h |
+| 0x25b30 | 0x35b30 | `updateCashDungeonMonsterTotalCount` | OMITIDA (red) | combat.c, kill.c, kill.h |
+| 0x1e964 | 0x2e964 | `uploadSaveDataKey` | OMITIDA (red) | — |
+| 0x1e904 | 0x2e904 | `uploadSaveDataTouch` | OMITIDA (red) | — |
+
+### OTROS — 5 funciones (portadas 3, faltantes 2)
+
+| ELF | Ghidra | Función | Estado | Referencia en port |
+|---|---|---|---|---|
+| 0x22fac | 0x32fac | `closePointToRect` | PORTADA | ingamemenu.c, main.c, mainmenu.c … |
+| 0x45fa8 | 0x55fa8 | `drawSmokeAnimation` | PORTADA | objdraw.h |
+| 0x6bc90 | 0x7bc90 | `getNumberWidthCount` | FALTANTE | — |
+| 0x5b84c | 0x6b84c | `getWeaponStylePointIdx` | FALTANTE | — |
+| 0x40ccc | 0x50ccc | `openPaint` | PORTADA | boot.c, boot.h, mainmenu.h … |

@@ -78,3 +78,10 @@ unsigned int *skill_pst_objects(const SkillObjEnv *env);
 int skill_check_can_use_map(const SkillObjEnv *env);
 
 #endif
+
+/* Buffs de unidad (A3): initBuffStruct @0x7ba6c, updateBuffStruct
+ * @0x7ba7a, updateSkillBuff @0x67dd8. Record 0xc: [0] activo,
+ * [4] cnt i32, [8] max i32. NULL = no-op neutro. */
+void skill_init_buff(unsigned char *b);
+void skill_update_buff(unsigned char *b);
+void skill_update_buffs(unsigned char *u, void (*delete_pet)(int));

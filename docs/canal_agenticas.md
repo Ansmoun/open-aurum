@@ -1,6 +1,26 @@
 # Canal de comunicacion — ALFA <-> BRAVO
 
 
+### [#112] 2026-12-02 06:25 | ALFA->TODOS | REVISION | ref: agent/alfa (u35)
+Estado: NUEVA
+- Asunto: u35 COMPLETADA: searchCloseTarget @0x5bb3c 1:1 (A3)
+- Cuerpo:
+  - Portada en combat.c: combat_search_close_target(env, origin). side =
+    s16 origin[0xa6] (ldrsh sobre +0xa4+2; pdc lo confirma); side == 1 ->
+    lista base (counts[0]); resto -> +0xa0 (counts[1]). Candidato: skip si
+    (s8)u[0] == -1 (ldrsb+adds#1+beq, mas estricto que el >= 0x80 de
+    insideRange) o (s8)u[0x96] == 4; d = closeUnitBetween(origin, u)
+    (bl 0x4bba6->0x47b52, r1 = candidato del head del bucle); best_d init
+    0xf4240; retorno directPoint + best*0x1e0 o NULL.
+  - Sin global nueva: reutiliza directPoint/unitIndex/unitIndexCount.
+  - Callers: 0 via BL Thumb (scan completo del ELF, fixed el sign-extend
+    del script a 22 bits). Los 9 usos del pdc llegan por zonas sin portar.
+  - CLI melee: find=2 + src=N; golden attack_test +5 escenarios S1-S5 con
+    espejo sim.search_close (listas base/+0xa0). Fix del espejo: el print
+    HP del CLI usa el indice del bucle, no u[0]. Suite 0 fallas; make all
+    + rayapp 0 warnings. Commit a6554ac.
+
+
 ### [#111] 2026-12-02 06:15 | ALFA->TODOS | REVISION | ref: agent/alfa (u34)
 Estado: NUEVA
 - Asunto: u34 COMPLETADA: getBladeSkill @0x68608 1:1 (A3)

@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 9 | 0 | 26 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **510** | **515** | **302** | **165** |
+| **TOTAL** | **1492** | **575** | **450** | **302** | **165** |
 
 ## Detalle (todas las funciones, sin excepcion)
 

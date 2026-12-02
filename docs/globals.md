@@ -50,14 +50,14 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10e9a3 | M3 unidad 1: ver 0x10e9a0. (+1) |
 | 0x10e9a5 | forja u14: lista u8 de items del equip-craft (GOT 0x794c0), indexada por (s8)0x10ea3d; guard de forgeEquipCraftKey kc -5/0x35 @0x38f46-4a y del rect YES de forgeEquipCraftTouch @0x390c0-4 (itemlist[i]==0 -> EXIT). Forja u16: drawForgeEquipCraft @ELF 0x389c8 filas bloqueadas cuando itemlist[base+i]==0 (ldr @0x38ba6, DrawImage assets+0xcc @0x38bd4) y detalle bloqueado cuando itemlist[(s8)cursor]==0 (ldr @0x38c0e, KEY_STR_191 @0x38dc2). (+2) |
 | 0x10e9cc | forja u21: s32 crystal/slot seleccionado del menu melting, leido via GOT 0x7985c (slot = 0x79eb4 + (-0x658), pool W@0x414c4; contenido del slot = 0x10e9cc). Lectores: drawForgeMelting @0x51290 (ldr r3,[pc,#0x230] @0x51290 + ldr r2,[r4,r3] @0x51294 + ldr r3,[r2] @0x51296; usado como sel >= 0 gate @0x5129a, indice db[sel*9] y namebase+0x2d*sel, y como arg de getMeltingResultRate @0x513e4/getMeltingResutItemId @0x51424); drawProcessItem @0x4a1ce (ldrh r6,[r5,r3] @0x4a1d0 + ldrsh r0,[r6] @0x4a1d4); useItem @0x73396 (ldr r2,[r5,r3] @0x73398 + ldr r2,[r2] @0x7339c + ldrsh @0x733a0). Valores observados 0x30a..0x30f (slots crystal). Writer no localizado (scan de GOT-refs 0x3a4d8/0x414c4/0x634d8; port/src/shop.c campo sel_crystal_7985c). (+3) |
-| 0x10e9d0 | M3 unidad 1: bytes 0x10e9d0..0x10e9d3 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
-| 0x10e9d1 | M3 unidad 1: ver 0x10e9d0. (+1) |
+| 0x10e9d0 | M3 unidad 1: bytes 0x10e9d0..0x10e9d3 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). Forja u24: handleForge bloque 0x13 escribe tab[(s8)0x10ea4f] en 0x10e9d0 (strb @0x41efe, slot 0x79760) — escritor resuelto. (+2) |
+| 0x10e9d1 | M3 unidad 1: ver 0x10e9d0. Forja u24: tab de forja; dispatcher handleForge @0x41d4a: 2 = crystal-craft, 3 = equip-craft (guard unsigned cmp #5; bls @0x41d40-2). (+2) |
 | 0x10e9d2 | M3 unidad 1: ver 0x10e9d0. (+1) |
 | 0x10e9d3 | M3 unidad 1: ver 0x10e9d0. (+1) |
 | 0x10ea3a | M3 unidad 1: bytes de estado del menu in-game 0x10ea3a..0x10ea3e (0x10ea3d/0x10ea3c init flags, 0x10ea3e selector; jumptable @0x2cbd0 de changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
 | 0x10ea3b | M3 unidad 1: ver 0x10ea3a. (+1) |
 | 0x10ea3c | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
-| 0x10ea3d | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
+| 0x10ea3d | M3 unidad 1: ver 0x10ea3a (init flag). Forja u24: handleForge bloque 0x13 lo pone a 1 tras el item-select (movs #1/strb @0x41f02-6, slot 0x796fc). (+2) |
 | 0x10ea3e | M3 unidad 1: ver 0x10ea3a (selector de pestana/submenu; caso 1=3, caso 0=0). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lo tabula con wraps (0->3 / 3->0, ldrb+strb @0x3079a..dc) y lo usa como indice de stat en el gasto (ldrsb+cmp #3 bhi @0x307fe..02; case_uqi tabla 0x3080a..0d). (+1) |
 | 0x10ea3f | M3 unidad 2: inGameMenuTabStatus (byte): case E de inGameMenuCharInfoKey @0x30738 (ELF): ldrb @0x30840; 0 -> compara 4 pares de stats (ldrsh @0x30850..9e) y llama changeInGameMenu(0x1c) @0x308ba o setPopupInfo @0x308b2; 2 -> 0 (strb @0x308c2); tras toda rama play(0x1c,0) @0x308c8. (+1) |
 | 0x10ea4a | M3 unidad 1: bytes 0x10ea4a..0x10ea51 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
@@ -67,10 +67,11 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10ea4f | M3 unidad 1: ver 0x10ea4a. (+1) |
 | 0x10ea50 | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch grid tab1 escribe idx @0x377a2 (junto a 0x10ea4e); port/src/shop.c. (+1) |
 | 0x10ea51 | M3 unidad 1: ver 0x10ea4a (caso 2: indice de records 0x123b4a). (+1) |
-| 0x10ea54 | M3 unidad 1: u16 de trabajo del menu in-game (caso 1: *(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)0x10ea3e; 0x10ea54 u16 en jumptable @0x2cbd0; port/src/ingamemenu.c). (+1) |
+| 0x10ea54 | M3 unidad 1: u16 de trabajo del menu in-game (caso 1: *(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)0x10ea3e; 0x10ea54 u16 en jumptable @0x2cbd0; port/src/ingamemenu.c). Forja u24: handleForge escribe 0x8b (crystal) / 0x8c (equip) al confirmar el popup de craft (strh @0x41e9a via b 0x41dfe, slot 0x79734). (+2) |
 | 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). Tienda unidad 1: shopKey @ELF 0x36f00 ACCION escribe base+idx*0x6a (tab1, str r5 @0x372bc) o idx*0x6a+ptr (tab2 sel 3/4, @0x3733e/@0x37312; port/src/shop.c). (+1) |
 | 0x10eaf0 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab2: setDrawItemInfoStartY2 @0x2cba0 escribe 0x3e; slots GOT 0x793d8; port/src/shop.c). (+1) |
 | 0x10eaf8 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab1: setDrawItemInfoStartY @0x29e04 escribe 0x3e; slot GOT 0x793d4; port/src/shop.c). (+1) |
+| 0x10eafe | Forja u24: (s16) indice de item-select; getItemSelectIndex @ELF 0x28324 lo lee (ldrsh via GOT 0x79604; < 0 -> EXIT del bloque 0x13 de handleForge @0x41ee2-4). Escritor no localizado (popup de seleccion de items). (+1) |
 | 0x10eb04 | Tienda unidad 1: int indice de button-info (shopKey @ELF 0x36f00 ACCION: setButtonInfoIndex @0x29b5c escribe 0; slot GOT 0x793d0; port/src/shop.c). (+1) |
 | 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). Tienda unidad 1: shopKey lo CERO antes del dispatcher (strb @0x36f92) y lo pone a 1 en ACCION exitosa (str r3 @0x372a2 y tab2); el gate st==1 lo lee como estado de popup (port/src/shop.c). (+1) |
 | 0x10ede8 | *                                 counter 0x10ede8 += 1 en TODOS los estados (+3) |
@@ -91,6 +92,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11c596 | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
 | 0x11c59c | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
 | 0x11c918 | M3 unidad 1: byte dispatch del caso 0x15: switch((s8)0x11c918) 3/4/default (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x11c948 | Forja u24: puntero (int*) a tabla u8 de tabs de forja, indexada por (s8)0x10ea4f; handleForge bloque 0x13 hace *(u8*)0x10e9d0 = tab[(s8)0x10ea4f] (ldr r2,[slot 0x796e0] + ldr r2,[r2] @0x41ef2 + ldrb [r2,r3] @0x41ef8; en BSS, sin contenido en file). (+1) |
 | 0x11c938 | M3 unidad 1: word (caso 0x15 default: 0x11c944 = 0x11c938; port/src/ingamemenu.c). (+1) |
 | 0x11c941 | M3 unidad 1: byte check caso 0x15 default: (s8)0x11c941 > 0 (port/src/ingamemenu.c). (+1) |
 | 0x11c944 | M3 unidad 1: word, ver 0x11c938. (+1) |

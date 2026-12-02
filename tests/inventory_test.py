@@ -1210,6 +1210,123 @@ def main():
         assert got == want, ("addgem", cur, v, got, want)
         checks += 1
 
+    # checkWearItem @0x2b888. wearchk <id> <p2> <class> <f42> <f44>
+    #   <rhid> <herolvl> <req> <min19> <min1a> <min1b> <min1c> <jalow>
+    def mirror_wearchk(item_id, p2, cls, f42, f44, rhid, herolvl, req,
+                       minlv, jalow):
+        rec = bytearray(0x6A)
+        struct.pack_into("<h", rec, 0, item_id)
+        struct.pack_into("<h", rec, 0x10, req)
+        ja = [1] * 0x20
+        msg = []
+        if item_id < 0:
+            return 0, msg
+        t = ITEM_DATA[item_id * 9]
+        wt = -1
+        if t <= 0x10:
+            wt = WEAPON_TYPE_TAB[t]
+        ja[s8(t)] = jalow
+
+        def popup(m):
+            msg.append(m)
+
+        lvl_arg = p2 if wt != 0 else cls
+        if wt == 0:
+            if cls == 2:
+                if ((t - 7) & 0xFF) > 1:
+                    popup(1)
+                    return 0, msg
+            else:
+                if ((t - 7) & 0xFF) <= 1:
+                    popup(1)
+                    return 0, msg
+                if p2 != 4:
+                    pass
+                elif cls == 0:
+                    if (s8(f42) if f42 < 128 else f42 - 256) > 0 and \
+                       rhid >= 0 and ((t - 4) & 0xFF) <= 2:
+                        popup(1)
+                        return 0, msg
+                elif cls == 1:
+                    if (s8(f44) if f44 < 128 else f44 - 256) > 0 and \
+                       rhid >= 0 and t <= 3:
+                        popup(1)
+                        return 0, msg
+        if s16(req) > 0 and s16(herolvl) < s16(req):
+            popup(2)
+            return 0, msg
+        if ja[s8(t)] == 0:
+            return 1, msg
+        group = s16(struct.unpack_from("<H", ITEM_OPTION_DATA,
+                                       item_id * 0x1A)[0])
+        min_lvl = 0
+        if 0 <= group - 0x19 <= 3:
+            min_lvl = minlv[group - 0x19]
+        limit = mirror_equip_limit_value(item_id, lvl_arg)
+        if s16(min_lvl) >= limit:
+            return 1, msg
+        if group == -1:
+            return 1, msg
+        if 0 <= group - 0x19 <= 3:
+            popup(3 + group - 0x19)
+            return 0, msg
+        return 0, msg
+
+    wearchk_cases = [
+        # (id, p2, cls, f42, f44, rhid, herolvl, req, minlv, jalow)
+    ]
+
+    def first_id_with(pred):
+        for i in range(868):
+            if pred(i):
+                return i
+        return None
+
+    def grp(i):
+        return s16(struct.unpack_from("<H", ITEM_OPTION_DATA, i * 0x1A)[0])
+
+    id_m1 = first_id_with(lambda i: grp(i) == -1)
+    id_g = [first_id_with(lambda i: grp(i) == 0x19 + k) for k in range(4)]
+    # NOTA: en el ELF real solo existen grupos -1 y 0x19..0x1c; el camino
+    # "default" del 2o switch (grupo fuera de rango) es inalcanzable con
+    # datos reales y no tiene caso golden.
+    id_t = {t: first_id_with(lambda i, t=t: ITEM_DATA[i * 9] == t)
+            for t in (0, 4, 5, 6, 7, 8, 9, 10)}
+    Z = [0, 0, 0, 0]
+    wearchk_cases = [
+        (-1, 4, 0, 0, 0, -1, 10, 0, Z, 1),
+        (id_t[0], 4, 0, 0, 0, -1, 10, 0, Z, 1),
+        (id_t[0], 4, 0, 1, 0, 5, 10, 0, Z, 1),
+        (id_t[0], 4, 0, 1, 0, -1, 10, 0, Z, 1),
+        (id_t[0], 2, 0, 1, 0, 5, 10, 0, Z, 1),
+        (id_t[0], 4, 1, 0, 1, 5, 10, 0, Z, 1),
+        (id_t[0], 4, 1, 0, 1, -1, 10, 0, Z, 1),
+        (id_t[0], 4, 2, 0, 0, 5, 10, 0, Z, 1),
+        (id_t[0], 4, 0, 0, 0, -1, 5, 10, Z, 1),
+        (id_t[0], 4, 0, 0, 0, -1, 10, 10, Z, 1),
+        (id_t[0], 4, 0, 0, 0, -1, 10, 0, Z, 0),
+        (id_t[4], 4, 0, 0, 0, -1, 10, 0, Z, 1),
+        (id_t[7], 4, 0, 0, 0, -1, 10, 0, Z, 1),
+        (id_t[7], 4, 2, 0, 0, -1, 10, 0, Z, 1),
+        (id_t[8], 4, 0, 0, 0, -1, 10, 0, Z, 1),
+        (id_t[8], 4, 2, 0, 0, -1, 10, 0, Z, 1),
+        (id_t[9], 4, 0, 0, 0, -1, 10, 0, Z, 1),
+        (id_t[10], 4, 0, 0, 0, -1, 10, 0, Z, 1),
+        (id_m1, 4, 0, 0, 0, -1, 10, 0, [5, 0, 0, 0], 1),
+        (id_m1, 4, 0, 0, 0, -1, 10, 0, Z, 1),
+        (id_g[0], 4, 0, 0, 0, -1, 10, 0, [0, 0, 0, 0], 1),
+        (id_g[1], 4, 1, 0, 0, -1, 10, 0, [0, 4, 0, 0], 1),
+        (id_g[2], 4, 2, 0, 0, -1, 10, 0, [0, 0, 0, 0], 1),
+        (id_g[3], 4, 0, 0, 0, -1, 10, 0, [0, 0, 9, 0], 1),
+        (id_g[3], 4, 0, 0, 0, -1, 10, 0, Z, 1),
+    ]
+    for case in wearchk_cases:
+        got = run("wearchk", *(list(case[:8]) + case[8] + [case[9]]))
+        ret, msg = mirror_wearchk(*case)
+        want = " ".join(str(x) for x in [ret] + msg)
+        assert got == want, ("wearchk", case, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

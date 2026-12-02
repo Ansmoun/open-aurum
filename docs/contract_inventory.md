@@ -546,3 +546,58 @@ Modos `miidx <v>` (7 valores, incluye extremos s16) y `addgem <cur>
 - `python3 tests/inventory_test.py` -> 3321 checks OK.
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+---
+
+## SS8 - B2 u8: checkWearItem @0x2b888 (2026-12-02, BRAVO)
+
+Funcion: checkWearItem @0x2b888 (Ghidra 0x3b888). Reutilizados:
+getWeaponItemType (item.c item_get_weapon_type), equiplimitvalue
+(inven_equip_limit_value, u3).
+
+### Globals (todas runtime .bss)
+
+- 0x11c5a1 (GOT 0x794a4): clase del heroe (u8; 0/1/2).
+- 0x11c37f (GOT 0x795ec): flags de desbloqueo; usados +0x42 y +0x44 (s8).
+- unidad del heroe: el asm va via doble puntero (GOT 0x79318 ->
+  0x11181c -> unit); nivel = (s16)unit[0x90].
+- 0x11c4e1 (GOT 0x795a4): tabla job-allow (u8, indexada por (s8)type;
+  tamano sin determinar).
+- min-lvl por grupo: el asm llega via 4 slots de punteros (0x795f4 ->
+  0x11c59e grupo 0x19, 0x795f8 -> 0x11c598 g 0x1a, 0x795fc -> 0x11c592
+  g 0x1b, 0x79600 -> 0x11c58c g 0x1c); port = inven_wear_min_lvl[4].
+
+### Semantica asm (msg = punteros de string .rodata, aqui como ids)
+
+id < 0 -> 0. wt = getWeaponItemType(id); type = (u8)ITEM_DATA[id*9].
+wt == 0: cls==2 y (u8)(type-7) > 1 -> popup(msg 1 = 0x75d24) -> 0;
+cls!=2 y (u8)(type-7) <= 1 -> popup(1) -> 0; param_2 != 4 -> common;
+cls==0: (s8)flag[0x42] > 0 y equip[3].id >= 0 y (u8)(type-4) <= 2 ->
+popup(1) -> 0; cls==1: (s8)flag[0x44] > 0 y equip[3].id >= 0 y
+type <= 3 -> popup(1) -> 0.
+common: req = (s16)rec[0x10]; req > 0 y (s16)unit[0x90] < req ->
+popup(msg 2 = 0x75d31) -> 0. (s8)joballow[(s8)type] == 0 -> 1.
+group = (s16)ITEM_OPTION_DATA[id*0x1a]; (u16)(group-0x19) <= 3 ->
+min = min_lvl[group-0x19], si no 0.
+limit = equiplimitvalue(id, r1) con r1 HEREDADO del asm: param_2 si
+wt != 0, cls si wt == 0 (@0x2b9be; Ghidra muestra 1 arg, el asm pasa
+r1 sin tocar: DESVIO-quirk documentado, no sustitucion).
+(s16)min >= limit -> 1. QUIRK: group == -1 -> 1 (adds #1/beq @0x2b9d2
+con r5 = 1 de 0x2b9c6; Ghidra lo pierde). (u16)(group-0x19) <= 3 ->
+popup(msg 3..6 = 0x75d3e/4b/58/65) -> 0; si no 0.
+setPopupInfo(0, -1, msg, 0xf03300, -1, 1) via env (UI no portada).
+NOTA datos: en el ELF solo existen grupos -1 y 0x19..0x1c (el camino
+default del 2o switch es inalcanzable con datos reales).
+
+### Cobertura golden
+
+Modo `wearchk` (25 casos): id<0, rama wt==0 completa (cls 0/1/2 x
+flags x rhid x type 7/8 y 0..3/4..6), nivel (req>herolvl y req<=lvl),
+joballow 0/1, grupos 0x19..0x1c con min_lvl >=/< limit, group -1
+(quirk -> 1). El espejo elige los ids dinamicamente desde el ELF.
+Total test: 3346 checks OK (3321 previos + 25).
+
+### Verificacion
+
+- `python3 tests/inventory_test.py` -> 3346 checks OK.
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

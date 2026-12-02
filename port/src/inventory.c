@@ -1177,3 +1177,95 @@ void inven_add_gem(int v)
     if (sum > 1000)                     /* cmp 0x3e8/ble @0x49ce0 */
         inven_gem_count = 1000;         /* str @0x49ce4 */
 }
+
+unsigned char inven_hero_class;             /* 0x11c5a1 */
+unsigned char inven_wear_flags[0x45];       /* 0x11c37f */
+unsigned char *inven_hero_unit;             /* el asm: *(int*)0x11181c */
+unsigned char inven_job_allow[0x20];        /* 0x11c4e1 */
+unsigned short inven_wear_min_lvl[4];       /* 0x11c59e/98/92/8c */
+
+/* checkWearItem @0x2b888 (ELF, Thumb, verificado con capstone).
+ * Mensajes .rodata del asm: 1 = 0x75d24 (x4 rutas), 2 = 0x75d31,
+ * 3..6 = 0x75d3e/0x75d4b/0x75d58/0x75d65 (grupos 0x19..0x1c). */
+int inven_check_wear_item(const unsigned char *rec, int param_2,
+                          const InvenWearCheckEnv *env)
+{
+    int id = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+    int wt, type, cls, lvl_arg;
+
+    if (id < 0)                             /* bge @0x2b89a */
+        return 0;
+    wt = item_get_weapon_type(id);          /* bl 0x63894 @0x2b8a2 */
+    type = ITEM_DATA[id * 9];               /* ldrb @0x2b8bc */
+    cls = inven_hero_class;                 /* ldrb @0x2b8b2 */
+    lvl_arg = (wt != 0) ? param_2 : cls;    /* r1 heredado @0x2b9be */
+    if (wt == 0) {
+        if (cls == 2) {
+            if ((unsigned char)(type - 7) > 1) {    /* bls @0x2b8c6 */
+                env->set_popup_info(0, -1, 1, 0xf03300, -1, 1);
+                return 0;
+            }
+            goto common;
+        }
+        if ((unsigned char)(type - 7) <= 1) {       /* bhi @0x2b8d6 */
+            env->set_popup_info(0, -1, 1, 0xf03300, -1, 1);
+            return 0;
+        }
+        if (param_2 != 4)                   /* bne @0x2b8f4 */
+            goto common;
+        if (cls == 0) {
+            if ((signed char)inven_wear_flags[0x42] > 0 &&  /* ble @0x2b908 */
+                inven_equip_slot_id(3) >= 0 &&              /* blt @0x2b916 */
+                (unsigned char)(type - 4) <= 2) {           /* bhi @0x2b91c */
+                env->set_popup_info(0, -1, 1, 0xf03300, -1, 1);
+                return 0;
+            }
+            goto common;
+        }
+        if (cls == 1) {                     /* cmp r2,#1 @0x2b928 */
+            if ((signed char)inven_wear_flags[0x44] > 0 &&  /* ble @0x2b93a */
+                inven_equip_slot_id(3) >= 0 &&              /* blt @0x2b948 */
+                (unsigned char)type <= 3) {                 /* bhi @0x2b94c */
+                env->set_popup_info(0, -1, 1, 0xf03300, -1, 1);
+                return 0;
+            }
+        }
+        goto common;
+    }
+common:
+    {
+        short req = (short)((unsigned)rec[0x10] |
+                            ((unsigned)rec[0x11] << 8));
+
+        if (req > 0) {                      /* ble @0x2b95e */
+            short herolvl = (short)(((unsigned)inven_hero_unit[0x90]) |
+                ((unsigned)inven_hero_unit[0x91] << 8));    /* ldrsh @0x2b96a */
+
+            if (herolvl < req) {            /* bge @0x2b96e */
+                env->set_popup_info(0, -1, 2, 0xf03300, -1, 1);
+                return 0;
+            }
+        }
+    }
+    if (inven_job_allow[(signed char)type] == 0)    /* beq @0x2b98e */
+        return 1;
+    {
+        short group = (short)((unsigned)ITEM_OPTION_DATA[id * 0x1a] |
+            ((unsigned)ITEM_OPTION_DATA[id * 0x1a + 1] << 8));
+        int min_lvl = 0;                    /* movs r5,#0 @0x2b992 */
+        int limit;
+
+        if ((unsigned short)(group - 0x19) <= 3)    /* bhi @0x2b9a0 */
+            min_lvl = inven_wear_min_lvl[group - 0x19]; /* ldrh @0x2b9ba */
+        limit = inven_equip_limit_value(id, lvl_arg);   /* bl 0x66afc; r5=1 @0x2b9c6 */
+        if ((short)min_lvl >= limit)        /* bge @0x2b9ca */
+            return 1;
+        if (group == -1)                    /* adds #1/bne @0x2b9d2 */
+            return 1;
+        if ((unsigned short)(group - 0x19) <= 3) {  /* @0x2ba04..0a */
+            env->set_popup_info(0, -1, 3 + (group - 0x19), 0xf03300, -1, 1);
+            return 0;
+        }
+        return 0;
+    }
+}

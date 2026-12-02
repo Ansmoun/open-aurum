@@ -426,4 +426,53 @@ int inven_get_main_item_index(void);
 extern int inven_gem_count;         /* 0x110ae8 */
 void inven_add_gem(int v);
 
+/* checkWearItem @0x2b888 (Ghidra 0x3b888): 1 = se puede equipar, 0 =
+ * bloqueado (y entonces llama a setPopupInfo con el mensaje del bloqueo).
+ * rec = record del item (solo lee +0 id s16 y +0x10 reqLvl s16);
+ * param_2 = slot de equipo pedido (solo se compara con 4 en la rama
+ * weapon-type 0).
+ * Globals (todas runtime, .bss):
+ *   inven_hero_class @0x11c5a1 (u8; GOT 0x794a4): 0/1/2 = clase.
+ *   inven_wear_flags @0x11c37f: +0x42 y +0x44 (s8) (GOT 0x795ec).
+ *   inven_hero_unit: el asm lo toma via doble puntero (GOT 0x79318 ->
+ *   0x11181c -> unit); nivel = (s16)unit[0x90].
+ *   inven_job_allow @0x11c4e1 (u8[], indexado por (s8)type; GOT 0x795a4;
+ *   tamano sin determinar, el asm no comprueba limites).
+ *   inven_wear_min_lvl[4] = *(u16*)0x11c59e/0x11c598/0x11c592/0x11c58c
+ *   (grupos 0x19..0x1c; el asm llega via 4 slots de punteros
+ *   0x795f4..0x79600).
+ * Flujo 1:1 (msg = ids de los punteros de string .rodata del asm):
+ *   id < 0 -> 0 (@0x2b89a). wt = getWeaponItemType(id) @0x2b8a2;
+ *   type = (u8)ITEM_DATA[id*9] @0x2b8bc.
+ *   wt == 0: cls == 2 -> (u8)(type-7) > 1 bloquea (msg 1 @0x75d24);
+ *     cls != 2 y (u8)(type-7) <= 1 bloquea (msg 1); param_2 != 4 ->
+ *     common; cls == 0: (s8)flag[0x42] > 0 y equip[3].id >= 0 y
+ *     (u8)(type-4) <= 2 -> bloquea (msg 1); cls == 1: (s8)flag[0x44] > 0
+ *     y equip[3].id >= 0 y type <= 3 -> bloquea (msg 1).
+ *   common @0x2b958: req = (s16)rec[0x10]; req > 0 y
+ *     (s16)unit[0x90] < req -> bloquea (msg 2 @0x75d31).
+ *   (s8)joballow[(s8)type] == 0 -> 1 (@0x2b98e).
+ *   group = (s16)ITEM_OPTION_DATA[id*0x1a] @0x2b99a; si
+ *   (u16)(group-0x19) <= 3 -> min = inven_wear_min_lvl[...], si no min = 0.
+ *   limit = equiplimitvalue(id, r1) con r1 HEREDADO del asm: param_2 si
+ *   wt != 0, cls si wt == 0 (@0x2b9be; Ghidra lo omite). (s16)min >=
+ *   limit -> 1 (@0x2b9ca).
+ *   QUIRK: group == -1 -> 1 (adds #1 beq @0x2b9d2/d6 con r5 = 1 de
+ *   0x2b9c6; Ghidra lo pierde).
+ *   (u16)(group-0x19) <= 3 -> bloquea (msg 3..6 @0x75d3e/4b/58/65);
+ *   si no 0. setPopupInfo siempre (0, -1, msg, 0xf03300, -1, 1) — via
+ *   env (UI, no portada). */
+typedef struct {
+    void (*set_popup_info)(int a, int b, int msg, int color, int e, int f);
+} InvenWearCheckEnv;
+
+extern unsigned char inven_hero_class;              /* 0x11c5a1 */
+extern unsigned char inven_wear_flags[0x45];        /* 0x11c37f */
+extern unsigned char *inven_hero_unit;              /* *(0x11181c) */
+extern unsigned char inven_job_allow[0x20];         /* 0x11c4e1 */
+extern unsigned short inven_wear_min_lvl[4];        /* 0x11c59e.. */
+
+int inven_check_wear_item(const unsigned char *rec, int param_2,
+                          const InvenWearCheckEnv *env);
+
 #endif

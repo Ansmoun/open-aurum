@@ -139,6 +139,15 @@ static void s_reset_stat(void *u) { (void)u; slog('R', 0); }
 static int s_get_cs(void) { return strip_cs_ret; }
 static int s_get_wtype(void) { return 0x57; }
 
+static int *wear_msg_log;
+static int *wear_msg_n;
+
+static void s_wear_popup(int a, int b, int msg, int color, int e, int f)
+{
+    (void)a; (void)b; (void)color; (void)e; (void)f;
+    wear_msg_log[(*wear_msg_n)++] = msg;
+}
+
 static unsigned int grpid_seed;
 
 static int test_rng(int n)
@@ -486,6 +495,48 @@ int main(int argc, char **argv)
         inven_gem_count = atoi(argv[2]);
         inven_add_gem(atoi(argv[3]));
         printf("%d\n", inven_gem_count);
+        return 0;
+    }
+    if (!strcmp(argv[1], "wearchk") && argc == 15) {
+        int id = atoi(argv[2]);
+        int p2 = atoi(argv[3]);
+        unsigned char rec[INVEN_RECORD_STRIDE];
+        int msg_log[8];
+        int msg_n = 0;
+        static InvenWearCheckEnv env;
+        int i, ret;
+        unsigned char unitbuf[0x100];
+
+        memset(rec, 0, sizeof(rec));
+        rec[0] = (unsigned char)(id & 0xFF);
+        rec[1] = (unsigned char)((id >> 8) & 0xFF);
+        rec[0x10] = (unsigned char)(atoi(argv[9]) & 0xFF);
+        rec[0x11] = (unsigned char)((atoi(argv[9]) >> 8) & 0xFF);
+        inven_hero_class = (unsigned char)atoi(argv[4]);
+        memset(inven_wear_flags, 0, sizeof(inven_wear_flags));
+        inven_wear_flags[0x42] = (unsigned char)atoi(argv[5]);
+        inven_wear_flags[0x44] = (unsigned char)atoi(argv[6]);
+        memset(inven_equip, 0xFF, sizeof(inven_equip));
+        inven_equip[3][0] = (unsigned char)(atoi(argv[7]) & 0xFF);
+        inven_equip[3][1] = (unsigned char)((atoi(argv[7]) >> 8) & 0xFF);
+        memset(unitbuf, 0, sizeof(unitbuf));
+        unitbuf[0x90] = (unsigned char)(atoi(argv[8]) & 0xFF);
+        unitbuf[0x91] = (unsigned char)((atoi(argv[8]) >> 8) & 0xFF);
+        inven_hero_unit = unitbuf;
+        memset(inven_job_allow, 1, sizeof(inven_job_allow));
+        if (id >= 0 && id < 868)
+            inven_job_allow[(signed char)ITEM_DATA[id * 9]] =
+                (unsigned char)atoi(argv[14]);
+        for (i = 0; i < 4; i++)
+            inven_wear_min_lvl[i] = (unsigned short)atoi(argv[10 + i]);
+        env.set_popup_info = s_wear_popup;
+        wear_msg_log = msg_log;
+        wear_msg_n = &msg_n;
+        ret = inven_check_wear_item(rec, p2, &env);
+        printf("%d", ret);
+        for (i = 0; i < msg_n; i++)
+            printf(" %d", msg_log[i]);
+        printf("\n");
         return 0;
     }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {

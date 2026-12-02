@@ -1679,3 +1679,8 @@ sumar los offsets negativos del literal pool de la funcion.
 | 0x10ff9e | Tabla de cooltime por recarga: 10 records x 0xa (GOT 0x795c4). Record: +0 categoria s8 (3 = invalido, se salta), +2 itemId s16, +6 cooltime s16, +8 max s16. Escrita por setInvenSameGroupTypeCooltime, leida por checkInvenItemUse. (+1) |
 | 0x10eafc | Puntero al s16 con el indice del item seleccionado del inventario main; getMainInvenItemIndex @0x28334 lo desreferencia (GOT 0x7960c). (+1) |
 | 0x110ae8 | Contador de gems (s32); addGem @0x49cd0 suma y capa a 1000 (GOT 0x79400). (+1) |
+| 0x11c5a1 | Clase del heroe (u8 0/1/2); checkWearItem @0x2b888 la usa para las reglas de arma (GOT 0x794a4). (+1) |
+| 0x11c37f | Flags de desbloqueo de wear; usados +0x42 y +0x44 (s8) por checkWearItem @0x2b888 (GOT 0x795ec). (+1) |
+| 0x11181c | Puntero a la unidad del heroe; checkWearItem lee (s16)unit[0x90] = nivel (GOT 0x79318). (+1) |
+| 0x11c4e1 | Tabla job-allow (u8, indexada por (s8)ITEM_DATA type); checkWearItem @0x2b888: 0 = item no equipable por clase (GOT 0x795a4). (+1) |
+| 0x11c59e/0x11c598/0x11c592/0x11c58c | Min-lvl u16 de los wear-groups 0x19/0x1a/0x1b/0x1c; checkWearItem los compara con equiplimitvalue (GOT 0x795f4..0x79600). (+1) |

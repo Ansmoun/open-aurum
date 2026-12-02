@@ -513,6 +513,20 @@ static int combo_parse_hex(const char *s, unsigned char *out, int cap)
     return n;
 }
 
+/* Hook getRandom @0x6baf4 para el driver skmove (u48): LCG como
+ * getRandom del binario (n <= 0 -> 0, @0x6bb50/54; n > 0 -> v % n con
+ * v = LCG >> 16, ya sin signo). El espejo Python usa LCG.rand_less
+ * solo con n > 0, que es idéntico. */
+static int skm48_lcg = 0x1234;
+static int skm48_get_random(int n)
+{
+    unsigned int v;
+
+    skm48_lcg = (int)((unsigned int)skm48_lcg * 1103515245u + 12345u);
+    v = (unsigned int)skm48_lcg >> 16;
+    return n <= 0 ? 0 : (int)(v % (unsigned int)n);
+}
+
 static void bossai_event(BossUnit *b, int ev)
 {
     printf("EV boss %d evento 0x%x\n", b->id, ev);
@@ -2735,6 +2749,16 @@ int main(int argc, char **argv)
         static unsigned char skm_cos[720], skm_sin[720];
         static unsigned char skm_rh[23], skm_del[21];
         static unsigned char skm_eo[4 * 0x2c];
+        /* u48 (movers con pool): 3 unidades de 0x1e0 (u[0] = i),
+         * listas 4 B (nuestras +0, enemigas +0xa0), board 0x5600 con
+         * w/h = 20 en 0x5155/0x5156 y ocupantes 0xff en
+         * x*0x33 + y + 0x472c para x,y < 20. */
+        static unsigned char skm_units[3 * 0x1e0];
+        static unsigned char skm_ucounts[2];
+        static unsigned int skm_uindex[0x50];
+        static unsigned char skm_board[0x5600];
+        static int skm_range, skm_range2, skm_leader, skm_repeat;
+        UnitPoolEnv skm_uenv;
         static const unsigned char skm_bdt_pre[16] = {
             4, 3, -8, -8, -13, -3, 13, 3, 4, 12, -4, -11, 8, -9, -8, 9
         };
@@ -2746,7 +2770,8 @@ int main(int argc, char **argv)
             { "eo=", skm_eo, (int)sizeof skm_eo },
         };
         static const char *skm_ops[] = { "base", "sp", "rh", "boom",
-            "met", "sin", "cos", "geteo", "freeeo", "del" };
+            "met", "sin", "cos", "geteo", "freeeo", "del", "mvenemy",
+            "uforward", "chase", "randrot", "golem", "shuriken" };
         unsigned char skm_rec[0x5c];
         SkillFxEnv fenv;
         const char *op;
@@ -2776,6 +2801,20 @@ int main(int argc, char **argv)
         *(int *)(skm_rec + 0x34) = -1;
         for (int i = 0; i < 4; i++)
             *(int *)(skm_eo + i * 0x2c + 8) = -1;
+        for (int i = 0; i < 3; i++)
+            skm_units[i * 0x1e0] = (unsigned char)i;
+        memset(skm_ucounts, 0, sizeof skm_ucounts);
+        memset(skm_uindex, 0, sizeof skm_uindex);
+        memset(skm_board, 0, sizeof skm_board);
+        skm_board[0x5155] = 20;
+        skm_board[0x5156] = 20;
+        for (int x = 0; x < 20; x++)
+            for (int y = 0; y < 20; y++)
+                skm_board[x * 0x33 + y + 0x472c] = 0xff;
+        skm_range = 0;
+        skm_range2 = 0;
+        skm_leader = 0;
+        skm_repeat = 1;
         for (int i = 4; i < argc; i++) {
             const char *a = argv[i];
             int hit = 0;
@@ -2795,14 +2834,90 @@ int main(int argc, char **argv)
                 set_spec = a + 4;
                 continue;
             }
+            if (!strncmp(a, "uw=", 3)) {
+                /* uw=IDX:OFF:VAL[:W] sobre la unidad IDX del pool. */
+                char *e;
+                long ui = strtol(a + 3, &e, 0);
+                long off = (*e == ':') ? strtol(e + 1, &e, 0) : 0;
+                long val = (*e == ':') ? strtol(e + 1, &e, 0) : 0;
+                int wide = (*e == ':') ? (int)strtol(e + 1, &e, 0) : 1;
+                unsigned char *u = skm_units + ui * 0x1e0 + off;
+                if (wide == 4)
+                    *(unsigned int *)u = (unsigned int)val;
+                else if (wide == 2)
+                    *(unsigned short *)u = (unsigned short)val;
+                else
+                    *u = (unsigned char)val;
+                continue;
+            }
+            if (!strncmp(a, "occ=", 4)) {
+                char *e;
+                long x = strtol(a + 4, &e, 0);
+                long y = (*e == ':') ? strtol(e + 1, &e, 0) : 0;
+                long v = (*e == ':') ? strtol(e + 1, 0, 0) : 0;
+                skm_board[x * 0x33 + y + 0x472c] = (unsigned char)v;
+                continue;
+            }
+            if (!strncmp(a, "flg=", 4)) {
+                char *e;
+                long x = strtol(a + 4, &e, 0);
+                long y = (*e == ':') ? strtol(e + 1, &e, 0) : 0;
+                long v = (*e == ':') ? strtol(e + 1, 0, 0) : 0;
+                skm_board[x * 0x33 + y + 0xd] = (unsigned char)v;
+                continue;
+            }
+            if (!strncmp(a, "ucnt=", 5)) {
+                char *e;
+                long t = strtol(a + 5, &e, 0);
+                long n = (*e == ':') ? strtol(e + 1, 0, 0) : 0;
+                skm_ucounts[t] = (unsigned char)n;
+                continue;
+            }
+            if (!strncmp(a, "ulst=", 5)) {
+                char *e;
+                long t = strtol(a + 5, &e, 0);
+                int m = 0;
+                while (*e == ':') {
+                    long v = strtol(e + 1, &e, 0);
+                    if (t == 0 || t == 1) {
+                        if (m < 0x28)
+                            skm_uindex[t * 0x28 + m] = (unsigned int)v;
+                    } else if (m < 0x50)
+                        skm_uindex[m] = (unsigned int)v;
+                    m++;
+                }
+                continue;
+            }
+            if (!strncmp(a, "rng2=", 5)) {
+                skm_range2 = (int)strtol(a + 5, 0, 0);
+                continue;
+            }
+            if (!strncmp(a, "rng=", 4)) {
+                skm_range = (int)strtol(a + 4, 0, 0);
+                continue;
+            }
+            if (!strncmp(a, "ldr=", 4)) {
+                skm_leader = (int)strtol(a + 4, 0, 0);
+                continue;
+            }
+            if (!strncmp(a, "n=", 2)) {
+                skm_repeat = (int)strtol(a + 2, 0, 0);
+                if (skm_repeat < 1)
+                    skm_repeat = 1;
+                continue;
+            }
+            if (!strncmp(a, "seed=", 5)) {
+                skm48_lcg = (int)strtol(a + 5, 0, 0);
+                continue;
+            }
             {
                 static const char *sflags[] = {
                     "skill=", "dir=", "cnt=", "lim=", "x10=", "y14=",
                     "x18=", "y1c=", "p20=", "p24=", "idx=", "speed=",
-                    "delay=", "a="
+                    "delay=", "a=", "unit="
                 };
                 static const int soffs[] = { 4, -0xc, 0x28, 0x2c, 0x10,
-                    0x14, 0x18, 0x1c, 0x20, 0x24, 0x34 };
+                    0x14, 0x18, 0x1c, 0x20, 0x24, 0x34, 0, 0, 0, 8 };
                 int sv, matched = 0;
                 for (k = 0; k < (int)(sizeof sflags / sizeof sflags[0]);
                      k++) {
@@ -2817,7 +2932,7 @@ int main(int argc, char **argv)
                     fprintf(stderr, "flag desconocida '%s'\n", a);
                     return 2;
                 }
-                if (k <= 10) {
+                if (k <= 10 || k == 14) {
                     if (k == 1)
                         skm_rec[0xc] = (unsigned char)sv;
                     else
@@ -2863,6 +2978,19 @@ int main(int argc, char **argv)
         fenv.rh_delay_tbl = skm_rh;
         fenv.del_delay_tbl = skm_del;
         fenv.effect_objs = skm_eo;
+        if (oi >= 10) {
+            memset(&skm_uenv, 0, sizeof skm_uenv);
+            skm_uenv.units = skm_units;
+            skm_uenv.unit_counts = skm_ucounts;
+            skm_uenv.unit_index = (unsigned char *)skm_uindex;
+            skm_uenv.field_map = skm_board;
+            fenv.pool = &skm_uenv;
+            fenv.leader_idx = (unsigned char)skm_leader;
+            fenv.range_ptr = &skm_range;
+            fenv.range2_ptr = &skm_range2;
+            fenv.get_random = skm48_get_random;
+        }
+        for (int rep = 0; rep < skm_repeat; rep++) {
         switch (oi) {
         case 0: skill_update_base_moving_pos(&fenv, skm_rec, speed);
             break;
@@ -2890,6 +3018,29 @@ int main(int argc, char **argv)
         case 9:
             skill_delete_moving_effect_object(&fenv, skm_rec);
             break;
+        case 10:
+            skill_update_moving_to_enemy_pos(&fenv, skm_rec, delay);
+            break;
+        case 11:
+            skill_update_unit_moving_forward(&fenv, skm_rec, speed);
+            break;
+        case 12:
+            skill_update_chase_enemy_pos(&fenv, skm_rec, speed);
+            break;
+        case 13:
+            skill_update_random_rotation_moving_pos(&fenv, skm_rec,
+                                                    delay, speed);
+            break;
+        case 14:
+            skill_update_golem_canon_pos(&fenv, skm_rec, delay);
+            break;
+        case 15:
+            skill_update_shuriken_attak_pos(&fenv, skm_rec, delay,
+                                            speed);
+            break;
+        }
+        if (oi >= 10 && rep + 1 < skm_repeat)
+            *(int *)(skm_rec + 0x28) += 1;
         }
         if (oi < 5 || oi >= 8) {
             printf("R dir=%d p10=%d p14=%d p18=%d p1c=%d p20=%d p24=%d "
@@ -2903,6 +3054,11 @@ int main(int argc, char **argv)
                 printf("EO %d w8=%d w24=%d\n", i,
                        *(int *)(skm_eo + i * 0x2c + 8),
                        *(int *)(skm_eo + i * 0x2c + 0x24));
+            if (oi >= 10)
+                for (int i = 0; i < 3; i++)
+                    printf("U %d p92=%d p94=%d\n", i,
+                           *(short *)(skm_units + i * 0x1e0 + 0x92),
+                           *(short *)(skm_units + i * 0x1e0 + 0x94));
         }
         return 0;
     }

@@ -2629,6 +2629,648 @@ sim = skm_rec_sim("del", skill=0x25, cnt=15, idx=2)
 struct.pack_into("<i", sim.eo, 2 * 0x2C + 8, 0)
 skm_case("del_s25", sim)
 
+# ---- u48: movers con pool (skmove ops 10-15) ----
+# updateMovingToEnemyPos @0x56f28, updateUnitMovingForward @0x56f88,
+# updateChaseEnemyPos @0x570b0, updateRandomRotationMovingPos @0x571d0,
+# updateGolemCanonPos @0x57268, updateShurikenAttakPos @0x57354,
+# shuffle @0x6bd4a + getRandom @0x6baf4 (hook LCG; n <= 0 -> 0,
+# @0x6bb50/54). Pool: 3 unidades de 0x1e0, listas de 4 B (nuestras
+# +0, enemigas +0xa0), board 0x5600 (w/h en 0x5155/6, ocupantes
+# x*0x33+y+0x472c, flags +0xd). Tabla de pares = BDT_REAL (0x7d8c0).
+
+SKM48_RR = [0, 1, 2, 3, 4, 5, 6, 7]      # tabla randrot @0x7d114 (dwords)
+SKM48_RR_CNT = [0]                        # contador @0x11bbe8
+
+
+class Skm48Pool:
+    def __init__(self):
+        self.units = [bytearray(0x1E0) for _ in range(3)]
+        for i in range(3):
+            self.units[i][0] = i
+        self.counts = [0, 0]
+        self.lists = [[], []]
+        self.board = bytearray(0x5600)
+        self.board[0x5155] = 20
+        self.board[0x5156] = 20
+        for x in range(20):
+            for y in range(20):
+                self.board[x * 0x33 + y + 0x472C] = 0xFF
+        self.leader = 0
+        self.range = 0
+        self.range2 = 0
+        self.rng = LCG(0x1234)
+        self.uw = []        # (idx, off, val, wide)
+        self.occ = []       # (x, y, v)
+        self.flg = []       # (x, y, v)
+        self.seed = None
+
+    def uw_set(self, i, off, val, wide=1):
+        self.uw.append((i, off, val, wide))
+        u = self.units[i]
+        if wide == 4:
+            struct.pack_into("<I", u, off, val & 0xFFFFFFFF)
+        elif wide == 2:
+            struct.pack_into("<H", u, off, val & 0xFFFF)
+        else:
+            u[off] = val & 0xFF
+
+    def occ_set(self, x, y, v):
+        self.occ.append((x, y, v))
+        self.board[x * 0x33 + y + 0x472C] = v & 0xFF
+
+    def flg_set(self, x, y, v):
+        self.flg.append((x, y, v))
+        self.board[x * 0x33 + y + 0xD] = v & 0xFF
+
+    def ucnt(self, t, n):
+        self.counts[t] = n
+
+    def ulst(self, t, vals):
+        self.lists[t] = list(vals)
+
+
+class Skm48Sim:
+    def __init__(self, op):
+        self.op = op
+        self.rec = bytearray(SKM_DEFREC)
+        self.eo = bytearray(4 * 0x2C)
+        for i in range(4):
+            struct.pack_into("<i", self.eo, i * 0x2C + 8, -1)
+        self.speed = 0
+        self.delay = 0
+        self.unit = 0
+        self.repeat = 1
+        self.pool = Skm48Pool()
+
+
+def skm48_c_pto(px):
+    v = trunc_div(px, 0x12)
+    v &= 0xFFFF
+    return s16(v)
+
+
+def skm48_check_pos(pool, x, y, idx, strict):
+    b = pool.board
+    if y < 0 or x < 0:
+        return 0
+    w = s8(b[0x5155])
+    if x >= w:
+        return 0
+    h = s8(b[0x5156])
+    if y >= h:
+        return 0
+    occ = s8(b[x * 0x33 + y + 0x472C])
+    if occ != 0x7F and not (occ & 0x80):
+        u = pool.units[idx]
+        if struct.unpack_from("<h", u, 0xA6)[0] == 1:
+            if y < 1 or x < 1:
+                return 0
+            if x >= w - 1:
+                return 0
+            if y >= h - 1:
+                return 0
+    kind = s8(pool.units[idx][0x12])
+    if kind != 6 and s8(b[x * 0x33 + y + 0xD]) != 0:
+        return 0
+    if occ == -1:
+        return 1
+    if occ == idx:
+        return 1
+    if occ == 0x7F:
+        return 0
+    if struct.unpack_from("<h", pool.units[occ], 0xA6)[0] == 2:
+        return 0
+    return 1 if strict else 0
+
+
+def skm48_set_map_pos(pool, x, y, idx, force):
+    b = pool.board
+    if (x < s8(b[0x5155]) and y < s8(b[0x5156]) and
+            (force or s8(b[x * 0x33 + y + 0x472C]) == -1)):
+        b[x * 0x33 + y + 0x472C] = idx & 0xFF
+        return 1
+    return 0
+
+
+def skm48_remove_pos(pool, tx, ty, idx):
+    b = pool.board
+    if tx < 0 or ty < 0 or tx >= s8(b[0x5155]) or ty >= s8(b[0x5156]):
+        return
+    cell = tx * 0x33 + ty + 0x472C
+    if b[cell] == (idx & 0xFF):
+        b[cell] = 0xFF
+
+
+def skm48_search(pool, attacker, px, py, rng):
+    if struct.unpack_from("<h", attacker, 0xA6)[0] == 1:
+        lst, n = pool.lists[0], pool.counts[0]
+    else:
+        lst, n = pool.lists[1], pool.counts[1]
+    best, best_d = -1, 0xF4240
+    for k in range(n):
+        u = pool.units[lst[k]]
+        if u[0] >= 0x80 or u[0x96] == 4:
+            continue
+        ux = struct.unpack_from("<h", u, 0x92)[0]
+        uy = struct.unpack_from("<h", u, 0x94)[0]
+        d = (px - ux) * (px - ux) + (py - uy) * (py - uy)
+        if d <= rng * rng and d < best_d:
+            best, best_d = u[0], d
+    return pool.units[best] if best >= 0 else None
+
+
+def skm48_target_direction(x1, y1, x2, y2):
+    dy = y2 - y1
+    if x2 == x1:
+        return (dy >> 31) << 2
+    if x2 - x1 < 1:
+        if dy < 1:
+            return 3 - (1 if dy == 0 else 0)
+        return 1
+    if dy < 1:
+        return 6 - (1 if dy != 0 else 0)
+    return 7
+
+
+def skm48_shuffle(tbl, n, rng):
+    for i in range(n - 1, -1, -1):
+        j = rng.rand_less(i) if i > 0 else 0
+        tbl[i], tbl[j] = tbl[j], tbl[i]
+
+
+def skm48_upos(u):
+    return (struct.unpack_from("<h", u, 0x92)[0],
+            struct.unpack_from("<h", u, 0x94)[0])
+
+
+def skm48_pool_unit(pool, rec):
+    idx = struct.unpack_from("<i", rec, 8)[0] & 0xFFFFFFFF
+    assert idx < 3
+    return pool.units[idx]
+
+
+def skm48_mvenemy(pool, rec, delay):
+    unit = skm48_pool_unit(pool, rec)
+    rng = 100
+    if unit[0] != pool.leader:
+        rng = pool.range
+    if struct.unpack_from("<i", rec, 0x28)[0] - delay > 0:
+        return
+    t = skm48_search(pool, unit,
+                     struct.unpack_from("<i", rec, 0x20)[0],
+                     struct.unpack_from("<i", rec, 0x24)[0], rng)
+    if t:
+        struct.pack_into("<i", rec, 0x20,
+                         struct.unpack_from("<h", t, 0x92)[0])
+        struct.pack_into("<i", rec, 0x24,
+                         struct.unpack_from("<h", t, 0x94)[0])
+
+
+def skm48_uforward(pool, rec, speed):
+    unit = skm48_pool_unit(pool, rec)
+    d2 = s8(rec[0xC]) * 2
+    px, py = skm48_upos(unit)
+    dx = s8(BDT_REAL[d2])
+    dy = s8(BDT_REAL[d2 + 1])
+    nx = px + speed * dx
+    ny = py + speed * dy
+    nnx = skm48_c_pto(nx)
+    nny = skm48_c_pto(ny)
+    if not skm48_check_pos(pool, nnx, nny, s8(unit[0]), 0):
+        return
+    skm48_remove_pos(pool, skm48_c_pto(px), skm48_c_pto(py), s8(unit[0]))
+    struct.pack_into("<H", unit, 0x92, nx & 0xFFFF)
+    struct.pack_into("<H", unit, 0x94, ny & 0xFFFF)
+    ux, uy = skm48_upos(unit)
+    skm48_set_map_pos(pool, skm48_c_pto(ux), skm48_c_pto(uy),
+                      unit[0], 0)
+    ux, uy = skm48_upos(unit)
+    struct.pack_into("<i", rec, 0x20, ux)
+    struct.pack_into("<i", rec, 0x24, uy)
+
+
+def skm48_chase(sim, rec, eo, speed):
+    pool = sim.pool
+    unit = skm48_pool_unit(pool, rec)
+    rng = 100
+    if unit[0] != pool.leader:
+        rng = pool.range
+    t = skm48_search(pool, unit,
+                     struct.unpack_from("<i", rec, 0x20)[0],
+                     struct.unpack_from("<i", rec, 0x24)[0], rng)
+    px = struct.unpack_from("<i", rec, 0x20)[0]
+    py = struct.unpack_from("<i", rec, 0x24)[0]
+    if t:
+        d = skm48_target_direction(px, py,
+                                   struct.unpack_from("<h", t, 0x92)[0],
+                                   struct.unpack_from("<h", t, 0x94)[0])
+        if d & 1:
+            speed = trunc_div(speed * 0x46, 100)
+        idx = d * 2
+        struct.pack_into("<i", rec, 0x20,
+                         px + speed * s8(BDT_REAL[idx]))
+        struct.pack_into("<i", rec, 0x24,
+                         py + speed * s8(BDT_REAL[idx + 1]))
+    skm_delete(sim, rec, eo)
+
+
+def skm48_randrot(pool, rec, delay, speed):
+    x28 = struct.unpack_from("<i", rec, 0x28)[0]
+    if x28 == 0:
+        SKM48_RR_CNT[0] = 0
+        skm48_shuffle(SKM48_RR, 8, pool.rng)
+    if x28 - delay < 0:
+        return
+    x = x28 & 0x80000001
+    if x < 0x80000000:
+        if x != 0:
+            return
+    else:
+        y = ((((x - 1) & 0xFFFFFFFF) | 0xFFFFFFFE) + 1) & 0xFFFFFFFF
+        if y != 0:
+            return
+    if x28 > 0xF:
+        return
+    d = SKM48_RR[SKM48_RR_CNT[0]] & 0xFF
+    SKM48_RR_CNT[0] += 1
+    if d & 1:
+        speed = trunc_div(speed * 0x46, 100)
+    idx = s8(d) * 2
+    struct.pack_into("<i", rec, 0x20,
+                     struct.unpack_from("<i", rec, 0x10)[0] +
+                     speed * s8(BDT_REAL[idx]))
+    struct.pack_into("<i", rec, 0x24,
+                     struct.unpack_from("<i", rec, 0x14)[0] +
+                     speed * s8(BDT_REAL[idx + 1]))
+
+
+def skm48_golem(pool, rec, delay):
+    unit = skm48_pool_unit(pool, rec)
+    cnt = struct.unpack_from("<i", rec, 0x28)[0] - delay
+    if cnt == 0:
+        px, py = skm48_upos(unit)
+        struct.pack_into("<i", rec, 0x20, px + 0x5A * s8(BDT_REAL[8]))
+        struct.pack_into("<i", rec, 0x24,
+                         py + s8(BDT_REAL[9]) * 0x5A)
+        return
+    if cnt == 6:
+        px, py = skm48_upos(unit)
+        rng = 100
+        if unit[0] != pool.leader:
+            rng = pool.range
+        t = skm48_search(pool, unit, px, py, rng)
+        if t:
+            px = struct.unpack_from("<h", t, 0x92)[0]
+            py = struct.unpack_from("<h", t, 0x94)[0]
+        struct.pack_into("<i", rec, 0x18, px)
+        if not t:
+            struct.pack_into("<i", rec, 0x1C, py)
+        struct.pack_into("<i", rec, 0x24, py)
+        struct.pack_into("<i", rec, 0x20, px)
+        struct.pack_into("<i", rec, 0x24, py)
+        return
+    if cnt == 0xA:
+        struct.pack_into("<i", rec, 0x20,
+                         struct.unpack_from("<i", rec, 0x18)[0])
+        struct.pack_into("<i", rec, 0x24,
+                         struct.unpack_from("<i", rec, 0x1C)[0] -
+                         pool.range2)
+        rec[0xC] = 0
+        return
+    cnt -= 0xB
+    if 0 <= cnt <= 5:
+        struct.pack_into("<i", rec, 0x24,
+                         struct.unpack_from("<i", rec, 0x24)[0] +
+                         trunc_div(pool.range2, 6))
+
+
+def skm48_shuriken(pool, rec, delay, speed):
+    unit = skm48_pool_unit(pool, rec)
+    cnt = struct.unpack_from("<i", rec, 0x28)[0] - delay
+    if cnt == 8 or cnt == 0:
+        px, py = skm48_upos(unit)
+        struct.pack_into("<i", rec, 0x20, px + 0x32)
+        struct.pack_into("<i", rec, 0x24, py - 0x64)
+        return
+    if cnt == 3:
+        px, py = skm48_upos(unit)
+        struct.pack_into("<i", rec, 0x20, px)
+        struct.pack_into("<i", rec, 0x24, py + 0x3C)
+        return
+    cnt -= 9
+    if cnt < 0 or cnt > 8:
+        return
+    d = rec[0xC]
+    if d & 1:
+        speed = trunc_div(speed * 0x46, 100)
+    idx = s8(d) * 2
+    struct.pack_into("<i", rec, 0x20,
+                     struct.unpack_from("<i", rec, 0x20)[0] +
+                     speed * s8(BDT_REAL[idx]))
+    struct.pack_into("<i", rec, 0x24,
+                     struct.unpack_from("<i", rec, 0x24)[0] +
+                     speed * s8(BDT_REAL[idx + 1]))
+
+
+def skm48_flags(sim):
+    flags = []
+    sets = []
+    for off in SKM_DWORDS:
+        v = struct.unpack_from("<i", sim.rec, off)[0]
+        if v != struct.unpack_from("<i", SKM_DEFREC, off)[0]:
+            sets.append("0x%x:%d:4" % (off, v))
+    if sim.rec[0xC] != SKM_DEFREC[0xC]:
+        sets.append("0xc:%d" % sim.rec[0xC])
+    if sets:
+        flags.append("set=" + ",".join(sets))
+    if sim.unit:
+        flags.append("unit=%d" % sim.unit)
+    if sim.speed:
+        flags.append("speed=%d" % sim.speed)
+    if sim.delay:
+        flags.append("delay=%d" % sim.delay)
+    flags.append("bdt=%s" % BDT_REAL.hex())
+    flags.append("cos=%s" % struct.pack("<360h", *COS_REAL).hex())
+    flags.append("sin=%s" % struct.pack("<360h", *SIN_REAL).hex())
+    flags.append("rh=%s" % RH_REAL.hex())
+    flags.append("del=%s" % DEL_REAL.hex())
+    flags.append("eo=%s" % sim.eo.hex())
+    p = sim.pool
+    for (i, off, val, wide) in p.uw:
+        flags.append("uw=%d:0x%x:%d%s" % (i, off, val,
+                                          ":2" if wide == 2 else ""))
+    for (x, y, v) in p.occ:
+        flags.append("occ=%d:%d:%d" % (x, y, v))
+    for (x, y, v) in p.flg:
+        flags.append("flg=%d:%d:%d" % (x, y, v))
+    if p.counts[0]:
+        flags.append("ucnt=0:%d" % p.counts[0])
+    if p.counts[1]:
+        flags.append("ucnt=1:%d" % p.counts[1])
+    for t in (0, 1):
+        if p.lists[t]:
+            flags.append("ulst=%d:%s" % (
+                t, ":".join(str(v) for v in p.lists[t])))
+    if p.leader:
+        flags.append("ldr=%d" % p.leader)
+    if p.range:
+        flags.append("rng=%d" % p.range)
+    if p.range2:
+        flags.append("rng2=%d" % p.range2)
+    if p.seed is not None:
+        flags.append("seed=%d" % p.seed)
+    if sim.repeat != 1:
+        flags.append("n=%d" % sim.repeat)
+    return flags
+
+
+def skm48_mirror(sim, rec, eo):
+    pool = sim.pool
+    for rep in range(sim.repeat):
+        if sim.op == "mvenemy":
+            skm48_mvenemy(pool, rec, sim.delay)
+        elif sim.op == "uforward":
+            skm48_uforward(pool, rec, sim.speed)
+        elif sim.op == "chase":
+            skm48_chase(sim, rec, eo, sim.speed)
+        elif sim.op == "randrot":
+            skm48_randrot(pool, rec, sim.delay, sim.speed)
+        elif sim.op == "golem":
+            skm48_golem(pool, rec, sim.delay)
+        else:
+            skm48_shuriken(pool, rec, sim.delay, sim.speed)
+        if rep + 1 < sim.repeat:
+            struct.pack_into("<i", rec, 0x28,
+                             struct.unpack_from("<i", rec, 0x28)[0] + 1)
+    L = skm_dump(rec, eo)
+    for i in range(3):
+        u = pool.units[i]
+        L.append("U %d p92=%d p94=%d" % (
+            i, struct.unpack_from("<h", u, 0x92)[0],
+            struct.unpack_from("<h", u, 0x94)[0]))
+    return L
+
+
+def skm48_case(tag, sim):
+    SKM48_RR[:] = [0, 1, 2, 3, 4, 5, 6, 7]
+    SKM48_RR_CNT[0] = 0
+    rec = bytearray(sim.rec)
+    eo = bytearray(sim.eo)
+    p = subprocess.run([BIN, ASSETS, "skmove", sim.op] + skm48_flags(sim),
+                       capture_output=True, text=True)
+    want = skm48_mirror(sim, rec, eo)
+    got = p.stdout.splitlines()
+    if got != want or p.returncode != 0:
+        FAILS.append("skmv48_%s" % tag)
+        print("FALLA skmv48 %s (rc=%d)" % (tag, p.returncode))
+        for i in range(max(len(got), len(want))):
+            g = got[i] if i < len(got) else "<falta>"
+            w = want[i] if i < len(want) else "<falta>"
+            if g != w:
+                print("  linea %d: got %r want %r" % (i, g, w))
+    else:
+        print("OK skmv48_%s" % tag)
+
+
+def skm48_rec(op, **kw):
+    sim = Skm48Sim(op)
+    for k, v in kw.items():
+        if k == "dir":
+            sim.rec[0xC] = v & 0xFF
+        elif k == "cnt":
+            struct.pack_into("<i", sim.rec, 0x28, s32(v))
+        elif k == "x10":
+            struct.pack_into("<i", sim.rec, 0x10, s32(v))
+        elif k == "y14":
+            struct.pack_into("<i", sim.rec, 0x14, s32(v))
+        elif k == "x18":
+            struct.pack_into("<i", sim.rec, 0x18, s32(v))
+        elif k == "y1c":
+            struct.pack_into("<i", sim.rec, 0x1C, s32(v))
+        elif k == "p20":
+            struct.pack_into("<i", sim.rec, 0x20, s32(v))
+        elif k == "p24":
+            struct.pack_into("<i", sim.rec, 0x24, s32(v))
+        elif k == "skill":
+            struct.pack_into("<i", sim.rec, 4, s32(v))
+        elif k == "idx":
+            struct.pack_into("<i", sim.rec, 0x34, s32(v))
+        elif k == "unit":
+            sim.unit = v
+        elif k == "speed":
+            sim.speed = v
+        elif k == "delay":
+            sim.delay = v
+        elif k == "n":
+            sim.repeat = v
+        elif k == "seed":
+            sim.pool.seed = v
+            sim.pool.rng = LCG(v)
+        elif k == "ldr":
+            sim.pool.leader = v
+        elif k == "rng":
+            sim.pool.range = v
+        elif k == "rng2":
+            sim.pool.range2 = v
+    return sim
+
+
+# mvenemy @0x56f28: heroe (R=100 ignora rng=1) / gate cnt>0 /
+# no-heroe con rng / lista vacia
+s = skm48_rec("mvenemy", cnt=5, delay=7, rng=1, unit=0,
+              p20=100, p24=100)
+s.pool.ucnt(0, 1)
+s.pool.ulst(0, [1])
+s.pool.uw_set(0, 0xA6, 1, 2)
+s.pool.uw_set(1, 0x92, 120, 2)
+s.pool.uw_set(1, 0x94, 150, 2)
+skm48_case("mve_hero", s)
+skm48_case("mve_gate", skm48_rec("mvenemy", cnt=5, delay=3, rng=100,
+                                 unit=0, p20=100, p24=100))
+s = skm48_rec("mvenemy", cnt=5, delay=7, rng=100, unit=1, ldr=0,
+              p20=100, p24=100)
+s.pool.ucnt(1, 1)
+s.pool.ulst(1, [2])
+s.pool.uw_set(1, 0xA6, 2, 2)
+s.pool.uw_set(2, 0x92, 110, 2)
+s.pool.uw_set(2, 0x94, 110, 2)
+skm48_case("mve_enemy_list", s)
+skm48_case("mve_notarget", skm48_rec("mvenemy", cnt=5, delay=7,
+                                     rng=100, unit=1, p20=7, p24=9))
+
+# uforward @0x56f88: movimiento / bloqueo por flag / ocupacion /
+# margen de nuestros (occ simple) / sin margen para el resto / dir
+# negativa / speed negativo
+s = skm48_rec("uforward", dir=0, speed=18, unit=0)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+skm48_case("ufwd_move", s)
+s = skm48_rec("uforward", dir=0, speed=18, unit=0)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+s.pool.flg_set(9, 10, 1)
+skm48_case("ufwd_flag", s)
+s = skm48_rec("uforward", dir=0, speed=18, unit=0)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+s.pool.occ_set(9, 10, 1)
+skm48_case("ufwd_occ", s)
+s = skm48_rec("uforward", dir=6, speed=36, unit=0)
+s.pool.uw_set(0, 0xA6, 1, 2)
+s.pool.uw_set(0, 0x92, 45, 2)
+s.pool.uw_set(0, 0x94, 45, 2)
+s.pool.occ_set(2, 0, 0)
+skm48_case("ufwd_margin", s)
+s = skm48_rec("uforward", dir=6, speed=36, unit=0)
+s.pool.uw_set(0, 0xA6, 2, 2)
+s.pool.uw_set(0, 0x92, 45, 2)
+s.pool.uw_set(0, 0x94, 45, 2)
+s.pool.occ_set(2, 0, 0)
+skm48_case("ufwd_no_margin", s)
+s = skm48_rec("uforward", dir=6, speed=18, unit=0)
+s.pool.uw_set(0, 0x92, 45, 2)
+s.pool.uw_set(0, 0x94, 45, 2)
+skm48_case("ufwd_dir_neg", s)
+s = skm48_rec("uforward", dir=2, speed=-18, unit=0)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+skm48_case("ufwd_speed_neg", s)
+
+# chase @0x570b0: escala diagonal / recto / sin objetivo (delete
+# siempre) / delete real con skill 0x15
+s = skm48_rec("chase", speed=30, unit=0, p20=171, p24=171)
+s.pool.ucnt(0, 1)
+s.pool.ulst(0, [1])
+s.pool.uw_set(0, 0xA6, 1, 2)
+s.pool.uw_set(1, 0x92, 180, 2)
+s.pool.uw_set(1, 0x94, 180, 2)
+skm48_case("chase_scaled", s)
+s = skm48_rec("chase", speed=30, unit=0, p20=171, p24=171)
+s.pool.ucnt(0, 1)
+s.pool.ulst(0, [1])
+s.pool.uw_set(0, 0xA6, 1, 2)
+s.pool.uw_set(1, 0x92, 180, 2)
+skm48_case("chase_straight", s)
+s = skm48_rec("chase", speed=30, unit=0, p20=171, p24=171, idx=0)
+skm48_case("chase_notarget", s)
+s = skm48_rec("chase", speed=30, unit=0, p20=171, p24=171, skill=0x15,
+              cnt=12, idx=0)
+struct.pack_into("<i", s.eo, 0x28, 5)
+skm48_case("chase_delete", s)
+
+# randrot @0x571d0: secuencia con n= (pares mueven, impares out) /
+# mask 0x80000001: bit31+bit0 claro (mueve) y bit0 puesto (out) /
+# delay < 0 / x28 > 0xf / init con delay
+s = skm48_rec("randrot", speed=20, x10=1000, y14=1000, cnt=0, n=9,
+              seed=7)
+skm48_case("rr_seq", s)
+s = skm48_rec("randrot", speed=20, x10=100, y14=100, cnt=0x80000002,
+              seed=7)
+skm48_case("rr_neg_even", s)
+s = skm48_rec("randrot", speed=20, x10=100, y14=100, cnt=0x80000001,
+              seed=7)
+skm48_case("rr_neg_odd", s)
+s = skm48_rec("randrot", speed=20, x10=100, y14=100, cnt=1, delay=2)
+skm48_case("rr_delay", s)
+s = skm48_rec("randrot", speed=20, x10=100, y14=100, cnt=0x10)
+skm48_case("rr_max", s)
+s = skm48_rec("randrot", speed=20, x10=100, y14=100, cnt=0, delay=3,
+              seed=7)
+skm48_case("rr_init_delay", s)
+
+# golem @0x57268: r7 0 (offset tabla) / 6 con y sin objetivo / 0xa /
+# 0xb..0x10 / fuera de ventanas
+s = skm48_rec("golem", cnt=0, unit=0)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+skm48_case("gol_r0", s)
+s = skm48_rec("golem", cnt=6, unit=0)
+s.pool.ucnt(0, 1)
+s.pool.ulst(0, [1])
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+s.pool.uw_set(1, 0x92, 200, 2)
+s.pool.uw_set(1, 0x94, 180, 2)
+s.pool.range = 100
+skm48_case("gol_r6_t", s)
+s = skm48_rec("golem", cnt=6, unit=0)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+skm48_case("gol_r6_nt", s)
+s = skm48_rec("golem", cnt=0xA, x18=100, y1c=200, rng2=54)
+skm48_case("gol_rA", s)
+s = skm48_rec("golem", cnt=0xC, p24=300, rng2=40)
+skm48_case("gol_rC", s)
+skm48_case("gol_out", skm48_rec("golem", cnt=1, p24=300, rng2=40))
+
+# shuriken @0x57354: r1 0/8/3 / ventana 9..17 par e impar / fuera
+s = skm48_rec("shuriken", cnt=0, unit=0)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+skm48_case("shu_r0", s)
+s = skm48_rec("shuriken", cnt=8, unit=0)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+skm48_case("shu_r8", s)
+s = skm48_rec("shuriken", cnt=3, unit=0)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+skm48_case("shu_r3", s)
+s = skm48_rec("shuriken", cnt=9, dir=6, speed=10, unit=0, p20=100,
+              p24=100)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+skm48_case("shu_win_even", s)
+s = skm48_rec("shuriken", cnt=10, dir=3, speed=10, unit=0, p20=100,
+              p24=100)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+skm48_case("shu_win_odd", s)
+skm48_case("shu_out", skm48_rec("shuriken", cnt=18, dir=6, speed=10,
+                                unit=0, p20=100, p24=100))
+skm48_case("shu_neg", skm48_rec("shuriken", cnt=-1, dir=6, speed=10,
+                                unit=0, p20=100, p24=100))
+
 if FAILS:
     print("FALLOS: %s" % ", ".join(FAILS))
     sys.exit(1)

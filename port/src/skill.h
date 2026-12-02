@@ -12,6 +12,8 @@
 #ifndef SKILL_H
 #define SKILL_H
 
+#include "unitpool.h"
+
 #define SKILL_MISSILE_SLOTS 15
 #define SKILL_MISSILE_STRIDE 10
 
@@ -89,6 +91,18 @@ typedef struct SkillFxEnv {
     const unsigned char *del_delay_tbl;/* 0x778d2, 21 s8 (skill - 0x15) */
     const unsigned char *effect_objs; /* *(0x79d8c) -> 0x130a84, records de 0x2c */
 
+    /* u48: movers con pool. NULL = no-op neutro (sin busqueda de
+     * objetivo ni movimiento de unidad). unit_pool = *(GOT 0x7935c)
+     * -> 0x1119fc (records de 0x1e0); board = *(GOT 0x79420) ->
+     * fieldMap; radio = *(GOT 0x791f8) y golem = *(GOT 0x79200);
+     * get_random = getRandom @0x6baf4 (urand + idivmod, valor absoluto
+     * del resto), hook para tests. */
+    const UnitPoolEnv *pool;          /* units + field_map + listas */
+    unsigned char leader_idx;         /* isHeroUnit @0x68d48 */
+    const int *range_ptr;             /* radio de busqueda (100 si heroe) */
+    const int *range2_ptr;            /* golemCanon: r7 == 0xa / 0xb..0x10 */
+    int (*get_random)(int);           /* getRandom(n) = |urand() % n| */
+
     void *ud;
     void (*play)(void *ud, int id, int v);
 } SkillFxEnv;
@@ -139,6 +153,28 @@ void skill_update_boomerang_pos(const SkillFxEnv *env,
                                 unsigned char *rec);
 void skill_update_meteor_pos(const SkillFxEnv *env, unsigned char *rec,
                              int delay, int speed);
+
+/* Movers con pool (u48). unidad = pool->units + (u32)rec[8]*0x1e0;
+ * busqueda = searchCloseTargetInsideRange @0x5bbe8 con w = h = R y
+ * mode 1, R = 100 si unidad heroe (isHeroUnit) o *(GOT 0x791f8) si
+ * no. shuffle @0x6bd4a = Fisher-Yates sobre n dwords con j =
+ * getRandom(i). Tabla randrot = 8 dwords 0x7d114 {0..7} y contador
+ * static 0x11bbe8, ambos dentro de skill.c (como en el binario). */
+void skill_shuffle(unsigned int *tbl, int n, int (*get_random)(int));
+void skill_update_moving_to_enemy_pos(const SkillFxEnv *env,
+                                      unsigned char *rec, int delay);
+void skill_update_unit_moving_forward(const SkillFxEnv *env,
+                                      unsigned char *rec, int speed);
+void skill_update_chase_enemy_pos(const SkillFxEnv *env,
+                                  unsigned char *rec, int speed);
+void skill_update_random_rotation_moving_pos(const SkillFxEnv *env,
+                                             unsigned char *rec, int delay,
+                                             int speed);
+void skill_update_golem_canon_pos(const SkillFxEnv *env,
+                                  unsigned char *rec, int delay);
+void skill_update_shuriken_attak_pos(const SkillFxEnv *env,
+                                     unsigned char *rec, int delay,
+                                     int speed);
 
 #endif
 

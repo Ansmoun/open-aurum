@@ -618,3 +618,82 @@ void inven_gather_overlap_item(unsigned char *recs, int count,
 void inven_sort_item_inven(unsigned char *recs, int count_caller, int maxn,
                            int kind, const InvenGatherEnv *env);
 void inven_sort_all_item_inven(int with_stash, const InvenGatherEnv *env);
+
+/* ------------------------------------------------------------------ */
+/* SS11 (u11): removeItemFromInvenUseIdx @0x62f88 + removeCopyItem
+ * @0x62d60 + resetSlotSumItemId @0x28548 + resetSlotSum @0x284cc +
+ * setAutoLootState @0x4edcc (ELF; forma Ghidra +0x10000).
+ *
+ * int removeItemFromInvenUseIdx(int id, int n, int idx)
+ *   if (idx < 0 || id < 0) return 0 (@0x62f8e..94: subs/blt +
+ *   lsrs r4,r0,#31/bne). cat = getItemInvenType(id) (bl 0x62930 con
+ *   r0 = id @0x62f96; el pdc perdio el argumento). cat 0/1/2 ->
+ *   records via GOT (cat0 0x792e8, cat1 0x7961c, cat2 0x79314);
+ *   otro -> return 0. rec = base + idx*0x6a; id_at = (s16)rec[0]
+ *   (ldrsh @0x62fc0); if (id_at != id) return 0.
+ *   Si (s8)ITEM_DATA[id*9+5] == 0 (stackable, ldrsb @0x62fd6; GOT
+ *   0x792e0): c = (u16)((u16)rec[2] - n); strh @0x62fe6; si
+ *   (s16)c > 0 -> salta la eliminacion (bgt 0x62ffa) pero SI pasa
+ *   por resetSlotSumItemId; si c <= 0 -> rec[2] = 0 (strh r1, r1 = 0
+ *   del compare @0x62ff0) y cae en removeCopyItem(id, idx).
+ *   No stackable -> removeCopyItem(id, idx) directo (@0x62ff2).
+ *   Siempre resetSlotSumItemId(id_at) (@0x62ffc, r7). Return 1
+ *   (@0x63000). El pdc declara undefined8 (CONCAT44(param_1, uVar4)):
+ *   r1 = id de basura de retorno; los callers usan solo r0 -> port
+ *   como int.
+ *
+ * void removeCopyItem(int id, int idx)
+ *   cat = getItemInvenType(id) (r0 = id @0x62d68). count = (s8)*ptr
+ *   (cat0 0x792e4, cat1 0x794ac, cat2 0x794b0); recs = *(GOT)
+ *   (0x792e8/0x7961c/0x79314); cat fuera de 0/1/2 -> return.
+ *   QUIRK: if (id == 0x312) setAutoLootState(0) (@0x62da6..ae;
+ *   0x312 = 786).
+ *   Barrido tabla cooltime (GOT 0x795c4 -> 0x10ff9e, 8 records de
+ *   0xa, @0x62db6..e56): si (s8)rec[0] == cat && (s16)rec[2] >= 0
+ *   && (s16)rec[2] == idx -> rec[2] = -1 (strh 0xffff). BUG-
+ *   COMPATIBLE: compara el campo itemId de cooltime contra el INDICE
+ *   de slot eliminado (no contra id); el binario gana.
+ *   Shift loop (@0x62e0c..f10): para j = idx+1 .. count-1 (cabecera
+ *   @0x62f08: while ((s16)(j-1) < (s16)(count-1))): barrido cooltime
+ *   (mismo filtro cat) si rec[2] == j -> rec[2] = (s16)(counter +
+ *   idx) = j-1 (adds r1,r7,r6 con r7 = counter u16, ip); counter++
+ *   (u16 @0x62f00); memcpy(rec_dst, rec_dst+0x6a, 0x6a) @0x1ad04;
+ *   dst += 0x6a. El memcpy ocurre SIEMPRE por iteracion.
+ *   Si count > 0: *(u16*)(recs + (count-1)*0x6a) = 0xffff (solo 2
+ *   bytes en offset 0, @0x62f12..22). *count_ptr = (u8)(count-1)
+ *   (@0x62f24..44; saltado si cat no 0/1/2, LAB_0x62f46).
+ *   if (cat == 0 && (s8)**(GOT 0x7934c -> byte 0x10673c) != 0)
+ *   sortInventory(0) (@0x62f46..56; bl 0x629d8). El byte 0x10673c
+ *   NO es shadow_type (0x106730, hallazgos 20.7); lector tambien
+ *   removeItemFromInven @0x630d4; escritor no localizado aqui.
+ *
+ * void resetSlotSumItemId(int id)
+ *   Tabla cooltime (GOT 0x795c4). Loop slot = 0..7 (r2 u8,
+ *   @0x28548..78): si (s8)rec[0] != 3 && (s16)rec[2] == id ->
+ *   resetSlotSum((s8)slot) y return. Primer match gana; sin match
+ *   no hace nada.
+ *
+ * void resetSlotSum(int slot)
+ *   rec = cooltime + slot*0xa. cat = (s8)rec[0]; itemId = (s16)
+ *   rec[2] (ldrh + sext @0x284de). Si cat == 3 || itemId < 0 ->
+ *   rec[4] = 0 (strh @0x284ec; CAMPO +4 de 2 bytes, subfield sum
+ *   del record de cooltime). Si no: cat2 = getItemInvenType(itemId)
+ *   (r0 = itemId @0x284f2); cat2 0/1/2 -> rec[4] = (u16)
+ *   getItemTotalCount(records_cat2, (s8)*count_ptr_cat2, itemId)
+ *   (bl 0x65018 @0x28520; records 0x792e8/0x7961c/0x79314, counts
+ *   0x792e4/0x794ac/0x794b0); cat2 otro -> return sin escribir.
+ *   getItemTotalCount @0x65018 ya portado (inven_get_item_total_count).
+ *
+ * void setAutoLootState(int v)
+ *   *(u8*)*(u32*)GOT 0x79af4 = (u8)v (@0x4edcc..d4; ptr -> byte
+ *   global 0x1101e1).
+ */
+
+extern unsigned char inven_autoloot_state;      /* 0x1101e1 (ptr GOT 0x79af4) */
+extern unsigned char inven_main_autosort_flag;  /* 0x10673c (GOT 0x7934c) */
+
+void inven_set_auto_loot_state(int v);
+void inven_reset_slot_sum(int slot);
+void inven_reset_slot_sum_item_id(int id);
+void inven_remove_copy_item(int id, int idx);
+int inven_remove_item_from_inven_use_idx(int id, int n, int idx);

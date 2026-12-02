@@ -1535,6 +1535,249 @@ def main():
         assert got == want.strip(), ("sall", flag, ns, got, want)
         checks += 1
 
+    # removeItemFromInvenUseIdx @0x62f88 + removeCopyItem @0x62d60 +
+    # resetSlotSumItemId @0x28548 + resetSlotSum @0x284cc +
+    # setAutoLootState @0x4edcc (espejo desde el ELF: ITEM_DATA off 5
+    # para stackable, INVEN_CAT_TAB para el tipo, tabla cooltime 8x0xa
+    # con campo +4 = suma).
+    RSLOTS = [112, 32, 104]
+
+    def mk_ct(ctrecs):
+        ct = []
+        for k in range(8):
+            if k < len(ctrecs):
+                r = ctrecs[k]
+                ct.append({"cat": r[0], "id": r[1], "sum": r[2],
+                           "cool": r[3], "mx": r[4]})
+            else:
+                ct.append({"cat": 0, "id": 0, "sum": 0, "cool": 0, "mx": 0})
+        return ct
+
+    def ct_hex(ct):
+        out = ""
+        for r in ct:
+            out += "%02X00" % (r["cat"] & 0xFF)
+            for f in ("id", "sum", "cool", "mx"):
+                out += "%02X%02X" % (r[f] & 0xFF, (r[f] >> 8) & 0xFF)
+        return out
+
+    def mirror_rm(cat, rid, n, idx, asf, pairs, ctrecs):
+        invs = []
+        for c in range(3):
+            ps = pairs if c == cat else []
+            recs = [[p[0], p[1]] for p in ps] + [[0, 0]] * (RSLOTS[c] - len(ps))
+            invs.append({"recs": recs, "cur": len(ps)})
+        ct = mk_ct(ctrecs)
+        autoloot = [7]
+        did_sort = [False]
+
+        def ctid(r):
+            return s16(r["id"] & 0xFFFF)
+
+        def total_count(c, iid):
+            inv = invs[c]
+            cnt = s8(inv["cur"] & 0xFF)
+            total = 0
+            i = 0
+            while s8(i & 0xFF) < cnt:
+                if inv["recs"][i][0] == iid:
+                    total = (total + (inv["recs"][i][1] & 0xFFFF)) & 0xFFFF
+                i += 1
+            return s16(total)
+
+        def reset_slot_sum(slot):
+            r = ct[slot]
+            c = s8(r["cat"] & 0xFF)
+            iid = ctid(r)
+            if c == 3 or iid < 0:
+                r["sum"] = 0
+                return
+            c2 = mirror_type(iid)
+            if c2 not in (0, 1, 2):
+                return
+            r["sum"] = total_count(c2, iid) & 0xFFFF
+
+        def reset_slot_sum_item_id(pid):
+            for s in range(8):
+                if s8(ct[s]["cat"] & 0xFF) != 3 and ctid(ct[s]) == pid:
+                    reset_slot_sum(s)
+                    return
+
+        def remove_copy(pid, pidx):
+            c = mirror_type(pid)
+            if c not in (0, 1, 2):
+                return
+            inv = invs[c]
+            count = s8(inv["cur"] & 0xFF)
+            if pid == 0x312:
+                autoloot[0] = 0
+            for r in ct:
+                if s8(r["cat"] & 0xFF) == c and 0 <= ctid(r) and ctid(r) == pidx:
+                    r["id"] = -1
+            for j in range(pidx + 1, count):
+                for r in ct:
+                    if s8(r["cat"] & 0xFF) == c and 0 <= ctid(r) and ctid(r) == j:
+                        r["id"] = (j - 1) & 0xFFFF
+                inv["recs"][j - 1] = list(inv["recs"][j])
+            if count > 0:
+                inv["recs"][count - 1][0] = -1
+            inv["cur"] = (count - 1) & 0xFF
+            if c == 0 and asf != 0:
+                did_sort[0] = True
+
+        ret = 0
+        if idx >= 0 and rid >= 0:
+            c = mirror_type(rid)
+            if c in (0, 1, 2):
+                inv = invs[c]
+                id_at = s16(inv["recs"][idx][0] & 0xFFFF)
+                if id_at == rid:
+                    if stack5(rid) == 0:
+                        cc = (inv["recs"][idx][1] - n) & 0xFFFF
+                        inv["recs"][idx][1] = cc
+                        if s16(cc) > 0:
+                            reset_slot_sum_item_id(id_at)
+                            ret = 1
+                        else:
+                            inv["recs"][idx][1] = 0
+                            remove_copy(rid, idx)
+                            reset_slot_sum_item_id(id_at)
+                            ret = 1
+                    else:
+                        remove_copy(rid, idx)
+                        reset_slot_sum_item_id(id_at)
+                        ret = 1
+        want = "R%d A%d S" % (ret, autoloot[0])
+        if did_sort[0] and cat == 0:
+            cnt0 = s8(invs[0]["cur"] & 0xFF)
+            ids = [s16(invs[0]["recs"][k][0] & 0xFFFF) for k in range(cnt0)]
+            for v in mirror_sort(0, ids):
+                want += " %d" % v
+        want += " C" + ct_hex(ct)
+        want += " I" + hexrecs(invs[cat]["recs"], s8(invs[cat]["cur"] & 0xFF) & 0xFF)
+        return want
+
+    id_t0 = tipos[0]
+    id_t1 = tipos[1]
+    id_t2 = tipos[2]
+    id_nstack = next(i for i in range(868) if stack5(i) != 0)
+    rmi_cases = [
+        (0, 30, 2, 1, 0, [(30, 5), (30, 7), (12, 1)],
+         [(0, 1, 9, 5, 9)]),
+        (0, 30, 99, 0, 0, [(30, 5), (12, 1)],
+         [(0, 0, 3, 7, 9), (0, 1, 1, 2, 2)]),
+        (1, id_t1, 1, 0, 0, [(id_t1, 4), (12, 1)],
+         [(1, 0, 2, 3, 3), (0, 5, 8, 1, 1)]),
+        (2, id_t2, 3, 1, 0, [(id_t2, 6), (id_t2, 2), (7, 1)],
+         [(2, 1, 5, 4, 4), (2, 2, 0, 9, 9)]),
+        (0, 786, 1, 0, 0, [(786, 3), (786, 2)], []),
+        (0, id_t0, 5, 0, 1, [(id_t0, 5), (id_t0, 3), (12, 2)],
+         [(0, 2, 1, 1, 1)]),
+        (0, 30, 1, 5, 0, [(30, 5), (12, 1)], []),
+        (0, -1, 1, 0, 0, [(30, 5)], []),
+        (0, 30, 1, -2, 0, [(30, 5)], []),
+        (1, id_t0, 1, 0, 0, [(id_t0, 5), (12, 2)], []),
+        (0, id_nstack, 1, 0, 0, [(id_nstack, 1), (30, 4)],
+         [(0, 0, 2, 6, 6)]),
+        (0, 30, 5, 0, 0, [(30, 5)], [(3, 0, 7, 7, 7)]),
+    ]
+    for case in rmi_cases:
+        cat, rid, n, idx, asf, pairs, ctrecs = case
+        args = ["rmi", cat, rid, n, idx, asf, len(pairs)]
+        for p in pairs:
+            args += [p[0], p[1]]
+        args += [len(ctrecs)]
+        for r in ctrecs:
+            args += list(r)
+        got = run(*args)
+        want = mirror_rm(cat, rid, n, idx, asf, pairs, ctrecs)
+        assert got == want, ("rmi", case, got, want)
+        checks += 1
+
+    def mirror_rss(by_id, arg0, ns, ctrecs):
+        st = [1]
+
+        def rng(n2):
+            st[0] = (st[0] * 2654435761 + 12345) & 0xFFFFFFFF
+            v = st[0] & 0x7FFFFFFF
+            return v % n2 if n2 > 0 else 0
+
+        invs = []
+        for k in range(3):
+            pairs = [(rng(868), rng(10) + 1) for _ in range(ns[k])]
+            recs = [[p[0], p[1]] for p in pairs] + [[0, 0]] * (RSLOTS[k] - len(pairs))
+            invs.append({"recs": recs, "cur": ns[k]})
+        ct = mk_ct(ctrecs)
+
+        def ctid(r):
+            return s16(r["id"] & 0xFFFF)
+
+        def total_count(c, iid):
+            inv = invs[c]
+            cnt = s8(inv["cur"] & 0xFF)
+            total = 0
+            i = 0
+            while s8(i & 0xFF) < cnt:
+                if inv["recs"][i][0] == iid:
+                    total = (total + (inv["recs"][i][1] & 0xFFFF)) & 0xFFFF
+                i += 1
+            return s16(total)
+
+        def reset_slot_sum(slot):
+            r = ct[slot]
+            c = s8(r["cat"] & 0xFF)
+            iid = ctid(r)
+            if c == 3 or iid < 0:
+                r["sum"] = 0
+                return
+            c2 = mirror_type(iid)
+            if c2 not in (0, 1, 2):
+                return
+            r["sum"] = total_count(c2, iid) & 0xFFFF
+
+        if by_id:
+            for s in range(8):
+                if s8(ct[s]["cat"] & 0xFF) != 3 and ctid(ct[s]) == arg0:
+                    reset_slot_sum(s)
+                    break
+        else:
+            reset_slot_sum(arg0)
+        return "C" + ct_hex(ct)
+
+    rss_cases = [
+        (0, 4, 3, 2, [(0, 12, 9, 5, 5)]),
+        (1, 3, 2, 4, [(1, 7, 1, 2, 2), (0, 9, 5, 8, 8)]),
+        (2, 2, 2, 2, [(2, 55, 3, 1, 1)]),
+        (3, 3, 3, 3, [(0, 10, 4, 4, 4)]),
+        (0, 2, 1, 1, [(0, -3, 9, 9, 9)]),
+        (5, 4, 4, 4, []),
+    ]
+    for slot, nmain, nstuff, ncard, ctrecs in rss_cases:
+        got = run("rss", slot, nmain, nstuff, ncard, len(ctrecs),
+                  *[v for r in ctrecs for v in r])
+        want = mirror_rss(False, slot, [nmain, nstuff, ncard], ctrecs)
+        assert got == want, ("rss", slot, ctrecs, got, want)
+        checks += 1
+
+    rssi_cases = [
+        (12, 4, 3, 2, [(0, 12, 9, 5, 5), (1, 12, 3, 3, 3)]),
+        (7, 3, 2, 4, [(1, 7, 1, 2, 2)]),
+        (55, 2, 2, 2, [(2, 55, 3, 1, 1), (0, 55, 0, 0, 0)]),
+        (99, 3, 3, 3, [(3, 99, 5, 5, 5)]),
+        (10, 2, 1, 1, []),
+    ]
+    for rid, nmain, nstuff, ncard, ctrecs in rssi_cases:
+        got = run("rssi", rid, nmain, nstuff, ncard, len(ctrecs),
+                  *[v for r in ctrecs for v in r])
+        want = mirror_rss(True, rid, [nmain, nstuff, ncard], ctrecs)
+        assert got == want, ("rssi", rid, ctrecs, got, want)
+        checks += 1
+
+    for v in (0, 1, 255, 300, 44):
+        got = int(run("aloot", v))
+        assert got == (v & 0xFF), ("aloot", v, got)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

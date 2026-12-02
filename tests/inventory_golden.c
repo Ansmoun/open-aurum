@@ -730,6 +730,121 @@ int main(int argc, char **argv)
         printf("\n");
         return 0;
     }
+    if (!strcmp(argv[1], "aloot") && argc == 3) {
+        inven_set_auto_loot_state(atoi(argv[2]));
+        printf("%d\n", inven_autoloot_state);
+        return 0;
+    }
+    if (!strcmp(argv[1], "rmi") && argc >= 10) {
+        int cat = atoi(argv[2]);
+        int id = atoi(argv[3]);
+        int n = atoi(argv[4]);
+        int idx = atoi(argv[5]);
+        int asf = atoi(argv[6]);
+        int npairs = atoi(argv[7]);
+        int base = 8 + npairs * 2;
+        int nct, i, k, cur, ret;
+        unsigned char *arr = arr_of(cat);
+
+        if (npairs < 0 || npairs > 100)
+            return 2;
+        if (argc < base + 1)
+            return 2;
+        nct = atoi(argv[base]);
+        if (nct < 0 || nct > 8 || argc != base + 1 + nct * 5)
+            return 2;
+        memset(arr, 0, (size_t)slots_of(cat) * INVEN_RECORD_STRIDE);
+        *max_of(cat) = (unsigned char)(cat == 0 ? 112 : cat == 1 ? 32 : 104);
+        *cur_of(cat) = (unsigned char)npairs;
+        memset(inven_cooltime, 0, sizeof(inven_cooltime));
+        for (i = 0; i < npairs; i++) {
+            put_s16(arr + i * INVEN_RECORD_STRIDE, atoi(argv[8 + i * 2]));
+            put_s16(arr + i * INVEN_RECORD_STRIDE + 2, atoi(argv[9 + i * 2]));
+        }
+        for (k = 0; k < nct; k++) {
+            int o = base + 1 + k * 5;
+
+            inven_cooltime[k][0] = (unsigned char)(atoi(argv[o]) & 0xFF);
+            put_s16(inven_cooltime[k] + 2, atoi(argv[o + 1]));
+            put_s16(inven_cooltime[k] + 4, atoi(argv[o + 2]));
+            put_s16(inven_cooltime[k] + 6, atoi(argv[o + 3]));
+            put_s16(inven_cooltime[k] + 8, atoi(argv[o + 4]));
+        }
+        inven_main_autosort_flag = (unsigned char)asf;
+        inven_autoloot_state = 7;
+        ret = inven_remove_item_from_inven_use_idx(id, n, idx);
+        printf("R%d A%d S", ret, inven_autoloot_state);
+        cur = *cur_of(cat);
+        if (cat == 0 && asf != 0) {
+            for (i = 0; i < cur && i < 112; i++)
+                printf(" %d", inven_sort_main[i]);
+        }
+        printf(" C");
+        for (k = 0; k < 8; k++)
+            for (i = 0; i < 0xa; i++)
+                printf("%02X", inven_cooltime[k][i]);
+        printf(" I");
+        for (i = 0; i < cur * INVEN_RECORD_STRIDE; i++)
+            printf("%02X", arr[i]);
+        printf("\n");
+        return 0;
+    }
+    if ((!strcmp(argv[1], "rss") || !strcmp(argv[1], "rssi")) && argc >= 7) {
+        int by_id = !strcmp(argv[1], "rssi");
+        int arg0 = atoi(argv[2]);
+        int ns[3];
+        unsigned char *arrs[3];
+        int slots3[3];
+        int nct, i, k;
+
+        ns[0] = atoi(argv[3]); ns[1] = atoi(argv[4]);
+        ns[2] = atoi(argv[5]);
+        nct = atoi(argv[6]);
+        if (nct < 0 || nct > 8 || argc != 7 + nct * 5)
+            return 2;
+        arrs[0] = &inven_main[0][0]; slots3[0] = INVEN_MAIN_SLOTS;
+        arrs[1] = &inven_stuff[0][0]; slots3[1] = INVEN_STUFF_SLOTS;
+        arrs[2] = &inven_card[0][0]; slots3[2] = INVEN_CARD_SLOTS;
+        grpid_seed = 1u;
+        for (k = 0; k < 3; k++) {
+            memset(arrs[k], 0, (size_t)slots3[k] * INVEN_RECORD_STRIDE);
+            for (i = 0; i < ns[k]; i++) {
+                int id = test_rng(868);
+                int cnt = test_rng(10) + 1;
+
+                arrs[k][i * INVEN_RECORD_STRIDE] = (unsigned char)(id & 0xFF);
+                arrs[k][i * INVEN_RECORD_STRIDE + 1] =
+                    (unsigned char)((id >> 8) & 0xFF);
+                arrs[k][i * INVEN_RECORD_STRIDE + 2] =
+                    (unsigned char)(cnt & 0xFF);
+                arrs[k][i * INVEN_RECORD_STRIDE + 3] =
+                    (unsigned char)((cnt >> 8) & 0xFF);
+            }
+        }
+        inven_main_cur_size = (unsigned char)ns[0];
+        inven_stuff_cur_size = (unsigned char)ns[1];
+        inven_card_cur_size = (unsigned char)ns[2];
+        memset(inven_cooltime, 0, sizeof(inven_cooltime));
+        for (k = 0; k < nct; k++) {
+            int o = 7 + k * 5;
+
+            inven_cooltime[k][0] = (unsigned char)(atoi(argv[o]) & 0xFF);
+            put_s16(inven_cooltime[k] + 2, atoi(argv[o + 1]));
+            put_s16(inven_cooltime[k] + 4, atoi(argv[o + 2]));
+            put_s16(inven_cooltime[k] + 6, atoi(argv[o + 3]));
+            put_s16(inven_cooltime[k] + 8, atoi(argv[o + 4]));
+        }
+        if (by_id)
+            inven_reset_slot_sum_item_id(arg0);
+        else
+            inven_reset_slot_sum(arg0);
+        printf("C");
+        for (k = 0; k < 8; k++)
+            for (i = 0; i < 0xa; i++)
+                printf("%02X", inven_cooltime[k][i]);
+        printf("\n");
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

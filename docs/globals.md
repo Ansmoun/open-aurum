@@ -30,7 +30,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x1066d0 | M3 unidad 3: struct touch del motor (ptr, GOT 0x7932c): inGameMenuCharInfoTouch @0x30918 (ELF) la obtiene via bl 0x22e24 @0x3091a (x int @+0 ldr @0x3092a, y int @+4 ldr @0x3092c) y su byte de estado @+0x10 via bl 0x22d60 @0x30920 (ldrb @0x22d66; != 0 -> return @0x30926). Contenido/semantica del campo de estado sin verificar (AVISO en contract_ingamemenu.md §8). (+1) |
 | 0x1066e8 | * indice 0x1066e8 solo lo escribe _INIT_0: siempre 0), (xc, yc-0x19), (+1) |
 | 0x106730 | - `shadow_type` byte = **0x106730** (no 0x10673C). (+1) |
-| 0x10673c | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ |
+| 0x10673c | Byte global (GOT 0x7934c). Lector: removeCopyItem @0x62f4a (cat==0 && byte != 0 -> sortInventory(0) tras eliminar de main) y removeItemFromInven @0x630d4; escritor no localizado. NO es shadow_type (0x106730, hallazgos 20.7). Port: inven_main_autosort_flag (port/src/inventory.c). (+1) |
 | 0x10674a | b->total = 8;      /* 0x10674a = 8 */ (+1) |
 | 0x10674c | b->paso = 0;           /* 0x10674c = 0 */ (+1) |
 | 0x106750 | b->load_type = lt;     /* 0x106750 */ (+1) |
@@ -1676,7 +1676,8 @@ sumar los offsets negativos del literal pool de la funcion.
 | 0x11c934 | itemMaxNum (init 0x32; usado por checkFullStashInven/move). (+1) |
 | 0x10ea58 | Puntero al record seleccionado (s16) usado por handlers de inventario. (+1) |
 | 0x110198 | Contador global de cooltime de uso (s32 via str/ldr, GOT slot 0x79af8): setInvenCooltimeCounter @0x4f204 / getInvenCooltimeCounter @0x4f214; checkInvenItemUse @0x4f224 y setInvenSameGroupTypeCooltime @0x4f294 lo usan para items de tipo 0x1a. (+1) |
-| 0x10ff9e | Tabla de cooltime por recarga: 10 records x 0xa (GOT 0x795c4). Record: +0 categoria s8 (3 = invalido, se salta), +2 itemId s16, +6 cooltime s16, +8 max s16. Escrita por setInvenSameGroupTypeCooltime, leida por checkInvenItemUse. (+1) |
+| 0x10ff9e | Tabla de cooltime por recarga: 10 records x 0xa (GOT 0x795c4). Record: +0 categoria s8 (3 = invalido, se salta), +2 itemId s16, +4 suma s16 (re-calculada por resetSlotSum @0x284cc: cat==3 || itemId<0 -> 0; si no getItemTotalCount del inventario del tipo), +6 cooltime s16, +8 max s16. Escrita por setInvenSameGroupTypeCooltime, leida por checkInvenItemUse y removeCopyItem @0x62d60 (marca -1 y re-numera +2). Los loops la recorren con 8 records (no 10). (+2) |
+| 0x1101e1 | Byte de estado autoloot (ptr via GOT 0x79af4). Escrito por setAutoLootState @0x4edcc; lector indirecto: removeCopyItem @0x62d60 pone 0 cuando elimina el id 0x312 (786). Port: inven_autoloot_state (port/src/inventory.c). (+1) |
 | 0x10eafc | Puntero al s16 con el indice del item seleccionado del inventario main; getMainInvenItemIndex @0x28334 lo desreferencia (GOT 0x7960c). (+1) |
 | 0x110ae8 | Contador de gems (s32); addGem @0x49cd0 suma y capa a 1000 (GOT 0x79400). (+1) |
 | 0x11c5a1 | Clase del heroe (u8 0/1/2); checkWearItem @0x2b888 la usa para las reglas de arma (GOT 0x794a4). (+1) |

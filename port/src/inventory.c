@@ -1495,3 +1495,166 @@ void inven_sort_all_item_inven(int with_stash, const InvenGatherEnv *env)
                           (signed char)inven_card_cur_size, 0x60, 2,
                           env);                 /* @0x65bce */
 }
+
+/* ===================== SS11 (u11): removeItem chain ===================== */
+
+unsigned char inven_autoloot_state;         /* 0x1101e1 (ptr GOT 0x79af4) */
+unsigned char inven_main_autosort_flag;     /* 0x10673c (GOT 0x7934c) */
+
+/* setAutoLootState @0x4edcc (ELF, Thumb, verificado con capstone):
+ *   r3 = *(GOT 0x79af4) = 0x1101e1; *(u8*)r3 = (u8)r0. */
+void inven_set_auto_loot_state(int v)
+{
+    inven_autoloot_state = (unsigned char)v;    /* strb @0x4edd2 */
+}
+
+/* resetSlotSum @0x284cc (ELF, Thumb, verificado con capstone):
+ *   rec = cooltime + slot*0xa; cat = (s8)rec[0]; itemId = (s16)rec[2]
+ *   (ldrh + sext @0x284de); cat == 3 || itemId < 0 -> rec[4] = 0
+ *   (strh @0x284ec, 2 bytes); si no cat2 = getItemInvenType(itemId)
+ *   (r0 = itemId @0x284f2) y rec[4] = (u16)getItemTotalCount(recs,
+ *   (s8)*count_ptr, itemId) (bl 0x65018 @0x28520); cat2 fuera de
+ *   0/1/2 -> return sin escribir. */
+void inven_reset_slot_sum(int slot)
+{
+    unsigned char *rec = &inven_cooltime[slot][0];      /* @0x284d8..da */
+    int cat = (signed char)rec[0];                      /* ldrsb @0x284dc */
+    int item_id = (short)((unsigned)rec[2] |
+                          ((unsigned)rec[3] << 8));     /* ldrh+sext @0x284de */
+
+    if (cat == 3 || item_id < 0) {                      /* @0x284e0..e8 */
+        rec[4] = 0;                                     /* strh @0x284ec */
+        rec[5] = 0;
+        return;                                         /* b 0x28526 */
+    }
+    {
+        unsigned char *max, *cur, *arr;
+        int cat2 = inven_get_item_inven_type(item_id);  /* bl 0x62930 */
+
+        inven_pick(cat2, &max, &cur, &arr);
+        if (arr == 0)                                   /* bne 0x28526 */
+            return;
+        {
+            int count = (signed char)*cur;              /* ldrsb @0x2851e */
+            int total = inven_get_item_total_count(arr, count, item_id);
+
+            rec[4] = (unsigned char)(total & 0xff);     /* strh @0x28524 */
+            rec[5] = (unsigned char)((total >> 8) & 0xff);
+        }
+    }
+}
+
+/* resetSlotSumItemId @0x28548 (ELF, Thumb, verificado con capstone):
+ *   loop slot = 0..7 (r2 u8): si (s8)rec[0] != 3 && (s16)rec[2] == id
+ *   -> resetSlotSum((s8)slot) y return; primer match gana. */
+void inven_reset_slot_sum_item_id(int id)
+{
+    int slot;                                           /* r2 @0x2854c */
+
+    for (slot = 0; slot < 8; slot++) {                  /* @0x28552..76 */
+        const unsigned char *rec = &inven_cooltime[slot][0];
+        int cid = (short)((unsigned)rec[2] | ((unsigned)rec[3] << 8));
+
+        if ((signed char)rec[0] != 3 && cid == (short)id) {
+            inven_reset_slot_sum((signed char)slot);    /* bl 0x284cc */
+            return;
+        }
+    }
+}
+
+/* removeCopyItem @0x62d60 (ELF, Thumb, verificado con capstone; ver
+ * contrato SS11 en inventory.h). */
+void inven_remove_copy_item(int id, int idx)
+{
+    unsigned char *max, *cur, *arr;
+    int cat = inven_get_item_inven_type(id);            /* bl 0x62930 @0x62d68 */
+    int count, j, s;
+    unsigned char *dst;
+
+    inven_pick(cat, &max, &cur, &arr);
+    if (arr == 0)                                       /* b 0x62f5a @0x62d7e */
+        return;
+    count = (signed char)*cur;                          /* ldrb @0x62d84 */
+
+    if (id == 0x312)                                    /* lit@062f7c @0x62da6 */
+        inven_set_auto_loot_state(0);                   /* bl 0x4edcc @0x62dae */
+
+    for (s = 0; s < 8; s++) {                           /* @0x62db6..e56 */
+        unsigned char *cr = &inven_cooltime[s][0];
+        int cid = (short)((unsigned)cr[2] | ((unsigned)cr[3] << 8));
+
+        if ((signed char)cr[0] == cat && cid >= 0 && cid == (short)idx) {
+            cr[2] = 0xff;                               /* strh -1 @0x62dd6 */
+            cr[3] = 0xff;
+        }
+    }
+
+    dst = arr + idx * INVEN_RECORD_STRIDE;              /* sp[0xc] @0x62e0c..16 */
+    for (j = idx + 1; j < count; j++) {                 /* cabecera @0x62f08 */
+        for (s = 0; s < 8; s++) {
+            unsigned char *cr = &inven_cooltime[s][0];
+            int cid = (short)((unsigned)cr[2] | ((unsigned)cr[3] << 8));
+
+            if ((signed char)cr[0] == cat && cid >= 0 && cid == (short)j) {
+                int v = (short)(j - 1);                 /* adds r7,r6 @0x62e5e */
+
+                cr[2] = (unsigned char)(v & 0xff);      /* strh @0x62e80 */
+                cr[3] = (unsigned char)((v >> 8) & 0xff);
+            }
+        }
+        memcpy(dst, dst + INVEN_RECORD_STRIDE, INVEN_RECORD_STRIDE); /* @0x62efa */
+        dst += INVEN_RECORD_STRIDE;                     /* @0x62ef8 */
+    }
+
+    if (count > 0) {                                    /* ble 0x62f24 @0x62f16 */
+        unsigned char *last = arr + (count - 1) * INVEN_RECORD_STRIDE;
+
+        last[0] = 0xff;                                 /* strh 0xffff @0x62f22 */
+        last[1] = 0xff;
+    }
+    *cur = (unsigned char)(count - 1);                  /* strb @0x62f44 */
+
+    if (cat == 0 && inven_main_autosort_flag != 0)      /* @0x62f46..52 */
+        inven_sort_inventory(0);                        /* bl 0x629d8 @0x62f56 */
+}
+
+/* removeItemFromInvenUseIdx @0x62f88 (ELF, Thumb, verificado con
+ * capstone; ver contrato SS11 en inventory.h). */
+int inven_remove_item_from_inven_use_idx(int id, int n, int idx)
+{
+    unsigned char *max, *cur, *arr;
+    unsigned char *rec;
+    int id_at;
+
+    if (idx < 0 || id < 0)                              /* @0x62f8e..94 */
+        return 0;
+    {
+        int cat = inven_get_item_inven_type(id);        /* bl 0x62930 @0x62f96 */
+
+        inven_pick(cat, &max, &cur, &arr);
+        if (arr == 0)                                   /* bne 0x63004 */
+            return 0;
+    }
+    rec = arr + idx * INVEN_RECORD_STRIDE;              /* @0x62fb6..bc */
+    id_at = (short)((unsigned)rec[0] |
+                    ((unsigned)rec[1] << 8));           /* ldrsh @0x62fc0 */
+    if (id_at != (short)id)                             /* cmp/bne @0x62fc4 */
+        return 0;
+
+    if (inven_item_stackable_byte(id) == 0) {           /* ldrsb/bne @0x62fd6..da */
+        int c = (unsigned)(((unsigned)rec[2] |
+                            ((unsigned)rec[3] << 8)) - (unsigned)n) & 0xffffu;
+
+        rec[2] = (unsigned char)(c & 0xff);             /* strh @0x62fe6 */
+        rec[3] = (unsigned char)((c >> 8) & 0xff);
+        if ((short)c > 0) {                             /* bgt 0x62ffa @0x62fee */
+            inven_reset_slot_sum_item_id(id_at);        /* bl 0x28548 @0x62ffc */
+            return 1;                                   /* @0x63000 */
+        }
+        rec[2] = 0;                                     /* strh r1=0 @0x62ff0 */
+        rec[3] = 0;
+    }
+    inven_remove_copy_item(id, idx);                    /* bl 0x62d60 @0x62ff6 */
+    inven_reset_slot_sum_item_id(id_at);                /* bl 0x28548 @0x62ffc */
+    return 1;
+}

@@ -527,6 +527,37 @@ static int skm48_get_random(int n)
     return n <= 0 ? 0 : (int)(v % (unsigned int)n);
 }
 
+/* Hooks del dispatcher updateSkill @0x67bc4 para el driver skmove
+ * (u49): imprimen los eventos que el dispatcher dispara. Los callees
+ * createSkillEffect @0x66b5c, setSkillBuff @0x67b18 y
+ * attackEnemyUsingSkill @0x67418 aun no estan portados. */
+static void skm49_cse(unsigned char *rec, int cnt)
+{
+    (void)rec;
+    printf("CSE %d\n", cnt);
+}
+
+static void skm49_play(void *ud, int id, int v)
+{
+    (void)ud;
+    (void)v;
+    printf("PLAY %d\n", id);
+}
+
+static void skm49_sbuff(void *ud, unsigned char *unit, int skill)
+{
+    (void)ud;
+    (void)unit;
+    printf("SBUFF %d\n", skill);
+}
+
+static void skm49_atk(void *ud, unsigned char *rec)
+{
+    (void)ud;
+    (void)rec;
+    printf("ATK\n");
+}
+
 static void bossai_event(BossUnit *b, int ev)
 {
     printf("EV boss %d evento 0x%x\n", b->id, ev);
@@ -2757,6 +2788,13 @@ int main(int argc, char **argv)
         static unsigned char skm_ucounts[2];
         static unsigned int skm_uindex[0x50];
         static unsigned char skm_board[0x5600];
+        /* u49 (dispatcher updateSkill): tablas reales del binario en
+         * HEX: mvh= 0xdd00c (26 filas de 5 B), t12h= 0xd9a66 (filas
+         * de 0x12), skdh= 0xe339e (filas de 0x1a). */
+        static unsigned char skm_mvh[0x100];
+        static unsigned char skm_t12h[0x62 * 0x12];
+        static unsigned char skm_skdh[0x62 * 0x1a];
+        int mvh_given = 0, t12h_given = 0, skdh_given = 0;
         static int skm_range, skm_range2, skm_leader, skm_repeat;
         UnitPoolEnv skm_uenv;
         static const unsigned char skm_bdt_pre[16] = {
@@ -2771,7 +2809,8 @@ int main(int argc, char **argv)
         };
         static const char *skm_ops[] = { "base", "sp", "rh", "boom",
             "met", "sin", "cos", "geteo", "freeeo", "del", "mvenemy",
-            "uforward", "chase", "randrot", "golem", "shuriken" };
+            "uforward", "chase", "randrot", "golem", "shuriken",
+            "updskill" };
         unsigned char skm_rec[0x5c];
         SkillFxEnv fenv;
         const char *op;
@@ -2796,6 +2835,9 @@ int main(int argc, char **argv)
         memset(skm_rh, 0, sizeof skm_rh);
         memset(skm_del, 0, sizeof skm_del);
         memset(skm_eo, 0, sizeof skm_eo);
+        memset(skm_mvh, 0, sizeof skm_mvh);
+        memset(skm_t12h, 0, sizeof skm_t12h);
+        memset(skm_skdh, 0, sizeof skm_skdh);
         memcpy(skm_bdt, skm_bdt_pre, sizeof skm_bdt_pre);
         *(int *)(skm_rec + 0x2c) = 0x64;
         *(int *)(skm_rec + 0x34) = -1;
@@ -2830,6 +2872,21 @@ int main(int argc, char **argv)
             }
             if (hit)
                 continue;
+            if (!strncmp(a, "mvh=", 4)) {
+                combo_parse_hex(a + 4, skm_mvh, (int)sizeof skm_mvh);
+                mvh_given = 1;
+                continue;
+            }
+            if (!strncmp(a, "t12h=", 5)) {
+                combo_parse_hex(a + 5, skm_t12h, (int)sizeof skm_t12h);
+                t12h_given = 1;
+                continue;
+            }
+            if (!strncmp(a, "skdh=", 5)) {
+                combo_parse_hex(a + 5, skm_skdh, (int)sizeof skm_skdh);
+                skdh_given = 1;
+                continue;
+            }
             if (!strncmp(a, "set=", 4)) {
                 set_spec = a + 4;
                 continue;
@@ -2990,6 +3047,21 @@ int main(int argc, char **argv)
             fenv.range2_ptr = &skm_range2;
             fenv.get_random = skm48_get_random;
         }
+        if (oi == 16) {
+            /* Tablas reales del binario: MOVING_SKILL_DATA 0xdd00c,
+             * tbl0x12 = SKILL_DESC_TABLE 0xd9a66 (filas de 0x12: dur
+             * s16 @0, delay s16 @+2, arg u16 @+4) y SKILL_DATA
+             * 0xe339e. Los flags mvh=/t12h=/skdh= permiten
+             * sobreescribirlas con HEX (el espejo Python lee el ELF
+             * o el mismo HEX). */
+            fenv.moving_tbl = mvh_given ? skm_mvh : MOVING_SKILL_DATA;
+            fenv.tbl0x12 = t12h_given ? skm_t12h : SKILL_DESC_TABLE;
+            fenv.skill_data = skdh_given ? skm_skdh : SKILL_DATA;
+            fenv.create_skill_effect = skm49_cse;
+            fenv.play = skm49_play;
+            fenv.set_skill_buff = skm49_sbuff;
+            fenv.attack_enemy = skm49_atk;
+        }
         for (int rep = 0; rep < skm_repeat; rep++) {
         switch (oi) {
         case 0: skill_update_base_moving_pos(&fenv, skm_rec, speed);
@@ -3038,6 +3110,9 @@ int main(int argc, char **argv)
             skill_update_shuriken_attak_pos(&fenv, skm_rec, delay,
                                             speed);
             break;
+        case 16:
+            skill_update_skill(&fenv, skm_rec);
+            break;
         }
         if (oi >= 10 && rep + 1 < skm_repeat)
             *(int *)(skm_rec + 0x28) += 1;
@@ -3054,6 +3129,13 @@ int main(int argc, char **argv)
                 printf("EO %d w8=%d w24=%d\n", i,
                        *(int *)(skm_eo + i * 0x2c + 8),
                        *(int *)(skm_eo + i * 0x2c + 0x24));
+            if (oi == 16)
+                for (int i = 0; i < 4; i++)
+                    printf("EOS %d c=%d x10=%d x1c=%d x20=%d\n", i,
+                           *(int *)(skm_eo + i * 0x2c + 0xc),
+                           *(int *)(skm_eo + i * 0x2c + 0x10),
+                           *(int *)(skm_eo + i * 0x2c + 0x1c),
+                           *(int *)(skm_eo + i * 0x2c + 0x20));
             if (oi >= 10)
                 for (int i = 0; i < 3; i++)
                     printf("U %d p92=%d p94=%d\n", i,

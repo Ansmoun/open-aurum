@@ -302,7 +302,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57170 | 0x67170 | `updateMeteorPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x53bb8 | 0x63bb8 | `updateMissile` | PORTADA | rayapp.c, skill.c, skill.h |
 | 0x57354 | 0x67354 | `updateShurikenAttakPos` | PORTADA | skill.c, skill.h, main.c |
-| 0x57bc4 | 0x67bc4 | `updateSkill` | FALTANTE | — |
+| 0x57bc4 | 0x67bc4 | `updateSkill` | PORTADA | skill.c, skill.h, main.c |
 | 0x5cd00 | 0x6cd00 | `useBossSkill` | PORTADA | boss.c, boss.h, bossanim.h … |
 | 0x57674 | 0x67674 | `useSkill` | PORTADA | skill.c, skill.h, main.c |
 | 0x4796c | 0x5796c | `warKeyFire` | PORTADA | rayapp.c |

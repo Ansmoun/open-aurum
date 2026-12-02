@@ -1198,3 +1198,152 @@ void skill_update_shuriken_attak_pos(const SkillFxEnv *env,
     *(int *)(rec + 0x24) +=
         speed * (int)(signed char)env->boom_dir_tbl[idx + 1];
 }
+
+/* updateSkill @0x67bc4 (u49): dispatcher del record de skill (0x5c).
+ * cnt = rec[0x28] se captura UNA vez en la entrada (r6 @0x57bd6) y
+ * todos los gates lo usan: las modificaciones de los movers no
+ * afectan. delay = s16 tbl0x12[skill*0x12+2] y arg = u16 @+4 (GOT
+ * 0x79bf8 -> 0xd9a66); mv = getMovingSkillIndex @0x56a04;
+ * createSkillEffect(rec, cnt) @0x56b5c se llama SIEMPRE (hook). Con
+ * mv < 0: rec[0x20]/[0x24] = (s16)unit[0x92]/[0x94]. Con mv >= 0:
+ * fila de 5 B (skill, delay s8, speed s8, op s8, sound s8); si
+ * cnt == delay de fila y (s8)row[4] >= 0 -> play(row[4], 0) @0x58a20;
+ * op <= 0xa -> jump table __gnu_thumb1_case_uqi @0x6e990 (bytes
+ * @0x57c70: 06 0b 10 14 19 1e 23 28 2d 32 37) -> base(r1=speed)/
+ * sp(r1=mdelay,r2=speed)/boom/rh/met/mvenemy(r1=mdelay)/uforward(r1
+ * ignorado)/chase(r2=speed)/randrot/golem(r1=mdelay)/shuriken.
+ * Bucle de effect objects: i < (s8)rec[0x30] (re-leido); slot =
+ * rec[0x34 + 4*i]; slot < 0 -> sale del bucle a los gates;
+ * getEffectObjectUsingIndex @0x66bcc (base + idx*0x2c); eo[8] >= 0
+ * -> sync eo[0xc]=rec[0x20], eo[0x10]=rec[0x24], eo[0x1c]=(s16)
+ * unit[0x92], eo[0x20]=(s16)unit[0x94]; eo[8] < 0 -> shift-down de
+ * rec+0x34 (slots[j] = slots[j+1], ultimo = -1) + rec[0x30]--; el
+ * quirk del asm (r5++ y r7 += 4 igualmente) salta el elemento
+ * desplazado a la posicion i sin procesarlo. Gates finales:
+ * setSkillBuff @0x57b18 si cnt == rec[0x2c] y s16 skill_data
+ * (GOT 0x795cc -> 0xe339e) @skill*0x1a+4 != 0; attackEnemyUsingSkill
+ * @0x57418 si delay > 0, cnt >= delay y (a16 > 0 ? (cnt - delay) %
+ * a16 == 0 : cnt == delay). unit = pool + (u32)rec[8]*0x1e0. */
+void skill_update_skill(const SkillFxEnv *env, unsigned char *rec)
+{
+    int skill = *(int *)(rec + 4);
+    int cnt = *(int *)(rec + 0x28);
+    unsigned char *unit = skill_pool_unit(env, rec);
+    const unsigned char *t12 = env ? env->tbl0x12 : NULL;
+    int delay = t12 ? rd_s16(t12, skill * 0x12 + 2) : 0;
+    int arg = t12 ? (int)*(const unsigned short *)(t12 + skill * 0x12 + 4)
+                  : 0;
+    int mv = skill_moving_index(env ? env->moving_tbl : NULL, skill);
+
+    if (env && env->create_skill_effect)
+        env->create_skill_effect(rec, cnt);
+    if (mv < 0) {
+        if (unit) {
+            *(int *)(rec + 0x20) = rd_s16(unit, 0x92);
+            *(int *)(rec + 0x24) = rd_s16(unit, 0x94);
+        }
+    } else {
+        const unsigned char *row = env->moving_tbl + mv * 5;
+        int mdelay = (signed char)row[1];
+        int speed = (signed char)row[2];
+        int op = (signed char)row[3];
+
+        if (cnt >= mdelay) {
+            if (cnt == mdelay && (signed char)row[4] >= 0 &&
+                env->play)
+                env->play(env->ud, (signed char)row[4], 0);
+            if ((unsigned int)op <= 0xa) {
+                switch (op) {
+                case 0:
+                    skill_update_base_moving_pos(env, rec, speed);
+                    break;
+                case 1:
+                    skill_update_straight_pause_moving_pos(env, rec,
+                                                           mdelay,
+                                                           speed);
+                    break;
+                case 2:
+                    skill_update_boomerang_pos(env, rec);
+                    break;
+                case 3:
+                    skill_update_righthand_rotation_moving_pos(env, rec,
+                                                               mdelay,
+                                                               speed);
+                    break;
+                case 4:
+                    skill_update_meteor_pos(env, rec, mdelay, speed);
+                    break;
+                case 5:
+                    skill_update_moving_to_enemy_pos(env, rec, mdelay);
+                    break;
+                case 6:
+                    skill_update_unit_moving_forward(env, rec, speed);
+                    break;
+                case 7:
+                    skill_update_chase_enemy_pos(env, rec, speed);
+                    break;
+                case 8:
+                    skill_update_random_rotation_moving_pos(env, rec,
+                                                            mdelay,
+                                                            speed);
+                    break;
+                case 9:
+                    skill_update_golem_canon_pos(env, rec, mdelay);
+                    break;
+                case 10:
+                    skill_update_shuriken_attak_pos(env, rec, mdelay,
+                                                    speed);
+                    break;
+                }
+            }
+        }
+    }
+    for (int i = 0; i < (int)(signed char)rec[0x30]; i++) {
+        int slot = *(int *)(rec + 0x34 + 4 * i);
+        const unsigned char *eo;
+
+        if (slot < 0)
+            break;
+        eo = skill_get_effect_object(env, slot);
+        if (!eo)
+            continue;
+        if (*(const int *)(eo + 8) >= 0) {
+            if (unit) {
+                *(int *)((unsigned char *)eo + 0xc) =
+                    *(int *)(rec + 0x20);
+                *(int *)((unsigned char *)eo + 0x10) =
+                    *(int *)(rec + 0x24);
+                *(int *)((unsigned char *)eo + 0x1c) =
+                    rd_s16(unit, 0x92);
+                *(int *)((unsigned char *)eo + 0x20) =
+                    rd_s16(unit, 0x94);
+            }
+        } else {
+            int *slots = (int *)(rec + 0x34);
+            int count = (int)(signed char)rec[0x30];
+
+            for (int j = i; j < count - 1; j++)
+                slots[j] = slots[j + 1];
+            slots[count - 1] = -1;
+            rec[0x30] = (unsigned char)(count - 1);
+        }
+    }
+    if (cnt == *(int *)(rec + 0x2c) && unit && env &&
+        env->skill_data &&
+        rd_s16(env->skill_data, skill * 0x1a + 4) != 0) {
+        if (env->set_skill_buff)
+            env->set_skill_buff(env->ud, unit, skill);
+    }
+    if (delay > 0 && cnt >= delay) {
+        int a16 = (short)arg;
+
+        if (a16 > 0) {
+            if ((cnt - delay) % a16 == 0 && env &&
+                env->attack_enemy)
+                env->attack_enemy(env->ud, rec);
+        } else if (cnt == delay) {
+            if (env && env->attack_enemy)
+                env->attack_enemy(env->ud, rec);
+        }
+    }
+}

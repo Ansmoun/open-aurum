@@ -938,3 +938,23 @@ Verificacion:
 - `python3 tests/inventory_test.py` -> 3528 checks OK (3524+4).
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## 18. SS18 (u18): checkCardItem
+
+Funcion (ELF; forma Ghidra +0x10000):
+
+- checkCardItem @0x64a20 -> inven_check_card_item (int id): 6
+  instrucciones, sin globals. r3 = (u8)(id - 0x11) (subs @0x64a22 +
+  zero-extend lsls/lsrs #0x18 @0x64a24); cmp r2(1), r3 + adcs r0,r0
+  @0x64a2c -> devuelve 1 sii (u8)(id-0x11) <= 1 (id & 0xFF en
+  {0x11, 0x12}; p.ej. id 0x111 tambien da 1). Puro, sin efectos.
+
+Golden: modo `cardit <id>` (15 casos: fronteras 0x10/0x11/0x12/0x13,
+0, 1, alias 0x111/0x110/0x100/0x101/0x11+0x200, negativos -1/-2/
+-0x11, 0xFF). Espejo trivial independiente.
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3543 checks OK (3528+15).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

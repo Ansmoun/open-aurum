@@ -1645,3 +1645,132 @@ W@0x41cc8 = 0x3847c).
   e9d0_neg, pad, dev2, e9d0_0x80, id_neg, spr_row, cnt4_neg) con
   espejo Python independiente (sin rate/total; sprintf "%s : %d" con
   byte +4; bloque crystal incondicional).
+
+## 24. drawForgeInchant @ELF 0x41504..0x419d0 (Ghidra 0x51504) — u23
+
+Pantalla de enchant de la forja (colocar cristal -> stats -> slot ->
+probabilidad). Reusa drawDarkBackground @0x401b4 (u21). Port:
+`shop_draw_forge_inchant` (port/src/shop.c), declaracion con evidencia
+en port/src/shop.h.
+
+### 24.1 Secuencia 1:1 (todas las citas en port/src/shop.c)
+
+1. drawDarkBackground (bl 0x401b4 @0x41522).
+2. Cabecera: ui box (split-0x8c, ybase-0x7c, 0x8c<<1, 0x87<<1, 0, 2)
+   @0x4153a; width box (split-0x88, ybase-0x78, 0x6e, 0, 0x11) @0x4154e
+   (w = 0x6e, vs 0x5e de melting/soketting); setColor(0x94a6c4) @0x41554
+   (W@0x41758); GL_SetFontType(2) @0x4155a; thick "KEY_STR_38" @0x7679d
+   (split-0x55, ybase-0x6e, 4) @0x4156c; GL_SetFontType(1) @0x41572;
+   ui box (split-0x73, ybase-0x5e, 0xe6, 0x3a, 0, 3) @0x4158c;
+   setColor(0x314673) @0x41592; fill (split-0x71, ybase-0x5c, 0x50,
+   0x10, 0, 1) @0x415ac ([sp,0x3c] = split-0x71, [sp,0x24] =
+   ybase-0x5c); setColor(0x7698cf) @0x415b2; ds_str("KEY_STR_39"
+   @0x767a8, split-0x4b, ybase-0x5c, 1) @0x415c2; GRP_DrawImage
+   (*(assets 0x792d4 + 0x8c), split-0x6b, ybase-0x4a, 0, 0) @0x415dc
+   (r3 = 0 y [sp] = 0, vs soketting r3 = 1).
+3. Bloque crystal INCONDICIONAL (como soketting, sin gate sel >= 0):
+   P = *(GOT 0x79834 -> 0x11cc42) @0x415e6-ec ([sp,0x20]); [sp,0x40] =
+   ybase-0x46 @0x415e0-e4; sel = (s16)*P (ldrsh @0x415f2); spr =
+   spt[(s8)db[sel*9+8]] @0x41600-10; row = 0x12*(s8)db[sel*9+3]
+   @0x41616-1e; GRP_DrawSubImageFull (split-0x5f, ybase-0x46, 0x12,
+   0x12, spr, row, 0, 1, 0) @0x4162a (x = split-0x5f, y = ybase-0x46);
+   setColor(getItemStrColor((s8)P[0x12])) (bl 0x29b40 @0x41634); fmtstr
+   = getLocalizedString("KEY_STR_40" @0x767b3) @0x4163c-40; namebuf =
+   *(GOT 0x7922c) @0x41644-4e; sprintf(namebuf, "%s(%d/%d)" @0x767be,
+   fmtstr, (s8)P[0xc], 0xf) @0x41648-5c ([sp] = 0xf = max nivel);
+   ds_str(namebuf, split+0x23, ybase-0x5c, 1) @0x41660-6a; strcpy
+   (namebuf, P+0x2a) (blx 0x1ad28 @0x41674; el sprintf se DESCARTA);
+   ds_str(namebuf, split-0x45, ybase-0x46, 0) @0x41678-82 (flag 0,
+   unico ds_str con flag 0 de la escena).
+4. setColor(0xffffff) @0x41686-8. DOS niveles de rama:
+   - Por db[sel*9] (ldrb @0x4169c; cmp #8; bhi 0x41722 @0x416a0).
+   - Por (s8)P[0xc] (cmp #0xf @0x416aa / @0x41728):
+     * tipo <= 8, P[0xc] != 0xf: bonus = 2 default @0x416ae-b2; si
+       (u32)((s8)P[0xc]-1) <= 0xd: bonus = (u16)(s8)bonus_tab
+       [(s8)P[0xc]-1] @0x416b8-c4 (tabla pc-rel @0x77830 = {3,4,5,8,
+       0xb,0x11,0x17,0x1d,0x23,0x32,0x37,0x3c,0x4b,0x64}, 14 entradas);
+       key = getLocalizedString("KEY_STR_163" @0x75dff) @0x416c6-ca;
+       v14 = (s16)P[0x14] @0x416d4-6, v16 = (s16)P[0x16] @0x416de-e0;
+       sprintf(namebuf, "%s: %d-%d >> %d-%d" @0x767c8, key, v14, v16,
+       v14+bonus, v16+bonus) @0x416e6-fa ([sp]=v16, [sp,4]=v14+bonus,
+       [sp,8]=v16+bonus).
+     * tipo <= 8, P[0xc] == 0xf: key = loc("KEY_STR_163") @0x41700-04;
+       sprintf(namebuf, "%s: %d-%d" @0x767db, key, v14, v16) @0x41746
+       ([sp]=v16).
+     * tipo > 8, P[0xc] == 0xf: codigo en 0x417a8 (tras el pool);
+       key = loc("KEY_STR_133" @0x767e5) @0x417a8-ac; sprintf(namebuf,
+       "%s: %d" @0x75e46, key, v14) @0x417be.
+     * tipo > 8, resto: key = loc("KEY_STR_133") @0x4172c-30;
+       sprintf(namebuf, "%s: %d >> %d" @0x767f1, key, v14, v14+2)
+       @0x4173c-46 ([sp]=v14+2, adds r0,r3,#2 @0x4173e).
+   Comun: ds_str(namebuf, split, ybase-0x34, 1) @0x417c2-cc.
+5. setColor(0x363e63) @0x417d0-2 (W@0x419dc); fill (split-0x73,
+   ybase-0x20, 0xe6, 0x9c, 0, 1) @0x417d6-e8; setColor(0x576c92)
+   @0x417ec-ee (W@0x419e0); fill (split-0x71, ybase-0x1e, 0x78, 0x10,
+   0, 1) @0x417f8-0x41808; setColor(0xd7ecff) @0x4180c-0e (W@0x419e4);
+   ds_str("KEY_STR_41" @0x767fe, split-0x37, ybase-0x1e, 1) @0x41812-1e
+   (r1 = [sp,0x2c]+0x55 = split-0x8c+0x55); ui box (split-0x62,
+   ybase-0xc, 0xc4, 0x25, 0, 5) @0x41822-36 (r0 = [sp,0x2c]+0x2a);
+   GRP_DrawImage (*(assets+0x8c), split-0x4d, ybase-6, 1, 0)
+   @0x4183a-50 ([sp,0x24] = split-0x4d).
+6. e9d0 = (s8)*(u8*)0x10e9d0 (slot GOT 0x79760) @0x41854-5e; si < 0 ->
+   b 0x4197e. Si >= 0: items = *(GOT 0x792e8) @0x41864-8; id =
+   (s16)items[e9d0*0x6a] @0x4186a-72 ([sp,0x1c]); si id >= 0: spr =
+   spt[(s8)db[id*9+8]] @0x41880-8a; row = 0x12*(s8)db[id*9+3]
+   @0x41890-9a; GRP_DrawSubImageFull (split-0x4d, ybase-3, 0x12, 0x12,
+   spr, row, 0, 1, 0) @0x418a6; setColor(getItemStrColor((s8)items
+   [e9d0*0x6a+0x12])) @0x418aa-c0; ds_str(namebase 0x792fc + 0x2d*id,
+   split+0xc, ybase-1, 1) @0x418c4-d8 (r1 = [sp,0x2c]+0x98 =
+   split+0xc).
+7. Converge id >= 0 / < 0 @0x418dc: setColor(0xeab369) (W@0x419f8).
+   Prob de exito @0x418e2-0a: rate = 100 (0x64) si (s8)P[0xc] <= 3
+   (cmp #3 ble @0x418ee); si 4..0xb: (u8)((s8)P[0xc]*247 + 0x7f)
+   (lsls #5/subs/lsls #3/subs/adds #0x7f/u8; 247 = -9 mod 256);
+   0x19 si 0xc..0xd; 0xa si > 0xd. fmtstr = loc("KEY_STR_47" @0x76809)
+   @0x4190c-14; sprintf(namebuf, "%s %d%s" @0x76814, fmtstr, (s8)rate,
+   "%" @0x75ed0) @0x41916-26 ([sp]="%"); ds_str(namebuf, split,
+   ybase+0x1c, 1) @0x4192a-34.
+8. Linea de probabilidad @0x41938-70: strcpy(namebuf, key) @0x4196e-70
+   con key = "KEY_STR_44" @0x7681c si id == 0x31c (rsbs+adcs
+   @0x4193e-46: r2 = (id-0x31c == 0)) o (s8)P[0xc] < 0 o <= 5
+   (adcs @0x4194a-56: signo + (5 >=u c)); "KEY_STR_45" @0x76827 si
+   (s8)P[0xc] <= 0xa (cmp #0xa @0x41960-2); "KEY_STR_46" @0x76832
+   resto. ds_str(namebuf, split, ybase+0x30, 1) @0x41974-90 (converge
+   0x4198e).
+   RAMA e9d0 < 0 @0x4197e: setColor(0xa2f6ff) (W@0x41a18) @0x4197e-80;
+   ds_str("KEY_STR_42" @0x7683d, split+0xc, ybase-1, 1) @0x41984-90.
+9. Tail comun: drawGameUIWidthBox(split, ybase+0x56, 0x88, 1, 0x10)
+   @0x41994-a4 (w = 0x88 como melting, no 0x92 como soketting);
+   setColor(*(u8*)0x10e9d0 <= 0x7f ? 0xd8ff (W@0x41a20) : 0xaaaaaa
+   (W@0x41a24)) @0x419a8-b6; ds_str("KEY_STR_43" @0x76848, split,
+   ybase+0x58, 1) @0x419ba-c6; bl drawCancelButton 0x60bdc @0x419ca
+   (OMITIDO: touch-only, precedent selecthero.c:277).
+
+### 24.2 Hooks, campos y sustituciones
+
+- Sin hooks ni campos nuevos: P via forge_item_11cc42 (GOT 0x79834 ->
+  0x11cc42, ya existente de u18 forgeEnchantKey/Touch), reusa
+  get_localized_string, gl_set_font_type, inv_namebuf (0x7922c),
+  inv_itemdb/sprtab/namebase/assets/forge_grp, items_123b4a, g_10e9d0,
+  ds_split/ccp_ybase. Sin sel_crystal_7985c ni item_ptr (0x79624).
+- P NULL -> sel 0, color 0 y nombres "" (sustitucion documentada junto
+  al codigo; el original no tiene gate). strcpy(namebuf, P+0x2a)
+  portado como strcpy con cadena vacia si P NULL.
+- get_localized_string hook NULL -> la clave es el texto (u21).
+- drawCancelButton omitido (u21/u22/u23, touch-only).
+- UB evitado en el golden: e9d0 > 0x0f -> items OOB; sel del crystal
+  rec limitado a 0..0x3ff; tipos itemdb <= 0x3f.
+
+### 24.3 CLI y golden
+
+- CLI: `shop dinchant` (mismos params que dsketting menos cnt4=, mas
+  reclvl= (s8 +0xc del crystal rec), reccol= (s8 +0x12), rev14=/rev16=
+  (s16 +0x14/+0x16); el crystal va via forge_item_11cc42 (rectype=/
+  recname= iguales). Salidas inv=/ops=/fds=.../namebuf= identicas
+  (tokens U/W/n/T/c/f/a/s/g/I/J/E en DECIMAL; ops d: en hex, flag
+  incluido).
+- Golden: tests/shop_dinchant_test.py (16 casos: full, loc_fallback,
+  e9d0_neg, pad, dev2, e9d0_0x80, id_neg, spr_row, bonus_tab, rate_c4,
+  rate_c12, rate_c14, c15_lo, c15_hi, id_31c, prob_neg) con espejo
+  Python independiente (ramas por db[sel*9] y (s8)P[0xc], tabla de
+  bonus @0x77830, rate c*247+0x7f, id == 0x31c).

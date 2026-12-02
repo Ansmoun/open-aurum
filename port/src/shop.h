@@ -1355,4 +1355,87 @@ void shop_draw_forge_melting(Shop *s);
  * rec NULL -> sel 0 y nombre "" (sustitucion documentada). */
 void shop_draw_forge_soketting(Shop *s);
 
+/* drawForgeInchant @ELF 0x41504..0x419d0 (Ghidra 0x51504; u23).
+ * push {r4-r7, lr}; sub sp,#0x4c @0x51504-a. GOT base r7 = 0x79eb4
+ * (ldr [pc,#0x244] @0x51506; add r7,pc @0x5150c; W@0x5174c = 0x389a4).
+ * Pool 0x5174c..0x517a7 + tail 0x519d4..0x51a2b RESUELTO: slots 0x79210
+ * (split) / 0x79214 (ybase) / 0x792d4 (assets+0x8c) / 0x79834 ->
+ * 0x11cc42 (P = item colocado en la forja, struct 0x6a; ya documentado
+ * en globals.md desde u18 forgeEnchantKey/Touch) / 0x792dc (sprtab) /
+ * 0x792e0 (itemdb) / 0x7922c (namebuf) / 0x79760 (0x10e9d0) / 0x792e8
+ * (items) / 0x792fc (namebase); colores 0x94a6c4/0x314673/0x7698cf/
+ * 0xffffff/0x363e63/0x576c92/0xd7ecff/0xeab369/0xa2f6ff/0xd8ff/
+ * 0xaaaaaa; strings pc-rel "KEY_STR_38" @0x7679d, "KEY_STR_39"
+ * @0x767a8, "KEY_STR_40" @0x767b3, fmt "%s(%d/%d)" @0x767be,
+ * "%s: %d-%d >> %d-%d" @0x767c8, "%s: %d-%d" @0x767db, "KEY_STR_133"
+ * @0x767e5, "%s: %d >> %d" @0x767f1, "KEY_STR_41" @0x767fe,
+ * "KEY_STR_47" @0x76809, "KEY_STR_44" @0x7681c, "KEY_STR_45"
+ * @0x76827, "KEY_STR_46" @0x76832, "KEY_STR_42" @0x7683d,
+ * "KEY_STR_43" @0x76848, "%s: %d" @0x75e46, "%" @0x75ed0,
+ * fmt "%s %d%s" @0x76814, "KEY_STR_163" @0x75dff; tabla de bonus
+ * @0x77830 (+0x54 del base) = {3,4,5,8,0xb,0x11,0x17,0x1d,0x23,0x32,
+ * 0x37,0x3c,0x4b,0x64} (14 entradas, default 2). Secuencia: dark bg
+ * (bl 0x401b4 @0x51522); ui box (split-0x8c, ybase-0x7c, 0x8c<<1,
+ * 0x87<<1, 0, 2) @0x5153a; width box (split-0x88, ybase-0x78, 0x6e,
+ * 0, 0x11) @0x5154e (w 0x6e, vs 0x5e melting/soketting); setColor
+ * (0x94a6c4) @0x51554; GL_SetFontType(2) @0x5155a; thick "KEY_STR_38"
+ * (split-0x55, ybase-0x6e, 4) @0x5156c; GL_SetFontType(1) @0x51572;
+ * ui box (split-0x73, ybase-0x5e, 0xe6, 0x3a, 0, 3) @0x5158c;
+ * setColor(0x314673); fill (split-0x71, ybase-0x5c, 0x50, 0x10, 0, 1)
+ * @0x515ac; setColor(0x7698cf); str "KEY_STR_39" (split-0x4b,
+ * ybase-0x5c, 1) @0x515c2; DrawImage(assets+0x8c, split-0x6b,
+ * ybase-0x4a, 0, 0) @0x515dc (r3=0, vs soketting 1). Bloque crystal
+ * INCONDICIONAL: P = *(GOT 0x79834) @0x515e6-ec; sel = (s16)*P
+ * (ldrsh @0x515f2); sub_image (split-0x5f, ybase-0x46, 0x12, 0x12,
+ * spt[(s8)db[sel*9+8]], 0x12*(s8)db[sel*9+3], 0, 1, 0) @0x5162a;
+ * setColor(getItemStrColor((s8)P[0x12])) bl 0x29b40 @0x51634;
+ * sprintf(namebuf 0x7922c, "%s(%d/%d)", getLocalizedString
+ * ("KEY_STR_40"), (s8)P[0xc], 0xf) blx 0x1ad34 @0x5165c ([sp]=0xf =
+ * max nivel); str (namebuf, split+0x23, ybase-0x5c, 1) @0x5166a;
+ * strcpy(namebuf, P+0x2a) blx 0x1ad28 @0x51674 (el sprintf se
+ * DESCARTA); str (namebuf, split-0x45, ybase-0x46, 0) @0x51682
+ * (flag 0, unico ds_str con flag 0 de la escena). setColor(0xffffff)
+ * @0x51688. DOS ramas por db[sel*9] (ldrb @0x5169c; cmp #8 bhi
+ * 0x51722) y (s8)P[0xc] (cmp #0xf):
+ * - tipo<=8, P[0xc]!=0xf: bonus = 2 default @0x516ae-b2; si
+ *   (u32)((s8)P[0xc]-1) <= 0xd: bonus = (u16)(s8)bonus_tab[(s8)P[0xc]
+ *   -1] @0x516b8-c4; key = loc("KEY_STR_163") @0x516ca; v14 =
+ *   (s16)P[0x14], v16 = (s16)P[0x16]; sprintf(namebuf, "%s: %d-%d >>
+ *   %d-%d", key, v14, v16, v14+bonus, v16+bonus) @0x516fa.
+ * - tipo<=8, P[0xc]==0xf: key = loc("KEY_STR_163") @0x51704;
+ *   sprintf(namebuf, "%s: %d-%d", key, v14, v16) @0x51746.
+ * - tipo>8, P[0xc]==0xf: key = loc("KEY_STR_133") @0x517ac (codigo
+ *   en 0x517a8, tras el pool); sprintf(namebuf, "%s: %d", key, v14)
+ *   @0x517be.
+ * - tipo>8, resto: key = loc("KEY_STR_133") @0x51730; sprintf
+ *   (namebuf, "%s: %d >> %d", key, v14, v14+2) @0x51746 ([sp]=v14+2).
+ * Comun: str (namebuf, split, ybase-0x34, 1) @0x517cc;
+ * setColor(0x363e63); fill (split-0x73, ybase-0x20, 0xe6, 0x9c, 0, 1)
+ * @0x517e8; setColor(0x576c92); fill (split-0x71, ybase-0x1e, 0x78,
+ * 0x10, 0, 1) @0x51808; setColor(0xd7ecff); str "KEY_STR_41"
+ * (split-0x37, ybase-0x1e, 1) @0x5181e; ui box (split-0x62, ybase-0xc,
+ * 0xc4, 0x25, 0, 5) @0x51836; DrawImage(assets+0x8c, split-0x4d,
+ * ybase-6, 1, 0) @0x51850. e9d0 = (s8)*0x10e9d0 @0x51858-5e; if < 0 ->
+ * b 0x5197e. if >= 0: id = (s16)items[e9d0*0x6a] @0x51870; if id >= 0:
+ * sub_image (split-0x4d, ybase-3, 0x12, 0x12, spr, row, 0, 1, 0)
+ * @0x518a6; setColor(getItemStrColor((s8)items[+0x12])) @0x518bc;
+ * str (namebase+0x2d*id, split+0xc, ybase-1, 1) @0x518d8. Converge
+ * @0x518dc: setColor(0xeab369); rate: 100 si (s8)P[0xc] <= 3;
+ * (u8)((s8)P[0xc]*247 + 0x7f) si 4..0xb; 0x19 si 0xc..0xd; 0xa si
+ * >0xd @0x518e4-0a; sprintf(namebuf, "%s %d%s",
+ * getLocalizedString("KEY_STR_47"), (s8)rate, "%") @0x51926 ("%"@
+ * 0x75ed0); str (namebuf, split, ybase+0x1c, 1) @0x51934. Linea de
+ * probabilidad: strcpy(namebuf, key) @0x51970 con key = KEY_STR_44 si
+ * id == 0x31c (rsbs+adcs @0x5193e-46) o (s8)P[0xc] < 0 o <= 5;
+ * KEY_STR_45 si <= 0xa; KEY_STR_46 resto; str (namebuf, split,
+ * ybase+0x30, 1) @0x51990. e9d0 < 0 @0x5197e: setColor(0xa2f6ff);
+ * str "KEY_STR_42" (split+0xc, ybase-1, 1) @0x51990. Tail: width box
+ * (split, ybase+0x56, 0x88, 1, 0x10) @0x519a4; setColor((u8)e9d0 >
+ * 0x7f ? 0xaaaaaa : 0xd8ff) @0x519b6; str "KEY_STR_43" (split,
+ * ybase+0x58, 1) @0x519c6; drawCancelButton (bl 0x60bdc @0x519ca):
+ * touch-only, omitido. EXIT @0x519ce-d0. Hooks NULL = solo registro;
+ * sustituciones documentadas: P NULL -> sel 0, color 0 y nombres ""
+ * (el original no tiene gate). */
+void shop_draw_forge_inchant(Shop *s);
+
 #endif /* SHOP_H */

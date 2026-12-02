@@ -50,6 +50,14 @@
  *   k*0x6a para TODO k = -128..127. sid: i16 en stashItemInven 0x11ebc4
  *   en TODOS los offsets k*0x6a (k = -128..127).
  *
+ * Modo unidad 9 (inGameMenuEquipItemTouch @0x46034):
+ *   ingm equiptouch <tx> <ty> <tstate> <a3e> <eddc> <id> <scrA> <scrW>
+ *
+ *   tx/ty/tstate: struct touch *(0x1066d0). a3e: 0x10ea3e (u8, s8).
+ *   eddc: 0x10eddc inicial. id: i16 en la base equip 0x11e872
+ *   (g_ebase+0x4000) en TODOS los offsets k*0x6a (k = -128..127).
+ *   scrA/scrW: *(0x1ec188)/(*(0x1ec190)).
+ *
  *   tx/ty/tstate: struct touch *(0x1066d0) (readyTouchPress @0x32d60
  *   = (tstate != 0)). pad: isPad() @0x7c090 (0 = no pad).
  *   tab: 0x10ea3a (lista activa: 0=records, 1=stuff, 2=card). a3b:
@@ -321,6 +329,65 @@ static int run_stashtouch_mode(int argc, char **argv)
            m->pending_play_status, m->g_10edf1);
     printf("sortn=%d sortp=%d biwt=%d biwta=%d biwtb=%d play=%d,%d,%d\n",
            m->sort_all_item_inven_count, m->sort_all_item_inven_param,
+           m->biw_touch2_count, m->biw_touch2_a, m->biw_touch2_b,
+           m->play_count, m->last_play_id, m->last_play_flag);
+    ingamemenu_free(m);
+    return 0;
+}
+
+/* ---- modo unidad 9 (inGameMenuEquipItemTouch @0x46034) ----
+ * ingm equiptouch <tx> <ty> <tstate> <a3e> <eddc> <id> <scrA> <scrW>
+ *
+ * a3e: global 0x10ea3e (u8, slot equip seleccionado; leido como s8).
+ * eddc: estado 0x10eddc. id: i16 inyectado en base + k*0x6a (k =
+ * -128..127) de la base equip 0x11e872 (g_ebase+0x4000, misma del
+ * modo eqkey). scrA/scrW: 0x1ec188/0x1ec190. */
+static int run_equiptouch_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[8], i, k;
+    unsigned char *base = g_ebase + 0x4000;
+
+    if (argc != 10) {
+        fprintf(stderr, "uso: %s equiptouch tx ty tstate a3e eddc id "
+                "scrA scrW\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 8; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[2] < 0 || v[2] > 0xff || v[3] < 0 || v[3] > 0xff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < -0x8000 || v[5] > 0x7fff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    memset(g_ebase, 0, sizeof g_ebase);
+    for (k = -128; k < 128; k++)
+        *(int16_t *)(base + k * 0x6a) = (int16_t)v[5];
+
+    memset(g_touch, 0, sizeof g_touch);
+    *(int *)(g_touch + 0) = v[0];
+    *(int *)(g_touch + 4) = v[1];
+    g_touch[0x10] = (unsigned char)v[2];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->touch_1066d0 = g_touch;
+    m->g_10ea3e = (uint8_t)v[3];
+    m->g_10eddc = v[4];
+    m->hero = base;
+    m->screen_a = v[6];
+    m->scrwidth = v[7];
+
+    ingamemenu_equip_item_touch(m);
+
+    printf("eddc=%d a3e=%u ptr=%d diy2=%d binfo=%d gil=%d popup=%d "
+           "pstat=%d\n",
+           m->g_10eddc, m->g_10ea3e, m->g_10ea58,
+           m->scroll_start_y2, m->button_info_index,
+           m->get_item_list_count, m->popup_type,
+           m->pending_play_status);
+    printf("biwt=%d biwta=%d biwtb=%d play=%d,%d,%d\n",
            m->biw_touch2_count, m->biw_touch2_a, m->biw_touch2_b,
            m->play_count, m->last_play_id, m->last_play_flag);
     ingamemenu_free(m);
@@ -663,6 +730,8 @@ int main(int argc, char **argv)
         return run_stashkey_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "stashtouch") == 0)
         return run_stashtouch_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "equiptouch") == 0)
+        return run_equiptouch_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

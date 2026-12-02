@@ -31,7 +31,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | EFECTOS/PARTICULAS | 30 | 5 | 25 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 82 | 35 | 0 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 27 | 27 | 0 | 0 |
-| INVENTARIO/EQUIPO | 67 | 43 | 24 | 0 | 0 |
+| INVENTARIO/EQUIPO | 67 | 44 | 23 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 21 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 9 | 0 | 26 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **580** | **445** | **302** | **165** |
+| **TOTAL** | **1492** | **581** | **444** | **302** | **165** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -574,7 +574,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5f9b8 | 0x6f9b8 | `stripItem` | FALTANTE | — |
 | 0x63150 | 0x73150 | `useItem` | FALTANTE | — |
 
-### INVENTARIO/EQUIPO — 67 funciones (portadas 43, faltantes 24)
+### INVENTARIO/EQUIPO — 67 funciones (portadas 44, faltantes 23)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -617,7 +617,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3e4ac | 0x4e4ac | `handleItemInvenPopup` | FALTANTE | — |
 | 0x1fa28 | 0x2fa28 | `handlePutCouponItemToInven` | FALTANTE | — |
 | 0x3571c | 0x4571c | `inGameMenuEquipItemKey` | PORTADA | ingamemenu.c, ingamemenu.h, main.c (B2 u22; jt1/jt2 case_uqi decodificadas, quirk sbcs 3<->4 en ambos cursores; getItemList @0x643b4 via hook) |
-| 0x36034 | 0x46034 | `inGameMenuEquipItemTouch` | FALTANTE | — |
+| 0x36034 | 0x46034 | `inGameMenuEquipItemTouch` | PORTADA | u27 agent/bravo |
 | 0x3543c | 0x4543c | `inGameMenuItemInvenKey` | PORTADA | ingamemenu.c, ingamemenu.h, main.c (B2 u23; 3 listas records/stuff/card, epilogo de cursores 0x8000000f; sortAllItemInven via hook) |
 | 0x35d14 | 0x45d14 | `inGameMenuItemInvenTouch` | PORTADA | ingamemenu.c, ingamemenu.h, main.c (B2 u24; tabs/sort/rejilla 4x4/paginas isPad/boton salir; buttonInfoWindowTouch2 via hook) |
 | 0x3c3a4 | 0x4c3a4 | `inGameMenuStashKey` | PORTADA | ingamemenu.c, ingamemenu.h (B2 u25; cursores duales A/B 0x10ea51/0x10ea4d con limites asimetricos (s8)uvar2*4-1/-4 vs stashInvenMaxSize; select escribe 0x11ebc4+off en 0x10ea58; sort(1) via hook; salida setGameStatusGamePlaying(1)+setGamePlayStatus(2)+play(0x1c,0)) |

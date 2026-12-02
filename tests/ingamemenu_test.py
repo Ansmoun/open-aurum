@@ -1383,6 +1383,103 @@ def run_eqkey(status, bkey, kc, a3e, e98b, item_id):
     return r.stdout
 
 
+# --------------------------------------- unidad 9: EquipItemTouch @0x36034
+# Rejilla 3x3 @0x46052..4610c: i = 0..8, i == 4 SKIPPED (cmp/beq
+# @0x46052..54, celda central sin rect). x = (i%3)*0x29 + xoff + 0x3e
+# (xoff = (s8)rodata[0x877dc+i+0xc] para i=3..5: bytes ELF 0x777eb..ed =
+# 0xe0/0x00/0x20 = -32/0/+32; r7 = word(ELF 0x36178) + 0x46054 = 0x877dc),
+# y = (i/3)*0x2c + 0x3c, 0x22 x 0x28 (closePointToRect @0x32fac bl
+# 0x460aa). Slot = i (i<=4) o i-1 (i>4) @0x4608a..92.
+
+
+def run_equiptouch(tx, ty, tstate, a3e, eddc, iid, scrA, scrW):
+    args = [BIN, "equiptouch", str(tx), str(ty), str(tstate), str(a3e),
+            str(eddc), str(iid), str(scrA), str(scrW)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (tx, ty, a3e, r.stderr)
+    return r.stdout
+
+
+def mirror_equiptouch(tx, ty, tstate, a3e, eddc, iid, scrA, scrW):
+    """Espejo 1:1 de inGameMenuEquipItemTouch @ELF 0x36034. iid se
+    inyecta en TODAS las posiciones 0x11e872 + k*0x6a (k = -128..127):
+    cualquier ldrsh [base + off] del binario lee iid."""
+    gil = 0
+    popup = -1
+    plays = [0, 0, 0]
+    pstat = 0
+    biwt = biwta = biwtb = 0
+    ptr = 0
+    diy2 = 0
+    binfo = 0
+    out_a3e = a3e
+    out_eddc = eddc
+
+    if tstate != 0:                              # readyTouchPress @0x46042..4a
+        return {"eddc": eddc, "a3e": a3e, "ptr": 0, "diy2": 0, "binfo": 0,
+                "gil": 0, "popup": -1, "pstat": 0, "biwt": 0, "biwta": 0,
+                "biwtb": 0, "play": [0, 0, 0]}
+
+    for i in range(9):                           # @0x46052..4610c
+        if i == 4:                               # cmp #4; beq 0x46108
+            continue
+        xoff = 0                                 # str #0 [sp,#8] @0x46056..5a
+        if 0 <= i - 3 <= 2:                      # subs/cmp #2/bhi
+            xoff = s8((0xE0, 0x00, 0x20)[i - 3])  # ldrb+sxtb @0x46060..68
+        rx = (i % 3) * 0x29 + 0x43 + xoff - 5    # muls/adds#0x43/subs#5
+        ry = (i // 3) * 0x2c + 0x3c              # div/muls#0x2c/adds#0x3c
+        if touch_in_box(tx, ty, rx, ry, 0x22, 0x28) == 0:
+            continue                             # beq 0x46108 @0x460ae..b0
+        idx = i - 1 if i > 4 else i              # str i / str i-1 @0x4608a..92
+        out_a3e = u8(idx)                        # strb @0x460c0
+        off = s8(out_a3e) * 0x6A                 # lsls/asrs/muls @0x460c2..ca
+        ptr = 0x11E872 + off                     # adds/str @0x460ce..d2
+        if iid < 0:                              # ldrsh/bge @0x460d4..d8
+            gil = 1                              # bl 0x743b4 @0x460da
+            popup = 0x0B                         # movs r0,#0xb; bl 0x39e14
+        else:
+            out_eddc = 1                         # movs r2,#1; str @0x460e8..ee
+            binfo = 0                            # bl 0x39b5c @0x460f0
+            diy2 = 0x3E                          # bl 0x3cba0 @0x460f4..f6
+            ptr = 0x11E872 + 0x6A * s8(out_a3e)  # ldrsb/muls/adds/str
+        plays = [1, 0x1B, 0]                     # b 0x46136: play(0x1b,0)
+        return {"eddc": out_eddc, "a3e": out_a3e, "ptr": ptr, "diy2": diy2,
+                "binfo": binfo, "gil": gil, "popup": popup, "pstat": pstat,
+                "biwt": 0, "biwta": 0, "biwtb": 0, "play": plays}
+
+    # boton salir @0x4610e..32: rect (*(0x1ec190)-0x28, 0, 0x28, 0x28)
+    if touch_in_box(tx, ty, scrW - 0x28, 0, 0x28, 0x28) != 0:
+        pstat = 4                                # movs r0,#4; bl 0x32850
+        # changeInGameMenu(0x1c, 0) @0x3cbb0: caso 0x1c con init=0 hace
+        # a3e = *(u8*)0x10e98a, setPopupType(0) y eddc = 0 (ver mirror_change).
+        g = st_new([0] * 10)
+        g["eddc"] = eddc
+        g["a3e"] = a3e
+        mirror_change(g, 0x1C, 0, [0] * 10, bytes(0xB0))
+        plays = [1, 0x1B, 0]                     # play(0x1b,0) @0x46136..3a
+        return {"eddc": g["eddc"], "a3e": g["a3e"], "ptr": ptr,
+                "diy2": diy2, "binfo": binfo, "gil": gil,
+                "popup": g["popup"], "pstat": pstat, "biwt": 0,
+                "biwta": 0, "biwtb": 0, "play": plays}
+
+    # cola sin hit @0x46140..6c: gate eddc==1; id = ldrsh [0x11e872 +
+    # 0x6a*(s8)(u8)*0x10ea3e]; id<0 -> return; si no biwTouch2(scrA+0xa,0x1e)
+    if eddc != 1:                                # ldr/cmp/bne @0x46144..48
+        return {"eddc": eddc, "a3e": a3e, "ptr": 0, "diy2": 0, "binfo": 0,
+                "gil": 0, "popup": -1, "pstat": 0, "biwt": 0, "biwta": 0,
+                "biwtb": 0, "play": [0, 0, 0]}
+    if iid < 0:                                  # ldrsh/blt @0x4615c..60
+        return {"eddc": eddc, "a3e": a3e, "ptr": 0, "diy2": 0, "binfo": 0,
+                "gil": 0, "popup": -1, "pstat": 0, "biwt": 0, "biwta": 0,
+                "biwtb": 0, "play": [0, 0, 0]}
+    biwt = 1                                     # bl 0x45924 @0x4616c
+    biwta = scrA + 0xA                           # adds #0xa @0x4616a
+    biwtb = 0x1E                                 # movs r1,#0x1e @0x46164
+    return {"eddc": eddc, "a3e": a3e, "ptr": 0, "diy2": 0, "binfo": 0,
+            "gil": 0, "popup": -1, "pstat": 0, "biwt": biwt,
+            "biwta": biwta, "biwtb": biwtb, "play": [0, 0, 0]}
+
+
 def parse(out):
     g = {}
     for line in out.strip().splitlines():
@@ -2198,6 +2295,54 @@ def main():
         exp = mirror_stashtouch(tx, ty, tstate, pad, tab, a3b, a51, a4d,
                                 e3e, e3d, e989, eddc, sA, sB, sW, counts,
                                 smax, ids, sid)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # ------------------- unidad 9: inGameMenuEquipItemTouch @0x36034
+    # Rects de la rejilla (x = (i%3)*0x29 + xoff + 0x3e, y = (i/3)*0x2c +
+    # 0x3c, 0x22x0x28; xoff: i=3 -> -32, i=5 -> +32; i=4 sin rect). Punto
+    # de toque = centro del rect de cada i. EQA/EQW = 0x1ec188/0x1ec190.
+    EQA, EQW = 480, 480
+    EQ_IDOK, EQ_IDNEG = 21, -9
+    EQTOUCH = [
+        # readyTouchPress: tstate != 0 -> return inmediato
+        (0x4f, 0x50, 1, 0, 0, EQ_IDOK, EQA, EQW),
+        # rejilla: hits de las 8 celdas activas (i=4 sin rect), id>=0
+        (0x4f, 0x50, 0, 0, 0, EQ_IDOK, EQA, EQW),    # i=0 -> slot 0
+        (0x78, 0x50, 0, 7, 0, EQ_IDOK, EQA, EQW),    # i=1 -> slot 1
+        (0xa1, 0x50, 0, 0, 1, EQ_IDOK, EQA, EQW),    # i=2 -> slot 2
+        (0x2f, 0x7c, 0, 0, 0, EQ_IDOK, EQA, EQW),    # i=3 (xoff -32) -> 3
+        (0xc1, 0x7c, 0, 0, 0, EQ_IDOK, EQA, EQW),    # i=5 (xoff +32) -> 4
+        (0x4f, 0xa8, 0, 0, 0, EQ_IDOK, EQA, EQW),    # i=6 -> slot 5
+        (0x78, 0xa8, 0, 7, 1, EQ_IDOK, EQA, EQW),    # i=7 -> slot 6
+        (0xa1, 0xa8, 0, 0, 0, EQ_IDOK, EQA, EQW),    # i=8 -> slot 7
+        # rejilla: id < 0 -> getItemList + setPopupType(0xb) + play
+        (0x4f, 0x50, 0, 0, 1, EQ_IDNEG, EQA, EQW),
+        (0xc1, 0x7c, 0, 0, 0, EQ_IDNEG, EQA, EQW),
+        # esquinas exactas de rects (borde inclusivo del closePointToRect)
+        (0x3e, 0x3c, 0, 0, 0, EQ_IDOK, EQA, EQW),    # i=0 esquina
+        (0xb0 + 0x21, 0x68 + 0x27, 0, 0, 0, EQ_IDOK, EQA, EQW),  # i=5 borde
+        # fuera de la rejilla, sin salir: celda central i=4 y huecos
+        (0x78, 0x7c, 0, 2, 1, EQ_IDOK, EQA, EQW),    # centro (i=4) sin rect
+        (0x01, 0x01, 0, 0, 0, EQ_IDOK, EQA, EQW),
+        # boton salir: rect (scrW-0x28, 0, 0x28, 0x28) -> pstat 4 + change
+        (EQW - 0x28 + 0x10, 0x10, 0, 3, 1, EQ_IDOK, EQA, EQW),
+        (EQW - 0x28, 0x00, 0, 0, 0, EQ_IDOK, EQA, EQW),   # esquina salir
+        (EQW - 0x29, 0x10, 0, 5, 1, EQ_IDOK, EQA, EQW),   # fuera (x-1)
+        # cola sin hit: eddc==1 + id>=0 -> buttonInfoWindowTouch2(scrA+0xa)
+        (250, 250, 0, 4, 1, EQ_IDOK, EQA, EQW),
+        (250, 250, 0, 0xFF, 1, EQ_IDOK, EQA, EQW),   # a3e hostil (s8 -1)
+        (250, 250, 0, 7, 1, EQ_IDOK, EQA, EQW),
+        # cola sin hit: eddc != 1 -> nada
+        (250, 250, 0, 4, 0, EQ_IDOK, EQA, EQW),
+        (250, 250, 0, 4, 2, EQ_IDNEG, EQA, EQW),
+        # cola sin hit: id < 0 -> return sin biwTouch2
+        (250, 250, 0, 4, 1, EQ_IDNEG, EQA, EQW),
+    ]
+    for case in EQTOUCH:
+        (tx, ty, tstate, a3e, eddc, iid, eqa, eqw) = case
+        got = parse(run_equiptouch(tx, ty, tstate, a3e, eddc, iid, eqa, eqw))
+        exp = mirror_equiptouch(tx, ty, tstate, a3e, eddc, iid, eqa, eqw)
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 

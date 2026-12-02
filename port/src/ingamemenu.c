@@ -1954,3 +1954,92 @@ void ingamemenu_stash_touch(InGameMenu *m)
     }
     do_biw_touch2(m, m->screen_a + 0xa, 0x1e); /* @0x4cd2a..32 */
 }
+
+/* ---- unidad 9: inGameMenuEquipItemTouch @0x46034 (Ghidra; ELF 0x36034) - */
+
+/* inGameMenuEquipItemTouch @0x46034 (ELF 0x36034). r6 = getTouchEvent()
+ * @0x32e24 (bl 0x46038); r4 = ancla GOT 0x89eb4 (word(ELF 0x36174) +
+ * 0x46044 = 0x00043e70 + 0x46044). readyTouchPress @0x32d60 (bl
+ * 0x46042): != 0 -> return (b 0x46170 @0x4604a). Rejilla 3x3 de la
+ * pantalla equip-item: i = 0..8, i == 4 SKIPPED (cmp/beq @0x46052..54,
+ * centro sin rect). x = (i%3)*0x29 + xoff + 0x3e con xoff = 0 para
+ * i<3, (s8)rodata[0x877dc+i+0xc] para i=3..5 (bytes ELF 0x777eb/ec/ed
+ * = -32/0/+32; r7 = word(ELF 0x36178) + 0x46054 = 0x00041788 +
+ * 0x46054 = 0x877dc; adds r5,r7; ldrb [r3,#0xc] @0x46060..62), y =
+ * (i/3)*0x2c + 0x3c, w = 0x22, h = 0x28 (closePointToRect @0x32fac bl
+ * 0x460aa). Slot selecionado = i (i<=4) o i-1 (i>4) @0x4608a..92.
+ * Detalle completo en docs/contract_ingamemenu.md SS14. */
+void ingamemenu_equip_item_touch(InGameMenu *m)
+{
+    static const int8_t row_xoff[3] = { -32, 0, 32 }; /* ELF 0x777eb..ed */
+    const uint8_t *t, *base;
+    int x, y, i, idx, off, id;
+
+    if (m->touch_1066d0 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    t = m->touch_1066d0;
+    x = (int)((const uint32_t *)t)[0];      /* ldr r0,[r6] @0x4609c */
+    y = (int)((const uint32_t *)t)[1];      /* ldr r1,[r6,#4] @0x4609e */
+    if (t[0x10] != 0)                       /* readyTouchPress @0x46042..4a */
+        return;
+
+    for (i = 0; i < 9; i++) {               /* loop @0x46052..4610c */
+        int xoff = 0, rx, ry;
+
+        if (i == 4)                         /* cmp #4; beq 0x46108 */
+            continue;
+        if ((unsigned)(i - 3) <= 2)         /* subs/cmp #2/bhi @0x46058..5e */
+            xoff = row_xoff[i - 3];         /* ldrb+sxtb @0x46060..68 */
+        rx = (i % 3) * 0x29 + 0x43 + xoff;  /* idivmod/muls/adds @0x4606e..7c */
+        ry = (i / 3) * 0x2c;                /* div/muls @0x46082..88 */
+        if (touch_in_box(x, y, rx - 5, ry + 0x3c, 0x22, 0x28) == 0)
+            continue;                       /* bl 0x32fac; beq 0x46108 */
+        idx = (i > 4) ? i - 1 : i;          /* str/str i-1 @0x4608a..92 */
+        if (m->hero == NULL)
+            return;                         /* AVISO: base siempre valida */
+        base = m->hero;                     /* *(GOT 0x795c0) = 0x11e872 */
+        m->g_10ea3e = (uint8_t)idx;         /* strb @0x460c0 (u8) */
+        off = (int)(int8_t)(uint8_t)idx * 0x6a; /* lsls/asrs/muls @0x460c2..ca */
+        m->g_10ea58 = 0x11e872 + off;       /* adds/str @0x460ce..d2 */
+        id = iitouch_id_at(base, off);      /* ldrsh [r3,r6] @0x460d4 */
+        if (id < 0) {                       /* cmp/bge @0x460d6..d8 */
+            do_get_item_list(m);            /* bl 0x743b4 @0x460da */
+            call_set_popup_type(m, 0xb);    /* movs r0,#0xb; bl 0x39e14 */
+        } else {
+            m->g_10eddc = 1;                /* movs r2,#1; str @0x460e8..ee */
+            m->button_info_index = 0;       /* movs r0,#0; bl 0x39b5c @0x460f0 */
+            set_draw_item_info_start_y2(m, 0x3e); /* movs r0,#0x3e; bl 0x3cba0 */
+            m->g_10ea58 = 0x11e872 +        /* ldrsb/muls/adds/str @0x460fa..6104 */
+                          0x6a * (int)(int8_t)m->g_10ea3e;
+        }
+        do_play(m, 0x1b, 0);                /* b 0x46136: movs/bl 0x68a20 */
+        return;                             /* b 0x46170 @0x4613e */
+    }
+
+    /* boton salir @0x4610e..32: rect (*(int*)0x1ec190 - 0x28, 0, 0x28,
+     * 0x28) (slot 0xfffff344 -> 0x1ec190; ldm r6!,{r0,r1} @0x46110 relee
+     * touch x/y; w/h = 0x28 en pila @0x46116..1a). Hit ->
+     * setGamePlayStatus(4) @0x32850 + changeInGameMenu(0x1c,0) @0x3cbb0
+     * + play(0x1b,0) @0x46136. */
+    if (touch_in_box(x, y, m->scrwidth - 0x28, 0, 0x28, 0x28) != 0) {
+        m->pending_play_status = 4;         /* movs r0,#4; bl 0x32850 @0x46128..2a */
+        ingamemenu_change(m, 0x1c, 0);      /* movs r0,#0x1c; bl 0x3cbb0 @0x4612e..32 */
+        do_play(m, 0x1b, 0);                /* movs r0,#0x1b; bl 0x68a20 @0x46136..3a */
+        return;                             /* b 0x46170 @0x4613e */
+    }
+
+    /* cola sin hit @0x46140..6c: gate *(int*)0x10eddc == 1 (ldr/cmp/bne
+     * @0x46144..48); id = ldrsh [*(GOT 0x795c0) + 0x6a*(s8)(u8)
+     * *0x10ea3e] (ldrb/lsls/asrs/muls/ldrsh @0x46154..5c); id<0 ->
+     * return; si no buttonInfoWindowTouch2 @bl 0x45924 con r0 =
+     * *(int*)0x1ec188 + 0xa (adds @0x4616a) y r1 = 0x1e. */
+    if (m->g_10eddc != 1)
+        return;                             /* b 0x46170 @0x46148 */
+    if (m->hero == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    off = (int)(int8_t)m->g_10ea3e * 0x6a;  /* ldrb+sxtb/muls @0x46154..5a */
+    id = iitouch_id_at(m->hero, off);       /* ldrsh [r2,r3] @0x4615c */
+    if (id < 0)
+        return;                             /* blt 0x46170 @0x4615e..60 */
+    do_biw_touch2(m, m->screen_a + 0xa, 0x1e); /* @0x46162..6c */
+}

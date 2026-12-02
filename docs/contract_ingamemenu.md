@@ -831,3 +831,91 @@ setGamePlayStatus @0x32850, play @0x68a20, buttonInfoWindowTouch2
   las posiciones `k*0x6a` (k = -128..127) y el sid del stash en
   `g_stash+0x4000 + k*0x6a`. Suite: 677 checks OK (613 + 64).
 - **PENDIENTE**: el draw de la pantalla Stash (draw-heavy, regla 6).
+
+## 14. Unidad 9: inGameMenuEquipItemTouch @0x46034 (ELF 0x36034..0x36172)
+
+Dispatcher de touch de la pantalla equip-item (pareja touch de la
+unidad 4). Ancla GOT: `r4 = word(ELF 0x36174) + 0x46044 = 0x00043e70 +
+0x46044 = 0x89eb4` (misma ancla de las unidades 4/5/6/7/8). Prologo
+`push {r4,r5,r6,r7,lr}; sub sp,#0x14` @0x46034..36; epilogo `add
+sp,#0x14; pop` @0x46170..72. Literal pool al final: 0x46174..0x46194
+(DAT_00046174..94). Segunda ancla rodata: `r7 = word(ELF 0x36178) +
+0x46054 = 0x00041788 + 0x46054 = 0x877dc` (bytes de offset X de la fila
+central). getTouchEvent @0x32e24 (bl 0x46038; r6), readyTouchPress
+@0x32d60 (bl 0x46042; != 0 -> return b 0x46170 @0x4604a),
+closePointToRect @0x32fac, __aeabi_idivmod @0x7ea94, __divsi3 @0x7e9b8,
+getItemList @0x743b4, setPopupType @0x39e14, setButtonInfoIndex
+@0x39b5c, setDrawItemInfoStartY2 @0x3cba0, setGamePlayStatus @0x32850,
+changeInGameMenu @0x3cbb0, play @0x68a20, buttonInfoWindowTouch2
+@0x45924.
+
+- **Slots GOT** (slot_ghidra = 0x89eb4 + word con signo; slot_elf =
+  slot_ghidra - 0x10000; global = *(slot)):
+  | pool | word | slot ELF | global |
+  |---|---|---|---|
+  | 0x3617c | 0xfffff83c | 0x796f0 | 0x10ea3e (slot equip, u8) |
+  | 0x36180 | 0xfffff770 | 0x79624 | 0x10ea58 (ptr trabajo) |
+  | 0x36184 | 0xfffff70c | 0x795c0 | 0x11e872 (equipItemInven base) |
+  | 0x36188 | 0xfffff850 | 0x79704 | 0x10eddc (eddc) |
+  | 0x3618c | 0xfffff344 | 0x791f8 | 0x1ec190 (scrwidth) |
+  | 0x36190 | 0xfffff35c | 0x79210 | 0x1ec188 (screen_a) |
+  (6 slots; los mismos globals que la unidad 4 salvo 0x1ec190/0x1ec188.)
+- **Rejilla 3x3** @0x46052..4610c: i = 0..8 con `cmp r5,#4; beq 0x46108`
+  @0x46052..54 — la celda central (i = 4) NO tiene rect (es el cuerpo
+  del paperdoll). Para i != 4:
+  - xoff: `subs r3,r5,#3; cmp r3,#2; bhi` @0x46058..5e — solo i = 3..5
+    carga `(s8)rodata[0x877dc + i + 0xc]` (adds r5,r7; ldrb [r3,#0xc]
+    @0x46060..62): bytes ELF 0x777eb/ec/ed = 0xe0/0x00/0x20 =
+    -32/0/+32. Para i = 0..2: `str r1(0),[sp,#8]` @0x46056..5a.
+  - x = `(i%3)*0x29 + xoff + 0x3e` (idivmod @0x7ea94 bl 0x4606e; muls
+    #0x29 @0x46072..74; adds #0x43 @0x46078; adds xoff @0x4607c; subs #5
+    @0x460a6); y = `(i/3)*0x2c + 0x3c` (__divsi3 @0x7e9b8 bl 0x46082;
+    muls #0x2c @0x46086..88; adds #0x3c @0x46096); w = 0x22, h = 0x28
+    (pila @0x4609a..a4). closePointToRect(touch.x, touch.y, ...) bl
+    0x460aa; `beq 0x46108` @0x460ae..b0.
+  - Slot seleccionado: `str r5,[sp,#8]` (local_20 = i) @0x4608a y si
+    `cmp r5,#4; ble` falla (i > 4): `subs r1,r5,#1; str` @0x46090..92 —
+    idx = i para i <= 4, i-1 para i > 4 (i = 5..8 -> 4..7).
+- **Camino hit** @0x460b2..46136:
+  1. `*0x10ea3e = (u8)idx` (ldr slot 0x3617c; lsls/lsrs #0x18; strb
+     @0x460b8..c0).
+  2. off = `0x6a * (s8)idx` (lsls/asrs #0x18; muls #0x6a @0x460c2..ca);
+     base = *(slot 0x36184) = 0x11e872 (ldr r6 @0x460ce);
+     `*0x10ea58 = base + off` (adds/str @0x460d0..d2, simbolico).
+  3. id = `ldrsh [off + base]` @0x460d4; `cmp #0; bge` @0x460d6..d8.
+  4. id < 0: getItemList (bl 0x743b4 @0x460da) + setPopupType(0xb)
+     (movs r0,#0xb; bl 0x39e14 @0x460de..e0); b 0x46136.
+  5. id >= 0: `*0x10eddc = 1` (ldr slot 0x36188; movs r2,#1; str
+     @0x460e6..ee); setButtonInfoIndex(0) (movs r0,#0; bl 0x39b5c
+     @0x460f0); setDrawItemInfoStartY2(0x3e) (movs r0,#0x3e; bl 0x3cba0
+     @0x460f4..f6); reescritura `*0x10ea58 = 0x11e872 + 0x6a*(s8)(u8)
+     *0x10ea3e` (ldrsb [r7,r3] @0x460fc; muls/adds/str @0x460fe..6104).
+  6. Ambos caminos: play(0x1b, 0) @0x46136..3a (b 0x46136 desde 0x460e4/
+     0x46106); b 0x46170 (return).
+- **Boton salir** @0x4610e..32: rect `(*(int*)0x1ec190 - 0x28, 0, 0x28,
+  0x28)` (ldr slot 0x3618c; ldm r6!,{r0,r1} relee touch @0x46110; subs
+  #0x28 @0x4611c; w/h = 0x28 en pila @0x46116..1a). Hit ->
+  setGamePlayStatus(4) (movs r0,#4; bl 0x32850 @0x46128..2a) +
+  changeInGameMenu(0x1c, 0) (movs r0,#0x1c; movs r1,#0; bl 0x3cbb0
+  @0x4612e..32) + play(0x1b, 0) @0x46136..3a; return. Difiere de la
+  unidad 4 (kc 0x30: changeInGameMenu + play(0x1c,0), SIN
+  setGamePlayStatus) y de la unidad 8 (pstat 2 + play 0x1b + 0x10edf1=2,
+  SIN changeInGameMenu).
+- **Cola sin hit** @0x46140..6c: gate `*(int*)0x10eddc == 1` (ldr slot
+  0x36188; ldr/cmp/bne @0x46142..48); id = `ldrsh [base + 0x6a*(s8)(u8)
+  *0x10ea3e]` (ldr slot 0x3617c @0x46150; ldrb @0x46154; lsls/asrs #0x18
+  @0x46156..58; muls #0x6a @0x4615a; ldrsh [r2,r3] @0x4615c);
+  `cmp #0; blt 0x46170` @0x4615e..60; si no buttonInfoWindowTouch2
+  (r0 = *(int*)0x1ec188 + 0xa (ldr slot 0x36190 @0x46166; ldr; adds
+  #0xa @0x4616a), r1 = 0x1e (movs @0x46164); bl 0x45924 @0x4616c).
+- **AVISOs**: base 0x11e872 (GOT 0x795c0) siempre valida en el original
+  — el port usa m->hero (misma inyectable de la unidad 4) con retorno
+  temprano + AVISO si NULL; el id de la cola se lee en base +
+  (s8)(u8)*0x10ea3e, con 0x10ea3e hostile puede leer fuera de los 8
+  records (el golden cubre offsets k*0x6a para k = -128..127).
+- **Golden**: modo `equiptouch` de tests/ingamemenu_golden.c (argc 10)
+  + `mirror_equiptouch` + 24 casos en tests/ingamemenu_test.py (EQA =
+  EQW = 480; iid en TODAS las posiciones `g_ebase+0x4000 + k*0x6a`, k =
+  -128..127). Suite: 701 checks OK (677 + 24).
+- **PENDIENTE**: el draw de la pantalla equip-item (draw-heavy, regla
+  6); QUICKSLOTS (2/10 portados) como siguiente frente de la lane B2.

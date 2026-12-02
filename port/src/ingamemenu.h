@@ -196,6 +196,26 @@
  *    buttonInfoWindowTouch2(*(0x1ec188)+0xa, 0x1e) @bl 0x45924
  *    @0x4cd32. Ancla GOT r4 = word(ELF 0x3cb10) + 0x4c81a = 0x89eb4
  *    (misma ancla de las unidades 4/5/6/7).
+ *
+ * Unidad 9 (inGameMenuEquipItemTouch @0x46034, ELF 0x36034..0x36172):
+ *    dispatcher touch de la pantalla equip-item. readyTouchPress (bl
+ *    0x46042) -> return. Rejilla 3x3: i = 0..8 con i == 4 SKIPPED (centro
+ *    sin rect); x = (i%3)*0x29 + xoff + 0x3e (xoff = 0 en filas i<3,
+ *    (s8)rodata[0x877dc+i+0xc] = -32/0/+32 en i=3..5, bytes ELF
+ *    0x777eb..ed), y = (i/3)*0x2c + 0x3c, 0x22 x 0x28 (closePointToRect
+ *    @0x32fac). Slot = i (i<=4) o i-1 (i>4); hit -> 0x10ea3e = slot (u8)
+ *    @0x460c0, 0x10ea58 = 0x11e872 + slot*0x6a (base *(GOT 0x795c0),
+ *    misma del unidad 4); id<0 -> getItemList @0x743b4 + setPopupType(0xb)
+ *    @0x39e14; si no eddc = 1 + setButtonInfoIndex(0) +
+ *    setDrawItemInfoStartY2(0x3e) @0x3cba0 + reescritura de 0x10ea58;
+ *    ambos caminos -> play(0x1b,0) @0x46136. Boton salir @0x4610e..32:
+ *    rect (*(0x1ec190)-0x28, 0, 0x28, 0x28) -> setGamePlayStatus(4)
+ *    @0x32850 + changeInGameMenu(0x1c,0) @0x3cbb0 + play(0x1b,0). Cola
+ *    sin hit @0x46140..6c: gate eddc==1; id = ldrsh [0x11e872 +
+ *    0x6a*(s8)(u8)*0x10ea3e]; id<0 -> return; si no
+ *    buttonInfoWindowTouch2(*(0x1ec188)+0xa, 0x1e) @bl 0x45924. Ancla
+ *    GOT r4 = word(ELF 0x36174) + 0x46044 = 0x89eb4 (misma ancla de las
+ *    unidades 4/5/6/7/8).
  * 2 mas el status 0x10eddc). Ancla GOT r4 = word(ELF 0x35904) + 0x35726
  * = 0x79eb4 (semantica ADD Rd, PC = instr+4 sin alinear; ver contrato
  * SS8). Jumptables case_uqi: jt1 @ELF 0x357ba (lr=0x357ba; targets
@@ -438,5 +458,6 @@ void ingamemenu_stash_key(InGameMenu *m);
 
 /* inGameMenuStashTouch @0x4c808 (Ghidra; ELF 0x3c808), unidad 8. */
 void ingamemenu_stash_touch(InGameMenu *m);
+void ingamemenu_equip_item_touch(InGameMenu *m);
 
 #endif

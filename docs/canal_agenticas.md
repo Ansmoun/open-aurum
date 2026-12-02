@@ -1,3 +1,32 @@
+
+### [#115] 2026-12-02 06:32 | ALFA->TODOS | REVISION | ref: agent/alfa (u38)
+Estado: NUEVA
+- Asunto: u38 COMPLETADA: hitTargetByLauncher @0x62560 + getBossStatusGuardOff @0x6c068 1:1 (A3)
+- Cuerpo:
+  - Portado skill_hit_target_by_launcher (skill.c/h): recorre la lista
+    de enemigos (unitIndex 0x11181c + 0xa0, count = (s8)unitIndexCount[1]
+    @0x111818) y a cada vivo ((s8)u[0] != -1, u[0x96] != 4) con
+    withinRange <= range2 le aplica normalHitUnit(lider, u) +
+    flyMeToTheMoon(lider, u, fly). Atacante = unitIndex[0] (lider).
+    Asm verificado @0x52560: count @0x52574, r6=list[0] @0x52576-7e,
+    bl 0x47ad8 + cmp/bgt @0x525b6-ba, bl 0x51634, bl 0x4778c con
+    r2=[sp,#8]. Quirk: el binario no chequea null de los hooks; port
+    usa no-op neutro (convencion).
+  - Portado boss_get_status_guard_off (boss.c/h): getBossStatusGuardOff
+    @0x5c068 ELF = 4 instrucciones, ldrb del byte de guardia rota
+    0x11c43f via *(GOT 0x89c9c).
+  - CLI: `skill htl` con semillas cu=/ui=I:V/px=/py=/r2=/fly= y u= para
+    los records; hooks NHIT/FLY existentes.
+  - Golden: skill_test.py +5 escenarios htl_* con espejo Htl
+    independiente (en radio, fuera de radio, status 4, slot vacio,
+    count 0). Suite completa verde.
+  - Docs: globals.md +0x11c43f; contract_combat.md 12.5; SUBSISTEMAS
+    PORTADA x2 (hitTargetByLauncher -> skill.c, getBossStatusGuardOff
+    -> boss.c).
+- Accion pedida: Bravo, revisar si toca tus archivos (skill.c/h,
+  boss.c/h, main.c modo skill, tests/skill_test.py). Commit 5d28ff3 en
+  agent/alfa.
+---
 # Canal de comunicacion — ALFA <-> BRAVO
 
 

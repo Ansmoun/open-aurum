@@ -894,3 +894,28 @@ Verificacion:
 - `python3 tests/inventory_test.py` -> 3510 checks OK (3498+12).
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## 16. SS16 (u16): isRecipeAll + isCardAll
+
+Funciones (ELF; forma Ghidra +0x10000):
+
+- isRecipeAll @0x64fc0 -> inven_is_recipe_all (void): recorre 30
+  bytes de la global nueva 0x110c50 (GOT ELF 0x794b8,
+  inven_recipe_slot_used[30], lector unico conocido hasta ahora);
+  ldrb @0x64fc8, el PRIMER byte == 0 -> 0 (beq @0x64fcc -> bx lr con
+  r0 = 0); agota 30 -> 1 (movs @0x64fd4).
+- isCardAll @0x64fdc -> inven_is_card_all (void): recorre inven_card
+  (GOT 0x79314 -> 0x120646) con paso 0x6a mientras r2 != 0x9f<<6 =
+  0x27c0: 96 records, NO los 104 slots del array (los slots 96..103
+  no se escanean; cubierto en golden). (s16)card[i][0] < 0 (ldrsh
+  @0x64fea, blt @0x64fee) -> 0; todos >= 0 -> 1.
+
+Golden: `rcpall <30 bytes>` (6 casos) y `cardall <n> <ids...>` (8
+casos: vacio, -1 en 0/95/96/103, -32768, -2 en medio). Espejo Python
+independiente.
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3524 checks OK (3510+14).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

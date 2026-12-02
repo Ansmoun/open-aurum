@@ -868,3 +868,29 @@ Verificacion:
 - `python3 tests/inventory_test.py` -> 3498 checks OK (3456+42).
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## 15. SS15 (u15): getCrystalSocketCount
+
+Funcion (ELF; forma Ghidra +0x10000):
+
+- getCrystalSocketCount @0x6436c -> inven_get_crystal_socket_count
+  (const short *rec): rec == 0 -> -1 (@0x6436e..70; -1 via
+  movs+rsbs @0x643a8..aa). id = (s16)rec[0] (ldrsh @0x64376);
+  checkEquipItem((u8)ITEM_DATA[id*9]) (bl 0x63b3c @0x64382, ITEM_DATA
+  via GOT 0x792e0) falla -> -1 (@0x64388). n = (s8)rec[2] (ldrsb
+  [r4,#4] @0x6438e: byte bajo del short 2). Loop i = 0..n-1
+  (@0x643a2): v = (s16)rec[3+i] (ldrsh [r4,#6], r4 += 2 por
+  iteracion @0x64396..9a); bit = (~v) >> 31 logico (mvns/lsrs
+  #0x1f @0x6439c..9e) = 1 sii v >= 0; count += bit (@0x643a0).
+  n <= 0 -> 0. Sin globals nuevas.
+
+Golden: modo `csk <nvals> <shorts...>` (12 casos: NULL (nvals=0),
+n=0, n con sockets vacios 0xFFFF / 0 / positivos / 0x8000, n negativo
+(0x80, 0xFF), item no equipable, rec[1] irrelevante). Espejo Python
+independiente sobre ITEM_DATA del ELF.
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3510 checks OK (3498+12).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

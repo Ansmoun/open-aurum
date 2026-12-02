@@ -975,6 +975,18 @@ int main(int argc, char **argv)
         printf("%d\n", inven_get_food_group_item_id());
         return 0;
     }
+    if (!strcmp(argv[1], "csk") && argc >= 3) {
+        int nvals = atoi(argv[2]);
+        static short vals[32];
+        int i;
+
+        if (nvals < 0 || nvals > 32 || argc != 3 + nvals)
+            return 2;
+        for (i = 0; i < nvals; i++)
+            vals[i] = (short)atoi(argv[3 + i]);
+        printf("%d\n", inven_get_crystal_socket_count(nvals ? vals : 0));
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

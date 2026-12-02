@@ -2009,6 +2009,44 @@ def main():
             assert got == want, ("food", sel, seed, got, want)
             checks += 1
 
+    # getCrystalSocketCount @0x6436c: cuenta sockets (s16) >= 0 del
+    # record (rec[0] = id equipable, (s8)rec[2] = n, sockets rec[3..]).
+    def mirror_csk(vals):
+        if not vals:
+            return -1
+        item_id = s16(vals[0] & 0xFFFF)
+        if not mirror_check_equip(ITEM_DATA[item_id * 9]):
+            return -1
+        n = s8(vals[2] & 0xFF)
+        c = 0
+        for i in range(n):
+            if s16(vals[3 + i] & 0xFFFF) >= 0:
+                c += 1
+        return c
+
+    eq_id = next(i for i in range(868)
+                 if mirror_check_equip(ITEM_DATA[i * 9]))
+    neq_id = tipos[0x12]
+    csk_cases = [
+        [],
+        [eq_id, 0, 0],
+        [eq_id, 0, 3, 0xFFFF, 0, 5],
+        [eq_id, 0, 2, 0x8000, 1],
+        [eq_id, 0, 1, 7],
+        [eq_id, 0, 128, 1, 2],
+        [eq_id, 0, 0xFF],
+        [eq_id, 0, 4, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF],
+        [eq_id, 0, 4, 1, 2, 3, 4],
+        [eq_id, 0, 4, 0xFFFF, 2, 0x8000, 4],
+        [neq_id, 0, 2, 1, 2],
+        [eq_id, -5, 2, 3, 0xFFFF],
+    ]
+    for vals in csk_cases:
+        got = int(run("csk", len(vals), *vals))
+        want = mirror_csk(vals)
+        assert got == want, ("csk", vals, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

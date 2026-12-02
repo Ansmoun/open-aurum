@@ -107,7 +107,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3fe44 | 0x4fe44 | `gemShopTouch` | FALTANTE | — |
 | 0x284bc | 0x384bc | `getCheckCraftAlchemy` | PORTADA | main.c, shop.c, shop.h |
 | 0x283a0 | 0x383a0 | `getCheckCraftCrystal` | PORTADA | main.c, shop.c, shop.h |
-| 0x6436c | 0x7436c | `getCrystalSocketCount` | FALTANTE | — |
+| 0x6436c | 0x7436c | `getCrystalSocketCount` | PORTADA | inventory.c, inventory.h |
 | 0x65dd0 | 0x75dd0 | `getItemIdInShop` | FALTANTE | — |
 | 0x63b4c | 0x73b4c | `getItemSellPrice` | PORTADA | item.c, item.h, main.c … |
 | 0x37b5c | 0x47b5c | `handleShopPopup` | PORTADA | main.c, shop.c, shop.h |

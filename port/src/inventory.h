@@ -787,3 +787,22 @@ int inven_check_use_stat_init(void);
  */
 extern short inven_current_field_map;         /* 0x110efe (GOT 0x79324) */
 int inven_get_food_group_item_id(void);
+
+/* ------------------------------------------------------------------ */
+/* SS15 (u15): getCrystalSocketCount @0x6436c (ELF; forma Ghidra
+ * +0x10000).
+ *
+ * int getCrystalSocketCount(short *rec): rec == 0 -> -1 (@0x6436e..70;
+ *   retorno -1 = movs r0,#1 + rsbs @0x643a8..aa). id = (s16)rec[0]
+ *   (ldrsh @0x64376); checkEquipItem((u8)ITEM_DATA[id*9]) (bl 0x63b3c
+ *   @0x64382, ITEM_DATA via GOT 0x792e0) falla -> -1 (@0x64388).
+ *   n = (s8)rec[2] (ldrsb [r4,#4] @0x6438e, byte bajo del short 2).
+ *   Loop r3 = 0..n-1 (@0x643a2): v = (s16)rec[3+i] (ldrsh [r4,#6] con
+ *   r4 += 2 por iteracion @0x64396..9a); bit = (~v) >> 31 logico
+ *   (mvns/lsrs #0x1f @0x6439c..9e) = 1 sii v >= 0; count += bit.
+ *   n <= 0 -> 0. Return count (int).
+ *
+ *   Sin globals nuevas. Los golden construyen el record por argv
+ *   (nvals=0 -> puntero NULL para cubrir el primer retorno).
+ */
+int inven_get_crystal_socket_count(const short *rec);

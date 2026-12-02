@@ -1845,3 +1845,29 @@ check:
     }
     return -1;                                          /* 0x63b20 */
 }
+
+/* =================== SS15 (u15): getCrystalSocketCount ================== */
+
+/* getCrystalSocketCount @0x6436c (ELF, Thumb, verificado con capstone).
+ * Ver contrato SS15 en inventory.h: rec = puntero a record de sockets
+ * de cristal (short*); cuenta los slots (s16) >= 0 entre rec[3..]. */
+int inven_get_crystal_socket_count(const short *rec)
+{
+    int i, n, count;
+
+    if (rec == 0)                                   /* subs/beq @0x6436e */
+        return -1;                                  /* movs/rsbs @0x643a8 */
+    if (!item_check_equip(ITEM_DATA[rec[0] * 9]))   /* ldrsh id @0x64376,
+                                                     * ldrsb tipo @0x64380,
+                                                     * bl 0x63b3c @0x64382 */
+        return -1;                                  /* beq @0x64388 */
+    n = (signed char)rec[2];                        /* ldrsb [r4,#4] @0x6438e */
+    count = 0;                                      /* adds r0,r3,#0 @0x64390 */
+    for (i = 0; i < n; i++) {                       /* cmp/blt @0x643a2 */
+        if ((short)rec[3 + i] >= 0)                 /* ldrsh [r4,#6] @0x64396,
+                                                     * mvns/lsrs #0x1f: bit=1
+                                                     * sii (s16)v >= 0 */
+            count++;                                /* adds r0,r0,r1 @0x643a0 */
+    }
+    return count;                                   /* pop @0x643ac */
+}

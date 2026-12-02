@@ -535,7 +535,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4bf4c | 0x5bf4c | `drawSimpleInfoAni` | FALTANTE | — |
 | 0x605c0 | 0x705c0 | `freeItemIconImgs` | FALTANTE | — |
 | 0x65964 | 0x75964 | `gatherOverlapItem` | FALTANTE | — |
-| 0x2cb90 | 0x3cb90 | `getDrawItemInfoStartY` | FALTANTE | — |
+| 0x2cb90 | 0x3cb90 | `getDrawItemInfoStartY` | PORTADA | inventory.c, inventory.h |
 | 0x2d948 | 0x3d948 | `getDrawItemInfoStartY2` | FALTANTE | — |
 | 0x63a44 | 0x73a44 | `getFoodGroupItemId` | PORTADA | inventory.c, inventory.h |
 | 0x2d968 | 0x3d968 | `getItemInfoTotalLine` | PORTADA | inventory.c, inventory.h |
@@ -567,7 +567,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x29e04 | 0x39e04 | `setDrawItemInfoStartY` | PORTADA | popup.c, popup.h, shop.c … |
 | 0x2cba0 | 0x3cba0 | `setDrawItemInfoStartY2` | PORTADA | ingamemenu.c, ingamemenu.h, shop.c … |
 | 0x64230 | 0x74230 | `setItem` | PORTADA | inventory.c, inventory.h, item.c … |
-| 0x2d958 | 0x3d958 | `setItemInfoTotalLine` | FALTANTE | — |
+| 0x2d958 | 0x3d958 | `setItemInfoTotalLine` | PORTADA | inventory.c, inventory.h |
 | 0x282f8 | 0x382f8 | `setItemSelectIndex` | FALTANTE | — |
 | 0x28d70 | 0x38d70 | `setSelectIndex` | PORTADA | ingamemenu.c, ingamemenu.h |
 | 0x4bf24 | 0x5bf24 | `setSimpleInfo` | PORTADA | reward.h, unitstatus.c, unitstatus.h … |

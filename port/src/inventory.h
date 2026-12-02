@@ -872,3 +872,25 @@ int inven_get_melting_result_item_id(int id);
  */
 extern int inven_item_info_total_line;         /* 0x10eaf4 */
 int inven_get_item_info_total_line(void);
+
+/* ------------------------------------------------------------------ */
+/* SS21 (u21): getDrawItemInfoStartY @0x2cb90 + setItemInfoTotalLine
+ * @0x2d958 (ELF; forma Ghidra +0x10000).
+ *
+ * int getDrawItemInfoStartY(void): getter puro de 5 instrucciones:
+ *   return *(u32*)0x10eaf8 (GOT 0x79694). Global nueva
+ *   inven_draw_item_info_start_y.
+ *
+ * void setItemInfoTotalLine(int v): setter de 5 instrucciones:
+ *   *(u32*)0x10eaf4 = v (GOT 0x79780; par writer del getter
+ *   getItemInfoTotalLine @0x2d968, u20).
+ *
+ * NOTA: getDrawItemInfoStartY2 @0x2d948 lee 0x10eaf0, cuya escritura
+ * (setDrawItemInfoStartY2 @0x2cba0, PORTADA) vive modelada como
+ * campo de InGameMenu (ingamemenu.c scroll_start_y2), no como global
+ * compartida: portear el getter exige refactor cruzado de
+ * ingamemenu/shop; queda FALTANTE anotado.
+ */
+extern int inven_draw_item_info_start_y;       /* 0x10eaf8 */
+int inven_get_draw_item_info_start_y(void);
+void inven_set_item_info_total_line(int v);

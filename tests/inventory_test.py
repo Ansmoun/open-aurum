@@ -2133,6 +2133,17 @@ def main():
         assert got == want, ("itline", v, got, want)
         checks += 1
 
+    # getDrawItemInfoStartY @0x2cb90 + setItemInfoTotalLine @0x2d958.
+    for v in (0, 1, 62, -3, 0x7FFFFFFF):
+        got = int(run("diy", v))
+        want = v
+        assert got == want, ("diy", v, got, want)
+        checks += 1
+        got = int(run("sitl", v))
+        want = v
+        assert got == want, ("sitl", v, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

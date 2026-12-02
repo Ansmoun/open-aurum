@@ -1002,3 +1002,33 @@ Verificacion:
 - `python3 tests/inventory_test.py` -> 3563 checks OK (3558+5).
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## 21. SS21 (u21): getDrawItemInfoStartY + setItemInfoTotalLine
+
+Funciones (ELF; forma Ghidra +0x10000):
+
+- getDrawItemInfoStartY @0x2cb90 -> inven_get_draw_item_info_start_y
+  (void): 5 instrucciones, getter puro: return *(u32*)0x10eaf8
+  (ldr r3,[GOT 0x79694] = &global @0x2cb94; ldr r0,[r3]
+  @0x2cb96). Global nueva inven_draw_item_info_start_y (u32 BSS),
+  coordenada Y inicial de dibujo de info de item.
+- setItemInfoTotalLine @0x2d958 -> inven_set_item_info_total_line
+  (int): 5 instrucciones, setter puro, par de SS20:
+  *(u32*)0x10eaf4 = (u32)v (ldr r3,[GOT 0x79780] @0x2d95a;
+  str r0,[r3] @0x2d95e). Sin retorno.
+
+NOTA (defer): getDrawItemInfoStartY2 @0x2d948 (lee 0x10eaf0) queda
+FALTANTE: su writer setDrawItemInfoStartY2 @0x2cba0 ya esta PORTADA
+modelado como campo de InGameMenu (m->scroll_start_y2,
+ingamemenu.c:43-46), no como global compartida; portearlo exige
+refactor cruzado ingamemenu/shop, fuera de alcance u21 (ver nota en
+inventory.h SS21).
+
+Golden: modos `diy <v>` + `sitl <v>` (5+5 casos: 0, 1, 62, -3,
+0x7FFFFFFF). Espejo trivial independiente.
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3573 checks OK (3563+10).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

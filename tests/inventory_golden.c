@@ -1029,6 +1029,16 @@ int main(int argc, char **argv)
         printf("%d\n", inven_get_item_info_total_line());
         return 0;
     }
+    if (!strcmp(argv[1], "diy") && argc == 3) {
+        inven_draw_item_info_start_y = atoi(argv[2]);
+        printf("%d\n", inven_get_draw_item_info_start_y());
+        return 0;
+    }
+    if (!strcmp(argv[1], "sitl") && argc == 3) {
+        inven_set_item_info_total_line(atoi(argv[2]));
+        printf("%d\n", inven_item_info_total_line);
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

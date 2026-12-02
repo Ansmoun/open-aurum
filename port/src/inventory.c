@@ -1973,3 +1973,24 @@ int inven_get_item_info_total_line(void)
 {
     return inven_item_info_total_line;              /* ldr @0x2d96e */
 }
+
+/* ============ SS21 (u21): getDrawItemInfoStartY + setItemInfoTotalLine == */
+
+int inven_draw_item_info_start_y;            /* 0x10eaf8 (GOT ELF 0x79694) */
+
+/* getDrawItemInfoStartY @0x2cb90 (ELF, Thumb, verificado con
+ * capstone): getter puro de 5 instrucciones: r3 = *(GOT 0x79694) =
+ * &0x10eaf8; return *(u32*)r3 (ldr @0x2cb96). */
+int inven_get_draw_item_info_start_y(void)
+{
+    return inven_draw_item_info_start_y;            /* ldr @0x2cb96 */
+}
+
+/* setItemInfoTotalLine @0x2d958 (ELF, Thumb, verificado con
+ * capstone): setter de 5 instrucciones: r3 = *(GOT 0x79780) =
+ * &0x10eaf4; *(u32*)r3 = r0 (str @0x2d95e). Par writer de
+ * getItemInfoTotalLine @0x2d968 (u20). */
+void inven_set_item_info_total_line(int v)
+{
+    inven_item_info_total_line = v;                 /* str @0x2d95e */
+}

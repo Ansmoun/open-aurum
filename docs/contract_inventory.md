@@ -757,3 +757,49 @@ Verificacion:
 - `python3 tests/inventory_test.py` -> 3426 checks OK (3398+28).
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## 12. SS12 (u12): searchItemIdx + removeItemFromInven + getSortIndex
+
+Funciones (ELF; forma Ghidra +0x10000):
+
+- searchItemIdx @0x62784 -> inven_search_item_idx (recs, count, id):
+  loop i (s8) mientras (s8)i < count; (s16)rec[i*0x6a][0] == id ->
+  return (s8)i; agotado -> -1.
+- removeItemFromInven @0x6301c -> inven_remove_item_from_inven
+  (id, n): if (id < 0) return 0. cat = getItemInvenType(id) (r0 =
+  id @0x6302c; el pdc perdio el argumento). DIFERENCIA clave con
+  removeItemFromInvenUseIdx @0x62f88: el count de busqueda es el
+  MAX, no el cur (slots 0x792f8 -> 0x123b48 main_max, 0x794a8 ->
+  0x122e06 stuff_max, 0x79310 -> 0x120644 card_max; records si por
+  cur-style 0x792e8/0x7961c/0x79314). idx = searchItemIdx(recs,
+  (s8)max, id); idx < 0 -> 0. Stackable: c = (u16)((u16)rec[idx][2]
+  - n), strh ANTES de decidir (@0x63092); (s16)c > 0 -> return 1
+  SIN eliminar y SIN resetSlotSumItemId; c <= 0 -> rec[2] = 0 +
+  removeCopyItem(id, idx). No stackable -> removeCopyItem. Return 1
+  en ambos. SIN resetSlotSumItemId en ninguna rama (a diferencia
+  del UseIdx). El pdc declara undefined8 (CONCAT44, r1 = basura);
+  port int.
+- getSortIndex @0x630d4 -> inven_get_sort_index (idx): gate = byte
+  0x10673c (GOT 0x7934c, el MISMO byte que gatea sortInventory(0)
+  en removeCopyItem @0x62f4a: confirmado que es el flag global de
+  "sort activo"). Si gate != 0 -> idx = (u16)inven_sort_main[(u32)
+  idx] (lsls #1 + ldrh @0x630e2..e8; GOT 0x79d6c -> 0x11cb62).
+  Return (s16)idx.
+
+getItemUseDataType @0x630f8 y getItemUseDataIdx @0x63124 ya estaban
+portados en save.c (save_get_item_use_data_type/idx, tablas
+0xe7ab2/0x110af6). Sin globals nuevas (slots ya documentados).
+
+Golden: modos `sidx <count> <npairs> <id cnt...> <id>` (7),
+`rmi2 <cat> <id> <n> <asf> <max> <cur> <npairs> <pairs...> <nct>
+<ct...>` (8: parcial, agotado sin resetSlotSumItemId observable,
+stuff/card, no-encontrado, found-beyond-cur con max 3, id<0,
+asf=1 con sort) y `gsi <gate> <narr> <vals...> <nidx> <idx...>`
+(4: gate 0 con truncado s16, gate 1 con arr, negativos). Espejo
+Python independiente.
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3445 checks OK (3426+19).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

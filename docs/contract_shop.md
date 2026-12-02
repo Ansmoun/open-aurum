@@ -1552,3 +1552,96 @@ r4 = ancla GOT 0x79eb4 (W@0x414a8); r7 = split = *(int*)*(GOT 0x79210
   espejo Python independiente (re-implementa getMeltingResultRate y
   getMeltingResutItemId; rate trunc s16 tras la division entera sobre
   el valor completo).
+
+## 23. Port unidad 22 - drawForgeSoketting @ELF 0x41a2c..0x41cc6
+    (Ghidra 0x51a2c)
+
+**Funcion**: `shop_draw_forge_soketting(Shop *s)` (port/src/shop.c).
+Reusa `shop_forge_draw_dark_background` (u21, PUBLICA). Pool
+0x41cc8..0x41d2c RESUELTO (ancla GOT 0x79eb4 via add r5,pc @0x41a34,
+W@0x41cc8 = 0x3847c).
+
+### 23.1 Secuencia 1:1 (citas por linea en port/src/shop.c)
+
+1. bl drawDarkBackground 0x401b4 @0x41a4a (r6 = split via GOT 0x79210
+   @0x41a36-3a; r4 = ybase via GOT 0x79214 @0x41a46-8).
+2. drawGameUIBox(split-0x8c, ybase-0x7c, 0x8c<<1, 0x87<<1, 0, 2)
+   @0x41a62; drawGameUIWidthBox(split-0x88, ybase-0x78, 0x5e, 0, 0x11)
+   @0x41a76 ([sp]=0x11).
+3. setColor(0x94a6c4) (W@0x41cd4) @0x41a7c; GL_SetFontType(2) (bl
+   0x6c278) @0x41a82; drawThickString("KEY_STR_48" @0x76853, split-
+   0x5d, ybase-0x6e, 4) @0x41a94; GL_SetFontType(1) @0x41a9a (melting
+   NO tiene font calls; soketting SI, verificado).
+4. drawGameUIBox(split-0x73, ybase-0x4f, 0xe6, 0x32, 0, 3) @0x41ab4
+   ([sp,0x24] = split-0x73); setColor(0x314673) @0x41aba;
+   GRP_FillBox(split-0x71, ybase-0x4d, 0x82, 0x10, 0, 1) @0x41ad4;
+   setColor(0x7698cf) @0x41ada; ds_str("KEY_STR_1552" @0x7685e,
+   split-0x32, ybase-0x4d, 1) @0x41aea.
+5. GRP_DrawImageFull(*(assets 0x792d4 + 0x8c), split-0x5a, ybase-0x3b,
+   1, 0) @0x41b08 ([sp,0x1c] = split-0x5a reusado en 8/9; [sp,0x28] =
+   ptr assets).
+6. Bloque crystal INCONDICIONAL (SIN gate sel >= 0; diferencia clave
+   vs melting @0x4129a): P = [GOT 0x79624] @0x41b12 (= item_ptr del
+   port); Q = *P @0x41b1a; sel = (s16)*Q (ldrsh @0x41b1e); spr =
+   spt[(s8)db[sel*9+8]] (slots 0x792dc/0x792e0) @0x41b38; row =
+   0x12*(s8)db[sel*9+3] @0x41b48; GRP_DrawSubImageFull(split-0x5a,
+   ybase-0x38, 0x12, 0x12, spr, row, 0, 1, 0) @0x41b54 (y = -0x38);
+   setColor(0xd7ecff) @0x41b5a; ds_str(Q + 0x2a, split, ybase-0x39, 1)
+   @0x41b6e (asimetria -0x38/-0x39 del original, 1:1; el nombre del
+   crystal vive en rec+0x2a de la tabla apuntada por *(GOT 0x79624),
+   no en namebase+0x2d*sel).
+7. setColor(0x363e63) @0x41b74; GRP_FillBox(split-0x73, ybase-0x16,
+   0xe6, 0x87, 0, 1) @0x41b88; drawGameUIBox(split-0x6e, ybase-0xc,
+   0xdc, 0x25, 0, 5) @0x41b9e; GRP_DrawImageFull(imgdet, split-0x5a,
+   ybase-6, 1, 0) @0x41bae.
+8. e9d0 = (s8)*(u8*)0x10e9d0 (slot 0x79760 @0x41bb2; r6 = ptr
+   recargado @0x41bb4). if (e9d0 >= 0) @0x41bc2: id = (s16)items
+   [e9d0*0x6a] (slot 0x792e8) @0x41bcc. if (id >= 0) @0x41bd4: spr =
+   spt[(s8)db[id*9+8]] @0x41bea; row = 0x12*(s8)db[id*9+3] @0x41bfa;
+   GRP_DrawSubImageFull(split-0x5a, ybase-3, 0x12, 0x12, spr, row, 0,
+   1, 0) @0x41c06; setColor(getItemStrColor((s8)items[+0x12])) (bl
+   0x29b40 = getItemStrColor @0x39b40 Ghidra @0x41c1c; bl 0x69228
+   @0x41c20); ds_str(nbase + 0x2d*id, split, ybase-1, 1) (slot
+   0x792fc) @0x41c36.
+9. Converge 0x41c3a (DENTRO de e9d0 >= 0): setColor(0xeab369) @0x41c3c;
+   fmtstr = getLocalizedString("KEY_STR_56" @0x7686b) (bl 0x1cc74)
+   @0x41c44; namebuf = *(GOT 0x7922c) @0x41c4e; cnt = (s8)items
+   [e9d0*0x6a+4] (ldrb [r3,#4] @0x41c60; NO +0x10 como melting);
+   sprintf(namebuf, "%s : %d" @0x75feb, fmtstr, cnt) (blx 0x1ad34
+   @0x41c68; SIN rate/total, SIN getMeltingResultRate/ItemId);
+   ds_str(namebuf, split, ybase+0x29, 1) @0x41c86 (tail compartido b
+   0x41c84 @0x41c74).
+   RAMA else (b 0x41c76 @0x41bc2): setColor(0xa2f6ff) @0x41c78;
+   ds_str("KEY_STR_54" @0x76876, split, ybase-1, 1) @0x41c86.
+10. Tail comun: drawGameUIWidthBox(split, ybase+0x47, 0x92, 1, 0x10)
+    @0x41c9a (w = 0x92, vs melting 0x88); setColor(*(u8*)0x10e9d0 <=
+    0x7f ? 0xd8ff (W@0x41d24) : 0xaaaaaa (W@0x41d28)) @0x41cac (ldrb
+    [r1] @0x41ca0); ds_str("KEY_STR_55" @0x76881, split, ybase+0x49,
+    1) @0x41cbc; bl drawCancelButton 0x60bdc @0x41cc0 (OMITIDO:
+    touch-only, precedent selecthero.c:277).
+
+### 23.2 Hooks, campos y sustituciones
+
+- Sin hooks ni campos nuevos: reusa grp_draw_image_ex,
+  get_localized_string, gl_set_font_type (ya existente), item_ptr
+  (GOT 0x79624, ya existente de u3/u4), inv_namebuf (0x7922c),
+  inv_itemdb/sprtab/namebase/assets/forge_grp, g_10e9d0,
+  ds_split/ccp_ybase.
+- rec (item_ptr[0]) NULL -> sel = 0 y nombre "" (sustitucion
+  documentada junto al codigo; el original no tiene gate).
+- get_localized_string hook NULL -> la clave es el texto (u21).
+- drawCancelButton omitido (u21/u22, touch-only).
+- UB evitado en el golden: e9d0 > 0x0f -> items OOB; tipos itemdb >
+  0x3f -> sprtab OOB; sel del crystal rec limitado a 0..0x3ff.
+
+### 23.3 CLI y golden
+
+- CLI: `shop dsketting` (mismos params que dmelting menos sel=, mas
+  rectype= (s16 +0 del crystal rec), recname= (texto en rec+0x2a, cap
+  0x14) y cnt4= (byte items[e9d0*0x6a+4] del sprintf)). Salidas
+  inv=/ops=/fds=.../namebuf= identicas a dmelting (tokens U/W/n/T/c/
+  f/a/s/g/I/J/E en DECIMAL; ops d: en hex).
+- Golden: tests/shop_dsketting_test.py (9 casos: full, loc_fallback,
+  e9d0_neg, pad, dev2, e9d0_0x80, id_neg, spr_row, cnt4_neg) con
+  espejo Python independiente (sin rate/total; sprintf "%s : %d" con
+  byte +4; bloque crystal incondicional).

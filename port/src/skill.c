@@ -13,6 +13,7 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "combat.h"
 #include "skill.h"
 
 static short rd_s16(const unsigned char *p, int off)
@@ -331,4 +332,34 @@ unsigned int *skill_pst_objects(const SkillObjEnv *env)
 int skill_check_can_use_map(const SkillObjEnv *env)
 {
     return env->can_use_map_byte ? env->can_use_map_byte[0] : 0;
+}
+
+/* hitTargetByLauncher @0x62560 (ELF 0x52560): recorre la lista de
+ * enemigos (unitIndex + 0xa0, count = (s8)unitIndexCount[1]) y a cada
+ * vivo ((s8)u[0] != -1, u[0x96] != 4) con withinRange(px,py,u) <=
+ * range2 le aplica normalHitUnit(lider, u) + flyMeToTheMoon(lider, u,
+ * fly). El atacante es list[0] (ldr r6,[r4] @0x52576-7e, nuestro
+ * lider). */
+void skill_hit_target_by_launcher(const SkillEnv *env, int px, int py,
+                                  int range2, int fly)
+{
+    if (!env->unit_counts || !env->unit_index || !env->units)
+        return;
+    int n = (signed char)env->unit_counts[1];
+    unsigned char *att = env->units +
+        (size_t)*(const unsigned int *)env->unit_index * 0x1e0;
+    const unsigned int *elist =
+        (const unsigned int *)(env->unit_index + 0xa0);
+    for (int i = 0; i < n; i++) {
+        unsigned char *u = env->units + (size_t)elist[i] * 0x1e0;
+        if ((signed char)u[0] == -1 || u[0x96] == 4)
+            continue;
+        if (combat_within_range(px, py, rd_s16(u, 0x92),
+                                rd_s16(u, 0x94)) > range2)
+            continue;
+        if (env->normal_hit_unit)
+            env->normal_hit_unit(att, u);
+        if (env->fly_to_the_moon)
+            env->fly_to_the_moon(att, u, fly);
+    }
 }

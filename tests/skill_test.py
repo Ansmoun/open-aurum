@@ -360,6 +360,83 @@ def so_check(name, fn, so):
         print("OK %s" % name)
 
 
+class Htl:
+    """Espejo de hitTargetByLauncher @0x62560 (A3).
+    unitIndex (0x11181c): dword 0 = pool-idx del atacante (lider);
+    +0xa0 = lista de pool-idx de enemigos. unitIndexCount (0x111818):
+    byte 1 = numero de enemigos (s8). Por cada enemigo vivo
+    ((s8)u[0] != -1, u[0x96] != 4) con withinRange(px,py,u) <= r2:
+    normalHitUnit(att, u) + flyMeToTheMoon(att, u, fly)."""
+
+    def __init__(self):
+        self.units = [bytearray(0x1e0) for _ in range(4)]
+        self.counts = bytearray(4)
+        self.index = bytearray(0x1e0)
+        self.px = 0
+        self.py = 0
+        self.r2 = 0
+        self.fly = 0
+        self.writes = []
+
+    @staticmethod
+    def within_range(x1, y1, x2, y2):
+        return (x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2)
+
+    def run(self):
+        lines = []
+        n = s8s(self.counts[1])
+        att = self.units[struct.unpack_from("<I", self.index, 0)[0]]
+        for i in range(n):
+            pi = struct.unpack_from("<I", self.index, 0xa0 + i * 4)[0]
+            u = self.units[pi]
+            if s8s(u[0]) == -1 or u[0x96] == 4:
+                continue
+            if self.within_range(self.px, self.py,
+                                 s16(u16rd(u, 0x92)),
+                                 s16(u16rd(u, 0x94))) > self.r2:
+                continue
+            lines.append("NHIT %d %d" % (s8s(att[0]), s8s(u[0])))
+            lines.append("FLY %d %d" % (s8s(u[0]), self.fly))
+        return lines
+
+
+HTL_FAILS = []
+
+
+def htl_check(name, h):
+    args = ["cu=%d" % h.counts[1], "ui=0:%d"
+            % struct.unpack_from("<I", h.index, 0)[0],
+            "px=%d" % h.px, "py=%d" % h.py, "r2=%d" % h.r2,
+            "fly=%d" % h.fly]
+    for i in range(16):
+        pi = struct.unpack_from("<I", h.index, 0xa0 + i * 4)[0]
+        if pi:
+            args.append("ui=%d:%d" % (40 + i, pi))
+    for ui, off, val, w in h.writes:
+        args.append("u=%d:%s:%d:%d" % (ui, off, val, w))
+        rec = h.units[ui]
+        offi = int(off, 0)
+        if w == 2:
+            rec[offi:offi + 2] = (val & 0xFFFF).to_bytes(2, "little")
+        else:
+            rec[offi] = val & 0xFF
+    got = run_cli("htl", args)
+    want = h.run()
+    slots = [[-100] + [0] * 9 for _ in range(SLOTS)]
+    for i, m in enumerate(slots):
+        want.append("MS %d %s" % (i, " ".join(str(s16(v)) for v in m)))
+    if got != want:
+        HTL_FAILS.append(name)
+        print("FALLA %s" % name)
+        for i in range(max(len(got), len(want))):
+            g = got[i] if i < len(got) else "<falta>"
+            w = want[i] if i < len(want) else "<sobra>"
+            if g != w:
+                print("  linea %d: esperado '%s' obtenido '%s'" % (i, w, g))
+    else:
+        print("OK %s" % name)
+
+
 def main():
     # 1. getTargetDirection @0x70da2 (casos: 7, 3, 4, 5).
     e = SkillEnv()
@@ -482,10 +559,57 @@ def main():
     so.canuse = 5
     so_check("so_cu", "cu", so)
 
+    # 13. hitTargetByLauncher @0x62560 (A3): 2 enemigos en radio.
+    h = Htl()
+    h.counts[1] = 2
+    struct.pack_into("<I", h.index, 0, 0)
+    struct.pack_into("<I", h.index, 0xa0, 1)
+    struct.pack_into("<I", h.index, 0xa4, 2)
+    h.px, h.py, h.r2, h.fly = 100, 100, 40000, 7
+    h.writes = [(1, "0", 1, 1), (1, "0x92", 110, 2), (1, "0x94", 100, 2),
+                (2, "0", 2, 1), (2, "0x92", 140, 2), (2, "0x94", 100, 2)]
+    htl_check("htl_en_radio", h)
+
+    # 14. fuera de radio: solo el primero (dist2 900) recibe.
+    h = Htl()
+    h.counts[1] = 2
+    struct.pack_into("<I", h.index, 0, 0)
+    struct.pack_into("<I", h.index, 0xa0, 1)
+    struct.pack_into("<I", h.index, 0xa4, 2)
+    h.px, h.py, h.r2, h.fly = 100, 100, 1000, 3
+    h.writes = [(1, "0", 1, 1), (1, "0x92", 130, 2), (1, "0x94", 100, 2),
+                (2, "0", 2, 1), (2, "0x92", 200, 2), (2, "0x94", 100, 2)]
+    htl_check("htl_fuera_radio", h)
+
+    # 15. status 4 (muerto) se salta.
+    h = Htl()
+    h.counts[1] = 2
+    struct.pack_into("<I", h.index, 0, 0)
+    struct.pack_into("<I", h.index, 0xa0, 1)
+    struct.pack_into("<I", h.index, 0xa4, 2)
+    h.px, h.py, h.r2, h.fly = 0, 0, 0xf4240, 1
+    h.writes = [(1, "0", 1, 1), (1, "0x96", 4, 1),
+                (2, "0", 2, 1), (2, "0x92", 5, 2), (2, "0x94", 5, 2)]
+    htl_check("htl_status4", h)
+
+    # 16. slot vacio ((s8)u[0] == -1) se salta; count 0 no itera.
+    h = Htl()
+    h.counts[1] = 1
+    struct.pack_into("<I", h.index, 0, 0)
+    struct.pack_into("<I", h.index, 0xa0, 1)
+    h.px, h.py, h.r2, h.fly = 0, 0, 0xf4240, 1
+    h.writes = [(1, "0", 0xff, 1)]
+    htl_check("htl_vacio", h)
+    h = Htl()
+    h.counts[1] = 0
+    htl_check("htl_count0", h)
+
     print("---")
-    if FAILS or SKOBJ_FAILS:
-        print("FALLAS: %d -> %s" % (len(FAILS) + len(SKOBJ_FAILS),
-                                    ", ".join(FAILS + SKOBJ_FAILS)))
+    if FAILS or SKOBJ_FAILS or HTL_FAILS:
+        print("FALLAS: %d -> %s" % (len(FAILS) + len(SKOBJ_FAILS)
+                                    + len(HTL_FAILS),
+                                    ", ".join(FAILS + SKOBJ_FAILS
+                                              + HTL_FAILS)))
         return 1
     print("TODO OK")
     return 0

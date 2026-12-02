@@ -643,3 +643,34 @@ Golden: `tests/hud_test.py` +11 escenarios dp_* (dset tipos 1/2/9,
 lleno, dupd mascara/fijo/shift/cascada, init, cset, cupd) con espejo
 PrintPool independiente. CLI `dprint <fn>` con semillas d=/c= y dump
 D/C.
+
+### 12.5 hitTargetByLauncher @0x62560 (u38, PORTADO 1:1)
+
+`void skill_hit_target_by_launcher(const SkillEnv *env, int px, int py,
+int range2, int fly)` (skill.c). Asm @0x52560 ELF:
+
+- count = (s8)unitIndexCount[1] @0x52574 (via *(GOT 0x894c4) ->
+  0x111818): numero de enemigos.
+- atacante = units[unitIndex[0]] @0x52576-7e (via *(GOT 0x89318) ->
+  0x11181c): el lider (slot 0 de la lista base).
+- enemigos: unitIndex + 0xa0, u32 pool-idx por entrada.
+- Filtro por enemigo: slot vacio ((s8)u[0] == -1) o muerto
+  (u[0x96] == 4) se salta.
+- withinRange(px, py, u.x@0x92, u.y@0x94) <= range2
+  (bl 0x47ad8; cmp r0, r2; bgt skip @0x525b6-ba) -> normalHitUnit(att,
+  u) (bl 0x51634) + flyMeToTheMoon(att, u, fly) (bl 0x4778c, r2 =
+  [sp,#8] = 4o arg).
+
+Quirk del binario: NO hay chequeo de null de los hooks (se invocan
+siempre); el port los hace no-op neutros por convencion. Los hooks
+normalHitUnit/flyToTheMoon ya existian en SkillEnv (misiles u3).
+
+Golden: `tests/skill_test.py` +5 escenarios htl_* (en radio, fuera de
+radio, status 4, slot vacio, count 0) con espejo Htl independiente.
+CLI `skill htl` con semillas cu=/ui=I:V/px=/py=/r2=/fly= y u= para los
+records de unidad.
+
+getBossStatusGuardOff @0x6c068 (u38): `int
+boss_get_status_guard_off(const unsigned char *flag)` (boss.c). Asm
+@0x5c068 ELF: 4 instrucciones, devuelve el byte *(0x11c43f) via
+*(GOT 0x89c9c). NULL = 0 por convencion del port.

@@ -339,6 +339,50 @@ int main(int argc, char **argv)
                            atoi(argv[2]), atoi(argv[3])));
         return 0;
     }
+    if (!strcmp(argv[1], "ct") && argc >= 6) {
+        int id = atoi(argv[3]);
+        int n = atoi(argv[5]);
+        int i, ret = 0;
+
+        if ((argc - 6) != n * 4) {
+            fprintf(stderr, "uso insuficiente\n");
+            return 2;
+        }
+        memset(inven_cooltime, 0, sizeof(inven_cooltime));
+        for (i = 0; i < n; i++) {
+            unsigned char *p = inven_cooltime[i];
+            int rid = atoi(argv[7 + i * 4]);
+            int c6 = atoi(argv[8 + i * 4]);
+            int c8 = atoi(argv[9 + i * 4]);
+
+            p[0] = (unsigned char)atoi(argv[6 + i * 4]);
+            p[2] = (unsigned char)(rid & 0xFF);
+            p[3] = (unsigned char)((rid >> 8) & 0xFF);
+            p[6] = (unsigned char)(c6 & 0xFF);
+            p[7] = (unsigned char)((c6 >> 8) & 0xFF);
+            p[8] = (unsigned char)(c8 & 0xFF);
+            p[9] = (unsigned char)((c8 >> 8) & 0xFF);
+        }
+        inven_cooltime_counter = atoi(argv[4]);
+        if (!strcmp(argv[2], "use")) {
+            ret = inven_check_item_use(id);
+        } else {
+            inven_set_same_group_type_cooltime(id);
+            ret = 0;
+        }
+        printf("%d %d", ret, inven_cooltime_counter);
+        for (i = 0; i < 10; i++) {
+            unsigned char *p = inven_cooltime[i];
+
+            printf(" %d:%d:%d:%d",
+                   (signed char)p[0],
+                   (short)((unsigned)p[2] | ((unsigned)p[3] << 8)),
+                   (short)((unsigned)p[6] | ((unsigned)p[7] << 8)),
+                   (short)((unsigned)p[8] | ((unsigned)p[9] << 8)));
+        }
+        printf("\n");
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

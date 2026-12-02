@@ -316,4 +316,43 @@ int inven_get_equip_item_pos_from_inven_item(const unsigned char *it);
  * saltar el item.) */
 int inven_get_equip_item_with_enemy_level(int level, int param);
 
+/* Cooltime de uso de items (region .bss contigua):
+ *   cooltimeCounter @ELF 0x110198 (s32; GOT slot 0x79af8;
+ *   str/ldr 32 bit en set/get @0x4f20a/@0x4f21a)
+ *   cooltime array  @ELF 0x10ff9e (10 records x 0xa; GOT slot 0x795c4;
+ *   fin = base + 0x50 en check/same @0x4f234/@0x4f2a6)
+ * Record 0xa: +0 cat (s8; 3 = slot invalido, se salta), +2 itemId (s16),
+ * +6 cooltime (s16), +8 max (s16; se escribe junto a +6). */
+extern int inven_cooltime_counter;              /* 0x110198 */
+extern unsigned char inven_cooltime[10][0xa];   /* 0x10ff9e */
+
+/* setInvenCooltimeCounter @0x4f204: *0x110198 = v (str 32 bit). */
+void inven_set_cooltime_counter(int v);
+
+/* getInvenCooltimeCounter @0x4f214: return *0x110198 (ldr 32 bit). */
+int inven_get_cooltime_counter(void);
+
+/* checkInvenItemUse @0x4f224 (Ghidra 0x5f224; ITEM_DATA via GOT base
+ * 0x79eb4 - 0xbd4 = 0x792e0): 1 = usable, 0 = en cooltime.
+ * Recorre los 10 records de 0x10ff9e: salta cat == 3 (ldrsb @0x4f238) y
+ * los que no igualen el type del item ((s8)ITEM_DATA[id*9] vs
+ * (s8)ITEM_DATA[(s16)rec[2]*9], ldrsb @0x4f250/52); si (s16)rec[6] > 0
+ * (ldrsh @0x4f246) -> return 0. Agotado: si (s8)ITEM_DATA[id*9] != 0x1a
+ * -> 1 (@0x4f272); si no 1 solo si cooltimeCounter <= 0
+ * ((c | (c-1)) >> 31 logico @0x4f27a..e).
+ * DESVIO id<0 / rec[2]<0: el asm indexa ITEM_DATA[id*9] negativo; el
+ * port usa el helper inven_item_type_byte (ver inventory.c): id in
+ * [-3,-1] via ITEM_DATA_PRE (bit-exacto), id <= -4 -> 0xff (ids
+ * imposibles: nunca iguala un type ni 0x1a). */
+int inven_check_item_use(int id);
+
+/* setInvenSameGroupTypeCooltime @0x4f294 (Ghidra 0x5f294): marca
+ * cooltime 0x3c en TODOS los records de 0x10ff9e con cat != 3, type del
+ * item igual ((s8)ITEM_DATA[id*9] vs (s8)ITEM_DATA[(s16)rec[2]*9]) y
+ * (s16)rec[6] <= 0: rec[6] = rec[8] = 0x3c (strh @0x4f2d8/da); found ->
+ * return. Sin match: si (s8)ITEM_DATA[id*9] != 0x1a -> return
+ * (@0x4f2f6); si cooltimeCounter != 0 -> return (@0x4f2fe); si no
+ * setInvenCooltimeCounter(0x3c) (@0x4f302). */
+void inven_set_same_group_type_cooltime(int id);
+
 #endif

@@ -1663,3 +1663,17 @@ sumar los offsets negativos del literal pool de la funcion.
 | 0x7945c (Ghidra 0x8945c) | `int*` base del buffer de SERIALIZACION (saveData fija con malloc @0x5cfd8); writeData* escriben `*(buf + pos)`. Ver docs/contract_save.md §1. (+1) |
 | 0x79460 (Ghidra 0x89460) | `int*` cursor de escritura de saveData (writeData* hacen `(*pos)++`; saveData lo inicia a 8 @0x5cfda). (+1) |
 | 0x79824 (Ghidra 0x89824) | `int*` a tabla de 0x81 s16: ids donde NO se puede guardar; canISave @0x34614 la recorre (0x102 bytes) contra `*(s16*)*(0x79324)`. (+1) |
+
+## Inventario B2 (sesion BRAVO 2026-12-02, unidades u1-u5)
+
+| Dir | Significado |
+|---|---|
+| 0x123b48/0x123b49/0x123b4a | Inventario main: count u8 / max u8 / algo u8; records en base-? x 112 de stride 0x6a (GOT 0x792f8/e4/e8). (+1) |
+| 0x122e06/0x122e07/0x122e08 | Inventario stuff (32x0x6a). (+1) |
+| 0x120644/0x120645/0x120646 | Inventario card (104x0x6a). (+1) |
+| 0x11e872 | equipItemInven: 8 records x 0x6a; mano derecha [3]+0x13e, izquierda [4]+0x1a8, f12 = +0x12 (GOT 0x795c0). (+1) |
+| 0x11ebc2/0x11ebc3/0x11ebc4 | stashInvenMaxSize u8 / currentStashInvenSize u8 / stashItemInven (64x0x6a). (+1) |
+| 0x11c934 | itemMaxNum (init 0x32; usado por checkFullStashInven/move). (+1) |
+| 0x10ea58 | Puntero al record seleccionado (s16) usado por handlers de inventario. (+1) |
+| 0x110198 | Contador global de cooltime de uso (s32 via str/ldr, GOT slot 0x79af8): setInvenCooltimeCounter @0x4f204 / getInvenCooltimeCounter @0x4f214; checkInvenItemUse @0x4f224 y setInvenSameGroupTypeCooltime @0x4f294 lo usan para items de tipo 0x1a. (+1) |
+| 0x10ff9e | Tabla de cooltime por recarga: 10 records x 0xa (GOT 0x795c4). Record: +0 categoria s8 (3 = invalido, se salta), +2 itemId s16, +6 cooltime s16, +8 max s16. Escrita por setInvenSameGroupTypeCooltime, leida por checkInvenItemUse. (+1) |

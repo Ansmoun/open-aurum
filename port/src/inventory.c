@@ -972,3 +972,105 @@ int inven_get_equip_item_with_enemy_level(int level, int param)
     }
     return -1;                                  /* 0xffff @0x64cca */
 }
+
+int inven_cooltime_counter;                     /* 0x110198 */
+unsigned char inven_cooltime[10][0xa];          /* 0x10ff9e */
+
+/* Lectura 1:1 del type byte ITEM_DATA[id*9] para los cooltime (ldrsb en
+ * el asm). id < 0: el asm indexa ITEM_DATA con id*9 negativo; los bytes
+ * @0xeead0..0xeeaf0 estan en gamedata.h como ITEM_DATA_PRE y el port los
+ * usa para id in [-3,-1] (bit-exacto con el asm, ver DESVIO en
+ * inventory.h); id <= -4 leeria fuera de ITEM_DATA_PRE (ids imposibles)
+ * -> 0xff: nunca iguala un type real ni 0x1a. */
+static unsigned char inven_item_type_byte(int id)
+{
+    if (id >= 0)
+        return ITEM_DATA[id * 9];
+    if (id < -3)
+        return 0xff;
+    return ITEM_DATA_PRE[32 + id * 9];
+}
+
+/* setInvenCooltimeCounter @0x4f204 (ELF, Thumb, verificado con
+ * capstone). */
+void inven_set_cooltime_counter(int v)
+{
+    inven_cooltime_counter = v;                 /* str [r3] @0x4f20a */
+}
+
+/* getInvenCooltimeCounter @0x4f214 (ELF, Thumb, verificado con
+ * capstone). */
+int inven_get_cooltime_counter(void)
+{
+    return inven_cooltime_counter;              /* ldr [r3] @0x4f21a */
+}
+
+/* checkInvenItemUse @0x4f224 (ELF, Thumb, verificado con capstone).
+ * Recorre los 10 records x 0xa (fin r3+0x50 @0x4f234): cat == 3 ->
+ * siguiente (ldrsb/cmp @0x4f238); type distinto -> siguiente
+ * (ldrsb id*9 y rec[2]*9 @0x4f250/52); (s16)rec[6] > 0 -> 0
+ * (ldrsh @0x4f246, bgt @0x4f25e). Agotado: (s8)ITEM_DATA[id*9] != 0x1a
+ * -> 1 (@0x4f272); si no 1 solo si counter <= 0 ((c | (c-1)) >> 31
+ * logico @0x4f27a..e). */
+int inven_check_item_use(int id)
+{
+    int rec;
+
+    for (rec = 0; rec < 10; rec++) {
+        const unsigned char *p = inven_cooltime[rec];
+        int rid = (short)((unsigned)p[2] | ((unsigned)p[3] << 8));
+
+        if ((signed char)p[0] == 3)             /* beq @0x4f23c */
+            continue;
+        if ((signed char)inven_item_type_byte(id) !=
+            (signed char)inven_item_type_byte(rid))     /* bne @0x4f256 */
+            continue;
+        if ((short)((unsigned)p[6] | ((unsigned)p[7] << 8)) > 0)
+            return 0;                           /* bgt @0x4f25e */
+    }
+    if ((signed char)inven_item_type_byte(id) != 0x1a)  /* @0x4f272 */
+        return 1;
+    {
+        int c = inven_get_cooltime_counter();   /* bl 0x4f214 @0x4f276 */
+
+        return (int)(((unsigned)(c | (c - 1))) >> 31);  /* @0x4f27a..e */
+    }
+}
+
+/* setInvenSameGroupTypeCooltime @0x4f294 (ELF, Thumb, verificado con
+ * capstone). found = 0; recorre los 10 records x 0xa: cat == 3 ->
+ * siguiente (@0x4f2b2); type distinto -> siguiente (@0x4f2cc);
+ * (s16)rec[6] > 0 -> siguiente (@0x4f2d4); si no rec[6] = rec[8] = 0x3c
+ * (strh @0x4f2d8/da) y found = 1. found -> return (@0x4f2ea);
+ * (s8)ITEM_DATA[id*9] != 0x1a -> return (@0x4f2f6); counter != 0 ->
+ * return (@0x4f2fe); si no setInvenCooltimeCounter(0x3c) (@0x4f302). */
+void inven_set_same_group_type_cooltime(int id)
+{
+    int found = 0;                              /* movs r1,#0 @0x4f2ac */
+    int rec;
+
+    for (rec = 0; rec < 10; rec++) {
+        unsigned char *p = inven_cooltime[rec];
+        int rid = (short)((unsigned)p[2] | ((unsigned)p[3] << 8));
+
+        if ((signed char)p[0] == 3)             /* beq @0x4f2b4 */
+            continue;
+        if ((signed char)inven_item_type_byte(id) !=
+            (signed char)inven_item_type_byte(rid))     /* bne @0x4f2ce */
+            continue;
+        if ((short)((unsigned)p[6] | ((unsigned)p[7] << 8)) > 0)
+            continue;                           /* bgt @0x4f2d6 */
+        p[6] = 0x3c;                            /* strh [r3,#6] @0x4f2d8 */
+        p[7] = 0;
+        p[8] = 0x3c;                            /* strh [r3,#8] @0x4f2da */
+        p[9] = 0;
+        found = 1;                              /* movs r1,#1 @0x4f2dc */
+    }
+    if (found)                                  /* bne @0x4f2ea */
+        return;
+    if ((signed char)inven_item_type_byte(id) != 0x1a)  /* @0x4f2f6 */
+        return;
+    if (inven_get_cooltime_counter() != 0)      /* bl/cmp @0x4f2fa */
+        return;
+    inven_set_cooltime_counter(0x3c);           /* movs r0,#0x3c @0x4f302 */
+}

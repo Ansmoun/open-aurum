@@ -576,6 +576,62 @@ def mirror_equip_item_with_enemy_level(level, param, seed):
     return -1
 
 
+def mirror_ct(modo, item_id, counter, recs):
+    """Espejo de checkInvenItemUse @0x4f224 /
+    setInvenSameGroupTypeCooltime @0x4f294. recs = lista de
+    (cat, itemid, c6, c8). Devuelve (ret, counter, arr) con arr = 10
+    records de 10 bytes."""
+    arr = [[0] * 10 for _ in range(10)]
+    for i, (cat, rid, c6, c8) in enumerate(recs):
+        arr[i] = [cat & 0xFF, 0, rid & 0xFF, (rid >> 8) & 0xFF, 0, 0,
+                  c6 & 0xFF, (c6 >> 8) & 0xFF, c8 & 0xFF, (c8 >> 8) & 0xFF]
+
+    def tbyte(x):
+        if x >= 0:
+            return ITEM_DATA[x * 9]
+        if x < -3:
+            return 0xFF
+        return ITEM_DATA_PRE[32 + x * 9]
+
+    def rid_of(k):
+        return s16(arr[k][2] | (arr[k][3] << 8))
+
+    def c6_of(k):
+        return s16(arr[k][6] | (arr[k][7] << 8))
+
+    if modo == "use":
+        for k in range(10):
+            if s8(arr[k][0]) == 3:
+                continue
+            if s8(tbyte(item_id)) != s8(tbyte(rid_of(k))):
+                continue
+            if c6_of(k) > 0:
+                return 0, counter, arr
+        if s8(tbyte(item_id)) != 0x1A:
+            return 1, counter, arr
+        return (1 if (counter | (counter - 1)) < 0 else 0), counter, arr
+    found = False
+    for k in range(10):
+        if s8(arr[k][0]) == 3:
+            continue
+        if s8(tbyte(item_id)) != s8(tbyte(rid_of(k))):
+            continue
+        if c6_of(k) > 0:
+            continue
+        arr[k][6] = 0x3C
+        arr[k][7] = 0
+        arr[k][8] = 0x3C
+        arr[k][9] = 0
+        found = True
+    if found:
+        return 0, counter, arr
+    if s8(tbyte(item_id)) != 0x1A:
+        return 0, counter, arr
+    if counter != 0:
+        return 0, counter, arr
+    return 0, 0x3C, arr
+
+
 def run(*args):
     r = subprocess.run([BIN] + [str(a) for a in args],
                        capture_output=True, text=True)
@@ -1009,6 +1065,53 @@ def main():
                 assert got == want, ("eqlev", level, param, seed,
                                      got, want)
                 checks += 1
+
+    # ct: cooltime (checkInvenItemUse @0x4f224 /
+    # setInvenSameGroupTypeCooltime @0x4f294).
+    t0_id = next(i for i in range(868) if ITEM_DATA[i * 9] == 0)
+    t7_id = next(i for i in range(868) if ITEM_DATA[i * 9] == 7)
+    t26_id = next(i for i in range(868) if ITEM_DATA[i * 9] == 0x1A)
+    t7b_id = next(i for i in range(867, -1, -1)
+                  if ITEM_DATA[i * 9] == 7 and i != t7_id)
+    ct_cases = [
+        # (modo, id, counter, recs)
+        ("use", t0_id, 0, []),
+        ("use", t0_id, 5, []),
+        ("use", t7_id, 0, [(0, t7_id, 5, 60)]),
+        ("use", t7_id, 0, [(0, t7_id, 0, 60)]),
+        ("use", t7_id, 0, [(3, t7_id, 5, 60)]),
+        ("use", t7_id, 0, [(0, t7b_id, 5, 60)]),
+        ("use", t7_id, 0, [(0, -1, 5, 60)]),
+        ("use", t26_id, 0, []),
+        ("use", t26_id, 5, []),
+        ("use", t26_id, -3, []),
+        ("use", -1, 0, [(0, -1, 5, 60)]),
+        ("use", -1, 0, []),
+        ("same", t7_id, 0, [(0, t7_id, 0, 0), (0, t7b_id, 0, 0)]),
+        ("same", t7_id, 0, [(0, t7_id, 5, 60), (0, t7_id, 0, 0)]),
+        ("same", t7_id, 0, [(3, t7_id, 0, 0), (0, t7_id, 0, 0)]),
+        ("same", t7_id, 7, [(0, t7b_id, 0, 0)]),
+        ("same", t0_id, 0, []),
+        ("same", t26_id, 0, []),
+        ("same", t26_id, 5, []),
+        ("same", -1, 0, []),
+        ("same", t7_id, 0, [(0, -1, 0, 0)]),
+    ]
+    for modo, item_id, counter, recs in ct_cases:
+        args = ["ct", modo, item_id, counter, len(recs)]
+        for cat, rid, c6, c8 in recs:
+            args += [cat, rid, c6, c8]
+        got = run(*args).split()
+        ret, ctr, arr = mirror_ct(modo, item_id, counter, recs)
+        want = [str(ret), str(ctr)]
+        for k in range(10):
+            want.append("%d:%d:%d:%d" % (s8(arr[k][0]),
+                                         s16(arr[k][2] | (arr[k][3] << 8)),
+                                         s16(arr[k][6] | (arr[k][7] << 8)),
+                                         s16(arr[k][8] | (arr[k][9] << 8))))
+        assert got == want, ("ct", modo, item_id, counter, recs,
+                             got, want)
+        checks += 1
 
     print("inventory golden: %d checks OK" % checks)
     return 0

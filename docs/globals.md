@@ -127,7 +127,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110a14 | @0x110a14 (u16, maptype 5); 0x79b98 -> waveLevel @0x10fdbe (u16, (+1) |
 | 0x110a16 | - u16 que updateEventPlayTime @0x2771c borra al terminar el timer (GOT 0x7953c, strh r4 @0x27778) |
 | 0x110efc | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
-| 0x110efe | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
+| 0x110efe | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement; lector getFoodGroupItemId @0x63a56 (s16 sel -> MAP_DATA*0x24) (+1) |
 | 0x10670c | - tick de campo s32 (GOT 0x79458); la maquina de recarga lo resetea a 0 en los pasos 1..6 (str r3 @0x557aa..0x55808) (+1) |
 | 0x106731 | - u8 que el paso 7 del loader pone a 0xff (strb @0x558da; GOT 0x799dc) (+1) |
 | 0x106734 | - s32 lado B del bloque final del paso 8 (GOT 0x79bc0): if (B - A > 0xc8) fn_4cfb8.. y copia final B = A (str @0x55b36) (+1) |
@@ -295,7 +295,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x793b8 | maptype 6); 0x793b8 -> ptr runtime @0x110864 (copia viva de CHAR_DATA, |
 | 0x79468 | /* GRP_DrawBox @0x79468 (case 1 del jumptable). */ |
 | 0x794bc | 0x794bc -> hardcoreMode @0x1164fc; 0x79324 -> currentFieldMap |
-| 0x79508 | 0x79508 -> MAP_DATA @0xbe2d6 (278 x 0x24: +0 maptype s16, +8 nivel, |
+| 0x79508 | 0x79508 -> MAP_DATA @0xbe2d6 (278 x 0x24: +0 maptype s16, +8 nivel, lector getFoodGroupItemId @0x63a60: (u16)[entry+0xc] = 0xFFFF en las 278 entradas; |
 | 0x79510 | - Puntero estático @ELF `0x79510` (Ghidra `0x89510`) → tabla @ELF |
 | 0x79514 | 0x79514/0x79518 apuntan a .bss, arrays runtime). (+1) |
 | 0x79518 | 0x79514/0x79518 apuntan a .bss, arrays runtime). (+1) |

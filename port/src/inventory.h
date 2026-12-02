@@ -744,3 +744,46 @@ extern short *inven_use_req1;                 /* 0x11c596 */
 extern short *inven_use_req2;                 /* 0x11c590 */
 extern short *inven_use_req3;                 /* 0x11c58a */
 int inven_check_use_stat_init(void);
+
+/* ------------------------------------------------------------------ */
+/* SS14 (u14): getFoodGroupItemId @0x63a44 (ELF; forma Ghidra +0x10000).
+ *
+ * int getFoodGroupItemId(void): sin argumentos (r0-r2 push solo para
+ *   alinear el stack). sel = (s16)currentFieldMap (ldrsh @0x63a56 via
+ *   GOT 0x79324 -> 0x110efe); entry = MAP_DATA (GOT 0x79508 ->
+ *   0xbe2d6) + sel*0x24 (muls @0x63a5c); foodId = (u16)ldrh
+ *   [entry+0xc] (@0x63a60); fid = (s16)foodId (asrs @0x63a72); odd =
+ *   foodId & 1 (@0x63a6a, guardado en sp[4]).
+ *
+ *   Bucle 1 (0x63a76, rec r3 += 9 desde ITEM_DATA (GOT 0x792e0 ->
+ *   0xeeaf0) hasta base+0x1e84 = 868*9 @0x63a6c): (s8)rec[0] != 0x12
+ *   -> skip. m = fid-1 (subs @0x63a7e); si (u32)m <= 0xe (cmp/bhi
+ *   @0x63a80, es decir fid en [1,15]): odd==1 exige (s8)rec[2]==fid
+ *   (@0x63a8e), odd==0 exige (s8)rec[2]==fid-1 (@0x63a98); si no:
+ *   fid < 0 -> return -1 DENTRO del bucle (@0x63a9e..a0, solo si
+ *   aparece un item tipo 0x12); (s8)rec[2] == -1 -> skip (adds #1;
+ *   beq @0x63aa6). Match -> count++ (u16 @0x63aaa..ae).
+ *
+ *   count == 0 -> -1 (@0x63ab6..b8). target = getRandom((s16)count)
+ *   + 1 (bl 0x6baf4 @0x63abe, adds @0x63ac8).
+ *
+ *   Bucle 2 (0x63ad0, indice u16 r2 hasta 0xd9<<2 = 0x364 = 868
+ *   @0x63b14): OJO el pdc miente: aqui el tipo es 0x19 (@0x63ad4),
+ *   NO 0x12. Misma logica de match, pero SIN el return fid<0 (el
+ *   camino else @0x63af6 solo salta rec[2]==-1). Si match ->
+ *   ordinal++ (u16 r3 @0x63afe). El chequeo target == (s16)ordinal
+ *   (@0x63b04..0a) corre para TODO item tipo 0x19 haya hecho match o
+ *   no (ambos bne caen en 0x63b04); cumple -> return (s16)indice
+ *   actual (r2 ANTES de incrementar). Agotado -> -1 (0x63b20).
+ *   Return (s16) (lsls/asrs #0x10 @0x63b22); r1 basura (pdc
+ *   CONCAT44); port int.
+ *
+ *   Con los datos del ELF la funcion es camino muerto: las 278
+ *   entradas de MAP_DATA valen 0xFFFF en +0xc (fid = -1 < 0) y no
+ *   existe ningun item tipo 0x19 en ITEM_DATA (verificado), asi que
+ *   SIEMPRE devuelve -1 por el early-return fid<0 del bucle 1. Los
+ *   golden verifican el camino de lectura (sel -> entrada 0x24 ->
+ *   +0xc -> s16) y el early-return sobre datos reales.
+ */
+extern short inven_current_field_map;         /* 0x110efe (GOT 0x79324) */
+int inven_get_food_group_item_id(void);

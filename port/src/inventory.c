@@ -1772,3 +1772,76 @@ int inven_check_use_stat_init(void)
         return 1;
     return 0;                                           /* @0x6360e */
 }
+
+/* ===================== SS14 (u14): getFoodGroupItemId =================== */
+
+short inven_current_field_map;               /* 0x110efe (GOT ELF 0x79324) */
+
+/* getFoodGroupItemId @0x63a44 (ELF, Thumb, verificado con capstone).
+ * Ver contrato SS14 en inventory.h: bucle 1 cuenta items tipo 0x12 con
+ * la logica odd/even/else sobre (s8)rec[2]; bucle 2 recorre tipo 0x19
+ * (el pdc dice 0x12 en ambos bucles: mal) y devuelve el (s16)indice del
+ * item objetivo = getRandom((s16)count)+1-esimo match. */
+int inven_get_food_group_item_id(void)
+{
+    int fm = (short)inven_current_field_map;            /* ldrsh @0x63a56 */
+    const unsigned char *ment = MAP_DATA + fm * 0x24;   /* muls @0x63a5c */
+    int food_id = (int)(ment[0xc] | (ment[0xd] << 8));  /* ldrh @0x63a60 */
+    int fid = (short)food_id;                           /* asrs #0x10 @0x63a72 */
+    int odd = food_id & 1;                              /* ands @0x63a6a */
+    unsigned short count = 0;                           /* movs r0,#0 @0x63a6e */
+    int idx, target, ordinal;
+
+    for (idx = 0; idx < 868; idx++) {                   /* r7 = base+0x1e84 */
+        const unsigned char *rec = ITEM_DATA + idx * 9;
+        int m;
+
+        if ((signed char)rec[0] != 0x12)                /* ldrsb/cmp @0x63a78 */
+            continue;                                   /* bne @0x63a7c */
+        m = fid - 1;                                    /* subs @0x63a7e */
+        if ((unsigned)m <= 0xe) {                       /* cmp #0xe/bhi @0x63a80 */
+            if (odd == 1) {                             /* cmp r6,#1 @0x63a86 */
+                if ((signed char)rec[2] != fid)         /* cmp @0x63a8e */
+                    continue;                           /* bne @0x63ab0 */
+            } else {
+                if ((signed char)rec[2] != m)           /* cmp @0x63a98 */
+                    continue;                           /* bne @0x63ab0 */
+            }
+        } else {
+            if (fid < 0)                                /* cmp/blt @0x63a9e */
+                return -1;                              /* -> 0x63b20 */
+            if ((signed char)rec[2] == -1)              /* adds #1/beq @0x63aa6 */
+                continue;                               /* beq @0x63ab0 */
+        }
+        count = (unsigned short)(count + 1);            /* adds/lsls/lsrs @0x63aaa */
+    }
+    if (count == 0)
+        return -1;                                      /* beq @0x63ab8 */
+    target = inven_rng((short)count) + 1;               /* bl 0x6baf4 @0x63abe */
+    ordinal = 0;                                        /* movs r3,#0 @0x63ac6 */
+    for (idx = 0; idx < 868; idx++) {                   /* 0xd9<<2 @0x63b14 */
+        const unsigned char *rec = ITEM_DATA + idx * 9;
+        int m;
+
+        if ((signed char)rec[0] != 0x19)                /* ldrsb/cmp @0x63ad2 */
+            continue;                                   /* bne @0x63b0c */
+        m = fid - 1;                                    /* subs @0x63ad8 */
+        if ((unsigned)m <= 0xe) {                       /* cmp/bhi @0x63ada */
+            if (odd == 1) {                             /* cmp r5,#1 @0x63ade */
+                if ((signed char)rec[2] != fid)         /* cmp @0x63ae6 */
+                    goto check;                         /* bne @0x63b04 */
+            } else {
+                if ((signed char)rec[2] != m)           /* cmp @0x63af0 */
+                    goto check;                         /* bne @0x63b04 */
+            }
+        } else {
+            if ((signed char)rec[2] == -1)              /* adds #1/beq @0x63afa */
+                goto check;                             /* beq @0x63b04 */
+        }
+        ordinal = (unsigned short)(ordinal + 1);        /* adds @0x63afe */
+check:
+        if (target == (short)ordinal)                   /* lsls/asrs/cmp @0x63b04 */
+            return (short)idx;                          /* beq @0x63b0a (r2) */
+    }
+    return -1;                                          /* 0x63b20 */
+}

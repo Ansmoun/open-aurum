@@ -964,6 +964,17 @@ int main(int argc, char **argv)
         printf("%d\n", inven_check_use_stat_init());
         return 0;
     }
+    if (!strcmp(argv[1], "food") && argc == 4) {
+        int sel = atoi(argv[2]);
+
+        if (sel < 0 || sel >= 278)
+            return 2;
+        inven_current_field_map = (short)sel;
+        grpid_seed = (unsigned)atoi(argv[3]);
+        inven_rng = test_rng;
+        printf("%d\n", inven_get_food_group_item_id());
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

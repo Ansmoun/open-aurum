@@ -828,3 +828,43 @@ Verificacion:
 - `python3 tests/inventory_test.py` -> 3456 checks OK (3445+11).
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## 14. SS14 (u14): getFoodGroupItemId
+
+Funcion (ELF; forma Ghidra +0x10000):
+
+- getFoodGroupItemId @0x63a44 -> inven_get_food_group_item_id (void;
+  r0-r2 push solo alinean stack): sel = (s16)currentFieldMap
+  0x110efe (ldrsh @0x63a56 via GOT 0x79324, global nueva
+  inven_current_field_map); entry = MAP_DATA 0xbe2d6 (GOT 0x79508)
+  + sel*0x24 (muls @0x63a5c); foodId = (u16)ldrh [entry+0xc]
+  (@0x63a60); fid = (s16)foodId (@0x63a72); odd = foodId & 1
+  (@0x63a6a). Bucle 1 (rec += 9 hasta base+0x1e84 = 868*9): cuenta
+  items tipo 0x12 con match (s8)rec[2]: fid en [1,15] -> odd==1
+  exige rec[2]==fid, odd==0 exige rec[2]==fid-1; si no: fid<0 ->
+  return -1 DENTRO del bucle (@0x63a9e..a0), rec[2]==-1 -> skip.
+  count==0 -> -1; target = getRandom((s16)count)+1 (bl 0x6baf4
+  @0x63abe). Bucle 2 (indice u16 hasta 0x364): tipo 0x19 (EL PDC
+  MIENTE: dice 0x12 en ambos bucles), misma logica de match pero SIN
+  el return fid<0; ordinal++ (u16) en match; el chequeo
+  target == (s16)ordinal @0x63b04..0a corre para TODO item 0x19
+  haya hecho match o no (ambos bne caen ahi); cumple -> return
+  (s16)indice (r2 antes de incrementar); agotado -> -1.
+
+Datos reales (verificado desde el ELF): las 278 entradas de MAP_DATA
+valen 0xFFFF en +0xc (fid = -1 < 0) y NO existe ningun item tipo
+0x19 en ITEM_DATA -> con datos del juego la funcion SIEMPRE devuelve
+-1 por el early-return fid<0 del bucle 1. Port 1:1 igualmente fiel a
+todo el asm (ramas muertas incluidas y documentadas).
+
+Golden: modo `food <sel> <seed>` (42 casos: 14 sels x 3 seeds; RNG
+inyectado test_rng convencion grpid). El espejo Python lee foodId
+del MAP_DATA del ELF y aplica la logica completa. Los caminos de
+match odd/even y del bucle 2 son inalcanzables con datos reales
+(no verificables contra el ELF ni por el binario original).
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3498 checks OK (3456+42).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

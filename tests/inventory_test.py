@@ -1956,6 +1956,59 @@ def main():
         assert got == want, ("usinit", sel, ents, reqs, got, want)
         checks += 1
 
+    # getFoodGroupItemId @0x63a44 (RNG inyectado). El foodId se lee del
+    # MAP_DATA real del ELF (entrada sel*0x24 + 0xc): las 278 entradas
+    # valen 0xFFFF (fid = -1 < 0) y no hay items tipo 0x19 en ITEM_DATA,
+    # asi que con datos del juego la funcion devuelve siempre -1 por el
+    # early-return fid<0 del bucle 1; el espejo implementa la logica
+    # completa y los casos cubren todos los caminos alcanzables.
+    MAP_DATA_FOOD = elf.read(0xBE2D6, 278 * 0x24)
+
+    def mirror_food(sel, seed):
+        food_id = MAP_DATA_FOOD[sel * 0x24 + 0xC] | \
+            (MAP_DATA_FOOD[sel * 0x24 + 0xD] << 8)
+        fid = s16(food_id)
+        odd = food_id & 1
+        count = 0
+        for idx in range(868):
+            rec = ITEM_DATA[idx * 9:(idx + 1) * 9]
+            if s8(rec[0]) != 0x12:
+                continue
+            if 1 <= fid <= 15:
+                want_v = fid if odd == 1 else fid - 1
+                if s8(rec[2]) != want_v:
+                    continue
+            else:
+                if fid < 0:
+                    return -1
+                if s8(rec[2]) == -1:
+                    continue
+            count = (count + 1) & 0xFFFF
+        if count == 0:
+            return -1
+        target = mirror_test_rng(seed, s16(count)) + 1
+        ordinal = 0
+        for idx in range(868):
+            rec = ITEM_DATA[idx * 9:(idx + 1) * 9]
+            if s8(rec[0]) != 0x19:
+                continue
+            if 1 <= fid <= 15:
+                want_v = fid if odd == 1 else fid - 1
+                if s8(rec[2]) == want_v:
+                    ordinal = (ordinal + 1) & 0xFFFF
+            elif s8(rec[2]) != -1:
+                ordinal = (ordinal + 1) & 0xFFFF
+            if target == s16(ordinal):
+                return s16(idx)
+        return -1
+
+    for sel in (0, 1, 2, 3, 5, 8, 13, 21, 42, 100, 150, 200, 276, 277):
+        for seed in range(3):
+            got = int(run("food", sel, seed))
+            want = mirror_food(sel, seed)
+            assert got == want, ("food", sel, seed, got, want)
+            checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

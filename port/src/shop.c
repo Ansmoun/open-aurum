@@ -5889,3 +5889,196 @@ void shop_crystal_equip_popup_select(Shop *s)
     do_play(s, 0x1b, 0);                    /* movs r0,#0x1b; bl 0x58a20
                                              * @0x2b85e (r1 = 0) */
 }
+
+/* ============ u27: crystalEqupInvenQuestionPopup touch/key ============ */
+
+/* helper usable-record @ELF 0x64320..0x64364: 1 si el record de equip
+ * tiene id valido, tipo equipable y algun socket vacio. */
+static int u27_rec_usable(const Shop *s, const uint8_t *rec)
+{
+    int id, n, j;
+
+    if (!rec)                               /* subs r0,#0 beq @0x64324-6 */
+        return 0;
+    id = (int16_t)(rec[0] | (rec[1] << 8)); /* ldrsh [r4,#0] @0x6432a */
+    if (id < 0)                             /* cmp r2,r0 blt @0x6432e-30 */
+        return 0;
+    if (!s->inv_itemdb)                     /* sustitucion: itemdb NULL */
+        return 0;
+    {
+        const uint8_t *db = (const uint8_t *)s->inv_itemdb;
+                                            /* *(0x792e0) @0x6433a */
+        if (item_check_equip(
+                (unsigned char)db[id * 9]) == 0)
+                                            /* ldrsb [r2,r3] @0x6433c;
+                                             * bl 0x63b3c @0x6433e; beq */
+            return 0;
+    }
+    n = (int8_t)rec[4];                     /* movs r2,#4; ldrsb @0x64346-8 */
+    for (j = 0; j < n; j++) {               /* cmp r3,r2 blt @0x6435a-c */
+        int gem = (int16_t)(rec[6 + 2 * j] |
+                            (rec[7 + 2 * j] << 8));
+                                            /* adds r4,#2; ldrsh [r4,#4]
+                                             * @0x6434e-2 */
+        if (gem < 0)                        /* cmp r1,#0 blt @0x64354-6 */
+            return 1;                       /* movs r0,#1 @0x64362 */
+    }
+    return 0;                               /* movs r0,#0 @0x6435e */
+}
+
+/* bloque REBUILD comun (region A del touch @0x2ad48-c4 y camino c==0
+ * de la key @0x2aea2-28): reconstruye la lista de records utiles. */
+static void u27_rebuild(Shop *s)
+{
+    uint8_t *buf;
+    int i;
+
+    if (s->free_tmp_item_inven)
+        s->free_tmp_item_inven();           /* bl 0x638dc @0x2ad48 */
+    s->g_10ea4f = 0;                        /* strb r7(0) @0x2ad52 */
+    s->ceq_cnt_11c941 = 0;                  /* strb r6(0) @0x2ad5a */
+    s->ceq_size_11c940 = 0x70;              /* strb r0(0x70) @0x2ad5e */
+    buf = s->alloc_1acb0 ? s->alloc_1acb0(0x70) : NULL;
+                                            /* r0 = 0x70; blx 0x1acb0
+                                             * @0x2ad60 */
+    s->ceq_buf_11c93c = buf;                /* str r0 @0x2ad6c */
+    s->ceq_buf_11c948 = buf;                /* str r0 @0x2ad74 */
+    if (!buf || !s->equip_inv_11e872)
+        return;                             /* sustitucion: NULL -> sin
+                                             * fill ni scan */
+    for (i = 0; i < (int8_t)s->ceq_size_11c940; i++)
+        buf[i] = 0xff;                      /* strb r2(0xff),[r3,r7]
+                                             * @0x2ad7a-c */
+    for (i = 0; i < 8; i++) {               /* cmp r6,#8 bne @0x2adbe-c0 */
+        const uint8_t *rec = s->equip_inv_11e872 + (size_t)i * 0x6a;
+                                            /* r0 = 0x6a*i + 0x11e872
+                                             * @0x2ad94-a0 */
+        s->ceq_pt_count++;                  /* bl 0x64320 @0x2ada2 */
+        if (u27_rec_usable(s, rec) != 0) {  /* cmp r0,#0 beq @0x2ada6-8 */
+            int cnt = (int8_t)s->ceq_cnt_11c941;
+                                            /* ldrsb [r2,r3] @0x2adae */
+            buf[cnt] = (uint8_t)i;          /* strb r7,[r2,r3] @0x2adb2 */
+            s->ceq_cnt_11c941 = (uint8_t)(cnt + 1);
+                                            /* ldrb/adds #1/strb
+                                             * @0x2adb6-ba */
+        }
+    }
+    forge_set_popup_type(s, 0x11);          /* movs r0,#0x11; bl 0x29e14
+                                             * @0x2adc4 */
+}
+
+/* crystalEqupInvenQuestionPopupTouch @ELF 0x2ad0c..0x2ae2a. */
+void shop_crystal_equip_inven_question_popup_touch(Shop *s)
+{
+    const uint8_t *t;
+    const void *area;
+    int tx, ty;
+
+    if (!s->touch_1066d0)                   /* getTouchEvent bl 0x22e24
+                                             * @0x2ad10 (AVISO: slot
+                                             * siempre valido) */
+        return;
+    t = s->touch_1066d0;
+    tx = (int)((const uint32_t *)t)[0];     /* ldr r0,[r6] @0x2ad2e */
+    ty = (int)((const uint32_t *)t)[1];     /* ldr r1,[r6,#4] @0x2ad30 */
+    area = s->get_popup_area ? s->get_popup_area() : 0;
+                                            /* bl 0x277bc @0x2ad16 */
+    if (t[0x10] != 0)                       /* readyTouchPress bl 0x22d60
+                                             * @0x2ad1c; cmp r7,#0; beq
+                                             * @0x2ad26-8 (procede con 0) */
+        return;
+    if (!area)
+        return;                             /* sustitucion: area NULL ->
+                                             * ninguna region */
+    {
+        const int32_t *a = (const int32_t *)area;
+        int hit;
+
+        hit = shop_touch_in_box(s, tx, ty, a[8], a[9], a[0xc], a[0xd]);
+                                            /* region A: r2 = area[0x20],
+                                             * r3 = area[0x24], sp =
+                                             * area[0x30], sp,4 =
+                                             * area[0x34] @0x2ad2c-40;
+                                             * bl 0x22fac */
+        if (hit != 0) {                     /* cmp r0,#0 beq @0x2ad44-6 */
+            u27_rebuild(s);
+            s->g_10ea92 = 1;                /* movs r2,#1; strb @0x2adc8-
+                                             * fa (GOT 0x796e4) */
+            return;
+        }
+        hit = shop_touch_in_box(s, tx, ty, a[0xa], a[0xb], a[0xc],
+                                a[0xd]);
+                                            /* region B: r2 = area[0x28],
+                                             * r3 = area[0x2c] @0x2add0-e0 */
+        if (hit != 0) {                     /* subs r7,r0,#0 beq
+                                             * @0x2ade4-6 */
+            forge_get_item_list(s, 0xb);    /* movs r0,#0xb; bl 0x643b4
+                                             * @0x2ade8-ea */
+            forge_set_popup_type(s, 0x11);  /* bl 0x29e14 @0x2adf0 */
+            s->g_10ea92 = 2;                /* movs r2,#2 @0x2adf6-fa */
+            return;
+        }
+        hit = shop_touch_in_box(s, tx, ty, a[2] + a[4] - 0x19,
+                                a[3] + 8, 0x28, 0x28);
+                                            /* region C: r2 = area[8] +
+                                             * area[0x10] - 0x19, r3 =
+                                             * area[0xc] + 8, sp = sp,4 =
+                                             * 0x28 @0x2adfe-12 */
+        if (hit != 0) {                     /* cmp r0,#0 beq @0x2ae16-8 */
+            forge_set_popup_type(s, 0);     /* adds r0,r7,#0 (r7 = 0 del
+                                             * gate); bl 0x29e14 @0x2ae1a-c */
+            do_play(s, 0x1c, 0);            /* movs r0,#0x1c; bl 0x58a20
+                                             * @0x2ae20-4 (r1 = r7 = 0) */
+        }
+    }
+}
+
+/* crystalEqupInvenQuestionPopupKey @ELF 0x2ae4c..0x2af48. */
+void shop_crystal_equip_inven_question_popup_key(Shop *s)
+{
+    const unsigned char *draw_flag = s->bkey_1066f8;
+                                            /* *(GOT 0x79254 = 0x1066f8)
+                                             * @0x2ae54-6 */
+    const int *key_global = s->keycode_1066f4;
+                                            /* *(GOT 0x79258 = 0x1066f4)
+                                             * @0x2ae54-62 */
+    int key;
+
+    if (!draw_flag || !key_global)
+        return;                             /* sustitucion: NULL -> no-op */
+    if (*draw_flag == 0)                    /* ldrb; cmp #0; beq
+                                             * @0x2ae56-5c */
+        return;
+    key = *key_global;                      /* ldr r3,[r3] @0x2ae62 */
+    if (key == 0x34 || key == 0x36
+        || key == -3 || key == -4) {        /* adds r2,r3,#3 bgt /
+                                             * adds #4 bge / cmp 0x34 /
+                                             * cmp 0x30 / cmp 0x35 /
+                                             * cmp 0x36 @0x2ae64-8c */
+        s->g_10ede0 ^= 1;                   /* ldrb r2,[r3]; eors r2,r1;
+                                             * strb @0x2ae8e-96 (GOT
+                                             * 0x79238 = 0x10ede0) */
+        return;
+    }
+    if (key == 0x35 || key == -5) {         /* beq 0x35 @0x2ae86; adds
+                                             * r3,#5 bne @0x2ae72-6 */
+        int c = s->g_10ede0;                /* ldrb r6,[r3] @0x2ae9c */
+        if (c != 0) {                       /* cmp r6,#0 bne @0x2ae9e-a0 */
+            if (c != 1)                     /* cmp r6,#1 bne @0x2af2a-2c */
+                return;
+            forge_get_item_list(s, 0xb);    /* movs r0,#0xb; bl 0x643b4
+                                             * @0x2af2e-30 */
+            forge_set_popup_type(s, 0x11);  /* bl 0x29e14 @0x2af36 */
+            s->g_10ea92 = 2;                /* movs r2,#2 @0x2af3c-fa */
+            return;
+        }
+        u27_rebuild(s);
+        s->g_10ea92 = 1;                    /* movs r2,#1 @0x2af24-fa */
+        return;
+    }
+    if (key == 0x30 || key == -0x10) {      /* beq 0x30 @0x2ae80; adds
+                                             * r2,#0x10 beq @0x2ae6e-70 */
+        forge_set_popup_type(s, 0);         /* movs r0,#0; bl 0x29e14
+                                             * @0x2af44-6 */
+    }
+}

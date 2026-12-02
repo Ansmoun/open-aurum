@@ -2021,3 +2021,84 @@ evidencia en port/src/shop.h.
   n0/negid; ceps fill/full/second/equip/equip_noctab) = 32/32 con
   espejo Python independiente; suite completa VERDE; make all +
   make rayapp 0 warnings.
+
+## 28. crystalEqupInvenQuestionPopupTouch @ELF 0x2ad0c +
+## crystalEqupInvenQuestionPopupKey @ELF 0x2ae4c — u27 (A2 9/12)
+
+### 28.1 Contrato asm
+
+- Familia question popup del menu crystal-equip (misma maquinaria que
+  questionPopupKey @0x2b1f8: globals 0x1066f8 draw_flag / 0x1066f4
+  key_global / 0x10ede0 confirm). drawCrystalEqupInvenQuestionPopup
+  @0x28078 es RENDER-ONLY (solo llama 0x61670/0x6964a/0x62622/0x622ac/
+  0x61964/0x69228/0x6c414) -> NO portado en sesion [G] (regla 4);
+  pendiente para sesion visual.
+- Helper @0x64320 (rec usable): rec == NULL -> 0 (cmp #0 beq 0x6434c);
+  id = (s16)rec[0] (ldrsh @0x64324); id < 0 -> 0 (bmi 0x64352); db =
+  *(GOT 0x7943c = 0x11cd5c itemdb) == NULL -> 0 (ldr/ldr/cmp/beq
+  0x64328-32); checkEquipItem(db[id*9]) == 0 -> 0 (bl 0x63b3c
+  @0x6433a, cmp #0 beq 0x64352); n = (s8)rec[4] (ldrsb @0x64340);
+  bucle j < n: gem = (s16)rec[6+2j] (ldrsh @0x64344-8); gem < 0
+  (socket vacio) -> return 1 (bmi 0x6435c @0x6434e). Fin -> 0.
+- Touch @0x2ad0c..0x2ae4a: t = getTouchEvent (bl 0x22e24 @0x2ad10;
+  AVISO: el slot devuelve puntero siempre valido, no NULL-check real);
+  tx = t[0], ty = t[4] (ldr/ldr @0x2ad2e-30); area = getPopupArea (bl
+  0x277bc @0x2ad16); readyTouchPress: t[0x10] != 0 -> return (bl
+  0x22d60 @0x2ad1c, cmp/beq @0x2ad26-8); area NULL -> ninguna region
+  (sustitucion documentada). Region A: closePointToRect(tx, ty,
+  area[8], area[9], area[0xc], area[0xd]) (bl 0x22fac @0x2ad40); hit
+  -> REBUILD + g_10ea92 = 1 (strb @0x2adfa, GOT 0x796e4). Region B:
+  closePointToRect(tx, ty, area[0xa], area[0xb], area[0xc], area[0xd])
+  (@0x2ade0); hit -> forge_get_item_list(0xb) (bl 0x643b4 @0x2adea) +
+  forge_set_popup_type(0x11) (bl 0x29e14 @0x2adf0) + g_10ea92 = 2.
+  Region C: closePointToRect(tx, ty, area[2] + area[4] - 0x19,
+  area[3] + 8, 0x28, 0x28) (@0x2ae12); hit -> set_popup_type(0) (r0 =
+  r7 = 0 del gate) + play(0x1c, 0) (bl 0x58a20 @0x2ae24).
+- REBUILD (bloque comun 0x2ad46..0x2adc6, compartido por Touch-regionA
+  y Key-accept): freeTmpItemInven (bl 0x1acc8 @0x2ad46); g_10ea4f = 0
+  (strb @0x2ad52, GOT 0x796f4); 0x11c941 (cnt) = 0 (strb @0x2ad56);
+  0x11c940 (size) = 0x70 (movs r3,#0x70; strb @0x2ad5e); buf = alloc
+  0x70 (movs r0,#0x70; blx 0x1acb0 @0x2ad64); 0x11c93c = 0x11c948 =
+  buf (str @0x2ad6c-74, GOT 0x79420/0x796e0); guardas: buf == NULL o
+  *(GOT 0x79624 = 0x10ea58) == NULL -> no escanea (cmp/beq 0x2ad7a-8e);
+  memset(buf, 0xff, (u8)0x70 = 112) (bl 0x1ace0 @0x2ad9e); scan i <
+  8: helper 0x64320(equip_inv_11e872 + i*0x6a) (bl @0x2ada2); usable
+  -> buf[cnt++] = i (ldrsb cnt + strb + strb cnt+1 @0x2ada8-c2);
+  forge_set_popup_type(0x11) (bl 0x29e14 @0x2adbc).
+- Key @0x2ae4c..0x2af48: gates bkey_1066f8 == NULL o *draw_flag == 0
+  (ldrb/cmp/beq @0x2ae68-72); key = *key_global (ldr @0x2ae7a); toggle:
+  key 0x34/0x36/-3/-4 (cmp #0x34 beq 0x2ae80, #0x36 beq, #3 beq rsb,
+  #4; eors + strb g_10ede0 @0x2aea4-8) -> confirm ^= 1; 0x35/-5 (cmp
+  #0x35 beq 0x2ae90, rsb #5): c = g_10ede0; c == 0 -> REBUILD +
+  g_10ea92 = 1 (0x2aeb8-..2adc6 via bl? bloque compartido); c != 0 ->
+  c != 1 -> return (cmp #1 bne 0x2aeb0); c == 1 ->
+  forge_get_item_list(0xb) + set_popup_type(0x11) + g_10ea92 = 2
+  (0x2aeb4-fa); aceptar: 0x30/-0x10 (cmp #0x30 beq 0x2ae9a, rsb
+  #0x10) -> set_popup_type(0) (@0x2af04-16).
+
+### 28.2 Hooks y sustituciones
+
+- freeTmpItemInven @0x1acc8, get_item_list @0x643b4 y alloc @0x1acb0
+  son llamadas fuera del carril A2 -> hooks free_tmp_item_inven
+  (fti_count), get_item_list (gil_count/gil_last_kind) y alloc_1acb0
+  (devuelve buffer 0x70; NULL para probar el guard).
+- Globals compartidas con la forja: 0x11c948 es el puntero a tabla de
+  tabs de forja en handleForge (u24) y buffer-B del question popup en
+  u27 (mismo almacen BSS reutilizado por subsistemas distintos);
+  0x11c941 es el check del caso 0x15 del menu in-game (M3 unidad 1) y
+  el contador de records usables aqui. Notas lector en globals.md.
+- Sustituciones: buf NULL o equip_inv_11e872 NULL -> buffer queda a
+  0xff y cnt 0 (sin escaneo); touch_1066d0 NULL -> return (defensivo,
+  el asm nunca NULL-checkea); area NULL -> ninguna region.
+
+### 28.3 CLI y golden
+
+- CLI: `shop a2 mode=ceqt` (tx= ty= press= area=9ints erecs=db=) ->
+  spt= state= cnt= size= bufa= bufb= list= conf= fti= gil= pt= rect=
+  play= ea4f= (rect = sondas closePointToRect); `mode=ceqk` (bkey=
+  key= conf= erecs= db=) -> mismos observables.
+- Golden: tests/shop_a2_test.py +15 casos (ceqt press/regionA/regionB/
+  regionC/miss/nodb; ceqk toggle/toggle36/rebuild/rebuild_c1/rebuild_c2/
+  accept/acceptneg/gate0/other) = 47/47 con espejo Python independiente
+  (rec_usable @0x64320, m_ceqt, m_ceqk); suite completa VERDE; make all
+  + make rayapp 0 warnings.

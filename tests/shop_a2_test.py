@@ -179,6 +179,135 @@ def m_ceps(spec, epsel, c, ctab):
                          for j in range(8))}
 
 
+def uib(x, y, bx, by, bw, bh):
+    """closePointToRect @0x22fac (espejo de shop_touch_in_box)."""
+    if bx > x:
+        return 0
+    if x > bx + bw:
+        return 0
+    if by > y:
+        return 0
+    lo = ((y & 0xffffffff) >> 31) & 1
+    t = 0xffffffff if (((by + bh) & 0xffffffff) >> 31) else 0
+    cy = 1 if ((by + bh) & 0xffffffff) >= (y & 0xffffffff) else 0
+    t = (t + lo + cy) & 0xffffffff
+    return t & 0xff
+
+
+def chk_equip(t):
+    """checkEquipItem @0x63b3c: (u8)t <= 0x10 -> 1."""
+    return 1 if (t & 0xff) <= 0x10 else 0
+
+
+def rec_usable(db, rec):
+    """helper @0x64320: id valido + tipo equipable + socket vacio."""
+    if rec is None:
+        return 0
+    ident = s16(rec[0] | (rec[1] << 8))
+    if ident < 0:
+        return 0
+    if db is None:
+        return 0
+    if chk_equip(db[ident * 9]) == 0:
+        return 0
+    n = s8(rec[4])
+    for j in range(n):
+        gem = s16(rec[6 + 2 * j] | (rec[7 + 2 * j] << 8))
+        if gem < 0:
+            return 1
+    return 0
+
+
+ZERO27 = {"spt": (0, 0), "state": 0, "cnt": 0, "size": 0,
+          "bufa": 0, "bufb": 0, "list": (0,) * 8, "conf": 0,
+          "fti": 0, "gil": (0, 0), "pt": 0, "rect": 0, "play": 0,
+          "ea4f": 0}
+
+
+def m_ceqt(tx, ty, press, area, recs, db, conf=0):
+    """crystalEqupInvenQuestionPopupTouch @0x2ad0c."""
+    out = dict(ZERO27)
+    out["conf"] = conf
+    if press:
+        return out
+    if area is None:
+        return out
+    (a2, a3, a4, a8, a9, aa, ab, ac, ad) = area
+    out["rect"] = 0
+    if uib(tx, ty, a8, a9, ac, ad):
+        out["rect"] = 1
+        # bloque REBUILD
+        out["fti"] = 1
+        out["ea4f"] = 0
+        out["size"] = 0x70
+        lst = [0xff] * 0x70
+        cnt = 0
+        for i in range(8):
+            if rec_usable(db, recs[i]):
+                lst[cnt] = i
+                cnt = (cnt + 1) & 0xff
+        out["cnt"] = cnt
+        out["bufa"] = 1
+        out["bufb"] = 1
+        out["list"] = tuple(lst[:8])
+        out["pt"] = 8
+        out["spt"] = (1, 0x11)
+        out["state"] = 1
+        return out
+    out["rect"] = 1
+    if uib(tx, ty, aa, ab, ac, ad):
+        out["rect"] = 2
+        out["gil"] = (1, 0xb)
+        out["spt"] = (1, 0x11)
+        out["state"] = 2
+        return out
+    out["rect"] = 2
+    if uib(tx, ty, a2 + a4 - 0x19, a3 + 8, 0x28, 0x28):
+        out["spt"] = (1, 0)
+        out["play"] = 0x1c
+    out["rect"] = 3
+    return out
+
+
+def m_ceqk(bkey, key, recs, db, conf=0):
+    """crystalEqupInvenQuestionPopupKey @0x2ae4c."""
+    out = dict(ZERO27)
+    out["conf"] = conf
+    if bkey == 0:
+        return out
+    if key in (0x34, 0x36, -3, -4):
+        out["conf"] = conf ^ 1
+        return out
+    if key in (0x35, -5):
+        if conf != 0:
+            if conf != 1:
+                return out
+            out["gil"] = (1, 0xb)
+            out["spt"] = (1, 0x11)
+            out["state"] = 2
+            return out
+        out["fti"] = 1
+        out["ea4f"] = 0
+        out["size"] = 0x70
+        lst = [0xff] * 0x70
+        cnt = 0
+        for i in range(8):
+            if rec_usable(db, recs[i]):
+                lst[cnt] = i
+                cnt = (cnt + 1) & 0xff
+        out["cnt"] = cnt
+        out["bufa"] = 1
+        out["bufb"] = 1
+        out["list"] = tuple(lst[:8])
+        out["pt"] = 8
+        out["spt"] = (1, 0x11)
+        out["state"] = 1
+        return out
+    if key in (0x30, -0x10):
+        out["spt"] = (1, 0)
+    return out
+
+
 def mk_db(matches):
     db = [0] * (868 * 9)
     for i, (p0, p1) in matches:
@@ -257,6 +386,87 @@ CASES = [
                                           ctab=[201, 202])),
     ("ceps_equip_noctab", ["mode=ceps", "rec=7,2,-1,-1", "epsel=1"],
      dict(mode="ceps", spec=[7, 2, -1, -1], epsel=1, c=0, ctab=None)),
+    # --- u27: crystalEqupInvenQuestionPopup touch/key ---
+]
+
+def split_recs(flat_bytes):
+    return [flat_bytes[i * 0x6a:(i + 1) * 0x6a]
+            for i in range(8)]
+
+
+def mk_flat_recs(*specs):
+    b = []
+    for sp in specs:
+        r = rec_bytes(sp) if sp else [0] * 0x6a
+        b += r
+    return b
+
+U27_DB = [0] * 900
+U27_DB[7 * 9] = 3          # tipo 3 (<= 0x10: equipable)
+U27_DB[9 * 9] = 0x20       # tipo 0x20 (> 0x10: NO equipable)
+U27_DB[11 * 9] = 1         # tipo 1 (equipable, sockets llenos)
+U27_ARG = "db=" + flat(U27_DB)
+R_OK = [7, 2, -1, -1]      # id 7, 2 sockets vacios -> usable
+R_FULL = [9, 1, 5]         # tipo 0x20 -> falla check tipo
+R_FULL_OK = [11, 1, 5]     # tipo OK pero sin socket vacio -> 0
+R_NOID = [-1, 2, -1, -1]   # id -1 -> early return 0
+RECS_OK = mk_flat_recs(R_OK, R_FULL, R_FULL_OK, R_NOID) + [0] * (4 * 0x6a)
+RECS_ARG = "erecs=" + flat(RECS_OK)
+AREA_ARG = "area=10,20,30,100,200,120,220,40,30"
+
+CASES += [
+    ("ceqt_press", ["mode=ceqt", "tx=50", "ty=60", "press=1",
+                    AREA_ARG, RECS_ARG, U27_ARG], dict(
+        mode="ceqt", tx=50, ty=60, press=1,
+        area=[10, 20, 30, 100, 200, 120, 220, 40, 30],
+        recs=RECS_OK, db=U27_DB)),
+    ("ceqt_regionA", ["mode=ceqt", "tx=110", "ty=210", AREA_ARG,
+                      RECS_ARG, U27_ARG], dict(
+        mode="ceqt", tx=110, ty=210, press=0,
+        area=[10, 20, 30, 100, 200, 120, 220, 40, 30],
+        recs=RECS_OK, db=U27_DB)),
+    ("ceqt_regionB", ["mode=ceqt", "tx=130", "ty=230", AREA_ARG,
+                      RECS_ARG, U27_ARG], dict(
+        mode="ceqt", tx=130, ty=230, press=0,
+        area=[10, 20, 30, 100, 200, 120, 220, 40, 30],
+        recs=RECS_OK, db=U27_DB)),
+    ("ceqt_regionC", ["mode=ceqt", "tx=20", "ty=40", AREA_ARG,
+                      RECS_ARG, U27_ARG], dict(
+        mode="ceqt", tx=20, ty=40, press=0,
+        area=[10, 20, 30, 100, 200, 120, 220, 40, 30],
+        recs=RECS_OK, db=U27_DB)),
+    ("ceqt_miss", ["mode=ceqt", "tx=500", "ty=500", AREA_ARG,
+                   RECS_ARG, U27_ARG], dict(
+        mode="ceqt", tx=500, ty=500, press=0,
+        area=[10, 20, 30, 100, 200, 120, 220, 40, 30],
+        recs=RECS_OK, db=U27_DB)),
+    ("ceqt_nodb", ["mode=ceqt", "tx=110", "ty=210", AREA_ARG,
+                   RECS_ARG], dict(
+        mode="ceqt", tx=110, ty=210, press=0,
+        area=[10, 20, 30, 100, 200, 120, 220, 40, 30],
+        recs=RECS_OK, db=None)),
+    ("ceqk_toggle", ["mode=ceqk", "bkey=1", "key=0x34"], dict(
+        mode="ceqk", bkey=1, key=0x34, recs=RECS_OK, db=U27_DB)),
+    ("ceqk_toggle36", ["mode=ceqk", "bkey=1", "key=0x36"], dict(
+        mode="ceqk", bkey=1, key=0x36, recs=RECS_OK, db=U27_DB)),
+    ("ceqk_rebuild", ["mode=ceqk", "bkey=1", "key=0x35", RECS_ARG,
+                      U27_ARG], dict(
+        mode="ceqk", bkey=1, key=0x35, recs=RECS_OK, db=U27_DB)),
+    ("ceqk_rebuild_c1", ["mode=ceqk", "bkey=1", "key=0x35", "conf=1"],
+     dict(mode="ceqk", bkey=1, key=0x35, recs=RECS_OK, db=U27_DB,
+          conf=1)),
+    ("ceqk_rebuild_c2", ["mode=ceqk", "bkey=1", "key=0x35", "conf=2"],
+     dict(mode="ceqk", bkey=1, key=0x35, recs=RECS_OK, db=U27_DB,
+          conf=2)),
+    ("ceqk_accept", ["mode=ceqk", "bkey=1", "key=0x30"], dict(
+        mode="ceqk", bkey=1, key=0x30, recs=RECS_OK, db=U27_DB)),
+    ("ceqk_acceptneg", ["mode=ceqk", "bkey=1", "key=-16"], dict(
+        mode="ceqk", bkey=1, key=-0x10, recs=RECS_OK, db=U27_DB)),
+    ("ceqk_gate0", ["mode=ceqk", "bkey=0", "key=0x35", RECS_ARG,
+                    U27_ARG], dict(
+        mode="ceqk", bkey=0, key=0x35, recs=RECS_OK, db=U27_DB)),
+    ("ceqk_other", ["mode=ceqk", "bkey=1", "key=7"], dict(
+        mode="ceqk", bkey=1, key=7, recs=RECS_OK, db=U27_DB)),
 ]
 
 DB2 = mk_db([(5, (3, 4)), (9, (3, 4))])
@@ -318,8 +528,15 @@ def main():
                                 kw["db"], kw["y"], kw["rnd"])}
         elif m == "cext":
             exp = m_cext(kw["spec"], kw["iptr"])
-        else:
+        elif m == "ceps":
             exp = m_ceps(kw["spec"], kw["epsel"], kw["c"], kw["ctab"])
+        elif m == "ceqt":
+            exp = m_ceqt(kw["tx"], kw["ty"], kw["press"], kw["area"],
+                         split_recs(kw["recs"]), kw["db"])
+        else:
+            exp = m_ceqk(kw["bkey"], kw["key"],
+                         split_recs(kw["recs"]), kw["db"],
+                         kw.get("conf", 0))
         if m in ("cext", "ceps") and exp["rms"][0]:
             assert out["rms"][1] > 0, "rms: puntero de unidad nulo"
             exp["rms"] = (1, out["rms"][1])

@@ -768,6 +768,31 @@ struct Shop {
     int rms_count;
     const void *rms_last_unit;
 
+    /* --- u27 popups crystal-equip-inven-question (touch/key) ---
+     * crystalEqupInvenQuestionPopupTouch @0x2ad0c y ...Key @0x2ae4c
+     * (GOT base 0x79eb4). Globals: 0x10ea4f (ya en Shop), 0x11c940
+     * (size byte, escrito 0x70), 0x11c941 (count de la lista),
+     * 0x11c93c y 0x11c948 (ptrs del buffer 0x70; 0x11c948 es la
+     * "tabla" que leia u24 via su slot), 0x10ede0 (confirm byte,
+     * misma que question.c), 0x10ea92 (estado 1/2, ya en Shop),
+     * 0x11e872 (records escaneados), 0x1066f8/0x1066f4 (draw_flag /
+     * key code, como question.c). Callees: freeTmpItemInven 0x638dc
+     * (hook ya existente), getItemList 0x643b4 (hook ya existente),
+     * alloc 0x1acb0 (nuevo hook), getTouchEvent 0x22e24 /
+     * readyTouchPress 0x22d60 / getPopupArea 0x277bc (modelos ya
+     * existentes), helper usable-record 0x64320 (portado 1:1 como
+     * estatico). drawCrystalEqupInvenQuestionPopup @0x28078 es render
+     * puro (0x61670/0x6964a/0x62622/0x622ac/0x61964/0x69228/0x6c414):
+     * NO portado en sesion [G] (regla 4), pendiente sesion visual. */
+    uint8_t ceq_size_11c940;       /* escrito 0x70 (strb @0x2ad5e) */
+    uint8_t ceq_cnt_11c941;        /* count de indices utiles */
+    uint8_t *ceq_buf_11c93c;       /* *(0x11c93c) = buffer */
+    uint8_t *ceq_buf_11c948;       /* *(0x11c948) = buffer (tab u24) */
+    /* g_10ede0 (confirm byte) ya existe: campo de la unidad 3 @350. */
+    void *(*alloc_1acb0)(int size);/* blx 0x1acb0 (malloc 0x70) */
+    int ceq_pt_count;              /* calls a 0x64320 en el scan */
+    int ceq_spt_count;             /* setPopupType via set_popup_type */
+
     /* setPopupType @ELF 0x29e14 (bl @0x387f8/0x38f4e/0x38966/0x390c8):
      * r0 = 0x15 en todas las ramas de forja. Hook: NULL = solo registro. */
     void (*set_popup_type)(int t);
@@ -1679,5 +1704,63 @@ int shop_get_item_id_in_shop(Shop *s, int p0, int p1);
  * registro); hooks de callees NULL -> solo registro. */
 void shop_crystal_extract_select(Shop *s);
 void shop_crystal_equip_popup_select(Shop *s);
+
+/* --- u27: crystalEqupInvenQuestionPopup touch/key ---
+ *
+ * crystalEqupInvenQuestionPopupTouch @ELF 0x2ad0c..0x2ae2a:
+ * t = getTouchEvent (bl 0x22e24 @0x2ad10); area = getPopupArea (bl
+ * 0x277bc @0x2ad16); si readyTouchPress (bl 0x22d60 @0x2ad1c) != 0 ->
+ * return (solo procede con t[0x10] == 0). Region A
+ * (closePointToRect @0x22fac @0x2ad40: tx, ty, area[0x20],
+ * area[0x24], area[0x30], area[0x34]): si NO -> region B. A:
+ * freeTmpItemInven (bl 0x638dc @0x2ad48); *(u8*)0x10ea4f = 0 (strb
+ * @0x2ad52); *(u8*)0x11c941 = 0 (@0x2ad5a); *(u8*)0x11c940 = 0x70
+ * (@0x2ad5e); buf = alloc(0x70) (blx 0x1acb0 @0x2ad60); *(void**)
+ * 0x11c93c = buf (@0x2ad6c); *(void**)0x11c948 = buf (@0x2ad74);
+ * buf[0..(s8)0x11c940-1] = 0xff (@0x2ad7a-8a); scan i = 0..7 de
+ * records 0x11e872 + 0x6a*i con el helper usable 0x64320 (bl
+ * @0x2ada2): usable -> buf[(s8)0x11c941] = i (@0x2adb2) y
+ * (*(u8*)0x11c941)++ (@0x2adba); setPopupType(0x11) (bl 0x29e14
+ * @0x2adc4); *(u8*)0x10ea92 = 1 (strb @0x2adfa via W@0x2ae48 ->
+ * GOT 0x796e4 = 0x10ea92); return. Region B (@0x2add0-ec:
+ * area[0x28]/[0x2c]/[0x30]/[0x34]): si NO -> region C. B:
+ * getItemList(0xb) (movs r0,#0xb; bl 0x643b4 @0x2adea); setPopupType
+ * (0x11) (@0x2adf0); *(u8*)0x10ea92 = 2 (movs r2,#2 @0x2adf6);
+ * return. Region C (@0x2adfe-12: area[8]+area[0x10]-0x19,
+ * area[0xc]+8, 0x28, 0x28): si NO -> return. C: setPopupType(0)
+ * (movs r0,#0 @0x2ae1a con r7 = 0 del gate); play(0x1c, 0) (movs
+ * r0,#0x1c; bl 0x58a20 @0x2ae24, r1 = r7 = 0).
+ *
+ * crystalEqupInvenQuestionPopupKey @ELF 0x2ae4c..0x2af48: gate
+ * *(u8*)0x1066f8 == 0 -> return (ldrb @0x2ae56, cmp/bne/beq
+ * @0x2ae58-5c); key = *(int*)0x1066f4 (ldr r3,[r3] @0x2ae54/62).
+ * TOGGLE (key 0x34 beq @0x2ae7a, 0x36 cae @0x2ae8a, -3/-4 adds
+ * r3,#3/r4 bgt/bge @0x2ae64-8c): *(u8*)0x10ede0 ^= 1 (ldrb/eors/
+ * strb @0x2ae8e-96 via GOT 0x79238) y return. REBUILD (key -5 adds
+ * #5 bne @0x2ae72-6 y 0x35 beq @0x2ae86): c = *(u8*)0x10ede0
+ * (ldrb @0x2ae9c); c != 0 -> si c == 1 (cmp #1 bne @0x2af2a-2c):
+ * getItemList(0xb) (bl 0x643b4 @0x2af30), setPopupType(0x11)
+ * (@0x2af36), *(u8*)0x10ea92 = 2 (movs r2,#2 @0x2af3c), return;
+ * c != 1 -> return. c == 0 -> bloque REBUILD identico al de la
+ * region A del touch (freeTmpItemInven @0x2aea2, resets @0x2aeac-b8,
+ * alloc @0x2aeba, *(0x11c93c) @0x2aec6, *(0x11c948) @0x2aece-74,
+ * fill 0xff @0x2aed4-e4, scan 8 records @0x2aeee-1a, setPopupType
+ * 0x11 @0x2af1e) con *(u8*)0x10ea92 = 1 (movs r2,#1 @0x2af24).
+ * ACCEPT (key 0x30 beq @0x2ae80 y -0x10 adds #0x10 beq @0x2ae6e-70):
+ * setPopupType(0) (movs r0,#0; bl 0x29e14 @0x2af44-6). resto:
+ * return.
+ *
+ * helper usable-record @ELF 0x64320..0x64364: rec NULL -> 0; id =
+ * (s16)rec[0] < 0 -> 0; (s8)itemdb[id*9] (itemdb = *(0x792e0), ldrsb
+ * @0x6433c) con checkEquipItem bl 0x63b3c == 0 -> 0; n = (s8)rec[4]
+ * (ldrsb @0x64348); existe j < n con (s16)rec[6+2j] < 0 -> 1 (ldrsh
+ * @0x64352, blt @0x64356); si no 0.
+ * Sustituciones documentadas: touch_1066d0 NULL -> no-op (el
+ * original asume touch valido); area NULL -> ninguna region
+ * (return); alloc_1acb0 NULL -> buf NULL, sin fill ni scan (el
+ * original no falla); inv_itemdb NULL -> usable = 0; hooks NULL ->
+ * solo registro. */
+void shop_crystal_equip_inven_question_popup_touch(Shop *s);
+void shop_crystal_equip_inven_question_popup_key(Shop *s);
 
 #endif /* SHOP_H */

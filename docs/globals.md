@@ -95,7 +95,11 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11c59c | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
 | 0x11c914 | u25 A2: struct 2 x s16 del slot de cristal en uso; initUsingCrystalSlotInfo @ELF 0x65004 escribe -1 en ambos (strh @0x650e/@0x6510; GOT 0x79d84, W@0x65014 = 0x14d76). (+1) |
 | 0x11c918 | M3 unidad 1: byte dispatch del caso 0x15: switch((s8)0x11c918) 3/4/default (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
-| 0x11c948 | Forja u24: puntero (int*) a tabla u8 de tabs de forja, indexada por (s8)0x10ea4f; handleForge bloque 0x13 hace *(u8*)0x10e9d0 = tab[(s8)0x10ea4f] (ldr r2,[slot 0x796e0] + ldr r2,[r2] @0x41ef2 + ldrb [r2,r3] @0x41ef8; en BSS, sin contenido en file). (+1) |
+| 0x11c940 | u27 A2: byte size del buffer del question popup crystal-equip; crystalEqupInvenQuestionPopup REBUILD @0x2ad58-5e escribe 0x70 (movs r3,#0x70; strb; GOT 0x79420... buffers via 0x796e0/0x79420) y se usa como longitud del memset 0xff (u8)0x70 = 112 (bl 0x1ace0 @0x2ad9e). (+1) |
+| 0x11c948 | Forja u24: puntero (int*) a tabla u8 de tabs de forja, indexada por (s8)0x10ea4f; handleForge bloque 0x13 hace *(u8*)0x10e9d0 = tab[(s8)0x10ea4f] (ldr r2,[slot 0x796e0] + ldr r2,[r2] @0x41ef2 + ldrb [r2,r3] @0x41ef8; en BSS, sin contenido en file). (+1) u27 A2: mismo almacen reutilizado como buffer-B del question popup crystal-equip: REBUILD @0x2ad6c-74 escribe 0x11c93c = 0x11c948 = buf alloc(0x70) (str, GOT 0x79420/0x796e0). (+1) |
+| 0x11c93c | u27 A2: puntero buffer-A del question popup crystal-equip (int*, BSS); REBUILD @0x2ad6c-74 lo iguala a 0x11c948 = buf alloc 0x70; lo llena de 0xff y le escribe indices i de records usables (buf[cnt++] = i @0x2ada8-c2). (+1) |
+| 0x11c938 | M3 unidad 1: word (caso 0x15 default: 0x11c944 = 0x11c938; port/src/ingamemenu.c). (+1) |
+| 0x11c941 | M3 unidad 1: byte check caso 0x15 default: (s8)0x11c941 > 0 (port/src/ingamemenu.c). (+1) u27 A2: contador (s8) de records usables del question popup crystal-equip: REBUILD lo pone a 0 (strb @0x2ad56) y lo incrementa por cada record usable (ldrsb + strb cnt+1 @0x2ada8-c2). (+1) |
 | 0x11c938 | M3 unidad 1: word (caso 0x15 default: 0x11c944 = 0x11c938; port/src/ingamemenu.c). (+1) |
 | 0x11c941 | M3 unidad 1: byte check caso 0x15 default: (s8)0x11c941 > 0 (port/src/ingamemenu.c). (+1) |
 | 0x11c944 | M3 unidad 1: word, ver 0x11c938. (+1) |

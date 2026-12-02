@@ -1205,26 +1205,13 @@ radio era erronea (leida de un add pc desalineado); 0x791f8 es el
 slot correcto y 0x78ff8 esta FUERA de PT_LOAD (no legible del
 fichero, no importa: es un slot GOT).
 
-Dispatcher updateSkill @0x57bc4 (532 B, ELF 0x57bc4) NO portado aun
-(u49): jump table via __gnu_thumb1_case_uqi @0x6e990 (helper GCC,
-preserva r0-r3; bl @0x57c6c, tabla de bytes @0x57c70: 06 0b 10 14 19
-1e 23 28 2d 32 37 -> target = 0x57c70 + 2*b[i]); casos 0..10 ->
-0x56d80 (r1 = speed), 0x56ddc (delay, speed), 0x56eb4 (solo rec),
-0x56e34 (delay, speed), 0x57170 (delay, speed), 0x56f28 (delay),
-0x56f88 (speed en r2, delay ignorado), 0x570b0 (speed), 0x571d0
-(delay, speed), 0x57268 (delay), 0x57354 (delay, speed). Tras cada
-caso: bucle sobre los effect objects de rec+0x34 (count s8 en
-rec[0x30], slots -1 terminados): getEffectObjectUsingIndex ->
-dword 8 >= 0 -> sincroniza eo[0xc] = rec[0x20], eo[0x10] = rec[0x24],
-eo[0x1c] = (s16)unidad[0x92], eo[0x20] = (s16)unidad[0x94]; dword 8
-< 0 -> REMOVE sin free (shift-down de slots + rec[0x30]--). Luego:
-gate rec[0x2c] == rec[0x28] -> setSkillBuff @0x57b18; gate
-getMovingSkillIndex @0x56a04 (s16) >= delay -> attackEnemyUsingSkill
-@0x57418 (idivmod r6/sp[0x14]). Ghidra pierde el arg r2 (speed) en
-los calls del dispatcher. Pendientes para u49: createSkillEffect
-@0x56b5c (312 B), setSkillBuff @0x57b18 (172 B),
-attackEnemyUsingSkill @0x57418 (356 B) y play @0x58a20
-(getRandom/urand ya portados en rng.c).
+Dispatcher updateSkill @0x57bc4 PORTADO en u49: ver seccion 17.
+Pendientes pendientes de ese bloque: createSkillEffect @0x56b5c (312
+B), setSkillBuff @0x57b18 (172 B), attackEnemyUsingSkill @0x57418
+(356 B) y play @0x58a20 (getRandom/urand ya portados en rng.c):
+hoy entran como hooks SkillFxEnv (create_skill_effect/set_skill_buff/
+attack_enemy/play) que el dispatcher invoca y el driver CLI imprime;
+portarlos sera u50+.
 
 Golden: `tests/attack_test.py` +34 casos skmv48_* (mvenemy heroe con
 R=100 que ignora rng=1 / gate cnt>0 / no-heroe con lista enemiga /
@@ -1243,3 +1230,63 @@ shuriken (10-15): pool de 3 unidades (u[0] = i), board 20x20
 rng=/rng2=/ldr=/unit=/n= (repite con rec[0x28]++)/seed= y salida
 R + EO + U (posiciones de las 3 unidades). Espejo independiente
 Skm48Pool/skm48_* con el mismo LCG.
+
+## 17. skill.c: dispatcher updateSkill (u49, PORTADO 1:1)
+
+updateSkill @0x57bc4 (ELF 0x57bc4, 532 B): recorre un frame del
+record de skill de 0x5c. Port: `skill_update_skill(env, rec)`.
+
+- Entrada: skill = rec[4] (i32), cnt = rec[0x28] (i32) CAPTURADO una
+  vez en la entrada (r6 @0x57bd6; los movers no lo ven), unidad =
+  pool + (u32)rec[8]*0x1e0 (sp[0xc], se usa para mv<0, sync de eo y
+  setSkillBuff); delay = (s16)tbl0x12[skill*0x12+2] y arg =
+  (u16)tbl0x12[skill*0x12+4] (GOT 0x79bf8 -> 0xd9a66, filas de 0x12;
+  extraidas como SKILL_DESC_TABLE en gamedata.h, la misma tabla que
+  skill_desc de bossanim_tables.h); mv = getMovingSkillIndex @0x56a04
+  (busca el s8 skill en MOVING_SKILL_DATA 0xdd00c, filas de 5 B:
+  skill, delay s8, speed s8, op s8, sound s8).
+- createSkillEffect(rec, cnt) @0x56b5c se llama SIEMPRE (bl @0x57c04)
+  antes de la rama de mv. Hook `SkillFxEnv.create_skill_effect`.
+- mv < 0 (sin fila): rec[0x20] = (s16)unidad[0x92], rec[0x24] =
+  (s16)unidad[0x94] (@0x57c0c..1e).
+- mv >= 0: fila mv*5 de 0xdd00c; mdelay = (s8)row[1], speed =
+  (s8)row[2], op = (s8)row[3], sound = (s8)row[4]. cnt < mdelay ->
+  salta a los effect objects (blt @0x57c46); cnt == mdelay y sound
+  >= 0 -> play(sound, 0) @0x58a20 (bl @0x57c54, hook `play` con v=0);
+  op <= 0xa -> jump table __gnu_thumb1_case_uqi @0x6e990 (tabla de
+  bytes @0x57c70: 06 0b 10 14 19 1e 23 28 2d 32 37 -> target =
+  0x57c70 + 2*b[i]): base(r1=speed)/sp(r1=mdelay,r2=speed)/boom/
+  rh(r1=mdelay)/met(r1=mdelay)/mvenemy(r1=mdelay)/uforward(r2=speed,
+  r1 ignorado)/chase(r2=speed)/randrot(r1=mdelay)/golem(r1=mdelay)/
+  shuriken(r1=mdelay). Ghidra pierde el arg r2 (speed).
+- Bucle de effect objects (r5 = i, r7 = rec + 4*i; condicion re-leida
+  cada vuelta @0x57d64: i < (s8)rec[0x30]): slot = rec[0x34+4*i];
+  slot < 0 -> SALE del bucle a los gates (@0x57cec blt); eo =
+  getEffectObjectUsingIndex @0x66bcc (base 0x130a84 + idx*0x2c);
+  eo[8] >= 0 -> sync eo[0xc] = rec[0x20], eo[0x10] = rec[0x24],
+  eo[0x1c] = (s16)unidad[0x92], eo[0x20] = (s16)unidad[0x94]
+  (@0x57d48..5e); eo[8] < 0 -> REMOVE sin free: shift-down slots[j]
+  = slots[j+1] para j en i..count-2, slots[count-1] = -1 y
+  rec[0x30]-- (@0x57cf8..46). Quirk 1:1 del asm: tras el remove
+  ejecuta i++ y r7 += 4 igualmente (@0x57d60..62), de modo que el
+  slot desplazado a la posicion i NO se procesa en esta vuelta.
+- Gate setSkillBuff: cnt == rec[0x2c] (ldr @0x57d74, re-leido tras
+  los movers) y (s16)SKILL_DATA[skill*0x1a+4] != 0 (GOT 0x795cc ->
+  0xe339e, ldrsh @0x57d88) -> setSkillBuff(unidad, skill) @0x57b18.
+  Hook `SkillFxEnv.set_skill_buff`.
+- Gate attackEnemyUsingSkill: delay > 0, cnt >= delay y (a16 =
+  (s16)arg: a16 > 0 -> (cnt - delay) % a16 == 0 via idivmod @0x6ea94
+  @0x57dae..b6; a16 <= 0 -> cnt == delay) -> attackEnemyUsingSkill
+  @0x57418 (bl @0x57dc0). Hook `SkillFxEnv.attack_enemy`.
+
+Golden: `tests/attack_test.py` +15 casos skmv49_* (mv=-1 con copia de
+posicion y gate con resto != 0; base con cnt == mdelay; ATK con
+modulo y con arg 0; boom + ATK; chase/golem/shuriken con ATK
+corporado; SBUFF con skill 44 y negativo con skill 0; purga con el
+quirk del shift; sync de eo observado via salida EOS; slot -1;
+PLAY con tabla moving inyectada mvh=; repeticion n=5). Driver
+`skmove` op 16 updskill: tablas reales del binario (MOVING_SKILL_DATA
+0xdd00c + SKILL_DESC_TABLE 0xd9a66 + SKILL_DATA 0xe339e, extraidas en
+gamedata.h) con overrides HEX mvh=/t12h=/skdh=, hooks CSE/PLAY/SBUFF/
+ATK impresos y salida R + EO + EOS + U. Espejo Skm49Sim/skm49_*
+(reutiliza los movers espejo de u46-u48).

@@ -103,6 +103,14 @@ typedef struct SkillFxEnv {
     const int *range2_ptr;            /* golemCanon: r7 == 0xa / 0xb..0x10 */
     int (*get_random)(int);           /* getRandom(n) = |urand() % n| */
 
+    /* u49: dispatcher updateSkill @0x67bc4. Hooks para los callees
+     * aun no portados (createSkillEffect @0x66b5c, setSkillBuff
+     * @0x67b18, attackEnemyUsingSkill @0x67418); play ya existe.
+     * NULL = no-op neutro. */
+    void (*create_skill_effect)(unsigned char *rec, int cnt);
+    void (*set_skill_buff)(void *ud, unsigned char *unit, int skill);
+    void (*attack_enemy)(void *ud, unsigned char *rec);
+
     void *ud;
     void (*play)(void *ud, int id, int v);
 } SkillFxEnv;
@@ -175,6 +183,15 @@ void skill_update_golem_canon_pos(const SkillFxEnv *env,
 void skill_update_shuriken_attak_pos(const SkillFxEnv *env,
                                      unsigned char *rec, int delay,
                                      int speed);
+
+/* updateSkill @0x67bc4 (u49): dispatcher del record de skill. Lee
+ * delay s16 @skill*0x12+2 y arg u16 @+4 de tbl0x12, fila de 5 B de
+ * moving_tbl (skill, delay s8, speed s8, op s8, sound s8), dispara
+ * el mover segun op (0..0xa), sincroniza/purga los effect objects de
+ * rec+0x34 (count s8 @0x30) y aplica los gates de setSkillBuff
+ * (cnt == rec[0x2c] && s16 skill_data @skill*0x1a+4) y
+ * attackEnemyUsingSkill (delay/cnt/mod). */
+void skill_update_skill(const SkillFxEnv *env, unsigned char *rec);
 
 #endif
 

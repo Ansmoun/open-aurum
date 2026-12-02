@@ -3271,6 +3271,337 @@ skm48_case("shu_out", skm48_rec("shuriken", cnt=18, dir=6, speed=10,
 skm48_case("shu_neg", skm48_rec("shuriken", cnt=-1, dir=6, speed=10,
                                 unit=0, p20=100, p24=100))
 
+# ---- u49: dispatcher updateSkill @0x57bc4 (skmove op 16 updskill) ----
+# Tablas reales del ELF: MOVING_SKILL_DATA 0xdd00c (26 filas de 5 B:
+# skill s8, delay s8, speed s8, op s8, sound s8), SKILL_DESC_TABLE
+# 0xd9a66 (121 filas de 0x12: delay s16 @+2, arg u16 @+4) y SKILL_DATA
+# 0xe339e (s16 kind @skill*0x1a+4 para el gate de setSkillBuff).
+# Hooks impresos: CSE <cnt> (createSkillEffect), PLAY <id>,
+# SBUFF <skill>, ATK (attackEnemyUsingSkill). Los overrides mvh=/
+# t12h=/skdh= inyectan HEX en lugar de las tablas reales.
+
+SKM49_MV = ELF.read(0xDD00C, 130)
+SKM49_T12 = ELF.read(0xD9A66, 121 * 0x12)
+SKM49_SKD = ELF.read(0xE339E, 0x62 * 0x1A)
+
+
+class Skm49Sim(Skm48Sim):
+    def __init__(self):
+        Skm48Sim.__init__(self, "updskill")
+        self.mv = SKM49_MV
+        self.t12 = SKM49_T12
+        self.skd = SKM49_SKD
+
+
+def skm49_update(sim, rec, eo, out):
+    pool = sim.pool
+    skill = struct.unpack_from("<i", rec, 4)[0]
+    cnt = struct.unpack_from("<i", rec, 0x28)[0]
+    unit = skm48_pool_unit(pool, rec)
+    if sim.t12 is not None:
+        delay = s16(struct.unpack_from("<H", sim.t12, skill * 0x12 + 2)[0])
+        arg = struct.unpack_from("<H", sim.t12, skill * 0x12 + 4)[0]
+    else:
+        delay = 0
+        arg = 0
+    mv = skeff_moving_index(sim, skill)
+    out.append("CSE %d" % cnt)
+    if mv < 0:
+        if unit is not None:
+            struct.pack_into("<i", rec, 0x20, skm48_upos(unit)[0])
+            struct.pack_into("<i", rec, 0x24, skm48_upos(unit)[1])
+    else:
+        row = sim.mv[mv * 5:mv * 5 + 5]
+        mdelay = s8(row[1])
+        speed = s8(row[2])
+        op = s8(row[3])
+        if cnt >= mdelay:
+            if cnt == mdelay and s8(row[4]) >= 0:
+                out.append("PLAY %d" % s8(row[4]))
+            if 0 <= op <= 10:
+                if op == 0:
+                    skm_base(sim, rec, eo, speed)
+                elif op == 1:
+                    skm_sp(sim, rec, eo, mdelay, speed)
+                elif op == 2:
+                    skm_boom(sim, rec, eo)
+                elif op == 3:
+                    skm_rh(sim, rec, eo, mdelay, speed)
+                elif op == 4:
+                    skm_met(sim, rec, eo, mdelay, speed)
+                elif op == 5:
+                    skm48_mvenemy(pool, rec, mdelay)
+                elif op == 6:
+                    skm48_uforward(pool, rec, speed)
+                elif op == 7:
+                    skm48_chase(sim, rec, eo, speed)
+                elif op == 8:
+                    skm48_randrot(pool, rec, mdelay, speed)
+                elif op == 9:
+                    skm48_golem(pool, rec, mdelay)
+                else:
+                    skm48_shuriken(pool, rec, mdelay, speed)
+    i = 0
+    while i < s8(rec[0x30]):
+        slot = struct.unpack_from("<i", rec, 0x34 + 4 * i)[0]
+        if slot < 0:
+            break
+        if struct.unpack_from("<i", eo, slot * 0x2C + 8)[0] >= 0:
+            if unit is not None:
+                struct.pack_into("<i", eo, slot * 0x2C + 0xC,
+                                 struct.unpack_from("<i", rec, 0x20)[0])
+                struct.pack_into("<i", eo, slot * 0x2C + 0x10,
+                                 struct.unpack_from("<i", rec, 0x24)[0])
+                struct.pack_into("<i", eo, slot * 0x2C + 0x1C,
+                                 skm48_upos(unit)[0])
+                struct.pack_into("<i", eo, slot * 0x2C + 0x20,
+                                 skm48_upos(unit)[1])
+        else:
+            count = s8(rec[0x30])
+            for j in range(i, count - 1):
+                struct.pack_into("<i", rec, 0x34 + 4 * j,
+                                 struct.unpack_from(
+                                     "<i", rec, 0x34 + 4 * (j + 1))[0])
+            struct.pack_into("<i", rec, 0x34 + 4 * (count - 1), -1)
+            rec[0x30] = (count - 1) & 0xFF
+        i += 1
+    if (cnt == struct.unpack_from("<i", rec, 0x2C)[0] and
+            sim.skd is not None and
+            s16(struct.unpack_from("<H", sim.skd,
+                                   skill * 0x1A + 4)[0]) != 0):
+        out.append("SBUFF %d" % skill)
+    if delay > 0 and cnt >= delay:
+        a16 = s16(arg)
+        if a16 > 0:
+            if cmod(cnt - delay, a16) == 0:
+                out.append("ATK")
+        elif cnt == delay:
+            out.append("ATK")
+
+
+def skm49_flags(sim):
+    flags = skm48_flags(sim)
+    extra = []
+    for off in (0x30, 0x38, 0x3C):
+        v = struct.unpack_from("<i", sim.rec, off)[0]
+        if v != struct.unpack_from("<i", SKM_DEFREC, off)[0]:
+            extra.append("0x%x:%d:4" % (off, v))
+    if extra:
+        for i, fl in enumerate(flags):
+            if fl.startswith("set="):
+                flags[i] = fl + "," + ",".join(extra)
+                break
+        else:
+            flags.append("set=" + ",".join(extra))
+    if sim.mv != SKM49_MV:
+        flags.append("mvh=" + sim.mv.hex())
+    if sim.t12 != SKM49_T12:
+        flags.append("t12h=" + sim.t12.hex())
+    if sim.skd != SKM49_SKD:
+        flags.append("skdh=" + sim.skd.hex())
+    return flags
+
+
+def skm49_mirror(sim, rec, eo):
+    out = []
+    for rep in range(sim.repeat):
+        skm49_update(sim, rec, eo, out)
+        if rep + 1 < sim.repeat:
+            struct.pack_into("<i", rec, 0x28,
+                             struct.unpack_from("<i", rec, 0x28)[0] + 1)
+    L = out + skm_dump(rec, eo)
+    for i in range(4):
+        L.append("EOS %d c=%d x10=%d x1c=%d x20=%d" % (
+            i, struct.unpack_from("<i", eo, i * 0x2C + 0xC)[0],
+            struct.unpack_from("<i", eo, i * 0x2C + 0x10)[0],
+            struct.unpack_from("<i", eo, i * 0x2C + 0x1C)[0],
+            struct.unpack_from("<i", eo, i * 0x2C + 0x20)[0]))
+    pool = sim.pool
+    for i in range(3):
+        u = pool.units[i]
+        L.append("U %d p92=%d p94=%d" % (
+            i, struct.unpack_from("<h", u, 0x92)[0],
+            struct.unpack_from("<h", u, 0x94)[0]))
+    return L
+
+
+def skm49_case(tag, sim):
+    SKM48_RR[:] = [0, 1, 2, 3, 4, 5, 6, 7]
+    SKM48_RR_CNT[0] = 0
+    rec = bytearray(sim.rec)
+    eo = bytearray(sim.eo)
+    p = subprocess.run([BIN, ASSETS, "skmove", sim.op] + skm49_flags(sim),
+                       capture_output=True, text=True)
+    want = skm49_mirror(sim, rec, eo)
+    got = p.stdout.splitlines()
+    if got != want or p.returncode != 0:
+        FAILS.append("skmv49_%s" % tag)
+        print("FALLA skmv49 %s (rc=%d)" % (tag, p.returncode))
+        for i in range(max(len(got), len(want))):
+            g = got[i] if i < len(got) else "<falta>"
+            w = want[i] if i < len(want) else "<falta>"
+            if g != w:
+                print("  linea %d: got %r want %r" % (i, g, w))
+    else:
+        print("OK skmv49_%s" % tag)
+
+
+def skm49_rec(**kw):
+    sim = Skm49Sim()
+    for k, v in kw.items():
+        if k == "dir":
+            sim.rec[0xC] = v & 0xFF
+        elif k == "cnt":
+            struct.pack_into("<i", sim.rec, 0x28, s32(v))
+        elif k == "x10":
+            struct.pack_into("<i", sim.rec, 0x10, s32(v))
+        elif k == "y14":
+            struct.pack_into("<i", sim.rec, 0x14, s32(v))
+        elif k == "x18":
+            struct.pack_into("<i", sim.rec, 0x18, s32(v))
+        elif k == "y1c":
+            struct.pack_into("<i", sim.rec, 0x1C, s32(v))
+        elif k == "p20":
+            struct.pack_into("<i", sim.rec, 0x20, s32(v))
+        elif k == "p24":
+            struct.pack_into("<i", sim.rec, 0x24, s32(v))
+        elif k == "skill":
+            struct.pack_into("<i", sim.rec, 4, s32(v))
+        elif k == "lim":
+            struct.pack_into("<i", sim.rec, 0x2C, s32(v))
+        elif k == "unit":
+            sim.unit = v
+            struct.pack_into("<i", sim.rec, 8, s32(v))
+        elif k == "n":
+            sim.repeat = v
+        elif k == "seed":
+            sim.pool.seed = v
+            sim.pool.rng = LCG(v)
+        elif k == "ldr":
+            sim.pool.leader = v
+        elif k == "rng":
+            sim.pool.range = v
+    return sim
+
+
+# mv = -1 (skill sin fila en MOVING_SKILL_DATA): copia la posicion de
+# la unidad a rec[0x20]/[0x24]; gate de ataque con resto != 0 (skip)
+s = skm49_rec(skill=1, cnt=11, unit=1, p20=7, p24=9)
+s.pool.uw_set(1, 0x92, 100, 2)
+s.pool.uw_set(1, 0x94, 200, 2)
+skm49_case("no_moving", s)
+
+# skill 0: fila 0 (delay 3, op 0 base, speed 10); cnt == mdelay ->
+# mueve; gate de ataque cnt=3 < delay 5 -> nada
+s = skm49_rec(skill=0, cnt=3, dir=0, p20=1000, p24=1000, unit=1)
+s.pool.uw_set(1, 0x92, 100, 2)
+s.pool.uw_set(1, 0x94, 200, 2)
+skm49_case("base", s)
+
+# gate de ataque con modulo: skill 1 (delay 10, arg 2), cnt = 10 ->
+# (10-10) % 2 == 0 -> ATK; mv = -1
+s = skm49_rec(skill=1, cnt=10, unit=1, p20=7, p24=9)
+s.pool.uw_set(1, 0x92, 100, 2)
+s.pool.uw_set(1, 0x94, 200, 2)
+skm49_case("atk_mod", s)
+
+# gate de ataque con arg 0: skill 24 (delay 8, arg 0), cnt == 8 ->
+# ATK; fila 4 (18,5,55,op 1 sp): cnt >= mdelay 5 pero cnt >=
+# rec[0x2c]-3 -> sp sin paso
+s = skm49_rec(skill=24, cnt=8, dir=2, unit=1, p20=7, p24=9)
+s.pool.uw_set(1, 0x92, 100, 2)
+s.pool.uw_set(1, 0x94, 200, 2)
+skm49_case("atk_eq", s)
+
+# skill 2: fila 1 (2,3,20,op 2 boom) + gate (5,1): cnt 7 -> (7-5)%1
+# == 0 -> ATK tras el boom
+s = skm49_rec(skill=2, cnt=7, dir=2, x10=2000, y14=1000, x18=2100,
+              y1c=900, p20=2000, p24=1000, unit=1)
+s.pool.uw_set(1, 0x92, 100, 2)
+s.pool.uw_set(1, 0x94, 200, 2)
+skm49_case("boom_atk", s)
+
+# chase (op 7): fila 14 (29,3,10,7,255); gate (1,3): (3-1)%3 != 0
+s = skm49_rec(skill=29, cnt=3, unit=0, p20=171, p24=171)
+s.pool.ucnt(0, 1)
+s.pool.ulst(0, [1])
+s.pool.uw_set(0, 0xA6, 1, 2)
+s.pool.uw_set(1, 0x92, 180, 2)
+s.pool.uw_set(1, 0x94, 180, 2)
+skm49_case("chase", s)
+
+# golem (op 9): fila 17 (34,0,255,9,255); gate (16,10): cnt 16 ->
+# ATK tras el golem
+s = skm49_rec(skill=34, cnt=16, unit=0)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+skm49_case("golem_atk", s)
+
+# shuriken (op 10): fila 19 (37,0,25,10,255); gate (9,3): cnt 9 ->
+# ATK; ventana 9..17 con dir 6
+s = skm49_rec(skill=37, cnt=9, dir=6, unit=0, p20=100, p24=100)
+s.pool.uw_set(0, 0x92, 171, 2)
+s.pool.uw_set(0, 0x94, 171, 2)
+skm49_case("shuriken_atk", s)
+
+# gate setSkillBuff: skill 44 con cnt == rec[0x2c] y kind s16
+# SKILL_DATA[44*0x1a+4] != 0 -> SBUFF 44
+s = skm49_rec(skill=44, cnt=5, lim=5, unit=1, p20=7, p24=9)
+s.pool.uw_set(1, 0x92, 100, 2)
+s.pool.uw_set(1, 0x94, 200, 2)
+skm49_case("sbuff", s)
+
+# gate setSkillBuff negativo: skill 0 (kind 0) con cnt == rec[0x2c]
+skm49_case("sbuff_neg", skm49_rec(skill=0, cnt=5, lim=5, unit=1,
+                                  p20=7, p24=9))
+
+# purga de effect objects: slots [0,1,2] con eo0 w8=-1 y eo1 w8=-1 ->
+# remove de 0 desplaza [1,2,-1] y el quirk (i++ tras el shift) deja
+# el slot 1, ahora en la posicion 0, sin procesar; la posicion 1 (slot
+# 2, w8=0) si se sincroniza; i=2 no cumple 2 < 2 -> fin
+s = skm49_rec(skill=1, cnt=11, unit=1)
+s.pool.uw_set(1, 0x92, 100, 2)
+s.pool.uw_set(1, 0x94, 200, 2)
+struct.pack_into("<i", s.rec, 0x30, 3)
+struct.pack_into("<i", s.rec, 0x34, 0)
+struct.pack_into("<i", s.rec, 0x38, 1)
+struct.pack_into("<i", s.rec, 0x3C, 2)
+struct.pack_into("<i", s.eo, 2 * 0x2C + 8, 0)
+skm49_case("removal_skip", s)
+
+# sync de effect object: slot 0 con eo0 w8=0 -> copia rec[0x20]/[0x24]
+# y la posicion de la unidad a eo 0xc/0x10/0x1c/0x20
+s = skm49_rec(skill=1, cnt=11, unit=1)
+s.pool.uw_set(1, 0x92, 100, 2)
+s.pool.uw_set(1, 0x94, 200, 2)
+struct.pack_into("<i", s.rec, 0x30, 1)
+struct.pack_into("<i", s.rec, 0x34, 0)
+struct.pack_into("<i", s.eo, 0 * 0x2C + 8, 0)
+skm49_case("sync", s)
+
+# slot -1: sale del bucle sin procesar nada (los gates corren igual)
+s = skm49_rec(skill=1, cnt=11, unit=1)
+s.pool.uw_set(1, 0x92, 100, 2)
+s.pool.uw_set(1, 0x94, 200, 2)
+struct.pack_into("<i", s.rec, 0x30, 1)
+skm49_case("slot_neg", s)
+
+# gate PLAY: tabla moving inyectada (mvh=) con sound >= 0 en la fila
+# del skill 0 (0,3,10,op 1,sound 5); cnt == mdelay 3 -> PLAY 5 + sp
+s = skm49_rec(skill=0, cnt=3, dir=2, p20=1000, p24=1000, unit=1)
+s.pool.uw_set(1, 0x92, 100, 2)
+s.pool.uw_set(1, 0x94, 200, 2)
+s.mv = bytes([0, 3, 10, 1, 5]) + bytes(125)
+skm49_case("play_gate", s)
+
+# repeticion n=5 sobre el skill 0: CSE 0..4, solo cnt == 3 mueve
+s = skm49_rec(skill=0, cnt=0, dir=0, p20=1000, p24=1000, unit=1,
+              n=5)
+s.pool.uw_set(1, 0x92, 100, 2)
+s.pool.uw_set(1, 0x94, 200, 2)
+skm49_case("rep5", s)
+
+
 if FAILS:
     print("FALLOS: %s" % ", ".join(FAILS))
     sys.exit(1)

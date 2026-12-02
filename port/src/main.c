@@ -1170,7 +1170,7 @@ int main(int argc, char **argv)
                         "      %s <assets_root> eventsim <mapId> (putEvent+runEvent con hooks de log)\n"
                         "      %s <assets_root> move <mapId> <dirstring> (traza unitWarMove @0x64808; chars 0..7, 8 = none)\n"
                         "      %s <assets_root> npc <mapId> (spawn de capa3 via tabla de triples, loadMap @0x35b6c)\n"
-                        "      %s <assets_root> melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N] [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1] [direct=ATT:TGT[:N]] [hit=N] [kill=N] (nucleo melee M2a, normalHitUnit @0x61634)\n"
+                        "      %s <assets_root> melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N] [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1|2 src=N] [direct=ATT:TGT[:N]] [hit=N] [kill=N] (nucleo melee M2a, normalHitUnit @0x61634)\n"
                         "      %s <assets_root> strtable <n> (getLocalizedString @0x2cc74: tabla KEY_STR del arsc)\n"
                         "      %s <assets_root> npcname <mapId> <liderTx> <liderTy> <dir> (drawNPCName @0x57eb0)\n"
                         "      %s <assets_root> minimap <mapId> [liderTx liderTy] [overlay] (createDetailMiniMap/drawDetailMiniMap @0x494e0/0x4d30c)\n"
@@ -2135,7 +2135,7 @@ int main(int argc, char **argv)
     }
     if (!strcmp(argv[2], "melee")) {
         /* melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N]
-         * [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1]
+         * [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1|2 src=N]
          * [direct=ATT:TGT[:N]] [hit=N] [kill=N] — normalHitUnit @0x61634
          * end-to-end (nucleo melee M2a). Unidades: pool 0 = heroe lider
          * (charIdx 0, tile 10,10), pool 1 = atacante party (charIdx 6,
@@ -2146,7 +2146,7 @@ int main(int argc, char **argv)
         int att_x = 12, att_y = 10, tgt_x = 14, tgt_y = 10;
         int mid = 188, ticks = 1, hp_ov = -1, find = -1;
         int direct_att = -1, direct_tgt = -1, direct_n = 0;
-        int hits = 0, kills = 0;
+        int hits = 0, kills = 0, src = 1;
         const char *set_spec = NULL;
         for (int i = 4; i < argc; i++) {
             const char *a = argv[i];
@@ -2166,6 +2166,8 @@ int main(int argc, char **argv)
                 set_spec = a + 4;
             else if (!strncmp(a, "find=", 5))
                 find = atoi(a + 5);
+            else if (!strncmp(a, "src=", 4))
+                src = atoi(a + 4);
             else if (!strncmp(a, "direct=", 7)) {
                 char *e;
                 direct_att = (int)strtol(a + 7, &e, 0);
@@ -2273,8 +2275,15 @@ int main(int argc, char **argv)
         if (set_spec)
             attack_apply_set(atk_units, set_spec);
 
-        if (find >= 0) {
-            unsigned char *found = NULL;
+        unsigned char *found = NULL;
+        if (find == 2) {
+            /* searchCloseTarget @0x5bb3c: src= 0 lider, 1 atacante, 2 enemigo. */
+            const unsigned char *sunit =
+                src == 0 ? uh : (src == 2 ? tgt : att);
+            found = combat_search_close_target(&cenv, sunit);
+            printf("FOUND %d\n", found ? found[0] : -1);
+            ticks = 0;
+        } else if (find >= 0) {
             if (find == 0) {
                 int x = *(const short *)(att + 0x92);
                 int y = *(const short *)(att + 0x94);

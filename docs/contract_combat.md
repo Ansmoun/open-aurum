@@ -547,3 +547,36 @@ tablas). make 0 warnings; suite completa 0 FALLA.
   (s16)getBladeSkillValue(fila) (bl @0x68662). Callers: 6 via BL
   (0x30328, 0x51bce, 0x51e60, 0x52c6e, 0x550c2, 0x550cc ELF; UI/juego
   sin portar: sin wiring). Golden: bsk x5 (count1/match/tipo/miss/last).
+
+### 12.2 searchCloseTarget @0x5bb3c (u35, PORTADO 1:1)
+
+`unsigned char *combat_search_close_target(env, origin)` en combat.c
+(combat_search_close_target). Devuelve ptr a unidad del pool o NULL.
+
+- side = s16 origin[0xa6] (ldrsh @0x4bb56 sobre origin + *0x1e0:
+  `directPoint[(s8)origin[0]] + 0xa4` + ldrsh r1=2 -> 0xa6). side == 1 ->
+  lista base (unitIndex, count = (s8)unitIndexCount[0]); resto ->
+  lista enemigos (unitIndex + 0xa0, count = (s8)unitIndexCount[1]).
+  Mismo reparto que searchCloseTargetInsideRange @0x5bbe8.
+- best_d init = 0xf4240 (1000000, literal @0x4bbe4) = COMBAT_INIT_RANGE2.
+- Por candidato array[i] (ldr [r4] @0x4bb8c): slot vacio si (s8)u[0] ==
+  -1 (ldrsb + adds #1 + beq @0x4bb8e-94; mas estricto que el
+  `>= 0x80` de insideRange); estado (s8)u[0x96] == 4 -> skip.
+- d = closeUnitBetween(origin, u) (bl @0x4bba6 -> 0x47b52; r0 = origen,
+  r1 = candidato cargado en la cabeza del bucle); d < best_d ->
+  best = (s8)u[0], best_d = d.
+- best < 0 -> NULL; si no directPoint + best*0x1e0 (lsls #4 / subs /
+  lsls #5 = best*480 @0x4bbc8-d0).
+
+Globals: reutiliza directPoint *(0x1119fc), unitIndex *(0x11181c),
+unitIndexCount *(0x111818) (ya en docs/globals.md; sin global nueva).
+Callers: 0 via BL Thumb (scan completo del ELF); los 9 usos del pdc
+(attackEnemyUsingSkill, updateChaseEnemyPos, hitWeaponAttack,
+setUnitAttackDirection, updateMovingToEnemyPos, setSummonBuff,
+setSkillAllAffectedBuff, updateGolemCanonPos) llegan por zonas sin
+portar; sin wiring hoy. Divergencia host 64-bit: entradas de lista de
+4 B con pool-idx (ver unitpool.c).
+
+Golden: `tests/attack_test.py` +5 escenarios S1-S5 (find=2 con src=:
+enemigo cercano/lejos, status 4, slot vacio u[0] = 0xff); espejo
+independiente sim.search_close con listas base/+0xa0 y counts[0]/[1].

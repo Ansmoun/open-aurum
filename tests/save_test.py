@@ -128,6 +128,9 @@ class Model:
         self.ivars = {"sel": 0, "cur": 0, "max": 0, "dptr16": 0,
                       "idinven": 0, "a": 0, "b2": 0}
         self.iarena = None
+        # unidad 8: encode/decodeDataWithKey
+        self.xbuf = bytearray(64)
+        self.keybuf = bytearray(16)
 
     def reset(self):
         self.buf = bytearray(0x1000)
@@ -742,6 +745,18 @@ class Model:
                 self.ivars["cur"] = (self.ivars["cur"] + 1) & 0xFF
         return item_id
 
+    # ---- unidad 8: encodeDataWithKey @0x6e7bc / decodeDataWithKey
+    # @0x6e878 (codigo identico; wrap del indice exactamente cuando
+    # ki == klen; klen == 0 -> ki crece y lee keybuf[ki] tras el NUL) ----
+    def xor_with_key(self, start, ln):
+        klen = self.keybuf.index(0)
+        ki = 0
+        for i in range(start, start + ln):
+            self.xbuf[i] ^= self.keybuf[ki]
+            ki = ki + 1
+            if ki == klen:
+                ki = 0
+
     # ---- unidad 4: loadData @0x5d9b0 (ELF) ----
     @staticmethod
     def _first_free(arr, cap, cnt):
@@ -1130,6 +1145,14 @@ def run_script(m, script):
                 (v["sel"], v["cur"], v["max"],
                  1 if v["dptr16"] else 0, 1 if v["idinven"] else 0,
                  1 if v["a"] else 0, 1 if v["b2"] else 0))
+        elif cmd == "xset":
+            m.xbuf[int(parts[1])] = int(parts[2], 0) & 0xFF
+        elif cmd == "kset":
+            m.keybuf[int(parts[1])] = int(parts[2], 0) & 0xFF
+        elif cmd in ("ek", "dk"):
+            m.xor_with_key(int(parts[1]), int(parts[2]))
+        elif cmd == "xdump":
+            expected.append(hexs(m.xbuf, int(parts[1])))
         else:
             raise ValueError(cmd)
     return expected
@@ -1727,6 +1750,47 @@ def main():
         ["usetbl", "sd", "4", "3"], ["usetbl", "sd", "6", "2"],
         ["usetbl", "sd", "8", "3"], ["usetbl", "sd", "10", "3"],
         ["gilf", "3"], ["idump"], ["gdump"],
+    ])
+
+    # S33: encode + decode roundtrip con clave de 5 bytes sobre region
+    # interna (start=2, len=10); el decode restaura el patron original
+    s33 = [["init"]]
+    for i in range(16):
+        s33.append(["xset", str(i), str((i * 37 + 11) & 0xFF)])
+    for i, ch in enumerate(b"CLAVE"):
+        s33.append(["kset", str(i), str(ch)])
+    s33.append(["kset", "5", "0"])
+    s33 += [["xdump", "16"], ["ek", "2", "10"], ["xdump", "16"],
+            ["dk", "2", "10"], ["xdump", "16"],
+            ["ek", "0", "16"], ["xdump", "16"]]
+    ok &= scenario("S33 xor roundtrip", s33)
+
+    # S34: bordes de wrap: len multiple de klen (ki vuelve a 0 exacto al
+    # terminar), len 1, klen 1 (todas las posiciones con la misma clave)
+    ok &= scenario("S34 xor wrap edges", [
+        ["init"],
+        ["xset", "0", "1"], ["xset", "1", "2"], ["xset", "2", "3"],
+        ["xset", "3", "4"], ["xset", "4", "5"], ["xset", "5", "6"],
+        ["xset", "6", "7"], ["xset", "7", "8"], ["xset", "8", "9"],
+        ["kset", "0", "170"], ["kset", "1", "85"],
+        ["kset", "2", "255"], ["kset", "3", "0"],
+        ["ek", "0", "9"], ["xdump", "9"],
+        ["dk", "0", "9"], ["xdump", "9"],
+        ["ek", "4", "1"], ["xdump", "9"],
+        ["kset", "1", "0"],
+        ["ek", "0", "8"], ["xdump", "8"],
+    ])
+
+    # S35: quirk de clave vacia: strlen = 0 -> el indice nunca vuelve a
+    # 0 y XOR con los bytes DEL NUL en adelante (keybuf[1..])
+    ok &= scenario("S35 xor clave vacia", [
+        ["init"],
+        ["xset", "0", "16"], ["xset", "1", "32"],
+        ["xset", "2", "48"], ["xset", "3", "64"],
+        ["kset", "0", "0"], ["kset", "1", "90"],
+        ["kset", "2", "165"], ["kset", "3", "15"],
+        ["ek", "0", "4"], ["xdump", "4"],
+        ["dk", "0", "4"], ["xdump", "4"],
     ])
 
     print("save_test: %d checks %s" % (checks, "OK" if ok else "FALLO"))

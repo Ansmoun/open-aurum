@@ -320,7 +320,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x47778 | 0x57778 | `isBoss` | PORTADA | blade.c, combat.c, combat.h |
 | 0x5cc30 | 0x6cc30 | `moveBoss2Target` | PORTADA | boss.h |
 | 0x5c078 | 0x6c078 | `setBossDifficultiy` | PORTADA | boss.c, boss.h, bossanim.h … |
-| 0x5bf3c | 0x6bf3c | `setBossGuardOff` | PORTADA | boss.h |
+| 0x5bf3c | 0x6bf3c | `setBossGuardOff` | PORTADA | boss.c, boss.h |
 | 0x5cb88 | 0x6cb88 | `setBossNextPattern` | PORTADA | boss.c, bossanim.c, bossanim.h … |
 | 0x5cb34 | 0x6cb34 | `setBossTargetArea` | PORTADA | boss.h |
 | 0x5ccb4 | 0x6ccb4 | `spawnBossMonster` | PORTADA | boss.h, bossanim.h, bossanim_tables.h … |

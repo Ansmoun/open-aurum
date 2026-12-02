@@ -604,6 +604,28 @@ def main():
     h.counts[1] = 0
     htl_check("htl_count0", h)
 
+    # 17. getRotateDirection @0x70dfe: (dir+delta) s8 normalizado 0..7.
+    def run_rdir(d, n):
+        p = subprocess.run([BIN, ASSETS, "skill", "rdir",
+                            "rd=%d" % d, "rn=%d" % n],
+                           capture_output=True, text=True)
+        if p.returncode != 0:
+            raise RuntimeError("rdir rc=%d" % p.returncode)
+        return p.stdout.splitlines()
+
+    rdir_cases = [(5, 4, 1), (7, 2, 1), (0, -1, 7), (0, 1, 1),
+                  (6, 4, 2), (2, -3, 7), (8, 0, 0), (-1, 1, 0),
+                  (125, 6, 3), (3, -7, 4)]
+    for d, n, want in rdir_cases:
+        r = run_rdir(d, n)
+        exp = ["RDIR %d" % want]
+        if r != exp:
+            HTL_FAILS.append("rdir_%d_%d" % (d, n))
+            print("FALLA rdir %d %+d: esperado %s obtenido %s"
+                  % (d, n, exp, r))
+        else:
+            print("OK rdir_%d_%+d" % (d, n))
+
     print("---")
     if FAILS or SKOBJ_FAILS or HTL_FAILS:
         print("FALLAS: %d -> %s" % (len(FAILS) + len(SKOBJ_FAILS)

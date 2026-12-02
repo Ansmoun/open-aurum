@@ -140,3 +140,11 @@ int boss_get_status_guard_off(const unsigned char *flag)
 {
     return flag ? flag[0] : 0;
 }
+
+/* setBossGuardOff @0x6bf3c (ELF 0x5bf3c): strb del byte de guardia rota
+ * (misma global 0x11c43f que lee getBossStatusGuardOff). */
+void boss_set_guard_off(unsigned char *flag, int v)
+{
+    if (flag)
+        flag[0] = (unsigned char)v;
+}

@@ -5166,6 +5166,95 @@ int main(int argc, char **argv)
                        (int16_t)(enc_inv_buf[i][0] |
                                  (enc_inv_buf[i][1] << 8)));
             printf("\n");
+        } else if (!strcmp(fn, "mkey")) {
+            /* shop mkey [k=v ...] - forgeMeltingKey @ELF 0x39130 (u19).
+             * bkey= kc= a3d= (0x10ea3d) e9d0= (0x10e9d0). Sin item/
+             * equip/inv/searchEmptyIdx/canISave. Salidas: estado +
+             * gil + sps/status41 + cigm/play/spt. */
+            enc_gil_n = enc_gil_last = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    s->g_10e9d0 = (uint8_t)strtol(a + 5, 0, 0);
+            }
+            s->get_item_list = enc_gil_h;
+            shop_forge_melting_key(s);
+            printf("a3d=%u e9d0=%u\n", s->g_10ea3d, s->g_10e9d0);
+            printf("e954=%u g754=%u\n", s->g_10ea54, s->g_106754);
+            printf("sps=%d status41=%u\n",
+                   s->set_play_status_106758, s->status_10ea41);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("gil=%d,%d\n", enc_gil_n, enc_gil_last);
+        } else if (!strcmp(fn, "mtouch")) {
+            /* shop mtouch [k=v ...] - forgeMeltingTouch @ELF 0x391fc
+             * (u19). tx= ty= tst= (touch[0x10]) + split= (ds_split) +
+             * ybase= (ccp_ybase) + a18c= (ds_h) + a190= (ds_w) +
+             * e9d0= (guard Rect2). Salidas: estado + gil + rects=. */
+            static int enc_split2, enc_ybase2, enc_w2, enc_h2;
+            int tx = 0, ty = 0, tst = 0;
+
+            enc_split2 = enc_ybase2 = enc_w2 = enc_h2 = 0;
+            enc_gil_n = enc_gil_last = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    enc_split2 = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    enc_ybase2 = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "a18c=", 5))
+                    enc_h2 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a190=", 5))
+                    enc_w2 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    s->g_10e9d0 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+            }
+            *(int *)(enc_tbuf + 0) = tx;
+            *(int *)(enc_tbuf + 4) = ty;
+            enc_tbuf[0x10] = (unsigned char)tst;
+            s->touch_1066d0 = enc_tbuf;
+            s->ds_split = &enc_split2;
+            s->ccp_ybase = &enc_ybase2;
+            s->ds_w = &enc_w2;
+            s->ds_h = &enc_h2;
+            s->get_item_list = enc_gil_h;
+            shop_forge_melting_touch(s);
+            printf("a3d=%u e9d0=%u\n", s->g_10ea3d, s->g_10e9d0);
+            printf("e954=%u g754=%u\n", s->g_10ea54, s->g_106754);
+            printf("sps=%d status41=%u\n",
+                   s->set_play_status_106758, s->status_10ea41);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("gil=%d,%d\n", enc_gil_n, enc_gil_last);
+            printf("rects=%d", s->rect_count);
+            for (i = 0; i < s->rect_count &&
+                        i < (int)(sizeof s->rects / sizeof s->rects[0]);
+                 i++)
+                printf(";%d,%d,%d,%d", s->rects[i][0], s->rects[i][1],
+                       s->rects[i][2], s->rects[i][3]);
+            printf("\n");
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

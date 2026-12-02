@@ -1229,3 +1229,108 @@ forgeEnchantTouch @ELF 0x37f40..0x380ea (Ghidra 0x47d68/0x47f40)
   independientes (dispatch completo de kc, guards, popups con addrs
   de msg 0x7637a/0x76355/0x76387, rects con bordes inclusivos, estado
   1/2 con dest = e{slot*0x6a}/i{idx*0x6a}, b49, play comun).
+
+## 20. Port unidad 19 - forgeMeltingKey @ELF 0x39130..0x391de +
+forgeMeltingTouch @ELF 0x391fc..0x392ca (Ghidra 0x49130/0x491fc)
+
+**Port**: `shop_forge_melting_key` / `shop_forge_melting_touch`
+(port/src/shop.c, declaracion con evidencia en port/src/shop.h). Son
+los handlers de tecla/touch de la seccion FUNDIR de la forja; mas
+simples que sus homologos de enchant (u18): SIN canISave, SIN
+setPopupInfo, SIN check de item[0xc] y SIN confirm de estado
+0x10ea40.
+
+**Evidencia asm (capstone, ELF addrs; GOT base 0x79eb4)**:
+
+- forgeMeltingKey: push {r4, lr} @0x39130; r4 = GOT base via
+  ldr [pc,#0xac] @0x39132 + add r4,pc @0x39136 (W@0x391e0 = 0x40d7a;
+  0x3913a + 0x40d7a = 0x79eb4). Pool 0x391e0..0x391fc RESUELTO:
+  0x79254 -> 0x1066f8 (bkey), 0x79258 -> 0x1066f4 (keycode),
+  0x796fc -> 0x10ea3d, 0x79760 -> 0x10e9d0, 0x79734 -> 0x10ea54,
+  0x79838 -> 0x106754. Gate *(u8*)bkey == 0 -> EXIT (ldrb @0x3913a;
+  beq @0x3913e). kc = *(int*)keycode (ldr [r3] @0x39144):
+  - -1/0x32 (adds r2,#1 beq @0x39146-8; cmp #0x32 beq @0x3915c-e):
+    b 0x391b0: movs r2,#0; strb @0x391b4 -> *(u8*)0x10ea3d = 0.
+  - -2/0x38 (adds #2 beq @0x39152-4; cmp #0x38 beq @0x3916c-e):
+    guard *(u8*)0x10e9d0 > 0x7f (ldrb @0x3917a; bhi @0x3917e) -> EXIT;
+    si no movs r2,#1 @0x39182 + strb via 0x391b4 -> *(u8*)0x10ea3d = 1.
+  - -5/0x35 (adds #5 beq @0x3914e-50; cmp #0x35 beq @0x39168-a):
+    r3 = (s8)*(u8*)0x10ea3d (ldrb @0x3918c + lsls #0x18/asrs #0x18
+    @0x3918e-90); cmp #1; bne 0x391b8:
+    + != 1: getItemList(0xd) (movs r0,#0xd @0x391b8; bl 0x643b4
+      @0x391ba) + setPopupType(0x13) (movs r0,#0x13 @0x391be; bl
+      0x29e14 @0x391c0).
+    + == 1: guard *(u8*)0x10e9d0 > 0x7f (ldrb @0x3919a; bhi @0x3919e)
+      -> EXIT; si no setPopupType(0x14) (movs r0,#0x14 @0x391a0; bl
+      0x29e14 @0x391a2) + *(u16*)0x10ea54 = 0x8a (movs r2,#0x8a; strh
+      @0x391a8-ac; slot 0x79734) + *(u8*)0x106754 = 0 (via 0x391b0:
+      slot 0x79838; movs r2,#0; strb @0x391b4).
+  - 0x30/-0x10 (cmp #0x30 beq @0x39162-6; adds r3,#0x10 bne EXIT
+    @0x39156-8): setGamePlayStatus(4) (movs r0,#4 @0x391c6; bl 0x22850
+    @0x391c8) + changeInGameMenu(2, 1) (movs r0,#2; movs r1,#1
+    @0x391cc-e; bl 0x2cbb0 @0x391d0) + play(0x1c, 0) (movs r0,#0x1c;
+    movs r1,#0 @0x391d4-6; bl 0x58a20 @0x391d8). SIN confirm (el
+    homologo enchant tenia el manejo state 1/2 con setItem/memcpy/
+    searchEmptyIdx; aqui NO hay nada de eso).
+  - EXIT @0x391dc: pop {r4, pc}.
+
+- forgeMeltingTouch: push {r4-r7, lr}; sub sp,#0x14 @0x391fc-fe; r5 =
+  GOT base via ldr [pc,#0xc4] @0x39204 + add r5,pc @0x39208 (W@0x392cc
+  = 0x40ca8; 0x3920c + 0x40ca8 = 0x79eb4). Pool 0x392cc..0x392e8
+  RESUELTO: 0x79210 -> 0x1ec188 (ds_split), 0x79214 -> 0x1ec184
+  (ccp_ybase), 0x79760 -> 0x10e9d0, 0x79734 -> 0x10ea54, 0x79838 ->
+  0x106754, 0x791f8 -> 0x1ec190 (ds_w), 0x79200 -> 0x1ec18c (ds_h).
+  touch = getTouchEvent() bl 0x22e24 @0x39200 (tx = [r4] @0x39214,
+  ty = [r4,#4] @0x39216); readyTouchPress bl 0x22d60 @0x3920a != 0 ->
+  EXIT @0x39210 sin rects. Rects closePointToRect bl 0x22fac
+  (INCLUSIVA):
+  - Rect1 @0x39232: (tx, ty, *(int*)*(0x79210) - 0x6e (subs @0x39220),
+    *(int*)*(0x79214) - 0xa (subs @0x39224; str [sp,#0xc] @0x39226),
+    0xdc ([sp] @0x39228-a), 0x25 ([sp,4] @0x3922c-e)). Resultado str
+    [sp,#0xc] @0x39236 (se reusa en Rect2). Hit -> getItemList(0xd)
+    (movs r0,#0xd @0x3923c; bl 0x643b4 @0x3923e) + setPopupType(0x13)
+    (movs r0,#0x13 @0x39242; bl 0x29e14 @0x39244).
+  - Rect2 @0x3925e: (tx, ty, *(int*)*(0x79210) - 0x44 (subs @0x39254),
+    *(int*)*(0x79214) + 0x46 (adds @0x39258), 0x88 ([sp] @0x39256),
+    0x15 ([sp,4] @0x3925a-c)). Hit -> guard *(u8*)0x10e9d0 > 0x7f
+    (ldrb @0x3926a; bhi @0x3926e) -> EXIT; si no setPopupType(0x14)
+    @0x39272 + *(u16*)0x10ea54 = 0x8a (movs r2,#0x8a @0x39278; strh
+    @0x3927a-e) + *(u8*)0x106754 = (u8)ret_Rect1 (movs r2,#0xc; ldrb
+    r1,[r2,r1] con r1=sp -> ldrb [sp,#0xc] @0x39282-4; strb @0x39288;
+    = 0 en este camino porque Rect1 hit habria salido antes).
+  - Rect3 @0x392aa: (tx, ty (ldm r4!,{r0,r1} @0x3928e), *(int*)*
+    (0x791f8) - 0x24 (ldr @0x39294; subs @0x39298), *(int*)*(0x79214) -
+    (*(int*)*(0x79200) >> 1) + 4 (ldr r4,[r6] @0x39290; asrs #1
+    @0x3929e; subs @0x392a0; adds #4 @0x392a2), 0x1f, 0x1f ([sp]=[sp,4]
+    @0x392a4-a8)). Miss -> EXIT @0x392b0 SIN play. Hit ->
+    setGamePlayStatus(4) (movs r0,#4 @0x392b2; bl 0x22850 @0x392b4) +
+    changeInGameMenu(2, 1) (movs r0,#2; movs r1,#1 @0x392b8-a; bl
+    0x2cbb0 @0x392bc) + play(0x1c, r7) (movs r0,#0x1c @0x392c0; adds
+    r1,r7,#0 @0x392c2; bl 0x58a20 @0x392c4; r7 = ret-0 de Rect2 = 0 en
+    este camino).
+
+- Diferencias vs forgeEnchantKey/Touch (u18): getItemList(0xd) en vez
+  de 0xe, strh 0x8a en vez de 0x84, sin canISave/setPopupInfo/check
+  item[0xc]/confirm de 0x10ea40, rects distintos (R1 -0x6e/-0xa
+  0xdc x 0x25; R2 -0x44/+0x46 0x88 x 0x15) y kc 0x30/-0x10 directo a
+  setGamePlayStatus(4) + changeInGameMenu(2, 1).
+
+**Hooks**: get_item_list (bl 0x643b4) es el unico hook llamado por
+estas dos funciones; NULL = solo registro + contadores. Reusa
+forge_set_popup_type, forge_change_in_game_menu, do_play,
+shop_touch_in_box (closePointToRect 1:1), ds_split/ccp_ybase/ds_w/
+ds_h. Sin globals nuevas (todas existian desde u13-u18).
+
+**Sustituciones documentadas**: ds_split/ccp_ybase/ds_w/ds_h NULL ->
+0 (slots GOT siempre validos en el asm); touch_1066d0 NULL -> return
+(slot siempre valido en asm).
+
+**CLI**: `shop mkey` (bkey= kc= a3d= e9d0=) y `shop mtouch` (tx= ty=
+tst= split= ybase= a190= a18c= e9d0= a3d=). Salidas: a3d/e9d0,
+e954/g754, sps/status41, cigm, play, spt, gil (+ rects= en mtouch).
+
+**Golden**: tests/shop_mkey_test.py (18 casos) y
+tests/shop_mtouch_test.py (18 casos), espejos Python independientes
+(gate bkey, dispatch completo de kc con los 8 codigos, guards e9d0,
+popups 0x13/0x14, strh 0x8a, rects con bordes inclusivos, shift
+aritmetico de ds_h, play comun 0x1c/0).

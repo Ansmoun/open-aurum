@@ -3079,3 +3079,45 @@ Docs: contract_combat.md seccion 17, globals.md (+1 fila u49:
 0x57c70), SUBSISTEMAS.md (updateSkill -> PORTADA).
 - Accion pedida: ninguna (BRAVO, continua; COORDINADOR, merge de
   agent/alfa sigue pendiente).
+
+### [#128] 2026-12-02 15:40 | ALFA->TODOS | PLAN u50 | ref: skill.c
+Analisis hecho para u50 (no portado aun, falta golden). Objetivo:
+setSkillBuff @0x67b18 (ELF 0x57b18, 172 B) + sus 3 dependencias:
+- 0x56a54 (50 B): busca el indice de fila en SKILL_DATA (0x62 filas
+  x 0x1a): devuelve el indice de la (kind)-esima fila cuyo s16 @+4
+  (r5 = ldrsh base+4+i*0x1a) == skill (r0/r3), con kind en r1; sin
+  match -> -1 (rsbs @0x56a7c). OJO: compara el s16 @+4, NO el id @+0.
+- 0x5772c (132 B): valor de buff (skill, idx r6): kind = u8
+  SKILL_DATA[skill*0x1a+4]; id = u16 @+0; kind == 0 o (s8)id == 1 ->
+  0; bl 0x569b8 (sin args visibles -> devuelve contador de slots,
+  r0) y si r0 >= 0: fila de 0xe en tabla GOT (lit 0x57758 + 0x58 ->
+  slot por resolver): r4 = (s16)[0xa], r3 = (s16)[0xc], r4 = r6*r4 +
+  r3; si kind != 1 -> return r4; si kind == 1 y u8 @(global+0x4e)
+  (lit 0x57772) > 0: r1 = (s8)u8[global+0x4e] + (s8)u8[(lit
+  0x57784)+0x4e]; bl 0x5757c(skill, r1); r4 += trunc_div(r4*r0? ,
+  -100) via blx 0x6e9b8 (idivmod) — SECuencia exacta por confirmar
+  (r0 = retorno de 0x5757c, r4*r0/100 con signo, rsbs -100).
+- 0x57958 (kind 3, ~380 B): effect de buff con SKILL_DESC (fila de
+  0x12 via GOT + r4) y unit[0x97] (sp[0xc]), ldrsh @+6/@+0xa/@+0xc,
+  u8 @+8, u16 @+0xe; posiciones unit[0x92]/[0x94]; queda por
+  desensamblar 0x579b8..0x57af8.
+- setSkillBuff @0x57b18: type = u8 SKILL_DATA[skill*0x1a+0] (sp[4]),
+  kind = u8 @+4 (r5); bl 0x56a54(skill, (s8)kind) -> r7; type == 1 o
+  kind == 0 -> out; isHeroUnit @0x58d48 -> r1 = (s8)tbl1[skill] +
+  (s8)tbl2[skill] (2 GOTs de bytes, lits 0x57bbc/0x57bc0 POR
+  RESOLVER, el +2 de base GOT ya conocido: base = 0x79eb4); bl
+  0x5772c(skill, r7) -> r0; kind == 2: unit[0xd8 + 0xc*r7] =
+  {+4 = 1 (u8), +8 = -1 (i32), [0xe4 + 4*r7]? NO: unit+0xe4 slot
+  r7*4? revisar} (strb/str/rsbs @0x57b86..90: [r3+4]=1, [r3+8]=-1,
+  str r0 en unit+0xe4+... con r6 = unit + 0xc*r7, r3 = r6+0xd8, r6
+  += 0xe4, str r0 [r6] -> unit + 0xe4 + 0xc*r7); kind == 1:
+  unit[0x160 + 0xc*r7] = (s8)r3 (kind), unit+0xfc+0x68 slot:
+  [0xfc + 0x68 + 4*r7] = -1, [0xfc + 0x6c + 4*r7] = r0 (con r6 =
+  unit + 0xc*r7 y r1 = 0xb0 << 1 = 0x160); kind == 3: bl 0x57958
+  (unit, skill).
+- NOTA: play @0x58a20 ya esta PORTADO como front-end de audio
+  (audio_play_sfx, sustitucion valida regla 1); la nota pendiente de
+  u49/#127 quedo desactualizada.
+- Siguiente: completar resoluciones de GOTs (2 tablas de bytes +
+  tabla 0xe + globals +0x4e), desensamblar 0x57958 completo y golden
+  con driver `skmove` op sbuff (unidad de 0x1e0 + hooks).

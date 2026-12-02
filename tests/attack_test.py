@@ -2195,6 +2195,440 @@ sim = SkeffSim(); sim.t12 = bytearray(0x62 * 0x12)
 struct.pack_into("<h", sim.t12, 9 * 0x12, 23)
 skeff_case("p6", 9, sim)
 
+# --- u47: movers de objetos de skill (skmv_*) -------------------------------
+
+BDT_PRE = bytes([4, 3, 248, 248, 243, 253, 13, 3, 4, 12, 252, 245, 8, 247, 248, 9])
+RH_REAL = bytes([2] + [0] * 21 + [3])
+DEL_REAL = bytes([12] + [0] * 15 + [15, 18, 0, 12])
+
+COS_REAL = [
+    1024, 1023, 1023, 1022, 1021, 1020, 1018, 1016, 1014, 1011, 1008,
+    1005, 1001, 997, 993, 989, 984, 979, 973, 968, 962, 955, 949, 942,
+    935, 928, 920, 912, 904, 895, 886, 877, 868, 858, 848, 838, 828,
+    817, 806, 795, 784, 772, 760, 748, 736, 724, 711, 698, 685, 671,
+    658, 644, 630, 616, 601, 587, 572, 557, 542, 527, 512, 496, 480,
+    464, 448, 432, 416, 400, 383, 366, 350, 333, 316, 299, 282, 265,
+    247, 230, 212, 195, 177, 160, 142, 124, 107, 89, 71, 53, 35, 17, 0,
+    -17, -35, -53, -71, -89, -107, -124, -142, -160, -177, -195, -212,
+    -230, -247, -265, -282, -299, -316, -333, -350, -366, -383, -400,
+    -416, -432, -448, -464, -480, -496, -512, -527, -542, -557, -572,
+    -587, -601, -616, -630, -644, -658, -671, -685, -698, -711, -724,
+    -736, -748, -760, -772, -784, -795, -806, -817, -828, -838, -848,
+    -858, -868, -877, -886, -895, -904, -912, -920, -928, -935, -942,
+    -949, -955, -962, -968, -973, -979, -984, -989, -993, -997, -1001,
+    -1005, -1008, -1011, -1014, -1016, -1018, -1020, -1021, -1022,
+    -1023, -1023, -1024, -1023, -1023, -1022, -1021, -1020, -1018,
+    -1016, -1014, -1011, -1008, -1005, -1001, -997, -993, -989, -984,
+    -979, -973, -968, -962, -955, -949, -942, -935, -928, -920, -912,
+    -904, -895, -886, -877, -868, -858, -848, -838, -828, -817, -806,
+    -795, -784, -772, -760, -748, -736, -724, -711, -698, -685, -671,
+    -658, -644, -630, -616, -601, -587, -572, -557, -542, -527, -512,
+    -496, -480, -464, -448, -432, -416, -400, -383, -366, -350, -333,
+    -316, -299, -282, -265, -247, -230, -212, -195, -177, -160, -142,
+    -124, -107, -89, -71, -53, -35, -17, 0, 17, 35, 53, 71, 89, 107,
+    124, 142, 160, 177, 195, 212, 230, 247, 265, 282, 299, 316, 333,
+    350, 366, 383, 400, 416, 432, 448, 464, 480, 496, 512, 527, 542,
+    557, 572, 587, 601, 616, 630, 644, 658, 671, 685, 698, 711, 724,
+    736, 748, 760, 772, 784, 795, 806, 817, 828, 838, 848, 858, 868,
+    877, 886, 895, 904, 912, 920, 928, 935, 942, 949, 955, 962, 968,
+    973, 979, 984, 989, 993, 997, 1001, 1005, 1008, 1011, 1014, 1016,
+    1018, 1020, 1021, 1022, 1023, 1023]
+
+SIN_REAL = [
+    0, 17, 35, 53, 71, 89, 107, 124, 142, 160, 177, 195, 212, 230, 247,
+    265, 282, 299, 316, 333, 350, 366, 383, 400, 416, 432, 448, 464,
+    480, 496, 512, 527, 542, 557, 572, 587, 601, 616, 630, 644, 658,
+    671, 685, 698, 711, 724, 736, 748, 760, 772, 784, 795, 806, 817,
+    828, 838, 848, 858, 868, 877, 886, 895, 904, 912, 920, 928, 935,
+    942, 949, 955, 962, 968, 973, 979, 984, 989, 993, 997, 1001, 1005,
+    1008, 1011, 1014, 1016, 1018, 1020, 1021, 1022, 1023, 1023, 1024,
+    1023, 1023, 1022, 1021, 1020, 1018, 1016, 1014, 1011, 1008, 1005,
+    1001, 997, 993, 989, 984, 979, 973, 968, 962, 955, 949, 942, 935,
+    928, 920, 912, 904, 895, 886, 877, 868, 858, 848, 838, 828, 817,
+    806, 795, 784, 772, 760, 748, 736, 724, 711, 698, 685, 671, 658,
+    644, 630, 616, 601, 587, 572, 557, 542, 527, 512, 496, 480, 464,
+    448, 432, 416, 400, 383, 366, 350, 333, 316, 299, 282, 265, 247,
+    230, 212, 195, 177, 160, 142, 124, 107, 89, 71, 53, 35, 17, 0, -17,
+    -35, -53, -71, -89, -107, -124, -142, -160, -177, -195, -212, -230,
+    -247, -265, -282, -299, -316, -333, -350, -366, -383, -400, -416,
+    -432, -448, -464, -480, -496, -512, -527, -542, -557, -572, -587,
+    -601, -616, -630, -644, -658, -671, -685, -698, -711, -724, -736,
+    -748, -760, -772, -784, -795, -806, -817, -828, -838, -848, -858,
+    -868, -877, -886, -895, -904, -912, -920, -928, -935, -942, -949,
+    -955, -962, -968, -973, -979, -984, -989, -993, -997, -1001, -1005,
+    -1008, -1011, -1014, -1016, -1018, -1020, -1021, -1022, -1023,
+    -1023, -1024, -1023, -1023, -1022, -1021, -1020, -1018, -1016,
+    -1014, -1011, -1008, -1005, -1001, -997, -993, -989, -984, -979,
+    -973, -968, -962, -955, -949, -942, -935, -928, -920, -912, -904,
+    -895, -886, -877, -868, -858, -848, -838, -828, -817, -806, -795,
+    -784, -772, -760, -748, -736, -724, -711, -698, -685, -671, -658,
+    -644, -630, -616, -601, -587, -572, -557, -542, -527, -512, -496,
+    -480, -464, -448, -432, -416, -400, -383, -366, -350, -333, -316,
+    -299, -282, -265, -247, -230, -212, -195, -177, -160, -142, -124,
+    -107, -89, -71, -53, -35, -17]
+
+
+def skm_math(tbl, a):
+    if a < 0:
+        a += 359
+    elif a > 359:
+        a -= 360
+    return tbl[a]
+
+
+def cmod(a, b):
+    return a - trunc_div(a, b) * b
+
+
+class SkmSim:
+    def __init__(self, op):
+        self.op = op
+        self.rec = bytearray(0x5C)
+        struct.pack_into("<i", self.rec, 0x2C, 0x64)
+        struct.pack_into("<i", self.rec, 0x34, -1)
+        self.eo = bytearray(4 * 0x2C)
+        for i in range(4):
+            struct.pack_into("<i", self.eo, i * 0x2C + 8, -1)
+        self.speed = 0
+        self.delay = 0
+        self.arg = 0
+        self.sets = []
+
+    def set(self, off, val, wide=1):
+        self.sets.append("0x%x:%d%s" % (off, val, ":2" if wide == 2 else ""))
+
+
+def skm_free_eo(eo, idx):
+    o = idx * 0x2C
+    w28 = struct.unpack_from("<i", eo, o + 0x28)[0]
+    struct.pack_into("<i", eo, o + 0x24, w28 - 1)
+
+
+def skm_delete(sim, rec, eo):
+    skill = struct.unpack_from("<i", rec, 4)[0]
+    if ((skill - 0x15) & 0xFFFFFFFF) > 0x14:
+        return
+    d = s8(DEL_REAL[skill - 0x15])
+    if d == 0 or struct.unpack_from("<i", rec, 0x28)[0] != d:
+        return
+    idx = struct.unpack_from("<i", rec, 0x34)[0]
+    if idx < 0:
+        return
+    if struct.unpack_from("<i", eo, idx * 0x2C + 8)[0] >= 0:
+        skm_free_eo(eo, idx)
+
+
+def skm_step(sim, rec, speed, absolute=False):
+    d = s8(rec[0xC])
+    sp = trunc_div(speed * 0x46, 100) if rec[0xC] & 1 else speed
+    idx = d * 2
+    dx = s8((BDT_PRE + BDT_REAL)[16 + idx])
+    dy = s8((BDT_PRE + BDT_REAL)[16 + idx + 1])
+    if absolute:
+        struct.pack_into("<i", rec, 0x20,
+                         struct.unpack_from("<i", rec, 0x10)[0] + sp * dx)
+        struct.pack_into("<i", rec, 0x24,
+                         struct.unpack_from("<i", rec, 0x14)[0] + sp * dy)
+    else:
+        struct.pack_into("<i", rec, 0x20,
+                         struct.unpack_from("<i", rec, 0x20)[0] + sp * dx)
+        struct.pack_into("<i", rec, 0x24,
+                         struct.unpack_from("<i", rec, 0x24)[0] + sp * dy)
+
+
+def skm_base(sim, rec, eo, speed):
+    if (struct.unpack_from("<i", rec, 4)[0] == 0x1B and
+            struct.unpack_from("<i", rec, 0x2C)[0] - 4 <=
+            struct.unpack_from("<i", rec, 0x28)[0] and
+            struct.unpack_from("<i", rec, 0x34)[0] >= 0):
+        skm_free_eo(eo, struct.unpack_from("<i", rec, 0x34)[0])
+        return
+    skm_step(sim, rec, speed)
+
+
+def skm_sp(sim, rec, eo, delay, speed):
+    r = cmod(struct.unpack_from("<i", rec, 0x28)[0] - delay, 3)
+    if r > 0:
+        return
+    if struct.unpack_from("<i", rec, 0x28)[0] >= \
+            struct.unpack_from("<i", rec, 0x2C)[0] - 3:
+        return
+    skm_step(sim, rec, speed)
+
+
+def skm_rh(sim, rec, eo, delay, speed):
+    skill = struct.unpack_from("<i", rec, 4)[0]
+    d = 0
+    if 0 <= skill - 0x14 <= 0x16:
+        d = s8(RH_REAL[skill - 0x14])
+    x28 = struct.unpack_from("<i", rec, 0x28)[0]
+    r = cmod(x28 - delay, d) if d != 0 else 0
+    if r > 0:
+        return
+    if x28 >= struct.unpack_from("<i", rec, 0x2C)[0] - d:
+        return
+    skm_step(sim, rec, speed, absolute=True)
+    nd = s8(rec[0xC]) + 1
+    while nd > 7:
+        nd -= 8
+    while nd < 0:
+        nd += 8
+    rec[0xC] = nd & 0xFF
+
+
+def skm_boom(sim, rec, eo):
+    dy = struct.unpack_from("<i", rec, 0x1C)[0] - \
+        struct.unpack_from("<i", rec, 0x14)[0]
+    dx = struct.unpack_from("<i", rec, 0x18)[0] - \
+        struct.unpack_from("<i", rec, 0x10)[0]
+    c = skm_math(COS_REAL, -10)
+    s = skm_math(SIN_REAL, -10)
+    nx = struct.unpack_from("<i", rec, 0x10)[0] + ((dx * c - dy * s) >> 10)
+    struct.pack_into("<i", rec, 0x18, nx)
+    ny = struct.unpack_from("<i", rec, 0x14)[0] + ((s * dx + c * dy) >> 10)
+    struct.pack_into("<i", rec, 0x1C, ny)
+    p20 = struct.unpack_from("<i", rec, 0x20)[0]
+    struct.pack_into("<i", rec, 0x20, p20 + trunc_div(nx - p20, 10))
+    p24 = struct.unpack_from("<i", rec, 0x24)[0]
+    struct.pack_into("<i", rec, 0x24, p24 + trunc_div(ny - p24, 10))
+
+
+def skm_met(sim, rec, eo, delay, speed):
+    d = struct.unpack_from("<i", rec, 0x28)[0] - delay
+    if d > 4:
+        return
+    if d == 0:
+        idx = s8(rec[0xC]) * 2
+        bdt = BDT_PRE + BDT_REAL
+        dx = s8(bdt[16 + idx])
+        dy = s8(bdt[16 + idx + 1])
+        x = struct.unpack_from("<i", rec, 0x10)[0]
+        y = struct.unpack_from("<i", rec, 0x14)[0]
+        struct.pack_into("<i", rec, 0x18, x + speed * dx)
+        struct.pack_into("<i", rec, 0x20, x + speed * dx + 0xAA)
+        struct.pack_into("<i", rec, 0x1C, y + speed * dy)
+        struct.pack_into("<i", rec, 0x24, y + speed * dy - 0x8C)
+    else:
+        struct.pack_into("<i", rec, 0x20,
+                         struct.unpack_from("<i", rec, 0x20)[0] +
+                         (-(d * 16) - d))
+        struct.pack_into("<i", rec, 0x24,
+                         struct.unpack_from("<i", rec, 0x24)[0] + d * 14)
+        skm_delete(sim, rec, eo)
+
+
+def skm_dump(rec, eo):
+    L = ["R dir=%d p10=%d p14=%d p18=%d p1c=%d p20=%d p24=%d p28=%d "
+         "p2c=%d p34=%d" % (
+             rec[0xC],
+             struct.unpack_from("<i", rec, 0x10)[0],
+             struct.unpack_from("<i", rec, 0x14)[0],
+             struct.unpack_from("<i", rec, 0x18)[0],
+             struct.unpack_from("<i", rec, 0x1C)[0],
+             struct.unpack_from("<i", rec, 0x20)[0],
+             struct.unpack_from("<i", rec, 0x24)[0],
+             struct.unpack_from("<i", rec, 0x28)[0],
+             struct.unpack_from("<i", rec, 0x2C)[0],
+             struct.unpack_from("<i", rec, 0x34)[0])]
+    for i in range(4):
+        L.append("EO %d w8=%d w24=%d" % (
+            i, struct.unpack_from("<i", eo, i * 0x2C + 8)[0],
+            struct.unpack_from("<i", eo, i * 0x2C + 0x24)[0]))
+    return L
+
+
+def skm_mirror(sim, rec, eo):
+    if sim.op == "sin":
+        return ["VAL %d" % skm_math(SIN_REAL, sim.arg)]
+    if sim.op == "cos":
+        return ["VAL %d" % skm_math(COS_REAL, sim.arg)]
+    if sim.op == "geteo":
+        return ["EO8 %d" % struct.unpack_from("<i", eo,
+                                              sim.arg * 0x2C + 8)[0]]
+    if sim.op == "freeeo":
+        skm_free_eo(eo, sim.arg)
+        return skm_dump(rec, eo)
+    if sim.op == "del":
+        skm_delete(sim, rec, eo)
+        return skm_dump(rec, eo)
+    if sim.op == "base":
+        skm_base(sim, rec, eo, sim.speed)
+    elif sim.op == "sp":
+        skm_sp(sim, rec, eo, sim.delay, sim.speed)
+    elif sim.op == "rh":
+        skm_rh(sim, rec, eo, sim.delay, sim.speed)
+    elif sim.op == "boom":
+        skm_boom(sim, rec, eo)
+    else:
+        skm_met(sim, rec, eo, sim.delay, sim.speed)
+    return skm_dump(rec, eo)
+
+
+SKM_DEFREC = bytearray(0x5C)
+struct.pack_into("<i", SKM_DEFREC, 0x2C, 0x64)
+struct.pack_into("<i", SKM_DEFREC, 0x34, -1)
+SKM_DWORDS = (4, 0x10, 0x14, 0x18, 0x1C, 0x20, 0x24, 0x28,
+              0x2C, 0x34)
+
+
+def skm_case(tag, sim):
+    rec = bytearray(sim.rec)
+    eo = bytearray(sim.eo)
+    for tok in sim.sets:
+        parts = tok.split(":")
+        off = int(parts[0], 0)
+        val = int(parts[1], 0)
+        wide = int(parts[2], 0) if len(parts) > 2 else 1
+        if wide == 2:
+            struct.pack_into("<H", rec, off, val & 0xFFFF)
+        else:
+            rec[off] = val & 0xFF
+    sets = []
+    sets.extend(sim.sets)
+    for off in SKM_DWORDS:
+        v = struct.unpack_from("<i", rec, off)[0]
+        if v != struct.unpack_from("<i", SKM_DEFREC, off)[0]:
+            sets.append("0x%x:%d:4" % (off, v))
+    if rec[0xC] != SKM_DEFREC[0xC]:
+        sets.append("0xc:%d" % rec[0xC])
+    flags = []
+    if sets:
+        flags.append("set=" + ",".join(sets))
+    if sim.speed:
+        flags.append("speed=%d" % sim.speed)
+    if sim.delay:
+        flags.append("delay=%d" % sim.delay)
+    if sim.arg:
+        flags.append("a=%d" % sim.arg)
+    flags.append("bdt=%s" % BDT_REAL.hex())
+    flags.append("cos=%s" % struct.pack("<360h", *COS_REAL).hex())
+    flags.append("sin=%s" % struct.pack("<360h", *SIN_REAL).hex())
+    flags.append("rh=%s" % RH_REAL.hex())
+    flags.append("del=%s" % DEL_REAL.hex())
+    flags.append("eo=%s" % eo.hex())
+    p = subprocess.run([BIN, ASSETS, "skmove", sim.op] + flags,
+                       capture_output=True, text=True)
+    want = skm_mirror(sim, rec, eo)
+    got = p.stdout.splitlines()
+    if got != want or p.returncode != 0:
+        FAILS.append("skmv_%s" % tag)
+        print("FALLA skmv %s (rc=%d)" % (tag, p.returncode))
+        for i in range(max(len(got), len(want))):
+            g = got[i] if i < len(got) else "<falta>"
+            w = want[i] if i < len(want) else "<falta>"
+            if g != w:
+                print("  linea %d: got %r want %r" % (i, g, w))
+    else:
+        print("OK skmv_%s" % tag)
+
+
+def skm_rec_sim(op, **kw):
+    sim = SkmSim(op)
+    for k, v in kw.items():
+        if k == "skill":
+            struct.pack_into("<i", sim.rec, 4, v)
+        elif k == "dir":
+            sim.rec[0xC] = v & 0xFF
+        elif k == "cnt":
+            struct.pack_into("<i", sim.rec, 0x28, v)
+        elif k == "lim":
+            struct.pack_into("<i", sim.rec, 0x2C, v)
+        elif k == "idx":
+            struct.pack_into("<i", sim.rec, 0x34, v)
+        elif k == "x10":
+            struct.pack_into("<i", sim.rec, 0x10, v)
+        elif k == "y14":
+            struct.pack_into("<i", sim.rec, 0x14, v)
+        elif k == "x18":
+            struct.pack_into("<i", sim.rec, 0x18, v)
+        elif k == "y1c":
+            struct.pack_into("<i", sim.rec, 0x1C, v)
+        elif k == "p20":
+            struct.pack_into("<i", sim.rec, 0x20, v)
+        elif k == "p24":
+            struct.pack_into("<i", sim.rec, 0x24, v)
+        elif k == "speed":
+            sim.speed = v
+        elif k == "delay":
+            sim.delay = v
+        elif k == "arg":
+            sim.arg = v
+    return sim
+
+
+# base: dir par (escala 100) e impar (escala 70, diagonales)
+skm_case("base_par", skm_rec_sim("base", dir=0, speed=10))
+skm_case("base_impar", skm_rec_sim("base", dir=1, speed=10))
+skm_case("base_dir7", skm_rec_sim("base", dir=7, speed=33, p20=-5, p24=-9))
+skm_case("base_speed_neg", skm_rec_sim("base", dir=2, speed=-10, p20=7))
+# base: gate skill 0x1b con free del effect object y return sin mover
+sim = skm_rec_sim("base", skill=0x1B, cnt=96, lim=100, idx=0, speed=10)
+struct.pack_into("<i", sim.eo, 0x28, 5)
+skm_case("base_free_gate", sim)
+# base: skill 0x1b pero ventana no alcanzada -> si mueve
+skm_case("base_no_gate", skm_rec_sim("base", skill=0x1B, cnt=95, lim=100,
+                                     idx=0, speed=10))
+# base: skill 0x1b, ventana OK, pero idx < 0 -> mueve
+skm_case("base_idx_neg", skm_rec_sim("base", skill=0x1B, cnt=96, lim=100,
+                                     idx=-1, speed=10))
+# straightPause: residuo (cnt-delay) % 3 > 0 out; ventana out; move
+skm_case("sp_residuo", skm_rec_sim("sp", dir=3, speed=10, delay=1, cnt=2))
+skm_case("sp_ventana", skm_rec_sim("sp", dir=3, speed=10, delay=0, cnt=98,
+                                   lim=100))
+skm_case("sp_move", skm_rec_sim("sp", dir=3, speed=10, delay=0, cnt=97,
+                                lim=100))
+skm_case("sp_neg", skm_rec_sim("sp", dir=0, speed=10, delay=7, cnt=-8))
+# righthand: d = rh_tbl[skill-0x14]; % d; ventana; absoluto + giro dir+1
+skm_case("rh_residuo", skm_rec_sim("rh", skill=0x14, dir=2, speed=10,
+                                   delay=1, cnt=1, lim=100))
+skm_case("rh_ventana", skm_rec_sim("rh", skill=0x14, dir=2, speed=10,
+                                   delay=0, cnt=99, lim=100))
+skm_case("rh_skill2a", skm_rec_sim("rh", skill=0x2A, dir=7, speed=10,
+                                   delay=0, cnt=97, lim=100, p20=-3))
+skm_case("rh_fuerarango", skm_rec_sim("rh", skill=0x30, dir=0, speed=10,
+                                      cnt=97, lim=99, delay=0))
+# boomerang: rotacion con cos(-10)/sin(-10) reales + aproximacion /10
+skm_case("boom", skm_rec_sim("boom", x10=100, y14=100, x18=110, y1c=130,
+                             p20=108, p24=121))
+skm_case("boom_neg", skm_rec_sim("boom", x10=-40, y14=25, x18=-52, y1c=17,
+                                 p20=-49, p24=19))
+# meteor: d==0 init (+0xaa/-0x8c); 0<d<=4 caida -17d/+14d + delete
+skm_case("met_init", skm_rec_sim("met", dir=1, speed=8, delay=0, cnt=0))
+skm_case("met_init_dir5", skm_rec_sim("met", dir=5, speed=8, delay=2,
+                                      cnt=2))
+skm_case("met_caida", skm_rec_sim("met", delay=9, cnt=12, p20=200,
+                                  p24=300, skill=0x15, idx=1))
+sim = skm_rec_sim("met", delay=9, cnt=12, p20=200, p24=300, skill=0x15,
+                  idx=1)
+struct.pack_into("<i", sim.eo, 0x2C + 8, 4)
+struct.pack_into("<i", sim.eo, 0x2C + 0x28, 9)
+skm_case("met_caida_free", sim)
+skm_case("met_gate", skm_rec_sim("met", delay=0, cnt=6, p20=1, p24=2))
+skm_case("met_neg", skm_rec_sim("met", delay=10, cnt=8, p20=1, p24=2,
+                                skill=0x15, idx=0))
+# mathSin/mathCos: wrap negativo (+359) y > 359 (-360)
+skm_case("sin_neg", skm_rec_sim("sin", arg=-10))
+skm_case("cos_neg", skm_rec_sim("cos", arg=-1))
+skm_case("sin_360", skm_rec_sim("sin", arg=360))
+skm_case("cos_wrap", skm_rec_sim("cos", arg=400))
+skm_case("sin_rango", skm_rec_sim("sin", arg=90))
+# get/freeEffectObjectUsingIndex y deleteMovingEffectObject directos
+skm_case("geteo", skm_rec_sim("geteo", arg=2))
+skm_case("freeeo", skm_rec_sim("freeeo", arg=1))
+sim = skm_rec_sim("freeeo", arg=3)
+struct.pack_into("<i", sim.eo, 3 * 0x2C + 0x28, 7)
+skm_case("freeeo_w28", sim)
+sim = skm_rec_sim("del", skill=0x15, cnt=12, idx=0)
+struct.pack_into("<i", sim.eo, 0x28, 3)
+skm_case("del_s15", sim)
+skm_case("del_fuerarango", skm_rec_sim("del", skill=0x14, cnt=12, idx=0))
+skm_case("del_delay_distinto", skm_rec_sim("del", skill=0x19, cnt=12,
+                                           idx=0))
+skm_case("del_idx_neg", skm_rec_sim("del", skill=0x15, cnt=12, idx=-1))
+sim = skm_rec_sim("del", skill=0x25, cnt=15, idx=2)
+struct.pack_into("<i", sim.eo, 2 * 0x2C + 8, 0)
+skm_case("del_s25", sim)
+
 if FAILS:
     print("FALLOS: %s" % ", ".join(FAILS))
     sys.exit(1)

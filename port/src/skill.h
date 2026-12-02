@@ -83,6 +83,11 @@ typedef struct SkillFxEnv {
     const unsigned char *moving_tbl;  /* 0xdd00c */
     const unsigned char *multiobj_tbl;/* 0xd91a8 */
     const unsigned char *boom_dir_tbl;/* 0x7d8c0 */
+    const unsigned char *cos_tbl;     /* *(0x79e48) -> 0xb7a8c, 360 s16 */
+    const unsigned char *sin_tbl;     /* *(0x79e4c) -> 0xb77bc, 360 s16 */
+    const unsigned char *rh_delay_tbl;/* 0x778bb, 23 s8 (skill - 0x14) */
+    const unsigned char *del_delay_tbl;/* 0x778d2, 21 s8 (skill - 0x15) */
+    const unsigned char *effect_objs; /* *(0x79d8c) -> 0x130a84, records de 0x2c */
 
     void *ud;
     void (*play)(void *ud, int id, int v);
@@ -106,6 +111,34 @@ unsigned char *skill_create_object(const SkillFxEnv *env, int x, int y,
 void skill_boomerang_init_pos(const SkillFxEnv *env, unsigned char *obj,
                               int dir);
 void skill_make_effect(const SkillFxEnv *env, unsigned char *u);
+
+/* Movers de objetos de skill (u47). rec = record de 0x5c del pool.
+ * Tablas reales (Ghidra = ELF + 0x10000): dir/pares s8 = *(GOT
+ * 0x79490) -> 0x7d8c0 (32 B usados, pares por dir); cos = *(GOT
+ * 0x79e48) -> 0xb7a8c y sin = *(GOT 0x79e4c) -> 0xb77bc (360 s16,
+ * escala 1024); delays righthand = 0x778bb (23 s8, skill - 0x14) y
+ * deletes = 0x778d2 (21 s8, skill - 0x15); effect objects = *(GOT
+ * 0x79d8c) -> 0x130a84 (records de 0x2c, dword 8 = ref y 0x24/0x28
+ * contador). */
+int skill_math_sin(const SkillFxEnv *env, int a);
+int skill_math_cos(const SkillFxEnv *env, int a);
+const unsigned char *skill_get_effect_object(const SkillFxEnv *env,
+                                             int idx);
+void skill_free_effect_object(const SkillFxEnv *env, int idx);
+void skill_delete_moving_effect_object(const SkillFxEnv *env,
+                                       unsigned char *rec);
+void skill_update_base_moving_pos(const SkillFxEnv *env,
+                                  unsigned char *rec, int speed);
+void skill_update_straight_pause_moving_pos(const SkillFxEnv *env,
+                                            unsigned char *rec, int delay,
+                                            int speed);
+void skill_update_righthand_rotation_moving_pos(const SkillFxEnv *env,
+                                                unsigned char *rec,
+                                                int delay, int speed);
+void skill_update_boomerang_pos(const SkillFxEnv *env,
+                                unsigned char *rec);
+void skill_update_meteor_pos(const SkillFxEnv *env, unsigned char *rec,
+                             int delay, int speed);
 
 #endif
 

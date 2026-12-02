@@ -2715,6 +2715,197 @@ int main(int argc, char **argv)
         }
         return 0;
     }
+    if (!strcmp(argv[2], "skmove")) {
+        /* skmove <op> [flags] - movers de objetos de skill (u47):
+         * base/sp/rh/boom/met = updateBaseMovingPos @0x66d80,
+         * updateStraightPauseMovingPos @0x66ddc,
+         * updateRighthandRotationMovingPos @0x66e34,
+         * updateBoomerangPos @0x66eb4, updateMeteorPos @0x67170;
+         * sin/cos = mathSin/mathCos @0x6bc68/0x6bc40; geteo/freeeo =
+         * get/freeEffectObjectUsingIndex @0x66bcc/0x66b68; del =
+         * deleteMovingEffectObject @0x67074. Record de 0x5c con
+         * defaults 0 salvo [0x2c]=0x64, [0x34]=-1. Tablas: bdt=HEX
+         * (pares s8, con 16 B de margen previo con los bytes reales
+         * 0x7d8b0..f del binario para indices negativos), cos=/sin=
+         * HEX (360 s16), rh=HEX (23 s8), del=HEX (21 s8), eo=HEX
+         * (4 records de 0x2c con dword 8 = -1 por defecto). Flags:
+         * skill=/dir=/cnt=/lim=/x10=/y14=/x18=/y1c=/p20=/p24=/idx=/
+         * speed=/delay=/a=N y set=OFF:VAL[:2],... sobre el record. */
+        static unsigned char skm_bdt[16 + 32];
+        static unsigned char skm_cos[720], skm_sin[720];
+        static unsigned char skm_rh[23], skm_del[21];
+        static unsigned char skm_eo[4 * 0x2c];
+        static const unsigned char skm_bdt_pre[16] = {
+            4, 3, -8, -8, -13, -3, 13, 3, 4, 12, -4, -11, 8, -9, -8, 9
+        };
+        static const struct { const char *op; unsigned char *tbl;
+            int len; } skm_tabs[] = {
+            { "bdt=", skm_bdt + 16, 32 },
+            { "cos=", skm_cos, 720 }, { "sin=", skm_sin, 720 },
+            { "rh=", skm_rh, 23 }, { "del=", skm_del, 21 },
+            { "eo=", skm_eo, (int)sizeof skm_eo },
+        };
+        static const char *skm_ops[] = { "base", "sp", "rh", "boom",
+            "met", "sin", "cos", "geteo", "freeeo", "del" };
+        unsigned char skm_rec[0x5c];
+        SkillFxEnv fenv;
+        const char *op;
+        const char *set_spec = NULL;
+        int oi, speed = 0, delay = 0, arg = 0, k;
+        if (argc < 4) {
+            fprintf(stderr, "skmove necesita <op>\n");
+            return 2;
+        }
+        op = argv[3];
+        for (oi = 0; oi < (int)(sizeof skm_ops / sizeof skm_ops[0]); oi++)
+            if (!strcmp(op, skm_ops[oi]))
+                break;
+        if (oi == (int)(sizeof skm_ops / sizeof skm_ops[0])) {
+            fprintf(stderr, "skmove: op desconocida '%s'\n", op);
+            return 2;
+        }
+        memset(skm_rec, 0, sizeof skm_rec);
+        memset(skm_bdt, 0, sizeof skm_bdt);
+        memset(skm_cos, 0, sizeof skm_cos);
+        memset(skm_sin, 0, sizeof skm_sin);
+        memset(skm_rh, 0, sizeof skm_rh);
+        memset(skm_del, 0, sizeof skm_del);
+        memset(skm_eo, 0, sizeof skm_eo);
+        memcpy(skm_bdt, skm_bdt_pre, sizeof skm_bdt_pre);
+        *(int *)(skm_rec + 0x2c) = 0x64;
+        *(int *)(skm_rec + 0x34) = -1;
+        for (int i = 0; i < 4; i++)
+            *(int *)(skm_eo + i * 0x2c + 8) = -1;
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            int hit = 0;
+            for (k = 0; k < (int)(sizeof skm_tabs / sizeof skm_tabs[0]);
+                 k++) {
+                size_t fl = strlen(skm_tabs[k].op);
+                if (!strncmp(a, skm_tabs[k].op, fl)) {
+                    combo_parse_hex(a + fl, skm_tabs[k].tbl,
+                                    skm_tabs[k].len);
+                    hit = 1;
+                    break;
+                }
+            }
+            if (hit)
+                continue;
+            if (!strncmp(a, "set=", 4)) {
+                set_spec = a + 4;
+                continue;
+            }
+            {
+                static const char *sflags[] = {
+                    "skill=", "dir=", "cnt=", "lim=", "x10=", "y14=",
+                    "x18=", "y1c=", "p20=", "p24=", "idx=", "speed=",
+                    "delay=", "a="
+                };
+                static const int soffs[] = { 4, -0xc, 0x28, 0x2c, 0x10,
+                    0x14, 0x18, 0x1c, 0x20, 0x24, 0x34 };
+                int sv, matched = 0;
+                for (k = 0; k < (int)(sizeof sflags / sizeof sflags[0]);
+                     k++) {
+                    size_t fl = strlen(sflags[k]);
+                    if (!strncmp(a, sflags[k], fl)) {
+                        sv = (int)strtol(a + fl, 0, 0);
+                        matched = 1;
+                        break;
+                    }
+                }
+                if (!matched) {
+                    fprintf(stderr, "flag desconocida '%s'\n", a);
+                    return 2;
+                }
+                if (k <= 10) {
+                    if (k == 1)
+                        skm_rec[0xc] = (unsigned char)sv;
+                    else
+                        *(int *)(skm_rec + soffs[k]) = sv;
+                } else if (k == 11) {
+                    speed = sv;
+                } else if (k == 12) {
+                    delay = sv;
+                } else {
+                    arg = sv;
+                }
+            }
+        }
+        if (set_spec) {
+            char buf[512];
+            snprintf(buf, sizeof buf, "%s", set_spec);
+            for (char *tok = strtok(buf, ","); tok;
+                 tok = strtok(NULL, ",")) {
+                char *e;
+                long off = strtol(tok, &e, 0);
+                long val = 0;
+                int wide = 1;
+                if (*e == ':')
+                    val = strtol(e + 1, &e, 0);
+                if (*e == ':')
+                    wide = (int)strtol(e + 1, &e, 0);
+                if (off >= 0 && off < (long)sizeof skm_rec) {
+                    if (wide == 4)
+                        *(unsigned int *)(skm_rec + off) =
+                            (unsigned int)val;
+                    else if (wide == 2)
+                        *(unsigned short *)(skm_rec + off) =
+                            (unsigned short)val;
+                    else
+                        skm_rec[off] = (unsigned char)val;
+                }
+            }
+        }
+        memset(&fenv, 0, sizeof fenv);
+        fenv.boom_dir_tbl = skm_bdt + 16;
+        fenv.cos_tbl = skm_cos;
+        fenv.sin_tbl = skm_sin;
+        fenv.rh_delay_tbl = skm_rh;
+        fenv.del_delay_tbl = skm_del;
+        fenv.effect_objs = skm_eo;
+        switch (oi) {
+        case 0: skill_update_base_moving_pos(&fenv, skm_rec, speed);
+            break;
+        case 1:
+            skill_update_straight_pause_moving_pos(&fenv, skm_rec,
+                                                   delay, speed);
+            break;
+        case 2:
+            skill_update_righthand_rotation_moving_pos(&fenv, skm_rec,
+                                                       delay, speed);
+            break;
+        case 3: skill_update_boomerang_pos(&fenv, skm_rec); break;
+        case 4:
+            skill_update_meteor_pos(&fenv, skm_rec, delay, speed);
+            break;
+        case 5: printf("VAL %d\n", skill_math_sin(&fenv, arg)); break;
+        case 6: printf("VAL %d\n", skill_math_cos(&fenv, arg)); break;
+        case 7: {
+            const unsigned char *eo =
+                skill_get_effect_object(&fenv, arg);
+            printf("EO8 %d\n", eo ? *(const int *)(eo + 8) : -0x400);
+            break;
+        }
+        case 8: skill_free_effect_object(&fenv, arg); break;
+        case 9:
+            skill_delete_moving_effect_object(&fenv, skm_rec);
+            break;
+        }
+        if (oi < 5 || oi >= 8) {
+            printf("R dir=%d p10=%d p14=%d p18=%d p1c=%d p20=%d p24=%d "
+                   "p28=%d p2c=%d p34=%d\n",
+                   skm_rec[0xc], *(int *)(skm_rec + 0x10),
+                   *(int *)(skm_rec + 0x14), *(int *)(skm_rec + 0x18),
+                   *(int *)(skm_rec + 0x1c), *(int *)(skm_rec + 0x20),
+                   *(int *)(skm_rec + 0x24), *(int *)(skm_rec + 0x28),
+                   *(int *)(skm_rec + 0x2c), *(int *)(skm_rec + 0x34));
+            for (int i = 0; i < 4; i++)
+                printf("EO %d w8=%d w24=%d\n", i,
+                       *(int *)(skm_eo + i * 0x2c + 8),
+                       *(int *)(skm_eo + i * 0x2c + 0x24));
+        }
+        return 0;
+    }
     if (!strcmp(argv[2], "melee")) {
         /* melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N]
          * [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1|2 src=N]

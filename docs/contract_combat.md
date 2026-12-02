@@ -987,3 +987,111 @@ derramado por el desborde del array sea determinista y positivo como
 en el binario. Espejo independiente en Python (SkeffSim +
 skeff_mirror/skeff_create_object/skeff_divide_direction/
 skeff_boomerang).
+
+## 15. skill.c: movers de objetos de skill (u47, PORTADO 1:1)
+
+Bloque de 10 funciones sobre los records de 0x5c del pool de objetos
+de skill (campos usados: dword 4 = skill, byte 0xc = dir, 0x10/0x14 =
+pos base x/y, 0x18/0x1c = pos actual x/y, 0x20/0x24 = pos de dibujo,
+dword 0x28 = contador, dword 0x2c = limite, dword 0x34 = indice de
+effect object):
+
+- mathCos @0x6bc40 / mathSin @0x6bc68 (ELF 0x5bc40/0x5bc68): wrap de
+  UNA vuelta (a < 0 -> a += 359 @0x6bc44..6; si no, a > 359 ->
+  a -= 360, subs #0x69 + #0xff @0x6bc50..2) y return (s16)tbl[a]
+  (ldrsh @0x6bc5c, offset a*2). Tablas: cos *(GOT 0x79e48) ->
+  0xb7a8c, sin *(GOT 0x79e4c) -> 0xb77bc (360 s16, escala 1024;
+  cos[0]=1024, cos[90]=0, sin[90]=1024). Port: `skill_math_cos` /
+  `skill_math_sin` (tabla NULL -> 0 neutro).
+- getEffectObjectUsingIndex @0x66bcc (ELF 0x56bcc): devuelve base +
+  idx*0x2c (muls #0x2c @0x66bce; base = *(GOT 0x79d8c) -> 0x130a84).
+  Port: `skill_get_effect_object` (devuelve puntero, no int).
+- freeEffectObjectUsingIndex @0x66b68 (ELF 0x56b68): en el record
+  escribe [0x24] = [0x28] - 1 (@0x66b74..8). NO marca el indice en
+  el record (leak 1:1; el caller decide). Port:
+  `skill_free_effect_object`.
+- deleteMovingEffectObject @0x67074 (ELF 0x57074): gates
+  (unsigned)(skill - 0x15) > 0x14 (@0x5707c), d = (s8)
+  del_delay_tbl[skill - 0x15] (tabla 0x778d2, 21 s8; d == 0 out),
+  rec[0x28] != d out, rec[0x34] < 0 out, effect object con dword
+  8 < 0 out -> freeEffectObject(rec[0x34]). Reales de la tabla:
+  skills 0x15/0x25/0x26/0x29 -> 12/15/18/12, resto 0. Port:
+  `skill_delete_moving_effect_object`.
+- updateBaseMovingPos @0x66d80 (ELF 0x56d80): gate skill == 0x1b &&
+  rec[0x2c] - 4 <= rec[0x28] && rec[0x34] >= 0 ->
+  freeEffectObject(rec[0x34]) y RETURN sin mover (@0x56d9c..a0, b
+  directo al pop). Si no: desplazamiento comun. Port:
+  `skill_update_base_moving_pos`.
+- updateStraightPauseMovingPos @0x66ddc (ELF 0x56ddc): r =
+  (rec[0x28] - delay) % 3 (idivmod @0x56dea, resto en r1) -> r > 0
+  out (residuo con signo C: negativo NO corta); rec[0x28] >=
+  rec[0x2c] - 3 out (@0x56df6); desplazamiento comun. Port:
+  `skill_update_straight_pause_moving_pos`.
+- updateRighthandRotationMovingPos @0x66e34 (ELF 0x56e34): d = 0; si
+  (unsigned)(skill - 0x14) <= 0x16 -> d = (s8)rh_delay_tbl[skill -
+  0x14] (tabla 0x778bb, 23 s8; lit 0x56eb0 + add pc 0x56e50 + #7);
+  r = (rec[0x28] - delay) % d (idivmod con DIVISOR d @0x56e56, NO
+  % 3 como straightPause; el pdc de Ghidra pierde ese arg) -> r > 0
+  out; rec[0x28] >= rec[0x2c] - d out; desplazamiento ABSOLUTO
+  (rec[0x20] = rec[0x10] + speed*dx @0x56e90, no +=) y giro
+  rec[0xc] = getRotateDirection((s8)dir, 1) (bl 0x60dfe con r1 = 1
+  @0x56ea2, wrap a 0..7). Reales: skill 0x14 -> d=2, 0x2a -> d=3.
+  d == 0 (skill fuera de rango) no ocurre en el juego; el port
+  evita la division (trata resto 0). Port:
+  `skill_update_righthand_rotation_moving_pos`.
+- updateBoomerangPos @0x66eb4 (ELF 0x56eb4): dy = rec[0x1c] -
+  rec[0x14], dx = rec[0x18] - rec[0x10]; c = mathCos(-10) y s =
+  mathSin(-10) (indices 349: 1005 / -195); rec[0x18] = rec[0x10] +
+  ((dx*c - dy*s) >> 10) (@0x56ee6..ec) y rec[0x1c] = rec[0x14] +
+  ((s*dx + c*dy) >> 10) (@0x56f04..c, reevaluando cos/sin como el
+  asm); rec[0x20] += (nuevo 0x18 - viejo 0x20)/10 y rec[0x24] +=
+  (nuevo 0x1c - viejo 0x24)/10 (idiv trunc @0x56f10/1e, viejos
+  leidos ANTES de cada store). Port: `skill_update_boomerang_pos`.
+- updateMeteorPos @0x67170 (ELF 0x57170): d = rec[0x28] - delay;
+  d > 4 out (@0x5717a). d == 0: idx = (s8)rec[0xc]*2, rec[0x18] =
+  rec[0x10] + speed*tbl[idx], rec[0x20] = rec[0x18] + 0xaa,
+  rec[0x1c] = rec[0x14] + speed*tbl[idx+1], rec[0x24] = rec[0x1c] -
+  0x8c (@0x5718c..aa). Resto (d != 0, INCLUIDO negativo):
+  rec[0x20] += -(d*16) - d (= -17d @0x571ae..b6), rec[0x24] +=
+  d*0xe y deleteMovingEffectObject(rec) (@0x571c4). Port:
+  `skill_update_meteor_pos`.
+
+Desplazamiento comun (base/straightPause/righthand): bit 0 del dir
+(diagonal) -> speed = speed*0x46/100 (lsls #0x1f/bpl @0x56da2 + idiv
+@0x56dac; NO es dir & 0x80); idx = (s8)dir*2 y rec[0x20] +=
+speed*(s8)tbl[idx], rec[0x24] += speed*(s8)tbl[idx+1] con la tabla
+de pares s8 *(GOT 0x79490) -> 0x7d8c0. GOT slots verificados: base
+lit 0x56dd8 + 0x56dbc, straightPause lit 0x56e30 + 0x56e14,
+righthand lit 0x56eb0 + 0x56e88, meteor lit 0x571cc + 0x5718a (todos
+-> 0x79490).
+
+NOTA de verificacion: el desensamblado previo de la sesion tenia 2
+decodificaciones erróneas en righthand (asrs #0x17 en 0x56e80 cuando
+los bytes crudos 00 16 dan asrs #0x18, y r1 = x+speed*dx en la
+llamada a 0x60dfe cuando movs r1,#1 @0x56e94 deja r1 = 1); ambas se
+re-verificaron byte a byte antes de transcribir.
+
+Golden: `tests/attack_test.py` +36 casos skmv_* (base par/impar con
+escala 70% en diagonales, dir 7, speed negativo, gate 0x1b con free
+y return sin mover / ventana no alcanzada / idx < 0; straightPause
+residuo/ventana/move y residuo negativo que NO corta; righthand
+residuo/ventana, skill 0x2a (d=3), fuera de rango (d=0); boomerang
+con cos(-10)/sin(-10) reales y aproximacion /10 con signos; meteor
+init dir 1/5 (+0xaa/-0x8c), caida con delete disparado (cnt == delay
+de tabla) y sin el, gate d>4 y d negativo; mathSin/mathCos wrap
+negativo (+359), >359 (-360) y en rango; get/free effect objects y
+deleteMovingEffectObject directo con sus 4 gates). CLI `skmove <op>
+[flags]` con ops base/sp/rh/boom/met/sin/cos/geteo/freeeo/del,
+tablas bdt= (con 16 B de margen previo con los bytes reales
+0x7d8b0..f para indices negativos de dir), cos=/sin= (360 s16),
+rh=/del= (s8) y eo= (4 records de 0x2c); set=OFF:VAL[:2|4] escribe
+bytes/words/dwords del record. Espejo independiente en Python
+(SkmSim + skm_mirror/skm_step/skm_delete/skm_boom/skm_met con tablas
+reales COS_REAL/SIN_REAL/RH_REAL/DEL_REAL y modulo con signo C).
+
+Siguiente (u48): movers con pool (updateMovingToEnemyPos @0x56f28,
+updateUnitMovingForward @0x56f88, updateChaseEnemyPos @0x570b0,
+updateGolemCanonPos @0x57268, updateShurikenAttakPos @0x57354;
+updateRandomRotationMovingPos @0x571d0 usa RNG + static) +
+dispatcher updateSkill @0x67bc4 + createSkillEffect @0x66b5c +
+setSkillBuff @0x67b18 + attackEnemyUsingSkill @0x67418.

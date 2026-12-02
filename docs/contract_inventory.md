@@ -958,3 +958,27 @@ Verificacion:
 - `python3 tests/inventory_test.py` -> 3543 checks OK (3528+15).
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## 19. SS19 (u19): getMeltingResutItemId
+
+Funcion (ELF; forma Ghidra +0x10000):
+
+- getMeltingResutItemId @0x65d04 -> inven_get_melting_result_item_id
+  (int id): d = (u16)(id - 778) (adds r0, 0xfffffcf6 @0x65d06 =
+  -778, zero-extend lsls/lsrs #0x10 @0x65d08..0a); d > 5 -> -1
+  (bhi @0x65d0e; retorno (s16)-1 via lit 0xffff @0x65d1c); si no
+  (u16)ldrh [0x77a60 + d*2] (lsls #1 @0x65d12; tabla via pc-rel
+  0x65d18 + 0x11cd0 = 0x779e8 + 0x78 = 0x77a60) y return (s16)
+  @0x65d1e..20. Tabla nueva MELTING_RESULT_TAB (6 u16 = 706..711,
+  extraida del ELF; indices > 5 inalcanzables por el bhi). Pura,
+  sin globals BSS.
+
+Golden: modo `melt <id>` (15 casos: 777..784, 788, -1, aliases
+mod 0x10000 en ambos sentidos, 0, 100000). Espejo Python lee la
+tabla del ELF (0x77a60, 12 bytes).
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3558 checks OK (3543+15).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

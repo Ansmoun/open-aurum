@@ -108,6 +108,18 @@ static unsigned char a_cnt70[1], a_cnt20[1], a_cnt30[1], a_cnt8[1];
 static unsigned char a_cnt22[1];
 static int share2_val = 1;
 
+/* statics de saveList/loadList (unidad 6) */
+static int8_t lst_idx;
+static uint32_t lst_list[0xfa];
+static uint32_t lst_time[5];
+static uint16_t lst_s16a[3];
+static uint8_t lst_bya[3];
+static int16_t lst_s16b[3];
+static uint32_t lst_pair1[3], lst_pair2[3];
+static uint32_t lst_qa[3], lst_qb[3], lst_qc[3], lst_qd[3];
+static int lst_exist;
+static SaveListRefs LREF;
+
 static struct {
     unsigned char *p;
     int size;
@@ -129,10 +141,12 @@ static struct {
     {a_map, 2},
 };
 
+static int last_alloc;
+
 static void *scripted_alloc(int size)
 {
     printf("A %d\n", size);
-    (void)size;
+    last_alloc = size;
     return arena;
 }
 
@@ -164,8 +178,12 @@ static int scripted_share(void)
 
 static int scripted_file_load(const char *name, unsigned char *b)
 {
+    int n = (int)sizeof file_blob;
+
     printf("O %s\n", name);
-    memcpy(b, file_blob, sizeof file_blob);
+    if (last_alloc > 0 && n > last_alloc)
+        n = last_alloc;
+    memcpy(b, file_blob, n);
     return 1;
 }
 
@@ -302,7 +320,17 @@ static int scripted_file_exist(const char *name)
         return fexist_flags[1];
     if (!strcmp(name, "save2"))
         return fexist_flags[2];
+    if (!strcmp(name, "list"))
+        return lst_exist;
     return 0;
+}
+
+static void scripted_get_time(uint32_t *t5)
+{
+    int i;
+
+    for (i = 0; i < 5; i++)
+        t5[i] = lst_time[i];
 }
 
 static void scripted_load_my(int id, uint8_t *u)
@@ -421,6 +449,19 @@ int main(void)
     C.share_load_data = scripted_share_load;
     C.set_game_play_status = scripted_play_status;
     C.set_game_status_game_menu = scripted_menu_status;
+    C.get_time = scripted_get_time;
+    LREF.idx = &lst_idx;
+    LREF.list = lst_list;
+    LREF.time5 = lst_time;
+    LREF.s16a = lst_s16a;
+    LREF.bya = lst_bya;
+    LREF.s16b = lst_s16b;
+    LREF.pair1 = lst_pair1;
+    LREF.pair2 = lst_pair2;
+    LREF.q_a = lst_qa;
+    LREF.q_b = lst_qb;
+    LREF.q_c = lst_qc;
+    LREF.q_d = lst_qd;
     memset(buf, 0, sizeof buf);
     memset(rec, 0, sizeof rec);
     C.pos = 0;
@@ -652,6 +693,68 @@ int main(void)
             put_hex(a_cnt30, 1);
             put_hex(a_cnt8, 1);
             put_hex(a_cnt22, 1);
+        } else if (!strcmp(cmd, "lset")) {
+            char fld[16];
+            int i;
+            long long v;
+            if (scanf("%15s %d %lld", fld, &i, &v) != 3)
+                return 1;
+            if (!strcmp(fld, "idx"))
+                lst_idx = (int8_t)v;
+            else if (!strcmp(fld, "time"))
+                lst_time[i] = (uint32_t)v;
+            else if (!strcmp(fld, "s16a"))
+                lst_s16a[i] = (uint16_t)v;
+            else if (!strcmp(fld, "bya"))
+                lst_bya[i] = (uint8_t)v;
+            else if (!strcmp(fld, "s16b"))
+                lst_s16b[i] = (int16_t)v;
+            else if (!strcmp(fld, "p1"))
+                lst_pair1[i] = (uint32_t)v;
+            else if (!strcmp(fld, "p2"))
+                lst_pair2[i] = (uint32_t)v;
+            else if (!strcmp(fld, "qa"))
+                lst_qa[i] = (uint32_t)v;
+            else if (!strcmp(fld, "qb"))
+                lst_qb[i] = (uint32_t)v;
+            else if (!strcmp(fld, "qc"))
+                lst_qc[i] = (uint32_t)v;
+            else if (!strcmp(fld, "qd"))
+                lst_qd[i] = (uint32_t)v;
+            else if (!strcmp(fld, "list"))
+                lst_list[i] = (uint32_t)v;
+            else
+                return 1;
+        } else if (!strcmp(cmd, "lexist")) {
+            if (scanf("%d", &lst_exist) != 1)
+                return 1;
+        } else if (!strcmp(cmd, "sl")) {
+            save_save_list(&C, &LREF);
+            printf("P %d\n", C.pos);
+        } else if (!strcmp(cmd, "ll")) {
+            save_load_list(&C, &LREF, 0x1122334455667788LL);
+            printf("P %d\n", C.pos);
+        } else if (!strcmp(cmd, "ldumps")) {
+            printf("E %d %d %d %d %d %d %d %d %d %d\n", lst_idx,
+                   lst_s16a[0], lst_s16a[1], lst_s16a[2],
+                   lst_bya[0], lst_bya[1], lst_bya[2],
+                   lst_s16b[0], lst_s16b[1], lst_s16b[2]);
+        } else if (!strcmp(cmd, "ldumpp")) {
+            printf("E %u %u %u %u %u %u\n", lst_pair1[0], lst_pair1[1],
+                   lst_pair1[2], lst_pair2[0], lst_pair2[1],
+                   lst_pair2[2]);
+        } else if (!strcmp(cmd, "ldumpq")) {
+            printf("E %d %d %d %d %d %d %d %d %d %d %d %d\n",
+                   lst_qa[0], lst_qa[1], lst_qa[2],
+                   lst_qb[0], lst_qb[1], lst_qb[2],
+                   lst_qc[0], lst_qc[1], lst_qc[2],
+                   lst_qd[0], lst_qd[1], lst_qd[2]);
+        } else if (!strcmp(cmd, "ldumpl")) {
+            int i;
+            printf("E %u", (unsigned)lst_idx);
+            for (i = 0; i < 30; i++)
+                printf(" %u", lst_list[i]);
+            printf("\n");
         } else {
             return 1;
         }

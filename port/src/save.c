@@ -874,3 +874,135 @@ fail:
     s->mem_free(buf);                          /* bl 0x6bfc4 @0x5dbca */
     return 0;
 }
+
+/* ===== unidad 6: saveList @ELF 0x494b4 / loadList @ELF 0x49acc =====
+ * Lista de procesos de items ("list" @0x7cd70 via GOT 0x799cc). Mismo
+ * stream que saveData (buf = *(GOT 0x7945c), pos = *(GOT 0x79460));
+ * malloc(1000) local (0xfa<<2 @0x494ce-d4 / @0x49ae4-a8). */
+
+#define SAVE_LIST_NAME "list"
+
+/* saveList @0x494b4. Orden 1:1 del asm:
+ *   getCurrentTime @0x47d28 (bl @0x494ba) llena time5 (0x10fff0);
+ *   list[idx*5 + j] = time5[j] @0x494cc-ee (idx = (s8)*idx ldrsb);
+ *   pos = 0 @0x49504 (tras el malloc, que fija buf @0x494fc);
+ *   3x short((u16)(s16a[i] + 0xd)) @0x4950e-18, byte(bya[i])
+ *   @0x4951c-22, short(s16b[i]) @0x49526-2e;
+ *   list[0x3c..0x78] -> 15 writeDataInt @0x49536-52;
+ *   3x (pair1[i], pair2[i]) @0x49554-6e;
+ *   3x (q_a+0xc99 @0x49576-7c, q_b+0x1b0 @0x49584-8a (0xb1+0xff),
+ *       q_c+0x144 @0x49592-98 (0x45+0xff), q_d+0x52c @0x495a0-a8);
+ *   byte(idx) @0x495b0-b6;
+ *   FILE_SaveNSData("list", buf, pos) @0x495c6 (bl 0x6c214); free
+ *   @0x495ca (bl 0x6bfc4). */
+void save_save_list(SaveCtx *s, const SaveListRefs *r)
+{
+    int i;
+    int idx;
+
+    s->get_time(r->time5);
+    idx = *r->idx;
+    for (i = 0; i < 5; i++)
+        r->list[(uint32_t)idx * 5 + (uint32_t)i] = r->time5[i];
+
+    s->buf = (uint8_t *)s->mem_alloc(1000);
+    s->pos = 0;
+
+    for (i = 0; i < 3; i++) {
+        save_write_data_short(s,
+            (int16_t)(uint16_t)((uint32_t)r->s16a[i] + 0xd));
+        save_write_data_byte(s, r->bya[i]);
+        save_write_data_short(s, r->s16b[i]);
+    }
+    for (i = 0; i < 15; i++)
+        save_write_data_int(s, r->list[0xf + (uint32_t)i]);
+    for (i = 0; i < 3; i++) {
+        save_write_data_int(s, r->pair1[i]);
+        save_write_data_int(s, r->pair2[i]);
+    }
+    for (i = 0; i < 3; i++) {
+        save_write_data_int(s, r->q_a[i] + 0xc99);
+        save_write_data_int(s, r->q_b[i] + 0x1b0);
+        save_write_data_int(s, r->q_c[i] + 0x144);
+        save_write_data_int(s, r->q_d[i] + 0x52c);
+    }
+    save_write_data_byte(s, *r->idx);
+    s->file_save_ns(SAVE_LIST_NAME, s->buf, s->pos);
+    s->mem_free(s->buf);
+}
+
+/* loadList @0x49acc. Si el fichero NO existe (MC_fsIsExist != 0,
+ * bl @0x49ada) llama a saveList @0x49bec y retorna el parametro (el
+ * asm devuelve r0/r1 residuales; successSaveFileDownload descarta el
+ * retorno). Si existe: stream = malloc(1000) @0x49ae8-b4, pos = 0
+ * @0x49afc, FILE_LoadNSData @0x49afe; y en el ORDEN del asm:
+ *   3x u16(v - 0xd) con cap (u16(v-0xd) > 200 -> 1) @0x49b06-1e,
+ *      byte @0x49b20-4, s16 crudo @0x49b26-30 (r5 += 2 hasta 6);
+ *   list[0x3c..0x78] <- 15 readDataInt @0x49b38-56;
+ *   3x (pair1, pair2) @0x49b5c-76;
+ *   3x @0x49b78-d8: q_a = v - 0xc99 (lit 0xfffff367) con guarda <0;
+ *      q_b = v - 0x1b0 SIN guarda; chequeo de q_c[i] VIEJO <0
+ *      @0x49ba0-4 (antes de sobreescribir); q_c = v - 0x144 con
+ *      guarda; q_d = v - 0x52c (lit 0xfffffad4) con guarda. En guarda
+ *      fallida: setGamePlayStatus(1) @0x22850 + setGameStatusGameMenu
+ *      (0x18) @0x29eac y NO lee mas;
+ *   byte(idx) @0x49bda-e2 (solo si no hubo error);
+ *   free @0x49be4 (bl 0x6bfc4) en TODOS los caminos de carga. */
+long long save_load_list(SaveCtx *s, const SaveListRefs *r, long long pass)
+{
+    uint8_t *buf;
+    int i;
+    int32_t v;
+
+    if (s->file_exist(SAVE_LIST_NAME) == 0) {
+        save_save_list(s, r);
+        return pass;
+    }
+    buf = (uint8_t *)s->mem_alloc(1000);
+    s->buf = buf;
+    s->pos = 0;
+    s->file_load_ns(SAVE_LIST_NAME, buf);
+    for (i = 0; i < 3; i++) {
+        uint32_t u;
+
+        u = ((uint32_t)(int32_t)save_read_data_short(s) - 0xd) & 0xffff;
+        r->s16a[i] = (uint16_t)u;
+        if (u > 200)
+            r->s16a[i] = 1;
+        r->bya[i] = (uint8_t)save_read_data_byte(s);
+        r->s16b[i] = (int16_t)save_read_data_short(s);
+    }
+    for (i = 0; i < 15; i++)
+        r->list[0xf + (uint32_t)i] = save_read_data_int(s);
+    for (i = 0; i < 3; i++) {
+        r->pair1[i] = save_read_data_int(s);
+        r->pair2[i] = save_read_data_int(s);
+    }
+    for (i = 0; i < 3; i++) {
+        v = (int32_t)save_read_data_int(s) + (-0xc99);
+        r->q_a[i] = (uint32_t)v;
+        if (v < 0)
+            goto fail;
+        v = (int32_t)save_read_data_int(s) + (-0x1b0);
+        r->q_b[i] = (uint32_t)v;
+        if ((int32_t)r->q_c[i] < 0)
+            goto fail;
+        v = (int32_t)save_read_data_int(s) + (-0x144);
+        r->q_c[i] = (uint32_t)v;
+        if (v < 0)
+            goto fail;
+        v = (int32_t)save_read_data_int(s) + (-0x52c);
+        r->q_d[i] = (uint32_t)v;
+        if (v < 0)
+            goto fail;
+    }
+    *r->idx = (int8_t)save_read_data_byte(s);
+    s->mem_free(buf);
+    return pass;
+
+fail:
+    s->set_game_play_status(1);
+    s->set_game_status_game_menu(0x18);
+    s->mem_free(buf);
+    return pass;
+}

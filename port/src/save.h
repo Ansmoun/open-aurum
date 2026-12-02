@@ -84,6 +84,11 @@ typedef struct {
     int (*share_load_data)(void);
     void (*set_game_play_status)(int v);
     void (*set_game_status_game_menu)(int v);
+
+    /* ===== hook de saveList @0x494b4 =====
+     * getCurrentTime @0x47d28: llena 5 u32 en *(GOT 0x794a0) ->
+     * 0x10fff0. */
+    void (*get_time)(uint32_t *t5);
 } SaveCtx;
 
 /* ids de hook load_my (orden de llamada del asm @0x5ab1e..0x5abb0) */
@@ -440,5 +445,62 @@ int save_load_data(SaveCtx *s, int slot, const LoadDataRefs *r);
  *             idivmod(i,3) @0x4cdb0; eor + strb @0x4cdb6-ba)
  *   p[3] = (u8)acc @0x4cdc4 */
 void save_encap_data(SaveCtx *s, uint8_t *p, uint32_t size);
+
+/* ===== unidad 6: saveList @0x494b4 / loadList @0x49acc (Ghidra
+ * 0x594b4/0x59acc): lista de procesos de items en el fichero "list"
+ * (@0x7cd70 via GOT 0x799cc, 1000 bytes; stream = los mismos globals
+ * buf/pos de saveData, malloc(1000) local). Llamadores: saveList <-
+ * drawProcessItem/drawMakingItemPopup/cashItemPayquestionPopup;
+ * loadList <- successSaveFileDownload (descarta el retorno). =====
+ *
+ * Cada campo de SaveListRefs es el CONTENIDO del slot GOT que el asm
+ * resuelve (ldr rX, [r4, lit]; r4 = GOT base 0x79eb4 en ambas):
+ *   idx    *(0x7927c) -> 0x110a20 (s8; ldrsb en save, strb en load)
+ *   list   *(0x79868) -> 0x1109d0: timestamps en [idx*0x14] y tabla
+ *          5x3 u32 en +0x3c
+ *   time5  *(0x794a0) -> 0x10fff0: 5 u32 de getCurrentTime @0x47d28
+ *   s16a   *(0x79870) -> 0x110a2c: 3 u16 (+0xd al guardar; -0xd con
+ *          cap >200 -> 1 al cargar)
+ *   bya    *(0x792a8) -> 0x110a28: 3 bytes crudos
+ *   s16b   *(0x79278) -> 0x110a22: 3 s16 crudos
+ *   pair1  *(0x79264) -> 0x10ee74 / pair2 *(0x79260) -> 0x10ee64
+ *   q_a    *(0x79268) -> 0x10ee48 (+/-0xc99)
+ *   q_b    *(0x7926c) -> 0x10ee34 (+/-0x1b0)
+ *   q_c    *(0x79270) -> 0x10ee20 (+/-0x144)
+ *   q_d    *(0x79274) -> 0x10ee0c (+/-0x52c)
+ */
+typedef struct {
+    int8_t *idx;
+    uint32_t *list;
+    uint32_t *time5;
+    uint16_t *s16a;
+    uint8_t *bya;
+    int16_t *s16b;
+    uint32_t *pair1;
+    uint32_t *pair2;
+    uint32_t *q_a;
+    uint32_t *q_b;
+    uint32_t *q_c;
+    uint32_t *q_d;
+} SaveListRefs;
+
+/* saveList @0x494b4: getCurrentTime; copia time5 a list[idx*5..+5];
+ * stream = malloc(1000) con pos 0; 3x (short(s16a+0xd), byte(bya),
+ * short(s16b)); list[0x3c..0x78] (15 ints); 3x (pair1, pair2); 3x
+ * (q_a+0xc99, q_b+0x1b0, q_c+0x144, q_d+0x52c); byte(idx);
+ * FILE_SaveNSData("list", buf, pos); free. */
+void save_save_list(SaveCtx *s, const SaveListRefs *r);
+
+/* loadList @0x49acc: si MC_fsIsExist("list",1) != 0 (no existe) llama
+ * saveList y retorna el parametro intacto (el asm devuelve r0/r1
+ * residuales; successSaveFileDownload descarta el retorno). Si existe:
+ * malloc(1000) + pos 0 + FILE_LoadNSData; 3x (s16a = u16(v-0xd) con
+ * cap >200 -> 1, bya, s16b); list[0x3c..0x78]; pair1/pair2; y 3x
+ * (q_a = v-0xc99 con guarda <0, q_b = v-0x1b0 SIN guarda, chequeo de
+ * q_c[i] VIEJO <0 antes de escribir, q_c = v-0x144 con guarda, q_d =
+ * v-0x52c con guarda): en guarda fallida setGamePlayStatus(1) +
+ * setGameStatusGameMenu(0x18), deja el estado parcial y no lee mas.
+ * Cierra con byte(idx) y free. */
+long long save_load_list(SaveCtx *s, const SaveListRefs *r, long long pass);
 
 #endif

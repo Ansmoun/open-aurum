@@ -106,6 +106,22 @@ class Model:
         self.file_blob = b""
         self.file_size = 0
         self.share2 = 1
+        # unidad 6: globals de saveList/loadList (SaveListRefs)
+        self.lst = {
+            "idx": 0,
+            "time": [0] * 5,
+            "list": [0] * 0xFA,
+            "s16a": [0] * 3,
+            "bya": [0] * 3,
+            "s16b": [0] * 3,
+            "p1": [0] * 3,
+            "p2": [0] * 3,
+            "qa": [0] * 3,
+            "qb": [0] * 3,
+            "qc": [0] * 3,
+            "qd": [0] * 3,
+        }
+        self.lexist = 0
 
     def reset(self):
         self.buf = bytearray(0x1000)
@@ -566,6 +582,101 @@ class Model:
         tr.append("H %d" % self.share)            # shareSaveData @0x5d41a
         return size
 
+    # ---- unidad 6: saveList @0x494b4 / loadList @0x49acc (ELF) ----
+    def save_list(self):
+        """saveList @0x494b4: orden 1:1 del asm. Trazas de hooks en
+        self.trace (A/S/F); el stream queda en arena[0:pos)."""
+        tr = ["A 1000"]
+        L = self.lst
+        idx = L["idx"] if L["idx"] < 0x80 else L["idx"] - 0x100
+        for j in range(5):
+            L["list"][idx * 5 + j] = L["time"][j] & 0xFFFFFFFF
+        out = bytearray()
+        for i in range(3):
+            v = (L["s16a"][i] + 0xD) & 0xFFFF
+            out += le16(v)
+            out.append(L["bya"][i] & 0xFF)
+            out += le16(L["s16b"][i] & 0xFFFF)
+        for i in range(15):
+            out += le32(L["list"][15 + i] & 0xFFFFFFFF)
+        for i in range(3):
+            out += le32(L["p1"][i] & 0xFFFFFFFF)
+            out += le32(L["p2"][i] & 0xFFFFFFFF)
+        for i in range(3):
+            out += le32((L["qa"][i] + 0xC99) & 0xFFFFFFFF)
+            out += le32((L["qb"][i] + 0x1B0) & 0xFFFFFFFF)
+            out += le32((L["qc"][i] + 0x144) & 0xFFFFFFFF)
+            out += le32((L["qd"][i] + 0x52C) & 0xFFFFFFFF)
+        out.append(L["idx"] & 0xFF)
+        size = len(out)
+        self.arena[0:size] = out
+        self.pos = size
+        tr.append("S list %d" % size)
+        tr.append("F")
+        self.trace = tr
+        return size
+
+    def load_list(self):
+        """loadList @0x49acc: lee file_blob (sub-modelo m2), aplica
+        cap de s16a y guardas de q_* (incluido el chequeo del q_c[i]
+        VIEJO). Trazas A/O/(S/T en fallo)/F. Retorna 1 si fallo."""
+        tr = ["A 1000", "O list"]
+        blob = bytearray(0x1000)
+        blob[0:len(self.file_blob)] = self.file_blob
+        m2 = Model()
+        m2.buf = blob
+        m2.pos = 0
+        L = self.lst
+        fail = False
+        for i in range(3):
+            u = (m2.r_short() - 0xD) & 0xFFFF
+            L["s16a"][i] = u
+            if u > 200:
+                L["s16a"][i] = 1
+            L["bya"][i] = m2.r_byte() & 0xFF
+            L["s16b"][i] = m2.r_short()
+        for i in range(15):
+            L["list"][15 + i] = m2.r_int() & 0xFFFFFFFF
+        for i in range(3):
+            L["p1"][i] = m2.r_int() & 0xFFFFFFFF
+            L["p2"][i] = m2.r_int() & 0xFFFFFFFF
+        for i in range(3):
+            v = s32le(m2.buf[m2.pos:m2.pos + 4])
+            L["qa"][i] = (v - 0xC99) & 0xFFFFFFFF
+            m2.pos += 4
+            if L["qa"][i] >= 0x80000000:
+                fail = True
+                break
+            v = s32le(m2.buf[m2.pos:m2.pos + 4])
+            L["qb"][i] = (v - 0x1B0) & 0xFFFFFFFF
+            m2.pos += 4
+            if L["qc"][i] >= 0x80000000:
+                fail = True
+                break
+            v = s32le(m2.buf[m2.pos:m2.pos + 4])
+            L["qc"][i] = (v - 0x144) & 0xFFFFFFFF
+            m2.pos += 4
+            if L["qc"][i] >= 0x80000000:
+                fail = True
+                break
+            v = s32le(m2.buf[m2.pos:m2.pos + 4])
+            L["qd"][i] = (v - 0x52C) & 0xFFFFFFFF
+            m2.pos += 4
+            if L["qd"][i] >= 0x80000000:
+                fail = True
+                break
+        if not fail:
+            L["idx"] = m2.r_byte() & 0xFF
+            if L["idx"] >= 0x80:
+                L["idx"] -= 0x100
+        self.pos = m2.pos
+        if fail:
+            tr.append("S 1")
+            tr.append("T 24")
+        tr.append("F")
+        self.trace = tr
+        return 1 if fail else 0
+
     # ---- unidad 4: loadData @0x5d9b0 (ELF) ----
     @staticmethod
     def _first_free(arr, cap, cnt):
@@ -888,6 +999,51 @@ def run_script(m, script):
                 expected.append(hexs(s, 2))
             for k in ("cnt70", "cnt20", "cnt30", "cnt8", "cnt22"):
                 expected.append(hexs(m.lx[k], 1))
+        elif cmd == "lset":
+            fld = parts[1]; i = int(parts[2]); v = int(parts[3])
+            if fld == "idx":
+                m.lst["idx"] = v & 0xFF
+                if m.lst["idx"] >= 0x80:
+                    m.lst["idx"] -= 0x100
+            elif fld in ("s16a", "s16b"):
+                m.lst[fld][i] = v & 0xFFFF
+            elif fld == "bya":
+                m.lst["bya"][i] = v & 0xFF
+            else:
+                m.lst[fld][i] = v & 0xFFFFFFFF
+        elif cmd == "lexist":
+            m.lexist = int(parts[1])
+        elif cmd == "sl":
+            m.save_list()
+            expected.extend(m.trace)
+            expected.append("P %d" % m.pos)
+        elif cmd == "ll":
+            if m.lexist == 0:
+                m.save_list()
+            else:
+                m.load_list()
+            expected.extend(m.trace)
+            expected.append("P %d" % m.pos)
+        elif cmd == "ldumps":
+            L = m.lst
+            sb = [x - 0x10000 if x >= 0x8000 else x for x in L["s16b"]]
+            expected.append("E %d %d %d %d %d %d %d %d %d %d" %
+                (L["idx"], L["s16a"][0], L["s16a"][1], L["s16a"][2],
+                 L["bya"][0], L["bya"][1], L["bya"][2],
+                 sb[0], sb[1], sb[2]))
+        elif cmd == "ldumpp":
+            L = m.lst
+            expected.append("E %d %d %d %d %d %d" %
+                (L["p1"][0], L["p1"][1], L["p1"][2],
+                 L["p2"][0], L["p2"][1], L["p2"][2]))
+        elif cmd == "ldumpq":
+            L = m.lst
+            vals = L["qa"] + L["qb"] + L["qc"] + L["qd"]
+            expected.append("E " + " ".join(str(x - 0x100000000 if x >= 0x80000000 else x) for x in vals))
+        elif cmd == "ldumpl":
+            L = m.lst
+            expected.append("E %d %s" % (L["idx"] & 0xFF,
+                " ".join(str(x) for x in L["list"][0:30])))
         else:
             raise ValueError(cmd)
     return expected
@@ -1323,6 +1479,112 @@ def main():
         ["rand", "3", "200"],
         ["sd", "1"],
         ["adump"],
+    ])
+
+    # S25: saveList con patron completo de campos + adump del stream
+    ok &= scenario("S25 saveList", [
+        ["init"],
+        ["lset", "idx", "0", "1"],
+        ["lset", "time", "0", "1000"], ["lset", "time", "1", "2000"],
+        ["lset", "time", "2", "3000"], ["lset", "time", "3", "4000"],
+        ["lset", "time", "4", "5000"],
+        ["lset", "s16a", "0", "3"], ["lset", "s16a", "1", "200"],
+        ["lset", "s16a", "2", "201"],
+        ["lset", "bya", "0", "7"], ["lset", "bya", "1", "128"],
+        ["lset", "bya", "2", "255"],
+        ["lset", "s16b", "0", "-2"], ["lset", "s16b", "1", "32767"],
+        ["lset", "s16b", "2", "-32768"],
+        ["lset", "p1", "0", "11"], ["lset", "p1", "1", "22"],
+        ["lset", "p1", "2", "33"],
+        ["lset", "p2", "0", "44"], ["lset", "p2", "1", "55"],
+        ["lset", "p2", "2", "66"],
+        ["lset", "qa", "0", "1"], ["lset", "qa", "1", "2"],
+        ["lset", "qa", "2", "3"],
+        ["lset", "qb", "0", "1"], ["lset", "qb", "1", "2"],
+        ["lset", "qb", "2", "3"],
+        ["lset", "qc", "0", "1"], ["lset", "qc", "1", "2"],
+        ["lset", "qc", "2", "3"],
+        ["lset", "qd", "0", "1"], ["lset", "qd", "1", "2"],
+        ["lset", "qd", "2", "3"],
+        ["lset", "list", "15", "101"], ["lset", "list", "16", "102"],
+        ["lset", "list", "17", "103"], ["lset", "list", "18", "104"],
+        ["lset", "list", "19", "105"], ["lset", "list", "20", "106"],
+        ["lset", "list", "21", "107"], ["lset", "list", "22", "108"],
+        ["lset", "list", "23", "109"], ["lset", "list", "24", "110"],
+        ["lset", "list", "25", "111"], ["lset", "list", "26", "112"],
+        ["lset", "list", "27", "113"], ["lset", "list", "28", "114"],
+        ["lset", "list", "29", "115"],
+        ["sl"],
+        ["adump"],
+        ["ldumpl"],
+    ])
+
+    # S26: roundtrip saveList -> fichero -> loadList; s16a=201 dispara
+    # el cap del asm (>200 -> 1); q_c[i] viejos positivos no abortan
+    ok &= scenario("S26 list roundtrip", [
+        ["init"],
+        ["lset", "idx", "0", "2"],
+        ["lset", "time", "0", "10"], ["lset", "time", "1", "20"],
+        ["lset", "time", "2", "30"], ["lset", "time", "3", "40"],
+        ["lset", "time", "4", "50"],
+        ["lset", "s16a", "0", "201"], ["lset", "s16a", "1", "250"],
+        ["lset", "s16a", "2", "65535"],
+        ["lset", "bya", "0", "1"], ["lset", "bya", "1", "2"],
+        ["lset", "bya", "2", "3"],
+        ["lset", "s16b", "0", "-5"], ["lset", "s16b", "1", "6"],
+        ["lset", "s16b", "2", "-7"],
+        ["lset", "p1", "0", "100"], ["lset", "p1", "1", "200"],
+        ["lset", "p1", "2", "300"],
+        ["lset", "p2", "0", "400"], ["lset", "p2", "1", "500"],
+        ["lset", "p2", "2", "600"],
+        ["lset", "qa", "0", "65536"], ["lset", "qa", "1", "20000"],
+        ["lset", "qa", "2", "30000"],
+        ["lset", "qb", "0", "40000"], ["lset", "qb", "1", "50000"],
+        ["lset", "qb", "2", "60000"],
+        ["lset", "qc", "0", "70000"], ["lset", "qc", "1", "80000"],
+        ["lset", "qc", "2", "90000"],
+        ["lset", "qd", "0", "110000"], ["lset", "qd", "1", "120000"],
+        ["lset", "qd", "2", "130000"],
+        ["lset", "list", "15", "1"], ["lset", "list", "16", "2"],
+        ["lset", "list", "17", "3"], ["lset", "list", "18", "4"],
+        ["lset", "list", "19", "5"], ["lset", "list", "20", "6"],
+        ["lset", "list", "21", "7"], ["lset", "list", "22", "8"],
+        ["lset", "list", "23", "9"], ["lset", "list", "24", "10"],
+        ["lset", "list", "25", "11"], ["lset", "list", "26", "12"],
+        ["lset", "list", "27", "13"], ["lset", "list", "28", "14"],
+        ["lset", "list", "29", "15"],
+        ["sl"],
+        ["sdfile", "/tmp/s26.bin"],
+        ["lexist", "1"],
+        ["ldfile", "/tmp/s26.bin"],
+        ["ll"],
+        ["ldumps"],
+        ["ldumpp"],
+        ["ldumpq"],
+        ["ldumpl"],
+    ])
+
+    # S27: fallo del guard de q_a: blob de ceros -> q_a = -0xc99 < 0 ->
+    # traza A/O/S 1/T 24/F y pos queda en 100 (12 + 60 + 24 + 4)
+    ok &= scenario("S27 list fallo q_a", [
+        ["init"],
+        ["lexist", "1"],
+        ["fsize", "100"],
+        ["ll"],
+        ["ldumps"],
+    ])
+
+    # S28: file_exist("list") == 0 -> loadList delega en saveList y
+    # retorna pass sin tocar el stream de carga
+    ok &= scenario("S28 list delega save", [
+        ["init"],
+        ["lset", "idx", "0", "0"],
+        ["lset", "time", "0", "7"], ["lset", "time", "1", "8"],
+        ["lset", "time", "2", "9"], ["lset", "time", "3", "10"],
+        ["lset", "time", "4", "11"],
+        ["lexist", "0"],
+        ["ll"],
+        ["ldumpl"],
     ])
 
     print("save_test: %d checks %s" % (checks, "OK" if ok else "FALLO"))

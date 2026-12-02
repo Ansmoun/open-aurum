@@ -345,3 +345,36 @@ los bytes que no toca (gaps de items), replicando el quirk it[0x49].
 - Golden: save_golden.c comando `long <lo> <hi>`; espejo S2L en
   tests/save_test.py (grupo hi>=0 vs LE64 + grupo hi<0 vs modelo del asm
   + self-check de 1000 vectores). save_test: 1318 checks OK.
+
+## §6 saveList @ELF 0x494b4 + loadList @ELF 0x49acc (Ghidra 0x594b4/0x59acc) — PORTEADA (2026-12-02, BRAVO)
+
+- Lista de procesos de items; fichero "list" (literal @0x7cd70, ELF).
+  Callers asm: drawProcessItem/drawMakingItemPopup/cashItemPayquestionPopup
+  -> saveList; successSaveFileDownload -> loadList (retorno descartado).
+- Estado global via GOT (base r4 = 0x79eb4 en ambos): idx *(0x7927c) ->
+  0x110a20 (int8), list *(0x79868) -> 0x1109d0, time5 *(0x794a0) ->
+  0x10fff0, s16a *(0x79870) -> 0x110a2c, bya *(0x792a8) -> 0x110a28,
+  s16b *(0x79278) -> 0x110a22, pair1/2 *(0x79264/0x79260), q_a..q_d
+  *(0x79268/0x7926c/0x79270/0x79274). Port: `SaveListRefs` con punteros
+  nombrados por GOT destino + hook `get_time` en SaveCtx.
+- saveList 1:1: get_time(time5); list[idx*5+j] = time5[j]; alloc(1000),
+  pos = 0; 3x(writeShort((u16)(s16a[i]+0xd)), writeByte(bya[i]),
+  writeShort(s16b[i])); 15x writeInt(list[0xf+i]) (= list+0x3c..0x78);
+  3x(writeInt(pair1[i]), writeInt(pair2[i])); 3x(writeInt(q_a+0xc99),
+  q_b+0x1b0, q_c+0x144, q_d+0x52c); writeByte(idx); fileSave("list", pos);
+  free. Tamaño del stream: 148.
+- loadList 1:1: file_exist("list")==0 -> saveList() y return pass. Si no:
+  alloc(1000), pos = 0, fileLoad; 3x(short-0xd con cap u>200 -> 1, byte,
+  short); 15x int list[0xf+i]; 3x pares; 3x quads con guards: q_a = v-0xc99
+  guard <0; q_b = v-0x1b0 SIN guard; CHECK del q_c[i] VIEJO (antes de
+  sobreescribir) <0 -> fail; q_c = v-0x144 guard; q_d = v-0x52c guard;
+  byte -> idx. Fail: set_game_play_status(1), set_game_status_game_menu(0x18),
+  free, deja de leer. Ambos caminos retornan `pass`.
+- Golden: comandos `lset/lexist/sl/ll/ldumps/ldumpp/ldumpq/ldumpl`;
+  escenarios S25 (saveList + adump + ldumpl), S26 (roundtrip via
+  sdfile/ldfile con cap s16a 201->1), S27 (fallo guard q_a con blob de
+  ceros: A/O/S 1/T 24/F, pos queda en 100), S28 (lexist 0 -> delega en
+  saveList). save_test: 1349 checks OK. Suite 68/68.
+- Nota harness: scripted_file_load ahora copia min(sizeof file_blob,
+  last_alloc) para no desbordar el alloc de 1000 de loadList (antes
+  copiaba 0x4e20 siempre; seguro en loadData/saveData que alocan 0x4e20).

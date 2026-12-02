@@ -325,6 +325,20 @@ int main(int argc, char **argv)
                                                      atoi(argv[3])));
         return 0;
     }
+    if (!strcmp(argv[1], "eqpos") && argc == 3) {
+        unsigned char buf[4];
+
+        put_s16(buf, atoi(argv[2]));
+        printf("%d\n", inven_get_equip_item_pos_from_inven_item(buf));
+        return 0;
+    }
+    if (!strcmp(argv[1], "eqlev") && argc == 5) {
+        grpid_seed = (unsigned)atoi(argv[4]);
+        inven_rng = test_rng;
+        printf("%d\n", inven_get_equip_item_with_enemy_level(
+                           atoi(argv[2]), atoi(argv[3])));
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

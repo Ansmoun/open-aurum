@@ -806,3 +806,169 @@ int inven_get_equip_group_item_id(int group, int param2)
     }
     return -1;                                  /* r5 = 0xffff @0x64d88 */
 }
+
+/* Tabla de posicion de equipo por weapon type @ELF 0x77a0e (17 B,
+ * GOT 0x639dc+0x14008+0x26 = 0x77a0e; ldrb @0x639e0). */
+static const signed char EQUIP_POS_TAB[17] = {
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 6, 1, 7, 5, 0, 2, 2,
+};
+
+/* getEquipItemPosFromInvenItem @0x639c4 (ELF, Thumb, verificado con
+ * capstone). id = (s16)it[0] (ldrsh @0x639c8); type = (u8)ITEM_DATA[id*9]
+ * (lsls #3 + adds @0x639d0, ldrb @0x639d4); type > 0x10 -> -1
+ * (movs r0,#0xff @0x639ca, bhi @0x639d8); si no EQUIP_POS_TAB[type].
+ * Return (s8) (lsls/asrs #0x18 @0x639e2). id < 0: ver DESVIO en
+ * inventory.h (ITEM_DATA_PRE cubre 0xeead0..0xeeaf0). */
+int inven_get_equip_item_pos_from_inven_item(const unsigned char *it)
+{
+    signed char pos = -1;                       /* movs r0,#0xff @0x639ca */
+    int id = (short)((unsigned)it[0] | ((unsigned)it[1] << 8));
+    unsigned char type;
+
+    if (id < 0) {
+        if (id < -3)
+            return -1;                          /* fuera de ITEM_DATA_PRE */
+        type = ITEM_DATA_PRE[32 + id * 9];
+    } else {
+        type = ITEM_DATA[id * 9];               /* ldrb @0x639d4 */
+    }
+    if (type <= 0x10)                           /* bhi @0x639d8 */
+        pos = EQUIP_POS_TAB[type];              /* ldrb @0x639e0 */
+    return pos;
+}
+
+/* getEquipItemWithEnemyLevel @0x64a34 (ELF, Thumb, verificado con
+ * capstone). Ver contrato en inventory.h; aqui se reproducen los casts
+ * u16/s16 y los idivmod (trunc toward zero) del asm. */
+int inven_get_equip_item_with_enemy_level(int level, int param)
+{
+    unsigned int lo, hi, r7;
+    int upper, group, flag, matches, count2, idx, target;
+    int q = level / 10;                         /* idivmod @0x64a3e */
+    unsigned int r4 = (unsigned short)level;    /* lsls/lsrs @0x64a42 */
+    unsigned int r6 = (unsigned int)level;      /* adds r6,r0,#0 @0x64a3c */
+
+    if (q == 0) {                               /* beq @0x64a4c */
+        lo = (unsigned short)(r4 - 2);          /* subs @0x64a54 */
+        r4 = r4 + 3;                            /* adds @0x64a5a */
+    } else if (q == 1) {                        /* bne @0x64a50 */
+        lo = (unsigned short)(r4 - 2);          /* subs @0x64a5e */
+        r4 = r4 + 4;                            /* adds @0x64a64 */
+    } else {
+        int q2 = level / -40;                   /* idivmod @0x64a6e */
+
+        lo = (unsigned short)(r4 - 1);          /* subs @0x64a74 */
+        lo = (unsigned short)(lo + (unsigned int)q2);   /* adds @0x64a78 */
+        r4 = r4 + 1 + (level >> 3);             /* asrs #3 @0x64a80 */
+    }
+    hi = r4;                                    /* (u16) @0x64a8e */
+    hi = (unsigned short)hi;
+    if ((unsigned short)((unsigned short)level - 100) <= 9) {
+        hi = (unsigned short)((unsigned short)level + 1 + (level >> 3));
+        lo = (unsigned int)level;               /* adds r5,r6,#0 @0x64aa4 */
+    } else {                                    /* bhi @0x64a98 */
+        if ((short)(unsigned short)lo > 99)     /* cmp #0x63 @0x64aac */
+            lo = (unsigned short)(lo - 100);    /* subs @0x64ab0 */
+        if ((short)hi > 99)                     /* cmp @0x64aba */
+            hi = (unsigned short)(hi - 100);    /* subs @0x64abe */
+    }
+    if ((short)(unsigned short)lo >= 0)         /* mvns/asrs mask @0x64ac8 */
+        lo = (unsigned short)lo;
+    else
+        lo = 0;
+    if ((short)lo > (short)hi) {                /* bgt @0x64adc */
+        r7 = 1;                                 /* movs r7,#1 @0x64ae6 */
+        upper = 100;                            /* movs r0,#0x64 @0x64ae4 */
+    } else {
+        r7 = lo;                                /* adds @0x64ade */
+        upper = (int)hi;                        /* str r4,[sp,#0xc] */
+    }
+    if (param == 3) {                           /* cmp r1,#3 @0x64aee */
+        unsigned int lv = (unsigned short)level;
+
+        lo = (unsigned short)(lv - 0x16);       /* subs @0x64af6 */
+        upper = (int)(unsigned short)(lv + 0xd);        /* adds @0x64af8 */
+        if ((short)lo <= 0) {                   /* ble @0x64b0a */
+            r6 = (unsigned int)upper;           /* ldr [sp,#0xc] @0x64b48 */
+            r7 = 1;                             /* movs @0x64b4a */
+            lo = 1;                             /* adds r5,r7,#0 @0x64b4c */
+        } else if ((short)upper <= 100) {       /* ble @0x64b14 */
+            r7 = (unsigned short)(lv - 0x7a);   /* subs @0x64b3a */
+            r6 = (unsigned short)(lv - 0x57);   /* subs @0x64b3c */
+        } else {
+            int t = (short)lo;                  /* (s16)r5 @0x64b04 */
+            int bits = ((unsigned int)t >> 31) +
+                       ((unsigned)100 >= (unsigned)t);  /* adcs @0x64b1e */
+
+            if ((unsigned char)bits == 0) {     /* beq @0x64b26 */
+                r7 = (unsigned short)(lv - 0x7a);
+                r6 = (unsigned short)(lv - 0x57);
+            } else {
+                r6 = (unsigned short)(lv - 0x57);   /* @0x64b28 */
+                r7 = 1;                             /* movs @0x64b30 */
+                upper = 100;                        /* str r1 @0x64b32 */
+            }
+        }
+    }
+    group = ((unsigned char)(param - 1) <= 1) ? 0 : param;  /* @0x64b54 */
+    {
+        int rnd = inven_rng(100);               /* movs r0,#0x64 @0x64b62 */
+
+        flag = (unsigned char)(((unsigned int)rnd >> 31) +
+                               ((unsigned)39 >= (unsigned)rnd));
+    }                                           /* adcs @0x64b70 */
+    matches = 0;                                /* str r3,[sp,#4] @0x64b7c */
+    for (idx = 0; idx < 868; idx++) {           /* cmp 0xd9<<2 @0x64c20 */
+        const unsigned char *rec = ITEM_DATA + idx * 9;
+        const unsigned char *opt = ITEM_OPTION_DATA + idx * 0x1a;
+        int opt0;
+
+        if (!item_check_equip(rec[0]))          /* bl 0x63b3c @0x64b9c */
+            continue;                           /* beq @0x64ba2 */
+        if ((signed char)rec[1] != (signed char)group)   /* @0x64bae */
+            continue;
+        if ((signed char)rec[2] == -1)          /* adds #1, beq @0x64bba */
+            continue;
+        if (item_get_weapon_type((short)idx) != /* bl 0x63894 @0x64bc2 */
+            (signed char)flag)
+            continue;                           /* bne @0x64bce */
+        opt0 = (short)((unsigned)opt[0] | ((unsigned)opt[1] << 8));
+        if (opt0 >= (short)(unsigned short)lo &&/* cmp @0x64bda */
+            opt0 <= (short)upper) {             /* ble @0x64be6 */
+            matches = (unsigned short)(matches + 1);    /* @0x64bfc */
+        } else if (opt0 >= (short)(unsigned short)r7 && /* @0x64bea */
+                   opt0 <= (short)(unsigned short)r6) {  /* bgt @0x64bf6 */
+            matches = (unsigned short)(matches + 1);
+        }
+    }
+    if (matches == 0)
+        return -1;                              /* beq @0x64c28 */
+    target = inven_rng((short)matches) + 1;     /* bl 0x6baf4 @0x64c2e */
+    count2 = 0;                                 /* str r2,[sp,#8] @0x64c38 */
+    for (idx = 0; idx < 868; idx++) {
+        const unsigned char *rec = ITEM_DATA + idx * 9;
+        const unsigned char *opt = ITEM_OPTION_DATA + idx * 0x1a;
+        int opt0;
+
+        if (!item_check_equip(rec[0]))          /* bl @0x64c40 */
+            continue;                           /* beq @0x64c46 */
+        if ((signed char)rec[1] != group)       /* cmp @0x64c4e */
+            continue;                           /* bne @0x64c50 */
+        if ((signed char)rec[2] == -1)          /* adds #1, beq @0x64c58 */
+            continue;
+        if (item_get_weapon_type((short)idx) != /* bl @0x64c60 */
+            (signed char)flag)
+            continue;                           /* bne @0x64c6c */
+        opt0 = (short)((unsigned)opt[0] | ((unsigned)opt[1] << 8));
+        if (opt0 >= (short)(unsigned short)lo &&/* cmp @0x64c78 */
+            opt0 <= (short)upper) {             /* ble @0x64c84 */
+            count2 = (unsigned short)(count2 + 1);      /* @0x64c96 */
+        } else if (opt0 >= (short)(unsigned short)r7 && /* @0x64c86 */
+                   opt0 <= (short)(unsigned short)r6) {  /* @0x64c8e */
+            count2 = (unsigned short)(count2 + 1);
+        }
+        if ((short)count2 == target)            /* cmp @0x64ca8 */
+            return (short)idx;                  /* beq @0x64caa */
+    }
+    return -1;                                  /* 0xffff @0x64cca */
+}

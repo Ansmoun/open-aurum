@@ -405,10 +405,22 @@ def mirror_equip_limit_value(item_id, lvl):
     return s16((q + 0xA) // 3 + 1)
 
 
+def make_rng(seed):
+    """Stub determinista de getRandom (mismo que tests/inventory_golden.c);
+    el estado encadena entre llamadas como el stub C."""
+    st = [seed]
+
+    def rng(n):
+        st[0] = (st[0] * 2654435761 + 12345) & 0xFFFFFFFF
+        v = st[0] & 0x7FFFFFFF
+        return v % n if n > 0 else 0
+
+    return rng
+
+
 def mirror_test_rng(seed, n):
-    """Stub determinista de getRandom (mismo que tests/inventory_golden.c)."""
-    v = (seed * 2654435761 + 12345) & 0x7FFFFFFF
-    return v % n if n > 0 else 0
+    """1 llamada del stub determinista."""
+    return make_rng(seed)(n)
 
 
 def mirror_check_equip(t):
@@ -439,6 +451,128 @@ def mirror_equip_group_item_id(group, param2, seed):
                 count2 = (count2 + 1) & 0xFFFF
             if s16(count2) == target:
                 return s16(idx)
+    return -1
+
+
+ITEM_DATA_PRE = elf.read(0xEEAD0, 32)
+EQUIP_POS_TAB = list(struct.unpack("17b", elf.read(0x77A0E, 17)))
+
+
+def mirror_equip_item_pos(item_id):
+    """Espejo de getEquipItemPosFromInvenItem @0x639c4."""
+    if item_id < 0:
+        if item_id < -3:
+            return -1
+        typ = ITEM_DATA_PRE[32 + item_id * 9]
+    else:
+        typ = ITEM_DATA[item_id * 9]
+    if typ <= 0x10:
+        return s8(EQUIP_POS_TAB[typ])
+    return -1
+
+
+def _tdiv(a, b):
+    """Division con trunc toward zero (idivmod ARM / C)."""
+    q = abs(a) // abs(b)
+    return q if (a < 0) == (b < 0) else -q
+
+
+def mirror_equip_item_with_enemy_level(level, param, seed):
+    """Espejo de getEquipItemWithEnemyLevel @0x64a34."""
+    rng = make_rng(seed)
+    q = _tdiv(level, 10)
+    r4 = level & 0xFFFF
+    if q == 0:
+        lo = (r4 - 2) & 0xFFFF
+        r4 = r4 + 3
+    elif q == 1:
+        lo = (r4 - 2) & 0xFFFF
+        r4 = r4 + 4
+    else:
+        q2 = _tdiv(level, -40)
+        lo = (((r4 - 1) & 0xFFFF) + (q2 & 0xFFFFFFFF)) & 0xFFFF
+        r4 = r4 + 1 + (level >> 3)
+    hi = r4 & 0xFFFF
+    if ((level & 0xFFFF) - 100) & 0xFFFF <= 9:
+        hi = ((level & 0xFFFF) + 1 + (level >> 3)) & 0xFFFF
+        lo = level & 0xFFFFFFFF
+    else:
+        if s16(lo & 0xFFFF) > 99:
+            lo = (lo - 100) & 0xFFFF
+        if s16(hi) > 99:
+            hi = (hi - 100) & 0xFFFF
+    lo = (lo & 0xFFFF) if s16(lo & 0xFFFF) >= 0 else 0
+    if s16(lo) > s16(hi):
+        r7, upper = 1, 100
+    else:
+        r7, upper = lo, hi
+    if param == 3:
+        lv = level & 0xFFFF
+        lo = (lv - 0x16) & 0xFFFF
+        upper = (lv + 0xD) & 0xFFFF
+        if s16(lo) <= 0:
+            r6, r7, lo = upper, 1, 1
+        elif s16(upper) <= 100:
+            r7 = (lv - 0x7A) & 0xFFFF
+            r6 = (lv - 0x57) & 0xFFFF
+        else:
+            t = s16(lo)
+            tu = t & 0xFFFFFFFF
+            bits = (tu >> 31) + (1 if 100 >= tu else 0)
+            if bits & 0xFF == 0:
+                r7 = (lv - 0x7A) & 0xFFFF
+                r6 = (lv - 0x57) & 0xFFFF
+            else:
+                r6 = (lv - 0x57) & 0xFFFF
+                r7, upper = 1, 100
+    else:
+        r6 = level & 0xFFFF
+    group = 0 if ((param - 1) & 0xFF) <= 1 else param
+    rnd = rng(100)
+    flag = (((rnd & 0xFFFFFFFF) >> 31) + (1 if 39 >= (rnd & 0xFFFFFFFF) else 0)) & 0xFF
+
+    def weapon_type(i):
+        if i < 0:
+            return -1
+        t = ITEM_DATA[i * 9]
+        return WEAPON_TYPE_TAB[t] if t <= 0x10 else -1
+
+    matches = 0
+    for idx in range(868):
+        rec = ITEM_DATA[idx * 9:(idx + 1) * 9]
+        if not mirror_check_equip(rec[0]):
+            continue
+        if s8(rec[1]) != s8(group & 0xFF):
+            continue
+        if s8(rec[2]) == -1:
+            continue
+        if weapon_type(s16(idx)) != s8(flag):
+            continue
+        opt0 = s16(struct.unpack_from("<H", ITEM_OPTION_DATA, idx * 0x1A)[0])
+        if s16(lo) <= opt0 <= s16(upper):
+            matches = (matches + 1) & 0xFFFF
+        elif s16(r7) <= opt0 <= s16(r6):
+            matches = (matches + 1) & 0xFFFF
+    if matches == 0:
+        return -1
+    target = rng(s16(matches)) + 1
+    count2 = 0
+    for idx in range(868):
+        rec = ITEM_DATA[idx * 9:(idx + 1) * 9]
+        if not mirror_check_equip(rec[0]):
+            continue
+        if s8(rec[1]) != group:
+            continue
+        if s8(rec[2]) == -1:
+            continue
+        if weapon_type(s16(idx)) != s8(flag):
+            continue
+        opt0 = s16(struct.unpack_from("<H", ITEM_OPTION_DATA, idx * 0x1A)[0])
+        ok = s16(lo) <= opt0 <= s16(upper) or s16(r7) <= opt0 <= s16(r6)
+        if ok:
+            count2 = (count2 + 1) & 0xFFFF
+        if s16(count2) == target:
+            return s16(idx)
     return -1
 
 
@@ -854,6 +988,27 @@ def main():
             want = mirror_equip_group_item_id(group, param2, seed)
             assert got == want, ("grpid", group, param2, seed, got, want)
             checks += 1
+
+    # eqpos: getEquipItemPosFromInvenItem @0x639c4.
+    for item_id in list(range(868)) + [-1, -2, -3, -4, -5]:
+        got = int(run("eqpos", item_id))
+        want = mirror_equip_item_pos(item_id)
+        assert got == want, ("eqpos", item_id, got, want)
+        checks += 1
+
+    # eqlev: getEquipItemWithEnemyLevel @0x64a34 (RNG inyectado x2).
+    eqlev_levels = [0, 1, 5, 9, 10, 11, 15, 19, 20, 21, 25, 30, 50, 95,
+                    99, 100, 101, 104, 105, 110, 150, 200, 255, 300]
+    eqlev_params = [1, 2, 3, 4, 5, 0]
+    for level in eqlev_levels:
+        for param in eqlev_params:
+            for seed in (0, 1, 7):
+                got = int(run("eqlev", level, param, seed))
+                want = mirror_equip_item_with_enemy_level(level, param,
+                                                          seed)
+                assert got == want, ("eqlev", level, param, seed,
+                                     got, want)
+                checks += 1
 
     print("inventory golden: %d checks OK" % checks)
     return 0

@@ -314,3 +314,79 @@ grpid: 42 casos (7 pares (group,param2) x 6 seeds de RNG). Total test:
 - `python3 tests/inventory_test.py` -> 1958 checks OK.
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## SS4 - B2 u4: posicion de equipo y sorteo por nivel de enemigo (2026-12-02, BRAVO)
+
+2 funciones nuevas 1:1 (ELF, Thumb, verificadas con capstone):
+
+### getEquipItemPosFromInvenItem @0x639c4 (Ghidra 0x739c4)
+
+Port: `inven_get_equip_item_pos_from_inven_item` (inventory.c). id =
+(s16)it[0] (ldrsh @0x639c8); type = (u8)ITEM_DATA[id*9] (ldrb @0x639d4,
+slot 0x639d0+0x15910 = 0x792e0); type > 0x10 -> -1 (movs r0,#0xff
+@0x639ca, bhi @0x639d8); si no EQUIP_POS_TAB[type], tabla 17 B @0x77a0e
+(GOT 0x639dc+0x14008+0x26; el anchor 0x639e0 + 0x14008 = 0x779e8, la zona
+de INVEN_CAT_TAB/WEAPON_TYPE_TAB): {3,3,3,3,3,3,3,3,3,4,6,1,7,5,0,2,2}.
+DESVIO id<0: el asm lee ITEM_DATA[id*9] con indice negativo; los bytes
+@0xeead0..0xeeaf0 estan en gamedata.h como ITEM_DATA_PRE (cola del string
+"KEY_STR_104" + ceros) y el port los usa para id in [-3,-1] (id=-1/-2 ->
+type 0 -> pos 3, id=-3 -> type 0x59 -> -1, identico al asm); id <= -4
+leeria fuera de ITEM_DATA_PRE (ids imposibles) -> -1.
+
+### getEquipItemWithEnemyLevel @0x64a34 (Ghidra 0x74a34)
+
+Port: `inven_get_equip_item_with_enemy_level` (inventory.c). Sortea un
+item equipable cercano al nivel del enemigo; usa getRandom x2 (inyectable
+inven_rng) y getWeaponItemType @0x63894 (ya port en item.c).
+
+Fase 1 (0x64a3a..0x64ae8), q = level/10 (idivmod signed):
+- q == 0: lo = (u16)(level-2), hi = (u16)(level+3) (@0x64a54).
+- q == 1: lo = (u16)(level-2), hi = (u16)(level+4) (@0x64a5e).
+- resto: lo = (u16)((u16)(level-1) + level/-40) (idivmod trunc @0x64a6e),
+  hi = (u16)(level+1+level/8) (asr #3 @0x64a80).
+- (u16)(level-100) <= 9 (@0x64a96): hi = (u16)(level+1+level/8), lo =
+  level (@0x64a9a).
+- si no: (s16)lo > 99 -> lo -= 100 (@0x64ab0); (s16)hi > 99 -> hi -= 100
+  (@0x64abe).
+- lo < 0 (s16) -> lo = 0 (mvns/asrs mask @0x64ac8).
+- (s16)lo > (s16)hi -> r7 = 1, upper = 100 (@0x64ae4); si no r7 = lo,
+  upper = hi.
+- r6 = level (se mantiene desde la entrada; en param==3 se reasigna).
+
+param == 3 (0x64af2..0x64b4c): lo = (u16)(level-0x16), upper =
+(u16)(level+0xd); (s16)lo <= 0 -> r6 = upper, r7 = 1, lo = 1 (@0x64b48);
+(s16)upper <= 100 -> r7 = (u16)(level-0x7a), r6 = (u16)(level-0x57)
+(@0x64b36); si no bits = signbit((s16)lo) + carry((u32)100 >= (u32)(s16)lo)
+(adcs @0x64b1e) y (u8)bits == 0 -> r7 = (u16)(level-0x7a),
+r6 = (u16)(level-0x57), si no r6 = (u16)(level-0x57), r7 = 1, upper = 100.
+
+group = ((u8)(param-1) <= 1) ? 0 : param (@0x64b54: param 1/2 -> 0).
+flag = (u8)(signbit(getRandom(100)) + carry(39 >= rnd)) (@0x64b64/b70;
+para rnd en [0,99] = rnd <= 39).
+
+Bucle 1 (0x64b96, 868 items, ITEM_OPTION_DATA itera +0x1a): match si
+checkEquipItem((u8)rec[0]) (bl 0x63b3c @0x64b9c), (s8)rec[1] == (s8)group
+(@0x64bae), (s8)rec[2] != -1 (adds #1 beq @0x64bba),
+getWeaponItemType((s16)idx) == (s8)flag (bl 0x63894 @0x64bc2) y
+(s16)ITEM_OPTION_DATA[idx*0x1a] en [(s16)lo, (s16)upper] (@0x64bda/be6)
+o en [(s16)r7, (s16)r6] (@0x64bea/bf6) -> matches++ (u16).
+matches == 0 -> -1 (@0x64cd0). n = getRandom((s16)matches) @0x64c2e;
+objetivo = n+1. Bucle 2 (0x64c3c, mismas condiciones): count2++ (u16) y
+(s16)count2 == objetivo -> return (s16)idx (@0x64caa/cd4); agotado -> -1.
+QUIRK: en 0x64c8c/0x64c94 el fallo del 2o rango salta al chequeo de
+objetivo (0x64ca0) sin incrementar; como count2 no cambia y objetivo >= 1,
+es equivalente a saltar el item (reproducido en el port).
+
+### Cobertura golden (tests/inventory_golden.c + inventory_test.py)
+
+eqpos: 873 casos (868 ids + -1..-5; cubre el DESVIO ITEM_DATA_PRE).
+eqlev: 432 casos (24 niveles x 6 params x 3 seeds; cubre q 0/1/resto,
+ventana level-100, ramas param==3 completas, truncado u16, ambos rangos,
+objetivo > matches -> -1). RNG stub encadenado identico en C y espejo.
+Total test: 3263 checks OK.
+
+### Verificacion
+
+- `python3 tests/inventory_test.py` -> 3263 checks OK.
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

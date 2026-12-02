@@ -268,4 +268,52 @@ int inven_equip_limit_value(int id, int lvl);
  * Bucle agotado -> -1. */
 int inven_get_equip_group_item_id(int group, int param2);
 
+/* getEquipItemPosFromInvenItem @0x639c4 (Ghidra 0x739c4; ITEM_DATA via
+ * slot 0x639d0+0x15910 = 0x792e0 -> 0xeeaf0): posicion de equipo del item
+ * de un record. id = (s16)it[0] (ldrsh); type = (u8)ITEM_DATA[id*9]
+ * (ldrb); type > 0x10 -> -1 (movs r0,#0xff); si no
+ * EQUIP_POS_TAB[type] (tabla 17 B @0x77a0e, GOT 0x639dc+0x14008+0x26;
+ * {3,3,3,3,3,3,3,3,3,4,6,1,7,5,0,2,2}). Devuelve (s8).
+ * DESVIO id<0: el asm lee ITEM_DATA[id*9] con indice negativo; los bytes
+ * @0xeead0..0xeeaf0 estan en gamedata.h como ITEM_DATA_PRE (cola del
+ * string "KEY_STR_104" + ceros) y el port los usa para id in [-3,-1]
+ * (id=-1/-2 -> type 0 -> pos 3, id=-3 -> type 0x59 -> -1, identico al
+ * asm); id <= -4 leeria fuera de ITEM_DATA_PRE (ids imposibles) -> -1. */
+int inven_get_equip_item_pos_from_inven_item(const unsigned char *it);
+
+/* getEquipItemWithEnemyLevel @0x64a34 (Ghidra 0x74a34; ITEM_DATA via slot
+ * 0x64b84+0x1475c = 0x792e0 -> 0xeeaf0, ITEM_OPTION_DATA via slot
+ * 0x64b82+0x14a6e = 0x795f0 -> 0xe7bc2; +6 al opt en sp+0x1c/0x20):
+ * sortea un item equipable cercano al nivel del enemigo.
+ * Fase 1 (0x64a3a..0x64ae8) con q = level/10 (idivmod):
+ *   q == 0 -> lo = (u16)(level-2), hi = (u16)(level+3);
+ *   q == 1 -> lo = (u16)(level-2), hi = (u16)(level+4);
+ *   resto  -> lo = (u16)((u16)(level-1) + level/-40) (idivmod, trunc),
+ *             hi = (u16)(level+1+level/8 (asr #3));
+ *   si (u16)(level-100) <= 9 -> hi = (u16)(level+1+level/8), lo = level;
+ *   si no: (s16)lo > 99 -> lo -= 100; (s16)hi > 99 -> hi -= 100;
+ *   lo < 0 (s16) -> lo = 0 (mvns/asrs mask);
+ *   (s16)lo > (s16)hi -> r7 = 1, upper = 100; si no r7 = lo, upper = hi.
+ * param == 3 (0x64af2..0x64b4c): lo = (u16)(level-0x16),
+ *   upper = (u16)(level+0xd); (s16)lo <= 0 -> r6 = upper, r7 = 1,
+ *   lo = 1; (s16)upper <= 100 -> r7 = (u16)(level-0x7a),
+ *   r6 = (u16)(level-0x57); si no bits = signbit((s16)lo) +
+ *   ((u32)(s16)lo <= 100 cmp carry) y (u8)bits == 0 -> r7 =
+ *   (u16)(level-0x7a), r6 = (u16)(level-0x57), si no r6 =
+ *   (u16)(level-0x57), r7 = 1, upper = 100.
+ * group = ((u8)(param-1) <= 1) ? 0 : param (0x64b54).
+ * flag = (u8)(getRandom(100) <= 39) (0x64b64, adcs; signbit + carry).
+ * Bucle 1 (0x64b96, 868 items): match si checkEquipItem((u8)rec[0])
+ * (bl 0x63b3c), (s8)rec[1] == (s8)group, (s8)rec[2] != -1 (adds #1 beq),
+ * getWeaponItemType((s16)idx) == (s8)flag (bl 0x63894 @0x64bc2) y
+ * (s16)ITEM_OPTION_DATA[idx*0x1a] en [(s16)lo, (s16)upper] o en
+ * [(s16)r7, (s16)r6] -> matches++ (u16).
+ * matches == 0 -> -1 (0x64cd0). n = getRandom((s16)matches) @0x64c2e;
+ * objetivo = n+1. Bucle 2 (0x64c3c, mismas condiciones): count2++
+ * (u16) y (s16)count2 == objetivo -> return (s16)idx; agotado -> -1.
+ * (En 0x64c8c/0x64c94 el fallo del 2o rango salta al chequeo de objetivo
+ * sin incrementar: count2 no cambia y objetivo >= 1, equivalente a
+ * saltar el item.) */
+int inven_get_equip_item_with_enemy_level(int level, int param);
+
 #endif

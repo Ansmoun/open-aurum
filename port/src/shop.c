@@ -3624,3 +3624,195 @@ void shop_forge_enchant_touch(Shop *s)
     do_play(s, 0x1c, 0);                    /* movs r0,#0x1c; movs r1,#0;
                                              * bl 0x58a20 @0x380e4 */
 }
+
+/* ==================== forja: melting (u19) ==================== */
+
+/* forgeMeltingKey @ELF 0x39130 (Ghidra 0x49130; push {r4, lr}).
+ * GOT base 0x79eb4: slots 0x79254 -> 0x1066f8 (bkey), 0x79258 ->
+ * 0x1066f4 (keycode), 0x796fc -> 0x10ea3d, 0x79760 -> 0x10e9d0,
+ * 0x79734 -> 0x10ea54, 0x79838 -> 0x106754. Sin confirm de estado
+ * 0x10ea40 y sin canISave/setPopupInfo (a diferencia de enchant). */
+void shop_forge_melting_key(Shop *s)
+{
+    int kc;
+
+    if (*s->bkey_1066f8 == 0)               /* ldrb @0x3913a; beq EXIT
+                                             * @0x3913e */
+        return;                             /* b 0x391dc */
+    kc = *s->keycode_1066f4;                /* ldr [r3] @0x39144 */
+
+    if (kc == -1 || kc == 0x32) {           /* adds r2,#1; beq
+                                             * @0x39146-8 (kc == -1) y
+                                             * cmp #0x32; beq
+                                             * @0x3915c-e (kc == 0x32) */
+        s->g_10ea3d = 0;                    /* b 0x391b0: movs r2,#0;
+                                             * strb @0x391b4 (slot
+                                             * 0x796fc) */
+        return;                             /* b 0x391dc @0x391b6 */
+    }
+    if (kc == -2 || kc == 0x38) {           /* adds r2,#2; beq
+                                             * @0x39152-4 (kc == -2) y
+                                             * cmp #0x38; beq
+                                             * @0x3916c-e (kc == 0x38) */
+        if (s->g_10e9d0 > 0x7f)             /* ldrb @0x3917a; cmp
+                                             * #0x7f; bhi @0x3917e */
+            return;                         /* b 0x391dc */
+        s->g_10ea3d = 1;                    /* movs r2,#1 @0x39182;
+                                             * strb via 0x391b4
+                                             * @0x39184-6 (slot
+                                             * 0x796fc) */
+        return;                             /* b 0x391dc @0x391b6 */
+    }
+    if (kc == -5 || kc == 0x35) {           /* adds r2,#5; beq
+                                             * @0x3914e-50 (kc == -5) y
+                                             * cmp #0x35; beq
+                                             * @0x39168-a (kc == 0x35) */
+        if ((int8_t)s->g_10ea3d == 1) {     /* ldrb @0x3918c + lsls
+                                             * #0x18/asrs #0x18
+                                             * @0x3918e-90; cmp #1; bne
+                                             * @0x39194 */
+            if (s->g_10e9d0 > 0x7f)         /* ldrb @0x3919a; cmp
+                                             * #0x7f; bhi @0x3919e */
+                return;                     /* b 0x391dc */
+            forge_set_popup_type(s, 0x14);  /* movs r0,#0x14 @0x391a0;
+                                             * bl 0x29e14 @0x391a2 */
+            s->g_10ea54 = 0x8a;             /* movs r2,#0x8a @0x391a8;
+                                             * strh @0x391aa-ac (slot
+                                             * 0x79734) */
+            s->g_106754 = 0;                /* via 0x391b0: slot
+                                             * 0x79838; movs r2,#0;
+                                             * strb @0x391b4 */
+            return;                         /* b 0x391dc @0x391b6 */
+        }
+        forge_get_item_list(s, 0xd);        /* movs r0,#0xd @0x391b8;
+                                             * bl 0x643b4 @0x391ba */
+        forge_set_popup_type(s, 0x13);      /* movs r0,#0x13 @0x391be;
+                                             * bl 0x29e14 @0x391c0 */
+        return;                             /* b 0x391dc @0x391c4 */
+    }
+    if (kc == 0x30 || kc == -0x10) {        /* cmp #0x30; beq
+                                             * @0x39162-6 (kc == 0x30) y
+                                             * adds r3,#0x10; bne
+                                             * @0x39156-8 (kc ==
+                                             * -0x10) */
+        set_game_play_status(s, 4);         /* movs r0,#4 @0x391c6;
+                                             * bl 0x22850 @0x391c8 */
+        forge_change_in_game_menu(s, 2, 1); /* movs r0,#2; movs r1,#1
+                                             * @0x391cc-e; bl 0x2cbb0
+                                             * @0x391d0 */
+        do_play(s, 0x1c, 0);                /* movs r0,#0x1c; movs
+                                             * r1,#0 @0x391d4-6; bl
+                                             * 0x58a20 @0x391d8 */
+        return;                             /* b 0x391dc @0x391da */
+    }
+    return;                                 /* b 0x391dc @0x39158/0x39164 */
+}
+
+/* forgeMeltingTouch @ELF 0x391fc (Ghidra 0x491fc; push {r4-r7, lr};
+ * sub sp,#0x14). GOT base 0x79eb4: slots 0x79210 -> 0x1ec188
+ * (ds_split), 0x79214 -> 0x1ec184 (ccp_ybase), 0x79760 -> 0x10e9d0,
+ * 0x79734 -> 0x10ea54, 0x79838 -> 0x106754, 0x791f8 -> 0x1ec190
+ * (ds_w), 0x79200 -> 0x1ec18c (ds_h). Sin canISave/setPopupInfo. */
+void shop_forge_melting_touch(Shop *s)
+{
+    int tx, ty;
+    int split = s->ds_split ? *s->ds_split : 0;
+                                            /* *(int*)*(0x79210)
+                                             * @0x3921c-20; sustitucion
+                                             * NULL del port */
+    int ybase = s->ccp_ybase ? *s->ccp_ybase : 0;
+                                            /* *(int*)*(0x79214)
+                                             * @0x3921e-22; DOBLE
+                                             * indireccion */
+    int res1;
+
+    if (s->touch_1066d0 == NULL)
+        return;                             /* AVISO: slot siempre
+                                             * valido */
+    tx = (int)((const uint32_t *)s->touch_1066d0)[0];
+                                            /* getTouchEvent bl 0x22e24
+                                             * @0x39200; ldr r0,[r4]
+                                             * @0x39214 */
+    ty = (int)((const uint32_t *)s->touch_1066d0)[1];
+                                            /* ldr r1,[r4,#4]
+                                             * @0x39216 */
+    if (s->touch_1066d0[0x10] != 0)         /* readyTouchPress bl
+                                             * 0x22d60 @0x3920a; cmp;
+                                             * bne @0x3920e-10 */
+        return;                             /* b 0x392c8 */
+
+    res1 = shop_touch_in_box(s, tx, ty, split - 0x6e, ybase - 0xa,
+                             0xdc, 0x25);
+                                            /* Rect1 bl 0x22fac
+                                             * @0x39232: subs r2,#0x6e
+                                             * @0x39220; subs r3,#0xa
+                                             * @0x39224 (str [sp,#0xc]
+                                             * @0x39226); [sp]=0xdc
+                                             * @0x39228-a; [sp,4]=0x25
+                                             * @0x3922c-e; resultado str
+                                             * [sp,#0xc] @0x39236 */
+    if (res1 != 0) {                        /* cmp r0,#0; beq
+                                             * @0x39238-3a */
+        forge_get_item_list(s, 0xd);        /* movs r0,#0xd @0x3923c;
+                                             * bl 0x643b4 @0x3923e */
+        forge_set_popup_type(s, 0x13);      /* movs r0,#0x13 @0x39242;
+                                             * bl 0x29e14 @0x39244 */
+        return;                             /* b 0x392c8 @0x39248 */
+    }
+    if (shop_touch_in_box(s, tx, ty, split - 0x44, ybase + 0x46,
+                          0x88, 0x15) != 0) {
+                                            /* Rect2 bl 0x22fac
+                                             * @0x3925e: subs r2,#0x44
+                                             * @0x39254; adds r3,#0x46
+                                             * @0x39258; [sp]=0x88
+                                             * @0x39256; [sp,4]=0x15
+                                             * @0x3925a-c */
+        if (s->g_10e9d0 > 0x7f)             /* ldrb @0x3926a; cmp
+                                             * #0x7f; bhi @0x3926e */
+            return;                         /* b 0x392c8 */
+        forge_set_popup_type(s, 0x14);      /* movs r0,#0x14 @0x39270;
+                                             * bl 0x29e14 @0x39272 */
+        s->g_10ea54 = 0x8a;                 /* movs r2,#0x8a @0x39278;
+                                             * strh @0x3927a-e (slot
+                                             * 0x79734) */
+        s->g_106754 = (uint8_t)res1;        /* movs r2,#0xc; ldrb
+                                             * r1,[r2,r1] con r1=sp ->
+                                             * ldrb [sp,#0xc] = ret
+                                             * Rect1 (=0 en este camino)
+                                             * @0x39282-4; strb
+                                             * @0x39288 (slot 0x79838) */
+        return;                             /* b 0x392c8 @0x3928a */
+    }
+    if (shop_touch_in_box(s, tx, ty,
+                          (s->ds_w ? *s->ds_w : 0) - 0x24,
+                          ybase - ((s->ds_h ? *s->ds_h : 0) >> 1) + 4,
+                          0x1f, 0x1f) == 0) {
+                                            /* Rect3 bl 0x22fac
+                                             * @0x392aa: ldm
+                                             * r4!,{r0,r1} tx/ty
+                                             * @0x3928e; bx =
+                                             * *(int*)*(0x791f8) - 0x24
+                                             * (ldr @0x39294; subs
+                                             * @0x39298); by =
+                                             * *(int*)*(0x79214) -
+                                             * (*(int*)*(0x79200) >> 1)
+                                             * + 4 (ldr r4,[r6]
+                                             * @0x39290; asrs #1
+                                             * @0x3929e; subs @0x392a0;
+                                             * adds #4 @0x392a2);
+                                             * [sp]=[sp,4]=0x1f
+                                             * @0x392a4-a8 */
+        return;                             /* beq 0x392c8 @0x392b0
+                                             * (sin play) */
+    }
+    set_game_play_status(s, 4);             /* movs r0,#4 @0x392b2;
+                                             * bl 0x22850 @0x392b4 */
+    forge_change_in_game_menu(s, 2, 1);     /* movs r0,#2; movs r1,#1
+                                             * @0x392b8-a; bl 0x2cbb0
+                                             * @0x392bc */
+    do_play(s, 0x1c, 0);                    /* movs r0,#0x1c @0x392c0;
+                                             * adds r1,r7,#0 @0x392c2
+                                             * (r7 = ret-0 de Rect2 = 0
+                                             * en este camino); bl
+                                             * 0x58a20 @0x392c4 */
+}

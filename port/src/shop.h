@@ -1100,4 +1100,77 @@ void shop_forge_enchant_key(Shop *s);
  * Sustituciones documentadas: mismas que forgeEnchantKey. */
 void shop_forge_enchant_touch(Shop *s);
 
+/* forgeMeltingKey @ELF 0x39130..0x391de (Ghidra 0x49130, u19).
+ * push {r4, lr}; r4 = GOT base 0x79eb4 (ldr [pc,#0xac] @0x39132 +
+ * add r4,pc @0x39136; W@0x391e0 = 0x40d7a). Pool 0x391e0..0x391fc:
+ * slots 0x79254 -> 0x1066f8 (bkey), 0x79258 -> 0x1066f4 (keycode),
+ * 0x796fc -> 0x10ea3d, 0x79760 -> 0x10e9d0, 0x79734 -> 0x10ea54,
+ * 0x79838 -> 0x106754. Gate *(u8*)bkey == 0 -> EXIT (ldrb @0x3913a;
+ * beq @0x3913e). kc = *(int*)keycode (ldr [r3] @0x39144):
+ * - -1/0x32 (adds r2,#1 beq @0x39146-8; cmp #0x32 beq @0x3915c-e):
+ *   b 0x391b0: movs r2,#0; strb @0x391b4 (slot 0x796fc) ->
+ *   *(u8*)0x10ea3d = 0.
+ * - -2/0x38 (adds #2 beq @0x39152-4; cmp #0x38 beq @0x3916c-e):
+ *   guard *(u8*)0x10e9d0 > 0x7f (ldrb @0x3917a; cmp #0x7f; bhi
+ *   @0x3917e) -> EXIT; si no movs r2,#1 @0x39182 + strb via 0x391b4
+ *   (slot 0x796fc) -> *(u8*)0x10ea3d = 1.
+ * - -5/0x35 (adds #5 beq @0x3914e-50; cmp #0x35 beq @0x39168-a):
+ *   r3 = (s8)*(u8*)0x10ea3d (ldrb @0x3918c + lsls #0x18/asrs #0x18
+ *   @0x3918e-90); cmp #1; bne 0x391b8:
+ *   * != 1: getItemList(0xd) (movs r0,#0xd @0x391b8; bl 0x643b4
+ *     @0x391ba) + setPopupType(0x13) (movs r0,#0x13 @0x391be; bl
+ *     0x29e14 @0x391c0). SIN canISave ni setPopupInfo.
+ *   * == 1: guard *(u8*)0x10e9d0 > 0x7f (ldrb @0x3919a; bhi
+ *     @0x3919e) -> EXIT; si no setPopupType(0x14) (movs r0,#0x14
+ *     @0x391a0; bl 0x29e14 @0x391a2) + *(u16*)0x10ea54 = 0x8a
+ *     (movs r2,#0x8a; strh @0x391a8-ac; slot 0x79734) +
+ *     *(u8*)0x106754 = 0 (via 0x391b0: slot 0x79838; movs r2,#0;
+ *     strb @0x391b4).
+ * - 0x30/-0x10 (cmp #0x30 beq @0x39162-6; adds r3,#0x10 bne EXIT
+ *   @0x39156-8): setGamePlayStatus(4) (movs r0,#4 @0x391c6; bl
+ *   0x22850 @0x391c8) + changeInGameMenu(2, 1) (movs r0,#2; movs
+ *   r1,#1 @0x391cc-e; bl 0x2cbb0 @0x391d0) + play(0x1c, 0) (movs
+ *   r0,#0x1c; movs r1,#0 @0x391d4-6; bl 0x58a20 @0x391d8). SIN
+ *   confirm de estado 0x10ea40 (a diferencia de forgeEnchantKey).
+ * EXIT @0x391dc: pop {r4, pc}. Hooks NULL = solo registro. */
+void shop_forge_melting_key(Shop *s);
+
+/* forgeMeltingTouch @ELF 0x391fc..0x392ca (Ghidra 0x491fc, u19).
+ * push {r4-r7, lr}; sub sp,#0x14; r5 = GOT base 0x79eb4 (ldr
+ * [pc,#0xc4] @0x39204 + add r5,pc @0x39208; W@0x392cc = 0x40ca8).
+ * Pool 0x392cc..0x392e8: slots 0x79210 -> 0x1ec188 (ds_split),
+ * 0x79214 -> 0x1ec184 (ccp_ybase), 0x79760 -> 0x10e9d0,
+ * 0x79734 -> 0x10ea54, 0x79838 -> 0x106754, 0x791f8 -> 0x1ec190
+ * (ds_w), 0x79200 -> 0x1ec18c (ds_h). touch = getTouchEvent()
+ * bl 0x22e24 @0x39200 (tx = [r4] @0x39214, ty = [r4,#4] @0x39216);
+ * readyTouchPress bl 0x22d60 @0x3920a != 0 -> EXIT @0x39210 sin
+ * rects. Rects closePointToRect bl 0x22fac (INCLUSIVA):
+ * - Rect1 @0x39232: (tx, ty, *(int*)*(0x79210) - 0x6e (subs @0x39220),
+ *   *(int*)*(0x79214) - 0xa (subs @0x39224; str [sp,#0xc]
+ *   @0x39226), 0xdc ([sp] @0x39228-a), 0x25 ([sp,4] @0x3922c-e)).
+ *   Resultado str [sp,#0xc] @0x39236 (se reusa en Rect2). Hit ->
+ *   getItemList(0xd) (movs r0,#0xd @0x3923c; bl 0x643b4 @0x3923e) +
+ *   setPopupType(0x13) @0x39244. SIN canISave ni setPopupInfo.
+ * - Rect2 @0x3925e: (tx, ty, *(int*)*(0x79210) - 0x44 (subs
+ *   @0x39254), *(int*)*(0x79214) + 0x46 (adds @0x39258), 0x88
+ *   ([sp] @0x39256), 0x15 ([sp,4] @0x3925a-c)). Hit -> guard
+ *   *(u8*)0x10e9d0 > 0x7f (ldrb @0x3926a; bhi @0x3926e) -> EXIT;
+ *   si no setPopupType(0x14) @0x39272 + *(u16*)0x10ea54 = 0x8a
+ *   (strh @0x3927e) + *(u8*)0x106754 = (u8)ret_Rect1 (movs r2,#0xc;
+ *   ldrb r1,[r2,r1] con r1=sp -> ldrb [sp,#0xc] @0x39282-4; strb
+ *   @0x39288; = 0 en este camino porque Rect1 hit salio antes).
+ * - Rect3 @0x392aa: (tx, ty (ldm r4!,{r0,r1} @0x3928e),
+ *   *(int*)*(0x791f8) - 0x24 (ldr @0x39294; subs @0x39298),
+ *   *(int*)*(0x79214) - (*(int*)*(0x79200) >> 1) + 4 (ldr r4,[r6]
+ *   @0x39290; ldr @0x39294; asrs #1 @0x3929e; subs @0x392a0; adds
+ *   #4 @0x392a2), 0x1f, 0x1f ([sp]=[sp,4] @0x392a4-a8)). Miss ->
+ *   EXIT @0x392b0 SIN play. Hit -> setGamePlayStatus(4) (movs
+ *   r0,#4 @0x392b2; bl 0x22850 @0x392b4) + changeInGameMenu(2, 1)
+ *   (movs r0,#2; movs r1,#1 @0x392b8-a; bl 0x2cbb0 @0x392bc) +
+ *   play(0x1c, r7) (movs r0,#0x1c @0x392c0; adds r1,r7,#0 @0x392c2;
+ *   bl 0x58a20 @0x392c4; r7 = ret-0 de Rect2 = 0 en este camino).
+ * Sustituciones documentadas: ds_split/ccp_ybase/ds_w/ds_h NULL ->
+ * 0 (slots GOT siempre validos en asm); hooks NULL = solo registro. */
+void shop_forge_melting_touch(Shop *s);
+
 #endif /* SHOP_H */

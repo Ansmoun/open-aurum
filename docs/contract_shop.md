@@ -1334,3 +1334,85 @@ tests/shop_mtouch_test.py (18 casos), espejos Python independientes
 (gate bkey, dispatch completo de kc con los 8 codigos, guards e9d0,
 popups 0x13/0x14, strh 0x8a, rects con bordes inclusivos, shift
 aritmetico de ds_h, play comun 0x1c/0).
+
+## 21. Port unidad 20 - forgeSokettingKey @ELF 0x38138..0x381de +
+forgeSokettingTouch @ELF 0x381fc..0x382ca (Ghidra 0x48138/0x481fc)
+
+**Port**: `shop_forge_soketting_key` / `shop_forge_soketting_touch`
+(port/src/shop.c, declaracion con evidencia en port/src/shop.h).
+Handlers de tecla/touch de la seccion SOKETTING de la forja;
+estructuralmente identicos a melting (u19) con diferencias puntuales
+(binario gana, verificado con desensamblado capstone fresco).
+
+**Evidencia asm (capstone, ELF addrs; GOT base 0x79eb4)**:
+
+- forgeSokettingKey: push {r4, lr} @0x38138; r4 = GOT base via
+  ldr [pc,#0xa4] @0x3813a + add r4,pc @0x3813e (W@0x381e0 = 0x41d72;
+  0x38142 + 0x41d72 = 0x79eb4). Pool 0x381e0..0x381f8 RESUELTO: slots
+  IDENTICOS a melting key (0x79254 -> 0x1066f8 bkey, 0x79258 ->
+  0x1066f4 keycode, 0x796fc -> 0x10ea3d, 0x79760 -> 0x10e9d0,
+  0x79734 -> 0x10ea54, 0x79838 -> 0x106754). Mismo gate (ldrb @0x38142;
+  beq @0x38146), mismo kc = *(int*)keycode @0x3814c y mismo dispatch:
+  - -1/0x32 -> *(u8*)0x10ea3d = 0 (b 0x381b8: movs r2,#0; strb
+    @0x381bc).
+  - -2/0x38 -> guard 0x10e9d0 > 0x7f (bhi @0x38186) + *(u8*)0x10ea3d = 1
+    (movs r2,#1 @0x3818a).
+  - -5/0x35 -> (s8)0x10ea3d (lsls/asrs @0x38196-8); == 1: guard e9d0
+    (bhi @0x381a6) + setPopupType(0x14) @0x381aa + *(u16*)0x10ea54 =
+    0x83 (movs r2,#0x83 @0x381b0; strh @0x381b2-4) + *(u8*)0x106754 = 0
+    (via 0x381b8: strb @0x381bc); != 1: getItemList(0xa) (movs r0,#0xa
+    @0x381c0; bl 0x643b4 @0x381c2) + setPopupType(0x13) @0x381c8.
+  - 0x30/-0x10 @0x381ce: SIN setGamePlayStatus (diferencia vs melting
+    @0x391c6-8, verificado): directo changeInGameMenu(2, 1) (movs
+    r0,#2; movs r1,#1 @0x381ce-d0; bl 0x2cbb0 @0x381d2) + play(0x1c, 0)
+    (movs r0,#0x1c; movs r1,#0 @0x381d6-8; bl 0x58a20 @0x381da).
+  - EXIT @0x381de: pop {r4, pc}.
+
+- forgeSokettingTouch: push {r4-r7, lr}; sub sp,#0x14 @0x381fc-fe;
+  r5 = GOT base (W@0x382cc; 0x3820c + W = 0x79eb4). Pool
+  0x382cc..0x382e8 RESUELTO: slots IDENTICOS a melting touch (0x79210
+  -> 0x1ec188 ds_split, 0x79214 -> 0x1ec184 ccp_ybase, 0x79760 ->
+  0x10e9d0, 0x79734 -> 0x10ea54, 0x79838 -> 0x106754, 0x791f8 ->
+  0x1ec190 ds_w, 0x79200 -> 0x1ec18c ds_h). Misma estructura (touch =
+  getTouchEvent bl 0x22e24 @0x38200; readyTouchPress bl 0x22d60
+  @0x3820a != 0 -> EXIT sin rects; 3 rects closePointToRect bl 0x22fac
+  INCLUSIVA; res1 str [sp,#0xc] @0x38236 reusado en Rect2):
+  - Rect1 @0x38232: (tx, ty, *(int*)*(0x79210) - 0x6e (subs @0x38220),
+    *(int*)*(0x79214) - 0xc (subs @0x38224), 0xdc, 0x25). Hit ->
+    getItemList(0xa) (movs r0,#0xa @0x3823c; bl 0x643b4 @0x3823e) +
+    setPopupType(0x13) @0x38244.
+  - Rect2 @0x3825e: (tx, ty, *(int*)*(0x79210) - 0x48 (subs @0x38254),
+    *(int*)*(0x79214) + 0x46 (adds @0x38258), 0x91 (movs r7,#0x91
+    @0x3824e; str [sp] @0x38256), 0x15). Hit -> guard e9d0 (bhi
+    @0x3826e) + setPopupType(0x14) @0x38272 + *(u16*)0x10ea54 = 0x83
+    (movs r2,#0x83 @0x38278; strh @0x3827a-e) + *(u8*)0x106754 =
+    (u8)ret_Rect1 (ldrb [sp,#0xc] @0x38284; strb @0x38288; = 0 en este
+    camino).
+  - Rect3 @0x382aa: IDENTICO a melting ((tx, ty (ldm r4!,{r0,r1}
+    @0x3828e), *(int*)*(0x791f8) - 0x24, *(int*)*(0x79214) -
+    (*(int*)*(0x79200) >> 1) + 4 (asrs #1 @0x3829e), 0x1f, 0x1f)).
+    Miss -> EXIT @0x382b0 SIN play. Hit -> setGamePlayStatus(4)
+    @0x382b4 + changeInGameMenu(2, 1) @0x382bc + play(0x1c, r7=0)
+    @0x382c4.
+
+- Diferencias vs forgeMeltingKey/Touch (u19): getItemList(0xa) en vez
+  de 0xd, strh 0x83 en vez de 0x8a, Rect1 y = -0xc (vs -0xa), Rect2 x
+  = -0x48 w = 0x91 (vs -0x44 w = 0x88), kc 0x30/-0x10 SIN
+  setGamePlayStatus en la Key (el touch SI lo tiene). Sin globals
+  nuevas, sin hooks nuevos.
+
+**Hooks**: get_item_list (bl 0x643b4), unico hook llamado. Reusa
+forge_set_popup_type, forge_change_in_game_menu, do_play,
+shop_touch_in_box, set_game_play_status, ds_split/ccp_ybase/ds_w/ds_h.
+
+**Sustituciones documentadas**: mismas que u19 (ds_* NULL -> 0;
+touch_1066d0 NULL -> return; hooks NULL = solo registro).
+
+**CLI**: `shop skey` (bkey= kc= a3d= e9d0=) y `shop stouch` (tx= ty=
+tst= split= ybase= a190= a18c= e9d0= a3d=), mismas salidas que
+mkey/mtouch.
+
+**Golden**: tests/shop_skey_test.py (18 casos) y
+tests/shop_stouch_test.py (18 casos), espejos Python independientes
+(dispatch completo, guards, popups, strh 0x83, gil 0xa, rects con
+bordes inclusivos, kc 0x30 con sps=0 en skey).

@@ -580,3 +580,31 @@ portar; sin wiring hoy. Divergencia host 64-bit: entradas de lista de
 Golden: `tests/attack_test.py` +5 escenarios S1-S5 (find=2 con src=:
 enemigo cercano/lejos, status 4, slot vacio u[0] = 0xff); espejo
 independiente sim.search_close con listas base/+0xa0 y counts[0]/[1].
+
+### 12.3 Pool de objetos de skill (u36, PORTADO 1:1 en skill.c)
+
+Globals (.bss, resueltos con pc-relative): pool *(0x89e38) -> 0x1e8b04
+(50 records de 0x5c = 0x11f8 B; dword 0 = idx asignado o -1), counts
+*(0x89e3c) -> 0x1e8a3c (u32 por record), contador activo *(0x89e40) ->
+0x1e8a38 (int), byte *(0x89e44) -> 0x1e8a37; y el byte de mapa
+*(0x89afc) -> 0x11018c. Struct SkillObjEnv (NULL = no-op neutro).
+
+- **initSkillObject @0x7b838**: memset(pool, 0, 0x11f8) (blx @0x6b84a
+  ELF) y por record dword0 = -1 (str r6 = -1 @0x6b85a) + counts[i] = 0
+  (stm r3!, {r5=0}); active = 0 (str @0x6b86c), flag = 0 (strb
+  @0x6b874). Tamano literal 0x11f8 (pool @0x6b87c ELF).
+- **getSkillObject @0x7b88c**: primer record con dword0 < 0 (cmp/bge
+  @0x6b898-a ELF); lo marca con su indice (str r2, [r1, r2*0x5c]) y
+  devuelve el record; 0 si los 50 estan ocupados (cmp r2, #0x32).
+  Caller: spawnMyUnit @0x7b8b8 (bl 0x6b8c2 ELF; zona sin portar).
+- **releaseAllSkillObjects @0x7b928**: igual que init pero SIN memset
+  (caller: clearAllUiEffects @0x5b4ca, bl 0x4b4ca ELF).
+- **getCurrentSkillCount @0x7b974** / **getPstSkillObject @0x7b984**:
+  devuelven el int activo / el puntero a counts; 0 callers via BL.
+- **checkCanUseSkillMap @0x5f440**: devuelve *(u8*)*(0x89afc) (4
+  instrucciones); callers UI skills + useSlot @0x5f548.
+
+Golden: `tests/skill_test.py` +9 escenarios so_* (get sin libres/
+primero/segundo/ultimo, init/rel con semilla sucia, cnt/pst/cu) con
+espejo SkillObj independiente. CLI `skobj <fn>` con semillas f=/c=/a=/
+b=/cu= y dump R/CNT/FL.

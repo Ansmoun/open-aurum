@@ -2,11 +2,16 @@
  *   searchMissileSlot @0x5b4d0, clearMissile @0x5b494,
  *   putMissile @0x5b4f8, getTargetDirection @0x70da2,
  *   updateMissile @0x63bb8.
+ * Y el pool de objetos de skill (A3):
+ *   initSkillObject @0x6b838, getSkillObject @0x6b88c,
+ *   releaseAllSkillObjects @0x6b928, getCurrentSkillCount @0x6b974,
+ *   getPstSkillObject @0x6b984, checkCanUseSkillMap @0x4f440.
  * Slots GOT (base 0x89eb4 salvo indicado): array de misiles 0x89a38,
  * pool de unidades 0x8935c, dir_tbl 0x89490, byte de pausa *(0x893a0),
  * map id 0x89324, map data 0x89508. Ghidra = ELF + 0x10000.
  */
 #include <stddef.h>
+#include <string.h>
 
 #include "skill.h"
 
@@ -248,4 +253,82 @@ void skill_update_missile(SkillEnv *env)
             }
         }
     }
+}
+
+/* --- objetos de skill: pool de instancias en .bss (A3) ---
+ * Globals (slots GOT -> .bss): pool *(0x89e38) -> 0x1e8b04
+ * (50 records de 0x5c = 0x11f8 B; dword 0 del record = idx o -1),
+ * counts *(0x89e3c) -> 0x1e8a3c (u32 por record, 200 B justo antes),
+ * contador activo *(0x89e40) -> 0x1e8a38 (int), byte *(0x89e44) ->
+ * 0x1e8a37. checkCanUseSkillMap lee *(0x89afc) -> 0x11018c (u8).
+ */
+
+/* initSkillObject @0x6b838: memset(pool, 0, 0x11f8); por record
+ * dword0 = -1 y counts[i] = 0; active = 0; flag = 0. */
+void skill_init_objects(const SkillObjEnv *env)
+{
+    if (!env->pool)
+        return;
+    memset(env->pool, 0, SKILL_OBJECT_POOL_BYTES);
+    for (int i = 0; i < SKILL_OBJECT_SLOTS; i++) {
+        *(int *)(env->pool + (size_t)i * SKILL_OBJECT_STRIDE) = -1;
+        if (env->counts)
+            env->counts[i] = 0;
+    }
+    if (env->active_count)
+        *env->active_count = 0;
+    if (env->flag_byte)
+        *env->flag_byte = 0;
+}
+
+/* getSkillObject @0x6b88c: primer record con dword0 < 0; lo marca
+ * con su indice y devuelve el record; NULL si los 50 estan ocupados. */
+unsigned char *skill_get_object(const SkillObjEnv *env)
+{
+    if (!env->pool)
+        return NULL;
+    for (int i = 0; i < SKILL_OBJECT_SLOTS; i++) {
+        unsigned char *rec =
+            env->pool + (size_t)i * SKILL_OBJECT_STRIDE;
+        if (*(int *)rec < 0) {
+            *(int *)rec = i;
+            return rec;
+        }
+    }
+    return NULL;
+}
+
+/* releaseAllSkillObjects @0x6b928: como init pero SIN memset
+ * (solo dword0 = -1, counts = 0, active = 0, flag = 0). */
+void skill_release_all_objects(const SkillObjEnv *env)
+{
+    if (!env->pool)
+        return;
+    for (int i = 0; i < SKILL_OBJECT_SLOTS; i++) {
+        *(int *)(env->pool + (size_t)i * SKILL_OBJECT_STRIDE) = -1;
+        if (env->counts)
+            env->counts[i] = 0;
+    }
+    if (env->active_count)
+        *env->active_count = 0;
+    if (env->flag_byte)
+        *env->flag_byte = 0;
+}
+
+/* getCurrentSkillCount @0x6b974: devuelve el int activo. */
+int skill_current_count(const SkillObjEnv *env)
+{
+    return env->active_count ? *env->active_count : 0;
+}
+
+/* getPstSkillObject @0x6b984: devuelve el puntero a counts. */
+unsigned int *skill_pst_objects(const SkillObjEnv *env)
+{
+    return env->counts;
+}
+
+/* checkCanUseSkillMap @0x4f440: devuelve el byte *(0x11018c). */
+int skill_check_can_use_map(const SkillObjEnv *env)
+{
+    return env->can_use_map_byte ? env->can_use_map_byte[0] : 0;
 }

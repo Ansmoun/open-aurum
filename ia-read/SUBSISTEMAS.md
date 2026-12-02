@@ -216,7 +216,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x32d48 | 0x42d48 | `bladeSimpleInfoTouch` | FALTANTE | — |
 | 0x5caa0 | 0x6caa0 | `callBossReadyAttackEffect` | FALTANTE | — |
 | 0x47734 | 0x57734 | `canBossDamage` | PORTADA | combat.c, combat.h |
-| 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | FALTANTE | — |
+| 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | PORTADA | skill.c, skill.h |
 | 0x29974 | 0x39974 | `checkRegistQuickSlotSkill` | FALTANTE | — |
 | 0x4b87c | 0x5b87c | `checkSpecialComboKey` | PORTADA | combat.c, combat.h, main.c |
 | 0x4b494 | 0x5b494 | `clearMissile` | PORTADA | skill.c, skill.h |
@@ -250,15 +250,15 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x584cc | 0x684cc | `getBladeSkillValue` | PORTADA | blade.c, blade.h |
 | 0x5c184 | 0x6c184 | `getBossSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
 | 0x5c0bc | 0x6c0bc | `getBossSkillReadyMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
-| 0x6b974 | 0x7b974 | `getCurrentSkillCount` | FALTANTE | — |
+| 0x6b974 | 0x7b974 | `getCurrentSkillCount` | PORTADA | skill.c, skill.h |
 | 0x47698 | 0x57698 | `getElementDamageType` | FALTANTE | — |
 | 0x58d68 | 0x68d68 | `getHeroSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c … |
 | 0x56a04 | 0x66a04 | `getMovingSkillIndex` | PORTADA | blade.c, blade.h |
 | 0x4b6f0 | 0x5b6f0 | `getNextComboType` | PORTADA | combat.c, combat.h |
 | 0x569e0 | 0x669e0 | `getPassiveSkillDetailDataIndex` | PORTADA | blade.c, blade.h |
-| 0x6b984 | 0x7b984 | `getPstSkillObject` | FALTANTE | — |
+| 0x6b984 | 0x7b984 | `getPstSkillObject` | PORTADA | skill.c, skill.h |
 | 0x5757c | 0x6757c | `getSkillDetailDataValue` | PORTADA | blade.c, blade.h, combat.c |
-| 0x6b88c | 0x7b88c | `getSkillObject` | FALTANTE | — |
+| 0x6b88c | 0x7b88c | `getSkillObject` | PORTADA | skill.c, skill.h |
 | 0x47664 | 0x57664 | `hitElementDamage` | FALTANTE | — |
 | 0x53f04 | 0x63f04 | `hitSwordAttack` | PORTADA | combat.c, combat.h, main.c … |
 | 0x52560 | 0x62560 | `hitTargetByLauncher` | FALTANTE | — |
@@ -267,14 +267,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x35ab0 | 0x45ab0 | `inGameMenuSkillTreeTouch` | FALTANTE | — |
 | 0x46b68 | 0x56b68 | `initCriticalPrint` | FALTANTE | — |
 | 0x46b80 | 0x56b80 | `initDamagePrint` | FALTANTE | — |
-| 0x6b838 | 0x7b838 | `initSkillObject` | FALTANTE | — |
+| 0x6b838 | 0x7b838 | `initSkillObject` | PORTADA | skill.c, skill.h |
 | 0x66ebc | 0x76ebc | `loadAttackEffectImages` | FALTANTE | — |
 | 0x6048c | 0x7048c | `loadCombatEffectImgs` | PORTADA | objdraw.c |
 | 0x605f4 | 0x705f4 | `loadSkillIconImgs` | FALTANTE | — |
 | 0x56cd0 | 0x66cd0 | `makeSkillEffect` | PORTADA | boss.h |
 | 0x51634 | 0x61634 | `normalHitUnit` | PORTADA | combat.c, combat.h, main.c … |
 | 0x4b4f8 | 0x5b4f8 | `putMissile` | PORTADA | combat.c, combat.h, rayapp.c … |
-| 0x6b928 | 0x7b928 | `releaseAllSkillObjects` | FALTANTE | — |
+| 0x6b928 | 0x7b928 | `releaseAllSkillObjects` | PORTADA | skill.c, skill.h |
 | 0x4b980 | 0x5b980 | `resetCombo` | PORTADA | combat.c, combat.h, main.c … |
 | 0x4b9d8 | 0x5b9d8 | `resetGrenade` | PORTADA | zone.c, zone.h |
 | 0x4bb3c | 0x5bb3c | `searchCloseTarget` | PORTADA | combat.c, combat.h |

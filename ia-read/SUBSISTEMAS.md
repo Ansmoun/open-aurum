@@ -246,7 +246,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5772c | 0x6772c | `getActiveSkillDetailDataTotalCounter` | PORTADA | blade.c, blade.h |
 | 0x575f0 | 0x675f0 | `getActiveSkillRequireMp` | PORTADA | blade.c, blade.h |
 | 0x5809c | 0x6809c | `getBladeDataValue` | PORTADA | blade.c, blade.h |
-| 0x58608 | 0x68608 | `getBladeSkill` | FALTANTE | — |
+| 0x58608 | 0x68608 | `getBladeSkill` | PORTADA | blade.c, blade.h |
 | 0x584cc | 0x684cc | `getBladeSkillValue` | PORTADA | blade.c, blade.h |
 | 0x5c184 | 0x6c184 | `getBossSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
 | 0x5c0bc | 0x6c0bc | `getBossSkillReadyMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |

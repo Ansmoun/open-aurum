@@ -537,3 +537,13 @@ Golden: `tests/blade_test.py` +7 escenarios (arm tipo1/basico/desc,
 atc flag0/basico/desc, gmi ok/miss); espejo Python independiente con
 tdiv. gamedata_test valida MOVING_SKILL_DATA contra el ELF (77
 tablas). make 0 warnings; suite completa 0 FALLA.
+
+- **getBladeSkill @0x68608** (u34): prologo (s8)*unitIndexCount <= 1 ->
+  0 (unitIndexCount *(GOT 0x794c4) -> 0x111818, 3 B .bss). id = s16
+  unitIndex[1][2] (unitIndex *(GOT 0x79318) -> 0x11181c, 480 B .bss:
+  array de punteros a unidad; charIdx u16 @2). Busca en blade_tbl la
+  ULTIMA fila con id s16 @2 == id (6 filas, stride 0xa; el loop corre
+  las 6 sin cortar); sin match -> 0; tipo u16 @8 != type -> 0; si no
+  (s16)getBladeSkillValue(fila) (bl @0x68662). Callers: 6 via BL
+  (0x30328, 0x51bce, 0x51e60, 0x52c6e, 0x550c2, 0x550cc ELF; UI/juego
+  sin portar: sin wiring). Golden: bsk x5 (count1/match/tipo/miss/last).

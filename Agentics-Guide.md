@@ -52,7 +52,7 @@ el reloj del sandbox es el recurso escaso. Reglas v3:
 
 ### v3.3 REVISION por LOTE y merges del COORDINADOR
 - REVISION en el canal SOLO por lote: cada 3-4 unidades verdes
-  acumuladas o al congelar (3h35). Cuerpo: lista de unidades con addr
+  acumuladas o al congelar (7h05). Cuerpo: lista de unidades con addr
   asm + resultado de suite + `make all` + `make rayapp` OK.
 - El merge a `main` lo hace el COORDINADOR (o el corroborador SOLO si no
   hay coordinador). El agente productor NUNCA mergea su propio trabajo.

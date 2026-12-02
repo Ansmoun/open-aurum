@@ -2740,12 +2740,15 @@ int main(int argc, char **argv)
          * bdv/bsv/eff/sdv/gai/gpi. */
         if (argc < 4) { fprintf(stderr, "blade necesita <fn>\n"); return 2; }
         const char *bfn = argv[3];
-        int b_idx = 0, b_base = 0, b_recid = 0;
+        int b_idx = 0, b_base = 0, b_recid = 0, b_which = 2;
         static unsigned char bl_btbl[BLADE_TBL_ROWS * BLADE_TBL_STRIDE];
         static unsigned char bl_stbl[8 * BLADE_SKILL_TYPE_STRIDE];
         static unsigned char bl_atbl[BLADE_ACTIVE_ROWS * BLADE_ACTIVE_STRIDE];
         static unsigned char bl_ptbl[BLADE_PASSIVE_ROWS * BLADE_PASSIVE_STRIDE];
         static unsigned char bl_lvl[16], bl_slot[48], bl_bonus[48];
+        static unsigned char bl_rec[0x14 * 16 * 0x10];
+        static unsigned char bl_c4[16];
+        static unsigned char bl_c6[16 * 0x1a];
         static unsigned char bl_leader[0x98];
         memset(bl_leader, 0, sizeof bl_leader);
         bl_boss_val = 0;
@@ -2755,6 +2758,8 @@ int main(int argc, char **argv)
             const char *a = argv[i];
             if (!strncmp(a, "idx=", 4))
                 b_idx = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "which=", 6))
+                b_which = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "base=", 5))
                 b_base = (int)strtol(a + 5, 0, 0);
             else if (!strncmp(a, "recid=", 6))
@@ -2779,6 +2784,12 @@ int main(int argc, char **argv)
                 combo_parse_hex(a + 3, bl_slot, (int)sizeof bl_slot);
             else if (!strncmp(a, "bn=", 3))
                 combo_parse_hex(a + 3, bl_bonus, (int)sizeof bl_bonus);
+            else if (!strncmp(a, "rt=", 3))
+                combo_parse_hex(a + 3, bl_rec, (int)sizeof bl_rec);
+            else if (!strncmp(a, "c4=", 3))
+                combo_parse_hex(a + 3, bl_c4, (int)sizeof bl_c4);
+            else if (!strncmp(a, "c6=", 3))
+                combo_parse_hex(a + 3, bl_c6, (int)sizeof bl_c6);
             else if (!strncmp(a, "ld=", 3))
                 combo_parse_hex(a + 3, bl_leader, (int)sizeof bl_leader);
         }
@@ -2791,6 +2802,9 @@ int main(int argc, char **argv)
         benv.lvl_tbl = bl_lvl;
         benv.slot_tbl = bl_slot;
         benv.bonus_tbl = bl_bonus;
+        benv.rec_tbl = bl_rec;
+        benv.c4_tbl = bl_c4;
+        benv.c6_tbl = bl_c6;
         benv.leader = bl_leader;
         benv.is_boss = bl_boss;
         benv.enemy_type = bl_etype;
@@ -2800,7 +2814,8 @@ int main(int argc, char **argv)
         benv.set_damage_print = bl_dmgp;
 
         if (!strcmp(bfn, "bdv")) {
-            printf("BDV %d\n", blade_get_blade_data_value_lvl(&benv, b_idx));
+            printf("BDV %d\n",
+                   blade_get_blade_data_value(&benv, b_idx, b_which));
         } else if (!strcmp(bfn, "bsv")) {
             printf("BSV %d\n", blade_get_blade_skill_value(&benv, b_idx));
         } else if (!strcmp(bfn, "eff")) {

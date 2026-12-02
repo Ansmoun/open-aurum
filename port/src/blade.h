@@ -11,6 +11,10 @@
  *   lvl        *(0x89550)  nivel s8 por skill
  *   slot       *(0x89c04)  3 bytes por skill (tipo de ranura)
  *   bonus      *(0x89590)  3 bytes por skill (bonus)
+ *   rec        *(0x8956c)  registro (0x14*idx + lvl - 1), 0x10 B: tipo u16 @0xe
+ *   c4         *(0x8958c)  byte 0 = id de skill para el caso 4 (recursion)
+ *   c6         *(0x899b8)  sub-registros stride 0x1a: +4 s16 (caso 6),
+ *                          +6 s16 (caso 7), indexados por blade_tbl id @2
  */
 #ifndef BLADE_H
 #define BLADE_H
@@ -31,6 +35,9 @@ typedef struct BladeEnv {
     const unsigned char *lvl_tbl;
     const unsigned char *slot_tbl;
     const unsigned char *bonus_tbl;
+    const unsigned char *rec_tbl;
+    const unsigned char *c4_tbl;
+    const unsigned char *c6_tbl;
     unsigned char *leader;
 
     void *ud;
@@ -43,6 +50,7 @@ typedef struct BladeEnv {
 } BladeEnv;
 
 int blade_get_blade_data_value_lvl(const BladeEnv *env, int idx);
+int blade_get_blade_data_value(const BladeEnv *env, int idx, int which);
 int blade_get_blade_skill_value(const BladeEnv *env, int idx);
 void blade_set_blade_skill_effect(BladeEnv *env, const unsigned char *rec,
                                   unsigned char *target, int p3);

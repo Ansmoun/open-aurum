@@ -1099,3 +1099,199 @@ void ingamemenu_item_inven_key(InGameMenu *m)
     }
     /* default: epilogo @0x456d2 (pop), sin efecto. */
 }
+
+/* ---- unidad 6: inGameMenuItemInvenTouch @0x45d14 (Ghidra; ELF 0x35d14) -- */
+
+/* buttonInfoWindowTouch2 @0x45924 (Ghidra; ELF 0x35924), bl @0x45fde con
+ * r0 = *(int*)0x1ec188 + 0xa (ldr/adds @0x45fda..dc) y r1 = 0x1e (movs
+ * @0x45fd6). Ya portado como hook en shop.c (bl 0x35924 de ShopEnv). */
+static void do_biw_touch2(InGameMenu *m, int a, int b)
+{
+    m->biw_touch2_count++;
+    m->biw_touch2_a = a;
+    m->biw_touch2_b = b;
+    if (m->button_info_window_touch2)
+        m->button_info_window_touch2(a, b);
+}
+
+/* id (i16) en base + off: ldrsh [r3, r7] del original. */
+static int iitouch_id_at(const uint8_t *base, int off)
+{
+    return (int16_t)((uint16_t)base[off] | ((uint16_t)base[off + 1] << 8));
+}
+
+/* Cola comun @0x45ed8..f8 (llegan grid/page-up/page-down con id >= 0):
+ * *(int*)0x10eddc = 1 (str r2 @0x45ede), setButtonInfoIndex(0) (bl 0x39b5c
+ * @0x45ee2), setDrawItemInfoStartY2(0x3e) (bl 0x3cba0 @0x45ee8) y
+ * *(int*)0x10ea58 = r7 + 0x6a*(s8)*0x10ea51 (ldrsb/muls/adds/str
+ * @0x45eec..f8; cur re-leido DESPUES del update de 0x10ea51). */
+static void iitouch_common_tail(InGameMenu *m, int sym)
+{
+    m->g_10eddc = 1;                        /* str r2(1) @0x45ede */
+    m->button_info_index = 0;               /* movs r0,#0; bl 0x39b5c @0x45ee0..e2 */
+    set_draw_item_info_start_y2(m, 0x3e);   /* movs r0,#0x3e; bl 0x3cba0 @0x45ee6..e8 */
+    m->g_10ea58 = sym + 0x6a * (int)(int8_t)m->g_10ea51;
+}                                           /* ldrsb/muls/adds/str @0x45eec..f8 */
+
+/* inGameMenuItemInvenTouch @0x45d14 (ELF 0x35d14). r5 = getTouchEvent()
+ * @0x32e24 (bl 0x45d18: devuelve el ptr de la struct touch; x @+0,
+ * y @+4; verificado: ldr r0,[pool]->GOT; ldr r0,[r0]; bx lr).
+ * Pre-bloque @0x45d1e..4a: tab = (s8)*0x10ea3a (ptr salvado en sp[0x10]);
+ * r7 = records activos: tab 1 -> slot 0xfffff768 (0x122e08), tab 2 ->
+ * 0xfffff460 (0x120646), tab 0 -> 0xfffff434 (0x123b4a), otro -> r7 = 0
+ * (movs @0x45d36). readyTouchPress @0x32d60 (bl 0x45d4a): devuelve
+ * (touch[0x10] != 0) via subs/sbcs @0x22d68..6a; != 0 -> return.
+ * Todos los rects via closePointToRect @0x32fac (= isTouchInBox
+ * @0x22fac, INDEX 00032fac; w/h por pila). Detalle completo en
+ * docs/contract_ingamemenu.md SS11. */
+void ingamemenu_item_inven_touch(InGameMenu *m)
+{
+    const uint8_t *t, *base, *cnt;
+    int x, y, ry, i, cur, id, sym, off, count, tab;
+
+    if (m->touch_1066d0 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    t = m->touch_1066d0;
+    x = (int)((const uint32_t *)t)[0];      /* ldr r0,[r5] @0x45d5c */
+    y = (int)((const uint32_t *)t)[1];      /* ldr r1,[r5,#4] @0x45d5e */
+
+    /* pre-bloque @0x45d1e..4a (r7 = base; NO se recomputa despues). */
+    sym = iteminven_active_base(m, (int)(int8_t)m->g_10ea3a, &cnt, &base);
+
+    if (t[0x10] != 0)
+        return;                             /* bl 0x32d60; bne 0x45fe2 @0x45d4e..52 */
+
+    /* loop 1: 3 tabs @0x45d54..dd8 (r6 = 0..2, bx = 0x72 + r6*0x2d;
+     * retval de cada closePointToRect salvado en sp[0x14] @0x45d6c). */
+    for (i = 0; i < 3; i++) {
+        if (touch_in_box(x, y, 0x72 + i * 0x2d, 0x1b, 0x28, 0x28) != 0) {
+            m->g_10ea3a = (uint8_t)i;       /* strb @0x45d7e (0), 0x45d88 (1), 0x45d8e (2) */
+            sym = iteminven_active_base(m, i, &cnt, &base);
+            m->g_10ea51 = 0;                /* strb r0(0) @0x45d9c */
+            m->g_10ea3e = 0;                /* strb r0(0) @0x45da0 */
+            if (base == NULL)
+                return;                     /* AVISO: tab i no puede ser invalido */
+            id = iitouch_id_at(base, 0);    /* ldrsh [r5] @0x45da4 */
+            if (id < 0)                     /* cmp/blt @0x45da6..aa */
+                return;                     /* b 0x45fe2 SIN play */
+            m->g_10eddc = 1;                /* str r2(1) @0x45db2 */
+            m->button_info_index = 0;       /* movs r0,#0; bl 0x39b5c @0x45db4 */
+            set_draw_item_info_start_y2(m, 0x3e); /* movs/bl 0x3cba0 @0x45db8..ba */
+            m->g_10ea58 = sym + 0x6a * (int)(int8_t)m->g_10ea51;
+            return;                         /* ldrsb/muls/adds/str @0x45dbe..cc */
+        }
+    }
+
+    /* boton ordenar @0x45ddc..fa: r0 = sp[0x14] = retval 0 del ULTIMO
+     * closePointToRect del loop 1 (llegar aqui implica 3 llamadas sin
+     * hit; AVISO en el contract: r0 heredado de pila, no movs). */
+    if (touch_in_box(x, y, 0xa, 0x1b, 0x28, 0x28) != 0) {
+        do_sort_all_item_inven(m, 0);       /* ldr r0,[sp,#0x14]; bl 0x75b78 @0x45df4..f6 */
+        return;                             /* b 0x45fe2 @0x45dfa */
+    }
+
+    /* rejilla 4x4 @0x45dfe..e82 (r6 = 0..0xf; el retval del sort-button
+     * check (0) inicia el contador @0x45dfc). */
+    for (i = 0; i < 0x10; i++) {
+        if (touch_in_box(x, y, (i & 3) * 0x32 + 0x21,
+                         (i >> 2) * 0x28 + 0x65, 0x23, 0x23) != 0) {
+            m->g_10ea3e = (uint8_t)i;       /* strb @0x45e30 */
+            cur = (int)(int8_t)m->g_10ea51; /* ldrsb @0x45e38 */
+            /* division por 16 trunc hacia 0 @0x45e3a..40 (asrs/lsrs/adds/
+             * asrs) y lsls #4 @0x45e42; C: page = cur/16 (trunc). */
+            cur = (uint8_t)((uint8_t)i + (cur / 16) * 16); /* adds @0x45e44 */
+            m->g_10ea51 = (uint8_t)cur;     /* strb @0x45e4c */
+            m->g_10ea4e = (uint8_t)cur;     /* strb @0x45e50 */
+            m->g_10ea50 = (uint8_t)cur;     /* strb @0x45e56 */
+            if (m->g_10ea3b != 1)           /* ldrb+cmp #1 @0x45e5c..64 */
+                return;                     /* b 0x45fe2 @0x45e66 */
+            if (base == NULL)
+                return;                     /* AVISO: tab invalido -> r7 = 0 */
+            off = (int)(int8_t)(uint8_t)cur * 0x6a; /* sxtb/muls @0x45e68..6e */
+            id = iitouch_id_at(base, off);  /* ldrsh [r3,r7] @0x45e70 */
+            if (id < 0)                     /* cmp/blt @0x45e72..76 */
+                return;                     /* b 0x45fe2 */
+            iitouch_common_tail(m, sym);    /* @0x45e78 -> 0x45ede */
+            return;                         /* b 0x45fe2 @0x45efa */
+        }
+    }
+
+    /* pagina -0x10 @0x45e84..fa: ry = isPad() ? *(int*)0x1ec184 + 0x78 :
+     * 0x11a (bl 0x7c090 @0x45e84; movs r3,#0x8d; lsls #1 @0x45e96..98);
+     * rect (0xb, ry-0x14, 0x28, 0x28) (subs #0x14 @0x45ea0). */
+    ry = (m->is_pad != 0) ? m->screen_b + 0x78 : 0x11a;
+    if (touch_in_box(x, y, 0xb, ry - 0x14, 0x28, 0x28) != 0) {
+        cur = (int)(int8_t)m->g_10ea51;     /* ldrb+sxtb @0x45eb4..b8 */
+        if (cur <= 0xf)                     /* cmp #0xf; bgt @0x45eba..be */
+            return;                         /* b 0x45fe2 @0x45ebe */
+        cur = (uint8_t)(cur - 0x10);        /* subs/strb @0x45ec0..c6 */
+        m->g_10ea51 = (uint8_t)cur;
+        if (base == NULL)
+            return;                         /* AVISO: tab invalido -> r7 = 0 */
+        off = (int)(int8_t)(uint8_t)cur * 0x6a; /* sxtb/muls @0x45ec8..cc */
+        id = iitouch_id_at(base, off);      /* ldrsh [r3,r7] @0x45ed0 */
+        if (id >= 0)                        /* cmp/bge @0x45ed2..d4 */
+            iitouch_common_tail(m, sym);    /* @0x45ed8 -> 0x45ede */
+        return;
+    }
+
+    /* pagina +0x10 @0x45efc..f72: mismo ry; rect (0xd1, ry-0x14, 0x28,
+     * 0x28). Sin hit -> boton salir (subs r6,r0,#0; beq 0x45f74
+     * @0x45f24..26; r6 = 0 en todo el camino de salida). */
+    ry = (m->is_pad != 0) ? m->screen_b + 0x78 : 0x11a;
+    if (touch_in_box(x, y, 0xd1, ry - 0x14, 0x28, 0x28) != 0) {
+        /* count segun tab (sp[0x10] = ptr 0x10ea3a; slots 0xfffff5f4/
+         * 0xfffff45c/0xfffff444 @0x45f2c..4a; tab invalido -> r2 = 0
+         * via movs @0x45f38). */
+        tab = (int)(int8_t)m->g_10ea3a;
+        if (tab == 1)                       /* cmp r2,#1 beq @0x45f30..32 */
+            cnt = m->cnt_122e06;
+        else if (tab == 2)                  /* cmp r3,#2 beq @0x45f34..36 */
+            cnt = m->cnt_120644;
+        else if (tab == 0)                  /* cmp r3,#0 bne @0x45f3a..3c */
+            cnt = m->cnt_123b48;
+        else
+            cnt = NULL;
+        count = (cnt != NULL) ? (int)(int8_t)*cnt : 0;
+        cur = (int)(int8_t)m->g_10ea51;     /* ldrb+sxtb @0x45f56..5a */
+        if (cur >= count - 0x10)            /* subs/cmp/bge @0x45f54..5e */
+            return;                         /* b 0x45fe2 @0x45f5e */
+        cur = (uint8_t)(cur + 0x10);        /* adds/strb @0x45f60..66 */
+        m->g_10ea51 = (uint8_t)cur;
+        if (base == NULL)
+            return;                         /* AVISO: tab invalido -> r7 = 0 */
+        off = (int)(int8_t)(uint8_t)cur * 0x6a; /* sxtb/muls @0x45f68..6c */
+        id = iitouch_id_at(base, off);      /* ldrsh [r3,r7] @0x45f70 */
+        if (id >= 0)                        /* b 0x45ed2; cmp/bge */
+            iitouch_common_tail(m, sym);    /* @0x45ed8 -> 0x45ede */
+        return;
+    }
+
+    /* boton salir @0x45f74..b4: rect (scrwidth-0x24, screen_b -
+     * (scrheight>>1)+4, 0x1f, 0x1f) (slots 0xfffff344/0xfffff360/
+     * 0xfffff34c -> 0x1ec190/0x1ec184/0x1ec18c @0x45f74..92; w/h = 0x1f
+     * en pila @0x45f90..94). */
+    if (touch_in_box(x, y, m->scrwidth - 0x24,
+                     m->screen_b - (m->scrheight >> 1) + 4,
+                     0x1f, 0x1f) != 0) {
+        m->pending_play_status = 4;         /* movs r0,#4; bl 0x32850 @0x45f9e..a0 */
+        ingamemenu_change(m, 0x1c, 0);      /* r1 = r6 = 0 @0x45fa4..a8 */
+        do_play(m, 0x1b, 0);                /* movs r0,#0x1b @0x45fac..b0 */
+        return;                             /* b 0x45fe2 @0x45fb4 */
+    }
+
+    /* cola sin hit @0x45fb6..e0: gate *(int*)0x10eddc == 1 (ldr/cmp/bne
+     * @0x45fbc..e); id = ldrsh [r7 + 0x6a*(s8)*0x10ea51] @0x45fc8..d0;
+     * id < 0 -> return; si no buttonInfoWindowTouch2 @bl 0x45fde con
+     * r0 = *(int*)0x1ec188 + 0xa (screen_a) y r1 = 0x1e. */
+    if (m->g_10eddc != 1)
+        return;
+    if (base == NULL)
+        return;                             /* AVISO: tab invalido -> r7 = 0 */
+    cur = (int)(int8_t)m->g_10ea51;         /* ldrb+sxtb @0x45fc6..ca */
+    off = cur * 0x6a;                       /* muls @0x45fcc */
+    id = iitouch_id_at(base, off);          /* ldrsh [r3,r7] @0x45fce */
+    if (id < 0)                             /* cmp/blt @0x45fd0..2 */
+        return;
+    do_biw_touch2(m, m->screen_a + 0xa, 0x1e); /* @0x45fd4..e0 */
+}

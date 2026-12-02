@@ -27,6 +27,20 @@
  *   ingm iikey <status> <bkey> <kc> <tab> <a3b> <a51>
  *              <c0> <c1> <c2> <id0> <id1> <id2>
  *
+ * Modo unidad 6 (inGameMenuItemInvenTouch @0x45d14):
+ *   ingm iitouch <tx> <ty> <tstate> <pad> <tab> <a3b> <a51> <eddc>
+ *              <sA> <sB> <sW> <sH> <c0> <c1> <c2> <id0> <id1> <id2>
+ *
+ *   tx/ty/tstate: struct touch *(0x1066d0) (readyTouchPress @0x32d60
+ *   = (tstate != 0)). pad: isPad() @0x7c090 (0 = no pad).
+ *   tab: 0x10ea3a (lista activa: 0=records, 1=stuff, 2=card). a3b:
+ *   0x10ea3b (gate u8 de la rejilla). a51: 0x10ea51 (cursor u8, s8).
+ *   eddc: 0x10eddc inicial. sA/sB/sW/sH: *(0x1ec188)/(*(0x1ec184))/
+ *   (*(0x1ec190))/(*(0x1ec18c)) (screen_a/screen_b/scrwidth/scrheight).
+ *   c0/c1/c2: counts (s8) de las 3 paginas. id0/id1/id2: i16 inyectado
+ *   en base_p + k*0x6a para TODO k = -128..127 (cualquier ldrsh
+ *   [base + (s8)cur*0x6a] del original devuelve el mismo id).
+ *
  *   tab: 0x10ea3a (lista activa: 0=records, 1=stuff, 2=card).
  *   a3b: 0x10ea3b (gate u8 de cursores/select/change).
  *   a51: 0x10ea51 (cursor u8, leido como s8).
@@ -338,6 +352,82 @@ static int run_iikey_mode(int argc, char **argv)
     return 0;
 }
 
+/* ---- modo unidad 6 (inGameMenuItemInvenTouch @0x45d14) ----
+ * ingm iitouch <tx> <ty> <tstate> <pad> <tab> <a3b> <a51> <eddc>
+ *            <sA> <sB> <sW> <sH> <c0> <c1> <c2> <id0> <id1> <id2> */
+static int run_iitouch_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[18], i, p;
+
+    if (argc != 20) {
+        fprintf(stderr, "uso: %s iitouch tx ty tstate pad tab a3b a51 "
+                "eddc sA sB sW sH c0 c1 c2 id0 id1 id2\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 18; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[2] < 0 || v[2] > 0xff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < 0 || v[5] > 0xff ||
+        v[6] < 0 || v[6] > 0xff ||
+        v[12] < 0 || v[12] > 0xff || v[13] < 0 || v[13] > 0xff ||
+        v[14] < 0 || v[14] > 0xff ||
+        v[15] < -0x8000 || v[15] > 0x7fff ||
+        v[16] < -0x8000 || v[16] > 0x7fff ||
+        v[17] < -0x8000 || v[17] > 0x7fff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    for (p = 0; p < 3; p++) {
+        unsigned char *base = g_iipage[p] + 0x4000;
+        int k;
+
+        memset(g_iipage[p], 0, sizeof g_iipage[p]);
+        base[-2] = (unsigned char)v[12 + p];
+        for (k = -128; k < 128; k++)
+            *(int16_t *)(base + k * 0x6a) = (int16_t)v[15 + p];
+    }
+
+    memset(g_touch, 0, sizeof g_touch);
+    *(int *)(g_touch + 0) = v[0];
+    *(int *)(g_touch + 4) = v[1];
+    g_touch[0x10] = (unsigned char)v[2];
+
+    m = ingamemenu_init();
+    m->touch_1066d0 = g_touch;
+    m->is_pad = v[3];
+    m->g_10ea3a = (uint8_t)v[4];
+    m->g_10ea3b = (uint8_t)v[5];
+    m->g_10ea51 = (uint8_t)v[6];
+    m->g_10eddc = v[7];
+    m->screen_a = v[8];
+    m->screen_b = v[9];
+    m->scrwidth = v[10];
+    m->scrheight = v[11];
+    m->cnt_123b48 = g_iipage[0] + 0x3ffe;
+    m->rec_123b4a = g_iipage[0] + 0x4000;
+    m->cnt_122e06 = g_iipage[1] + 0x3ffe;
+    m->base_122e08 = g_iipage[1] + 0x4000;
+    m->cnt_120644 = g_iipage[2] + 0x3ffe;
+    m->base_120646 = g_iipage[2] + 0x4000;
+
+    ingamemenu_item_inven_touch(m);
+
+    printf("eddc=%d a3a=%u a3b=%u a3e=%u a51=%u a4e=%u a50=%u ptr=%d "
+           "diy2=%d binfo=%d pstat=%d igs=%u\n",
+           m->g_10eddc, m->g_10ea3a, m->g_10ea3b, m->g_10ea3e,
+           m->g_10ea51, m->g_10ea4e, m->g_10ea50, m->g_10ea58,
+           m->scroll_start_y2, m->button_info_index,
+           m->pending_play_status, m->in_game_status);
+    printf("sortn=%d sortp=%d biwt=%d biwta=%d biwtb=%d play=%d,%d,%d\n",
+           m->sort_all_item_inven_count, m->sort_all_item_inven_param,
+           m->biw_touch2_count, m->biw_touch2_a, m->biw_touch2_b,
+           m->play_count, m->last_play_id, m->last_play_flag);
+    ingamemenu_free(m);
+    return 0;
+}
+
 static int hexval(char c)
 {
     if (c >= '0' && c <= '9')
@@ -362,6 +452,8 @@ int main(int argc, char **argv)
         return run_eqkey_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "iikey") == 0)
         return run_iikey_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "iitouch") == 0)
+        return run_iitouch_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

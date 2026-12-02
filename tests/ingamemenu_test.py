@@ -800,6 +800,150 @@ def mirror_iikey(status, bkey, kc, tab, a3b, a51, counts, ids):
     return out()
 
 
+# ----------------------------------------- unidad 6: ItemInvenTouch @0x35d14
+def run_iitouch(tx, ty, tstate, pad, tab, a3b, a51, eddc, sA, sB, sW, sH,
+                counts, ids):
+    args = ([BIN, "iitouch", str(tx), str(ty), str(tstate), str(pad),
+             str(tab), str(a3b), str(a51), str(eddc), str(sA), str(sB),
+             str(sW), str(sH)] + [str(c) for c in counts] +
+            [str(x) for x in ids])
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (tx, ty, tab, r.stderr)
+    return r.stdout
+
+
+def mirror_iitouch(tx, ty, tstate, pad, tab, a3b, a51, eddc, sA, sB,
+                   sW, sH, counts, ids):
+    """Espejo 1:1 de inGameMenuItemInvenTouch @ELF 0x35d14. Los ids[p]
+    se inyectan en TODAS las posiciones base + k*0x6a (k = -128..127),
+    asi que cualquier ldrsh [base + (s8)cur*0x6a] devuelve ids[p]."""
+    tab_s = s8(tab)
+    sym = SYM_BASE.get(tab_s, 0)
+
+    g = st_new([0] * 10)
+    g["a3a"] = u8(tab)
+    g["a3b"] = u8(a3b)
+    g["ea51"] = u8(a51)
+    g["eddc"] = eddc
+    sortn = sortp = 0
+    biwt = biwta = biwtb = 0
+    plays = []
+    pstat = 0
+
+    def out():
+        return {"eddc": g["eddc"], "a3a": g["a3a"], "a3b": g["a3b"],
+                "a3e": g["a3e"], "a51": g["ea51"], "a4e": g["ea4e"],
+                "a50": g["ea50"], "ptr": g["ptr"], "diy2": g["scroll"],
+                "binfo": g["binfo"], "pstat": pstat, "igs": g["status"],
+                "sortn": sortn, "sortp": sortp, "biwt": biwt,
+                "biwta": biwta, "biwtb": biwtb,
+                "play": plays[0] if plays else [0, 0, 0]}
+
+    def tail():
+        g["eddc"] = 1                            # str r2(1) @0x45ede
+        g["binfo"] = 0                           # bl 0x39b5c @0x45ee2
+        g["scroll"] = 0x3E                       # bl 0x3cba0 @0x45ee8
+        g["ptr"] = sym + 0x6A * s8(g["ea51"])    # @0x45eec..f8
+
+    if tstate != 0:                              # bl 0x32d60 @0x45d4a
+        return out()
+
+    # loop 1: 3 tabs @0x45d54..dd8
+    hit = -1
+    for i in range(3):
+        if touch_in_box(tx, ty, 0x72 + i * 0x2D, 0x1B, 0x28, 0x28) != 0:
+            hit = i
+            break
+    if hit >= 0:
+        g["a3a"] = u8(hit)                       # strb @0x45d7e/88/8e
+        sym = SYM_BASE[hit]
+        g["ea51"] = 0                            # strb @0x45d9c
+        g["a3e"] = 0                             # strb @0x45da0
+        if ids[hit] < 0:                         # ldrsh [r5]/blt @0x45da4..aa
+            return out()                         # SIN play
+        g["eddc"] = 1                            # str @0x45db2
+        g["binfo"] = 0                           # bl 0x39b5c @0x45db4
+        g["scroll"] = 0x3E                       # bl 0x3cba0 @0x45dba
+        g["ptr"] = sym                           # + 0x6A * s8(0) @0x45dbe..cc
+        return out()
+
+    # boton ordenar @0x45ddc..fa (r0 = sp[0x14] = 0)
+    if touch_in_box(tx, ty, 0xA, 0x1B, 0x28, 0x28) != 0:
+        sortn, sortp = 1, 0                      # bl 0x75b78 @0x45df6
+        return out()
+
+    # rejilla 4x4 @0x45dfe..e82
+    ghit = -1
+    for i in range(0x10):
+        if touch_in_box(tx, ty, (i & 3) * 0x32 + 0x21,
+                        (i >> 2) * 0x28 + 0x65, 0x23, 0x23) != 0:
+            ghit = i
+            break
+    if ghit >= 0:
+        g["a3e"] = u8(ghit)                      # strb @0x45e30
+        cur = s8(g["ea51"])                      # ldrsb @0x45e38
+        page = cur // 16 if cur >= 0 else -((-cur) // 16)  # trunc @0x45e3a..40
+        g["ea51"] = u8(ghit + page * 16)         # adds/u8 @0x45e44..4c
+        g["ea4e"] = g["ea51"]                    # strb @0x45e50
+        g["ea50"] = g["ea51"]                    # strb @0x45e56
+        if g["a3b"] != 1 or sym == 0:            # cmp #1 @0x45e5c..64; AVISO
+            return out()
+        if ids[tab_s] < 0:                       # ldrsh/blt @0x45e70..76
+            return out()
+        tail()                                   # @0x45e78 -> 0x45ede
+        return out()
+
+    # pagina -0x10 @0x45e84..fa
+    ry = (sB + 0x78) if pad != 0 else 0x11A      # bl 0x7c090 @0x45e84
+    if touch_in_box(tx, ty, 0xB, ry - 0x14, 0x28, 0x28) != 0:
+        cur = s8(g["ea51"])
+        if cur <= 0xF:                           # cmp/bgt @0x45eba..be
+            return out()
+        g["ea51"] = u8(cur - 0x10)               # subs/strb @0x45ec0..c6
+        if sym == 0:                             # AVISO tab invalido
+            return out()
+        if ids[tab_s] >= 0:                      # cmp/bge @0x45ed2..d4
+            tail()
+        return out()
+
+    # pagina +0x10 @0x45efc..f72
+    ry = (sB + 0x78) if pad != 0 else 0x11A      # bl 0x7c090 @0x45efc
+    if touch_in_box(tx, ty, 0xD1, ry - 0x14, 0x28, 0x28) != 0:
+        if tab_s == 1:                           # @0x45f2c..4a
+            count = s8(counts[1])
+        elif tab_s == 2:
+            count = s8(counts[2])
+        elif tab_s == 0:
+            count = s8(counts[0])
+        else:
+            count = 0                            # movs r2,#0 @0x45f38
+        cur = s8(g["ea51"])
+        if cur >= count - 0x10:                  # subs/cmp/bge @0x45f54..5e
+            return out()
+        g["ea51"] = u8(cur + 0x10)               # adds/strb @0x45f60..66
+        if sym == 0:                             # AVISO tab invalido
+            return out()
+        if ids[tab_s] >= 0:                      # via 0x45ed2
+            tail()
+        return out()
+
+    # boton salir @0x45f74..b4
+    if touch_in_box(tx, ty, sW - 0x24, sB - (sH >> 1) + 4,
+                    0x1F, 0x1F) != 0:
+        pstat = 4                                # bl 0x32850 @0x45fa0
+        mirror_change(g, 0x1C, 0, [0] * 10, bytes(0xB0))  # bl 0x3cbb0
+        plays.append([1, 0x1B, 0])               # bl 0x68a20 @0x45fb0
+        return out()
+
+    # cola sin hit @0x45fb6..e0
+    if g["eddc"] != 1 or sym == 0:               # cmp #1/bne @0x45fbc..e
+        return out()
+    if ids[tab_s] < 0:                           # ldrsh/blt @0x45fce..d2
+        return out()
+    biwt, biwta, biwtb = 1, sA + 0xA, 0x1E       # bl 0x45924 @0x45fde
+    return out()
+
+
 def run_eqkey(status, bkey, kc, a3e, e98b, item_id):
     args = [BIN, "eqkey", str(status), str(bkey), str(kc), str(a3e),
             str(e98b), str(item_id)]
@@ -1149,6 +1293,7 @@ def main():
     # ---------------- unidad 5: inGameMenuItemInvenKey @0x3543c
     C50 = (0x50, 0x20, 0x60)          # uvar5: tab0 0x14, tab1 8, tab2 0x18
     CNEG = (0xFF, 0x83, 0x00)         # counts s8 -1/-125/0 (div trunc)
+    IDP = (5, -7, 9)                  # ids por pagina (uno < 0)
     IIKEY = [
         # gates
         (1, 1, -3, 0, 1, 3, C50, (5, -7, 9)),
@@ -1235,6 +1380,108 @@ def main():
         status, bkey, kc, tab, a3b, a51, counts, ids = case
         got = parse(run_iikey(status, bkey, kc, tab, a3b, a51, counts, ids))
         exp = mirror_iikey(status, bkey, kc, tab, a3b, a51, counts, ids)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # ---------------- unidad 6: inGameMenuItemInvenTouch @0x35d14
+    #    rects: tabs (0x72+i*0x2d, 0x1b, 0x28, 0x28); sort (0xa, 0x1b);
+    #    celdas ((i&3)*0x32+0x21, (i>>2)*0x28+0x65, 0x23, 0x23);
+    #    paginas (0xb/0xd1, ry-0x14, 0x28, 0x28) con ry = 0x11a o
+    #    sB+0x78 (pad); salir (sW-0x24, sB-(sH>>1)+4, 0x1f, 0x1f).
+    IITOUCH = [
+        # estado del touch != 0: sin efecto (gate @0x45d4a..52)
+        (0x86, 0x2F, 1, 0, 0, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        (0x1E, 0x2F, 0x80, 0, 0, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        # loop 1 tabs: hit tab0/1/2, bordes inclusive, id<0 por tab, fuera
+        (0x86, 0x2F, 0, 0, 1, 3, 0x55, 0, 480, 320, 480, 320, C50, IDP),
+        (0x72, 0x1B, 0, 0, 5, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        (0x9A, 0x43, 0, 0, 2, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        (0xB3, 0x2F, 0, 0, 0, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        (0xE0, 0x2F, 0, 0, 1, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        (0x86, 0x2F, 0, 0, 1, 3, 5, 2, 480, 320, 480, 320, C50,
+         (-7, 5, 9)),
+        (0xB3, 0x2F, 0, 0, 1, 3, 5, 2, 480, 320, 480, 320, C50,
+         (5, -7, 9)),
+        (0xE0, 0x2F, 0, 0, 1, 3, 5, 2, 480, 320, 480, 320, C50,
+         (5, -7, -32768)),
+        (0x71, 0x2F, 0, 0, 1, 3, 5, 0, 480, 320, 480, 320, C50, IDP),
+        (0x86, 0x1A, 0, 0, 1, 3, 5, 0, 480, 320, 480, 320, C50, IDP),
+        (0x9B, 0x2F, 0, 0, 1, 3, 5, 0, 480, 320, 480, 320, C50, IDP),
+        # sort: hit, bordes, fuera
+        (0x1E, 0x2F, 0, 0, 0, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        (0xA, 0x1B, 0, 0, 0, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        (0x32, 0x43, 0, 0, 0, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        (0x33, 0x2F, 0, 0, 0, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        # grid: celdas 0/5/15, page wrap de a51 (0xFF/0x80), gate a3b,
+        # id<0, tab invalido, fuera
+        (0x32, 0x76, 0, 0, 0, 1, 0x24, 0, 480, 320, 480, 320, C50, IDP),
+        (0x64, 0x9E, 0, 0, 1, 1, 0x24, 0, 480, 320, 480, 320, C50, IDP),
+        (0x128, 0xF2, 0, 0, 2, 1, 0x24, 0, 480, 320, 480, 320, C50, IDP),
+        (0x21, 0x65, 0, 0, 0, 1, 0xFF, 0, 480, 320, 480, 320, C50, IDP),
+        (0x44, 0x88, 0, 0, 0, 1, 0x80, 0, 480, 320, 480, 320, C50, IDP),
+        (0x32, 0x76, 0, 0, 0, 0, 0x24, 0, 480, 320, 480, 320, C50, IDP),
+        (0x32, 0x76, 0, 0, 0, 2, 0x24, 0, 480, 320, 480, 320, C50, IDP),
+        (0x32, 0x76, 0, 0, 0, 1, 0x24, 0, 480, 320, 480, 320, C50,
+         (-7, 5, 9)),
+        (0x32, 0x76, 0, 0, 0x55, 1, 0x24, 0, 480, 320, 480, 320, C50,
+         IDP),
+        (0x21, 0x64, 0, 0, 0, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        (0x20, 0x76, 0, 0, 0, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        # pagina -0x10: no-pad y pad, cur <= 0xF, bordes, id<0, inválido
+        (0x1F, 0x11A, 0, 0, 0, 1, 0x20, 0, 480, 320, 480, 320, C50, IDP),
+        (0xB, 0x106, 0, 0, 0, 1, 0x20, 0, 480, 320, 480, 320, C50, IDP),
+        (0x33, 0x12E, 0, 0, 0, 1, 0x20, 0, 480, 320, 480, 320, C50, IDP),
+        (0x1F, 0x11A, 0, 0, 0, 1, 0x0F, 0, 480, 320, 480, 320, C50, IDP),
+        (0x1F, 0x11A, 0, 0, 0, 1, 0x90, 0, 480, 320, 480, 320, C50, IDP),
+        (0x1F, 0x1A8, 0, 1, 0, 1, 0x20, 0, 480, 320, 480, 320, C50, IDP),
+        (0x1F, 0x11A, 0, 0, 0, 1, 0x20, 0, 480, 320, 480, 320, C50,
+         (-7, 5, 9)),
+        (0x1F, 0x11A, 0, 0, 0x55, 1, 0x20, 0, 480, 320, 480, 320, C50,
+         IDP),
+        (0x1F, 0x12F, 0, 0, 0, 1, 0x20, 0, 480, 320, 480, 320, C50, IDP),
+        # pagina +0x10: counts por tab, limites exactos, CNEG, invalido, pad
+        (0xE5, 0x11A, 0, 0, 0, 1, 0, 0, 480, 320, 480, 320, C50, IDP),
+        (0xE5, 0x11A, 0, 0, 0, 1, 0x3F, 0, 480, 320, 480, 320, C50, IDP),
+        (0xE5, 0x11A, 0, 0, 0, 1, 0x40, 0, 480, 320, 480, 320, C50, IDP),
+        (0xE5, 0x11A, 0, 0, 1, 1, 0x0F, 0, 480, 320, 480, 320, C50, IDP),
+        (0xE5, 0x11A, 0, 0, 1, 1, 0x10, 0, 480, 320, 480, 320, C50, IDP),
+        (0xE5, 0x11A, 0, 0, 2, 1, 0x4F, 0, 480, 320, 480, 320, C50, IDP),
+        (0xE5, 0x11A, 0, 0, 0, 1, 0x80, 0, 480, 320, 480, 320, CNEG,
+         IDP),
+        (0xE5, 0x11A, 0, 0, 0x55, 1, 0x80, 0, 480, 320, 480, 320, C50,
+         IDP),
+        (0xE5, 0x11A, 0, 0, 0, 1, 0x80, 0, 480, 320, 480, 320, C50,
+         (-7, 5, 9)),
+        (0xE5, 0x1A8, 0, 1, 0, 1, 0, 0, 480, 320, 480, 320, C50, IDP),
+        (0xD1, 0x106, 0, 0, 0, 1, 0, 0, 480, 320, 480, 320, C50, IDP),
+        (0xF9, 0x12E, 0, 0, 0, 1, 0, 0, 480, 320, 480, 320, C50, IDP),
+        # boton salir: hit, bordes, fuera, con pantalla distinta
+        (0x1D7, 0xB3, 0, 0, 0, 1, 3, 1, 480, 320, 480, 320, C50, IDP),
+        (0x1C8, 0xA4, 0, 0, 0, 1, 3, 1, 480, 320, 480, 320, C50, IDP),
+        (0x1E7, 0xC3, 0, 0, 0, 1, 3, 1, 480, 320, 480, 320, C50, IDP),
+        (0x1C7, 0xB3, 0, 0, 0, 1, 3, 1, 480, 320, 480, 320, C50, IDP),
+        (0x1D7, 0xC4, 0, 0, 0, 1, 3, 1, 480, 320, 480, 320, C50, IDP),
+        (0x137, 0x8B, 0, 0, 0, 1, 3, 1, 480, 320, 320, 240, C50, IDP),
+        (0x128, 0x7C, 0, 0, 0, 1, 3, 1, 480, 320, 320, 240, C50, IDP),
+        (0x1D7, 0xB3, 0, 0, 0, 0, 3, 1, 480, 320, 480, 320, C50, IDP),
+        # cola sin hit: eddc==1 + id>=0 -> biwt; eddc 0/2, id<0, inválido
+        (0x200, 0x140, 0, 0, 0, 1, 3, 1, 480, 320, 480, 320, C50, IDP),
+        (0x200, 0x140, 0, 0, 0, 1, 3, 0, 480, 320, 480, 320, C50, IDP),
+        (0x200, 0x140, 0, 0, 0, 1, 3, 2, 480, 320, 480, 320, C50, IDP),
+        (0x200, 0x140, 0, 0, 0, 1, 3, 1, 480, 320, 480, 320, C50,
+         (-7, 5, 9)),
+        (0x200, 0x140, 0, 0, 0x55, 1, 3, 1, 480, 320, 480, 320, C50,
+         IDP),
+        (0x200, 0x140, 0, 0, 0, 1, 0x80, 1, 480, 320, 480, 320, C50,
+         IDP),
+    ]
+    for case in IITOUCH:
+        (tx, ty, tstate, pad, tab, a3b, a51, eddc, sA, sB, sW, sH,
+         counts, ids) = case
+        got = parse(run_iitouch(tx, ty, tstate, pad, tab, a3b, a51, eddc,
+                                sA, sB, sW, sH, counts, ids))
+        exp = mirror_iitouch(tx, ty, tstate, pad, tab, a3b, a51, eddc,
+                             sA, sB, sW, sH, counts, ids)
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 

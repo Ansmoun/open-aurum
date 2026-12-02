@@ -95,6 +95,36 @@
  *    0x10ea3e = (cur & 0x8000000f >= 0) ? cur & 0xf : cur % 16 (C).
  *    Ancla GOT r4 = word(ELF 0x356d4) + 0x45446 = 0x79eb4 (misma ancla
  *    de la unidad 4).
+ *
+ * Unidad 6 (inGameMenuItemInvenTouch @0x45d14, ELF 0x35d14): dispatcher
+ *    de touch de la lista de items. Pre-bloque @0x45d1e..4a: r7 = records
+ *    activos segun (s8)0x10ea3a (0=0x123b4a slot 0xfffff434, 1=0x122e08
+ *    slot 0xfffff768, 2=0x120646 slot 0xfffff460, otro -> r7 = 0);
+ *    readyTouchPress @0x32d60 (bl 0x45d4a) = (touch[0x10] != 0) ->
+ *    return. Loop 1 @0x45d54..dd8: 3 tabs (0x72+i*0x2d, 0x1b, 0x28,
+ *    0x28); hit -> 0x10ea3a = i, base = base_i, 0x10ea51 = 0,
+ *    0x10ea3e = 0, id = ldrsh [base] (id<0 -> return SIN play), cola
+ *    comun @0x45ed8..f8. Boton ordenar @0x45ddc..fa: (0xa, 0x1b, 0x28,
+ *    0x28) -> sortAllItemInven(0) (r0 = residuo sp[0x14] = retval 0 del
+ *    ultimo closePointToRect del loop 1). Rejilla 4x4 @0x45dfe..e82: 16
+ *    celdas ((i&3)*0x32+0x21, (i>>2)*0x28+0x65, 0x23, 0x23); hit ->
+ *    0x10ea3e = i, cur = (u8)(i + ((s8)cur/16 trunc)*16) escrito en
+ *    0x10ea51/4e/50, gate 0x10ea3b==1 (cmp byte @0x45e62), id>=0 -> cola
+ *    comun. Pagina -0x10 @0x45e84..fa: ry = isPad() ? *(0x1ec184)+0x78 :
+ *    0x11a (bl 0x7c090 @0x45e84), rect (0xb, ry-0x14, 0x28, 0x28); hit
+ *    -> si (s8)cur <= 0xf return; cur = (u8)(cur-0x10); id>=0 -> cola.
+ *    Pagina +0x10 @0x45efc..f72: rect (0xd1, ry-0x14, 0x28, 0x28); hit
+ *    -> count segun tab (invalido -> count = 0 via movs r2,#0 @0x45f38);
+ *    si (s8)cur >= (s8)count-0x10 return; cur = (u8)(cur+0x10); id>=0 ->
+ *    cola. Boton salir @0x45f74..b4: rect (scrwidth-0x24, screen_b -
+ *    (scrheight>>1)+4, 0x1f, 0x1f) (slots 0xfffff344/0xfffff360/
+ *    0xfffff34c -> 0x1ec190/0x1ec184/0x1ec18c); hit -> setGamePlayStatus
+ *    (4) @bl 0x32850 + changeInGameMenu(0x1c,0) @bl 0x3cbb0 (r1 = r6 = 0,
+ *    subs r6,r0,#0 @0x45f24) + play(0x1b,0) @bl 0x68a20. Sin hit: gate
+ *    eddc==1 @0x45fbc..e + id>=0 -> buttonInfoWindowTouch2(*(0x1ec188)+
+ *    0xa, 0x1e) @bl 0x45fde (0x1ec188 = screen_a via slot 0xfffff35c).
+ *    Ancla GOT r4 = word(ELF 0x35fe8) + 0x45d26 = 0x79eb4 (misma ancla
+ *    de las unidades 4/5).
  * 2 mas el status 0x10eddc). Ancla GOT r4 = word(ELF 0x35904) + 0x35726
  * = 0x79eb4 (semantica ADD Rd, PC = instr+4 sin alinear; ver contrato
  * SS8). Jumptables case_uqi: jt1 @ELF 0x357ba (lr=0x357ba; targets
@@ -194,6 +224,9 @@ struct InGameMenu {
     int screen_b;                /* *0x1ec184 (default 320) */
     int scrwidth;                /* *0x1ec190 (default 480) */
     int scrheight;               /* *0x1ec18c (default 320) */
+    int is_pad;                  /* isPad() @0x7c090 (bl 0x45e84/0x45efc,
+                                  * unidad 6); 0 = no pad (unidad 3:
+                                  * shop.h lleva el mismo patron). */
 
     /* structs externas inyectables (espejos de bytes) */
     const uint8_t *hero;         /* struct heroe @0x11e872 (lee i16+0x13e) */
@@ -246,6 +279,13 @@ struct InGameMenu {
                                                     * portado en inventory.c
                                                     * (cableado COORDINADOR) */
 
+    /* hooks de la unidad 6 (bl directos en @0x45d14) */
+    void (*button_info_window_touch2)(int a, int b); /* @0x45924 (bl 0x45fde;
+                                                    * r0 = *(int*)0x1ec188+0xa
+                                                    * @0x45fda..dc, r1 = 0x1e);
+                                                    * ya portado en shop.c
+                                                    * como hook de ShopEnv */
+
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
 #define INGAMEMENU_STR_KEY_1955 0x75ed2
@@ -275,6 +315,11 @@ struct InGameMenu {
     int sort_all_item_inven_count; /* llamadas a sortAllItemInven @0x75b78 */
     int sort_all_item_inven_param; /* r0 de la ultima llamada (siempre 0) */
 
+    /* registro de llamadas de la unidad 6 (para golden) */
+    int biw_touch2_count;        /* llamadas a buttonInfoWindowTouch2 */
+    int biw_touch2_a;            /* r0 = *(int*)0x1ec188 + 0xa */
+    int biw_touch2_b;            /* r1 = 0x1e */
+
     /* pendientes (el original llama a funciones de otros modulos) */
     int pending_play_status;      /* setGamePlayStatus @0x32850 (0=nada) */
     int pending_game_menu_status; /* setGameStatusGameMenu @0x39eac */
@@ -297,5 +342,8 @@ void ingamemenu_equip_item_key(InGameMenu *m);
 
 /* inGameMenuItemInvenKey @0x4543c (Ghidra; ELF 0x3543c), unidad 5. */
 void ingamemenu_item_inven_key(InGameMenu *m);
+
+/* inGameMenuItemInvenTouch @0x45d14 (Ghidra; ELF 0x35d14), unidad 6. */
+void ingamemenu_item_inven_touch(InGameMenu *m);
 
 #endif

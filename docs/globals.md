@@ -53,25 +53,25 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10e9d1 | M3 unidad 1: ver 0x10e9d0. (+1) |
 | 0x10e9d2 | M3 unidad 1: ver 0x10e9d0. (+1) |
 | 0x10e9d3 | M3 unidad 1: ver 0x10e9d0. (+1) |
-| 0x10ea3a | M3 unidad 1: bytes de estado del menu in-game 0x10ea3a..0x10ea3e (0x10ea3d/0x10ea3c init flags, 0x10ea3e selector; jumptable @0x2cbd0 de changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+2) |
-| 0x10ea3b | M3 unidad 1: ver 0x10ea3a. (+2) |
+| 0x10ea3a | M3 unidad 1: bytes de estado del menu in-game 0x10ea3a..0x10ea3e (0x10ea3d/0x10ea3c init flags, 0x10ea3e selector; jumptable @0x2cbd0 de changeInGameMenu @0x3cbb0; port/src/ingamemenu.c).  (+3) |
+| 0x10ea3b | M3 unidad 1: ver 0x10ea3a.  (+3) |
 | 0x10ea3c | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
 | 0x10ea3d | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
-| 0x10ea3e | M3 unidad 1: ver 0x10ea3a (selector de pestana/submenu; caso 1=3, caso 0=0). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lo tabula con wraps (0->3 / 3->0, ldrb+strb @0x3079a..dc) y lo usa como indice de stat en el gasto (ldrsb+cmp #3 bhi @0x307fe..02; case_uqi tabla 0x3080a..0d). (+2) |
+| 0x10ea3e | M3 unidad 1: ver 0x10ea3a (selector de pestana/submenu; caso 1=3, caso 0=0). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lo tabula con wraps (0->3 / 3->0, ldrb+strb @0x3079a..dc) y lo usa como indice de stat en el gasto (ldrsb+cmp #3 bhi @0x307fe..02; case_uqi tabla 0x3080a..0d).  (+3) |
 | 0x10ea3f | M3 unidad 2: inGameMenuTabStatus (byte): case E de inGameMenuCharInfoKey @0x30738 (ELF): ldrb @0x30840; 0 -> compara 4 pares de stats (ldrsh @0x30850..9e) y llama changeInGameMenu(0x1c) @0x308ba o setPopupInfo @0x308b2; 2 -> 0 (strb @0x308c2); tras toda rama play(0x1c,0) @0x308c8. (+1) |
 | 0x10ea4a | M3 unidad 1: bytes 0x10ea4a..0x10ea51 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
 | 0x10ea4b | M3 unidad 1: ver 0x10ea4a. (+1) |
 | 0x10ea4d | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch @ELF 0x37510 rect2 (compra) lo CERO @0x3765a; port/src/shop.c. (+1) |
-| 0x10ea4e | M3 unidad 1: ver 0x10ea4a (caso 2: indice 0). Tienda unidad 2: shopTouch grid tab1 escribe idx=(u8)(i+floor16((s8)a51)*16) @0x3779c; port/src/shop.c. (+2) |
+| 0x10ea4e | M3 unidad 1: ver 0x10ea4a (caso 2: indice 0). Tienda unidad 2: shopTouch grid tab1 escribe idx=(u8)(i+floor16((s8)a51)*16) @0x3779c; port/src/shop.c.  (+3) |
 | 0x10ea4f | M3 unidad 1: ver 0x10ea4a. (+1) |
-| 0x10ea50 | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch grid tab1 escribe idx @0x377a2 (junto a 0x10ea4e); port/src/shop.c. (+2) |
-| 0x10ea51 | M3 unidad 1: ver 0x10ea4a (caso 2: indice de records 0x123b4a). (+2) |
+| 0x10ea50 | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch grid tab1 escribe idx @0x377a2 (junto a 0x10ea4e); port/src/shop.c.  (+3) |
+| 0x10ea51 | M3 unidad 1: ver 0x10ea4a (caso 2: indice de records 0x123b4a).  (+3) |
 | 0x10ea54 | M3 unidad 1: u16 de trabajo del menu in-game (caso 1: *(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)0x10ea3e; 0x10ea54 u16 en jumptable @0x2cbd0; port/src/ingamemenu.c). (+1) |
-| 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). Tienda unidad 1: shopKey @ELF 0x36f00 ACCION escribe base+idx*0x6a (tab1, str r5 @0x372bc) o idx*0x6a+ptr (tab2 sel 3/4, @0x3733e/@0x37312; port/src/shop.c). (+3) |
+| 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). Tienda unidad 1: shopKey @ELF 0x36f00 ACCION escribe base+idx*0x6a (tab1, str r5 @0x372bc) o idx*0x6a+ptr (tab2 sel 3/4, @0x3733e/@0x37312; port/src/shop.c).  (+4) |
 | 0x10eaf0 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab2: setDrawItemInfoStartY2 @0x2cba0 escribe 0x3e; slots GOT 0x793d8; port/src/shop.c). (+1) |
 | 0x10eaf8 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab1: setDrawItemInfoStartY @0x29e04 escribe 0x3e; slot GOT 0x793d4; port/src/shop.c). (+2) |
 | 0x10eb04 | Tienda unidad 1: int indice de button-info (shopKey @ELF 0x36f00 ACCION: setButtonInfoIndex @0x29b5c escribe 0; slot GOT 0x793d0; port/src/shop.c). (+1) |
-| 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). Tienda unidad 1: shopKey lo CERO antes del dispatcher (strb @0x36f92) y lo pone a 1 en ACCION exitosa (str r3 @0x372a2 y tab2); el gate st==1 lo lee como estado de popup (port/src/shop.c). (+3) |
+| 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). Tienda unidad 1: shopKey lo CERO antes del dispatcher (strb @0x36f92) y lo pone a 1 en ACCION exitosa (str r3 @0x372a2 y tab2); el gate st==1 lo lee como estado de popup (port/src/shop.c).  (+4) |
 | 0x10ede8 | *                                 counter 0x10ede8 += 1 en TODOS los estados (+3) |
 | 0x10edec | int game_menu_status;        /* 0x10edec (GOT 0x8969c) */ |
 | 0x10edf0 | unsigned char cursor;        /* 0x10edf0 (GOT 0x8925c) */ |
@@ -98,12 +98,12 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11d9ef | M3 unidad 1: byte check caso 0x15 rama 3: (s8)0x11d9ef > 0 (port/src/ingamemenu.c). (+1) |
 | 0x11d9f0 | M3 unidad 1: ptr caso 0x15 rama 3: item actual = 0x11d9f0 (port/src/ingamemenu.c). (+1) |
 | 0x11ebc4 | M3 unidad 1: i16 check caso 0x1b: si (s16)0x11ebc4 >= 0, ptr = 0x11ebc4 direccion (port/src/ingamemenu.c). (+1) |
-| 0x120644 | Tienda unidad 1: count (byte, s8) de la base de items 0x120646 (pagina 2 de tienda); shopKey @ELF 0x36f00: cnt = (u8)(((s8)c + ((s8)c>>31 & 3)) >> 2); pool 0x371cc..0x3750c; port/src/shop.c. (+2) |
-| 0x120646 | Tienda unidad 1: base de items de 0x6a bytes, i16[0]=id (pagina 2 de tienda); shopKey ACCION tab1 lee (s16)[idx*0x6a] y sale si <0; port/src/shop.c. (+2) |
-| 0x122e06 | Tienda unidad 1: count (byte, s8) de la base de items 0x122e08 (pagina 1 de tienda); ver 0x120644 (port/src/shop.c). (+2) |
-| 0x122e08 | Tienda unidad 1: base de items de 0x6a bytes, i16[0]=id (pagina 1 de tienda); ver 0x120646 (port/src/shop.c). (+2) |
-| 0x123b48 | Tienda unidad 1: count (byte, s8) de la base de records 0x123b4a (pagina 0 de tienda); ver 0x120644 (port/src/shop.c). (+2) |
-| 0x123b4a | M3 unidad 1: base de records de 0x6a bytes (caso 2: *(int*)0x10ea58 = 0x123b4a + 0x6a*(s8)0x10ea51; port/src/ingamemenu.c). Tienda unidad 1: pagina 0 de shopKey @ELF 0x36f00 (ldr r5 @0x36f4a via GOT; port/src/shop.c). (+2) |
+| 0x120644 | Tienda unidad 1: count (byte, s8) de la base de items 0x120646 (pagina 2 de tienda); shopKey @ELF 0x36f00: cnt = (u8)(((s8)c + ((s8)c>>31 & 3)) >> 2); pool 0x371cc..0x3750c; port/src/shop.c.  (+3) |
+| 0x120646 | Tienda unidad 1: base de items de 0x6a bytes, i16[0]=id (pagina 2 de tienda); shopKey ACCION tab1 lee (s16)[idx*0x6a] y sale si <0; port/src/shop.c.  (+3) |
+| 0x122e06 | Tienda unidad 1: count (byte, s8) de la base de items 0x122e08 (pagina 1 de tienda); ver 0x120644 (port/src/shop.c).  (+3) |
+| 0x122e08 | Tienda unidad 1: base de items de 0x6a bytes, i16[0]=id (pagina 1 de tienda); ver 0x120646 (port/src/shop.c).  (+3) |
+| 0x123b48 | Tienda unidad 1: count (byte, s8) de la base de records 0x123b4a (pagina 0 de tienda); ver 0x120644 (port/src/shop.c).  (+3) |
+| 0x123b4a | M3 unidad 1: base de records de 0x6a bytes (caso 2: *(int*)0x10ea58 = 0x123b4a + 0x6a*(s8)0x10ea51; port/src/ingamemenu.c). Tienda unidad 1: pagina 0 de shopKey @ELF 0x36f00 (ldr r5 @0x36f4a via GOT; port/src/shop.c).  (+3) |
 | 0x1ea100 | Contador de frames global (int): updateGame2 @0x22d40 lo incrementa y envuelve en 0xf4240 (kill_frame_tick en kill.c); addKill lo compara contra 0x11c438 para la racha de kills por frame.; tambien counter_b +1 por drawMapObject en el tick (0x1ea100/0x10fdb0). |
 | 0x10ef30 | \| boots  \| 0x10ef30        \| 0x7c516       \| 0x7c504        \| (+1) |
 | 0x10efe8 | \| lh     \| 0x10efe8        \| 0x7c586       \| 0x7c572        \| (+1) |
@@ -222,7 +222,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x1ec184 | * contadores de pantalla (SCRWIDTH 0x1ec190, CX 0x1ec188, CY 0x1ec184) |
 | 0x1ec188 | * contadores de pantalla (SCRWIDTH 0x1ec190, CX 0x1ec188, CY 0x1ec184) |
 | 0x1ec18c | /* screenW/screenH 0x1ec190/0x1ec18c: ahora vienen del canvas dinamico |
-| 0x1ec190 | * contadores de pantalla (SCRWIDTH 0x1ec190, CX 0x1ec188, CY 0x1ec184) (+1) |
+| 0x1ec190 | * contadores de pantalla (SCRWIDTH 0x1ec190, CX 0x1ec188, CY 0x1ec184). Inven unidad 6: inGameMenuItemInvenTouch @ELF 0x35d14 la usa como x del rect salir (x = *(0x1ec190) - 0x24 @0x45f7a..7e); port/src/ingamemenu.c. (+2) |
 | 0x1ec1a0 | (= Ghidra 0x1ec180-0x1ec1a0; misma zona que usa updateCamera): |
 | 0x771ac | String rodata "New Boar King Spawned!": el bloque boss de getRewardFromTarget @0x50d9c lo pasa a setSimpleInfo @0x4bf24 (ldr r0, =0x771ac @0x51080). |
 | 0x7788e | REWARD_B4_ITEMS @0x7788e (u16[8] = {0x284,0x28b,0x292,0x299,0x2a0,0x2a7,0x2ae,0x2b5}): rama B==4 del tail de getRewardFromTarget @0x51194 (GOT 0x798c8 via lit 0xfffff928). |
@@ -278,8 +278,8 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x106700 | Flag de tecla presionada (s8, *(GOT 0x7940c) = 0x106700): keyPressed2 @0x22b20 lo lee con extension de signo (lsls/asrs 0x18 @0x22b2a..2c) y si != 0 y el game status (**(GOT 0x793d0) = 0x106758) == 2 llama gamePlayingKeyPressed(*(int*)*(GOT 0x79410) = 0x1066fc) (bl 0x4f75c). |
 | 0x1066eb | Flag de tecla soltada (u8, *(GOT 0x79414) = 0x1066eb): keyReleased2 @0x22b58 lo usa de gate, llama gamePlayingKeyReleased(*(int*)*(GOT 0x79418) = 0x10674c) (bl 0x47274) si status == 2, y SIEMPRE lo borra a 0 despues del gate (strb @0x22b80). |
 | 0x106758 | Game status (int, **(GOT 0x793d0) = 0x106758): keyPressed2/keyReleased2 solo actuan si == 2 (juego en curso); setGameStatusGamePlaying es hook en popup.c (bl 0x4a8c4 @0x4b46e). |
-| 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. Tienda unidad 2: shopTouch @ELF 0x37510 la lee como V del rect salir (0x3793a, via 0x79214) y del yv de scrolls con isPad (@0x37966..6c); port/src/shop.c. Forja u16: drawForgeEquipCraft dibuja el detalle bloqueado (KEY_STR_191) en y = *(0x79214) via W@0x38dba-be (ldrsh doble indireccion), igual que ccp_ybase del port. (+2) |
-| 0x1ec188 | screen_a (int, doble indireccion *(0x79210) @0x2780e..10): H para setPopupPos. Tienda unidad 2: shopTouch @ELF 0x37510 la lee como H @0x37558 (rects 1/2 @0x37570/0x3763c y r0 de buttonInfoWindowTouch2 @0x37aa8); port/src/shop.c. |
+| 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. Tienda unidad 2: shopTouch @ELF 0x37510 la lee como V del rect salir (0x3793a, via 0x79214) y del yv de scrolls con isPad (@0x37966..6c); port/src/shop.c. Forja u16: drawForgeEquipCraft dibuja el detalle bloqueado (KEY_STR_191) en y = *(0x79214) via W@0x38dba-be (ldrsh doble indireccion), igual que ccp_ybase del port. Inven unidad 6: inGameMenuItemInvenTouch @ELF 0x35d14 la lee como V de las paginas con isPad (@0x45e8c..92 y @0x45f04..0a) y del rect salir (y = *(0x1ec184) - (*(0x1ec18c) >> 1) + 4 @0x45f7c..8e); port/src/ingamemenu.c. (+3) |
+| 0x1ec188 | screen_a (int, doble indireccion *(0x79210) @0x2780e..10): H para setPopupPos. Tienda unidad 2: shopTouch @ELF 0x37510 la lee como H @0x37558 (rects 1/2 @0x37570/0x3763c y r0 de buttonInfoWindowTouch2 @0x37aa8); port/src/shop.c. Inven unidad 6: inGameMenuItemInvenTouch @ELF 0x35d14 la usa como r0 de buttonInfoWindowTouch2 en la cola sin hit (r0 = *(0x1ec188) + 0xa @0x45fda..dc); port/src/ingamemenu.c. (+3) |
 | 0x00ffffff | Sentinel DAT_00068ec8 (word crudo @0x58ec8 = ff ff ff 00): setUnitStatus lo escribe en u[0xcc] cuando el status 5 apaga un bit & 0xb9, y status 0x2d compara u[0xcc] contra el para restaurar u[0xc9]=0. |
 | 0x781ec | - `.got` (sh_addr=0x791ec, sh_offset=0x781ec) y `.data` (sh_addr=0x7a000, |
 | 0x78df0 | * Fuente: extracted/pdc/setUnitStatus.c (Ghidra 0x78df0 -> ELF 0x68df0), |

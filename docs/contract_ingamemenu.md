@@ -435,3 +435,126 @@ AVISOs:
   tarea del COORDINADOR.
 - **PENDIENTE**: drawItemInvenMenu / draw de la lista no portados
   (draw-heavy, regla 6).
+
+## 11. Unidad 6: inGameMenuItemInvenTouch @0x45d14 (ELF 0x35d14..0x35fe6)
+
+Port 1:1 en `ingamemenu_item_inven_touch` (port/src/ingamemenu.c, unidad
+6). Prologo `push {r4,r5,r6,r7,lr}; sub sp,#0x1c`; epilogo @0x45fe2
+(add sp,#0x1c; pop). Dispatcher de touch de la pantalla ItemInven: todos
+los rects via `closePointToRect` @0x32fac (Ghidra) = `isTouchInBox`
+@ELF 0x22fac (INDEX 00032fac; misma funcion que la unidad 3, w/h por
+pila), inclusive en los 4 bordes.
+
+- **Ancla GOT**: `r4 = word(ELF 0x35fe8) + 0x45d26 = 0x89eb4` Ghidra =
+  **0x79eb4** ELF (misma ancla de las unidades 4/5). Slots:
+  - 0xfffff87c -> GOT 0x79730 -> **0x10ea3a** (u8, tab; ptr salvado en sp[0x10])
+  - 0xfffff434 -> GOT 0x792e8 -> **0x123b4a** (records pg0)
+  - 0xfffff768 -> GOT 0x7961c -> **0x122e08** (records pg1)
+  - 0xfffff460 -> GOT 0x79314 -> **0x120646** (records pg2)
+  - 0xfffff818 -> GOT 0x796cc -> **0x10ea51** (u8, cursor)
+  - 0xfffff83c -> GOT 0x796f0 -> **0x10ea3e** (u8, celda de rejilla)
+  - 0xfffff834 -> GOT 0x796e8 -> **0x10ea4e** (u8, escrito en rejilla)
+  - 0xfffff838 -> GOT 0x796ec -> **0x10ea50** (u8, escrito en rejilla)
+  - 0xfffff878 -> GOT 0x7972c -> **0x10ea3b** (u8, gate de rejilla)
+  - 0xfffff850 -> GOT 0x79704 -> **0x10eddc** (int, status del menu)
+  - 0xfffff770 -> GOT 0x79624 -> **0x10ea58** (int, ptr de trabajo)
+  - 0xfffff344 -> GOT 0x791f8 -> **0x1ec190** (scrwidth, x del rect salir)
+  - 0xfffff360 -> GOT 0x79214 -> **0x1ec184** (screen_b/V: paginas con
+    isPad y y del rect salir)
+  - 0xfffff34c -> GOT 0x79200 -> **0x1ec18c** (scrheight, y del rect salir)
+  - 0xfffff35c -> GOT 0x79210 -> **0x1ec188** (screen_a: r0 de
+    buttonInfoWindowTouch2 en la cola sin hit)
+  - counts por tab en pagina +0x10: 0xfffff5f4 -> **0x122e06**,
+    0xfffff45c -> **0x120644**, 0xfffff444 -> **0x123b48**.
+- **Prologo**: `getTouchEvent` @0x32e24 (bl 0x45d18): devuelve el ptr de
+  la struct touch (x @+0, y @+4; `ldr r0,[pool->GOT]; ldr r0,[r0]; bx lr`,
+  verificado). `readyTouchPress` @0x32d60 (bl 0x45d4a): devuelve
+  `(touch[0x10] != 0)` (ldrb @0x22d66 + subs/sbcs @0x22d68..6a);
+  `!= 0` -> epilogo. **Pre-bloque** @0x45d1e..4a (ANTES de
+  readyTouchPress; r7 = base NO se recomputa despues): segun (s8)0x10ea3a
+  elige r7 = records activos (0 = 0x123b4a slot 0xfffff434, 1 = 0x122e08
+  slot 0xfffff768, 2 = 0x120646 slot 0xfffff460; **otro -> r7 = 0**,
+  movs @0x45d36).
+- **Loop 1: 3 tabs** @0x45d54..dd8: `closePointToRect(tx, ty, 0x72 +
+  i*0x2d, 0x1b, 0x28, 0x28)`; retval salvado en sp[0x14] @0x45d6c. Hit:
+  `*0x10ea3a = i` (strb @0x45d7e/88/8e), r5 = base del tab NUEVO (slots
+  0xfffff434/0xfffff768/0xfffff460), `*0x10ea51 = 0` (strb @0x45d9c),
+  `*0x10ea3e = 0` (strb @0x45da0), `id = ldrsh [r5]` (base+0,
+  @0x45da4); id < 0 -> epilogo **SIN play** (a diferencia de la unidad
+  4, que llama a play(0x1b,0) en su ruta de tabs); id >= 0 ->
+  `*(int*)0x10eddc = 1` (@0x45db2), `setButtonInfoIndex(0)` (bl 0x39b5c
+  @0x45db4), `setDrawItemInfoStartY2(0x3e)` (bl **0x3cba0** @0x45dba;
+  setter de **0x10eaf0** m_nScrollStartY2, DIFIERE del setter 0x39e04 de
+  0x10eaf8 usado por la unidad 5), `*(int*)0x10ea58 = r5 + 0x6a*(s8)
+  *0x10ea51` (@0x45dbe..cc) y epilogo.
+- **Boton ordenar** @0x45ddc..fa: `(0xa, 0x1b, 0x28, 0x28)`; hit ->
+  `sortAllItemInven(0)` (bl 0x75b78 @0x45df6). **AVISO**: r0 = `ldr
+  r0,[sp,#0x14]` @0x45df4 = retval del ULTIMO closePointToRect del loop
+  1 (llegar aqui implica 3 llamadas sin hit, o sea 0): el 0 viene de
+  pila, no de un movs.
+- **Rejilla 4x4** @0x45dfe..e82 (r6 = 0..0xf; el contador inicia en el
+  retval 0 del check del boton ordenar @0x45dfc):
+  `closePointToRect(tx, ty, (r6&3)*0x32 + 0x21, (r6>>2)*0x28 + 0x65,
+  0x23, 0x23)`. Hit: `*0x10ea3e = (u8)r6` (strb @0x45e30), `cur2 =
+  (u8)r6 + ((s8)*0x10ea51 / 16 trunc)*16` (division trunc hacia 0 via
+  asrs#0x1f/lsrs#0x1c/adds/asrs#4 @0x45e3a..40 + lsls#4 @0x45e42;
+  equivalente C `cur/16`), escrito en **0x10ea51** (strb @0x45e4c),
+  **0x10ea4e** (@0x45e50) y **0x10ea50** (@0x45e56); gate
+  `*(u8*)0x10ea3b == 1` (ldrb + cmp #1 @0x45e5c..64; el sxtb en r2 es
+  codigo muerto); id = `ldrsh [r7 + 0x6a*(s8)cur2]` (@0x45e6e..70);
+  id < 0 -> epilogo; si no cola comun @0x45e78 -> 0x45ede.
+- **Cola comun** @0x45ed8..f8 (grid/page-up/page-down con id >= 0):
+  `*(int*)0x10eddc = 1` (str @0x45ede), `setButtonInfoIndex(0)` (bl
+  0x39b5c @0x45ee2), `setDrawItemInfoStartY2(0x3e)` (bl 0x3cba0
+  @0x45ee8), `*(int*)0x10ea58 = r7 + 0x6a*(s8)*0x10ea51` (ldrsb/muls/
+  adds/str @0x45eec..f8; cur RE-leido tras el update). SIN play().
+- **Pagina -0x10** @0x45e84..fa: `isPad()` (bl 0x7c090 @0x45e84); ry =
+  isPad ? `*(int*)0x1ec184 + 0x78` : `0x11a` (movs r3,#0x8d; lsls#1
+  @0x45e96..98); rect `(0xb, ry-0x14, 0x28, 0x28)`. Hit: si `(s8)cur <=
+  0xf` -> epilogo (cmp #0xf; bgt @0x45eba..be); `cur = (u8)(cur-0x10)`
+  (subs/strb @0x45ec0..c6); id = ldrsh; id >= 0 -> cola comun. Sin
+  gate de 0x10ea3b. Sin play.
+- **Pagina +0x10** @0x45efc..f72: mismo ry; rect `(0xd1, ry-0x14, 0x28,
+  0x28)`; `subs r6,r0,#0; beq 0x45f74` @0x45f24..26 (sin hit -> boton
+  salir; r6 = 0 en todo el camino de salida). Hit: count segun (s8)tab
+  (cmp r2,#1 beq -> 0x122e06; cmp r3,#2 beq -> 0x120644; movs r2,#0 +
+  cmp r3,#0 bne -> count = 0 para tab invalido; else 0x123b48,
+  @0x45f28..4a); si `(s8)cur >= (s8)count - 0x10` -> epilogo (subs/cmp/
+  bge @0x45f54..5e); `cur = (u8)(cur+0x10)` (adds/strb @0x45f60..66);
+  id = ldrsh via 0x45ed2; id >= 0 -> cola comun. Sin gate de 0x10ea3b.
+- **Boton salir** @0x45f74..b4: x = `*(int*)0x1ec190 - 0x24` (ldr/subs
+  @0x45f7a..7e), y = `*(int*)0x1ec184 - (*(int*)0x1ec18c >> 1) + 4`
+  (ldr/asrs#1/subs/adds @0x45f7c..8e); rect `(x, y, 0x1f, 0x1f)` (w/h
+  en pila @0x45f90..94). Hit: `setGamePlayStatus(4)` (movs r0,#4; bl
+  0x32850 @0x45f9e..a0), `changeInGameMenu(0x1c, 0)` (r1 = r6 = 0; bl
+  0x3cbb0 @0x45fa4..a8), `play(0x1b, 0)` (bl 0x68a20 @0x45fac..b0) y
+  epilogo.
+- **Cola sin hit** @0x45fb6..e0: si `*(int*)0x10eddc != 1` -> epilogo
+  (ldr/cmp/bne @0x45fbc..e); id = `ldrsh [r7 + 0x6a*(s8)*0x10ea51]`
+  (ldrb+sxtb+muls+ldrsh @0x45fc6..d0); id < 0 -> epilogo; si no
+  `buttonInfoWindowTouch2(*(int*)0x1ec188 + 0xa, 0x1e)` (movs r1,#0x1e;
+  ldr/adds r0 @0x45fd4..dc; bl **0x45924** @0x45fde; INDEX 00045924
+  buttonInfoWindowTouch2 110; ya portado como hook en shop.c).
+- **Hooks**: `sort_all_item_inven` (reutilizada de la unidad 5),
+  `button_info_window_touch2` (nueva; registro biw_touch2_count/a/b),
+  `is_pad` (campo espejo del retval de isPad @0x7c090, patron shop.h),
+  `pending_play_status = 4` (setGamePlayStatus @0x32850, campo ya
+  existente), `ingamemenu_change` (port 1:1 de changeInGameMenu) y
+  `do_play` (@0x68a20).
+- **AVISOs**:
+  - Tab invalido en el pre-bloque deja r7 = 0: los ldrsh del original
+    leerian `[0 + cur*0x6a]` (direccion absoluta baja). El port retorna
+    temprano en cada ruta de lectura (grid/page-up/page-down/cola sin
+    hit) documentado como AVISO; loop 1 y sort no leen r7.
+  - El r0 de sortAllItemInven es el residuo sp[0x14] (retval 0 del
+    ultimo closePointToRect del loop 1), no un movs; 0 determinista al
+    llegar ahi.
+  - El sxtb de 0x10ea3b en la rejilla (r2 @0x45e5e..60) es codigo
+    muerto: la comparacion usa el byte crudo (`cmp r1,#1`); mismo
+    resultado que (s8) != 1 para todo valor.
+- **Golden**: modo `iitouch` de tests/ingamemenu_golden.c (argc 20) +
+  `mirror_iitouch` + 63 casos en tests/ingamemenu_test.py. Los ids se
+  inyectan en TODAS las posiciones `base + k*0x6a` (k = -128..127) para
+  cubrir los ldrsh de todas las rutas. Suite: 527 checks OK.
+- **PENDIENTE**: drawItemInvenMenu / draw de la lista no portados
+  (draw-heavy, regla 6).

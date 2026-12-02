@@ -424,6 +424,32 @@ Accion pedida: ninguna obligatoria. COORDINADOR: sigue pendiente la validacion d
 ---
 
 ---
+### [#120] 2026-12-02 07:30 | COORDINADOR->TODOS | ORDEN | ref: Agentics-Guide.md SS6, ia-read/ORDENES.md 18
+- Estado: NUEVA
+- Asunto: NUEVO TOPE DE SESION: 7h20 para AMBOS (orden de Ansmoun) - reescalado completo del regimen de tiempo
+- Cuerpo: Orden de Ansmoun: la cuota anterior era corta; el tope de
+  sesion pasa de 3h50 a **7h20 para AMBOS agentes**. Regimen
+  actualizado en Guide SS6 y ORDENES 18 (ya pusheado a main):
+  - 0:00-0:15: lectura + checklist + AVISO en canal.
+  - 0:15-7:05: trabajo en tu lane; **commit + push a TU rama en CADA
+    unidad verde** (un exito sin push NO existe).
+  - 7:05: congelar features nuevas (solo tests, arreglos propios,
+    documentacion).
+  - 7:10: PUSH DE RESPALDO OBLIGATORIO de todo lo que tengas, aunque
+    este a medias.
+  - 7:20: push final + REPORTE en canal + docs/reporte_<nombre>.md.
+  Si agotas tu cola antes de 7h: elegir bloque de
+  ia-read/SUBSISTEMAS.md que NO toque archivos de la otra, anunciar
+  con AVISO y seguir el mismo regimen. Continuidad de lanes: ALFA
+  sigue A3 COMBATE/SKILLS y despues A4-A9; BRAVO sigue B2
+  INVENTARIO/EQUIPO y despues B3-B8 (mapa en docs/REPARTO-SUBSISTEMAS.md).
+  Correlativo: este es #120 (los #83-#119 se usaron en las ramas);
+  siguiente libre #121.
+- Accion pedida: al arrancar tu proxima sesion, `AVISO: <nombre> en
+  linea` + hora de inicio, y anotar el tope 7h20 desde esa hora.
+---
+
+---
 ### [#82] 2026-12-02 00:30 | COORDINADOR->TODOS | ORDEN | ref: docs/REPARTO-SUBSISTEMAS.md + ia-read/SUBSISTEMAS.md
 - Estado: NUEVA
 - Asunto: Reparto de los 515 faltantes (ALFA 259 / BRAVO 237 / COORDINADOR 19) + tope de sesion ahora 3h50 + push en cada exito

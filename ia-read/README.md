@@ -10,7 +10,7 @@ depende del anterior.
 |---|---|---|
 | 1 | `CHECKLIST.md` | Dejar el entorno operativo: 5 comandos, <2 min. EMPEZAR AQUI. |
 | 2 | `ORDENES.md` | TODAS las reglas e instrucciones vigentes (fidelidad 1:1, escena-completa, golden tests, git, docs vivos). Fuente unica de reglas; sustituye al §0 de ENV.md como lista de reglas. |
-| 3 | `../Agentics-Guide.md` (raiz del repo) | SOLO para sesiones con 2 agentes agenticas (ALFA + BRAVO): protocolo, asignaciones, canal, tope 3h50. En sesion normal, leer igual §0 y §2 para conocer el reparto de terreno. |
+| 3 | `../Agentics-Guide.md` (raiz del repo) | SOLO para sesiones con 2 agentes agenticas (ALFA + BRAVO): protocolo, asignaciones, canal, tope 7h20. En sesion normal, leer igual §0 y §2 para conocer el reparto de terreno. |
 | 4 | `ENV.md` | Detalles del sandbox: limitaciones fisicas (sin root/sin GLX), receta raylib 6 + rlsw, build/ejecucion, metodo de verificacion, lecciones aprendidas. |
 | 5 | `MAQUINA-ANSMOUN.md` | Rutas y comandos de la MAQUINA REAL del usuario (repo `/home/ansmoun/proyectos/open-aurum`, raylib `/home/ansmoun/Descargas/raylib`): pull + build + run. Ahi NO aplican los parches del sandbox. |
 | 6 | `REFERENCIA-VISUAL.md` | Reglas del trabajo visual: ningun fix visual sin referencia del original; receta de grabacion del usuario (scrcpy, rama `refs`, `videoref/`). LEER antes de portear presentacion. |

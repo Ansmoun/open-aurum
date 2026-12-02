@@ -726,6 +726,194 @@ for v in (0, 3, -1, 999):
     else:
         print("OK weff_%d" % v)
 
+# W2: setWeaponDamageEffect @0x58d38 (ELF 0x48d38) — particula de
+# impacto de arma + setShake segun el bit de grupo de effbit_tbl[eff*9].
+# t1 = tabla u16 weapon->effect (idx 0x9f kind!=0 / 0xd4 kind==0; en el
+# binario *(GOT 0x795c0) -> 0x11e872, .bss runtime), t2 = tabla u8
+# efectivo*9 -> bit (*(GOT 0x792e0) -> 0xeeaf0, datos ELF). Divisor de
+# stats/resistencias DAT_00058fa0 = -300 (trunc). Grupos: bit 7/8 ->
+# y exacto (9 / 0xd/0x13/0xc/0x12), bits 4-6 -> setShake(4,4) + y-0xf
+# (8 / 0xd/0x11/0xc/0x10), bits 0-3 -> y-0xf (7 / 0xd/0xf/0xc/0xe),
+# sin bit -> nada. elem=0 auto-detecta el stat dominante.
+
+T2_REAL = ELF.read(0xEEAF0, 0xC0)   # *(GOT 0x792e0) -> 0xeeaf0
+
+
+def wdeff_build_t1(eff):
+    """Tabla u16 de 0xd6 entradas con basura detectable salvo 0x9f/0xd4."""
+    t = bytearray()
+    for i in range(0xd6):
+        v = ((i * 7) % 4001) - 2000
+        t += struct.pack("<h", v)
+    for idx in (0x9f, 0xd4):
+        struct.pack_into("<h", t, idx * 2, eff)
+    return bytes(t)
+
+
+def wdeff_build_t2(bits):
+    """Tabla u8: entrada eff*9 = bits[eff], resto basura detectable."""
+    t = bytearray((i % 251) + 9 for i in range(0xc0))
+    for eff, bit in bits.items():
+        t[eff * 9] = bit
+    return bytes(t)
+
+
+def wdeff_mirror(stats_hex, fx, t1, t2, kind, elem):
+    """Espejo independiente de setWeaponDamageEffect @0x58d38.
+    Devuelve lista de eventos ('SHAKE', a, b) / ('PARTICLE', x, y, a,
+    type, flag). stats_hex None = record nulo (param_1 == 0)."""
+    ev = []
+    if stats_hex is None:
+        return ev
+    idx = 0xd4 if kind == 0 else 0x9f
+    eff = s16(struct.unpack_from("<H", t1, idx * 2)[0])
+    if eff < 0:
+        return ev
+    if elem == 0:
+        if kind == 0:
+            bases = (0x58, 0x54, 0x5c, 0x60)
+        else:
+            bases = (0x48, 0x44, 0x4c, 0x50)
+
+        def scaled(so, ro):
+            v = s32(struct.unpack_from("<i", stats_hex, so)[0])
+            r = s16(struct.unpack_from("<H", fx, ro)[0])
+            return v + trunc_div(v * r, -300)
+
+        a = scaled(bases[0], 0x66)
+        b = scaled(bases[1], 0x64)
+        c = scaled(bases[2], 0x68)
+        d0 = s32(struct.unpack_from("<i", stats_hex, bases[3])[0])
+        r = s16(struct.unpack_from("<H", fx, 0x6a)[0])
+        d = d0 + trunc_div(d0 * r, -300)
+        if a < 1:
+            a = 0
+            elem = 0
+        else:
+            elem = 3
+        if a < b:
+            elem = 4
+            a = b
+        if a < c:
+            elem = 1
+            a = c
+        if a < d:
+            elem = 2
+    eff9 = eff * 9
+    bit = t2[eff9]
+    if bit > 8:
+        return ev
+    mask = 1 << s8(bit)
+    x = s16(struct.unpack_from("<H", fx, 0x92)[0])
+    y = s16(struct.unpack_from("<H", fx, 0x94)[0])
+    if mask & 0x180:
+        tbl = {1: 0xd, 2: 0x13, 3: 0xc, 4: 0x12}
+        typ = tbl.get(elem, 9)
+    elif mask & 0x70:
+        ev.append(("SHAKE", 4, 4))
+        y -= 0xf
+        tbl = {1: 0xd, 2: 0x11, 3: 0xc, 4: 0x10}
+        typ = tbl.get(elem, 8)
+    elif mask & 0xf:
+        y -= 0xf
+        tbl = {1: 0xd, 2: 0xf, 3: 0xc, 4: 0xe}
+        typ = tbl.get(elem, 7)
+    else:
+        return ev
+    ev.append(("PARTICLE", x, y, 1, typ, 0))
+    return ev
+
+
+def _fmt_wdeff(ev):
+    out = ""
+    for e in ev:
+        if e[0] == "SHAKE":
+            out += "SHAKE %d %d\n" % (e[1], e[2])
+        else:
+            out += "PARTICLE %d %d %d %d %d\n" % e[1:]
+    return out
+
+
+def wdeff_check(tag, stats, fx, t1, t2, kind, elem):
+    want = _fmt_wdeff(wdeff_mirror(stats, fx, t1, t2, kind, elem))
+    shex = "0" if stats is None else stats.hex()
+    p = subprocess.run([BIN, ASSETS, "wdeff", str(kind), str(elem),
+                        shex, fx.hex(), t1.hex(), t2.hex()],
+                       capture_output=True, text=True)
+    if p.stdout != want or p.returncode != 0:
+        FAILS.append("wdeff_%s" % tag)
+        print("FALLA wdeff %s: got %r want %r (rc=%d)" %
+              (tag, p.stdout, want, p.returncode))
+    else:
+        print("OK wdeff_%s" % tag)
+
+
+def _wdeff_stats(a, b, c, d):
+    buf = bytearray(0x80)
+    struct.pack_into("<iiii", buf, 0x58, a, b, c, d)
+    struct.pack_into("<iiii", buf, 0x48, a, b, c, d)
+    return bytes(buf)
+
+
+def _wdeff_fx(r66, r64, r68, r6a, x, y):
+    buf = bytearray(0x100)
+    struct.pack_into("<hhhh", buf, 0x66, r66, r64, r68, r6a)
+    struct.pack_into("<hh", buf, 0x92, x, y)
+    return bytes(buf)
+
+
+FX = _wdeff_fx(0, 0, 0, 0, 100, 200)
+# Grupo C (bit 0, t2 real eff=1): y-0xf, tipos por elem.
+for el, typ in ((0, 7), (1, 0xd), (2, 0xf), (3, 0xc), (4, 0xe)):
+    wdeff_check("c_el%d" % el, _wdeff_stats(10, 20, 30, 40), FX,
+                wdeff_build_t1(1), T2_REAL, 1, el)
+# Grupo B (bit 4 sintetico): setShake + y-0xf.
+T2_B = wdeff_build_t2({1: 4})
+for el, typ in ((0, 8), (1, 0xd), (2, 0x11), (3, 0xc), (4, 0x10), (5, 8),
+                (-1, 8)):
+    wdeff_check("b_el%d" % el, _wdeff_stats(10, 20, 30, 40), FX,
+                wdeff_build_t1(1), T2_B, 1, el)
+# Grupo A (bits 7 y 8 sinteticos): y exacto.
+for bit in (7, 8):
+    T2_A = wdeff_build_t2({1: bit})
+    for el, typ in ((0, 9), (1, 0xd), (2, 0x13), (3, 0xc), (4, 0x12)):
+        wdeff_check("a%d_el%d" % (bit, el), _wdeff_stats(10, 20, 30, 40),
+                    FX, wdeff_build_t1(1), T2_A, 1, el)
+# Sin bit (t2 real eff=0) y bit > 8: sin salida.
+T2_N9 = wdeff_build_t2({1: 9})
+wdeff_check("nobit", _wdeff_stats(10, 20, 30, 40), FX,
+            wdeff_build_t1(0), T2_REAL, 1, 0)
+wdeff_check("bit9", _wdeff_stats(10, 20, 30, 40), FX,
+            wdeff_build_t1(1), T2_N9, 1, 0)
+# eff < 0 en t1: sin salida.
+wdeff_check("effneg", _wdeff_stats(10, 20, 30, 40), FX,
+            wdeff_build_t1(-5), T2_REAL, 1, 0)
+# Auto-deteccion de stat dominante (kind 0 y 1): a/b/c/d y resistencias.
+for kind in (0, 1):
+    wdeff_check("auto_a_k%d" % kind, _wdeff_stats(100, 50, 30, 10), FX,
+                wdeff_build_t1(3), T2_REAL, kind, 0)
+    wdeff_check("auto_b_k%d" % kind, _wdeff_stats(10, 500, 30, 40), FX,
+                wdeff_build_t1(3), T2_REAL, kind, 0)
+    wdeff_check("auto_c_k%d" % kind, _wdeff_stats(10, 20, 900, 40), FX,
+                wdeff_build_t1(3), T2_REAL, kind, 0)
+    wdeff_check("auto_d_k%d" % kind, _wdeff_stats(10, 20, 30, 4000), FX,
+                wdeff_build_t1(3), T2_REAL, kind, 0)
+    wdeff_check("auto0_k%d" % kind, _wdeff_stats(0, 50, 30, 40), FX,
+                wdeff_build_t1(3), T2_REAL, kind, 0)
+    FXR = _wdeff_fx(-100, 200, 0, 50, 100, 200)
+    wdeff_check("auto_res_k%d" % kind, _wdeff_stats(300, 100, 100, 100),
+                FXR, wdeff_build_t1(3), T2_REAL, kind, 0)
+# Stats negativos con resistencia (division trunc hacia 0).
+FXN = _wdeff_fx(-100, -100, -100, -100, -5, -7)
+wdeff_check("negstats", _wdeff_stats(-100, -50, -30, -10), FXN,
+            wdeff_build_t1(3), T2_REAL, 0, 0)
+# x/y negativos y kind 0/1 con elem dado.
+for kind in (0, 1):
+    wdeff_check("xy_k%d" % kind, _wdeff_stats(10, 20, 30, 40), FXN,
+                wdeff_build_t1(3), T2_REAL, kind, 2)
+# param_1 == 0 (record nulo): sin salida.
+wdeff_check("nullstats", None, FX, wdeff_build_t1(1), T2_REAL, 1, 0)
+
 if FAILS:
     print("FALLOS: %s" % ", ".join(FAILS))
     sys.exit(1)

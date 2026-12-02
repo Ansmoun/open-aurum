@@ -351,6 +351,11 @@ static void sk_part(int px, int py, int a, int type, int flag)
 {
     printf("PARTICLE %d %d %d %d %d\n", px, py, a, type, flag);
 }
+static void wdeff_part(void *ud, int px, int py, int a, int type, int flag)
+{
+    (void)ud;
+    printf("PARTICLE %d %d %d %d %d\n", px, py, a, type, flag);
+}
 static void sk_fly(unsigned char *a, unsigned char *t, int arg)
 {
     (void)a;
@@ -2218,6 +2223,40 @@ int main(int argc, char **argv)
         printf("HELEM %d\n", combat_hit_element_damage(
                    atoi(argv[3]), atoi(argv[4]), atoi(argv[5]),
                    atoi(argv[6]), atoi(argv[7])));
+        return 0;
+    }
+    if (!strcmp(argv[2], "wdeff")) {
+        /* wdeff <kind> <elem> <stats_hex> <fx_hex> <t1_hex> <t2_hex>
+         * - setWeaponDamageEffect @0x58d38 (ELF 0x48d38). stats = record
+         * de stats i32 (0x44..0x64), fx = record fx (s16 0x64..0x6c +
+         * x/y 0x92/0x94), t1 = tabla u16 weapon->effect (idx 0x9f/0xd4),
+         * t2 = tabla u8 effect*9 -> bit de grupo. Salida: SHAKE/PARTICLE
+         * por hook, en orden de llamada. */
+        static unsigned char wdeff_stats[0x80], wdeff_fx[0x100];
+        static unsigned char wdeff_t1b[0x200], wdeff_t2b[0x200];
+        CombatEnv wenv;
+        int kind, elem;
+        if (argc < 9) {
+            fprintf(stderr, "wdeff necesita <kind> <elem> <stats_hex> "
+                            "<fx_hex> <t1_hex> <t2_hex>\n");
+            return 2;
+        }
+        kind = atoi(argv[3]);
+        elem = atoi(argv[4]);
+        const unsigned char *wdeff_st = wdeff_stats;
+        if (!strcmp(argv[5], "0"))
+            wdeff_st = NULL;
+        else
+            combo_parse_hex(argv[5], wdeff_stats, (int)sizeof wdeff_stats);
+        combo_parse_hex(argv[6], wdeff_fx, (int)sizeof wdeff_fx);
+        combo_parse_hex(argv[7], wdeff_t1b, (int)sizeof wdeff_t1b);
+        combo_parse_hex(argv[8], wdeff_t2b, (int)sizeof wdeff_t2b);
+        memset(&wenv, 0, sizeof wenv);
+        wenv.set_shake = combo_cli_shake;
+        wenv.particle = wdeff_part;
+        combat_set_weapon_damage_effect(&wenv, wdeff_st, wdeff_fx,
+                                        (const unsigned short *)wdeff_t1b,
+                                        wdeff_t2b, kind, elem);
         return 0;
     }
     if (!strcmp(argv[2], "melee")) {

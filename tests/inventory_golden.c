@@ -111,6 +111,17 @@ static void cat_seed(int cat, int max, int cur, int n, int id, int count)
     }
 }
 
+static unsigned int grpid_seed;
+
+static int test_rng(int n)
+{
+    unsigned int v;
+
+    grpid_seed = grpid_seed * 2654435761u + 12345u;
+    v = grpid_seed & 0x7fffffffu;
+    return n > 0 ? (int)(v % (unsigned int)n) : 0;
+}
+
 static void cat_dump(int cat, int n)
 {
     unsigned char *arr = arr_of(cat);
@@ -286,6 +297,32 @@ int main(int argc, char **argv)
         for (i = 0; i < nstash; i++)
             put_s16(inven_stash[i], id);
         printf("%d\n", inven_check_full_stash(id, atoi(argv[8])));
+        return 0;
+    }
+    if (!strcmp(argv[1], "settype") && argc == 3) {
+        printf("%d\n", inven_get_set_item_type_id(atoi(argv[2])));
+        return 0;
+    }
+    if (!strcmp(argv[1], "setcount") && argc == 19) {
+        int i;
+        memset(inven_equip, 0, sizeof(inven_equip));
+        for (i = 0; i < 8; i++) {
+            put_s16(inven_equip[i], atoi(argv[3 + i * 2]));
+            inven_equip[i][0x12] = (unsigned char)atoi(argv[4 + i * 2]);
+        }
+        printf("%d\n", inven_equip_set_item_type_count(atoi(argv[2])));
+        return 0;
+    }
+    if (!strcmp(argv[1], "limitval") && argc == 4) {
+        printf("%d\n", inven_equip_limit_value(atoi(argv[2]),
+                                               atoi(argv[3])));
+        return 0;
+    }
+    if (!strcmp(argv[1], "grpid") && argc == 5) {
+        grpid_seed = (unsigned)atoi(argv[4]);
+        inven_rng = test_rng;
+        printf("%d\n", inven_get_equip_group_item_id(atoi(argv[2]),
+                                                     atoi(argv[3])));
         return 0;
     }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {

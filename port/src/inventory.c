@@ -1,6 +1,7 @@
 #include "inventory.h"
 #include "item.h"
 #include "gamedata.h"
+#include "rng.h"
 #include <string.h>
 
 unsigned char inven_main_max_size;      /* 0x123b48 */
@@ -25,6 +26,11 @@ short item_max_num;                     /* 0x11c934 */
  * handlers de shop/menu (docs/contract_shop.md); leido como fuente del
  * record en los paths de setItem/memcpy de las dos move. */
 unsigned char *inven_sel_rec_ptr;       /* 0x10ea58 */
+
+/* getRandom @0x7baf4: el asm llama directo a la funcion global; el port
+ * usa el puntero (default rng_get de rng.c) para poder inyectar un stub
+ * determinista en los golden (convencion boss.h/enemyai.h). */
+int (*inven_rng)(int n) = rng_get;
 
 /* Lecturas 1:1 de los slots de equipo (equipItemInven @0x11e872):
  * mano derecha = +0x13e ([3].id, ldrsh), mano izquierda = +0x1a8
@@ -652,4 +658,151 @@ int inven_move_item_from_stash(int idx)
             return 1;
         }
     }
+}
+
+/* getSetItemTypeId @0x639f0 (ELF, Thumb, verificado con capstone).
+ * r2 = id*9 (lsls #3 + adds @0x639f4); categoria = (s8)ITEM_DATA[id*9+1]
+ * (ldrsb @0x63a00); != 3 -> -1 (r3 = 0xff @0x63a02). Tabla de rangos
+ * SET_ITEM_DATA @0xe7a3e (29 entradas de base s16 + len s16, ldrsh
+ * @0x63a16/@0x63a1e, avance r1 += 4 hasta 0x74): contador u8 r3
+ * (lsls/lsrs #0x18 @0x63a28); base > id -> siguiente (bgt @0x63a1a);
+ * id < base+len -> return contador (blt @0x63a24); agotada -> 0
+ * (movs r3,#0 @0x63a32). Return (s8) (lsls/asrs #0x18 @0x63a34).
+ * id < 0: el asm indexa ITEM_DATA con id*9+1 negativo (bytes previos,
+ * todos != 3 en el ELF); el port devuelve -1 directo (ver DESVIO en
+ * inventory.h). */
+int inven_get_set_item_type_id(int id)
+{
+    int i, cnt;
+
+    if (id < 0)
+        return -1;
+    if ((signed char)ITEM_DATA[id * 9 + 1] != 3)
+        return -1;                              /* bne @0x63a06 */
+    cnt = 0;                                    /* movs r1,#0 @0x63a0a */
+    for (i = 0; i < 29; i++) {
+        int base = (short)((unsigned)SET_ITEM_DATA[i * 4] |
+                           ((unsigned)SET_ITEM_DATA[i * 4 + 1] << 8));
+        int len = (short)((unsigned)SET_ITEM_DATA[i * 4 + 2] |
+                          ((unsigned)SET_ITEM_DATA[i * 4 + 3] << 8));
+
+        if (base <= id && id < base + len)      /* bgt/blt @0x63a1a/a24 */
+            return (signed char)cnt;
+        cnt = (unsigned char)(cnt + 1);
+    }
+    return 0;                                   /* movs r3,#0 @0x63a32 */
+}
+
+/* equipSetItemTypeCount @0x65d30 (ELF, Thumb, verificado con capstone).
+ * Bucle de 8 records (stride 0x6a, fin r4 == base+0x350 @0x65d64):
+ * (s8)rec[0x12] == 3 (ldrsb @0x65d48) y getSetItemTypeId((s16)rec[0])
+ * (ldrsh @0x65d50, bl 0x639f0 @0x65d52) == set_type -> count++ (u8).
+ * Bloque de manos (0x65d68): lh = (s16)+0x1a8 ([4].id, ldrsh @0x65d6c),
+ * rh = (s16)+0x13e ([3].id, ldrsh @0x65d72); lh == rh (cmp @0x65d74) y
+ * getSetItemTypeId(lh) == set_type dos veces (bl @0x65d78 y @0x65d82,
+ * ldrsh repetido @0x65d80: llamada duplicada reproducida 1:1) y
+ * (s8)[+0x150] == 3 ([3].f_12, ldrsb @0x65d8e) -> count-- (u8 wrap
+ * @0x65d94). Return (s8)count (lsls/asrs #0x18 @0x65d9a). */
+int inven_equip_set_item_type_count(int set_type)
+{
+    unsigned char count = 0;                    /* movs r5,#0 @0x65d3e */
+    int slot;
+
+    for (slot = 0; slot < 8; slot++) {
+        const unsigned char *rec = inven_equip[slot];
+
+        if ((signed char)rec[0x12] != 3)        /* cmp r3,#3 @0x65d4a */
+            continue;
+        if (inven_get_set_item_type_id(
+                (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8))) ==
+            set_type)
+            count = (unsigned char)(count + 1); /* adds/lsls/lsrs @0x65d5a */
+    }
+    {
+        short lh = (short)((unsigned)inven_equip[4][0] |
+                           ((unsigned)inven_equip[4][1] << 8));
+        short rh = (short)((unsigned)inven_equip[3][0] |
+                           ((unsigned)inven_equip[3][1] << 8));
+
+        if (lh == rh &&
+            inven_get_set_item_type_id(lh) == set_type &&   /* @0x65d78 */
+            inven_get_set_item_type_id(lh) == set_type &&   /* @0x65d82 */
+            (signed char)inven_equip[3][0x12] == 3)         /* @0x65d8e */
+            count = (unsigned char)(count - 1); /* subs/lsls/lsrs @0x65d94 */
+    }
+    return (signed char)count;
+}
+
+/* equiplimitvalue @0x66afc (ELF, Thumb, verificado con capstone).
+ * lvl < 0 -> 0 (blt @0x66b02); lvl <= 0x63 -> (s16)(u16)ldrh
+ * ITEM_OPTION_DATA[id*0x1a + 2] (muls @0x66b0c, ldrh @0x66b14). Resto:
+ * type = (s8)ITEM_DATA[id*9] (ldrsb @0x66b24); r0 = (lvl-1)<<2
+ * (subs @0x66b22, lsls #2 @0x66b26); q = r0/3 (idivmod 0x6e9b8, cociente
+ * en r0); type != 9 -> q + 0xa (@0x66b34); type == 9 -> (q+0xa)/3 + 1
+ * (idivmod @0x66b38, adds #0xa @0x66b3e, idivmod @0x66b40, adds #1
+ * @0x66b44). Return (s16) (lsls/asrs #0x10 @0x66b4a). */
+int inven_equip_limit_value(int id, int lvl)
+{
+    int q;
+
+    if (lvl < 0)
+        return 0;                               /* blt @0x66b02 */
+    if (lvl <= 0x63)                            /* bgt @0x66b06 */
+        return (short)(unsigned short)
+            ((unsigned)ITEM_OPTION_DATA[id * 0x1a + 2] |
+             ((unsigned)ITEM_OPTION_DATA[id * 0x1a + 3] << 8));
+    q = ((lvl - 1) << 2) / 3;                   /* idivmod @0x66b2e */
+    if ((signed char)ITEM_DATA[id * 9] != 9)    /* cmp r3,#9 @0x66b2a */
+        return (short)(unsigned short)(q + 0xa);
+    return (short)(unsigned short)((q + 0xa) / 3 + 1);
+}
+
+/* getEquipGroupItemId @0x64cec (ELF, Thumb, verificado con capstone).
+ * Bucle 1 (0x64d02, rec r5 += 9 hasta ITEM_DATA+0x1e84 @0x64d2c):
+ * checkEquipItem((u8)rec[0]) (bl 0x63b3c @0x64d06; el callee hace
+ * lsls/lsrs #0x18 = zero-extend, pasar rec[0] directo es bit-exacto),
+ * (s8)rec[1] == group (ldrsb/cmp @0x64d10) y (s8)rec[2] == param2
+ * (ldrsb/cmp @0x64d18) -> count++ (u16). count == 0 -> -1 (0x64d88).
+ * n = inven_rng((s16)count) (lsls/asrs #0x10 @0x64d32, bl 0x6baf4
+ * @0x64d36); objetivo = n+1 (str [sp] @0x64d3e).
+ * Bucle 2 (0x64d42, indice u16 r5 hasta 0xd9<<2 = 0x364 @0x64d84):
+ * checkEquipItem; group >= 0 exige (s8)rec[1] == group (cmp r7,#0 blt
+ * @0x64d4e salta el chequeo); si pasa, (s8)rec[2] == param2 -> count2++
+ * (u16) y el chequeo (s16)count2 == objetivo corre en ambos caminos
+ * (@0x64d6a, tras el bne de rec[2]); cumple -> return (s16)indice
+ * actual (0x64d8a usa r5 ANTES de incrementar). Agotado -> -1. */
+int inven_get_equip_group_item_id(int group, int param2)
+{
+    unsigned short count = 0;                   /* movs r6,#0 @0x64cfa */
+    int idx, target, count2;
+
+    for (idx = 0; idx < 868; idx++) {
+        const unsigned char *rec = ITEM_DATA + idx * 9;
+
+        if (!item_check_equip(rec[0]))          /* bl 0x63b3c @0x64d06 */
+            continue;                           /* beq @0x64d0c */
+        if ((signed char)rec[1] == group &&     /* cmp r3,r7 @0x64d12 */
+            (signed char)rec[2] == param2)      /* cmp r3,r2 @0x64d1c */
+            count = (unsigned short)(count + 1);
+    }
+    if (count == 0)
+        return -1;                              /* beq @0x64d30 */
+    target = inven_rng((short)count) + 1;       /* bl 0x6baf4 @0x64d36 */
+    count2 = 0;                                 /* movs r6,#0 @0x64d3a */
+    for (idx = 0; ; idx++) {
+        const unsigned char *rec = ITEM_DATA + idx * 9;
+        int pass = item_check_equip(rec[0]) != 0;
+
+        if (pass && group >= 0)                 /* blt @0x64d4e */
+            pass = ((signed char)rec[1] == group);  /* bne @0x64d58 */
+        if (pass) {
+            if ((signed char)rec[2] == param2)  /* cmp @0x64d60 */
+                count2 = (unsigned short)(count2 + 1);
+            if ((short)count2 == target)        /* cmp @0x64d70 */
+                return (short)idx;              /* beq @0x64d72 */
+        }
+        if (idx == 867)                         /* cmp r3,0x364 @0x64d84 */
+            break;
+    }
+    return -1;                                  /* r5 = 0xffff @0x64d88 */
 }

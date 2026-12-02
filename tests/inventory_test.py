@@ -20,6 +20,7 @@ from elfread import Elf
 elf = Elf()
 ITEM_DATA = elf.read(0xEEAF0, 868 * 9)
 ITEM_OPTION_DATA = elf.read(0xE7BC2, 22568)
+SET_ITEM_DATA = elf.read(0xE7A3E, 116)
 INVEN_CAT_TAB = list(elf.read(0x779E8, 11))
 WEAPON_TYPE_TAB = list(struct.unpack("17b", elf.read(0x779F3, 17)))
 
@@ -355,6 +356,92 @@ def mirror_fromstash(idx, stash, cat_arr, cat_max, cat_cur):
     return 1, (cat_cur + 1) & 0xFF
 
 
+def mirror_set_item_type_id(item_id):
+    """Espejo de getSetItemTypeId @0x639f0. id < 0: el asm lee bytes
+    previos a ITEM_DATA (todos != 3 en el ELF) -> -1, igual que el port
+    (DESVIO documentado en inventory.h; solo id=-364/-452 leerian 3)."""
+    if item_id < 0:
+        return -1
+    if s8(ITEM_DATA[item_id * 9 + 1]) != 3:
+        return -1
+    cnt = 0
+    for i in range(29):
+        base, ln = struct.unpack_from("<2h", SET_ITEM_DATA, i * 4)
+        if base <= item_id < base + ln:
+            return s8(cnt)
+        cnt = (cnt + 1) & 0xFF
+    return 0
+
+
+def mirror_equip_set_count(set_type, slots):
+    """Espejo de equipSetItemTypeCount @0x65d30. slots = 8 pares
+    (id, f12)."""
+    cnt = 0
+    for rid, f12 in slots:
+        if s8(f12) == 3 and \
+                mirror_set_item_type_id(s16(rid)) == set_type:
+            cnt = (cnt + 1) & 0xFF
+    lh = s16(slots[4][0])
+    rh = s16(slots[3][0])
+    if lh == rh and \
+            mirror_set_item_type_id(lh) == set_type and \
+            mirror_set_item_type_id(lh) == set_type and \
+            s8(slots[3][1]) == 3:
+        cnt = (cnt - 1) & 0xFF
+    return s8(cnt)
+
+
+def mirror_equip_limit_value(item_id, lvl):
+    """Espejo de equiplimitvalue @0x66afc."""
+    if lvl < 0:
+        return 0
+    if lvl <= 0x63:
+        return s16(struct.unpack_from("<H", ITEM_OPTION_DATA,
+                                      item_id * 0x1A + 2)[0])
+    typ = s8(ITEM_DATA[item_id * 9])
+    q = ((lvl - 1) << 2) // 3
+    if typ != 9:
+        return s16(q + 0xA)
+    return s16((q + 0xA) // 3 + 1)
+
+
+def mirror_test_rng(seed, n):
+    """Stub determinista de getRandom (mismo que tests/inventory_golden.c)."""
+    v = (seed * 2654435761 + 12345) & 0x7FFFFFFF
+    return v % n if n > 0 else 0
+
+
+def mirror_check_equip(t):
+    """checkEquipItem @0x63b3c: (u8)t <= 0x10 (lsls/lsrs #0x18)."""
+    return (t & 0xFF) <= 0x10
+
+
+def mirror_equip_group_item_id(group, param2, seed):
+    """Espejo de getEquipGroupItemId @0x64cec."""
+    count = 0
+    for idx in range(868):
+        rec = ITEM_DATA[idx * 9:(idx + 1) * 9]
+        if not mirror_check_equip(rec[0]):
+            continue
+        if s8(rec[1]) == group and s8(rec[2]) == param2:
+            count = (count + 1) & 0xFFFF
+    if count == 0:
+        return -1
+    target = mirror_test_rng(seed, s16(count)) + 1
+    count2 = 0
+    for idx in range(868):
+        rec = ITEM_DATA[idx * 9:(idx + 1) * 9]
+        p = mirror_check_equip(rec[0])
+        if p and group >= 0:
+            p = s8(rec[1]) == group
+        if p:
+            if s8(rec[2]) == param2:
+                count2 = (count2 + 1) & 0xFFFF
+            if s16(count2) == target:
+                return s16(idx)
+    return -1
+
+
 def run(*args):
     r = subprocess.run([BIN] + [str(a) for a in args],
                        capture_output=True, text=True)
@@ -368,7 +455,8 @@ def main():
                          "-I" + SRC,
                          os.path.join(ROOT, "tests", "inventory_golden.c"),
                          os.path.join(SRC, "inventory.c"),
-                         os.path.join(SRC, "item.c"), "-o", BIN],
+                         os.path.join(SRC, "item.c"),
+                         os.path.join(SRC, "rng.c"), "-o", BIN],
                         capture_output=True, text=True)
     if cc.returncode != 0:
         print(cc.stderr)
@@ -682,6 +770,90 @@ def main():
         assert got == want, ("fromstash", item_id, scount, idx, nmain,
                              mcount, mmax, got, want)
         checks += 1
+
+    # settype: getSetItemTypeId @0x639f0 para todos los ids + negativos.
+    for item_id in list(range(868)) + [-1, -2, -100]:
+        got = int(run("settype", item_id))
+        want = mirror_set_item_type_id(item_id)
+        assert got == want, ("settype", item_id, got, want)
+        checks += 1
+
+    # setcount: equipSetItemTypeCount @0x65d30 (8 pares id/f12).
+    set_a = next(i for i in range(868) if mirror_set_item_type_id(i) == 0)
+    set_b = next(i for i in range(868)
+                 if mirror_set_item_type_id(i) > 0
+                 and mirror_set_item_type_id(i)
+                 != mirror_set_item_type_id(set_a))
+    cat3_nonset = next(i for i in range(868)
+                       if s8(ITEM_DATA[i * 9 + 1]) == 3
+                       and mirror_set_item_type_id(i) == 0)
+    empty = (0, 0)
+    setcount_cases = [
+        # (slots, set_type): slots = 8 pares (id, f12)
+        ([empty] * 8, 0),
+        ([(set_a, 3)] + [empty] * 7, mirror_set_item_type_id(set_a)),
+        ([(set_a, 3)] + [empty] * 7, 99),
+        ([(set_a, 1)] + [empty] * 7, mirror_set_item_type_id(set_a)),
+        ([(set_a, 3), (set_b, 3)] + [empty] * 6,
+         mirror_set_item_type_id(set_a)),
+        ([(set_a, 3), (set_a, 3), (set_a, 3), (set_a, 3)] + [empty] * 4,
+         mirror_set_item_type_id(set_a)),
+        # manos duplicadas: [3] y [4] con el mismo set -> cuenta - 1
+        ([empty, empty, empty, (set_a, 3), (set_a, 3)] + [empty] * 3,
+         mirror_set_item_type_id(set_a)),
+        ([empty, empty, empty, (set_a, 3), (set_a, 1)] + [empty] * 3,
+         mirror_set_item_type_id(set_a)),
+        ([empty, empty, empty, (set_a, 3), (cat3_nonset, 3)] + [empty] * 3,
+         mirror_set_item_type_id(set_a)),
+        # manos duplicadas sin f12==3 en [3]: no decrementa
+        ([empty, empty, empty, (set_a, 1), (set_a, 3)] + [empty] * 3,
+         mirror_set_item_type_id(set_a)),
+        # wrap u8: ids -1 (settypeid DESVIO -> -1) con set_type -1
+        ([empty, empty, empty, (-1, 3), (-1, 3)] + [empty] * 3, -1),
+        ([empty, empty, empty, (-1, 3), (set_a, 3)] + [empty] * 3, -1),
+        ([(cat3_nonset, 3)] * 8, 0),
+    ]
+    for slots, set_type in setcount_cases:
+        args = ["setcount", set_type]
+        for rid, f12 in slots:
+            args += [rid, f12]
+        got = int(run(*args))
+        want = mirror_equip_set_count(set_type, slots)
+        assert got == want, ("setcount", slots, set_type, got, want)
+        checks += 1
+
+    # limitval: equiplimitvalue @0x66afc.
+    type9 = next(i for i in range(868) if s8(ITEM_DATA[i * 9]) == 9)
+    type_non9 = next(i for i in range(868) if s8(ITEM_DATA[i * 9]) != 9)
+    for item_id in (0, set_a, type9, type_non9, 867):
+        for lvl in (-1, 0, 1, 5, 99, 100):
+            got = int(run("limitval", item_id, lvl))
+            want = mirror_equip_limit_value(item_id, lvl)
+            assert got == want, ("limitval", item_id, lvl, got, want)
+            checks += 1
+        for lvl in (101, 150, 200, 255, 300, 50000):
+            got = int(run("limitval", item_id, lvl))
+            want = mirror_equip_limit_value(item_id, lvl)
+            assert got == want, ("limitval", item_id, lvl, got, want)
+            checks += 1
+
+    # grpid: getEquipGroupItemId @0x64cec con RNG inyectado.
+    grpid_pairs = [
+        (s8(ITEM_DATA[set_a * 9 + 1]), s8(ITEM_DATA[set_a * 9 + 2])),
+        (s8(ITEM_DATA[type_non9 * 9 + 1]),
+         s8(ITEM_DATA[type_non9 * 9 + 2])),
+        (-1, s8(ITEM_DATA[set_a * 9 + 2])),
+        (0, 0),
+        (99, 99),
+        (s8(ITEM_DATA[set_b * 9 + 1]), s8(ITEM_DATA[set_b * 9 + 2])),
+        (0x7f, 0x7f),
+    ]
+    for group, param2 in grpid_pairs:
+        for seed in range(6):
+            got = int(run("grpid", group, param2, seed))
+            want = mirror_equip_group_item_id(group, param2, seed)
+            assert got == want, ("grpid", group, param2, seed, got, want)
+            checks += 1
 
     print("inventory golden: %d checks OK" % checks)
     return 0

@@ -234,3 +234,83 @@ completa del record con count de stash), sin hueco (0), checkFull 3
 - `python3 tests/inventory_test.py` -> 972 checks OK.
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## SS3 - B2 u3: sets de equipo y limites de upgrade (2026-12-02, BRAVO)
+
+4 funciones nuevas 1:1 (ELF, Thumb, verificadas con capstone):
+
+### getSetItemTypeId @0x639f0 (Ghidra 0x739f0)
+
+Port: `inven_get_set_item_type_id` (inventory.c). Set-type de un item
+equipable: `if ((s8)ITEM_DATA[id*9+1] != 3) return -1` (ldrsb @0x63a00);
+tabla de rangos SET_ITEM_DATA @0xe7a3e (GOT 0x63a12+0x15d86 = 0x79798,
+29 entradas de base s16 + len s16, ids de sets 571..644 y 805..868):
+primer i con base <= id < base+len -> return (s8)i (contador u8);
+agotada -> 0 (movs r3,#0 @0x63a32).
+DESVIO id<0: el asm indexa ITEM_DATA con id*9+1 negativo (bytes previos
+en .rodata @0xeeae8 = 0); verificado que dan != 3 para todo id negativo
+razonable, el port devuelve -1 directo; solo id = -364/-452 leerian
+basura == 3 en el asm (ids imposibles: los ids de item son 0..867 o -1).
+
+### equipSetItemTypeCount @0x65d30 (Ghidra 0x75d30)
+
+Port: `inven_equip_set_item_type_count` (inventory.c). Cuenta (u8) cuantos
+de los 8 records de equipItemInven (GOT 0x65d3c+0x13884 = 0x795c0 ->
+0x11e872) cumplen (s8)rec[0x12] == 3 (ldrsb @0x65d48) y
+getSetItemTypeId((s16)rec[0]) == set_type (bl @0x65d52). Bloque de manos
+(0x65d68): si (s16)equip[4].id (ldrsh +0x1a8) == (s16)equip[3].id
+(ldrsh +0x13e) y getSetItemTypeId(lh) == set_type y
+getSetItemTypeId(lh) == set_type (DOS llamadas duplicadas @0x65d78 y
+@0x65d82 con ldrsh repetido @0x65d80, reproducidas 1:1 en el port) y
+(s8)equip[3][0x12] == 3 (ldrsb +0x150) -> count-- (u8 wrap @0x65d94).
+Devuelve (s8)count.
+
+### equiplimitvalue @0x66afc (Ghidra 0x76afc)
+
+Port: `inven_equip_limit_value` (inventory.c). Limite de upgrade:
+lvl < 0 -> 0 (blt @0x66b02); lvl <= 0x63 -> (s16)(u16)ldrh
+ITEM_OPTION_DATA[id*0x1a + 2] (GOT 0x66b12+0x12ade = 0x795f0 -> 0xe7bc2,
+muls 0x1a @0x66b0c); si no: q = ((lvl-1)<<2)/3 (__aeabi_idivmod @0x6e9b8;
+(lvl-1)<<2 >= 400 positivo: cociente C == cociente idivmod) y
+(s8)ITEM_DATA[id*9] != 9 (ldrsb @0x66b24, cmp #9 @0x66b2a) -> q + 0xa;
+== 9 -> ((q+0xa)/3)+1 (idivmod @0x66b40, adds @0x66b44). Devuelve (s16)
+(lsls/asrs #0x10 @0x66b4a).
+
+### getEquipGroupItemId @0x64cec (Ghidra 0x74cec)
+
+Port: `inven_get_equip_group_item_id` (inventory.c). Sorteo de un item de
+grupo. Bucle 1 (0x64d02, stride 9 hasta ITEM_DATA + 0x1e84 @0x64d2c):
+count (u16) de items con checkEquipItem((u8)rec[0]) (bl 0x63b3c @0x64d06;
+el callee hace lsls/lsrs #0x18 = zero-extend, pasar rec[0] directo es
+bit-exacto), (s8)rec[1] == group (ldrsb @0x64d10) y (s8)rec[2] == param2
+(ldrsb @0x64d18). count == 0 -> -1 (0x64d88). n = getRandom((s16)count)
+(lsls/asrs #0x10 @0x64d32, bl 0x6baf4 @0x64d36); objetivo = n+1
+(str [sp] @0x64d3e). Bucle 2 (0x64d42, indice u16 hasta 0xd9<<2 = 868
+@0x64d84): checkEquipItem; group >= 0 exige (s8)rec[1] == group (cmp r7,#0
+blt @0x64d4e salta el chequeo con group < 0); si pasa, (s8)rec[2] ==
+param2 -> count2++ (u16) y el chequeo (s16)count2 == objetivo corre en
+ambos caminos (@0x64d6a, tras el bne de rec[2]; equivalente: count2 solo
+cambia en los match, donde el chequeo corre siempre) -> return (s16)
+indice actual (0x64d8a usa r5 ANTES de incrementar). Agotado -> -1.
+
+### RNG inyectable (convencion)
+
+getRandom @0x7baf4 es time-seeded (no determinista, rng.c). El asm llama
+directo; el port expone `int (*inven_rng)(int n) = rng_get` (inventory.c)
+y los golden inyectan un stub determinista (mismo en espejo), igual que
+boss.h rng / enemyai.h rand_less.
+
+### Cobertura golden (tests/inventory_golden.c + inventory_test.py)
+
+settype: 871 casos (todos los ids + -1/-2/-100). setcount: 13 escenarios
+de 8 pares id/f12 (sets reales de las 2 gamas, f12 != 3, manos
+duplicadas con/sin decremento, wrap, id -1 via DESVIO). limitval: 60
+casos (lvl -1..100 por 5 ids, 101..50000 con/sin type 9, truncado s16).
+grpid: 42 casos (7 pares (group,param2) x 6 seeds de RNG). Total test:
+1958 checks OK.
+
+### Verificacion
+
+- `python3 tests/inventory_test.py` -> 1958 checks OK.
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

@@ -210,4 +210,62 @@ int inven_move_item_to_stash(const unsigned char *arr, int idx);
  * El record de stash no se toca (el llamador hace removeStashItem). */
 int inven_move_item_from_stash(int idx);
 
+/* getRandom @0x7baf4 (port real: rng_get en rng.c, tabla u32[16]
+ * @0xb777c + indice @0x1e9cfc). El asm lo llama directo; el port pasa por
+ * puntero inyectable para tests golden (convencion boss.h rng / enemyai.h
+ * rand_less: el original es time-seeded y no determinista). */
+extern int (*inven_rng)(int n);
+
+/* getSetItemTypeId @0x639f0 (Ghidra 0x739f0; ITEM_DATA via slot
+ * 0x639fc+0x158e4 = 0x792e0 -> 0xeeaf0; tabla de rangos via slot
+ * 0x63a12+0x15d86 = 0x79798 -> 0xe7a3e = SET_ITEM_DATA, 29 entradas de
+ * 2 s16 base/len, ids de sets 571..644 y 805..868):
+ *   if ((s8)ITEM_DATA[id*9+1] != 3) return -1;
+ *   for i in 0..28 (contador u8 r3): base = (s16)T[i*4],
+ *     len = (s16)T[i*4+2]; si base <= id < base+len -> return (s8)i;
+ *   sin rango -> return 0 (movs r3,#0 @0x63a32).
+ * DESVIO id<0: el asm lee ITEM_DATA[id*9+1] con indice negativo (bytes
+ * previos a la tabla en .rodata); verificado que dan != 3 para todo
+ * id negativo razonable (los bytes son 0), el port devuelve -1 directo;
+ * solo id = -364/-452 leerian basura == 3 en el asm (ids imposibles:
+ * los ids de item son 0..867 o -1 vacio). */
+int inven_get_set_item_type_id(int id);
+
+/* equipSetItemTypeCount @0x65d30 (Ghidra 0x75d30; equipItemInven via
+ * slot 0x65d3c+0x13884 = 0x795c0 -> 0x11e872): cuenta (u8) cuantos de los
+ * 8 records de equipItemInven cumplen (s8)rec[0x12] == 3 y
+ * getSetItemTypeId((s16)rec[0]) == set_type (bl 0x639f0 @0x65d52). Despues
+ * (0x65d68): si (s16)equip[4].id (ldrsh +0x1a8) == (s16)equip[3].id
+ * (ldrsh +0x13e) y getSetItemTypeId(lh) == set_type (dos llamadas
+ * duplicadas @0x65d78/@0x65d82, reproducidas) y (s8)equip[3][0x12] == 3
+ * (ldrsb +0x150 = 0x13e+0x12) -> count-- (wrap u8). Devuelve (s8)count. */
+int inven_equip_set_item_type_count(int set_type);
+
+/* equiplimitvalue @0x66afc (Ghidra 0x76afc; ITEM_OPTION_DATA via slot
+ * 0x66b12+0x12ade = 0x795f0 -> 0xe7bc2, ITEM_DATA via slot
+ * 0x66b22+0x127be = 0x792e0 -> 0xeeaf0): limite de upgrade del item id a
+ * nivel lvl.
+ *   lvl < 0 -> 0;
+ *   lvl <= 0x63 -> (s16)(u16)ITEM_OPTION_DATA[id*0x1a + 2] (ldrh);
+ *   si no: q = ((lvl-1)*4)/3 (__aeabi_idivmod 0x6e9b8; (lvl-1)<<2 >= 400
+ *   positivo, cociente C == cociente idivmod) y
+ *     (s8)ITEM_DATA[id*9] != 9 -> q + 0xa;
+ *     == 9 -> ((q + 0xa)/3) + 1 (segundo idivmod @0x66b40).
+ *   Devuelve (s16) (lsls/asrs #0x10 @0x66b4a). */
+int inven_equip_limit_value(int id, int lvl);
+
+/* getEquipGroupItemId @0x64cec (Ghidra 0x74cec; ITEM_DATA via slot
+ * 0x64cf8+0x145e8 = 0x792e0 -> 0xeeaf0): sortea el id de un item del grupo.
+ * Bucle 1 (0x64d02): count (u16) de items con checkEquipItem((u8)rec[0])
+ * (bl 0x63b3c, zero-extend dentro del callee), (s8)rec[1] == group y
+ * (s8)rec[2] == param2. count == 0 -> -1 (0x64d88).
+ * n = getRandom((s16)count) (bl 0x6baf4 @0x64d36); objetivo = n+1
+ * (str [sp] @0x64d3e).
+ * Bucle 2 (0x64d42, indice u16 r5 hasta 0xd9<<2 = 868): checkEquipItem;
+ * si group >= 0 exige (s8)rec[1] == group (0x64d4e: blt salta el chequeo
+ * con group < 0); si pasa, (s8)rec[2] == param2 -> count2++ (u16) y se
+ * chequea (s16)count2 == objetivo -> return (s16)indice actual.
+ * Bucle agotado -> -1. */
+int inven_get_equip_group_item_id(int group, int param2);
+
 #endif

@@ -5781,6 +5781,237 @@ int main(int argc, char **argv)
                    s->gss_count, s->gdi5_count, s->gsi9_count,
                    s->gdx_count, s->dts_count, s->gisc_count,
                    dm_namebuf);
+        } else if (!strcmp(fn, "dinchant")) {
+            /* shop dinchant [k=v ...] - drawForgeInchant @ELF 0x41504
+             * (u23; incluye drawDarkBackground @0x401b4). split=/ybase=:
+             * *(GOT 0x79210/0x79214). w=/h=: ds_w/ds_h. is_pad=/dev=:
+             * isPad @0x7c090 / getDeviceType @0x7c0b0. e9d0=:
+             * *(u8*)0x10e9d0. a8c=: *(assets 0x792d4 + 0x8c). gc4=:
+             * *(grp 0x792bc + 0xc4). db=: bytes flat (9 por item, GOT
+             * 0x792e0). spt=: int flat (GOT 0x792dc). names=: strings
+             * separadas por coma, namebase stride 0x2d (GOT 0x792fc).
+             * itid=/itid2=/icol=: id (s16 +0) y color (s8 +0x12) del
+             * slot e9d0 de items_123b4a (GOT 0x792e8). scol=: retorno
+             * scriptado de getItemStrColor @0x39b40. loc=KEY=VAL: tabla
+             * de getLocalizedString @0x1cc74. Crystal rec P via
+             * forge_item_11cc42 (GOT 0x79834 -> 0x11cc42, struct 0x6a):
+             * rectype= (s16 +0, sel), reclvl= (s8 +0xc), reccol= (s8
+             * +0x12), rev14=/rev16= (s16 +0x14/+0x16) y recname=
+             * (+0x2a, strcpy al namebuf tras el sprintf). Salida ops=
+             * (log forge_ops en orden de llamada: U/W/n/T/c/f/a/s/g/I/J
+             * + d:) + contadores. */
+            static unsigned char dm_db[9 * 0x400];
+            static int dm_spt[0x40];
+            static unsigned char dm_items[0x6a * 0x10];
+            static int dm_assets[0x40];
+            static int dm_grp[0x40];
+            static char dm_narea[0x2d * 0x400];
+            static char dm_namebuf[0x40];
+            static unsigned char dm_rec[0x40];
+            static int32_t dm_splitv, dm_ybasev, dm_w, dm_h;
+            static char dm_ops[16384];
+            int dm_ispad = 0, dm_dev = 0, dm_e9d0 = 0;
+            int dm_scol = 0, dm_namen = 0, dm_nnameat = 0;
+
+            memset(dm_db, 0, sizeof dm_db);
+            memset(dm_spt, 0, sizeof dm_spt);
+            memset(dm_items, 0, sizeof dm_items);
+            memset(dm_assets, 0, sizeof dm_assets);
+            memset(dm_grp, 0, sizeof dm_grp);
+            memset(dm_narea, 0, sizeof dm_narea);
+            memset(dm_namebuf, 0, sizeof dm_namebuf);
+            memset(dm_rec, 0, sizeof dm_rec);
+            dm_splitv = dm_ybasev = dm_w = dm_h = 0;
+            dm_ops[0] = 0;
+            dm_locn = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "split=", 6))
+                    dm_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    dm_ybasev = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "w=", 2))
+                    dm_w = (int32_t)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "h=", 2))
+                    dm_h = (int32_t)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "is_pad=", 7))
+                    dm_ispad = (int)strtol(a + 7, 0, 0);
+                else if (!strncmp(a, "dev=", 4))
+                    dm_dev = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    dm_e9d0 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a8c=", 4))
+                    dm_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "gc4=", 4))
+                    dm_grp[0xc4 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "itid=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "itid2=", 6) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 1] =
+                        (unsigned char)(strtol(a + 6, 0, 0) & 0xff);
+                else if (!strncmp(a, "icol=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 0x12] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "rectype=", 8)) {
+                    int v = (int)strtol(a + 8, 0, 0);
+
+                    dm_rec[0] = (unsigned char)(v & 0xff);
+                    dm_rec[1] = (unsigned char)((v >> 8) & 0xff);
+                } else if (!strncmp(a, "reclvl=", 7))
+                    dm_rec[0xc] =
+                        (unsigned char)(strtol(a + 7, 0, 0) & 0xff);
+                else if (!strncmp(a, "reccol=", 7))
+                    dm_rec[0x12] =
+                        (unsigned char)(strtol(a + 7, 0, 0) & 0xff);
+                else if (!strncmp(a, "rev14=", 6)) {
+                    int v = (int)strtol(a + 6, 0, 0);
+
+                    dm_rec[0x14] = (unsigned char)(v & 0xff);
+                    dm_rec[0x15] = (unsigned char)((v >> 8) & 0xff);
+                } else if (!strncmp(a, "rev16=", 6)) {
+                    int v = (int)strtol(a + 6, 0, 0);
+
+                    dm_rec[0x16] = (unsigned char)(v & 0xff);
+                    dm_rec[0x17] = (unsigned char)((v >> 8) & 0xff);
+                } else if (!strncmp(a, "recname=", 8)) {
+                    int len = (int)strlen(a + 8);
+
+                    if (len > 0x14)
+                        len = 0x14;
+                    memcpy(dm_rec + 0x2a, a + 8, (size_t)len);
+                }
+                else if (!strncmp(a, "scol=", 5))
+                    dm_scol = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int nb = 0;
+
+                    while (*p && nb < (int)sizeof dm_db) {
+                        dm_db[nb++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < (int)sizeof dm_db)
+                            dm_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "nameat=", 7) &&
+                           dm_nnameat < 16) {
+                    const char *p = a + 7;
+                    int idx = (int)strtol(p, (char **)&p, 0);
+
+                    if (*p == ':' && idx >= 0 &&
+                        idx < 0x400) {
+                        const char *q = strchr(p + 1, ',');
+                        int len = q ? (int)(q - p - 1)
+                                    : (int)strlen(p + 1);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dm_narea + idx * 0x2d, p + 1,
+                               (size_t)len);
+                        dm_namen = idx + 1 > dm_namen ?
+                            idx + 1 : dm_namen;
+                        dm_nnameat++;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x40) {
+                        dm_spt[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x40) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dm_narea + nn * 0x2d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "loc=", 4) && dm_locn < 16) {
+                    const char *p = a + 4;
+                    const char *eq = strchr(p, '=');
+                    int kl = eq ? (int)(eq - p) : (int)strlen(p);
+
+                    if (kl > 0 && kl < 32 && eq && eq[1]) {
+                        memcpy(dm_lockeys[dm_locn], p, (size_t)kl);
+                        dm_lockeys[dm_locn][kl] = 0;
+                        snprintf(dm_locvals[dm_locn],
+                                 sizeof dm_locvals[0], "%s", eq + 1);
+                        dm_locn++;
+                    }
+                }
+            }
+            s->g_10e9d0 = (uint8_t)dm_e9d0;
+            s->is_pad = dm_ispad;
+            s->device_type = dm_dev;
+            s->ds_split = &dm_splitv;
+            s->ccp_ybase = &dm_ybasev;
+            s->ds_w = &dm_w;
+            s->ds_h = &dm_h;
+            s->items_123b4a = dm_items;
+            s->inv_namebuf = dm_namebuf;
+            s->inv_namebase = dm_narea;
+            s->inv_itemdb = dm_db;
+            s->inv_sprtab = (const int32_t *)dm_spt;
+            s->inv_assets = (const uint32_t *)dm_assets;
+            s->forge_grp_792bc = dm_grp;
+            s->forge_ops = dm_ops;
+            s->forge_ops_cap = (int)sizeof dm_ops;
+            s->forge_ops_n = 0;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->draw_thick_string = ds_thick_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_set_alpha = inv_set_alpha;
+            s->grp_set_scale = inv_set_scale;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->grp_draw_image_ex = grp_dex_h;
+            s->gl_set_font_type = ds_font_h;
+            s->forge_item_11cc42 = dm_rec;
+            s->get_item_str_color = inv_item_str_color;
+            shop_inv_scol_v = dm_scol;
+            s->get_localized_string = dm_loc_h;
+            shop_inv_ops[0] = '\0';
+            shop_draw_forge_inchant(s);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("ops=%s\n", dm_ops);
+            printf("fds=%d dgx=%d dgw=%d gsc=%d gfb=%d gsa=%d"
+                   " gss=%d gdi5=%d gsi9=%d gdx=%d dts=%d"
+                   " gisc=%d namebuf=%s\n",
+                   s->fds_count, s->dgx_count, s->dgw_count,
+                   s->gsc_count, s->gfb_count, s->gsa_count,
+                   s->gss_count, s->gdi5_count, s->gsi9_count,
+                   s->gdx_count, s->dts_count, s->gisc_count,
+                   dm_namebuf);
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

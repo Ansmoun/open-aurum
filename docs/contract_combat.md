@@ -766,3 +766,107 @@ real 0xeeaf0 y sinteticos, auto-deteccion kind 0/1, resistencias con
 division trunc, stats negativos, x/y negativos, eff<0, bit>8, sin bit,
 param_1 nulo). CLI `wdeff <kind> <elem> <stats_hex> <fx_hex> <t1_hex>
 <t2_hex>` (stats_hex "0" = record nulo).
+
+### 12.11 skillHitUnit @0x62818 (u44, PORTADO 1:1)
+
+`void combat_skill_hit_unit(CombatEnv *env, const struct BladeEnv *benv,
+unsigned char *attacker, int skill, int detail_base, unsigned char
+*target)` (combat.c). Asm ELF 0x52818..0x531a0 (449 instr). Dano de
+skill activa: gates, esquiva, punteria, buffs 0x2d..0x53, detalle de
+skill, elementos, absorb/barrera, muerte/survive y tail del heroe.
+
+- Gates (0x52830..0x52866): `(s16)u1[2] < 0`, `(s16)u2[2] < 0`,
+  `(s16)u2[0xa6] == 2` (NPC), `(s8)u2[0x96] == 4` (muerto) -> return.
+- hero = `u1[0] == leader_idx` (isHeroUnit @0x68d48); nonhero invierte.
+- Esquiva no-heroe (0x5287c..0x528d0): local_28 = `(s16)u1[0xa6] == 0`;
+  gate global `*(int*)0x11bba8 > 0` -> print 7 (px-0xf); eff =
+  `(s16)combo_unit[0x1a8]` (el mismo slot que u43; GOT 0x795c0 ->
+  0x11e872), GUARD `eff >= 0` verificado en asm (`cmp r3,#0; blt
+  0x528d0` @0x528a6-aa); si `tbl9[eff*9] == 9` (ldrsb, GOT 0x792e0 ->
+  0xeeaf0) -> rate = `(s16)u2[0x80] / 2` trunc (`lsrs #31; adds; asrs
+  #1` @0x528c2-c8). hero: rate 0. decideRun(rate) consume RNG SIEMPRE;
+  cierto -> print 7.
+- Punteria (0x528ec..0x529ba, solo local_2c = local_28|hero != 0 y
+  getEnemyType(u2) != 3): diff = `(s16)u2[0x90] - (s16)u1[0x90]`;
+  escalera diff<1 -> acc, <4 -> -10, <7 -> -0x1e, <0xb -> -0x32, else
+  -0x5a; clamps (>0x5f -> 0x5f; <5 -> 5); decideRun(acc): cierto y
+  !canBossDamage (boss_damage_status NULL -> 1) -> print 7; falso ->
+  print 2 (ambos px-0xf).
+- Stats base: local_40 = `(s32)u1[0x34]`, local_38 = `(s16)u2[0x70]`,
+  iVar13 = `(s32)u1[0x38]` (0x529bc..).
+- Buffs de ataque 0x2f/0x31/0x35 (checkActivatedSkillBuff u1; nivel
+  skill_buff_lvl = hero ? (s8)my[k]+(s8)add[k] : 1): v =
+  getSkillDetailDataValue(k, lvl); iVar13 += iVar13*v/100 y local_40 +=
+  local_40*v/100 (division trunc).
+- 0x37 (0x52e00 aprox): idx = getUnitAffectedBuffIndex(0x37)
+  (bidx[0], s8; -1 si tabla NULL -> u[0x19c] espejado); si
+  `u1[idx*0xc+0x1a8] != 0` y nivel no-heroe: v; ambos += v/-100.
+- 0x51 (heroe): nivel my+add > 0 y `(s32)u1[0x1c] < max*40/100` ->
+  ambos += v/100.
+- Defensa 0x30/0x32 (checkActivatedSkillBuff u2, nivel no-heroe):
+  local_38 += local_38*v/100. 0x38 (byte u2[idx*0xc+0x1a8], nivel
+  heroe): local_38 += v/-100. 0x3c: idem y `getBladeSkillValue(4) > 0`
+  -> local_38 += bs/-100.
+- 0x52 (no-heroe): si u2 es heroe, nivel = my+add; nivel <= 0 -> skip;
+  si `(s32)u2[0x1c] <= max*40/100` -> local_38 += v/100.
+- 0x2d (0x52cf0..0x52d2c): si activo en u1 con nivel heroe,
+  decideRun(v) cierto -> local_3c = iVar13; falso -> local_3c =
+  `(iVar13 + local_40) >> 1` (asrs, floor); inactivo -> media.
+- Detalle de la skill (0x52d30..3e): v = getSkillDetailDataValue(skill,
+  detail_base); local_40 = local_3c * v / 100 (trunc).
+- 0x53 (heroe, 0x53170..0x5318e): r4 = `(s16)skill_party_stat`
+  (0x11c57e, GOT 0x797c0); nivel > 0 y hp < max*40/100 -> r4 += r4*v/100;
+  local_40 += local_40*r4/500 (0xfa<<1, asm 0x53186).
+- Fluctuacion (0x52d96..9e): dmg = 1; si `u2[0x6c] == 0` -> dmg =
+  local_40 + getfluctuantNumber(local_40/20) - local_38; dmg <= 0 -> 1.
+- Elementos (0x52dbc..0x52e34): stat_pair_mode (0x11c574, GOT 0x79b48)
+  0 -> e = u1 0x48/0x44/0x4c/0x50, resto -> 0x58/0x54/0x5c/0x60;
+  sp10 = dmg + elementDamage(e, resistencias s16 u2 0x66/0x64/0x68/
+  0x6a, divisor -300).
+- 0x34 ABSORBE (0x52e36..0x52f16): si activo en u2 y decideRun(v):
+  `u1[0x1c] -= sp10` (robo); print tipo hero?1:0 en (u1.x, u1.y) con
+  sp10; si u1 muere y status != 4: heroe -> mapid != 1 ->
+  setGameStatus(5); no-heroe !boss -> getReward + putEvent(2,0xb,7,
+  (s16)u1[2]); setUnitStatus(u1, 4); efecto 0xb0 (frame primero) y
+  return.
+- 0x36 BARRERA (0x52f18..0x52f9c): si activo en u2 y `(s32)u2[0x24] >
+  0` y decideRun(v): absorbe en u2[0x24] (u32, un solo `str`:
+  parcial resta, total store 0 y barrier = 0); efecto 0xb2; el print
+  muestra sp10 completo. Print tipo: hero -> 0; resto -> local_28 ? 0
+  : 1.
+- Muerte (0x52fa0..0x5308e): `u1[0xa0]` u16 = 0; atacante enemigo
+  (local_2c == 0): u2 heroe y mapid != 1 -> setGameStatus(5);
+  setUnitStatus(u2, 4). Party: status != 4 -> !boss -> getReward +
+  putEvent(2,0xb,7,(s16)u2[2]); setUnitStatus(u2, 4).
+- Survive (0x53090..0x53114): `u2[0xb8]` u16 = 6 (strh) y `u2[0xbe]` =
+  (s8)u1[0x11] (strh); enemigo: status 0xb -> return; setUnitStatus(u2,
+  5). Party: !boss -> et(u2) == 0 -> status 5; mapa tipo 6
+  (`MAP_DATA[mapid*0x24] == 6`, GOT 0x79508 -> 0xbe2d6) y et(u2) == 4
+  y searchAndSetEnemyTarget(u2, 1, *(int*)0x7cd78 = 0x3e04, GOT
+  0x79b64) -> status 3; sfx = `(s16)skill_use_tbl[skill*0x1a+0xa]`
+  (GOT 0x795cc -> SKILL_DATA 0xe339e) >= 0 -> play(sfx).
+- Tail del heroe (0x5312e..0x53184): pick byte 0x110a39 (GOT 0x7938c):
+  si `(s8)*pb < 0` y u2 status 4 -> skip; si `>= 0` y roster unit
+  (`0x1119fc + (s8)*pb*0x1e0`, GOT 0x7935c) vivo y et == 1 -> skip;
+  resto `*pb = u2[0]`; `*pb < 0x80` -> byte 0x110a38 (GOT 0x79390) =
+  0x14.
+
+Globals nuevas (docs/globals.md): 0x11c57e (skill_party_stat),
+0x11bba8 (miss-gate, GOT 0x79320), 0x10ee20 (max-dmg por kind, GOT
+0x79270), 0x110a39/0x110a38 (pick/gate bytes), 0x110efe (curFieldMap,
+GOT 0x79324: gate mapid != 1), 0x7cd78 (rango de search, GOT 0x79b64),
+0x795cc (SKILL_DATA: sfx s16@+0xa).
+
+Golden: `tests/attack_test.py` +55 casos skhit_* (4 gates, miss-gate,
+esquiva con rate trunc/eff<0/fija, punteria escalera+clamps, dano base
+con detalle, invulnerable, clamp 1, elementos ambos stat_pair_mode,
+negativos con fluct trunc, buffs 0x2f/0x31/0x35/0x37/0x51/0x30/0x32/
+0x38/0x3c/0x52/0x2d/0x53 con selectores heroe/no-heroe y gates de hp,
+absorb con muerte heroe/enemigo/mapid, barrera parcial/rota/decide 0,
+muerte heroe/enemigo/boss, flinch b8/be, survive status 0xb y
+enemigo, mapa tipo 6 + et 4 con search a6 0/1, SFX positivo/negativo,
+tail write/skip/pick negativo y maxdmg). CLI `skhit <skill> <base>
+[flags]` (a=/t=/seed=/set=/herostat=/missgate=/kindbyte=/pick=/
+range2=/mapid=/mtype=/spmode=/leader= y tablas hex t9/combo/skilluse/
+bidx/my/adl/st/ad/pd/bt/lv/sl/bn). Espejo independiente en Python
+(SkitSim + skhit_mirror) con el mismo LCG.

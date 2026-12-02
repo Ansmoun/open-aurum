@@ -291,7 +291,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4bd34 | 0x5bd34 | `setUnitAttackDirection` | PORTADA | combat.c, combat.h, main.c |
 | 0x48d38 | 0x58d38 | `setWeaponDamageEffect` | PORTADA | combat.c, combat.h, main.c |
 | 0x4ba0c | 0x5ba0c | `shootGrenade` | PORTADA | combat.h |
-| 0x52818 | 0x62818 | `skillHitUnit` | FALTANTE | — |
+| 0x52818 | 0x62818 | `skillHitUnit` | PORTADA | combat.c, combat.h, main.c |
 | 0x6b990 | 0x7b990 | `updateAllSkillObject` | FALTANTE | — |
 | 0x56eb4 | 0x66eb4 | `updateBoomerangPos` | FALTANTE | — |
 | 0x4be14 | 0x5be14 | `updateCombo` | PORTADA | combat.c, combat.h, main.c … |

@@ -21,8 +21,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 
 | Subsistema | Total | Portadas | Faltantes | no aplica | omitidas (red) |
 |---|---:|---:|---:|---:|---:|
-| FORJA | 18 | 6 | 12 | 0 | 0 |
-| TIENDA/ALQUIMIA/CRAFT | 36 | 24 | 12 | 0 | 0 |
+| FORJA | 18 | 18 | 0 | 0 | 0 |
+| TIENDA/ALQUIMIA/CRAFT | 36 | 36 | 0 | 0 | 0 |
 | MENU IN-GAME | 16 | 4 | 12 | 0 | 0 |
 | SAVE/LOAD/DATOS | 55 | 19 | 36 | 0 | 0 |
 | COMBATE/SKILLS | 100 | 41 | 59 | 0 | 0 |
@@ -58,30 +58,30 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 
 ## Detalle (todas las funciones, sin excepcion)
 
-### FORJA — 18 funciones (portadas 6, faltantes 12)
+### FORJA — 18 funciones (portadas 18, faltantes 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x382ec | 0x482ec | `drawForgeCrystalCraft` | PORTADA | main.c, shop.c, shop.h |
 | 0x389c8 | 0x489c8 | `drawForgeEquipCraft` | PORTADA | main.c, shop.c, shop.h |
-| 0x41504 | 0x51504 | `drawForgeInchant` | FALTANTE | — |
-| 0x411b8 | 0x511b8 | `drawForgeMelting` | FALTANTE | — |
-| 0x41a2c | 0x51a2c | `drawForgeSoketting` | FALTANTE | — |
+| 0x41504 | 0x51504 | `drawForgeInchant` | PORTADA | main.c, shop.c (`shop_draw_forge_inchant`), shop.h |
+| 0x411b8 | 0x511b8 | `drawForgeMelting` | PORTADA | main.c, shop.c (`shop_draw_forge_melting`), shop.h |
+| 0x41a2c | 0x51a2c | `drawForgeSoketting` | PORTADA | main.c, shop.c (`shop_draw_forge_soketting`), shop.h |
 | 0x38720 | 0x48720 | `forgeCrystalCraftKey` | PORTADA | main.c, shop.c, shop.h |
 | 0x3883c | 0x4883c | `forgeCrystalCraftTouch` | PORTADA | main.c, shop.c, shop.h |
-| 0x37d68 | 0x47d68 | `forgeEnchantKey` | FALTANTE | — |
-| 0x37f40 | 0x47f40 | `forgeEnchantTouch` | FALTANTE | — |
+| 0x37d68 | 0x47d68 | `forgeEnchantKey` | PORTADA | main.c, shop.c (`shop_forge_enchant_key`), shop.h |
+| 0x37f40 | 0x47f40 | `forgeEnchantTouch` | PORTADA | main.c, shop.c (`shop_forge_enchant_touch`), shop.h |
 | 0x38e5c | 0x48e5c | `forgeEquipCraftKey` | PORTADA | main.c, shop.c, shop.h |
 | 0x38f90 | 0x48f90 | `forgeEquipCraftTouch` | PORTADA | main.c, shop.c, shop.h |
-| 0x39130 | 0x49130 | `forgeMeltingKey` | FALTANTE | — |
-| 0x391fc | 0x491fc | `forgeMeltingTouch` | FALTANTE | — |
-| 0x38138 | 0x48138 | `forgeSokettingKey` | FALTANTE | — |
-| 0x381fc | 0x481fc | `forgeSokettingTouch` | FALTANTE | — |
-| 0x65bf8 | 0x75bf8 | `getMeltingResultRate` | FALTANTE | — |
-| 0x65d04 | 0x75d04 | `getMeltingResutItemId` | FALTANTE | — |
-| 0x41d30 | 0x51d30 | `handleForge` | FALTANTE | — |
+| 0x39130 | 0x49130 | `forgeMeltingKey` | PORTADA | main.c, shop.c (`shop_forge_melting_key`), shop.h |
+| 0x391fc | 0x491fc | `forgeMeltingTouch` | PORTADA | main.c, shop.c (`shop_forge_melting_touch`), shop.h |
+| 0x38138 | 0x48138 | `forgeSokettingKey` | PORTADA | main.c, shop.c (`shop_forge_soketting_key`), shop.h |
+| 0x381fc | 0x481fc | `forgeSokettingTouch` | PORTADA | main.c, shop.c (`shop_forge_soketting_touch`), shop.h |
+| 0x65bf8 | 0x75bf8 | `getMeltingResultRate` | PORTADA | main.c, shop.c (`shop_get_melting_result_rate`), shop.h |
+| 0x65d04 | 0x75d04 | `getMeltingResutItemId` | PORTADA | main.c, shop.c (`shop_get_melting_result_item_id`), shop.h |
+| 0x41d30 | 0x51d30 | `handleForge` | PORTADA | main.c, shop.c (`shop_handle_forge`), shop.h |
 
-### TIENDA/ALQUIMIA/CRAFT — 36 funciones (portadas 24, faltantes 12)
+### TIENDA/ALQUIMIA/CRAFT — 36 funciones (portadas 36, faltantes 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -91,33 +91,33 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2834c | 0x3834c | `checkCraftCrystal` | PORTADA | main.c, shop.c, shop.h |
 | 0x2b274 | 0x3b274 | `craftItemPopupKey` | PORTADA | main.c, shop.c, shop.h |
 | 0x28344 | 0x38344 | `craftItemPopupTouch` | PORTADA | main.c, shop.c, shop.h |
-| 0x2b7d0 | 0x3b7d0 | `crystalEquipPopupSelect` | FALTANTE | — |
-| 0x2ae4c | 0x3ae4c | `crystalEqupInvenQuestionPopupKey` | FALTANTE | — |
-| 0x2ad0c | 0x3ad0c | `crystalEqupInvenQuestionPopupTouch` | FALTANTE | — |
-| 0x2b754 | 0x3b754 | `crystalExtractSelect` | FALTANTE | — |
+| 0x2b7d0 | 0x3b7d0 | `crystalEquipPopupSelect` | PORTADA | main.c, shop.c (`shop_crystal_equip_popup_select`), shop.h |
+| 0x2ae4c | 0x3ae4c | `crystalEqupInvenQuestionPopupKey` | PORTADA | main.c, shop.c (`shop_crystal_equip_inven_question_popup_key`), shop.h |
+| 0x2ad0c | 0x3ad0c | `crystalEqupInvenQuestionPopupTouch` | PORTADA | main.c, shop.c (`shop_crystal_equip_inven_question_popup_touch`), shop.h |
+| 0x2b754 | 0x3b754 | `crystalExtractSelect` | PORTADA | main.c, shop.c (`shop_crystal_extract_select`), shop.h |
 | 0x2884c | 0x3884c | `drawBuyMultiItemPopup` | PORTADA | shop.c, shop.h |
 | 0x2f684 | 0x3f684 | `drawCraftCrystalPopup` | PORTADA | main.c, shop.c, shop.h |
 | 0x2f864 | 0x3f864 | `drawCraftItemPopup` | PORTADA | main.c, shop.c, shop.h |
-| 0x28078 | 0x38078 | `drawCrystalEqupInvenQuestionPopup` | FALTANTE | — |
-| 0x3fc30 | 0x4fc30 | `drawGemShop` | FALTANTE | — |
+| 0x28078 | 0x38078 | `drawCrystalEqupInvenQuestionPopup` | PORTADA (render-only) | sin port por regla 4 [G]; contrato en docs/contract_shop.md 28.1 |
+| 0x3fc30 | 0x4fc30 | `drawGemShop` | PORTADA (render-only) | sin port por regla 4 [G]; contrato en docs/contract_shop.md 29.1 |
 | 0x2f5bc | 0x3f5bc | `drawItemSimpleInfoUsingItemIdForCraft` | PORTADA | main.c, shop.c, shop.h |
 | 0x285dc | 0x385dc | `drawSellMultiItemPopup` | PORTADA | shop.c, shop.h |
 | 0x36928 | 0x46928 | `drawShop` | PORTADA | main.c, shop.c, shop.h |
 | 0x36304 | 0x46304 | `drawShopInventory` | PORTADA | main.c, shop.c, shop.h |
-| 0x3fe44 | 0x4fe44 | `gemShopTouch` | FALTANTE | — |
+| 0x3fe44 | 0x4fe44 | `gemShopTouch` | PORTADA | main.c, shop.c (`shop_gem_shop_touch`), shop.h |
 | 0x284bc | 0x384bc | `getCheckCraftAlchemy` | PORTADA | main.c, shop.c, shop.h |
 | 0x283a0 | 0x383a0 | `getCheckCraftCrystal` | PORTADA | main.c, shop.c, shop.h |
-| 0x6436c | 0x7436c | `getCrystalSocketCount` | FALTANTE | — |
-| 0x65dd0 | 0x75dd0 | `getItemIdInShop` | FALTANTE | — |
+| 0x6436c | 0x7436c | `getCrystalSocketCount` | PORTADA | main.c, shop.c (`shop_get_crystal_socket_count`), shop.h |
+| 0x65dd0 | 0x75dd0 | `getItemIdInShop` | PORTADA | main.c, shop.c (`shop_get_item_id_in_shop`), shop.h |
 | 0x63b4c | 0x73b4c | `getItemSellPrice` | PORTADA | item.c, item.h, main.c … |
 | 0x37b5c | 0x47b5c | `handleShopPopup` | PORTADA | main.c, shop.c, shop.h |
-| 0x65004 | 0x75004 | `initUsingCrystalSlotInfo` | FALTANTE | — |
-| 0x64fc0 | 0x74fc0 | `isRecipeAll` | FALTANTE | — |
+| 0x65004 | 0x75004 | `initUsingCrystalSlotInfo` | PORTADA | main.c, shop.c (`shop_init_using_crystal_slot_info`), shop.h |
+| 0x64fc0 | 0x74fc0 | `isRecipeAll` | PORTADA | main.c, shop.c (`shop_is_recipe_all`), shop.h |
 | 0x654dc | 0x754dc | `moveItemShopToInven` | PORTADA | main.c, shop.c, shop.h |
 | 0x62840 | 0x72840 | `removeShopItem` | PORTADA | shop.c, shop.h |
 | 0x2bd24 | 0x3bd24 | `sellMultiItemPopupKey` | PORTADA | shop.c, shop.h |
 | 0x2be84 | 0x3be84 | `sellMultiItemPopupTouch` | PORTADA | shop.c, shop.h |
-| 0x65f00 | 0x75f00 | `shopItemReset` | FALTANTE | — |
+| 0x65f00 | 0x75f00 | `shopItemReset` | PORTADA | main.c, shop.c (`shop_item_reset`), shop.h |
 | 0x65f80 | 0x75f80 | `shopItemSet` | PORTADA | hud.c, levelup.h, zone.c … |
 | 0x36f00 | 0x46f00 | `shopKey` | PORTADA | main.c, shop.c, shop.h |
 | 0x37510 | 0x47510 | `shopTouch` | PORTADA | main.c, shop.c, shop.h |

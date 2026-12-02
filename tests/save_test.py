@@ -131,6 +131,11 @@ class Model:
         # unidad 8: encode/decodeDataWithKey
         self.xbuf = bytearray(64)
         self.keybuf = bytearray(16)
+        # unidad 9: MyReadFile + loadMyBoots
+        self.mbase = bytearray(64)
+        self.mdst = bytearray(64)
+        self.mpos = 0
+        self.uboot = 0
 
     def reset(self):
         self.buf = bytearray(0x1000)
@@ -757,6 +762,23 @@ class Model:
             if ki == klen:
                 ki = 0
 
+    # ---- unidad 9: MyReadFile @0x6b030 / loadMyBoots @0x5922c ----
+    def my_read_file(self, ln):
+        p = self.mpos
+        if ln != 0:
+            for i in range(ln):
+                self.mdst[i] = self.mbase[p + i]
+            self.mpos = p + ln
+        return ln
+
+    def load_my_boots(self):
+        b = self.uboot
+        if b >= 0x80:
+            b -= 0x100
+        if b >= 0:
+            return ["B"]
+        return []
+
     # ---- unidad 4: loadData @0x5d9b0 (ELF) ----
     @staticmethod
     def _first_free(arr, cap, cnt):
@@ -1153,6 +1175,18 @@ def run_script(m, script):
             m.xor_with_key(int(parts[1]), int(parts[2]))
         elif cmd == "xdump":
             expected.append(hexs(m.xbuf, int(parts[1])))
+        elif cmd == "mrdb":
+            m.mbase[int(parts[1])] = int(parts[2], 0) & 0xFF
+        elif cmd == "mrdp":
+            m.mpos = int(parts[1])
+        elif cmd == "mrd":
+            expected.append("R %d" % m.my_read_file(int(parts[1])))
+            expected.append("P %d" % m.mpos)
+            expected.append(hexs(m.mdst, 16))
+        elif cmd == "uboot":
+            m.uboot = int(parts[1], 0) & 0xFF
+        elif cmd == "lmboot":
+            expected.extend(m.load_my_boots())
         else:
             raise ValueError(cmd)
     return expected
@@ -1791,6 +1825,26 @@ def main():
         ["kset", "2", "165"], ["kset", "3", "15"],
         ["ek", "0", "4"], ["xdump", "4"],
         ["dk", "0", "4"], ["xdump", "4"],
+    ])
+
+    # S36: MyReadFile: copia con offset, avance de pos, len 0 no toca
+    # pos y retorno 0; segunda lectura encadenada
+    ok &= scenario("S36 MyReadFile", [
+        ["init"],
+        ["mrdb", "0", "10"], ["mrdb", "1", "20"], ["mrdb", "2", "30"],
+        ["mrdb", "3", "40"], ["mrdb", "4", "50"], ["mrdb", "5", "60"],
+        ["mrdp", "2"],
+        ["mrd", "3"], ["mrd", "0"], ["mrd", "2"],
+    ])
+
+    # S37: loadMyBoots: byte 0x0f negativo (0xff) NO llama al hook;
+    # 0 y positivos SI
+    ok &= scenario("S37 loadMyBoots", [
+        ["init"],
+        ["uboot", "255"], ["lmboot"],
+        ["uboot", "0"], ["lmboot"],
+        ["uboot", "127"], ["lmboot"],
+        ["uboot", "128"], ["lmboot"],
     ])
 
     print("save_test: %d checks %s" % (checks, "OK" if ok else "FALLO"))

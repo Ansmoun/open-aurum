@@ -644,3 +644,51 @@ Verificacion:
 - `python3 tests/inventory_test.py` -> 3376 checks OK (3346+30).
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## SS10 - B2 u10: gatherOverlapItem + sortItemInven + sortAllItemInven (2026-12-02, BRAVO)
+
+- `gatherOverlapItem` ELF 0x65964 (Ghidra 0x75964, 59 lineas) ->
+  `inven_gather_overlap_item(recs, count, env)`.
+- `sortItemInven` ELF 0x65a40 (Ghidra 0x75a40, 70 lineas) ->
+  `inven_sort_item_inven(recs, count_caller, maxn, kind, env)`.
+- `sortAllItemInven` ELF 0x65b78 (Ghidra 0x75b78, 15 lineas) ->
+  `inven_sort_all_item_inven(with_stash, env)`.
+- `MC_knlFree` ELF 0x7bfc4 (Ghidra 0x8bfc4, 10 lineas) ->
+  `inven_mc_knl_free(p)`.
+
+Descubrimientos:
+- El retorno r0:r1 de gatherOverlapItem (Ghidra undefined8) no lo usa
+  ningun caller -> port como void (documentado).
+- Switch de kind en sortItemInven: case_uqi @0x6e990 con tabla uqi
+  @0x65a7c = {02,04,06,08} -> counts main 0x123b49 / stuff 0x122e07 /
+  card 0x120645 / stash 0x11ebc3; kind > 3 (unsigned) -> count = 0.
+  Ghidra decarto la tabla. El count del sort se RELEE de los globals,
+  no es el param_2 (ese solo va a gatherOverlapItem).
+- gatherOverlapItem: colecta records stackables ((s8)ITEM_DATA[id*9+5]
+  == 0, GOT 0x792e0) en entries {idx s16, id s16, count s16}; los
+  removeItemFromInvenUseIdx en ORDEN INVERSO y putItemToInven en directo
+  (efecto: re-apilar). idx se pasa como (s8) (ldrb+sext @0x659fa).
+  Para id < 0 el byte sale de ITEM_DATA_PRE[32+id*9+5] (id -1..-4
+  bit-exacto; id <= -5 sentinel 0xff). Un slot vacio (-1) lee PRE[28]=0
+  -> se colecta: comportamiento real del asm.
+- sortAllItemInven: stash (0x40, kind 3, sin gather) solo si flag != 0;
+  main 0x70/0, stuff 0x20/1, card 0x60/2 siempre. param_3 de
+  card = 0x60 = 96, coherente con el quirk del sort-arr de card (SS9).
+- Stack-protector del asm de sortItemInven omitido (artefacto).
+- Callers: deleteMultiItemPopupKey llama sortAllItemInven; el env
+  inyecta removeItemFromInvenUseIdx @0x62f88 (NO portado, depende de
+  getItemInvenType + removeCopyItem + resetSlotSumItemId; unidad
+  futura) y putItemToInven (ya portado como inven_put_item).
+- Sin globals nuevas (usa counts/records ya documentados).
+
+Golden: modos `gather <count> <id cnt...>` (9 casos, log R/P +
+hex records), `sitem <kind> <maxn> <id cnt...>` (9 casos, incluye
+kind 7 -> count 0) y `sall <flag> <nmain> <nstuff> <ncard> <nstash>`
+(4 casos con ids LCG seed 1 y ITEM_DATA real). Espejo Python
+independiente.
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3398 checks OK (3376+22).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

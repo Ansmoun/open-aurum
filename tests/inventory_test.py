@@ -1778,6 +1778,150 @@ def main():
         assert got == (v & 0xFF), ("aloot", v, got)
         checks += 1
 
+    # searchItemIdx @0x62784 + removeItemFromInven @0x6301c +
+    # getSortIndex @0x630d4.
+    def mirror_sidx(count, pairs, rid):
+        recs = [[p[0], p[1]] for p in pairs] + [[0, 0]] * (128 - len(pairs))
+        i = 0
+        while s8(i & 0xFF) < count:
+            if s16(recs[i][0] & 0xFFFF) == rid:
+                return s8(i & 0xFF)
+            i += 1
+        return -1
+
+    sidx_cases = [
+        (3, [(30, 5), (12, 1), (30, 3)], 30),
+        (3, [(30, 5), (12, 1), (30, 3)], 12),
+        (3, [(30, 5), (12, 1), (30, 3)], 77),
+        (3, [(30, 5), (12, 1), (30, 3)], 0),
+        (0, [(30, 5)], 30),
+        (-1, [(30, 5)], 30),
+        (5, [(7, 1), (8, 1), (9, 1), (10, 1), (11, 1)], 11),
+    ]
+    for count, pairs, rid in sidx_cases:
+        got = int(run("sidx", count, len(pairs),
+                      *[v for p in pairs for v in p], rid))
+        want = mirror_sidx(count, pairs, rid)
+        assert got == want, ("sidx", count, pairs, rid, got, want)
+        checks += 1
+
+    def mirror_rm2(cat, rid, n, asf, maxv, curv, pairs, ctrecs):
+        invs = []
+        for c in range(3):
+            ps = pairs if c == cat else []
+            recs = [[p[0], p[1]] for p in ps] + [[0, 0]] * (RSLOTS[c] - len(ps))
+            invs.append({"recs": recs, "cur": curv if c == cat else 0,
+                         "max": maxv if c == cat else 0})
+        ct = mk_ct(ctrecs)
+        autoloot = [7]
+        did_sort = [False]
+
+        def ctid(r):
+            return s16(r["id"] & 0xFFFF)
+
+        def remove_copy(pid, pidx):
+            c = mirror_type(pid)
+            if c not in (0, 1, 2):
+                return
+            inv = invs[c]
+            count = s8(inv["cur"] & 0xFF)
+            if pid == 0x312:
+                autoloot[0] = 0
+            for r in ct:
+                if s8(r["cat"] & 0xFF) == c and 0 <= ctid(r) and ctid(r) == pidx:
+                    r["id"] = -1
+            for j in range(pidx + 1, count):
+                for r in ct:
+                    if s8(r["cat"] & 0xFF) == c and 0 <= ctid(r) and ctid(r) == j:
+                        r["id"] = (j - 1) & 0xFFFF
+                inv["recs"][j - 1] = list(inv["recs"][j])
+            if count > 0:
+                inv["recs"][count - 1][0] = -1
+            inv["cur"] = (count - 1) & 0xFF
+            if c == 0 and asf != 0:
+                did_sort[0] = True
+
+        ret = 0
+        if rid >= 0:
+            c = mirror_type(rid)
+            if c in (0, 1, 2):
+                inv = invs[c]
+                count = s8(inv["max"] & 0xFF)
+                idx = -1
+                i = 0
+                while s8(i & 0xFF) < count:
+                    if s16(inv["recs"][i][0] & 0xFFFF) == rid:
+                        idx = s8(i & 0xFF)
+                        break
+                    i += 1
+                if idx >= 0:
+                    if stack5(rid) == 0:
+                        cc = (inv["recs"][idx][1] - n) & 0xFFFF
+                        inv["recs"][idx][1] = cc
+                        if s16(cc) > 0:
+                            ret = 1
+                        else:
+                            inv["recs"][idx][1] = 0
+                            remove_copy(rid, idx)
+                            ret = 1
+                    else:
+                        remove_copy(rid, idx)
+                        ret = 1
+        want = "R%d A%d S" % (ret, autoloot[0])
+        if did_sort[0] and cat == 0:
+            cnt0 = s8(invs[0]["cur"] & 0xFF)
+            ids = [s16(invs[0]["recs"][k][0] & 0xFFFF) for k in range(cnt0)]
+            for v in mirror_sort(0, ids):
+                want += " %d" % v
+        want += " C" + ct_hex(ct)
+        want += " I" + hexrecs(invs[cat]["recs"], s8(invs[cat]["cur"] & 0xFF) & 0xFF)
+        return want
+
+    rmi2_cases = [
+        (0, 30, 2, 0, 112, 3, [(30, 5), (12, 1), (30, 3)], []),
+        (0, 30, 99, 0, 112, 2, [(30, 5), (12, 1)], [(0, 0, 3, 7, 9)]),
+        (1, id_t1, 1, 0, 32, 2, [(id_t1, 4), (12, 1)], []),
+        (0, 77, 1, 0, 112, 1, [(30, 5)], []),
+        (0, 30, 1, 0, 3, 1, [(30, 5), (0, 0), (30, 2)], []),
+        (0, -1, 1, 0, 112, 1, [(30, 5)], []),
+        (0, id_t0, 5, 1, 112, 3, [(id_t0, 5), (id_t0, 3), (12, 2)], []),
+        (2, id_t2, 2, 0, 104, 2, [(id_t2, 6), (7, 1)], [(2, 0, 4, 4, 4)]),
+    ]
+    for case in rmi2_cases:
+        cat, rid, n, asf, maxv, curv, pairs, ctrecs = case
+        args = ["rmi2", cat, rid, n, asf, maxv, curv, len(pairs)]
+        for p in pairs:
+            args += [p[0], p[1]]
+        args += [len(ctrecs)]
+        for r in ctrecs:
+            args += list(r)
+        got = run(*args)
+        want = mirror_rm2(cat, rid, n, asf, maxv, curv, pairs, ctrecs)
+        assert got == want, ("rmi2", case, got, want)
+        checks += 1
+
+    def mirror_gsi(gate, vals, idxs):
+        arr = list(vals) + [0] * (112 - len(vals))
+        out = []
+        for ix in idxs:
+            if gate != 0:
+                out.append(s16(arr[ix & 0xFFFFFFFF] & 0xFFFF))
+            else:
+                out.append(s16(ix & 0xFFFF))
+        return out
+
+    gsi_cases = [
+        (0, [5, 3, 1, 4], [0, 2, 4, 65541, -3]),
+        (1, [7, 0, 3, 9], [0, 1, 2, 3, 6, 50]),
+        (1, [10, -2, 300], [0, 1, 2]),
+        (0, [], [5]),
+    ]
+    for gate, vals, idxs in gsi_cases:
+        got = run("gsi", gate, len(vals), *vals, len(idxs), *idxs)
+        want = "".join(" %d" % v for v in mirror_gsi(gate, vals, idxs))
+        assert got == want.strip(), ("gsi", gate, vals, idxs, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

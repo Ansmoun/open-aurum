@@ -845,6 +845,100 @@ int main(int argc, char **argv)
         printf("\n");
         return 0;
     }
+    if (!strcmp(argv[1], "sidx") && argc >= 4) {
+        int count = atoi(argv[2]);
+        int npairs = atoi(argv[3]);
+        int base = 4 + npairs * 2;
+        int nct = 0;
+        int id, i;
+        unsigned char *arr = &inven_main[0][0];
+
+        (void)nct;
+        if (npairs < 0 || npairs > 100 || argc < base + 1)
+            return 2;
+        id = atoi(argv[base]);
+        memset(arr, 0, (size_t)INVEN_MAIN_SLOTS * INVEN_RECORD_STRIDE);
+        for (i = 0; i < npairs; i++) {
+            put_s16(arr + i * INVEN_RECORD_STRIDE, atoi(argv[4 + i * 2]));
+            put_s16(arr + i * INVEN_RECORD_STRIDE + 2, atoi(argv[5 + i * 2]));
+        }
+        printf("%d\n", inven_search_item_idx(arr, count, id));
+        return 0;
+    }
+    if (!strcmp(argv[1], "rmi2") && argc >= 10) {
+        int cat = atoi(argv[2]);
+        int id = atoi(argv[3]);
+        int n = atoi(argv[4]);
+        int asf = atoi(argv[5]);
+        int maxv = atoi(argv[6]);
+        int curv = atoi(argv[7]);
+        int npairs = atoi(argv[8]);
+        int base = 9 + npairs * 2;
+        int nct, i, k, cur, ret;
+        unsigned char *arr = arr_of(cat);
+
+        if (npairs < 0 || npairs > 100 || argc < base + 1)
+            return 2;
+        nct = atoi(argv[base]);
+        if (nct < 0 || nct > 8 || argc != base + 1 + nct * 5)
+            return 2;
+        memset(arr, 0, (size_t)slots_of(cat) * INVEN_RECORD_STRIDE);
+        *max_of(cat) = (unsigned char)maxv;
+        *cur_of(cat) = (unsigned char)curv;
+        memset(inven_cooltime, 0, sizeof(inven_cooltime));
+        for (i = 0; i < npairs; i++) {
+            put_s16(arr + i * INVEN_RECORD_STRIDE, atoi(argv[9 + i * 2]));
+            put_s16(arr + i * INVEN_RECORD_STRIDE + 2, atoi(argv[10 + i * 2]));
+        }
+        for (k = 0; k < nct; k++) {
+            int o = base + 1 + k * 5;
+
+            inven_cooltime[k][0] = (unsigned char)(atoi(argv[o]) & 0xFF);
+            put_s16(inven_cooltime[k] + 2, atoi(argv[o + 1]));
+            put_s16(inven_cooltime[k] + 4, atoi(argv[o + 2]));
+            put_s16(inven_cooltime[k] + 6, atoi(argv[o + 3]));
+            put_s16(inven_cooltime[k] + 8, atoi(argv[o + 4]));
+        }
+        inven_main_autosort_flag = (unsigned char)asf;
+        inven_autoloot_state = 7;
+        ret = inven_remove_item_from_inven(id, n);
+        printf("R%d A%d S", ret, inven_autoloot_state);
+        cur = *cur_of(cat);
+        if (cat == 0 && asf != 0) {
+            for (i = 0; i < cur && i < 112; i++)
+                printf(" %d", inven_sort_main[i]);
+        }
+        printf(" C");
+        for (k = 0; k < 8; k++)
+            for (i = 0; i < 0xa; i++)
+                printf("%02X", inven_cooltime[k][i]);
+        printf(" I");
+        for (i = 0; i < cur * INVEN_RECORD_STRIDE; i++)
+            printf("%02X", arr[i]);
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "gsi") && argc >= 5) {
+        int gate = atoi(argv[2]);
+        int narr = atoi(argv[3]);
+        int base = 4 + narr;
+        int nidx, i;
+
+        if (narr < 0 || narr > 112 || argc < base + 1)
+            return 2;
+        nidx = atoi(argv[base]);
+        if (nidx < 0 || argc != base + 1 + nidx)
+            return 2;
+        for (i = 0; i < 112; i++)
+            inven_sort_main[i] = 0;
+        for (i = 0; i < narr; i++)
+            inven_sort_main[i] = (short)atoi(argv[4 + i]);
+        inven_main_autosort_flag = (unsigned char)gate;
+        for (i = 0; i < nidx; i++)
+            printf(" %d", inven_get_sort_index(atoi(argv[base + 1 + i])));
+        printf("\n");
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

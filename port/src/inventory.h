@@ -697,3 +697,33 @@ void inven_reset_slot_sum(int slot);
 void inven_reset_slot_sum_item_id(int id);
 void inven_remove_copy_item(int id, int idx);
 int inven_remove_item_from_inven_use_idx(int id, int n, int idx);
+
+/* ------------------------------------------------------------------ */
+/* SS12 (u12): searchItemIdx @0x62784 + removeItemFromInven @0x6301c +
+ * getSortIndex @0x630d4 (ELF; forma Ghidra +0x10000).
+ *
+ * int searchItemIdx(recs, count, id): loop i (s8) mientras (s8)i <
+ *   count: (s16)rec[i*0x6a][0] == id -> return (s8)i; agotado -> -1.
+ *
+ * int removeItemFromInven(id, n): if (id < 0) return 0. cat =
+ *   getItemInvenType(id) (r0 = id; el pdc perdio el argumento). count
+ *   de busqueda = (s8)**ptr de MAX (slots 0x792f8 -> main_max
+ *   0x123b48, 0x794a8 -> stuff_max 0x122e06, 0x79310 -> card_max
+ *   0x120644): busca sobre MAX, no sobre cur. idx = searchItemIdx;
+ *   idx < 0 -> 0. Stackable ((s8)ITEM_DATA[id*9+5] == 0): c =
+ *   (u16)((u16)rec[idx][2] - n) con strh ANTES de decidir; (s16)c > 0
+ *   -> return 1 SIN eliminar y SIN resetSlotSumItemId; c <= 0 ->
+ *   rec[2] = 0 + removeCopyItem(id, idx). No stackable ->
+ *   removeCopyItem(id, idx). Return 1. El pdc declara undefined8
+ *   (CONCAT44, r1 = basura); port int. A diferencia de
+ *   removeItemFromInvenUseIdx @0x62f88: SIN resetSlotSumItemId y
+ *   busqueda sobre max_size.
+ *
+ * int getSortIndex(idx): gate = byte 0x10673c (GOT 0x7934c, el mismo
+ *   byte que gatea sortInventory(0) en removeCopyItem). Si gate != 0
+ *   -> idx = (u16)inven_sort_main[(u32)idx] (GOT 0x79d6c -> 0x11cb62).
+ *   Return (s16)idx.
+ */
+int inven_search_item_idx(const unsigned char *recs, int count, int id);
+int inven_remove_item_from_inven(int id, int n);
+int inven_get_sort_index(int idx);

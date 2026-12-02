@@ -1658,3 +1658,83 @@ int inven_remove_item_from_inven_use_idx(int id, int n, int idx)
     inven_reset_slot_sum_item_id(id_at);                /* bl 0x28548 @0x62ffc */
     return 1;
 }
+
+/* ===================== SS12 (u12): busqueda y getSortIndex ============== */
+
+/* searchItemIdx @0x62784 (ELF, Thumb, verificado con capstone):
+ *   loop i (s8) mientras (s8)i < count: if (s16)rec[i*0x6a][0] == id
+ *   -> return (s8)i; agotado -> -1. */
+int inven_search_item_idx(const unsigned char *recs, int count, int id)
+{
+    int i;
+
+    for (i = 0; (signed char)i < count; i++) {          /* @0x6279e..a4 */
+        const unsigned char *rec = recs + i * INVEN_RECORD_STRIDE;
+        int rid = (short)((unsigned)rec[0] |
+                          ((unsigned)rec[1] << 8));     /* ldrsh @0x62792 */
+
+        if (rid == id)                                  /* cmp/beq @0x62794 */
+            return (signed char)i;                      /* sext @0x627a8 */
+    }
+    return -1;                                          /* movs #0xff @0x627a6 */
+}
+
+/* removeItemFromInven @0x6301c (ELF, Thumb, verificado con capstone):
+ *   if (id < 0) return 0 (@0x63028). cat = getItemInvenType(id)
+ *   (r0 = id @0x6302c; el pdc perdio el argumento). records via GOT
+ *   (0x792e8/0x7961c/0x79314) y count = (s8)**ptr de MAX (0x792f8 ->
+ *   0x123b48 main_max, 0x794a8 -> 0x122e06 stuff_max, 0x79310 ->
+ *   0x120644 card_max: busca sobre MAX, no sobre cur). idx =
+ *   searchItemIdx(recs, count, id) (bl 0x62784 @0x63062); idx < 0 ->
+ *   return 0. Si (s8)ITEM_DATA[id*9+5] == 0 (stackable, GOT 0x792e0):
+ *   c = (u16)((u16)rec[idx][2] - n), strh ANTES de decidir (@0x63092);
+ *   (s16)c > 0 -> return 1 (sin eliminar, SIN resetSlotSumItemId);
+ *   c <= 0 -> rec[2] = 0 y removeCopyItem(id, idx). No stackable ->
+ *   removeCopyItem(id, idx). Return 1 en ambos. A diferencia de
+ *   removeItemFromInvenUseIdx @0x62f88, aqui NO se llama a
+ *   resetSlotSumItemId y el campo count de busqueda es max_size. */
+int inven_remove_item_from_inven(int id, int n)
+{
+    unsigned char *max, *cur, *arr;
+    int cat, idx;
+
+    if (id < 0)                                         /* @0x63028 */
+        return 0;
+    cat = inven_get_item_inven_type(id);                /* bl 0x62930 @0x6302c */
+    inven_pick(cat, &max, &cur, &arr);
+    if (arr == 0)                                       /* bne 0x630ae */
+        return 0;
+    idx = inven_search_item_idx(arr, (signed char)*max, id); /* @0x63062 */
+    if (idx < 0)                                        /* blt @0x6306c */
+        return 0;
+
+    if (inven_item_stackable_byte(id) == 0) {           /* ldrsb/bne @0x6307a */
+        unsigned char *rec = arr + idx * INVEN_RECORD_STRIDE;
+        int c = (unsigned)(((unsigned)rec[2] |
+                            ((unsigned)rec[3] << 8)) - (unsigned)n) & 0xffffu;
+
+        rec[2] = (unsigned char)(c & 0xff);             /* strh @0x63092 */
+        rec[3] = (unsigned char)((c >> 8) & 0xff);
+        if ((short)c > 0)                               /* bgt @0x6309a */
+            return 1;                                   /* r7 = 1 @0x6308a */
+        rec[2] = 0;                                     /* strh r2=0 @0x6309c */
+        rec[3] = 0;
+        inven_remove_copy_item(id, idx);                /* bl 0x62d60 @0x630a0 */
+        return 1;                                       /* r7 = 1 */
+    }
+    inven_remove_copy_item(id, idx);                    /* bl 0x62d60 @0x630a8 */
+    return 1;                                           /* movs r7,#1 @0x630ac */
+}
+
+/* getSortIndex @0x630d4 (ELF, Thumb, verificado con capstone):
+ *   gate = *(u8*)*(u32*)GOT 0x7934c -> byte 0x10673c (el MISMO byte
+ *   que gatea sortInventory(0) en removeCopyItem @0x62f4a). Si
+ *   gate != 0: idx = (u16)inven_sort_main[(u32)idx] (lsls #1 +
+ *   ldrh @0x630e2..e8; arr via GOT 0x79d6c -> 0x11cb62). Return
+ *   (s16)idx. */
+int inven_get_sort_index(int idx)
+{
+    if (inven_main_autosort_flag != 0)                  /* @0x630dc..de */
+        idx = (unsigned short)inven_sort_main[(unsigned int)idx];
+    return (short)idx;                                  /* @0x630ea..ec */
+}

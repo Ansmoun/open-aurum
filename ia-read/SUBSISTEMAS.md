@@ -472,7 +472,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x60e54 | 0x70e54 | `resetMyMoney` | PORTADA | shop.c, shop.h |
 | 0x5d174 | 0x6d174 | `resetMyStat` | PORTADA | ingamemenu.c, ingamemenu.h, levelup.c … |
 | 0x5ad1a | 0x6ad1a | `resetOurUnitStat` | FALTANTE | — |
-| 0x284cc | 0x384cc | `resetSlotSum` | FALTANTE | — |
+| 0x284cc | 0x384cc | `resetSlotSum` | PORTADA | inventory.c, inventory.h (B2 u11) |
 | 0x28548 | 0x38548 | `resetSlotSumItemId` | PORTADA | inventory.c, inventory.h |
 | 0x46d64 | 0x56d64 | `returnUnitToPool` | FALTANTE | — |
 | 0x47b80 | 0x57b80 | `searchAndSetEnemyTarget` | PORTADA | combat.c, enemyai.c, enemyai.h |
@@ -552,7 +552,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x62654 | 0x72654 | `getSetBonusValue` | FALTANTE | — |
 | 0x639f0 | 0x739f0 | `getSetItemTypeId` | FALTANTE | — |
 | 0x4bf40 | 0x5bf40 | `getSimpleInfo` | FALTANTE | — |
-| 0x630d4 | 0x730d4 | `getSortIndex` | PORTADA | question.c, question.h |
+| 0x630d4 | 0x730d4 | `getSortIndex` | PORTADA | inventory.c, inventory.h (B2 u12); question.c via hook |
 | 0x63894 | 0x73894 | `getWeaponItemType` | PORTADA | inventory.c, item.c, item.h |
 | 0x4aa30 | 0x5aa30 | `handleGameOverUseItem` | FALTANTE | — |
 | 0x6263c | 0x7263c | `initItemFunction` | FALTANTE | — |
@@ -563,7 +563,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2deb4 | 0x3deb4 | `itemSelectPopupTouch2` | FALTANTE | — |
 | 0x65344 | 0x75344 | `itemUseFirstIdx` | FALTANTE | — |
 | 0x627ae | 0x727ae | `searchEmptyIdx` | PORTADA | inventory.c, inventory.h |
-| 0x62784 | 0x72784 | `searchItemIdx` | FALTANTE | — |
+| 0x62784 | 0x72784 | `searchItemIdx` | PORTADA | inventory.c, inventory.h (B2 u12) |
 | 0x29e04 | 0x39e04 | `setDrawItemInfoStartY` | PORTADA | popup.c, popup.h, shop.c … |
 | 0x2cba0 | 0x3cba0 | `setDrawItemInfoStartY2` | PORTADA | ingamemenu.c, ingamemenu.h, shop.c … |
 | 0x64230 | 0x74230 | `setItem` | PORTADA | inventory.c, inventory.h, item.c … |
@@ -627,8 +627,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x65750 | 0x75750 | `moveItemInvenToStash` | FALTANTE | — |
 | 0x6537c | 0x7537c | `moveItemStashToInven` | FALTANTE | — |
 | 0x65178 | 0x75178 | `putItemToInven` | PORTADA | event.c, inventory.c, inventory.h … |
-| 0x6301c | 0x7301c | `removeItemFromInven` | PORTADA | event.c |
-| 0x62f88 | 0x72f88 | `removeItemFromInvenUseIdx` | PORTADA | main.c, shop.c, shop.h |
+| 0x6301c | 0x7301c | `removeItemFromInven` | PORTADA | inventory.c, inventory.h (B2 u12; entrada stale corregida, aviso ALFA #98) |
+| 0x62f88 | 0x72f88 | `removeItemFromInvenUseIdx` | PORTADA | inventory.c, inventory.h (B2 u11); main.c/shop.c via hook |
 | 0x627d8 | 0x727d8 | `removeStashItem` | FALTANTE | — |
 | 0x4cf0c | 0x5cf0c | `saveGemData` | FALTANTE | — |
 | 0x4cdd0 | 0x5cdd0 | `saveGemData2File` | FALTANTE | — |
@@ -766,7 +766,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x232f4 | 0x332f4 | `newGameMapTile` | FALTANTE | — |
 | 0x47a04 | 0x57a04 | `portalVisitCheck` | FALTANTE | — |
 | 0x2507c | 0x3507c | `pushFootStep` | FALTANTE | — |
-| 0x62d60 | 0x72d60 | `removeCopyItem` | FALTANTE | — |
+| 0x62d60 | 0x72d60 | `removeCopyItem` | PORTADA | inventory.c, inventory.h (B2 u11) |
 | 0x23fe4 | 0x33fe4 | `setCamera` | PORTADA | camera.c, camera.h, cutscene.c … |
 | 0x49370 | 0x59370 | `setNewFreeMove` | PORTADA | enemyai.c, enemyai.h |
 | 0x56d80 | 0x66d80 | `updateBaseMovingPos` | FALTANTE | — |

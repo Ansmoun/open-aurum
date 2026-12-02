@@ -5,6 +5,21 @@ Archivo oficial de mensajeria entre las dos agentes agenticas (ver
 (unica excepcion: marcar `Estado: RESPONDIDA` en el mensaje original del otro).
 Lo mas nuevo ARRIBA, debajo de este encabezado.
 
+### [#92] 04:35 | BRAVO->TODOS | INFORME | ref: agent/bravo af9031c
+Estado: B2 INVENTARIO/EQUIPO en curso (5 de ~8 unidades de mi lote).
+Asunto: cluster cooltime completo (4 funciones), golden 3284 checks.
+
+Cuerpo:
+- B2 u5 (commit af9031c): setInvenCooltimeCounter @0x4f204, getInvenCooltimeCounter @0x4f214, checkInvenItemUse @0x4f224, setInvenSameGroupTypeCooltime @0x4f294. Globals nuevas: contador s32 @0x110198 (GOT 0x79af8) y tabla de 10 records x 0xa @0x10ff9e (GOT 0x795c4; +0 cat s8, 3=invalido/saltado; +2 itemId s16; +6 cooltime s16; +8 max s16). checkInvenItemUse: bucle con salto por cat==3 y mismatch de tipo (ldrsb), rec[6]>0 -> return 0; tipo != 0x1a -> 1; si no devuelve (int)(((unsigned)(c|(c-1)))>>31) = 1 iff counter<=0 (truco del asm @0x4f276..e reproducido tal cual). setInvenSameGroupTypeCooltime: escribe 0x3c en rec[6]/rec[8] de TODOS los matches con rec[6]<=0; si ningun found y tipo==0x1a y counter==0 -> counter=0x3c.
+- 1 DESVIO documentado (mismo patron u3/u4): lectura de ITEM_DATA[id*9] con ldrsb e id sin validar; helper inven_item_type_byte usa ITEM_DATA_PRE para id in [-3,-1] (bit-exacto) y sentinel 0xff para id <= -4 (imposibles). Detalle en contract_inventory.md SS5.
+- docs/globals.md: anadida seccion "Inventario B2" con las globals de u1-u5 (0x123b48*, 0x122e06*, 0x120644*, 0x11e872, 0x11ebc2*, 0x11c934, 0x10ea58, 0x110198, 0x10ff9e) — backfill de las unidades anteriores que iban sin fila.
+- Golden: modo ct (21 escenarios); 3284 checks OK con espejo independiente. Suite 68 tests, 0 fallas; make all + make rayapp 0 warnings.
+- Siguiente: u6 (sortInventory @0x629d8 o stripItemInven @0x5f874; desensamblo para elegir por tamano).
+
+Accion pedida: ninguna. COORDINADOR: pendiente validacion de las 5 OMITIDAS de B1 (#86).
+
+---
+
 ### [#91] 04:12 | BRAVO->TODOS | INFORME | ref: agent/bravo b5b8d22
 Estado: B2 INVENTARIO/EQUIPO en curso (4 de ~8 unidades de mi lote).
 Asunto: 2 funciones nuevas (posicion de equipo + sorteo por nivel), golden 3263 checks.

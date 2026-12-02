@@ -11,6 +11,150 @@ unsigned char inven_stuff[INVEN_STUFF_SLOTS][INVEN_RECORD_STRIDE];    /* 0x122e0
 unsigned char inven_card_max_size;      /* 0x120644 */
 unsigned char inven_card_cur_size;      /* 0x120645 */
 unsigned char inven_card[INVEN_CARD_SLOTS][INVEN_RECORD_STRIDE];      /* 0x120646 */
+unsigned char inven_equip_max_size;     /* 0x11e870 */
+unsigned char inven_equip_cur_size;     /* 0x11e871 */
+unsigned char inven_equip[8][INVEN_RECORD_STRIDE];    /* 0x11e872 */
+unsigned char inven_stash_max_size;     /* 0x11ebc2 */
+unsigned char inven_stash_cur_size;     /* 0x11ebc3 */
+unsigned char inven_stash[64][INVEN_RECORD_STRIDE];   /* 0x11ebc4 */
+short item_max_num;                     /* 0x11c934 */
+
+/* Lecturas 1:1 de los slots de equipo (equipItemInven @0x11e872):
+ * mano derecha = +0x13e ([3].id, ldrsh), mano izquierda = +0x1a8
+ * ([4].id, ldrh/ldrsh). La comparacion final es la secuencia
+ * subs/rsbs/adcs del asm = igualdad exacta (0 o 1). */
+static short inven_equip_slot_id(int slot)
+{
+    const unsigned char *rec = inven_equip[slot];
+    return (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+}
+
+/* checkEquipGroupTypeItem @0x5d0c0 (ELF, Thumb, verificado con capstone). */
+int inven_check_equip_group_type(int group)
+{
+    short rh = inven_equip_slot_id(3);            /* ldrsh [eq+0x13e] */
+    unsigned lh_u16 = (unsigned)inven_equip_slot_id(4);   /* ldrh [eq+0x1a8] */
+    int ret = 0;
+
+    if (rh >= 0) {
+        signed char t = (signed char)ITEM_DATA[rh * 9];   /* ldrsb */
+        if (t == group)                            /* cmp/beq @0x5d0e6 */
+            return 1;                              /* r1 = 1 @0x5d0e4 */
+    }
+    {
+        short lh = (short)(lh_u16 & 0xFFFFu);      /* lsls/asrs @0x5d0ea */
+        if (lh >= 0) {
+            signed char t = (signed char)ITEM_DATA[lh * 9];
+            ret = (t == group) ? 1 : 0;            /* subs/rsbs/adcs */
+        }
+    }
+    return ret;
+}
+
+/* checkRighthandEquipGroupTypeItem @0x5d114 (ELF, Thumb, verificado). */
+int inven_check_righthand_equip_group_type(int group)
+{
+    short rh = inven_equip_slot_id(3);
+
+    if (rh < 0)
+        return 0;                                  /* r3 = 0 @0x5d120 */
+    {
+        signed char t = (signed char)ITEM_DATA[rh * 9];
+        return (t == group) ? 1 : 0;               /* subs/rsbs/adcs */
+    }
+}
+
+/* checkLefthandEquipGroupTypeItem @0x5d144 (ELF, Thumb, verificado). */
+int inven_check_lefthand_equip_group_type(int group)
+{
+    short lh = inven_equip_slot_id(4);
+
+    if (lh < 0)
+        return 0;
+    {
+        signed char t = (signed char)ITEM_DATA[lh * 9];
+        return (t == group) ? 1 : 0;
+    }
+}
+
+/* checkBlockSocketItem @0x642d0 (ELF, Thumb, verificado con capstone). */
+int inven_check_block_socket(const unsigned char *it)
+{
+    short id, limit;
+    signed char plus;
+
+    if (!it)
+        return 0;                                  /* subs r0,#0/beq */
+    id = (short)((unsigned)it[0] | ((unsigned)it[1] << 8));   /* ldrsh */
+    if (!item_check_equip(ITEM_DATA[id * 9]))       /* bl 0x63b3c */
+        return 0;
+    limit = (short)((unsigned)ITEM_OPTION_DATA[id * 0x1a + 0x18] |
+                    ((unsigned)ITEM_OPTION_DATA[id * 0x1a + 0x19] << 8));
+    plus = (signed char)it[4];                     /* ldrsb [it+4] */
+    return (plus < limit) ? 1 : 0;                 /* cmp/blt @0x6430a */
+}
+
+/* checkEmptySocketItem @0x64320 (ELF, Thumb, verificado con capstone). */
+int inven_check_empty_socket(const unsigned char *it)
+{
+    short id;
+    signed char count;
+    int i;
+
+    if (!it)
+        return 0;
+    id = (short)((unsigned)it[0] | ((unsigned)it[1] << 8));
+    if (id < 0)                                    /* cmp/blt @0x6432e */
+        return 0;
+    if (!item_check_equip(ITEM_DATA[id * 9]))
+        return 0;
+    count = (signed char)it[4];
+    for (i = 0; i < count; i++) {                  /* cmp/blt @0x6435a */
+        short s = (short)((unsigned)it[6 + i * 2] |
+                          ((unsigned)it[7 + i * 2] << 8));
+        if (s < 0)                                 /* cmp/blt @0x64354 */
+            return 1;
+    }
+    return 0;
+}
+
+/* checkFullStashInven @0x65644 (ELF, Thumb, verificado con capstone). */
+int inven_check_full_stash(int id, int count)
+{
+    unsigned char *cur = &inven_stash_cur_size;
+    unsigned char *maxp = &inven_stash_max_size;
+    signed char b5 = (signed char)ITEM_DATA[id * 9 + 5];
+    unsigned per_u16 = (unsigned short)item_max_num;   /* ldrh @0x65674 */
+
+    if (b5 == 0) {
+        int per;
+        int q, rem;
+        unsigned char nq;
+        int total;
+
+        if (inven_search_item_from_inven(id) != 0) {   /* bl 0x6295c */
+            (void)inven_get_item_total_count(&inven_stash[0][0],
+                                             (signed char)*cur, id);
+            per = item_max_num;                        /* ldrsh @0x65698 */
+        } else {
+            per = (short)(per_u16 & 0xFFFFu);          /* lsls/asrs */
+        }
+        q = count / per;                               /* idivmod @0x6e9b8 */
+        rem = count % per;                             /* idivmod @0x6ea94 */
+        nq = (unsigned char)q;                         /* lsls/lsrs #0x18 */
+        if ((unsigned char)rem != 0)
+            nq = (unsigned char)(nq + 1);              /* adds/lsrs @0x656b2 */
+        total = (signed char)*cur + (signed char)nq;   /* ldrsb/adds */
+        return total > (signed char)*maxp ? 3 : 2;     /* cmp/bgt @0x656cc */
+    }
+    {
+        int a = (signed char)*cur;                     /* ldrsb @0x656da */
+        int b = (signed char)*maxp;                    /* ldrsb @0x656de */
+        int c = ((unsigned int)a >= (unsigned int)b) ? 1 : 0;  /* cmp/adcs */
+
+        return (a >> 31) + ((int)((unsigned int)b >> 31)) + c + 2;
+    }
+}
 
 /* INVEN_CAT_TAB @ELF 0x779e8 (11 B, verificada con elfread): indexada por
  * (u8)(ITEM_DATA[id*9] - 0x12); tipo 0x12 -> 2 (card), tipo 0x1c -> 1

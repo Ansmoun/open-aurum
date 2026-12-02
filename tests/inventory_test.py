@@ -19,6 +19,7 @@ from elfread import Elf
 
 elf = Elf()
 ITEM_DATA = elf.read(0xEEAF0, 868 * 9)
+ITEM_OPTION_DATA = elf.read(0xE7BC2, 22568)
 INVEN_CAT_TAB = list(elf.read(0x779E8, 11))
 WEAPON_TYPE_TAB = list(struct.unpack("17b", elf.read(0x779F3, 17)))
 
@@ -159,6 +160,82 @@ def item_set_bytes(item_id, param2):
             (2, 1 & 0xFF), (3, 0)]
 
 
+def s8(v):
+    return struct.unpack("<b", struct.pack("B", v & 0xFF))[0]
+
+
+def s16(v):
+    return struct.unpack("<h", struct.pack("<H", v & 0xFFFF))[0]
+
+
+def mirror_equip_type(item_id):
+    return s8(struct.unpack_from("<B", ITEM_DATA, item_id * 9)[0])
+
+
+def mirror_equip_group(rh_id, lh_id, group):
+    """Espejo de checkEquipGroupTypeItem @0x5d0c0: rh ([3].id) primero
+    (match -> 1), luego lh ([4].id, leido u16 y recasteados a s16).
+    Igualdad final = secuencia subs/rsbs/adcs del asm."""
+    if rh_id >= 0 and mirror_equip_type(rh_id) == group:
+        return 1
+    lh = s16(lh_id)
+    if lh < 0:
+        return 0
+    return 1 if mirror_equip_type(lh) == group else 0
+
+
+def mirror_equip_single(item_id, group):
+    if item_id < 0:
+        return 0
+    return 1 if mirror_equip_type(item_id) == group else 0
+
+
+def mirror_block_socket(item_id, plus):
+    """Espejo de checkBlockSocketItem @0x642d0."""
+    if item_id == "null":
+        return 0
+    t = ITEM_DATA[item_id * 9]
+    if not t <= 0x10:
+        return 0
+    limit = struct.unpack_from("<h", ITEM_OPTION_DATA, item_id * 0x1A + 0x18)[0]
+    return 1 if s8(plus) < limit else 0
+
+
+def mirror_empty_socket(item_id, plus, sockets):
+    """Espejo de checkEmptySocketItem @0x64320."""
+    if item_id == "null":
+        return 0
+    if item_id < 0:
+        return 0
+    t = ITEM_DATA[item_id * 9]
+    if not t <= 0x10:
+        return 0
+    count = s8(plus)
+    for i in range(count):
+        if s16(sockets[i]) < 0:
+            return 1
+    return 0
+
+
+def mirror_full_stash(item_id, count, maxv, curv, per):
+    """Espejo de checkFullStashInven @0x65644. El total de stash que el
+    asm calcula (getItemTotalCount @0x65690) se descarta en 0x6569c;
+    per = itemMaxNum en ambos caminos del search."""
+    b5 = struct.unpack_from("<b", ITEM_DATA, item_id * 9 + 5)[0]
+    a = s8(curv)
+    b = s8(maxv)
+    if b5 == 0:
+        q = int(count / per)
+        rem = count - q * per
+        nq = q & 0xFF
+        if rem & 0xFF != 0:
+            nq = (nq + 1) & 0xFF
+        total = a + s8(nq)
+        return 3 if total > b else 2
+    c = 1 if (a & 0xFFFFFFFF) >= (b & 0xFFFFFFFF) else 0
+    return (a >> 31) + ((b & 0xFFFFFFFF) >> 31) + c + 2
+
+
 def run(*args):
     r = subprocess.run([BIN] + [str(a) for a in args],
                        capture_output=True, text=True)
@@ -272,6 +349,96 @@ def main():
         got = run("put", cat, maxv, curv, nA, cA, nB, cB, nE, item_id,
                   count, param2).split()
         assert got == want, ("put", case, got, want)
+        checks += 1
+
+    # checkEquipGroupTypeItem / Righthand / Lefthand (@0x5d0c0/@0x5d114/
+    # @0x5d144): slots [3] (mano derecha, +0x13e) y [4] (izquierda, +0x1a8)
+    # de equipItemInven @0x11e872.
+    eq_by_type = {}
+    for i in range(868):
+        t = ITEM_DATA[i * 9]
+        if t <= 0x10:
+            eq_by_type.setdefault(t, i)
+    grp_a = next(t for t in sorted(eq_by_type) if t >= 1)
+    grp_b = next(t for t in sorted(eq_by_type) if t > grp_a)
+    id_a = eq_by_type[grp_a]
+    id_b = eq_by_type[grp_b]
+    for rh_id, lh_id, group in (
+        (id_a, -1, grp_a),
+        (-1, id_a, grp_a),
+        (-1, -1, grp_a),
+        (id_b, id_b, grp_a),
+        (id_b, id_a, grp_a),
+        (id_a, id_b, grp_a),
+        (id_a, id_a, grp_b),
+        (-1, -2, grp_a),
+    ):
+        want = mirror_equip_group(rh_id, lh_id, group)
+        got = int(run("eqgroup", rh_id, lh_id, group))
+        assert got == want, ("eqgroup", rh_id, lh_id, group, got, want)
+        checks += 1
+    for item_id, group in ((id_a, grp_a), (id_b, grp_a), (-1, grp_a)):
+        want = mirror_equip_single(item_id, group)
+        got = int(run("eqrh", item_id, group))
+        assert got == want, ("eqrh", item_id, group, got, want)
+        checks += 1
+        got = int(run("eqlh", item_id, group))
+        assert got == want, ("eqlh", item_id, group, got, want)
+        checks += 1
+
+    # checkBlockSocketItem @0x642d0: plus (s8 @+4) vs limite s16 de
+    # ITEM_OPTION_DATA[id*0x1a + 0x18]; no equipable -> 0; NULL -> 0.
+    eq_blk = next(i for i in range(868) if ITEM_DATA[i * 9] <= 0x10 and
+                  struct.unpack_from("<h", ITEM_OPTION_DATA,
+                                     i * 0x1A + 0x18)[0] >= 3)
+    blk_limit = struct.unpack_from("<h", ITEM_OPTION_DATA,
+                                   eq_blk * 0x1A + 0x18)[0]
+    non_eq = next(i for i in range(868) if ITEM_DATA[i * 9] > 0x10)
+    for item_id, plus in ((eq_blk, blk_limit - 1), (eq_blk, blk_limit),
+                          (eq_blk, blk_limit + 5), (eq_blk, 0),
+                          (non_eq, 3), ("null", 0)):
+        want = mirror_block_socket(item_id, plus)
+        got = int(run("blksock", item_id, plus))
+        assert got == want, ("blksock", item_id, plus, got, want)
+        checks += 1
+
+    # checkEmptySocketItem @0x64320: sockets s16 en +6/+8/+0xa; alguno
+    # negativo -> 1; id<0, no equipable, count 0 o NULL -> 0.
+    esock_cases = [
+        (eq_blk, 1, [-1, 0, 0], 1),
+        (eq_blk, 3, [1, 2, 3], 0),
+        (eq_blk, 3, [1, -1, 5], 1),
+        (eq_blk, 0, [-1, -1, -1], 0),
+        (eq_blk, 3, [-1, -1, -1], 1),
+        (-5, 1, [-1, 0, 0], 0),
+        (non_eq, 1, [-1, 0, 0], 0),
+        ("null", 0, [0, 0, 0], 0),
+    ]
+    for item_id, plus, sockets, want in esock_cases:
+        got = int(run("emptysock", item_id, plus, *sockets))
+        assert got == want, ("emptysock", item_id, plus, sockets, got, want)
+        checks += 1
+
+    # checkFullStashInven @0x65644: apilable (b5==0) con/sin el id en el
+    # inventario principal (el total de stash se descarta; per = 50);
+    # no apilable (b5!=0): cur>=max -> 3.
+    stash_cases = [
+        (16, 0, 50, 1, 0, stackable, 100, 2),
+        (16, 0, 50, 1, 0, stackable, 101, 2),
+        (16, 0, 50, 1, 0, stackable, 50, 2),
+        (16, 15, 50, 1, 0, stackable, 100, 3),
+        (16, 14, 50, 1, 0, stackable, 101, 3),
+        (16, 14, 50, 1, 0, stackable, 100, 2),
+        (16, 0, 50, 0, 0, stackable, 100, 2),
+        (16, 15, 50, 0, 0, stackable, 101, 3),
+        (16, 16, 50, 0, 0, nostack, 1, 3),
+        (16, 15, 50, 0, 0, nostack, 1, 2),
+        (16, 15, 50, 1, 0, nostack, 1, 2),
+    ]
+    for case in stash_cases:
+        maxv, curv, per, nmain, nstash, item_id, count, want = case
+        got = int(run("stash", maxv, curv, per, nmain, nstash, item_id, count))
+        assert got == want, ("stash", case, got, want)
         checks += 1
 
     print("inventory golden: %d checks OK" % checks)

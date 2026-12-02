@@ -92,4 +92,83 @@ extern unsigned char inven_hook_byte_1101e1;
  * 3. Hooks @0x63634 y @0x28548: pendientes (no-op). */
 int inven_put_item(int id, int count, int param_2);
 
+/* Equipo y almacen (stash), region .bss contigua:
+ *   equipInvenMaxSize      @ELF 0x11e870 (u8; init 8 en initGamePlaying
+ *                          @0x53830)
+ *   currentEquipInvenSize  @ELF 0x11e871 (u8; init 0 @0x53824)
+ *   equipItemInven         @ELF 0x11e872 (0x350 = 8 records x 0x6a;
+ *                          limitado por stashInvenMaxSize @0x11ebc2)
+ *   stashInvenMaxSize      @ELF 0x11ebc2 (u8; init 0x10 @0x53808)
+ *   currentStashInvenSize  @ELF 0x11ebc3 (u8; init 0 @0x53800)
+ *   stashItemInven         @ELF 0x11ebc4 (0x1a80 = 64 records x 0x6a;
+ *                          limite de cardInvenMaxSize @0x120644)
+ *   itemMaxNum             @ELF 0x11c934 (s16; init 0x32 = 50 @0x53894)
+ * Records con el mismo layout 0x6a que el inventario principal:
+ *   +0 id (s16), +2 count (u16), +4 plus (s8), +6/+8/+0xa sockets (s16).
+ * Slots de equipo (getitemWeaponStyle: weapon@0x9f*2=0x13e,
+ * shield@0xd4*2=0x1a8): mano derecha = equipItemInven[3] (+0x13e),
+ * mano izquierda = equipItemInven[4] (+0x1a8). */
+extern unsigned char inven_equip_max_size;     /* 0x11e870 */
+extern unsigned char inven_equip_cur_size;     /* 0x11e871 */
+extern unsigned char inven_equip[8][INVEN_RECORD_STRIDE];    /* 0x11e872 */
+extern unsigned char inven_stash_max_size;     /* 0x11ebc2 */
+extern unsigned char inven_stash_cur_size;     /* 0x11ebc3 */
+extern unsigned char inven_stash[64][INVEN_RECORD_STRIDE];   /* 0x11ebc4 */
+extern short item_max_num;                     /* 0x11c934 */
+
+/* checkEquipGroupTypeItem @0x5d0c0 (Ghidra 0x6d0c0; GOT base 0x79eb4,
+ * equip ptr slot 0x795c0 -> 0x11e872, ITEM_DATA slot 0x792e0):
+ * rh = (s16)equipItemInven[3].id; lh_u16 = (u16)equipItemInven[4].id;
+ * if (rh >= 0 && (s8)ITEM_DATA[rh*9] == group) return 1;
+ * lh = (s16)lh_u16; if (lh < 0) return 0;
+ * return ((s8)ITEM_DATA[lh*9] == group) (subs/rsbs/adcs = igualdad). */
+int inven_check_equip_group_type(int group);
+
+/* checkRighthandEquipGroupTypeItem @0x5d114 (slots directos: 0x5d11e+
+ * 0x1c4a2 = 0x795c0, 0x5d130+0x1c1b0 = 0x792e0):
+ * rh = (s16)equipItemInven[3].id;
+ * return rh >= 0 && (s8)ITEM_DATA[rh*9] == group. */
+int inven_check_righthand_equip_group_type(int group);
+
+/* checkLefthandEquipGroupTypeItem @0x5d144 (slots: 0x5d14e+0x1c472 =
+ * 0x795c0, 0x5d160+0x1c180 = 0x792e0): igual con offset 0x1a8 ([4]). */
+int inven_check_lefthand_equip_group_type(int group);
+
+/* checkBlockSocketItem @0x642d0 (ITEM_DATA slot 0x642e2+0x14ffe = 0x792e0,
+ * ITEM_OPTION_DATA slot 0x642fe+0x152f2 = 0x795f0):
+ * it == NULL -> 0; id = (s16)it[0];
+ * if (checkEquipItem((u8)ITEM_DATA[id*9]) == 0) return 0;   (bl 0x63b3c)
+ * return (s8)it[+4] < (s16)ITEM_OPTION_DATA[id*0x1a + 0x18]. */
+int inven_check_block_socket(const unsigned char *it);
+
+/* checkEmptySocketItem @0x64320 (ITEM_DATA slot 0x6433c+0x14fa4 = 0x792e0):
+ * it == NULL -> 0; id = (s16)it[0]; id < 0 -> 0;
+ * checkEquipItem((u8)ITEM_DATA[id*9]) == 0 -> 0;
+ * count = (s8)it[+4]; for i in 0..count-1:
+ *   if ((s16)it[+6 + 2*i] < 0) return 1;   (sockets s16 en +6/+8/+0xa)
+ * return 0. */
+int inven_check_empty_socket(const unsigned char *it);
+
+/* checkFullStashInven @0x65644 (Ghidra 0x75644; GOT base 0x79eb4):
+ *   ITEM_DATA slot 0x792e0; cur = *(0x7988c) = 0x11ebc3;
+ *   max = *(0x79828) = 0x11ebc2; per = *(0x795ac) = 0x11c934 (itemMaxNum);
+ *   arr = *(0x7977c) = 0x11ebc4 (stashItemInven).
+ * b5 = (s8)ITEM_DATA[id*9+5];
+ * b5 == 0 (apilable):
+ *   per_u16 = (u16)*per;                      (ldrh @0x65674)
+ *   if (searchItemFromInven(id) != 0) {       (bl 0x6295c)
+ *       getItemTotalCount(arr, (s8)*cur, id);  (bl 0x65018; r0 descartado
+ *           en 0x6569c: adds r0, r7, #0 recarga count)
+ *       per = (s16)*per;                       (ldrsh @0x65698)
+ *   } else per = (s16)per_u16;
+ *   q = count / per; rem = count % per;       (idivmod x2: 0x6e9b8/0x6ea94)
+ *   needed = (u8)q; if ((u8)rem != 0) needed = (u8)(needed + 1);
+ *   total = (s8)*cur + (s8)needed;
+ *   return total > (s8)*max ? 3 : 2;
+ * b5 != 0: a = (s8)*cur; b = (s8)*max;
+ *   return 2 + (a >> 31) + ((u32)b >> 31) + ((u32)a >= (u32)b ? 1 : 0)
+ *   (= 3 si a >= b, 2 si no, con a/b no negativos; forma bit-exacta).
+ * per == 0 division por cero en el original; no se cubre en tests. */
+int inven_check_full_stash(int id, int count);
+
 #endif

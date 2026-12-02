@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "inventory.h"
+#include "gamedata.h"
 
 static unsigned char *arr_of(int cat)
 {
@@ -65,6 +66,12 @@ static void seed(int cat, int max, int cur, int nfilled, int countper, int id)
     }
 }
 
+static void put_s16(unsigned char *p, int v)
+{
+    p[0] = (unsigned char)(v & 0xFF);
+    p[1] = (unsigned char)((v >> 8) & 0xFF);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 3) {
@@ -73,6 +80,82 @@ int main(int argc, char **argv)
     }
     if (!strcmp(argv[1], "type")) {
         printf("%d\n", inven_get_item_inven_type(atoi(argv[2])));
+        return 0;
+    }
+    if (!strcmp(argv[1], "eqgroup") && argc == 5) {
+        inven_equip_max_size = 8;
+        inven_equip_cur_size = 0;
+        memset(inven_equip, 0xFF, sizeof(inven_equip));
+        put_s16(inven_equip[3], atoi(argv[2]));
+        put_s16(inven_equip[4], atoi(argv[3]));
+        printf("%d\n", inven_check_equip_group_type(atoi(argv[4])));
+        return 0;
+    }
+    if (!strcmp(argv[1], "eqrh") && argc == 4) {
+        inven_equip_max_size = 8;
+        inven_equip_cur_size = 0;
+        memset(inven_equip, 0xFF, sizeof(inven_equip));
+        put_s16(inven_equip[3], atoi(argv[2]));
+        printf("%d\n", inven_check_righthand_equip_group_type(atoi(argv[3])));
+        return 0;
+    }
+    if (!strcmp(argv[1], "eqlh") && argc == 4) {
+        inven_equip_max_size = 8;
+        inven_equip_cur_size = 0;
+        memset(inven_equip, 0xFF, sizeof(inven_equip));
+        put_s16(inven_equip[4], atoi(argv[2]));
+        printf("%d\n", inven_check_lefthand_equip_group_type(atoi(argv[3])));
+        return 0;
+    }
+    if ((!strcmp(argv[1], "blksock") || !strcmp(argv[1], "emptysock")) &&
+        argc >= 3) {
+        unsigned char buf[16];
+        memset(buf, 0, sizeof(buf));
+        if (!strcmp(argv[2], "null")) {
+            if (!strcmp(argv[1], "blksock"))
+                printf("%d\n", inven_check_block_socket(0));
+            else
+                printf("%d\n", inven_check_empty_socket(0));
+            return 0;
+        }
+        put_s16(buf, atoi(argv[2]));
+        buf[4] = (unsigned char)atoi(argv[3]);
+        if (!strcmp(argv[1], "blksock")) {
+            printf("%d\n", inven_check_block_socket(buf));
+        } else {
+            int i;
+            for (i = 0; i < 3; i++)
+                put_s16(buf + 6 + i * 2, atoi(argv[4 + i]));
+            printf("%d\n", inven_check_empty_socket(buf));
+        }
+        return 0;
+    }
+    if (!strcmp(argv[1], "stash") && argc == 9) {
+        int max = atoi(argv[2]);
+        int cur = atoi(argv[3]);
+        int per = atoi(argv[4]);
+        int nmain = atoi(argv[5]);
+        int nstash = atoi(argv[6]);
+        int id = atoi(argv[7]);
+        int i;
+        memset(inven_main, 0, sizeof(inven_main));
+        memset(inven_stuff, 0, sizeof(inven_stuff));
+        memset(inven_card, 0, sizeof(inven_card));
+        inven_main_max_size = 16;
+        inven_main_cur_size = (unsigned char)nmain;
+        inven_stuff_max_size = 8;
+        inven_stuff_cur_size = 0;
+        inven_card_max_size = 8;
+        inven_card_cur_size = 0;
+        memset(inven_stash, 0xFF, sizeof(inven_stash));
+        inven_stash_max_size = (unsigned char)max;
+        inven_stash_cur_size = (unsigned char)cur;
+        item_max_num = (short)per;
+        for (i = 0; i < nmain; i++)
+            put_s16(inven_main[i], id);
+        for (i = 0; i < nstash; i++)
+            put_s16(inven_stash[i], id);
+        printf("%d\n", inven_check_full_stash(id, atoi(argv[8])));
         return 0;
     }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {

@@ -287,3 +287,146 @@ void hud_draw_war_stat(Canvas *vp, const unsigned char *leader,
     if (*(const int *)(leader + 0xc4) > 0 && tick % 6 < 3)
         img_slice(vp, 0x52, 0x1f, 8, 8, 0x1e, 8, g_gage_img, g_gage_w, g_gage_h);
 }
+
+/* --- prints de dano/critico (A3, u37) ---
+ * Globals .bss: pool de dano *(GOT 0x8996c) -> 0x11009c (20 records de
+ * 0xc = 0xf0 B) y pool de criticos *(GOT 0x89970) -> 0x110024 (10 records
+ * de 0xc = 0x78 B). Record: [0]=tipo (0xff libre), [2]=x s16, [4]=y s16,
+ * [6]=ttl u8, [8]=valor u32.
+ */
+
+/* initCriticalPrint @0x56b68: [0] = 0xff en los 10 records (0x78 B). */
+void hud_init_critical_print(const HudPrintEnv *env)
+{
+    if (!env->crit_pool)
+        return;
+    for (int i = 0; i < HUD_CRITPRINT_SLOTS; i++)
+        env->crit_pool[(size_t)i * HUD_PRINT_STRIDE] = 0xff;
+}
+
+/* initDamagePrint @0x56b80: [0] = 0xff en los 20 records (0xf0 B) +
+ * initCriticalPrint (bl 0x46b78). */
+void hud_init_damage_print(const HudPrintEnv *env)
+{
+    if (!env->dmg_pool)
+        return;
+    for (int i = 0; i < HUD_DMGPRINT_SLOTS; i++)
+        env->dmg_pool[(size_t)i * HUD_PRINT_STRIDE] = 0xff;
+    hud_init_critical_print(env);
+}
+
+/* setDamagePrint @0x566c0: primer record con [0] > 0x7f; y = y - 0x28
+ * (o y - 0x14 si tipo 2/4/7/9), ttl 8 (5 si tipo 9). */
+void hud_set_damage_print(const HudPrintEnv *env, int type, short x,
+                          short y, unsigned int v)
+{
+    if (!env->dmg_pool)
+        return;
+    for (int i = 0; i < HUD_DMGPRINT_SLOTS; i++) {
+        unsigned char *rec = env->dmg_pool + (size_t)i * HUD_PRINT_STRIDE;
+        if (rec[0] <= 0x7f)
+            continue;
+        rec[0] = (unsigned char)type;
+        *(short *)(rec + 2) = x;
+        short sy = (short)(y - 0x28);
+        if (type == 2 || type == 4 || type == 7 || type == 9)
+            sy = (short)(y - 0x14);
+        *(short *)(rec + 4) = sy;
+        rec[6] = (type == 9) ? 5 : 8;
+        *(unsigned int *)(rec + 8) = v;
+        return;
+    }
+}
+
+/* setCriticalPrint @0x56ba0: primer record con [0] > 0x7f; ttl 10. */
+void hud_set_critical_print(const HudPrintEnv *env, int type, short x,
+                            short y, unsigned int v)
+{
+    if (!env->crit_pool)
+        return;
+    for (int i = 0; i < HUD_CRITPRINT_SLOTS; i++) {
+        unsigned char *rec = env->crit_pool + (size_t)i * HUD_PRINT_STRIDE;
+        if (rec[0] <= 0x7f)
+            continue;
+        rec[0] = (unsigned char)type;
+        *(short *)(rec + 4) = y;
+        *(short *)(rec + 2) = x;
+        rec[6] = 10;
+        *(unsigned int *)(rec + 8) = v;
+        return;
+    }
+}
+
+/* updateDamagePrint @0x56734: por record vivo, y -= 6 salvo tipo > 9 o
+ * bit de la mascara 0x301 (tipos 0/8/9); ttl-- y si bajo de 0 (u8 con
+ * high bit) libera y desplaza la cola (copia de 0xc sin los bytes de
+ * padding 1/3/5/7), dejando el ultimo record libre (pool[0xe4] = 0xff).
+ * Un record libre (s8 [0] < 0) corta el barrido. */
+void hud_update_damage_print(const HudPrintEnv *env)
+{
+    if (!env->dmg_pool)
+        return;
+    for (int i = 0; i < HUD_DMGPRINT_SLOTS; i++) {
+        unsigned char *rec = env->dmg_pool + (size_t)i * HUD_PRINT_STRIDE;
+        if ((signed char)rec[0] < 0)
+            return;
+        int type = rec[0];
+        if (type > 9 || !((1u << type) & 0x301))
+            *(short *)(rec + 4) = (short)(*(short *)(rec + 4) - 6);
+        unsigned char t = (unsigned char)(rec[6] - 1);
+        rec[6] = t;
+        if (t & 0x80) {
+            rec[0] = 0xff;
+            if (i == HUD_DMGPRINT_SLOTS - 1)
+                return;
+            for (int j = i; j < HUD_DMGPRINT_SLOTS - 1; j++) {
+                unsigned char *d =
+                    env->dmg_pool + (size_t)j * HUD_PRINT_STRIDE;
+                const unsigned char *s = d + HUD_PRINT_STRIDE;
+                d[0] = s[0];
+                *(unsigned short *)(d + 2) =
+                    *(const unsigned short *)(s + 2);
+                *(unsigned short *)(d + 4) =
+                    *(const unsigned short *)(s + 4);
+                d[6] = s[6];
+                *(unsigned int *)(d + 8) =
+                    *(const unsigned int *)(s + 8);
+            }
+            env->dmg_pool[0xe4] = 0xff;
+        }
+    }
+}
+
+/* updateCriticalPrint @0x56bd4: igual sin el ajuste de y ni mascara;
+ * la cola se desplaza hasta el record 8 y pool[0x6c] = 0xff. */
+void hud_update_critical_print(const HudPrintEnv *env)
+{
+    if (!env->crit_pool)
+        return;
+    for (int i = 0; i < HUD_CRITPRINT_SLOTS; i++) {
+        unsigned char *rec = env->crit_pool + (size_t)i * HUD_PRINT_STRIDE;
+        if ((signed char)rec[0] < 0)
+            return;
+        unsigned char t = (unsigned char)(rec[6] - 1);
+        rec[6] = t;
+        if (t & 0x80) {
+            rec[0] = 0xff;
+            if (i == HUD_CRITPRINT_SLOTS - 1)
+                return;
+            for (int j = i; j < HUD_CRITPRINT_SLOTS - 1; j++) {
+                unsigned char *d =
+                    env->crit_pool + (size_t)j * HUD_PRINT_STRIDE;
+                const unsigned char *s = d + HUD_PRINT_STRIDE;
+                d[0] = s[0];
+                *(unsigned short *)(d + 2) =
+                    *(const unsigned short *)(s + 2);
+                *(unsigned short *)(d + 4) =
+                    *(const unsigned short *)(s + 4);
+                d[6] = s[6];
+                *(unsigned int *)(d + 8) =
+                    *(const unsigned int *)(s + 8);
+            }
+            env->crit_pool[0x6c] = 0xff;
+        }
+    }
+}

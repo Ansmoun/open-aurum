@@ -265,8 +265,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5340c | 0x6340c | `hitWeaponAttack` | PORTADA | combat.c, combat.h, main.c … |
 | 0x351fc | 0x451fc | `inGameMenuSkillTreeKey` | FALTANTE | — |
 | 0x35ab0 | 0x45ab0 | `inGameMenuSkillTreeTouch` | FALTANTE | — |
-| 0x46b68 | 0x56b68 | `initCriticalPrint` | FALTANTE | — |
-| 0x46b80 | 0x56b80 | `initDamagePrint` | FALTANTE | — |
+| 0x46b68 | 0x56b68 | `initCriticalPrint` | PORTADA | hud.c, hud.h |
+| 0x46b80 | 0x56b80 | `initDamagePrint` | PORTADA | hud.c, hud.h |
 | 0x6b838 | 0x7b838 | `initSkillObject` | PORTADA | skill.c, skill.h |
 | 0x66ebc | 0x76ebc | `loadAttackEffectImages` | FALTANTE | — |
 | 0x6048c | 0x7048c | `loadCombatEffectImgs` | PORTADA | objdraw.c |
@@ -285,8 +285,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x56c94 | 0x66c94 | `setBoomerangInitPos` | FALTANTE | — |
 | 0x4f3e0 | 0x5f3e0 | `setCanUseSkillMap` | PORTADA | zone.c, zone.h |
 | 0x4b76c | 0x5b76c | `setCombo` | PORTADA | combat.c, combat.h, main.c |
-| 0x46ba0 | 0x56ba0 | `setCriticalPrint` | FALTANTE | — |
-| 0x466c0 | 0x566c0 | `setDamagePrint` | PORTADA | blade.c, enemyai.h, rayapp.c |
+| 0x46ba0 | 0x56ba0 | `setCriticalPrint` | PORTADA | hud.c, hud.h |
+| 0x466c0 | 0x566c0 | `setDamagePrint` | PORTADA | blade.c, enemyai.h, rayapp.c, hud.c |
 | 0x573e8 | 0x673e8 | `setHitNewPos` | PORTADA | combat.c, combat.h |
 | 0x4bd34 | 0x5bd34 | `setUnitAttackDirection` | PORTADA | combat.c, combat.h, main.c |
 | 0x48d38 | 0x58d38 | `setWeaponDamageEffect` | FALTANTE | — |
@@ -295,8 +295,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b990 | 0x7b990 | `updateAllSkillObject` | FALTANTE | — |
 | 0x56eb4 | 0x66eb4 | `updateBoomerangPos` | FALTANTE | — |
 | 0x4be14 | 0x5be14 | `updateCombo` | PORTADA | combat.c, combat.h, main.c … |
-| 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | FALTANTE | — |
-| 0x46734 | 0x56734 | `updateDamagePrint` | FALTANTE | — |
+| 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | PORTADA | hud.c, hud.h |
+| 0x46734 | 0x56734 | `updateDamagePrint` | PORTADA | hud.c, hud.h |
 | 0x57268 | 0x67268 | `updateGolemCanonPos` | FALTANTE | — |
 | 0x525ec | 0x625ec | `updateGrenade` | FALTANTE | — |
 | 0x57170 | 0x67170 | `updateMeteorPos` | FALTANTE | — |

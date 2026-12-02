@@ -2744,6 +2744,77 @@ int main(int argc, char **argv)
         }
         return 0;
     }
+    if (!strcmp(argv[2], "skobj")) {
+        /* skobj <fn> [f=I:V] [c=I:V] [a=V] [b=V] [cu=V] — familia skill
+         * objects (skill.c): init @0x6b838, get @0x6b88c, rel @0x6b928,
+         * cnt @0x6b974, pst @0x6b984, cu @0x4f440. */
+        if (argc < 4) { fprintf(stderr, "skobj necesita <fn>\n"); return 2; }
+        const char *ofn = argv[3];
+        static unsigned char so_pool[SKILL_OBJECT_POOL_BYTES];
+        static unsigned int so_counts[SKILL_OBJECT_SLOTS];
+        static int so_active;
+        static unsigned char so_flag, so_canuse;
+        memset(so_pool, 0, sizeof so_pool);
+        memset(so_counts, 0, sizeof so_counts);
+        so_active = 0;
+        so_flag = 0;
+        so_canuse = 0;
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            int ai, av;
+            if (!strncmp(a, "f=", 2) || !strncmp(a, "c=", 2)) {
+                char *e;
+                ai = (int)strtol(a + 2, &e, 0);
+                av = (*e == ':') ? (int)strtol(e + 1, 0, 0) : 0;
+                if (ai >= 0 && ai < SKILL_OBJECT_SLOTS) {
+                    if (a[0] == 'f')
+                        *(int *)(so_pool +
+                                 (size_t)ai * SKILL_OBJECT_STRIDE) = av;
+                    else
+                        so_counts[ai] = (unsigned)av;
+                }
+            } else if (!strncmp(a, "a=", 2))
+                so_active = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "b=", 2))
+                so_flag = (unsigned char)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "cu=", 3))
+                so_canuse = (unsigned char)strtol(a + 3, 0, 0);
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        SkillObjEnv oenv;
+        memset(&oenv, 0, sizeof oenv);
+        oenv.pool = so_pool;
+        oenv.counts = so_counts;
+        oenv.active_count = &so_active;
+        oenv.flag_byte = &so_flag;
+        oenv.can_use_map_byte = &so_canuse;
+
+        if (!strcmp(ofn, "init")) {
+            skill_init_objects(&oenv);
+        } else if (!strcmp(ofn, "get")) {
+            unsigned char *rec = skill_get_object(&oenv);
+            printf("OBJ %d\n", rec ? (int)((rec - so_pool) /
+                                          SKILL_OBJECT_STRIDE) : -1);
+        } else if (!strcmp(ofn, "rel")) {
+            skill_release_all_objects(&oenv);
+        } else if (!strcmp(ofn, "cnt")) {
+            printf("CNT2 %d\n", skill_current_count(&oenv));
+        } else if (!strcmp(ofn, "pst")) {
+            printf("PST %d\n", skill_pst_objects(&oenv) != NULL);
+        } else if (!strcmp(ofn, "cu")) {
+            printf("CANUSE %d\n", skill_check_can_use_map(&oenv));
+        } else {
+            fprintf(stderr, "skobj: fn desconocida '%s'\n", ofn);
+            return 2;
+        }
+        for (int i = 0; i < SKILL_OBJECT_SLOTS; i++)
+            printf("R %d %d %u\n", i,
+                   *(int *)(so_pool + (size_t)i * SKILL_OBJECT_STRIDE),
+                   so_counts[i]);
+        printf("CNT %d\n", so_active);
+        printf("FL %d\n", so_flag);
+        return 0;
+    }
     if (!strcmp(argv[2], "blade")) {
         /* blade <fn> — habilidades de blade M2b unidad 4 (blade.c):
          * bdv/bsv/eff/sdv/gai/gpi/arm/atc/gmi. */

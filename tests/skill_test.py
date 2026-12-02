@@ -17,6 +17,7 @@ en el golden: el CLI no engancha cur_map_id/map_data (documentado).
 """
 import os
 import subprocess
+import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,6 +30,11 @@ SLOTS, STRIDE = 15, 10
 def s16(v):
     v &= 0xFFFF
     return v - 0x10000 if v >= 0x8000 else v
+
+
+def s32(v):
+    v &= 0xFFFFFFFF
+    return v - 0x100000000 if v >= 0x80000000 else v
 
 
 def s8s(v):
@@ -240,6 +246,120 @@ def seeded(name, env, ticks=1, units=()):
     check(name, "update", env, extra)
 
 
+class SkillObj:
+    """Espejo del pool de objetos de skill (A3).
+    Pool: 50 records de 0x5c; dword 0 = idx o -1. Counts: u32 por record.
+    initSkillObject @0x6b838 hace memset + dword0=-1; release @0x6b928 es
+    init SIN memset; getSkillObject @0x6b88c devuelve el primer record
+    con dword0 < 0 y lo marca con su indice. checkCanUseSkillMap @0x4f440
+    devuelve el byte *(0x11018c)."""
+
+    SLOTS = 50
+    STRIDE = 0x5C
+
+    def __init__(self):
+        self.pool = bytearray(self.SLOTS * self.STRIDE)
+        self.counts = [0] * self.SLOTS
+        self.active = 0
+        self.flag = 0
+        self.canuse = 0
+        self._f = []
+        self._c = []
+        self.lines = []
+
+    def seed(self, f=(), c=(), a=0, b=0, cu=0):
+        for i, v in f:
+            struct.pack_into("<i", self.pool, i * self.STRIDE, s32(v))
+        for i, v in c:
+            self.counts[i] = v & 0xFFFFFFFF
+        self.active = a
+        self.flag = b & 0xFF
+        self.canuse = cu & 0xFF
+
+    def init(self):
+        self.pool = bytearray(self.SLOTS * self.STRIDE)
+        for i in range(self.SLOTS):
+            struct.pack_into("<i", self.pool, i * self.STRIDE, -1)
+            self.counts[i] = 0
+        self.active = 0
+        self.flag = 0
+
+    def get(self):
+        for i in range(self.SLOTS):
+            v = struct.unpack_from("<i", self.pool, i * self.STRIDE)[0]
+            if v < 0:
+                struct.pack_into("<i", self.pool, i * self.STRIDE, i)
+                return i
+        return -1
+
+    def release(self):
+        for i in range(self.SLOTS):
+            struct.pack_into("<i", self.pool, i * self.STRIDE, -1)
+            self.counts[i] = 0
+        self.active = 0
+        self.flag = 0
+
+
+def run_skobj(fn, args):
+    p = subprocess.run([BIN, ASSETS, "skobj", fn] + args,
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError("skobj %s rc=%d: %s" % (fn, p.returncode,
+                                                   p.stderr.strip()))
+    return p.stdout.splitlines()
+
+
+SKOBJ_FAILS = []
+
+
+def so_check(name, fn, so):
+    args = []
+    for i, v in so._f:
+        args.append("f=%d:%d" % (i, v))
+    for i, v in so._c:
+        args.append("c=%d:%d" % (i, v))
+    if so.active:
+        args.append("a=%d" % so.active)
+    if so.flag:
+        args.append("b=%d" % so.flag)
+    if so.canuse:
+        args.append("cu=%d" % so.canuse)
+    so.seed(so._f, so._c, so.active, so.flag, so.canuse)
+
+    if fn == "init":
+        so.init()
+    elif fn == "rel":
+        so.release()
+    elif fn == "get":
+        r = so.get()
+        so.lines = ["OBJ %d" % r]
+    elif fn == "cnt":
+        so.lines = ["CNT2 %d" % so.active]
+    elif fn == "pst":
+        so.lines = ["PST 1"]
+    elif fn == "cu":
+        so.lines = ["CANUSE %d" % so.canuse]
+    if fn in ("init", "rel"):
+        so.lines = []
+    got = run_skobj(fn, args)
+    want = list(so.lines)
+    for i in range(SkillObj.SLOTS):
+        first = struct.unpack_from("<i", so.pool, i * SkillObj.STRIDE)[0]
+        want.append("R %d %d %d" % (i, first, so.counts[i]))
+    want.append("CNT %d" % so.active)
+    want.append("FL %d" % so.flag)
+    if got != want:
+        SKOBJ_FAILS.append(name)
+        print("FALLA %s" % name)
+        for i in range(max(len(got), len(want))):
+            g = got[i] if i < len(got) else "<falta>"
+            w = want[i] if i < len(want) else "<sobra>"
+            if g != w:
+                print("  linea %d: esperado '%s' obtenido '%s'" % (i, w, g))
+    else:
+        print("OK %s" % name)
+
+
 def main():
     # 1. getTargetDirection @0x70da2 (casos: 7, 3, 4, 5).
     e = SkillEnv()
@@ -331,9 +451,41 @@ def main():
     e.slots[7][0] = -1
     check("clear", "clear", e)
 
+    # 12. objetos de skill (A3): init/get/rel/cnt/pst/cu.
+    so_check("so_get_sin_libres", "get", SkillObj())
+    so = SkillObj()
+    so._f = [(0, -1)]
+    so_check("so_get_primero", "get", so)
+    so = SkillObj()
+    so._f = [(0, 0), (1, -1)]
+    so_check("so_get_segundo", "get", so)
+    so = SkillObj()
+    so._f = [(49, -1)]
+    so_check("so_get_ultimo", "get", so)
+    so = SkillObj()
+    so._f = [(0, 5)]
+    so._c = [(1, 9)]
+    so.active = 7
+    so.flag = 3
+    so_check("so_init_limpia", "init", so)
+    so = SkillObj()
+    so._f = [(0, 5)]
+    so._c = [(1, 9)]
+    so.active = 7
+    so.flag = 3
+    so_check("so_rel_limpia", "rel", so)
+    so = SkillObj()
+    so.active = 42
+    so_check("so_cnt", "cnt", so)
+    so_check("so_pst", "pst", SkillObj())
+    so = SkillObj()
+    so.canuse = 5
+    so_check("so_cu", "cu", so)
+
     print("---")
-    if FAILS:
-        print("FALLAS: %d -> %s" % (len(FAILS), ", ".join(FAILS)))
+    if FAILS or SKOBJ_FAILS:
+        print("FALLAS: %d -> %s" % (len(FAILS) + len(SKOBJ_FAILS),
+                                    ", ".join(FAILS + SKOBJ_FAILS)))
         return 1
     print("TODO OK")
     return 0

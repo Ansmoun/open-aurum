@@ -15,6 +15,20 @@
 #define SKILL_MISSILE_SLOTS 15
 #define SKILL_MISSILE_STRIDE 10
 
+/* Pool de objetos de skill (A3): 50 records de 0x5c; dword 0 del
+ * record = indice asignado o -1 si libre. */
+#define SKILL_OBJECT_SLOTS 50
+#define SKILL_OBJECT_STRIDE 0x5c
+#define SKILL_OBJECT_POOL_BYTES 0x11f8
+
+typedef struct SkillObjEnv {
+    unsigned char *pool;             /* *(0x89e38) -> 0x1e8b04 */
+    unsigned int *counts;            /* *(0x89e3c) -> 0x1e8a3c */
+    int *active_count;               /* *(0x89e40) -> 0x1e8a38 */
+    unsigned char *flag_byte;        /* *(0x89e44) -> 0x1e8a37 */
+    const unsigned char *can_use_map_byte; /* *(0x89afc) -> 0x11018c */
+} SkillObjEnv;
+
 typedef struct SkillEnv {
     unsigned char *missiles;
     unsigned char *units;
@@ -46,5 +60,13 @@ void skill_put_missile(SkillEnv *env, int id, int p2,
                        const unsigned char *shooter, int p5);
 void skill_update_missile(SkillEnv *env);
 int skill_get_target_direction(int x1, int y1, int x2, int y2);
+
+/* Objetos de skill (A3). NULL en el pool = no-op neutro. */
+void skill_init_objects(const SkillObjEnv *env);
+unsigned char *skill_get_object(const SkillObjEnv *env);
+void skill_release_all_objects(const SkillObjEnv *env);
+int skill_current_count(const SkillObjEnv *env);
+unsigned int *skill_pst_objects(const SkillObjEnv *env);
+int skill_check_can_use_map(const SkillObjEnv *env);
 
 #endif

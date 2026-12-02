@@ -222,7 +222,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4b494 | 0x5b494 | `clearMissile` | PORTADA | skill.c, skill.h |
 | 0x22fec | 0x32fec | `createAttackEffect` | PORTADA | combat.h, rayapp.c |
 | 0x56b5c | 0x66b5c | `createSkillEffect` | FALTANTE | — |
-| 0x6b8b8 | 0x7b8b8 | `createSkillObject` | FALTANTE | — |
+| 0x6b8b8 | 0x7b8b8 | `createSkillObject` | PORTADA | skill.c, skill.h, main.c |
 | 0x56ad8 | 0x66ad8 | `createSkillScreenEffect` | FALTANTE | — |
 | 0x32810 | 0x42810 | `drawBladeSimpleInfo` | FALTANTE | — |
 | 0x67628 | 0x77628 | `drawBossCanonBeam` | FALTANTE | — |
@@ -253,7 +253,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b974 | 0x7b974 | `getCurrentSkillCount` | PORTADA | skill.c, skill.h |
 | 0x47698 | 0x57698 | `getElementDamageType` | FALTANTE | — |
 | 0x58d68 | 0x68d68 | `getHeroSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c … |
-| 0x56a04 | 0x66a04 | `getMovingSkillIndex` | PORTADA | blade.c, blade.h |
+| 0x56a04 | 0x66a04 | `getMovingSkillIndex` | PORTADA | skill.c, skill.h, blade.c |
 | 0x4b6f0 | 0x5b6f0 | `getNextComboType` | PORTADA | combat.c, combat.h |
 | 0x569e0 | 0x669e0 | `getPassiveSkillDetailDataIndex` | PORTADA | blade.c, blade.h |
 | 0x6b984 | 0x7b984 | `getPstSkillObject` | PORTADA | skill.c, skill.h |
@@ -271,7 +271,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x66ebc | 0x76ebc | `loadAttackEffectImages` | FALTANTE | — |
 | 0x6048c | 0x7048c | `loadCombatEffectImgs` | PORTADA | objdraw.c |
 | 0x605f4 | 0x705f4 | `loadSkillIconImgs` | FALTANTE | — |
-| 0x56cd0 | 0x66cd0 | `makeSkillEffect` | PORTADA | boss.h |
+| 0x56cd0 | 0x66cd0 | `makeSkillEffect` | PORTADA | skill.c, skill.h, main.c |
 | 0x51634 | 0x61634 | `normalHitUnit` | PORTADA | combat.c, combat.h, main.c … |
 | 0x4b4f8 | 0x5b4f8 | `putMissile` | PORTADA | combat.c, combat.h, rayapp.c … |
 | 0x6b928 | 0x7b928 | `releaseAllSkillObjects` | PORTADA | skill.c, skill.h |
@@ -282,7 +282,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4b4d0 | 0x5b4d0 | `searchMissileSlot` | PORTADA | skill.c, skill.h |
 | 0x4bef0 | 0x5bef0 | `searchSwordUnitAttack` | PORTADA | combat.c, combat.h, move.c … |
 | 0x58518 | 0x68518 | `setBladeSkillEffect` | PORTADA | blade.c, blade.h, rayapp.c |
-| 0x56c94 | 0x66c94 | `setBoomerangInitPos` | FALTANTE | — |
+| 0x56c94 | 0x66c94 | `setBoomerangInitPos` | PORTADA | skill.c, skill.h |
 | 0x4f3e0 | 0x5f3e0 | `setCanUseSkillMap` | PORTADA | zone.c, zone.h |
 | 0x4b76c | 0x5b76c | `setCombo` | PORTADA | combat.c, combat.h, main.c |
 | 0x46ba0 | 0x56ba0 | `setCriticalPrint` | PORTADA | hud.c, hud.h |
@@ -751,7 +751,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x41098 | 0x51098 | `drawMiniMap` | PORTADA | main.c, minimap.c, minimap.h … |
 | 0x407ec | 0x507ec | `drawWarpGate` | FALTANTE | — |
 | 0x4f5b8 | 0x5f5b8 | `fieldKeyPressed` | PORTADA | strtable_data.h |
-| 0x60e16 | 0x70e16 | `getDivideDirection` | FALTANTE | — |
+| 0x60e16 | 0x70e16 | `getDivideDirection` | PORTADA | skill.c, skill.h |
 | 0x60e80 | 0x70e80 | `getIndexFromPosY` | FALTANTE | — |
 | 0x60d9c | 0x70d9c | `getLargeDirection` | PORTADA | levelup.h, reward.h |
 | 0x60d20 | 0x70d20 | `getMiniDirectionOld` | PORTADA | enemyai.h, paperdoll.c, paperdoll.h |
@@ -843,7 +843,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | FALTANTE | — |
 | 0x599ac | 0x699ac | `getEtclayerCostumeImgNo` | FALTANTE | — |
 | 0x5998c | 0x6998c | `getLefthandCostumeImgNo` | FALTANTE | — |
-| 0x56a28 | 0x66a28 | `getMultiObjectCount` | FALTANTE | — |
+| 0x56a28 | 0x66a28 | `getMultiObjectCount` | PORTADA | skill.c, skill.h |
 | 0x5997c | 0x6997c | `getRighthandCostumeImgNo` | FALTANTE | — |
 | 0x67ad0 | 0x77ad0 | `initEffectObject` | FALTANTE | — |
 | 0x67a5c | 0x77a5c | `initParticleEffectObject` | FALTANTE | — |

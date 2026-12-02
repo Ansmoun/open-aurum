@@ -919,3 +919,71 @@ gates set/ya-8, pick byte previo). CLI `useskill <skill> [flags]`
 RC/MP/U98/PICK/GATES). Espejo independiente en Python (UskSim +
 usk_mirror + usk_require_mp copia propia de require_mp con descuento
 0x4c).
+
+## 14. skill.c: makeSkillEffect @0x66cd0 (u46, PORTADO 1:1)
+
+`void skill_make_effect(const SkillFxEnv *env, unsigned char *u)`
+(skill.c/skill.h). Asm ELF 0x56cd0..0x56d70 (48 instr; Ghidra
+0x66cd0). Env `SkillFxEnv` con SkillObjEnv (pool u36), tablas y hook
+`play` (NULL = no-op neutro).
+
+- Evidencia de literales GOT (anchor r5 = 0x227ec + 0x56ce6 = 0x79ed2;
+  convencion base = lit + instr_siguiente_del_add): SKILL_DATA ->
+  slot 0x795cc -> 0xe339e; tbl0x12 -> 0x79bf8 -> 0xd9a66; moving ->
+  0x79bcc -> 0xdd00c; boom dir -> 0x79490 -> 0x7d8c0; multiobj ->
+  0x79bd0 -> 0xd91a8; contador -> 0x79e40 -> 0x1e8a38; array ->
+  0x79e3c -> 0x1e8a3c.
+- skill = (s8)u[0x98] (ldrsb @0x56cd4); count =
+  getMultiObjectCount(skill) @0x66a28: tabla 4 x {s16 skill, s16
+  count} stride 8 (ldrsh @0x56a38), fallback 1 (movs r0,#1
+  @0x56a4a); midx = getMovingSkillIndex(skill) @0x66a04: 26 filas de
+  5 B, byte 0 como s8 (ldrsb @0x56a10), -1 si no esta (rsbs
+  @0x56a1e). PORT UNICO en skill.c; blade_get_moving_skill_index
+  delega (u33).
+- sfx = (s16)SKILL_DATA[skill*0x1a+8] (ldrsh @0x56cf8): OJO +8, no
+  +0xa como el sfx de skillHitUnit (u44, campo distinto de la misma
+  tabla); >= 0 -> play(sfx, 0) (bl 0x58a20).
+- Loop i en 0..count-1: dir = getDivideDirection((s8)u[0x97], count,
+  i) @0x70e16 (ELF 0x60e16): si count == 3, dir = (dir+1)&0xff y paso
+  3 (@0x60e20..26); si no paso = 8/count (__divsi3 @0x60e4e, trunc);
+  suma (idx >= 0 ? idx : 0)*paso (mvns/asrs #31/ands @0x60e28..2e) y
+  envuelve a 0..7 con aritmetica de char (@0x60e32..48).
+- objeto = createSkillObject(x, y, dir, skill, caster, p6) @0x7b8b8
+  (ELF 0x6b8b8): record via getSkillObject (bl 0x6b88c, u36); lo
+  anade al array con el contador (gate < 0 @0x6b8d2 y nuevo > 0x32
+  @0x6b8e4 -> NULL, con el contador YA incrementado y el record
+  marcado); inicializa +4 skill, +8 caster, +0xc dir, +0xd 0,
+  +0x10/0x14 y +0x20/0x24 x/y, +0x28 -1, +0x2c p6, +0x30 0 (byte) y
+  +0x34..+0x58 -1 (10 words, loop @0x6b90e..16). x/y = (s16)u[0x92]/
+  u[0x94] (ldrsh @0x56d24/8), caster = (s8)u[0] (ldrsb @0x56d2c),
+  p6 = (s16)tbl0x12[skill*0x12] (ldrsh @0x56d38). Los args de pila
+  del asm son +0x20 = caster y +0x24 = p6 (el pdc de Ghidra los
+  desplaza una posicion).
+- objeto NULL -> corte del loop (beq 0x56d6e); obj[0xd] = (u8)i
+  (strb @0x56d48); si midx >= 0 y moving_tbl[midx*5+3] == 2 (ldrb
+  @0x56d5a; solo el skill 2 en la tabla real) -> setBoomerangInitPos
+  @0x66c94 (ELF 0x56c94): d = rotate(dir, 1) (bl 0x60dfe; paso 0x96,
+  o 0x69 si d < 0, lsls #31/bpl @0x56ca2..a6); +0x18 = +0x10 +
+  paso*(s8)tbl[d*2] y +0x1c = +0x14 + paso*(s8)tbl[d*2+1] (GOT
+  0x79490 -> 0x7d8c0, pares s8 dx/dy).
+
+Globals nuevas (docs/globals.md): 0x79bf8 (skillDescTable 0xd9a66,
+fila ya existente ampliada con el uso como p6), 0x79bd0 (multiobj
+0xd91a8), 0x79490 (dir de boom 0x7d8c0). 0x1e8a38/0x1e8a3c (u36)
+ampliadas con el uso de createSkillObject; 0xdd00c (A3 u33) igual.
+
+Golden: `tests/attack_test.py` +15 casos skeff_* (basico, multiobj
+real con skills 5/37/40/43 count 8, fallback count 1, count 3
+sintetico con dir+1 y paso 3, dir negativa con wrap char (255 -> 7 y
+count 3 -> 0,3,6), sfx < 0 sin SFX, boom con tabla real de 26 filas
+(skill 2, byte@3 = 2) y dir 3/6, no-boom (skill 5, byte@3 = 0), pool
+lleno busy=50, contador 0x32 (spill counts[50] -> pool[0] con
+puntero), busy parcial, x/y/caster negativos, p6 por tbl0x12). CLI
+`skilleffect <skill> [set=] [skd=/mo=/mv=/t12=/bdt=HEX] [busy=]
+[cnt=]`; los globals del pool se mapean con mmap MAP_FIXED_NOREPLACE
+en sus direcciones originales (0x1e8000..0x1ea000: flag 0x1e8a37,
+contador 0x1e8a38, array 0x1e8a3c, pool 0x1e8b04) para que el valor
+derramado por el desborde del array sea determinista y positivo como
+en el binario. Espejo independiente en Python (SkeffSim +
+skeff_mirror/skeff_create_object/skeff_divide_direction/
+skeff_boomerang).

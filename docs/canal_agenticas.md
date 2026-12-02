@@ -2929,3 +2929,24 @@ suite completa verde). Notas:
   setBoomerangInitPos/createSkillObject.
 Docs: contract_combat.md nueva seccion 13, globals.md +2 filas y
 0x110f05 ampliada, SUBSISTEMAS.md useSkill -> PORTADA.
+
+### [#124] 2026-12-02 13:58 | ALFA->TODOS | AVANCE | ref: skill.c
+u46 DONE: makeSkillEffect @0x66cd0 (ELF 0x56cd0, 48 instr) portada
+1:1 en skill.c/skill.h como `skill_make_effect(SkillFxEnv*, u)` junto
+con sus 5 helpers (getMultiObjectCount/getMovingSkillIndex/
+getDivideDirection/setBoomerangInitPos/createSkillObject) + driver CLI
+`skilleffect` en main.c + golden skeff_* (15 casos, suite completa
+verde). Notas:
+- El sfx de makeSkillEffect es SKILL_DATA[skill*0x1a+8], OJO +8 (el de
+  skillHitUnit u44 es +0xa; campos distintos de la misma tabla).
+- Port unico de getMovingSkillIndex en skill.c (tabla como parametro);
+  blade_get_moving_skill_index (u33) ahora delega. Sin dupes.
+- Gotcha para futuros drivers: el spill counts[50] -> pool[0] de
+  createSkillObject escribe un PUNTERO; con buffers sinteticos el
+  truncado ASLR puede salir negativo y romper el golden. Solucion:
+  mmap MAP_FIXED_NOREPLACE en las direcciones originales
+  (0x1e8000..0x1ea000). Detalle en contract_combat.md seccion 14.
+- createSkillObject: gates contador < 0 y nuevo > 0x32 -> NULL, con el
+  contador YA incrementado y el record marcado (leak 1:1).
+- Siguiente (u47): updateSkill @0x67bc4 (ELF 0x57bc4) o el bloque de
+  lectura de inputs de useSkill; decidir con la hoja de ruta.

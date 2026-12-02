@@ -69,6 +69,25 @@ int skill_get_target_direction(int x1, int y1, int x2, int y2);
 void skill_hit_target_by_launcher(const SkillEnv *env, int px, int py,
                                   int range2, int fly);
 
+/* makeSkillEffect @0x66cd0 (u46) + helpers. Tablas reales del
+ * binario (Ghidra = ELF + 0x10000): multiobj 0xd91a8 (4 x {s16 skill,
+ * s16 count}, stride 8, GOT 0x79bd0), moving 0xdd00c (26 filas de 5 B:
+ * [0] = skill s8, [3] = flag boom, GOT 0x79bcc), tbl0x12 0xd9a66
+ * (s16@0 por fila, stride 0x12, GOT 0x79bf8), dir de boom 0x7d8c0
+ * (pares s8 dx/dy, GOT 0x79490). NULL en una tabla = neutro (count 1,
+ * sin moving, p6 0, sin boom). */
+typedef struct SkillFxEnv {
+    const SkillObjEnv *sobj;          /* getSkillObject + contador/array */
+    const unsigned char *skill_data;  /* SKILL_DATA 0xe339e: sfx s16 @skill*0x1a+8 */
+    const unsigned char *tbl0x12;     /* 0xd9a66: p6 = s16[skill*0x12] */
+    const unsigned char *moving_tbl;  /* 0xdd00c */
+    const unsigned char *multiobj_tbl;/* 0xd91a8 */
+    const unsigned char *boom_dir_tbl;/* 0x7d8c0 */
+
+    void *ud;
+    void (*play)(void *ud, int id, int v);
+} SkillFxEnv;
+
 /* Objetos de skill (A3). NULL en el pool = no-op neutro. */
 void skill_init_objects(const SkillObjEnv *env);
 unsigned char *skill_get_object(const SkillObjEnv *env);
@@ -76,6 +95,17 @@ void skill_release_all_objects(const SkillObjEnv *env);
 int skill_current_count(const SkillObjEnv *env);
 unsigned int *skill_pst_objects(const SkillObjEnv *env);
 int skill_check_can_use_map(const SkillObjEnv *env);
+
+/* makeSkillEffect @0x66cd0 (u46). */
+int skill_multi_object_count(const SkillFxEnv *env, int skill);
+int skill_moving_index(const unsigned char *tbl, int skill);
+int skill_divide_direction(int dir, int count, int idx);
+unsigned char *skill_create_object(const SkillFxEnv *env, int x, int y,
+                                   int dir, int skill, int caster,
+                                   int p6);
+void skill_boomerang_init_pos(const SkillFxEnv *env, unsigned char *obj,
+                              int dir);
+void skill_make_effect(const SkillFxEnv *env, unsigned char *u);
 
 #endif
 

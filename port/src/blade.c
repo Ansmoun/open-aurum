@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 #include "blade.h"
+#include "skill.h"
 
 static int rd_s16(const unsigned char *p, int off)
 {
@@ -383,17 +384,11 @@ int blade_get_active_skill_detail_data_total_counter(const BladeEnv *env,
 
 /* getMovingSkillIndex @0x66a04: busca id (s8) en MOVING_SKILL_DATA
  * (26 filas x 5 B, id s8 @0; tabla *(GOT 0x79bcc)); devuelve el indice
- * o -1. Tabla NULL = no hay skills moviles (neutral). */
+ * o -1. Tabla NULL = no hay skills moviles (neutral). Port unico en
+ * skill.c (skill_moving_index). */
 int blade_get_moving_skill_index(const BladeEnv *env, int id)
 {
-    int i;
-    if (!env->moving_skill_tbl)
-        return -1;
-    for (i = 0; i < 0x1a; i++) {
-        if ((int)(signed char)env->moving_skill_tbl[i * 5] == id)
-            return i;
-    }
-    return -1;
+    return skill_moving_index(env->moving_skill_tbl, id);
 }
 
 /* getBladeSkill @0x68608: skill activa de la unidad slot 1 del

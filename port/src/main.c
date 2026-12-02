@@ -35,6 +35,7 @@
 #include "shop.h"
 #include <stdarg.h>
 #include <stdio.h>
+#include <sys/mman.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -295,6 +296,13 @@ static void usk_make_effect(void *ud, unsigned char *u)
 {
     (void)ud;
     printf("SKILLEFFECT %d\n", u[0x98]);
+}
+
+/* Hook del modo skilleffect (makeSkillEffect @0x66cd0). */
+static void skef_play(void *ud, int id, int v)
+{
+    (void)ud; (void)v;
+    printf("SFX %d\n", id);
 }
 
 static void attack_parse_xy(const char *s, int *x, int *y)
@@ -2598,6 +2606,113 @@ int main(int argc, char **argv)
                (usk_units + unit_i * 0x1e0)[0x98]);
         printf("PICK %d\n", usk_pick);
         printf("GATES %d %d\n", usk_gatea, usk_gateb);
+        return 0;
+    }
+    if (!strcmp(argv[2], "skilleffect")) {
+        /* skilleffect <skill> [set=IDX:OFF:VAL[:2],...] [skd=HEX]
+         * [mo=HEX] [mv=HEX] [t12=HEX] [bdt=HEX] [busy=N] [cnt=N] -
+         * makeSkillEffect @0x66cd0 (ELF 0x56cd0, u46). El skill va en
+         * u[0x98] (ldrsb) y el dir base en u[0x97]. Pool de 50 records
+         * de 0x5c. Los globals van mapeados en sus direcciones
+         * originales (flag 0x1e8a37, contador 0x1e8a38, array
+         * 0x1e8a3c, pool 0x1e8b04): con contador >= 50 el array
+         * desborda sobre pool[0] y el valor escrito es el puntero del
+         * record, que en el binario es fijo y positivo. Salida: SFX
+         * por hook, CNT <contador> y REC <i> <hex 4..0x5b> por record
+         * con dword 0 >= 0. */
+        unsigned char *ske_glob = mmap((void *)0x1e8000, 0x2000,
+                                       PROT_READ | PROT_WRITE,
+                                       MAP_PRIVATE | MAP_ANONYMOUS |
+                                       MAP_FIXED_NOREPLACE, -1, 0);
+        unsigned char *ske_flag;
+        if (ske_glob == MAP_FAILED) {
+            fprintf(stderr, "skilleffect: mmap 0x1e8000 fallo\n");
+            return 2;
+        }
+        memset(ske_glob, 0, 0x2000);
+        ske_flag = ske_glob + 0xa37;
+        static unsigned char ske_unit[0x1e0];
+        static unsigned char ske_skd[0x62 * 0x1a];
+        static unsigned char ske_mo[4 * 8];
+        static unsigned char ske_mv[0x1a * 5];
+        static unsigned char ske_t12[0x62 * 0x12];
+        static unsigned char ske_bdt[32];
+        static SkillObjEnv ske_sobj_mem;
+        SkillFxEnv fenv;
+        int skill, busy = 0, cnt = 0;
+        int mo_given = 0, mv_given = 0, t12_given = 0, bdt_given = 0;
+        const char *set_spec = NULL;
+        if (argc < 3) {
+            fprintf(stderr, "skilleffect necesita <skill>\n");
+            return 2;
+        }
+        skill = (int)strtol(argv[3], 0, 0);
+        memset(ske_unit, 0, sizeof ske_unit);
+        memset(ske_skd, 0, sizeof ske_skd);
+        memset(ske_mo, 0, sizeof ske_mo);
+        memset(ske_mv, 0, sizeof ske_mv);
+        memset(ske_t12, 0, sizeof ske_t12);
+        memset(ske_bdt, 0, sizeof ske_bdt);
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "set=", 4))
+                set_spec = a + 4;
+            else if (!strncmp(a, "skd=", 4))
+                combo_parse_hex(a + 4, ske_skd, (int)sizeof ske_skd);
+            else if (!strncmp(a, "mo=", 3)) {
+                combo_parse_hex(a + 3, ske_mo, (int)sizeof ske_mo);
+                mo_given = 1;
+            } else if (!strncmp(a, "mv=", 3)) {
+                combo_parse_hex(a + 3, ske_mv, (int)sizeof ske_mv);
+                mv_given = 1;
+            } else if (!strncmp(a, "t12=", 4)) {
+                combo_parse_hex(a + 4, ske_t12, (int)sizeof ske_t12);
+                t12_given = 1;
+            } else if (!strncmp(a, "bdt=", 4)) {
+                combo_parse_hex(a + 4, ske_bdt, (int)sizeof ske_bdt);
+                bdt_given = 1;
+            }
+            else if (!strncmp(a, "busy=", 5))
+                busy = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "cnt=", 4))
+                cnt = (int)strtol(a + 4, 0, 0);
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        if (set_spec)
+            attack_apply_set(ske_unit, set_spec);
+
+        memset(&ske_sobj_mem, 0, sizeof ske_sobj_mem);
+        for (int i = 0; i < SKILL_OBJECT_SLOTS; i++)
+            *(int *)(ske_glob + 0xb04 + (size_t)i * SKILL_OBJECT_STRIDE) = -1;
+        for (int i = 0; i < busy && i < SKILL_OBJECT_SLOTS; i++)
+            *(int *)(ske_glob + 0xb04 + (size_t)i * SKILL_OBJECT_STRIDE) = i;
+        *(int *)(ske_glob + 0xa38) = cnt;
+        ske_sobj_mem.pool = ske_glob + 0xb04;
+        ske_sobj_mem.counts = (unsigned int *)(ske_glob + 0xa3c);
+        ske_sobj_mem.active_count = (int *)(ske_glob + 0xa38);
+        ske_sobj_mem.flag_byte = ske_flag;
+        ske_unit[0x98] = (unsigned char)skill;
+
+        memset(&fenv, 0, sizeof fenv);
+        fenv.sobj = &ske_sobj_mem;
+        fenv.skill_data = ske_skd;
+        if (mo_given) fenv.multiobj_tbl = ske_mo;
+        if (mv_given) fenv.moving_tbl = ske_mv;
+        if (t12_given) fenv.tbl0x12 = ske_t12;
+        if (bdt_given) fenv.boom_dir_tbl = ske_bdt;
+        fenv.play = skef_play;
+        skill_make_effect(&fenv, ske_unit);
+        printf("CNT %d\n", *ske_sobj_mem.active_count);
+        for (int i = 0; i < SKILL_OBJECT_SLOTS; i++) {
+            unsigned char *rec =
+                ske_glob + 0xb04 + (size_t)i * SKILL_OBJECT_STRIDE;
+            if (*(int *)rec >= 0) {
+                printf("REC %d ", i);
+                for (int j = 4; j < SKILL_OBJECT_STRIDE; j++)
+                    printf("%02x", rec[j]);
+                printf("\n");
+            }
+        }
         return 0;
     }
     if (!strcmp(argv[2], "melee")) {

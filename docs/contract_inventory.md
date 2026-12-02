@@ -390,3 +390,63 @@ Total test: 3263 checks OK.
 - `python3 tests/inventory_test.py` -> 3263 checks OK.
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+---
+
+## SS5 - B2 u5: cooltime de uso de items (2026-12-02, BRAVO)
+
+Funciones: setInvenCooltimeCounter @0x4f204, getInvenCooltimeCounter
+@0x4f214, checkInvenItemUse @0x4f224, setInvenSameGroupTypeCooltime
+@0x4f294.
+
+### Globals
+
+- `inven_cooltime_counter` @0x110198 (s32 via str/ldr; GOT slot 0x79af8).
+- `inven_cooltime` @0x10ff9e: 10 records x 0xa (GOT 0x795c4). Record:
+  +0 categoria s8 (3 = record invalido, se salta), +2 itemId s16,
+  +6 cooltime s16, +8 max s16.
+
+### Semantica asm
+
+setInvenCooltimeCounter / getInvenCooltimeCounter: str/ldr directo del
+s32 @0x110198.
+
+checkInvenItemUse @0x4f224: bucle de 10 records step 0xa; salta el
+record si (s8)rec[0] == 3 (@0x4f238/23c); salta si
+(s8)ITEM_DATA[id*9] != (s8)ITEM_DATA[(s16)rec[2]*9] (ldrsb
+@0x4f250/52, bne @0x4f256); si (s16)rec[6] > 0 (ldrsh @0x4f246,
+bgt @0x4f25e) -> return 0. Tras el bucle: si (s8)ITEM_DATA[id*9] !=
+0x1a -> return 1 (@0x4f272); si no, con c = getInvenCooltimeCounter():
+return (int)(((unsigned)(c | (c-1))) >> 31) (@0x4f276..e), es decir 1
+iff c <= 0.
+
+setInvenSameGroupTypeCooltime @0x4f294: found = 0; mismo bucle con las
+mismas condiciones de salto; el match con (s16)rec[6] <= 0 escribe
+rec[6] = 0x3c; rec[8] = 0x3c (strh @0x4f2d8/da) y found = 1. found ->
+return (@0x4f2ea); tipo != 0x1a -> return (@0x4f2f6); counter != 0 ->
+return (@0x4f2fe); si no setInvenCooltimeCounter(0x3c) (@0x4f302).
+
+### DESVIO documentado (id < 0)
+
+checkInvenItemUse y setInvenSameGroupTypeCooltime leen
+ITEM_DATA[id*9] con ldrsb sin validar id; con id negativo el asm lee
+bytes previos a ITEM_DATA. El port usa `inven_item_type_byte`:
+id >= 0 -> ITEM_DATA[id*9]; id en [-3,-1] -> ITEM_DATA_PRE (bytes
+@0xeead0..0xeeaf0, ya en gamedata.h, bit-exacto con el asm); id <= -4
+-> 0xff (bytes fuera del ELF mapeado, ids imposibles). Ambos caminos
+reproducen el asm para todo id alcanzable. ITEMS del asm comparan el
+byte con signo (ldrsb): 0xff se lee como -1 y nunca iguala un tipo
+real.
+
+### Cobertura golden (tests/inventory_golden.c + inventory_test.py)
+
+Modo `ct <use|same> <id> <counter> <n> <4*n vals>`: 21 escenarios
+cubren tabla vacia, cat==3 skipped, type match/no-match, c6>0 bloquea
+use y salta same, tipo no-0x1a, counter>0/0/<0 con tipo 0x1a (truco
+c|(c-1)), same escribe 0x3c en todos los matches y ruta counter=60.
+Total test: 3284 checks OK (3263 previos + 21).
+
+### Verificacion
+
+- `python3 tests/inventory_test.py` -> 3284 checks OK.
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

@@ -608,3 +608,38 @@ Golden: `tests/skill_test.py` +9 escenarios so_* (get sin libres/
 primero/segundo/ultimo, init/rel con semilla sucia, cnt/pst/cu) con
 espejo SkillObj independiente. CLI `skobj <fn>` con semillas f=/c=/a=/
 b=/cu= y dump R/CNT/FL.
+
+### 12.4 Prints de dano/critico (u37, PORTADO 1:1 en hud.c)
+
+Globals (.bss): pool de dano *(0x8996c) -> 0x11009c (20 records de
+0xc = 0xf0 B) y pool de criticos *(0x89970) -> 0x110024 (10 records de
+0xc = 0x78 B). Record: [0]=tipo (0xff libre), [2]=x s16, [4]=y s16,
+[6]=ttl u8, [8]=valor u32. Struct HudPrintEnv (NULL = no-op neutro).
+El dibujo (drawDamagePrint @0x567c8 / drawCriticalPrint @0x58c50)
+queda como hook de presentacion (faltante visual).
+
+- **setDamagePrint @0x566c0**: primer record con [0] > 0x7f; [2] = x,
+  [4] = y - 0x28 (y - 0x14 si tipo 2/4/7/9), [6] = 8 (5 si tipo 9),
+  [8] = valor.
+- **updateDamagePrint @0x56734**: barrido que CORTA en el primer
+  (s8)[0] < 0; y -= 6 salvo tipo > 9 o bit de la mascara literal
+  0x301 (tipos 0/8/9 no suben, DAT @0x467c4 ELF); ttl--; si el u8 baja
+  con high bit -> libera ([0] = 0xff) y desplaza la cola (copia de
+  0xc SIN los bytes de padding 1/3/5/7), ultimo record [0] = 0xff
+  (pool[0xe4]).
+- **initDamagePrint @0x56b80 / initCriticalPrint @0x56b68**: [0] = 0xff
+  en 20/10 records; initDamagePrint encadena initCriticalPrint
+  (bl 0x46b78 ELF).
+- **setCriticalPrint @0x56ba0**: como setDamagePrint pero sin ajuste
+  de y y ttl = 10.
+- **updateCriticalPrint @0x56bd4**: como updateDamagePrint sin mascara
+  ni ajuste de y; cola hasta el record 8, pool[0x6c] = 0xff.
+
+Wiring rayapp (u37): cenv_print llama hud_set_damage_print sobre
+pools estaticos (g_printenv) y hud_init_damage_print en el arranque
+(sustituye al placeholder DMG %d del HUD).
+
+Golden: `tests/hud_test.py` +11 escenarios dp_* (dset tipos 1/2/9,
+lleno, dupd mascara/fijo/shift/cascada, init, cset, cupd) con espejo
+PrintPool independiente. CLI `dprint <fn>` con semillas d=/c= y dump
+D/C.

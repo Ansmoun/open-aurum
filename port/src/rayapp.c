@@ -236,6 +236,12 @@ static unsigned char g_attack_chain = 0;
 /* ---- combate (combat.c: normalHitUnit @0x61634 y órbita, M2a) ---- */
 static CombatEnv g_cenv;
 static char g_combat_msg[128] = "ESPACIO atacar (nucleo melee M2a)";
+
+/* pools de prints de dano/critico (setDamagePrint @0x566c0, hud.c u37;
+ * originales en .bss 0x11009c / 0x110024) */
+static unsigned char g_dmg_pool[HUD_DMGPRINT_SLOTS * HUD_PRINT_STRIDE];
+static unsigned char g_crit_pool[HUD_CRITPRINT_SLOTS * HUD_PRINT_STRIDE];
+static HudPrintEnv g_printenv = { g_dmg_pool, g_crit_pool };
 /* stats del lider para el texto del HUD (drawHPMPGage @0x37de2) */
 static int g_hud_hp, g_hud_hpmax, g_hud_mp, g_hud_mpmax, g_hud_lvl;
 
@@ -593,8 +599,9 @@ static int cenv_rand(int n) { return app_rng(n); }
 static void cenv_print(void *ud, int type, int px, int py, int value)
 {
     (void)ud;
-    /* setDamagePrint @0x566c0: el pool de prints (0x8996c) es deuda; de
-     * momento el ultimo golpe queda en el HUD. */
+    /* setDamagePrint @0x566c0 (pool 0x8996c, PORTADO en hud.c u37). */
+    hud_set_damage_print(&g_printenv, type, (short)px, (short)py,
+                         (unsigned)value);
     snprintf(g_combat_msg, sizeof g_combat_msg, "DMG %d %d %d %d",
              type, px, py, value);
 }
@@ -2152,6 +2159,7 @@ static int world_setup(int leader_char)
      * recarga via el hook load_map del paso 2) --- */
     screen_size_init(&g_ss, VIEW_W, VIEW_H, 0);
     hud_load(g_assets_root);
+    hud_init_damage_print(&g_printenv);   /* initDamagePrint @0x56b80 */
     if (load_map_world(1) < 0)
         return -1;
 

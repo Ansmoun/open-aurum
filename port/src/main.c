@@ -2744,6 +2744,88 @@ int main(int argc, char **argv)
         }
         return 0;
     }
+    if (!strcmp(argv[2], "dprint")) {
+        /* dprint <fn> [d=I:type:x:y:ttl:v] [c=I:...] [t=X] [x=X] [y=X]
+         * [v=X] [n=TICKS] — prints de dano/critico (hud.c, A3): init /
+         * dset / dupd / cset / cupd. */
+        if (argc < 4) { fprintf(stderr, "dprint necesita <fn>\n"); return 2; }
+        const char *dfn = argv[3];
+        static unsigned char dp_dmg[HUD_DMGPRINT_SLOTS * HUD_PRINT_STRIDE];
+        static unsigned char dp_crit[HUD_CRITPRINT_SLOTS * HUD_PRINT_STRIDE];
+        int dp_t = 0, dp_x = 0, dp_y = 0, dp_v = 0, dp_n = 1;
+        memset(dp_dmg, 0, sizeof dp_dmg);
+        memset(dp_crit, 0, sizeof dp_crit);
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "t=", 2))
+                dp_t = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "x=", 2))
+                dp_x = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "y=", 2))
+                dp_y = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "v=", 2))
+                dp_v = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "n=", 2))
+                dp_n = atoi(a + 2);
+            else if (!strncmp(a, "d=", 2) || !strncmp(a, "c=", 2)) {
+                int ri = (int)strtol(a + 2, (char **)&a, 0);
+                int f[5] = {0, 0, 0, 0, 0};
+                for (int k = 0; k < 5 && *a == ':'; k++)
+                    f[k] = (int)strtol(a + 1, (char **)&a, 0);
+                (void)a;
+                int ns = (argv[i][0] == 'd') ? HUD_DMGPRINT_SLOTS
+                                             : HUD_CRITPRINT_SLOTS;
+                unsigned char *base = (argv[i][0] == 'd') ? dp_dmg : dp_crit;
+                if (ri >= 0 && ri < ns) {
+                    unsigned char *r =
+                        base + (size_t)ri * HUD_PRINT_STRIDE;
+                    r[0] = (unsigned char)f[0];
+                    *(short *)(r + 2) = (short)f[1];
+                    *(short *)(r + 4) = (short)f[2];
+                    r[6] = (unsigned char)f[3];
+                    *(unsigned int *)(r + 8) = (unsigned)f[4];
+                }
+            }
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        HudPrintEnv penv;
+        penv.dmg_pool = dp_dmg;
+        penv.crit_pool = dp_crit;
+
+        if (!strcmp(dfn, "init")) {
+            hud_init_damage_print(&penv);
+        } else if (!strcmp(dfn, "dset")) {
+            hud_set_damage_print(&penv, dp_t, (short)dp_x, (short)dp_y,
+                                 (unsigned)dp_v);
+        } else if (!strcmp(dfn, "dupd")) {
+            for (int k = 0; k < dp_n; k++)
+                hud_update_damage_print(&penv);
+        } else if (!strcmp(dfn, "cset")) {
+            hud_set_critical_print(&penv, dp_t, (short)dp_x, (short)dp_y,
+                                   (unsigned)dp_v);
+        } else if (!strcmp(dfn, "cupd")) {
+            for (int k = 0; k < dp_n; k++)
+                hud_update_critical_print(&penv);
+        } else {
+            fprintf(stderr, "dprint: fn desconocida '%s'\n", dfn);
+            return 2;
+        }
+        for (int i = 0; i < HUD_DMGPRINT_SLOTS; i++) {
+            const unsigned char *r =
+                dp_dmg + (size_t)i * HUD_PRINT_STRIDE;
+            printf("D %d %d %d %d %d %u\n", i, r[0],
+                   *(const short *)(r + 2), *(const short *)(r + 4),
+                   r[6], *(const unsigned *)(r + 8));
+        }
+        for (int i = 0; i < HUD_CRITPRINT_SLOTS; i++) {
+            const unsigned char *r =
+                dp_crit + (size_t)i * HUD_PRINT_STRIDE;
+            printf("C %d %d %d %d %d %u\n", i, r[0],
+                   *(const short *)(r + 2), *(const short *)(r + 4),
+                   r[6], *(const unsigned *)(r + 8));
+        }
+        return 0;
+    }
     if (!strcmp(argv[2], "skobj")) {
         /* skobj <fn> [f=I:V] [c=I:V] [a=V] [b=V] [cu=V] — familia skill
          * objects (skill.c): init @0x6b838, get @0x6b88c, rel @0x6b928,

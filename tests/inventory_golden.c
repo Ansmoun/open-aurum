@@ -142,6 +142,27 @@ static int s_get_wtype(void) { return 0x57; }
 static int *wear_msg_log;
 static int *wear_msg_n;
 
+static char gather_log[256];
+static int gather_loglen;
+
+static void glog(const char *fmt, int a, int b, int c)
+{
+    gather_loglen += sprintf(gather_log + gather_loglen, fmt, a, b, c);
+}
+
+static void g_remove(int id, int n, int idx)
+{
+    glog("R%d,%d,%d;", id, n, idx);
+}
+
+static void g_put(int id, int n, int flag)
+{
+    (void)flag;
+    glog("P%d,%d,0;", id, n, 0);
+}
+
+static InvenGatherEnv gather_env;
+
 static void s_wear_popup(int a, int b, int msg, int color, int e, int f)
 {
     (void)a; (void)b; (void)color; (void)e; (void)f;
@@ -581,6 +602,131 @@ int main(int argc, char **argv)
         printf("%d", mode);
         for (i = 0; i < nvals; i++)
             printf(" %d", arr[i]);
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "gather") && argc >= 3) {
+        int count = atoi(argv[2]);
+        int npairs = (argc - 3) / 2;
+        static unsigned char recs[128 * INVEN_RECORD_STRIDE];
+        int i;
+
+        if (count > 128 || npairs * 2 != argc - 3)
+            return 2;
+        memset(recs, 0, sizeof(recs));
+        for (i = 0; i < npairs; i++) {
+            int id = atoi(argv[3 + i * 2]);
+            int cnt = atoi(argv[4 + i * 2]);
+
+            recs[i * INVEN_RECORD_STRIDE] = (unsigned char)(id & 0xFF);
+            recs[i * INVEN_RECORD_STRIDE + 1] =
+                (unsigned char)((id >> 8) & 0xFF);
+            recs[i * INVEN_RECORD_STRIDE + 2] = (unsigned char)(cnt & 0xFF);
+            recs[i * INVEN_RECORD_STRIDE + 3] =
+                (unsigned char)((cnt >> 8) & 0xFF);
+        }
+        gather_loglen = 0;
+        gather_log[0] = 0;
+        gather_env.remove_item_from_inven_use_idx = g_remove;
+        gather_env.put_item_to_inven = g_put;
+        inven_gather_overlap_item(recs, count, &gather_env);
+        printf("%s ", gather_log);
+        for (i = 0; i < count * INVEN_RECORD_STRIDE; i++)
+            printf("%02X", recs[i]);
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "sitem") && argc >= 4) {
+        int kind = atoi(argv[2]);
+        int maxn = atoi(argv[3]);
+        int npairs = (argc - 4) / 2;
+        unsigned char *arr;
+        unsigned char *curp;
+        int i;
+
+        if (npairs * 2 != argc - 4 || npairs > 128)
+            return 2;
+        if (kind <= 3) {
+            static unsigned char *curs[4];
+
+            curs[0] = &inven_main_cur_size;
+            curs[1] = &inven_stuff_cur_size;
+            curs[2] = &inven_card_cur_size;
+            curs[3] = &inven_stash_cur_size;
+            arr = arr_of(kind);
+            curp = curs[kind];
+        } else {
+            arr = arr_of(0);
+            curp = &inven_main_cur_size;
+        }
+        memset(arr, 0, (size_t)128 * INVEN_RECORD_STRIDE);
+        for (i = 0; i < npairs; i++) {
+            int id = atoi(argv[4 + i * 2]);
+            int cnt = atoi(argv[5 + i * 2]);
+
+            arr[i * INVEN_RECORD_STRIDE] = (unsigned char)(id & 0xFF);
+            arr[i * INVEN_RECORD_STRIDE + 1] =
+                (unsigned char)((id >> 8) & 0xFF);
+            arr[i * INVEN_RECORD_STRIDE + 2] = (unsigned char)(cnt & 0xFF);
+            arr[i * INVEN_RECORD_STRIDE + 3] =
+                (unsigned char)((cnt >> 8) & 0xFF);
+        }
+        *curp = (unsigned char)npairs;
+        gather_loglen = 0;
+        gather_log[0] = 0;
+        gather_env.remove_item_from_inven_use_idx = g_remove;
+        gather_env.put_item_to_inven = g_put;
+        inven_sort_item_inven(arr, npairs, maxn, kind, &gather_env);
+        printf("%s ", gather_log);
+        for (i = 0; i < npairs * INVEN_RECORD_STRIDE; i++)
+            printf("%02X", arr[i]);
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "sall") && argc == 7) {
+        int flag = atoi(argv[2]);
+        int ns[4];
+        unsigned char *arrs[4];
+        int slots[4];
+        int i, k;
+
+        ns[0] = atoi(argv[3]); ns[1] = atoi(argv[4]);
+        ns[2] = atoi(argv[5]); ns[3] = atoi(argv[6]);
+        arrs[0] = &inven_main[0][0]; slots[0] = INVEN_MAIN_SLOTS;
+        arrs[1] = &inven_stuff[0][0]; slots[1] = INVEN_STUFF_SLOTS;
+        arrs[2] = &inven_card[0][0]; slots[2] = INVEN_CARD_SLOTS;
+        arrs[3] = &inven_stash[0][0]; slots[3] = 64;
+        grpid_seed = 1u;
+        for (k = 0; k < 4; k++) {
+            memset(arrs[k], 0, (size_t)slots[k] * INVEN_RECORD_STRIDE);
+            for (i = 0; i < ns[k]; i++) {
+                int id = test_rng(868);
+                int cnt = test_rng(10) + 1;
+
+                arrs[k][i * INVEN_RECORD_STRIDE] = (unsigned char)(id & 0xFF);
+                arrs[k][i * INVEN_RECORD_STRIDE + 1] =
+                    (unsigned char)((id >> 8) & 0xFF);
+                arrs[k][i * INVEN_RECORD_STRIDE + 2] =
+                    (unsigned char)(cnt & 0xFF);
+                arrs[k][i * INVEN_RECORD_STRIDE + 3] =
+                    (unsigned char)((cnt >> 8) & 0xFF);
+            }
+        }
+        inven_main_cur_size = (unsigned char)ns[0];
+        inven_stuff_cur_size = (unsigned char)ns[1];
+        inven_card_cur_size = (unsigned char)ns[2];
+        inven_stash_cur_size = (unsigned char)ns[3];
+        gather_loglen = 0;
+        gather_log[0] = 0;
+        gather_env.remove_item_from_inven_use_idx = g_remove;
+        gather_env.put_item_to_inven = g_put;
+        inven_sort_all_item_inven(flag, &gather_env);
+        printf("%s", gather_log);
+        for (k = 0; k < 4; k++) {
+            printf(" |");
+            for (i = 0; i < ns[k] * INVEN_RECORD_STRIDE; i++)
+                printf("%02X", arrs[k][i]);
+        }
         printf("\n");
         return 0;
     }

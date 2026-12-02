@@ -1400,6 +1400,141 @@ def main():
         assert got == want, ("sort", mode, vals, got, want)
         checks += 1
 
+    # gatherOverlapItem @0x65964 + sortItemInven @0x65a40 +
+    # sortAllItemInven @0x65b78. Recs = pares (id, count) en offset 0/2.
+    def stack5(x):
+        if x >= 0:
+            return s8(ITEM_DATA[x * 9 + 5])
+        if x < -4:
+            return -1
+        return s8(ITEM_DATA_PRE[32 + x * 9 + 5])
+
+    def mirror_gather(pairs, count):
+        log = []
+        recs = []
+        for k in range(max(count, len(pairs))):
+            recs.append(list(pairs[k]) if k < len(pairs) else [0, 0])
+        if count <= 0:
+            return log, recs[:max(count, 0)]
+        ents = []
+        for i in range(count):
+            if stack5(recs[i][0]) == 0:
+                ents.append([i, recs[i][0], recs[i][1]])
+        for e in reversed(ents):
+            log.append("R%d,%d,%d;" % (e[1], e[2], s8(e[0] & 0xFF)))
+        for e in ents:
+            log.append("P%d,%d,0;" % (e[1], e[2]))
+        return log, recs[:count]
+
+    def hexrecs(pairs, n):
+        return "".join(
+            "%02X%02X%02X%02X" % (p[0] & 0xFF, (p[0] >> 8) & 0xFF,
+                                 p[1] & 0xFF, (p[1] >> 8) & 0xFF) +
+            "00" * (0x6A - 4) for p in pairs[:n])
+
+    gather_cases = [
+        (5, [(30, 5), (12, 1), (30, 3), (7, 2), (99, 1)]),
+        (3, [(5, 2), (5, 2), (5, 2)]),
+        (4, [(-1, 0), (12, 1), (-1, 0), (12, 2)]),
+        (4, [(300, 1), (301, 1), (300, 2), (302, 1)]),
+        (2, [(50, 9), (60, 9)]),
+        (1, [(7, 1)]),
+        (0, []),
+        (3, []),
+        (2, [(-1, 0), (-2, 0)]),
+    ]
+    for count, pairs in gather_cases:
+        got = run("gather", count, *[v for p in pairs for v in p])
+        log, recs = mirror_gather(pairs, count)
+        want = ("".join(log) + " " + hexrecs(recs, count)).strip()
+        assert got == want, ("gather", count, pairs, got, want)
+        checks += 1
+
+    def mirror_sitem(kind, pairs):
+        cfg = {0: 0, 1: 1, 2: 2, 3: 3}
+        log, recs = [], list(pairs)
+        if kind != 3:
+            log, recs = mirror_gather(pairs, len(pairs))
+        count = len(pairs) if kind in cfg else 0
+        idx = list(range(count))
+        for i in range(count):
+            s4 = i + 1
+            for j in range(s4, count):
+                if recs[i][0] > recs[j][0]:
+                    recs[i], recs[j] = recs[j], recs[i]
+                    t = idx[j]
+                    idx[j] = idx[i]
+                    idx[i] = t
+        return log, recs
+
+    sitem_cases = [
+        (0, [(30, 5), (12, 1), (30, 3), (7, 2)]),
+        (1, [(9, 1), (3, 2), (9, 1), (1, 1), (5, 3)]),
+        (2, [(80, 1), (60, 2), (80, 1), (10, 4)]),
+        (3, [(44, 2), (11, 1), (33, 3), (22, 4), (11, 1)]),
+        (7, [(5, 1), (4, 2), (6, 3)]),
+        (0, [(5, 1)]),
+        (1, []),
+        (3, []),
+        (2, [(-1, 0), (7, 1), (-1, 0)]),
+    ]
+    for kind, pairs in sitem_cases:
+        got = run("sitem", kind, 128, *[v for p in pairs for v in p])
+        log, recs = mirror_sitem(kind, pairs)
+        want = ("".join(log) + " " + hexrecs(recs, len(pairs))).strip()
+        assert got == want, ("sitem", kind, pairs, got, want)
+        checks += 1
+
+    def mirror_sall(flag, ns):
+        st = [1]
+
+        def rng(n):
+            st[0] = (st[0] * 2654435761 + 12345) & 0xFFFFFFFF
+            v = st[0] & 0x7FFFFFFF
+            return v % n if n > 0 else 0
+
+        allrecs = []
+        curs = []
+        for k in range(4):
+            pairs = [(rng(868), rng(10) + 1) for _ in range(ns[k])]
+            allrecs.append(pairs)
+            curs.append(ns[k])
+        log = []
+        order = ([3] if flag != 0 else []) + [0, 1, 2]
+        for k in order:
+            cnt = curs[k]
+            if k != 3:
+                l2, allrecs[k] = mirror_gather(allrecs[k], cnt)
+                log.extend(l2)
+            recs = allrecs[k][:cnt]
+            idx = list(range(cnt))
+            for i in range(cnt):
+                s4 = i + 1
+                for j in range(s4, cnt):
+                    if recs[i][0] > recs[j][0]:
+                        recs[i], recs[j] = recs[j], recs[i]
+                        t = idx[j]
+                        idx[j] = idx[i]
+                        idx[i] = t
+            allrecs[k] = recs + allrecs[k][cnt:]
+        return log, allrecs
+
+    sall_cases = [
+        (0, 6, 4, 5, 3),
+        (1, 5, 3, 4, 4),
+        (1, 0, 0, 0, 0),
+        (0, 2, 1, 0, 2),
+    ]
+    for flag, nmain, nstuff, ncard, nstash in sall_cases:
+        ns = [nmain, nstuff, ncard, nstash]
+        got = run("sall", flag, nmain, nstuff, ncard, nstash)
+        log, allrecs = mirror_sall(flag, ns)
+        want = "".join(log)
+        for k in range(4):
+            want += " |" + hexrecs(allrecs[k], ns[k])
+        assert got == want.strip(), ("sall", flag, ns, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

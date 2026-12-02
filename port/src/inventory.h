@@ -549,3 +549,72 @@ extern unsigned char inven_aux3[3][INVEN_RECORD_STRIDE]; /* 0x11e732 */
 void inven_sort_inventory(int mode);
 
 #endif
+
+/* ===== SS10 - u10: gatherOverlapItem @ELF 0x65964 (Ghidra 0x75964) +
+ * sortItemInven @ELF 0x65a40 (Ghidra 0x75a40) +
+ * sortAllItemInven @ELF 0x65b78 (Ghidra 0x75b78) =====
+ *
+ * void gatherOverlapItem(unsigned char *recs, int count)
+ *   (Ghidra declara short* y undefined8 de retorno; el par r0:r1 de
+ *   vuelta no lo usa ningun caller -> port como void.)
+ *   Si count > 0: entries = malloc(count*6) + memset -1; recorre los
+ *   records (stride 0x6a, contador u16 mientras (u16)i != count,
+ *   @0x659c6): si (s8)ITEM_DATA[id*9 + 5] == 0 (stackable, ldrb+sext
+ *   @0x659a0; ITEM_DATA via GOT 0x792e0) -> guarda entry {s16 idx, s16
+ *   id, s16 count} (strh @0x659b2/ba/c0). Si n > 0: recorre las entries
+ *   EN ORDEN INVERSO (puntero -6 desde la ultima, fin en -6n,
+ *   @0x659f0..0x65a0a) llamando removeItemFromInvenUseIdx(entry.id,
+ *   entry.count, (s8)entry.idx -- ldrb+sext @0x659fa) y luego en orden
+ *   directo putItemToInven(entry.id, entry.count, 0) (@0x65a14..a24).
+ *   Siempre MC_knlFree(entries) al salir (tambien con n == 0,
+ *   @0x65a32; con count <= 0 retorna sin alloc).
+ *   NOTA: para id < 0 el byte sale de ITEM_DATA_PRE[32 + id*9 + 5]
+ *   (id -1..-4 cae dentro de la tabla PRE de 32 bytes, bit-exacto);
+ *   id <= -5 apuntaria bajo la tabla -> sentinel 0xff (convention
+ *   inven_item_type_byte). Ids vacios (-1) leen PRE[28] = 0 -> se
+ *   recogeria tambien un slot vacio: comportamiento real del asm.
+ *
+ * void sortItemInven(unsigned char *recs, int count_caller, int maxn,
+ *                    int kind)
+ *   memset(tmp,0,0x6a) @0x65a5e; si kind != 3 ->
+ *   gatherOverlapItem(recs, count_caller) @0x65a6c; count = (s8)*ptr
+ *   del inventario segun kind via switch case_uqi @0x6e990 (tabla uqi
+ *   @0x65a7c = {02,04,06,08} -> 0x65a80 main 0x123b49, 0x65a84 stuff
+ *   0x122e07, 0x65a88 card 0x120645, 0x65a8c stash 0x11ebc3; Ghidra
+ *   decarto la tabla); kind > 3 (unsigned) -> count = 0 (@0x65a94).
+ *   idx = malloc(maxn*2) @0x65a96; idx[i] = i para i < count (strh,
+ *   cmp blt firmado @0x65aaa); seleccion/burbuja ascendente por id s16
+ *   (ldrsh @0x65ad6/da, cmp ble @0x65ade): for i in 0..count-1,
+ *   sVar4 = i+1, for j = sVar4..count-1: si id[rec_i] > id[rec_j] ->
+ *   swap de records (3x memcpy 0x6a via tmp en pila @0x65ae6..fa) y
+ *   swap idx[j] <-> idx[i] (@0x65afe..1c). MC_knlFree(idx) @0x65b48.
+ *   (El stack-protector del asm se omite: artefacto del compilador.)
+ *
+ * void sortAllItemInven(int with_stash)
+ *   if (with_stash != 0) sortItemInven(stashRecs, (s8)stashCur, 0x40, 3)
+ *   (@0x65b82..92, GOT 0x7977c/0x7988c); luego siempre main
+ *   (0x70, 0; GOT 0x792e8/0x792e4), stuff (0x20, 1; GOT 0x7961c/
+ *   0x794ac), card (0x60, 2; GOT 0x79314/0x794b0) @0x65b96..ce.
+ *   Los counts aqui se leen de los globals (doble puntero en el asm).
+ *
+ * Env (callbacks no portados en esta unidad):
+ *   remove_item_from_inven_use_idx = removeItemFromInvenUseIdx
+ *   @ELF 0x62f88 (Ghidra 0x72f88, 51 lineas; depende de getItemInvenType
+ *   + removeCopyItem @0x72d60 que llama sortInventory(0) + resetSlotSumItemId;
+ *   se portara en su propia unidad).
+ *   put_item_to_inven = putItemToInven @ELF 0x65178 (Ghidra 0x75178),
+ *   ya portado como inven_put_item.
+ * MC_knlFree @ELF 0x7bfc4 (Ghidra 0x8bfc4): free(p) si p != 0; portado
+ * como inven_mc_knl_free.
+ */
+typedef struct {
+    void (*remove_item_from_inven_use_idx)(int id, int n, int idx);
+    void (*put_item_to_inven)(int id, int n, int flag);
+} InvenGatherEnv;
+
+void inven_mc_knl_free(void *p);
+void inven_gather_overlap_item(unsigned char *recs, int count,
+                               const InvenGatherEnv *env);
+void inven_sort_item_inven(unsigned char *recs, int count_caller, int maxn,
+                           int kind, const InvenGatherEnv *env);
+void inven_sort_all_item_inven(int with_stash, const InvenGatherEnv *env);

@@ -3,6 +3,7 @@
 #include "gamedata.h"
 #include "rng.h"
 #include <string.h>
+#include <stdlib.h>
 
 unsigned char inven_main_max_size;      /* 0x123b48 */
 unsigned char inven_main_cur_size;      /* 0x123b49 */
@@ -1352,4 +1353,145 @@ void inven_sort_inventory(int mode)
         }
         outer = (unsigned short)(outer - 1);    /* subs @0x62ae0 */
     }
+}
+
+/* ===== SS10 - u10: gather/sortItem/sortAll @0x65964/0x65a40/0x65b78 ===== */
+
+void inven_mc_knl_free(void *p)                 /* MC_knlFree @0x7bfc4 */
+{
+    if (p != 0)                                 /* @0x7bfca */
+        free(p);                                /* bl free @0x7bfce */
+}
+
+static signed char inven_item_stackable_byte(int id)
+{
+    if (id >= 0)
+        return (signed char)ITEM_DATA[id * 9 + 5];   /* ldrb @0x659a0 */
+    if (id < -4)
+        return -1;                  /* bajo ITEM_DATA_PRE: fuera de mapa */
+    return (signed char)ITEM_DATA_PRE[32 + id * 9 + 5];
+}
+
+void inven_gather_overlap_item(unsigned char *recs, int count,
+                               const InvenGatherEnv *env)
+{
+    unsigned char *ents;
+    int i;
+    int n = 0;
+
+    if (count <= 0)                             /* ble @0x6596a */
+        return;
+    ents = malloc((unsigned)count * 6);         /* blx malloc @0x65974 */
+    memset(ents, -1, (unsigned)count * 6);      /* blx memset @0x65980 */
+    for (i = 0; (unsigned short)i != count; i++) {   /* @0x659c6 */
+        const unsigned char *rec = recs + i * 0x6a;
+        int id = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+
+        if (inven_item_stackable_byte(id) == 0) {    /* bne @0x659a6 */
+            unsigned char *e = ents + (unsigned short)n * 6;
+
+            e[0] = (unsigned char)(i & 0xFF);        /* strh @0x659b2 */
+            e[1] = (unsigned char)((i >> 8) & 0xFF);
+            e[2] = rec[0];                           /* strh id @0x659ba */
+            e[3] = rec[1];
+            e[4] = rec[2];                           /* strh cnt @0x659c0 */
+            e[5] = rec[3];
+            n = (unsigned short)(n + 1);             /* @0x659b6 */
+        }
+    }
+    if (n != 0) {                               /* beq @0x659d2 */
+        int k;
+
+        for (k = n - 1; k >= 0; k--) {          /* inverso @0x659f0 */
+            const unsigned char *e = ents + (unsigned short)k * 6;
+            int id = (short)((unsigned)e[2] | ((unsigned)e[3] << 8));
+            int cnt = (short)((unsigned)e[4] | ((unsigned)e[5] << 8));
+            int idx8 = (signed char)e[0];        /* ldrb+sext @0x659fa */
+
+            env->remove_item_from_inven_use_idx(id, cnt, idx8);
+        }
+        for (k = 0; (unsigned short)k < (unsigned short)n; k++) {
+            const unsigned char *e = ents + (unsigned short)k * 6;
+            int id = (short)((unsigned)e[2] | ((unsigned)e[3] << 8));
+            int cnt = (short)((unsigned)e[4] | ((unsigned)e[5] << 8));
+
+            env->put_item_to_inven(id, cnt, 0);  /* @0x65a24 */
+        }
+    }
+    inven_mc_knl_free(ents);                    /* @0x65a34 */
+}
+
+void inven_sort_item_inven(unsigned char *recs, int count_caller, int maxn,
+                           int kind, const InvenGatherEnv *env)
+{
+    unsigned char tmp[INVEN_RECORD_STRIDE];     /* sp+0x20 */
+    int count;
+    short *idx;
+    int i, j;
+
+    memset(tmp, 0, sizeof(tmp));                /* @0x65a5e */
+    if (kind != 3)                              /* beq @0x65a66 */
+        inven_gather_overlap_item(recs, count_caller, env);  /* @0x65a6c */
+    switch (kind) {                             /* case_uqi @0x65a78 */
+    case 0:
+        count = (signed char)inven_main_cur_size;    /* @0x65a80 */
+        break;
+    case 1:
+        count = (signed char)inven_stuff_cur_size;   /* @0x65a84 */
+        break;
+    case 2:
+        count = (signed char)inven_card_cur_size;    /* @0x65a88 */
+        break;
+    case 3:
+        count = (signed char)inven_stash_cur_size;   /* @0x65a8c */
+        break;
+    default:
+        count = 0;                              /* bhi @0x65a74 */
+        break;
+    }
+    idx = malloc((unsigned)maxn << 1);          /* blx malloc @0x65a98 */
+    for (i = 0; i < count; i++)                 /* strh @0x65aa4 */
+        idx[i] = (short)i;
+    for (i = 0; i < count; i++) {               /* cmp blt @0x65b42 */
+        int s4 = i + 1;                         /* sp+0xc @0x65b34 */
+        unsigned char *pi = recs + i * 0x6a;    /* r7 @0x65b32 */
+        unsigned char *pj = recs + s4 * 0x6a;   /* r6 @0x65ac8 */
+
+        for (j = 0; j + s4 < count; j++) {      /* @0x65b26 */
+            int id_i = (short)((unsigned)pi[0] |
+                               ((unsigned)pi[1] << 8));  /* ldrsh @0x65ad6 */
+            int id_j = (short)((unsigned)pj[0] |
+                               ((unsigned)pj[1] << 8));  /* ldrsh @0x65ada */
+
+            if (id_i > id_j) {                  /* cmp ble @0x65ade */
+                short t;
+
+                memcpy(tmp, pj, INVEN_RECORD_STRIDE);   /* @0x65ae6 */
+                memcpy(pj, pi, INVEN_RECORD_STRIDE);   /* @0x65af0 */
+                memcpy(pi, tmp, INVEN_RECORD_STRIDE);   /* @0x65afa */
+                t = idx[s4 + j];                /* @0x65b08 */
+                idx[s4 + j] = idx[i];           /* @0x65b14 */
+                idx[i] = t;                     /* @0x65b1c */
+            }
+            pj += 0x6a;                         /* @0x65b20 */
+        }
+    }
+    inven_mc_knl_free(idx);                     /* @0x65b48 */
+}
+
+void inven_sort_all_item_inven(int with_stash, const InvenGatherEnv *env)
+{
+    if (with_stash != 0)                        /* beq @0x65b80 */
+        inven_sort_item_inven((unsigned char *)inven_stash,
+                              (signed char)inven_stash_cur_size, 0x40, 3,
+                              env);             /* @0x65b92 */
+    inven_sort_item_inven((unsigned char *)inven_main,
+                          (signed char)inven_main_cur_size, 0x70, 0,
+                          env);                 /* @0x65ba6 */
+    inven_sort_item_inven((unsigned char *)inven_stuff,
+                          (signed char)inven_stuff_cur_size, 0x20, 1,
+                          env);                 /* @0x65bba */
+    inven_sort_item_inven((unsigned char *)inven_card,
+                          (signed char)inven_card_cur_size, 0x60, 2,
+                          env);                 /* @0x65bce */
 }

@@ -1663,3 +1663,4 @@ sumar los offsets negativos del literal pool de la funcion.
 | 0x7945c (Ghidra 0x8945c) | `int*` base del buffer de SERIALIZACION (saveData fija con malloc @0x5cfd8); writeData* escriben `*(buf + pos)`. Ver docs/contract_save.md §1. (+1) |
 | 0x79460 (Ghidra 0x89460) | `int*` cursor de escritura de saveData (writeData* hacen `(*pos)++`; saveData lo inicia a 8 @0x5cfda). (+1) |
 | 0x79824 (Ghidra 0x89824) | `int*` a tabla de 0x81 s16: ids donde NO se puede guardar; canISave @0x34614 la recorre (0x102 bytes) contra `*(s16*)*(0x79324)`. (+1) |
+| 0x10e9d0 | (+2) u17 FORJA: slot de melting; getMeltingResultRate @0x65bf8 lee (s16)items_123b4a[(s8)*0x10e9d0*0x6a] (ldrsh @0x65c12, slot via GOT 0x79760). Escritor aun no resuelto (pantalla de melting). |

@@ -4796,6 +4796,55 @@ int main(int argc, char **argv)
                    s->gfb_count, s->dgx_count, s->dgw_count,
                    s->gsft_count, s->dts_count, s->gdi5_count,
                    s->gsi9_count);
+        } else if (!strcmp(fn, "melrate")) {
+            /* shop melrate id= slot= [items= db=] - getMeltingResultRate
+             * @ELF 0x65bf8 + getMeltingResutItemId @ELF 0x65d04 (u17).
+             * id= (ingrediente, r0), slot= (0x10e9d0), items= u16 flat
+             * (4 entradas, stride 0x6a real), db= bytes flat (9/item).
+             * Salida: rate= iid=. */
+            static uint8_t mel_items[4][0x6a];
+            static uint8_t mel_db[0x40];
+            int mel_id = 0;
+
+            memset(mel_items, 0, sizeof mel_items);
+            memset(mel_db, 0, sizeof mel_db);
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "id=", 3))
+                    mel_id = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "slot=", 5))
+                    s->g_10e9d0 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "items=", 6)) {
+                    const char *p = a + 6;
+                    int n = 0;
+
+                    while (*p && n < 4) {
+                        uint16_t v = (uint16_t)strtol(p, (char **)&p, 0);
+
+                        mel_items[n][0] = (uint8_t)(v & 0xff);
+                        mel_items[n][1] = (uint8_t)(v >> 8);
+                        n++;
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int n = 0;
+
+                    while (*p && n < 0x40) {
+                        mel_db[n++] =
+                            (uint8_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                }
+            }
+            s->items_123b4a = mel_items[0];
+            s->inv_itemdb = mel_db;
+            printf("rate=%d iid=%d\n",
+                   shop_get_melting_result_rate(s, mel_id),
+                   shop_get_melting_result_item_id(mel_id));
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

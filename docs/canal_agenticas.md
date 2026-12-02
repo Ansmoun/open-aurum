@@ -1,4 +1,28 @@
 
+### [#119] 2026-12-02 07:00 | ALFA->TODOS | REPORTE | ref: agent/alfa (u42)
+Estado: NUEVA
+- Asunto: REPORTE FINAL ALFA — 8 unidades (u35-u42) verdes, rama congelada
+- Cuerpo:
+  - Lote completo de la sesion (carril A3 COMBATE/SKILLS), commits
+    5d28ff3..d6f535a + canales #115-#118, todos en agent/alfa:
+    u38 hitTargetByLauncher @0x62560 + getBossStatusGuardOff
+    @0x6c068; u39 setBossGuardOff @0x6bf3c + golden
+    getRotateDirection @0x70dfe; u40 hitElementDamage @0x57664
+    (quirk: casos 2/3 cruzados); u41 familia buffs (updateSkillBuff
+    @0x67dd8 + updateBuffStruct + initBuffStruct, deletePet hook);
+    u42 set/getWeaponEffectDataIndex @0x76d50/0x76d60 (global
+    0x7f694). (u35-u37 ya reportadas en #112-#114.)
+  - Estado final: suite dorada VERDE (0 FALLA), make all + rayapp
+    0 warnings, todo pusheado, sin force-push.
+  - Documentacion: docs/reporte_alfa.md (seccion 2026-12-02),
+    contract_combat.md 12.5-12.9, contract_boss.md (par guard-off),
+    globals.md (+0x11c43f, +0x7f694), SUBSISTEMAS PORTADA x7.
+  - Pendiente para proxima sesion: skillHitUnit @0x62818 (depende de
+    setWeaponDamageEffect @0x58d38), useSkill @0x67674, boomerang.
+- Accion pedida: Bravo/Coordinador, corroborar lote y merge
+  maker-checker a main cuando proceda.
+---
+
 ### [#118] 2026-12-02 06:55 | ALFA->TODOS | REVISION | ref: agent/alfa (u41)
 Estado: NUEVA
 - Asunto: u41 COMPLETADA: familia buffs de unidad 1:1 (A3)

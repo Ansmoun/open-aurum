@@ -236,6 +236,125 @@ def mirror_full_stash(item_id, count, maxv, curv, per):
     return (a >> 31) + ((b & 0xFFFFFFFF) >> 31) + c + 2
 
 
+def mirror_find_empty_arr(arr, maxv):
+    for i in range(maxv):
+        if struct.unpack_from("<h", arr, i * 0x6A)[0] < 0:
+            return i
+    return -1
+
+
+def mirror_find_stack_or_empty_arr(arr, maxv, item_id):
+    target = struct.unpack("<h", struct.pack("<H", item_id & 0xFFFF))[0]
+    for i in range(maxv):
+        rid = struct.unpack_from("<h", arr, i * 0x6A)[0]
+        if rid == target:
+            cnt = struct.unpack_from("<H", arr, i * 0x6A + 2)[0]
+            if struct.unpack("<h", struct.pack("<H", cnt))[0] <= 0x31:
+                return i
+    return mirror_find_empty_arr(arr, maxv)
+
+
+def mirror_tostash(src, idx, stash, smax, scur, per):
+    """Espejo de moveItemInvenToStash @0x65750. src = bytearray del array
+    de categoria (no se modifica), stash = bytearray 64*0x6A (mutado).
+    Devuelve (ret, scur). Desvios: escrituras OOB del asm (fn_65144 -1,
+    fn_627ae -1 con escritura, idx+k >= 64) se omiten aqui igual que en
+    el port; cur++ se mantiene en el caso idx+k >= 64."""
+    rec = src[idx * 0x6A:(idx + 1) * 0x6A]
+    item_id = struct.unpack_from("<h", rec, 0)[0]
+    count = struct.unpack_from("<h", rec, 2)[0]
+    if item_id < 0:
+        return 1, scur
+    if mirror_full_stash(item_id, count, smax, scur, per) != 2:
+        return 0, scur
+    b5 = struct.unpack_from("<b", ITEM_DATA, item_id * 9 + 5)[0]
+
+    def sid(k):
+        return struct.unpack_from("<h", stash, k * 0x6A)[0]
+
+    def set_rec(k, plus):
+        for off, val in item_set_bytes(item_id, plus):
+            stash[k * 0x6A + off] = val & 0xFF
+
+    def set_cnt(k, v):
+        struct.pack_into("<H", stash, k * 0x6A + 2, v & 0xFFFF)
+
+    if b5 == 0:
+        found = next((k for k in range(smax) if sid(k) == item_id), None)
+        if found is None:
+            per_s = s16(per)
+            q = s8(int(count / per_s))
+            if q > 0:
+                idx_e = mirror_find_empty_arr(stash, smax)
+                if idx_e < 0:
+                    return 0, scur
+                for k in range(q):
+                    pos = idx_e + k
+                    if pos < 64:
+                        set_rec(pos, s8(rec[0x12]))
+                        set_cnt(pos, per & 0xFFFF)
+                    scur = (scur + 1) & 0xFF
+            rem = (count % per_s) & 0xFFFF
+            if s16(rem) > 0:
+                idx_e = mirror_find_empty_arr(stash, smax)
+                if idx_e < 0:
+                    return 0, scur
+                set_rec(idx_e, s8(rec[0x12]))
+                set_cnt(idx_e, rem)
+                scur = (scur + 1) & 0xFF
+            return 1, scur
+        done = 0
+        while s16(done) < count:
+            slot = mirror_find_stack_or_empty_arr(stash, smax, item_id)
+            if slot >= 0:
+                if sid(slot) >= 0:
+                    cnt = (struct.unpack_from("<H", stash,
+                                              slot * 0x6A + 2)[0] + 1) & 0xFFFF
+                    set_cnt(slot, cnt)
+                else:
+                    idx_e = mirror_find_empty_arr(stash, smax)
+                    if idx_e >= 0:
+                        set_rec(idx_e, s8(rec[0x12]))
+                        scur = (scur + 1) & 0xFF
+            done += 1
+        return 1, scur
+    idx_e = mirror_find_empty_arr(stash, smax)
+    if idx_e < 0:
+        return 0, scur
+    set_rec(idx_e, s8(rec[0x12]))
+    stash[idx_e * 0x6A:(idx_e + 1) * 0x6A] = rec
+    return 1, (scur + 1) & 0xFF
+
+
+def mirror_fromstash(idx, stash, cat_arr, cat_max, cat_cur):
+    """Espejo de moveItemStashToInven @0x6537c. cat_arr = bytearray del
+    array de su categoria (mutado); devuelve (ret, cat_cur)."""
+    if idx < 0:
+        return 0, cat_cur
+    rec = stash[idx * 0x6A:(idx + 1) * 0x6A]
+    item_id = struct.unpack_from("<h", rec, 0)[0]
+    count = struct.unpack_from("<h", rec, 2)[0]
+    if item_id < 0:
+        return 0, cat_cur
+    cat = mirror_type(item_id)
+    if cat not in (0, 1, 2):
+        return 0, cat_cur
+    if mirror_check_full(item_id, count, cat_max, cat_cur, cat_arr) != 2:
+        return 0, cat_cur
+    b5 = struct.unpack_from("<b", ITEM_DATA, item_id * 9 + 5)[0]
+    if b5 == 0:
+        ret, cur_final, hook = mirror_put(item_id, count, 0,
+                                          cat_max, cat_cur, cat_arr)
+        return (1 if ret == 0 else 0), cur_final
+    idx_e = mirror_find_empty_arr(cat_arr, cat_max)
+    if idx_e < 0:
+        return 0, cat_cur
+    for off, val in item_set_bytes(item_id, s8(rec[0x12])):
+        cat_arr[idx_e * 0x6A + off] = val & 0xFF
+    cat_arr[idx_e * 0x6A:(idx_e + 1) * 0x6A] = rec
+    return 1, (cat_cur + 1) & 0xFF
+
+
 def run(*args):
     r = subprocess.run([BIN] + [str(a) for a in args],
                        capture_output=True, text=True)
@@ -439,6 +558,129 @@ def main():
         maxv, curv, per, nmain, nstash, item_id, count, want = case
         got = int(run("stash", maxv, curv, per, nmain, nstash, item_id, count))
         assert got == want, ("stash", case, got, want)
+        checks += 1
+
+    # searchItemFromStash @0x65708 / removeStashItem @0x627d8 /
+    # moveItemInvenToStash @0x65750 / moveItemStashToInven @0x6537c.
+    # ids de prueba sin rama weapon (setItem no tocaria el record).
+    def is_weapon(i):
+        t = ITEM_DATA[i * 9]
+        return t <= 0x10 and WEAPON_TYPE_TAB[t] != -1
+
+    sid = next(i for i in range(868) if b5(i) == 0 and
+               mirror_type(i) == 0 and not is_weapon(i))
+    nid = next(i for i in range(868) if b5(i) != 0 and
+               mirror_type(i) == 0 and not is_weapon(i))
+    sid2 = next(i for i in range(868) if b5(i) == 0 and
+                mirror_type(i) == 0 and not is_weapon(i) and i != sid)
+
+    for nfilled, idfilled, want in ((2, sid, 0), (0, sid, -1),
+                                    (16, sid, 0), (2, sid2, -1)):
+        got = int(run("sstash", nfilled, idfilled, sid))
+        assert got == want, ("sstash", nfilled, idfilled, got, want)
+        checks += 1
+
+    # removeStashItem: desplaza y deja el ultimo con id -1; cur-- solo
+    # si cur > 0.
+    for cur, nid2, idx in ((3, 1, 0), (3, 1, 2), (0, 0, 0), (16, 8, 7)):
+        got = run("rstash", cur, nid2, sid, idx).split()
+        stash = bytearray(b"\xff" * (64 * 0x6A))
+        for k in range(cur):
+            struct.pack_into("<hh", stash, k * 0x6A, sid, 1)
+        for k in range(nid2, cur):
+            struct.pack_into("<hh", stash, k * 0x6A, sid + 1, 1)
+        scur = cur
+        if idx + 0 < scur - 1:
+            moved = bytes(stash[(idx + 1) * 0x6A:cur * 0x6A])
+            stash[idx * 0x6A:idx * 0x6A + len(moved)] = moved
+        newcur = scur - 1 if scur > 0 else scur
+        if scur > 0:
+            struct.pack_into("<h", stash, (scur - 1) * 0x6A, -1)
+        want = [str(newcur)]
+        for k in range(cur):
+            rid = struct.unpack_from("<h", stash, k * 0x6A)[0]
+            c = struct.unpack_from("<H", stash, k * 0x6A + 2)[0]
+            want.append("%d:%d" % (rid, c))
+        want.extend(["|", str(newcur)])
+        assert got == want, ("rstash", cur, nid2, idx, got, want)
+        checks += 1
+
+    # tostash: array fuente con nA slots (id, countA), mover idx.
+    # (item, nA, countA, idx, nstash, seed_id, scount0, modo)
+    tostash_cases = [
+        (sid, 1, 100, 0, 0, 0, 0, "tostash"),    # sin pila: 2 slots de 50
+        (sid, 1, 101, 0, 0, 0, 0, "tostash"),    # 2 de 50 + parcial 1
+        (sid, 1, 30, 0, 0, 0, 0, "tostash"),     # q=0: solo parcial 30
+        (sid, 1, 0, 0, 0, 0, 0, "tostash"),      # count 0: no-op ret 1
+        (sid, 1, 100, 2, 0, 0, 0, "tostash"),    # idx vacio (id -1): ret 1
+        (sid, 1, 120, 0, 1, sid, 10, "tostash2"),   # merge 1 a 1
+        (sid, 1, 75, 0, 1, sid, 45, "tostash2"),    # llena y abre segunda
+        (sid, 1, 50, 0, 16, sid + 1, 1, "tostash"), # llena sin pila: 0
+        (sid, 1, 0, 0, 16, sid + 1, 1, "tostash"),  # llena, count 0: 1
+        (nid, 1, 3, 0, 0, 0, 0, "tostash"),      # no apilable: copia
+        (nid, 1, 3, 0, 16, sid + 1, 1, "tostash"),  # llena: checkFull 3
+    ]
+    for item_id, nA, countA, idx, nstash, seed_id, scount0, modo in \
+            tostash_cases:
+        if nstash:
+            seed_id = item_id + 1 if modo == "tostash" else item_id
+        cat = mirror_type(item_id)
+        src = bytearray(b"\xff" * (112 * 0x6A))
+        for k in range(nA):
+            struct.pack_into("<hh", src, k * 0x6A, item_id, countA)
+        stash = bytearray(b"\xff" * (64 * 0x6A))
+        for k in range(nstash):
+            struct.pack_into("<hh", stash, k * 0x6A, seed_id,
+                             scount0 if scount0 else 1)
+        ret, scur = mirror_tostash(src, idx, stash, 16, nstash, 50)
+        want = [str(ret), "|"]
+        for k in range(16):
+            rid = struct.unpack_from("<h", stash, k * 0x6A)[0]
+            c = struct.unpack_from("<H", stash, k * 0x6A + 2)[0]
+            want.append("%d:%d" % (rid, c))
+        want.append("|")
+        want.append(str(scur))
+        if modo == "tostash2":
+            got = run(modo, cat, nA, countA, idx, item_id, nstash,
+                      scount0).split()
+        else:
+            got = run(modo, cat, nA, countA, idx, item_id, nstash).split()
+        assert got == want, ("tostash", item_id, nA, countA, idx, nstash,
+                             seed_id, scount0, got, want)
+        checks += 1
+
+    # fromstash: stash[idx] = (id, scount) hacia el array de su categoria.
+    fromstash_cases = [
+        # (id, scount, idx, nmain, mcount, mmax)
+        (sid, 120, 0, 0, 0, 10),    # apilable a main vacia: 3 slots
+        (sid, 120, 0, 1, 10, 10),   # apilable con merge previo
+        (nid, 3, 0, 0, 0, 10),      # no apilable: copia completa
+        (nid, 3, 0, 10, 1, 10),     # no apilable, sin hueco: 0
+        (sid, 10, 0, 10, 50, 10),   # apilable, libre 0: checkFull 3
+        (sid, 10, -1, 0, 0, 10),    # idx negativo: 0
+    ]
+    for item_id, scount, idx, nmain, mcount, mmax in fromstash_cases:
+        cat = mirror_type(item_id)
+        if cat != 0:
+            continue
+        stash = bytearray(b"\xff" * (64 * 0x6A))
+        if idx >= 0:
+            struct.pack_into("<hh", stash, idx * 0x6A, item_id, scount)
+        dst = bytearray(b"\xff" * (112 * 0x6A))
+        for k in range(nmain):
+            struct.pack_into("<hh", dst, k * 0x6A, item_id, mcount)
+        ret, cur_final = mirror_fromstash(idx, stash, dst, mmax, nmain)
+        want = [str(ret), "|"]
+        for k in range(mmax):
+            rid = struct.unpack_from("<h", dst, k * 0x6A)[0]
+            c = struct.unpack_from("<H", dst, k * 0x6A + 2)[0]
+            want.append("%d:%d" % (rid, c))
+        want.append("|")
+        want.append(str(cur_final))
+        got = run("fromstash", cat, item_id, scount, idx, nmain, mcount,
+                  mmax).split()
+        assert got == want, ("fromstash", item_id, scount, idx, nmain,
+                             mcount, mmax, got, want)
         checks += 1
 
     print("inventory golden: %d checks OK" % checks)

@@ -72,6 +72,58 @@ static void put_s16(unsigned char *p, int v)
     p[1] = (unsigned char)((v >> 8) & 0xFF);
 }
 
+static void stash_seed(int nstash, int sid, int scount)
+{
+    int i;
+    memset(inven_stash, 0xFF, sizeof(inven_stash));
+    inven_stash_max_size = 16;
+    inven_stash_cur_size = (unsigned char)nstash;
+    item_max_num = 50;
+    for (i = 0; i < nstash; i++) {
+        put_s16(inven_stash[i], sid);
+        put_s16(inven_stash[i] + 2, scount);
+    }
+}
+
+static void stash_dump(int n)
+{
+    int i;
+    for (i = 0; i < n; i++) {
+        unsigned char *rec = inven_stash[i];
+        printf(" %d:%d",
+               (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8)),
+               (unsigned)rec[2] | ((unsigned)rec[3] << 8));
+    }
+    printf(" | %d", inven_stash_cur_size);
+}
+
+static void cat_seed(int cat, int max, int cur, int n, int id, int count)
+{
+    unsigned char *arr = arr_of(cat);
+    int i;
+    memset(arr, 0xFF, (size_t)slots_of(cat) * INVEN_RECORD_STRIDE);
+    *max_of(cat) = (unsigned char)max;
+    *cur_of(cat) = (unsigned char)cur;
+    for (i = 0; i < n; i++) {
+        unsigned char *rec = arr + i * INVEN_RECORD_STRIDE;
+        put_s16(rec, id);
+        put_s16(rec + 2, count);
+    }
+}
+
+static void cat_dump(int cat, int n)
+{
+    unsigned char *arr = arr_of(cat);
+    int i;
+    for (i = 0; i < n; i++) {
+        unsigned char *rec = arr + i * INVEN_RECORD_STRIDE;
+        printf(" %d:%d",
+               (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8)),
+               (unsigned)rec[2] | ((unsigned)rec[3] << 8));
+    }
+    printf(" | %d", *cur_of(cat));
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 3) {
@@ -128,6 +180,84 @@ int main(int argc, char **argv)
                 put_s16(buf + 6 + i * 2, atoi(argv[4 + i]));
             printf("%d\n", inven_check_empty_socket(buf));
         }
+        return 0;
+    }
+    if (!strcmp(argv[1], "sstash") && argc == 5) {
+        unsigned char *r;
+        stash_seed(atoi(argv[2]), atoi(argv[3]), 1);
+        r = inven_search_item_from_stash(atoi(argv[4]));
+        if (!r)
+            printf("-1\n");
+        else
+            printf("%d\n", (int)(r - &inven_stash[0][0]) / INVEN_RECORD_STRIDE);
+        return 0;
+    }
+    if (!strcmp(argv[1], "rstash") && argc == 6) {
+        int cur = atoi(argv[2]);
+        int nid = atoi(argv[3]);
+        int id = atoi(argv[4]);
+        int i;
+        stash_seed(cur, id, 1);
+        for (i = nid; i < cur; i++)
+            put_s16(inven_stash[i], id + 1);
+        inven_remove_stash_item(atoi(argv[5]));
+        printf("%d", inven_stash_cur_size);
+        stash_dump(cur);
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "tostash") && argc == 8) {
+        int cat = atoi(argv[2]);
+        int nA = atoi(argv[3]);
+        int countA = atoi(argv[4]);
+        int idx = atoi(argv[5]);
+        int id = atoi(argv[6]);
+        int nstash = atoi(argv[7]);
+        int ret;
+        cat_seed(cat, 10, nA, nA, id, countA);
+        stash_seed(nstash, nstash ? id + 1 : 0, 1);
+        ret = inven_move_item_to_stash(arr_of(cat), idx);
+        printf("%d |", ret);
+        stash_dump(16);
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "tostash2") && argc == 9) {
+        int cat = atoi(argv[2]);
+        int nA = atoi(argv[3]);
+        int countA = atoi(argv[4]);
+        int idx = atoi(argv[5]);
+        int id = atoi(argv[6]);
+        int nstash = atoi(argv[7]);
+        int scount = atoi(argv[8]);
+        int ret;
+        cat_seed(cat, 10, nA, nA, id, countA);
+        stash_seed(nstash, id, scount);
+        ret = inven_move_item_to_stash(arr_of(cat), idx);
+        printf("%d |", ret);
+        stash_dump(16);
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "fromstash") && argc == 9) {
+        int cat = atoi(argv[2]);
+        int id = atoi(argv[3]);
+        int scount = atoi(argv[4]);
+        int idx = atoi(argv[5]);
+        int nmain = atoi(argv[6]);
+        int mcount = atoi(argv[7]);
+        int mmax = atoi(argv[8]);
+        int ret;
+        memset(inven_stash, 0xFF, sizeof(inven_stash));
+        inven_stash_max_size = 16;
+        inven_stash_cur_size = (unsigned char)(idx + 1);
+        put_s16(inven_stash[idx], id);
+        put_s16(inven_stash[idx] + 2, scount);
+        cat_seed(cat, mmax, nmain, nmain, id, mcount);
+        ret = inven_move_item_from_stash(idx);
+        printf("%d |", ret);
+        cat_dump(cat, mmax);
+        printf("\n");
         return 0;
     }
     if (!strcmp(argv[1], "stash") && argc == 9) {

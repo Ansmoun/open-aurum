@@ -171,4 +171,43 @@ int inven_check_empty_socket(const unsigned char *it);
  * per == 0 division por cero en el original; no se cubre en tests. */
 int inven_check_full_stash(int id, int count);
 
+/* Puntero al record seleccionado @ELF 0x10ea58 (u32 en el ELF; los
+ * handlers de shop/menu y las dos move lo escriben con la base + idx). */
+extern unsigned char *inven_sel_rec_ptr;      /* 0x10ea58 */
+
+/* searchItemFromStash @0x65708 (Ghidra 0x75708): primer record de
+ * stashItemInven con id (s16) == id en [0, (s8)stashInvenMaxSize);
+ * NULL si no esta. */
+unsigned char *inven_search_item_from_stash(int id);
+
+/* removeStashItem @0x627d8 (Ghidra 0x727d8): desplaza los records
+ * [idx+1, cur) una posicion abajo con memcpy de 0x6a y deja el ultimo
+ * slot con id = -1 (solo el halfword); *cur -= 1 si cur > 0. */
+void inven_remove_stash_item(int idx);
+
+/* moveItemInvenToStash @0x65750 (Ghidra 0x75750): mueve el record
+ * arr[idx] al stash; escribe *0x10ea58 = rec. id < 0 -> 1;
+ * checkFullStashInven(id, count) != 2 -> 0.
+ *   b5 == 0 (apilable): si no hay pila de id en stash: q = (s8)(count/per)
+ *   slots nuevos con count = per (setItem + cur++ por slot; el primer
+ *   hueco se busca UNA vez con fn_627ae), y si (s16)rem > 0 un slot
+ *   parcial con count = rem (fn_627ae de nuevo; -1 -> 0 tras haber
+ *   escrito los slots llenos). Si hay pila: bucle count veces con
+ *   fn_65144 (pila con count <= 0x31 -> count++; vacio -> setItem +
+ *   cur++); devuelve 1.
+ *   b5 != 0: fn_627ae; -1 -> 0; setItem + memcpy completo del record
+ *   (0x6a, machaca el setItem) + cur++; devuelve 1.
+ * DESVIOS 1:1 documentados en inventory.c (escrituras OOB del asm
+ * omitidas). */
+int inven_move_item_to_stash(const unsigned char *arr, int idx);
+
+/* moveItemStashToInven @0x6537c (Ghidra 0x7537c): mueve stash[idx] al
+ * inventario de su categoria; escribe *0x10ea58 = rec. idx < 0 o
+ * id < 0 -> 0; checkFullInven(id, count) != 2 -> 0.
+ *   b5 == 0: putItemToInven(id, count, 0); devuelve (ret == 0).
+ *   b5 != 0: fn_627ae en el array destino; -1 -> 0; setItem + memcpy
+ *   completo (0x6a) + cur++ con wrap u8; devuelve 1.
+ * El record de stash no se toca (el llamador hace removeStashItem). */
+int inven_move_item_from_stash(int idx);
+
 #endif

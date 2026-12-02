@@ -1,6 +1,7 @@
 #include "inventory.h"
 #include "item.h"
 #include "gamedata.h"
+#include <string.h>
 
 unsigned char inven_main_max_size;      /* 0x123b48 */
 unsigned char inven_main_cur_size;      /* 0x123b49 */
@@ -18,6 +19,12 @@ unsigned char inven_stash_max_size;     /* 0x11ebc2 */
 unsigned char inven_stash_cur_size;     /* 0x11ebc3 */
 unsigned char inven_stash[64][INVEN_RECORD_STRIDE];   /* 0x11ebc4 */
 short item_max_num;                     /* 0x11c934 */
+
+/* Puntero al record seleccionado @ELF 0x10ea58 (u32): escrito por
+ * moveItemInvenToStash @0x65768, moveItemStashToInven @0x65398 y por los
+ * handlers de shop/menu (docs/contract_shop.md); leido como fuente del
+ * record en los paths de setItem/memcpy de las dos move. */
+unsigned char *inven_sel_rec_ptr;       /* 0x10ea58 */
 
 /* Lecturas 1:1 de los slots de equipo (equipItemInven @0x11e872):
  * mano derecha = +0x13e ([3].id, ldrsh), mano izquierda = +0x1a8
@@ -444,4 +451,205 @@ int inven_put_item(int id, int count, int param_2)
     }
     /* bl 0x28548(id) @0x652fe — PENDIENTE (no-op) */
     return 0;
+}
+
+/* searchItemFromStash @0x65708 (ELF, Thumb, verificado con capstone):
+ *   r3 = *(0x65712 + 0x14116) = *(0x79828) = stashInvenMaxSize (0x11ebc2)
+ *   r3 = *(0x6571c + 0x14060) = *(0x7977c) = stashItemInven (0x11ebc4)
+ *   loop i en [0, (s8)max): rec = arr + i*0x6a; si (s16)rec[0] == id ->
+ *   return rec; no encontrado -> NULL. */
+unsigned char *inven_search_item_from_stash(int id)
+{
+    unsigned char i;
+    signed char max = (signed char)inven_stash_max_size;
+
+    for (i = 0; (signed char)i < max; i++) {
+        unsigned char *rec = inven_stash[i];
+        short rid = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+        if (rid == (short)id)
+            return rec;
+    }
+    return 0;
+}
+
+/* removeStashItem @0x627d8 (ELF, Thumb, verificado con capstone):
+ *   loop (0x62802..0x62818): mientras idx + i < (s8)*cur - 1,
+ *     memcpy(slot[idx+i], slot[idx+i+1], 0x6a)   (blx 0x1ad04)
+ *   if ((s8)*cur > 0) (0x6281a):
+ *     slot[cur-1].id = -1 (strh 0xFFFF @0x6282a; solo el halfword de id)
+ *     *cur = *cur - 1 (strb @0x6282e) */
+void inven_remove_stash_item(int idx)
+{
+    signed char cur = (signed char)inven_stash_cur_size;
+    int i;
+
+    for (i = 0; idx + i < cur - 1; i++)
+        memcpy(inven_stash[idx + i], inven_stash[idx + i + 1],
+               INVEN_RECORD_STRIDE);
+    if (cur > 0) {
+        inven_stash[cur - 1][0] = 0xFF;
+        inven_stash[cur - 1][1] = 0xFF;
+        inven_stash_cur_size = (unsigned char)(cur - 1);
+    }
+}
+
+/* moveItemInvenToStash @0x65750 (ELF, Thumb, verificado con capstone).
+ * r0 = base del array de categoria (main/stuff/card), r1 = idx del record.
+ * DESVIOS (el asm lee/escribe fuera de array cuando no hay hueco):
+ * 1. caso apilable con pila existente (0x658a4): si fn_65144 devuelve -1,
+ *    el asm lee arr[-0x6a] (0x11eb5a, dentro de equip[7]) y escribe ahi;
+ *    el port omite la iteracion (solo incrementa el contador).
+ * 2. fn_627ae == -1 con escritura OOB (0x658ba): el port omite el
+ *    setItem/cur++ y sigue el bucle.
+ * 3. caso apilable sin pila (0x657fa): el asm escribe idx+k sin acotar;
+ *    el port omite escrituras con idx+k >= 64 (fuera de stashItemInven)
+ *    pero mantiene el cur++. */
+int inven_move_item_to_stash(const unsigned char *arr, int idx)
+{
+    unsigned char *rec = (unsigned char *)arr + idx * INVEN_RECORD_STRIDE;
+    short id;
+    int count;
+    signed char b5;
+    signed char plus;
+
+    inven_sel_rec_ptr = rec;                    /* str [0x10ea58] @0x65768 */
+    id = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+    count = (short)((unsigned)rec[2] | ((unsigned)rec[3] << 8));
+    if (id < 0)
+        return 1;                               /* r4 = 1 @0x65764 */
+    if (inven_check_full_stash(id, count) != 2)
+        return 0;                               /* bl 0x65644 @0x65782 */
+    b5 = (signed char)ITEM_DATA[id * 9 + 5];
+    plus = (signed char)inven_sel_rec_ptr[0x12];
+    if (b5 == 0) {
+        int per_u16 = (unsigned short)item_max_num;     /* ldrh @0x657ac */
+        unsigned char *found = inven_search_item_from_stash(id);
+
+        if (!found) {
+            int q = (signed char)(count / (short)per_u16);
+            int rem;
+
+            if (q > 0) {                        /* cmp ble @0x657d6 */
+                int idx_e = inven_find_empty(&inven_stash[0][0],
+                                             (signed char)inven_stash_max_size);
+                int k;
+
+                if (idx_e < 0)                  /* bpl @0x657fe */
+                    return 0;
+                for (k = 0; k < q; k++) {
+                    if (idx_e + k < 64) {
+                        item_set(inven_stash[idx_e + k], id, plus);
+                        inven_stash[idx_e + k][2] =
+                            (unsigned char)((unsigned short)item_max_num);
+                        inven_stash[idx_e + k][3] =
+                            (unsigned char)((unsigned short)item_max_num >> 8);
+                    }
+                    inven_stash_cur_size++;     /* ldrb/adds/strb @0x65830 */
+                }
+            }
+            rem = count % (short)per_u16;       /* idivmod @0x65844 */
+            rem = (short)(rem & 0xFFFF);
+            if (rem > 0) {                      /* cmp bgt @0x65854 */
+                int idx_e = inven_find_empty(&inven_stash[0][0],
+                                             (signed char)inven_stash_max_size);
+
+                if (idx_e < 0)
+                    return 0;                   /* r4 = 0 @0x6585e */
+                item_set(inven_stash[idx_e], id, plus);
+                inven_stash[idx_e][2] = (unsigned char)(rem & 0xFFFF);
+                inven_stash[idx_e][3] = (unsigned char)((rem & 0xFFFF) >> 8);
+                inven_stash_cur_size++;
+            }
+            return 1;                           /* movs r4,#1 @0x6593a */
+        }
+        {
+            int done = 0;                       /* sp+4 = b5 = 0 */
+
+            while ((short)done < count) {       /* cmp blt @0x658f2 */
+                int slot = inven_find_stack_or_empty(&inven_stash[0][0],
+                                                     (signed char)inven_stash_max_size,
+                                                     id);
+
+                if (slot >= 0) {
+                    short rid = (short)((unsigned)inven_stash[slot][0] |
+                                        ((unsigned)inven_stash[slot][1] << 8));
+                    if (rid >= 0) {             /* merge: count++ @0x658dc */
+                        unsigned cnt = (unsigned)inven_stash[slot][2] |
+                                       ((unsigned)inven_stash[slot][3] << 8);
+                        cnt = (cnt + 1) & 0xFFFFu;
+                        inven_stash[slot][2] = (unsigned char)cnt;
+                        inven_stash[slot][3] = (unsigned char)(cnt >> 8);
+                    } else {                    /* vacio: setItem + cur++ */
+                        int idx_e = inven_find_empty(&inven_stash[0][0],
+                                                     (signed char)inven_stash_max_size);
+                        if (idx_e >= 0) {
+                            item_set(inven_stash[idx_e], id, plus);
+                            inven_stash_cur_size++;
+                        }
+                    }
+                }
+                done++;                         /* sp+4 += 1 @0x658e4 */
+            }
+            return 1;
+        }
+    }
+    {
+        int idx_e = inven_find_empty(&inven_stash[0][0],
+                                     (signed char)inven_stash_max_size);
+
+        if (idx_e < 0)
+            return 0;                           /* blt @0x6590c */
+        item_set(inven_stash[idx_e], id, plus);
+        memcpy(inven_stash[idx_e], inven_sel_rec_ptr,
+               INVEN_RECORD_STRIDE);            /* blx 0x1ad04 @0x6592c */
+        inven_stash_cur_size++;
+        return 1;
+    }
+}
+
+/* moveItemStashToInven @0x6537c (ELF, Thumb, verificado con capstone).
+ * r0 = idx del record en stash. El record de stash NO se modifica aqui
+ * (el llamador hace removeStashItem despues). La categoria del item
+ * decide el array destino (switch @0x653bc..0x65402 = inven_pick). */
+int inven_move_item_from_stash(int idx)
+{
+    unsigned char *rec;
+    short id;
+    int count;
+
+    if (idx < 0)
+        return 0;                               /* cmp r0,r5 @0x653a2 */
+    rec = inven_stash[idx];
+    inven_sel_rec_ptr = rec;                    /* str [0x10ea58] @0x65398 */
+    id = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+    count = (short)((unsigned)rec[2] | ((unsigned)rec[3] << 8));
+    if (id < 0)
+        return 0;                               /* cmp bge @0x653ae */
+    {
+        int cat = inven_get_item_inven_type(id);
+        unsigned char *maxp, *curp, *arr;
+
+        inven_pick(cat, &maxp, &curp, &arr);
+        if (!maxp)
+            return 0;                           /* cat != 0/1/2 @0x6549e */
+        if (inven_check_full(id, count) != 2)   /* bl 0x65074 @0x65416 */
+            return 0;
+        if ((signed char)ITEM_DATA[id * 9 + 5] == 0) {
+            int r = inven_put_item(id, count, 0);   /* bl 0x65178 @0x65438 */
+
+            return (r == 0) ? 1 : 0;            /* rsbs/adcs @0x6543c */
+        }
+        {
+            int idx_e = inven_find_empty(arr, (signed char)*maxp);
+
+            if (idx_e < 0)
+                return 0;                       /* blt @0x65450 */
+            item_set(arr + idx_e * INVEN_RECORD_STRIDE, id,
+                     (signed char)rec[0x12]);
+            memcpy(arr + idx_e * INVEN_RECORD_STRIDE, rec,
+                   INVEN_RECORD_STRIDE);        /* blx 0x1ad04 @0x65472 */
+            *curp = (unsigned char)(*curp + 1); /* (u8) wrap @0x6547a */
+            return 1;
+        }
+    }
 }

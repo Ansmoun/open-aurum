@@ -1956,3 +1956,68 @@ evidencia en port/src/shop.h.
   zero; giis neg/miss/win_hi/win_lo/pick1/pick2/r6b/cap/idneg) con
   espejo Python independiente (division truncante, ventanas s16,
   contadores u16).
+
+## 27. crystalExtractSelect @ELF 0x2b754 + crystalEquipPopupSelect
+## @ELF 0x2b7d0 — u26 (A2 7/12)
+
+### 27.1 Contrato asm
+
+- crystalExtractSelect @0x2b754..0x2b7be (Touch "extraer"): idx =
+  getMainInvenItemIndex (bl 0x28334 @0x2b758); rec = *(GOT 0x792e8 =
+  0x123b4a) + idx*0x6a; n = (s8)rec[4] (ldrsb @0x2b786-8a); bucle i < n
+  (r4 = 2*i): gem = (s16)rec[6+2i] (ldrsh @0x2b776); si gem >= 0
+  (blt skip @0x2b77e): putItemToInven(gem, 1, 0) (bl 0x65178 @0x2b77a)
+  y rec[6+2i] = -1 (strh @0x2b780). Despues: id = (s16) leido con
+  ldrsh [r3] @0x2b79a donde r3 = *(GOT 0x79624 = 0x10ea58) — lee el
+  (s16) BAJO de la VARIABLE 0x10ea58 (item_ptr), no *(item_ptr[0]);
+  removeItemFromInven(id, 1) (r1 = 1 movs @0x2b790; bl 0x6301c
+  @0x2b794); setPopupInfo(0, -1, msg@0x75d0a, 0xfff9d7, -1, 1)
+  (r2 = 0x2b7ac + W@0x2b7c8 = 0x75d0a; W@0x2b7cc = 0xfff9d7; bl 0x2b334
+  @0x2b7a8); play 0x1b (bl 0x58a20 @0x2b7b2, r1 = 0).
+- crystalEquipPopupSelect @0x2b7d0..0x2b862 (Touch "equipar gem"): idx
+  = getMainInvenItemIndex (bl 0x28334 @0x2b7da); si (s8)0x10ea92 == 1
+  (ldrsb @0x2b7e4, cmp #1 @0x2b7e8-e) recs = *(GOT 0x795c0 = 0x11e872)
+  sino recs = *(GOT 0x792e8 = 0x123b4a); rec = recs + idx*0x6a; n =
+  (s8)rec[4]; bucle: gem = (s16)rec[6+2i] @0x2b812-8; si gem < 0 (bge
+  siguiente @0x2b81a): c = (s8)0x10ea4e (GOT 0x796e8 @0x2b81c); id =
+  (u16)items_120646[c*0x6a] (ldrh @0x2b81e; GOT 0x79314 = 0x120646);
+  rec[6+2i] = id (strh @0x2b820); removeCopyItem((s16)id) (bl 0x62d60
+  @0x2b826); setPopupInfo(0, -1, msg@0x75d17, 0xfff9d7, -1, 1)
+  (W@0x2b87c/W@0x2b880; bl 0x2b334 @0x2b828) y BREAK (b 0x2b848
+  @0x2b82e). Fuera del bucle, si (s8)0x10ea92 == 1: resetMyStat(*(void
+  **)0x11181c) (r3 = *(GOT 0x79318) @0x2b852; ldr r0,[r3] @0x2b854; bl
+  0x5d174 @0x2b85a). Al final play 0x1b (bl 0x58a20 @0x2b85e, r1 = 0).
+- setPopupInfo generalizado: forge_popup_info(s, msg, c, e) pasa el
+  color por parametro (forja 0xf03300; u26 0xfff9d7) y lo propaga al
+  hook set_popup_info (antes iba fijo 0xf03300).
+
+### 27.2 Hooks, weak symbols y sustituciones
+
+- inven_get_main_item_index @0x28334 / inven_main_sel_ptr @0x10eafc
+  son de BRAVO (B2, ya portados en inventory.c). shop.c los declara
+  extern y define WEAK (inven_main_sel_ptr + fallback idx 0) para
+  enlazar en solitario; al fusionar la rama de BRAVO ganan las strong.
+- removeItemFromInven @0x6301c: SUBSISTEMAS.md lo marca "PORTADA
+  event.c" pero NO existe en port/src (entrada stale) -> hook
+  remove_item_from_inven con registro (rifn_count/rifn_last_id/
+  rifn_last_n). Corregir la entrada stale cuando se porte de verdad.
+- removeCopyItem @0x62d60 (A6 FALTANTE) -> hook remove_copy_item
+  (rci_count/rci_last_id). resetMyStat @0x5d174 -> hook reset_my_stat
+  (rms_count/rms_last_unit).
+- Sustituciones documentadas: items_123b4a/equip_inv_11e872 NULL ->
+  no-op; items_120646 NULL -> socket sin rellenar (continue, sin
+  popup ni break); inven_main_sel_ptr NULL (weak fallback) -> idx 0;
+  gis_79318 NULL -> resetMyStat sin llamada externa (solo registro);
+  hooks NULL -> solo registro.
+
+### 27.3 CLI y golden
+
+- CLI: `shop a2 mode=cext` (rec= id,n,gems... idx= iptr=) -> pit=,
+  rifn=, rci=, rms=, spif=, play=, gem=; `mode=ceps` (rec= epsel= c=
+  ctab= ids u16 por record) -> mismos observables. item_ptr se modela
+  apuntando a una variable cuyo (s16) bajo es el id (1:1 con el ldrsh
+  de 0x10ea58).
+- Golden: tests/shop_a2_test.py +10 casos (cext basic/none/zero_gem/
+  n0/negid; ceps fill/full/second/equip/equip_noctab) = 32/32 con
+  espejo Python independiente; suite completa VERDE; make all +
+  make rayapp 0 warnings.

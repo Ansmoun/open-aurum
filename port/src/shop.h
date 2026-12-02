@@ -747,6 +747,27 @@ struct Shop {
     const void *gis_y_795f0;            /* *(GOT 0x795f0) */
     int (*get_random)(int n);           /* bl 0x6baf4 */
 
+    /* --- u26 popups crystal-equip (extract/equip) ---
+     * crystalExtractSelect @0x2b754 y crystalEquipPopupSelect
+     * @0x2b7d0 (GOT base 0x79eb4). Callees aun no en el port:
+     * removeItemFromInven @0x6301c (SUBSISTEMAS.md lo marca
+     * "PORTADA event.c" pero no existe en port/src -> hook, entrada
+     * stale a corregir), removeCopyItem @0x62d60 (A6 FALTANTE),
+     * resetMyStat @0x5d174. inven_get_main_item_index @0x28334 /
+     * inven_main_sel_ptr @0x10eafc son de BRAVO (B2): se declaran
+     * extern weak en shop.c para enlazar en solitario. Hooks: NULL =
+     * solo registro. */
+    int (*remove_item_from_inven)(int id, int n);   /* bl 0x6301c */
+    int rifn_count;
+    int rifn_last_id;
+    int rifn_last_n;
+    void (*remove_copy_item)(int id);               /* bl 0x62d60 */
+    int rci_count;
+    int rci_last_id;
+    void (*reset_my_stat)(const void *unit);        /* bl 0x5d174 */
+    int rms_count;
+    const void *rms_last_unit;
+
     /* setPopupType @ELF 0x29e14 (bl @0x387f8/0x38f4e/0x38966/0x390c8):
      * r0 = 0x15 en todas las ramas de forja. Hook: NULL = solo registro. */
     void (*set_popup_type)(int t);
@@ -1623,5 +1644,40 @@ void shop_init_using_crystal_slot_info(Shop *s);
 int shop_get_crystal_socket_count(const Shop *s, const void *item);
 void shop_item_reset(Shop *s);
 int shop_get_item_id_in_shop(Shop *s, int p0, int p1);
+
+/* --- u26: popups crystal-equip ---
+ *
+ * crystalExtractSelect @ELF 0x2b754..0x2b7be (Touch de "extraer").
+ * idx = inven_get_main_item_index() (bl 0x28334); rec =
+ * items_123b4a + idx*0x6a (GOT 0x792e8); n = (s8)rec[4] (ldrsb
+ * @0x2b786-8a); por cada gem (s16)rec[6+2i] >= 0: putItemToInven
+ * (gem, 1, 0) (bl 0x65178 @0x2b77a) y rec[6+2i] = -1 (strh
+ * @0x2b780). Luego id = (s16)*(int16_t*)item_ptr (ldrsh [r3]
+ * @0x2b79a; r3 = *(GOT 0x79624 = 0x10ea58): lee el (s16) BAJO de
+ * la variable item_ptr, 1:1), removeItemFromInven(id, 1) (r1 = 1
+ * movs @0x2b790; bl 0x6301c @0x2b794), setPopupInfo(0, -1,
+ * msg@0x75d0a, 0xfff9d7, -1, 1) (bl 0x2b334 @0x2b7a8; W@0x2b7cc =
+ * 0xfff9d7) y play 0x1b (bl 0x58a20 @0x2b7b2, r1 = 0).
+ *
+ * crystalEquipPopupSelect @ELF 0x2b7d0..0x2b862 (Touch de
+ * "equipar gem"). idx = inven_get_main_item_index() (bl 0x28334
+ * @0x2b7da); si (s8)g_10ea92 == 1 (ldrsb @0x2b7e4, cmp #1
+ * @0x2b7e8-e) recs = equip_inv_11e872 (GOT 0x795c0) sino recs =
+ * items_123b4a (GOT 0x792e8); rec = recs + idx*0x6a; n = (s8)
+ * rec[4]; por cada gem (s16)rec[6+2i] < 0 (bge skip @0x2b812):
+ * c = (s8)g_10ea4e (ldrsb; GOT 0x796e8), id = (u16)
+ * items_120646[c*0x6a] (ldrh @0x2b81e; GOT 0x79314), rec[6+2i] =
+ * id (strh @0x2b820), removeCopyItem((s16)id) (bl 0x62d60
+ * @0x2b826), setPopupInfo(0, -1, msg@0x75d17, 0xfff9d7, -1, 1)
+ * (W@0x2b880 = 0xfff9d7) y BREAK (b 0x2b848). Fuera del bucle, si
+ * (s8)g_10ea92 == 1: resetMyStat(*(void**)gis_79318) (ldr [r3]
+ * @0x2b854; bl 0x5d174 @0x2b85a). Al final play 0x1b (bl 0x58a20
+ * @0x2b85e, r1 = 0).
+ * Sustituciones documentadas: items_123b4a / items_120646 /
+ * equip_inv_11e872 NULL -> sin escritura; inven_main_sel_ptr NULL
+ * -> idx = 0; gis_79318 NULL -> resetMyStat sin llamada (solo
+ * registro); hooks de callees NULL -> solo registro. */
+void shop_crystal_extract_select(Shop *s);
+void shop_crystal_equip_popup_select(Shop *s);
 
 #endif /* SHOP_H */

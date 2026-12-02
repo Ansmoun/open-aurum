@@ -395,3 +395,31 @@ int blade_get_moving_skill_index(const BladeEnv *env, int id)
     }
     return -1;
 }
+
+/* getBladeSkill @0x68608: skill activa de la unidad slot 1 del
+ * unitIndex. Prologo: (s8)*unitIndexCount <= 1 -> 0 (unitIndexCount
+ * *(GOT 0x794c4) -> 0x111818, byte 0). id = s16 unitIndex[1][2]
+ * (unitIndex *(GOT 0x79318) -> 0x11181c, array de punteros; charIdx
+ * u16 @2 de la unidad). Busca en blade_tbl (BLADE_SUMMON_DATA) la
+ * ULTIMA fila con id s16 @2 == id (6 filas, stride 0xa); sin match ->
+ * 0; tipo u16 @8 de la fila != type -> 0; si no devuelve
+ * (s16)getBladeSkillValue(fila) (bl @0x68662). */
+int blade_get_blade_skill(const BladeEnv *env, int type)
+{
+    int i, idx = -1, val;
+    if (env->unit_count <= 1)
+        return 0;
+    if (!env->blade_tbl || !env->unit1)
+        return 0;
+    for (i = 0; i < BLADE_TBL_ROWS; i++) {
+        if (rd_s16(env->blade_tbl, i * BLADE_TBL_STRIDE + 2) ==
+            rd_s16(env->unit1, 2))
+            idx = i;
+    }
+    if (idx < 0)
+        return 0;
+    if (rd_s16(env->blade_tbl, idx * BLADE_TBL_STRIDE + 8) != type)
+        return 0;
+    val = blade_get_blade_skill_value(env, idx);
+    return (int)(short)(unsigned short)(val & 0xffff);
+}

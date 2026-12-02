@@ -2741,6 +2741,7 @@ int main(int argc, char **argv)
         if (argc < 4) { fprintf(stderr, "blade necesita <fn>\n"); return 2; }
         const char *bfn = argv[3];
         int b_idx = 0, b_base = 0, b_recid = 0, b_which = 2, b_lvl = 0;
+        int b_uc = 0;
         static unsigned char bl_btbl[BLADE_TBL_ROWS * BLADE_TBL_STRIDE];
         static unsigned char bl_stbl[98 * BLADE_SKILL_TYPE_STRIDE];
         static unsigned char bl_atbl[BLADE_ACTIVE_ROWS * BLADE_ACTIVE_STRIDE];
@@ -2750,6 +2751,7 @@ int main(int argc, char **argv)
         static unsigned char bl_c4[16];
         static unsigned char bl_c6[16 * 0x1a];
         static unsigned char bl_mv[130], bl_my[98], bl_adl[98];
+        static unsigned char bl_u1[0x10];
         static unsigned char bl_leader[0x98];
         memset(bl_leader, 0, sizeof bl_leader);
         bl_boss_val = 0;
@@ -2765,6 +2767,8 @@ int main(int argc, char **argv)
                 b_base = (int)strtol(a + 5, 0, 0);
             else if (!strncmp(a, "lvl=", 4))
                 b_lvl = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "uc=", 3))
+                b_uc = (int)strtol(a + 3, 0, 0);
             else if (!strncmp(a, "recid=", 6))
                 b_recid = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "boss=", 5))
@@ -2799,6 +2803,8 @@ int main(int argc, char **argv)
                 combo_parse_hex(a + 3, bl_my, (int)sizeof bl_my);
             else if (!strncmp(a, "adl=", 4))
                 combo_parse_hex(a + 4, bl_adl, (int)sizeof bl_adl);
+            else if (!strncmp(a, "u1=", 3))
+                combo_parse_hex(a + 3, bl_u1, (int)sizeof bl_u1);
             else if (!strncmp(a, "ld=", 3))
                 combo_parse_hex(a + 3, bl_leader, (int)sizeof bl_leader);
         }
@@ -2817,6 +2823,8 @@ int main(int argc, char **argv)
         benv.moving_skill_tbl = bl_mv;
         benv.my_skill_lvl_tbl = bl_my;
         benv.add_skill_lvl_tbl = bl_adl;
+        benv.unit_count = b_uc;
+        benv.unit1 = bl_u1;
         benv.leader = bl_leader;
         benv.is_boss = bl_boss;
         benv.enemy_type = bl_etype;
@@ -2864,6 +2872,8 @@ int main(int argc, char **argv)
                                                                     b_lvl));
         } else if (!strcmp(bfn, "gmi")) {
             printf("GMI %d\n", blade_get_moving_skill_index(&benv, b_idx));
+        } else if (!strcmp(bfn, "bsk")) {
+            printf("BSK %d\n", blade_get_blade_skill(&benv, b_idx));
         } else {
             fprintf(stderr, "blade: fn desconocida '%s'\n", bfn);
             return 2;

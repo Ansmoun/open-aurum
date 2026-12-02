@@ -57,6 +57,8 @@ typedef struct BladeEnv {
     const unsigned char *moving_skill_tbl;
     const unsigned char *my_skill_lvl_tbl;
     const unsigned char *add_skill_lvl_tbl;
+    int unit_count;
+    const unsigned char *unit1;
     unsigned char *leader;
 
     void *ud;
@@ -81,5 +83,6 @@ int blade_get_active_skill_require_mp(const BladeEnv *env, int id, int lvl);
 int blade_get_active_skill_detail_data_total_counter(const BladeEnv *env,
                                                      int id, int lvl);
 int blade_get_moving_skill_index(const BladeEnv *env, int id);
+int blade_get_blade_skill(const BladeEnv *env, int type);
 
 #endif

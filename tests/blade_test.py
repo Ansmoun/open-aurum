@@ -82,6 +82,8 @@ class BladeEnv:
         self.moving = bytearray(130)
         self.my_lvl = bytearray(98)
         self.add_lvl = bytearray(98)
+        self.unit1 = bytearray(0x10)
+        self.unit_count = 0
         self.leader = bytearray(0x98)
         self.boss = 0
         self.etype = 0
@@ -290,6 +292,22 @@ class BladeEnv:
                 return i
         return -1
 
+    def blade_skill(self, ty):
+        if self.unit_count <= 1:
+            return 0
+        uid = s16(int.from_bytes(self.unit1[2:4], "little"))
+        idx = -1
+        for i in range(BT_ROWS):
+            if s16(int.from_bytes(
+                    self.blade_tbl[i * 10 + 2:i * 10 + 4], "little")) == uid:
+                idx = i
+        if idx < 0:
+            return 0
+        if s16(int.from_bytes(
+                self.blade_tbl[idx * 10 + 8:idx * 10 + 10], "little")) != ty:
+            return 0
+        return s16(self.blade_skill_value(idx) & 0xFFFF)
+
 
 def run_cli(fn, args):
     p = subprocess.run([BIN, ASSETS, "blade", fn] + args,
@@ -310,12 +328,12 @@ def make_rec(rid):
 
 
 def tbl_args(env, keys=("bt", "st", "ad", "pd", "lv", "sl", "bn",
-                        "rt", "c4", "c6", "mv", "my", "adl", "ld")):
+                        "rt", "c4", "c6", "mv", "my", "adl", "u1", "ld")):
     m = {"bt": env.blade_tbl, "st": env.skill_type, "ad": env.active,
          "pd": env.passive, "lv": env.lvl, "sl": env.slot,
          "bn": env.bonus, "rt": env.rec, "c4": env.c4, "c6": env.c6,
          "mv": env.moving, "my": env.my_lvl, "adl": env.add_lvl,
-         "ld": env.leader}
+         "u1": env.unit1, "ld": env.leader}
     return ["%s=%s" % (k, bytes(m[k]).hex()) for k in keys if k in m]
 
 
@@ -359,6 +377,8 @@ def check(name, fn, env, idx=0, base=0, extra=None, which=2):
         expected.append("ATC %d" % env.total_counter(idx, lvl))
     elif fn == "gmi":
         expected.append("GMI %d" % env.moving_index(idx))
+    elif fn == "bsk":
+        expected.append("BSK %d" % env.blade_skill(idx))
     got = run_cli(fn, args)
     if got != expected:
         FAILS.append(name)
@@ -761,6 +781,45 @@ def main():
     check("gmi_ok", "gmi", e, idx=7, extra=tbl_args(e, ("mv",)))
     e = BladeEnv()
     check("gmi_miss", "gmi", e, idx=7, extra=tbl_args(e, ("mv",)))
+
+    # 28. bsk @0x68608: (s8)*unitIndexCount <= 1 -> 0.
+    e = BladeEnv()
+    e.unit_count = 1
+    check("bsk_count1", "bsk", e, idx=3,
+          extra=["uc=1"] + tbl_args(e, ("bt", "u1")))
+
+    # 29. bsk match: fila 2 con id 0x14, tipo @8 = 3; unit1 charIdx
+    #     s16 @2 = 0x14; type = 3 -> (s16)bsv(2) (lvl[2] = 0 -> v = -1,
+    #     tipo 3 -> -1*10 = -10).
+    e = BladeEnv()
+    e.unit_count = 2
+    e.blade_tbl[2 * 10 + 2:2 * 10 + 4] = (0x14).to_bytes(2, "little")
+    e.blade_tbl[2 * 10 + 8:2 * 10 + 10] = (3).to_bytes(2, "little")
+    e.unit1[2:4] = (0x14).to_bytes(2, "little")
+    check("bsk_match", "bsk", e, idx=3,
+          extra=["uc=2"] + tbl_args(e, ("bt", "u1")))
+
+    # 30. bsk tipo distinto -> 0.
+    check("bsk_tipo", "bsk", e, idx=4,
+          extra=["uc=2"] + tbl_args(e, ("bt", "u1")))
+
+    # 31. bsk sin match -> 0.
+    e = BladeEnv()
+    check("bsk_miss", "bsk", e, idx=3,
+          extra=["uc=2"] + tbl_args(e, ("bt", "u1")))
+
+    # 32. bsk: el ULTIMO match gana (filas 0 y 3 con el mismo id; usa
+    #     la fila 3, tipo 0 -> (v*2+5) con v = -1 -> -2 + 5 = 3... v*2+5
+    #     con v = -1: -2 + 5 = 3).
+    e = BladeEnv()
+    e.unit_count = 2
+    e.blade_tbl[0 * 10 + 2:0 * 10 + 4] = (0x20).to_bytes(2, "little")
+    e.blade_tbl[0 * 10 + 8:0 * 10 + 10] = (3).to_bytes(2, "little")
+    e.blade_tbl[3 * 10 + 2:3 * 10 + 4] = (0x20).to_bytes(2, "little")
+    e.blade_tbl[3 * 10 + 8:3 * 10 + 10] = (0).to_bytes(2, "little")
+    e.unit1[2:4] = (0x20).to_bytes(2, "little")
+    check("bsk_last", "bsk", e, idx=0,
+          extra=["uc=2"] + tbl_args(e, ("bt", "u1")))
 
     print("---")
     if FAILS:

@@ -472,6 +472,8 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x895ec | **A3 u33**: ptr a mySkillLevel @0x11c37f (98 B, .bss: nivel del jugador por skill id); usado por getActiveSkillRequireMp @0x675f0 (+0x4c) y getActiveSkillDetailDataTotalCounter @0x6772c (+0x4e). |
 | 0x897ec | **A3 u33**: ptr a addSkillLevel @0x11c31d (98 B, .bss: nivel anadido por skill id); mismos usos que 0x895ec (la suma my+add alimenta getSkillDetailDataValue). |
 | 0x89bcc | **A3 u33**: ptr a MOVING_SKILL_DATA @0xdd00c (130 B = 26 filas x 5, id s8 @0; estatica, extraida en gamedata.h); getMovingSkillIndex @0x66a04 busca el id y devuelve el indice o -1. |
+| 0x894c4 | **A3 u34**: ptr a unitIndexCount @0x111818 (3 B, .bss: numero de unidades; byte 0 con signo); getBladeSkill @0x68608 exige (s8)*ptr > 1. |
+| 0x89318 | **A3 u34**: ptr a unitIndex @0x11181c (480 B, .bss: array de punteros a unidad); getBladeSkill lee unitIndex[1] y de esa unidad el charIdx s16 @2. |
 | 0x89eb4 | ## 5. Globals runtime (base GOT 0x89eb4, valores de fichero) (+2) |
 
 ## 2. Offsets de unidad (stride 0x1e0) citados en el port

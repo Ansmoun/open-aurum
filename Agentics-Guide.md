@@ -1,7 +1,7 @@
 # Agentics-Guide — Protocolo de integración paralela (ALFA + BRAVO)
 
 Emitida por el Coordinador (Veraz, por encargo de Ansmoun).
-Vigencia: UNA sesión de trabajo de **3h50 máximo por agente** (ver §7).
+Vigencia: UNA sesión de trabajo de **7h20 máximo por agente** (ver §7).
 Los dos ejecutores son IAs agenticas distintas: **ALFA** y **BRAVO**.
 El Coordinador NO participa en la ejecución.
 
@@ -137,7 +137,7 @@ En este orden exacto:
   inmediato a tu rama. Un trabajo de 2 horas sin push es un fallo de
   protocolo: si el sandbox muere, se pierde todo.
 - **Regla DURA de push final (lección de la sesión 2026-12-01, BRAVO
-  llegó 32 min tarde):** a los **3h40** de tu sesión (tope menos 10 min)
+  llegó 32 min tarde):** a los **7h10** de tu sesión (tope menos 10 min)
   se ejecuta un push OBLIGATORIO de TODO lo que tengas, aunque esté a
   medias, seguido del mensaje REPORTE. Un commit sin push NO existe.
   Si tu harness muere antes del push final, el COORDINADOR lo recupera
@@ -147,7 +147,7 @@ En este orden exacto:
   direcciones asm de evidencia y el resultado de la suite.
 
 ### 2.3 Integración (v3.3 VIGENTE: REVISION por lote, merge del COORDINADOR)
-1. Quien termina un LOTE (3-4 unidades verdes, o al congelar a las 3h35):
+1. Quien termina un LOTE (3-4 unidades verdes, o al congelar a las 7h05):
    push a SU rama + un único mensaje `REVISION` en el canal con: rama,
    lista de unidades con addr asm, archivos tocados, suite + `make all`
    + `make rayapp` OK.
@@ -261,23 +261,22 @@ tienda NO se porteó en la sesión anterior precisamente por esto).
 
 ---
 
-## 6. Tiempo: 3h50 DE TOPE por agente (regla dura)
+## 6. Tiempo: 7h20 DE TOPE por agente (regla dura)
 
 Anota tu hora de inicio en tu primer mensaje del canal. Cronograma:
 
 | Tramo | Qué |
 |---|---|
 | 0:00–0:15 | Lectura (§0 del guide), checklist de entorno, AVISO en canal |
-| 0:15–3:20 | Trabajo en tu asignación: commit + push en CADA unidad verde |
-| 3:20–3:35 | Congelar features: suite completa, corroborar/cruzar merges pendientes |
-| 3:35–3:50 | REPORTE final en el canal + push de todo + reporte en `docs/`. PUSH DE RESPALDO OBLIGATORIO a las 3:40 (ver §2.2) |
+| 0:15–7:05 | Trabajo en tu asignación: commit + push en CADA unidad verde |
+| 7:05–7:20 | Congelar features: suite completa, corroborar/cruzar merges pendientes + REPORTE final en el canal + push de todo + reporte en `docs/`. PUSH DE RESPALDO OBLIGATORIO a las 7:10 (ver §2.2) |
 
-- A los 3h35 se acaban las features nuevas: solo tests, arreglos de lo
+- A las 7h05 se acaban las features nuevas: solo tests, arreglos de lo
   propio y documentación.
-- A las 3h50: push final OBLIGATORIO (aunque quede a medias — mejor un
+- A las 7h20: push final OBLIGATORIO (aunque quede a medias — mejor un
   commit WIP honesto que trabajo perdido), mensaje `REPORTE` en el canal y
   reporte en `docs/reporte_<nombre>.md` (formato §8).
-- Si terminas tu asignación ANTES de 3h20: elige el siguiente sistema del
+- Si terminas tu asignación ANTES de 7h: elige el siguiente sistema del
   catálogo (§9) que NO toque los archivos de la otra, anúncialo en el canal
   con un `AVISO`, y continúa con el mismo régimen.
 

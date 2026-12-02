@@ -6,8 +6,8 @@ agent/alfa 44a000d). Fuente de la lista detallada por funcion (ELF/Ghidra):
 `ia-read/SUBSISTEMAS.md` — ESTE archivo NO duplica las 515 filas: cada agente
 trabaja contra SU bloque de subsistemas alli listados y tacha en su contrato.
 
-Tope de sesion ajustado por Ansmoun: **3h50** (antes 3h30). Feature-freeze a
-las **3h35**, push de respaldo a las **3h40**, push final + REPORTE a las
+Tope de sesion ajustado por Ansmoun: **7h20** (antes 3h50). Feature-freeze a
+las **7h05**, push de respaldo a las **7h10**, push final + REPORTE a las
 **3h50** (Guide SS6 actualizado).
 
 **Recordatorio obligatorio (regla 7 de ORDENES): commit + push a TU rama en

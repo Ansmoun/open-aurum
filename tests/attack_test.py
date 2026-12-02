@@ -347,6 +347,23 @@ class Sim:
                     best, best_d = t, d
         return best
 
+    def search_close(self, origin):
+        """searchCloseTarget @0x5bb3c (lista contraria, init 0xf4240)."""
+        if origin.s16(0xA6) == 1:
+            cands = self.units[:2]      # lista base, counts[0] = 2
+        else:
+            cands = self.units[2:]      # lista enemigos +0xa0, counts[1] = 1
+        best, best_d = -1, 0xF4240
+        for t in cands:
+            if s8(t.b[0]) == -1 or t.b[0x96] == 4:
+                continue
+            d = close_between(origin, t)
+            if d < best_d:
+                best, best_d = s8(t.b[0]), d
+        if best < 0:
+            return None
+        return self.units[best]
+
     def normal_hit_unit(self, att, tgt):
         if att.s16(2) < 0 or tgt.s16(2) < 0:
             return 0
@@ -524,7 +541,7 @@ def run_cli(map_id, extra):
 
 
 def sim_scenario(seed, ticks, direct, hits, kills, find, set_spec,
-                 att_xy, tgt_xy, mid, hp_ov):
+                 att_xy, tgt_xy, mid, hp_ov, src=1):
     """Reorquestacion del modo attack en Python (mismo orden de salida)."""
     sim = Sim(seed)
     sim.setup(mid, att_xy, tgt_xy, hp_ov)
@@ -532,7 +549,12 @@ def sim_scenario(seed, ticks, direct, hits, kills, find, set_spec,
         sim.apply_set(set_spec)
     att = sim.units[1]
     tgt = sim.units[2]
-    if find >= 0:
+    if find == 2:
+        sunit = sim.units[src]
+        found = sim.search_close(sunit)
+        sim.lines.append("FOUND %d" % (found.b[0] if found else -1))
+        ticks = 0
+    elif find >= 0:
         if find == 0:
             x, y = att.s16(0x92), att.s16(0x94)
             w, h = 0x36, 0x48
@@ -580,9 +602,9 @@ def sim_scenario(seed, ticks, direct, hits, kills, find, set_spec,
         sim.add_hit()
     for _ in range(kills):
         sim.add_kill()
-    for u in sim.units:
+    for i, u in enumerate(sim.units):
         sim.lines.append("HP %d %d %d %d"
-                         % (u.b[0], u.s32(0x1C), u.s32(0x20), u.b[0x96]))
+                         % (i, u.s32(0x1C), u.s32(0x20), u.b[0x96]))
     sim.lines.append("COMBO %d" % sim.combo_counter)
     sim.lines.append("KILLSTREAK %d" % sim.kill_streak)
     return sim.lines
@@ -592,10 +614,10 @@ FAILS = []
 
 
 def check(name, extra, seed, ticks, direct, hits, kills, find, set_spec,
-          att_xy=(12, 10), tgt_xy=(14, 10), mid=188, hp_ov=-1):
+          att_xy=(12, 10), tgt_xy=(14, 10), mid=188, hp_ov=-1, src=1):
     got = run_cli(0, extra)
     want = sim_scenario(seed, ticks, direct, hits, kills, find, set_spec,
-                        att_xy, tgt_xy, mid, hp_ov)
+                        att_xy, tgt_xy, mid, hp_ov, src)
     if got != want:
         FAILS.append(name)
         print("FALLO %s" % name)
@@ -656,6 +678,24 @@ check("H1 find-caja",
 check("H2 find-radio",
       ["find=1", "tgt=13:10", "n=0", "set=1:0x18:40:2"],
       1, 0, (-1,), 0, 0, 1, "1:0x18:40:2", tgt_xy=(13, 10))
+
+# S: searchCloseTarget @0x5bb3c (find=2, src elige origen: 0 lider,
+# 1 atacante, 2 enemigo). type 0 -> lista enemigos; type 1 -> base.
+check("S1 close-enemigo",
+      ["find=2", "src=1"],
+      1, 0, (-1,), 0, 0, 2, None, src=1)
+check("S2 close-cercano",
+      ["find=2", "src=2", "n=0"],
+      1, 0, (-1,), 0, 0, 2, None, src=2)
+check("S3 close-lejos",
+      ["find=2", "src=2", "att=30:10", "n=0"],
+      1, 0, (-1,), 0, 0, 2, None, att_xy=(30, 10), src=2)
+check("S4 close-status4",
+      ["find=2", "src=1", "set=2:0x96:4"],
+      1, 0, (-1,), 0, 0, 2, "2:0x96:4", src=1)
+check("S5 close-slot-vacio",
+      ["find=2", "src=1", "set=2:0:255"],
+      1, 0, (-1,), 0, 0, 2, "2:0:255", src=1)
 
 if FAILS:
     print("FALLOS: %s" % ", ".join(FAILS))

@@ -277,7 +277,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b928 | 0x7b928 | `releaseAllSkillObjects` | FALTANTE | — |
 | 0x4b980 | 0x5b980 | `resetCombo` | PORTADA | combat.c, combat.h, main.c … |
 | 0x4b9d8 | 0x5b9d8 | `resetGrenade` | PORTADA | zone.c, zone.h |
-| 0x4bb3c | 0x5bb3c | `searchCloseTarget` | FALTANTE | — |
+| 0x4bb3c | 0x5bb3c | `searchCloseTarget` | PORTADA | combat.c, combat.h |
 | 0x4bbe8 | 0x5bbe8 | `searchCloseTargetInsideRange` | PORTADA | combat.c, combat.h |
 | 0x4b4d0 | 0x5b4d0 | `searchMissileSlot` | PORTADA | skill.c, skill.h |
 | 0x4bef0 | 0x5bef0 | `searchSwordUnitAttack` | PORTADA | combat.c, combat.h, move.c … |

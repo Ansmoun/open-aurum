@@ -275,6 +275,44 @@ unsigned char *combat_search_close_target_inside_range(
     return units + (size_t)best * 0x1e0;
 }
 
+/* searchCloseTarget @0x5bb3c: devuelve la unidad del pool con menor
+ * closeUnitDistance al origen; NULL si no hay candidata (init 0xf4240). */
+unsigned char *combat_search_close_target(const CombatEnv *env,
+                                          const unsigned char *origin)
+{
+    unsigned char *units = env->pool->units;
+    const unsigned char *counts = env->pool->unit_counts;
+    /* type 1 -> lista de NUESTROS (base, counts[0]); resto -> enemigos
+     * (+0xa0, counts[1]). Entradas de 4 B con el pool-idx (divergencia
+     * host 64-bit, ver unitpool.c). */
+    const unsigned char *list;
+    int n;
+    if (rd_s16(origin, 0xa6) == 1) {
+        list = env->pool->unit_index;
+        n = (signed char)counts[0];
+    } else {
+        list = env->pool->unit_index + 0xa0;
+        n = (signed char)counts[1];
+    }
+
+    int best = -1;
+    int best_d = COMBAT_INIT_RANGE2;
+    for (int i = 0; i < n; i++) {
+        unsigned int pidx = *(const unsigned int *)(list + (size_t)i * 4);
+        const unsigned char *u = units + (size_t)pidx * 0x1e0;
+        if ((signed char)u[0] == -1 || u[0x96] == 4)
+            continue;
+        int d = combat_close_unit_between(origin, u);
+        if (d < best_d) {
+            best = (signed char)u[0];
+            best_d = d;
+        }
+    }
+    if (best < 0)
+        return NULL;
+    return units + (size_t)best * 0x1e0;
+}
+
 /* setUnitAttackDirection @0x5bd34. */
 void combat_set_unit_attack_direction(CombatEnv *env, unsigned char *u)
 {

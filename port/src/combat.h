@@ -7,7 +7,8 @@
  *   getTargetDirectionU @0x70d3c, isBoss @0x57778, canBossDamage @0x57734,
  *   checkActivatedSkillBuff @0x677ec, getUnitUseBuffIndex @0x66a54,
  *   getUnitAffectedBuffIndex @0x66a84, decideRunByRandomRate @0x7bb80,
- *   searchCloseTargetInsideRange @0x5bbe8, setUnitAttackDirection @0x5bd34,
+ *   searchCloseTarget @0x5bb3c, searchCloseTargetInsideRange @0x5bbe8,
+ *   setUnitAttackDirection @0x5bd34,
  *   searchSwordUnitAttack @0x5bef0, hitSwordAttack @0x63f04,
  *   normalHitUnit @0x61634, addHit @0x6afa4, addKill @0x6af28,
  *   ACTION_ATTACK_commonAct @0x64070, isHeroUnit @0x68d48,
@@ -225,6 +226,8 @@ int combat_decide_run_by_random_rate(const CombatEnv *env, int n);
  * (modo 1: withinRange <= w*w). Lista contraria al tipo del atacante
  * (tipo 0 -> enemigos +0xa0/counts[1]; tipo 1 -> nuestros +0/counts[0]);
  * filtro u[0] < 0x80 && u[0x96] != 4. Devuelve units + idx*0x1e0 o 0. */
+unsigned char *combat_search_close_target(const CombatEnv *env,
+                                          const unsigned char *origin);
 unsigned char *combat_search_close_target_inside_range(const CombatEnv *env,
                                                        const unsigned char *attacker,
                                                        int px, int py, int w, int h,

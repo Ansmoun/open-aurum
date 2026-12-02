@@ -79,6 +79,9 @@ class BladeEnv:
         self.rec = bytearray(0x14 * 16 * 0x10)
         self.c4 = bytearray(16)
         self.c6 = bytearray(16 * 0x1A)
+        self.moving = bytearray(130)
+        self.my_lvl = bytearray(98)
+        self.add_lvl = bytearray(98)
         self.leader = bytearray(0x98)
         self.boss = 0
         self.etype = 0
@@ -238,6 +241,55 @@ class BladeEnv:
             return base * v3 + v2
         return 0
 
+    def skill_level(self, tbl, sid):
+        return s8s(tbl[sid])
+
+    def require_mp(self, sid, lvl):
+        ty = s8s(self.skill_type[sid * ST_STRIDE])
+        if ty == 1:
+            return 0
+        i = self.active_index(sid)
+        if i < 0:
+            return 0
+        row = i * 14
+        mp = s16(int.from_bytes(self.active[row + 2:row + 4], "little")) * lvl \
+            + s16(int.from_bytes(self.active[row + 4:row + 6], "little"))
+        my = self.skill_level(self.my_lvl, 0x4C)
+        if my > 0:
+            add = self.skill_level(self.add_lvl, 0x4C)
+            v = self.skill_detail_data_value(0x4C, my + add)
+            mp += tdiv(mp * v, -100)
+        return mp
+
+    def total_counter(self, sid, lvl):
+        flag = self.skill_type[sid * ST_STRIDE + 4]
+        if flag == 0:
+            return 0
+        ty = s8s(u16(int.from_bytes(
+            self.skill_type[sid * ST_STRIDE:sid * ST_STRIDE + 2], "little")))
+        if ty == 1:
+            return 0
+        i = self.active_index(sid)
+        if i < 0:
+            return 0
+        row = i * 14
+        cnt = s16(int.from_bytes(self.active[row + 10:row + 12], "little")) * lvl \
+            + s16(int.from_bytes(self.active[row + 12:row + 14], "little"))
+        if flag != 1:
+            return cnt
+        my = self.skill_level(self.my_lvl, 0x4E)
+        if my > 0:
+            add = self.skill_level(self.add_lvl, 0x4E)
+            v = self.skill_detail_data_value(0x4E, my + add)
+            cnt += tdiv(cnt * v, -100)
+        return cnt
+
+    def moving_index(self, sid):
+        for i in range(0x1A):
+            if s8s(self.moving[i * 5]) == sid:
+                return i
+        return -1
+
 
 def run_cli(fn, args):
     p = subprocess.run([BIN, ASSETS, "blade", fn] + args,
@@ -258,10 +310,11 @@ def make_rec(rid):
 
 
 def tbl_args(env, keys=("bt", "st", "ad", "pd", "lv", "sl", "bn",
-                        "rt", "c4", "c6", "ld")):
+                        "rt", "c4", "c6", "mv", "my", "adl", "ld")):
     m = {"bt": env.blade_tbl, "st": env.skill_type, "ad": env.active,
          "pd": env.passive, "lv": env.lvl, "sl": env.slot,
          "bn": env.bonus, "rt": env.rec, "c4": env.c4, "c6": env.c6,
+         "mv": env.moving, "my": env.my_lvl, "adl": env.add_lvl,
          "ld": env.leader}
     return ["%s=%s" % (k, bytes(m[k]).hex()) for k in keys if k in m]
 
@@ -274,6 +327,10 @@ def check(name, fn, env, idx=0, base=0, extra=None, which=2):
         args.append("base=%d" % base)
     if extra:
         args += extra
+    lvl = 0
+    for a in extra or ():
+        if a.startswith("lvl="):
+            lvl = int(a[4:], 0)
     expected = []
     if fn == "eff":
         rid = 0
@@ -296,6 +353,12 @@ def check(name, fn, env, idx=0, base=0, extra=None, which=2):
         expected.append("GAI %d" % env.active_index(idx))
     elif fn == "gpi":
         expected.append("GPI %d" % env.passive_index(idx))
+    elif fn == "arm":
+        expected.append("ARM %d" % env.require_mp(idx, lvl))
+    elif fn == "atc":
+        expected.append("ATC %d" % env.total_counter(idx, lvl))
+    elif fn == "gmi":
+        expected.append("GMI %d" % env.moving_index(idx))
     got = run_cli(fn, args)
     if got != expected:
         FAILS.append(name)
@@ -627,6 +690,77 @@ def main():
     e.skill_type[5 * 0x1A] = 0x80  # -128
     check("sdv_tneg", "sdv", e, idx=5, base=9,
           extra=tbl_args(e, ("st",)))
+
+    # 23. arm @0x675f0: tipo s8 @0 == 1 -> 0; mp = s16 active@2 * lvl +
+    #     s16 @4; sin nivel de la skill 0x4c (my=0) sin descuento.
+    e = BladeEnv()
+    e.skill_type[0 * 0x1A] = 1
+    e.active[0:2] = (5).to_bytes(2, "little")
+    e.active[2:4] = (20).to_bytes(2, "little")
+    e.active[4:6] = (10).to_bytes(2, "little")
+    check("arm_tipo1", "arm", e, idx=0, extra=["lvl=3"] +
+          tbl_args(e, ("st", "ad")))
+    e = BladeEnv()
+    e.active[0:2] = (5).to_bytes(2, "little")
+    e.active[2:4] = (20).to_bytes(2, "little")
+    e.active[4:6] = (10).to_bytes(2, "little")
+    check("arm_basico", "arm", e, idx=5, extra=["lvl=3"] +
+          tbl_args(e, ("st", "ad")))
+
+    # 24. arm con descuento: my[0x4c]=2 + adl[0x4c]=1 -> v =
+    #     sdv(0x4c, 3) con fila active id 0x4c (v3=50, v2=0) = 150;
+    #     mp = 70 + tdiv(70*150, -100) = 70 - 105 = -35.
+    e = BladeEnv()
+    e.skill_type = bytearray(98 * ST_STRIDE)
+    e.active[0:2] = (5).to_bytes(2, "little")
+    e.active[2:4] = (20).to_bytes(2, "little")
+    e.active[4:6] = (10).to_bytes(2, "little")
+    e.active[14:16] = (0x4C).to_bytes(2, "little")
+    e.active[14 + 6:14 + 8] = (50).to_bytes(2, "little")
+    e.my_lvl[0x4C] = 2
+    e.add_lvl[0x4C] = 1
+    check("arm_desc", "arm", e, idx=5, extra=["lvl=3"] +
+          tbl_args(e, ("st", "ad", "my", "adl")))
+
+    # 25. atc @0x6772c: flag u8 st@4 == 0 -> 0; flag == 1: cnt =
+    #     s16 active@0xa * lvl + s16 @0xc; my[0x4e] = 0 -> sin descuento.
+    e = BladeEnv()
+    e.skill_type[0 * 0x1A] = 2
+    check("atc_flag0", "atc", e, idx=7, extra=["lvl=2"] +
+          tbl_args(e, ("st", "ad")))
+    e = BladeEnv()
+    e.skill_type[0 * 0x1A] = 2
+    e.skill_type[0 * 0x1A + 4] = 1
+    e.active[0:2] = (7).to_bytes(2, "little")
+    e.active[10:12] = (30).to_bytes(2, "little")
+    e.active[12:14] = (5).to_bytes(2, "little")
+    check("atc_basico", "atc", e, idx=7, extra=["lvl=2"] +
+          tbl_args(e, ("st", "ad")))
+
+    # 26. atc con descuento: my[0x4e]=1 + adl[0x4e]=2 -> v =
+    #     sdv(0x4e, 3) = 3*40 = 120; cnt = 65 + tdiv(65*120, -100) =
+    #     65 - 78 = -13.
+    e = BladeEnv()
+    e.skill_type = bytearray(98 * ST_STRIDE)
+    e.skill_type[0] = 2
+    e.skill_type[4] = 1
+    e.active[0:2] = (7).to_bytes(2, "little")
+    e.active[10:12] = (30).to_bytes(2, "little")
+    e.active[12:14] = (5).to_bytes(2, "little")
+    e.active[14:16] = (0x4E).to_bytes(2, "little")
+    e.active[14 + 6:14 + 8] = (40).to_bytes(2, "little")
+    e.my_lvl[0x4E] = 1
+    e.add_lvl[0x4E] = 2
+    check("atc_desc", "atc", e, idx=7, extra=["lvl=2"] +
+          tbl_args(e, ("st", "ad", "my", "adl")))
+
+    # 27. gmi @0x66a04: busca id s8 en 26 filas x 5; fila 3 = 7 -> 3;
+    #     ausente -> -1.
+    e = BladeEnv()
+    e.moving[3 * 5] = 7
+    check("gmi_ok", "gmi", e, idx=7, extra=tbl_args(e, ("mv",)))
+    e = BladeEnv()
+    check("gmi_miss", "gmi", e, idx=7, extra=tbl_args(e, ("mv",)))
 
     print("---")
     if FAILS:

@@ -837,3 +837,13 @@ int inven_is_card_all(void);
  */
 extern short inven_using_crystal_sel[2];       /* 0x11c914 */
 void inven_init_using_crystal_slot_info(void);
+
+/* ------------------------------------------------------------------ */
+/* SS18 (u18): checkCardItem @0x64a20 (ELF; forma Ghidra +0x10000).
+ *
+ * int checkCardItem(int id): 6 instrucciones, sin globals. Devuelve
+ *   el carry de cmp #1, (u8)(id-0x11) (subs @0x64a22 + zero-extend
+ *   lsls/lsrs #0x18; adcs r0,r0 @0x64a2c) = 1 sii (u8)(id-0x11) <= 1,
+ *   es decir id & 0xFF en {0x11, 0x12}.
+ */
+int inven_check_card_item(int id);

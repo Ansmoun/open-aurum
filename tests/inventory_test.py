@@ -2098,6 +2098,17 @@ def main():
         assert got == want, ("icsi", a, b, got, want)
         checks += 1
 
+    # checkCardItem @0x64a20: carry de cmp 1,(u8)(id-0x11).
+    def mirror_cardit(item_id):
+        return 1 if ((item_id - 0x11) & 0xFF) <= 1 else 0
+
+    for item_id in (0x10, 0x11, 0x12, 0x13, 0, 1, 0x111, 0x110, -1,
+                    -2, 0x100, 0x101, 0xFF, 0x11 + 0x200, -0x11):
+        got = int(run("cardit", item_id))
+        want = mirror_cardit(item_id)
+        assert got == want, ("cardit", item_id, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

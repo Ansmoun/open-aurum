@@ -1922,3 +1922,18 @@ void inven_init_using_crystal_slot_info(void)
     inven_using_crystal_sel[0] = -1;                /* strh @0x6500e */
     inven_using_crystal_sel[1] = -1;                /* strh [r3,#2] @0x65010 */
 }
+
+/* ============ SS18 (u18): checkCardItem ================================= */
+
+/* checkCardItem @0x64a20 (ELF, Thumb, verificado con capstone): 6
+ * instrucciones, sin globals. r3 = (u8)(id - 0x11) (subs @0x64a22,
+ * lsls/lsrs #0x18 @0x64a24); cmp r2(1), r3 + adcs r0,r0 @0x64a2c:
+ * devuelve el carry de cmp 1, r3 = 1 sii (u8)(id-0x11) <= 1 (ids
+ * 0x11/0x12 modulo 256; p.ej. id 0x111 tambien da 1). Nota: el carry
+ * de cmp r2,r3 es r2 >= r3 sin signo. */
+int inven_check_card_item(int id)
+{
+    unsigned int d = ((unsigned)id - 0x11) & 0xFF;  /* subs+zx @0x64a22 */
+
+    return d <= 1;                                  /* cmp/adcs @0x64a2c */
+}

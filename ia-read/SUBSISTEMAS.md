@@ -520,7 +520,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x4f070 | 0x5f070 | `checkAutoLootItem` | PORTADA | zone.c, zone.h |
-| 0x64a20 | 0x74a20 | `checkCardItem` | FALTANTE | — |
+| 0x64a20 | 0x74a20 | `checkCardItem` | PORTADA | inventory.c, inventory.h |
 | 0x2c5e0 | 0x3c5e0 | `deleteMultiItemPopupKey` | FALTANTE | — |
 | 0x2c770 | 0x3c770 | `deleteMultiItemPopupTouch` | FALTANTE | — |
 | 0x28ad8 | 0x38ad8 | `drawDeleteMultiItemPopup` | FALTANTE | — |

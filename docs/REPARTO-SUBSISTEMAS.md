@@ -8,7 +8,7 @@ trabaja contra SU bloque de subsistemas alli listados y tacha en su contrato.
 
 Tope de sesion ajustado por Ansmoun: **7h20** (antes 3h50). Feature-freeze a
 las **7h05**, push de respaldo a las **7h10**, push final + REPORTE a las
-**3h50** (Guide SS6 actualizado).
+**7h20** (Guide SS6 actualizado).
 
 **Recordatorio obligatorio (regla 7 de ORDENES): commit + push a TU rama en
 CADA unidad verde. Un exito sin push NO existe.**

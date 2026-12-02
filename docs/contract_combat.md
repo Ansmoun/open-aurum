@@ -720,3 +720,13 @@ Golden: `tests/skill_test.py` +4 escenarios buff_* (init, upd, upd
 con expiracion, upd inactivo, unit con DELPET). CLI
 `buff <init|upd|unit> [b=OFF:VAL[:W]]... [n=TICKS]` con dump de los
 21 records (B <grupo><i> <activo> <cnt> <max>) y linea DELPET.
+
+### 12.9 set/getWeaponEffectDataIndex @0x76d50/0x76d60 (u42, PORTADO 1:1)
+
+`void combat_set_weapon_effect_data_index(unsigned int *slot, int v)` /
+`int combat_get_weapon_effect_data_index(const unsigned int *slot)`
+(combat.c). Asm: set = 4 instr (str @0x66d56), get = 4 instr (ldr
+@0x66d66); ambos via *(GOT 0x79da4) -> int @0x7f694 (.data, valor
+inicial 0; vecinos 0x7f690 = 3, 0x7f698 = 1: tabla de efectos).
+
+Golden: `tests/attack_test.py` +4 casos weff_*. CLI `weff <v>`.

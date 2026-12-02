@@ -178,6 +178,10 @@ int combat_within_range(int x1, int y1, int x2, int y2);
 /* hitElementDamage @0x57664 (ELF 0x47664). */
 int combat_hit_element_damage(int a, int b, int c, int d, int elem);
 
+/* set/getWeaponEffectDataIndex @0x76d50/0x76d60 (ELF 0x66d50/0x66d60). */
+void combat_set_weapon_effect_data_index(unsigned int *slot, int v);
+int combat_get_weapon_effect_data_index(const unsigned int *slot);
+
 /* closeUnitBetweenPoint @0x57cfc: 1 si (ux,uy) cae dentro de la caja
  * (px,py,w,h) (replica literal del truco de signo del original). */
 unsigned combat_close_unit_between_point(int px, int py, int w, int h,

@@ -1327,6 +1327,79 @@ def main():
         assert got == want, ("wearchk", case, got, want)
         checks += 1
 
+    # sortInventory @0x629d8. sort <mode> <id_0> ... <id_n-1>
+    # (los ids se escriben en el campo 0 (s16) de cada record y cur = n;
+    # la salida es el arr de indices tras ordenar).
+    def mirror_sort(mode, vals):
+        cfg = {0: (1, 0), 1: (2, 1), 2: (2, 1), 3: (2, 1), 5: (2, 1)}
+        if mode not in cfg:
+            return None
+        start, bound = cfg[mode]
+        count = len(vals)
+        arr = list(range(count))
+        outer = (count - 1) & 0xFFFF
+        while True:
+            so = outer - 0x10000 if outer >= 0x8000 else outer
+            if not (so > bound):
+                break
+            i = start
+            while True:
+                si = i - 0x10000 if i >= 0x8000 else i
+                if si == so:
+                    break
+                a = arr[i]
+                b = arr[i + 1]
+                ka = vals[a]
+                kb = vals[b]
+                if ka > kb:
+                    arr[i] = b
+                    arr[i + 1] = a
+                i += 1
+            outer = (outer - 1) & 0xFFFF
+        return arr
+
+    sort_cases = [
+        (0, [50, 30, 40, 10]),
+        (0, [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]),
+        (0, [5, -5, 12, 12, 0, -5, 7, 99, 3, -1, 40]),
+        (0, [5]),
+        (0, [5, 3]),
+        (0, []),
+        (1, [50, 30, 40, 10, 20]),
+        (1, [1, 2, 3]),
+        (1, [7, 7, 7, 7, 1, 1, 9]),
+        (1, [-100, 200, -100, 0, 55, 55, -1]),
+        (1, [4, 4]),
+        (1, [9]),
+        (1, []),
+        (2, [80, 60, 70, 10, 30, 30, -20]),
+        (2, [1, 2, 3, 4]),
+        (2, [0, 0, 0, 1]),
+        (2, [5, 4]),
+        (2, []),
+        (3, [33, -33, 44, -44, 0, 11]),
+        (3, [2, 1, 1, 2]),
+        (3, [6, 6]),
+        (3, []),
+        (5, [30, 10, 20]),
+        (5, [1, 1, 1]),
+        (5, [-1, -2, -3]),
+        (5, [7, 7]),
+        (5, []),
+        (4, [9, 1, 5]),
+        (6, [3, 2, 1]),
+        (-1, [8, 8, 1]),
+    ]
+    for mode, vals in sort_cases:
+        got = run("sort", mode, *vals)
+        arr = mirror_sort(mode, vals)
+        if arr is None:
+            want = "-" + "".join(" %d" % v for v in vals)
+        else:
+            want = "%d" % mode + "".join(" %d" % v for v in arr)
+        assert got == want, ("sort", mode, vals, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

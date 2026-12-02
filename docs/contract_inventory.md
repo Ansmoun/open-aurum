@@ -601,3 +601,46 @@ Total test: 3346 checks OK (3321 previos + 25).
 - `python3 tests/inventory_test.py` -> 3346 checks OK.
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## SS9 - B2 u9: sortInventory @0x629d8 (2026-12-02, BRAVO)
+
+`void sortInventory(int mode)` - ELF 0x629d8 (Ghidra 0x729d8, 154 lineas).
+
+Port: `inven_sort_inventory(int mode)` en `port/src/inventory.c`; arrays y
+aux3 en el mismo fichero; prototipos y contract en `port/src/inventory.h`.
+
+Descubrimientos:
+- Switch de entrada: `cmp r0,#5; bls` @0x629e0 + `bl __gnu_thumb1_case_uhi`
+  @0x6e9a4; tabla uhi en lr = 0x629ea (6 entradas: 50, 39, 28, 17, 440, 6
+  -> 0x62a4e main, 0x62a38 stuff, 0x62a22 card, 0x62a0c stash, 0x62d5a
+  ret, 0x629f6 aux3). Ghidra decarto el bloque del caso aux3.
+- Cada modo ordena un array de indices s16 (sort-arr) ascendente por el
+  id s16 (offset 0) del record apuntado, con burbuja de contadores u16:
+  init `arr[i] = i` para `i < (s8)count`; `outer = (u16)(count-1)`;
+  mientras `(s16)outer > bound`: for `(i = start; (short)i != (s16)outer;
+  i++)` comparando `key(arr[i]) > key(arr[i+1])` -> swap; `outer--`.
+- Mode 0 (main): bound 0, start 1. Modes 1/2/3/5: bound 1, start 2 ->
+  QUIRK: posiciones 0 (y 1) del arr quedan fijas (arr[0]=0, arr[1]=1).
+- QUIRK card: el sort-arr de card @0x11ca62 solo tiene 96 s16 hasta el
+  sort-arr de stuff @0x11cb22, aunque cardInvenMaxSize = 104. Con
+  card_cur > 96 el asm original invadiria el arr de stuff. El port
+  declara 96; los golden no prueban card cur > 96.
+- Globals nuevas (todas .bss, ver docs/globals.md): 5 sort-arrs
+  (0x11cb62/0x11cb22/0x11ca62/0x11c9e2/0x11c9dc), inventario aux3 de 3
+  records (count 0x11e731 init 0 @0x53824; records 0x11e732, 3x0x6a,
+  cierra exacto en equipMaxSize 0x11e870). Escritor de aux3_cur_size no
+  localizado en el ELF (solo se lee aqui).
+- Callers: removeCopyItem @0x72d60 y deleteMultiItemPopupKey llaman con
+  mode 0 (main). getSortIndex @0x730d4 (lector del sort-arr) NO portado
+  en esta unidad.
+
+Golden: modo `sort <mode> <id_0..id_n-1>` (escribe ids en offset 0 de
+cada record, cur = n, imprime el sort-arr resultante); 30 casos (5 modos
+x escenarios con duplicados/negativos/bordes + passthrough de modes
+4/6/-1). Espejo Python independiente con la misma burbuja u16.
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3376 checks OK (3346+30).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

@@ -539,6 +539,51 @@ int main(int argc, char **argv)
         printf("\n");
         return 0;
     }
+    if (!strcmp(argv[1], "sort") && argc >= 3) {
+        int mode = atoi(argv[2]);
+        int nvals = argc - 3;
+        unsigned char *recs;
+        unsigned char *curp;
+        short *arr;
+        int maxn, i;
+
+        switch (mode) {
+        case 0: recs = inven_main[0]; curp = &inven_main_cur_size;
+                arr = inven_sort_main; maxn = INVEN_MAIN_SLOTS; break;
+        case 1: recs = inven_stuff[0]; curp = &inven_stuff_cur_size;
+                arr = inven_sort_stuff; maxn = INVEN_STUFF_SLOTS; break;
+        case 2: recs = inven_card[0]; curp = &inven_card_cur_size;
+                arr = inven_sort_card; maxn = 96; break;
+        case 3: recs = inven_stash[0]; curp = &inven_stash_cur_size;
+                arr = inven_sort_stash; maxn = 64; break;
+        case 5: recs = inven_aux3[0]; curp = &inven_aux3_cur_size;
+                arr = inven_sort_aux3; maxn = 3; break;
+        default:
+            printf("-");              /* modo 4 / >5: sin efecto */
+            for (i = 0; i < nvals; i++)
+                printf(" %d", atoi(argv[3 + i]));
+            printf("\n");
+            return 0;
+        }
+        if (nvals > maxn)
+            return 2;
+        memset(recs, 0, (size_t)maxn * INVEN_RECORD_STRIDE);
+        for (i = 0; i < nvals; i++) {
+            int v = atoi(argv[3 + i]);
+
+            recs[i * INVEN_RECORD_STRIDE] = (unsigned char)(v & 0xFF);
+            recs[i * INVEN_RECORD_STRIDE + 1] =
+                (unsigned char)((v >> 8) & 0xFF);
+        }
+        memset(arr, 0xEE, (size_t)maxn * sizeof(short));
+        *curp = (unsigned char)nvals;
+        inven_sort_inventory(mode);
+        printf("%d", mode);
+        for (i = 0; i < nvals; i++)
+            printf(" %d", arr[i]);
+        printf("\n");
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

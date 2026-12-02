@@ -1269,3 +1269,87 @@ common:
         return 0;
     }
 }
+
+/* ===== SS9 - u9: sortInventory @0x629d8 ===== */
+
+short inven_sort_main[INVEN_MAIN_SLOTS];    /* 0x11cb62 */
+short inven_sort_stuff[INVEN_STUFF_SLOTS];  /* 0x11cb22 */
+short inven_sort_card[96];                  /* 0x11ca62 */
+short inven_sort_stash[64];                 /* 0x11c9e2 */
+short inven_sort_aux3[3];                   /* 0x11c9dc */
+unsigned char inven_aux3_cur_size;          /* 0x11e731 */
+unsigned char inven_aux3[3][INVEN_RECORD_STRIDE]; /* 0x11e732 */
+
+static int inven_sort_key(const unsigned char *recs, int idx)
+{
+    int off = idx * 0x6a;                       /* muls rX,rX,#0x6a */
+
+    return (short)((unsigned)recs[off] |
+                   ((unsigned)recs[off + 1] << 8));  /* ldrsh @0x62aaa */
+}
+
+void inven_sort_inventory(int mode)
+{
+    const unsigned char *recs;
+    short *arr;
+    int count, start, bound;
+    unsigned outer;
+    int i;
+
+    switch (mode) {                             /* case_uhi @0x629e6 */
+    case 0:                                     /* 0x62a4e */
+        arr = inven_sort_main;
+        recs = (const unsigned char *)inven_main;
+        count = (signed char)inven_main_cur_size;
+        start = 1;
+        bound = 0;
+        break;
+    case 1:                                     /* 0x62a38 */
+        arr = inven_sort_stuff;
+        recs = (const unsigned char *)inven_stuff;
+        count = (signed char)inven_stuff_cur_size;
+        start = 2;
+        bound = 1;
+        break;
+    case 2:                                     /* 0x62a22 */
+        arr = inven_sort_card;
+        recs = (const unsigned char *)inven_card;
+        count = (signed char)inven_card_cur_size;
+        start = 2;
+        bound = 1;
+        break;
+    case 3:                                     /* 0x62a0c */
+        arr = inven_sort_stash;
+        recs = (const unsigned char *)inven_stash;
+        count = (signed char)inven_stash_cur_size;
+        start = 2;
+        bound = 1;
+        break;
+    case 5:                                     /* 0x629f6 */
+        arr = inven_sort_aux3;
+        recs = (const unsigned char *)inven_aux3;
+        count = (signed char)inven_aux3_cur_size;
+        start = 2;
+        bound = 1;
+        break;
+    default:                                    /* mode 4 / >5 -> 0x62d5a */
+        return;
+    }
+    for (i = 0; (short)i < count; i++)          /* init @0x62a64 */
+        arr[i] = (short)i;
+    outer = (unsigned short)(count - 1);        /* subs @0x62a76 */
+    while ((short)outer > bound) {              /* cmp/bgt @0x62ae6 */
+        for (i = start; (short)i != (short)outer; i++) {  /* @0x62ad6 */
+            short a = arr[i];                   /* ldrh [r3,#2]/[r3,#4] */
+            short b = arr[i + 1];
+            int ka = inven_sort_key(recs, a);
+            int kb = inven_sort_key(recs, b);
+
+            if (ka > kb) {                      /* cmp/ble @0x62ab2 */
+                arr[i] = b;                     /* strh @0x62ac2 */
+                arr[i + 1] = a;                 /* strh @0x62ac4 */
+            }
+        }
+        outer = (unsigned short)(outer - 1);    /* subs @0x62ae0 */
+    }
+}

@@ -475,4 +475,77 @@ extern unsigned short inven_wear_min_lvl[4];        /* 0x11c59e.. */
 int inven_check_wear_item(const unsigned char *rec, int param_2,
                           const InvenWearCheckEnv *env);
 
+/* ===== SS9 - u9: sortInventory @ELF 0x629d8 (Ghidra 0x729d8) =====
+ *
+ * void sortInventory(int mode)
+ *
+ * Ordena el array de indices de orden (short[]) de uno de los 5
+ * inventarios, ascendente por el campo id (s16 en offset 0) del record
+ * apuntado por cada indice. Switch de entrada: cmp r0,#5; bls @0x629e0
+ * + bl __gnu_thumb1_case_uhi @0x6e9a4 (tabla uhi en lr = 0x629ea,
+ * entradas {50,39,28,17,440,6} -> targets 0x62a4e(main), 0x62a38(stuff),
+ * 0x62a22(card), 0x62a0c(stash), 0x62d5a(ret), 0x629f6(aux3);
+ * Ghidra descarto el bloque de la tabla). Cada modo carga un triple
+ * (count u8, arr short*, records u8*) via 2-3 slots GOT (base 0x79eb4):
+ *   mode 0 main : count 0x123b49 (GOT 0x792e4), arr 0x11cb62
+ *                 (GOT 0x79d6c), records 0x123b4a (GOT 0x792e8);
+ *                 inner i desde 1, outer mientras (s16)r2 > 0.
+ *   mode 1 stuff: count 0x122e07 (GOT 0x794ac), arr 0x11cb22
+ *                 (GOT 0x79d68), records 0x122e08 (GOT 0x7961c);
+ *                 inner i desde 2, outer mientras (s16)r2 > 1.
+ *   mode 2 card : count 0x120645 (GOT 0x794b0), arr 0x11ca62
+ *                 (GOT 0x79d64), records 0x120646 (GOT 0x79314);
+ *                 inner 2, outer > 1.
+ *   mode 3 stash: count 0x11ebc3 (GOT 0x7988c), arr 0x11c9e2
+ *                 (GOT 0x79d60), records 0x11ebc4 (GOT 0x7977c);
+ *                 inner 2, outer > 1.
+ *   mode 5 aux3 : count 0x11e731 (GOT 0x79b80), arr 0x11c9dc
+ *                 (GOT 0x79d5c), records 0x11e732 (GOT 0x79b88);
+ *                 inner 2, outer > 1.
+ *   mode 4 y >5: retorno sin efecto (0x62d5a).
+ *
+ * Fases 1:1 (todas las comparaciones firmadas, contadores u16):
+ *   1) init: for (i = 0; (short)i < count; i++) arr[i] = (short)i
+ *      (strh/lsls-asrs cmp blt @0x62a64..0x62a74 y equivalentes).
+ *   2) outer = (u16)(count - 1) (subs @0x62a76); mientras
+ *      (s16)outer > bound:
+ *        for (i = start; (short)i != (s16)outer; i++) {
+ *          a = arr[i]; b = arr[i+1];
+ *          ka = (s16)records[a*0x6a + 0]; kb = (s16)records[b*0x6a + 0]
+ *          (ldrsh @0x62aaa/0x62aae); si ka > kb (cmp/ble @0x62ab2)
+ *          swap arr[i] <-> arr[i+1] (strh @0x62ac2/4).
+ *        }
+ *        outer = (u16)(outer - 1) (subs @0x62ae0).
+ *
+ * QUIRK: en main la posicion 0 del arr queda fija (0) y solo se ordena
+ * 1..count-1; en stuff/card/stash/aux3 las posiciones 0 y 1 quedan
+ * fijas y se ordena 2..count-1 (arr[0]=0 y arr[1]=1 siempre).
+ *
+ * QUIRK: el arr de card @0x11ca62 solo tiene 96 s16 hasta el arr de
+ * stuff @0x11cb22 (gap 0xc0) aunque cardInvenMaxSize = 104: con
+ * card_cur > 96 el asm original invadiria las 8 primeras entradas del
+ * arr de stuff. El port declara 96 (misma geometria); los golden no
+ * prueban card cur > 96.
+ *
+ * Globals nuevas: 5 arrays de orden + el inventario aux3 de 3 records
+ * (0x11e731 count u8 init 0 @0x53824 via GOT 0x79b80; 0x11e732 records
+ * 3x0x6a; 0x11e732 + 3*0x6a = 0x11e870 = equipMaxSize, geometria
+ * exacta). El escritor de aux3_cur_size no se localizo en el ELF
+ * (solo sortInventory modo 5 lo lee; init a 0 en initGamePlaying).
+ *
+ * NOTA: el asm carga count via DOBLE puntero (slot -> ptr al byte);
+ * el port usa los globals directos (convencion ya documentada).
+ * getSortIndex @0x730d4 (accesor de lectura del arr ordenado) NO esta
+ * portado en esta unidad.
+ */
+extern short inven_sort_main[INVEN_MAIN_SLOTS];    /* 0x11cb62 */
+extern short inven_sort_stuff[INVEN_STUFF_SLOTS];  /* 0x11cb22 */
+extern short inven_sort_card[96];                  /* 0x11ca62 */
+extern short inven_sort_stash[64];                 /* 0x11c9e2 */
+extern short inven_sort_aux3[3];                   /* 0x11c9dc */
+extern unsigned char inven_aux3_cur_size;          /* 0x11e731 */
+extern unsigned char inven_aux3[3][INVEN_RECORD_STRIDE]; /* 0x11e732 */
+
+void inven_sort_inventory(int mode);
+
 #endif

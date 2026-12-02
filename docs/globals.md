@@ -1684,3 +1684,10 @@ sumar los offsets negativos del literal pool de la funcion.
 | 0x11181c | Puntero a la unidad del heroe; checkWearItem lee (s16)unit[0x90] = nivel (GOT 0x79318). (+1) |
 | 0x11c4e1 | Tabla job-allow (u8, indexada por (s8)ITEM_DATA type); checkWearItem @0x2b888: 0 = item no equipable por clase (GOT 0x795a4). (+1) |
 | 0x11c59e/0x11c598/0x11c592/0x11c58c | Min-lvl u16 de los wear-groups 0x19/0x1a/0x1b/0x1c; checkWearItem los compara con equiplimitvalue (GOT 0x795f4..0x79600). (+1) |
+| 0x11cb62 | Sort-arr del inventario main (112 s16); sortInventory @0x629d8 modo 0 lo llena y ordena (GOT 0x79d6c). (+1) |
+| 0x11cb22 | Sort-arr del inventario stuff (32 s16); sortInventory modo 1 (GOT 0x79d68). (+1) |
+| 0x11ca62 | Sort-arr del inventario card (96 s16 hasta el arr de stuff en 0x11cb22; QUIRK: cardMaxSize = 104, con cur > 96 el asm original invadiria el arr de stuff); sortInventory modo 2 (GOT 0x79d64). (+1) |
+| 0x11c9e2 | Sort-arr del inventario stash (64 s16); sortInventory modo 3 (GOT 0x79d60). (+1) |
+| 0x11c9dc | Sort-arr del inventario aux3 (3 s16); sortInventory modo 5 (GOT 0x79d5c). (+1) |
+| 0x11e731 | Count (u8) del inventario aux3; init 0 @0x53824 (initGamePlaying, GOT 0x79b80). Solo sortInventory modo 5 lo lee; escritor no localizado en el ELF. (+1) |
+| 0x11e732 | Records del inventario aux3 (3x0x6a; 0x11e732 + 3*0x6a = 0x11e870 = equipMaxSize, geometria exacta); sortInventory modo 5 los usa como claves (GOT 0x79b88). (+1) |

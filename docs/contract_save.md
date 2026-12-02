@@ -356,3 +356,25 @@ Array base = \*(0x792dc) → 0x11c5ec itemIconImg (28 B, .dynsym #307) — MISMO
 
 **initItemFunction** (void, .dynsym #391 size 24): `memset (PLT 0x1ad10 → R_ARM_JUMP_SLOT @0x79ee8 memset)(m_anItemGroupTypeData, 0, 20)`.
 Global: 0x11c920 m_anItemGroupTypeData (20 B, .dynsym #2016). Slot GOT 0x79d58 → 0x11c920. Caller: 0x225b8 dentro de initFunction 0x225b0 (PORTADA, mystat.h).
+## §5 writeDataLong @ELF 0x496b8 (Ghidra 0x596b8) — PORTEADA (2026-12-02, BRAVO)
+
+- Firma asm: (r0 = lo, r1 = hi); 8 bytes en buf+pos (buf = *(GOT 0x79454),
+  pos = *(GOT 0x79468), literales 0x2fd90/0x2fd98 via pc @0x496ba-ce);
+  pos += 8 @0x498da-dc. Port: `save_write_data_long(SaveCtx*, uint32_t lo,
+  int32_t hi)` en save.c (convencion SaveCtx del lane).
+- Semantica 1:1 byte a byte (adds/adcs/bpl @0x496d2-0x498d4):
+  b0 = lo & 0xff (la rama negativa ((0xffffff00|(b-1))+1) es identidad
+  sobre el byte); b1 = ((0|0xff + lo) >> 8) & 0xff con carry en hi y
+  correccion -1 si hi+C < 0; b2 = anologo con mascara 0xffff y >> 0x10;
+  b3 = mascara 0x00ffffff, >> 0x18; b4 = (hi + C) & 0xff con C de
+  (0|0xffffffff + lo), correccion -1 si hi+C < 0; b5/b6 = mascaras
+  0xffffffff, extraccion aritmetica >> 8 / >> 0x10 con la misma
+  correccion; b7 = mascara 0xffffffff, asrs #0x18, SIN correccion.
+- QUIRK (FALLOS F8): con hi < 0 el original NO escribe el LE64 del par;
+  el port reproduce la corrupcion exacta. Para hi >= 0 equivale a LE64
+  (verificado: 0/100000 vectores aleatorios difieren del LE64).
+- Sin llamadores en extracted/pdc/ (solo INDEX.txt): funcion muerta del
+  original, porteada por completitud del lane B1.
+- Golden: save_golden.c comando `long <lo> <hi>`; espejo S2L en
+  tests/save_test.py (grupo hi>=0 vs LE64 + grupo hi<0 vs modelo del asm
+  + self-check de 1000 vectores). save_test: 1318 checks OK.

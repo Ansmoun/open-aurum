@@ -466,6 +466,9 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x89550 | **M2b unidad 4 (RESUELTO)**: ptr al array de niveles de blade (s8 por idx; lvl <= 0 -> getBladeDataValue devuelve -1); poblada en runtime -> NULL. |
 | 0x89c04 | **M2b unidad 4 (RESUELTO)**: ptr al array de slots de blade (u8 idx*3+k; slot == 2 suma el bonus k); poblada en runtime -> NULL. |
 | 0x89590 | **M2b unidad 4 (RESUELTO)**: ptr al array de bonuses de blade (s8 idx*3+k, se acumulan con &= 0xff por paso); poblada en runtime -> NULL. |
+| 0x8956c | **M2b u30 (RESUELTO)**: ptr a registros de blade por (skill,nivel): fila (0x14*idx + lvl - 1) x 0x10 B; tipo u16 @0xe usado por los casos 0-9 del dispatcher getBladeDataValue @0x6809c; poblada en runtime -> NULL. |
+| 0x8958c | **M2b u30 (RESUELTO)**: ptr; byte 0 = (s8) id de skill para la recursion del caso 4 de getBladeDataValue ((s8)ptr[0] -> llamada con which=3); poblada en runtime -> NULL. |
+| 0x899b8 | **M2b u30 (RESUELTO)**: ptr a sub-registros de blade (stride 0x1a, indexados por el id s16 de blade_tbl[idx*10+2]): +4 s16 (caso 6, clamp 0xc8) y +6 s16 (caso 7, clamp 0xf); poblada en runtime -> NULL. |
 | 0x89eb4 | ## 5. Globals runtime (base GOT 0x89eb4, valores de fichero) (+2) |
 
 ## 2. Offsets de unidad (stride 0x1e0) citados en el port

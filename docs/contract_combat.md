@@ -182,9 +182,10 @@ status sobre records.
   0x2f/0x30..0x38/0x3c/0x51 en los callers skillHitUnit/normalHitUnit
   (sin efecto con tablas NULL) y el llamador de updateMissile (probable
   puntero de funcion; no resuelto en el binario, no se cablea al loop).
-- **Blade (§12)**: getBladeDataValue casos 0-1/3-9 del dispatcher
-  @0x680d8 sin portar (solo caso 2); tablas *(0x895bc)/(*(0x897f0)/
-  *(0x897f8)/(*(0x89550)/(*(0x89c04)/(*(0x89590) pobladas en runtime
+- **Blade (§12)**: getBladeDataValue dispatcher COMPLETO (casos 0-9)
+  PORTADO 1:1 (agent-alfa u30, ver §12); tablas *(0x895bc)/(*(0x897f0)/
+  *(0x897f8)/(*(0x89550)/(*(0x89c04)/(*(0x89590)/(*(0x8956c)/
+  (*(0x8958c)/(*(0x899b8) pobladas en runtime
   (slots a 0 en el ELF, escritor no resuelto) -> NULL en rayapp;
   setBaseWeaponEffect @0x57712 sin portar (hook NULL).
 - **M2c (AI enemiga)**: solo queda la jumptable de updateGamePlaying (M4);
@@ -427,12 +428,30 @@ BL del .text: UNA llamada desde normalHitUnit @0x622b6 (ya portada en
 M2a; hook `set_blade_skill_effect` del CombatEnv, hoy cableado en
 rayapp.c con g_blenv).
 
-- **getBladeDataValue @0x6809c (solo caso 2)**: prologo idx < 0 ->
-  -1 (@0x680a4-08), nivel s8 *(0x89550)[idx] <= 0 -> -1 (@0x680aa-b8);
-  caso 2 @0x68158: acc u8 suma bonus *(0x89590)[idx*3+k] donde slot
-  *(0x89c04)[idx*3+k] == 2 (k = 0..2), retorno `(s8)acc + 1`
-  (@0x681a8-ae; saturacion u8 -> negativo, cubierto en golden).
-  Deuda: casos 0-1/3-9 del dispatcher case_uhi @0x680d8 (lr 0x680dc).
+- **getBladeDataValue @0x6809c (dispatcher COMPLETO, casos 0-9)**:
+  prologo idx < 0 -> -1 (@0x680a4-08), nivel (s8)*(0x89550)[idx] <= 0 ->
+  -1 (@0x680aa-b8); type = u16 de rec *(0x8956c)[0x14*idx + lvl - 1]
+  @0xe (@0x680bc-c8, stride 0x10); (u32)which > 9 -> 0 (@0x680d0-d4).
+  Dispatch por tabla de halfwords EMBEBIDA en 0x680dc..0x680f0 (thunk
+  bl 0x7e9a4: target = 0x680dc + 2*hw[case]; casos 0..9 -> 0x680f0/
+  0x681b0/0x68158/0x68206/0x682ac/0x6831e/0x683a4/0x68420/0x68498/
+  0x684b0). Comunes: acc u8 = suma de bonus *(0x89590)[idx*3+k] donde
+  (s8)slot *(0x89c04)[idx*3+k] == which, con &= 0xff por paso.
+  - caso 0 @0x680f0: (s16)type*10 + 0x2fc + (s8)acc*0x190.
+  - caso 1 @0x681b0: (s8)acc (sin +1). Caso 2 @0x68158: (s8)acc + 1.
+  - caso 3 @0x68206: x = (s16)((s8)acc + type); r6 = (x*27)/10;
+    r6 += (s16)(x/30) * (s16)(x/5) + 3x; r4 = (r6*18 + 0x69 + 0xff)/10;
+    retorno r4 + (r4*30)/100. Helper blx 0x7e9b8 = __aeabi_idiv
+    (veneer ARM; division con signo TRUNCANDO A CERO — mirror con tdiv,
+    no floor). Caso 4 @0x682ac: recursion getBladeDataValue((s8)
+    *(0x8958c)[0], 3); base = (res*4)/10 + 5; + (s8)acc*5.
+  - caso 5 @0x6831e: v = (s16)((s8)acc + type); (18*(v+2)^2)/10 + 0x64.
+  - casos 6 @0x683a4 / 7 @0x68420: base = (s16)sub[(s16)blade_tbl
+    [idx*10+2]*0x1a + (4 o 6)] con sub = *(0x899b8); + (s8)acc*10;
+    clamp superior 0xc8 (caso 6) / 0xf (caso 7).
+  - caso 8 @0x68498: (s16)blade_tbl[idx*10+4] + (lvl-1)*15.
+  - caso 9 @0x684b0: (s16)type.
+  Golden: 13 casos nuevos bdv_c0..bdv_cneg (48 checks en blade_test).
 - **getBladeSkillValue @0x684cc**: v = getBladeDataValue(idx, 2)
   (bl @0x684d2, r1 = 2); tipo = s16 blade_tbl[idx*10+8] @0x684e6;
   case_uqi @0x684ee (lr 0x684f2): 0 -> v*2+5 (@0x684f6), 1 ->

@@ -803,3 +803,28 @@ Verificacion:
 - `python3 tests/inventory_test.py` -> 3445 checks OK (3426+19).
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## 13. SS13 (u13): checkUseStatInit
+
+Funcion (ELF; forma Ghidra +0x10000):
+
+- checkUseStatInit @0x635b4 -> inven_check_use_stat_init (void):
+  sel = (s8)CLASE DEL HEROE 0x11c5a1 (GOT 0x794a4, ya documentada);
+  cur = CLASS_BASE_STAT_DATA 0x100460 (GOT 0x79a9c, ya documentada,
+  short*) + clase*0xc (muls #0xc @0x635ce; entrada de 4 shorts de
+  stats base por clase). Devuelve 1 si ALGUNO de los 4
+  requerimientos (s16 en 0x11c59c/0x11c596/0x11c590/0x11c58a, GOTs
+  0x79708/0x79710/0x79718/0x79720; fuentes del espejo del menu
+  in-game 0x11c580-86) es > cur[0..3] (comparaciones en orden con
+  salida temprana @0x635d8/0x635ea/0x635fa/0x6360a); 0 si no
+  (@0x6360e). Return truncado a u8. Sin globals nuevas: todas ya
+  estaban en docs/globals.md (se actualizo su lector).
+Golden: modo `usinit <sel> <nentries> <4 shorts x entry> <req0..3>`
+(11 casos: entra por cada uno de los 4 reqs, frontera ==, sel que
+indexa la tabla, negativos). Espejo Python independiente.
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3456 checks OK (3445+11).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

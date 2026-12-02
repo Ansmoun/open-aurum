@@ -394,6 +394,27 @@ static int run_equiptouch_mode(int argc, char **argv)
     return 0;
 }
 
+/* ---- modo unidad 10 (getEquipPosX/getEquipPosY @0x40e90/0x40eb4) ----
+ * ingm eqpos <px> <py> <d> <sel>
+ *
+ * px/py: params 1 (r0) de X/Y. d: param 2 (r1, comun; asrs #1 con
+ * signo). sel: param 3 (r2, comparado unsigned vs 3). */
+static int run_eqpos_mode(int argc, char **argv)
+{
+    int v[4], i;
+
+    if (argc != 6) {
+        fprintf(stderr, "uso: %s eqpos px py d sel\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 4; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    printf("x=%d y=%d\n",
+           ingamemenu_get_equip_pos_x(v[0], v[2], v[3]),
+           ingamemenu_get_equip_pos_y(v[1], v[2], v[3]));
+    return 0;
+}
+
 static int run_touch_mode(int argc, char **argv)
 {
     InGameMenu *m;
@@ -732,6 +753,8 @@ int main(int argc, char **argv)
         return run_stashtouch_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "equiptouch") == 0)
         return run_equiptouch_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "eqpos") == 0)
+        return run_eqpos_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

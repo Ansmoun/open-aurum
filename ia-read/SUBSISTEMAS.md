@@ -31,7 +31,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | EFECTOS/PARTICULAS | 30 | 5 | 25 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 82 | 35 | 0 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 27 | 27 | 0 | 0 |
-| INVENTARIO/EQUIPO | 67 | 44 | 23 | 0 | 0 |
+| INVENTARIO/EQUIPO | 67 | 46 | 21 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 21 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 9 | 0 | 26 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **581** | **444** | **302** | **165** |
+| **TOTAL** | **1492** | **583** | **442** | **302** | **165** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -574,7 +574,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5f9b8 | 0x6f9b8 | `stripItem` | FALTANTE | — |
 | 0x63150 | 0x73150 | `useItem` | FALTANTE | — |
 
-### INVENTARIO/EQUIPO — 67 funciones (portadas 44, faltantes 23)
+### INVENTARIO/EQUIPO — 67 funciones (portadas 46, faltantes 21)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -609,8 +609,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x64cec | 0x74cec | `getEquipGroupItemId` | PORTADA | inventory.c |
 | 0x639c4 | 0x739c4 | `getEquipItemPosFromInvenItem` | PORTADA | inventory.c |
 | 0x64a34 | 0x74a34 | `getEquipItemWithEnemyLevel` | PORTADA | inventory.c |
-| 0x30e90 | 0x40e90 | `getEquipPosX` | FALTANTE | — |
-| 0x30eb4 | 0x40eb4 | `getEquipPosY` | FALTANTE | — |
+| 0x30e90 | 0x40e90 | `getEquipPosX` | PORTADA | u28 agent/bravo |
+| 0x30eb4 | 0x40eb4 | `getEquipPosY` | PORTADA | u28 agent/bravo |
 | 0x4f214 | 0x5f214 | `getInvenCooltimeCounter` | PORTADA | inventory.c |
 | 0x62930 | 0x72930 | `getItemInvenType` | PORTADA | inventory.c, inventory.h, main.c … |
 | 0x28334 | 0x38334 | `getMainInvenItemIndex` | PORTADA | inventory.c |

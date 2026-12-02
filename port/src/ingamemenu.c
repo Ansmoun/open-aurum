@@ -2043,3 +2043,42 @@ void ingamemenu_equip_item_touch(InGameMenu *m)
         return;                             /* blt 0x46170 @0x4615e..60 */
     do_biw_touch2(m, m->screen_a + 0xa, 0x1e); /* @0x46162..6c */
 }
+
+/* ---- unidad 10: getEquipPosX/getEquipPosY @0x40e90/0x40eb4 (Ghidra) ---- */
+
+/* getEquipPosX @0x40e90 (ELF 0x30e90..0x30eb2), push {lr}; case_uqi bl
+ * 0x7e990 @0x40e9c con lr = 0x40ea0, tabla @0x30ea0 = 02 02 05 07 ->
+ * sel 0,1 -> 0x40ea4, sel 2 -> 0x40eaa, sel 3 -> 0x40eae;
+ * `cmp r2,#3; bhi` @0x40e96..98 -> return 0. */
+int ingamemenu_get_equip_pos_x(int px, int d, int sel)
+{
+    if ((unsigned)sel > 3)                  /* cmp #3; bhi 0x40eb2 */
+        return 0;                           /* movs r0,#0 @0x40e94 */
+    switch (sel) {                          /* case_uqi @0x30ea0 */
+    case 0:
+    case 1:
+        return px + (d >> 1);               /* asrs r1,#1; adds @0x40ea4..a6 */
+    case 2:
+        return px - 7;                      /* subs r0,r3,#7 @0x40eaa */
+    default:
+        return px + d + 7;                  /* adds r3,r1; adds #7 @0x40eae..b0 */
+    }
+}
+
+/* getEquipPosY @0x40eb4 (ELF 0x30eb4..0x30ed6), push {lr}; case_uqi bl
+ * 0x7e990 @0x40ec0 con lr = 0x40ec4, tabla @0x30ec4 = 02 04 07 07 ->
+ * sel 0 -> 0x40ec8, sel 1 -> 0x40ecc, sel 2,3 -> 0x40ed2;
+ * `cmp r2,#3; bhi` @0x40eba..bc -> return 0. */
+int ingamemenu_get_equip_pos_y(int py, int d, int sel)
+{
+    if ((unsigned)sel > 3)                  /* cmp #3; bhi 0x40ed6 */
+        return 0;                           /* movs r0,#0 @0x40eb8 */
+    switch (sel) {                          /* case_uqi @0x30ec4 */
+    case 0:
+        return py - 7;                      /* subs r0,r3,#7 @0x40ec8 */
+    case 1:
+        return py + d + 7;                  /* adds r3,r1; adds #7 @0x40ecc..ce */
+    default:
+        return py + (d >> 1);               /* asrs r1,#1; adds @0x40ed2..d4 */
+    }
+}

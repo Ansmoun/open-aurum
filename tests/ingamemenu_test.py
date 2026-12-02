@@ -2346,6 +2346,51 @@ def main():
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 
+    # ------------------- unidad 10: getEquipPosX/Y @0x30e90/0x30eb4
+    # Helpers puros con case_uqi (tabla X @0x30ea0 = 02 02 05 07, Y
+    # @0x30ec4 = 02 04 07 07; cmp #3 bhi -> 0). d es el param 2 (r1,
+    # comun a X/Y): casos con d negativo ejercitan el asrs #1 con signo.
+    def s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v & 0x80000000 else v
+
+    def eqpos_pair(px, py, d, sel):
+        if (sel & 0xFFFFFFFF) > 3:
+            return (0, 0)
+        if sel in (0, 1):
+            x = s32(px + (d >> 1))
+        elif sel == 2:
+            x = s32(px - 7)
+        else:
+            x = s32(px + d + 7)
+        if sel == 0:
+            y = s32(py - 7)
+        elif sel == 1:
+            y = s32(py + d + 7)
+        else:
+            y = s32(py + (d >> 1))
+        return (x, y)
+
+    EQPOS = [
+        (0x3e, 0x3c, 0x35, 0), (0x3e, 0x3c, 0x35, 1),
+        (0x3e, 0x3c, 0x35, 2), (0x3e, 0x3c, 0x35, 3),
+        (0x3e, 0x3c, -9, 0), (0x3e, 0x3c, -9, 1),
+        (0x3e, 0x3c, -9, 2), (0x3e, 0x3c, -9, 3),
+        (0x3e, 0x3c, -1, 1), (0x3e, 0x3c, 0x7fffffff, 3),
+        (-100, -7, 0x35, 0), (0x7fff, -0x8000, -0x8000, 1),
+        (0, 0, 0, 2), (0x3e, 0x3c, 0x35, 4), (0x3e, 0x3c, 0x35, 0xff),
+        (0x3e, 0x3c, 0x35, -1), (0x3e, 0x3c, 0x35, -0x8000),
+    ]
+    for case in EQPOS:
+        (px, py, d, sel) = case
+        r = subprocess.run([BIN, "eqpos", str(px), str(py), str(d),
+                            str(sel)], capture_output=True, text=True)
+        assert r.returncode == 0, (case, r.stderr)
+        got = parse(r.stdout)
+        x, y = eqpos_pair(px, py, d, sel)
+        assert got == {"x": x, "y": y}, (case, got, (x, y))
+        checks += 1
+
     print("ingamemenu golden: %d checks OK" % checks)
     return 0
 

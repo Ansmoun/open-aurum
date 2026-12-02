@@ -459,5 +459,7 @@ void ingamemenu_stash_key(InGameMenu *m);
 /* inGameMenuStashTouch @0x4c808 (Ghidra; ELF 0x3c808), unidad 8. */
 void ingamemenu_stash_touch(InGameMenu *m);
 void ingamemenu_equip_item_touch(InGameMenu *m);
+int ingamemenu_get_equip_pos_x(int px, int d, int sel);
+int ingamemenu_get_equip_pos_y(int py, int d, int sel);
 
 #endif

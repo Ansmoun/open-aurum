@@ -919,3 +919,30 @@ changeInGameMenu @0x3cbb0, play @0x68a20, buttonInfoWindowTouch2
   -128..127). Suite: 701 checks OK (677 + 24).
 - **PENDIENTE**: el draw de la pantalla equip-item (draw-heavy, regla
   6); QUICKSLOTS (2/10 portados) como siguiente frente de la lane B2.
+
+## 15. Unidad 10: getEquipPosX/getEquipPosY @0x40e90/0x40eb4 (ELF 0x30e90..0x30eb2 / 0x30eb4..0x30ed6)
+
+Par de helpers puros de posicionamiento de la pantalla equip-item (sin
+globals, sin llamadas salvo case_uqi @0x7e990; probables inlined del
+original en drawInGameMenuEquipItem y origen de la matematica de rects
+de la unidad 9). Firma: (param1 r0, param2/d r1, sel r2).
+
+- **getEquipPosX** @0x40e90: `push {lr}; adds r3,r0,#0; movs r0,#0;
+  cmp r2,#3; bhi 0x40eb2` — sel (unsigned) > 3 -> return 0. case_uqi
+  bl 0x7e990 @0x40e9c con lr = 0x40ea0; tabla @ELF 0x30ea0 = bytes 02
+  02 05 07 -> sel 0,1 -> 0x40ea4 (`asrs r1,#1; adds r0,r3,r1` = p1 +
+  (d >> 1) aritmetico), sel 2 -> 0x40eaa (`subs r0,r3,#7`), sel 3 ->
+  0x40eae (`adds r3,r3,r1; adds r0,r3,#7` = p1 + d + 7). `pop {pc}`
+  @0x40eb2.
+- **getEquipPosY** @0x40eb4: misma estructura; tabla @ELF 0x30ec4 =
+  bytes 02 04 07 07 -> sel 0 -> 0x40ec8 (`subs #7`), sel 1 -> 0x40ecc
+  (`adds r3,r3,r1; adds #7`), sel 2,3 -> 0x40ed2 (`asrs r1,#1;
+  adds`). `pop {pc}` @0x40ed6.
+- **Port**: `ingamemenu_get_equip_pos_x/y` (port/src/ingamemenu.c
+  unidad 10, API publica para el draw futuro). Sin AVISOs (funciones
+  puras; el overflow de 32 bits en p1 + d + 7 es bug-compatible con el
+  binario y cubierto en el golden con d = 0x7fffffff).
+- **Golden**: modo `eqpos` de tests/ingamemenu_golden.c (argc 6: px py
+  d sel) + 17 casos en tests/ingamemenu_test.py (sel 0..3, d negativo
+  para el asrs con signo, overflow 32 bits, sel fuera de rango 4/0xff/
+  -1/-0x8000 -> 0). Suite: 718 checks OK (701 + 17).

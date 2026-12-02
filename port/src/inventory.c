@@ -1738,3 +1738,37 @@ int inven_get_sort_index(int idx)
         idx = (unsigned short)inven_sort_main[(unsigned int)idx];
     return (short)idx;                                  /* @0x630ea..ec */
 }
+
+/* ===================== SS13 (u13): checkUseStatInit ==================== */
+
+unsigned char inven_use_stat_sel;            /* 0x11c5a1 (GOT 0x794a4) */
+short *inven_use_stat_cur;                   /* 0x100460 (GOT 0x79a9c) */
+short *inven_use_req3;                       /* 0x11c58a (GOT 0x79720) */
+short *inven_use_req2;                       /* 0x11c590 (GOT 0x79718) */
+short *inven_use_req1;                       /* 0x11c596 (GOT 0x79710) */
+short *inven_use_req0;                       /* 0x11c59c (GOT 0x79708) */
+
+/* checkUseStatInit @0x635b4 (ELF, Thumb, verificado con capstone):
+ *   sel = (s8)*(u8*)0x11c5a1; cur = (short*)((char*)*(0x100460) +
+ *   sel*0xc) (muls r2,#0xc @0x635ce). Comparaciones en orden:
+ *   (s16)*req0 @0x11c59c > cur[0] -> return 1 (@0x635d8); (s16)*req1
+ *   @0x11c596 > cur[1] -> 1 (@0x635ea); (s16)*req2 @0x11c590 >
+ *   cur[2] -> 1 (@0x635fa); (s16)*req3 @0x11c58a > cur[3] -> 1
+ *   (@0x6360a); si no -> 0 (@0x6360e). Return truncado a u8.
+ *   Tabla: entrada de 12 bytes = 4 shorts (cur0..cur3) por slot. */
+int inven_check_use_stat_init(void)
+{
+    int sel = (signed char)inven_use_stat_sel;          /* @0x635c4..cc */
+    const short *cur = (const short *)((const char *)inven_use_stat_cur
+                                        + sel * 0xc);
+
+    if ((short)*inven_use_req0 > cur[0])                /* @0x635d8..da */
+        return 1;
+    if ((short)*inven_use_req1 > cur[1])                /* @0x635ea..ec */
+        return 1;
+    if ((short)*inven_use_req2 > cur[2])                /* @0x635fa..fc */
+        return 1;
+    if ((short)*inven_use_req3 > cur[3])                /* @0x6360a..0c */
+        return 1;
+    return 0;                                           /* @0x6360e */
+}

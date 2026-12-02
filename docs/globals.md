@@ -13,7 +13,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | direccion | evidencia (linea(s) que la citan) |
 |---|---|
 | 0x100241 | \| 10 \| Seleccion de personaje no respeta la original \| **RESUELTO (1:1, lote seleccion)**: `port/src/selecthero.{c,h}` = estado 0x17 de gameMenuStatus |
-| 0x100460 | 0x79a9c -> CLASS_BASE_STAT_DATA @0x100460 (consumidor localizado). |
+| 0x100460 | 0x79a9c -> CLASS_BASE_STAT_DATA @0x100460. Entradas de 12 bytes = 4 shorts de stats base por clase; checkUseStatInit @0x635b4 lee la entrada clase*0xc (GOT 0x79a9c) y la compara con los reqs 0x11c59c/96/90/8a. Port: inven_use_stat_cur (port/src/inventory.c). (+1) |
 | 0x10049c | - Slots: 0x799b8 -> CHAR_DATA @0x10049c (stride 0x1a: +0 kind u8, +2 u16 |
 | 0x100a0e | - Shake: 0x100a0e (flag), 0x100a0f (amplitud, cap 2), 0x1da100 (signo). (+2) |
 | 0x100a0f | - Shake: 0x100a0e (flag), 0x100a0f (amplitud, cap 2), 0x1da100 (signo). (+2) |
@@ -85,10 +85,10 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11c582 | M3 unidad 1: ver 0x11c580. (+1) |
 | 0x11c584 | M3 unidad 1: ver 0x11c580. (+1) |
 | 0x11c586 | M3 unidad 1: ver 0x11c580. (+1) |
-| 0x11c58a | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
-| 0x11c590 | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
-| 0x11c596 | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
-| 0x11c59c | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
+| 0x11c58a | M3 unidad 1: ver 0x11c580 (fuente del espejo). Requerimiento 3 (s16) de uso leido por checkUseStatInit @0x635b4 (GOT 0x79720). Port: inven_use_req3. (+2) |
+| 0x11c590 | M3 unidad 1: ver 0x11c580 (fuente del espejo). Requerimiento 2 (s16) leido por checkUseStatInit @0x635b4 (GOT 0x79718). Port: inven_use_req2. (+2) |
+| 0x11c596 | M3 unidad 1: ver 0x11c580 (fuente del espejo). Requerimiento 1 (s16) leido por checkUseStatInit @0x635b4 (GOT 0x79710). Port: inven_use_req1. (+2) |
+| 0x11c59c | M3 unidad 1: ver 0x11c580 (fuente del espejo). Requerimiento 0 (s16) leido por checkUseStatInit @0x635b4 (GOT 0x79708). Port: inven_use_req0. (+2) |
 | 0x11c918 | M3 unidad 1: byte dispatch del caso 0x15: switch((s8)0x11c918) 3/4/default (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
 | 0x11c938 | M3 unidad 1: word (caso 0x15 default: 0x11c944 = 0x11c938; port/src/ingamemenu.c). (+1) |
 | 0x11c941 | M3 unidad 1: byte check caso 0x15 default: (s8)0x11c941 > 0 (port/src/ingamemenu.c). (+1) |
@@ -1680,7 +1680,7 @@ sumar los offsets negativos del literal pool de la funcion.
 | 0x1101e1 | Byte de estado autoloot (ptr via GOT 0x79af4). Escrito por setAutoLootState @0x4edcc; lector indirecto: removeCopyItem @0x62d60 pone 0 cuando elimina el id 0x312 (786). Port: inven_autoloot_state (port/src/inventory.c). (+1) |
 | 0x10eafc | Puntero al s16 con el indice del item seleccionado del inventario main; getMainInvenItemIndex @0x28334 lo desreferencia (GOT 0x7960c). (+1) |
 | 0x110ae8 | Contador de gems (s32); addGem @0x49cd0 suma y capa a 1000 (GOT 0x79400). (+1) |
-| 0x11c5a1 | Clase del heroe (u8 0/1/2); checkWearItem @0x2b888 la usa para las reglas de arma (GOT 0x794a4). (+1) |
+| 0x11c5a1 | Clase del heroe (u8 0/1/2); checkWearItem @0x2b888 la usa para las reglas de arma (GOT 0x794a4) y checkUseStatInit @0x635b4 para indexar CLASS_BASE_STAT_DATA (entrada clase*0xc). Port: inven_use_stat_sel reutilizado como lector. (+2) |
 | 0x11c37f | Flags de desbloqueo de wear; usados +0x42 y +0x44 (s8) por checkWearItem @0x2b888 (GOT 0x795ec). (+1) |
 | 0x11181c | Puntero a la unidad del heroe; checkWearItem lee (s16)unit[0x90] = nivel (GOT 0x79318). (+1) |
 | 0x11c4e1 | Tabla job-allow (u8, indexada por (s8)ITEM_DATA type); checkWearItem @0x2b888: 0 = item no equipable por clase (GOT 0x795a4). (+1) |

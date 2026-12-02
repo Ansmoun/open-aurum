@@ -1922,6 +1922,40 @@ def main():
         assert got == want.strip(), ("gsi", gate, vals, idxs, got, want)
         checks += 1
 
+    # checkUseStatInit @0x635b4: 1 si algun req > cur[sel*6..+3].
+    def mirror_usinit(sel, ents, reqs):
+        cur = ents[(sel & 0xFF) % len(ents)] if (sel & 0xFF) < 0x80 else ents[0]
+        s = s8(sel & 0xFF)
+        base = s * 6
+        flat = [v for e in ents for v in e] + [0] * 128
+        for k in range(4):
+            if reqs[k] > s16(flat[base + k] & 0xFFFF):
+                return 1
+        return 0
+
+    usinit_cases = [
+        (0, [(10, 20, 30, 40)], (5, 15, 25, 35)),
+        (0, [(10, 20, 30, 40)], (15, 15, 25, 35)),
+        (1, [(10, 20, 30, 40), (50, 60, 70, 80)], (55, 15, 25, 35)),
+        (1, [(10, 20, 30, 40), (50, 60, 70, 80)], (5, 65, 25, 35)),
+        (1, [(10, 20, 30, 40), (50, 60, 70, 80)], (5, 15, 75, 35)),
+        (1, [(10, 20, 30, 40), (50, 60, 70, 80)], (5, 15, 25, 85)),
+        (1, [(10, 20, 30, 40), (50, 60, 70, 80)], (5, 15, 25, 35)),
+        (2, [(1, 2, 3, 4), (5, 6, 7, 8), (9, 10, 11, 12)], (9, 10, 11, 12)),
+        (2, [(1, 2, 3, 4), (5, 6, 7, 8), (9, 10, 11, 12)], (10, 10, 11, 12)),
+        (0, [(-5, -6, -7, -8)], (-4, -6, -7, -8)),
+        (0, [(-5, -6, -7, -8)], (-6, -6, -7, -8)),
+    ]
+    for sel, ents, reqs in usinit_cases:
+        args = ["usinit", sel, len(ents)]
+        for e in ents:
+            args += list(e)
+        args += list(reqs)
+        got = int(run(*args))
+        want = mirror_usinit(sel, ents, reqs)
+        assert got == want, ("usinit", sel, ents, reqs, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

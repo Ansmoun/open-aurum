@@ -939,6 +939,31 @@ int main(int argc, char **argv)
         printf("\n");
         return 0;
     }
+    if (!strcmp(argv[1], "usinit") && argc >= 8) {
+        int sel = atoi(argv[2]);
+        int nent = atoi(argv[3]);
+        int base = 4 + nent * 4;
+        int reqs[4], i;
+        static short table[16 * 6];
+        static short rq[4];
+
+        if (nent < 1 || nent > 16 || argc != base + 4)
+            return 2;
+        for (i = 0; i < nent * 4; i++)
+            table[i] = (short)atoi(argv[4 + i]);
+        for (i = 0; i < 4; i++)
+            reqs[i] = atoi(argv[base + i]);
+        for (i = 0; i < 4; i++)
+            rq[i] = (short)reqs[i];
+        inven_use_stat_cur = table;
+        inven_use_req0 = &rq[0];
+        inven_use_req1 = &rq[1];
+        inven_use_req2 = &rq[2];
+        inven_use_req3 = &rq[3];
+        inven_use_stat_sel = (unsigned char)sel;
+        printf("%d\n", inven_check_use_stat_init());
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

@@ -727,3 +727,20 @@ int inven_remove_item_from_inven_use_idx(int id, int n, int idx);
 int inven_search_item_idx(const unsigned char *recs, int count, int id);
 int inven_remove_item_from_inven(int id, int n);
 int inven_get_sort_index(int idx);
+
+/* ------------------------------------------------------------------ */
+/* SS13 (u13): checkUseStatInit @0x635b4 (ELF; forma Ghidra +0x10000).
+ *
+ * int checkUseStatInit(void): sel = (s8)byte 0x11c5a1 (GOT 0x794a4);
+ *   cur = tabla 0x100460 (GOT 0x79a9c) + sel*0xc (entrada de 4
+ *   shorts). Devuelve 1 si ALGUNO de los 4 requerimientos (s16 en
+ *   0x11c59c/0x11c596/0x11c590/0x11c58a, GOT 0x79708/0x79710/
+ *   0x79718/0x79720) supera al stat actual cur[0..3]; 0 si no.
+ */
+extern unsigned char inven_use_stat_sel;      /* 0x11c5a1 */
+extern short *inven_use_stat_cur;             /* 0x100460 */
+extern short *inven_use_req0;                 /* 0x11c59c */
+extern short *inven_use_req1;                 /* 0x11c596 */
+extern short *inven_use_req2;                 /* 0x11c590 */
+extern short *inven_use_req3;                 /* 0x11c58a */
+int inven_check_use_stat_init(void);

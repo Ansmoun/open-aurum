@@ -403,7 +403,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4e078 | 0x5e078 | `checkDropObjOk` | PORTADA | drop.c, drop.h |
 | 0x1d34c | 0x2d34c | `checkExperienceNotRegist` | FALTANTE | — |
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | PORTADA | levelup.c, levelup.h |
-| 0x635b4 | 0x735b4 | `checkUseStatInit` | FALTANTE | — |
+| 0x635b4 | 0x735b4 | `checkUseStatInit` | PORTADA | inventory.c, inventory.h (B2 u13) |
 | 0x4e038 | 0x5e038 | `clearDropItem` | PORTADA | zone.c, zone.h |
 | 0x47a54 | 0x57a54 | `clearFieldAllUnit` | PORTADA | rayapp.c, zone.c, zone.h |
 | 0x23624 | 0x33624 | `clearUnitPosition` | FALTANTE | — |
@@ -629,7 +629,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x65178 | 0x75178 | `putItemToInven` | PORTADA | event.c, inventory.c, inventory.h … |
 | 0x6301c | 0x7301c | `removeItemFromInven` | PORTADA | inventory.c, inventory.h (B2 u12; entrada stale corregida, aviso ALFA #98) |
 | 0x62f88 | 0x72f88 | `removeItemFromInvenUseIdx` | PORTADA | inventory.c, inventory.h (B2 u11); main.c/shop.c via hook |
-| 0x627d8 | 0x727d8 | `removeStashItem` | FALTANTE | — |
+| 0x627d8 | 0x727d8 | `removeStashItem` | PORTADA | inventory.c, inventory.h (B2 u2; entrada stale) |
 | 0x4cf0c | 0x5cf0c | `saveGemData` | FALTANTE | — |
 | 0x4cdd0 | 0x5cdd0 | `saveGemData2File` | FALTANTE | — |
 | 0x4ce7c | 0x5ce7c | `saveTempGemFile` | FALTANTE | — |

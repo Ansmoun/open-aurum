@@ -133,3 +133,104 @@ max (2).
 - `python3 tests/inventory_test.py` -> 947 checks OK.
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## 2. Stash: busqueda, borrado y movimiento stash <-> inventario (B2 u2)
+
+Portado en `port/src/inventory.{h,c}`. Golden: modos `sstash`/`rstash`/
+`tostash`/`tostash2`/`fromstash` en `tests/inventory_golden.c` + espejos
+`mirror_tostash`/`mirror_fromstash` en `tests/inventory_test.py`
+(25 checks nuevos; total 972).
+
+### Global nuevo
+
+`inven_sel_rec_ptr` @ELF 0x10ea58 (u32 en el ELF): puntero al record
+seleccionado; escrito por moveItemInvenToStash @0x65768 y
+moveItemStashToInven @0x65398 (`*(int*)0x10ea58 = base + idx*0x6a`), y por
+los handlers de shop/menu (docs/contract_shop.md). Leido como fuente del
+record en los paths setItem/memcpy de ambas move.
+
+### searchItemFromStash @0x65708 — `inven_search_item_from_stash(id)`
+
+Slots: 0x79828 -> stashInvenMaxSize (0x11ebc2); 0x7977c -> stashItemInven
+(0x11ebc4). `for i en [0, (s8)max): si (s16)stash[i].id == id return rec;`
+NULL si no.
+
+### removeStashItem @0x627d8 — `inven_remove_stash_item(idx)`
+
+```
+while (idx + i < (s8)*cur - 1) memcpy(slot[idx+i], slot[idx+i+1], 0x6a);
+    // blx 0x1ad04 (memcpy, dst=r0 src=r1 n=r2) @0x627fe
+if ((s8)*cur > 0) {                       // @0x6281a
+    slot[cur-1].id = -1;                  // strh 0xFFFF @0x6282a (solo id)
+    *cur -= 1;                            // strb @0x6282e
+}
+```
+
+### moveItemInvenToStash @0x65750 — `inven_move_item_to_stash(arr, idx)`
+
+`rec = arr + idx*0x6a; *0x10ea58 = rec; id = (s16)rec[0]; count = (s16)rec[2];`
+- id < 0 -> **1** (r4=1 @0x65764).
+- `checkFullStashInven(id, count) != 2` -> **0** (bl 0x65644 @0x65782).
+- b5 = (s8)ITEM_DATA[id*9+5] (slot 0x792e0 @0x65790).
+- **b5 == 0 (apilable)**: per_u16 = (u16)itemMaxNum (slot 0x795ac @0x657aa);
+  found = searchItemFromStash(id) (bl 0x65708 @0x657b0).
+  - found == 0: q = (s8)(count / per) (idivmod @0x657cc); si q > 0:
+    idx_e = fn_627ae(stash, (s8)*max) UNA vez (bl 0x627ae @0x657ea; -1 ->
+    **0** via bpl @0x657fe); por k en [0,q): setItem(stash[idx_e+k], id,
+    (s8)rec[0x12]) (bl 0x64230 @0x65812), stash[idx_e+k].count = per
+    (strh @0x6582a), (*cur)++ (0x65830). Luego rem = (u16)(count % per)
+    (idivmod @0x65844); si (s16)rem > 0: idx_e = fn_627ae (-1 -> **0**
+    @0x65872, tras haber escrito los slots llenos), setItem,
+    count = rem (strh @0x6588e), (*cur)++; -> **1**.
+  - found != 0 (b 0x658ea): bucle `while ((s16)done < count)` (done
+    empieza en b5 = 0 en sp+4): slot = fn_65144(stash, (s8)*max, id)
+    (bl 0x65144 @0x658a4); si (s16)slot.id >= 0 -> slot.count++ (u16,
+    0x658dc); si no -> idx_e = fn_627ae, setItem + (*cur)++ (0x658cc);
+    done++. -> **1**.
+- **b5 != 0**: idx_e = fn_627ae (bl @0x65906; -1 -> **0** @0x6590c);
+  setItem(dst, id, (s8)rec[0x12]) (0x65922); memcpy(dst, rec, 0x6a)
+  (blx 0x1ad04 @0x6592c, machaca el setItem); (*cur)++; -> **1**.
+
+### moveItemStashToInven @0x6537c — `inven_move_item_from_stash(idx)`
+
+`rec = stash + idx*0x6a; *0x10ea58 = rec; id = (s16)rec[0]; count = (s16)rec[2];`
+- idx < 0 -> **0** (@0x653a2); id < 0 -> **0** (@0x653ae).
+- switch getItemInvenType(id) (bl 0x62930 @0x653b6): cat 0/1/2 eligen
+  max/cur/arr via slots 0x792f8/0x792e4/0x792e8 (main: 0x123b48/49/4a),
+  0x794a8/0x794ac/0x7961c (stuff: 0x122e06/07/08), 0x79310/0x794b0/0x79314
+  (card: 0x120644/45/46) = la tabla de inven_pick; otra cat -> **0**.
+- `checkFullInven(id, count) != 2` -> **0** (bl 0x65074 @0x65416).
+- **b5 == 0**: ret = putItemToInven(id, count, 0) (bl 0x65178 @0x65438);
+  return (ret == 0) (rsbs/adcs @0x6543c). El record de stash NO se toca.
+- **b5 != 0**: idx_e = fn_627ae(arr, (s8)*max) (bl @0x6544a; -1 -> **0**
+  @0x65450); setItem(dst, id, (s8)rec[0x12]) (0x65468); memcpy(dst, rec,
+  0x6a) (blx 0x1ad04 @0x65472); *cur = (u8)(*cur + 1) (0x6547a, escritura
+  por el switch de cat); -> **1**.
+
+### DESVIOS documentados (escrituras OOB del asm, omitidas en el port)
+
+1. Caso apilable con pila (0x658a4): si fn_65144 devuelve -1 el asm lee
+   `arr[-0x6a]` = 0x11eb5a (dentro de equip[7]) y escribría ahi; el port
+   omite la iteracion (solo done++).
+2. fn_627ae == -1 dentro del bucle merge (0x658ba): el asm escribe en
+   arr[-0x6a] y hace cur++; el port omite ambos.
+3. Caso apilable sin pila (0x657fa): el asm escribe stash[idx_e+k] sin
+   acotar; el port omite escrituras con idx_e+k >= 64 (fuera de
+   stashItemInven) pero mantiene el cur++ (fiel al asm).
+
+### Cobertura golden
+
+sstash: encontrado/pos 0/16 llenas/otra id. rstash: desplazamiento con
+idx 0/ultimo, cur 0 (sin cambio), 16 slots con idx 7. tostash: sin pila
+(count 100/101/30/0), idx vacio, con pila (merge 120; 75 llena dos
+stacks), stash llena sin pila (q>0 sin hueco -> 0; count 0 -> 1 no-op),
+no apilable (copia completa; llena -> 0). fromstash: apilable a main
+vacia (3 slots de 50/50/20), con merge previo, no apilable (copia
+completa del record con count de stash), sin hueco (0), checkFull 3
+(libre 0), idx -1 (0).
+
+### Verificacion
+
+- `python3 tests/inventory_test.py` -> 972 checks OK.
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

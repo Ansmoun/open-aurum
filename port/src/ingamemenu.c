@@ -2082,3 +2082,605 @@ int ingamemenu_get_equip_pos_y(int py, int d, int sel)
         return py + (d >> 1);               /* asrs r1,#1; adds @0x40ed2..d4 */
     }
 }
+
+/* ---- unidad 11: handleItemInvenPopup @0x4e4ac (Ghidra; ELF 0x3e4ac) --- */
+
+/* Wrapper de hooks externos con registro para el golden. Los hooks NULL
+ * devuelven 0 / no hacen nada (el cableado real es del COORDINADOR). */
+
+static void hp_draw_question_popup(InGameMenu *m)
+{
+    m->hp_dqp_count++;                          /* bl 0x37ab0 @0x4e66e/5e6 */
+    if (m->hp_draw_question_popup)
+        m->hp_draw_question_popup();
+}
+
+static void hp_draw_base_popup(InGameMenu *m)
+{
+    m->hp_dbp_count++;                          /* bl 0x3b2d8 @0x4e81c */
+    if (m->hp_draw_base_popup)
+        m->hp_draw_base_popup();
+}
+
+static void hp_question_popup_touch(InGameMenu *m)
+{
+    m->hp_qpt_count++;                          /* bl 0x37b84 @0x4e672/5ea */
+    if (m->hp_question_popup_touch)
+        m->hp_question_popup_touch();
+}
+
+static int hp_question_popup_key(InGameMenu *m)
+{
+    m->hp_qpk_count++;                          /* bl 0x3b1f8 @0x4e676/5ee */
+    if (m->hp_question_popup_key)
+        return m->hp_question_popup_key();
+    return 0;                                   /* AVISO: hook NULL */
+}
+
+static int hp_get_selected_button_type(InGameMenu *m)
+{
+    m->hp_sbt_count++;                          /* bl 0x39b8c @0x4e68e */
+    if (m->hp_get_selected_button_type)
+        return m->hp_get_selected_button_type();
+    return 0;
+}
+
+static int hp_get_popup_next_step_type(InGameMenu *m)
+{
+    m->hp_gns_count++;                          /* bl 0x377e8 @0x4e6f2 */
+    if (m->hp_get_popup_next_step_type)
+        return m->hp_get_popup_next_step_type();
+    return 0;
+}
+
+static void hp_set_processing_type(InGameMenu *m, int t)
+{
+    m->hp_pty_count++;                          /* bl 0x37c10 @0x4e71c */
+    m->hp_pty_arg = t;
+    if (m->hp_set_processing_type)
+        m->hp_set_processing_type(t);
+}
+
+static void hp_set_processing_counter(InGameMenu *m, int c)
+{
+    m->hp_pcf_count++;                          /* bl 0x37c00 @0x4e722 */
+    m->hp_pcf_arg = c;
+    if (m->hp_set_processing_counter)
+        m->hp_set_processing_counter(c);
+}
+
+static int hp_get_item_inven_type(InGameMenu *m, int id)
+{
+    m->hp_git_count++;                          /* bl 0x72930 @0x4e6ae */
+    if (m->hp_get_item_inven_type)
+        return m->hp_get_item_inven_type(id);
+    return 0;
+}
+
+static int hp_get_sort_index(InGameMenu *m, int idx)
+{
+    m->hp_gsi_count++;                          /* bl 0x730d4 @0x4e6be */
+    if (m->hp_get_sort_index)
+        return m->hp_get_sort_index(idx);
+    return 0;
+}
+
+static int hp_remove_item(InGameMenu *m, int id, int cnt, int sort)
+{
+    m->hp_riu_count++;                          /* bl 0x72f88 @0x4e6d6 */
+    m->hp_riu_id = id;
+    m->hp_riu_cnt = cnt;
+    m->hp_riu_sort = sort;
+    if (m->hp_remove_item_from_inven_use_idx)
+        m->hp_riu_ret = m->hp_remove_item_from_inven_use_idx(id, cnt, sort);
+    else
+        m->hp_riu_ret = 0;
+    return m->hp_riu_ret;
+}
+
+static int hp_use_item(InGameMenu *m, int id, uintptr_t unit, int a3)
+{
+    m->hp_use_count++;                          /* bl 0x73150 @0x4e766 */
+    m->hp_use_id = id;
+    m->hp_use_unit = (int)(uint32_t)unit;
+    m->hp_use_a3 = a3;
+    if (m->hp_use_item)
+        m->hp_use_ret = m->hp_use_item(id, unit, a3);
+    else
+        m->hp_use_ret = 0;
+    return m->hp_use_ret;
+}
+
+static void hp_put_package_item_to_inven(InGameMenu *m, int a1)
+{
+    m->hp_ppi_count++;                          /* bl 0x769dc @0x4e746 */
+    m->hp_ppi_arg = a1;
+    if (m->hp_put_package_item_to_inven)
+        m->hp_put_package_item_to_inven(a1);
+}
+
+static void hp_draw_making_item_popup(InGameMenu *m)
+{
+    m->hp_dmi_count++;                          /* bl 0x3ba70 @0x4e5d2 */
+    if (m->hp_draw_making_item_popup)
+        m->hp_draw_making_item_popup();
+}
+
+static void hp_draw_left_right_question_popup(InGameMenu *m)
+{
+    m->hp_dlr_count++;                          /* bl 0x37f50 @0x4e5d8 */
+    if (m->hp_draw_left_right_question_popup)
+        m->hp_draw_left_right_question_popup();
+}
+
+static void hp_left_right_question_popup_touch(InGameMenu *m)
+{
+    m->hp_lrt_count++;                          /* bl 0x3af78 @0x4e5dc */
+    if (m->hp_left_right_question_popup_touch)
+        m->hp_left_right_question_popup_touch();
+}
+
+static void hp_left_right_question_popup_key(InGameMenu *m)
+{
+    m->hp_lrk_count++;                          /* bl 0x3b050 @0x4e5e0 */
+    if (m->hp_left_right_question_popup_key)
+        m->hp_left_right_question_popup_key();
+}
+
+static void hp_draw_delete_multi_item_popup(InGameMenu *m)
+{
+    m->hp_ddm_count++;                          /* bl 0x38ad8 @0x4e510 */
+    if (m->hp_draw_delete_multi_item_popup)
+        m->hp_draw_delete_multi_item_popup();
+}
+
+static void hp_delete_multi_item_popup_touch(InGameMenu *m)
+{
+    m->hp_dmt_count++;                          /* bl 0x3c770 @0x4e514 */
+    if (m->hp_delete_multi_item_popup_touch)
+        m->hp_delete_multi_item_popup_touch();
+}
+
+static void hp_delete_multi_item_popup_key(InGameMenu *m)
+{
+    m->hp_dmk_count++;                          /* bl 0x3c5e0 @0x4e518 */
+    if (m->hp_delete_multi_item_popup_key)
+        m->hp_delete_multi_item_popup_key();
+}
+
+static void hp_draw_quick_slot_popup(InGameMenu *m)
+{
+    m->hp_dqs_count++;                          /* bl 0x4e324 @0x4e502 */
+    if (m->hp_draw_quick_slot_popup)
+        m->hp_draw_quick_slot_popup();
+}
+
+static void hp_quick_slot_popup_touch(InGameMenu *m)
+{
+    m->hp_qst_count++;                          /* bl 0x3aa58 @0x4e506 */
+    if (m->hp_quick_slot_popup_touch)
+        m->hp_quick_slot_popup_touch();
+}
+
+static void hp_quick_slot_popup_key(InGameMenu *m)
+{
+    m->hp_qsk_count++;                          /* bl 0x3a874 @0x4e50a */
+    if (m->hp_quick_slot_popup_key)
+        m->hp_quick_slot_popup_key();
+}
+
+static void hp_draw_crystal_equp_inven_question_popup(InGameMenu *m)
+{
+    m->hp_dce_count++;                          /* bl 0x38078 @0x4e51e */
+    if (m->hp_draw_crystal_equp_inven_question_popup)
+        m->hp_draw_crystal_equp_inven_question_popup();
+}
+
+static void hp_crystal_equp_inven_question_popup_touch(InGameMenu *m)
+{
+    m->hp_cet_count++;                          /* bl 0x3ad0c @0x4e522 */
+    if (m->hp_crystal_equp_inven_question_popup_touch)
+        m->hp_crystal_equp_inven_question_popup_touch();
+}
+
+static void hp_crystal_equp_inven_question_popup_key(InGameMenu *m)
+{
+    m->hp_cek_count++;                          /* bl 0x3ae4c @0x4e526 */
+    if (m->hp_crystal_equp_inven_question_popup_key)
+        m->hp_crystal_equp_inven_question_popup_key();
+}
+
+static void hp_crystal_equip_popup_select(InGameMenu *m)
+{
+    m->hp_cps_count++;                          /* bl 0x3b7d0 @0x4e80a */
+    if (m->hp_crystal_equip_popup_select)
+        m->hp_crystal_equip_popup_select();
+}
+
+static void hp_crystal_extract_select(InGameMenu *m)
+{
+    m->hp_cxs_count++;                          /* bl 0x3b754 @0x4e816 */
+    if (m->hp_crystal_extract_select)
+        m->hp_crystal_extract_select();
+}
+
+static void hp_draw_item_select_popup(InGameMenu *m, int base)
+{
+    m->hp_dis_count++;                          /* bl 0x4221c @0x4e546 */
+    m->hp_dis_arg = base;
+    if (m->hp_draw_item_select_popup)
+        m->hp_draw_item_select_popup(base);
+}
+
+static void hp_draw_cancel_button(InGameMenu *m)
+{
+    m->hp_dcb_count++;                          /* bl 0x70bdc @0x4e54a */
+    if (m->hp_draw_cancel_button)
+        m->hp_draw_cancel_button();
+}
+
+static void hp_item_select_popup_touch(InGameMenu *m)
+{
+    m->hp_ist_count++;                          /* bl 0x3dc50 @0x4e54e */
+    if (m->hp_item_select_popup_touch)
+        m->hp_item_select_popup_touch();
+}
+
+static void hp_item_select_popup_key(InGameMenu *m)
+{
+    m->hp_isk_count++;                          /* bl 0x3db30 @0x4e552 */
+    if (m->hp_item_select_popup_key)
+        m->hp_item_select_popup_key();
+}
+
+static int hp_get_item_select_index(InGameMenu *m)
+{
+    m->hp_gis_count++;                          /* bl 0x38324 @0x4e566 */
+    if (m->hp_get_item_select_index)
+        return m->hp_get_item_select_index();
+    return 0;
+}
+
+static void hp_free_tmp_item_inven(InGameMenu *m)
+{
+    m->hp_fti_count++;                          /* bl 0x738dc @0x4e572 */
+    if (m->hp_free_tmp_item_inven)
+        m->hp_free_tmp_item_inven();
+}
+
+static int hp_get_main_inven_item_index(InGameMenu *m)
+{
+    m->hp_gmi_count++;                          /* bl 0x38334 @0x4e582 */
+    if (m->hp_get_main_inven_item_index)
+        return m->hp_get_main_inven_item_index();
+    return 0;
+}
+
+static int hp_get_crystal_socket_count(InGameMenu *m, uintptr_t rec)
+{
+    m->hp_gcs_count++;                          /* bl 0x7436c @0x4e590 */
+    if (m->hp_get_crystal_socket_count)
+        return m->hp_get_crystal_socket_count(rec);
+    return 0;
+}
+
+static int hp_check_full_inven(InGameMenu *m, int a1, int cnt)
+{
+    m->hp_cfi_count++;                          /* bl 0x75074 @0x4e59c */
+    if (m->hp_check_full_inven)
+        return m->hp_check_full_inven(a1, cnt);
+    return 0;
+}
+
+static void hp_share_save_data(InGameMenu *m)
+{
+    m->hp_ssd_count++;                          /* bl 0x5cf18 @0x4e61e */
+    if (m->hp_share_save_data)
+        m->hp_share_save_data();
+}
+
+static void hp_save_gem_data(InGameMenu *m, int gems)
+{
+    m->hp_sgd_count++;                          /* bl 0x5cf0c @0x4e624 */
+    m->hp_sgd_arg = gems;
+    if (m->hp_save_gem_data)
+        m->hp_save_gem_data(gems);
+}
+
+/* word (i16 id en la mitad baja) apuntada por *(int*)0x10ea58. En el asm
+ * es ldr [r3] directo tras el ldr del slot; el port la toma del inyectable
+ * work_mem (mismo record; NULL -> 0 con AVISO, el slot es siempre valido
+ * en el original). */
+static int hp_work_word(const InGameMenu *m)
+{
+    if (m->work_mem == NULL)
+        return 0;                               /* AVISO: slot siempre valido */
+    return (int)((uint32_t)m->work_mem[0] | ((uint32_t)m->work_mem[1] << 8) |
+                 ((uint32_t)m->work_mem[2] << 16) |
+                 ((uint32_t)m->work_mem[3] << 24));
+}
+
+/* handleItemInvenPopup @0x4e4ac (ELF 0x3e4ac). Dispatch de popups del
+ * menu in-game por type (param_1); r4 = ancla GOT 0x89eb4 (word(ELF
+ * 0x3e780) + 0x4e4b6 @0x4e4ae..b4). param_1/param_2 se apilan en el push
+ * @0x4e4ac ([sp] = local_20 = r0, [sp,#4] = local_1c = r1) y algunos
+ * caminos los reescriben antes del pop (epilogo @0x4e820).
+ *
+ * Jumptable case_uhi @0x7e9a4: bl @0x4e4ba, lr = 0x4e4be, 29 entradas
+ * u16 @ELF 0x3e4be; target = 0x4e4bf + e*2:
+ *   0 -> 0x4e4f8 (itemInven touch+key)   4 -> 0x4e66e (question popup)
+ *   5 -> 0x4e5d2 (making item)           0xa -> 0x4e5d8 (leftRight)
+ *   0xc -> 0x4e510 (deleteMulti)         0xd -> 0x4e502 (quickSlot)
+ *   0x10 -> 0x4e51e (crystalEqupInven)   0x11/0x12 -> 0x4e52c (itemSelect)
+ *   0x1b/0x1c -> 0x4e5e6 (question + gems)
+ *   resto -> 0x4e81c (drawBasePopup); type > 0x1c tambien (cmp/bhi
+ *   @0x4e4b4..b8).
+ * Retorno CONCAT44(local_1c, local_20): r1:r0. */
+uint64_t ingamemenu_handle_item_inven_popup(InGameMenu *m, int type,
+                                            int param2)
+{
+    int local_20 = type;                    /* push {r0,...} @0x4e4ac */
+    int local_1c = param2;                  /* push {...,r1,...} @0x4e4ac */
+    int r0, w;
+
+    if ((unsigned)type > 0x1c) {            /* cmp r0,#0x1c; bhi @0x4e4b4 */
+        hp_draw_base_popup(m);              /* bl 0x3b2d8 @0x4e81c */
+        goto fin;
+    }
+
+    switch (type) {
+    case 0:                                 /* -> 0x4e4f8 */
+        m->hp_iit_count++;                  /* bl 0x45d14 @0x4e4f8 */
+        ingamemenu_item_inven_touch(m);
+        m->hp_iik_count++;                  /* bl 0x4543c @0x4e4fc */
+        ingamemenu_item_inven_key(m);
+        break;                              /* b 0x4e820 @0x4e500 */
+
+    case 4:                                 /* -> 0x4e66e */
+        hp_draw_question_popup(m);          /* bl 0x37ab0 @0x4e66e */
+        hp_question_popup_touch(m);         /* bl 0x37b84 @0x4e672 */
+        r0 = hp_question_popup_key(m);      /* bl 0x3b1f8 @0x4e676 */
+        if (r0 == 0)                        /* cmp/bne @0x4e67a */
+            break;                          /* b 0x4e820 */
+        if ((int8_t)m->g_10ede0 != 0)       /* ldrb+lsls/asrs @0x4e680..8a */
+            break;                          /* b 0x4e820 */
+        r0 = hp_get_selected_button_type(m); /* bl 0x39b8c @0x4e68e */
+        if (r0 == 3) {                      /* cmp #3 beq @0x4e692..6f2 */
+            int step;
+            step = hp_get_popup_next_step_type(m); /* bl 0x377e8 @0x4e6f2 */
+            if ((unsigned)step > 8)         /* cmp #8; bhi @0x4e6f6..fa */
+                break;                      /* b 0x4e820 */
+            switch (step) {                 /* case_uqi tabla @ELF 0x3e700;
+                                             * target = 0x4e700 + e*2 */
+            case 0:                         /* e=0x26 -> 0x4e74c */
+                w = hp_work_word(m);        /* ldr [r3] @0x4e750 */
+                if (w == 0)                 /* cmp/beq @0x4e752..4 */
+                    break;
+                {                           /* ldrsh @0x4e756..58 */
+                    int id = (int16_t)(uint16_t)w;
+                    uintptr_t unit = 0;
+                    if (m->unit_index_11181c != NULL)   /* ldr 0x89318 */
+                        unit = (uintptr_t)*(void *const *)
+                               m->unit_index_11181c; /* ldr r1,[r3] @0x4e762 */
+                    r0 = hp_use_item(m, id, unit, -1); /* bl 0x73150;
+                                                        * r2 = -1 rsbs
+                                                        * @0x4e75e..64 */
+                }
+                if (r0 != 0)                /* cmp/bne @0x4e76a */
+                    break;                  /* b 0x4e820 */
+                local_20 = -1;              /* str r4(-1),[sp] @0x4e772 */
+                local_1c = 1;               /* str r3(1),[sp,#4] @0x4e772 */
+                do_set_popup_info(m, 0, -1, /* pool 0x3e7dc+pc @0x4e76e..74 */
+                                  (const char *)(uintptr_t)
+                                  INGAMEMENU_STR_KEY_1994,
+                                  (int)0xf03300, /* pool 0x3e7e0 @0x4e77a */
+                                  -1, 1);
+                break;
+            case 4:                         /* e=0x05 -> 0x4e70a */
+                call_set_popup_type(m, 5);  /* movs r0,#5; bl 0x39e14 */
+                hp_set_processing_type(m, 1);   /* movs r0,#1 @0x4e710 */
+                hp_set_processing_counter(m, 0); /* movs r0,#0 @0x4e720 */
+                break;                      /* b 0x4e820 @0x4e726 */
+            case 5:                         /* e=0x0a -> 0x4e714 */
+                call_set_popup_type(m, 5);  /* @0x4e714..16 */
+                hp_set_processing_type(m, 2);   /* movs r0,#2 @0x4e718 */
+                hp_set_processing_counter(m, 0);
+                break;
+            case 6:                         /* e=0x14 -> 0x4e728 */
+                call_set_popup_type(m, 5);  /* @0x4e728..2a */
+                hp_set_processing_type(m, 3);   /* movs r0,#3 @0x4e72e */
+                hp_set_processing_counter(m, 0);
+                break;
+            case 7:                         /* e=0x19 -> 0x4e732 */
+                call_set_popup_type(m, 5);  /* @0x4e732..34 */
+                hp_set_processing_type(m, 4);   /* movs r0,#4 @0x4e738 */
+                hp_set_processing_counter(m, 0);
+                break;
+            case 8:                         /* e=0x1e -> 0x4e73c */
+                w = hp_work_word(m);        /* ldr [r3] @0x4e740 */
+                if (w == 0)                 /* cmp/beq @0x4e742..4 */
+                    break;
+                hp_put_package_item_to_inven(m, w); /* bl 0x769dc */
+                break;                      /* b 0x4e820 @0x4e74a */
+            default:                        /* 1..3 -> 0x4e821 = epilogo
+                                             * (e=0x90; el original salta al
+                                             * final sin efecto) */
+                break;
+            }
+            break;                          /* switchD @0x4e6fc */
+        }
+        if (r0 == 0x11) {                   /* cmp/bne @0x4e696..7e4 */
+            int id, tb;
+            w = hp_work_word(m);            /* ldr [r3] @0x4e7e8 */
+            if (w == 0)                     /* cmp/beq @0x4e7ea..c */
+                break;
+            id = (int16_t)(uint16_t)w;      /* ldrsh @0x4e7f0..2 */
+            if (m->item_data_eeaf0 == NULL)
+                tb = 0;                     /* AVISO: slot siempre valido */
+            else
+                tb = m->item_data_eeaf0[id * 9]; /* lsls#3/adds/ldrb
+                                                  * @0x4e7f4..fa */
+            if ((int8_t)tb == 0x12) {       /* lsls/asrs/cmp @0x4e7fc..802 */
+                hp_crystal_equip_popup_select(m); /* bl 0x3b7d0 @0x4e80a */
+            } else if ((int8_t)tb == 0x1e && id == 0x315) { /* cmp 0x1e/
+                             * bne 0x4e806 + pool 0x3e82c = 0x315 cmp
+                             * @0x4e804..812 */
+                hp_crystal_extract_select(m);     /* bl 0x3b754 @0x4e816 */
+            }
+            break;                          /* b 0x4e820 @0x4e80e/1a */
+        }
+        if (r0 != 1)                        /* cmp #1 bne @0x4e69c..a0 */
+            break;                          /* b 0x4e820 */
+        {                                   /* camino case 1 @0x4e6a2 */
+            int id, sort;
+            w = hp_work_word(m);            /* ldr [r3] @0x4e6a6 */
+            id = (int16_t)(uint16_t)w;      /* ldrsh @0x4e6aa */
+            r0 = hp_get_item_inven_type(m, id); /* bl 0x72930 @0x4e6ae */
+            if (r0 == 0) {                  /* cmp/bne @0x4e6b2 */
+                r0 = hp_get_sort_index(m, (int8_t)m->g_10ea51);
+                                            /* ldrsb @0x4e6b6..be; bl 0x730d4 */
+                sort = (int8_t)(uint8_t)r0; /* lsls/lsrs/asrs 0x18
+                                             * @0x4e6c2..d0 */
+            } else {
+                sort = (int8_t)m->g_10ea50; /* ldrb @0x4e6c8..cc */
+            }
+            r0 = hp_remove_item(m, id, 1, sort); /* bl 0x72f88 @0x4e6d6;
+                                                  * r1 = 1 movs @0x4e6d4 */
+            if (r0 == 0)                    /* cmp/bne @0x4e6da */
+                break;                      /* b 0x4e820 */
+            local_20 = -1;                  /* str r1(-1),[sp] @0x4e6ea */
+            local_1c = 1;                   /* str r3(1),[sp,#4] @0x4e6ec */
+            do_set_popup_info(m, 0, -1,     /* pool 0x3e7d4+pc @0x4e6e0..e6 */
+                              (const char *)(uintptr_t)
+                              INGAMEMENU_STR_KEY_1911,
+                              (int)0xfff9d7, /* pool 0x3e79c @0x4e638 */
+                              -1, 1);
+        }
+        break;
+
+    case 5:                                 /* -> 0x4e5d2 */
+        hp_draw_making_item_popup(m);       /* bl 0x3ba70 */
+        break;                              /* b 0x4e820 @0x4e5d6 */
+
+    case 0xa:                               /* -> 0x4e5d8 */
+        hp_draw_left_right_question_popup(m);   /* bl 0x37f50 */
+        hp_left_right_question_popup_touch(m);  /* bl 0x3af78 */
+        hp_left_right_question_popup_key(m);    /* bl 0x3b050 */
+        break;                              /* b 0x4e820 @0x4e5e4 */
+
+    case 0xc:                               /* -> 0x4e510 */
+        hp_draw_delete_multi_item_popup(m); /* bl 0x38ad8 */
+        hp_delete_multi_item_popup_touch(m);    /* bl 0x3c770 */
+        hp_delete_multi_item_popup_key(m);  /* bl 0x3c5e0 */
+        break;                              /* b 0x4e820 @0x4e51c */
+
+    case 0xd:                               /* -> 0x4e502 */
+        hp_draw_quick_slot_popup(m);        /* bl 0x4e324 */
+        hp_quick_slot_popup_touch(m);       /* bl 0x3aa58 */
+        hp_quick_slot_popup_key(m);         /* bl 0x3a874 */
+        break;                              /* b 0x4e820 @0x4e50e */
+
+    case 0x10:                              /* -> 0x4e51e */
+        hp_draw_crystal_equp_inven_question_popup(m); /* bl 0x38078 */
+        hp_crystal_equp_inven_question_popup_touch(m); /* bl 0x3ad0c */
+        hp_crystal_equp_inven_question_popup_key(m);   /* bl 0x3ae4c */
+        break;                              /* b 0x4e820 @0x4e52a */
+
+    case 0x11:                              /* -> 0x4e52c */
+    case 0x12:
+        {                                   /* @0x4e52c..e5c0 */
+            int base, spc4, color;
+            const char *str;
+            if (type == 0x11 &&             /* cmp r6,#0x11 @0x4e52c */
+                (int8_t)m->g_10ea92 == 1) { /* ldrb+sext cmp #1 @0x4e530..3c */
+                base = 0x11e872;            /* ldr pool 0x3e788 @0x4e53e
+                                             * (slot 0x795c0) */
+            } else {
+                base = 0x123b4a;            /* ldr pool 0x3e78c @0x4e542
+                                             * (slot 0x792e8) */
+            }
+            hp_draw_item_select_popup(m, base); /* ldr [r4,r3]; bl 0x4221c
+                                                 * @0x4e544..6 */
+            hp_draw_cancel_button(m);       /* bl 0x70bdc @0x4e54a */
+            hp_item_select_popup_touch(m);  /* bl 0x3dc50 @0x4e54e */
+            hp_item_select_popup_key(m);    /* bl 0x3db30 @0x4e552 */
+            if ((int8_t)m->g_11c941 <= 0)   /* ldrb+sext cmp/bgt @0x4e556..64 */
+                break;                      /* b 0x4e820 @0x4e564 */
+            r0 = hp_get_item_select_index(m);   /* bl 0x38324 @0x4e566 */
+            if (r0 < 0)                     /* cmp/bge @0x4e56a..e */
+                break;
+            hp_free_tmp_item_inven(m);      /* bl 0x738dc @0x4e572 */
+            if (type == 0x11) {             /* cmp/bne @0x4e578..82 */
+                str = (const char *)(uintptr_t)INGAMEMENU_STR_KEY_1905;
+                spc4 = 4;                   /* 0x4e5a8: movs r3,#4 */
+                color = (int)0xfff9d7;      /* pool 0x3e79c @0x4e5ae */
+            } else {                        /* @0x4e582..5c2 */
+                int rec, cnt;
+                r0 = hp_get_main_inven_item_index(m); /* bl 0x38334 */
+                rec = r0 * 0x6a + 0x123b4a; /* muls/adds @0x4e586..8e */
+                r0 = hp_get_crystal_socket_count(m, (uintptr_t)rec);
+                                            /* bl 0x7436c @0x4e590 */
+                cnt = (int16_t)(uint16_t)r0;    /* lsls/asrs 0x10 @0x4e594..8 */
+                r0 = hp_check_full_inven(m, 0xa1 << 2, cnt);
+                                            /* movs 0xa1; lsls #2 = 0x284;
+                                             * bl 0x75074 @0x4e596..9c */
+                if (r0 != 2) {              /* cmp/bne @0x4e5a0..c2 */
+                    str = (const char *)(uintptr_t)INGAMEMENU_STR_KEY_2003;
+                    spc4 = 1;               /* movs r3,#1 @0x4e5c4 */
+                    color = (int)0xf03300;  /* pool 0x3e7e0 @0x4e77a */
+                } else {
+                    str = (const char *)(uintptr_t)INGAMEMENU_STR_KEY_1907;
+                    spc4 = 4;               /* 0x4e5a4..aa */
+                    color = (int)0xfff9d7;  /* pool 0x3e79c @0x4e5ae */
+                }
+            }
+            local_20 = -1;                  /* str r5(-1),[sp] @0x4e5b2/c6 */
+            local_1c = spc4;                /* str r3,[sp,#4] @0x4e5aa/ca */
+            do_set_popup_info(m, 0, -1, str, color, -1, spc4);
+                                            /* bl 0x3b334 @0x4e5b4/63a */
+            m->g_10ede0 = 0;                /* movs r2,#0; strb @0x4e5b8..be */
+        }
+        break;                              /* b 0x4e820 @0x4e5c0 */
+
+    case 0x1b:                              /* -> 0x4e5e6 */
+    case 0x1c:
+        hp_draw_question_popup(m);          /* bl 0x37ab0 @0x4e5e6 */
+        hp_question_popup_touch(m);         /* bl 0x37b84 @0x4e5ea */
+        r0 = hp_question_popup_key(m);      /* bl 0x3b1f8 @0x4e5ee */
+        if (r0 == 0)                        /* cmp/bne @0x4e5f2 */
+            break;                          /* b 0x4e820 */
+        if ((int8_t)m->g_10ede0 != 0)       /* ldrsb @0x4e5f8..602 */
+            break;
+        if (type == 0x1b) {                 /* cmp r6,#0x1b @0x4e606..8 */
+            m->g_110ae8 += -9;              /* ldr/subs/str @0x4e60a..12 */
+            m->g_123b48 = (uint8_t)(m->g_123b48 + 0x10);
+                                            /* ldrb/adds/strb @0x4e614..1c */
+            hp_share_save_data(m);          /* bl 0x5cf18 @0x4e61e */
+            hp_save_gem_data(m, m->g_110ae8); /* ldr r0,[r5]; bl 0x5cf0c
+                                               * @0x4e622..4 */
+            local_20 = -1;                  /* str r1(-1),[sp] @0x4e632 */
+            local_1c = 1;                   /* str r3(1),[sp,#4] @0x4e634 */
+            do_set_popup_info(m, 0, -1,     /* pool 0x3e7b0+pc @0x4e628..30 */
+                              (const char *)(uintptr_t)
+                              INGAMEMENU_STR_KEY_2019,
+                              (int)0xfff9d7, /* pool 0x3e79c @0x4e638 */
+                              -1, 1);
+        } else {                            /* 0x1c @0x4e640..66c */
+            m->g_7cdb8 = (uint8_t)m->g_106758;
+                                            /* ldr/ldr/strb @0x4e640..4c */
+            m->g_7cdb9 = m->in_game_status; /* ldrb/strb @0x4e64e..58 */
+            m->pending_play_status = 4;     /* movs r0,#4; bl 0x32850
+                                             * @0x4e64a..5a */
+            ingamemenu_change(m, 0x22, 1);  /* movs 0x22/1; bl 0x3cbb0
+                                             * @0x4e65e..66 */
+            m->s2_10e988_0 = 1;             /* ldr 0x89740; movs r2,#1;
+                                             * strb @0x4e666..5be */
+        }
+        break;
+    }
+
+fin:
+    m->hp_ret_lo = local_20;                /* pop r0 @0x4e820 */
+    m->hp_ret_hi = local_1c;                /* pop r1 @0x4e820 */
+    return ((uint64_t)(uint32_t)local_1c << 32) | (uint32_t)local_20;
+}

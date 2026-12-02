@@ -31,7 +31,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | EFECTOS/PARTICULAS | 30 | 5 | 25 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 82 | 35 | 0 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 27 | 27 | 0 | 0 |
-| INVENTARIO/EQUIPO | 67 | 46 | 21 | 0 | 0 |
+| INVENTARIO/EQUIPO | 67 | 47 | 20 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 21 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 9 | 0 | 26 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **583** | **442** | **302** | **165** |
+| **TOTAL** | **1492** | **584** | **441** | **302** | **165** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -574,7 +574,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5f9b8 | 0x6f9b8 | `stripItem` | FALTANTE | — |
 | 0x63150 | 0x73150 | `useItem` | FALTANTE | — |
 
-### INVENTARIO/EQUIPO — 67 funciones (portadas 46, faltantes 21)
+### INVENTARIO/EQUIPO — 67 funciones (portadas 47, faltantes 20)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -614,7 +614,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4f214 | 0x5f214 | `getInvenCooltimeCounter` | PORTADA | inventory.c |
 | 0x62930 | 0x72930 | `getItemInvenType` | PORTADA | inventory.c, inventory.h, main.c … |
 | 0x28334 | 0x38334 | `getMainInvenItemIndex` | PORTADA | inventory.c |
-| 0x3e4ac | 0x4e4ac | `handleItemInvenPopup` | FALTANTE | — |
+| 0x3e4ac | 0x4e4ac | `handleItemInvenPopup` | PORTADA | u29 agent/bravo (dispatcher popups inventario: case_uhi @0x3e4be + case_uqi nextStep @0x3e700; caso 0 delega u5/u6; itemSelect 0x11/0x12 con cristales ITEM_DATA 0xeeaf0 id*9; gems -9/count +0x10 caso 0x1b; backup 0x7cdb8/9 caso 0x1c; retorno CONCAT44) |
 | 0x1fa28 | 0x2fa28 | `handlePutCouponItemToInven` | FALTANTE | — |
 | 0x3571c | 0x4571c | `inGameMenuEquipItemKey` | PORTADA | ingamemenu.c, ingamemenu.h, main.c (B2 u22; jt1/jt2 case_uqi decodificadas, quirk sbcs 3<->4 en ambos cursores; getItemList @0x643b4 via hook) |
 | 0x36034 | 0x46034 | `inGameMenuEquipItemTouch` | PORTADA | u27 agent/bravo |

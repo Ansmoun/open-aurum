@@ -732,6 +732,239 @@ static int hexval(char c)
     return -1;
 }
 
+/* ---- modo unidad 11 (handleItemInvenPopup @0x4e4ac) ----
+ * Hooks de valor inyectables; los void quedan NULL (los wrappers
+ * hp_* del port registran el contador igualmente). gsi devuelve 0x42
+ * fijo (determinista en driver y espejo). */
+static unsigned char g_workbuf[0x10];
+static unsigned char g_itemdata[0x4000];
+static unsigned char g_hp_bkey;
+static int g_hp_keycode;
+static void *g_unit_slot;
+static int g_hp_qkey, g_hp_selbtn, g_hp_nextstep, g_hp_git, g_hp_riu,
+           g_hp_use, g_hp_gis, g_hp_gmi, g_hp_gcs, g_hp_cfi;
+
+static int stub_hp_qkey(void)
+{
+    return g_hp_qkey;
+}
+
+static int stub_hp_selbtn(void)
+{
+    return g_hp_selbtn;
+}
+
+static int stub_hp_nextstep(void)
+{
+    return g_hp_nextstep;
+}
+
+static int stub_hp_git(int id)
+{
+    (void)id;
+    return g_hp_git;
+}
+
+static int stub_hp_gsi(int idx)
+{
+    (void)idx;
+    return 0x42;
+}
+
+static int stub_hp_riu(int id, int cnt, int sort)
+{
+    (void)id;
+    (void)cnt;
+    (void)sort;
+    return g_hp_riu;
+}
+
+static int stub_hp_use(int id, uintptr_t unit, int a3)
+{
+    (void)id;
+    (void)unit;
+    (void)a3;
+    return g_hp_use;
+}
+
+static int stub_hp_gis(void)
+{
+    return g_hp_gis;
+}
+
+static int stub_hp_gmi(void)
+{
+    return g_hp_gmi;
+}
+
+static int stub_hp_gcs(uintptr_t rec)
+{
+    (void)rec;
+    return g_hp_gcs;
+}
+
+static int stub_hp_cfi(int a1, int cnt)
+{
+    (void)a1;
+    (void)cnt;
+    return g_hp_cfi;
+}
+
+/* ingm handlepopup <type> <p2> <qkey> <selbtn> <nextstep> <workptr>
+ *     <workw> <unitptr> <tdb> <crt92> <tmpsize> <selidx> <mainidx>
+ *     <sockets> <full> <itemtype> <rmvret> <useret> <gems> <cnt48>
+ *     <gs> <igs> <cfm> <s1hex|->
+ *
+ *   type/p2: parametros (type = tipo de popup; p2 = local_1c inicial).
+ *   qkey: questionPopupKey @0x3b1f8. selbtn: getSelectedButtonType
+ *   @0x39b8c. nextstep: getPopupNextStepType @0x377e8. workptr: valor
+ *   de 0x10ea58 (solo se imprime; el port lee via work_mem). workw:
+ *   word de 32 bits en *(0x10ea58) (id = (s16) low half). unitptr:
+ *   contenido de 0x11181c (r1 de useItem). tdb: byte de ITEM_DATA
+ *   (buffer 0x4000 lleno con el valor). crt92: 0x10ea92. tmpsize:
+ *   0x11c941. selidx: getItemSelectIndex @0x38324. mainidx:
+ *   getMainInvenItemIndex @0x38334. sockets: getCrystalSocketCount
+ *   @0x7436c. full: checkFullInven @0x75074. itemtype:
+ *   getItemInvenType @0x72930. rmvret: removeItemFromInvenUseIdx
+ *   @0x72f88. useret: useItem @0x73150. gems: 0x110ae8. cnt48:
+ *   0x123b48. gs: 0x106758. igs: inGameStatus 0x10ea41 inicial. cfm:
+ *   0x10ede0 inicial (confirm del questionPopup). s1hex: plantilla
+ *   0xb0 ('-' = ceros; el change(0x22) del caso 0x1c la verifica).
+ *
+ *   Caso 0 benigno: bkey = 0 (u5 sale en la gate @0x45458) y
+ *   touch[0x10] = 1 (u6 sale en la gate @0x45d4e): u5/u6 no mutan.
+ *
+ * Salida: 2 lineas con pares clave=valor (orden fijo).
+ */
+static int run_handlepopup_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[23], i;
+    unsigned long workw, unitptr;
+
+    if (argc != 26) {
+        fprintf(stderr, "uso: %s handlepopup type p2 qkey selbtn nextstep "
+                "workptr workw unitptr tdb crt92 tmpsize selidx mainidx "
+                "sockets full itemtype rmvret useret gems cnt48 gs igs cfm "
+                "s1hex\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 23; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    workw = strtoul(argv[8], NULL, 0);
+    unitptr = strtoul(argv[9], NULL, 0);
+
+    memset(g_workbuf, 0, sizeof g_workbuf);
+    g_workbuf[0] = (unsigned char)(workw & 0xff);
+    g_workbuf[1] = (unsigned char)((workw >> 8) & 0xff);
+    g_workbuf[2] = (unsigned char)((workw >> 16) & 0xff);
+    g_workbuf[3] = (unsigned char)((workw >> 24) & 0xff);
+    memset(g_itemdata, (unsigned char)(v[8] & 0xff), sizeof g_itemdata);
+    memset(g_touch, 0, sizeof g_touch);
+    g_touch[0x10] = 1;
+    g_hp_bkey = 0;
+    g_hp_keycode = 0;
+    g_unit_slot = (void *)unitptr;
+    g_hp_qkey = v[2];
+    g_hp_selbtn = v[3];
+    g_hp_nextstep = v[4];
+    g_hp_git = v[15];
+    g_hp_riu = v[16];
+    g_hp_use = v[17];
+    g_hp_gis = v[11];
+    g_hp_gmi = v[12];
+    g_hp_gcs = v[13];
+    g_hp_cfi = v[14];
+
+    memset(g_s1, 0, sizeof g_s1);
+    if (strcmp(argv[25], "-") != 0) {
+        for (i = 0; i < INGAMEMENU_S1_LEN; i++) {
+            int hi = hexval(argv[25][2 * i]);
+            int lo = hexval(argv[25][2 * i + 1]);
+            if (hi < 0 || lo < 0) {
+                fprintf(stderr, "s1hex invalido\n");
+                return 2;
+            }
+            g_s1[i] = (unsigned char)((hi << 4) | lo);
+        }
+    }
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->touch_1066d0 = g_touch;
+    m->bkey_1066f8 = &g_hp_bkey;
+    m->keycode_1066f4 = &g_hp_keycode;
+    m->g_10ea58 = v[5];
+    m->work_mem = g_workbuf;
+    m->item_data_eeaf0 = g_itemdata;
+    m->unit_index_11181c = &g_unit_slot;
+    m->g_10ea92 = (uint8_t)v[9];
+    m->g_11c941 = (uint8_t)v[10];
+    m->g_110ae8 = v[18];
+    m->g_123b48 = (uint8_t)v[19];
+    m->g_106758 = v[20];
+    m->in_game_status = (uint8_t)v[21];
+    m->g_10ede0 = (uint8_t)v[22];
+    m->scrwidth = 480;
+    m->scrheight = 320;
+    m->cnt_123b48 = g_iipage[0] + 0x3ffe;
+    m->rec_123b4a = g_iipage[0] + 0x4000;
+    m->cnt_122e06 = g_iipage[1] + 0x3ffe;
+    m->base_122e08 = g_iipage[1] + 0x4000;
+    m->cnt_120644 = g_iipage[2] + 0x3ffe;
+    m->base_120646 = g_iipage[2] + 0x4000;
+    m->s1 = g_s1;
+    m->set_popup_type = stub_popup;
+    m->hp_question_popup_key = stub_hp_qkey;
+    m->hp_get_selected_button_type = stub_hp_selbtn;
+    m->hp_get_popup_next_step_type = stub_hp_nextstep;
+    m->hp_get_item_inven_type = stub_hp_git;
+    m->hp_get_sort_index = stub_hp_gsi;
+    m->hp_remove_item_from_inven_use_idx = stub_hp_riu;
+    m->hp_use_item = stub_hp_use;
+    m->hp_get_item_select_index = stub_hp_gis;
+    m->hp_get_main_inven_item_index = stub_hp_gmi;
+    m->hp_get_crystal_socket_count = stub_hp_gcs;
+    m->hp_check_full_inven = stub_hp_cfi;
+
+    ingamemenu_handle_item_inven_popup(m, v[0], v[1]);
+
+    printf("ret=%d,%d spty=%d spi=%d,%d,%d,%u,%d,%d,%d pty=%d,%d pcf=%d,%d "
+           "iit=%d iik=%d dpq=%d dbp=%d qpt=%d qpk=%d sbt=%d gns=%d "
+           "git=%d gsi=%d riu=%d,%d,%d,%d,%d use=%d,%d,%u,%d,%d ppi=%d,%d "
+           "dmi=%d dlr=%d lrt=%d lrk=%d ddm=%d dmt=%d dmk=%d dqs=%d "
+           "qst=%d qsk=%d dce=%d cet=%d cek=%d cps=%d cxs=%d dis=%d,%d "
+           "dcb=%d ist=%d isk=%d gis=%d fti=%d gmi=%d gcs=%d cfi=%d\n",
+           m->hp_ret_lo, m->hp_ret_hi, m->popup_type,
+           m->popup_info_count, m->popup_info_a, m->popup_info_b,
+           (unsigned)m->popup_info_str, m->popup_info_c, m->popup_info_d,
+           m->popup_info_e, m->hp_pty_count, m->hp_pty_arg,
+           m->hp_pcf_count, m->hp_pcf_arg, m->hp_iit_count,
+           m->hp_iik_count, m->hp_dqp_count, m->hp_dbp_count,
+           m->hp_qpt_count, m->hp_qpk_count, m->hp_sbt_count,
+           m->hp_gns_count, m->hp_git_count, m->hp_gsi_count,
+           m->hp_riu_count, m->hp_riu_id, m->hp_riu_cnt, m->hp_riu_sort,
+           m->hp_riu_ret, m->hp_use_count, m->hp_use_id,
+           (unsigned)m->hp_use_unit, m->hp_use_a3, m->hp_use_ret,
+           m->hp_ppi_count, m->hp_ppi_arg, m->hp_dmi_count,
+           m->hp_dlr_count, m->hp_lrt_count, m->hp_lrk_count,
+           m->hp_ddm_count, m->hp_dmt_count, m->hp_dmk_count,
+           m->hp_dqs_count, m->hp_qst_count, m->hp_qsk_count,
+           m->hp_dce_count, m->hp_cet_count, m->hp_cek_count,
+           m->hp_cps_count, m->hp_cxs_count, m->hp_dis_count,
+           m->hp_dis_arg, m->hp_dcb_count, m->hp_ist_count,
+           m->hp_isk_count, m->hp_gis_count, m->hp_fti_count,
+           m->hp_gmi_count, m->hp_gcs_count, m->hp_cfi_count);
+    printf("ssd=%d sgd=%d,%d st=%u gems=%d cnt=%u b8=%u b9=%u s2=%u "
+           "igs=%u pstat=%d ptr=%d\n",
+           m->hp_ssd_count, m->hp_sgd_count, m->hp_sgd_arg,
+           m->g_10ede0, m->g_110ae8, m->g_123b48, m->g_7cdb8,
+           m->g_7cdb9, m->s2_10e988_0, m->in_game_status,
+           m->pending_play_status, m->g_10ea58);
+    ingamemenu_free(m);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     InGameMenu *m;
@@ -755,6 +988,8 @@ int main(int argc, char **argv)
         return run_equiptouch_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "eqpos") == 0)
         return run_eqpos_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "handlepopup") == 0)
+        return run_handlepopup_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

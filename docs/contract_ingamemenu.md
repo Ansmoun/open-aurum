@@ -946,3 +946,89 @@ de la unidad 9). Firma: (param1 r0, param2/d r1, sel r2).
   d sel) + 17 casos en tests/ingamemenu_test.py (sel 0..3, d negativo
   para el asrs con signo, overflow 32 bits, sel fuera de rango 4/0xff/
   -1/-0x8000 -> 0). Suite: 718 checks OK (701 + 17).
+
+## 16. Unidad 11: handleItemInvenPopup @0x4e4ac (ELF 0x3e4ac..0x3e820)
+
+Dispatcher del popup de item del inventario. Sin llamadores directos `bl`
+en el binario: gameMenuPaint @0x420b8 lo invoca indirectamente con
+(r0 = (u16)popup type, r1 = 0) (pseudocode_pdc.txt linea 27574). Retorno
+CONCAT44(local_1c, local_20) = (r1 << 32) | r0: el `push {r0,r1,...}`
+@0x4e4ac almacena param_1 en [sp] y param_2 en [sp,#4]; los caminos los
+reescriben con los mismos stores que alimentan los params de pila de
+setPopupInfo (local_20 = -1, local_1c = 1/spc4/param2). El port devuelve
+uint64_t y ademas registra hp_ret_lo/hp_ret_hi en la struct.
+
+- **Jumptable principal** (case_uhi @0x7e9a4: target = lr_base + 1 + e*2,
+  lr = 0x4e4be; tabla u16 @ELF 0x3e4be): 0->0x4e4f8 (delega
+  inGameMenuItemInvenTouch @0x45d14 + inGameMenuItemInvenKey @0x4543c),
+  4->0x4e66e (questionPopup), 5->0x4e5d2, 0xa->0x4e5d8, 0xc->0x4e510,
+  0xd->0x4e502, 0x10->0x4e51e, 0x11/0x12->0x4e52c (itemSelect),
+  0x1b/0x1c->0x4e5e6; types > 0x1c (cmp/bhi @0x4e4b4) y el resto (1, 2,
+  3, 6..9, 0xb, 0xe, 0xf, 0x13..0x1a) -> 0x4e81c (drawBasePopup @0x3b2d8).
+- **case 4** @0x4e66e: drawQuestionPopup + touch + key; key==0 -> fin;
+  (s8)0x10ede0 != 0 -> fin; getSelectedButtonType: 3 -> getPopupNextStepType
+  con case_uqi @0x7e990, tabla u8 @ELF 0x3e700 (lr = 0x4e700; target =
+  tabla + e*2; entradas 26 90 90 90 05 0a 14 19 1e): nextStep 0 ->
+  0x4e74c (w = *(int*)0x10ea58; w==0 -> fin; useItem((s16)w, *(int*)
+  0x11181c, -1); ret==0 -> setPopupInfo(0,-1,KEY_STR_1994,0xf03300,-1,1)
+  + ret (-1,1)), 4..7 -> setPopupType(5) + setProcessingType(1..4) +
+  setProcessingCounter(0), 8 -> 0x4e73c (putPackageItemToInven(w)), 1..3
+  -> epilogo (e=0x90), >8 -> fin. selbtn 0x11 -> 0x4e7e8: w==0 -> fin;
+  tb = ITEM_DATA[(s16)w * 9] @0x4e7f4..fa; (s8)tb==0x12 ->
+  crystalEquipPopupSelect @0x3b7d0; (s8)tb==0x1e && id==0x315 ->
+  crystalExtractSelect @0x3b754. selbtn 1 -> camino case 1 @0x4e6a2
+  (NOTA: NO hay gate nula de w aqui, solo el ldrsh). else -> fin.
+- **case 1** @0x4e6a2 (via selbtn 1 del case 4): id = (s16)**(0x10ea58);
+  getItemInvenType(id)==0 -> sort = (s8)(u8)getSortIndex((s8)0x10ea51)
+  (ldrsb arg @0x4e6b6..be; lsls/lsrs/asrs 0x18 del retorno), else sort =
+  (s8)0x10ea50; removeItemFromInvenUseIdx(id, 1, sort)==0 -> fin; si no
+  setPopupInfo(0,-1,KEY_STR_1911,0xfff9d7,-1,1) + ret (-1,1).
+- **cases 5/0xa/0xc/0xd/0x10**: tripleta draw+touch+key de
+  makingItem/leftRightQuestion/deleteMultiItem/quickSlot/
+  crystalEqupInvenQuestion (dirs en los comentarios por caso).
+- **cases 0x11/0x12** @0x4e52c: base = 0x11e872 si (type==0x11 &&
+  (s8)0x10ea92==1) else 0x123b4a (pools 0x3e788/0x3e78c);
+  drawItemSelectPopup(base) + drawCancelButton + touch + key; gate
+  (s8)0x11c941 > 0; getItemSelectIndex() < 0 -> fin; freeTmpItemInven();
+  type 0x11 -> KEY_STR_1905/spc4=4/0xfff9d7; type 0x12 ->
+  getMainInvenItemIndex()*0x6a + 0x123b4a -> getCrystalSocketCount ->
+  cnt = (s16)r0 -> checkFullInven(0x284, cnt) (movs 0xa1; lsls #2):
+  !=2 -> KEY_STR_2003/spc4=1/0xf03300, ==2 -> KEY_STR_1907/spc4=4/
+  0xfff9d7; setPopupInfo(0,-1,str,color,-1,spc4) + ret (-1,spc4) +
+  0x10ede0 = 0 @0x4e5b8..be.
+- **case 0x1b** @0x4e606: gates como case 4 (qkey + (s8)0x10ede0); gems
+  0x110ae8 -= 9; count 0x123b48 += 0x10; shareSaveData @0x5cf18;
+  saveGemData(gems) @0x5cf0c; setPopupInfo(0,-1,KEY_STR_2019,0xfff9d7,
+  -1,1) + ret (-1,1).
+- **case 0x1c** @0x4e640: *(byte*)0x7cdb8 = (char)*(int*)0x106758;
+  *(byte*)0x7cdb9 = (u8)0x10ea41 (leido ANTES del change); 
+  setGamePlayStatus(4) @0x32850; changeInGameMenu(0x22, 1) @0x3cbb0;
+  *(byte*)0x10e988 = 1; retorno SIN cambios (local_1c/local_20 = params).
+- **Slots GOT** (ancla word(ELF 0x3e780) + 0x4e4b6 = 0x89eb4): 0x796e4 ->
+  0x10ea92 (crystalEquipInven), 0x795c0 -> 0x11e872 (base equip),
+  0x792e8 -> 0x123b4a (records tab0), 0x796d8 -> 0x11c941
+  (currentTmpInvenSize), 0x79238 -> 0x10ede0 (confirm), 0x79400 ->
+  0x110ae8 (gems), 0x792f8 -> 0x123b48 (count), 0x793d0 -> 0x106758
+  (game status), 0x89884 -> 0x7cdb8, 0x89888 -> 0x7cdb9, 0x893d4 ->
+  0x10ea41, 0x89740 -> 0x10e988 (S2), 0x79624 -> 0x10ea58 (work ptr),
+  0x892e0 -> 0xeeaf0 (ITEM_DATA), 0x89318 -> 0x11181c (unit index ptr).
+  Strings rodata via add r2,pc (ELF): KEY_STR_1905 @0x76587, _1907
+  @0x76594, _1911 @0x75dc4, _1994 @0x76183, _2003 @0x76150, _2019
+  @0x765a1. Colores literales de pool: 0xfff9d7 (0x3e79c) / 0xf03300
+  (0x3e7e0).
+- **Port**: `ingamemenu_handle_item_inven_popup` (port/src/ingamemenu.c,
+  unidad 11) con 39 hooks `hp_*` + contadores por hook; el word de
+  *(0x10ea58) se lee via inyectable `work_mem` (AVISO: NULL -> 0, el slot
+  siempre es valido en el original); globals externas (0x123b48,
+  0x110ae8, 0x10ede0, 0x106758, 0x7cdb8/9, 0x10ea92, 0x10e988) como
+  espejos locales para el COORDINADOR (mismo patron de
+  draw_item_info_start_y).
+- **Golden**: modo `handlepopup` de tests/ingamemenu_golden.c (argc 26:
+  23 args + s1hex) + `mirror_handlepopup` + 55 casos en
+  tests/ingamemenu_test.py (todas las ramas de los 10 casos, nextStep
+  0..9, cristales 0x12/0x1e+0x315, gates 0x10ede0/0x11c941/selidx,
+  gems wrap, plantilla del change(0x22) pass/fail). Suite: 772 checks OK
+  (718 + 54).
+- **PENDIENTE**: los draw* llamados siguen bloqueados por regla 6 (sin
+  REFERENCIA-VISUAL no se portean); wiring de los espejos externos por el
+  COORDINADOR.

@@ -225,6 +225,33 @@
  * 0xE0/0x18/0x07 con sbcs (quirk: la rama 0x18 del UP y del DOWN producen
  * AMBOS el swap 3<->4; bug-compatible con el binario, ver contrato SS8).
  *
+ * Unidad 11 (handleItemInvenPopup @0x4e4ac, ELF 0x3e4ac..0x3e820):
+ *    dispatcher del popup de item del inventario (llamado indirectamente
+ *    desde gameMenuPaint @0x420b8 con (u16)popup type y arg 0). Retorno
+ *    CONCAT44(local_1c, local_20) = (r1<<32)|r0: push {r0,r1} @0x4e4ac
+ *    guarda param_1/param_2 en [sp]/[sp,#4] y los caminos los reescriben
+ *    (-1 / 1 / spc4). type > 0x1c (cmp/bhi @0x4e4b4) -> drawBasePopup
+ *    @0x3b2d8. case_uhi @0x7e9a4, tabla u16 @ELF 0x3e4be (lr = 0x4e4be;
+ *    target = 0x4e4bf + e*2): 0->0x4e4f8 (delega u5/u6), 4->0x4e66e
+ *    (questionPopup), 5->0x4e5d2, 0xa->0x4e5d8, 0xc->0x4e510,
+ *    0xd->0x4e502, 0x10->0x4e51e, 0x11/0x12->0x4e52c (itemSelect),
+ *    0x1b/0x1c->0x4e5e6, resto -> 0x4e81c (drawBasePopup). case_uqi
+ *    @0x7e990 del nextStep, tabla u8 @ELF 0x3e700 (lr = 0x4e700; target
+ *    = tabla + e*2; entradas 26 90 90 90 05 0a 14 19 1e): 0->0x4e74c
+ *    (useItem), 4..7->setPopupType(5)+setProcessingType(1..4)+
+ *    setProcessingCounter(0), 8->0x4e73c (putPackageItemToInven),
+ *    1..3/9..0xff -> epilogo. Caso 0x11/0x12: base = 0x11e872 si
+ *    type==0x11 && (s8)0x10ea92==1, si no 0x123b4a; cristal via
+ *    ITEM_DATA @0xeeaf0 (tabla[id*9]: 0x12 -> crystalEquipPopupSelect,
+ *    0x1e && id==0x315 -> crystalExtractSelect) y checkFullInven(0x284,
+ *    (s16)getCrystalSocketCount(idx*0x6a + 0x123b4a)) == 2 elige
+ *    KEY_STR_1907/4 vs KEY_STR_2003/1 (colores 0xfff9d7 / 0xf03300).
+ *    Caso 0x1b: gems -= 9 + count += 0x10 + shareSaveData +
+ *    saveGemData. Caso 0x1c: backup prev*GemShop 0x7cdb8/9 +
+ *    setGamePlayStatus(4) + change(0x22,1) + *(byte*)0x10e988 = 1.
+ *    Ancla GOT r4 = word(ELF 0x3e780) + 0x4e4b6 = 0x89eb4 (misma ancla
+ *    de las unidades 4..10).
+ *
  * Sin inventar: los campos usan el nombre g_<addr> de la global original;
  * lo no verificable al 100% esta marcado como AVISO/PENDIENTE en
  * docs/contract_ingamemenu.md.
@@ -300,6 +327,26 @@ struct InGameMenu {
     int16_t g_11ebc4;
     uint8_t s2_10e988_0;         /* byte[0] de la struct S2 @0x10e988 */
 
+    /* espejos de la unidad 11 (handleItemInvenPopup @0x3e4ac ELF); son
+     * globals de otros subsistemas (cristales/gems/status): el port las
+     * lleva como espejo local y el cableado entre modulos es tarea del
+     * COORDINADOR (mismo patron que draw_item_info_start_y @0x10eaf8). */
+    uint8_t g_10ea92;            /* obj.crystalEquipInven (u8; gate == 1
+                                  * del caso 0x11) */
+    uint8_t g_10ede0;            /* confirm del questionPopup (u8; lo
+                                  * escriben questionPopupKey @0x2b1f8 y
+                                  * los popups; u29 lo lee y lo cera) */
+    int g_110ae8;                /* contador de gems (s32; addGem @0x49cd0
+                                  * suma; u29 caso 0x1b resta 9) */
+    int g_106758;                /* game status (s32; keyPressed2 lo
+                                  * consulta @0x22b2c) */
+    uint8_t g_123b48;            /* count (s8) del tab0 de records
+                                  * 0x123b4a (dueno: inventory.c; u29
+                                  * caso 0x1b le suma 0x10) */
+    uint8_t g_7cdb8;             /* prevMenuStatusGemShop (u8; backup
+                                  * del estado antes del gem shop) */
+    uint8_t g_7cdb9;             /* prevGameStatusGemShop (u8) */
+
     int box[6];                  /* m_stUIBoxArea @0x10eac0 */
     int btn[9];                  /* m_stUIButtonArea @0x10ea9c */
     int select_index;            /* 0x10ea98 m_nSelectIndex */
@@ -347,6 +394,16 @@ struct InGameMenu {
                                   * byte estado @+0x10); la leen los
                                   * helpers 0x22e24/0x22d60 (unidad 3). */
 
+    /* inyectables de la unidad 11: */
+    const uint8_t *item_data_eeaf0; /* ITEM_DATA (GOT 0x792e0 -> 0xeeaf0):
+                                  * tabla de 9 bytes por item; u29 lee
+                                  * [id*9] (tipo 0x12 cristal / 0x1e
+                                  * extracto) en el caso 0x11. */
+    const uint8_t *work_mem;     /* memoria apuntada por *(int*)0x10ea58
+                                  * (el record de trabajo del menu):
+                                  * u29 lee la word en +0 (i16 id en la
+                                  * mitad baja) tras comprobar != 0. */
+
     /* hooks a sistemas externos (patron popupdraw.h) */
     void (*set_popup_type)(int type);              /* @0x39e14 */
     int (*check_free_power_dungeon)(void);         /* @0x59fbc */
@@ -390,9 +447,66 @@ struct InGameMenu {
                                                     * portado en zone.c
                                                     * (zone_set_game_status) */
 
+    /* hooks de la unidad 11 (bl directos en @0x4e4ac); en el original son
+     * funciones de main.c/popup.c/popupdraw.c/inventory.c/save.c/
+     * selecthero.c ya portadas o FALTANTE (SUBSISTEMAS.md); el cableado
+     * es tarea del COORDINADOR. Hooks de valor devuelven 0 si NULL. */
+    void (*hp_draw_question_popup)(void);          /* @0x37ab0 */
+    void (*hp_question_popup_touch)(void);         /* @0x37b84 */
+    int (*hp_question_popup_key)(void);            /* @0x3b1f8 */
+    void (*hp_draw_base_popup)(void);              /* @0x3b2d8 */
+    int (*hp_get_selected_button_type)(void);      /* @0x39b8c */
+    int (*hp_get_popup_next_step_type)(void);      /* @0x377e8 */
+    void (*hp_set_processing_type)(int t);         /* @0x37c10 */
+    void (*hp_set_processing_counter)(int c);      /* @0x37c00 */
+    int (*hp_get_item_inven_type)(int id);         /* @0x72930 */
+    int (*hp_get_sort_index)(int idx);             /* @0x730d4 */
+    int (*hp_remove_item_from_inven_use_idx)(int id, int cnt,
+                                             int sort); /* @0x72f88 */
+    int (*hp_use_item)(int id, uintptr_t unit, int a3); /* @0x73150 */
+    void (*hp_put_package_item_to_inven)(int a1);  /* @0x769dc */
+    void (*hp_draw_making_item_popup)(void);       /* @0x3ba70 */
+    void (*hp_draw_left_right_question_popup)(void); /* @0x37f50 */
+    void (*hp_left_right_question_popup_touch)(void); /* @0x3af78 */
+    void (*hp_left_right_question_popup_key)(void);  /* @0x3b050 */
+    void (*hp_draw_delete_multi_item_popup)(void);   /* @0x38ad8 */
+    void (*hp_delete_multi_item_popup_touch)(void);  /* @0x3c770 */
+    void (*hp_delete_multi_item_popup_key)(void);    /* @0x3c5e0 */
+    void (*hp_draw_quick_slot_popup)(void);          /* @0x4e324 */
+    void (*hp_quick_slot_popup_touch)(void);         /* @0x3aa58 */
+    void (*hp_quick_slot_popup_key)(void);           /* @0x3a874 */
+    void (*hp_draw_crystal_equp_inven_question_popup)(void); /* @0x38078 */
+    void (*hp_crystal_equp_inven_question_popup_touch)(void); /* @0x3ad0c */
+    void (*hp_crystal_equp_inven_question_popup_key)(void);   /* @0x3ae4c */
+    void (*hp_crystal_equip_popup_select)(void);     /* @0x3b7d0 */
+    void (*hp_crystal_extract_select)(void);         /* @0x3b754 */
+    void (*hp_draw_item_select_popup)(int base);     /* @0x4221c; r0 =
+                                                      * addr simbolica
+                                                      * 0x11e872/0x123b4a */
+    void (*hp_draw_cancel_button)(void);             /* @0x70bdc */
+    void (*hp_item_select_popup_touch)(void);        /* @0x3dc50 */
+    void (*hp_item_select_popup_key)(void);          /* @0x3db30 */
+    int (*hp_get_item_select_index)(void);           /* @0x38324 */
+    void (*hp_free_tmp_item_inven)(void);            /* @0x738dc */
+    int (*hp_get_main_inven_item_index)(void);       /* @0x38334 */
+    int (*hp_get_crystal_socket_count)(uintptr_t rec); /* @0x7436c; r0 =
+                                                      * 0x123b4a + idx*0x6a */
+    int (*hp_check_full_inven)(int a1, int cnt);     /* @0x75074; a1 =
+                                                      * 0x284 (644) */
+    void (*hp_share_save_data)(void);                /* @0x5cf18 */
+    void (*hp_save_gem_data)(int gems);              /* @0x5cf0c */
+
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
 #define INGAMEMENU_STR_KEY_1955 0x75ed2
+
+    /* strings rodata de la unidad 11 (add r2,pc): setPopupInfo msg. */
+#define INGAMEMENU_STR_KEY_1905 0x76587  /* caso 0x11 @0x4e57e */
+#define INGAMEMENU_STR_KEY_1907 0x76594  /* caso 0x12 full @0x4e5a6 */
+#define INGAMEMENU_STR_KEY_1911 0x75dc4  /* caso 1 remove @0x4e6ea */
+#define INGAMEMENU_STR_KEY_1994 0x76183  /* caso 4 useItem @0x4e774 */
+#define INGAMEMENU_STR_KEY_2003 0x76150  /* caso 0x12 !full @0x4e5c8 */
+#define INGAMEMENU_STR_KEY_2019 0x765a1  /* caso 0x1b gems @0x4e632 */
 
     /* registro del ultimo setPopupType (para golden; el hook externo,
      * si esta instalado, sigue siendo el efecto real) */
@@ -424,6 +538,64 @@ struct InGameMenu {
     int biw_touch2_count;        /* llamadas a buttonInfoWindowTouch2 */
     int biw_touch2_a;            /* r0 = *(int*)0x1ec188 + 0xa */
     int biw_touch2_b;            /* r1 = 0x1e */
+
+    /* registro de llamadas de la unidad 11 (para golden) */
+    int hp_iit_count;            /* inGameMenuItemInvenTouch via caso 0 */
+    int hp_iik_count;            /* inGameMenuItemInvenKey via caso 0 */
+    int hp_dqp_count;            /* drawQuestionPopup @0x37ab0 */
+    int hp_dbp_count;            /* drawBasePopup @0x3b2d8 */
+    int hp_qpt_count;            /* questionPopupTouch @0x37b84 */
+    int hp_qpk_count;            /* questionPopupKey @0x3b1f8 */
+    int hp_sbt_count;            /* getSelectedButtonType @0x39b8c */
+    int hp_gns_count;            /* getPopupNextStepType @0x377e8 */
+    int hp_pty_count;            /* setProcessingType @0x37c10 */
+    int hp_pty_arg;              /* r0 de la ultima llamada */
+    int hp_pcf_count;            /* setProcessingCounter @0x37c00 */
+    int hp_pcf_arg;              /* r0 de la ultima llamada */
+    int hp_git_count;            /* getItemInvenType @0x72930 */
+    int hp_gsi_count;            /* getSortIndex @0x730d4 */
+    int hp_riu_count;            /* removeItemFromInvenUseIdx @0x72f88 */
+    int hp_riu_id;               /* r0 = (s16)**(0x10ea58) */
+    int hp_riu_cnt;              /* r1 = 1 */
+    int hp_riu_sort;             /* r2 = (s8) sort */
+    int hp_riu_ret;              /* r0 de vuelta */
+    int hp_use_count;            /* useItem @0x73150 */
+    int hp_use_id;               /* r0 = (s16)**(0x10ea58) */
+    int hp_use_unit;             /* r1 = *(int*)0x11181c */
+    int hp_use_a3;               /* r2 = -1 (rsbs) */
+    int hp_use_ret;              /* r0 de vuelta */
+    int hp_ppi_count;            /* putPackageItemToInven @0x769dc */
+    int hp_ppi_arg;              /* r0 = **(int*)0x10ea58 (word) */
+    int hp_dmi_count;            /* drawMakingItemPopup @0x3ba70 */
+    int hp_dlr_count;            /* drawLeftRightQuestionPopup @0x37f50 */
+    int hp_lrt_count;            /* leftRightQuestionPopupTouch @0x3af78 */
+    int hp_lrk_count;            /* leftRightQuestionPopupKey @0x3b050 */
+    int hp_ddm_count;            /* drawDeleteMultiItemPopup @0x38ad8 */
+    int hp_dmt_count;            /* deleteMultiItemPopupTouch @0x3c770 */
+    int hp_dmk_count;            /* deleteMultiItemPopupKey @0x3c5e0 */
+    int hp_dqs_count;            /* drawQuickSlotPopup @0x4e324 */
+    int hp_qst_count;            /* quickSlotPopupTouch @0x3aa58 */
+    int hp_qsk_count;            /* quickSlotPopupKey @0x3a874 */
+    int hp_dce_count;            /* drawCrystalEqupInvenQuestionPopup */
+    int hp_cet_count;            /* crystalEqupInvenQuestionPopupTouch */
+    int hp_cek_count;            /* crystalEqupInvenQuestionPopupKey */
+    int hp_cps_count;            /* crystalEquipPopupSelect @0x3b7d0 */
+    int hp_cxs_count;            /* crystalExtractSelect @0x3b754 */
+    int hp_dis_count;            /* drawItemSelectPopup @0x4221c */
+    int hp_dis_arg;              /* r0 = 0x11e872 o 0x123b4a */
+    int hp_dcb_count;            /* drawCancelButton @0x70bdc */
+    int hp_ist_count;            /* itemSelectPopupTouch @0x3dc50 */
+    int hp_isk_count;            /* itemSelectPopupKey @0x3db30 */
+    int hp_gis_count;            /* getItemSelectIndex @0x38324 */
+    int hp_fti_count;            /* freeTmpItemInven @0x738dc */
+    int hp_gmi_count;            /* getMainInvenItemIndex @0x38334 */
+    int hp_gcs_count;            /* getCrystalSocketCount @0x7436c */
+    int hp_cfi_count;            /* checkFullInven @0x75074 */
+    int hp_ssd_count;            /* shareSaveData @0x5cf18 */
+    int hp_sgd_count;            /* saveGemData @0x5cf0c */
+    int hp_sgd_arg;              /* r0 = 0x110ae8 tras el -9 */
+    int hp_ret_lo;               /* r0 de vuelta (local_20) */
+    int hp_ret_hi;               /* r1 de vuelta (local_1c) */
 
     /* pendientes (el original llama a funciones de otros modulos) */
     int pending_play_status;      /* setGamePlayStatus @0x32850 (0=nada) */
@@ -458,8 +630,19 @@ void ingamemenu_stash_key(InGameMenu *m);
 
 /* inGameMenuStashTouch @0x4c808 (Ghidra; ELF 0x3c808), unidad 8. */
 void ingamemenu_stash_touch(InGameMenu *m);
+
+/* inGameMenuEquipItemTouch @0x46034 (Ghidra; ELF 0x36034), unidad 9. */
 void ingamemenu_equip_item_touch(InGameMenu *m);
+
+/* getEquipPosX @0x50e90 / getEquipPosY @0x50eb4 (Ghidra; ELF 0x30e90/
+ * 0x30eb4), unidad 10. */
 int ingamemenu_get_equip_pos_x(int px, int d, int sel);
 int ingamemenu_get_equip_pos_y(int py, int d, int sel);
+
+/* handleItemInvenPopup @0x5e4ac (Ghidra; ELF 0x3e4ac), unidad 11.
+ * Retorno CONCAT44(local_1c, local_20) = (r1 << 32) | r0: lo = estado
+ * de salida (param_1 o -1), hi = param_2 o 1/4. */
+uint64_t ingamemenu_handle_item_inven_popup(InGameMenu *m, int type,
+                                            int param2);
 
 #endif

@@ -1480,6 +1480,190 @@ def mirror_equiptouch(tx, ty, tstate, a3e, eddc, iid, scrA, scrW):
             "biwta": biwta, "biwtb": biwtb, "play": [0, 0, 0]}
 
 
+# ------------------------------- unidad 11: HandleItemInvenPopup @0x4e4ac
+# Dispatcher de popups del inventario. case_uhi @0x7e9a4 con tabla u16
+# @ELF 0x3e4be (target = 0x4e4bf + e*2); case_uqi @0x7e990 con tabla u8
+# @ELF 0x3e700 (target = 0x4e700 + e*2) para el nextStep del selbtn 3.
+# Retorno CONCAT44(local_1c, local_20) = (hi << 32) | lo; la struct
+# guarda ademas hp_ret_lo/hp_ret_hi.
+HP_KEY_1905, HP_KEY_1907, HP_KEY_1911 = 0x76587, 0x76594, 0x75dc4
+HP_KEY_1994, HP_KEY_2003, HP_KEY_2019 = 0x76183, 0x76150, 0x765a1
+
+
+def s32(v):
+    v &= 0xFFFFFFFF
+    return v - 0x100000000 if v & 0x80000000 else v
+
+
+def run_handlepopup(a, s1hex):
+    args = [BIN, "handlepopup"] + [str(v) for v in a] + [s1hex]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (a, r.stderr)
+    return r.stdout
+
+
+def _hp_tpl_ok(s1):
+    for off, val in TPL_REF:
+        f = i16(s1[off] | (s1[off + 1] << 8))
+        if val is None:
+            b = i16(s1[0] | (s1[1] << 8))
+            if f != b:
+                return False
+        elif f != i16(val):
+            return False
+    return True
+
+
+def mirror_handlepopup(a, s1):
+    (typ, p2, qkey, selbtn, nextstep, workptr, workw, unitptr, tdb,
+     crt92, tmpsize, selidx, mainidx, sockets, full, itemtype, rmvret,
+     useret, gems, cnt48, gs, igs, cfm) = a
+    g = {
+        "ret": [typ, p2], "spty": -1,
+        "spi": [0, 0, 0, 0, 0, 0, 0],   # count,a,b,str,c,d,e
+        "pty": [0, 0], "pcf": [0, 0],
+        "iit": 0, "iik": 0,
+        "dpq": 0, "dbp": 0, "qpt": 0, "qpk": 0, "sbt": 0, "gns": 0,
+        "git": 0, "gsi": 0,
+        "riu": [0, 0, 0, 0, 0], "use": [0, 0, 0, 0, 0], "ppi": [0, 0],
+        "dmi": 0, "dlr": 0, "lrt": 0, "lrk": 0, "ddm": 0, "dmt": 0,
+        "dmk": 0, "dqs": 0, "qst": 0, "qsk": 0, "dce": 0, "cet": 0,
+        "cek": 0, "cps": 0, "cxs": 0, "dis": [0, 0],
+        "dcb": 0, "ist": 0, "isk": 0, "gis": 0, "fti": 0, "gmi": 0,
+        "gcs": 0, "cfi": 0,
+        "ssd": 0, "sgd": [0, 0],
+        "st": u8(cfm), "gems": gems, "cnt": u8(cnt48),
+        "b8": 0, "b9": 0, "s2": 0,
+        "igs": u8(igs), "pstat": 0, "ptr": workptr,
+    }
+    item = bytes([tdb & 0xFF]) * 0x4000
+    wword = u32(workw)                      # word de 32 bits en *(0x10ea58)
+    wid = i16(workw & 0xFFFF)               # ldrsh: id = (s16)w
+
+    def spi_set(str_, color, e_):
+        g["spi"] = [g["spi"][0] + 1, 0, -1, str_, color, -1, e_]
+
+    if u32(typ) > 0x1c:                     # cmp #0x1c; bhi @0x4e4b4
+        g["dbp"] = 1                        # bl 0x3b2d8 @0x4e81c
+        return g
+
+    if typ == 0:                            # -> 0x4e4f8
+        g["iit"] = 1                        # bl 0x45d14 @0x4e4f8
+        g["iik"] = 1                        # bl 0x4543c @0x4e4fc
+        # u5/u6 no-ops: bkey=0 (gate @0x45458) y touch[0x10]=1
+        # (gate @0x45d4e) -> ninguna mutacion observable.
+    elif typ == 4:                          # -> 0x4e66e
+        g["dpq"] = 1                        # bl 0x37ab0 @0x4e66e
+        g["qpt"] = 1                        # bl 0x37b84 @0x4e672
+        g["qpk"] = 1                        # bl 0x3b1f8 @0x4e676
+        if qkey != 0 and s8(g["st"]) == 0:  # cmp/bne @0x4e67a + ldrsb
+            g["sbt"] = 1                    # bl 0x39b8c @0x4e68e
+            if selbtn == 3:                 # cmp #3 beq @0x4e692
+                g["gns"] = 1                # bl 0x377e8 @0x4e6f2
+                if u32(nextstep) <= 8:      # cmp #8; bhi @0x4e6f6
+                    if nextstep == 0:       # e=0x26 -> 0x4e74c
+                        if wword != 0:      # cmp/beq @0x4e752
+                            g["use"] = [1, wid, u32(unitptr), -1, useret]
+                                                        # bl 0x73150;
+                                                        # r2=-1 rsbs
+                            if useret == 0:             # cmp/bne @0x4e76a
+                                g["ret"] = [-1, 1]
+                                spi_set(HP_KEY_1994, 0xF03300, 1)
+                    elif nextstep <= 3:     # e=0x90 -> epilogo
+                        pass
+                    elif nextstep <= 7:     # 4..7 -> 0x4e70a..32
+                        g["spty"] = 5       # movs #5; bl 0x39e14
+                        g["pty"] = [1, nextstep - 3]  # movs r0,1..4
+                        g["pcf"] = [1, 0]   # movs #0; bl 0x37c00
+                    elif nextstep == 8:     # e=0x1e -> 0x4e73c
+                        if wword != 0:      # cmp/beq @0x4e742
+                            g["ppi"] = [1, s32(wword)]  # bl 0x769dc
+            elif selbtn == 0x11:            # cmp/bne @0x4e696
+                if wword != 0:              # cmp/beq @0x4e7ea
+                    tb = item[wid * 9]      # lsls#3/adds/ldrb @0x4e7f4
+                    if s8(tb) == 0x12:      # lsls/asrs/cmp @0x4e7fc
+                        g["cps"] = 1        # bl 0x3b7d0 @0x4e80a
+                    elif s8(tb) == 0x1e and wid == 0x315:  # pool 0x3e82c
+                        g["cxs"] = 1        # bl 0x3b754 @0x4e816
+            elif selbtn == 1:               # camino case 1 @0x4e6a2
+                g["git"] = 1                # bl 0x72930 @0x4e6ae
+                if itemtype == 0:           # cmp/bne @0x4e6b2
+                    g["gsi"] = 1            # bl 0x730d4; arg (s8)0x10ea51
+                    sort = s8(0x42)         # stub gsi devuelve 0x42
+                else:
+                    sort = 0                # (s8)0x10ea50 (driver: 0)
+                g["riu"] = [1, wid, 1, sort, rmvret]  # bl 0x72f88; r1=1
+                if rmvret != 0:             # cmp/bne @0x4e6da
+                    g["ret"] = [-1, 1]
+                    spi_set(HP_KEY_1911, 0xFFF9D7, 1)
+    elif typ == 5:                          # -> 0x4e5d2
+        g["dmi"] = 1                        # bl 0x3ba70
+    elif typ == 0xa:                        # -> 0x4e5d8
+        g["dlr"] = 1                        # bl 0x37f50
+        g["lrt"] = 1                        # bl 0x3af78
+        g["lrk"] = 1                        # bl 0x3b050
+    elif typ == 0xc:                        # -> 0x4e510
+        g["ddm"] = 1                        # bl 0x38ad8
+        g["dmt"] = 1                        # bl 0x3c770
+        g["dmk"] = 1                        # bl 0x3c5e0
+    elif typ == 0xd:                        # -> 0x4e502
+        g["dqs"] = 1                        # bl 0x4e324
+        g["qst"] = 1                        # bl 0x3aa58
+        g["qsk"] = 1                        # bl 0x3a874
+    elif typ == 0x10:                       # -> 0x4e51e
+        g["dce"] = 1                        # bl 0x38078
+        g["cet"] = 1                        # bl 0x3ad0c
+        g["cek"] = 1                        # bl 0x3ae4c
+    elif typ in (0x11, 0x12):               # -> 0x4e52c
+        base = 0x11e872 if (typ == 0x11 and s8(crt92) == 1) else 0x123b4a
+                                                # pool 0x3e788/0x3e78c
+        g["dis"] = [1, base]                # bl 0x4221c @0x4e546
+        g["dcb"] = 1                        # bl 0x70bdc @0x4e54a
+        g["ist"] = 1                        # bl 0x3dc50 @0x4e54e
+        g["isk"] = 1                        # bl 0x3db30 @0x4e552
+        if s8(tmpsize) > 0:                 # ldrsb cmp/bgt @0x4e556
+            g["gis"] = 1                    # bl 0x38324 @0x4e566
+            if selidx >= 0:                 # cmp/bge @0x4e56a
+                g["fti"] = 1                # bl 0x738dc @0x4e572
+                if typ == 0x11:             # cmp/bne @0x4e578
+                    str_, spc4, color = HP_KEY_1905, 4, 0xFFF9D7
+                else:                       # @0x4e582..c2
+                    g["gmi"] = 1            # bl 0x38334
+                    rec = mainidx * 0x6a + 0x123b4a  # muls/adds @0x4e586
+                    g["gcs"] = 1            # bl 0x7436c (r0 = rec)
+                    g["cfi"] = 1            # bl 0x75074 (a1 = 0xa1<<2)
+                    if full != 2:           # cmp/bne @0x4e5a0
+                        str_, spc4, color = HP_KEY_2003, 1, 0xF03300
+                    else:
+                        str_, spc4, color = HP_KEY_1907, 4, 0xFFF9D7
+                g["ret"] = [-1, spc4]       # str [sp]/[sp,#4]
+                spi_set(str_, color, spc4)  # bl 0x3b334 @0x4e5b4/63a
+                g["st"] = 0                 # strb #0 @0x4e5be
+    elif typ in (0x1b, 0x1c):               # -> 0x4e5e6
+        g["dpq"] = 1                        # bl 0x37ab0 @0x4e5e6
+        g["qpt"] = 1                        # bl 0x37b84 @0x4e5ea
+        g["qpk"] = 1                        # bl 0x3b1f8 @0x4e5ee
+        if qkey != 0 and s8(g["st"]) == 0:  # cmp/bne + ldrsb @0x4e5f2..602
+            if typ == 0x1b:                 # cmp r6,#0x1b @0x4e606
+                g["gems"] = s32(gems - 9)   # ldr/subs/str @0x4e60a
+                g["cnt"] = u8(cnt48 + 0x10)  # ldrb/adds/strb @0x4e614
+                g["ssd"] = 1                # bl 0x5cf18 @0x4e61e
+                g["sgd"] = [1, s32(gems - 9)]  # bl 0x5cf0c @0x4e624
+                g["ret"] = [-1, 1]
+                spi_set(HP_KEY_2019, 0xFFF9D7, 1)
+            else:                           # 0x1c @0x4e640..66c
+                g["b8"] = u8(gs)            # strb *(int*)0x106758 @0x4e64c
+                g["b9"] = u8(igs)           # strb 0x10ea41 @0x4e658
+                g["pstat"] = 4              # setGamePlayStatus @0x32850
+                # change(0x22,1) @0x4e65e: set_select_index(0) + box/btn
+                # + template_check(s1); fallo -> pendings (pstat = 1).
+                if not _hp_tpl_ok(s1):
+                    g["pstat"] = 1
+                g["igs"] = 0x22
+                g["s2"] = 1                 # strb #1 @0x10e988 @0x4e66c
+    return g
+
+
 def parse(out):
     g = {}
     for line in out.strip().splitlines():
@@ -2390,6 +2574,105 @@ def main():
         x, y = eqpos_pair(px, py, d, sel)
         assert got == {"x": x, "y": y}, (case, got, (x, y))
         checks += 1
+
+    # ------------------- unidad 11: HandleItemInvenPopup @0x4e4ac
+    # Defaults: workptr 0x10ea58 (solo se imprime), unitptr 0x77,
+    # tdb 0x12 (cristal), gems 0x64, cnt48 0x20, gs 5, igs 3.
+    HI = {"type": 0, "p2": 1, "qkey": 2, "selbtn": 3, "nextstep": 4,
+          "workptr": 5, "workw": 6, "unitptr": 7, "tdb": 8, "crt92": 9,
+          "tmpsize": 10, "selidx": 11, "mainidx": 12, "sockets": 13,
+          "full": 14, "itemtype": 15, "rmvret": 16, "useret": 17,
+          "gems": 18, "cnt48": 19, "gs": 20, "igs": 21, "cfm": 22}
+
+    def hpa(**kw):
+        a = [0, 0, 0, 0, 0, 0x10ea58, 0, 0x77, 0x12, 0, 0, 0, 0, 0, 0,
+             0, 0, 0, 0x64, 0x20, 5, 3, 0]
+        for k, v in kw.items():
+            a[HI[k]] = v
+        return a
+
+    HPOP = [
+        ("c0 benigno", hpa(type=0)),
+        ("dbp 0x1d", hpa(type=0x1d, p2=-7)),
+        ("dbp 0xff", hpa(type=0xff)),
+        ("dbp 1", hpa(type=1, p2=3)),
+        ("dbp 2", hpa(type=2)),
+        ("dbp 3", hpa(type=3)),
+        ("dbp 6", hpa(type=6)),
+        ("dbp 9", hpa(type=9)),
+        ("dbp 0xb", hpa(type=0xb)),
+        ("dbp 0xe", hpa(type=0xe)),
+        ("dbp 0xf", hpa(type=0xf)),
+        ("dbp 0x13", hpa(type=0x13)),
+        ("dbp 0x1a", hpa(type=0x1a)),
+        ("c4 qkey0", hpa(type=4)),
+        ("c4 cfm", hpa(type=4, qkey=1, cfm=5)),
+        ("c4 selbtn otro", hpa(type=4, qkey=1, selbtn=7)),
+        ("c4 ns0 ok", hpa(type=4, qkey=1, selbtn=3, nextstep=0,
+                          workw=0x1234, useret=0)),
+        ("c4 ns0 ret", hpa(type=4, qkey=1, selbtn=3, nextstep=0,
+                           workw=0x1234, useret=1)),
+        ("c4 ns0 w0", hpa(type=4, qkey=1, selbtn=3, nextstep=0)),
+        ("c4 ns4", hpa(type=4, qkey=1, selbtn=3, nextstep=4)),
+        ("c4 ns5", hpa(type=4, qkey=1, selbtn=3, nextstep=5)),
+        ("c4 ns6", hpa(type=4, qkey=1, selbtn=3, nextstep=6)),
+        ("c4 ns7", hpa(type=4, qkey=1, selbtn=3, nextstep=7)),
+        ("c4 ns8", hpa(type=4, qkey=1, selbtn=3, nextstep=8,
+                       workw=0x2a)),
+        ("c4 ns8 w0", hpa(type=4, qkey=1, selbtn=3, nextstep=8)),
+        ("c4 ns1", hpa(type=4, qkey=1, selbtn=3, nextstep=1)),
+        ("c4 ns9", hpa(type=4, qkey=1, selbtn=3, nextstep=9)),
+        ("c4 cristal 12", hpa(type=4, qkey=1, selbtn=0x11, workw=0x100,
+                              tdb=0x12)),
+        ("c4 cristal 1e", hpa(type=4, qkey=1, selbtn=0x11, workw=0x315,
+                              tdb=0x1e)),
+        ("c4 cristal otro", hpa(type=4, qkey=1, selbtn=0x11, workw=0x100,
+                                tdb=0x20)),
+        ("c4 cristal w0", hpa(type=4, qkey=1, selbtn=0x11)),
+        ("c4 case1 cat0 rmv0", hpa(type=4, qkey=1, selbtn=1, itemtype=0,
+                                   workw=0x64, rmvret=0)),
+        ("c4 case1 cat0 rmv1", hpa(type=4, qkey=1, selbtn=1, itemtype=0,
+                                   workw=0x64, rmvret=1)),
+        ("c4 case1 cat1", hpa(type=4, qkey=1, selbtn=1, itemtype=5,
+                              workw=0x8086, rmvret=1)),
+        ("c5", hpa(type=5)),
+        ("c0xa", hpa(type=0xa)),
+        ("c0xc", hpa(type=0xc)),
+        ("c0xd", hpa(type=0xd)),
+        ("c0x10", hpa(type=0x10)),
+        ("c11 equip", hpa(type=0x11, crt92=1, tmpsize=5, selidx=3)),
+        ("c11 records", hpa(type=0x11, crt92=0, tmpsize=5, selidx=3)),
+        ("c11 tmpsize0", hpa(type=0x11, crt92=1, tmpsize=0, selidx=3)),
+        ("c11 tmpsize neg", hpa(type=0x11, crt92=1, tmpsize=0x80,
+                                selidx=3)),
+        ("c11 selidx-1", hpa(type=0x11, crt92=1, tmpsize=5, selidx=-1)),
+        ("c12 full2", hpa(type=0x12, tmpsize=5, selidx=0, mainidx=7,
+                          sockets=3, full=2)),
+        ("c12 full1", hpa(type=0x12, tmpsize=5, selidx=0, mainidx=7,
+                          sockets=3, full=1)),
+        ("c12 sockets neg", hpa(type=0x12, tmpsize=5, selidx=0,
+                                mainidx=7, sockets=0xfffb, full=2)),
+        ("c1b qkey0", hpa(type=0x1b)),
+        ("c1b cfm", hpa(type=0x1b, qkey=1, cfm=3)),
+        ("c1b ok", hpa(type=0x1b, qkey=1, gems=0x64, cnt48=0x20)),
+        ("c1b gems neg", hpa(type=0x1b, qkey=1, gems=5, cnt48=0xf8)),
+        ("c1c", hpa(type=0x1c, qkey=1, gs=5, igs=3)),
+        ("c0 conwork", hpa(type=0, workw=0x1234, crt92=1, tmpsize=2,
+                           gems=7, cnt48=9, gs=1, igs=2, cfm=4)),
+    ]
+    for name, a in HPOP:
+        got = parse(run_handlepopup(a, bytes(ok_s1).hex()))
+        exp = mirror_handlepopup(a, bytes(ok_s1))
+        assert got == exp, (name, "got", got, "exp", exp)
+        checks += 1
+
+    # c1c con plantilla vacia: template_check falla -> pstat = 1
+    a = hpa(type=0x1c, qkey=1, gs=5, igs=3)
+    got = parse(run_handlepopup(a, zeros.hex()))
+    exp = mirror_handlepopup(a, bytes(zeros))
+    assert got == exp, ("c1c tplfail", got, exp)
+    assert exp["pstat"] == 1, exp
+    checks += 1
 
     print("ingamemenu golden: %d checks OK" % checks)
     return 0

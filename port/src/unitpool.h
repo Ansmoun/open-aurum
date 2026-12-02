@@ -77,6 +77,11 @@ int unitpool_drop_unit(const UnitPoolEnv *env, unsigned int x, unsigned int y,
 void unitpool_spawn_monster(const UnitPoolEnv *env, unsigned char *event_unit,
                             int monster_id, int count);
 
+/* removeUnitPosition @0x33598: libera el tile (0xff) si el ocupante es
+ * idx; cotas con w/h bytes con signo. */
+void unitpool_remove_unit_position(const UnitPoolEnv *env, int tx, int ty,
+                                   int idx);
+
 /* deleteUnit @0x5911c: saca de la lista `type` la unidad con u[0] == idx
  * (removeUnitPosition + retorno al pool + shift + count--). */
 void unitpool_delete_unit(const UnitPoolEnv *env, int type, int idx);

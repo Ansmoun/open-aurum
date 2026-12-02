@@ -1095,3 +1095,151 @@ updateGolemCanonPos @0x57268, updateShurikenAttakPos @0x57354;
 updateRandomRotationMovingPos @0x571d0 usa RNG + static) +
 dispatcher updateSkill @0x67bc4 + createSkillEffect @0x66b5c +
 setSkillBuff @0x67b18 + attackEnemyUsingSkill @0x67418.
+
+## 16. skill.c: movers con pool (u48, PORTADO 1:1)
+
+Segundo bloque de movers (ELF 0x56f28..0x573de): 6 funciones que
+ademas de desplazar el record tocan el pool de unidades (directPoint
+*(GOT 0x7935c) -> 0x1119fc, records de 0x1e0), el board (fieldMap
+*(GOT 0x79420) -> 0x116508) y la busqueda de objetivos
+(searchCloseTargetInsideRange @0x4bbe8, ya portada en combat.c).
+Firma comun: (rec, delay?, speed?) con unidad = pool + (u32)rec[8]*0x1e0.
+
+- updateMovingToEnemyPos @0x56f28: R = 100 si isHeroUnit @0x58d48
+  ((s8)unidad[0] == (s8)**(GOT 0x79318) lider, doble
+deref @0x58d4e/54) sino *(GOT 0x791f8)
+  (movs r3,#0x64 + bne @0x56f42..52); cnt = rec[0x28] - delay,
+  cnt > 0 out (@0x56f54); t = searchCloseTargetInsideRange(unidad,
+  rec[0x20], rec[0x24], R, R, 1) (bl 0x4bbe8 @0x56f64); si t:
+  rec[0x20] = (s16)t[0x92], rec[0x24] = (s16)t[0x94] (ldrsh
+  @0x56f6c..7c). Port: `skill_update_moving_to_enemy_pos`.
+- updateUnitMovingForward @0x56f88: dir2 = (s8)rec[0xc]*2; px/py =
+  (s16)unidad[0x92/0x94]; dx/dy = (s8)tbl[dir2/dir2+1] con
+  *(GOT 0x79490) -> 0x7d8c0; nx = px + speed*dx, ny = py + speed*dy
+  (@0x56fb8..d4); cPtO @0x60d10 = (short)(x/0x12); si
+  checkPositionMoveO(board, cPtO(nx), (s8)unidad[0], cPtO(ny), 0)
+  == 0 out (bl 0x23728 @0x56ff4); removeUnitPosition @0x33598 del
+  tile viejo (cPtO(px), cPtO(py)); escribe (u16)nx en unidad[0x92] y
+  (u16)ny en unidad[0x94] (strh @0x5702c/30);
+  setUnitMapObjPosition @0x235d0 (force 0, bl @0x57050, releyendo
+  unidad[0x94] del pool) y rec[0x20]/[0x24] = (s16)unidad[0x92/0x94]
+  (@0x57054..60). Port: `skill_update_unit_moving_forward`
+  (unitpool.c: `unitpool_remove_unit_position` publicada para
+  reutilizarla; antes era static de deleteUnit).
+- updateChaseEnemyPos @0x570b0: R como mvenemy; t = search(unidad,
+  rec[0x20], rec[0x24], R, R, 1) (@0x570e8); px/py = rec[0x20/0x24]
+  guardados ANTES (@0x5710e..16); si t: dir = getTargetDirection
+  @0x60da2 (bl @0x57104), bit 0 -> speed = speed*0x46/100 (idiv
+  @0x57136..3c), desplazamiento ABSOLUTO rec[0x20] = px +
+  speed*(s8)tbl[dir*2] y rec[0x24] = py + speed*(s8)tbl[dir*2+1];
+  SIEMPRE deleteMovingEffectObject(rec) al final (@0x5715c), tambien
+  sin objetivo. Port: `skill_update_chase_enemy_pos`.
+- updateRandomRotationMovingPos @0x571d0: si rec[0x28] == 0
+  (@0x571da) -> contador static @0x11bbe8 = 0 (str @0x571e6) y
+  shuffle @0x6bd4a(tabla static 0x7d114, 8) (bl @0x571ea); r7 =
+  rec[0x28] - delay < 0 out (@0x571f0, bmi); x = rec[0x28] &
+  0x80000001 (lit 0x57258): x >= 0 -> x != 0 out (@0x571f6..204);
+  x < 0 -> ((x-1) | -2) + 1 != 0 out (equivale a pasar solo con el
+  bit 0 claro); rec[0x28] > 0xf out (@0x57206, signed: 0x80000002
+  pasa); dir = (u8)tabla[contador] con offset contador*4 (lsls #2 +
+  ldrb @0x57214..16) y contador++ (@0x57218..1a); escala bit 0 y
+  desplazamiento ABSOLUTO rec[0x20] = rec[0x10] + speed*
+  (s8)tbl[(s8)dir*2], rec[0x24] = rec[0x14] + ... (@0x5722c..4c).
+  Tabla 0x7d114: 8 dwords {0..7} (contenido inicial del fichero;
+  en 0x7d134 empieza "KEY_STR_178" y el juego nunca la pasa porque
+  counter <= 7 por los gates). Port:
+  `skill_update_random_rotation_moving_pos` (statics C
+  skill_randrot_tbl/skill_randrot_cnt; corte de bytes usa
+  contador*4, verificado en asm: NO tabla[contador] plano).
+- shuffle @0x6bd4a: Fisher-Yates sobre dwords: i = n-1..0 (subs r4
+  en el body, subs r5,#4 para el puntero), j = getRandom(i) y swap
+  tbl[i] <-> tbl[j] (r5 = -4*(n-i) apunta a tbl[i] via tbl+4n+r5).
+  Port: `skill_shuffle(tbl, n, get_random)`.
+- getRandom @0x6baf4 (HOOK): xorshift con tabla de 16 dwords
+  @0xb777c + contador @0x1e8cfc (state = (state+15) & 0xf); para
+  n > 0 retorna |urand() % n| (idivmod @0x6ea94 + (r1+r3)^r3 = abs
+  @0x6bb6c..70); para n <= 0 retorna 0 (movs r0,#0 @0x6bb50 + ble
+  @0x6bb54). getRandom/urand YA estan portados 1:1 (rng.c: rng_get,
+  rng_state_tab @0xb777c + rng_state_idx + urand lrand48 x3): los
+  movers los consumen via el hook SkillFxEnv.get_random
+  `int (*)(int)` (patron rand_less del repo) para poder inyectar
+  determinismo en tests; el driver CLI usa un LCG (s =
+  s*1103515245 + 12345; v = s >> 16; n <= 0 -> 0, n > 0 -> v % n)
+  identico al LCG.rand_less del espejo Python.
+- updateGolemCanonPos @0x57268: r7 = rec[0x28] - delay; R como
+  mvenemy (@0x57288..92). r7 == 0: rec[0x20] = (s16)unidad[0x92] +
+  0x5a*(s8)tbl[8] y rec[0x24] = (s16)unidad[0x94] + (s8)tbl[9]*0x5a
+  (ldrsb/ldrb [r2,#8/#9] sobre *(GOT 0x79490) @0x572a0..c0; con la
+  tabla real pares[8]=0, pares[9]=-1 -> py-90). r7 == 6: t =
+  search(unidad, (s16)unidad[0x92], (s16)unidad[0x94], R, R, 1)
+  (@0x572de); sin t: rec[0x18] = px unidad, rec[0x1c] = py, rec[0x24]
+  = py, rec[0x20] = px, rec[0x24] = py (0x572e6..f4); con t: rec[0x18]
+  = (s16)t[0x92], rec[0x24] = (s16)t[0x94], rec[0x20] = (s16)t[0x92],
+  rec[0x24] = (s16)t[0x94] (rec[0x1c] NO se toca y rec[0x24] se
+  escribe dos veces). r7 == 0xa: rec[0x20] = rec[0x18], rec[0x24] =
+  rec[0x1c] - *(GOT 0x79200) y rec[0xc] = 0 (@0x5730a..22);
+  0xb <= r7 <= 0x10: rec[0x24] += *(GOT 0x79200)/6 (idiv trunc
+  @0x5732a..3a). Port: `skill_update_golem_canon_pos`.
+- updateShurikenAttakPos @0x57354: r1 = rec[0x28] - delay. r1 == 0 o
+  8: rec[0x20] = (s16)unidad[0x92] + 0x32 y rec[0x24] =
+  (s16)unidad[0x94] - 0x64 (@0x57376..a2). r1 == 3: rec[0x20] =
+  (s16)unidad[0x92] y rec[0x24] = (s16)unidad[0x94] + 0x3c
+  (@0x57390..a2). (unsigned)(r1 - 9) <= 8 (@0x573a8): escala bit 0
+  del dir (rec[0xc]) y desplazamiento INCREMENTAL rec[0x20] +=
+  speed*(s8)tbl[(s8)dir*2], rec[0x24] += speed*(s8)tbl[(s8)dir*2+1]
+  (@0x573ac..dc). Port: `skill_update_shuriken_attak_pos`.
+
+Modelo neutro (convencion u46/u47): tablas/punteros NULL -> no-op;
+range_ptr NULL -> sin busqueda; range2_ptr NULL -> pasos golem
+0xa/0xb..0x10 neutros; get_random NULL -> shuffle no-op.
+
+Slots GOT verificados (convencion: lit = (ldr+4)&~3 + imm; slot =
+lit_word + add_pc_addr + 4): TODOS los 6 movers usan pool slot
+0x7935c (contenido 0x1119fc = directPoint), dir table 0x79490
+(contenido 0x7d8c0, ya documentada en u46), board 0x79420 (contenido
+0x116508 = fieldMap), fallback de radio 0x791f8 (DOBLE deref: el slot
+apunta a un puntero; mvenemy/chase/golem con r7 == 6) y golem canon
+0x79200 (r7 == 0xa y 0xb..0x10, offset negativo desde la base
+0x79eb4). Nota de calculo: la primera estimacion 0x78ff8 para el
+radio era erronea (leida de un add pc desalineado); 0x791f8 es el
+slot correcto y 0x78ff8 esta FUERA de PT_LOAD (no legible del
+fichero, no importa: es un slot GOT).
+
+Dispatcher updateSkill @0x57bc4 (532 B, ELF 0x57bc4) NO portado aun
+(u49): jump table via __gnu_thumb1_case_uqi @0x6e990 (helper GCC,
+preserva r0-r3; bl @0x57c6c, tabla de bytes @0x57c70: 06 0b 10 14 19
+1e 23 28 2d 32 37 -> target = 0x57c70 + 2*b[i]); casos 0..10 ->
+0x56d80 (r1 = speed), 0x56ddc (delay, speed), 0x56eb4 (solo rec),
+0x56e34 (delay, speed), 0x57170 (delay, speed), 0x56f28 (delay),
+0x56f88 (speed en r2, delay ignorado), 0x570b0 (speed), 0x571d0
+(delay, speed), 0x57268 (delay), 0x57354 (delay, speed). Tras cada
+caso: bucle sobre los effect objects de rec+0x34 (count s8 en
+rec[0x30], slots -1 terminados): getEffectObjectUsingIndex ->
+dword 8 >= 0 -> sincroniza eo[0xc] = rec[0x20], eo[0x10] = rec[0x24],
+eo[0x1c] = (s16)unidad[0x92], eo[0x20] = (s16)unidad[0x94]; dword 8
+< 0 -> REMOVE sin free (shift-down de slots + rec[0x30]--). Luego:
+gate rec[0x2c] == rec[0x28] -> setSkillBuff @0x57b18; gate
+getMovingSkillIndex @0x56a04 (s16) >= delay -> attackEnemyUsingSkill
+@0x57418 (idivmod r6/sp[0x14]). Ghidra pierde el arg r2 (speed) en
+los calls del dispatcher. Pendientes para u49: createSkillEffect
+@0x56b5c (312 B), setSkillBuff @0x57b18 (172 B),
+attackEnemyUsingSkill @0x57418 (356 B) y play @0x58a20
+(getRandom/urand ya portados en rng.c).
+
+Golden: `tests/attack_test.py` +34 casos skmv48_* (mvenemy heroe con
+R=100 que ignora rng=1 / gate cnt>0 / no-heroe con lista enemiga /
+sin objetivo; uforward movimiento con tablero real / bloqueo por
+flag / por ocupante / margen de NUESTROS solo con ocupante simple /
+sin margen para el resto / dir negativa / speed negativo; chase
+diagonal escalada 70% / recto / sin objetivo con delete siempre /
+delete real skill 0x15; randrot secuencia n=9 pares/impares con LCG
+seed 7 / mask 0x80000001 con bit31 claro-impares / delay < 0 /
+x28 > 0xf / init con delay; golem r7 0/6 con y sin objetivo (rec[0x1c]
+solo sin t)/0xa/0xb..0x10/fuera; shuriken r1 0/8/3, ventana 9..17
+par/impar, fuera y negativo; shuffle determinista con seed). CLI
+`skmove` extendido con ops mvenemy/uforward/chase/randrot/golem/
+shuriken (10-15): pool de 3 unidades (u[0] = i), board 20x20
+(ocupantes 0xff), flags uw=IDX:OFF:VAL[:W], occ=/flg=/ucnt=/ulst=/
+rng=/rng2=/ldr=/unit=/n= (repite con rec[0x28]++)/seed= y salida
+R + EO + U (posiciones de las 3 unidades). Espejo independiente
+Skm48Pool/skm48_* con el mismo LCG.

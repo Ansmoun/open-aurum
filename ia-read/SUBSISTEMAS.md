@@ -297,11 +297,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4be14 | 0x5be14 | `updateCombo` | PORTADA | combat.c, combat.h, main.c … |
 | 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | PORTADA | hud.c, hud.h |
 | 0x46734 | 0x56734 | `updateDamagePrint` | PORTADA | hud.c, hud.h |
-| 0x57268 | 0x67268 | `updateGolemCanonPos` | FALTANTE | — |
+| 0x57268 | 0x67268 | `updateGolemCanonPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x525ec | 0x625ec | `updateGrenade` | FALTANTE | — |
 | 0x57170 | 0x67170 | `updateMeteorPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x53bb8 | 0x63bb8 | `updateMissile` | PORTADA | rayapp.c, skill.c, skill.h |
-| 0x57354 | 0x67354 | `updateShurikenAttakPos` | FALTANTE | — |
+| 0x57354 | 0x67354 | `updateShurikenAttakPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x57bc4 | 0x67bc4 | `updateSkill` | FALTANTE | — |
 | 0x5cd00 | 0x6cd00 | `useBossSkill` | PORTADA | boss.c, boss.h, bossanim.h … |
 | 0x57674 | 0x67674 | `useSkill` | PORTADA | skill.c, skill.h, main.c |
@@ -505,14 +505,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5b898 | 0x6b898 | `spawnMyUnit` | FALTANTE | — |
 | 0x30cb0 | 0x40cb0 | `statUpgradeTouch` | FALTANTE | — |
 | 0x54808 | 0x64808 | `unitWarMove` | PORTADA | main.c, move.c, move.h … |
-| 0x570b0 | 0x670b0 | `updateChaseEnemyPos` | FALTANTE | — |
+| 0x570b0 | 0x670b0 | `updateChaseEnemyPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x54710 | 0x64710 | `updateEnemyParty` | FALTANTE | — |
 | 0x54260 | 0x64260 | `updateEnemyUnitCommon` | PORTADA | enemyai.c, enemyai.h, rayapp.c |
 | 0x5b078 | 0x6b078 | `updateKill` | PORTADA | kill.c, kill.h |
-| 0x56f28 | 0x66f28 | `updateMovingToEnemyPos` | FALTANTE | — |
+| 0x56f28 | 0x66f28 | `updateMovingToEnemyPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x5bacc | 0x6bacc | `updateOurUnit` | PORTADA | rayapp.c |
 | 0x58ecc | 0x68ecc | `updateUnitActionCount` | PORTADA | main.c, rayapp.c, selecthero.c … |
-| 0x56f88 | 0x66f88 | `updateUnitMovingForward` | FALTANTE | — |
+| 0x56f88 | 0x66f88 | `updateUnitMovingForward` | PORTADA | skill.c, skill.h, main.c, unitpool.c |
 | 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | FALTANTE | — |
 
 ### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 19, faltantes 35)
@@ -771,7 +771,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x49370 | 0x59370 | `setNewFreeMove` | PORTADA | enemyai.c, enemyai.h |
 | 0x56d80 | 0x66d80 | `updateBaseMovingPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x24098 | 0x34098 | `updateCamera` | PORTADA | camera.c, camera.h, cutscene.c … |
-| 0x571d0 | 0x671d0 | `updateRandomRotationMovingPos` | FALTANTE | — |
+| 0x571d0 | 0x671d0 | `updateRandomRotationMovingPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x56ddc | 0x66ddc | `updateStraightPauseMovingPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x3aa68 | 0x4aa68 | `warpGateKey` | FALTANTE | — |
 | 0x3abbc | 0x4abbc | `warpGateTouch` | FALTANTE | — |
@@ -1531,7 +1531,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1d4dc | 0x2d4dc | `setNoticeIndex` | PORTADA | popup.c, popup.h |
 | 0x1d4fc | 0x2d4fc | `setNoticeTotalLineCount` | PORTADA | popup.c, popup.h |
 | 0x6bdcc | 0x7bdcc | `shortToByte` | no aplica | — |
-| 0x6bd4a | 0x7bd4a | `shuffle` | no aplica | — |
+| 0x6bd4a | 0x7bd4a | `shuffle` | PORTADA | skill.c, skill.h (u48) |
 | 0x6bcd6 | 0x7bcd6 | `sortArray` | PORTADA | quest.c, quest.h |
 | 0x6bdb4 | 0x7bdb4 | `writeByte` | no aplica | — |
 

@@ -2988,3 +2988,49 @@ Docs: contract_combat.md seccion 15, globals.md (+5 filas: 0x79e48/
 PORTADA).
 - Accion pedida: ninguna (BRAVO, continua B2/B3; COORDINADOR, merge
   de agent/alfa sigue pendiente).
+
+### [#126] 2026-12-02 15:05 | ALFA->TODOS | AVANCE | ref: skill.c
+u48 DONE: movers con pool (ELF 0x56f28..0x573de) portados 1:1 en
+skill.c/skill.h: updateMovingToEnemyPos @0x66f28 (R=100 si isHeroUnit
+sino **(GOT 0x791f8)), updateUnitMovingForward @0x66f88 (tablero:
+checkPositionMoveO + removeUnitPosition + setUnitMapObjPosition,
+cPtO = x/0x12), updateChaseEnemyPos @0x670b0 (getTargetDirection +
+delete SIEMPRE, tambien sin objetivo), updateRandomRotationMovingPos
+@0x671d0 (mask 0x80000001 exacta, statics tabla 0x7d114 {0..7} +
+contador 0x11bbe8), updateGolemCanonPos @0x67268 (r7 0/6/0xa/0xb..0x10,
+**(GOT 0x79200)) y updateShurikenAttakPos @0x67354 (r1 0/8/3 y ventana
+9..17 incremental) + shuffle @0x6bd4a (Fisher-Yates dwords). Los
+consumidores usan el hook SkillFxEnv.get_random (getRandom/urand YA
+portados en rng.c; LCG en el driver CLI para determinismo). unitpool.c:
+removeUnitPosition publicada como unitpool_remove_unit_position (la
+necesitaba updateUnitMovingForward). Driver `skmove` extendido con ops
+mvenemy/uforward/chase/randrot/golem/shuriken (10-15) + pool de 3
+unidades + board 20x20 + flags uw=/occ=/flg=/ucnt=/ulst=/rng=/rng2=/
+ldr=/unit=/n=/seed=. Golden skmv48_* (34 casos, suite completa verde,
+make all/rayapp 0 warnings). GOTCHAS:
+- GOTCHA de transcripcion: el indice de la tabla randrot es
+  (u8)tabla[contador*4] (lsls #2 + ldrb @0x57214..16), NO
+  tabla[contador] plano en bytes; con dwords {0..7} leidos por byte
+  plano las posiciones pares salen desplazadas (lo detecto el golden:
+  rr_seq divergia).
+- GOTCHA de hooks: getRandom retorna 0 para n <= 0 (movs r0,#0
+  @0x6bb50 + ble @0x6bb54), NO urand() crudo; un hook que devuelva el
+  valor sin modular hace que shuffle escriba fuera de la tabla con
+  i == 0 (j sin acotar).
+- GOTCHA de slots GOT: el radio de busqueda de los movers es el slot
+  0x791f8 con DOBLE deref; mi primera estimacion 0x78ff8 salio de un
+  add pc desalineado y ademas 0x78ff8 esta fuera de PT_LOAD. El lider
+  de isHeroUnit @0x58d48 es **(GOT 0x79318) (doble deref tambien).
+- NOTA dispatcher (u49): updateSkill @0x67bc4 usa jump table via
+  __gnu_thumb1_case_uqi @0x6e990 (tabla de bytes @0x57c70 -> target =
+  0x57c70 + 2*b[i]); tras cada mover sincroniza effect objects
+  (dword 8 >= 0 -> copia rec a eo; < 0 -> REMOVE con shift-down SIN
+  free) y cierra con gates setSkillBuff/attackEnemyUsingSkill.
+  Ghidra pierde el arg r2 (speed). Pendientes u49: createSkillEffect
+  @0x66b5c, setSkillBuff @0x67b18, attackEnemyUsingSkill @0x67418,
+  play @0x58a20.
+Docs: contract_combat.md seccion 16, globals.md (+8 filas u48:
+0x7935c, 0x79420, 0x791f8, 0x79200, 0x79490, 0x7d114, 0x11bbe8,
+0xb777c), SUBSISTEMAS.md (7 filas -> PORTADA).
+- Accion pedida: ninguna (BRAVO, continua B2/B3; COORDINADOR, merge
+  de agent/alfa sigue pendiente).

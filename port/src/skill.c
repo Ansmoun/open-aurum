@@ -879,3 +879,322 @@ void skill_update_meteor_pos(const SkillFxEnv *env, unsigned char *rec,
         skill_delete_moving_effect_object(env, rec);
     }
 }
+
+/* ---- Movers con pool (u48) ---- */
+
+/* searchCloseTargetInsideRange @0x5bbe8: el asm pasa (unidad, px, py,
+ * r3 = R, [sp] = R, [sp+4] = 1) -> w = h = R, mode 1 (mas cercano con
+ * d <= R*R). R = 100 si la unidad es heroe (isHeroUnit @0x68d48) o
+ * *(GOT 0x791f8) si no (doble deref del slot). range_ptr NULL ->
+ * sin busqueda (neutro). El env de combate se reduce al pool (la
+ * funcion solo lee pool->units/unit_index/unit_counts). */
+static unsigned char *skill_pool_search_target(const SkillFxEnv *env,
+                                               const unsigned char *attacker,
+                                               int px, int py, int range)
+{
+    CombatEnv ce;
+
+    if (!env || !env->pool || !env->pool->units || !env->range_ptr)
+        return NULL;
+    memset(&ce, 0, sizeof ce);
+    ce.pool = env->pool;
+    return combat_search_close_target_inside_range(&ce, attacker, px, py,
+                                                   range, range, 1);
+}
+
+/* shuffle @0x6bd4a: Fisher-Yates sobre dwords: i = n-1..0 con
+ * j = getRandom(i) (@0x6baf4, urand + |%|) y swap tbl[i] <-> tbl[j];
+ * la tabla de randrot son 8 dwords @0x7d114 con contenido inicial
+ * {0..7} (volcado del binario). get_random NULL -> no-op (neutro). */
+void skill_shuffle(unsigned int *tbl, int n, int (*get_random)(int))
+{
+    if (!tbl || !get_random)
+        return;
+    for (int i = n - 1; i >= 0; i--) {
+        int j = get_random(i);
+        unsigned int tmp = tbl[i];
+        tbl[i] = tbl[j];
+        tbl[j] = tmp;
+    }
+}
+
+/* Unidad del pool para los movers: pool->units + (u32)rec[8]*0x1e0
+ * (ldr [r0,#8] + idx*15*32 @0x56f30..3e). pool NULL -> NULL. */
+static unsigned char *skill_pool_unit(const SkillFxEnv *env,
+                                      const unsigned char *rec)
+{
+    if (!env || !env->pool || !env->pool->units)
+        return NULL;
+    return env->pool->units +
+        (size_t)(unsigned int)*(const int *)(rec + 8) * 0x1e0;
+}
+
+/* updateMovingToEnemyPos @0x66f28: unidad del pool; R = 100 si heroe
+ * o *(GOT 0x791f8) (movs r3,#0x64 + isHeroUnit @0x56f42..52); cnt =
+ * rec[0x28] - delay, cnt > 0 out (@0x56f54); objetivo =
+ * searchCloseTargetInsideRange(unidad, rec[0x20], rec[0x24], R, R, 1)
+ * (bl 0x4bbe8 @0x56f64); si hay objetivo, rec[0x20] = (s16)t[0x92] y
+ * rec[0x24] = (s16)t[0x94] (ldrsh @0x56f6c..7c). */
+void skill_update_moving_to_enemy_pos(const SkillFxEnv *env,
+                                      unsigned char *rec, int delay)
+{
+    unsigned char *unit, *t;
+    int range = 100, cnt;
+
+    unit = skill_pool_unit(env, rec);
+    if (!unit)
+        return;
+    if (unit[0] != env->leader_idx && env->range_ptr)
+        range = *env->range_ptr;
+    cnt = *(int *)(rec + 0x28) - delay;
+    if (cnt > 0)
+        return;
+    t = skill_pool_search_target(env, unit, *(int *)(rec + 0x20),
+                                 *(int *)(rec + 0x24), range);
+    if (t) {
+        *(int *)(rec + 0x20) = rd_s16(t, 0x92);
+        *(int *)(rec + 0x24) = rd_s16(t, 0x94);
+    }
+}
+
+/* updateUnitMovingForward @0x66f88: unidad del pool; dir = (s8)rec[0xc]
+ * (ldrsb @0x56f98); dx/dy = pares s8 de la tabla *(GOT 0x79490);
+ * nx = (s16)unidad[0x92] + speed*dx y ny = (s16)unidad[0x94] +
+ * speed*dy (@0x56fb8..d4); normaliza con cPtO @0x60d10 y consulta
+ * checkPositionMoveO(board, cPtO(nx), (s8)unidad[0], cPtO(ny), 0)
+ * (bl 0x23728 @0x56ff4, r0 == 0 out); luego removeUnitPosition del
+ * tile viejo (bl 0x23598 @0x5701a), escribe (u16)nx en unidad[0x92] y
+ * (u16)ny en unidad[0x94] (strh @0x5702c/30), setUnitMapObjPosition
+ * (bl 0x235d0 @0x57050, force 0) y rec[0x20] = (s16)unidad[0x92],
+ * rec[0x24] = (s16)unidad[0x94] (@0x57054..60). */
+void skill_update_unit_moving_forward(const SkillFxEnv *env,
+                                      unsigned char *rec, int speed)
+{
+    unsigned char *unit;
+    int dir2, dx, dy, nx, ny, nnx, nny, px, py;
+
+    unit = skill_pool_unit(env, rec);
+    if (!unit || !env->pool->field_map || !env->boom_dir_tbl)
+        return;
+    dir2 = (signed char)rec[0xc] * 2;
+    px = rd_s16(unit, 0x92);
+    py = rd_s16(unit, 0x94);
+    dx = (signed char)env->boom_dir_tbl[dir2];
+    dy = (signed char)env->boom_dir_tbl[dir2 + 1];
+    nx = px + speed * dx;
+    ny = py + speed * dy;
+    nnx = unitpool_c_pto(nx);
+    nny = unitpool_c_pto(ny);
+    if (!unitpool_check_position_move_o(env->pool, nnx, nny,
+                                        (signed char)unit[0], 0))
+        return;
+    nnx = unitpool_c_pto(px);
+    nny = unitpool_c_pto(py);
+    unitpool_remove_unit_position(env->pool, nnx, nny,
+                                  (signed char)unit[0]);
+    *(unsigned short *)(unit + 0x92) = (unsigned short)nx;
+    *(unsigned short *)(unit + 0x94) = (unsigned short)ny;
+    nnx = unitpool_c_pto((int)(short)(unsigned short)nx);
+    nny = unitpool_c_pto(rd_s16(unit, 0x94));
+    unitpool_set_unit_map_obj_position(env->pool, nnx, nny,
+                                       (unsigned char)unit[0], 0);
+    *(int *)(rec + 0x20) = rd_s16(unit, 0x92);
+    *(int *)(rec + 0x24) = rd_s16(unit, 0x94);
+}
+
+/* updateChaseEnemyPos @0x670b0: unidad del pool; R = 100 si heroe o
+ * *(GOT 0x791f8) (@0x570ce..da); objetivo = searchCloseTargetInside
+ * Range(unidad, rec[0x20], rec[0x24], R, R, 1) (@0x570e8); px/py =
+ * rec[0x20]/[0x24] guardados antes (@0x5710e..16); si hay objetivo:
+ * dir = getTargetDirection(px, py, (s16)t[0x92], (s16)t[0x94]) (bl
+ * 0x60da2 @0x57104), escala bit 0 (idiv 0x46/100 @0x57136..3c) y
+ * desplazamiento ABSOLUTO con la tabla de pares: rec[0x20] = px +
+ * speed*tbl[dir*2], rec[0x24] = py + speed*tbl[dir*2+1]; SIEMPRE
+ * deleteMovingEffectObject(rec) al final (@0x5715c), tambien sin
+ * objetivo. */
+void skill_update_chase_enemy_pos(const SkillFxEnv *env,
+                                  unsigned char *rec, int speed)
+{
+    unsigned char *unit, *t;
+    int range = 100, dir, idx, px, py;
+
+    unit = skill_pool_unit(env, rec);
+    if (!unit || !env->boom_dir_tbl)
+        return;
+    if (unit[0] != env->leader_idx && env->range_ptr)
+        range = *env->range_ptr;
+    t = skill_pool_search_target(env, unit, *(int *)(rec + 0x20),
+                                 *(int *)(rec + 0x24), range);
+    px = *(int *)(rec + 0x20);
+    py = *(int *)(rec + 0x24);
+    if (t) {
+        dir = skill_get_target_direction(px, py, rd_s16(t, 0x92),
+                                         rd_s16(t, 0x94));
+        if (dir & 1)
+            speed = speed * 0x46 / 100;
+        idx = dir * 2;
+        *(int *)(rec + 0x20) =
+            px + speed * (int)(signed char)env->boom_dir_tbl[idx];
+        *(int *)(rec + 0x24) =
+            py + speed * (int)(signed char)env->boom_dir_tbl[idx + 1];
+    }
+    skill_delete_moving_effect_object(env, rec);
+}
+
+/* Tabla randrot @0x7d114 (8 dwords {0..7}, volcado del binario) y
+ * contador @0x11bbe8, ambos static como en el binario. */
+static unsigned int skill_randrot_tbl[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+static int skill_randrot_cnt;
+
+/* updateRandomRotationMovingPos @0x671d0: si rec[0x28] == 0 (@0x571da)
+ * -> contador = 0 (str @0x571e6) y shuffle(tabla, 8) (bl 0x6bd4a
+ * @0x571ea); r7 = rec[0x28] - delay < 0 out (@0x571f0); x = rec[0x28]
+ * & 0x80000001 (lit 0x57258): x >= 0 -> x != 0 out; x < 0 -> ((x-1) |
+ * -2) + 1 != 0 out (@0x571f2..4); rec[0x28] > 0xf out (@0x57206);
+ * dir = (u8)tabla[contador] (lsls #2 + ldrb @0x57214..16, byte bajo
+ * del dword contador) y contador++ (@0x57218..1a); escala bit 0 y
+ * desplazamiento ABSOLUTO con la tabla
+ * de pares: rec[0x20] = rec[0x10] + speed*tbl[(s8)dir*2], rec[0x24] =
+ * rec[0x14] + speed*tbl[(s8)dir*2+1] (@0x5722c..4c). */
+void skill_update_random_rotation_moving_pos(const SkillFxEnv *env,
+                                             unsigned char *rec, int delay,
+                                             int speed)
+{
+    unsigned int x;
+    int dir, idx;
+
+    if (!env || !rec || !env->boom_dir_tbl)
+        return;
+    if (*(int *)(rec + 0x28) == 0) {
+        skill_randrot_cnt = 0;
+        skill_shuffle(skill_randrot_tbl, 8, env->get_random);
+    }
+    if (*(int *)(rec + 0x28) - delay < 0)
+        return;
+    x = *(unsigned int *)(rec + 0x28) & 0x80000001u;
+    if ((int)x >= 0) {
+        if (x != 0)
+            return;
+    } else {
+        if ((int)(((x - 1) | 0xFFFFFFFEu) + 1) != 0)
+            return;
+    }
+    if (*(int *)(rec + 0x28) > 0xf)
+        return;
+    dir = (int)((const unsigned char *)skill_randrot_tbl)
+        [skill_randrot_cnt * 4];
+    skill_randrot_cnt++;
+    if (dir & 1)
+        speed = speed * 0x46 / 100;
+    idx = (signed char)dir * 2;
+    *(int *)(rec + 0x20) = *(int *)(rec + 0x10) +
+        speed * (int)(signed char)env->boom_dir_tbl[idx];
+    *(int *)(rec + 0x24) = *(int *)(rec + 0x14) +
+        speed * (int)(signed char)env->boom_dir_tbl[idx + 1];
+}
+
+/* updateGolemCanonPos @0x67268: unidad del pool; r7 = rec[0x28] -
+ * delay; R = 100 si heroe o *(GOT 0x791f8) (@0x57288..92). r7 == 0:
+ * rec[0x20] = (s16)unidad[0x92] + 0x5a*tbl[8] y rec[0x24] =
+ * (s16)unidad[0x94] + (s8)tbl[9]*0x5a (ldrsb/ldrb [r2,#8/#9] sobre
+ * *(GOT 0x79490) @0x572a0..c0). r7 == 6: busca objetivo con
+ * searchCloseTargetInsideRange((s16)unidad[0x92], (s16)unidad[0x94],
+ * R, R, 1) (@0x572de); sin objetivo: rec[0x18] = px unidad,
+ * rec[0x1c] = py, rec[0x24] = py, rec[0x20] = px, rec[0x24] = py
+ * (0x572e6..f4); con objetivo: rec[0x18] = (s16)t[0x92], rec[0x24] =
+ * (s16)t[0x94], rec[0x20] = (s16)t[0x92], rec[0x24] = (s16)t[0x94]
+ * (0x572f8..f4, rec[0x24] se escribe dos veces). r7 == 0xa:
+ * rec[0x20] = rec[0x18], rec[0x24] = rec[0x1c] - *(GOT 0x79200) y
+ * rec[0xc] = 0 (@0x5730a..22). 0xb <= r7 <= 0x10: rec[0x24] +=
+ * *(GOT 0x79200) / 6 (idiv @0x5732a..3a). range2_ptr NULL -> esos
+ * pasos son neutros. */
+void skill_update_golem_canon_pos(const SkillFxEnv *env,
+                                  unsigned char *rec, int delay)
+{
+    unsigned char *unit, *t;
+    int range = 100, cnt, px, py;
+
+    unit = skill_pool_unit(env, rec);
+    if (!unit || !env->boom_dir_tbl)
+        return;
+    cnt = *(int *)(rec + 0x28) - delay;
+    if (cnt == 0) {
+        px = rd_s16(unit, 0x92);
+        py = rd_s16(unit, 0x94);
+        *(int *)(rec + 0x20) =
+            px + 0x5a * (int)(signed char)env->boom_dir_tbl[8];
+        *(int *)(rec + 0x24) =
+            py + (int)(signed char)env->boom_dir_tbl[9] * 0x5a;
+        return;
+    }
+    if (cnt == 6) {
+        px = rd_s16(unit, 0x92);
+        py = rd_s16(unit, 0x94);
+        if (unit[0] != env->leader_idx && env->range_ptr)
+            range = *env->range_ptr;
+        t = skill_pool_search_target(env, unit, px, py, range);
+        if (t) {
+            px = rd_s16(t, 0x92);
+            py = rd_s16(t, 0x94);
+        }
+        *(int *)(rec + 0x18) = px;
+        if (!t)
+            *(int *)(rec + 0x1c) = py;
+        *(int *)(rec + 0x24) = py;
+        *(int *)(rec + 0x20) = px;
+        *(int *)(rec + 0x24) = py;
+        return;
+    }
+    if (cnt == 0xa) {
+        *(int *)(rec + 0x20) = *(int *)(rec + 0x18);
+        if (env->range2_ptr)
+            *(int *)(rec + 0x24) =
+                *(int *)(rec + 0x1c) - *env->range2_ptr;
+        rec[0xc] = 0;
+        return;
+    }
+    cnt -= 0xb;
+    if ((unsigned int)cnt <= 5 && env->range2_ptr)
+        *(int *)(rec + 0x24) += *env->range2_ptr / 6;
+}
+
+/* updateShurikenAttakPos @0x67354: unidad del pool; r1 = rec[0x28] -
+ * delay. r1 == 0 o 8: rec[0x20] = (s16)unidad[0x92] + 0x32 y
+ * rec[0x24] = (s16)unidad[0x94] - 0x64 (@0x57376..a2). r1 == 3:
+ * rec[0x20] = (s16)unidad[0x92] y rec[0x24] = (s16)unidad[0x94] +
+ * 0x3c (@0x57390..a2). (unsigned)(r1 - 9) <= 8: escala bit 0 del dir
+ * (rec[0xc]) y desplazamiento INCREMENTAL: rec[0x20] += speed*tbl
+ * [(s8)dir*2], rec[0x24] += speed*tbl[(s8)dir*2+1] (@0x573ac..dc). */
+void skill_update_shuriken_attak_pos(const SkillFxEnv *env,
+                                     unsigned char *rec, int delay,
+                                     int speed)
+{
+    unsigned char *unit;
+    int cnt, dir, idx;
+
+    unit = skill_pool_unit(env, rec);
+    if (!unit || !env->boom_dir_tbl)
+        return;
+    cnt = *(int *)(rec + 0x28) - delay;
+    if (cnt == 8 || cnt == 0) {
+        *(int *)(rec + 0x20) = rd_s16(unit, 0x92) + 0x32;
+        *(int *)(rec + 0x24) = rd_s16(unit, 0x94) - 0x64;
+        return;
+    }
+    if (cnt == 3) {
+        *(int *)(rec + 0x20) = rd_s16(unit, 0x92);
+        *(int *)(rec + 0x24) = rd_s16(unit, 0x94) + 0x3c;
+        return;
+    }
+    cnt -= 9;
+    if ((unsigned int)cnt > 8)
+        return;
+    dir = rec[0xc];
+    if (dir & 1)
+        speed = speed * 0x46 / 100;
+    idx = (signed char)dir * 2;
+    *(int *)(rec + 0x20) +=
+        speed * (int)(signed char)env->boom_dir_tbl[idx];
+    *(int *)(rec + 0x24) +=
+        speed * (int)(signed char)env->boom_dir_tbl[idx + 1];
+}

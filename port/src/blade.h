@@ -3,18 +3,27 @@
  * getBladeDataValue @0x6809c (solo caso 2), getSkillDetailDataValue
  * @0x6757c, getActiveSkillDetailDataIndex @0x669b8,
  * getPassiveSkillDetailDataIndex @0x669e0.
- * Tablas GOT (Ghidra = ELF + 0x10000), pobladas en runtime:
- *   blade_tbl  *(0x895bc)  6 filas x 10 B: id s16 @2, tipo u16 @8
- *   skill_type *(0x895cc)  tipo s8 @ idx*0x1a
- *   active     *(0x897f0)  filas 0xe: id s16 @0, v3 s16 @6, v2 s16 @8
- *   passive    *(0x897f8)  filas 5: id s8 @0, v3 s8 @1, v2 s8 @2
- *   lvl        *(0x89550)  nivel s8 por skill
- *   slot       *(0x89c04)  3 bytes por skill (tipo de ranura)
- *   bonus      *(0x89590)  3 bytes por skill (bonus)
- *   rec        *(0x8956c)  registro (0x14*idx + lvl - 1), 0x10 B: tipo u16 @0xe
- *   c4         *(0x8958c)  byte 0 = id de skill para el caso 4 (recursion)
- *   c6         *(0x899b8)  sub-registros stride 0x1a: +4 s16 (caso 6),
- *                          +6 s16 (caso 7), indexados por blade_tbl id @2
+ * Tablas GOT (Ghidra = ELF + 0x10000). Los punteros valen desde el
+ * fichero (no .bss) y apuntan a datos estaticos del ELF ya extraidos en
+ * gamedata.h:
+ *   blade_tbl  *(0x895bc) -> BLADE_SUMMON_DATA @0x100418 (6x10 B:
+ *                          id s16 @2, tipo u16 @8)
+ *   skill_type *(0x895cc) -> SKILL_DATA @0xe339e (98 filas x 0x1a:
+ *                          tipo s8 @0, activo s16 @2, pasivo s16 @4)
+ *   active     *(0x897f0) -> ACTIVE_SKILL_DETAIL_DATA @0xdd19e (0x3f x 0xe:
+ *                          id s16 @0, v3 s16 @6, v2 s16 @8)
+ *   passive    *(0x897f8) -> PASSIVE_SKILL_DETAIL_DATA @0xdd0ee (0x23 x 5:
+ *                          id s8 @0, v3 s8 @1, v2 s8 @2)
+ *   slot       *(0x89c04) -> BLADE_DATA @0x7d434 (18 B: 3 bytes por skill)
+ *   rec        *(0x8956c) -> BLADE_DUNGEON_DATA @0xc378e (0x10 B por fila:
+ *                          tipo u16 @0xe)
+ *   c4         *(0x8958c) -> selectBlade @0x7d808 (1 byte: id de skill para
+ *                          la recursion del caso 4)
+ *   c6         *(0x899b8) -> CHAR_DATA @0x10049c (stride 0x1a: +4 s16 caso 6,
+ *                          +6 s16 caso 7, indexados por blade_tbl id @2)
+ * Excepciones en .bss (runtime, mejoras de skill; NULL = estado inicial):
+ *   lvl        *(0x89550) -> bladeLevel @0x11bc09 (6 bytes, .bss)
+ *   bonus      *(0x89590) -> bladePoints @0x11bbf7 (18 bytes, .bss)
  */
 #ifndef BLADE_H
 #define BLADE_H

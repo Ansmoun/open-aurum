@@ -2231,18 +2231,24 @@ static int world_setup(int leader_char)
     g_skenv.normal_hit_unit = sk_normal_hit;
     g_cenv.skill = &g_skenv;
 
-    /* --- blade (setBladeSkillEffect @0x68518, M2b unidad 4): tablas
-     * *(0x895bc)/(*(0x897f0)/(*(0x897f8) etc. pobladas en runtime por el
-     * juego; aqui NULL (escritor no resuelto, deuda M2b) = buscador
-     * neutral. setBaseWeaponEffect @0x57712 sin portar: hook NULL. --- */
+    /* --- blade (setBladeSkillEffect @0x68518, M2b unidad 4): los
+     * punteros *(0x895bc)/(*(0x897f0)/(*(0x897f8) etc. NO son .bss: valen
+     * desde el fichero y apuntan a datos estaticos del ELF (BLADE_SUMMON_DATA,
+     * SKILL_DATA, ACTIVE/PASSIVE_SKILL_DETAIL_DATA, BLADE_DATA,
+     * BLADE_DUNGEON_DATA, selectBlade, CHAR_DATA; ver docs/globals.md).
+     * Solo lvl (*(0x89550) -> bladeLevel) y bonus (*(0x89590) -> bladePoints)
+     * viven en .bss (runtime): NULL = mejoras de skill al estado inicial. --- */
     memset(&g_blenv, 0, sizeof g_blenv);
-    g_blenv.blade_tbl = NULL;
-    g_blenv.skill_type_tbl = NULL;
-    g_blenv.active_tbl = NULL;
-    g_blenv.passive_tbl = NULL;
+    g_blenv.blade_tbl = BLADE_SUMMON_DATA;
+    g_blenv.skill_type_tbl = SKILL_DATA;
+    g_blenv.active_tbl = ACTIVE_SKILL_DETAIL_DATA;
+    g_blenv.passive_tbl = PASSIVE_SKILL_DETAIL_DATA;
     g_blenv.lvl_tbl = NULL;
-    g_blenv.slot_tbl = NULL;
+    g_blenv.slot_tbl = BLADE_DATA;
     g_blenv.bonus_tbl = NULL;
+    g_blenv.rec_tbl = BLADE_DUNGEON_DATA;
+    g_blenv.c4_tbl = selectBlade;
+    g_blenv.c6_tbl = CHAR_DATA;
     g_blenv.leader = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
     g_blenv.is_boss = bl_is_boss;
     g_blenv.enemy_type = bl_enemy_type;

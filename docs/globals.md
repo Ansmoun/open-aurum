@@ -459,16 +459,16 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x89c54 | \| 0x89c54/0x89c58 \| combo flag_f/flag_10 \| 0 \| addHit \| |
 | 0x89c58 | \| 0x89c54/0x89c58 \| combo flag_f/flag_10 \| 0 \| addHit \| |
 | 0x89c5c | \| 0x89250 / 0x89c5c \| hit_cur / hit_last \| 0 \| runtime \| |
-| 0x895bc | **M2b unidad 4 (RESUELTO)**: ptr a la tabla de blade (6 filas x 10 B: id s16 @2, tipo u16 @8); poblada en runtime, escritor no resuelto -> NULL en rayapp. |
-| 0x895cc | **M2b unidad 4 (RESUELTO)**: ptr a la tabla de skill types (filas de 0x1a B: tipo s8 @0, activo s16 @2, pasivo s16 @4, base s16 @6, s16 @8); poblada en runtime -> NULL. |
-| 0x897f0 | **M2b unidad 4 (RESUELTO)**: ptr a la tabla activa de detail data (63 filas x 0xe B, getSkillDetailDataValue tipo 0: base*s16@6 + s16@8); poblada en runtime -> NULL. |
-| 0x897f8 | **M2b unidad 4 (RESUELTO)**: ptr a la tabla pasiva de detail data (35 filas x 5 B, tipo 1: base*s8@1 + s8@2); poblada en runtime -> NULL. |
-| 0x89550 | **M2b unidad 4 (RESUELTO)**: ptr al array de niveles de blade (s8 por idx; lvl <= 0 -> getBladeDataValue devuelve -1); poblada en runtime -> NULL. |
-| 0x89c04 | **M2b unidad 4 (RESUELTO)**: ptr al array de slots de blade (u8 idx*3+k; slot == 2 suma el bonus k); poblada en runtime -> NULL. |
-| 0x89590 | **M2b unidad 4 (RESUELTO)**: ptr al array de bonuses de blade (s8 idx*3+k, se acumulan con &= 0xff por paso); poblada en runtime -> NULL. |
-| 0x8956c | **M2b u30 (RESUELTO)**: ptr a registros de blade por (skill,nivel): fila (0x14*idx + lvl - 1) x 0x10 B; tipo u16 @0xe usado por los casos 0-9 del dispatcher getBladeDataValue @0x6809c; poblada en runtime -> NULL. |
-| 0x8958c | **M2b u30 (RESUELTO)**: ptr; byte 0 = (s8) id de skill para la recursion del caso 4 de getBladeDataValue ((s8)ptr[0] -> llamada con which=3); poblada en runtime -> NULL. |
-| 0x899b8 | **M2b u30 (RESUELTO)**: ptr a sub-registros de blade (stride 0x1a, indexados por el id s16 de blade_tbl[idx*10+2]): +4 s16 (caso 6, clamp 0xc8) y +6 s16 (caso 7, clamp 0xf); poblada en runtime -> NULL. |
+| 0x895bc | **M2b u32 (RESUELTO)**: ptr a la tabla de blade (6 filas x 10 B: id s16 @2, tipo u16 @8); valor de fichero 0x100418 = BLADE_SUMMON_DATA (estatica, extraida en gamedata.h). |
+| 0x895cc | **M2b u32 (RESUELTO)**: ptr a la tabla de skill types (filas de 0x1a B: tipo s8 @0, activo s16 @2, pasivo s16 @4, base s16 @6, s16 @8); valor de fichero 0xe339e = SKILL_DATA (98 filas x 0x1a, estatica, extraida en gamedata.h). |
+| 0x897f0 | **M2b u32 (RESUELTO)**: ptr a la tabla activa de detail data (63 filas x 0xe B, getSkillDetailDataValue tipo 0: base*s16@6 + s16@8); valor de fichero 0xdd19e = ACTIVE_SKILL_DETAIL_DATA (estatica, extraida en gamedata.h). |
+| 0x897f8 | **M2b u32 (RESUELTO)**: ptr a la tabla pasiva de detail data (35 filas x 5 B, tipo 1: base*s8@1 + s8@2); valor de fichero 0xdd0ee = PASSIVE_SKILL_DETAIL_DATA (estatica, extraida en gamedata.h). |
+| 0x89550 | **M2b u32 (RESUELTO)**: ptr al array de niveles de blade (s8 por idx; lvl <= 0 -> getBladeDataValue devuelve -1); valor de fichero 0x11bc09 = bladeLevel, en .bss (runtime; NULL en rayapp = niveles al estado inicial). |
+| 0x89c04 | **M2b u32 (RESUELTO)**: ptr al array de slots de blade (u8 idx*3+k; slot == 2 suma el bonus k); valor de fichero 0x7d434 = BLADE_DATA (18 B, estatica, extraida en gamedata.h). |
+| 0x89590 | **M2b u32 (RESUELTO)**: ptr al array de bonuses de blade (s8 idx*3+k, se acumulan con &= 0xff por paso); valor de fichero 0x11bbf7 = bladePoints (18 B), en .bss (runtime; NULL en rayapp = bonus a 0). |
+| 0x8956c | **M2b u30/u32 (RESUELTO)**: ptr a registros de blade por (skill,nivel): fila (0x14*idx + lvl - 1) x 0x10 B; tipo u16 @0xe usado por los casos 0-9 del dispatcher getBladeDataValue @0x6809c; valor de fichero 0xc378e = BLADE_DUNGEON_DATA (estatica, extraida en gamedata.h). |
+| 0x8958c | **M2b u30/u32 (RESUELTO)**: ptr; byte 0 = (s8) id de skill para la recursion del caso 4 de getBladeDataValue ((s8)ptr[0] = 0xff -> -1); valor de fichero 0x7d808 = selectBlade (1 byte, estatica, extraida en gamedata.h). |
+| 0x899b8 | **M2b u30/u32 (RESUELTO)**: ptr a sub-registros de blade (stride 0x1a, indexados por el id s16 de blade_tbl[idx*10+2]): +4 s16 (caso 6, clamp 0xc8) y +6 s16 (caso 7, clamp 0xf); valor de fichero 0x10049c = CHAR_DATA (estatica, extraida en gamedata.h). |
 | 0x89eb4 | ## 5. Globals runtime (base GOT 0x89eb4, valores de fichero) (+2) |
 
 ## 2. Offsets de unidad (stride 0x1e0) citados en el port

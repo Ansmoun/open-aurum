@@ -503,4 +503,59 @@ void save_save_list(SaveCtx *s, const SaveListRefs *r);
  * Cierra con byte(idx) y free. */
 long long save_load_list(SaveCtx *s, const SaveListRefs *r, long long pass);
 
+/* Refs de las funciones de datos de uso de items (unidad B1 u7).
+ * Todos los campos van nombrados por su GOT/ELF de origen:
+ *   - use_type_tbl: *(GOT 0x79d70) -> 0xe7ab2 (ITEM_USE_EFFECT_DATA),
+ *     34 entradas x 8B: s16 id @+0, u8 type @+2.
+ *   - use_idx_tbl: *(GOT 0x79d74) -> 0x110af6, 34 entradas x 8B:
+ *     s16 id @+0 (bss, rellena en runtime).
+ *   - shop_data: *(GOT 0x79d78) -> 0xcb7dc (SHOP_DATA), 17 entradas x
+ *     4B: s16 grupo @+0, s16 id item @+2.
+ *   - sel_tmp_idx: *(GOT 0x79638) -> 0x10ea4f (selectTmpInvenItemIdx).
+ *   - cur_tmp_size: *(GOT 0x796d8) -> 0x11c941 (currentTmpInvenSize).
+ *   - tmp_max_size: *(GOT 0x796dc) -> 0x11c940 (tmpInvenMaxSize).
+ *   - tmp_idx_dptr16: *(GOT 0x79634) -> 0x11c938
+ *     (tmpItemInvenIdxDptr16, var que guarda el puntero malloc).
+ *   - tmp_id_inven: *(GOT 0x79630) -> 0x11c944 (tmpItemIdInven, idem).
+ *   - tmp_item_idx_inven: *(GOT 0x796e0) -> 0x11c948 (tmpItemIdxInven).
+ *   - tmp_idx_dptr: *(GOT 0x79608) -> 0x11c93c (tmpItemInvenIdxDptr). */
+typedef struct {
+    const uint8_t *use_type_tbl;
+    const uint8_t *use_idx_tbl;
+    const uint8_t *shop_data;
+    uint8_t *sel_tmp_idx;
+    uint8_t *cur_tmp_size;
+    uint8_t *tmp_max_size;
+    uint32_t *tmp_idx_dptr16;
+    uint32_t *tmp_id_inven;
+    uint32_t *tmp_item_idx_inven;
+    uint32_t *tmp_idx_dptr;
+} SaveItemDataRefs;
+
+/* getItemUseDataType @0x630f8: busca id (s16 @+0) en las 34 entradas de
+ * use_type_tbl y devuelve el byte @+2 con extension de signo; -1 si no
+ * esta. */
+int save_get_item_use_data_type(const SaveItemDataRefs *r, int id);
+
+/* getItemUseDataIdx @0x63124: busca id (s16 @+0, salto 8) en las 34
+ * entradas de use_idx_tbl y devuelve el indice (contador de byte con
+ * extension de signo); -1 si no esta. */
+int save_get_item_use_data_idx(const SaveItemDataRefs *r, int id);
+
+/* freeTmpItemInven @0x638dc: por cada par de vars de punteros
+ * (tmp_item_idx_inven/tmp_idx_dptr y tmp_id_inven/tmp_idx_dptr16), si
+ * la primera es != 0 copia el puntero de la segunda, lo libera y pone
+ * a 0 SOLO la primera (la segunda queda colgando: quirk del original). */
+void save_free_tmp_item_inven(SaveCtx *s, const SaveItemDataRefs *r);
+
+/* getItemListFromData @0x6392c: freeTmpItemInven; *sel_tmp_idx = 0;
+ * *cur_tmp_size = 0; *tmp_max_size = 0x60; arr = malloc(0xc0) guardado
+ * en tmp_idx_dptr16 y tmp_id_inven; las 96 words de arr = 0xffff con el
+ * limite leido por iteracion como byte con signo de tmp_max_size;
+ * recorre las 17 entradas de shop_data (paso 4) y por cada grupo == id
+ * escribe arr[(int8)*cur_tmp_size] = item id (s16 @+2) e incrementa el
+ * contador de byte. Devuelve id (r0 restaurado por el pop). */
+int save_get_item_list_from_data(SaveCtx *s, const SaveItemDataRefs *r,
+                                 int id);
+
 #endif

@@ -1006,3 +1006,107 @@ fail:
     s->mem_free(buf);
     return pass;
 }
+
+/* getItemUseDataType @ELF 0x630f8. GOT: slot 0x79d70 (pc 0x63102 +
+ * literal 0x16c6e @0x63120) -> tabla 0xe7ab2. Loop 34 entradas, salto
+ * 8 @0x63102-0x63116; id s16 @+0 (ldrsh @0x63108); match -> byte @+2
+ * (ldrb @0x6310e); no match -> 0xff @0x63118; extension de signo
+ * lsls/asrs #0x18 @0x6311a-c. */
+int save_get_item_use_data_type(const SaveItemDataRefs *r, int id)
+{
+    int i;
+
+    for (i = 0; i < 0x22; i++) {
+        const uint8_t *e = r->use_type_tbl + (uint32_t)i * 8;
+        int16_t eid = (int16_t)(e[0] | (e[1] << 8));
+
+        if (eid == id)
+            return (int)(int8_t)e[2];
+    }
+    return -1;
+}
+
+/* getItemUseDataIdx @ELF 0x63124. GOT: slot 0x79d74 (pc 0x63130 +
+ * literal 0x16c42 @0x6314c) -> tabla 0x110af6. Loop 34 entradas (r3
+ * truncado a byte @0x63138-3a, salto 8 @0x6313c); id s16 @+0 (ldrsh
+ * @0x63130); match -> indice con extension de signo @0x63144-6; no
+ * match -> 0xff @0x63142. */
+int save_get_item_use_data_idx(const SaveItemDataRefs *r, int id)
+{
+    int i;
+
+    for (i = 0; i < 0x22; i++) {
+        const uint8_t *e = r->use_idx_tbl + (uint32_t)i * 8;
+        int16_t eid = (int16_t)(e[0] | (e[1] << 8));
+
+        if (eid == id)
+            return (int)(int8_t)(uint8_t)i;
+    }
+    return -1;
+}
+
+/* freeTmpItemInven @ELF 0x638dc. GOT: slots 0x796e0 (pc 0x638e4 + lit
+ * 0x15dfc @0x6391c) -> 0x11c948, 0x79608 (pc 0x638f0 + lit 0x15d18
+ * @0x63920) -> 0x11c93c, 0x79630 (pc 0x63902 + lit 0x15d2e @0x63924)
+ * -> 0x11c944, 0x79634 (pc 0x6390e + lit 0x15d26 @0x63928) ->
+ * 0x11c938. Dos bloques iguales @0x638e4-fa y @0x638fc-18: si el
+ * primer puntero del par != 0, copia el del segundo (str @0x638f2 /
+ * @0x63910), free (bl 0x6bfc4) y pone a 0 solo el primero. */
+void save_free_tmp_item_inven(SaveCtx *s, const SaveItemDataRefs *r)
+{
+    if (*r->tmp_item_idx_inven != 0) {
+        uint32_t p = *r->tmp_idx_dptr;
+
+        *r->tmp_item_idx_inven = p;
+        s->mem_free((void *)(uintptr_t)p);
+        *r->tmp_item_idx_inven = 0;
+    }
+    if (*r->tmp_id_inven != 0) {
+        uint32_t p = *r->tmp_idx_dptr16;
+
+        *r->tmp_id_inven = p;
+        s->mem_free((void *)(uintptr_t)p);
+        *r->tmp_id_inven = 0;
+    }
+}
+
+/* getItemListFromData @ELF 0x6392c. GOT base r4 = pc 0x6393c + lit
+ * 0x16578 @0x639a8 = 0x79eb4. Secuencia @0x63932-0x639a2:
+ * freeTmpItemInven (bl 0x638dc); *0x10ea4f = 0 (slot 0x79638);
+ * *0x11c941 = 0 (slot 0x796d8); *0x11c940 = 0x60 (slot 0x796dc);
+ * malloc(0xc0) (blx 0x1acb0) guardado en 0x11c938 (slot 0x79634) y
+ * 0x11c944 (slot 0x79630); init loop @0x63966-78 con limite leido por
+ * iteracion como byte con signo de 0x11c940 y words = 0xffff; scan
+ * loop @0x6397a-a2 sobre tabla *(slot 0x79d78) = 0xcb7dc, paso 4
+ * hasta 0x44: match s16 @+0 == id -> write s16 @+2 en
+ * arr[(int8)*0x11c941] e incremento de byte del contador. Retorno:
+ * pop {r0,r1,r2,...} restaura r0 = param_1 @0x639a4. */
+int save_get_item_list_from_data(SaveCtx *s, const SaveItemDataRefs *r,
+                                 int id)
+{
+    uint8_t *arr;
+    int i;
+
+    save_free_tmp_item_inven(s, r);
+    *r->sel_tmp_idx = 0;
+    *r->cur_tmp_size = 0;
+    *r->tmp_max_size = 0x60;
+    arr = (uint8_t *)s->mem_alloc(0xc0);
+    *r->tmp_idx_dptr16 = (uint32_t)(uintptr_t)arr;
+    *r->tmp_id_inven = (uint32_t)(uintptr_t)arr;
+    for (i = 0; (int8_t)*r->tmp_max_size > (int16_t)i; i++)
+        ((uint16_t *)(void *)arr)[i] = 0xffff;
+    for (i = 0; i < 0x44; i += 4) {
+        const uint8_t *e = r->shop_data + i;
+        int16_t eid = (int16_t)(e[0] | (e[1] << 8));
+
+        if (eid == id) {
+            int idx = (int8_t)*r->cur_tmp_size;
+            uint16_t val = (uint16_t)(e[2] | (e[3] << 8));
+
+            ((uint16_t *)(void *)arr)[idx] = val;
+            *r->cur_tmp_size = (uint8_t)(*r->cur_tmp_size + 1);
+        }
+    }
+    return id;
+}

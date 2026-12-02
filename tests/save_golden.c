@@ -120,6 +120,13 @@ static uint32_t lst_qa[3], lst_qb[3], lst_qc[3], lst_qd[3];
 static int lst_exist;
 static SaveListRefs LREF;
 
+static uint8_t itbl_ut[34 * 8];
+static uint8_t itbl_ux[34 * 8];
+static uint8_t itbl_sd[17 * 4];
+static uint8_t iv_sel, iv_cur, iv_max;
+static uint32_t iv_dptr16, iv_idinven, iv_a, iv_b2;
+static SaveItemDataRefs IREF;
+
 static struct {
     unsigned char *p;
     int size;
@@ -450,6 +457,16 @@ int main(void)
     C.set_game_play_status = scripted_play_status;
     C.set_game_status_game_menu = scripted_menu_status;
     C.get_time = scripted_get_time;
+    IREF.use_type_tbl = itbl_ut;
+    IREF.use_idx_tbl = itbl_ux;
+    IREF.shop_data = itbl_sd;
+    IREF.sel_tmp_idx = &iv_sel;
+    IREF.cur_tmp_size = &iv_cur;
+    IREF.tmp_max_size = &iv_max;
+    IREF.tmp_idx_dptr16 = &iv_dptr16;
+    IREF.tmp_id_inven = &iv_idinven;
+    IREF.tmp_item_idx_inven = &iv_a;
+    IREF.tmp_idx_dptr = &iv_b2;
     LREF.idx = &lst_idx;
     LREF.list = lst_list;
     LREF.time5 = lst_time;
@@ -755,6 +772,69 @@ int main(void)
             for (i = 0; i < 30; i++)
                 printf(" %u", lst_list[i]);
             printf("\n");
+        } else if (!strcmp(cmd, "usetbl")) {
+            char tbl[8];
+            int i;
+            long long v;
+            if (scanf("%7s %d %lld", tbl, &i, &v) != 3)
+                return 1;
+            if (!strcmp(tbl, "ut")) {
+                if (i < 0 || i >= (int)sizeof itbl_ut)
+                    return 1;
+                itbl_ut[i] = (uint8_t)v;
+            } else if (!strcmp(tbl, "ux")) {
+                if (i < 0 || i >= (int)sizeof itbl_ux)
+                    return 1;
+                itbl_ux[i] = (uint8_t)v;
+            } else if (!strcmp(tbl, "sd")) {
+                if (i < 0 || i >= (int)sizeof itbl_sd)
+                    return 1;
+                itbl_sd[i] = (uint8_t)v;
+            } else {
+                return 1;
+            }
+        } else if (!strcmp(cmd, "usetg")) {
+            char fld[8];
+            long long v;
+            if (scanf("%7s %lld", fld, &v) != 2)
+                return 1;
+            if (!strcmp(fld, "sel"))
+                iv_sel = (uint8_t)v;
+            else if (!strcmp(fld, "cur"))
+                iv_cur = (uint8_t)v;
+            else if (!strcmp(fld, "max"))
+                iv_max = (uint8_t)v;
+            else if (!strcmp(fld, "dptr16"))
+                iv_dptr16 = (uint32_t)v;
+            else if (!strcmp(fld, "idinven"))
+                iv_idinven = (uint32_t)v;
+            else if (!strcmp(fld, "a"))
+                iv_a = (uint32_t)v;
+            else if (!strcmp(fld, "b2"))
+                iv_b2 = (uint32_t)v;
+            else
+                return 1;
+        } else if (!strcmp(cmd, "udt")) {
+            int id;
+            if (scanf("%d", &id) != 1)
+                return 1;
+            printf("R %d\n", save_get_item_use_data_type(&IREF, id));
+        } else if (!strcmp(cmd, "udi")) {
+            int id;
+            if (scanf("%d", &id) != 1)
+                return 1;
+            printf("R %d\n", save_get_item_use_data_idx(&IREF, id));
+        } else if (!strcmp(cmd, "gilf")) {
+            int id;
+            if (scanf("%d", &id) != 1)
+                return 1;
+            printf("R %d\n", save_get_item_list_from_data(&C, &IREF, id));
+        } else if (!strcmp(cmd, "idump")) {
+            put_hex(arena, 0xc0);
+        } else if (!strcmp(cmd, "gdump")) {
+            printf("G %d %d %d %d %d %d %d\n", iv_sel, iv_cur, iv_max,
+                   iv_dptr16 != 0, iv_idinven != 0, iv_a != 0,
+                   iv_b2 != 0);
         } else {
             return 1;
         }

@@ -378,3 +378,41 @@ los bytes que no toca (gaps de items), replicando el quirk it[0x49].
 - Nota harness: scripted_file_load ahora copia min(sizeof file_blob,
   last_alloc) para no desbordar el alloc de 1000 de loadList (antes
   copiaba 0x4e20 siempre; seguro en loadData/saveData que alocan 0x4e20).
+
+## §7 getItemUseDataType/Idx + freeTmpItemInven + getItemListFromData (ELF 0x630f8 / 0x63124 / 0x638dc / 0x6392c) — PORTEADA (2026-12-02, BRAVO)
+
+- getItemUseDataType @0x630f8: tabla *(GOT 0x79d70) -> 0xe7ab2
+  (ITEM_USE_EFFECT_DATA), 34 entradas x 8B; busca s16 id @+0 y devuelve
+  el byte type @+2 con extension de signo (lsls/asrs #0x18); -1 si no
+  esta. Dato real: ids 768.. con types 0/2/4/...
+- getItemUseDataIdx @0x63124: tabla *(GOT 0x79d74) -> 0x110af6 (bss,
+  rellena en runtime), 34 entradas x 8B; devuelve el INDICE (contador
+  truncado a byte @0x63138-3a, devuelto con extension de signo); -1 si
+  no esta.
+- freeTmpItemInven @0x638dc: dos bloques iguales sobre pares de vars
+  puntero (0x11c948/0x11c93c y 0x11c944/0x11c938): si el primero != 0,
+  copia el puntero del segundo (str @0x638f2/@0x63910), free (bl
+  0x6bfc4) y pone a 0 SOLO el primero (el segundo queda colgando:
+  quirk 1:1). GOT: slots 0x796e0/0x79608/0x79630/0x79634.
+- getItemListFromData @0x6392c (GOT base r4 = 0x79eb4): 
+  freeTmpItemInven; *0x10ea4f = 0; *0x11c941 = 0; *0x11c940 = 0x60;
+  arr = malloc(0xc0) guardado en 0x11c938 y 0x11c944; 96 words de arr
+  = 0xffff con limite leido POR ITERACION como byte con signo de
+  0x11c940 (@0x6396e-78); scan de SHOP_DATA *(GOT 0x79d78) -> 0xcb7dc
+  (17 x 4B: s16 grupo @+0, s16 item id @+2): por cada match escribe
+  arr[(int8)*0x11c941] = item id e incrementa el contador de byte
+  (wrap 256); retorno = id (r0 restaurado por pop {r0,r1,r2,..}).
+  Callers: grupo 0/1/2 = categorias de compra de la tienda.
+- Port: SaveItemDataRefs en save.h (10 campos nombrados por GOT/ELF) +
+  save_get_item_use_data_type / save_get_item_use_data_idx /
+  save_free_tmp_item_inven / save_get_item_list_from_data en save.c.
+  Las tablas van por refs (la DB de items es lane B4).
+- Golden: comandos usetbl/usetg/udt/udi/gilf/idump/gdump; escenarios
+  S29 (type/idx con id negativo s16 y no-match), S30 (grupo 0, 3 ids,
+  gdump inicial), S31 (re-llamadas: F del par B, dptr16 colgando,
+  reinicio), S32 (duplicados: contador crece por match, sel/max/cur
+  pre-setados). save_test: 1377 checks OK. Suite 68/68.
+- Nota: patron GOT de DataType/Idx usa anclaje pc = insn+4 SIN align4
+  (literal 0x16c6e + 0x63102 = slot 0x79d70 alineado); verificado
+  empinicamente contra el contenido del slot (punteros de tabla
+  validos 0xe7ab2/0x110af6).

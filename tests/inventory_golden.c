@@ -111,6 +111,34 @@ static void cat_seed(int cat, int max, int cur, int n, int id, int count)
     }
 }
 
+static char strip_log[64];
+static int strip_loglen;
+static int strip_cs_ret;
+
+static void slog(char c, int v)
+{
+    static const char hex[] = "0123456789ABCDEF";
+
+    strip_log[strip_loglen++] = c;
+    strip_log[strip_loglen++] = hex[(v >> 4) & 0xf];
+    strip_log[strip_loglen++] = hex[v & 0xf];
+}
+
+static void s_free_helmet(void *u) { (void)u; slog('h', 0); }
+static void s_free_sword(void *u) { (void)u; slog('s', 0); }
+static void s_free_shield(void *u) { (void)u; slog('d', 0); }
+static void s_chg_armor(void *u, int v) { (void)u; slog('a', v); }
+static void s_chg_rh(void *u, int v) { (void)u; slog('r', v); }
+static void s_chg_lh(void *u, int v) { (void)u; slog('l', v); }
+static void s_chg_boots(void *u, int v) { (void)u; slog('b', v); }
+static void s_chg_etc(void *u, int v) { (void)u; slog('e', v); }
+static void s_chg_head(void *u, int v) { (void)u; slog('H', v); }
+static void s_chg_body(void *u, int v) { (void)u; slog('B', v); }
+static void s_chg_anim(void *u, int v) { (void)u; slog('A', v); }
+static void s_reset_stat(void *u) { (void)u; slog('R', 0); }
+static int s_get_cs(void) { return strip_cs_ret; }
+static int s_get_wtype(void) { return 0x57; }
+
 static unsigned int grpid_seed;
 
 static int test_rng(int n)
@@ -381,6 +409,70 @@ int main(int argc, char **argv)
                    (short)((unsigned)p[8] | ((unsigned)p[9] << 8)));
         }
         printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "strip") && argc == 9) {
+        int idx = atoi(argv[2]);
+        int max = atoi(argv[3]);
+        int cur = atoi(argv[4]);
+        int cs = atoi(argv[5]);
+        int id = atoi(argv[6]);
+        int p12 = atoi(argv[7]);
+        int nocc = atoi(argv[8]);
+        int i, ret;
+        static InvenStripEnv env;
+        int dummy_unit = 0;
+
+        memset(inven_main, 0xFF, sizeof(inven_main));
+        memset(inven_equip, 0xFF, sizeof(inven_equip));
+        memset(inven_char_set_data, 0, sizeof(inven_char_set_data));
+        inven_main_max_size = (unsigned char)max;
+        inven_main_cur_size = (unsigned char)cur;
+        for (i = 0; i < nocc; i++) {
+            inven_main[i][0] = 100;
+            inven_main[i][1] = 0;
+        }
+        if (idx >= 0 && idx < 8) {
+            for (i = 0; i < INVEN_RECORD_STRIDE; i++)
+                inven_equip[idx][i] = (unsigned char)(i * 7 + 3);
+            inven_equip[idx][0] = (unsigned char)(id & 0xFF);
+            inven_equip[idx][1] = (unsigned char)((id >> 8) & 0xFF);
+            inven_equip[idx][0x12] = (unsigned char)p12;
+        }
+        if (cs >= 0) {
+            inven_char_set_data[cs * 8 + 0] = (unsigned char)(cs * 3 + 0x10);
+            inven_char_set_data[cs * 8 + 1] = (unsigned char)((cs * 3 + 0x10) >> 8);
+            inven_char_set_data[cs * 8 + 2] = (unsigned char)(cs * 5 + 0x20);
+            inven_char_set_data[cs * 8 + 4] = (unsigned char)(cs * 7 + 0x30);
+            inven_char_set_data[cs * 8 + 5] = (unsigned char)((cs * 7 + 0x30) >> 8);
+        }
+        env.free_my_helmet = s_free_helmet;
+        env.free_my_sword = s_free_sword;
+        env.free_my_shield = s_free_shield;
+        env.change_armor = s_chg_armor;
+        env.change_righthand = s_chg_rh;
+        env.change_lefthand = s_chg_lh;
+        env.change_boots = s_chg_boots;
+        env.change_etc_layer = s_chg_etc;
+        env.change_head = s_chg_head;
+        env.change_body = s_chg_body;
+        env.change_set_anim = s_chg_anim;
+        env.reset_my_stat = s_reset_stat;
+        env.get_char_set_type = s_get_cs;
+        env.get_current_weapon_type = s_get_wtype;
+        strip_loglen = 0;
+        strip_cs_ret = cs;
+        inven_cur_weapon_type = 0;
+        ret = inven_strip_item(&dummy_unit, idx, &env);
+        printf("%d %u %s ", ret, (unsigned)inven_main_cur_size, strip_log);
+        for (i = 0; i < INVEN_RECORD_STRIDE; i++)
+            printf("%02x", inven_main[cur][i]);
+        if (idx >= 0 && idx < 8)
+            printf(" %d", (short)((unsigned)inven_equip[idx][0] |
+                                  ((unsigned)inven_equip[idx][1] << 8)));
+        else
+            printf(" NA");
+        printf(" %u\n", (unsigned)inven_cur_weapon_type);
         return 0;
     }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {

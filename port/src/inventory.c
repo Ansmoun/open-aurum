@@ -328,9 +328,9 @@ int inven_check_full(int id, int count)
 
 unsigned char inven_hook_byte_1101e1;   /* 0x1101e1 */
 
-/* fn_627ae @0x627ae (ELF, Thumb, verificado con capstone): primer slot
- * con id (s16) < 0 en [0, max); -1 si no hay. */
-static int inven_find_empty(unsigned char *arr, int max)
+/* searchEmptyIdx @0x627ae (ELF, Thumb, verificado con capstone): primer
+ * slot con id (s16) < 0 en [0, max); -1 si no hay. */
+int inven_find_empty(unsigned char *arr, int max)
 {
     unsigned char i;
     for (i = 0; (signed char)i < max; i++) {
@@ -1073,4 +1073,87 @@ void inven_set_same_group_type_cooltime(int id)
     if (inven_get_cooltime_counter() != 0)      /* bl/cmp @0x4f2fa */
         return;
     inven_set_cooltime_counter(0x3c);           /* movs r0,#0x3c @0x4f302 */
+}
+
+unsigned char inven_char_set_data[0x100];   /* 0x11c4f2; tabla runtime de
+ * charsets, stride 8 (+0 setAnim s16, +2 head s8, +4 body s16); la llena
+ * changeSetAnim (no portado). Tamano reservado sin determinar: el asm no
+ * comprueba limites. */
+unsigned char inven_cur_weapon_type;        /* 0x7d040 */
+
+/* stripItemInven @0x5f874 (ELF, Thumb, verificado con capstone).
+ * Switch via __gnu_thumb1_case_uqi @0x6e990, tabla uqi @0x5f8fe. */
+int inven_strip_item(void *unit, int idx, const InvenStripEnv *env)
+{
+    int dst = inven_find_empty((unsigned char *)inven_main,
+                               (signed char)inven_main_max_size);
+    int ret = 1;
+
+    if (idx < 0)                                /* cmp/bge @0x5f898 */
+        return 1;                               /* r3 = 1 @0x5f896 */
+    {
+        const unsigned char *src = inven_equip[idx];   /* [sp+4] @0x5f8a4 */
+        short sid = (short)((unsigned)src[0] | ((unsigned)src[1] << 8));
+
+        if (sid < 0)                            /* ldrsh/blt @0x5f8aa..b0 */
+            return 1;
+        if ((signed char)inven_main_cur_size >=
+            (signed char)inven_main_max_size)   /* cmp/bge @0x5f8c6 */
+            return 1;
+        ret = 0;                                /* movs r3,#0 @0x5f8be */
+        if (dst >= 0) {
+            unsigned char *drec = inven_main[dst];   /* [sp+0xc] @0x5f8d4 */
+
+            item_set(drec, sid, (signed char)src[0x12]);  /* bl 0x64230 */
+            memcpy(drec, src, INVEN_RECORD_STRIDE);       /* blx @0x5f8e8 */
+        }
+        /* DESVIO: dst == -1 -> el asm copia a main[-1] (OOB); omitido. */
+        inven_main_cur_size++;                  /* ldrb/add/strb @0x5f8f0 */
+        switch (idx) {                          /* case_uqi @0x5f8fa */
+        case 1:
+            env->free_my_helmet(unit);          /* bl 0x58f28 @0x5f90e */
+            break;
+        case 3:
+            env->free_my_sword(unit);           /* bl 0x59030 @0x5f940 */
+            break;
+        case 4:
+            env->free_my_shield(unit);          /* bl 0x59084 @0x5f906 */
+            break;
+        case 6:
+            env->change_armor(unit, 0);         /* @0x5f918 */
+            env->change_righthand(unit, 0);     /* @0x5f920 */
+            env->change_lefthand(unit, 0);      /* @0x5f928 */
+            env->change_boots(unit, 0);         /* @0x5f930 */
+            env->change_etc_layer(unit, 0);     /* @0x5f938 */
+            break;
+        default:
+            break;                              /* idx 2/5 -> 0x5f944 */
+        }
+        {
+            unsigned char *erec = inven_equip[idx];
+
+            erec[0] = 0xFF;                     /* strh -1 @0x5f94e */
+            erec[1] = 0xFF;
+        }
+        {
+            int cs = env->get_char_set_type();  /* bl 0x5b19c @0x5f950 */
+
+            if (cs < 0)                         /* cmp/blt @0x5f956..58 */
+                return 0;
+            {
+                const unsigned char *tab = inven_char_set_data + cs * 8;
+
+                env->change_head(unit, (signed char)tab[2]);          /* @0x5f968 */
+                env->change_body(unit,
+                    (short)((unsigned)tab[4] | ((unsigned)tab[5] << 8))); /* @0x5f970 */
+                env->change_set_anim(unit,
+                    (short)((unsigned)tab[0] | ((unsigned)tab[1] << 8))); /* @0x5f97c */
+            }
+            inven_cur_weapon_type =
+                (unsigned char)env->get_current_weapon_type(); /* @0x5f982 */
+            env->reset_my_stat(unit);           /* bl 0x5d174 @0x5f98e */
+            ret = 1;                            /* movs r3,#1 @0x5f992 */
+        }
+    }
+    return ret;
 }

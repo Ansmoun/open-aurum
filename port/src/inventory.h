@@ -355,4 +355,61 @@ int inven_check_item_use(int id);
  * setInvenCooltimeCounter(0x3c) (@0x4f302). */
 void inven_set_same_group_type_cooltime(int id);
 
+/* searchEmptyIdx @0x627ae (Ghidra 0x727ae): primer slot con id (s16) < 0
+ * en [0, max); -1 si no hay. */
+int inven_find_empty(unsigned char *arr, int max);
+
+/* stripItemInven @0x5f874 (Ghidra 0x6f874): desequipa el slot idx de
+ * equipItemInven (8x0x6a @0x11e872) y lo pasa al inventario main
+ * (112x0x6a @0x123b4a; max u8 @0x123b48, cur u8 @0x123b49, slots GOT
+ * 0x795c0/0x792e8/0x792f8/0x792e4).
+ * Retorno del asm (r3): 1 si idx < 0 (@0x5f898), id (s16) rec[0] < 0
+ * (@0x5f8ae/b0) o (s8)cur >= (s8)max (@0x5f8c6/c8); 0 si movio el record
+ * y getCharSetType() < 0 (@0x5f950/58); 1 tras el camino charset
+ * (@0x5f992).
+ * Cuerpo 1: searchEmptyIdx(main, (s8)max) se llama SIEMPRE (@0x5f892,
+ * antes de los checks). setItem(dst, id, (s8)src[0x12]) @0x5f8de y
+ * memcpy(dst, src, 0x6a) @0x5f8e8 (el memcpy machaca el setItem:
+ * reproducido 1:1); dst = encontrado*0x6a + main.
+ * DESVIO: si searchEmptyIdx devuelve -1 el asm copia a main[-1]
+ * (escritura OOB en 0x123ae0, mismo patron que el DESVIO 2 de
+ * moveItemInvenToStash); el port omite esa escritura y sigue.
+ * Luego cur++ con wrap u8 (@0x5f8f0..f4).
+ * Switch via __gnu_thumb1_case_uqi @0x6e990 con tabla uqi @0x5f8fe =
+ * {7,0x23,0x20,0x03,0x23,0x0b} sobre idx-1 (bhi @0x5f8f8 para idx-1 > 5):
+ * idx 1 -> freeMyHelmet @0x5f90e (0x58f28); idx 3 -> freeMySword @0x5f940
+ * (0x59030); idx 4 -> freeMyShield @0x5f906 (0x59084); idx 6 ->
+ * changeArmor/changeRighthand/changeLefthand/changeBoots/changeEtclayer
+ * con arg 0 (@0x5f918..38); idx 2/5 -> sin efecto.
+ * Tras el switch: (u16)equip[idx].id = -1 (strh @0x5f94e);
+ * cs = getCharSetType() @0x5f950; cs < 0 -> 0. Si no, con tab =
+ * 0x11c4f2 + cs*8 (GOT 0x79974): changeHead((s8)tab[2]) @0x5f968,
+ * changeBody((s16)tab[4]) @0x5f970, changeSetAnim((s16)tab[0]) @0x5f97c,
+ * curWeaponType byte @0x7d040 (GOT 0x799a4) = (u8)getCurrentWeaponType()
+ * @0x5f982/a, resetMyStat @0x5f98e (0x5d174), return 1.
+ * Las callbacks de unidad van inyectadas (convencion LevelupEnv);
+ * getCharSetType @0x6b19c y getCurrentWeaponType @0x6b338 no estan
+ * portadas (lados unit/render). */
+typedef struct {
+    void (*free_my_helmet)(void *u);
+    void (*free_my_sword)(void *u);
+    void (*free_my_shield)(void *u);
+    void (*change_armor)(void *u, int v);
+    void (*change_righthand)(void *u, int v);
+    void (*change_lefthand)(void *u, int v);
+    void (*change_boots)(void *u, int v);
+    void (*change_etc_layer)(void *u, int v);
+    void (*change_head)(void *u, int v);
+    void (*change_body)(void *u, int v);
+    void (*change_set_anim)(void *u, int v);
+    void (*reset_my_stat)(void *u);
+    int (*get_char_set_type)(void);
+    int (*get_current_weapon_type)(void);
+} InvenStripEnv;
+
+extern unsigned char inven_char_set_data[0x100];    /* 0x11c4f2 */
+extern unsigned char inven_cur_weapon_type;         /* 0x7d040 */
+
+int inven_strip_item(void *unit, int idx, const InvenStripEnv *env);
+
 #endif

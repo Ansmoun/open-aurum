@@ -1113,6 +1113,85 @@ def main():
                              got, want)
         checks += 1
 
+    # stripItemInven @0x5f874: espejo con la misma siembra del harness.
+    def mirror_strip(idx, max_, cur, cs, item_id, p12, nocc):
+        main = bytearray(b"\xff" * (112 * 0x6A))
+        equip = bytearray(b"\xff" * (8 * 0x6A))
+        tab = bytearray(0x100)
+        for i in range(nocc):
+            struct.pack_into("<H", main, i * 0x6A, 100)
+        src = bytearray((i * 7 + 3) & 0xFF for i in range(0x6A))
+        struct.pack_into("<H", src, 0, item_id & 0xFFFF)
+        src[0x12] = p12 & 0xFF
+        if 0 <= idx < 8:
+            equip[idx * 0x6A:(idx + 1) * 0x6A] = src
+        if cs >= 0:
+            struct.pack_into("<H", tab, cs * 8, cs * 3 + 0x10)
+            tab[cs * 8 + 2] = (cs * 5 + 0x20) & 0xFF
+            struct.pack_into("<H", tab, cs * 8 + 4, cs * 7 + 0x30)
+        dst = -1
+        for i in range(max_):
+            if s16(struct.unpack_from("<H", main, i * 0x6A)[0]) < 0:
+                dst = i
+                break
+        ret = 1
+        log = ""
+        curv = cur & 0xFF
+        if idx >= 0:
+            sid = s16(struct.unpack_from("<H", equip, idx * 0x6A)[0])
+            if sid >= 0 and s8(cur) < s8(max_):
+                ret = 0
+                if dst >= 0:
+                    main[dst * 0x6A:(dst + 1) * 0x6A] = src
+                curv = (cur + 1) & 0xFF
+                if idx == 1:
+                    log += "h00"
+                elif idx == 3:
+                    log += "s00"
+                elif idx == 4:
+                    log += "d00"
+                elif idx == 6:
+                    log += "a00r00l00b00e00"
+                struct.pack_into("<H", equip, idx * 0x6A, 0xFFFF)
+                if cs >= 0:
+                    log += "H%02XB%02XA%02XR00" % (
+                        tab[cs * 8 + 2],
+                        s16(struct.unpack_from("<H", tab, cs * 8 + 4)[0]) & 0xFF,
+                        s16(struct.unpack_from("<H", tab, cs * 8)[0]) & 0xFF)
+                    ret = 1
+        rec = main[cur * 0x6A:(cur + 1) * 0x6A] if cur < 112 else b"?"
+        if 0 <= idx < 8:
+            eqid = s16(struct.unpack_from("<H", equip, idx * 0x6A)[0])
+        else:
+            eqid = None
+        wval = 0x57 if ret == 1 and log else 0
+        return ret, curv, log, rec, eqid, wval
+
+    strip_cases = []
+    for idx in range(1, 7):
+        for cs in (0, -1):
+            strip_cases.append((idx, 8, 3, cs, 224, 9, 3))
+    strip_cases += [
+        (0, 8, 3, 0, 224, 9, 3),
+        (7, 8, 3, 0, 224, 9, 3),
+        (-1, 8, 3, 0, 224, 9, 3),
+        (1, 8, 3, 2, -1, 9, 3),
+        (1, 4, 4, 0, 224, 9, 3),
+        (1, 4, 3, 0, 224, 9, 4),
+        (6, 8, 0, 3, 768, 1, 0),
+        (4, 8, 2, 1, 770, 200, 2),
+    ]
+    for case in strip_cases:
+        idx, max_, cur, cs, item_id, p12, nocc = case
+        got = run("strip", idx, max_, cur, cs, item_id, p12, nocc)
+        ret, curv, log, rec, eqid, wval = mirror_strip(
+            idx, max_, cur, cs, item_id, p12, nocc)
+        want = "%d %d %s " % (ret, curv, log) + rec.hex()
+        want += " %s" % (eqid if eqid is not None else "NA")
+        want += " %d" % wval
+        assert got == want, ("strip", case, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

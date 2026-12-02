@@ -66,14 +66,17 @@
   actuales reconstruyen estado por llamada). Anotado regla 4.
 - `getDrawItemInfoStartY2 @0x2d948`: refactor cruzado ingamemenu/shop
   (ver u21). Anotado en inventory.h SS21.
-- `getItemList @0x643b4` / `getItemListFromData @0x6392c`: dependen de
-  fn no portada 0x638dc.
+- `getItemList @0x643b4`: unica de la familia sin portar (su
+  dependencia 0x638dc freeTmpItemInven y getItemListFromData @0x6392c
+  YA estan porteadas en save.c — nota stale corregida en esta sesion).
 - `shopItemReset @0x65f00`: globals de shop (territorio ALFA).
 - `getMeltingResultRate @0x65bf8`: llama helper no portado 0x6e990,
   jump tables, lee estado de shop (stride 0x6a) — evaluada esta sesión,
   no cabe verificable antes del freeze.
-- Stale SUBSISTEMAS 0x630f8/0x63124 (getItemUseDataType/Idx ya portadas
-  en save.c) — posible corrección stale.
+- Stale SUBSISTEMAS: corregido en esta sesion — 52 filas FALTANTE ->
+  PORTADA (48 con implementacion verificada en save.c/inventory.c +
+  2 de la unidad u21 + 2 getItemUseData*), resumen por subsistema
+  recalculado (cabeceras = filas = resumen).
 
 ---
 

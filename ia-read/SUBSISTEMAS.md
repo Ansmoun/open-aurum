@@ -21,20 +21,20 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 
 | Subsistema | Total | Portadas | Faltantes | no aplica | omitidas (red) |
 |---|---:|---:|---:|---:|---:|
-| FORJA | 18 | 6 | 12 | 0 | 0 |
-| TIENDA/ALQUIMIA/CRAFT | 36 | 24 | 12 | 0 | 0 |
+| FORJA | 18 | 7 | 11 | 0 | 0 |
+| TIENDA/ALQUIMIA/CRAFT | 36 | 27 | 9 | 0 | 0 |
 | MENU IN-GAME | 16 | 4 | 12 | 0 | 0 |
-| SAVE/LOAD/DATOS | 55 | 19 | 36 | 0 | 0 |
+| SAVE/LOAD/DATOS | 55 | 38 | 17 | 0 | 0 |
 | COMBATE/SKILLS | 100 | 41 | 59 | 0 | 0 |
 | BOSS | 13 | 10 | 3 | 0 | 0 |
-| BUFFS | 27 | 8 | 19 | 0 | 0 |
+| BUFFS | 27 | 10 | 17 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 5 | 25 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 78 | 39 | 0 | 0 |
-| ITEMS (DB/INTERFAZ) | 54 | 19 | 35 | 0 | 0 |
-| INVENTARIO/EQUIPO | 67 | 13 | 54 | 0 | 0 |
-| QUICKSLOTS | 12 | 0 | 12 | 0 | 0 |
+| UNIDADES/PROGRESION | 117 | 82 | 35 | 0 | 0 |
+| ITEMS (DB/INTERFAZ) | 54 | 27 | 27 | 0 | 0 |
+| INVENTARIO/EQUIPO | 67 | 38 | 29 | 0 | 0 |
+| QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 25 | 22 | 0 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 21 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 22 | 65 | 0 | 0 |
 | HUD/UI COMUN | 58 | 34 | 24 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
@@ -58,7 +58,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 
 ## Detalle (todas las funciones, sin excepcion)
 
-### FORJA — 18 funciones (portadas 6, faltantes 12)
+### FORJA — 18 funciones (portadas 7, faltantes 11)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -81,7 +81,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x65d04 | 0x75d04 | `getMeltingResutItemId` | PORTADA | inventory.c, inventory.h |
 | 0x41d30 | 0x51d30 | `handleForge` | FALTANTE | — |
 
-### TIENDA/ALQUIMIA/CRAFT — 36 funciones (portadas 24, faltantes 12)
+### TIENDA/ALQUIMIA/CRAFT — 36 funciones (portadas 27, faltantes 9)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -143,22 +143,22 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x34648 | 0x44648 | `inGameMenuSetSystemKey` | FALTANTE | — |
 | 0x3459c | 0x4459c | `inGameMenuSetSystemTouch` | FALTANTE | — |
 
-### SAVE/LOAD/DATOS — 55 funciones (portadas 19, faltantes 36)
+### SAVE/LOAD/DATOS — 55 funciones (portadas 38, faltantes 17)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x6b030 | 0x7b030 | `MyReadFile` | FALTANTE | — |
+| 0x6b030 | 0x7b030 | `MyReadFile` | PORTADA | save.c |
 | 0x34614 | 0x44614 | `canISave` | PORTADA | zone.h |
-| 0x606d4 | 0x706d4 | `checkSaveFile` | FALTANTE | — |
-| 0x4d4a0 | 0x5d4a0 | `decapData` | FALTANTE | — |
-| 0x6e878 | 0x7e878 | `decodeDataWithKey` | FALTANTE | — |
+| 0x606d4 | 0x706d4 | `checkSaveFile` | PORTADA | save.c |
+| 0x4d4a0 | 0x5d4a0 | `decapData` | PORTADA | save.c |
+| 0x6e878 | 0x7e878 | `decodeDataWithKey` | PORTADA | save.c |
 | 0x6b050 | 0x7b050 | `decodeLZMAImage` | FALTANTE | — |
 | 0x3ae64 | 0x4ae64 | `drawLoadGame` | FALTANTE | — |
 | 0x2944c | 0x3944c | `drawOptionData` | PORTADA | grp.c, grp.h, optionsmenu.c … |
-| 0x4cd5c | 0x5cd5c | `encapData` | FALTANTE | — |
-| 0x6e7bc | 0x7e7bc | `encodeDataWithKey` | FALTANTE | — |
+| 0x4cd5c | 0x5cd5c | `encapData` | PORTADA | save.c |
+| 0x6e7bc | 0x7e7bc | `encodeDataWithKey` | PORTADA | save.c |
 | 0x45d30 | 0x55d30 | `getArrayDataLength` | PORTADA | enemyai.h, paperdoll.c, rayapp.c |
-| 0x6392c | 0x7392c | `getItemListFromData` | FALTANTE | — |
+| 0x6392c | 0x7392c | `getItemListFromData` | PORTADA | save.c |
 | 0x63124 | 0x73124 | `getItemUseDataIdx` | PORTADA | save.c, save.h |
 | 0x630f8 | 0x730f8 | `getItemUseDataType` | PORTADA | save.c, save.h |
 | 0x22840 | 0x32840 | `getLoadType` | FALTANTE | — |
@@ -172,8 +172,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2b39c | 0x3b39c | `loadGameTouch` | FALTANTE | — |
 | 0x6057c | 0x7057c | `loadItemIconImgs` | FALTANTE | — |
 | 0x49e30 | 0x59e30 | `loadJoypadFromFile` | FALTANTE | — |
-| 0x49acc | 0x59acc | `loadList` | FALTANTE | — |
-| 0x5922c | 0x6922c | `loadMyBoots` | FALTANTE | — |
+| 0x49acc | 0x59acc | `loadList` | PORTADA | save.c |
+| 0x5922c | 0x6922c | `loadMyBoots` | PORTADA | save.c |
 | 0x60354 | 0x70354 | `loadOpenImgs` | PORTADA | boot.c, openimgs.h |
 | 0x4f0d4 | 0x5f0d4 | `loadOption` | PORTADA | settings.c, settings.h |
 | 0x603cc | 0x703cc | `loadPlayingImgs` | PORTADA | hud.h, objdraw.c |
@@ -183,10 +183,10 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1d42c | 0x2d42c | `makeRecoverySaveData` | FALTANTE | — |
 | 0x2d660 | 0x3d660 | `optionDataKey` | PORTADA | optionsmenu.c, optionsmenu.h, rayapp.c |
 | 0x2d7e8 | 0x3d7e8 | `optionDataTouch` | FALTANTE | — |
-| 0x49c38 | 0x59c38 | `readDataBoolean` | FALTANTE | — |
+| 0x49c38 | 0x59c38 | `readDataBoolean` | PORTADA | save.c |
 | 0x49a2c | 0x59a2c | `readDataByte` | PORTADA | dialog.c, dialog.h, map.h |
-| 0x49a94 | 0x59a94 | `readDataInt` | FALTANTE | — |
-| 0x637e4 | 0x737e4 | `readDataItem` | FALTANTE | — |
+| 0x49a94 | 0x59a94 | `readDataInt` | PORTADA | save.c |
+| 0x637e4 | 0x737e4 | `readDataItem` | PORTADA | save.c |
 | 0x49a50 | 0x59a50 | `readDataShort` | PORTADA | cutscene.c, cutscene.h, dialog.c … |
 | 0x4cfb8 | 0x5cfb8 | `saveData` | PORTADA | zone.h |
 | 0x49d3c | 0x59d3c | `saveJoypad2File` | FALTANTE | — |
@@ -196,12 +196,12 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1c778 | 0x2c778 | `setSecurityKey` | FALTANTE | — |
 | 0x1d37c | 0x2d37c | `setSendSaveData` | FALTANTE | — |
 | 0x22b90 | 0x32b90 | `updateLoad` | PORTADA | boot.c, boot.h |
-| 0x498ec | 0x598ec | `writeDataBoolean` | FALTANTE | — |
-| 0x49404 | 0x59404 | `writeDataByte` | FALTANTE | — |
+| 0x498ec | 0x598ec | `writeDataBoolean` | PORTADA | save.c |
+| 0x49404 | 0x59404 | `writeDataByte` | PORTADA | save.c |
 | 0x49470 | 0x59470 | `writeDataInt` | PORTADA | settings.h |
-| 0x6370c | 0x7370c | `writeDataItem` | FALTANTE | — |
-| 0x496b8 | 0x596b8 | `writeDataLong` | FALTANTE | — |
-| 0x49428 | 0x59428 | `writeDataShort` | FALTANTE | — |
+| 0x6370c | 0x7370c | `writeDataItem` | PORTADA | save.c |
+| 0x496b8 | 0x596b8 | `writeDataLong` | PORTADA | save.c |
+| 0x49428 | 0x59428 | `writeDataShort` | PORTADA | save.c |
 
 ### COMBATE/SKILLS — 100 funciones (portadas 41, faltantes 59)
 
@@ -326,7 +326,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5ccb4 | 0x6ccb4 | `spawnBossMonster` | PORTADA | boss.h, bossanim.h, bossanim_tables.h … |
 | 0x5cd68 | 0x6cd68 | `updateBossUnit` | PORTADA | boss.c, boss.h, main.c … |
 
-### BUFFS — 27 funciones (portadas 8, faltantes 19)
+### BUFFS — 27 funciones (portadas 10, faltantes 17)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -348,7 +348,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4a77c | 0x5a77c | `loadDialogBuffer` | PORTADA | dialog.c, dialog.h, main.c … |
 | 0x6b24c | 0x7b24c | `makeTempDataBuffer` | FALTANTE | — |
 | 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | FALTANTE | — |
-| 0x577d4 | 0x677d4 | `readDataBuff` | FALTANTE | — |
+| 0x577d4 | 0x677d4 | `readDataBuff` | PORTADA | save.c |
 | 0x57838 | 0x67838 | `setSkillAffectedBuff` | FALTANTE | — |
 | 0x57958 | 0x67958 | `setSkillAllAffectedBuff` | FALTANTE | — |
 | 0x57b18 | 0x67b18 | `setSkillBuff` | FALTANTE | — |
@@ -356,7 +356,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x586b8 | 0x686b8 | `setSummonBuff` | FALTANTE | — |
 | 0x6ba7a | 0x7ba7a | `updateBuffStruct` | FALTANTE | — |
 | 0x57dd8 | 0x67dd8 | `updateSkillBuff` | FALTANTE | — |
-| 0x577bc | 0x677bc | `writeDataBuff` | FALTANTE | — |
+| 0x577bc | 0x677bc | `writeDataBuff` | PORTADA | save.c |
 
 ### EFECTOS/PARTICULAS — 30 funciones (portadas 5, faltantes 25)
 
@@ -393,7 +393,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67930 | 0x77930 | `updateScreenEffect` | FALTANTE | — |
 | 0x48fa8 | 0x58fa8 | `updateShake` | FALTANTE | — |
 
-### UNIDADES/PROGRESION — 117 funciones (portadas 78, faltantes 39)
+### UNIDADES/PROGRESION — 117 funciones (portadas 82, faltantes 35)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -461,7 +461,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x58c80 | 0x68c80 | `newGameUnit` | PORTADA | move.c |
 | 0x4b3f0 | 0x5b3f0 | `nextAlert` | PORTADA | alert.c, alert.h, popup.c … |
 | 0x4b350 | 0x5b350 | `putNewAlert` | PORTADA | alert.c, alert.h, event.c … |
-| 0x5aace | 0x6aace | `readDataUnit` | FALTANTE | — |
+| 0x5aace | 0x6aace | `readDataUnit` | PORTADA | save.c |
 | 0x47d78 | 0x57d78 | `removeUnitFromGroup` | FALTANTE | — |
 | 0x23598 | 0x33598 | `removeUnitPosition` | PORTADA | camera.c, camera.h, combat.c … |
 | 0x4fa8c | 0x5fa8c | `resetJoyPad4iPad` | FALTANTE | — |
@@ -513,9 +513,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5bacc | 0x6bacc | `updateOurUnit` | PORTADA | rayapp.c |
 | 0x58ecc | 0x68ecc | `updateUnitActionCount` | PORTADA | main.c, rayapp.c, selecthero.c … |
 | 0x56f88 | 0x66f88 | `updateUnitMovingForward` | FALTANTE | — |
-| 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | FALTANTE | — |
+| 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | PORTADA | save.c |
 
-### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 19, faltantes 35)
+### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 27, faltantes 27)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -550,7 +550,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x28d80 | 0x38d80 | `getSelectIndex` | PORTADA | shop.c |
 | 0x65da4 | 0x75da4 | `getSetBonusIdx` | FALTANTE | — |
 | 0x62654 | 0x72654 | `getSetBonusValue` | FALTANTE | — |
-| 0x639f0 | 0x739f0 | `getSetItemTypeId` | FALTANTE | — |
+| 0x639f0 | 0x739f0 | `getSetItemTypeId` | PORTADA | inventory.c |
 | 0x4bf40 | 0x5bf40 | `getSimpleInfo` | FALTANTE | — |
 | 0x630d4 | 0x730d4 | `getSortIndex` | PORTADA | inventory.c, inventory.h (B2 u12); question.c via hook |
 | 0x63894 | 0x73894 | `getWeaponItemType` | PORTADA | inventory.c, item.c, item.h |
@@ -574,21 +574,21 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5f9b8 | 0x6f9b8 | `stripItem` | FALTANTE | — |
 | 0x63150 | 0x73150 | `useItem` | FALTANTE | — |
 
-### INVENTARIO/EQUIPO — 67 funciones (portadas 13, faltantes 54)
+### INVENTARIO/EQUIPO — 67 funciones (portadas 38, faltantes 29)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x49cd0 | 0x59cd0 | `addGem` | FALTANTE | — |
-| 0x642d0 | 0x742d0 | `checkBlockSocketItem` | FALTANTE | — |
-| 0x64320 | 0x74320 | `checkEmptySocketItem` | FALTANTE | — |
-| 0x5d0c0 | 0x6d0c0 | `checkEquipGroupTypeItem` | FALTANTE | — |
+| 0x49cd0 | 0x59cd0 | `addGem` | PORTADA | inventory.c |
+| 0x642d0 | 0x742d0 | `checkBlockSocketItem` | PORTADA | inventory.c |
+| 0x64320 | 0x74320 | `checkEmptySocketItem` | PORTADA | inventory.c |
+| 0x5d0c0 | 0x6d0c0 | `checkEquipGroupTypeItem` | PORTADA | inventory.c |
 | 0x63b3c | 0x73b3c | `checkEquipItem` | PORTADA | drop.h, item.c, item.h … |
 | 0x65074 | 0x75074 | `checkFullInven` | PORTADA | inventory.c, inventory.h, main.c … |
-| 0x65644 | 0x75644 | `checkFullStashInven` | FALTANTE | — |
-| 0x4f224 | 0x5f224 | `checkInvenItemUse` | FALTANTE | — |
-| 0x5d144 | 0x6d144 | `checkLefthandEquipGroupTypeItem` | FALTANTE | — |
-| 0x5d114 | 0x6d114 | `checkRighthandEquipGroupTypeItem` | FALTANTE | — |
-| 0x2b888 | 0x3b888 | `checkWearItem` | FALTANTE | — |
+| 0x65644 | 0x75644 | `checkFullStashInven` | PORTADA | inventory.c |
+| 0x4f224 | 0x5f224 | `checkInvenItemUse` | PORTADA | inventory.c |
+| 0x5d144 | 0x6d144 | `checkLefthandEquipGroupTypeItem` | PORTADA | inventory.c |
+| 0x5d114 | 0x6d114 | `checkRighthandEquipGroupTypeItem` | PORTADA | inventory.c |
+| 0x2b888 | 0x3b888 | `checkWearItem` | PORTADA | inventory.c |
 | 0x281a0 | 0x381a0 | `checkWearItemInven` | PORTADA | shop.c, shop.h |
 | 0x30f54 | 0x40f54 | `drawCharEquip` | FALTANTE | — |
 | 0x31180 | 0x41180 | `drawEquipDetail` | FALTANTE | — |
@@ -602,18 +602,18 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x31778 | 0x41778 | `drawMyInventory` | FALTANTE | — |
 | 0x31ca4 | 0x41ca4 | `drawMyInventoryOnMenu` | PORTADA | shop.c, shop.h |
 | 0x3bc18 | 0x4bc18 | `drawMyStashInven` | FALTANTE | — |
-| 0x65d30 | 0x75d30 | `equipSetItemTypeCount` | FALTANTE | — |
-| 0x66afc | 0x76afc | `equiplimitvalue` | FALTANTE | — |
+| 0x65d30 | 0x75d30 | `equipSetItemTypeCount` | PORTADA | inventory.c |
+| 0x66afc | 0x76afc | `equiplimitvalue` | PORTADA | inventory.c |
 | 0x49cec | 0x59cec | `fakeSaveGemData` | FALTANTE | — |
-| 0x638dc | 0x738dc | `freeTmpItemInven` | FALTANTE | — |
-| 0x64cec | 0x74cec | `getEquipGroupItemId` | FALTANTE | — |
-| 0x639c4 | 0x739c4 | `getEquipItemPosFromInvenItem` | FALTANTE | — |
-| 0x64a34 | 0x74a34 | `getEquipItemWithEnemyLevel` | FALTANTE | — |
+| 0x638dc | 0x738dc | `freeTmpItemInven` | PORTADA | save.c |
+| 0x64cec | 0x74cec | `getEquipGroupItemId` | PORTADA | inventory.c |
+| 0x639c4 | 0x739c4 | `getEquipItemPosFromInvenItem` | PORTADA | inventory.c |
+| 0x64a34 | 0x74a34 | `getEquipItemWithEnemyLevel` | PORTADA | inventory.c |
 | 0x30e90 | 0x40e90 | `getEquipPosX` | FALTANTE | — |
 | 0x30eb4 | 0x40eb4 | `getEquipPosY` | FALTANTE | — |
-| 0x4f214 | 0x5f214 | `getInvenCooltimeCounter` | FALTANTE | — |
+| 0x4f214 | 0x5f214 | `getInvenCooltimeCounter` | PORTADA | inventory.c |
 | 0x62930 | 0x72930 | `getItemInvenType` | PORTADA | inventory.c, inventory.h, main.c … |
-| 0x28334 | 0x38334 | `getMainInvenItemIndex` | FALTANTE | — |
+| 0x28334 | 0x38334 | `getMainInvenItemIndex` | PORTADA | inventory.c |
 | 0x3e4ac | 0x4e4ac | `handleItemInvenPopup` | FALTANTE | — |
 | 0x1fa28 | 0x2fa28 | `handlePutCouponItemToInven` | FALTANTE | — |
 | 0x3571c | 0x4571c | `inGameMenuEquipItemKey` | FALTANTE | — |
@@ -624,8 +624,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3c808 | 0x4c808 | `inGameMenuStashTouch` | FALTANTE | — |
 | 0x4d510 | 0x5d510 | `loadGemDataFromFile` | FALTANTE | — |
 | 0x4d5d8 | 0x5d5d8 | `loadTempGemFile` | FALTANTE | — |
-| 0x65750 | 0x75750 | `moveItemInvenToStash` | FALTANTE | — |
-| 0x6537c | 0x7537c | `moveItemStashToInven` | FALTANTE | — |
+| 0x65750 | 0x75750 | `moveItemInvenToStash` | PORTADA | inventory.c |
+| 0x6537c | 0x7537c | `moveItemStashToInven` | PORTADA | inventory.c |
 | 0x65178 | 0x75178 | `putItemToInven` | PORTADA | event.c, inventory.c, inventory.h … |
 | 0x6301c | 0x7301c | `removeItemFromInven` | PORTADA | inventory.c, inventory.h (B2 u12; entrada stale corregida, aviso ALFA #98) |
 | 0x62f88 | 0x72f88 | `removeItemFromInvenUseIdx` | PORTADA | inventory.c, inventory.h (B2 u11); main.c/shop.c via hook |
@@ -634,19 +634,19 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4cdd0 | 0x5cdd0 | `saveGemData2File` | FALTANTE | — |
 | 0x4ce7c | 0x5ce7c | `saveTempGemFile` | FALTANTE | — |
 | 0x6295c | 0x7295c | `searchItemFromInven` | PORTADA | ingamemenu.h, inventory.c, inventory.h … |
-| 0x65708 | 0x75708 | `searchItemFromStash` | FALTANTE | — |
+| 0x65708 | 0x75708 | `searchItemFromStash` | PORTADA | inventory.c |
 | 0x4e284 | 0x5e284 | `setDropItemForEquip` | PORTADA | drop.h, reward.h |
-| 0x4f204 | 0x5f204 | `setInvenCooltimeCounter` | FALTANTE | — |
-| 0x4f294 | 0x5f294 | `setInvenSameGroupTypeCooltime` | FALTANTE | — |
+| 0x4f204 | 0x5f204 | `setInvenCooltimeCounter` | PORTADA | inventory.c |
+| 0x4f294 | 0x5f294 | `setInvenSameGroupTypeCooltime` | PORTADA | inventory.c |
 | 0x6c0c4 | 0x7c0c4 | `showGemDataChangeWarning` | FALTANTE | — |
 | 0x65b78 | 0x75b78 | `sortAllItemInven` | PORTADA | shop.c, shop.h |
-| 0x629d8 | 0x729d8 | `sortInventory` | FALTANTE | — |
+| 0x629d8 | 0x729d8 | `sortInventory` | PORTADA | inventory.c |
 | 0x65a40 | 0x75a40 | `sortItemInven` | PORTADA | shop.c, shop.h |
-| 0x5f874 | 0x6f874 | `stripItemInven` | FALTANTE | — |
+| 0x5f874 | 0x6f874 | `stripItemInven` | PORTADA | inventory.c |
 | 0x5fa70 | 0x6fa70 | `wearItem` | PORTADA | question.h |
 | 0x665e0 | 0x765e0 | `wearItemWithData` | FALTANTE | — |
 
-### QUICKSLOTS — 12 funciones (portadas 0, faltantes 12)
+### QUICKSLOTS — 12 funciones (portadas 2, faltantes 10)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -657,11 +657,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3ad84 | 0x4ad84 | `drawSaveSlot` | FALTANTE | — |
 | 0x2a874 | 0x3a874 | `quickSlotPopupKey` | FALTANTE | — |
 | 0x2aa58 | 0x3aa58 | `quickSlotPopupTouch` | FALTANTE | — |
-| 0x49a7c | 0x59a7c | `readDataQuickSlot` | FALTANTE | — |
+| 0x49a7c | 0x59a7c | `readDataQuickSlot` | PORTADA | save.c |
 | 0x4f318 | 0x5f318 | `setQuickSlotSameGroupTypeCooltime` | FALTANTE | — |
 | 0x4f36c | 0x5f36c | `setRegistQuickSlotCooltime` | FALTANTE | — |
 | 0x4f450 | 0x5f450 | `useSlot` | FALTANTE | — |
-| 0x49458 | 0x59458 | `writeDataQuickSlot` | FALTANTE | — |
+| 0x49458 | 0x59458 | `writeDataQuickSlot` | PORTADA | save.c |
 
 ### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 17)
 
@@ -724,7 +724,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x261a8 | 0x361a8 | `startEventPlayTime` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
 | 0x2771c | 0x3771c | `updateEventPlayTime` | PORTADA | eventtime.c, eventtime.h |
 
-### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 25, faltantes 22)
+### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 21)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|

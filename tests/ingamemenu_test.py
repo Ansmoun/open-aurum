@@ -552,6 +552,113 @@ def run(state, init, d, s1):
     return r.stdout
 
 
+# ------------------------------------------- unidad 4: EquipItemKey @0x4571c
+# Jumptables case_uqi leidas del ELF (bl 0x7e990, lr = tabla; target =
+# lr + e*2). Cuerpos: jt1 0x357c2 adds#5 / 0x357c6 subs#3 / 0x357ca subs#2 /
+# 0x357ce =1; jt2 0x357ee subs#5 / 0x357f2 adds#3 / 0x357f6 adds#2 /
+# 0x357fa =6.
+def _jt_map(tab_addr):
+    raw = list(elf.read(tab_addr, 8))
+    return raw
+
+
+JT1 = _jt_map(0x357BA)
+JT2 = _jt_map(0x357E6)
+assert JT1 == [4, 4, 4, 6, 8, 8, 0x0A, 6], JT1
+assert JT2 == [6, 0x0A, 8, 8, 6, 4, 4, 4], JT2
+
+
+def mirror_eqkey(status, bkey, kc, a3e, e98b, item_id):
+    """Espejo 1:1 de inGameMenuEquipItemKey @ELF 0x3571c."""
+    biw = gil = 0
+    plays = []
+    popup = -1
+    ptr = 0
+    diysy = 0
+    binfo = 0
+    g = st_new([0] * 10)
+    changed = False
+
+    if status == 1:                                  # @0x35728..36
+        biw = 1                                      # bl 0x450f4
+        return {"eddc": status, "a3e": a3e, "e98b": e98b, "ptr": 0,
+                "diysy": 0, "binfo": 0, "biw": biw, "gil": 0,
+                "popup": -1, "play": [0, 0, 0]}
+    if status not in (0, 2):                         # @0x3572c..34
+        return {"eddc": status, "a3e": a3e, "e98b": e98b, "ptr": 0,
+                "diysy": 0, "binfo": 0, "biw": 0, "gil": 0,
+                "popup": -1, "play": [0, 0, 0]}
+    if bkey == 0:                                    # @0x35740..46
+        return {"eddc": status, "a3e": a3e, "e98b": e98b, "ptr": 0,
+                "diysy": 0, "binfo": 0, "biw": 0, "gil": 0,
+                "popup": -1, "play": [0, 0, 0]}
+    eddc = 0                                         # str 0 @0x3574c
+
+    if kc == 0x23:                                   # @0x358f0
+        e98b = 0 if e98b == 2 else u8(e98b + 1)
+    elif kc in (-4, 0x36):                           # down @0x35850
+        if a3e <= 7:
+            if (1 << a3e) & 0xE0:
+                a3e = 5 if a3e == 7 else u8(a3e + 1)
+            elif (1 << a3e) & 0x18:
+                a3e = 4 if a3e == 3 else 3           # sbcs @0x3587a..80
+            else:
+                a3e = 0 if a3e == 2 else u8(a3e + 1)
+    elif kc in (-3, 0x34):                           # up @0x357fe
+        if a3e <= 7:
+            if (1 << a3e) & 0xE0:
+                a3e = 7 if a3e == 5 else u8(a3e - 1)
+            elif (1 << a3e) & 0x18:
+                a3e = 4 if a3e == 3 else 3           # sbcs @0x35832..3a
+            else:
+                a3e = 2 if a3e == 0 else u8(a3e - 1)
+    elif kc in (-2, 0x38):                           # jt2 @0x357d2
+        if a3e <= 7:
+            e = JT2[a3e]
+            a3e = u8(a3e + 3) if e == 6 else (
+                u8(a3e + 2) if e == 8 else (
+                    6 if e == 0x0A else u8(a3e - 5)))
+    elif kc in (-1, 0x32):                           # jt1 @0x357a6
+        if a3e <= 7:
+            e = JT1[a3e]
+            a3e = u8(a3e + 5) if e == 4 else (
+                u8(a3e - 3) if e == 6 else (
+                    u8(a3e - 2) if e == 8 else 1))
+    elif kc in (-5, 0x35):                           # select @0x35896
+        off = s8(a3e) * 0x6A
+        if item_id < 0:                              # ldrsh/bge @0x358aa..ae
+            gil = 1                                  # bl 0x643b4
+            popup = 0x0B                             # setPopupType(0xb)
+        else:
+            eddc = 1                                 # str 1 @0x358be
+            binfo = 0                                # setButtonInfoIndex(0)
+            diysy = 0x3E                             # setDrawItemInfoStartY
+            ptr = 0x11E872 + off                     # str @0x358d8
+        plays.append([1, 0x1B, 0])                   # play(0x1b,0)
+    elif kc in (-0x10, 0x30):                        # @0x358de
+        # changeInGameMenu(0x1c, 0) antes del play: caso 0x1c con init=0
+        # hace a3e = 0x10e98a, setPopupType(0) y eddc = 0 (ver mirror_change).
+        mirror_change(g, 0x1C, 0, [0] * 10, bytes(0xB0))
+        changed = True
+        plays.append([1, 0x1C, 0])                   # play(0x1c,0) @0x458e6
+    if changed:
+        return {"eddc": g["eddc"], "a3e": g["a3e"], "e98b": e98b,
+                "ptr": ptr, "diysy": diysy, "binfo": binfo,
+                "biw": biw, "gil": gil, "popup": g["popup"],
+                "play": plays[0] if plays else [0, 0, 0]}
+    return {"eddc": eddc, "a3e": a3e, "e98b": e98b, "ptr": ptr,
+            "diysy": diysy, "binfo": binfo, "biw": biw, "gil": gil,
+            "popup": popup, "play": plays[0] if plays else [0, 0, 0]}
+
+
+def run_eqkey(status, bkey, kc, a3e, e98b, item_id):
+    args = [BIN, "eqkey", str(status), str(bkey), str(kc), str(a3e),
+            str(e98b), str(item_id)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (status, bkey, kc, r.stderr)
+    return r.stdout
+
+
 def parse(out):
     g = {}
     for line in out.strip().splitlines():
@@ -806,6 +913,87 @@ def main():
         tx, ty, tstate, scrw, pts, status = case
         got = parse(run_touch(tx, ty, tstate, scrw, pts, status))
         exp = mirror_touch(tx, ty, tstate, scrw, pts, status)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # 10) unidad 4: inGameMenuEquipItemKey @0x4571c (ELF 0x3571c)
+    #     status 1 -> biw; status != 0/2 -> nada; bkey 0 -> nada.
+    EQKEY = [
+        # status 1: buttonInfoWindowKey y fuera
+        (1, 1, -1, 3, 0, 10),
+        (1, 0, 0x30, 5, 2, -1),
+        # status != 0/2: sin efecto (eddc intacto)
+        (3, 1, -3, 3, 0, 10),
+        (-1, 1, 0x23, 0, 1, 0),
+        # bkey 0: sin efecto
+        (0, 0, -5, 2, 0, -1),
+        (2, 0, 0x34, 7, 1, 5),
+        # 0x23: toggle e98b (2 -> 0; 0/1 -> +1)
+        (0, 1, 0x23, 4, 2, 5),
+        (0, 1, 0x23, 4, 0, 5),
+        (0, 1, 0x23, 4, 1, 5),
+        # -3/0x34 up: mascaras 0xE0/0x18/0x07 + fuera de rango
+        (0, 1, -3, 0, 0, 5),      # 0 -> 2
+        (0, 1, 0x34, 1, 0, 5),    # 1 -> 0
+        (0, 1, -3, 2, 0, 5),      # 2 -> 1
+        (0, 1, -3, 3, 0, 5),      # 3 -> 4 (quirk sbcs)
+        (0, 1, -3, 4, 0, 5),      # 4 -> 3 (quirk sbcs)
+        (0, 1, -3, 5, 0, 5),      # 5 -> 7
+        (0, 1, -3, 6, 0, 5),      # 6 -> 5
+        (0, 1, -3, 7, 0, 5),      # 7 -> 6
+        (0, 1, 0x34, 8, 0, 5),    # >7: sin efecto
+        (0, 1, 0x34, 0x83, 0, 5), # (s8)-125 -> (1<<sel) & 0xE0 == 0...
+        # -4/0x36 down: mascaras + fuera de rango
+        (0, 1, -4, 0, 0, 5),      # 0 -> 1
+        (0, 1, 0x36, 1, 0, 5),    # 1 -> 2
+        (0, 1, -4, 2, 0, 5),      # 2 -> 0
+        (0, 1, -4, 3, 0, 5),      # 3 -> 4 (quirk sbcs)
+        (0, 1, 0x36, 4, 0, 5),    # 4 -> 3 (quirk sbcs)
+        (0, 1, -4, 5, 0, 5),      # 5 -> 6
+        (0, 1, -4, 6, 0, 5),      # 6 -> 7
+        (0, 1, -4, 7, 0, 5),      # 7 -> 5
+        (0, 1, 0x36, 9, 0, 5),    # >7: sin efecto
+        # -1/0x32 jt1
+        (0, 1, -1, 0, 0, 5),      # 0 -> 5
+        (0, 1, 0x32, 1, 0, 5),    # 1 -> 6
+        (0, 1, -1, 2, 0, 5),      # 2 -> 7
+        (0, 1, 0x32, 3, 0, 5),    # 3 -> 0
+        (0, 1, -1, 4, 0, 5),      # 4 -> 2
+        (0, 1, 0x32, 5, 0, 5),    # 5 -> 3
+        (0, 1, -1, 6, 0, 5),      # 6 -> 1
+        (0, 1, 0x32, 7, 0, 5),    # 7 -> 4
+        (0, 1, -1, 200, 0, 5),    # >7: sin efecto
+        # -2/0x38 jt2
+        (0, 1, -2, 0, 0, 5),      # 0 -> 3
+        (0, 1, 0x38, 1, 0, 5),    # 1 -> 6
+        (0, 1, -2, 2, 0, 5),      # 2 -> 4
+        (0, 1, 0x38, 3, 0, 5),    # 3 -> 5
+        (0, 1, -2, 4, 0, 5),      # 4 -> 7
+        (0, 1, 0x38, 5, 0, 5),    # 5 -> 0
+        (0, 1, -2, 6, 0, 5),      # 6 -> 1
+        (0, 1, 0x38, 7, 0, 5),    # 7 -> 2
+        (0, 1, 0x38, 0xFF, 0, 5), # >7: sin efecto
+        # -5/0x35 select: id < 0 -> getItemList + popup 0xb; id >= 0 ->
+        # eddc=1, binfo=0, diysy=0x3e, ptr = 0x11e872 + (s8)a3e*0x6a
+        (0, 1, -5, 2, 0, -1),
+        (0, 1, 0x35, 2, 0, -32768),   # (s16)0x8000 < 0
+        (0, 1, -5, 4, 0, 123),
+        (0, 1, 0x35, 0, 0, 778),
+        (0, 1, -5, 0x84, 0, 50),      # (s8)-124 -> offset negativo
+        (0, 1, -5, 7, 0, -2),
+        # -0x10/0x30: change(0x1c) + play(0x1c,0)
+        (0, 1, -0x10, 3, 0, 5),
+        (0, 1, 0x30, 3, 0, 5),
+        # default: sin efecto
+        (0, 1, 1, 3, 0, 5),
+        (0, 1, 0x33, 3, 0, 5),
+        (0, 1, -6, 3, 0, 5),
+        (0, 1, 0x31, 3, 0, 5),
+    ]
+    for case in EQKEY:
+        status, bkey, kc, a3e, e98b, item_id = case
+        got = parse(run_eqkey(status, bkey, kc, a3e, e98b, item_id))
+        exp = mirror_eqkey(status, bkey, kc, a3e, e98b, item_id)
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 

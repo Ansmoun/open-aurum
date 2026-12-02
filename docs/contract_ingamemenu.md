@@ -284,3 +284,62 @@ AVISOs:
   real del campo (pulsado / consumido / soltado) no se verifica.
 - **PENDIENTE**: drawInGameMenuCharInfo @0x3fc08 (ELF 0x2fc08) no
   portado (draw-heavy); drawItemIcon sobre ITEM_DATA idem.
+
+## 9. Unidad 4: inGameMenuEquipItemKey @0x4571c (ELF 0x3571c..0x35902)
+
+Port 1:1 en `ingamemenu_equip_item_key` (port/src/ingamemenu.c, unidad 4).
+Prologo `push {r3,r4,r5,r6,r7,lr}`; epilogo @0x45902 (pop).
+
+- **Ancla GOT**: `r4 = word(ELF 0x35904) + 0x35726 = 0x79eb4` (Thumb
+  `ADD Rd, PC` usa instr+4 DESALINEADO; verificado contra los slots).
+  7 slots resueltos:
+  - 0xfffff850 -> GOT 0x79704 -> **0x10eddc** (int, status del menu)
+  - 0xfffff3a0 -> GOT 0x79254 -> **0x1066f8** (u8, bKey)
+  - 0xfffff3a4 -> GOT 0x79258 -> **0x1066f4** (int, keyCode)
+  - 0xfffff83c -> GOT 0x796f0 -> **0x10ea3e** (u8, slot equip seleccionado)
+  - 0xfffff70c -> GOT 0x795c0 -> **0x11e872** (struct heroe/base inventario)
+  - 0xfffff770 -> GOT 0x79624 -> **0x10ea58** (int, ptr trabajo = base+sel*0x6a)
+  - 0xfffff874 -> GOT 0x79728 -> **0x10e98b** (u8, popup toggle)
+- **Gate inicial** @0x45726..4c: status==1 -> `buttonInfoWindowKey`
+  (bl 0x550f4 @0x45736) y return; status∉{0,2} -> return; bKey==0 ->
+  return; luego `0x10eddc = 0` (str @0x4574c) antes de despachar.
+- **Dispatch** (arbol adds/beq/blt @0x45756..0x457a4):
+  - -1/0x32 -> jt1; -2/0x38 -> jt2; -3/0x34 -> cursor up @0x457fe;
+    -4/0x36 -> cursor down @0x45850; -5/0x35 -> select @0x45896;
+    -0x10/0x30 -> `changeInGameMenu(0x1c, 0)` + `play(0x1c,0)` @0x458de..e8;
+    0x23 -> toggle 0x10e98b (==2 -> 0, si no +1) @0x458f0..fe;
+    resto -> epilogo sin efecto.
+- **Jumptables case_uqi** (`bl 0x7e990`; target = lr + byte*2):
+  - jt1 @ELF 0x357ba: `04 04 04 06 08 08 0a 06` -> sel 0,1,2 -> +5
+    (@0x457c2); sel 3,7 -> -3 (@0x457c6); sel 4,5 -> -2 (@0x457ca);
+    sel 6 -> 1 (@0x457ce).
+  - jt2 @ELF 0x357e6: `06 0a 08 08 06 04 04 04` -> sel 0,4 -> +3
+    (@0x457f2); sel 1 -> 6 (@0x457fa); sel 2,3 -> +2 (@0x457f6);
+    sel 5,6,7 -> -5 (@0x457ee).
+  - Escritura comun u8 @0x45900 (`strb r2,[r3]` sobre 0x10ea3e).
+- **Cursores** (up LAB_000457fe @0x45810..4c; down LAB_00045850
+  @0x45862..92): dominio `sel>7 -> return`; mascaras tst `0xE0` (sel>=5:
+  up: `movs r2,#7; cmp r1,#5; beq` -> 7, si no sel-1; down simetrico con
+  5/7: -> 5 o sel+1) y `0x18` (sel 3..4). **Quirk sbcs** @0x45832..3a y
+  @0x4587a..80: AMBAS ramas 0x18 (arriba y abajo) producen el swap 3<->4
+  (bug-compatible, verificado instruccion a instruccion).
+- **Select** (-5/0x35) @0x45896..e2: `id = ldrsh [0x11e872 + (s8)sel*0x6a]`
+  (muls @0x458a6..a8, ldrsh @0x458aa). Si id<0: `getItemList`
+  (bl 0x743b4 @0x458b0) + `setPopupType(0xb)` (bl 0x29e14 @0x458b8).
+  Si no: `0x10eddc = 1` @0x458be, `button_info_index = 0`
+  (bl 0x29b5c @0x458c4), `setDrawItemInfoStartY(0x3e)` (bl 0x29e04
+  @0x458c8), `*(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)sel` @0x458ce..d8.
+  En ambos casos `play(0x1b, 0)` @0x458da.
+- **Hooks**: `buttonInfoWindowKey` @0x550f4 (ya existia como hook en
+  shop.c), `getItemList` @0x743b4 (**AUN NO PORTEADO** -> hook con
+  registro `gil_count`), `setDrawItemInfoStartY` @0x39e04 (hook con
+  mirror `draw_item_info_start_y` + registro).
+
+AVISOs:
+- **AVISO**: `getItemList @0x643b4 (ELF) / 0x743b4 (Ghidra)` aun no esta
+  portado; se llama via hook inyectable. Cuando se porte, cablear directo.
+- **AVISO**: el desplazamiento del select usa `(int8_t)sel * 0x6a`; para
+  sel>=5 el offset es NEGATIVO (lee records ANTES de la base 0x11e872).
+  El golden usa buffer con margenes para observarlo.
+- **PENDIENTE**: drawEquipItemMenu / draw del popup de equip no portados
+  (draw-heavy, regla 6).

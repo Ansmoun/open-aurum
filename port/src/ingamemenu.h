@@ -79,6 +79,17 @@
  * 4 bytes en ELF 0x3080a..0d (02 04 06 08) son la TABLA del case_uqi
  * (capstone los decodifica como lsls/lsrs basura, no son codigo).
  *
+ * Unidad 4 (inGameMenuEquipItemKey @0x4571c, ELF 0x3571c): dispatcher de
+ * keycode de la pantalla Equip (misma familia de globals que la unidad
+ * 2 mas el status 0x10eddc). Ancla GOT r4 = word(ELF 0x35904) + 0x35726
+ * = 0x79eb4 (semantica ADD Rd, PC = instr+4 sin alinear; ver contrato
+ * SS8). Jumptables case_uqi: jt1 @ELF 0x357ba (lr=0x357ba; targets
+ * 0x357c2 sel+5 / 0x357c6 sel-3 / 0x357ca sel-2 / 0x357ce =1), jt2
+ * @ELF 0x357e6 (targets 0x357ee sel-5 / 0x357f2 sel+3 / 0x357f6 sel+2
+ * / 0x357fa =6). Los 2 movs de cursor (-3/0x34 y -4/0x36) usan mascaras
+ * 0xE0/0x18/0x07 con sbcs (quirk: la rama 0x18 del UP y del DOWN producen
+ * AMBOS el swap 3<->4; bug-compatible con el binario, ver contrato SS8).
+ *
  * Sin inventar: los campos usan el nombre g_<addr> de la global original;
  * lo no verificable al 100% esta marcado como AVISO/PENDIENTE en
  * docs/contract_ingamemenu.md.
@@ -132,6 +143,12 @@ struct InGameMenu {
     uint16_t g_11c59c;
     int g_10ea58;                /* puntero de trabajo (addr simbolica) */
     int g_10eddc;
+    int draw_item_info_start_y;  /* 0x10eaf8 m_nDrawItemInfoStartY: espejo
+                                  * local del setter @0x39e04 (unidad 4);
+                                  * inventory.c tiene el getter espejo de
+                                  * la MISMA global (inven_get_draw_item_
+                                  * info_start_y); el cableado entre
+                                  * modulos es tarea del COORDINADOR */
     int g_11c938;                /* word @0x11c938 */
     int g_11c944;                /* word @0x11c944 */
     uint8_t g_10fdd9;
@@ -194,6 +211,16 @@ struct InGameMenu {
                                                     * pila (sp[0]=-1,
                                                     * sp[4]=4 en el asm) */
 
+    /* hooks de la unidad 4 (bl directos en @0x3571c) */
+    void (*button_info_window_key)(void);          /* @0x550f4 (bl 0x45736);
+                                                    * ya portado en shop.c
+                                                    * como hook de ShopEnv */
+    void (*get_item_list)(void);                   /* @0x743b4 (bl 0x458b0);
+                                                    * AUN NO PORTEADO
+                                                    * (SUBSISTEMAS.md) */
+    void (*set_draw_item_info_start_y)(int y);     /* @0x39e04 (bl 0x458c8);
+                                                    * escribe 0x10eaf8 */
+
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
 #define INGAMEMENU_STR_KEY_1955 0x75ed2
@@ -217,6 +244,10 @@ struct InGameMenu {
     int popup_info_e;
     uintptr_t popup_info_str;
 
+    /* registro de llamadas de la unidad 4 (para golden) */
+    int biw_key_count;           /* llamadas a buttonInfoWindowKey @0x550f4 */
+    int get_item_list_count;     /* llamadas a getItemList @0x743b4 */
+
     /* pendientes (el original llama a funciones de otros modulos) */
     int pending_play_status;      /* setGamePlayStatus @0x32850 (0=nada) */
     int pending_game_menu_status; /* setGameStatusGameMenu @0x39eac */
@@ -233,5 +264,8 @@ void ingamemenu_charinfo_key(InGameMenu *m);
 
 /* inGameMenuCharInfoTouch @0x40918 (Ghidra; ELF 0x30918), unidad 3. */
 void ingamemenu_charinfo_touch(InGameMenu *m);
+
+/* inGameMenuEquipItemKey @0x4571c (Ghidra; ELF 0x3571c), unidad 4. */
+void ingamemenu_equip_item_key(InGameMenu *m);
 
 #endif

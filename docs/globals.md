@@ -41,7 +41,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10e988 | M3 unidad 1: S2 struct (0x10e988, base usada por casos 0x21/0x22 de changeInGameMenu @0x3cbb0; S2[0]=0 si status==0x21). (+1) |
 | 0x10e989 | M3 unidad 1: bytes 0x10e989/0x10e98a/0x10e98b del menu in-game (caso 6: 0x10e98a -> 0x10ea3e; caso 0: 0x10e98b=0; GOT 0x79eb4; port/src/ingamemenu.c). (+1) |
 | 0x10e98a | M3 unidad 1: ver 0x10e989 (copiado a 0x10ea3e en casos 6/0x1c). (+1) |
-| 0x10e98b | M3 unidad 1: ver 0x10e989 (puesto a 0 en caso 0). (+1) |
+| 0x10e98b | M3 unidad 1: ver 0x10e989 (puesto a 0 en caso 0). (+2) |
 | 0x10e998 | /* heroSel @0x10e998 (GOT 0x796ac), dialogImgNumber, tmpHeroUnit y los |
 | 0x10e999 | M3 unidad 1: byte del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
 | 0x10e9a0 | M3 unidad 1: bytes 0x10e9a0..0x10e9a3 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
@@ -67,11 +67,11 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10ea50 | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch grid tab1 escribe idx @0x377a2 (junto a 0x10ea4e); port/src/shop.c. (+1) |
 | 0x10ea51 | M3 unidad 1: ver 0x10ea4a (caso 2: indice de records 0x123b4a). (+1) |
 | 0x10ea54 | M3 unidad 1: u16 de trabajo del menu in-game (caso 1: *(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)0x10ea3e; 0x10ea54 u16 en jumptable @0x2cbd0; port/src/ingamemenu.c). (+1) |
-| 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). Tienda unidad 1: shopKey @ELF 0x36f00 ACCION escribe base+idx*0x6a (tab1, str r5 @0x372bc) o idx*0x6a+ptr (tab2 sel 3/4, @0x3733e/@0x37312; port/src/shop.c). (+1) |
+| 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). Tienda unidad 1: shopKey @ELF 0x36f00 ACCION escribe base+idx*0x6a (tab1, str r5 @0x372bc) o idx*0x6a+ptr (tab2 sel 3/4, @0x3733e/@0x37312; port/src/shop.c). (+2) |
 | 0x10eaf0 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab2: setDrawItemInfoStartY2 @0x2cba0 escribe 0x3e; slots GOT 0x793d8; port/src/shop.c). (+1) |
-| 0x10eaf8 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab1: setDrawItemInfoStartY @0x29e04 escribe 0x3e; slot GOT 0x793d4; port/src/shop.c). (+1) |
+| 0x10eaf8 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab1: setDrawItemInfoStartY @0x29e04 escribe 0x3e; slot GOT 0x793d4; port/src/shop.c). (+2) |
 | 0x10eb04 | Tienda unidad 1: int indice de button-info (shopKey @ELF 0x36f00 ACCION: setButtonInfoIndex @0x29b5c escribe 0; slot GOT 0x793d0; port/src/shop.c). (+1) |
-| 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). Tienda unidad 1: shopKey lo CERO antes del dispatcher (strb @0x36f92) y lo pone a 1 en ACCION exitosa (str r3 @0x372a2 y tab2); el gate st==1 lo lee como estado de popup (port/src/shop.c). (+1) |
+| 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). Tienda unidad 1: shopKey lo CERO antes del dispatcher (strb @0x36f92) y lo pone a 1 en ACCION exitosa (str r3 @0x372a2 y tab2); el gate st==1 lo lee como estado de popup (port/src/shop.c). (+2) |
 | 0x10ede8 | *                                 counter 0x10ede8 += 1 en TODOS los estados (+3) |
 | 0x10edec | int game_menu_status;        /* 0x10edec (GOT 0x8969c) */ |
 | 0x10edf0 | unsigned char cursor;        /* 0x10edf0 (GOT 0x8925c) */ |
@@ -1675,7 +1675,7 @@ sumar los offsets negativos del literal pool de la funcion.
 | 0x123b48/0x123b49/0x123b4a | Inventario main: count u8 / max u8 / algo u8; records en base-? x 112 de stride 0x6a (GOT 0x792f8/e4/e8). (+1) |
 | 0x122e06/0x122e07/0x122e08 | Inventario stuff (32x0x6a). (+1) |
 | 0x120644/0x120645/0x120646 | Inventario card (104x0x6a). (+1) |
-| 0x11e872 | equipItemInven: 8 records x 0x6a; mano derecha [3]+0x13e, izquierda [4]+0x1a8, f12 = +0x12 (GOT 0x795c0). (+1) |
+| 0x11e872 | equipItemInven: 8 records x 0x6a; mano derecha [3]+0x13e, izquierda [4]+0x1a8, f12 = +0x12 (GOT 0x795c0). (+2) |
 | 0x11ebc2/0x11ebc3/0x11ebc4 | stashInvenMaxSize u8 / currentStashInvenSize u8 / stashItemInven (64x0x6a). (+1) |
 | 0x11c934 | itemMaxNum (init 0x32; usado por checkFullStashInven/move). (+1) |
 | 0x10ea58 | Puntero al record seleccionado (s16) usado por handlers de inventario. (+1) |

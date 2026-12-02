@@ -636,3 +636,192 @@ void ingamemenu_charinfo_touch(InGameMenu *m)
     }
     /* default: epilogo @0x30986 (pop), sin efecto. */
 }
+
+/* ---- unidad 4: inGameMenuEquipItemKey @0x4571c (Ghidra; ELF 0x3571c) --- */
+
+/* buttonInfoWindowKey @0x550f4 (Ghidra), bl @0x45736 (sin args). */
+static void do_biw_key(InGameMenu *m)
+{
+    m->biw_key_count++;
+    if (m->button_info_window_key)
+        m->button_info_window_key();
+}
+
+/* getItemList @0x743b4 (Ghidra), bl @0x458b0 (sin args; AUN NO PORTEADO). */
+static void do_get_item_list(InGameMenu *m)
+{
+    m->get_item_list_count++;
+    if (m->get_item_list)
+        m->get_item_list();
+}
+
+/* setDrawItemInfoStartY @0x39e04 (Ghidra; ELF 0x29e04), bl @0x458c8:
+ * *(int*)0x10eaf8 = r0 (pool @0x29e10 = 0x4f88a + 0x29e0a = GOT 0x79694;
+ * ldr r3,[r3]; str r0,[r3] @0x29e08..0a). Espejo local + hook. */
+static void do_set_draw_item_info_start_y(InGameMenu *m, int y)
+{
+    m->draw_item_info_start_y = y;
+    if (m->set_draw_item_info_start_y)
+        m->set_draw_item_info_start_y(y);
+}
+
+/* cursor arriba (LAB_000457fe, kc -3/0x34): mascaras 0xE0/0x18/0x07
+ * @0x45810..4c. Quirk sbcs @0x45832..3a: la rama 0x18 produce el swap
+ * 3<->4 en AMBOS sentidos (verificado a nivel carry con capstone). */
+static void equip_cursor_up(InGameMenu *m)
+{
+    uint8_t sel = m->g_10ea3e;              /* ldrb @0x45802 */
+
+    if (sel > 7)                            /* cmp #7 bhi @0x45806..0a */
+        return;
+    if ((1u << sel) & 0xE0u) {              /* tst 0xE0 @0x45814..18 */
+        /* movs r2,#7; cmp r1,#5 beq @0x45840..44; si no r2 = sel-1. */
+        m->g_10ea3e = (sel == 5) ? 7 : (uint8_t)(sel - 1);
+    } else if ((1u << sel) & 0x18u) {       /* tst 0x18 @0x4581a..1e */
+        m->g_10ea3e = (sel == 3) ? 4 : 3;   /* sbcs @0x45832..3a */
+    } else {                                /* bits 0..2 @0x45820..30 */
+        /* movs r2,#2; cmp r3,#0 beq; si no r2 = sel-1 (u8). */
+        m->g_10ea3e = (sel == 0) ? 2 : (uint8_t)(sel - 1);
+    }
+}
+
+/* cursor abajo (LAB_00045850, kc -4/0x36): mismas mascaras @0x4585c..92.
+ * Quirk sbcs @0x4587a..80: la rama 0x18 tambien produce el swap 3<->4. */
+static void equip_cursor_down(InGameMenu *m)
+{
+    uint8_t sel = m->g_10ea3e;              /* ldrb @0x45854 */
+
+    if (sel > 7)                            /* cmp #7 bhi @0x45858..5a */
+        return;
+    if ((1u << sel) & 0xE0u) {              /* tst 0xE0 @0x45864..68 */
+        /* movs r3,#5; cmp r1,#7 beq @0x45886..8a; si no r3 = sel+1. */
+        m->g_10ea3e = (sel == 7) ? 5 : (uint8_t)(sel + 1);
+    } else if ((1u << sel) & 0x18u) {       /* ands 0x18 @0x4586a..6e */
+        m->g_10ea3e = (sel == 3) ? 4 : 3;   /* sbcs @0x4587a..80 */
+    } else {                                /* bits 0..2 @0x45870..78 */
+        /* cmp r1,#2 bne; beq -> strb r3 (= bit & 0x18 = 0) @0x45874..92. */
+        m->g_10ea3e = (sel == 2) ? 0 : (uint8_t)(sel + 1);
+    }
+}
+
+/* inGameMenuEquipItemKey @0x3571c (ELF; push {r3,r4,r5,r6,r7,lr}).
+ * Ancla GOT: r4 = word(ELF 0x35904) + 0x35726 = 0x79eb4; slots:
+ *   0xfffff850 -> 0x79704 -> 0x10eddc (int, status del menu)
+ *   0xfffff3a0 -> 0x79254 -> 0x1066f8 (u8, bKey)
+ *   0xfffff3a4 -> 0x79258 -> 0x1066f4 (int, keyCode)
+ *   0xfffff83c -> 0x796f0 -> 0x10ea3e (u8, slot equip seleccionado)
+ *   0xfffff70c -> 0x795c0 -> 0x11e872 (struct heroe/base inventario)
+ *   0xfffff770 -> 0x79624 -> 0x10ea58 (int, ptr trabajo = base+sel*0x6a)
+ *   0xfffff874 -> 0x79728 -> 0x10e98b (u8, popup toggle)
+ * Dispatch (arbol adds/beq/blt @0x3575a..0x357a4):
+ *   -1/0x32 -> jt1 @0x357a6     -2/0x38  -> jt2 @0x357d2
+ *   -3/0x34 -> cursor up @0x357fe    -4/0x36 -> cursor down @0x35850
+ *   -5/0x35 -> select @0x35896       -0x10/0x30 -> change(0x1c) @0x358de
+ *   0x23    -> toggle 0x10e98b @0x358f0
+ *   resto   -> epilogo @0x35902 (pop), sin efecto.
+ * Jumptables case_uqi (bl 0x7e990, lr = tabla; targets = lr + e*2):
+ *   jt1 @ELF 0x357ba: bytes 04 04 04 06 08 08 0a 06 ->
+ *     sel 0,1,2 -> 0x357c2 (adds r2,#5); sel 3,7 -> 0x357c6 (subs r2,#3);
+ *     sel 4,5 -> 0x357ca (subs r2,#2); sel 6 -> 0x357ce (movs r2,#1).
+ *   jt2 @ELF 0x357e6: bytes 06 0a 08 08 06 04 04 04 ->
+ *     sel 0,4 -> 0x357f2 (adds r2,#3); sel 1 -> 0x357fa (movs r2,#6);
+ *     sel 2,3 -> 0x357f6 (adds r2,#2); sel 5,6,7 -> 0x357ee (subs r2,#5).
+ *   Escritura comun (u8) @0x35900: strb r2,[r3] (0x10ea3e). */
+void ingamemenu_equip_item_key(InGameMenu *m)
+{
+    int status;
+    int kc;
+
+    status = m->g_10eddc;                   /* ldr r3,[r2] @0x45726 */
+    if (status == 1) {                      /* beq 0x45736 */
+        do_biw_key(m);                      /* bl 0x550f4 @0x45736 */
+        return;                             /* b 0x45902 */
+    }
+    if (status != 2 && status != 0)         /* cmp #2/#0 @0x4572c..32 */
+        return;                             /* b 0x45902 @0x45734 */
+    if (m->bkey_1066f8 == NULL || *m->bkey_1066f8 == 0)
+        return;                             /* ldrb+cmp @0x45740..46 */
+    m->g_10eddc = 0;                        /* str r1(0),[r2] @0x4574c */
+    if (m->keycode_1066f4 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    kc = *m->keycode_1066f4;                /* ldr r3,[r3] @0x45750 */
+
+    if (kc == 0x23) {                       /* beq 0x45756 -> 0x458f0 */
+        if (m->g_10e98b == 2)               /* cmp #2 @0x458f6 */
+            m->g_10e98b = 0;                /* strb r1(0) @0x458fa */
+        else
+            m->g_10e98b = (uint8_t)(m->g_10e98b + 1); /* adds @0x458fe */
+        return;                             /* b 0x45902 @0x458fc */
+    }
+    if (kc == -4 || kc == 0x36) {           /* adds r0,r3,#4 beq / cmp 0x36 */
+        equip_cursor_down(m);               /* LAB_00045850 */
+        return;
+    }
+    if (kc == -3 || kc == 0x34) {           /* adds r2,r3,#2 blt / cmp 0x34 */
+        equip_cursor_up(m);                 /* LAB_000457fe */
+        return;
+    }
+    if (kc == -2 || kc == 0x38) {           /* adds r1,r3,#2 beq / cmp 0x38 */
+        uint8_t sel = m->g_10ea3e;          /* ldrb @0x457d6 */
+
+        if (sel > 7)                        /* cmp #7 bls @0x457dc..e0 */
+            return;
+        /* jt2 @ELF 0x357e6 (bytes 06 0a 08 08 06 04 04 04). */
+        if (sel == 1)
+            m->g_10ea3e = 6;                /* movs r2,#6 @0x457fa */
+        else if (sel == 0 || sel == 4)
+            m->g_10ea3e = (uint8_t)(sel + 3); /* adds r2,#3 @0x457f2 */
+        else if (sel <= 3)
+            m->g_10ea3e = (uint8_t)(sel + 2); /* adds r2,#2 @0x457f6 */
+        else
+            m->g_10ea3e = (uint8_t)(sel - 5); /* subs r2,#5 @0x457ee */
+        return;                             /* strb @0x45900 */
+    }
+    if (kc == -1 || kc == 0x32) {           /* adds r3,#1 beq / cmp 0x32 */
+        uint8_t sel = m->g_10ea3e;          /* ldrb @0x457aa */
+
+        if (sel > 7)                        /* cmp #7 bls @0x457b0..b2 */
+            return;
+        /* jt1 @ELF 0x357ba (bytes 04 04 04 06 08 08 0a 06). */
+        if (sel <= 2)
+            m->g_10ea3e = (uint8_t)(sel + 5); /* adds r2,#5 @0x457c2 */
+        else if (sel == 3 || sel == 7)
+            m->g_10ea3e = (uint8_t)(sel - 3); /* subs r2,#3 @0x457c6 */
+        else if (sel <= 5)
+            m->g_10ea3e = (uint8_t)(sel - 2); /* subs r2,#2 @0x457ca */
+        else
+            m->g_10ea3e = 1;                /* movs r2,#1 @0x457ce */
+        return;                             /* strb @0x45900 */
+    }
+    if (kc == -5 || kc == 0x35) {           /* adds r3,#5 beq / cmp 0x35 */
+        uint8_t sel = m->g_10ea3e;          /* ldrb @0x4589e */
+        const uint8_t *base;
+        int off;
+        int id;
+
+        if (m->hero == NULL)
+            return;                         /* AVISO: base siempre valida */
+        base = m->hero;                     /* 0x11e872 via GOT 0x795c0 */
+        off = (int)(int8_t)sel * 0x6a;      /* muls r3,r0,#0x6a @0x458a6..a8 */
+        id = (int16_t)((uint16_t)base[off] |   /* ldrsh [r3,r7] @0x458aa */
+                       ((uint16_t)base[off + 1] << 8));
+        if (id < 0) {                       /* cmp #0 bge @0x458ac..ae */
+            do_get_item_list(m);            /* bl 0x743b4 @0x458b0 */
+            call_set_popup_type(m, 0xb);    /* movs r0,#0xb @0x458b4 */
+        } else {
+            m->g_10eddc = 1;                /* movs r3,#1; str @0x458bc..be */
+            m->button_info_index = 0;       /* movs r0,#0; bl 0x29b5c */
+            do_set_draw_item_info_start_y(m, 0x3e); /* r0=0x3e; bl 0x29e04 */
+            /* ptr = base + (s8)sel*0x6a @0x458ce..d8 (addr simbolica). */
+            m->g_10ea58 = 0x11e872 + 0x6a * (int)(int8_t)sel;
+        }
+        do_play(m, 0x1b, 0);                /* movs r0,#0x1b @0x458da */
+        return;
+    }
+    if (kc == -0x10 || kc == 0x30) {        /* adds r0,r3,#0x10 / cmp 0x30 */
+        ingamemenu_change(m, 0x1c, 0);      /* movs r0,#0x1c @0x458de..e2 */
+        do_play(m, 0x1c, 0);                /* movs r0,#0x1c @0x458e6 */
+        return;
+    }
+    /* default: epilogo @0x45902 (pop), sin efecto. */
+}

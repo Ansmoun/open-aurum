@@ -31,7 +31,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | EFECTOS/PARTICULAS | 30 | 5 | 25 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 82 | 35 | 0 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 27 | 27 | 0 | 0 |
-| INVENTARIO/EQUIPO | 67 | 38 | 29 | 0 | 0 |
+| INVENTARIO/EQUIPO | 67 | 39 | 28 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 21 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 9 | 0 | 26 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **575** | **450** | **302** | **165** |
+| **TOTAL** | **1492** | **576** | **449** | **302** | **165** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -574,7 +574,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5f9b8 | 0x6f9b8 | `stripItem` | FALTANTE | — |
 | 0x63150 | 0x73150 | `useItem` | FALTANTE | — |
 
-### INVENTARIO/EQUIPO — 67 funciones (portadas 38, faltantes 29)
+### INVENTARIO/EQUIPO — 67 funciones (portadas 39, faltantes 28)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -616,7 +616,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x28334 | 0x38334 | `getMainInvenItemIndex` | PORTADA | inventory.c |
 | 0x3e4ac | 0x4e4ac | `handleItemInvenPopup` | FALTANTE | — |
 | 0x1fa28 | 0x2fa28 | `handlePutCouponItemToInven` | FALTANTE | — |
-| 0x3571c | 0x4571c | `inGameMenuEquipItemKey` | FALTANTE | — |
+| 0x3571c | 0x4571c | `inGameMenuEquipItemKey` | PORTADA | ingamemenu.c, ingamemenu.h, main.c (B2 u22; jt1/jt2 case_uqi decodificadas, quirk sbcs 3<->4 en ambos cursores; getItemList @0x643b4 via hook) |
 | 0x36034 | 0x46034 | `inGameMenuEquipItemTouch` | FALTANTE | — |
 | 0x3543c | 0x4543c | `inGameMenuItemInvenKey` | FALTANTE | — |
 | 0x35d14 | 0x45d14 | `inGameMenuItemInvenTouch` | FALTANTE | — |

@@ -20,6 +20,15 @@
  * Modo unidad 3 (inGameMenuCharInfoTouch @0x40918):
  *   ingm touch <tx> <ty> <tstate> <scrwidth> <pts> <status>
  *
+ * Modo unidad 4 (inGameMenuEquipItemKey @0x4571c):
+ *   ingm eqkey <status> <bkey> <kc> <a3e> <e98b> <id>
+ *
+ *   status: 0x10eddc inicial (0/2 procesan tecla; 1 -> buttonInfoWindow).
+ *   bkey/kc: contenidos de **(0x1066f8) y **(0x1066f4).
+ *   a3e: 0x10ea3e inicial (u8, sin limitar: el select usa (s8)a3e).
+ *   e98b: 0x10e98b inicial (toggle del key 0x23).
+ *   id: i16 inyectado en base + (s8)a3e*0x6a (base = struct @0x11e872).
+ *
  *   tx/ty/tstate: struct touch *(0x1066d0) (x @+0, y @+4, byte @+0x10).
  *   scrwidth: *(0x1ec190) (default 480).
  *   pts: *(int*)(lider+0xc0); status: inGameStatus inicial.
@@ -78,6 +87,9 @@ static const void *g_leader_slot;
 
 /* ---- modo unidad 3 (inGameMenuCharInfoTouch @0x40918) ---- */
 static unsigned char g_touch[0x20];
+
+/* ---- modo unidad 4 (inGameMenuEquipItemKey @0x4571c) ---- */
+static unsigned char g_ebase[0x8000];   /* margen 0x4000: (s8)a3e*0x6a +/- */
 
 static int run_touch_mode(int argc, char **argv)
 {
@@ -190,6 +202,54 @@ static int run_key_mode(int argc, char **argv)
     return 0;
 }
 
+/* ---- modo unidad 4 (inGameMenuEquipItemKey @0x4571c) ---- */
+static int run_eqkey_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[6], i;
+    unsigned char *base = g_ebase + 0x4000;
+    int off;
+
+    if (argc != 8) {
+        fprintf(stderr, "uso: %s eqkey status bkey kc a3e e98b id\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 6; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[1] < 0 || v[1] > 0xff || v[3] < 0 || v[3] > 0xff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < -0x8000 || v[5] > 0x7fff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    memset(g_ebase, 0, sizeof g_ebase);
+    off = (int)(int8_t)(unsigned char)v[3] * 0x6a;
+    *(int16_t *)(base + off) = (int16_t)v[5];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->g_10eddc = v[0];
+    m->bkey_1066f8 = &g_bkey_1066f8;
+    m->keycode_1066f4 = &g_keycode_1066f4;
+    g_bkey_1066f8 = (unsigned char)v[1];
+    g_keycode_1066f4 = v[2];
+    m->g_10ea3e = (uint8_t)v[3];
+    m->g_10e98b = (uint8_t)v[4];
+    m->hero = base;
+
+    ingamemenu_equip_item_key(m);
+
+    printf("eddc=%d a3e=%u e98b=%u ptr=%d diysy=%d binfo=%d\n",
+           m->g_10eddc, m->g_10ea3e, m->g_10e98b, m->g_10ea58,
+           m->draw_item_info_start_y, m->button_info_index);
+    printf("biw=%d gil=%d popup=%d play=%d,%d,%d\n", m->biw_key_count,
+           m->get_item_list_count, m->popup_type, m->play_count,
+           m->last_play_id, m->last_play_flag);
+    ingamemenu_free(m);
+    return 0;
+}
+
 static int hexval(char c)
 {
     if (c >= '0' && c <= '9')
@@ -210,6 +270,8 @@ int main(int argc, char **argv)
         return run_key_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "touch") == 0)
         return run_touch_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "eqkey") == 0)
+        return run_eqkey_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

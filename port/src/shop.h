@@ -749,6 +749,51 @@ struct Shop {
      * recetas = al_recipes (GOT 0x79618, NO cr_recipes 0x79610);
      * checks = al_check via getCheckCraftAlchemy @0x284bc;
      * checkEquipItem @0x63b3c = item_check_equip (item.c). */
+
+    /* ---- forja (u18: forgeEnchantKey @0x37d68 / forgeEnchantTouch
+     * @0x37f40) ----
+     *
+     * Globals nuevos (GOT base 0x79eb4, pool key 0x37efc..0x37f3c y
+     * touch 0x380ec..0x3813c): 0x10ea40 = inGamePreStatus (estado de
+     * confirmacion del enchant: 1 -> devolver item al equip 0x11e872,
+     * 2 -> moverlo a la pagina 0 del inventario 0x123b4a), 0x10ea92 =
+     * slot de equip seleccionado (s8), 0x10ea54 = u16 escrito 0x84,
+     * 0x106754 = u8 escrito 0, 0x11cc42 = item colocado en la forja
+     * (struct 0x6a; leido id (s16)[0] y color (s8)[0xc] y +0x12),
+     * 0x11e872 = inventario de equip (records 0x6a). 0x123b49 (count
+     * pagina 0) ya esta como ds_cnt_p0 (GOT 0x792e4 -> 0x123b49). */
+    uint8_t g_10ea40;              /* estado confirm enchant */
+    uint8_t g_10ea92;              /* slot de equip seleccionado */
+    uint16_t g_10ea54;             /* escrito 0x84 (strh @0x37e18/0x37ff2) */
+    uint8_t g_106754;              /* escrito 0 (strb @0x37dca/0x37ff8) */
+    const uint8_t *forge_item_11cc42;  /* item en forja (struct 0x6a) */
+    uint8_t *equip_inv_11e872;     /* inventario equip (records 0x6a) */
+
+    /* setItem @ELF 0x64230 (bl @0x37e74/0x37ecc key, 0x38068/0x380c0
+     * touch): setItem(dest, (s16)item[0], (s8)item[0x12]). Hook: NULL
+     * = solo registro. */
+    void (*set_item)(void *dst, int id, int color);
+    int sit_count;
+    int sit_last_id;
+    int sit_last_color;
+
+    /* searchEmptyIdx @ELF 0x627ae (bl @0x37eb2/0x380a6):
+     * searchEmptyIdx(items_123b4a, (s8)*(u8*)0x123b48). Hook. */
+    int (*search_empty_idx)(const uint8_t *base, int flag);
+    int sei_count;
+    int sei_last_flag;
+    int sei_last_ret;
+
+    /* getItemList @ELF 0x643b4 (bl @0x37e38/0x37f86): r0 = 0xe. Hook. */
+    void (*get_item_list)(int n);
+    int gil_count;
+    int gil_last_n;
+
+    /* canISave @ELF 0x34614 (bl @0x37dda/0x37fb2). 0 -> popup
+     * KEY_STR_1991. Hook. */
+    int (*can_i_save)(void);
+    int cis_count;
+    int cis_last_ret;
 };
 
 Shop *shop_init(void);
@@ -977,5 +1022,82 @@ int shop_get_melting_result_rate(const Shop *s, int id);
  * (s16)tbl[idx] (ldrh @0x65d18; tbl @0x77a60 = 6 u16: 0x2c2..0x2c7);
  * idx >= 6 -> -1 (W@0x65d2c = 0xffff, (s16) @0x65d1e-20). */
 int shop_get_melting_result_item_id(int id);
+
+/* forgeEnchantKey @ELF 0x37d68..0x37ef6 (Ghidra 0x47d68, u18).
+ * void forgeEnchantKey(void) en el original; Shop* = bloque de globals
+ * (convencion de casa). GOT base 0x79eb4: slots 0x79254 -> 0x1066f8
+ * (bkey), 0x79258 -> 0x1066f4 (keycode), 0x796fc -> 0x10ea3d,
+ * 0x79760 -> 0x10e9d0, 0x79834 -> 0x11cc42, 0x79734 -> 0x10ea54,
+ * 0x79838 -> 0x106754, 0x796f8 -> 0x10ea40, 0x796e4 -> 0x10ea92,
+ * 0x795c0 -> 0x11e872, 0x796f0 -> 0x10ea3e, 0x792e8 -> 0x123b4a,
+ * 0x792f8 -> 0x123b48, 0x792e4 -> 0x123b49. Secuencia 1:1:
+ * gate *(u8*)0x1066f8 == 0 -> EXIT @0x37d74-7a; kc = *(int*)0x1066f4
+ * @0x37d80. Dispatch:
+ * - -1/0x32 @0x37db4/0x37d9a-c: *(u8*)0x10ea3d = 0 (b 0x37e1c ->
+ *   movs r2,#0; strb @0x37dca).
+ * - -2/0x38 @0x37db8: guard *(u8*)0x10e9d0 > 0x7f -> EXIT
+ *   @0x37dbc-c2; si no *(u8*)0x10ea3d = 1 (strb r2=1 @0x37dc6-ca).
+ * - -5/0x35 @0x37dce: r4 = (s8)*(u8*)0x10ea3d (ldrsb @0x37dd4);
+ *   r4 != 1 -> getItemList(0xe) bl 0x643b4 @0x37e38 + setPopupType
+ *   (0x13) bl 0x29e14 @0x37e3e. r4 == 1: canISave() bl 0x34614
+ *   @0x37dda; 0 -> setPopupInfo(0,-1,0x7637a "KEY_STR_1991",
+ *   0xf03300,-1,r4) bl 0x2b334 @0x37e30 ([sp]=-1, [sp,4]=r4).
+ *   Guard *(u8*)0x10e9d0 > 0x7f -> EXIT @0x37de6-ec. Guard
+ *   (s8)(*(u8*)(*(int*)0x11cc42 + 0xc)) > 0xe (ldrb +0xc @0x37df2,
+ *   sxtb @0x37df4-6) -> setPopupInfo(0,-1,0x76355 (texto coreano),
+ *   0xf03300,-1,r4) @0x37dfc-e2a. Si no: setPopupType(0x14)
+ *   bl 0x29e14 @0x37e0e + *(u16*)0x10ea54 = 0x84 (strh @0x37e14-18)
+ *   + *(u8*)0x106754 = 0 (via 0x37e1a: slot 0x79838; strb @0x37dca).
+ * - 0x30/-0x10 @0x37e44 (cmp r3,#0 beq 0x37da6; adds #0x10 beq
+ *   0x37d98): state = (s8)*(u8*)0x10ea40 (ldrb+sxtb @0x37e48-4c):
+ *   state==1 @0x37e52: slot = (s8)*(u8*)0x10ea92 (ldrsb @0x37e5c);
+ *   dest = 0x11e872 + slot*0x6a (muls @0x37e60; adds @0x37e66);
+ *   setItem(dest, (s16)item[0], (s8)item[0x12]) bl 0x64230 @0x37e74
+ *   (item = *(int*)0x11cc42; ldrsh [r4,#0] + ldrsb [r4,#0x12]);
+ *   memcpy(dest, 0x11cc42, 0x6a) blx 0x1ad04 @0x37e88 (dest
+ *   recomputado igual @0x37e7e-84); changeInGameMenu(state, state)
+ *   bl 0x2cbb0 @0x37e90 (adds r1,r6; adds r0,r6); *(u8*)0x10ea3e =
+ *   *(u8*)0x10ea92 (ldrb/strb @0x37e9a-c).
+ *   state==2 @0x37ea4: searchEmptyIdx(*(int*)0x123b4a,
+ *   (s8)*(u8*)0x123b48) bl 0x627ae @0x37eb2; dest = 0x123b4a +
+ *   ret*0x6a (muls @0x37eba; adds @0x37ebe); setItem @0x37ecc;
+ *   memcpy @0x37ed6; (*(u8*)0x123b49)++ (ldrb/adds/strb
+ *   @0x37ee2-6); changeInGameMenu(2, 1) bl 0x2cbb0 @0x37ee8.
+ *   state otro: sin Item/memcpy, cae al play comun.
+ * - play comun: play(0x1c, 0) bl 0x58a20 @0x37ef0.
+ * Sustituciones documentadas: guard NULL de forge_item_11cc42 (slot
+ * GOT siempre valido en asm), OOB no determinista (item NULL) -> sin
+ * efecto; hooks NULL = solo registro. */
+void shop_forge_enchant_key(Shop *s);
+
+/* forgeEnchantTouch @ELF 0x37f40..0x380ea (Ghidra 0x47f40, u18).
+ * touch = getTouchEvent() bl 0x22e24 @0x37f44; readyTouchPress
+ * bl 0x22d60 @0x37f4e != 0 -> EXIT sin rects. Rects closePointToRect
+ * (bl 0x22fac, INCLUSIVA; tx = [r4], ty = [r4,#4]):
+ * - Rect1 @0x37f7c: (tx, ty, *(int*)*(0x79210) - 0x62,
+ *   *(int*)*(0x79214) - 0xe, 0xc4, 0x25) (0x79210 -> 0x1ec188
+ *   = ds_split, 0x79214 -> 0x1ec184 = ccp_ybase; DOBLE indireccion).
+ *   Hit -> getItemList(0xe) @0x37f86 + setPopupType(0x13) @0x37f8c.
+ * - Rect2 @0x37faa: (tx, ty, *(int*)*(0x79210) + 0x51,
+ *   *(int*)*(0x79214) - 0x46, 0x8c, 0x1e). Hit -> canISave()
+ *   @0x37fb2: 0 -> setPopupInfo(0,-1,0x7637a,0xf03300,-1,1)
+ *   (r3 = W@0x38110 = 0xf03300 @0x3800a-c). Guard 0x10e9d0 > 0x7f
+ *   -> EXIT @0x37fbc-c4. Guard (s8)item[0xc] > 0xe ->
+ *   setPopupInfo(0,-1,0x76387 "KEY_STR_1990",0xf03300,-1,1)
+ *   (r2 = 0x37fe0 + W@0x38100). Si no: setPopupType(0x14) @0x37fe8 +
+ *   *(u16*)0x10ea54 = 0x84 @0x37ff2 + *(u8*)0x106754 = 0 (strb r7=0,
+ *   r7 = ret-0 de Rect1 = 0) @0x37ff8.
+ * - Rect3 @0x38030: (tx, ty, *(int*)*(0x791f8) - 0x24,
+ *   *(int*)*(0x79214) - (*(int*)*(0x79200) >> 1) + 4, 0x1f, 0x1f)
+ *   (0x791f8 -> 0x1ec190 = area_1ec190, 0x79200 -> 0x1ec18c =
+ *   area_1ec18c; ldm r4!,{r0,r1} lee tx/ty @0x38014). Miss -> EXIT
+ *   sin play.
+ * - Hit -> state = (s8)*(u8*)0x10ea40 @0x3803c-40: MISMO manejo
+ *   state 1/2 que la Key (slots del pool 0x3811c-0x38134 identicos:
+ *   0x796e4 -> 0x10ea92, 0x795c0 -> 0x11e872, 0x796f0 -> 0x10ea3e,
+ *   0x792e8 -> 0x123b4a, 0x792f8 -> 0x123b48, 0x792e4 -> 0x123b49)
+ *   -> play comun play(0x1c, 0) bl 0x58a20 @0x380e4.
+ * Sustituciones documentadas: mismas que forgeEnchantKey. */
+void shop_forge_enchant_touch(Shop *s);
 
 #endif /* SHOP_H */

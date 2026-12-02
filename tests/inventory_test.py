@@ -1192,6 +1192,24 @@ def main():
         assert got == want, ("strip", case, got, want)
         checks += 1
 
+    # getMainInvenItemIndex @0x28334 + addGem @0x49cd0
+    for v in (-1, 0, 3, 7, 100, -32768, 32767):
+        got = int(run("miidx", v))
+        want = v
+        assert got == want, ("miidx", v, got, want)
+        checks += 1
+    gem_cases = [
+        (0, 5), (999, 5), (1000, 0), (995, 10), (1001, 0),
+        (-5, -10), (1000, -1500), (500, -600), (0, -1), (600, 401),
+    ]
+    for cur, v in gem_cases:
+        got = int(run("addgem", cur, v))
+        want = cur + v
+        if want > 1000:
+            want = 1000
+        assert got == want, ("addgem", cur, v, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

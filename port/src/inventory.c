@@ -1157,3 +1157,23 @@ int inven_strip_item(void *unit, int idx, const InvenStripEnv *env)
     }
     return ret;
 }
+
+short *inven_main_sel_ptr;              /* 0x10eafc */
+int inven_gem_count;                    /* 0x110ae8 */
+
+/* getMainInvenItemIndex @0x28334 (ELF, Thumb, verificado con capstone):
+ * ldrsh (s16) del puntero @0x10eafc. */
+int inven_get_main_item_index(void)
+{
+    return (int)*inven_main_sel_ptr;    /* ldrsh [r3,#0] @0x2833c */
+}
+
+/* addGem @0x49cd0 (ELF, Thumb, verificado con capstone). */
+void inven_add_gem(int v)
+{
+    int sum = v + inven_gem_count;      /* adds @0x49cd8 */
+
+    inven_gem_count = sum;              /* str @0x49cdc */
+    if (sum > 1000)                     /* cmp 0x3e8/ble @0x49ce0 */
+        inven_gem_count = 1000;         /* str @0x49ce4 */
+}

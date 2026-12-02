@@ -412,4 +412,18 @@ extern unsigned char inven_cur_weapon_type;         /* 0x7d040 */
 
 int inven_strip_item(void *unit, int idx, const InvenStripEnv *env);
 
+/* getMainInvenItemIndex @0x28334 (Ghidra 0x38334): devuelve (s16) del
+ * puntero @0x10eafc (GOT slot 0x7960c) = indice del item seleccionado del
+ * inventario main (lo fijan los handlers de menu). Doble deref 1:1: si el
+ * puntero no esta inicializado el asm tambien fallaria. */
+extern short *inven_main_sel_ptr;   /* 0x10eafc */
+int inven_get_main_item_index(void);
+
+/* addGem @0x49cd0 (Ghidra 0x59cd0): contador de gems (s32) @0x110ae8
+ * (GOT slot 0x79400): sum += v; si sum > 1000 (cmp signed @0x49ce0 con
+ * 0x3e8) -> 1000. Logica local pura; los callers de compra (cash shop)
+ * estan OMITIDOS (regla 19). */
+extern int inven_gem_count;         /* 0x110ae8 */
+void inven_add_gem(int v);
+
 #endif

@@ -475,6 +475,19 @@ int main(int argc, char **argv)
         printf(" %u\n", (unsigned)inven_cur_weapon_type);
         return 0;
     }
+    if (!strcmp(argv[1], "miidx") && argc == 3) {
+        short v = (short)atoi(argv[2]);
+
+        inven_main_sel_ptr = &v;
+        printf("%d\n", inven_get_main_item_index());
+        return 0;
+    }
+    if (!strcmp(argv[1], "addgem") && argc == 4) {
+        inven_gem_count = atoi(argv[2]);
+        inven_add_gem(atoi(argv[3]));
+        printf("%d\n", inven_gem_count);
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

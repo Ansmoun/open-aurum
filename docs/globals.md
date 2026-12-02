@@ -1677,3 +1677,5 @@ sumar los offsets negativos del literal pool de la funcion.
 | 0x10ea58 | Puntero al record seleccionado (s16) usado por handlers de inventario. (+1) |
 | 0x110198 | Contador global de cooltime de uso (s32 via str/ldr, GOT slot 0x79af8): setInvenCooltimeCounter @0x4f204 / getInvenCooltimeCounter @0x4f214; checkInvenItemUse @0x4f224 y setInvenSameGroupTypeCooltime @0x4f294 lo usan para items de tipo 0x1a. (+1) |
 | 0x10ff9e | Tabla de cooltime por recarga: 10 records x 0xa (GOT 0x795c4). Record: +0 categoria s8 (3 = invalido, se salta), +2 itemId s16, +6 cooltime s16, +8 max s16. Escrita por setInvenSameGroupTypeCooltime, leida por checkInvenItemUse. (+1) |
+| 0x10eafc | Puntero al s16 con el indice del item seleccionado del inventario main; getMainInvenItemIndex @0x28334 lo desreferencia (GOT 0x7960c). (+1) |
+| 0x110ae8 | Contador de gems (s32); addGem @0x49cd0 suma y capa a 1000 (GOT 0x79400). (+1) |

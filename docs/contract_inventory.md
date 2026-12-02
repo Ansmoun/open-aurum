@@ -692,3 +692,68 @@ Verificacion:
 - `python3 tests/inventory_test.py` -> 3398 checks OK (3376+22).
 - Suite completa: 68 tests, 0 fallas.
 - `make all` + `make rayapp` rc=0, 0 warnings.
+
+## 11. SS11 (u11): cadena de eliminacion de items
+
+Funciones (ELF; forma Ghidra +0x10000):
+
+- removeItemFromInvenUseIdx @0x62f88 -> inven_remove_item_from_inven_use_idx
+  (id, n, idx): if (idx < 0 || id < 0) return 0. cat =
+  getItemInvenType(id) (r0 = id; el pdc perdio el argumento). cat
+  0/1/2 -> records via GOT (0x792e8/0x7961c/0x79314); otro -> 0.
+  rec = base + idx*0x6a SIN checar contra cur; id_at = (s16)rec[0]
+  (ldrsh); id_at != id -> 0. Si (s8)ITEM_DATA[id*9+5] == 0
+  (stackable): c = (u16)((u16)rec[2] - n) y strh ANTES de decidir;
+  (s16)c > 0 -> NO elimina pero SI resetSlotSumItemId(id_at) y
+  return 1; c <= 0 -> rec[2] = 0 y removeCopyItem(id, idx). No
+  stackable -> removeCopyItem directo. Siempre resetSlotSumItemId
+  (r7 = id_at). Return 1. El pdc declara undefined8 (CONCAT44 con
+  id en r1, basura de retorno); callers usan r0 -> port int.
+- removeCopyItem @0x62d60 -> inven_remove_copy_item (id, idx):
+  cat = getItemInvenType(id); count = (s8)*count_ptr (0x792e4/
+  0x794ac/0x794b0); recs (0x792e8/0x7961c/0x79314); cat fuera ->
+  return. QUIRK id == 0x312 (786) -> setAutoLootState(0)
+  (@0x62da6..ae, GOT 0x79af4 -> byte 0x1101e1). Barrido tabla
+  cooltime (GOT 0x795c4, 8 records de 0xa): (s8)rec[0] == cat &&
+  (s16)rec[2] >= 0 && == idx -> rec[2] = -1. BUG-COMPATIBLE:
+  compara el itemId del record de cooltime contra el INDICE del
+  slot eliminado. Shift loop j = idx+1..count-1 (cabecera
+  @0x62f08: (j-1) < (s8)count-1 en words): cooltime rec[2] == j ->
+  rec[2] = j-1 (counter u16 + idx, strh); SIEMPRE memcpy(dst,
+  dst+0x6a, 0x6a) por iteracion (@0x1ad04). Si count > 0:
+  *(u16*)(recs + (count-1)*0x6a) = 0xffff (solo 2 bytes, cnt
+  intacto). *count_ptr = (u8)(count-1). if (cat == 0 &&
+  (s8)*(GOT 0x7934c -> byte 0x10673c) != 0) sortInventory(0).
+- resetSlotSumItemId @0x28548 -> inven_reset_slot_sum_item_id (id):
+  slot = 0..7 (r2 u8): (s8)rec[0] != 3 && (s16)rec[2] == id ->
+  resetSlotSum((s8)slot) y return; primer match gana.
+- resetSlotSum @0x284cc -> inven_reset_slot_sum (slot): cat =
+  (s8)rec[0]; itemId = (s16)rec[2] (ldrh+sext). cat == 3 ||
+  itemId < 0 -> rec[4] = 0 (strh, 2 bytes: subfield +4 del record
+  de cooltime). Si no: cat2 = getItemInvenType(itemId) (r0 =
+  itemId); cat2 0/1/2 -> rec[4] = (u16)getItemTotalCount(recs_cat2,
+  (s8)*count_ptr_cat2, itemId) (bl 0x65018; ya portado como
+  inven_get_item_total_count); cat2 otro -> return sin escribir.
+- setAutoLootState @0x4edcc -> inven_set_auto_loot_state (v):
+  *(u8*)*(u32*)GOT 0x79af4 = (u8)v -> byte 0x1101e1.
+
+Globals nuevas/actualizadas (ver docs/globals.md): 0x1101e1
+(estado autoloot, nueva), 0x10673c (byte gate de sortInventory(0)
+tras eliminar en main; NO es shadow_type 0x106730, hallazgos 20.7;
+lector tambien removeItemFromInven @0x630d4; escritor no localizado
+en esta unidad).
+
+Golden: modos `rmi <cat> <id> <n> <idx> <asf> <npairs> <id cnt...>
+<nct> <cat id sum cool max...>` (12 casos: stackable parcial y
+agotamiento, no-stackable, id 0x312 autoloot, asf=1 con
+sortInventory(0) observable en sort-arr de main, idx fuera de cur,
+id negativo, idx negativo, cat mismatch, cooltime cat 3 skip),
+`rss <slot> <nmain> <nstuff> <ncard> <nct> ...` (6) y `rssi <id>
+...` (5, inventarios LCG seed 1), `aloot <v>` (5). Espejo Python
+independiente (mk_ct/ct_hex/mirror_rm/mirror_rss).
+
+Verificacion:
+
+- `python3 tests/inventory_test.py` -> 3426 checks OK (3398+28).
+- Suite completa: 68 tests, 0 fallas.
+- `make all` + `make rayapp` rc=0, 0 warnings.

@@ -847,3 +847,17 @@ void inven_init_using_crystal_slot_info(void);
  *   es decir id & 0xFF en {0x11, 0x12}.
  */
 int inven_check_card_item(int id);
+
+
+/* ------------------------------------------------------------------ */
+/* SS19 (u19): getMeltingResutItemId @0x65d04 (ELF; forma Ghidra
+ * +0x10000).
+ *
+ * int getMeltingResutItemId(int id): d = (u16)(id - 778) (adds
+ *   0xfffffcf6 @0x65d06, zero-extend @0x65d08..0a); d > 5 -> -1
+ *   (bhi @0x65d0e); si no (u16)ldrh MELTING_RESULT_TAB[d] @0x77a60
+ *   (pc-rel 0x65d18 + 0x11cd0 + 0x78, lsls #1 @0x65d12) y return
+ *   (s16) @0x65d1e..20. Tabla nueva 6 u16 (706..711), solo indices
+ *   0..5 alcanzables. Pura, sin globals BSS.
+ */
+int inven_get_melting_result_item_id(int id);

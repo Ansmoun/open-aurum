@@ -78,7 +78,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x38138 | 0x48138 | `forgeSokettingKey` | FALTANTE | — |
 | 0x381fc | 0x481fc | `forgeSokettingTouch` | FALTANTE | — |
 | 0x65bf8 | 0x75bf8 | `getMeltingResultRate` | FALTANTE | — |
-| 0x65d04 | 0x75d04 | `getMeltingResutItemId` | FALTANTE | — |
+| 0x65d04 | 0x75d04 | `getMeltingResutItemId` | PORTADA | inventory.c, inventory.h |
 | 0x41d30 | 0x51d30 | `handleForge` | FALTANTE | — |
 
 ### TIENDA/ALQUIMIA/CRAFT — 36 funciones (portadas 24, faltantes 12)

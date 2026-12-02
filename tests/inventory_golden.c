@@ -1020,6 +1020,10 @@ int main(int argc, char **argv)
         printf("%d\n", inven_check_card_item(atoi(argv[2])));
         return 0;
     }
+    if (!strcmp(argv[1], "melt") && argc == 3) {
+        printf("%d\n", inven_get_melting_result_item_id(atoi(argv[2])));
+        return 0;
+    }
     if (argc < 8 || (!strcmp(argv[1], "check") && argc < 9)) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;

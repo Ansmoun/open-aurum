@@ -2109,6 +2109,23 @@ def main():
         assert got == want, ("cardit", item_id, got, want)
         checks += 1
 
+    # getMeltingResutItemId @0x65d04: tabla 0x77a60 con indice (u16)(id-778).
+    MELT_TAB = struct.unpack("<6H", elf.read(0x77A60, 12))
+
+    def mirror_melt(item_id):
+        d = (item_id - 778) & 0xFFFF
+        if d > 5:
+            return -1
+        return s16(MELT_TAB[d])
+
+    for item_id in (809, 778, 779, 780, 781, 782, 783, 784, 788, -1,
+                    778 + 0x10000, 783 + 0x10000, 778 - 0x10000,
+                    0, 100000):
+        got = int(run("melt", item_id))
+        want = mirror_melt(item_id)
+        assert got == want, ("melt", item_id, got, want)
+        checks += 1
+
     print("inventory golden: %d checks OK" % checks)
     return 0
 

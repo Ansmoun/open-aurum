@@ -1937,3 +1937,27 @@ int inven_check_card_item(int id)
 
     return d <= 1;                                  /* cmp/adcs @0x64a2c */
 }
+
+/* ============ SS19 (u19): getMeltingResutItemId ========================= */
+
+/* MELTING_RESULT_TAB @ELF 0x77a60 (6 u16; el asm limita el indice a
+ * <= 5 con bhi @0x65d0e, el resto de la tabla es inalcanzable). */
+static const unsigned char MELTING_RESULT_TAB[12] = {
+    0xc2, 0x02, 0xc3, 0x02, 0xc4, 0x02, 0xc5, 0x02, 0xc6, 0x02, 0xc7, 0x02
+};
+
+/* getMeltingResutItemId @0x65d04 (ELF, Thumb, verificado con
+ * capstone): d = (u16)(id - 778) (adds r0, 0xfffffcf6 @0x65d06 +
+ * zero-extend lsls/lsrs #0x10 @0x65d08..0a); d > 5 -> -1 (bhi
+ * @0x65d0e, lit 0xffff + asrs = (s16)-1); si no r0 = (u16)ldrh
+ * [0x77a60 + d*2] (lsls #1 @0x65d12, tabla via pc-rel 0x65d18 +
+ * 0x11cd0 = 0x779e8, adds #0x78 @0x65d16) y return (s16) @0x65d1e. */
+int inven_get_melting_result_item_id(int id)
+{
+    unsigned int d = ((unsigned)id + 0xfffffcf6u) & 0xFFFF;  /* @0x65d06 */
+
+    if (d > 5)                                      /* cmp/bhi @0x65d0c */
+        return -1;                                  /* (s16)-1 @0x65d1c */
+    return (short)(unsigned short)(MELTING_RESULT_TAB[d * 2] |
+                                   (MELTING_RESULT_TAB[d * 2 + 1] << 8));
+}

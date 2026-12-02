@@ -1310,4 +1310,49 @@ void shop_forge_draw_dark_background(Shop *s);
  * @0x4149c-e. Hooks NULL = solo registro. */
 void shop_draw_forge_melting(Shop *s);
 
+/* drawForgeSoketting @ELF 0x41a2c..0x41cc6 (Ghidra 0x51a2c; u22).
+ * push {r4-r7, lr}; sub sp,#0x3c @0x51a2c-32. GOT base r5 = 0x79eb4
+ * (ldr [pc,#0x298] @0x51a2e; add r5,pc @0x51a34; W@0x51cc8).
+ * Pool 0x51cc8..0x51d2c RESUELTO: slots 0x79210 (split) / 0x79214
+ * (ybase) / 0x792d4 (assets+0x8c) / 0x79624 (item_ptr, crystal rec) /
+ * 0x792dc (sprtab) / 0x792e0 (itemdb) / 0x79760 (0x10e9d0) / 0x792e8
+ * (items) / 0x792fc (namebase) / 0x7922c (namebuf); colores
+ * 0x94a6c4/0x314673/0x7698cf/0xd7ecff/0x363e63/0xeab369/0xa2f6ff/
+ * 0xd8ff/0xaaaaaa; strings pc-rel "KEY_STR_48" @0x76853, "KEY_STR_1552"
+ * @0x7685e, "KEY_STR_56" @0x7686b, fmt "%s : %d" @0x75feb,
+ * "KEY_STR_54" @0x76876, "KEY_STR_55" @0x76881. Secuencia: dark bg
+ * (bl 0x401b4 @0x51a4a); ui box (split-0x8c, ybase-0x7c, 0x8c<<1,
+ * 0x87<<1, 0, 2) @0x51a62; width box (split-0x88, ybase-0x78, 0x5e,
+ * 0, 0x11) @0x51a76; setColor(0x94a6c4) @0x51a7c; GL_SetFontType(2)
+ * (bl 0x6c278) @0x51a82; thick "KEY_STR_48" (split-0x5d, ybase-0x6e,
+ * 4) @0x51a94; GL_SetFontType(1) @0x51a9a; ui box (split-0x73,
+ * ybase-0x4f, 0xe6, 0x32, 0, 3) @0x51ab4; setColor(0x314673);
+ * fill (split-0x71, ybase-0x4d, 0x82, 0x10, 0, 1) @0x51ad4;
+ * setColor(0x7698cf); str "KEY_STR_1552" (split-0x32, ybase-0x4d, 1)
+ * @0x51aea; image_full (assets+0x8c, split-0x5a, ybase-0x3b, 1, 0)
+ * @0x51b08. Bloque crystal INCONDICIONAL (sin gate, vs melting
+ * @0x5129a): sel = (s16)*(item_ptr[0]) (ldrsh @0x51b1e); spr =
+ * spt[(s8)db[sel*9+8]] @0x51b38; row = 0x12*(s8)db[sel*9+3] @0x51b48;
+ * sub_image_full (split-0x5a, ybase-0x38, 0x12, 0x12, spr, row, 0, 1,
+ * 0) @0x51b54; setColor(0xd7ecff); str (rec+0x2a, split, ybase-0x39,
+ * 1) @0x51b6e. setColor(0x363e63); fill (split-0x73, ybase-0x16,
+ * 0xe6, 0x87, 0, 1) @0x51b88; ui box (split-0x6e, ybase-0xc, 0xdc,
+ * 0x25, 0, 5) @0x51b9e; image_full (split-0x5a, ybase-6, 1, 0)
+ * @0x51bae. e9d0 = (s8)*0x10e9d0 @0x51bb8-be; if >= 0: id =
+ * (s16)items[e9d0*0x6a] @0x51bcc; if id >= 0: sub_image_full
+ * (split-0x5a, ybase-3, 0x12, 0x12, spr, row, 0, 1, 0) @0x51c06;
+ * setColor(getItemStrColor((s8)items[+0x12])) (bl 0x29b40 @0x51c1c);
+ * str (namebase+0x2d*id, split, ybase-1, 1) @0x51c36. Converge
+ * @0x51c3a: setColor(0xeab369); sprintf(namebuf 0x7922c, "%s : %d",
+ * getLocalizedString("KEY_STR_56"), (s8)items[e9d0*0x6a+4]) (blx
+ * 0x1ad34 @0x51c68; SIN rate/total, byte +4 no +0x10); str (namebuf,
+ * split, ybase+0x29, 1) @0x51c86. Else: setColor(0xa2f6ff); str
+ * "KEY_STR_54" (split, ybase-1, 1) @0x51c86. Tail: width box (split,
+ * ybase+0x47, 0x92, 1, 0x10) @0x51c9a (w 0x92, vs melting 0x88);
+ * setColor(e9d0<=0x7f ? 0xd8ff : 0xaaaaaa) @0x51cac; str "KEY_STR_55"
+ * (split, ybase+0x49, 1) @0x51cbc; drawCancelButton @0x51cc0
+ * (touch-only, omitido). EXIT @0x51cc4-6. Hooks NULL = solo registro;
+ * rec NULL -> sel 0 y nombre "" (sustitucion documentada). */
+void shop_draw_forge_soketting(Shop *s);
+
 #endif /* SHOP_H */

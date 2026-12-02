@@ -944,6 +944,207 @@ def mirror_iitouch(tx, ty, tstate, pad, tab, a3b, a51, eddc, sA, sB,
     return out()
 
 
+# ------------------------------------------- unidad 7: StashKey @0x2c3a4
+STASH_BASE = 0x11EBC4                  # stashItemInven (GOT 0x7977c)
+
+
+def run_stashkey(status, bkey, kc, tab, a3b, a51, a4d, e989, counts, smax,
+                 ids, sid):
+    args = ([BIN, "stashkey", str(status), str(bkey), str(kc), str(tab),
+             str(a3b), str(a51), str(a4d), str(e989)] +
+            [str(c) for c in counts] + [str(smax)] +
+            [str(x) for x in ids] + [str(sid)])
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (status, bkey, kc, r.stderr)
+    return r.stdout
+
+
+def row16(cur):
+    """Epilogo de cursores @0x4c566..7e/0x4c5e2..fe: r3 = (s8)cur &
+    0x8000000f (and de 32 bits con signo); si r3 < 0: r3 = ((r3-1) |
+    -0x10) + 1; idem (s8)cur % 16 (trunc C)."""
+    r3 = s8(cur) & 0x8000000F
+    if r3 >= 0x80000000:                    # bit31: signo negativo en 32b
+        r3 -= 0x100000000
+    if r3 < 0:
+        r3 = ((r3 - 1) | -0x10) + 1
+    return r3 & 0xFF
+
+
+def mirror_stashkey(status, bkey, kc, tab, a3b, a51, a4d, e989, counts,
+                    smax, ids, sid):
+    """Espejo 1:1 de inGameMenuStashKey @ELF 0x2c3a4. Los ids[p] se
+    inyectan en base + (s8)a51*0x6a de cada pagina y sid en TODAS las
+    posiciones 0x11ebc4 + k*0x6a (k = -128..127)."""
+    tab_s = s8(tab)
+    sym = SYM_BASE.get(tab_s, 0)
+
+    g = st_new([0] * 10)
+    g["eddc"] = status
+    g["a3a"] = u8(tab)
+    g["a3b"] = u8(a3b)
+    g["ea51"] = u8(a51)
+    g["ea4d"] = u8(a4d)
+    g["e989"] = u8(e989)
+    sortn = sortp = biw = 0
+    pstat = gpstat = 0
+    plays = []
+
+    def out():
+        return {"eddc": g["eddc"], "a3a": g["a3a"], "a3b": g["a3b"],
+                "a3d": g["a3d"], "a3e": g["a3e"], "a51": g["ea51"],
+                "a4d": g["ea4d"], "e989": g["e989"], "ptr": g["ptr"],
+                "diy": g["scroll"], "binfo": g["binfo"],
+                "sortn": sortn, "sortp": sortp, "biw": biw,
+                "pstat": pstat, "gpstat": gpstat,
+                "play": plays[0] if plays else [0, 0, 0]}
+
+    # pre-bloque @0x4c3a6..12
+    if tab_s == 0:
+        cnt = counts[0]
+    elif tab_s == 1:
+        cnt = counts[1]
+    elif tab_s == 2:
+        cnt = counts[2]
+    else:
+        cnt = None
+    uvar2 = (trunc4(s8(cnt)) & 0xFF) if cnt is not None else 0
+
+    # gates @0x4c414..42
+    if status == 1:
+        biw = 1                             # bl 0x450f4 @0x4c428
+        return out()
+    if status != 2 and status != 0:
+        return out()                        # b 0x4c7de @0x4c426
+    if bkey == 0:
+        return out()                        # ldrb+cmp @0x4c432..38
+    g["eddc"] = 0                           # movs r4,#0; str @0x4c43c..3e
+
+    if kc == 0x30 or kc == -0x10:           # LAB_0004c6bc
+        g["a3e"] = 0                        # strb r4 @0x4c6c4
+        g["ea51"] = 0                       # strb @0x4c6ca
+        g["ea4d"] = 0                       # strb @0x4c6d0
+        gpstat = 1                          # movs r0,#1; bl 0x5a8c4 @0x4c6d2
+        pstat = 2                           # movs r0,#2; bl 0x32850 @0x4c6d8
+        plays.append([1, 0x1C, 0])          # bl 0x68a20 @0x4c6e0
+        return out()
+    if kc == -3 or kc == 0x34:              # LAB_0004c52a cursor-1
+        if g["a3b"] == 1:
+            if s8(g["ea51"]) > 0:           # lsls24/cmp/ble @0x4c546..4a
+                g["ea51"] = u8(g["ea51"] - 1)   # subs/strb @0x4c54c..4e
+            g["a3e"] = row16(g["ea51"])     # dest 0x10ea3e @0x4c550..7e
+        elif g["a3b"] == 2:
+            if s8(g["ea4d"]) > 0:           # @0x4c55a..5e
+                g["ea4d"] = u8(g["ea4d"] - 1)   # @0x4c560..62
+            g["a3d"] = row16(g["ea4d"])     # dest 0x10ea3d @0x4c564..7e
+        return out()
+    if kc == -5 or kc == 0x35:              # LAB_0004c600 select
+        if g["a3b"] == 1:
+            if sym == 0:
+                return out()                # AVISO tab invalido -> r5 = 0
+            if ids[tab_s] < 0:              # ldrsh [r5+off]/blt @0x4c628..2e
+                return out()
+            g["eddc"] = 1                   # str r2(1) @0x4c634
+            g["ptr"] = sym + 0x6A * s8(g["ea51"])   # adds/str @0x4c624..36
+        elif g["a3b"] == 2:
+            if sid < 0:                     # ldrsh [off+0x11ebc4]/blt
+                return out()                # @0x4c64a..50
+            g["ptr"] = STASH_BASE + 0x6A * s8(g["ea4d"])  # @0x4c654..58
+            g["eddc"] = 1                   # movs r3,#1 @0x4c65a..5c
+        else:
+            return out()                    # b 0x4c7de @0x4c612
+        g["binfo"] = 0                      # movs r0,#0; bl 0x39b5c @0x4c65e..60
+        g["scroll"] = 0x3E                  # movs r0,#0x3e; bl 0x39e04 @0x4c664..66
+        return out()
+    if kc == -4 or kc == 0x36:              # LAB_0004c582 cursor+1
+        if g["a3b"] == 1:
+            limit = s8(uvar2) * 4 - 1       # lsls24/asrs22/subs @0x4c59a..a0
+            if s8(g["ea51"]) < limit:       # cmp/bge @0x4c5a8..aa
+                g["ea51"] = u8(g["ea51"] + 1)   # adds/strb @0x4c5ac..ae
+            g["a3e"] = row16(g["ea51"])     # @0x4c5b0..b8/5ec..fc
+        elif g["a3b"] == 2:
+            limit = trunc4(s8(smax)) * 4 - 1    # @0x4c5ca..d6
+            if s8(g["ea4d"]) < limit:       # cmp/bge @0x4c5da..dc
+                g["ea4d"] = u8(g["ea4d"] + 1)   # @0x4c5de..e0
+            g["a3d"] = row16(g["ea4d"])     # @0x4c5e2..fe
+        return out()
+    if kc == -2 or kc == 0x38:              # LAB_0004c4de cursor+4
+        if g["a3b"] == 1:
+            limit = s8(uvar2) * 4 - 4       # lsls24/asrs22/subs#4 @0x4c4f6..fc
+            if s8(g["ea51"]) < limit:       # cmp/blt @0x4c506..08
+                g["ea51"] = u8(g["ea51"] + 4)   # adds/strb @0x4c504..ae
+            g["a3e"] = row16(g["ea51"])
+        elif g["a3b"] == 2:
+            limit = s8(smax) - 4            # subs#4 @0x4c51e (sin div)
+            if s8(g["ea4d"]) < limit:       # cmp/blt @0x4c524..26
+                g["ea4d"] = u8(g["ea4d"] + 4)   # adds/strb @0x4c522..e0
+            g["a3d"] = row16(g["ea4d"])
+        return out()
+    if kc == -1 or kc == 0x32:              # LAB_0004c4a4 cursor-4
+        if g["a3b"] == 1:
+            if s8(g["ea51"]) > 3:           # cmp r0,#3 bgt @0x4c4c6..c8
+                g["ea51"] = u8(g["ea51"] - 4)   # subs/strb @0x4c4c4..4e
+            g["a3e"] = row16(g["ea51"])
+        elif g["a3b"] == 2:
+            if s8(g["ea4d"]) > 3:           # cmp/bgt @0x4c4d6..da
+                g["ea4d"] = u8(g["ea4d"] - 4)   # subs/strb @0x4c4d6..62
+            g["a3d"] = row16(g["ea4d"])
+        return out()
+    if kc == 0x23:                          # LAB_0004c77c pagina +0x10
+        if g["a3b"] == 1:
+            if tab_s == 1:                  # cmp r0,#1 @0x4c78a
+                count = s8(counts[1])
+            elif tab_s == 2:                # cmp r0,#2 @0x4c78e
+                count = s8(counts[2])
+            elif tab_s == 0:                # movs r2,#0; cmp @0x4c792..96
+                count = s8(counts[0])
+            else:
+                count = 0                   # sin deref @0x4c792
+            if s8(g["ea51"]) >= count - 0x10:   # subs/cmp/bge @0x4c7ae..b8
+                return out()
+            g["ea51"] = u8(g["ea51"] + 0x10)    # adds/strb @0x4c7da..dc
+        elif g["a3b"] == 2:
+            if s8(g["ea4d"]) >= s8(smax) - 0x10:    # @0x4c7d2..d8
+                return out()
+            g["ea4d"] = u8(g["ea4d"] + 0x10)
+        return out()                        # SIN epilogo @0x4c7de
+    if kc == 0x2A:                          # LAB_0004c752 pagina -0x10
+        if g["a3b"] == 1:
+            if s8(g["ea51"]) <= 0xF:        # lsls/asrs/cmp/ble @0x4c76e..74
+                return out()
+            g["ea51"] = u8(g["ea51"] - 0x10)    # subs/strb @0x4c776..78
+        elif g["a3b"] == 2:
+            if s8(g["ea4d"]) <= 0xF:
+                return out()
+            g["ea4d"] = u8(g["ea4d"] - 0x10)
+        return out()                        # SIN epilogo @0x4c77a
+    if kc == 0x31:                          # @0x4c718
+        sortn, sortp = 1, 1                 # movs r0,#1; bl 0x75b78
+        return out()
+    if kc == 0x33:                          # LAB_0004c6e6
+        if g["e989"] == 0:                  # ldrb+cmp/bne @0x4c6ea..f0
+            return out()
+        if tab_s == 1:                      # cmp r0,#1 @0x4c6f2
+            g["a3a"] = 2                    # movs r2,#2 @0x4c702
+        elif tab_s == 2:                    # cmp r0,#2 @0x4c6f6
+            g["a3a"] = 0                    # movs r2,#0 @0x4c706
+        elif tab_s == 0:                    # cmp r0,#0 @0x4c6fc
+            g["a3a"] = 1                    # movs r2,#1 @0x4c6fa
+        g["a3e"] = 0                        # strb @0x4c70e..10
+        g["ea51"] = 0                       # strb @0x4c778
+        return out()
+    if kc == 0x39:                          # LAB_0004c720
+        nt = 1 if g["e989"] == 0 else 0     # rsbs/adcs @0x4c726..28
+        g["e989"] = u8(nt)                  # strb @0x4c72a
+        g["a3b"] = u8((1 if nt == 0 else 0) + 1)    # rsbs/adcs/adds @0x4c72c..36
+        g["ea51"] = 0                       # strb r4 @0x4c73c
+        g["ea4d"] = 0                       # strb @0x4c742
+        g["a3e"] = 0                        # strb @0x4c748
+        g["a3d"] = 0                        # strb @0x4c74e
+        return out()
+    return out()                            # default: pop @0x4c7de
+
+
 def run_eqkey(status, bkey, kc, a3e, e98b, item_id):
     args = [BIN, "eqkey", str(status), str(bkey), str(kc), str(a3e),
             str(e98b), str(item_id)]
@@ -1482,6 +1683,121 @@ def main():
                                 sA, sB, sW, sH, counts, ids))
         exp = mirror_iitouch(tx, ty, tstate, pad, tab, a3b, a51, eddc,
                              sA, sB, sW, sH, counts, ids)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # ------------------- unidad 7: inGameMenuStashKey @0x2c3a4
+    # (status, bkey, kc, tab, a3b, a51, a4d, e989, counts, smax, ids, sid)
+    SIDOK = 12
+    SNEG = -3
+    SC87 = (0x50, 0x20, 0x87)         # tab2 (s8)-121: uvar2 = -30
+    STASHKEY = [
+        # gates: status 1 -> biw; status 3 -> nada; bkey 0 -> nada
+        (1, 1, -3, 0, 1, 3, 5, 1, C50, 40, IDP, SIDOK),
+        (3, 1, -3, 0, 1, 3, 5, 1, C50, 40, IDP, SIDOK),
+        (0, 0, -3, 0, 1, 3, 5, 1, C50, 40, IDP, SIDOK),
+        (2, 1, 0x39, 1, 1, 3, 5, 1, C50, 40, IDP, SIDOK),
+        # salida 0x30/-0x10: ceros + gpstat 1 + pstat 2 + play(0x1c,0)
+        (0, 1, 0x30, 1, 2, 5, 7, 1, C50, 40, IDP, SIDOK),
+        (0, 1, -0x10, 2, 1, 0xF4, 0x80, 0, C50, 40, IDP, SIDOK),
+        (2, 1, 0x30, 0x55, 2, 3, 4, 0x80, C50, 40, IDP, SIDOK),
+        # cursor -1 (-3/0x34): sel1 bordes 0/0x80, sel2, sel 0/3
+        (0, 1, -3, 0, 1, 0, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -3, 0, 1, 3, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -3, 0, 1, 0x80, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -3, 0, 1, 0xFB, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x34, 1, 2, 5, 0, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x34, 1, 2, 5, 0x81, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x34, 1, 2, 5, 0x88, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -3, 0, 0, 3, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -3, 0, 3, 3, 5, 0, C50, 40, IDP, SIDOK),
+        # cursor -4 (-1/0x32): (s8)cur > 3, cur 3/4/0x84, epilogo neg
+        (0, 1, -1, 0, 1, 3, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -1, 0, 1, 4, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -1, 0, 1, 0x84, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x32, 1, 2, 5, 7, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x32, 1, 2, 5, 3, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x32, 1, 2, 5, 0x90, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -1, 0, 2, 3, 5, 0, C50, 40, IDP, SIDOK),
+        # cursor +1 (-4/0x36): limites A = uvar2*4-1 por tab, CNEG, B
+        (0, 1, -4, 0, 1, 0x4E, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -4, 0, 1, 0x4F, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x36, 1, 1, 0x1E, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x36, 2, 1, 0x4F, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -4, 0, 1, 0xFE, 5, 0, CNEG, 40, IDP, SIDOK),
+        (0, 1, -4, 1, 1, 0x80, 5, 0, CNEG, 40, IDP, SIDOK),
+        (0, 1, -4, 2, 2, 0x62, 5, 0, C50, 100, IDP, SIDOK),
+        (0, 1, -4, 2, 2, 0x63, 5, 0, C50, 100, IDP, SIDOK),
+        (0, 1, -4, 2, 2, 0xFE, 5, 0, C50, 0xFF, IDP, SIDOK),
+        (0, 1, 0x36, 0, 2, 5, 5, 0, C50, 8, IDP, SIDOK),
+        (0, 1, 0x36, 0x55, 2, 5, 5, 0, C50, 40, IDP, SIDOK),
+        # cursor +4 (-2/0x38): limites A = uvar2*4-4, B = (s8)smax-4
+        (0, 1, -2, 0, 1, 0x48, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -2, 0, 1, 0x4C, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x38, 1, 1, 0x18, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x38, 2, 1, 0x1C, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -2, 0, 1, 0x80, 5, 0, SC87, 40, IDP, SIDOK),
+        (0, 1, -2, 2, 1, 0x18, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -2, 2, 2, 0x5C, 5, 0, C50, 100, IDP, SIDOK),
+        (0, 1, -2, 2, 2, 0x60, 5, 0, C50, 100, IDP, SIDOK),
+        (0, 1, -2, 2, 2, 0xF8, 5, 0, C50, 0, IDP, SIDOK),
+        (0, 1, -2, 2, 2, 0xFE, 5, 0, C50, 3, IDP, SIDOK),
+        (0, 1, 0x38, 0, 2, 5, 5, 0, C50, 40, IDP, SIDOK),
+        # select (-5/0x35): A ok/id<0/tab invalido/cur neg; B ok/sid<0/
+        # sel 0/3
+        (0, 1, -5, 0, 1, 2, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -5, 1, 1, 3, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x35, 2, 1, 5, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x35, 0x55, 1, 2, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -5, 0, 1, 0x80, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -5, 0, 2, 5, 7, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -5, 0, 2, 5, 0x80, 0, C50, 40, IDP, SNEG),
+        (0, 1, -5, 0, 0, 5, 7, 0, C50, 40, IDP, SIDOK),
+        (0, 1, -5, 0, 3, 5, 7, 0, C50, 40, IDP, SIDOK),
+        # sort 0x31: r0 = 1
+        (0, 1, 0x31, 0, 1, 3, 5, 0, C50, 40, IDP, SIDOK),
+        (2, 1, 0x31, 0x55, 2, 3, 5, 1, C50, 40, IDP, SIDOK),
+        # ciclo tab 0x33: gate e989, tab 0/1/2/invalido
+        (0, 1, 0x33, 0, 1, 3, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x33, 0, 1, 3, 5, 1, C50, 40, IDP, SIDOK),
+        (0, 1, 0x33, 1, 1, 3, 5, 1, C50, 40, IDP, SIDOK),
+        (0, 1, 0x33, 2, 1, 3, 5, 1, C50, 40, IDP, SIDOK),
+        (0, 1, 0x33, 0x55, 1, 3, 5, 1, C50, 40, IDP, SIDOK),
+        (0, 1, 0x33, 2, 2, 3, 5, 0x55, C50, 40, IDP, SIDOK),
+        # toggle 0x39: e989 0->1 (a3b=1), 1->0 (a3b=2), 0x80->0
+        (0, 1, 0x39, 0, 1, 3, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x39, 0, 2, 3, 5, 1, C50, 40, IDP, SIDOK),
+        (0, 1, 0x39, 0, 1, 3, 5, 0x80, C50, 40, IDP, SIDOK),
+        # pagina +0x10 (0x23): counts por tab, limites exactos, CNEG,
+        # invalido, B, sel 0
+        (0, 1, 0x23, 0, 1, 0x3F, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x23, 0, 1, 0x40, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x23, 1, 1, 0x0F, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x23, 1, 1, 0x10, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x23, 2, 1, 0x4F, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x23, 0, 1, 0x80, 5, 0, CNEG, 40, IDP, SIDOK),
+        (0, 1, 0x23, 0x55, 1, 0x80, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x23, 0, 2, 0x4F, 5, 0, C50, 0x60, IDP, SIDOK),
+        (0, 1, 0x23, 0, 2, 0x50, 5, 0, C50, 0x60, IDP, SIDOK),
+        (0, 1, 0x23, 0, 2, 0x80, 5, 0, C50, 0, IDP, SIDOK),
+        (0, 1, 0x23, 0, 0, 5, 5, 0, C50, 40, IDP, SIDOK),
+        # pagina -0x10 (0x2a): cur 0x10/0xF/0x80, B, sel 0
+        (0, 1, 0x2A, 0, 1, 0x10, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x2A, 0, 1, 0x0F, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x2A, 0, 1, 0x80, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x2A, 1, 2, 0x20, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x2A, 1, 2, 0x11, 5, 0, C50, 40, IDP, SIDOK),
+        (0, 1, 0x2A, 0, 0, 5, 5, 0, C50, 40, IDP, SIDOK),
+        # kc fuera del dispatcher (0x40): sin efecto
+        (0, 1, 0x40, 0, 1, 3, 5, 1, C50, 40, IDP, SIDOK),
+    ]
+    for case in STASHKEY:
+        (status, bkey, kc, tab, a3b, a51, a4d, e989, counts, smax,
+         ids, sid) = case
+        got = parse(run_stashkey(status, bkey, kc, tab, a3b, a51, a4d,
+                                 e989, counts, smax, ids, sid))
+        exp = mirror_stashkey(status, bkey, kc, tab, a3b, a51, a4d,
+                              e989, counts, smax, ids, sid)
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 

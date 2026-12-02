@@ -558,3 +558,149 @@ pila), inclusive en los 4 bordes.
   cubrir los ldrsh de todas las rutas. Suite: 527 checks OK.
 - **PENDIENTE**: drawItemInvenMenu / draw de la lista no portados
   (draw-heavy, regla 6).
+
+## 12. Unidad 7: inGameMenuStashKey @0x4c3a4 (ELF 0x2c3a4..0x2c7de)
+
+Dispatcher de keycode de la pantalla Stash (almacen). Ancla GOT:
+`r3 = word(ELF 0x3c66c) + 0x4c3ae = 0x0003db06 + 0x4c3ae = 0x89eb4`
+(misma ancla de las unidades 4/5/6; ADD Rd, PC = instr+4 sin alinear).
+Prologo `push {r3,r4,r5,r6,r7,lr}` @0x4c3a4; epilogo `pop` @0x4c7de.
+Literal pool entre medias: 0x4c66e..0x4c6b8 (DAT_0004c670..b8) y
+0x4c7e0..0x4c808 (DAT_0004c7e0..804) — capstone decodifica los words
+como instrucciones basura, no son codigo.
+
+- **Slots GOT** (slot_ghidra = 0x89eb4 + word con signo; global = *(slot)):
+  | pool | word | slot ELF | global |
+  |---|---|---|---|
+  | 0x3c670 | 0xfffff87c | 0x79730 | 0x10ea3a (tab, ldrb+sxtb @0x4c3ae..b2) |
+  | 0x3c674 | 0xfffff444 | 0x792f8 | 0x123b48 (count tab0) |
+  | 0x3c678 | 0xfffff434 | 0x792e8 | 0x123b4a (base tab0) |
+  | 0x3c67c | 0xfffff5f4 | 0x794a8 | 0x122e06 (count tab1) |
+  | 0x3c680 | 0xfffff768 | 0x7961c | 0x122e08 (base tab1) |
+  | 0x3c684 | 0xfffff45c | 0x79310 | 0x120644 (count tab2) |
+  | 0x3c688 | 0xfffff460 | 0x79314 | 0x120646 (base tab2) |
+  | 0x3c68c | 0xfffff850 | 0x79704 | 0x10eddc (status) |
+  | 0x3c690 | 0xfffff3a0 | 0x79254 | 0x1066f8 (bKey) |
+  | 0x3c694 | 0xfffff3a4 | 0x79258 | 0x1066f4 (keyCode) |
+  | 0x3c698 | 0xfffff878 | 0x7972c | 0x10ea3b (sub-lista: 1=A, 2=B) |
+  | 0x3c69c | 0xfffff818 | 0x796cc | 0x10ea51 (cursor A) |
+  | 0x3c6a0 | 0xfffff8c4 | 0x79778 | 0x10ea4d (cursor B) |
+  | 0x3c6a4 | 0xfffff974 | 0x79828 | 0x11ebc2 (stashInvenMaxSize, count B) |
+  | 0x3c6a8 | 0xfffff83c | 0x796f0 | 0x10ea3e (epilogo dest A) |
+  | 0x3c6ac | 0xfffff848 | 0x796fc | 0x10ea3d (epilogo dest B) |
+  | 0x3c6b0 | 0x8000000f | — | mascara del epilogo (constante) |
+  | 0x3c6b4 | 0xfffff770 | 0x79624 | 0x10ea58 (ptr de trabajo) |
+  | 0x3c6b8 | 0xfffff8c8 | 0x7977c | 0x11ebc4 (stashItemInven, base B) |
+  | 0x3c7e0 | 0xfffff83c | 0x796f0 | 0x10ea3e (ceras salida/0x33) |
+  | 0x3c7e4 | 0xfffff818 | 0x796cc | 0x10ea51 (ceras salida/0x33/0x39) |
+  | 0x3c7e8 | 0xfffff8c4 | 0x79778 | 0x10ea4d (ceras salida/0x39) |
+  | 0x3c7ec | 0xfffff7cc | 0x79680 | 0x10e989 (gate 0x33 / toggle 0x39) |
+  | 0x3c7f0 | 0xfffff878 | 0x7972c | 0x10ea3b (sub-selector 0x39) |
+  | 0x3c7f4 | 0xfffff848 | 0x796fc | 0x10ea3d (cera 0x39) |
+  | 0x3c7f8 | 0xfffff444 | 0x792f8 | 0x123b48 (count 0x23 sel1) |
+  | 0x3c7fc | 0xfffff5f4 | 0x794a8 | 0x122e06 (count 0x23 sel1) |
+  | 0x3c800 | 0xfffff45c | 0x79310 | 0x120644 (count 0x23 sel1) |
+  | 0x3c804 | 0xfffff974 | 0x79828 | 0x11ebc2 (count 0x23 sel2) |
+
+- **Pre-bloque** @0x4c3a6..12: lista activa segun (s8)*0x10ea3a (misma
+  que la unidad 5) y `uvar2 = (u8)((s8)*count / 4)` (division C trunc
+  asrs#1f/lsrs#1e/adds/asrs#2 + mascara u8; tab invalido -> r5 = 0,
+  uvar2 = 0 @0x4c410..12).
+- **Gates** @0x4c414..42: status(0x10eddc)==1 -> buttonInfoWindowKey
+  (bl 0x450f4 @0x4c428) + return; 0/2 siguen; otro -> return; bKey==0
+  (ldrb @0x4c432) -> return; `*0x10eddc = 0` (str r4, 32 bits @0x4c43e);
+  kc = *(int*)0x1066f4 @0x4c440..42.
+- **Dispatch** @0x4c444..a2 (cadena cmp/adds): 0x30 y -0x10 -> salida;
+  -3/0x34 -> LAB_0004c52a; -5/0x35 -> LAB_0004c600; -4/0x36 ->
+  LAB_0004c582; -2/0x38 -> LAB_0004c4de (via adds r4,#1 blt @0x4c46c);
+  -1/0x32 -> LAB_0004c4a4; 0x23 -> LAB_0004c77c; 0x2a -> LAB_0004c752;
+  0x31 -> LAB_0004c718; 0x33 -> LAB_0004c6e6 (via b @0x4c48a); 0x39 ->
+  LAB_0004c720.
+- **Cursores DUALES**: gate 0x10ea3b (ldrb+cmp u8 @0x4c52e/0x4c586/
+  0x4c4a8/0x4c4e2; 1 -> A, 2 -> B, otro -> return). A opera sobre
+  0x10ea51 con epilogo a 0x10ea3e; B sobre 0x10ea4d con epilogo a
+  0x10ea3d.
+  - **-1 (cursor-1)**: A/B: si (s8)cur > 0 -> cur -= 1 (lsls24/cmp#0
+    ble, subs/strb @0x4c546..4e / @0x4c55a..62).
+  - **-2 (cursor+4)**: A: limite = (s8)uvar2*4 - 4 (lsls24/asrs22 =
+    *4 @0x4c4f6..f8, subs#4 @0x4c4fc); B: limite = (s8)*0x11ebc2 - 4
+    (subs#4 @0x4c51e, SIN division). Si (s8)cur < limite -> cur += 4.
+  - **-3 (cursor-1)** (lab 0x4c52a): si (s8)cur > 0 -> cur -= 1.
+  - **-4 (cursor+1)**: A: limite = (s8)uvar2*4 - 1 (lsls24/asrs22/
+    subs#1 @0x4c59a..a0); B: limite = ((s8)*0x11ebc2/4 trunc)*4 - 1
+    (asrs/lsrs/adds/asrs + lsls#2 + subs#1 @0x4c5ca..d6). Si (s8)cur <
+    limite -> cur += 1.
+  - **NOTA (difiere de la unidad 5)**: u25 usa lsls24/asrs22 (*4)
+    sobre uvar2; u23 usa asrs26 (>>2). Limites A aqui: (s8)uvar2*4-1 y
+    (s8)uvar2*4-4, NO (uvar2>>2)-1/-4.
+  - **-1/0x32 (cursor-4)**: si (s8)cur > 3 -> cur -= 4 (subs r1,#4 +
+    cmp r0,#3 bgt; SIN store en la rama ble @0x4c4ca/0x4c4dc).
+  - **Epilogo comun** @0x4c566..7e (A) / @0x4c5e2..fe (B): recarga el
+    cur DESPUES del store; `dest = (u8)(((s8)cur & 0x8000000f >= 0) ?
+    (s8)cur & 0xf : ((r3-1 | -0x10) + 1))` — idem C `(s8)cur % 16`
+    (trunc); mismo patron que la unidad 5.
+- **Select** (-5/0x35) @0x4c600..66: A: off = (s8)0x10ea51*0x6a
+  (ldrb+sxtb+muls @0x4c61c..22); id = ldrsh [r5 + off] (r5 = base del
+  tab del pre-bloque); id<0 -> return SIN play; si no `*0x10eddc = 1`
+  (str r2 con r2 = (s8)sel = 1 @0x4c634) y `*(int*)0x10ea58 = base +
+  off` (adds/str @0x4c624..36). B: off = (s8)0x10ea4d*0x6a (ldrsb+muls
+  @0x4c642..46); id = ldrsh [off + **(0x7977c)] con **(0x7977c) =
+  0x11ebc4 (stashItemInven); id<0 -> return; si no `*(int*)0x10ea58 =
+  0x11ebc4 + off` (adds/str @0x4c654..58) y `*0x10eddc = 1` (movs r3,#1
+  @0x4c65a..5c). Comun: setButtonInfoIndex(0) (bl 0x39b5c @0x4c65e..60)
+  + setDrawItemInfoStartY(0x3e) (bl 0x39e04 @0x4c664..66; 0x10eaf8, NO
+  0x3cba0 — a diferencia de la unidad 6).
+- **Salida** (0x30/-0x10) @0x4c6bc..e4: `0x10ea3e = 0` (strb r4
+  @0x4c6c4), `0x10ea51 = 0` (strb @0x4c6ca), `0x10ea4d = 0` (strb
+  @0x4c6d0); setGameStatusGamePlaying(1) (movs r0,#1 @0x4c6c0; bl
+  0x5a8c4 @0x4c6d2); setGamePlayStatus(2) (movs r0,#2; bl 0x32850
+  @0x4c6d6..d8); play(0x1c, 0) (bl 0x68a20 @0x4c6dc..e0).
+- **Ciclo de tab** (0x33) @0x4c6e6..7a: gate *(u8*)0x10e989 != 0
+  (ldrb/cmp/bne @0x4c6ea..f0); r0 = (s8)tab de ENTRADA (preservado por
+  el dispatch): 1 -> 0x10ea3a = 2, 2 -> 0, 0 -> 1, otro SIN escritura
+  (b 0x4c70a con r2 = 1); cola: `0x10ea3e = 0` (strb @0x4c70e..10) y
+  `0x10ea51 = 0` (strb @0x4c778 via b 0x4c716..78). NO toca 0x10ea4d ni
+  0x10ea3d.
+- **Toggle** (0x39) @0x4c720..50: t = *(u8*)0x10e989 (ldrb @0x4c724);
+  nuevo = (t==0) ? 1 : 0 (rsbs/adcs @0x4c726..28); store @0x4c72a;
+  0x10ea3b = ((nuevo==0) ? 1 : 0) + 1 = (nuevo==0) ? 2 : 1 (rsbs/adcs/
+  adds#1/strb @0x4c72c..36); ceros: 0x10ea51 @0x4c73c, 0x10ea4d
+  @0x4c742, 0x10ea3e @0x4c748, 0x10ea3d @0x4c74e.
+- **Pagina -0x10** (0x2a) @0x4c752..7a: sub-selector *(u8*)0x10ea3b:
+  1 -> curptr = 0x10ea51, 2 -> 0x10ea4d, otro -> return. Si (s8)cur <=
+  0xf -> return; si no cur = (u8)(cur - 0x10) @0x4c776..78. SIN
+  epilogo.
+- **Pagina +0x10** (0x23) @0x4c77c..dc: sel 1 -> count por tab de
+  ENTRADA (1 -> *0x122e06 @0x4c79c, 2 -> *0x120644 @0x4c7a0, 0 ->
+  *0x123b48 @0x4c798, invalido -> r2 = 0 SIN deref @0x4c792) y curptr
+  = 0x10ea51; sel 2 -> count = *(u8*)0x11ebc2 (ldrb+sxtb @0x4c7ca..d0)
+  y curptr = 0x10ea4d; otro -> return. Si (s8)cur >= (s8)count - 0x10
+  -> return; si no cur = (u8)(cur + 0x10) @0x4c7da..dc. SIN epilogo.
+- **Hooks**: setGameStatusGamePlaying @0x5a8c4 via
+  `set_game_status_game_playing` + registro `pending_game_playing_status`
+  (port 1:1 en zone.c como zone_set_game_status);
+  sortAllItemInven @0x75b78 via `do_sort_all_item_inven(m, 1)` (r0 = 1
+  con movs @0x4c718; la unidad 5 usaba r0 = 0); buttonInfoWindowKey
+  @0x450f4, setButtonInfoIndex @0x39b5c (campo button_info_index),
+  setDrawItemInfoStartY @0x39e04, play @0x68a20, setGamePlayStatus
+  @0x32850 (pending_play_status) — hooks/campos ya existentes.
+- **AVISOs**:
+  - Tab invalido en el pre-bloque deja r5 = 0: el ldrsh del select A
+    leeria `[0 + cur*0x6a]` (direccion absoluta baja). El port retorna
+    temprano en select A documentado como AVISO; los cursores A con
+    uvar2 = 0 tienen limites -1/-4 (sin movimiento salvo cur muy
+    negativo, 1:1 con el binario).
+  - Los slots 0x11ebc2 (count B) y 0x11ebc4 (base B) son siempre
+    validos en el original (GOT). El port usa campos inyectables
+    cnt_11ebc2/base_11ebc4; si estan a NULL se retorna temprano con
+    AVISO (camino B de cursores/select/paginas).
+  - 0x10ea3d y 0x10ea3e son "epilogos de fila" derivados ((s8)cur % 16)
+    y globals reales del menu; sus nombres semanticos previos (init
+    flag / selector) quedan como evidencia historica en globals.md.
+- **Golden**: modo `stashkey` de tests/ingamemenu_golden.c (argc 18) +
+  `mirror_stashkey` + 83 casos en tests/ingamemenu_test.py. Los ids por
+  pagina se inyectan en `base + (s8)a51*0x6a` y el sid del stash en
+  TODAS las posiciones `0x11ebc4 + k*0x6a` (k = -128..127). Suite:
+  610 checks OK (527 + 83).
+- **PENDIENTE**: inGameMenuStashTouch @0x4c808 (u26, siguiente de la
+  lane B2) y el draw de la pantalla Stash (draw-heavy, regla 6).

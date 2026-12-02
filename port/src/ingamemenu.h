@@ -125,6 +125,41 @@
  *    0xa, 0x1e) @bl 0x45fde (0x1ec188 = screen_a via slot 0xfffff35c).
  *    Ancla GOT r4 = word(ELF 0x35fe8) + 0x45d26 = 0x79eb4 (misma ancla
  *    de las unidades 4/5).
+ *
+ * Unidad 7 (inGameMenuStashKey @0x4c3a4, ELF 0x2c3a4): dispatcher keycode
+ *    de la pantalla Stash (almacen). Pre-bloque @0x4c3a6..12: misma lista
+ *    activa que la unidad 5 segun (s8)0x10ea3a y uvar2 = (u8)((s8)*count
+ *    / 4) (division C truncada; tab invalido -> r5 = 0, uvar2 = 0).
+ *    Gates @0x4c414..42: status(0x10eddc)==1 -> buttonInfoWindowKey
+ *    @0x450f4; 0/2 siguen; bKey==0 -> return; *0x10eddc = 0 (str @0x4c43e)
+ *    y kc = *(int*)0x1066f4. Dispatch @0x4c444..a2: kc 0x30/-0x10 ->
+ *    LAB_0004c6bc (0x10ea3e = 0x10ea51 = 0x10ea4d = 0 +
+ *    setGameStatusGamePlaying(1) @0x5a8c4 + setGamePlayStatus(2)
+ *    @0x32850 + play(0x1c,0)); -3/0x34 -> cursor-1; -5/0x35 -> select;
+ *    -4/0x36 -> cursor+1 (limite A = (s8)uvar2*4 - 1 via lsls24/asrs22
+ *    @0x4c59a..a0); -2/0x38 -> cursor+4 (limite A = (s8)uvar2*4 - 4
+ *    @0x4c4f6..fc); -1/0x32 -> cursor-4 ((s8)cur > 3); 0x23 -> pagina
+ *    +0x10; 0x2a -> pagina -0x10; 0x31 -> sortAllItemInven(1) (movs r0,#1
+ *    @0x4c718); 0x33 -> ciclo tab gated por *(u8*)0x10e989 != 0
+ *    (0->1->2->0, otro sin escritura) + 0x10ea3e = 0x10ea51 = 0;
+ *    0x39 -> toggle *(u8*)0x10e989 = !v y 0x10ea3b = (nuevo==0) ? 2 : 1
+ *    (rsbs/adcs/adds @0x4c726..36) + 0x10ea51/4d/3e/3d = 0. Cursores
+ *    DUALES: gate 0x10ea3b (u8): 1 = cursor A (0x10ea51, epilogo ->
+ *    0x10ea3e), 2 = cursor B (0x10ea4d, epilogo -> 0x10ea3d), otro ->
+ *    return. Limites B DIFFERENTES de A: +1 B = ((s8)0x11ebc2/4)*4 - 1
+ *    (asrs/lsrs/adds/asrs+lsls#2 @0x4c5ca..d6), +4 B = (s8)0x11ebc2 - 4
+ *    (@0x4c51e, sin division); 0x11ebc2 = stashInvenMaxSize.
+ *    Epilogo comun @0x4c566..7e (A) / @0x4c5e2..fe (B): dest =
+ *    (u8)((s8)cur % 16) (mascara 0x8000000f + fixup, mismo patron que la
+ *    unidad 5). Select @0x4c600..66: id = ldrsh [base + (s8)cur*0x6a]
+ *    (A: base del tab; B: **(GOT 0x7977c) = 0x11ebc4 stashItemInven);
+ *    id<0 -> return SIN play; si no eddc=1 + *(int*)0x10ea58 = base +
+ *    0x6a*(s8)cur (B: literal 0x11ebc4 + off) + setButtonInfoIndex(0)
+ *    @0x39b5c + setDrawItemInfoStartY(0x3e) @0x39e04 (0x10eaf8, NO
+ *    0x3cba0). Paginas SIN epilogo: +0x10 gated por (s8)cur >= (s8)count
+ *    - 0x10 (A: count por tab de ENTRADA; B: (s8)0x11ebc2); -0x10 gated
+ *    por (s8)cur <= 0xf. Ancla GOT r3 = word(ELF 0x3c66c) + 0x4c3ae =
+ *    0x89eb4 (misma ancla de las unidades 4/5/6).
  * 2 mas el status 0x10eddc). Ancla GOT r4 = word(ELF 0x35904) + 0x35726
  * = 0x79eb4 (semantica ADD Rd, PC = instr+4 sin alinear; ver contrato
  * SS8). Jumptables case_uqi: jt1 @ELF 0x357ba (lr=0x357ba; targets
@@ -236,6 +271,10 @@ struct InGameMenu {
     const uint8_t *base_122e08;  /* **(0x122e08): records stuff (i16 en +0) */
     const uint8_t *cnt_120644;   /* **(0x120644): count (s8) lista card */
     const uint8_t *base_120646;  /* **(0x120646): records card (i16 en +0) */
+    const uint8_t *cnt_11ebc2;   /* **(0x11ebc2): stashInvenMaxSize (u8,
+                                  * leido como s8); cursor B de la unidad 7 */
+    const uint8_t *base_11ebc4;  /* **(0x11ebc4): stashItemInven (64 records
+                                  * de 0x6a, i16 id en +0); base del select B */
     const uint8_t *s1;           /* struct plantilla @0xbaa1a (0xb0 bytes) */
 
     /* inyectables de la unidad 2 (inGameMenuCharInfoKey @0x40738):
@@ -286,6 +325,13 @@ struct InGameMenu {
                                                     * ya portado en shop.c
                                                     * como hook de ShopEnv */
 
+    /* hook de la unidad 7 (bl directos en @0x4c3a4) */
+    void (*set_game_status_game_playing)(int v);   /* @0x5a8c4 (bl 0x4c6d2
+                                                    * en el camino 0x30/-0x10
+                                                    * con r0 = 1);
+                                                    * portado en zone.c
+                                                    * (zone_set_game_status) */
+
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
 #define INGAMEMENU_STR_KEY_1955 0x75ed2
@@ -313,7 +359,8 @@ struct InGameMenu {
     int biw_key_count;           /* llamadas a buttonInfoWindowKey @0x450f4 */
     int get_item_list_count;     /* llamadas a getItemList @0x743b4 */
     int sort_all_item_inven_count; /* llamadas a sortAllItemInven @0x75b78 */
-    int sort_all_item_inven_param; /* r0 de la ultima llamada (siempre 0) */
+    int sort_all_item_inven_param; /* r0 de la ultima llamada (0 = unidad 5,
+                                    * 1 = unidad 7 kc 0x31 @0x4c718) */
 
     /* registro de llamadas de la unidad 6 (para golden) */
     int biw_touch2_count;        /* llamadas a buttonInfoWindowTouch2 */
@@ -323,6 +370,8 @@ struct InGameMenu {
     /* pendientes (el original llama a funciones de otros modulos) */
     int pending_play_status;      /* setGamePlayStatus @0x32850 (0=nada) */
     int pending_game_menu_status; /* setGameStatusGameMenu @0x39eac */
+    int pending_game_playing_status; /* setGameStatusGamePlaying @0x5a8c4
+                                      * (0=nada; unidad 7 exit r0 = 1) */
 };
 
 InGameMenu *ingamemenu_init(void);
@@ -345,5 +394,8 @@ void ingamemenu_item_inven_key(InGameMenu *m);
 
 /* inGameMenuItemInvenTouch @0x45d14 (Ghidra; ELF 0x35d14), unidad 6. */
 void ingamemenu_item_inven_touch(InGameMenu *m);
+
+/* inGameMenuStashKey @0x4c3a4 (Ghidra; ELF 0x2c3a4), unidad 7. */
+void ingamemenu_stash_key(InGameMenu *m);
 
 #endif

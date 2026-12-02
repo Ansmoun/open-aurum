@@ -1295,3 +1295,371 @@ void ingamemenu_item_inven_touch(InGameMenu *m)
         return;
     do_biw_touch2(m, m->screen_a + 0xa, 0x1e); /* @0x45fd4..e0 */
 }
+
+/* ---- unidad 7: inGameMenuStashKey @0x4c3a4 (Ghidra; ELF 0x2c3a4) ---- */
+
+/* setGameStatusGamePlaying @0x5a8c4 (Ghidra; ELF 0x4a8c4), bl @0x4c6d2
+ * con r0 = 1 (movs @0x4c6c0) en el camino de salida 0x30/-0x10.
+ * Portado en zone.c (zone_set_game_status); aqui via hook + registro. */
+static void do_set_game_status_game_playing(InGameMenu *m, int v)
+{
+    m->pending_game_playing_status = v;
+    if (m->set_game_status_game_playing)
+        m->set_game_status_game_playing(v);
+}
+
+/* Epilogo comun de los cursores @0x4c566..7e (A) y @0x4c5e2..fe (B):
+ * r1 = (s8)cur (recargado DESPUES del store condicional); r3 = r1 &
+ * 0x8000000f (ands @0x4c56c/0x4c5ee); si r3 >= 0 (bpl @0x4c572/0x4c5f0):
+ * dest = r3 (low byte = r1 & 0xf); si no: r3 = ((r3 - 1) | -0x10) + 1
+ * (subs/rsbs/orrs/adds @0x4c574..7c/0x4c5f2..fa; idem C: (s8)cur % 16
+ * con trunc hacia 0 para negativos). dest A = 0x10ea3e, dest B = 0x10ea3d. */
+static uint8_t stash_cursor_row(uint8_t cur)
+{
+    int r3 = (int)(int8_t)cur & 0x8000000f; /* ands @0x4c56c/0x4c5ee */
+
+    if (r3 < 0)                             /* bpl @0x4c572/0x4c5f0 */
+        r3 = ((r3 - 1) | -0x10) + 1;        /* @0x4c574..7c/0x4c5f2..fa */
+    return (uint8_t)r3;
+}
+
+/* cursor -1 (LAB_0004c52a, kc -3/0x34): gate 0x10ea3b (u8, ldrb @0x4c52e;
+ * 1 -> A, 2 -> B, otro -> return b 0x4c7de @0x4c53c). A: si (s8)0x10ea51
+ * > 0 -> cur -= 1 (lsls24+cmp#0 ble @0x4c546..4a, subs/strb @0x4c54c..4e);
+ * epilogo sobre 0x10ea3e (dest via slot 0xfffff83c @0x4c550). B: idem
+ * con 0x10ea4d (curptr via slot 0xfffff8c4 @0x4c554) y 0x10ea3d
+ * (dest via slot 0xfffff848 @0x4c564). */
+static void stash_cursor_up1(InGameMenu *m)
+{
+    uint8_t cur;
+
+    if (m->g_10ea3b == 1) {                 /* ldrb+cmp/beq @0x4c52e..36 */
+        cur = m->g_10ea51;                  /* ldrb @0x4c544 */
+        if ((int)(int8_t)cur > 0)           /* lsls24/asrs24/cmp/ble @0x4c546..4a */
+            m->g_10ea51 = (uint8_t)(cur - 1); /* subs/strb @0x4c54c..4e */
+        m->g_10ea3e = stash_cursor_row(m->g_10ea51); /* 0x4c550..7e */
+    } else if (m->g_10ea3b == 2) {          /* cmp/beq @0x4c538..3e */
+        cur = m->g_10ea4d;                  /* ldrb @0x4c558 */
+        if ((int)(int8_t)cur > 0)           /* lsls/cmp/ble @0x4c55a..5e */
+            m->g_10ea4d = (uint8_t)(cur - 1); /* subs/strb @0x4c560..62 */
+        m->g_10ea3d = stash_cursor_row(m->g_10ea4d); /* 0x4c564..7e */
+    }
+}
+
+/* cursor -4 (LAB_0004c4a4, kc -1/0x32): gate 0x10ea3b (1 -> A, 2 -> B);
+ * si (s8)cur > 3 -> cur -= 4 (subs r1,#4 + cmp r0,#3 bgt @0x4c4c0..c8 /
+ * @0x4c4d2..da; SIN store en la rama ble @0x4c4ca/0x4c4dc); epilogo
+ * 0x10ea3e (A) / 0x10ea3d (B) sobre el cur vigente. */
+static void stash_cursor_up4(InGameMenu *m)
+{
+    uint8_t cur;
+
+    if (m->g_10ea3b == 1) {                 /* @0x4c4a8..b0 */
+        cur = m->g_10ea51;                  /* ldrb @0x4c4be */
+        if ((int)(int8_t)cur > 3)           /* cmp r0,#3 bgt @0x4c4c6..8 */
+            m->g_10ea51 = (uint8_t)(cur - 4); /* subs/strb @0x4c4c4..4e */
+        m->g_10ea3e = stash_cursor_row(m->g_10ea51); /* 0x4c550..7e */
+    } else if (m->g_10ea3b == 2) {          /* @0x4c4b2..b8 */
+        cur = m->g_10ea4d;                  /* ldrb @0x4c4d0 */
+        if ((int)(int8_t)cur > 3)           /* cmp/bgt @0x4c4d6..da */
+            m->g_10ea4d = (uint8_t)(cur - 4); /* subs/strb @0x4c4d6..62 */
+        m->g_10ea3d = stash_cursor_row(m->g_10ea4d); /* 0x4c564..7e */
+    }
+}
+
+/* cursor +1 (LAB_0004c582, kc -4/0x36): gate 0x10ea3b (1 -> A, 2 -> B).
+ * A: limite = (s8)uvar2 * 4 - 1 (lsls24/asrs22 = *4 @0x4c59a..9c, subs#1
+ * @0x4c5a0; uvar2 = pre-bloque; NOTA: <<2, distinto del >>2 de la unidad
+ * 5); si (s8)cur < limite -> cur += 1 (cmp/bge @0x4c5a8..aa, adds/strb
+ * @0x4c5ac..ae); epilogo 0x10ea3e @0x4c5b0..b8. B: count = (s8)*0x11ebc2
+ * (stashInvenMaxSize, ldrb @0x4c5c2 + sxtb @0x4c5c6..8); limite =
+ * (count/4 trunc)*4 - 1 (asrs/lsrs/adds/asrs + lsls#2 + subs#1
+ * @0x4c5ca..d6); si (s8)cur < limite -> cur += 1 (@0x4c5da..e0);
+ * epilogo 0x10ea3d @0x4c5e2..ea. */
+static void stash_cursor_down1(InGameMenu *m, int uvar2)
+{
+    uint8_t cur;
+    int limit;
+
+    if (m->g_10ea3b == 1) {                 /* @0x4c586..8e */
+        limit = (int)(int8_t)(uint8_t)uvar2 * 4 - 1; /* @0x4c59a..a0 */
+        cur = m->g_10ea51;                  /* ldrb @0x4c5a2 */
+        if ((int)(int8_t)cur < limit)       /* cmp r2,r1 bge @0x4c5a8..aa */
+            m->g_10ea51 = (uint8_t)(cur + 1); /* adds/strb @0x4c5ac..ae */
+        m->g_10ea3e = stash_cursor_row(m->g_10ea51); /* 0x4c5b0..b8/5ec..fc */
+    } else if (m->g_10ea3b == 2) {          /* @0x4c58e..96 */
+        if (m->cnt_11ebc2 == NULL)
+            return;                         /* AVISO: slot siempre valido */
+        limit = ((int)(int8_t)*m->cnt_11ebc2 / 4) * 4 - 1; /* @0x4c5ca..d6 */
+        cur = m->g_10ea4d;                  /* ldrb @0x4c5c4 */
+        if ((int)(int8_t)cur < limit)       /* cmp/bge @0x4c5da..dc */
+            m->g_10ea4d = (uint8_t)(cur + 1); /* adds/strb @0x4c5de..e0 */
+        m->g_10ea3d = stash_cursor_row(m->g_10ea4d); /* 0x4c5e2..fe */
+    }
+}
+
+/* cursor +4 (LAB_0004c4de, kc -2/0x38): gate 0x10ea3b (1 -> A, 2 -> B).
+ * A: limite = (s8)uvar2 * 4 - 4 (lsls24/asrs22 @0x4c4f6..f8, subs#4
+ * @0x4c4fc); si (s8)cur < limite -> cur += 4 (adds r4,#4 ANTES del cmp
+ * @0x4c504, cmp/blt @0x4c506..08, strb @0x4c5ae); epilogo 0x10ea3e.
+ * B: count = (s8)*0x11ebc2 (ldrb @0x4c514 + sxtb @0x4c518..1a); limite
+ * = count - 4 (subs#4 @0x4c51e, SIN division); si (s8)cur < limite ->
+ * cur += 4 (@0x4c522..26, strb @0x4c5e0); epilogo 0x10ea3d. */
+static void stash_cursor_down4(InGameMenu *m, int uvar2)
+{
+    uint8_t cur;
+    int limit;
+
+    if (m->g_10ea3b == 1) {                 /* @0x4c4e2..ea */
+        limit = (int)(int8_t)(uint8_t)uvar2 * 4 - 4; /* @0x4c4f6..fc */
+        cur = m->g_10ea51;                  /* ldrb @0x4c4fe */
+        if ((int)(int8_t)cur < limit)       /* cmp r2,r1 blt @0x4c506..08 */
+            m->g_10ea51 = (uint8_t)(cur + 4); /* adds/strb @0x4c504..ae */
+        m->g_10ea3e = stash_cursor_row(m->g_10ea51); /* 0x4c5b0..b8/5ec..fc */
+    } else if (m->g_10ea3b == 2) {          /* @0x4c4ec..f2 */
+        if (m->cnt_11ebc2 == NULL)
+            return;                         /* AVISO: slot siempre valido */
+        limit = (int)(int8_t)*m->cnt_11ebc2 - 4; /* subs#4 @0x4c51e */
+        cur = m->g_10ea4d;                  /* ldrb @0x4c516 */
+        if ((int)(int8_t)cur < limit)       /* cmp r2,r4 blt @0x4c524..26 */
+            m->g_10ea4d = (uint8_t)(cur + 4); /* adds/strb @0x4c522..e0 */
+        m->g_10ea3d = stash_cursor_row(m->g_10ea4d); /* 0x4c5e2..fe */
+    }
+}
+
+/* select (LAB_0004c600, kc -5/0x35): gate 0x10ea3b (1 -> A, 2 -> B).
+ * A: off = (s8)0x10ea51 * 0x6a (ldrb+sxtb+muls @0x4c61c..22); id =
+ * ldrsh [r5 + off] con r5 = base del tab (pre-bloque); id < 0 -> return
+ * SIN play (@0x4c62a..2e); si no: *0x10eddc = 1 (str r2 con r2 = (s8)sel
+ * = 1 @0x4c634) y *(int*)0x10ea58 = base + off (adds/str @0x4c624..36).
+ * B: off = (s8)0x10ea4d * 0x6a (ldrsb+muls @0x4c642..46); id = ldrsh
+ * [off + **(0x7977c)] con **(0x7977c) = 0x11ebc4 (stashItemInven);
+ * id < 0 -> return (@0x4c64c..50); si no: *(int*)0x10ea58 = 0x11ebc4 +
+ * off (adds/str @0x4c654..58) y *0x10eddc = 1 (movs r3,#1 @0x4c65a..5c).
+ * Comun @0x4c65e..66: setButtonInfoIndex(0) (bl 0x39b5c) +
+ * setDrawItemInfoStartY(0x3e) (bl 0x39e04; 0x10eaf8, NO 0x3cba0). */
+static void stash_select(InGameMenu *m, const uint8_t *base, int sym)
+{
+    int off, id;
+
+    if (m->g_10ea3b == 1) {                 /* ldrb+sxtb @0x4c604..0a */
+        if (base == NULL)
+            return;                         /* AVISO: tab invalido -> r5 = 0 */
+        off = (int)(int8_t)m->g_10ea51 * 0x6a; /* @0x4c61c..22 */
+        id = (int16_t)((uint16_t)base[off] | /* ldrsh [r5,r0] @0x4c628 */
+                       ((uint16_t)base[off + 1] << 8));
+        if (id < 0)                     /* cmp r1,#0 bge @0x4c62a..2e */
+            return;                     /* b 0x4c7de */
+        m->g_10eddc = 1;                /* str r2,(s8)sel=1 @0x4c634 */
+        m->g_10ea58 = sym + 0x6a * (int)(int8_t)m->g_10ea51; /* @0x4c624..36 */
+    } else if (m->g_10ea3b == 2) {          /* @0x4c60e..14 */
+        if (m->base_11ebc4 == NULL)
+            return;                         /* AVISO: slot siempre valido */
+        off = (int)(int8_t)m->g_10ea4d * 0x6a; /* ldrsb+muls @0x4c642..46 */
+        id = (int16_t)((uint16_t)m->base_11ebc4[off] | /* ldrsh [r1,r2] @0x4c64a */
+                       ((uint16_t)m->base_11ebc4[off + 1] << 8));
+        if (id < 0)                     /* cmp/bge @0x4c64c..50 */
+            return;                     /* b 0x4c7de */
+        m->g_10ea58 = 0x11ebc4 + 0x6a * (int)(int8_t)m->g_10ea4d; /* @0x4c654..58 */
+        m->g_10eddc = 1;                /* movs r3,#1; str @0x4c65a..5c */
+    } else {
+        return;                         /* b 0x4c7de @0x4c612 */
+    }
+    m->button_info_index = 0;               /* movs r0,#0; bl 0x39b5c @0x4c65e..60 */
+    do_set_draw_item_info_start_y(m, 0x3e); /* movs r0,#0x3e; bl 0x39e04 @0x4c664..66 */
+}
+
+/* salida (LAB_0004c6bc, kc 0x30/-0x10): 0x10ea3e = 0 (strb r4 @0x4c6c4,
+ * r4 = 0 @0x4c6be), 0x10ea51 = 0 (strb @0x4c6ca), 0x10ea4d = 0 (strb
+ * @0x4c6d0); setGameStatusGamePlaying(1) (movs r0,#1 @0x4c6c0; bl 0x5a8c4
+ * @0x4c6d2); setGamePlayStatus(2) (movs r0,#2; bl 0x32850 @0x4c6d6..d8);
+ * play(0x1c, 0) (movs r0,#0x1c; adds r1,r4,#0; bl 0x68a20 @0x4c6dc..e0). */
+static void stash_exit(InGameMenu *m)
+{
+    m->g_10ea3e = 0;                        /* movs r4,#0; strb @0x4c6be..c4 */
+    m->g_10ea51 = 0;                        /* strb @0x4c6ca */
+    m->g_10ea4d = 0;                        /* strb @0x4c6d0 */
+    do_set_game_status_game_playing(m, 1);  /* movs r0,#1; bl 0x5a8c4 @0x4c6c0..d2 */
+    m->pending_play_status = 2;             /* movs r0,#2; bl 0x32850 @0x4c6d6..d8 */
+    do_play(m, 0x1c, 0);                    /* movs r0,#0x1c; r1=0 @0x4c6dc..e0 */
+}
+
+/* ciclo de tab (kc 0x33, @0x4c6e6): gate *(u8*)0x10e989 == 0 -> return
+ * (ldrb/cmp/bne @0x4c6ea..f0, slot 0xfffff7cc). r0 = (s8)tab de ENTRADA
+ * (sxtb @0x4c3b0..b2, preservado por el dispatch): 1 -> 0x10ea3a = 2
+ * (movs r2,#2 @0x4c702), 2 -> 0 (movs @0x4c706), 0 -> 1 (movs @0x4c6fa);
+ * otro tab: SIN escritura a 0x10ea3a (b 0x4c70a con r2 = 1). Cola comun
+ * con la salida parcial: 0x10ea3e = 0 (strb @0x4c70e..10) y 0x10ea51 = 0
+ * (strb r2 @0x4c778 via b 0x4c716..78; NO toca 0x10ea4d ni 0x10ea3d). */
+static void stash_tab_cycle(InGameMenu *m, int tab)
+{
+    if (m->g_10e989 == 0)               /* ldrb+cmp/bne @0x4c6ea..f0 */
+        return;                         /* b 0x4c7de */
+    if (tab == 1)                       /* cmp r0,#1 beq @0x4c6f2..f4 */
+        m->g_10ea3a = 2;                /* movs r2,#2; strb @0x4c702..08 */
+    else if (tab == 2)                  /* cmp r0,#2 beq @0x4c6f6..f8 */
+        m->g_10ea3a = 0;                /* movs r2,#0 @0x4c706..08 */
+    else if (tab == 0)                  /* cmp r0,#0 beq @0x4c6fc..fe */
+        m->g_10ea3a = 1;                /* movs r2,#1 @0x4c6fa */
+    m->g_10ea3e = 0;                    /* movs r2,#0; strb @0x4c70e..10 */
+    m->g_10ea51 = 0;                    /* strb r2,[r3] @0x4c778 */
+}
+
+/* toggle de sub-lista (kc 0x39, @0x4c720): t = *(u8*)0x10e989 (ldrb
+ * @0x4c724); nuevo = (t == 0) ? 1 : 0 (rsbs/adcs @0x4c726..28); store
+ * nuevo (strb @0x4c72a); 0x10ea3b = ((nuevo == 0) ? 1 : 0) + 1 =
+ * (nuevo == 0) ? 2 : 1 (rsbs/adcs/adds#1/strb @0x4c72c..36 via slot
+ * 0xfffff878 -> 0x10ea3b); 0x10ea51 = 0 (strb r4 @0x4c73c), 0x10ea4d = 0
+ * (strb @0x4c742), 0x10ea3e = 0 (strb @0x4c748), 0x10ea3d = 0 (strb
+ * @0x4c74e via slot 0xfffff848). */
+static void stash_toggle(InGameMenu *m)
+{
+    int t = m->g_10e989;                    /* ldrb @0x4c724 */
+    int nt = (t == 0) ? 1 : 0;              /* rsbs/adcs @0x4c726..28 */
+
+    m->g_10e989 = (uint8_t)nt;              /* strb @0x4c72a */
+    m->g_10ea3b = (uint8_t)(((nt == 0) ? 1 : 0) + 1); /* @0x4c72c..36 */
+    m->g_10ea51 = 0;                        /* strb r4 @0x4c73c */
+    m->g_10ea4d = 0;                        /* strb @0x4c742 */
+    m->g_10ea3e = 0;                        /* strb @0x4c748 */
+    m->g_10ea3d = 0;                        /* strb @0x4c74e */
+}
+
+/* pagina -0x10 (kc 0x2a, @0x4c752): sub-selector *(u8*)0x10ea3b (ldrb
+ * @0x4c756, sxtb @0x4c758..5a): 1 -> curptr = 0x10ea51 (slot 0xfffff818
+ * @0x4c760), 2 -> 0x10ea4d (slot 0xfffff8c4 @0x4c768), otro -> return
+ * (bne 0x4c7de @0x4c766). cur = *curptr (ldrb @0x4c76c); si (s8)cur <=
+ * 0xf -> return (lsls/asrs/cmp/ble @0x4c76e..74); si no cur = (u8)(cur
+ * - 0x10) (subs/strb @0x4c776..78). SIN epilogo (b 0x4c7de @0x4c77a). */
+static void stash_page_up(InGameMenu *m)
+{
+    uint8_t *curp;
+
+    if (m->g_10ea3b == 1)               /* cmp r1,#1 bne @0x4c75c..5e */
+        curp = &m->g_10ea51;            /* ldr 0xfffff818 @0x4c760 */
+    else if (m->g_10ea3b == 2)          /* cmp r2,#2 bne @0x4c764..66 */
+        curp = &m->g_10ea4d;            /* ldr 0xfffff8c4 @0x4c768 */
+    else
+        return;                         /* b 0x4c7de */
+    if ((int)(int8_t)*curp <= 0xf)      /* ldrb/lsls/asrs/cmp/ble @0x4c76c..74 */
+        return;                         /* b 0x4c7de */
+    *curp = (uint8_t)(*curp - 0x10);    /* subs/strb @0x4c776..78 */
+}
+
+/* pagina +0x10 (kc 0x23, @0x4c77c): sub-selector *(u8*)0x10ea3b (ldrb
+ * @0x4c780): 1 -> count por tab de ENTRADA (r0 = cVar1: 0x34 ->
+ * 0x122e06 @0x4c79c, 0x36 -> 0x120644 @0x4c7a0, 0 -> 0x123b48 @0x4c798,
+ * invalido -> r2 = 0 @0x4c792 sin deref) y curptr = 0x10ea51 (slot
+ * 0xfffff818 @0x4c7a6); 2 -> count = *(u8*)0x11ebc2 (ldrb @0x4c7ca) y
+ * curptr = 0x10ea4d (slot 0xfffff8c4 @0x4c7c0); otro -> return. Gate:
+ * si (s8)cur >= (s8)count - 0x10 -> return (subs/cmp/bge @0x4c7ae..b8 /
+ * @0x4c7d2..d8); si no cur = (u8)(cur + 0x10) (adds/strb @0x4c7da..dc).
+ * SIN epilogo (0x4c7de = pop). */
+static void stash_page_down(InGameMenu *m, int tab)
+{
+    const uint8_t *cnt = NULL;
+    int count, cur;
+
+    if (m->g_10ea3b == 1) {             /* cmp r1,#1 bne @0x4c786..88 */
+        if (tab == 1)                   /* cmp r0,#1 beq @0x4c78a..8c */
+            cnt = m->cnt_122e06;        /* ldr 0xfffff5f4 @0x4c79c */
+        else if (tab == 2)              /* cmp r0,#2 beq @0x4c78e..90 */
+            cnt = m->cnt_120644;        /* ldr 0xfffff45c @0x4c7a0 */
+        else if (tab == 0)              /* movs r2,#0; cmp/bne @0x4c792..96 */
+            cnt = m->cnt_123b48;        /* ldr 0xfffff444 @0x4c798 */
+        count = (cnt != NULL) ? (int)(int8_t)*cnt : 0; /* ldrb+sxtb @0x4c7a4..aa */
+        cur = m->g_10ea51;              /* ldrb @0x4c7b0 */
+        if ((int)(int8_t)cur >= count - 0x10) /* subs/cmp/bge @0x4c7ae..b8 */
+            return;                     /* b 0x4c7de */
+        m->g_10ea51 = (uint8_t)(cur + 0x10); /* adds/strb @0x4c7da..dc */
+        return;                         /* b 0x4c7da..de */
+    }
+    if (m->g_10ea3b != 2)               /* cmp r2,#2 bne @0x4c7bc..be */
+        return;                         /* b 0x4c7de */
+    if (m->cnt_11ebc2 == NULL)
+        return;                         /* AVISO: slot siempre valido */
+    count = (int)(int8_t)*m->cnt_11ebc2; /* ldrb/lsls/asrs @0x4c7ca..d0 */
+    cur = m->g_10ea4d;                  /* ldrb @0x4c7c8 */
+    if ((int)(int8_t)cur >= count - 0x10) /* subs/cmp/bge @0x4c7d2..d8 */
+        return;                         /* b 0x4c7de */
+    m->g_10ea4d = (uint8_t)(cur + 0x10); /* adds/strb @0x4c7da..dc */
+}
+
+void ingamemenu_stash_key(InGameMenu *m)
+{
+    const uint8_t *cnt;
+    const uint8_t *base;
+    int sym, uvar2, status, kc, tab;
+
+    /* pre-bloque @0x4c3a6..12: r3 = ancla GOT 0x89eb4 (word(ELF 0x3c66c)
+     * + 0x4c3ae); tab = (s8)*0x10ea3a (ldrb+sxtb @0x4c3ae..b2); lista
+     * activa como la unidad 5 y uvar2 = (u8)((s8)*count / 4) (division C
+     * truncada @0x4c3c4..d4 + mascara u8; tab invalido -> r5 = 0,
+     * uvar2 = 0 @0x4c410..12). */
+    tab = (int)(int8_t)m->g_10ea3a;
+    sym = iteminven_active_base(m, tab, &cnt, &base);
+    if (base != NULL)                       /* ldr r5,[r3,r2] @0x4c40c..12 */
+        uvar2 = (uint8_t)((int)(int8_t)*cnt / 4);
+    else
+        uvar2 = 0;
+
+    status = m->g_10eddc;                   /* ldr r2,[r7] @0x4c418..1a */
+    if (status == 1) {                      /* beq 0x4c428 */
+        do_biw_key(m);                      /* bl 0x450f4 @0x4c428 */
+        return;                             /* b 0x4c7de */
+    }
+    if (status != 2 && status != 0)         /* cmp #2/#0 @0x4c41e..26 */
+        return;                             /* b 0x4c7de */
+    if (m->bkey_1066f8 == NULL || *m->bkey_1066f8 == 0)
+        return;                             /* ldrb+cmp @0x4c432..38 */
+    m->g_10eddc = 0;                        /* movs r4,#0; str @0x4c43c..3e */
+    if (m->keycode_1066f4 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    kc = *m->keycode_1066f4;                /* ldr r2,[r2] @0x4c440..42 */
+
+    if (kc == 0x30 || kc == -0x10) {        /* cmp beq @0x4c444..48 / adds #0x10 beq @0x4c460..66 */
+        stash_exit(m);                      /* LAB_0004c6bc */
+        return;                             /* b 0x4c7de @0x4c6e4 */
+    }
+    if (kc == -3 || kc == 0x34) {           /* adds r4,r2,#3 beq @0x4c44c / cmp beq @0x4c47e..80 */
+        stash_cursor_up1(m);                /* LAB_0004c52a */
+        return;
+    }
+    if (kc == -5 || kc == 0x35) {           /* adds r0,r2,#5 beq @0x4c454 / b @0x4c496 */
+        stash_select(m, base, sym);         /* LAB_0004c600 */
+        return;
+    }
+    if (kc == -4 || kc == 0x36) {           /* adds r4,r2,#5 bgt @0x4c45a..5e / cmp beq @0x4c48e..92 */
+        stash_cursor_down1(m, uvar2);       /* LAB_0004c582 */
+        return;
+    }
+    if (kc == -2 || kc == 0x38) {           /* adds r4,#1 blt @0x4c46c..6e / cmp beq @0x4c498..9a */
+        stash_cursor_down4(m, uvar2);       /* LAB_0004c4de */
+        return;
+    }
+    if (kc == -1 || kc == 0x32) {           /* adds r4,#1 beq @0x4c468..6a / cmp beq @0x4c484..86 */
+        stash_cursor_up4(m);                /* LAB_0004c4a4 */
+        return;
+    }
+    if (kc == 0x23) {                       /* cmp/beq @0x4c470..74 */
+        stash_page_down(m, tab);            /* LAB_0004c77c */
+        return;
+    }
+    if (kc == 0x2a) {                       /* cmp/beq @0x4c476..7c */
+        stash_page_up(m);                   /* LAB_0004c752 */
+        return;
+    }
+    if (kc == 0x31) {                       /* ble 0x4c48c @0x4c488 */
+        do_sort_all_item_inven(m, 1);       /* movs r0,#1; bl 0x75b78 @0x4c718..1a */
+        return;                             /* b 0x4c7de @0x4c71e */
+    }
+    if (kc == 0x33) {                       /* b 0x4c6e6 @0x4c48a */
+        stash_tab_cycle(m, tab);            /* LAB_0004c6e6 */
+        return;
+    }
+    if (kc == 0x39) {                       /* cmp/beq @0x4c49c..a2 */
+        stash_toggle(m);                    /* LAB_0004c720 */
+        return;
+    }
+    /* default: epilogo @0x4c7de (pop), sin efecto. */
+}

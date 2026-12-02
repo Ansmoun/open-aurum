@@ -31,6 +31,10 @@
  *   ingm iitouch <tx> <ty> <tstate> <pad> <tab> <a3b> <a51> <eddc>
  *              <sA> <sB> <sW> <sH> <c0> <c1> <c2> <id0> <id1> <id2>
  *
+ * Modo unidad 7 (inGameMenuStashKey @0x4c3a4):
+ *   ingm stashkey <status> <bkey> <kc> <tab> <a3b> <a51> <a4d> <e989>
+ *              <c0> <c1> <c2> <smax> <id0> <id1> <id2> <sid>
+ *
  *   tx/ty/tstate: struct touch *(0x1066d0) (readyTouchPress @0x32d60
  *   = (tstate != 0)). pad: isPad() @0x7c090 (0 = no pad).
  *   tab: 0x10ea3a (lista activa: 0=records, 1=stuff, 2=card). a3b:
@@ -40,6 +44,16 @@
  *   c0/c1/c2: counts (s8) de las 3 paginas. id0/id1/id2: i16 inyectado
  *   en base_p + k*0x6a para TODO k = -128..127 (cualquier ldrsh
  *   [base + (s8)cur*0x6a] del original devuelve el mismo id).
+ *
+ *   (unidad 7) status: 0x10eddc inicial (gate 1 -> buttonInfoWindowKey).
+ *   bkey/kc: **(0x1066f8) y **(0x1066f4). tab: 0x10ea3a (u8, leido como
+ *   s8; tab de ENTRADA para 0x33 y 0x23). a3b: 0x10ea3b (sub-lista: 1 =
+ *   cursor A 0x10ea51, 2 = cursor B 0x10ea4d, otro = return). a51/a4d:
+ *   cursores A/B. e989: 0x10e989 (toggle del kc 0x39, gate del 0x33).
+ *   c0/c1/c2: counts (s8) de las 3 paginas. smax: stashInvenMaxSize
+ *   0x11ebc2 (u8, leido como s8). id0/id1/id2: i16 por pagina en base +
+ *   (s8)a51*0x6a. sid: i16 en stashItemInven 0x11ebc4 en TODOS los
+ *   offsets k*0x6a (k = -128..127) para el select B.
  *
  *   tab: 0x10ea3a (lista activa: 0=records, 1=stuff, 2=card).
  *   a3b: 0x10ea3b (gate u8 de cursores/select/change).
@@ -121,6 +135,92 @@ static unsigned char g_ebase[0x8000];   /* margen 0x4000: (s8)a3e*0x6a +/- */
  * original el count (s8) vive en base-2 (0x123b48/0x122e06/0x120644).
  * Margen 0x4000 para offsets (s8)a51*0x6a negativos. */
 static unsigned char g_iipage[3][0x8000];
+
+/* ---- modo unidad 7 (inGameMenuStashKey @0x4c3a4) ----
+ * stashItemInven 0x11ebc4 (64 records de 0x6a) + stashInvenMaxSize
+ * 0x11ebc2; margen 0x4000 para offsets (s8)a4d*0x6a negativos. */
+static unsigned char g_stash[0x8000];
+static unsigned char g_smax;
+
+/* ingm stashkey <status> <bkey> <kc> <tab> <a3b> <a51> <a4d> <e989>
+ *              <c0> <c1> <c2> <smax> <id0> <id1> <id2> <sid> */
+static int run_stashkey_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[16], i, p, k;
+
+    if (argc != 18) {
+        fprintf(stderr, "uso: %s stashkey status bkey kc tab a3b a51 a4d "
+                "e989 c0 c1 c2 smax id0 id1 id2 sid\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 16; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[0] < -0x8000 || v[0] > 0x7fff ||
+        v[1] < 0 || v[1] > 0xff ||
+        v[2] < -0x8000 || v[2] > 0x7fff ||
+        v[3] < 0 || v[3] > 0xff || v[4] < 0 || v[4] > 0xff ||
+        v[5] < 0 || v[5] > 0xff || v[6] < 0 || v[6] > 0xff ||
+        v[7] < 0 || v[7] > 0xff ||
+        v[8] < 0 || v[8] > 0xff || v[9] < 0 || v[9] > 0xff ||
+        v[10] < 0 || v[10] > 0xff || v[11] < 0 || v[11] > 0xff ||
+        v[12] < -0x8000 || v[12] > 0x7fff ||
+        v[13] < -0x8000 || v[13] > 0x7fff ||
+        v[14] < -0x8000 || v[14] > 0x7fff ||
+        v[15] < -0x8000 || v[15] > 0x7fff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    for (p = 0; p < 3; p++) {
+        unsigned char *base = g_iipage[p] + 0x4000;
+        int off = (int)(int8_t)(unsigned char)v[5] * 0x6a;
+
+        memset(g_iipage[p], 0, sizeof g_iipage[p]);
+        base[-2] = (unsigned char)v[8 + p];
+        *(int16_t *)(base + off) = (int16_t)v[12 + p];
+    }
+    memset(g_stash, 0, sizeof g_stash);
+    for (k = -128; k < 128; k++)
+        *(int16_t *)(g_stash + 0x4000 + k * 0x6a) = (int16_t)v[15];
+    g_smax = (unsigned char)v[11];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->g_10eddc = v[0];
+    m->bkey_1066f8 = &g_bkey_1066f8;
+    m->keycode_1066f4 = &g_keycode_1066f4;
+    g_bkey_1066f8 = (unsigned char)v[1];
+    g_keycode_1066f4 = v[2];
+    m->g_10ea3a = (uint8_t)v[3];
+    m->g_10ea3b = (uint8_t)v[4];
+    m->g_10ea51 = (uint8_t)v[5];
+    m->g_10ea4d = (uint8_t)v[6];
+    m->g_10e989 = (uint8_t)v[7];
+    m->cnt_123b48 = g_iipage[0] + 0x3ffe;
+    m->rec_123b4a = g_iipage[0] + 0x4000;
+    m->cnt_122e06 = g_iipage[1] + 0x3ffe;
+    m->base_122e08 = g_iipage[1] + 0x4000;
+    m->cnt_120644 = g_iipage[2] + 0x3ffe;
+    m->base_120646 = g_iipage[2] + 0x4000;
+    m->cnt_11ebc2 = &g_smax;
+    m->base_11ebc4 = g_stash + 0x4000;
+
+    ingamemenu_stash_key(m);
+
+    printf("eddc=%d a3a=%u a3b=%u a3d=%u a3e=%u a51=%u a4d=%u e989=%u "
+           "ptr=%d diy=%d binfo=%d\n",
+           m->g_10eddc, m->g_10ea3a, m->g_10ea3b, m->g_10ea3d, m->g_10ea3e,
+           m->g_10ea51, m->g_10ea4d, m->g_10e989, m->g_10ea58,
+           m->draw_item_info_start_y, m->button_info_index);
+    printf("sortn=%d sortp=%d biw=%d pstat=%d gpstat=%d play=%d,%d,%d\n",
+           m->sort_all_item_inven_count, m->sort_all_item_inven_param,
+           m->biw_key_count, m->pending_play_status,
+           m->pending_game_playing_status, m->play_count,
+           m->last_play_id, m->last_play_flag);
+    ingamemenu_free(m);
+    return 0;
+}
 
 static int run_touch_mode(int argc, char **argv)
 {
@@ -454,6 +554,8 @@ int main(int argc, char **argv)
         return run_iikey_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "iitouch") == 0)
         return run_iitouch_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "stashkey") == 0)
+        return run_stashkey_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

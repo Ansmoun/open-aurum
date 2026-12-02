@@ -39,7 +39,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x106978 | - Para i == 0x49 (73) y 0x46 (70) el sufijo depende de *(0x106978): (+2) |
 | 0x106980 | - gate byte id 0x30 = **0x106980** (no 0x11BBEC). (+1) |
 | 0x10e988 | M3 unidad 1: S2 struct (0x10e988, base usada por casos 0x21/0x22 de changeInGameMenu @0x3cbb0; S2[0]=0 si status==0x21). (+1) |
-| 0x10e989 | M3 unidad 1: bytes 0x10e989/0x10e98a/0x10e98b del menu in-game (caso 6: 0x10e98a -> 0x10ea3e; caso 0: 0x10e98b=0; GOT 0x79eb4; port/src/ingamemenu.c). (+1) |
+| 0x10e989 | M3 unidad 1: bytes 0x10e989/0x10e98a/0x10e98b del menu in-game (caso 6: 0x10e98a -> 0x10ea3e; caso 0: 0x10e98b=0; GOT 0x79eb4; port/src/ingamemenu.c). Inven u25: toggle de sub-lista stash (kc 0x39 lo niega @0x4c726..2a y gatea el ciclo 0x33 @0x4c6ea; port/src/ingamemenu.c). (+2) |
 | 0x10e98a | M3 unidad 1: ver 0x10e989 (copiado a 0x10ea3e en casos 6/0x1c). (+1) |
 | 0x10e98b | M3 unidad 1: ver 0x10e989 (puesto a 0 en caso 0). (+2) |
 | 0x10e998 | /* heroSel @0x10e998 (GOT 0x796ac), dialogImgNumber, tmpHeroUnit y los |
@@ -53,25 +53,25 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10e9d1 | M3 unidad 1: ver 0x10e9d0. (+1) |
 | 0x10e9d2 | M3 unidad 1: ver 0x10e9d0. (+1) |
 | 0x10e9d3 | M3 unidad 1: ver 0x10e9d0. (+1) |
-| 0x10ea3a | M3 unidad 1: bytes de estado del menu in-game 0x10ea3a..0x10ea3e (0x10ea3d/0x10ea3c init flags, 0x10ea3e selector; jumptable @0x2cbd0 de changeInGameMenu @0x3cbb0; port/src/ingamemenu.c).  (+3) |
-| 0x10ea3b | M3 unidad 1: ver 0x10ea3a.  (+3) |
+| 0x10ea3a | M3 unidad 1: bytes de estado del menu in-game 0x10ea3a..0x10ea3e (0x10ea3d/0x10ea3c init flags, 0x10ea3e selector; jumptable @0x2cbd0 de changeInGameMenu @0x3cbb0; port/src/ingamemenu.c).  Inven u25: tab de ENTRADA del stashKey (sxtb @0x4c3b0; ciclo 0x33 1->2/2->0/0->1 @0x4c6f2..08; port/src/ingamemenu.c). (+4) |
+| 0x10ea3b | M3 unidad 1: ver 0x10ea3a.  Inven u25: sub-lista del stashKey (1 = cursor A 0x10ea51, 2 = cursor B 0x10ea4d; kc 0x39 la pone a (nuevo==0)?2:1 @0x4c72c..36; port/src/ingamemenu.c). (+4) |
 | 0x10ea3c | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
-| 0x10ea3d | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
-| 0x10ea3e | M3 unidad 1: ver 0x10ea3a (selector de pestana/submenu; caso 1=3, caso 0=0). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lo tabula con wraps (0->3 / 3->0, ldrb+strb @0x3079a..dc) y lo usa como indice de stat en el gasto (ldrsb+cmp #3 bhi @0x307fe..02; case_uqi tabla 0x3080a..0d).  (+3) |
+| 0x10ea3d | M3 unidad 1: ver 0x10ea3a (init flag). Inven u25: epilogo del cursor B del stashKey (0x10ea3d = (u8)((s8)0x10ea4d % 16) @0x4c5e2..fe; kc 0x39 la cera @0x4c74e; port/src/ingamemenu.c). (+2) |
+| 0x10ea3e | M3 unidad 1: ver 0x10ea3a (selector de pestana/submenu; caso 1=3, caso 0=0). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lo tabula con wraps (0->3 / 3->0, ldrb+strb @0x3079a..dc) y lo usa como indice de stat en el gasto (ldrsb+cmp #3 bhi @0x307fe..02; case_uqi tabla 0x3080a..0d).  Inven u25: epilogo del cursor A del stashKey (0x10ea3e = (u8)((s8)0x10ea51 % 16) @0x4c566..7e; salida/0x33/0x39 la cera; port/src/ingamemenu.c). (+4) |
 | 0x10ea3f | M3 unidad 2: inGameMenuTabStatus (byte): case E de inGameMenuCharInfoKey @0x30738 (ELF): ldrb @0x30840; 0 -> compara 4 pares de stats (ldrsh @0x30850..9e) y llama changeInGameMenu(0x1c) @0x308ba o setPopupInfo @0x308b2; 2 -> 0 (strb @0x308c2); tras toda rama play(0x1c,0) @0x308c8. (+1) |
 | 0x10ea4a | M3 unidad 1: bytes 0x10ea4a..0x10ea51 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
 | 0x10ea4b | M3 unidad 1: ver 0x10ea4a. (+1) |
-| 0x10ea4d | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch @ELF 0x37510 rect2 (compra) lo CERO @0x3765a; port/src/shop.c. (+1) |
+| 0x10ea4d | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch @ELF 0x37510 rect2 (compra) lo CERO @0x3765a; port/src/shop.c. Inven u25: cursor B del stashKey (**GOT 0x79778; limites B = (s8)0x11ebc2-4 / trunc4*4-1; salida/0x39 lo cera @0x4c6d0/0x4c742; port/src/ingamemenu.c). (+2) |
 | 0x10ea4e | M3 unidad 1: ver 0x10ea4a (caso 2: indice 0). Tienda unidad 2: shopTouch grid tab1 escribe idx=(u8)(i+floor16((s8)a51)*16) @0x3779c; port/src/shop.c.  (+3) |
 | 0x10ea4f | M3 unidad 1: ver 0x10ea4a. (+1) |
 | 0x10ea50 | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch grid tab1 escribe idx @0x377a2 (junto a 0x10ea4e); port/src/shop.c.  (+3) |
-| 0x10ea51 | M3 unidad 1: ver 0x10ea4a (caso 2: indice de records 0x123b4a).  (+3) |
+| 0x10ea51 | M3 unidad 1: ver 0x10ea4a (caso 2: indice de records 0x123b4a).  Inven u25: cursor A del stashKey (**GOT 0x796cc; limites A = (s8)uvar2*4-1/-4 via lsls24/asrs22; epilogo 0x10ea3e; port/src/ingamemenu.c). (+4) |
 | 0x10ea54 | M3 unidad 1: u16 de trabajo del menu in-game (caso 1: *(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)0x10ea3e; 0x10ea54 u16 en jumptable @0x2cbd0; port/src/ingamemenu.c). (+1) |
-| 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). Tienda unidad 1: shopKey @ELF 0x36f00 ACCION escribe base+idx*0x6a (tab1, str r5 @0x372bc) o idx*0x6a+ptr (tab2 sel 3/4, @0x3733e/@0x37312; port/src/shop.c).  (+4) |
+| 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). Tienda unidad 1: shopKey @ELF 0x36f00 ACCION escribe base+idx*0x6a (tab1, str r5 @0x372bc) o idx*0x6a+ptr (tab2 sel 3/4, @0x3733e/@0x37312; port/src/shop.c).  Inven u25: select del stashKey escribe base + 0x6a*(s8)cur (A: base del tab; B: literal 0x11ebc4 + off @0x4c654..58; port/src/ingamemenu.c). (+5) |
 | 0x10eaf0 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab2: setDrawItemInfoStartY2 @0x2cba0 escribe 0x3e; slots GOT 0x793d8; port/src/shop.c). (+1) |
-| 0x10eaf8 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab1: setDrawItemInfoStartY @0x29e04 escribe 0x3e; slot GOT 0x793d4; port/src/shop.c). (+2) |
+| 0x10eaf8 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab1: setDrawItemInfoStartY @0x29e04 escribe 0x3e; slot GOT 0x793d4; port/src/shop.c). Inven u25: select del stashKey llama setDrawItemInfoStartY(0x3e) @0x39e04 (bl 0x4c666; NO 0x3cba0; port/src/ingamemenu.c). (+3) |
 | 0x10eb04 | Tienda unidad 1: int indice de button-info (shopKey @ELF 0x36f00 ACCION: setButtonInfoIndex @0x29b5c escribe 0; slot GOT 0x793d0; port/src/shop.c). (+1) |
-| 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). Tienda unidad 1: shopKey lo CERO antes del dispatcher (strb @0x36f92) y lo pone a 1 en ACCION exitosa (str r3 @0x372a2 y tab2); el gate st==1 lo lee como estado de popup (port/src/shop.c).  (+4) |
+| 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). Tienda unidad 1: shopKey lo CERO antes del dispatcher (strb @0x36f92) y lo pone a 1 en ACCION exitosa (str r3 @0x372a2 y tab2); el gate st==1 lo lee como estado de popup (port/src/shop.c).  Inven u25: stashKey lo cera antes del dispatcher (str r4 @0x4c43e) y lo pone a 1 en select (str r2/r3 @0x4c634/0x4c65c); gate st==1 -> buttonInfoWindowKey @0x450f4 (port/src/ingamemenu.c). (+5) |
 | 0x10ede8 | *                                 counter 0x10ede8 += 1 en TODOS los estados (+3) |
 | 0x10edec | int game_menu_status;        /* 0x10edec (GOT 0x8969c) */ |
 | 0x10edf0 | unsigned char cursor;        /* 0x10edf0 (GOT 0x8925c) */ |
@@ -98,12 +98,12 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11d9ef | M3 unidad 1: byte check caso 0x15 rama 3: (s8)0x11d9ef > 0 (port/src/ingamemenu.c). (+1) |
 | 0x11d9f0 | M3 unidad 1: ptr caso 0x15 rama 3: item actual = 0x11d9f0 (port/src/ingamemenu.c). (+1) |
 | 0x11ebc4 | M3 unidad 1: i16 check caso 0x1b: si (s16)0x11ebc4 >= 0, ptr = 0x11ebc4 direccion (port/src/ingamemenu.c). (+1) |
-| 0x120644 | Tienda unidad 1: count (byte, s8) de la base de items 0x120646 (pagina 2 de tienda); shopKey @ELF 0x36f00: cnt = (u8)(((s8)c + ((s8)c>>31 & 3)) >> 2); pool 0x371cc..0x3750c; port/src/shop.c.  (+3) |
-| 0x120646 | Tienda unidad 1: base de items de 0x6a bytes, i16[0]=id (pagina 2 de tienda); shopKey ACCION tab1 lee (s16)[idx*0x6a] y sale si <0; port/src/shop.c.  (+3) |
-| 0x122e06 | Tienda unidad 1: count (byte, s8) de la base de items 0x122e08 (pagina 1 de tienda); ver 0x120644 (port/src/shop.c).  (+3) |
-| 0x122e08 | Tienda unidad 1: base de items de 0x6a bytes, i16[0]=id (pagina 1 de tienda); ver 0x120646 (port/src/shop.c).  (+3) |
-| 0x123b48 | Tienda unidad 1: count (byte, s8) de la base de records 0x123b4a (pagina 0 de tienda); ver 0x120644 (port/src/shop.c).  (+3) |
-| 0x123b4a | M3 unidad 1: base de records de 0x6a bytes (caso 2: *(int*)0x10ea58 = 0x123b4a + 0x6a*(s8)0x10ea51; port/src/ingamemenu.c). Tienda unidad 1: pagina 0 de shopKey @ELF 0x36f00 (ldr r5 @0x36f4a via GOT; port/src/shop.c).  (+3) |
+| 0x120644 | Tienda unidad 1: count (byte, s8) de la base de items 0x120646 (pagina 2 de tienda); shopKey @ELF 0x36f00: cnt = (u8)(((s8)c + ((s8)c>>31 & 3)) >> 2); pool 0x371cc..0x3750c; port/src/shop.c.  Inven u25: count del tab2 en el pre-bloque (uvar2 = (u8)((s8)c/4)) y en la pagina +0x10 del stashKey @0x4c7a0 (port/src/ingamemenu.c). (+4) |
+| 0x120646 | Tienda unidad 1: base de items de 0x6a bytes, i16[0]=id (pagina 2 de tienda); shopKey ACCION tab1 lee (s16)[idx*0x6a] y sale si <0; port/src/shop.c.  Inven u25: base del tab2 en el pre-bloque y select A del stashKey (ldrsh [r5 + (s8)cur*0x6a] @0x4c628; port/src/ingamemenu.c). (+4) |
+| 0x122e06 | Tienda unidad 1: count (byte, s8) de la base de items 0x122e08 (pagina 1 de tienda); ver 0x120644 (port/src/shop.c).  Inven u25: count del tab1 en el pre-bloque y pagina +0x10 del stashKey @0x4c79c (port/src/ingamemenu.c). (+4) |
+| 0x122e08 | Tienda unidad 1: base de items de 0x6a bytes, i16[0]=id (pagina 1 de tienda); ver 0x120646 (port/src/shop.c).  Inven u25: base del tab1 en el pre-bloque y select A del stashKey (port/src/ingamemenu.c). (+4) |
+| 0x123b48 | Tienda unidad 1: count (byte, s8) de la base de records 0x123b4a (pagina 0 de tienda); ver 0x120644 (port/src/shop.c).  Inven u25: count del tab0 en el pre-bloque y pagina +0x10 del stashKey @0x4c798 (port/src/ingamemenu.c). (+4) |
+| 0x123b4a | M3 unidad 1: base de records de 0x6a bytes (caso 2: *(int*)0x10ea58 = 0x123b4a + 0x6a*(s8)0x10ea51; port/src/ingamemenu.c). Tienda unidad 1: pagina 0 de shopKey @ELF 0x36f00 (ldr r5 @0x36f4a via GOT; port/src/shop.c).  Inven u25: base del tab0 en el pre-bloque y select A del stashKey (port/src/ingamemenu.c). (+4) |
 | 0x1ea100 | Contador de frames global (int): updateGame2 @0x22d40 lo incrementa y envuelve en 0xf4240 (kill_frame_tick en kill.c); addKill lo compara contra 0x11c438 para la racha de kills por frame.; tambien counter_b +1 por drawMapObject en el tick (0x1ea100/0x10fdb0). |
 | 0x10ef30 | \| boots  \| 0x10ef30        \| 0x7c516       \| 0x7c504        \| (+1) |
 | 0x10efe8 | \| lh     \| 0x10efe8        \| 0x7c586       \| 0x7c572        \| (+1) |
@@ -249,8 +249,8 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10eb0c | next-step byte (s8, GOT 0x795d8 = 0x10eb4c-0x40): setPopupNextStepType @0x277d8 (strb) / getPopupNextStepType @0x277e8 (ldrb+sxth). |
 | 0x10edd8 | TYPE global del popup (int, GOT 0x795d4): setPopupType @0x29e14 lo escribe primero (str @0x29e22) y getPopupType @0x277c8 lo lee. |
 | 0x11c3fa | Byte borrado por setPopupType(0) (GOT 0x79698, strb r4 @0x29e94). |
-| 0x1066f8 | draw_flag del popup (u8, GOT 0x79254): eventPopupKey @0x4b440 exige != 0 para procesar la tecla (ldrb @0x4b448). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lo usa como gate bKey (**slot, ldrb+cmp @0x30742..46; 0 -> epilogo). |
-| 0x1066f4 | key global (int, GOT 0x79258): eventPopupKey acepta solo -5 (adds r1,r3,#5/beq @0x4b456) o 0x35. M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lee keyCode (**slot, ldr @0x3074e): -1/0x32, -2/0x38, -3/0x34, -4/0x36, -5/0x35, -0x10/0x30. |
+| 0x1066f8 | draw_flag del popup (u8, GOT 0x79254): eventPopupKey @0x4b440 exige != 0 para procesar la tecla (ldrb @0x4b448). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lo usa como gate bKey (**slot, ldrb+cmp @0x30742..46; 0 -> epilogo). | Inven u25: gate bKey del stashKey (**slot, ldrb+cmp @0x4c432..38; 0 -> epilogo; port/src/ingamemenu.c).
+| 0x1066f4 | key global (int, GOT 0x79258): eventPopupKey acepta solo -5 (adds r1,r3,#5/beq @0x4b456) o 0x35. M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lee keyCode (**slot, ldr @0x3074e): -1/0x32, -2/0x38, -3/0x34, -4/0x36, -5/0x35, -0x10/0x30. | Inven u25: keyCode del stashKey (ldr @0x4c440..42): 0x30/-0x10 salida (gpstat 1 + pstat 2 + play 0x1c), -3/0x34 cur-1, -5/0x35 select, -4/0x36 cur+1, -2/0x38 cur+4, -1/0x32 cur-4, 0x23/0x2a paginas, 0x31 sort(1), 0x33 ciclo tab, 0x39 toggle.
 | 0x110afe | toast timer de quest (s16, GOT 0x79a34): eventPopupKey lo restaura a 0x14 si (s16)<0 (strh @0x4b482); ya conocido del cluster reward (arranque 0x110af8=1, 0x110afe=0x14). |
 | 0x7775c | Puntero runtime a tabla de alturas de popup (GOT 0x7775c, NULL en reposo): setPopupType usa *(0x7775c)+0x28 como base de 4 bytes para tipos 0x17..0x1a (ldrb [r3,r2] @0x29e30); default 0xb4. |
 | 0x1107fc | Anillo de params de alertas (u32[17], GOT 0x79a30 -> 0x1107fc; 0x1107fc+0x44 = 0x110840): putNewAlert @0x4b350 escribe params[idx] = p1 (str @0x4b362); isAlert @0x4b30c / nextAlert @0x4b3f0 lo pasan como arg2+p4 a setEventPopup @0x4af8c (bl @0x4b336/@0x4b428). |
@@ -1676,7 +1676,7 @@ sumar los offsets negativos del literal pool de la funcion.
 | 0x122e06/0x122e07/0x122e08 | Inventario stuff (32x0x6a). (+1) |
 | 0x120644/0x120645/0x120646 | Inventario card (104x0x6a). (+1) |
 | 0x11e872 | equipItemInven: 8 records x 0x6a; mano derecha [3]+0x13e, izquierda [4]+0x1a8, f12 = +0x12 (GOT 0x795c0). (+2) |
-| 0x11ebc2/0x11ebc3/0x11ebc4 | stashInvenMaxSize u8 / currentStashInvenSize u8 / stashItemInven (64x0x6a). (+1) |
+| 0x11ebc2/0x11ebc3/0x11ebc4 | stashInvenMaxSize u8 / currentStashInvenSize u8 / stashItemInven (64x0x6a). Inven u25: stashKey usa 0x11ebc2 como count del cursor B (limites (s8)c-4 y trunc4(c)*4-1 @0x4c51e/0x4c5ca..d6 y pagina +0x10 @0x4c7d2) y 0x11ebc4 como base del select B (ldrsh [off + 0x11ebc4] @0x4c64a; ptr = 0x11ebc4 + 0x6a*(s8)cur @0x4c654..58; port/src/ingamemenu.c). (+2) |
 | 0x11c934 | itemMaxNum (init 0x32; usado por checkFullStashInven/move). (+1) |
 | 0x10ea58 | Puntero al record seleccionado (s16) usado por handlers de inventario. (+1) |
 | 0x110198 | Contador global de cooltime de uso (s32 via str/ldr, GOT slot 0x79af8): setInvenCooltimeCounter @0x4f204 / getInvenCooltimeCounter @0x4f214; checkInvenItemUse @0x4f224 y setInvenSameGroupTypeCooltime @0x4f294 lo usan para items de tipo 0x1a. (+1) |

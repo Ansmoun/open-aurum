@@ -1877,3 +1877,82 @@ Corregido en shop.h.
   st4_return, st4_tick, sel_neg, sel_ok, sel_st1, sel_st5, sel_notab,
   sel_a4f_hi, proc_*, tick_*, other_*, cry_*, eq_*) con espejo Python
   independiente que replica solo observables del dispatcher.
+
+## 26. Utilidades A2: isRecipeAll + initUsingCrystalSlotInfo +
+getCrystalSocketCount + shopItemReset + getItemIdInShop — u25
+
+Lote de utilidades de TIENDA/ALQUIMIA/CRAFT (5 de las 12 faltantes de
+A2). Puertos: `shop_is_recipe_all`, `shop_init_using_crystal_slot_info`,
+`shop_get_crystal_socket_count`, `shop_item_reset`,
+`shop_get_item_id_in_shop` (port/src/shop.c), declaraciones con
+evidencia en port/src/shop.h.
+
+### 26.1 Secuencia 1:1 (todas las citas en port/src/shop.c)
+
+- isRecipeAll @ELF 0x64fc0..0x64fd6: tabla = *(GOT 0x794b8 -> 0x110c50)
+  (W@0x64fd8 = 0x144f0); bucle 0x1e bytes: byte == 0 -> return 0 (el
+  byte cargado, siempre 0, bx lr @0x64fd6); bucle completo -> 1
+  @0x64fd4.
+- initUsingCrystalSlotInfo @0x65004..0x65012: r2 = -1 (movs #1 + rsbs);
+  struct = *(GOT 0x79d84 -> 0x11c914) (W@0x65014 = 0x14d76);
+  (s16)[0] = -1 y (s16)[1] = -1 (strh @0x650e/@0x6510).
+- getCrystalSocketCount @0x6436c..0x643ac: item NULL -> -1 (movs #1 +
+  rsbs @0x643a8-aa); id = (s16)*item; byte check (s8)itemdb[id*9]
+  (GOT 0x792e0, W@0x643b0 = 0x14f64) via helper bl 0x63b3c ((u8)v <=
+  0x10 -> 1, adcs @0x63b3c-46, vecino de getItemSellPrice 0x63b4c);
+  falla -> -1; n = (s8)item[4]; cuenta gems (s16)item[6 + 2*i] != -1
+  (mvns + lsrs #31 @0x6439c-9e: gem == 0 CUENTA como ocupado).
+- shopItemReset @0x65f00..0x65f62: GOT base = 0x65f0c + W@0x65f64
+  (0x13fa8) = 0x79eb4; *(u8*)*(GOT 0x79750 -> 0x11d9ef) = 0 (strb
+  @0x65f10); *(u8*)*(GOT 0x79758 -> 0x11ccad) = 0 (strb @0x65f16);
+  n_a = (s8)*(u8*)*(GOT 0x79b8c -> 0x11d9ee); bucle i < n_a: (s16)
+  *(GOT 0x79754 -> 0x11d9f0)[i*0x6a] = -1 (strh @0x65f2c, r4 = -1 rsbs
+  @0x65f0e); n_b = (s8)*(u8*)*(GOT 0x79b90 -> 0x11ccac); bucle i < n_b:
+  (s16)*(GOT 0x7975c -> 0x11ccae)[i*0x6a] = -1 (strh @0x65f54). OJO: el
+  contador del bucle (0x11d9ee/0x11ccac) es un byte DISTINTO del
+  contador que se CERO (0x11d9ef/0x11ccad).
+- getItemIdInShop @0x65dd0..0x65ee4: GOT base r5 = 0x65dde + W@0x65ee8
+  (0x140d6) = 0x79eb4. (int)p0 < 0 -> return (s16)-1 (tail literal
+  0x65efc = 0xffff). base = *(u32*)*(GOT 0x79318 -> 0x11181c) + 0x90;
+  id = (s16)*base; q1 = id/15 (blx 0x6e9b8 = __aeabi_idiv, veneer b
+  0x6f060; r1 = 0xf en ambas llamadas: grid de 15 columnas); r4 =
+  (q1+1)*15; r7 = r4 + getRandom(7); r6b = getRandom(2) (bl 0x6baf4
+  @0x65dfc/@0x65e0a, ya portado como hook rng); r7 > 0x63 -> r7 =
+  0x63, r4 = 0x5a; si no r4 = (id/15)*15 - r6b - 2 y si r4 == -1 -> 0
+  (mvns/asrs/ands @0x65e26-2a; rama inalcanzable con getRandom(2) real
+  0..1, conservada 1:1). Dos bucles identicos sobre itemdb (stride 9,
+  868 records: ip = W@0x65ef4 = 0x5828, r3 += 0x1a / r2 += 9):
+  match = (s8)itemdb[i*9] == p0 && (s8)itemdb[i*9+1] == p1 y ventana
+  r4 <= (s16)Y[i*0x1a+6] <= r7 (Y = *(GOT 0x795f0 -> 0xe7bc2),
+  W@0x65ef8 = 0xfffff73c); bucle 1 cuenta (u16); count == 0 -> -1;
+  target = getRandom((s16)count) + 1; bucle 2 devuelve el (s16)i del
+  target-esimo match (seen u16, comparacion s16).
+
+### 26.2 Hooks, campos y sustituciones
+
+- Hook `get_random` (bl 0x6baf4, getRandom ya portado en rng.c):
+  NULL -> 0 (determinista). Campos nuevos u25 en Shop:
+  recipe_all_110c50, crystal_slot_11c914, reset_cnt_a/b, reset_n_a/b,
+  reset_recs_a/b, gis_79318, gis_y_795f0, get_random.
+- Sustituciones documentadas: recipe_all_110c50 NULL -> 0;
+  crystal_slot_11c914 NULL -> sin escritura; itemdb NULL en
+  getCrystalSocketCount -> -1 (el original crashearia); reset_* y
+  gis_* NULL -> sin escritura / return -1.
+- Helper sin nombre @0x64fdc (contiguo a isRecipeAll: escanea 150
+  records (s16) de items_120646 via GOT 0x79314, id < 0 -> 0): fuera
+  de la lista A2, no portado.
+- getCrystalSocketCount usa el itemdb 0x792e0 ya modelado
+  (inv_itemdb); sin campos duplicados.
+
+### 26.3 CLI y golden
+
+- CLI: `shop a2 mode=...`: ira (tab= 0x1e bytes) -> r=; icsi -> s0= s1=;
+  gcsc (item= id,sockets,gems... db= bytes) -> n=; sir (na= nb= ra= rb=
+  ids u16 iniciales) -> ca= cb= ra= rb=; giis (p0= p1= base= db= flat 9
+  bytes/entry, y= valores s16 en Y[i*0x1a+6], rnd= secuencia del hook
+  getRandom, 0 si se agota) -> id=.
+- Golden: tests/shop_a2_test.py (22 casos: ira all/zero0/zero_last/
+  notab; icsi; gcsc null/dbhi/edge/full/zero_gem/sockets0; sir basic/
+  zero; giis neg/miss/win_hi/win_lo/pick1/pick2/r6b/cap/idneg) con
+  espejo Python independiente (division truncante, ventanas s16,
+  contadores u16).

@@ -760,6 +760,17 @@ static void hf_dcb_h(void)
     hf_dcb_n++;
 }
 
+/* hook getRandom (bl 0x6baf4) del CLI `shop a2` (u25): secuencia
+ * determinista de valores (rnd=), 0 si se agota. */
+static int a2_rnd_seq[8];
+static int a2_rnd_n, a2_rnd_i;
+
+static int a2_rnd_h(int n)
+{
+    (void)n;
+    return a2_rnd_i < a2_rnd_n ? a2_rnd_seq[a2_rnd_i++] : 0;
+}
+
 static void inv_draw_string(const char *s, int x, int y, int f)
 {
     (void)s;
@@ -6192,6 +6203,222 @@ int main(int argc, char **argv)
                    s->disp_count, s->dispt_count, s->dispk_count,
                    s->fti_count, s->dpro_count, s->dpro_last_x,
                    s->dpro_last_y, hf_dcb_n);
+        } else if (!strcmp(fn, "a2")) {
+            /* shop a2 mode=... - utilidades A2 (u25).
+             * mode=ira:  isRecipeAll @0x64fc0; tab= 0x1e bytes. -> r=
+             * mode=icsi: initUsingCrystalSlotInfo @0x65004. -> s0= s1=
+             * mode=gcsc: getCrystalSocketCount @0x6436c; item= id,sockets,
+             *            gem0,gem1,... ; db= bytes (byte db[id*9]). -> n=
+             * mode=sir:  shopItemReset @0x65f00; na= nb= ra= rb= (ids u16
+             *            iniciales, 8 records max). -> ca= cb= ra= rb=
+             * mode=giis: getItemIdInShop @0x65dd0; p0= p1= base= (id en
+             *            +0x90), db= flat 9 bytes/entry, y= valores s16
+             *            escritos en Y[i*0x1a+6], rnd= secuencia del hook
+             *            getRandom (0 si se agota). -> id= */
+            static unsigned char a2_tab[0x1e];
+            static unsigned char a2_slot[4];
+            static unsigned char a2_item[0x30];
+            static unsigned char a2_struct[0x100];
+            static unsigned char a2_db[868 * 9];
+            static unsigned char a2_y[868 * 0x1a];
+            static unsigned char a2_ra[8][0x6a];
+            static unsigned char a2_rb[8][0x6a];
+            static unsigned char a2_ca, a2_cb, a2_na, a2_nb;
+            static uint8_t *a2_rap = a2_ra[0];
+            static uint8_t *a2_rbp = a2_rb[0];
+            static uint8_t *a2_stp = a2_struct;
+            const char *mode = "";
+            int a2_p0 = 0, a2_p1 = 0, a2_base = 0;
+            int a2_have_tab = 0, a2_have_db = 0, a2_have_y = 0;
+            int a2_nra = 0, a2_nrb = 0, a2_nitem = 0;
+
+            memset(a2_tab, 0, sizeof a2_tab);
+            memset(a2_slot, 0, sizeof a2_slot);
+            memset(a2_item, 0, sizeof a2_item);
+            memset(a2_struct, 0, sizeof a2_struct);
+            memset(a2_db, 0, sizeof a2_db);
+            memset(a2_y, 0, sizeof a2_y);
+            memset(a2_ra, 0, sizeof a2_ra);
+            memset(a2_rb, 0, sizeof a2_rb);
+            a2_ca = 0;
+            a2_cb = 0;
+            a2_na = 0;
+            a2_nb = 0;
+            a2_rnd_n = 0;
+            a2_rnd_i = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "mode=", 5))
+                    mode = a + 5;
+                else if (!strncmp(a, "p0=", 3))
+                    a2_p0 = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "p1=", 3))
+                    a2_p1 = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "base=", 5))
+                    a2_base = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "na=", 3))
+                    a2_na = (unsigned char)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "nb=", 3))
+                    a2_nb = (unsigned char)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tab=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    a2_have_tab = 1;
+                    while (*p && n < 0x1e) {
+                        a2_tab[n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "item=", 5)) {
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    while (*p && n < 0x30) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        if (n == 0) {
+                            a2_item[0] = (unsigned char)(v & 0xff);
+                            a2_item[1] = (unsigned char)(v >> 8);
+                            n = 2;
+                        } else if (n == 2) {
+                            a2_item[4] = (unsigned char)v;
+                            n = 3;
+                        } else {
+                            a2_item[6 + 2 * (n - 3)] =
+                                (unsigned char)(v & 0xff);
+                            a2_item[7 + 2 * (n - 3)] =
+                                (unsigned char)(v >> 8);
+                            n++;
+                        }
+                        if (*p == ',')
+                            p++;
+                    }
+                    a2_nitem = 1;
+                } else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int n = 0;
+
+                    a2_have_db = 1;
+                    while (*p && n < 868 * 9) {
+                        a2_db[n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "y=", 2)) {
+                    const char *p = a + 2;
+                    int n = 0;
+
+                    a2_have_y = 1;
+                    while (*p && n < 868) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        a2_y[n * 0x1a + 6] = (unsigned char)(v & 0xff);
+                        a2_y[n * 0x1a + 7] = (unsigned char)(v >> 8);
+                        n++;
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "ra=", 3)) {
+                    const char *p = a + 3;
+                    int n = 0;
+
+                    while (*p && n < 8) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        a2_ra[n][0] = (unsigned char)(v & 0xff);
+                        a2_ra[n][1] = (unsigned char)(v >> 8);
+                        n++;
+                        if (*p == ',')
+                            p++;
+                    }
+                    a2_nra = n;
+                } else if (!strncmp(a, "rb=", 3)) {
+                    const char *p = a + 3;
+                    int n = 0;
+
+                    while (*p && n < 8) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        a2_rb[n][0] = (unsigned char)(v & 0xff);
+                        a2_rb[n][1] = (unsigned char)(v >> 8);
+                        n++;
+                        if (*p == ',')
+                            p++;
+                    }
+                    a2_nrb = n;
+                } else if (!strncmp(a, "rnd=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    while (*p && n < 8) {
+                        a2_rnd_seq[n++] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                    a2_rnd_n = n;
+                }
+            }
+            if (!strcmp(mode, "ira")) {
+                s->recipe_all_110c50 = a2_have_tab ? a2_tab : NULL;
+                printf("r=%d\n", shop_is_recipe_all(s));
+            } else if (!strcmp(mode, "icsi")) {
+                s->crystal_slot_11c914 = (int16_t *)a2_slot;
+                shop_init_using_crystal_slot_info(s);
+                printf("s0=%d s1=%d\n",
+                       (int)(int16_t) * (int16_t *)a2_slot,
+                       (int)(int16_t) * ((int16_t *)a2_slot + 1));
+            } else if (!strcmp(mode, "gcsc")) {
+                s->inv_itemdb = a2_have_db ? a2_db : NULL;
+                printf("n=%d\n",
+                       shop_get_crystal_socket_count(s,
+                           a2_nitem ? a2_item : NULL));
+            } else if (!strcmp(mode, "sir")) {
+                s->reset_cnt_a = &a2_ca;
+                s->reset_cnt_b = &a2_cb;
+                s->reset_n_a = &a2_na;
+                s->reset_n_b = &a2_nb;
+                s->reset_recs_a = a2_rap;
+                s->reset_recs_b = a2_rbp;
+                shop_item_reset(s);
+                printf("ca=%u cb=%u ra=%d,%d,%d,%d,%d,%d,%d,%d "
+                       "rb=%d,%d,%d,%d,%d,%d,%d,%d\n",
+                       a2_ca, a2_cb,
+                       a2_nra > 0 ? (int)(int16_t) * (int16_t *)a2_ra[0] : 0,
+                       a2_nra > 1 ? (int)(int16_t) * (int16_t *)a2_ra[1] : 0,
+                       a2_nra > 2 ? (int)(int16_t) * (int16_t *)a2_ra[2] : 0,
+                       a2_nra > 3 ? (int)(int16_t) * (int16_t *)a2_ra[3] : 0,
+                       a2_nra > 4 ? (int)(int16_t) * (int16_t *)a2_ra[4] : 0,
+                       a2_nra > 5 ? (int)(int16_t) * (int16_t *)a2_ra[5] : 0,
+                       a2_nra > 6 ? (int)(int16_t) * (int16_t *)a2_ra[6] : 0,
+                       a2_nra > 7 ? (int)(int16_t) * (int16_t *)a2_ra[7] : 0,
+                       a2_nrb > 0 ? (int)(int16_t) * (int16_t *)a2_rb[0] : 0,
+                       a2_nrb > 1 ? (int)(int16_t) * (int16_t *)a2_rb[1] : 0,
+                       a2_nrb > 2 ? (int)(int16_t) * (int16_t *)a2_rb[2] : 0,
+                       a2_nrb > 3 ? (int)(int16_t) * (int16_t *)a2_rb[3] : 0,
+                       a2_nrb > 4 ? (int)(int16_t) * (int16_t *)a2_rb[4] : 0,
+                       a2_nrb > 5 ? (int)(int16_t) * (int16_t *)a2_rb[5] : 0,
+                       a2_nrb > 6 ? (int)(int16_t) * (int16_t *)a2_rb[6] : 0,
+                       a2_nrb > 7 ? (int)(int16_t) * (int16_t *)a2_rb[7] : 0);
+            } else if (!strcmp(mode, "giis")) {
+                a2_struct[0x90] = (unsigned char)(a2_base & 0xff);
+                a2_struct[0x91] = (unsigned char)((a2_base >> 8) & 0xff);
+                s->gis_79318 = &a2_stp;
+                s->gis_y_795f0 = a2_have_y ? a2_y : NULL;
+                s->inv_itemdb = a2_have_db ? a2_db : NULL;
+                s->get_random = a2_rnd_h;
+                printf("id=%d\n", shop_get_item_id_in_shop(s, a2_p0,
+                                                           a2_p1));
+            } else {
+                fprintf(stderr, "shop a2: modo desconocido '%s'\n",
+                        mode);
+                shop_free(s);
+                return 2;
+            }
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

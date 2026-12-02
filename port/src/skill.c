@@ -637,3 +637,245 @@ void skill_make_effect(const SkillFxEnv *env, unsigned char *u)
             skill_boomerang_init_pos(env, obj, dir);
     }
 }
+
+/* ---- Movers de objetos de skill (u47) ---- */
+
+/* mathCos @0x6bc40 / mathSin @0x6bc68: wrap de una vuelta (a < 0 ->
+ * a += 359 @0x6bc44..6; si no, a > 359 -> a -= 360, subs #0x69 y
+ * #0xff @0x6bc50..2) y return (s16)tbl[a] (ldrsh @0x6bc5c con offset
+ * a*2; cos via *(GOT 0x79e48) -> 0xb7a8c, sin via *(GOT 0x79e4c) ->
+ * 0xb77bc). Tabla NULL -> 0 (neutro). */
+int skill_math_cos(const SkillFxEnv *env, int a)
+{
+    if (!env || !env->cos_tbl)
+        return 0;
+    if (a < 0)
+        a += 359;
+    else if (a > 359)
+        a -= 360;
+    return rd_s16(env->cos_tbl, a * 2);
+}
+
+int skill_math_sin(const SkillFxEnv *env, int a)
+{
+    if (!env || !env->sin_tbl)
+        return 0;
+    if (a < 0)
+        a += 359;
+    else if (a > 359)
+        a -= 360;
+    return rd_s16(env->sin_tbl, a * 2);
+}
+
+/* getEffectObjectUsingIndex @0x66bcc: devuelve base + idx*0x2c
+ * (muls r0,#0x2c @0x66bce; base = *(GOT 0x79d8c) -> 0x130a84). */
+const unsigned char *skill_get_effect_object(const SkillFxEnv *env,
+                                             int idx)
+{
+    if (!env || !env->effect_objs)
+        return NULL;
+    return env->effect_objs + idx * 0x2c;
+}
+
+/* freeEffectObjectUsingIndex @0x66b68: en el record 0x2c escribe
+ * [0x24] = [0x28] - 1 (@0x66b74..8). No toca el indice en ningun
+ * record (leak 1:1, el caller decide). */
+void skill_free_effect_object(const SkillFxEnv *env, int idx)
+{
+    unsigned char *eo;
+
+    if (!env || !env->effect_objs)
+        return;
+    eo = (unsigned char *)env->effect_objs + idx * 0x2c;
+    *(int *)(eo + 0x24) = *(int *)(eo + 0x28) - 1;
+}
+
+/* deleteMovingEffectObject @0x67074: gates (unsigned)(skill -
+ * 0x15) > 0x14 (@0x5707c), d = (s8)del_delay_tbl[skill - 0x15]
+ * (*(GOT 0x79xxx lit 0x570ac + 0x57086 + 0x1e) -> 0x778d2, 21 s8;
+ * d == 0 out @0x57088), rec[0x28] != d out, rec[0x34] < 0 out,
+ * effect object con dword 8 >= 0 -> freeEffectObject(rec[0x34])
+ * (@0x57098..a4). */
+void skill_delete_moving_effect_object(const SkillFxEnv *env,
+                                       unsigned char *rec)
+{
+    int skill, d, idx;
+    const unsigned char *eo;
+
+    if (!env || !rec || !env->del_delay_tbl)
+        return;
+    skill = *(int *)(rec + 4);
+    if ((unsigned int)(skill - 0x15) > 0x14)
+        return;
+    d = (signed char)env->del_delay_tbl[skill - 0x15];
+    if (d == 0 || *(int *)(rec + 0x28) != d)
+        return;
+    idx = *(int *)(rec + 0x34);
+    if (idx < 0)
+        return;
+    eo = skill_get_effect_object(env, idx);
+    if (!eo)
+        return;
+    if (*(const int *)(eo + 8) >= 0)
+        skill_free_effect_object(env, idx);
+}
+
+/* Escala de velocidad comun de los movers: bit 0 del dir (diagonal)
+ * -> speed = speed*0x46/100 (lsls #0x1f/bpl + idiv @0x56da6..ac).
+ * Desplazamiento: idx = (s8)dir*2 y rec[0x20] += speed*(s8)
+ * tbl[idx], rec[0x24] += speed*(s8)tbl[idx+1] con la tabla de pares
+ * *(GOT 0x79490) -> 0x7d8c0. */
+
+/* updateBaseMovingPos @0x66d80: si skill (dword 4) == 0x1b y
+ * rec[0x2c] - 4 <= rec[0x28] (bgt @0x56d94) y rec[0x34] >= 0 ->
+ * freeEffectObject(rec[0x34]) y RETURN sin mover (@0x56d9c..a0,
+ * b directo al pop). Si no, desplazamiento comun. */
+void skill_update_base_moving_pos(const SkillFxEnv *env,
+                                  unsigned char *rec, int speed)
+{
+    int dir, idx;
+
+    if (!env || !rec)
+        return;
+    if (*(int *)(rec + 4) == 0x1b &&
+        *(int *)(rec + 0x2c) - 4 <= *(int *)(rec + 0x28) &&
+        *(int *)(rec + 0x34) >= 0) {
+        skill_free_effect_object(env, *(int *)(rec + 0x34));
+        return;
+    }
+    if (!env->boom_dir_tbl)
+        return;
+    dir = rec[0xc];
+    if (dir & 1)
+        speed = speed * 0x46 / 100;
+    idx = (signed char)dir * 2;
+    *(int *)(rec + 0x20) += speed * (int)(signed char)env->boom_dir_tbl[idx];
+    *(int *)(rec + 0x24) +=
+        speed * (int)(signed char)env->boom_dir_tbl[idx + 1];
+}
+
+/* updateStraightPauseMovingPos @0x66ddc: r = (rec[0x28] - delay) % 3
+ * (idivmod @0x56dea) -> r > 0 out; rec[0x28] >= rec[0x2c] - 3 out
+ * (@0x56df6); desplazamiento comun. */
+void skill_update_straight_pause_moving_pos(const SkillFxEnv *env,
+                                            unsigned char *rec, int delay,
+                                            int speed)
+{
+    int r, dir, idx;
+
+    if (!env || !rec)
+        return;
+    r = (*(int *)(rec + 0x28) - delay) % 3;
+    if (r > 0)
+        return;
+    if (*(int *)(rec + 0x28) >= *(int *)(rec + 0x2c) - 3)
+        return;
+    if (!env->boom_dir_tbl)
+        return;
+    dir = rec[0xc];
+    if (dir & 1)
+        speed = speed * 0x46 / 100;
+    idx = (signed char)dir * 2;
+    *(int *)(rec + 0x20) += speed * (int)(signed char)env->boom_dir_tbl[idx];
+    *(int *)(rec + 0x24) +=
+        speed * (int)(signed char)env->boom_dir_tbl[idx + 1];
+}
+
+/* updateRighthandRotationMovingPos @0x66e34: d = 0; si (unsigned)
+ * (skill - 0x14) <= 0x16 (@0x56e46) -> d = (s8)rh_delay_tbl[skill -
+ * 0x14] (lit 0x56eb0 + 0x56e50 + 7 -> 0x778bb, 23 s8); r =
+ * (rec[0x28] - delay) % d (idivmod con DIVISOR d @0x56e56, no % 3)
+ * -> r > 0 out; rec[0x28] >= rec[0x2c] - d out; desplazamiento
+ * ABSOLUTO (rec[0x20] = rec[0x10] + speed*dx, @0x56e90) y giro
+ * rec[0xc] = getRotateDirection((s8)dir, 1) (bl 0x60dfe con r1 = 1
+ * @0x56ea2, envuelve a 0..7). Tabla NULL -> sin tabla no hay
+ * desplazamiento ni giro (neutro). d == 0 (skills fuera de la
+ * tabla) no ocurre en el juego; el port evita la division. */
+void skill_update_righthand_rotation_moving_pos(const SkillFxEnv *env,
+                                                unsigned char *rec,
+                                                int delay, int speed)
+{
+    int skill, d = 0, dir, idx;
+
+    if (!env || !rec)
+        return;
+    skill = *(int *)(rec + 4);
+    if ((unsigned int)(skill - 0x14) <= 0x16 && env->rh_delay_tbl)
+        d = (signed char)env->rh_delay_tbl[skill - 0x14];
+    if (d != 0 && (*(int *)(rec + 0x28) - delay) % d > 0)
+        return;
+    if (*(int *)(rec + 0x28) >= *(int *)(rec + 0x2c) - d)
+        return;
+    if (!env->boom_dir_tbl)
+        return;
+    dir = rec[0xc];
+    if (dir & 1)
+        speed = speed * 0x46 / 100;
+    idx = (signed char)dir * 2;
+    *(int *)(rec + 0x20) = *(int *)(rec + 0x10) +
+        speed * (int)(signed char)env->boom_dir_tbl[idx];
+    *(int *)(rec + 0x24) = *(int *)(rec + 0x14) +
+        speed * (int)(signed char)env->boom_dir_tbl[idx + 1];
+    rec[0xc] = (unsigned char)move_rotate_direction((signed char)dir, 1);
+}
+
+/* updateBoomerangPos @0x66eb4: dy = rec[0x1c] - rec[0x14] y dx =
+ * rec[0x18] - rec[0x10]; c = mathCos(-10) y s = mathSin(-10)
+ * (indices 349 de las tablas); rec[0x18] = rec[0x10] +
+ * ((dx*c - dy*s) >> 10) (@0x56ee6..ec) y rec[0x1c] = rec[0x14] +
+ * ((s*dx + c*dy) >> 10) (@0x56f04..c, reevaluando cos/sin como el
+ * asm); luego rec[0x20] += (nuevo rec[0x18] - viejo rec[0x20]) / 10
+ * y rec[0x24] += (nuevo rec[0x1c] - viejo rec[0x24]) / 10 (idiv
+ * trunc @0x56f10/1e, leidos ANTES de cada store). */
+void skill_update_boomerang_pos(const SkillFxEnv *env, unsigned char *rec)
+{
+    int dx, dy, c, s, nx, ny, p20, p24;
+
+    if (!env || !rec || !env->cos_tbl || !env->sin_tbl)
+        return;
+    dy = *(int *)(rec + 0x1c) - *(int *)(rec + 0x14);
+    dx = *(int *)(rec + 0x18) - *(int *)(rec + 0x10);
+    c = skill_math_cos(env, -10);
+    s = skill_math_sin(env, -10);
+    nx = *(int *)(rec + 0x10) + ((dx * c - dy * s) >> 10);
+    *(int *)(rec + 0x18) = nx;
+    ny = *(int *)(rec + 0x14) + ((s * dx + c * dy) >> 10);
+    *(int *)(rec + 0x1c) = ny;
+    p20 = *(int *)(rec + 0x20);
+    *(int *)(rec + 0x20) = p20 + (nx - p20) / 10;
+    p24 = *(int *)(rec + 0x24);
+    *(int *)(rec + 0x24) = p24 + (ny - p24) / 10;
+}
+
+/* updateMeteorPos @0x67170: d = rec[0x28] - delay; d > 4 out
+ * (@0x5717a). d == 0: idx = (s8)rec[0xc]*2, rec[0x18] = rec[0x10] +
+ * speed*tbl[idx], rec[0x20] = rec[0x18] + 0xaa, rec[0x1c] =
+ * rec[0x14] + speed*tbl[idx+1], rec[0x24] = rec[0x1c] - 0x8c
+ * (@0x5718c..aa). Resto (d != 0, incluido negativo): rec[0x20] +=
+ * -(d*16) - d (= -17d, @0x571ae..b6), rec[0x24] += d*0xe y
+ * deleteMovingEffectObject(rec) (@0x571c4). */
+void skill_update_meteor_pos(const SkillFxEnv *env, unsigned char *rec,
+                             int delay, int speed)
+{
+    int d, dir, idx;
+
+    if (!env || !rec || !env->boom_dir_tbl)
+        return;
+    d = *(int *)(rec + 0x28) - delay;
+    if (d > 4)
+        return;
+    if (d == 0) {
+        dir = rec[0xc];
+        idx = (signed char)dir * 2;
+        *(int *)(rec + 0x18) = *(int *)(rec + 0x10) +
+            speed * (int)(signed char)env->boom_dir_tbl[idx];
+        *(int *)(rec + 0x20) = *(int *)(rec + 0x18) + 0xaa;
+        *(int *)(rec + 0x1c) = *(int *)(rec + 0x14) +
+            speed * (int)(signed char)env->boom_dir_tbl[idx + 1];
+        *(int *)(rec + 0x24) = *(int *)(rec + 0x1c) - 0x8c;
+    } else {
+        *(int *)(rec + 0x20) += -(d * 16) - d;
+        *(int *)(rec + 0x24) += d * 14;
+        skill_delete_moving_effect_object(env, rec);
+    }
+}

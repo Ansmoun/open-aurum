@@ -293,13 +293,13 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4ba0c | 0x5ba0c | `shootGrenade` | PORTADA | combat.h |
 | 0x52818 | 0x62818 | `skillHitUnit` | PORTADA | combat.c, combat.h, main.c |
 | 0x6b990 | 0x7b990 | `updateAllSkillObject` | FALTANTE | — |
-| 0x56eb4 | 0x66eb4 | `updateBoomerangPos` | FALTANTE | — |
+| 0x56eb4 | 0x66eb4 | `updateBoomerangPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x4be14 | 0x5be14 | `updateCombo` | PORTADA | combat.c, combat.h, main.c … |
 | 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | PORTADA | hud.c, hud.h |
 | 0x46734 | 0x56734 | `updateDamagePrint` | PORTADA | hud.c, hud.h |
 | 0x57268 | 0x67268 | `updateGolemCanonPos` | FALTANTE | — |
 | 0x525ec | 0x625ec | `updateGrenade` | FALTANTE | — |
-| 0x57170 | 0x67170 | `updateMeteorPos` | FALTANTE | — |
+| 0x57170 | 0x67170 | `updateMeteorPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x53bb8 | 0x63bb8 | `updateMissile` | PORTADA | rayapp.c, skill.c, skill.h |
 | 0x57354 | 0x67354 | `updateShurikenAttakPos` | FALTANTE | — |
 | 0x57bc4 | 0x67bc4 | `updateSkill` | FALTANTE | — |
@@ -769,10 +769,10 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x62d60 | 0x72d60 | `removeCopyItem` | FALTANTE | — |
 | 0x23fe4 | 0x33fe4 | `setCamera` | PORTADA | camera.c, camera.h, cutscene.c … |
 | 0x49370 | 0x59370 | `setNewFreeMove` | PORTADA | enemyai.c, enemyai.h |
-| 0x56d80 | 0x66d80 | `updateBaseMovingPos` | FALTANTE | — |
+| 0x56d80 | 0x66d80 | `updateBaseMovingPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x24098 | 0x34098 | `updateCamera` | PORTADA | camera.c, camera.h, cutscene.c … |
 | 0x571d0 | 0x671d0 | `updateRandomRotationMovingPos` | FALTANTE | — |
-| 0x56ddc | 0x66ddc | `updateStraightPauseMovingPos` | FALTANTE | — |
+| 0x56ddc | 0x66ddc | `updateStraightPauseMovingPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x3aa68 | 0x4aa68 | `warpGateKey` | FALTANTE | — |
 | 0x3abbc | 0x4abbc | `warpGateTouch` | FALTANTE | — |
 
@@ -814,7 +814,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x58d1c | 0x68d1c | `checkMonsterCostumeStatus` | PORTADA | paperdoll.c, paperdoll.h |
 | 0x66c64 | 0x76c64 | `createEffectObject` | FALTANTE | — |
 | 0x67b50 | 0x77b50 | `createParticleObject` | PORTADA | drop.h, enemyai.h, rayapp.c |
-| 0x57074 | 0x67074 | `deleteMovingEffectObject` | FALTANTE | — |
+| 0x57074 | 0x67074 | `deleteMovingEffectObject` | PORTADA | skill.c, skill.h, main.c |
 | 0x46094 | 0x56094 | `drawMapObject` | PORTADA | camera.h, main.c, map.c … |
 | 0x45f58 | 0x55f58 | `drawObjectAnimation` | PORTADA | objdraw.h |
 | 0x466a0 | 0x566a0 | `drawObjectEffect` | FALTANTE | — |
@@ -822,7 +822,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x68d74 | 0x78d74 | `drawParticleObject` | FALTANTE | — |
 | 0x46f3c | 0x56f3c | `drawShadow` | FALTANTE | — |
 | 0x4a09c | 0x5a09c | `freeDialogHeadImg` | PORTADA | dialog.c, dialog.h, rayapp.c … |
-| 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | FALTANTE | — |
+| 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | PORTADA | skill.c, skill.h, main.c |
 | 0x45e14 | 0x55e14 | `freeImageGameObject` | FALTANTE | — |
 | 0x590d8 | 0x690d8 | `freeMyAnim` | FALTANTE | — |
 | 0x59140 | 0x69140 | `freeMyArmor` | FALTANTE | — |
@@ -840,7 +840,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5999c | 0x6999c | `getBootsCostumeImgNo` | FALTANTE | — |
 | 0x5b19c | 0x6b19c | `getCharSetType` | PORTADA | move.c |
 | 0x5991c | 0x6991c | `getCostumeImgNo` | FALTANTE | — |
-| 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | FALTANTE | — |
+| 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | PORTADA | skill.c, skill.h, main.c |
 | 0x599ac | 0x699ac | `getEtclayerCostumeImgNo` | FALTANTE | — |
 | 0x5998c | 0x6998c | `getLefthandCostumeImgNo` | FALTANTE | — |
 | 0x56a28 | 0x66a28 | `getMultiObjectCount` | PORTADA | skill.c, skill.h |
@@ -866,7 +866,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x45e28 | 0x55e28 | `showHideObject` | FALTANTE | — |
 | 0x67060 | 0x77060 | `updateAllEffectObject` | FALTANTE | — |
 | 0x67d14 | 0x77d14 | `updateAllParticleObject` | FALTANTE | — |
-| 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | FALTANTE | — |
+| 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | PORTADA | skill.c, skill.h, main.c |
 
 ### HUD/UI COMUN — 58 funciones (portadas 34, faltantes 24)
 
@@ -1522,9 +1522,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6bbd4 | 0x7bbd4 | `getfluctuantNumber` | PORTADA | reward.h, rng.h |
 | 0x6be78 | 0x7be78 | `initUtil_LIB` | no aplica | — |
 | 0x6bdf6 | 0x7bdf6 | `intToByte` | no aplica | — |
-| 0x6bc40 | 0x7bc40 | `mathCos` | no aplica | — |
+| 0x6bc40 | 0x7bc40 | `mathCos` | PORTADA | skill.c, skill.h (u47) |
 | 0x6bc24 | 0x7bc24 | `mathPow` | no aplica | — |
-| 0x6bc68 | 0x7bc68 | `mathSin` | no aplica | — |
+| 0x6bc68 | 0x7bc68 | `mathSin` | PORTADA | skill.c, skill.h (u47) |
 | 0x6bbf2 | 0x7bbf2 | `mathSqrt` | no aplica | — |
 | 0x6bdbe | 0x7bdbe | `readByte` | no aplica | — |
 | 0x1cdb8 | 0x2cdb8 | `setLocaleType` | PORTADA | boot.c, boot.h |

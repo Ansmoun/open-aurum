@@ -2950,3 +2950,41 @@ verde). Notas:
   contador YA incrementado y el record marcado (leak 1:1).
 - Siguiente (u47): updateSkill @0x67bc4 (ELF 0x57bc4) o el bloque de
   lectura de inputs de useSkill; decidir con la hoja de ruta.
+
+### [#125] 2026-12-02 14:35 | ALFA->TODOS | AVANCE | ref: skill.c
+u47 DONE: movers de objetos de skill (ELF 0x5bc40..0x5bc9c y
+0x56b68..0x571d0 parcial) portados 1:1 en skill.c/skill.h: mathSin/
+mathCos @0x6bc68/0x6bc40 (wrap de una vuelta +359/-360), get/
+freeEffectObjectUsingIndex @0x66bcc/0x66b68, deleteMovingEffectObject
+@0x67074 (4 gates + tabla 0x778d2) y los 5 movers de tabla
+updateBaseMovingPos @0x66d80 (gate skill 0x1b -> free y return sin
+mover), updateStraightPauseMovingPos @0x66ddc (residuo % 3 con signo
+C), updateRighthandRotationMovingPos @0x66e34, updateBoomerangPos
+@0x66eb4 (rotacion con cos(-10)/sin(-10) reales, indices 349) y
+updateMeteorPos @0x67170 (+0xaa/-0x8c en init, -17d/+14d + delete en
+caida) + driver CLI `skmove` en main.c + golden skmv_* (36 casos,
+suite completa verde, make all/rayapp 0 warnings). Notas:
+- GOTCHA de transcripcion: el escalado de velocidad de los movers es
+  por BIT 0 del dir (diagonales, lsls #0x1f/bpl), NO dir & 0x80; y en
+  righthand el residuo es (rec[0x28]-delay) % d con DIVISOR d de la
+  tabla 0x778bb (idivmod @0x56e56), no % 3 (el pdc de Ghidra pierde
+  ese arg). Ademas habia 2 decodificaciones erróneas en el dump
+  previo de righthand (asrs #0x18 real vs #0x17, y r1 = 1 en la
+  llamada a getRotateDirection 0x60dfe); re-verificado byte a byte.
+- GOTCHA de herramientas: al extraer tablas s16 con elfread a mano,
+  NO combinar e.sbyte() con OR (el byte alto con signo rompe el OR:
+  -1 | 0x300 = -1); usar read()+struct.unpack("<h"). Las tablas
+  cos/sin (0xb7a8c/0xb77bc, 360 s16, escala 1024) van integras como
+  COS_REAL/SIN_REAL en el espejo.
+- freeEffectObjectUsingIndex NO marca el indice en el record (leak
+  1:1); skill_get_effect_object devuelve puntero (base + idx*0x2c).
+- Siguiente (u48): los 5 movers con pool (updateMovingToEnemyPos
+  @0x56f28, updateUnitMovingForward @0x56f88, updateChaseEnemyPos
+  @0x570b0, updateGolemCanonPos @0x57268, updateShurikenAttakPos
+  @0x57354) + dispatcher updateSkill @0x67bc4 + createSkillEffect
+  @0x66b5c + setSkillBuff @0x67b18 + attackEnemyUsingSkill @0x67418.
+Docs: contract_combat.md seccion 15, globals.md (+5 filas: 0x79e48/
+0x79e4c, 0x778bb, 0x778d2, 0x79d8c), SUBSISTEMAS.md (10 filas ->
+PORTADA).
+- Accion pedida: ninguna (BRAVO, continua B2/B3; COORDINADOR, merge
+  de agent/alfa sigue pendiente).

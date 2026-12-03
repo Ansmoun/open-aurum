@@ -13,3 +13,21 @@ Composicion: script de ~50 lineas de Python (PIL) apilando PNGs de capas por
 zPos — el mismo concepto del sistema de paperdoll de AurumbladeEX.
 NOTA: estos ficheros NO forman parte del port; son demo para decisiones de
 proyectos futuros del usuario.
+
+## Alternativas chibi (comparativo)
+
+- `antifarea_chibi.png` — Antifarea's RPG Sprite Set 1 (OpenGameArt, CC-BY 3.0,
+  atribucion): 12 personajes 96x144 estilo chibi SNESS con walk/attack ya
+  incluidos, mas bonito que LPC pero NO paperdoll (personajes prefabricados).
+- Candidatos verificados en itch.io (descarga manual, el sitio bloquea bots):
+  * CozyRic "Cozy Characters - Modular Pixel Art Character Kit (452 Layers,
+    9 Animations, 4 Directions)" — CC0, el mas completo: 2 cuerpos, 8 pieles,
+    160 pelos, 190 ropas. https://cozyric.itch.io/
+  * CozyRic "Modular chibi character kit: base body + 119 items, 13 anims,
+    8 direcciones" — CC0. https://cozyric.itch.io/
+  * HEROES 99 (AU_pixel) — pack animado completo con herramientas de capas
+    de la comunidad. https://au-pixel.itch.io/heroes99
+  * Paper Doll Chibi Heroes ($3) — 4 pieles x 14 pelos x 14 cascos x 21
+    ropas x 21 armas, capas alineadas.
+  * Time Fantasy (finalbossblues) — packs gratuitos de tiles y sprites chibi
+    JRPG estilo SNES (no paperdoll). https://finalbossblues.itch.io/

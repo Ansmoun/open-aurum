@@ -1,7 +1,7 @@
 # ENTORNO DEL SANDBOX — todo lo que una IA sucesora debe saber de antemano
 
-Ultima actualizacion: sesion "cableado del flujo de nuevo juego (intro por
-cutscene 3->4, mapa 1)" (ver §10c). Suite 24/24.
+Ultima actualizacion: 2026-12-12, §11 (conocimiento cross-repo desde el
+SANDBOX.md de 1th-finishline; curl//tmp re-verificados aqui).
 
 ## 0. Reglas del proyecto (leer ANTES de tocar codigo)
 
@@ -522,3 +522,49 @@ Ejecucion:
 - NOTA: ia-read/GUIA-AGENTE-NOCTURNO.md fue ELIMINADA por peticion del
   usuario (ya no hay agentes nocturnos); su contenido no aplicable vive
   aqui y en README.md.
+
+## 11. Conocimiento cross-repo: SANDBOX.md de 1th-finishline (2026-12-12)
+
+Fuente: `ia-read/SANDBOX.md` de `Ansmoun/1th-finishline` (leido y lo
+aplicable re-verificado en ESTE sandbox el 2026-12-12). Alli lo marcado
+HISTORICO (Wine/VRoid/Xorg) tiene decision del administrador de NO
+reconstruirse por iniciativa propia: aqui se conserva solo como metodo de
+referencia, mismo criterio.
+
+- **curl/wget bloqueados: CONFIRMADO identico aqui** (mensaje exacto
+  "Network requests via curl are not allowed"). Vias de red que SI
+  funcionan: `git clone` (HTTPS), `pip`, y `apt-get install
+  --download-only`. `/tmp` es de root (sticky); hoy admite ficheros
+  sueltos de appuser pero sigue siendo VOLATIL entre sesiones: nada
+  persistente alli (esto ya era regla en §2; re-confirmado).
+- **Gotcha de `dpkg -x` con los symlinks** (costoso de redescubrir):
+  `dpkg -x` conserva symlinks RELATIVOS; los `.so` de paquetes -dev
+  apuntan a versiones runtime que no se extrajeron. Si make o ldd dicen
+  "No rule to make target ...so", crear el symlink a mano, p.ej.
+  `ln -sf /usr/lib/x86_64-linux-gnu/liblzma.so.5 <extraido>/.../liblzma.so`.
+- **Plan B de build de raylib sin X ni GPU**: `cd raylib/src &&
+  make PLATFORM=PLATFORM_MEMORY` produce `libraylib.a` sin X11, sin GL y
+  sin headers X (decision del admin en 1th-finishline, 2026-12-05, donde
+  es el entorno UNICO). Para este port: si la cadena raylib 6 + RGFW +
+  rlsw de §4 se rompe al actualizar raylib y no hay tiempo de reparchear,
+  este build permite verificacion logica/numerica y CLI por subsistema
+  (el `--png` del port NO depende de raylib-render, asi que sigue
+  funcionando; se pierde solo el `--shot` de ventana).
+- **Regla de blending en RLSW** (aplica al camino `--shot` de este port,
+  que renderiza con rlsw): `rlsw.h` DESACTIVA el blending si la textura
+  ligada no tiene canal alfa (`boundTexture->alpha == SW_PIXEL_ALPHA_NONE`)
+  o si NINGUN color de vertice tiene alpha < 1. Poner alpha solo en
+  `baseColorFactor` del glTF NO produce blend en RLSW (en GPU real si).
+  Regla: hornear el alpha EN la textura (RGBA) y, para transparencias
+  ordenadas, dibujar el mesh transparente el ULTIMO (el depth test tapa
+  lo que hay detras si se dibuja antes). Verificado alli con quad de
+  prueba: resultado = 0.42*texel + 0.58*fondo exacto. Si se ven
+  transparencias incorrectas en `--shot`, revisar esto ANTES de sospechar
+  del port.
+- **Metodo historico para GL por software real** (solo si algun dia se
+  necesita GLX: NO reconstruir por iniciativa propia): el Xvfb de Debian
+  no trae GLX; la cadena que funciona es Xorg + driver dummy + AIGLX
+  swrast, arrancado bajo proot con BINDS, y el bind del directorio `dri`
+  es OBLIGATORIO (sin el, AIGLX no encuentra `swrast_dri.so`: "GLX:
+  could not load software renderer"). Receta completa y verificada en
+  §1/§3 del SANDBOX.md de 1th-finishline.

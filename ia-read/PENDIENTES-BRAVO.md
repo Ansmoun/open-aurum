@@ -1,17 +1,27 @@
 # PENDIENTES — open-aurum — lista BRAVO
 
-> Actualizada: 2026-12-12 · Origen: cuartel (`Ansmoun/Central-`) · La mantiene el COORD
-> Fuentes: `README_TAREAS.md` (milestones M0–M9 + cola), `ia-read/ORDENES.md`,
-> `ia-read/CHECKLIST.md`, `Agentics-Guide.md` v3 (histórico: el protocolo vigente
-> vive en `Central-/PROTOCOLO.md`)
+> Actualizada: 2026-12-12 (rev. 2, metodología del admin) · Origen: cuartel
+> (`Ansmoun/Central-`) · La mantiene el COORD
+> Fuentes: `README_TAREAS.md` (M0–M9), `Agentics-Guide.md` §5/§8 (histórico
+> como protocolo, vigente como catálogo), orden del administrador de 2026-12-12
 
 **Cómo usar esta lista**: mapa de pendientes del port dividido por rol.
 Asignación TENTATIVA — la fija el COORD en cada `ORDEN-BRAVO-<fecha>.md`.
-Si algo ya está hecho y verificado (ver "Estado" en `README_TAREAS.md`),
-PROHIBIDO re-implementarlo. Antes de empezar:
+Antes de empezar:
 1. Órdenes universales: <https://github.com/Ansmoun/Central-/blob/main/ordenes/universales/ORDEN-UNIVERSAL.md>
 2. Normas de este repo: <https://github.com/Ansmoun/Central-/blob/main/ordenes/open-aurum/NORMAS.md>
-3. `README_HECHO.md` (lo que YA existe) y tu orden vigente
+3. Comunicación ALFA↔BRAVO: `Central-/PROTOCOLO.md` §9 (issues `para-ALFA:` /
+   `para-BRAVO:`, canal del día, sincronización solo en fronteras de unidad)
+
+## METODOLOGÍA OBLIGATORIA (orden del admin, 2026-12-12 — manda sobre lo anterior)
+
+1. **Descompilar TODAS las funciones excepto las omitidas ANTES de portar.**
+   Se debe tener la lógica de TODO de ante mano, no portar descubriendo.
+2. **Comprobar que cada lógica corresponde a su contraparte en ASM** antes de
+   dar la unidad por hecha (verificación 1:1 contra el binario, dirección citada).
+3. **Imitar el comportamiento visual del juego** (caja negra por efectos de JNI):
+   el resultado en pantalla manda sobre cualquier suposición del código.
+4. SOLO ENTONCES **pulir interfaz y demás**.
 
 ## Territorio (por defecto)
 
@@ -19,6 +29,16 @@ PROHIBIDO re-implementarlo. Antes de empezar:
 archivos los declara la ORDEN vigente. Golden tests espejo Python en `tests/`.
 
 ## Pendientes BRAVO
+
+### Fase 0 — Descompilación completa (participación, nueva metodología)
+
+- [ ] Descompilar y verificar contra ASM los subsistemas de tu carril según el
+      inventario que coordine ALFA/COORD (misma matriz función → ASM → C)
+
+### Fase 1 — Comportamiento visual (caja negra JNI)
+
+- [ ] Imitación visual de UI del juego (caja negra por JNI): observación del
+      original por pantalla/estado y A/B del port
 
 ### Quest y diálogo
 

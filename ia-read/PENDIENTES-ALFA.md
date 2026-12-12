@@ -1,17 +1,27 @@
 # PENDIENTES — open-aurum — lista ALFA
 
-> Actualizada: 2026-12-12 · Origen: cuartel (`Ansmoun/Central-`) · La mantiene el COORD
-> Fuentes: `README_TAREAS.md` (milestones M0–M9 + cola), `ia-read/ORDENES.md`,
-> `ia-read/CHECKLIST.md`, `Agentics-Guide.md` v3 (histórico: el protocolo vigente
-> vive en `Central-/PROTOCOLO.md`)
+> Actualizada: 2026-12-12 (rev. 2, metodología del admin) · Origen: cuartel
+> (`Ansmoun/Central-`) · La mantiene el COORD
+> Fuentes: `README_TAREAS.md` (M0–M9), `Agentics-Guide.md` §5/§8 (histórico
+> como protocolo, vigente como catálogo), orden del administrador de 2026-12-12
 
 **Cómo usar esta lista**: mapa de pendientes del port dividido por rol.
 Asignación TENTATIVA — la fija el COORD en cada `ORDEN-ALFA-<fecha>.md`.
-Si algo ya está hecho y verificado (ver "Estado" en `README_TAREAS.md`),
-PROHIBIDO re-implementarlo. Antes de empezar:
+Antes de empezar:
 1. Órdenes universales: <https://github.com/Ansmoun/Central-/blob/main/ordenes/universales/ORDEN-UNIVERSAL.md>
 2. Normas de este repo: <https://github.com/Ansmoun/Central-/blob/main/ordenes/open-aurum/NORMAS.md>
-3. `README_HECHO.md` (lo que YA existe) y tu orden vigente
+3. Comunicación ALFA↔BRAVO: `Central-/PROTOCOLO.md` §9 (issues `para-ALFA:` /
+   `para-BRAVO:`, canal del día, sincronización solo en fronteras de unidad)
+
+## METODOLOGÍA OBLIGATORIA (orden del admin, 2026-12-12 — manda sobre lo anterior)
+
+1. **Descompilar TODAS las funciones excepto las omitidas ANTES de portar.**
+   Se debe tener la lógica de TODO de ante mano, no portar descubriendo.
+2. **Comprobar que cada lógica corresponde a su contraparte en ASM** antes de
+   dar la unidad por hecha (verificación 1:1 contra el binario, dirección citada).
+3. **Imitar el comportamiento visual del juego** (caja negra por efectos de JNI):
+   el resultado en pantalla manda sobre cualquier suposición del código.
+4. SOLO ENTONCES **pulir interfaz y demás**.
 
 ## Territorio (por defecto)
 
@@ -20,27 +30,35 @@ archivos los declara la ORDEN vigente. Golden tests espejo Python en `tests/`.
 
 ## Pendientes ALFA
 
-### Tienda 1:1 (prioridad, contract listo)
+### Fase 0 — Descompilación completa (prioridad, nueva metodología)
 
-- [ ] shopKey @ELF 0x36f00..0x374bc (`docs/contract_shop.md` listo)
+- [ ] Descompilar todas las funciones excepto las omitidas; inventario completo
+      en `docs/` con dirección ELF por función
+- [ ] Verificación ASM por función contra la contraparte portada (matriz
+      función → ASM → C → estado)
+- [ ] Las funciones omitidas: lista cerrada y justificada en el mismo inventario
+
+### Fase 1 — Comportamiento visual (caja negra JNI)
+
+- [ ] Imitar el comportamiento visual de cada subsistema portado: matriz
+      pantalla/estado → observación del original → resultado del port
+- [ ] Golden espejo Python actualizado por subsistema (tests/)
+
+### Fase 2 — Tienda 1:1 (contract listo, aplicar metodología)
+
+- [ ] shopKey @ELF 0x36f00..0x374bc (`docs/contract_shop.md`)
 - [ ] shopTouch @0x47510
 - [ ] handleShopPopup @0x47b5c
 - [ ] drawShopInventory @0x46304
 - [ ] drawShop @0x46928
 
-### Alquimia
+### Alquimia y combate restante
 
-- [ ] Portar el sistema de alquimia end-to-end con golden espejo Python
-
-### M2 — Combate (restante)
-
+- [ ] Sistema de alquimia end-to-end (con verificación ASM)
 - [ ] M2b: combo/arma/varianza (rama líder de commonAct)
 - [ ] Skills de combate (putMissile/blade)
 - [ ] M2d: drops/rewards (EQUIP_ITEM_DROPRATE_*, spawnBossMonster)
-
-### M8 — Persistencia
-
-- [ ] specialSave/load completos
+- [ ] M8: specialSave/load completos
 
 ## Regla de reloj
 

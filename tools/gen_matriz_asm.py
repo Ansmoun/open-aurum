@@ -29,6 +29,32 @@ SALIDA = RAIZ / "docs" / "ASM-VERIFICACION.md"
 DIR_TESTS = RAIZ / "tests"
 DIR_PORT = RAIZ / "port" / "src"
 
+
+def cargar_port():
+    textos = {}
+    for patron in ("*.c", "*.h"):
+        for f in sorted(DIR_PORT.glob(patron)):
+            textos[f.name] = f.read_text(encoding="utf-8", errors="replace")
+    return textos
+
+
+def cita_resuelta(nombre, elf, ghidra, simbolos, archivos, port_src):
+    """True si la cita en port existe: simbolo C definido o direccion
+    (ELF/Ghidra) citada, en alguno de los archivos referenciados (o en
+    cualquiera si la referencia no lista archivos)."""
+    candidatos = archivos or list(port_src)
+    agujas = {elf.lower(), ghidra.lower()}
+    agujas.update(s.lower() for s in simbolos)
+    agujas.add(nombre.lower())
+    for a in candidatos:
+        texto = port_src.get(a)
+        if not texto:
+            continue
+        tl = texto.lower()
+        if any(x in tl for x in agujas):
+            return True
+    return False
+
 FILA_RE = re.compile(
     r"^\|\s*(0x[0-9a-fA-F]+)\s*\|\s*(0x[0-9a-fA-F]+)\s*\|\s*`?([A-Za-z_][A-Za-z0-9_]*)`?\s*\|"
     r"\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*$"
@@ -40,8 +66,9 @@ LIMITE_OMITIDAS_LISTADO = 200
 
 def cargar_tests():
     textos = {}
-    for t in sorted(DIR_TESTS.glob("*.py")):
-        textos[t.name] = t.read_text(encoding="utf-8", errors="replace")
+    for patron in ("*.py", "*.c"):
+        for t in sorted(DIR_TESTS.glob(patron)):
+            textos[t.name] = t.read_text(encoding="utf-8", errors="replace")
     return textos
 
 
@@ -102,9 +129,11 @@ def archivos_de(ref):
 def main():
     subs = parsear()
     textos = cargar_tests()
+    port_src = cargar_port()
 
     total_port = total_golden = 0
     omitidas = []
+    no_resueltas = []
     lineas = []
     resumen = []
 
@@ -117,11 +146,17 @@ def main():
         for f in portadas:
             simb = simbolos_de(f["ref"])
             goldens = golden_de(f["nombre"], f["elf"], f["ghidra"], simb, textos)
+            resuelta = cita_resuelta(
+                f["nombre"], f["elf"], f["ghidra"], simb, archivos_de(f["ref"]), port_src
+            )
             if goldens:
                 con_g += 1
                 estado = "1:1+golden"
-            else:
+            elif resuelta:
                 estado = "1:1"
+            else:
+                estado = "REVISAR-CITA"
+                no_resueltas.append((sub["nombre"], f))
             total_port += 1
             total_golden += 1 if goldens else 0
             gtxt = ", ".join(goldens) if goldens else "-"
@@ -152,7 +187,8 @@ def main():
     )
     out.append(
         "\nLeyenda de verificación:\n"
-        "- `1:1+golden`: dirección (ELF/Ghidra) o símbolo C citado en tests/*.py\n"
+        "- `1:1+golden`: dirección (ELF/Ghidra) o símbolo C citado en tests/\n"
+        "  (goldens .py y drivers .c). \n"
         "  (golden espejo). La evidencia asm 1:1 de la unidad vive en el cuerpo\n"
         "  del commit de la unidad y en docs/contract_*.md.\n"
         "- `1:1`: portada y citada en port/src; sin golden directo detectado\n"
@@ -167,6 +203,21 @@ def main():
     out.append(f"| **TOTAL** | **{total_port}** | **{total_golden}** | **{total_port - total_golden}** | | **{len(omitidas)}** |")
     out.append("\n## Detalle (funciones PORTADA, matriz completa)\n")
     out.extend(lineas)
+
+    if no_resueltas:
+        out.append("\n## Citas a revisar (REVISAR-CITA)\n")
+        out.append(
+            "La columna de referencia no resuelve en port/src: el simbolo no\n"
+            "aparece en los archivos citados y la direccion tampoco. O la\n"
+            "referencia esta desactualizada (renombre/movimiento de archivo) o\n"
+            "la funcion no esta realmente portada. Revisar fila a fila.\n"
+        )
+        out.append("\n| Subsistema | ELF | Ghidra | Función | Referencia declarada |")
+        out.append("|---|---|---|---|---|")
+        for snombre, f in no_resueltas:
+            out.append(
+                f"| {snombre} | {f['elf']} | {f['ghidra']} | `{f['nombre']}` | {f['ref']} |"
+            )
 
     out.append("\n## Funciones OMITIDAS — lista cerrada\n")
     out.append(
@@ -187,7 +238,8 @@ def main():
     SALIDA.write_text("\n".join(out) + "\n", encoding="utf-8")
     print(
         f"OK: {SALIDA.relative_to(RAIZ)} — {total_port} portadas, "
-        f"{total_golden} con golden, {len(omitidas)} omitidas"
+        f"{total_golden} con golden, {len(no_resueltas)} citas a revisar, "
+        f"{len(omitidas)} omitidas"
     )
 
 

@@ -1166,3 +1166,18 @@ void save_make_recovery_save_data(SaveCtx *s)
         }
     }
 }
+
+/* ===== u120: getLoadType @0x22840..0x2284a =====
+ * (checkSaveFile @0x606d4 ya estaba portada: save_check_save_file
+ * arriba.) */
+
+/* getLoadType @0x22840: ldr r3, [pc, #8] @0x22840 (literal @0x2284c
+ * -> GOT 0x793cc), ldr r3, [r3] @0x22844, ldr r0, [r3] @0x22846;
+ * retorna *(int32_t*)*(GOT 0x793cc). Getter trivial del tipo de
+ * carga (el play status va en GOT 0x793d0 via setGamePlayStatus
+ * @0x22850, ya modelado como hook). Sin callers bl directos en
+ * .text 0x1ad00..0x6f000 (escaneo de encodings BL). */
+int save_get_load_type(SaveCtx *s)
+{
+    return *s->load_type_793cc;                /* @0x22844-6 */
+}

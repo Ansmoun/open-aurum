@@ -1,6 +1,30 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u119 COMPLETADA - port real setSendSaveData
+Unidad actual: u120 COMPLETADA - port real getLoadType @0x22840..0x2284a
+(save.c/save.h save_get_load_type; SUBSISTEMAS la marcaba FALTANTE) +
+golden de checkSaveFile @0x606d4 (ya portada: save_check_save_file,
+SUBSISTEMAS STALE corregido a PORTADA con golden
+tests/save_checkfile_test.py 12 checks). getLoadType: getter trivial,
+retorna *(int32_t*)*(GOT 0x793cc) @0x22844-6 (el play status va
+aparte en GOT 0x793d0 via setGamePlayStatus @0x22850, ya hook); sin
+callers bl directos (escaneo de encodings BL). checkSaveFile:
+sprintf("save%d") @0x606fa (fmt @0x77150) + MC_fsIsExist bl 0x6c00e
+@0x60702 (0 iff existe); 1 si existe save0/1/2, si no 0; callers bl
+0x1e8a8/0x1e994/0x1eb50. LIMPIEZA STALE en SUBSISTEMAS: decapData
+@0x4d4a0, encapData @0x4cd5c, readDataQuickSlot @0x49a7c y
+writeDataQuickSlot @0x49458 ya estaban portadas (filas -> PORTADA con
+cita); setSecurityKey @0x1c778 -> no aplica (JNI: log blx 0x1acc8
+@0x1c788, FindClass com/oddyarts/AurumBladeEXNative/Natives @0x74ab8,
+GetMethodID "setSecurityKey" "(Ljava/lang/String;)V" @0x7490a/0x74919,
+NewStringUTF con la clave RSA @0x7492f, CallVoidMethod vtable 0x234
+@0x1c7e2-f0, DeleteLocalRef 0x5c @0x1c7f4-8 - caja negra JNI).
+Golden tests/u120_checkfile_golden.c (stdin init/exist/lt/csf/glt) +
+espejo tests/save_checkfile_test.py 12 checks verdes (S1 todos
+existen, S2 ninguno, S3 solo save1, S4 solo save2, S5 getLoadType
+valores, S6 combinado). Suite 112 tests 0 FALLA; make all + make
+rayapp 0 warnings.
+
+Unidad previa: u119 COMPLETADA - port real setSendSaveData
 @0x1d37c..0x1d412 + makeRecoverySaveData @0x1d42c..0x1d4ae
 (save.c/save.h save_send_save_data + save_make_recovery_save_data;
 SUBSISTEMAS las marcaba FALTANTE). Par de recovery cloud-save del

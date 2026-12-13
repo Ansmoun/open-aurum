@@ -97,6 +97,13 @@ typedef struct {
      * base + 0xc14. NULL -> no-op (retorna 0 / sin accion). */
     void *(*get_network_struct)(void);
 
+    /* ===== refs u120 (checkSaveFile @0x606d4 /
+     * getLoadType @0x22840) =====
+     * GOT 0x793cc: *(int32_t*) con el tipo de carga actual (el play
+     * status va aparte en GOT 0x793d0 via setGamePlayStatus
+     * @0x22850, ya modelado como hook). */
+    int32_t *load_type_793cc;
+
     /* loadMy* de readDataUnit @0x5aace: id 0..10 en el orden del asm
      * (0x59120 anim, 0x59020 body, 0x58fc8 head, 0x58f70 helmet,
      * 0x59074 sword, 0x590c8 shield, 0x59130 armor, 0x59184 righthand,
@@ -509,6 +516,10 @@ int save_send_save_data(SaveCtx *s);
  * -> off += 4. Sin valor de retorno observable (r0 basura en el
  * binario). 5 iteraciones fijas (r6 = 5..1). */
 void save_make_recovery_save_data(SaveCtx *s);
+
+/* getLoadType @0x22840 (u120): getter trivial, retorna
+ * *(int32_t*)*(GOT 0x793cc) (tipo de carga actual). */
+int save_get_load_type(SaveCtx *s);
 
 /* encapData @0x4cd5c: encapsula/obfusca el buffer in place.
  *   p[0] = (u8)(size & 0x800000ff, con fixup de signo @0x4cd6c-74)

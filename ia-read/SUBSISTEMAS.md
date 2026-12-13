@@ -149,19 +149,19 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 |---|---|---|---|---|
 | 0x6b030 | 0x7b030 | `MyReadFile` | FALTANTE | — |
 | 0x34614 | 0x44614 | `canISave` | PORTADA | zone.h |
-| 0x606d4 | 0x706d4 | `checkSaveFile` | FALTANTE | — |
-| 0x4d4a0 | 0x5d4a0 | `decapData` | FALTANTE | — |
+| 0x606d4 | 0x706d4 | `checkSaveFile` | PORTADA (pre-u120: save.c save_check_save_file; golden u120 tests/save_checkfile_test.py; sprintf "save%d" @0x77150 + MC_fsIsExist bl 0x6c00e @0x60702; 1 si existe save0/1/2, si no 0; callers bl 0x1e8a8/0x1e994/0x1eb50) | save.c, save.h |
+| 0x4d4a0 | 0x5d4a0 | `decapData` | PORTADA (pre-u119: save.c save_decap_data, inverso de encapData; guard 7 < size, byte alto con fixup de signo, lectura BE32 @0x6be10, loop xor con i y p[i%3], checksum p[3]; bl desde loadData @0x5d9fc) | save.c, save.h |
 | 0x6e878 | 0x7e878 | `decodeDataWithKey` | FALTANTE | — |
 | 0x6b050 | 0x7b050 | `decodeLZMAImage` | FALTANTE | — |
 | 0x3ae64 | 0x4ae64 | `drawLoadGame` | FALTANTE | — |
 | 0x2944c | 0x3944c | `drawOptionData` | PORTADA | grp.c, grp.h, optionsmenu.c … |
-| 0x4cd5c | 0x5cd5c | `encapData` | FALTANTE | — |
+| 0x4cd5c | 0x5cd5c | `encapData` | PORTADA (pre-u119: save.c save_encap_data, p[0] con fixup de signo, 2 getRandom(0x7f)+1, intToByte(size>>8) BE @p[4..7], loop p[i] ^= p[i%3]^i, checksum acc en p[3]) | save.c, save.h |
 | 0x6e7bc | 0x7e7bc | `encodeDataWithKey` | FALTANTE | — |
 | 0x45d30 | 0x55d30 | `getArrayDataLength` | PORTADA | enemyai.h, paperdoll.c, rayapp.c |
 | 0x6392c | 0x7392c | `getItemListFromData` | PORTADA | shop.c, shop.h, main.c (u115) |
 | 0x63124 | 0x73124 | `getItemUseDataIdx` | PORTADA (u114: inven_get_item_use_data_idx en inventory.c; tabla use-item @0xe7ab2 34x8 volcada del binario; caller useItem @0x63150 FALTANTE) | inventory.c, inventory.h, main.c |
 | 0x630f8 | 0x730f8 | `getItemUseDataType` | PORTADA (u114: inven_get_item_use_data_type en inventory.c; misma tabla @0xe7ab2; callers useItem @0x63150 y handlePressButton bl @0x349de, ambos FALTANTE: wiring PENDIENTE) | inventory.c, inventory.h, main.c |
-| 0x22840 | 0x32840 | `getLoadType` | FALTANTE | — |
+| 0x22840 | 0x32840 | `getLoadType` | PORTADA (u120: save.c save_get_load_type; getter trivial, retorna *(int32_t*)*(GOT 0x793cc) @0x22844-6; sin callers bl directos) | save.c, save.h |
 | 0x6b3a0 | 0x7b3a0 | `getStartDataP` | FALTANTE | — |
 | 0x21360 | 0x31360 | `handleReadData` | FALTANTE | — |
 | 0x6b6bc | 0x7b6bc | `handleReadData1` | FALTANTE | — |
@@ -193,7 +193,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x494b4 | 0x594b4 | `saveList` | PORTADA | zone.h |
 | 0x49914 | 0x59914 | `saveOption` | PORTADA | optionsmenu.c, optionsmenu.h, rayapp.c … |
 | 0x22884 | 0x32884 | `setLoadType` | PORTADA | boot.c, rayapp.c, selecthero.c … |
-| 0x1c778 | 0x2c778 | `setSecurityKey` | FALTANTE | — |
+| 0x1c778 | 0x2c778 | `setSecurityKey` | no aplica (JNI: wrapper puro — log __android_log_print blx 0x1acc8 @0x1c788, FindClass com/oddyarts/AurumBladeEXNative/Natives @0x74ab8 via *(0x1062d8)/env *(0x791ec), GetMethodID "setSecurityKey" "(Ljava/lang/String;)V" @0x7490a/0x74919, NewStringUTF con la clave RSA @0x7492f, CallVoidMethod vtable 0x234 @0x1c7e2-f0, DeleteLocalRef 0x5c @0x1c7f4-8; efecto 100% en Java, caja negra JNI) | — |
 | 0x1d37c | 0x2d37c | `setSendSaveData` | PORTADA (u119: save.c/save.h save_send_save_data; serializa save0/save1/save2/shareData/list a base+0xc14 (getNetworkStruct @0x6b070 hook): BE32 len (UTIL_IntToByte @0x6bd8c) + idx @+4 + FILE_LoadNSData bl 0x6c220 @0x1d3f0 con getFileSize bl 0x6be34 @0x1d3ca; retorna off; callers bl: NINGUNO) | save.c, save.h |
 | 0x22b90 | 0x32b90 | `updateLoad` | PORTADA | boot.c, boot.h |
 | 0x498ec | 0x598ec | `writeDataBoolean` | PORTADA | save.c `save_write_data_boolean` (entrada STALE: ya estaba portada, verificado u116) |
@@ -657,11 +657,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3ad84 | 0x4ad84 | `drawSaveSlot` | FALTANTE | — |
 | 0x2a874 | 0x3a874 | `quickSlotPopupKey` | FALTANTE | — |
 | 0x2aa58 | 0x3aa58 | `quickSlotPopupTouch` | FALTANTE | — |
-| 0x49a7c | 0x59a7c | `readDataQuickSlot` | FALTANTE | — |
+| 0x49a7c | 0x59a7c | `readDataQuickSlot` | PORTADA (pre-u119: save.c save_read_data_quickslot; byte->[0], short->[2], *(u16*)(qs+6)=0; usada por loadData x8 @0x795c4 stride 0xa) | save.c, save.h |
 | 0x4f318 | 0x5f318 | `setQuickSlotSameGroupTypeCooltime` | FALTANTE | — |
 | 0x4f36c | 0x5f36c | `setRegistQuickSlotCooltime` | FALTANTE | — |
 | 0x4f450 | 0x5f450 | `useSlot` | FALTANTE | — |
-| 0x49458 | 0x59458 | `writeDataQuickSlot` | FALTANTE | — |
+| 0x49458 | 0x59458 | `writeDataQuickSlot` | PORTADA (pre-u119: save.c save_write_data_quickslot; ldrsb->[0], ldrsh->[2]; usada por saveData @0x5d2b8-ca) | save.c, save.h |
 
 ### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 17)
 

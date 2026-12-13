@@ -1,6 +1,42 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u126 COMPLETADA - port real inGameMenuSelectKey
+Unidad actual: u127 COMPLETADA - port real inGameMenuLostMemoryKey
+@0x3d09c + inGameMenuLostMemoryTouch @0x3d1b4 (ingamemenu.c/
+ingamemenu.h ingamemenu_lostmemory_key / ingamemenu_lostmemory_touch).
+Fase 0 antes de portar: desensamblado capstone completo (key
+@0x3d09c..0x3d190, touch @0x3d1b4..0x3d2a8 + pool 0x3d2aa-b3), GOT
+resueltas contra el ELF (0x796fc->0x10ea3d cursor COMPARTIDO con
+Help, 0x794b8->0x110c50 tabla .bss, 0x79890->0xe7050 titulos .data
+stride 0x29 "KEY_STR_1871...", 0x79894->0xe3d92 descripciones stride
+0x1b1, 0x796f0->0x10ea3e, 0x791f8->0x1ec190, 0x7925c->0x10edf1,
+0x79df8->0x1d6424 .bss). Key 1:1: gate bKey **0x1066f8 + kc
+**0x1066f4; -1/0x32 arriba ((s8)cur > 0 -> cur-1 @0x3d0f4-00),
+-2/0x38 abajo ((s8)cur <= 0x1c -> cur+1 @0x3d104-12), -3/0x34
+((s8)cur > 5 -> cur-6 @0x3d116-24), -4/0x36 ((s8)cur <= 0x17 ->
+cur+6 @0x3d128-38), -0x10/0x30 -> setGamePlayStatus(2) bl 0x22850
+@0x3d184 + play(0x1c,0) bl 0x58a20 @0x3d18c, -5 confirmar @0x3d13c:
+tabla[(s8)cur] == 1 (ldrb [r2,r3] @0x3d14a) -> popup bl 0x2b334
+@0x3d17a con r0 = 0x29*cur + **0xe7050 (titulo por pagina), r1=-1,
+r2 = 433*cur + **0xe3d92 (433 = ((3cur<<3 + 3cur)<<4) + cur
+@0x3d15a-6e), r3=0xfff9d7, [sp]=-1, [sp+4]=0x17 + play(0x1b,0).
+Touch 1:1: caja 1 @0x3d1e2 (0x0a, 0x10a, 0x28, 0x28) -> igual que -3;
+caja 2 @0x3d206 (0xd7, 0x10a, 0x28, 0x28) -> igual que -4; 6 barras
+@0x3d21e-6e (x=0x14 fijo, y=0x36+0x25*i, 0xdc, 0x21) -> hit:
+*0x10ea3e = idx @0x3d242 + cur = idx + 6*(s8)(cur/6) (idiv 0x6e9b8
+@0x3d24a) + play(0x1b,0); cierre @0x3d286 ((*0x1ec190)-0x28, y=0
+(r7=r0=0 del ultimo miss), 0x28, 0x28) -> setGamePlayStatus(2) +
+play(0x1b,0) + *0x10edf1 = 2 @0x3d2a4 (GOT 0x7925c, misma global que
+la caja 2 del touch Select u126). Globals nuevas en InGameMenu:
+g_110c50 (puntero a tabla .bss inyectable) y g_1d6424 (word). Golden:
+modos lmkey/lmtouch en tests/ingamemenu_golden.c + espejos
+mirror_lmkey/mirror_lmtouch en tests/ingamemenu_test.py (73 casos
+nuevos; 559 checks OK). Suite dorada 0 FALLA; make all + make rayapp
+0 warnings. Pendiente del bloque: SetSystem pair (0x41f80/0x34648/
+0x3459c), drawLoadGame 0x3ae64/loadGameKey 0x2b580/loadGameTouch
+0x2b39c/optionDataTouch 0x2d7e8 y drawInGameMenuHelp @0x3eb28
+(bloqueado por drawGameInfo 0x3ea84 FALTANTE).
+
+Unidad previa: u126 COMPLETADA - port real inGameMenuSelectKey
 @0x3b5c8 + inGameMenuSelectTouch @0x3b7dc (ingamemenu.c/ingamemenu.h
 ingamemenu_select_key / ingamemenu_select_touch). Fase 0 de ambas
 antes de portar: desensamblado capstone completo (key
@@ -47,11 +83,8 @@ heroe de su propia GOT @0x2cc98 y lee s16 [ptr+0x13e] @0x2cc9e, no
 es parametro del llamador) + espejos mirror_selkey/mirror_seltouch
 en tests/ingamemenu_test.py (~85 casos nuevos; 486 checks OK).
 Suite dorada 0 FALLA; make all + make rayapp 0 warnings.
-Pendiente del bloque: LostMemory pair, SetSystem pair, drawLoadGame
-bloque + drawInGameMenuHelp @0x3eb28 (bloqueado por drawGameInfo
-0x3ea84 FALTANTE).
 
-Unidad previa: u125 COMPLETADA - port real inGameMenuHelpKey @0x36194
+Unidad previa 2: u125 COMPLETADA - port real inGameMenuHelpKey @0x36194
 + inGameMenuHelpTouch @0x36218 (ingamemenu.c/ingamemenu.h
 ingamemenu_help_key / ingamemenu_help_touch). Fase 0 de ambas antes de
 portar: desensamblado capstone completo (key @0x36194..0x36208,

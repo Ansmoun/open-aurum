@@ -160,6 +160,12 @@ struct InGameMenu {
                                   * de save @0x3b8f2 (rama 0x21 touch) */
     uint8_t g_7cdb9;             /* byte @0x7cdb9 (GOT 0x79888); = byte
                                   * 0x10ea41 @0x3b8fe (rama 0x21 touch) */
+    const uint8_t *g_110c50;     /* tabla de bytes .bss @0x110c50 (GOT
+                                  * 0x794b8); LostMemory key: tabla[(s8)cur]
+                                  * == 1 habilita el popup @0x3d14a-c */
+    int g_1d6424;                /* word .bss @0x1d6424 (GOT 0x79df8); caja
+                                  * de cierre del touch LostMemory:
+                                  * x0 = *0x1d6424 - 0x28 @0x3d27a-82 */
 
     int box[6];                  /* m_stUIBoxArea @0x10eac0 */
     int btn[9];                  /* m_stUIButtonArea @0x10ea9c */
@@ -234,6 +240,8 @@ struct InGameMenu {
 #define INGAMEMENU_STR_KEY_2029 0x76508
 #define INGAMEMENU_STR_KEY_2052 0x76515
 #define INGAMEMENU_STR_SRV_FEE  0x74d93
+#define INGAMEMENU_STR_LM_TITLE 0xe7050
+#define INGAMEMENU_STR_LM_DESC  0xe3d92
 
     /* registro del ultimo setPopupType (para golden; el hook externo,
      * si esta instalado, sigue siendo el efecto real) */
@@ -310,5 +318,10 @@ void ingamemenu_help_touch(InGameMenu *m);
  * @0x3b7dc (Ghidra 0x4b7dc), unidad 5. */
 void ingamemenu_select_key(InGameMenu *m);
 void ingamemenu_select_touch(InGameMenu *m);
+
+/* inGameMenuLostMemoryKey @0x3d09c (Ghidra 0x4d09c) +
+ * inGameMenuLostMemoryTouch @0x3d1b4 (Ghidra 0x4d1b4), unidad 6. */
+void ingamemenu_lostmemory_key(InGameMenu *m);
+void ingamemenu_lostmemory_touch(InGameMenu *m);
 
 #endif

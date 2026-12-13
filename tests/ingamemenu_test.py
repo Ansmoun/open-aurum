@@ -807,6 +807,118 @@ def mirror_seltouch(tx, ty, tstate, a3e, e98a, e9d1, ede0, edf1, can, cash,
     return sel_out(g)
 
 
+# ---------------------------------------- unidad 6: LostMemoryKey @0x3d09c /
+#                                          LostMemoryTouch @0x3d1b4
+# Bases .data verificadas contra el ELF: GOT 0x79890 -> 0xe7050 (titulos por
+# pagina, stride 0x29: "KEY_STR_1871/1872/1873/1647/1874/1875"...) y
+# GOT 0x79894 -> 0xe3d92 (descripciones, stride 0x1b1). La tabla .bss
+# 0x110c50 (GOT 0x794b8) se inyecta con TODOS sus bytes = tbl (el original
+# solo lee tabla[(s8)cur] @0x3d14a).
+LM_TITLE, LM_DESC = 0xE7050, 0xE3D92
+
+
+def lm_new(cur=0):
+    g = st_new([0] * 10)
+    g["a3d"] = u8(cur)
+    g["ede0"] = 0
+    g["edf1"] = 0
+    g["cdb8"] = 0
+    g["cdb9"] = 0
+    g["a16"] = 0
+    g["w6758"] = 0
+    g["ptype"] = 0
+    g["crystal"] = 0
+    g["popupinfo"] = [0, 0, 0, 0, 0, 0, 0]
+    return g
+
+
+def lm_out(g):
+    exp = mirror_out(g)
+    exp.update({
+        "ede0": g["ede0"], "edf1": g["edf1"], "cdb8": g["cdb8"],
+        "cdb9": g["cdb9"], "a16": g["a16"], "w6758": g["w6758"],
+        "ptype": g["ptype"], "crystal": g["crystal"],
+        "popupinfo": g["popupinfo"],
+    })
+    return exp
+
+
+def run_lmkey(bkey, kc, cur, tbl):
+    args = [BIN, "lmkey", str(bkey), str(kc), str(cur), str(tbl)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (bkey, kc, cur, r.stderr)
+    return r.stdout
+
+
+def mirror_lmkey(bkey, kc, cur, tbl):
+    """Espejo 1:1 de inGameMenuLostMemoryKey @ELF 0x3d09c."""
+    g = lm_new(cur)
+    if bkey != 0:                                # gate @0x3d0a6-aa
+        if kc in (-1, 0x32):                     # arriba @0x3d0f4
+            if s8(g["a3d"]) > 0:                 # lsls/cmp/bgt @0x3d0fa
+                g["a3d"] = u8(g["a3d"] - 1)      # subs @0x3d0fc
+        elif kc in (-2, 0x38):                   # abajo @0x3d104
+            if s8(g["a3d"]) <= 0x1c:             # cmp/ble @0x3d110-12
+                g["a3d"] = u8(g["a3d"] + 1)      # adds @0x3d10e
+        elif kc in (-3, 0x34):                   # @0x3d116
+            if s8(g["a3d"]) > 5:                 # cmp/bgt @0x3d122-24
+                g["a3d"] = u8(g["a3d"] - 6)      # subs @0x3d120
+        elif kc in (-4, 0x36):                   # @0x3d128
+            if s8(g["a3d"]) <= 0x17:             # cmp/bgt @0x3d132-34
+                g["a3d"] = u8(g["a3d"] + 6)      # adds @0x3d136
+        elif kc == -0x10:                        # cerrar @0x3d182
+            g["pp"] = 2                          # bl 0x22850 @0x3d184
+        elif kc in (-5, 0x35):                   # confirmar @0x3d13c
+            c = s8(g["a3d"])                     # ldrb+lsls/asrs
+            if tbl == 1:                         # tabla[(s8)cur] == 1
+                g["popupinfo"] = [1, LM_TITLE + 0x29 * c, -1, 0xfff9d7,
+                                  -1, 0x17, LM_DESC + 433 * c]
+                # bl 0x2b334 @0x3d17a; r0 = muls 0x29 @0x3d152-54;
+                # r2 = 433*cur (3cur<<3 + 3cur)<<4 + cur) @0x3d15a-6e
+    return lm_out(g)
+
+
+def run_lmtouch(tx, ty, tstate, cur, a3e, edf1, w6424):
+    args = [BIN, "lmtouch", str(tx), str(ty), str(tstate), str(cur),
+            str(a3e), str(edf1), str(w6424)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (tx, ty, tstate, r.stderr)
+    return r.stdout
+
+
+def mirror_lmtouch(tx, ty, tstate, cur, a3e, edf1, w6424):
+    """Espejo 1:1 de inGameMenuLostMemoryTouch @ELF 0x3d1b4. Cajas:
+    (0x0a, 0x10a, 0x28, 0x28) @0x3d1e2 y (0xd7, 0x10a, 0x28, 0x28)
+    @0x3d206; 6 barras (0x14, 0x36+0x25*i, 0xdc, 0x21) @0x3d232; cierre
+    (*0x1d6424-0x28, 0, 0x28, 0x28) @0x3d286."""
+    g = lm_new(cur)
+    g["a3e"] = a3e
+    g["edf1"] = edf1
+    if tstate == 0:                              # readyTouchPress @0x3d1ca
+        if touch_in_box(tx, ty, 0x0a, 0x10a, 0x28, 0x28) != 0:
+            if s8(g["a3d"]) > 5:                 # @0x3d1ee-f4
+                g["a3d"] = u8(g["a3d"] - 6)      # strb @0x3d21a
+        elif touch_in_box(tx, ty, 0xd7, 0x10a, 0x28, 0x28) != 0:
+            if s8(g["a3d"]) <= 0x17:             # @0x3d212-16
+                g["a3d"] = u8(g["a3d"] + 6)      # strb @0x3d21a
+        else:
+            hit = -1
+            for i in range(6):                   # barras @0x3d222-6e
+                if touch_in_box(tx, ty, 0x14, 0x36 + 0x25 * i,
+                                0xdc, 0x21) != 0:
+                    hit = i
+                    break                        # b 0x3d2a6 @0x3d262
+            if hit >= 0:
+                g["a3e"] = hit                   # strb r5 @0x3d242
+                g["a3d"] = u8(hit + 6 * (s8(g["a3d"]) // 6))
+                # idiv 0x6e9b8 @0x3d24a + muls/adds @0x3d250-64 + strb
+            elif touch_in_box(tx, ty, w6424 - 0x28, 0, 0x28,
+                              0x28) != 0:        # cierre @0x3d286
+                g["pp"] = 2                      # bl 0x22850 @0x3d290
+                g["edf1"] = 2                    # strb @0x3d2a4
+    return lm_out(g)
+
+
 # ---------------------------------------------------------------- driver
 def run(state, init, d, s1):
     args = [BIN, hex(state), str(init)] + [str(v) for v in d] + [s1.hex()]
@@ -1314,6 +1426,113 @@ def main():
         exp = mirror_seltouch(*case, s1x)
         assert got == exp, (case, "got", got, "exp", exp)
         assert exp["pm"] == 0x18, (case, exp["pp"], exp["pm"])
+        checks += 1
+
+    # 14) unidad 6a: inGameMenuLostMemoryKey @0x3d09c (ELF 0x3d09c)
+    LMKEY = [
+        # gate bkey=0: sin efecto
+        (0, -5, 7, 1),
+        (0, -1, 7, 1),
+        # arriba (-1/0x32): (s8)cur > 0
+        (1, -1, 0, 1),
+        (1, 0x32, 1, 1),
+        (1, -1, 7, 1),
+        (1, -1, 0x7f, 1),
+        # abajo (-2/0x38): (s8)cur <= 0x1c
+        (1, -2, 0x1c, 1),
+        (1, 0x38, 0x1d, 1),
+        (1, -2, 0, 1),
+        (1, -2, 0x7f, 1),
+        # -3/0x34: (s8)cur > 5
+        (1, -3, 6, 1),
+        (1, 0x34, 5, 1),
+        (1, -3, 0x1c, 1),
+        (1, -3, 0, 1),
+        # -4/0x36: (s8)cur <= 0x17
+        (1, -4, 0x17, 1),
+        (1, 0x36, 0x18, 1),
+        (1, -4, 0, 1),
+        (1, -4, 0x7f, 1),
+        # cerrar -0x10/0x30
+        (1, -0x10, 7, 1),
+        (1, 0x30, 7, 1),
+        # default: sin efecto
+        (1, 1, 7, 1),
+        (1, -6, 7, 1),
+        (1, 0x37, 7, 1),
+        (1, 0x39, 7, 1),
+        (1, 0, 7, 1),
+        # confirmar: tabla[cur] != 1 -> nada
+        (1, -5, 7, 0),
+        (1, 0x35, 0, 0),
+        # confirmar: tabla[cur] == 1 -> popup con strides 0x29/433
+        (1, -5, 0, 1),
+        (1, 0x35, 1, 1),
+        (1, -5, 5, 1),
+        (1, -5, 0x1c, 1),
+    ]
+    for case in LMKEY:
+        got = parse(run_lmkey(*case))
+        exp = mirror_lmkey(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # 15) unidad 6b: inGameMenuLostMemoryTouch @0x3d1b4 (ELF 0x3d1b4)
+    #     cajas: (0x0a, 0x10a, 0x28, 0x28), (0xd7, 0x10a, 0x28, 0x28);
+    #     barras (0x14, 0x36+0x25*i, 0xdc, 0x21) i=0..5; cierre
+    #     (480-0x28, 0, 0x28, 0x28) con w6424=480.
+    LMTOUCH = [
+        # estado != 0: sin efecto
+        (30, 280, 1, 7, 3, 0, 480),
+        # caja 1 (izq): cur-6 con borde (s8)cur > 5
+        (30, 280, 0, 6, 3, 0, 480),
+        (30, 280, 0, 5, 3, 0, 480),
+        (30, 280, 0, 0x1c, 3, 0, 480),
+        (10, 266, 0, 9, 3, 0, 480),
+        (42, 306, 0, 9, 3, 0, 480),
+        (9, 280, 0, 9, 3, 0, 480),
+        (43, 280, 0, 9, 3, 0, 480),
+        (30, 265, 0, 9, 3, 0, 480),
+        (30, 307, 0, 9, 3, 0, 480),
+        # caja 2 (der): cur+6 con borde (s8)cur <= 0x17
+        (220, 280, 0, 0x17, 3, 0, 480),
+        (220, 280, 0, 0x18, 3, 0, 480),
+        (215, 266, 0, 3, 3, 0, 480),
+        (255, 306, 0, 3, 3, 0, 480),
+        (214, 280, 0, 3, 3, 0, 480),
+        (256, 280, 0, 3, 3, 0, 480),
+        (220, 265, 0, 3, 3, 0, 480),
+        (220, 307, 0, 3, 3, 0, 480),
+        # solape caja1/barra5 (y 0x10a..0x110): caja 1 manda (orden ASM)
+        (30, 0x10c, 0, 9, 3, 0, 480),
+        # 6 barras: a3e = i, a3d = i + 6*(cur/6)
+        *[(128, 0x36 + 0x25 * i + 0x10, 0, 13, 3, 0, 480)
+          for i in range(6)],
+        # bordes exactos de la barra 0 y fuera por lado
+        (20, 54, 0, 13, 3, 0, 480),
+        (240, 54, 0, 13, 3, 0, 480),
+        (20, 87, 0, 13, 3, 0, 480),
+        (240, 87, 0, 13, 3, 0, 480),
+        (19, 70, 0, 13, 3, 0, 480),
+        (241, 70, 0, 13, 3, 0, 480),
+        (128, 53, 0, 13, 3, 0, 480),
+        (128, 88, 0, 13, 3, 0, 480),
+        # caja de cierre (x 452..480, y 0..0x28)
+        (470, 10, 0, 13, 3, 0, 480),
+        (452, 0, 0, 13, 3, 0, 480),
+        (480, 40, 0, 13, 3, 0, 480),
+        (452, 40, 0, 13, 3, 0, 480),
+        (451, 10, 0, 13, 3, 0, 480),
+        (481, 10, 0, 13, 3, 0, 480),
+        (470, 41, 0, 13, 3, 0, 480),
+        (470, 41, 0, 13, 3, 5, 480),
+        # fuera de todo: sin efecto
+        (300, 200, 0, 13, 3, 0, 480),
+    ]
+    for case in LMTOUCH:
+        got = parse(run_lmtouch(*case))
+        exp = mirror_lmtouch(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 
     print("ingamemenu golden: %d checks OK" % checks)

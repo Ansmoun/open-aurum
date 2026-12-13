@@ -1179,3 +1179,192 @@ void ingamemenu_select_touch(InGameMenu *m)
     ingamemenu_change(m, (int8_t)r7, 1);    /* movs r1,#1 @0x3b9ce + bl
                                              * 0x2cbb0 @0x3b9d0 */
 }
+
+/* =====================================================================
+ * Unidad 6 (u127): inGameMenuLostMemoryKey @0x3d09c (ELF;
+ * Ghidra 0x4d09c) e inGameMenuLostMemoryTouch @0x3d1b4 (Ghidra 0x4d1b4).
+ * push {r0,r1,r4,lr} / push {r4-r7,lr} + sub sp,#0x14. GOT base
+ * 0x79eb4 (0x3ce0e + pc @0x3d0a2-6 / 0x3c538 + pc @0x3d1c0-2 -> 0x796fc).
+ * Cursor de paginas COMPARTIDO con Help: **(GOT 0x796fc) = 0x10ea3d
+ * (ldrb @0x3d0f8 / @0x3d1c4; strb comun @0x3d138 / @0x3d258).
+ *  -1/0x32 arriba @0x3d0f4: (s8)cur > 0 (lsls #0x18 + cmp/bgt
+ *    @0x3d0fa..00) -> cur-1 (subs @0x3d0fc).
+ *  -2/0x38 abajo @0x3d104: (s8)cur <= 0x1c (lsls/asrs + cmp/ble
+ *    @0x3d10a..12) -> cur+1 (adds @0x3d10e).
+ *  -3/0x34 @0x3d116: (s8)cur > 5 -> cur-6 (subs @0x3d120).
+ *  -4/0x36 @0x3d128: (s8)cur <= 0x17 -> cur+6 (adds @0x3d136).
+ *  -0x10/0x30 @0x3d182: setGamePlayStatus(2) bl 0x22850 @0x3d184 +
+ *    play(0x1c,0) bl 0x58a20 @0x3d188-8c.
+ *  -5/0x35 confirmar @0x3d13c: cur = (s8)**0x10ea3d (ldrb+lsls/asrs
+ *    @0x3d144..48); r2 = **(GOT 0xfffff604 -> 0x794b8 -> 0x110c50,
+ *    tabla .bss); tabla[(s8)cur] == 1 (ldrb [r2,r3] @0x3d14a + cmp/bne
+ *    @0x3d14c) -> popup bl 0x2b334 @0x3d17a con
+ *      r0 = 0x29 * (s8)cur + **(GOT 0xfffff9dc -> 0x79890 -> 0xe7050)
+ *          (muls @0x3d152-54 + adds @0x3d158; titulo por pagina,
+ *          stride 0x29: "KEY_STR_1871/1872/1873/1647/1874/1875..."),
+ *      r1 = -1 (rsbs @0x3d16a-c),
+ *      r2 = 433 * (s8)cur + **(GOT 0xfffff9e0 -> 0x79894 -> 0xe3d92)
+ *          (lsls/adds @0x3d15a-64: 2cur+cur=3cur; lsls 3 = 24cur;
+ *          24+3=27cur; lsls 4 = 432cur; +cur = 433cur; adds @0x3d16e;
+ *          stride 0x1b1),
+ *      r3 = 0xfff9d7, [sp] = -1, [sp+4] = 0x17;
+ *    y play(0x1b,0) @0x3d17e-8c.
+ * Touch @0x3d1b4: t = getTouchEvent bl 0x22e24 @0x3d1b8; cur = ldrb
+ * **0x796fc @0x3d1c4 (+copia [sp+0xc] @0x3d1c8); readyTouchPress
+ * bl 0x22d60 @0x3d1ca (t[0x10] != 0 -> epilogo @0x3d2a6).
+ *  Caja 1 @0x3d1dc: isTouchInBox @0x22fac (t0, t4, 0x0a, 0x10a,
+ *    0x28, 0x28) -> igual que -3 del key @0x3d1ee-f4.
+ *  Caja 2 @0x3d206: isTouchInBox (t0, t4, 0xd7, 0x10a, 0x28, 0x28)
+ *    -> igual que -4 del key @0x3d212-18.
+ *  6 barras @0x3d21e-6e (r5 = idx 0..5, r6 = y): isTouchInBox (t0, t4,
+ *    x = 0x14, y = 0x36 + 0x25*i, w = 0xdc, h = 0x21). Hit @0x3d236:
+ *    *(byte)**(GOT 0x3c4ae+pc = 0x796f0 -> 0x10ea3e) = idx strb
+ *    @0x3d242; r0 = (s8)cur / 6 (__aeabi_idiv blx 0x6e9b8, r1 = 6
+ *    @0x3d23c-4a); cur = idx + 6*(s8)(cur/6) (muls @0x3d254 + adds
+ *    @0x3d256 + strb [r7] @0x3d258); play(0x1b,0) @0x3d25a-5e; salida.
+ *  Cierre @0x3d270-86: r2 = *(int*)**(GOT 0x3bf7e+pc = 0x791f8 ->
+ *    0x1ec190 = SCRWIDTH de esta pantalla) - 0x28 (subs @0x3d282);
+ *    isTouchInBox (t0, t4 via ldm r4!,{r0,r1} @0x3d274, r2, y = 0
+ *    (r7 = r0 = 0 del ultimo miss @0x3d272), 0x28, 0x28). Hit:
+ *    setGamePlayStatus(2) bl 0x22850 @0x3d28e-90 + play(0x1b, r1=0)
+ *    bl 0x58a20 @0x3d294-98 + *(byte)**(GOT 0x3bfb8+pc = 0x7925c ->
+ *    0x10edf1) = 2 strb @0x3d29e-a4 (la misma global de la caja 2 del
+ *    touch Select u126).
+ * ===================================================================== */
+
+void ingamemenu_lostmemory_key(InGameMenu *m)
+{
+    int kc, cur;
+
+    if (m->bkey_1066f8 == NULL || *m->bkey_1066f8 == 0)
+        return;                             /* @0x3d0a6-aa */
+    if (m->keycode_1066f4 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    kc = *m->keycode_1066f4;                /* ldr @0x3d0ae */
+
+    if (kc == -1 || kc == 0x32) {           /* adds #1 beq / cmp 0x32 */
+        cur = m->g_10ea3d;                  /* ldrb @0x3d0f8 */
+        if ((int8_t)cur > 0)                /* lsls/cmp/bgt @0x3d0fa-00 */
+            m->g_10ea3d = (uint8_t)(cur - 1);   /* subs @0x3d0fc + strb
+                                                 * @0x3d138 */
+        return;                             /* b 0x3d190 @0x3d102 */
+    }
+    if (kc == -2 || kc == 0x38) {           /* adds #2 / cmp 0x38 */
+        cur = m->g_10ea3d;                  /* ldrb @0x3d108 */
+        if ((int8_t)cur <= 0x1c)            /* lsls/asrs/cmp/ble
+                                             * @0x3d10a-12 */
+            m->g_10ea3d = (uint8_t)(cur + 1);   /* adds @0x3d10e + strb
+                                                 * @0x3d138 */
+        return;                             /* b 0x3d190 @0x3d114 */
+    }
+    if (kc == -3 || kc == 0x34) {           /* adds #3 / cmp 0x34 */
+        cur = m->g_10ea3d;                  /* ldrb @0x3d11a */
+        if ((int8_t)cur > 5)                /* lsls/asrs/cmp/bgt
+                                             * @0x3d11c-24 */
+            m->g_10ea3d = (uint8_t)(cur - 6);   /* subs @0x3d120 + strb
+                                                 * @0x3d138 */
+        return;                             /* b 0x3d190 @0x3d126 */
+    }
+    if (kc == -4 || kc == 0x36) {           /* adds #4 / cmp 0x36 */
+        cur = m->g_10ea3d;                  /* ldrb @0x3d12c */
+        if ((int8_t)cur <= 0x17)            /* lsls/asrs/cmp/bgt
+                                             * @0x3d12e-34 */
+            m->g_10ea3d = (uint8_t)(cur + 6);   /* adds @0x3d136 + strb
+                                                 * @0x3d138 */
+        return;                             /* b 0x3d190 @0x3d13a */
+    }
+    if (kc == -0x10) {                      /* adds #0x10 beq @0x3d0c2-6 */
+        m->pending_play_status = 2;         /* movs r0,#2 @0x3d182 + bl
+                                             * 0x22850 @0x3d184 */
+        do_play(m, 0x1c, 0);                /* movs r0,#0x1c @0x3d188 + bl
+                                             * 0x58a20 @0x3d18c */
+        return;                             /* b/ cae 0x3d190 */
+    }
+    if (kc != -5 && kc != 0x35)
+        return;                             /* epilogo @0x3d190 */
+
+    /* Confirmar @0x3d13c: popup condicionado a la tabla 0x110c50. */
+    cur = (int8_t)m->g_10ea3d;              /* ldrb+lsls/asrs @0x3d144-48 */
+    if (m->g_110c50 == NULL)
+        return;                             /* AVISO: tabla .bss inyectada */
+    if (m->g_110c50[cur] != 1)              /* ldrb [r2,r3] @0x3d14a +
+                                             * cmp #1/bne @0x3d14c-4e */
+        return;
+    do_set_popup_info(m,                    /* bl 0x2b334 @0x3d17a */
+                      (int)(INGAMEMENU_STR_LM_TITLE + 0x29 * cur),
+                                          /* muls r0,r3,#0x29 @0x3d152-54 +
+                                           * adds r0,r0,r2 @0x3d158 */
+                      -1,                 /* rsbs r3,r3,#0 @0x3d16a-c */
+                      (const char *)(uintptr_t)(INGAMEMENU_STR_LM_DESC +
+                                                433 * cur),
+                                          /* 433 = ((3cur<<3 + 3cur)<<4) +
+                                           * cur @0x3d15a-64 + adds
+                                           * @0x3d16e */
+                      0xfff9d7, -1, 0x17);
+    do_play(m, 0x1b, 0);                    /* movs r0,#0x1b @0x3d17e + bl
+                                             * 0x58a20 @0x3d18c */
+}
+
+void ingamemenu_lostmemory_touch(InGameMenu *m)
+{
+    const uint8_t *t;
+    int x, y, cur, i;
+
+    if (m->touch_1066d0 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    t = m->touch_1066d0;
+    x = (int)((const uint32_t *)t)[0];      /* ldr r0,[r4] @0x3d1d4 */
+    y = (int)((const uint32_t *)t)[1];      /* ldr r1,[r4,#4] @0x3d1d6 */
+    if (t[0x10] != 0)
+        return;                             /* readyTouchPress @0x3d1ca-d0 */
+    cur = m->g_10ea3d;                      /* ldrb [r5] @0x3d1c4 (+ str
+                                             * [sp,#0xc] @0x3d1c8) */
+
+    if (touch_in_box(x, y, 0x0a, 0x10a, 0x28, 0x28) != 0) {
+                                            /* bl 0x22fac @0x3d1e2 */
+        if ((int8_t)cur > 5)                /* lsls/asrs/cmp/bgt
+                                             * @0x3d1ee-f4 */
+            m->g_10ea3d = (uint8_t)(cur - 6);   /* subs @0x3d1f0 + strb
+                                                 * @0x3d21a */
+        return;                             /* b 0x3d2a6 @0x3d1f6 */
+    }
+    if (touch_in_box(x, y, 0xd7, 0x10a, 0x28, 0x28) != 0) {
+                                            /* bl 0x22fac @0x3d206 */
+        if ((int8_t)cur <= 0x17)            /* lsls/asrs/cmp/bgt
+                                             * @0x3d212-16 */
+            m->g_10ea3d = (uint8_t)(cur + 6);   /* adds @0x3d218 + strb
+                                                 * @0x3d21a */
+        return;                             /* b 0x3d2a6 @0x3d21c */
+    }
+    for (i = 0; i < 6; i++) {               /* r5 @0x3d220..6e; r6 = y
+                                             * empieza 0x36 @0x3d21e y suma
+                                             * 0x25 @0x3d26a */
+        if (touch_in_box(x, y, 0x14, 0x36 + 0x25 * i, 0xdc, 0x21) != 0) {
+                                            /* bl 0x22fac @0x3d232 */
+            m->g_10ea3e = (uint8_t)i;       /* strb r5,[r3] @0x3d242
+                                             * (**0x796f0 -> 0x10ea3e) */
+            m->g_10ea3d = (uint8_t)(i + 6 * ((int8_t)cur / 6));
+                                            /* idiv blx 0x6e9b8 @0x3d24a
+                                             * (r1 = 6 @0x3d23c) + lsls/asrs
+                                             * @0x3d24e-52 + muls @0x3d254 +
+                                             * adds @0x3d256 + strb [r7]
+                                             * @0x3d258 */
+            do_play(m, 0x1b, 0);            /* movs r0,#0x1b @0x3d25a + bl
+                                             * 0x58a20 @0x3d25e */
+            return;                         /* b 0x3d2a6 @0x3d262 */
+        }
+    }
+    if (touch_in_box(x, y, m->g_1d6424 - 0x28, 0, 0x28, 0x28) != 0) {
+                                            /* r2 = *(int*)0x1ec190 - 0x28
+                                             * (ldr @0x3d27a + subs @0x3d282);
+                                             * r3 = r7 = 0 @0x3d272/84 */
+        m->pending_play_status = 2;         /* movs r0,#2 @0x3d28e + bl
+                                             * 0x22850 @0x3d290 */
+        do_play(m, 0x1b, 0);                /* movs r0,#0x1b @0x3d294 +
+                                             * adds r1,r7,#0(=0) @0x3d296 +
+                                             * bl 0x58a20 @0x3d298 */
+        m->g_10edf1 = 2;                    /* movs r2,#2 @0x3d29e + strb
+                                             * @0x3d2a4 (GOT 0x7925c ->
+                                             * 0x10edf1) */
+    }
+}

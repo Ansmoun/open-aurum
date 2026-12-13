@@ -78,6 +78,7 @@ static const void *g_leader_slot;
 
 /* ---- modo unidad 3 (inGameMenuCharInfoTouch @0x40918) ---- */
 static unsigned char g_touch[0x20];
+static unsigned char g_lm_table[0x100];
 
 /* ---- modo unidad 4 (inGameMenuHelpKey @0x36194 / HelpTouch @0x36218) ---- */
 static unsigned char g_mode_106978;
@@ -311,6 +312,84 @@ static int run_seltouch_mode(int argc, char **argv)
     return 0;
 }
 
+/* ingm lmkey <bkey> <kc> <cur> <tbl>
+ *   cur: cursor compartido 0x10ea3d (Help/LostMemory); tbl: valor de
+ *   TODA la tabla .bss 0x110c50 (el original solo lee tabla[(s8)cur]). */
+static int run_lmkey_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[4], i;
+
+    if (argc != 6) {
+        fprintf(stderr, "uso: %s lmkey bkey kc cur tbl\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 4; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[0] < 0 || v[0] > 0xff || v[2] < 0 || v[2] > 0x7f ||
+        v[3] < 0 || v[3] > 0xff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    g_bkey_1066f8 = (unsigned char)v[0];
+    g_keycode_1066f4 = v[1];
+    memset(g_lm_table, 0, sizeof g_lm_table);
+    memset(g_lm_table, (unsigned char)v[3], sizeof g_lm_table);
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->bkey_1066f8 = &g_bkey_1066f8;
+    m->keycode_1066f4 = &g_keycode_1066f4;
+    m->g_10ea3d = (uint8_t)v[2];
+    m->g_110c50 = g_lm_table;
+
+    ingamemenu_lostmemory_key(m);
+    print_state_full(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
+/* ingm lmtouch <tx> <ty> <tstate> <cur> <a3e> <edf1> <w6424>
+ *   w6424: word .bss 0x1d6424 (x0 de la caja de cierre = w6424-0x28). */
+static int run_lmtouch_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[7], i;
+
+    if (argc != 9) {
+        fprintf(stderr, "uso: %s lmtouch tx ty tstate cur a3e edf1 w6424\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 7; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[2] < 0 || v[2] > 0xff || v[3] < 0 || v[3] > 0xff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < 0 || v[5] > 0xff ||
+        v[6] < 0 || v[6] > 0xffff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    memset(g_touch, 0, sizeof g_touch);
+    *(int *)(g_touch + 0) = v[0];
+    *(int *)(g_touch + 4) = v[1];
+    g_touch[0x10] = (unsigned char)v[2];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->touch_1066d0 = g_touch;
+    m->g_10ea3d = (uint8_t)v[3];
+    m->g_10ea3e = (uint8_t)v[4];
+    m->g_10edf1 = (uint8_t)v[5];
+    m->g_1d6424 = v[6];
+
+    ingamemenu_lostmemory_touch(m);
+    print_state_full(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
 static int run_touch_mode(int argc, char **argv)
 {
     InGameMenu *m;
@@ -535,6 +614,10 @@ int main(int argc, char **argv)
         return run_help_touch_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "selkey") == 0)
         return run_selkey_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "lmkey") == 0)
+        return run_lmkey_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "lmtouch") == 0)
+        return run_lmtouch_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "seltouch") == 0)
         return run_seltouch_mode(argc, argv);
 

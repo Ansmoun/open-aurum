@@ -234,3 +234,89 @@ visual (regla 4 [G], raster offline). No bloquea las vias de entrada
   (@0x2cc98) y el s16 [ptr+0x13e] (@0x2cc9e); el driver asigna
   m->hero = buffer a cero para que el caso 1 del change
   (0x2cc86) se comporte como el espejo (d[2] = 0).
+
+## 8. inGameMenuLostMemoryKey @ELF 0x3d09c..0x3d190 — PORTADA (u127)
+
+- Gate: bKey = **(GOT 0x79254) ldrb @0x3d0a6; kc = **(GOT 0x79258)
+  ldr @0x3d0ae. GOT base r1 = 0x3ce0e + pc (0x3d0a6) = 0x79eb4.
+- Cursor COMPARTIDO con Help: **(GOT 0xfffff848 -> 0x796fc ->
+  0x10ea3d); ldrb @0x3d0f8/0x3d108/0x3d11a/0x3d12c; strb comun
+  @0x3d138.
+- Arbol adds/beq/bgt @0x3d0b2..f2:
+  - -1/0x32 arriba @0x3d0f4: r1 = cur << 0x18; r2 = cur - 1; cmp r1,0
+    bgt @0x3d0fe-00 -> store cur-1; si no epilogo (ojo: sin asrs,
+    equivale a (s8)cur > 0).
+  - -2/0x38 abajo @0x3d104: r1 = (s8)cur (lsls/asrs); r2 = cur + 1;
+    cmp r1,#0x1c ble @0x3d110-12 -> store cur+1.
+  - -3/0x34 @0x3d116: r1 = (s8)cur; r2 = cur - 6; cmp r1,#5 bgt
+    @0x3d122-24 -> store cur-6.
+  - -4/0x36 @0x3d128: r1 = (s8)cur; cmp r1,#0x17 bgt @0x3d132-34 ->
+    epilogo; si no r2 = cur + 6 @0x3d136 -> store.
+  - -0x10/0x30 @0x3d182: setGamePlayStatus(2) bl 0x22850 @0x3d184 +
+    play(0x1c,0) bl 0x58a20 @0x3d188-8c.
+  - -5/0x35 confirmar @0x3d13c: r3 = **0x796fc (0x10ea3d); r2 =
+    **(GOT 0xfffff604 -> 0x794b8 -> 0x110c50, tabla .bss); r3 =
+    (s8)cur (lsls/asrs @0x3d146-48); r2 = tabla[(s8)cur] ldrb [r2,r3]
+    @0x3d14a; cmp #1 bne @0x3d14c-4e -> epilogo. Si == 1:
+    r0 = 0x29 * (s8)cur (muls @0x3d152-54) + **(GOT 0xfffff9dc ->
+    0x79890 -> 0xe7050 .data) @0x3d156-58: TITULO por pagina, stride
+    0x29 (41) — verificado contra ELF: "KEY_STR_1871", "KEY_STR_1872",
+    "KEY_STR_1873", "KEY_STR_1647", "KEY_STR_1874", "KEY_STR_1875"
+    en 0xe7050 + 0x29*i.
+    r2 = ((s8)cur*3 << 3 + (s8)cur*3) << 4 + (s8)cur @0x3d15a-64 =
+    433 * (s8)cur; + **(GOT 0xfffff9e0 -> 0x79894 -> 0xe3d92 .data)
+    @0x3d16e: DESCRIPCION por pagina, stride 0x1b1 (433).
+    popup bl 0x2b334 @0x3d17a con (r0=titulo, r1=-1 rsbs @0x3d16a-c,
+    r2=descripcion, r3=0xfff9d7, [sp]=-1, [sp+4]=0x17) +
+    play(0x1b,0) @0x3d17e-8c.
+
+## 9. inGameMenuLostMemoryTouch @ELF 0x3d1b4..0x3d2a8 — PORTADA (u127)
+
+- t = getTouchEvent bl 0x22e24 @0x3d1b8 (r4); r5 = **(pool 0x3c538 +
+  pc 0x3d1c4 = GOT 0x796fc -> 0x10ea3d) @0x3d1c2; cur = ldrb [r5]
+  @0x3d1c4, copia [sp+0xc] @0x3d1c8; r7 = r5.
+- readyTouchPress bl 0x22d60 @0x3d1ca; != 0 -> epilogo @0x3d2a6.
+- Caja 1 @0x3d1dc-e2: isTouchInBox @0x22fac (t[0], t[4], 0x0a,
+  0x85<<1 = 0x10a, 0x28, 0x28). Hit @0x3d1e8: r2 = (s8)cur; r3 =
+  cur - 6; cmp r2,#5 bgt @0x3d1f2-f4 -> store @0x3d21a; si no
+  epilogo @0x3d1f6.
+- Caja 2 @0x3d1f8-206: isTouchInBox (t[0], t[4], 0xd7, 0x10a, 0x28,
+  0x28). Hit: (s8)cur <= 0x17 @0x3d212-16 -> r3 = cur + 6 @0x3d218 ->
+  store @0x3d21a; si no epilogo.
+- 6 barras @0x3d21e-6e: r6 = 0x36 @0x3d21e; r5 = 0 @0x3d220 (r0 = 0
+  del beq de la caja 2); loop @0x3d222: isTouchInBox (t[0], t[4],
+  r2 = 0x14 FIJO @0x3d22e, r3 = r6, [sp] = 0xdc @0x3d228, [sp+4] =
+  0x21 @0x3d22c). Miss: r5 = u8(r5+1) @0x3d264-68, r6 += 0x25
+  @0x3d26a, cmp r5,#6 bne @0x3d26e. Hit @0x3d236:
+  - strb r5 (idx) -> *(byte)**(pool 0x3c4ae + pc 0x3d242 = GOT
+    0x796f0 -> 0x10ea3e) @0x3d242 (el slot seleccionado de la fila).
+  - r0 = (s8)cur / 6: r1 = 6 @0x3d23c; blx __aeabi_idiv 0x6e9b8
+    @0x3d24a; r3 = (s8)(cur/6) lsls/asrs @0x3d24e-52; r3 = 6 * eso
+    (muls @0x3d254); r5 = idx + 6*row @0x3d256; strb -> *0x10ea3d
+    (r7) @0x3d258.
+  - play(0x1b, 0) bl 0x58a20 @0x3d25a-5e; b epilogo @0x3d262.
+- Cierre @0x3d270-86 (tras 6 misses): r7 = r0 = 0 @0x3d272 (r0 = 0
+  del ultimo isTouchInBox); r3 = **(pool 0x3bf7e + pc 0x3d27a = GOT
+  0x791f8 -> 0x1ec190) @0x3d276-7a; r2 = *(int*)0x1ec190 - 0x28
+  (subs @0x3d282); ldm r4!, {r0, r1} @0x3d274 (t[0], t[4]); r3 = r7
+  = 0 @0x3d284; isTouchInBox (t0, t4, SCRWIDTH-0x28, 0, 0x28, 0x28)
+  @0x3d286. Hit @0x3d28c: setGamePlayStatus(2) bl 0x22850 @0x3d28e-90
+  + play(0x1b, r1 = r7 = 0) bl 0x58a20 @0x3d294-98 + strb 2 ->
+  *(byte)**(pool 0x3bfb8 + pc 0x3d2a4 = GOT 0x7925c -> 0x10edf1)
+  @0x3d29e-a4 (misma global que la caja 2 del touch Select u126).
+
+## 10. Verificacion 1:1 (u127)
+
+- key/touch: comparadas instruccion a instruccion contra el dump
+  capstone (direcciones citadas arriba y en los comentarios de
+  port/src/ingamemenu.c unidad 6). GOT 0x796fc/0x794b8/0x79890/
+  0x79894/0x79efc/0x796f0/0x79df8/0x79f5c resueltas leyendo la GOT
+  del ELF con pyelftools (ojo: 0x79efc/0x79f5c son JUMP_SLOT de
+  strcat/glEnable — un error de suma pc-rel apuntaba ahi; las sumas
+  correctas dan 0x796fc/0x7925c, coherentes con u125/u126).
+- Strides de las tablas .data verificados con bytes crudos del ELF
+  (0xe7050 stride 0x29 con "KEY_STR_1871".."KEY_STR_1875";
+  0xe3d92 stride 0x1b1).
+- Golden: tests/ingamemenu_golden.c modos lmkey/lmtouch + espejo
+  independiente tests/ingamemenu_test.py (mirror_lmkey /
+  mirror_lmtouch, 73 casos, 559 checks OK).

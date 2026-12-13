@@ -236,16 +236,22 @@ struct Shop {
     int g_10eb04;                /* m_nButtonInfoIndex */
 
     uint8_t g_11c918;            /* seleccion de puntero tab2 (3/4/otro) */
-    int g_11c938;                /* word @0x11c938 (fuente del copy) */
+    intptr_t g_11c938;           /* word @0x11c938 (fuente del copy; en
+                                  * buyMultiItemPopup* contiene el puntero
+                                  * al array de ids s16, u99) */
     uint8_t g_11c941;            /* bound del caso "otro" */
-    int g_11c944;                /* word @0x11c944 (destino del copy) */
+    intptr_t g_11c944;           /* word @0x11c944 (destino del copy) */
     uint8_t g_11ccad;            /* bound sel==4 */
     int g_11ccae;                /* base sel==4 */
     uint8_t g_11d9ef;            /* bound sel==3 */
     int g_11d9f0;                /* base sel==3 */
 
     /* counts de pagina (u8) y bases de items (arrays stride 0x6a) */
-    uint8_t g_123b48;            /* count page 0 */
+    uint8_t g_123b48;            /* max size @0x123b48 (GOT 0x792f8;
+                                  * inventario cat 0) */
+    uint8_t g_123b49;            /* cur size @0x123b49 (GOT 0x792e4;
+                                  * buyMultiItemPopupKey @0x2c068 / Touch
+                                  * @0x2c2e8, u99) */
     const uint8_t *items_123b4a; /* array @0x123b4a */
     uint8_t g_122e06;            /* count page 1 */
     const uint8_t *items_122e08; /* array @0x122e08 */
@@ -373,10 +379,10 @@ struct Shop {
     int dbp_count;
     void (*draw_buy_multi_popup)(void);      /* bl 0x2884c */
     int dbmp_count;
-    void (*buy_multi_touch)(void);           /* bl 0x2c2e8 */
-    int bmt_count;
-    void (*buy_multi_key)(void);             /* bl 0x2c068 */
-    int bmk_count;
+    int bmt_count;                           /* bl 0x2c2e8 (port real u99:
+                                              * shop_buy_multi_touch) */
+    int bmk_count;                           /* bl 0x2c068 (port real u99:
+                                              * shop_buy_multi_key) */
     void (*draw_sell_multi_popup)(void);     /* bl 0x285dc */
     int dsmp_count;
     int smt_count;                           /* bl 0x2be84 (port real u98:
@@ -397,9 +403,12 @@ struct Shop {
     uint8_t (*check_full_inven)(int id, int n);   /* bl 0x65074 */
     int cfi_count;
     int cfi_last_id;
+    int cfi_last_n;                          /* u99 (buyMultiItemPopup*) */
     void (*put_item_to_inven)(int id, int n, int flag); /* bl 0x65178 */
     int pit_count;
     int pit_last_id;
+    int pit_last_n;                          /* u99 (buyMultiItemPopup*) */
+    int pit_last_flag;
     int (*move_item_shop_to_inven)(int id);  /* bl 0x654dc */
     int mist_count;
     int mist_last_id;
@@ -1301,6 +1310,16 @@ void shop_sell_multi_key(Shop *s);
  * split = *(int*)0x1ec188 (GOT 0x79210) y ybase = *(int*)0x1ec184
  * (GOT 0x79214); mismos globals que la Key. */
 void shop_sell_multi_touch(Shop *s);
+
+/* buyMultiItemPopupKey @ELF 0x2c068..0x2c2e8 (u99): gate *(u8*)0x1066f8,
+ * kc = *(int*)0x1066f4 (NOTA binario: el bloque qty+10 entra con
+ * kc == -1, adds r3,#1; beq @0x2c12a-c), qty = *(u16*)0x10ea52,
+ * cap = min(money/price, 1000, n*50 - c + 50*(max - cur)). */
+void shop_buy_multi_key(Shop *s);
+/* buyMultiItemPopupTouch @ELF 0x2c2e8..0x2c5e1 (u99): 6 rects sobre
+ * split = *(int*)0x1ec188 (GOT 0x79210) y ybase = *(int*)0x1ec184
+ * (GOT 0x79214); SIN gate de bkey. */
+void shop_buy_multi_touch(Shop *s);
 
 void shop_forge_melting_key(Shop *s);
 

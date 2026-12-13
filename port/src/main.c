@@ -5280,7 +5280,7 @@ int main(int argc, char **argv)
                    s->g_10ea58);
             printf("eaf8=%d eaf0=%d eb04=%d\n", s->g_10eaf8, s->g_10eaf0,
                    s->g_10eb04);
-            printf("c944=%d c941=%u\n", s->g_11c944, s->g_11c941);
+            printf("c944=%d c941=%u\n", (int)s->g_11c944, s->g_11c941);
             printf("play106758=%d status41=%u\n",
                    s->set_play_status_106758, s->status_10ea41);
             printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
@@ -5391,7 +5391,7 @@ int main(int argc, char **argv)
                    s->g_10ea58);
             printf("eaf8=%d eaf0=%d eb04=%d\n", s->g_10eaf8, s->g_10eaf0,
                    s->g_10eb04);
-            printf("c944=%d c941=%u\n", s->g_11c944, s->g_11c941);
+            printf("c944=%d c941=%u\n", (int)s->g_11c944, s->g_11c941);
             printf("play106758=%d status41=%u\n",
                    s->set_play_status_106758, s->status_10ea41);
             printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
@@ -7649,6 +7649,149 @@ int main(int argc, char **argv)
             printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
             printf("gil=%d,%d\n", enc_gil_n, enc_gil_last);
             if (!strcmp(fn, "stouch")) {
+                printf("rects=%d", s->rect_count);
+                for (i = 0; i < s->rect_count &&
+                            i < (int)(sizeof s->rects /
+                                      sizeof s->rects[0]);
+                     i++)
+                    printf(";%d,%d,%d,%d", s->rects[i][0],
+                           s->rects[i][1], s->rects[i][2],
+                           s->rects[i][3]);
+                printf("\n");
+            }
+        } else if (!strcmp(fn, "bmkey") || !strcmp(fn, "bmtouch")) {
+            /* shop bmkey/bmtouch [k=v ...] - buyMultiItemPopupKey/Touch
+             * @ELF 0x2c068/0x2c2e8 (u99). bmkey: bkey= kc= qty= a4f=
+             * ids= money= ptbl= max= cur= arr= full=. bmtouch: tx= ty=
+             * tst= split= ybase= (sin gate). Salidas: qty final + dst
+             * sync c944 + cadena de compra (cfi/rmm/pit/spif/spt/play). */
+            static int16_t bm_ids[0x20];
+            static int32_t bm_ptbl[0x40];
+            static unsigned char bm_items[0x6a * 8];
+            static int32_t bm_money;
+            static const unsigned char *bm_touchrec;
+            int bm_qty = 0, bm_a4f = 0, bm_max = 0, bm_cur = 0;
+            int bm_moneyv = 0, bm_full = 0, bm_nids = 0, bm_nptbl = 0;
+            int bm_narr = 0;
+            int tx = 0, ty = 0, tst = 0, bm_split = 0, bm_ybase = 0;
+
+            memset(bm_ids, 0, sizeof bm_ids);
+            memset(bm_ptbl, 0, sizeof bm_ptbl);
+            memset(bm_items, 0, sizeof bm_items);
+            bm_money = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qty=", 4))
+                    bm_qty = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a4f=", 4))
+                    bm_a4f = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "ids=", 4)) {
+                    const char *p = a + 4;
+
+                    while (*p && bm_nids < (int)(sizeof bm_ids /
+                                                sizeof bm_ids[0])) {
+                        bm_ids[bm_nids++] =
+                            (int16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "money=", 6)) {
+                    bm_moneyv = (int)strtol(a + 6, 0, 0);
+                } else if (!strncmp(a, "ptbl=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && bm_nptbl < (int)(sizeof bm_ptbl /
+                                                 sizeof bm_ptbl[0])) {
+                        bm_ptbl[bm_nptbl++] =
+                            (int32_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "max=", 4))
+                    bm_max = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "cur=", 4))
+                    bm_cur = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "arr=", 4)) {
+                    const char *p = a + 4;
+
+                    while (*p && bm_narr < 8) {
+                        long id = strtol(p, (char **)&p, 0);
+                        long cnt = 0;
+
+                        if (*p == ',')
+                            p++;
+                        cnt = strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                        bm_items[bm_narr * 0x6a + 0] =
+                            (unsigned char)(id & 0xff);
+                        bm_items[bm_narr * 0x6a + 1] =
+                            (unsigned char)((id >> 8) & 0xff);
+                        bm_items[bm_narr * 0x6a + 2] =
+                            (unsigned char)(cnt & 0xff);
+                        bm_items[bm_narr * 0x6a + 3] =
+                            (unsigned char)((cnt >> 8) & 0xff);
+                        bm_narr++;
+                    }
+                } else if (!strncmp(a, "full=", 5))
+                    bm_full = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    bm_split = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    bm_ybase = (int)strtol(a + 6, 0, 0);
+            }
+            s->g_11c938 = bm_nids ? (intptr_t)bm_ids : 0;
+                                            /* *(int*)0x11c938: puntero a
+                                             * ids s16 (NULL -> cap 0) */
+            s->g_10ea4f = (uint8_t)bm_a4f;
+            s->g_10ea52 = (uint16_t)bm_qty;
+            s->g_123b48 = (uint8_t)bm_max;
+            s->g_123b49 = (uint8_t)bm_cur;
+            s->items_123b4a = bm_items;
+            bm_money = (int32_t)bm_moneyv;
+            s->money_ptr = &bm_money;
+            s->price_table = bm_ptbl;
+            s->check_full_inven = shop_popup_full;
+            shop_popup_full_v = (uint8_t)bm_full;
+            if (!strcmp(fn, "bmkey")) {
+                shop_buy_multi_key(s);
+            } else {
+                *(int *)(enc_tbuf + 0) = tx;
+                *(int *)(enc_tbuf + 4) = ty;
+                enc_tbuf[0x10] = (unsigned char)tst;
+                bm_touchrec = enc_tbuf;
+                s->touch_1066d0 = bm_touchrec;
+                s->ds_split = &bm_split;
+                s->ccp_ybase = &bm_ybase;
+                shop_buy_multi_touch(s);
+            }
+            printf("qty=%u\n", s->g_10ea52);
+            printf("c938=%d\n", (int)s->g_11c938);
+            printf("c944=%d\n", (int)s->g_11c944);
+            printf("cfi=%d,%d,%d\n", s->cfi_count, s->cfi_last_id,
+                   s->cfi_last_n);
+            printf("rmm=%d,%d,%d\n", s->rmm_count, s->rmm_last_price,
+                   s->rmm_last_flag);
+            printf("pit=%d,%d,%d,%d\n", s->pit_count, s->pit_last_id,
+                   s->pit_last_n, s->pit_last_flag);
+            printf("spif=%d,%d,%d,%d,%d,%d\n", s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            if (!strcmp(fn, "bmtouch")) {
                 printf("rects=%d", s->rect_count);
                 for (i = 0; i < s->rect_count &&
                             i < (int)(sizeof s->rects /

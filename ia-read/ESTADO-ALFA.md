@@ -1,6 +1,49 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u98 COMPLETADA - port real + golden de
+Unidad actual: u99 COMPLETADA - port real + golden de
+buyMultiItemPopupKey @0x2c068 / buyMultiItemPopupTouch @0x2c2e8
+(shop.c/shop.h, antes solo contadores bmt/bmk en el dispatcher):
+gate *(u8*)0x1066f8 (GOT 0x79254, SOLO la key), kc = *(int*)0x1066f4
+(GOT 0x79258; NOTA binario: el bloque qty+10 entra con kc == -1, no
+con 1), ids = *(int*)0x11c938 (GOT 0x79634, puntero a array s16
+indexado por (s8)0x10ea4f), dst sync *(int*)0x11c944 = ids (GOT
+0x79630; g_11c938/g_11c944 ahora intptr_t para sostener el puntero
+real), qty u16 0x10ea52 (GOT 0x7962c), cur size byte 0x123b49 (GOT
+0x792e4, campo NUEVO g_123b49; max 0x123b48 GOT 0x792f8), items
+0x123b4a (GOT 0x792e8, slots 0x6a), money (GOT 0x79380), price table
+(GOT 0x79640). Cap = min(money/price (__divsi3), 1000, n*50 - c +
+50*(max - cur)) con getItemTotalNum @0x65046 / getItemTotalCount
+@0x65018; searchItemFromInven @0x6295c se llama y se descarta.
+Arbol de teclas: -1/0x32 qty+10 con tope cap, -2/0x38 qty-10 min 1,
+-3/0x34 qty-1 con wrap al CAP, -4/0x36 qty+1 wrap a 1 y si cap==0
+qty=cap, -5/0x35 COMPRA: money<total -> setPopupInfo MSG 1917
+@0x75db7 0xf03300 (correccion vs resumen heredado: 1917, no 195);
+checkFullInven @0x65074; cap==0 -> qty=0 + MSG 195 @0x75d9e
+(puntero nuevo msg_195); ret==2 -> resetMyMoney(total,1) +
+putItemToInven(id,qty,0) + MSG 1916 @0x75daa 0xfff9d7; ret==3 -> MSG
+195 (no 1917); otro -> solo play; play(0x1b) siempre. 0x30/-0x10
+setPopupType(0)+play(0x1c). Touch SIN gate: 6 rects sobre
+split/ybase (GOT 0x79210/0x79214): R1 (split-0x1e, ybase-0x32,
+0x3c,0x3c) qty+10 tope cap; R2 (split-0x1e, ybase+0xa, 0x3c,0x28)
+qty-10/1 + si cap==0 qty=0 (EXTRA vs key); R3 (split-0x5a,
+ybase-0x14, 0x3c,0x3c) qty-1/wrap al cap; R4 (split+0x1e,
+ybase-0x14, 0x3c,0x3c) qty+1/wrap a 1/cap==0 -> qty=cap; R5
+(split-0x28, ybase+0x36, 0x50,0x23) COMPRA con a/flag = ret R4 = 0;
+R6 (split+0x5f, ybase-0x5f, 0x28,0x28) setPopupType(ret R5=0) +
+play(0x1c,0). El dispatcher (param 0xe) llama las funciones reales
+(hooks buy_multi_touch/key eliminados, contadores bmt/bmk intactos).
+Registros nuevos en ShopEnv: cfi_last_n, pit_last_n, pit_last_flag.
+Ops CLI nuevas: shop bmkey (bkey/kc/qty/a4f/ids/money/ptbl/max/cur/
+arr/full) y shop bmtouch (tx/ty/tst/split/ybase/...), salidas qty/
+c938/c944/cfi/rmm/pit/spif/spt/play(+rects). Espejos:
+tests/shop_bmkey_test.py (26 casos, incluye noop con kc==1 para
+demostrar la diferencia con sell y la sustitucion ids NULL) y
+tests/shop_bmtouch_test.py (15 casos con geometria de rects). Suite
+completa 93 tests 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 546 portadas, 449 con golden (+2: buyMultiItemPopupKey,
+buyMultiItemPopupTouch).
+
+Anterior: u98 COMPLETADA - port real + golden de
 sellMultiItemPopupKey @0x2bd24 / sellMultiItemPopupTouch @0x2be84
 (shop.c/shop.h, antes solo contadores bmt/smk en el dispatcher):
 gate *(u8*)0x1066f8 (GOT 0x79254, el mismo de forja), kc =
@@ -28,7 +71,7 @@ tests/shop_smkey_test.py (22 casos) y tests/shop_smtouch_test.py
 make all + make rayapp 0 warnings. Matriz: 546 portadas, 447 con
 golden (+4: sellMultiItemPopupKey, sellMultiItemPopupTouch).
 
-Anterior: u97 COMPLETADA - port real + golden de la cadena touch
+Anterior (3): u97 COMPLETADA - port real + golden de la cadena touch
 del popup base: totalPopupTouch @0x27a78 (ready -> return; tx/ty de
 record[0]/[4]; hit test @0x22fac closePointToRect rect inclusivo con
 signo sobre area[0x18/0x1c/0x30/0x34]; pressTouchKeyEvent @0x22f88
@@ -47,7 +90,7 @@ cambia). Suite completa 89 tests 0 FALLA; make all + make rayapp 0
 warnings. Matriz: 546 portadas, 443 con golden (+2: totalPopupTouch,
 pressTouchKeyEvent).
 
-Anterior (2): u96 COMPLETADA - golden startGameInit @0x32934 /
+Anterior (4): u96 COMPLETADA - golden startGameInit @0x32934 /
 setLocaleType @0x1cdb8 (boot.c, ya porteadas): strcmp exacto
 verificado contra el binario ("ko_KR" @0x74beb / "ko" @0x74bf1 -> 1,
 "ja_JP" @0x74bf4 / "ja" @0x74bfa -> 2, resto 0, sensible a
@@ -63,7 +106,7 @@ ko_kr/sin LANG). Suite completa 88 tests 0 FALLA; make all + make
 rayapp 0 warnings. Matriz: 546 portadas, 441 con golden (+2:
 startGameInit, setLocaleType).
 
-Anterior (3): u95 COMPLETADA - golden handleLogo @0x38db4 (boot.c,
+Anterior (5): u95 COMPLETADA - golden handleLogo @0x38db4 (boot.c,
 ya porteada): maquina de estados del logo verificada 1:1 (status 0
 fade-in +0xf hasta 0xff -> status 1 + setProcessTime; status 1 hold
 getProcessTime @0x61db4; status 2 fade-out -0xf, alpha < 1 -> 0 +
@@ -87,7 +130,7 @@ Cadena de inventario inspeccionada en u95: removeItemFromInvenUseIdx
 getShopType @0x62930 y arrastra 0x62d60 (~0x220 bytes, 3 tablas) y
 0x28548; sigue PENDIENTE.
 
-Anterior (4): u94 COMPLETADA - golden boot_confirm (gameTitleKey
+Anterior (6): u94 COMPLETADA - golden boot_confirm (gameTitleKey
 @0x2a4ac / gameTitleTouch @0x2a4d0, ya porteadas consolidadas en
 boot_confirm): verificacion contra el binario de las dos entradas
 (gameTitleKey: byte 0 del record 0x1066f8 / GOT 0x79254 != 0 ->

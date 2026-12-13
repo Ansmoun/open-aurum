@@ -183,9 +183,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1d42c | 0x2d42c | `makeRecoverySaveData` | FALTANTE | — |
 | 0x2d660 | 0x3d660 | `optionDataKey` | PORTADA | optionsmenu.c, optionsmenu.h, rayapp.c |
 | 0x2d7e8 | 0x3d7e8 | `optionDataTouch` | FALTANTE | — |
-| 0x49c38 | 0x59c38 | `readDataBoolean` | FALTANTE | — |
+| 0x49c38 | 0x59c38 | `readDataBoolean` | PORTADA | save.c `save_read_data_boolean` (entrada STALE: ya estaba portada, verificado u116) |
 | 0x49a2c | 0x59a2c | `readDataByte` | PORTADA | dialog.c, dialog.h, map.h |
-| 0x49a94 | 0x59a94 | `readDataInt` | FALTANTE | — |
+| 0x49a94 | 0x59a94 | `readDataInt` | PORTADA | save.c `save_read_data_int` (entrada STALE: ya estaba portada, verificado u116) |
 | 0x637e4 | 0x737e4 | `readDataItem` | PORTADA | save.c `save_read_data_item` (entrada STALE: ya estaba portada, verificado u115) |
 | 0x49a50 | 0x59a50 | `readDataShort` | PORTADA | cutscene.c, cutscene.h, dialog.c … |
 | 0x4cfb8 | 0x5cfb8 | `saveData` | PORTADA | zone.h |
@@ -196,12 +196,12 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1c778 | 0x2c778 | `setSecurityKey` | FALTANTE | — |
 | 0x1d37c | 0x2d37c | `setSendSaveData` | FALTANTE | — |
 | 0x22b90 | 0x32b90 | `updateLoad` | PORTADA | boot.c, boot.h |
-| 0x498ec | 0x598ec | `writeDataBoolean` | FALTANTE | — |
-| 0x49404 | 0x59404 | `writeDataByte` | FALTANTE | — |
+| 0x498ec | 0x598ec | `writeDataBoolean` | PORTADA | save.c `save_write_data_boolean` (entrada STALE: ya estaba portada, verificado u116) |
+| 0x49404 | 0x59404 | `writeDataByte` | PORTADA | save.c `save_write_data_byte` (entrada STALE: ya estaba portada, verificado u116) |
 | 0x49470 | 0x59470 | `writeDataInt` | PORTADA | settings.h |
 | 0x6370c | 0x7370c | `writeDataItem` | PORTADA | save.c `save_write_data_item` (entrada STALE: ya estaba portada, verificado u115) |
-| 0x496b8 | 0x596b8 | `writeDataLong` | FALTANTE | — |
-| 0x49428 | 0x59428 | `writeDataShort` | FALTANTE | — |
+| 0x496b8 | 0x596b8 | `writeDataLong` | PORTADA | save.c `save_write_data_long` (u116) |
+| 0x49428 | 0x59428 | `writeDataShort` | PORTADA | save.c `save_write_data_short` (entrada STALE: ya estaba portada, verificado u116) |
 
 ### COMBATE/SKILLS — 100 funciones (portadas 41, faltantes 59)
 

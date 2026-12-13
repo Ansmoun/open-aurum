@@ -109,6 +109,11 @@ void save_write_data_short(SaveCtx *s, int v);
  * pos += 4 */
 void save_write_data_int(SaveCtx *s, uint32_t v);
 
+/* writeDataLong @0x496b8 (u116): 8 bytes con division con signo
+ * truncada byte_i = (u8)(v / 2^(8i)), pos += 8 una vez (0x498da);
+ * para -2^32 < v < 0 los bytes 4..7 salen 0 (quirk 1:1 del asm). */
+void save_write_data_long(SaveCtx *s, int64_t v);
+
 /* writeDataBoolean @0x498ec: byte = (v == 1); pos++.
  * QUIRK: solo el valor 1 escribe 1 (cmp #1 @0x498fc); 2+ escribe 0. */
 void save_write_data_boolean(SaveCtx *s, int v);

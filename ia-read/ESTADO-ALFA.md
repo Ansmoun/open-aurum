@@ -1,6 +1,37 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u115 COMPLETADA - port real getItemListFromData
+Unidad actual: u116 COMPLETADA - port real writeDataLong
+@0x496b8..0x498de (save.c/save.h save_write_data_long; SUBSISTEMAS lo
+marcaba FALTANTE, sin callers bl/b.w en .text 0x1ad00..0x6f000:
+unidad aislada portada por Fase 0). Desensamblado capstone completo:
+para i = 0..7, buf[pos+i] = (u8)(v / (1 << (8*i))) con v = (s64) del
+par r0:r1 y division CON TRUNCADO hacia cero (no floor). Cada bloque
+re-deriva sext64(v) de [sp]/[sp,#4] y aplica la correccion
+v + 2^(8i)-1 para v < 0 (S = v_hi >> s31): +0xff @0x496e8-fa,
++0xffff @0x4975c-66, +0xffffff @0x497a4-e, +0xffffffff @0x497ea-f0,
++0xffffffffff @0x4982e-3a, +0xffffffffffff @0x49876-86,
++0xffffffffffffff @0x498c2-d0; el ORR con K = 0xffffff00 (literal
+@0x498e8) + 1 es no-op sobre el byte guardado. byte0 = v & 0xff sin
+dependencia de v_hi. Stores directos @0x49708/0x4974e/0x49796/
+0x497da/0x4981e/0x4986a/0x498b6/0x498d4; pos += 8 UNA vez
+@0x498da-c0. QUIRK 1:1 verificado contra el C compilado: para
+-2^32 < v < 0 los bytes 4..7 salen 0 (writeDataLong(-1) =
+ff 00 00 00 00 00 00 00, NO sext64 LE). Verificacion: golden propio
+tests/u116_wlong_golden.c (stdin init/pos/long/dump, compila save.c
+solo) + espejo tests/save_wlong_test.py 398 checks verdes (15 casos
+de quirk/borde incl. LLONG_MIN, pos-offset, secuencia, 300 aleatorios
+semilla 7 contra modelo c_div_trunc verificado con 5019 valores).
+EXTRA: fallo latente del suite corregido - desde u113 save.c llama
+inven_reset_copy_sum en el fallback de loadData y el build fresco de
+tests/save_test.py (FORCE_BUILD) fallaba al linkear; stub de enlace
+anadido a tests/save_golden.c (el hook C.reset_slot_sum esta siempre
+puesto, la rama real nunca corre en ese harness). SUBSISTEMAS STALE
+corregidos: 0x49404 writeDataByte, 0x49428 writeDataShort,
+0x498ec writeDataBoolean, 0x49a94 readDataInt, 0x49c38
+readDataBoolean ya estaban portadas en save.c. Suite 108 tests 0
+FALLA; make all 0 warnings.
+
+Unidad previa: u115 COMPLETADA - port real getItemListFromData
 @0x6392c..0x639a4 + freeTmpItemInven @0x638dc..0x6391a (shop.c/
 shop.h shop_get_item_list_from_data + shop_free_tmp_item_inven;
 SUBSISTEMAS las marcaba FALTANTE). Desensamblado capstone completo.

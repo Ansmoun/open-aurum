@@ -37,6 +37,37 @@ void save_write_data_int(SaveCtx *s, uint32_t v)
     s->pos = s->pos + 4;
 }
 
+/* writeDataLong @ELF 0x496b8..0x498de: 8 bytes LE con division con
+ * signo TRUNCADA por byte: byte_i = (u8)(v / 2^(8i)), i = 0..7, con v
+ * = (s64) de los args r0:r1 ([sp]/[sp,#4] @0x496c4-6). Cada bloque
+ * re-deriva sext64(v) desde los args (adds/adcs @0x4971c-1e,
+ * 0x49838-a, 0x498ce-d0, ...) y aplica la correccion del idioma de
+ * division (v + 2^(8i)-1 para v<0, S = v_hi >>s 31 @0x49712/0x4975a/
+ * 0x497a2/0x497e8/0x49828/0x49874/0x498c0): +0xff @0x496e8-fa,
+ * +0xffff @0x4975c-66, +0xffffff @0x497a4-e, +0xffffffff @0x497ea-f0,
+ * +0xffffffffff @0x4982e-3a, +0xffffffffffff @0x49876-86,
+ * +0xffffffffffffff @0x498c2-d0; el ORR K=0xffffff00 (literal
+ * @0x498e8, leido @0x496ec) + 1 posterior (@0x496f4-700 y repetido en
+ * cada bloque) es no-op sobre el byte almacenado (verificado contra
+ * la formula en 5019 valores, incluidos 0, -1, INT64_MIN y aleatorios
+ * con semilla 7). byte0 = v & 0xff (lsls/lsrs #0x18 @0x496d2-d8, sin
+ * dependencia del signo de v_hi). Stores directos [base+pos+offset]
+ * @0x49708/0x4974e/0x49796/0x497da/0x4981e/0x4986a/0x498b6/0x498d4
+ * (base = *(GOT 0x7945c) @0x496c2, pos = *(GOT 0x79460) @0x496ce);
+ * pos += 8 UNA vez @0x498da-c0. NOTA 1:1: la division truncada hace
+ * que para -2^32 < v < 0 los bytes 4..7 salgan 0 (writeDataLong(-1)
+ * escribe ff 00 00 00 00 00 00 00, NO el LE de sext64). Sin callers
+ * bl/b.w en .text 0x1ad00..0x6f000 (funcion aislada en el binario;
+ * portada por la metodologia Fase 0). */
+void save_write_data_long(SaveCtx *s, int64_t v)
+{
+    int i;
+
+    for (i = 0; i < 8; i++)
+        s->buf[s->pos + i] = (uint8_t)(v / ((int64_t)1 << (8 * i)));
+    s->pos = s->pos + 8;
+}
+
 /* writeDataBoolean @ELF 0x498ec: cmp #1 @0x498fc; movs #0 si no;
  * strb @0x49902; pos++ @0x49904-08. */
 void save_write_data_boolean(SaveCtx *s, int v)

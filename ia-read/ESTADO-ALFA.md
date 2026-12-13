@@ -140,3 +140,21 @@ skill_get_effect_object, skill_update_righthand_rotation_moving_pos).
 Matriz: 550 portadas (-30), 363 con golden, 187 sin golden. Discrepancia
 anotada: checkAndCreateLefthand fila 0x54410 vs cita @0x544b8. Suite
 dorada 0 FALLA (solo docs, sin cambio de codigo).
+
+---
+u62 (completada): Fase 0 auditoria sin-golden MAPA/MOVIMIENTO/NPC/CAMARA
+(11 filas, lane propia A6). 4 falsas PORTADAs -> FALTANTE:
+checkMoreFieldSpawn y clearMapTile (hooks zone.h con wiring NULL;
+clearMapTile tiene aproximacion en el loader rayapp.c con grids
+0x472b/0x472c), fieldKeyPressed (cita FORTUITA: @0x5f5b8 en
+strtable_data.h es el pool arsc EN, no la funcion) y getLargeDirection
+(sin cita; reward.h/levelup.h citan 0x60d9c Ghidra como
+getRewardFromTarget, otra funcion). 7 confirmadas PORTADA real sin
+golden: skill_divide_direction, paperdoll_mini_dir, get_wall_direction,
+set_new_free_move, skill_update_base_moving_pos,
+skill_update_straight_pause_moving_pos y drawDetailMiniMap2 (implementada
+dentro de minimap_draw_overlay fusionada con createDetailMiniMap @0x394e0,
+geometria y colores exactos del asm en minimap.c/h). Nota de rumbo:
+SAVE/LOAD (11) e ITEMS (9) son lane de BRAVO (REPARTO-SUBSISTEMAS.md): NO
+los audito yo; mi #135 lo decia mal. Matriz: 546 portadas, 363 con golden.
+Suite dorada 0 FALLA (solo docs).

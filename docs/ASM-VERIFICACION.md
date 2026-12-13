@@ -35,7 +35,7 @@ Leyenda de verificación:
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 30 | 9 | 17 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 29 | 18 | 11 | 18 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 25 | 18 | 7 | 22 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 13 | 7 | 6 | 74 | 0 |
 | HUD/UI COMUN | 34 | 18 | 16 | 24 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 8 | 3 | 5 | 13 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **550** | **363** | **187** | | **165** |
+| **TOTAL** | **546** | **363** | **183** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -434,21 +434,17 @@ Leyenda de verificación:
 |---|---|---|---|---|---|
 | 0x60d04 | 0x70d04 | `cOtP` | camera.c, camera.h, drop.c … | 1:1+golden | camera_test.py, drop_test.py, questmenu_test.py, unitpool_test.py, zone_golden.c, zone_test.py |
 | 0x60d10 | 0x70d10 | `cPtO` | camera.c, camera.h, combat.c … | 1:1+golden | combo_test.py, drop_test.py, unitpool_test.py, zone_golden.c, zone_test.py |
-| 0x55204 | 0x65204 | `checkMoreFieldSpawn` | zone.c, zone.h | 1:1 | - |
 | 0x2452c | 0x3452c | `checkNextFieldMovePos` | move.c, move.h | 1:1+golden | move_test.py |
 | 0x2447c | 0x3447c | `checkNpcBox` | event.c, event.h, questmenu.c | 1:1+golden | questmenu_test.py |
 | 0x2369c | 0x3369c | `checkPositionMove` | map.c, move.c, move.h | 1:1+golden | combo_test.py, unitpool_test.py |
 | 0x23728 | 0x33728 | `checkPositionMoveO` | boss.c, combat.c, combat.h … | 1:1+golden | combo_test.py, unitpool_test.py |
-| 0x23300 | 0x33300 | `clearMapTile` | rayapp.c, zone.c, zone.h | 1:1 | - |
 | 0x394e0 | 0x494e0 | `createDetailMiniMap` | main.c, minimap.c, minimap.h … | 1:1+golden | ui_test.py |
 | 0x39aa4 | 0x49aa4 | `createFullMap` | main.c, map.c, map.h … | 1:1+golden | frame_test.py |
 | 0x3d30c | 0x4d30c | `drawDetailMiniMap` | main.c, minimap.h, rayapp.c | 1:1+golden | ui_test.py |
 | 0x3d4f8 | 0x4d4f8 | `drawDetailMiniMap2` | minimap.c, minimap.h, rayapp.c | 1:1 | - |
 | 0x23b3c | 0x33b3c | `drawMap` | camera.h, main.c, map.c … | 1:1+golden | frame_test.py, objdraw_test.py |
 | 0x41098 | 0x51098 | `drawMiniMap` | main.c, minimap.c, minimap.h … | 1:1+golden | ui_test.py |
-| 0x4f5b8 | 0x5f5b8 | `fieldKeyPressed` | strtable_data.h | 1:1 | - |
 | 0x60e16 | 0x70e16 | `getDivideDirection` | skill.c, skill.h | 1:1 | - |
-| 0x60d9c | 0x70d9c | `getLargeDirection` | levelup.h, reward.h | 1:1 | - |
 | 0x60d20 | 0x70d20 | `getMiniDirectionOld` | enemyai.h, paperdoll.c, paperdoll.h | 1:1 | - |
 | 0x60dfe | 0x70dfe | `getRotateDirection` | move.c, move.h, rayapp.c | 1:1+golden | combo_test.py, skill_test.py |
 | 0x59a74 | 0x69a74 | `getWallDirection` | enemyai.c, enemyai.h | 1:1 | - |

@@ -1,6 +1,14 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u78 COMPLETADA - golden itemCountPlusIdx @0x65144
+Unidad actual: u79 COMPLETADA - port getItemWeaponStyle @0x638c0
+(item.c): funcion nueva item_get_weapon_style 1:1 ((s8)id; si
+(u8)(s8)id > 9 -> -1; si no WEAPON_STYLE_TAB[id], tabla de 10 bytes
+@0x77a04 verificada con elfread: 0,0,0,0,1,1,1,2,2,3) + declaracion
+en item.h + op combo iws (iwsid=) en main.c + 9 casos en
+tests/combo_test.py (219 checks). Suite completa 0 FALLA; make all
++ make rayapp 0 warnings. Matriz: 546 portadas, 401 con golden (+1).
+
+Anterior: u78 COMPLETADA - golden itemCountPlusIdx @0x65144
 (inventory.c): la logica ya estaba porteada como static
 inven_find_stack_or_empty + inven_find_empty; HALLAZGO contra el
 binario: el DESVIO 1 documentado era un error de analisis (el

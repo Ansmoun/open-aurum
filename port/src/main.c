@@ -1364,8 +1364,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo ubidx ukind=<n> usk=<n> [suk=<k0>,...] (getUnitUseBuffIndex @0x66a54)\n"
                         "      %s <assets_root> combo css csize=<n> cscale=<n> (calcScaledSize @0x4fa5c)\n"
                         "      %s <assets_root> combo sud sdir=<n> (setUnitDirection @0x58de8)\n"
-                        "      %s <assets_root> combo icpi iinv=<hex> [irec=<idx>:<hex>] imax=<n> iid=<n> (itemCountPlusIdx @0x65144)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo icpi iinv=<hex> [irec=<idx>:<hex>] imax=<n> iid=<n> (itemCountPlusIdx @0x65144)\n"
+                        "      %s <assets_root> combo iws iwsid=<n> (getItemWeaponStyle @0x638c0)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3681,6 +3682,7 @@ int main(int argc, char **argv)
         int sdir = 0;
         int i_max = 0, i_id = 0;
         static unsigned char cb_icpi_buf[0x6a * 8];
+        int iws_id = 0;
         int ukind = 0, uskill = 0, suk_set = 0;
         static unsigned char cb_sutbl[0x62 * 0x1a];
         int e_range = 0, eua_len = 0;
@@ -3853,6 +3855,8 @@ int main(int argc, char **argv)
                 i_max = (int)strtol(a + 5, 0, 0);
             else if (!strncmp(a, "iid=", 4))
                 i_id = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "iwsid=", 6))
+                iws_id = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "ukind=", 6))
                 ukind = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "usk=", 4))
@@ -4226,6 +4230,9 @@ int main(int argc, char **argv)
              * tope imax=, item iid=. */
             printf("ICPI %d\n",
                    inven_item_count_plus_idx(cb_icpi_buf, i_max, i_id));
+        } else if (!strcmp(fn, "iws")) {
+            /* iws: getItemWeaponStyle @0x638c0 (golden u79). */
+            printf("IWS %d\n", item_get_weapon_style(iws_id));
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

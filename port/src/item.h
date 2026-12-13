@@ -59,6 +59,11 @@ int item_sell_price(const ItemRef *it);
  * tipos 0..8 -> 0, tipos 9..16 -> 1. */
 int item_get_weapon_type(int id);
 
+/* getItemWeaponStyle @0x738c0 (ELF 0x638c0, Thumb): (s8)id; si
+ * (u8)(s8)id > 9 -> -1; si no WEAPON_STYLE_TAB[id] con la tabla de 10
+ * bytes @ELF 0x77a04: estilos 0..3 -> 0, 4..6 -> 1, 7..8 -> 2, 9 -> 3. */
+int item_get_weapon_style(int id);
+
 /* setItem @0x74230 (ELF 0x64230, Thumb): constructor del ItemRef real.
  * out87 = buffer de 87 bytes (el asm no lo inicializa). param_3 se escribe
  * en +0x12 y luego se SOBREESCRIBE con ITEM_DATA[id*9+1] (0x64288 ->

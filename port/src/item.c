@@ -67,6 +67,24 @@ int item_get_weapon_type(int id)
     return ret;
 }
 
+/* getItemWeaponStyle @0x638c0 (ELF, Thumb, verificado con capstone):
+ *   r0 = (s8)id; r3 = -1
+ *   if ((u8)r0 <= 9) r3 = WEAPON_STYLE_TAB[r0]
+ *   return (s8)r3
+ * Tabla @0x77a04 (10 B, verificada con elfread; pool 0x14118 @0x638ca
+ * + PC 0x638d0 + 0x1c, junto a INVEN_CAT_TAB @0x779e8). */
+static const unsigned char WEAPON_STYLE_TAB[10] = {
+    0, 0, 0, 0, 1, 1, 1, 2, 2, 3,
+};
+
+int item_get_weapon_style(int id)
+{
+    unsigned char b = (unsigned char)(signed char)id;
+    if (b > 9)
+        return -1;
+    return (signed char)WEAPON_STYLE_TAB[b];
+}
+
 /* setItem @0x64230 (ELF, Thumb, verificado con capstone):
  *   push {r0,r1,r2,r4-r7,lr}; r4 = out; r7 = id; [sp,#4] = param_3
  *   r6 = getWeaponItemType(id)                            (bl 0x63894)

@@ -181,6 +181,18 @@ def inven_find_empty(buf, max_i):
     return -1
 
 
+WEAPON_STYLE_TAB = [0, 0, 0, 0, 1, 1, 1, 2, 2, 3]
+
+
+def get_weapon_style(idx):
+    # getItemWeaponStyle @0x638c0 (item.c): (s8)id; si (u8)(s8)id > 9
+    # -> -1; si no WEAPON_STYLE_TAB @0x77a04[id].
+    b = s8(idx & 0xff)
+    if (b & 0xff) > 9:
+        return -1
+    return s8(WEAPON_STYLE_TAB[b])
+
+
 def item_count_plus_idx(buf, max_i, item_id):
     # itemCountPlusIdx @0x65144 (inventory.c): primer record con id ==
     # itemId y count (s16) <= 0x31; si agota, fallback fn_627ae con
@@ -1445,7 +1457,7 @@ def check(name, fn, env, extra=None):
         elif k in ("edx", "edy", "emode", "ex", "ey", "edir",
                    "epw", "eph", "echase", "eurange", "eualen",
                    "eumapid", "csize", "cscale", "sdir",
-                   "imax", "iid"):
+                   "imax", "iid", "iwsid"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1590,6 +1602,8 @@ def check(name, fn, env, extra=None):
     elif fn == "icpi":
         env.lines.append("ICPI %d" % item_count_plus_idx(
             env.icpi_inv, extra["imax"], extra["iid"]))
+    elif fn == "iws":
+        env.lines.append("IWS %d" % get_weapon_style(extra["iwsid"]))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -2679,6 +2693,18 @@ def main():
     # quirk count negativo (s16 0xffff = -1 <= 0x31) -> match en slot 0.
     check("icpi_cnt_neg", "icpi", ComboEnv(),
           {"irec": "0:0900ffff", "imax": 4, "iid": 9})
+
+    # 73. getItemWeaponStyle @0x638c0 (golden u79): op iws, tabla de 10
+    #     bytes @0x77a04; (u8)(s8)id > 9 -> -1.
+    check("iws_0", "iws", ComboEnv(), {"iwsid": 0})
+    check("iws_3", "iws", ComboEnv(), {"iwsid": 3})
+    check("iws_4", "iws", ComboEnv(), {"iwsid": 4})
+    check("iws_7", "iws", ComboEnv(), {"iwsid": 7})
+    check("iws_9", "iws", ComboEnv(), {"iwsid": 9})
+    check("iws_10", "iws", ComboEnv(), {"iwsid": 10})
+    check("iws_neg1", "iws", ComboEnv(), {"iwsid": -1})
+    check("iws_neg56", "iws", ComboEnv(), {"iwsid": -56})
+    check("iws_5", "iws", ComboEnv(), {"iwsid": 5})
 
     print("---")
     if FAILS:

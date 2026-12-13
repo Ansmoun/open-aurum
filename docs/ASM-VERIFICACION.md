@@ -31,7 +31,7 @@ Leyenda de verificación:
 | BUFFS | 10 | 10 | 0 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 5 | 2 | 23 | 0 |
 | UNIDADES/PROGRESION | 65 | 60 | 5 | 52 | 0 |
-| ITEMS (DB/INTERFAZ) | 19 | 11 | 8 | 35 | 0 |
+| ITEMS (DB/INTERFAZ) | 19 | 12 | 7 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 30 | 9 | 17 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **400** | **146** | | **165** |
+| **TOTAL** | **546** | **401** | **145** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -354,7 +354,7 @@ Leyenda de verificación:
 | 0x29b40 | 0x39b40 | `getItemStrColor` | main.c, shop.c, shop.h | 1:1+golden | shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_inv_test.py |
 | 0x65018 | 0x75018 | `getItemTotalCount` | inventory.c, inventory.h, main.c … | 1:1+golden | inventory_test.py, shop_alchemy_test.py, shop_ccpop_test.py, shop_cipop_test.py, shop_crystal_test.py |
 | 0x65046 | 0x75046 | `getItemTotalNum` | inventory.c, inventory.h | 1:1+golden | inventory_test.py |
-| 0x638c0 | 0x738c0 | `getItemWeaponStyle` | resetstat.h | 1:1 | - |
+| 0x638c0 | 0x738c0 | `getItemWeaponStyle` | resetstat.h | 1:1+golden | combo_test.py |
 | 0x28d80 | 0x38d80 | `getSelectIndex` | shop.c | 1:1 | - |
 | 0x630d4 | 0x730d4 | `getSortIndex` | question.c, question.h | 1:1 | - |
 | 0x63894 | 0x73894 | `getWeaponItemType` | inventory.c, item.c, item.h | 1:1+golden | inventory_test.py, item_set_golden.c, item_set_test.py |

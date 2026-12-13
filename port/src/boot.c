@@ -279,6 +279,26 @@ static void draw_load_status(Boot *b, Canvas *vp, UiTextList *text)
                 vp->w / 2, vp->h / 2 - 0x19, 1, 0xe7ad60);
 }
 
+/* Golden CLI de drawLoadStatus @0x32a00 (solo verificacion offline).
+ * El Boot real solo aporta load_img/paso/total a esta funcion (draw_load_status
+ * trata la imagen como opaca): Boot sintetico en pila + base_24 real. */
+int boot_golden_load_status(const char *assets_root, Canvas *vp, int paso,
+                            int total, UiTextList *text)
+{
+    char p[512];
+    Boot b;
+    memset(&b, 0, sizeof b);
+    snprintf(p, sizeof p, "%s/img/base/base_24.png", assets_root);
+    b.load_img = image_load_png(p, &b.load_w, &b.load_h);
+    if (!b.load_img)
+        return -1;
+    b.paso = (unsigned char)paso;
+    b.total = (unsigned char)total;
+    draw_load_status(&b, vp, text);
+    free(b.load_img);
+    return 0;
+}
+
 /* drawGameTitle @0x38ee0: fases sobre el counter 0x10ede8. */
 static void draw_game_title(Boot *b, Canvas *vp, UiTextList *text)
 {

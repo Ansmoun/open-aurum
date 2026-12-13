@@ -52,4 +52,10 @@ int boot_finished(const Boot *b);
  * repite completa. El Boot se reusa (no boot_init: no re-corre logos). */
 void boot_reenter_title(Boot *b);
 
+/* Golden CLI de drawLoadStatus @0x32a00 (verificacion offline, golden u68):
+ * carga base_24 (elem 24 de loadBaseImg @0x70288) y pinta la pantalla de
+ * carga con paso/total dados. Devuelve 0 OK, -1 si falta el PNG. */
+int boot_golden_load_status(const char *assets_root, Canvas *vp, int paso,
+                            int total, UiTextList *text);
+
 #endif

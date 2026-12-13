@@ -1,6 +1,24 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u67 COMPLETADA - golden getMiniDirectionOld @0x70d20
+Unidad actual: u68 COMPLETADA - golden drawLoadStatus @0x32a00: helper
+publico boot_golden_load_status en boot.c/h (Boot sintetico en pila con
+paso/total + base_24 REAL del APK img/base/base_24.png 116x116, elem 24
+de loadBaseImg @0x70288) + modo CLI loadstatus <w> <h> <paso> <total>
+<out.ppm> (vuelca PPM + linea TEXT del tip) + espejo tests/
+loadstatus_test.py que replica el pipeline GRP 1:1 (FillBox clear,
+SetScale(10)=2.0 exacto, DrawImageEX align 3 con muestreo nearest
+convencion fijada en ambos lados, DrawBox 0x413a2f, FillBox modo 1 con
+fill_w = (s8)paso*0xb0/(s8)total trunc, caso (s8)200=-56 con fill_w
+negativo -> sin barra) y compara pixel a pixel con tolerancia <=1.
+8 casos (480x320 con paso 0/3/8, 8/6 sin clamp fill_w=234, s8 negativos
+en paso y total, y 320x240 / 240x160 para recorte del engranaje):
+maxdiff=0 en todos. Hallazgo del golden: fill_w no tiene clamp, puede
+sobrepassar 0xb0 (234 con paso 8 total 6). Makefile: boot.c + deps
+(grp.c, openimgs.c) y stubs de audio en main.c para el driver CLI.
+Matriz: 546 portadas, 384 con golden (+4: drawLoadStatus, loadBaseImg,
+GL_DrawImageEX, GRP_DrawBox).
+
+Anterior: u67 COMPLETADA - golden getMiniDirectionOld @0x70d20
 (paperdoll_mini_dir: op mdir en el driver combo con 18 casos, incluye
 wrap del u8 y negativos) y loadImageGameObject @0x55d4c (map_obj_anchor:
 nuevo modo CLI objanchor <oid> <img_h> + espejo tests/objanchor_test.py
@@ -265,3 +283,28 @@ loadImageGameObject @0x55d4c.
   binario host (no comparable con el SO): quedan fuera del golden.
 - Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
   546 portadas, 380 con golden (+2), 165 omitidas.
+
+## u68 (2026-12-13)
+
+- golden drawLoadStatus @0x32a00 (boot.c:258): helper publico
+  boot_golden_load_status en boot.c (Boot sintetico en pila con paso/
+  total + base_24 real del APK via image_load_png; draw_load_status trata
+  la imagen como opaca) + modo CLI loadstatus <w> <h> <paso> <total>
+  <out.ppm> en main.c (PPM + linea TEXT del tip) + espejo nuevo tests/
+  loadstatus_test.py (cita @0x32a00/drawLoadStatus para la matriz).
+- Espejo 1:1 del pipeline GRP: FillBox clear, SetScale(10) = 2.0 exacto
+  (10*0.1f redondea a 1.0f en float), DrawImageEX align 3 con muestreo
+  nearest u=clamp((i-x)*w/dw, 0, iw-1) (convencion fijada en ambos lados,
+  precedente scaled_test), DrawBox 0x413a2f, FillBox modo 1 0xcf680d con
+  fill_w = (signed char)paso * 0xb0 / (signed char)total (trunc hacia 0).
+- 8 casos: (3,8) tipico, (0,8) vacia, (8,8) llena, (8,6) paso>total sin
+  clamp (fill_w=234 > 0xb0), paso (s8)200=-56 y total (s8)200=-56
+  (fill_w negativo -> fill_rect_alpha no dibuja), 320x240 y 240x160
+  (recorte del engranaje). maxdiff=0 en los 8 (stb y PIL decodifican
+  base_24 identico); linea TEXT verificada (240,135,1,0xe7ad60 + tip).
+- Makefile: SRC del driver + boot.c/grp.c/openimgs.c (precedente shop.c
+  87842a8); stubs de audio_play_bgm/sfx en main.c (audio.c real depende
+  de raylib). make rayapp compila boot.c real: 0 warnings.
+- Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+  546 portadas, 384 con golden (+4: drawLoadStatus, loadBaseImg,
+  GL_DrawImageEX, GRP_DrawBox), 0 citas a revisar.

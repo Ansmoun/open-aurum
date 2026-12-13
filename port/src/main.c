@@ -33,6 +33,7 @@
 #include "tables.h"
 #include "ingamemenu.h"
 #include "shop.h"
+#include "boot.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <sys/mman.h>
@@ -118,6 +119,11 @@ static void objdraw_emit_stdout(const char *line)
 {
     printf("%s\n", line);
 }
+
+/* --- stubs de audio para el driver CLI (audio.c real es de raylib;
+ *      boot.c solo llama play bgm/sfx, sin efecto headless) --- */
+void audio_play_bgm(Audio *a, int id) { (void)a; (void)id; }
+void audio_play_sfx(Audio *a, int id) { (void)a; (void)id; }
 
 /* --- hooks del modo bossai (deterministas) --- */
 static unsigned bossai_lcg_state = 1u;
@@ -1305,8 +1311,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> strtable <n> (getLocalizedString @0x2cc74: tabla KEY_STR del arsc)\n"
                         "      %s <assets_root> npcname <mapId> <liderTx> <liderTy> <dir> (drawNPCName @0x57eb0)\n"
                         "      %s <assets_root> minimap <mapId> [liderTx liderTy] [overlay] (createDetailMiniMap/drawDetailMiniMap @0x494e0/0x4d30c)\n"
-                        "      %s <assets_root> warstat <hp> <hpmax> <mp> <mpmax> <t88> <t8c> <lvl> <charIdx> <tick> <status> (drawWarStat @0x5bfd4)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> warstat <hp> <hpmax> <mp> <mpmax> <t88> <t8c> <lvl> <charIdx> <tick> <status> (drawWarStat @0x5bfd4)\n"
+                        "      %s <assets_root> loadstatus <w> <h> <paso> <total> <out.ppm> (drawLoadStatus @0x32a00)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -1850,6 +1857,36 @@ int main(int argc, char **argv)
         int ox = 0, oy = 0;
         int ok = map_obj_anchor(oid, img_h, &ox, &oy);
         printf("ANCH %d %d %d %d\n", ok, oid, ox, oy);
+        return 0;
+    }
+    if (!strcmp(argv[2], "loadstatus")) {
+        /* loadstatus <w> <h> <paso> <total> <out.ppm> - drawLoadStatus
+         * @0x32a00: pantalla de carga (engranaje base_24 escalado 2x en
+         * (-0x3c, h-0x3c) align 3, marco 0xb4x8, barra modo 1 y tip).
+         * Golden u68. */
+        if (argc < 8) {
+            fprintf(stderr, "loadstatus necesita <w> <h> <paso> <total> <out.ppm>\n");
+            return 2;
+        }
+        int lw = atoi(argv[3]);
+        int lh = atoi(argv[4]);
+        int paso = atoi(argv[5]);
+        int total = atoi(argv[6]);
+        Canvas *vp = canvas_new(lw, lh);
+        UiTextList text;
+        uitext_clear(&text);
+        if (boot_golden_load_status(root, vp, paso, total, &text) != 0) {
+            fprintf(stderr, "loadstatus: base_24 no encontrada en %s\n", root);
+            canvas_free(vp);
+            return 1;
+        }
+        for (int i = 0; i < text.n; i++)
+            printf("TEXT %d %d %d %u %s\n", text.req[i].x, text.req[i].y,
+                   text.req[i].align, text.req[i].color, text.req[i].text);
+        write_ppm(argv[7], vp, 0, 0, 0);
+        printf("OK loadstatus %dx%d paso %d total %d -> %s\n", lw, lh, paso,
+               total, argv[7]);
+        canvas_free(vp);
         return 0;
     }
     if (!strcmp(argv[2], "objanim")) {

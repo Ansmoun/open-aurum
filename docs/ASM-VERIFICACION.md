@@ -26,7 +26,7 @@ Leyenda de verificación:
 | TIENDA/ALQUIMIA/CRAFT | 34 | 25 | 9 | 2 | 0 |
 | MENU IN-GAME | 4 | 3 | 1 | 12 | 0 |
 | SAVE/LOAD/DATOS | 19 | 8 | 11 | 36 | 0 |
-| COMBATE/SKILLS | 69 | 62 | 7 | 31 | 0 |
+| COMBATE/SKILLS | 63 | 62 | 1 | 37 | 0 |
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 7 | 3 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 4 | 3 | 23 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **580** | **353** | **227** | | **165** |
+| **TOTAL** | **574** | **353** | **221** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -161,13 +161,10 @@ Leyenda de verificación:
 |---|---|---|---|---|---|
 | 0x54070 | 0x64070 | `ACTION_ATTACK_commonAct` | combat.c, combat.h, enemyai.h … | 1:1+golden | attack_test.py, combo_test.py |
 | 0x5afa4 | 0x6afa4 | `addHit` | combat.c, combat.h, main.c | 1:1+golden | attack_test.py |
-| 0x531bc | 0x631bc | `attackEnemyInCircle` | combat.h | 1:1 | - |
-| 0x532e0 | 0x632e0 | `attackEnemyInRect` | combat.h | 1:1 | - |
 | 0x47734 | 0x57734 | `canBossDamage` | combat.c, combat.h | 1:1+golden | attack_test.py |
 | 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | skill.c, skill.h | 1:1+golden | skill_test.py, so_cu |
 | 0x4b87c | 0x5b87c | `checkSpecialComboKey` | combat.c, combat.h, main.c | 1:1+golden | combo_test.py |
 | 0x4b494 | 0x5b494 | `clearMissile` | skill.c, skill.h | 1:1+golden | skill_test.py |
-| 0x22fec | 0x32fec | `createAttackEffect` | combat.h, rayapp.c | 1:1 | - |
 | 0x6b8b8 | 0x7b8b8 | `createSkillObject` | skill.c, skill.h, main.c | 1:1+golden-ind | skeff_case("boom"* |
 | 0x475e0 | 0x575e0 | `elementDamage` | combat.c, combat.h | 1:1+golden | attack_test.py |
 | 0x569b8 | 0x669b8 | `getActiveSkillDetailDataIndex` | blade.c, blade.h | 1:1+golden | blade_test.py |
@@ -199,14 +196,12 @@ Leyenda de verificación:
 | 0x4b4f8 | 0x5b4f8 | `putMissile` | combat.c, combat.h, rayapp.c … | 1:1+golden | skill_test.py |
 | 0x6b928 | 0x7b928 | `releaseAllSkillObjects` | skill.c, skill.h | 1:1+golden | skill_test.py, so_rel |
 | 0x4b980 | 0x5b980 | `resetCombo` | combat.c, combat.h, main.c … | 1:1+golden | combo_test.py |
-| 0x4b9d8 | 0x5b9d8 | `resetGrenade` | zone.c, zone.h | 1:1 | - |
 | 0x4bb3c | 0x5bb3c | `searchCloseTarget` | combat.c, combat.h | 1:1+golden | attack_test.py |
 | 0x4bbe8 | 0x5bbe8 | `searchCloseTargetInsideRange` | combat.c, combat.h | 1:1+golden | attack_test.py |
 | 0x4b4d0 | 0x5b4d0 | `searchMissileSlot` | skill.c, skill.h | 1:1+golden | skill_test.py |
 | 0x4bef0 | 0x5bef0 | `searchSwordUnitAttack` | combat.c, combat.h, move.c … | 1:1 | - |
 | 0x58518 | 0x68518 | `setBladeSkillEffect` | blade.c, blade.h, rayapp.c | 1:1+golden | blade_test.py |
 | 0x56c94 | 0x66c94 | `setBoomerangInitPos` | skill.c, skill.h | 1:1+golden-ind | skeff_case("boom"* |
-| 0x4f3e0 | 0x5f3e0 | `setCanUseSkillMap` | zone.c, zone.h | 1:1 | - |
 | 0x4b76c | 0x5b76c | `setCombo` | combat.c, combat.h, main.c | 1:1+golden | combo_test.py |
 | 0x46ba0 | 0x56ba0 | `setCriticalPrint` | hud.c, hud.h | 1:1+golden | hud_test.py |
 | 0x466c0 | 0x566c0 | `setDamagePrint` | blade.c, enemyai.h, rayapp.c, hud.c | 1:1+golden | hud_test.py |
@@ -226,7 +221,6 @@ Leyenda de verificación:
 | 0x57bc4 | 0x67bc4 | `updateSkill` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py, skill_test.py |
 | 0x5cd00 | 0x6cd00 | `useBossSkill` | boss.c, boss.h, bossanim.h … | 1:1+golden | boss_test.py, bossanim_test.py |
 | 0x57674 | 0x67674 | `useSkill` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py, skill_test.py |
-| 0x4796c | 0x5796c | `warKeyFire` | rayapp.c | 1:1 | - |
 | 0x47ad8 | 0x57ad8 | `withinRange` | combat.c, combat.h, npcname.c … | 1:1+golden | skill_test.py |
 
 ### BOSS

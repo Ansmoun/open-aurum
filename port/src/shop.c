@@ -1026,9 +1026,12 @@ static uint8_t popup_check_full(Shop *s, int id, int n)
     s->cfi_count++;
     s->cfi_last_id = id;
     s->cfi_last_n = n;
+    /* u107 PASO B: port real checkFullInven @0x65074 (bl @0x37c26/
+     * @0x37c38/@0x2c212/forge). El hook queda SOLO para los ops CLI
+     * legacy bm/hf (se convierten en paso posterior); sin hook -> real. */
     if (s->check_full_inven)
         return s->check_full_inven(id, n);
-    return 0;
+    return (uint8_t)inven_check_full(id, n);
 }
 
 static void popup_put_item(Shop *s, int id, int n, int flag)

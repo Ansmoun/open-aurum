@@ -1,7 +1,21 @@
 # ESTADO - lane ALFA (open-aurum)
 
 Unidad actual: u107 EN CURSO - conversion de hooks del popup con port
-real existente. PASO A COMPLETADO: hooks reset_my_money (bl 0x60e54) y
+real existente. PASO B COMPLETADO: popup_check_full llama la REAL
+inven_check_full (checkFullInven @0x65074: b5 = (s8)ITEM_DATA[id*9+5];
+b5==0 -> used != cap -> 2, si no libre = 0x32*num - cnt, libre < count
+-> 3 si no 2; b5!=0 -> used+count > cap -> 3 si no 2; SOLO PRODUCE 2/3,
+el 1 era artefacto del hook). Hook check_full_inven CONSERVADO en el
+struct SOLO para los ops CLI legacy bm/hf (paso posterior); el op popup
+DEJA de asignarlo y de aceptar full=; knob nuevo cffail=1 llena
+inven_main (cur=max -> 3). Fix obligado: mvfail ya NO pone cur=max
+(solo llena slots con id 1): con el check real, cur=max daba 3 y la
+compra moria antes del move; asi el check da 2 y searchEmptyIdx @0x627ae
+sigue devolviendo -1 (desvio @0x6558e ejercitado). Caso buy_full1
+de shop_popup_test ELIMINADO (inalcanzable, documentado en el espejo);
+buy_full3/buy_inv_full3 -> cffail=1. Espejo actualizado: full -> modelado
+del check real (3 si cffail, si no 2). 19/19 verdes. Suite 101/101.
+PASO A COMPLETADO: hooks reset_my_money (bl 0x60e54) y
 put_item_to_inven (bl 0x65178) ELIMINADOS del Shop; popup_reset_my_money
 llama shop_reset_my_money(s->money_ptr, ...) (port real, resetMyMoney
 @0x60e54: str @0x60e64 add / @0x60e6e sub, cap 2000000000 @0x60e74,

@@ -21,7 +21,14 @@ Convenciones clave:
     + (kind3: mist((s8)*shop3), move real u106 -> rsi si tiene exito;
 +  mvfail=1 lo fuerza a fallar) / (kind4: idem shop4) /
     (otro: pit(id,1,0)) + spif(0,-1,1916,0xfff9d7,-1,1); full==3 ->
-    spif(0,-1,0,0xf03300,-1,1); otro full -> return.
+    spif(0,-1,0,0xf03300,-1,1).
+  - u107 PASO B: checkFullInven es la funcion REAL @0x65074 (hook
+    eliminado del op popup). Con el estado del CLI (inven_main vacio,
+    max 112) el check devuelve 2 para los items usados (700 y 0:
+    b5=1, cat 0, used+count <= cap); cffail=1 llena inven_main
+    (cur=max) y fuerza 3. El valor 1 NO SE PRODUCE: la rama b5==0
+    devuelve 2/3 y la rama b5!=0 devuelve 3/2 (binario gana: caso
+    buy_full1 eliminado).
   - El espejo NO compara dste (direccion del array src en el CLI C, no
     determinable en Python) ni rec==NULL en venta (el CLI siempre pasa
     un record; cubierto con norec=1 en compra).
@@ -48,7 +55,7 @@ SPIF_OK = 0xFFF9D7
 SPIF_NO = 0xF03300
 
 
-def mirror_popup(fn, qpk, price, remret, mvfail, full, ede0, flg, kind,
+def mirror_popup(fn, qpk, price, remret, mvfail, cffail, ede0, flg, kind,
                  sort, money, rec_id, rec_t, id3, id4, pt, srcv, norec):
     o = dict(dqp=0, qpt=0, qpk=0, dbp=0, dbmp=0, bmt=0, bmk=0, dsmp=0,
              smt=0, smk=0, gisp=0, rmm=(0, 0, 0), rem=(0, 0, 0),
@@ -91,6 +98,10 @@ def mirror_popup(fn, qpk, price, remret, mvfail, full, ede0, flg, kind,
             idx = s16(arr)
             price_v = pt[idx] if 0 <= idx < len(pt) else 0
         o["cfi"] = (1, idx & 0xFFFF)
+        # u107 PASO B: checkFullInven REAL @0x65074. Estado CLI:
+        # inven_main vacio (used=0, cap=112) o lleno por cffail
+        # (used=112); items 700/0 con b5=1, cat 0 -> rama b5!=0.
+        full = 3 if cffail else 2
         if money < price_v:
             o["spif"] = (1, 0, 1917, SPIF_NO, -1, 1)
             return o
@@ -108,8 +119,9 @@ def mirror_popup(fn, qpk, price, remret, mvfail, full, ede0, flg, kind,
             # u106: moveItemShopToInven REAL (bl 0x654dc @0x37c7c; hook
             # eliminado). Con el estado del CLI (tab records = item 700,
             # inven vacio) el move tiene exito; mvfail=1 ocupa todos los
-            # slots de inven_main (id 1 >= 0) y searchEmptyIdx @0x627ae
-            # devuelve -1 -> move falla y el rsi no se dispara.
+            # slots de inven_main con id 1 >= 0 SIN tocar cur (u107) y
+            # searchEmptyIdx @0x627ae devuelve -1 -> move falla y el rsi
+            # no se dispara.
             if mvfail == 0:
                 o["rsi"] = (1, id2)
             o["spif"] = (1, 0, 1916, SPIF_OK, -1, 1)
@@ -167,9 +179,9 @@ def check(name, **st):
         eq(k, exp[k], tuple(int(x) for x in got[k].split(",")))
 
 
-ZERO = dict(fn=4, qpk=0, price=0, remret=0, mvfail=0, full=0, ede0=0, flg=0,
-            kind=0, sort=0, money=0, rec_id=0, rec_t=0, id3=0, id4=0,
-            pt=[], srcv=[], norec=0)
+ZERO = dict(fn=4, qpk=0, price=0, remret=0, mvfail=0, cffail=0, ede0=0,
+            flg=0, kind=0, sort=0, money=0, rec_id=0, rec_t=0, id3=0,
+            id4=0, pt=[], srcv=[], norec=0)
 
 # ---- dispatcher ------------------------------------------------------
 check("fn0_shop", **{**ZERO, "fn": 0})
@@ -192,46 +204,47 @@ check("sell_norec", **{**ZERO, "qpk": 1, "flg": 0, "price": 4, "remret": 1,
 # ---- compra kind 3/4 ---------------------------------------------------
 PT3 = [100, 250, 300, 0, 0, 0, 0, 70]
 check("buy_k3_ok", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3, "rec_id": 1,
-                      "rec_t": 1, "pt": PT3, "money": 10000, "full": 2,
+                      "rec_t": 1, "pt": PT3, "money": 10000,
                       "id3": 15})
 check("buy_k3_mvfail", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3,
                           "rec_id": 1, "rec_t": 1, "pt": PT3,
-                          "money": 10000, "full": 2, "id3": 15,
+                          "money": 10000, "id3": 15,
                           "mvfail": 1})
 check("buy_k4", **{**ZERO, "qpk": 1, "flg": 1, "kind": 4, "rec_id": 2,
-                   "rec_t": 2, "pt": PT3, "money": 10000, "full": 2,
+                   "rec_t": 2, "pt": PT3, "money": 10000,
                    "id4": 22})
 check("buy_k3_t0", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3, "rec_id": 0,
-                      "rec_t": 0, "pt": PT3, "money": 10000, "full": 2,
+                      "rec_t": 0, "pt": PT3, "money": 10000,
                       "id3": 8, "mvfail": 1})
 check("buy_k3_t3", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3, "rec_id": 0,
-                      "rec_t": 3, "pt": PT3, "money": 10000, "full": 2,
+                      "rec_t": 3, "pt": PT3, "money": 10000,
                       "id3": 8, "mvfail": 1})
 check("buy_k3_t5_mult0", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3,
                             "rec_id": 2, "rec_t": 5, "pt": PT3,
-                            "money": 10000, "full": 2, "id3": 8,
+                            "money": 10000, "id3": 8,
                             "mvfail": 1})
 check("buy_nomoney", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3,
                         "rec_id": 1, "rec_t": 1, "pt": PT3, "money": 499,
-                        "full": 2, "id3": 8})
+                        "id3": 8})
 check("buy_full3", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3, "rec_id": 1,
-                      "rec_t": 1, "pt": PT3, "money": 10000, "full": 3,
+                      "rec_t": 1, "pt": PT3, "money": 10000, "cffail": 1,
                       "id3": 8})
-check("buy_full1", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3, "rec_id": 1,
-                      "rec_t": 1, "pt": PT3, "money": 10000, "full": 1,
-                      "id3": 8})
+# u107: caso buy_full1 (full=1) ELIMINADO: checkFullInven @0x65074 solo
+# produce 2 o 3 (rama b5==0: used!=cap -> 2, si no libre<count -> 3/2;
+# rama b5!=0: used+count>cap -> 3, si no 2). El 1 era un artefacto del
+# hook inyectable, no un camino del binario.
 check("buy_norec", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3, "norec": 1})
 
 # ---- compra kind otro (inventario) ---------------------------------------
 check("buy_inv_ok", **{**ZERO, "qpk": 1, "flg": 1, "kind": 0, "sort": 2,
                        "srcv": [11, 12, 2], "pt": PT3,
-                       "money": 10000, "full": 2})
+                       "money": 10000})
 check("buy_inv_nomoney", **{**ZERO, "qpk": 1, "flg": 1, "kind": 9,
                             "sort": 1, "srcv": [11, 1], "pt": PT3,
-                            "money": 0, "full": 2})
+                            "money": 0})
 check("buy_inv_full3", **{**ZERO, "qpk": 1, "flg": 1, "kind": 0,
                           "sort": 0, "srcv": [0], "pt": PT3,
-                          "money": 10000, "full": 3})
+                          "money": 10000, "cffail": 1})
 
 print(f"shop_popup: {len(FAILS)} fallos")
 for f in FAILS:

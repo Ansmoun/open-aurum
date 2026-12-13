@@ -5433,9 +5433,12 @@ int main(int argc, char **argv)
              * 0xe/0xf/otro) + hooks scripted: qpk= (return de
              * questionPopupKey), price= (getItemSellPrice), remret=,
              * full=; estado: ede0= flg= kind= sort= money= rec_id=
-             * rec_t= id3= id4= pt= srcv= y mvfail= (inven_main lleno:
+             * rec_t= id3= id4= pt= srcv=, mvfail= (inven_main lleno:
              * checkFullInven del moveItemShopToInven REAL u106 devuelve
-             * 3 y el rsi del caller no se dispara). Salidas: br= (rama),
+             * 3 y el rsi del caller no se dispara) y cffail= (inven_main
+             * lleno: checkFullInven REAL u107 devuelve 3 -> compra
+             * sin_espacio; full=0/1 no existen: checkFullInven @0x65074
+             * solo produce 2 o 3). Salidas: br= (rama),
              * contadores de hooks y spif= (0,a,msg,c,-1,1). */
             static uint8_t popup_kind;
             static int8_t popup_id3, popup_id4;
@@ -5452,6 +5455,7 @@ int main(int argc, char **argv)
             int npt = 0, nsrc = 0;
             int popup_norec = 0;
             int popup_mvfail = 0;
+            int popup_cffail = 0;
             int popup_i;
             s->bkey_1066f8 = &shop_bkey;
             s->keycode_1066f4 = &shop_keycode;
@@ -5476,7 +5480,6 @@ int main(int argc, char **argv)
             shop_popup_qpk_v = 0;
             shop_popup_price_v = 0;
             shop_popup_remret_v = 0;
-            shop_popup_full_v = 0;
             for (i = 4; i < argc; i++) {
                 const char *a = argv[i];
                 if (!strncmp(a, "fn=", 3))
@@ -5487,8 +5490,8 @@ int main(int argc, char **argv)
                     shop_popup_price_v = (int)strtol(a + 6, 0, 0);
                 else if (!strncmp(a, "remret=", 7))
                     shop_popup_remret_v = (int)strtol(a + 7, 0, 0);
-                else if (!strncmp(a, "full=", 5))
-                    shop_popup_full_v = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cffail=", 7))
+                    popup_cffail = (int)strtol(a + 7, 0, 0);
                 else if (!strncmp(a, "ede0=", 5))
                     s->g_10ede0 = (uint8_t)strtol(a + 5, 0, 0);
                 else if (!strncmp(a, "flg=", 4))
@@ -5552,8 +5555,26 @@ int main(int argc, char **argv)
                                                  * >= 0): searchEmptyIdx
                                                  * @0x627ae -> -1 y el
                                                  * move real u106 falla
-                                                 * (return 0 @0x6558e) */
+                                                 * (return 0 @0x6558e).
+                                                 * u107: cur NO se toca
+                                                 * (queda 0) para que el
+                                                 * checkFullInven REAL
+                                                 * @0x65074 de la compra
+                                                 * siga dando 2 */
                     inven_main[mv_j][1] = 0;
+                }
+            }
+            if (popup_cffail) {
+                int cf_j;
+
+                for (cf_j = 0; cf_j < INVEN_MAIN_SLOTS; cf_j++) {
+                    inven_main[cf_j][0] = 1;    /* slots ocupados: cur =
+                                                 * max -> checkFullInven
+                                                 * REAL @0x65074 devuelve
+                                                 * 3 (b5 != 0: used+count
+                                                 * > cap) y la compra
+                                                 * cae en sin_espacio */
+                    inven_main[cf_j][1] = 0;
                 }
                 inven_main_cur_size = inven_main_max_size;
             }
@@ -5577,7 +5598,6 @@ int main(int argc, char **argv)
             s->question_popup_key = shop_popup_qpk;
             s->get_item_sell_price = shop_popup_price;
             s->remove_item_from_inven_use_idx = shop_popup_rem;
-            s->check_full_inven = shop_popup_full;
             shop_popup(s, pfn);
             printf("br=%s\n",
                    pfn == 0 ? "shop" : pfn == 4 ? "question"

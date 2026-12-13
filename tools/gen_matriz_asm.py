@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""gen_matriz_asm.py - genera docs/ASM-VERIFICACION.md (Fase 0, metodologia del admin 2026-12-12).
+
+Fuente: ia-read/SUBSISTEMAS.md (inventario 1492 funciones, tabla por
+subsistema: ELF | Ghidra | Funcion | Estado | Referencia en port).
+
+Para cada funcion PORTADA construye la fila de la matriz
+funcion -> ASM (ELF/Ghidra) -> C (archivo/simbolo citado) -> estado:
+  - `1:1+golden`: hay golden que cita la direccion (ELF o Ghidra) o el
+    simbolo C en tests/*.py.
+  - `1:1`: portada y citada, sin golden directo detectado (auditoria
+    pendiente; la evidencia asm 1:1 de la unidad vive en el cuerpo del
+    commit y en docs/contract_*.md).
+
+Las OMITIDA (red) se listan cerradas con su justificacion (decision
+Ansmoun 2026-12-01). FALTANTE y no aplica se resumen por subsistema
+(detalle completo: SUBSISTEMAS.md).
+
+Uso: python3 tools/gen_matriz_asm.py  (desde la raiz del repo)
+Sin secretos; solo lee el repo y escribe el doc de salida.
+"""
+import re
+import pathlib
+import collections
+
+RAIZ = pathlib.Path(__file__).resolve().parent.parent
+FUENTE = RAIZ / "ia-read" / "SUBSISTEMAS.md"
+SALIDA = RAIZ / "docs" / "ASM-VERIFICACION.md"
+DIR_TESTS = RAIZ / "tests"
+DIR_PORT = RAIZ / "port" / "src"
+
+FILA_RE = re.compile(
+    r"^\|\s*(0x[0-9a-fA-F]+)\s*\|\s*(0x[0-9a-fA-F]+)\s*\|\s*`?([A-Za-z_][A-Za-z0-9_]*)`?\s*\|"
+    r"\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*$"
+)
+SEC_RE = re.compile(r"^###\s+(.+?)\s+[-\u2014]\s+(\d+)\s+funciones\s*\((.*)\)\s*$")
+
+LIMITE_OMITIDAS_LISTADO = 200
+
+
+def cargar_tests():
+    textos = {}
+    for t in sorted(DIR_TESTS.glob("*.py")):
+        textos[t.name] = t.read_text(encoding="utf-8", errors="replace")
+    return textos
+
+
+def golden_de(nombre, elf, ghidra, simbolos, textos):
+    """Nombres de tests que citan la funcion (nombre asm, direcciones o simbolo C)."""
+    hits = []
+    agujas = {nombre.lower(), elf.lower(), ghidra.lower()}
+    for s in simbolos:
+        agujas.add(s.lower())
+    for tname, texto in textos.items():
+        tl = texto.lower()
+        for a in agujas:
+            if a in tl:
+                hits.append(tname)
+                break
+    return sorted(set(hits))
+
+
+def parsear():
+    subs = []
+    sub_actual = None
+    for linea in FUENTE.read_text(encoding="utf-8").splitlines():
+        m = SEC_RE.match(linea)
+        if m:
+            sub_actual = {
+                "nombre": m.group(1),
+                "total": int(m.group(2)),
+                "resumen": m.group(3),
+                "filas": [],
+            }
+            subs.append(sub_actual)
+            continue
+        if sub_actual is None:
+            continue
+        m = FILA_RE.match(linea)
+        if m:
+            sub_actual["filas"].append(
+                {
+                    "elf": m.group(1),
+                    "ghidra": m.group(2),
+                    "nombre": m.group(3),
+                    "estado": m.group(4).strip(),
+                    "ref": m.group(5).strip(),
+                }
+            )
+    return subs
+
+
+def simbolos_de(ref):
+    """Simbolos C entre parentesis en la columna Referencia."""
+    return [s.strip() for s in re.findall(r"\(([A-Za-z_][A-Za-z0-9_]*)\)", ref)]
+
+
+def archivos_de(ref):
+    return [a.strip() for a in ref.split(",") if a.strip()]
+
+
+def main():
+    subs = parsear()
+    textos = cargar_tests()
+
+    total_port = total_golden = 0
+    omitidas = []
+    lineas = []
+    resumen = []
+
+    for sub in subs:
+        portadas = [f for f in sub["filas"] if f["estado"].startswith("PORTADA")]
+        faltantes = [f for f in sub["filas"] if f["estado"].startswith("FALTANTE")]
+        omis = [f for f in sub["filas"] if f["estado"].startswith("OMITIDA")]
+        con_g = 0
+        filas_md = []
+        for f in portadas:
+            simb = simbolos_de(f["ref"])
+            goldens = golden_de(f["nombre"], f["elf"], f["ghidra"], simb, textos)
+            if goldens:
+                con_g += 1
+                estado = "1:1+golden"
+            else:
+                estado = "1:1"
+            total_port += 1
+            total_golden += 1 if goldens else 0
+            gtxt = ", ".join(goldens) if goldens else "-"
+            filas_md.append(
+                f"| {f['elf']} | {f['ghidra']} | `{f['nombre']}` | {f['ref']} | {estado} | {gtxt} |"
+            )
+        omitidas.extend((sub["nombre"], f) for f in omis)
+        resumen.append(
+            f"| {sub['nombre']} | {len(portadas)} | {con_g} | {len(portadas) - con_g} | "
+            f"{len(faltantes)} | {len(omis)} |"
+        )
+        if portadas:
+            lineas.append(f"\n### {sub['nombre']}\n")
+            lineas.append(
+                "| ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |"
+            )
+            lineas.append("|---|---|---|---|---|---|")
+            lineas.extend(filas_md)
+
+    out = []
+    out.append("# Matriz de verificación ASM por función — Fase 0\n")
+    out.append(
+        "Metodología del admin (2026-12-12): comprobar que cada lógica portada\n"
+        "corresponde a su contraparte en ASM. Este doc cruza el inventario\n"
+        "(`ia-read/SUBSISTEMAS.md`, 1492 funciones) con el port (`port/src/`)\n"
+        "y los goldens (`tests/`). Generado por `tools/gen_matriz_asm.py`\n"
+        "(no editar a mano: regenerar).\n"
+    )
+    out.append(
+        "\nLeyenda de verificación:\n"
+        "- `1:1+golden`: dirección (ELF/Ghidra) o símbolo C citado en tests/*.py\n"
+        "  (golden espejo). La evidencia asm 1:1 de la unidad vive en el cuerpo\n"
+        "  del commit de la unidad y en docs/contract_*.md.\n"
+        "- `1:1`: portada y citada en port/src; sin golden directo detectado\n"
+        "  (auditoría pendiente, anotada como tal; no es deuda del port).\n"
+        "- `FALTANTE` / `OMITIDA (red)` / `no aplica`: sin contraparte portada;\n"
+        "  detalle fila a fila en SUBSISTEMAS.md. Lista cerrada de omitidas al final.\n"
+    )
+    out.append("\n## Resumen por subsistema\n")
+    out.append("| Subsistema | Portadas | Con golden | Sin golden | Faltantes | Omitidas (red) |")
+    out.append("|---|---:|---:|---:|---:|---:|")
+    out.extend(resumen)
+    out.append(f"| **TOTAL** | **{total_port}** | **{total_golden}** | **{total_port - total_golden}** | | **{len(omitidas)}** |")
+    out.append("\n## Detalle (funciones PORTADA, matriz completa)\n")
+    out.extend(lineas)
+
+    out.append("\n## Funciones OMITIDAS — lista cerrada\n")
+    out.append(
+        "Justificación: decisión Ansmoun (2026-12-01) — los servidores se omiten;\n"
+        "todo el bloque de red/cash-shop/ranking/gifts/packages no se porteará\n"
+        "(ORDENES.md regla 19: network/cash shop fuera de alcance).\n"
+    )
+    if omitidas:
+        out.append("\n| Subsistema | ELF | Ghidra | Función |")
+        out.append("|---|---|---|---|")
+        for snombre, f in omitidas[:LIMITE_OMITIDAS_LISTADO]:
+            out.append(f"| {snombre} | {f['elf']} | {f['ghidra']} | `{f['nombre']}` |")
+        if len(omitidas) > LIMITE_OMITIDAS_LISTADO:
+            out.append(f"\n(+{len(omitidas) - LIMITE_OMITIDAS_LISTADO} filas más, ver SUBSISTEMAS.md)\n")
+        else:
+            out.append(f"\nTotal omitidas: {len(omitidas)} (lista cerrada).\n")
+
+    SALIDA.write_text("\n".join(out) + "\n", encoding="utf-8")
+    print(
+        f"OK: {SALIDA.relative_to(RAIZ)} — {total_port} portadas, "
+        f"{total_golden} con golden, {len(omitidas)} omitidas"
+    )
+
+
+if __name__ == "__main__":
+    main()

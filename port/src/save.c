@@ -907,3 +907,115 @@ int save_load_joypad_from_file(SaveCtx *s)
     s->mem_free(b);                            /* bl 0x6bfc4 @0x49f36 */
     return 1;                                  /* movs r0,#1 @0x49f3a */
 }
+
+/* ===== u118: loadList @0x49acc ===== */
+
+/* loadList @ELF 0x49acc..0x49f0 (literal @0x49bf4, hasta 0x49bf2):
+ * gestiona el fichero "list" (string @0x7cd70, *(GOT 0x799cc)).
+ * MC_fsIsExist("list", 1) bl 0x6c00e @0x49ada (0 iff existe);
+ * subs r5,r0,#0 @0x49ade: si NO existe (r0 != 0) -> b 0x49bec
+ * bl 0x494b4 saveList y pop (el port la tiene zone.h como hook
+ * fn_494b4 -> hook NUEVO save_list_fn, NULL -> no-op); si existe
+ * (r0 == 0, r5 = 0):
+ *   malloc(0x3e8) blx 0x1acb0 @0x49ae8; *buf = malloc (str @0x49af4);
+ *   *pos = 0 (str r5,[r3] @0x49afc); FILE_LoadNSData("list", buf)
+ *   bl 0x6c220 @0x49afe (retorno ignorado).
+ *   Bucle 1 (r5 = 0,2,4 @0x49b06-36):
+ *     *(s16*)(*(GOT 0x79870) = 0x110a2c + r5) =
+ *       (u16)(readDataShort @0x49a50 - 0xd) @0x49b0c-16;
+ *     QUIRK: si ese u16 > 0xc8 -> se guarda 1 (cmp/bls @0x49b18-1e);
+ *     *(u8*)(*(GOT 0x792a8) = 0x110a28)++ = readDataByte @0x49a2c
+ *       (@0x49b20-4, r6 incrementa 1 por iteracion @0x49b2c);
+ *     *(s16*)(*(GOT 0x79278) = 0x110a22 + r5) = readDataShort
+ *       @0x49b26-30.
+ *   Bucle 2 (@0x49b38-56): 3 x 5 readDataInt (bl 0x49a94) ->
+ *     *(GOT 0x79868) = 0x1109d0[0..14] (r5 avanza 0x14 hasta
+ *     r5+0x3c).
+ *   Bucle 3 (r5 = 0,4,8 @0x49b5c-76):
+ *     *(GOT 0x79264) = 0x10ee74[i] = readDataInt;
+ *     *(GOT 0x79260) = 0x10ee64[i] = readDataInt.
+ *   Bucle 4 (r5 = 0,4,8 @0x49b7a-c4):
+ *     v = readDataInt + (s32)0xfffff367 (lit @0x49c1c = -3237)
+ *       @0x49b7a-80; *(GOT 0x79268) = 0x10ee48[i] = v; v < 0 -> fallo
+ *       (cmp/blt @0x49b88-a);
+ *     v = readDataInt - 0xb1 - 0xff (subs #0xb1/#0xff @0x49b92-4);
+ *       *(GOT 0x7926c) = 0x10ee34[i] = v;
+ *     lee el valor ACTUAL de *(GOT 0x79270)+i (0x10ee20, ldr [r6]
+ *       @0x49ba0) y si < 0 -> fallo @0x49ba2-4;
+ *     v = readDataInt - 0x45 - 0xff @0x49ba6-e; *0x10ee20[i] = v;
+ *       v < 0 -> fallo (cmp/blt @0x49bb0-2);
+ *     v = readDataInt + (s32)0xfffffad4 (lit @0x49c30 = -0x52c)
+ *       @0x49bb4-be; *(GOT 0x79274) = 0x10ee0c[i] = v; v < 0 -> fallo
+ *       (cmp/bge @0x49bc2-4).
+ *   Fallo @0x49bc6-ce: setGamePlayStatus(1) bl 0x22850;
+ *   setGameStatusGameMenu(0x18) bl 0x29eac; salta el byte final.
+ *   Exito @0x49bda-e2: *(u8*)(*(GOT 0x7927c) = 0x110a20) =
+ *   readDataByte @0x49a2c.
+ *   Comun @0x49be4-ea: MC_knlFree(malloc) bl 0x6bfc4; pop {r0,...} ->
+ *   RETORNA EL ARGUMENTO ORIGINAL (el push {r0,r1,r2} inicial solo
+ *   reserva pila y el pop restaura r0; el cuerpo nunca lo lee).
+ * Callers bl: 0x1d4cc (makeRecoverySaveData @0x1d42c, FALTANTE) y
+ * 0x22c2a (updateLoad @0x22b90, PORTADA en boot.c - wiring pendiente
+ * hasta confirmar el hook de boot). */
+int save_load_list(SaveCtx *s, int arg)
+{
+    uint8_t *b;
+    int i;
+    int v;
+
+    if (s->file_exist && s->file_exist("list")) {
+        b = (uint8_t *)s->mem_alloc(0x3e8);    /* @0x49ae8 */
+        s->buf = b;                            /* str @0x49af4 */
+        s->pos = 0;                            /* str r5,[r3] @0x49afc */
+        if (s->file_load_ns)
+            s->file_load_ns("list", b);        /* bl 0x6c220 @0x49afe */
+        for (i = 0; i < 3; i++) {              /* r5 = 0,2,4 @0x49b06-36 */
+            v = (int16_t)save_read_data_short(s);   /* bl 0x49a50 */
+            v = (uint16_t)(v - 0xd);           /* subs/lsls/lsrs @0x49b0c-12 */
+            s->ls_cnt_110a2c[i] = (int16_t)v;  /* strh @0x49b16 */
+            if (v > 0xc8)                      /* cmp/bls @0x49b18-1a */
+                s->ls_cnt_110a2c[i] = 1;       /* movs r2,#1 / strh @0x49b1c-1e */
+            s->ls_bytes_110a28[i] =
+                (uint8_t)save_read_data_byte(s);    /* bl 0x49a2c / strb */
+            s->ls_x_110a22[i] =
+                (int16_t)save_read_data_short(s);   /* bl 0x49a50 / strh */
+        }
+        for (i = 0; i < 15; i++)               /* 3 x 5 @0x49b44-56 */
+            s->ls_ints_1109d0[i] = (int32_t)save_read_data_int(s);
+        for (i = 0; i < 3; i++) {              /* @0x49b5e-76 */
+            s->ls_a_10ee74[i] = (int32_t)save_read_data_int(s);
+            s->ls_b_10ee64[i] = (int32_t)save_read_data_int(s);
+        }
+        for (i = 0; i < 3; i++) {              /* @0x49b7a-c4 */
+            v = (int32_t)save_read_data_int(s) - 3237;  /* +lit @0x49b80 */
+            s->ls_c_10ee48[i] = v;             /* str @0x49b86 */
+            if (v < 0)
+                goto fail;                     /* blt @0x49b8a */
+            v = (int32_t)save_read_data_int(s) - 0xb1 - 0xff;
+            s->ls_d_10ee34[i] = v;             /* str @0x49b98 */
+            if (s->ls_e_10ee20[i] < 0)
+                goto fail;                     /* ldr [r6]/cmp/blt @0x49ba0-4 */
+            v = (int32_t)save_read_data_int(s) - 0x45 - 0xff;
+            s->ls_e_10ee20[i] = v;             /* str @0x49bae */
+            if (v < 0)
+                goto fail;                     /* cmp/blt @0x49bb0-2 */
+            v = (int32_t)save_read_data_int(s) - 1324;  /* +lit @0x49bbe */
+            s->ls_f_10ee0c[i] = v;             /* str @0x49bc0 */
+            if (v < 0)
+                goto fail;                     /* cmp/bge @0x49bc2-4 */
+        }
+        s->ls_flag_110a20[0] =
+            (uint8_t)save_read_data_byte(s);   /* bl 0x49a2c @0x49bda */
+        s->mem_free(b);                        /* bl 0x6bfc4 @0x49be6 */
+        return arg;                            /* pop {r0,...} @0x49bf0 */
+    fail:
+        s->set_game_play_status(1);            /* bl 0x22850 @0x49bc8 */
+        s->set_game_status_game_menu(0x18);    /* bl 0x29eac @0x49bce */
+        s->mem_free(b);                        /* bl 0x6bfc4 @0x49be6 */
+        return arg;
+    }
+
+    if (s->save_list_fn)                       /* bl 0x494b4 @0x49bec */
+        s->save_list_fn();
+    return arg;
+}

@@ -172,7 +172,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2b39c | 0x3b39c | `loadGameTouch` | FALTANTE | — |
 | 0x6057c | 0x7057c | `loadItemIconImgs` | FALTANTE | — |
 | 0x49e30 | 0x59e30 | `loadJoypadFromFile` | PORTADA | save.c `save_load_joypad_from_file` (u117) |
-| 0x49acc | 0x59acc | `loadList` | FALTANTE | — |
+| 0x49acc | 0x59acc | `loadList` | PORTADA | save.c `save_load_list` (u118) |
 | 0x5922c | 0x6922c | `loadMyBoots` | FALTANTE | — |
 | 0x60354 | 0x70354 | `loadOpenImgs` | PORTADA | boot.c, openimgs.h |
 | 0x4f0d4 | 0x5f0d4 | `loadOption` | PORTADA | settings.c, settings.h |

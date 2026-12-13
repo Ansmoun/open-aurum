@@ -1,6 +1,43 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u117 COMPLETADA - port real saveJoypad2File
+Unidad actual: u118 COMPLETADA - port real loadList @0x49acc..0x49bf2
+(save.c/save.h save_load_list; SUBSISTEMAS lo marcaba FALTANTE).
+Desensamblado capstone completo. Gestiona el fichero "list" (string
+@0x7cd70, *(GOT 0x799cc)). MC_fsIsExist("list",1) bl 0x6c00e
+@0x49ada (0 iff existe). NO existe -> bl saveList 0x494b4 @0x49bec
+(hook NUEVO save_list_fn, NULL->no-op; en el port vive en zone.h
+como fn_494b4) y return arg. Existe -> malloc(0x3e8) @0x49ae8, *buf
+@0x49af4, *pos = 0 @0x49afc, FILE_LoadNSData bl 0x6c220 @0x49afe;
+bucle 1 (r5 = 0,2,4 @0x49b06-36): ls_cnt_110a2c[i] (GOT 0x79870) =
+(u16)(readDataShort @0x49a50 - 13) @0x49b0c-16 con QUIRK: si > 0xc8
+-> 1 (cmp/bls @0x49b18-1e); ls_bytes_110a28[i] (GOT 0x792a8) =
+readDataByte @0x49a2c; ls_x_110a22[i] (GOT 0x79278) = readDataShort.
+Bucle 2: 15 readDataInt -> ls_ints_1109d0 (GOT 0x79868) @0x49b44-56
+(3 x 5, r5 avanza 0x14 hasta +0x3c). Bucle 3: ls_a_10ee74 (GOT
+0x79264) y ls_b_10ee64 (GOT 0x79260), 3 s32 cada uno @0x49b5e-76.
+Bucle 4 @0x49b7a-c4: ls_c_10ee48 (GOT 0x79268) = int - 3237 (lit
+0xfffff367 @0x49c1c), <0 fallo; ls_d_10ee34 (GOT 0x7926c) = int -
+0xb1 - 0xff; lee ls_e_10ee20 (GOT 0x79270) ACTUAL y si <0 fallo
+(ldr [r6] @0x49ba0-4); ls_e_10ee20[i] = int - 0x45 - 0xff, <0 fallo;
+ls_f_10ee0c (GOT 0x79274) = int - 0x52c (lit 0xfffffad4 @0x49c30),
+<0 fallo. Fallo @0x49bc6-ce: setGamePlayStatus(1) bl 0x22850 +
+setGameStatusGameMenu(0x18) bl 0x29eac, salta el byte final. Exito:
+ls_flag_110a20 (GOT 0x7927c) = readDataByte @0x49bda-2. Comun:
+MC_knlFree bl 0x6bfc4 @0x49be6; QUIRK de retorno: pop {r0,...}
+@0x49bf0 -> RETORNA EL ARGUMENTO ORIGINAL (el push {r0,r1,r2}
+inicial solo reserva pila; el cuerpo nunca lo lee). Callers bl:
+0x1d4cc (makeRecoverySaveData @0x1d42c, FALTANTE) y 0x22c2a
+(updateLoad @0x22b90, PORTADA en boot.c - wiring pendiente).
+Verificacion: golden propio tests/u118_list_golden.c (stdin init/
+fexist/arg/lse/fload/sll/ls1dump/ls2dump/ls3dump/ls4dump/stats) +
+espejo tests/save_list_test.py 35 checks verdes (S1 carga completa
+de las 4 secciones; S2 quirk del clamp 0xc8 en los 3 bordes; S3
+fallo ls_c < 0 -> play 1/menu 0x18 y resto sin escribir; S4 fallo
+por ls_e ACTUAL < 0 pre-inyectado; S5 rama no-existe con save_list_fn
+y retorno del argumento). Suite 110 tests 0 FALLA; make all 0
+warnings; matriz 570 portadas / 480 con golden.
+
+Unidad previa: u117 COMPLETADA - port real saveJoypad2File
 @0x49d3c..0x49e28 + loadJoypadFromFile @0x49e30..0x49f3c (save.c/
 save.h save_save_joypad_2_file + save_load_joypad_from_file;
 SUBSISTEMAS los marcaba FALTANTE). Desensamblado capstone completo.

@@ -70,6 +70,26 @@ typedef struct {
      * tm_mday, tm_hour, tm_min. */
     void (*get_current_time)(void);
 
+    /* ===== globals u118 (loadList @0x49acc) ===== */
+    int16_t *ls_cnt_110a2c;   /* GOT 0x79870: 3 s16, guardan
+                               * (u16)(readShort-13); si > 0xc8 -> 1 */
+    uint8_t *ls_bytes_110a28; /* GOT 0x792a8: 3 u8 (readDataByte) */
+    int16_t *ls_x_110a22;     /* GOT 0x79278: 3 s16 (readDataShort) */
+    int32_t *ls_ints_1109d0;  /* GOT 0x79868: 15 s32 (3 x 5 ints) */
+    int32_t *ls_a_10ee74;     /* GOT 0x79264: 3 s32 */
+    int32_t *ls_b_10ee64;     /* GOT 0x79260: 3 s32 */
+    int32_t *ls_c_10ee48;     /* GOT 0x79268: 3 s32 = int-3237; <0 fallo */
+    int32_t *ls_d_10ee34;     /* GOT 0x7926c: 3 s32 = int-0x1b0 */
+    int32_t *ls_e_10ee20;     /* GOT 0x79270: 3 s32; se lee el valor
+                               * ACTUAL y si <0 fallo; luego = int-0x144 */
+    int32_t *ls_f_10ee0c;     /* GOT 0x79274: 3 s32 = int-0x52c; <0 fallo */
+    uint8_t *ls_flag_110a20;  /* GOT 0x7927c: 1 u8 final (readDataByte) */
+
+    /* saveList @0x494b4 (rama "no existe" de loadList, bl @0x49bec):
+     * en el port vive en zone.h como hook fn_494b4 (ZoneEnv); aqui
+     * hook sin args, NULL -> no-op. */
+    void (*save_list_fn)(void);
+
     /* loadMy* de readDataUnit @0x5aace: id 0..10 en el orden del asm
      * (0x59120 anim, 0x59020 body, 0x58fc8 head, 0x58f70 helmet,
      * 0x59074 sword, 0x590c8 shield, 0x59130 armor, 0x59184 righthand,
@@ -144,6 +164,15 @@ int save_save_joypad_2_file(SaveCtx *s);
  * FILE_LoadNSData, 28 readDataInt -> jp_10fe1c, memcpy 0x10 hacia
  * dt_11bbb0, *pos += 0x10, free, return 1. */
 int save_load_joypad_from_file(SaveCtx *s);
+
+/* loadList @0x49acc (u118): si file_exist("list") -> malloc 0x3e8,
+ * *pos = 0, FILE_LoadNSData y carga (bucle 1: 3 x [s16 (u16)(v-13)
+ * con clamp >0xc8 -> 1, u8, s16]; bucle 2: 15 s32; bucle 3: 2 x 3
+ * s32; bucle 4: 3 grupos con offsets -3237/-0x1b0/-0x144/-0x52c y
+ * fallos <0 -> setGamePlayStatus(1) + setGameStatusGameMenu(0x18);
+ * byte final a ls_flag_110a20); si no existe -> hook save_list_fn
+ * (saveList @0x494b4). RETORNA EL ARGUMENTO (pop {r0,...}). */
+int save_load_list(SaveCtx *s, int arg);
 
 /* writeDataBoolean @0x498ec: byte = (v == 1); pos++.
  * QUIRK: solo el valor 1 escribe 1 (cmp #1 @0x498fc); 2+ escribe 0. */

@@ -5,13 +5,29 @@
 static int g_alpha = 255;
 static uint32_t g_color;
 static float g_scale = 1.0f;
+static int8_t g_scale_type;
 
-void grp_set_alpha(int a)
+/* GL_SetAlpha @ELF 0x6cda0..0x6cdc4 (Ghidra 0x7cda0): cmp r0,#0xff +
+ * bgt @0x6cda2-4 -> a > 0xff: movs r0,#0xfe + lsls #22 @0x6cdb8-ba =
+ * 0x3f800000 (patron de bits de 1.0f float). a <= 0xff: mvns r3,r0 +
+ * asrs #31 + ands @0x6cda6-aa -> a < 0 da 0. El port devuelve el valor
+ * guardado para el golden (el asm es void). */
+int grp_set_alpha(int a)
 {
-    if (a < 0) a = 0;
-    if (a >= 256) a = 255;
+    if (a > 0xff)
+        a = 0x3f800000;
+    else if (a < 0)
+        a = 0;
     g_alpha = a;
+    return g_alpha;
 }
+
+/* GRP_SetScaleType @ELF 0x6927c (Ghidra 0x7927c): *(byte *)GOT = (u8)r0
+ * (strb @0x69282). GRP_getScaleType @0x6928c: (s8) del mismo byte
+ * (ldrb + lsls/asrs 0x18 @0x69292-6). */
+void grp_set_scale_type(int t) { g_scale_type = (int8_t)t; }
+
+int grp_get_scale_type(void) { return g_scale_type; }
 
 void grp_set_color(uint32_t c) { g_color = c; }
 

@@ -1,6 +1,15 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u85 COMPLETADA - port+golden setProcessTime
+Unidad actual: u86 COMPLETADA - golden setPopupNextStepType
+@0x277d8 y setProcessingType @0x27c10 (popup.c, ya porteado 1:1):
+comando proc nuevo en tests/popup_golden.c (llama a
+popup_set_processing_type) + 2 casos nuevos en tests/popup_test.py
+(30 checks OK; S27 cast (u8) del next-step: 0x1ff/-1 -> 0xff -> -1
+con signo, 0x80 -> -128; S28 cast (u8) del proc byte: 0x1ff/-1 ->
+255, 0 -> 0 via dump P). Suite completa 0 FALLA; make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 413 con golden (+2).
+
+Anterior: u85 COMPLETADA - port+golden setProcessTime
 @0x61d9c y getProcessTime @0x61db4 (boot.c): funciones nuevas
 boot_set_process_time (rec[0]=lo, rec[1]=hi; en el asm bl 0x6c050 es
 el reloj 64-bit, aqui inyectado como argumento) y

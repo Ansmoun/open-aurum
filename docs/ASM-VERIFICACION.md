@@ -47,7 +47,7 @@ Leyenda de verificación:
 | MASCOTAS (PET) | 1 | 1 | 0 | 2 | 0 |
 | DUNGEONS ESPECIALES | 2 | 1 | 1 | 6 | 0 |
 | CARGA/GESTION IMAGENES | 3 | 0 | 3 | 2 | 0 |
-| RENDER GL/GRP (middleware) | 38 | 18 | 20 | 0 | 0 |
+| RENDER GL/GRP (middleware) | 38 | 21 | 17 | 0 | 0 |
 | PUENTE JNI/ANDROID | 2 | 0 | 2 | 0 | 0 |
 | FORMATOS/MIDDLEWARE | 5 | 2 | 3 | 0 | 0 |
 | LIBC/COMPILADOR | 29 | 23 | 6 | 0 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **413** | **133** | | **165** |
+| **TOTAL** | **546** | **416** | **130** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -650,7 +650,7 @@ Leyenda de verificación:
 | 0x6d084 | 0x7d084 | `GL_FillRect` | hud.h | 1:1 | - |
 | 0x6c288 | 0x7c288 | `GL_GetFontType` | strhalf.c, strhalf.h | 1:1+golden | strhalf_golden.c |
 | 0x6c3de | 0x7c3de | `GL_GetMultilineStringHeight` | strhalf.c, strhalf.h | 1:1+golden | strhalf_golden.c |
-| 0x6cda0 | 0x7cda0 | `GL_SetAlpha` | boot.c, grp.c, grp.h … | 1:1 | - |
+| 0x6cda0 | 0x7cda0 | `GL_SetAlpha` | boot.c, grp.c, grp.h … | 1:1+golden | combo_test.py |
 | 0x6ce00 | 0x7ce00 | `GL_SetColor` | rayapp.c | 1:1 | - |
 | 0x6c278 | 0x7c278 | `GL_SetFontType` | mainmenu.h, selecthero.h, shop.c … | 1:1+golden | shop_dinchant_test.py, shop_dsketting_test.py |
 | 0x6ce88 | 0x7ce88 | `GL_SetScale` | grp.c, paperdoll.c | 1:1 | - |
@@ -670,9 +670,9 @@ Leyenda de verificación:
 | 0x69230 | 0x79230 | `GRP_SetAlpha` | grp.c, objdraw.c, rayapp.c … | 1:1+golden | shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py |
 | 0x69228 | 0x79228 | `GRP_SetColor` | boot.c, grp.h, map.c … | 1:1+golden | shop_alchemy_test.py, shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py |
 | 0x692a0 | 0x792a0 | `GRP_SetFlipType` | paperdoll.c | 1:1 | - |
-| 0x69240 | 0x79240 | `GRP_SetScale` | boot.c, grp.c, grp.h … | 1:1+golden | loadstatus_test.py, scaled_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py |
-| 0x6927c | 0x7927c | `GRP_SetScaleType` | boot.c, kill.h | 1:1 | - |
-| 0x6928c | 0x7928c | `GRP_getScaleType` | boot.c | 1:1 | - |
+| 0x69240 | 0x79240 | `GRP_SetScale` | boot.c, grp.c, grp.h … | 1:1+golden | combo_test.py, loadstatus_test.py, scaled_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py |
+| 0x6927c | 0x7927c | `GRP_SetScaleType` | boot.c, kill.h | 1:1+golden | combo_test.py |
+| 0x6928c | 0x7928c | `GRP_getScaleType` | boot.c | 1:1+golden | combo_test.py |
 | 0x1adf4 | 0x2adf4 | `glBlendFunc` | grp.c, grp.h, map.c | 1:1 | - |
 
 ### PUENTE JNI/ANDROID

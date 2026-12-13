@@ -274,6 +274,23 @@ def process_time_pair(now_lo, now_hi, t0_lo, t0_hi):
     return (-1 if (d >> 63) == 0 else 0), rec0, rec1
 
 
+def grp_set_alpha(a):
+    # GL_SetAlpha @0x6cda0 (grp.c): a > 0xff -> 0x3f800000 (movs #0xfe +
+    # lsls #22, bits de 1.0f); a < 0 -> 0 (mvns/asrs/ands); si no, a.
+    if a > 0xff:
+        return 0x3f800000
+    if a < 0:
+        return 0
+    return a
+
+
+def grp_scale_type(t):
+    # GRP_SetScaleType @0x6927c + getScaleType @0x6928c (grp.c): strb
+    # (u8)t; lectura (s8).
+    b = t & 0xff
+    return b - 0x100 if b >= 0x80 else b
+
+
 def is_portal_unit(idx):
     # isThisPortalUnit @0x5b804 (minimap.c): entrada (short)u[2] via ldrsh;
     # literal @0x5b848 = 0x10f (271). Las restas se comparan sin signo
@@ -1562,7 +1579,7 @@ def check(name, fn, env, extra=None):
                    "imax", "iid", "iwsid", "gidx", "gflag", "ipuidx",
                    "rmmmon", "rmmamt", "rmmflg", "uix", "uiy", "uiw",
                    "uih", "ubx", "ubw", "ubh", "uba5", "uba6",
-                   "ptlo", "pthi", "pt0lo", "pt0hi"):
+                   "ptlo", "pthi", "pt0lo", "pt0hi", "gsaval", "gsctv"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1746,6 +1763,10 @@ def check(name, fn, env, extra=None):
             extra["ptlo"], extra["pthi"],
             extra["pt0lo"], extra["pt0hi"])
         env.lines.append("PPT %d %d %d" % (r, rec0, rec1))
+    elif fn == "gsa":
+        env.lines.append("GSA %d" % grp_set_alpha(extra["gsaval"]))
+    elif fn == "gsct":
+        env.lines.append("GSCT %d" % grp_scale_type(extra["gsctv"]))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -2965,6 +2986,24 @@ def main():
           {"ptlo": 0, "pthi": 0, "pt0lo": -1, "pt0hi": -1})
     check("ppt_wrap64", "ppt", ComboEnv(),
           {"ptlo": 0, "pthi": -0x80000000, "pt0lo": 1, "pt0hi": 0x7fffffff})
+
+    # 79. GL_SetAlpha @0x6cda0 (golden u87): op gsa. a > 0xff ->
+    #     0x3f800000 (bits de 1.0f; el port anterior hacia 255 - desvio
+    #     corregido); a < 0 -> 0; si no, a.
+    check("gsa_neg", "gsa", ComboEnv(), {"gsaval": -5})
+    check("gsa_cero", "gsa", ComboEnv(), {"gsaval": 0})
+    check("gsa_100", "gsa", ComboEnv(), {"gsaval": 100})
+    check("gsa_255", "gsa", ComboEnv(), {"gsaval": 255})
+    check("gsa_256", "gsa", ComboEnv(), {"gsaval": 256})
+    check("gsa_0x10000", "gsa", ComboEnv(), {"gsaval": 0x10000})
+
+    # 80. GRP_Set/getScaleType @0x6927c/0x6928c (golden u87): op gsct.
+    #     strb (u8) + lectura (s8): 255 -> -1, 128 -> -128.
+    check("gsct_0", "gsct", ComboEnv(), {"gsctv": 0})
+    check("gsct_3", "gsct", ComboEnv(), {"gsctv": 3})
+    check("gsct_255", "gsct", ComboEnv(), {"gsctv": 255})
+    check("gsct_128", "gsct", ComboEnv(), {"gsctv": 128})
+    check("gsct_0x1ff", "gsct", ComboEnv(), {"gsctv": 0x1ff})
 
     print("---")
     if FAILS:

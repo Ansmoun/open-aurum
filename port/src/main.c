@@ -36,6 +36,7 @@
 #include "inventory.h"
 #include "question.h"
 #include "boot.h"
+#include "grp.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <sys/mman.h>
@@ -1372,8 +1373,10 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo rmm rmmmon=<n> rmmamt=<n> [rmmflg=<n>] (resetMyMoney @0x60e54)\n"
                         "      %s <assets_root> combo sbui uix=<n> uiy=<n> uiw=<n> uih=<n> ubx=<n> ubw=<n> ubh=<n> [uba5=<n>] (setBoxUIInfo/setButtonUIInfoByBoxInfo @0x28cd0/0x28d2c)\n"
                         "      %s <assets_root> combo sbbb uix=<n> uiy=<n> uiw=<n> uih=<n> [uba5=<n>] [uba6=<n>] (setButtonUIBaseInfo @0x28d00)\n"
-                        "      %s <assets_root> combo ppt ptlo=<n> pthi=<n> pt0lo=<n> pt0hi=<n> (setProcessTime/getProcessTime @0x61d9c/0x61db4)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo ppt ptlo=<n> pthi=<n> pt0lo=<n> pt0hi=<n> (setProcessTime/getProcessTime @0x61d9c/0x61db4)\n"
+                        "      %s <assets_root> combo gsa gsaval=<n> (GL_SetAlpha @0x6cda0)\n"
+                        "      %s <assets_root> combo gsct gsctv=<n> (GRP_Set/getScaleType @0x6927c/0x6928c)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3697,6 +3700,7 @@ int main(int argc, char **argv)
         int ui_x = 0, ui_y = 0, ui_w = 0, ui_h = 0;
         int ub_x = 0, ub_w = 0, ub_h = 0, ub_a5 = 0, ub_a6 = 0;
         int pt_lo = 0, pt_hi = 0, pt0_lo = 0, pt0_hi = 0;
+        int gsa_val = 0, gsct_val = 0;
         static int32_t cb_ppt_rec[2];
         static InGameMenu cb_sbm_menu;
         int ukind = 0, uskill = 0, suk_set = 0;
@@ -3914,6 +3918,10 @@ int main(int argc, char **argv)
                 pt0_lo = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "pt0hi=", 6))
                 pt0_hi = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "gsaval=", 7))
+                gsa_val = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "gsctv=", 6))
+                gsct_val = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "ukind=", 6))
                 ukind = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "usk=", 4))
@@ -4342,6 +4350,14 @@ int main(int argc, char **argv)
             boot_set_process_time(cb_ppt_rec, pt0_lo, pt0_hi);
             r = boot_get_process_time(cb_ppt_rec, pt_lo, pt_hi);
             printf("PPT %d %d %d\n", r, cb_ppt_rec[0], cb_ppt_rec[1]);
+        } else if (!strcmp(fn, "gsa")) {
+            /* gsa: GL_SetAlpha @0x6cda0 (golden u87). */
+            printf("GSA %d\n", grp_set_alpha(gsa_val));
+        } else if (!strcmp(fn, "gsct")) {
+            /* gsct: GRP_SetScaleType @0x6927c + GRP_getScaleType @0x6928c
+             * (golden u87). */
+            grp_set_scale_type(gsct_val);
+            printf("GSCT %d\n", grp_get_scale_type());
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

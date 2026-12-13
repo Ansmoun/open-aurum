@@ -67,6 +67,14 @@ funciones nuevas):
 | fase0_delta_mapa_unidades.md §2 | jumptable de updateOurUnit (u8 @0x5bb40), u58 |
 | fase0_delta_inventario_items.md §2 | jumptables de getEquipPosY (u8 @0x30ec4) y de inGameMenuEquipItemKey x2 (u8 @0x357ba y @0x357e6), u59 |
 
+## 2b. Complementos de Fase 0 (no suman funciones)
+
+| Doc | Contenido | Unidad/canal |
+|---|---|---|
+| corrobora_citas_alfa.md | censo de 1491 citas de direccion de los ports de ALFA (1 desajuste cosmético) | u61 / #175 |
+| fase0_paperdoll_literales.md | rutas/formatos de las 6 capas + comandos strcmp2 del diálogo (utf-8) | u62 / #176 |
+| fase0_tablas_datos_inventario.md | direcciones de tablas del delta inventario via GOT pre-inicializado (DB @0xfeaf0; límites+niveles misma tabla @0xfe7bc2) | u63 / #177 |
+
 ## 3. Duplicados detectados por la auditoria (no eliminar; registro)
 
 1. **ITEMS (27)**: `fase0_items.md` (u33, canal #135) y

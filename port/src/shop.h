@@ -381,8 +381,10 @@ struct Shop {
     int qpk_count;
     void (*draw_base_popup)(void);           /* bl 0x2b2d8 */
     int dbp_count;
-    void (*draw_buy_multi_popup)(void);      /* bl 0x2884c */
-    int dbmp_count;
+    int dbmp_count;                          /* bl 0x2884c (port real
+                                              * u104: shop_draw_buy_multi;
+                                              * hook eliminado, precedente
+                                              * u101/u102/u103) */
     int bmt_count;                           /* bl 0x2c2e8 (port real u99:
                                               * shop_buy_multi_touch) */
     int bmk_count;                           /* bl 0x2c068 (port real u99:
@@ -1406,6 +1408,26 @@ void shop_draw_delete_multi(Shop *s);
  * bl 0x63b4c @0x287dc (price*qty). Colores 0x1a1c2f/0xa8bbf8/
  * 0xf8d60b (literales @0x2883c/@0x28840/@0x28848). */
 void shop_draw_sell_multi(Shop *s);
+
+/* drawBuyMultiItemPopup @ELF 0x2884c..0x28a82 (Ghidra 0x3884c, u104).
+ * push {r4-r7, lr}; sub sp,#0x34; SIN ramas. GOT base r5 = 0x79eb4 (W
+ * 0x5165c @0x28a84 + pc 0x28858). Pool 0x28a84..0x28ad4. Companion de
+ * u103 con 4 diferencias: sync g_11c944 = g_11c938 @0x28874-76 e id =
+ * (s16)ids[(s8)g_10ea4f] @0x2887a-aa (ids = *(int*)0x11c938, GOT
+ * 0x79634; cursor 0x10ea4f, GOT 0x79638; en la venta id = rec *(0x10ea58)
+ * @0x28632); DrawImage(assets+0x8c, split, ybase-0x41, 0, 1) @0x288e6
+ * (subs #0x41 @0x288d8, como u101); mensaje "KEY_STR_197" @0xb841c (GOT
+ * 0x7963c, addend REL) @0x28938; cola de precio con etiqueta "Price"
+ * @0x75c1f (W 0x4d1cf + pc 0x28a50) @0x28a4e y precio = price_table[id]
+ * (GOT 0x79640 -> 0xed414 @0x28a5c; ldr [r1,r2] @0x28a62, patron u99)
+ * * qty (muls @0x28a6c). Resto 1:1 con u103 (drawOkPopupBox bl 0x28580
+ * @0x28886, DrawImage grp+0x44 @0x2889c, strcpy namebase+id*0x2d
+ * @0x288be, DrawSubImage icono @0x28922, FillBox 0x32 @0x28950, sprintf
+ * "%d" @0x74e30 + qty @0x2896e, 4x SetScale(-7)+DrawSubImageEX
+ * @0x289a4/cc/f4/0x28a1c, cola 0x1a1c2f/0xa8bbf8/0xf8d60b + FillBox 0x8c
+ * @0x28a38). Sustitucion documentada: ids NULL -> id 0; price_table
+ * NULL o id < 0 -> 0 (u99 @0x2c0b8). */
+void shop_draw_buy_multi(Shop *s);
 
 void shop_forge_melting_key(Shop *s);
 

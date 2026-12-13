@@ -95,7 +95,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2ae4c | 0x3ae4c | `crystalEqupInvenQuestionPopupKey` | PORTADA | main.c, shop.c (`shop_crystal_equip_inven_question_popup_key`), shop.h |
 | 0x2ad0c | 0x3ad0c | `crystalEqupInvenQuestionPopupTouch` | PORTADA | main.c, shop.c (`shop_crystal_equip_inven_question_popup_touch`), shop.h |
 | 0x2b754 | 0x3b754 | `crystalExtractSelect` | PORTADA | main.c, shop.c (`shop_crystal_extract_select`), shop.h |
-| 0x2884c | 0x3884c | `drawBuyMultiItemPopup` | PORTADA | shop.c, shop.h |
+| 0x2884c | 0x3884c | `drawBuyMultiItemPopup` | PORTADA | shop.c (shop_draw_buy_multi, u104), shop.h, tests/shop_bmdraw_test.py |
 | 0x2f684 | 0x3f684 | `drawCraftCrystalPopup` | PORTADA | main.c, shop.c, shop.h |
 | 0x2f864 | 0x3f864 | `drawCraftItemPopup` | PORTADA | main.c, shop.c, shop.h |
 | 0x28078 | 0x38078 | `drawCrystalEqupInvenQuestionPopup` | FALTANTE (regla 4 [G], contrato) | sin port por regla 4 [G]; contrato en docs/contract_shop.md 28.1 |

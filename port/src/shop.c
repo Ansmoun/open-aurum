@@ -861,8 +861,11 @@ void shop_popup(Shop *s, int param)
     if (param > 4) {                        /* bgt 0x37b70 @0x37b68 */
         if (param == 0xe) {                 /* cmp #0xe beq @0x37b70 */
             s->dbmp_count++;                /* bl 0x2884c @0x37b86 */
-            if (s->draw_buy_multi_popup)
-                s->draw_buy_multi_popup();
+            shop_draw_buy_multi(s);         /* port real u104 (bl 0x2884c
+                                             * @0x37b86; hook
+                                             * draw_buy_multi_popup
+                                             * eliminado, precedente
+                                             * u101/u102/u103) */
             s->bmt_count++;                 /* bl 0x2c2e8 @0x37b8a */
             shop_buy_multi_touch(s);        /* port real u99 */
             s->bmk_count++;                 /* bl 0x2c068 @0x37b8e */
@@ -5741,6 +5744,220 @@ void shop_draw_sell_multi(Shop *s)
                                             /* adds r1,#0x3c @0x287f6;
                                              * movs r3,#2 @0x287f8; bl
                                              * 0x6c414 @0x287fa */
+}
+
+/* ====== drawBuyMultiItemPopup @ELF 0x2884c..0x28a82 (u104) =============
+ * Ghidra 0x3884c. push {r4-r7, lr}; sub sp,#0x34; SIN ramas (secuencia
+ * recta). GOT base r5 = 0x79eb4 (W 0x5165c @0x28a84 + add r5,pc
+ * @0x28854, pc 0x28858). Pool 0x28a84..0x28ad4. Companion de
+ * drawSellMultiItemPopup (u103) y drawDeleteMultiItemPopup (u101), con
+ * 4 DIFERENCIAS:
+ *  1) SYNC + fuente del id: *(int*)0x11c944 = *(int*)0x11c938
+ *     @0x28874-76 (r2 = *(GOT 0x79630), r3 = *(GOT 0x79634); mismo sync
+ *     del helper buy_multi_cap de u99); id = (s16)*(u16*)(ids +
+ *     2*(s8)*(u8*)0x10ea4f) @0x2887a-aa (ldrh r6,[r2,r3] @0x28884;
+ *     sign-extend lsls/asrs #0x10 @0x288a6-aa; GOT 0x79638 ->
+ *     0x10ea4f), con ids = *(int*)0x11c938; en la venta el id salia de
+ *     rec = *(0x10ea58) (ldrsh @0x28632).
+ *  2) GRP_DrawImage(*(assets+0x8c), split, ybase-0x41, 0, 1) @0x288e6
+ *     (subs #0x41 @0x288d8: como u101 delete, NO como la venta -0x3e
+ *     @0x28656).
+ *  3) Mensaje "KEY_STR_197" @0xb841c (GOT 0x7963c, addend REL;
+ *     obj.STR_BUY_ITEM_HOW_MANY, docs/pseudocode_pdc.txt:45667) en vez
+ *     de "KEY_STR_199" @0xb83dc.
+ *  4) COLA DE PRECIO: etiqueta "Price" @0x75c1f (W 0x4d1cf @0x28acc +
+ *     pc 0x28a50) via GL_DrawString @0x28a4e (en la venta "%s: %d"
+ *     @0x75b1f); precio = price_table[id] (r2 = *(GOT 0x79640) ->
+ *     0xed414 @0x28a5c; lsls r1 = id<<2 @0x28a60; ldr r2,[r1,r2]
+ *     @0x28a62: MISMO patron que buy_multi_cap u99) en vez de
+ *     getItemSellPrice(rec) bl 0x63b4c; total = price * (s16)qty (muls
+ *     @0x28a6c, qty = ldrsh *(u16*)0x10ea52 @0x28a66).
+ * Resto 1:1 con la venta (u103): drawOkPopupBox(split-0x78, ybase-0x5a)
+ * bl 0x28580 @0x28886; DrawImage(grp+0x44, split+0x5f, ybase-0x52, 0,
+ * 1) bl 0x6964a @0x2889c; SetColor(0xffffff) @0x288a2; strcpy(namebuf,
+ * namebase + id*0x2d) blx 0x1ad28 @0x288be; DrawString(namebuf, split,
+ * ybase-0x53, 1) bl 0x6c414 @0x288cc; DrawSubImage(split, ybase-0x3c,
+ * 0x12, 0x12, sprtab[(s8)db[id*9+8]], 0x12*(s8)db[id*9+3], 0, 1, 0) bl
+ * 0x69618 @0x28922; SetColor(0xffffff) @0x28928; DrawString(KEY_STR_197,
+ * split, ybase-0x19, 1) @0x28938; SetColor(0) @0x2893e; FillBox(split,
+ * ybase, 0x32, 0xe, 1, 2) bl 0x69370 @0x28950; SetColor(0xffffff)
+ * @0x28956; sprintf(namebuf, "%d" @0x74e30 (W 0x4c4ce @0x28abc + pc
+ * 0x28962), (s16)qty 0x10ea52 GOT 0x7962c) blx 0x1ad34 @0x2896e;
+ * DrawString(namebuf, split, ybase+6, 4) @0x2897c; 4x SetScale(-7) +
+ * DrawSubImageEX bl 0x69668 @0x289a4/cc/f4/0x28a1c (assets +0x70/+0x74/
+ * +0x68/+0x6c, misma geometria que u101/u103); cola: SetColor(0x1a1c2f
+ * literal @0x28ac4) @0x28a22, FillBox(split, ybase+0x1a, 0x8c, 0xe, 1,
+ * 2) bl 0x69370 @0x28a38, SetColor(0xa8bbf8 literal @0x28ac8) @0x28a3e,
+ * SetColor(0xf8d60b literal @0x28ad0) @0x28a54, sprintf(total) blx
+ * 0x1ad34 @0x28a6e y DrawString(namebuf, split+0x3c, ybase+0x1a, 2)
+ * @0x28a7c.
+ * Sustituciones documentadas (mismo criterio u99/u100/u101/u103): ids
+ * NULL -> id 0 (el original desreferenciaria 0x11c938 @0x28884);
+ * price_table NULL o id < 0 -> precio 0 (como buy_multi_cap u99
+ * @0x2c0b8). ids negativos indexarian namebase-0x2d (OOB del original):
+ * el CLI solo ejercita id >= 0. */
+void shop_draw_buy_multi(Shop *s)
+{
+    const uint8_t *db = (const uint8_t *)s->inv_itemdb;
+                                            /* slot 0x792e0 @0x288f2-4 */
+    const int32_t *spt = s->inv_sprtab;     /* slot 0x792dc @0x288ec-f0 */
+    const char *nbase = (const char *)s->inv_namebase;
+                                            /* slot 0x792fc @0x288b6-ba */
+    const int16_t *ids = (const int16_t *)s->g_11c938;
+                                            /* ldr r3,[r3] @0x28874 */
+    int id;
+    int split = s->ds_split ? (int)*s->ds_split : 0;
+                                            /* **GOT 0x79210 @0x28856-c */
+    int ybase = s->ccp_ybase ? (int)*s->ccp_ybase : 0;
+                                            /* **GOT 0x79214 @0x28862-6 */
+    int img44 = s->forge_grp_792bc ?
+        (int)*(const int32_t *)((const char *)s->forge_grp_792bc +
+        0x44) : 0;                          /* *(GOT 0x792bc + 0x44)
+                                             * @0x28890-6 */
+    int img8c = s->inv_assets ?
+        (int)*(const int32_t *)((const char *)s->inv_assets + 0x8c) :
+        0;                                  /* *(GOT 0x792d4 + 0x8c)
+                                             * @0x288d6-de */
+    int c70 = s->inv_assets ?
+        (int)*(const int32_t *)((const char *)s->inv_assets + 0x70) :
+        0;                                  /* ldr r3,[r6,#0x70]
+                                             * @0x28988 */
+    int c74 = s->inv_assets ?
+        (int)*(const int32_t *)((const char *)s->inv_assets + 0x74) :
+        0;                                  /* ldr r3,[r6,#0x74]
+                                             * @0x289b0 */
+    int c68 = s->inv_assets ?
+        (int)*(const int32_t *)((const char *)s->inv_assets + 0x68) :
+        0;                                  /* ldr r3,[r6,#0x68]
+                                             * @0x289d8 */
+    int c6c = s->inv_assets ?
+        (int)*(const int32_t *)((const char *)s->inv_assets + 0x6c) :
+        0;                                  /* ldr r3,[r6,#0x6c]
+                                             * @0x28a00 */
+    int qty = (int16_t)s->g_10ea52;         /* ldrsh @0x2896c (qty u16
+                                             * 0x10ea52, GOT 0x7962c;
+                                             * releido @0x28a66) */
+    int price;
+
+    s->g_11c944 = s->g_11c938;              /* str r3,[r2] @0x28876 (sync
+                                             * de u99) */
+    id = ids ? ids[(int8_t)s->g_10ea4f] : 0;
+                                            /* ldrb @0x2887c + (s8)
+                                             * @0x2887e-80; lsls #1
+                                             * @0x28882; ldrh r6,[r2,r3]
+                                             * @0x28884; (s16)
+                                             * @0x288a6-aa; ids NULL -> 0
+                                             * (ver cabecera) */
+    shop_draw_ok_popup_box(s, split - 0x78, ybase - 0x5a);
+                                            /* subs r0,#0x78 @0x28864;
+                                             * subs r1,#0x5a @0x28870; bl
+                                             * 0x28580 @0x28886 (u102) */
+    ds_image_full(s, img44, split + 0x5f, ybase - 0x52, 0, 1);
+                                            /* adds r1,#0x5f @0x28892;
+                                             * subs r2,#0x52 @0x28894; bl
+                                             * 0x6964a @0x2889c */
+    inv_set_color(s, 0xffffff);             /* literal @0x28aa0
+                                             * @0x288a0-2 */
+    s->inv_name_last = id * 0x2d;           /* offset del strcpy
+                                             * (observable del golden,
+                                             * mismo campo que u4/u101/
+                                             * u103) */
+    if (s->inv_namebuf)
+        strcpy(s->inv_namebuf, nbase + (ptrdiff_t)id * 0x2d);
+                                            /* muls r1,r2,0x2d @0x288b2;
+                                             * adds r1,r1,r3 @0x288bc; blx
+                                             * 0x1ad28 @0x288be */
+    inv_draw_string(s, split, ybase - 0x53, 1);
+                                            /* subs r2,#0x53 @0x288ca; bl
+                                             * 0x6c414 @0x288cc */
+    ds_image_full(s, img8c, split, ybase - 0x41, 0, 1);
+                                            /* subs r2,#0x41 @0x288d8
+                                             * (dif. vs venta -0x3e); bl
+                                             * 0x6964a @0x288e6 */
+    ds_sub_image_full(s, split, ybase - 0x3c, 0x12, 0x12,
+                      db && spt ? spt[(int8_t)db[id * 9 + 8]] : 0,
+                                            /* ldrsb +8 @0x28902; lsls #2
+                                             * @0x28904; ldr [r1,r2]
+                                             * @0x28906 */
+                      db ? 0x12 * (int8_t)db[id * 9 + 3] : 0,
+                                            /* ldrsb +3 @0x2890e; muls
+                                             * r2,r3,r2 (0x12) @0x28914 */
+                      0, 1, 0);             /* subs r0,#0x3c @0x288ee;
+                                             * movs r2/r3,#0x12
+                                             * @0x28910-20; [sp]=sprtab,
+                                             * [sp,4]=row, [sp,8]=0,
+                                             * [sp,0xc]=1, [sp,0x10]=0; bl
+                                             * 0x69618 @0x28922 */
+    inv_set_color(s, 0xffffff);             /* literal @0x28aa0
+                                             * @0x28926-8 */
+    ds_str(s, "KEY_STR_197", split, ybase - 0x19, 1);
+                                            /* str @0xb841c (GOT
+                                             * 0x7963c) @0x2892e-4; subs
+                                             * r2,#0x19 @0x28932; bl
+                                             * 0x6c414 @0x28938 */
+    inv_set_color(s, 0);                    /* movs r0,#0 @0x2893c */
+    inv_fill_box(s, split, ybase, 0x32, 0xe, 1, 2);
+                                            /* movs r2,#0x32 @0x2894a;
+                                             * movs r3,#0xe @0x2894c; bl
+                                             * 0x69370 @0x28950 */
+    inv_set_color(s, 0xffffff);             /* literal @0x28aa0
+                                             * @0x28954-6 */
+    if (s->inv_namebuf)
+        sprintf(s->inv_namebuf, "%d", qty);/* fmt "%d" @0x74e30 (W
+                                             * 0x4c4ce @0x28abc + pc
+                                             * 0x28962); ldrsh qty
+                                             * @0x2896a-c; blx 0x1ad34
+                                             * @0x2896e */
+    inv_draw_string(s, split, ybase + 6, 4);
+                                            /* adds r2,#6 @0x28978; movs
+                                             * r3,#4 @0x2897a; bl 0x6c414
+                                             * @0x2897c */
+    inv_set_scale(s, -7);                   /* rsbs @0x28982; bl 0x69240
+                                             * @0x28984 */
+    ds_sub_image_ex(s, split - 0x32, ybase, 0x23, 0x2e, c70, 0, 0, 1,
+                    7, 1);                  /* subs r0,#0x32 @0x2899e; bl
+                                             * 0x69668 @0x289a4 */
+    inv_set_scale(s, -7);                   /* bl 0x69240 @0x289ac */
+    ds_sub_image_ex(s, split + 0x32, ybase, 0x23, 0x2e, c74, 0, 0, 1,
+                    7, 1);                  /* adds r0,#0x32 @0x289c6; bl
+                                             * 0x69668 @0x289cc */
+    inv_set_scale(s, -7);                   /* bl 0x69240 @0x289d4 */
+    ds_sub_image_ex(s, split, ybase - 0xc, 0x2e, 0x23, c68, 0, 0, 1,
+                    7, 1);                  /* subs r1,#0xc @0x289e4; bl
+                                             * 0x69668 @0x289f4 */
+    inv_set_scale(s, -7);                   /* bl 0x69240 @0x289fc */
+    ds_sub_image_ex(s, split, ybase + 0xe, 0x2e, 0x23, c6c, 0, 0, 1,
+                    7, 1);                  /* adds r1,#0xe @0x28a0c; bl
+                                             * 0x69668 @0x28a1c */
+    inv_set_color(s, 0x1a1c2f);             /* literal @0x28ac4
+                                             * @0x28a20-2 */
+    inv_fill_box(s, split, ybase + 0x1a, 0x8c, 0xe, 1, 2);
+                                            /* adds r6,#0x1a @0x28a2c; bl
+                                             * 0x69370 @0x28a38 */
+    inv_set_color(s, 0xa8bbf8);             /* literal @0x28ac8
+                                             * @0x28a3c-e */
+    ds_str(s, "Price", split - 0x3c, ybase + 0x1a, 0);
+                                            /* "Price" @0x75c1f (W
+                                             * 0x4d1cf @0x28acc + pc
+                                             * 0x28a50); subs r1,#0x3c
+                                             * @0x28a48; bl 0x6c414
+                                             * @0x28a4e */
+    inv_set_color(s, 0xf8d60b);             /* literal @0x28ad0
+                                             * @0x28a52-4 */
+    price = (s->price_table != NULL && id >= 0)
+                ? s->price_table[id] : 0;   /* ldr r2,[r5,r3] @0x28a5c
+                                             * (slot 0x79640 -> 0xed414);
+                                             * lsls r1,r3,#2 @0x28a60; ldr
+                                             * r2,[r1,r2] @0x28a62
+                                             * (sustitucion u99) */
+    if (s->inv_namebuf)
+        sprintf(s->inv_namebuf, "%d", price * qty);
+                                            /* muls r2,r3,r2 @0x28a6c; blx
+                                             * 0x1ad34 @0x28a6e */
+    inv_draw_string(s, split + 0x3c, ybase + 0x1a, 2);
+                                            /* adds r1,#0x3c @0x28a78; movs
+                                             * r3,#2 @0x28a7a; bl 0x6c414
+                                             * @0x28a7c */
 }
 
 /* ====== drawForgeMelting @ELF 0x411b8..0x4149e (u21) ===================

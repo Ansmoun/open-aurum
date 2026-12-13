@@ -1,6 +1,42 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u103 COMPLETADA - port + golden de drawSellMultiItemPopup
+Unidad actual: u104 COMPLETADA - port + golden de drawBuyMultiItemPopup
+@0x2884c..0x28a82 (shop.c/shop.h shop_draw_buy_multi; antes HOOK sin
+cuerpo pese a figurar "1:1(+golden)" por cita indirecta, ahora FUNCION
+REAL, caso u101/u102/u103). GOT base r5 = 0x79eb4 (W 0x5165c @0x28a84
++ pc 0x28858); pool 0x28a84..0x28ad4. Companion de u103 con 4
+DIFERENCIAS: (1) sync g_11c944 = g_11c938 @0x28874-76 e id = (s16)
+ids[(s8)g_10ea4f] @0x2887a-aa (ldrh @0x28884; ids = *(int*)0x11c938 GOT
+0x79634, cursor GOT 0x79638 -> 0x10ea4f; la venta usa rec *(0x10ea58)
+@0x28632); (2) DrawImage(assets+0x8c, split, ybase-0x41, 0, 1)
+@0x288e6 (subs #0x41 @0x288d8, como u101; la venta -0x3e); (3)
+mensaje "KEY_STR_197" @0xb841c (GOT 0x7963c, addend REL;
+STR_BUY_ITEM_HOW_MANY, pseudocode_pdc.txt:45667) vs "KEY_STR_199";
+(4) cola de precio: etiqueta "Price" @0x75c1f (W 0x4d1cf + pc
+0x28a50) @0x28a4e y price = price_table[id] (GOT 0x79640 -> 0xed414
+@0x28a5c; lsls id<<2 @0x28a60; ldr [r1,r2] @0x28a62, patron
+buy_multi_cap u99) * qty (muls @0x28a6c), vs getItemSellPrice bl
+0x63b4c + "%s: %d" @0x75b1f. Resto 1:1 con u103 (drawOkPopupBox bl
+0x28580 @0x28886, DrawImage grp+0x44 @0x2889c, strcpy namebase+id*0x2d
+blx 0x1ad28 @0x288be, DrawSubImage icono @0x28922, KEY_STR_197
+@0x28938, FillBox 0x32 @0x28950, sprintf "%d" @0x74e30 + qty @0x2896e,
+4x SetScale(-7)+DrawSubImageEX @0x289a4/cc/f4/0x28a1c, cola
+0x1a1c2f/0xa8bbf8/0xf8d60b + FillBox 0x8c @0x28a38). Sustituciones
+documentadas: ids NULL -> id 0; price_table NULL o id < 0 -> 0 (u99
+@0x2c0b8). Hook draw_buy_multi_popup ELIMINADO del Shop; dispatcher
+handleShopPopup param 0xe llama shop_draw_buy_multi 1:1 (bl 0x2884c
+@0x37b86), dbmp_count se conserva. Op CLI `shop bmdraw` (args de
+seldraw con ids=/a4f=/ptbl=; imprime ademas c938/c944 del sync).
+Espejo tests/shop_bmdraw_test.py 18/18 verdes (incluye noids -> id 0,
+ptbl corto/ausente, qty 0x8000 -> -32768, sprtab 0x3f, sync c944).
+Suite 99 tests 0 FALLA; make all 0 warnings; matriz 550 portadas / 456
+con golden. NOTA: make rayapp pendiente de re-ejecutar: el sandbox fue
+recreado y /workspace/raylib-src-6 + /workspace/x11root no existen;
+reconstruccion en curso con setup_x11root.sh + setup_raylib6_rlsw.sh
+del cuartel (ia-read). Sin bloqueos para ALFA.
+
+Unidad anterior: u103 COMPLETADA - port + golden de drawSellMultiItemPopup
+
 @0x285dc..0x28800 (shop.c/shop.h shop_draw_sell_multi; antes HOOK sin
 cuerpo, ahora FUNCION REAL). GOT base r6 = 0x79eb4 (W 0x518cc @0x28804
 + pc 0x285e8); pool 0x28804..0x28848. Secuencia: drawOkPopupBox(

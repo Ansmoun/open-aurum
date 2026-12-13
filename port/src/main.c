@@ -8372,6 +8372,189 @@ int main(int argc, char **argv)
                    s->fds_count, s->gds_count, s->gia_count,
                    s->dgx_count, s->dgw_count, s->inv_name_last,
                    sd_namebuf);
+        } else if (!strcmp(fn, "bmdraw")) {
+            /* shop bmdraw [k=v ...] - drawBuyMultiItemPopup @ELF
+             * 0x2884c (u104). Args de seldraw pero la fuente del id es
+             * el array ids= (s16, *(int*)0x11c938; sync c944 @0x28874-76)
+             * con cursor a4f= ((s8)*0x10ea4f @0x2887a-84) en vez de
+             * id=/norec=, y el precio sale de ptbl= (price_table *(GOT
+             * 0x79640) @0x28a5c-62, patron u99) en vez de price=.
+             * Salida inv= (log de hooks: U/W/s/A de drawOkPopupBox
+             * u102, c/f/s, d=GL_DrawString, I=GRP_DrawImage, J=
+             * GRP_DrawSubImage, X=DrawSubImageEX) + ops= (fop de ds_str
+             * con "KEY_STR_197" @0xb841c y "Price" @0x75c1f) +
+             * contadores + noff (id*0x2d) + namebuf (ultimo sprintf:
+             * "%d" con price*qty) + c938/c944 (sync). */
+            static unsigned char bd_db[9 * 0x400];
+            static int bd_spt[0x40];
+            static int bd_assets[0x40];
+            static int bd_grp[0x40];
+            static char bd_narea[0x2d * 0x400];
+            static char bd_namebuf[0x40];
+            static int16_t bd_ids[0x40];
+            static int32_t bd_ptbl[0x40];
+            static int32_t bd_splitv, bd_ybasev;
+            static char bd_ops[4096];
+            int bd_qty = 0, bd_a4f = 0, bd_nids = 0, bd_nptbl = 0;
+            int bd_namen = 0, bd_nnameat = 0;
+
+            memset(bd_db, 0, sizeof bd_db);
+            memset(bd_spt, 0, sizeof bd_spt);
+            memset(bd_assets, 0, sizeof bd_assets);
+            memset(bd_grp, 0, sizeof bd_grp);
+            memset(bd_narea, 0, sizeof bd_narea);
+            memset(bd_namebuf, 0, sizeof bd_namebuf);
+            memset(bd_ids, 0, sizeof bd_ids);
+            memset(bd_ptbl, 0, sizeof bd_ptbl);
+            bd_splitv = bd_ybasev = 0;
+            bd_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "split=", 6))
+                    bd_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    bd_ybasev = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "qty=", 4))
+                    bd_qty = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a4f=", 4))
+                    bd_a4f = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "ids=", 4)) {
+                    const char *p = a + 4;
+
+                    while (*p && bd_nids < (int)(sizeof bd_ids /
+                                                sizeof bd_ids[0])) {
+                        bd_ids[bd_nids++] =
+                            (int16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "ptbl=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && bd_nptbl < (int)(sizeof bd_ptbl /
+                                                 sizeof bd_ptbl[0])) {
+                        bd_ptbl[bd_nptbl++] =
+                            (int32_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "a44=", 4))
+                    bd_grp[0x44 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a8c=", 4))
+                    bd_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a70=", 4))
+                    bd_assets[0x70 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a74=", 4))
+                    bd_assets[0x74 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a68=", 4))
+                    bd_assets[0x68 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a6c=", 4))
+                    bd_assets[0x6c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < (int)sizeof bd_db)
+                            bd_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x40) {
+                        bd_spt[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x40) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(bd_narea + nn * 0x2d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "nameat=", 7) &&
+                           bd_nnameat < 16) {
+                    const char *p = a + 7;
+                    int idx = (int)strtol(p, (char **)&p, 0);
+
+                    if (*p == ':' && idx >= 0 &&
+                        idx < 0x400) {
+                        const char *q = strchr(p + 1, ',');
+                        int len = q ? (int)(q - p - 1)
+                                    : (int)strlen(p + 1);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(bd_narea + idx * 0x2d, p + 1,
+                               (size_t)len);
+                        bd_namen = idx + 1 > bd_namen ?
+                            idx + 1 : bd_namen;
+                        bd_nnameat++;
+                    }
+                }
+            }
+            (void)bd_namen;
+            s->g_11c938 = bd_nids ? (intptr_t)bd_ids : 0;
+                                            /* *(int*)0x11c938: puntero a
+                                             * ids s16 (NULL -> id 0,
+                                             * sustitucion u104) */
+            s->g_10ea4f = (uint8_t)bd_a4f;  /* *(u8*)0x10ea4f @0x2887a-c */
+            s->g_10ea52 = (uint16_t)bd_qty; /* *(u16*)0x10ea52 @0x2896c */
+            s->price_table = bd_ptbl;       /* *(GOT 0x79640) @0x28a5c */
+            s->ds_split = &bd_splitv;
+            s->ccp_ybase = &bd_ybasev;
+            s->inv_namebuf = bd_namebuf;
+            s->inv_namebase = bd_narea;
+            s->inv_itemdb = bd_db;
+            s->inv_sprtab = (const int32_t *)bd_spt;
+            s->inv_assets = (const uint32_t *)bd_assets;
+            s->forge_grp_792bc = bd_grp;
+            s->forge_ops = bd_ops;
+            s->forge_ops_cap = (int)sizeof bd_ops;
+            s->forge_ops_n = 0;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_set_scale = inv_set_scale;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->grp_draw_sub_image_ex = dd_gsx_h;
+            s->gl_draw_string = inv_draw_string;
+            s->draw_image_alphabet = ccp_dia_h;
+            shop_draw_buy_multi(s);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("ops=%s\n", bd_ops);
+            printf("gdi5=%d gsi9=%d gsx=%d gsc=%d gfb=%d gss=%d"
+                   " fds=%d gds=%d gia=%d dgx=%d dgw=%d noff=%d"
+                   " namebuf=%s\n",
+                   s->gdi5_count, s->gsi9_count, s->gsx_count,
+                   s->gsc_count, s->gfb_count, s->gss_count,
+                   s->fds_count, s->gds_count, s->gia_count,
+                   s->dgx_count, s->dgw_count, s->inv_name_last,
+                   bd_namebuf);
+            printf("c938=%d\n", (int)s->g_11c938);
+            printf("c944=%d\n", (int)s->g_11c944);
         } else if (!strcmp(fn, "okdraw")) {
             /* shop okdraw [x= y= split=] - drawOkPopupBox @ELF 0x28580
              * (u102). x=/y=: args del caller. split=: *(int*)0x1ec188

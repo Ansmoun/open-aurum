@@ -343,6 +343,18 @@ def set_select_index(v):
     return s32(v & 0xffffffff)
 
 
+def set_draw_item_info_start_y(v):
+    # setDrawItemInfoStartY @0x29e04: str r0 -> global 0x10eaf8 (GOT
+    # 0x79694), store plano de 32 bits.
+    return s32(v & 0xffffffff)
+
+
+def set_draw_item_info_start_y2(v):
+    # setDrawItemInfoStartY2 @0x2cba0: str r0 -> global 0x10eaf0 (GOT
+    # 0x796f4), store plano de 32 bits.
+    return s32(v & 0xffffffff)
+
+
 def is_portal_unit(idx):
     # isThisPortalUnit @0x5b804 (minimap.c): entrada (short)u[2] via ldrsh;
     # literal @0x5b848 = 0x10f (271). Las restas se comparan sin signo
@@ -1632,7 +1644,8 @@ def check(name, fn, env, extra=None):
                    "rmmmon", "rmmamt", "rmmflg", "uix", "uiy", "uiw",
                    "uih", "ubx", "ubw", "ubh", "uba5", "uba6",
                    "ptlo", "pthi", "pt0lo", "pt0hi", "gsaval", "gsctv",
-                   "nival", "nlcv", "stpv", "slgv", "sselv"):
+                   "nival", "nlcv", "stpv", "slgv", "sselv",
+                   "sdiyv", "sdiy2v"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1841,6 +1854,12 @@ def check(name, fn, env, extra=None):
         env.lines.append("SLG %d" % set_logo_status(extra["slgv"]))
     elif fn == "ssel":
         env.lines.append("SSEL %d" % set_select_index(extra["sselv"]))
+    elif fn == "sdiy":
+        env.lines.append("SDIY %d" %
+                         set_draw_item_info_start_y(extra["sdiyv"]))
+    elif fn == "sdiy2":
+        env.lines.append("SDIY2 %d" %
+                         set_draw_item_info_start_y2(extra["sdiy2v"]))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -3139,6 +3158,18 @@ def main():
     check("ssel_5", "ssel", ComboEnv(), {"sselv": 5})
     check("ssel_neg", "ssel", ComboEnv(), {"sselv": -3})
     check("ssel_grande", "ssel", ComboEnv(), {"sselv": 0x12345678})
+
+    # 89. setDrawItemInfoStartY @0x29e04 (golden u92): op sdiy (str
+    #     plano sobre 0x10eaf8).
+    check("sdiy_3e", "sdiy", ComboEnv(), {"sdiyv": 0x3e})
+    check("sdiy_0", "sdiy", ComboEnv(), {"sdiyv": 0})
+    check("sdiy_neg", "sdiy", ComboEnv(), {"sdiyv": -7})
+
+    # 90. setDrawItemInfoStartY2 @0x2cba0 (golden u92): op sdiy2 (str
+    #     plano sobre 0x10eaf0).
+    check("sdiy2_3e", "sdiy2", ComboEnv(), {"sdiy2v": 0x3e})
+    check("sdiy2_0", "sdiy2", ComboEnv(), {"sdiy2v": 0})
+    check("sdiy2_neg", "sdiy2", ComboEnv(), {"sdiy2v": -7})
 
     print("---")
     if FAILS:

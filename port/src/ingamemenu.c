@@ -46,6 +46,14 @@ static void set_draw_item_info_start_y2(InGameMenu *m, int v)
     m->scroll_start_y2 = v;
 }
 
+/* setDrawItemInfoStartY2 @ELF 0x2cba0..0x2cba8 (Ghidra 0x3cba0):
+ * ldr/add/ldr (GOT 0x796f4 -> 0x10eaf0) + str r0,[r3] @0x2cba6:
+ * store plano de 32 bits (golden: global por puntero, patron u91). */
+void ingamemenu_set_draw_item_info_start_y2(int *g, int v)
+{
+    *g = v;                                  /* str r0,[r3] @0x2cba6 */
+}
+
 /* setSendGiftInvenIndex @0x2efc4: *(int*)0x106404 = v. */
 static void set_send_gift_inven_index(InGameMenu *m, int v)
 {

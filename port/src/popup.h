@@ -145,4 +145,8 @@ void popup_set_processing_type(const PopupEnv *env, int v);
 void popup_set_notice_index(int *g, int idx);
 void popup_set_notice_total_line_count(int *g, int n);
 
+/* setDrawItemInfoStartY @0x29e04: store plano de 32 bits en el global
+ * 0x10eaf8 (GOT 0x79694; el port recibe el global por puntero). */
+void popup_set_draw_item_info_start_y(int *g, int v);
+
 #endif

@@ -158,3 +158,11 @@ void popup_set_notice_total_line_count(int *g, int n)
     if (v < 0)
         *g = 0;
 }
+
+/* setDrawItemInfoStartY @ELF 0x29e04..0x29e0c (Ghidra 0x39e04):
+ * ldr/add/ldr (GOT 0x79694 -> 0x10eaf8) + str r0,[r3] @0x29e0a:
+ * store plano de 32 bits (el port recibe el global por puntero). */
+void popup_set_draw_item_info_start_y(int *g, int v)
+{
+    *g = v;                                  /* str r0,[r3] @0x29e0a */
+}

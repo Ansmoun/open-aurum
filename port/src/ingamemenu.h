@@ -244,6 +244,11 @@ void ingamemenu_set_button_ui_info_by_box_info(InGameMenu *m, int x,
                                                int w, int h, int a5);
 int *ingamemenu_get_button_ui_info(InGameMenu *m);
 
+/* setDrawItemInfoStartY2 @0x2cba0: store plano de 32 bits en el global
+ * 0x10eaf0 (GOT 0x796f4; golden: global por puntero). El port interno
+ * usa m->scroll_start_y2 via set_draw_item_info_start_y2. */
+void ingamemenu_set_draw_item_info_start_y2(int *g, int v);
+
 /* changeInGameMenu @0x3cbb0 (1:1): state = nuevo estado, init = 2o arg. */
 void ingamemenu_change(InGameMenu *m, int state, int init);
 

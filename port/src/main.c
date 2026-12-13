@@ -1385,8 +1385,10 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo itss (isTouchScreenSupport @0x691a0)\n"
                         "      %s <assets_root> combo gpv (getPlatformVersion @0x1ce4c)\n"
                         "      %s <assets_root> combo slg slgv=<n> (set/getLogoStatus @0x28d90/0x28da0)\n"
-                        "      %s <assets_root> combo ssel sselv=<n> (set/getSelectIndex @0x28d70/0x28d80)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo ssel sselv=<n> (set/getSelectIndex @0x28d70/0x28d80)\n"
+                        "      %s <assets_root> combo sdiy sdiyv=<n> (setDrawItemInfoStartY @0x29e04)\n"
+                        "      %s <assets_root> combo sdiy2 sdiy2v=<n> (setDrawItemInfoStartY2 @0x2cba0)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3715,8 +3717,10 @@ int main(int argc, char **argv)
         int stp_val = 0;
         const char *slt_val = "";
         int slg_val = 0, ssel_val = 0;
+        int sdiy_val = 0, sdiy2_val = 0;
         static int cb_ni_g, cb_nlc_g;
         static int cb_logo_g, cb_sel_g;
+        static int cb_sdiy_g, cb_sdiy2_g;
         static int32_t cb_ppt_rec[2];
         static InGameMenu cb_sbm_menu;
         int ukind = 0, uskill = 0, suk_set = 0;
@@ -3950,6 +3954,10 @@ int main(int argc, char **argv)
                 slg_val = (int)strtol(a + 5, 0, 0);
             else if (!strncmp(a, "sselv=", 6))
                 ssel_val = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "sdiy2v=", 7))
+                sdiy2_val = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "sdiyv=", 6))
+                sdiy_val = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "ukind=", 6))
                 ukind = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "usk=", 4))
@@ -4423,6 +4431,16 @@ int main(int argc, char **argv)
              * @0x28d80 (ldr plano, global 0x10ea98) (golden u91). */
             shop_set_select_index(&cb_sel_g, ssel_val);
             printf("SSEL %d\n", shop_get_select_index(&cb_sel_g));
+        } else if (!strcmp(fn, "sdiy")) {
+            /* sdiy: setDrawItemInfoStartY @0x29e04 (str plano, global
+             * 0x10eaf8) (golden u92). */
+            popup_set_draw_item_info_start_y(&cb_sdiy_g, sdiy_val);
+            printf("SDIY %d\n", cb_sdiy_g);
+        } else if (!strcmp(fn, "sdiy2")) {
+            /* sdiy2: setDrawItemInfoStartY2 @0x2cba0 (str plano, global
+             * 0x10eaf0) (golden u92). */
+            ingamemenu_set_draw_item_info_start_y2(&cb_sdiy2_g, sdiy2_val);
+            printf("SDIY2 %d\n", cb_sdiy2_g);
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

@@ -31,7 +31,7 @@ Leyenda de verificación:
 | BUFFS | 10 | 10 | 0 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 5 | 2 | 23 | 0 |
 | UNIDADES/PROGRESION | 65 | 64 | 1 | 52 | 0 |
-| ITEMS (DB/INTERFAZ) | 19 | 15 | 4 | 35 | 0 |
+| ITEMS (DB/INTERFAZ) | 19 | 17 | 2 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 30 | 9 | 17 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 12 | 0 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **426** | **120** | | **165** |
+| **TOTAL** | **546** | **428** | **118** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -360,8 +360,8 @@ Leyenda de verificación:
 | 0x63894 | 0x73894 | `getWeaponItemType` | inventory.c, item.c, item.h | 1:1+golden | inventory_test.py, item_set_golden.c, item_set_test.py |
 | 0x65144 | 0x75144 | `itemCountPlusIdx` | inventory.c, inventory.h | 1:1+golden | combo_test.py |
 | 0x627ae | 0x727ae | `searchEmptyIdx` | inventory.c, inventory.h | 1:1+golden | shop_enckey_test.py |
-| 0x29e04 | 0x39e04 | `setDrawItemInfoStartY` | popup.c, popup.h, shop.c … | 1:1 | - |
-| 0x2cba0 | 0x3cba0 | `setDrawItemInfoStartY2` | ingamemenu.c, ingamemenu.h, shop.c … | 1:1 | - |
+| 0x29e04 | 0x39e04 | `setDrawItemInfoStartY` | popup.c, popup.h, shop.c … | 1:1+golden | combo_test.py |
+| 0x2cba0 | 0x3cba0 | `setDrawItemInfoStartY2` | ingamemenu.c, ingamemenu.h, shop.c … | 1:1+golden | combo_test.py |
 | 0x64230 | 0x74230 | `setItem` | inventory.c, inventory.h, item.c … | 1:1+golden | item_set_golden.c, item_set_test.py, shop_enckey_test.py |
 | 0x28d70 | 0x38d70 | `setSelectIndex` | ingamemenu.c, ingamemenu.h | 1:1+golden | combo_test.py |
 | 0x4bf24 | 0x5bf24 | `setSimpleInfo` | reward.h, unitstatus.c, unitstatus.h … | 1:1+golden | bossanim_test.py, unitstatus_golden.c, unitstatus_test.py |

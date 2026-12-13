@@ -1,6 +1,17 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u91 COMPLETADA - golden setLogoStatus @0x28d90 +
+Unidad actual: u92 COMPLETADA - golden setDrawItemInfoStartY
+@0x29e04 (popup.c) + setDrawItemInfoStartY2 @0x2cba0
+(ingamemenu.c): stores planos de 32 bits sobre los globals 0x10eaf8
+(GOT 0x79694) y 0x10eaf0 (GOT 0x796f4); funciones nuevas
+popup_set_draw_item_info_start_y e
+ingamemenu_set_draw_item_info_start_y2 (global por puntero, patron
+u91) + declaraciones en popup.h/ingamemenu.h. Ops combo sdiy
+(sdiyv=) y sdiy2 (sdiy2v=) + espejos + 6 casos en combo_test.py
+(334 checks). Suite 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 546 portadas, 428 con golden (+2).
+
+Anterior: u91 COMPLETADA - golden setLogoStatus @0x28d90 +
 getLogoStatus @0x28da0 (boot.c): par nuevo boot_set_logo_status
 (strb cast u8, GOT 0x79324) / boot_get_logo_status (ldrb +
 sign-extension lsls/asrs #0x18 -> s8); handle_logo y los cases 1/4

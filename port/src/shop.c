@@ -811,9 +811,15 @@ static int popup_get_sell_price(Shop *s, const void *rec)
 {
     s->gisp_count++;
     s->gisp_last_rec = (int)(size_t)rec;
+    /* u107 PASO C: port real getItemSellPrice @0x63b4c (bl @0x37ccc/
+     * @0x37d06/@0x2be08/@0x2bfd0/@0x287dc). El hook queda SOLO para los
+     * ops CLI legacy sellmulti/smk (paso posterior); sin hook -> real.
+     * Sustitucion documentada: rec NULL -> 0 (en el juego item_ptr[0]
+     * siempre es un record valido; el caller del draw @0x287dc ya
+     * filtra NULL). */
     if (s->get_item_sell_price)
         return s->get_item_sell_price(rec);
-    return 0;
+    return rec ? item_sell_price((const ItemRef *)rec) : 0;
 }
 
 static void popup_reset_my_money(Shop *s, int price, int flag)

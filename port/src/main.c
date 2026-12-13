@@ -5433,7 +5433,7 @@ int main(int argc, char **argv)
              * 0xe/0xf/otro) + hooks scripted: qpk= (return de
              * questionPopupKey), price= (getItemSellPrice), remret=,
              * full=; estado: ede0= flg= kind= sort= money= rec_id=
-             * rec_t= id3= id4= pt= srcv=, mvfail= (inven_main lleno:
+             * rec_t= rec_cnt= id3= id4= pt= srcv=, mvfail= (inven_main lleno:
              * checkFullInven del moveItemShopToInven REAL u106 devuelve
              * 3 y el rsi del caller no se dispara) y cffail= (inven_main
              * lleno: checkFullInven REAL u107 devuelve 3 -> compra
@@ -5506,6 +5506,15 @@ int main(int argc, char **argv)
                     popup_rec[0] = (uint8_t)strtol(a + 7, 0, 0);
                 else if (!strncmp(a, "rec_t=", 6))
                     popup_rec[0x12] = (uint8_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "rec_cnt=", 8)) {
+                    int rc = (int)strtol(a + 8, 0, 0);
+
+                    /* u107: +0x10 (count, i16) que lee el
+                     * getItemSellPrice REAL @0x63b4c en la venta
+                     * (mult del precio) */
+                    popup_rec[0x10] = (uint8_t)(rc & 0xff);
+                    popup_rec[0x11] = (uint8_t)((rc >> 8) & 0xff);
+                }
                 else if (!strncmp(a, "id3=", 4))
                     popup_id3 = (int8_t)strtol(a + 4, 0, 0);
                 else if (!strncmp(a, "id4=", 4))
@@ -5596,8 +5605,12 @@ int main(int argc, char **argv)
             s->shop3_ptr = &popup_id3;
             s->shop4_ptr = &popup_id4;
             s->question_popup_key = shop_popup_qpk;
-            s->get_item_sell_price = shop_popup_price;
             s->remove_item_from_inven_use_idx = shop_popup_rem;
+            /* u107 PASO C: get_item_sell_price ya NO se asigna aqui ->
+             * popup_get_sell_price llama item_sell_price REAL (bl
+             * 0x63b4c @0x37ccc); precio sale de ITEM_DATA/ITEM_PRICE_DATA
+             * + rec_cnt= (+0x10) y rec_t= (+0x12 = plus, el MISMO byte
+             * que lee el mult-tab de compra @0x37bec, como en el juego). */
             shop_popup(s, pfn);
             printf("br=%s\n",
                    pfn == 0 ? "shop" : pfn == 4 ? "question"

@@ -1,7 +1,23 @@
 # ESTADO - lane ALFA (open-aurum)
 
 Unidad actual: u107 EN CURSO - conversion de hooks del popup con port
-real existente. PASO B COMPLETADO: popup_check_full llama la REAL
+real existente. PASO C COMPLETADO: popup_get_sell_price llama la REAL
+item_sell_price (getItemSellPrice @0x63b4c, verificado 1:1 contra
+capstone: ldrsh id @0x63b52, type = (s8)ITEM_DATA[id*9] @0x63b5a-e, bl
+checkEquipItem @0x63b60; equip: plus = (s8)rec[0x12] @0x63b68-a, cmp #4
+bhi -> 0 @0x63b6e-70, jumptable 0x6e990 @0x63b78 casos 0xa/0x14/0x32
+@0x63b82-8c, muls (s16)rec[0x10]*mult @0x63b76+88; no-equip: PRICE_DATA
+[id*4] u32 @0x63b9c-e + __aeabi_uidiv 10 blx 0x6e9b8 @0x63ba0). Hook
+get_item_sell_price CONSERVADO para ops legacy (sellmulti/smk, paso
+posterior); op popup deja de asignarlo y de aceptar price=; knob nuevo
+rec_cnt= (+0x10 count) y rec_t= hace de plus (+0x12, el MISMO byte del
+mult-tab de compra @0x37bec, como en el juego). Sustitucion documentada:
+rec NULL -> 0. Espejo shop_popup_test: precio real extraido del binario
+(ITEM_DATA @0xeeaf0 + ITEM_PRICE_DATA @0xed414 via PT_LOAD, mismo
+mecanismo que item_test.py); sell_ok/sell_rollback -> item 7 cnt 5
+(weapon type 0 -> 5*10=50), sell_sort -> item 3 cnt 2 plus 1 (2*20=40),
+sell_norec -> 0. 19/19 verdes. Suite 101/101.
+PASO B COMPLETADO: popup_check_full llama la REAL
 inven_check_full (checkFullInven @0x65074: b5 = (s8)ITEM_DATA[id*9+5];
 b5==0 -> used != cap -> 2, si no libre = 0x32*num - cnt, libre < count
 -> 3 si no 2; b5!=0 -> used+count > cap -> 3 si no 2; SOLO PRODUCE 2/3,

@@ -153,7 +153,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4d4a0 | 0x5d4a0 | `decapData` | PORTADA (pre-u119: save.c save_decap_data, inverso de encapData; guard 7 < size, byte alto con fixup de signo, lectura BE32 @0x6be10, loop xor con i y p[i%3], checksum p[3]; bl desde loadData @0x5d9fc) | save.c, save.h |
 | 0x6e878 | 0x7e878 | `decodeDataWithKey` | PORTADA (u121) | save.c save_decode_data_with_key; par XOR: klen=strlen PLT 0x1acf8 @0x6e886, buf[i]^=key[k] @0x6e88e-a6, reset k=0 @0x6e88e-a4 (subs/sbcs/rsbs/ands); sin callers bl |
 | 0x6b050 | 0x7b050 | `decodeLZMAImage` | PORTADA (u122) | save.c save_decode_lzma_image: en el binario es stub vacio, bx lr @0x6b050 (2 bytes) y SIN callers bl en .text 0x1ad00..0x6f000 (escaneo encodings BL); no-op 1:1; el binario gana sobre el nombre del catalogo |
-| 0x3ae64 | 0x4ae64 | `drawLoadGame` | FALTANTE | — |
+| 0x3ae64 | 0x4ae64 | `drawLoadGame` | FALTANTE [G] draw: diferido (regla 4), igual que drawInGameMenuSetSystem 0x41f80 (trazada u129: 3 cajas bl 0x61670 (x0=*0x1ec188-0xa0, y=*0x1ec184-0x71+0x54*i, 0x140, 0x50) @0x3aec6, color 0x94a6c4 bl 0x69228 @0x3ae78 + titulo 0x764d3 bl 0x6c414 @0x3ae8e (r1=0x4b,r2=0x1e,r3=4) + por fila: slot v[i] (*0x79278, ldrsh i*2 @0x3aeda) == -1 -> texto 0x763db (0x764d3-0xf8; "sin datos") @0x3aefc (r1=CX, r2=y+0x28, r3=4) sino drawSaveSlot bl 0x3ad84 @0x3aeea (r0=CX, r1=y+0xc, r2=(s8)i) + cursor: *0x10edf1 (ldrb @0x3af1a) == fila -> sprite *(int*)0x792bc + 0x18 bl 0x6964a @0x3af2e (r1=x0+0x12c, r2=y0-0x2b, r3=0, sp[0]=0); cierre bl 0x60bdc @0x3af3e) | — |
 | 0x2944c | 0x3944c | `drawOptionData` | PORTADA | grp.c, grp.h, optionsmenu.c … |
 | 0x4cd5c | 0x5cd5c | `encapData` | PORTADA (pre-u119: save.c save_encap_data, p[0] con fixup de signo, 2 getRandom(0x7f)+1, intToByte(size>>8) BE @p[4..7], loop p[i] ^= p[i%3]^i, checksum acc en p[3]) | save.c, save.h |
 | 0x6e7bc | 0x7e7bc | `encodeDataWithKey` | PORTADA (u121) | save.c save_encode_data_with_key; klen=strlen PLT 0x1acf8 @0x6e7ca, buf[i]^=key[k] @0x6e7d2-ea, reset k=0 solo si k==klen (subs/sbcs/rsbs/ands @0x6e7dc-e4); golden tests/u121_datakey_golden.c |
@@ -654,7 +654,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3ddf8 | 0x4ddf8 | `drawQuickSlot` | FALTANTE | — |
 | 0x3d840 | 0x4d840 | `drawQuickSlot4iPad` | FALTANTE | — |
 | 0x3e324 | 0x4e324 | `drawQuickSlotPopup` | FALTANTE | — |
-| 0x3ad84 | 0x4ad84 | `drawSaveSlot` | FALTANTE | — |
+| 0x3ad84 | 0x4ad84 | `drawSaveSlot` | FALTANTE [G] draw: diferido (regla 4); llamada desde drawLoadGame 0x3ae64 @0x3aeea (r0=CX, r1=fila_y+0xc, r2=(s8)i) | — |
 | 0x2a874 | 0x3a874 | `quickSlotPopupKey` | FALTANTE | — |
 | 0x2aa58 | 0x3aa58 | `quickSlotPopupTouch` | FALTANTE | — |
 | 0x49a7c | 0x59a7c | `readDataQuickSlot` | PORTADA (pre-u119: save.c save_read_data_quickslot; byte->[0], short->[2], *(u16*)(qs+6)=0; usada por loadData x8 @0x795c4 stride 0xa) | save.c, save.h |

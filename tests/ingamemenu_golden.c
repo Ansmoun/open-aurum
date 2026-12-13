@@ -1164,6 +1164,190 @@ static int run_eqkey_mode(int argc, char **argv)
     return 0;
 }
 
+/* ---- unidad 12 (inGameMenuStashKey @0x3c3a4 /
+ * inGameMenuStashTouch @0x3c808): doble tabla s16 (g_sq_tab llena del
+ * byte v); doble cursor 0x10ea51 (tab1 inventario) / 0x10ea4d (tab2
+ * stash); count unico g_ii_cnt apuntado por los tres max-size y por
+ * g_11ebc2; g_dd08e (modo stash @0xdd08e); hook
+ * setGameStatusGamePlaying @0x4a8c4 con contador. */
+static int16_t g_sq_tab[0x4600];
+static int g_sgp_count;
+
+static void stub_sgp(void)
+{
+    g_sgp_count++;
+}
+
+static void print_state_sq(InGameMenu *m)
+{
+    print_state_ii(m);
+    printf("dd08e=%u sgp=%d\n", m->g_dd08e, g_sgp_count);
+}
+
+/* ingm sqkey <bkey> <kc> <d> <cur51> <cur4d> <gate> <eddc> <cnt> <v>
+ *           <dd08e>
+ *   d: 0x10ea3a; cur51: 0x10ea51; cur4d: 0x10ea4d; gate: 0x10ea3b;
+ *   eddc: 0x10eddc; cnt: byte unico de los tres max-size y de
+ *   0x11ebc2; v: byte llenado de la tabla s16; dd08e: modo stash. */
+static int run_sqkey_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[10], i;
+
+    if (argc != 12) {
+        fprintf(stderr,
+                "uso: %s sqkey bkey kc d cur51 cur4d gate eddc cnt v dd08e\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 10; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[0] < 0 || v[0] > 0xff || v[2] < 0 || v[2] > 0xff ||
+        v[3] < 0 || v[3] > 0xff || v[4] < 0 || v[4] > 0xff ||
+        v[5] < 0 || v[5] > 0xff || v[6] < 0 || v[6] > 0xff ||
+        v[7] < 0 || v[7] > 0xff || v[8] < 0 || v[8] > 0xff ||
+        v[9] < 0 || v[9] > 0xff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    g_bkey_1066f8 = (unsigned char)v[0];
+    g_keycode_1066f4 = v[1];
+    g_ii_cnt = (unsigned char)v[7];
+    g_ii_sort_count = 0;
+    g_ii_sort_param = 0;
+    g_biwk_count = 0;
+    g_biwt2_count = 0;
+    g_biwt2_x = 0;
+    g_biwt2_y = 0;
+    g_sgp_count = 0;
+    memset(g_sq_tab, 0, sizeof g_sq_tab);
+    {
+        unsigned b = (unsigned)v[8] & 0xff;
+        int16_t s = (int16_t)((unsigned short)((b << 8) | b));
+        int k;
+        for (k = 0; k < 0x4600; k++)
+            g_sq_tab[k] = s;
+    }
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->bkey_1066f8 = &g_bkey_1066f8;
+    m->keycode_1066f4 = &g_keycode_1066f4;
+    m->g_10ea3a = (uint8_t)v[2];
+    m->g_10ea51 = (uint8_t)v[3];
+    m->g_10ea4d = (uint8_t)v[4];
+    m->g_10ea3b = (uint8_t)v[5];
+    m->g_10eddc = v[6];
+    m->g_11ebc2 = &g_ii_cnt;
+    m->g_123b48 = &g_ii_cnt;
+    m->g_122e06 = &g_ii_cnt;
+    m->g_120644 = &g_ii_cnt;
+    m->g_123b4a = &g_sq_tab[0x1a80];
+    m->g_122e08 = &g_sq_tab[0x1a80];
+    m->g_120646 = &g_sq_tab[0x1a80];
+    m->g_11ebc4_ptr = &g_sq_tab[0x1a80];
+    m->g_11ebc4 = g_sq_tab[0x1a80];
+    m->g_dd08e = (uint8_t)v[9];
+    m->button_info_window_key = stub_biwindow_key;
+    m->button_info_window_touch2 = stub_biwindow_touch2;
+    m->sort_all_item_inven = stub_ii_sort;
+    m->is_pad = stub_ii_is_pad;
+    m->set_game_status_game_playing = stub_sgp;
+
+    ingamemenu_stash_key(m);
+    print_state_sq(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
+/* ingm sqtouch <tx> <ty> <tstate> <d> <cur51> <cur4d> <gate> <eddc>
+ *              <cnt> <v> <pad> <dd08e> <tc>
+ *   pantalla fija del original: 0x1ec188 = 480, 0x1ec184 = 320,
+ *   0x1ec190 = 480; tc: byte 0x0c del touch struct (tab inicial del
+ *   rect2). */
+static int run_sqtouch_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[13], i;
+
+    if (argc != 15) {
+        fprintf(stderr,
+                "uso: %s sqtouch tx ty tstate d cur51 cur4d gate eddc cnt "
+                "v pad dd08e tc\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 13; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[2] < 0 || v[2] > 0xff || v[3] < 0 || v[3] > 0xff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < 0 || v[5] > 0xff ||
+        v[6] < 0 || v[6] > 0xff || v[7] < 0 || v[7] > 0xff ||
+        v[8] < 0 || v[8] > 0xff || v[9] < 0 || v[9] > 0xff ||
+        v[10] < 0 || v[10] > 0xff || v[11] < 0 || v[11] > 0xff ||
+        v[12] < 0 || v[12] > 0xff ||
+        v[0] < -0x8000 || v[0] > 0x7fff || v[1] < -0x8000 ||
+        v[1] > 0x7fff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    memset(g_touch, 0, sizeof g_touch);
+    *(int *)(g_touch + 0) = v[0];
+    *(int *)(g_touch + 4) = v[1];
+    g_touch[0x10] = (unsigned char)v[2];
+    g_touch[0xc] = (unsigned char)v[12];
+    g_ii_cnt = (unsigned char)v[8];
+    g_ii_pad = v[10];
+    g_ii_sort_count = 0;
+    g_ii_sort_param = 0;
+    g_biwk_count = 0;
+    g_biwt2_count = 0;
+    g_biwt2_x = 0;
+    g_biwt2_y = 0;
+    g_sgp_count = 0;
+    memset(g_sq_tab, 0, sizeof g_sq_tab);
+    {
+        unsigned b = (unsigned)v[9] & 0xff;
+        int16_t s = (int16_t)((unsigned short)((b << 8) | b));
+        int k;
+        for (k = 0; k < 0x4600; k++)
+            g_sq_tab[k] = s;
+    }
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->touch_1066d0 = g_touch;
+    m->g_10ea3a = (uint8_t)v[3];
+    m->g_10ea51 = (uint8_t)v[4];
+    m->g_10ea4d = (uint8_t)v[5];
+    m->g_10ea3b = (uint8_t)v[6];
+    m->g_10eddc = v[7];
+    m->g_11ebc2 = &g_ii_cnt;
+    m->g_123b48 = &g_ii_cnt;
+    m->g_122e06 = &g_ii_cnt;
+    m->g_120644 = &g_ii_cnt;
+    m->g_123b4a = &g_sq_tab[0x1a80];
+    m->g_122e08 = &g_sq_tab[0x1a80];
+    m->g_120646 = &g_sq_tab[0x1a80];
+    m->g_11ebc4_ptr = &g_sq_tab[0x1a80];
+    m->g_11ebc4 = g_sq_tab[0x1a80];
+    m->g_dd08e = (uint8_t)v[11];
+    m->screen_a = 480;
+    m->screen_b = 320;
+    m->scrwidth = 480;
+    m->scrheight = 320;
+    m->button_info_window_key = stub_biwindow_key;
+    m->button_info_window_touch2 = stub_biwindow_touch2;
+    m->sort_all_item_inven = stub_ii_sort;
+    m->is_pad = stub_ii_is_pad;
+    m->set_game_status_game_playing = stub_sgp;
+
+    ingamemenu_stash_touch(m);
+    print_state_sq(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
 /* ingm eqtouch <tx> <ty> <tstate> <cur> <eddc> <v>
  *   pantalla fija del original: 0x1ec188 = 480, 0x1ec190 = 480
  *   (cierre x0 = 480-0x28, y0 = 0). */
@@ -1264,6 +1448,10 @@ int main(int argc, char **argv)
         return run_eqkey_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "eqtouch") == 0)
         return run_eqtouch_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "sqkey") == 0)
+        return run_sqkey_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "sqtouch") == 0)
+        return run_sqtouch_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

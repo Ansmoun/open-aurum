@@ -3128,6 +3128,611 @@ def main():
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 
+    # unidad 12: inGameMenuStashKey @0x3c3a4 + Touch @0x3c808 (ELF).
+    # Doble tabla s16 (g_sq_tab llena del byte v); doble cursor 0x10ea51
+    # (tab1 inventario, cola 0x10ea3e %16) / 0x10ea4d (tab2 stash, cola
+    # 0x10ea3d %16); count unico g_ii_cnt (tres max-size + 0x11ebc2);
+    # g_dd08e = modo stash (0 = tab1, 1 = tab2); sy = 0x10eaf8 (0x29e04,
+    # confirm del key), scroll = 0x10eaf0 (0x2cba0, colas del touch);
+    # hook setGameStatusGamePlaying @0x4a8c4 con contador (sgp); SIN
+    # play en key; play(0x1b,0) SOLO en el cierre del touch (+ pp=2,
+    # edf1=2).
+    SQ_BASE = {0: 0x123B4A, 1: 0x122E08, 2: 0x120646}
+
+    def sq_new(d, w, cur51, cur4d, gate, cnt, dd08e=0, pad=0):
+        g = ii_new(d, w, cur51, gate, cnt, pad)
+        g["ea4d"] = u8(cur4d)                # 0x10ea4d cursor tab2
+        g["a3d"] = 0                         # 0x10ea3d cola tab2 (init 0)
+        g["dd08e"] = u8(dd08e)               # 0xdd08e modo stash
+        g["sgp"] = 0                         # hook 0x4a8c4 (count)
+        return g
+
+    def sq_out(g):
+        exp = ii_out(g)
+        exp.update({"dd08e": g["dd08e"], "sgp": g["sgp"]})
+        return exp
+
+    def run_sqkey(bkey, kc, d, cur51, cur4d, gate, w, cnt, v, dd08e):
+        args = [BIN, "sqkey", str(bkey), str(kc), str(d), str(cur51),
+                str(cur4d), str(gate), str(w), str(cnt), str(v),
+                str(dd08e)]
+        r = subprocess.run(args, capture_output=True, text=True)
+        assert r.returncode == 0, (d, w, bkey, kc, r.stderr)
+        return r.stdout
+
+    def mirror_sqkey(bkey, kc, d, cur51, cur4d, gate, w, cnt, v, dd08e):
+        """Espejo 1:1 de inGameMenuStashKey @ELF 0x3c3a4. rows =
+        (u8)((s8)count/4) trunc @0x3c3ae-12; dispatcher 0x10eddc
+        @0x3c418-26; gate bKey 0x1066f8 @0x3c432-8; doble cursor
+        gateado: a3b==1 -> 0x10ea51 + cola 0x10ea3e %16 (ldrsb), a3b==2
+        -> 0x10ea4d + cola 0x10ea3d %16; DOWN tab2 limit = (s8)*0x11ebc2
+        - 4 @0x3c51e, RIGHT tab2 limit = ((s8)cnt/4)*4 - 1 (trunc)
+        @0x3c5ca-d2; confirm tab1 eddc=1 @0x3c634 ANTES de ptr
+        @0x3c636, tab2 ptr @0x3c654-8 ANTES de eddc=1 @0x3c65a, sy =
+        0x29e04 (0x10eaf8) en ambos; CLOSE resetea a3e/ea51/ea4d (NO
+        a3d) + sgp 0x4a8c4 @0x3c6d2 + pp=2 @0x3c6d8 + play(0x1c,0);
+        0x31 ciclo de tab GATEADO por g_dd08e @0x3c6ea-f0 (d>2 NO
+        escribe a3a pero SI resetea a3e/ea51 @0x3c70e-778); 0x33 sort(1)
+        @0x3c718; 0x39 toggle rsbs/adcs @0x3c726-36 (dd08e = NOT viejo,
+        gate = (new==0)?2:1, 4 ceros incluida a3d); 0x2a (s8)cur>0xf ->
+        -0x10 @0x3c76e-78; 0x23 limit = (s8)count-0x10 @0x3c7a8 (tab2
+        usa (s8)*0x11ebc2-0x10 @0x3c7ce). SIN play en ninguna ruta."""
+        g = sq_new(d, w, cur51, cur4d, gate, cnt, dd08e)
+        val = i16((u8(v) << 8) | u8(v))      # ldrsh de la tabla llena
+        g["ebc4"] = val                      # *0x11ebc4 = tabla llena
+        plays = []
+        if d in (0, 1, 2):
+            rows = u8(cdivN(s8(cnt), 4))     # @0x3c3de-ee
+        else:
+            rows = 0                         # movs r1,#0 @0x3c410
+        if g["eddc"] == 1:                   # cmp/beq @0x3c418-1c
+            g["biwk"] = 1                    # bl 0x350f4 @0x3c428
+            return sq_out(g)
+        if g["eddc"] != 0 and g["eddc"] != 2:    # @0x3c41e-26
+            return sq_out(g)
+        if bkey == 0:                        # ldrb/cmp/bne @0x3c432-8
+            return sq_out(g)
+        g["eddc"] = 0                        # movs/str @0x3c43c-3e
+        if kc in (-1, 0x32):                 # UP @0x3c468-a2
+            if gate == 1:                    # ldrb/cmp/beq @0x3c4a8-b0
+                if s8(g["ea51"]) > 3:        # @0x3c4c0-c8
+                    g["ea51"] = u8(g["ea51"] - 4)    # @0x3c4c4/54e
+                g["a3e"] = u8(cmodN(s8(g["ea51"]), 16))  # @0x3c550-80
+            elif gate == 2:                  # cmp r2,#2 beq @0x3c4b2-8
+                if s8(g["ea4d"]) > 3:        # @0x3c4d2-da
+                    g["ea4d"] = u8(g["ea4d"] - 4)    # @0x3c562
+                g["a3d"] = u8(cmodN(s8(g["ea4d"]), 16))  # @0x3c564-80
+            return sq_out(g)
+        if kc in (-2, 0x38):                 # DOWN @0x3c46c-f2
+            if gate == 1:                    # @0x3c4e2-ea
+                limit = s8(rows) * 4 - 4     # @0x3c4f6-fc
+                if s8(g["ea51"]) < limit:    # @0x3c506-8
+                    g["ea51"] = u8(g["ea51"] + 4)    # @0x3c504/5ae
+                g["a3e"] = u8(cmodN(s8(g["ea51"]), 16))  # @0x3c5b0-fc
+            elif gate == 2:                  # @0x3c4ec-f2
+                cnt2 = s8(cnt)               # (s8)*0x11ebc2 @0x3c514-1a
+                if s8(g["ea4d"]) < cnt2 - 4:     # @0x3c524-6
+                    g["ea4d"] = u8(g["ea4d"] + 4)    # @0x3c5e0
+                g["a3d"] = u8(cmodN(s8(g["ea4d"]), 16))  # @0x3c5e2-fc
+            return sq_out(g)
+        if kc in (-3, 0x34):                 # LEFT @0x3c44c-e
+            if gate == 1:                    # @0x3c52e-36
+                if s8(g["ea51"]) > 0:        # @0x3c546-4a
+                    g["ea51"] = u8(g["ea51"] - 1)    # @0x3c54c/54e
+                g["a3e"] = u8(cmodN(s8(g["ea51"]), 16))  # @0x3c550-80
+            elif gate == 2:                  # @0x3c538-3e
+                if s8(g["ea4d"]) > 0:        # @0x3c55a-e
+                    g["ea4d"] = u8(g["ea4d"] - 1)    # @0x3c562
+                g["a3d"] = u8(cmodN(s8(g["ea4d"]), 16))  # @0x3c564-80
+            return sq_out(g)
+        if kc in (-4, 0x36):                 # RIGHT @0x3c45a-e
+            if gate == 1:                    # @0x3c586-8e
+                limit = s8(rows) * 4 - 1     # @0x3c59a-a0
+                if s8(g["ea51"]) < limit:    # @0x3c5a8-aa
+                    g["ea51"] = u8(g["ea51"] + 1)    # @0x3c5ac/5ae
+                g["a3e"] = u8(cmodN(s8(g["ea51"]), 16))  # @0x3c5b0-fc
+            elif gate == 2:                  # @0x3c590-6
+                cnt2 = s8(cnt)               # @0x3c5c2-c8
+                limit = cdivN(cnt2, 4) * 4 - 1   # @0x3c5ca-d6
+                if s8(g["ea4d"]) < limit:    # @0x3c5da-c
+                    g["ea4d"] = u8(g["ea4d"] + 1)    # @0x3c5de/e0
+                g["a3d"] = u8(cmodN(s8(g["ea4d"]), 16))  # @0x3c5e2-fc
+            return sq_out(g)
+        if kc in (-5, 0x35):                 # CONFIRM @0x3c454-8
+            if gate == 1:                    # @0x3c604-c
+                if d not in (0, 1, 2):       # arr = NULL @0x3c412
+                    return sq_out(g)
+                cur = s8(g["ea51"])          # @0x3c61c-20
+                if val < 0:                  # cmp/bge @0x3c62a-c
+                    return sq_out(g)
+                g["eddc"] = 1                # str r2,[r7] @0x3c634
+                g["ptr"] = SQ_BASE[d] + 0x6A * cur   # @0x3c636
+                g["binfo"] = 0               # bl 0x29b5c @0x3c660
+                g["sy"] = 0x3E               # bl 0x29e04 @0x3c666
+                return sq_out(g)
+            if gate == 2:                    # cmp r2,#2 beq @0x3c60e-14
+                cur = s8(g["ea4d"])          # ldrsb @0x3c642
+                if val < 0:                  # cmp/bge @0x3c64c-e
+                    return sq_out(g)
+                g["ptr"] = 0x11EBC4 + 0x6A * cur     # @0x3c654-8
+                g["eddc"] = 1                # movs/str @0x3c65a-c
+                g["binfo"] = 0               # cola 0x3c65e-6a
+                g["sy"] = 0x3E               # @0x3c664-6
+                return sq_out(g)
+            return sq_out(g)
+        if kc in (-0x10, 0x30):              # CLOSE @0x3c444-8
+            g["a3e"] = 0                     # @0x3c6c4
+            g["ea51"] = 0                    # @0x3c6ca
+            g["ea4d"] = 0                    # @0x3c6d0 (NO resetea a3d)
+            g["sgp"] = 1                     # bl 0x4a8c4 @0x3c6d2
+            g["pp"] = 2                      # bl 0x22850 @0x3c6d8
+            plays.append((0x1C, 0))          # bl 0x58a20 @0x3c6e0
+            ss_plays(g, plays)
+            return sq_out(g)
+        if kc == 0x31:                       # @0x3c484-8c ciclo de tab
+            if g["dd08e"] == 0:              # ldrb/cmp/bne @0x3c6ea-f0
+                return sq_out(g)
+            if d == 1:
+                g["a3a"] = 2                 # @0x3c702-8
+            elif d == 2:
+                g["a3a"] = 0                 # @0x3c706
+            elif d == 0:
+                g["a3a"] = 1                 # @0x3c6fa-708
+            g["a3e"] = 0                     # @0x3c70e-10
+            g["ea51"] = 0                    # @0x3c778
+            return sq_out(g)
+        if kc == 0x33:                       # @0x3c482-8c
+            g["sort"] = [g["sort"][0] + 1, 1]    # movs r0,#1 + bl 0x65b78
+            return sq_out(g)
+        if kc == 0x39:                       # @0x3c49c-a2 toggle
+            new = 1 if g["dd08e"] == 0 else 0    # rsbs/adcs @0x3c726-8
+            g["dd08e"] = new                 # strb @0x3c72a
+            g["a3b"] = 2 if new == 0 else 1  # rsbs/adcs/Adds @0x3c72c-36
+            g["ea51"] = 0                    # @0x3c73c
+            g["ea4d"] = 0                    # @0x3c742
+            g["a3e"] = 0                     # @0x3c748
+            g["a3d"] = 0                     # @0x3c74e
+            return sq_out(g)
+        if kc == 0x2A:                       # @0x3c476-c
+            if gate == 1:                    # cmp r1,#1 bne @0x3c75c-62
+                cur = g["ea51"]
+            elif gate == 2:                  # cmp r2,#2 bne @0x3c764-6
+                cur = g["ea4d"]
+            else:
+                return sq_out(g)
+            if s8(cur) > 0xF:                # @0x3c76e-4
+                cur = cur - 0x10             # subs r2,#0x10 @0x3c776
+            if gate == 1:
+                g["ea51"] = u8(cur)          # strb @0x3c778
+            else:
+                g["ea4d"] = u8(cur)
+            return sq_out(g)
+        if kc == 0x23:                       # @0x3c470-4
+            if gate == 1:                    # ldrb/cmp/bne @0x3c780-8
+                cnt2 = cnt if d in (0, 1, 2) else 0   # movs r2,#0
+                                                     # @0x3c792
+                limit = s8(cnt2) - 0x10      # @0x3c7a8-ae
+                cur = g["ea51"]              # ldrb @0x3c7b0
+                if s8(cur) >= limit:         # @0x3c7b2-b8
+                    return sq_out(g)
+                g["ea51"] = u8(cur + 0x10)   # @0x3c7da-dc
+            elif gate == 2:                  # cmp r2,#2 bne @0x3c7bc-be
+                cnt2 = s8(cnt)               # @0x3c7c2-6
+                limit = cnt2 - 0x10          # @0x3c7ce-d2
+                cur = g["ea4d"]              # ldrb @0x3c7c8
+                if s8(cur) >= limit:         # @0x3c7d6-8
+                    return sq_out(g)
+                g["ea4d"] = u8(cur + 0x10)
+            return sq_out(g)
+        ss_plays(g, plays)
+        return sq_out(g)
+
+    # 26) unidad 12: inGameMenuStashKey @0x3c3a4
+    def sqkey_case(**kw):
+        base = dict(bkey=1, kc=-1, d=0, cur51=5, cur4d=7, gate=1, w=0,
+                    cnt=0x20, v=5, dd08e=1)
+        base.update(kw)
+        return (base["bkey"], base["kc"], base["d"], base["cur51"],
+                base["cur4d"], base["gate"], base["w"], base["cnt"],
+                base["v"], base["dd08e"])
+
+    SQKEY = [
+        # dispatcher w==1 -> biwk (antes del gate bKey)
+        sqkey_case(w=1),
+        sqkey_case(w=1, bkey=0),
+        sqkey_case(w=1, kc=0x33, d=2),
+        # w fuera de {0,1,2}: sin efecto
+        sqkey_case(w=3),
+        sqkey_case(w=0xff),
+        # gate bKey == 0
+        sqkey_case(w=2, bkey=0),
+        sqkey_case(w=0, bkey=0),
+        # w==2 pasa el dispatcher; eddc pasa a 0
+        sqkey_case(w=2),
+        # UP (-1 / 0x32): gate 1 -> ea51 y cola a3e; gate 2 -> ea4d y a3d
+        sqkey_case(cur51=5),
+        sqkey_case(cur51=4),
+        sqkey_case(cur51=3),
+        sqkey_case(cur51=0xff),
+        sqkey_case(cur51=0x84),
+        sqkey_case(cur51=0x83),
+        sqkey_case(gate=2, cur4d=5),
+        sqkey_case(gate=2, cur4d=3),
+        sqkey_case(gate=2, cur4d=0xff),
+        # UP con gate fuera de {1,2}: sin efecto
+        sqkey_case(gate=0),
+        sqkey_case(gate=0x81),
+        # DOWN (-2 / 0x38): gate 1 lim = (s8)rows*4-4
+        sqkey_case(kc=-2, cur51=0x18),
+        sqkey_case(kc=-2, cur51=0x1c),
+        sqkey_case(kc=-2, cur51=0xff),
+        sqkey_case(kc=-2, cur51=0x80),
+        sqkey_case(kc=-2, cur51=7, cnt=0x0C),
+        sqkey_case(kc=-2, cur51=8, cnt=0x0C),
+        # DOWN gate 2: lim = (s8)*0x11ebc2 - 4
+        sqkey_case(kc=-2, gate=2, cnt=0x0C, cur4d=7),
+        sqkey_case(kc=-2, gate=2, cnt=0x0C, cur4d=8),
+        sqkey_case(kc=-2, gate=2, cnt=0x81, cur4d=0xff),
+        sqkey_case(kc=-2, gate=2, cnt=0x81, cur4d=0x80),
+        # DOWN con gate 0: sin efecto
+        sqkey_case(kc=-2, gate=0),
+        # LEFT (-3 / 0x34): (s8)cur > 0 -> -1
+        sqkey_case(kc=-3, cur51=5),
+        sqkey_case(kc=-3, cur51=0),
+        sqkey_case(kc=0x34, cur51=0xff),
+        sqkey_case(kc=-3, gate=2, cur4d=7),
+        sqkey_case(kc=-3, gate=2, cur4d=0),
+        # RIGHT (-4 / 0x36): gate 1 lim = (s8)rows*4-1
+        sqkey_case(kc=-4, cur51=0x1e),
+        sqkey_case(kc=-4, cur51=0x1f),
+        sqkey_case(kc=-4, cur51=7, cnt=0x0C),
+        sqkey_case(kc=-4, cur51=8, cnt=0x0C),
+        sqkey_case(kc=-4, cur51=0xff),
+        # RIGHT gate 2: lim = ((s8)cnt/4)*4-1 (trunc)
+        sqkey_case(kc=-4, gate=2, cnt=0x20, cur4d=0x1e),
+        sqkey_case(kc=-4, gate=2, cnt=0x20, cur4d=0x1f),
+        sqkey_case(kc=-4, gate=2, cnt=0x0D, cur4d=0xb),
+        sqkey_case(kc=-4, gate=2, cnt=0x0D, cur4d=0xc),
+        sqkey_case(kc=-4, gate=2, cnt=0x81, cur4d=0xff),
+        # confirmar (-5 / 0x35): tab1 eddc ANTES de ptr; tab2 al reves
+        sqkey_case(kc=-5),
+        sqkey_case(kc=0x35, d=1),
+        sqkey_case(kc=0x35, d=2),
+        sqkey_case(kc=-5, d=3),
+        sqkey_case(kc=-5, v=0x80),
+        sqkey_case(kc=-5, cur51=0x84),
+        sqkey_case(kc=-5, gate=2),
+        sqkey_case(kc=-5, gate=2, cur4d=0x84),
+        sqkey_case(kc=-5, gate=2, v=0xff),
+        sqkey_case(kc=-5, gate=3),
+        # cerrar (-0x10 / 0x30): 3 ceros + sgp + pp=2 + play(0x1c)
+        sqkey_case(kc=-0x10),
+        sqkey_case(kc=0x30, d=1),
+        # 0x31 ciclo de tab gateado por dd08e
+        sqkey_case(kc=0x31, dd08e=0),
+        sqkey_case(kc=0x31, dd08e=1, d=0),
+        sqkey_case(kc=0x31, dd08e=1, d=1),
+        sqkey_case(kc=0x31, dd08e=1, d=2),
+        sqkey_case(kc=0x31, dd08e=1, d=3),
+        sqkey_case(kc=0x31, dd08e=2, d=1),
+        # 0x33 sort(1)
+        sqkey_case(kc=0x33),
+        # 0x39 toggle rsbs/adcs
+        sqkey_case(kc=0x39, dd08e=0),
+        sqkey_case(kc=0x39, dd08e=1),
+        sqkey_case(kc=0x39, dd08e=2),
+        sqkey_case(kc=0x39, dd08e=0xff),
+        # 0x2a page-up: (s8)cur > 0xf -> -0x10, gateado
+        sqkey_case(kc=0x2a, cur51=0x20),
+        sqkey_case(kc=0x2a, cur51=0x10),
+        sqkey_case(kc=0x2a, cur51=0x0f),
+        sqkey_case(kc=0x2a, gate=2, cur4d=0x90),
+        sqkey_case(kc=0x2a, gate=3, cur51=0x20),
+        # 0x23 page-down: lim = (s8)count-0x10 (tab2 (s8)*0x11ebc2)
+        sqkey_case(kc=0x23, cnt=0x30, cur51=0x1f),
+        sqkey_case(kc=0x23, cnt=0x30, cur51=0x20),
+        sqkey_case(kc=0x23, d=3, cur51=0),
+        sqkey_case(kc=0x23, d=3, cur51=0x80),
+        sqkey_case(kc=0x23, gate=2, cnt=0x30, cur4d=0x1f),
+        sqkey_case(kc=0x23, gate=2, cnt=0x30, cur4d=0x20),
+        sqkey_case(kc=0x23, gate=2, cnt=0x81, cur4d=0xff),
+        # kc no mapeado
+        sqkey_case(kc=7),
+    ]
+    for case in SQKEY:
+        got = parse(run_sqkey(*case))
+        exp = mirror_sqkey(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    def run_sqtouch(tx, ty, tstate, d, cur51, cur4d, gate, w, cnt, v,
+                    pad, dd08e, tc):
+        args = [BIN, "sqtouch", str(tx), str(ty), str(tstate), str(d),
+                str(cur51), str(cur4d), str(gate), str(w), str(cnt),
+                str(v), str(pad), str(dd08e), str(tc)]
+        r = subprocess.run(args, capture_output=True, text=True)
+        assert r.returncode == 0, (tx, ty, tstate, d, r.stderr)
+        return r.stdout
+
+    def mirror_sqtouch(tx, ty, tstate, d, cur51, cur4d, gate, w, cnt, v,
+                       pad, dd08e, tc):
+        """Espejo 1:1 de inGameMenuStashTouch @ELF 0x3c808. Rect 1
+        (480-0x55, 0, 0x50, 0x1e) @0x3c860-b6: tab2 (dd08e=0, gate=2,
+        4 ceros, v>=0 de *0x11ebc4, ptr=0x11ebc4, eddc=1, binfo, scroll
+        0x2cba0); rect 2 (480+5, 0, 0x50, 0x1e) @0x3c8b8-94a: tab1
+        (gate=1, dd08e=1, 4 cursors = t[0xc], v>=0 de arr[0], eddc=1,
+        ptr = base + 0x6a*(s8)t[0xc]); tabs SOLO (s8)gate==1 (0x72+
+        0x2d*i, 0x1b, 0x28, 0x28) @0x3c95c-d2; grid tab1 (0x32*(i&3)+
+        0x21, 0x28*(i>>2)+0x65, 0x23, 0x23) nw = i + ((s8)ea51/16)*16
+        @0x3c9f0-a7e; grid tab2 igual con ea4d/a3d + stash @0x3ca80-d8;
+        sort (0xa, 0x1b, 0x28, 0x28) @0x3cade-fa; paginas (0xb/0xd1,
+        (pad ? 320+0x78 : 0x11a)-0x14, 0x28, 0x28) @0x3cafc-cca con
+        cur +-0x10 gateado a 0x10; cierre (480-0x28, 0, 0x28, 0x28)
+        @0x3ccb6-e4: pp=2 + play(0x1b,0) + edf1=2; biwt2(480+0xa, 0x1e)
+        @0x3cce6-d4 con eddc==1 y v>=0 del cursor activo. SIN play
+        fuera del cierre."""
+        g = sq_new(d, w, cur51, cur4d, gate, cnt, dd08e, pad)
+        val = i16((u8(v) << 8) | u8(v))
+        g["ebc4"] = val
+        plays = []
+        arr_base = SQ_BASE[d] if d in (0, 1, 2) else None
+        if tstate != 0:                      # readyTouchPress @0x3c83e
+            return sq_out(g)
+
+        def common_hit(base_ptr):
+            g["eddc"] = 1
+            g["binfo"] = 0
+            g["scroll"] = 0x3E               # bl 0x2cba0
+            g["ptr"] = base_ptr
+
+        # rect 1: tab stash @0x3c860-b6
+        if touch_in_box(tx, ty, 480 - 0x55, 0, 0x50, 0x1E) != 0:
+            g["dd08e"] = 0                   # strb r7,[r3] @0x3c87a
+            g["a3b"] = 2                     # movs r3,#2 @0x3c87c
+            g["ea51"] = 0                    # @0x3c884
+            g["ea4d"] = 0                    # @0x3c88a
+            g["a3e"] = 0                     # @0x3c890
+            g["a3d"] = 0                     # @0x3c896
+            if val < 0:                      # ldrsh *0x11ebc4 @0x3c89e
+                return sq_out(g)
+            common_hit(0x11EBC4)             # @0x3c8ac-b4 + 0x3ca68-6e
+            return sq_out(g)
+        # rect 2: tab inventario @0x3c8b8-94a
+        if touch_in_box(tx, ty, 480 + 5, 0, 0x50, 0x1E) != 0:
+            g["a3b"] = 1                     # movs r3,#1 @0x3c8da
+            g["dd08e"] = 1                   # strb r3,[r2] @0x3c8de
+            cur = u8(tc)                     # ldrb [sp],#0xc @0x3c8e2
+            g["ea51"] = cur                  # @0x3c8ea
+            g["ea4d"] = cur                  # @0x3c8ee
+            g["a3e"] = cur                   # @0x3c8f4
+            g["a3d"] = cur                   # @0x3c8fa
+            if arr_base is None or val < 0:  # ldrsh [r6,0] @0x3c920
+                return sq_out(g)
+            g["eddc"] = 1                    # @0x3c930
+            g["binfo"] = 0                   # bl 0x29b5c @0x3c932
+            g["scroll"] = 0x3E               # bl 0x2cba0 @0x3c938
+            g["ptr"] = arr_base + 0x6A * s8(u8(g["ea51"]))
+                                             # @0x3c93e-48 + 0x3cbbc
+            return sq_out(g)
+        # tabs (solo (s8)gate == 1) @0x3c94c-d2
+        if s8(g["a3b"]) == 1:
+            for i in range(3):
+                if touch_in_box(tx, ty, 0x72 + 0x2D * i, 0x1B, 0x28,
+                                0x28) != 0:
+                    g["a3a"] = u8(i)         # @0x3c982/98c/994
+                    abase = SQ_BASE[i]
+                    g["ea51"] = 0            # @0x3c99a-a0
+                    g["a3e"] = 0             # @0x3c9a4
+                    if abase is None or val < 0:    # ldrsh [r5,0]
+                        return sq_out(g)     # @0x3c9a8-ae
+                    common_hit(abase + 0x6A * 0)    # @0x3c9b0-d0
+                    return sq_out(g)
+            # grid tab1 @0x3c9f0-a7e
+            for i in range(0x10):
+                gx = 0x32 * (i & 3) + 0x21   # @0x3c9f8-e
+                gy = 0x28 * (i >> 2) + 0x65  # @0x3ca00-14
+                if touch_in_box(tx, ty, gx, gy, 0x23, 0x23) != 0:
+                    g["a3e"] = u8(i)         # @0x3ca28
+                    cur = g["ea51"]          # ldrsb @0x3ca30
+                    nw = u8(i + cdivN(s8(cur), 16) * 16)
+                                             # @0x3ca32-40
+                    g["ea51"] = nw           # strb @0x3ca42
+                    if arr_base is None:
+                        return sq_out(g)
+                    if val < 0:              # ldrsh arr+0x6a*nw
+                        return sq_out(g)     # @0x3ca52-6
+                    common_hit(arr_base + 0x6A * s8(nw))
+                                             # @0x3ca5c + 0x3ca60-6e
+                    return sq_out(g)
+        elif s8(g["a3b"]) == 2:
+            # grid tab2 @0x3ca80-d8 (via 0x3cbd8 + 0x3cc9a + 0x3ca5e)
+            for i in range(0x10):
+                gx = 0x32 * (i & 3) + 0x21
+                gy = 0x28 * (i >> 2) + 0x65
+                if touch_in_box(tx, ty, gx, gy, 0x23, 0x23) != 0:
+                    g["a3d"] = u8(i)         # @0x3cab8
+                    cur = g["ea4d"]          # ldrsb @0x3cac0
+                    nw = u8(i + cdivN(s8(cur), 16) * 16)
+                    g["ea4d"] = nw           # @0x3cbdc
+                    if val < 0:              # ldrsh stash+0x6a*nw
+                        return sq_out(g)     # @0x3cca8-aa
+                    common_hit(0x11EBC4 + 0x6A * s8(nw))
+                                             # @0x3ccae-b2 + 0x3ca5e-6e
+                    return sq_out(g)
+        # sort @0x3cade-fa
+        if touch_in_box(tx, ty, 0xA, 0x1B, 0x28, 0x28) != 0:
+            g["sort"] = [g["sort"][0] + 1, 1]    # movs r0,#1 + 0x65b78
+            return sq_out(g)
+        # page-up @0x3cafc-bbe
+        bx = ((320 + 0x78) if pad else 0x11A) - 0x14    # @0x3cb04-5a
+        if touch_in_box(tx, ty, 0xB, bx, 0x28, 0x28) != 0:
+            if g["a3b"] == 1:                # ldrb+cmp @0x3cb6a-74
+                cur = g["ea51"]              # ldrb @0x3cb7a
+                if s8(cur) <= 0xF:           # @0x3cb7c-84
+                    return sq_out(g)
+                cur = u8(cur - 0x10)         # @0x3cb86-8c
+                g["ea51"] = cur
+                if arr_base is None or val < 0:    # @0x3cb96-9c
+                    return sq_out(g)
+                g["eddc"] = 1                # @0x3cba2
+                g["binfo"] = 0               # bl 0x29b5c @0x3cba6
+                g["scroll"] = 0x3E           # bl 0x2cba0 @0x3cbac
+                g["ptr"] = arr_base + 0x6A * s8(u8(g["ea51"]))
+                                             # @0x3cbb2-bc
+                return sq_out(g)
+            if g["a3b"] == 2:                # @0x3cbc0-6
+                cur = g["ea4d"]              # ldrb @0x3cbca
+                if s8(cur) <= 0xF:           # @0x3cbcc-d4
+                    return sq_out(g)
+                cur = u8(cur - 0x10)         # @0x3cbd6-dc
+                g["ea4d"] = cur
+                if val < 0:                  # b 0x3cc9a: ldrsh
+                    return sq_out(g)
+                g["ptr"] = 0x11EBC4 + 0x6A * s8(u8(cur))
+                                             # @0x3ccae-b2
+                g["eddc"] = 1                # b 0x3ca5e
+                g["binfo"] = 0
+                g["scroll"] = 0x3E
+                return sq_out(g)
+            return sq_out(g)                 # @0x3cbc4
+        # page-down @0x3cbe0-cca
+        bx = ((320 + 0x78) if pad else 0x11A) - 0x14    # @0x3cbe8-f4
+        if touch_in_box(tx, ty, 0xD1, bx, 0x28, 0x28) != 0:
+            if g["a3b"] == 1:                # @0x3cc0e-18
+                cnt2 = cnt if d in (0, 1, 2) else 0   # @0x3cc2a-3c
+                limit = s8(cnt2) - 0x10      # @0x3cc40-6
+                cur = g["ea51"]              # ldrb @0x3cc48
+                if s8(cur) >= limit:         # @0x3cc4e-50
+                    return sq_out(g)
+                cur = u8(cur + 0x10)         # @0x3cc54-5a
+                g["ea51"] = cur
+                if arr_base is None or val < 0:    # @0x3cc64-8
+                    return sq_out(g)
+                g["eddc"] = 1                # @0x3cc6c-70
+                g["binfo"] = 0               # b 0x3cba4
+                g["scroll"] = 0x3E
+                g["ptr"] = arr_base + 0x6A * s8(u8(g["ea51"]))
+                return sq_out(g)
+            if g["a3b"] == 2:                # @0x3cc74-98
+                cnt2 = s8(cnt)               # @0x3cc80-6
+                limit = cnt2 - 0x10          # @0x3cc8a
+                cur = g["ea4d"]              # ldrb @0x3cc82
+                if s8(cur) >= limit:         # @0x3cc8e-90
+                    return sq_out(g)
+                cur = u8(cur + 0x10)         # @0x3cc92-98
+                g["ea4d"] = cur
+                if val < 0:
+                    return sq_out(g)
+                g["ptr"] = 0x11EBC4 + 0x6A * s8(u8(cur))
+                g["eddc"] = 1
+                g["binfo"] = 0
+                g["scroll"] = 0x3E
+                return sq_out(g)
+            return sq_out(g)
+        # cierre @0x3ccb6-e4
+        if touch_in_box(tx, ty, 480 - 0x28, 0, 0x28, 0x28) != 0:
+            g["pp"] = 2                      # bl 0x22850 @0x3ccd0
+            plays.append((0x1B, 0))          # bl 0x58a20 @0x3ccd8
+            g["edf1"] = 2                    # strb r2,[r3] @0x3cce2
+            ss_plays(g, plays)
+            return sq_out(g)
+        # miss/biwt2 @0x3cce6-d4
+        if g["eddc"] != 1:                   # cmp/bne @0x3ccea-ee
+            return sq_out(g)
+        if s8(g["a3b"]) == 2:                # ldrsb/cmp @0x3ccf6-fa
+            if val < 0:                      # ldrsh stash+0x6a*ea4d
+                return sq_out(g)             # @0x3cd0e-10
+        else:
+            if arr_base is None or val < 0:  # ldrsh arr+0x6a*ea51
+                return sq_out(g)             # @0x3cd28-8
+        g["biwt2"] = [1, 480 + 0xA, 0x1E]    # bl 0x35924 @0x3cd32
+        return sq_out(g)
+
+    # 27) unidad 12: inGameMenuStashTouch @0x3c808
+    def sqtouch_case(tx, ty, **kw):
+        base = dict(tstate=0, d=0, cur51=5, cur4d=7, gate=1, w=0,
+                    cnt=0x20, v=5, pad=0, dd08e=1, tc=0)
+        base.update(kw)
+        return (tx, ty, base["tstate"], base["d"], base["cur51"],
+                base["cur4d"], base["gate"], base["w"], base["cnt"],
+                base["v"], base["pad"], base["dd08e"], base["tc"])
+
+    SQTOUCH = [
+        # estado != 0: sin efecto
+        sqtouch_case(460, 15, tstate=1),
+        # rect 1 tab stash (x 425..505, y 0..30): dd08e=0 + gate=2 +
+        # 4 ceros + ptr=0x11ebc4 + eddc + binfo + scroll
+        sqtouch_case(425, 0),
+        sqtouch_case(505, 30),
+        sqtouch_case(460, 15),
+        # rect 1 con v < 0 (*0x11ebc4 < 0): solo el reset
+        sqtouch_case(460, 15, v=0x80),
+        # rect 2 tab inventario (x 485..565, y 0..30): 4 cursors = t[0xc]
+        sqtouch_case(506, 0),
+        sqtouch_case(565, 30),
+        sqtouch_case(506, 0, tc=0x25),
+        sqtouch_case(506, 0, d=1, tc=0x25),
+        sqtouch_case(506, 0, v=0x80),
+        sqtouch_case(506, 0, d=3),
+        # tabs gate==1 (x 114..178 / 159..223 / 204..268, y 27..55)
+        sqtouch_case(114, 27),
+        sqtouch_case(159, 27),
+        sqtouch_case(204, 27),
+        sqtouch_case(178, 55),
+        sqtouch_case(113, 27, w=1),
+        # grid tab1 (gx 33/83/133/183, gy 101/141/181/221, 35x35):
+        # nw = i + ((s8)ea51/16)*16
+        sqtouch_case(33, 101),
+        sqtouch_case(183, 221),
+        sqtouch_case(83, 141),
+        sqtouch_case(33, 101, cur51=0x25),
+        sqtouch_case(68, 136),
+        sqtouch_case(69, 136, w=1),
+        # grid tab2 (gate==2): a3d + ea4d + stash
+        sqtouch_case(33, 101, gate=2),
+        sqtouch_case(183, 221, gate=2),
+        sqtouch_case(83, 141, gate=2, cur4d=0x27),
+        sqtouch_case(33, 101, gate=2, v=0x80),
+        # sort (x 10..46, y 27..55): sort(1), SIN play
+        sqtouch_case(10, 27),
+        sqtouch_case(46, 55, gate=2),
+        # page-up (x 11..51, y 262..302 / pad 420..464): cur - 0x10
+        sqtouch_case(11, 262, cur51=0x20),
+        sqtouch_case(11, 262, cur51=0x10),
+        sqtouch_case(11, 262, cur51=0xf),
+        sqtouch_case(11, 262, cur51=0x20, v=0x80),
+        sqtouch_case(11, 262, gate=2, cur4d=0x20),
+        sqtouch_case(11, 262, gate=3),
+        sqtouch_case(11, 262, pad=1, w=1),
+        sqtouch_case(11, 420, pad=1, cur51=0x20),
+        # page-down (x 209..249): cur + 0x10 gateado a limit
+        sqtouch_case(209, 262, cnt=0x30, cur51=0x1f),
+        sqtouch_case(209, 262, cnt=0x30, cur51=0x20),
+        sqtouch_case(209, 262, gate=2, cnt=0x30, cur4d=0x1f),
+        sqtouch_case(209, 262, d=3, cur51=0x80),
+        sqtouch_case(209, 262, pad=1, w=1),
+        # cierre (x 452..492, y 0..40): pp=2 + play(0x1b) + edf1=2;
+        # solapa con rect 1 en y 0..30 (rect 1 va primero)
+        sqtouch_case(460, 35),
+        sqtouch_case(492, 40),
+        sqtouch_case(452, 40),
+        sqtouch_case(460, 30),
+        sqtouch_case(460, 41, w=1),
+        sqtouch_case(451, 35, w=1),
+        # rama biwt2 (eddc==1 y v>=0 del cursor activo, SIN play)
+        sqtouch_case(493, 35, w=1),
+        sqtouch_case(300, 200, w=1),
+        sqtouch_case(300, 200, w=1, v=0x80),
+        sqtouch_case(300, 200, w=0),
+        sqtouch_case(300, 200, gate=2, w=1),
+        sqtouch_case(300, 200, w=2),
+    ]
+    for case in SQTOUCH:
+        got = parse(run_sqtouch(*case))
+        exp = mirror_sqtouch(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
     print("ingamemenu golden: %d checks OK" % checks)
     return 0
 

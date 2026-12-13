@@ -1268,3 +1268,454 @@ int save_my_read_file(int offset, intptr_t *cursor, uint8_t *dst,
 void save_decode_lzma_image(void)
 {
 }
+
+/* =====================================================================
+ * u123 - makeDataPacket @0x20914..0x20f62 + helpers
+ * UTIL_ShortToByte @0x6bdaa, append de telefono @0x1d108 y
+ * append de gift item @0x1f01c, makeWriteDataBuffer @0x6b200.
+ * Desensamblado completo por casos con la tabla del switch
+ * (__gnu_thumb1_case_uhi @0x6e9a4, tabla @0x20928): targets
+ * 0x20946/0x20980/0x20a60/0x20b22/0x20b7c/0x20bcc/0x20c1a/
+ * 0x20c6e/0x20c7c/0x20cc0/0x20d38/0x20d7e/0x20e12/0x20e62/
+ * 0x20eec (tipos 1..15). Buf = net + 0x10 (r4/r5 tras
+ * getNetworkStruct @0x6b070). QUIRK: push/pop {r0,...} ->
+ * makeDataPacket retorna el ARGUMENTO type original @0x20f62.
+ * ===================================================================== */
+
+/* UTIL_ShortToByte @0x6bdaa: 2 bytes BIG-endian (asrs r3,r0,#8 ->
+ * strb @0x6bdac; strb r0 @0x6bdb0). Sin retorno observable. */
+static void save_util_short_to_byte(int v, uint8_t *p, int off)
+{
+    p[off] = (uint8_t)(v >> 8);                /* @0x6bdac */
+    p[off + 1] = (uint8_t)v;                   /* @0x6bdb0 */
+}
+
+/* helper @0x1d108 (bloque de red): anade telefono + modelo +
+ * cadena de version + flags al packet. Derivado 1:1:
+ *   buf[0x14..0x17] = strlen(phone)          @0x1d11e (r2 = 0x14)
+ *   memcpy(net+0x28, phone, plen)            @0x1d130 (net+0x28)
+ *   buf[plen+0x18..] = strlen(model)         @0x1d144 (r2 = plen+0x18)
+ *   memcpy(net+plen+0x2c, model, mlen)       @0x1d15e
+ *   buf[X..X+3] = strlen(ver)                @0x1d172 (X = plen+0x1c+mlen)
+ *   memcpy(net+X+0x14, ver, vlen)            @0x1d184 (r4 += 0x14)
+ *   buf[X+4+vlen..] = (isThisTouchPhone != 0) @0x1d198 (subs/sbcs)
+ *   buf[X+8+vlen..] = getGameServiceType()   @0x1d1a4
+ *   buf[X+0xc+vlen..] = 0                    @0x1d1b0
+ *   buf[8..0xb] = X + vlen - 4               @0x1d1bc (r4 - 8)
+ * retorna X + vlen - 4 (r0 intacto tras el ultimo IntToByte). */
+static int save_append_phone_data(SaveCtx *s, uint8_t *net)
+{
+    uint8_t *buf = net + 0x10;
+    const char *phone = s->get_phone_number ? s->get_phone_number() : "";
+    const char *model = s->get_phone_model ? s->get_phone_model() : "";
+    const char *ver = (s->str_79228 && *s->str_79228) ? *s->str_79228 : "";
+    int plen = (int)strlen(phone);             /* blx 0x1acf8 @0x1d110 */
+    int mlen = (int)strlen(model);             /* blx 0x1acf8 @0x1d138 */
+    int vlen = (int)strlen(ver);               /* blx 0x1acf8 @0x1d168 */
+    int touch = s->is_this_touch_phone ? (s->is_this_touch_phone() != 0) : 0;
+    int svc = s->get_game_service_type ? s->get_game_service_type() : 0;
+    int x = plen + 0x1c + mlen;                /* r4 = r7 + r5 @0x1d15a */
+
+    save_util_int_to_byte(plen, buf, 0x14);    /* @0x1d11e */
+    memcpy(net + 0x28, phone, (size_t)plen);   /* @0x1d130 */
+    save_util_int_to_byte(mlen, buf, plen + 0x18); /* @0x1d144 */
+    memcpy(net + plen + 0x2c, model, (size_t)mlen); /* @0x1d15e */
+    save_util_int_to_byte(vlen, buf, x);       /* @0x1d172 */
+    memcpy(net + x + 0x14, ver, (size_t)vlen); /* @0x1d184 */
+    save_util_int_to_byte(touch, buf, x + 4 + vlen); /* @0x1d198 */
+    save_util_int_to_byte(svc, buf, x + 8 + vlen);   /* @0x1d1a4 */
+    save_util_int_to_byte(0, buf, x + 0xc + vlen);   /* @0x1d1b0 */
+    save_util_int_to_byte(x + vlen - 4, buf, 8);     /* @0x1d1bc */
+    return x + vlen - 4;
+}
+
+/* helper @0x1f01c (bloque de red): anade telefono + cadena GOT
+ * 0x79280 + el send gift item (getSendGiftItem @0x1f010, OMITIDA
+ * red). Derivado 1:1:
+ *   buf[0x14..] = plen; net+0x28 = phone     @0x1f03a/0x1f04e
+ *   buf[plen+0x18..] = vlen80; net+plen+0x2c = str80 @0x1f062/0x1f076
+ *   base = plen + 0x1c + vlen80              @0x1f090
+ *   sin item o item[0] (s16) < 0 -> return 0 @0x1f07a/0x1f088
+ *   buf[base..+1] = (s16)g[0]  (ShortToByte) @0x1f096
+ *   si g[1] == 0 -> g[1] = 1 (strh @0x1f0a6); buf[base+2..] = g[1]
+ *   net[base+0x14] = (u8)g[4]                @0x1f0ba
+ *   3 shorts g[6]/g[8]/g[10] -> buf[base+5..base+0xa]  @0x1f0c4-da
+ *   net[base+0x1b] = (u8)g[0xc]              @0x1f0e2
+ *   buf[base+0xc..] = (s16)g[0xe]            @0x1f0ee
+ *   buf[base+0xe..] = (s16)g[0x10]           @0x1f0fc
+ *   net[base+0x20] = (u8)g[0x12]             @0x1f106
+ *   buf[base+0x11..] = (s16)g[0x14]          @0x1f112
+ *   buf[base+0x13..] = (s16)g[0x16]          @0x1f120
+ *   6 bytes g[0x18..0x1d] -> net[base+0x25..0x2a]      @0x1f126-34
+ *   6 shorts desde g+0x1e -> buf[base+0x1b..base+0x26] @0x1f140-58
+ *   buf[base+0x27..] = strlen(g+0x2a)        @0x1f16c
+ *   memcpy(net+base+0x3b, g+0x2a, namelen)   @0x1f180
+ *   buf[8..0xb] = base + 0x2b + namelen - 0x14        @0x1f190
+ * retorna 1 (exito) o 0. */
+static int save_append_send_gift(SaveCtx *s, uint8_t *net)
+{
+    uint8_t *buf = net + 0x10;
+    const uint8_t *g;
+    const char *phone = s->get_phone_number ? s->get_phone_number() : "";
+    const char *str80 = (s->str_79280 && *s->str_79280) ? *s->str_79280 : "";
+    int plen = (int)strlen(phone);             /* blx 0x1acf8 @0x1f02c */
+    int v80 = (int)strlen(str80);              /* blx 0x1acf8 @0x1f056 */
+    int base = plen + 0x1c + v80;              /* r5 @0x1f090 */
+    int namelen, total, i;
+
+    save_util_int_to_byte(plen, buf, 0x14);    /* @0x1f03a */
+    memcpy(net + 0x28, phone, (size_t)plen);   /* @0x1f04e */
+    save_util_int_to_byte(v80, buf, plen + 0x18);   /* @0x1f062 */
+    memcpy(net + plen + 0x2c, str80, (size_t)v80);  /* @0x1f076 */
+
+    g = (const uint8_t *)(s->get_send_gift_item ? s->get_send_gift_item()
+                                                : (void *)0);
+    if (g == NULL)                             /* subs r3,r4,#0 @0x1f07a */
+        return 0;                              /* b 0x1f196 (r3 = 0) */
+    if ((int16_t)((g[0] << 8) | g[1]) < 0)     /* ldrsh @0x1f082, cmp @0x1f086 */
+        return 0;                              /* b 0x1f196 (r3 = 0) */
+
+    save_util_short_to_byte((int16_t)((g[0] << 8) | g[1]), buf, base);
+    if (((g[2] << 8) | g[3]) == 0) {           /* ldrsh [r4,#2] @0x1f09c */
+        ((uint8_t *)(uintptr_t)g)[2] = 0;      /* strh r3 = 1 @0x1f0a4-6 */
+        ((uint8_t *)(uintptr_t)g)[3] = 1;
+    }
+    save_util_short_to_byte((int16_t)((g[2] << 8) | g[3]), buf, base + 2);
+    buf[base + 4] = g[4];                      /* ldrb [r4,#4] @0x1f0b4 */
+    net[base + 0x14] = g[4];                   /* strb [r3,#0x14] @0x1f0ba */
+    for (i = 0; i < 3; i++)                    /* bucle @0x1f0c4-da */
+        save_util_short_to_byte((int16_t)((g[6 + i * 2] << 8) |
+                                          g[7 + i * 2]),
+                                buf, base + 5 + i * 2);
+    net[base + 0x1b] = g[0xc];                 /* ldrb [r4,#0xc] @0x1f0de */
+    save_util_short_to_byte((int16_t)((g[0xe] << 8) | g[0xf]), buf,
+                            base + 0xc);       /* @0x1f0ee */
+    save_util_short_to_byte((int16_t)((g[0x10] << 8) | g[0x11]), buf,
+                            base + 0xe);       /* @0x1f0fc */
+    net[base + 0x20] = g[0x12];                /* ldrb [r4,#0x12] @0x1f100 */
+    save_util_short_to_byte((int16_t)((g[0x14] << 8) | g[0x15]), buf,
+                            base + 0x11);      /* @0x1f112 */
+    save_util_short_to_byte((int16_t)((g[0x16] << 8) | g[0x17]), buf,
+                            base + 0x13);      /* @0x1f120 */
+    for (i = 0; i < 6; i++)                    /* bucle @0x1f126-34 */
+        net[base + 0x25 + i] = g[0x18 + i];
+    for (i = 0; i < 6; i++)                    /* bucle @0x1f140-58 */
+        save_util_short_to_byte((int16_t)((g[0x1e + i * 2] << 8) |
+                                          g[0x1f + i * 2]),
+                                buf, base + 0x1b + i * 2);
+    namelen = (int)strlen((const char *)g + 0x2a); /* blx 0x1acf8 @0x1f160 */
+    save_util_int_to_byte(namelen, buf, base + 0x27); /* @0x1f16c */
+    memcpy(net + base + 0x3b, g + 0x2a, (size_t)namelen); /* @0x1f180 */
+    total = base + 0x2b + namelen - 0x14;      /* r4 @0x1f18a */
+    save_util_int_to_byte(total, buf, 8);      /* @0x1f190 */
+    return 1;                                  /* movs r3,#1 @0x1f194 */
+}
+
+/* makeWriteDataBuffer @0x6b200: r4 = *(GOT 0x79e14) = netstruct;
+ * cursor = *(int*)(net + 0x12414) @0x6b210; dst = net + cursor +
+ * 0xc14 @0x6b212-1e; n = off - cursor @0x6b216; si n > 0x3eb
+ * @0x6b220-2: memcpy(net+0x24, dst, 0x3ec), cursor += 0x3ec
+ * @0x6b22c-3a; si no: memcpy(net+0x24, dst, n), cursor = off
+ * @0x6b224-8. Retorna dst (retorno de memcpy). Con net NULL ->
+ * NULL (defensivo port-only). */
+uint8_t *save_make_write_data_buffer(SaveCtx *s, int off)
+{
+    uint8_t *net = s->get_network_struct ? s->get_network_struct() : NULL;
+    uint8_t *dst;
+    int cur, n;
+
+    if (net == NULL)
+        return NULL;
+    cur = *(int *)(void *)(net + 0x12414);     /* ldr r5,[r4,r6] @0x6b210 */
+    dst = net + cur + 0xc14;                   /* @0x6b212-1e */
+    n = off - cur;                             /* subs r2,r0,r5 @0x6b216 */
+    if (n > 0x3eb) {                           /* cmp/bgt @0x6b220-2 */
+        memcpy(net + 0x24, dst, 0x3ec);        /* movs r2,#0xfb lsls 2 */
+        *(int *)(void *)(net + 0x12414) = cur + 0x3ec; /* @0x6b234-a */
+    } else {
+        memcpy(net + 0x24, dst, (size_t)n);    /* @0x6b224 */
+        *(int *)(void *)(net + 0x12414) = off; /* str r7 @0x6b228 */
+    }
+    return dst;
+}
+
+/* makeDataPacket @0x20914: switch por tipo (tabla @0x20928 via
+ * __gnu_thumb1_case_uhi @0x6e9a4). Cabecera comun por caso:
+ * buf[0..3] = type, buf[4..7] = arg, buf[8..0xf] = 0 (los casos
+ * reescriben buf[8..0xb] con la longitud al final). Epilogo
+ * @0x20f4e-60: *(u8*)net = 2; setNetNoTouchTime 0x6b0e4;
+ * setNetEmptyPacketSendTime 0x6b128; setDeadServerTime 0x6b16c;
+ * pop {r0,...} -> retorna el type ORIGINAL. */
+int save_make_data_packet(SaveCtx *s, int type, int arg)
+{
+    uint8_t *net = s->get_network_struct ? s->get_network_struct() : NULL;
+    uint8_t *buf;
+    const char *phone;
+    int plen;
+    int touch;
+
+    if (net == NULL)                           /* defensivo port-only */
+        return type;
+    buf = net + 0x10;
+    if ((unsigned int)(type - 1) > 14u)        /* subs/cmp/bls @0x20918-20 */
+        goto epilogo;                          /* b 0x20f4e @0x20922 */
+
+    switch (type) {
+    case 1:                                    /* @0x20946 */
+        save_util_int_to_byte(1, buf, 0);      /* movs r0,#1 @0x20954 */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x20960 */
+        save_util_int_to_byte(0, buf, 8);      /* @0x2096a */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20974 */
+        if (arg != 0)                          /* cmp r6,#0 @0x20978 */
+            goto epilogo;                      /* b 0x20f4e @0x2097c */
+        save_append_phone_data(s, net);        /* b 0x20d76 -> 0x1d108 */
+        goto epilogo;                          /* b 0x20f4e @0x20bc2 */
+    case 2:                                    /* @0x20980 */
+        save_util_int_to_byte(2, buf, 0);      /* movs r0,#2 @0x2098e */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x2099a */
+        save_util_int_to_byte(0, buf, 8);      /* @0x209a4 */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x209ae */
+        if (arg != 1)                          /* cmp r6,#1 @0x209b2 */
+            goto epilogo;                      /* b 0x20f4e @0x209b6 */
+        phone = s->get_phone_number ? s->get_phone_number() : "";
+        plen = (int)strlen(phone);             /* blx 0x1acf8 @0x209bc */
+        save_util_int_to_byte(plen, buf, 0x14);     /* @0x209c6 */
+        memcpy(net + 0x28, phone, (size_t)plen);    /* @0x209d6 */
+        save_util_int_to_byte(s->n_79294 ? *s->n_79294 : 0, buf,
+                              plen + 0x18);    /* @0x209e8 */
+        save_util_int_to_byte(s->n_792ac ? *s->n_792ac : 0, buf,
+                              plen + 0x1c);    /* @0x209fa */
+        save_util_int_to_byte(s->n_79298 ? *s->n_79298 : 0, buf,
+                              plen + 0x20);    /* @0x20a0a */
+        save_util_int_to_byte(s->n_792b0 ? *s->n_792b0 : 0, buf,
+                              plen + 0x24);    /* @0x20a18 */
+        save_util_int_to_byte(s->n_7929c ? *s->n_7929c : 0, buf,
+                              plen + 0x28);    /* @0x20a28 */
+        save_util_int_to_byte(s->n_792b4 ? *s->n_792b4 : 0, buf,
+                              plen + 0x2c);    /* @0x20a38 */
+        save_util_int_to_byte(s->n_792a0 ? *s->n_792a0 : 0, buf,
+                              plen + 0x30);    /* @0x20a48 */
+        save_util_int_to_byte(s->n_792b8 ? *s->n_792b8 : 0, buf,
+                              plen + 0x34);    /* @0x20a58 */
+        save_util_int_to_byte(plen + 0x24, buf, 8); /* r7 @0x20a5c-8 */
+        goto epilogo;
+    case 3:                                    /* @0x20a60 */
+        save_util_int_to_byte(3, buf, 0);      /* movs r0,#3 @0x20a6c */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x20a7a */
+        save_util_int_to_byte(0, buf, 8);      /* @0x20a84 */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20a8e */
+        if (arg == 1) {                        /* @0x20a92-4 */
+            int off = save_send_save_data(s);  /* bl 0x1d37c @0x20aa8 */
+            int scaled;
+
+            if (s->n_79308)
+                *s->n_79308 = off;             /* str r0,[r7] @0x20ab6 */
+            save_util_int_to_byte(off, buf, 8);     /* @0x20ab8 */
+            scaled = off + 20 * (off / 1024);  /* @0x20abc-ca */
+            if (s->n_79230)
+                *s->n_79230 = scaled / 1024;   /* @0x20ad6 */
+            save_util_int_to_byte(scaled / 1024, buf, 0xc); /* @0x20adc */
+            if (s->n_79234)
+                *s->n_79234 = 0;               /* str r3 = 0 @0x20aea */
+            *(int32_t *)(void *)(net + 0x12414) = 0; /* @0x20aee */
+            save_make_write_data_buffer(s, off);    /* bl 0x6b200 */
+        } else if (arg == 2) {                 /* cmp r6,#2 @0x20a96 */
+            int off = s->n_79308 ? *s->n_79308 : 0; /* ldr r0,[r6] */
+
+            save_util_int_to_byte(off, buf, 8);     /* @0x20afc */
+            if (s->n_79234)
+                *s->n_79234 += 1;              /* @0x20b06-a */
+            save_util_int_to_byte(
+                (s->n_79230 ? *s->n_79230 : 0) -
+                    (s->n_79234 ? *s->n_79234 : 0),
+                buf, 0xc);                     /* @0x20b16 */
+            save_make_write_data_buffer(s, off);    /* bl 0x6b200 */
+        }
+        goto epilogo;                          /* b 0x20f4e @0x20b20 */
+    case 4:                                    /* @0x20b22 */
+        save_util_int_to_byte(4, buf, 0);      /* movs r0,#4 @0x20b2a */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x20b3a */
+        save_util_int_to_byte(0, buf, 8);      /* @0x20b44 */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20b4e */
+        if (arg == 4) {                        /* cmp r6,#4 @0x20b52 */
+            if (s->n_79230)
+                *s->n_79230 = 0;               /* str r2 = 0 @0x20b64 */
+        } else if (arg == 5) {                 /* cmp r6,#5 @0x20b56 */
+            save_util_int_to_byte(
+                (s->n_79230 ? *s->n_79230 : 0) -
+                    (s->n_79234 ? *s->n_79234 : 0),
+                buf, 0xc);                     /* b 0x20f4a @0x20b7a */
+        }
+        goto epilogo;                          /* b 0x20f4e @0x20b5a */
+    case 5:                                    /* @0x20b7c */
+        save_util_int_to_byte(5, buf, 0);      /* movs r0,#5 @0x20b8a */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x20b96 */
+        save_util_int_to_byte(0, buf, 8);      /* @0x20ba0 */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20baa */
+        if (arg == 0)                          /* cmp r6,#0 @0x20bb6 */
+            save_append_phone_data(s, net);    /* bl 0x1d108 @0x20bbe */
+        else if (arg == 1 || arg == 2)         /* @0x20bae-b4 */
+            save_append_send_gift(s, net);     /* bl 0x1f01c @0x20bc6 */
+        goto epilogo;                          /* b 0x20f4e @0x20bca */
+    case 6:                                    /* @0x20bcc */
+        save_util_int_to_byte(6, buf, 0);      /* movs r0,#6 @0x20bda */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x20be6 */
+        save_util_int_to_byte(0, buf, 8);      /* @0x20bf0 */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20bfa */
+        if (arg == 0) {                        /* cmp r6,#0 @0x20bfe */
+            save_append_phone_data(s, net);    /* beq 0x20bbc */
+        } else if (arg == 1) {                 /* cmp r6,#1 @0x20c02 */
+            void *gl = s->get_get_gift_list_struct
+                           ? s->get_get_gift_list_struct()
+                           : (void *)0;        /* bl 0x1f614 @0x20c08 */
+            int v = gl ? *(int *)((uint8_t *)gl + 4) : 0;
+
+            save_util_int_to_byte(v, buf, 0x14);   /* @0x20c12 */
+            save_util_int_to_byte(4, buf, 8);      /* movs r0,#4 */
+        }
+        goto epilogo;                          /* b 0x20f4e @0x20c06 */
+    case 7:                                    /* @0x20c1a */
+        save_util_int_to_byte(7, buf, 0);      /* movs r0,#7 @0x20c22 */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x20c32 */
+        save_util_int_to_byte(0, buf, 8);      /* @0x20c3c */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20c46 */
+        if (arg == 1) {                        /* cmp r6,#1 @0x20c4a */
+            void *gl = s->get_get_gift_list_struct
+                           ? s->get_get_gift_list_struct()
+                           : (void *)0;        /* bl 0x1f614 @0x20c50 */
+            int idx = s->get_select_index ? s->get_select_index() : 0;
+            int v = 0;
+
+            if (gl)
+                v = *(int *)((uint8_t *)gl +
+                             ((idx + 0xa) << 2));   /* @0x20c5a-60 */
+            save_util_int_to_byte(v, buf, 0x14);       /* @0x20c66 */
+            save_util_int_to_byte(4, buf, 8);          /* movs r0,#4 */
+        }
+        goto epilogo;                          /* b 0x20f4e @0x20c4e */
+    case 8:                                    /* @0x20c6e */
+        save_util_int_to_byte(8, buf, 0);      /* movs r0,#8 @0x20c78 */
+        save_util_int_to_byte(arg, buf, 4);    /* cae en 0x20d4c */
+        save_util_int_to_byte(0, buf, 8);      /* @0x20d5c */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20d66 */
+        if (arg == 0)                          /* cmp r6,#0 @0x20d6a */
+            save_append_phone_data(s, net);    /* b 0x20d76 -> 0x1d108 */
+        else if (arg == 1)                     /* cmp r6,#1 @0x20d6e */
+            save_util_int_to_byte(0, buf, 8);  /* movs r0,#0 @0x20d7a */
+        goto epilogo;                          /* b 0x20f4e @0x20d72 */
+    case 9:                                    /* @0x20c7c */
+    case 12:                                   /* @0x20d7e */
+        save_util_int_to_byte(type, buf, 0);   /* 9 @0x20c86 / 0xc */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x20d96 */
+        save_util_int_to_byte(0, buf, 8);      /* @0x20da2 */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20dac */
+        if (arg == 1) {                        /* cmp r6,#1 @0x20db0 */
+            int idx = s->get_select_index ? s->get_select_index() : 0;
+            void *cl = s->get_cash_item_list_temp_struct
+                           ? s->get_cash_item_list_temp_struct()
+                           : (void *)0;        /* bl 0x1fa18 @0x20dc2 */
+            int idx2 = s->get_select_index ? s->get_select_index() : 0;
+            int v = cl ? *(int *)((uint8_t *)cl + (idx2 << 2)) : 0;
+
+            save_util_int_to_byte(idx, buf, 0x14);     /* @0x20dbe */
+            save_util_int_to_byte(v, buf, 0x18);       /* @0x20dd4 */
+            phone = s->get_phone_number ? s->get_phone_number() : "";
+            plen = (int)strlen(phone);                 /* @0x20ddc */
+            save_util_int_to_byte(plen, buf, 0x1c);    /* @0x20de6 */
+            memcpy(net + 0x30, phone, (size_t)plen);   /* @0x20df6 */
+            touch = s->is_this_touch_phone
+                        ? (s->is_this_touch_phone() != 0) : 0;
+            save_util_int_to_byte(touch, buf, plen + 0x20); /* @0x20e08 */
+            save_util_int_to_byte(plen + 0x10, buf, 8);     /* @0x20e0c */
+        }
+        goto epilogo;                          /* b 0x20f4e @0x20db4 */
+    case 10:                                   /* @0x20cc0 */
+        save_util_int_to_byte(0xa, buf, 0);    /* movs r0,#0xa @0x20cce */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x20cda */
+        save_util_int_to_byte(0, buf, 8);      /* @0x20ce4 */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20cee */
+        if (arg == 0) {                        /* cmp r6,#0 @0x20cf2 */
+            save_append_phone_data(s, net);    /* b 0x20e50 -> 0x1d108 */
+        } else if (arg == 1) {                 /* cmp r6,#1 @0x20cf8 */
+            phone = s->get_phone_number ? s->get_phone_number() : "";
+            plen = (int)strlen(phone);         /* blx 0x1acf8 @0x20d02 */
+            save_util_int_to_byte(plen, buf, 0x14);    /* @0x20d0c */
+            memcpy(net + 0x28, phone, (size_t)plen);   /* @0x20d1c */
+            touch = s->is_this_touch_phone
+                        ? (s->is_this_touch_phone() != 0) : 0;
+            save_util_int_to_byte(touch, buf, plen + 0x18); /* @0x20d2e */
+            save_util_int_to_byte(plen + 8, buf, 8);   /* @0x20d36 */
+        }
+        goto epilogo;                          /* b 0x20f4e @0x20cfc */
+    case 11:                                   /* @0x20d38 */
+        save_util_int_to_byte(0xb, buf, 0);    /* movs r0,#0xb @0x20d42 */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x20d52 */
+        save_util_int_to_byte(0, buf, 8);      /* @0x20d5c */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20d66 */
+        if (arg == 0)                          /* cmp r6,#0 @0x20d6a */
+            save_append_phone_data(s, net);    /* b 0x20d76 -> 0x1d108 */
+        else if (arg == 1)                     /* cmp r6,#1 @0x20d6e */
+            save_util_int_to_byte(0, buf, 8);  /* movs r0,#0 @0x20d7a */
+        goto epilogo;                          /* b 0x20f4e @0x20d72 */
+    case 13:                                   /* @0x20e12 */
+        save_util_int_to_byte(0xd, buf, 0);    /* movs r0,#0xd @0x20e20 */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x20e2c */
+        save_util_int_to_byte(0, buf, 8);      /* @0x20e36 */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20e40 */
+        if (arg == 0) {                        /* cmp r6,#0 @0x20e44 */
+            save_append_phone_data(s, net);    /* b 0x20e50 -> 0x1d108 */
+        } else if (arg == 1) {                 /* cmp r6,#1 @0x20e48 */
+            net[5 + 0x1f] = s->n_7927c ? *s->n_7927c : 0; /* @0x20e5e */
+            save_util_int_to_byte(arg, buf, 8);/* r0 = r6 @0x20ee8 */
+        }
+        goto epilogo;                          /* b 0x20f4e @0x20e4c */
+    case 14:                                   /* @0x20e62 */
+        save_util_int_to_byte(0xe, buf, 0);    /* movs r0,#0xe @0x20e70 */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x20e7c */
+        save_util_int_to_byte(0, buf, 8);      /* @0x20e86 */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20e90 */
+        if (arg == 1) {                        /* cmp r6,#1 @0x20e94 */
+            void *cd = s->get_cash_dungeon_temp_struct
+                           ? s->get_cash_dungeon_temp_struct()
+                           : (void *)0;        /* bl 0x20904 @0x20ecc */
+
+            phone = s->get_phone_number ? s->get_phone_number() : "";
+            plen = (int)strlen(phone);         /* blx 0x1acf8 @0x20e9c */
+            save_util_int_to_byte(plen, buf, 0x14);    /* @0x20ea6 */
+            memcpy(net + 0x28, phone, (size_t)plen);   /* @0x20eb6 */
+            touch = s->is_this_touch_phone
+                        ? (s->is_this_touch_phone() != 0) : 0;
+            save_util_int_to_byte(touch, buf, plen + 0x18); /* @0x20ec8 */
+            net[plen + 0x2c] = cd ? *((uint8_t *)cd + 4) : 0;
+                                                       /* @0x20ed8 */
+            net[plen + 0x2d] = s->n_7927c ? *s->n_7927c : 0;
+                                                       /* @0x20ee6 */
+            save_util_int_to_byte(plen + 0xa, buf, 8); /* @0x20ee2-8 */
+        }
+        goto epilogo;                          /* b 0x20f4e @0x20e96 */
+    case 15:                                   /* @0x20eec */
+        save_util_int_to_byte(0xf, buf, 0);    /* movs r0,#0xf @0x20efa */
+        save_util_int_to_byte(arg, buf, 4);    /* @0x20f06 */
+        save_util_int_to_byte(0, buf, 8);      /* @0x20f10 */
+        save_util_int_to_byte(0, buf, 0xc);    /* @0x20f1a */
+        if (arg == 1) {                        /* cmp r6,#1 @0x20f1e */
+            phone = s->get_phone_number ? s->get_phone_number() : "";
+            plen = (int)strlen(phone);         /* blx 0x1acf8 @0x20f26 */
+            save_util_int_to_byte(plen, buf, 0x14);    /* @0x20f30 */
+            memcpy(net + 0x28, phone, (size_t)plen);   /* @0x20f40 */
+            save_util_int_to_byte(plen + 4, buf, 8);   /* @0x20f44-8 */
+        }
+        goto epilogo;                          /* b 0x20f4e @0x20f20 */
+    default:
+        break;
+    }
+epilogo:
+    *(uint8_t *)net = 2;                       /* strb r3 = 2 @0x20f54 */
+    if (s->set_net_no_touch_time)
+        s->set_net_no_touch_time();            /* bl 0x6b0e4 @0x20f56 */
+    if (s->set_net_empty_packet_send_time)
+        s->set_net_empty_packet_send_time();   /* bl 0x6b128 @0x20f5a */
+    if (s->set_dead_server_time)
+        s->set_dead_server_time();             /* bl 0x6b16c @0x20f5e */
+    return type;                               /* pop {r0,..} @0x20f62 */
+}

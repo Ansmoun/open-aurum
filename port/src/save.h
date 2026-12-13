@@ -140,6 +140,47 @@ typedef struct {
     int (*share_load_data)(void);
     void (*set_game_play_status)(int v);
     void (*set_game_status_game_menu)(int v);
+
+    /* ===== hooks u123 (makeDataPacket @0x20914 + helpers
+     * 0x1d108/0x1f01c/0x6b200, bloque de red) =====
+     * OMITIDAS (red): getPhoneNumber @0x601a8, getPhoneModel
+     * @0x6019c, getGameServiceType @0x601c4, getSendGiftItem
+     * @0x1f010, getCashDungeonTempStruct @0x20904,
+     * getCashItemListTempStruct @0x1fa18, getGetGiftListStruct
+     * @0x1f614, setNetNoTouchTime @0x6b0e4,
+     * setNetEmptyPacketSendTime @0x6b128, setDeadServerTime
+     * @0x6b16c. PORTADAS en otros carriles (cablear via hook):
+     * isThisTouchPhone @0x691b4 (boot.c), getSelectIndex @0x28d80
+     * (shop.c). */
+    const char *(*get_phone_number)(void);
+    const char *(*get_phone_model)(void);
+    int (*get_game_service_type)(void);
+    void *(*get_send_gift_item)(void);
+    void *(*get_cash_dungeon_temp_struct)(void);
+    void *(*get_cash_item_list_temp_struct)(void);
+    void *(*get_get_gift_list_struct)(void);
+    void (*set_net_no_touch_time)(void);
+    void (*set_net_empty_packet_send_time)(void);
+    void (*set_dead_server_time)(void);
+    int (*is_this_touch_phone)(void);
+    int (*get_select_index)(void);
+
+    /* ===== refs u123 (tabla GOT r4 = 0x79eb4 - offset) =====
+     * cada entrada del binario guarda un PUNTERO al global. */
+    int *n_79230;
+    int *n_79234;
+    int *n_79308;
+    int *n_79294;
+    int *n_79298;
+    int *n_7929c;
+    int *n_792a0;
+    int *n_792ac;
+    int *n_792b0;
+    int *n_792b4;
+    int *n_792b8;
+    uint8_t *n_7927c;
+    const char *const *str_79228;
+    const char *const *str_79280;
 } SaveCtx;
 
 /* ids de hook load_my (orden de llamada del asm @0x5ab1e..0x5abb0) */
@@ -551,6 +592,20 @@ int save_my_read_file(int offset, intptr_t *cursor, uint8_t *dst,
 /* decodeLZMAImage @0x6b050 (u122): stub vacio en el binario
  * (bx lr @0x6b050, sin callers bl) -> no-op 1:1. */
 void save_decode_lzma_image(void);
+
+/* makeWriteDataBuffer @0x6b200 (u123): copia al buffer de escritura
+ * net+0x24 los bytes del packet en net+cursor+0xc14; el avance es
+ * min(off - cursor, 0x3ec) con cursor en *(int*)(net+0x12414).
+ * Retorna el puntero destino (retorno de memcpy). NULL -> NULL. */
+uint8_t *save_make_write_data_buffer(SaveCtx *s, int off);
+
+/* makeDataPacket @0x20914 (u123): construye el packet de red tipo
+ * 1..15 en net+0x10 (cabecera type/arg/0/0 + payload por caso);
+ * epilogo @0x20f4e: *(u8*)net = 2 + trio de tiempos de red.
+ * QUIRK de retorno: push/pop de r0 -> retorna el ARGUMENTO type
+ * original (como loadList u118). Con net NULL -> solo retorna type
+ * (defensivo port-only; el original derefearia). */
+int save_make_data_packet(SaveCtx *s, int type, int arg);
 
 /* encapData @0x4cd5c: encapsula/obfusca el buffer in place.
  *   p[0] = (u8)(size & 0x800000ff, con fixup de signo @0x4cd6c-74)

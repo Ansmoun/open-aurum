@@ -1,6 +1,76 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u121 COMPLETADA - port real encodeDataWithKey
+Unidad actual: u123 COMPLETADA - port real makeDataPacket
+@0x20914..0x20f62 + makeWriteDataBuffer @0x6b200 + helpers
+0x1d108 (append telefono) y 0x1f01c (append send gift) +
+UTIL_IntToByte @0x6bd8c / UTIL_ShortToByte @0x6bdaa (save.c/save.h
+save_make_data_packet / save_make_write_data_buffer /
+save_append_phone_data / save_append_send_gift /
+save_util_short_to_byte). Switch de 15 casos via
+__gnu_thumb1_case_uhi @0x6e9a4 (PORTADA) con tabla @0x20928:
+targets 0x20946/0x20980/0x20a60/0x20b22/0x20b7c/0x20bcc/0x20c1a/
+0x20c6e/0x20c7c/0x20cc0/0x20d38/0x20d7e/0x20e12/0x20e62/0x20eec =
+tipos 1..15. Cabecera comun buf=net+0x10: type/arg/0/0 BE32.
+Helper 0x1d108 1:1: buf[0x14]=plen @0x1d11e, memcpy(net+0x28) phone
+@0x1d130, buf[plen+0x18]=mlen @0x1d144, memcpy(net+plen+0x2c) model
+@0x1d15e, X=plen+0x1c+mlen @0x1d15a, buf[X]=vlen @0x1d172 ("ver
+1.0.2" GOT 0x79228→0xc09ee), memcpy(net+X+0x14) @0x1d184,
+buf[X+4+vlen]=touch @0x1d198 (subs/sbcs), buf[X+8+vlen]=svc
+@0x1d1a4, buf[X+0xc+vlen]=0 @0x1d1b0, buf[8]=X+vlen-4 @0x1d1bc
+(retorna r0 intacto). Helper 0x1f01c 1:1: phone+str80 (GOT 0x79280,
+BSS) @0x1f03a-76, sin item o (s16)g[0]<0 → return 0 @0x1f07a/0x1f08a,
+base=plen+0x1c+v80 @0x1f090, ShortToByte g[0] @0x1f096, fixup
+strh g[1]=1 si g[2..3]==0 @0x1f0a4-6, buf[base+4]=g[4] @0x1f0b4 y
+net[base+0x14]=g[4] @0x1f0ba (MISMA direccion: buf+base+4 ==
+net+base+0x14), 3 shorts g[6/8/10]→buf[base+5..0xa] @0x1f0c4-da,
+net[base+0x1b]=g[0xc] @0x1f0e2, shorts g[0xe]/g[0x10]→buf[base+0xc/0xe]
+@0x1f0ee/0x1f0fc, net[base+0x20]=g[0x12] @0x1f106, shorts
+g[0x14]/g[0x16]→buf[base+0x11/0x13] @0x1f112/0x1f120, 6 bytes
+g[0x18..0x1d]→net[base+0x25..0x2a] @0x1f126-34, 6 shorts
+g+0x1e→buf[base+0x1b..0x26] @0x1f140-58, buf[base+0x27]=namelen
+@0x1f16c, memcpy(net+base+0x3b) @0x1f180, buf[8]=base+0x2b+namelen-0x14
+@0x1f190, return 1 @0x1f194. makeWriteDataBuffer 1:1: cur=*(int*)
+(net+0x12414) @0x6b210, dst=net+cur+0xc14 @0x6b212-1e, n=off-cur
+@0x6b216; n>0x3eb → memcpy 0x3ec + cursor+=0x3ec @0x6b22c-3a; si no
+memcpy n + cursor=off @0x6b224-8; retorna dst. Casos destacados:
+case3 arg1 = setSendSaveData bl 0x1d37c @0x20aa8 + *n_79308=off
+@0x20ab6 + escala off+20*(off/1024) @0x20abc-ca + *n_79230=scaled/1024
+@0x20ad6 + *n_79234=0 @0x20aea + net[0x12414]=0 @0x20aee + wdb;
+case3 arg2 = contador @0x20b06-a + diff @0x20b16; case9/12 comparten
+cuerpo (idx, cashlist[idx2<<2], phone@net+0x30, touch, buf[8]=
+plen+0x10 @0x20dbe-0x20e0c); case13: net[0x24]=*n_7927c @0x20e5e;
+case14: cdstruct[4]@net[plen+0x2c] @0x20ed8 + *n_7927c@net[plen+0x2d]
+@0x20ee6. QUIRK de retorno: push/pop {r0,..} @0x20914/0x20f62 →
+retorna el type ORIGINAL (como loadList u118). Epilogo @0x20f4e-60:
+bl 0x6b070 (getNetStruct) + *(u8*)net=2 @0x20f54 + trio 0x6b0e4/
+0x6b128/0x6b16c. Guard net NULL defensivo port-only (el ASM
+@0x20946 bl 0x6b070 no comprueba NULL: en el binario solo se llama
+con red viva; documentado en save.c). Hooks nuevos en SaveCtx (12):
+get_phone_number 0x601a8, get_phone_model 0x6019c,
+get_game_service_type 0x601c4, get_send_gift_item 0x1f010,
+get_cash_dungeon_temp_struct 0x20904, get_cash_item_list_temp_struct
+0x1fa18, get_get_gift_list_struct 0x1f614, set_net_no_touch_time
+0x6b0e4, set_net_empty_packet_send_time 0x6b128,
+set_dead_server_time 0x6b16c (OMITIDAS red/JNI → hooks NULL=no-op),
+is_this_touch_phone 0x691b4 y get_select_index 0x28d80 (PORTADAS en
+otros carriles → hooks, cablear COORD). Golden propio
+tests/u123_packet_golden.c (stdin init/neton/netoff/giftitem/fsize/
+fload/pkt/wdb/poke/idx/g7927c/state; net[0x12418]; H_net stub
+funcion; scanf %i para aceptar hex) + espejo
+tests/save_packet_test.py 106 checks verdes (S1-S20: telefono, 8
+globals 0x79294..0x792b8, send save data + escala + WDB, contador
+diff, gift item completo con fixup strh, sin item, giftlist[+4],
+cashlist con idx, phone+touch, byte 0x7927c, cdstruct[4], tipos
+fuera de rango con quirk de retorno, WDB corto y corte 0x3ec,
+netoff, variantes idx/touch/svc). Leccion de harness: el walk del
+espejo debe aplicar TODOS los comandos que mutan estado (poke/idx/
+neton/netoff), no solo los que producen salida. Suite 115 tests 0
+FALLO; make all + make rayapp 0 warnings; matriz regenerada.
+
+Unidad previa: u122 (decodeLZMAImage @0x6b050 no-op 1:1, stub
+bx lr sin callers).
+
+Unidad previa: u121 COMPLETADA - port real encodeDataWithKey
 @0x6e7bc..0x6e7ec + decodeDataWithKey @0x6e878..0x6e8a8 +
 getStartDataP @0x6b3a0 + MyReadFile @0x6b030..0x6b04e (save.c/save.h
 save_encode_data_with_key / save_decode_data_with_key /

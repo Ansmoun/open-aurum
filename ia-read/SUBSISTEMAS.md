@@ -178,7 +178,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4f0d4 | 0x5f0d4 | `loadOption` | PORTADA | settings.c, settings.h |
 | 0x603cc | 0x703cc | `loadPlayingImgs` | PORTADA | hud.h, objdraw.c |
 | 0x23358 | 0x33358 | `loadTile` | PORTADA | map.c, map.h, zone.c … |
-| 0x20914 | 0x30914 | `makeDataPacket` | FALTANTE | — |
+| 0x20914 | 0x30914 | `makeDataPacket` | PORTADA (u123: save.c/save.h save_make_data_packet; switch 15 casos via __gnu_thumb1_case_uhi @0x6e9a4 con tabla @0x20928 (targets 0x20946/0x20980/0x20a60/0x20b22/0x20b7c/0x20bcc/0x20c1a/0x20c6e/0x20c7c/0x20cc0/0x20d38/0x20d7e/0x20e12/0x20e62/0x20eec = tipos 1..15); cabecera comun UTIL_IntToByte @0x6bd8c type/arg/0/0 en buf=net+0x10; helpers append 0x1d108 (telefono+modelo+"ver 1.0.2" GOT 0x79228→0xc09ee) y 0x1f01c (send gift, GOT 0x79280 BSS); case3 arg1 = setSendSaveData bl 0x1d37c @0x20aa8 + escala off+20*(off/1024) + makeWriteDataBuffer bl 0x6b200 @0x20ab8; case9/12 comparten cuerpo @0x20c7c/0x20d7e; QUIRK: push/pop {r0,..} @0x20914/0x20f62 → retorna el type ORIGINAL; epilogo @0x20f4e-60: *(u8*)net=2 + trio 0x6b0e4/0x6b128/0x6b16c; guard net NULL defensivo port-only (el ASM @0x20946 bl 0x6b070 no comprueba NULL: solo se llama con red viva); callers bl: NINGUNO directos (bloque red OMITIDA); golden tests/u123_packet_golden.c + espejo tests/save_packet_test.py 106 checks) | save.c, save.h |
 | 0x6b4a8 | 0x7b4a8 | `makeDataPacket1` | FALTANTE | — |
 | 0x1d42c | 0x2d42c | `makeRecoverySaveData` | PORTADA (u119: save.c/save.h save_make_recovery_save_data; re-graba los 5 ficheros desde base+0xc14 con FILE_SaveNSData bl 0x6c214 @0x1d498 usando idx=(s8)buf[off+4] @0x1d486-8 y len BE32 (UTIL_ByteToInt @0x6bd74); callers bl: NINGUNO (bloque red OMITIDA)) | save.c, save.h |
 | 0x2d660 | 0x3d660 | `optionDataKey` | PORTADA | optionsmenu.c, optionsmenu.h, rayapp.c |
@@ -347,7 +347,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x56948 | 0x66948 | `initUnitUseBuff` | FALTANTE | — |
 | 0x4a77c | 0x5a77c | `loadDialogBuffer` | PORTADA | dialog.c, dialog.h, main.c … |
 | 0x6b24c | 0x7b24c | `makeTempDataBuffer` | FALTANTE | — |
-| 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | FALTANTE | — |
+| 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | PORTADA (u123: save.c/save.h save_make_write_data_buffer; cur = *(int*)(net+0x12414) @0x6b210; dst = net+cur+0xc14 @0x6b212-1e; n = off-cur @0x6b216; si n>0x3eb @0x6b220-2: memcpy(net+0x24,dst,0x3ec) + cursor+=0x3ec @0x6b22c-3a; si no: memcpy(net+0x24,dst,n) + cursor=off @0x6b224-8; retorna dst (memcpy); caller bl 0x20ab8/0x20b1e (makeDataPacket u123)) | save.c, save.h |
 | 0x577d4 | 0x677d4 | `readDataBuff` | FALTANTE | — |
 | 0x57838 | 0x67838 | `setSkillAffectedBuff` | FALTANTE | — |
 | 0x57958 | 0x67958 | `setSkillAllAffectedBuff` | FALTANTE | — |
@@ -1346,8 +1346,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6c0ee | 0x7c0ee | `SND_StopSound` | no aplica | — |
 | 0x6bd74 | 0x7bd74 | `UTIL_ByteToInt` | no aplica | — |
 | 0x6bd9e | 0x7bd9e | `UTIL_ByteToShort` | no aplica | — |
-| 0x6bd8c | 0x7bd8c | `UTIL_IntToByte` | no aplica | — |
-| 0x6bdaa | 0x7bdaa | `UTIL_ShortToByte` | no aplica | — |
+| 0x6bd8c | 0x7bd8c | `UTIL_IntToByte` | PORTADA (u123: save.c save_util_int_to_byte, ya usada por u113-u122; BE32; deja r0 intacto = retorna el valor escrito) | save.c |
+| 0x6bdaa | 0x7bdaa | `UTIL_ShortToByte` | PORTADA (u123: save.c save_util_short_to_byte; BE16 @0x6bdac/0x6bdb0; usada por save_append_send_gift 0x1f01c) | save.c |
 
 ### LIBC/COMPILADOR — 124 funciones (portadas 29, faltantes 0)
 

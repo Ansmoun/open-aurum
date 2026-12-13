@@ -610,6 +610,18 @@ static void print_state_ss(InGameMenu *m)
            m->touch_key_word);
 }
 
+/* Salida de lgkey/lgtouch: print_state_ss + globals nuevas de la unidad
+ * 8 (slot 0x110a20 y tabla 0x110a22 con sus 3 primeros s16 visibles). */
+static int16_t g_lg_slots[0x100];
+
+static void print_state_lg(InGameMenu *m)
+{
+    print_state_ss(m);
+    printf("a8=%u f0=%d f1=%d f2=%d lt=%d\n", m->g_110a20,
+           g_lg_slots[0x80], g_lg_slots[0x81], g_lg_slots[0x82],
+           m->load_type);
+}
+
 /* ingm sskey <bkey> <kc> <sel> <ede0> <can>
  *   sel: select index 0x10ea98 (getSelectIndex @0x28d80); can: retval
  *   del hook canISave @0x34614. */
@@ -701,6 +713,101 @@ static int run_sstouch_mode(int argc, char **argv)
     return 0;
 }
 
+/* ingm lgkey <bkey> <kc> <cur> <ede0> <f0> <f1> <f2>
+ *   cur: cursor 0x10edf1 inicial (0..255); f0/f1/f2: *(s16*)0x110a22 +
+ *   i (flags por slot; el resto de la tabla a 0). */
+static int run_lgkey_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[7], i;
+
+    if (argc != 9) {
+        fprintf(stderr, "uso: %s lgkey bkey kc cur ede0 f0 f1 f2\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 7; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[0] < 0 || v[0] > 0xff || v[2] < 0 || v[2] > 0xff ||
+        v[3] < 0 || v[3] > 0xff || v[4] < -0x8000 || v[4] > 0x7fff ||
+        v[5] < -0x8000 || v[5] > 0x7fff || v[6] < -0x8000 ||
+        v[6] > 0x7fff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    g_bkey_1066f8 = (unsigned char)v[0];
+    g_keycode_1066f4 = v[1];
+    memset(g_lg_slots, 0, sizeof g_lg_slots);
+    g_lg_slots[0x80] = (int16_t)v[4];
+    g_lg_slots[0x81] = (int16_t)v[5];
+    g_lg_slots[0x82] = (int16_t)v[6];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->bkey_1066f8 = &g_bkey_1066f8;
+    m->keycode_1066f4 = &g_keycode_1066f4;
+    m->g_10edf1 = (uint8_t)v[2];
+    m->g_10ede0 = (uint8_t)v[3];
+    m->g_110a20 = 0;
+    m->g_110a22 = &g_lg_slots[0x80];
+
+    ingamemenu_loadgame_key(m);
+    print_state_lg(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
+/* ingm lgtouch <tx> <ty> <tstate> <cur> <ede0> <f0> <f1> <f2>
+ *   pantalla fija del original: 0x1ec188 = 480, 0x1ec184 = 320,
+ *   0x1ec190 = 480 (Cajas: x0 = 480-0xa0, filas y0 = 320-0x71 + 0x54*i,
+ *   0x140 x 0x50; cierre 480-0x1f, [sp,0x10] = 0, 0x1f x 0x1f). */
+static int run_lgtouch_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[8], i;
+
+    if (argc != 10) {
+        fprintf(stderr, "uso: %s lgtouch tx ty tstate cur ede0 f0 f1 f2\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 8; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[2] < 0 || v[2] > 0xff || v[3] < 0 || v[3] > 0xff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < -0x8000 || v[5] > 0x7fff ||
+        v[6] < -0x8000 || v[6] > 0x7fff || v[7] < -0x8000 ||
+        v[7] > 0x7fff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    memset(g_touch, 0, sizeof g_touch);
+    *(int *)(g_touch + 0) = v[0];
+    *(int *)(g_touch + 4) = v[1];
+    g_touch[0x10] = (unsigned char)v[2];
+    memset(g_lg_slots, 0, sizeof g_lg_slots);
+    g_lg_slots[0x80] = (int16_t)v[5];
+    g_lg_slots[0x81] = (int16_t)v[6];
+    g_lg_slots[0x82] = (int16_t)v[7];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->touch_1066d0 = g_touch;
+    m->g_10edf1 = (uint8_t)v[3];
+    m->g_10ede0 = (uint8_t)v[4];
+    m->g_110a20 = 0;
+    m->g_110a22 = &g_lg_slots[0x80];
+    m->screen_a = 480;
+    m->screen_b = 320;
+    m->scrwidth = 480;
+
+    ingamemenu_loadgame_touch(m);
+    print_state_lg(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     InGameMenu *m;
@@ -726,6 +833,10 @@ int main(int argc, char **argv)
         return run_sskey_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "sstouch") == 0)
         return run_sstouch_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "lgkey") == 0)
+        return run_lgkey_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "lgtouch") == 0)
+        return run_lgtouch_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

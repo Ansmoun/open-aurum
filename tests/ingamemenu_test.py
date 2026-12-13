@@ -1060,6 +1060,116 @@ def mirror_sstouch(tx, ty, tstate, sel, ede0, edf1, tflag, tkey,
     return ss_out(g)
 
 
+# ---------------------------------------- unidad 8: LoadGameKey @0x2b580 /
+#                                          LoadGameTouch @0x2b39c
+# GOT verificadas con pyelftools (los apuntes previos fallaban la aritmetica
+# pc-rel: los slots reales son 0x7927c -> 0x110a20 y 0x79278 -> 0x110a22,
+# NO 0x1ec1a8/0x1ec1a4). Strings verificadas: 0x75ca1 (coreano "no hay
+# datos guardados...", r2 = 0x4a691 + pc(0x2b610)) y 0x75c87
+# "KEY_STR_1894" (r2 = 0x4a87d + pc(0x2b40a)). setLoadType @0x22884.
+LG_NODATA, LG_1894 = 0x75CA1, 0x75C87
+
+
+def lg_new(cur=0, ede0=0):
+    g = ss_new(0, ede0)
+    g["edf1"] = u8(cur)
+    g["a8"] = 0
+    g["f"] = [0, 0, 0]
+    g["lt"] = 0
+    return g
+
+
+def lg_out(g):
+    exp = ss_out(g)
+    exp.update({"a8": g["a8"], "f0": g["f"][0], "f1": g["f"][1],
+                "f2": g["f"][2], "lt": g["lt"]})
+    return exp
+
+
+def run_lgkey(bkey, kc, cur, ede0, f0, f1, f2):
+    args = [BIN, "lgkey", str(bkey), str(kc), str(cur), str(ede0),
+            str(f0), str(f1), str(f2)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (bkey, kc, cur, r.stderr)
+    return r.stdout
+
+
+def mirror_lgkey(bkey, kc, cur, ede0, f0, f1, f2):
+    """Espejo 1:1 de inGameMenuLoadGameKey @ELF 0x2b580. cur = ldrb
+    (0..255) de *0x10edf1 @0x2b5c6/da; la tabla 0x110a22 se lee con
+    ldrsh en (s8)cur*2 bytes @0x2b600 (fuera de los slots 0..2 devuelve
+    0: el resto del array esta a cero)."""
+    g = lg_new(cur, ede0)
+    g["f"] = [f0, f1, f2]
+    plays = []
+    if bkey != 0:                                # gate @0x2b58a-8e
+        if kc in (-1, 0x32):                     # arriba @0x2b5c2
+            g["edf1"] = 2 if cur == 0 else u8(cur - 1)   # strb @0x2b5e8
+        elif kc in (-2, 0x38):                   # abajo @0x2b5d4
+            g["edf1"] = 0 if cur == 2 else u8(cur + 1)   # strb @0x2b5e8
+        elif kc in (-0x10, 0x30):                # cerrar @0x2b62c
+            g["pm"] = 7                          # bl 0x29eac @0x2b62e
+            g["edf1"] = 1                        # strb @0x2b63a
+            plays.append((0x1C, 0))              # bl 0x58a20 @0x2b63e
+        elif kc in (-5, 0x35):                   # confirmar @0x2b5ec
+            g["a8"] = u8(cur)                    # strb @0x2b5f6
+            idx = s8(cur)                        # lsls 0x18/asrs 0x17
+            val = g["f"][idx] if 0 <= idx <= 2 else 0
+            if val == -1:                        # adds/beq @0x2b602-04
+                g["popupinfo"] = [1, 0, -1, 0xf03300, -1, 4, LG_NODATA]
+                g["ede0"] = 0                    # strb @0x2b61e
+                plays.append((0x1B, 0))          # @0x2b628-3e
+            else:
+                g["lt"] = 2                      # bl 0x22884 @0x2b624
+                plays.append((0x1B, 0))          # @0x2b628-3e
+    ss_plays(g, plays)
+    return lg_out(g)
+
+
+def run_lgtouch(tx, ty, tstate, cur, ede0, f0, f1, f2):
+    args = [BIN, "lgtouch", str(tx), str(ty), str(tstate), str(cur),
+            str(ede0), str(f0), str(f1), str(f2)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (tx, ty, tstate, r.stderr)
+    return r.stdout
+
+
+def mirror_lgtouch(tx, ty, tstate, cur, ede0, f0, f1, f2):
+    """Espejo 1:1 de inGameMenuLoadGameTouch @ELF 0x2b39c. Pantalla fija:
+    0x1ec188 = 480, 0x1ec184 = 320, 0x1ec190 = 480. 3 filas (480-0xa0,
+    320-0x71 + 0x54*i, 0x140, 0x50) @0x2b3da; cierre (480-0x1f,
+    [sp,0x10] = 0, 0x1f, 0x1f) @0x2b446 (el play del cierre usa r1 =
+    [sp,0x10] = 0 @0x2b456). La fila con slot vacio NO llama a play."""
+    g = lg_new(cur, ede0)
+    g["f"] = [f0, f1, f2]
+    plays = []
+    if tstate == 0:                              # readyTouchPress @0x2b3aa
+        x0, y0 = 480 - 0xA0, 320 - 0x71          # @0x2b3ba / @0x2b3c4
+        hit = -1
+        for i in range(3):                       # loop @0x2b3c8-32
+            if touch_in_box(tx, ty, x0, y0 + 0x54 * i,
+                            0x140, 0x50) != 0:   # bl 0x22fac @0x2b3da
+                hit = i
+                break                            # rama hit @0x2b3e8
+        if hit >= 0:
+            g["edf1"] = hit                      # strb @0x2b3ee
+            g["a8"] = hit                        # strb @0x2b3f4
+            if g["f"][hit] == -1:                # ldrsh @0x2b3fa + bne
+                g["popupinfo"] = [1, 0, -1, 0xf03300, -1, 4, LG_1894]
+                g["ede0"] = 0                    # strb @0x2b418
+                # b 0x2b464 @0x2b41a: SIN play
+            else:
+                g["lt"] = 2                      # bl 0x22884 @0x2b41e
+                plays.append((0x1B, 0))          # @0x2b422-60
+        elif touch_in_box(tx, ty, 480 - 0x1F, 0, 0x1F,
+                          0x1F) != 0:            # cierre @0x2b446
+            g["pm"] = 7                          # bl 0x29eac @0x2b450
+            g["edf1"] = 1                        # strb @0x2b45e
+            plays.append((0x1C, 0))              # bl 0x58a20 @0x2b460
+    ss_plays(g, plays)
+    return lg_out(g)
+
+
 # ---------------------------------------------------------------- driver
 def run(state, init, d, s1):
     args = [BIN, hex(state), str(init)] + [str(v) for v in d] + [s1.hex()]
@@ -1778,6 +1888,115 @@ def main():
     for case in SSTOUCH:
         got = parse(run_sstouch(*case))
         exp = mirror_sstouch(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # 18) unidad 8a: inGameMenuLoadGameKey @0x2b580 (ELF 0x2b580)
+    #     dispatch -1/0x32 -2/0x38 -0x10/0x30 -5/0x35; tabla 0x110a22
+    LGKEY = [
+        # bkey=0: retorno inmediato @0x2b58e
+        (0, -5, 1, 5, -1, 0, 0),
+        (0, 0x30, 1, 5, 0, 0, 0),
+        # arriba (-1 / 0x32): (cur==0)?2:cur-1, SIN play
+        (1, -1, 0, 5, 0, 0, 0),
+        (1, 0x32, 1, 5, 0, 0, 0),
+        (1, -1, 2, 5, 0, 0, 0),
+        (1, -1, 3, 5, 0, 0, 0),
+        (1, -1, 0xff, 5, 0, 0, 0),
+        # abajo (-2 / 0x38): (cur==2)?0:cur+1 (u8)
+        (1, -2, 2, 5, 0, 0, 0),
+        (1, 0x38, 1, 5, 0, 0, 0),
+        (1, -2, 0, 5, 0, 0, 0),
+        (1, -2, 0xff, 5, 0, 0, 0),
+        # cerrar (-0x10 / 0x30): pm=7 + edf1=1 + play(0x1c,0)
+        (1, -0x10, 1, 5, 0, 0, 0),
+        (1, 0x30, 2, 0, 0, 0, 0),
+        # confirmar (-5): slot 0 vacio -> popup NODATA + ede0=0 + play
+        (1, -5, 0, 5, -1, 0, 0),
+        (1, 0x35, 0, 5, -1, 3, 0),
+        # confirmar: slot 0 con datos -> setLoadType(2) + play
+        (1, -5, 0, 5, 0, 0, 0),
+        (1, -5, 0, 5, 7, -1, -1),
+        # slot 1 / slot 2: popup o load segun su flag
+        (1, -5, 1, 5, 0, -1, 0),
+        (1, -5, 2, 5, 0, 0, -1),
+        (1, -5, 1, 5, 0, 4, 0),
+        (1, -5, 2, 5, 0, 0, 9),
+        # confirmar fuera de los slots inyectados: tabla leida = 0 -> load
+        (1, -5, 3, 5, 0, 0, 0),
+        (1, -5, 0x7f, 5, -1, -1, -1),
+        (1, -5, 0x80, 5, 0, 0, 0),
+        (1, -5, 0xff, 5, -1, 0, 0),
+        # default: sin efecto
+        (1, 0x33, 1, 5, 0, 0, 0),
+        (1, -6, 1, 5, 0, 0, 0),
+        (1, 0x31, 1, 5, 0, 0, 0),
+        (1, 0x39, 1, 5, 0, 0, 0),
+        (1, 1, 1, 5, 0, 0, 0),
+    ]
+    for case in LGKEY:
+        got = parse(run_lgkey(*case))
+        exp = mirror_lgkey(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # 19) unidad 8b: inGameMenuLoadGameTouch @0x2b39c (ELF 0x2b39c)
+    #     3 filas (480-0xa0, 320-0x71 + 0x54*i, 0x140, 0x50); cierre
+    #     (480-0x1f, 0, 0x1f, 0x1f); fila con slot -1: popup y SIN play
+    def lgtouch_case(tx, ty, **kw):
+        base = dict(tstate=0, cur=1, ede0=5, f0=0, f1=0, f2=0)
+        base.update(kw)
+        return (tx, ty, base["tstate"], base["cur"], base["ede0"],
+                base["f0"], base["f1"], base["f2"])
+
+    # filas: y 207..287 / 261..341 / 315..395 (x 320..640, solapadas)
+    LGTOUCH = [
+        # estado != 0: sin efecto
+        lgtouch_case(400, 250, tstate=1),
+        # 3 filas: slot valido -> setLoadType(2) + play(0x1b,0)
+        lgtouch_case(400, 250),
+        lgtouch_case(400, 300),
+        lgtouch_case(400, 390),
+        # slot vacio: popup "KEY_STR_1894" + ede0=0, SIN play
+        lgtouch_case(400, 250, f0=-1),
+        lgtouch_case(400, 300, f1=-1),
+        lgtouch_case(400, 390, f2=-1),
+        # solape fila 0 / fila 1 (y 261..287): fila 0 manda (orden ASM)
+        lgtouch_case(400, 270),
+        # bordes exactos de la fila 0 (inclusivos) y fuera por lado
+        lgtouch_case(320, 207),
+        lgtouch_case(640, 207),
+        lgtouch_case(320, 287),
+        lgtouch_case(640, 287),
+        lgtouch_case(319, 207),
+        lgtouch_case(641, 207),
+        lgtouch_case(400, 206),
+        # y=288 cae en la fila 1 (261..341): loop sigue tras el miss
+        lgtouch_case(400, 288),
+        # fila 3 no existe: y=396 fuera de todo (no es cierre: y>0x1f)
+        lgtouch_case(400, 396),
+        # caja de cierre (x 461..492, y 0..31): pm=7 + edf1=1 + play
+        lgtouch_case(470, 10),
+        lgtouch_case(461, 0),
+        lgtouch_case(492, 31),
+        lgtouch_case(461, 31),
+        lgtouch_case(492, 0),
+        lgtouch_case(460, 10),
+        lgtouch_case(493, 10),
+        lgtouch_case(470, 32),
+        lgtouch_case(470, -5),
+        # cierre con cursor previo distinto: edf1 se fuerza a 1
+        lgtouch_case(470, 10, cur=2),
+        # fila con edf1 previo: edf1 = i (no el cur)
+        lgtouch_case(400, 300, cur=2),
+        # fuera de todo: sin efecto
+        lgtouch_case(100, 100),
+        lgtouch_case(700, 250),
+        lgtouch_case(400, 450),
+    ]
+    for case in LGTOUCH:
+        got = parse(run_lgtouch(*case))
+        exp = mirror_lgtouch(*case)
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 

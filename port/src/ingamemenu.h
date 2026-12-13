@@ -176,6 +176,15 @@ struct InGameMenu {
                                   * de cierre del touch LostMemory:
                                   * x0 = *0x1d6424 - 0x28 @0x3d27a-82 */
 
+    /* inyectables de la unidad 8 (inGameMenuLoadGameKey @0x2b580 /
+     * inGameMenuLoadGameTouch @0x2b39c). */
+    uint8_t g_110a20;            /* byte .bss @0x110a20 (GOT 0x7927c): slot
+                                  * seleccionado del LoadGame (strb
+                                  * @0x2b5f6 key / @0x2b3f4 touch) */
+    const int16_t *g_110a22;     /* array s16 .bss @0x110a22 (GOT 0x79278):
+                                  * flags por slot; ldrsh [(s8)cur*2]
+                                  * @0x2b600 / [i*2] @0x2b3fa; -1 = vacio */
+
     int box[6];                  /* m_stUIBoxArea @0x10eac0 */
     int btn[9];                  /* m_stUIButtonArea @0x10ea9c */
     int select_index;            /* 0x10ea98 m_nSelectIndex */
@@ -235,6 +244,9 @@ struct InGameMenu {
                                   * (OMITIDA red; struct con byte0 = flag) */
     void (*set_processing_type)(int type);         /* @0x27c10 (shop) */
 
+    /* hooks de la unidad 8 (bl directos en @0x2b580/@0x2b39c) */
+    void (*set_load_type)(int type);               /* @0x22884 (boot) */
+
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
 #define INGAMEMENU_STR_KEY_1955 0x75ed2
@@ -254,6 +266,14 @@ struct InGameMenu {
 #define INGAMEMENU_STR_KEY_1898 0x76102
 #define INGAMEMENU_STR_KEY_1899 0x7610f
 #define INGAMEMENU_STR_KEY_2002 0x75b76
+
+    /* strings rodata de la unidad 8 (pc-rel verificadas contra el ELF):
+     *   0x75ca1 (coreano "no hay datos guardados...", popup del key
+     *   cuando el slot esta vacio; r2 = 0x4a691 + pc(0x2b610) @0x2b60c)
+     *   y 0x75c87 "KEY_STR_1894" (popup del touch; r2 = 0x4a87d +
+     *   pc(0x2b40a) @0x2b406). */
+#define INGAMEMENU_STR_LG_NODATA 0x75ca1
+#define INGAMEMENU_STR_LG_1894  0x75c87
 
     /* registro del ultimo setPopupType (para golden; el hook externo,
      * si esta instalado, sigue siendo el efecto real) */
@@ -277,6 +297,9 @@ struct InGameMenu {
     /* registro de la unidad 5 (para golden) */
     int processing_type;         /* ultimo setProcessingType @0x27c10 */
     int crystal_count;           /* llamadas a checkCraftCrystal @0x2834c */
+
+    /* registro de la unidad 8 (para golden) */
+    int load_type;               /* ultimo setLoadType @0x22884 */
 
     /* pendientes (el original llama a funciones de otros modulos) */
     int pending_play_status;      /* setGamePlayStatus @0x32850 (0=nada) */
@@ -341,5 +364,10 @@ void ingamemenu_lostmemory_touch(InGameMenu *m);
  * inGameMenuSetSystemTouch @0x3459c (Ghidra 0x4459c), unidad 7. */
 void ingamemenu_setsystem_key(InGameMenu *m);
 void ingamemenu_setsystem_touch(InGameMenu *m);
+
+/* inGameMenuLoadGameKey @0x2b580 (Ghidra 0x3b580) +
+ * inGameMenuLoadGameTouch @0x2b39c (Ghidra 0x3b39c), unidad 8. */
+void ingamemenu_loadgame_key(InGameMenu *m);
+void ingamemenu_loadgame_touch(InGameMenu *m);
 
 #endif

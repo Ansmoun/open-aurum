@@ -808,6 +808,130 @@ static int run_lgtouch_mode(int argc, char **argv)
     return 0;
 }
 
+/* ---- unidad 9 (inGameMenuSkillTreeKey @0x351fc / SkillTreeTouch
+ * @0x35ab0): tabla de bytes 0x11bc09 modelada con g_st_tab[0x100] llena
+ * del valor inyectado v (cualquier indice (s8) lee v), gate 0x10ea39 y
+ * selectBlade 0x7d808; hooks buttonInfoWindowKey @0x350f4 y
+ * buttonInfoWindowTouch2 @0x35924 registrados con contadores. */
+static unsigned char g_st_tab[0x100];
+static int g_biwk_count;
+static int g_biwt2_count, g_biwt2_x, g_biwt2_y;
+
+static void stub_biwindow_key(void)
+{
+    g_biwk_count++;
+}
+
+static void stub_biwindow_touch2(int x, int y)
+{
+    g_biwt2_count++;
+    g_biwt2_x = x;
+    g_biwt2_y = y;
+}
+
+static void print_state_st(InGameMenu *m)
+{
+    print_state_ss(m);
+    printf("a39=%u b808=%u biwk=%d biwt2=%d,%d,%d\n", m->g_10ea39,
+           m->g_7d808, g_biwk_count, g_biwt2_count, g_biwt2_x, g_biwt2_y);
+}
+
+/* ingm stkey <bkey> <kc> <tab> <cur> <eddc> <a39> <v>
+ *   tab: 0x10e9d3; cur: 0x10ea3e; eddc: 0x10eddc; a39: gate 0x10ea39;
+ *   v: valor inyectado en TODA la tabla 0x11bc09 (-0x80..0xff). */
+static int run_stkey_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[7], i;
+
+    if (argc != 9) {
+        fprintf(stderr, "uso: %s stkey bkey kc tab cur eddc a39 v\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 7; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[0] < 0 || v[0] > 0xff || v[2] < 0 || v[2] > 0xff ||
+        v[3] < 0 || v[3] > 0xff || v[4] < 0 || v[4] > 0xff ||
+        v[5] < 0 || v[5] > 0xff || v[6] < -0x80 || v[6] > 0xff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    g_bkey_1066f8 = (unsigned char)v[0];
+    g_keycode_1066f4 = v[1];
+    memset(g_st_tab, (unsigned char)v[6], sizeof g_st_tab);
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->bkey_1066f8 = &g_bkey_1066f8;
+    m->keycode_1066f4 = &g_keycode_1066f4;
+    m->g_10e9d3 = (uint8_t)v[2];
+    m->g_10ea3e = (uint8_t)v[3];
+    m->g_10eddc = v[4];
+    m->g_10ea39 = (uint8_t)v[5];
+    m->g_11bc09 = &g_st_tab[0x80];
+    m->button_info_window_key = stub_biwindow_key;
+    m->button_info_window_touch2 = stub_biwindow_touch2;
+
+    ingamemenu_skilltree_key(m);
+    print_state_st(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
+/* ingm sttouch <tx> <ty> <tstate> <tab> <cur> <eddc> <a39> <v>
+ *   pantalla fija del original: 0x1ec188 = 480, 0x1ec184 = 320,
+ *   0x1ec190 = 480 (cierre x0 = 480-0x24, y0 = 320 - 320/2 + 4;
+ *   cierre 2 y0 = 320-0x41; tabs x0 = 0x18+0x46*i). */
+static int run_sttouch_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[8], i;
+
+    if (argc != 10) {
+        fprintf(stderr, "uso: %s sttouch tx ty tstate tab cur eddc a39 v\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 8; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[2] < 0 || v[2] > 0xff || v[3] < 0 || v[3] > 0xff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < 0 || v[5] > 0xff ||
+        v[6] < 0 || v[6] > 0xff || v[7] < -0x80 || v[7] > 0xff ||
+        v[0] < -0x8000 || v[0] > 0x7fff || v[1] < -0x8000 ||
+        v[1] > 0x7fff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    memset(g_touch, 0, sizeof g_touch);
+    *(int *)(g_touch + 0) = v[0];
+    *(int *)(g_touch + 4) = v[1];
+    g_touch[0x10] = (unsigned char)v[2];
+    memset(g_st_tab, (unsigned char)v[7], sizeof g_st_tab);
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->touch_1066d0 = g_touch;
+    m->g_10e9d3 = (uint8_t)v[3];
+    m->g_10ea3e = (uint8_t)v[4];
+    m->g_10eddc = v[5];
+    m->g_10ea39 = (uint8_t)v[6];
+    m->g_11bc09 = &g_st_tab[0x80];
+    m->screen_a = 480;
+    m->screen_b = 320;
+    m->scrwidth = 480;
+    m->scrheight = 320;
+    m->button_info_window_key = stub_biwindow_key;
+    m->button_info_window_touch2 = stub_biwindow_touch2;
+
+    ingamemenu_skilltree_touch(m);
+    print_state_st(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     InGameMenu *m;
@@ -837,6 +961,10 @@ int main(int argc, char **argv)
         return run_lgkey_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "lgtouch") == 0)
         return run_lgtouch_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "stkey") == 0)
+        return run_stkey_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "sttouch") == 0)
+        return run_sttouch_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

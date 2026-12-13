@@ -1170,6 +1170,214 @@ def mirror_lgtouch(tx, ty, tstate, cur, ede0, f0, f1, f2):
     return lg_out(g)
 
 
+# ---------------------------------------- unidad 9: SkillTreeKey @0x351fc /
+#                                          SkillTreeTouch @0x35ab0
+# GOTs verificadas con pyelftools (base r4 = 0x79eb4): 0x79704 -> 0x10eddc,
+# 0x79674 -> 0x10e9d3, 0x79678 -> 0x10ea39, 0x796f0 -> 0x10ea3e,
+# 0x79550 -> 0x11bc09 (tabla bytes .bss), 0x7958c -> 0x7d808
+# (selectBlade), 0x79200 -> 0x1ec18c (scrheight). Strings: 0x7628a /
+# 0x762da (popups coreanos del confirm tab 0). Hooks: buttonInfoWindowKey
+# @0x350f4 y buttonInfoWindowTouch2 @0x35924 (PORTADAS en shop.c/main.c).
+ST_A, ST_B = 0x7628A, 0x762DA
+
+
+def cmod4(x):
+    """Resto con semantica C (truncado hacia 0), como el idioma ARM
+    ((x-1)|-4)+1 @0x3536e-7e."""
+    r = abs(x) % 4
+    return -r if x < 0 else r
+
+
+def sk_new(tab=0, cur=0, eddc=0, a39=0):
+    g = ss_new(0, 0)
+    g["e9d3"] = u8(tab)
+    g["a3e"] = u8(cur)
+    g["eddc"] = eddc
+    g["a39"] = a39
+    g["b808"] = 0
+    g["biwk"] = 0
+    g["biwt2"] = [0, 0, 0]
+    return g
+
+
+def sk_out(g):
+    exp = ss_out(g)
+    exp.update({"a39": g["a39"], "b808": g["b808"], "biwk": g["biwk"],
+                "biwt2": g["biwt2"]})
+    return exp
+
+
+def run_stkey(bkey, kc, tab, cur, eddc, a39, v):
+    args = [BIN, "stkey", str(bkey), str(kc), str(tab), str(cur),
+            str(eddc), str(a39), str(v)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (bkey, kc, tab, cur, r.stderr)
+    return r.stdout
+
+
+def mirror_stkey(bkey, kc, tab, cur, eddc, a39, v):
+    """Espejo 1:1 de inGameMenuSkillTreeKey @ELF 0x351fc. La tabla
+    0x11bc09 se inyecta LLENA del valor v (cualquier indice (s8)cur lee
+    v); cur se lee con ldrb (u8) @0x3527e/90 y se escribe con strb."""
+    g = sk_new(tab, cur, eddc, a39)
+    val = u8(v)                                  # ldrb [(s8)cur] @0x352ae
+    plays = []
+    if g["eddc"] == 1:                           # cmp/beq @0x35208-0a
+        g["biwk"] = 1                            # bl 0x350f4 @0x35216
+        return sk_out(g)                         # b 0x35404 @0x3521a
+    if g["eddc"] != 0 and g["eddc"] != 2:        # cmp/beq @0x3520c-14
+        return sk_out(g)
+    if bkey == 0:                                # ldrb/beq @0x35220-26
+        return sk_out(g)
+    g["eddc"] = 0                                # str @0x3522c
+    if u8(tab) == 0:                             # cmp r1,r0 bne @0x35238
+        if kc in (-0x10, 0x30):                  # cerrar @0x35240 (cola
+            mirror_change(g, 0x1C, 0,            # comun 0x353d0)
+                          [0] * 10, bytes(0xB0))
+            g["a3e"] = 3                         # strb @0x353e0
+            plays.append((0x1C, 0))              # bl 0x58a20 @0x353e4
+        elif kc in (-5, 0x35):                   # confirmar @0x352a2
+            if s8(val) < 0:                      # lsls/bpl @0x352b0-2
+                g["popupinfo"] = [1, 0, -1, 0xfff9d7, -1, 1, ST_A]
+            elif val == 0:                       # cmp/bne @0x352c6-8
+                g["popupinfo"] = [1, 0, -1, 0xfff9d7, -1, 1, ST_B]
+            else:
+                g["a3e"] = 3                     # strb @0x352e8
+                g["popup"] = 0x16                # bl 0x29e14 @0x352ea
+            plays.append((0x1B, 0))              # @0x353cc-3e4
+        elif kc in (-1, 0x32):                   # arriba @0x35280
+            if s8(cur) > 0:                      # lsls/cmp/ble @0x35280-8a
+                g["a3e"] = u8(cur - 1)           # subs/strb @0x35402
+        elif kc in (-2, 0x38):                   # abajo @0x35294
+            if s8(cur) <= 4:                     # cmp/bgt @0x35298-9e
+                g["a3e"] = u8(cur + 1)           # adds @0x35296
+        elif kc == 0x33:                         # cambiar tab @0x352f0
+            g["e9d3"] = 1                        # strb @0x352f2 (tab==0)
+            g["a3e"] = u8(tab)                   # strb r1,[r3] @0x352f8
+    else:
+        if kc in (-0x10, 0x30):                  # cerrar @0x352fc
+            mirror_change(g, 0x1C, 0, [0] * 10, bytes(0xB0))
+            g["a3e"] = 3                         # @0x353e0
+            plays.append((0x1C, 0))              # @0x353e4
+        elif kc in (-1, 0x32):                   # arriba @0x35348
+            if s8(cur) > 3:                      # cmp/bgt @0x3534e-52
+                g["a3e"] = u8(cur - 4)           # subs #4 @0x3534c
+        elif kc in (-2, 0x38):                   # abajo @0x3535a
+            if s8(cur) <= 0xB:                   # cmp/ble @0x35360-4
+                g["a3e"] = u8(cur + 4)           # adds #4 @0x3535e
+        elif kc == 0x34:                         # izq @0x35366
+            if cmod4(s8(cur)) > 0:               # ands/idioma @0x3536e-7e
+                g["a3e"] = u8(cur - 1)           # subs #1 @0x35382
+        elif kc in (-4, 0x36):                   # der @0x3538a
+            if cmod4(s8(cur)) != 3:              # cmp/beq @0x353a8-aa
+                g["a3e"] = u8(cur + 1)           # adds #1 @0x353ac
+        elif kc in (-5, 0x35):                   # confirmar @0x353b2
+            if a39 > 0x7F:                       # ldrb/bhi @0x353b6-ba
+                pass                             # epilogo SIN play
+            else:
+                g["eddc"] = 1                    # str @0x353c0
+                g["binfo"] = 0                   # bl 0x29b5c @0x353c2
+                g["scroll"] = 0x3E               # bl 0x29e04 @0x353c8
+                plays.append((0x1B, 0))          # @0x353cc-3e4
+        elif kc == 0x33:                         # cambiar tab @0x353ea
+            nt = u8(tab + 1)                     # adds/lsls/lsrs
+            g["e9d3"] = u8(nt)                   # strb @0x353f0
+            if s8(nt) > 2:                       # lsls/asrs/cmp/ble
+                nt = 0                           # strb r0,[r2] @0x353fa
+            g["e9d3"] = u8(nt)
+            g["a3e"] = 0                         # strb @0x35402
+    ss_plays(g, plays)
+    return sk_out(g)
+
+
+def run_sttouch(tx, ty, tstate, tab, cur, eddc, a39, v):
+    args = [BIN, "sttouch", str(tx), str(ty), str(tstate), str(tab),
+            str(cur), str(eddc), str(a39), str(v)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (tx, ty, tstate, tab, r.stderr)
+    return r.stdout
+
+
+def mirror_sttouch(tx, ty, tstate, tab, cur, eddc, a39, v):
+    """Espejo 1:1 de inGameMenuSkillTreeTouch @ELF 0x35ab0. Pantalla
+    fija: 0x1ec188 = 480, 0x1ec184 = 320, 0x1ec190 = 480. Cierre
+    (480-0x24, 320 - 320/2 + 4, 0x1f, 0x1f) @0x35af4 (y 2a vez @0x35c92
+    en el arbol B); tabs (0x18+0x46*i, 0x19, 0x3c, 0x1e) @0x35b2c; filas
+    tab 0 (0x14, 0x47+0x25*i, 0xdc, 0x24) @0x35b90; cierre 2 (0x136,
+    320-0x41, 0x64, 0x23) @0x35bc2; grid 16 celdas (bx-5, by-5, 0x25,
+    0x25) @0x35c38."""
+    g = sk_new(tab, cur, eddc, a39)
+    plays = []
+    if tstate == 0:                              # readyTouchPress @0x35aba
+        cx, cy = 480 - 0x24, 320 - 320 // 2 + 4  # @0x35ad4-af0
+        if touch_in_box(tx, ty, cx, cy, 0x1F, 0x1F) != 0:   # @0x35af4
+            g["pp"] = 4                          # bl 0x22850 @0x35b02
+            mirror_change(g, 0x1C, 0, [0] * 10, bytes(0xB0))
+            g["a3e"] = 3                         # strb @0x35b14
+            plays.append((0x1B, 0))              # @0x35bee-b5a
+            ss_plays(g, plays)
+            return sk_out(g)                     # b 0x35ce2 @0x35b16
+        hit_tab = -1
+        for i in range(3):                       # loop @0x35b1c-6a
+            if touch_in_box(tx, ty, 0x18 + 0x46 * i, 0x19, 0x3C,
+                            0x1E) != 0:          # bl 0x22fac @0x35b2c
+                hit_tab = i
+                break                            # rama hit @0x35b3a
+        if hit_tab >= 0:
+            g["e9d3"] = hit_tab                  # strb r7,[r3] @0x35b3e
+            g["a3e"] = 0                         # strb r4,[r3] @0x35b44
+            g["eddc"] = 1                        # str @0x35b4a
+            g["binfo"] = 0                       # bl 0x29b5c @0x35b4c
+            g["scroll"] = 0x3E                   # bl 0x2cba0 @0x35b52
+            plays.append((0x1B, 0))              # @0x35b56-5a
+        elif s8(g["e9d3"]) == 0:                 # ldrsb/cmp/bne @0x35b72
+            hit_row = -1
+            for i in range(6):                   # loop @0x35b7c-bac
+                if touch_in_box(tx, ty, 0x14, 0x47 + 0x25 * i, 0xDC,
+                                0x24) != 0:      # bl 0x22fac @0x35b90
+                    hit_row = i
+                    break                        # rama hit @0x35b9a
+            if hit_row >= 0:
+                g["a3e"] = hit_row               # strb r6,[r3] @0x35b9e
+                plays.append((0x1B, 0))          # @0x35c64-8
+            elif touch_in_box(tx, ty, 0x136, 320 - 0x41, 0x64,
+                              0x23) != 0:        # cierre 2 @0x35bc2
+                if u8(v) > 0:                    # ldrsb/cmp/bgt @0x35bda-e0
+                    g["b808"] = u8(g["a3e"])     # strb @0x35be8
+                    g["popup"] = 0               # bl 0x29e14 @0x35bea
+                    plays.append((0x1B, 0))      # @0x35bee-b5a
+        else:
+            hit_cell = -1
+            for i in range(16):                  # loop @0x35bf4-c72
+                col = i & 3                      # ands @0x35bf6
+                row = i // 4                     # asrs #0x1a @0x35c14
+                bx = 0x2D * col + 0x24 if col <= 1 else 0x2D * (col - 2) + 0x97
+                by = 0x25 * row + 0x67 if i <= 7 else 0x25 * (row - 2) + 0xD9
+                if touch_in_box(tx, ty, bx - 5, by - 5, 0x25,
+                                0x25) != 0:      # bl 0x22fac @0x35c38
+                    hit_cell = i
+                    break
+            if hit_cell >= 0:
+                g["a3e"] = hit_cell              # strb r6,[r3] @0x35c44
+                if a39 > 0x7F:                   # ldrb/bhi @0x35c4a-4e
+                    ss_plays(g, plays)           # epilogo SIN play
+                    return sk_out(g)
+                g["eddc"] = 1                    # str @0x35c58
+                g["binfo"] = 0                   # bl 0x29b5c @0x35c5a
+                g["scroll"] = 0x3E               # bl 0x2cba0 @0x35c60
+                plays.append((0x1B, 0))          # @0x35c64-8
+            elif touch_in_box(tx, ty, cx, cy, 0x1F, 0x1F) != 0:
+                g["pp"] = 4                      # bl 0x22850 @0x35c9c
+                mirror_change(g, 0x1C, 0, [0] * 10, bytes(0xB0))
+                g["a3e"] = 3                     # strb @0x35cb2
+                plays.append((0x1B, 0))          # @0x35cac-5a
+            elif (g["eddc"] == 1 and s8(g["e9d3"]) != 0
+                  and a39 <= 0x7F):              # @0x35cba-d2
+                g["biwt2"] = [1, 480 + 0xA, 0x1E]  # bl 0x35924 @0x35cde
+    ss_plays(g, plays)
+    return sk_out(g)
+
+
 # ---------------------------------------------------------------- driver
 def run(state, init, d, s1):
     args = [BIN, hex(state), str(init)] + [str(v) for v in d] + [s1.hex()]
@@ -1997,6 +2205,179 @@ def main():
     for case in LGTOUCH:
         got = parse(run_lgtouch(*case))
         exp = mirror_lgtouch(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # 20) unidad 9a: inGameMenuSkillTreeKey @0x351fc (ELF 0x351fc)
+    #     dispatcher eddc (1 -> hook buttonInfoWindowKey; !=0 y !=2 ->
+    #     return); dos arboles (tab 0: 5 filas; tab B: grid 4x4) con
+    #     bordes (s8); tabla 0x11bc09 inyectada llena del valor v
+    STKEY = [
+        # bkey=0: retorno inmediato @0x35226
+        (0, -5, 0, 1, 0, 0, 5),
+        (0, -1, 1, 3, 0, 0, 1),
+        # dispatcher eddc: 1 -> hook + return (sin tocar nada)
+        (1, -5, 0, 1, 1, 0, 5),
+        (1, -1, 1, 3, 1, 0x80, 0xff),
+        # dispatcher eddc: !=0 y !=2 -> return
+        (1, -5, 0, 1, 3, 0, 5),
+        (1, -1, 1, 3, 0xff, 0, 5),
+        # dispatcher eddc: 2 -> sigue (gate bkey)
+        (0, -5, 0, 1, 2, 0, 5),
+        (1, -5, 0, 1, 2, 0, 5),
+        # tab 0, arriba (-1 / 0x32): (s8)cur > 0 -> cur-1, SIN play
+        (1, -1, 0, 0, 0, 0, 5),
+        (1, 0x32, 0, 3, 0, 0, 5),
+        (1, -1, 0, 5, 0, 0, 5),
+        (1, -1, 0, 0xff, 0, 0, 5),
+        (1, -1, 0, 0x80, 0, 0, 5),
+        # tab 0, abajo (-2 / 0x38): (s8)cur <= 4 -> cur+1
+        (1, -2, 0, 4, 0, 0, 5),
+        (1, 0x38, 0, 5, 0, 0, 5),
+        (1, -2, 0, 0x7f, 0, 0, 5),
+        # tab 0, cerrar (-0x10 / 0x30): cola comun change(0x1c,0)+a3e=3+play
+        (1, -0x10, 0, 2, 0, 0, 5),
+        (1, 0x30, 0, 0, 0, 0, 5),
+        # tab 0, confirmar: v<0 -> popup ST_A + play
+        (1, -5, 0, 1, 0, 0, 0xff),
+        (1, 0x35, 0, 4, 0, 0, 0x80),
+        # v==0 -> popup ST_B + play
+        (1, -5, 0, 1, 0, 0, 0),
+        (1, 0x35, 0, 2, 0, 0, 0),
+        # v>0 -> a3e=3 + popup 0x16 + play (sin gate a39 aqui)
+        (1, -5, 0, 2, 0, 0, 7),
+        (1, -5, 0, 2, 0, 0x80, 1),
+        # tab 0, 0x33: e9d3=1 + a3e=tab(0), SIN play
+        (1, 0x33, 0, 4, 0, 0, 5),
+        # tab 0, kc del arbol B: sin efecto (0x34/-4/0x36 no existen aqui)
+        (1, 0x34, 0, 2, 0, 0, 5),
+        (1, -4, 0, 2, 0, 0, 5),
+        (1, 0x36, 0, 2, 0, 0, 5),
+        # tab 0, default: sin efecto
+        (1, -6, 0, 1, 0, 0, 5),
+        (1, 1, 0, 1, 0, 0, 5),
+        # arbol B, arriba: (s8)cur > 3 -> cur-4
+        (1, -1, 1, 4, 0, 0, 5),
+        (1, -1, 1, 3, 0, 0, 5),
+        (1, 0x32, 2, 0xff, 0, 0, 5),
+        # arbol B, abajo: (s8)cur <= 0xb -> cur+4
+        (1, -2, 1, 0xb, 0, 0, 5),
+        (1, -2, 1, 0xc, 0, 0, 5),
+        (1, 0x38, 2, 0x7f, 0, 0, 5),
+        # arbol B, izq (0x34): cmod4(s8)cur) > 0 -> cur-1
+        (1, 0x34, 1, 5, 0, 0, 5),
+        (1, 0x34, 1, 4, 0, 0, 5),
+        (1, 0x34, 1, 7, 0, 0, 5),
+        (1, 0x34, 1, 0x80, 0, 0, 5),
+        (1, 0x34, 1, 0x81, 0, 0, 5),
+        # arbol B, der (-4 / 0x36): cmod4(s8)cur) != 3 -> cur+1
+        (1, 0x36, 1, 4, 0, 0, 5),
+        (1, -4, 1, 7, 0, 0, 5),
+        (1, -4, 1, 0x82, 0, 0, 5),
+        (1, 0x36, 1, 0xff, 0, 0, 5),
+        # arbol B, confirmar: gate a39 > 0x7f -> SIN play
+        (1, -5, 1, 2, 0, 0x80, 5),
+        (1, 0x35, 1, 2, 0, 0xff, 5),
+        (1, -5, 1, 2, 0, 0x7f, 5),
+        (1, -5, 1, 2, 0, 0, 5),
+        # arbol B, 0x33: nt=(u8)(tab+1); (s8)nt > 2 -> 0; a3e=0
+        (1, 0x33, 1, 4, 0, 0, 5),
+        (1, 0x33, 2, 4, 0, 0, 5),
+        (1, 0x33, 0xff, 4, 0, 0, 5),
+        (1, 0x33, 0x80, 4, 0, 0, 5),
+        # arbol B, cerrar
+        (1, -0x10, 1, 2, 0, 0, 5),
+        (1, 0x30, 2, 2, 0, 0, 5),
+    ]
+    for case in STKEY:
+        got = parse(run_stkey(*case))
+        exp = mirror_stkey(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # 21) unidad 9b: inGameMenuSkillTreeTouch @0x35ab0 (ELF 0x35ab0)
+    #     cierre 1 (456, 164, 0x1f, 0x1f); tabs (24+70*i, 25, 60, 30);
+    #     filas tab 0 (20, 71+37*i, 220, 36); cierre 2 (310, 279, 100, 35);
+    #     grid 16 celdas (bx-5, by-5, 37, 37); rama biwt2 (480+0xa, 0x1e)
+    def sttouch_case(tx, ty, **kw):
+        base = dict(tstate=0, tab=0, cur=2, eddc=0, a39=0, v=5)
+        base.update(kw)
+        return (tx, ty, base["tstate"], base["tab"], base["cur"],
+                base["eddc"], base["a39"], base["v"])
+
+    STTOUCH = [
+        # estado != 0: sin efecto
+        sttouch_case(470, 180, tstate=1),
+        # cierre 1 (tab cualquiera): pp=4 + change(0x1c,0) + a3e=3 + play
+        sttouch_case(470, 180),
+        sttouch_case(456, 164),
+        sttouch_case(491, 195),
+        sttouch_case(470, 180, tab=1),
+        # bordes fuera del cierre 1
+        sttouch_case(455, 164),
+        sttouch_case(492, 180),
+        sttouch_case(470, 163),
+        sttouch_case(470, 196),
+        # 3 tabs: e9d3=i + a3e=0 + eddc=1 + binfo/scroll + play
+        sttouch_case(60, 45),
+        sttouch_case(130, 45),
+        sttouch_case(200, 45),
+        # solape tab0/tab1 (x 94..95): tab0 manda (orden ASM)
+        sttouch_case(94, 45),
+        # bordes exactos de los tabs
+        sttouch_case(24, 25),
+        sttouch_case(95, 66),
+        sttouch_case(23, 25),
+        sttouch_case(60, 24),
+        # tab 0, 6 filas: a3e=i + play
+        sttouch_case(100, 100),
+        sttouch_case(100, 130),
+        sttouch_case(100, 160),
+        sttouch_case(100, 200),
+        sttouch_case(100, 250),
+        sttouch_case(100, 300),
+        sttouch_case(100, 350),
+        # solape fila 0 / fila 1 (y 125..156): fila 0 manda
+        sttouch_case(100, 140),
+        # tab 0, cierre 2 (v>0): b808=a3e(previo) + popup 0 + play
+        sttouch_case(350, 300, cur=2, v=5),
+        sttouch_case(310, 279, cur=7, v=1),
+        sttouch_case(433, 333, cur=0, v=0x7f),
+        # cierre 2 con v<=0: SIN play, SIN popup
+        sttouch_case(350, 300, cur=2, v=0),
+        sttouch_case(350, 300, cur=2, v=0xff),
+        sttouch_case(350, 300, cur=2, v=0x80),
+        # tab 0, fuera de filas y cierre 2: sin efecto
+        sttouch_case(300, 100),
+        sttouch_case(100, 400),
+        # arbol B, grid: a3e=i + (gate a39) eddc=1 + binfo/scroll + play
+        sttouch_case(49, 116, tab=1),
+        sttouch_case(120, 160, tab=1),
+        sttouch_case(160, 220, tab=2),
+        sttouch_case(210, 270, tab=1),
+        # borde exacto de la celda 0 (x 31..134 / y 98..134)
+        sttouch_case(31, 98, tab=1),
+        sttouch_case(32, 99, tab=1),
+        sttouch_case(30, 99, tab=1),
+        # grid con gate a39 > 0x7f: a3e=i y SIN play
+        sttouch_case(49, 116, tab=1, a39=0x80),
+        sttouch_case(120, 160, tab=1, a39=0xff),
+        # arbol B, cierre 1 (2a vez): pp=4 + change + a3e=3 + play
+        sttouch_case(470, 180, tab=1),
+        sttouch_case(470, 180, tab=2),
+        # arbol B, rama buttonInfoWindowTouch2: eddc==1, tab!=0, a39<=0x7f
+        sttouch_case(300, 180, tab=1, eddc=1),
+        sttouch_case(300, 180, tab=2, eddc=1, a39=0x7f),
+        # rama biwt2 negada: eddc=0 / tab==0 (no entra aqui) / a39>0x7f
+        sttouch_case(300, 180, tab=1, eddc=0),
+        sttouch_case(300, 180, tab=1, eddc=1, a39=0x80),
+        sttouch_case(300, 180, tab=0, eddc=1),
+        # tab 0 con eddc=1: no hay biwt2 (tab==0 corta antes)
+        sttouch_case(300, 100, tab=0, eddc=1),
+    ]
+    for case in STTOUCH:
+        got = parse(run_sttouch(*case))
+        exp = mirror_sttouch(*case)
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 

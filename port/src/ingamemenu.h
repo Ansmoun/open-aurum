@@ -185,6 +185,21 @@ struct InGameMenu {
                                   * flags por slot; ldrsh [(s8)cur*2]
                                   * @0x2b600 / [i*2] @0x2b3fa; -1 = vacio */
 
+    /* inyectables de la unidad 9 (inGameMenuSkillTreeKey @0x351fc /
+     * inGameMenuSkillTreeTouch @0x35ab0). */
+    uint8_t g_10ea39;            /* byte .bss @0x10ea39 (GOT 0x79678); gate
+                                  * <= 0x7f del grid del touch @0x35c4a /
+                                  * @0x35cce y del confirm del key
+                                  * @0x353b6 (el original lo escribe otro
+                                  * modulo, ej. buttonInfoWindow*) */
+    uint8_t g_7d808;             /* byte .data @0x7d808 (GOT 0x7958c) =
+                                  * selectBlade (docs/globals.md M2b u30);
+                                  * strb del cur en el touch @0x35be8 */
+    const uint8_t *g_11bc09;     /* tabla de bytes .bss @0x11bc09 (GOT
+                                  * 0x79550); key confirm: ldrb (u8)
+                                  * [(s8)cur] @0x352ae; touch cierre 2:
+                                  * ldrsb (s8) [(s8)cur] @0x35bda */
+
     int box[6];                  /* m_stUIBoxArea @0x10eac0 */
     int btn[9];                  /* m_stUIButtonArea @0x10ea9c */
     int select_index;            /* 0x10ea98 m_nSelectIndex */
@@ -247,6 +262,13 @@ struct InGameMenu {
     /* hooks de la unidad 8 (bl directos en @0x2b580/@0x2b39c) */
     void (*set_load_type)(int type);               /* @0x22884 (boot) */
 
+    /* hooks de la unidad 9 (bl directos en @0x351fc/@0x35ab0) */
+    void (*button_info_window_key)(void);          /* @0x350f4 (shop.c,
+                                  * PORTADA; lee bKey/kc de sus globals) */
+    void (*button_info_window_touch2)(int x, int y); /* @0x35924 (main.c
+                                  * /shop.c, PORTADA); r0 = *0x1ec188+0xa,
+                                  * r1 = 0x1e @0x35cd6-de */
+
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
 #define INGAMEMENU_STR_KEY_1955 0x75ed2
@@ -274,6 +296,14 @@ struct InGameMenu {
      *   pc(0x2b40a) @0x2b406). */
 #define INGAMEMENU_STR_LG_NODATA 0x75ca1
 #define INGAMEMENU_STR_LG_1894  0x75c87
+
+    /* strings rodata de la unidad 9 (pc-rel verificadas contra el ELF):
+     *   0x7628a (coreano "...para desafiar a la mazmorra Blade..."; r2 =
+     *   0x40fca + pc(0x352c0) @0x352bc) y 0x762da ("...consigue la
+     *   cualificacion al superar la mazmorra Blade"; r2 = 0x41004 +
+     *   pc(0x352d6) @0x352d2), popups del confirm del key tab 0. */
+#define INGAMEMENU_STR_ST_A     0x7628a
+#define INGAMEMENU_STR_ST_B     0x762da
 
     /* registro del ultimo setPopupType (para golden; el hook externo,
      * si esta instalado, sigue siendo el efecto real) */
@@ -369,5 +399,10 @@ void ingamemenu_setsystem_touch(InGameMenu *m);
  * inGameMenuLoadGameTouch @0x2b39c (Ghidra 0x3b39c), unidad 8. */
 void ingamemenu_loadgame_key(InGameMenu *m);
 void ingamemenu_loadgame_touch(InGameMenu *m);
+
+/* inGameMenuSkillTreeKey @0x351fc (Ghidra 0x451fc) +
+ * inGameMenuSkillTreeTouch @0x35ab0 (Ghidra 0x45ab0), unidad 9. */
+void ingamemenu_skilltree_key(InGameMenu *m);
+void ingamemenu_skilltree_touch(InGameMenu *m);
 
 #endif

@@ -382,3 +382,107 @@ int inven_remove_item_use_idx(int id, int n, int idx)
     /* bl 0x28548(rid) @0x62ffc — resetSlotSumItemId PENDIENTE (no-op) */
     return 1;                           /* @0x63000 */
 }
+
+/* searchItemIdx @ELF 0x62784..0x627ae (Thumb, verificado con capstone;
+ * port u109). push {r4,r5,lr}. r3 = 0 @0x62786; head @0x6279e-a4:
+ * r4 = (s8)r3, cmp r4,r1 (r1 = max s8) blt cuerpo; agotado -> r3 = -1
+ * @0x627a6. Cuerpo @0x6278a-96: r4 = r0 + 0x6a; r4 -= 0x6a (rec = arr +
+ * i*0x6a en dos pasos); rid = (s16)rec[0] (ldrsh [r4,r5], r5 = 0
+ * @0x62790-2); cmp r4,r2 (r2 = id) beq -> found @0x627a8; i = (u8)(i+1)
+ * @0x62798-c. Retorno (s8) @0x627a8-ac. */
+int inven_search_item_idx(const unsigned char *arr, int max, int id)
+{
+    int i;
+
+    for (i = 0; (signed char)i < (signed char)max; i++) {
+        const unsigned char *rec = arr + i * INVEN_RECORD_STRIDE;
+        short rid = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+
+        if (rid == (short)id)
+            return i;                   /* @0x627a8-ac */
+    }
+    return -1;                          /* @0x627a6 */
+}
+
+/* removeItemFromInven @ELF 0x6301c..0x630b0 (Thumb, verificado con
+ * capstone + pdc/removeItemFromInven.c; port u109). push {r0,r1,r2,
+ * r4-r7,lr} como aloca ([sp]=id, [sp,#4]=n, [sp,#8]=idx residual), pop
+ * {r1,r2,r3,r4-r7,pc} @0x630b0 restaura; retorno r0 = r7.
+ *   - id < 0 (cmp r0,r7; blt @0x63028-2a) -> return 0 @0x630ae (r7 = 0
+ *     @0x63020).
+ *   - t = getItemInvenType(id) bl 0x62930 @0x6302c (r0 = id intacto);
+ *     switch @0x63030-6: MAX = *(u8*)*(GOT) (ldrb [r3] @0x63040/4a/54:
+ *     el ldrb cae en el START/max_size, NO en cur) y array = *(GOT):
+ *     0 -> max *(GOT 0x792f8 = 0x123b48) (ldr [pc,#0x78] @0x6303c -> W
+ *     0xfffff444 @0x630b8 + base r4 = W 0x16e8c @0x630b4 + pc 0x63028
+ *     @0x63024 = GOT base 0x79eb4), array *(GOT 0x792e8) (W 0xfffff434
+ *     @0x630bc @0x63042); 1 -> max *(GOT 0x794a8 = 0x122e06) (W
+ *     0xfffff5f4 @0x630c0 @0x63046), array *(GOT 0x7961c) (W 0xfffff768
+ *     @0x630c4 @0x6304c); 2 -> max *(GOT 0x79310 = 0x120644) (W
+ *     0xfffff45c @0x630c8 @0x63050), array *(GOT 0x79314) (W 0xfffff460
+ *     @0x630cc @0x63056); otro -> return 0 @0x6303a-ae.
+ *   - max = (s8)MAX (lsls/asrs @0x6305a-c); e = searchItemIdx(array,
+ *     max, id) bl 0x62784 @0x63062 (r0 = array @0x6305e, r1 = max,
+ *     r2 = id @0x63060); e < 0 (cmp r0,r7; blt @0x6306a-c) -> 0.
+ *   - b5 = (s8)ITEM_DATA[id*9 + 5] @0x6306e-7a (ldr [pc,#0x60] ->
+ *     W 0xfffff42c @0x630d0 = GOT 0x792e0; lsls id*8 + adds id @0x63072-4;
+ *     ldrsb [r3,#5] @0x63078-a).
+ *   - b5 != 0 (cmp r2,r7; bne @0x6307c-e) -> removeCopyItem(id) bl
+ *     0x62d60 @0x630a8 (adds r0,r5 @0x630a6; r1 = e residual) y r7 = 1
+ *     @0x630ac -> return 1.
+ *   - b5 == 0: rec = array + e*0x6a (muls @0x63080-4); cnt = (u16)rec[2]
+ *     ldrh @0x63086; n = [sp,#4] @0x63088; r7 = 1 YA @0x6308a; rec[2] =
+ *     (u16)(cnt - n) (subs/lsls/lsrs/strh @0x6308c-92); (s16) > 0 ->
+ *     return 1 @0x63098-ae; si no -> rec[2] = 0 (strh r2, r2 = b5 = 0
+ *     @0x6309c) + removeCopyItem(id) bl 0x62d60 @0x630a0 -> return 1.
+ *   - removeCopyItem @0x62d60 FALTANTE -> no-op (precedente u108).
+ *   - El asm NO toca cur (verificado 0x6301c..0x630b0). */
+int inven_remove_item(int id, int n)
+{
+    unsigned char *arr;
+    unsigned char max;
+    int e;
+    signed char b5;
+
+    if (id < 0)                         /* @0x63028-2a */
+        return 0;                       /* r7 = 0 @0x63020 */
+    switch (inven_get_item_inven_type(id)) {    /* bl 0x62930 @0x6302c */
+    case 0:
+        max = inven_main_max_size;      /* *(GOT 0x792f8) @0x6303c-40 */
+        arr = &inven_main[0][0];        /* *(GOT 0x792e8) @0x63042-58 */
+        break;
+    case 1:
+        max = inven_stuff_max_size;     /* *(GOT 0x794a8) @0x63046-4a */
+        arr = &inven_stuff[0][0];       /* *(GOT 0x7961c) @0x6304c-58 */
+        break;
+    case 2:
+        max = inven_card_max_size;      /* *(GOT 0x79310) @0x63050-4 */
+        arr = &inven_card[0][0];        /* *(GOT 0x79314) @0x63056-58 */
+        break;
+    default:
+        return 0;                       /* @0x6303a-ae */
+    }
+    e = inven_search_item_idx(arr, (signed char)max, id);
+                                            /* bl 0x62784 @0x63062 */
+    if (e < 0)                          /* cmp/blt @0x6306a-c */
+        return 0;
+    b5 = (signed char)ITEM_DATA[id * 9 + 5];    /* ldrsb @0x6307a */
+    if (b5 != 0) {                      /* cmp/bne @0x6307c-e */
+        /* bl 0x62d60(id, e) @0x630a8 — removeCopyItem PENDIENTE */
+        return 1;                       /* movs r7,#1 @0x630ac */
+    }
+    {
+        unsigned char *rec = arr + (unsigned)e * INVEN_RECORD_STRIDE;
+        short cnt = (short)((unsigned)rec[2] | ((unsigned)rec[3] << 8));
+        short rest = (short)((unsigned)(cnt - n) & 0xFFFFu);
+                                            /* @0x63086-92 */
+        rec[2] = (unsigned char)(rest & 0xFF);      /* strh @0x63092 */
+        rec[3] = (unsigned char)((rest >> 8) & 0xFF);
+        if (rest <= 0) {                /* cmp/bgt @0x63098-a */
+            rec[2] = 0;                 /* strh r2 (=0) @0x6309c */
+            rec[3] = 0;
+            /* bl 0x62d60(id, e) @0x630a0 — removeCopyItem PENDIENTE */
+        }
+    }
+    return 1;                           /* r7 = 1 @0x6308a */
+}

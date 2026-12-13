@@ -563,7 +563,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2deb4 | 0x3deb4 | `itemSelectPopupTouch2` | FALTANTE | — |
 | 0x65344 | 0x75344 | `itemUseFirstIdx` | FALTANTE | — |
 | 0x627ae | 0x727ae | `searchEmptyIdx` | PORTADA | inventory.c, inventory.h |
-| 0x62784 | 0x72784 | `searchItemIdx` | FALTANTE | — |
+| 0x62784 | 0x72784 | `searchItemIdx` | PORTADA | inventory.c, inventory.h |
 | 0x29e04 | 0x39e04 | `setDrawItemInfoStartY` | PORTADA | popup.c, popup.h, shop.c … |
 | 0x2cba0 | 0x3cba0 | `setDrawItemInfoStartY2` | PORTADA | ingamemenu.c, ingamemenu.h, shop.c … |
 | 0x64230 | 0x74230 | `setItem` | PORTADA | inventory.c, inventory.h, item.c … |
@@ -627,7 +627,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x65750 | 0x75750 | `moveItemInvenToStash` | FALTANTE | — |
 | 0x6537c | 0x7537c | `moveItemStashToInven` | FALTANTE | — |
 | 0x65178 | 0x75178 | `putItemToInven` | PORTADA | event.c, inventory.c, inventory.h … |
-| 0x6301c | 0x7301c | `removeItemFromInven` | PORTADA | event.c |
+| 0x6301c | 0x7301c | `removeItemFromInven` | PORTADA | inventory.c, inventory.h, shop.c (era stale: solo cita en event.c, sin cuerpo) |
 | 0x62f88 | 0x72f88 | `removeItemFromInvenUseIdx` | PORTADA | inventory.c, inventory.h, shop.c, shop.h, main.c |
 | 0x627d8 | 0x727d8 | `removeStashItem` | FALTANTE | — |
 | 0x4cf0c | 0x5cf0c | `saveGemData` | FALTANTE | — |

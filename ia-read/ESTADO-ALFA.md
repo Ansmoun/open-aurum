@@ -1,6 +1,33 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u108 COMPLETADA - port real removeItemFromInvenUseIdx
+Unidad actual: u109 COMPLETADA - port real removeItemFromInven
+@0x6301c..0x630b0 (inventory.c/inventory.h inven_remove_item; era
+"hook con registro" shop.c:7842 con SUBSISTEMAS stale "PORTADA
+event.c" sin cuerpo) + searchItemIdx @0x62784..0x627ae
+(inven_search_item_idx, era FALTANTE). Desensamblado capstone completo
++ pdc. searchItemIdx: bucle i = 0.., r4 = (s8)i cmp r1 (max) @0x6279e-a4,
+rid = (s16)rec[0] ldrsh @0x62790-2, cmp id @0x62794-6, (u8)(i+1)
+@0x62798-c, -1 @0x627a6. removeItemFromInven: id < 0 -> 0 @0x63028-2a;
+t = getItemInvenType bl 0x62930 @0x6302c; MAX = ldrb del START (GOT
+0x792f8/0x794a8/0x79310 = 0x123b48/0x122e06/0x120644; W 0xfffff444/
+0xfffff5f4/0xfffff45c @0x630b8/c0/c8), NO cur; array = *(GOT 0x792e8/
+0x7961c/0x79314; W 0xfffff434/0xfffff768/0xfffff460); GOT base r4 = W
+0x16e8c @0x630b4 + pc 0x63028 @0x63024 = 0x79eb4. e = searchItemIdx bl
+0x62784 @0x63062; e < 0 -> 0 @0x6306a-c. b5 = (s8)ITEM_DATA[id*9+5]
+@0x6306e-7a. b5 != 0 -> removeCopyItem(id, e) bl 0x62d60 @0x630a8
+(FALTANTE no-op) + return 1 @0x630ac SIN tocar count. b5 == 0: rec[2]
+= (u16)(cnt - n) strh @0x63086-92, r7 = 1 YA @0x6308a, (s16) > 0 ->
+1, si no rec[2] = 0 (strh r2 = 0 @0x6309c) + removeCopyItem bl 0x62d60
+@0x630a0 -> 1. pop @0x630b0 restaura r1/r2/r3 (id/n/idx). El asm NO
+toca cur. Wrapper u26_remove_item_from_inven llama la real (hook
+conservado SOLO para op legacy a2). Op CLI nuevo `inven rmitem` (id=,
+n=, m0/m1/m2= max por cat, s0/s1/s2= slots id:cnt; salida ret= y
+out0/1/2=). Espejo tests/inven_rmitem_test.py 10/10 verdes (guards
+neg_id/empty/max0, partial/to_zero/wrap_neg con b5=0, cat1 stuff,
+b5!=0 count intacto cat 0/2, item 7 con type 0x00 fuera de tabla ->
+cat (s8)0 = 0 y b5=1). Suite 102 tests 0 FALLA; make all 0 warnings;
+matriz 550/458.
+u108 COMPLETADA - port real removeItemFromInvenUseIdx
 @0x62f88..0x6300a (inventory.c/inventory.h inven_remove_item_use_idx;
 SUBSISTEMAS lo marcaba PORTADA solo por citas del caller, sin cuerpo:
 ahora FUNCION REAL). Desensamblado capstone completo + pdc. push

@@ -1570,6 +1570,100 @@ int main(int argc, char **argv)
         }
         return 0;
     }
+    if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "rmitem")) {
+        /* inven rmitem [k=v ...] - removeItemFromInven @ELF 0x6301c
+         * (u109). id= n= y estado del inventario real: m0=/m1=/m2= (max
+         * por cat 0/1/2) y s0=/s1=/s2= (lista id:cnt,id:cnt de slots).
+         * Salida ret= y out0=/out1=/out2= (pares id:cnt de los slots con
+         * id >= 0 tras la llamada; removeCopyItem @0x62d60 es no-op
+         * PENDIENTE, el count queda a 0 en el camino de agotado). */
+        int rid = 0, rn = 0;
+        int rmax[3] = {0, 0, 0};
+        unsigned char *rarr[3];
+        int rc, r_i, r_a;
+
+        rarr[0] = &inven_main[0][0];
+        rarr[1] = &inven_stuff[0][0];
+        rarr[2] = &inven_card[0][0];
+        memset(&inven_main[0][0], 0xff, sizeof inven_main);
+        memset(&inven_stuff[0][0], 0xff, sizeof inven_stuff);
+        memset(&inven_card[0][0], 0xff, sizeof inven_card);
+        inven_main_max_size = 0;
+        inven_main_cur_size = 0;
+        inven_stuff_max_size = 0;
+        inven_stuff_cur_size = 0;
+        inven_card_max_size = 0;
+        inven_card_cur_size = 0;
+        for (r_a = 4; r_a < argc; r_a++) {
+            const char *a = argv[r_a];
+            if (!strncmp(a, "id=", 3))
+                rid = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "n=", 2))
+                rn = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "m0=", 3))
+                rmax[0] = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "m1=", 3))
+                rmax[1] = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "m2=", 3))
+                rmax[2] = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "s0=", 3) || !strncmp(a, "s1=", 3) ||
+                     !strncmp(a, "s2=", 3)) {
+                int cat = a[1] - '0';
+                const char *p = a + 3;
+
+                while (*p) {
+                    int sid = (int)strtol(p, (char **)&p, 0);
+                    int scnt = 1;
+
+                    if (*p == ':') {
+                        p++;
+                        scnt = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (sid >= 0 && rmax[cat] > 0) {
+                        static int rs_slot[3];
+
+                        if (rs_slot[cat] < rmax[cat] &&
+                            rs_slot[cat] < 0x100) {
+                            unsigned char *rec =
+                                rarr[cat] + rs_slot[cat] * 0x6a;
+
+                            rec[0] = (unsigned char)(sid & 0xff);
+                            rec[1] = (unsigned char)((sid >> 8) & 0xff);
+                            rec[2] = (unsigned char)(scnt & 0xff);
+                            rec[3] = (unsigned char)((scnt >> 8) & 0xff);
+                            rs_slot[cat]++;
+                        }
+                    }
+                    if (*p == ',')
+                        p++;
+                    else
+                        break;
+                }
+            }
+        }
+        inven_main_max_size = (unsigned char)rmax[0];
+        inven_stuff_max_size = (unsigned char)rmax[1];
+        inven_card_max_size = (unsigned char)rmax[2];
+        rc = inven_remove_item(rid, rn);
+        printf("ret=%d\n", rc);
+        for (r_i = 0; r_i < 3; r_i++) {
+            int s_i, first = 1;
+
+            printf("out%d=", r_i);
+            for (s_i = 0; s_i < rmax[r_i]; s_i++) {
+                unsigned char *rec = rarr[r_i] + s_i * 0x6a;
+                int sid = (short)(rec[0] | (rec[1] << 8));
+                int scnt = (unsigned short)(rec[2] | (rec[3] << 8));
+
+                if (sid >= 0) {
+                    printf(first ? "%d:%d" : ",%d:%d", sid, scnt);
+                    first = 0;
+                }
+            }
+            printf("\n");
+        }
+        return 0;
+    }
     if (!strcmp(argv[2], "mystat")) {
         /* mystat <param2> <hardcore> <dpflag> <curmap> <nextmap> <tmpelem>
          *        <u2> <u12> <a6>

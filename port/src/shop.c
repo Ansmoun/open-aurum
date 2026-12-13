@@ -7857,9 +7857,9 @@ __attribute__((weak)) int inven_get_main_item_index(void)
     return (int)*inven_main_sel_ptr;    /* ldrsh [r3,#0] @0x2833c */
 }
 
-/* removeItemFromInven @0x6301c (bl @0x2b794): hook con registro. OJO:
- * SUBSISTEMAS.md lo marca "PORTADA event.c" pero no existe en port/src
- * (entrada stale); mientras tanto, hook. */
+/* removeItemFromInven @0x6301c (bl @0x2b794): u109 FUNCION REAL
+ * inven_remove_item (inventory.c). El hook queda SOLO para el op CLI
+ * legacy a2 (main.c); sin hook -> real. */
 static void u26_remove_item_from_inven(Shop *s, int id, int n)
 {
     s->rifn_count++;
@@ -7867,6 +7867,8 @@ static void u26_remove_item_from_inven(Shop *s, int id, int n)
     s->rifn_last_n = n;
     if (s->remove_item_from_inven)
         s->remove_item_from_inven(id, n);
+    else
+        (void)inven_remove_item(id, n);
 }
 
 /* removeCopyItem @0x62d60 (bl @0x2b826): A6 FALTANTE -> hook. */

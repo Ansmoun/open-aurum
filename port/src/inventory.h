@@ -109,4 +109,15 @@ int inven_put_item(int id, int count, int param_2);
  * resetSlotSumItemId @0x28548 (PENDIENTE, no-op). El asm NO toca cur. */
 int inven_remove_item_use_idx(int id, int n, int idx);
 
+/* searchItemIdx @0x62784 (u109): primer slot de [0, max) con id (s16)
+ * igual a id; -1 si no hay. */
+int inven_search_item_idx(const unsigned char *arr, int max, int id);
+
+/* removeItemFromInven @0x6301c (u109): busca el item con searchItemIdx
+ * sobre [0, max) del inventario de su tipo y resta n del count (u16);
+ * b5 != 0 o count que llega a <= 0 -> removeCopyItem @0x62d60
+ * (PENDIENTE, no-op) y count a 0. id < 0 / tipo invalido / no esta ->
+ * 0; si no, 1. El asm NO toca cur. */
+int inven_remove_item(int id, int n);
+
 #endif

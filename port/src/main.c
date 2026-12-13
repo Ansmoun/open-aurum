@@ -1338,13 +1338,8 @@ static void grp_dex_h(int id, int x, int y, int p3, int a, int b)
     inv_log("E%d,%d,%d,%d,%d,%d", id, x, y, p3, a, b);
 }
 
-/* hooks del CLI `shop deldraw` (u101): drawOkPopupBox (bl 0x28580,
- * FALTANTE en SUBSISTEMAS) y GL_DrawSubImageEX (bl 0x69668, 10 args). */
-static void dd_dopb_h(int x, int y)
-{
-    inv_log("O%d,%d", x, y);
-}
-
+/* hook del CLI `shop deldraw` (u101): GL_DrawSubImageEX (bl 0x69668,
+ * 10 args). */
 static void dd_gsx_h(int x, int y, int w, int h, int img, int srcx,
                      int srcy, int p8, int p9, int p10)
 {
@@ -8182,7 +8177,8 @@ int main(int argc, char **argv)
             s->forge_ops = dd_ops;
             s->forge_ops_cap = (int)sizeof dd_ops;
             s->forge_ops_n = 0;
-            s->draw_ok_popup_box = dd_dopb_h;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
             s->grp_set_color = inv_set_color;
             s->grp_set_scale = inv_set_scale;
             s->grp_fill_box = inv_fill_box;
@@ -8190,17 +8186,53 @@ int main(int argc, char **argv)
             s->grp_draw_sub_image_full = ccp_gsi9_h;
             s->grp_draw_sub_image_ex = dd_gsx_h;
             s->gl_draw_string = inv_draw_string;
+            s->draw_image_alphabet = ccp_dia_h;
+                                            /* drawOkPopupBox bl
+                                             * 0x28580 @0x28af8 es
+                                             * llamada 1:1 a
+                                             * shop_draw_ok_popup_box
+                                             * (u102) */
             shop_draw_delete_multi(s);
             printf("inv=%s\n", shop_inv_ops);
             printf("ops=%s\n", dd_ops);
-            printf("dopb=%d,%d,%d\n", s->dopb_count, s->dopb_last_x,
-                   s->dopb_last_y);
             printf("gdi5=%d gsi9=%d gsx=%d gsc=%d gfb=%d gss=%d"
-                   " fds=%d gds=%d noff=%d namebuf=%s\n",
+                   " fds=%d gds=%d gia=%d dgx=%d dgw=%d noff=%d"
+                   " namebuf=%s\n",
                    s->gdi5_count, s->gsi9_count, s->gsx_count,
                    s->gsc_count, s->gfb_count, s->gss_count,
-                   s->fds_count, s->gds_count, s->inv_name_last,
+                   s->fds_count, s->gds_count, s->gia_count,
+                   s->dgx_count, s->dgw_count, s->inv_name_last,
                    dd_namebuf);
+        } else if (!strcmp(fn, "okdraw")) {
+            /* shop okdraw [x= y= split=] - drawOkPopupBox @ELF 0x28580
+             * (u102). x=/y=: args del caller. split=: *(int*)0x1ec188
+             * (**GOT 0x79210). Salida inv= (U=drawGameUIBox 0x61670,
+             * W=drawGameUIWidthBox 0x61964, s=GRP_SetScale 0x69240,
+             * A=drawImageAlphabet 0x60998 con "OK" @0x74d76) +
+             * contadores. */
+            static int32_t ok_splitv;
+            int ok_x = 0, ok_y = 0;
+
+            ok_splitv = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "x=", 2))
+                    ok_x = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "y=", 2))
+                    ok_y = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    ok_splitv = (int32_t)strtol(a + 6, 0, 0);
+            }
+            s->ds_split = &ok_splitv;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->grp_set_scale = inv_set_scale;
+            s->draw_image_alphabet = ccp_dia_h;
+            shop_draw_ok_popup_box(s, ok_x, ok_y);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("dgx=%d dgw=%d gss=%d gia=%d\n", s->dgx_count,
+                   s->dgw_count, s->gss_count, s->gia_count);
         } else if (!strcmp(fn, "dmelting")) {
             /* shop dmelting [k=v ...] - drawForgeMelting @ELF
              * 0x411b8 (u21; incluye drawDarkBackground @0x401b4).

@@ -1,6 +1,33 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u101 COMPLETADA - port + golden de
+Unidad actual: u102 COMPLETADA - port + golden de drawOkPopupBox
+@0x28580..0x285d2 (shop.c/shop.h, shop_draw_ok_popup_box; antes
+FALTANTE en SUBSISTEMAS, ahora PORTADA). Caja OK compartida SIN
+ramas: r4 = W 0x50c7e @0x285d4 + pc 0x28592 = GOT 0x79210 (add r4,pc
+@0x2858e); ldr r4,[r4] @0x2859a = *(GOT 0x79210) = ptr 0x1ec188 del
+split; ldr r0,[r4] @0x285a0 = split. drawGameUIBox(x, y, 0xf0, 0xb4,
+0, 1) bl 0x61670 @0x28596 ([sp]=0 @0x28592, [sp,4]=1 @0x28594);
+drawGameUIWidthBox(split-0x28, y+0x93, 0x50, 0, 0x10) bl 0x61964
+@0x285ac (subs r0,#0x28 @0x285aa; adds r1,#0x93 @0x285a2; movs
+r2,#0x50 @0x285a6; movs r3,#0 @0x285a8; [sp]=0x10 @0x285a4);
+GRP_SetScale(0) bl 0x69240 @0x285b2; drawImageAlphabet("OK" @0x74d76
+(W 0x4c7b4 @0x285d8 + add r0,pc @0x285be, pc 0x285c2), split,
+y+0x97, 1, 0, 1, 0, 0) bl 0x60998 @0x285ca. Callers verificados
+(barrido BL de todo .text): 0x285fe, drawBuyMultiItemPopup @0x2884c
+(bl @0x28886) y drawDeleteMultiItemPopup @0x28ad8 (bl @0x28af8).
+Cambio estructural (precedente u99/u100): al existir la funcion
+real, el hook draw_ok_popup_box/dopb_* de u101 se ELIMINA y
+shop_draw_delete_multi llama shop_draw_ok_popup_box 1:1 (bl 0x28580
+@0x28af8); el golden de u101 (shop_deldraw_test.py) actualizado: el
+token O se sustituye por U/W/s/A y los contadores ganan gia/dgx/dgw
+(gss 4 -> 5). Op CLI nueva: shop okdraw (x/y/split), salidas inv=
+(U/W/s/A) + dgx/dgw/gss/gia. Espejo: tests/shop_okdraw_test.py
+(8 casos, incluye la geometria exacta del call de deldraw x=80,
+y=210, split=200). Suite completa 97 tests 0 FALLA; make all +
+make rayapp 0 warnings. Matriz: 550 portadas, 455 con golden (+1:
+drawOkPopupBox).
+
+Anterior: u101 COMPLETADA - port + golden de
 drawDeleteMultiItemPopup @0x28ad8..0x28c96 (shop.c/shop.h,
 shop_draw_delete_multi; companero del delete u100, mismo call-site
 handleItemInvenPopup @0x3e4ac bl 0x28ad8 @0x3e510). Secuencia recta

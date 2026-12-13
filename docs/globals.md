@@ -548,6 +548,7 @@ codigo/docs con al menos una linea de evidencia:
 | 0x6e | /* confirm (SCRWIDTH-0xf0, CY+0x6e, 200, 0x20): dialogImgNumber=0 + |
 | 0x70 | * confirma; u+0x70 era un campo distinto). El texto sale por |
 | 0x73 | fill_box_alpha(vp, cx - 0x1e, cy + 0x73, 0x96, 0x14, 0x000000, 0x7d); |
+| 0x74d76 | Tienda u102: string rodata "OK" dibujado por drawOkPopupBox @0x28580 via drawImageAlphabet bl 0x60998 @0x285ca (W 0x4c7b4 @0x285d8 + add r0,pc @0x285be, pc 0x285c2; args split, y+0x97, 1, 0, 1, 0, 0). El port lo pasa como literal "OK" via ds_image_alphabet. |
 | 0x75 | uitext_push(text, "Switch to Detail Map", cx + 0x2d, cy + 0x75, 4, |
 | 0x75dc4 | Tienda u100: string rodata ("KEY_STR_1911", borrado OK) pasada a setPopupInfo @0x2b334 por deleteMultiItemPopupKey @0x2c5e0 (add r2,pc @0x2c722 con 0x4969e del pool 0x2c768 + pc 0x2c726) y deleteMultiItemPopupTouch @0x2c770 (0x494f6 + pc 0x2c8ce @0x2c8ca-2); c = 0xfff9d7 (pools 0x2c76c/0x2c928), r0 = 0 (key) / res R4 (touch), r1 = -1 (rsbs), sp[0] = -1, sp[4] = 1. msg_1911 nuevo del port (port/src/shop.c). |
 | 0x75ed2 | M3 unidad 2: string rodata ("KEY_STR_1955") pasada a setPopupInfo @0x3b334: add r2,pc @0x308aa con pool 0x30910 (0x45624 + 0x308ae = 0x75ed2); c = 0xfff9d7 (pool 0x30914), sp[0] = -1 (rsbs), sp[4] = 4. (+1) |

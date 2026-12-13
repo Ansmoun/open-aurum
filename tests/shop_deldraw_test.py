@@ -13,7 +13,9 @@ del strcpy, id*0x2d) + namebuf contra el binario (CLI 'shop
 deldraw').
 
 Fuente: desensamblado capstone (port/src/shop.c u101). Estructura
-(secuencia recta, SIN ramas):
+(secuencia recta, SIN ramas). Nota u102: drawOkPopupBox bl 0x28580
+@0x28af8 es ahora llamada 1:1 a shop_draw_ok_popup_box (u102); sus 4
+draws (U/W/s/A con "OK") van al principio del log:
 - r6 = GOT 0x79eb4 (W 0x513d0 @0x28c98 + pc 0x28ae4); split =
   *(int*)0x1ec188 (**GOT 0x79210) @0x28ae2-e8; ybase = *(int*)
   0x1ec184 (**GOT 0x79214) @0x28aec-f0.
@@ -91,7 +93,21 @@ def mirror_deldraw(split, ybase, idv, qty, a44, a8c, a70, a74, a68,
     inv = []
     ops = []
 
-    inv.append("O%d,%d" % (split - 0x78, ybase - 0x5A))
+    ox = split - 0x78
+    oy = ybase - 0x5A
+    inv.append("U%d,%d,240,180,0,1" % (ox, oy))
+                                            # drawOkPopupBox bl 0x28580
+                                            # @0x28af8 (u102,
+                                            # shop_draw_ok_popup_box):
+                                            # UIBox(ox, oy, 0xf0,
+                                            # 0xb4, 0, 1)
+    inv.append("W%d,%d,80,0,16" % (split - 0x28, oy + 0x93))
+                                            # WidthBox(split-0x28,
+                                            # oy+0x93, 0x50, 0, 0x10)
+    inv.append("s0")                        # SetScale(0)
+    inv.append("A%d,%d" % (split, oy + 0x97))
+                                            # ImageAlphabet("OK",
+                                            # split, oy+0x97, 1,0,1,0,0)
     inv.append("I%d,%d,%d,0,1" % (a44, split + 0x5F, ybase - 0x52))
     inv.append("c16777215")
     inv.append("d%d,%d" % (split, ybase - 0x53))
@@ -120,15 +136,17 @@ def mirror_deldraw(split, ybase, idv, qty, a44, a8c, a70, a74, a68,
     return {
         "inv": ";".join(inv),
         "ops": "".join(ops),
-        "dopb": 1,
         "gdi5": 2,
         "gsi9": 1,
         "gsx": 4,
         "gsc": 4,
         "gfb": 1,
-        "gss": 4,
+        "gss": 5,
         "fds": 1,
         "gds": 2,
+        "gia": 1,
+        "dgx": 1,
+        "dgw": 1,
         "noff": noff,
         "name": name,
         "namebuf": namebuf,
@@ -144,9 +162,6 @@ def run_c(args):
             got["inv"] = line[4:]
         elif line.startswith("ops="):
             got["ops"] = line[4:]
-        elif line.startswith("dopb="):
-            d = line[5:].split(",")
-            got["dopb"] = (int(d[0]), int(d[1]), int(d[2]))
         elif line.startswith("gdi5="):
             counters, _, namebuf = line.partition("namebuf=")
             got["namebuf"] = namebuf
@@ -225,11 +240,8 @@ def main():
             bad.append("inv")
         if got.get("ops") != exp["ops"]:
             bad.append("ops")
-        if got.get("dopb") != (exp["dopb"], kw["split"] - 0x78,
-                               kw["ybase"] - 0x5A):
-            bad.append("dopb")
         for k in ("gdi5", "gsi9", "gsx", "gsc", "gfb", "gss", "fds",
-                  "gds", "noff", "namebuf"):
+                  "gds", "gia", "dgx", "dgw", "noff", "namebuf"):
             if got.get(k) != exp[k]:
                 bad.append(k)
         if bad:

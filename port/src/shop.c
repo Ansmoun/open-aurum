@@ -5330,6 +5330,48 @@ void shop_forge_draw_dark_background(Shop *s)
                                              * @0x40236 */
 }
 
+/* =================== drawOkPopupBox @0x28580 ==========================
+ * ELF 0x28580..0x285d2 (Ghidra 0x38580, u102). push {r4-r7, lr}; sub
+ * sp,#0x14. Caja OK compartida, SIN ramas: la llaman 0x285fe,
+ * drawBuyMultiItemPopup @0x2884c (bl 0x28580 @0x28886) y
+ * drawDeleteMultiItemPopup @0x28ad8 (bl 0x28580 @0x28af8). r4 = W
+ * 0x50c7e @0x285d4 + pc 0x28592 = GOT 0x79210 (add r4,pc @0x2858e);
+ * ldr r4,[r4] @0x2859a = *(GOT 0x79210) = ptr 0x1ec188 del split;
+ * ldr r0,[r4] @0x285a0 = split. */
+void shop_draw_ok_popup_box(Shop *s, int x, int y)
+{
+    int split = s->ds_split ? (int)*s->ds_split : 0;
+                                            /* ldr r4,[r4] @0x2859a;
+                                             * ldr r0,[r4] @0x285a0 */
+
+    ds_ui_box(s, x, y, 0xf0, 0xb4, 0, 1);   /* movs r2,#0xf0 @0x2858a;
+                                             * movs r3,#0xb4 @0x2858c;
+                                             * [sp]=0 @0x28592; [sp,4]=1
+                                             * @0x28594; bl 0x61670
+                                             * @0x28596 */
+    ds_ui_width_box(s, split - 0x28, y + 0x93, 0x50, 0, 0x10);
+                                            /* ldr r0,[r4] @0x285a0;
+                                             * subs r0,#0x28 @0x285aa;
+                                             * adds r1,#0x93 @0x285a2;
+                                             * movs r2,#0x50 @0x285a6;
+                                             * movs r3,#0 @0x285a8;
+                                             * [sp]=0x10 @0x285a4; bl
+                                             * 0x61964 @0x285ac */
+    inv_set_scale(s, 0);                    /* adds r0,r5(0) @0x285b0;
+                                             * bl 0x69240 @0x285b2 */
+    ds_image_alphabet(s, "OK", split, y + 0x97);
+                                            /* str "OK" @0x74d76 (W
+                                             * 0x4c7b4 @0x285d8 + add
+                                             * r0,pc @0x285be, pc
+                                             * 0x285c2) @0x285b6-be;
+                                             * adds r2,#0x97 @0x285c0;
+                                             * movs r3,#1 @0x285bc; [sp]
+                                             * =0 [sp,4]=1 [sp,8]=0
+                                             * [sp,0xc]=0 @0x285c2-c8
+                                             * (fijos en el helper);
+                                             * bl 0x60998 @0x285ca */
+}
+
 /* =================== drawDeleteMultiItemPopup @0x28ad8 =================
  * ELF 0x28ad8..0x28c96 (Ghidra 0x38ad8, u101). push {r4-r7, lr}; sub
  * sp,#0x2c. GOT base r6 = 0x79eb4 (ldr [pc,#0x1bc] @0x28ada = W
@@ -5340,17 +5382,6 @@ void shop_forge_draw_dark_background(Shop *s)
  * Sustitucion documentada (UB evitado, mismo criterio que el norec de
  * u100): rec NULL -> id 0 (el original desreferenciaria rec[0] en
  * 0x28b28 sin comprobacion). */
-
-/* drawOkPopupBox bl 0x28580 (FALTANTE en SUBSISTEMAS): hook de
- * registro (u101). */
-static void ds_ok_popup_box(Shop *s, int x, int y)
-{
-    s->dopb_count++;
-    s->dopb_last_x = x;
-    s->dopb_last_y = y;
-    if (s->draw_ok_popup_box)
-        s->draw_ok_popup_box(x, y);
-}
 
 /* GL_DrawSubImageEX bl 0x69668 (u101): img + 5 args de pila
  * ([sp]=img, [sp,4]=srcx, [sp,8]=srcy, [sp,0xc]=p8, [sp,0x10]=p9,
@@ -5431,10 +5462,12 @@ void shop_draw_delete_multi(Shop *s)
                                             /* ldrsb +3 @0x28b8c; muls
                                              * r2,r3,r2 (0x12) @0x28b92 */
 
-    ds_ok_popup_box(s, split - 0x78, ybase - 0x5a);
+    shop_draw_ok_popup_box(s, split - 0x78, ybase - 0x5a);
                                             /* subs r0,#0x78 @0x28aee;
                                              * subs r1,#0x5a @0x28af4;
-                                             * bl 0x28580 @0x28af8 */
+                                             * bl 0x28580 @0x28af8
+                                             * (u102: llamada 1:1 a la
+                                             * funcion real portada) */
     ds_image_full(s, img44, split + 0x5f, ybase - 0x52, 0, 1);
                                             /* adds r1,#0x5f @0x28b04;
                                              * subs r2,#0x52 @0x28b06;

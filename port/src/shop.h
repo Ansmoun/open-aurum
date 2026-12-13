@@ -438,12 +438,6 @@ struct Shop {
                                               * si *(u8*)0x10673c != 0) */
     int sinv_count;
     int sinv_last_a;
-    void (*draw_ok_popup_box)(int x, int y); /* bl 0x28580 (u101:
-                                              * drawOkPopupBox, FALTANTE
-                                              * en SUBSISTEMAS) */
-    int dopb_count;
-    int dopb_last_x;
-    int dopb_last_y;
     void (*grp_draw_sub_image_ex)(int x, int y, int w, int h, int img,
                                   int srcx, int srcy, int p8, int p9,
                                   int p10); /* bl 0x69668 (u101) */
@@ -1376,6 +1370,15 @@ void shop_delete_multi_key(Shop *s);
  * si ret != 0; play(0x1b,0) siempre. Call-site real: bl 0x3e514.
  * Contador dmt_count dentro de la funcion. */
 void shop_delete_multi_touch(Shop *s);
+
+/* drawOkPopupBox @ELF 0x28580..0x285d2 (u102): caja OK compartida
+ * (llamada por 0x285fe, drawBuyMultiItemPopup @0x28886 y
+ * drawDeleteMultiItemPopup @0x28af8). drawGameUIBox(x, y, 0xf0,
+ * 0xb4, 0, 1) bl 0x61670; drawGameUIWidthBox(split - 0x28, y +
+ * 0x93, 0x50, 0, 0x10) bl 0x61964 (split = *(int*)0x1ec188, **GOT
+ * 0x79210); GRP_SetScale(0) bl 0x69240; drawImageAlphabet("OK"
+ * @0x74d76, split, y + 0x97, 1, 0, 1, 0, 0) bl 0x60998. */
+void shop_draw_ok_popup_box(Shop *s, int x, int y);
 
 /* drawDeleteMultiItemPopup @ELF 0x28ad8..0x28c96 (u101): dibujo del
  * popup de borrado multiple; call-site real handleItemInvenPopup

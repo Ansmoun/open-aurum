@@ -79,6 +79,9 @@ static const void *g_leader_slot;
 /* ---- modo unidad 3 (inGameMenuCharInfoTouch @0x40918) ---- */
 static unsigned char g_touch[0x20];
 
+/* ---- modo unidad 4 (inGameMenuHelpKey @0x36194 / HelpTouch @0x36218) ---- */
+static unsigned char g_mode_106978;
+
 static int run_touch_mode(int argc, char **argv)
 {
     InGameMenu *m;
@@ -190,6 +193,93 @@ static int run_key_mode(int argc, char **argv)
     return 0;
 }
 
+/* ingm helpkey <bkey> <kc> <cur(10ea3d)> <status>
+ *   inyectables de inGameMenuHelpKey @0x36194; el cursor es el byte
+ *   0x10ea3d (GOT 0x796fc) y el cierre llama change(7,0)+play(0x1c,0). */
+static int run_help_key_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[4], i;
+
+    if (argc != 6) {
+        fprintf(stderr, "uso: %s helpkey bkey kc cur status\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 4; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[0] < 0 || v[0] > 0xff || v[2] < 0 || v[2] > 0xff ||
+        v[3] < 0 || v[3] > 0xff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    g_bkey_1066f8 = (unsigned char)v[0];
+    g_keycode_1066f4 = v[1];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->bkey_1066f8 = &g_bkey_1066f8;
+    m->keycode_1066f4 = &g_keycode_1066f4;
+    m->g_10ea3d = (uint8_t)v[2];
+    m->in_game_status = (uint8_t)v[3];
+
+    ingamemenu_help_key(m);
+
+    printf("a3d=%u\n", m->g_10ea3d);
+    printf("play=%d,%d,%d\n", m->play_count, m->last_play_id,
+           m->last_play_flag);
+    printf("pre=%d status=%d popup_type=%d eddc=%d\n", m->in_game_pre_status,
+           m->in_game_status, m->popup_type, m->g_10eddc);
+    ingamemenu_free(m);
+    return 0;
+}
+
+/* ingm helptouch <tx> <ty> <tstate> <cur> <mode(106978)> <scrw>
+ *   inyectables de inGameMenuHelpTouch @0x36218; CX/CY fijos por el
+ *   driver (480/320 como SCRWIDTH por defecto del binario); SCRWIDTH
+ *   parametrizable para la caja 3. */
+static int run_help_touch_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[6], i;
+
+    if (argc != 8) {
+        fprintf(stderr, "uso: %s helptouch tx ty tstate cur mode scrw\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 6; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[2] < 0 || v[2] > 0xff || v[3] < 0 || v[3] > 0xff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < 0 || v[5] > 0xffff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    memset(g_touch, 0, sizeof g_touch);
+    *(int *)(g_touch + 0) = v[0];
+    *(int *)(g_touch + 4) = v[1];
+    g_touch[0x10] = (unsigned char)v[2];
+    g_mode_106978 = (unsigned char)v[4];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->touch_1066d0 = g_touch;
+    m->mode_106978 = &g_mode_106978;
+    m->g_10ea3d = (uint8_t)v[3];
+    m->scrwidth = v[5];
+
+    ingamemenu_help_touch(m);
+
+    printf("a3d=%u\n", m->g_10ea3d);
+    printf("play=%d,%d,%d\n", m->play_count, m->last_play_id,
+           m->last_play_flag);
+    printf("pre=%d status=%d popup_type=%d eddc=%d\n", m->in_game_pre_status,
+           m->in_game_status, m->popup_type, m->g_10eddc);
+    ingamemenu_free(m);
+    return 0;
+}
+
 static int hexval(char c)
 {
     if (c >= '0' && c <= '9')
@@ -210,6 +300,10 @@ int main(int argc, char **argv)
         return run_key_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "touch") == 0)
         return run_touch_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "helpkey") == 0)
+        return run_help_key_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "helptouch") == 0)
+        return run_help_touch_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

@@ -668,3 +668,112 @@ void ingamemenu_charinfo_touch(InGameMenu *m)
     }
     /* default: epilogo @0x30986 (pop), sin efecto. */
 }
+
+/* ---- unidad 4: inGameMenuHelpKey @0x36194 + inGameMenuHelpTouch
+ *      @0x36218 (ELF; Ghidra 0x46194/0x46218) -------------------------- */
+
+/* inGameMenuHelpKey @0x36194 (ELF; push {r3, lr}).
+ * Gate: **(0x1066f8) bKey ldrb+cmp @0x3619c..a2; 0 -> epilogo @0x36206.
+ * kc = **(0x1066f4) int @0x361a6..a8. Arbol adds/beq/bgt @0x361aa..c8:
+ *   kc == -3        -> pagina abajo @0x361cc
+ *   kc == 0x34      -> pagina abajo @0x361cc (cmp #0x34 beq @0x361be..c0)
+ *   kc == 0x36      -> pagina arriba @0x361de
+ *   kc == -4        -> pagina arriba @0x361de (adds #4; bne @0x361b8..ba)
+ *   kc == 0x30      -> cerrar ayuda @0x361f6
+ *   kc == -0x10     -> cerrar ayuda @0x361f6 (adds #0x10 beq @0x361b4..b6)
+ *   resto           -> epilogo @0x36206, sin efecto.
+ * Pagina abajo @0x361cc..f2 (cursor = byte 0x10ea3d via GOT 0x796fc):
+ *   cur == 0 -> 0x24; si no cur-1 (u8 @0x361ee..f0). El maximo 0x24 es
+ *   FIJO en la via de tecla (sin mirar el byte 0x106978).
+ * Pagina arriba @0x361de..f2: cur == 0x24 -> 0; si no cur+1 (u8).
+ * Cerrar @0x361f6..02: changeInGameMenu(7, 0) bl 0x2cbb0 @0x361fa +
+ *   play(0x1c, 0) bl 0x58a20 @0x36202. */
+void ingamemenu_help_key(InGameMenu *m)
+{
+    int kc;
+
+    if (m->bkey_1066f8 == NULL || *m->bkey_1066f8 == 0)
+        return;                             /* beq 0x36206 @0x361a2 */
+    if (m->keycode_1066f4 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    kc = *m->keycode_1066f4;                /* ldr @0x361a8 */
+
+    if (kc == -3 || kc == 0x34) {           /* @0x361ac/0x361be..c0 */
+        /* @0x361d6: beq (==0) -> 0x24; si no cur-1 @0x361da. */
+        m->g_10ea3d = (m->g_10ea3d == 0) ? 0x24
+                                         : (uint8_t)(m->g_10ea3d - 1);
+        return;                             /* b 0x36206 @0x361f4 */
+    }
+    if (kc == 0x36 || kc == -4) {           /* @0x361c2/0x361b8..ba */
+        /* @0x361e8: beq (==0x24) -> 0; si no cur+1 @0x361ec. */
+        m->g_10ea3d = (m->g_10ea3d == 0x24) ? 0
+                                            : (uint8_t)(m->g_10ea3d + 1);
+        return;
+    }
+    if (kc == 0x30 || kc == -0x10) {        /* @0x361c6..ca/0x361b4..b6 */
+        ingamemenu_change(m, 7, 0);         /* r1 = 0 @0x361f8..fa */
+        do_play(m, 0x1c, 0);                /* r1 = 0 @0x36200..02 */
+        return;
+    }
+    /* default: epilogo @0x36206 (pop), sin efecto. */
+}
+
+/* inGameMenuHelpTouch @0x36218 (ELF; push {r4,r5,r6,r7,lr}; sub sp,#0x14).
+ * t = getTouchEvent bl 0x22e24 @0x3621c (struct touch *(0x1066d0));
+ * readyTouchPress bl 0x22d60 @0x36234 -> (t[0x10] != 0); != 0 -> epilogo
+ * @0x362e6 (bne @0x3623a). Layout: CX = *(int*)0x1ec188 (GOT 0x79210,
+ * [sp+8] @0x3622c), CY = *(int*)0x1ec184 (GOT 0x79214, r4 @0x36232),
+ * SCRWIDTH = *(int*)0x1ec190 (GOT 0x791f8 @0x362b8..be).
+ * Tres cajas isTouchInBox @0x22fac (w/h por pila):
+ *   caja 1 @0x36250: (CX-0x41, CY+0x56, 0x2d, 0x2d) -> pagina abajo:
+ *     max = (byte 0x106978 ldrb @0x3625c == 1) ? 0x24 : 0x23 @0x36264..6c;
+ *     cur != 0 -> cur-1 @0x36272..6, si no max (strb @0x36278).
+ *   caja 2 @0x3628a: (CX+0x14, CY+0x56, 0x2d, 0x2d) -> pagina arriba:
+ *     cur == (byte 0x106978 == 1 ? 0x24 : 0x23) @0x362a0..ac -> 0
+ *     (r7 = 0 por el subs de la caja 1 @0x36254); si no cur+1 @0x362ae..2.
+ *   caja 3 @0x362ca: (SCRWIDTH-0x1f, 0, 0x1f, 0x1f) -> cerrar:
+ *     changeInGameMenu(7, 0) bl 0x2cbb0 @0x362d6 + play(0x1c, 0)
+ *     bl 0x58a20 @0x362e2 (r1 = r4 = 0).
+ * default: epilogo @0x362e6 (pop), sin efecto. */
+void ingamemenu_help_touch(InGameMenu *m)
+{
+    const uint8_t *t;
+    int x, y, cx, cy, cur, mode;
+
+    if (m->touch_1066d0 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    t = m->touch_1066d0;
+    x = (int)((const uint32_t *)t)[0];      /* ldr r0,[r5] @0x36242/7e */
+    y = (int)((const uint32_t *)t)[1];      /* ldr r1,[r5,#4] @0x36244/80 */
+    if (t[0x10] != 0)
+        return;                             /* bne 0x362e6 @0x3623a */
+    if (m->mode_106978 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    cx = m->screen_a;                       /* [sp+8] @0x3622c */
+    cy = m->screen_b;                       /* r4 @0x36232 */
+    mode = *m->mode_106978;                 /* ldrb @0x3625c/0x3629a */
+
+    cur = m->g_10ea3d;
+    if (touch_in_box(x, y, cx - 0x41, cy + 0x56, 0x2d, 0x2d) != 0) {
+        /* @0x36264..78: r2 = (mode==1) ? 0x24 : 0x23; cur != 0 -> cur-1. */
+        int n = (mode == 1) ? 0x24 : 0x23;
+
+        if (cur != 0)
+            n = (int)(uint8_t)(cur - 1);    /* subs/lsls/lsrs @0x36272..6 */
+        m->g_10ea3d = (uint8_t)n;           /* strb @0x36278 */
+        return;                             /* b 0x362e6 @0x3627a */
+    }
+    if (touch_in_box(x, y, cx + 0x14, cy + 0x56, 0x2d, 0x2d) != 0) {
+        /* @0x362a0..b4: cur == max -> 0 (r7=0); si no cur+1 (u8). */
+        if (!((mode == 1) ? cur != 0x24 : cur != 0x23))
+            m->g_10ea3d = 0;                /* strb r7 (=0) @0x362b4 */
+        else
+            m->g_10ea3d = (uint8_t)(cur + 1); /* adds @0x362ae..b2 */
+        return;
+    }
+    if (touch_in_box(x, y, m->scrwidth - 0x1f, 0, 0x1f, 0x1f) != 0) {
+        ingamemenu_change(m, 7, 0);         /* r1 = r4 = 0 @0x362d4..d6 */
+        do_play(m, 0x1c, 0);                /* r1 = r4 = 0 @0x362e0..e2 */
+    }
+    /* default: epilogo @0x362e6 (pop), sin efecto. */
+}

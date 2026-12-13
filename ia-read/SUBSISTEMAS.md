@@ -134,8 +134,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x41f80 | 0x51f80 | `drawInGameMenuSetSystem` | FALTANTE | — |
 | 0x30738 | 0x40738 | `inGameMenuCharInfoKey` | PORTADA | ingamemenu.c, ingamemenu.h, main.c … |
 | 0x30918 | 0x40918 | `inGameMenuCharInfoTouch` | PORTADA | ingamemenu.c, ingamemenu.h, main.c |
-| 0x36194 | 0x46194 | `inGameMenuHelpKey` | FALTANTE | — |
-| 0x36218 | 0x46218 | `inGameMenuHelpTouch` | FALTANTE | — |
+| 0x36194 | 0x46194 | `inGameMenuHelpKey` | PORTADA (u125: ingamemenu.c ingamemenu_help_key; gate **0x1066f8 bKey @0x361a2 + kc **0x1066f4 @0x361a8; arbol adds/beq/bgt @0x361aa-c8: -3/0x34 -> pagina abajo @0x361cc (cur==0 -> 0x24, si no cur-1 u8; max 0x24 FIJO sin mirar 0x106978), 0x36/-4 -> pagina arriba @0x361de (cur==0x24 -> 0, si no cur+1), 0x30/-0x10 -> cerrar: changeInGameMenu(7,0) bl 0x2cbb0 @0x361fa + play(0x1c,0) bl 0x58a20 @0x36202; resto sin efecto; GOT 0x79eb4: 0x796fc->0x10ea3d cursor, 0x79254->0x1066f8, 0x79258->0x1066f4) | ingamemenu.c, ingamemenu.h |
+| 0x36218 | 0x46218 | `inGameMenuHelpTouch` | PORTADA (u125: ingamemenu.c ingamemenu_help_touch; getTouchEvent bl 0x22e24 @0x3621c + readyTouchPress bl 0x22d60 @0x36234 (t[0x10]!=0 -> epilogo); CX=*(int*)0x1ec188 [sp+8] @0x3622c, CY=*(int*)0x1ec184 r4 @0x36232, SCRWIDTH=*(int*)0x1ec190 @0x362be; 3 cajas isTouchInBox @0x22fac: caja1 @0x36250 (CX-0x41, CY+0x56, 0x2d, 0x2d) -> cur = (byte 0x106978 ldrb @0x3625c ==1 ? 0x24 : 0x23) si cur==0, si no cur-1; caja2 @0x3628a (CX+0x14, CY+0x56, 0x2d, 0x2d) -> cur == (mode==1?0x24:0x23) ? 0 (r7=0 del subs @0x36254) : cur+1; caja3 @0x362ca (SCRWIDTH-0x1f, 0, 0x1f, 0x1f) -> changeInGameMenu(7,0) bl 0x2cbb0 @0x362d6 + play(0x1c,0) bl 0x58a20 @0x362e2; GOT 0x793e8->0x106978 (byte 0 de la int que dialog.c usa como close_timer2), 0x796fc->0x10ea3d) | ingamemenu.c, ingamemenu.h |
 | 0x3d09c | 0x4d09c | `inGameMenuLostMemoryKey` | FALTANTE | — |
 | 0x3d1b4 | 0x4d1b4 | `inGameMenuLostMemoryTouch` | FALTANTE | — |
 | 0x3b5c8 | 0x4b5c8 | `inGameMenuSelectKey` | FALTANTE | — |

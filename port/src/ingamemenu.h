@@ -173,6 +173,10 @@ struct InGameMenu {
      * en el original son dobles indirecciones GOT (**slot). */
     const uint8_t *bkey_1066f8;  /* **(0x1066f8): byte bKey (0 = sin tecla) */
     const int *keycode_1066f4;   /* **(0x1066f4): int keyCode */
+    const uint8_t *mode_106978;  /* **(0x106978): byte leido con ldrb en
+                                  * inGameMenuHelpTouch @0x36258/0x36292
+                                  * (la misma global int que dialog.c usa
+                                  * como close_timer2; aqui solo su byte 0). */
     const void *unit_index_11181c; /* contenido de 0x11181c: ptr a word
                                     * cuyo [0] es la unit lider
                                     * (ldr r2,[r3] @0x307ec). */
@@ -262,5 +266,7 @@ void ingamemenu_charinfo_key(InGameMenu *m);
 
 /* inGameMenuCharInfoTouch @0x40918 (Ghidra; ELF 0x30918), unidad 3. */
 void ingamemenu_charinfo_touch(InGameMenu *m);
+void ingamemenu_help_key(InGameMenu *m);
+void ingamemenu_help_touch(InGameMenu *m);
 
 #endif

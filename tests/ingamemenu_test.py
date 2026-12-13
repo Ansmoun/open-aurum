@@ -242,6 +242,66 @@ def mirror_touch(tx, ty, tstate, scrw, pts, status):
     }
 
 
+# ------------------------------------------- unidad 4: HelpKey @0x36194 /
+#                                             HelpTouch @0x36218
+def run_helpkey(bkey, kc, cur, status):
+    args = [BIN, "helpkey", str(bkey), str(kc), str(cur), str(status)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (bkey, kc, cur, r.stderr)
+    return r.stdout
+
+
+def mirror_helpkey(bkey, kc, cur, status):
+    """Espejo 1:1 de inGameMenuHelpKey @ELF 0x36194."""
+    g = st_new([0] * 10)
+    g["status"] = u8(status)
+    plays = []
+    a3d = cur
+    if bkey != 0:                                # @0x361a2
+        if kc in (-3, 0x34):                     # abajo @0x361cc
+            a3d = 0x24 if cur == 0 else u8(cur - 1)
+        elif kc in (-4, 0x36):                   # arriba @0x361de
+            a3d = 0 if cur == 0x24 else u8(cur + 1)
+        elif kc in (-0x10, 0x30):                # cerrar @0x361f6
+            mirror_change(g, 7, 0, [0] * 10, bytes(0xB0))
+            plays.append([1, 0x1c, 0])           # play(0x1c,0) @0x36202
+    return {"a3d": a3d,
+            "play": plays[0] if plays else [0, 0, 0],
+            "pre": g["pre"], "status": g["status"],
+            "popup_type": g["popup"], "eddc": g["eddc"]}
+
+
+def run_helptouch(tx, ty, tstate, cur, mode, scrw):
+    args = [BIN, "helptouch", str(tx), str(ty), str(tstate), str(cur),
+            str(mode), str(scrw)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (tx, ty, tstate, r.stderr)
+    return r.stdout
+
+
+def mirror_helptouch(tx, ty, tstate, cur, mode, scrw):
+    """Espejo 1:1 de inGameMenuHelpTouch @ELF 0x36218. CX=SCREEN_A,
+    CY=SCREEN_B (defaults del binario 480/320); caja3 y0 = 0."""
+    g = st_new([0] * 10)
+    plays = []
+    a3d = cur
+    if tstate == 0:                              # readyTouchPress @0x3623a
+        if touch_in_box(tx, ty, SCREEN_A - 0x41, SCREEN_B + 0x56,
+                        0x2d, 0x2d) != 0:        # caja1 @0x36250
+            a3d = (0x24 if mode == 1 else 0x23) if cur == 0 else u8(cur - 1)
+        elif touch_in_box(tx, ty, SCREEN_A + 0x14, SCREEN_B + 0x56,
+                          0x2d, 0x2d) != 0:      # caja2 @0x3628a
+            mx = 0x24 if mode == 1 else 0x23
+            a3d = 0 if cur == mx else u8(cur + 1)
+        elif touch_in_box(tx, ty, scrw - 0x1f, 0, 0x1f, 0x1f) != 0:
+            mirror_change(g, 7, 0, [0] * 10, bytes(0xB0))  # @0x362d6
+            plays.append([1, 0x1c, 0])           # play(0x1c,0) @0x362e2
+    return {"a3d": a3d,
+            "play": plays[0] if plays else [0, 0, 0],
+            "pre": g["pre"], "status": g["status"],
+            "popup_type": g["popup"], "eddc": g["eddc"]}
+
+
 # ------------------------------------------- unidad 2: CharInfoKey @0x40738
 def run_key(bkey, kc, a3e, e98b, tab, stats, pts, status):
     args = ([BIN, "key", str(bkey), str(kc), str(a3e), str(e98b), str(tab)] +
@@ -806,6 +866,101 @@ def main():
         tx, ty, tstate, scrw, pts, status = case
         got = parse(run_touch(tx, ty, tstate, scrw, pts, status))
         exp = mirror_touch(tx, ty, tstate, scrw, pts, status)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # 10) unidad 4a: inGameMenuHelpKey @0x36194 (ELF 0x36194)
+    HKEY = [
+        # bkey=0: retorno inmediato @0x361a2
+        (0, -3, 5, 7),
+        (0, 0x30, 5, 7),
+        # pagina abajo (-3 / 0x34): wrap 0 -> 0x24, normal, 0x24 -> 0x23
+        (1, -3, 0, 7),
+        (1, 0x34, 5, 7),
+        (1, -3, 0x24, 7),
+        (1, 0x34, 1, 7),
+        # pagina arriba (0x36 / -4): wrap 0x24 -> 0, normal, wrap u8 0xff -> 0
+        (1, 0x36, 0x24, 7),
+        (1, -4, 0, 7),
+        (1, 0x36, 0x23, 7),
+        (1, -4, 0xff, 7),
+        # cerrar (0x30 / -0x10): change(7,0) + play(0x1c,0); a3d intacto
+        (1, 0x30, 5, 9),
+        (1, -0x10, 0x24, 7),
+        (1, 0x30, 0, 0x25),
+        # default: sin efecto
+        (1, 1, 5, 7),
+        (1, 0x33, 5, 7),
+        (1, -5, 5, 7),
+        (1, -2, 5, 7),
+        (1, 0x35, 5, 7),
+    ]
+    for case in HKEY:
+        bkey, kc, cur, status = case
+        got = parse(run_helpkey(bkey, kc, cur, status))
+        exp = mirror_helpkey(bkey, kc, cur, status)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # 11) unidad 4b: inGameMenuHelpTouch @0x36218 (ELF 0x36218)
+    #     caja1 = (480-0x41, 320+0x56, 0x2d, 0x2d);
+    #     caja2 = (480+0x14, 320+0x56, 0x2d, 0x2d);
+    #     caja3 = (scrwidth-0x1f, 0, 0x1f, 0x1f)
+    CX, CY = 480, 320
+    HTOUCH = [
+        # estado != 0: sin efecto
+        (CX - 0x41 + 5, CY + 0x56 + 5, 1, 5, 0, 480),
+        # caja1: interior, 4 bordes exactos y fuera por cada lado
+        (CX - 0x41 + 5, CY + 0x56 + 5, 0, 5, 0, 480),
+        (CX - 0x41, CY + 0x56, 0, 0, 0, 480),
+        (CX - 0x41 + 0x2d, CY + 0x56 + 0x2d, 0, 3, 1, 480),
+        (CX - 0x41 + 0x2d, CY + 0x56, 0, 5, 0, 480),
+        (CX - 0x41, CY + 0x56 + 0x2d, 0, 5, 0, 480),
+        (CX - 0x42, CY + 0x56 + 5, 0, 5, 0, 480),
+        (CX - 0x41 + 0x2e, CY + 0x56 + 5, 0, 5, 0, 480),
+        (CX - 0x41 + 5, CY + 0x55, 0, 5, 0, 480),
+        (CX - 0x41 + 5, CY + 0x56 + 0x2e, 0, 5, 0, 480),
+        # caja1: cur=0 -> max depende del byte 0x106978 (0 -> 0x23, 1 -> 0x24)
+        (CX - 0x41 + 5, CY + 0x56 + 5, 0, 0, 0, 480),
+        (CX - 0x41 + 5, CY + 0x56 + 5, 0, 0, 1, 480),
+        (CX - 0x41 + 5, CY + 0x56 + 5, 0, 0, 2, 480),
+        # caja2: interior, bordes y fuera; wrap en max (mode 0 y 1) y u8
+        (CX + 0x14 + 5, CY + 0x56 + 5, 0, 5, 0, 480),
+        (CX + 0x14, CY + 0x56, 0, 5, 0, 480),
+        (CX + 0x14 + 0x2d, CY + 0x56 + 0x2d, 0, 5, 0, 480),
+        (CX + 0x14 + 0x2e, CY + 0x56 + 5, 0, 5, 0, 480),
+        (CX + 0x13, CY + 0x56 + 5, 0, 5, 0, 480),
+        (CX + 0x14 + 5, CY + 0x55, 0, 5, 0, 480),
+        (CX + 0x14 + 5, CY + 0x56 + 0x2e, 0, 5, 0, 480),
+        (CX + 0x14 + 5, CY + 0x56 + 5, 0, 0x23, 0, 480),
+        (CX + 0x14 + 5, CY + 0x56 + 5, 0, 0x24, 1, 480),
+        (CX + 0x14 + 5, CY + 0x56 + 5, 0, 0x24, 0, 480),
+        (CX + 0x14 + 5, CY + 0x56 + 5, 0, 0x23, 1, 480),
+        (CX + 0x14 + 5, CY + 0x56 + 5, 0, 0xff, 0, 480),
+        # caja1 y caja2 solapan? no: cajas disjuntas en x; punto de caja2
+        # con cur distinto
+        (CX + 0x14, CY + 0x56 + 0x2d, 0, 1, 0, 480),
+        # caja3: interior, bordes exactos y fuera (x0 = scrwidth-0x1f, y0=0)
+        (480 - 0x1f + 5, 5, 0, 5, 0, 480),
+        (480 - 0x1f, 0, 0, 5, 0, 480),
+        (480 - 1, 0x1f, 0, 5, 0, 480),
+        (480 - 0x1f, 0x1f, 0, 5, 0, 480),
+        (480 - 0x20, 5, 0, 5, 0, 480),
+        (480, 5, 0, 5, 0, 480),
+        (480 - 0x1f + 5, -1, 0, 5, 0, 480),
+        (480 - 0x1f + 5, 0x20, 0, 5, 0, 480),
+        # caja3 con scrwidth distinta
+        (320 - 0x1f + 3, 3, 0, 5, 0, 320),
+        (320 - 0x20, 3, 0, 5, 0, 320),
+        # fuera de las tres: sin efecto
+        (200, 100, 0, 5, 0, 480),
+        # estado != 0 dentro de caja3: sin efecto (gate antes de cajas)
+        (480 - 0x1f, 0, 0x40, 5, 0, 480),
+    ]
+    for case in HTOUCH:
+        tx, ty, tstate, cur, mode, scrw = case
+        got = parse(run_helptouch(tx, ty, tstate, cur, mode, scrw))
+        exp = mirror_helptouch(tx, ty, tstate, cur, mode, scrw)
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 

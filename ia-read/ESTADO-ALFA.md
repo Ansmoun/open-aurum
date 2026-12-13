@@ -1,6 +1,30 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u124 COMPLETADA - port real handleReadData
+Unidad actual: u125 COMPLETADA - port real inGameMenuHelpKey @0x36194
++ inGameMenuHelpTouch @0x36218 (ingamemenu.c/ingamemenu.h
+ingamemenu_help_key / ingamemenu_help_touch). Fase 0 de ambas antes de
+portar: desensamblado capstone completo (key @0x36194..0x36208,
+touch @0x36218..0x362e8), GOT base 0x79eb4, externos ya PORTADA
+(getTouchEvent 0x22e24, readyTouchPress 0x22d60, isTouchInBox
+0x22fac, changeInGameMenu 0x2cbb0, play 0x58a20, saveOption 0x49914
+no usada aqui). Key 1:1: gate bKey **0x1066f8 @0x361a2, kc
+**0x1066f4 @0x361a8; -3/0x34 pagina abajo (cur==0 -> 0x24 FIJO sin
+mirar 0x106978, si no cur-1 u8 @0x361ee-f0); 0x36/-4 pagina arriba
+(cur==0x24 -> 0, si no cur+1); 0x30/-0x10 cerrar: change(7,0)
+bl 0x2cbb0 @0x361fa + play(0x1c,0) bl 0x58a20 @0x36202. Touch 1:1:
+3 cajas isTouchInBox @0x22fac (w/h por pila): caja1 @0x36250
+(CX-0x41, CY+0x56, 0x2d, 0x2d) con max = (byte 0x106978==1 ? 0x24 :
+0x23) @0x36264-6c; caja2 @0x3628a (CX+0x14, ...) con wrap a 0 via
+r7=0 del subs @0x36254; caja3 @0x362ca (SCRWIDTH-0x1f, 0, 0x1f,
+0x1f) -> change(7,0) @0x362d6 + play(0x1c,0) @0x362e2. Global
+nueva en InGameMenu: mode_106978 (byte 0 de la int 0x106978 que
+dialog.c usa como close_timer2). Golden: modos helpkey/helptouch en
+tests/ingamemenu_golden.c + espejos mirror_helpkey/mirror_helptouch
+en tests/ingamemenu_test.py (56 casos nuevos; 397 checks OK).
+Suite dorada 0 FALLA; make all + make rayapp 0 warnings.
+Pendiente del bloque: drawInGameMenuHelp @0x3eb28 (draw, regla 4 [G]).
+
+Unidad previa: u124 COMPLETADA - port real handleReadData
 @0x21360..0x2251c (save.c/save.h save_handle_read_data;
 save_make_temp_data_buffer de 0x6b24c publicada) + golden driver
 tests/u124_readdata_golden.c (551 lineas, hooks H_* instrumentados)

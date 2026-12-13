@@ -1090,6 +1090,139 @@ static int run_itouch_mode(int argc, char **argv)
     return 0;
 }
 
+/* ---- unidad 11 (inGameMenuEquipItemKey @0x3571c /
+ * inGameMenuEquipItemTouch @0x36034): tabla s16 modelada con g_eq_tab
+ * llena del byte inyectado v (cada ldrsh lee (v<<8)|v, negativo si v >=
+ * 0x80); cursor 0x10ea3e, store 0x10ea58, dispatcher 0x10eddc, ciclo
+ * 0x10e98b; SIN gate 0x10ea3b; hook getItemList @0x643b4 con contador. */
+static int16_t g_eq_tab[0x4600];
+static int g_eq_gil_count, g_eq_gil_arg;
+
+static void stub_eq_get_item_list(int n)
+{
+    g_eq_gil_count++;
+    g_eq_gil_arg = n;
+}
+
+static void print_state_eq(InGameMenu *m)
+{
+    print_state_ii(m);
+    printf("gil=%d,%d\n", g_eq_gil_count, g_eq_gil_arg);
+}
+
+/* ingm eqkey <bkey> <kc> <cur> <eddc> <v> <e98b>
+ *   cur: 0x10ea3e; eddc: 0x10eddc; e98b: ciclo 0x10e98b; v: byte
+ *   llenado de la tabla s16 (item id). */
+static int run_eqkey_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[6], i;
+
+    if (argc != 8) {
+        fprintf(stderr, "uso: %s eqkey bkey kc cur eddc v e98b\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 6; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[0] < 0 || v[0] > 0xff || v[2] < 0 || v[2] > 0xff ||
+        v[3] < 0 || v[3] > 0xff || v[4] < 0 || v[4] > 0xff ||
+        v[5] < 0 || v[5] > 0xff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    g_bkey_1066f8 = (unsigned char)v[0];
+    g_keycode_1066f4 = v[1];
+    g_eq_gil_count = 0;
+    g_eq_gil_arg = -1;
+    memset(g_eq_tab, 0, sizeof g_eq_tab);
+    {
+        unsigned b = (unsigned)v[4] & 0xff;
+        int16_t s = (int16_t)((unsigned short)((b << 8) | b));
+        int k;
+        for (k = 0; k < 0x4600; k++)
+            g_eq_tab[k] = s;
+    }
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->bkey_1066f8 = &g_bkey_1066f8;
+    m->keycode_1066f4 = &g_keycode_1066f4;
+    m->g_10ea3e = (uint8_t)v[2];
+    m->g_10eddc = v[3];
+    m->g_10e98b = (uint8_t)v[5];
+    m->g_11e872 = &g_eq_tab[0x1a80];
+    m->button_info_window_key = stub_biwindow_key;
+    m->button_info_window_touch2 = stub_biwindow_touch2;
+    m->set_popup_type = stub_popup;
+    m->get_item_list = stub_eq_get_item_list;
+
+    ingamemenu_equipitem_key(m);
+    print_state_eq(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
+/* ingm eqtouch <tx> <ty> <tstate> <cur> <eddc> <v>
+ *   pantalla fija del original: 0x1ec188 = 480, 0x1ec190 = 480
+ *   (cierre x0 = 480-0x28, y0 = 0). */
+static int run_eqtouch_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[6], i;
+
+    if (argc != 8) {
+        fprintf(stderr, "uso: %s eqtouch tx ty tstate cur eddc v\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 6; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[2] < 0 || v[2] > 0xff || v[3] < 0 || v[3] > 0xff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < 0 || v[5] > 0xff ||
+        v[0] < -0x8000 || v[0] > 0x7fff || v[1] < -0x8000 ||
+        v[1] > 0x7fff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    memset(g_touch, 0, sizeof g_touch);
+    *(int *)(g_touch + 0) = v[0];
+    *(int *)(g_touch + 4) = v[1];
+    g_touch[0x10] = (unsigned char)v[2];
+    g_eq_gil_count = 0;
+    g_eq_gil_arg = -1;
+    memset(g_eq_tab, 0, sizeof g_eq_tab);
+    {
+        unsigned b = (unsigned)v[5] & 0xff;
+        int16_t s = (int16_t)((unsigned short)((b << 8) | b));
+        int k;
+        for (k = 0; k < 0x4600; k++)
+            g_eq_tab[k] = s;
+    }
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->touch_1066d0 = g_touch;
+    m->g_10ea3e = (uint8_t)v[3];
+    m->g_10eddc = v[4];
+    m->g_11e872 = &g_eq_tab[0x1a80];
+    m->screen_a = 480;
+    m->screen_b = 320;
+    m->scrwidth = 480;
+    m->scrheight = 320;
+    m->button_info_window_key = stub_biwindow_key;
+    m->button_info_window_touch2 = stub_biwindow_touch2;
+    m->set_popup_type = stub_popup;
+    m->get_item_list = stub_eq_get_item_list;
+
+    ingamemenu_equipitem_touch(m);
+    print_state_eq(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     InGameMenu *m;
@@ -1127,6 +1260,10 @@ int main(int argc, char **argv)
         return run_ikey_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "itouch") == 0)
         return run_itouch_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "eqkey") == 0)
+        return run_eqkey_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "eqtouch") == 0)
+        return run_eqtouch_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

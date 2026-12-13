@@ -225,6 +225,18 @@ struct InGameMenu {
     const int16_t *g_120646;     /* cardItemInven @0x120646 (GOT
                                   * 0x79314); array tab d=2 */
 
+    /* inyectables de la unidad 11 (inGameMenuEquipItemKey @0x3571c /
+     * inGameMenuEquipItemTouch @0x36034). GOT base 0x79eb4 resuelta con
+     * pyelftools: 0xfffff70c @0x3589c/@0x360cc -> slot 0x795c0 ->
+     * 0x11e872 (inventario de equipo, records de 0x6a bytes; lectura
+     * ldrsh [base + 0x6a*(s8)cur] @0x358aa/@0x360d4). Cursor 0x10ea3e
+     * (GOT 0x796f0), store 0x10ea58 (GOT 0x79624), dispatcher 0x10eddc
+     * (GOT 0x79704) y ciclo 0x10e98b (GOT 0x79728) ya existen; SIN gate
+     * 0x10ea3b en esta unidad. */
+    const int16_t *g_11e872;     /* equipItemInven @0x11e872 (GOT
+                                  * 0x795c0); id de item (s16), structs
+                                  * de 0x6a bytes */
+
     int box[6];                  /* m_stUIBoxArea @0x10eac0 */
     int btn[9];                  /* m_stUIButtonArea @0x10ea9c */
     int select_index;            /* 0x10ea98 m_nSelectIndex */
@@ -303,6 +315,12 @@ struct InGameMenu {
                                   * PORTADA; key 0x31 @0x35684 con r0 = 0
                                   * @0x354d6 y touch sort @0x35df6 con r0
                                   * = [sp,0x14] = 0) */
+
+    /* hooks de la unidad 11 (bl directos en @0x3571c/@0x36034) */
+    void (*get_item_list)(int n);  /* @0x643b4 (shop.c, getItemList;
+                                  * confirm @0x358b0 y touch @0x360da
+                                  * con r0 = (s8)cur residual del
+                                  * ldrsb/extension de signo) */
 
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
@@ -444,5 +462,10 @@ void ingamemenu_skilltree_touch(InGameMenu *m);
  * inGameMenuItemInvenTouch @0x35d14 (Ghidra 0x45d14), unidad 10. */
 void ingamemenu_iteminven_key(InGameMenu *m);
 void ingamemenu_iteminven_touch(InGameMenu *m);
+
+/* inGameMenuEquipItemKey @0x3571c (Ghidra 0x4571c) +
+ * inGameMenuEquipItemTouch @0x36034 (Ghidra 0x46034), unidad 11. */
+void ingamemenu_equipitem_key(InGameMenu *m);
+void ingamemenu_equipitem_touch(InGameMenu *m);
 
 #endif

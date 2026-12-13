@@ -2794,6 +2794,340 @@ def main():
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 
+    # unidad 11: inGameMenuEquipItemKey @0x3571c + Touch @0x36034 (ELF).
+    # Tabla s16 0x11e872 inyectada LLENA del byte v (cada ldrsh lee
+    # (v<<8)|v, negativo si v >= 0x80); cursor 0x10ea3e, store 0x10ea58,
+    # dispatcher 0x10eddc, ciclo 0x10e98b; SIN gate 0x10ea3b. sy =
+    # 0x10eaf8 (0x29e04, confirm del key), scroll = 0x10eaf0 (0x2cba0,
+    # cola del touch); play(0x1b,0) en TODAS las rutas de hit/cierre.
+    EQ_BASE = 0x11E872
+
+    def eq_new(w, cur, e98b=0):
+        g = ii_new(0, w, 0, 0, 0, 0)
+        g["e98b"] = u8(e98b)                 # 0x10e98b (ciclo 0x23)
+        g["a3e"] = u8(cur)                   # 0x10ea3e cursor
+        g["gil"] = [0, -1]                   # hook 0x643b4 (count, arg)
+        return g
+
+    def eq_out(g):
+        exp = ii_out(g)
+        exp.update({"gil": g["gil"]})
+        return exp
+
+    EQKEY_UP_TBL = [4, 4, 4, 6, 8, 8, 10, 6]      # @0x357ba
+    EQKEY_DOWN_TBL = [6, 10, 8, 8, 6, 4, 4, 4]    # @0x357e6
+    EQTOUCH_TBL = [-32, 0, 32, -32, 0, 32, 1, 5]  # @0x777e8 (s8)
+
+    def run_eqkey(bkey, kc, cur, w, v, e98b):
+        args = [BIN, "eqkey", str(bkey), str(kc), str(cur), str(w),
+                str(v), str(e98b)]
+        r = subprocess.run(args, capture_output=True, text=True)
+        assert r.returncode == 0, (bkey, kc, cur, w, r.stderr)
+        return r.stdout
+
+    def mirror_eqkey(bkey, kc, cur, w, v, e98b):
+        """Espejo 1:1 de inGameMenuEquipItemKey @ELF 0x3571c. Dispatcher
+        0x10eddc @0x35726 SIN gate 0x10ea3b; gate bKey 0x1066f8
+        @0x3573c-46; UP/DOWN via tablas case_uqi @0x357ba/@0x357e6 (store
+        comun @0x35900); LEFT/RIGHT con mascaras 0xe0/0x18 y rotaciones
+        ciclicas 0->2/1->0/2->1 y 0->1/1->2/2->0 + swap 3<->4 (binario:
+        idioma subs/sbcs @0x35832-3a y @0x3587a-80); confirm v<0 ->
+        getItemList + popup 0xb + play(0x1b,0), v>=0 -> eddc=1 + binfo +
+        sy 0x29e04 + ptr + play; cierre change(0x1c,0)+play(0x1c,0);
+        0x23 ciclo e98b 0->1->2->0."""
+        g = eq_new(w, cur, e98b)
+        val = i16((u8(v) << 8) | u8(v))
+        plays = []
+        if g["eddc"] == 1:                   # cmp/beq @0x35726-2a
+            g["biwk"] = 1                    # bl 0x350f4 @0x35736
+            return eq_out(g)
+        if g["eddc"] not in (0, 2):          # cmp/beq/b @0x3572c-34
+            return eq_out(g)
+        if bkey == 0:                        # ldrb/cmp/bne @0x35740-6
+            return eq_out(g)
+        g["eddc"] = 0                        # movs r1,#0 + str @0x3574a-c
+        if kc == 0x23:                       # @0x358f0
+            if g["e98b"] == 2:               # ldrb/cmp/bne @0x358f4-fe
+                g["e98b"] = 0                # strb r1 (=0) @0x358fa
+            else:
+                g["e98b"] = u8(g["e98b"] + 1)    # adds + strb
+                # @0x358fe-900
+            return eq_out(g)
+        if kc in (-1, 0x32):                 # UP @0x357a6
+            c = g["a3e"]
+            if c > 7:                        # lsls/asrs/cmp/bls
+                                             # @0x357ac-b4
+                return eq_out(g)
+            off = EQKEY_UP_TBL[c]            # bl 0x6e990 + tbl @0x357ba
+            if off == 4:
+                c += 5                       # adds r2,#5 @0x357c2
+            elif off == 6:
+                c -= 3                       # subs r2,#3 @0x357c6
+            elif off == 8:
+                c -= 2                       # subs r2,#2 @0x357ca
+            else:
+                c = 1                        # movs r2,#1 @0x357ce
+            g["a3e"] = u8(c)                 # strb @0x35900
+        elif kc in (-2, 0x38):               # DOWN @0x357d2
+            c = g["a3e"]
+            if c > 7:                        # @0x357d8-e0
+                return eq_out(g)
+            off = EQKEY_DOWN_TBL[c]          # bl 0x6e990 + tbl @0x357e6
+            if off == 4:
+                c -= 5                       # subs r2,#5 @0x357ee
+            elif off == 6:
+                c += 3                       # adds r2,#3 @0x357f2
+            elif off == 8:
+                c += 2                       # adds r2,#2 @0x357f6
+            else:
+                c = 6                        # movs r2,#6 @0x357fa
+            g["a3e"] = u8(c)                 # strb @0x35900
+        elif kc in (-3, 0x34):               # LEFT @0x357fe
+            c = g["a3e"]
+            if c > 7:                        # cmp/bls @0x35806-a
+                return eq_out(g)
+            if (1 << c) & 0xE0:              # tst 0xe0 @0x35816
+                c = 7 if c == 5 else u8(c - 1)   # @0x35840-4a
+            elif (1 << c) & 0x18:            # tst 0x18 @0x3581c
+                c = 4 - (c - 3)              # idioma @0x35832-3a
+            else:
+                c = 2 if c == 0 else u8(c - 1)   # @0x35820-30
+            g["a3e"] = u8(c)                 # strb @0x3584c/@0x3583c
+        elif kc in (-4, 0x36):               # RIGHT @0x35850
+            c = g["a3e"]
+            if c > 7:                        # cmp/bhi @0x35858-5c
+                return eq_out(g)
+            if (1 << c) & 0xE0:              # tst 0xe0 @0x35866
+                c = 5 if c == 7 else u8(c + 1)   # @0x35886-90
+            elif (1 << c) & 0x18:            # ands 0x18 @0x3586c
+                c = 4 - (c - 3)              # idioma @0x3587a-80
+            else:
+                c = 0 if c == 2 else u8(c + 1)   # @0x35870-90
+            g["a3e"] = u8(c)                 # strb @0x35892/@0x35882
+        elif kc in (-5, 0x35):               # confirmar @0x35896
+            if val < 0:                      # cmp/bge @0x358ac-b0
+                g["gil"] = [g["gil"][0] + 1, s8(g["a3e"])]
+                                             # bl 0x643b4 @0x358b0
+                g["popup"] = 0xB             # bl 0x29e14 @0x358b6
+                plays.append((0x1B, 0))      # @0x358da-ea
+                ss_plays(g, plays)
+                return eq_out(g)
+            g["eddc"] = 1                    # movs r3,#1 + str @0x358bc-be
+            g["binfo"] = 0                   # bl 0x29b5c @0x358c2
+            g["sy"] = 0x3E                   # bl 0x29e04 @0x358c8
+            g["ptr"] = EQ_BASE + 0x6A * s8(g["a3e"])    # @0x358ce-d8
+            plays.append((0x1B, 0))          # @0x358da-ea
+            ss_plays(g, plays)
+        elif kc in (-0x10, 0x30):            # cerrar @0x358de
+            mirror_change(g, 0x1C, 0, [0] * 10, bytes(0xB0))    # @0x358e2
+            plays.append((0x1C, 0))          # bl 0x58a20 @0x358ea
+            ss_plays(g, plays)
+        return eq_out(g)
+
+    # 24) unidad 11: inGameMenuEquipItemKey @0x3571c
+    def eqkey_case(**kw):
+        base = dict(bkey=1, kc=-1, cur=2, w=0, v=5, e98b=0)
+        base.update(kw)
+        return (base["bkey"], base["kc"], base["cur"], base["w"],
+                base["v"], base["e98b"])
+
+    EQKEY = [
+        # dispatcher w==1 -> biwk (antes del gate bKey)
+        eqkey_case(w=1),
+        eqkey_case(w=1, bkey=0),
+        # w fuera de {0,1,2}: sin efecto
+        eqkey_case(w=3),
+        eqkey_case(w=0xff),
+        # gate bKey == 0
+        eqkey_case(w=2, bkey=0),
+        # w==2 pasa el dispatcher; eddc pasa a 0
+        eqkey_case(w=2),
+        # UP: tabla @0x357ba; cur 0..7 -> [5,6,7,0,2,3,1,4]
+        eqkey_case(cur=0),
+        eqkey_case(cur=1),
+        eqkey_case(cur=2),
+        eqkey_case(cur=3),
+        eqkey_case(cur=4),
+        eqkey_case(cur=5),
+        eqkey_case(cur=6),
+        eqkey_case(cur=7),
+        eqkey_case(cur=8),
+        eqkey_case(cur=0xff),
+        eqkey_case(kc=0x32, cur=7),
+        # DOWN: tabla @0x357e6; cur 0..7 -> [3,6,4,5,7,0,1,2]
+        eqkey_case(kc=-2, cur=0),
+        eqkey_case(kc=-2, cur=1),
+        eqkey_case(kc=-2, cur=2),
+        eqkey_case(kc=-2, cur=3),
+        eqkey_case(kc=-2, cur=4),
+        eqkey_case(kc=-2, cur=5),
+        eqkey_case(kc=-2, cur=6),
+        eqkey_case(kc=-2, cur=7),
+        eqkey_case(kc=0x38, cur=8),
+        # LEFT: 0->2, 1->0, 2->1; swap 3<->4; 5->7, 6->5, 7->6
+        eqkey_case(kc=-3, cur=0),
+        eqkey_case(kc=-3, cur=1),
+        eqkey_case(kc=-3, cur=2),
+        eqkey_case(kc=-3, cur=3),
+        eqkey_case(kc=-3, cur=4),
+        eqkey_case(kc=-3, cur=5),
+        eqkey_case(kc=-3, cur=6),
+        eqkey_case(kc=-3, cur=7),
+        eqkey_case(kc=0x34, cur=8),
+        # RIGHT: 0->1, 1->2, 2->0; swap 3<->4; 5->6, 6->7, 7->5
+        eqkey_case(kc=-4, cur=0),
+        eqkey_case(kc=-4, cur=1),
+        eqkey_case(kc=-4, cur=2),
+        eqkey_case(kc=-4, cur=3),
+        eqkey_case(kc=-4, cur=4),
+        eqkey_case(kc=-4, cur=5),
+        eqkey_case(kc=-4, cur=6),
+        eqkey_case(kc=-4, cur=7),
+        eqkey_case(kc=0x36, cur=8),
+        # confirmar: v<0 -> getItemList + popup 0xb + play; v>=0 -> cola
+        eqkey_case(kc=-5),
+        eqkey_case(kc=-5, v=0x80),
+        eqkey_case(kc=-5, v=0xff),
+        eqkey_case(kc=0x35, cur=7, v=0x80),
+        eqkey_case(kc=-5, cur=0x80),
+        # cerrar: change(0x1c,0) + play(0x1c,0)
+        eqkey_case(kc=-0x10),
+        eqkey_case(kc=0x30),
+        # 0x23 ciclo e98b 0->1->2->0
+        eqkey_case(kc=0x23, e98b=0),
+        eqkey_case(kc=0x23, e98b=1),
+        eqkey_case(kc=0x23, e98b=2),
+        eqkey_case(kc=0x23, e98b=3),
+        eqkey_case(kc=0x23, e98b=0xff),
+        # kc no mapeado (0x2a no existe en esta unidad)
+        eqkey_case(kc=7),
+        eqkey_case(kc=0x2a),
+    ]
+    for case in EQKEY:
+        got = parse(run_eqkey(*case))
+        exp = mirror_eqkey(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    def run_eqtouch(tx, ty, tstate, cur, w, v):
+        args = [BIN, "eqtouch", str(tx), str(ty), str(tstate),
+                str(cur), str(w), str(v)]
+        r = subprocess.run(args, capture_output=True, text=True)
+        assert r.returncode == 0, (tx, ty, tstate, cur, r.stderr)
+        return r.stdout
+
+    def mirror_eqtouch(tx, ty, tstate, cur, w, v):
+        """Espejo 1:1 de inGameMenuEquipItemTouch @ELF 0x36034. Loop
+        i = 0..8 salta i==4 @0x36052-4; cajas (0x29*(i%3) + 0x43 +
+        tbl(i) - 5, 0x2c*(i/3) + 0x3c, 0x22, 0x28) con tbl @0x777e8 (s8,
+        solo i=3 -> -32 e i=5 -> +32); idx = (i <= 4) ? i : i-1
+        @0x3608a-2; hit: cursor+ptr ANTES del check, v<0 -> getItemList +
+        popup 0xb, v>=0 -> eddc=1 + binfo + scroll 0x2cba0 + ptr, SIEMPRE
+        play(0x1b,0); cierre (480-0x28, 0, 0x28, 0x28) -> pp=4 + change +
+        play; miss -> eddc==1 y v>=0 -> biwt2(480+0xa, 0x1e) SIN play."""
+        g = eq_new(w, cur)
+        val = i16((u8(v) << 8) | u8(v))
+        plays = []
+        if tstate != 0:                      # readyTouchPress @0x36042
+            return eq_out(g)
+        for i in range(9):                   # @0x3604e-0x3610c
+            if i == 4:                       # hueco central @0x36052-4
+                continue
+            tbl = EQTOUCH_TBL[i] if 0 <= i - 3 <= 2 else 0
+                                             # (u32)(i-3) <= 2 @0x36058-66
+            bx = 0x29 * (i % 3) + 0x43 + tbl # @0x36072-7c
+            by = 0x2C * (i // 3) + 0x3C      # @0x36086-98
+            idx = i if i <= 4 else i - 1     # @0x3608a-92
+            if touch_in_box(tx, ty, bx - 5, by, 0x22, 0x28) != 0:
+                g["a3e"] = u8(idx)           # strb @0x360ba-c0
+                g["ptr"] = EQ_BASE + 0x6A * s8(idx)     # @0x360ca-d2
+                if val < 0:                  # cmp/bge @0x360d6-da
+                    g["gil"] = [g["gil"][0] + 1, s8(idx)]
+                                             # bl 0x643b4 @0x360da
+                    g["popup"] = 0xB         # bl 0x29e14 @0x360e0
+                    plays.append((0x1B, 0))  # @0x36136-3a
+                    ss_plays(g, plays)
+                    return eq_out(g)
+                g["eddc"] = 1                # movs r2,#1 @0x360e8-ee
+                g["binfo"] = 0               # bl 0x29b5c @0x360f0
+                g["scroll"] = 0x3E           # bl 0x2cba0 @0x360f6
+                g["ptr"] = EQ_BASE + 0x6A * s8(g["a3e"])
+                                             # @0x360fa-04
+                plays.append((0x1B, 0))      # @0x36136-3a
+                ss_plays(g, plays)
+                return eq_out(g)
+        if touch_in_box(tx, ty, 480 - 0x28, 0, 0x28, 0x28) != 0:
+                                             # cierre @0x3610e-20
+            g["pp"] = 4                      # bl 0x22850 @0x3612a
+            mirror_change(g, 0x1C, 0, [0] * 10, bytes(0xB0))
+                                             # bl 0x2cbb0 @0x36132
+            plays.append((0x1B, 0))          # @0x36136-3a
+            ss_plays(g, plays)
+            return eq_out(g)
+        if g["eddc"] != 1:                   # cmp/bne @0x36140-8
+            return eq_out(g)
+        if val < 0:                          # cmp/blt @0x3615e-60
+            return eq_out(g)
+        g["biwt2"] = [1, 480 + 0xA, 0x1E]    # bl 0x35924 @0x3616c
+        return eq_out(g)
+
+    # 25) unidad 11: inGameMenuEquipItemTouch @0x36034
+    def eqtouch_case(tx, ty, **kw):
+        base = dict(tstate=0, cur=2, w=0, v=5)
+        base.update(kw)
+        return (tx, ty, base["tstate"], base["cur"], base["w"],
+                base["v"])
+
+    EQTOUCH = [
+        # estado != 0: sin efecto
+        eqtouch_case(70, 70, tstate=1),
+        # grid 3x3 con hueco central: cajas (62,60) (103,60) (144,60)
+        # (30,104) [i=3] (176,104) [i=5] (62,148) (103,148) (144,148)
+        eqtouch_case(70, 70),
+        eqtouch_case(110, 70),
+        eqtouch_case(150, 70),
+        eqtouch_case(40, 110),
+        eqtouch_case(180, 110),
+        eqtouch_case(70, 150),
+        eqtouch_case(110, 150),
+        eqtouch_case(150, 150),
+        # bordes exactos de la caja i=0 (x 62..96, y 60..100)
+        eqtouch_case(62, 60),
+        eqtouch_case(96, 100),
+        eqtouch_case(61, 60),
+        eqtouch_case(97, 60),
+        eqtouch_case(96, 101),
+        # caja i=3 (x 30..64, y 104..144): idx 3
+        eqtouch_case(30, 104),
+        eqtouch_case(64, 144),
+        # caja i=5 (x 176..210, y 104..144): idx 4
+        eqtouch_case(176, 104),
+        eqtouch_case(210, 144),
+        # hueco central i=4 (x ~103..137, y 104..144): sin efecto
+        eqtouch_case(120, 120),
+        # hit con v < 0: cursor+ptr SI, getItemList + popup + play
+        eqtouch_case(70, 70, v=0x80),
+        eqtouch_case(40, 110, v=0xff),
+        # hit con eddc previo: la caja manda antes de biwt2
+        eqtouch_case(70, 70, w=1),
+        # cierre (x 452..492, y 0..40): pp=4 + change + play(0x1b)
+        eqtouch_case(452, 0, w=1),
+        eqtouch_case(492, 40, w=1),
+        eqtouch_case(493, 40, w=1),
+        eqtouch_case(452, 41, w=1),
+        eqtouch_case(451, 0, w=1),
+        # rama biwt2: eddc==1 y v >= 0 (SIN play)
+        eqtouch_case(300, 200, w=1),
+        eqtouch_case(300, 200, w=1, v=0x80),
+        eqtouch_case(300, 200, w=0),
+        eqtouch_case(300, 200, w=2),
+    ]
+    for case in EQTOUCH:
+        got = parse(run_eqtouch(*case))
+        exp = mirror_eqtouch(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
     print("ingamemenu golden: %d checks OK" % checks)
     return 0
 

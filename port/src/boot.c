@@ -375,6 +375,35 @@ void boot_golden_run_load(const char *assets_root, int load_type, int frames,
     canvas_free(vp);
 }
 
+/* Golden CLI del logo (golden u95): handleLogo @0x38db4 via drawViolence
+ * @0x3a7f0 (hold 3000 ms) / drawOddyArtsLogo @0x38e3c (hold 2000 ms,
+ * setLoadType(0) al completar el fade-out). Linea "LOGO f playStatus
+ * menuStatus paso total logoStatus logoAlpha" por frame (internos del
+ * logo visibles, a diferencia del STATE de bootrun). */
+void boot_golden_run_logo(const char *assets_root, int load_type, int frames)
+{
+    Canvas *vp = canvas_new(1, 1);
+    UiTextList text;
+    Boot *b;
+    int f;
+    uitext_clear(&text);
+    b = boot_init(assets_root, NULL);
+    if (!b) {
+        printf("ERR boot_init\n");
+        canvas_free(vp);
+        return;
+    }
+    set_load_type(b, load_type);
+    for (f = 0; f < frames; f++) {
+        boot_frame(b, vp, &text);
+        printf("LOGO %d %d %d %d %d %d %d\n", f, b->game_play_status,
+               b->game_menu_status, b->paso, b->total,
+               boot_get_logo_status(&b->logo_status), b->logo_alpha);
+    }
+    boot_free(b);
+    canvas_free(vp);
+}
+
 /* drawGameTitle @0x38ee0: fases sobre el counter 0x10ede8. */
 static void draw_game_title(Boot *b, Canvas *vp, UiTextList *text)
 {

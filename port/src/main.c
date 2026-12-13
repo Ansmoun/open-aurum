@@ -1361,6 +1361,7 @@ int main(int argc, char **argv)
                         "      %s <assets_root> warstat <hp> <hpmax> <mp> <mpmax> <t88> <t8c> <lvl> <charIdx> <tick> <status> (drawWarStat @0x5bfd4)\n"
                         "      %s <assets_root> loadstatus <w> <h> <paso> <total> <out.ppm> (drawLoadStatus @0x32a00)\n"
                         "      %s <assets_root> bootrun <loadType> <frames> [confirm_at] (setLoadType @0x32884 + updateLoad @0x32b90)\n"
+                        "      %s <assets_root> bootlogo <loadType> <frames> (handleLogo @0x38db4 via drawViolence/drawOddyArtsLogo)\n"
                         "      %s <assets_root> combo rdstr rcnt=<n> rbuf=<hex> [rpos=<n>] (readDataString @0x59c60)\n"
                         "      %s <assets_root> combo gadl gbuf=<hex> gcap=<n> (getArrayDataLength @0x55d30)\n"
                         "      %s <assets_root> combo eupd [eurange=<n>] [eualen=<n>] [eumapid=<n>] [eumap=<hex>] (updateEnemyUnitCommon @0x64260)\n"
@@ -1390,7 +1391,7 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo sdiy2 sdiy2v=<n> (setDrawItemInfoStartY2 @0x2cba0)\n"
                         "      %s <assets_root> combo gisi gisiv=<n> (getItemSelectIndex @0x28324)\n"
                         "      %s <assets_root> combo sbidx sbidxv=<n> (setButtonInfoIndex @0x29b5c)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -1978,6 +1979,18 @@ int main(int argc, char **argv)
         }
         boot_golden_run_load(root, atoi(argv[3]), atoi(argv[4]),
                              (argc > 5) ? atoi(argv[5]) : -1);
+        return 0;
+    }
+    if (!strcmp(argv[2], "bootlogo")) {
+        /* bootlogo <loadType> <frames> - golden del logo (u95): handleLogo
+         * @0x38db4 via drawViolence @0x3a7f0 (hold 3000) / drawOddyArtsLogo
+         * @0x38e3c (hold 2000 + setLoadType(0) al completar); LOGO por
+         * frame con los internos logoStatus/logoAlpha. */
+        if (argc < 5) {
+            fprintf(stderr, "bootlogo necesita <loadType> <frames>\n");
+            return 2;
+        }
+        boot_golden_run_logo(root, atoi(argv[3]), atoi(argv[4]));
         return 0;
     }
     if (!strcmp(argv[2], "objanim")) {

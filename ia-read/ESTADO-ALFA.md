@@ -1,6 +1,30 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u94 COMPLETADA - golden boot_confirm (gameTitleKey
+Unidad actual: u95 COMPLETADA - golden handleLogo @0x38db4 (boot.c,
+ya porteada): maquina de estados del logo verificada 1:1 (status 0
+fade-in +0xf hasta 0xff -> status 1 + setProcessTime; status 1 hold
+getProcessTime @0x61db4; status 2 fade-out -0xf, alpha < 1 -> 0 +
+freeTmpImgs + return 1) con drawOddyArtsLogo @0x38e3c (hold 2000 =
+0xfa<<3 -> setLoadType(0)) y drawViolence @0x3a7f0 (hold 3000). Modo
+CLI nuevo bootlogo <lt> <frames> (lineas LOGO con los internos
+logoStatus/logoAlpha, invisibles en el STATE de bootrun). Espejo
+independiente tests/bootlogo_test.py (5 casos: lt1/lt2 ciclo completo
+con cronometria, fade-in parcial, lt0/lt3 sin logo). Suite completa
+87 tests 0 FALLA; make all + make rayapp 0 warnings. Matriz: 546
+portadas, 439 con golden (+4: handleLogo y filas flip asociadas al
+modo bootlogo).
+
+PENDIENTE anotado (no portear esta sesion): sortItemInven @0x65a40
+arrastra gatherOverlapItem @0x65964 que MODIFICA el inventario (llama
+a removeItemFromInvenUseIdx @0x62f88 y 0x65178); requiere la cadena
+de inventario completa. removeShopItem @0x62840: semantica a
+re-verificar (marca la cola con (u16)-1 y decrementa el conteo).
+Cadena de inventario inspeccionada en u95: removeItemFromInvenUseIdx
+@0x62f88 (132 bytes) opera sobre records de 106 bytes via GOT +
+getShopType @0x62930 y arrastra 0x62d60 (~0x220 bytes, 3 tablas) y
+0x28548; sigue PENDIENTE.
+
+Anterior: u94 COMPLETADA - golden boot_confirm (gameTitleKey
 @0x2a4ac / gameTitleTouch @0x2a4d0, ya porteadas consolidadas en
 boot_confirm): verificacion contra el binario de las dos entradas
 (gameTitleKey: byte 0 del record 0x1066f8 / GOT 0x79254 != 0 ->

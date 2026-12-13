@@ -67,6 +67,13 @@ int boot_golden_load_status(const char *assets_root, Canvas *vp, int paso,
 void boot_golden_run_load(const char *assets_root, int load_type, int frames,
                           int confirm_at);
 
+/* Golden CLI del logo (golden u95): handleLogo @0x38db4 (fade in +0xf,
+ * hold, fade out -0xf) via drawViolence @0x3a7f0 (hold 3000) /
+ * drawOddyArtsLogo @0x38e3c (hold 2000, setLoadType(0) al completar).
+ * Una linea "LOGO f playStatus menuStatus paso total logoStatus
+ * logoAlpha" por frame. */
+void boot_golden_run_logo(const char *assets_root, int load_type, int frames);
+
 /* setProcessTime @0x61d9c: guarda el reloj 64-bit del sistema (en el
  * original bl 0x6c050; el port lo recibe como argumento) en rec[0]=lo,
  * rec[1]=hi (record via GOT 0x795d8). getProcessTime @0x61db4: resta

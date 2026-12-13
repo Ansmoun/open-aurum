@@ -1,13 +1,20 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u66 COMPLETADA - golden setEnemyUnitType @0x596f4 /
+Unidad actual: u67 COMPLETADA - golden getMiniDirectionOld @0x70d20
+(paperdoll_mini_dir: op mdir en el driver combo con 18 casos, incluye
+wrap del u8 y negativos) y loadImageGameObject @0x55d4c (map_obj_anchor:
+nuevo modo CLI objanchor <oid> <img_h> + espejo tests/objanchor_test.py
+que lee tileInfo @ELF 0xbaaca del SO y replica obj_offset 1:1; 580
+casos = 145 oids x 4 img_h, exhaustivo). Nota: TILE de map.c es 18, no
+24. Matriz: 546 portadas, 380 con golden (+2).
+
+Anterior: u66 COMPLETADA - golden setEnemyUnitType @0x596f4 /
 setNpcUnitType @0x69724 / setOurUnitType @0x6975c + setUnitImageNumber
 @0x69290: ops setet=/setnt=/setot= en unitpool2 + linea IMG por unidad
 (id/arch + 10 trajes) y espejo resolve_parts_img en unitpool_test.py
 (charImageDefine/setPartyDefine/pairs leidos del SO, mismos ELF que
 npc_test: CID 0x7a00c, SPD 0x7b8f8, pairs 0x7c4ac-0x7cc75, rama monstruo
-mask 0x7bf con rec 0x14/0x16/0x18). 7 casos nuevos. Matriz: 546 portadas,
-378 con golden (+3).
+mask 0x7bf con rec 0x14/0x16/0x18). 7 casos nuevos.
 
 Anterior: u65 COMPLETADA - golden deleteUnit @0x5911c /
 deleteGroupUnit @0x59088 via nuevo modo CLI unitpool2 (mismo setup que
@@ -237,3 +244,24 @@ bajo @0x12, y npc/our ademas a6=2 / 0x90=1 y 82=0. 7 casos: setet ids
 puesto, y mix setnt/setot/setet/sp. unitpool golden: 4016 checks,
 0 fallos. Suite completa 0 FALLA; make all + make rayapp 0 warnings.
 Matriz: 546 portadas, 378 con golden (+3), 165 omitidas.
+
+---
+u67 (completada): golden getMiniDirectionOld @0x70d20 y
+loadImageGameObject @0x55d4c.
+- paperdoll_mini_dir (paperdoll.c): op mdir en el driver combo (usa el
+  flag adir= existente); espejo mini_dir_old en combo_test.py (tabla
+  [1,2,2,2,3] @ELF 0x778f4 con d = (dir - 2) & 0xff y corte d < 5).
+  18 casos: dirs -2..10 (tabla completa + fuera de rango) y 254..258
+  (wrap del u8: 256 vuelve a tabla[0]).
+- map_obj_anchor (map.c): nuevo modo CLI objanchor <oid> <img_h> que
+  imprime ANCH ok oid ox oy; espejo tests/objanchor_test.py lee
+  tileInfo @ELF 0xbaaca (725 B, 5 B/id) del propio .so y replica
+  obj_offset 1:1 (fp con signo, rama 1..6 del switch con clamp adj >=
+  0, ox = (adj >> 1) * TILE + xoff, oy = yoff - img_h + TILE).
+  580 checks = 145 oids x 4 img_h (0/18/36/96), exhaustivo en el rango
+  valido de la tabla. Hallazgo: TILE de map.c es 18 (map.c:22), no 24;
+  el primer intento del espejo con 24 dio 480 fallos que el golden
+  destapo al vuelo. oids fuera de [0,144] leen memoria contigua del
+  binario host (no comparable con el SO): quedan fuera del golden.
+- Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+  546 portadas, 380 con golden (+2), 165 omitidas.

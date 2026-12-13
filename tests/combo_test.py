@@ -104,6 +104,15 @@ def eai_tdir1(dx, dy):
     return 7 if dy > 0 else (6 if dy == 0 else 5)
 
 
+MINI_DIR_TABLE = [1, 2, 2, 2, 3]  # @ELF 0x778f4
+
+
+def mini_dir_old(unit_dir):
+    # getMiniDirectionOld @0x70d20 (paperdoll_mini_dir, paperdoll.c).
+    d = (unit_dir - 2) & 0xff
+    return MINI_DIR_TABLE[d] if d < 5 else 0
+
+
 def aeu_row(mult, shape, w, h, mode, fly):
     r = bytearray(b"\xff" * 0x12)
     struct.pack_into("<h", r, 6, mult)
@@ -998,6 +1007,8 @@ def check(name, fn, env, extra=None):
         env.lines.append("EFM %d %d %d" %
                          (r, s16(struct.unpack_from("<H", u, 0xa2)[0]),
                           s16(struct.unpack_from("<H", u, 0xa4)[0])))
+    elif fn == "mdir":
+        env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "movemap":
         env.move_map_sword(extra.get("dir", env.dir), extra["step"])
     elif fn == "movep":
@@ -1706,6 +1717,12 @@ def main():
     check("efm_borde_inf", "efm", ComboEnv(),
           {"uw": [(0, 0x92, 90, 2), (0, 0x94, 540, 2)],
            "epw": 576, "eph": 576, "elcg": 2})
+
+    # 65. getMiniDirectionOld @0x70d20 (paperdoll_mini_dir): toda la
+    #     tabla + wrap del u8 (dirs 254-258) y negativos.
+    for d in (-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+              254, 255, 256, 257, 258):
+        check("mdir_%d" % d, "mdir", ComboEnv(), {"adir": d})
 
     print("---")
     if FAILS:

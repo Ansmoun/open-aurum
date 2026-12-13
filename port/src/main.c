@@ -1837,6 +1837,21 @@ int main(int argc, char **argv)
                        up2_board[x * 0x33 + y + 0x4728 + 4]);
         return 0;
     }
+    if (!strcmp(argv[2], "objanchor")) {
+        /* objanchor <oid> <img_h> - loadImageGameObject @0x55d4c
+         * (map_obj_anchor): offset px del objeto id en tileInfo
+         * (golden u67). oid valido: 0..144 (tabla de 725 B). */
+        if (argc < 5) {
+            fprintf(stderr, "objanchor necesita <oid> <img_h>\n");
+            return 2;
+        }
+        int oid = atoi(argv[3]);
+        int img_h = atoi(argv[4]);
+        int ox = 0, oy = 0;
+        int ok = map_obj_anchor(oid, img_h, &ox, &oy);
+        printf("ANCH %d %d %d %d\n", ok, oid, ox, oy);
+        return 0;
+    }
     if (!strcmp(argv[2], "objanim")) {
         /* objanim <id> <n_ticks> [ca] [cb] [auxA] [auxB] [shadowType] [gate] [imgw] [imgh]
          * - drawMapObject @0x46094: traza de ops GRP por tick (SOMBRAS/ALPHA/
@@ -3921,6 +3936,9 @@ int main(int argc, char **argv)
             printf("EFM %d %d %d\n", efm_r,
                    *(const short *)(leader + 0xa2),
                    *(const short *)(leader + 0xa4));
+        } else if (!strcmp(fn, "mdir")) {
+            /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
+            printf("MDIR %d\n", paperdoll_mini_dir(area_dir));
         } else {
             fprintf(stderr, "combo: fn desconocida '%s'\n", fn);
             return 2;

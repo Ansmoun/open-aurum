@@ -26,7 +26,7 @@ Leyenda de verificación:
 | TIENDA/ALQUIMIA/CRAFT | 34 | 25 | 9 | 2 | 0 |
 | MENU IN-GAME | 4 | 3 | 1 | 12 | 0 |
 | SAVE/LOAD/DATOS | 19 | 8 | 11 | 36 | 0 |
-| COMBATE/SKILLS | 66 | 66 | 0 | 34 | 0 |
+| COMBATE/SKILLS | 68 | 68 | 0 | 32 | 0 |
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 7 | 3 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 4 | 3 | 23 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **577** | **360** | **217** | | **165** |
+| **TOTAL** | **579** | **362** | **217** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -199,12 +199,14 @@ Leyenda de verificación:
 | 0x4b4f8 | 0x5b4f8 | `putMissile` | combat.c, combat.h, rayapp.c … | 1:1+golden | skill_test.py |
 | 0x6b928 | 0x7b928 | `releaseAllSkillObjects` | skill.c, skill.h | 1:1+golden | skill_test.py, so_rel |
 | 0x4b980 | 0x5b980 | `resetCombo` | combat.c, combat.h, main.c … | 1:1+golden | combo_test.py |
+| 0x4b9d8 | 0x5b9d8 | `resetGrenade` | zone.c (zone_reset_grenade; slots 0x799ac/0x79364/0x79318; bl 0x58df0) | 1:1+golden | zone_golden.c, zone_test.py |
 | 0x4bb3c | 0x5bb3c | `searchCloseTarget` | combat.c, combat.h | 1:1+golden | attack_test.py |
 | 0x4bbe8 | 0x5bbe8 | `searchCloseTargetInsideRange` | combat.c, combat.h | 1:1+golden | attack_test.py |
 | 0x4b4d0 | 0x5b4d0 | `searchMissileSlot` | skill.c, skill.h | 1:1+golden | skill_test.py |
 | 0x4bef0 | 0x5bef0 | `searchSwordUnitAttack` | combat.c, combat.h, move.c … | 1:1+golden | combo_test.py |
 | 0x58518 | 0x68518 | `setBladeSkillEffect` | blade.c, blade.h, rayapp.c | 1:1+golden | blade_test.py |
 | 0x56c94 | 0x66c94 | `setBoomerangInitPos` | skill.c, skill.h | 1:1+golden-ind | skeff_case("boom"* |
+| 0x4f3e0 | 0x5f3e0 | `setCanUseSkillMap` | zone.c (zone_set_can_use_skill_map; slots 0x79afc/0x79508) | 1:1+golden | zone_golden.c, zone_test.py |
 | 0x4b76c | 0x5b76c | `setCombo` | combat.c, combat.h, main.c | 1:1+golden | combo_test.py |
 | 0x46ba0 | 0x56ba0 | `setCriticalPrint` | hud.c, hud.h | 1:1+golden | hud_test.py |
 | 0x466c0 | 0x566c0 | `setDamagePrint` | blade.c, enemyai.h, rayapp.c, hud.c | 1:1+golden | hud_test.py |
@@ -223,7 +225,7 @@ Leyenda de verificación:
 | 0x57354 | 0x67354 | `updateShurikenAttakPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 | 0x57bc4 | 0x67bc4 | `updateSkill` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py, skill_test.py |
 | 0x5cd00 | 0x6cd00 | `useBossSkill` | boss.c, boss.h, bossanim.h … | 1:1+golden | boss_test.py, bossanim_test.py |
-| 0x57674 | 0x67674 | `useSkill` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py, skill_test.py |
+| 0x57674 | 0x67674 | `useSkill` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py, skill_test.py, zone_test.py |
 | 0x47ad8 | 0x57ad8 | `withinRange` | combat.c, combat.h, npcname.c … | 1:1+golden | combo_test.py, skill_test.py |
 
 ### BOSS
@@ -344,7 +346,7 @@ Leyenda de verificación:
 | 0x59290 | 0x69290 | `setUnitImageNumber` | main.c, paperdoll.c, paperdoll.h … | 1:1+golden | npc_test.py |
 | 0x235d0 | 0x335d0 | `setUnitMapObjPosition` | camera.c, camera.h, main.c … | 1:1+golden | combo_test.py, frame_test.py, unitpool_test.py |
 | 0x58d94 | 0x68d94 | `setUnitObjPosition` | npc.h, unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |
-| 0x58df0 | 0x68df0 | `setUnitStatus` | blade.c, boss.c, boss.h … | 1:1+golden | combo_test.py, event_test.py, scaled_test.py, unitstat_test.py, unitstatus_golden.c, unitstatus_test.py |
+| 0x58df0 | 0x68df0 | `setUnitStatus` | blade.c, boss.c, boss.h … | 1:1+golden | combo_test.py, event_test.py, scaled_test.py, unitstat_test.py, unitstatus_golden.c, unitstatus_test.py, zone_test.py |
 | 0x4926c | 0x5926c | `spawnMonster` | main.c, unitpool.c, unitpool.h … | 1:1+golden | unitpool_test.py, unitstat_test.py |
 | 0x54808 | 0x64808 | `unitWarMove` | main.c, move.c, move.h … | 1:1+golden | move_test.py |
 | 0x570b0 | 0x670b0 | `updateChaseEnemyPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |

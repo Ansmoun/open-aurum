@@ -10,11 +10,14 @@
  *   w11c3fc/w11c41c/p106734/p110a34/pcaseb/p110f03/p10fdc8 <v>
  *   s10698c/p106744/p110a1c/p110a1a/p110a18 <v>
  *   p875c <v>  budget <v>  gate/wmap/wpx/wpy <v>  uid/upx/upy <v>  intro <v>
+ *   gr0/gr24/gflag/cus/ust/uac <v>        estado de granadas/can-use-skill/lider
  *   rready/rrand/rhave/r49/r46/r34 <v>    retornos scripted de hooks
  *   status <p>            zone_set_game_status(p)
  *   tele <map> <x> <y>    zone_teleport
  *   warp                  zone_warp_gate
  *   step [n]              zone_step xN (1 por defecto)
+ *   rg                    zone_reset_grenade @0x4b9d8
+ *   scus <id>             zone_set_can_use_skill_map @0x4f3e0
  *   cotp/cpto <v>         imprime "O <resultado>"
  *   dump                  estado canonico + log de hooks (resetea el log)
  */
@@ -41,7 +44,8 @@ static unsigned char v_intro;
 static int r_ready, r_rand, r_have, r_49, r_46, r_34;
 static unsigned char unit[0x100];
 static void *leader_ptr;
-static short md[8 * 0x24 / 2];
+static short md[0x100 * 0x24 / 2];
+static unsigned char v_gren[0x40], v_gflag, v_cus;
 static ZoneEnv env;
 
 static char logbuf[64][64];
@@ -86,7 +90,6 @@ static void h_cam(struct ZoneEnv *z, void *b, int a, int bb, int c, int s)
     (void)z; (void)b; lg("C %d %d %d %d", a, bb, c, s);
 }
 static void h_ucam(struct ZoneEnv *z, void *b) { (void)z; lg("U %d", b != 0, 0, 0, 0); }
-static void h_scus(struct ZoneEnv *z, int m) { (void)z; lg("k %d", m, 0, 0, 0); }
 static void h_cz(struct ZoneEnv *z) { (void)z; lg("Z", 0, 0, 0, 0); }
 static int h_rand(struct ZoneEnv *z, int n) { (void)z; lg("r %d", n, 0, 0, 0); return r_rand; }
 static void h_put(struct ZoneEnv *z, int a, int b, int c, int d)
@@ -99,7 +102,6 @@ static void h_qec(struct ZoneEnv *z, void *c) { (void)z; lg("q %d", c != 0, 0, 0
 static void h_mm(struct ZoneEnv *z, int f) { (void)z; lg("m %d", f, 0, 0, 0); }
 static void h_dlg(struct ZoneEnv *z, int o) { (void)z; lg("D %d", o, 0, 0, 0); }
 static void h_6(struct ZoneEnv *z) { (void)z; lg("6", 0, 0, 0, 0); }
-static void h_gr(struct ZoneEnv *z) { (void)z; lg("G", 0, 0, 0, 0); }
 static void h_cmfs(struct ZoneEnv *z) { (void)z; lg("S", 0, 0, 0, 0); }
 static void h_party(struct ZoneEnv *z) { (void)z; lg("W", 0, 0, 0, 0); }
 static void h_al(struct ZoneEnv *z) { (void)z; lg("x", 0, 0, 0, 0); }
@@ -197,6 +199,9 @@ static void env_init(void)
     env.warp_map = &v_wmap;
     env.warp_px = &v_wpx;
     env.warp_py = &v_wpy;
+    env.grenade_arr = v_gren;
+    env.grenade_flag = &v_gflag;
+    env.can_use_skill = &v_cus;
 
     env.hooks.clear_all_ui_effects = h_no;
     env.hooks.get_game_ready_status = h_ready;
@@ -215,7 +220,6 @@ static void env_init(void)
     env.hooks.set_all_unit_position = h_saup;
     env.hooks.set_camera = h_cam;
     env.hooks.update_camera = h_ucam;
-    env.hooks.set_can_use_skill_map = h_scus;
     env.hooks.on_cur_zero = h_cz;
     env.hooks.get_random = h_rand;
     env.hooks.put_event = h_put;
@@ -225,7 +229,6 @@ static void env_init(void)
     env.hooks.create_detail_mini_map = h_mm;
     env.hooks.dialog_table_init = h_dlg;
     env.hooks.fn_6aeb4 = h_6;
-    env.hooks.reset_grenade = h_gr;
     env.hooks.check_more_field_spawn = h_cmfs;
     env.hooks.case7_party = h_party;
     env.hooks.check_auto_loot_item = h_al;
@@ -300,6 +303,12 @@ static void set_var(const char *name, int v)
     else if (!strcmp(name, "upx")) *(short *)(unit + 0x92) = (short)v;
     else if (!strcmp(name, "upy")) *(short *)(unit + 0x94) = (short)v;
     else if (!strcmp(name, "intro")) v_intro = (unsigned char)v;
+    else if (!strcmp(name, "gr0")) v_gren[0] = (unsigned char)v;
+    else if (!strcmp(name, "gr24")) v_gren[0x24] = (unsigned char)v;
+    else if (!strcmp(name, "gflag")) v_gflag = (unsigned char)v;
+    else if (!strcmp(name, "cus")) v_cus = (unsigned char)v;
+    else if (!strcmp(name, "ust")) unit[0x96] = (unsigned char)v;
+    else if (!strcmp(name, "uac")) *(unsigned short *)(unit + 0xac) = (unsigned short)v;
     else if (!strcmp(name, "rready")) r_ready = v;
     else if (!strcmp(name, "rrand")) r_rand = v;
     else if (!strcmp(name, "rhave")) r_have = v;
@@ -321,6 +330,8 @@ static void dump(void)
            v_p10fdc8, v_s10698c, v_p106744, v_p110a1c, v_p110a1a, v_p110a18,
            v_p875c, v_budget, (int)v_budgetalt, v_gate, v_wmap, v_wpx, v_wpy,
            unit[0], *(short *)(unit + 0x92), *(short *)(unit + 0x94), v_intro);
+    printf("R %d %d %d %d %d %d\n", v_gren[0], v_gren[0x24], v_gflag, v_cus,
+           unit[0x96], *(unsigned short *)(unit + 0xac));
     for (i = 0; i < nlog && i < 64; i++)
         printf("%s\n", logbuf[i]);
     nlog = 0;
@@ -357,6 +368,10 @@ int main(void)
             printf("O %d\n", zone_cotp(argi()));
         } else if (!strcmp(t, "cpto")) {
             printf("O %d\n", zone_cpto(argi()));
+        } else if (!strcmp(t, "rg")) {
+            zone_reset_grenade(&env);
+        } else if (!strcmp(t, "scus")) {
+            zone_set_can_use_skill_map(&env, argi());
         } else if (!strcmp(t, "dump")) {
             dump();
         } else {

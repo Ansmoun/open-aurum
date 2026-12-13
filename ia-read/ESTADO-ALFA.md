@@ -1,23 +1,25 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u56 COMPLETADA - golden de searchSwordUnitAttack
-@0x5bef0. Driver CLI `combo` op `swa` + flags gate=/uc=/ui=/u= en
-port/src/main.c (precedente u47-u49, ops de driver para goldens);
-espejo Python en tests/combo_test.py (7 casos nuevos 38-44, 44 en
-total): caja de ataque con setHitNewPos @0x673e8 (w=0x36/h=0x48
-intercambiadas si dir 2/6), fallback de rango cuadrado
-(CHAR_DATA[cls*0x1a+4], clase 0 = 50), getTargetDirectionU, y side
-effects: setUnitStatus(u,2) + setCombo + sword_queue_byte(0x89370)=0
-+ sword_active(0x89a70)=1. Suite dorada: 0 FALLA. make all +
-make rayapp: 0 warnings. Matriz regenerada: 574 portadas, 354 con
-golden (COMBATE/SKILLS queda sin huecos de golden: 0).
+Unidad actual: u59 COMPLETADA - resetGrenade @0x4b9d8 y
+setCanUseSkillMap @0x4f3e0 PORTADAs (zone). zone.c: zone_reset_grenade
+(A[0]=0, A[0x24]=0, setUnitStatus(*lider,0,env=NULL seguro en status 0),
+flag=0; slots 0x799ac/0x79318/0x79364) y zone_set_can_use_skill_map
+(excepciones 0x5c/0x2b/0x44/0x18/0x6e y rango 0xdd..0xe3 -> 1; si no,
+record MAP_DATA +0x24: 3 shorts +2/+4/+6 < 0 -> 0, si no 1; out slot
+0x79afc). Hooks reset_grenade/set_can_use_skill_map RETIRADOS del env
+(precedente u57/u58: codigo de juego -> llamada directa); los stubs
+h_scus/h_gr se quitan del driver y los pasos 7/8 del golden ejercitan
+las funciones reales (arrays md del driver agrandados a 256 records:
+habia OOB latente con cur=9). Golden: ops rg/scus + seeds
+gr0/gr24/gflag/cus/ust/uac + linea R del dump; 5 casos nuevos (S11/S12),
+20 checks OK. Suite dorada: 0 FALLA. make all + make rayapp: 0 warnings.
+Matriz: 579 portadas, 362 con golden. Mi carril de Fase 0 sin FALTANTEs.
 
-Siguiente: Fase 0 - hooks sin implementar de mi carril (deuda del
-port, pseudocodigo en extracted/pdc/): attackEnemyInCircle @0x631bc,
-attackEnemyInRect @0x632e0, createAttackEffect @0x32fec,
-resetGrenade @0x4b9d8, setCanUseSkillMap @0x5f3e0. Despues auditar
-estado real fila a fila del resto de subsistemas sin-golden
-(UNIDADES 36, PAPERDOLL 20; LOOP 21 es del COORD).
+Siguiente: Fase 0 - auditar estado real fila a fila del resto de
+subsistemas sin-golden (UNIDADES 36, PAPERDOLL 20; LOOP 21 es del
+COORD). attackEnemyUsingSkill @0x67418 (fila 214) es FALTANTE:
+candidato natural con las tablas de detalle enemigo ya resueltas
+(0x897ec/0x895ec).
 
 Bloqueos: ninguno. warKeyFire vive en rayapp.c (del COORD): el hueco
 queda anotado, no lo toco.
@@ -54,3 +56,24 @@ caeA/caeB/caeC hex; 3 casos dedicados (52-54) + integracion en los
 hitweapon (CEO con tablas reales); 54 casos. Suite 0 FALLA.
 Siguiente: u59 = resetGrenade @0x5b9d8 + setCanUseSkillMap @0x5f3e0
 (zone; slots 0x799ac/0x79364/0x79318 y MAP_DATA 0x79508 + out 0x79afc).
+
+---
+u59 (completada): resetGrenade @0x4b9d8 y setCanUseSkillMap @0x4f3e0
+PORTADAs en zone.c. ASM verificado con capstone (slots recalcados con
+la base del add: 0x799ac->0x10feec, 0x79318->0x11181c = mismo slot de
+leader_ref, 0x79364->0x110f02, 0x79afc->0x11018c, 0x79508->0xbe2d6).
+zone_reset_grenade: A[0]=0, A[0x24]=0 (adds #5 + strb [r3,#0x1f]),
+setUnitStatus(*lider, 0, NULL) - status 0 no desreferencia env,
+verificado en unitstatus.c - y flag=0. zone_set_can_use_skill_map:
+excepciones 0x5c/0x2b/0x44/0x18/0x6e y (unsigned)(id-0xdd)<=6 -> 1;
+si no, record = MAP_DATA + id*0x24 con ldrsh +2/+4/+6 < 0 -> 0.
+Hooks reset_grenade/set_can_use_skill_map retirados del env (u57/u58:
+codigo de juego -> llamada directa); paso 7 de zone_step llama las
+funciones reales. Golden: driver zone_golden.c ops rg/scus + seeds
+gr0/gr24/gflag/cus/ust/uac + linea R del dump (gren0 gren24 gflag cus
+ust u16@0xac); espejo con reset_grenade/set_can_use_skill_map; 5
+casos nuevos (gren, gren_prev0, scus_exc, scus_rec0, scus_rec1),
+20 checks OK. Fix colateral: array md del driver era de 8 records y
+el caso paso78 usaba cur=9 (OOB latente sobre env.board) - agrandado
+a 256 records; el build del golden ahora linka unitstatus.c + rng.c.
+Suite 0 FALLA; matriz 579 portadas / 362 con golden.

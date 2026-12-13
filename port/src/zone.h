@@ -27,6 +27,9 @@
  *   0x11181c puntero a la unidad lider (slot 0x79318; byte 0 = id del pool,
  *            +0x92/+0x94 px/py)
  *   0xbe2d6  MAP_DATA, records de 0x24 (slot 0x79508)
+ *   0x10feec array de granadas (slot 0x799ac; resetGrenade pone +0 y +0x24 a 0)
+ *   0x110f02 flag de granada (slot 0x79364; resetGrenade lo pone a 0)
+ *   0x11018c byte can-use-skill por mapa (slot 0x79afc; setCanUseSkillMap)
  *
  * Las llamadas al motor son hooks (NULL = no-op, como el binario con el
  * motor a cero); el driver de golden las loguea como letras.
@@ -55,7 +58,6 @@ typedef struct {
     void (*set_all_unit_position)(struct ZoneEnv *z, void *board); /* bl 0x474a0 */
     void (*set_camera)(struct ZoneEnv *z, void *board, int a, int b, int c, int side); /* bl 0x23fe4 (2, -1, 3, (s8)**(0x79318)) */
     void (*update_camera)(struct ZoneEnv *z, void *board);      /* bl 0x24098 */
-    void (*set_can_use_skill_map)(struct ZoneEnv *z, int map_id); /* bl 0x4f3e0 */
     void (*on_cur_zero)(struct ZoneEnv *z);                     /* bl 0x65f80 con cur==0 (nombre INDEX "shopItemSet", dudoso) */
     int (*get_random)(struct ZoneEnv *z, int n);                /* bl 0x6baf4 */
     void (*put_event)(struct ZoneEnv *z, int p1, int p2, int p3, int p4); /* bl 0x245dc */
@@ -65,7 +67,6 @@ typedef struct {
     void (*create_detail_mini_map)(struct ZoneEnv *z, int flag);/* bl 0x394e0 (1 y 0) */
     void (*dialog_table_init)(struct ZoneEnv *z, int off);      /* bl 0x4bf24 (cur*0x31 + *(0x7986c) = 0xbad9f) */
     void (*fn_6aeb4)(struct ZoneEnv *z);                        /* bl 0x5aeb4 */
-    void (*reset_grenade)(struct ZoneEnv *z);                   /* bl 0x4b9d8 (INDEX 0x5b9d8 resetGrenade) */
     void (*check_more_field_spawn)(struct ZoneEnv *z);          /* bl 0x55204 (INDEX 0x65204) */
     void (*case7_party)(struct ZoneEnv *z);                     /* loop 0x558ea..0x55978: recoloca/dropea la party */
     void (*check_auto_loot_item)(struct ZoneEnv *z);            /* bl 0x4f070 (INDEX 0x5f070 checkAutoLootItem) */
@@ -161,6 +162,11 @@ typedef struct ZoneEnv {
     const short *warp_px;
     const short *warp_py;
 
+    /* resetGrenade @0x4b9d8 y setCanUseSkillMap @0x4f3e0 */
+    unsigned char *grenade_arr;          /* *(0x799ac) = 0x10feec; A[0] y A[0x24] */
+    unsigned char *grenade_flag;         /* *(0x79364) = 0x110f02 */
+    unsigned char *can_use_skill;        /* *(0x79afc) = 0x11018c */
+
     ZoneHooks hooks;
 } ZoneEnv;
 
@@ -202,5 +208,18 @@ void zone_teleport(ZoneEnv *z, int map_id, int tile_x, int tile_y);
  * lider.py = *warp_py (pixeles directos, sin cOtP), *warp_gate = 0,
  * setGamePlayStatus(2) y setGameStatusGamePlaying(0). */
 void zone_warp_gate(ZoneEnv *z);
+
+/* resetGrenade @0x4b9d8: A = *(0x799ac); A[0] = 0 (strb @0x4b9e4);
+ * A[0x24] = 0 (adds r3,#5 + strb [r3,#0x1f] @0x4b9e6..e8);
+ * setUnitStatus(**(0x79318), 0) (bl 0x58df0 @0x4b9f2; status 0 no
+ * desreferencia UnitStatusEnv); *(0x79364) = 0 (strb @0x4b9fc). */
+void zone_reset_grenade(ZoneEnv *z);
+
+/* setCanUseSkillMap @0x4f3e0: devuelve 1 si map_id es 0x5c/0x2b/0x44/0x18
+ * (0x4f3e6..f8) o 0x6e, o (unsigned)(map_id - 0xdd) <= 6 (0x4f400..06);
+ * si no, record = *(0x79508) + map_id*0x24: si (s16)+2 < 0 && (s16)+4 < 0
+ * && (s16)+6 < 0 (ldrsh @0x4f414..2c) -> 0, si no 1. Escribe el byte en
+ * *(0x79afc) (strb @0x4f432). */
+void zone_set_can_use_skill_map(ZoneEnv *z, int map_id);
 
 #endif

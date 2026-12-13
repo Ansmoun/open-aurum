@@ -30,7 +30,7 @@ Leyenda de verificación:
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 10 | 0 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 5 | 2 | 23 | 0 |
-| UNIDADES/PROGRESION | 65 | 61 | 4 | 52 | 0 |
+| UNIDADES/PROGRESION | 65 | 62 | 3 | 52 | 0 |
 | ITEMS (DB/INTERFAZ) | 19 | 13 | 6 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **405** | **141** | | **165** |
+| **TOTAL** | **546** | **406** | **140** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -315,7 +315,7 @@ Leyenda de verificación:
 | 0x4b350 | 0x5b350 | `putNewAlert` | alert.c, alert.h, event.c … | 1:1+golden | alert_golden.c, alert_test.py |
 | 0x23598 | 0x33598 | `removeUnitPosition` | camera.c, camera.h, combat.c … | 1:1+golden | combo_test.py |
 | 0x5aeb4 | 0x6aeb4 | `resetKill` | kill.c, kill.h, zone.c … | 1:1+golden | kill_golden.c, kill_test.py |
-| 0x60e54 | 0x70e54 | `resetMyMoney` | shop.c, shop.h | 1:1 | - |
+| 0x60e54 | 0x70e54 | `resetMyMoney` | shop.c, shop.h | 1:1+golden | combo_test.py |
 | 0x5d174 | 0x6d174 | `resetMyStat` | ingamemenu.c, ingamemenu.h, levelup.c … | 1:1+golden | ingamemenu_test.py, levelup_golden.c, levelup_test.py, mystat_test.py, resetstat_test.py, save_test.py |
 | 0x47b80 | 0x57b80 | `searchAndSetEnemyTarget` | combat.c, enemyai.c, enemyai.h | 1:1+golden | attack_test.py, combo_test.py |
 | 0x4e6ec | 0x5e6ec | `setDropItem` | drop.c, drop.h, reward.h | 1:1+golden | drop_test.py |

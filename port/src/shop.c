@@ -5207,6 +5207,29 @@ int shop_get_item_select_index(const Shop *s)
     return (int)(int16_t)s->g_10eafe;
 }
 
+/* resetMyMoney @ELF 0x60e54..0x60e76 (Ghidra 0x70e54): delta del dinero
+ * global (ldr r3,[pc,#0x20] @0x60e54 + add r3,pc @0x60e56 + ldr @0x60e58
+ * = GOT 0x79380; ldr r2,[r3] @0x60e5a). flag == 0 (add): adds r0,r0,r2
+ * @0x60e60; *money = r0 @0x60e64; si r0 > 0x77359400 (2000000000, W
+ * @0x60e7c) -> *money = cap @0x60e74. flag != 0 (sub): subs r0,r2,r0
+ * @0x60e6c; *money = r0; si negativo (bpl no tomado) -> 0. El port
+ * recibe el puntero del global (equivalente a money_ptr) en vez del
+ * GOT; adds/subs envuelven a 32 bits antes del clamp. */
+void shop_reset_my_money(int32_t *money, int price, int flag)
+{
+    if (flag == 0) {
+        int32_t v = (int32_t)((uint32_t)*money + (uint32_t)price);
+        *money = v;
+        if (v > 2000000000)
+            *money = 2000000000;
+    } else {
+        int32_t v = (int32_t)((uint32_t)*money - (uint32_t)price);
+        *money = v;
+        if (v < 0)
+            *money = 0;
+    }
+}
+
 /* Bloque comun del evento 0x13 @0x41ece..0x41f18: popup de seleccion de
  * item sobre items_123b4a y re-colocacion del cursor de la forja. */
 static void forge_item_select_popup(Shop *s)

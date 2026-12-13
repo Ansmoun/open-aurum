@@ -1639,6 +1639,12 @@ void shop_draw_forge_inchant(Shop *s);
  * gate en el original); itemlist NULL -> EXIT del check (sin gate);
  * al_recipes NULL -> id 0 (sin gate). */
 int shop_get_item_select_index(const Shop *s);
+/* resetMyMoney @ELF 0x60e54..0x60e76 (Ghidra 0x70e54): delta del dinero
+ * global (GOT 0x79380): flag == 0 -> money += price con techo 2000000000
+ * (literal @0x60e7c); flag != 0 -> money -= price con suelo 0. El port
+ * toma el puntero del global (equivalente a money_ptr); aritmetica
+ * int32 con wrap antes del clamp. */
+void shop_reset_my_money(int32_t *money, int price, int flag);
 int shop_handle_forge(Shop *s, int type);
 
 /* --- u25 utilidades A2 (TIENDA/ALQUIMIA/CRAFT) ---

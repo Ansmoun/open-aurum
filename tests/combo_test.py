@@ -67,6 +67,11 @@ def s8(v):
     return v - 256 if v >= 128 else v
 
 
+def s32(v):
+    v &= 0xffffffff
+    return v - 0x100000000 if v >= 0x80000000 else v
+
+
 def s16(v):
     return v - 0x10000 if v >= 0x8000 else v
 
@@ -199,6 +204,21 @@ def get_sort_index(idx, flag, tab):
     if flag != 0:
         idx = tab[idx]
     return s16(idx & 0xffff)
+
+
+def reset_my_money(money, amount, flag):
+    # resetMyMoney @0x60e54 (shop.c): add (flag == 0) con techo 2000000000
+    # (literal @0x60e7c) y sub (flag != 0) con suelo 0; adds/subs envuelven
+    # a 32 bits antes del clamp.
+    if flag == 0:
+        v = s32((money + amount) & 0xffffffff)
+        if v > 2000000000:
+            v = 2000000000
+        return v
+    v = s32((money - amount) & 0xffffffff)
+    if v < 0:
+        v = 0
+    return v
 
 
 def is_portal_unit(idx):
@@ -1486,7 +1506,8 @@ def check(name, fn, env, extra=None):
         elif k in ("edx", "edy", "emode", "ex", "ey", "edir",
                    "epw", "eph", "echase", "eurange", "eualen",
                    "eumapid", "csize", "cscale", "sdir",
-                   "imax", "iid", "iwsid", "gidx", "gflag", "ipuidx"):
+                   "imax", "iid", "iwsid", "gidx", "gflag", "ipuidx",
+                   "rmmmon", "rmmamt", "rmmflg"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1644,6 +1665,10 @@ def check(name, fn, env, extra=None):
             extra["gidx"], extra.get("gflag", 0), env.gsi_tab))
     elif fn == "ipu":
         env.lines.append("IPU %d" % is_portal_unit(extra["ipuidx"]))
+    elif fn == "rmm":
+        env.lines.append("RMM %d" % reset_my_money(
+            extra["rmmmon"], extra["rmmamt"],
+            extra.get("rmmflg", 0)))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -2784,6 +2809,34 @@ def main():
     check("ipu_11a", "ipu", ComboEnv(), {"ipuidx": 0x11a})
     check("ipu_neg", "ipu", ComboEnv(), {"ipuidx": -1})
     check("ipu_s16min", "ipu", ComboEnv(), {"ipuidx": -32768})
+
+    # 76. resetMyMoney @0x60e54 (golden u83): op rmm. add (flag == 0) con
+    #     techo 2000000000 (@0x60e7c), sub (flag != 0) con suelo 0; wrap
+    #     int32 (adds/subs) antes del clamp.
+    check("rmm_add", "rmm", ComboEnv(), {"rmmmon": 100, "rmmamt": 50})
+    check("rmm_add_cero", "rmm", ComboEnv(), {"rmmmon": 0, "rmmamt": 0})
+    check("rmm_add_amt_neg", "rmm", ComboEnv(),
+          {"rmmmon": 100, "rmmamt": -50})
+    check("rmm_add_cap", "rmm", ComboEnv(),
+          {"rmmmon": 1999999990, "rmmamt": 100})
+    check("rmm_add_cap_exacto", "rmm", ComboEnv(),
+          {"rmmmon": 1999999999, "rmmamt": 1})
+    check("rmm_add_wrap", "rmm", ComboEnv(),
+          {"rmmmon": 2000000000, "rmmamt": 2000000000})
+    check("rmm_add_wrap_neg", "rmm", ComboEnv(),
+          {"rmmmon": -1, "rmmamt": -2000000000})
+    check("rmm_sub", "rmm", ComboEnv(),
+          {"rmmmon": 100, "rmmamt": 30, "rmmflg": 1})
+    check("rmm_sub_suelo", "rmm", ComboEnv(),
+          {"rmmmon": 5, "rmmamt": 10, "rmmflg": 1})
+    check("rmm_sub_exacto0", "rmm", ComboEnv(),
+          {"rmmmon": 5, "rmmamt": 5, "rmmflg": 1})
+    check("rmm_sub_amt_neg", "rmm", ComboEnv(),
+          {"rmmmon": 100, "rmmamt": -50, "rmmflg": 1})
+    check("rmm_sub_wrap", "rmm", ComboEnv(),
+          {"rmmmon": -1, "rmmamt": 2000000000, "rmmflg": 1})
+    check("rmm_sub_flag2", "rmm", ComboEnv(),
+          {"rmmmon": 100, "rmmamt": 30, "rmmflg": 2})
 
     print("---")
     if FAILS:

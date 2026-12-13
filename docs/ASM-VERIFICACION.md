@@ -30,7 +30,7 @@ Leyenda de verificación:
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 7 | 3 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 4 | 3 | 23 | 0 |
-| UNIDADES/PROGRESION | 65 | 53 | 12 | 52 | 0 |
+| UNIDADES/PROGRESION | 65 | 56 | 9 | 52 | 0 |
 | ITEMS (DB/INTERFAZ) | 19 | 10 | 9 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **375** | **171** | | **165** |
+| **TOTAL** | **546** | **378** | **168** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -319,17 +319,17 @@ Leyenda de verificación:
 | 0x5d174 | 0x6d174 | `resetMyStat` | ingamemenu.c, ingamemenu.h, levelup.c … | 1:1+golden | ingamemenu_test.py, levelup_golden.c, levelup_test.py, mystat_test.py, resetstat_test.py, save_test.py |
 | 0x47b80 | 0x57b80 | `searchAndSetEnemyTarget` | combat.c, enemyai.c, enemyai.h | 1:1+golden | attack_test.py |
 | 0x4e6ec | 0x5e6ec | `setDropItem` | drop.c, drop.h, reward.h | 1:1+golden | drop_test.py |
-| 0x596f4 | 0x696f4 | `setEnemyUnitType` | unitpool.c, unitpool.h | 1:1 | - |
+| 0x596f4 | 0x696f4 | `setEnemyUnitType` | unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |
 | 0x22850 | 0x32850 | `setGamePlayStatus` | boot.c, boot.h, ingamemenu.c … | 1:1+golden | save_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_skey_test.py, shop_stouch_test.py |
 | 0x29eac | 0x39eac | `setGameStatusGameMenu` | boot.c, boot.h, ingamemenu.c … | 1:1+golden | save_test.py |
 | 0x4a8c4 | 0x5a8c4 | `setGameStatusGamePlaying` | audio.h, cutscene.c, cutscene.h … | 1:1+golden | zone_golden.c, zone_test.py |
 | 0x28d90 | 0x38d90 | `setLogoStatus` | boot.c | 1:1 | - |
 | 0x5fda8 | 0x6fda8 | `setMyStat` | levelup.h, main.c, move.c … | 1:1+golden | attack_test.py, combo_test.py, hud_test.py, levelup_golden.c, levelup_test.py, move_test.py, mystat_test.py, resetstat_test.py, save_test.py |
 | 0x5a870 | 0x6a870 | `setNewTarget` | enemyai.c, enemyai.h | 1:1+golden | combo_test.py |
-| 0x59724 | 0x69724 | `setNpcUnitType` | npc.h, unitpool.c, unitpool.h | 1:1 | - |
-| 0x5975c | 0x6975c | `setOurUnitType` | npc.h, unitpool.c, unitpool.h | 1:1 | - |
+| 0x59724 | 0x69724 | `setNpcUnitType` | npc.h, unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |
+| 0x5975c | 0x6975c | `setOurUnitType` | npc.h, unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |
 | 0x58de8 | 0x68de8 | `setUnitDirection` | boss.h, combat.c, combat.h … | 1:1 | - |
-| 0x59290 | 0x69290 | `setUnitImageNumber` | main.c, paperdoll.c, paperdoll.h … | 1:1+golden | npc_test.py |
+| 0x59290 | 0x69290 | `setUnitImageNumber` | main.c, paperdoll.c, paperdoll.h … | 1:1+golden | npc_test.py, unitpool_test.py |
 | 0x235d0 | 0x335d0 | `setUnitMapObjPosition` | camera.c, camera.h, main.c … | 1:1+golden | combo_test.py, frame_test.py, unitpool_test.py |
 | 0x58d94 | 0x68d94 | `setUnitObjPosition` | npc.h, unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |
 | 0x58df0 | 0x68df0 | `setUnitStatus` | blade.c, boss.c, boss.h … | 1:1+golden | combo_test.py, event_test.py, scaled_test.py, unitstat_test.py, unitstatus_golden.c, unitstatus_test.py, zone_test.py |
@@ -639,7 +639,7 @@ Leyenda de verificación:
 | 0x6cb9c | 0x7cb9c | `GL_CreateMultiTextTexture` | selecthero.h | 1:1 | - |
 | 0x6cab4 | 0x7cab4 | `GL_CreateSubTextureByImage` | raster.h | 1:1 | - |
 | 0x6cb58 | 0x7cb58 | `GL_CreateTextTexture` | mainmenu.h | 1:1 | - |
-| 0x6c6b4 | 0x7c6b4 | `GL_DrawDataMultiString` | tables.h | 1:1+golden | npc_test.py |
+| 0x6c6b4 | 0x7c6b4 | `GL_DrawDataMultiString` | tables.h | 1:1+golden | npc_test.py, unitpool_test.py |
 | 0x6de50 | 0x7de50 | `GL_DrawImageEX` | grp.h | 1:1 | - |
 | 0x6c4f4 | 0x7c4f4 | `GL_DrawMultiString` | selecthero.c, selecthero.h | 1:1 | - |
 | 0x6e020 | 0x7e020 | `GL_DrawShadowImage` | objdraw.c, rayapp.c | 1:1 | - |

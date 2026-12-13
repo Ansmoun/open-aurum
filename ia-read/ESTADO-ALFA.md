@@ -1,16 +1,21 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u65 COMPLETADA - golden deleteUnit @0x5911c /
+Unidad actual: u66 COMPLETADA - golden setEnemyUnitType @0x596f4 /
+setNpcUnitType @0x69724 / setOurUnitType @0x6975c + setUnitImageNumber
+@0x69290: ops setet=/setnt=/setot= en unitpool2 + linea IMG por unidad
+(id/arch + 10 trajes) y espejo resolve_parts_img en unitpool_test.py
+(charImageDefine/setPartyDefine/pairs leidos del SO, mismos ELF que
+npc_test: CID 0x7a00c, SPD 0x7b8f8, pairs 0x7c4ac-0x7cc75, rama monstruo
+mask 0x7bf con rec 0x14/0x16/0x18). 7 casos nuevos. Matriz: 546 portadas,
+378 con golden (+3).
+
+Anterior: u65 COMPLETADA - golden deleteUnit @0x5911c /
 deleteGroupUnit @0x59088 via nuevo modo CLI unitpool2 (mismo setup que
 unitpool + ops del=/delg=/sp= con dump identico) y espejo run_case2 en
 unitpool_test.py (remove_unit_position, delete_unit, delete_group_unit
 replicados 1:1 del C: conteo signed char, lista u32 con base type*0xa0,
 shift compacto y liberacion de occ del tile). 8 casos nuevos (del hit/
 miss/tipo0/tipo2, delg id0/ninguno, sp+delg con spawn previo, del->delg).
-Matriz: 546 portadas, 375 con golden (+2). Pendiente del pool:
-setEnemyUnitType/setNpcUnitType/setOurUnitType requieren replicar
-setUnitImageNumber (charImageDefine/setPartyDefine/pairs del SO) en el
-espejo - u66.
 
 Anterior: u64 COMPLETADA - golden para los 4 helpers IA de enemyai
 que quedaron sin-golden en u62: getTargetDirection1 @0x70dd2,
@@ -216,3 +221,19 @@ sp+delg (spawn 3x0x91 y borrado grupal dejando las pre id 0), delg sin
 matches, del->delg secuencial. unitpool golden: 2625 checks, 0 fallos.
 Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
 546 portadas, 375 con golden (+2).
+
+---
+u66 (completada): golden setEnemyUnitType @0x596f4 / setNpcUnitType
+@0x69724 / setOurUnitType @0x6975c + setUnitImageNumber @0x69290. Ops
+setet=/setnt=/setot=<i>:<id> en el modo unitpool2 y linea IMG por unidad
+(id/arch + 10 trajes) en el dump. Espejo: resolve_parts_img en
+unitpool_test.py lee las tablas del SO (charImageDefine @0x7a00c stride
+22, setPartyDefine @0x7b8f8 stride 20, pairs por slot @0x7c4ac-0x7cc75
+con body u16 stride 4) y la rama monstruo (kind <= 10 y (1 << kind) &
+0x7bf -> parts[1]/[3]/[4] de CHAR_DATA 0x14/0x16/0x18 con signo), mismos
+ELF que el espejo de npc_test. Los set* escriben 96/97, id u16 @2, kind
+bajo @0x12, y npc/our ademas a6=2 / 0x90=1 y 82=0. 7 casos: setet ids
+0x8a/0x91, setet sobre unidad libre, setnt, setot, setet x2 + delg del id
+puesto, y mix setnt/setot/setet/sp. unitpool golden: 4016 checks,
+0 fallos. Suite completa 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 546 portadas, 378 con golden (+3), 165 omitidas.

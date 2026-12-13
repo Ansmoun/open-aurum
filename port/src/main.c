@@ -1786,6 +1786,30 @@ int main(int argc, char **argv)
                 *(short *)(up2_event + 0x92) = (short)(evx * 0x12 + 9);
                 *(short *)(up2_event + 0x94) = (short)(evy * 0x12 + 9);
                 unitpool_spawn_monster(&env, up2_event, mid, count);
+            } else if (!strncmp(a, "setet=", 6)) {
+                /* setEnemyUnitType @0x596f4. */
+                int ui = (int)strtol(a + 6, (char **)&a, 0);
+                int mid = 0;
+                if (*a == ':') mid = (int)strtol(a + 1, 0, 0);
+                if (ui >= 0 && ui < 0x28)
+                    unitpool_set_enemy_unit_type(&env, up2_units +
+                                                 (size_t)ui * 0x1e0, mid);
+            } else if (!strncmp(a, "setnt=", 6)) {
+                /* setNpcUnitType @0x69724. */
+                int ui = (int)strtol(a + 6, (char **)&a, 0);
+                int mid = 0;
+                if (*a == ':') mid = (int)strtol(a + 1, 0, 0);
+                if (ui >= 0 && ui < 0x28)
+                    unitpool_set_npc_unit_type(&env, up2_units +
+                                               (size_t)ui * 0x1e0, mid);
+            } else if (!strncmp(a, "setot=", 6)) {
+                /* setOurUnitType @0x6975c. */
+                int ui = (int)strtol(a + 6, (char **)&a, 0);
+                int mid = 0;
+                if (*a == ':') mid = (int)strtol(a + 1, 0, 0);
+                if (ui >= 0 && ui < 0x28)
+                    unitpool_set_our_unit_type(&env, up2_units +
+                                               (size_t)ui * 0x1e0, mid);
             }
         }
         printf("SPAWNUNIT %d COUNT %d COUNTS %d %d %d\n",
@@ -1798,6 +1822,14 @@ int main(int argc, char **argv)
                    "d9 %d\n", i, u[0xd8], *(short *)(u + 0xa6),
                    (signed char)u[0x12], u[0xc9], *(int *)(u + 0xcc),
                    *(short *)(u + 0x92), *(short *)(u + 0x94), u[0xd9]);
+        }
+        for (int i = 0; i < 0x28; i++) {
+            /* setUnitImageNumber @0x69290: id/arch + 10 trajes. */
+            unsigned char *u = up2_units + i * 0x1e0;
+            printf("IMG %d id %d arch %d p %d %d %d %d %d %d %d %d %d %d\n",
+                   i, *(const short *)(u + 2), *(const short *)(u + 4),
+                   u[6], u[7], *(const short *)(u + 8), u[0xa], u[0xb],
+                   u[0xc], u[0xd], u[0xe], u[0xf], u[0x10]);
         }
         for (int x = 0; x < W; x++)
             for (int y = 0; y < H; y++)

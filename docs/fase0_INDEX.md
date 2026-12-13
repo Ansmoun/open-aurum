@@ -44,6 +44,7 @@ de publicacion. **El binario manda; las matrices son el registro**
 | MENU IN-GAME | fase0_menu_ingame.md | 16 | previa | B2 |
 | PAPERDOLL — capas | fase0_paperdoll_capas.md | 51 | previa | B2 |
 | PAPERDOLL — efectos/objetos | fase0_paperdoll_efectos.md | 14 | previa | B2 |
+| PAPERDOLL (delta post-auditoria) | fase0_delta_paperdoll.md | 11 | u60 / #173 | B2 |
 | QUICKSLOTS | fase0_quickslots.md | 10 | previa | B2 |
 | SAVE/LOAD/DATOS | fase0_save_load_datos_insumo_alfa.md | 17 | u55 / #166 | INSUMO para-ALFA |
 | TEXTO/FUENTE | fase0_texto_fuente.md | 8 | previa | B2 |
@@ -51,7 +52,7 @@ de publicacion. **El binario manda; las matrices son el registro**
 | UNIDADES/PROGRESION (delta post-auditoria) | fase0_delta_mapa_unidades.md (comparte matriz con MAPA) | 13 | u58 / #171 | B2 |
 | UNIDADES/PROGRESION | fase0_unidades_progresion.md | 35 | u48 / #156 | B2 |
 | ITEMS (delta post-auditoria) | fase0_delta_inventario_items.md (comparte matriz con INVENTARIO) | 6 | u59 / #172 | B2 |
-| **TOTAL** | 23 matrices + 2 delta (u58/u59, 29 fns; delta completo 40 con PAPERDOLL u60 pendiente) | **441 + 29 = 470 verificaciones** | | |
+| **TOTAL** | 23 matrices + 3 delta (u58/u59/u60, 40 fns) | **441 + 40 = 481 verificaciones** | | |
 
 Decodificaciones manuales de jumptables (complemento, no suman
 funciones nuevas):

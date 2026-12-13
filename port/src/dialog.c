@@ -64,6 +64,22 @@ void dialog_free(Dialog *d)
     free(d);
 }
 
+/* readDataString @0x59c60 (0x59c60..0x59c9c): copia count bytes del
+ * buffer global del dialogo (buf + cursor *pos) a dst avanzando el
+ * cursor, y escribe el NUL en dst[count]. Con count < 0 el bucle no
+ * corre y el indice del NUL es 0 (count & ((int)~count >> 31) del asm,
+ * cast con precedence sobre el shift aritmetico). Sin comprobacion de
+ * bordes (1:1 del original; los callers pasan len del entry). */
+void dialog_read_data_string(uint8_t *dst, int count,
+                             const uint8_t *buf, int *pos)
+{
+    for (int i = 0; i < count; i++) {
+        dst[i] = buf[*pos];
+        *pos = *pos + 1;
+    }
+    dst[(count < 0) ? 0 : count] = 0;
+}
+
 void dialog_scene_path(char *buf, int bufsize, const char *assets_root,
                        int lang, int scene)
 {

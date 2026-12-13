@@ -42,7 +42,7 @@ Leyenda de verificación:
 | LOOP PRINCIPAL/JUEGO | 27 | 10 | 17 | 13 | 0 |
 | BOOT/MENU/FLUJO | 8 | 2 | 6 | 6 | 0 |
 | AUDIO/VIBRACION | 11 | 3 | 8 | 14 | 0 |
-| TEXTO/FUENTE | 9 | 7 | 2 | 8 | 0 |
+| TEXTO/FUENTE | 9 | 8 | 1 | 8 | 0 |
 | EMOTICONES | 3 | 1 | 2 | 3 | 0 |
 | MASCOTAS (PET) | 1 | 1 | 0 | 2 | 0 |
 | DUNGEONS ESPECIALES | 2 | 1 | 1 | 6 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **391** | **155** | | **165** |
+| **TOTAL** | **546** | **392** | **154** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -601,7 +601,7 @@ Leyenda de verificación:
 | 0x61e64 | 0x71e64 | `getImageStringLength` | main.c, npcname.c, npcname.h … | 1:1+golden | shop_dic_test.py |
 | 0x1cc74 | 0x2cc74 | `getLocalizedString` | alert.h, gamedata.h, item.h … | 1:1+golden | shop_dmelting_test.py, shop_dsketting_test.py, ui_test.py |
 | 0x62622 | 0x72622 | `getStrHalfHeight` | popupdraw.c, popupdraw.h, strhalf.c … | 1:1+golden | popupdraw_golden.c, strhalf_golden.c, strhalf_test.py |
-| 0x49c60 | 0x59c60 | `readDataString` | dialog.c, dialog.h | 1:1 | - |
+| 0x49c60 | 0x59c60 | `readDataString` | dialog.c, dialog.h | 1:1+golden | rdstr_test.py |
 
 ### EMOTICONES
 
@@ -708,7 +708,7 @@ Leyenda de verificación:
 | 0x1b034 | 0x2b034 | `abort` | datfile.c | 1:1 | - |
 | 0x1ad70 | 0x2ad70 | `atoi` | boot.c, main.c, optionsmenu.c … | 1:1+golden | alert_golden.c, eventtime_golden.c, inventory_golden.c, item_set_golden.c, popup_golden.c, popupdraw_golden.c, questbook_golden.c, questemoti_golden.c, rng_golden.c, zone_golden.c |
 | 0x1afe0 | 0x2afe0 | `close` | dialog.c, rayapp.c, stb_image_write.h | 1:1+golden | attack_test.py, combo_test.py, dlgkey_golden.c, dlgkey_test.py, save_golden.c, settings_fix_test.c, shop_a2_test.py, shop_enctouch_test.py, shop_fctouch_test.py, shop_fetouch_test.py, shop_mtouch_test.py, shop_stouch_test.py, shop_touch_test.py |
-| 0x1ad58 | 0x2ad58 | `exit` | rayapp.c, strtable_data.h | 1:1+golden | alert_test.py, attack_test.py, blade_test.py, bootload_test.py, boss_test.py, bossanim_test.py, camera_test.py, combo_test.py, cutscene_run_test.py, cutscene_test.py, dialog_test.py, dialogs_es_test.py, dlgkey_test.py, drop_test.py, event_test.py, eventtime_test.py, frame_test.py, gamedata_test.py, golden_test.py, hud_test.py, ingamemenu_test.py, inventory_test.py, item_set_test.py, item_test.py, keyevt_test.py, kill_test.py, levelup_test.py, loadstatus_test.py, mapsweep_test.py, move_test.py, mystat_test.py, npc_test.py, objanchor_test.py, objdraw_test.py, popup_test.py, popupdraw_test.py, quest_test.py, questbook_test.py, questemoti_test.py, question_test.py, questmenu_test.py, resetstat_test.py, reward_test.py, rng_test.py, save_test.py, scaled_test.py, settings_test.py, shop_a2_test.py, shop_alchemy_test.py, shop_ccpop_test.py, shop_cikey_test.py, shop_cipop_test.py, shop_crystal_test.py, shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, shop_enckey_test.py, shop_enctouch_test.py, shop_fcdraw_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fedraw_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_hforge_test.py, shop_inv_test.py, shop_melrate_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_popup_test.py, shop_skey_test.py, shop_stouch_test.py, shop_test.py, shop_touch_test.py, skill_test.py, strhalf_test.py, ui_test.py, unitpool_test.py, unitstat_test.py, unitstatus_test.py, zone_test.py |
+| 0x1ad58 | 0x2ad58 | `exit` | rayapp.c, strtable_data.h | 1:1+golden | alert_test.py, attack_test.py, blade_test.py, bootload_test.py, boss_test.py, bossanim_test.py, camera_test.py, combo_test.py, cutscene_run_test.py, cutscene_test.py, dialog_test.py, dialogs_es_test.py, dlgkey_test.py, drop_test.py, event_test.py, eventtime_test.py, frame_test.py, gamedata_test.py, golden_test.py, hud_test.py, ingamemenu_test.py, inventory_test.py, item_set_test.py, item_test.py, keyevt_test.py, kill_test.py, levelup_test.py, loadstatus_test.py, mapsweep_test.py, move_test.py, mystat_test.py, npc_test.py, objanchor_test.py, objdraw_test.py, popup_test.py, popupdraw_test.py, quest_test.py, questbook_test.py, questemoti_test.py, question_test.py, questmenu_test.py, rdstr_test.py, resetstat_test.py, reward_test.py, rng_test.py, save_test.py, scaled_test.py, settings_test.py, shop_a2_test.py, shop_alchemy_test.py, shop_ccpop_test.py, shop_cikey_test.py, shop_cipop_test.py, shop_crystal_test.py, shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, shop_enckey_test.py, shop_enctouch_test.py, shop_fcdraw_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fedraw_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_hforge_test.py, shop_inv_test.py, shop_melrate_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_popup_test.py, shop_skey_test.py, shop_stouch_test.py, shop_test.py, shop_touch_test.py, skill_test.py, strhalf_test.py, ui_test.py, unitpool_test.py, unitstat_test.py, unitstatus_test.py, zone_test.py |
 | 0x1acec | 0x2acec | `free` | atlas.c, atlas.h, audio.c … | 1:1+golden | attack_test.py, blade_test.py, combo_test.py, cutscene_run_test.py, dlgkey_golden.c, dlgkey_test.py, drop_golden.c, drop_test.py, ingamemenu_golden.c, mapsweep_golden.c, move_test.py, save_golden.c, save_test.py, zone_golden.c |
 | 0x1adac | 0x2adac | `gettimeofday` | eventtime.c, eventtime.h | 1:1+golden | eventtime_test.py |
 | 0x1ad88 | 0x2ad88 | `lrand48` | rng.c, rng.h | 1:1+golden | rng_golden.c, rng_test.py |

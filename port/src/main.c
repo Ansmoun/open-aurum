@@ -1313,8 +1313,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> minimap <mapId> [liderTx liderTy] [overlay] (createDetailMiniMap/drawDetailMiniMap @0x494e0/0x4d30c)\n"
                         "      %s <assets_root> warstat <hp> <hpmax> <mp> <mpmax> <t88> <t8c> <lvl> <charIdx> <tick> <status> (drawWarStat @0x5bfd4)\n"
                         "      %s <assets_root> loadstatus <w> <h> <paso> <total> <out.ppm> (drawLoadStatus @0x32a00)\n"
-                        "      %s <assets_root> bootrun <loadType> <frames> (setLoadType @0x32884 + updateLoad @0x32b90)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> bootrun <loadType> <frames> (setLoadType @0x32884 + updateLoad @0x32b90)\n"
+                        "      %s <assets_root> combo rdstr rcnt=<n> rbuf=<hex> [rpos=<n>] (readDataString @0x59c60)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3622,6 +3623,8 @@ int main(int argc, char **argv)
         int e_dx = 0, e_dy = 0, e_mode = 0, e_x = 0, e_y = 0, e_dir = 0;
         int e_pw = 0, e_ph = 0, e_chase = 0;
         int cae_row = 0, cae_match = 0;
+        int rds_count = 0, rds_pos = 0, rds_buflen = 0;
+        unsigned char cb_rds_buf[32];
         memset(cb_board, 0, sizeof cb_board);
         memset(cb_units, 0, sizeof cb_units);
         memset(cb_counts, 0, sizeof cb_counts);
@@ -3751,6 +3754,13 @@ int main(int argc, char **argv)
                 e_ph = (int)strtol(a + 4, 0, 0);
             else if (!strncmp(a, "echase=", 7))
                 e_chase = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "rcnt=", 5))
+                rds_count = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "rpos=", 5))
+                rds_pos = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "rbuf=", 5))
+                rds_buflen = combo_parse_hex(a + 5, cb_rds_buf,
+                                             (int)sizeof cb_rds_buf);
             else if (!strncmp(a, "elcg=", 5))
                 skm48_lcg = (int)strtoul(a + 5, 0, 0);
             else if (!strncmp(a, "crow=", 5))
@@ -4004,6 +4014,18 @@ int main(int argc, char **argv)
                    leader[0x97],
                    *(const short *)(leader + 0xb4),
                    leader[0xb5], leader[0xb6], leader[0xb7]);
+        } else if (!strcmp(fn, "rdstr")) {
+            /* rdstr: readDataString @0x59c60 (golden u71). El buffer
+             * llega por rbuf= (hex), el cursor por rpos=; dst sintetico
+             * de 16 bytes prefijado 0xaa para ver los intactos. */
+            unsigned char dst[16];
+            memset(dst, 0xaa, sizeof dst);
+            (void)rds_buflen;
+            dialog_read_data_string(dst, rds_count, cb_rds_buf, &rds_pos);
+            printf("RDS ");
+            for (int i = 0; i < (int)sizeof dst; i++)
+                printf("%02x", dst[i]);
+            printf(" %d\n", rds_pos);
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

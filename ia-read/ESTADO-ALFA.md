@@ -1,6 +1,15 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u70 COMPLETADA - golden moveFieldUnitToTarget @0x6a2b4
+Unidad actual: u71 COMPLETADA - golden readDataString @0x59c60
+(dialog.c): helper publico dialog_read_data_string 1:1 (buf + cursor
+explícito, NUL en dst[count]; con count < 0 el bucle no corre y el NUL
+va a dst[0] por el cast/shift del asm) + op combo rdstr (rcnt=/rbuf=/
+rpos=, dst sintetico 0xaa de 16 bytes) + espejo tests/rdstr_test.py
+(8 casos: count 0/positivo, quirk count negativo, cursor a mitad de
+buffer, bytes crudos 00/>0x7f). Suite completa 0 FALLA; make all +
+make rayapp 0 warnings. Matriz: 546 portadas, 392 con golden (+1).
+
+Anterior: u70 COMPLETADA - golden moveFieldUnitToTarget @0x6a2b4
 (enemyai.c): wrapper publico enemyai_move_field_unit_to_target + op mft
 en el driver combo (flag echase=) + 18 casos nuevos en tests/combo_test.py
 (135 checks OK). HALLAZGO de fidelidad corregido 1:1 contra el asm
@@ -400,3 +409,22 @@ loadImageGameObject @0x55d4c.
 - Suite completa 0 FALLA (combo_test 135 checks OK); make all + make
   rayapp 0 warnings. Matriz: 546 portadas, 391 con golden (+1:
   moveFieldUnitToTarget), 0 citas a revisar.
+
+## u71 (2026-12-13)
+
+- golden de readDataString @0x59c60 (dialog.c): helper publico
+  dialog_read_data_string en dialog.c/h (buf + cursor *pos explicitos,
+  patron save_read_data_* de save.c) + op combo rdstr en main.c
+  (rcnt=, rbuf= hex, rpos=; dst sintetico de 16 bytes prefijado 0xaa,
+  imprime RDS <hex16> <pos>) + espejo tests/rdstr_test.py (cita
+  @0x59c60).
+- Semantica 1:1 del asm: bucle count lecturas buf[*pos] con avance de
+  cursor, NUL en dst[count]. Quirk verificado: con count < 0 el bucle
+  no corre y el indice del NUL es 0 (count & ((int)~count >> 31): el
+  cast (int) liga antes que el shift aritmetico -> ~count >= 0 cuando
+  count < 0). Casos cnt=-3 y cnt=-1 lo cubren (pos intacta).
+- 8 casos: count 5/0/12/13/4/1, count negativo -3/-1, cursor a mitad de
+  buffer (pos=3), bytes crudos 00 y >0x7f. Sin casos OOB (el original
+  no comprueba bordes; los casos respetan pos+count <= len).
+- Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+  546 portadas, 392 con golden (+1: readDataString), 0 citas a revisar.

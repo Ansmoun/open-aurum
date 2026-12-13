@@ -30,7 +30,7 @@ Leyenda de verificación:
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 7 | 3 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 4 | 3 | 23 | 0 |
-| UNIDADES/PROGRESION | 65 | 51 | 14 | 52 | 0 |
+| UNIDADES/PROGRESION | 65 | 53 | 12 | 52 | 0 |
 | ITEMS (DB/INTERFAZ) | 19 | 10 | 9 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **373** | **173** | | **165** |
+| **TOTAL** | **546** | **375** | **171** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -283,8 +283,8 @@ Leyenda de verificación:
 | 0x47b52 | 0x57b52 | `closeUnitBetween` | combat.c, combat.h | 1:1+golden | combo_test.py |
 | 0x47ae8 | 0x57ae8 | `closeUnitBetweenP` | enemyai.c, rayapp.c | 1:1+golden | combo_test.py |
 | 0x47cfc | 0x57cfc | `closeUnitBetweenPoint` | combat.c, combat.h | 1:1+golden | combo_test.py |
-| 0x49088 | 0x59088 | `deleteGroupUnit` | cutscene.c, cutscene.h, enemyai.h … | 1:1 | - |
-| 0x4911c | 0x5911c | `deleteUnit` | boss.c, combat.h, enemyai.h … | 1:1 | - |
+| 0x49088 | 0x59088 | `deleteGroupUnit` | cutscene.c, cutscene.h, enemyai.h … | 1:1+golden | unitpool_test.py |
+| 0x4911c | 0x5911c | `deleteUnit` | boss.c, combat.h, enemyai.h … | 1:1+golden | unitpool_test.py |
 | 0x5b11c | 0x6b11c | `drawKill` | kill.c, kill.h | 1:1+golden | kill_golden.c, kill_test.py |
 | 0x22a00 | 0x32a00 | `drawLoadStatus` | boot.c, boot.h | 1:1 | - |
 | 0x47eb0 | 0x57eb0 | `drawNPCName` | main.c, npcname.c, npcname.h … | 1:1+golden | ui_test.py |

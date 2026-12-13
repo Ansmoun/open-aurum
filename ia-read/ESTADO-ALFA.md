@@ -1,6 +1,18 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u64 COMPLETADA - golden para los 4 helpers IA de enemyai
+Unidad actual: u65 COMPLETADA - golden deleteUnit @0x5911c /
+deleteGroupUnit @0x59088 via nuevo modo CLI unitpool2 (mismo setup que
+unitpool + ops del=/delg=/sp= con dump identico) y espejo run_case2 en
+unitpool_test.py (remove_unit_position, delete_unit, delete_group_unit
+replicados 1:1 del C: conteo signed char, lista u32 con base type*0xa0,
+shift compacto y liberacion de occ del tile). 8 casos nuevos (del hit/
+miss/tipo0/tipo2, delg id0/ninguno, sp+delg con spawn previo, del->delg).
+Matriz: 546 portadas, 375 con golden (+2). Pendiente del pool:
+setEnemyUnitType/setNpcUnitType/setOurUnitType requieren replicar
+setUnitImageNumber (charImageDefine/setPartyDefine/pairs del SO) en el
+espejo - u66.
+
+Anterior: u64 COMPLETADA - golden para los 4 helpers IA de enemyai
 que quedaron sin-golden en u62: getTargetDirection1 @0x70dd2,
 setNewTarget @0x6a870, getWallDirection @0x69a74 y setNewFreeMove
 @0x59370. Wrappers publicos enemyai_* en enemyai.c/h + ops de driver
@@ -187,3 +199,20 @@ lee u[0x97]; (4) rand(4) solo produce dirs 0..3 (dx<=0), caso de borde
 cambiado a borde inferior (dir 0, ty=558 >= 576-0x12). Suite dorada 0 FALLA
 (88 tests), make all + make rayapp 0 warnings. Matriz: 546 portadas,
 373 con golden (+4), 165 omitidas.
+
+---
+u65 (completada): golden deleteUnit @0x5911c / deleteGroupUnit @0x59088.
+Nuevo modo CLI unitpool2 <W> <H> <seed> <nPre> [ops]: mismo setup LCG que
+unitpool (muros/ocupantes/n_pre) + ops del=<type>:<idx>,
+delg=<type>:<monsterId> y sp=<evx>:<evy>:<id>:<count> (spawnMonster con
+max_enemy_spawn=0xff); dump identico al modo unitpool. Espejo run_case2
+en unitpool_test.py con remove_unit_position, delete_unit y
+delete_group_unit 1:1 del C: conteo (signed char), lista u32 con base
+type*0xa0, busqueda por u[0] (deleteUnit) o por *(short*)(u+2)
+(deleteGroupUnit), shift compacto de la lista y liberacion del occ del
+tile via removeUnitPosition @0x33598. 8 casos: del hit/miss (idx fuera),
+tipo 0 vacio, tipo 2 fuera de rango, delg id 0 (todas las pre),
+sp+delg (spawn 3x0x91 y borrado grupal dejando las pre id 0), delg sin
+matches, del->delg secuencial. unitpool golden: 2625 checks, 0 fallos.
+Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+546 portadas, 375 con golden (+2).

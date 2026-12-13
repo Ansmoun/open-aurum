@@ -216,6 +216,56 @@ class Sim:
             r += 1
         return 0
 
+    # --- deleteUnit @0x5911c / deleteGroupUnit @0x59088 (golden u65) ---
+    def remove_unit_position(self, tx, ty, idx):
+        board = self.board
+        if tx < 0 or ty < 0 or tx >= s8(board[0x5155]) or \
+           ty >= s8(board[0x5156]):
+            return
+        cell = tx * 0x33 + ty + 0x4728 + 4
+        if board[cell] == (idx & 0xFF):
+            board[cell] = 0xFF
+
+    def delete_unit(self, typ, idx):
+        if typ < 0 or typ > 1:
+            return
+        count = s8(self.counts[typ])
+        base = typ * 0x28
+        found = -1
+        for i in range(count):
+            ui = self.unit_index[base + i]
+            if self.units[ui][0] == idx:
+                found = i
+                break
+        if found < 0:
+            return
+        u = self.units[self.unit_index[base + found]]
+        self.remove_unit_position(s16(self.rd16(u, 0x92)) // 0x12,
+                                  s16(self.rd16(u, 0x94)) // 0x12, u[0])
+        u[0xd8] = 0
+        for i in range(found, count - 1):
+            self.unit_index[base + i] = self.unit_index[base + i + 1]
+        self.counts[typ] = (count - 1) & 0xFF
+
+    def delete_group_unit(self, typ, monster_id):
+        if typ < 0 or typ > 1:
+            return
+        count = s8(self.counts[typ])
+        base = typ * 0x28
+        i = 0
+        while i < count:
+            u = self.units[self.unit_index[base + i]]
+            if s16(self.rd16(u, 2)) != s16(monster_id & 0xFFFF):
+                i += 1
+                continue
+            self.remove_unit_position(s16(self.rd16(u, 0x92)) // 0x12,
+                                      s16(self.rd16(u, 0x94)) // 0x12, u[0])
+            u[0xd8] = 0
+            for j in range(i, count - 1):
+                self.unit_index[base + j] = self.unit_index[base + j + 1]
+            count -= 1
+            self.counts[typ] = count & 0xFF
+
     def add_new_unit(self, monster_id, typ):
         idx = None
         for i in range(0x28):
@@ -327,6 +377,65 @@ def run_case(W, H, seed, evx, evy, monster_id, count, max_spawn, n_pre,
     return checks, fails
 
 
+def run_case2(W, H, seed, n_pre, ops, char_data, ctx):
+    """Golden u65: mismo setup que run_case + ops del/ delg/ sp sobre
+    el pool (modo CLI unitpool2)."""
+    sim = Sim(W, H, seed, char_data)
+    sim.max_enemy_spawn = 0xff
+    sim.setup(n_pre)
+    args = [BIN, "x", "unitpool2", str(W), str(H), str(seed), str(n_pre)]
+    for op in ops:
+        if op[0] == "del":
+            sim.delete_unit(op[1], op[2])
+            args.append("del=%d:%d" % (op[1], op[2]))
+        elif op[0] == "delg":
+            sim.delete_group_unit(op[1], op[2])
+            args.append("delg=%d:%d" % (op[1], op[2]))
+        else:
+            sim.spawn_monster(op[1] * 0x12 + 9, op[2] * 0x12 + 9,
+                              op[3], op[4])
+            args.append("sp=%d:%d:%d:%d" % (op[1], op[2], op[3], op[4]))
+    out = subprocess.run(args, capture_output=True,
+                         text=True).stdout.strip().split("\n")
+    fails = 0
+    checks = 0
+    hdr = out[0].split()
+    want_su = -1 if sim.spawn_unit is None else sim.spawn_unit
+    got = (int(hdr[1]), int(hdr[3]), int(hdr[5]), int(hdr[6]), int(hdr[7]))
+    want = (want_su, sim.spawn_monster_count, sim.counts[0], sim.counts[1],
+            sim.counts[2])
+    checks += 1
+    if got != want:
+        fails += 1
+        print("FALLO hdr %s %s: C=%s py=%s" % (ctx, ops, got, want))
+    for i in range(0x28):
+        line = out[1 + i].split()
+        u = sim.units[i]
+        got = (int(line[3]), int(line[5]), int(line[7]), int(line[9]),
+               int(line[11]), int(line[13]), int(line[15]))
+        want = (u[0xd8], s16(u[0xa6] | (u[0xa7] << 8)), s8(u[0x12]), u[0xc9],
+                int.from_bytes(bytes(u[0xcc:0xd0]), "little"),
+                s16(u[0x92] | (u[0x93] << 8)), s16(u[0x94] | (u[0x95] << 8)))
+        checks += 1
+        if got != want:
+            fails += 1
+            if fails <= 5:
+                print("FALLO unit %d (%s %s): C=%s py=%s"
+                      % (i, ctx, ops, got, want))
+    for x in range(W):
+        for y in range(H):
+            line = out[1 + 0x28 + x * H + y].split()
+            got = int(line[3])
+            want = sim.board[x * 0x33 + y + 0x4728 + 4]
+            checks += 1
+            if got != want:
+                fails += 1
+                if fails <= 5:
+                    print("FALLO occ %d,%d (%s %s): C=%d py=%d"
+                          % (x, y, ctx, ops, got, want))
+    return checks, fails
+
+
 def main():
     char_data = load_char_data()
     total = 0
@@ -347,6 +456,24 @@ def main():
     ]
     for c in cases:
         ck, fl = run_case(*c, char_data)
+        total += ck
+        fails += fl
+
+    # u65: deleteUnit @0x5911c / deleteGroupUnit @0x59088 (unitpool2).
+    cases2 = [
+        ("up_del_hit", 8, 8, 42, 6, [("del", 1, 2)]),
+        ("up_del_miss", 8, 8, 42, 6, [("del", 1, 0x27)]),
+        ("up_del_tipo0", 8, 8, 42, 6, [("del", 0, 0)]),
+        ("up_del_tipo2", 8, 8, 42, 6, [("del", 2, 0)]),
+        ("up_delg_id0", 8, 8, 42, 6, [("delg", 1, 0)]),
+        ("up_sp_delg", 12, 10, 7, 6,
+         [("sp", 6, 5, 0x91, 3), ("delg", 1, 0x91)]),
+        ("up_delg_ninguno", 8, 8, 42, 6, [("delg", 1, 0x55)]),
+        ("up_del_luego_delg", 8, 8, 99, 8,
+         [("del", 1, 0), ("delg", 1, 0)]),
+    ]
+    for tag, W, H, seed, n_pre, ops in cases2:
+        ck, fl = run_case2(W, H, seed, n_pre, ops, char_data, tag)
         total += ck
         fails += fl
     print("unitpool golden: %d checks, %d fallos" % (total, fails))

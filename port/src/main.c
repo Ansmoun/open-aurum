@@ -1686,6 +1686,125 @@ int main(int argc, char **argv)
                        board[x * 0x33 + y + 0x4728 + 4]);
         return 0;
     }
+    if (!strcmp(argv[2], "unitpool2")) {
+        /* unitpool2 <W> <H> <seed> <nPre> [ops...] - mismo setup que
+         * unitpool + ops del golden u65 sobre el pool:
+         *   del=<type>:<idx>              deleteUnit @0x5911c
+         *   delg=<type>:<monsterId>       deleteGroupUnit @0x59088
+         *   sp=<evx>:<evy>:<id>:<count>   spawnMonster @0x4926c
+         * Dump identico al modo unitpool. */
+        if (argc < 7) {
+            fprintf(stderr, "unitpool2 necesita <W> <H> <seed> <nPre> [ops]\n");
+            return 2;
+        }
+        static unsigned char up2_board[0x6000];
+        static unsigned char up2_units[0x28 * 0x1e0];
+        static unsigned char up2_counts[4];
+        static unsigned char up2_index[0x1e0];
+        static unsigned char up2_max_spawn;
+        static unsigned char *up2_spawn_out;
+        static unsigned short up2_spawn_count;
+        static unsigned char up2_event[0x1e0];
+        int W = atoi(argv[3]);
+        int H = atoi(argv[4]);
+        unsigned lcg = (unsigned)strtoul(argv[5], 0, 0);
+        int n_pre = atoi(argv[6]);
+        memset(up2_board, 0xff, sizeof up2_board);
+        memset(up2_units, 0, sizeof up2_units);
+        memset(up2_counts, 0, sizeof up2_counts);
+        memset(up2_index, 0, sizeof up2_index);
+        memset(up2_event, 0, sizeof up2_event);
+        up2_board[0x5155] = (unsigned char)W;
+        up2_board[0x5156] = (unsigned char)H;
+        for (int x = 0; x < W; x++)
+            for (int y = 0; y < H; y++)
+                up2_board[x * 0x33 + y + 0xd] = 0;
+        for (int x = 0; x < W; x++) {
+            for (int y = 0; y < H; y++) {
+                lcg = lcg * 1103515245u + 12345u;
+                unsigned r = lcg >> 16;
+                int cell = 0x4728 + x * 0x33 + y;
+                if (r % 7 == 0) up2_board[cell + 4] = 0x7f;
+                else if (r % 7 == 1)
+                    up2_board[cell + 4] = 0x80 | ((r >> 8) % 0x1f);
+                else if (r % 7 == 2) up2_board[x * 0x33 + y + 0xd] = 1;
+            }
+        }
+        for (int i = 0; i < 0x28; i++)
+            up2_units[i * 0x1e0] = (unsigned char)i;
+        if (n_pre > 0x28) n_pre = 0x28;
+        for (int i = 0; i < n_pre; i++) {
+            unsigned char *u = up2_units + i * 0x1e0;
+            lcg = lcg * 1103515245u + 12345u;
+            u[0xd8] = 1;
+            *(short *)(u + 0xa6) = 1;
+            u[0x12] = (unsigned char)((lcg >> 16) % 11);
+            u[0xd9] = (unsigned char)((i % 3) == 0);
+            lcg = lcg * 1103515245u + 12345u;
+            int tx = (int)((lcg >> 16) % (unsigned)W);
+            lcg = lcg * 1103515245u + 12345u;
+            int ty = (int)((lcg >> 16) % (unsigned)H);
+            *(short *)(u + 0x92) = (short)(tx * 0x12 + 9);
+            *(short *)(u + 0x94) = (short)(ty * 0x12 + 9);
+            up2_counts[1]++;
+            *(unsigned int *)(up2_index + 0xa0 + i * 4) =
+                (unsigned)((u - up2_units) / 0x1e0);
+            int cell = 0x4728 + tx * 0x33 + ty;
+            if (up2_board[cell + 4] == 0xff) up2_board[cell + 4] = (unsigned char)i;
+        }
+        UnitPoolEnv env;
+        memset(&env, 0, sizeof env);
+        env.unit_counts = up2_counts;
+        env.unit_index = up2_index;
+        env.units = up2_units;
+        env.max_enemy_spawn = &up2_max_spawn;
+        env.field_map = up2_board;
+        env.spawn_unit_out = &up2_spawn_out;
+        env.spawn_monster_count_out = &up2_spawn_count;
+        env.status_hooks = &unitstat_hooks;
+        env.pause_byte = &unitpool_pause_byte;
+        env.set_my_stat = hook_noop_u_i;
+        up2_max_spawn = 0xff;
+        for (int ai = 7; ai < argc; ai++) {
+            const char *a = argv[ai];
+            if (!strncmp(a, "del=", 4)) {
+                int type = (int)strtol(a + 4, (char **)&a, 0);
+                int idx = 0;
+                if (*a == ':') idx = (int)strtol(a + 1, 0, 0);
+                unitpool_delete_unit(&env, type, idx);
+            } else if (!strncmp(a, "delg=", 5)) {
+                int type = (int)strtol(a + 5, (char **)&a, 0);
+                int mid = 0;
+                if (*a == ':') mid = (int)strtol(a + 1, 0, 0);
+                unitpool_delete_group_unit(&env, type, mid);
+            } else if (!strncmp(a, "sp=", 3)) {
+                int evx = (int)strtol(a + 3, (char **)&a, 0);
+                int evy = 0, mid = 0, count = 0;
+                if (*a == ':') evy = (int)strtol(a + 1, (char **)&a, 0);
+                if (*a == ':') mid = (int)strtol(a + 1, (char **)&a, 0);
+                if (*a == ':') count = (int)strtol(a + 1, 0, 0);
+                *(short *)(up2_event + 0x92) = (short)(evx * 0x12 + 9);
+                *(short *)(up2_event + 0x94) = (short)(evy * 0x12 + 9);
+                unitpool_spawn_monster(&env, up2_event, mid, count);
+            }
+        }
+        printf("SPAWNUNIT %d COUNT %d COUNTS %d %d %d\n",
+               up2_spawn_out ? (int)(up2_spawn_out - up2_units) / 0x1e0 : -1,
+               up2_spawn_count, up2_counts[0], up2_counts[1],
+               up2_counts[2]);
+        for (int i = 0; i < 0x28; i++) {
+            unsigned char *u = up2_units + i * 0x1e0;
+            printf("UNIT %d used %d a6 %d k12 %d c9 %d cc %d x92 %d y94 %d "
+                   "d9 %d\n", i, u[0xd8], *(short *)(u + 0xa6),
+                   (signed char)u[0x12], u[0xc9], *(int *)(u + 0xcc),
+                   *(short *)(u + 0x92), *(short *)(u + 0x94), u[0xd9]);
+        }
+        for (int x = 0; x < W; x++)
+            for (int y = 0; y < H; y++)
+                printf("OCC %d %d %d\n", x, y,
+                       up2_board[x * 0x33 + y + 0x4728 + 4]);
+        return 0;
+    }
     if (!strcmp(argv[2], "objanim")) {
         /* objanim <id> <n_ticks> [ca] [cb] [auxA] [auxB] [shadowType] [gate] [imgw] [imgh]
          * - drawMapObject @0x46094: traza de ops GRP por tick (SOMBRAS/ALPHA/

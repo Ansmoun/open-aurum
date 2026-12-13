@@ -55,6 +55,11 @@ int inven_get_item_total_count(const unsigned char *arr, int size, int id);
 /* getItemTotalNum @0x65046: numero de slots con id (u16). (short). */
 int inven_get_item_total_num(const unsigned char *arr, int size, int id);
 
+/* itemCountPlusIdx @0x65144: primer slot con id == itemId y count (s16)
+ * <= 0x31 en [0, max); si no, fn_627ae (fallback con r0 = array base:
+ * mismo array y tope, primer slot con id (s16) < 0; -1 si no hay). */
+int inven_item_count_plus_idx(unsigned char *arr, int max, int id);
+
 /* searchItemFromInven @0x6295c: puntero al primer record con id en la
  * tabla de su categoria (itera MAX slots, incluidos los vacios con id 0;
  * buscar id 0 devuelve el primer slot vacio), NULL si no esta. */

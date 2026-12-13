@@ -1,6 +1,20 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u77 COMPLETADA - golden setUnitDirection @0x58de8
+Unidad actual: u78 COMPLETADA - golden itemCountPlusIdx @0x65144
+(inventory.c): la logica ya estaba porteada como static
+inven_find_stack_or_empty + inven_find_empty; HALLAZGO contra el
+binario: el DESVIO 1 documentado era un error de analisis (el
+fallback del asm @0x6516c pasa r0 = array base intacto - r0 no se
+toca en el bucle de 0x65144 - busca en el MISMO array y tope, no en
+.bss adyacente); comentario corregido y funcion publica
+inven_item_count_plus_idx (inventory.c/h) + op combo icpi (iinv=/
+irec=idx:hex/imax=/iid=) en main.c + 10 casos en tests/combo_test.py
+(210 checks; quirks: id negativo matchea iid -1, count s16 negativo
+<= 0x31 matchea). DESVIO 2 de putItemToInven verificado y vigente.
+Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+546 portadas, 400 con golden (+1).
+
+Anterior: u77 COMPLETADA - golden setUnitDirection @0x58de8
 (ELF; Ghidra 0x68de8): funcion trivial (strb u[0x97] = dir), ya
 porteada 1:1 en combat_set_unit_direction (combat.c). Op combo sud
 (sdir=) en main.c + 6 casos en tests/combo_test.py (200 checks;

@@ -185,12 +185,12 @@ static int inven_find_empty(unsigned char *arr, int max)
     return -1;
 }
 
-/* fn_65144 @0x65144 (ELF, Thumb, verificado con capstone): primer slot
- * con id == id y count (s16) <= 0x31 en [0, max); si no, primer vacio.
- * DESVIO 1: el fallback del asm (0x6516c) llama a fn_627ae con
- * r0 = array + max*0x6a (busca en .bss adyacente, fuera del array); el
- * port busca solo en [0, max) y devuelve -1. */
-static int inven_find_stack_or_empty(unsigned char *arr, int max, int id)
+/* itemCountPlusIdx @0x65144 (ELF, Thumb, verificado con capstone): primer
+ * slot con id == id y count (s16) <= 0x31 en [0, max); si no, fallback
+ * fn_627ae @0x6516c con r0 = array base intacto (r0 no se toca en el
+ * bucle del asm; busca en el MISMO array y tope, no en .bss adyacente
+ * como decia el DESVIO 1 anterior, corregido contra el binario). */
+int inven_item_count_plus_idx(unsigned char *arr, int max, int id)
 {
     unsigned char i;
     for (i = 0; (signed char)i < max; i++) {
@@ -243,7 +243,7 @@ int inven_put_item(int id, int count, int param_2)
         /* camino apilable 0x65210..7c: r4 = count (u16) */
         restante = (unsigned short)count;
         for (;;) {
-            int idx = inven_find_stack_or_empty(arr, max, id);
+            int idx = inven_item_count_plus_idx(arr, max, id);
             unsigned char *rec;
             if (idx < 0)
                 break;                  /* DESVIO 2: el asm leería arr[-0x6a] */

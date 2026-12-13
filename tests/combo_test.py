@@ -170,6 +170,32 @@ def calc_scaled_size(size, scale):
     return int(f32(f32(size) * f))
 
 
+def inven_find_empty(buf, max_i):
+    # fn_627ae (inventory.c): primer record con id (s16) < 0 en [0, max);
+    # -1 si no hay.
+    i = 0
+    while s8(i) < max_i:
+        if s16(struct.unpack_from("<H", buf, i * 0x6a)[0]) < 0:
+            return i
+        i = (i + 1) & 0xff
+    return -1
+
+
+def item_count_plus_idx(buf, max_i, item_id):
+    # itemCountPlusIdx @0x65144 (inventory.c): primer record con id ==
+    # itemId y count (s16) <= 0x31; si agota, fallback fn_627ae con
+    # r0 = array base intacto (asm @0x6516c: r0 no se toca en el bucle).
+    i = 0
+    while s8(i) < max_i:
+        rid = s16(struct.unpack_from("<H", buf, i * 0x6a)[0])
+        if rid == s16(item_id & 0xffff):
+            cnt = s16(struct.unpack_from("<H", buf, i * 0x6a + 2)[0])
+            if cnt <= 0x31:
+                return i
+        i = (i + 1) & 0xff
+    return inven_find_empty(buf, max_i)
+
+
 class ComboEnv:
     """Estado minimo del harness: board 32x32 libre, lider en (10,10)."""
 
@@ -239,6 +265,7 @@ class ComboEnv:
         self.emap = bytearray(0x30)    # map_data (records 0x24, tipo en +0)
         self.eai_boss = -1             # boss_out del EnemyAIEnv
         self.sutbl = None              # skill_use_tbl (kinds; NULL = sin suk=)
+        self.icpi_inv = bytearray(0x6a * 8)   # buffer inventario (op icpi)
         self.lines = []
 
     # --- record 0x1e0 del lider ---
@@ -1417,7 +1444,8 @@ def check(name, fn, env, extra=None):
             cli_args.append("elcg=%d" % v)
         elif k in ("edx", "edy", "emode", "ex", "ey", "edir",
                    "epw", "eph", "echase", "eurange", "eualen",
-                   "eumapid", "csize", "cscale", "sdir"):
+                   "eumapid", "csize", "cscale", "sdir",
+                   "imax", "iid"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1433,6 +1461,20 @@ def check(name, fn, env, extra=None):
         elif k == "suk":
             env.sutbl = list(v) + [0] * (0x62 - len(v))
             cli_args.append("suk=" + ",".join(str(x) for x in v))
+        elif k == "iinv":
+            env.icpi_inv = bytearray(0x6a * 8)
+            raw = bytes.fromhex(v)
+            env.icpi_inv[:len(raw)] = raw
+            cli_args.append("iinv=" + v)
+        elif k == "irec":
+            items = v if isinstance(v, list) else [v]
+            for item in items:
+                ri, rhx = item.split(":", 1)
+                ri = int(ri, 0)
+                raw = bytes.fromhex(rhx)
+                off = ri * 0x6a
+                env.icpi_inv[off:off + len(raw)] = raw
+                cli_args.append("irec=%d:%s" % (ri, rhx))
         elif k in ("crow", "cmatch"):
             cli_args.append("%s=%d" % (k, v))
     if fn == "eupd":
@@ -1545,6 +1587,9 @@ def check(name, fn, env, extra=None):
         env.u[0x97] = extra["sdir"] & 0xff
         env.dir = env.u[0x97]
         env.lines.append("SUD %d" % env.u[0x97])
+    elif fn == "icpi":
+        env.lines.append("ICPI %d" % item_count_plus_idx(
+            env.icpi_inv, extra["imax"], extra["iid"]))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -2595,6 +2640,45 @@ def main():
     check("sud_256", "sud", ComboEnv(), {"sdir": 256})
     check("sud_neg1", "sud", ComboEnv(), {"sdir": -1})
     check("sud_0xb", "sud", ComboEnv(), {"dir": 7, "sdir": 0xb})
+
+    # 72. itemCountPlusIdx @0x65144 (golden u78): op icpi. Records de
+    #     0x6a: id (s16) @0, count (s16) @2; stack si count <= 0x31;
+    #     fallback fn_627ae (primer id (s16) < 0, mismo array).
+    # buffer a 0: rid 0 == iid 0, cnt 0 <= 0x31 -> slot 0.
+    check("icpi_zero_iid0", "icpi", ComboEnv(),
+          {"imax": 8, "iid": 0})
+    # buffer a 0 con iid 5: sin match y sin id < 0 -> -1.
+    check("icpi_zero_iid5", "icpi", ComboEnv(),
+          {"imax": 8, "iid": 5})
+    # stack hit directo: rec0 id 7 cnt 0x10 -> 0.
+    check("icpi_stack_hit", "icpi", ComboEnv(),
+          {"irec": "0:07001000000000000000000000000000",
+           "imax": 8, "iid": 7})
+    # stack lleno (cnt 0x32) y rec1 vacio (id 0xffff) -> fallback -> 1.
+    check("icpi_full_fallback", "icpi", ComboEnv(),
+          {"irec": ["0:07003200", "1:ffff"],
+           "imax": 8, "iid": 7})
+    # todo lleno sin vacios -> -1.
+    check("icpi_all_full", "icpi", ComboEnv(),
+          {"irec": ["0:07003200", "1:07003200", "2:07003200"],
+           "imax": 4, "iid": 7})
+    # segundo match con stack libre: rec0 lleno, rec1 cnt 5 -> 1.
+    check("icpi_second", "icpi", ComboEnv(),
+          {"irec": ["0:07003200", "1:07000500"],
+           "imax": 8, "iid": 7})
+    # quirk: id negativo matchea iid -1 (cmp con signo); cnt 0 -> slot 0.
+    check("icpi_negid", "icpi", ComboEnv(),
+          {"irec": "0:ffff", "imax": 4, "iid": -1})
+    # imax 0: ni el bucle ni el fallback ven slots -> -1.
+    check("icpi_max0", "icpi", ComboEnv(),
+          {"irec": "0:ffff", "imax": 0, "iid": 7})
+    # fallback al tercer slot: rec0/rec1 llenos, rec2 vacio -> 2.
+    check("icpi_fallback_mid", "icpi", ComboEnv(),
+          {"irec": ["0:07003200", "1:07003200", "2:ffff"],
+           "imax": 8, "iid": 7})
+    # quirk count negativo (s16 0xffff = -1 <= 0x31) -> match en slot 0.
+    check("icpi_cnt_neg", "icpi", ComboEnv(),
+          {"irec": "0:0900ffff", "imax": 4, "iid": 9})
 
     print("---")
     if FAILS:

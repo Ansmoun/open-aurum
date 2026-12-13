@@ -33,6 +33,7 @@
 #include "tables.h"
 #include "ingamemenu.h"
 #include "shop.h"
+#include "inventory.h"
 #include "boot.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -1362,8 +1363,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo eupd [eurange=<n>] [eualen=<n>] [eumapid=<n>] [eumap=<hex>] (updateEnemyUnitCommon @0x64260)\n"
                         "      %s <assets_root> combo ubidx ukind=<n> usk=<n> [suk=<k0>,...] (getUnitUseBuffIndex @0x66a54)\n"
                         "      %s <assets_root> combo css csize=<n> cscale=<n> (calcScaledSize @0x4fa5c)\n"
-                        "      %s <assets_root> combo sud sdir=<n> (setUnitDirection @0x58de8)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo sud sdir=<n> (setUnitDirection @0x58de8)\n"
+                        "      %s <assets_root> combo icpi iinv=<hex> [irec=<idx>:<hex>] imax=<n> iid=<n> (itemCountPlusIdx @0x65144)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3677,6 +3679,8 @@ int main(int argc, char **argv)
         unsigned char cb_gadl_buf[32];
         int csize = 0, cscale = 0;
         int sdir = 0;
+        int i_max = 0, i_id = 0;
+        static unsigned char cb_icpi_buf[0x6a * 8];
         int ukind = 0, uskill = 0, suk_set = 0;
         static unsigned char cb_sutbl[0x62 * 0x1a];
         int e_range = 0, eua_len = 0;
@@ -3830,6 +3834,25 @@ int main(int argc, char **argv)
                 cscale = (int)strtol(a + 7, 0, 0);
             else if (!strncmp(a, "sdir=", 5))
                 sdir = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "iinv=", 5))
+                combo_parse_hex(a + 5, cb_icpi_buf,
+                                (int)sizeof cb_icpi_buf);
+            else if (!strncmp(a, "irec=", 5)) {
+                /* irec=<idx>:<hex> - escribe un record de 0x6a en el
+                 * slot idx del buffer icpi (hex pad con 0). */
+                const char *p = strchr(a + 5, ':');
+                if (p) {
+                    long ri = strtol(a + 5, 0, 0);
+                    if (ri >= 0 &&
+                        ri < (long)(sizeof cb_icpi_buf / 0x6a))
+                        combo_parse_hex(p + 1,
+                                        cb_icpi_buf + ri * 0x6a, 0x6a);
+                }
+            }
+            else if (!strncmp(a, "imax=", 5))
+                i_max = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "iid=", 4))
+                i_id = (int)strtol(a + 4, 0, 0);
             else if (!strncmp(a, "ukind=", 6))
                 ukind = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "usk=", 4))
@@ -4197,6 +4220,12 @@ int main(int argc, char **argv)
              * (strb, trunc a byte). */
             combat_set_unit_direction(leader, sdir);
             printf("SUD %d\n", leader[0x97]);
+        } else if (!strcmp(fn, "icpi")) {
+            /* icpi: itemCountPlusIdx @0x65144 (golden u78). Inventario
+             * via iinv= (hex base) + irec=<idx>:<hex> (records de 0x6a),
+             * tope imax=, item iid=. */
+            printf("ICPI %d\n",
+                   inven_item_count_plus_idx(cb_icpi_buf, i_max, i_id));
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

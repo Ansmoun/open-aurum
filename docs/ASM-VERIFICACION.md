@@ -113,7 +113,7 @@ Leyenda de verificación:
 | 0x37b5c | 0x47b5c | `handleShopPopup` | main.c, shop.c, shop.h | 1:1+golden | shop_popup_test.py, shop_rmitem_test.py |
 | 0x65004 | 0x75004 | `initUsingCrystalSlotInfo` | main.c, shop.c (`shop_init_using_crystal_slot_info`), shop.h | 1:1+golden | shop_a2_test.py |
 | 0x64fc0 | 0x74fc0 | `isRecipeAll` | main.c, shop.c (`shop_is_recipe_all`), shop.h | 1:1+golden | event_test.py, shop_a2_test.py |
-| 0x654dc | 0x754dc | `moveItemShopToInven` | main.c, shop.c, shop.h | 1:1+golden | shop_mvitem_test.py, shop_popup_test.py |
+| 0x654dc | 0x754dc | `moveItemShopToInven` | shop.c (shop_move_item_shop_to_inven, u106), shop.h, inventory.c/h (inven_find_empty exportada), main.c (op shop mvitem + popup mvfail), tests/shop_mvitem_test.py | 1:1+golden | shop_mvitem_test.py, shop_popup_test.py |
 | 0x62840 | 0x72840 | `removeShopItem` | shop.c (shop_remove_shop_item, u105), shop.h, tests/shop_rmitem_test.py | 1:1+golden | shop_rmitem_test.py |
 | 0x2bd24 | 0x3bd24 | `sellMultiItemPopupKey` | shop.c, shop.h | 1:1+golden | shop_smkey_test.py, shop_smtouch_test.py |
 | 0x2be84 | 0x3be84 | `sellMultiItemPopupTouch` | shop.c, shop.h | 1:1+golden | shop_smtouch_test.py |

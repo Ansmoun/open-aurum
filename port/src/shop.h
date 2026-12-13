@@ -378,7 +378,9 @@ struct Shop {
     const intptr_t *src_ptr;     /* *(GOT 0x79634): *(p) = ptr array ids
                                   * (word 32-bit en ARM; intptr_t aqui) */
     intptr_t *dst_ptr;           /* *(GOT 0x79638): *(p) = *src_ptr */
-    const int32_t *money_ptr;    /* *(GOT 0x79380): dinero */
+    int32_t *money_ptr;          /* *(GOT 0x79380): dinero; u107: sin
+                                  * const — resetMyMoney (bl 0x60e54)
+                                  * ESCRIBE en él (str @0x60e64/@0x60e6e) */
     const int8_t *shop3_ptr;     /* *(GOT 0x79748): id tienda kind 3 */
     const int8_t *shop4_ptr;     /* *(GOT 0x7974c): id tienda kind 4 */
 
@@ -419,9 +421,10 @@ struct Shop {
     int (*get_item_sell_price)(const void *rec);  /* bl 0x63b4c */
     int gisp_count;
     int gisp_last_rec;
-    void (*reset_my_money)(int price, int flag);  /* bl 0x60e54 */
     int rmm_count;
     int rmm_last_price;
+    /* u107: hook reset_my_money (bl 0x60e54) ELIMINADO — popup_reset_my_money
+     * llama shop_reset_my_money(money_ptr, ...) (port real @shop.c). */
     int rmm_last_flag;
     int (*remove_item_from_inven_use_idx)(int id, int n, int sort);
     int rem_count;                           /* bl 0x62f88 */
@@ -431,8 +434,9 @@ struct Shop {
     int cfi_count;
     int cfi_last_id;
     int cfi_last_n;                          /* u99 (buyMultiItemPopup*) */
-    void (*put_item_to_inven)(int id, int n, int flag); /* bl 0x65178 */
     int pit_count;
+    /* u107: hook put_item_to_inven (bl 0x65178) ELIMINADO — popup_put_item
+     * llama inven_put_item (port real inventory.c @0x65178). */
     int pit_last_id;
     int pit_last_n;                          /* u99 (buyMultiItemPopup*) */
     int pit_last_flag;

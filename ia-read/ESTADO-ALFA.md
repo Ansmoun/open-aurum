@@ -1,6 +1,17 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u106 COMPLETADA - port + golden de moveItemShopToInven
+Unidad actual: u107 EN CURSO - conversion de hooks del popup con port
+real existente. PASO A COMPLETADO: hooks reset_my_money (bl 0x60e54) y
+put_item_to_inven (bl 0x65178) ELIMINADOS del Shop; popup_reset_my_money
+llama shop_reset_my_money(s->money_ptr, ...) (port real, resetMyMoney
+@0x60e54: str @0x60e64 add / @0x60e6e sub, cap 2000000000 @0x60e74,
+suelo 0); popup_put_item llama inven_put_item(id,n,flag) (port real
+putItemToInven @0x65178, retorno 1/3 no propagado: callers void
+@0x37c8a/@0x2c24c/@0x2b77a). Sustituciones documentadas: money_ptr NULL
+-> no-op (en el juego GOT 0x79380 siempre apunta al global y se ESCRIBE).
+Cambio estructural: money_ptr const int32_t* -> int32_t* (el juego
+escribe a traves de el). Los contadores pit/rmm no cambian -> goldens
+verdes sin tocar espejos (suite 101/101). u106 COMPLETADA - port + golden de moveItemShopToInven
 @0x654dc..0x65608 (shop.c/shop.h shop_move_item_shop_to_inven; antes
 HOOK sin cuerpo pese a figurar "1:1" por cita indirecta del caller
 handleShopPopup @0x37c7c, ahora FUNCION REAL, caso u101-u105).

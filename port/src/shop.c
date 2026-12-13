@@ -821,8 +821,12 @@ static void popup_reset_my_money(Shop *s, int price, int flag)
     s->rmm_count++;
     s->rmm_last_price = price;
     s->rmm_last_flag = flag;
-    if (s->reset_my_money)
-        s->reset_my_money(price, flag);
+    /* u107: port real resetMyMoney @0x60e54 (bl @0x37c5a/@0x2c240/@0x37d0c);
+     * en el juego el GOT 0x79380 SIEMPRE apunta al global del dinero y se
+     * ESCRIBE (str @0x60e64 add / @0x60e6e sub). Sustitucion documentada:
+     * money_ptr NULL -> no-op (en el juego no ocurre). */
+    if (s->money_ptr)
+        shop_reset_my_money(s->money_ptr, price, flag);
 }
 
 static void forge_set_popup_type(Shop *s, int t);
@@ -1033,8 +1037,10 @@ static void popup_put_item(Shop *s, int id, int n, int flag)
     s->pit_last_id = id;
     s->pit_last_n = n;
     s->pit_last_flag = flag;
-    if (s->put_item_to_inven)
-        s->put_item_to_inven(id, n, flag);
+    /* u107: port real putItemToInven @0x65178 (bl @0x37c8a/@0x2c24c/
+     * @0x2b77a); el juego escribe SIEMPRE en los inventarios reales.
+     * inven_put_item devuelve 1/3 sin colocar, no se propaga (caller void). */
+    (void)inven_put_item(id, n, flag);
 }
 
 static int popup_move_item(Shop *s, int id)

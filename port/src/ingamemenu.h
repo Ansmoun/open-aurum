@@ -237,6 +237,31 @@ struct InGameMenu {
                                   * 0x795c0); id de item (s16), structs
                                   * de 0x6a bytes */
 
+    /* inyectables de la unidad 12 (inGameMenuStashKey @0x3c3a4 /
+     * inGameMenuStashTouch @0x3c808). GOT base 0x79eb4 resuelta con
+     * pyelftools: 0xfffff8c8 @0x3c644/@0x3c89a/@0x3c9c6/@0x3cca4/@0x3cd00
+     * -> slot 0x7977c -> 0x11ebc4 (base del array del stash, records de
+     * 0x6a bytes, lectura ldrsh [base + 0x6a*(s8)cur]); 0xfffff974
+     * @0x3c50c/@0x3c5ba/@0x3c7c2/@0x3cc78 -> slot 0x79828 -> 0x11ebc2
+     * (stashStuffCount, byte); 0xfffff7cc @0x3c6e6/@0x3c720/@0x3c874/
+     * @0x3c8d2 -> slot 0x79800 -> 0xdd08e (byte .data, toggle de vista:
+     * lo leen y escriben key y touch). El campo g_11ebc4 (valor s16 de la
+     * unidad 5) y el store simbolico 0x11ebc4 comparten direccion con la
+     * base del array. */
+    const uint8_t *g_11ebc2;     /* stashStuffCount @0x11ebc2 (GOT
+                                  * 0x79828); limite del page-down del
+                                  * tab2 @0x3cc8a y del 0x23 gate==2
+                                  * @0x3c7d2 (DOWN/RIGHT usan
+                                  * (s8)count - 4 y ((s8)count/4)*4-1) */
+    const int16_t *g_11ebc4_ptr; /* base del array stash @0x11ebc4 (GOT
+                                  * 0x7977c); confirm tab2, rect 1, grid
+                                  * tab2, colas stash y rama biwt2 */
+    uint8_t g_dd08e;             /* byte .data @0xdd08e (GOT 0x79800);
+                                  * toggle de vista 0x39 (rsbs/adcs
+                                  * @0x3c726-8), gate del ciclo 0x31
+                                  * @0x3c6ea y rects 1/2 del touch
+                                  * @0x3c87a/@0x3c8de */
+
     int box[6];                  /* m_stUIBoxArea @0x10eac0 */
     int btn[9];                  /* m_stUIButtonArea @0x10ea9c */
     int select_index;            /* 0x10ea98 m_nSelectIndex */
@@ -315,6 +340,11 @@ struct InGameMenu {
                                   * PORTADA; key 0x31 @0x35684 con r0 = 0
                                   * @0x354d6 y touch sort @0x35df6 con r0
                                   * = [sp,0x14] = 0) */
+
+    /* hooks de la unidad 12 (bl directos en @0x3c3a4/@0x3c808) */
+    void (*set_game_status_game_playing)(void);  /* @0x4a8c4 (main.c,
+                                  * setGameStatusGamePlaying; cierre del
+                                  * key @0x3c6d2, sin argumentos) */
 
     /* hooks de la unidad 11 (bl directos en @0x3571c/@0x36034) */
     void (*get_item_list)(int n);  /* @0x643b4 (shop.c, getItemList;
@@ -467,5 +497,13 @@ void ingamemenu_iteminven_touch(InGameMenu *m);
  * inGameMenuEquipItemTouch @0x36034 (Ghidra 0x46034), unidad 11. */
 void ingamemenu_equipitem_key(InGameMenu *m);
 void ingamemenu_equipitem_touch(InGameMenu *m);
+
+/* Unidad 12 (inGameMenuStashKey @0x3c3a4 / inGameMenuStashTouch
+ * @0x3c808): dispatcher 0x10eddc == 1 -> buttonInfoWindowKey; el stash
+ * usa DOS cursores (0x10ea51 tab1 / 0x10ea4d tab2) con gate 0x10ea3b
+ * (1 = tabs del inventario, 2 = stash), count 0x11ebc2, array stash
+ * 0x11ebc4 y toggle de vista 0xdd08e. */
+void ingamemenu_stash_key(InGameMenu *m);
+void ingamemenu_stash_touch(InGameMenu *m);
 
 #endif

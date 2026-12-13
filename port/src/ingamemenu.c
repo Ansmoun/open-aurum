@@ -3214,3 +3214,915 @@ void ingamemenu_equipitem_touch(InGameMenu *m)
                                              * @0x3616c */
         m->button_info_window_touch2(m->screen_a + 0xa, 0x1e);
 }
+
+/* ---- unidad 12: inGameMenuStashKey @ELF 0x3c3a4..0x3c7de +
+ * inGameMenuStashTouch @ELF 0x3c808..0x3cd38 ---- */
+
+/* inGameMenuStashKey @ELF 0x3c3a4..0x3c7de (Ghidra 0x4c3a4).
+ * push {r3-r7,lr}; r3 = 0x3db06 + pc(0x3c3ae) = 0x79eb4 (GOT base).
+ * Prologo @0x3c3a6-412: d = *(u8*)0x10ea3a (GOT 0x79730) ldrb @0x3c3ae
+ * (ptr en r6); rows r1 y array r5 segun el estado:
+ *   byte d == 1 (cmp/beq @0x3c3b4-6) -> count **(GOT 0x794a8 ->
+ *   0x122e06 stuffInvenMaxSize) ldrb @0x3c3de; rows = (u8)((s8)count/4)
+ *   (idioma asrs 0x1f/lsrs 0x1e/adds/asrs 2 @0x3c3e4-ee, division C
+ *   truncada); r5 = *(GOT 0x7961c -> 0x122e08 stuffItemInven) @0x3c3f0.
+ *   (s8)d == 2 (@0x3c3b8-ba) -> count **(GOT 0x79310 -> 0x120644
+ *   cardInvenMaxSize) @0x3c3f8; rows idem @0x3c3fe-40a; r5 = *(GOT
+ *   0x79314 -> 0x120646 cardItemInven) @0x3c406.
+ *   (s8)d == 0 (@0x3c3bc-be) -> count **(GOT 0x792f8 -> 0x123b48
+ *   mainInvenMaxSize) @0x3c3c4; rows idem @0x3c3ca-d6; r5 = *(GOT
+ *   0x792e8 -> 0x123b4a mainItemInven) @0x3c3d6.
+ *   resto -> rows = 0 (movs r1,#0 @0x3c410), r5 = 0 @0x3c412.
+ * Dispatcher @0x3c414-2c: w = *(int*)0x10eddc (simpleInfoStatus, GOT
+ *   0x79704): w == 1 -> buttonInfoWindowKey bl 0x350f4 @0x3c428 (PORTADA
+ *   shop.c) + epilogo; w == 2 o 0 -> sigue; resto -> epilogo @0x3c7de.
+ * Gate bKey @0x3c42e-42: *(u8*)0x1066f8 (GOT 0x79254) == 0 -> epilogo;
+ *   *(int*)0x10eddc = 0 (movs r4,#0 @0x3c43c + str r4,[r7] @0x3c43e; r4
+ *   = 0 se conserva para el cierre y el 0x39); kc = *(int*)0x1066f4
+ *   (GOT 0x79258) @0x3c440-2.
+ * Dispatch kc (arbol adds/beq/blt/bgt @0x3c444-0x3c4a2):
+ *   -1 / 0x32 -> UP @0x3c4a4      -2 / 0x38 -> DOWN @0x3c4de
+ *   -3 / 0x34 -> LEFT @0x3c52a    -4 / 0x36 -> RIGHT @0x3c582
+ *   -5 / 0x35 -> CONFIRM @0x3c600 -0x10 / 0x30 -> CLOSE @0x3c6bc
+ *   0x23 -> @0x3c77c              0x2a -> @0x3c752
+ *   0x33 -> sortAllItemInven(1) bl 0x65b78 @0x3c718-1a (SIN play)
+ *   0x39 -> toggle de vista @0x3c720
+ *   0x31 -> ciclo de tab @0x3c6e6 (gate *0xdd08e != 0)
+ *   resto -> epilogo @0x3c7de.
+ * Cola comun UP/DOWN/LEFT/RIGHT: cur recargado (ldrsb/ldrb) ->
+ *   *(u8*)0x10ea3e (tab1, GOT 0xfffff83c @0x3c550) o *(u8*)0x10ea3d
+ *   (tab2, GOT 0xfffff848 @0x3c564) = (u8)((s8)cur % 16) (ands
+ *   0x8000000f + idioma ((x-1)|-16)+1 @0x3c56a-7c / @0x3c5ec-fc);
+ *   SIN play. */
+void ingamemenu_stash_key(InGameMenu *m)
+{
+    int d, kc, cur, rows, limit, v, cnt, base;
+    const int16_t *arr;
+
+    d = m->g_10ea3a;                        /* ldrb r2,[r6] @0x3c3ae */
+    if (d == 1) {                           /* cmp/beq @0x3c3b4-6 */
+        if (m->g_122e06 == NULL)
+            return;                         /* AVISO: slot siempre valido */
+        rows = (uint8_t)((int)(int8_t)*m->g_122e06 / 4);
+                                                /* ldrb + idioma /4 trunc
+                                                 * @0x3c3de-ee */
+        arr = m->g_122e08;                      /* ldr r5,[r3,r2]
+                                                 * @0x3c3f0 */
+    } else if (d == 2) {                    /* cmp/beq @0x3c3b8-ba */
+        if (m->g_120644 == NULL)
+            return;                         /* AVISO: slot siempre valido */
+        rows = (uint8_t)((int)(int8_t)*m->g_120644 / 4);
+        arr = m->g_120646;                  /* 0xfffff460 @0x3c406 */
+    } else if (d == 0) {                    /* cmp/bne @0x3c3bc-be */
+        if (m->g_123b48 == NULL)
+            return;                         /* AVISO: slot siempre valido */
+        rows = (uint8_t)((int)(int8_t)*m->g_123b48 / 4);
+        arr = m->g_123b4a;                  /* 0xfffff434 @0x3c3d6 */
+    } else {
+        rows = 0;                           /* movs r1,#0 @0x3c410 */
+        arr = NULL;                         /* adds r5,r1,#0 @0x3c412 */
+    }
+
+    if (m->g_10eddc == 1) {                 /* ldr r2,[r7] cmp/beq
+                                             * @0x3c418-1c */
+        if (m->button_info_window_key)      /* bl 0x350f4 @0x3c428 */
+            m->button_info_window_key();
+        return;                             /* b 0x3c7de @0x3c42c */
+    }
+    if (m->g_10eddc != 0 && m->g_10eddc != 2)
+        return;                             /* cmp/beq/b @0x3c41e-26 */
+    if (m->bkey_1066f8 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    if (*m->bkey_1066f8 == 0)               /* ldrb/cmp/bne @0x3c432-8 */
+        return;                             /* b 0x3c7de @0x3c438 */
+    m->g_10eddc = 0;                        /* movs r4,#0 @0x3c43c + str
+                                             * r4,[r7] @0x3c43e */
+    if (m->keycode_1066f4 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    kc = *m->keycode_1066f4;                /* ldr r2,[r2] @0x3c442 */
+
+    if (kc == -1 || kc == 0x32) {           /* @0x3c468-a2: UP */
+        if (m->g_10ea3b == 1) {             /* ldrb/cmp/beq @0x3c4a8-b0 */
+            cur = m->g_10ea51;              /* ldrb r1,[r2] @0x3c4be */
+            if ((int)(int8_t)cur > 3) {     /* lsls/asrs/cmp/bgt
+                                             * @0x3c4c0-c8 */
+                cur -= 4;                   /* subs r1,#4 @0x3c4c4 */
+                m->g_10ea51 = (uint8_t)cur; /* strb @0x3c54e */
+            }
+            m->g_10ea3e = (uint8_t)((int)(int8_t)m->g_10ea51 % 16);
+                                                /* cola @0x3c550-80: ldrb
+                                                 * + ands 0x8000000f +
+                                                 * idioma ((x-1)|-16)+1
+                                                 * @0x3c56a-7c + strb
+                                                 * [0x10ea3e] (GOT
+                                                 * 0xfffff83c) */
+        } else if (m->g_10ea3b == 2) {      /* cmp r2,#2 beq @0x3c4b2-8 */
+            cur = m->g_10ea4d;              /* ldrb r1,[r2] @0x3c4d0 */
+            if ((int)(int8_t)cur > 3) {     /* @0x3c4d2-da */
+                cur -= 4;
+                m->g_10ea4d = (uint8_t)cur; /* strb @0x3c562 */
+            }
+            m->g_10ea3d = (uint8_t)((int)(int8_t)m->g_10ea4d % 16);
+                                                /* cola @0x3c564-80: strb
+                                                 * [0x10ea3d] (GOT
+                                                 * 0xfffff848) */
+        }
+        return;                             /* resto -> epilogo @0x3c4b6 */
+    }
+    if (kc == -2 || kc == 0x38) {           /* @0x3c46c-f2: DOWN */
+        if (m->g_10ea3b == 1) {             /* ldrb/cmp/beq @0x3c4e2-ea */
+            limit = (int)(int8_t)rows * 4 - 4;
+                                                /* lsls 0x18/asrs 0x16
+                                                 * @0x3c4f6-8 + subs #4
+                                                 * @0x3c4fc */
+            cur = m->g_10ea51;              /* ldrb r4,[r0] @0x3c4fe */
+            if ((int)(int8_t)cur < limit) { /* cmp/blt @0x3c506-8 */
+                cur += 4;                   /* adds r4,#4 @0x3c504 */
+                m->g_10ea51 = (uint8_t)cur; /* strb @0x3c5ae */
+            }
+            m->g_10ea3e = (uint8_t)((int)(int8_t)m->g_10ea51 % 16);
+                                                /* cola @0x3c5b0-fc (ldrsb
+                                                 * @0x3c5b4) */
+        } else if (m->g_10ea3b == 2) {      /* cmp r2,#2 beq @0x3c4ec-f2 */
+            if (m->g_11ebc2 == NULL)
+                return;                     /* AVISO: slot siempre valido */
+            cnt = (int)(int8_t)*m->g_11ebc2;
+                                                /* ldrb + (s8) @0x3c514-1a
+                                                 * (GOT 0xfffff974) */
+            cur = m->g_10ea4d;              /* ldrb r0,[r1] @0x3c516 */
+            limit = cnt - 4;                /* subs r4,#4 @0x3c51e */
+            if ((int)(int8_t)cur < limit) { /* cmp/blt @0x3c524-6 */
+                cur += 4;                   /* adds r0,#4 @0x3c522 */
+                m->g_10ea4d = (uint8_t)cur; /* strb @0x3c5e0 */
+            }
+            m->g_10ea3d = (uint8_t)((int)(int8_t)m->g_10ea4d % 16);
+                                                /* cola @0x3c5e2-fc (ldrb
+                                                 * @0x3c5e4) */
+        }
+        return;
+    }
+    if (kc == -3 || kc == 0x34) {           /* @0x3c44c-e / 0x3c47e-80:
+                                             * LEFT */
+        if (m->g_10ea3b == 1) {             /* ldrb/cmp/beq @0x3c52e-36 */
+            cur = m->g_10ea51;              /* ldrb r1,[r2] @0x3c544 */
+            if ((int)(int8_t)cur > 0) {     /* lsls/cmp/ble @0x3c546-4a */
+                cur -= 1;                   /* subs r1,#1 @0x3c54c */
+                m->g_10ea51 = (uint8_t)cur; /* strb @0x3c54e */
+            }
+            m->g_10ea3e = (uint8_t)((int)(int8_t)m->g_10ea51 % 16);
+                                                /* cola @0x3c550-80 */
+        } else if (m->g_10ea3b == 2) {      /* cmp r2,#2 beq @0x3c538-3e */
+            cur = m->g_10ea4d;              /* ldrb r1,[r2] @0x3c558 */
+            if ((int)(int8_t)cur > 0) {     /* @0x3c55a-e */
+                cur -= 1;
+                m->g_10ea4d = (uint8_t)cur; /* strb @0x3c562 */
+            }
+            m->g_10ea3d = (uint8_t)((int)(int8_t)m->g_10ea4d % 16);
+                                                /* cola @0x3c564-80 */
+        }
+        return;                             /* resto -> epilogo @0x3c53c */
+    }
+    if (kc == -4 || kc == 0x36) {           /* @0x3c45a-e / 0x3c48e-92:
+                                             * RIGHT */
+        if (m->g_10ea3b == 1) {             /* ldrb/cmp/beq @0x3c586-8e */
+            limit = (int)(int8_t)rows * 4 - 1;
+                                                /* lsls/asrs @0x3c59a-9c +
+                                                 * subs #1 @0x3c5a0 */
+            cur = m->g_10ea51;              /* ldrb r4,[r0] @0x3c5a2 */
+            if ((int)(int8_t)cur < limit) { /* cmp/bge @0x3c5a8-aa */
+                cur += 1;                   /* adds r4,#1 @0x3c5ac */
+                m->g_10ea51 = (uint8_t)cur; /* strb @0x3c5ae */
+            }
+            m->g_10ea3e = (uint8_t)((int)(int8_t)m->g_10ea51 % 16);
+                                                /* cola @0x3c5b0-fc */
+        } else if (m->g_10ea3b == 2) {      /* cmp r2,#2 beq @0x3c590-6 */
+            if (m->g_11ebc2 == NULL)
+                return;                     /* AVISO: slot siempre valido */
+            cnt = (int)(int8_t)*m->g_11ebc2;
+                                                /* ldrb + (s8) @0x3c5c2-c8 */
+            cur = m->g_10ea4d;              /* ldrb r0,[r1] @0x3c5c4 */
+            limit = ((int)(int8_t)cnt / 4) * 4 - 1;
+                                                /* asrs 2/lsls 2
+                                                 * @0x3c5ca-d2 + subs #1
+                                                 * @0x3c5d6 */
+            if ((int)(int8_t)cur < limit) { /* cmp/bge @0x3c5da-c */
+                cur += 1;                   /* adds r0,#1 @0x3c5de */
+                m->g_10ea4d = (uint8_t)cur; /* strb @0x3c5e0 */
+            }
+            m->g_10ea3d = (uint8_t)((int)(int8_t)m->g_10ea4d % 16);
+                                                /* cola @0x3c5e2-fc */
+        }
+        return;                             /* resto -> epilogo @0x3c594 */
+    }
+    if (kc == -5 || kc == 0x35) {           /* @0x3c454-8 / 0x3c494-6:
+                                             * CONFIRM */
+        if (m->g_10ea3b == 1) {             /* ldrb/cmp/beq @0x3c604-c */
+            if (arr == NULL)
+                return;                     /* AVISO: slot siempre valido */
+            cur = (int)(int8_t)m->g_10ea51;
+                                                /* ldrb+extend @0x3c61c-20 */
+            v = *(const int16_t *)((const char *)arr +
+                                   0x6a * cur);
+                                            /* muls r1,r0,r1 @0x3c622 +
+                                             * adds r5,r5,r1 @0x3c624 +
+                                             * ldrsh [r5,0] @0x3c628 */
+            if (v < 0)                      /* cmp/bge @0x3c62a-c */
+                return;                     /* b 0x3c7de @0x3c62e (SIN
+                                             * play) */
+            m->g_10eddc = 1;                /* str r2,[r7] @0x3c634 (r2 =
+                                             * (s8)gate = 1) */
+            base = (d == 1) ? 0x122e08 : (d == 2) ? 0x120646
+                : 0x123b4a;
+            m->g_10ea58 = base + 0x6a * cur;
+                                            /* adds r5,r5,r1 @0x3c624 + str
+                                             * r5,[r3] @0x3c636 (GOT
+                                             * 0xfffff770 -> 0x10ea58) */
+            set_button_info_index(m, 0);    /* movs r0,#0 @0x3c65e + bl
+                                             * 0x29b5c @0x3c660 */
+            set_draw_item_info_start_y(m, 0x3e);
+                                            /* movs r0,#0x3e @0x3c664 + bl
+                                             * 0x29e04 @0x3c666 (-> 0x10eaf8,
+                                             * NO 0x2cba0) */
+            return;                         /* b 0x3c7de @0x3c66a */
+        }
+        if (m->g_10ea3b == 2) {             /* cmp r2,#2 beq @0x3c60e-14 */
+            if (m->g_11ebc4_ptr == NULL)
+                return;                     /* AVISO: slot siempre valido */
+            cur = (int)(int8_t)m->g_10ea4d;
+                                                /* ldrsb [r2,0] @0x3c642 */
+            v = *(const int16_t *)((const char *)m->g_11ebc4_ptr +
+                                   0x6a * cur);
+                                            /* muls @0x3c646 + ldrsh
+                                             * [r1,r2] @0x3c64a (GOT
+                                             * 0xfffff8c8 -> 0x11ebc4) */
+            if (v < 0)                      /* cmp/bge @0x3c64c-e */
+                return;                     /* b 0x3c7de @0x3c650 */
+            m->g_10ea58 = 0x11ebc4 + 0x6a * cur;
+                                            /* adds r2,r1,r2 @0x3c654 + str
+                                             * r2,[r3] @0x3c658 (ANTES del
+                                             * eddc en tab2) */
+            m->g_10eddc = 1;                /* movs r3,#1 @0x3c65a + str
+                                             * r3,[r7] @0x3c65c */
+            set_button_info_index(m, 0);    /* cola 0x3c65e-6a */
+            set_draw_item_info_start_y(m, 0x3e);
+            return;
+        }
+        return;                             /* resto -> epilogo @0x3c612 */
+    }
+    if (kc == -0x10 || kc == 0x30) {        /* @0x3c444-8 / 0x3c460-6:
+                                             * CLOSE */
+        m->g_10ea3e = 0;                    /* strb r4,[r2] @0x3c6c4 (GOT
+                                             * 0xfffff83c) */
+        m->g_10ea51 = 0;                    /* strb r4,[r2] @0x3c6ca */
+        m->g_10ea4d = 0;                    /* strb r4,[r3] @0x3c6d0 (NO
+                                             * resetea 0x10ea3d) */
+        if (m->set_game_status_game_playing)
+            m->set_game_status_game_playing();
+                                            /* bl 0x4a8c4 @0x3c6d2
+                                             * (setGameStatusGamePlaying) */
+        m->pending_play_status = 2;         /* movs r0,#2 @0x3c6d6 + bl
+                                             * 0x22850 @0x3c6d8 */
+        do_play(m, 0x1c, 0);                /* movs r0,#0x1c @0x3c6dc +
+                                             * adds r1,r4,#0 @0x3c6de (r4 =
+                                             * 0) + bl 0x58a20 @0x3c6e0 */
+        return;                             /* b 0x3c7de @0x3c6e4 */
+    }
+    if (kc == 0x31) {                       /* @0x3c484-8c (ble 0x3c48c):
+                                             * ciclo de tab */
+        if (m->g_dd08e == 0)                /* ldrb/cmp/bne @0x3c6ea-f0
+                                             * (GOT 0xfffff7cc -> 0xdd08e) */
+            return;                         /* b 0x3c7de @0x3c6f0 */
+        if (d == 1)                         /* cmp r0,#1 beq @0x3c6f2-4 */
+            m->g_10ea3a = 2;                /* movs r2,#2 @0x3c702 + strb
+                                             * [r6] @0x3c708 */
+        else if (d == 2)                    /* cmp/beq @0x3c6f6-8 */
+            m->g_10ea3a = 0;                /* movs r2,#0 @0x3c706 */
+        else if (d == 0)                    /* movs r2,#1 @0x3c6fa + cmp
+                                             * r0,#0 beq @0x3c6fc-fe */
+            m->g_10ea3a = 1;                /* strb r2,[r6] @0x3c708 (d > 2
+                                             * NO escribe: b @0x3c700) */
+        m->g_10ea3e = 0;                    /* movs r2,#0 @0x3c70e + strb
+                                             * [0x10ea3e] @0x3c710 */
+        m->g_10ea51 = 0;                    /* b 0x3c778: strb r2,[r3]
+                                             * @0x3c778 (r3 = &0x10ea51) */
+        return;                             /* b 0x3c7de @0x3c77a (SIN
+                                             * play) */
+    }
+    if (kc == 0x33) {                       /* @0x3c482-8c */
+        if (m->sort_all_item_inven)         /* movs r0,#1 @0x3c718 + bl
+                                             * 0x65b78 @0x3c71a */
+            m->sort_all_item_inven(1);
+        return;                             /* b 0x3c7de @0x3c71e */
+    }
+    if (kc == 0x39) {                       /* @0x3c49c-a2: toggle de
+                                             * vista */
+        m->g_dd08e = (m->g_dd08e == 0) ? 1u : 0u;
+                                            /* rsbs/adcs @0x3c726-8 + strb
+                                             * @0x3c72a (NOT logico) */
+        m->g_10ea3b = (uint8_t)((m->g_dd08e == 0) ? 2u : 1u);
+                                            /* rsbs/adcs @0x3c72c-e (r2 =
+                                             * !new) + adds #1 @0x3c732 +
+                                             * strb @0x3c736 */
+        m->g_10ea51 = 0;                    /* strb r4,[r2] @0x3c73c */
+        m->g_10ea4d = 0;                    /* strb r4,[r2] @0x3c742 */
+        m->g_10ea3e = 0;                    /* strb r4,[r2] @0x3c748 */
+        m->g_10ea3d = 0;                    /* strb r4,[r3] @0x3c74e */
+        return;                             /* b 0x3c7de @0x3c750 (SIN
+                                             * play) */
+    }
+    if (kc == 0x2a) {                       /* @0x3c476-c */
+        if (m->g_10ea3b == 1)               /* cmp r1,#1 bne @0x3c75c-62 */
+            cur = m->g_10ea51;              /* ldr r2 = 0xfffff818
+                                             * @0x3c760 */
+        else if (m->g_10ea3b == 2)          /* cmp r2,#2 bne @0x3c764-6 */
+            cur = m->g_10ea4d;              /* ldr r2 = 0xfffff8c4
+                                             * @0x3c768 */
+        else
+            return;                         /* b 0x3c7de @0x3c766 */
+        if ((int)(int8_t)cur > 0xf)         /* lsls/asrs/cmp/ble
+                                             * @0x3c76e-4 */
+            cur -= 0x10;                    /* subs r2,#0x10 @0x3c776 */
+        if (m->g_10ea3b == 1)
+            m->g_10ea51 = (uint8_t)cur;     /* strb r2,[r3] @0x3c778 */
+        else
+            m->g_10ea4d = (uint8_t)cur;
+        return;                             /* b 0x3c7de @0x3c77a */
+    }
+    if (kc == 0x23) {                       /* @0x3c470-4 */
+        if (m->g_10ea3b == 1) {             /* ldrb/cmp/bne @0x3c780-8 */
+            if (d == 1) {                   /* cmp r0,#1 beq @0x3c78a-c */
+                if (m->g_122e06 == NULL)
+                    return;                 /* AVISO: slot siempre valido */
+                cnt = *m->g_122e06;         /* 0xfffff5f4 @0x3c79c */
+            } else if (d == 2) {            /* cmp/beq @0x3c78e-90 */
+                if (m->g_120644 == NULL)
+                    return;
+                cnt = *m->g_120644;         /* 0xfffff45c @0x3c7a0 */
+            } else if (d == 0) {            /* movs r2,#0 + cmp r0,#0 bne
+                                             * @0x3c792-6 */
+                if (m->g_123b48 == NULL)
+                    return;
+                cnt = *m->g_123b48;         /* 0xfffff444 @0x3c798 */
+            } else {
+                cnt = 0;                    /* movs r2,#0 @0x3c792 sin
+                                             * load */
+            }
+            limit = (int)(int8_t)cnt - 0x10;
+                                            /* lsls/asrs @0x3c7a8-aa + subs
+                                             * #0x10 @0x3c7ae */
+            cur = m->g_10ea51;              /* ldrb r0,[r1] @0x3c7b0 */
+            if ((int)(int8_t)cur >= limit)  /* lsls/asrs/cmp/bge
+                                             * @0x3c7b2-b8 */
+                return;                     /* b 0x3c7de @0x3c7b8 */
+            m->g_10ea51 = (uint8_t)(cur + 0x10);
+                                            /* adds r0,#0x10 @0x3c7da + strb
+                                             * @0x3c7dc */
+        } else if (m->g_10ea3b == 2) {      /* cmp r2,#2 bne @0x3c7bc-be */
+            if (m->g_11ebc2 == NULL)
+                return;                     /* AVISO: slot siempre valido */
+            cnt = (int)(int8_t)*m->g_11ebc2;
+                                                /* 0xfffff974 @0x3c7c2-6 */
+            cur = m->g_10ea4d;              /* ldrb r0,[r1] @0x3c7c8 */
+            limit = cnt - 0x10;             /* @0x3c7ce-d2 */
+            if ((int)(int8_t)cur >= limit)  /* cmp/bge @0x3c7d6-8 */
+                return;
+            m->g_10ea4d = (uint8_t)(cur + 0x10);
+        }
+        return;
+    }
+}
+
+/* inGameMenuStashTouch @ELF 0x3c808..0x3cd38 (Ghidra 0x4c808).
+ * push {r4-r7,lr}; sub sp,#0x24; getTouchEvent bl 0x22e24 @0x3c80c (r5 =
+ * struct touch); r4 = 0x3d69a + pc(0x3c816) = 0x79eb4 (GOT base).
+ * Prologo @0x3c818-3c: d = *(u8*)0x10ea3a (GOT 0x79730) ldrb @0x3c81a
+ * (ptr guardado [sp,0x14]); array r6 segun el estado: byte d == 1 ->
+ * GOT 0x7961c -> 0x122e08 stuffItemInven (0xfffff768 @0x3cb18), (s8)d ==
+ * 2 -> GOT 0x79314 -> 0x120646 cardItemInven (0xfffff460 @0x3cb1c), (s8)d
+ * == 0 -> GOT 0x792e8 -> 0x123b4a mainItemInven (0xfffff434 @0x3cb20),
+ * resto movs r6,#0 @0x3c82a. readyTouchPress bl 0x22d60 @0x3c83e:
+ * t[0x10] != 0 -> epilogo @0x3cd36.
+ * Rect 1 @0x3c848-b6: isTouchInBox(x, y, *0x1ec188 - 0x55 (GOT 0xfffff35c
+ *   -> 0x79210, screen_a), r3 = r7 = ready = 0, 0x50, 0x1e) bl 0x22fac
+ *   @0x3c864 (resultado [sp,0xc]); hit @0x3c874-b6: *0xdd08e = 0 (GOT
+ *   0xfffff7cc; strb r7 = ready = 0 @0x3c87a) + *0x10ea3b = 2 (movs
+ *   r3,#2 @0x3c87c) + *0x10ea51 = 0 (@0x3c884) + *0x10ea4d = 0 (@0x3c88a)
+ *   + *0x10ea3e = 0 (@0x3c890) + *0x10ea3d = 0 (@0x3c896) + v = ldrsh
+ *   [*(0x11ebc4) (GOT 0xfffff8c8), 0] @0x3c89e: v < 0 -> epilogo; v >= 0
+ *   -> *0x10ea58 = 0x11ebc4 (str r3,[r2] @0x3c8ac, GOT 0xfffff770) +
+ *   *0x10eddc = 1 (@0x3c8ae-b4) + b 0x3ca68: setButtonInfoIndex(0) bl
+ *   0x29b5c @0x3ca68 + setDrawItemInfoStartY2(0x3e) bl 0x2cba0 @0x3ca6e.
+ * Rect 2 @0x3c8b8-94a: isTouchInBox(x, y, *0x1ec188 + 5 (adds r2,#5
+ *   @0x3c8c6), r3 = [sp,0xc] = resultado del rect 1 = 0, 0x50, 0x1e) bl
+ *   0x22fac @0x3c8ca; hit @0x3c8d2-94a: *0x10ea3b = 1 (movs r3,#1
+ *   @0x3c8da) + *0xdd08e = 1 (strb r3 @0x3c8de) + r1 = t[0xc] (ldrb
+ *   [sp],#0xc @0x3c8e2-4) + *0x10ea51 = r1 (@0x3c8ea) + *0x10ea4d = r1
+ *   (@0x3c8ee) + *0x10ea3e = r1 (@0x3c8f4) + *0x10ea3d = r1 (@0x3c8fa) +
+ *   re-carga r6 = array por d @0x3c8fc-1c + v = ldrsh [r6,0] @0x3c920:
+ *   v < 0 -> epilogo; v >= 0 -> *0x10eddc = 1 (@0x3c930) +
+ *   setButtonInfoIndex(0) bl 0x29b5c @0x3c932 + setDrawItemInfoStartY2
+ *   (0x3e) bl 0x2cba0 @0x3c938 + cur = (s8)*0x10ea51 ldrsb @0x3c93e (=
+ *   t[0xc]) + r6 = arr + 0x6a*(s8)cur (muls @0x3c944 + adds @0x3c948) +
+ *   b 0x3cbbc: *0x10ea58 = r6 (str r6,[r3] @0x3cbbc).
+ * Tabs (solo (s8)*0x10ea3b == 1, miss de ambos rects) @0x3c94c-d2:
+ *   ldrsb gate @0x3c950-4; loop i = 0..2 @0x3c95c-e2 (r7 init = r0 =
+ *   resultado del rect 2 = 0 @0x3c95a; tabx += 0x2d por miss @0x3c9da):
+ *   isTouchInBox(x, y, 0x72 + 0x2d*i, 0x1b, 0x28, 0x28) bl 0x22fac
+ *   @0x3c96a; hit @0x3c972-d2: *0x10ea3a = i (r7: 1 -> strb @0x3c98c con
+ *   GOT 0xfffff768 stuffItemInven, 2 -> @0x3c994 con GOT 0xfffff460
+ *   cardItemInven, resto -> *0x10ea3a = 0 @0x3c982 con GOT 0xfffff434
+ *   mainItemInven) + r5 = array de i + *0x10ea51 = 0 (movs r0,#0
+ *   @0x3c99a + strb [r6] @0x3c9a0, GOT 0xfffff818) + *0x10ea3e = 0 (strb
+ *   [r3] @0x3c9a4, GOT 0xfffff83c) + v = ldrsh [r5,0] @0x3c9a8: v < 0 ->
+ *   epilogo; v >= 0 -> *0x10eddc = 1 (@0x3c9b0-6) + setButtonInfoIndex(0)
+ *   bl 0x29b5c @0x3c9b8 + setDrawItemInfoStartY2(0x3e) bl 0x2cba0
+ *   @0x3c9be + cur = (s8)*0x10ea51 ldrsb [r6,0] @0x3c9c4 (= 0) +
+ *   *0x10ea58 = arr + 0x6a*cur (muls @0x3c9ca + adds r5,r5,r2 @0x3c9ce +
+ *   str [r3] @0x3c9d0). SIN play.
+ * Grid tab1 (gate==1, miss de los 3 tabs) @0x3c9f0-a7e: loop i = 0..15
+ *   ([sp,0xc] = i @0x3c9f6): bx = 0x32*(i&3) + 0x21 (ands/muls/adds
+ *   @0x3c9f8-e), by = 0x28*((s8)i/4) + 0x65 (lsls 0x18/asrs 0x1a/muls/
+ *   adds @0x3ca00-14); isTouchInBox(x, y, bx, by, 0x23, 0x23) bl 0x22fac
+ *   @0x3ca18; hit @0x3ca20-72: *0x10ea3e = i (strb r7,[r3] @0x3ca28, GOT
+ *   0xfffff83c) + cur = (s8)*0x10ea51 ldrsb [r2,0] @0x3ca30 + nw = (u8)
+ *   (i + ((s8)cur/16)*16) (idioma asrs 0x1f/lsrs 0x1c/adds/asrs 4/lsls 4
+ *   @0x3ca32-40 + adds r3,r0,r3 @0x3ca3c) + *0x10ea51 = nw (strb [r2]
+ *   @0x3ca42) + v = ldrsh [arr + 0x6a*(s8)nw] (muls @0x3ca4a + adds
+ *   r6,r6,r3 @0x3ca4c + ldrsh [r6,0] @0x3ca50): v < 0 -> epilogo; v >= 0
+ *   -> *0x10ea58 = arr + 0x6a*(s8)nw (str r6,[r3] @0x3ca5c) + *0x10eddc =
+ *   1 (movs r2,#1 @0x3ca60 + str @0x3ca66) + b 0x3ca68
+ *   (setButtonInfoIndex(0) + setDrawItemInfoStartY2(0x3e)). SIN play.
+ * Grid tab2 ((s8)gate == 2) @0x3ca80-d8: loop i = 0..15 con las mismas
+ *   cajas @0x3ca8e-aa; hit @0x3cab0-d2: *0x10ea3d = i (strb r7,[r3]
+ *   @0x3cab8, GOT 0xfffff848) + cur = (s8)*0x10ea4d ldrsb [r2,0]
+ *   @0x3cac0 + nw = (u8)(i + ((s8)cur/16)*16) @0x3cac2-d0 + b 0x3cbd8:
+ *   *0x10ea4d = nw (strb [r2] @0x3cbdc) + b 0x3cc9a: v = ldrsh
+ *   [*(0x11ebc4) + 0x6a*(s8)nw] (muls @0x3cca2 + ldrsh [r3,r2]
+ *   @0x3cca6): v < 0 -> epilogo; v >= 0 -> *0x10ea58 = 0x11ebc4 +
+ *   0x6a*(s8)nw (adds r2,r3,r2 @0x3ccae + str [r1] @0x3ccb2) + b 0x3ca5e:
+ *   *0x10eddc = 1 (movs r2,#1 @0x3ca60 + str @0x3ca64) +
+ *   setButtonInfoIndex(0) bl 0x29b5c @0x3ca68 + setDrawItemInfoStartY2
+ *   (0x3e) bl 0x2cba0 @0x3ca6e. SIN play.
+ * Sort @0x3cade-fa: isTouchInBox(x, y, 0xa, 0x1b, 0x28, 0x28) bl 0x22fac
+ *   @0x3caec; hit -> sortAllItemInven(1) movs r0,#1 @0x3caf4 + bl 0x65b78
+ *   @0x3caf6; SIN play.
+ * Page-up @0x3cafc-bbe: isPad bl 0x6c090 @0x3cafc (JNI -> hook); bx =
+ *   (pad != 0) ? *0x1ec184 + 0x78 (GOT 0xfffff360 -> 0x79214, screen_b)
+ *   : 0x11a (movs 0x8d + lsls 1 @0x3cb50-2); bx -= 0x14 (subs @0x3cb5a);
+ *   isTouchInBox(x, y, 0xb, bx, 0x28, 0x28) bl 0x22fac @0x3cb62; hit ->
+ *   gate (s8) (ldrb+extend @0x3cb6a-72): ==1 -> cur = *0x10ea51 ldrb
+ *   @0x3cb7a: (s8)cur <= 0xf (cmp/bgt @0x3cb80-4) -> epilogo; cur =
+ *   (u8)(cur - 0x10) (subs @0x3cb86 + strb @0x3cb8c) + v = ldrsh [arr +
+ *   0x6a*(s8)cur] (muls r7=0x6a @0x3cb94 + ldrsh [r2,r6] @0x3cb96): v < 0
+ *   -> epilogo; v >= 0 -> *0x10eddc = r3 = (s8)gate = 1 (str [r2]
+ *   @0x3cba2) + setButtonInfoIndex(0) bl 0x29b5c @0x3cba6 +
+ *   setDrawItemInfoStartY2(0x3e) bl 0x2cba0 @0x3cbac + cur = (s8)
+ *   *0x10ea51 ldrsb [r5,0] @0x3cbb2 + *0x10ea58 = arr + 0x6a*cur (muls
+ *   @0x3cbb6 + adds r6,r6,r7 @0x3cbba + str [r3] @0x3cbbc); ==2 -> cur =
+ *   *0x10ea4d ldrb @0x3cbca: (s8)cur <= 0xf -> epilogo; cur = (u8)(cur -
+ *   0x10) @0x3cbd6-dc + b 0x3cc9a (cola stash); resto -> epilogo
+ *   @0x3cbc4. SIN play.
+ * Page-down @0x3cbe0-cc: isPad bl 0x6c090 @0x3cbe0; bx igual @0x3cbe8-f4;
+ *   isTouchInBox(x, y, 0xd1, bx, 0x28, 0x28) bl 0x22fac @0x3cc04
+ *   (resultado [sp,0xc] @0x3cc08); hit -> gate (s8) ==1 @0x3cc0e-18 ->
+ *   count segun d (d==1 -> **0x122e06 ldrb @0x3cc3c (0xfffff5f4
+ *   @0x3cd54), d==2 -> **0x120644 (0xfffff45c @0x3cd58), d==0 -> **0x123b48
+ *   (0xfffff444 @0x3cd50), resto movs r2,#0 @0x3cc2a sin load) + limit =
+ *   (s8)count - 0x10 (@0x3cc46) + cur = *0x10ea51 ldrb @0x3cc48: (s8)cur
+ *   >= limit (cmp/blt @0x3cc4e-50) -> epilogo; cur = (u8)(cur + 0x10)
+ *   (adds @0x3cc54 + strb @0x3cc5a) + v = ldrsh [arr + 0x6a*(s8)cur]
+ *   (muls r7=0x6a @0x3cc62 + ldrsh [r3,r6] @0x3cc64): v < 0 -> epilogo;
+ *   v >= 0 -> *0x10eddc = 1 (movs r2,#1 @0x3cc6c + str @0x3cc70) + b
+ *   0x3cba4 (setButtonInfoIndex(0) + setDrawItemInfoStartY2(0x3e) + cur
+ *   ldrsb @0x3cbb2 + store 0x10ea58 @0x3cbb6-bc); ==2 @0x3cc74-98 ->
+ *   count = (s8)*0x11ebc2 (GOT 0xfffff974 @0x3cd5c) @0x3cc80-6 + cur =
+ *   *0x10ea4d ldrb @0x3cc82: (s8)cur >= (s8)count - 0x10 (cmp/bge
+ *   @0x3cc8e-90) -> epilogo; cur = (u8)(cur + 0x10) @0x3cc92-98 + b
+ *   0x3cc9a (cola stash); resto -> epilogo @0x3cc76. SIN play.
+ * Cierre @0x3ccb6-e4 (ldm r5!,{r0,r1} @0x3ccb8 recarga x,y): r2 =
+ *   *0x1ec190 - 0x28 (GOT 0xfffff344 -> 0x791f8, scrwidth) @0x3ccbc-c2;
+ *   r3 = [sp,0xc] = resultado del page-down = 0 (y0); isTouchInBox(x, y,
+ *   scrwidth - 0x28, 0, 0x28, 0x28) bl 0x22fac @0x3ccc6; hit ->
+ *   setGamePlayStatus(2) movs r0,#2 @0x3ccce + bl 0x22850 @0x3ccd0 +
+ *   play(0x1b, r1 = [sp,0xc] = 0) movs r0,#0x1b @0x3ccd4 + bl 0x58a20
+ *   @0x3ccd8 + *0x10edf1 = 2 (GOT 0xfffff3a8 -> 0x7925c; strb r2,[r3]
+ *   @0x3cce2); return.
+ * Miss/biwt2 @0x3cce6-d4: *0x10eddc != 1 (GOT 0xfffff850) -> epilogo;
+ *   (s8)*0x10ea3b == 2 (ldrsb @0x3ccf6-fa) -> v = ldrsh [*(0x11ebc4) +
+ *   0x6a*(s8)*0x10ea4d] (GOT 0xfffff8c4/0xfffff8c8 @0x3ccfc-d00, muls
+ *   @0x3cd0a, ldrsh @0x3cd0c): v < 0 -> epilogo; si no (gate != 2) v =
+ *   ldrsh [arr + 0x6a*(s8)*0x10ea51] (GOT 0xfffff818 @0x3cd18, muls
+ *   @0x3cd22, ldrsh [r3,r6] @0x3cd24): v < 0 -> epilogo; si no
+ *   buttonInfoWindowTouch2(*0x1ec188 + 0xa (GOT 0xfffff35c), 0x1e) bl
+ *   0x35924 @0x3cd32 (PORTADA); SIN play. */
+void ingamemenu_stash_touch(InGameMenu *m)
+{
+    const uint8_t *t;
+    const int16_t *arr;
+    int x, y, ready, i, d, cur, nw, pad, bx, cnt, limit, v, base;
+
+    if (m->touch_1066d0 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    t = m->touch_1066d0;
+    x = (int)((const uint32_t *)t)[0];      /* ldr r0,[r5] @0x3c858 */
+    y = (int)((const uint32_t *)t)[1];      /* ldr r1,[r5,#4] @0x3c84a */
+    d = m->g_10ea3a;                        /* ldrb r2,[r1] @0x3c81a */
+    arr = (d == 1) ? m->g_122e08            /* 0xfffff768 @0x3cb18 */
+        : (d == 2) ? m->g_120646            /* 0xfffff460 @0x3cb1c */
+        : (d == 0) ? m->g_123b4a            /* 0xfffff434 @0x3cb20 */
+        : NULL;                             /* movs r6,#0 @0x3c82a */
+    ready = (t[0x10] != 0);                 /* bl 0x22d60 @0x3c83e */
+    if (ready != 0)
+        return;                             /* subs/beq/b @0x3c842-6 */
+
+    if (touch_in_box(x, y, m->screen_a - 0x55, 0, 0x50, 0x1e) != 0) {
+                                            /* subs r2,#0x55 @0x3c860 + r3
+                                             * = r7 = ready = 0 @0x3c862 +
+                                             * bl 0x22fac @0x3c864 */
+        m->g_dd08e = 0;                     /* strb r7,[r3] @0x3c87a (r7 =
+                                             * ready = 0) */
+        m->g_10ea3b = 2;                    /* movs r3,#2 @0x3c87c + strb
+                                             * @0x3c87e */
+        m->g_10ea51 = 0;                    /* strb r7,[r3] @0x3c884 */
+        m->g_10ea4d = 0;                    /* strb r7,[r3] @0x3c88a */
+        m->g_10ea3e = 0;                    /* strb r7,[r3] @0x3c890 */
+        m->g_10ea3d = 0;                    /* strb r7,[r3] @0x3c896 */
+        if (m->g_11ebc4_ptr == NULL)
+            return;                         /* AVISO: slot siempre valido */
+        if (m->g_11ebc4_ptr[0] < 0)         /* ldrsh [r3,0] @0x3c89e +
+                                             * cmp/bge @0x3c8a0-2 */
+            return;                         /* b 0x3cd36 @0x3c8a4 */
+        m->g_10ea58 = 0x11ebc4;             /* str r3,[r2] @0x3c8ac (r3 =
+                                             * base stash, cur = 0) */
+        m->g_10eddc = 1;                    /* movs r2,#1 @0x3c8b0 + str
+                                             * @0x3c8b4 */
+        set_button_info_index(m, 0);        /* b 0x3ca68 + bl 0x29b5c
+                                             * @0x3ca68 */
+        set_draw_item_info_start_y2(m, 0x3e);
+                                            /* movs r0,#0x3e @0x3ca6c + bl
+                                             * 0x2cba0 @0x3ca6e */
+        return;                             /* b 0x3cd36 @0x3ca72 */
+    }
+    if (touch_in_box(x, y, m->screen_a + 5, 0, 0x50, 0x1e) != 0) {
+                                            /* adds r2,#5 @0x3c8c6 + r3 =
+                                             * [sp,0xc] = resultado rect 1
+                                             * = 0 @0x3c8c8 + bl 0x22fac
+                                             * @0x3c8ca */
+        m->g_10ea3b = 1;                    /* movs r3,#1 @0x3c8da + strb
+                                             * @0x3c8dc */
+        m->g_dd08e = 1;                     /* strb r3,[r2] @0x3c8de */
+        cur = t[0xc];                       /* ldrb [r1(sp),#0xc]
+                                             * @0x3c8e2-4 (byte 0xc del
+                                             * struct touch) */
+        m->g_10ea51 = (uint8_t)cur;         /* strb [r5] @0x3c8ea */
+        m->g_10ea4d = (uint8_t)cur;         /* strb [r3] @0x3c8ee */
+        m->g_10ea3e = (uint8_t)cur;         /* strb [r3] @0x3c8f4 */
+        m->g_10ea3d = (uint8_t)cur;         /* strb [r3] @0x3c8fa */
+        if (arr == NULL)
+            return;                         /* AVISO: slot siempre valido */
+        if (arr[0] < 0)                     /* ldrsh [r6,0] @0x3c920 */
+            return;                         /* b 0x3cd36 @0x3c926 */
+        m->g_10eddc = 1;                    /* movs r2,#1 @0x3c92a + str
+                                             * @0x3c930 */
+        set_button_info_index(m, 0);        /* bl 0x29b5c @0x3c932 */
+        set_draw_item_info_start_y2(m, 0x3e);
+                                            /* movs r0,#0x3e @0x3c936 + bl
+                                             * 0x2cba0 @0x3c938 */
+        cur = (int)(int8_t)m->g_10ea51;     /* ldrsb [r5,0] @0x3c93e (=
+                                             * t[0xc]) */
+        base = (d == 1) ? 0x122e08 : (d == 2) ? 0x120646 : 0x123b4a;
+        m->g_10ea58 = base + 0x6a * cur;    /* muls @0x3c944 + adds r6,r6,r2
+                                             * @0x3c948 + b 0x3cbbc: str
+                                             * r6,[r3] @0x3cbbc */
+        return;                             /* b 0x3cd36 @0x3cbbe */
+    }
+    if ((int8_t)m->g_10ea3b == 1) {         /* ldrsb [r1,0] @0x3c950 + cmp
+                                             * r3,#1 bne @0x3c952-4 */
+        for (i = 0; i < 3; i++) {           /* r7 init = r0 = resultado
+                                             * rect 2 = 0 @0x3c95a; loop
+                                             * @0x3c95c-e2 */
+            if (touch_in_box(x, y, 0x72 + 0x2d * i, 0x1b, 0x28,
+                             0x28) != 0) {  /* str 0x72,[sp,0xc]
+                                             * @0x3c956-8 + adds r2,#0x2d
+                                             * @0x3c9da + bl 0x22fac
+                                             * @0x3c96a */
+                m->g_10ea3a = (uint8_t)i;   /* strb r3,[r0] @0x3c982 (i =
+                                             * 0) / strb r7,[r1] @0x3c98c
+                                             * (i = 1) / strb r7,[r2]
+                                             * @0x3c994 (i = 2) */
+                arr = (i == 1) ? m->g_122e08
+                    : (i == 2) ? m->g_120646
+                    : m->g_123b4a;          /* GOT 0xfffff768/460/434
+                                             * @0x3c984-96 */
+                m->g_10ea51 = 0;            /* movs r0,#0 @0x3c99a + strb
+                                             * [r6] @0x3c9a0 */
+                m->g_10ea3e = 0;            /* strb r0,[r3] @0x3c9a4 */
+                if (arr == NULL)
+                    return;                 /* AVISO: slot siempre valido */
+                if (arr[0] < 0)             /* ldrsh [r5,0] @0x3c9a8 */
+                    return;                 /* b 0x3cd36 @0x3c9ae */
+                m->g_10eddc = 1;            /* movs r2,#1 @0x3c9b2 + str
+                                             * @0x3c9b6 */
+                set_button_info_index(m, 0);    /* bl 0x29b5c @0x3c9b8 */
+                set_draw_item_info_start_y2(m, 0x3e);
+                                            /* movs r0,#0x3e @0x3c9bc + bl
+                                             * 0x2cba0 @0x3c9be */
+                cur = (int)(int8_t)m->g_10ea51;
+                                            /* ldrsb [r6,0] @0x3c9c4 (= 0) */
+                base = (i == 1) ? 0x122e08 : (i == 2) ? 0x120646
+                    : 0x123b4a;
+                m->g_10ea58 = base + 0x6a * cur;
+                                            /* muls @0x3c9ca + adds r5,r5,r2
+                                             * @0x3c9ce + str [r3] @0x3c9d0 */
+                return;                     /* b 0x3cd36 @0x3c9d2 */
+            }
+        }
+        for (i = 0; i < 0x10; i++) {        /* grid tab1 @0x3c9f0-a7c */
+            int gx = 0x32 * (i & 3) + 0x21; /* ands/muls/adds
+                                             * @0x3c9f8-e */
+            int gy = 0x28 * (i >> 2) + 0x65;
+                                            /* lsls/asrs/muls/adds
+                                             * @0x3ca00-14 */
+            if (touch_in_box(x, y, gx, gy, 0x23, 0x23) != 0) {
+                                            /* bl 0x22fac @0x3ca18 */
+                m->g_10ea3e = (uint8_t)i;   /* ldrb [sp,0xc] @0x3ca24 +
+                                             * strb r7,[r3] @0x3ca28 */
+                cur = m->g_10ea51;          /* ldrsb [r2,0] @0x3ca30 */
+                nw = (uint8_t)((uint8_t)i +
+                               ((int)(int8_t)cur / 16) * 16);
+                                            /* idioma /16 trunc
+                                             * @0x3ca32-40 + adds r3,r0,r3
+                                             * @0x3ca3c + u8 @0x3ca3e-40 */
+                m->g_10ea51 = nw;           /* strb r3,[r2] @0x3ca42 */
+                if (arr == NULL)
+                    return;                 /* AVISO: slot siempre valido */
+                v = *(const int16_t *)((const char *)arr +
+                                       0x6a * (int)(int8_t)nw);
+                                            /* muls @0x3ca4a + adds r6,r6,r3
+                                             * @0x3ca4c + ldrsh [r6,0]
+                                             * @0x3ca50 */
+                if (v < 0)                  /* cmp/bge @0x3ca52-4 */
+                    return;                 /* b 0x3cd36 @0x3ca56 */
+                base = (d == 1) ? 0x122e08 : (d == 2) ? 0x120646
+                    : 0x123b4a;
+                m->g_10ea58 = base + 0x6a * (int)(int8_t)nw;
+                                            /* adds r6,r6,r3 @0x3ca4c + str
+                                             * r6,[r3] @0x3ca5c */
+                m->g_10eddc = 1;            /* movs r2,#1 @0x3ca60 + str
+                                             * @0x3ca66 */
+                set_button_info_index(m, 0);    /* b 0x3ca68 + bl
+                                                 * 0x29b5c @0x3ca68 */
+                set_draw_item_info_start_y2(m, 0x3e);
+                                            /* bl 0x2cba0 @0x3ca6e */
+                return;                     /* b 0x3cd36 @0x3ca72 */
+            }
+        }
+    } else if ((int8_t)m->g_10ea3b == 2) {  /* cmp r3,#2 bne @0x3ca80-2 */
+        for (i = 0; i < 0x10; i++) {        /* grid tab2 @0x3ca84-d8 */
+            int gx = 0x32 * (i & 3) + 0x21; /* @0x3ca8e-a2 */
+            int gy = 0x28 * (i >> 2) + 0x65;
+            if (touch_in_box(x, y, gx, gy, 0x23, 0x23) != 0) {
+                                            /* bl 0x22fac @0x3caac */
+                m->g_10ea3d = (uint8_t)i;   /* strb r7,[r3] @0x3cab8 (GOT
+                                             * 0xfffff848) */
+                cur = m->g_10ea4d;          /* ldrsb [r2,0] @0x3cac0 */
+                nw = (uint8_t)((uint8_t)i +
+                               ((int)(int8_t)cur / 16) * 16);
+                                            /* @0x3cac2-d0 + b 0x3cbd8 */
+                m->g_10ea4d = nw;           /* strb r3,[r2] @0x3cbdc */
+                if (m->g_11ebc4_ptr == NULL)
+                    return;                 /* AVISO: slot siempre valido */
+                v = *(const int16_t *)((const char *)m->g_11ebc4_ptr +
+                                       0x6a * (int)(int8_t)nw);
+                                            /* b 0x3cc9a: muls @0x3cca2 +
+                                             * ldrsh [r3,r2] @0x3cca6 */
+                if (v < 0)                  /* cmp/blt @0x3cca8-aa */
+                    return;                 /* b 0x3cd36 */
+                m->g_10ea58 = 0x11ebc4 + 0x6a * (int)(int8_t)nw;
+                                            /* adds r2,r3,r2 @0x3ccae + str
+                                             * [r1] @0x3ccb2 */
+                m->g_10eddc = 1;            /* b 0x3ca5e: movs r2,#1
+                                             * @0x3ca60 + str @0x3ca64 */
+                set_button_info_index(m, 0);    /* bl 0x29b5c @0x3ca68 */
+                set_draw_item_info_start_y2(m, 0x3e);
+                                            /* bl 0x2cba0 @0x3ca6e */
+                return;                     /* b 0x3cd36 @0x3ca72 */
+            }
+        }
+    }
+    if (touch_in_box(x, y, 0xa, 0x1b, 0x28, 0x28) != 0) {
+                                            /* sort @0x3cade-fa: movs
+                                             * r2,#0xa @0x3cae4 + movs
+                                             * r3,#0x1b @0x3caea + bl
+                                             * 0x22fac @0x3caec */
+        if (m->sort_all_item_inven)         /* movs r0,#1 @0x3caf4 + bl
+                                             * 0x65b78 @0x3caf6 */
+            m->sort_all_item_inven(1);
+        return;                             /* b 0x3cd36 @0x3cafa */
+    }
+    pad = (m->is_pad != NULL) ? m->is_pad() : 0;
+                                            /* bl 0x6c090 @0x3cafc (JNI ->
+                                             * hook) */
+    bx = ((pad != 0) ? m->screen_b + 0x78 : 0x11a) - 0x14;
+                                            /* ldr [r3]+adds #0x78
+                                             * @0x3cb04-c / movs 0x8d +
+                                             * lsls 1 @0x3cb50-2 + subs
+                                             * #0x14 @0x3cb5a */
+    if (touch_in_box(x, y, 0xb, bx, 0x28, 0x28) != 0) {
+                                            /* movs r2,#0xb @0x3cb60 + bl
+                                             * 0x22fac @0x3cb62 */
+        if (m->g_10ea3b == 1) {             /* ldrb+extend cmp r2,#1
+                                             * @0x3cb6a-74 */
+            cur = m->g_10ea51;              /* ldrb r2,[r5] @0x3cb7a */
+            if ((int)(int8_t)cur <= 0xf)    /* lsls/asrs/cmp/bgt
+                                             * @0x3cb7c-4 */
+                return;                     /* b 0x3cd36 @0x3cb84 */
+            cur -= 0x10;                    /* subs r2,#0x10 @0x3cb86 */
+            m->g_10ea51 = (uint8_t)cur;     /* strb @0x3cb8c */
+            if (arr == NULL)
+                return;                     /* AVISO: slot siempre valido */
+            v = *(const int16_t *)((const char *)arr +
+                                   0x6a * (int)(int8_t)(uint8_t)cur);
+                                            /* lsls/asrs @0x3cb8e-90 + muls
+                                             * r7=0x6a @0x3cb94 + ldrsh
+                                             * [r2,r6] @0x3cb96 */
+            if (v < 0)                      /* cmp/bge @0x3cb98-9c */
+                return;                     /* b 0x3cd36 @0x3cb9c */
+            m->g_10eddc = 1;                /* str r3,[r2] @0x3cba2 (r3 =
+                                             * (s8)gate = 1) */
+            set_button_info_index(m, 0);    /* movs r0,#0 @0x3cba4 + bl
+                                             * 0x29b5c @0x3cba6 */
+            set_draw_item_info_start_y2(m, 0x3e);
+                                            /* movs r0,#0x3e @0x3cbaa + bl
+                                             * 0x2cba0 @0x3cbac */
+            cur = (int)(int8_t)m->g_10ea51; /* ldrsb [r5,0] @0x3cbb2 */
+            base = (d == 1) ? 0x122e08 : (d == 2) ? 0x120646
+                : 0x123b4a;
+            m->g_10ea58 = base + 0x6a * cur;
+                                            /* muls r7,r2,r7 @0x3cbb6 +
+                                             * adds r6,r6,r7 @0x3cbba + str
+                                             * r6,[r3] @0x3cbbc */
+            return;                         /* b 0x3cd36 @0x3cbbe */
+        }
+        if (m->g_10ea3b == 2) {             /* cmp r3,#2 beq @0x3cbc0-6 */
+            cur = m->g_10ea4d;              /* ldrb r3,[r2] @0x3cbca */
+            if ((int)(int8_t)cur <= 0xf)    /* @0x3cbcc-d4 */
+                return;                     /* b 0x3cd36 @0x3cbd4 */
+            cur -= 0x10;                    /* subs r3,#0x10 @0x3cbd6 */
+            m->g_10ea4d = (uint8_t)cur;     /* strb @0x3cbdc (via b
+                                             * 0x3cbd8) */
+            if (m->g_11ebc4_ptr == NULL)
+                return;                     /* AVISO: slot siempre valido */
+            v = *(const int16_t *)((const char *)m->g_11ebc4_ptr +
+                                   0x6a * (int)(int8_t)(uint8_t)cur);
+                                            /* b 0x3cc9a: lsls/asrs
+                                             * @0x3cc9a + muls @0x3cca2 +
+                                             * ldrsh @0x3cca6 */
+            if (v < 0)
+                return;                     /* b 0x3cd36 @0x3cd36 */
+            m->g_10ea58 = 0x11ebc4 + 0x6a * (int)(int8_t)(uint8_t)cur;
+                                            /* adds r2,r3,r2 @0x3ccae + str
+                                             * [r1] @0x3ccb2 */
+            m->g_10eddc = 1;                /* b 0x3ca5e */
+            set_button_info_index(m, 0);
+            set_draw_item_info_start_y2(m, 0x3e);
+            return;
+        }
+        return;                             /* b 0x3cd36 @0x3cbc4 */
+    }
+    pad = (m->is_pad != NULL) ? m->is_pad() : 0;
+                                            /* bl 0x6c090 @0x3cbe0 */
+    bx = ((pad != 0) ? m->screen_b + 0x78 : 0x11a) - 0x14;
+                                            /* @0x3cbe8-f4 */
+    if (touch_in_box(x, y, 0xd1, bx, 0x28, 0x28) != 0) {
+                                            /* movs r2,#0xd1 @0x3cbfe + bl
+                                             * 0x22fac @0x3cc04 (resultado
+                                             * [sp,0xc] @0x3cc08) */
+        if (m->g_10ea3b == 1) {             /* ldrb+extend cmp r2,#1
+                                             * @0x3cc0e-18 */
+            if (d == 1) {                   /* cmp r2,#1 beq @0x3cc22-4 */
+                if (m->g_122e06 == NULL)
+                    return;                 /* AVISO: slot siempre valido */
+                cnt = *m->g_122e06;         /* 0xfffff5f4 @0x3cd54 */
+            } else if (d == 2) {            /* cmp/beq @0x3cc26-8 */
+                if (m->g_120644 == NULL)
+                    return;
+                cnt = *m->g_120644;         /* 0xfffff45c @0x3cd58 */
+            } else if (d == 0) {            /* movs r2,#0 + cmp r3,#0 bne
+                                             * @0x3cc2a-e */
+                if (m->g_123b48 == NULL)
+                    return;
+                cnt = *m->g_123b48;         /* 0xfffff444 @0x3cd50 */
+            } else {
+                cnt = 0;                    /* movs r2,#0 @0x3cc2a sin
+                                             * load */
+            }
+            limit = (int)(int8_t)cnt - 0x10;
+                                            /* lsls/asrs @0x3cc40-2 + subs
+                                             * #0x10 @0x3cc46 */
+            cur = m->g_10ea51;              /* ldrb r3,[r5] @0x3cc48 */
+            if ((int)(int8_t)cur >= limit)  /* cmp/blt @0x3cc4e-50 */
+                return;                     /* b 0x3cd36 @0x3cc52 */
+            cur += 0x10;                    /* adds r3,#0x10 @0x3cc54 */
+            m->g_10ea51 = (uint8_t)cur;     /* strb @0x3cc5a */
+            if (arr == NULL)
+                return;                     /* AVISO: slot siempre valido */
+            v = *(const int16_t *)((const char *)arr +
+                                   0x6a * (int)(int8_t)(uint8_t)cur);
+                                            /* lsls/asrs @0x3cc5c-e + muls
+                                             * r7=0x6a @0x3cc62 + ldrsh
+                                             * [r3,r6] @0x3cc64 */
+            if (v < 0)                      /* cmp/blt @0x3cc66-8 */
+                return;                     /* b 0x3cd36 */
+            m->g_10eddc = 1;                /* movs r2,#1 @0x3cc6c + str
+                                             * @0x3cc70 */
+            set_button_info_index(m, 0);    /* b 0x3cba4 + bl 0x29b5c
+                                             * @0x3cba6 */
+            set_draw_item_info_start_y2(m, 0x3e);
+                                            /* bl 0x2cba0 @0x3cbac */
+            cur = (int)(int8_t)m->g_10ea51; /* ldrsb [r5,0] @0x3cbb2 */
+            base = (d == 1) ? 0x122e08 : (d == 2) ? 0x120646
+                : 0x123b4a;
+            m->g_10ea58 = base + 0x6a * cur;
+                                            /* muls @0x3cbb6 + adds @0x3cbba
+                                             * + str r6,[r3] @0x3cbbc */
+            return;                         /* b 0x3cd36 @0x3cbbe */
+        }
+        if (m->g_10ea3b == 2) {             /* cmp r3,#2 bne @0x3cc74-6 */
+            if (m->g_11ebc2 == NULL)
+                return;                     /* AVISO: slot siempre valido */
+            cnt = (int)(int8_t)*m->g_11ebc2;
+                                            /* ldrb+extend @0x3cc80-6 (GOT
+                                             * 0xfffff974) */
+            cur = m->g_10ea4d;              /* ldrb r3,[r1] @0x3cc82 */
+            limit = cnt - 0x10;             /* subs r0,#0x10 @0x3cc8a */
+            if ((int)(int8_t)cur >= limit)  /* cmp/bge @0x3cc8e-90 */
+                return;                     /* b 0x3cd36 */
+            cur += 0x10;                    /* adds r3,#0x10 @0x3cc92 */
+            m->g_10ea4d = (uint8_t)cur;     /* strb @0x3cc98 */
+            if (m->g_11ebc4_ptr == NULL)
+                return;                     /* AVISO: slot siempre valido */
+            v = *(const int16_t *)((const char *)m->g_11ebc4_ptr +
+                                   0x6a * (int)(int8_t)(uint8_t)cur);
+                                            /* b 0x3cc9a: lsls/asrs +
+                                             * muls @0x3cca2 + ldrsh
+                                             * @0x3cca6 */
+            if (v < 0)
+                return;
+            m->g_10ea58 = 0x11ebc4 + 0x6a * (int)(int8_t)(uint8_t)cur;
+                                            /* adds r2,r3,r2 @0x3ccae + str
+                                             * [r1] @0x3ccb2 */
+            m->g_10eddc = 1;                /* b 0x3ca5e */
+            set_button_info_index(m, 0);
+            set_draw_item_info_start_y2(m, 0x3e);
+            return;
+        }
+        return;                             /* b 0x3cd36 */
+    }
+    if (touch_in_box(x, y, m->scrwidth - 0x28, 0, 0x28, 0x28) != 0) {
+                                            /* cierre @0x3ccb6-c6: ldm
+                                             * r5!,{r0,r1} @0x3ccb8 + r2 =
+                                             * *0x1ec190 - 0x28 (GOT
+                                             * 0xfffff344 -> 0x791f8)
+                                             * @0x3ccbc-c2 + r3 = [sp,0xc] =
+                                             * resultado page-down = 0 + bl
+                                             * 0x22fac @0x3ccc6 */
+        m->pending_play_status = 2;         /* movs r0,#2 @0x3ccce + bl
+                                             * 0x22850 @0x3ccd0 */
+        do_play(m, 0x1b, 0);                /* movs r0,#0x1b @0x3ccd4 + r1 =
+                                             * [sp,0xc] = 0 @0x3ccd6 + bl
+                                             * 0x58a20 @0x3ccd8 */
+        m->g_10edf1 = 2;                    /* movs r2,#2 @0x3ccde + strb
+                                             * [r3] @0x3cce2 (GOT
+                                             * 0xfffff3a8 -> 0x10edf1) */
+        return;                             /* b 0x3cd36 @0x3cce4 */
+    }
+    if (m->g_10eddc != 1)                   /* ldr r3,[r3] cmp/bne
+                                             * @0x3ccea-ee */
+        return;
+    if ((int8_t)m->g_10ea3b == 2) {         /* ldrsb [r1,0] @0x3ccf6 + cmp
+                                             * r2,#2 bne @0x3ccfa */
+        if (m->g_11ebc4_ptr == NULL)
+            return;                         /* AVISO: slot siempre valido */
+        v = *(const int16_t *)((const char *)m->g_11ebc4_ptr +
+                               0x6a * (int)(int8_t)m->g_10ea4d);
+                                            /* muls r3=0x6a*(s8)*0x10ea4d
+                                             * @0x3cd0a + ldrsh [r3,r2]
+                                             * @0x3cd0c */
+    } else {
+        if (arr == NULL)
+            return;                         /* AVISO: slot siempre valido */
+        v = *(const int16_t *)((const char *)arr +
+                               0x6a * (int)(int8_t)m->g_10ea51);
+                                            /* muls r3=0x6a*(s8)*0x10ea51
+                                             * @0x3cd22 + ldrsh [r3,r6]
+                                             * @0x3cd24 */
+    }
+    if (v < 0)                              /* cmp/blt @0x3cd0e-10 /
+                                             * @0x3cd28-8 */
+        return;
+    if (m->button_info_window_touch2)       /* bl 0x35924 @0x3cd32 (r0 =
+                                             * *0x1ec188 + 0xa @0x3cd14-2e,
+                                             * r1 = 0x1e @0x3cd30) */
+        m->button_info_window_touch2(m->screen_a + 0xa, 0x1e);
+}

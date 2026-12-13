@@ -26,7 +26,7 @@ Leyenda de verificación:
 | TIENDA/ALQUIMIA/CRAFT | 34 | 25 | 9 | 2 | 0 |
 | MENU IN-GAME | 4 | 3 | 1 | 12 | 0 |
 | SAVE/LOAD/DATOS | 19 | 8 | 11 | 36 | 0 |
-| COMBATE/SKILLS | 69 | 56 | 13 | 31 | 0 |
+| COMBATE/SKILLS | 69 | 62 | 7 | 31 | 0 |
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 7 | 3 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 4 | 3 | 23 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **580** | **347** | **233** | | **165** |
+| **TOTAL** | **580** | **353** | **227** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -164,11 +164,11 @@ Leyenda de verificación:
 | 0x531bc | 0x631bc | `attackEnemyInCircle` | combat.h | 1:1 | - |
 | 0x532e0 | 0x632e0 | `attackEnemyInRect` | combat.h | 1:1 | - |
 | 0x47734 | 0x57734 | `canBossDamage` | combat.c, combat.h | 1:1+golden | attack_test.py |
-| 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | skill.c, skill.h | 1:1+golden | skill_test.py |
+| 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | skill.c, skill.h | 1:1+golden | skill_test.py, so_cu |
 | 0x4b87c | 0x5b87c | `checkSpecialComboKey` | combat.c, combat.h, main.c | 1:1+golden | combo_test.py |
 | 0x4b494 | 0x5b494 | `clearMissile` | skill.c, skill.h | 1:1+golden | skill_test.py |
 | 0x22fec | 0x32fec | `createAttackEffect` | combat.h, rayapp.c | 1:1 | - |
-| 0x6b8b8 | 0x7b8b8 | `createSkillObject` | skill.c, skill.h, main.c | 1:1 | - |
+| 0x6b8b8 | 0x7b8b8 | `createSkillObject` | skill.c, skill.h, main.c | 1:1+golden-ind | skeff_case("boom"* |
 | 0x475e0 | 0x575e0 | `elementDamage` | combat.c, combat.h | 1:1+golden | attack_test.py |
 | 0x569b8 | 0x669b8 | `getActiveSkillDetailDataIndex` | blade.c, blade.h | 1:1+golden | blade_test.py |
 | 0x5772c | 0x6772c | `getActiveSkillDetailDataTotalCounter` | blade.c, blade.h | 1:1+golden | blade_test.py |
@@ -178,26 +178,26 @@ Leyenda de verificación:
 | 0x584cc | 0x684cc | `getBladeSkillValue` | blade.c, blade.h | 1:1+golden | attack_test.py, blade_test.py |
 | 0x5c184 | 0x6c184 | `getBossSkillMotionAnimNumber` | bossanim.h, bossanim_tables.h, main.c | 1:1+golden | bossanim_test.py |
 | 0x5c0bc | 0x6c0bc | `getBossSkillReadyMotionAnimNumber` | bossanim.h, bossanim_tables.h, main.c | 1:1+golden | bossanim_test.py |
-| 0x6b974 | 0x7b974 | `getCurrentSkillCount` | skill.c, skill.h | 1:1 | - |
+| 0x6b974 | 0x7b974 | `getCurrentSkillCount` | skill.c, skill.h | 1:1+golden | so_cnt |
 | 0x58d68 | 0x68d68 | `getHeroSkillMotionAnimNumber` | bossanim.h, bossanim_tables.h, main.c … | 1:1+golden | bossanim_test.py |
 | 0x56a04 | 0x66a04 | `getMovingSkillIndex` | skill.c, skill.h, blade.c | 1:1+golden | blade_test.py |
 | 0x4b6f0 | 0x5b6f0 | `getNextComboType` | combat.c, combat.h | 1:1+golden | combo_test.py |
 | 0x569e0 | 0x669e0 | `getPassiveSkillDetailDataIndex` | blade.c, blade.h | 1:1+golden | blade_test.py |
-| 0x6b984 | 0x7b984 | `getPstSkillObject` | skill.c, skill.h | 1:1 | - |
+| 0x6b984 | 0x7b984 | `getPstSkillObject` | skill.c, skill.h | 1:1+golden | so_pst |
 | 0x5757c | 0x6757c | `getSkillDetailDataValue` | blade.c, blade.h, combat.c | 1:1+golden | attack_test.py, blade_test.py |
-| 0x6b88c | 0x7b88c | `getSkillObject` | skill.c, skill.h | 1:1+golden | skill_test.py |
+| 0x6b88c | 0x7b88c | `getSkillObject` | skill.c, skill.h | 1:1+golden | skill_test.py, so_get |
 | 0x47664 | 0x57664 | `hitElementDamage` | combat.c, combat.h | 1:1+golden | attack_test.py |
 | 0x53f04 | 0x63f04 | `hitSwordAttack` | combat.c, combat.h, main.c … | 1:1+golden | attack_test.py |
 | 0x52560 | 0x62560 | `hitTargetByLauncher` | skill.c, skill.h, combat.h | 1:1+golden | skill_test.py |
 | 0x5340c | 0x6340c | `hitWeaponAttack` | combat.c, combat.h, main.c … | 1:1+golden | combo_test.py |
 | 0x46b68 | 0x56b68 | `initCriticalPrint` | hud.c, hud.h | 1:1+golden | hud_test.py |
 | 0x46b80 | 0x56b80 | `initDamagePrint` | hud.c, hud.h | 1:1+golden | hud_test.py |
-| 0x6b838 | 0x7b838 | `initSkillObject` | skill.c, skill.h | 1:1+golden | skill_test.py |
+| 0x6b838 | 0x7b838 | `initSkillObject` | skill.c, skill.h | 1:1+golden | skill_test.py, so_init |
 | 0x6048c | 0x7048c | `loadCombatEffectImgs` | objdraw.c | 1:1+golden | objdraw_test.py |
 | 0x56cd0 | 0x66cd0 | `makeSkillEffect` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 | 0x51634 | 0x61634 | `normalHitUnit` | combat.c, combat.h, main.c … | 1:1+golden | attack_test.py, skill_test.py |
 | 0x4b4f8 | 0x5b4f8 | `putMissile` | combat.c, combat.h, rayapp.c … | 1:1+golden | skill_test.py |
-| 0x6b928 | 0x7b928 | `releaseAllSkillObjects` | skill.c, skill.h | 1:1+golden | skill_test.py |
+| 0x6b928 | 0x7b928 | `releaseAllSkillObjects` | skill.c, skill.h | 1:1+golden | skill_test.py, so_rel |
 | 0x4b980 | 0x5b980 | `resetCombo` | combat.c, combat.h, main.c … | 1:1+golden | combo_test.py |
 | 0x4b9d8 | 0x5b9d8 | `resetGrenade` | zone.c, zone.h | 1:1 | - |
 | 0x4bb3c | 0x5bb3c | `searchCloseTarget` | combat.c, combat.h | 1:1+golden | attack_test.py |
@@ -205,7 +205,7 @@ Leyenda de verificación:
 | 0x4b4d0 | 0x5b4d0 | `searchMissileSlot` | skill.c, skill.h | 1:1+golden | skill_test.py |
 | 0x4bef0 | 0x5bef0 | `searchSwordUnitAttack` | combat.c, combat.h, move.c … | 1:1 | - |
 | 0x58518 | 0x68518 | `setBladeSkillEffect` | blade.c, blade.h, rayapp.c | 1:1+golden | blade_test.py |
-| 0x56c94 | 0x66c94 | `setBoomerangInitPos` | skill.c, skill.h | 1:1 | - |
+| 0x56c94 | 0x66c94 | `setBoomerangInitPos` | skill.c, skill.h | 1:1+golden-ind | skeff_case("boom"* |
 | 0x4f3e0 | 0x5f3e0 | `setCanUseSkillMap` | zone.c, zone.h | 1:1 | - |
 | 0x4b76c | 0x5b76c | `setCombo` | combat.c, combat.h, main.c | 1:1+golden | combo_test.py |
 | 0x46ba0 | 0x56ba0 | `setCriticalPrint` | hud.c, hud.h | 1:1+golden | hud_test.py |
@@ -215,12 +215,12 @@ Leyenda de verificación:
 | 0x48d38 | 0x58d38 | `setWeaponDamageEffect` | combat.c, combat.h, main.c | 1:1+golden | attack_test.py |
 | 0x4ba0c | 0x5ba0c | `shootGrenade` | combat.h | 1:1+golden | combo_test.py |
 | 0x52818 | 0x62818 | `skillHitUnit` | combat.c, combat.h, main.c | 1:1+golden | attack_test.py |
-| 0x56eb4 | 0x66eb4 | `updateBoomerangPos` | skill.c, skill.h, main.c | 1:1 | - |
+| 0x56eb4 | 0x66eb4 | `updateBoomerangPos` | skill.c, skill.h, main.c | 1:1+golden | skeff_case("boom", skm_case("boom" |
 | 0x4be14 | 0x5be14 | `updateCombo` | combat.c, combat.h, main.c … | 1:1+golden | combo_test.py |
 | 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | hud.c, hud.h | 1:1+golden | hud_test.py |
 | 0x46734 | 0x56734 | `updateDamagePrint` | hud.c, hud.h | 1:1+golden | hud_test.py |
 | 0x57268 | 0x67268 | `updateGolemCanonPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
-| 0x57170 | 0x67170 | `updateMeteorPos` | skill.c, skill.h, main.c | 1:1 | - |
+| 0x57170 | 0x67170 | `updateMeteorPos` | skill.c, skill.h, main.c | 1:1+golden | skm_case("met |
 | 0x53bb8 | 0x63bb8 | `updateMissile` | rayapp.c, skill.c, skill.h | 1:1+golden | skill_test.py |
 | 0x57354 | 0x67354 | `updateShurikenAttakPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 | 0x57bc4 | 0x67bc4 | `updateSkill` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py, skill_test.py |

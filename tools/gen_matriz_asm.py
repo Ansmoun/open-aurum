@@ -56,6 +56,26 @@ def cita_resuelta(nombre, elf, ghidra, simbolos, archivos, port_src):
             return True
     return False
 
+# Alias op->ASM: los drivers CLI de port/src/main.c invocan funciones
+# renombradas via ops; los goldens las ejercitan por op, no por nombre.
+# ("dir" = la op ejercita la funcion directamente; "ind" = via llamador,
+# evidencia de la cita bl en port/src). Fuentes: ops skobj (main.c
+# "cnt/pst/cu") y skmove/skeff ("boom"/"met" <-> updateBoomerangPos
+# @0x66eb4 / updateMeteorPos @0x67170; makeSkillEffect boom llama
+# setBoomerangInitPos @0x56c94 y createSkillObject @0x7b8b8).
+ALIAS_OPS = {
+    "initSkillObject": [("so_init", "dir")],
+    "getSkillObject": [("so_get", "dir")],
+    "releaseAllSkillObjects": [("so_rel", "dir")],
+    "getCurrentSkillCount": [("so_cnt", "dir")],
+    "getPstSkillObject": [("so_pst", "dir")],
+    "checkCanUseSkillMap": [("so_cu", "dir")],
+    "updateBoomerangPos": [("skm_case(\"boom\"", "dir"), ("skeff_case(\"boom\"", "dir")],
+    "updateMeteorPos": [("skm_case(\"met", "dir"), ("skeff_case(\"met", "dir")],
+    "setBoomerangInitPos": [("skeff_case(\"boom\"", "ind")],
+    "createSkillObject": [("skeff_case(\"boom\"", "ind")],
+}
+
 FILA_RE = re.compile(
     r"^\|\s*(0x[0-9a-fA-F]+)\s*\|\s*(0x[0-9a-fA-F]+)\s*\|\s*`?([A-Za-z_][A-Za-z0-9_]*)`?\s*\|"
     r"\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*$"
@@ -104,7 +124,8 @@ def cargar_tests():
 
 
 def golden_de(nombre, elf, ghidra, simbolos, textos):
-    """Nombres de tests que citan la funcion (nombre asm, direcciones o simbolo C)."""
+    """(directos, indirectos): tests que citan la funcion (nombre asm,
+    direcciones o simbolo C), mas alias por op de driver (ALIAS_OPS)."""
     hits = []
     agujas = {nombre.lower(), elf.lower(), ghidra.lower()}
     for s in simbolos:
@@ -115,7 +136,11 @@ def golden_de(nombre, elf, ghidra, simbolos, textos):
             if a in tl:
                 hits.append(tname)
                 break
-    return sorted(set(hits))
+    ind = []
+    for token, modo in ALIAS_OPS.get(nombre, []):
+        if any(token.lower() in texto.lower() for texto in textos.values()):
+            (hits if modo == "dir" else ind).append(token)
+    return sorted(set(hits)), sorted(set(ind))
 
 
 def parsear():
@@ -180,21 +205,26 @@ def main():
         filas_md = []
         for f in portadas:
             simb = simbolos_de(f["ref"])
-            goldens = golden_de(f["nombre"], f["elf"], f["ghidra"], simb, textos)
+            goldens, goldens_ind = golden_de(
+                f["nombre"], f["elf"], f["ghidra"], simb, textos
+            )
             resuelta = cita_resuelta(
                 f["nombre"], f["elf"], f["ghidra"], simb, archivos_de(f["ref"]), port_src
             )
             if goldens:
                 con_g += 1
                 estado = "1:1+golden"
+            elif goldens_ind:
+                con_g += 1
+                estado = "1:1+golden-ind"
             elif resuelta:
                 estado = "1:1"
             else:
                 estado = "REVISAR-CITA"
                 no_resueltas.append((sub["nombre"], f))
             total_port += 1
-            total_golden += 1 if goldens else 0
-            gtxt = ", ".join(goldens) if goldens else "-"
+            total_golden += 1 if goldens or goldens_ind else 0
+            gtxt = ", ".join(goldens + [x + "*" for x in goldens_ind]) if goldens or goldens_ind else "-"
             filas_md.append(
                 f"| {f['elf']} | {f['ghidra']} | `{f['nombre']}` | {f['ref']} | {estado} | {gtxt} |"
             )

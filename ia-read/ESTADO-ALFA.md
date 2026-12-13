@@ -1,6 +1,45 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u116 COMPLETADA - port real writeDataLong
+Unidad actual: u117 COMPLETADA - port real saveJoypad2File
+@0x49d3c..0x49e28 + loadJoypadFromFile @0x49e30..0x49f3c (save.c/
+save.h save_save_joypad_2_file + save_load_joypad_from_file;
+SUBSISTEMAS los marcaba FALTANTE). Desensamblado capstone completo.
+Formato del fichero "joypadData" @0x76eb3: [4 bytes de cabecera NO
+escritos (quirk 1:1: *pos = 4 @0x49d58-5a avanza el cursor sin
+escribir buf[0..3])] + 28 s32 LE del config de joypad
+(*(GOT 0x796d4) = 0x10fe1c, bl writeDataInt 0x49470 x28
+@0x49d62-0x49d98) + 16 bytes del struct de fecha *(GOT 0x799e4) =
+0x11bbb0 {anio, mes, dia, flag} via memcpy PLT 0x1ad04 @0x49dfe;
+*pos += 0x10 @0x49e02-0a; FILE_SaveNSData bl 0x6c214 @0x49e0e con
+retorno DESCARTADO; MC_knlFree bl 0x6bfc4 @0x49e14 (buf global queda
+dangling como en el binario); return 1 @0x49e18. malloc 0x3e8
+(0xfa<<2) blx 0x1acb0 @0x49d42 = PLT malloc. loadJoypadFromFile:
+MC_fsIsExist("joypadData",1) bl 0x6c00e @0x49e3c (0x6c00e devuelve 0
+IFF existe, verificado push/r4=r1/bl 0x6c234 wrapper 0x1c304 con
+mvns/lsrs #0x1f). Rama existe: bl 0x47d28 getCurrentTime @0x49e4a
+(catalogado no aplica -> hook get_current_time NULL->no-op; el
+original llena *(GOT 0x794a0) = 0x10fff0 {tm_year+1900 (+lit 0x76c
+@0x47d4c), tm_mon+1, tm_mday, tm_hour, tm_min} via localtime PLT
+0x1ad64 @0x47d3e), dt_11bbb0[0..2] = cur_10fff0[0..2]
+@0x49e50-5c, dt_11bbb0[3] = 1 @0x49e5e-60, bl saveJoypad2File
+@0x49e62, return 0 @0x49e66. Rama no existe: malloc 0x3e8
+@0x49e6e, *buf @0x49e7a, *pos = 4 @0x49e84-6, FILE_LoadNSData bl
+0x6c220 @0x49e88 (retorno ignorado), 28 readDataInt bl 0x49a94
+@0x49e8c-0x49f1e -> 0x10fe1c, memcpy(0x11bbb0, buf+pos, 0x10)
+@0x49f22-2e, *pos += 0x10 @0x49f2c-34, free @0x49f36, return 1
+@0x49f3a. readDataInt @0x49a94 = LE u32 (el ldrsb+lsls #0x18 del
+byte 3 no cambia el patron de bits). Verificacion: golden propio
+tests/u117_joypad_golden.c (stdin init/jp/dt/cur/fexist/gcton/fload/
+sj/lj/jpdump/dtdump/savedump/stats con hooks trazables) + espejo
+tests/save_joypad_test.py 43 checks verdes (S1 sj basico con quirk
+de cabecera y fecha al final; S2 28 slots con negativos LE; S3 lj
+no-existe con cabecera en el payload; S4 roundtrip sj->lj incl.
+0x7fffffff/-0x80000000; S5 rama existe con hook gct; S6 rama existe
+con hook NULL; S7 sj doble y dt de 4 s32). Suite 109 tests 0 FALLA;
+make all + make rayapp 0 warnings; matriz 569 portadas / 478 con
+golden.
+
+Unidad previa: u116 COMPLETADA - port real writeDataLong
 @0x496b8..0x498de (save.c/save.h save_write_data_long; SUBSISTEMAS lo
 marcaba FALTANTE, sin callers bl/b.w en .text 0x1ad00..0x6f000:
 unidad aislada portada por Fase 0). Desensamblado capstone completo:

@@ -171,7 +171,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x606a0 | 0x706a0 | `loadGamePlayingImgs` | PORTADA | zone.c, zone.h |
 | 0x2b39c | 0x3b39c | `loadGameTouch` | FALTANTE | — |
 | 0x6057c | 0x7057c | `loadItemIconImgs` | FALTANTE | — |
-| 0x49e30 | 0x59e30 | `loadJoypadFromFile` | FALTANTE | — |
+| 0x49e30 | 0x59e30 | `loadJoypadFromFile` | PORTADA | save.c `save_load_joypad_from_file` (u117) |
 | 0x49acc | 0x59acc | `loadList` | FALTANTE | — |
 | 0x5922c | 0x6922c | `loadMyBoots` | FALTANTE | — |
 | 0x60354 | 0x70354 | `loadOpenImgs` | PORTADA | boot.c, openimgs.h |
@@ -189,7 +189,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x637e4 | 0x737e4 | `readDataItem` | PORTADA | save.c `save_read_data_item` (entrada STALE: ya estaba portada, verificado u115) |
 | 0x49a50 | 0x59a50 | `readDataShort` | PORTADA | cutscene.c, cutscene.h, dialog.c … |
 | 0x4cfb8 | 0x5cfb8 | `saveData` | PORTADA | zone.h |
-| 0x49d3c | 0x59d3c | `saveJoypad2File` | FALTANTE | — |
+| 0x49d3c | 0x59d3c | `saveJoypad2File` | PORTADA | save.c `save_save_joypad_2_file` (u117) |
 | 0x494b4 | 0x594b4 | `saveList` | PORTADA | zone.h |
 | 0x49914 | 0x59914 | `saveOption` | PORTADA | optionsmenu.c, optionsmenu.h, rayapp.c … |
 | 0x22884 | 0x32884 | `setLoadType` | PORTADA | boot.c, rayapp.c, selecthero.c … |

@@ -9,6 +9,7 @@
 #include "inventory.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 /* writeDataByte @ELF 0x49404: strb r0,[r1,r2]; pos++ @0x49416-1a. */
 void save_write_data_byte(SaveCtx *s, int v)
@@ -812,4 +813,97 @@ fail:
     s->set_game_status_game_menu(0x18);        /* bl 0x29eac @0x5dbc4 */
     s->mem_free(buf);                          /* bl 0x6bfc4 @0x5dbca */
     return 0;
+}
+
+/* ===== u117: saveJoypad2File @0x49d3c + loadJoypadFromFile @0x49e30 ===== */
+
+/* saveJoypad2File @ELF 0x49d3c..0x49e28: serializa el config de joypad
+ * a "joypadData". r0 = MC_knlMalloc(0xfa<<2 = 0x3e8 = 1000)
+ * (movs/lsls @0x49d3e-40, blx 0x1acb0 @0x49d42); r4 = *(GOT 0x796d4)
+ * = 0x10fe1c (array de 28 s32 del config), r5 = *(GOT 0x79460) = pos,
+ * r6 = *(GOT 0x7945c) = buf (@0x49d46-56). *pos = 4 (movs/str
+ * @0x49d58-5a) y *buf = malloc (@0x49d5e) - QUIRK 1:1: los bytes
+ * buf[0..3] NO se escriben (la cabecera 4 solo avanza el cursor).
+ * 28 writeDataInt (bl 0x49470 @0x49d62-0x49d98, fuentes ldr [r4,0..0x5c]
+ * paso 4). memcpy(buf + *pos, *(GOT 0x799e4) = 0x11bbb0, 0x10)
+ * (ldr r1/r3/r0 @0x49df0-f4, add r1,pc @0x49df6, adds @0x49dfa, movs
+ * r2,#0x10 @0x49dfc, blx 0x1ad04 memcpy @0x49dfe): copia el struct de
+ * fecha {anio, mes, dia, flag} de 16 bytes que llena
+ * loadJoypadFromFile. *pos += 0x10 (@0x49e02-0a). FILE_SaveNSData
+ * ("joypadData" @0x76eb3, buf, pos) bl 0x6c214 @0x49e0e - retorno
+ * DESCARTADO (sigue directo al free). MC_knlFree(malloc) bl 0x6bfc4
+ * @0x49e14 (el global buf queda dangling, sin str 0 - como el
+ * binario). return 1 @0x49e18. */
+int save_save_joypad_2_file(SaveCtx *s)
+{
+    uint8_t *b;
+    int i;
+
+    b = (uint8_t *)s->mem_alloc(0x3e8);        /* 0xfa<<2 @0x49d3e-42 */
+    s->buf = b;                                /* str r0,[r6] @0x49d5e */
+    s->pos = 4;                                /* movs r3,#4 / str @0x49d58-5a */
+    for (i = 0; i < 28; i++)                   /* bl 0x49470 x28 */
+        save_write_data_int(s, (uint32_t)s->jp_10fe1c[i]);
+    memcpy(s->buf + s->pos, s->dt_11bbb0, 0x10); /* @0x49df0-fe */
+    s->pos = s->pos + 0x10;                    /* @0x49e02-0a */
+    if (s->file_save_ns)
+        s->file_save_ns("joypadData", s->buf, s->pos); /* bl 0x6c214 @0x49e0e */
+    s->mem_free(b);                            /* bl 0x6bfc4 @0x49e14 */
+    return 1;                                  /* movs r0,#1 @0x49e18 */
+}
+
+/* loadJoypadFromFile @ELF 0x49e30..0x49f3c. MC_fsIsExist
+ * ("joypadData", 1) bl 0x6c00e @0x49e3c (0x6c00e = push/r4=r1/bl
+ * 0x6c234 (wrapper 0x1c304 con mvns/lsrs #0x1f: 1 si el JNI devolvio
+ * 0)/compuerta: devuelve 0 IFF existe; el caller compara r0 == 0 ->
+ * rama de lectura, r0 != 0 -> rama de re-grabado; el hook file_exist
+ * del port devuelve != 0 si existe, convencion ya fijada por
+ * checkSaveFile @0x606d4).
+ *
+ * Rama existe (@0x49e4a): bl 0x47d28 getCurrentTime (no aplica:
+ * hook get_current_time, NULL -> no-op; el original llena
+ * *(GOT 0x794a0) = 0x10fff0 con {tm_year+1900 (+lit 0x76c @0x47d4c),
+ * tm_mon+1, tm_mday, tm_hour, tm_min} via localtime PLT 0x1ad64
+ * @0x47d3e); luego dt_11bbb0[0..2] = cur_10fff0[0..2]
+ * (ldr/str @0x49e50-5c), dt_11bbb0[3] = 1 (movs/str @0x49e5e-60),
+ * bl saveJoypad2File @0x49e62, return 0 @0x49e66.
+ *
+ * Rama no existe (@0x49e6a): malloc(0x3e8) blx 0x1acb0 @0x49e6e;
+ * *buf = malloc (str @0x49e7a); *pos = 4 (movs r3,#4 / str r3,[r7]
+ * @0x49e84-6); FILE_LoadNSData("joypadData", buf) bl 0x6c220
+ * @0x49e88 (wrapper de 0x1c190, retorno ignorado); 28 readDataInt
+ * (bl 0x49a94 @0x49e8c-0x49f1e) -> *(GOT 0x796d4) = 0x10fe1c
+ * (ldr r4,[r4,0xfffff820] @0x49e90-2; str [r4,0..0x5c] paso 4);
+ * memcpy(*(GOT 0x799e4) = 0x11bbb0, buf + *pos, 0x10) (r2 = [sp,#4]
+ * = *(GOT 0x7945c), r4 = *pos @0x49f22, ldr r1,[r2] @0x49f24,
+ * adds r1,r1,r4 @0x49f2a, blx 0x1ad04 @0x49f2e); *pos += 0x10
+ * (adds r4,#0x10 @0x49f2c, str r4,[r7] @0x49f34); free bl 0x6bfc4
+ * @0x49f36; return 1 @0x49f3a. */
+int save_load_joypad_from_file(SaveCtx *s)
+{
+    uint8_t *b;
+    int i;
+
+    if (s->file_exist && s->file_exist("joypadData")) {
+        if (s->get_current_time)               /* bl 0x47d28 @0x49e4a */
+            s->get_current_time();
+        s->dt_11bbb0[0] = s->cur_10fff0[0];    /* @0x49e52-4 */
+        s->dt_11bbb0[1] = s->cur_10fff0[1];    /* @0x49e56-5a */
+        s->dt_11bbb0[2] = s->cur_10fff0[2];    /* @0x49e58-5c */
+        s->dt_11bbb0[3] = 1;                   /* @0x49e5e-60 */
+        save_save_joypad_2_file(s);            /* bl 0x49d3c @0x49e62 */
+        return 0;                              /* movs r0,#0 @0x49e66 */
+    }
+
+    b = (uint8_t *)s->mem_alloc(0x3e8);        /* 0xfa<<2 @0x49e6a-6e */
+    s->buf = b;                                /* str r0,[r3] @0x49e7a */
+    s->pos = 4;                                /* movs r3,#4 / str @0x49e84-6 */
+    if (s->file_load_ns)
+        s->file_load_ns("joypadData", b);      /* bl 0x6c220 @0x49e88 */
+    for (i = 0; i < 28; i++)                   /* bl 0x49a94 x28 */
+        s->jp_10fe1c[i] = (int32_t)save_read_data_int(s);
+    memcpy(s->dt_11bbb0, s->buf + s->pos, 0x10); /* @0x49f22-2e */
+    s->pos = s->pos + 0x10;                    /* @0x49f2c-34 */
+    s->mem_free(b);                            /* bl 0x6bfc4 @0x49f36 */
+    return 1;                                  /* movs r0,#1 @0x49f3a */
 }

@@ -52,6 +52,24 @@ typedef struct {
      * MC_fsIsExist(name,1) @0x6c00e devuelve 0 iff existe. */
     int (*file_exist)(const char *name);
 
+    /* ===== globals u117 (saveJoypad2File @0x49d3c /
+     * loadJoypadFromFile @0x49e30) =====
+     * GOT 0x796d4: array de 28 s32 del config de joypad (0x10fe1c).
+     * GOT 0x799e4: struct de 16 bytes {anio, mes, dia, flag}
+     * (0x11bbb0): saveJoypad2File lo copia al final del buffer
+     * (memcpy 0x10 @0x49dfe), loadJoypadFromFile lo rellena desde el
+     * fichero (@0x49f2e) o desde la fecha actual (rama existe). */
+    int32_t *jp_10fe1c;   /* GOT 0x796d4 */
+    int32_t *dt_11bbb0;   /* GOT 0x799e4 */
+    int32_t *cur_10fff0;  /* GOT 0x794a0: {anio, mes, dia, hora, min}
+                           * que llena getCurrentTime @0x47d28 */
+
+    /* getCurrentTime @0x47d28 (catalogado no aplica): hook, NULL ->
+     * no-op. El original llena cur_10fff0 via localtime (PLT 0x1ad64
+     * @0x47d3e) con tm_year+1900 (+lit 0x76c @0x47d4c), tm_mon+1,
+     * tm_mday, tm_hour, tm_min. */
+    void (*get_current_time)(void);
+
     /* loadMy* de readDataUnit @0x5aace: id 0..10 en el orden del asm
      * (0x59120 anim, 0x59020 body, 0x58fc8 head, 0x58f70 helmet,
      * 0x59074 sword, 0x590c8 shield, 0x59130 armor, 0x59184 righthand,
@@ -113,6 +131,19 @@ void save_write_data_int(SaveCtx *s, uint32_t v);
  * truncada byte_i = (u8)(v / 2^(8i)), pos += 8 una vez (0x498da);
  * para -2^32 < v < 0 los bytes 4..7 salen 0 (quirk 1:1 del asm). */
 void save_write_data_long(SaveCtx *s, int64_t v);
+
+/* saveJoypad2File @0x49d3c (u117): 28 writeDataInt desde jp_10fe1c
+ * + memcpy 0x10 de dt_11bbb0; cabecera: *pos = 4 SIN escribir
+ * buf[0..3] (quirk 1:1); FILE_SaveNSData("joypadData") con retorno
+ * descartado; free; return 1. */
+int save_save_joypad_2_file(SaveCtx *s);
+
+/* loadJoypadFromFile @0x49e30 (u117): si file_exist("joypadData")
+ * -> get_current_time + dt_11bbb0 = {cur_10fff0[0..2], 1} +
+ * re-grabar + return 0; si no -> malloc 0x3e8, *pos = 4,
+ * FILE_LoadNSData, 28 readDataInt -> jp_10fe1c, memcpy 0x10 hacia
+ * dt_11bbb0, *pos += 0x10, free, return 1. */
+int save_load_joypad_from_file(SaveCtx *s);
 
 /* writeDataBoolean @0x498ec: byte = (v == 1); pos++.
  * QUIRK: solo el valor 1 escribe 1 (cmp #1 @0x498fc); 2+ escribe 0. */

@@ -30,7 +30,7 @@ Leyenda de verificación:
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 9 | 1 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 4 | 3 | 23 | 0 |
-| UNIDADES/PROGRESION | 65 | 57 | 8 | 52 | 0 |
+| UNIDADES/PROGRESION | 65 | 58 | 7 | 52 | 0 |
 | ITEMS (DB/INTERFAZ) | 19 | 10 | 9 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **390** | **156** | | **165** |
+| **TOTAL** | **546** | **391** | **155** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -310,7 +310,7 @@ Leyenda de verificación:
 | 0x58d48 | 0x68d48 | `isHeroUnit` | combat.c, combat.h, cutscene.h … | 1:1+golden | levelup_golden.c, unitstatus_golden.c |
 | 0x5b804 | 0x6b804 | `isThisPortalUnit` | minimap.c, minimap.h | 1:1 | - |
 | 0x5fca4 | 0x6fca4 | `levelUp` | levelup.c, levelup.h | 1:1+golden | levelup_golden.c, levelup_test.py, reward_golden.c |
-| 0x5a2b4 | 0x6a2b4 | `moveFieldUnitToTarget` | enemyai.c, enemyai.h | 1:1 | - |
+| 0x5a2b4 | 0x6a2b4 | `moveFieldUnitToTarget` | enemyai.c, enemyai.h | 1:1+golden | combo_test.py |
 | 0x4b3f0 | 0x5b3f0 | `nextAlert` | alert.c, alert.h, popup.c … | 1:1+golden | alert_golden.c, alert_test.py, popup_golden.c, popup_test.py |
 | 0x4b350 | 0x5b350 | `putNewAlert` | alert.c, alert.h, event.c … | 1:1+golden | alert_golden.c, alert_test.py |
 | 0x23598 | 0x33598 | `removeUnitPosition` | camera.c, camera.h, combat.c … | 1:1+golden | combo_test.py |

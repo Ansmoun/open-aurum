@@ -3620,7 +3620,7 @@ int main(int argc, char **argv)
         int area_fly = 0, area_skill = -1;
         int area_uidx = 0, area_dir = 0;
         int e_dx = 0, e_dy = 0, e_mode = 0, e_x = 0, e_y = 0, e_dir = 0;
-        int e_pw = 0, e_ph = 0;
+        int e_pw = 0, e_ph = 0, e_chase = 0;
         int cae_row = 0, cae_match = 0;
         memset(cb_board, 0, sizeof cb_board);
         memset(cb_units, 0, sizeof cb_units);
@@ -3749,6 +3749,8 @@ int main(int argc, char **argv)
                 e_pw = (int)strtol(a + 4, 0, 0);
             else if (!strncmp(a, "eph=", 4))
                 e_ph = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "echase=", 7))
+                e_chase = (int)strtol(a + 7, 0, 0);
             else if (!strncmp(a, "elcg=", 5))
                 skm48_lcg = (int)strtoul(a + 5, 0, 0);
             else if (!strncmp(a, "crow=", 5))
@@ -3986,6 +3988,22 @@ int main(int argc, char **argv)
             printf("EFM %d %d %d\n", efm_r,
                    *(const short *)(leader + 0xa2),
                    *(const short *)(leader + 0xa4));
+        } else if (!strcmp(fn, "mft")) {
+            /* mft: moveFieldUnitToTarget @0x6a2b4 (golden u70). El estado
+             * del lider (modo 0xa0, target 0xa2/0xa4, slide 0xb4..0xb7,
+             * dir 0x97, speed 0x83) llega via u=; el target de modo 1 es
+             * la unidad uw idx dado. */
+            EnemyAIEnv eenv;
+            memset(&eenv, 0, sizeof eenv);
+            eenv.pool = &cb_pool;
+            eenv.rand_less = skm48_get_random;
+            enemyai_move_field_unit_to_target(&eenv, leader, e_chase);
+            printf("MFT %d %d %d %d %d %d %d\n",
+                   *(const short *)(leader + 0x92),
+                   *(const short *)(leader + 0x94),
+                   leader[0x97],
+                   *(const short *)(leader + 0xb4),
+                   leader[0xb5], leader[0xb6], leader[0xb7]);
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

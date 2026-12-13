@@ -814,6 +814,159 @@ class ComboEnv:
         self.eai_set_new_target(u, 2, tx, ty, -1)
         return 1
 
+    # --- enemyai: moveFieldUnitToTarget @0x6a2b4 (golden u70) ---
+    def eai_probe(self, u, px, py):
+        # probe: checkPositionMoveO(px/0x12, py/0x12, u[0], 0), div trunc C.
+        return self.eai_check_pos(c_div(px, 18), c_div(py, 18), u[0], 0)
+
+    def eai_remove_unit_position(self, tx, ty, idx):
+        # removeUnitPosition @0x33598 (enemyai.c).
+        board = self.board
+        if tx < 0 or ty < 0 or tx >= s8(board[0x5155]) or \
+                ty >= s8(board[0x5156]):
+            return
+        cell = tx * 0x33 + ty + 0x4728 + 4
+        if board[cell] == (idx & 0xff):
+            board[cell] = 0xff
+
+    def eai_set_unit_map_obj_position(self, x, y, idx, force):
+        # unitpool_set_unit_map_obj_position (unitpool.c:188): SOLO cota
+        # superior (1:1 del C; sin borde inferior).
+        board = self.board
+        if x < s8(board[0x5155]) and y < s8(board[0x5156]) and \
+                (force != 0 or s8(board[x * 0x33 + y + 0x4728 + 4]) == -1):
+            board[x * 0x33 + y + 0x4728 + 4] = idx & 0xff
+            return 1
+        return 0
+
+    def eai_move_map_p(self, u, sx, sy, force):
+        # moveMapP @0x6a12c (enemyai.c).
+        px = s16(struct.unpack_from("<H", u, 0x92)[0])
+        py = s16(struct.unpack_from("<H", u, 0x94)[0])
+        otx, oty = c_div(px, 18), c_div(py, 18)
+        self.eai_remove_unit_position(otx, oty, u[0])
+        npx = (px + sx) & 0xffff
+        npy = (py + sy) & 0xffff
+        struct.pack_into("<H", u, 0x92, npx)
+        struct.pack_into("<H", u, 0x94, npy)
+        ntx = c_div(s16(npx), 18)
+        nty = c_div(s16(npy), 18)
+        self.eai_set_unit_map_obj_position(ntx, nty, u[0], force)
+        return 1 if (oty != nty or otx != ntx) else 0
+
+    def eai_clamp_step(self, s, delta):
+        if s != 0 and abs(delta) < abs(s):
+            return delta
+        return s
+
+    def eai_rotate(self, d, step):
+        return (d + step) % 8
+
+    def eai_wall_branch(self, u, dirb, chase):
+        # LAB_0006a83c.
+        if chase == 0:
+            return
+        u[0x97] = dirb & 0xff
+        wall = self.eai_get_wall_direction(u)
+        if wall == 1:
+            u[0x97] = self.eai_rotate(u[0x97], -1)
+            u[0xb4] = 1
+            u[0xb5] = 0
+            u[0xb6] = 1
+            u[0xb7] = 0
+        else:
+            u[0x97] = self.eai_rotate(u[0x97], 1)
+            u[0xb4] = 1
+            u[0xb5] = 0
+            u[0xb6] = 0xff
+            u[0xb7] = 0xff
+
+    def eai_mft(self, u, chase):
+        # moveFieldUnitToTarget @0x6a2b4 (enemyai.c).
+        dx = dy = 0
+        mode = s16(struct.unpack_from("<H", u, 0xa0)[0])
+        if mode == 1:
+            t = self.units[s16(struct.unpack_from("<H", u, 0xa2)[0])]
+            dx = (s16(struct.unpack_from("<H", t, 0x92)[0]) -
+                  s16(struct.unpack_from("<H", u, 0x92)[0]))
+            dy = (s16(struct.unpack_from("<H", t, 0x94)[0]) -
+                  s16(struct.unpack_from("<H", u, 0x94)[0]))
+        elif mode == 2:
+            dx = (s16(struct.unpack_from("<H", u, 0xa2)[0]) -
+                  s16(struct.unpack_from("<H", u, 0x92)[0]))
+            dy = (s16(struct.unpack_from("<H", u, 0xa4)[0]) -
+                  s16(struct.unpack_from("<H", u, 0x94)[0]))
+        elif mode == 0:
+            dx = EAI_DIRVEC[u[0x97]][0] * 0x12
+            dy = EAI_DIRVEC[u[0x97]][1] * 0x12
+        dirb = eai_tdir1(dx, dy)
+        if dirb == 8:
+            return
+        px = s16(struct.unpack_from("<H", u, 0x92)[0])
+        py = s16(struct.unpack_from("<H", u, 0x94)[0])
+        if s16(struct.unpack_from("<H", u, 0xb4)[0]) == 0:
+            sx, sy = self.eai_step_of_dir(u, dirb)
+            sx = self.eai_clamp_step(sx, dx)
+            sy = self.eai_clamp_step(sy, dy)
+            if not self.eai_probe(u, px + sx, py + sy):
+                self.eai_wall_branch(u, dirb, chase)
+                return
+            if not self.eai_probe(u, px, py + sy):
+                if not self.eai_probe(u, px + sx, py):
+                    self.eai_wall_branch(u, dirb, chase)
+                    return
+            self.eai_move_map_p(u, sx, sy, 0)
+            u[0x97] = dirb & 0xff
+            struct.pack_into("<H", u, 0xb4, 0)
+            struct.pack_into("<H", u, 0xb5, 0)
+            return
+        if chase == 0:
+            struct.pack_into("<H", u, 0xb4, 0)
+            return
+        if mode == 1:
+            t = self.units[s16(struct.unpack_from("<H", u, 0xa2)[0])]
+            dx = (s16(struct.unpack_from("<H", t, 0x92)[0]) -
+                  s16(struct.unpack_from("<H", u, 0x92)[0]))
+            dy = (s16(struct.unpack_from("<H", t, 0x94)[0]) -
+                  s16(struct.unpack_from("<H", u, 0x94)[0]))
+            dirb = eai_tdir1(dx, dy)
+            sx, sy = self.eai_step_of_dir(u, dirb)
+            sx = self.eai_clamp_step(sx, dx)
+            sy = self.eai_clamp_step(sy, dy)
+            if self.eai_probe(u, px + sx, py + sy) and \
+                (self.eai_probe(u, px, py + sy) or
+                 self.eai_probe(u, px + sx, py)):
+                self.eai_move_map_p(u, sx, sy, 0)
+                u[0x97] = dirb & 0xff
+                struct.pack_into("<H", u, 0xb4, 0)
+                struct.pack_into("<H", u, 0xb5, 0)
+                return
+        # LAB_0006a6c2: 8 intentos; indice dirvec = dir rotada u[0x97],
+        # test diagonal = paridad de la dir objetivo (1:1 del asm).
+        for _ in range(8):
+            u[0x97] = self.eai_rotate(u[0x97], s8(u[0xb6]))
+            sp = u[0x83]
+            dvx, dvy = EAI_DIRVEC[u[0x97]]
+            if dirb & 1:
+                sx = c_div(sp * dvx * 7, 10)
+                sy = c_div(sp * dvy * 7, 10)
+            else:
+                sx = dvx * sp
+                sy = dvy * sp
+            if sx != 0 and abs(sx) < abs(dx) and sy != 0 and abs(sy) < abs(dy):
+                sx = dx
+                sy = dy
+            if self.eai_probe(u, px + sx, py + sy) and \
+                (self.eai_probe(u, px, py + sy) or
+                 self.eai_probe(u, px + sx, py)):
+                self.eai_move_map_p(u, sx, sy, 0)
+                if u[0x97] != dirb:
+                    return
+                struct.pack_into("<H", u, 0xb4, 0)
+                struct.pack_into("<H", u, 0xb5, 0)
+                return
+            u[0x97] = self.eai_rotate(u[0x97], -s8(u[0xb6]))
+
     # --- dump identico al CLI ---
     def dump(self):
         self.lines.append("WCS %d" % self.wcs)
@@ -893,16 +1046,21 @@ def check(name, fn, env, extra=None):
     CLI, corre el espejo y compara su salida linea a linea con el
     binario."""
     extra = dict(extra or {})
+    if fn == "mft":
+        env.u[0x97] = env.dir & 0xff   # el CLI escribe dir= en leader[0x97]
     cli_args = env.hexify()
     for k, v in extra.items():
         if k in ("wall", "occ"):
-            parts = v.split(":")
-            x, y = int(parts[0], 0), int(parts[1], 0)
-            if k == "wall":
-                env.board[x * 0x33 + y + 0xd] = 1
-            else:
-                env.board[x * 0x33 + y + 0x472c] = int(parts[2], 0) & 0xff
-            cli_args.append("%s=%s" % (k, v))
+            items = v if (k == "occ" and isinstance(v, list)) else [v]
+            for item in items:
+                parts = item.split(":")
+                x, y = int(parts[0], 0), int(parts[1], 0)
+                if k == "wall":
+                    env.board[x * 0x33 + y + 0xd] = 1
+                else:
+                    env.board[x * 0x33 + y + 0x472c] = \
+                        int(parts[2], 0) & 0xff
+                cli_args.append("%s=%s" % (k, item))
         elif k in ("step", "dx", "dy", "tx", "ty", "flag5"):
             cli_args.append("%s=%d" % (k, v))
         elif k == "oa6":
@@ -943,7 +1101,7 @@ def check(name, fn, env, extra=None):
             env.lcg = v
             cli_args.append("elcg=%d" % v)
         elif k in ("edx", "edy", "emode", "ex", "ey", "edir",
-                   "epw", "eph"):
+                   "epw", "eph", "echase"):
             cli_args.append("%s=%d" % (k, v))
         elif k in ("crow", "cmatch"):
             cli_args.append("%s=%d" % (k, v))
@@ -1009,6 +1167,16 @@ def check(name, fn, env, extra=None):
                           s16(struct.unpack_from("<H", u, 0xa4)[0])))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
+    elif fn == "mft":
+        u = env.u
+        env.eai_mft(u, extra.get("echase", 0))
+        env.px = s16(struct.unpack_from("<H", u, 0x92)[0])
+        env.py = s16(struct.unpack_from("<H", u, 0x94)[0])
+        env.dir = u[0x97]
+        env.lines.append("MFT %d %d %d %d %d %d %d" %
+                         (env.px, env.py, u[0x97],
+                          s16(struct.unpack_from("<H", u, 0xb4)[0]),
+                          u[0xb5], u[0xb6], u[0xb7]))
     elif fn == "movemap":
         env.move_map_sword(extra.get("dir", env.dir), extra["step"])
     elif fn == "movep":
@@ -1723,6 +1891,108 @@ def main():
     for d in (-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
               254, 255, 256, 257, 258):
         check("mdir_%d" % d, "mdir", ComboEnv(), {"adir": d})
+
+    # 66. moveFieldUnitToTarget @0x6a2b4 (golden u70): modos 0/1/2,
+    #     clamp de paso, rama wall (LAB_0006a83c), slide LAB_0006a6c2
+    #     (indice dirvec = dir rotada, paridad diagonal = dir objetivo)
+    #     y salida por rotate tras 8 intentos.
+    # mode 2 directo: dx=dy=11, paso 12 clamped a 11; mueve y alinea.
+    check("mft_m2_directo", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 200, 2), (0, 0xa4, 200, 2),
+                  (0, 0x83, 18, 1)], "echase": 1})
+    # echase por defecto (0): misma ruta b4==0.
+    check("mft_m2_echase_def", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 200, 2), (0, 0xa4, 200, 2),
+                  (0, 0x83, 18, 1)]})
+    # mode 2 con delta mayor que el paso: clampa solo dy (12<61 sx, no sy).
+    check("mft_m2_clamp", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 250, 2), (0, 0xa4, 200, 2),
+                  (0, 0x83, 18, 1)], "echase": 1})
+    # delta menor que el paso (dx=6 < sx=18): llega exacto.
+    check("mft_m2_corto", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 195, 2), (0, 0xa4, 189, 2),
+                  (0, 0x83, 18, 1)], "echase": 1})
+    # deltas negativos: dirb=1, paso diagonal -12/12 clamped a -11/11.
+    check("mft_m2_neg", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 178, 2), (0, 0xa4, 200, 2),
+                  (0, 0x83, 18, 1)], "echase": 1})
+    # mode 1: target unidad 1 cerca (mismo resultado que m2 directo).
+    check("mft_m1_cerca", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 1, 2), (0, 0xa2, 1, 2), (0, 0x83, 18, 1),
+                  (1, 0x92, 200, 2), (1, 0x94, 200, 2)], "echase": 1})
+    # mode 1 lejos: paso completo sin clamp.
+    check("mft_m1_lejos", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 1, 2), (0, 0xa2, 1, 2), (0, 0x83, 18, 1),
+                  (1, 0x92, 300, 2), (1, 0x94, 300, 2)], "echase": 1})
+    # mode 0 con dir 0 del record: paso (0,18).
+    check("mft_m0", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 0, 2), (0, 0x83, 18, 1)], "echase": 1})
+    # mode 0 con dir 4 (uw pisa dir=): paso (0,-18).
+    check("mft_m0_dir4", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 0, 2), (0, 0x83, 18, 1), (0, 0x97, 4, 1)],
+           "echase": 1})
+    # mode 3 (dx=dy=0, dirb=0): avanza con el paso de la dir actual.
+    check("mft_m3", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 3, 2), (0, 0x83, 18, 1)], "echase": 1})
+    # b4=1 con echase=0: solo cero b4/b5 (escritura short).
+    check("mft_b4_echase0", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 200, 2), (0, 0xa4, 200, 2),
+                  (0, 0x83, 18, 1), (0, 0xb4, 1, 2), (0, 0xb5, 7, 1)],
+           "echase": 0})
+    # b4=1 con echase=1 y mode 2: entra al slide (dir 0 rotada, dirb=7
+    # impar -> sy=12 con dirvec[0]); sale por rotate (dir != dirb), b4
+    # intacto y b5 preservado.
+    check("mft_slide_dirrot", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 200, 2), (0, 0xa4, 200, 2),
+                  (0, 0x83, 18, 1), (0, 0xb4, 1, 2), (0, 0xb5, 7, 1)],
+           "echase": 1})
+    # caso de la paridad corregida: dirb=6 PAR con dir rotada 7 IMPAR
+    # (b6=-1) -> paso completo 18 (no 7/10). Con la paridad erronea
+    # quedaria en 12.
+    check("mft_slide_paridad", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 200, 2), (0, 0xa4, 189, 2),
+                  (0, 0x83, 18, 1), (0, 0xb4, 1, 2), (0, 0xb6, 255, 1)],
+           "echase": 1})
+    # slide que alinea (dir rotada == dirb): limpia b4/b5.
+    check("mft_slide_alinea", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 200, 2), (0, 0xa4, 200, 2),
+                  (0, 0x83, 18, 1), (0, 0xb4, 1, 2), (0, 0x97, 6, 1),
+                  (0, 0xb6, 1, 1)], "echase": 1})
+    # bloqueo total (las 8 casillas vecinas ocupadas): 8 intentos que
+    # rotan y desrotan; dir final intacta, b4/b6 preservados.
+    check("mft_slide_bloqueo", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 200, 2), (0, 0xa4, 200, 2),
+                  (0, 0x83, 18, 1), (0, 0xb4, 1, 2), (0, 0xb6, 1, 1)],
+           "occ": ["9:9:1", "9:10:1", "9:11:1", "10:9:1",
+                   "10:11:1", "11:9:1", "11:10:1", "11:11:1"],
+           "echase": 1})
+    # wall branch con echase=1: probe falla -> getWallDirection (vecindario
+    # abierto salvo 3 casillas) -> decideRun elcg=1.
+    check("mft_wall_p", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 200, 2), (0, 0xa4, 200, 2),
+                  (0, 0x83, 18, 1)],
+           "occ": ["11:11:1", "10:11:1", "11:10:1"],
+           "elcg": 1, "echase": 1})
+    # idem con elcg=2 (otra rama de decideRun).
+    check("mft_wall_m", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 200, 2), (0, 0xa4, 200, 2),
+                  (0, 0x83, 18, 1)],
+           "occ": ["11:11:1", "10:11:1", "11:10:1"],
+           "elcg": 2, "echase": 1})
+    # wall branch con echase=0: return inmediato sin tocar nada.
+    check("mft_wall_echase0", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 200, 2), (0, 0xa4, 200, 2),
+                  (0, 0x83, 18, 1)],
+           "occ": ["11:11:1", "10:11:1", "11:10:1"],
+           "echase": 0})
+    # mode 1 con recompute fallido (3 casillas ocupadas) y b4=1:
+    # cae al slide (b6=0 -> dir fija 0, dirvec[0]=(0,1), dirb=7 impar
+    # -> sy=12) bloqueado en (10,11): 8 intentos sin exito.
+    check("mft_b4_m1_falla", "mft", ComboEnv(),
+          {"uw": [(0, 0xa0, 1, 2), (0, 0xa2, 1, 2), (0, 0x83, 18, 1),
+                  (0, 0xb4, 1, 2), (1, 0x92, 200, 2), (1, 0x94, 200, 2)],
+           "occ": ["11:11:1", "10:11:1", "11:10:1"],
+           "echase": 1})
 
     print("---")
     if FAILS:

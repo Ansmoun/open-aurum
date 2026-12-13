@@ -53,6 +53,8 @@ void enemyai_set_new_target(unsigned char *u, int mode, int x, int y,
                             int dir);                                  /* setNewTarget @0x6a870 */
 int enemyai_get_wall_direction(EnemyAIEnv *env, unsigned char *u);     /* getWallDirection @0x69a74 */
 int enemyai_set_new_free_move(EnemyAIEnv *env, unsigned char *u);      /* setNewFreeMove @0x59370 */
+void enemyai_move_field_unit_to_target(EnemyAIEnv *env, unsigned char *u,
+                                       int chase);   /* moveFieldUnitToTarget @0x6a2b4 */
 
 /* deleteUnit @0x5911c / deleteGroupUnit @0x59088 sobre el pool. */
 void unitpool_delete_unit(const UnitPoolEnv *env, int type, int idx);

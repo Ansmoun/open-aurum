@@ -1,6 +1,21 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u69 COMPLETADA - golden de la maquina de arranque:
+Unidad actual: u70 COMPLETADA - golden moveFieldUnitToTarget @0x6a2b4
+(enemyai.c): wrapper publico enemyai_move_field_unit_to_target + op mft
+en el driver combo (flag echase=) + 18 casos nuevos en tests/combo_test.py
+(135 checks OK). HALLAZGO de fidelidad corregido 1:1 contra el asm
+(LAB_0006a6c2): en el bucle slide de 8 intentos, el indice del DIRVEC es
+la dir ROTADA u[0x97] pero el test diagonal usa la paridad de la dir
+OBJETIVO (dir & 1, local_20 del asm) - el port usaba la paridad de
+u[0x97]. Casos: modos 0/1/2/3, clamp de paso, deltas negativos, rama
+wall (LAB_0006a83c) con echase 0/1 y elcg 1/2 (decideRun), slide con
+salida por rotate, slide que alinea (limpia b4/b5), bloqueo total de 8
+casillas, y caso especifico de la paridad (dirb=6 par con dir rotada 7
+impar -> paso completo 18, no 7/10). occ del espejo acepta listas.
+Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+546 portadas, 391 con golden (+1).
+
+Anterior: u69 COMPLETADA - golden de la maquina de arranque:
 setLoadType @0x32884 + updateLoad @0x32b90 via helper
 boot_golden_run_load en boot.c/h (boot_frame con reloj virtual, STATE por
 frame: playStatus/menuStatus/paso/total) + modo CLI bootrun <loadType>
@@ -357,3 +372,31 @@ loadImageGameObject @0x55d4c.
   546 portadas, 390 con golden (+6: setLoadType, updateLoad,
   loadOpenImgs, createTempBuffer, loadOption, initUnitAllBuffInfo entre
   las que citan el espejo).
+
+## u70 (2026-12-13)
+
+- golden de moveFieldUnitToTarget @0x6a2b4 (enemyai.c): wrapper publico
+  enemyai_move_field_unit_to_target en enemyai.c/h + op mft en el driver
+  combo (flag echase=, imprime MFT px py dir b4 b5 b6 b7 del record del
+  lider) + 18 casos nuevos en tests/combo_test.py (cita @0x6a2b4).
+- Hallazgo de fidelidad (destapado al disenar los casos del slide): en el
+  bucle LAB_0006a6c2 el asm usa como indice del DIRVEC la dir ROTADA
+  u[0x97], pero el test diagonal (paso *7/10 vs paso completo) usa la
+  paridad de la dir OBJETIVO (local_20 & 1). El port testeaba la paridad
+  de u[0x97]. Corregido 1:1; caso mft_slide_paridad lo distingue (dirb=6
+  par con dir rotada 7 impar -> paso 18 completo, con el bug daria 12).
+- Espejo: 9 metodos nuevos en ComboEnv (eai_probe, eai_remove_unit_position,
+  eai_set_unit_map_obj_position solo cota superior 1:1 con unitpool.c:188,
+  eai_move_map_p, eai_clamp_step, eai_rotate, eai_wall_branch LAB_0006a83c,
+  eai_mft completo) + occ del extras-loop acepta listas (emite multiples
+  occ= al CLI) + sincronizacion dir/u[0x97] en el dispatch (el CLI escribe
+  dir= en leader[0x97] y luego aplican los u=).
+- 18 casos: m2 directo/clamp/corto/neg, m1 cerca/lejos, m0 (dir 0 y 4),
+  m3 (dx=dy=0), b4+echase0 (zero short b4/b5), slide con salida por
+  rotate (b4/b5 preservados), slide que alinea (limpia b4/b5), bloqueo
+  total 8 casillas (8 intentos rotan/desrotan, dir intacta), wall branch
+  echase 1 con elcg 1/2 (decideRun: rotate -1 / +1 con b6=1 / 0xff) y
+  echase 0 (return inmediato), m1 con recompute fallido -> slide.
+- Suite completa 0 FALLA (combo_test 135 checks OK); make all + make
+  rayapp 0 warnings. Matriz: 546 portadas, 391 con golden (+1:
+  moveFieldUnitToTarget), 0 citas a revisar.

@@ -253,12 +253,24 @@ static void move_field_unit_to_target(EnemyAIEnv *env, unsigned char *u,
             return;
         }
     }
-    /* LAB_0006a6c2: 8 intentos rotando en el sentido u[0xb6] */
+    /* LAB_0006a6c2: 8 intentos rotando en el sentido u[0xb6]. 1:1 del asm:
+     * el indice del dirvec es la dir ROTADA u[0x97], pero el test diagonal
+     * usa la paridad de la dir objetivo (local_20 & 1). */
     for (int tries = 8; tries != 0; tries--) {
         set_unit_direction(u, move_rotate_direction(u[0x97],
                                                     (signed char)u[0xb6]));
         int sx, sy;
-        step_of_dir(u, u[0x97], &sx, &sy);
+        {
+            int sp = (int)u[0x83];
+            const signed char *v = DIRVEC[u[0x97]];
+            if (dir & 1) {
+                sx = sp * v[0] * 7 / 10;
+                sy = sp * v[1] * 7 / 10;
+            } else {
+                sx = v[0] * sp;
+                sy = v[1] * sp;
+            }
+        }
         if (sx != 0 && iabs(sx) < iabs(dx) && sy != 0 && iabs(sy) < iabs(dy)) {
             sx = dx;
             sy = dy;
@@ -587,4 +599,11 @@ int enemyai_get_wall_direction(EnemyAIEnv *env, unsigned char *u)
 int enemyai_set_new_free_move(EnemyAIEnv *env, unsigned char *u)
 {
     return set_new_free_move(env, u);
+}
+
+/* moveFieldUnitToTarget @0x6a2b4. */
+void enemyai_move_field_unit_to_target(EnemyAIEnv *env, unsigned char *u,
+                                       int chase)
+{
+    move_field_unit_to_target(env, u, chase);
 }

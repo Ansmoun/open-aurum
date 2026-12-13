@@ -387,8 +387,10 @@ struct Shop {
                                               * shop_buy_multi_touch) */
     int bmk_count;                           /* bl 0x2c068 (port real u99:
                                               * shop_buy_multi_key) */
-    void (*draw_sell_multi_popup)(void);     /* bl 0x285dc */
-    int dsmp_count;
+    int dsmp_count;                          /* bl 0x285dc (port real
+                                              * u103: shop_draw_sell_multi;
+                                              * hook eliminado, precedente
+                                              * u101/u102) */
     int smt_count;                           /* bl 0x2be84 (port real u98:
                                               * shop_sell_multi_touch) */
     int smk_count;                           /* bl 0x2bd24 (port real u98:
@@ -1390,6 +1392,20 @@ void shop_draw_ok_popup_box(Shop *s, int x, int y);
  * grp 0x792bc (+0x44). Mensaje "KEY_STR_1910" @0xb8b5c (GOT 0x79644);
  * sprintf fmt "%d" @0x74e30 (0x4c24e + pc 0x28be2). */
 void shop_draw_delete_multi(Shop *s);
+
+/* drawSellMultiItemPopup @ELF 0x285dc..0x28800 (u103): dibujo del
+ * popup de venta multiple; call-site real handleShopPopup @0x37b5c
+ * (bl 0x285dc @0x37b94). split = *(int*)0x1ec188 (GOT 0x79210),
+ * ybase = *(int*)0x1ec184 (GOT 0x79214); item rec = *(0x10ea58) (GOT
+ * 0x79624), qty = *(u16*)0x10ea52 (GOT 0x7962c); namebuf 0x7922c,
+ * namebase 0x792fc (stride 0x2d), itemdb 0x792e0, sprtab 0x792dc,
+ * assets 0x792d4 (+0x8c/+0x70/+0x74/+0x68/+0x6c), grp 0x792bc
+ * (+0x44). Mensaje "KEY_STR_199" @0xb83dc (GOT 0x79628); etiqueta
+ * "%s: %d" @0x75b1f (literal @0x28844 + pc 0x287d0); sprintf fmt
+ * "%d" @0x74e30 (0x4c748 + pc 0x286e8); precio getItemSellPrice
+ * bl 0x63b4c @0x287dc (price*qty). Colores 0x1a1c2f/0xa8bbf8/
+ * 0xf8d60b (literales @0x2883c/@0x28840/@0x28848). */
+void shop_draw_sell_multi(Shop *s);
 
 void shop_forge_melting_key(Shop *s);
 

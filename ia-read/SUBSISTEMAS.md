@@ -101,7 +101,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x28078 | 0x38078 | `drawCrystalEqupInvenQuestionPopup` | FALTANTE (regla 4 [G], contrato) | sin port por regla 4 [G]; contrato en docs/contract_shop.md 28.1 |
 | 0x3fc30 | 0x4fc30 | `drawGemShop` | FALTANTE (regla 4 [G], contrato) | sin port por regla 4 [G]; contrato en docs/contract_shop.md 29.1 |
 | 0x2f5bc | 0x3f5bc | `drawItemSimpleInfoUsingItemIdForCraft` | PORTADA | main.c, shop.c, shop.h |
-| 0x285dc | 0x385dc | `drawSellMultiItemPopup` | PORTADA | shop.c, shop.h |
+| 0x285dc | 0x385dc | `drawSellMultiItemPopup` | PORTADA | shop.c (`shop_draw_sell_multi`, u103), shop.h, tests/shop_seldraw_test.py |
 | 0x36928 | 0x46928 | `drawShop` | PORTADA | main.c, shop.c, shop.h |
 | 0x36304 | 0x46304 | `drawShopInventory` | PORTADA | main.c, shop.c, shop.h |
 | 0x3fe44 | 0x4fe44 | `gemShopTouch` | PORTADA | main.c, shop.c (`shop_gem_shop_touch`), shop.h |

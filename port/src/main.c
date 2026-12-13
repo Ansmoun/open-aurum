@@ -8203,6 +8203,175 @@ int main(int argc, char **argv)
                    s->fds_count, s->gds_count, s->gia_count,
                    s->dgx_count, s->dgw_count, s->inv_name_last,
                    dd_namebuf);
+        } else if (!strcmp(fn, "seldraw")) {
+            /* shop seldraw [k=v ...] - drawSellMultiItemPopup @ELF
+             * 0x285dc (u103). Mismos args que deldraw (split=/ybase=/
+             * id=/norec=/qty=/a44=/a8c=/a70=/a74=/a68=/a6c=/db=/dbat=/
+             * spt=/names=/nameat=) + price=: retorno scriptado de
+             * getItemSellPrice @0x63b4c (bl @0x287dc; el espejo
+             * verifica total = price*qty). Salida inv= (log de hooks:
+             * U/W/s/A de drawOkPopupBox u102, c/f/s, d=GL_DrawString,
+             * I=GRP_DrawImage, J=GRP_DrawSubImage, X=DrawSubImageEX) +
+             * ops= (fop de ds_str con "KEY_STR_199" @0xb83dc y
+             * "%s: %d" @0x75b1f) + contadores + noff (id*0x2d) +
+             * namebuf (ultimo sprintf: "%d" con price*qty). */
+            static unsigned char sd_db[9 * 0x400];
+            static int sd_spt[0x40];
+            static int sd_assets[0x40];
+            static int sd_grp[0x40];
+            static char sd_narea[0x2d * 0x400];
+            static char sd_namebuf[0x40];
+            static unsigned char sd_rec[4];
+            static intptr_t sd_holder;
+            static int32_t sd_splitv, sd_ybasev;
+            static char sd_ops[4096];
+            int sd_id = 0, sd_qty = 0, sd_norec = 0, sd_price = 0;
+            int sd_namen = 0, sd_nnameat = 0;
+
+            memset(sd_db, 0, sizeof sd_db);
+            memset(sd_spt, 0, sizeof sd_spt);
+            memset(sd_assets, 0, sizeof sd_assets);
+            memset(sd_grp, 0, sizeof sd_grp);
+            memset(sd_narea, 0, sizeof sd_narea);
+            memset(sd_namebuf, 0, sizeof sd_namebuf);
+            sd_splitv = sd_ybasev = 0;
+            sd_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "split=", 6))
+                    sd_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    sd_ybasev = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "id=", 3))
+                    sd_id = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qty=", 4))
+                    sd_qty = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "norec=", 6))
+                    sd_norec = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "price=", 6))
+                    sd_price = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "a44=", 4))
+                    sd_grp[0x44 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a8c=", 4))
+                    sd_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a70=", 4))
+                    sd_assets[0x70 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a74=", 4))
+                    sd_assets[0x74 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a68=", 4))
+                    sd_assets[0x68 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a6c=", 4))
+                    sd_assets[0x6c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < (int)sizeof sd_db)
+                            sd_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x40) {
+                        sd_spt[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x40) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(sd_narea + nn * 0x2d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "nameat=", 7) &&
+                           sd_nnameat < 16) {
+                    const char *p = a + 7;
+                    int idx = (int)strtol(p, (char **)&p, 0);
+
+                    if (*p == ':' && idx >= 0 &&
+                        idx < 0x400) {
+                        const char *q = strchr(p + 1, ',');
+                        int len = q ? (int)(q - p - 1)
+                                    : (int)strlen(p + 1);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(sd_narea + idx * 0x2d, p + 1,
+                               (size_t)len);
+                        sd_namen = idx + 1 > sd_namen ?
+                            idx + 1 : sd_namen;
+                        sd_nnameat++;
+                    }
+                }
+            }
+            (void)sd_namen;
+            sd_rec[0] = (unsigned char)(sd_id & 0xff);
+            sd_rec[1] = (unsigned char)((sd_id >> 8) & 0xff);
+            sd_holder = (intptr_t)sd_rec;
+            s->item_ptr = sd_norec
+                              ? NULL : (const void *const *)&sd_holder;
+                                            /* *(0x10ea58): rec = [0];
+                                             * norec=1 -> rec NULL
+                                             * (sustitucion u103: id 0 /
+                                             * precio 0) */
+            s->g_10ea52 = (uint16_t)sd_qty;
+            s->ds_split = &sd_splitv;
+            s->ccp_ybase = &sd_ybasev;
+            s->inv_namebuf = sd_namebuf;
+            s->inv_namebase = sd_narea;
+            s->inv_itemdb = sd_db;
+            s->inv_sprtab = (const int32_t *)sd_spt;
+            s->inv_assets = (const uint32_t *)sd_assets;
+            s->forge_grp_792bc = sd_grp;
+            s->forge_ops = sd_ops;
+            s->forge_ops_cap = (int)sizeof sd_ops;
+            s->forge_ops_n = 0;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_set_scale = inv_set_scale;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->grp_draw_sub_image_ex = dd_gsx_h;
+            s->gl_draw_string = inv_draw_string;
+            s->draw_image_alphabet = ccp_dia_h;
+            s->get_item_sell_price = shop_popup_price;
+                                            /* getItemSellPrice bl
+                                             * 0x63b4c @0x287dc */
+            shop_popup_price_v = sd_price;
+            shop_draw_sell_multi(s);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("ops=%s\n", sd_ops);
+            printf("gdi5=%d gsi9=%d gsx=%d gsc=%d gfb=%d gss=%d"
+                   " fds=%d gds=%d gia=%d dgx=%d dgw=%d noff=%d"
+                   " namebuf=%s\n",
+                   s->gdi5_count, s->gsi9_count, s->gsx_count,
+                   s->gsc_count, s->gfb_count, s->gss_count,
+                   s->fds_count, s->gds_count, s->gia_count,
+                   s->dgx_count, s->dgw_count, s->inv_name_last,
+                   sd_namebuf);
         } else if (!strcmp(fn, "okdraw")) {
             /* shop okdraw [x= y= split=] - drawOkPopupBox @ELF 0x28580
              * (u102). x=/y=: args del caller. split=: *(int*)0x1ec188

@@ -1,5 +1,51 @@
 # ESTADO - lane ALFA (open-aurum)
 
+Unidad actual: u103 COMPLETADA - port + golden de drawSellMultiItemPopup
+@0x285dc..0x28800 (shop.c/shop.h shop_draw_sell_multi; antes HOOK sin
+cuerpo, ahora FUNCION REAL). GOT base r6 = 0x79eb4 (W 0x518cc @0x28804
++ pc 0x285e8); pool 0x28804..0x28848. Secuencia: drawOkPopupBox(
+split-0x78, ybase-0x5a) bl 0x28580 @0x285fe (u102, llamada 1:1);
+DrawImage(grp+0x44, split+0x5f, ybase-0x52, 0, 1) bl 0x6964a @0x28614;
+SetColor(0xffffff) @0x28618; strcpy(namebuf, namebase+id*0x2d) blx
+0x1ad28 @0x2863c (rec = *(0x10ea58) GOT 0x79624, ldrsh @0x28632);
+DrawString(namebuf, split, ybase-0x53, 1) bl 0x6c414 @0x2864a;
+DrawImage(assets+0x8c, split, ybase-0x3e, 0, 1) bl 0x6964a @0x28664
+(subs #0x3e @0x28656, DIFERENCIA vs u101 -0x41); DrawSubImage(split,
+ybase-0x3c, 0x12, 0x12, sprtab[(s8)db[id*9+8]], 0x12*(s8)db[id*9+3],
+0, 1, 0) bl 0x69618 @0x286a6; SetColor(0xffffff) @0x286aa;
+DrawString(KEY_STR_199 @0xb83dc GOT 0x79628 addend REL, split,
+ybase-0x19, 1) @0x286bc; SetColor(0) FillBox(split, ybase, 0x32, 0xe,
+1, 2) bl 0x69370 @0x286d4; sprintf(namebuf, "%d" @0x74e30, qty ldrsh
+0x10ea52 GOT 0x7962c) blx 0x1ad34 @0x286f4; DrawString(split,
+ybase+6, 4) @0x28704; 4x SetScale(-7) + DrawSubImageEX bl 0x69668
+@0x2872a/50/76/9c; COLA DE PRECIO propia de venta: SetColor(0x1a1c2f
+literal @0x2883c) @0x287a0, FillBox(split, ybase+0x1a, 0x8c, 0xe, 1,
+2) @0x287b8, SetColor(0xa8bbf8 @0x28840) @0x287bc, DrawString("%s: %d"
+@0x75b1f, split-0x3c, ybase+0x1a, 0) @0x287ce, SetColor(0xf8d60b
+@0x28848) @0x287d2, getItemSellPrice(rec) bl 0x63b4c @0x287dc,
+sprintf price*qty @0x287e8-ec, DrawString(namebuf, split+0x3c,
+ybase+0x1a, 2) @0x287fa. Cambio estructural (precedente u101/u102):
+hook draw_sell_multi_popup ELIMINADO (shop.h), dispatcher handleShopPopup
+param 0xf llama shop_draw_sell_multi 1:1 (bl 0x285dc @0x37b94);
+sustitucion documentada rec NULL -> id 0 / precio 0 (criterio norec
+u100/u101). Op CLI shop seldraw (args de deldraw + price=; salidas
+inv= ops= contadores noff namebuf). Espejo tests/shop_seldraw_test.py
+17 casos verdes (incluye cola de precio, qty 0x8000 -> -32768,
+sprtab idx 0x3f, norec, nameat). Golden shop_popup_test actualizado:
+fn_f_sellmulti gisp 0 -> 1 (el draw real SI llama getItemSellPrice,
+fiel al binario). Suite 98 tests 0 FALLA; make all + make rayapp 0
+warnings. Matriz: 550 portadas, 456 con golden (+1
+drawSellMultiItemPopup), 165 omitidas, 0 citas a revisar. AUDITORIA
+de la matriz (u103): drawBuyMultiItemPopup @0x2884c tambien es hook
+sin cuerpo pese a figurar 1:1+golden (cita indirecta via
+shop_okdraw_test) -> candidato u104.
+
+Siguiente: u104 - port real drawBuyMultiItemPopup @0x2884c..0x28ad6
++ golden espejo tests/shop_bmdraw_test.py + actualizacion de
+SUBSISTEMAS/matriz (correccion de estado hook -> PORTADA real).
+
+Bloqueos: ninguno.
+
 Unidad actual: u102 COMPLETADA - port + golden de drawOkPopupBox
 @0x28580..0x285d2 (shop.c/shop.h, shop_draw_ok_popup_box; antes
 FALTANTE en SUBSISTEMAS, ahora PORTADA). Caja OK compartida SIN

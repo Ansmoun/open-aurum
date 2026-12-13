@@ -63,6 +63,9 @@ def mirror_popup(fn, qpk, price, remret, mret, full, ede0, flg, kind,
         return o
     if fn == 0xF:
         o["dsmp"] = o["smt"] = o["smk"] = 1
+        # u103: drawSellMultiItemPopup real (bl 0x285dc @0x37b94) llama
+        # getItemSellPrice bl 0x63b4c @0x287dc -> gisp=1.
+        o["gisp"] = 1
         return o
     if fn != 4:
         o["dbp"] = 1

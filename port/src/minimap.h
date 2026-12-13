@@ -5,7 +5,8 @@
  *   - celda transitable (board[x*0x33+y+0xd] == 0) -> fill 0xffffff 2x2;
  *   - ocupante NPC (u+0xa6 == 2) -> cuadrado 4x4 naranja 0x0ec77f
  *     (0xffb400 si isThisPortalUnit @0x6b804: charIdx 0x53..0x56, 0x58..0x68,
- *     0x104..0x10c, 0x10e..0x119 con >= 271);
+ *     0x104..0x10c, 0x10e..0x10f (literal 271 @0x6b848) y 0x113..0x119
+ *     con resta sin signo);
  *   - capa3 == 200 (warp/eventGateCheck) -> cuadrado 4x4 rojo 0xff0000.
  * drawDetailMiniMap(x, y, 0) @0x4d30c: marco drawGameUIBox a alpha 0xcc con
  * tamano clamp 0x2d (45 px), textura recortada con scroll clampeado hacia el
@@ -35,6 +36,11 @@ typedef struct {
     int tex_w, tex_h;  /* textura: w*2 x h*2 (createDetailMiniMap(0)) */
     uint8_t *px;       /* RGBA, malloc */
 } MiniMapTex;
+
+/* isThisPortalUnit @0x5b804 (Ghidra 0x6b804): 1 si charIdx es unidad de
+ * portal (rangos 0x53..0x56, 0x58..0x68, 0x104..0x10c, 0x10e..0x10f,
+ * 0x113..0x119); las restas usan comparacion sin signo como el asm. */
+int minimap_is_portal_unit(int char_idx);
 
 /* createDetailMiniMap(0): necesita board (flags +0xd, ocupantes +0x472c,
  * capa3 en +0x32da), stride 0x33, y el pool para clasificar NPCs/portales. */

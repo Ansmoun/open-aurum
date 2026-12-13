@@ -1,6 +1,19 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u81 COMPLETADA - golden getPopupType @0x277c8 y
+Unidad actual: u82 COMPLETADA - golden isThisPortalUnit @0x5b804
+(Ghidra 0x6b804, minimap.c): port ya existia como static
+is_portal_unit - hecho publico minimap_is_portal_unit + declaracion
+en minimap.h. DOS DESVIOS corregidos (el binario manda): las restas
+del asm se comparan con bhi SIN signo y el port lo hacia con signo
+- 0x57: (unsigned)(0x57-0x58)=0xFFFFFFFF > 0x10 -> 0 (port daba 1);
+- 0x110..0x112: (unsigned)(r3-0x113) > 6 -> 0 (port daba 1).
+Literal @0x5b848 = 0x10f (271) resuelto: rama alta 0x10e..0x10f,
+luego 0x113..0x119. Op combo ipu (ipuidx=, cast (short) como el
+ldrsh) en main.c + espejo is_portal_unit + 20 casos en
+tests/combo_test.py (247 checks). Suite 0 FALLA; make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 405 con golden (+1).
+
+Anterior: u81 COMPLETADA - golden getPopupType @0x277c8 y
 getPopupNextStepType @0x277e8 (popup.c, ya porteadas): driver
 tests/popup_golden.c con comandos gettype/getnext (llaman a las
 funciones, imprimen GPT/GPN) + 3 casos nuevos en tests/popup_test.py

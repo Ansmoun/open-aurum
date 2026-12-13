@@ -12,18 +12,22 @@
 #define MM_TILE 2          /* createDetailMiniMap(0): 9*0x12/-10 + 0x12 */
 #define MM_HUD_MAX 0x2d    /* clamp del HUD (45 px) */
 
-/* isThisPortalUnit @0x6b804: ramas exactas del pdc. */
-static int is_portal_unit(int char_idx)
+/* isThisPortalUnit @0x5b804 (Ghidra 0x6b804): ramas exactas del asm. Entrada
+ * = (short)u[2] (ldrsh [r0,#2]); literal @0x5b848 = 0x10f (271). Los rangos
+ * con resta usan bhi/ble sin signo en el asm: cast (unsigned) obligatorio
+ * (0x57 y 0x110..0x112 caen fuera con aritmetica sin signo). */
+int minimap_is_portal_unit(int char_idx)
 {
     if (char_idx < 0x10d) {
         if (char_idx < 0x104)
             return char_idx >= 0x53 &&
-                   (char_idx <= 0x56 || (char_idx - 0x58) <= 0x10);
+                   (char_idx <= 0x56 ||
+                    (unsigned)(char_idx - 0x58) <= 0x10);
         return 1;                       /* 0x104..0x10c */
     }
     if (char_idx < 0x10e)
         return 0;                       /* 0x10d */
-    return !(271 < char_idx && (char_idx - 0x113) > 6);
+    return !(char_idx > 271 && (unsigned)(char_idx - 0x113) > 6);
 }
 
 static void put4(uint8_t *tex, int tw, int th, int x, int y, uint32_t c)
@@ -76,7 +80,7 @@ int minimap_build(MiniMapTex *mm, const unsigned char *board, int stride,
             if (occ != 0x7f && occ >= 0 && occ < max_units) {
                 const unsigned char *u = units + (size_t)occ * 0x1e0;
                 if (*(const short *)(u + 0xa6) == 2) {
-                    int portal = is_portal_unit(*(const short *)(u + 2));
+                    int portal = minimap_is_portal_unit(*(const short *)(u + 2));
                     put4(mm->px, mm->tex_w, mm->tex_h, x * MM_TILE - 1,
                          y * MM_TILE - 1, portal ? 0xffb400u : 0x0ec77fu);
                 }

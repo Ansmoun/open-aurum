@@ -1367,8 +1367,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo sud sdir=<n> (setUnitDirection @0x58de8)\n"
                         "      %s <assets_root> combo icpi iinv=<hex> [irec=<idx>:<hex>] imax=<n> iid=<n> (itemCountPlusIdx @0x65144)\n"
                         "      %s <assets_root> combo iws iwsid=<n> (getItemWeaponStyle @0x638c0)\n"
-                        "      %s <assets_root> combo gsi gidx=<n> gflag=<n> [gtab=<hex>] (getSortIndex @0x630d4)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo gsi gidx=<n> gflag=<n> [gtab=<hex>] (getSortIndex @0x630d4)\n"
+                        "      %s <assets_root> combo ipu ipuidx=<n> (isThisPortalUnit @0x5b804)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3686,6 +3687,7 @@ int main(int argc, char **argv)
         static unsigned char cb_icpi_buf[0x6a * 8];
         int iws_id = 0;
         int g_idx = 0, g_flag = 0;
+        int ipu_idx = 0;
         int ukind = 0, uskill = 0, suk_set = 0;
         static unsigned char cb_sutbl[0x62 * 0x1a];
         int e_range = 0, eua_len = 0;
@@ -3867,6 +3869,8 @@ int main(int argc, char **argv)
             else if (!strncmp(a, "gtab=", 5))
                 combo_parse_hex(a + 5, (unsigned char *)question_sort_tab,
                                 (int)sizeof question_sort_tab);
+            else if (!strncmp(a, "ipuidx=", 7))
+                ipu_idx = (int)strtol(a + 7, 0, 0);
             else if (!strncmp(a, "ukind=", 6))
                 ukind = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "usk=", 4))
@@ -4248,6 +4252,10 @@ int main(int argc, char **argv)
              * tabla u16 via gtab= (hex LE), indice gidx=. */
             question_sort_flag = (unsigned char)g_flag;
             printf("GSI %d\n", question_get_sort_index(g_idx));
+        } else if (!strcmp(fn, "ipu")) {
+            /* ipu: isThisPortalUnit @0x5b804 (golden u82). El asm recibe el
+             * record y hace ldrsh [r0,#2]: sign-extend de 16 bits. */
+            printf("IPU %d\n", minimap_is_portal_unit((short)ipu_idx));
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

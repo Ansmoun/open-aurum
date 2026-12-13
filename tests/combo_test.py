@@ -201,6 +201,26 @@ def get_sort_index(idx, flag, tab):
     return s16(idx & 0xffff)
 
 
+def is_portal_unit(idx):
+    # isThisPortalUnit @0x5b804 (minimap.c): entrada (short)u[2] via ldrsh;
+    # literal @0x5b848 = 0x10f (271). Las restas se comparan sin signo
+    # (bhi): 0x57 y 0x110..0x112 quedan FUERA (0..6 solo con unsigned).
+    idx = s16(idx & 0xffff)
+    if idx < 0x10d:
+        if idx < 0x104:
+            if idx < 0x53:
+                return 0
+            if idx <= 0x56:
+                return 1
+            return 1 if ((idx - 0x58) & 0xffffffff) <= 0x10 else 0
+        return 1
+    if idx < 0x10e:
+        return 0
+    if idx > 271:
+        return 1 if ((idx - 0x113) & 0xffffffff) <= 6 else 0
+    return 1
+
+
 def item_count_plus_idx(buf, max_i, item_id):
     # itemCountPlusIdx @0x65144 (inventory.c): primer record con id ==
     # itemId y count (s16) <= 0x31; si agota, fallback fn_627ae con
@@ -1466,7 +1486,7 @@ def check(name, fn, env, extra=None):
         elif k in ("edx", "edy", "emode", "ex", "ey", "edir",
                    "epw", "eph", "echase", "eurange", "eualen",
                    "eumapid", "csize", "cscale", "sdir",
-                   "imax", "iid", "iwsid", "gidx", "gflag"):
+                   "imax", "iid", "iwsid", "gidx", "gflag", "ipuidx"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1622,6 +1642,8 @@ def check(name, fn, env, extra=None):
     elif fn == "gsi":
         env.lines.append("GSI %d" % get_sort_index(
             extra["gidx"], extra.get("gflag", 0), env.gsi_tab))
+    elif fn == "ipu":
+        env.lines.append("IPU %d" % is_portal_unit(extra["ipuidx"]))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -2738,6 +2760,30 @@ def main():
           {"gidx": 3, "gflag": 0xff, "gtab": "0100020003000400"})
     check("gsi_s16max", "gsi", ComboEnv(), {"gidx": 32767, "gflag": 0})
     check("gsi_sin_tab", "gsi", ComboEnv(), {"gidx": 7, "gflag": 1})
+
+    # 75. isThisPortalUnit @0x5b804 (golden u82): op ipu. Rangos 0x53..0x56,
+    #     0x58..0x68, 0x104..0x10c, 0x10e..0x10f (literal 271 @0x5b848),
+    #     0x113..0x119; restas con bhi sin signo (0x57 y 0x110..0x112 -> 0).
+    check("ipu_52", "ipu", ComboEnv(), {"ipuidx": 0x52})
+    check("ipu_53", "ipu", ComboEnv(), {"ipuidx": 0x53})
+    check("ipu_56", "ipu", ComboEnv(), {"ipuidx": 0x56})
+    check("ipu_57_unsigned", "ipu", ComboEnv(), {"ipuidx": 0x57})
+    check("ipu_58", "ipu", ComboEnv(), {"ipuidx": 0x58})
+    check("ipu_68", "ipu", ComboEnv(), {"ipuidx": 0x68})
+    check("ipu_69", "ipu", ComboEnv(), {"ipuidx": 0x69})
+    check("ipu_103", "ipu", ComboEnv(), {"ipuidx": 0x103})
+    check("ipu_104", "ipu", ComboEnv(), {"ipuidx": 0x104})
+    check("ipu_10c", "ipu", ComboEnv(), {"ipuidx": 0x10c})
+    check("ipu_10d", "ipu", ComboEnv(), {"ipuidx": 0x10d})
+    check("ipu_10e", "ipu", ComboEnv(), {"ipuidx": 0x10e})
+    check("ipu_271_lit", "ipu", ComboEnv(), {"ipuidx": 271})
+    check("ipu_272_unsigned", "ipu", ComboEnv(), {"ipuidx": 272})
+    check("ipu_112", "ipu", ComboEnv(), {"ipuidx": 0x112})
+    check("ipu_113", "ipu", ComboEnv(), {"ipuidx": 0x113})
+    check("ipu_119", "ipu", ComboEnv(), {"ipuidx": 0x119})
+    check("ipu_11a", "ipu", ComboEnv(), {"ipuidx": 0x11a})
+    check("ipu_neg", "ipu", ComboEnv(), {"ipuidx": -1})
+    check("ipu_s16min", "ipu", ComboEnv(), {"ipuidx": -32768})
 
     print("---")
     if FAILS:

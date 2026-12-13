@@ -62,10 +62,13 @@ struct UIBaseBox {
                               int flag);                /* @0x69618 */
     void (*grp_fill_box)(int x, int y, int w, int h, int align, int mode);
                                                         /* @0x69370 */
+    void (*grp_draw_box)(int x, int y, int w, int h, int align, int mode);
+                                                        /* @0x69468 */
 
     /* registro para el golden */
     int draw_count;                /* GRP_DrawSubImage */
     int fill_count;                /* GRP_FillBox */
+    int box_count;                 /* GRP_DrawBox */
     int set_color_count;           /* GRP_SetColor */
     int last_alpha;                /* ultimo GRP_SetAlpha */
     char log[96][80];
@@ -79,7 +82,22 @@ void uibox_free(UIBaseBox *m);
 void ui_dialogue_box(UIBaseBox *m, int x, int y, int w, int h,
                      const void *img, const int *p6, int p7, int p8);
 
+/* drawGameUIMapBox @0x71a98 (Ghidra; ELF 0x61a98), unidad u80: marco del
+ * minimapa. ASM 0x61a98..0x61ae2: SetColor(0x2b2b2b) (word 0x61ae4);
+ * SetAlpha(alpha); FillBox(x, y, w, h, 0, 2); SetColor(0xc6c6c6) (word
+ * 0x61ae8); SetAlpha(alpha); DrawBox(x+1, y+1, w-2, h-2, 0, 1)
+ * (GRP_DrawBox @0x69468, align=0 mode=1). */
+void ui_map_box(UIBaseBox *m, int x, int y, int w, int h, int alpha);
+
+/* drawMapBox @0x392ec (ELF; Ghidra 0x492ec), unidad u81: interior del
+ * minimapa. ASM 0x392ec..0x39316: SetColor(0xffffe3) (word 0x39318);
+ * FillBox(x+0xb, y+0xb, w-0x16, h-0x16, 0, 0). */
+void map_box(UIBaseBox *m, int x, int y, int w, int h);
+
 /* literales (ELF; Ghidra = +0x10000) */
 #define UIBOX_COLOR_SPEAKER 0x2d2e59u   /* word 0x6166c del pool */
+#define UIBOX_MAPBOX_BORDER 0x2b2b2bu   /* word 0x61ae4 del pool */
+#define UIBOX_MAPBOX_FRAME  0xc6c6c6u   /* word 0x61ae8 del pool */
+#define UIBOX_MAPBOX_FILL   0xffffe3u   /* word 0x39318 del pool */
 
 #endif

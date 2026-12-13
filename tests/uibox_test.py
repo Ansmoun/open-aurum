@@ -33,6 +33,7 @@ class Mirror:
         self.p6 = [0] * 11
         self.draw = 0
         self.fill = 0
+        self.dbox = 0
         self.color = 0
         self.alpha = 0
         self.out = []
@@ -100,16 +101,51 @@ class Mirror:
             self.ds(x + w - p[4], y + p[5] + q2 * p[7] + i, p[4], 1,
                     p[0] + p[2] - p[4], p[1] + p[5], 0, f)
 
+    def mapbox(self, x, y, w, h, alpha):
+        self.color += 1
+        self.alpha = alpha
+        e = "C %d" % 0x2B2B2B
+        self.out.append(e)
+        self._log(e)
+        e = "F %d %d %d %d 0 2" % (x, y, w, h)
+        self.fill += 1
+        self.out.append(e)
+        self._log(e)
+        self.color += 1
+        self.alpha = alpha
+        e = "C %d" % 0xC6C6C6
+        self.out.append(e)
+        self._log(e)
+        e = "D %d %d %d %d 0 1" % (x + 1, y + 1, w - 2, h - 2)
+        self.dbox += 1
+        self.out.append(e)
+        self._log(e)
+
+    def fillbox(self, x, y, w, h):
+        self.color += 1
+        e = "C %d" % 0xFFFFE3
+        self.out.append(e)
+        self._log(e)
+        e = "F %d %d %d %d 0 0" % (x + 0xB, y + 0xB, w - 0x16, h - 0x16)
+        self.fill += 1
+        self.out.append(e)
+        self._log(e)
+
     def cmd(self, t):
         op = t[0]
         if op == "p6":
             self.p6[int(t[1])] = int(t[2], 0)
+        elif op == "mapbox":
+            self.mapbox(int(t[1]), int(t[2]), int(t[3]), int(t[4]),
+                        int(t[5], 0))
+        elif op == "fillbox":
+            self.fillbox(int(t[1]), int(t[2]), int(t[3]), int(t[4]))
         elif op == "box":
             self.box(int(t[1]), int(t[2]), int(t[3]), int(t[4]),
                      int(t[5]), int(t[6]))
         elif op == "dump":
-            self.out.append("counts %d %d %d %d"
-                            % (self.draw, self.fill, self.color,
+            self.out.append("counts %d %d %d %d %d"
+                            % (self.draw, self.fill, self.dbox, self.color,
                                self.alpha))
             self.out.append("log %d%s"
                             % (len(self.log),
@@ -192,6 +228,23 @@ def main():
     # U6: alpha de p6[9] se propaga como ultima SetAlpha (registro).
     ok = run_case("alpha", P6 + ["p6 9 0xb2", "box 0 0 100 60 0 0",
                                  "dump"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # U7: drawGameUIMapBox @0x61a98 — SetColor(0x2b2b2b) + SetAlpha(a) +
+    # FillBox(x,y,w,h,0,2); SetColor(0xc6c6c6) + SetAlpha(a) +
+    # DrawBox(x+1,y+1,w-2,h-2,0,1).
+    ok = run_case("mapbox", ["mapbox 8 12 96 72 0xd8", "dump",
+                             "mapbox 0 0 1 1 0xff", "dump"], Mirror(),
+                  checks)
+    if not ok:
+        return 1
+
+    # U8: drawMapBox @0x392ec — SetColor(0xffffe3) + FillBox(x+0xb,
+    # y+0xb, w-0x16, h-0x16, 0, 0); margen fijo 0xb/0x16.
+    ok = run_case("fillbox", ["fillbox 0 0 100 100", "dump",
+                              "fillbox 5 3 27 25", "dump"], Mirror(),
+                  checks)
     if not ok:
         return 1
 

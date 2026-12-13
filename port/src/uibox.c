@@ -220,3 +220,52 @@ void ui_dialogue_box(UIBaseBox *m, int x, int y, int w, int h,
                p6[0] + p6[2] - p6[4], p6[1] + p6[5], f);
     }
 }
+
+/* drawGameUIMapBox @0x71a98 (Ghidra; ELF 0x61a98), unidad u80. Orden ASM
+ * 0x61a98..0x61ae2 (ver uibox.h). */
+void ui_map_box(UIBaseBox *m, int x, int y, int w, int h, int alpha)
+{
+    if (m->grp_set_color) {
+        m->grp_set_color(UIBOX_MAPBOX_BORDER);
+        m->set_color_count++;
+    }
+    ub_log(m, "C %u", (unsigned)UIBOX_MAPBOX_BORDER);
+    if (m->grp_set_alpha)
+        m->grp_set_alpha(alpha);
+    m->last_alpha = alpha;
+    if (m->grp_fill_box) {
+        m->grp_fill_box(x, y, w, h, 0, 2);
+        m->fill_count++;
+    }
+    ub_log(m, "F %d %d %d %d 0 2", x, y, w, h);
+
+    if (m->grp_set_color) {
+        m->grp_set_color(UIBOX_MAPBOX_FRAME);
+        m->set_color_count++;
+    }
+    ub_log(m, "C %u", (unsigned)UIBOX_MAPBOX_FRAME);
+    if (m->grp_set_alpha)
+        m->grp_set_alpha(alpha);
+    m->last_alpha = alpha;
+    if (m->grp_draw_box) {
+        m->grp_draw_box(x + 1, y + 1, w - 2, h - 2, 0, 1);
+        m->box_count++;
+    }
+    ub_log(m, "D %d %d %d %d 0 1", x + 1, y + 1, w - 2, h - 2);
+}
+
+/* drawMapBox @0x492ec (Ghidra; ELF 0x392ec), unidad u81. Orden ASM
+ * 0x392ec..0x39316 (ver uibox.h). */
+void map_box(UIBaseBox *m, int x, int y, int w, int h)
+{
+    if (m->grp_set_color) {
+        m->grp_set_color(UIBOX_MAPBOX_FILL);
+        m->set_color_count++;
+    }
+    ub_log(m, "C %u", (unsigned)UIBOX_MAPBOX_FILL);
+    if (m->grp_fill_box) {
+        m->grp_fill_box(x + 0xb, y + 0xb, w - 0x16, h - 0x16, 0, 0);
+        m->fill_count++;
+    }
+    ub_log(m, "F %d %d %d %d 0 0", x + 0xb, y + 0xb, w - 0x16, h - 0x16);
+}

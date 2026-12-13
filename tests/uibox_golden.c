@@ -34,6 +34,10 @@ static void h_fb(int x, int y, int w, int h, int align, int mode)
 {
     printf("F %d %d %d %d %d %d\n", x, y, w, h, align, mode);
 }
+static void h_db(int x, int y, int w, int h, int align, int mode)
+{
+    printf("D %d %d %d %d %d %d\n", x, y, w, h, align, mode);
+}
 
 static char *tok(void)
 {
@@ -44,8 +48,8 @@ static void dump(void)
 {
     int i;
 
-    printf("counts %d %d %d %d\n", m->draw_count, m->fill_count,
-           m->set_color_count, m->last_alpha);
+    printf("counts %d %d %d %d %d\n", m->draw_count, m->fill_count,
+           m->box_count, m->set_color_count, m->last_alpha);
     printf("log %d", m->log_count);
     for (i = 0; i < m->log_count; i++)
         printf("|%s", m->log[i]);
@@ -61,6 +65,7 @@ int main(void)
     m->grp_set_color = h_color;
     m->grp_draw_subimage = h_ds;
     m->grp_fill_box = h_fb;
+    m->grp_draw_box = h_db;
 
     while (fgets(line, sizeof line, stdin)) {
         char *t = strtok(line, " \t\r\n");
@@ -81,6 +86,21 @@ int main(void)
             int p8 = atoi(tok());
 
             ui_dialogue_box(m, x, y, w, h, (const void *)1, p6, p7, p8);
+        } else if (!strcmp(t, "mapbox")) {
+            int a1 = atoi(tok());
+            int a2 = atoi(tok());
+            int a3 = atoi(tok());
+            int a4 = atoi(tok());
+            int a5 = (int)strtol(tok(), 0, 0);
+
+            ui_map_box(m, a1, a2, a3, a4, a5);
+        } else if (!strcmp(t, "fillbox")) {
+            int a1 = atoi(tok());
+            int a2 = atoi(tok());
+            int a3 = atoi(tok());
+            int a4 = atoi(tok());
+
+            map_box(m, a1, a2, a3, a4);
         } else if (!strcmp(t, "draw")) {
             ui_dialogue_box(m, 0, 0, 0, 0, (const void *)1, p6, 0, 0);
         } else if (!strcmp(t, "dump")) {

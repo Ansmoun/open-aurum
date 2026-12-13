@@ -35,8 +35,8 @@ Leyenda de verificación:
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 30 | 9 | 17 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 25 | 18 | 7 | 22 | 0 |
-| PAPERDOLL/OBJETOS ESCENA | 13 | 7 | 6 | 74 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 25 | 21 | 4 | 22 | 0 |
+| PAPERDOLL/OBJETOS ESCENA | 13 | 10 | 3 | 74 | 0 |
 | HUD/UI COMUN | 34 | 18 | 16 | 24 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 8 | 3 | 5 | 13 | 0 |
 | LOOP PRINCIPAL/JUEGO | 27 | 10 | 17 | 13 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **363** | **183** | | **165** |
+| **TOTAL** | **546** | **369** | **177** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -444,7 +444,7 @@ Leyenda de verificación:
 | 0x3d4f8 | 0x4d4f8 | `drawDetailMiniMap2` | minimap.c, minimap.h, rayapp.c | 1:1 | - |
 | 0x23b3c | 0x33b3c | `drawMap` | camera.h, main.c, map.c … | 1:1+golden | frame_test.py, objdraw_test.py |
 | 0x41098 | 0x51098 | `drawMiniMap` | main.c, minimap.c, minimap.h … | 1:1+golden | ui_test.py |
-| 0x60e16 | 0x70e16 | `getDivideDirection` | skill.c, skill.h | 1:1 | - |
+| 0x60e16 | 0x70e16 | `getDivideDirection` | skill.c, skill.h | 1:1+golden | attack_test.py |
 | 0x60d20 | 0x70d20 | `getMiniDirectionOld` | enemyai.h, paperdoll.c, paperdoll.h | 1:1 | - |
 | 0x60dfe | 0x70dfe | `getRotateDirection` | move.c, move.h, rayapp.c | 1:1+golden | combo_test.py, skill_test.py |
 | 0x59a74 | 0x69a74 | `getWallDirection` | enemyai.c, enemyai.h | 1:1 | - |
@@ -453,10 +453,10 @@ Leyenda de verificación:
 | 0x5a12c | 0x6a12c | `moveMapP` | combat.c, combat.h, cutscene.c … | 1:1+golden | combo_test.py |
 | 0x23fe4 | 0x33fe4 | `setCamera` | camera.c, camera.h, cutscene.c … | 1:1+golden | camera_test.py, frame_test.py, questmenu_test.py |
 | 0x49370 | 0x59370 | `setNewFreeMove` | enemyai.c, enemyai.h | 1:1 | - |
-| 0x56d80 | 0x66d80 | `updateBaseMovingPos` | skill.c, skill.h, main.c | 1:1 | - |
+| 0x56d80 | 0x66d80 | `updateBaseMovingPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 | 0x24098 | 0x34098 | `updateCamera` | camera.c, camera.h, cutscene.c … | 1:1+golden | camera_test.py, frame_test.py, questmenu_test.py |
 | 0x571d0 | 0x671d0 | `updateRandomRotationMovingPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
-| 0x56ddc | 0x66ddc | `updateStraightPauseMovingPos` | skill.c, skill.h, main.c | 1:1 | - |
+| 0x56ddc | 0x66ddc | `updateStraightPauseMovingPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 
 ### PAPERDOLL/OBJETOS ESCENA
 
@@ -469,12 +469,12 @@ Leyenda de verificación:
 | 0x45f10 | 0x55f10 | `drawObjectShadow` | objdraw.c, objdraw.h | 1:1+golden | objdraw_test.py |
 | 0x4a09c | 0x5a09c | `freeDialogHeadImg` | dialog.c, dialog.h, rayapp.c … | 1:1 | - |
 | 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
-| 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | skill.c, skill.h, main.c | 1:1 | - |
-| 0x56a28 | 0x66a28 | `getMultiObjectCount` | skill.c, skill.h | 1:1 | - |
+| 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
+| 0x56a28 | 0x66a28 | `getMultiObjectCount` | skill.c, skill.h | 1:1+golden | attack_test.py |
 | 0x4a0b8 | 0x5a0b8 | `loadDialogHeadImg` | rayapp.c, selecthero.c, selecthero.h | 1:1 | - |
 | 0x45d4c | 0x55d4c | `loadImageGameObject` | map.c, map.h | 1:1 | - |
 | 0x5a1c0 | 0x6a1c0 | `moveMapSword` | combat.c, combat.h, main.c … | 1:1+golden | combo_test.py |
-| 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | skill.c, skill.h, main.c | 1:1 | - |
+| 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 
 ### HUD/UI COMUN
 

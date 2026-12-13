@@ -1993,6 +1993,7 @@ def skeff_get_object(sim):
 
 
 def skeff_multi_object_count(sim, skill):
+    # getMultiObjectCount @0x66a28 (skill_multi_object_count)
     if sim.mo is None:
         return 1
     for i in range(4):
@@ -2011,6 +2012,7 @@ def skeff_moving_index(sim, skill):
 
 
 def skeff_divide_direction(d, count, idx):
+    # getDivideDirection @0x70e16 (skill_divide_direction)
     if count == 3:
         d = (d + 1) & 0xFF
         step = 3
@@ -2337,6 +2339,7 @@ def skm_step(sim, rec, speed, absolute=False):
 
 
 def skm_base(sim, rec, eo, speed):
+    # updateBaseMovingPos @0x66d80 (skill_update_base_moving_pos)
     if (struct.unpack_from("<i", rec, 4)[0] == 0x1B and
             struct.unpack_from("<i", rec, 0x2C)[0] - 4 <=
             struct.unpack_from("<i", rec, 0x28)[0] and
@@ -2347,6 +2350,7 @@ def skm_base(sim, rec, eo, speed):
 
 
 def skm_sp(sim, rec, eo, delay, speed):
+    # updateStraightPauseMovingPos @0x66ddc (skill_update_straight_pause_moving_pos)
     r = cmod(struct.unpack_from("<i", rec, 0x28)[0] - delay, 3)
     if r > 0:
         return
@@ -2357,6 +2361,7 @@ def skm_sp(sim, rec, eo, delay, speed):
 
 
 def skm_rh(sim, rec, eo, delay, speed):
+    # updateRighthandRotationMovingPos @0x66e34 (skill_update_righthand_rotation_moving_pos)
     skill = struct.unpack_from("<i", rec, 4)[0]
     d = 0
     if 0 <= skill - 0x14 <= 0x16:
@@ -2443,6 +2448,7 @@ def skm_mirror(sim, rec, eo):
     if sim.op == "cos":
         return ["VAL %d" % skm_math(COS_REAL, sim.arg)]
     if sim.op == "geteo":
+        # getEffectObjectUsingIndex @0x66bcc (skill_get_effect_object)
         return ["EO8 %d" % struct.unpack_from("<i", eo,
                                               sim.arg * 0x2C + 8)[0]]
     if sim.op == "freeeo":

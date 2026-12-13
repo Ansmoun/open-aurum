@@ -36,8 +36,10 @@ de publicacion. **El binario manda; las matrices son el registro**
 | HUD/UI COMUN | fase0_hud_ui_comun.md | 24 | previa | B2 |
 | INPUT (TOUCH/KEY/PAD) | fase0_input.md | 13 | previa | B2 |
 | INVENTARIO/EQUIPO | fase0_inventario_equipo.md | 20 | u32 / #133 | B2 |
+| INVENTARIO/EQUIPO (delta post-auditoria) | fase0_delta_inventario_items.md (comparte matriz con ITEMS) | 16 | u59 / #172 | B2 |
 | ITEMS (DB/INTERFAZ) | fase0_items_db_interfaz.md (canonica) + fase0_items.md (duplicada, ver §3) | 27 | u33/#135 y u49/#158 | B2 |
 | LOOP PRINCIPAL/JUEGO | fase0_loop_principal.md | 13 | previa | B2 |
+| MAPA/MOVIMIENTO/NPC/CAMARA (delta post-auditoria) | fase0_delta_mapa_unidades.md | 3 | u58 / #171 | B2 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | fase0_mapa_movimiento.md | 21 | u47 / #154 | B2 |
 | MENU IN-GAME | fase0_menu_ingame.md | 16 | previa | B2 |
 | PAPERDOLL — capas | fase0_paperdoll_capas.md | 51 | previa | B2 |
@@ -46,8 +48,10 @@ de publicacion. **El binario manda; las matrices son el registro**
 | SAVE/LOAD/DATOS | fase0_save_load_datos_insumo_alfa.md | 17 | u55 / #166 | INSUMO para-ALFA |
 | TEXTO/FUENTE | fase0_texto_fuente.md | 8 | previa | B2 |
 | TIENDA/ALQUIMIA/CRAFT | fase0_tienda_alquimia_craft.md | 9 | u51 / #160 | B2 |
+| UNIDADES/PROGRESION (delta post-auditoria) | fase0_delta_mapa_unidades.md (comparte matriz con MAPA) | 13 | u58 / #171 | B2 |
 | UNIDADES/PROGRESION | fase0_unidades_progresion.md | 35 | u48 / #156 | B2 |
-| **TOTAL** | 23 matrices | **441** | | |
+| ITEMS (delta post-auditoria) | fase0_delta_inventario_items.md (comparte matriz con INVENTARIO) | 6 | u59 / #172 | B2 |
+| **TOTAL** | 23 matrices + 2 delta (u58/u59, 29 fns; delta completo 40 con PAPERDOLL u60 pendiente) | **441 + 29 = 470 verificaciones** | | |
 
 Decodificaciones manuales de jumptables (complemento, no suman
 funciones nuevas):
@@ -59,6 +63,8 @@ funciones nuevas):
 | fase0_forja.md §2 | jumptable de handleForge (u50, tabla u16 @0x41d4a) |
 | fase0_boss_insumo_alfa.md §2 | jumptable de initEventBoss (u54, tabla u8 @0x5bd80) |
 | fase0_save_load_datos_insumo_alfa.md §2 | jumptables de makeDataPacket (u16 @0x20928) y handleReadData (u16 @0x213e8), u55 |
+| fase0_delta_mapa_unidades.md §2 | jumptable de updateOurUnit (u8 @0x5bb40), u58 |
+| fase0_delta_inventario_items.md §2 | jumptables de getEquipPosY (u8 @0x30ec4) y de inGameMenuEquipItemKey x2 (u8 @0x357ba y @0x357e6), u59 |
 
 ## 3. Duplicados detectados por la auditoria (no eliminar; registro)
 

@@ -1,6 +1,14 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u80 COMPLETADA - port getSortIndex @0x630d4
+Unidad actual: u81 COMPLETADA - golden getPopupType @0x277c8 y
+getPopupNextStepType @0x277e8 (popup.c, ya porteadas): driver
+tests/popup_golden.c con comandos gettype/getnext (llaman a las
+funciones, imprimen GPT/GPN) + 3 casos nuevos en tests/popup_test.py
+(28 checks OK; signo del next-step byte 0x80->-128, init resetea).
+Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+546 portadas, 404 con golden (+2).
+
+Anterior: u80 COMPLETADA - port getSortIndex @0x630d4
 (question.c): funcion nueva question_get_sort_index 1:1 (si flag
 @0x10673c (GOT 0x7934c) != 0, idx = tabla u16 @0x11cb62 (GOT
 0x79d6c, .bss)[idx]; return (s16)idx) + externs de los globals .bss

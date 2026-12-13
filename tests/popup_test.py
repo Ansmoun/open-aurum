@@ -170,6 +170,14 @@ class Mirror:
                           None if s2 == "--" else s2, p4, s16(p5), ty)
         elif c == "next":
             self.base[0] = int(tokens[1], 0) & 0xFF
+        elif c == "gettype":
+            # getPopupType @0x277c8 (popup.c): *type_global (ldr @0x277ce).
+            self.out.append("GPT %d" % s32(self.type_g))
+        elif c == "getnext":
+            # getPopupNextStepType @0x277e8 (popup.c): (s8)info[-0x40]
+            # (ldrb + lsls/asrs 0x18 @0x277ee..f2).
+            b = self.base[0]
+            self.out.append("GPN %d" % (b - 0x100 if b >= 0x80 else b))
         elif c == "flag":
             self.drawflag = int(tokens[1], 0) & 0xFF
         elif c == "keyv":
@@ -420,6 +428,28 @@ def main():
     # S2: init con buffers ya limpios (idempotente) y procbyte reseteado.
     ok = run_case("init_twice", ["info 1 2 5 9 A B", "procv 0x2a",
                                  "init", "init"],
+                  Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S24: getPopupType @0x277c8 (golden u81) - *type_global tras type.
+    ok = run_case("gettype", [
+        "type 0x14", "gettype", "type 6", "gettype", "gettype",
+        "init", "gettype"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S25: getPopupNextStepType @0x277e8 (golden u81) - (s8)info[-0x40]
+    # tras next; con signo (0x80 -> -128, 0x7f -> 127); init lo resetea.
+    ok = run_case("getnext", [
+        "next 5", "getnext", "next -3", "getnext", "next 0x7f",
+        "getnext", "next 0x80", "getnext", "init", "getnext"],
+        Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S26: gettype/getnext sin set previo (estado a 0).
+    ok = run_case("get_defaults", ["gettype", "getnext"],
                   Mirror(), checks)
     if not ok:
         return 1

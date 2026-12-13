@@ -37,7 +37,7 @@ Leyenda de verificación:
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 30 | 9 | 17 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 25 | 24 | 1 | 22 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 13 | 11 | 2 | 74 | 0 |
-| HUD/UI COMUN | 34 | 18 | 16 | 24 | 0 |
+| HUD/UI COMUN | 34 | 20 | 14 | 24 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 8 | 3 | 5 | 13 | 0 |
 | LOOP PRINCIPAL/JUEGO | 27 | 10 | 17 | 13 | 0 |
 | BOOT/MENU/FLUJO | 8 | 2 | 6 | 6 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **402** | **144** | | **165** |
+| **TOTAL** | **546** | **404** | **142** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -500,8 +500,8 @@ Leyenda de verificación:
 | 0x28d64 | 0x38d64 | `getButtonUIInfo` | shop.c | 1:1 | - |
 | 0x277bc | 0x377bc | `getPopupArea` | main.c, popup.c, popup.h … | 1:1+golden | popup_golden.c, popup_test.py, shop_ccpop_test.py |
 | 0x2785c | 0x3785c | `getPopupInfo` | popup.c, popup.h, popupdraw.c … | 1:1+golden | popup_golden.c, popup_test.py |
-| 0x277e8 | 0x377e8 | `getPopupNextStepType` | popup.c, popup.h | 1:1 | - |
-| 0x277c8 | 0x377c8 | `getPopupType` | popup.c, popup.h, popupdraw.c … | 1:1 | - |
+| 0x277e8 | 0x377e8 | `getPopupNextStepType` | popup.c, popup.h | 1:1+golden | popup_test.py |
+| 0x277c8 | 0x377c8 | `getPopupType` | popup.c, popup.h, popupdraw.c … | 1:1+golden | popup_test.py |
 | 0x2cb30 | 0x3cb30 | `initPopupInfo` | popup.c, popup.h | 1:1+golden | popup_test.py |
 | 0x28cd0 | 0x38cd0 | `setBoxUIInfo` | ingamemenu.c, ingamemenu.h | 1:1 | - |
 | 0x29b5c | 0x39b5c | `setButtonInfoIndex` | ingamemenu.c, ingamemenu.h, popup.c … | 1:1 | - |

@@ -120,6 +120,10 @@ int main(void)
                            (short)p5, ty);
         } else if (!strcmp(t, "next")) {
             popup_set_next_step_type(&env, (int)strtol(tok(), 0, 0));
+        } else if (!strcmp(t, "gettype")) {
+            printf("GPT %d\n", popup_get_type(&env));
+        } else if (!strcmp(t, "getnext")) {
+            printf("GPN %d\n", popup_get_next_step_type(&env));
         } else if (!strcmp(t, "flag")) {
             drawflag = (unsigned char)strtol(tok(), 0, 0);
         } else if (!strcmp(t, "keyv")) {

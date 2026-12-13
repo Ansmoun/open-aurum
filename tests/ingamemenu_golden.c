@@ -82,6 +82,235 @@ static unsigned char g_touch[0x20];
 /* ---- modo unidad 4 (inGameMenuHelpKey @0x36194 / HelpTouch @0x36218) ---- */
 static unsigned char g_mode_106978;
 
+static int hexval(char c);
+
+/* ---- modo unidad 5 (inGameMenuSelectKey @0x3b5c8 / SelectTouch @0x3b7dc) */
+static int g_can_ret;
+static unsigned char g_cash_buf[4];
+
+static int stub_can_save(void)
+{
+    return g_can_ret;
+}
+
+static const uint8_t *stub_cash_struct(void)
+{
+    return g_cash_buf;
+}
+
+static void stub_craft(void)
+{
+}
+
+static void stub_processing(int type)
+{
+    (void)type;
+}
+
+static int parse_s1hex(const char *hex)
+{
+    int i;
+
+    if (strcmp(hex, "-") == 0)
+        return 0;
+    for (i = 0; i < INGAMEMENU_S1_LEN; i++) {
+        int hi = hexval(hex[2 * i]);
+        int lo = hexval(hex[2 * i + 1]);
+
+        if (hi < 0 || lo < 0)
+            return -1;
+        g_s1[i] = (unsigned char)((hi << 4) | lo);
+    }
+    return 0;
+}
+
+/* Salida completa compartida por selkey/seltouch (mismo orden que el
+ * modo main + globals y registros nuevos de la unidad 5). */
+static void print_state_full(InGameMenu *m)
+{
+    printf("status=%d pre=%d popup=%d pp=%d pm=%d\n", m->in_game_status,
+           m->in_game_pre_status, m->popup_type, m->pending_play_status,
+           m->pending_game_menu_status);
+    printf("a3a=%u a3b=%u a3c=%u a3d=%u a3e=%u\n", m->g_10ea3a,
+           m->g_10ea3b, m->g_10ea3c, m->g_10ea3d, m->g_10ea3e);
+    printf("e989=%u e98a=%u e98b=%u e999=%u\n", m->g_10e989, m->g_10e98a,
+           m->g_10e98b, m->g_10e999);
+    printf("e9a0=%u e9a1=%u e9a2=%u e9a3=%u\n", m->g_10e9a0, m->g_10e9a1,
+           m->g_10e9a2, m->g_10e9a3);
+    printf("e9d0=%u e9d1=%u e9d2=%u e9d3=%u\n", m->g_10e9d0, m->g_10e9d1,
+           m->g_10e9d2, m->g_10e9d3);
+    printf("ea4a=%u ea4b=%u ea4d=%u ea4e=%u ea4f=%u ea50=%u ea51=%u "
+           "ea54=%u\n", m->g_10ea4a, m->g_10ea4b, m->g_10ea4d, m->g_10ea4e,
+           m->g_10ea4f, m->g_10ea50, m->g_10ea51, m->g_10ea54);
+    printf("c580=%u c582=%u c584=%u c586=%u c58a=%u c590=%u c596=%u "
+           "c59c=%u\n", m->g_11c580, m->g_11c582, m->g_11c584, m->g_11c586,
+           m->g_11c58a, m->g_11c590, m->g_11c596, m->g_11c59c);
+    printf("ptr=%d eddc=%d\n", m->g_10ea58, m->g_10eddc);
+    printf("box=%d,%d,%d,%d,%d,%d\n", m->box[0], m->box[1], m->box[2],
+           m->box[3], m->box[4], m->box[5]);
+    printf("btn=%d,%d,%d,%d,%d,%d,%d,%d,%d\n", m->btn[0], m->btn[1],
+           m->btn[2], m->btn[3], m->btn[4], m->btn[5], m->btn[6], m->btn[7],
+           m->btn[8]);
+    printf("sel=%d binfo=%d scroll=%d\n", m->select_index,
+           m->button_info_index, m->scroll_start_y2);
+    printf("fdd9=%u c918=%u c941=%u c938=%d c944=%d ccad=%u ccae=%u "
+           "d9ef=%u d9f0=%d ebc4=%d s2=%u\n", m->g_10fdd9, m->g_11c918,
+           m->g_11c941, m->g_11c938, m->g_11c944, m->g_11ccad, m->g_11ccae,
+           m->g_11d9ef, m->g_11d9f0, m->g_11ebc4, m->s2_10e988_0);
+    printf("gift=%d pidx=%u phone=%u\n", m->send_gift_inven_index,
+           m->send_gift_phone_idx, m->send_gift_phone);
+    printf("ede0=%u edf1=%u cdb8=%u cdb9=%u a16=%d w6758=%u\n",
+           m->g_10ede0, m->g_10edf1, m->g_7cdb8, m->g_7cdb9, m->g_110a16,
+           (unsigned)m->g_106758);
+    printf("ptype=%d crystal=%d\n", m->processing_type, m->crystal_count);
+    printf("popupinfo=%d,%d,%d,%d,%d,%d,%lu\n", m->popup_info_count,
+           m->popup_info_a, m->popup_info_b, m->popup_info_c,
+           m->popup_info_d, m->popup_info_e,
+           (unsigned long)m->popup_info_str);
+}
+
+/* ingm selkey <bkey> <kc> <a3e> <e98a> <e9d1> <ede0> <can> <cash>
+ *           <status> <d0> <d1> <s1hex|-)
+ *   can: retval del hook canISave @0x34614; cash: byte[0] de la struct
+ *   de getCashDungeonPlayStruct @0x50d90; d0/d1: hooks de change para el
+ *   caso 0x23; s1hex: struct plantilla para los casos 0x21/0x22. */
+static int run_selkey_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[11], i;
+
+    if (argc != 14) {
+        fprintf(stderr, "uso: %s selkey bkey kc a3e e98a e9d1 ede0 can "
+                        "cash status d0 d1 s1hex\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 11; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[0] < 0 || v[0] > 0xff || v[2] < 0 || v[2] > 0xff ||
+        v[3] < 0 || v[3] > 0xff || v[4] < 0 || v[4] > 0xff ||
+        v[5] < 0 || v[5] > 0xff || v[6] < 0 || v[6] > 0xffff ||
+        v[7] < 0 || v[7] > 0xff || v[8] < 0 || v[8] > 0xff ||
+        v[10] < -1 || v[10] > 0xffff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+    if (parse_s1hex(argv[13]) != 0) {
+        fprintf(stderr, "s1hex invalido\n");
+        return 2;
+    }
+
+    g_bkey_1066f8 = (unsigned char)v[0];
+    g_keycode_1066f4 = v[1];
+    g_can_ret = v[6];
+    g_cash_buf[0] = (unsigned char)v[7];
+    g_item_ptr = NULL;
+    if (v[10] >= 0) {
+        g_item_buf[2] = (unsigned char)(v[10] & 0xff);
+        g_item_buf[3] = (unsigned char)((v[10] >> 8) & 0xff);
+        g_item_ptr = g_item_buf;
+    }
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->bkey_1066f8 = &g_bkey_1066f8;
+    m->keycode_1066f4 = &g_keycode_1066f4;
+    m->can_i_save = stub_can_save;
+    m->check_craft_crystal = stub_craft;
+    m->get_cash_dungeon_play_struct = stub_cash_struct;
+    m->set_processing_type = stub_processing;
+    m->check_free_power_dungeon = stub_dungeon;
+    m->search_item_from_inven = stub_search_item;
+    m->s1 = g_s1;
+    memset(g_hero, 0, sizeof g_hero);
+    m->hero = g_hero;
+    m->g_10ea3e = (uint8_t)v[2];
+    m->g_10e98a = (uint8_t)v[3];
+    m->g_10e9d1 = (uint8_t)v[4];
+    m->g_10ede0 = (uint8_t)v[5];
+    m->in_game_status = (uint8_t)v[8];
+    g_dungeon_ret = v[9];
+
+    ingamemenu_select_key(m);
+    print_state_full(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
+/* ingm seltouch <tx> <ty> <tstate> <a3e> <e98a> <e9d1> <ede0> <edf1>
+ *               <can> <cash> <a16> <s2> <w6758> <status> <d0> <d1>
+ *               <s1hex|->
+ *   a16: s16 @0x110a16 (rama 0x12); s2: byte[0] @0x10e988; w6758: word
+ *   @0x106758 (se copia su byte bajo a 0x7cdb8 en la rama 0x21). */
+static int run_seltouch_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[16], i;
+
+    if (argc != 19) {
+        fprintf(stderr, "uso: %s seltouch tx ty tstate a3e e98a e9d1 ede0 "
+                        "edf1 can cash a16 s2 w6758 status d0 d1 s1hex\n",
+                argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 16; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[2] < 0 || v[2] > 0xff || v[3] < 0 || v[3] > 0xff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < 0 || v[5] > 0xff ||
+        v[6] < 0 || v[6] > 0xff || v[7] < 0 || v[7] > 0xff ||
+        v[8] < 0 || v[8] > 0xffff || v[9] < 0 || v[9] > 0xff ||
+        v[10] < -0x8000 || v[10] > 0x7fff || v[11] < 0 || v[11] > 0xff ||
+        v[12] < 0 || v[12] > 0xffff || v[13] < 0 || v[13] > 0xff ||
+        v[15] < -1 || v[15] > 0xffff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+    if (parse_s1hex(argv[18]) != 0) {
+        fprintf(stderr, "s1hex invalido\n");
+        return 2;
+    }
+
+    memset(g_touch, 0, sizeof g_touch);
+    *(int *)(g_touch + 0) = v[0];
+    *(int *)(g_touch + 4) = v[1];
+    g_touch[0x10] = (unsigned char)v[2];
+    g_can_ret = v[8];
+    g_cash_buf[0] = (unsigned char)v[9];
+    g_item_ptr = NULL;
+    if (v[15] >= 0) {
+        g_item_buf[2] = (unsigned char)(v[15] & 0xff);
+        g_item_buf[3] = (unsigned char)((v[15] >> 8) & 0xff);
+        g_item_ptr = g_item_buf;
+    }
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->touch_1066d0 = g_touch;
+    m->can_i_save = stub_can_save;
+    m->check_craft_crystal = stub_craft;
+    m->get_cash_dungeon_play_struct = stub_cash_struct;
+    m->set_processing_type = stub_processing;
+    m->check_free_power_dungeon = stub_dungeon;
+    m->search_item_from_inven = stub_search_item;
+    m->s1 = g_s1;
+    memset(g_hero, 0, sizeof g_hero);
+    m->hero = g_hero;
+    m->g_10ea3e = (uint8_t)v[3];
+    m->g_10e98a = (uint8_t)v[4];
+    m->g_10e9d1 = (uint8_t)v[5];
+    m->g_10ede0 = (uint8_t)v[6];
+    m->g_10edf1 = (uint8_t)v[7];
+    m->g_110a16 = (int16_t)v[10];
+    m->s2_10e988_0 = (uint8_t)v[11];
+    m->g_106758 = (uint32_t)v[12];
+    m->in_game_status = (uint8_t)v[13];
+    g_dungeon_ret = v[14];
+
+    ingamemenu_select_touch(m);
+    print_state_full(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
 static int run_touch_mode(int argc, char **argv)
 {
     InGameMenu *m;
@@ -304,6 +533,10 @@ int main(int argc, char **argv)
         return run_help_key_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "helptouch") == 0)
         return run_help_touch_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "selkey") == 0)
+        return run_selkey_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "seltouch") == 0)
+        return run_seltouch_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

@@ -1,6 +1,57 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u125 COMPLETADA - port real inGameMenuHelpKey @0x36194
+Unidad actual: u126 COMPLETADA - port real inGameMenuSelectKey
+@0x3b5c8 + inGameMenuSelectTouch @0x3b7dc (ingamemenu.c/ingamemenu.h
+ingamemenu_select_key / ingamemenu_select_touch). Fase 0 de ambas
+antes de portar: desensamblado capstone completo (key
+@0x3b5c8..0x3b7a0, touch @0x3b7dc..0x3ba20), tablas case_uqi
+verificadas con BYTES CRUDOS del ELF (key @0x3b69c = 05 09 0d 11 15
+20 24 3d 73; touch @0x3b87c = c1 c1 c1 05 07 c1 0f 11 13; no
+decodificar halfwords a mano). Key 1:1: gate bKey **0x1066f8,
+kc **0x1066f4; -1/0x32 arriba (u8 wrap: store (u8)(v-3); si bit7 ->
+v+6), -2/0x38 abajo ((u8)(v+3); si (s8)>8 -> v-6), -3/0x34 izq
+(0->8), -4/0x36 der (8->0), -0x10 -> setGamePlayStatus(2) bl 0x22850
+@0x3b79c, -5 confirmar: sel=(s8)*0x10ea3e; sel>8 (bhi UNSIGNED
+@0x3b692) -> change((s8)*0x10e98a,1) directo; tabla: 0/1/2/3/5/8 ->
+strb nuevo valor en 0x10e98a + change, 4 -> strb 0x16 + strb 2 en
+0x10e9d1 + checkCraftCrystal bl 0x2834c SIN change, 6 save ->
+canISave bl 0x34614 (0 -> popup rojo 0xf03300 "KEY_STR_65" 0x764f2;
+si no popup tarifa 0x74d93 + setProcessingType(5) bl 0x27c10 +
+**0x10ede0=0), 7 cash -> c=(s8)getCashDungeonPlayStruct bl 0x50d90
+[0] (c!=0 -> popup "KEY_STR_64" 0x764fd + ede0=0; canISave!=0 ->
+popup tarifa + setProcessingType(6) + ede0=0; si no popup rojo).
+Touch 1:1: loop 9 celdas (col=c%3 idivmod 0x6ea94, row=c/3 idiv
+0x6e9b8; caja CX-0x76+0x6e*col-0x23, CY-0x50+0x46*row-0x19, 0x5a,
+0x46); sin hit -> caja 1 @0x3b9a8 (0, SCRHEIGHT-0x23, 0x9b, 0x23) ->
+setGamePlayStatus(4)+change(0x22,1); caja 2 @0x3b9d6
+(SCRWIDTH-0x28, ..., 0x28, 0x28; r3=SCRHEIGHT-0x23 SE ARRASTRA del
+calculo de la caja 1 porque isTouchInBox @0x22fac..d2 no toca r1/r3)
+-> setGamePlayStatus(2) + *0x10edf1=2 (GOT 0x7925c->0x10edf1, NO
+0x10ede0); con hit -> case_uqi: 0,1,2,5->r7=idx (adds r3,r7,#0
+@0x3b870), 3->r7=4, 4->r7=0x16 (+0x10e9d1=2 + craft), 6->r7=0x21,
+7->r7=0x12, 8->r7=7; strb r7 en 0x10e98a; r7==0x12 -> rama cash
+(a16=(s16)**0x110a16 ==2 -> popup "KEY_STR_2052" 0x76515 + ede0=0;
+si no mismas 3 vias que cash del key; todas salen sin 0x3b99c);
+r7==0x21 -> canISave==0: popup 0xfff9d7/-1/1 "KEY_STR_2029" 0x76508
++ s2 **0x10e988=1 + **0x7cdb8=(u8)**0x106758 + **0x7cdb9=
+in_game_status + r7=0x22 movs @0x3b8e4 (-> change(0x22,1), NO 0x21);
+default 0x3b99c: setGamePlayStatus(4) + change((s8)r7,1). Globals
+nuevas en InGameMenu: g_10ede0, g_10edf1, g_110a16 (s16), g_106758
+(u32), g_7cdb8, g_7cdb9 + hooks can_i_save 0x34614,
+check_craft_crystal 0x2834c, get_cash_dungeon_play_struct 0x50d90
+(OMITIDA red), set_processing_type 0x27c10 + records
+processing_type/crystal_count. Golden: modos selkey/seltouch en
+tests/ingamemenu_golden.c (parse_s1hex, print_state_full; driver
+asigna m->hero=buffer cero: el change 0x2cbb0 carga el puntero del
+heroe de su propia GOT @0x2cc98 y lee s16 [ptr+0x13e] @0x2cc9e, no
+es parametro del llamador) + espejos mirror_selkey/mirror_seltouch
+en tests/ingamemenu_test.py (~85 casos nuevos; 486 checks OK).
+Suite dorada 0 FALLA; make all + make rayapp 0 warnings.
+Pendiente del bloque: LostMemory pair, SetSystem pair, drawLoadGame
+bloque + drawInGameMenuHelp @0x3eb28 (bloqueado por drawGameInfo
+0x3ea84 FALTANTE).
+
+Unidad previa: u125 COMPLETADA - port real inGameMenuHelpKey @0x36194
 + inGameMenuHelpTouch @0x36218 (ingamemenu.c/ingamemenu.h
 ingamemenu_help_key / ingamemenu_help_touch). Fase 0 de ambas antes de
 portar: desensamblado capstone completo (key @0x36194..0x36208,

@@ -604,6 +604,209 @@ def mirror_change(g, state, init, d, s1):
     raise AssertionError("target sin espejo: 0x%x" % tgt)
 
 
+# ------------------------------------------- unidad 5: SelectKey @0x3b5c8 /
+#                                              SelectTouch @0x3b7dc
+# Strings pc-rel verificadas contra el ELF (add rN, pc con pc = insn+4):
+#   0x764f2 "KEY_STR_65"   0x764fd "KEY_STR_64"   0x76508 "KEY_STR_2029"
+#   0x76515 "KEY_STR_2052" 0x74d93 "서버 접속시\n통화료가 부과됩니다.\n접속할까요?"
+STR_65, STR_64, STR_2029, STR_2052, STR_SRV = (0x764F2, 0x764FD, 0x76508,
+                                               0x76515, 0x74D93)
+
+
+def sel_new(d, status, a3e, e98a, e9d1, ede0):
+    g = st_new(d)
+    g["status"] = u8(status)
+    g["a3e"] = a3e
+    g["e98a"] = e98a
+    g["e9d1"] = e9d1
+    g["ede0"] = ede0
+    g["edf1"] = 0
+    g["cdb8"] = 0
+    g["cdb9"] = 0
+    g["a16"] = 0
+    g["w6758"] = 0
+    g["ptype"] = 0
+    g["crystal"] = 0
+    g["popupinfo"] = [0, 0, 0, 0, 0, 0, 0]
+    return g
+
+
+def sel_out(g):
+    exp = mirror_out(g)
+    exp.update({
+        "ede0": g["ede0"], "edf1": g["edf1"], "cdb8": g["cdb8"],
+        "cdb9": g["cdb9"], "a16": g["a16"], "w6758": g["w6758"],
+        "ptype": g["ptype"], "crystal": g["crystal"],
+        "popupinfo": g["popupinfo"],
+    })
+    return exp
+
+
+def run_selkey(bkey, kc, a3e, e98a, e9d1, ede0, can, cash, status, d0, d1,
+               s1):
+    args = [BIN, "selkey", str(bkey), str(kc), str(a3e), str(e98a),
+            str(e9d1), str(ede0), str(can), str(cash), str(status),
+            str(d0), str(d1), s1.hex()]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (bkey, kc, r.stderr)
+    return r.stdout
+
+
+def mirror_selkey(bkey, kc, a3e, e98a, e9d1, ede0, can, cash, status, d0,
+                  d1, s1):
+    """Espejo 1:1 de inGameMenuSelectKey @ELF 0x3b5c8."""
+    d = [d0, d1, 0, 0, 0, 0, 0, 0, 0, 0]
+    g = sel_new(d, status, a3e, e98a, e9d1, ede0)
+    if bkey != 0:                                # gate @0x3b5d6
+        if kc in (-1, 0x32):                     # fila arriba @0x3b62a
+            v = a3e
+            a3e = u8(v - 3)                      # subs/strb @0x3b630..36
+            if a3e & 0x80:                       # lsls/bmi @0x3b63a..40
+                a3e = u8(v + 6)                  # adds + strb @0x3b65c
+            g["a3e"] = a3e
+        elif kc in (-2, 0x38):                   # fila abajo @0x3b642
+            v = a3e
+            a3e = u8(v + 3)
+            if s8(a3e) > 8:                      # bgt @0x3b654..56
+                a3e = u8(v - 6)
+            g["a3e"] = a3e
+        elif kc in (-3, 0x34):                   # col izq @0x3b660
+            g["a3e"] = 8 if a3e == 0 else u8(a3e - 1)
+        elif kc in (-4, 0x36):                   # col der @0x3b672
+            g["a3e"] = 0 if a3e == 8 else u8(a3e + 1)
+        elif kc == -0x10:                        # setGamePlayStatus(2)
+            g["pp"] = 2                          # bl 0x22850 @0x3b79c
+        elif kc in (-5, 0x35):                   # confirmar @0x3b68a
+            sel = s8(a3e)                        # ldrsb @0x3b690
+            if (sel & 0xFF) > 8:                 # bhi @0x3b694..96
+                mirror_change(g, s8(g["e98a"]), 1, d, s1)
+            elif sel == 4:                       # @0x3b6c6
+                g["e98a"] = 0x16                 # strb @0x3b6cc
+                g["e9d1"] = 2                    # strb @0x3b6d4
+                g["crystal"] = 1                 # bl 0x2834c @0x3b6d6
+                mirror_change(g, 0x16, 1, d, s1)
+            elif sel == 6:                       # save @0x3b6e4
+                if can == 0:                     # popup rojo @0x3b6f0
+                    g["popupinfo"] = [1, 0, -1, 0xf03300, -1, 1, STR_65]
+                else:                            # srv fee @0x3b6fc
+                    g["popupinfo"] = [1, 0, -1, 0xfff9d7, -1, 4, STR_SRV]
+                    g["ptype"] = 5               # bl 0x27c10 @0x3b710
+                    g["ede0"] = 0                # strb @0x3b77e
+            elif sel == 7:                       # cash @0x3b716
+                c = s8(cash)                     # ldrsb @0x3b71c
+                if c != 0:                       # bne @0x3b724
+                    g["popupinfo"] = [1, 0, -1, 0xfff9d7, -1, 4, STR_64]
+                    g["ede0"] = 0
+                elif can != 0:                   # bne @0x3b72c
+                    g["popupinfo"] = [1, 0, -1, 0xfff9d7, -1, 4, STR_SRV]
+                    g["ptype"] = 6               # bl 0x27c10 @0x3b758
+                    g["ede0"] = 0                # strb r6 @0x3b760
+                else:
+                    g["popupinfo"] = [1, 0, -1, 0xf03300, -1, 1, STR_65]
+            else:                                # 0/1/2/3/5/8 (tabla
+                g["e98a"] = {0: 0, 1: 1, 2: 2,   # @0x3b69c via case_uqi)
+                             3: 4, 5: 5, 8: 7}[sel]
+                mirror_change(g, s8(g["e98a"]), 1, d, s1)
+    return sel_out(g)
+
+
+def run_seltouch(tx, ty, tstate, a3e, e98a, e9d1, ede0, edf1, can, cash,
+                 a16, s2, w6758, status, d0, d1, s1):
+    args = ([BIN, "seltouch", str(tx), str(ty), str(tstate), str(a3e),
+             str(e98a), str(e9d1), str(ede0), str(edf1), str(can),
+             str(cash), str(a16), str(s2), str(w6758), str(status),
+             str(d0), str(d1), s1.hex()])
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (tx, ty, tstate, r.stderr)
+    return r.stdout
+
+
+def mirror_seltouch(tx, ty, tstate, a3e, e98a, e9d1, ede0, edf1, can, cash,
+                    a16, s2, w6758, status, d0, d1, s1):
+    """Espejo 1:1 de inGameMenuSelectTouch @ELF 0x3b7dc. CX = SCREEN_A,
+    CY = SCREEN_B; SCRHEIGHT = *0x1ec18c = SCRH."""
+    d = [d0, d1, 0, 0, 0, 0, 0, 0, 0, 0]
+    g = sel_new(d, status, a3e, e98a, e9d1, ede0)
+    g["edf1"] = edf1
+    g["s2"] = s2
+    g["w6758"] = w6758
+    g["a16"] = a16
+    if tstate == 0:                              # readyTouchPress @0x3b7f2
+        cx = SCREEN_A - 0x76                     # @0x3b7fe
+        cy = SCREEN_B - 0x50                     # @0x3b808
+        hit = -1                                 # r7 = 0xff @0x3b7f6
+        for c in range(9):                       # loop @0x3b80c..6c
+            col, row = c % 3, c // 3             # idivmod/idiv @0x3b81e/36
+            if touch_in_box(tx, ty, cx + 0x6e * col - 0x23,
+                            cy + 0x46 * row - 0x19, 0x5a, 0x46) != 0:
+                g["a3e"] = c                     # strb @0x3b862
+                hit = c
+        if hit == -1:                            # (u8)r7 > 8 @0x3b874
+            if touch_in_box(tx, ty, 0, SCRH - 0x23, 0x9b,
+                            0x23) != 0:          # caja 1 @0x3b9a8
+                g["pp"] = 4                      # bl 0x22850 @0x3b9c8
+                mirror_change(g, 0x22, 1, d, s1)     # @0x3b9cc..d0
+            elif touch_in_box(tx, ty, SCRW - 0x28, SCRH - 0x23, 0x28,
+                              0x28) != 0:        # caja 2 @0x3b9d6 (r3
+                g["pp"] = 2                      # arrastrado de la caja 1)
+                g["edf1"] = 2                    # strb @0x3b9fa
+        else:                                    # case_uqi @0x3b878
+            if hit in (0, 1, 2, 5):              # 0x3b9fe: r7 = r3 = idx
+                r7 = hit
+            elif hit == 3:                       # @0x3b886
+                r7 = 4
+            elif hit == 4:                       # @0x3b88a
+                g["e9d1"] = 2                    # strb @0x3b890
+                g["crystal"] = 1                 # bl 0x2834c @0x3b892
+                r7 = 0x16
+            elif hit == 6:                       # @0x3b89a
+                r7 = 0x21
+            elif hit == 7:                       # @0x3b89e
+                r7 = 0x12
+            else:                                # celda 8 @0x3b8a2
+                r7 = 7
+            g["e98a"] = r7                       # strb @0x3b8b0
+            to99c = True
+            if r7 == 0x12:                       # beq @0x3b8b8
+                if a16 == 2:                     # ldrsh+cmp @0x3b934
+                    g["popupinfo"] = [1, 0, -1, 0xfff9d7, -1, 4,
+                                      STR_2052]
+                    g["ede0"] = 0                # @0x3b994..9a
+                else:
+                    c = s8(cash)                 # ldrsb @0x3b94a
+                    if c != 0:                   # bne @0x3b94e
+                        g["popupinfo"] = [1, 0, -1, 0xfff9d7, -1, 4,
+                                          STR_64]
+                        g["ede0"] = 0
+                    elif can != 0:               # bne @0x3b956
+                        mirror_change(g, 0x23, 1, d, s1)  # @0x3b96e..72
+                        g["ede0"] = 0            # strb r5 @0x3b97a
+                    else:                        # popup rojo @0x3b958
+                        g["popupinfo"] = [1, 0, -1, 0xf03300, -1, 1,
+                                          STR_65]
+                to99c = False                    # toda la rama sale
+            elif r7 == 0x21:                     # beq @0x3b8bc
+                if can == 0:                     # cmp @0x3b8c8
+                    g["popupinfo"] = [1, 0, -1, 0xfff9d7, -1, 1,
+                                      STR_2029]  # @0x3b8cc..dc
+                    g["s2"] = 1                  # strb r5 @0x3b8e8
+                    g["cdb8"] = u8(w6758)        # @0x3b8f2
+                    g["cdb9"] = u8(status)       # = *(0x10ea41) @0x3b8fe
+                    r7 = 0x22                    # movs @0x3b8e4
+            elif r7 == 0x0E:                     # beq @0x3b8c0 (no
+                if can == 0:                     # alcanzable desde tabla)
+                    g["popupinfo"] = [1, 0, -1, 0xf03300, -1, 1, STR_65]
+                else:                            # @0x3b91c..22
+                    g["popupinfo"] = [1, 0, -1, 0xfff9d7, -1, 4, STR_SRV]
+                    g["ptype"] = 5               # bl 0x27c10 @0x3b928
+                    g["ede0"] = 0                # @0x3b994..9a
+                to99c = False                    # ambas vias salen
+            if to99c:                            # 0x3b99c
+                g["pp"] = 4                      # bl 0x22850 @0x3b9a0
+                mirror_change(g, s8(r7), 1, d, s1)   # @0x3b9a4..d0
+    return sel_out(g)
+
+
 # ---------------------------------------------------------------- driver
 def run(state, init, d, s1):
     args = [BIN, hex(state), str(init)] + [str(v) for v in d] + [s1.hex()]
@@ -962,6 +1165,155 @@ def main():
         got = parse(run_helptouch(tx, ty, tstate, cur, mode, scrw))
         exp = mirror_helptouch(tx, ty, tstate, cur, mode, scrw)
         assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # 12) unidad 5a: inGameMenuSelectKey @0x3b5c8 (ELF 0x3b5c8)
+    S1BAD = bytearray(ok_s1)
+    S1BAD[0] ^= 0xFF
+    SELKEY = [
+        # bkey=0: retorno inmediato @0x3b5d6
+        (0, -5, 5, 0, 0, 1, 1, 0, 7, 0, 0),
+        # fila arriba (-1/0x32): wraps u8 (0->6, 1->7, 0xff->5) y normal
+        (1, -1, 0, 0, 0, 0, 1, 0, 7, 0, 0),
+        (1, 0x32, 1, 0, 0, 0, 1, 0, 7, 0, 0),
+        (1, -1, 5, 0, 0, 0, 1, 0, 7, 0, 0),
+        (1, -1, 0xFF, 0, 0, 0, 1, 0, 7, 0, 0),
+        # fila abajo (-2/0x38): >8 -> -6 (6->3, 8->2), normal, wraps u8
+        (1, -2, 6, 0, 0, 0, 1, 0, 7, 0, 0),
+        (1, 0x38, 8, 0, 0, 0, 1, 0, 7, 0, 0),
+        (1, -2, 5, 0, 0, 0, 1, 0, 7, 0, 0),
+        (1, -2, 0xFD, 0, 0, 0, 1, 0, 7, 0, 0),
+        (1, -2, 0xFE, 0, 0, 0, 1, 0, 7, 0, 0),
+        # col izq/der con bordes (0 -> 8, 8 -> 0) y normales
+        (1, -3, 0, 0, 0, 0, 1, 0, 7, 0, 0),
+        (1, 0x34, 5, 0, 0, 0, 1, 0, 7, 0, 0),
+        (1, -4, 8, 0, 0, 0, 1, 0, 7, 0, 0),
+        (1, 0x36, 3, 0, 0, 0, 1, 0, 7, 0, 0),
+        # -0x10: setGamePlayStatus(2) sin change
+        (1, -0x10, 5, 0, 0, 1, 1, 0, 7, 0, 0),
+        # default: sin efecto
+        (1, 1, 5, 0, 0, 1, 1, 0, 7, 0, 0),
+        (1, 0x33, 5, 0, 0, 1, 1, 0, 7, 0, 0),
+        (1, -6, 5, 0, 0, 1, 1, 0, 7, 0, 0),
+        (1, 0x37, 5, 0, 0, 1, 1, 0, 7, 0, 0),
+        (1, 0x39, 5, 0, 0, 1, 1, 0, 7, 0, 0),
+        (1, 0, 5, 0, 0, 1, 1, 0, 7, 0, 0),
+        # confirmar: los 9 indices de la tabla case_uqi @0x3b69c
+        (1, -5, 0, 4, 0, 1, 1, 0, 7, 3, 7),
+        (1, 0x35, 1, 4, 0, 1, 1, 0, 7, 3, 7),
+        (1, -5, 2, 4, 0, 1, 1, 0, 7, 3, 7),
+        (1, -5, 3, 4, 0, 1, 1, 0, 7, 3, 7),
+        (1, 0x35, 5, 4, 0, 1, 1, 0, 7, 3, 7),
+        (1, -5, 8, 4, 0, 1, 1, 0, 7, 3, 7),
+        # indice 4: *0x10e98a=0x16 + *0x10e9d1=2 + crystal + change(0x16,1)
+        (1, -5, 4, 4, 0, 1, 1, 0, 7, 3, 7),
+        (1, -5, 4, 4, 0, 1, 0, 0, 7, 3, 7),
+        # save (6): can=0 popup rojo; can=1 popup srv + ptype 5 + ede0=0
+        (1, -5, 6, 0, 0, 1, 0, 0, 7, 0, 0),
+        (1, 0x35, 6, 0, 0, 1, 1, 0, 7, 0, 0),
+        # cash (7): 4 vias (cash!=0; cash==0+can; cash==0+!can)
+        (1, -5, 7, 0, 0, 1, 1, 1, 7, 0, 0),
+        (1, 0x35, 7, 0, 0, 1, 0, 0xFF, 7, 0, 0),
+        (1, -5, 7, 0, 0, 1, 1, 0, 7, 0, 0),
+        (1, -5, 7, 0, 0, 1, 0, 0, 7, 0, 0),
+        (1, -5, 7, 0, 0, 1, 1, 0x80, 7, 0, 0),
+        # sel>8: change((s8)*0x10e98a, 1) directo (0x3b78a)
+        (1, 0x35, 0x83, 4, 0, 1, 1, 0, 7, 0, 0),
+        (1, -5, 0xFF, 7, 0, 1, 1, 0, 7, 0, 0),
+    ]
+    for case in SELKEY:
+        got = parse(run_selkey(*case, ok_s1))
+        exp = mirror_selkey(*case, ok_s1)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+    # sel>8 con *0x10e98a = 0x21/0x22: entra en la plantilla (ok y rota)
+    for e98a in (0x21, 0x22):
+        for s1x in (ok_s1, bytes(S1BAD)):
+            case = (1, -5, 0x83, e98a, 0, 1, 1, 0, 7, 0, 0)
+            got = parse(run_selkey(*case, s1x))
+            exp = mirror_selkey(*case, s1x)
+            assert got == exp, (case, hex(e98a), "got", got, "exp", exp)
+            checks += 1
+
+    # 13) unidad 5b: inGameMenuSelectTouch @0x3b7dc (ELF 0x3b7dc)
+    #     celdas 3x3: x0 = (480-0x76) + 0x6e*col - 0x23,
+    #                 y0 = (320-0x50) + 0x46*row - 0x19, 0x5a x 0x46
+    #     cajas de cierre: (0, 297, 0x9b, 0x23) y (452, 297, 0x28, 0x28)
+    def cellpt(c, dx=45, dy=35):
+        return (362 + 0x6E * (c % 3) - 0x23 + dx,
+                240 + 0x46 * (c // 3) - 0x19 + dy)
+
+    def seltouch_case(tx, ty, **kw):
+        base = dict(tstate=0, a3e=5, e98a=0, e9d1=0, ede0=1, edf1=0,
+                    can=1, cash=0, a16=0, s2=0, w6758=0x1234, status=7,
+                    d0=3, d1=9)
+        base.update(kw)
+        return (tx, ty, base["tstate"], base["a3e"], base["e98a"],
+                base["e9d1"], base["ede0"], base["edf1"], base["can"],
+                base["cash"], base["a16"], base["s2"], base["w6758"],
+                base["status"], base["d0"], base["d1"])
+
+    SELTOUCH = [
+        # estado != 0: sin efecto
+        seltouch_case(*cellpt(0), tstate=1),
+        # 9 celdas (centro) con can=1: rutas default/4/0x16
+        *[seltouch_case(*cellpt(c)) for c in range(9)],
+        # celda 4 (alquimia) con can=0: mismo camino (crystal + 0x16)
+        seltouch_case(*cellpt(4), can=0),
+        # celda 6 (rama 0x21): can=0 popup+s2+cdb8/cdb9+change(0x22);
+        # can=1 change(0x21)
+        seltouch_case(*cellpt(6), can=0),
+        seltouch_case(*cellpt(6), can=1),
+        # celda 7 (rama 0x12): 4 vias
+        seltouch_case(*cellpt(7), a16=2),
+        seltouch_case(*cellpt(7), a16=-1, cash=5),
+        seltouch_case(*cellpt(7), a16=-1, cash=0, can=1),
+        seltouch_case(*cellpt(7), a16=-1, cash=0, can=0),
+        seltouch_case(*cellpt(7), a16=-1, cash=0x80, can=0),
+        # bordes exactos de la celda 0 (inclusivos) y fuera por lado
+        seltouch_case(327, 215),
+        seltouch_case(417, 215),
+        seltouch_case(327, 285),
+        seltouch_case(417, 285),
+        seltouch_case(326, 250),
+        seltouch_case(418, 250),
+        seltouch_case(372, 214),
+        seltouch_case(372, 286),
+        # cajas de cierre (solo si ninguna celda hace hit)
+        seltouch_case(77, 308),
+        seltouch_case(0, 297),
+        seltouch_case(154, 297),
+        seltouch_case(0, 331),
+        seltouch_case(154, 331),
+        seltouch_case(-1, 308),
+        seltouch_case(155, 308),
+        seltouch_case(77, 296),
+        seltouch_case(77, 332),
+        seltouch_case(465, 310),
+        seltouch_case(452, 297),
+        seltouch_case(479, 297),
+        seltouch_case(452, 324),
+        seltouch_case(479, 324),
+        seltouch_case(451, 310),
+        seltouch_case(480, 310),
+        seltouch_case(465, 296),
+        seltouch_case(465, 325),
+        # fuera de todo: sin efecto
+        seltouch_case(200, 100),
+    ]
+    for case in SELTOUCH:
+        got = parse(run_seltouch(*case, ok_s1))
+        exp = mirror_seltouch(*case, ok_s1)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+    # celda 6 con plantilla rota: el fallo (pp=1, pm=0x18) pisa el
+    # setGamePlayStatus(4) @0x3b9a0
+    for can, s1x in ((1, bytes(S1BAD)), (0, bytes(S1BAD))):
+        case = seltouch_case(*cellpt(6), can=can)
+        got = parse(run_seltouch(*case, s1x))
+        exp = mirror_seltouch(*case, s1x)
+        assert got == exp, (case, "got", got, "exp", exp)
+        assert exp["pm"] == 0x18, (case, exp["pp"], exp["pm"])
         checks += 1
 
     print("ingamemenu golden: %d checks OK" % checks)

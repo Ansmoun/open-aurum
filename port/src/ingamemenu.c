@@ -777,3 +777,405 @@ void ingamemenu_help_touch(InGameMenu *m)
     }
     /* default: epilogo @0x362e6 (pop), sin efecto. */
 }
+
+/* ---- unidad 5: inGameMenuSelectKey @0x3b5c8 + inGameMenuSelectTouch
+ *      @0x3b7dc (ELF; Ghidra 0x4b5c8/0x4b7dc) -------------------------- */
+
+static void do_set_processing_type(InGameMenu *m, int type)
+{
+    m->processing_type = type;
+    if (m->set_processing_type)
+        m->set_processing_type(type);
+}
+
+static void do_check_craft_crystal(InGameMenu *m)
+{
+    m->crystal_count++;
+    if (m->check_craft_crystal)
+        m->check_craft_crystal();
+}
+
+static int do_can_i_save(InGameMenu *m)
+{
+    if (m->can_i_save == NULL)
+        return 0;               /* AVISO: en el original siempre valida */
+    return m->can_i_save();
+}
+
+/* Cola comun 0x3b78a: changeInGameMenu((s8)*0x10e98a, 1) bl 0x2cbb0
+ * @0x3b794 (r0 = ldrsb de la global, r1 = 1 @0x3b78e..90). */
+static void select_change_target(InGameMenu *m)
+{
+    ingamemenu_change(m, (int8_t)m->g_10e98a, 1);
+}
+
+/* Rama save del confirm @0x3b6e4 (indice 6 de la tabla case_uqi
+ * @0x3b69c): canISave bl 0x34614 @0x3b6e4; == 0 -> popup rojo
+ * "KEY_STR_65" (0xf03300,-1,1) @0x3b6f0..3c y salida SIN tocar 0x10ede0
+ * (b 0x3b7a0 @0x3b740); != 0 -> popup "tarifa servidor" (0xfff9d7,-1,4)
+ * @0x3b6fc..0a + setProcessingType(5) bl 0x27c10 @0x3b710 + *(byte)
+ * 0x10ede0 = 0 @0x3b77e (cola 0x3b778) y salida. */
+static void select_save_key(InGameMenu *m)
+{
+    if (do_can_i_save(m) == 0) {            /* cmp r0,#0 @0x3b6ec */
+        do_set_popup_info(m, 0, -1,         /* r0 = 0 (retval canISave) */
+                          (const char *)INGAMEMENU_STR_KEY_65,
+                          0xf03300, -1, 1);
+        return;
+    }
+    do_set_popup_info(m, 0, -1,             /* movs r0,#0 @0x3b704 */
+                      (const char *)INGAMEMENU_STR_SRV_FEE,
+                      0xfff9d7, -1, 4);
+    do_set_processing_type(m, 5);           /* movs r0,#5 @0x3b70e */
+    m->g_10ede0 = 0;                        /* movs r2,#0 + strb @0x3b77a..7e */
+}
+
+/* Rama cash del confirm @0x3b716 (indice 7 de la tabla): getCashDungeon
+ * PlayStruct bl 0x50d90 @0x3b716 (OMITIDA red -> hook); c = (s8)p[0]
+ * ldrsb @0x3b71c; c != 0 -> popup "KEY_STR_64" (0xfff9d7,-1,4)
+ * @0x3b764..74 + *(byte)0x10ede0 = 0 @0x3b77e; c == 0 -> canISave
+ * @0x3b726: != 0 -> popup "tarifa servidor" (0xfff9d7,-1,4) @0x3b742..52
+ * + setProcessingType(6) @0x3b758 + *(byte)0x10ede0 = c (=0) strb r6
+ * @0x3b760; == 0 -> popup "KEY_STR_65" (0xf03300,-1,1) @0x3b72e..3c y
+ * salida sin tocar 0x10ede0 (b 0x3b7a0 @0x3b740). */
+static void select_cash_key(InGameMenu *m)
+{
+    const uint8_t *p;
+    int c;
+
+    p = m->get_cash_dungeon_play_struct
+            ? m->get_cash_dungeon_play_struct() : NULL;
+    if (p == NULL)
+        return;                             /* AVISO: struct siempre valida */
+    c = (int8_t)p[0];                       /* ldrsb r6,[r0,r6] @0x3b71c */
+    if (c != 0) {                           /* bne 0x3b764 @0x3b724 */
+        do_set_popup_info(m, 0, -1,         /* movs r0,#0 @0x3b76c */
+                          (const char *)INGAMEMENU_STR_KEY_64,
+                          0xfff9d7, -1, 4);
+        m->g_10ede0 = 0;                    /* @0x3b77a..7e */
+        return;
+    }
+    if (do_can_i_save(m) != 0) {            /* bne 0x3b742 @0x3b72c */
+        do_set_popup_info(m, 0, -1,         /* adds r0,r6,#0 @0x3b74c
+                                             * (r6 = 0 en esta rama) */
+                          (const char *)INGAMEMENU_STR_SRV_FEE,
+                          0xfff9d7, -1, 4);
+        do_set_processing_type(m, 6);       /* movs r0,#6 @0x3b756 */
+        m->g_10ede0 = (uint8_t)c;           /* strb r6 @0x3b760 */
+        return;
+    }
+    do_set_popup_info(m, 0, -1,             /* r0 = retval canISave = 0 */
+                      (const char *)INGAMEMENU_STR_KEY_65,
+                      0xf03300, -1, 1);
+}
+
+/* Confirmar @0x3b68a: sel = (s8)*0x10ea3e ldrsb @0x3b690; (u8)sel > 8 ->
+ * 0x3b78a directo (bhi @0x3b694..96). Si no, dispatcher
+ * __gnu_thumb1_case_uqi bl 0x6e990 @0x3b698 con tabla u8 cruda en
+ * ELF 0x3b69c = 05 09 0d 11 15 20 24 3d 73 (target = 0x3b69c + 2*byte;
+ * capstone decodifica la tabla como lsrs/asrs/movs basura, no es codigo).
+ *   0 -> 0x3b6a6 (*0x10e98a = 0)   1 -> 0x3b6ae (= 1)
+ *   2 -> 0x3b6b6 (= 2)             3 -> 0x3b6be (= 4)
+ *   4 -> 0x3b6c6 (= 0x16; ademas *(byte)0x10e9d1 = 2 @0x3b6d4 y
+ *        checkCraftCrystal bl 0x2834c @0x3b6d6)
+ *   5 -> 0x3b6dc (= 5)             6 -> 0x3b6e4 (save, ver arriba)
+ *   7 -> 0x3b716 (cash, ver arriba)
+ *   8 -> 0x3b782 (= 7)
+ * Cada caso de escritura cae en la cola 0x3b788 (strb r2 -> *0x10e98a) y
+ * luego en 0x3b78a (change final). Save/cash salen por pop sin change. */
+static void select_confirm(InGameMenu *m)
+{
+    int sel = (int8_t)m->g_10ea3e;          /* ldrsb @0x3b690 */
+    int r2;
+
+    if ((unsigned int)(unsigned char)sel > 8u) {
+        select_change_target(m);            /* b 0x3b78a @0x3b696 */
+        return;
+    }
+    switch (sel) {
+    case 0: r2 = 0; break;                  /* movs r2,#0 @0x3b6a8 */
+    case 1: r2 = 1; break;                  /* @0x3b6b0 */
+    case 2: r2 = 2; break;                  /* @0x3b6b8 */
+    case 3: r2 = 4; break;                  /* @0x3b6c0 */
+    case 5: r2 = 5; break;                  /* @0x3b6de */
+    case 8: r2 = 7; break;                  /* @0x3b784 */
+    case 4:                                 /* @0x3b6c6 */
+        m->g_10e98a = 0x16;                 /* movs r2,#0x16 @0x3b6c8 +
+                                             * strb @0x3b6cc */
+        m->g_10e9d1 = 2;                    /* movs r2,#2 @0x3b6d0 +
+                                             * strb @0x3b6d4 */
+        do_check_craft_crystal(m);          /* bl 0x2834c @0x3b6d6 */
+        select_change_target(m);            /* b 0x3b78a @0x3b6da */
+        return;
+    case 6:
+        select_save_key(m);                 /* 0x3b6e4 */
+        return;                             /* b 0x3b7a0 @0x3b740/0x3b762 */
+    default:                                /* case 7 @0x3b716 */
+        select_cash_key(m);
+        return;
+    }
+    m->g_10e98a = (uint8_t)r2;              /* strb r2,[r3] @0x3b788 */
+    select_change_target(m);                /* cae a 0x3b78a */
+}
+
+/* inGameMenuSelectKey @0x3b5c8 (ELF; push {r0,r1,r4,r5,r6,lr}).
+ * Gate: **(0x1066f8) bKey ldrb+cmp @0x3b5d0..d6; 0 -> epilogo @0x3b7a0.
+ * kc = **(0x1066f4) int @0x3b5da..e0. Arbol adds/beq/bgt @0x3b5e2..628:
+ *   kc == -1 / 0x32 -> fila arriba @0x3b62a (cursor 0x10ea3e, GOT
+ *     0x796f0): nv = (u8)(cur-3) strb @0x3b636; si bit7 de nv (lsls/bmi
+ *     @0x3b63a..40) -> cur+6 strb @0x3b65c.
+ *   kc == -2 / 0x38 -> fila abajo @0x3b642: nv = (u8)(cur+3) strb
+ *     @0x3b64e; si (s8)nv > 8 @0x3b650..56 -> cur-6 strb @0x3b65c.
+ *   kc == -3 / 0x34 -> col izq @0x3b660: cur == 0 -> 8 (movs @0x3b668..6c),
+ *     si no cur-1 @0x3b66e; strb @0x3b686.
+ *   kc == -4 / 0x36 -> col der @0x3b672: cur == 8 -> 0 (movs @0x3b67a..7e),
+ *     si no cur+1 @0x3b680; strb @0x3b686.
+ *   kc == -5 / 0x35 -> confirmar @0x3b68a (select_confirm).
+ *   kc == -0x10     -> setGamePlayStatus(2) movs r0,#2 @0x3b79a + bl
+ *     0x22850 @0x3b79c.
+ *   resto           -> epilogo @0x3b7a0, sin efecto. */
+void ingamemenu_select_key(InGameMenu *m)
+{
+    int kc, v;
+
+    if (m->bkey_1066f8 == NULL || *m->bkey_1066f8 == 0)
+        return;                             /* bne/beq 0x3b7a0 @0x3b5d6 */
+    if (m->keycode_1066f4 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    kc = *m->keycode_1066f4;                /* ldr @0x3b5de */
+
+    if (kc == -1 || kc == 0x32) {           /* adds #1 beq / cmp #0x32 */
+        v = m->g_10ea3e;                    /* ldrb @0x3b62e */
+        m->g_10ea3e = (uint8_t)(v - 3);     /* subs/lsls/lsrs/strb
+                                             * @0x3b630..36 */
+        if ((uint8_t)(v - 3) & 0x80)        /* lsls/bmi @0x3b63a..40 */
+            m->g_10ea3e = (uint8_t)(v + 6); /* adds @0x3b638 + strb
+                                             * @0x3b65c */
+        return;                             /* b 0x3b7a0 @0x3b63e */
+    }
+    if (kc == -2 || kc == 0x38) {           /* adds #2 / cmp #0x38 */
+        v = m->g_10ea3e;                    /* ldrb @0x3b646 */
+        m->g_10ea3e = (uint8_t)(v + 3);     /* adds/lsls/lsrs/strb
+                                             * @0x3b648..4e */
+        if ((int8_t)m->g_10ea3e > 8)        /* lsls/asrs/cmp/bgt
+                                             * @0x3b650..56 */
+            m->g_10ea3e = (uint8_t)(v - 6); /* subs @0x3b65a + strb
+                                             * @0x3b65c */
+        return;                             /* b 0x3b7a0 @0x3b658 */
+    }
+    if (kc == -3 || kc == 0x34) {           /* adds #3 / cmp #0x34 */
+        v = m->g_10ea3e;                    /* ldrb @0x3b664 */
+        m->g_10ea3e = (v == 0) ? 8 : (uint8_t)(v - 1);
+        return;                             /* strb @0x3b686 + b @0x3b688 */
+    }
+    if (kc == -4 || kc == 0x36) {           /* adds #4 / cmp #0x36 */
+        v = m->g_10ea3e;                    /* ldrb @0x3b676 */
+        m->g_10ea3e = (v == 8) ? 0 : (uint8_t)(v + 1);
+        return;
+    }
+    if (kc == -0x10) {                      /* adds #0x10 beq @0x3b5f2..f6 */
+        m->pending_play_status = 2;         /* movs r0,#2 @0x3b79a + bl
+                                             * 0x22850 @0x3b79c */
+        return;                             /* b 0x3b7a0 @0x3b798 */
+    }
+    if (kc == -5 || kc == 0x35) {           /* adds #5 beq / cmp #0x35 */
+        select_confirm(m);                  /* b/bl 0x3b68a */
+    }
+    /* default: epilogo @0x3b7a0 (pop), sin efecto. */
+}
+
+/* Rama 0x12 del touch @0x3b92e (celda 7 -> r7 = 0x12 via tabla @0x3b87c):
+ * (s16)*0x110a16 ldrsh @0x3b934; == 2 -> popup "KEY_STR_2052"
+ * (0xfff9d7,-1,4) @0x3b93a/0x3b986..90 + *(byte)0x10ede0 = 0 @0x3b994..9a
+ * y salida; si no getCashDungeonPlayStruct bl 0x50d90 @0x3b944; c =
+ * (s8)p[0] @0x3b94a; c != 0 -> popup "KEY_STR_64" (0xfff9d7,-1,4)
+ * @0x3b97e..90 + *(byte)0x10ede0 = 0; c == 0 -> canISave bl 0x34614
+ * @0x3b950: != 0 -> changeInGameMenu(0x23, 1) @0x3b96e..72 + *(byte)
+ * 0x10ede0 = 0 strb r5 @0x3b97a y salida; == 0 -> popup "KEY_STR_65"
+ * (0xf03300,-1,1) @0x3b958..68 y salida SIN tocar 0x10ede0 (b 0x3ba02
+ * @0x3b96c). Todas las vias de esta rama salen sin 0x3b99c. */
+static void select_touch_cash(InGameMenu *m)
+{
+    const uint8_t *p;
+    int c;
+
+    if ((int16_t)m->g_110a16 == 2) {        /* ldrsh+cmp @0x3b934..38 */
+        do_set_popup_info(m, 0, -1,         /* movs r0,#0 @0x3b98a */
+                          (const char *)INGAMEMENU_STR_KEY_2052,
+                          0xfff9d7, -1, 4);
+        m->g_10ede0 = 0;                    /* @0x3b994..9a */
+        return;                             /* b 0x3ba02 @0x3b99c... via
+                                             * 0x3b99a -> 0x3b9fa -> pop */
+    }
+    p = m->get_cash_dungeon_play_struct
+            ? m->get_cash_dungeon_play_struct() : NULL;
+    if (p == NULL)
+        return;                             /* AVISO: struct siempre valida */
+    c = (int8_t)p[0];                       /* ldrsb r5,[r0,r5] @0x3b94a */
+    if (c != 0) {                           /* bne 0x3b97e @0x3b94e */
+        do_set_popup_info(m, 0, -1,         /* movs r0,#0 @0x3b98a */
+                          (const char *)INGAMEMENU_STR_KEY_64,
+                          0xfff9d7, -1, 4);
+        m->g_10ede0 = 0;                    /* @0x3b994..9a */
+        return;
+    }
+    if (do_can_i_save(m) != 0) {            /* bne 0x3b96e @0x3b956 */
+        ingamemenu_change(m, 0x23, 1);      /* movs r0,#0x23 @0x3b96e..70 */
+        m->g_10ede0 = 0;                    /* strb r5(0) @0x3b97a */
+        return;                             /* b 0x3ba02 @0x3b97c */
+    }
+    do_set_popup_info(m, 0, -1,             /* r0 = retval canISave = 0 */
+                      (const char *)INGAMEMENU_STR_KEY_65,
+                      0xf03300, -1, 1);
+}
+
+/* inGameMenuSelectTouch @0x3b7dc (ELF; push {r4,r5,r6,r7,lr}; sub
+ * sp,#0x24). t = getTouchEvent bl 0x22e24 @0x3b7e0; readyTouchPress bl
+ * 0x22d60 @0x3b7ea -> (t[0x10] != 0); != 0 -> epilogo @0x3ba02 (bne
+ * @0x3b7f0..f2). CX = *(int*)0x1ec188 (GOT 0x79210, [sp+0xc] = CX-0x76
+ * @0x3b7fc..800), CY = *(int*)0x1ec184 (GOT 0x79214, [sp+0x10] = CY-0x50
+ * @0x3b806..0a). r7 = 0xff @0x3b7f6.
+ * Loop de 9 celdas r6 = 0..8 @0x3b80c..6c: col = r6 % 3 (blx 0x6ea94 =
+ * idivmod, resto en r1 @0x3b81e..28), fila = r6 / 3 (blx 0x6e9b8 =
+ * idiv, cociente en r0 @0x3b836..40); caja isTouchInBox @0x22fac
+ * bl @0x3b854: (CX-0x76 + 0x6e*col - 0x23 @0x3b82e..30, CY-0x50 +
+ * 0x46*fila - 0x19 @0x3b848..4e, 0x5a, 0x46); hit -> *(byte)0x10ea3e = r6
+ * @0x3b862 y r7 = r6 @0x3b85e.
+ * Sin hit (0x3b8a6: (s8)r7+1 == 0 solo con r7 = 0xff) -> 0x3b9a8:
+ *   caja 1 @0x3b9a8: (0, SCRHEIGHT-0x23, 0x9b, 0x23) con
+ *     SCRHEIGHT = *(int*)0x1ec18c (GOT 0x79200 @0x3b9a8..b8); hit ->
+ *     setGamePlayStatus(4) bl 0x22850 @0x3b9c8 + changeInGameMenu(0x22,1)
+ *     @0x3b9cc..d0.
+ *   caja 2 @0x3b9d6: (SCRWIDTH-0x28 @0x3b9d6..e4, SCRHEIGHT-0x23 (r3 se
+ *     arrastra del calculo de la caja 1; isTouchInBox preserva r1/r3,
+ *     verificado @0x22fac..d2), 0x28, 0x28); hit -> setGamePlayStatus(2)
+ *     @0x3b9f0 + *(byte)0x10edf1 = 2 (GOT 0x7925c) strb @0x3b9fa.
+ * Con hit -> dispatcher case_uqi bl 0x6e990 @0x3b878 con r3 = r7 (adds
+ * @0x3b870) y tabla u8 cruda en ELF 0x3b87c = c1 c1 c1 05 07 c1 0f 11 13:
+ *   0,1,2,5 -> 0x3b9fe (r7 = r3 = indice de celda)
+ *   3 -> 0x3b886 (r3 = 4)
+ *   4 -> 0x3b88a (*(byte)0x10e9d1 = 2 @0x3b890 + checkCraftCrystal bl
+ *        0x2834c @0x3b892; r3 = 0x16 @0x3b896)
+ *   6 -> 0x3b89a (r3 = 0x21)   7 -> 0x3b89e (r3 = 0x12)
+ *   8 -> 0x3b8a2 (r3 = 7)
+ * 0x3b9fe (adds r7,r3,#0; b 0x3b8ac) reentrena en el bloque comun:
+ *   0x3b8ac: *(byte)0x10e98a = r7 strb @0x3b8b0; (s8)r7:
+ *     0x12 -> rama 0x12 (select_touch_cash, sale sin 0x3b99c);
+ *     0x21 -> rama 0x21 @0x3b8c4: canISave bl 0x34614 @0x3b8c4; != 0 ->
+ *       0x3b99c con r7 = 0x21; == 0 -> popup "KEY_STR_2029"
+ *       (0xfff9d7,-1,1) @0x3b8cc..dc + *(byte)0x10e988 = 1 strb r5
+ *       @0x3b8e8 + *(byte)0x7cdb8 = (byte)*0x106758 @0x3b8ea..f2 +
+ *       *(byte)0x7cdb9 = *(byte)0x10ea41 @0x3b8f4..fe, r7 = 0x22 (movs
+ *       @0x3b8e4: el change final usa 0x22, no 0x21) -> 0x3b99c;
+ *     0x0e -> rama 0xe @0x3b902 (no alcanzable desde la tabla: ningun
+ *       byte produce 0xe; se porta 1:1): canISave; == 0 -> popup
+ *       "KEY_STR_65" (0xf03300,-1,1) @0x3b960..68 y salida SIN 0x10ede0;
+ *       != 0 -> popup "tarifa servidor" (0xfff9d7,-1,4) @0x3b91c..22 +
+ *       setProcessingType(5) bl 0x27c10 @0x3b928 + *(byte)0x10ede0 = 0
+ *       @0x3b994..9a y salida;
+ *     default -> 0x3b99c.
+ *   0x3b99c: setGamePlayStatus(4) movs r0,#4 @0x3b99c + bl 0x22850
+ *   @0x3b9a0 + changeInGameMenu((s8)r7, 1) @0x3b9a4..d0. */
+void ingamemenu_select_touch(InGameMenu *m)
+{
+    const uint8_t *t;
+    int x, y, cx, cy, c, hit, r7;
+
+    if (m->touch_1066d0 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    t = m->touch_1066d0;
+    x = (int)((const uint32_t *)t)[0];      /* ldr r0,[r5] @0x3b80c */
+    y = (int)((const uint32_t *)t)[1];      /* ldr r2,[r5,#4] @0x3b80e */
+    if (t[0x10] != 0)
+        return;                             /* readyTouchPress @0x3b7ea..f2 */
+
+    cx = m->screen_a - 0x76;                /* subs #0x76 @0x3b7fe */
+    cy = m->screen_b - 0x50;                /* subs #0x50 @0x3b808 */
+    hit = -1;                               /* movs r7,#0xff @0x3b7f6 */
+    for (c = 0; c <= 8; c++) {              /* loop r6 @0x3b80c..6c */
+        int col = c % 3;                    /* idivmod r1 @0x3b81e..28 */
+        int row = c / 3;                    /* idiv r0 @0x3b836..40 */
+
+        if (touch_in_box(x, y,
+                         cx + 0x6e * col - 0x23,
+                         cy + 0x46 * row - 0x19,
+                         0x5a, 0x46) != 0) {    /* bl 0x22fac @0x3b854 */
+            m->g_10ea3e = (uint8_t)c;       /* strb r6 @0x3b862 */
+            hit = c;                        /* adds r7,r6,#0 @0x3b85e */
+        }
+    }
+
+    if ((unsigned int)(unsigned char)hit > 8u) {    /* bhi @0x3b874..76 */
+        if ((int8_t)hit != -1)
+            return;                         /* 0x3b8a6: imposible en el
+                                             * original (r7 = 0xff o hit) */
+        if (touch_in_box(x, y, 0, m->scrheight - 0x23, 0x9b, 0x23) != 0) {
+            m->pending_play_status = 4;     /* movs r0,#4 @0x3b9c6 + bl
+                                             * 0x22850 @0x3b9c8 */
+            ingamemenu_change(m, 0x22, 1);  /* movs r0,#0x22 @0x3b9cc */
+            return;                         /* b 0x3ba02 @0x3b9d4 */
+        }
+        if (touch_in_box(x, y, m->scrwidth - 0x28, m->scrheight - 0x23,
+                         0x28, 0x28) != 0) {
+            m->pending_play_status = 2;     /* movs r0,#2 @0x3b9ee + bl
+                                             * 0x22850 @0x3b9f0 */
+            m->g_10edf1 = 2;                /* movs r2,#2 @0x3b9f6 + strb
+                                             * @0x3b9fa (GOT 0x7925c) */
+        }
+        return;                             /* 0x3ba02 */
+    }
+
+    switch (hit) {
+    case 0: case 1: case 2: case 5:
+        r7 = hit; break;                    /* 0x3b9fe: adds r7,r3,#0 */
+    case 3:
+        r7 = 4; break;                      /* movs r3,#4 @0x3b886 */
+    case 4:
+        m->g_10e9d1 = 2;                    /* strb r2(2) @0x3b890 */
+        do_check_craft_crystal(m);          /* bl 0x2834c @0x3b892 */
+        r7 = 0x16; break;                   /* movs r3,#0x16 @0x3b896 */
+    case 6:
+        r7 = 0x21; break;                   /* movs r3,#0x21 @0x3b89a */
+    case 7:
+        r7 = 0x12; break;                   /* movs r3,#0x12 @0x3b89e */
+    default:
+        r7 = 7; break;                      /* movs r3,#7 @0x3b8a2 */
+    }
+    m->g_10e98a = (uint8_t)r7;              /* strb r7 @0x3b8b0 */
+
+    if ((int8_t)r7 == 0x12) {               /* beq 0x3b92e @0x3b8b8 */
+        select_touch_cash(m);
+        return;                             /* todas sus vias salen */
+    }
+    if ((int8_t)r7 == 0x21) {               /* beq 0x3b8c4 @0x3b8bc */
+        if (do_can_i_save(m) == 0) {        /* cmp r0,#0 @0x3b8c8 */
+            do_set_popup_info(m, 0, -1,     /* r0 = retval canISave = 0 */
+                              (const char *)INGAMEMENU_STR_KEY_2029,
+                              0xfff9d7, -1, 1);
+            m->s2_10e988_0 = 1;             /* strb r5(1) @0x3b8e8 */
+            m->g_7cdb8 = (uint8_t)m->g_106758;  /* ldr r2,[r2]+strb
+                                                 * @0x3b8ea..f2 */
+            m->g_7cdb9 = m->in_game_status; /* ldrb+strb @0x3b8f4..fe */
+            r7 = 0x22;                      /* movs r7,#0x22 @0x3b8e4 */
+        }
+    } else if ((int8_t)r7 == 0x0e) {        /* beq 0x3b902 @0x3b8c0 */
+        if (do_can_i_save(m) == 0) {        /* bl 0x34614 @0x3b902 */
+            do_set_popup_info(m, 0, -1,
+                              (const char *)INGAMEMENU_STR_KEY_65,
+                              0xf03300, -1, 1);     /* @0x3b960..68 */
+            return;                         /* b 0x3ba02 @0x3b96c */
+        }
+        do_set_popup_info(m, 0, -1,         /* movs r0,#0 @0x3b91c */
+                          (const char *)INGAMEMENU_STR_SRV_FEE,
+                          0xfff9d7, -1, 4);
+        do_set_processing_type(m, 5);       /* movs r0,#5 @0x3b926 + bl
+                                             * 0x27c10 @0x3b928 */
+        m->g_10ede0 = 0;                    /* @0x3b994..9a */
+        return;                             /* b 0x3ba02 @0x3b99c */
+    }
+    /* 0x3b99c: setGamePlayStatus(4) + changeInGameMenu((s8)r7, 1). */
+    m->pending_play_status = 4;             /* movs r0,#4 @0x3b99c + bl
+                                             * 0x22850 @0x3b9a0 */
+    ingamemenu_change(m, (int8_t)r7, 1);    /* movs r1,#1 @0x3b9ce + bl
+                                             * 0x2cbb0 @0x3b9d0 */
+}

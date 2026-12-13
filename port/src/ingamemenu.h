@@ -146,6 +146,21 @@ struct InGameMenu {
     int16_t g_11ebc4;
     uint8_t s2_10e988_0;         /* byte[0] de la struct S2 @0x10e988 */
 
+    /* inyectables/globals de la unidad 5 (inGameMenuSelectKey @0x3b5c8 /
+     * inGameMenuSelectTouch @0x3b7dc). */
+    uint8_t g_10ede0;            /* byte @0x10ede0 (GOT 0x79238); strb 0
+                                  * tras save/cash y en ramas del touch */
+    uint8_t g_10edf1;            /* byte @0x10edf1 (GOT 0x7925c); strb 2
+                                  * en la caja SCRWIDTH-0x28 del touch */
+    int16_t g_110a16;            /* s16 @0x110a16 (GOT 0x7953c); ldrsh en
+                                  * la rama 0x12 del touch @0x3b934 */
+    uint32_t g_106758;           /* word @0x106758 (GOT 0x793d0); se copia
+                                  * su byte bajo a 0x7cdb8 @0x3b8f2 */
+    uint8_t g_7cdb8;             /* byte @0x7cdb8 (GOT 0x79884); snapshot
+                                  * de save @0x3b8f2 (rama 0x21 touch) */
+    uint8_t g_7cdb9;             /* byte @0x7cdb9 (GOT 0x79888); = byte
+                                  * 0x10ea41 @0x3b8fe (rama 0x21 touch) */
+
     int box[6];                  /* m_stUIBoxArea @0x10eac0 */
     int btn[9];                  /* m_stUIButtonArea @0x10ea9c */
     int select_index;            /* 0x10ea98 m_nSelectIndex */
@@ -198,9 +213,27 @@ struct InGameMenu {
                                                     * pila (sp[0]=-1,
                                                     * sp[4]=4 en el asm) */
 
+    /* hooks de la unidad 5 (bl directos en @0x3b5c8/@0x3b7dc) */
+    int (*can_i_save)(void);                       /* @0x34614 (zone) */
+    void (*check_craft_crystal)(void);             /* @0x2834c (shop) */
+    const uint8_t *(*get_cash_dungeon_play_struct)(void); /* @0x50d90
+                                  * (OMITIDA red; struct con byte0 = flag) */
+    void (*set_processing_type)(int type);         /* @0x27c10 (shop) */
+
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
 #define INGAMEMENU_STR_KEY_1955 0x75ed2
+
+    /* strings rodata de la unidad 5 (pc-rel verificadas contra el ELF):
+     *   0x764f2 "KEY_STR_65"    0x764fd "KEY_STR_64"
+     *   0x76508 "KEY_STR_2029"  0x76515 "KEY_STR_2052"
+     *   0x74d93 "서버 접속시\n통화료가 부과됩니다.\n접속할까요?" (tarifa
+     *   de servidor; precede a setProcessingType 5/6). */
+#define INGAMEMENU_STR_KEY_65   0x764f2
+#define INGAMEMENU_STR_KEY_64   0x764fd
+#define INGAMEMENU_STR_KEY_2029 0x76508
+#define INGAMEMENU_STR_KEY_2052 0x76515
+#define INGAMEMENU_STR_SRV_FEE  0x74d93
 
     /* registro del ultimo setPopupType (para golden; el hook externo,
      * si esta instalado, sigue siendo el efecto real) */
@@ -220,6 +253,10 @@ struct InGameMenu {
     int popup_info_d;
     int popup_info_e;
     uintptr_t popup_info_str;
+
+    /* registro de la unidad 5 (para golden) */
+    int processing_type;         /* ultimo setProcessingType @0x27c10 */
+    int crystal_count;           /* llamadas a checkCraftCrystal @0x2834c */
 
     /* pendientes (el original llama a funciones de otros modulos) */
     int pending_play_status;      /* setGamePlayStatus @0x32850 (0=nada) */
@@ -268,5 +305,10 @@ void ingamemenu_charinfo_key(InGameMenu *m);
 void ingamemenu_charinfo_touch(InGameMenu *m);
 void ingamemenu_help_key(InGameMenu *m);
 void ingamemenu_help_touch(InGameMenu *m);
+
+/* inGameMenuSelectKey @0x3b5c8 (Ghidra 0x4b5c8) + inGameMenuSelectTouch
+ * @0x3b7dc (Ghidra 0x4b7dc), unidad 5. */
+void ingamemenu_select_key(InGameMenu *m);
+void ingamemenu_select_touch(InGameMenu *m);
 
 #endif

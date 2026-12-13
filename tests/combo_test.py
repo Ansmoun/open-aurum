@@ -303,6 +303,26 @@ def set_notice_total_line_count(g, n):
     return v if v >= 0 else 0
 
 
+def set_locale_type(locale):
+    # setLocaleType @0x1cdb8 (boot.c): cadena de strcmp (blx 0x1ad1c) contra
+    # "ko_KR" @0x74beb, "ko" @0x74bf1, "ja_JP" @0x74bf4 y "ja" @0x74bfa;
+    # guarda el byte (strb @0x1ce06) en el global @0x202628 (GOT 0x7921c)
+    # y devuelve 1 (ko), 2 (ja) o 0 (resto). Comparacion EXACTA, no substr:
+    # "kok" -> 0.
+    if locale == "ko_KR" or locale == "ko":
+        return 1
+    if locale == "ja_JP" or locale == "ja":
+        return 2
+    return 0
+
+
+def set_touch_phone(v):
+    # setTouchPhone @0x691a4: strb r0 -> m_bTouchPhone @0x1d640c (cast u8
+    # @0x691aa, via GOT 0x79dd8); isThisTouchPhone @0x691b4 lo lee con ldrb
+    # plano (sin sign-extension @0x691ba): 0x1ff -> 0xff, -1 -> 0xff.
+    return v & 0xff
+
+
 def is_portal_unit(idx):
     # isThisPortalUnit @0x5b804 (minimap.c): entrada (short)u[2] via ldrsh;
     # literal @0x5b848 = 0x10f (271). Las restas se comparan sin signo
@@ -1592,7 +1612,7 @@ def check(name, fn, env, extra=None):
                    "rmmmon", "rmmamt", "rmmflg", "uix", "uiy", "uiw",
                    "uih", "ubx", "ubw", "ubh", "uba5", "uba6",
                    "ptlo", "pthi", "pt0lo", "pt0hi", "gsaval", "gsctv",
-                   "nival", "nlcv"):
+                   "nival", "nlcv", "stpv"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1630,6 +1650,8 @@ def check(name, fn, env, extra=None):
                 cli_args.append("irec=%d:%s" % (ri, rhx))
         elif k in ("crow", "cmatch"):
             cli_args.append("%s=%d" % (k, v))
+        elif k == "sltv":
+            cli_args.append("sltv=" + v)
     if fn == "eupd":
         env.u[0x97] = env.dir & 0xff   # el CLI escribe dir= en leader[0x97]
     env.sync()
@@ -1785,6 +1807,14 @@ def check(name, fn, env, extra=None):
     elif fn == "snlc":
         env.lines.append("SNLC %d" % set_notice_total_line_count(
             0, extra["nlcv"]))
+    elif fn == "slt":
+        env.lines.append("SLT %d" % set_locale_type(extra["sltv"]))
+    elif fn == "stp":
+        env.lines.append("STP %d" % set_touch_phone(extra["stpv"]))
+    elif fn == "ittp":
+        env.lines.append("ITTP %d" % set_touch_phone(0))
+    elif fn == "itss":
+        env.lines.append("ITSS 1")
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -3037,6 +3067,31 @@ def main():
     check("snlc_4", "snlc", ComboEnv(), {"nlcv": 4})
     check("snlc_cero", "snlc", ComboEnv(), {"nlcv": 0})
     check("snlc_neg", "snlc", ComboEnv(), {"nlcv": -3})
+
+    # 83. setLocaleType @0x1cdb8 (golden u89): op slt. strcmp EXACTO
+    #     (no substr como el strstr viejo del port: "kok" -> 0).
+    check("slt_ko_kr", "slt", ComboEnv(), {"sltv": "ko_KR"})
+    check("slt_ko", "slt", ComboEnv(), {"sltv": "ko"})
+    check("slt_ja_jp", "slt", ComboEnv(), {"sltv": "ja_JP"})
+    check("slt_ja", "slt", ComboEnv(), {"sltv": "ja"})
+    check("slt_es", "slt", ComboEnv(), {"sltv": "es_ES"})
+    check("slt_vacio", "slt", ComboEnv(), {"sltv": ""})
+    check("slt_kok", "slt", ComboEnv(), {"sltv": "kok"})
+    check("slt_mayus", "slt", ComboEnv(), {"sltv": "KO"})
+    check("slt_ko_ext", "slt", ComboEnv(), {"sltv": "ko_KR.UTF-8"})
+
+    # 84. setTouchPhone @0x691a4 + isThisTouchPhone @0x691b4 (golden u89):
+    #     op stp (strb cast u8 + ldrb plano).
+    check("stp_0", "stp", ComboEnv(), {"stpv": 0})
+    check("stp_1", "stp", ComboEnv(), {"stpv": 1})
+    check("stp_255", "stp", ComboEnv(), {"stpv": 255})
+    check("stp_1ff", "stp", ComboEnv(), {"stpv": 0x1ff})
+    check("stp_neg", "stp", ComboEnv(), {"stpv": -1})
+
+    # 85. isThisTouchPhone @0x691b4 con el global a 0 (op ittp) e
+    #     isTouchScreenSupport @0x691a0 constante 1 (op itss).
+    check("ittp_cero", "ittp", ComboEnv(), {})
+    check("itss_uno", "itss", ComboEnv(), {})
 
     print("---")
     if FAILS:

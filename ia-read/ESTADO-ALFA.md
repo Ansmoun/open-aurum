@@ -1,6 +1,20 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u88 COMPLETADA - golden setNoticeIndex @0x1d4dc y
+Unidad actual: u89 COMPLETADA - golden setLocaleType @0x1cdb8
+(boot.c): funcion nueva boot_set_locale_type con strcmp EXACTO 1:1
+(ko_KR/ko->1, ja_JP/ja->2, resto 0; strings ELF 0x74beb-0x74bfa) -
+DESVIO corregido: el port viejo usaba strstr por substring ("kok" ->
+1) y el binario usa strcmp completo ("kok" -> 0); guarda el byte en
+el global @0x202628 (GOT 0x7921c) y boot_init usa el valor de vuelta.
+Golden touch @0x691a0-0x691bc: boot_set_touch_phone (strb cast u8
+sobre m_bTouchPhone @0x1d640c, GOT 0x79dd8),
+boot_is_this_touch_phone (ldrb plano, sin sign-extension) y
+boot_is_touch_screen_support (constante 1) + declaraciones en boot.h.
+Ops combo slt (sltv=), stp (stpv=), ittp, itss en main.c + espejos +
+16 casos en tests/combo_test.py (315 checks). Suite 0 FALLA; make all
++ make rayapp 0 warnings. Matriz: 546 portadas, 420 con golden (+2).
+
+Anterior: u88 COMPLETADA - golden setNoticeIndex @0x1d4dc y
 setNoticeTotalLineCount @0x1d4fc (popup.c): funciones nuevas
 popup_set_notice_index (store plano del idx) y
 popup_set_notice_total_line_count (guarda max(n - 5, 0): subs #5 +

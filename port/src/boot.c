@@ -519,16 +519,13 @@ Boot *boot_init(const char *assets_root, Audio *audio)
     snprintf(b->root, sizeof b->root, "%s", assets_root);
     b->audio = audio;
 
-    /* startGameInit @0x32934: setLocaleType (ko_KR/ko->1, ja_JP/ja->2,
-     * resto->0 — strings en .rodata G084beb-G084bfa); locale via JNI en el
-     * original, aqui LANG (adaptacion documentada). */
+    /* startGameInit @0x32934: setLocaleType @0x1cdb8 (strcmp exacto:
+     * ko_KR/ko->1, ja_JP/ja->2, resto->0 — strings en .rodata ELF
+     * 0x74beb-0x74bfa); locale via JNI en el original (getPlatformInstance
+     * @0x1cdac -> bl 0x1b07c(0)), aqui LANG (adaptacion documentada). */
     lang = getenv("LANG");
-    if (lang) {
-        if (strstr(lang, "ko"))
-            locale = 1;
-        else if (strstr(lang, "ja"))
-            locale = 2;
-    }
+    if (lang)
+        locale = boot_set_locale_type(lang);
     /* locale 1 -> estado 1 (violencia); resto -> estado 4 (logo OddyArts). */
     set_game_status_game_menu(b, locale == 1 ? 1 : 4);
     b->game_play_status = 1;   /* setGamePlayStatus(1) */
@@ -610,4 +607,41 @@ int boot_get_process_time(const int32_t *rec, int32_t now_lo, int32_t now_hi)
     uint64_t now = ((uint64_t)(uint32_t)now_hi << 32) | (uint32_t)now_lo;
     uint64_t t0 = ((uint64_t)(uint32_t)rec[1] << 32) | (uint32_t)rec[0];
     return (int64_t)(now - t0) >= 0 ? -1 : 0;
+}
+
+/* setLocaleType @ELF 0x1cdb8..0x1ce0c (Ghidra 0x2cdb8): cadena de strcmp
+ * (blx 0x1ad1c) contra "ko_KR" (ELF 0x74beb), "ko" (0x74bf1), "ja_JP"
+ * (0x74bf4) y "ja" (0x74bfa): 1 si ko_KR/ko, 2 si ja_JP/ja, 0 resto.
+ * Guarda el byte (strb @0x1ce06) en el global ultimo del segmento
+ * @0x202628 (via GOT 0x7921c) y devuelve el valor. El tail blx 0x1acec
+ * @0x1ce08 libera la copia JNI del string (no aplica aqui). El port
+ * devuelve el valor para el golden; el global queda para el estado. */
+static uint8_t g_locale_type;
+int boot_set_locale_type(const char *locale)
+{
+    uint8_t v = 0;
+    if (!strcmp(locale, "ko_KR") || !strcmp(locale, "ko"))
+        v = 1;
+    else if (!strcmp(locale, "ja_JP") || !strcmp(locale, "ja"))
+        v = 2;
+    g_locale_type = v;
+    return v;
+}
+
+/* m_bTouchPhone @0x1d640c: byte de estado touch (via GOT 0x79dd8).
+ * setTouchPhone @0x691a4: strb r0 -> global (cast u8 @0x691aa).
+ * isThisTouchPhone @0x691b4: ldrb plano del global (sin sign-extension
+ * @0x691ba). isTouchScreenSupport @0x691a0: constante 1 (movs r0,#1). */
+static uint8_t g_touch_phone;
+void boot_set_touch_phone(int v)
+{
+    g_touch_phone = (uint8_t)v;
+}
+int boot_is_this_touch_phone(void)
+{
+    return g_touch_phone;
+}
+int boot_is_touch_screen_support(void)
+{
+    return 1;
 }

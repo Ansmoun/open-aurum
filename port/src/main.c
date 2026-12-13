@@ -1378,8 +1378,12 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo gsa gsaval=<n> (GL_SetAlpha @0x6cda0)\n"
                         "      %s <assets_root> combo gsct gsctv=<n> (GRP_Set/getScaleType @0x6927c/0x6928c)\n"
                         "      %s <assets_root> combo sni nival=<n> (setNoticeIndex @0x1d4dc)\n"
-                        "      %s <assets_root> combo snlc nlcv=<n> (setNoticeTotalLineCount @0x1d4fc)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo snlc nlcv=<n> (setNoticeTotalLineCount @0x1d4fc)\n"
+                        "      %s <assets_root> combo slt sltv=<str> (setLocaleType @0x1cdb8)\n"
+                        "      %s <assets_root> combo stp stpv=<n> (setTouchPhone @0x691a4 + isThisTouchPhone @0x691b4)\n"
+                        "      %s <assets_root> combo ittp (isThisTouchPhone @0x691b4, global a 0)\n"
+                        "      %s <assets_root> combo itss (isTouchScreenSupport @0x691a0)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3705,6 +3709,8 @@ int main(int argc, char **argv)
         int pt_lo = 0, pt_hi = 0, pt0_lo = 0, pt0_hi = 0;
         int gsa_val = 0, gsct_val = 0;
         int ni_val = 0, nlc_val = 0;
+        int stp_val = 0;
+        const char *slt_val = "";
         static int cb_ni_g, cb_nlc_g;
         static int32_t cb_ppt_rec[2];
         static InGameMenu cb_sbm_menu;
@@ -3931,6 +3937,10 @@ int main(int argc, char **argv)
                 ni_val = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "nlcv=", 5))
                 nlc_val = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "sltv=", 5))
+                slt_val = a + 5;
+            else if (!strncmp(a, "stpv=", 5))
+                stp_val = (int)strtol(a + 5, 0, 0);
             else if (!strncmp(a, "ukind=", 6))
                 ukind = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "usk=", 4))
@@ -4375,6 +4385,21 @@ int main(int argc, char **argv)
             /* snlc: setNoticeTotalLineCount @0x1d4fc (golden u88). */
             popup_set_notice_total_line_count(&cb_nlc_g, nlc_val);
             printf("SNLC %d\n", cb_nlc_g);
+        } else if (!strcmp(fn, "slt")) {
+            /* slt: setLocaleType @0x1cdb8 (golden u89): strcmp exacto
+             * ko_KR/ko->1, ja_JP/ja->2, resto 0. */
+            printf("SLT %d\n", boot_set_locale_type(slt_val));
+        } else if (!strcmp(fn, "stp")) {
+            /* stp: setTouchPhone @0x691a4 (strb cast u8) + lectura via
+             * isThisTouchPhone @0x691b4 (ldrb plano) (golden u89). */
+            boot_set_touch_phone(stp_val);
+            printf("STP %d\n", boot_is_this_touch_phone());
+        } else if (!strcmp(fn, "ittp")) {
+            /* ittp: isThisTouchPhone @0x691b4 con el global a 0. */
+            printf("ITTP %d\n", boot_is_this_touch_phone());
+        } else if (!strcmp(fn, "itss")) {
+            /* itss: isTouchScreenSupport @0x691a0 (constante 1). */
+            printf("ITSS %d\n", boot_is_touch_screen_support());
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

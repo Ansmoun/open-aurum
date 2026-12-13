@@ -51,11 +51,11 @@ Leyenda de verificación:
 | PUENTE JNI/ANDROID | 2 | 0 | 2 | 0 | 0 |
 | FORMATOS/MIDDLEWARE | 5 | 2 | 3 | 0 | 0 |
 | LIBC/COMPILADOR | 29 | 23 | 6 | 0 | 0 |
-| PLATAFORMA/PANTALLA | 5 | 4 | 1 | 0 | 0 |
-| UTIL/LOCALIZACION | 12 | 9 | 3 | 0 | 0 |
+| PLATAFORMA/PANTALLA | 5 | 5 | 0 | 0 | 0 |
+| UTIL/LOCALIZACION | 12 | 10 | 2 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **418** | **128** | | **165** |
+| **TOTAL** | **546** | **420** | **126** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -719,7 +719,7 @@ Leyenda de verificación:
 | 0x1afc8 | 0x2afc8 | `select` | audio.h, rayapp.c | 1:1+golden | ingamemenu_golden.c, shop_a2_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_hforge_test.py |
 | 0x1ad34 | 0x2ad34 | `sprintf` | cutscene.c, cutscene.h, dialog.c … | 1:1+golden | save_test.py, shop_ccpop_test.py, shop_cipop_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, unitstatus_golden.c |
 | 0x1ada0 | 0x2ada0 | `srand48` | rayapp.c, rng.c, rng.h | 1:1+golden | reward_golden.c, rng_golden.c, rng_test.py |
-| 0x1ad1c | 0x2ad1c | `strcmp` | main.c, rayapp.c, stb_image.h | 1:1+golden | alert_golden.c, drop_golden.c, eventtime_golden.c, ingamemenu_golden.c, inventory_golden.c, item_set_golden.c, keyevt_golden.c, kill_golden.c, popup_golden.c, popupdraw_golden.c, questbook_golden.c, questemoti_golden.c, question_golden.c, questmenu_golden.c, reward_golden.c, rng_golden.c, save_golden.c, strhalf_golden.c, unitstatus_golden.c, zone_golden.c |
+| 0x1ad1c | 0x2ad1c | `strcmp` | main.c, rayapp.c, stb_image.h | 1:1+golden | alert_golden.c, combo_test.py, drop_golden.c, eventtime_golden.c, ingamemenu_golden.c, inventory_golden.c, item_set_golden.c, keyevt_golden.c, kill_golden.c, popup_golden.c, popupdraw_golden.c, questbook_golden.c, questemoti_golden.c, question_golden.c, questmenu_golden.c, reward_golden.c, rng_golden.c, save_golden.c, strhalf_golden.c, unitstatus_golden.c, zone_golden.c |
 | 0x1ad28 | 0x2ad28 | `strcpy` | boot.c, drop.h, item.c … | 1:1+golden | shop_ccpop_test.py, shop_cipop_test.py, shop_dic_test.py, shop_dinchant_test.py, shop_fcdraw_test.py, shop_fedraw_test.py, shop_inv_test.py, unitstatus_golden.c |
 | 0x1acf8 | 0x2acf8 | `strlen` | drop.c, main.c, npcname.c … | 1:1+golden | popup_golden.c, popup_test.py |
 | 0x1adb8 | 0x2adb8 | `strtok` | main.c | 1:1+golden | alert_golden.c, keyevt_golden.c, popup_golden.c, popupdraw_golden.c, questbook_golden.c, questemoti_golden.c, question_golden.c, strhalf_golden.c, zone_golden.c |
@@ -734,7 +734,7 @@ Leyenda de verificación:
 | 0x401b4 | 0x501b4 | `drawDarkBackground` | selecthero.c, selecthero.h | 1:1+golden | shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py |
 | 0x1b1f4 | 0x2b1f4 | `initScreenSize` | camera.c, camera.h, main.c … | 1:1+golden | camera_test.py, frame_test.py, questmenu_test.py |
 | 0x6c090 | 0x7c090 | `isPad` | shop.c, shop.h | 1:1+golden | shop_dmelting_test.py, shop_dsketting_test.py |
-| 0x691b4 | 0x791b4 | `isThisTouchPhone` | boot.c, mainmenu.h, selecthero.h | 1:1 | - |
+| 0x691b4 | 0x791b4 | `isThisTouchPhone` | boot.c, mainmenu.h, selecthero.h | 1:1+golden | combo_test.py |
 
 ### UTIL/LOCALIZACION
 
@@ -747,7 +747,7 @@ Leyenda de verificación:
 | 0x6bbd4 | 0x7bbd4 | `getfluctuantNumber` | reward.h, rng.h | 1:1+golden | attack_test.py, rng_test.py |
 | 0x6bc40 | 0x7bc40 | `mathCos` | skill.c, skill.h (u47) | 1:1+golden | attack_test.py |
 | 0x6bc68 | 0x7bc68 | `mathSin` | skill.c, skill.h (u47) | 1:1+golden | attack_test.py |
-| 0x1cdb8 | 0x2cdb8 | `setLocaleType` | boot.c, boot.h | 1:1 | - |
+| 0x1cdb8 | 0x2cdb8 | `setLocaleType` | boot.c, boot.h | 1:1+golden | combo_test.py |
 | 0x1d4dc | 0x2d4dc | `setNoticeIndex` | popup.c, popup.h | 1:1+golden | combo_test.py |
 | 0x1d4fc | 0x2d4fc | `setNoticeTotalLineCount` | popup.c, popup.h | 1:1+golden | combo_test.py |
 | 0x6bd4a | 0x7bd4a | `shuffle` | skill.c, skill.h (u48) | 1:1+golden | attack_test.py |

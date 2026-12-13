@@ -72,4 +72,19 @@ void boot_golden_run_load(const char *assets_root, int load_type, int frames);
 void boot_set_process_time(int32_t *rec, int32_t now_lo, int32_t now_hi);
 int boot_get_process_time(const int32_t *rec, int32_t now_lo, int32_t now_hi);
 
+/* setLocaleType @0x1cdb8: strcmp exacto contra "ko_KR"/"ko" -> 1,
+ * "ja_JP"/"ja" -> 2, resto 0 (strings ELF 0x74beb-0x74bfa); guarda el
+ * byte en el global @0x202628 (GOT 0x7921c) y devuelve el valor.
+ * startGameInit @0x32934 lo llama con el locale via JNI; aqui boot_init
+ * le pasa LANG (adaptacion documentada). */
+int boot_set_locale_type(const char *locale);
+
+/* Estado touch (m_bTouchPhone @0x1d640c, byte via GOT 0x79dd8):
+ * setTouchPhone @0x691a4 (strb, cast u8), isThisTouchPhone @0x691b4
+ * (ldrb plano, sin sign-extension) e isTouchScreenSupport @0x691a0
+ * (constante 1). El escritor real es el lado JNI del APK. */
+void boot_set_touch_phone(int v);
+int boot_is_this_touch_phone(void);
+int boot_is_touch_screen_support(void);
+
 #endif

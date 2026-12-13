@@ -9,7 +9,14 @@ DIALOGO/QUEST** (SUBSISTEMAS.md detalle: 56 funciones, 39 PORTADAS /
 - Verificacion: `python3 tools/fase0_verify.py <17 nombres>` (17/17 OK),
   contraste 1:1 con `extracted/pdc/*.c`.
 
-## 1. Resumen (17/17 FALTANTE verificadas)
+## 1. Resumen (17/17 FALTANTE verificadas; 16 PORTADAS + 1 OMITIDA)
+
+ESTADO 2026-12-13 (BRAVO, sesion 5h): las 17 funciones FALTANTE fueron
+portadas a C limpio con golden espejo propio, SALVO `requestPurchase`
+(JNI puro, OMITIDA por decision CASH documentada abajo). Portadas:
+questbookui (u64-u66), touchevent x7 (u67-u73), sceneinput x3 (u74-u76),
+questionpopup x2 (u77-u78), uibox/drawGameUIBaseDialogueBox (u79),
+drawGameUIMapBox + drawMapBox (u80-u81).
 
 | Funcion | ELF | Bytes | Insns | pdc (lineas) | Clase |
 |---|---|---:|---:|---:|---|

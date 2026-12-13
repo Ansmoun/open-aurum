@@ -342,7 +342,11 @@ int boot_golden_load_status(const char *assets_root, Canvas *vp, int paso,
 /* Golden CLI de la secuencia de carga (solo verificacion offline):
  * entra directo en playStatus 3 via setLoadType y corre boot_frame
  * (reloj virtual determinista, audio NULL). */
-void boot_golden_run_load(const char *assets_root, int load_type, int frames)
+/* confirm_at: frame (1-based, paint_counter) con boot_confirm automatico
+ * (gameTitleKey @0x2a4ac / gameTitleTouch @0x2a4d0 via RAYAPP_BOOT_CONFIRM_AT);
+ * <0 = sin confirm. Con confirm el STATE lleva un 6o campo: finished. */
+void boot_golden_run_load(const char *assets_root, int load_type, int frames,
+                          int confirm_at)
 {
     Canvas *vp = canvas_new(1, 1);
     UiTextList text;
@@ -355,11 +359,17 @@ void boot_golden_run_load(const char *assets_root, int load_type, int frames)
         canvas_free(vp);
         return;
     }
+    if (confirm_at >= 0)
+        b->confirm_at = confirm_at;
     set_load_type(b, load_type);
     for (f = 0; f < frames; f++) {
         boot_frame(b, vp, &text);
-        printf("STATE %d %d %d %d %d\n", f, b->game_play_status,
-               b->game_menu_status, b->paso, b->total);
+        if (confirm_at >= 0)
+            printf("STATE %d %d %d %d %d %d\n", f, b->game_play_status,
+                   b->game_menu_status, b->paso, b->total, b->finished);
+        else
+            printf("STATE %d %d %d %d %d\n", f, b->game_play_status,
+                   b->game_menu_status, b->paso, b->total);
     }
     boot_free(b);
     canvas_free(vp);

@@ -1360,7 +1360,7 @@ int main(int argc, char **argv)
                         "      %s <assets_root> minimap <mapId> [liderTx liderTy] [overlay] (createDetailMiniMap/drawDetailMiniMap @0x494e0/0x4d30c)\n"
                         "      %s <assets_root> warstat <hp> <hpmax> <mp> <mpmax> <t88> <t8c> <lvl> <charIdx> <tick> <status> (drawWarStat @0x5bfd4)\n"
                         "      %s <assets_root> loadstatus <w> <h> <paso> <total> <out.ppm> (drawLoadStatus @0x32a00)\n"
-                        "      %s <assets_root> bootrun <loadType> <frames> (setLoadType @0x32884 + updateLoad @0x32b90)\n"
+                        "      %s <assets_root> bootrun <loadType> <frames> [confirm_at] (setLoadType @0x32884 + updateLoad @0x32b90)\n"
                         "      %s <assets_root> combo rdstr rcnt=<n> rbuf=<hex> [rpos=<n>] (readDataString @0x59c60)\n"
                         "      %s <assets_root> combo gadl gbuf=<hex> gcap=<n> (getArrayDataLength @0x55d30)\n"
                         "      %s <assets_root> combo eupd [eurange=<n>] [eualen=<n>] [eumapid=<n>] [eumap=<hex>] (updateEnemyUnitCommon @0x64260)\n"
@@ -1967,15 +1967,17 @@ int main(int argc, char **argv)
         return 0;
     }
     if (!strcmp(argv[2], "bootrun")) {
-        /* bootrun <loadType> <frames> - secuencia de carga del boot:
+        /* bootrun <loadType> <frames> [confirm_at] - secuencia de carga del boot:
          * setLoadType @0x32884 + updateLoad @0x32b90 (tail paso++
          * @0x22cc8) con el reloj virtual 20fps; STATE por frame
-         * (golden u69). */
+         * (golden u69). confirm_at >= 0 (u94): boot_confirm automatico en
+         * ese frame (gameTitleKey @0x2a4ac / gameTitleTouch @0x2a4d0). */
         if (argc < 5) {
             fprintf(stderr, "bootrun necesita <loadType> <frames>\n");
             return 2;
         }
-        boot_golden_run_load(root, atoi(argv[3]), atoi(argv[4]));
+        boot_golden_run_load(root, atoi(argv[3]), atoi(argv[4]),
+                             (argc > 5) ? atoi(argv[5]) : -1);
         return 0;
     }
     if (!strcmp(argv[2], "objanim")) {

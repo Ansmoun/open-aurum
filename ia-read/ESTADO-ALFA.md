@@ -1,6 +1,27 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u93 COMPLETADA - golden getItemSelectIndex @0x28324
+Unidad actual: u94 COMPLETADA - golden boot_confirm (gameTitleKey
+@0x2a4ac / gameTitleTouch @0x2a4d0, ya porteadas consolidadas en
+boot_confirm): verificacion contra el binario de las dos entradas
+(gameTitleKey: byte 0 del record 0x1066f8 / GOT 0x79254 != 0 ->
+play(0x1c) + setGameStatusGameMenu(7); gameTitleTouch:
+readyTouchPress @0x22d60 == 0 -> lo mismo; sin callers por bl, entrada
+capa Android). Ventana del llamador (estado 6, counter > 0x2d,
+openPaint @0x50ccc) integrada en boot_confirm. bootrun ampliado con
+[confirm_at] (disparo automatico de boot_confirm via paint_counter;
+STATE con 6o campo finished solo con confirm). Espejo independiente
+tests/bootconfirm_test.py (7 casos: ventana abierta f52/f73, dentro
+fuera de ventana, carga, lt1/lt3, clamp counter 0x64 @0x50d5e). Suite
+0 FALLA; make all + make rayapp 0 warnings. Matriz: 546 portadas, 435
+con golden (+3: gameTitleKey, gameTitleTouch, readyTouchPress).
+
+PENDIENTE anotado (no portear esta sesion): sortItemInven @0x65a40
+arrastra gatherOverlapItem @0x65964 que MODIFICA el inventario (llama
+a removeItemFromInvenUseIdx @0x62f88 y 0x65178); requiere la cadena
+de inventario completa. removeShopItem @0x62840: semantica a
+re-verificar (marca la cola con (u16)-1 y decrementa el conteo).
+
+Anterior: u93 COMPLETADA - golden getItemSelectIndex @0x28324
 (shop.c, ya porteada: op combo gisi con un Shop estatico del driver
 haciendo de global 0x10eafe, ldrsh s16) + setButtonInfoIndex @0x29b5c
 (ingamemenu.c): ingamemenu_set_button_info_index nueva (str plano

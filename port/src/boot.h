@@ -61,8 +61,11 @@ int boot_golden_load_status(const char *assets_root, Canvas *vp, int paso,
 /* Golden CLI de la secuencia de carga (golden u69): setLoadType @0x32884
  * + updateLoad @0x32b90 (tail paso++ @0x22cc8) sobre boot_frame con el
  * reloj virtual 20fps. Una linea "STATE f playStatus menuStatus paso
- * total" por frame. */
-void boot_golden_run_load(const char *assets_root, int load_type, int frames);
+ * total" por frame. confirm_at >= 0: boot_confirm automatico en el frame
+ * (paint_counter, 1-based) dado — gameTitleKey @0x2a4ac / gameTitleTouch
+ * @0x2a4d0 (golden u94); el STATE lleva un 6o campo: finished. */
+void boot_golden_run_load(const char *assets_root, int load_type, int frames,
+                          int confirm_at);
 
 /* setProcessTime @0x61d9c: guarda el reloj 64-bit del sistema (en el
  * original bl 0x6c050; el port lo recibe como argumento) en rec[0]=lo,

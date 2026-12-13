@@ -1,6 +1,19 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u90 COMPLETADA - golden directo sortArray @0x6bcd6
+Unidad actual: u91 COMPLETADA - golden setLogoStatus @0x28d90 +
+getLogoStatus @0x28da0 (boot.c): par nuevo boot_set_logo_status
+(strb cast u8, GOT 0x79324) / boot_get_logo_status (ldrb +
+sign-extension lsls/asrs #0x18 -> s8); handle_logo y los cases 1/4
+de set_game_status_game_menu ahora pasan por el par (1:1 con las
+llamadas bl del asm) y el golden recibe el global por puntero
+(patron boot pair de u88). Golden setSelectIndex @0x28d70 +
+getSelectIndex @0x28d80 (shop.c): shop_set/get_select_index (str/ldr
+plano de 32 bits sobre el global 0x10ea98, GOT 0x79618). Ops combo
+slg (slgv=) y ssel (sselv=) + espejos + 12 casos en combo_test.py
+(328 checks). Suite 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 546 portadas, 426 con golden (+4).
+
+Anterior: u90 COMPLETADA - golden directo sortArray @0x6bcd6
 (quest.c, ya porteada como quest_sort_array): escenario S12 nuevo en
 tests/quest_golden.c (asc/desc con extremos -32768/32767 y
 duplicados, n=1, n=0, mode 5 = no-op por bne pop @0x6bce0) + espejo

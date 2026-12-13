@@ -330,6 +330,19 @@ def get_platform_version():
     return "1.0.2"
 
 
+def set_logo_status(v):
+    # setLogoStatus @0x28d90: strb r0 -> global (cast u8 @0x28d96, via
+    # GOT 0x79324); getLogoStatus @0x28da0 lo lee con ldrb +
+    # sign-extension (lsls/asrs #0x18 @0x28da8-c): 0x80 -> -128.
+    return s8(v & 0xff)
+
+
+def set_select_index(v):
+    # setSelectIndex @0x28d70: str r0 -> global 0x10ea98 (GOT 0x79618);
+    # getSelectIndex @0x28d80: ldr r0,[r3] (lectura plana de 32 bits).
+    return s32(v & 0xffffffff)
+
+
 def is_portal_unit(idx):
     # isThisPortalUnit @0x5b804 (minimap.c): entrada (short)u[2] via ldrsh;
     # literal @0x5b848 = 0x10f (271). Las restas se comparan sin signo
@@ -1619,7 +1632,7 @@ def check(name, fn, env, extra=None):
                    "rmmmon", "rmmamt", "rmmflg", "uix", "uiy", "uiw",
                    "uih", "ubx", "ubw", "ubh", "uba5", "uba6",
                    "ptlo", "pthi", "pt0lo", "pt0hi", "gsaval", "gsctv",
-                   "nival", "nlcv", "stpv"):
+                   "nival", "nlcv", "stpv", "slgv", "sselv"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1824,6 +1837,10 @@ def check(name, fn, env, extra=None):
         env.lines.append("ITSS 1")
     elif fn == "gpv":
         env.lines.append("GPV %s" % get_platform_version())
+    elif fn == "slg":
+        env.lines.append("SLG %d" % set_logo_status(extra["slgv"]))
+    elif fn == "ssel":
+        env.lines.append("SSEL %d" % set_select_index(extra["sselv"]))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -3104,6 +3121,24 @@ def main():
 
     # 86. getPlatformVersion @0x1ce4c (golden u90): op gpv.
     check("gpv_uno", "gpv", ComboEnv(), {})
+
+    # 87. setLogoStatus @0x28d90 + getLogoStatus @0x28da0 (golden u91):
+    #     op slg (strb cast u8 + ldrb con sign-extension s8).
+    check("slg_0", "slg", ComboEnv(), {"slgv": 0})
+    check("slg_1", "slg", ComboEnv(), {"slgv": 1})
+    check("slg_2", "slg", ComboEnv(), {"slgv": 2})
+    check("slg_7f", "slg", ComboEnv(), {"slgv": 0x7f})
+    check("slg_80", "slg", ComboEnv(), {"slgv": 0x80})
+    check("slg_ff", "slg", ComboEnv(), {"slgv": 255})
+    check("slg_neg", "slg", ComboEnv(), {"slgv": -1})
+    check("slg_1ff", "slg", ComboEnv(), {"slgv": 0x1ff})
+
+    # 88. setSelectIndex @0x28d70 + getSelectIndex @0x28d80 (golden u91):
+    #     op ssel (str/ldr plano 32 bits sobre 0x10ea98).
+    check("ssel_0", "ssel", ComboEnv(), {"sselv": 0})
+    check("ssel_5", "ssel", ComboEnv(), {"sselv": 5})
+    check("ssel_neg", "ssel", ComboEnv(), {"sselv": -3})
+    check("ssel_grande", "ssel", ComboEnv(), {"sselv": 0x12345678})
 
     print("---")
     if FAILS:

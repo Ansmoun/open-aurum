@@ -5207,6 +5207,21 @@ int shop_get_item_select_index(const Shop *s)
     return (int)(int16_t)s->g_10eafe;
 }
 
+/* setSelectIndex @ELF 0x28d70..0x28d78 (Ghidra 0x38d70): ldr/add/ldr
+ * (GOT 0x79618) + str r0,[r3] @0x28d76: store plano de 32 bits en el
+ * global 0x10ea98. getSelectIndex @0x28d80..0x28d88: ldr r0,[r3]
+ * (lectura de 32 bits, misma GOT). El global lo comparten el menu
+ * in-game (ingamemenu.c:31) y la shop (s->select_index_10ea98); el
+ * golden recibe el global por puntero (patron boot pair de u88). */
+void shop_set_select_index(int *g, int v)
+{
+    *g = v;
+}
+int shop_get_select_index(const int *g)
+{
+    return *g;
+}
+
 /* resetMyMoney @ELF 0x60e54..0x60e76 (Ghidra 0x70e54): delta del dinero
  * global (ldr r3,[pc,#0x20] @0x60e54 + add r3,pc @0x60e56 + ldr @0x60e58
  * = GOT 0x79380; ldr r2,[r3] @0x60e5a). flag == 0 (add): adds r0,r0,r2

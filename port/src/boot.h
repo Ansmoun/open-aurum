@@ -92,4 +92,11 @@ int boot_is_touch_screen_support(void);
  * adaptacion documentada). drawGameTitle lo pinta en (5,5). */
 const char *boot_get_platform_version(void);
 
+/* Estado del logo (global via GOT 0x79324): setLogoStatus @0x28d90
+ * (strb, cast u8) y getLogoStatus @0x28da0 (ldrb + sign-extension
+ * lsls/asrs #0x18 -> s8). El port guarda el estado en b->logo_status
+ * (Boot) y el golden recibe el global por puntero. */
+void boot_set_logo_status(int *g, int v);
+int boot_get_logo_status(const int *g);
+
 #endif

@@ -131,7 +131,7 @@ static void set_game_status_game_menu(Boot *b, int st)
     case 1:   /* createImage(tmpImg, "res/img/open/open_3.png") + setLogoStatus */
         boot_create_tmp(b, "img/open/open_3.png");
         b->logo_alpha = 0;
-        b->logo_status = 0;
+        boot_set_logo_status(&b->logo_status, 0);
         break;
     case 3:   /* "res/img/tmp/logo1.png" SIN setLogoStatus (huérfano: sin
                * callers con literal 3 en este build; documentado) */
@@ -141,7 +141,7 @@ static void set_game_status_game_menu(Boot *b, int st)
     case 4:   /* createImage(tmpImg, "res/img/tmp/logo2.png") + setLogoStatus */
         boot_create_tmp(b, "img/tmp/logo2.png");
         b->logo_alpha = 0;
-        b->logo_status = 0;
+        boot_set_logo_status(&b->logo_status, 0);
         break;
     case 6:
         b->popup_type = 0;       /* setPopupType(0) */
@@ -166,10 +166,10 @@ static void set_game_status_game_menu(Boot *b, int st)
 static int handle_logo(Boot *b, unsigned hold_ms)
 {
     short a;
-    if (b->logo_status == 1) {
+    if (boot_get_logo_status(&b->logo_status) == 1) {
         if (b->now_ms - b->proc_t0 >= hold_ms)   /* getProcessTime @0x61db4 */
-            b->logo_status = 2;
-    } else if (b->logo_status == 2) {
+            boot_set_logo_status(&b->logo_status, 2);
+    } else if (boot_get_logo_status(&b->logo_status) == 2) {
         a = (short)(b->logo_alpha - 0xf);
         b->logo_alpha = a;
         if (a < 1) {
@@ -178,14 +178,14 @@ static int handle_logo(Boot *b, unsigned hold_ms)
             return 1;
         }
         return 0;
-    } else if (b->logo_status == 0) {
+    } else if (boot_get_logo_status(&b->logo_status) == 0) {
         a = (short)(b->logo_alpha + 0xf);
         if (a < 0xff) {
             b->logo_alpha = a;
             return 0;
         }
         b->logo_alpha = 0xff;
-        b->logo_status = 1;
+        boot_set_logo_status(&b->logo_status, 1);
         b->proc_t0 = b->now_ms;                  /* setProcessTime @0x61d9c */
         return 0;
     }
@@ -653,4 +653,18 @@ int boot_is_touch_screen_support(void)
 const char *boot_get_platform_version(void)
 {
     return "1.0.2";
+}
+
+/* setLogoStatus @ELF 0x28d90..0x28d98 (Ghidra 0x38d90): strb r0 ->
+ * global (cast u8, via GOT 0x79324). getLogoStatus @0x28da0..0x28dac:
+ * ldrb + sign-extension (lsls/asrs #0x18 @0x28da8-c) -> s8. El port
+ * guarda el estado en b->logo_status y recibe el global por puntero
+ * (patron boot pair de u88). */
+void boot_set_logo_status(int *g, int v)
+{
+    *g = (uint8_t)v;
+}
+int boot_get_logo_status(const int *g)
+{
+    return (int8_t)(uint8_t)*g;
 }

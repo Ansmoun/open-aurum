@@ -1639,6 +1639,13 @@ void shop_draw_forge_inchant(Shop *s);
  * gate en el original); itemlist NULL -> EXIT del check (sin gate);
  * al_recipes NULL -> id 0 (sin gate). */
 int shop_get_item_select_index(const Shop *s);
+
+/* setSelectIndex @0x28d70 (str plano de 32 bits en el global 0x10ea98,
+ * GOT 0x79618) y getSelectIndex @0x28d80 (ldr de 32 bits, misma GOT).
+ * El global lo comparten ingamemenu y shop; el golden lo recibe por
+ * puntero (patron boot pair de u88). */
+void shop_set_select_index(int *g, int v);
+int shop_get_select_index(const int *g);
 /* resetMyMoney @ELF 0x60e54..0x60e76 (Ghidra 0x70e54): delta del dinero
  * global (GOT 0x79380): flag == 0 -> money += price con techo 2000000000
  * (literal @0x60e7c); flag != 0 -> money -= price con suelo 0. El port

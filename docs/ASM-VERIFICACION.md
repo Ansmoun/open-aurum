@@ -30,8 +30,8 @@ Leyenda de verificación:
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 10 | 0 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 5 | 2 | 23 | 0 |
-| UNIDADES/PROGRESION | 65 | 62 | 3 | 52 | 0 |
-| ITEMS (DB/INTERFAZ) | 19 | 13 | 6 | 35 | 0 |
+| UNIDADES/PROGRESION | 65 | 64 | 1 | 52 | 0 |
+| ITEMS (DB/INTERFAZ) | 19 | 15 | 4 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 30 | 9 | 17 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 12 | 0 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **422** | **124** | | **165** |
+| **TOTAL** | **546** | **426** | **120** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -298,7 +298,7 @@ Leyenda de verificación:
 | 0x5b44c | 0x6b44c | `getEnemyType` | blade.c, rayapp.c, reward.c … | 1:1+golden | attack_test.py, blade_test.py, combo_test.py, reward_golden.c |
 | 0x5fd74 | 0x6fd74 | `getExp` | event.c, levelup.c, levelup.h … | 1:1+golden | levelup_golden.c, levelup_test.py, reward_golden.c |
 | 0x479f0 | 0x579f0 | `getGameReadyStatus` | zone.h | 1:1+golden | zone_test.py |
-| 0x28da0 | 0x38da0 | `getLogoStatus` | boot.c, shop.c | 1:1 | - |
+| 0x28da0 | 0x38da0 | `getLogoStatus` | boot.c, shop.c | 1:1+golden | combo_test.py |
 | 0x50d9c | 0x60d9c | `getRewardFromTarget` | enemyai.h, levelup.h, reward.c … | 1:1+golden | levelup_golden.c, reward_golden.c, reward_test.py |
 | 0x5c258 | 0x6c258 | `getSetNameDefineIdx` | paperdoll.c, paperdoll.h, rayapp.c | 1:1 | - |
 | 0x2471c | 0x3471c | `getStatusValue` | event.c, event.h, main.c … | 1:1+golden | event_test.py |
@@ -323,7 +323,7 @@ Leyenda de verificación:
 | 0x22850 | 0x32850 | `setGamePlayStatus` | boot.c, boot.h, ingamemenu.c … | 1:1+golden | bootload_test.py, save_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_skey_test.py, shop_stouch_test.py |
 | 0x29eac | 0x39eac | `setGameStatusGameMenu` | boot.c, boot.h, ingamemenu.c … | 1:1+golden | bootload_test.py, save_test.py |
 | 0x4a8c4 | 0x5a8c4 | `setGameStatusGamePlaying` | audio.h, cutscene.c, cutscene.h … | 1:1+golden | zone_golden.c, zone_test.py |
-| 0x28d90 | 0x38d90 | `setLogoStatus` | boot.c | 1:1 | - |
+| 0x28d90 | 0x38d90 | `setLogoStatus` | boot.c | 1:1+golden | combo_test.py |
 | 0x5fda8 | 0x6fda8 | `setMyStat` | levelup.h, main.c, move.c … | 1:1+golden | attack_test.py, combo_test.py, hud_test.py, levelup_golden.c, levelup_test.py, move_test.py, mystat_test.py, resetstat_test.py, save_test.py |
 | 0x5a870 | 0x6a870 | `setNewTarget` | enemyai.c, enemyai.h | 1:1+golden | combo_test.py |
 | 0x59724 | 0x69724 | `setNpcUnitType` | npc.h, unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |
@@ -355,7 +355,7 @@ Leyenda de verificación:
 | 0x65018 | 0x75018 | `getItemTotalCount` | inventory.c, inventory.h, main.c … | 1:1+golden | inventory_test.py, shop_alchemy_test.py, shop_ccpop_test.py, shop_cipop_test.py, shop_crystal_test.py |
 | 0x65046 | 0x75046 | `getItemTotalNum` | inventory.c, inventory.h | 1:1+golden | inventory_test.py |
 | 0x638c0 | 0x738c0 | `getItemWeaponStyle` | resetstat.h | 1:1+golden | combo_test.py |
-| 0x28d80 | 0x38d80 | `getSelectIndex` | shop.c | 1:1 | - |
+| 0x28d80 | 0x38d80 | `getSelectIndex` | shop.c | 1:1+golden | combo_test.py |
 | 0x630d4 | 0x730d4 | `getSortIndex` | question.c, question.h | 1:1+golden | combo_test.py |
 | 0x63894 | 0x73894 | `getWeaponItemType` | inventory.c, item.c, item.h | 1:1+golden | inventory_test.py, item_set_golden.c, item_set_test.py |
 | 0x65144 | 0x75144 | `itemCountPlusIdx` | inventory.c, inventory.h | 1:1+golden | combo_test.py |
@@ -363,7 +363,7 @@ Leyenda de verificación:
 | 0x29e04 | 0x39e04 | `setDrawItemInfoStartY` | popup.c, popup.h, shop.c … | 1:1 | - |
 | 0x2cba0 | 0x3cba0 | `setDrawItemInfoStartY2` | ingamemenu.c, ingamemenu.h, shop.c … | 1:1 | - |
 | 0x64230 | 0x74230 | `setItem` | inventory.c, inventory.h, item.c … | 1:1+golden | item_set_golden.c, item_set_test.py, shop_enckey_test.py |
-| 0x28d70 | 0x38d70 | `setSelectIndex` | ingamemenu.c, ingamemenu.h | 1:1 | - |
+| 0x28d70 | 0x38d70 | `setSelectIndex` | ingamemenu.c, ingamemenu.h | 1:1+golden | combo_test.py |
 | 0x4bf24 | 0x5bf24 | `setSimpleInfo` | reward.h, unitstatus.c, unitstatus.h … | 1:1+golden | bossanim_test.py, unitstatus_golden.c, unitstatus_test.py |
 
 ### INVENTARIO/EQUIPO
@@ -658,7 +658,7 @@ Leyenda de verificación:
 | 0x6964a | 0x7964a | `GRP_DrawImage` | kill.h, mainmenu.c, mainmenu.h … | 1:1+golden | popupdraw_test.py, shop_ccpop_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py |
 | 0x69736 | 0x79736 | `GRP_DrawImageEX` | grp.h, objdraw.c, shop.h | 1:1+golden | shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py |
 | 0x69368 | 0x79368 | `GRP_DrawLine` | zone.h | 1:1 | - |
-| 0x69618 | 0x79618 | `GRP_DrawSubImage` | boot.c, grp.h, hud.c … | 1:1+golden | hud_test.py, shop_alchemy_test.py, shop_ccpop_test.py, shop_cipop_test.py, shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_fedraw_test.py |
+| 0x69618 | 0x79618 | `GRP_DrawSubImage` | boot.c, grp.h, hud.c … | 1:1+golden | combo_test.py, hud_test.py, shop_alchemy_test.py, shop_ccpop_test.py, shop_cipop_test.py, shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_fedraw_test.py |
 | 0x69668 | 0x79668 | `GRP_DrawSubImageEX` | minimap.c, objdraw.c, shop.c … | 1:1 | - |
 | 0x694ea | 0x794ea | `GRP_FillBorderBox` | hud.h | 1:1 | - |
 | 0x69370 | 0x79370 | `GRP_FillBox` | boot.c, grp.c, grp.h … | 1:1+golden | loadstatus_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py |
@@ -716,7 +716,7 @@ Leyenda de verificación:
 | 0x1ad04 | 0x2ad04 | `memcpy` | atlas.c, cutscene.c, datfile.c … | 1:1+golden | popup_golden.c, popupdraw_golden.c, reward_golden.c, save_golden.c, shop_enckey_test.py, shop_fcdraw_test.py, unitstatus_golden.c |
 | 0x1ad10 | 0x2ad10 | `memset` | dialog.c, event.c, kill.c … | 1:1+golden | alert_golden.c, drop_golden.c, eventtime_golden.c, ingamemenu_golden.c, inventory_golden.c, item_set_golden.c, kill_golden.c, levelup_golden.c, popup_golden.c, popupdraw_golden.c, questbook_golden.c, questemoti_golden.c, questmenu_golden.c, reward_golden.c, save_golden.c, save_test.py, shop_fcdraw_test.py, skill_test.py, unitstatus_golden.c, zone_golden.c |
 | 0x1ad7c | 0x2ad7c | `printf` | main.c, zone.h | 1:1+golden | alert_golden.c, dlgkey_golden.c, drop_golden.c, eventtime_golden.c, ingamemenu_golden.c, inventory_golden.c, item_set_golden.c, keyevt_golden.c, kill_golden.c, levelup_golden.c, mapsweep_golden.c, popup_golden.c, popupdraw_golden.c, quest_golden.c, questbook_golden.c, questemoti_golden.c, question_golden.c, questmenu_golden.c, reward_golden.c, rng_golden.c, save_golden.c, save_test.py, settings_fix_test.c, shop_ccpop_test.py, shop_cipop_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, strhalf_golden.c, unitstatus_golden.c, zone_golden.c |
-| 0x1afc8 | 0x2afc8 | `select` | audio.h, rayapp.c | 1:1+golden | ingamemenu_golden.c, quest_golden.c, quest_test.py, shop_a2_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_hforge_test.py |
+| 0x1afc8 | 0x2afc8 | `select` | audio.h, rayapp.c | 1:1+golden | combo_test.py, ingamemenu_golden.c, quest_golden.c, quest_test.py, shop_a2_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_hforge_test.py |
 | 0x1ad34 | 0x2ad34 | `sprintf` | cutscene.c, cutscene.h, dialog.c … | 1:1+golden | save_test.py, shop_ccpop_test.py, shop_cipop_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, unitstatus_golden.c |
 | 0x1ada0 | 0x2ada0 | `srand48` | rayapp.c, rng.c, rng.h | 1:1+golden | reward_golden.c, rng_golden.c, rng_test.py |
 | 0x1ad1c | 0x2ad1c | `strcmp` | main.c, rayapp.c, stb_image.h | 1:1+golden | alert_golden.c, combo_test.py, drop_golden.c, eventtime_golden.c, ingamemenu_golden.c, inventory_golden.c, item_set_golden.c, keyevt_golden.c, kill_golden.c, popup_golden.c, popupdraw_golden.c, questbook_golden.c, questemoti_golden.c, question_golden.c, questmenu_golden.c, reward_golden.c, rng_golden.c, save_golden.c, strhalf_golden.c, unitstatus_golden.c, zone_golden.c |

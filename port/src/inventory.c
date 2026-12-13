@@ -298,7 +298,7 @@ int inven_put_item(int id, int count, int param_2)
                                              * (adds r1,r0 @0x6528c);
                                              * bl 0x63634 @0x6529a */
         }
-        /* bl 0x28548(id) @0x6529e — resetSlotSumItemId PENDIENTE (no-op) */
+        inven_reset_slot_sum_item_id(id);   /* bl 0x28548 @0x6529e (u113) */
         return 1;
     }
     /* bloque comun 0x652d4..304 */
@@ -311,7 +311,7 @@ int inven_put_item(int id, int count, int param_2)
                                              * (adds r1,r3 @0x652f8);
                                              * bl 0x63634 @0x652fa */
     }
-    /* bl 0x28548(id) @0x652fe — resetSlotSumItemId PENDIENTE (no-op) */
+    inven_reset_slot_sum_item_id(id);   /* bl 0x28548 @0x652fe (u113) */
     return 0;
 }
 
@@ -339,11 +339,9 @@ int inven_put_item(int id, int count, int param_2)
  *     > 0 -> sigue en 0x62ffa; si no -> rec[2] = 0 (strh r1, r1 = b5 = 0
  *     @0x62ff0) y CAE al removeCopyItem. b5 != 0 -> removeCopyItem.
  *   - removeCopyItem(id, idx) bl 0x62d60 @0x62ff6 (adds r0,r5 @0x62ff2;
- *     adds r1,r6 @0x62ff4) — u110 REAL inven_remove_copy_item
- *     (precedentes @0x63634/@0x28548 en inven_put_item siguen no-op).
+ *     adds r1,r6 @0x62ff4) — u110 REAL inven_remove_copy_item.
  *   - resetSlotSumItemId(rid) bl 0x28548 @0x62ffc (adds r0,r7 @0x62ffa;
- *     rid = (s16)rec[0] ORIGINAL) — FALTANTE, no-op (precedente
- *     inventory.c @0x6529e/@0x652fe).
+ *     rid = (s16)rec[0] ORIGINAL) — u113 REAL inven_reset_slot_sum_item_id.
  *   - return 1 @0x63000. El asm NO toca cur del inventario (verificado:
  *     ninguna strb a los slots cur en 0x62f88..0x6300a). */
 int inven_remove_item_use_idx(int id, int n, int idx)
@@ -389,7 +387,7 @@ int inven_remove_item_use_idx(int id, int n, int idx)
     } else {
         inven_remove_copy_item(id, idx);        /* bl 0x62d60 @0x62ff6 */
     }
-    /* bl 0x28548(rid) @0x62ffc — resetSlotSumItemId PENDIENTE (no-op) */
+    inven_reset_slot_sum_item_id(rid);  /* bl 0x28548 @0x62ffc (u113) */
     return 1;                           /* @0x63000 */
 }
 
@@ -883,5 +881,95 @@ void inven_check_quest_item_num(int id, int count)
             if (quest_toast_flag_110af6 != 0)
                 quest_toast_flag_110af6 = 0;    /* strb @0x636de */
         }
+    }
+}
+
+/* ---- resetSlotSum @0x284cc + resetSlotSumItemId @0x28548 (u113) ---- */
+
+/* resetSlotSum @ELF 0x284cc..0x28528 (Thumb, verificado con capstone;
+ * port u113; SUBSISTEMAS lo marcaba FALTANTE). push {r4-r6,lr}. GOT
+ * base r4 = add r4,pc @0x284d4 (pc = 0x284d8) + W 0x519dc @0x28528 =
+ * 0x79eb4. rec = tab + idx*0xa (muls r2=0xa @0x284d6; r6 = r3+r0
+ * @0x284da; tab = *(GOT 0x795c4) = 0x10ff9e = inven_copy_tab, la MISMA
+ * tabla que removeCopyItem u110). Gates: t = (s8)rec[0] (ldrsb
+ * [r0,r3] @0x284dc) == 3 (cmp/beq @0x284e0-2) -> rec[4] = 0 (strh r3=0
+ * [r6,#4] @0x284ec); si no id = (s16)rec[2] (ldrh @0x284de; lsls/asrs
+ * @0x284e4-6) y (s16)id < 0 (bpl @0x284e8 NO tomado) -> rec[4] = 0.
+ * Si no, cat = getItemInvenType(id) bl 0x62930 @0x284f2: case 1 ->
+ * r0 = *(GOT 0x7961c) = 0x122e08 (stuff), r3 = *(GOT 0x794ac) =
+ * 0x122e07 (cur) @0x2850a-e; case 2 -> r0 = *(GOT 0x79314) = 0x120646
+ * (card), r3 = *(GOT 0x794b0) = 0x120645 @0x28512-6; case 0 -> r0 =
+ * *(GOT 0x792e8) = 0x123b4a (main), r3 = *(GOT 0x792e4) = 0x123b49
+ * @0x28502-6; OTRO -> salida SIN escribir (bne @0x28500 -> 0x28526).
+ * Comun @0x28518-24: r1 = (s8)*cur (ldrsb @0x2851e), r2 = id, bl
+ * 0x65018 getItemTotalCount (ya portada: inven_get_item_total_count);
+ * rec[4] = (u16)retorno (strh @0x28524). */
+void inven_reset_copy_sum(int idx)
+{
+    unsigned char *rec = &inven_copy_tab[idx * 0xa];
+                                            /* muls 0xa @0x284d6 */
+    signed char t = (signed char)rec[0];    /* ldrsb @0x284dc */
+    short id = (short)((unsigned)rec[2] | ((unsigned)rec[3] << 8));
+                                            /* ldrh @0x284de */
+    unsigned char *arr;
+    unsigned char *curp;
+
+    if (t == 3 || id < 0) {                 /* beq @0x284e2 / bpl @0x284e8 */
+        rec[4] = 0;                         /* strh r3=0 [r6,#4] @0x284ec */
+        rec[5] = 0;
+        return;
+    }
+    switch (inven_get_item_inven_type(id)) {    /* bl 0x62930 @0x284f2 */
+    case 0:
+        arr = &inven_main[0][0];        /* *(GOT 0x792e8) @0x28504 */
+        curp = &inven_main_cur_size;    /* *(GOT 0x792e4) @0x28508 */
+        break;
+    case 1:
+        arr = &inven_stuff[0][0];       /* *(GOT 0x7961c) @0x2850c */
+        curp = &inven_stuff_cur_size;   /* *(GOT 0x794ac) @0x2850e */
+        break;
+    case 2:
+        arr = &inven_card[0][0];        /* *(GOT 0x79314) @0x28514 */
+        curp = &inven_card_cur_size;    /* *(GOT 0x794b0) @0x28516 */
+        break;
+    default:
+        return;                         /* @0x28526 sin escribir */
+    }
+    {
+        short sum = (short)inven_get_item_total_count(
+            arr, (signed char)*curp, id);       /* bl 0x65018 @0x28520 */
+        rec[4] = (unsigned char)(sum & 0xFF);   /* strh @0x28524 */
+        rec[5] = (unsigned char)((sum >> 8) & 0xFF);
+    }
+}
+
+/* resetSlotSumItemId @ELF 0x28548..0x2857a (Thumb, verificado con
+ * capstone; port u113; SUBSISTEMAS lo marcaba FALTANTE). push {r4,lr}.
+ * r3 = *(GOT 0x795c4) = 0x10ff9e (W 0x51072 @0x2857c; add r3,pc
+ * @0x2854e pc = 0x28552). Loop r2 = 0..7 (u8, cmp #8 @0x28574):
+ *   t = (s8)rec[0] (movs r1,#0 @0x28552 + ldrsb @0x28554); t == 3 ->
+ *   siguiente (beq @0x28558); rid = (s16)rec[2] (movs r4,#2 + ldrsh
+ *   [r3,r4] @0x2855a-c); rid != id -> siguiente (bne @0x28560);
+ *   MATCH -> resetSlotSum((s8)i) bl 0x284cc @0x28566 (r0 = (s8)r2,
+ *   lsls/asrs @0x28562-4) y SALIDA (b @0x2856a).
+ * Callers: inven_put_item bl @0x6529e / @0x652fe (id), y
+ * inven_remove_item_use_idx bl @0x62ffc (rid = (s16)rec[0] original). */
+void inven_reset_slot_sum_item_id(int id)
+{
+    int i;
+
+    for (i = 0; i < 8; i++) {               /* r2 = 0..7 @0x2856c-76 */
+        const unsigned char *rec = &inven_copy_tab[i * 0xa];
+        signed char t = (signed char)rec[0];        /* ldrsb @0x28554 */
+        short rid;
+
+        if (t == 3)                         /* beq @0x28558 */
+            continue;
+        rid = (short)((unsigned)rec[2] | ((unsigned)rec[3] << 8));
+                                            /* ldrsh @0x2855c */
+        if (rid != (short)id)               /* bne @0x28560 */
+            continue;
+        inven_reset_copy_sum((signed char)i);       /* bl @0x28566 */
+        return;                             /* b 0x28578 @0x2856a */
     }
 }

@@ -1,6 +1,37 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u112 COMPLETADA - port real checkQuestItemNum
+Unidad actual: u113 COMPLETADA - port real resetSlotSum @0x284cc..0x28528
++ resetSlotSumItemId @0x28548..0x2857a (inventory.c/inventory.h
+inven_reset_copy_sum + inven_reset_slot_sum_item_id; SUBSISTEMAS los
+marcaba FALTANTE). Desensamblado capstone completo. LA TABLA ES LA
+MISMA copy tab de u110: *(GOT 0x795c4) = 0x10ff9e (W 0x51072 @0x2857c
+en 0x28548; W 0x... en 0x284cc via GOT base r4 = add r4,pc @0x284d4 pc
+0x284d8 + W 0x519dc @0x28528 = 0x79eb4). resetSlotSumItemId: loop r2 =
+0..7 (u8, cmp #8 @0x28574): t = (s8)rec[0] (movs r1,#0 @0x28552 +
+ldrsb @0x28554) == 3 -> siguiente; rid = (s16)rec[2] (ldrsh @0x2855c)
+!= id -> siguiente; MATCH -> resetSlotSum((s8)i) bl 0x284cc @0x28566 y
+SALIDA (solo primer match). resetSlotSum: t == 3 (beq @0x284e2) o
+(s16)rec[2] < 0 (bpl @0x284e8) -> rec[4] = 0 (strh @0x284ec); si no
+cat = getItemInvenType bl 0x62930 @0x284f2: 1 -> stuff (array *(GOT
+0x7961c) = 0x122e08, cur *(GOT 0x794ac) = 0x122e07) @0x2850a-e; 2 ->
+card (0x120646/0x120645) @0x28512-6; 0 -> main (0x123b4a/0x123b49)
+@0x28502-6; OTRO -> salida SIN escribir (bne @0x28500); comun: rec[4]
+= (u16)getItemTotalCount(array, (s8)*cur, id) bl 0x65018 @0x28520 (ya
+portada inven_get_item_total_count). Cableado: inven_put_item bl
+@0x6529e y @0x652fe (id), inven_remove_item_use_idx bl @0x62ffc (rid =
+(s16)rec[0] ORIGINAL) -> llamadas reales (antes no-op); save.c
+loadData bl @0x5ded4 -> if (hook) hook((s8)i) else
+inven_reset_copy_sum((s8)i) (hook SOLO op legacy save_golden). Op CLI
+nuevo `inven rsum` (id=, ct= type:val@rec,..., m0/m1/m2=, s0/s1/s2=;
+salida sum= con los 8 (s16) rec[4]). Espejo tests/inven_rsum_test.py
+18/18 verdes (match main 2 slots / first_match_only / t3 skip scan /
+t3 record zeroed / nomatch id+tab vacia / val negativo / stuff / card
+ultimo record / cur0 / otro id / id objetivo negativo / wrap u16 /
+cat_mismatch escribe 0 / item fuera de rango de tabla (cat (s8)0) /
+mixed). Suite 105 tests 0 FALLA; make all 0 warnings; matriz
+actualizada.
+
+Unidad previa: u112 COMPLETADA - port real checkQuestItemNum
 @0x63634..0x636e2 (inventory.c/inventory.h inven_check_quest_item_num;
 SUBSISTEMAS lo marcaba PORTADA en entrada STALE sin cuerpo real, mismo
 patron que u109). Desensamblado capstone completo. GOT base r4 = add

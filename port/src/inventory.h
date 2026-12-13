@@ -193,4 +193,20 @@ extern unsigned short inven_hook_10ea54;        /* 0x10ea54 (GOT 0x79734; Shop t
  * rayapp.c para unificar). */
 extern short inven_quest_type_tab[0xa7];
 
+/* resetSlotSum @0x284cc (u113): rec = inven_copy_tab[idx*0xa] (idx s8);
+ * si (s8)rec[0] == 3 o (s16)rec[2] < 0 -> rec[4] = 0; si no cat =
+ * getItemInvenType((s16)rec[2]) bl 0x62930 @0x284f2 elige
+ * (array, cur) del inventario (0 main 0x123b4a/0x123b49, 1 stuff
+ * 0x122e08/0x122e07, 2 card 0x120646/0x120645; OTRO -> sin escribir) y
+ * rec[4] = (u16)getItemTotalCount(array, (s8)*cur, id) bl 0x65018
+ * @0x28520. */
+void inven_reset_copy_sum(int idx);
+
+/* resetSlotSumItemId @0x28548 (u113): recorre inven_copy_tab (8 records
+ * de 0xa); salta records con (s8)rec[0] == 3; con (s16)rec[2] == id
+ * llama inven_reset_copy_sum((s8)i) y SALE (solo el primer match).
+ * Callers: inven_put_item bl @0x6529e/@0x652fe (id);
+ * inven_remove_item_use_idx bl @0x62ffc (rid). */
+void inven_reset_slot_sum_item_id(int id);
+
 #endif

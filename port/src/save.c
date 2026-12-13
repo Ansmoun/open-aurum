@@ -6,6 +6,7 @@
  * docs/contract_save.md.
  */
 #include "save.h"
+#include "inventory.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -740,7 +741,12 @@ int save_load_data(SaveCtx *s, int slot, const LoadDataRefs *r)
 
     for (i = 0; i < 8; i++) {                  /* @0x5deb8-da */
         save_read_data_quickslot(s, r->qs8_795c4 + i * 0xa);
-        s->reset_slot_sum((int)(int8_t)i);     /* bl 0x284cc @0x5ded4 */
+        /* bl 0x284cc @0x5ded4 - u113 REAL inven_reset_copy_sum
+         * (hook SOLO op legacy save_golden). */
+        if (s->reset_slot_sum)
+            s->reset_slot_sum((int)(int8_t)i);
+        else
+            inven_reset_copy_sum((int)(int8_t)i);
     }
     for (i = 0; i < 0xa0; i++)                 /* @0x5dedc-f0 */
         r->s16a0_79498[i] = (int16_t)save_read_data_short(s);

@@ -1669,6 +1669,129 @@ int main(int argc, char **argv)
         }
         return 0;
     }
+    if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "rsum")) {
+        /* inven rsum [k=v ...] - resetSlotSumItemId @ELF 0x28548 +
+         * resetSlotSum @ELF 0x284cc (u113). id= (item buscado en la
+         * copy tab @0x10ff9e) y ct= (lista type:val@rec,... para llenar
+         * records de la tab: type s8 en +0, val s16 en +2, que el asm
+         * compara como (s16)id). Estado del inventario real igual que
+         * rmitem: m0/m1/m2= (max) y s0/s1/s2= (id:cnt de slots llenos;
+         * cur = n_filled) para que getItemTotalCount @0x65018 calcule
+         * la suma. Salida sum= con los 8 valores (s16) de rec[4] tras
+         * la llamada. */
+        int vid = 0, vid_set = 0;
+        int vmax[3] = {0, 0, 0};
+        int vfill[3] = {0, 0, 0};
+        unsigned char *varr[3];
+        int v_i, v_a;
+
+        varr[0] = &inven_main[0][0];
+        varr[1] = &inven_stuff[0][0];
+        varr[2] = &inven_card[0][0];
+        memset(&inven_main[0][0], 0xff, sizeof inven_main);
+        memset(&inven_stuff[0][0], 0xff, sizeof inven_stuff);
+        memset(&inven_card[0][0], 0xff, sizeof inven_card);
+        memset(inven_copy_tab, 0, sizeof inven_copy_tab);
+        inven_main_max_size = 0;
+        inven_main_cur_size = 0;
+        inven_stuff_max_size = 0;
+        inven_stuff_cur_size = 0;
+        inven_card_max_size = 0;
+        inven_card_cur_size = 0;
+        for (v_a = 4; v_a < argc; v_a++) {
+            const char *a = argv[v_a];
+            if (!strncmp(a, "id=", 3)) {
+                vid = (int)strtol(a + 3, 0, 0);
+                vid_set = 1;
+            } else if (!strncmp(a, "m0=", 3))
+                vmax[0] = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "m1=", 3))
+                vmax[1] = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "m2=", 3))
+                vmax[2] = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "ct=", 3)) {
+                const char *p = a + 3;
+
+                while (*p) {
+                    int rt = (int)strtol(p, (char **)&p, 0);
+                    int rv = 0;
+                    int rc2 = 0;
+
+                    if (*p == ':') {
+                        p++;
+                        rv = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (*p == '@') {
+                        p++;
+                        rc2 = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (rc2 >= 0 && rc2 < 8) {
+                        unsigned char *rec =
+                            &inven_copy_tab[rc2 * 0xa];
+
+                        rec[0] = (unsigned char)(rt & 0xff);
+                        rec[2] = (unsigned char)(rv & 0xff);
+                        rec[3] = (unsigned char)((rv >> 8) & 0xff);
+                    }
+                    if (*p == ',')
+                        p++;
+                    else
+                        break;
+                }
+            } else if (!strncmp(a, "s0=", 3) || !strncmp(a, "s1=", 3) ||
+                       !strncmp(a, "s2=", 3)) {
+                int cat = a[1] - '0';
+                const char *p = a + 3;
+
+                while (*p) {
+                    int sid = (int)strtol(p, (char **)&p, 0);
+                    int scnt = 1;
+
+                    if (*p == ':') {
+                        p++;
+                        scnt = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (sid >= 0 && vmax[cat] > 0) {
+                        if (vfill[cat] < vmax[cat] &&
+                            vfill[cat] < 0x100) {
+                            unsigned char *rec =
+                                varr[cat] + vfill[cat] * 0x6a;
+
+                            rec[0] = (unsigned char)(sid & 0xff);
+                            rec[1] = (unsigned char)((sid >> 8) & 0xff);
+                            rec[2] = (unsigned char)(scnt & 0xff);
+                            rec[3] = (unsigned char)((scnt >> 8) & 0xff);
+                            vfill[cat]++;
+                        }
+                    }
+                    if (*p == ',')
+                        p++;
+                    else
+                        break;
+                }
+            }
+        }
+        inven_main_max_size = (unsigned char)vmax[0];
+        inven_stuff_max_size = (unsigned char)vmax[1];
+        inven_card_max_size = (unsigned char)vmax[2];
+        inven_main_cur_size = (unsigned char)vfill[0];
+        inven_stuff_cur_size = (unsigned char)vfill[1];
+        inven_card_cur_size = (unsigned char)vfill[2];
+        if (!vid_set) {
+            fprintf(stderr, "rsum necesita id=\n");
+            return 2;
+        }
+        inven_reset_slot_sum_item_id(vid);
+        printf("sum=");
+        for (v_i = 0; v_i < 8; v_i++) {
+            const unsigned char *rec = &inven_copy_tab[v_i * 0xa];
+            int s = (short)((unsigned)rec[4] | ((unsigned)rec[5] << 8));
+
+            printf(v_i ? ",%d" : "%d", s);
+        }
+        printf("\n");
+        return 0;
+    }
     if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "sort")) {
         /* inven sort [k=v ...] - sortInventory @ELF 0x629d8 (u111).
          * cat= (0..5), cur= (cur_size del inventario del cat) y s=

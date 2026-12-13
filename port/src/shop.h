@@ -224,6 +224,9 @@ struct Shop {
     uint8_t g_10ea4f;            /* cursor sel==otro */
     uint8_t g_10ea50;            /* cursor aux (grid tab1) */
     uint8_t g_10ea51;            /* cursor principal (idx de item) */
+    uint16_t g_10ea52;           /* *(GOT 0x7962c): cantidad de venta del
+                                  * popup multi (sellMultiItemPopupKey
+                                  * @0x2bd24 / Touch @0x2be84, u98) */
     uint8_t g_10eb04_pad;        /* separador (alineacion int) */
     int g_10ea58;                /* *(int*)0x10ea58: puntero de trabajo
                                     (base + idx*0x6a o idx*0x6a + base2) */
@@ -376,10 +379,10 @@ struct Shop {
     int bmk_count;
     void (*draw_sell_multi_popup)(void);     /* bl 0x285dc */
     int dsmp_count;
-    void (*sell_multi_touch)(void);          /* bl 0x2be84 */
-    int smt_count;
-    void (*sell_multi_key)(void);            /* bl 0x2bd24 */
-    int smk_count;
+    int smt_count;                           /* bl 0x2be84 (port real u98:
+                                              * shop_sell_multi_touch) */
+    int smk_count;                           /* bl 0x2bd24 (port real u98:
+                                              * shop_sell_multi_key) */
     int (*get_item_sell_price)(const void *rec);  /* bl 0x63b4c */
     int gisp_count;
     int gisp_last_rec;
@@ -1290,6 +1293,15 @@ void shop_forge_enchant_touch(Shop *s);
  *   r0,#0x1c; movs r1,#0 @0x391d4-6; bl 0x58a20 @0x391d8). SIN
  *   confirm de estado 0x10ea40 (a diferencia de forgeEnchantKey).
  * EXIT @0x391dc: pop {r4, pc}. Hooks NULL = solo registro. */
+/* sellMultiItemPopupKey @ELF 0x2bd24 (u98): gate *(u8*)0x1066f8,
+ * kc = *(int*)0x1066f4, item = *(0x10ea58) ([2] u16 = max),
+ * qty = *(u16*)0x10ea52, tipo tienda = (s8)0x10ea51. */
+void shop_sell_multi_key(Shop *s);
+/* sellMultiItemPopupTouch @ELF 0x2be84 (u98): 6 rects sobre
+ * split = *(int*)0x1ec188 (GOT 0x79210) y ybase = *(int*)0x1ec184
+ * (GOT 0x79214); mismos globals que la Key. */
+void shop_sell_multi_touch(Shop *s);
+
 void shop_forge_melting_key(Shop *s);
 
 /* forgeMeltingTouch @ELF 0x391fc..0x392ca (Ghidra 0x491fc, u19).

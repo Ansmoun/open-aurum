@@ -7659,6 +7659,98 @@ int main(int argc, char **argv)
                            s->rects[i][3]);
                 printf("\n");
             }
+        } else if (!strcmp(fn, "smkey") || !strcmp(fn, "smtouch")) {
+            /* shop smkey/smtouch [k=v ...] - sellMultiItemPopupKey/Touch
+             * @ELF 0x2bd24/0x2be84 (u98). smkey: bkey= kc= qty= imax= id=
+             * a51= price= rem=. smtouch: tx= ty= tst= split= ybase= qty=
+             * imax= id= a51= price= rem=. Salidas: qty final + contadores
+             * de la cadena de venta (gisp/rmm/rem/spif/spt/play). */
+            static unsigned char sm_rec[4];
+            static intptr_t sm_holder;
+            static int sm_price, sm_remret;
+            static const unsigned char *sm_touchrec;
+            int sm_qty = 0, sm_imax = 0, sm_a51 = 0;
+            int tx = 0, ty = 0, tst = 0, sm_split = 0, sm_ybase = 0;
+
+            sm_rec[0] = sm_rec[1] = sm_rec[2] = sm_rec[3] = 0;
+            sm_price = sm_remret = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qty=", 4))
+                    sm_qty = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "imax=", 5))
+                    sm_imax = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "id=", 3))
+                    sm_rec[0] = (unsigned char)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "idh=", 4))
+                    sm_rec[1] = (unsigned char)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a51=", 4))
+                    sm_a51 = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "price=", 6))
+                    sm_price = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "rem=", 4))
+                    sm_remret = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    sm_split = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    sm_ybase = (int)strtol(a + 6, 0, 0);
+            }
+            sm_rec[2] = (unsigned char)(sm_imax & 0xff);
+            sm_rec[3] = (unsigned char)((sm_imax >> 8) & 0xff);
+            sm_holder = (intptr_t)sm_rec;
+            s->item_ptr = (const void *const *)&sm_holder;
+            s->g_10ea51 = (uint8_t)sm_a51;
+            s->g_10ea52 = (uint16_t)sm_qty;
+            s->get_item_sell_price = shop_popup_price;
+            s->remove_item_from_inven_use_idx = shop_popup_rem;
+            shop_popup_price_v = sm_price;
+            shop_popup_remret_v = sm_remret;
+            if (!strcmp(fn, "smkey")) {
+                shop_sell_multi_key(s);
+            } else {
+                *(int *)(enc_tbuf + 0) = tx;
+                *(int *)(enc_tbuf + 4) = ty;
+                enc_tbuf[0x10] = (unsigned char)tst;
+                sm_touchrec = enc_tbuf;
+                s->touch_1066d0 = sm_touchrec;
+                s->ds_split = &sm_split;
+                s->ccp_ybase = &sm_ybase;
+                shop_sell_multi_touch(s);
+            }
+            printf("qty=%u\n", s->g_10ea52);
+            printf("gisp=%d\n", s->gisp_count);
+            printf("rmm=%d,%d,%d\n", s->rmm_count, s->rmm_last_price,
+                   s->rmm_last_flag);
+            printf("rem=%d,%d,%d\n", s->rem_count, s->rem_last_id,
+                   s->rem_last_sort);
+            printf("spif=%d,%d,%d,%d,%d,%d\n", s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            if (!strcmp(fn, "smtouch")) {
+                printf("rects=%d", s->rect_count);
+                for (i = 0; i < s->rect_count &&
+                            i < (int)(sizeof s->rects /
+                                      sizeof s->rects[0]);
+                     i++)
+                    printf(";%d,%d,%d,%d", s->rects[i][0],
+                           s->rects[i][1], s->rects[i][2],
+                           s->rects[i][3]);
+                printf("\n");
+            }
         } else if (!strcmp(fn, "dmelting")) {
             /* shop dmelting [k=v ...] - drawForgeMelting @ELF
              * 0x411b8 (u21; incluye drawDarkBackground @0x401b4).

@@ -803,6 +803,7 @@ static void popup_reset_my_money(Shop *s, int price, int flag)
         s->reset_my_money(price, flag);
 }
 
+static void forge_set_popup_type(Shop *s, int t);
 static void popup_spif(Shop *s, const void *msg, int c);
 static uint8_t popup_check_full(Shop *s, int id, int n);
 static void popup_put_item(Shop *s, int id, int n, int flag);
@@ -853,11 +854,9 @@ void shop_popup(Shop *s, int param)
             if (s->draw_sell_multi_popup)
                 s->draw_sell_multi_popup();
             s->smt_count++;                 /* bl 0x2be84 @0x37b98 */
-            if (s->sell_multi_touch)
-                s->sell_multi_touch();
+            shop_sell_multi_touch(s);       /* port real u98 */
             s->smk_count++;                 /* bl 0x2bd24 @0x37b9c */
-            if (s->sell_multi_key)
-                s->sell_multi_key();
+            shop_sell_multi_key(s);         /* port real u98 */
             return;
         }
     } else if (param == 0) {                /* cmp #0 beq @0x37b6a */
@@ -1034,6 +1033,353 @@ static int popup_remove_item(Shop *s, int id, int n, int sort)
     if (s->remove_item_from_inven_use_idx)
         return s->remove_item_from_inven_use_idx(id, n, sort);
     return 0;
+}
+
+/* ====== sellMultiItemPopupKey @ELF 0x2bd24..0x2be5e (u98) ==============
+ * GOT base 0x79eb4: slots 0x79254 -> 0x1066f8 (bkey, igual que forja),
+ * 0x79258 -> 0x1066f4 (keycode), 0x79624 -> 0x10ea58 (item: [0] = rec,
+ * rec[2] u16 = max), 0x7962c -> 0x10ea52 (u16 qty), 0x796cc ->
+ * 0x10ea51 (tipo tienda, s8). Cadena de venta: getItemSellPrice
+ * @0x63b4c -> resetMyMoney @0x60e54 (r1=0) ->
+ * removeItemFromInvenUseIdx @0x62f88 -> si ret!=0 setPopupInfo
+ * @0x2b334 (0,-1,MSG 1915 @0x75d91,0xfff9d7,-1,1) -> play @0x58a20. */
+void shop_sell_multi_key(Shop *s)
+{
+    const void *item;
+    int item_max;
+    int kc;
+    int qty;
+
+    if (*s->bkey_1066f8 == 0)               /* ldrb @0x2bd2e; beq EXIT
+                                             * @0x2bd32-4 */
+        return;                             /* b 0x2be5e */
+    item = s->item_ptr ? s->item_ptr[0] : NULL;
+                                            /* ldr [r5] @0x2bd3a
+                                             * (r5 = *(0x79624)) */
+    item_max = item ? (int)(((const uint8_t *)item)[2] |
+                            (((const uint8_t *)item)[3] << 8)) : 0;
+                                            /* ldrh [r0,#2] @0x2bd40
+                                             * (r2 = 0 si rec NULL) */
+    kc = *s->keycode_1066f4;                /* ldr [r3] @0x2bd46-8 */
+
+    if (kc == 1 || kc == 0x32) {            /* adds r1,#1; beq @0x2bd48-a
+                                             * (kc==1) y cmp #0x32; beq
+                                             * @0x2bd7e-82 (kc==0x32) */
+        qty = s->g_10ea52;                  /* ldrh [r1] @0x2bd96 */
+        if ((int16_t)qty > 999) {           /* cmp r3,r0(0x3e7); bgt
+                                             * @0x2bd9e-a0 -> 0x2bdb2 */
+            s->g_10ea52 = (uint16_t)item_max;
+            return;                         /* b 0x2be5e @0x2bdb4 */
+        }
+        if ((int16_t)qty + 9 >= (int16_t)item_max) {
+                                            /* adds r3,#9 @0x2bda4;
+                                             * (s16)r2 @0x2bda2-6; cmp;
+                                             * bge @0x2bda8-aa */
+            s->g_10ea52 = (uint16_t)item_max;
+            return;                         /* b 0x2be5e @0x2bdb4 */
+        }
+        s->g_10ea52 = (uint16_t)(qty + 0xa);
+                                            /* adds r4,#0xa; strh
+                                             * @0x2bdac-b0 */
+        return;                             /* b 0x2be5e @0x2bdb0 */
+    }
+    if (kc == -2 || kc == 0x38) {           /* adds r3,#2; beq @0x2bd6c-e
+                                             * (kc==-2) y cmp #0x38; beq
+                                             * @0x2bd8a-e (kc==0x38) */
+        qty = s->g_10ea52;                  /* ldrh @0x2bdba */
+        if ((int16_t)qty > 0xa) {           /* lsls/asrs; cmp #0xa; ble
+                                             * @0x2bdc0-2 */
+            s->g_10ea52 = (uint16_t)(qty - 0xa);
+                                            /* subs r1,#0xa; strh
+                                             * @0x2bdc4-6 */
+            return;                         /* b 0x2be5e @0x2bdc8 */
+        }
+        s->g_10ea52 = 1;                    /* movs r2,#1; strh
+                                             * @0x2bdca-ce */
+        return;                             /* b 0x2be5e @0x2bdce */
+    }
+    if (kc == -3 || kc == 0x34) {           /* adds r1,#3; beq @0x2bd6a
+                                             * (kc==-3) y cmp #0x34; beq
+                                             * @0x2bd74-6 (kc==0x34) */
+        qty = s->g_10ea52;                  /* ldrh @0x2bdd4 */
+        if ((int16_t)qty > 1) {             /* lsls/asrs; cmp #1; bgt
+                                             * @0x2bddc-de */
+            s->g_10ea52 = (uint16_t)(qty - 1);
+                                            /* subs r0,#1 @0x2bdda;
+                                             * strh @0x2bdfa */
+            return;                         /* b 0x2be5e @0x2bdfc */
+        }
+        if ((int16_t)qty != 1)              /* bne EXIT @0x2bde0 */
+            return;                         /* b 0x2be5e */
+        s->g_10ea52 = (uint16_t)item_max;   /* strh r2 @0x2bde2-4
+                                             * (wrap al max) */
+        return;                             /* b 0x2be5e @0x2bde4 */
+    }
+    if (kc == -4 || kc == 0x36) {           /* adds r1,#4; beq @0x2bd52
+                                             * (kc==-4) y cmp #0x36; beq
+                                             * @0x2bd84-6 (kc==0x36) */
+        qty = s->g_10ea52;                  /* ldrh @0x2bdee */
+        if ((int16_t)qty >= (int16_t)item_max) {
+                                            /* cmp r3,r2; bge @0x2bdf4-6 */
+            if ((int16_t)qty != (int16_t)item_max)
+                return;                     /* bne EXIT @0x2bfe00 */
+            s->g_10ea52 = 1;                /* movs r3,#1; strh
+                                             * @0x2be02-4 (wrap a 1) */
+            return;                         /* b 0x2be5e @0x2be06 */
+        }
+        s->g_10ea52 = (uint16_t)(qty + 1);  /* adds r0,#1; strh
+                                             * @0x2bdf8-fa */
+        return;                             /* b 0x2be5e @0x2bdfc */
+    }
+    if (kc == -5 || kc == 0x35) {           /* adds r3,#5; beq @0x2bd60-4
+                                             * (kc==-5) y blt 0x2be08
+                                             * @0x2bd88 (kc==0x35) */
+        {
+            const void *rec = s->item_ptr ? s->item_ptr[0] : NULL;
+                                            /* ldr [r5] @0x2be1c */
+            int price = popup_get_sell_price(s, item);
+                                            /* bl 0x63b4c @0x2be08
+                                             * (r0 = item) */
+            int n = (int16_t)s->g_10ea52;   /* ldrsh [r6] @0x2be14 */
+            int id;
+            int ret;
+
+            popup_reset_my_money(s, price * n, 0);
+                                            /* muls r0,r3,r0 @0x2be16;
+                                             * movs r1,#0 @0x2be0e;
+                                             * bl 0x60e54 @0x2be18 */
+            id = rec ? (int16_t)(((const uint8_t *)rec)[0] |
+                                 (((const uint8_t *)rec)[1] << 8)) : 0;
+                                            /* ldrsh [r3] @0x2be20 */
+            ret = popup_remove_item(s, id, n, (int8_t)s->g_10ea51);
+                                            /* ldrsb [r3] @0x2be2c
+                                             * (slot 0x796cc);
+                                             * bl 0x62f88 @0x2be2e */
+            if (ret != 0)                   /* cmp r0,#0; beq @0x2be32-4 */
+                popup_spif(s, msg_vendido, SPIF_C_OK);
+                                            /* 0x2be36-48: (0,-1,MSG
+                                             * 1915 @0x75d91,0xfff9d7,
+                                             * -1,1) bl 0x2b334
+                                             * @0x2be48 */
+        }
+        do_play(s, 0x1b, 0);                /* movs r0,#0x1b @0x2be4c;
+                                             * movs r1,#0 @0x2be58;
+                                             * bl 0x58a20 @0x2be5a */
+        return;                             /* b 0x2be5e @0x2be5c */
+    }
+    if (kc == 0x30 || kc == -0x10) {        /* cmp #0x30; beq @0x2bd7a-c
+                                             * (kc==0x30) y adds r2,#0x10;
+                                             * bne EXIT @0x2bd58-5c
+                                             * (kc==-0x10) */
+        forge_set_popup_type(s, 0);         /* movs r0,#0 @0x2be50;
+                                             * bl 0x29e14 @0x2be52 */
+        do_play(s, 0x1c, 0);                /* movs r0,#0x1c @0x2be56;
+                                             * movs r1,#0 @0x2be58;
+                                             * bl 0x58a20 @0x2be5a */
+        return;                             /* b 0x2be5e @0x2be5c */
+    }
+    return;                                 /* b 0x2be5e @0x2bd64/70/7c/8c */
+}
+
+/* ====== sellMultiItemPopupTouch @ELF 0x2be84..0x2c042 (u98) ============
+ * Mismos globals que la Key. 6 rects con closePointToRect @0x22fac
+ * (w/h por stack): R1 (split-0x1e, ybase-0x32, 0x3c, 0x3c) qty+10;
+ * R2 (split-0x1e, ybase+0xa, 0x3c, 0x28) qty-10; R3 (split-0x5a,
+ * ybase-0x14, 0x3c, 0x3c) qty-1; R4 (split+0x1e, ybase-0x14, 0x3c,
+ * 0x3c) qty+1; R5 (split-0x28, ybase+0x36, 0x50, 0x23) VENDER;
+ * R6 (split+0x5f, ybase-0x5f, 0x28, 0x28) cerrar (setPopupType(0) +
+ * play(0x1c)). El ret de R4 queda en [sp,#8] y se reusa como idx del
+ * ldrsh [r4,r1] @0x2bfda y como a0 del setPopupInfo @0x2c00a (siempre
+ * 0 en la practica: R4 y R5 son disjuntos). */
+void shop_sell_multi_touch(Shop *s)
+{
+    const void *item;
+    int item_max;
+    int split = s->ds_split ? *s->ds_split : 0;
+                                            /* *(int*)*(0x79210)
+                                             * @0x2be94-8 -> [sp,#0x10];
+                                             * sustitucion NULL del port */
+    int ybase = s->ccp_ybase ? *s->ccp_ybase : 0;
+                                            /* *(int*)*(0x79214)
+                                             * @0x2be9a-e -> [sp,#0x14] */
+    int tx, ty;
+    int res4;
+
+    if (s->touch_1066d0 == NULL)
+        return;                             /* AVISO: slot siempre
+                                             * valido */
+    tx = (int)((const uint32_t *)s->touch_1066d0)[0];
+                                            /* getTouchEvent bl 0x22e24
+                                             * @0x2be88; ldr [r4]
+                                             * @0x2bebe */
+    ty = (int)((const uint32_t *)s->touch_1066d0)[1];
+                                            /* ldr [r4,#4] @0x2bec0 */
+    if (s->touch_1066d0[0x10] != 0)         /* readyTouchPress bl
+                                             * 0x22d60 @0x2bea2; cmp;
+                                             * bne @0x2bea6-aa */
+        return;                             /* b 0x2c040 */
+    item = s->item_ptr ? s->item_ptr[0] : NULL;
+                                            /* ldr [r6] @0x2beb0-2
+                                             * -> [sp,#0xc] */
+    item_max = item ? (int)(((const uint8_t *)item)[2] |
+                            (((const uint8_t *)item)[3] << 8)) : 0;
+                                            /* ldrh [r1,#2] @0x2beb8-ba */
+
+    if (shop_touch_in_box(s, tx, ty, split - 0x1e, ybase - 0x32,
+                          0x3c, 0x3c) != 0) {
+                                            /* Rect1 bl 0x22fac
+                                             * @0x2bed2 */
+        int qty = s->g_10ea52;              /* ldrh [r2] @0x2bee0 */
+
+        if ((int16_t)qty > 999) {           /* cmp r3,r1(0x3e7); bgt
+                                             * @0x2bee8-ea -> 0x2befe */
+            s->g_10ea52 = (uint16_t)item_max;
+                                                /* ldrh [sp,#0xc]
+                                                 * @0x2bf00-4; strh */
+            return;                         /* b 0x2c040 @0x2bf06 */
+        }
+        if ((int16_t)qty + 9 >= (int16_t)item_max) {
+                                            /* adds r3,#9 @0x2beee;
+                                             * (s16)r5 @0x2bef0-2; cmp;
+                                             * bge @0x2bef4-6 */
+            s->g_10ea52 = (uint16_t)item_max;
+            return;                         /* b 0x2c040 @0x2bf06 */
+        }
+        s->g_10ea52 = (uint16_t)(qty + 0xa);
+                                            /* adds r0,#0xa; strh
+                                             * @0x2bef8-fa */
+        return;                             /* b 0x2c040 @0x2befc */
+    }
+    if (shop_touch_in_box(s, tx, ty, split - 0x1e, ybase + 0xa,
+                          0x3c, 0x28) != 0) {
+                                            /* Rect2 bl 0x22fac
+                                             * @0x2bf18: r3=[sp,#0x14]
+                                             * +0xa @0x2bf10; [sp+4]=0x28
+                                             * @0x2bf0c; [sp]=r7=0x3c
+                                             * @0x2bf16 */
+        int qty = s->g_10ea52;              /* ldrh @0x2bf24 */
+
+        if ((int16_t)qty > 0xa) {           /* lsls/asrs; cmp #0xa; ble
+                                             * @0x2bf2a-c */
+            s->g_10ea52 = (uint16_t)(qty - 0xa);
+                                            /* subs r1,#0xa; strh
+                                             * @0x2bf2e-30 */
+            return;                         /* b 0x2c040 @0x2bf32 */
+        }
+        s->g_10ea52 = 1;                    /* movs r2,#1; strh
+                                             * @0x2bf34-6 */
+        return;                             /* b 0x2c040 @0x2bf38 */
+    }
+    if (shop_touch_in_box(s, tx, ty, split - 0x5a, ybase - 0x14,
+                          0x3c, 0x3c) != 0) {
+                                            /* Rect3 bl 0x22fac
+                                             * @0x2bf4c */
+        int qty = s->g_10ea52;              /* ldrh @0x2bf58 */
+
+        if ((int16_t)qty > 1) {             /* lsls/asrs; cmp #1; ble
+                                             * @0x2bf5e-60 */
+            s->g_10ea52 = (uint16_t)(qty - 1);
+                                            /* subs r1,#1; strh
+                                             * @0x2bf62-4 */
+            return;                         /* b 0x2c040 @0x2bf66 */
+        }
+        if ((int16_t)qty != 1)              /* bne 0x2c040 @0x2bf6a */
+            return;                         /* b 0x2c040 */
+        s->g_10ea52 = (uint16_t)item_max;   /* ldrh [sp+0xc]; strh
+                                             * @0x2bf6c-72 (wrap al max,
+                                             * como R1) */
+        return;                             /* b 0x2c040 @0x2bf74 */
+    }
+    res4 = shop_touch_in_box(s, tx, ty, split + 0x1e, ybase - 0x14,
+                             0x3c, 0x3c);
+                                            /* Rect4 bl 0x22fac
+                                             * @0x2bf84; str r0,[sp,#8]
+                                             * @0x2bf88 */
+    if (res4 != 0) {                        /* cmp r0,#0; beq @0x2bf8a-c */
+        int qty = s->g_10ea52;              /* ldrh @0x2bf94 */
+
+        if ((int16_t)qty < (int16_t)item_max) {
+                                            /* (s16)r5 vs (s16)r0;
+                                             * cmp; bge @0x2bf9e-a0 */
+            s->g_10ea52 = (uint16_t)(qty + 1);
+                                            /* adds r0,#1; strh
+                                             * @0x2bfa2-4 */
+            return;                         /* b 0x2c040 @0x2bfa6 */
+        }
+        if ((int16_t)qty != (int16_t)item_max)
+            return;                         /* bne 0x2c040 @0x2bfaa */
+        s->g_10ea52 = 1;                    /* movs r3,#1; strh
+                                             * @0x2bfac-ae (wrap a 1) */
+        return;                             /* b 0x2c040 @0x2bfb0 */
+    }
+    if (shop_touch_in_box(s, tx, ty, split - 0x28, ybase + 0x36,
+                          0x50, 0x23) != 0) {
+                                            /* Rect5 bl 0x22fac
+                                             * @0x2bfc6; r7 = ret-0
+                                             * @0x2bfca */
+        const void *rec = s->item_ptr ? s->item_ptr[0] : NULL;
+                                            /* ldr [r6] @0x2bfcf */
+        int price = popup_get_sell_price(s, rec);
+                                            /* bl 0x63b4c @0x2bfd0 */
+        int r4idx = res4;                   /* ldr r1,[sp,#8] @0x2bfdc
+                                             * (idx del ldrsh, 0 en la
+                                             * practica) */
+        int n = (r4idx == 0) ? (int16_t)s->g_10ea52 : 0;
+                                            /* ldrsh [r4,r1] @0x2bfda
+                                             * (idx=1 leeria 0x10ea54;
+                                             * inalcanzable: R4/R5
+                                             * disjuntos) */
+        int id;
+        int ret;
+
+        popup_reset_my_money(s, price * n, 0);
+                                            /* muls r0,r3,r0 @0x2bfde;
+                                             * movs r1,#0 @0x2bfd8;
+                                             * bl 0x60e54 @0x2bfe0 */
+        id = rec ? (int16_t)(((const uint8_t *)rec)[0] |
+                             (((const uint8_t *)rec)[1] << 8)) : 0;
+                                            /* ldrsh [r3] @0x2bfe8 */
+        ret = popup_remove_item(s, id,
+                                (int16_t)s->g_10ea52,
+                                            /* ldrsh [r4,r3] con r3=0
+                                             * @0x2bfec */
+                                (int8_t)s->g_10ea51);
+                                            /* ldrsb [r3] @0x2bff4
+                                             * (slot 0x796cc);
+                                             * bl 0x62f88 @0x2bff6 */
+        if (ret != 0) {                     /* cmp r0,#0; beq @0x2bffa-c */
+            s->spif_count++;                /* bl 0x2b334 @0x2c010 con
+                                             * r0 = [sp,#8] = ret R4 */
+            s->spif_last_a = res4;          /* ldr r0,[sp,#8] @0x2c00a
+                                             * (0 en la practica) */
+            s->spif_last_msg = MSG_VENDIDO; /* str 0x75d91 @0x2bffe-8 */
+            s->spif_last_c = SPIF_C_OK;     /* movs r3,#1 @0x2c000;
+                                             * rsbs r1,#0; [sp+4]=1 */
+            s->spif_last_d = -1;
+            s->spif_last_e = 1;
+            if (s->set_popup_info)
+                s->set_popup_info(res4, -1, msg_vendido, SPIF_C_OK,
+                                  -1, 1);
+        }
+        do_play(s, 0x1b, 0);                /* movs r0,#0x1b @0x2c014;
+                                             * movs r1,#0 @0x2c016;
+                                             * bl 0x58a20 @0x2c018 */
+        return;                             /* b 0x2c040 @0x2c03c */
+    }
+    if (shop_touch_in_box(s, tx, ty, split + 0x5f, ybase - 0x5f,
+                          0x28, 0x28) != 0) {
+                                            /* Rect6 bl 0x22fac
+                                             * @0x2c02a (tx/ty via ldm
+                                             * r4! @0x2c01e); r7 = 0
+                                             * aqui (ret-0 de R5) */
+        forge_set_popup_type(s, 0);         /* adds r0,r7 (0) @0x2c032;
+                                             * bl 0x29e14 @0x2c034 */
+        do_play(s, 0x1c, 0);                /* movs r0,#0x1c @0x2c038;
+                                             * adds r1,r7 (0) @0x2c03a;
+                                             * bl 0x58a20 @0x2c03c */
+        return;                             /* b 0x2c040 @0x2c03e */
+    }
+    return;                                 /* b 0x2c040 @0x2bf12/42/6e/... */
 }
 
 /* ===================== drawShopInventory @0x46304 =====================

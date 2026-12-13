@@ -588,3 +588,26 @@ void boot_reenter_title(Boot *b)
 }
 
 int boot_finished(const Boot *b) { return b->finished; }
+
+/* setProcessTime @ELF 0x61d9c..0x61dae (Ghidra 0x71d9c): bl 0x6c050
+ * (reloj 64-bit: r0 = lo, r1 = hi) + r3 = *(GOT 0x795d8, W @0x61db0
+ * -> record del tiempo); str r0,[r3] + str r1,[r3,#4]: rec[0] = lo,
+ * rec[1] = hi. El port recibe el reloj como argumento (el callee real
+ * lee el reloj del sistema) y el record como array de 2 int32. */
+void boot_set_process_time(int32_t *rec, int32_t now_lo, int32_t now_hi)
+{
+    rec[0] = now_lo;
+    rec[1] = now_hi;
+}
+
+/* getProcessTime @ELF 0x61db4..0x61dd2 (Ghidra 0x71db4): bl 0x6c050
+ * (now en r0:r1); r2 = rec[0], r3 = rec[1]; subs r4,r4,r2 + sbcs r5,r3
+ * (resta 64-bit now - rec); asrs r3,r5,#31 + mvns r1,r3 + asrs r2,#31:
+ * devuelve -1 si el bit 63 de la resta es 0 (now >= rec, timer cumplido)
+ * y 0 si es 1 (now < rec). */
+int boot_get_process_time(const int32_t *rec, int32_t now_lo, int32_t now_hi)
+{
+    uint64_t now = ((uint64_t)(uint32_t)now_hi << 32) | (uint32_t)now_lo;
+    uint64_t t0 = ((uint64_t)(uint32_t)rec[1] << 32) | (uint32_t)rec[0];
+    return (int64_t)(now - t0) >= 0 ? -1 : 0;
+}

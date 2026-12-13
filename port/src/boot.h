@@ -64,4 +64,12 @@ int boot_golden_load_status(const char *assets_root, Canvas *vp, int paso,
  * total" por frame. */
 void boot_golden_run_load(const char *assets_root, int load_type, int frames);
 
+/* setProcessTime @0x61d9c: guarda el reloj 64-bit del sistema (en el
+ * original bl 0x6c050; el port lo recibe como argumento) en rec[0]=lo,
+ * rec[1]=hi (record via GOT 0x795d8). getProcessTime @0x61db4: resta
+ * 64-bit now - rec (subs + sbcs) y devuelve -1 si now >= rec (bit 63
+ * de la resta en 0) y 0 si now < rec. */
+void boot_set_process_time(int32_t *rec, int32_t now_lo, int32_t now_hi);
+int boot_get_process_time(const int32_t *rec, int32_t now_lo, int32_t now_hi);
+
 #endif

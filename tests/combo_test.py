@@ -262,6 +262,18 @@ def set_button_ui_info_by_box_info(box, btn, x, w, h, a5):
     btn[8] = s32(t & 0xffffffff)
 
 
+def process_time_pair(now_lo, now_hi, t0_lo, t0_hi):
+    # setProcessTime @0x61d9c (boot.c): rec[0] = t0 lo, rec[1] = t0 hi.
+    # getProcessTime @0x61db4: resta 64-bit now - rec (subs + sbcs);
+    # devuelve -1 si el bit 63 de la resta es 0 (now >= rec), 0 si no.
+    rec0 = s32(t0_lo & 0xffffffff)
+    rec1 = s32(t0_hi & 0xffffffff)
+    a = ((now_hi & 0xffffffff) << 32) | (now_lo & 0xffffffff)
+    b = ((t0_hi & 0xffffffff) << 32) | (t0_lo & 0xffffffff)
+    d = (a - b) & 0xffffffffffffffff
+    return (-1 if (d >> 63) == 0 else 0), rec0, rec1
+
+
 def is_portal_unit(idx):
     # isThisPortalUnit @0x5b804 (minimap.c): entrada (short)u[2] via ldrsh;
     # literal @0x5b848 = 0x10f (271). Las restas se comparan sin signo
@@ -1549,7 +1561,8 @@ def check(name, fn, env, extra=None):
                    "eumapid", "csize", "cscale", "sdir",
                    "imax", "iid", "iwsid", "gidx", "gflag", "ipuidx",
                    "rmmmon", "rmmamt", "rmmflg", "uix", "uiy", "uiw",
-                   "uih", "ubx", "ubw", "ubh", "uba5", "uba6"):
+                   "uih", "ubx", "ubw", "ubh", "uba5", "uba6",
+                   "ptlo", "pthi", "pt0lo", "pt0hi"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1728,6 +1741,11 @@ def check(name, fn, env, extra=None):
                                 extra.get("uba5", 0),
                                 extra.get("uba6", 0))
         env.lines.append("BTN " + " ".join(str(v) for v in btn))
+    elif fn == "ppt":
+        r, rec0, rec1 = process_time_pair(
+            extra["ptlo"], extra["pthi"],
+            extra["pt0lo"], extra["pt0hi"])
+        env.lines.append("PPT %d %d %d" % (r, rec0, rec1))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -2926,6 +2944,27 @@ def main():
     check("sbbb_neg", "sbbb", ComboEnv(),
           {"uix": -30, "uiy": -50, "uiw": -70, "uih": -90,
            "uba5": -2, "uba6": -4})
+
+    # 78. setProcessTime/getProcessTime @0x61d9c/0x61db4 (golden u85):
+    #     op ppt. Resta 64-bit (subs + sbcs); -1 si now >= rec, 0 si no.
+    check("ppt_iguales", "ppt", ComboEnv(),
+          {"ptlo": 1000, "pthi": 0, "pt0lo": 1000, "pt0hi": 0})
+    check("ppt_despues", "ppt", ComboEnv(),
+          {"ptlo": 1500, "pthi": 0, "pt0lo": 1000, "pt0hi": 0})
+    check("ppt_antes", "ppt", ComboEnv(),
+          {"ptlo": 900, "pthi": 0, "pt0lo": 1000, "pt0hi": 0})
+    check("ppt_cruce_hi", "ppt", ComboEnv(),
+          {"ptlo": 100, "pthi": 1, "pt0lo": 0xffffffff, "pt0hi": 0})
+    check("ppt_hi_igual", "ppt", ComboEnv(),
+          {"ptlo": 5, "pthi": 2, "pt0lo": 5, "pt0hi": 2})
+    check("ppt_hi_menor", "ppt", ComboEnv(),
+          {"ptlo": 0, "pthi": 1, "pt0lo": 0, "pt0hi": 2})
+    check("ppt_neg_now", "ppt", ComboEnv(),
+          {"ptlo": -1, "pthi": -1, "pt0lo": -1, "pt0hi": -1})
+    check("ppt_neg_a_pos", "ppt", ComboEnv(),
+          {"ptlo": 0, "pthi": 0, "pt0lo": -1, "pt0hi": -1})
+    check("ppt_wrap64", "ppt", ComboEnv(),
+          {"ptlo": 0, "pthi": -0x80000000, "pt0lo": 1, "pt0hi": 0x7fffffff})
 
     print("---")
     if FAILS:

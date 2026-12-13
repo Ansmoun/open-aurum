@@ -1,6 +1,19 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u83 COMPLETADA - port+golden resetMyMoney @0x60e54
+Unidad actual: u84 COMPLETADA - golden helpers UI de ingamemenu.c
+(setBoxUIInfo @0x28cd0, setButtonUIBaseInfo @0x28d00,
+setButtonUIInfoByBoxInfo @0x28d2c, ya porteado 1:1 como statics):
+hechos publicos ingamemenu_set_{box_ui_info,button_ui_base_info,
+button_ui_info_by_box_info} + getters nuevos
+ingamemenu_get_{box,button}_ui_info (asm @0x28cf4/0x28d64, puntero
+del record) + declaraciones en ingamemenu.h; call sites internos
+renombrados. Ops combo sbui (setBoxUIInfo + setButtonUIInfoByBoxInfo,
+imprime BOX 6 + BTN 9 via getters) y sbbb (setButtonUIBaseInfo) en
+main.c + espejos (asrs aritmeticos, muls con wrap 32 bits) + 9 casos
+en tests/combo_test.py (269 checks). Suite 0 FALLA; make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 409 con golden (+3).
+
+Anterior: u83 COMPLETADA - port+golden resetMyMoney @0x60e54
 (shop.c): funcion nueva shop_reset_my_money 1:1 (delta del dinero
 global GOT 0x79380: flag == 0 -> money += price con techo 2000000000
 (W @0x60e7c); flag != 0 -> money -= price con suelo 0; adds/subs

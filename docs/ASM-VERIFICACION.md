@@ -39,7 +39,7 @@ Leyenda de verificación:
 | PAPERDOLL/OBJETOS ESCENA | 13 | 11 | 2 | 74 | 0 |
 | HUD/UI COMUN | 34 | 23 | 11 | 24 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 8 | 3 | 5 | 13 | 0 |
-| LOOP PRINCIPAL/JUEGO | 27 | 10 | 17 | 13 | 0 |
+| LOOP PRINCIPAL/JUEGO | 27 | 12 | 15 | 13 | 0 |
 | BOOT/MENU/FLUJO | 8 | 2 | 6 | 6 | 0 |
 | AUDIO/VIBRACION | 11 | 3 | 8 | 14 | 0 |
 | TEXTO/FUENTE | 9 | 8 | 1 | 8 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **409** | **137** | | **165** |
+| **TOTAL** | **546** | **411** | **135** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -544,14 +544,14 @@ Leyenda de verificación:
 | 0x4f75c | 0x5f75c | `gamePlayingKeyPressed` | keyevt.c, keyevt.h | 1:1 | - |
 | 0x47274 | 0x57274 | `gamePlayingKeyReleased` | keyevt.c, keyevt.h | 1:1 | - |
 | 0x55f80 | 0x65f80 | `gamePlayingPaint` | hud.c, hud.h, levelup.h … | 1:1+golden | levelup_golden.c |
-| 0x61db4 | 0x71db4 | `getProcessTime` | boot.c, boot.h | 1:1 | - |
+| 0x61db4 | 0x71db4 | `getProcessTime` | boot.c, boot.h | 1:1+golden | combo_test.py |
 | 0x225b0 | 0x325b0 | `initFunction` | mystat.h | 1:1 | - |
 | 0x536c8 | 0x636c8 | `initGamePlaying` | boot.c, quest.c, quest.h … | 1:1+golden | bootload_test.py, quest_golden.c |
 | 0x230e4 | 0x330e4 | `paintGame` | boot.h | 1:1 | - |
 | 0x22ec4 | 0x32ec4 | `paintGame2` | audio.h, boot.c, boot.h … | 1:1 | - |
 | 0x262ec | 0x362ec | `runResult` | event.c, event.h, levelup.h … | 1:1+golden | event_test.py, levelup_golden.c, mapsweep_golden.c, quest_test.py |
 | 0x23e78 | 0x33e78 | `setDrawLimit` | camera.c, camera.h, main.c … | 1:1+golden | camera_test.py, questmenu_test.py |
-| 0x61d9c | 0x71d9c | `setProcessTime` | boot.c | 1:1 | - |
+| 0x61d9c | 0x71d9c | `setProcessTime` | boot.c | 1:1+golden | combo_test.py |
 | 0x27c10 | 0x37c10 | `setProcessingType` | popup.c, popup.h | 1:1 | - |
 | 0x22934 | 0x32934 | `startGameInit` | boot.c, boot.h | 1:1 | - |
 | 0x230d8 | 0x330d8 | `updateGame` | boot.h, rayapp.c | 1:1+golden | dlgkey_test.py, kill_golden.c, zone_golden.c, zone_test.py |

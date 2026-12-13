@@ -34,20 +34,20 @@ static void set_unit_direction(unsigned char *u, int dir)
     u[0x97] = (unsigned char)dir;
 }
 
-/* decideRunByRandomRate @0x7bb80: consume el RNG SIEMPRE (fiel al asm,
- * mismo patron que combat_decide_run_by_random_rate). */
+/* decideRunByRandomRate @0x6bb80 (ELF): UNA sola llamada getRandom(10000); el
+ * resto del rate logic decide con ese valor (asm @0x6bb86, bl 0x6baf4). */
 static int decide_run(EnemyAIEnv *env, int rate)
 {
     if (!env->rand_less)
         return 0;
-    env->rand_less(10000);
+    int v = env->rand_less(10000);
     if (rate <= 0)
         return 0;
-    if (rate >= 0x65)
+    if (rate > 100)
         return 1;
     if (100 % rate == 0)
-        return env->rand_less(10000) % (100 / rate) == 0;
-    return env->rand_less(10000) % 100 < rate;
+        return v % (100 / rate) == 0;
+    return v % 100 < rate;
 }
 
 static void set_status(EnemyAIEnv *env, unsigned char *u, int st)
@@ -413,16 +413,17 @@ static int map_type_of(const EnemyAIEnv *env)
 /* updateEnemyUnitCommon @0x64260. */
 void enemyai_update(EnemyAIEnv *env, unsigned char *u)
 {
-    if (!u[0xd8])
-        return;
     const UnitPoolEnv *pool = env->pool;
 
-    /* veneno: frame % 5 == 0 y u[0x2e] > 0 */
-    if (u[0x96] != 4 && rd_s16(u, 0xac) % 5 == 0 && u[0x2e] > 0) {
-        *(int *)(u + 0x1c) -= (int)u[0x2e];
+    /* veneno: frame % 5 == 0 y (signed char)u[0x2e] > 0 (asm @0x5428c:
+     * lsls/asrs r3 sobre u[0x2e] y ble; DMG value = (signed char)u[0x2e]). */
+    if (u[0x96] != 4 && rd_s16(u, 0xac) % 5 == 0 &&
+        (int)(signed char)u[0x2e] > 0) {
+        *(int *)(u + 0x1c) -= (int)(signed char)u[0x2e];
         if (env->set_damage_print)
             env->set_damage_print(env, 0, *(short *)(u + 0x92),
-                                  *(short *)(u + 0x94), 0);
+                                  *(short *)(u + 0x94),
+                                  (int)(signed char)u[0x2e]);
         if (*(int *)(u + 0x1c) < 1) {
             u[0x1c] = 0;
             u[0x1d] = 0;
@@ -553,7 +554,7 @@ void enemyai_update(EnemyAIEnv *env, unsigned char *u)
             *env->boss_out = 0;
         if (env->set_damage_print)
             env->set_damage_print(env, 8, *(short *)(u + 0x92),
-                                  *(short *)(u + 0x94), 0);
+                                  *(short *)(u + 0x94), 8);
         if (env->particle)
             env->particle(*(short *)(u + 0x92),
                           *(short *)(u + 0x94) - 0x28, 1, 3, 0);

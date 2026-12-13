@@ -104,6 +104,34 @@ def eai_tdir1(dx, dy):
     return 7 if dy > 0 else (6 if dy == 0 else 5)
 
 
+def eai_tdir_u(a, b):
+    # getTargetDirectionU @0x70d3c (combat.c:263).
+    dx = (s16(struct.unpack_from("<H", b, 0x92)[0]) -
+          s16(struct.unpack_from("<H", a, 0x92)[0]))
+    dy = (s16(struct.unpack_from("<H", b, 0x94)[0]) -
+          s16(struct.unpack_from("<H", a, 0x94)[0]))
+    ax, ay = abs(dx), abs(dy)
+    r = 4
+    if ax < ay:
+        a_true = True
+    else:
+        r = 6
+        if dx < 1:
+            r = 2
+            a_true = True
+        else:
+            a_true = False
+    if a_true:
+        if ay < ax:
+            b_true = True
+        else:
+            r = 0
+            b_true = dy < 1
+        if b_true:
+            r = 4
+    return r
+
+
 MINI_DIR_TABLE = [1, 2, 2, 2, 3]  # @ELF 0x778f4
 
 
@@ -149,6 +177,9 @@ class ComboEnv:
         struct.pack_into("<H", self.u, 0xa2, 0xffff)
         struct.pack_into("<H", self.u, 0xa4, 0xffff)
         struct.pack_into("<H", self.u, 0xb4, 0)
+        # mystat_set_my_stat(u, 0) del init real: hp 0x95 y velocidad 8.
+        struct.pack_into("<i", self.u, 0x1c, 0x95)
+        self.u[0x83] = 8
         self.px = 10 * 18 + 9            # c_otp(10) = 189
         self.py = 10 * 18 + 9
         self.dir = 0
@@ -192,6 +223,10 @@ class ComboEnv:
         self.dir_tbl = bytearray(DIR_N)
         self.t12 = bytearray(SKILL_DESC)
         self.lcg = 0x1234              # skm48_get_random (driver)
+        self.us_lcg = 1                # unitstat_hooks.rng (driver, seed 1)
+        self.emapid = 0                # cur_map_id del EnemyAIEnv
+        self.emap = bytearray(0x30)    # map_data (records 0x24, tipo en +0)
+        self.eai_boss = -1             # boss_out del EnemyAIEnv
         self.lines = []
 
     # --- record 0x1e0 del lider ---
@@ -794,9 +829,8 @@ class ComboEnv:
             else:
                 if not bvar:
                     return 1
-        # decideRunByRandomRate(0x32): consume RNG siempre; 50% con 2 llamadas.
-        self.eai_rand_less(10000)
-        return 1 if self.eai_rand_less(10000) % 2 == 0 else -1
+        # decideRunByRandomRate(0x32): UNA llamada RNG (asm @0x6bb86).
+        return 1 if self.eai_decide_run(0x32) else -1
 
     def eai_set_new_free_move(self, u):
         # setNewFreeMove @0x59370 (enemyai.c).
@@ -980,6 +1014,248 @@ class ComboEnv:
         struct.pack_into("<H", u, 0xd6, 0xffff)
         u[0xd5] = 0xff
 
+    def eai_decide_run(self, rate):
+        # decideRunByRandomRate @0x6bb80 (ELF): UNA llamada getRandom(10000);
+        # el resto del rate logic decide con ese valor (asm @0x6bb86).
+        v = self.eai_rand_less(10000)
+        if rate <= 0:
+            return 0
+        if rate > 100:
+            return 1
+        if 100 % rate == 0:
+            return 1 if v % (100 // rate) == 0 else 0
+        return 1 if v % 100 < rate else 0
+
+    def us_rng(self, rate):
+        # unitstat_rng del driver: LCG seed 1 + rate logic de
+        # decideRunByRandomRate (una llamada, v = (lcg>>16) % 10000).
+        self.us_lcg = (self.us_lcg * 1103515245 + 12345) & 0xFFFFFFFF
+        v = (self.us_lcg >> 16) % 10000
+        if rate <= 0:
+            return 0
+        if rate > 100:
+            return 1
+        if 100 % rate == 0:
+            return 1 if v % (100 // rate) == 0 else 0
+        return 1 if v % 100 < rate else 0
+
+    def eai_set_unit_status(self, u, st):
+        # setUnitStatus @0x68df0 (unitstat.c) con hooks del driver
+        # (is_hero -> 1, rng = decideRunByRandomRate; sin linea STATUS:
+        # cli_eai_set_status es silencioso).
+        if u[0x96] != (st & 0xff):
+            struct.pack_into("<H", u, 0xac, 0)
+        u[0x96] = st & 0xff
+        if st == 5:
+            if s16(struct.unpack_from("<H", u, 0xac)[0]) == 0:
+                b = u[0xc9]
+                if b != 2 and b != 4:
+                    u[0xca] = b
+                    struct.pack_into("<i", u, 0xd0,
+                                     struct.unpack_from("<i", u, 0xcc)[0])
+                    if b < 8:
+                        mask = 1 << b
+                        if mask & 0xb9:
+                            u[0xc9] = 4
+                            struct.pack_into("<i", u, 0xcc, 0xFFFFFF)
+                        elif mask & 6:
+                            u[0xc9] = 2
+                            struct.pack_into("<i", u, 0xcc, 10)
+            return
+        if st < 6:
+            if st != 4:
+                return
+        elif st != 0xb:
+            if st != 0x2d:
+                return
+            if struct.unpack_from("<i", u, 0xcc)[0] == 0xFFFFFF:
+                u[0xc9] = 0
+            return
+        if u[0x96] == 4 and u[0x12] == 10 and self.us_rng(0x5a):
+            u[0x14] = 0
+
+    def eai_get_enemy_type(self, u):
+        # getEnemyType @0x5b44c (unitpool.c): tabla @0x778e7.
+        tab = [0, 0, 0, 1, 1, 1, 2, 4, 0, 3, 3]
+        return -1 if u[0x12] > 0xa else tab[u[0x12]]
+
+    def eai_close_p(self, a, b, range2):
+        # closeUnitBetweenP @0x57ae8 (enemyai.c).
+        dx = (s16(struct.unpack_from("<H", a, 0x92)[0]) -
+              s16(struct.unpack_from("<H", b, 0x92)[0]))
+        dy = (s16(struct.unpack_from("<H", a, 0x94)[0]) -
+              s16(struct.unpack_from("<H", b, 0x94)[0]))
+        return ((dx * dx + dy * dy) & 0xFFFFFFFF) <= (range2 & 0xFFFFFFFF)
+
+    def eai_search_target(self, u, range2):
+        # searchAndSetEnemyTarget @0x57b80 (enemyai.c), mode 1.
+        a6 = s16(struct.unpack_from("<H", u, 0xa6)[0])
+        if a6 == 0:
+            count = s8(self.counts[1])
+            lst = self.unit_index[0x28:]
+        elif a6 == 1:
+            count = s8(self.counts[0])
+            lst = self.unit_index[:0x28]
+        else:
+            count = 0
+            lst = []
+        best = 0xf4240
+        best_i = -1
+        for i in range(count):
+            t = self.units[lst[i]]
+            if t[0x96] == 4:
+                continue
+            d2 = ((s16(struct.unpack_from("<H", u, 0x92)[0]) -
+                   s16(struct.unpack_from("<H", t, 0x92)[0])) ** 2 +
+                  (s16(struct.unpack_from("<H", u, 0x94)[0]) -
+                   s16(struct.unpack_from("<H", t, 0x94)[0])) ** 2) & 0xFFFFFFFF
+            if d2 < best:
+                best = d2
+                best_i = i
+        if best > (range2 & 0xFFFFFFFF) or best_i < 0:
+            return 0
+        struct.pack_into("<H", u, 0xa0, 1)
+        struct.pack_into("<H", u, 0xa2,
+                         self.units[lst[best_i]][0] & 0xffff)
+        struct.pack_into("<H", u, 0xb4, 0)
+        if a6 == 1:
+            return 0 if self.eai_get_enemy_type(u) == 4 else 1
+        return 1
+
+    def eai_eupd(self, u, e_range, eualen):
+        # updateEnemyUnitCommon @0x64260 (ELF 0x54260; sin gate 0xd8: el
+        # caller original updateEnemyParty tampoco lo comprueba).
+        units = self.units
+        mtype = s16(struct.unpack_from("<H", self.emap,
+                                       self.emapid * 0x24)[0])
+
+        def s16r(rec, off):
+            return s16(struct.unpack_from("<H", rec, off)[0])
+
+        if u[0x96] != 4 and s16r(u, 0xac) % 5 == 0 and s8(u[0x2e]) > 0:
+            poi = s8(u[0x2e])
+            hp = struct.unpack_from("<i", u, 0x1c)[0] - poi
+            struct.pack_into("<i", u, 0x1c, hp)
+            self.lines.append("DMG 0 %d %d %d" %
+                              (s16r(u, 0x92), s16r(u, 0x94), poi))
+            if hp < 1:
+                struct.pack_into("<i", u, 0x1c, 0)
+                self.lines.append("REWARD %d" % u[0])
+                self.lines.append("EVENT 2 11 7 %d" % s16r(u, 2))
+                self.eai_set_unit_status(u, 4)
+
+        if u[0x96] != 4:
+            if u[0xd5] < 0x80:
+                u[0xd5] = (u[0xd5] - 1) & 0xff
+                if u[0xd5] == 0xff:
+                    self.eai_rce(u)
+
+        st = u[0x96]
+        if st == 3:
+            tidx = s16r(u, 0xa2)
+            if tidx == -1 or units[tidx][0x96] == 4:
+                self.eai_set_unit_status(u, 0)
+                u[0xa0] = 0
+                u[0xa1] = 0
+                struct.pack_into("<H", u, 0xa2, 0xffff)
+                return
+            t = units[tidx]
+            range2 = struct.unpack_from("<i", u, 0x14)[0] & 0xFFFFFFFF
+            if not self.eai_close_p(u, t, range2):
+                gate = 0xf0 if mtype == 6 else 0x3c
+                if s16r(u, 0xac) < gate:
+                    self.eai_mft(u, 1)
+                    return
+                self.eai_set_unit_status(u, 0)
+            else:
+                u[0x97] = eai_tdir_u(u, t) & 0xff
+                if s16r(u, 0xae) > 0:
+                    return
+                self.eai_set_unit_status(u, 2)
+            return
+        if st < 4:
+            if st == 1:
+                px = s16r(u, 0x92)
+                py = s16r(u, 0x94)
+                if not self.eai_check_pos(c_div(px, 0x12),
+                                          c_div(py, 0x12), u[0], 1):
+                    if not self.eai_decide_run(0x32):
+                        u[0x97] = (u[0x97] + 1) % 8
+                        struct.pack_into("<H", u, 0xb4, 1)
+                        u[0xb5] = 0
+                        u[0xb6] = 0xff
+                        u[0xb7] = 0xff
+                        return
+                    u[0x97] = (u[0x97] - 1) % 8
+                    struct.pack_into("<H", u, 0xb4, 1)
+                    u[0xb5] = 0
+                    u[0xb6] = 1
+                    u[0xb7] = 0
+                    return
+                self.eai_mft(u, 0)
+                if (s16r(u, 0xa0) == 2 and
+                        (s16r(u, 0xa2) != s16r(u, 0x92) or
+                         s16r(u, 0xa4) != s16r(u, 0x94)) and
+                        s16r(u, 0xac) < 0xf):
+                    return
+                self.eai_set_unit_status(u, 0)
+                return
+            if st == 2:
+                if eualen < 1:
+                    return
+                if s16r(u, 0xac) % eualen == eualen - 1:
+                    self.lines.append("AACT %d" % u[0])
+                return
+            if st == 0:
+                if mtype != 6:
+                    if self.eai_search_target(u, e_range):
+                        self.eai_set_unit_status(u, 3)
+                        return
+                if not self.eai_set_new_free_move(u):
+                    return
+                self.eai_set_unit_status(u, 1)
+                return
+            return
+        if st == 5:
+            if s16r(u, 0xac) < 2:
+                return
+            u[0xc9] = u[0xca]
+            struct.pack_into("<i", u, 0xcc,
+                             struct.unpack_from("<i", u, 0xd0)[0])
+            if s16r(u, 0xac) < 8:
+                return
+            if u[0xd4] == 0x22:
+                self.eai_set_unit_status(u, 0x2d)
+                return
+            self.eai_set_unit_status(u, 0)
+            if mtype != 6:
+                return
+            if self.eai_search_target(u, e_range):
+                self.eai_set_unit_status(u, 3)
+            return
+        if st == 4:
+            if s16r(u, 0xa6) != 1:
+                return
+            if s16r(u, 0xac) < 6:
+                return
+            if self.eai_get_enemy_type(u) == 4:
+                self.eai_boss = 0
+            self.lines.append("DMG 8 %d %d 8" %
+                              (s16r(u, 0x92), s16r(u, 0x94)))
+            self.lines.append("PART %d %d 1 3 0" %
+                              (s16r(u, 0x92), s16r(u, 0x94) - 0x28))
+            self.lines.append("DEL 1 %d" % u[0])
+            return
+        if st == 0xa:
+            if s16r(u, 0xac) < 5:
+                return
+            self.eai_set_unit_status(u, 0)
+            return
+        if st == 0x2d:
+            if u[0xd4] == 0x22:
+                u[0x97] = (u[0x97] + 2) % 8
+            return
+
     # --- dump identico al CLI ---
     def dump(self):
         self.lines.append("WCS %d" % self.wcs)
@@ -1114,10 +1390,22 @@ def check(name, fn, env, extra=None):
             env.lcg = v
             cli_args.append("elcg=%d" % v)
         elif k in ("edx", "edy", "emode", "ex", "ey", "edir",
-                   "epw", "eph", "echase"):
+                   "epw", "eph", "echase", "eurange", "eualen",
+                   "eumapid"):
+            if k == "eumapid":
+                env.emapid = v
             cli_args.append("%s=%d" % (k, v))
+        elif k == "emaptype":
+            struct.pack_into("<H", env.emap, 0, v & 0xffff)
+            cli_args.append("eumap=" +
+                            struct.pack("<H", v & 0xffff).hex())
+        elif k == "dir":
+            env.dir = v
+            cli_args.append("dir=%d" % v)
         elif k in ("crow", "cmatch"):
             cli_args.append("%s=%d" % (k, v))
+    if fn == "eupd":
+        env.u[0x97] = env.dir & 0xff   # el CLI escribe dir= en leader[0x97]
     env.sync()
     expected = []
     if fn == "setcombo":
@@ -1186,6 +1474,35 @@ def check(name, fn, env, extra=None):
                           s16(struct.unpack_from("<H", u, 0xac)[0]),
                           u[0xc9], u[0xd4], u[0xd5],
                           s16(struct.unpack_from("<H", u, 0xd6)[0])))
+    elif fn == "eupd":
+        u = env.u
+        struct.pack_into("<H", env.board, 0x5158,
+                         extra.get("epw", 0) & 0xffff)
+        struct.pack_into("<H", env.board, 0x515a,
+                         extra.get("eph", 0) & 0xffff)
+        env.eai_eupd(u, extra.get("eurange", 0), extra.get("eualen", 0))
+        env.px = s16(struct.unpack_from("<H", u, 0x92)[0])
+        env.py = s16(struct.unpack_from("<H", u, 0x94)[0])
+        env.dir = u[0x97]
+        env.lines.append(
+            "EUPD %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d" %
+            (u[0x96],
+             s16(struct.unpack_from("<H", u, 0xac)[0]),
+             struct.unpack_from("<i", u, 0x1c)[0],
+             u[0x2e],
+             s16(struct.unpack_from("<H", u, 0xa0)[0]),
+             s16(struct.unpack_from("<H", u, 0xa2)[0]),
+             u[0x97],
+             s16(struct.unpack_from("<H", u, 0x92)[0]),
+             s16(struct.unpack_from("<H", u, 0x94)[0]),
+             s16(struct.unpack_from("<H", u, 0xb4)[0]),
+             u[0xb6],
+             u[0xc9], u[0xca],
+             struct.unpack_from("<i", u, 0xcc)[0],
+             struct.unpack_from("<i", u, 0xd0)[0],
+             u[0xd4], u[0xd5],
+             s16(struct.unpack_from("<H", u, 0xae)[0])))
+        env.lines.append("BOSSOUT %d" % env.eai_boss)
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -2037,6 +2354,147 @@ def main():
     check("rce_notrigger_pre", "rce", ComboEnv(),
           {"uw": [(0, 0xd4, 0, 1), (0, 0xd5, 1, 1),
                   (0, 0xd6, 1, 2), (0, 0x96, 1, 1)]})
+
+    # 68. updateEnemyUnitCommon @0x64260 (golden u74): maquina de estados
+    #     completa via op eupd. El asm (ELF 0x54260) no tiene gate 0xd8 y
+    #     decideRunByRandomRate @0x6bb80 hace UNA llamada getRandom.
+    # gate 0xd8 inexistente: st=0xa ac=5 se procesa igual con d8=0.
+    check("eupd_gate_d8", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 0xa, 1), (0, 0xac, 5, 2), (0, 0xd8, 0, 1)]})
+    # veneno: tick con (signed char)0x2e > 0, DMG value = 0x2e con signo.
+    check("eupd_ven_tick", "eupd", ComboEnv(),
+          {"uw": [(0, 0xac, 5, 2), (0, 0x1c, 100, 2), (0, 0x2e, 3, 1)]})
+    # veneno muerte: hp < 1 -> hp=0, REWARD, EVENT 2 11 7 id, status 4.
+    check("eupd_ven_death", "eupd", ComboEnv(),
+          {"uw": [(0, 0xac, 5, 2), (0, 0x1c, 2, 2), (0, 0x2e, 5, 1)]})
+    # veneno con 0x2e = 0x80 (-128): (signed char) < 0 -> sin tick.
+    check("eupd_ven_neg", "eupd", ComboEnv(),
+          {"uw": [(0, 0xac, 5, 2), (0, 0x1c, 100, 2), (0, 0x2e, 0x80, 1)]})
+    # card: 0xd5=0 -> 0xff -> resetCardEffect con trigger 0x22.
+    check("eupd_card_trigger", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 1, 1), (0, 0xac, 7, 2), (0, 0xd5, 0, 1),
+                  (0, 0xd4, 0x22, 1), (0, 0xc9, 9, 1)]})
+    # card sin trigger (0xd4 != 0x22): solo 0xd4/0xd5/0xd6.
+    check("eupd_card_no", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 1, 1), (0, 0xac, 7, 2), (0, 0xd5, 0, 1),
+                  (0, 0xd4, 0x21, 1)]})
+    # st3 con target -1: setUnitStatus 0, 0xa0/0xa1 = 0, 0xa2 = -1.
+    check("eupd_st3_notgt", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 3, 1), (0, 0xac, 4, 2), (0, 0xa2, 0xffff, 2)]})
+    # st3 con target muerto (0x96 == 4): mismo camino.
+    check("eupd_st3_tgt4", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 3, 1), (0, 0xac, 4, 2), (0, 0xa2, 1, 2),
+                  (1, 0, 1, 1), (1, 0x96, 4, 1)]})
+    # st3 lejos (dist 324 > range 100) con ac < 0x3c: moveFieldUnitToTarget.
+    check("eupd_st3_far_mft", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 3, 1), (0, 0xac, 10, 2), (0, 0xa2, 1, 2),
+                  (0, 0x14, 100, 2), (0, 0x16, 0, 2), (0, 0x83, 8, 1),
+                  (1, 0, 1, 1), (1, 0x92, 207, 2), (1, 0x94, 189, 2)]})
+    # st3 cerca (dist 324 <= range 400): tdir 6, 0xae > 0 -> return.
+    check("eupd_st3_close_ae", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 3, 1), (0, 0xac, 10, 2), (0, 0xa2, 1, 2),
+                  (0, 0x14, 400, 2), (0, 0x16, 0, 2), (0, 0xae, 5, 2),
+                  (1, 0, 1, 1), (1, 0x92, 207, 2), (1, 0x94, 189, 2)]})
+    # st3 cerca con 0xae = 0: setUnitStatus 2.
+    check("eupd_st3_close_set2", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 3, 1), (0, 0xac, 10, 2), (0, 0xa2, 1, 2),
+                  (0, 0x14, 400, 2), (0, 0x16, 0, 2), (0, 0xae, 0, 2),
+                  (1, 0, 1, 1), (1, 0x92, 207, 2), (1, 0x94, 189, 2)]})
+    # st3 lejos con ac >= 0x3c (mapa tipo 0): setUnitStatus 0.
+    check("eupd_st3_ac80_set0", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 3, 1), (0, 0xac, 0x80, 2), (0, 0xa2, 1, 2),
+                  (0, 0x14, 100, 2), (0, 0x16, 0, 2),
+                  (1, 0, 1, 1), (1, 0x92, 207, 2), (1, 0x94, 189, 2)]})
+    # st3 lejos con mapa tipo 6: gate 0xf0, ac 0x80 < 0xf0 -> mft.
+    check("eupd_st3_map6_mft", "eupd", ComboEnv(),
+          {"emaptype": 6,
+           "uw": [(0, 0x96, 3, 1), (0, 0xac, 0x80, 2), (0, 0xa2, 1, 2),
+                  (0, 0x14, 100, 2), (0, 0x16, 0, 2), (0, 0x83, 8, 1),
+                  (1, 0, 1, 1), (1, 0x92, 207, 2), (1, 0x94, 189, 2)]})
+    # st1 bloqueado por muro en el tile propio, decide true (elcg=1):
+    # rotate -1, 0xb6 = 1, 0xb7 = 0.
+    check("eupd_st1_block_p", "eupd", ComboEnv(),
+          {"wall": "10:10", "elcg": 1,
+           "uw": [(0, 0x96, 1, 1), (0, 0x83, 8, 1)]})
+    # st1 bloqueado, decide false (elcg=4): rotate +1, 0xb6/0xb7 = -1.
+    check("eupd_st1_block_m", "eupd", ComboEnv(),
+          {"wall": "10:10", "elcg": 4,
+           "uw": [(0, 0x96, 1, 1), (0, 0x83, 8, 1)]})
+    # st1 libre: mft y setUnitStatus 0.
+    check("eupd_st1_mft_set0", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 1, 1), (0, 0x83, 8, 1)]})
+    # st2: ac % len == len-1 -> attackAct.
+    check("eupd_st2_aact", "eupd", ComboEnv(),
+          {"eualen": 4,
+           "uw": [(0, 0x96, 2, 1), (0, 0xac, 3, 2)]})
+    # st2: ac % len != len-1 -> nada.
+    check("eupd_st2_no", "eupd", ComboEnv(),
+          {"eualen": 4,
+           "uw": [(0, 0x96, 2, 1), (0, 0xac, 2, 2)]})
+    # st2 con len 0: return inmediato.
+    check("eupd_st2_len0", "eupd", ComboEnv(),
+          {"eualen": 0,
+           "uw": [(0, 0x96, 2, 1), (0, 0xac, 3, 2)]})
+    # st0 con enemigo en rango (dist 324 <= 1000): search hit -> status 3.
+    check("eupd_st0_search", "eupd", ComboEnv(),
+          {"eurange": 1000, "uc": (0, 1), "ui": [(0x28, 1)],
+           "uw": [(0, 0x96, 0, 1), (1, 0, 1, 1), (1, 0x92, 207, 2),
+                  (1, 0x94, 189, 2)]})
+    # st0 sin objetivo (range 0): free move (elcg=1 -> dir 2) -> status 1.
+    check("eupd_st0_free", "eupd", ComboEnv(),
+          {"eurange": 0, "epw": 576, "eph": 576, "elcg": 1,
+           "uw": [(0, 0x96, 0, 1)]})
+    # st0 con mapa tipo 6: salta search y va directo a free move.
+    check("eupd_st0_map6_free", "eupd", ComboEnv(),
+          {"emaptype": 6, "epw": 576, "eph": 576, "elcg": 1,
+           "uw": [(0, 0x96, 0, 1)]})
+    # st5: ac >= 8, 0xd4 != 0x22 (ya reseteado por card con 0xd5=0):
+    # copia 0xc9/0xcc y setUnitStatus 0.
+    check("eupd_st5_set0", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 5, 1), (0, 0xac, 10, 2), (0, 0xc9, 9, 1),
+                  (0, 0xca, 3, 1), (0, 0xcc, 1, 2), (0, 0xce, 0, 2),
+                  (0, 0xd0, 77, 2), (0, 0xd2, 0, 2)]})
+    # st5 con 0xd5 = 0xff (card se salta) y 0xd4 = 0x22: setUnitStatus 0x2d.
+    check("eupd_st5_set2d", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 5, 1), (0, 0xac, 10, 2), (0, 0xc9, 9, 1),
+                  (0, 0xca, 3, 1), (0, 0xcc, 1, 2), (0, 0xce, 0, 2),
+                  (0, 0xd0, 77, 2), (0, 0xd2, 0, 2), (0, 0xd4, 0x22, 1),
+                  (0, 0xd5, 0xff, 1)]})
+    # st5 con ac < 8: solo copia 0xc9/0xcc.
+    check("eupd_st5_copy", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 5, 1), (0, 0xac, 6, 2), (0, 0xc9, 9, 1),
+                  (0, 0xca, 3, 1), (0, 0xcc, 1, 2), (0, 0xce, 0, 2),
+                  (0, 0xd0, 77, 2), (0, 0xd2, 0, 2), (0, 0xd5, 0xff, 1)]})
+    # st4 (a6=1, ac>=6) con tipo 4 (0x12=7): BOSSOUT 0, DMG 8 px py 8,
+    # PART py-0x28, DEL 1.
+    check("eupd_st4_boss", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 4, 1), (0, 0xac, 6, 2), (0, 0xa6, 1, 2),
+                  (0, 0x12, 7, 1)]})
+    # st4 con tipo 0 (0x12=1): BOSSOUT queda -1.
+    check("eupd_st4_noboss", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 4, 1), (0, 0xac, 6, 2), (0, 0xa6, 1, 2),
+                  (0, 0x12, 1, 1)]})
+    # st4 con a6 != 1: nada (sin DMG/PART/DEL).
+    check("eupd_st4_a6_0", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 4, 1), (0, 0xac, 6, 2), (0, 0x12, 7, 1)]})
+    # st4 con ac < 6: nada.
+    check("eupd_st4_ac5", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 4, 1), (0, 0xac, 5, 2), (0, 0xa6, 1, 2),
+                  (0, 0x12, 7, 1)]})
+    # st 0xa con ac >= 5: setUnitStatus 0.
+    check("eupd_sta_set0", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 0xa, 1), (0, 0xac, 5, 2)]})
+    # st 0xa con ac < 5: nada.
+    check("eupd_sta_no", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 0xa, 1), (0, 0xac, 4, 2)]})
+    # st 0x2d con 0xd4 = 0x22 (0xd5 = 0xff para no resetear): rotate +2.
+    check("eupd_st2d_rot", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 0x2d, 1), (0, 0xd4, 0x22, 1),
+                  (0, 0xd5, 0xff, 1)], "dir": 1})
+    # st 0x2d con 0xd4 != 0x22: dir intacta.
+    check("eupd_st2d_no", "eupd", ComboEnv(),
+          {"uw": [(0, 0x96, 0x2d, 1), (0, 0xd4, 0x21, 1),
+                  (0, 0xd5, 0xff, 1)], "dir": 1})
 
     print("---")
     if FAILS:

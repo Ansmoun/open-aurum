@@ -138,11 +138,16 @@ static void bossai_noop(BossUnit *b) { (void)b; }
 static void bossai_noop_skill(BossUnit *b, int s) { (void)b; (void)s; }
 static void bossai_noop_dir(BossUnit *b, int d) { (void)b; (void)d; }
 static unsigned unitstat_lcg_state = 1u;
-static int unitstat_rng(int n)
+/* decideRunByRandomRate @0x6bb80: v = (lcg>>16) % 10000, luego rate logic
+ * (una sola llamada; port del hook rng de unitstat.c). */
+static int unitstat_rng(int rate)
 {
     unitstat_lcg_state = unitstat_lcg_state * 1103515245u + 12345u;
-    if (n <= 0) return (int)(unitstat_lcg_state >> 16);
-    return (int)((unitstat_lcg_state >> 16) % (unsigned)n);
+    int v = (int)((unitstat_lcg_state >> 16) % 10000u);
+    if (rate <= 0) return 0;
+    if (rate > 100) return 1;
+    if (100 % rate == 0) return v % (100 / rate) == 0;
+    return v % 100 < rate;
 }
 static int unitstat_is_hero(UnitStat *u) { (void)u; return 1; }
 static void unitstat_spawn(void *unit, int ev, int n)
@@ -529,6 +534,35 @@ static void cli_eai_set_status(unsigned char *u, int st)
 {
     unit_set_status((UnitStat *)u, st, &unitstat_hooks,
                     &unitpool_pause_byte);
+}
+
+/* Hooks del EnemyAIEnv para el driver combo (u74, op eupd): imprimen los
+ * eventos que updateEnemyUnitCommon dispara. */
+static int cli_eua_len_v;
+static void cli_eai_reward(unsigned char *u)
+{
+    printf("REWARD %d\n", u[0]);
+}
+static void cli_eai_particle(int px, int py, int a, int type, int flag)
+{
+    printf("PART %d %d %d %d %d\n", px, py, a, type, flag);
+}
+static void cli_eai_delete_unit(int type, int idx)
+{
+    printf("DEL %d %d\n", type, idx);
+}
+static void cli_eai_attack_act(unsigned char *u)
+{
+    printf("AACT %d\n", u[0]);
+}
+static int cli_eai_anim_len(unsigned char *u)
+{
+    (void)u;
+    return cli_eua_len_v;
+}
+static void cli_eai_put_event(int p1, int p2, int p3, int p4)
+{
+    printf("EVENT %d %d %d %d\n", p1, p2, p3, p4);
 }
 
 /* Hooks del dispatcher updateSkill @0x67bc4 para el driver skmove
@@ -1324,8 +1358,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> loadstatus <w> <h> <paso> <total> <out.ppm> (drawLoadStatus @0x32a00)\n"
                         "      %s <assets_root> bootrun <loadType> <frames> (setLoadType @0x32884 + updateLoad @0x32b90)\n"
                         "      %s <assets_root> combo rdstr rcnt=<n> rbuf=<hex> [rpos=<n>] (readDataString @0x59c60)\n"
-                        "      %s <assets_root> combo gadl gbuf=<hex> gcap=<n> (getArrayDataLength @0x55d30)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo gadl gbuf=<hex> gcap=<n> (getArrayDataLength @0x55d30)\n"
+                        "      %s <assets_root> combo eupd [eurange=<n>] [eualen=<n>] [eumapid=<n>] [eumap=<hex>] (updateEnemyUnitCommon @0x64260)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3637,6 +3672,10 @@ int main(int argc, char **argv)
         unsigned char cb_rds_buf[32];
         int g_cap = 0;
         unsigned char cb_gadl_buf[32];
+        int e_range = 0, eua_len = 0;
+        short cb_eumapid = 0;
+        unsigned char cb_eumap[0x30];
+        int cb_eai_boss = -1;
         memset(cb_board, 0, sizeof cb_board);
         memset(cb_units, 0, sizeof cb_units);
         memset(cb_counts, 0, sizeof cb_counts);
@@ -3778,6 +3817,14 @@ int main(int argc, char **argv)
             else if (!strncmp(a, "gbuf=", 5))
                 combo_parse_hex(a + 5, cb_gadl_buf,
                                 (int)sizeof cb_gadl_buf);
+            else if (!strncmp(a, "eurange=", 8))
+                e_range = (int)strtol(a + 8, 0, 0);
+            else if (!strncmp(a, "eualen=", 7))
+                eua_len = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "eumapid=", 8))
+                cb_eumapid = (short)strtol(a + 8, 0, 0);
+            else if (!strncmp(a, "eumap=", 6))
+                combo_parse_hex(a + 6, cb_eumap, (int)sizeof cb_eumap);
             else if (!strncmp(a, "elcg=", 5))
                 skm48_lcg = (int)strtoul(a + 5, 0, 0);
             else if (!strncmp(a, "crow=", 5))
@@ -4063,6 +4110,48 @@ int main(int argc, char **argv)
              * gbuf= (hex) y tope gcap=. */
             printf("GADL %d\n",
                    paperdoll_array_data_length(cb_gadl_buf, g_cap));
+        } else if (!strcmp(fn, "eupd")) {
+            /* eupd: updateEnemyUnitCommon @0x64260 (golden u74). Estado del
+             * lider via u=/ac=/dir=/px=/py=/a6=; mapa por eumapid=/eumap=
+             * (short tipo en record 0x24); pixelW/H por epw=/eph=. */
+            EnemyAIEnv eenv;
+            memset(&eenv, 0, sizeof eenv);
+            eenv.pool = &cb_pool;
+            eenv.rand_less = skm48_get_random;
+            eenv.set_status = cli_eai_set_status;
+            eenv.set_damage_print = attack_print;
+            eenv.put_event = cli_eai_put_event;
+            eenv.reward = cli_eai_reward;
+            eenv.particle = cli_eai_particle;
+            eenv.delete_unit = cli_eai_delete_unit;
+            eenv.attack_act = cli_eai_attack_act;
+            eenv.attack_anim_len = cli_eai_anim_len;
+            eenv.cur_map_id = (const unsigned char *)&cb_eumapid;
+            eenv.map_data = cb_eumap;
+            eenv.search_range = (unsigned int)e_range;
+            eenv.boss_out = &cb_eai_boss;
+            *(short *)(cb_board + 0x5158) = (short)e_pw;
+            *(short *)(cb_board + 0x515a) = (short)e_ph;
+            cli_eua_len_v = eua_len;
+            enemyai_update(&eenv, leader);
+            printf("EUPD %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+                   leader[0x96],
+                   *(const short *)(leader + 0xac),
+                   *(const int *)(leader + 0x1c),
+                   leader[0x2e],
+                   *(const short *)(leader + 0xa0),
+                   *(const short *)(leader + 0xa2),
+                   leader[0x97],
+                   *(const short *)(leader + 0x92),
+                   *(const short *)(leader + 0x94),
+                   *(const short *)(leader + 0xb4),
+                   leader[0xb6],
+                   leader[0xc9], leader[0xca],
+                   *(const int *)(leader + 0xcc),
+                   *(const int *)(leader + 0xd0),
+                   leader[0xd4], leader[0xd5],
+                   *(const short *)(leader + 0xae));
+            printf("BOSSOUT %d\n", cb_eai_boss);
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

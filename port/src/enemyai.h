@@ -5,7 +5,8 @@
  *   setNewFreeMove @0x59370 (paso aleatorio de 1 tile via setNewTarget 2)
  *   moveFieldUnitToTarget @0x6a2b4 (persecucion/paseo con slide por ejes)
  *   moveMapP @0x6a12c, getWallDirection @0x69a74, setNewTarget @0x6a870
- *   decideRunByRandomRate @0x7bb80 (consumo RNG fiel al asm)
+ *   decideRunByRandomRate @0x6bb80 ELF (una sola llamada getRandom;
+ *     el asm @0x6bb86 decide con ese valor)
  *   getMiniDirectionOld @0x70d20 + getArrayDataLength @0x55d30 (el largo del
  *     bloque de ataque llega via hook, paperdoll_block_frames(pd, 2, mini))
  *

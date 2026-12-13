@@ -30,7 +30,7 @@ Leyenda de verificación:
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 9 | 1 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 5 | 2 | 23 | 0 |
-| UNIDADES/PROGRESION | 65 | 58 | 7 | 52 | 0 |
+| UNIDADES/PROGRESION | 65 | 59 | 6 | 52 | 0 |
 | ITEMS (DB/INTERFAZ) | 19 | 10 | 9 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **394** | **152** | | **165** |
+| **TOTAL** | **546** | **395** | **151** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -295,7 +295,7 @@ Leyenda de verificación:
 | 0x4bfd4 | 0x5bfd4 | `drawWarStat` | hud.c, hud.h, levelup.c … | 1:1+golden | ui_test.py |
 | 0x238cc | 0x338cc | `dropUnit` | cutscene.c, cutscene.h, event.c … | 1:1+golden | attack_test.py, unitpool_test.py, zone_test.py |
 | 0x4e0f4 | 0x5e0f4 | `dropValidCheck` | drop.c, drop.h | 1:1+golden | drop_test.py |
-| 0x5b44c | 0x6b44c | `getEnemyType` | blade.c, rayapp.c, reward.c … | 1:1+golden | attack_test.py, blade_test.py, reward_golden.c |
+| 0x5b44c | 0x6b44c | `getEnemyType` | blade.c, rayapp.c, reward.c … | 1:1+golden | attack_test.py, blade_test.py, combo_test.py, reward_golden.c |
 | 0x5fd74 | 0x6fd74 | `getExp` | event.c, levelup.c, levelup.h … | 1:1+golden | levelup_golden.c, levelup_test.py, reward_golden.c |
 | 0x479f0 | 0x579f0 | `getGameReadyStatus` | zone.h | 1:1+golden | zone_test.py |
 | 0x28da0 | 0x38da0 | `getLogoStatus` | boot.c, shop.c | 1:1 | - |
@@ -317,7 +317,7 @@ Leyenda de verificación:
 | 0x5aeb4 | 0x6aeb4 | `resetKill` | kill.c, kill.h, zone.c … | 1:1+golden | kill_golden.c, kill_test.py |
 | 0x60e54 | 0x70e54 | `resetMyMoney` | shop.c, shop.h | 1:1 | - |
 | 0x5d174 | 0x6d174 | `resetMyStat` | ingamemenu.c, ingamemenu.h, levelup.c … | 1:1+golden | ingamemenu_test.py, levelup_golden.c, levelup_test.py, mystat_test.py, resetstat_test.py, save_test.py |
-| 0x47b80 | 0x57b80 | `searchAndSetEnemyTarget` | combat.c, enemyai.c, enemyai.h | 1:1+golden | attack_test.py |
+| 0x47b80 | 0x57b80 | `searchAndSetEnemyTarget` | combat.c, enemyai.c, enemyai.h | 1:1+golden | attack_test.py, combo_test.py |
 | 0x4e6ec | 0x5e6ec | `setDropItem` | drop.c, drop.h, reward.h | 1:1+golden | drop_test.py |
 | 0x596f4 | 0x696f4 | `setEnemyUnitType` | unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |
 | 0x22850 | 0x32850 | `setGamePlayStatus` | boot.c, boot.h, ingamemenu.c … | 1:1+golden | bootload_test.py, save_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_skey_test.py, shop_stouch_test.py |
@@ -336,7 +336,7 @@ Leyenda de verificación:
 | 0x4926c | 0x5926c | `spawnMonster` | main.c, unitpool.c, unitpool.h … | 1:1+golden | unitpool_test.py, unitstat_test.py |
 | 0x54808 | 0x64808 | `unitWarMove` | main.c, move.c, move.h … | 1:1+golden | move_test.py |
 | 0x570b0 | 0x670b0 | `updateChaseEnemyPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
-| 0x54260 | 0x64260 | `updateEnemyUnitCommon` | enemyai.c, enemyai.h, rayapp.c | 1:1 | - |
+| 0x54260 | 0x64260 | `updateEnemyUnitCommon` | enemyai.c, enemyai.h, rayapp.c | 1:1+golden | combo_test.py |
 | 0x5b078 | 0x6b078 | `updateKill` | kill.c, kill.h | 1:1+golden | kill_golden.c, kill_test.py |
 | 0x56f28 | 0x66f28 | `updateMovingToEnemyPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 | 0x58ecc | 0x68ecc | `updateUnitActionCount` | main.c, rayapp.c, selecthero.c … | 1:1+golden | boss_test.py, unitstat_test.py |

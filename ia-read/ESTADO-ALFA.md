@@ -1,6 +1,23 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u73 COMPLETADA - golden getArrayDataLength @0x55d30
+Unidad actual: u74 COMPLETADA - golden updateEnemyUnitCommon @0x64260
+(ELF 0x54260): op combo eupd en main.c (hooks stubs REWARD/PART/DEL/
+AACT/EVENT + boss_out + eurange=/eualen=/eumapid=/eumap=, imprime
+EUPD con 18 campos + BOSSOUT) + 29 casos en tests/combo_test.py que
+cubren toda la maquina de estados (0/1/2/3/4/5/0xa/0x2d, veneno,
+card, mapas tipo 6). De paso, 5 fixes de fidelidad verificados contra
+asm: (a) gate u[0xd8] del enemyai_update eliminado (el asm @0x54260
+no lo tiene y el caller updateEnemyParty @0x64710 tampoco); (b)
+veneno con signo: (signed char)u[0x2e] (asm @0x5428c lsls/asrs + ble)
+y DMG value = ese valor (asm @0x542b0 r3 = u[0x2e]); (c) DMG de la
+muerte (case 4) con value = 8 (asm @0x5469a r3 = 8); (d)
+decideRunByRandomRate @0x6bb80 ELF con UNA sola llamada getRandom
+(asm @0x6bb86), no dos - espejo eai_get_wall_direction corregido en
+conjunto; (e) unitstat_rng del driver a semantica decideRunByRandomRate.
+Suite completa 0 FALLA (combo_test 173 checks); make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 395 con golden (+1).
+
+Anterior: u73 COMPLETADA - golden getArrayDataLength @0x55d30
 (paperdoll.c): helper publico paperdoll_array_data_length 1:1 (bytes
 hasta el primer 0xff con tope cap; devuelve cap sin terminador; quirk
 cap <= 0 del while inicial del asm: devuelve cap tal cual sin leer) +
@@ -478,3 +495,45 @@ loadImageGameObject @0x55d4c.
 - Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
   546 portadas, 394 con golden (+1: getArrayDataLength), 0 citas a
   revisar.
+
+## u74 (2026-12-13)
+
+- golden de updateEnemyUnitCommon @0x64260 (Ghidra; ELF 0x54260):
+  op combo eupd en main.c + 29 casos en tests/combo_test.py (cita
+  @0x64260). El port ya tenia enemyai_update (enemyai.c:413, publica
+  en enemyai.h) sin ningun golden que la cubriera.
+- Driver: hooks stubs cli_eai_reward ("REWARD"), cli_eai_particle
+  ("PART"), cli_eai_delete_unit ("DEL"), cli_eai_attack_act ("AACT"),
+  cli_eai_anim_len (eualen=) y cli_eai_put_event ("EVENT"); args
+  eurange=/eualen=/eumapid=/eumap= (map_data records 0x24, tipo en
+  +0); boss_out propio (BOSSOUT). EUPD imprime st0x96 ac0xac hp0x1c
+  p2e0x2e a0 a2 dir px py b4 b6 c9 ca cc d0 d4 d5 ae.
+- 5 fixes de fidelidad (verificados con capstone contra
+  extracted/lib/armeabi/libGameNDKLIB.so):
+  (a) gate `if (!u[0xd8]) return;` ELIMINADO de enemyai_update: el asm
+      @0x54260 entra directo a la comparacion status!=4 y el caller
+      original updateEnemyParty @0x64710 tampoco comprueba 0xd8 (el
+      caller de rayapp.c ya filtra).
+  (b) veneno con signo: asm @0x5428c hace lsls/asrs sobre u[0x2e]
+      ((signed char)) y ble; la resta @0x5429c usa ese valor con signo
+      y el DMG @0x542b0 pasa r3 = u[0x2e] (port pasaba 0).
+  (c) DMG de muerte (case 4): asm @0x5469a r3 = 8 (port pasaba 0).
+  (d) decide_run a UNA llamada RNG: decideRunByRandomRate esta en ELF
+      0x6bb80 (Ghidra 0x7bb80; despensamblar en 0x7bb80 da basura); un
+      solo bl getRandom @0x6bb86 con DAT(10000) y el rate logic decide
+      con ese valor. Espejo eai_get_wall_direction corregido en
+      conjunto (ewall_* y mft_wall_* siguen verdes).
+  (e) unitstat_rng del driver (main.c) a semantica
+      decideRunByRandomRate (v = (lcg>>16) % 10000 y luego rate logic);
+      unico uso unitstat.c:73 rng(0x5a).
+- 29 casos eupd: gate 0xd8 (distingue el fix), veneno tick/muerte/neg,
+  card con y sin trigger 0x22, st3 target -1/muerto/lejos-mft/cerca-ae/
+  cerca-set2/ac 0x80/mapa 6, st1 bloqueado decide true/false (elcg 1/4)
+  y libre, st2 aact/no/len 0, st0 search hit/free move/mapa 6, st5
+  copia/set0/set2d, st4 boss/no-boss/a6 0/ac 5, st 0xa set0/no, st 0x2d
+  rotate/no.
+- Deuda anotada: la rama cash-dungeon del case 0 (matcheo de grupos/
+  0x112 en mapa tipo 6) sigue sin portar (comentario en el port).
+- Suite completa 0 FALLA (combo_test 173 checks); make all + make
+  rayapp 0 warnings. Matriz: 546 portadas, 395 con golden (+1:
+  updateEnemyUnitCommon), 165 omitidas, 0 citas a revisar.

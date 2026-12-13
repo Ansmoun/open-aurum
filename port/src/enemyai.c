@@ -561,3 +561,30 @@ void enemyai_update(EnemyAIEnv *env, unsigned char *u)
         return;
     }
 }
+
+/* ---- wrappers para el golden (tests/enemyai_test.py, u64) ---- */
+
+/* getTargetDirection1 @0x70dd2. */
+int enemyai_get_target_direction1(int dx, int dy)
+{
+    return get_target_direction1(dx, dy);
+}
+
+/* setNewTarget @0x6a870. */
+void enemyai_set_new_target(unsigned char *u, int mode, int x, int y,
+                            int dir)
+{
+    set_new_target(u, mode, x, y, dir);
+}
+
+/* getWallDirection @0x69a74. */
+int enemyai_get_wall_direction(EnemyAIEnv *env, unsigned char *u)
+{
+    return get_wall_direction(env, u);
+}
+
+/* setNewFreeMove @0x59370. */
+int enemyai_set_new_free_move(EnemyAIEnv *env, unsigned char *u)
+{
+    return set_new_free_move(env, u);
+}

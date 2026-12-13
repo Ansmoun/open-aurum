@@ -84,6 +84,26 @@ def rotate_direction(d, s):
     return d
 
 
+# DIRVEC de enemyai.c (dirvec @ELF 0x7d8c0; 0=abajo, antihorario).
+EAI_DIRVEC = [(0, 1), (-1, 1), (-1, 0), (-1, -1),
+              (0, -1), (1, -1), (1, 0), (1, 1)]
+
+
+def c_div(a, b):
+    # division con trunc hacia 0 (semantica C de /).
+    q = abs(a) // abs(b)
+    return q if (a >= 0) == (b >= 0) else -q
+
+
+def eai_tdir1(dx, dy):
+    # getTargetDirection1 @0x70dd2 (enemyai.c).
+    if dx == 0:
+        return 4 if dy < 0 else 0
+    if dx < 0:
+        return 1 if dy > 0 else (2 if dy == 0 else 3)
+    return 7 if dy > 0 else (6 if dy == 0 else 5)
+
+
 def aeu_row(mult, shape, w, h, mode, fly):
     r = bytearray(b"\xff" * 0x12)
     struct.pack_into("<h", r, 6, mult)
@@ -115,6 +135,11 @@ class ComboEnv:
         self.units = [bytearray(0x1e0) for _ in range(0x28)]
         self.u = self.units[0]           # lider, pool idx 0
         self.u[0] = 0
+        # init del pool real: addNewUnit(type 0) -> setMyStat (u64).
+        struct.pack_into("<H", self.u, 0xa0, 0)
+        struct.pack_into("<H", self.u, 0xa2, 0xffff)
+        struct.pack_into("<H", self.u, 0xa4, 0xffff)
+        struct.pack_into("<H", self.u, 0xb4, 0)
         self.px = 10 * 18 + 9            # c_otp(10) = 189
         self.py = 10 * 18 + 9
         self.dir = 0
@@ -157,6 +182,7 @@ class ComboEnv:
         self.act_tbl = bytearray(ACT_N)
         self.dir_tbl = bytearray(DIR_N)
         self.t12 = bytearray(SKILL_DESC)
+        self.lcg = 0x1234              # skm48_get_random (driver)
         self.lines = []
 
     # --- record 0x1e0 del lider ---
@@ -658,6 +684,127 @@ class ComboEnv:
                 self.attack_enemy_area(attacker, 1, px, py, w, 0, fly,
                                        skill)
 
+    # --- enemyai: helpers IA (golden u64, driver ops etd/esnt/ewall/efm) ---
+    def eai_rand_less(self, n):
+        # getRandom @0x6baf4 como skm48_get_random del driver (LCG).
+        self.lcg = (self.lcg * 1103515245 + 12345) & 0xFFFFFFFF
+        v = self.lcg >> 16
+        return 0 if n <= 0 else v % n
+
+    def eai_check_pos(self, x, y, unit_idx, strict=0):
+        # unitpool_check_position_move_o (unitpool.c:133).
+        board = self.board
+        if y < 0 or x < 0:
+            return 0
+        w = s8(board[0x5155])
+        if x >= w:
+            return 0
+        h = s8(board[0x5156])
+        if y >= h:
+            return 0
+        occ = s8(board[x * 0x33 + y + 0x4728 + 4])
+        u = self.units[unit_idx]
+        if occ != 0x7f and not (occ & 0x80):
+            if s16(struct.unpack_from("<H", u, 0xa6)[0]) == 1:
+                if y < 1 or x < 1:
+                    return 0
+                if x >= w - 1:
+                    return 0
+                if y >= h - 1:
+                    return 0
+        kind = s8(u[0x12])
+        if kind != 6:
+            if s8(board[x * 0x33 + y + 0xd]) != 0:
+                return 0
+        if occ == -1:
+            return 1
+        if occ == unit_idx:
+            return 1
+        if occ == 0x7f:
+            return 0
+        return strict
+
+    def eai_step_of_dir(self, u, dirb):
+        sp = u[0x83]
+        if dirb < 0 or dirb > 7:
+            return 0, 0
+        dx, dy = EAI_DIRVEC[dirb]
+        if dirb & 1:
+            return c_div(sp * dx * 7, 10), c_div(sp * dy * 7, 10)
+        return dx * sp, dy * sp
+
+    def eai_set_new_target(self, u, mode, x, y, dirb):
+        # setNewTarget @0x6a870 (enemyai.c).
+        a0 = s16(struct.unpack_from("<H", u, 0xa0)[0])
+        if mode == 1:
+            if a0 == 1 and s16(struct.unpack_from("<H", u, 0xa2)[0]) == x:
+                return
+            struct.pack_into("<H", u, 0xa0, 1)
+            struct.pack_into("<H", u, 0xa2, x & 0xffff)
+        elif mode == 2:
+            if (a0 == 2 and
+                    s16(struct.unpack_from("<H", u, 0xa2)[0]) == x and
+                    s16(struct.unpack_from("<H", u, 0xa4)[0]) == y):
+                return
+            struct.pack_into("<H", u, 0xa0, 2)
+            struct.pack_into("<H", u, 0xa2, x & 0xffff)
+            struct.pack_into("<H", u, 0xa4, y & 0xffff)
+        elif mode == 0:
+            struct.pack_into("<H", u, 0xa0, 0)
+            u[0x97] = dirb & 0xff
+            struct.pack_into("<H", u, 0xb4, 0)
+            return
+        else:
+            return
+        struct.pack_into("<H", u, 0xb4, 0)
+
+    def eai_get_wall_direction(self, u):
+        # getWallDirection @0x69a74 (enemyai.c).
+        px = s16(struct.unpack_from("<H", u, 0x92)[0])
+        py = s16(struct.unpack_from("<H", u, 0x94)[0])
+        for k in range(1, 4):
+            plus = (u[0x97] + k) & 7
+            minus = (u[0x97] - k) & 7
+            sxp, syp = self.eai_step_of_dir(u, plus)
+            sxm, sym = self.eai_step_of_dir(u, minus)
+            bvar = self.eai_check_pos(c_div(px + sxp, 18),
+                                      c_div(py + syp, 18), u[0]) and \
+                (self.eai_check_pos(c_div(px, 18), c_div(py + syp, 18),
+                                    u[0]) or
+                 self.eai_check_pos(c_div(px + sxp, 18), c_div(py, 18),
+                                    u[0]))
+            mopen = self.eai_check_pos(c_div(px + sxm, 18),
+                                       c_div(py + sym, 18), u[0]) and \
+                (self.eai_check_pos(c_div(px, 18), c_div(py + sym, 18),
+                                    u[0]) or
+                 self.eai_check_pos(c_div(px + sxm, 18), c_div(py, 18),
+                                    u[0]))
+            if not mopen:
+                if bvar:
+                    return -1
+            else:
+                if not bvar:
+                    return 1
+        # decideRunByRandomRate(0x32): consume RNG siempre; 50% con 2 llamadas.
+        self.eai_rand_less(10000)
+        return 1 if self.eai_rand_less(10000) % 2 == 0 else -1
+
+    def eai_set_new_free_move(self, u):
+        # setNewFreeMove @0x59370 (enemyai.c).
+        dirb = self.eai_rand_less(4)
+        px = s16(struct.unpack_from("<H", u, 0x92)[0])
+        py = s16(struct.unpack_from("<H", u, 0x94)[0])
+        tx = px + EAI_DIRVEC[dirb][0] * 0x12
+        ty = py + EAI_DIRVEC[dirb][1] * 0x12
+        if ty < 0x12 or tx < 0x12:
+            return 0
+        if tx >= s16(struct.unpack_from("<H", self.board, 0x5158)[0]) - 0x12:
+            return 0
+        if ty >= s16(struct.unpack_from("<H", self.board, 0x515a)[0]) - 0x12:
+            return 0
+        self.eai_set_new_target(u, 2, tx, ty, -1)
+        return 1
+
     # --- dump identico al CLI ---
     def dump(self):
         self.lines.append("WCS %d" % self.wcs)
@@ -775,9 +922,19 @@ def check(name, fn, env, extra=None):
                     struct.pack_into("<H", env.units[uu], uo, uval & 0xffff)
                 else:
                     env.units[uu][uo] = uval & 0xff
+                if uu == 0 and uo == 0x92:
+                    env.px = uval & 0xffff
+                if uu == 0 and uo == 0x94:
+                    env.py = uval & 0xffff
                 cli_args.append("u=%d:%d:%d:%d" % (uu, uo, uval, uw2))
         elif k in ("ax", "ay", "aw", "ah", "afly", "askill",
                    "auidx", "adir"):
+            cli_args.append("%s=%d" % (k, v))
+        elif k == "elcg":
+            env.lcg = v
+            cli_args.append("elcg=%d" % v)
+        elif k in ("edx", "edy", "emode", "ex", "ey", "edir",
+                   "epw", "eph"):
             cli_args.append("%s=%d" % (k, v))
         elif k in ("crow", "cmatch"):
             cli_args.append("%s=%d" % (k, v))
@@ -815,6 +972,32 @@ def check(name, fn, env, extra=None):
                                      extra.get("auidx", 0),
                                      extra.get("adir", 0),
                                      extra["ax"], extra["ay"])
+    elif fn == "etd":
+        env.lines.append("ETD %d" % eai_tdir1(extra["edx"],
+                                              extra["edy"]))
+    elif fn == "esnt":
+        u = env.u
+        env.eai_set_new_target(u, extra["emode"], extra["ex"],
+                               extra["ey"], extra.get("edir", 0))
+        env.dir = u[0x97]
+        env.lines.append("SNT %d %d %d %d %d" %
+                         (s16(struct.unpack_from("<H", u, 0xa0)[0]),
+                          s16(struct.unpack_from("<H", u, 0xa2)[0]),
+                          s16(struct.unpack_from("<H", u, 0xa4)[0]),
+                          u[0x97],
+                          s16(struct.unpack_from("<H", u, 0xb4)[0])))
+    elif fn == "ewall":
+        env.lines.append("EW %d" % env.eai_get_wall_direction(env.u))
+    elif fn == "efm":
+        struct.pack_into("<H", env.board, 0x5158,
+                         extra.get("epw", 0) & 0xffff)
+        struct.pack_into("<H", env.board, 0x515a,
+                         extra.get("eph", 0) & 0xffff)
+        r = env.eai_set_new_free_move(env.u)
+        u = env.u
+        env.lines.append("EFM %d %d %d" %
+                         (r, s16(struct.unpack_from("<H", u, 0xa2)[0]),
+                          s16(struct.unpack_from("<H", u, 0xa4)[0])))
     elif fn == "movemap":
         env.move_map_sword(extra.get("dir", env.dir), extra["step"])
     elif fn == "movep":
@@ -1459,6 +1642,70 @@ def main():
                   (1, 0x94, 68, 2)],
            "ax": 100, "ay": 100, "askill": 0, "adir": 2})
 
+    # ---- u64: helpers IA enemyai (golden ops etd/esnt/ewall/efm) ----
+
+    # 61. getTargetDirection1 @0x70dd2: los 8 octantes con dy simetrico.
+    for dx, dy in ((0, 5), (0, -5), (-3, 2), (-3, 0), (-3, -2),
+                   (3, 2), (3, 0), (3, -2)):
+        check("etd_%d_%d" % (dx, dy), "etd", ComboEnv(),
+              {"edx": dx, "edy": dy})
+
+    # 62. setNewTarget @0x6a870: modos 0/1/2, idempotencia y no-op.
+    check("esnt_mode0", "esnt", ComboEnv(),
+          {"emode": 0, "ex": 7, "ey": 9, "edir": 3})
+    check("esnt_m1_nuevo", "esnt", ComboEnv(),
+          {"uw": [(0, 0xb4, 7, 2)], "emode": 1, "ex": 5, "ey": 9})
+    check("esnt_m1_idem", "esnt", ComboEnv(),
+          {"uw": [(0, 0xa0, 1, 2), (0, 0xa2, 5, 2), (0, 0xb4, 7, 2)],
+           "emode": 1, "ex": 5, "ey": 9})
+    check("esnt_m2_nuevo", "esnt", ComboEnv(),
+          {"uw": [(0, 0xb4, 7, 2)], "emode": 2, "ex": 6, "ey": 8})
+    check("esnt_m2_idem", "esnt", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 6, 2), (0, 0xa4, 8, 2),
+                  (0, 0xb4, 9, 2)],
+           "emode": 2, "ex": 6, "ey": 8})
+    check("esnt_m2_otrox", "esnt", ComboEnv(),
+          {"uw": [(0, 0xa0, 2, 2), (0, 0xa2, 6, 2), (0, 0xa4, 8, 2),
+                  (0, 0xb4, 9, 2)],
+           "emode": 2, "ex": 7, "ey": 8})
+    check("esnt_m3_noop", "esnt", ComboEnv(),
+          {"uw": [(0, 0xa0, 1, 2), (0, 0xa2, 5, 2), (0, 0xb4, 7, 2)],
+           "emode": 3, "ex": 9, "ey": 9})
+
+    # 63. getWallDirection @0x69a74: unidad en tile (5,5), dir 0,
+    #     speed 8 (diagonal *7/10 = 5). Empate 3 rondas -> decideRun
+    #     (0x32) con 2 llamadas rand(10000): seed 1 -> (6838, 8526)
+    #     -> +1; seed 2 -> (3676, 2817) -> -1.
+    ew_uw = [(0, 0x92, 90, 2), (0, 0x94, 90, 2), (0, 0x97, 0, 1),
+             (0, 0x83, 8, 1)]
+    check("ewall_empate_p", "ewall", ComboEnv(),
+          {"uw": ew_uw, "elcg": 1})
+    check("ewall_empate_m", "ewall", ComboEnv(),
+          {"uw": ew_uw, "elcg": 2})
+    # plus (dir 1) bloqueado en tile (4,5), minus abierto -> +1.
+    check("ewall_plus_blk", "ewall", ComboEnv(),
+          {"uw": ew_uw, "wall": "4:5", "elcg": 1})
+    # wall en tile (5,5): corta probe(px,py+sy) del minus (dir 7 ->
+    # tiles (5,5)) => mopen=0, bvar sigue 1 -> -1.
+    check("ewall_minus_blk", "ewall", ComboEnv(),
+          {"uw": ew_uw, "wall": "5:5", "elcg": 1})
+
+    # 64. setNewFreeMove @0x59370: dir = rand(4) (seed 2 -> 3676%4=0;
+    #     seed 1 -> 6838%4=2), paso 0x12 sobre pixelW/pixelH (576) con
+    #     margen 0x12; rand(4) solo da dirs 0..3 (dx<=0).
+    check("efm_dir0", "efm", ComboEnv(),
+          {"uw": [(0, 0x92, 90, 2), (0, 0x94, 90, 2)],
+           "epw": 576, "eph": 576, "elcg": 2})
+    check("efm_dir2", "efm", ComboEnv(),
+          {"uw": [(0, 0x92, 90, 2), (0, 0x94, 90, 2)],
+           "epw": 576, "eph": 576, "elcg": 1})
+    check("efm_borde_izq", "efm", ComboEnv(),
+          {"uw": [(0, 0x92, 18, 2), (0, 0x94, 18, 2)],
+           "epw": 576, "eph": 576, "elcg": 1})
+    # borde inferior con dir 0: ty = 540+18 = 558 >= 576-0x12.
+    check("efm_borde_inf", "efm", ComboEnv(),
+          {"uw": [(0, 0x92, 90, 2), (0, 0x94, 540, 2)],
+           "epw": 576, "eph": 576, "elcg": 2})
 
     print("---")
     if FAILS:

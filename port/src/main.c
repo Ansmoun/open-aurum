@@ -3403,6 +3403,8 @@ int main(int argc, char **argv)
         int area_x = 0, area_y = 0, area_w = 0, area_h = 0;
         int area_fly = 0, area_skill = -1;
         int area_uidx = 0, area_dir = 0;
+        int e_dx = 0, e_dy = 0, e_mode = 0, e_x = 0, e_y = 0, e_dir = 0;
+        int e_pw = 0, e_ph = 0;
         int cae_row = 0, cae_match = 0;
         memset(cb_board, 0, sizeof cb_board);
         memset(cb_units, 0, sizeof cb_units);
@@ -3515,6 +3517,24 @@ int main(int argc, char **argv)
                 area_uidx = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "adir=", 5))
                 area_dir = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "edx=", 4))
+                e_dx = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "edy=", 4))
+                e_dy = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "emode=", 6))
+                e_mode = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "ex=", 3))
+                e_x = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "ey=", 3))
+                e_y = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "edir=", 5))
+                e_dir = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "epw=", 4))
+                e_pw = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "eph=", 4))
+                e_ph = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "elcg=", 5))
+                skm48_lcg = (int)strtoul(a + 5, 0, 0);
             else if (!strncmp(a, "crow=", 5))
                 cae_row = (int)strtol(a + 5, 0, 0);
             else if (!strncmp(a, "cmatch=", 7))
@@ -3720,6 +3740,36 @@ int main(int argc, char **argv)
             *(int *)(req + 0x20) = area_x;
             *(int *)(req + 0x24) = area_y;
             combat_attack_enemy_using_skill(&cenv, NULL, req);
+        } else if (!strcmp(fn, "etd")) {
+            /* etd: getTargetDirection1 @0x70dd2 (golden u64). */
+            printf("ETD %d\n", enemyai_get_target_direction1(e_dx, e_dy));
+        } else if (!strcmp(fn, "esnt")) {
+            /* esnt: setNewTarget @0x6a870 (golden u64). */
+            enemyai_set_new_target(leader, e_mode, e_x, e_y, e_dir);
+            printf("SNT %d %d %d %d %d\n",
+                   *(const short *)(leader + 0xa0),
+                   *(const short *)(leader + 0xa2),
+                   *(const short *)(leader + 0xa4),
+                   leader[0x97], *(const short *)(leader + 0xb4));
+        } else if (!strcmp(fn, "ewall")) {
+            /* ewall: getWallDirection @0x69a74 (golden u64). */
+            EnemyAIEnv eenv;
+            memset(&eenv, 0, sizeof eenv);
+            eenv.pool = &cb_pool;
+            eenv.rand_less = skm48_get_random;
+            printf("EW %d\n", enemyai_get_wall_direction(&eenv, leader));
+        } else if (!strcmp(fn, "efm")) {
+            /* efm: setNewFreeMove @0x59370 (golden u64). */
+            EnemyAIEnv eenv;
+            memset(&eenv, 0, sizeof eenv);
+            eenv.pool = &cb_pool;
+            eenv.rand_less = skm48_get_random;
+            *(short *)(cb_board + 0x5158) = (short)e_pw;
+            *(short *)(cb_board + 0x515a) = (short)e_ph;
+            int efm_r = enemyai_set_new_free_move(&eenv, leader);
+            printf("EFM %d %d %d\n", efm_r,
+                   *(const short *)(leader + 0xa2),
+                   *(const short *)(leader + 0xa4));
         } else {
             fprintf(stderr, "combo: fn desconocida '%s'\n", fn);
             return 2;

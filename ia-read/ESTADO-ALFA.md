@@ -1,21 +1,20 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u61 COMPLETADA - Fase 0 auditoria sin-golden UNIDADES (32)
-y PAPERDOLL (20): 30 falsas PORTADAs corregidas a FALTANTE con evidencia
-(mismo criterio u55). UNIDADES quedan 65 portadas reales / 52 faltantes
-(16 sin-golden confirmadas: deleteUnit/deleteGroupUnit -> unitpool_*,
-drawLoadStatus, getSetNameDefineIdx -> paperdoll_state_block_full,
-getTargetDirection1, isThisPortalUnit -> is_portal_unit,
-moveFieldUnitToTarget, resetMyMoney -> popup_reset_my_money, setNewTarget,
-setEnemyUnitType/setNpcUnitType/setOurUnitType -> unitpool_*,
-setUnitDirection -> combat_set_unit_direction, updateEnemyUnitCommon ->
-enemyai_update; getLogoStatus/setLogoStatus se mantienen: modeladas como
-campo b->logo_status en boot.c). PAPERDOLL quedan 13 portadas reales / 74
-faltantes (6 sin-golden confirmadas: freeDialogHeadImg, loadDialogHeadImg,
-loadImageGameObject -> map_obj_anchor, getMultiObjectCount ->
-skill_multi_object_count, getEffectObjectUsingIndex ->
-skill_get_effect_object, updateRighthandRotationMovingPos ->
-skill_update_righthand_rotation_moving_pos).
+Unidad actual: u64 COMPLETADA - golden para los 4 helpers IA de enemyai
+que quedaron sin-golden en u62: getTargetDirection1 @0x70dd2,
+setNewTarget @0x6a870, getWallDirection @0x69a74 y setNewFreeMove
+@0x59370. Wrappers publicos enemyai_* en enemyai.c/h + ops de driver
+etd/esnt/ewall/efm en el harness combo (main.c) con flags
+edx=/edy=/emode=/ex=/ey=/edir=/epw=/eph=/elcg= (semilla del LCG
+skm48_get_random). Espejo en combo_test.py: EAI_DIRVEC, c_div (trunc C),
+eai_check_pos (occ 0x472c + flags 0xd + borde a6==1), eai_step_of_dir
+(diagonal *7/10), eai_set_new_target (modos 0/1/2 + idempotencia),
+eai_get_wall_direction (k=1..3, empate -> decide_run 0x32 con 2 llamadas
+rand(10000)), eai_set_new_free_move (limites con pixelW/H @0x5158/0x515a).
+24 casos nuevos (61-64): etd 8, esnt 7, ewall 4, efm 4. Hallazgos del
+espejo: el pool real inicia a2/a4=-1 via setMyStat (mystat.c:101), el
+dump DIR del CLI sale de u[0x97] y rand(4) solo produce dirs 0..3
+(dx<=0). Matriz: 546 portadas, 373 con golden (+4).
 
 Patrones de falsa PORTADA detectados: (1) hooks de zone.h con call-site en
 zone.c y wiring NULL documentado en rayapp.c (clearDropItem, freeObject,
@@ -32,9 +31,9 @@ checkDialogHeadAndEmoticon); (5) sin cita ni implementacion
 discrepancia de direccion en checkAndCreateLefthand (fila 0x54410 vs cita
 @0x544b8 en paperdoll.c) - a revisar cuando se porte.
 
-Siguiente: Fase 0 - continuar auditoria sin-golden por subsistema (los
-16+6 confirmados son portadas reales sin golden: candidatos a golden o a
-marcado de auditoria; luego SAVE/LOAD 11, ITEMS 9, MAPA 11).
+Siguiente: golden para el resto de portadas reales sin golden de mi lane
+(paperdoll_mini_dir, map_obj_anchor, unitpool delete/settype ops,
+draw_load_status, freeDialogHeadImg/dlg_load_head).
 
 Bloqueos: ninguno. warKeyFire vive en rayapp.c (del COORD): el hueco
 queda anotado, no lo toco.
@@ -158,3 +157,33 @@ geometria y colores exactos del asm en minimap.c/h). Nota de rumbo:
 SAVE/LOAD (11) e ITEMS (9) son lane de BRAVO (REPARTO-SUBSISTEMAS.md): NO
 los audito yo; mi #135 lo decia mal. Matriz: 546 portadas, 363 con golden.
 Suite dorada 0 FALLA (solo docs).
+
+---
+u63 (completada): golden detectado para los 6 helpers de skill.c marcados
+sin-golden: ya tienen cobertura via los espejos de attack_test.py (u46/u47
+skmv: skm_base, skm_sp, skm_rh; ops geteo y skeff_multi/divide). Anadidos
+comentarios de cita de direccion ASM en esos 6 espejos
+(getMultiObjectCount @0x66a28, getDivideDirection @0x70e16,
+updateBaseMovingPos @0x66d80, updateStraightPauseMovingPos @0x66ddc,
+updateRighthandRotationMovingPos @0x66e34, getEffectObjectUsingIndex
+@0x66bcc). Matriz: 546 portadas, 369 con golden. attack_test verde.
+
+---
+u64 (completada): golden enemyai helpers (getTargetDirection1 @0x70dd2,
+setNewTarget @0x6a870, getWallDirection @0x69a74, setNewFreeMove @0x59370).
+Wrappers publicos enemyai_* en enemyai.c/h; ops etd/esnt/ewall/efm en el
+driver combo con flags edx/edy/emode/ex/ey/edir/epw/eph/elcg. Espejo en
+combo_test.py replicado 1:1 del C: dirvec 8 dirs (0=abajo antihorario),
+step diagonal *7/10 con trunc C, check_position_move_o (occ x*0x33+y+0x472c,
+flags +0xd, borde a6==1, kind u[0x12]!=6), set_new_target modos 0/1/2 con
+idempotencia, get_wall_direction k=1..3 con empate -> decideRunByRandomRate
+0x32 (2 llamadas rand(10000); seed 1 -> 6838/8526 -> +1, seed 2 ->
+3676/2817 -> -1), set_new_free_move con pixelW/H shorts @0x5158/0x515a y
+margen 0x12. 24 casos nuevos (etd 8, esnt 7, ewall 4, efm 4). Correcciones
+de fidelidad del espejo detectadas por el golden: (1) el pool real inicia
+a2/a4=-1 (setMyStat, mystat.c:101); (2) uw sobre el lider debe reflejar
+px/py en el estado del espejo (sync los machacaba); (3) el dump DIR del CLI
+lee u[0x97]; (4) rand(4) solo produce dirs 0..3 (dx<=0), caso de borde
+cambiado a borde inferior (dir 0, ty=558 >= 576-0x12). Suite dorada 0 FALLA
+(88 tests), make all + make rayapp 0 warnings. Matriz: 546 portadas,
+373 con golden (+4), 165 omitidas.

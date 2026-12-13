@@ -47,6 +47,13 @@ void enemyai_update(EnemyAIEnv *env, unsigned char *u);
 int enemyai_search_target(EnemyAIEnv *env, unsigned char *u, int mode,
                           unsigned int range2);
 
+/* Helpers expuestos para el golden (tests/enemyai_test.py, u64). */
+int enemyai_get_target_direction1(int dx, int dy);                     /* getTargetDirection1 @0x70dd2 */
+void enemyai_set_new_target(unsigned char *u, int mode, int x, int y,
+                            int dir);                                  /* setNewTarget @0x6a870 */
+int enemyai_get_wall_direction(EnemyAIEnv *env, unsigned char *u);     /* getWallDirection @0x69a74 */
+int enemyai_set_new_free_move(EnemyAIEnv *env, unsigned char *u);      /* setNewFreeMove @0x59370 */
+
 /* deleteUnit @0x5911c / deleteGroupUnit @0x59088 sobre el pool. */
 void unitpool_delete_unit(const UnitPoolEnv *env, int type, int idx);
 void unitpool_delete_group_unit(const UnitPoolEnv *env, int type, int monster);

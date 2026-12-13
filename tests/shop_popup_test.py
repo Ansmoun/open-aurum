@@ -18,7 +18,8 @@ Convenciones clave:
     price = pt[id]*mult; otro: id = (s16)src[(s8)*0x10ea51] (u16) y
     *(int*)dst = src; full = checkFullInven(id,1) en ambos.
     money < price -> spif(0,-1,1917,0xf03300,-1,1); full==2 -> rmm(price,1)
-    + (kind3: mist((s8)*shop3), mret!=0 -> rsi) / (kind4: idem shop4) /
+    + (kind3: mist((s8)*shop3), move real u106 -> rsi si tiene exito;
++  mvfail=1 lo fuerza a fallar) / (kind4: idem shop4) /
     (otro: pit(id,1,0)) + spif(0,-1,1916,0xfff9d7,-1,1); full==3 ->
     spif(0,-1,0,0xf03300,-1,1); otro full -> return.
   - El espejo NO compara dste (direccion del array src en el CLI C, no
@@ -47,7 +48,7 @@ SPIF_OK = 0xFFF9D7
 SPIF_NO = 0xF03300
 
 
-def mirror_popup(fn, qpk, price, remret, mret, full, ede0, flg, kind,
+def mirror_popup(fn, qpk, price, remret, mvfail, full, ede0, flg, kind,
                  sort, money, rec_id, rec_t, id3, id4, pt, srcv, norec):
     o = dict(dqp=0, qpt=0, qpk=0, dbp=0, dbmp=0, bmt=0, bmk=0, dsmp=0,
              smt=0, smk=0, gisp=0, rmm=(0, 0, 0), rem=(0, 0, 0),
@@ -104,7 +105,12 @@ def mirror_popup(fn, qpk, price, remret, mret, full, ede0, flg, kind,
                 o["spif"] = (1, 0, 1916, SPIF_OK, -1, 1)
                 return o
             o["mist"] = (1, id2)
-            if mret != 0:
+            # u106: moveItemShopToInven REAL (bl 0x654dc @0x37c7c; hook
+            # eliminado). Con el estado del CLI (tab records = item 700,
+            # inven vacio) el move tiene exito; mvfail=1 ocupa todos los
+            # slots de inven_main (id 1 >= 0) y searchEmptyIdx @0x627ae
+            # devuelve -1 -> move falla y el rsi no se dispara.
+            if mvfail == 0:
                 o["rsi"] = (1, id2)
             o["spif"] = (1, 0, 1916, SPIF_OK, -1, 1)
             return o
@@ -161,7 +167,7 @@ def check(name, **st):
         eq(k, exp[k], tuple(int(x) for x in got[k].split(",")))
 
 
-ZERO = dict(fn=4, qpk=0, price=0, remret=0, mret=0, full=0, ede0=0, flg=0,
+ZERO = dict(fn=4, qpk=0, price=0, remret=0, mvfail=0, full=0, ede0=0, flg=0,
             kind=0, sort=0, money=0, rec_id=0, rec_t=0, id3=0, id4=0,
             pt=[], srcv=[], norec=0)
 
@@ -187,22 +193,24 @@ check("sell_norec", **{**ZERO, "qpk": 1, "flg": 0, "price": 4, "remret": 1,
 PT3 = [100, 250, 300, 0, 0, 0, 0, 70]
 check("buy_k3_ok", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3, "rec_id": 1,
                       "rec_t": 1, "pt": PT3, "money": 10000, "full": 2,
-                      "id3": 15, "mret": 1})
-check("buy_k3_mret0", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3,
-                         "rec_id": 1, "rec_t": 1, "pt": PT3,
-                         "money": 10000, "full": 2, "id3": 15, "mret": 0})
+                      "id3": 15})
+check("buy_k3_mvfail", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3,
+                          "rec_id": 1, "rec_t": 1, "pt": PT3,
+                          "money": 10000, "full": 2, "id3": 15,
+                          "mvfail": 1})
 check("buy_k4", **{**ZERO, "qpk": 1, "flg": 1, "kind": 4, "rec_id": 2,
                    "rec_t": 2, "pt": PT3, "money": 10000, "full": 2,
-                   "id4": 22, "mret": 1})
+                   "id4": 22})
 check("buy_k3_t0", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3, "rec_id": 0,
                       "rec_t": 0, "pt": PT3, "money": 10000, "full": 2,
-                      "id3": 8})
+                      "id3": 8, "mvfail": 1})
 check("buy_k3_t3", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3, "rec_id": 0,
                       "rec_t": 3, "pt": PT3, "money": 10000, "full": 2,
-                      "id3": 8})
+                      "id3": 8, "mvfail": 1})
 check("buy_k3_t5_mult0", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3,
                             "rec_id": 2, "rec_t": 5, "pt": PT3,
-                            "money": 10000, "full": 2, "id3": 8})
+                            "money": 10000, "full": 2, "id3": 8,
+                            "mvfail": 1})
 check("buy_nomoney", **{**ZERO, "qpk": 1, "flg": 1, "kind": 3,
                         "rec_id": 1, "rec_t": 1, "pt": PT3, "money": 499,
                         "full": 2, "id3": 8})

@@ -821,7 +821,6 @@ static void ui_print_rows(const Canvas *c)
  * para questionPopupKey/getItemSellPrice/removeItemFromInvenUseIdx/
  * checkFullInven/moveItemShopToInven. */
 static int shop_popup_qpk_v, shop_popup_price_v, shop_popup_remret_v;
-static int shop_popup_mret_v;
 static uint8_t shop_popup_full_v;
 
 static int shop_popup_qpk(void)
@@ -876,12 +875,6 @@ static uint8_t shop_popup_full(int id, int n)
     (void)id;
     (void)n;
     return shop_popup_full_v;
-}
-
-static int shop_popup_mist(int id)
-{
-    (void)id;
-    return shop_popup_mret_v;
 }
 
 /* hooks del CLI `shop invdraw` (unidad 4, drawShopInventory): registran
@@ -5298,8 +5291,9 @@ int main(int argc, char **argv)
                    s->g_10ea3d, s->g_10ea3e, s->g_10ea4a, s->g_10ea4b,
                    s->g_10ea4f, s->g_10ea51);
             printf("eddc=%d a58d=%d a58r=%d\n", s->g_10eddc,
-                   s->g_10ea58 - (int)(size_t)(s->items_123b4a),
-                   s->g_10ea58);
+                   (int)(s->g_10ea58 -
+                         (intptr_t)(s->items_123b4a)),
+                   (int)s->g_10ea58);
             printf("eaf8=%d eaf0=%d eb04=%d\n", s->g_10eaf8, s->g_10eaf0,
                    s->g_10eb04);
             printf("c944=%d c941=%u\n", (int)s->g_11c944, s->g_11c941);
@@ -5409,8 +5403,9 @@ int main(int argc, char **argv)
                    s->g_10ea4d, s->g_10ea4e, s->g_10ea4f, s->g_10ea50,
                    s->g_10ea51);
             printf("eddc=%d a58d=%d a58r=%d\n", s->g_10eddc,
-                   s->g_10ea58 - (int)(size_t)(s->items_123b4a),
-                   s->g_10ea58);
+                   (int)(s->g_10ea58 -
+                         (intptr_t)(s->items_123b4a)),
+                   (int)s->g_10ea58);
             printf("eaf8=%d eaf0=%d eb04=%d\n", s->g_10eaf8, s->g_10eaf0,
                    s->g_10eb04);
             printf("c944=%d c941=%u\n", (int)s->g_11c944, s->g_11c941);
@@ -5437,8 +5432,10 @@ int main(int argc, char **argv)
             /* popup (handleShopPopup @ELF 0x37b5c): fn= (param_1: 0/4/
              * 0xe/0xf/otro) + hooks scripted: qpk= (return de
              * questionPopupKey), price= (getItemSellPrice), remret=,
-             * mret=, full=; estado: ede0= flg= kind= sort= money=
-             * rec_id= rec_t= id3= id4= pt= srcv=. Salidas: br= (rama),
+             * full=; estado: ede0= flg= kind= sort= money= rec_id=
+             * rec_t= id3= id4= pt= srcv= y mvfail= (inven_main lleno:
+             * checkFullInven del moveItemShopToInven REAL u106 devuelve
+             * 3 y el rsi del caller no se dispara). Salidas: br= (rama),
              * contadores de hooks y spif= (0,a,msg,c,-1,1). */
             static uint8_t popup_kind;
             static int8_t popup_id3, popup_id4;
@@ -5449,14 +5446,29 @@ int main(int argc, char **argv)
             static uint16_t popup_src[0x10 + 0x10];
             static intptr_t popup_src_holder;
             static intptr_t popup_dst_holder;
+            static uint8_t popup_tab3[0x6a * 0x40];
+            static uint8_t popup_tab4[0x6a * 0x40];
             int pfn = 0;
             int npt = 0, nsrc = 0;
             int popup_norec = 0;
+            int popup_mvfail = 0;
+            int popup_i;
             s->bkey_1066f8 = &shop_bkey;
             s->keycode_1066f4 = &shop_keycode;
             memset(popup_rec, 0, sizeof popup_rec);
             memset(popup_ptbl, 0, sizeof popup_ptbl);
             memset(popup_src, 0, sizeof popup_src);
+            memset(popup_tab3, 0, sizeof popup_tab3);
+            memset(popup_tab4, 0, sizeof popup_tab4);
+            memset(&inven_main[0][0], 0xff, sizeof inven_main);
+            memset(&inven_stuff[0][0], 0xff, sizeof inven_stuff);
+            memset(&inven_card[0][0], 0xff, sizeof inven_card);
+            inven_main_max_size = INVEN_MAIN_SLOTS;
+            inven_main_cur_size = 0;
+            inven_stuff_max_size = INVEN_STUFF_SLOTS;
+            inven_stuff_cur_size = 0;
+            inven_card_max_size = INVEN_CARD_SLOTS;
+            inven_card_cur_size = 0;
             popup_kind = 0;
             popup_id3 = 0;
             popup_id4 = 0;
@@ -5464,7 +5476,6 @@ int main(int argc, char **argv)
             shop_popup_qpk_v = 0;
             shop_popup_price_v = 0;
             shop_popup_remret_v = 0;
-            shop_popup_mret_v = 0;
             shop_popup_full_v = 0;
             for (i = 4; i < argc; i++) {
                 const char *a = argv[i];
@@ -5476,8 +5487,6 @@ int main(int argc, char **argv)
                     shop_popup_price_v = (int)strtol(a + 6, 0, 0);
                 else if (!strncmp(a, "remret=", 7))
                     shop_popup_remret_v = (int)strtol(a + 7, 0, 0);
-                else if (!strncmp(a, "mret=", 5))
-                    shop_popup_mret_v = (int)strtol(a + 5, 0, 0);
                 else if (!strncmp(a, "full=", 5))
                     shop_popup_full_v = (uint8_t)strtol(a + 5, 0, 0);
                 else if (!strncmp(a, "ede0=", 5))
@@ -5500,6 +5509,8 @@ int main(int argc, char **argv)
                     popup_id4 = (int8_t)strtol(a + 4, 0, 0);
                 else if (!strncmp(a, "norec=", 6))
                     popup_norec = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "mvfail=", 7))
+                    popup_mvfail = (int)strtol(a + 7, 0, 0);
                 else if (!strncmp(a, "pt=", 3)) {
                     const char *p = a + 3;
 
@@ -5520,6 +5531,39 @@ int main(int argc, char **argv)
                     }
                 }
             }
+            for (popup_i = 0; popup_i < 0x40; popup_i++) {
+                                            /* records del tab con item
+                                             * real 700 (ITEM_DATA type
+                                             * 0x16, cat 0, b5 = 1 no
+                                             * apilable; id no weapon):
+                                             * moveItemShopToInven u106
+                                             * real necesita un record
+                                             * valido en tab[(s8)id3/4] */
+                popup_tab3[popup_i * 0x6a] = 700 & 0xff;
+                popup_tab3[popup_i * 0x6a + 1] = 700 >> 8;
+                popup_tab4[popup_i * 0x6a] = 700 & 0xff;
+                popup_tab4[popup_i * 0x6a + 1] = 700 >> 8;
+            }
+            if (popup_mvfail) {
+                int mv_j;
+
+                for (mv_j = 0; mv_j < INVEN_MAIN_SLOTS; mv_j++) {
+                    inven_main[mv_j][0] = 1;    /* slots ocupados (id 1
+                                                 * >= 0): searchEmptyIdx
+                                                 * @0x627ae -> -1 y el
+                                                 * move real u106 falla
+                                                 * (return 0 @0x6558e) */
+                    inven_main[mv_j][1] = 0;
+                }
+                inven_main_cur_size = inven_main_max_size;
+            }
+            s->g_11c918 = popup_kind;       /* *(u8*)0x11c918 = kind (el
+                                             * mismo byte que kind_ptr:
+                                             * GOT 0x79554 -> 0x11c918; lo
+                                             * relee moveItemShopToInven
+                                             * u106 @0x654ea) */
+            s->g_11d9f0 = (intptr_t)popup_tab3;     /* *(GOT 0x79754) */
+            s->g_11ccae = (intptr_t)popup_tab4;     /* *(GOT 0x7975c) */
             popup_item_struct[0] = popup_norec ? NULL : popup_rec;
             s->item_ptr = (const void *const *)popup_item_struct;
             s->kind_ptr = &popup_kind;
@@ -5534,7 +5578,6 @@ int main(int argc, char **argv)
             s->get_item_sell_price = shop_popup_price;
             s->remove_item_from_inven_use_idx = shop_popup_rem;
             s->check_full_inven = shop_popup_full;
-            s->move_item_shop_to_inven = shop_popup_mist;
             shop_popup(s, pfn);
             printf("br=%s\n",
                    pfn == 0 ? "shop" : pfn == 4 ? "question"
@@ -8636,6 +8679,140 @@ int main(int argc, char **argv)
                        ri_recs4[ri_i * 0x6a] |
                        (ri_recs4[ri_i * 0x6a + 1] << 8));
             printf("\n");
+        } else if (!strcmp(fn, "mvitem")) {
+            /* shop mvitem [k=v ...] - moveItemShopToInven @ELF 0x654dc
+             * (u106). kind= (g_11c918), idx= (indice de record del tab),
+             * ids3=/ids4= (u16 id de cada record del tab 3/4), subv=
+             * (u16 en +2 de cada record; count para checkFullInven),
+             * v12= (byte en +0x12; param_3 de setItem), recid=/recsub=/
+             * recv12= (record suelto para kind otro: estado previo de
+             * 0x10ea58) e imaxN=/icurN=/iidsN= (inventarios reales:
+             * 0=main 0x123b48/49/4a, 1=stuff 0x122e06/07/08, 2=card
+             * 0x120644/45/46; slots sin id = 0xffff vacio). Salida ret=,
+             * rec0= (id de *0x10ea58 final), cnt0=/cnt1=/cnt2= (cur
+             * finales) e inv0=/inv1=/inv2= (ids de los maxN primeros
+             * slots). */
+            static uint8_t mv_tab3[0x6a * 0x100];
+            static uint8_t mv_tab4[0x6a * 0x100];
+            static uint8_t mv_scratch[0x6a];
+            int mv_kind = 0, mv_idx = 0, mv_sub = 0, mv_v12 = 0;
+            int mv_recid = 0, mv_recsub = 0, mv_recv12 = 0;
+            int mv_ret, mv_i;
+            int mv_max[3] = {0, 0, 0}, mv_cur[3] = {0, 0, 0};
+            unsigned char *mv_arr[3];
+            int mv_n[3] = {0, 0, 0};
+
+            mv_arr[0] = &inven_main[0][0];
+            mv_arr[1] = &inven_stuff[0][0];
+            mv_arr[2] = &inven_card[0][0];
+            memset(mv_tab3, 0, sizeof mv_tab3);
+            memset(mv_tab4, 0, sizeof mv_tab4);
+            memset(mv_scratch, 0, sizeof mv_scratch);
+            memset(mv_arr[0], 0xff, sizeof inven_main);
+            memset(mv_arr[1], 0xff, sizeof inven_stuff);
+            memset(mv_arr[2], 0xff, sizeof inven_card);
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "kind=", 5))
+                    mv_kind = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "idx=", 4))
+                    mv_idx = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "subv=", 5))
+                    mv_sub = (int)strtol(a + 5, 0, 0) & 0xffff;
+                else if (!strncmp(a, "v12=", 4))
+                    mv_v12 = (int)strtol(a + 4, 0, 0) & 0xff;
+                else if (!strncmp(a, "recid=", 6))
+                    mv_recid = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "recsub=", 7))
+                    mv_recsub = (int)strtol(a + 7, 0, 0) & 0xffff;
+                else if (!strncmp(a, "recv12=", 7))
+                    mv_recv12 = (int)strtol(a + 7, 0, 0) & 0xff;
+                else if (!strncmp(a, "ids3=", 5) ||
+                         !strncmp(a, "ids4=", 5)) {
+                    unsigned char *buf = (a[3] == '3') ? mv_tab3
+                                                       : mv_tab4;
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    while (*p && n < 0x100) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        buf[n * 0x6a] = (uint8_t)(v & 0xff);
+                        buf[n * 0x6a + 1] =
+                            (uint8_t)((v >> 8) & 0xff);
+                        buf[n * 0x6a + 2] = (uint8_t)(mv_sub & 0xff);
+                        buf[n * 0x6a + 3] =
+                            (uint8_t)((mv_sub >> 8) & 0xff);
+                        buf[n * 0x6a + 0x12] = (uint8_t)mv_v12;
+                        n++;
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (a[0] == 'i' && a[1] == 'm' && a[2] == 'a' &&
+                           a[3] == 'x' && a[4] >= '0' && a[4] <= '2') {
+                    mv_max[a[4] - '0'] =
+                        (int)strtol(a + 6, 0, 0) & 0xff;
+                } else if (a[0] == 'i' && a[1] == 'c' && a[2] == 'u' &&
+                           a[3] == 'r' && a[4] >= '0' && a[4] <= '2') {
+                    mv_cur[a[4] - '0'] =
+                        (int)strtol(a + 6, 0, 0) & 0xff;
+                } else if (a[0] == 'i' && a[1] == 'i' && a[2] == 'd' &&
+                           a[3] == 's' && a[4] >= '0' && a[4] <= '2') {
+                    int slot = a[4] - '0';
+                    const char *p = a + 6;
+
+                    while (*p && mv_n[slot] < 112) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        mv_arr[slot][mv_n[slot] * 0x6a] =
+                            (uint8_t)(v & 0xff);
+                        mv_arr[slot][mv_n[slot] * 0x6a + 1] =
+                            (uint8_t)((v >> 8) & 0xff);
+                        mv_arr[slot][mv_n[slot] * 0x6a + 2] = 0;
+                        mv_arr[slot][mv_n[slot] * 0x6a + 3] = 0;
+                        mv_n[slot]++;
+                        if (*p == ',')
+                            p++;
+                    }
+                }
+            }
+            inven_main_max_size = (unsigned char)mv_max[0];
+            inven_main_cur_size = (unsigned char)mv_cur[0];
+            inven_stuff_max_size = (unsigned char)mv_max[1];
+            inven_stuff_cur_size = (unsigned char)mv_cur[1];
+            inven_card_max_size = (unsigned char)mv_max[2];
+            inven_card_cur_size = (unsigned char)mv_cur[2];
+            mv_scratch[0] = (uint8_t)(mv_recid & 0xff);
+            mv_scratch[1] = (uint8_t)((mv_recid >> 8) & 0xff);
+            mv_scratch[2] = (uint8_t)(mv_recsub & 0xff);
+            mv_scratch[3] = (uint8_t)((mv_recsub >> 8) & 0xff);
+            mv_scratch[0x12] = (uint8_t)mv_recv12;
+            s->g_11c918 = (uint8_t)mv_kind;
+            s->g_11d9f0 = (intptr_t)mv_tab3;
+            s->g_11ccae = (intptr_t)mv_tab4;
+            s->g_10ea58 = (intptr_t)mv_scratch;
+            mv_ret = shop_move_item_shop_to_inven(s, mv_idx);
+            printf("ret=%d rec0=%d\n", mv_ret,
+                   *(uint8_t *)(intptr_t)s->g_10ea58 |
+                   (*(uint8_t *)((intptr_t)s->g_10ea58 + 1) << 8));
+            printf("cnt0=%u cnt1=%u cnt2=%u\n",
+                   inven_main_cur_size, inven_stuff_cur_size,
+                   inven_card_cur_size);
+            for (mv_i = 0; mv_i < 3; mv_i++) {
+                int k;
+
+                printf("inv%d=", mv_i);
+                for (k = 0; k < mv_max[mv_i]; k++)
+                    printf("%s%d", k ? "," : "",
+                           mv_arr[mv_i][k * 0x6a] |
+                           (mv_arr[mv_i][k * 0x6a + 1] << 8));
+                printf("\n");
+            }
+            printf("q0=%u,%u q1=%u,%u q2=%u,%u\n",
+                   mv_arr[0][0x12], mv_arr[0][0x6a + 0x12],
+                   mv_arr[1][0x12], mv_arr[1][0x6a + 0x12],
+                   mv_arr[2][0x12], mv_arr[2][0x6a + 0x12]);
         } else if (!strcmp(fn, "okdraw")) {
             /* shop okdraw [x= y= split=] - drawOkPopupBox @ELF 0x28580
              * (u102). x=/y=: args del caller. split=: *(int*)0x1ec188

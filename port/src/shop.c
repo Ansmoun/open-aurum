@@ -1041,9 +1041,11 @@ static int popup_move_item(Shop *s, int id)
 {
     s->mist_count++;
     s->mist_last_id = id;
-    if (s->move_item_shop_to_inven)
-        return s->move_item_shop_to_inven(id);
-    return 0;
+    return shop_move_item_shop_to_inven(s, id);
+                                            /* port real u106 (bl 0x654dc;
+                                             * hook move_item_shop_to_inven
+                                             * eliminado, precedente
+                                             * u101-u105) */
 }
 
 static void popup_remove_shop_item(Shop *s, int id)
@@ -5829,6 +5831,111 @@ int shop_remove_shop_item(Shop *s, int idx)
                                              * @0x62912-4 */
     return iters;                           /* r0 = [sp] final (pop
                                              * @0x62916); r1 = idx*0x6a */
+}
+
+/* ====== moveItemShopToInven @ELF 0x654dc..0x65608 (u106) =============
+ * Ghidra 0x754dc. push {r4-r7, lr}; sub sp,#0x1c. GOT base r4 = 0x79eb4
+ * (W 0xfffff5f8 @0x6560c + add r4,pc @0x654e4, pc 0x654e8). Pool
+ * 0x6560c..0x65640. Ver shop.h para el mapa completo de slots. */
+int shop_move_item_shop_to_inven(Shop *s, int idx)
+{
+    const uint8_t *tab = NULL;
+    unsigned char *rec;
+    unsigned char *base;
+    const unsigned char *maxp;
+    unsigned char *curp;
+    int id, sub, t, e;
+
+    if ((int8_t)s->g_11c918 == 3) {         /* ldrb *(u8*)0x11c918 + (s8)
+                                             * + cmp #3 @0x654ea-f8 */
+        tab = (const uint8_t *)s->g_11d9f0; /* *(GOT 0x79754) @0x654fe-500
+                                             * (ldr [r4,r2] @0x6550e) */
+    } else if ((int8_t)s->g_11c918 == 4) {  /* cmp (s8)kind,#4
+                                             * @0x65502-4 */
+        tab = (const uint8_t *)s->g_11ccae; /* *(GOT 0x7975c) @0x6550a-c */
+    }
+    if ((int8_t)s->g_11c918 == 3 ||
+        (int8_t)s->g_11c918 == 4) {         /* str r3,[r5] @0x65512 solo en
+                                             * las ramas 3/4 @0x654f8-504 */
+        if (tab == NULL)
+            return 0;                       /* sustitucion NULL del port */
+        s->g_10ea58 = (intptr_t)idx * 0x6a +
+                      (intptr_t)tab;        /* muls r3,r0,#0x6a + ldr [r4]
+                                             * + adds @0x654fa-65510 */
+    }
+    rec = (unsigned char *)(intptr_t)s->g_10ea58;
+                                            /* ldr r3,[r5] @0x65514
+                                             * (0x10ea58 = &g_10ea58) */
+    if (rec == NULL)
+        return 0;                           /* sustitucion NULL del port */
+    id = (int16_t)(rec[0] | (rec[1] << 8)); /* ldrsh r2,[r3,r1] r1=0
+                                             * @0x65516-18 */
+    sub = (uint16_t)(rec[2] | (rec[3] << 8));   /* ldrh r7,[r3,#2]
+                                                 * @0x6551a */
+    t = inven_get_item_inven_type(id);      /* bl 0x62930 @0x65520
+                                             * (getItemInvenType) */
+    if (t == 0) {                           /* cmp #1/2/0 @0x65526-30 */
+        maxp = &inven_main_max_size;        /* **(GOT 0x792f8 -> 0x123b48)
+                                             * @0x65532-38 */
+        curp = &inven_main_cur_size;        /* **(GOT 0x792e4 -> 0x123b49)
+                                             * @0x6553a-40 */
+        base = (unsigned char *)inven_main; /* *(GOT 0x792e8 -> 0x123b4a)
+                                             * @0x65542-44 */
+    } else if (t == 1) {                    /* @0x65546-58 */
+        maxp = &inven_stuff_max_size;       /* **(GOT 0x794a8 -> 0x122e06) */
+        curp = &inven_stuff_cur_size;       /* **(GOT 0x794ac -> 0x122e07) */
+        base = (unsigned char *)inven_stuff;    /* *(GOT 0x7961c ->
+                                                 * 0x122e08) */
+    } else if (t == 2) {                    /* @0x6555a-68 */
+        maxp = &inven_card_max_size;        /* **(GOT 0x79310 -> 0x120644) */
+        curp = &inven_card_cur_size;        /* **(GOT 0x794b0 -> 0x120645) */
+        base = (unsigned char *)inven_card; /* *(GOT 0x79314 -> 0x120646) */
+    } else {
+        return 0;                           /* bne 0x655fe: movs r7,#0 */
+    }
+    if (inven_check_full(id, (int16_t)sub) != 2)
+        return 0;                           /* bl 0x65074 @0x65576; cmp #2
+                                             * bne 0x65604 con r7=0
+                                             * @0x6557a-c */
+    e = inven_find_empty(base, (int8_t)*maxp);
+                                            /* bl 0x627ae @0x65588
+                                             * (searchEmptyIdx; r1 = (s8)
+                                             * start @0x65584-6) */
+    if (e < 0)
+        return 0;                           /* cmp r0,r7(0); blt 0x65604
+                                             * @0x6558c-e */
+    item_set(base + (intptr_t)e * 0x6a, id, /* muls r0,r7(0x6a) @0x65590-2;
+                                             * adds r0,r3 @0x6559a */
+             (int8_t)rec[0x12]);            /* ldrsb r2,[r3,#0x12]
+                                             * @0x6559c-a0; bl 0x64230
+                                             * @0x655a2 (setItem) */
+    if ((int8_t)s->g_11c918 == 3)           /* relee kind @0x655a6-ae;
+                                             * cmp #3 bne 0x655bc */
+        memcpy(base + (intptr_t)e * 0x6a,
+               (const uint8_t *)s->g_11d9f0 + (intptr_t)idx * 0x6a,
+               0x6a);                       /* muls r1,idx*0x6a @0x655b8;
+                                             * adds r1,r3 @0x655ce; movs
+                                             * r2,#0x6a; blx 0x1ad04
+                                             * @0x655d0 */
+    else if ((int8_t)s->g_11c918 == 4)      /* cmp #4 bne 0x655d4
+                                             * @0x655bc-be */
+        memcpy(base + (intptr_t)e * 0x6a,
+               (const uint8_t *)s->g_11ccae + (intptr_t)idx * 0x6a,
+               0x6a);                       /* @0x655c0-c6 + blx 0x1ad04 */
+    if (t == 0)                             /* switch (r6 = t)
+                                             * @0x655dc-e6 */
+        *curp = (uint8_t)(*curp + 1);       /* local_24+1 (adds/lsls/lsrs
+                                             * #0x18 @0x655d4-da); strb
+                                             * [r2] con **(GOT 0x792e4)
+                                             * @0x655e8-f2 */
+    else if (t == 1)                        /* ==2 beq 0x655f6 (r6=1 via
+                                             * adds r7,r6 @0x655ee) */
+        *curp = (uint8_t)(*curp + 1);       /* **(GOT 0x794ac -> 0x122e07)
+                                             * @0x655ec-f2 */
+    else if (t == 2)                        /* ==0 bne 0x65602 */
+        *curp = (uint8_t)(*curp + 1);       /* **(GOT 0x794b0 -> 0x120645)
+                                             * @0x655f6-fa */
+    return 1;                               /* movs r7,#1 @0x65602 */
 }
 
 /* ====== drawBuyMultiItemPopup @ELF 0x2884c..0x28a82 (u104) =============

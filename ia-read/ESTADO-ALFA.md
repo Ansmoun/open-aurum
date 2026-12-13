@@ -1,6 +1,54 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u105 COMPLETADA - port + golden de removeShopItem
+Unidad actual: u106 COMPLETADA - port + golden de moveItemShopToInven
+@0x654dc..0x65608 (shop.c/shop.h shop_move_item_shop_to_inven; antes
+HOOK sin cuerpo pese a figurar "1:1" por cita indirecta del caller
+handleShopPopup @0x37c7c, ahora FUNCION REAL, caso u101-u105).
+Desensamblado capstone completo + pool resuelto con relocations. GOT
+base r4 = 0x79eb4 (W 0xfffff5f8 @0x6560c + add r4,pc @0x654e4, pc
+0x654e8); pool 0x6560c..0x65640. kind = *(u8*)0x11c918 (GOT 0x79554)
+@0x654ea-c: ==3 -> *0x10ea58 (GOT 0x79624, el mismo puntero de trabajo
+de la venta) = idx*0x6a + 0x11d9f0 (GOT 0x79754, u105) @0x654fa-65512;
+==4 -> + 0x11ccae (GOT 0x7975c) @0x6550a-12; otro -> 0x10ea58 sin
+tocar @0x65502-4. rec = *0x10ea58 @0x65514; id = (s16)rec[0] (ldrsh
+@0x65516-18); sub = (u16)rec[2] (ldrh @0x6551a). t = getItemInvenType
+bl 0x62930 @0x65520; por t: start/cur/base = los inventarios reales
+0x123b48/49/4a (cat 0), 0x122e06/07/08 (cat 1) y 0x120644/45/46 (cat 2)
+(slots GOT 0x792f8/0x792e4/0x792e8, 0x794a8/0x794ac/0x7961c, 0x79310/
+0x794b0/0x79314; addends verificados con DW_RELATIVE); t otro ->
+return 0 @0x655fe. checkFullInven(id, (s16)sub) bl 0x65074 @0x65576 !=
+2 -> return 0; e = searchEmptyIdx(base, (s8)start) bl 0x627ae @0x65588
+< 0 -> return 0; setItem(base + e*0x6a, id, (s8)rec[0x12]) (ldrsb
+[r3,#0x12] @0x655a0) bl 0x64230 @0x655a2; relee kind: ==3 -> memcpy
+(dst, 0x11d9f0 + idx*0x6a, 0x6a) blx 0x1ad04 @0x655d0, ==4 -> 0x11ccae,
+otro -> sin memcpy @0x655d4; cur del tipo = (u8)(cur+1) (switch t
+@0x655dc-e6, strb @0x655f2/fa); return 1 @0x65602, fallos 0. Cambios
+estructurales: (1) hook move_item_shop_to_inven ELIMINADO del Shop,
+popup_move_item llama shop_move_item_shop_to_inven 1:1 (bl 0x654dc),
+contadores mist conservados; (2) g_10ea58 int -> intptr_t (u32 PUNTERO
+desreferenciado @0x65514, misma clase u105); (3) inven_find_empty
+(fn_627ae) EXPORTADA de inventory.c (era static, searchEmptyIdx es
+llamada real del asm); (4) los 2 printf a58r de main.c casteados a
+(int) por el ensanchamiento. Sustituciones documentadas: tab NULL o
+rec NULL -> no-op return 0. Op CLI `shop mvitem` (kind=/idx=/ids3=/
+ids4=/subv=/v12=/recid=/recsub=/recv12= + inventarios reales imaxN=/
+icurN=/iidsN=; imprime ret=/rec0=/cnt0/1/2=/inv0/1/2=/q0/1/2= con el
+byte +0x12 de los slots 0-1, que discrimina setItem (ITEM_DATA b1) vs
+memcpy (v12) vs weapon sin write (0xff)). Espejo
+tests/shop_mvitem_test.py 15/15 verdes (main/stuff/card, b5 0 y 1,
+lleno, stackable full, idx 2, idx 0x80 con record implicito (0,0,0),
+kind 9/0 con scratch, weapon id 0 sin write, find_empty -1, cap 0).
+Ajuste del op popup: cableado del estado real (g_11c918 = kind sync
+con kind_ptr — en el juego ambos son el byte 0x11c918; tab3/tab4
+buffers con item 700 real; inventarios memset 0xff + max
+reales 112/32/104) y mvfail=1 sustituye al hook mret= (ocupar los
+slots -> searchEmptyIdx -1 -> move falla -> rsi no se dispara);
+espejo shop_popup_test actualizado (buy_k3_mret0 -> buy_k3_mvfail,
+4 casos con mvfail=1), 0 fallos. Suite 101 tests 0 FALLA; make all 0
+warnings; matriz 550 portadas / 458 con golden (+1
+moveItemShopToInven); make rayapp 0 warnings. Sin bloqueos para ALFA.
+
+Unidad anterior: u105 COMPLETADA - port + golden de removeShopItem
 @0x62840..0x62917 (shop.c/shop.h shop_remove_shop_item; antes HOOK sin
 cuerpo pese a figurar "1:1" por cita indirecta de popup_remove_shop_item,
 ahora FUNCION REAL, caso u101/u102/u103/u104). Desensamblado capstone

@@ -173,7 +173,10 @@ unsigned char inven_hook_byte_1101e1;   /* 0x1101e1 */
 
 /* fn_627ae @0x627ae (ELF, Thumb, verificado con capstone): primer slot
  * con id (s16) < 0 en [0, max); -1 si no hay. */
-static int inven_find_empty(unsigned char *arr, int max)
+int inven_find_empty(unsigned char *arr, int max)   /* exportada u106
+                                                     * (searchEmptyIdx,
+                                                     * bl 0x627ae
+                                                     * @0x65588) */
 {
     unsigned char i;
     for (i = 0; (signed char)i < max; i++) {

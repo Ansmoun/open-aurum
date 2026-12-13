@@ -41,6 +41,11 @@ extern unsigned char inven_card_max_size;      /* 0x120644 */
 extern unsigned char inven_card_cur_size;      /* 0x120645 */
 extern unsigned char inven_card[INVEN_CARD_SLOTS][INVEN_RECORD_STRIDE];
 
+/* fn_627ae @0x627ae (ELF, Thumb): primer slot con id (s16) < 0 en
+ * [0, max); -1 si no hay. searchEmptyIdx del asm (r0 = base del array,
+ * r1 = (s8)max); llamado por moveItemShopToInven @0x65588 (u106). */
+int inven_find_empty(unsigned char *arr, int max);
+
 /* getItemInvenType @0x62930: categoria de inventario del item id.
  * type = ITEM_DATA[id*9]; if ((u8)(type - 0x12) <= 0xa)
  * cat = INVEN_CAT_TAB[type - 0x12] (11 B @ELF 0x779e8:

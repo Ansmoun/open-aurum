@@ -232,8 +232,14 @@ struct Shop {
                                   * popup multi (sellMultiItemPopupKey
                                   * @0x2bd24 / Touch @0x2be84, u98) */
     uint8_t g_10eb04_pad;        /* separador (alineacion int) */
-    int g_10ea58;                /* *(int*)0x10ea58: puntero de trabajo
-                                    (base + idx*0x6a o idx*0x6a + base2) */
+    intptr_t g_10ea58;           /* *(int*)0x10ea58: puntero de trabajo
+                                    (base + idx*0x6a o idx*0x6a + base2;
+                                    intptr_t desde u106: es un u32
+                                    PUNTERO que moveItemShopToInven
+                                    desreferencia @0x65514-1a, la
+                                    truncacion a int segfaultaba en
+                                    x86-64, mismo caso u105 de
+                                    g_11d9f0/g_11ccae) */
     int g_10eddc;                /* *(int*)0x10eddc: estado/popup flag */
     int g_10eaf8;                /* m_nScrollStartY (setDrawItemInfoStartY) */
     int g_10eaf0;                /* m_nScrollStartY2 */
@@ -430,8 +436,10 @@ struct Shop {
     int pit_last_id;
     int pit_last_n;                          /* u99 (buyMultiItemPopup*) */
     int pit_last_flag;
-    int (*move_item_shop_to_inven)(int id);  /* bl 0x654dc */
-    int mist_count;
+    int mist_count;                          /* bl 0x654dc (port real
+                                              * u106: shop_move_item_shop_
+                                              * to_inven; hook eliminado,
+                                              * precedente u101-u105) */
     int mist_last_id;
     int rsi_count;                           /* bl 0x62840 (port real
                                               * u105: shop_remove_shop_item;
@@ -1450,6 +1458,32 @@ void shop_draw_buy_multi(Shop *s);
  * idx*0x6a); el caller handleShopPopup @0x37c7c lo ignora.
  * Sustitucion documentada: records NULL (base 0) -> sin tocar. */
 int shop_remove_shop_item(Shop *s, int idx);
+
+/* moveItemShopToInven @ELF 0x654dc..0x65608 (Ghidra 0x754dc, u106).
+ * push {r4-r7, lr}; sub sp,#0x1c; r4 = GOT base 0x79eb4 (W 0xfffff5f8
+ * @0x6560c + add r4,pc @0x654e4, pc 0x654e8). Pool 0x6560c..0x65640.
+ * kind = *(u8*)0x11c918 (GOT 0x79554 @0x654e8-ec): ==3 -> *0x10ea58 =
+ * idx*0x6a + 0x11d9f0 (GOT 0x79754 @0x654fe-65512); ==4 -> + 0x11ccae
+ * (GOT 0x7975c @0x6550a-12); otro -> 0x10ea58 sin tocar. rec = *0x10ea58
+ * (0x65514); id = (s16)rec[0] (ldrsh @0x65518) y sub = (u16)rec[2]
+ * (ldrh @0x6551a). t = getItemInvenType(id) bl 0x62930 @0x65520; por t
+ * (0/1/2): start = *(u8*)0x123b48/0x122e06/0x120644, cur = *(u8*)
+ * 0x123b49/0x122e07/0x120645 y base = 0x123b4a/0x122e08/0x120646 (slots
+ * GOT 0x792f8/0x792e4/0x792e8, 0x794a8/0x794ac/0x7961c, 0x79310/
+ * 0x794b0/0x79314; t otro -> return 0 @0x655fe). checkFullInven(id,
+ * (s16)sub) bl 0x65074 @0x65576: != 2 -> return 0. e = searchEmptyIdx
+ * (base, (s8)start) bl 0x627ae @0x65588: < 0 -> return 0. setItem
+ * (base + e*0x6a, id, (s8)rec[0x12]) bl 0x64230 @0x655a2 (ldrsb
+ * [r3,#0x12] @0x655a0). Relee kind: ==3 -> memcpy(dst, 0x11d9f0 +
+ * idx*0x6a, 0x6a) blx 0x1ad04 @0x655d0; ==4 -> 0x11ccae + idx*0x6a;
+ * otro -> sin memcpy. cur del tipo = (u8)(cur+1) (strb @0x655f2/@0x655fa,
+ * switch sobre t @0x655dc-e6). return 1 (r7 @0x65602); fallos -> 0.
+ * Los inventarios (0x123b48/49/4a, 0x122e06/07/08, 0x120644/45/46) son
+ * los globals reales del port (inven_main, inven_stuff e inven_card con
+ * sus max/cur size de inventory.h). Sustitucion documentada: rec NULL
+ * (0x10ea58 = 0) o base de tab NULL -> no-op (el original
+ * desreferenciaria). */
+int shop_move_item_shop_to_inven(Shop *s, int idx);
 
 void shop_forge_melting_key(Shop *s);
 

@@ -919,6 +919,147 @@ def mirror_lmtouch(tx, ty, tstate, cur, a3e, edf1, w6424):
     return lm_out(g)
 
 
+# ---------------------------------------- unidad 7: SetSystemKey @0x34648 /
+#                                          SetSystemTouch @0x3459c
+# Tabla case_uqi @0x346b4 = 02 28 2a 2f (target = 0x346b4 + 2*byte):
+#   sel 0 -> 0x346b8 (canISave), sel 1 -> 0x34704 change(9,0),
+#   sel 2 -> 0x34708 change(0xa,0), sel 3 -> 0x34712 popup "KEY_STR_1899".
+# Strings verificadas contra el ELF: 0x76102 "KEY_STR_1898",
+# 0x7610f "KEY_STR_1899", 0x75b76 "KEY_STR_2002". setPopupNextStepType
+# @0x277d8 escribe solo r0 (strb @0x277de) en el byte 0x10eb0c (GOT
+# 0x795d8); pressTouchKeyEvent @0x22f88: flag 0x1066b4 = 1 + *(int*)
+# 0x10edf1 = key (str @0x22f9e, el byte bajo solapa con edf1).
+SS_KEY_1898, SS_KEY_1899, SS_KEY_2002 = (0x76102, 0x7610F, 0x75B76)
+
+
+def ss_new(sel=0, ede0=0, edf1=0, tflag=0, tkey=0):
+    g = st_new([0] * 10)
+    g["sel"] = sel
+    g["ede0"] = ede0
+    g["edf1"] = edf1
+    g["tflag"] = tflag
+    g["tkey"] = tkey
+    g["eb0c"] = 0
+    g["cdb8"] = 0
+    g["cdb9"] = 0
+    g["a16"] = 0
+    g["w6758"] = 0
+    g["ptype"] = 0
+    g["crystal"] = 0
+    g["popupinfo"] = [0, 0, 0, 0, 0, 0, 0]
+    g["plays"] = [0, 0, 0]
+    return g
+
+
+def ss_out(g):
+    exp = lm_out(g)
+    exp.update({"eb0c": g["eb0c"], "tflag": g["tflag"],
+                "tkey": g["tkey"], "plays": g["plays"]})
+    return exp
+
+
+def ss_plays(g, plays):
+    if plays:
+        g["plays"] = [len(plays), plays[-1][0], plays[-1][1]]
+    else:
+        g["plays"] = [0, 0, 0]
+
+
+def press_touch_key(g, key):
+    """pressTouchKeyEvent @0x22f88: if (flag 0x1066b4 == 0) { flag = 1;
+    *(int*)0x10edf1 = key } (store de 32 bits: solapa el byte edf1)."""
+    if g["tflag"] == 0:                          # ldrb/cmp/bne @0x22f8e-92
+        g["tflag"] = 1                           # movs/strb @0x22f94-96
+        g["tkey"] = key                          # str r0,[r3] @0x22f9e
+        g["edf1"] = u8(key)                      # solape little-endian
+
+
+def run_sskey(bkey, kc, sel, ede0, can):
+    args = [BIN, "sskey", str(bkey), str(kc), str(sel), str(ede0),
+            str(can)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (bkey, kc, sel, r.stderr)
+    return r.stdout
+
+
+def mirror_sskey(bkey, kc, sel, ede0, can):
+    """Espejo 1:1 de inGameMenuSetSystemKey @ELF 0x34648."""
+    g = ss_new(sel, ede0)
+    plays = []
+    if bkey != 0:                                # gate @0x34656-5e
+        if kc in (-1, 0x32):                     # arriba @0x34692
+            g["sel"] = 3 if sel == 0 else sel - 1
+        elif kc in (-2, 0x38):                   # abajo @0x3469c
+            g["sel"] = 0 if sel == 3 else sel + 1
+        elif kc in (-0x10, 0x30):                # cerrar @0x3473a
+            mirror_change(g, 0x1C, 0, [0] * 10, bytes(0xB0))
+            g["a3e"] = 8                         # strb 8 @0x3474a (tras
+                                                 # el change)
+            plays.append((0x1C, 0))              # bl 0x58a20 @0x3474e
+        elif kc in (-5, 0x35):                   # confirmar @0x346aa
+            if (sel & 0xFFFFFFFF) > 3:           # cmp/bhi @0x346ac
+                plays.append((0x1B, 0))          # @0x3474e via 0x34736
+            elif sel == 0:                       # tabla[0]=0x02 -> 0x346b8
+                if can != 0:                     # cmp/beq @0x346c2-4
+                    g["popupinfo"] = [1, 0, -1, 0xfff9d7, -1, 4,
+                                      SS_KEY_1898]
+                    g["ede0"] = 0                # strb @0x346e2
+                    g["eb0c"] = 1                # bl 0x277d8 @0x34732
+                    plays.append((0x1B, 0))      # @0x3474e via 0x34736
+                else:
+                    plays.append((0x1B, 0))      # bl 0x58a20 @0x346ea
+                    g["popupinfo"] = [1, 0, -1, 0xf03300, -1, 1,
+                                      SS_KEY_2002]
+                    plays.append((0x1B, 0))      # SEGUNDO @0x3474e
+            elif sel == 1:                       # tabla[1]=0x28 -> 0x34704
+                mirror_change(g, 9, 0, [0] * 10, bytes(0xB0))
+                plays.append((0x1B, 0))          # b 0x34736 @0x34710
+            elif sel == 2:                       # tabla[2]=0x2a -> 0x34708
+                mirror_change(g, 0xA, 0, [0] * 10, bytes(0xB0))
+                plays.append((0x1B, 0))
+            elif sel == 3:                       # tabla[3]=0x2f -> 0x34712
+                g["popupinfo"] = [1, 0, -1, 0xfff9d7, -1, 4, SS_KEY_1899]
+                g["ede0"] = 0                    # strb @0x34730
+                g["eb0c"] = 3                    # bl 0x277d8 @0x34732
+                plays.append((0x1B, 0))
+    ss_plays(g, plays)
+    return ss_out(g)
+
+
+def run_sstouch(tx, ty, tstate, sel, ede0, edf1, tflag, tkey,
+                b0, b1, b3, b4, b8):
+    args = [BIN, "sstouch", str(tx), str(ty), str(tstate), str(sel),
+            str(ede0), str(edf1), str(tflag), str(tkey), str(b0), str(b1),
+            str(b3), str(b4), str(b8)]
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, (tx, ty, tstate, r.stderr)
+    return r.stdout
+
+
+def mirror_sstouch(tx, ty, tstate, sel, ede0, edf1, tflag, tkey,
+                   b0, b1, b3, b4, b8):
+    """Espejo 1:1 de inGameMenuSetSystemTouch @ELF 0x3459c. 4 filas
+    (btn[3], btn[4]+8+btn[8]*i, btn[0], btn[1]) @0x345d2; cierre
+    (scrwidth-0x1f, btn[4]+8+3*btn[8], 0x1f, 0x1f) @0x345fc (y heredada
+    de la ultima iteracion i=3). El touch NO llama a play."""
+    g = ss_new(sel, ede0, edf1, tflag, tkey)
+    g["btn"] = [b0, b1, 0, b3, b4, 0, 0, 0, b8]
+    if tstate == 0:                              # readyTouchPress @0x345b2
+        hit = -1
+        for i in range(4):                       # loop @0x345ba-e8
+            if touch_in_box(tx, ty, b3, b4 + 8 + b8 * i,
+                            b0, b1) != 0:        # bl 0x22fac @0x345d2
+                hit = i
+                break                            # b 0x3460c @0x345e2
+        if hit >= 0:
+            g["sel"] = hit                       # bl 0x28d70 @0x345dc
+            press_touch_key(g, -5)               # bl 0x22f88 @0x34608
+        elif touch_in_box(tx, ty, 480 - 0x1F, b4 + 8 + 3 * b8,
+                          0x1F, 0x1F) != 0:      # cierre @0x345fc
+            press_touch_key(g, -0x10)            # @0x34604-08
+    return ss_out(g)
+
+
 # ---------------------------------------------------------------- driver
 def run(state, init, d, s1):
     args = [BIN, hex(state), str(init)] + [str(v) for v in d] + [s1.hex()]
@@ -1532,6 +1673,111 @@ def main():
     for case in LMTOUCH:
         got = parse(run_lmtouch(*case))
         exp = mirror_lmtouch(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # 16) unidad 7a: inGameMenuSetSystemKey @0x34648 (ELF 0x34648)
+    #     tabla case_uqi @0x346b4 = 02 28 2a 2f -> targets 0x346b8 /
+    #     0x34704 / 0x34708 / 0x34712
+    SSKEY = [
+        # bkey=0: retorno inmediato @0x3465c
+        (0, -5, 1, 5, 1),
+        (0, 0x30, 0, 5, 1),
+        # arriba (-1 / 0x32): wrap sel 0 -> 3, normal; SIN play
+        (1, -1, 0, 5, 1),
+        (1, 0x32, 2, 5, 1),
+        (1, -1, 3, 5, 1),
+        (1, -1, -1, 5, 1),
+        # abajo (-2 / 0x38): wrap sel 3 -> 0, normal
+        (1, -2, 3, 5, 1),
+        (1, 0x38, 1, 5, 1),
+        # cerrar (-0x10 / 0x30): change(0x1c,0) + a3e=8 + play(0x1c,0)
+        (1, -0x10, 2, 5, 1),
+        (1, 0x30, 0, 0, 1),
+        # confirmar (-5): sel>3 unsigned -> solo play
+        (1, -5, 4, 5, 1),
+        (1, -5, -1, 5, 1),
+        (1, 0x35, 0x7fff, 5, 1),
+        # sel 0 (save): canISave != 0 (popup 1898 + ede0=0 + eb0c=1 +
+        # play) y == 0 (popup 2002 + DOBLE play); ede0 previo se borra
+        (1, -5, 0, 5, 1),
+        (1, -5, 0, 5, 0),
+        (1, 0x35, 0, 0, 0),
+        # sel 1/2: change(9,0) / change(0xa,0) + play
+        (1, -5, 1, 5, 1),
+        (1, -5, 2, 5, 1),
+        # sel 3: popup 1899 + ede0=0 + eb0c=3 + play
+        (1, -5, 3, 7, 1),
+        (1, 0x35, 3, 0, 1),
+        # default: sin efecto
+        (1, 0x33, 1, 5, 1),
+        (1, -6, 1, 5, 1),
+        (1, 0x31, 1, 5, 1),
+        (1, 1, 1, 5, 1),
+    ]
+    for case in SSKEY:
+        bkey, kc, sel, ede0, can = case
+        got = parse(run_sskey(bkey, kc, sel, ede0, can))
+        exp = mirror_sskey(bkey, kc, sel, ede0, can)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # 17) unidad 7b: inGameMenuSetSystemTouch @0x3459c (ELF 0x3459c)
+    #     4 filas (btn[3], btn[4]+8+btn[8]*i, btn[0], btn[1]); cierre
+    #     (480-0x1f, btn[4]+8+3*btn[8], 0x1f, 0x1f); sin play
+    def sstouch_case(tx, ty, **kw):
+        base = dict(tstate=0, sel=1, ede0=5, edf1=0, tflag=0, tkey=0,
+                    b0=0x50, b1=0x28, b3=0x1e, b4=0x64, b8=0x32)
+        base.update(kw)
+        return (tx, ty, base["tstate"], base["sel"], base["ede0"],
+                base["edf1"], base["tflag"], base["tkey"], base["b0"],
+                base["b1"], base["b3"], base["b4"], base["b8"])
+
+    # con btn base: filas y = 108/158/208/258, x 30..110;
+    # cierre x 449..480, y 258..289 (misma y que la fila 3)
+    SSTOUCH = [
+        # estado != 0: sin efecto
+        sstouch_case(70, 128, tstate=1),
+        # 4 filas (centro): sel = fila, pressTouchKeyEvent(-5)
+        *[sstouch_case(70, 108 + 0x32 * i + 20) for i in range(4)],
+        # bordes exactos de la fila 0 (inclusivos) y fuera por lado
+        sstouch_case(30, 108),
+        sstouch_case(110, 108),
+        sstouch_case(30, 148),
+        sstouch_case(110, 148),
+        sstouch_case(29, 128),
+        sstouch_case(111, 128),
+        sstouch_case(70, 107),
+        sstouch_case(70, 149),
+        # fila 3 en la misma franja y que el cierre: fila gana (orden ASM)
+        sstouch_case(70, 278),
+        # caja de cierre: pressTouchKeyEvent(-0x10)
+        sstouch_case(460, 270),
+        sstouch_case(449, 258),
+        sstouch_case(479, 288),
+        sstouch_case(449, 288),
+        sstouch_case(479, 258),
+        sstouch_case(448, 270),
+        sstouch_case(480, 270),
+        sstouch_case(460, 257),
+        sstouch_case(460, 289),
+        # btn[0] ancho (0x200): las filas cubren la x del cierre -> fila 3
+        sstouch_case(460, 278, b0=0x200),
+        # stride menor que la altura: filas solapadas -> gana la menor
+        sstouch_case(70, 130, b8=0x10),
+        # stride negativo: filas hacia arriba (108,76,44,12), cierre y=12
+        sstouch_case(70, 90, b8=-0x20),
+        sstouch_case(460, 20, b8=-0x20),
+        # flag de pressTouchKeyEvent ya puesta: sel cambia, tkey/edf1 no
+        sstouch_case(70, 128, tflag=1, tkey=7, edf1=3),
+        sstouch_case(460, 270, tflag=1, tkey=-5),
+        # fuera de todo: sin efecto
+        sstouch_case(200, 400),
+        sstouch_case(200, 50),
+    ]
+    for case in SSTOUCH:
+        got = parse(run_sstouch(*case))
+        exp = mirror_sstouch(*case)
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 

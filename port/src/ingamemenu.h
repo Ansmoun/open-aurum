@@ -163,6 +163,15 @@ struct InGameMenu {
     const uint8_t *g_110c50;     /* tabla de bytes .bss @0x110c50 (GOT
                                   * 0x794b8); LostMemory key: tabla[(s8)cur]
                                   * == 1 habilita el popup @0x3d14a-c */
+    uint8_t g_10eb0c;            /* byte @0x10eb0c (GOT 0x795d8); lo escribe
+                                  * setPopupNextStepType @0x277d8 (strb r0
+                                  * @0x277de, solo usa r0) */
+    uint8_t g_1066b4;            /* byte @0x1066b4 (GOT 0x79248); flag de
+                                  * pressTouchKeyEvent @0x22f88 (strb 1
+                                  * @0x22f96 si era 0) */
+    int touch_key_word;          /* palabra escrita por pressTouchKeyEvent
+                                  * @0x22f9e (str r0 en 0x10edf1; el byte
+                                  * bajo solapa con g_10edf1) */
     int g_1d6424;                /* word .bss @0x1d6424 (GOT 0x79df8); caja
                                   * de cierre del touch LostMemory:
                                   * x0 = *0x1d6424 - 0x28 @0x3d27a-82 */
@@ -242,6 +251,9 @@ struct InGameMenu {
 #define INGAMEMENU_STR_SRV_FEE  0x74d93
 #define INGAMEMENU_STR_LM_TITLE 0xe7050
 #define INGAMEMENU_STR_LM_DESC  0xe3d92
+#define INGAMEMENU_STR_KEY_1898 0x76102
+#define INGAMEMENU_STR_KEY_1899 0x7610f
+#define INGAMEMENU_STR_KEY_2002 0x75b76
 
     /* registro del ultimo setPopupType (para golden; el hook externo,
      * si esta instalado, sigue siendo el efecto real) */
@@ -284,7 +296,8 @@ void ingamemenu_free(InGameMenu *m);
  *   setButtonUIInfoByBoxInfo @0x28d2c: btn[0]=x, [1]=w, [2]=w/2,
  *     [3]=box.y - ((h*(w+a5))-a5)/2, [4]=box.x - x/2, [5]=box.x,
  *     [6]=h, [7]=a5, [8]=w+a5 (muls r2,r3,r2 @0x28d3e).
- *   getButtonUIInfo @0x28d64: puntero del record (GOT 0x79660). */
+ *   getButtonUIInfo @0x28d64: puntero del record (GOT 0x7964C ->
+ *     0x10ea9c). */
 void ingamemenu_set_box_ui_info(InGameMenu *m, int x, int y, int w, int h);
 int *ingamemenu_get_box_ui_info(InGameMenu *m);
 void ingamemenu_set_button_ui_base_info(InGameMenu *m, int x, int y,
@@ -323,5 +336,10 @@ void ingamemenu_select_touch(InGameMenu *m);
  * inGameMenuLostMemoryTouch @0x3d1b4 (Ghidra 0x4d1b4), unidad 6. */
 void ingamemenu_lostmemory_key(InGameMenu *m);
 void ingamemenu_lostmemory_touch(InGameMenu *m);
+
+/* inGameMenuSetSystemKey @0x34648 (Ghidra 0x44648) +
+ * inGameMenuSetSystemTouch @0x3459c (Ghidra 0x4459c), unidad 7. */
+void ingamemenu_setsystem_key(InGameMenu *m);
+void ingamemenu_setsystem_touch(InGameMenu *m);
 
 #endif

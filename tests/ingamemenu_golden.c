@@ -599,6 +599,108 @@ static int hexval(char c)
     return -1;
 }
 
+/* Salida de sskey/sstouch: print_state_full + registro de play (el key
+ * llama a play 1-2 veces; el touch no) + globals nuevas de la unidad 7. */
+static void print_state_ss(InGameMenu *m)
+{
+    print_state_full(m);
+    printf("plays=%d,%d,%d\n", m->play_count, m->last_play_id,
+           m->last_play_flag);
+    printf("eb0c=%u tflag=%u tkey=%d\n", m->g_10eb0c, m->g_1066b4,
+           m->touch_key_word);
+}
+
+/* ingm sskey <bkey> <kc> <sel> <ede0> <can>
+ *   sel: select index 0x10ea98 (getSelectIndex @0x28d80); can: retval
+ *   del hook canISave @0x34614. */
+static int run_sskey_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[5], i;
+
+    if (argc != 7) {
+        fprintf(stderr, "uso: %s sskey bkey kc sel ede0 can\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 5; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[0] < 0 || v[0] > 0xff || v[2] < -0x8000 || v[2] > 0x7fff ||
+        v[3] < 0 || v[3] > 0xff || v[4] < 0 || v[4] > 0xff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    g_bkey_1066f8 = (unsigned char)v[0];
+    g_keycode_1066f4 = v[1];
+    g_can_ret = v[4];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->bkey_1066f8 = &g_bkey_1066f8;
+    m->keycode_1066f4 = &g_keycode_1066f4;
+    m->can_i_save = stub_can_save;
+    m->select_index = v[2];
+    m->g_10ede0 = (uint8_t)v[3];
+
+    ingamemenu_setsystem_key(m);
+    print_state_ss(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
+/* ingm sstouch <tx> <ty> <tstate> <sel> <ede0> <edf1> <tflag> <tkey>
+ *              <b0> <b1> <b3> <b4> <b8>
+ *   tflag/tkey: estado previo de pressTouchKeyEvent @0x22f88 (flag
+ *   0x1066b4 / palabra 0x10edf1); b0/b1/b3/b4/b8: btn[] de
+ *   getButtonUIInfo @0x28d64 (w, h, x, y, stride; el resto a 0). */
+static int run_sstouch_mode(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[13], i;
+
+    if (argc != 15) {
+        fprintf(stderr, "uso: %s sstouch tx ty tstate sel ede0 edf1 tflag "
+                        "tkey b0 b1 b3 b4 b8\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 13; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    if (v[2] < 0 || v[2] > 0xff || v[3] < -0x8000 || v[3] > 0x7fff ||
+        v[4] < 0 || v[4] > 0xff || v[5] < 0 || v[5] > 0xff ||
+        v[6] < 0 || v[6] > 0xff || v[7] < -0x8000 || v[7] > 0x7fff ||
+        v[8] < -0x8000 || v[8] > 0x7fff || v[9] < -0x8000 ||
+        v[9] > 0x7fff || v[10] < -0x8000 || v[10] > 0x7fff ||
+        v[11] < -0x8000 || v[11] > 0x7fff || v[12] < -0x8000 ||
+        v[12] > 0x7fff) {
+        fprintf(stderr, "dominio de inyectables\n");
+        return 2;
+    }
+
+    memset(g_touch, 0, sizeof g_touch);
+    *(int *)(g_touch + 0) = v[0];
+    *(int *)(g_touch + 4) = v[1];
+    g_touch[0x10] = (unsigned char)v[2];
+
+    m = ingamemenu_init();
+    m->popup_type = -1;
+    m->touch_1066d0 = g_touch;
+    m->select_index = v[3];
+    m->g_10ede0 = (uint8_t)v[4];
+    m->g_10edf1 = (uint8_t)v[5];
+    m->g_1066b4 = (uint8_t)v[6];
+    m->touch_key_word = v[7];
+    m->btn[0] = v[8];
+    m->btn[1] = v[9];
+    m->btn[3] = v[10];
+    m->btn[4] = v[11];
+    m->btn[8] = v[12];
+
+    ingamemenu_setsystem_touch(m);
+    print_state_ss(m);
+    ingamemenu_free(m);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     InGameMenu *m;
@@ -620,6 +722,10 @@ int main(int argc, char **argv)
         return run_lmtouch_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "seltouch") == 0)
         return run_seltouch_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "sskey") == 0)
+        return run_sskey_mode(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "sstouch") == 0)
+        return run_sstouch_mode(argc, argv);
 
     if (argc != 14) {
         fprintf(stderr, "uso: %s state init d0..d9 s1hex\n", argv[0]);

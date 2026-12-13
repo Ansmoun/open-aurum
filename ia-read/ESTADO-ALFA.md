@@ -1,6 +1,52 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u127 COMPLETADA - port real inGameMenuLostMemoryKey
+Unidad actual: u128 COMPLETADA - port real inGameMenuSetSystemKey
+@0x34648 + inGameMenuSetSystemTouch @0x3459c (ingamemenu.c/
+ingamemenu.h ingamemenu_setsystem_key / ingamemenu_setsystem_touch).
+Fase 0 antes de portar: desensamblado capstone completo (touch
+@0x3459c..0x34610, key @0x34648..0x34754) + canISave @0x34614 ya
+portada como hook + pressTouchKeyEvent @0x22f88 verificado (flag
+**GOT 0x79248 -> 0x1066b4 = 1 strb @0x22f96; *(int*)**GOT 0x7925c ->
+0x10edf1 = key str r0 @0x22f9e, store de 32 bits que solapa el byte)
++ setPopupNextStepType @0x277d8 verificado (SOLO strb r0 @0x277de en
+byte **GOT 0x277de+0x51dfa = 0x795d8 -> 0x10eb0c; r1/r2/r3 en las
+llamadas de 0x34648 son basura de registro). Key 1:1: sel =
+getSelectIndex bl 0x28d80 @0x3464a (**GOT 0x79650 -> 0x10ea98);
+-1/0x32 -> setSelectIndex((sel==0)?3:sel-1) bl 0x28d70 @0x346a4 SIN
+play, -2/0x38 -> (sel==3)?0:sel+1, -0x10/0x30 @0x3473a ->
+change(0x1c,0) bl 0x2cbb0 @0x3473e + *0x10ea3e=8 strb @0x3474a
+(**0x796f0, DESPUES del change que copia 0x10e98a con init=0) +
+play(0x1c,0) @0x3474e; -5/0x35 @0x346aa: (u32)sel>3 bhi @0x346ac ->
+solo play(0x1b,0); tabla case_uqi @0x346b4 = 02 28 2a 2f (target =
+0x346b4 + 2*byte, bl 0x6e990 @0x346b0): 0->canISave bl 0x34614:
+!=0 -> popup 0x76102 "KEY_STR_1898" (0xfff9d7,-1,4) bl 0x2b334
+@0x346d6 + *0x10ede0=0 @0x346e2 (**0x79238) + setPopupNextStepType(1)
+@0x34732 + play(0x1b,0); ==0 -> play(0x1b,0) @0x346ea + popup
+0x75b76 "KEY_STR_2002" (0xf03300,-1,1) @0x346fe + play(0x1b,0)
+SEGUNDO @0x3474e (DOBLE play); 1->change(9,0) @0x3470c + play;
+2->change(0xa,0) + play; 3->popup 0x7610f "KEY_STR_1899"
+(0xfff9d7,-1,4) @0x34724 + *0x10ede0=0 @0x34730 +
+setPopupNextStepType(3) + play. Touch 1:1: getButtonUIInfo bl 0x28d64
+@0x345a6 (**GOT 0x7964C -> 0x10ea9c = m_stUIButtonArea; 0x79660 ->
+0x10ede8 es OTRA global: correccion de pc-rel, el comentario antiguo
+del port citaba 0x79660); r7 = btn[4]+8; loop 4 filas @0x345ba-e8:
+isTouchInBox (btn[3], btn[4]+8+btn[8]*i, btn[0], btn[1]) bl 0x22fac
+@0x345d2 -> hit: setSelectIndex(i) bl 0x28d70 @0x345dc +
+pressTouchKeyEvent(-5) bl 0x22f88 @0x34608; cierre @0x345ea-fa:
+(SCRWIDTH-0x1f (**0x791f8), y heredada de i=3 = btn[4]+8+3*btn[8],
+0x1f, 0x1f) -> pressTouchKeyEvent(-0x10); el touch NO llama a play.
+Globals nuevas en InGameMenu: g_10eb0c (setPopupNextStepType),
+g_1066b4 (flag pressTouchKeyEvent), touch_key_word (palabra
+0x10edf1). 0x41f80 drawInGameMenuSetSystem: draw -> diferido regla 4
+[G] (anotado en SUBSISTEMAS). Golden: modos sskey/sstouch en
+tests/ingamemenu_golden.c + espejos mirror_sskey/mirror_sstouch en
+tests/ingamemenu_test.py (55 casos nuevos; 614 checks OK). Suite
+dorada 0 FALLA; make all + make rayapp 0 warnings. Pendiente del
+bloque: drawLoadGame 0x3ae64/loadGameKey 0x2b580/loadGameTouch
+0x2b39c/optionDataTouch 0x2d7e8 y drawInGameMenuHelp @0x3eb28
+(bloqueado por drawGameInfo 0x3ea84 FALTANTE).
+
+Unidad previa: u127 COMPLETADA - port real inGameMenuLostMemoryKey
 @0x3d09c + inGameMenuLostMemoryTouch @0x3d1b4 (ingamemenu.c/
 ingamemenu.h ingamemenu_lostmemory_key / ingamemenu_lostmemory_touch).
 Fase 0 antes de portar: desensamblado capstone completo (key

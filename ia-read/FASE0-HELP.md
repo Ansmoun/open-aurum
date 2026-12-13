@@ -320,3 +320,94 @@ visual (regla 4 [G], raster offline). No bloquea las vias de entrada
 - Golden: tests/ingamemenu_golden.c modos lmkey/lmtouch + espejo
   independiente tests/ingamemenu_test.py (mirror_lmkey /
   mirror_lmtouch, 73 casos, 559 checks OK).
+
+## 11. inGameMenuSetSystemKey @ELF 0x34648..0x34754 - PORTADA (u128)
+
+- sel = getSelectIndex bl 0x28d80 @0x3464a (**GOT 0x79650 -> 0x10ea98,
+  igual getter/setter que usa el touch); r4 = GOT base
+  (0x4585c+pc(0x34658) = 0x79eb4).
+- Gate bKey **0x1066f8 (offset 0xfffff3a0) @0x34656-5e + kc
+  **0x1066f4 (0xfffff3a4) @0x34660-64.
+- -1/0x32 -> @0x34692: setSelectIndex((sel==0)?3:sel-1) bl 0x28d70
+  @0x346a4; SIN play (b 0x34752 @0x346a8).
+- -2/0x38 -> @0x3469c: setSelectIndex((sel==3)?0:sel+1).
+- -0x10/0x30 -> @0x3473a: change(0x1c,0) bl 0x2cbb0 @0x3473e (el caso
+  0x1c con init=0 copia 0x10e98a a 0x10ea3e @0x2cc32 y pone
+  popup_type=0) + *0x10ea3e = 8 (movs r2,#8 @0x34744 + strb @0x3474a,
+  **GOT 0x796f0, DESPUES del change) + play(0x1c,0) @0x3474e.
+- -5/0x35 -> @0x346aa: (u32)sel > 3 (cmp/bhi @0x346ac) -> solo
+  play(0x1b,0) @0x3474e via 0x34736-4c. Si no, salto por tabla
+  case_uqi bl 0x6e990 @0x346b0; tabla @0x346b4 = bytes crudos
+  02 28 2a 2f (target = 0x346b4 + 2*byte):
+  - 0 -> 0x346b8: canISave bl 0x34614 @0x346b8 (r6 = retval):
+    - != 0: popup(0,-1,0x76102 "KEY_STR_1898",0xfff9d7,-1,4) bl
+      0x2b334 @0x346d6 (r2 = 0x41a32+pc(0x346d0) @0x346cc; sp[4]=4;
+      sp[0]=-1) + *0x10ede0 = 0 (strb @0x346e2, **GOT 0x79238) +
+      setPopupNextStepType(1) bl 0x277d8 @0x34732 (movs r0,#1
+      @0x346de) + play(0x1b,0) @0x3474e.
+    - == 0: play(0x1b,r6) bl 0x58a20 @0x346ea (adds r1,r6,#0
+      @0x346e6; r6 = 0 aqui) + popup(0,-1,0x75b76 "KEY_STR_2002",
+      0xf03300,-1,1) bl 0x2b334 @0x346fe (r2 = 0x4147e+pc(0x346f8)
+      @0x346f4; sp[4]=1; sp[0]=-1) + play(0x1b,0) SEGUNDO @0x3474e
+      (DOBLE play en esta via).
+  - 1 -> 0x34704: change(9,0) bl 0x2cbb0 @0x3470c + play(0x1b,0)
+    (b 0x34736 @0x34710).
+  - 2 -> 0x34708: change(0xa,0) + play(0x1b,0).
+  - 3 -> 0x34712: popup(0,-1,0x7610f "KEY_STR_1899",0xfff9d7,-1,4) bl
+    0x2b334 @0x34724 (r2 = 0x419f1+pc(0x3471e) @0x3471a; sp[0]=-1
+    @0x34722; sp[4]=4 @0x3471c) + *0x10ede0 = 0 (movs r2,#0 @0x3472a +
+    strb @0x34730) + setPopupNextStepType(3) (movs r0,#3 @0x3472c +
+    bl 0x277d8 @0x34732) + play(0x1b,0) @0x3474e.
+- resto -> epilogo @0x34752 (pop {r0,r1,r4-r6,pc}), sin efecto.
+
+## 12. inGameMenuSetSystemTouch @ELF 0x3459c..0x34610 + helpers (u128)
+
+- t = getTouchEvent bl 0x22e24 @0x345a0 (r5); btn = getButtonUIInfo
+  bl 0x28d64 @0x345a6: **GOT = 0x28d6a + 0x508e2 = 0x7964C ->
+  0x10ea9c = m_stUIButtonArea (verificado con R_ARM_RELATIVE;
+  0x79660 -> 0x10ede8 es OTRA global: correccion de pc-rel, el
+  comentario antiguo del port citaba 0x79660).
+- r7 = btn[0x10]+8 = btn[4]+8 @0x345aa-ae ([sp,#0xc] @0x345b0);
+  readyTouchPress bl 0x22d60 @0x345b2 (t[0x10] != 0) -> epilogo
+  @0x3460c.
+- Loop r6 = 0..3 @0x345ba-e8: isTouchInBox bl 0x22fac @0x345d2
+  (t0, t4, x = btn[3] @0x345ca, y = btn[4]+8+btn[8]*i @0x345bc-c4,
+  w = btn[0] @0x345c6->sp, h = btn[1] @0x345ce->sp+4). OJO: w/h son
+  btn[0]/btn[1], no btn[0]/btn[4] (correccion del apunte previo).
+  hit -> setSelectIndex(i) bl 0x28d70 @0x345dc + pressTouchKeyEvent(-5)
+  (movs r0,#5 @0x345e0 + rsbs @0x34606 + bl 0x22f88 @0x34608). El
+  touch NO llama a play.
+- Cierre @0x345ea-fa: r3 heredado de la ultima iteracion (i=3): y =
+  btn[4]+8+3*btn[8]; x = *0x1ec190 - 0x1f (GOT 0x44c04+pc(0x345f4) =
+  0x791F8); w = h = 0x1f @0x345ee/f6-f8; hit -> pressTouchKeyEvent(-0x10).
+- pressTouchKeyEvent @0x22f88: flag *(GOT 0x79248) -> 0x1066b4
+  (ldrb/cmp/bne @0x22f8e-92); si era 0: *flag = 1 (strb @0x22f96) y
+  *(int*)*(GOT 0x7925c) -> 0x10edf1 = key (str r0,[r3] @0x22f9e;
+  store de 32 bits que solapa el byte g_10edf1).
+- setPopupNextStepType @0x277d8: *(byte)*(GOT 0x277de+0x51dfa =
+  0x795d8 -> 0x10eb0c) = type (strb r0,[r3] @0x277de; SOLO se usa r0:
+  r1/r2/r3 en las llamadas de 0x34648 son basura de registro).
+- canISave @0x34614 (ya hook del port, u126): recorre 0x81 entradas
+  s16 comparando [r3] vs [r2] (ldrsh @0x34626/2c); match -> 0, sin
+  match -> 1.
+- drawInGameMenuSetSystem @0x41f80 (Ghidra 0x51f80): draw -> diferido
+  regla 4 [G], igual que drawInGameMenuHelp 0x3eb28.
+
+## 13. Verificacion 1:1 (u128)
+
+- Tabla case_uqi leida como bytes crudos del ELF con pyelftools
+  (02 28 2a 2f) y decodificada con target = 0x346b4 + 2*byte:
+  0->0x346b8, 1->0x34704, 2->0x34708, 3->0x34712. Coincide con las
+  vias del desensamblado.
+- Strings verificadas leyendo .data: 0x76102 "KEY_STR_1898",
+  0x7610f "KEY_STR_1899" (el apunte previo decia 0x76111 "Y_STR_1899"
+  por un pc mal sumado: add r2,pc @0x3471a -> pc = 0x3471e),
+  0x75b76 "KEY_STR_2002".
+- GOT resueltas con R_ARM_RELATIVE (valor embebido leido de la
+  seccion): 0x7964C -> 0x10ea9c (getButtonUIInfo), 0x79650 ->
+  0x10ea98 (set/getSelectIndex), 0x79248 -> 0x1066b4 (flag),
+  0x7925c -> 0x10edf1 (arg), 0x795d8 -> 0x10eb0c (next step type),
+  0x796f0 -> 0x10ea3e, 0x79238 -> 0x10ede0, 0x791f8 -> 0x1ec190.
+- Golden: modos sskey/sstouch + espejos mirror_sskey/mirror_sstouch
+  (24 + 31 casos, 614 checks OK); suite completa 0 FALLA; make all +
+  make rayapp 0 warnings.

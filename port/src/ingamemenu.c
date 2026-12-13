@@ -132,8 +132,9 @@ int *ingamemenu_get_box_ui_info(InGameMenu *m)
     return m->box;
 }
 
-/* getButtonUIInfo @0x28d64: mismo patron, GOT 0x79660 ->
- * m_stUIButtonArea. */
+/* getButtonUIInfo @0x28d64: mismo patron, GOT 0x28d6a+0x508e2 =
+ * 0x7964C -> 0x10ea9c (m_stUIButtonArea; verificado con R_ARM_RELATIVE;
+ * 0x79660 -> 0x10ede8 es otra global, no esta). */
 int *ingamemenu_get_button_ui_info(InGameMenu *m)
 {
     return m->btn;
@@ -1366,5 +1367,221 @@ void ingamemenu_lostmemory_touch(InGameMenu *m)
         m->g_10edf1 = 2;                    /* movs r2,#2 @0x3d29e + strb
                                              * @0x3d2a4 (GOT 0x7925c ->
                                              * 0x10edf1) */
+    }
+}
+
+/* ---- unidad 7: inGameMenuSetSystemKey @0x34648 (Ghidra 0x44648) /
+ *      inGameMenuSetSystemTouch @0x3459c (Ghidra 0x4459c) ---- */
+
+/* pressTouchKeyEvent @0x22f88 (Ghidra 0x32f88): flag *(GOT 0x79248) ->
+ * 0x1066b4 (ldrb/cmp/bne @0x22f8e-92); si era 0: *flag = 1 (movs/strb
+ * @0x22f94-96) y *(int*)*(GOT 0x7925c -> 0x10edf1) = key (str r0,[r3]
+ * @0x22f9e; store de 32 bits: el byte bajo solapa con g_10edf1). */
+static void do_press_touch_key(InGameMenu *m, int key)
+{
+    if (m->g_1066b4 != 0)
+        return;                             /* bne 0x22fa0 @0x22f92 */
+    m->g_1066b4 = 1;                        /* movs r2,#1 + strb @0x22f94-96 */
+    m->touch_key_word = key;                /* str r0,[r3] @0x22f9e */
+    m->g_10edf1 = (uint8_t)key;             /* solape little-endian del store */
+}
+
+/* setPopupNextStepType @0x277d8 (Ghidra 0x377d8): *(byte)*(GOT
+ * 0x277de+0x51dfa = 0x795d8 -> 0x10eb0c) = type (strb r0,[r3] @0x277de;
+ * solo se usa r0: r1/r2/r3 en las llamadas de 0x34648 son basura de
+ * registro, no argumentos). */
+static void do_set_popup_next_step_type(InGameMenu *m, int type)
+{
+    m->g_10eb0c = (uint8_t)type;
+}
+
+/* inGameMenuSetSystemKey @ELF 0x34648..0x34754 (Ghidra 0x44648).
+ * sel = getSelectIndex bl 0x28d80 @0x3464a (**GOT 0x79650 -> 0x10ea98);
+ * r4 = GOT base (0x4585c+pc(0x34658) = 0x79eb4). Gate bKey **0x1066f8
+ * (offset 0xfffff3a0) @0x34656-5e + kc **0x1066f4 (0xfffff3a4)
+ * @0x34660-64.
+ *   -1/0x32 -> @0x34692: setSelectIndex((sel==0)?3:sel-1) bl 0x28d70
+ *     @0x346a4; sin play (b 0x34752 @0x346a8).
+ *   -2/0x38 -> @0x3469c: setSelectIndex((sel==3)?0:sel+1) @0x346a4.
+ *   -0x10/0x30 -> @0x3473a: change(0x1c,0) bl 0x2cbb0 @0x3473e (el caso
+ *     0x1c con init=0 copia 0x10e98a a 0x10ea3e @0x2cc32 y pone
+ *     popup_type=0) + a3e = 8 (movs r2,#8 @0x34744 + strb @0x3474a,
+ *     **GOT 0x796f0 -> 0x10ea3e, DESPUES del change) + play(0x1c,0)
+ *     (movs r0,#0x1c @0x34746 + movs r1,#0 @0x3474c + bl 0x58a20
+ *     @0x3474e).
+ *   -5/0x35 -> @0x346aa: si (u32)sel > 3 (cmp/bhi @0x346ac) -> solo
+ *     play(0x1b,0) @0x3474e via 0x34736-4c; si no, salto por tabla
+ *     case_uqi bl 0x6e990 @0x346b0, tabla @0x346b4 = bytes crudos
+ *     02 28 2a 2f (target = 0x346b4 + 2*byte):
+ *       0 -> 0x346b8: canISave bl 0x34614 @0x346b8 (r6 = retval @0x346be).
+ *         != 0 (cmp/beq @0x346c2-4): popup(0,-1,0x76102 "KEY_STR_1898",
+ *         0xfff9d7,-1,4) bl 0x2b334 @0x346d6 (r2 = 0x41a32+pc(0x346d0)
+ *         @0x346cc; r3=4 @0x346c8; sp[4]=4 @0x346ca; sp[0]=-1 r5
+ *         @0x346d4) + ede0 = 0 (movs r2,#0 @0x346dc + strb @0x346e2,
+ *         **GOT 0x79238) + setPopupNextStepType(1) (movs r0,#1 @0x346de +
+ *         bl 0x277d8 @0x34732) + play(0x1b,0) @0x3474e (via 0x34736-4c).
+ *         == 0: play(0x1b,r6) bl 0x58a20 @0x346ea (adds r1,r6,#0
+ *         @0x346e6; r6 = 0 en esta via) + popup(0,-1,0x75b76
+ *         "KEY_STR_2002",0xf03300,-1,1) bl 0x2b334 @0x346fe (r2 =
+ *         0x4147e+pc(0x346f8) @0x346f4; r3=0xf03300 @0x346fa; sp[0]=-1;
+ *         sp[4]=1 @0x346f2) + play(0x1b,0) SEGUNDO @0x3474e (doble play).
+ *       1 -> 0x34704: change(9,0) bl 0x2cbb0 @0x3470c (movs r0,#9
+ *         @0x34704 + movs r1,#0 @0x3470a; b 0x34736 @0x34710) + play.
+ *       2 -> 0x34708: change(0xa,0) (movs r0,#0xa @0x34708) + play.
+ *       3 -> 0x34712: popup(0,-1,0x7610f "KEY_STR_1899",0xfff9d7,-1,4) bl
+ *         0x2b334 @0x34724 (r2 = 0x419f1+pc(0x3471e) @0x3471a; sp[0]=-1
+ *         @0x34722; sp[4]=4 @0x3471c) + ede0 = 0 (movs r2,#0 @0x3472a +
+ *         strb @0x34730) + setPopupNextStepType(3) (movs r0,#3 @0x3472c +
+ *         bl 0x277d8 @0x34732) + play(0x1b,0) @0x3474e.
+ *   resto -> epilogo @0x34752 (pop {r0,r1,r4-r6,pc}), sin efecto. */
+void ingamemenu_setsystem_key(InGameMenu *m)
+{
+    int kc, sel;
+
+    if (m->bkey_1066f8 == NULL || *m->bkey_1066f8 == 0)
+        return;                             /* bne/beq 0x34752 @0x3465c */
+    if (m->keycode_1066f4 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    kc = *m->keycode_1066f4;                /* ldr r3,[r3] @0x34664 */
+    sel = m->select_index;                  /* bl 0x28d80 @0x3464a */
+
+    if (kc == -1 || kc == 0x32) {           /* adds #1 beq / cmp 0x32 */
+        set_select_index(m, (sel == 0) ? 3 : sel - 1);
+                                            /* movs r0,#3 @0x34692 / subs
+                                             * @0x34698 + bl 0x28d70
+                                             * @0x346a4 */
+        return;                             /* b 0x34752 @0x346a8 */
+    }
+    if (kc == -2 || kc == 0x38) {           /* adds #2 / cmp 0x38 */
+        set_select_index(m, (sel == 3) ? 0 : sel + 1);
+                                            /* movs r0,#0 @0x3469c / adds
+                                             * @0x346a2 + bl 0x28d70 */
+        return;
+    }
+    if (kc == -0x10 || kc == 0x30) {        /* adds #0x10 / cmp 0x30 */
+        ingamemenu_change(m, 0x1c, 0);      /* movs r0,#0x1c @0x3473a +
+                                             * movs r1,#0 @0x3473c + bl
+                                             * 0x2cbb0 @0x3473e */
+        m->g_10ea3e = 8;                    /* movs r2,#8 @0x34744 + strb
+                                             * @0x3474a (**0x796f0) */
+        do_play(m, 0x1c, 0);                /* movs r0,#0x1c @0x34746 +
+                                             * movs r1,#0 @0x3474c + bl
+                                             * 0x58a20 @0x3474e */
+        return;
+    }
+    if (kc != -5 && kc != 0x35)
+        return;                             /* epilogo @0x34752 */
+
+    if ((unsigned)sel > 3u) {               /* cmp r2,#3 bhi @0x346ac */
+        do_play(m, 0x1b, 0);                /* movs r0,#0x1b @0x34736 +
+                                             * movs r1,#0 @0x3474c + bl
+                                             * 0x58a20 @0x3474e */
+        return;
+    }
+    switch (sel) {                          /* bl 0x6e990 @0x346b0, tabla
+                                             * @0x346b4 = 02 28 2a 2f */
+    case 0: {                               /* -> 0x346b8 */
+        int cs = do_can_i_save(m);          /* bl 0x34614 @0x346b8 + adds
+                                             * r6,r0,#0 @0x346be */
+        if (cs != 0) {                      /* cmp r0,#0 beq @0x346c2-4 */
+            do_set_popup_info(m, 0, -1,
+                              (const char *)INGAMEMENU_STR_KEY_1898,
+                              0xfff9d7, -1, 4);
+                                            /* bl 0x2b334 @0x346d6 */
+            m->g_10ede0 = 0;                /* movs r2,#0 @0x346dc + strb
+                                             * @0x346e2 (**0x79238) */
+            do_set_popup_next_step_type(m, 1);
+                                            /* movs r0,#1 @0x346de + bl
+                                             * 0x277d8 @0x34732 */
+        } else {
+            do_play(m, 0x1b, cs);           /* adds r1,r6,#0 @0x346e6 +
+                                             * movs r0,#0x1b @0x346e8 + bl
+                                             * 0x58a20 @0x346ea */
+            do_set_popup_info(m, 0, -1,
+                              (const char *)INGAMEMENU_STR_KEY_2002,
+                              0xf03300, -1, 1);
+                                            /* bl 0x2b334 @0x346fe */
+        }
+        do_play(m, 0x1b, 0);                /* 0x34736-4c: bl 0x58a20
+                                             * @0x3474e (SEGUNDO play en la
+                                             * via canISave == 0) */
+        return;
+    }
+    case 1:                                 /* -> 0x34704 */
+        ingamemenu_change(m, 9, 0);         /* movs r0,#9 @0x34704 + movs
+                                             * r1,#0 @0x3470a + bl 0x2cbb0
+                                             * @0x3470c */
+        break;                              /* b 0x34736 @0x34710 */
+    case 2:                                 /* -> 0x34708 */
+        ingamemenu_change(m, 0xa, 0);       /* movs r0,#0xa @0x34708 + bl
+                                             * 0x2cbb0 @0x3470c */
+        break;
+    case 3:                                 /* -> 0x34712 */
+        do_set_popup_info(m, 0, -1,
+                          (const char *)INGAMEMENU_STR_KEY_1899,
+                          0xfff9d7, -1, 4);
+                                            /* bl 0x2b334 @0x34724 */
+        m->g_10ede0 = 0;                    /* movs r2,#0 @0x3472a + strb
+                                             * @0x34730 */
+        do_set_popup_next_step_type(m, 3);  /* movs r0,#3 @0x3472c + bl
+                                             * 0x277d8 @0x34732 */
+        break;
+    }
+    do_play(m, 0x1b, 0);                    /* movs r0,#0x1b @0x34736 +
+                                             * movs r1,#0 @0x3474c + bl
+                                             * 0x58a20 @0x3474e */
+}
+
+/* inGameMenuSetSystemTouch @ELF 0x3459c..0x34610 (Ghidra 0x4459c).
+ * t = getTouchEvent bl 0x22e24 @0x345a0 (r5); btn = getButtonUIInfo bl
+ * 0x28d64 @0x345a6 (**GOT 0x7964C -> 0x10ea9c = m_stUIButtonArea); r7 =
+ * btn[0x10]+8 = btn[4]+8 @0x345aa-ae ([sp,#0xc] @0x345b0); readyTouchPress
+ * bl 0x22d60 @0x345b2 (t[0x10] != 0) -> epilogo @0x3460c.
+ * Loop r6 = 0..3 @0x345ba-e8: isTouchInBox(t0, t4, x = btn[0xc] = btn[3]
+ * (ldr r2,[r4,#0xc] @0x345ca), y = r7 + btn[0x20]*i = btn[4]+8+btn[8]*i
+ * @0x345bc-c4, w = btn[0] @0x345c6->sp, h = btn[1] @0x345ce->sp+4) bl
+ * 0x22fac @0x345d2; hit -> setSelectIndex(i) bl 0x28d70 @0x345dc (adds
+ * r0,r6,#0 @0x345da) + pressTouchKeyEvent(-5) (movs r0,#5 @0x345e0 +
+ * rsbs @0x34606 + bl 0x22f88 @0x34608); el touch NO llama a play.
+ * Cierre @0x345ea-fa: r3 heredado de la ultima iteracion (i=3): y =
+ * btn[4]+8+3*btn[8]; x = *0x1ec190-0x1f (GOT 0x44c04+pc(0x345f4)=0x791F8);
+ * w = h = 0x1f @0x345ee/f6-f8; hit -> pressTouchKeyEvent(-0x10) (movs
+ * r0,#0x10 @0x34604 + rsbs @0x34606 + bl 0x22f88 @0x34608). */
+void ingamemenu_setsystem_touch(InGameMenu *m)
+{
+    const uint8_t *t;
+    const int *btn;
+    int x, y, i;
+
+    if (m->touch_1066d0 == NULL)
+        return;                             /* AVISO: slot siempre valido */
+    t = m->touch_1066d0;
+    x = (int)((const uint32_t *)t)[0];      /* ldr r0,[r5] @0x345c0 */
+    y = (int)((const uint32_t *)t)[1];      /* ldr r1,[r5,#4] @0x345c8 */
+    btn = ingamemenu_get_button_ui_info(m); /* bl 0x28d64 @0x345a6 */
+    if (t[0x10] != 0)
+        return;                             /* readyTouchPress @0x345b2-b8 */
+    for (i = 0; i < 4; i++) {               /* r6 @0x345ba-e8 */
+        if (touch_in_box(x, y,
+                         btn[3],
+                         btn[4] + 8 + btn[8] * i,
+                         btn[0], btn[1]) != 0) {
+                                            /* bl 0x22fac @0x345d2 */
+            set_select_index(m, i);         /* adds r0,r6,#0 @0x345da + bl
+                                             * 0x28d70 @0x345dc */
+            do_press_touch_key(m, -5);      /* movs r0,#5 @0x345e0 + rsbs
+                                             * @0x34606 + bl 0x22f88
+                                             * @0x34608 */
+            return;                         /* b 0x3460c @0x345e2 */
+        }
+    }
+    if (touch_in_box(x, y,
+                     m->scrwidth - 0x1f,
+                     btn[4] + 8 + 3 * btn[8],
+                     0x1f, 0x1f) != 0) {
+                                            /* bl 0x22fac @0x345fc */
+        do_press_touch_key(m, -0x10);       /* movs r0,#0x10 @0x34604 +
+                                             * rsbs @0x34606 + bl 0x22f88
+                                             * @0x34608 */
     }
 }

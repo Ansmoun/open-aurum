@@ -1,6 +1,44 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u110 COMPLETADA - port real removeCopyItem
+Unidad actual: u111 COMPLETADA - port real sortInventory
+@0x629d8..0x62d5c (inventory.c/inventory.h inven_sort_inventory;
+SUBSISTEMAS lo marcaba FALTANTE). Desensamblado capstone completo.
+Dispatch: cmp #5; bls @0x629e0-2, si no -> salida @0x62d5a; tabla uhi
+@0x629ea con helper __gnu_thumb1_case_uhi @0x6e9a4 (target = 0x629eb
++ 2*off, verificado disassemblando el helper): 0 -> 0x62a4e, 1 ->
+0x62a38, 2 -> 0x62a22, 3 -> 0x62a0c, 4 -> 0x62d5a (SALIDA directa:
+no hace nada), 5 -> 0x629f6. GOT base r3 = add r3,pc @0x629de + W
+0x174d2 @0x62cfc = 0x79eb4. Casos: 0 main (cur 0x123b49 via GOT
+0x792e4, arr 0x123b4a via 0x792e8, temp 0x11cb62 via GOT 0x79d6c =
+question_sort_tab ya modelada, inner 1, umbral cmp #0, pares
+[r3,#2]/[r3,#4]); 1 stuff (0x122e07/0x122e08, temp 0x11cb22 via GOT
+0x79d68); 2 card (0x120645/0x120646, temp 0x11ca62 via GOT 0x79d64);
+3 inv 0x11ebc4 (cur 0x11ebc3 via GOT 0x7988c, temp 0x11c9e2 via GOT
+0x79d60, arr via GOT 0x7977c); 5 inv 0x11e732 (cur 0x11e731 via GOT
+0x79b80, temp 0x11c9dc via GOT 0x79d5c, arr via GOT 0x79b88); 1/2/3/5
+con inner r1 = 2 y umbral cmp #1. INIT @0x62a64-74 (x6): temp[i] =
+(u16)i para (s16)i < (s8)cur. Bubble: outer = (u16)(cur-1); mientras
+(s16)outer > umbral: limit = (s16)outer, r1 = inner; mientras (s16)r1
+!= limit: id_i = (s16)arr[(s16)temp[r1]*0x6a] (muls 0x6a @0x62a9c;
+ldrsh @0x62aaa), id_j igual; id_i > id_j (cmp/ble @0x62ab2-4) ->
+swap; r1 = (u16)(r1+1). QUIRK 1:1: temp[0] (c0) / temp[0..1] (c1-c5)
+NUNCA se comparan -> los primeros slots quedan SIEMPRE en su posicion.
+Los records NO se mueven: el sort SOLO rellena la tabla (que
+getSortIndex @0x630d4 lee). Callers REALES: SOLO arg 0 (bl @0x2c714
+shop sell: wireado, sin hook -> inven_sort_inventory(0), hook SOLO op
+legacy deleteMulti; @0x62f56 removeCopyItem u110: wireado; @0x3a75c
+region sin port - selectHeroTouch 0x3a7b0 FALTANTE, pendiente para
+cuando se porte). Globals nuevos: inven_unk_11ebc3_cur/11ebc4[64] y
+inven_unk_11e731_cur/11e732[3] (.bss, tamanos delimitados por
+vecinos: 0x11e872 equip_inv y tablas), inven_sort_tab_11c9dc[3]/
+11c9e2[64]/11ca62[96]/11cb22[32]. Op CLI nuevo `inven sort` (cat=,
+cur=, s= id:cnt@slot; salida tab=). Espejo tests/inven_sort_test.py
+15/15 verdes (guards cat9/cat4_nop/neg_cat, c0 orden/cur0/cur1/
+slot0_fijo/igual_id/ya_orden, c1 no_sort_cur3/sort/slots01_fijos,
+c2/c3/c5). inventory_test y reward_test compilan ahora tambien
+question.c (question_sort_flag). Suite 103 tests 0 FALLA; make all 0
+warnings; make rayapp 0 warnings; matriz 552/460.
+u110 COMPLETADA - port real removeCopyItem
 @0x62d60..0x62f5c (inventory.c/inventory.h inven_remove_copy_item +
 Global inven_copy_tab[0x50] @0x10ff9e; SUBSISTEMAS lo marcaba
 FALTANTE). Desensamblado capstone completo + pdc. t =

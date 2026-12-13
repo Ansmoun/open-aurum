@@ -640,7 +640,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4f294 | 0x5f294 | `setInvenSameGroupTypeCooltime` | FALTANTE | — |
 | 0x6c0c4 | 0x7c0c4 | `showGemDataChangeWarning` | FALTANTE | — |
 | 0x65b78 | 0x75b78 | `sortAllItemInven` | PORTADA | shop.c, shop.h |
-| 0x629d8 | 0x729d8 | `sortInventory` | FALTANTE | — |
+| 0x629d8 | 0x729d8 | `sortInventory` | PORTADA | inventory.c, inventory.h, shop.c (u111; 6 casos via tabla uhi @0x629ea, caso 4 no-op; callers reales solo arg 0) |
 | 0x65a40 | 0x75a40 | `sortItemInven` | PORTADA | shop.c, shop.h |
 | 0x5f874 | 0x6f874 | `stripItemInven` | FALTANTE | — |
 | 0x5fa70 | 0x6fa70 | `wearItem` | PORTADA | question.h |

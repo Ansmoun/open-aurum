@@ -623,6 +623,141 @@ void inven_remove_copy_item(int id, int idx)
     }
     if (t == 0 && question_sort_flag != 0) {
                                             /* ldrb [0x10673c] @0x62f4e-52 */
-        /* bl 0x629d8(0) @0x62f56 — sortInventory PENDIENTE (no-op) */
+        inven_sort_inventory(0);            /* movs r0,#0 @0x62f54;
+                                             * bl 0x629d8 @0x62f56 */
+    }
+}
+
+/* ---- sortInventory @0x629d8 (u111) -------------------------------- */
+
+unsigned char inven_unk_11ebc3_cur;     /* 0x11ebc3 */
+unsigned char inven_unk_11ebc4[64][INVEN_RECORD_STRIDE];      /* 0x11ebc4 */
+unsigned char inven_unk_11e731_cur;     /* 0x11e731 */
+unsigned char inven_unk_11e732[3][INVEN_RECORD_STRIDE];       /* 0x11e732 */
+
+unsigned short inven_sort_tab_11c9dc[3];      /* 0x11c9dc */
+unsigned short inven_sort_tab_11c9e2[64];     /* 0x11c9e2 */
+unsigned short inven_sort_tab_11ca62[96];     /* 0x11ca62 */
+unsigned short inven_sort_tab_11cb22[32];     /* 0x11cb22 */
+
+/* Despacho verificado contra la tabla uhi @0x629ea (6 entradas, helper
+ * __gnu_thumb1_case_uhi @0x6e9a4: target = 0x629eb + 2*off):
+ *   0 -> 0x62a4e, 1 -> 0x62a38, 2 -> 0x62a22, 3 -> 0x62a0c,
+ *   4 -> 0x62d5a (salida, no hace nada), 5 -> 0x629f6.
+ * GOT base r3 = add r3,pc @0x629de (pc = insn+4 = 0x629e2) + W 0x174d2
+ * @0x62cfc = 0x629e2 + 0x174d2 = 0x79eb4.
+ * Literales por caso (W @pool 0x62cfc-0x62d3b):
+ *   c0: cur W 0xfffff430 @0x62d20 -> GOT 0x792e4 -> 0x123b49; temp W
+ *       0xfffffeb8 @0x62d24 -> GOT 0x79d6c -> 0x11cb62; arr W 0xfffff434
+ *       @0x62d28 -> GOT 0x792e8 -> 0x123b4a; inner r1 = 1 @0x62ad2,
+ *       umbral cmp #0 @0x62aea; pares [r3,#2]/[r3,#4].
+ *   c1: cur W 0xfffff5f8 @0x62d18 -> GOT 0x794ac -> 0x122e07; temp W
+ *       0xfffffeb4 @0x62d1c -> GOT 0x79d68 -> 0x11cb22; arr W 0xfffff768
+ *       @0x62d2c -> GOT 0x7961c -> 0x122e08; inner r1 = 2 @0x62b5c,
+ *       umbral cmp #1 @0x62b74; pares [r3,#4]/[r3,#6].
+ *   c2: cur W 0xfffff5fc @0x62d10 -> GOT 0x794b0 -> 0x120645; temp W
+ *       0xfffffeb0 @0x62d14 -> GOT 0x79d64 -> 0x11ca62; arr W 0xfffff460
+ *       @0x62d30 -> GOT 0x79314 -> 0x120646; inner r1 = 2 @0x62be8,
+ *       umbral cmp #1 @0x62c00.
+ *   c3: cur W 0xfffff9d8 @0x62d08 -> GOT 0x7988c -> 0x11ebc3; temp W
+ *       0xfffffeac @0x62d0c -> GOT 0x79d60 -> 0x11c9e2; arr W 0xfffff8c8
+ *       @0x62d34 -> GOT 0x7977c -> 0x11ebc4; inner r1 = 2 @0x62c72,
+ *       umbral cmp #1 @0x62c8a.
+ *   c5: cur W 0xfffffccc @0x62d00 -> GOT 0x79b80 -> 0x11e731; temp W
+ *       0xfffffea8 @0x62d04 -> GOT 0x79d5c -> 0x11c9dc; arr W 0xfffffcd4
+ *       @0x62d38 -> GOT 0x79b88 -> 0x11e732; inner r1 = 2 @0x62d3e,
+ *       umbral cmp #1 @0x62d56.
+ * INIT @0x62a64-74 (x6): for r1 = 0; (s16)r1 < (s8)cur; strh r1, r1 =
+ * (u16)(r1+1), r0 += 2. Bubble @0x62a76-ec (c0) / @0x62b02-78 (c1) /
+ * @0x62b8c-c04 (c2) / @0x62c18-8e (c3) / @0x62ca2-d5a (c5): outer r2 =
+ * (u16)((s8)cur - 1) @0x62a76-7a; head @0x62ae6-ec: (s16)r2 > umbral ->
+ * [sp,#4] = (s16)r2 @0x62ad4 (limit), r5 = 0, r1 = inner; cuerpo:
+ * i = (u16)temp[r1] (ldrh [r3,pairOff]), j = (u16)temp[r1+1]; id_i =
+ * (s16)arr[(s16)i*0x6a] (muls 0x6a @0x62a9c; ldrsh [r6,r7] @0x62aaa);
+ * id_j igual; cmp id_i,id_j; ble skip @0x62ab4; swap strh [r3,pairOff]
+ * = j, [r3,pairOff+2] = i @0x62ac2-4; r1 = (u16)(r1+1) @0x62ac6-8;
+ * r5 += 2 @0x62acc; hasta (s16)r1 == limit @0x62adc-e; outer = (u16)
+ * (outer-1) @0x62ae0-4. Los records NO se mueven: solo la tabla. */
+void inven_sort_inventory(int a)
+{
+    const unsigned char *curp;
+    unsigned char *arr;
+    unsigned short *temp;
+    int inner, thresh;
+    int cur, i, outer, r1;
+
+    if ((unsigned)a > 5u)               /* cmp #5; bls @0x629e0-2 */
+        return;                         /* b 0x62d5a @0x629e4 */
+    switch (a) {                        /* tabla uhi @0x629ea */
+    case 0:
+        curp = &inven_main_cur_size;    /* *(GOT 0x792e4) @0x62a4e-52 */
+        arr = &inven_main[0][0];        /* *(GOT 0x792e8) @0x62a88 */
+        temp = question_sort_tab;       /* *(GOT 0x79d6c) = 0x11cb62 */
+        inner = 1;                      /* movs r1,#1 @0x62ad2 */
+        thresh = 0;                     /* cmp #0 @0x62aea; pairoff =
+                                         * 2*inner = 2: ldrh [r3,#2]/
+                                         * [r3,#4] @0x62a84-6 */
+        break;
+    case 1:
+        curp = &inven_stuff_cur_size;   /* *(GOT 0x794ac) @0x62a38-3c */
+        arr = &inven_stuff[0][0];       /* *(GOT 0x7961c) @0x62b18 */
+        temp = inven_sort_tab_11cb22;   /* *(GOT 0x79d68) = 0x11cb22 */
+        inner = 2;                      /* movs r1,#2 @0x62b5c */
+        thresh = 1;                     /* cmp #1 @0x62b74 */
+        break;
+    case 2:
+        curp = &inven_card_cur_size;    /* *(GOT 0x794b0) @0x62a22-6 */
+        arr = &inven_card[0][0];        /* *(GOT 0x79314) @0x62b9e */
+        temp = inven_sort_tab_11ca62;   /* *(GOT 0x79d64) = 0x11ca62 */
+        inner = 2;                      /* movs r1,#2 @0x62be8 */
+        thresh = 1;                     /* cmp #1 @0x62c00 */
+        break;
+    case 3:
+        curp = &inven_unk_11ebc3_cur;   /* *(GOT 0x7988c) @0x62a0c-10 */
+        arr = &inven_unk_11ebc4[0][0];  /* *(GOT 0x7977c) @0x62c2e */
+        temp = inven_sort_tab_11c9e2;   /* *(GOT 0x79d60) = 0x11c9e2 */
+        inner = 2;                      /* movs r1,#2 @0x62c72 */
+        thresh = 1;                     /* cmp #1 @0x62c8a */
+        break;
+    case 4:
+        return;                         /* tabla uhi caso 4 -> 0x62d5a */
+    default:                            /* case 5 */
+        curp = &inven_unk_11e731_cur;   /* *(GOT 0x79b80) @0x629f6-fa */
+        arr = &inven_unk_11e732[0][0];  /* *(GOT 0x79b88) @0x62cb4 */
+        temp = inven_sort_tab_11c9dc;   /* *(GOT 0x79d5c) = 0x11c9dc */
+        inner = 2;                      /* movs r1,#2 @0x62d3e */
+        thresh = 1;                     /* cmp #1 @0x62d56 */
+        break;
+    }
+    cur = (signed char)*curp;           /* ldrb/lsls/asrs @0x62a00-8 */
+    for (i = 0; (short)i < cur; i++)    /* INIT @0x62a64-74 (x6) */
+        temp[i] = (unsigned short)i;    /* strh r1,[r0] @0x62a64 */
+    outer = (unsigned short)(cur - 1);  /* subs/u16 @0x62a76-7a */
+    while ((short)outer > thresh) {     /* head @0x62ae6-ec (x6) */
+        int limit = (short)outer;       /* str [sp,#4] @0x62ad4 */
+        int off = 0;                    /* r5 = 0 @0x62ad0 */
+
+        r1 = inner;                     /* r3 = temp + r5; r5 = 2*(r1
+                                         * - inner): [r3,pairoff] =
+                                         * temp[r1] (pairoff = 2*inner) */
+        while ((short)r1 != limit) {    /* @0x62ad6-e (x6) */
+            unsigned ti = temp[r1];     /* ldrh [r3,pairoff] */
+            unsigned tj = temp[r1 + 1]; /* ldrh [r3,pairoff+2] */
+            const unsigned char *rec_i = arr + (size_t)(int)(short)ti *
+                                        INVEN_RECORD_STRIDE;
+            const unsigned char *rec_j = arr + (size_t)(int)(short)tj *
+                                        INVEN_RECORD_STRIDE;
+            short id_i = (short)(rec_i[0] | (rec_i[1] << 8));
+            short id_j = (short)(rec_j[0] | (rec_j[1] << 8));
+
+            if (id_i > id_j) {          /* cmp/ble @0x62ab2-4 */
+                temp[r1] = (unsigned short)tj;
+                temp[r1 + 1] = (unsigned short)ti;
+                                            /* strh swap @0x62ac2-4 */
+            }
+            r1 = (unsigned short)(r1 + 1);      /* @0x62ac6-8 */
+            off += 2;                   /* adds r5,#2 @0x62acc */
+        }
+        outer = (unsigned short)(outer - 1);    /* @0x62ae0-4 */
     }
 }

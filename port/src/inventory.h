@@ -135,4 +135,37 @@ void inven_remove_copy_item(int id, int idx);
  * +0 tipo (s8), +2 slot (s16); .bss -> ceros). */
 extern unsigned char inven_copy_tab[0x50];
 
+/* sortInventory @0x629d8 (u111): rellena la tabla de indices u16 del
+ * cat con temp[i] = i (INIT) y la ordena ASCENDENTE por (s16)id del
+ * record con bubble sort; NO mueve records. Switch por arg (u8)arg > 5
+ * -> return @0x62d5a; caso 4 -> return sin tocar nada (@0x62d5a por
+ * tabla uhi @0x629ea, helper __gnu_thumb1_case_uhi @0x6e9a4: target =
+ * 0x629eb + 2*off). Casos: 0 main (cur 0x123b49, arr 0x123b4a, temp
+ * 0x11cb62, inner 1, umbral 0); 1 stuff (0x122e07/0x122e08/0x11cb22);
+ * 2 card (0x120645/0x120646/0x11ca62); 3 inv 0x11ebc4 (cur 0x11ebc3,
+ * temp 0x11c9e2); 5 inv 0x11e732 (cur 0x11e731, temp 0x11c9dc); 1/2/3/
+ * 5 con inner 2 y umbral 1. INIT: for i < (s8)cur: temp[i] = (u16)i.
+ * Bubble: outer = (u16)(cur-1); while ((s16)outer > umbral): limit =
+ * (s16)outer, r1 = inner; while ((s16)r1 != limit): id_i = (s16)arr[
+ * (s16)temp[r1]*0x6a], id_j = id de temp[r1+1]; id_i > id_j -> swap;
+ * r1 = (u16)(r1+1); outer = (u16)(outer-1). Callers REALES: solo
+ * arg 0 (bl @0x2c714 shop sell, @0x3a75c region sin port, @0x62f56
+ * removeCopyItem). */
+void inven_sort_inventory(int a);
+
+/* Inventarios .bss de los casos 3 y 5 (ceros al cargar): */
+extern unsigned char inven_unk_11ebc3_cur;      /* 0x11ebc3 */
+extern unsigned char inven_unk_11ebc4[64][INVEN_RECORD_STRIDE];
+extern unsigned char inven_unk_11e731_cur;      /* 0x11e731 */
+extern unsigned char inven_unk_11e732[3][INVEN_RECORD_STRIDE];
+
+/* Tablas de indices u16 del sort (0x11cb62 = question_sort_tab en
+ * question.c). Tamanos delimitados por la variable vecina en .bss:
+ * 0x11c9dc (3 u16 hasta 0x11c9e2), 0x11c9e2 (64 hasta 0x11ca62),
+ * 0x11ca62 (96 hasta 0x11cb22), 0x11cb22 (32 hasta 0x11cb62). */
+extern unsigned short inven_sort_tab_11c9dc[3];
+extern unsigned short inven_sort_tab_11c9e2[64];
+extern unsigned short inven_sort_tab_11ca62[96];
+extern unsigned short inven_sort_tab_11cb22[32];
+
 #endif

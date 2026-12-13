@@ -2060,8 +2060,14 @@ void shop_delete_multi_key(Shop *s)
                                              * -> 0x7934c); beq @0x2c714 */
                 s->sinv_count++;
                 s->sinv_last_a = 0;         /* movs r0,#0 @0x2c716 */
-                if (s->sort_inventory)      /* bl 0x629d8 @0x2c718 */
+                if (s->sort_inventory)      /* bl 0x629d8 @0x2c718:
+                                             * hook SOLO para op legacy
+                                             * deleteMulti (u100) */
                     s->sort_inventory(s->sinv_last_a);
+                else
+                    inven_sort_inventory(s->sinv_last_a);
+                                            /* u111: real (sortInventory
+                                             * @0x629d8, arg 0) */
             }
             popup_spif(s, msg_1911, SPIF_C_OK);
                                             /* bl 0x2b334 @0x2c72e

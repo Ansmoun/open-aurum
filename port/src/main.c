@@ -1669,6 +1669,119 @@ int main(int argc, char **argv)
         }
         return 0;
     }
+    if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "sort")) {
+        /* inven sort [k=v ...] - sortInventory @ELF 0x629d8 (u111).
+         * cat= (0..5), cur= (cur_size del inventario del cat) y s=
+         * (lista id:cnt,... de los slots). Salida tab= con los primeros
+         * cur valores de la tabla de indices u16 del cat (la tabla es
+         * lo unico que el sort toca; los records no se mueven). */
+        int scat = 0, scur = 0;
+        unsigned char *sarr = 0;
+        unsigned short *stab = 0;
+        int scap = 0, sinv_cap = 0, s_i;
+        int first = 1;
+
+        for (s_i = 4; s_i < argc; s_i++) {
+            const char *a = argv[s_i];
+            if (!strncmp(a, "cat=", 4))
+                scat = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "cur=", 4))
+                scur = (int)strtol(a + 4, 0, 0);
+        }
+        switch (scat) {
+        case 0:
+            sarr = &inven_main[0][0];
+            stab = question_sort_tab;       /* 0x11cb62 */
+            scap = (int)(sizeof question_sort_tab /
+                         sizeof question_sort_tab[0]);
+            sinv_cap = INVEN_MAIN_SLOTS;
+            break;
+        case 1:
+            sarr = &inven_stuff[0][0];
+            stab = inven_sort_tab_11cb22;   /* 0x11cb22 */
+            scap = 32;
+            sinv_cap = INVEN_STUFF_SLOTS;
+            break;
+        case 2:
+            sarr = &inven_card[0][0];
+            stab = inven_sort_tab_11ca62;   /* 0x11ca62 */
+            scap = 96;
+            sinv_cap = INVEN_CARD_SLOTS;
+            break;
+        case 3:
+            sarr = &inven_unk_11ebc4[0][0];
+            stab = inven_sort_tab_11c9e2;   /* 0x11c9e2 */
+            scap = 64;
+            sinv_cap = 64;
+            break;
+        case 5:
+            sarr = &inven_unk_11e732[0][0];
+            stab = inven_sort_tab_11c9dc;   /* 0x11c9dc */
+            scap = 3;
+            sinv_cap = 3;
+            break;
+        default:
+            stab = 0;
+            break;
+        }
+        if (sarr) {
+            memset(sarr, 0xff, (size_t)sinv_cap * 0x6a);
+            if (scat <= 2) {
+                if (scat == 0)
+                    inven_main_cur_size = (unsigned char)scur;
+                else if (scat == 1)
+                    inven_stuff_cur_size = (unsigned char)scur;
+                else
+                    inven_card_cur_size = (unsigned char)scur;
+            } else if (scat == 3)
+                inven_unk_11ebc3_cur = (unsigned char)scur;
+            else if (scat == 5)
+                inven_unk_11e731_cur = (unsigned char)scur;
+        }
+        for (s_i = 4; s_i < argc; s_i++) {
+            const char *a = argv[s_i];
+            if (!strncmp(a, "s=", 2) && sarr) {
+                const char *p = a + 2;
+
+                while (*p) {
+                    int sid = (int)strtol(p, (char **)&p, 0);
+                    int scnt = 1;
+                    int slot = 0;
+
+                    if (*p == ':') {
+                        p++;
+                        scnt = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (*p == '@') {
+                        p++;
+                        slot = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (sid >= 0 && slot < sinv_cap) {
+                        unsigned char *rec = sarr + slot * 0x6a;
+
+                        rec[0] = (unsigned char)(sid & 0xff);
+                        rec[1] = (unsigned char)((sid >> 8) & 0xff);
+                        rec[2] = (unsigned char)(scnt & 0xff);
+                        rec[3] = (unsigned char)((scnt >> 8) & 0xff);
+                    }
+                    if (*p == ',')
+                        p++;
+                    else
+                        break;
+                }
+            }
+        }
+        inven_sort_inventory(scat);
+        printf("tab=");
+        if (stab && sarr) {
+            for (s_i = 0; s_i < scur && s_i < scap; s_i++) {
+                printf(first ? "%d" : ",%d", (int)stab[s_i]);
+                first = 0;
+            }
+        }
+        printf("\n");
+        return 0;
+    }
     if (!strcmp(argv[2], "mystat")) {
         /* mystat <param2> <hardcore> <dpflag> <curmap> <nextmap> <tmpelem>
          *        <u2> <u12> <a6>

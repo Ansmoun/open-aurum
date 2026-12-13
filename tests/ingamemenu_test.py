@@ -1277,7 +1277,7 @@ def mirror_stkey(bkey, kc, tab, cur, eddc, a39, v):
             else:
                 g["eddc"] = 1                    # str @0x353c0
                 g["binfo"] = 0                   # bl 0x29b5c @0x353c2
-                g["scroll"] = 0x3E               # bl 0x29e04 @0x353c8
+                g["sy"] = 0x3E                   # bl 0x29e04 @0x353c8
                 plays.append((0x1B, 0))          # @0x353cc-3e4
         elif kc == 0x33:                         # cambiar tab @0x353ea
             nt = u8(tab + 1)                     # adds/lsls/lsrs
@@ -2378,6 +2378,419 @@ def main():
     for case in STTOUCH:
         got = parse(run_sttouch(*case))
         exp = mirror_sttouch(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    # unidad 10: inGameMenuItemInvenKey @0x3543c + Touch @0x35d14 (ELF).
+    # Tabla s16 inyectada LLENA del byte v (cada ldrsh lee (v<<8)|v,
+    # negativo si v >= 0x80); count unico para los tres max-size; gate
+    # 0x10ea3b; cursor 0x10ea51; sy = 0x10eaf8 (0x29e04, SOLO confirm del
+    # key), scroll = 0x10eaf0 (0x2cba0, colas del touch).
+    def cmodN(x, n):
+        r = abs(x) % n
+        return -r if x < 0 else r
+
+    def cdivN(x, n):
+        q = abs(x) // n
+        return -q if x < 0 else q
+
+    def ii_new(d, w, cur, gate, cnt, pad=0):
+        g = ss_new(0, 0)
+        g["a3a"] = u8(d)                     # 0x10ea3a inventorySelectidx
+        g["eddc"] = w                        # 0x10eddc simpleInfoStatus
+        g["ea51"] = u8(cur)                  # 0x10ea51 selectItemIdx
+        g["a3b"] = u8(gate)                  # 0x10ea3b inventoryStatus
+        g["a39"] = 0                         # 0x10ea39 (no tocada aqui)
+        g["b808"] = 0
+        g["biwk"] = 0
+        g["biwt2"] = [0, 0, 0]
+        g["sy"] = 0                          # 0x10eaf8 scroll_start_y
+        g["sort"] = [0, 0]                   # hook 0x65b78 (count, param)
+        g["pad"] = pad                       # hook 0x6c090
+        return g
+
+    def ii_out(g):
+        exp = ss_out(g)
+        exp.update({"a39": g["a39"], "b808": g["b808"],
+                    "biwk": g["biwk"], "biwt2": g["biwt2"],
+                    "sy": g["sy"], "sort": g["sort"], "pad": g["pad"]})
+        return exp
+
+    def run_ikey(d, w, bkey, kc, cur, gate, cnt, v):
+        args = [BIN, "ikey", str(d), str(w), str(bkey), str(kc),
+                str(cur), str(gate), str(cnt), str(v)]
+        r = subprocess.run(args, capture_output=True, text=True)
+        assert r.returncode == 0, (d, w, bkey, kc, r.stderr)
+        return r.stdout
+
+    II_BASE = {0: 0x123B4A, 1: 0x122E08, 2: 0x120646}
+
+    def mirror_ikey(d, w, bkey, kc, cur, gate, cnt, v):
+        """Espejo 1:1 de inGameMenuItemInvenKey @ELF 0x3543c. rows =
+        (u8)((s8)count/4) trunc @0x35476-86; dispatcher 0x10eddc @0x354ac;
+        gate bKey 0x1066f8 @0x354c8; colas: confirm -> setDrawItemInfo
+        StartY 0x29e04 (0x10eaf8) @0x3562c, SIN play en ninguna ruta."""
+        g = ii_new(d, w, cur, gate, cnt)
+        val = i16((u8(v) << 8) | u8(v))      # ldrsh de la tabla llena
+        plays = []
+        if d in (0, 1, 2):                   # @0x3544c-56
+            rows = u8(cdivN(s8(cnt), 4))     # @0x35476-86
+        else:
+            rows = 0                         # movs r2,#0 @0x354a8
+        if g["eddc"] == 1:                   # cmp/beq @0x354b0-b6
+            g["biwk"] = 1                    # bl 0x350f4 @0x354c2
+            return ii_out(g)
+        if g["eddc"] != 0 and g["eddc"] != 2:    # @0x354b8-c0
+            return ii_out(g)
+        if bkey == 0:                        # ldrb/beq @0x354cc-d2
+            return ii_out(g)
+        g["eddc"] = 0                        # @0x354d6-8
+        if kc == -1:                         # arriba @0x3553c
+            if s8(gate) != 1:                # ldrb/lsls/asrs @0x3553e-4a
+                return ii_out(g)
+            if s8(g["ea51"]) > 3:            # @0x35552-5a
+                g["ea51"] = u8(g["ea51"] - 4)    # @0x35556/5a4
+            g["a3e"] = u8(cmodN(s8(g["ea51"]), 16))  # @0x355e2-f2
+        elif kc in (-2, 0x38):               # abajo @0x3555e
+            if s8(gate) != 1:                # @0x35560-6c
+                return ii_out(g)
+            if s8(g["ea51"]) < s8(rows) * 4 - 4:     # @0x35570-82
+                g["ea51"] = u8(g["ea51"] + 4)    # @0x3557e/5d6
+            g["a3e"] = u8(cmodN(s8(g["ea51"]), 16))  # @0x355e2-f2
+        elif kc in (-3, 0x34):               # izq @0x35586
+            if s8(gate) != 1:                # @0x35588-94
+                return ii_out(g)
+            if s8(g["ea51"]) > 0:            # @0x3559c-a0
+                g["ea51"] = u8(g["ea51"] - 1)    # @0x355a2/5a4
+            g["a3e"] = u8(cmodN(s8(g["ea51"]), 16))  # @0x355e2-f2
+        elif kc in (-4, 0x36):               # der @0x355b0
+            if s8(gate) != 1:                # @0x355b2-be
+                return ii_out(g)
+            if s8(g["ea51"]) < s8(rows) * 4 - 1:     # @0x355c2-d2
+                g["ea51"] = u8(g["ea51"] + 1)    # @0x355d4/5d6
+            g["a3e"] = u8(cmodN(s8(g["ea51"]), 16))  # @0x355e2-f2
+        elif kc in (-5, 0x35):               # confirmar @0x355f4
+            if s8(gate) != 1:                # ldrsb/cmp @0x355fa-fe
+                return ii_out(g)
+            g["ea4e"] = u8(g["ea51"])        # strb @0x3560c (GOT 0x796e8)
+            g["ea50"] = u8(g["ea51"])        # strb @0x35612 (GOT 0x796ec)
+            if d not in (0, 1, 2):           # r5 = 0 @0x354aa
+                return ii_out(g)
+            if val < 0:                      # cmp/blt @0x3561c-20
+                return ii_out(g)
+            g["eddc"] = 1                    # str @0x35622
+            g["binfo"] = 0                   # bl 0x29b5c @0x35626
+            g["sy"] = 0x3E                   # bl 0x29e04 @0x3562c
+            g["ptr"] = II_BASE[d] + 0x6A * s8(g["ea51"])    # @0x35632-3c
+        elif kc in (-0x10, 0x30):            # cerrar @0x35640
+            if gate != 1:                    # ldrb/cmp @0x35642-8 (crudo)
+                return ii_out(g)
+            mirror_change(g, 0x1C, 0, [0] * 10, bytes(0xB0))    # @0x3564e
+            plays.append((0x1C, 0))          # bl 0x58a20 @0x35656
+        elif kc == 0x2A:                     # @0x3568a
+            if s8(g["ea51"]) > 0xF:          # @0x35690-6
+                g["ea51"] = u8(g["ea51"] - 0x10)     # @0x35698/5a
+        elif kc == 0x23:                     # @0x3569e
+            c = cnt if d in (0, 1, 2) else 0     # movs r3,#0 @0x356a6
+            limit = s8(c) - 0x10             # @0x356bc-c2
+            if s8(g["ea51"]) >= limit:       # @0x356c6-ca
+                return ii_out(g)
+            g["ea51"] = u8(g["ea51"] + 0x10)     # @0x356ce/5d0
+        elif kc == 0x31:                     # @0x35684
+            g["sort"] = [g["sort"][0] + 1, 0]    # bl 0x65b78 (r0 = 0)
+        elif kc == 0x33:                     # ciclo @0x3565c
+            if d == 1:
+                g["a3a"] = 2               # @0x3566c-6e
+            elif d == 2:
+                g["a3a"] = 0               # @0x35672
+            elif d == 0:
+                g["a3a"] = 1               # @0x35664-6e
+            g["ea51"] = 0                   # @0x35678-7a
+            g["a3e"] = 0                    # @0x3567c-80
+        ss_plays(g, plays)
+        return ii_out(g)
+
+    # 22) unidad 10: inGameMenuItemInvenKey @0x3543c
+    def ikey_case(**kw):
+        base = dict(d=0, w=0, bkey=1, kc=-1, cur=2, gate=1, cnt=0x20, v=5)
+        base.update(kw)
+        return (base["d"], base["w"], base["bkey"], base["kc"],
+                base["cur"], base["gate"], base["cnt"], base["v"])
+
+    IKEY = [
+        # dispatcher w==1 -> biwk (antes del gate bKey)
+        ikey_case(w=1),
+        ikey_case(w=1, bkey=0),
+        ikey_case(w=1, kc=0x33, d=2),
+        # w fuera de {0,1,2}: sin efecto
+        ikey_case(w=3),
+        ikey_case(w=0xff),
+        # gate bKey == 0
+        ikey_case(w=2, bkey=0),
+        ikey_case(w=0, bkey=0),
+        # w==2 pasa el dispatcher; eddc pasa a 0
+        ikey_case(w=2),
+        # arriba (-1): gate (s8)!=1 corta; (s8)cur>3 -> cur-4; a3e=%16
+        ikey_case(gate=0),
+        ikey_case(gate=0x81),
+        ikey_case(cur=5),
+        ikey_case(cur=4),
+        ikey_case(cur=0x10),
+        ikey_case(cur=0xff),
+        ikey_case(cur=0x84),
+        ikey_case(cur=0x83),
+        # abajo (-2 / 0x38): lim = (s8)rows*4-4
+        ikey_case(kc=-2, cur=0x18),
+        ikey_case(kc=-2, cur=0x1c),
+        ikey_case(kc=0x38, cur=0xff),
+        ikey_case(kc=-2, cur=7, cnt=0x0C),
+        ikey_case(kc=-2, cur=8, cnt=0x0C),
+        ikey_case(kc=-2, cur=0x80, cnt=0x81),
+        ikey_case(kc=-2, cur=0x7f, cnt=0x81),
+        # izq (-3 / 0x34): (s8)cur>0 -> cur-1
+        ikey_case(kc=-3, cur=5),
+        ikey_case(kc=-3, cur=0),
+        ikey_case(kc=0x34, cur=0xff),
+        # der (-4 / 0x36): lim = (s8)rows*4-1
+        ikey_case(kc=-4, cur=0x1e),
+        ikey_case(kc=-4, cur=0x1f),
+        ikey_case(kc=0x36, cur=7, cnt=0x0C),
+        ikey_case(kc=-4, cur=0xff),
+        # confirmar (-5 / 0x35): ea4e/ea50 ANTES del check; sy=0x3e
+        ikey_case(kc=-5, gate=0),
+        ikey_case(kc=-5, gate=0xff),
+        ikey_case(kc=-5),
+        ikey_case(kc=0x35, d=1),
+        ikey_case(kc=0x35, d=2),
+        ikey_case(kc=-5, d=0, cur=0xff),
+        ikey_case(kc=-5, d=0, cur=0x7f),
+        ikey_case(kc=-5, v=0x80),
+        ikey_case(kc=-5, v=0xff),
+        ikey_case(kc=-5, d=3),
+        # cerrar (-0x10 / 0x30): gate byte crudo == 1 -> change+play(0x1c)
+        ikey_case(kc=-0x10, gate=0),
+        ikey_case(kc=-0x10, gate=2),
+        ikey_case(kc=-0x10),
+        ikey_case(kc=0x30, d=1),
+        # 0x2a page-up del key: (s8)cur > 0xf -> cur-0x10 (sin gate)
+        ikey_case(kc=0x2a, cur=0x20),
+        ikey_case(kc=0x2a, cur=0x10),
+        ikey_case(kc=0x2a, cur=0x0f),
+        ikey_case(kc=0x2a, cur=0xff),
+        ikey_case(kc=0x2a, cur=0x90),
+        # 0x23 page-down del key: d>2 -> count=0; lim = (s8)count-0x10
+        ikey_case(kc=0x23, cur=0),
+        ikey_case(kc=0x23, cur=0x10),
+        ikey_case(kc=0x23, cur=0xf),
+        ikey_case(kc=0x23, d=1, cnt=0x30, cur=0x20),
+        ikey_case(kc=0x23, d=2, cnt=0x30, cur=0x10),
+        ikey_case(kc=0x23, d=3, cur=0),
+        ikey_case(kc=0x23, d=3, cur=0x80),
+        ikey_case(kc=0x23, d=3, cur=0xff),
+        # 0x31 sort
+        ikey_case(kc=0x31),
+        # 0x33 ciclo de tab
+        ikey_case(kc=0x33, d=0),
+        ikey_case(kc=0x33, d=1),
+        ikey_case(kc=0x33, d=2),
+        ikey_case(kc=0x33, d=3),
+        ikey_case(kc=0x33, d=0xff),
+        # kc no mapeado
+        ikey_case(kc=7),
+    ]
+    for case in IKEY:
+        got = parse(run_ikey(*case))
+        exp = mirror_ikey(*case)
+        assert got == exp, (case, "got", got, "exp", exp)
+        checks += 1
+
+    def run_itouch(tx, ty, tstate, d, w, cur, gate, cnt, v, pad):
+        args = [BIN, "itouch", str(tx), str(ty), str(tstate), str(d),
+                str(w), str(cur), str(gate), str(cnt), str(v), str(pad)]
+        r = subprocess.run(args, capture_output=True, text=True)
+        assert r.returncode == 0, (tx, ty, tstate, d, r.stderr)
+        return r.stdout
+
+    def mirror_itouch(tx, ty, tstate, d, w, cur, gate, cnt, v, pad):
+        """Espejo 1:1 de inGameMenuItemInvenTouch @ELF 0x35d14. Pantalla
+        fija: scrwidth = 480, screen_b = scrheight = 320. Tabs (0x72+
+        0x2d*i, 0x1b, 0x28, 0x28) @0x35d68; sort (0xa, 0x1b, 0x28, 0x28)
+        @0x35dea; grid (0x32*(i&3)+0x21, 0x28*(i>>2)+0x65, 0x23, 0x23)
+        @0x35e1e; paginas (0xb/0xd1, (pad ? 320+0x78 : 0x11a)-0x14, 0x28,
+        0x28) @0x35ea8/0x35f20 SIN gate; cierre (480-0x24, 320-320/2+4,
+        0x1f, 0x1f) @0x35f96; miss -> buttonInfoWindowTouch2(480+0xa,
+        0x1e) @0x35fde."""
+        g = ii_new(d, w, cur, gate, cnt, pad)
+        val = i16((u8(v) << 8) | u8(v))
+        plays = []
+        if tstate != 0:                      # readyTouchPress @0x35d4a
+            return ii_out(g)
+        for i in range(3):                   # tabs @0x35d54-dca
+            if touch_in_box(tx, ty, 0x72 + 0x2D * i, 0x1B, 0x28,
+                            0x28) != 0:
+                g["a3a"] = i                 # strb @0x35d7e/88/8e
+                g["ea51"] = 0                # @0x35d96-9c
+                g["a3e"] = 0                 # @0x35da0
+                if val < 0:                  # arr[0] ldrsh @0x35da4-8
+                    return ii_out(g)
+                g["eddc"] = 1                # cola comun @0x35dac-dcc
+                g["binfo"] = 0               # bl 0x29b5c @0x35db4
+                g["scroll"] = 0x3E           # bl 0x2cba0 @0x35dba
+                g["ptr"] = II_BASE[i] + 0x6A * 0     # @0x35dca-dcc
+                return ii_out(g)
+        if touch_in_box(tx, ty, 0xA, 0x1B, 0x28, 0x28) != 0:
+            g["sort"] = [g["sort"][0] + 1, 0]    # bl 0x65b78 @0x35df6
+            return ii_out(g)
+        for i in range(0x10):                # grid @0x35dfe-e82
+            gx = 0x32 * (i & 3) + 0x21       # @0x35e02-14
+            gy = 0x28 * (i >> 2) + 0x65      # @0x35e08-1a
+            if touch_in_box(tx, ty, gx, gy, 0x23, 0x23) != 0:
+                g["a3e"] = i                 # @0x35e2a-30
+                nw = u8(i + cdivN(s8(g["ea51"]), 16) * 16)   # @0x35e3a-4a
+                g["ea51"] = nw               # strb @0x35e4c
+                g["ea4e"] = nw               # strb @0x35e50
+                g["ea50"] = nw               # strb @0x35e56
+                if gate != 1:                # byte crudo @0x35e5a-66
+                    return ii_out(g)
+                if d not in (0, 1, 2):       # r7 = 0 @0x35d36
+                    return ii_out(g)
+                if val < 0:                  # @0x35e72-4
+                    return ii_out(g)
+                g["eddc"] = 1                # cola @0x35ede-f8
+                g["binfo"] = 0               # bl 0x29b5c @0x35ee2
+                g["scroll"] = 0x3E           # bl 0x2cba0 @0x35ee8
+                g["ptr"] = II_BASE[d] + 0x6A * s8(nw)    # @0x35ef2-f8
+                return ii_out(g)
+        bx = ((320 + 0x78) if pad != 0 else 0x11A) - 0x14    # @0x35e84-aa
+        if touch_in_box(tx, ty, 0xB, bx, 0x28, 0x28) != 0:
+            if s8(g["ea51"]) <= 0xF:         # @0x35eb6-be
+                return ii_out(g)
+            nc = u8(g["ea51"] - 0x10)        # @0x35ec0-c6
+            g["ea51"] = nc
+            if d not in (0, 1, 2):           # arr NULL tras el move
+                return ii_out(g)
+            if val < 0:                      # @0x35ed2-4
+                return ii_out(g)
+            g["eddc"] = 1                    # cola @0x35ed8-f8
+            g["binfo"] = 0
+            g["scroll"] = 0x3E
+            g["ptr"] = II_BASE[d] + 0x6A * s8(nc)
+            return ii_out(g)
+        if touch_in_box(tx, ty, 0xD1, bx, 0x28, 0x28) != 0:
+            c = cnt if d in (0, 1, 2) else 0     # @0x35f30-42
+            limit = s8(c) - 0x10             # @0x35f4e-54
+            if s8(g["ea51"]) >= limit:       # @0x35f58-e
+                return ii_out(g)
+            nc = u8(g["ea51"] + 0x10)        # @0x35f60-6
+            g["ea51"] = nc
+            if d not in (0, 1, 2):           # arr NULL tras el move
+                return ii_out(g)
+            if val < 0:                      # @0x35ed2-4 via 0x35f70
+                return ii_out(g)
+            g["eddc"] = 1                    # cola @0x35ed8-f8
+            g["binfo"] = 0
+            g["scroll"] = 0x3E
+            g["ptr"] = II_BASE[d] + 0x6A * s8(nc)
+            return ii_out(g)
+        if touch_in_box(tx, ty, 480 - 0x24, 320 - 320 // 2 + 4, 0x1F,
+                        0x1F) != 0:          # cierre @0x35f74-b4
+            g["pp"] = 4                      # bl 0x22850 @0x35fa0
+            mirror_change(g, 0x1C, 0, [0] * 10, bytes(0xB0))    # @0x35fa8
+            plays.append((0x1B, 0))          # bl 0x58a20 @0x35fb0
+            ss_plays(g, plays)
+            return ii_out(g)
+        if g["eddc"] != 1:                   # @0x35fb6-be
+            return ii_out(g)
+        if d not in (0, 1, 2):               # arr NULL @0x35fc2
+            return ii_out(g)
+        if val < 0:                          # @0x35fd0-2
+            return ii_out(g)
+        g["biwt2"] = [1, 480 + 0xA, 0x1E]    # bl 0x35924 @0x35fde
+        return ii_out(g)
+
+    # 23) unidad 10: inGameMenuItemInvenTouch @0x35d14
+    def itouch_case(tx, ty, **kw):
+        base = dict(tstate=0, d=0, w=0, cur=2, gate=1, cnt=0x20, v=5,
+                    pad=0)
+        base.update(kw)
+        return (tx, ty, base["tstate"], base["d"], base["w"],
+                base["cur"], base["gate"], base["cnt"], base["v"],
+                base["pad"])
+
+    ITOUCH = [
+        # estado != 0: sin efecto
+        itouch_case(134, 47, tstate=1),
+        # 3 tabs: a3a=i + ea51=0 + a3e=0 + (v>=0) cola
+        itouch_case(134, 47),
+        itouch_case(170, 47, d=1),
+        itouch_case(215, 47, d=2),
+        # bordes exactos de los tabs (x 114..154 / 159..199 / 204..244)
+        itouch_case(114, 27),
+        itouch_case(154, 67),
+        itouch_case(113, 27),
+        itouch_case(155, 68),
+        itouch_case(245, 47),
+        # tab con arr[0] < 0: escrituras SI, cola NO
+        itouch_case(134, 47, v=0x80),
+        itouch_case(170, 47, v=0xff),
+        # sort box (x 10..50, y 27..67)
+        itouch_case(30, 47),
+        itouch_case(10, 27),
+        itouch_case(50, 67),
+        itouch_case(51, 67),
+        # grid 16 celdas: a3e=i + nw + (gate crudo) cola
+        itouch_case(50, 118),
+        itouch_case(100, 160, cur=0x11),
+        itouch_case(200, 240),
+        itouch_case(33, 101),
+        itouch_case(218, 256),
+        # grid con gate != 1: escrituras SI, cola NO
+        itouch_case(50, 118, gate=0),
+        itouch_case(100, 160, gate=0xff),
+        # grid con v < 0: escrituras SI, cola NO
+        itouch_case(50, 118, v=0x80),
+        # grid con d invalido: arr NULL tras el gate
+        itouch_case(50, 118, d=3),
+        # nw negativo (cur 0x80 -> (s8)/16 = -8)
+        itouch_case(50, 118, cur=0x80),
+        # pagina arriba sin gate: (s8)cur > 0xf -> cur-0x10
+        itouch_case(30, 280, cur=0x20),
+        itouch_case(30, 280, cur=0x10),
+        itouch_case(30, 280, cur=0x0f),
+        itouch_case(30, 280, cur=0xff),
+        itouch_case(30, 280, cur=0x20, v=0x80),
+        itouch_case(30, 280, cur=0x20, gate=0),
+        itouch_case(30, 280, cur=0x20, d=1),
+        # pagina arriba con pad (bx = 320+0x78-0x14 = 420)
+        itouch_case(30, 440, pad=1, cur=0x20),
+        itouch_case(30, 440, pad=0, cur=0x20, w=1),
+        # pagina abajo: lim = (s8)count-0x10; d>2 -> count=0
+        itouch_case(230, 280, cur=0),
+        itouch_case(230, 280, cur=0x10),
+        itouch_case(230, 280, d=1, cnt=0x30, cur=0x20),
+        itouch_case(230, 280, d=2, cnt=0x30, cur=0x1f),
+        itouch_case(230, 280, d=3, cur=0),
+        itouch_case(230, 280, d=3, cur=0x80),
+        itouch_case(230, 280, cur=0, v=0x80),
+        itouch_case(230, 280, pad=1, cur=0),
+        # cierre (x 456..487, y 164..195): pp=4 + change + play(0x1b)
+        itouch_case(456, 164, w=1),
+        itouch_case(487, 195, w=1),
+        itouch_case(488, 195, w=1),
+        itouch_case(456, 196, w=1),
+        itouch_case(455, 164, w=1),
+        # rama biwt2: eddc==1 y v >= 0
+        itouch_case(300, 100, w=1),
+        itouch_case(300, 100, w=1, v=0x80),
+        itouch_case(300, 100, w=0),
+        itouch_case(300, 100, w=2),
+        itouch_case(300, 100, w=1, d=3),
+        # tab con eddc=1 previo: el tab manda antes de biwt2
+        itouch_case(134, 47, w=1),
+    ]
+    for case in ITOUCH:
+        got = parse(run_itouch(*case))
+        exp = mirror_itouch(*case)
         assert got == exp, (case, "got", got, "exp", exp)
         checks += 1
 

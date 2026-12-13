@@ -28,7 +28,7 @@ Leyenda de verificación:
 | SAVE/LOAD/DATOS | 19 | 14 | 5 | 36 | 0 |
 | COMBATE/SKILLS | 69 | 69 | 0 | 31 | 0 |
 | BOSS | 11 | 8 | 3 | 2 | 0 |
-| BUFFS | 10 | 9 | 1 | 17 | 0 |
+| BUFFS | 10 | 10 | 0 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 5 | 2 | 23 | 0 |
 | UNIDADES/PROGRESION | 65 | 59 | 6 | 52 | 0 |
 | ITEMS (DB/INTERFAZ) | 19 | 10 | 9 | 35 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **395** | **151** | | **165** |
+| **TOTAL** | **546** | **396** | **150** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -253,7 +253,7 @@ Leyenda de verificación:
 | 0x4a71c | 0x5a71c | `clearDialogBuffer` | dialog.c, dialog.h, rayapp.c | 1:1+golden | dlgkey_golden.c, dlgkey_test.py |
 | 0x6e280 | 0x7e280 | `createTempBuffer` | boot.c | 1:1+golden | bootload_test.py |
 | 0x56a84 | 0x66a84 | `getUnitAffectedBuffIndex` | combat.c, combat.h | 1:1+golden | attack_test.py |
-| 0x56a54 | 0x66a54 | `getUnitUseBuffIndex` | combat.c, combat.h | 1:1 | - |
+| 0x56a54 | 0x66a54 | `getUnitUseBuffIndex` | combat.c, combat.h | 1:1+golden | combo_test.py |
 | 0x6ba6c | 0x7ba6c | `initBuffStruct` | mystat.c, skill.c, skill.h | 1:1+golden | skill_test.py |
 | 0x569a0 | 0x669a0 | `initUnitAllBuffInfo` | mystat.c, mystat.h | 1:1+golden | bootload_test.py |
 | 0x4a77c | 0x5a77c | `loadDialogBuffer` | dialog.c, dialog.h, main.c … | 1:1+golden | dialog_test.py, dialogs_es_test.py, dlgkey_test.py |

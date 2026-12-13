@@ -1,6 +1,18 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u74 COMPLETADA - golden updateEnemyUnitCommon @0x64260
+Unidad actual: u75 COMPLETADA - golden getUnitUseBuffIndex @0x66a54
+(combat.c): op combo ubidx en main.c (tabla skill_use_tbl via suk=
+comma-list de kinds, short @i*0x1a+4 de 0x62 filas de 0x1a; sin suk=
+la tabla queda NULL -> -1) + 7 casos en tests/combo_test.py (NULL,
+coincidencia unica, skill 0, kind repetido con skill entre medias,
+kind repetido con skill fuera -1 pese a matches acumulados, kind
+ausente, tabla completa 0x62). De paso, comentario caducado de
+decideRunByRandomRate en combat.c corregido (ELF 0x6bb80, una
+llamada; el codigo ya era 1:1). Suite completa 0 FALLA (combo_test
+180 checks); make all + make rayapp 0 warnings. Matriz: 546
+portadas, 396 con golden (+1).
+
+Anterior: u74 COMPLETADA - golden updateEnemyUnitCommon @0x64260
 (ELF 0x54260): op combo eupd en main.c (hooks stubs REWARD/PART/DEL/
 AACT/EVENT + boss_out + eurange=/eualen=/eumapid=/eumap=, imprime
 EUPD con 18 campos + BOSSOUT) + 29 casos en tests/combo_test.py que
@@ -537,3 +549,25 @@ loadImageGameObject @0x55d4c.
 - Suite completa 0 FALLA (combo_test 173 checks); make all + make
   rayapp 0 warnings. Matriz: 546 portadas, 395 con golden (+1:
   updateEnemyUnitCommon), 165 omitidas, 0 citas a revisar.
+
+## u75 (2026-12-13)
+
+- golden de getUnitUseBuffIndex @0x66a54 (combat.c, ya portada como
+  combat_get_unit_use_buff_index sin golden): op combo ubidx en
+  main.c + 7 casos en tests/combo_test.py (cita @0x66a54).
+- Driver: arg suk=<k0>,<k1>,... llena los shorts @+4 de skill_use_tbl
+  (0x62 filas de 0x1a, resto a 0); sin suk= cenv.skill_use_tbl queda
+  NULL (rama -1). Args ukind=/usk=.
+- Semantica 1:1: loop i en [0,0x62); si rd_s16(tbl, i*0x1a+4) == kind,
+  i == skill retorna matches (count de coincidencias previas), si no
+  matches++; agotado el loop retorna -1 (los matches acumulados se
+  descartan si la fila skill nunca coincide).
+- Comentario caducado corregido en combat.c (decideRunByRandomRate
+  @0x6bb80 ELF, una llamada; el codigo ya era 1:1 desde su unidad).
+- 7 casos: NULL (sin tabla), coincidencia unica (4), skill 0, kind
+  repetido con skill 2 (1 match previo), kind repetido con skill 8
+  (-1 pese a 3 matches), kind ausente, tabla completa 98 filas
+  (skill 0x61 -> 0x61).
+- Suite completa 0 FALLA (combo_test 180 checks); make all + make
+  rayapp 0 warnings. Matriz: 546 portadas, 396 con golden (+1:
+  getUnitUseBuffIndex), 165 omitidas, 0 citas a revisar.

@@ -1359,8 +1359,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> bootrun <loadType> <frames> (setLoadType @0x32884 + updateLoad @0x32b90)\n"
                         "      %s <assets_root> combo rdstr rcnt=<n> rbuf=<hex> [rpos=<n>] (readDataString @0x59c60)\n"
                         "      %s <assets_root> combo gadl gbuf=<hex> gcap=<n> (getArrayDataLength @0x55d30)\n"
-                        "      %s <assets_root> combo eupd [eurange=<n>] [eualen=<n>] [eumapid=<n>] [eumap=<hex>] (updateEnemyUnitCommon @0x64260)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo eupd [eurange=<n>] [eualen=<n>] [eumapid=<n>] [eumap=<hex>] (updateEnemyUnitCommon @0x64260)\n"
+                        "      %s <assets_root> combo ubidx ukind=<n> usk=<n> [suk=<k0>,...] (getUnitUseBuffIndex @0x66a54)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3672,6 +3673,8 @@ int main(int argc, char **argv)
         unsigned char cb_rds_buf[32];
         int g_cap = 0;
         unsigned char cb_gadl_buf[32];
+        int ukind = 0, uskill = 0, suk_set = 0;
+        static unsigned char cb_sutbl[0x62 * 0x1a];
         int e_range = 0, eua_len = 0;
         short cb_eumapid = 0;
         unsigned char cb_eumap[0x30];
@@ -3817,6 +3820,22 @@ int main(int argc, char **argv)
             else if (!strncmp(a, "gbuf=", 5))
                 combo_parse_hex(a + 5, cb_gadl_buf,
                                 (int)sizeof cb_gadl_buf);
+            else if (!strncmp(a, "ukind=", 6))
+                ukind = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "usk=", 4))
+                uskill = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "suk=", 4)) {
+                /* suk=<k0>,<k1>,... - kinds (short @+4) de skill_use_tbl
+                 * (0x62 filas de 0x1a); el resto de cada fila queda a 0. */
+                const char *p = a + 4;
+                for (int i = 0; i < 0x62 && *p; i++) {
+                    *(short *)(cb_sutbl + i * 0x1a + 4) =
+                        (short)strtol(p, (char **)&p, 0);
+                    if (*p == ',')
+                        p++;
+                }
+                suk_set = 1;
+            }
             else if (!strncmp(a, "eurange=", 8))
                 e_range = (int)strtol(a + 8, 0, 0);
             else if (!strncmp(a, "eualen=", 7))
@@ -4152,6 +4171,12 @@ int main(int argc, char **argv)
                    leader[0xd4], leader[0xd5],
                    *(const short *)(leader + 0xae));
             printf("BOSSOUT %d\n", cb_eai_boss);
+        } else if (!strcmp(fn, "ubidx")) {
+            /* ubidx: getUnitUseBuffIndex @0x66a54 (golden u75). Tabla
+             * skill_use_tbl via suk= (kinds); sin suk= queda NULL (-1). */
+            cenv.skill_use_tbl = suk_set ? cb_sutbl : NULL;
+            printf("UBIDX %d\n",
+                   combat_get_unit_use_buff_index(&cenv, ukind, uskill));
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

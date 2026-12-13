@@ -349,7 +349,8 @@ int combat_get_unit_affected_buff_index(const CombatEnv *env, int skill)
     return -1;
 }
 
-/* decideRunByRandomRate @0x7bb80 (consume rand_less(10000) siempre). */
+/* decideRunByRandomRate @0x6bb80 (ELF): UNA llamada getRandom(10000) y el
+ * rate logic decide con ese valor (asm @0x6bb86). */
 int combat_decide_run_by_random_rate(const CombatEnv *env, int n)
 {
     int v = env->rand_less ? env->rand_less(10000) : 0;

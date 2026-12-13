@@ -227,6 +227,7 @@ class ComboEnv:
         self.emapid = 0                # cur_map_id del EnemyAIEnv
         self.emap = bytearray(0x30)    # map_data (records 0x24, tipo en +0)
         self.eai_boss = -1             # boss_out del EnemyAIEnv
+        self.sutbl = None              # skill_use_tbl (kinds; NULL = sin suk=)
         self.lines = []
 
     # --- record 0x1e0 del lider ---
@@ -1256,6 +1257,20 @@ class ComboEnv:
                 u[0x97] = (u[0x97] + 2) % 8
             return
 
+    def eai_ubidx(self, kind, skill):
+        # getUnitUseBuffIndex @0x66a54 (combat.c): primera coincidencia
+        # de kind en skill_use_tbl (short @i*0x1a+4, 0x62 filas); cuenta
+        # matches previos si i == skill; -1 si la fila nunca coincide.
+        if self.sutbl is None:
+            return -1
+        matches = 0
+        for i in range(0x62):
+            if self.sutbl[i] == kind:
+                if i == skill:
+                    return matches
+                matches += 1
+        return -1
+
     # --- dump identico al CLI ---
     def dump(self):
         self.lines.append("WCS %d" % self.wcs)
@@ -1402,6 +1417,11 @@ def check(name, fn, env, extra=None):
         elif k == "dir":
             env.dir = v
             cli_args.append("dir=%d" % v)
+        elif k in ("ukind", "usk"):
+            cli_args.append("%s=%d" % (k, v))
+        elif k == "suk":
+            env.sutbl = list(v) + [0] * (0x62 - len(v))
+            cli_args.append("suk=" + ",".join(str(x) for x in v))
         elif k in ("crow", "cmatch"):
             cli_args.append("%s=%d" % (k, v))
     if fn == "eupd":
@@ -1503,6 +1523,9 @@ def check(name, fn, env, extra=None):
              u[0xd4], u[0xd5],
              s16(struct.unpack_from("<H", u, 0xae)[0])))
         env.lines.append("BOSSOUT %d" % env.eai_boss)
+    elif fn == "ubidx":
+        env.lines.append("UBIDX %d" % env.eai_ubidx(extra["ukind"],
+                                                    extra["usk"]))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -2495,6 +2518,31 @@ def main():
     check("eupd_st2d_no", "eupd", ComboEnv(),
           {"uw": [(0, 0x96, 0x2d, 1), (0, 0xd4, 0x21, 1),
                   (0, 0xd5, 0xff, 1)], "dir": 1})
+
+    # 69. getUnitUseBuffIndex @0x66a54 (golden u75): op ubidx con tabla
+    #     skill_use_tbl via suk= (kinds en short @i*0x1a+4).
+    # sin tabla (skill_use_tbl NULL): -1 sin mirar kind/skill.
+    check("ubidx_null", "ubidx", ComboEnv(), {"ukind": 7, "usk": 3})
+    # coincidencia unica en la fila 4: matches previos = 0.
+    check("ubidx_hit", "ubidx", ComboEnv(),
+          {"suk": [0, 0, 0, 0, 7], "ukind": 7, "usk": 4})
+    # skill 0 con kind en la fila 0: 0.
+    check("ubidx_skill0", "ubidx", ComboEnv(),
+          {"suk": [7, 0, 0], "ukind": 7, "usk": 0})
+    # kind repetido (filas 0/2/4), skill 2: cuenta solo matches previos (1).
+    check("ubidx_multi_early", "ubidx", ComboEnv(),
+          {"suk": [7, 0, 7, 0, 7], "ukind": 7, "usk": 2})
+    # kind repetido pero skill 8 fuera de coincidencias: tras el loop -1
+    # (los matches acumulados se descartan).
+    check("ubidx_multi_miss", "ubidx", ComboEnv(),
+          {"suk": [7, 0, 7, 0, 7], "ukind": 7, "usk": 8})
+    # kind ausente de la tabla: -1.
+    check("ubidx_nomatch", "ubidx", ComboEnv(),
+          {"suk": [7, 0, 7], "ukind": 9, "usk": 0})
+    # tabla completa (98 filas) con kind en todas: skill 0x61 -> 0x61
+    # matches previos.
+    check("ubidx_full", "ubidx", ComboEnv(),
+          {"suk": [3] * 0x62, "ukind": 3, "usk": 0x61})
 
     print("---")
     if FAILS:

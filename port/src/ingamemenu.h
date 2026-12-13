@@ -200,11 +200,38 @@ struct InGameMenu {
                                   * [(s8)cur] @0x352ae; touch cierre 2:
                                   * ldrsb (s8) [(s8)cur] @0x35bda */
 
+    /* inyectables de la unidad 10 (inGameMenuItemInvenKey @0x3543c /
+     * inGameMenuItemInvenTouch @0x35d14). GOT base 0x79eb4 resuelta
+     * sistematicamente con pyelftools (todos los slots EXACTOS).
+     * Dispatcher 0x10eddc (simpleInfoStatus, GOT 0x79704), gate byte
+     * 0x10ea3b (inventoryStatus, GOT 0x7972c), cursor 0x10ea51
+     * (selectItemIdx, GOT 0x796cc) y word store 0x10ea58 (selectItem,
+     * GOT 0x79624) usan campos ya existentes del struct; bKey/kc son
+     * bkey_1066f8/keycode_1066f4 (GOT 0x79254/0x79258). */
+    const uint8_t *g_123b48;     /* mainInvenMaxSize @0x123b48 (GOT
+                                  * 0x792f8); count tab d=0: (s8)/4 =
+                                  * filas @0x35458-68, limite del
+                                  * page-down @0x356ac */
+    const uint8_t *g_122e06;     /* stuffInvenMaxSize @0x122e06 (GOT
+                                  * 0x794a8); count tab d=1 */
+    const uint8_t *g_120644;     /* cardInvenMaxSize @0x120644 (GOT
+                                  * 0x79310); count tab d=2 */
+    const int16_t *g_123b4a;     /* mainItemInven @0x123b4a (GOT 0x792e8);
+                                  * array tab d=0; lectura ldrsh
+                                  * [base + 0x6a*(s8)idx] @0x3561a (id de
+                                  * item, structs de 0x6a bytes) */
+    const int16_t *g_122e08;     /* stuffItemInven @0x122e08 (GOT
+                                  * 0x7961c); array tab d=1 */
+    const int16_t *g_120646;     /* cardItemInven @0x120646 (GOT
+                                  * 0x79314); array tab d=2 */
+
     int box[6];                  /* m_stUIBoxArea @0x10eac0 */
     int btn[9];                  /* m_stUIButtonArea @0x10ea9c */
     int select_index;            /* 0x10ea98 m_nSelectIndex */
     int button_info_index;       /* 0x10eb04 m_nButtonInfoIndex */
     int scroll_start_y2;         /* 0x10eaf0 m_nScrollStartY2 */
+    int scroll_start_y;          /* 0x10eaf8 m_nScrollStartY (setDraw
+                                  * ItemInfoStartY @0x29e04) */
 
     int send_gift_inven_index;   /* 0x106404 m_nSendGiftInvenIndex */
     uint8_t send_gift_phone_idx; /* 0x106473 m_bySendGiftPhoneNumberIndex */
@@ -268,6 +295,14 @@ struct InGameMenu {
     void (*button_info_window_touch2)(int x, int y); /* @0x35924 (main.c
                                   * /shop.c, PORTADA); r0 = *0x1ec188+0xa,
                                   * r1 = 0x1e @0x35cd6-de */
+
+    /* hooks de la unidad 10 (bl directos en @0x3543c/@0x35d14) */
+    int (*is_pad)(void);                       /* @0x6c090 (JNI; bx de las
+                                  * paginas del touch @0x35e84/@0x35efc) */
+    void (*sort_all_item_inven)(int param);    /* @0x65b78 (shop.c,
+                                  * PORTADA; key 0x31 @0x35684 con r0 = 0
+                                  * @0x354d6 y touch sort @0x35df6 con r0
+                                  * = [sp,0x14] = 0) */
 
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
@@ -404,5 +439,10 @@ void ingamemenu_loadgame_touch(InGameMenu *m);
  * inGameMenuSkillTreeTouch @0x35ab0 (Ghidra 0x45ab0), unidad 9. */
 void ingamemenu_skilltree_key(InGameMenu *m);
 void ingamemenu_skilltree_touch(InGameMenu *m);
+
+/* inGameMenuItemInvenKey @0x3543c (Ghidra 0x4543c) +
+ * inGameMenuItemInvenTouch @0x35d14 (Ghidra 0x45d14), unidad 10. */
+void ingamemenu_iteminven_key(InGameMenu *m);
+void ingamemenu_iteminven_touch(InGameMenu *m);
 
 #endif

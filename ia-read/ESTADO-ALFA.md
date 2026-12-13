@@ -1,6 +1,44 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u104 COMPLETADA - port + golden de drawBuyMultiItemPopup
+Unidad actual: u105 COMPLETADA - port + golden de removeShopItem
+@0x62840..0x62917 (shop.c/shop.h shop_remove_shop_item; antes HOOK sin
+cuerpo pese a figurar "1:1" por cita indirecta de popup_remove_shop_item,
+ahora FUNCION REAL, caso u101/u102/u103/u104). Desensamblado capstone
+completo (funcion con 2 copias del cuerpo: tab3 @0x62896/0x628a4 y tab4
+@0x628f2/0x62900) + pseudocode (extracted/pdc/removeShopItem.c). GOT
+base r4 = 0x79eb4 (W 0x17668 @0x62918 + pc 0x6284c); pool
+0x62918..0x6292c. kind = (s8)*(u8*)*(GOT 0x79554) -> 0x11c918 @0x6284a-c
+(selector tab2): ==3 -> records = *(GOT 0x79754) -> 0x11d9f0 (addend
+REL 0xfffff8a0 @0x62920) @0x62862-4, count = *(u8*)*(GOT 0x79750 ->
+0x11d9ef, 0xfffff89c @0x62924) @0x628a4-ac; ==4 -> *(GOT 0x7975c ->
+0x11ccae, 0xfffff8a8 @0x62928) @0x628be-c0 y *(GOT 0x79758 -> 0x11ccad,
+0xfffff89c... 0xfffff8a4 @0x6292c) @0x62900-2; otro -> b 0x62916 pop sin
+tocar @0x62858. Loop (stride 0x6a): for (i = 0; (s8)(u8)(idx+i) <
+(s8)count; i++) (r5 = (u8)(r5+1) @0x628a8-e; ldrb count dentro del head
+@0x628ac; cmp (s8),(s8) + blt @0x628b2-4): dst = records + idx*0x6a
+(sp[4], muls @0x6289a) + r6 (i*0x6a); si (idx+i) CRUDO < (s8)count-1
+(subs r0,#1 @0x6285e; adds r2,r3,r7 SIN truncar; blt @0x62866-8) ->
+memcpy(dst, dst+0x6a, 0x6a) blx 0x1ad04 @0x62882/@0x628de; si no ->
+*(u16*)dst = 0xffff (rsbs @0x6286e-70; strh @0x62872/@0x628ce). Tail
+incondicional: count = (u8)(count-1) (subs r1,#1; strb [r2]
+@0x62912-4). Retorno por pop {r0,r1,r2,pc} @0x62916: r0 = [sp] =
+iteraciones, r1 = [sp,#4] = idx*0x6a; el caller handleShopPopup @0x37c7c
+ignora el retorno. Cambio estructural: hook remove_shop_item ELIMINADO
+del Shop; popup_remove_shop_item llama shop_remove_shop_item 1:1 (bl
+0x62840). CAMBIO ESTRUCTURAL EXTRA: g_11d9f0/g_11ccae int -> intptr_t
+en shop.h (son u32 PUNTEROS a records, la truncacion a int segfaultaba
+en x86-64; nadie los leia, solo writes literales). Sustitucion
+documentada: records NULL -> no-op (el original desreferenciaria). Op
+CLI `shop rmitem` (kind=/idx=/cnt3=/cnt4=/ids3=/ids4=; buffers de
+0x100 records stride 0x6a; imprime ret=/off=/cnt3=/cnt4=/ids3=/ids4=).
+Espejo tests/shop_rmitem_test.py 17/17 verdes (k3/k4 first/mid/last,
+single, kind 9/0/0x103/0x104, empty, idx==cnt, idx 0x80 wrap (s8),
+big, ids corto con records implicitos a 0). Suite 100 tests 0 FALLA;
+make all 0 warnings; matriz 550 portadas / 457 con golden; make rayapp
+0 warnings (entorno raylib-src-6 + x11root reconstruido con los scripts
+del cuartel tras la recreacion del sandbox). Sin bloqueos para ALFA.
+
+Unidad anterior: u104 COMPLETADA - port + golden de drawBuyMultiItemPopup
 @0x2884c..0x28a82 (shop.c/shop.h shop_draw_buy_multi; antes HOOK sin
 cuerpo pese a figurar "1:1(+golden)" por cita indirecta, ahora FUNCION
 REAL, caso u101/u102/u103). GOT base r5 = 0x79eb4 (W 0x5165c @0x28a84

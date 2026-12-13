@@ -8555,6 +8555,87 @@ int main(int argc, char **argv)
                    bd_namebuf);
             printf("c938=%d\n", (int)s->g_11c938);
             printf("c944=%d\n", (int)s->g_11c944);
+        } else if (!strcmp(fn, "rmitem")) {
+            /* shop rmitem [k=v ...] - removeShopItem @ELF 0x62840 (u105).
+             * kind= (g_11c918, selector tab2: 3/4/otro), idx=, cnt3=/
+             * cnt4= (bounds g_11d9ef/g_11ccad) e ids3=/ids4= (u16 id de
+             * cada record; records base g_11d9f0/g_11ccae, stride 0x6a).
+             * Salida ret= (r0: iteraciones), off= (r1: idx*0x6a), cnt3=/
+             * cnt4= finales e ids3=/ids4= finales (memmove/strh -1
+             * visibles). kind otro -> estado intacto (pop @0x62916). */
+            static uint8_t ri_recs3[0x6a * 0x100];
+            static uint8_t ri_recs4[0x6a * 0x100];
+            int ri_kind = 0, ri_idx = 0, ri_cnt3 = 0, ri_cnt4 = 0;
+            int ri_n3 = 0, ri_n4 = 0, ri_ret, ri_i;
+
+            memset(ri_recs3, 0, sizeof ri_recs3);
+            memset(ri_recs4, 0, sizeof ri_recs4);
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "kind=", 5))
+                    ri_kind = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "idx=", 4))
+                    ri_idx = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "cnt3=", 5))
+                    ri_cnt3 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cnt4=", 5))
+                    ri_cnt4 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "ids3=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && ri_n3 < 0x100) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        ri_recs3[ri_n3 * 0x6a] =
+                            (uint8_t)(v & 0xff);
+                        ri_recs3[ri_n3 * 0x6a + 1] =
+                            (uint8_t)((v >> 8) & 0xff);
+                        ri_n3++;
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "ids4=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && ri_n4 < 0x100) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        ri_recs4[ri_n4 * 0x6a] =
+                            (uint8_t)(v & 0xff);
+                        ri_recs4[ri_n4 * 0x6a + 1] =
+                            (uint8_t)((v >> 8) & 0xff);
+                        ri_n4++;
+                        if (*p == ',')
+                            p++;
+                    }
+                }
+            }
+            s->g_11c918 = (uint8_t)ri_kind;
+                                            /* *(u8*)*(GOT 0x79554)
+                                             * @0x6284a-c */
+            s->g_11d9ef = (uint8_t)ri_cnt3; /* count sel==3 @0x628ac */
+            s->g_11d9f0 = (intptr_t)ri_recs3;
+                                            /* *(GOT 0x79754) @0x62862-4 */
+            s->g_11ccad = (uint8_t)ri_cnt4; /* count sel==4 @0x62908 */
+            s->g_11ccae = (intptr_t)ri_recs4;
+                                            /* *(GOT 0x7975c) @0x628be-c0 */
+            ri_ret = shop_remove_shop_item(s, ri_idx);
+            printf("ret=%d off=%d\n", ri_ret,
+                   (int)((intptr_t)ri_idx * 0x6a));
+            printf("cnt3=%d cnt4=%d\n", s->g_11d9ef, s->g_11ccad);
+            printf("ids3=");
+            for (ri_i = 0; ri_i < ri_n3; ri_i++)
+                printf("%s%d", ri_i ? "," : "",
+                       ri_recs3[ri_i * 0x6a] |
+                       (ri_recs3[ri_i * 0x6a + 1] << 8));
+            printf("\n");
+            printf("ids4=");
+            for (ri_i = 0; ri_i < ri_n4; ri_i++)
+                printf("%s%d", ri_i ? "," : "",
+                       ri_recs4[ri_i * 0x6a] |
+                       (ri_recs4[ri_i * 0x6a + 1] << 8));
+            printf("\n");
         } else if (!strcmp(fn, "okdraw")) {
             /* shop okdraw [x= y= split=] - drawOkPopupBox @ELF 0x28580
              * (u102). x=/y=: args del caller. split=: *(int*)0x1ec188

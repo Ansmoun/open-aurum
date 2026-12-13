@@ -246,9 +246,13 @@ struct Shop {
     uint8_t g_11c941;            /* bound del caso "otro" */
     intptr_t g_11c944;           /* word @0x11c944 (destino del copy) */
     uint8_t g_11ccad;            /* bound sel==4 */
-    int g_11ccae;                /* base sel==4 */
+    intptr_t g_11ccae;           /* base sel==4 (puntero u32 a records
+                                  * stride 0x6a; dereferenciado por
+                                  * removeShopItem u105) */
     uint8_t g_11d9ef;            /* bound sel==3 */
-    int g_11d9f0;                /* base sel==3 */
+    intptr_t g_11d9f0;           /* base sel==3 (puntero u32 a records
+                                  * stride 0x6a; dereferenciado por
+                                  * removeShopItem u105) */
 
     /* counts de pagina (u8) y bases de items (arrays stride 0x6a) */
     uint8_t g_123b48;            /* max size @0x123b48 (GOT 0x792f8;
@@ -429,8 +433,10 @@ struct Shop {
     int (*move_item_shop_to_inven)(int id);  /* bl 0x654dc */
     int mist_count;
     int mist_last_id;
-    void (*remove_shop_item)(int id);        /* bl 0x62840 */
-    int rsi_count;
+    int rsi_count;                           /* bl 0x62840 (port real
+                                              * u105: shop_remove_shop_item;
+                                              * hook eliminado, precedente
+                                              * u101-u104) */
     int rsi_last_id;
     int (*get_sort_index)(int a);            /* bl 0x630d4 (u100:
                                               * deleteMultiItemPopupKey,
@@ -1428,6 +1434,22 @@ void shop_draw_sell_multi(Shop *s);
  * @0x28a38). Sustitucion documentada: ids NULL -> id 0; price_table
  * NULL o id < 0 -> 0 (u99 @0x2c0b8). */
 void shop_draw_buy_multi(Shop *s);
+
+/* removeShopItem @ELF 0x62840..0x62917 (Ghidra 0x72840, u105). push
+ * {r0,r1,r2,r4-r7,lr}; GOT base r4 = 0x79eb4 (W 0x17668 @0x62918 + pc
+ * 0x6284c). Pool 0x62918..0x6292c. kind = (s8)*(u8*)*(GOT 0x79554) ->
+ * 0x11c918 @0x6284a-c (selector tab2); ==3 -> records = *(int*)
+ * *(GOT 0x79754) -> 0x11d9f0 (g_11d9f0) y count = *(u8*)*(GOT
+ * 0x79750) -> 0x11d9ef (g_11d9ef); ==4 -> *(GOT 0x7975c) -> 0x11ccae
+ * (g_11ccae) y *(GOT 0x79758) -> 0x11ccad (g_11ccad); otro -> pop sin
+ * tocar. Loop (records stride 0x6a): for (i = 0; (s8)(u8)(idx+i) <
+ * (s8)count; i++): dst = records + idx*0x6a + i*0x6a; si (idx+i) <
+ * (s8)count-1: memcpy(dst, dst+0x6a, 0x6a) blx 0x1ad04 @0x62882/
+ * @0x628de; si no: *(u16*)dst = 0xffff (strh @0x62872/@0x628ce). Tail:
+ * count = (u8)(count-1) @0x62912-4. Retorno r0 = iteraciones (r1 =
+ * idx*0x6a); el caller handleShopPopup @0x37c7c lo ignora.
+ * Sustitucion documentada: records NULL (base 0) -> sin tocar. */
+int shop_remove_shop_item(Shop *s, int idx);
 
 void shop_forge_melting_key(Shop *s);
 

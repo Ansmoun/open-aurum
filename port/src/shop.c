@@ -1050,8 +1050,10 @@ static void popup_remove_shop_item(Shop *s, int id)
 {
     s->rsi_count++;
     s->rsi_last_id = id;
-    if (s->remove_shop_item)
-        s->remove_shop_item(id);
+    shop_remove_shop_item(s, id);           /* port real u105 (bl 0x62840;
+                                             * hook remove_shop_item
+                                             * eliminado, precedente
+                                             * u101-u104) */
 }
 
 static int popup_remove_item(Shop *s, int id, int n, int sort)
@@ -5744,6 +5746,89 @@ void shop_draw_sell_multi(Shop *s)
                                             /* adds r1,#0x3c @0x287f6;
                                              * movs r3,#2 @0x287f8; bl
                                              * 0x6c414 @0x287fa */
+}
+
+/* ====== removeShopItem @ELF 0x62840..0x62917 (u105) ====================
+ * Ghidra 0x72840. push {r0, r1, r2, r4-r7, lr} (r0/r1 = args salvados en
+ * [sp]/[sp,#4]; el loop los reutiliza como contador i y offset base).
+ * GOT base r4 = 0x79eb4 (W 0x17668 @0x62918 + add r4,pc @0x62848, pc
+ * 0x6284c). Pool 0x62918..0x6292c. kind = (s8)*(u8*)*(GOT 0x79554) ->
+ * 0x11c918 @0x6284a-c (mismo selector tab2 de shopKey/shopTouch);
+ * ==3 -> records A = *(int*)*(GOT 0x79754) -> 0x11d9f0 (g_11d9f0, base
+ * sel==3) y count = *(u8*)*(GOT 0x79750) -> 0x11d9ef (g_11d9ef, bound
+ * sel==3) @0x62896-a8; ==4 -> A = *(int*)*(GOT 0x7975c) -> 0x11ccae
+ * (g_11ccae) y count = *(u8*)*(GOT 0x79758) -> 0x11ccad (g_11ccad)
+ * @0x628f2-0x62904; otro -> pop SIN tocar estado y r0 = idx (r1 = arg2
+ * original, pop @0x62916).
+ * Loop (identico en ambas ramas, solo cambian A/count): for (i = 0;
+ * (s8)(u8)(idx + i) < (s8)count; i++, r6 += 0x6a) @0x628a4-b4 /
+ * @0x62900-10:
+ *   dst = A + idx*0x6a + i*0x6a (@0x62860-2: r2 = [sp](i) + r7(idx);
+ *   r3 = A + [sp,#4](idx*0x6a); + r6).
+ *   si (idx + i) < (s8)count - 1 (@0x62866-8 / @0x628c2-4, r0 =
+ *   (s8)count - 1 @0x6285e): memcpy(dst, dst + 0x6a, 0x6a) blx
+ *   0x1ad04 @0x62882 / @0x628de (desplaza el record siguiente).
+ *   si no: *(u16*)dst = 0xffff (strh r2(=-1),[r3,r6] @0x62872 /
+ *   @0x628ce: limpia el id del ultimo record).
+ * Tail: count = (u8)(count - 1) (subs r1,#1; strb r1,[r2] @0x62912-4).
+ * Retorno (pop {r0,...,pc}): r0 = i final (contador de iteraciones),
+ * r1 = idx*0x6a; el caller handleShopPopup @0x37c7c (via bl 0x62840)
+ * lo ignora. Sustitucion documentada: A == NULL (base 0) -> retorno
+ * sin tocar records (el original desreferenciaria 0 en el primer
+ * memcpy/strh). */
+int shop_remove_shop_item(Shop *s, int idx)
+{
+    uint8_t *cnt;
+    uint8_t *recs;
+    int i;
+    int iters;
+
+    if ((int8_t)s->g_11c918 == 3) {         /* ldrb + (s8) + cmp #3
+                                             * @0x6284c-54 */
+        cnt = &s->g_11d9ef;                 /* *(GOT 0x79750) -> 0x11d9ef
+                                             * @0x628a4-a6 */
+        recs = (uint8_t *)s->g_11d9f0;      /* *(GOT 0x79754) -> 0x11d9f0
+                                             * @0x62862-4 */
+    } else if ((int8_t)s->g_11c918 == 4) {  /* cmp (s8)kind,#4
+                                             * @0x62856-8 */
+        cnt = &s->g_11ccad;                 /* *(GOT 0x79758) -> 0x11ccad
+                                             * @0x62900-2 */
+        recs = (uint8_t *)s->g_11ccae;      /* *(GOT 0x7975c) -> 0x11ccae
+                                             * @0x628be-c0 */
+    } else {
+        return 0;                           /* b 0x62916 @0x62858: pop sin
+                                             * tocar (r0 = idx original;
+                                             * el port devuelve 0, el
+                                             * caller ignora el retorno) */
+    }
+    if (recs == NULL)
+        return 0;                           /* sustitucion NULL del port */
+    iters = 0;
+    for (i = 0; (int8_t)(uint8_t)(idx + i) < (int8_t)*cnt; i++) {
+                                            /* lsls/asrs r5 (u8 wrap)
+                                             * @0x628a8-aa; ldrb count
+                                             * @0x628ac; (s8) ambos
+                                             * @0x628ae-b2; blt
+                                             * @0x628b4 */
+        uint8_t *dst = recs + (intptr_t)idx * 0x6a + (intptr_t)i * 0x6a;
+                                            /* r3 = A + idx*0x6a
+                                             * @0x62862-6a; + r6 (i*0x6a)
+                                             * @0x6287a */
+        if (idx + i < (int8_t)*cnt - 1)     /* subs r0,#1 @0x6285e; cmp
+                                             * r2,r0; blt @0x62866-8 */
+            memcpy(dst, dst + 0x6a, 0x6a);  /* adds r1,#0x6a @0x6287e;
+                                             * movs r2,#0x6a @0x62880; blx
+                                             * 0x1ad04 @0x62882 */
+        else
+            *(uint16_t *)dst = 0xffff;      /* movs r2,#1; rsbs r2
+                                             * @0x6286e-70; strh r2,[r3,r6]
+                                             * @0x62872 */
+        iters++;                            /* str [sp] (i) @0x62890 */
+    }
+    *cnt = (uint8_t)(*cnt - 1);             /* subs r1,#1; strb r1,[r2]
+                                             * @0x62912-4 */
+    return iters;                           /* r0 = [sp] final (pop
+                                             * @0x62916); r1 = idx*0x6a */
 }
 
 /* ====== drawBuyMultiItemPopup @ELF 0x2884c..0x28a82 (u104) =============

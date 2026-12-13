@@ -114,7 +114,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x65004 | 0x75004 | `initUsingCrystalSlotInfo` | PORTADA | main.c, shop.c (`shop_init_using_crystal_slot_info`), shop.h |
 | 0x64fc0 | 0x74fc0 | `isRecipeAll` | PORTADA | main.c, shop.c (`shop_is_recipe_all`), shop.h |
 | 0x654dc | 0x754dc | `moveItemShopToInven` | PORTADA | main.c, shop.c, shop.h |
-| 0x62840 | 0x72840 | `removeShopItem` | PORTADA | shop.c, shop.h |
+| 0x62840 | 0x72840 | `removeShopItem` | PORTADA | shop.c (shop_remove_shop_item, u105), shop.h, tests/shop_rmitem_test.py |
 | 0x2bd24 | 0x3bd24 | `sellMultiItemPopupKey` | PORTADA | shop.c, shop.h |
 | 0x2be84 | 0x3be84 | `sellMultiItemPopupTouch` | PORTADA | shop.c, shop.h |
 | 0x65f00 | 0x75f00 | `shopItemReset` | PORTADA | main.c, shop.c (`shop_item_reset`), shop.h |

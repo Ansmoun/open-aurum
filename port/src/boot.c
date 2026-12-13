@@ -217,38 +217,78 @@ static void draw_oddy_arts_logo(Boot *b, Canvas *vp)
         set_load_type(b, 0);
 }
 
-/* setLoadType @0x32884 (case 0). */
+/* setLoadType @0x32884 (jumptable 4 casos + tail setGamePlayStatus(3)).
+ * lt1/lt2 NO pasan por la pantalla de carga: freeOpenImgs + initGamePlaying
+ * (+ clearFieldAllUnit/clearAllUiEffects/freeObject en lt2),
+ * setGamePlayStatus(2), setGameStatusGamePlaying(0), setGameReadyStatus
+ * (0 en lt1, 1 en lt2) y total=7, SIN setGamePlayStatus(3). En el port ese
+ * handover lo hace el front-end via world_setup (rayapp.c, puente
+ * provisional del fallo #10): aqui solo el estado observable del Boot. */
 static void set_load_type(Boot *b, int lt)
 {
     b->paso = 0;           /* 0x10674c = 0 */
     b->load_type = lt;     /* 0x106750 */
-    if (lt == 0)
+    switch (lt) {
+    case 0:
         b->total = 8;      /* 0x10674a = 8 */
-    else if (lt == 3)
-        b->total = 6;
+        break;
+    case 3:
+        b->total = 6;      /* 0x10674a = 6 */
+        break;
+    case 1:
+    case 2:
+        b->total = 7;            /* 0x10674a = 7 */
+        b->game_play_status = 2; /* setGamePlayStatus(2) */
+        return;
+    default:
+        break;
+    }
     b->game_play_status = 3;   /* setGamePlayStatus(3) */
 }
 
-/* updateLoad @0x32b90: jumptable ELF 0x22bba sobre el paso (1..8), tail
- * comun @0x22cc8: paso += 1. */
+/* updateLoad @0x32b90: DOS jumptables TBB segun loadType (getLoadType
+ * @0x22840): lt0 -> ELF 0x22bba pasos 1..8 (tabla 04 10 36 3b 3e 7e 7b 51);
+ * lt3 -> ELF 0x22c74 pasos 1..6 (tabla 03 0e 17 1c 1f 22). Tail comun
+ * @0x22cc8: paso += 1 en TODOS los caminos. */
 static void update_load(Boot *b)
 {
     int p = b->paso;
-    if (b->load_type == 0 && p >= 1 && p <= 8) {
-        switch (p) {
-        case 6:
-            openimgs_load(b->root);  /* loadOpenImgs @0x70354 (globals 0x11c798) */
-            break;
-        case 8:                      /* @ELF 0x22c5c */
-            set_game_status_game_menu(b, 6);
-            b->game_play_status = 1; /* setGamePlayStatus(1) */
-            break;
-        default:
-            /* pasos 1-5 y 7: cargas de datos del motor (0x7e280, 0x63510,
-             * 0x3c4ae/0x36ea6, 0x4d658, tabla de 40 items, 0x636c8); en el
-             * port esos datos se cargan en world_setup (adaptacion
-             * documentada en la cabecera). */
-            break;
+    if (b->load_type == 0) {
+        if (p >= 1 && p <= 8) {
+            switch (p) {
+            case 6:                      /* @ELF 0x22cb6 */
+                openimgs_load(b->root);  /* loadOpenImgs @0x70354 (globals 0x11c798) */
+                break;
+            case 8:                      /* @ELF 0x22c5c */
+                set_game_status_game_menu(b, 6);
+                b->game_play_status = 1; /* setGamePlayStatus(1) */
+                break;
+            default:
+                /* pasos 1-5 y 7: cargas de datos del motor, verificadas en
+                 * ASM: p1 createTempBuffer @0x7e280 (0x384) + @0x33510,
+                 * p2 globals (strh), p3 @0x5f0d4 + @0x59acc, p4 loadBaseImg
+                 * @0x70288, p5 bucle de 40 items (@0x68c80/@0x56d64),
+                 * p7 @0x636c8. En el port esos datos se cargan en
+                 * world_setup (adaptacion documentada en la cabecera). */
+                break;
+            }
+        }
+    } else if (b->load_type == 3) {
+        if (p >= 1 && p <= 6) {
+            switch (p) {
+            case 5:                      /* @ELF 0x22cb6 (mismo case que lt0) */
+                openimgs_load(b->root);  /* loadOpenImgs @0x70354 */
+                break;
+            case 6:                      /* @ELF 0x22cbc: orden INVERTIDO vs lt0 */
+                b->game_play_status = 1; /* setGamePlayStatus(1) primero */
+                set_game_status_game_menu(b, 6);
+                break;
+            default:
+                /* pasos 1-4: p1 @0x76e84 + @0x669a0, p2 @0x566a4 + @0x57088
+                 * + @0x33300, p3 @0x57330 + @0x706b8, p4 @0x636c8 (cargas
+                 * de datos del motor; en el port, world_setup). */
+                break;
+            }
         }
     }
     b->paso++;   /* tail comun @ELF 0x22cc8 */
@@ -297,6 +337,32 @@ int boot_golden_load_status(const char *assets_root, Canvas *vp, int paso,
     draw_load_status(&b, vp, text);
     free(b.load_img);
     return 0;
+}
+
+/* Golden CLI de la secuencia de carga (solo verificacion offline):
+ * entra directo en playStatus 3 via setLoadType y corre boot_frame
+ * (reloj virtual determinista, audio NULL). */
+void boot_golden_run_load(const char *assets_root, int load_type, int frames)
+{
+    Canvas *vp = canvas_new(1, 1);
+    UiTextList text;
+    Boot *b;
+    int f;
+    uitext_clear(&text);
+    b = boot_init(assets_root, NULL);
+    if (!b) {
+        printf("ERR boot_init\n");
+        canvas_free(vp);
+        return;
+    }
+    set_load_type(b, load_type);
+    for (f = 0; f < frames; f++) {
+        boot_frame(b, vp, &text);
+        printf("STATE %d %d %d %d %d\n", f, b->game_play_status,
+               b->game_menu_status, b->paso, b->total);
+    }
+    boot_free(b);
+    canvas_free(vp);
 }
 
 /* drawGameTitle @0x38ee0: fases sobre el counter 0x10ede8. */

@@ -1,6 +1,24 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u68 COMPLETADA - golden drawLoadStatus @0x32a00: helper
+Unidad actual: u69 COMPLETADA - golden de la maquina de arranque:
+setLoadType @0x32884 + updateLoad @0x32b90 via helper
+boot_golden_run_load en boot.c/h (boot_frame con reloj virtual, STATE por
+frame: playStatus/menuStatus/paso/total) + modo CLI bootrun <loadType>
+<frames> + espejo tests/bootload_test.py. DOS HALLAZGOS de fidelidad que
+el golden destapo y corregi 1:1 contra ASM (capstone, ELF 0x22b90):
+(1) updateLoad tiene DOS jumptables TBB (lt0 @0x22bba pasos 1..8 tabla
+04 10 36 3b 3e 7e 7b 51; lt3 @0x22c74 pasos 1..6 tabla 03 0e 17 1c 1f 22):
+la ruta lt3 faltaba entera en el port (paso 5 loadOpenImgs, paso 6
+setGamePlayStatus(1) + setGameStatusGameMenu(6) en orden INVERTIDO vs
+lt0); (2) setLoadType: lt1/lt2 NO pasan por pantalla de carga (total=7,
+setGamePlayStatus(2), sin setGamePlayStatus(3); handover real via
+world_setup en rayapp.c, fallo #10) - el port los mandaba a playStatus 3
+con total=0 (div/0). Casos: lt0 12 frames (transicion frame 8), lt3 12
+(transicion frame 6), lt1/lt2 8 (sin pantalla de carga). Suite completa
+0 FALLA; make all + make rayapp 0 warnings. Matriz: 546 portadas,
+390 con golden (+6).
+
+Anterior: u68 COMPLETADA - golden drawLoadStatus @0x32a00: helper
 publico boot_golden_load_status en boot.c/h (Boot sintetico en pila con
 paso/total + base_24 REAL del APK img/base/base_24.png 116x116, elem 24
 de loadBaseImg @0x70288) + modo CLI loadstatus <w> <h> <paso> <total>
@@ -308,3 +326,34 @@ loadImageGameObject @0x55d4c.
 - Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
   546 portadas, 384 con golden (+4: drawLoadStatus, loadBaseImg,
   GL_DrawImageEX, GRP_DrawBox), 0 citas a revisar.
+
+## u69 (2026-12-13)
+
+- golden de la secuencia de carga del boot: helper boot_golden_run_load
+  en boot.c/h (set_load_type directo + boot_frame con reloj virtual 20fps,
+  audio NULL, dump STATE por frame) + modo CLI bootrun <loadType>
+  <frames> en main.c + espejo tests/bootload_test.py (cita setLoadType
+  @0x32884 y updateLoad @0x32b90).
+- Hallazgo 1 (destapado por lt3): updateLoad @0x32b90 tiene DOS jumptables
+  TBB segun getLoadType @0x22840: lt0 @ELF 0x22bba pasos 1..8 y lt3 @ELF
+  0x22c74 pasos 1..6. La ruta lt3 faltaba entera en el port: paso 5 ->
+  loadOpenImgs @0x70354, paso 6 @0x22cbc -> setGamePlayStatus(1) +
+  setGameStatusGameMenu(6) (orden invertido vs lt0 @0x22c5c que hace
+  menu(6) primero). Corregido 1:1 (capstone sobre ELF 0x22b90..0x22cc8,
+  tablas 04 10 36 3b 3e 7e 7b 51 / 03 0e 17 1c 1f 22).
+- Hallazgo 2 (destapado por lt1 con SIGFPE): setLoadType @0x32884 tiene 4
+  casos; lt1/lt2 NO pasan por pantalla de carga (total=7,
+  setGamePlayStatus(2), sin setGamePlayStatus(3); el handover real es
+  freeOpenImgs/initGamePlaying/etc -> en el port lo hace world_setup via
+  rayapp.c, puente provisional del fallo #10). El port los mandaba a
+  playStatus 3 con total=0 (div/0 en draw_load_status). Corregido.
+- Ademas: comentario de pasos lt0 re-verificado en ASM (p1
+  createTempBuffer @0x7e280 0x384 + @0x33510, p2 globals strh, p3
+  @0x5f0d4+@0x59acc, p4 loadBaseImg @0x70288, p5 bucle 40 items
+  @0x68c80/@0x56d64, p7 @0x636c8).
+- 4 casos: lt0 12 frames (transicion titulo en frame 8), lt3 12 frames
+  (transicion en frame 6), lt1/lt2 8 frames (sin pantalla de carga).
+  Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+  546 portadas, 390 con golden (+6: setLoadType, updateLoad,
+  loadOpenImgs, createTempBuffer, loadOption, initUnitAllBuffInfo entre
+  las que citan el espejo).

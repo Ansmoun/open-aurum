@@ -58,4 +58,10 @@ void boot_reenter_title(Boot *b);
 int boot_golden_load_status(const char *assets_root, Canvas *vp, int paso,
                             int total, UiTextList *text);
 
+/* Golden CLI de la secuencia de carga (golden u69): setLoadType @0x32884
+ * + updateLoad @0x32b90 (tail paso++ @0x22cc8) sobre boot_frame con el
+ * reloj virtual 20fps. Una linea "STATE f playStatus menuStatus paso
+ * total" por frame. */
+void boot_golden_run_load(const char *assets_root, int load_type, int frames);
+
 #endif

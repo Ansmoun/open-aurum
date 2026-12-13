@@ -1312,8 +1312,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> npcname <mapId> <liderTx> <liderTy> <dir> (drawNPCName @0x57eb0)\n"
                         "      %s <assets_root> minimap <mapId> [liderTx liderTy] [overlay] (createDetailMiniMap/drawDetailMiniMap @0x494e0/0x4d30c)\n"
                         "      %s <assets_root> warstat <hp> <hpmax> <mp> <mpmax> <t88> <t8c> <lvl> <charIdx> <tick> <status> (drawWarStat @0x5bfd4)\n"
-                        "      %s <assets_root> loadstatus <w> <h> <paso> <total> <out.ppm> (drawLoadStatus @0x32a00)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> loadstatus <w> <h> <paso> <total> <out.ppm> (drawLoadStatus @0x32a00)\n"
+                        "      %s <assets_root> bootrun <loadType> <frames> (setLoadType @0x32884 + updateLoad @0x32b90)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -1887,6 +1888,18 @@ int main(int argc, char **argv)
         printf("OK loadstatus %dx%d paso %d total %d -> %s\n", lw, lh, paso,
                total, argv[7]);
         canvas_free(vp);
+        return 0;
+    }
+    if (!strcmp(argv[2], "bootrun")) {
+        /* bootrun <loadType> <frames> - secuencia de carga del boot:
+         * setLoadType @0x32884 + updateLoad @0x32b90 (tail paso++
+         * @0x22cc8) con el reloj virtual 20fps; STATE por frame
+         * (golden u69). */
+        if (argc < 5) {
+            fprintf(stderr, "bootrun necesita <loadType> <frames>\n");
+            return 2;
+        }
+        boot_golden_run_load(root, atoi(argv[3]), atoi(argv[4]));
         return 0;
     }
     if (!strcmp(argv[2], "objanim")) {

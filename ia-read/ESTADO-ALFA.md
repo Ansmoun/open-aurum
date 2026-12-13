@@ -1,6 +1,48 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u109 COMPLETADA - port real removeItemFromInven
+Unidad actual: u110 COMPLETADA - port real removeCopyItem
+@0x62d60..0x62f5c (inventory.c/inventory.h inven_remove_copy_item +
+Global inven_copy_tab[0x50] @0x10ff9e; SUBSISTEMAS lo marcaba
+FALTANTE). Desensamblado capstone completo + pdc. t =
+getItemInvenType bl 0x62930 @0x62d68; GOT base r4 = W 0x17140 @0x62f60
++ pc 0x62d74 @0x62d70 = 0x79eb4. cur = *(u8*)*(GOT cur del cat)
+(0x792e4/0x794ac/0x794b0 = 0x123b49/0x122e07/0x120645; W 0xfffff430/
+0xfffff5f8/0xfffff5fc @0x62f64/6c/74); array = *(GOT 0x792e8/0x7961c/
+0x79314); t otro -> return @0x62d7e-f5a. id == 0x312 (W 0x312 @0x62f7c)
+-> setAutoLootState(0) bl 0x4edcc @0x62dac-ae (verificado: strb r0 a
+un unico byte global 0x1101e1 = 0, mismo patron que inven_put_item
+bl 0x4edcc(1) @0x651ea-f2). FASE 1 tab @0x62db2-e0c: tab = *(GOT
+0x795c4) = 0x10ff9e (W 0xfffff710 @0x62f80, resuelto con PT_LOAD);
+8 records de 0xa ((s8)+0 tipo, (s16)+2 slot): (s8)rec[0] == t &&
+(s16)rec[2] >= 0 (ldrsh @0x62dcc/dfa/e44) && == idx -> rec[2..3] =
+0xffff (strh r1 = -1 @0x62dd6/e04/e4e). FASE 2 compactar @0x62e0c-f06:
+[sp,#0xc] = array + idx*0x6a; while ((s16)(v-1) < (s8)cur-1) (head
+@0x62f08-10): tab (cat 0/1/2 @0x62e5c-88/8e-ba/ec0-ee): slot == v ->
+rec[2] = (s16)(shift+idx) (adds r1,r7,r6 @0x62e5e-60; strh ip
+@0x62e7e-80); memcpy(dst, dst+0x6a, 0x6a) blx 0x1ad04 @0x62efa;
+[sp,#0xc] += 0x6a @0x62ef8; shift = (u16)(shift+1) @0x62ef0-f02. Cola
+@0x62f12-2c: si (s8)cur > 0 -> *(u16*)(array + (cur-1)*0x6a) = 0xffff
+(muls [sp,#0x14]*0x6a @0x62f18-1a; strh -1 @0x62f22); cur = (u8)(cur-1)
+@0x62f24-2c, strb al cur del cat @0x62f44. cat == 0 && *(u8*)*(GOT
+0x7934c = 0x10673c) != 0 (W 0xfffff498 @0x62f84 @0x62f4a-c) ->
+sortInventory(0) bl 0x629d8 @0x62f56 - SIN port real, no-op
+PENDIENTE. Cableado: inven_remove_item_use_idx llama
+inven_remove_copy_item(id, idx) en sus 2 sitios @0x62ff6 (u108);
+inven_remove_item llama (id, e) @0x630a8/@0x630a0 (u109).
+u26_remove_copy_item (shop.c, bl @0x2b826) llama la real; hook
+remove_copy_item pasa a firma 1:1 (id, idx): en crystalEquipPopupSelect
+@0x2b826 el asm pasa r1 = (s8)*(u8*)0x10ea4e (ldrb/lsls/asrs
+@0x2b814-1a; GOT 0x796e8; el mismo cursor c que selecciona ctab
+@0x2b81c), NO un residual; hook conservado SOLO para op legacy a2
+(a2_rci_h 2 args). Op `inven rmitem`: cur_size = nº de slots llenos
+(precondicion del juego: removeCopyItem solo alcanzable con idx <
+cur). Espejo tests/inven_rmitem_test.py 14/14 verdes (compaction
+modelada: compact_mid 706:1,706:3,706:2 -> 706:3,706:2; compact_b5
+700,7 -> 7:1; compact_tail 7,706 -> 7:2; compact_cat1; to_zero/
+wrap_neg/cat0_b5ne/b5_ne_* ahora con slot eliminado y ultimo a
+0xffff; fase 1 tab no observable con tab en ceros). Suite 102 tests
+0 FALLA; make all 0 warnings; matriz 551/459.
+u109 COMPLETADA - port real removeItemFromInven
 @0x6301c..0x630b0 (inventory.c/inventory.h inven_remove_item; era
 "hook con registro" shop.c:7842 con SUBSISTEMAS stale "PORTADA
 event.c" sin cuerpo) + searchItemIdx @0x62784..0x627ae

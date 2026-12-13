@@ -984,8 +984,9 @@ static int a2_rifn_h(int id, int n)
     return 0;
 }
 
-static void a2_rci_h(int id)
+static void a2_rci_h(int id, int idx)
 {
+    (void)idx;
     a2_rci_count++;
     a2_rci_id = id;
 }
@@ -1573,12 +1574,15 @@ int main(int argc, char **argv)
     if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "rmitem")) {
         /* inven rmitem [k=v ...] - removeItemFromInven @ELF 0x6301c
          * (u109). id= n= y estado del inventario real: m0=/m1=/m2= (max
-         * por cat 0/1/2) y s0=/s1=/s2= (lista id:cnt,id:cnt de slots).
-         * Salida ret= y out0=/out1=/out2= (pares id:cnt de los slots con
-         * id >= 0 tras la llamada; removeCopyItem @0x62d60 es no-op
-         * PENDIENTE, el count queda a 0 en el camino de agotado). */
+         * por cat 0/1/2) y s0=/s1=/s2= (lista id:cnt,id:cnt de slots;
+         * cur_size = nº de slots llenos, como el inventario real del
+         * juego: removeCopyItem @0x62d60 (u110) solo es alcanzable con
+         * idx < cur). Salida ret= y out0=/out1=/out2= (pares id:cnt de
+         * los slots con id >= 0 tras la llamada; la compaction desplaza
+         * los slots siguientes y deja el ultimo a 0xffff). */
         int rid = 0, rn = 0;
         int rmax[3] = {0, 0, 0};
+        int rfill[3] = {0, 0, 0};
         unsigned char *rarr[3];
         int rc, r_i, r_a;
 
@@ -1620,18 +1624,16 @@ int main(int argc, char **argv)
                         scnt = (int)strtol(p, (char **)&p, 0);
                     }
                     if (sid >= 0 && rmax[cat] > 0) {
-                        static int rs_slot[3];
-
-                        if (rs_slot[cat] < rmax[cat] &&
-                            rs_slot[cat] < 0x100) {
+                        if (rfill[cat] < rmax[cat] &&
+                            rfill[cat] < 0x100) {
                             unsigned char *rec =
-                                rarr[cat] + rs_slot[cat] * 0x6a;
+                                rarr[cat] + rfill[cat] * 0x6a;
 
                             rec[0] = (unsigned char)(sid & 0xff);
                             rec[1] = (unsigned char)((sid >> 8) & 0xff);
                             rec[2] = (unsigned char)(scnt & 0xff);
                             rec[3] = (unsigned char)((scnt >> 8) & 0xff);
-                            rs_slot[cat]++;
+                            rfill[cat]++;
                         }
                     }
                     if (*p == ',')
@@ -1644,6 +1646,9 @@ int main(int argc, char **argv)
         inven_main_max_size = (unsigned char)rmax[0];
         inven_stuff_max_size = (unsigned char)rmax[1];
         inven_card_max_size = (unsigned char)rmax[2];
+        inven_main_cur_size = (unsigned char)rfill[0];
+        inven_stuff_cur_size = (unsigned char)rfill[1];
+        inven_card_cur_size = (unsigned char)rfill[2];
         rc = inven_remove_item(rid, rn);
         printf("ret=%d\n", rc);
         for (r_i = 0; r_i < 3; r_i++) {

@@ -7871,13 +7871,20 @@ static void u26_remove_item_from_inven(Shop *s, int id, int n)
         (void)inven_remove_item(id, n);
 }
 
-/* removeCopyItem @0x62d60 (bl @0x2b826): A6 FALTANTE -> hook. */
-static void u26_remove_copy_item(Shop *s, int id)
+/* removeCopyItem @0x62d60 (bl @0x2b826): u110 FUNCION REAL
+ * inven_remove_copy_item (inventory.c). El hook queda SOLO para el op
+ * CLI legacy a2 (main.c); sin hook -> real. Firma 1:1 (id, idx): en el
+ * crystalEquipPopupSelect @0x2b826 el asm pasa r1 = (s8)*(u8*)0x10ea4e
+ * (cursor aux del grid tab1, el mismo byte que selecciona la fuente
+ * ctab @0x2b81c). */
+static void u26_remove_copy_item(Shop *s, int id, int idx)
 {
     s->rci_count++;
     s->rci_last_id = id;
     if (s->remove_copy_item)
-        s->remove_copy_item(id);
+        s->remove_copy_item(id, idx);
+    else
+        inven_remove_copy_item(id, idx);
 }
 
 /* resetMyStat @0x5d174 (bl @0x2b85a): hook con registro de la unidad. */
@@ -7982,9 +7989,11 @@ void shop_crystal_equip_popup_select(Shop *s)
             rec[6 + 2 * i] = (uint8_t)(uint16_t)cid;
             rec[7 + 2 * i] = (uint8_t)((uint16_t)cid >> 8);
                                             /* strh cid @0x2b820 */
-            u26_remove_copy_item(s, (int)cid);
-                                            /* sxtb/sxth r0; bl 0x62d60
-                                             * @0x2b826 */
+            u26_remove_copy_item(s, (int)cid, c);
+                                            /* sxtb/sxth r0; r1 =
+                                             * (s8)0x10ea4e (ldrb/lsls/
+                                             * asrs @0x2b814-1a); bl
+                                             * 0x62d60 @0x2b826 */
             forge_popup_info(s, (const void *)0x75d17, 0xfff9d7, 1);
                                             /* r2 = 0x2b82c + W@0x2b87c
                                              * (0x363eb) = 0x75d17;

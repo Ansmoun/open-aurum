@@ -823,7 +823,10 @@ struct Shop {
     int rifn_count;
     int rifn_last_id;
     int rifn_last_n;
-    void (*remove_copy_item)(int id);               /* bl 0x62d60 */
+    void (*remove_copy_item)(int id, int idx);      /* bl 0x62d60 (u110:
+                                             * firma 1:1, r1 = idx; en
+                                             * crystalEquipPopupSelect
+                                             * @0x2b826 r1 = (s8)0x10ea4e) */
     int rci_count;
     int rci_last_id;
     void (*reset_my_stat)(const void *unit);        /* bl 0x5d174 */

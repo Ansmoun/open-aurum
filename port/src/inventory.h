@@ -105,8 +105,9 @@ int inven_put_item(int id, int count, int param_2);
 /* removeItemFromInvenUseIdx @0x62f88 (u108): resta n del count (u16) del
  * slot idx del inventario del tipo del item; slot vacio/id distinto/
  * idx < 0/id < 0/tipo invalido -> 0; si no, 1. b5 != 0 o count que llega
- * a <= 0 -> removeCopyItem @0x62d60 (PENDIENTE, no-op) y count a 0.
- * resetSlotSumItemId @0x28548 (PENDIENTE, no-op). El asm NO toca cur. */
+ * a <= 0 -> removeCopyItem(id, idx) @0x62d60 (u110, real) y count a 0.
+ * resetSlotSumItemId @0x28548 (PENDIENTE, no-op). El asm NO toca cur
+ * ANTES del removeCopyItem (este si lo decrementa). */
 int inven_remove_item_use_idx(int id, int n, int idx);
 
 /* searchItemIdx @0x62784 (u109): primer slot de [0, max) con id (s16)
@@ -115,9 +116,23 @@ int inven_search_item_idx(const unsigned char *arr, int max, int id);
 
 /* removeItemFromInven @0x6301c (u109): busca el item con searchItemIdx
  * sobre [0, max) del inventario de su tipo y resta n del count (u16);
- * b5 != 0 o count que llega a <= 0 -> removeCopyItem @0x62d60
- * (PENDIENTE, no-op) y count a 0. id < 0 / tipo invalido / no esta ->
- * 0; si no, 1. El asm NO toca cur. */
+ * b5 != 0 o count que llega a <= 0 -> removeCopyItem(id, e) @0x62d60
+ * (u110, real) y count a 0. id < 0 / tipo invalido / no esta ->
+ * 0; si no, 1. El asm NO toca cur ANTES del removeCopyItem (este si lo
+ * decrementa). */
 int inven_remove_item(int id, int n);
+
+/* removeCopyItem @0x62d60 (u110): elimina el slot idx del inventario de
+ * su tipo (fase 1: marca en la tab de copias @0x10ff9e el record con
+ * (s8)type == t y (s16)slot == idx -> 0xffff; fase 2: compacta los
+ * slots [idx, cur-1) con memcpy de 0x6a y renumera la tab; cola: ultimo
+ * slot = 0xffff y cur = (u8)(cur-1)); id == 0x312 -> setAutoLootState(0)
+ * @0x4edcc (byte 0x1101e1 = 0); cat == 0 y *(u8*)0x10673c != 0 ->
+ * sortInventory @0x629d8 (PENDIENTE, no-op). */
+void inven_remove_copy_item(int id, int idx);
+
+/* Tab de copias de items @0x10ff9e (GOT 0x795c4; 8 records de 0xa:
+ * +0 tipo (s8), +2 slot (s16); .bss -> ceros). */
+extern unsigned char inven_copy_tab[0x50];
 
 #endif

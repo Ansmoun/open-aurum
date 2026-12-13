@@ -766,7 +766,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x232f4 | 0x332f4 | `newGameMapTile` | FALTANTE | — |
 | 0x47a04 | 0x57a04 | `portalVisitCheck` | FALTANTE | — |
 | 0x2507c | 0x3507c | `pushFootStep` | FALTANTE | — |
-| 0x62d60 | 0x72d60 | `removeCopyItem` | FALTANTE | — |
+| 0x62d60 | 0x72d60 | `removeCopyItem` | PORTADA | inventory.c, inventory.h, shop.c (u110; wrapper u26_remove_copy_item firma 1:1 (id, idx), hook solo op legacy a2) |
 | 0x23fe4 | 0x33fe4 | `setCamera` | PORTADA | camera.c, camera.h, cutscene.c … |
 | 0x49370 | 0x59370 | `setNewFreeMove` | PORTADA | enemyai.c, enemyai.h |
 | 0x56d80 | 0x66d80 | `updateBaseMovingPos` | PORTADA | skill.c, skill.h, main.c |

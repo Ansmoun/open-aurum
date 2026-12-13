@@ -1,6 +1,43 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u111 COMPLETADA - port real sortInventory
+Unidad actual: u112 COMPLETADA - port real checkQuestItemNum
+@0x63634..0x636e2 (inventory.c/inventory.h inven_check_quest_item_num;
+SUBSISTEMAS lo marcaba PORTADA en entrada STALE sin cuerpo real, mismo
+patron que u109). Desensamblado capstone completo. GOT base r4 = add
+r4,pc @0x6363c (pc 0x63640) + W 0x16874 @0x636e4 = 0x79eb4. Scan
+@0x63642-a4: r3 = indice, r2 = offset byte 0..0xe4 paso 6, r5 =
+*(GOT 0x79818) = 0xcb820 (tabla quest-item .data, 38 records de 6:
+qidx s16, item s16, req s16, VOLCADA DEL BINARIO con PT_LOAD). Gates:
+item = (s16)rec[2] ldrsh @0x6364e != id -> siguiente (bne @0x63654);
+qv = (s16)questTypeTable[(s16)rec[0]] (ldrsh @0x6365e; lsls #1 + ldrsh
+@0x63662-4 en 0x110dae, GOT 0x7949c) != 2 -> siguiente; req = (s16)
+rec[4] ldrsh @0x6366c; count > req (cmp/bgt @0x6366e-70) -> siguiente.
+MATCH @0x63672-8a (UNO solo, salta a 0x636a6): *0x110af8 = qv (strh
+@0x63678), *0x110afe = 0x14 (strh @0x6367e), *0x110afc = r3 indice
+(strh @0x63684), *0x110afa = count (strh r1 @0x6368a); count >= req
+(cmp/blt @0x6368c-e) -> questEmoticonCheck bl 0x24e74 @0x63694 (r0 =
+EventEnv 0x116508) PENDIENTE no-op (env cruzado questemoti.c). Cola
+@0x636a6-e0 SIEMPRE: st = (u16)*0x10ea54 (ldrh @0x636aa, GOT 0x79734);
+si (u16)(st-0x17) <= 1 (subs/lsls/lsrs/cmp/bls @0x636ac-b4, estados
+0x17/0x18) o flag 0x110af6 != 0: timer (s16) > 0 (ldrsh/cmp/ble
+@0x636c4-ca) -> 0xffff (VERIFICADO @0x636cc-e: movs r2,#1; rsbs
+r2,r2,#0 = constante, NO -timer; el espejo inicial tenia -tim y el
+binario manda); flag != 0 -> flag = 0 (strb @0x636de). Callers:
+inven_put_item bl @0x6529a (r0 = adds r0,r6 @0x65298, r1 = adds
+r1,r0 @0x6528c) y @0x652fa (r1 = adds r1,r3 @0x652f8, r3 = [sp] =
+total). Globals: quest_toast_flag_110af6/active_110af8/count_110afa/
+quest_110afc/timer_110afe (storage canonico; reward.c los lee via
+RewardEnv), inven_hook_10ea54 (0x10ea54, Shop tiene copia g_10ea54),
+inven_quest_type_tab[0xa7] (0x110dae; rayapp.c tiene copia propia
+PREGUNTA ref: rayapp.c). Op CLI nuevo `inven cqin` (id=, n=, tt=
+qidx:val,..., st=, fl=; salida act= q= cnt= tim= fl=). Espejo
+tests/inven_cqin_test.py 20/20 verdes (nomatch id/tt0/tt_ne2,
+count_gt/eq/lt_req, match_rec0, first_only 731 y 757, cola cancel
+st17/st18/fl1/st18+fl1, nocancel st16/st19/0x84, cancel_tim0,
+fl_reset, count_zero, big_count_wrap). Suite 104 tests 0 FALLA; make
+all 0 warnings; matriz actualizada.
+
+Unidad previa: u111 COMPLETADA - port real sortInventory
 @0x629d8..0x62d5c (inventory.c/inventory.h inven_sort_inventory;
 SUBSISTEMAS lo marcaba FALTANTE). Desensamblado capstone completo.
 Dispatch: cmp #5; bls @0x629e0-2, si no -> salida @0x62d5a; tabla uhi

@@ -168,4 +168,29 @@ extern unsigned short inven_sort_tab_11c9e2[64];
 extern unsigned short inven_sort_tab_11ca62[96];
 extern unsigned short inven_sort_tab_11cb22[32];
 
+/* checkQuestItemNum @0x63634 (u112): busca en la tabla quest-item
+ * @0xcb820 (38 records de 6: +0 qidx s16, +2 item id s16, +4 req s16)
+ * un record con item == id, questTypeTable[qidx] == 2 y count <= req;
+ * al match escribe el toast (0x110af8 = qv, 0x110afe = 0x14, 0x110afc =
+ * indice del record, 0x110afa = count) y con count >= req llama
+ * questEmoticonCheck @0x24e74 (PENDIENTE no-op, EventEnv 0x116508).
+ * Cola SIEMPRE: st = (u16)*0x10ea54; si (u16)(st-0x17) <= 1 o
+ * *0x110af6 != 0: timer (s16) > 0 -> 0xffff, flag != 0 -> 0.
+ * Callers: inven_put_item bl @0x6529a / @0x652fa. */
+void inven_check_quest_item_num(int id, int count);
+
+/* Globals del toast de quest (reward.c los lee via RewardEnv; storage
+ * canonico en inventory.c): */
+extern unsigned char quest_toast_flag_110af6;   /* 0x110af6 (GOT 0x79d74) */
+extern unsigned short quest_toast_active_110af8;        /* 0x110af8 (GOT 0x79808) */
+extern unsigned short quest_toast_count_110afa; /* 0x110afa (GOT 0x79814) */
+extern unsigned short quest_toast_quest_110afc; /* 0x110afc (GOT 0x79810) */
+extern unsigned short quest_toast_timer_110afe; /* 0x110afe (GOT 0x79a34) */
+extern unsigned short inven_hook_10ea54;        /* 0x10ea54 (GOT 0x79734; Shop tiene copia g_10ea54) */
+
+/* questTypeTable @0x110dae (GOT 0x7949c; s16 x 0xa7; .bss -> ceros;
+ * rayapp.c tiene copia propia g_quest_type_tab, PREGUNTA ref:
+ * rayapp.c para unificar). */
+extern short inven_quest_type_tab[0xa7];
+
 #endif

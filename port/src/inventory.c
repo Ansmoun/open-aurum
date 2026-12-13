@@ -292,18 +292,26 @@ int inven_put_item(int id, int count, int param_2)
     if (b5 == 0 && (short)restante > 0) {
         /* 0x65290..a6: parcial — *cur NO se actualiza, el sobrante se pierde */
         if (total != 0) {
-            /* bl 0x63634(id, total) @0x6529a — PENDIENTE (no-op) */
+            inven_check_quest_item_num(id, total);
+                                            /* r0 = id (adds r0,r6
+                                             * @0x65298), r1 = total
+                                             * (adds r1,r0 @0x6528c);
+                                             * bl 0x63634 @0x6529a */
         }
-        /* bl 0x28548(id) @0x6529e — PENDIENTE (no-op) */
+        /* bl 0x28548(id) @0x6529e — resetSlotSumItemId PENDIENTE (no-op) */
         return 1;
     }
     /* bloque comun 0x652d4..304 */
     if (curp)
         *curp = cur;                    /* strb r7 @0x652ee */
     if (total != 0) {
-        /* bl 0x63634(id, total) @0x652fa — PENDIENTE (no-op) */
+        inven_check_quest_item_num(id, total);
+                                            /* r0 = id (adds r0,r6
+                                             * @0x652f6), r1 = total
+                                             * (adds r1,r3 @0x652f8);
+                                             * bl 0x63634 @0x652fa */
     }
-    /* bl 0x28548(id) @0x652fe — PENDIENTE (no-op) */
+    /* bl 0x28548(id) @0x652fe — resetSlotSumItemId PENDIENTE (no-op) */
     return 0;
 }
 
@@ -759,5 +767,121 @@ void inven_sort_inventory(int a)
             off += 2;                   /* adds r5,#2 @0x62acc */
         }
         outer = (unsigned short)(outer - 1);    /* @0x62ae0-4 */
+    }
+}
+
+/* ---- checkQuestItemNum @0x63634 (u112) ---------------------------- */
+
+/* Tabla quest-item @0xcb820 (.data, leida del binario con PT_LOAD; 38
+ * records de 6 bytes: +0 qidx (s16) indice en questTypeTable, +2 item
+ * id (s16), +4 req (s16)). El scan del asm recorre r2 = 0..0xe4 paso 6
+ * @0x6369a-a4 (cmp #0xe4). */
+static const short QUEST_ITEM_TAB[38][3] = {
+    {9, 728, 1}, {16, 729, 1}, {35, 734, 1}, {46, 735, 1},
+    {48, 736, 1}, {50, 737, 1}, {51, 739, 30}, {101, 731, 1},
+    {102, 731, 1}, {103, 731, 1}, {104, 732, 20}, {106, 733, 1},
+    {111, 723, 20}, {112, 741, 1}, {113, 720, 20}, {114, 742, 1},
+    {115, 743, 1}, {116, 744, 30}, {117, 745, 10}, {118, 746, 1},
+    {120, 747, 1}, {122, 748, 20}, {125, 749, 1}, {132, 750, 15},
+    {135, 751, 1}, {138, 752, 15}, {140, 753, 15}, {141, 754, 1},
+    {142, 755, 1}, {143, 756, 1}, {144, 757, 1}, {145, 757, 1},
+    {146, 757, 1}, {147, 757, 1}, {148, 757, 1}, {149, 757, 1},
+    {150, 757, 1}, {151, 757, 1},
+};
+
+/* Globals del toast de quest (referenciados tambien por reward.c via
+ * RewardEnv; aqui storage canonico para el port en solitario):
+ * 0x110af6 flag u8 (GOT 0x79d74), 0x110af8 activo u16 (GOT 0x79808),
+ * 0x110afa count u16 (GOT 0x79814), 0x110afc quest u16 (GOT 0x79810),
+ * 0x110afe timer u16 (GOT 0x79a34). 0x10ea54 (GOT 0x79734) es un u16
+ * de estado de popup; Shop lleva una copia (g_10ea54) PREGUNTA ref:
+ * rayapp.c para unificar el storage con el wiring del juego. */
+unsigned char quest_toast_flag_110af6;  /* 0x110af6 */
+unsigned short quest_toast_active_110af8;       /* 0x110af8 */
+unsigned short quest_toast_count_110afa;        /* 0x110afa */
+unsigned short quest_toast_quest_110afc;        /* 0x110afc */
+unsigned short quest_toast_timer_110afe;        /* 0x110afe */
+unsigned short inven_hook_10ea54;       /* 0x10ea54 */
+
+/* questTypeTable @0x110dae (GOT 0x7949c; s16 x 167 = 0xa7; .bss ->
+ * ceros). rayapp.c mantiene SU PROPIA copia estatica (g_quest_type_tab)
+ * para el wiring del juego; PREGUNTA ref: rayapp.c si se unifica. */
+short inven_quest_type_tab[0xa7];
+
+/* checkQuestItemNum @ELF 0x63634..0x636e2 (Thumb, verificado con
+ * capstone; port u112; SUBSISTEMAS lo marcaba PORTADA en entrada
+ * stale, sin cuerpo real en inventory.c). push {r4-r7,lr}; sub
+ * sp,#0x14. GOT base r4 = add r4,pc @0x6363c (pc = 0x63640) + W
+ * 0x16874 @0x636e4 = 0x79eb4. Scan @0x63642-a4: r3 = indice, r2 =
+ * offset byte 0..0xe4 paso 6 (38 records de 6 en la tabla @0xcb820,
+ * r5 = *(GOT 0x79818) = 0xcb820 @0x63638-40): item = (s16)rec[2]
+ * (ldrsh [r5,#2] @0x6364e); item != id (r0 = [sp,#4]) -> siguiente
+ * (bne @0x63654); qv = (s16)questTypeTable[(s16)rec[0]] (ldrsh [r5]
+ * @0x6365e; lsls #1 + ldrsh en 0x110dae @0x63662-4); qv != 2 ->
+ * siguiente (cmp/bne @0x63666-8); req = (s16)rec[4] (ldrsh [r5,#4]
+ * @0x6366c); count (r1) > req -> siguiente (cmp/bgt @0x6366e-70).
+ * MATCH @0x63672-8a (UNO solo: el match salta a 0x636a6):
+ *   *0x110af8 = qv (strh r6 @0x63678; r2 = *(GOT 0x79808) @0x63672-6);
+ *   *0x110afe = 0x14 (strh r0 @0x6367e; r0 = 0x14 @0x63674; r2 = *(GOT
+ *   0x79a34) @0x6367a-c); *0x110afc = r3 (strh @0x63684; r2 = *(GOT
+ *   0x79810) @0x63680-2); *0x110afa = count (strh r1 @0x6368a; r3 =
+ *   *(GOT 0x79814) @0x63686-8).
+ *   count >= req (cmp/blt @0x6368c-e) -> questEmoticonCheck bl
+ *   0x24e74 @0x63694 con r0 = *(GOT 0x79420) = 0x116508 (EventEnv
+ *   board), r1 = count, r2/r3 residuales (ptrs 0x110afc/0x110afa) -
+ *   SIN port directo aqui (requiere EventEnv+QuestEmoticonEnv; el
+ *   port real vive en questemoti.c y se invoca via hooks de
+ *   zone.c/quest.c): PENDIENTE (no-op).
+ * Cola @0x636a6-e0 (SIEMPRE, con o sin match): st = (u16)*0x10ea54
+ * (r3 = *(GOT 0x79734) @0x636a6-8; ldrh @0x636aa); si (u16)(st - 0x17)
+ * <= 1 (subs/lsls/lsrs/cmp/bls @0x636ac-b4; estados 0x17/0x18) O
+ * *(u8*)0x110af6 != 0 (r3 = *(GOT 0x79d74) @0x636b6-8; ldrb/cmp/beq
+ * @0x636ba-e): si (s16)*0x110afe > 0 (r3 = *(GOT 0x79a34) @0x636c0-2;
+ * ldrsh/cmp/ble @0x636c4-ca) -> *0x110afe = 0xffff (movs/rsbs/strh
+ * @0x636cc-d0); si *(u8*)0x110af6 != 0 (ldrb/cmp/beq @0x636d6-e0) ->
+ * *0x110af6 = 0 (strb @0x636de).
+ * Callers: inven_put_item bl @0x6529a y @0x652fa (r0 = id, r1 =
+ * total). */
+void inven_check_quest_item_num(int id, int count)
+{
+    int i;
+
+    for (i = 0; i < 38; i++) {          /* r2 = 0..0xe4 paso 6 */
+        short item = QUEST_ITEM_TAB[i][1];      /* ldrsh [r5,#2] */
+        short qidx = QUEST_ITEM_TAB[i][0];      /* ldrsh [r5] */
+        short req = QUEST_ITEM_TAB[i][2];       /* ldrsh [r5,#4] */
+        short qv;
+
+        if (item != (short)id)          /* cmp r7,r0 @0x63652-4 */
+            continue;
+        qv = inven_quest_type_tab[qidx];        /* ldrsh @0x63662-4 */
+        if (qv != 2)                    /* cmp #2 @0x63666-8 */
+            continue;
+        if (count > req)                /* cmp r1,r5 @0x6366e-70 */
+            continue;
+        quest_toast_active_110af8 = (unsigned short)qv;
+                                            /* strh r6 @0x63678 */
+        quest_toast_timer_110afe = 0x14;        /* strh r0 @0x6367e */
+        quest_toast_quest_110afc = (unsigned short)i;
+                                            /* strh r3 @0x63684 */
+        quest_toast_count_110afa = (unsigned short)(short)count;
+                                            /* strh r1 @0x6368a */
+        if (count >= req) {             /* cmp/blt @0x6368c-e */
+            /* bl 0x24e74 @0x63694 - questEmoticonCheck PENDIENTE
+             * (no-op; r0 = EventEnv 0x116508) */
+        }
+        break;                          /* b 0x636a6 @0x63698 */
+    }
+    {                                   /* cola @0x636a6-e0 */
+        unsigned short st = inven_hook_10ea54;  /* ldrh @0x636aa */
+
+        if ((unsigned short)(st - 0x17) <= 1u ||
+            quest_toast_flag_110af6 != 0) {
+            if ((short)quest_toast_timer_110afe > 0)
+                quest_toast_timer_110afe = 0xFFFFu;
+                                            /* rsbs/strh @0x636cc-d0 */
+            if (quest_toast_flag_110af6 != 0)
+                quest_toast_flag_110af6 = 0;    /* strb @0x636de */
+        }
     }
 }

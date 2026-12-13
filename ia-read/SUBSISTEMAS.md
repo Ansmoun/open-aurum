@@ -669,7 +669,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 |---|---|---|---|---|
 | 0x24890 | 0x34890 | `checkEvent` | PORTADA | event.c, event.h, main.c … |
 | 0x24640 | 0x34640 | `checkHaveEvent` | PORTADA | event.c, event.h, questmenu.c … |
-| 0x63634 | 0x73634 | `checkQuestItemNum` | PORTADA | inventory.c, inventory.h |
+| 0x63634 | 0x73634 | `checkQuestItemNum` | PORTADA (u112: cuerpo real en inventory.c; la entrada era stale sin cuerpo; tabla quest-item @0xcb820 38x6 volcada del binario; callers bl @0x6529a/@0x652fa; questEmoticonCheck @0x24e74 PENDIENTE no-op) | inventory.c, inventory.h, main.c |
 | 0x25274 | 0x35274 | `checkRunCutScene` | PORTADA | cutscene.c, cutscene.h, rayapp.c |
 | 0x33db0 | 0x43db0 | `checkShowQuest` | PORTADA | questbook.c, questbook.h |
 | 0x4a008 | 0x5a008 | `clearDialogVariable` | PORTADA | dialog.c, dialog.h, rayapp.c |

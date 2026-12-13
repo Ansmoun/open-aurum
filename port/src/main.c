@@ -1782,6 +1782,62 @@ int main(int argc, char **argv)
         printf("\n");
         return 0;
     }
+    if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "cqin")) {
+        /* inven cqin [k=v ...] - checkQuestItemNum @ELF 0x63634 (u112).
+         * id= (item id), n= (count, r1), tt= (lista qidx:val,... para
+         * rellenar inven_quest_type_tab @0x110dae), st= (estado u16
+         * 0x10ea54) y fl= (flag u8 0x110af6). El asm llama a la funcion
+         * desde inven_put_item con (id, total); aqui se invoca directo.
+         * Salida: act= (0x110af8), q= (0x110afc indice del record),
+         * cnt= (0x110afa), tim= (0x110afe) y fl= (0x110af6 post-cola;
+         * el timer leido como (s16) para ver el 0xffff de cancelacion). */
+        int c_id = -1, c_n = 0, c_i;
+
+        for (c_i = 4; c_i < argc; c_i++) {
+            const char *a = argv[c_i];
+            if (!strncmp(a, "id=", 3))
+                c_id = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "n=", 2))
+                c_n = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "st=", 3))
+                inven_hook_10ea54 =
+                    (unsigned short)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "fl=", 3))
+                quest_toast_flag_110af6 =
+                    (unsigned char)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "tt=", 3)) {
+                const char *p = a + 3;
+
+                while (*p) {
+                    int qi = (int)strtol(p, (char **)&p, 0);
+                    int qv = 0;
+
+                    if (*p == ':') {
+                        p++;
+                        qv = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (qi >= 0 && qi < 0xa7)
+                        inven_quest_type_tab[qi] = (short)qv;
+                    if (*p == ',')
+                        p++;
+                    else
+                        break;
+                }
+            }
+        }
+        if (c_id < 0) {
+            fprintf(stderr, "cqin necesita id=\n");
+            return 2;
+        }
+        inven_check_quest_item_num(c_id, c_n);
+        printf("act=%d q=%d cnt=%d tim=%d fl=%d\n",
+               (int)quest_toast_active_110af8,
+               (int)quest_toast_quest_110afc,
+               (int)quest_toast_count_110afa,
+               (int)(short)quest_toast_timer_110afe,
+               (int)quest_toast_flag_110af6);
+        return 0;
+    }
     if (!strcmp(argv[2], "mystat")) {
         /* mystat <param2> <hardcore> <dpflag> <curmap> <nextmap> <tmpelem>
          *        <u2> <u12> <a6>

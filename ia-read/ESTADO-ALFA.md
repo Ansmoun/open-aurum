@@ -1,6 +1,38 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u118 COMPLETADA - port real loadList @0x49acc..0x49bf2
+Unidad actual: u119 COMPLETADA - port real setSendSaveData
+@0x1d37c..0x1d412 + makeRecoverySaveData @0x1d42c..0x1d4ae
+(save.c/save.h save_send_save_data + save_make_recovery_save_data;
+SUBSISTEMAS las marcaba FALTANTE). Par de recovery cloud-save del
+bloque de red: setSendSaveData serializa los 5 ficheros de save
+("save0","save1","save2","shareData","list"; el asm los construye en
+pila desde los literales 0x65766173 @0x1d414, 0x72616873 @0x1d418,
+0x74614465 @0x1d41c, 0x7473696c @0x1d424 y bytes 0x30/0x31/0x32/0x61)
+en el buffer base+0xc14 del struct de red (getNetworkStruct @0x6b070,
+catalogado OMITIDA (red) -> hook NUEVO get_network_struct, NULL->no
+op); por entrada: BE32 len (UTIL_IntToByte @0x6bd8c, helper estatico
+save_util_int_to_byte) + idx @+4 (strb r6 @0x1d3e6) + datos
+(FILE_LoadNSData bl 0x6c220 @0x1d3f0, retorno descartado) con len de
+getFileSize bl 0x6be34 @0x1d3ca (->FILE_GetNSDataSize @0x6c240 ->
+JNI_GetDataSize @0x1c304, hook existente file_ns_size); len <= 0 ->
+solo BE32 0 y off += 4. Retorna off final @0x1d40e.
+makeRecoverySaveData re-graba desde el mismo buffer: 5 iteraciones
+fijas (r6 = 5..1 @0x1d4a4-a8), len BE32 con signo (UTIL_ByteToInt
+@0x6bd74, helper save_util_byte_to_int), idx = (s8)buf[off+4] ldrsb
+@0x1d486-8 (byte del PROPIO buffer, no contador), FILE_SaveNSData
+bl 0x6c214 @0x1d498 (retorno descartado); sin retorno observable (r0
+basura). Callers bl en .text 0x1ad00..0x6f000: NINGUNO (escaneo de
+encodings BL; el bloque 0x1d0xx-0x1d7xx es red OMITIDA).
+successSaveFileDownload @0x1d4c8 (loadList + flag GOT 0x79240) queda
+OMITIDA (red). Golden tests/u119_recovery_golden.c (stdin
+init/netoff/gsize/fload/poke/snd/rec/clear) + espejo
+tests/save_recovery_test.py 67 checks verdes (S1 mezcla
+presente/ausente, S2 todos ausentes off=20, S3 roundtrip grande
+semilla 7, S4 len negativo ffffffff, S5 hook NULL, S6 indice leido
+del buffer, S7 12 rondas aleatorias). Suite 111 tests 0 FALLA; make
+all + make rayapp 0 warnings.
+
+Unidad previa: u118 COMPLETADA - port real loadList @0x49acc..0x49bf2
 (save.c/save.h save_load_list; SUBSISTEMAS lo marcaba FALTANTE).
 Desensamblado capstone completo. Gestiona el fichero "list" (string
 @0x7cd70, *(GOT 0x799cc)). MC_fsIsExist("list",1) bl 0x6c00e

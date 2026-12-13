@@ -180,7 +180,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x23358 | 0x33358 | `loadTile` | PORTADA | map.c, map.h, zone.c … |
 | 0x20914 | 0x30914 | `makeDataPacket` | FALTANTE | — |
 | 0x6b4a8 | 0x7b4a8 | `makeDataPacket1` | FALTANTE | — |
-| 0x1d42c | 0x2d42c | `makeRecoverySaveData` | FALTANTE | — |
+| 0x1d42c | 0x2d42c | `makeRecoverySaveData` | PORTADA (u119: save.c/save.h save_make_recovery_save_data; re-graba los 5 ficheros desde base+0xc14 con FILE_SaveNSData bl 0x6c214 @0x1d498 usando idx=(s8)buf[off+4] @0x1d486-8 y len BE32 (UTIL_ByteToInt @0x6bd74); callers bl: NINGUNO (bloque red OMITIDA)) | save.c, save.h |
 | 0x2d660 | 0x3d660 | `optionDataKey` | PORTADA | optionsmenu.c, optionsmenu.h, rayapp.c |
 | 0x2d7e8 | 0x3d7e8 | `optionDataTouch` | FALTANTE | — |
 | 0x49c38 | 0x59c38 | `readDataBoolean` | PORTADA | save.c `save_read_data_boolean` (entrada STALE: ya estaba portada, verificado u116) |
@@ -194,7 +194,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x49914 | 0x59914 | `saveOption` | PORTADA | optionsmenu.c, optionsmenu.h, rayapp.c … |
 | 0x22884 | 0x32884 | `setLoadType` | PORTADA | boot.c, rayapp.c, selecthero.c … |
 | 0x1c778 | 0x2c778 | `setSecurityKey` | FALTANTE | — |
-| 0x1d37c | 0x2d37c | `setSendSaveData` | FALTANTE | — |
+| 0x1d37c | 0x2d37c | `setSendSaveData` | PORTADA (u119: save.c/save.h save_send_save_data; serializa save0/save1/save2/shareData/list a base+0xc14 (getNetworkStruct @0x6b070 hook): BE32 len (UTIL_IntToByte @0x6bd8c) + idx @+4 + FILE_LoadNSData bl 0x6c220 @0x1d3f0 con getFileSize bl 0x6be34 @0x1d3ca; retorna off; callers bl: NINGUNO) | save.c, save.h |
 | 0x22b90 | 0x32b90 | `updateLoad` | PORTADA | boot.c, boot.h |
 | 0x498ec | 0x598ec | `writeDataBoolean` | PORTADA | save.c `save_write_data_boolean` (entrada STALE: ya estaba portada, verificado u116) |
 | 0x49404 | 0x59404 | `writeDataByte` | PORTADA | save.c `save_write_data_byte` (entrada STALE: ya estaba portada, verificado u116) |

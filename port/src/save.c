@@ -1019,3 +1019,150 @@ int save_load_list(SaveCtx *s, int arg)
         s->save_list_fn();
     return arg;
 }
+
+/* ===== u119: setSendSaveData @0x1d37c..0x1d412 /
+ * makeRecoverySaveData @0x1d42c..0x1d4ae =====
+ *
+ * Par de recovery del bloque de red: setSendSaveData serializa los 5
+ * ficheros de save del dispositivo ("save0","save1","save2",
+ * "shareData","list" — el asm los construye en pila desde los
+ * literales 0x65766173 @0x1d414, 0x72616873 @0x1d418, 0x74614465
+ * @0x1d41c, 0x7473696c @0x1d424 y los bytes 0x30/0x31/0x32/0x61
+ * @0x1d396-0x1d3bc) en el buffer base+0xc14 del struct de red
+ * (getNetworkStruct @0x6b070, catalogado OMITIDA (red) -> hook);
+ * makeRecoverySaveData los re-graba desde ese mismo buffer (ruta de
+ * descarga del cloud save). Formato por entrada en base+0xc14:
+ *   [off..off+3] = tamano BIG-endian s32 (UTIL_IntToByte @0x6bd8c /
+ *   UTIL_ByteToInt @0x6bd74, catalogados no aplica — helpers
+ *   estaticos save_util_*); [off+4] = indice del nombre (solo escritura,
+ *   strb r6 @0x1d3e6 / lectura ldrsb @0x1d486-8); [off+5..] = datos del
+ *   fichero. Tamano <= 0 -> entrada de 4 bytes (BE32 tal cual, sin
+ *   byte de indice ni datos). Callers bl en .text 0x1ad00..0x6f000:
+ *   NINGUNO (escaneo de encodings BL: funciones de Fase 0; el bloque
+ *   0x1d0xx-0x1d7xx es red OMITIDA y sus callers lo son tambien).
+ * successSaveFileDownload @0x1d4c8 (loadList @0x1d4cc + flag GOT
+ * 0x79240) esta OMITIDA (red): no se porta. */
+
+static const char *const save_recovery_names[5] = {
+    "save0", "save1", "save2", "shareData", "list"
+};
+
+/* UTIL_IntToByte @0x6bd8c..0x6bd9c: 4 bytes BIG-endian en p+off
+ * (strb v>>24 @0x6bd8c-90, v>>16 @0x6bd92-4, v>>8 @0x6bd96-8, v
+ * @0x6bd9a). */
+static void save_util_int_to_byte(int v, uint8_t *p, int off)
+{
+    p[off] = (uint8_t)((uint32_t)v >> 24);
+    p[off + 1] = (uint8_t)((uint32_t)v >> 16);
+    p[off + 2] = (uint8_t)((uint32_t)v >> 8);
+    p[off + 3] = (uint8_t)(uint32_t)v;
+}
+
+/* UTIL_ByteToInt @0x6bd74..0x6bd8a: BE32 s32 en p+off (ldrsb del byte
+ * alto + lsls #0x18 @0x6bd74-7c; orrs con [off+1]<<16 @0x6bd7e-84,
+ * [off+2]<<8 @0x6bd80-6, [off+3] @0x6bd78-c8). */
+static int save_util_byte_to_int(const uint8_t *p, int off)
+{
+    return (int)(((int32_t)(int8_t)p[off] << 24) |
+                 ((uint32_t)p[off + 1] << 16) |
+                 ((uint32_t)p[off + 2] << 8) |
+                 (uint32_t)p[off + 3]);
+}
+
+/* setSendSaveData @0x1d37c: base = bl 0x6b070 @0x1d380; buf = base+
+ * 0xc14 ([sp,#8] @0x1d3b8-be); memset del struct de nombres 0x50 via
+ * PLT @0x1ad10 @0x1d38e (los nombres se rellenan con los literales
+ * citados arriba @0x1d392-0x1d3bc); bucle r6 = 0..4 @0x1d3c0-0x1d40a:
+ *   len = getFileSize(nombre) bl 0x6be34 @0x1d3ca (wrapper de
+ *   FILE_GetNSDataSize @0x6c240 -> JNI_GetDataSize @0x1c304, hook
+ *   file_ns_size ya existente); si len > 0 @0x1d3d0:
+ *     UTIL_IntToByte(len, buf, off) bl 0x6bd8c @0x1d3d8;
+ *     buf[off+4] = i strb r6 @0x1d3e6;
+ *     FILE_LoadNSData(nombre, buf+off+5, len) bl 0x6c220 @0x1d3f0
+ *     (r1 = base+off+0xc19 @0x1d3ea-f0; retorno DESCARTADO);
+ *     off += 5 + len @0x1d3f4-f6;
+ *   si no @0x1d3fa: UTIL_IntToByte(0, buf, off) bl 0x6bd8c @0x1d400;
+ *     off += 4 @0x1d404.
+ * Retorna off final (adds r0, r5, #0 @0x1d40e). Con hook
+ * get_network_struct NULL -> 0 (no-op, convencion del port). */
+int save_send_save_data(SaveCtx *s)
+{
+    uint8_t *base;
+    uint8_t *buf;
+    int off;
+    int i;
+    int len;
+
+    if (!s->get_network_struct)
+        return 0;
+    base = (uint8_t *)s->get_network_struct();  /* bl 0x6b070 @0x1d380 */
+    if (!base)
+        return 0;
+    buf = base + 0xc14;                         /* @0x1d3b8-be */
+    off = 0;                                    /* movs r5, #0 @0x1d3ba */
+    for (i = 0; i < 5; i++) {                   /* r6 @0x1d3c0-0x1d40a */
+        len = 0;
+        if (s->file_ns_size)                    /* bl 0x6be34 @0x1d3ca */
+            len = s->file_ns_size(save_recovery_names[i]);
+        if (len > 0) {                          /* subs/ble @0x1d3ce-d0 */
+            save_util_int_to_byte(len, buf, off);      /* @0x1d3d8 */
+            buf[off + 4] = (uint8_t)i;                 /* @0x1d3e6 */
+            if (s->file_load_ns)                       /* @0x1d3f0 */
+                s->file_load_ns(save_recovery_names[i],
+                                buf + off + 5);
+            off += 5 + len;                            /* @0x1d3f4-f6 */
+        } else {
+            save_util_int_to_byte(0, buf, off);        /* @0x1d3fc-400 */
+            off += 4;                                  /* @0x1d404 */
+        }
+    }
+    return off;                                 /* @0x1d40e */
+}
+
+/* makeRecoverySaveData @0x1d42c: base = bl 0x6b070 @0x1d430; buf =
+ * base+0xc14 ([sp,#4] @0x1d45c-6e); mismo struct de nombres en pila
+ * (memset @0x1ad10 @0x1d43e, literales @0x1d442-0x1d46c); bucle
+ * r6 = 5..1 (subs/cmp/bne @0x1d4a4-a8), off = r5 @0x1d46a:
+ *   len = UTIL_ByteToInt(buf, off) bl 0x6bd74 @0x1d474;
+ *   si len > 0 @0x1d478-7a:
+ *     idx = (s8)buf[off+4] ldrsb [r3,#4] @0x1d486-8, lsls #4
+ *     @0x1d490 (desplazamiento dentro del struct de nombres 0x10);
+ *     FILE_SaveNSData(nombre[idx], buf+off+5, len) bl 0x6c214
+ *     @0x1d498 (r1 = base+off+0xc19 @0x1d48e-92; retorno DESCARTADO);
+ *     off += 5 + len @0x1d49c-9e;
+ *   si no @0x1d4a2: off += 4.
+ * NOTA 1:1: el indice de escritura sale del PROPIO buffer (byte
+ * puesto por setSendSaveData), no de un contador. El original indexa
+ * el struct de nombres sin comprobacion (UB con idx fuera de 0..4);
+ * el port anade una guarda defensiva que omite la escritura en ese
+ * caso (inaccesible con la pareja de funciones tal como las usa el
+ * binario). Sin valor de retorno observable (r0 queda con basura del
+ * ultimo bloque: lsls/bl @0x1d490-98). */
+void save_make_recovery_save_data(SaveCtx *s)
+{
+    uint8_t *base;
+    uint8_t *buf;
+    int off;
+    int len;
+    int i;
+
+    if (!s->get_network_struct)
+        return;
+    base = (uint8_t *)s->get_network_struct();  /* bl 0x6b070 @0x1d430 */
+    if (!base)
+        return;
+    buf = base + 0xc14;                         /* @0x1d45c-6e */
+    off = 0;                                    /* movs r5, #0 @0x1d46a */
+    for (i = 5; i != 0; i--) {                  /* r6 @0x1d45e, 0x1d4a4-a8 */
+        len = save_util_byte_to_int(buf, off);  /* bl 0x6bd74 @0x1d474 */
+        if (len > 0) {                          /* subs/ble @0x1d478-7a */
+            int idx = (int8_t)buf[off + 4];     /* @0x1d486-8 */
+            if (s->file_save_ns && idx >= 0 && idx < 5)
+                s->file_save_ns(save_recovery_names[idx],
+                                buf + off + 5, len);   /* @0x1d498 */
+            off += 5 + len;                     /* @0x1d49c-9e */
+        } else {
+            off += 4;                           /* @0x1d4a2 */
+        }
+    }
+}

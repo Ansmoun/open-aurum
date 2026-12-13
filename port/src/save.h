@@ -90,6 +90,13 @@ typedef struct {
      * hook sin args, NULL -> no-op. */
     void (*save_list_fn)(void);
 
+    /* ===== hook u119 (setSendSaveData @0x1d37c /
+     * makeRecoverySaveData @0x1d42c) =====
+     * getNetworkStruct @0x6b070 (catalogado OMITIDA (red)): retorna la
+     * base del struct de red; el buffer de recovery cloud-save vive en
+     * base + 0xc14. NULL -> no-op (retorna 0 / sin accion). */
+    void *(*get_network_struct)(void);
+
     /* loadMy* de readDataUnit @0x5aace: id 0..10 en el orden del asm
      * (0x59120 anim, 0x59020 body, 0x58fc8 head, 0x58f70 helmet,
      * 0x59074 sword, 0x590c8 shield, 0x59130 armor, 0x59184 righthand,
@@ -485,6 +492,23 @@ typedef struct {
  * retorna 0; al final resetMyStat + MC_knlFree + loadGemDataFromFile
  * + shareLoadData (retorna share != 0). */
 int save_load_data(SaveCtx *s, int slot, const LoadDataRefs *r);
+
+/* setSendSaveData @0x1d37c (u119): serializa los 5 ficheros de save
+ * ("save0","save1","save2","shareData","list") en base+0xc14 del
+ * struct de red (getNetworkStruct @0x6b070, hook). Por entrada:
+ * tamano BIG-endian s32 (UTIL_IntToByte @0x6bd8c) + byte de indice
+ * @+4 + datos del fichero (FILE_LoadNSData @0x6c220 con file_ns_size
+ * @0x6be34/0x6c240 para el tameno); tamano <= 0 -> solo BE32 0 y
+ * off += 4. Retorna off final. Con get_network_struct NULL -> 0. */
+int save_send_save_data(SaveCtx *s);
+
+/* makeRecoverySaveData @0x1d42c (u119): ruta de descarga — re-graba
+ * los ficheros desde base+0xc14 con FILE_SaveNSData @0x6c214 usando
+ * el nombre idx = (s8)buf[off+4] (byte escrito por setSendSaveData)
+ * y el tamano BIG-endian leido (UTIL_ByteToInt @0x6bd74); tamano <= 0
+ * -> off += 4. Sin valor de retorno observable (r0 basura en el
+ * binario). 5 iteraciones fijas (r6 = 5..1). */
+void save_make_recovery_save_data(SaveCtx *s);
 
 /* encapData @0x4cd5c: encapsula/obfusca el buffer in place.
  *   p[0] = (u8)(size & 0x800000ff, con fixup de signo @0x4cd6c-74)

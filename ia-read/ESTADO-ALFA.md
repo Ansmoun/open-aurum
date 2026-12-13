@@ -1,6 +1,20 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u86 COMPLETADA - golden setPopupNextStepType
+Unidad actual: u87 COMPLETADA - golden GL_SetAlpha @0x6cda0,
+GRP_SetScaleType @0x6927c y GRP_getScaleType @0x6928c (grp.c).
+DESVIO corregido en grp_set_alpha (el binario manda): con a > 0xff el
+asm guarda 0x3f800000 (movs #0xfe + lsls #22 = bits de 1.0f float) y
+el port hacia a = 255; con a < 0 guarda 0 (mvns/asrs/ands). La
+funcion ahora devuelve el valor guardado (para el golden; asm void)
+- ningun call site del port pasa valores fuera de 0..0xff, sin
+cambio de comportamiento. Funciones nuevas grp_set_scale_type /
+grp_get_scale_type (byte de estado, lectura (s8)) + declaraciones en
+grp.h. Ops combo gsa (gsaval=) y gsct (gsctv=) en main.c (+ include
+grp.h) + espejos + 11 casos en tests/combo_test.py (289 checks).
+Suite 0 FALLA; make all + make rayapp 0 warnings. Matriz: 546
+portadas, 416 con golden (+3).
+
+Anterior: u86 COMPLETADA - golden setPopupNextStepType
 @0x277d8 y setProcessingType @0x27c10 (popup.c, ya porteado 1:1):
 comando proc nuevo en tests/popup_golden.c (llama a
 popup_set_processing_type) + 2 casos nuevos en tests/popup_test.py

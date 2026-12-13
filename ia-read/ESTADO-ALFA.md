@@ -1,6 +1,28 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u113 COMPLETADA - port real resetSlotSum @0x284cc..0x28528
+Unidad actual: u114 COMPLETADA - port real getItemUseDataType
+@0x630f8..0x63122 + getItemUseDataIdx @0x63124..0x6314a
+(inventory.c/inventory.h inven_get_item_use_data_type +
+inven_get_item_use_data_idx; SUBSISTEMAS los marcaba FALTANTE).
+Desensamblado capstone completo. AMBAS leen la MISMA tabla use-item
+@0xe7ab2 (.data, 34 records de 8 bytes: id s16, type u8; VOLCADA DEL
+BINARIO con PT_LOAD; ids 768..804 con huecos 785/787) via el MISMO GOT
+0x79d70 (DataType: r3 = 0x63102 + W 0x16c6e @0x63120; DataIdx: r2 =
+0x6312e + W 0x16c42 @0x6314c). DataType: loop r2 = 0..0x21, r1 = tab +
+i*8 (lsls #3 @0x63102-4), r4 = (s16)rec[0] (ldrsh @0x63108), match ->
+r0 = (u8)rec[+2] (ldrb @0x6310e), agotado -> 0xff @0x63118; retorno
+(s8). DataIdx: mismo scan con r2 += 8 (ldrsh @0x63130), devuelve
+indice r3 o 0xff @0x63142; retorno (s8). QUIRK 1:1 verificado: el cmp
+es r4 = (s16)rec[0] contra r0 COMPLETO (32 bits) - id 0x1FFFF o
+0x10300 NO matchea aunque (short)id caiga en rango (casos del espejo).
+Callers: useItem @0x63150 bl @0x631a0/@0x631a8 y handlePressButton
+@0x3477c bl @0x349de - TODOS FALTANTE, wiring PENDIENTE (documentado
+en el header). Op CLI nuevo `inven udata <id>` (salida type= idx=).
+Espejo tests/inven_udata_test.py 22/22 verdes (first/last/mid, types
+0/2/4/5/6/12/19/20, huecos 785/787, nomatch low/high/0/neg, 65535,
+0x1FFFF, 0x10300). Suite 106 tests 0 FALLA; make all 0 warnings.
+
+Unidad previa: u113 COMPLETADA - port real resetSlotSum @0x284cc..0x28528
 + resetSlotSumItemId @0x28548..0x2857a (inventory.c/inventory.h
 inven_reset_copy_sum + inven_reset_slot_sum_item_id; SUBSISTEMAS los
 marcaba FALTANTE). Desensamblado capstone completo. LA TABLA ES LA

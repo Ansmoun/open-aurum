@@ -209,4 +209,17 @@ void inven_reset_copy_sum(int idx);
  * inven_remove_item_use_idx bl @0x62ffc (rid). */
 void inven_reset_slot_sum_item_id(int id);
 
+/* Tabla use-item @0xe7ab2 (GOT 0x79d70; 34 records de 8: +0 id s16,
+ * +2 type u8). Los ids 768..804 son los items de uso del juego. */
+#define INVEN_USE_ITEM_N 34
+
+/* getItemUseDataType @0x630f8 (u114): tipo (u8) del record con
+ * (s16)id == id, o -1 (0xff) si no esta. Callers: useItem @0x63150
+ * (FALTANTE) y handlePressButton @0x3477c (FALTANTE). */
+int inven_get_item_use_data_type(int id);
+
+/* getItemUseDataIdx @0x63124 (u114): indice 0..33 del record con
+ * (s16)id == id, o -1 (0xff). Caller: useItem @0x63150 (FALTANTE). */
+int inven_get_item_use_data_idx(int id);
+
 #endif

@@ -973,3 +973,59 @@ void inven_reset_slot_sum_item_id(int id)
         return;                             /* b 0x28578 @0x2856a */
     }
 }
+
+/* ---- getItemUseDataType @0x630f8 + getItemUseDataIdx @0x63124
+ * (u114) -------------------------------------------------------- */
+
+/* Tabla use-item @0xe7ab2 (.data, leida del binario con PT_LOAD; 34
+ * records de 8 bytes: +0 id (s16), +2 type (u8); el resto del record
+ * (params +4/+6 s16) lo consumen otros lectores de la misma tabla,
+ * NO estas dos funciones). Ambas comparten el GOT 0x79d70: en
+ * 0x630f8 r3 = 0x63102 + W 0x16c6e @0x63120 = 0x79d70; en 0x63124 r2
+ * = 0x6312e + W 0x16c42 @0x6314c = 0x79d70. */
+static const short INVEN_USE_ITEM_TAB[34][2] = {
+    {768,0}, {769,0}, {770,0}, {771,2}, {772,2}, {773,2}, {774,4}, {775,4},
+    {776,4}, {777,5}, {778,6}, {779,6}, {780,6}, {781,6}, {782,6}, {783,6},
+    {786,12}, {788,11}, {789,10}, {790,7}, {791,8}, {792,9}, {793,15}, {794,20},
+    {795,16}, {796,17}, {797,13}, {798,14}, {799,18}, {800,19}, {801,19},
+    {802,19}, {803,19}, {804,19},
+};
+
+/* getItemUseDataType @ELF 0x630f8..0x63122 (Thumb, verificado con
+ * capstone; port u114; SUBSISTEMAS lo marcaba FALTANTE). push
+ * {r4,r5,lr}. r3 = *(GOT 0x79d70) = 0xe7ab2; loop r2 = 0..0x21 (34):
+ * r4 = (s16)rec[r2*8 + 0] (ldrsh [r1,r5], r5 = 0 @0x63108); r4 != id
+ * (r0) -> siguiente (bne @0x6310c); match -> r0 = (u8)rec[+2] (ldrb
+ * [r1,#2] @0x6310e); agotado -> r0 = 0xff @0x63118. Retorno (s8)
+ * (lsls/asrs @0x6311a-c). Callers: useItem bl @0x631a8 (useItem
+ * @0x63150 FALTANTE) y handlePressButton bl @0x349de (@0x3477c
+ * FALTANTE): wiring PENDIENTE hasta portar esos. */
+int inven_get_item_use_data_type(int id)
+{
+    int i;
+
+    for (i = 0; i < 34; i++) {          /* r2 = 0..0x21 cmp @0x63114 */
+        if (INVEN_USE_ITEM_TAB[i][0] == id)     /* ldrsh + cmp @0x63108-a */
+            return (signed char)INVEN_USE_ITEM_TAB[i][1];
+                                            /* ldrb [r1,#2] @0x6310e */
+    }
+    return -1;                          /* movs r0,#0xff @0x63118 */
+}
+
+/* getItemUseDataIdx @ELF 0x63124..0x6314a (Thumb, verificado con
+ * capstone; port u114; SUBSISTEMAS lo marcaba FALTANTE). push {r4,lr}.
+ * r2 = *(GOT 0x79d70) = 0xe7ab2; loop r3 = 0..0x21 (u8): r1 = (s16)
+ * *(r2 + 0) con r2 avanzando 8 por iteracion (ldrsh [r2,r4], r4 = 0
+ * @0x63130); r1 == id -> r3 = indice (b @0x63144); agotado -> r3 =
+ * 0xff @0x63142. Retorno (s8) (lsls/asrs @0x63144-6). Caller: useItem
+ * bl @0x631a0 (FALTANTE): wiring PENDIENTE. */
+int inven_get_item_use_data_idx(int id)
+{
+    int i;
+
+    for (i = 0; i < 34; i++) {          /* r3 = 0..0x21 cmp @0x6313e */
+        if (INVEN_USE_ITEM_TAB[i][0] == id)     /* ldrsh + cmp @0x63130-4 */
+            return (signed char)i;      /* movs r3 = i / 0xff */
+    }
+    return -1;                          /* movs r3,#0xff @0x63142 */
+}

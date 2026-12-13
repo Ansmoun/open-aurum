@@ -1792,6 +1792,23 @@ int main(int argc, char **argv)
         printf("\n");
         return 0;
     }
+    if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "udata")) {
+        /* inven udata <id> - getItemUseDataType @ELF 0x630f8 +
+         * getItemUseDataIdx @ELF 0x63124 (u114) sobre la tabla use-item
+         * @0xe7ab2 (34 records de 8: id s16, type u8). Salida type= e
+         * idx= con -1 cuando el id no esta en la tabla. */
+        int uid;
+
+        if (argc < 5) {
+            fprintf(stderr, "udata necesita id\n");
+            return 2;
+        }
+        uid = (int)strtol(argv[4], 0, 0);
+        printf("type=%d idx=%d\n",
+               inven_get_item_use_data_type(uid),
+               inven_get_item_use_data_idx(uid));
+        return 0;
+    }
     if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "sort")) {
         /* inven sort [k=v ...] - sortInventory @ELF 0x629d8 (u111).
          * cat= (0..5), cur= (cur_size del inventario del cat) y s=

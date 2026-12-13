@@ -159,8 +159,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6e7bc | 0x7e7bc | `encodeDataWithKey` | FALTANTE | — |
 | 0x45d30 | 0x55d30 | `getArrayDataLength` | PORTADA | enemyai.h, paperdoll.c, rayapp.c |
 | 0x6392c | 0x7392c | `getItemListFromData` | FALTANTE | — |
-| 0x63124 | 0x73124 | `getItemUseDataIdx` | FALTANTE | — |
-| 0x630f8 | 0x730f8 | `getItemUseDataType` | FALTANTE | — |
+| 0x63124 | 0x73124 | `getItemUseDataIdx` | PORTADA (u114: inven_get_item_use_data_idx en inventory.c; tabla use-item @0xe7ab2 34x8 volcada del binario; caller useItem @0x63150 FALTANTE) | inventory.c, inventory.h, main.c |
+| 0x630f8 | 0x730f8 | `getItemUseDataType` | PORTADA (u114: inven_get_item_use_data_type en inventory.c; misma tabla @0xe7ab2; callers useItem @0x63150 y handlePressButton bl @0x349de, ambos FALTANTE: wiring PENDIENTE) | inventory.c, inventory.h, main.c |
 | 0x22840 | 0x32840 | `getLoadType` | FALTANTE | — |
 | 0x6b3a0 | 0x7b3a0 | `getStartDataP` | FALTANTE | — |
 | 0x21360 | 0x31360 | `handleReadData` | FALTANTE | — |

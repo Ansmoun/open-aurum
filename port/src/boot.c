@@ -464,7 +464,7 @@ static void draw_game_title(Boot *b, Canvas *vp, UiTextList *text)
         }
         /* strcpy(buf, version) + GL_DrawString(buf, 5, 5, 0) color 0x8a8fb4
          * (pool @ELF 0x29288); version = versionName del APK (documentado). */
-        uitext_push(text, "1.0.2", 5, 5, 0, 0x8a8fb4);
+        uitext_push(text, boot_get_platform_version(), 5, 5, 0, 0x8a8fb4);
         grp_set_scale(3);
         grp_draw_image_ex(vp, o5, w5, h5,
                           xc, sh - 0x14, 4);
@@ -644,4 +644,13 @@ int boot_is_this_touch_phone(void)
 int boot_is_touch_screen_support(void)
 {
     return 1;
+}
+
+/* getPlatformVersion @ELF 0x1ce4c..0x1ce54 (Ghidra 0x2ce4c): movs r0,#5
+ * + bl 0x1b07c (getPlatformInstance(5) via JNI) — devuelve el string de
+ * version. En el port el valor es el versionName del APK original
+ * (adaptacion documentada). */
+const char *boot_get_platform_version(void)
+{
+    return "1.0.2";
 }

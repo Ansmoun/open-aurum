@@ -323,6 +323,13 @@ def set_touch_phone(v):
     return v & 0xff
 
 
+def get_platform_version():
+    # getPlatformVersion @0x1ce4c: getPlatformInstance(5) via JNI
+    # (movs r0,#5 + bl 0x1b07c); en el port es el versionName del APK
+    # (adaptacion documentada).
+    return "1.0.2"
+
+
 def is_portal_unit(idx):
     # isThisPortalUnit @0x5b804 (minimap.c): entrada (short)u[2] via ldrsh;
     # literal @0x5b848 = 0x10f (271). Las restas se comparan sin signo
@@ -1815,6 +1822,8 @@ def check(name, fn, env, extra=None):
         env.lines.append("ITTP %d" % set_touch_phone(0))
     elif fn == "itss":
         env.lines.append("ITSS 1")
+    elif fn == "gpv":
+        env.lines.append("GPV %s" % get_platform_version())
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -3092,6 +3101,9 @@ def main():
     #     isTouchScreenSupport @0x691a0 constante 1 (op itss).
     check("ittp_cero", "ittp", ComboEnv(), {})
     check("itss_uno", "itss", ComboEnv(), {})
+
+    # 86. getPlatformVersion @0x1ce4c (golden u90): op gpv.
+    check("gpv_uno", "gpv", ComboEnv(), {})
 
     print("---")
     if FAILS:

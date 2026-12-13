@@ -187,5 +187,27 @@ int main(void)
     rec("S11 qtt=%d gold=%d exptot=%d", g_qtt[60], g_gold, (int)g_exp_total, 0);
     rec("S11 alerts=%d emo=%d", g_alert_n, g_emo_calls, 0);
 
+    /* S12: sortArray @0x6bcd6 (ELF) directo: selection sort s16 con
+     * comparaciones firmadas (lsls/asrs #0x10 @0x6bcf6-c); mode 0
+     * ascendente (swap si *p > *q, ble @0x6bd00), 1 descendente (swap
+     * si *p < *q, bge @0x6bd32); mode fuera de 0/1 = no-op (bne pop
+     * @0x6bce0). Extremos: -32768/32767 y duplicados. */
+    {
+        short a[6];
+        a[0] = 3; a[1] = -1; a[2] = 32767; a[3] = -32768; a[4] = 0; a[5] = 3;
+        quest_sort_array(a, 6, 0);
+        rec("S12 asc=%d %d %d %d %d %d", a[0], a[1], a[2], a[3], a[4], a[5]);
+        a[0] = 3; a[1] = -1; a[2] = 32767; a[3] = -32768; a[4] = 0; a[5] = 3;
+        quest_sort_array(a, 6, 1);
+        rec("S12 desc=%d %d %d %d %d %d", a[0], a[1], a[2], a[3], a[4], a[5]);
+        a[0] = 7; a[1] = -2;
+        quest_sort_array(a, 1, 0);
+        rec("S12 uno=%d", a[0], 0, 0);
+        quest_sort_array(a, 0, 1);
+        rec("S12 vacio=%d", a[0], 0, 0);
+        quest_sort_array(a, 2, 5);
+        rec("S12 modo5=%d %d", a[0], a[1], 0);
+    }
+
     return 0;
 }

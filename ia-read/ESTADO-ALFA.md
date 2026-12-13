@@ -1,6 +1,17 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u89 COMPLETADA - golden setLocaleType @0x1cdb8
+Unidad actual: u90 COMPLETADA - golden directo sortArray @0x6bcd6
+(quest.c, ya porteada como quest_sort_array): escenario S12 nuevo en
+tests/quest_golden.c (asc/desc con extremos -32768/32767 y
+duplicados, n=1, n=0, mode 5 = no-op por bne pop @0x6bce0) + espejo
+1:1 en quest_test.py (selection sort s16 firmado, lsls/asrs #0x10).
+Golden getPlatformVersion @0x1ce4c: boot_get_platform_version nueva
+(getPlatformInstance(5) via JNI en el original; aqui versionName
+"1.0.2", adaptacion documentada) usada por drawGameTitle + op combo
+gpv + caso en combo_test.py (316 checks). Suite 0 FALLA; make all +
+make rayapp 0 warnings. Matriz: 546 portadas, 422 con golden (+2).
+
+Anterior: u89 COMPLETADA - golden setLocaleType @0x1cdb8
 (boot.c): funcion nueva boot_set_locale_type con strcmp EXACTO 1:1
 (ko_KR/ko->1, ja_JP/ja->2, resto 0; strings ELF 0x74beb-0x74bfa) -
 DESVIO corregido: el port viejo usaba strstr por substring ("kok" ->

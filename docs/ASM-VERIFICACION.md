@@ -52,10 +52,10 @@ Leyenda de verificación:
 | FORMATOS/MIDDLEWARE | 5 | 2 | 3 | 0 | 0 |
 | LIBC/COMPILADOR | 29 | 23 | 6 | 0 | 0 |
 | PLATAFORMA/PANTALLA | 5 | 5 | 0 | 0 | 0 |
-| UTIL/LOCALIZACION | 12 | 10 | 2 | 0 | 0 |
+| UTIL/LOCALIZACION | 12 | 12 | 0 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **420** | **126** | | **165** |
+| **TOTAL** | **546** | **422** | **124** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -716,7 +716,7 @@ Leyenda de verificación:
 | 0x1ad04 | 0x2ad04 | `memcpy` | atlas.c, cutscene.c, datfile.c … | 1:1+golden | popup_golden.c, popupdraw_golden.c, reward_golden.c, save_golden.c, shop_enckey_test.py, shop_fcdraw_test.py, unitstatus_golden.c |
 | 0x1ad10 | 0x2ad10 | `memset` | dialog.c, event.c, kill.c … | 1:1+golden | alert_golden.c, drop_golden.c, eventtime_golden.c, ingamemenu_golden.c, inventory_golden.c, item_set_golden.c, kill_golden.c, levelup_golden.c, popup_golden.c, popupdraw_golden.c, questbook_golden.c, questemoti_golden.c, questmenu_golden.c, reward_golden.c, save_golden.c, save_test.py, shop_fcdraw_test.py, skill_test.py, unitstatus_golden.c, zone_golden.c |
 | 0x1ad7c | 0x2ad7c | `printf` | main.c, zone.h | 1:1+golden | alert_golden.c, dlgkey_golden.c, drop_golden.c, eventtime_golden.c, ingamemenu_golden.c, inventory_golden.c, item_set_golden.c, keyevt_golden.c, kill_golden.c, levelup_golden.c, mapsweep_golden.c, popup_golden.c, popupdraw_golden.c, quest_golden.c, questbook_golden.c, questemoti_golden.c, question_golden.c, questmenu_golden.c, reward_golden.c, rng_golden.c, save_golden.c, save_test.py, settings_fix_test.c, shop_ccpop_test.py, shop_cipop_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, strhalf_golden.c, unitstatus_golden.c, zone_golden.c |
-| 0x1afc8 | 0x2afc8 | `select` | audio.h, rayapp.c | 1:1+golden | ingamemenu_golden.c, shop_a2_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_hforge_test.py |
+| 0x1afc8 | 0x2afc8 | `select` | audio.h, rayapp.c | 1:1+golden | ingamemenu_golden.c, quest_golden.c, quest_test.py, shop_a2_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_hforge_test.py |
 | 0x1ad34 | 0x2ad34 | `sprintf` | cutscene.c, cutscene.h, dialog.c … | 1:1+golden | save_test.py, shop_ccpop_test.py, shop_cipop_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, unitstatus_golden.c |
 | 0x1ada0 | 0x2ada0 | `srand48` | rayapp.c, rng.c, rng.h | 1:1+golden | reward_golden.c, rng_golden.c, rng_test.py |
 | 0x1ad1c | 0x2ad1c | `strcmp` | main.c, rayapp.c, stb_image.h | 1:1+golden | alert_golden.c, combo_test.py, drop_golden.c, eventtime_golden.c, ingamemenu_golden.c, inventory_golden.c, item_set_golden.c, keyevt_golden.c, kill_golden.c, popup_golden.c, popupdraw_golden.c, questbook_golden.c, questemoti_golden.c, question_golden.c, questmenu_golden.c, reward_golden.c, rng_golden.c, save_golden.c, strhalf_golden.c, unitstatus_golden.c, zone_golden.c |
@@ -742,7 +742,7 @@ Leyenda de verificación:
 |---|---|---|---|---|---|
 | 0x6bb80 | 0x7bb80 | `decideRunByRandomRate` | blade.c, boss.c, combat.c … | 1:1+golden | attack_test.py, blade_test.py, combo_test.py, rng_test.py |
 | 0x6c050 | 0x7c050 | `getCurrentMilliseconds` | eventtime.c, eventtime.h, question.h | 1:1+golden | eventtime_golden.c, eventtime_test.py |
-| 0x1ce4c | 0x2ce4c | `getPlatformVersion` | boot.c | 1:1 | - |
+| 0x1ce4c | 0x2ce4c | `getPlatformVersion` | boot.c | 1:1+golden | combo_test.py |
 | 0x6baf4 | 0x7baf4 | `getRandom` | boss.c, boss.h, bossanim.h … | 1:1+golden | attack_test.py, boss_test.py, combo_test.py, event_test.py, reward_golden.c, rng_test.py, save_golden.c, unitstatus_golden.c, zone_test.py |
 | 0x6bbd4 | 0x7bbd4 | `getfluctuantNumber` | reward.h, rng.h | 1:1+golden | attack_test.py, rng_test.py |
 | 0x6bc40 | 0x7bc40 | `mathCos` | skill.c, skill.h (u47) | 1:1+golden | attack_test.py |
@@ -751,7 +751,7 @@ Leyenda de verificación:
 | 0x1d4dc | 0x2d4dc | `setNoticeIndex` | popup.c, popup.h | 1:1+golden | combo_test.py |
 | 0x1d4fc | 0x2d4fc | `setNoticeTotalLineCount` | popup.c, popup.h | 1:1+golden | combo_test.py |
 | 0x6bd4a | 0x7bd4a | `shuffle` | skill.c, skill.h (u48) | 1:1+golden | attack_test.py |
-| 0x6bcd6 | 0x7bcd6 | `sortArray` | quest.c, quest.h | 1:1 | - |
+| 0x6bcd6 | 0x7bcd6 | `sortArray` | quest.c, quest.h | 1:1+golden | quest_golden.c, quest_test.py |
 
 ### OTROS
 

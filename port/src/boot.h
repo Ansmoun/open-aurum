@@ -87,4 +87,9 @@ void boot_set_touch_phone(int v);
 int boot_is_this_touch_phone(void);
 int boot_is_touch_screen_support(void);
 
+/* getPlatformVersion @0x1ce4c: getPlatformInstance(5) via JNI en el
+ * original; aqui devuelve el versionName del APK ("1.0.2",
+ * adaptacion documentada). drawGameTitle lo pinta en (5,5). */
+const char *boot_get_platform_version(void);
+
 #endif

@@ -1382,8 +1382,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo slt sltv=<str> (setLocaleType @0x1cdb8)\n"
                         "      %s <assets_root> combo stp stpv=<n> (setTouchPhone @0x691a4 + isThisTouchPhone @0x691b4)\n"
                         "      %s <assets_root> combo ittp (isThisTouchPhone @0x691b4, global a 0)\n"
-                        "      %s <assets_root> combo itss (isTouchScreenSupport @0x691a0)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo itss (isTouchScreenSupport @0x691a0)\n"
+                        "      %s <assets_root> combo gpv (getPlatformVersion @0x1ce4c)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -4400,6 +4401,9 @@ int main(int argc, char **argv)
         } else if (!strcmp(fn, "itss")) {
             /* itss: isTouchScreenSupport @0x691a0 (constante 1). */
             printf("ITSS %d\n", boot_is_touch_screen_support());
+        } else if (!strcmp(fn, "gpv")) {
+            /* gpv: getPlatformVersion @0x1ce4c (golden u90). */
+            printf("GPV %s\n", boot_get_platform_version());
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

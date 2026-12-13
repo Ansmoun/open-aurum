@@ -108,6 +108,24 @@ class Mirror:
             self.remove(qid)
         self.emo += 1
 
+    def sort_array(self, a, n, mode):
+        # sortArray @0x6bcd6 (ELF): selection sort s16 con comparaciones
+        # firmadas (lsls/asrs #0x10 @0x6bcf6-c); mode 0 ascendente (swap
+        # si *p > *q, ble @0x6bd00), 1 descendente (swap si *p < *q,
+        # bge @0x6bd32); mode fuera de 0/1 = no-op (bne pop @0x6bce0).
+        head = [s16(v) for v in a[:n]]
+        if mode == 0:
+            for i in range(n):
+                for j in range(i + 1, n):
+                    if head[i] > head[j]:
+                        head[i], head[j] = head[j], head[i]
+        elif mode == 1:
+            for i in range(n):
+                for j in range(i + 1, n):
+                    if head[i] < head[j]:
+                        head[i], head[j] = head[j], head[i]
+        return head + list(a[n:])
+
     def cutscene(self, qid, sub):
         if sub == 0:
             self.qtt[qid] = 3
@@ -125,6 +143,11 @@ class Mirror:
 def s32(v):
     v &= 0xFFFFFFFF
     return v - 0x100000000 if v >= 0x80000000 else v
+
+
+def s16(v):
+    v &= 0xFFFF
+    return v - 0x10000 if v >= 0x8000 else v
 
 
 def expected(m):
@@ -206,6 +229,16 @@ def expected(m):
     o.append("S11 qtt=%d gold=%d exptot=%d" % (
         m.qtt[60], m.gold, m.exp_total))
     o.append("S11 alerts=%d emo=%d" % (len(m.alerts), m.emo))
+
+    # S12: sortArray @0x6bcd6 directo (asc/desc/no-op + extremos).
+    base = [3, -1, 32767, -32768, 0, 3]
+    asc = m.sort_array(base, 6, 0)
+    o.append("S12 asc=%d %d %d %d %d %d" % tuple(asc))
+    desc = m.sort_array(base, 6, 1)
+    o.append("S12 desc=%d %d %d %d %d %d" % tuple(desc))
+    o.append("S12 uno=%d" % m.sort_array([7, -2], 1, 0)[0])
+    o.append("S12 vacio=%d" % m.sort_array([7, -2], 0, 1)[0])
+    o.append("S12 modo5=%d %d" % tuple(m.sort_array([7, -2], 2, 5)))
 
     return o
 

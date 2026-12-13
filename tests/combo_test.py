@@ -193,6 +193,14 @@ def get_weapon_style(idx):
     return s8(WEAPON_STYLE_TAB[b])
 
 
+def get_sort_index(idx, flag, tab):
+    # getSortIndex @0x630d4 (question.c): si flag @0x10673c != 0,
+    # idx = tabla u16 @0x11cb62[idx]; return (s16)idx.
+    if flag != 0:
+        idx = tab[idx]
+    return s16(idx & 0xffff)
+
+
 def item_count_plus_idx(buf, max_i, item_id):
     # itemCountPlusIdx @0x65144 (inventory.c): primer record con id ==
     # itemId y count (s16) <= 0x31; si agota, fallback fn_627ae con
@@ -278,6 +286,7 @@ class ComboEnv:
         self.eai_boss = -1             # boss_out del EnemyAIEnv
         self.sutbl = None              # skill_use_tbl (kinds; NULL = sin suk=)
         self.icpi_inv = bytearray(0x6a * 8)   # buffer inventario (op icpi)
+        self.gsi_tab = [0] * 0x100            # tabla sort u16 (op gsi)
         self.lines = []
 
     # --- record 0x1e0 del lider ---
@@ -1457,7 +1466,7 @@ def check(name, fn, env, extra=None):
         elif k in ("edx", "edy", "emode", "ex", "ey", "edir",
                    "epw", "eph", "echase", "eurange", "eualen",
                    "eumapid", "csize", "cscale", "sdir",
-                   "imax", "iid", "iwsid"):
+                   "imax", "iid", "iwsid", "gidx", "gflag"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1478,6 +1487,12 @@ def check(name, fn, env, extra=None):
             raw = bytes.fromhex(v)
             env.icpi_inv[:len(raw)] = raw
             cli_args.append("iinv=" + v)
+        elif k == "gtab":
+            env.gsi_tab = [0] * 0x100
+            raw = bytes.fromhex(v)
+            for j in range(len(raw) // 2):
+                env.gsi_tab[j] = struct.unpack_from("<H", raw, j * 2)[0]
+            cli_args.append("gtab=" + v)
         elif k == "irec":
             items = v if isinstance(v, list) else [v]
             for item in items:
@@ -1604,6 +1619,9 @@ def check(name, fn, env, extra=None):
             env.icpi_inv, extra["imax"], extra["iid"]))
     elif fn == "iws":
         env.lines.append("IWS %d" % get_weapon_style(extra["iwsid"]))
+    elif fn == "gsi":
+        env.lines.append("GSI %d" % get_sort_index(
+            extra["gidx"], extra.get("gflag", 0), env.gsi_tab))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -2705,6 +2723,21 @@ def main():
     check("iws_neg1", "iws", ComboEnv(), {"iwsid": -1})
     check("iws_neg56", "iws", ComboEnv(), {"iwsid": -56})
     check("iws_5", "iws", ComboEnv(), {"iwsid": 5})
+
+    # 74. getSortIndex @0x630d4 (golden u80): op gsi. flag @0x10673c
+    #     != 0 -> idx = tabla u16 @0x11cb62[idx]; return (s16)idx.
+    check("gsi_flag0", "gsi", ComboEnv(), {"gidx": 5, "gflag": 0})
+    check("gsi_flag0_neg", "gsi", ComboEnv(), {"gidx": -3, "gflag": 0})
+    check("gsi_tab_hit", "gsi", ComboEnv(),
+          {"gidx": 1, "gflag": 1, "gtab": "0a0014001e00"})
+    check("gsi_idx0", "gsi", ComboEnv(),
+          {"gidx": 0, "gflag": 1, "gtab": "2cee"})
+    check("gsi_tab_corta", "gsi", ComboEnv(),
+          {"gidx": 2, "gflag": 1, "gtab": "0a001400"})
+    check("gsi_flag_ff", "gsi", ComboEnv(),
+          {"gidx": 3, "gflag": 0xff, "gtab": "0100020003000400"})
+    check("gsi_s16max", "gsi", ComboEnv(), {"gidx": 32767, "gflag": 0})
+    check("gsi_sin_tab", "gsi", ComboEnv(), {"gidx": 7, "gflag": 1})
 
     print("---")
     if FAILS:

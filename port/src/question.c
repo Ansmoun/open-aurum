@@ -95,3 +95,19 @@ int question_cash_pay_key(const QuestionEnv *env)
     }
     return 0;                                    /* 0x20498 */
 }
+
+unsigned char question_sort_flag;        /* 0x10673c (GOT 0x7934c) */
+unsigned short question_sort_tab[0x100]; /* 0x11cb62 (GOT 0x79d6c) */
+
+/* getSortIndex @0x630d4 (ELF, Thumb, verificado con capstone):
+ *   r3 = *(GOT 0x7934c) = 0x10673c; if (*(u8*)0x10673c != 0) {
+ *       r3 = *(GOT 0x79d6c) = 0x11cb62 (tabla u16 en .bss)
+ *       idx = *(u16*)(0x11cb62 + idx*2)   (lsls #1 @0x630e2 + ldrh)
+ *   }
+ *   return (s16)idx. */
+int question_get_sort_index(int idx)
+{
+    if (question_sort_flag != 0)
+        idx = question_sort_tab[idx];
+    return (short)idx;
+}

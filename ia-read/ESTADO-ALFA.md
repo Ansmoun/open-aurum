@@ -1,6 +1,16 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u79 COMPLETADA - port getItemWeaponStyle @0x638c0
+Unidad actual: u80 COMPLETADA - port getSortIndex @0x630d4
+(question.c): funcion nueva question_get_sort_index 1:1 (si flag
+@0x10673c (GOT 0x7934c) != 0, idx = tabla u16 @0x11cb62 (GOT
+0x79d6c, .bss)[idx]; return (s16)idx) + externs de los globals .bss
+en question.h + op combo gsi (gidx=/gflag=/gtab=) en main.c + 8
+casos en tests/combo_test.py (227 checks). Nota: add r3,pc (0x44xx)
+NO alinea el PC - slot real 0x7934c; con Align(PC,4) da un slot
+impar falso (0x7934a). Suite completa 0 FALLA; make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 402 con golden (+1).
+
+Anterior: u79 COMPLETADA - port getItemWeaponStyle @0x638c0
 (item.c): funcion nueva item_get_weapon_style 1:1 ((s8)id; si
 (u8)(s8)id > 9 -> -1; si no WEAPON_STYLE_TAB[id], tabla de 10 bytes
 @0x77a04 verificada con elfread: 0,0,0,0,1,1,1,2,2,3) + declaracion

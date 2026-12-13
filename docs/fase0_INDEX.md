@@ -1,0 +1,97 @@
+# Fase 0 — INDICE maestro de matrices (BRAVO)
+
+Registro unico de navegacion de la Fase 0 (metodologia del admin
+2026-12-12): por cada matriz, subsistema, funciones verificadas y canal
+de publicacion. **El binario manda; las matrices son el registro**
+(SUBSISTEMAS.md conserva rotulacion FALTANTE vieja — doc rot, ver canal
+#159). Generado por BRAVO, 2026-12-13, tras barrido de auditoria
+(canal #168).
+
+## 1. Estado global
+
+- Mapa FALTANTE de `ia-read/SUBSISTEMAS.md`: **441 funciones** en 1025
+  filas catalogadas — **441/441 cubiertas por matrices** (416 casan por
+  nombre, 25 de PAPERDOLL por tabla de patron generico re-verificadas
+  25/25 con `tools/fase0_verify.py`, canal #168).
+- Numero canonico de la Fase 0: **441**. Los contadores incrementales
+  del canal pueden diferir por los 2 duplicados detectados (ver §3).
+- Subsistemas con 0 FALTANTE (ya 100% en el mapa): RENDER GL/GRP (138),
+  PUENTE JNI/ANDROID (50), FORMATOS/MIDDLEWARE (31), LIBC (124),
+  PLATAFORMA/PANTALLA (12), UTIL/LOCALIZACION (35), RED/CASH-OMITIDA
+  (165, decision Ansmoun — sin verificacion ASM exigible).
+
+## 2. Matrices por subsistema
+
+| Subsistema | Matriz | Fns | Unidad/canal | Carril |
+|---|---|---:|---|---|
+| AUDIO/VIBRACION | fase0_audio_vibracion.md | 14 | previa | B2 |
+| BOOT/MENU/FLUJO + DUNGEONS + CARGA IMGS + OTROS | fase0_boot_dungeons_otros.md | 16 | previa | B2 |
+| BOSS | fase0_boss_insumo_alfa.md | 3 | u54 / #165 | INSUMO para-ALFA |
+| BUFFS | fase0_buffs_insumo_alfa.md | 17 | u53 / #163 | INSUMO para-ALFA |
+| COMBATE/SKILLS | fase0_combate_skills_insumo_alfa.md | 59 | u52 / #162 | INSUMO para-ALFA |
+| EFECTOS/PARTICULAS | fase0_efectos_particulas.md | 25 | u46 / #153 | B2 |
+| EMOTICONES + MASCOTAS (PET) | fase0_emoticones_mascotas.md | 5 | previa | B2 |
+| EVENTOS/CUTSCENE/DIALOGO/QUEST | fase0_eventos_cutscene.md | 17 | previa | B2 |
+| FORJA | fase0_forja.md | 11 | u50 / #159 | B2 |
+| HUD/UI COMUN | fase0_hud_ui_comun.md | 24 | previa | B2 |
+| INPUT (TOUCH/KEY/PAD) | fase0_input.md | 13 | previa | B2 |
+| INVENTARIO/EQUIPO | fase0_inventario_equipo.md | 20 | u32 / #133 | B2 |
+| ITEMS (DB/INTERFAZ) | fase0_items_db_interfaz.md (canonica) + fase0_items.md (duplicada, ver §3) | 27 | u33/#135 y u49/#158 | B2 |
+| LOOP PRINCIPAL/JUEGO | fase0_loop_principal.md | 13 | previa | B2 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | fase0_mapa_movimiento.md | 21 | u47 / #154 | B2 |
+| MENU IN-GAME | fase0_menu_ingame.md | 16 | previa | B2 |
+| PAPERDOLL — capas | fase0_paperdoll_capas.md | 51 | previa | B2 |
+| PAPERDOLL — efectos/objetos | fase0_paperdoll_efectos.md | 14 | previa | B2 |
+| QUICKSLOTS | fase0_quickslots.md | 10 | previa | B2 |
+| SAVE/LOAD/DATOS | fase0_save_load_datos_insumo_alfa.md | 17 | u55 / #166 | INSUMO para-ALFA |
+| TEXTO/FUENTE | fase0_texto_fuente.md | 8 | previa | B2 |
+| TIENDA/ALQUIMIA/CRAFT | fase0_tienda_alquimia_craft.md | 9 | u51 / #160 | B2 |
+| UNIDADES/PROGRESION | fase0_unidades_progresion.md | 35 | u48 / #156 | B2 |
+| **TOTAL** | 23 matrices | **441** | | |
+
+Decodificaciones manuales de jumptables (complemento, no suman
+funciones nuevas):
+
+| Doc | Contenido |
+|---|---|
+| fase0_gamemenupaint_jt.md | jumptable de gameMenuPaint (@0x520d6 INDEX) |
+| fase0_handlepressbutton_jt.md | jumptable de handlePressButton (@0x447a8 INDEX) |
+| fase0_forja.md §2 | jumptable de handleForge (u50, tabla u16 @0x41d4a) |
+| fase0_boss_insumo_alfa.md §2 | jumptable de initEventBoss (u54, tabla u8 @0x5bd80) |
+| fase0_save_load_datos_insumo_alfa.md §2 | jumptables de makeDataPacket (u16 @0x20928) y handleReadData (u16 @0x213e8), u55 |
+
+## 3. Duplicados detectados por la auditoria (no eliminar; registro)
+
+1. **ITEMS (27)**: `fase0_items.md` (u33, canal #135) y
+   `fase0_items_db_interfaz.md` (u49, canal #158) cubren LA MISMA lista
+   de 27 funciones (listas de nombres identicas, verificado por diff).
+   Canonica sugerida para ALFA/COORD: cualquiera de las dos; el
+   contenido de u49 incorpora las notas de dependencia corregidas en
+   u50 (#159). El contador historico del canal conto este lote 2 veces.
+2. **INVENTARIO/EQUIPO (20)**: matriz unica (u32, #133); en u50 se
+   publico correccion de notas (#159) sin duplicar matriz. Sin impacto
+   en el conteo.
+
+## 4. Insumos pendientes de decision de COORD (canal #166/#167)
+
+- Confirmar lane ALFA: COMBATE/SKILLS (59), BUFFS (17), BOSS (3),
+  SAVE (17) — BRAVO solo produce matrices, sin port.
+- Tratamiento del bloque RED de SAVE (7 funciones: handleReadData,
+  handleReadData1, makeDataPacket, makeDataPacket1,
+  makeRecoverySaveData, setSendSaveData, setSecurityKey): omision o
+  sustitucion minima, misma regla que requestPurchase (RED/CASH-OMITIDA).
+
+## 5. Comando de auditoria (reproducible)
+
+```
+$ python3 - <<'EOF'
+import re, glob
+txt = open('ia-read/SUBSISTEMAS.md', encoding='utf-8').read()
+rows = re.findall(r'\|\s*0x[0-9a-f]+\s*\|\s*0x[0-9a-f]+\s*\|\s*`(\w+)`\s*\|\s*(\w+)\s*\|', txt)
+falt = [n for n, st in rows if st == 'FALTANTE']
+corpus = ''.join(open(f, encoding='utf-8').read() for f in glob.glob('docs/fase0_*.md'))
+print(len(falt), sum(1 for n in falt if n in corpus))
+EOF
+# salida esperada: 441 <cubiertas>; las 25 de paperdoll casan via
+# fase0_paperdoll_capas.md (tabla de patron, no nombres sueltos)
+```

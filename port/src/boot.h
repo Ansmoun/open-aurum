@@ -74,6 +74,15 @@ void boot_golden_run_load(const char *assets_root, int load_type, int frames,
  * logoAlpha" por frame. */
 void boot_golden_run_logo(const char *assets_root, int load_type, int frames);
 
+/* Golden CLI de startGameInit @0x32934 / setLocaleType @0x1cdb8 (golden
+ * u96): fija LANG (NULL = unsetenv) y corre boot_init. Una linea "INIT
+ * locale menuStatus playStatus paso total tmpW tmpH logoStatus
+ * logoAlpha"; locale via boot_set_locale_type (strcmp exacto contra
+ * "ko_KR"/"ko" -> 1, "ja_JP"/"ja" -> 2, resto 0; strings ELF
+ * 0x74beb-0x74bfa); menuStatus 1 (violencia, img/open/open_3.png) si
+ * locale 1, 4 (logo OddyArts, img/tmp/logo2.png) en el resto. */
+void boot_golden_run_init(const char *assets_root, const char *lang);
+
 /* setProcessTime @0x61d9c: guarda el reloj 64-bit del sistema (en el
  * original bl 0x6c050; el port lo recibe como argumento) en rec[0]=lo,
  * rec[1]=hi (record via GOT 0x795d8). getProcessTime @0x61db4: resta

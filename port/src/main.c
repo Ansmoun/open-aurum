@@ -1362,6 +1362,7 @@ int main(int argc, char **argv)
                         "      %s <assets_root> loadstatus <w> <h> <paso> <total> <out.ppm> (drawLoadStatus @0x32a00)\n"
                         "      %s <assets_root> bootrun <loadType> <frames> [confirm_at] (setLoadType @0x32884 + updateLoad @0x32b90)\n"
                         "      %s <assets_root> bootlogo <loadType> <frames> (handleLogo @0x38db4 via drawViolence/drawOddyArtsLogo)\n"
+                        "      %s <assets_root> bootinit <lang|-> (startGameInit @0x32934 / setLocaleType @0x1cdb8)\n"
                         "      %s <assets_root> combo rdstr rcnt=<n> rbuf=<hex> [rpos=<n>] (readDataString @0x59c60)\n"
                         "      %s <assets_root> combo gadl gbuf=<hex> gcap=<n> (getArrayDataLength @0x55d30)\n"
                         "      %s <assets_root> combo eupd [eurange=<n>] [eualen=<n>] [eumapid=<n>] [eumap=<hex>] (updateEnemyUnitCommon @0x64260)\n"
@@ -1391,7 +1392,7 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo sdiy2 sdiy2v=<n> (setDrawItemInfoStartY2 @0x2cba0)\n"
                         "      %s <assets_root> combo gisi gisiv=<n> (getItemSelectIndex @0x28324)\n"
                         "      %s <assets_root> combo sbidx sbidxv=<n> (setButtonInfoIndex @0x29b5c)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -1991,6 +1992,18 @@ int main(int argc, char **argv)
             return 2;
         }
         boot_golden_run_logo(root, atoi(argv[3]), atoi(argv[4]));
+        return 0;
+    }
+    if (!strcmp(argv[2], "bootinit")) {
+        /* bootinit <lang|-> - golden de startGameInit @0x32934 /
+         * setLocaleType @0x1cdb8 (u96): LANG = <lang> (o unset con -),
+         * boot_init; linea INIT locale/menu/play/paso/total/tmp con el
+         * PNG del estado (open_3.png en estado 1, logo2.png en estado 4). */
+        if (argc < 4) {
+            fprintf(stderr, "bootinit necesita <lang|->\n");
+            return 2;
+        }
+        boot_golden_run_init(root, strcmp(argv[3], "-") ? argv[3] : NULL);
         return 0;
     }
     if (!strcmp(argv[2], "objanim")) {

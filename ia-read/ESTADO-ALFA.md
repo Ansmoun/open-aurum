@@ -1,6 +1,22 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u95 COMPLETADA - golden handleLogo @0x38db4 (boot.c,
+Unidad actual: u96 COMPLETADA - golden startGameInit @0x32934 /
+setLocaleType @0x1cdb8 (boot.c, ya porteadas): strcmp exacto
+verificado contra el binario ("ko_KR" @0x74beb / "ko" @0x74bf1 -> 1,
+"ja_JP" @0x74bf4 / "ja" @0x74bfa -> 2, resto 0, sensible a
+mayusculas) + setGameStatusGameMenu(locale==1 ? 1 : 4) +
+setGamePlayStatus(1). Modo CLI nuevo bootinit <lang|->: linea INIT
+locale menuStatus playStatus paso total tmpW tmpH logoStatus
+logoAlpha (el mirror comprueba con PIL que el PNG cargado es el del
+estado: open_3.png en estado 1, logo2.png en estado 4). Override del
+lang por argumento (boot_golden_lang estatico, sin mutar el entorno;
+el Makefile es del COORD). Espejo independiente
+tests/bootinit_test.py (9 casos: ko_KR/ko/ja_JP/ja/es_ES/en_US/KO/
+ko_kr/sin LANG). Suite completa 88 tests 0 FALLA; make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 441 con golden (+2:
+startGameInit, setLocaleType).
+
+Anterior: u95 COMPLETADA - golden handleLogo @0x38db4 (boot.c,
 ya porteada): maquina de estados del logo verificada 1:1 (status 0
 fade-in +0xf hasta 0xff -> status 1 + setProcessTime; status 1 hold
 getProcessTime @0x61db4; status 2 fade-out -0xf, alpha < 1 -> 0 +
@@ -24,7 +40,7 @@ Cadena de inventario inspeccionada en u95: removeItemFromInvenUseIdx
 getShopType @0x62930 y arrastra 0x62d60 (~0x220 bytes, 3 tablas) y
 0x28548; sigue PENDIENTE.
 
-Anterior: u94 COMPLETADA - golden boot_confirm (gameTitleKey
+Anterior (2): u94 COMPLETADA - golden boot_confirm (gameTitleKey
 @0x2a4ac / gameTitleTouch @0x2a4d0, ya porteadas consolidadas en
 boot_confirm): verificacion contra el binario de las dos entradas
 (gameTitleKey: byte 0 del record 0x1066f8 / GOT 0x79254 != 0 ->

@@ -404,6 +404,35 @@ void boot_golden_run_logo(const char *assets_root, int load_type, int frames)
     canvas_free(vp);
 }
 
+/* Golden CLI de startGameInit @0x32934 / setLocaleType @0x1cdb8 (golden
+ * u96): parte observable del Boot. boot_init ya corre setLocaleType
+ * sobre LANG; aqui el lang viene como argumento (override, sin mutar
+ * el entorno del proceso). */
+static const char *boot_golden_lang;
+
+void boot_golden_run_init(const char *assets_root, const char *lang)
+{
+    Canvas *vp = canvas_new(1, 1);
+    UiTextList text;
+    Boot *b;
+    int locale;
+    uitext_clear(&text);
+    boot_golden_lang = lang;
+    b = boot_init(assets_root, NULL);
+    if (!b) {
+        printf("ERR boot_init\n");
+        canvas_free(vp);
+        return;
+    }
+    locale = boot_set_locale_type(lang ? lang : "");
+    printf("INIT %d %d %d %d %d %d %d %d %d\n", locale, b->game_menu_status,
+           b->game_play_status, b->paso, b->total, b->tmp_w, b->tmp_h,
+           boot_get_logo_status(&b->logo_status), b->logo_alpha);
+    boot_free(b);
+    canvas_free(vp);
+    boot_golden_lang = NULL;
+}
+
 /* drawGameTitle @0x38ee0: fases sobre el counter 0x10ede8. */
 static void draw_game_title(Boot *b, Canvas *vp, UiTextList *text)
 {
@@ -562,7 +591,7 @@ Boot *boot_init(const char *assets_root, Audio *audio)
      * ko_KR/ko->1, ja_JP/ja->2, resto->0 — strings en .rodata ELF
      * 0x74beb-0x74bfa); locale via JNI en el original (getPlatformInstance
      * @0x1cdac -> bl 0x1b07c(0)), aqui LANG (adaptacion documentada). */
-    lang = getenv("LANG");
+    lang = boot_golden_lang ? boot_golden_lang : getenv("LANG");
     if (lang)
         locale = boot_set_locale_type(lang);
     /* locale 1 -> estado 1 (violencia); resto -> estado 4 (logo OddyArts). */

@@ -1,6 +1,25 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u96 COMPLETADA - golden startGameInit @0x32934 /
+Unidad actual: u97 COMPLETADA - port real + golden de la cadena touch
+del popup base: totalPopupTouch @0x27a78 (ready -> return; tx/ty de
+record[0]/[4]; hit test @0x22fac closePointToRect rect inclusivo con
+signo sobre area[0x18/0x1c/0x30/0x34]; pressTouchKeyEvent @0x22f88
+-> key -5 con flag 0x1066b4 / arg 0x10edf1, solo si flag==0) y
+readyTouchPress @0x22d60 = record[0x10] != 0 (subs r3,r0,#1 + sbcs
+r0,r0,r3 @0x22d68..c). En PopupDrawEnv se sustituye el callback
+total_popup_touch por los 3 campos reales (touch_record/touch_key_flag/
+touch_key_arg) y popupdraw_tail() llama popupdraw_total_touch(). Op
+CLI nueva ptouch <ready> <tx> <ty> <zx> <zy> <zw> <zh> [flag] [arg].
+Espejos: tests/ptouch_test.py (14 casos: ready, fuera de zona,
+bordes inclusivos, rect negativo, flag preset) y popupdraw_test.py
+ampliado (23 checks, casos S21-S23 con la cadena real en el mirror).
+Correccion documental: docstring de bootconfirm_test.py (el canal
+#175 decia == 1; el binario hace byte != 0; el observable de u94 no
+cambia). Suite completa 89 tests 0 FALLA; make all + make rayapp 0
+warnings. Matriz: 546 portadas, 443 con golden (+2: totalPopupTouch,
+pressTouchKeyEvent).
+
+Anterior: u96 COMPLETADA - golden startGameInit @0x32934 /
 setLocaleType @0x1cdb8 (boot.c, ya porteadas): strcmp exacto
 verificado contra el binario ("ko_KR" @0x74beb / "ko" @0x74bf1 -> 1,
 "ja_JP" @0x74bf4 / "ja" @0x74bfa -> 2, resto 0, sensible a
@@ -16,7 +35,7 @@ ko_kr/sin LANG). Suite completa 88 tests 0 FALLA; make all + make
 rayapp 0 warnings. Matriz: 546 portadas, 441 con golden (+2:
 startGameInit, setLocaleType).
 
-Anterior: u95 COMPLETADA - golden handleLogo @0x38db4 (boot.c,
+Anterior (2): u95 COMPLETADA - golden handleLogo @0x38db4 (boot.c,
 ya porteada): maquina de estados del logo verificada 1:1 (status 0
 fade-in +0xf hasta 0xff -> status 1 + setProcessTime; status 1 hold
 getProcessTime @0x61db4; status 2 fade-out -0xf, alpha < 1 -> 0 +
@@ -40,7 +59,7 @@ Cadena de inventario inspeccionada en u95: removeItemFromInvenUseIdx
 getShopType @0x62930 y arrastra 0x62d60 (~0x220 bytes, 3 tablas) y
 0x28548; sigue PENDIENTE.
 
-Anterior (2): u94 COMPLETADA - golden boot_confirm (gameTitleKey
+Anterior (3): u94 COMPLETADA - golden boot_confirm (gameTitleKey
 @0x2a4ac / gameTitleTouch @0x2a4d0, ya porteadas consolidadas en
 boot_confirm): verificacion contra el binario de las dos entradas
 (gameTitleKey: byte 0 del record 0x1066f8 / GOT 0x79254 != 0 ->

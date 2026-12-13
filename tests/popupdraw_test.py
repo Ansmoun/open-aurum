@@ -28,6 +28,9 @@ def s8(v):
 class Mirror:
     def __init__(self):
         self.area = [0] * 14
+        self.touchrec = [0] * 0x11   # record 0x1066d0 (u97)
+        self.tflag = 0               # 0x1066b4
+        self.targ = 0                # 0x10edf1
         self.p2 = 0
         self.p4 = 0
         self.half = 0
@@ -144,7 +147,16 @@ class Mirror:
         return 0
 
     def tail(self):
-        self.log.append("t")
+        # totalPopupTouch @0x27a78 con la cadena real (u97):
+        # readyTouchPress @0x22d60 -> hit @0x22fac -> pressTouchKeyEvent
+        # @0x22f88 (flag 0, key -5).
+        if self.touchrec[0x10] == 0:
+            tx = int.from_bytes(bytes(self.touchrec[0:4]), 'little', signed=True)
+            ty = int.from_bytes(bytes(self.touchrec[4:8]), 'little', signed=True)
+            a = self.area
+            if a[6] <= tx <= a[6] + a[12] and a[7] <= ty <= a[7] + a[13]:
+                if self.tflag == 0:
+                    self.tflag, self.targ = 1, -5
         return self.total_key()
 
     def base(self):
@@ -198,6 +210,18 @@ class Mirror:
             self.flag = int(tokens[1], 0) & 0xFF
         elif c == "keyv":
             self.key = int(tokens[1], 0)
+        elif c == "tready":
+            self.touchrec[0x10] = int(tokens[1], 0) & 0xFF
+        elif c == "treci":
+            o = int(tokens[1], 0)
+            v = int(tokens[2], 0)
+            self.touchrec[o:o + 4] = list(v.to_bytes(4, 'little', signed=True))
+        elif c == "tflag":
+            self.tflag = int(tokens[1], 0) & 0xFF
+        elif c == "targ":
+            self.targ = int(tokens[1], 0)
+        elif c == "tdump":
+            self.out.append("tf=%d ta=%d" % (self.tflag, self.targ))
         elif c == "ptype":
             self.ptype = int(tokens[1], 0)
         elif c == "procscr":
@@ -399,6 +423,38 @@ def main():
     ok = run_case("proc_notext", ["procscr 0x140 0x1e0",
                                   "procpop -- 0",
                                   "procpop -- 1"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S21 (u97): totalPopupTouch via base t=1: hit centro -> tflag 1,
+    # targ -5; tdump visible.
+    ok = run_case("touch_hit", base + [
+        "ptype 1", "flag 0", "half 3",
+        "treci 0 5", "treci 4 5",
+        "setarea 6 0", "setarea 7 0", "setarea 12 10", "setarea 13 10",
+        "base", "tdump"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S22 (u97): ready (trec[0x10] != 0) -> sin efecto.
+    ok = run_case("touch_ready", base + [
+        "ptype 1", "flag 0", "half 3",
+        "tready 1", "treci 0 5", "treci 4 5",
+        "setarea 6 0", "setarea 7 0", "setarea 12 10", "setarea 13 10",
+        "base", "tdump"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S23 (u97): fuera de zona (x > zx+w) + borde inclusivo (tx == zx+w)
+    # y flag pre-fijado (arg intacto).
+    ok = run_case("touch_out_border", base + [
+        "ptype 1", "flag 0", "half 3",
+        "treci 0 11", "treci 4 5",
+        "setarea 6 0", "setarea 7 0", "setarea 12 10", "setarea 13 10",
+        "base", "tdump",
+        "tflag 0", "targ 0", "treci 0 10", "base", "tdump",
+        "tflag 0", "targ 0", "treci 0 5", "tflag 1", "targ 42",
+        "base", "tdump"], Mirror(), checks)
     if not ok:
         return 1
 

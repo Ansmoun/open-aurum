@@ -38,6 +38,7 @@
 #include "boot.h"
 #include "grp.h"
 #include "popup.h"
+#include "popupdraw.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <sys/mman.h>
@@ -1363,6 +1364,7 @@ int main(int argc, char **argv)
                         "      %s <assets_root> bootrun <loadType> <frames> [confirm_at] (setLoadType @0x32884 + updateLoad @0x32b90)\n"
                         "      %s <assets_root> bootlogo <loadType> <frames> (handleLogo @0x38db4 via drawViolence/drawOddyArtsLogo)\n"
                         "      %s <assets_root> bootinit <lang|-> (startGameInit @0x32934 / setLocaleType @0x1cdb8)\n"
+                        "      %s <assets_root> ptouch <ready> <tx> <ty> <zx> <zy> <zw> <zh> [flag] [arg] (totalPopupTouch @0x27a78)\n"
                         "      %s <assets_root> combo rdstr rcnt=<n> rbuf=<hex> [rpos=<n>] (readDataString @0x59c60)\n"
                         "      %s <assets_root> combo gadl gbuf=<hex> gcap=<n> (getArrayDataLength @0x55d30)\n"
                         "      %s <assets_root> combo eupd [eurange=<n>] [eualen=<n>] [eumapid=<n>] [eumap=<hex>] (updateEnemyUnitCommon @0x64260)\n"
@@ -1392,7 +1394,7 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo sdiy2 sdiy2v=<n> (setDrawItemInfoStartY2 @0x2cba0)\n"
                         "      %s <assets_root> combo gisi gisiv=<n> (getItemSelectIndex @0x28324)\n"
                         "      %s <assets_root> combo sbidx sbidxv=<n> (setButtonInfoIndex @0x29b5c)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -1992,6 +1994,44 @@ int main(int argc, char **argv)
             return 2;
         }
         boot_golden_run_logo(root, atoi(argv[3]), atoi(argv[4]));
+        return 0;
+    }
+    if (!strcmp(argv[2], "ptouch")) {
+        /* ptouch <ready> <tx> <ty> <zx> <zy> <zw> <zh> [flag] [arg]
+         * - totalPopupTouch @0x27a78 (u97): readyTouchPress @0x22d60
+         *   (record 0x1066d0 byte[0x10]), hit @0x22fac (rect area[0x18/
+         *   0x1c/0x30/0x34] inclusivo) y pressTouchKeyEvent @0x22f88
+         *   (flag 0x1066b4 / arg 0x10edf1, key -5). */
+        if (argc < 9) {
+            fprintf(stderr, "ptouch necesita <ready> <tx> <ty> <zx> <zy> <zw> <zh>\n");
+            return 2;
+        }
+        {
+            static unsigned char rec[0x11];
+            static unsigned char area[0x38];
+            static unsigned char flag;
+            static int arg;
+            PopupDrawEnv env;
+            int ready = atoi(argv[3]);
+            memset(&env, 0, sizeof env);
+            memset(rec, 0, sizeof rec);
+            memset(area, 0, sizeof area);
+            rec[0x10] = (unsigned char)ready;
+            *(int *)(rec) = atoi(argv[4]);
+            *((int *)(rec) + 1) = atoi(argv[5]);
+            *(int *)(area + 0x18) = atoi(argv[6]);
+            *(int *)(area + 0x1c) = atoi(argv[7]);
+            *(int *)(area + 0x30) = atoi(argv[8]);
+            *(int *)(area + 0x34) = atoi(argv[9]);
+            flag = (argc > 10) ? (unsigned char)atoi(argv[10]) : 0;
+            arg = (argc > 11) ? atoi(argv[11]) : 0;
+            env.area = area;
+            env.touch_record = rec;
+            env.touch_key_flag = &flag;
+            env.touch_key_arg = &arg;
+            popupdraw_total_touch(&env);
+            printf("PTOUCH flag=%d arg=%d\n", flag, arg);
+        }
         return 0;
     }
     if (!strcmp(argv[2], "bootinit")) {

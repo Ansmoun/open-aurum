@@ -72,8 +72,14 @@ typedef struct PopupDrawEnv {
     const int *key_global;            /* *(GOT 0x79258) = 0x1066f4 */
     int (*get_popup_type)(void);      /* getPopupType @0x277c8 */
     void (*set_popup_type)(int type); /* setPopupType @0x29e14 */
-    void (*total_popup_touch)(void);  /* totalPopupTouch @0x27a78
-                                       * (touch engine pendiente) */
+    /* totalPopupTouch @0x27a78 (u97, port real de la cadena):
+     *   touch record *(GOT 0x7932c) = 0x1066d0 (x = [0], y = [4],
+     *   ready = byte[0x10]);
+     *   pressTouchKeyEvent @0x22f88: flag *(GOT 0x79248) = 0x1066b4,
+     *   arg *(GOT 0x7925c) = 0x10edf1. */
+    const unsigned char *touch_record;
+    unsigned char *touch_key_flag;
+    int *touch_key_arg;
     /* drawProcessingPopup @0x27c34 */
     const int *screen_a;              /* **(0x79210) -> 0x1ec188 */
     const int *screen_b;              /* **(0x79214) -> 0x1ec184 */
@@ -81,6 +87,14 @@ typedef struct PopupDrawEnv {
     void (*draw_processing_ani)(int x, int y);
                                       /* drawProcessingAni bl 0x61c98 */
 } PopupDrawEnv;
+
+/* readyTouchPress @0x22d60: (record[0x10] != 0) (subs+sbcs @0x22d68..c). */
+int popupdraw_touch_ready(const unsigned char *rec);
+
+/* totalPopupTouch @0x27a78: if (!readyTouchPress(record) &&
+ * hit(record.x, record.y, area[0x18], area[0x1c], area[0x30],
+ * area[0x34])) pressTouchKeyEvent(-5) (rsbs @0x27aa6). */
+void popupdraw_total_touch(const PopupDrawEnv *env);
 
 /* drawSimplePopup @0x278b8. */
 void popupdraw_simple(const PopupDrawEnv *env);

@@ -34,10 +34,10 @@ Leyenda de verificación:
 | ITEMS (DB/INTERFAZ) | 19 | 18 | 1 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
-| EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 30 | 9 | 17 | 0 |
+| EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 31 | 8 | 17 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 25 | 24 | 1 | 22 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 13 | 11 | 2 | 74 | 0 |
-| HUD/UI COMUN | 34 | 27 | 7 | 24 | 0 |
+| HUD/UI COMUN | 34 | 28 | 6 | 24 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 8 | 5 | 3 | 13 | 0 |
 | LOOP PRINCIPAL/JUEGO | 27 | 15 | 12 | 13 | 0 |
 | BOOT/MENU/FLUJO | 8 | 4 | 4 | 6 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 12 | 0 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **546** | **441** | **105** | | **165** |
+| **TOTAL** | **546** | **443** | **103** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -408,12 +408,12 @@ Leyenda de verificación:
 | 0x2779c | 0x3779c | `getEventPlayTime` | eventtime.c, eventtime.h, shop.c | 1:1+golden | eventtime_golden.c, eventtime_test.py |
 | 0x277ac | 0x377ac | `getEventTotalPlayTime` | eventtime.c, eventtime.h | 1:1+golden | eventtime_golden.c, eventtime_test.py |
 | 0x29910 | 0x39910 | `getQuestList` | quest.h, questbook.c, questbook.h | 1:1+golden | questbook_golden.c, questbook_test.py |
-| 0x22e24 | 0x32e24 | `getTouchEvent` | ingamemenu.c, ingamemenu.h, popup.h … | 1:1+golden | shop_enctouch_test.py, shop_fctouch_test.py, shop_fetouch_test.py, shop_mtouch_test.py, shop_stouch_test.py |
+| 0x22e24 | 0x32e24 | `getTouchEvent` | ingamemenu.c, ingamemenu.h, popup.h … | 1:1+golden | ptouch_test.py, shop_enctouch_test.py, shop_fctouch_test.py, shop_fetouch_test.py, shop_mtouch_test.py, shop_stouch_test.py |
 | 0x2b050 | 0x3b050 | `leftRightQuestionPopupKey` | question.c, question.h | 1:1+golden | question_test.py |
 | 0x470c0 | 0x570c0 | `loadCutSceneImage` | cutscene.c, cutscene.h, rayapp.c | 1:1 | - |
 | 0x24584 | 0x34584 | `loadEvent` | event.c, event.h, main.c … | 1:1+golden | event_test.py, mapsweep_golden.c, mapsweep_test.py |
 | 0x4a6b8 | 0x5a6b8 | `nextDialogSetting` | cutscene.h, dialog.c, dialog.h … | 1:1+golden | dlgkey_golden.c |
-| 0x22f88 | 0x32f88 | `pressTouchKeyEvent` | popup.h | 1:1 | - |
+| 0x22f88 | 0x32f88 | `pressTouchKeyEvent` | popup.h | 1:1+golden | popupdraw_test.py, ptouch_test.py |
 | 0x245dc | 0x345dc | `putEvent` | boss.h, cutscene.c, cutscene.h … | 1:1+golden | cutscene_run_test.py, event_test.py, eventtime_test.py, move_test.py, questmenu_test.py, zone_test.py |
 | 0x46c58 | 0x56c58 | `putQuestReceiveData` | event.c, quest.c, quest.h … | 1:1+golden | quest_golden.c, quest_test.py |
 | 0x2b1f8 | 0x3b1f8 | `questionPopupKey` | main.c, popupdraw.h, question.c … | 1:1+golden | question_golden.c, question_test.py, shop_a2_test.py, shop_cikey_test.py |
@@ -482,7 +482,7 @@ Leyenda de verificación:
 |---|---|---|---|---|---|
 | 0x350f4 | 0x450f4 | `buttonInfoWindowKey` | shop.c, shop.h | 1:1 | - |
 | 0x35924 | 0x45924 | `buttonInfoWindowTouch2` | main.c, shop.c, shop.h | 1:1+golden | shop_touch_test.py |
-| 0x2b2d8 | 0x3b2d8 | `drawBasePopup` | popupdraw.c, popupdraw.h, shop.c … | 1:1+golden | popupdraw_test.py, shop_hforge_test.py, shop_popup_test.py |
+| 0x2b2d8 | 0x3b2d8 | `drawBasePopup` | popupdraw.c, popupdraw.h, shop.c … | 1:1+golden | popupdraw_test.py, ptouch_test.py, shop_hforge_test.py, shop_popup_test.py |
 | 0x60bdc | 0x70bdc | `drawCancelButton` | mainmenu.h, optionsmenu.h, selecthero.c … | 1:1+golden | shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, shop_hforge_test.py |
 | 0x617a4 | 0x717a4 | `drawGameUIActiveBox` | shop.c, shop.h | 1:1+golden | shop_inv_test.py |
 | 0x60ea8 | 0x70ea8 | `drawGameUIBase4EdgeBox` | grp.c, grp.h | 1:1 | - |
@@ -498,7 +498,7 @@ Leyenda de verificación:
 | 0x278b8 | 0x378b8 | `drawSimplePopup` | popupdraw.c, popupdraw.h, question.c … | 1:1+golden | popupdraw_golden.c, popupdraw_test.py |
 | 0x28cf4 | 0x38cf4 | `getBoxUIInfo` | ingamemenu.c, ingamemenu.h, shop.c | 1:1+golden | combo_test.py |
 | 0x28d64 | 0x38d64 | `getButtonUIInfo` | shop.c | 1:1+golden | combo_test.py |
-| 0x277bc | 0x377bc | `getPopupArea` | main.c, popup.c, popup.h … | 1:1+golden | popup_golden.c, popup_test.py, shop_ccpop_test.py |
+| 0x277bc | 0x377bc | `getPopupArea` | main.c, popup.c, popup.h … | 1:1+golden | popup_golden.c, popup_test.py, ptouch_test.py, shop_ccpop_test.py |
 | 0x2785c | 0x3785c | `getPopupInfo` | popup.c, popup.h, popupdraw.c … | 1:1+golden | popup_golden.c, popup_test.py |
 | 0x277e8 | 0x377e8 | `getPopupNextStepType` | popup.c, popup.h | 1:1+golden | popup_test.py |
 | 0x277c8 | 0x377c8 | `getPopupType` | popup.c, popup.h, popupdraw.c … | 1:1+golden | popup_test.py |
@@ -513,7 +513,7 @@ Leyenda de verificación:
 | 0x29e14 | 0x39e14 | `setPopupType` | boot.c, ingamemenu.c, ingamemenu.h … | 1:1+golden | ingamemenu_test.py, popup_golden.c, popup_test.py, question_test.py, shop_enckey_test.py, shop_enctouch_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_hforge_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_skey_test.py, shop_stouch_test.py |
 | 0x48ff8 | 0x58ff8 | `settingDisplayTxt` | zone.h | 1:1 | - |
 | 0x2b294 | 0x3b294 | `totalPopupKey` | popupdraw.c, popupdraw.h | 1:1+golden | popupdraw_test.py |
-| 0x27a78 | 0x37a78 | `totalPopupTouch` | popupdraw.c, popupdraw.h, shop.c | 1:1 | - |
+| 0x27a78 | 0x37a78 | `totalPopupTouch` | popupdraw.c, popupdraw.h, shop.c | 1:1+golden | popupdraw_test.py, ptouch_test.py |
 
 ### INPUT (TOUCH/KEY/PAD)
 
@@ -525,7 +525,7 @@ Leyenda de verificación:
 | 0x22b58 | 0x32b58 | `keyReleased2` | keyevt.c, keyevt.h | 1:1+golden | keyevt_golden.c, keyevt_test.py |
 | 0x2a324 | 0x3a324 | `mainMenuKey` | boot.h, mainmenu.c, mainmenu.h … | 1:1 | - |
 | 0x2a3d0 | 0x3a3d0 | `mainMenuTouch` | boot.h, mainmenu.c, mainmenu.h … | 1:1 | - |
-| 0x22d60 | 0x32d60 | `readyTouchPress` | ingamemenu.c, ingamemenu.h, mainmenu.h … | 1:1+golden | bootconfirm_test.py, ingamemenu_test.py, shop_enctouch_test.py, shop_fctouch_test.py, shop_fetouch_test.py, shop_mtouch_test.py, shop_stouch_test.py, shop_touch_test.py |
+| 0x22d60 | 0x32d60 | `readyTouchPress` | ingamemenu.c, ingamemenu.h, mainmenu.h … | 1:1+golden | bootconfirm_test.py, ingamemenu_test.py, popupdraw_test.py, ptouch_test.py, shop_enctouch_test.py, shop_fctouch_test.py, shop_fetouch_test.py, shop_mtouch_test.py, shop_stouch_test.py, shop_touch_test.py |
 | 0x3a938 | 0x4a938 | `selectWeaponKey` | selecthero.c, selecthero.h, zone.c | 1:1 | - |
 
 ### LOOP PRINCIPAL/JUEGO
@@ -708,7 +708,7 @@ Leyenda de verificación:
 | 0x1b034 | 0x2b034 | `abort` | datfile.c | 1:1 | - |
 | 0x1ad70 | 0x2ad70 | `atoi` | boot.c, main.c, optionsmenu.c … | 1:1+golden | alert_golden.c, eventtime_golden.c, inventory_golden.c, item_set_golden.c, popup_golden.c, popupdraw_golden.c, questbook_golden.c, questemoti_golden.c, rng_golden.c, zone_golden.c |
 | 0x1afe0 | 0x2afe0 | `close` | dialog.c, rayapp.c, stb_image_write.h | 1:1+golden | attack_test.py, combo_test.py, dlgkey_golden.c, dlgkey_test.py, save_golden.c, settings_fix_test.c, shop_a2_test.py, shop_enctouch_test.py, shop_fctouch_test.py, shop_fetouch_test.py, shop_mtouch_test.py, shop_stouch_test.py, shop_touch_test.py |
-| 0x1ad58 | 0x2ad58 | `exit` | rayapp.c, strtable_data.h | 1:1+golden | alert_test.py, attack_test.py, blade_test.py, bootconfirm_test.py, bootinit_test.py, bootload_test.py, bootlogo_test.py, boss_test.py, bossanim_test.py, camera_test.py, combo_test.py, cutscene_run_test.py, cutscene_test.py, dialog_test.py, dialogs_es_test.py, dlgkey_test.py, drop_test.py, event_test.py, eventtime_test.py, frame_test.py, gadl_test.py, gamedata_test.py, golden_test.py, hud_test.py, ingamemenu_test.py, inventory_test.py, item_set_test.py, item_test.py, keyevt_test.py, kill_test.py, levelup_test.py, loadstatus_test.py, mapsweep_test.py, move_test.py, mystat_test.py, npc_test.py, objanchor_test.py, objdraw_test.py, popup_test.py, popupdraw_test.py, quest_test.py, questbook_test.py, questemoti_test.py, question_test.py, questmenu_test.py, rdstr_test.py, resetstat_test.py, reward_test.py, rng_test.py, save_test.py, scaled_test.py, settings_test.py, shop_a2_test.py, shop_alchemy_test.py, shop_ccpop_test.py, shop_cikey_test.py, shop_cipop_test.py, shop_crystal_test.py, shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, shop_enckey_test.py, shop_enctouch_test.py, shop_fcdraw_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fedraw_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_hforge_test.py, shop_inv_test.py, shop_melrate_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_popup_test.py, shop_skey_test.py, shop_stouch_test.py, shop_test.py, shop_touch_test.py, skill_test.py, strhalf_test.py, ui_test.py, unitpool_test.py, unitstat_test.py, unitstatus_test.py, zone_test.py |
+| 0x1ad58 | 0x2ad58 | `exit` | rayapp.c, strtable_data.h | 1:1+golden | alert_test.py, attack_test.py, blade_test.py, bootconfirm_test.py, bootinit_test.py, bootload_test.py, bootlogo_test.py, boss_test.py, bossanim_test.py, camera_test.py, combo_test.py, cutscene_run_test.py, cutscene_test.py, dialog_test.py, dialogs_es_test.py, dlgkey_test.py, drop_test.py, event_test.py, eventtime_test.py, frame_test.py, gadl_test.py, gamedata_test.py, golden_test.py, hud_test.py, ingamemenu_test.py, inventory_test.py, item_set_test.py, item_test.py, keyevt_test.py, kill_test.py, levelup_test.py, loadstatus_test.py, mapsweep_test.py, move_test.py, mystat_test.py, npc_test.py, objanchor_test.py, objdraw_test.py, popup_test.py, popupdraw_test.py, ptouch_test.py, quest_test.py, questbook_test.py, questemoti_test.py, question_test.py, questmenu_test.py, rdstr_test.py, resetstat_test.py, reward_test.py, rng_test.py, save_test.py, scaled_test.py, settings_test.py, shop_a2_test.py, shop_alchemy_test.py, shop_ccpop_test.py, shop_cikey_test.py, shop_cipop_test.py, shop_crystal_test.py, shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, shop_enckey_test.py, shop_enctouch_test.py, shop_fcdraw_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fedraw_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_hforge_test.py, shop_inv_test.py, shop_melrate_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_popup_test.py, shop_skey_test.py, shop_stouch_test.py, shop_test.py, shop_touch_test.py, skill_test.py, strhalf_test.py, ui_test.py, unitpool_test.py, unitstat_test.py, unitstatus_test.py, zone_test.py |
 | 0x1acec | 0x2acec | `free` | atlas.c, atlas.h, audio.c … | 1:1+golden | attack_test.py, blade_test.py, bootlogo_test.py, combo_test.py, cutscene_run_test.py, dlgkey_golden.c, dlgkey_test.py, drop_golden.c, drop_test.py, ingamemenu_golden.c, mapsweep_golden.c, move_test.py, save_golden.c, save_test.py, zone_golden.c |
 | 0x1adac | 0x2adac | `gettimeofday` | eventtime.c, eventtime.h | 1:1+golden | eventtime_test.py |
 | 0x1ad88 | 0x2ad88 | `lrand48` | rng.c, rng.h | 1:1+golden | rng_golden.c, rng_test.py |
@@ -757,7 +757,7 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
-| 0x22fac | 0x32fac | `closePointToRect` | ingamemenu.c, main.c, mainmenu.c … | 1:1+golden | ingamemenu_test.py, shop_a2_test.py, shop_enctouch_test.py, shop_fctouch_test.py, shop_fetouch_test.py, shop_mtouch_test.py, shop_stouch_test.py, shop_touch_test.py |
+| 0x22fac | 0x32fac | `closePointToRect` | ingamemenu.c, main.c, mainmenu.c … | 1:1+golden | ingamemenu_test.py, popupdraw_test.py, ptouch_test.py, shop_a2_test.py, shop_enctouch_test.py, shop_fctouch_test.py, shop_fetouch_test.py, shop_mtouch_test.py, shop_stouch_test.py, shop_touch_test.py |
 | 0x45fa8 | 0x55fa8 | `drawSmokeAnimation` | objdraw.h | 1:1+golden | objdraw_test.py |
 | 0x40ccc | 0x50ccc | `openPaint` | boot.c, boot.h, mainmenu.h … | 1:1+golden | bootconfirm_test.py, bootlogo_test.py |
 

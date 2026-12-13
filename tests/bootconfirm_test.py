@@ -9,8 +9,9 @@ maquina de estados verificada en ASM:
     play(0x1c, 0) @0x58a20 + setGameStatusGameMenu(7) @0x29eac; }
   - gameTitleTouch @0x2a4d0: if (readyTouchPress @0x22d60() == 0) {
     play(0x1c) + setGameStatusGameMenu(7); } — el helper lee byte[0x10]
-    del record 0x1066d0 (GOT 0x7932c) y devuelve (byte == 1)
-    (subs+sbcs).
+    del record 0x1066d0 (GOT 0x7932c) y devuelve (byte != 0)
+    (subs r3,r0,#1 + sbcs r0,r0,r3 @0x22d68..c; correccion u97, el
+    observable del golden no cambia: == 0 solo con byte 0).
     Sin callers por bl a 0x2a4ac/0x2a4d0 (bl-scan): entrada via capa
     Android/JNI; en el port, rayapp.c + boot_confirm.
   - Ventana del llamador (documentada en openPaint @0x50ccc, comentario

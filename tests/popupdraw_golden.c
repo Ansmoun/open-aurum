@@ -74,10 +74,9 @@ static void h_set_type(int t)
     snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "T%d", t);
 }
 static int h_get_type(void) { return ptype; }
-static void h_total_touch(void)
-{
-    snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "t");
-}
+static unsigned char touchrec[0x11];   /* record 0x1066d0 (u97) */
+static unsigned char tflag;            /* 0x1066b4 (GOT 0x79248) */
+static int targ;                       /* 0x10edf1 (GOT 0x7925c) */
 static void h_ani(int x, int y)
 {
     snprintf(logbuf[nlog++ % 32], sizeof logbuf[0], "N %d %d", x, y);
@@ -137,7 +136,9 @@ int main(void)
     env.key_global = &keyg;
     env.get_popup_type = h_get_type;
     env.set_popup_type = h_set_type;
-    env.total_popup_touch = h_total_touch;
+    env.touch_record = touchrec;
+    env.touch_key_flag = &tflag;
+    env.touch_key_arg = &targ;
     env.screen_a = &psa;
     env.screen_b = &psb;
     env.proc_tick = &tickv;
@@ -170,6 +171,19 @@ int main(void)
             drawflag = (unsigned char)strtol(tok(), 0, 0);
         } else if (!strcmp(t, "keyv")) {
             keyg = (int)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "tready")) {
+            touchrec[0x10] = (unsigned char)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "treci")) {
+            int o = (int)strtol(tok(), 0, 0);
+            int v = (int)strtol(tok(), 0, 0);
+            if (o == 0 || o == 4)
+                memcpy(touchrec + o, &v, 4);
+        } else if (!strcmp(t, "tflag")) {
+            tflag = (unsigned char)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "targ")) {
+            targ = (int)strtol(tok(), 0, 0);
+        } else if (!strcmp(t, "tdump")) {
+            printf("tf=%d ta=%d\n", tflag, targ);
         } else if (!strcmp(t, "ptype")) {
             ptype = (int)strtol(tok(), 0, 0);
         } else if (!strcmp(t, "procscr")) {

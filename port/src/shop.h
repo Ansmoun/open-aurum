@@ -438,6 +438,17 @@ struct Shop {
                                               * si *(u8*)0x10673c != 0) */
     int sinv_count;
     int sinv_last_a;
+    void (*draw_ok_popup_box)(int x, int y); /* bl 0x28580 (u101:
+                                              * drawOkPopupBox, FALTANTE
+                                              * en SUBSISTEMAS) */
+    int dopb_count;
+    int dopb_last_x;
+    int dopb_last_y;
+    void (*grp_draw_sub_image_ex)(int x, int y, int w, int h, int img,
+                                  int srcx, int srcy, int p8, int p9,
+                                  int p10); /* bl 0x69668 (u101) */
+    int gsx_count;
+    int gsx_last[10];
     void (*set_popup_info)(int a, int b, const void *msg, int c, int d,
                            int e);           /* bl 0x2b334 */
     int spif_count;
@@ -1365,6 +1376,17 @@ void shop_delete_multi_key(Shop *s);
  * si ret != 0; play(0x1b,0) siempre. Call-site real: bl 0x3e514.
  * Contador dmt_count dentro de la funcion. */
 void shop_delete_multi_touch(Shop *s);
+
+/* drawDeleteMultiItemPopup @ELF 0x28ad8..0x28c96 (u101): dibujo del
+ * popup de borrado multiple; call-site real handleItemInvenPopup
+ * @0x3e4ac (bl 0x28ad8 @0x3e510). split = *(int*)0x1ec188 (GOT
+ * 0x79210), ybase = *(int*)0x1ec184 (GOT 0x79214); item rec =
+ * *(0x10ea58) (GOT 0x79624), qty = *(u16*)0x10ea52 (GOT 0x7962c);
+ * namebuf 0x7922c, namebase 0x792fc (stride 0x2d), itemdb 0x792e0,
+ * sprtab 0x792dc, assets 0x792d4 (+0x8c/+0x70/+0x74/+0x68/+0x6c),
+ * grp 0x792bc (+0x44). Mensaje "KEY_STR_1910" @0xb8b5c (GOT 0x79644);
+ * sprintf fmt "%d" @0x74e30 (0x4c24e + pc 0x28be2). */
+void shop_draw_delete_multi(Shop *s);
 
 void shop_forge_melting_key(Shop *s);
 

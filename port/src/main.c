@@ -1338,6 +1338,20 @@ static void grp_dex_h(int id, int x, int y, int p3, int a, int b)
     inv_log("E%d,%d,%d,%d,%d,%d", id, x, y, p3, a, b);
 }
 
+/* hooks del CLI `shop deldraw` (u101): drawOkPopupBox (bl 0x28580,
+ * FALTANTE en SUBSISTEMAS) y GL_DrawSubImageEX (bl 0x69668, 10 args). */
+static void dd_dopb_h(int x, int y)
+{
+    inv_log("O%d,%d", x, y);
+}
+
+static void dd_gsx_h(int x, int y, int w, int h, int img, int srcx,
+                     int srcy, int p8, int p9, int p10)
+{
+    inv_log("X%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", x, y, w, h, img, srcx,
+            srcy, p8, p9, p10);
+}
+
 /* getLocalizedString @0x1cc74 (u21 dmelting): tabla loc=KEY=VAL del
  * CLI; sin match devuelve la clave (sustitucion documentada). */
 static char dm_lockeys[16][32];
@@ -8023,6 +8037,170 @@ int main(int argc, char **argv)
                            s->rects[i][3]);
                 printf("\n");
             }
+        } else if (!strcmp(fn, "deldraw")) {
+            /* shop deldraw [k=v ...] - drawDeleteMultiItemPopup @ELF
+             * 0x28ad8 (u101). split=/ybase=: *(GOT 0x79210/0x79214).
+             * id=: (s16)rec[0] (rec = *(0x10ea58), GOT 0x79624; rec de
+             * 4 bytes estaticos). norec=: rec NULL (sustitucion u101:
+             * id 0). qty=: *(u16*)0x10ea52 (GOT 0x7962c). a44=: *(grp
+             * 0x792bc + 0x44). a8c=/a70=/a74=/a68=/a6c=: *(assets
+             * 0x792d4 + off). db=/dbat=: bytes flat (9 por item, GOT
+             * 0x792e0). spt=: int flat (GOT 0x792dc). names=/nameat=:
+             * strings stride 0x2d (GOT 0x792fc). Salida inv= (log de
+             * hooks: O=drawOkPopupBox, c/f/s, d=GL_DrawString,
+             * I=GRP_DrawImage, J=GRP_DrawSubImage, X=DrawSubImageEX) +
+             * ops= (fop de ds_str con "KEY_STR_1910" @0xb8b5c) +
+             * contadores + noff (offset del strcpy, id*0x2d) +
+             * namebuf (sprintf "%d" @0x74e30 con qty). */
+            static unsigned char dd_db[9 * 0x400];
+            static int dd_spt[0x40];
+            static int dd_assets[0x40];
+            static int dd_grp[0x40];
+            static char dd_narea[0x2d * 0x400];
+            static char dd_namebuf[0x40];
+            static unsigned char dd_rec[4];
+            static intptr_t dd_holder;
+            static int32_t dd_splitv, dd_ybasev;
+            static char dd_ops[4096];
+            int dd_id = 0, dd_qty = 0, dd_norec = 0;
+            int dd_namen = 0, dd_nnameat = 0;
+
+            memset(dd_db, 0, sizeof dd_db);
+            memset(dd_spt, 0, sizeof dd_spt);
+            memset(dd_assets, 0, sizeof dd_assets);
+            memset(dd_grp, 0, sizeof dd_grp);
+            memset(dd_narea, 0, sizeof dd_narea);
+            memset(dd_namebuf, 0, sizeof dd_namebuf);
+            dd_splitv = dd_ybasev = 0;
+            dd_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "split=", 6))
+                    dd_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    dd_ybasev = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "id=", 3))
+                    dd_id = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qty=", 4))
+                    dd_qty = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "norec=", 6))
+                    dd_norec = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "a44=", 4))
+                    dd_grp[0x44 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a8c=", 4))
+                    dd_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a70=", 4))
+                    dd_assets[0x70 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a74=", 4))
+                    dd_assets[0x74 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a68=", 4))
+                    dd_assets[0x68 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a6c=", 4))
+                    dd_assets[0x6c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < (int)sizeof dd_db)
+                            dd_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x40) {
+                        dd_spt[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x40) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dd_narea + nn * 0x2d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "nameat=", 7) &&
+                           dd_nnameat < 16) {
+                    const char *p = a + 7;
+                    int idx = (int)strtol(p, (char **)&p, 0);
+
+                    if (*p == ':' && idx >= 0 &&
+                        idx < 0x400) {
+                        const char *q = strchr(p + 1, ',');
+                        int len = q ? (int)(q - p - 1)
+                                    : (int)strlen(p + 1);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dd_narea + idx * 0x2d, p + 1,
+                               (size_t)len);
+                        dd_namen = idx + 1 > dd_namen ?
+                            idx + 1 : dd_namen;
+                        dd_nnameat++;
+                    }
+                }
+            }
+            (void)dd_namen;
+            dd_rec[0] = (unsigned char)(dd_id & 0xff);
+            dd_rec[1] = (unsigned char)((dd_id >> 8) & 0xff);
+            dd_holder = (intptr_t)dd_rec;
+            s->item_ptr = dd_norec
+                              ? NULL : (const void *const *)&dd_holder;
+                                            /* *(0x10ea58): rec = [0];
+                                             * norec=1 -> rec NULL
+                                             * (sustitucion u101:
+                                             * id 0) */
+            s->g_10ea52 = (uint16_t)dd_qty;
+            s->ds_split = &dd_splitv;
+            s->ccp_ybase = &dd_ybasev;
+            s->inv_namebuf = dd_namebuf;
+            s->inv_namebase = dd_narea;
+            s->inv_itemdb = dd_db;
+            s->inv_sprtab = (const int32_t *)dd_spt;
+            s->inv_assets = (const uint32_t *)dd_assets;
+            s->forge_grp_792bc = dd_grp;
+            s->forge_ops = dd_ops;
+            s->forge_ops_cap = (int)sizeof dd_ops;
+            s->forge_ops_n = 0;
+            s->draw_ok_popup_box = dd_dopb_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_set_scale = inv_set_scale;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->grp_draw_sub_image_ex = dd_gsx_h;
+            s->gl_draw_string = inv_draw_string;
+            shop_draw_delete_multi(s);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("ops=%s\n", dd_ops);
+            printf("dopb=%d,%d,%d\n", s->dopb_count, s->dopb_last_x,
+                   s->dopb_last_y);
+            printf("gdi5=%d gsi9=%d gsx=%d gsc=%d gfb=%d gss=%d"
+                   " fds=%d gds=%d noff=%d namebuf=%s\n",
+                   s->gdi5_count, s->gsi9_count, s->gsx_count,
+                   s->gsc_count, s->gfb_count, s->gss_count,
+                   s->fds_count, s->gds_count, s->inv_name_last,
+                   dd_namebuf);
         } else if (!strcmp(fn, "dmelting")) {
             /* shop dmelting [k=v ...] - drawForgeMelting @ELF
              * 0x411b8 (u21; incluye drawDarkBackground @0x401b4).

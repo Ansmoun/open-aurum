@@ -1,6 +1,50 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u100 COMPLETADA - port real + golden de
+Unidad actual: u101 COMPLETADA - port + golden de
+drawDeleteMultiItemPopup @0x28ad8..0x28c96 (shop.c/shop.h,
+shop_draw_delete_multi; companero del delete u100, mismo call-site
+handleItemInvenPopup @0x3e4ac bl 0x28ad8 @0x3e510). Secuencia recta
+SIN ramas, GOT base r6 = 0x79eb4 (W 0x513d0 @0x28c98 + pc 0x28ae4):
+split = *(int*)0x1ec188 (**GOT 0x79210) @0x28ae2-e8, ybase =
+*(int*)0x1ec184 (**GOT 0x79214) @0x28aec-f0;
+drawOkPopupBox(split-0x78, ybase-0x5a) bl 0x28580 @0x28af8
+(FALTANTE en SUBSISTEMAS -> hook nuevo draw_ok_popup_box dopb_*);
+DrawImage(*(grp 0x792bc + 0x44), split+0x5f, ybase-0x52, 0, 1) bl
+0x6964a @0x28b0e; SetColor(0xffffff) (pool 0x28caa) @0x28b14;
+strcpy(namebuf 0x7922c, namebase 0x792fc + 0x2d*(s16)rec[0]) blx
+0x1ad28 @0x28b36 (rec = *(0x10ea58), GOT 0x79624; observable noff =
+id*0x2d via inv_name_last);
+GL_DrawString(namebuf, split, ybase-0x53, 1) bl 0x6c414 @0x28b44;
+DrawImage(*(assets 0x792d4 + 0x8c), split, ybase-0x41, 0, 1) bl
+0x6964a @0x28b5e; DrawSubImage(split, ybase-0x3c, 0x12, 0x12,
+sprtab[(s8)db[id*9+8]], 0x12*(s8)db[id*9+3], 0, 1, 0) bl 0x69618
+@0x28ba0 (db 0x792e0, sprtab 0x792dc); SetColor(0xffffff) @0x28ba6;
+GL_DrawString("KEY_STR_1910" @0xb8b5c (GOT 0x79644, NUEVO; via
+ds_str -> fds + ops=), split, ybase-0x19, 1) @0x28bb6;
+SetColor(0) @0x28bbc; FillBox(split, ybase, 0x32, 0xe, 1, 2) bl
+0x69370 @0x28bce; SetColor(0xffffff) @0x28bd4; sprintf(namebuf,
+"%d" @0x74e30 (W 0x4c24e + pc 0x28be2), (s16)qty 0x10ea52 GOT
+0x7962c) blx 0x1ad34 @0x28be8; GL_DrawString(namebuf, split,
+ybase+6, 4) @0x28bf8; 4x SetScale(-7) (rsbs r6,r6 @0x28bee) bl
+0x69240 + DrawSubImageEX bl 0x69668 con pila (img,0,0,1,7,1) [hook
+nuevo grp_draw_sub_image_ex gsx_*]: (split-0x32, ybase, 0x23, 0x2e,
+*(assets+0x70)) @0x28c1e; (split+0x32, ybase, 0x23, 0x2e,
+*(assets+0x74)) @0x28c44; (split, ybase-0xc, 0x2e, 0x23,
+*(assets+0x68)) @0x28c6a; (split, ybase+0xe, 0x2e, 0x23,
+*(assets+0x6c)) @0x28c90. Sustitucion documentada (UB evitado, mismo
+criterio que el norec de u100): rec NULL -> id 0. Ops CLI nueva: shop
+deldraw (split/ybase/id/qty/norec/a44/a8c/a70/a74/a68/a6c/db/dbat/
+spt/names/nameat), salidas inv= (tokens O/c/d/I/J/f/s/X) + ops= +
+dopb + gdi5/gsi9/gsx/gsc/gfb/gss/fds/gds/noff/namebuf. Espejo:
+tests/shop_deldraw_test.py (15 casos, incluye qty 0x8000 -> -32768
+y sprtab idx 0x3f). Suite completa 96 tests 0 FALLA; make all +
+make rayapp 0 warnings. Matriz: 549 portadas, 453 con golden (+1:
+drawDeleteMultiItemPopup). Pendiente anotado: drawOkPopupBox @0x28580
+sigue FALTANTE (solo hook de registro); drawBuyMultiItemPopup
+@0x2884c figura PORTADA 1:1 en matriz pero solo existe hook
+(draw_buy_multi_popup/dbmp_count).
+
+Anterior: u100 COMPLETADA - port real + golden de
 deleteMultiItemPopupKey @0x2c5e0 / deleteMultiItemPopupTouch @0x2c770
 (shop.c/shop.h). Call-site real: handleItemInvenPopup @0x3e4ac
 (FALTANTE en SUBSISTEMAS) caso con bl 0x28ad8 drawDeleteMultiItemPopup

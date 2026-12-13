@@ -92,6 +92,14 @@ typedef struct CombatEnv {
     const signed char *enemy_skill_detail_add;  /* *(int*)0x895ec: add s8
                                       * por skill (se suma al base) */
 
+    /* --- createAttackEffect @0x32fec (tablas rodata, neutras a 0) --- */
+    const unsigned char *attack_effect_tbl;    /* *(int*)0x89444: s8 por
+                                      * (row*0x29+i); < 0 = terminador */
+    const unsigned char *attack_effect_id_tbl; /* *(int*)0x89448: s16 id
+                                      * de efecto por (row*0x52+i*2) */
+    const unsigned char *attack_effect_kind_tbl; /* *(int*)0x8944c: s8
+                                      * kind (2 -> 1; dir 4 -> 0) */
+
     /* --- M2b: combo de arma del lider (slots resueltos sobre la base
      * GOT 0x89eb4; el original guarda PUNTEROS a bytes/tablas escritos en
      * runtime por el init del party; el port modela los escalares como
@@ -174,8 +182,6 @@ typedef struct CombatEnv {
     void (*put_event)(void *ud, int p1, int p2, int p3, int p4);
     void (*set_game_status)(void *ud, int st);
     void (*get_reward)(void *ud, unsigned char *target);       /* M2d */
-    void (*create_attack_effect)(void *ud, unsigned char *u, int kind);
-                                      /* createAttackEffect @0x32fec */
     void (*set_shake)(void *ud, int a, int b); /* setShake @0x58124 */
     void (*fly_to_the_moon)(void *ud, unsigned char *attacker,
                             unsigned char *target, int arg); /* @0x5778c */
@@ -300,6 +306,13 @@ void combat_attack_enemy_in_rect(CombatEnv *env, const struct BladeEnv *benv,
 void combat_attack_enemy_in_circle(CombatEnv *env, const struct BladeEnv *benv,
                                    unsigned char *attacker, int x, int y,
                                    int radius, int fly, int skill);
+
+/* createAttackEffect @0x32fec: recorre 0x29 entradas de la fila row
+ * (cidx*5+hero); byte < 0 = terminador; byte == match (wcs) -> efecto
+ * via hooks getEffectTotalFrame + createEffectObject (px/py del record;
+ * kind 2 -> 1, kind != 2 y dir 4 -> 0, resto kind). */
+void combat_create_attack_effect(CombatEnv *env, unsigned char *u,
+                                 int row, int match);
 
 /* hitSwordAttack @0x63f04: normalHitUnit sobre la lista contraria dentro
  * del rango^2 (u32 @0x14); rama de mapa tipo 6 (espada instakill sobre el

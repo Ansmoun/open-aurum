@@ -1146,6 +1146,41 @@ static void combat_attack_enemy_area(CombatEnv *env,
     }
 }
 
+/* createAttackEffect @0x32fec. */
+void combat_create_attack_effect(CombatEnv *env, unsigned char *u,
+                                 int row, int match)
+{
+    int dir = (int)(signed char)u[0x97];
+
+    for (int i = 0; i < 0x29; i++) {
+        int v = env->attack_effect_tbl
+                    ? (int)(signed char)env->attack_effect_tbl[(size_t)row *
+                                                               0x29 + i]
+                    : 0;
+        if (v < 0)
+            return;
+        if (v != match)
+            continue;
+        int eid = env->attack_effect_id_tbl
+                      ? (int)(signed short)*(const unsigned short *)(
+                            env->attack_effect_id_tbl + (size_t)row * 0x52 +
+                            i * 2)
+                      : 0;
+        int kind = env->attack_effect_kind_tbl
+                       ? (int)(signed char)env->attack_effect_kind_tbl[
+                             (size_t)row * 0x29 + i]
+                       : 0;
+        int k2 = (kind == 2) ? 1 : ((dir == 4) ? 0 : kind);
+        int frames = env->effect_total_frame
+                         ? env->effect_total_frame(env->ud, eid)
+                         : 0;
+        if (env->create_effect_object)
+            env->create_effect_object(env->ud, (int)rd_s16(u, 0x92),
+                                      (int)rd_s16(u, 0x94), k2, dir, eid,
+                                      frames);
+    }
+}
+
 /* attackEnemyInRect @0x632e0. */
 void combat_attack_enemy_in_rect(CombatEnv *env, const struct BladeEnv *benv,
                                  unsigned char *attacker, int x, int y,
@@ -1185,8 +1220,8 @@ void combat_hit_weapon_attack(CombatEnv *env)
     int entry = (cidx * 5 + hero) * 0x58 + env->weapon_combo_short;
     if (entry < 0)
         return;
-    if (env->create_attack_effect)
-        env->create_attack_effect(env->ud, leader, cidx * 5 + hero);
+    combat_create_attack_effect(env, leader, cidx * 5 + hero,
+                                env->weapon_combo_short);
     env->stat_pair_mode = 0;
     int action = (int)(signed char)env->combo_hit_tbl[entry];
     if (action < 0)

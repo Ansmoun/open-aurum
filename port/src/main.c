@@ -340,10 +340,11 @@ static void attack_apply_set(unsigned char *units, const char *spec)
 }
 
 /* Hooks de log para el golden de hitWeaponAttack (M2b unidad 2). */
-static void combo_cli_effect(void *ud, unsigned char *u, int kind)
+static void combo_cli_ceo(void *ud, int px, int py, int a, int dir,
+                          int type, int f)
 {
-    (void)ud; (void)u;
-    printf("EFFECT %d\n", kind);
+    (void)ud;
+    printf("CEO %d %d %d %d %d %d\n", px, py, a, dir, type, f);
 }
 static void combo_cli_shake(void *ud, int a, int b)
 {
@@ -3376,6 +3377,8 @@ int main(int argc, char **argv)
         static unsigned char cb_hero_tbl[8], cb_act_tbl[0x400];
         static unsigned char cb_dir_tbl[0x20];
         static unsigned char cb_hit_tbl[0x400];
+        static unsigned char cb_cae_a[0x19 * 0x29], cb_cae_c[0x19 * 0x29];
+        static unsigned char cb_cae_b[0x19 * 0x52];
         static unsigned char cb_area0[0x200], cb_area1[0x200];
         static unsigned char cb_area2[0x200], cb_area3[0x200];
         static unsigned char cb_area4[0x200];
@@ -3398,6 +3401,7 @@ int main(int argc, char **argv)
         int chk_occ = 0;
         int area_x = 0, area_y = 0, area_w = 0, area_h = 0;
         int area_fly = 0, area_skill = -1;
+        int cae_row = 0, cae_match = 0;
         memset(cb_board, 0, sizeof cb_board);
         memset(cb_units, 0, sizeof cb_units);
         memset(cb_counts, 0, sizeof cb_counts);
@@ -3410,6 +3414,9 @@ int main(int argc, char **argv)
         memset(cb_act_tbl, 0, sizeof cb_act_tbl);
         memset(cb_dir_tbl, 0, sizeof cb_dir_tbl);
         memset(cb_hit_tbl, 0, sizeof cb_hit_tbl);
+        memset(cb_cae_a, 0, sizeof cb_cae_a);
+        memset(cb_cae_b, 0, sizeof cb_cae_b);
+        memset(cb_cae_c, 0, sizeof cb_cae_c);
         memset(cb_area0, 0, sizeof cb_area0);
         memset(cb_area1, 0, sizeof cb_area1);
         memset(cb_area2, 0, sizeof cb_area2);
@@ -3453,13 +3460,16 @@ int main(int argc, char **argv)
         cenv.combo_hero_tbl = cb_hero_tbl;
         cenv.combo_action_tbl = cb_act_tbl;
         cenv.combo_hit_tbl = cb_hit_tbl;
+        cenv.attack_effect_tbl = cb_cae_a;
+        cenv.attack_effect_id_tbl = cb_cae_b;
+        cenv.attack_effect_kind_tbl = cb_cae_c;
+        cenv.create_effect_object = combo_cli_ceo;
         cenv.combo_area_tbl[0] = cb_area0;
         cenv.combo_area_tbl[1] = cb_area1;
         cenv.combo_area_tbl[2] = cb_area2;
         cenv.combo_area_tbl[3] = cb_area3;
         cenv.combo_area_tbl[4] = cb_area4;
         cenv.dir_tbl = cb_dir_tbl;
-        cenv.create_attack_effect = combo_cli_effect;
         cenv.set_shake = combo_cli_shake;
         cenv.fly_to_the_moon = combo_cli_fly;
         cenv.shoot_grenade = combo_cli_grenade;
@@ -3489,6 +3499,16 @@ int main(int argc, char **argv)
                 combo_parse_hex(a + 7, cb_dir_tbl, (int)sizeof cb_dir_tbl);
             else if (!strncmp(a, "hit=", 4))
                 combo_parse_hex(a + 4, cb_hit_tbl, (int)sizeof cb_hit_tbl);
+            else if (!strncmp(a, "caeA=", 5))
+                combo_parse_hex(a + 5, cb_cae_a, (int)sizeof cb_cae_a);
+            else if (!strncmp(a, "caeB=", 5))
+                combo_parse_hex(a + 5, cb_cae_b, (int)sizeof cb_cae_b);
+            else if (!strncmp(a, "caeC=", 5))
+                combo_parse_hex(a + 5, cb_cae_c, (int)sizeof cb_cae_c);
+            else if (!strncmp(a, "crow=", 5))
+                cae_row = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "cmatch=", 7))
+                cae_match = (int)strtol(a + 7, 0, 0);
             else if (!strncmp(a, "area0=", 6))
                 combo_parse_hex(a + 6, cb_area0, (int)sizeof cb_area0);
             else if (!strncmp(a, "area1=", 6))
@@ -3666,6 +3686,9 @@ int main(int argc, char **argv)
         } else if (!strcmp(fn, "swa")) {
             /* swa: searchSwordUnitAttack @0x5bef0 (Fase 0, golden u56). */
             combat_search_sword_unit_attack(&cenv, leader);
+        } else if (!strcmp(fn, "cae")) {
+            /* cae: createAttackEffect @0x32fec (Fase 0, golden u58). */
+            combat_create_attack_effect(&cenv, leader, cae_row, cae_match);
         } else if (!strcmp(fn, "aer")) {
             /* aer: attackEnemyInRect @0x632e0 (Fase 0, golden u57). */
             combat_attack_enemy_in_rect(&cenv, NULL, leader, area_x,

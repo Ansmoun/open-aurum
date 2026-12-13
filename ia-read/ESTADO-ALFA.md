@@ -40,3 +40,17 @@ attack_enemy_in_rect/circle retirados del env; slots combo_hero_idx
 7 casos (45-51), 51 en total. Suite 0 FALLA; matriz 357 con golden.
 Siguiente: u58 createAttackEffect @0x32fec (3 args: leader, cidx*5+hero,
 wcs; tablas slots 0x89444/0x89448/0x8944c -> rodata 0xc2cf4/0xc2826/0xc25be).
+
+---
+u58 (en curso al ultimo push): createAttackEffect @0x32fec PORTADA
+(combat_create_attack_effect: 0x29 entradas por fila row=cidx*5+hero,
+byte < 0 = terminador, byte == match=wcs -> efecto via hooks
+getEffectTotalFrame + createEffectObject; kind 2 -> 1, dir 4 -> 0,
+resto kind; tablas slots 0x89444/0x89448/0x8944c -> rodata
+0xc2cf4/0xc2826/0xc25be, cargadas REALES en espejo y CLI). hook
+create_attack_effect retirado del env: hitWeaponAttack llama directo
+(como el asm bl 0x22fec). Golden: op cae + flags crow=/cmatch= +
+caeA/caeB/caeC hex; 3 casos dedicados (52-54) + integracion en los
+hitweapon (CEO con tablas reales); 54 casos. Suite 0 FALLA.
+Siguiente: u59 = resetGrenade @0x5b9d8 + setCanUseSkillMap @0x5f3e0
+(zone; slots 0x799ac/0x79364/0x79318 y MAP_DATA 0x79508 + out 0x79afc).

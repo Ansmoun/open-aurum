@@ -26,7 +26,7 @@ Leyenda de verificación:
 | TIENDA/ALQUIMIA/CRAFT | 34 | 25 | 9 | 2 | 0 |
 | MENU IN-GAME | 4 | 3 | 1 | 12 | 0 |
 | SAVE/LOAD/DATOS | 19 | 8 | 11 | 36 | 0 |
-| COMBATE/SKILLS | 65 | 65 | 0 | 35 | 0 |
+| COMBATE/SKILLS | 66 | 66 | 0 | 34 | 0 |
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 7 | 3 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 4 | 3 | 23 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **576** | **359** | **217** | | **165** |
+| **TOTAL** | **577** | **360** | **217** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -167,6 +167,7 @@ Leyenda de verificación:
 | 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | skill.c, skill.h | 1:1+golden | skill_test.py, so_cu |
 | 0x4b87c | 0x5b87c | `checkSpecialComboKey` | combat.c, combat.h, main.c | 1:1+golden | combo_test.py |
 | 0x4b494 | 0x5b494 | `clearMissile` | skill.c, skill.h | 1:1+golden | skill_test.py |
+| 0x22fec | 0x32fec | `createAttackEffect` | combat.c (tablas 0x89444/0x89448/0x8944c + hooks effect), combat.h, main.c (op cae) | 1:1+golden | combo_test.py |
 | 0x6b8b8 | 0x7b8b8 | `createSkillObject` | skill.c, skill.h, main.c | 1:1+golden-ind | skeff_case("boom"* |
 | 0x475e0 | 0x575e0 | `elementDamage` | combat.c, combat.h | 1:1+golden | attack_test.py |
 | 0x569b8 | 0x669b8 | `getActiveSkillDetailDataIndex` | blade.c, blade.h | 1:1+golden | blade_test.py |

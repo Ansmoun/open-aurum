@@ -41,6 +41,14 @@ from elfread import Elf
 CHARD_ELF = 0x10049C     # CHAR_DATA, records de 0x1a
 CHAR_DATA = Elf().read(CHARD_ELF, 7540)
 
+# createAttackEffect @0x32fec: tablas rodata reales (slots
+# *(int*)0x89444/0x89448/0x8944c -> 0xc2cf4/0xc2826/0xc25be Ghidra),
+# 25 filas (row = cidx*5+hero <= 24).
+CAE_ROWS = 0x19
+CAE_A = Elf().read(0xb2cf4 - 0x10000, CAE_ROWS * 0x29)
+CAE_B = Elf().read(0xb2826 - 0x10000, CAE_ROWS * 0x52)
+CAE_C = Elf().read(0xb25be - 0x10000, CAE_ROWS * 0x29)
+
 TBL_A_N, TBL_B_N, TBL_C_N, TBL_D_N = 0x40, 0x200, 0x20, 0x200
 HERO_N, ACT_N, DIR_N = 8, 0x400, 0x20
 HIT_N, AREA_N = 0x400, 0x200
@@ -351,7 +359,7 @@ class ComboEnv:
         entry = (cidx * 5 + hero) * 0x58 + s16(self.wcs)
         if entry < 0:
             return
-        self.lines.append("EFFECT %d" % (cidx * 5 + hero))
+        self.create_attack_effect(self.u, cidx * 5 + hero, s16(self.wcs))
         self.statmode = 0
         action = s8(self.hit_tbl[entry])
         if action < 0:
@@ -545,6 +553,24 @@ class ComboEnv:
         self.qbyte = 0
         self.sword_active = 1
 
+    # --- createAttackEffect @0x32fec ---
+    def create_attack_effect(self, u, row, match):
+        d = s8(self.dir)          # el CLI escribe dir= en leader[0x97]
+        for i in range(0x29):
+            v = s8(CAE_A[row * 0x29 + i])
+            if v < 0:
+                return
+            if v != match:
+                continue
+            eid = s16(struct.unpack_from("<H", CAE_B,
+                                         row * 0x52 + i * 2)[0])
+            kind = s8(CAE_C[row * 0x29 + i])
+            k2 = 1 if kind == 2 else (0 if d == 4 else kind)
+            self.lines.append("CEO %d %d %d %d %d %d" %
+                              (s16(struct.unpack_from("<H", u, 0x92)[0]),
+                               s16(struct.unpack_from("<H", u, 0x94)[0]),
+                               k2, d, eid, 0))
+
     # --- attackEnemyInCircle @0x631bc / attackEnemyInRect @0x632e0 ---
     def attack_enemy_area(self, attacker, shape, x, y, a, b, fly, skill):
         if s16(struct.unpack_from("<H", attacker, 0xa6)[0]) == 1:
@@ -631,7 +657,10 @@ class ComboEnv:
              "area1=" + self.area_tbl[1].hex(),
              "area2=" + self.area_tbl[2].hex(),
              "area3=" + self.area_tbl[3].hex(),
-             "area4=" + self.area_tbl[4].hex()]
+             "area4=" + self.area_tbl[4].hex(),
+             "caeA=" + CAE_A.hex(),
+             "caeB=" + CAE_B.hex(),
+             "caeC=" + CAE_C.hex()]
         return a
 
 
@@ -693,6 +722,8 @@ def check(name, fn, env, extra=None):
                 cli_args.append("u=%d:%d:%d:%d" % (uu, uo, uval, uw2))
         elif k in ("ax", "ay", "aw", "ah", "afly", "askill"):
             cli_args.append("%s=%d" % (k, v))
+        elif k in ("crow", "cmatch"):
+            cli_args.append("%s=%d" % (k, v))
     env.sync()
     expected = []
     if fn == "setcombo":
@@ -709,6 +740,9 @@ def check(name, fn, env, extra=None):
         env.hit_weapon_attack()
     elif fn == "swa":
         env.search_sword_unit_attack()
+    elif fn == "cae":
+        env.create_attack_effect(env.u, extra["crow"],
+                                 extra.get("cmatch", 0))
     elif fn == "aer":
         env.attack_enemy_area(env.u, 0, extra["ax"], extra["ay"],
                               extra["aw"], extra["ah"],
@@ -1265,6 +1299,26 @@ def main():
         "ax": 190, "ay": 140, "aw": 30, "ah": 30, "afly": 3,
         "askill": 2,
     })
+
+    # 52-54. createAttackEffect @0x32fec (Fase 0, golden u58) via op cae
+    #     con las tablas rodata reales (0xc2cf4/0xc2826/0xc25be): byte
+    #     < 0 = terminador, byte == match (wcs) -> CEO px py kind2 dir
+    #     eid frames (kind 2 -> 1; dir 4 -> 0; resto kind; frames 0 por
+    #     hook getEffectTotalFrame NULL).
+
+    # 52. fila 0 (todo zeros) con match 0: efecto en las 0x29 entradas.
+    e = ComboEnv()
+    check("cae_fila0", "cae", e, {"crow": 0, "cmatch": 0})
+
+    # 53. fila 10 (cidx 2, hero 0) con match 13: un solo match (byte
+    #     13 en el offset 10 de la fila).
+    e = ComboEnv()
+    check("cae_fila10_match13", "cae", e, {"crow": 10, "cmatch": 13})
+
+    # 54. dir 4: kind != 2 -> kind2 = 0 (bit del asm 0x33056).
+    e = ComboEnv()
+    e.dir = 4
+    check("cae_dir4", "cae", e, {"crow": 8, "cmatch": 0})
 
 
     print("---")

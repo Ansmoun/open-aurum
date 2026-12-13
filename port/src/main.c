@@ -858,6 +858,19 @@ static int shop_popup_rem(int id, int n, int sort)
     return shop_popup_remret_v;
 }
 
+static int shop_popup_gsort_v;
+
+static int shop_popup_gsort(int a)
+{
+    (void)a;
+    return shop_popup_gsort_v;
+}
+
+static void shop_popup_sinv(int a)
+{
+    (void)a;
+}
+
 static uint8_t shop_popup_full(int id, int n)
 {
     (void)id;
@@ -7884,6 +7897,122 @@ int main(int argc, char **argv)
             printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
                    s->last_play_flag);
             if (!strcmp(fn, "smtouch")) {
+                printf("rects=%d", s->rect_count);
+                for (i = 0; i < s->rect_count &&
+                            i < (int)(sizeof s->rects /
+                                      sizeof s->rects[0]);
+                     i++)
+                    printf(";%d,%d,%d,%d", s->rects[i][0],
+                           s->rects[i][1], s->rects[i][2],
+                           s->rects[i][3]);
+                printf("\n");
+            }
+        } else if (!strcmp(fn, "delkey") || !strcmp(fn, "deltouch")) {
+            /* shop delkey/deltouch [k=v ...] - deleteMultiItemPopupKey/
+             * Touch @ELF 0x2c5e0/0x2c770 (u100). delkey: bkey= kc= qty=
+             * imax= id= idh= a51= a50= sinv= gsi= rem= norec=. deltouch:
+             * tx= ty= tst= split= ybase= qty= imax= id= idh= a51= rem=
+             * norec=. Salidas: qty final + git (getItemInvenType real,
+             * referencia para el espejo) + cadena de borrado (gsi/sinv/
+             * rem/spif/spt/play). */
+            static unsigned char dm_rec[4];
+            static intptr_t dm_holder;
+            static const unsigned char *dm_touchrec;
+            int dm_qty = 0, dm_imax = 0, dm_id = 0, dm_a51 = 0;
+            int dm_a50 = 0, dm_sinv = 0, dm_gsi = 0, dm_remret = 0;
+            int dm_norec = 0;
+            int tx = 0, ty = 0, tst = 0, dm_split = 0, dm_ybase = 0;
+
+            dm_rec[0] = dm_rec[1] = dm_rec[2] = dm_rec[3] = 0;
+            dm_remret = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qty=", 4))
+                    dm_qty = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "imax=", 5))
+                    dm_imax = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "id=", 3))
+                    dm_id = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "idh=", 4))
+                    dm_id = (dm_id & 0xff) |
+                            (((int)strtol(a + 4, 0, 0) & 0xff) << 8);
+                else if (!strncmp(a, "a51=", 4))
+                    dm_a51 = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a50=", 4))
+                    dm_a50 = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "sinv=", 5))
+                    dm_sinv = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "gsi=", 4))
+                    dm_gsi = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "rem=", 4))
+                    dm_remret = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "norec=", 6))
+                    dm_norec = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    dm_split = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    dm_ybase = (int)strtol(a + 6, 0, 0);
+            }
+            dm_rec[0] = (unsigned char)(dm_id & 0xff);
+            dm_rec[1] = (unsigned char)((dm_id >> 8) & 0xff);
+            dm_rec[2] = (unsigned char)(dm_imax & 0xff);
+            dm_rec[3] = (unsigned char)((dm_imax >> 8) & 0xff);
+            dm_holder = (intptr_t)dm_rec;
+            s->item_ptr = dm_norec
+                              ? NULL : (const void *const *)&dm_holder;
+                                            /* *(0x10ea58): rec = [0];
+                                             * norec=1 -> rec NULL
+                                             * (sustitucion del port:
+                                             * max 0 / id 0) */
+            s->g_10ea50 = (uint8_t)dm_a50;
+            s->g_10ea51 = (uint8_t)dm_a51;
+            s->g_10673c = (uint8_t)dm_sinv;
+            s->g_10ea52 = (uint16_t)dm_qty;
+            s->remove_item_from_inven_use_idx = shop_popup_rem;
+            shop_popup_remret_v = dm_remret;
+            s->get_sort_index = shop_popup_gsort;
+            shop_popup_gsort_v = dm_gsi;
+            s->sort_inventory = shop_popup_sinv;
+            if (!strcmp(fn, "delkey")) {
+                shop_delete_multi_key(s);
+            } else {
+                *(int *)(enc_tbuf + 0) = tx;
+                *(int *)(enc_tbuf + 4) = ty;
+                enc_tbuf[0x10] = (unsigned char)tst;
+                dm_touchrec = enc_tbuf;
+                s->touch_1066d0 = dm_touchrec;
+                s->ds_split = &dm_split;
+                s->ccp_ybase = &dm_ybase;
+                shop_delete_multi_touch(s);
+            }
+            printf("qty=%u\n", s->g_10ea52);
+            printf("git=%d\n",
+                   (dm_id >= 0 &&
+                    dm_id < (int)(sizeof ITEM_DATA / 9))
+                       ? inven_get_item_inven_type(dm_id) : -1);
+            printf("gsort=%d,%d,%d\n", s->gsort_count, s->gsort_last_a,
+                   s->gsort_ret);
+            printf("sinv=%d,%d\n", s->sinv_count, s->sinv_last_a);
+            printf("rem=%d,%d,%d\n", s->rem_count, s->rem_last_id,
+                   s->rem_last_sort);
+            printf("spif=%d,%d,%d,%d,%d,%d\n", s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            if (!strcmp(fn, "deltouch")) {
                 printf("rects=%d", s->rect_count);
                 for (i = 0; i < s->rect_count &&
                             i < (int)(sizeof s->rects /

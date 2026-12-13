@@ -97,6 +97,8 @@ Leyenda de verificación:
 | 0x2ae4c | 0x3ae4c | `crystalEqupInvenQuestionPopupKey` | main.c, shop.c (`shop_crystal_equip_inven_question_popup_key`), shop.h | 1:1+golden | shop_a2_test.py |
 | 0x2ad0c | 0x3ad0c | `crystalEqupInvenQuestionPopupTouch` | main.c, shop.c (`shop_crystal_equip_inven_question_popup_touch`), shop.h | 1:1+golden | shop_a2_test.py |
 | 0x2b754 | 0x3b754 | `crystalExtractSelect` | main.c, shop.c (`shop_crystal_extract_select`), shop.h | 1:1+golden | shop_a2_test.py |
+| 0x2c5e0 | 0x3c5e0 | `deleteMultiItemPopupKey` | shop.c, shop.h (`shop_delete_multi_key`) | 1:1+golden | shop_delkey_test.py |
+| 0x2c770 | 0x3c770 | `deleteMultiItemPopupTouch` | shop.c, shop.h (`shop_delete_multi_touch`) | 1:1+golden | shop_delkey_test.py, shop_deltouch_test.py |
 | 0x2884c | 0x3884c | `drawBuyMultiItemPopup` | shop.c, shop.h | 1:1 | - |
 | 0x2f684 | 0x3f684 | `drawCraftCrystalPopup` | main.c, shop.c, shop.h | 1:1+golden | shop_ccpop_test.py, shop_cipop_test.py |
 | 0x2f864 | 0x3f864 | `drawCraftItemPopup` | main.c, shop.c, shop.h | 1:1+golden | shop_cipop_test.py |

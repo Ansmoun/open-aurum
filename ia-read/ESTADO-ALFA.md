@@ -1,6 +1,45 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u99 COMPLETADA - port real + golden de
+Unidad actual: u100 COMPLETADA - port real + golden de
+deleteMultiItemPopupKey @0x2c5e0 / deleteMultiItemPopupTouch @0x2c770
+(shop.c/shop.h). Call-site real: handleItemInvenPopup @0x3e4ac
+(FALTANTE en SUBSISTEMAS) caso con bl 0x28ad8 drawDeleteMultiItemPopup
+@0x3e510 + bl 0x2c770 @0x3e514 + bl 0x2c5e0 @0x3e518 (NO el dispatcher
+de la tienda); sin dispatcher portado, contadores dmk/dmt dentro de
+las funciones. GOT base 0x79eb4: gate *(u8*)0x1066f8 (GOT 0x79254,
+SOLO key), kc = *(int*)0x1066f4 (GOT 0x79258), item = *(0x10ea58)
+(GOT 0x79624, rec[2] u16 = max; SIN cap de dinero, el tope es el max
+del item), qty u16 0x10ea52 (GOT 0x7962c), tipo tienda (s8)0x10ea51
+(GOT 0x796cc), byte sort (s8)0x10ea50 (GOT 0x796ec, SOLO key cat !=
+0), flag sortInventory *(u8*)0x10673c (GOT 0x7934c, SOLO key; campo
+nuevo g_10673c). Arbol de teclas: -1/0x32 qty+10 (tope 999 y max con
++9), -2/0x38 qty-10 min 1, -3/0x34 qty-1 con wrap al max, -4/0x36
+qty+1 con wrap a 1, -5/0x35 BORRAR: id = (s16)rec[0], cat =
+getItemInvenType @0x62930 (real del port); cat == 0 -> sort =
+(s8)getSortIndex @0x630d4((s8)0x10ea51) [hooks nuevos get_sort_index
+gsort_*], cat != 0 -> sort = (s8)0x10ea50; removeItemFromInvenUseIdx
+@0x62f88(id, (s16)qty, sort) via popup_remove_item; ret != 0 ->
+*(u8*)0x10673c != 0 -> sortInventory(0) @0x629d8 [hook nuevo
+sort_inventory sinv_*] + setPopupInfo(0,-1,KEY_STR_1911 @0x75dc4
+(msg_1911 NUEVO, tras 1917 en la tabla), 0xfff9d7, -1, 1);
+play(0x1b,0) SIEMPRE (tambien ret == 0). 0x30/-0x10 setPopupType(0) +
+play(0x1c). Touch SIN gate: 6 rects sobre split/ybase (GOT
+0x79210/0x79214), mismos ajustes que la key; R5: sort = (s8)0x10ea51
+DIRECTO (sin getItemInvenType/getSortIndex, SIN sortInventory),
+setPopupInfo(res R4, -1, 1911, OK, -1, 1) si ret != 0, play(0x1b,0)
+siempre; R6 setPopupType(ret R5) + play(0x1c, ret). Ops CLI nuevas:
+shop delkey (bkey/kc/qty/imax/id/idh/a51/a50/sinv/gsi/rem/norec) y
+shop deltouch (tx/ty/tst/split/ybase/...), salidas qty/git (cat real
+de referencia para el espejo)/gsort/sinv/rem/spif/spt/play(+rects).
+Espejos: tests/shop_delkey_test.py (28 casos, incluye cat 1 id 713
+tipo 0x1c y cat 2 id 644 tipo 0x12 reales de ITEM_DATA y la
+sustitucion norec rec NULL -> max 0/id 0) y
+tests/shop_deltouch_test.py (18 casos con geometria de rects).
+Suite completa 95 tests 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 548 portadas, 451 con golden (+2: deleteMultiItemPopupKey,
+deleteMultiItemPopupTouch).
+
+Anterior: u99 COMPLETADA - port real + golden de
 buyMultiItemPopupKey @0x2c068 / buyMultiItemPopupTouch @0x2c2e8
 (shop.c/shop.h, antes solo contadores bmt/bmk en el dispatcher):
 gate *(u8*)0x1066f8 (GOT 0x79254, SOLO la key), kc = *(int*)0x1066f4

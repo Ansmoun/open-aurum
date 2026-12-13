@@ -31,7 +31,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x1066d0 | M3 unidad 3: struct touch del motor (ptr, GOT 0x7932c): inGameMenuCharInfoTouch @0x30918 (ELF) la obtiene via bl 0x22e24 @0x3091a (x int @+0 ldr @0x3092a, y int @+4 ldr @0x3092c) y su byte de estado @+0x10 via bl 0x22d60 @0x30920 (ldrb @0x22d66; != 0 -> return @0x30926). Contenido/semantica del campo de estado sin verificar (AVISO en contract_ingamemenu.md §8). (+1) |
 | 0x1066e8 | * indice 0x1066e8 solo lo escribe _INIT_0: siempre 0), (xc, yc-0x19), (+1) |
 | 0x106730 | - `shadow_type` byte = **0x106730** (no 0x10673C). (+1) |
-| 0x10673c | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ |
+| 0x10673c | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ Tienda u100: flag sortInventory del deleteMultiItemPopupKey @ELF 0x2c5e0 (ldrb @0x2c70e via GOT 0x7934c, slot pool 0x2c764): si != 0 llama sortInventory(0) @0x2c714 tras removeItemFromInvenUseIdx con ret != 0; campo nuevo g_10673c del ShopEnv (port/src/shop.h). |
 | 0x10674a | b->total = 8;      /* 0x10674a = 8 */ (+1) |
 | 0x10674c | b->paso = 0;           /* 0x10674c = 0 */ (+1) |
 | 0x106750 | b->load_type = lt;     /* 0x106750 */ (+1) |
@@ -66,7 +66,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10ea4d | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch @ELF 0x37510 rect2 (compra) lo CERO @0x3765a; port/src/shop.c. (+1) |
 | 0x10ea4e | M3 unidad 1: ver 0x10ea4a (caso 2: indice 0). Tienda unidad 2: shopTouch grid tab1 escribe idx=(u8)(i+floor16((s8)a51)*16) @0x3779c; port/src/shop.c. (+1) |
 | 0x10ea4f | M3 unidad 1: ver 0x10ea4a. (+1) |
-| 0x10ea50 | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch grid tab1 escribe idx @0x377a2 (junto a 0x10ea4e); port/src/shop.c. (+1) |
+| 0x10ea50 | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch grid tab1 escribe idx @0x377a2 (junto a 0x10ea4e); port/src/shop.c. Tienda u100: deleteMultiItemPopupKey @ELF 0x2c5e0 lo usa como sort ((s8) ldrb @0x2c6f6-8 + lsls/asrs @0x2c6fa-fc via GOT 0x796ec, slot pool 0x2c760) cuando getItemInvenType(id) != 0; la Touch @0x2c770 NO lo usa (sort directo 0x10ea51). |
 | 0x10ea51 | M3 unidad 1: ver 0x10ea4a (caso 2: indice de records 0x123b4a). (+1) |
 | 0x10ea54 | M3 unidad 1: u16 de trabajo del menu in-game (caso 1: *(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)0x10ea3e; 0x10ea54 u16 en jumptable @0x2cbd0; port/src/ingamemenu.c). Forja u24: handleForge escribe 0x8b (crystal) / 0x8c (equip) al confirmar el popup de craft (strh @0x41e9a via b 0x41dfe, slot 0x79734). (+2) |
 | 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). Tienda unidad 1: shopKey @ELF 0x36f00 ACCION escribe base+idx*0x6a (tab1, str r5 @0x372bc) o idx*0x6a+ptr (tab2 sel 3/4, @0x3733e/@0x37312; port/src/shop.c). (+1) u26: crystalExtractSelect @0x2b754 lee el (s16) BAJO de la VARIABLE via ldrsh [r3] @0x2b79a (r3 = *(GOT 0x79624 = 0x10ea58)) — es el id a removeItemFromInven; OJO: el (s16) bajo del PUNTERO, no *(item_ptr[0]). |
@@ -548,6 +548,7 @@ codigo/docs con al menos una linea de evidencia:
 | 0x70 | * confirma; u+0x70 era un campo distinto). El texto sale por |
 | 0x73 | fill_box_alpha(vp, cx - 0x1e, cy + 0x73, 0x96, 0x14, 0x000000, 0x7d); |
 | 0x75 | uitext_push(text, "Switch to Detail Map", cx + 0x2d, cy + 0x75, 4, |
+| 0x75dc4 | Tienda u100: string rodata ("KEY_STR_1911", borrado OK) pasada a setPopupInfo @0x2b334 por deleteMultiItemPopupKey @0x2c5e0 (add r2,pc @0x2c722 con 0x4969e del pool 0x2c768 + pc 0x2c726) y deleteMultiItemPopupTouch @0x2c770 (0x494f6 + pc 0x2c8ce @0x2c8ca-2); c = 0xfff9d7 (pools 0x2c76c/0x2c928), r0 = 0 (key) / res R4 (touch), r1 = -1 (rsbs), sp[0] = -1, sp[4] = 1. msg_1911 nuevo del port (port/src/shop.c). |
 | 0x75ed2 | M3 unidad 2: string rodata ("KEY_STR_1955") pasada a setPopupInfo @0x3b334: add r2,pc @0x308aa con pool 0x30910 (0x45624 + 0x308ae = 0x75ed2); c = 0xfff9d7 (pool 0x30914), sp[0] = -1 (rsbs), sp[4] = 4. (+1) |
 | 0x78 | *(unsigned short *)(u + 0x78) = 1; |
 | 0x7a | *(unsigned short *)(u + 0x7a) = 1; |

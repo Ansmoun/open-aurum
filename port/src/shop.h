@@ -224,6 +224,10 @@ struct Shop {
     uint8_t g_10ea4f;            /* cursor sel==otro */
     uint8_t g_10ea50;            /* cursor aux (grid tab1) */
     uint8_t g_10ea51;            /* cursor principal (idx de item) */
+    uint8_t g_10673c;            /* flag sortInventory @0x10673c
+                                  * (GOT 0x7934c; deleteMultiItemPopupKey
+                                  * @0x2c5e0 sortInventory(0) si != 0,
+                                  * u100) */
     uint16_t g_10ea52;           /* *(GOT 0x7962c): cantidad de venta del
                                   * popup multi (sellMultiItemPopupKey
                                   * @0x2bd24 / Touch @0x2be84, u98) */
@@ -389,6 +393,15 @@ struct Shop {
                                               * shop_sell_multi_touch) */
     int smk_count;                           /* bl 0x2bd24 (port real u98:
                                               * shop_sell_multi_key) */
+    int dmt_count;                           /* bl 0x2c770 (port real u100:
+                                              * shop_delete_multi_touch;
+                                              * call-site real
+                                              * handleItemInvenPopup
+                                              * @0x3e4ac bl 0x3e514) */
+    int dmk_count;                           /* bl 0x2c5e0 (port real u100:
+                                              * shop_delete_multi_key;
+                                              * handleItemInvenPopup
+                                              * bl 0x3e518) */
     int (*get_item_sell_price)(const void *rec);  /* bl 0x63b4c */
     int gisp_count;
     int gisp_last_rec;
@@ -415,6 +428,16 @@ struct Shop {
     void (*remove_shop_item)(int id);        /* bl 0x62840 */
     int rsi_count;
     int rsi_last_id;
+    int (*get_sort_index)(int a);            /* bl 0x630d4 (u100:
+                                              * deleteMultiItemPopupKey,
+                                              * solo cat == 0) */
+    int gsort_count;
+    int gsort_last_a;
+    int gsort_ret;
+    void (*sort_inventory)(int a);           /* bl 0x629d8 (u100: solo key,
+                                              * si *(u8*)0x10673c != 0) */
+    int sinv_count;
+    int sinv_last_a;
     void (*set_popup_info)(int a, int b, const void *msg, int c, int d,
                            int e);           /* bl 0x2b334 */
     int spif_count;
@@ -1320,6 +1343,28 @@ void shop_buy_multi_key(Shop *s);
  * split = *(int*)0x1ec188 (GOT 0x79210) y ybase = *(int*)0x1ec184
  * (GOT 0x79214); SIN gate de bkey. */
 void shop_buy_multi_touch(Shop *s);
+
+/* deleteMultiItemPopupKey @ELF 0x2c5e0..0x2c770 (u100): gate
+ * *(u8*)0x1066f8, kc = *(int*)0x1066f4, item = *(0x10ea58) ([2] u16 =
+ * max; SIN cap de dinero, el tope es el max del item), qty =
+ * *(u16*)0x10ea52. DELETE (kc -5/0x35): id = (s16)rec[0]; cat =
+ * getItemInvenType @0x62930; sort = (cat == 0) ? (s8)getSortIndex
+ * @0x630d4((s8)0x10ea51) : (s8)*(u8*)0x10ea50; ret =
+ * removeItemFromInvenUseIdx @0x62f88(id, (s16)qty, sort); ret != 0 &&
+ * *(u8*)0x10673c != 0 -> sortInventory(0) @0x629d8; ret != 0 ->
+ * setPopupInfo(0,-1,KEY_STR_1911 @0x75dc4,0xfff9d7,-1,1); play(0x1b,0)
+ * SIEMPRE. Call-site real: handleItemInvenPopup @0x3e4ac (bl 0x3e518).
+ * Contador dmk_count incrementado dentro de la funcion (sin dispatcher
+ * portado). */
+void shop_delete_multi_key(Shop *s);
+/* deleteMultiItemPopupTouch @ELF 0x2c770..0x2c906 (u100): SIN gate; 6
+ * rects sobre split = *(int*)0x1ec188 (GOT 0x79210) y ybase =
+ * *(int*)0x1ec184 (GOT 0x79214); mismos globals que la Key. R5: sort =
+ * (s8)0x10ea51 DIRECTO (sin getItemInvenType/getSortIndex), SIN
+ * sortInventory; setPopupInfo(res R4, -1, KEY_STR_1911, 0xfff9d7, -1, 1)
+ * si ret != 0; play(0x1b,0) siempre. Call-site real: bl 0x3e514.
+ * Contador dmt_count dentro de la funcion. */
+void shop_delete_multi_touch(Shop *s);
 
 void shop_forge_melting_key(Shop *s);
 

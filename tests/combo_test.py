@@ -221,6 +221,47 @@ def reset_my_money(money, amount, flag):
     return v
 
 
+def set_box_ui_info(box, x, y, w, h):
+    # setBoxUIInfo @0x28cd0 (ingamemenu.c): box[0]=w, [1]=h, [2]=x+w/2,
+    # [3]=y+h/2 (asrs aritmeticos), [4]=x, [5]=y; adds envuelven a 32 bits.
+    box[0] = s32(w & 0xffffffff)
+    box[1] = s32(h & 0xffffffff)
+    box[2] = s32((x + (w >> 1)) & 0xffffffff)
+    box[3] = s32((y + (h >> 1)) & 0xffffffff)
+    box[4] = s32(x & 0xffffffff)
+    box[5] = s32(y & 0xffffffff)
+
+
+def set_button_ui_base_info(btn, x, y, w, h, a5, a6):
+    # setButtonUIBaseInfo @0x28d00 (ingamemenu.c): btn[0]=w, [1]=h,
+    # [2]=h/2, [3]=x, [4]=y, [5]=x+w/2, [6]=a5, [7]=a6, [8]=h+a6.
+    btn[0] = s32(w & 0xffffffff)
+    btn[1] = s32(h & 0xffffffff)
+    btn[2] = s32((h >> 1) & 0xffffffff)
+    btn[3] = s32(x & 0xffffffff)
+    btn[4] = s32(y & 0xffffffff)
+    btn[5] = s32((x + (w >> 1)) & 0xffffffff)
+    btn[6] = s32(a5 & 0xffffffff)
+    btn[7] = s32(a6 & 0xffffffff)
+    btn[8] = s32((h + a6) & 0xffffffff)
+
+
+def set_button_ui_info_by_box_info(box, btn, x, w, h, a5):
+    # setButtonUIInfoByBoxInfo @0x28d2c (ingamemenu.c): muls r2,r3,r2
+    # @0x28d3e (h*(w+a5), wrap 32 bits); asrs aritmeticos.
+    t = s32((w + a5) & 0xffffffff)
+    prod = s32((h * t) & 0xffffffff)
+    btn[0] = s32(x & 0xffffffff)
+    btn[1] = s32(w & 0xffffffff)
+    btn[2] = s32((w >> 1) & 0xffffffff)
+    btn[3] = s32((box[5] - ((prod - a5) >> 1)) & 0xffffffff)
+    btn[4] = s32((box[4] - (x >> 1)) & 0xffffffff)
+    btn[5] = s32(box[4] & 0xffffffff)
+    btn[6] = s32(h & 0xffffffff)
+    btn[7] = s32(a5 & 0xffffffff)
+    btn[8] = s32(t & 0xffffffff)
+
+
 def is_portal_unit(idx):
     # isThisPortalUnit @0x5b804 (minimap.c): entrada (short)u[2] via ldrsh;
     # literal @0x5b848 = 0x10f (271). Las restas se comparan sin signo
@@ -1507,7 +1548,8 @@ def check(name, fn, env, extra=None):
                    "epw", "eph", "echase", "eurange", "eualen",
                    "eumapid", "csize", "cscale", "sdir",
                    "imax", "iid", "iwsid", "gidx", "gflag", "ipuidx",
-                   "rmmmon", "rmmamt", "rmmflg"):
+                   "rmmmon", "rmmamt", "rmmflg", "uix", "uiy", "uiw",
+                   "uih", "ubx", "ubw", "ubh", "uba5", "uba6"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1669,6 +1711,23 @@ def check(name, fn, env, extra=None):
         env.lines.append("RMM %d" % reset_my_money(
             extra["rmmmon"], extra["rmmamt"],
             extra.get("rmmflg", 0)))
+    elif fn == "sbui":
+        box = [0] * 6
+        btn = [0] * 9
+        set_box_ui_info(box, extra["uix"], extra["uiy"],
+                        extra["uiw"], extra["uih"])
+        env.lines.append("BOX " + " ".join(str(v) for v in box))
+        set_button_ui_info_by_box_info(box, btn, extra["ubx"],
+                                       extra["ubw"], extra["ubh"],
+                                       extra.get("uba5", 0))
+        env.lines.append("BTN " + " ".join(str(v) for v in btn))
+    elif fn == "sbbb":
+        btn = [0] * 9
+        set_button_ui_base_info(btn, extra["uix"], extra["uiy"],
+                                extra["uiw"], extra["uih"],
+                                extra.get("uba5", 0),
+                                extra.get("uba6", 0))
+        env.lines.append("BTN " + " ".join(str(v) for v in btn))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -2837,6 +2896,36 @@ def main():
           {"rmmmon": -1, "rmmamt": 2000000000, "rmmflg": 1})
     check("rmm_sub_flag2", "rmm", ComboEnv(),
           {"rmmmon": 100, "rmmamt": 30, "rmmflg": 2})
+
+    # 77. setBoxUIInfo/setButtonUIInfoByBoxInfo @0x28cd0/0x28d2c (golden
+    #     u84): op sbui. setButtonUIBaseInfo @0x28d00: op sbbb. asrs
+    #     aritmeticos y muls con wrap 32 bits.
+    check("sbui_basico", "sbui", ComboEnv(),
+          {"uix": 40, "uiy": 30, "uiw": 200, "uih": 100,
+           "ubx": 126, "ubw": 22, "ubh": 4, "uba5": 20})
+    check("sbui_x0", "sbui", ComboEnv(),
+          {"uix": 0, "uiy": 0, "uiw": 480, "uih": 320,
+           "ubx": 167, "ubw": 52, "ubh": 2, "uba5": 10})
+    check("sbui_w_impar", "sbui", ComboEnv(),
+          {"uix": 7, "uiy": 9, "uiw": 21, "uih": 15,
+           "ubx": 3, "ubw": 9, "ubh": 5, "uba5": 1})
+    check("sbui_neg_x", "sbui", ComboEnv(),
+          {"uix": -20, "uiy": -14, "uiw": 60, "uih": 40,
+           "ubx": -5, "ubw": 16, "ubh": 6, "uba5": 2})
+    check("sbui_neg_w", "sbui", ComboEnv(),
+          {"uix": 10, "uiy": 10, "uiw": -8, "uih": -4,
+           "ubx": 4, "ubw": -6, "ubh": 3, "uba5": 0})
+    check("sbui_sin_uba5", "sbui", ComboEnv(),
+          {"uix": 100, "uiy": 80, "uiw": 120, "uih": 90,
+           "ubx": 50, "ubw": 30, "ubh": 8})
+    check("sbbb_basico", "sbbb", ComboEnv(),
+          {"uix": 16, "uiy": 58, "uiw": 100, "uih": 40,
+           "uba5": 7, "uba6": 3})
+    check("sbbb_sin_a5a6", "sbbb", ComboEnv(),
+          {"uix": 0, "uiy": 0, "uiw": 64, "uih": 32})
+    check("sbbb_neg", "sbbb", ComboEnv(),
+          {"uix": -30, "uiy": -50, "uiw": -70, "uih": -90,
+           "uba5": -2, "uba6": -4})
 
     print("---")
     if FAILS:

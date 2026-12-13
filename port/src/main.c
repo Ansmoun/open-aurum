@@ -1369,8 +1369,10 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo iws iwsid=<n> (getItemWeaponStyle @0x638c0)\n"
                         "      %s <assets_root> combo gsi gidx=<n> gflag=<n> [gtab=<hex>] (getSortIndex @0x630d4)\n"
                         "      %s <assets_root> combo ipu ipuidx=<n> (isThisPortalUnit @0x5b804)\n"
-                        "      %s <assets_root> combo rmm rmmmon=<n> rmmamt=<n> [rmmflg=<n>] (resetMyMoney @0x60e54)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo rmm rmmmon=<n> rmmamt=<n> [rmmflg=<n>] (resetMyMoney @0x60e54)\n"
+                        "      %s <assets_root> combo sbui uix=<n> uiy=<n> uiw=<n> uih=<n> ubx=<n> ubw=<n> ubh=<n> [uba5=<n>] (setBoxUIInfo/setButtonUIInfoByBoxInfo @0x28cd0/0x28d2c)\n"
+                        "      %s <assets_root> combo sbbb uix=<n> uiy=<n> uiw=<n> uih=<n> [uba5=<n>] [uba6=<n>] (setButtonUIBaseInfo @0x28d00)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3691,6 +3693,9 @@ int main(int argc, char **argv)
         int g_idx = 0, g_flag = 0;
         int ipu_idx = 0;
         int rmm_mon = 0, rmm_amt = 0, rmm_flg = 0;
+        int ui_x = 0, ui_y = 0, ui_w = 0, ui_h = 0;
+        int ub_x = 0, ub_w = 0, ub_h = 0, ub_a5 = 0, ub_a6 = 0;
+        static InGameMenu cb_sbm_menu;
         int ukind = 0, uskill = 0, suk_set = 0;
         static unsigned char cb_sutbl[0x62 * 0x1a];
         int e_range = 0, eua_len = 0;
@@ -3880,6 +3885,24 @@ int main(int argc, char **argv)
                 rmm_amt = (int)strtol(a + 7, 0, 0);
             else if (!strncmp(a, "rmmflg=", 7))
                 rmm_flg = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "uix=", 4))
+                ui_x = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "uiy=", 4))
+                ui_y = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "uiw=", 4))
+                ui_w = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "uih=", 4))
+                ui_h = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "ubx=", 4))
+                ub_x = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "ubw=", 4))
+                ub_w = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "ubh=", 4))
+                ub_h = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "uba5=", 5))
+                ub_a5 = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "uba6=", 5))
+                ub_a6 = (int)strtol(a + 5, 0, 0);
             else if (!strncmp(a, "ukind=", 6))
                 ukind = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "usk=", 4))
@@ -4272,6 +4295,34 @@ int main(int argc, char **argv)
             cb_rmm_money = rmm_mon;
             shop_reset_my_money(&cb_rmm_money, rmm_amt, rmm_flg);
             printf("RMM %d\n", cb_rmm_money);
+        } else if (!strcmp(fn, "sbui")) {
+            /* sbui: setBoxUIInfo @0x28cd0 + setButtonUIInfoByBoxInfo
+             * @0x28d2c (golden u84). Los getters @0x28cf4/0x28d64 del asm
+             * devuelven el puntero del record: se imprime via ellos. */
+            const int *box, *btn;
+            memset(&cb_sbm_menu, 0, sizeof cb_sbm_menu);
+            ingamemenu_set_box_ui_info(&cb_sbm_menu, ui_x, ui_y,
+                                       ui_w, ui_h);
+            box = ingamemenu_get_box_ui_info(&cb_sbm_menu);
+            printf("BOX %d %d %d %d %d %d\n",
+                   box[0], box[1], box[2], box[3], box[4], box[5]);
+            ingamemenu_set_button_ui_info_by_box_info(&cb_sbm_menu,
+                                                      ub_x, ub_w, ub_h,
+                                                      ub_a5);
+            btn = ingamemenu_get_button_ui_info(&cb_sbm_menu);
+            printf("BTN %d %d %d %d %d %d %d %d %d\n",
+                   btn[0], btn[1], btn[2], btn[3], btn[4], btn[5],
+                   btn[6], btn[7], btn[8]);
+        } else if (!strcmp(fn, "sbbb")) {
+            /* sbbb: setButtonUIBaseInfo @0x28d00 (golden u84). */
+            const int *btn;
+            memset(&cb_sbm_menu, 0, sizeof cb_sbm_menu);
+            ingamemenu_set_button_ui_base_info(&cb_sbm_menu, ui_x, ui_y,
+                                               ui_w, ui_h, ub_a5, ub_a6);
+            btn = ingamemenu_get_button_ui_info(&cb_sbm_menu);
+            printf("BTN %d %d %d %d %d %d %d %d %d\n",
+                   btn[0], btn[1], btn[2], btn[3], btn[4], btn[5],
+                   btn[6], btn[7], btn[8]);
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

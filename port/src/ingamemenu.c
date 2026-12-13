@@ -61,7 +61,7 @@ static void init_send_gift_phone_number(InGameMenu *m)
 
 /* setBoxUIInfo @0x38cd0 (box = m_stUIBoxArea @0x10eac0):
  * box+0x00=w, +0x04=h, +0x08=x+w/2, +0x0c=y+h/2, +0x10=x, +0x14=y. */
-static void set_box_ui_info(InGameMenu *m, int x, int y, int w, int h)
+void ingamemenu_set_box_ui_info(InGameMenu *m, int x, int y, int w, int h)
 {
     m->box[0] = w;
     m->box[1] = h;
@@ -73,8 +73,8 @@ static void set_box_ui_info(InGameMenu *m, int x, int y, int w, int h)
 
 /* setButtonUIBaseInfo @0x38d00: btn+0x00=w, +0x04=h, +0x08=h/2,
  * +0x0c=x, +0x10=y, +0x14=x+w/2, +0x18=a5, +0x1c=a6, +0x20=h+a6. */
-static void set_button_ui_base_info(InGameMenu *m, int x, int y, int w,
-                                    int h, int a5, int a6)
+void ingamemenu_set_button_ui_base_info(InGameMenu *m, int x, int y, int w,
+                                        int h, int a5, int a6)
 {
     m->btn[0] = w;
     m->btn[1] = h;
@@ -91,8 +91,8 @@ static void set_button_ui_base_info(InGameMenu *m, int x, int y, int w,
  * btn+0x00=x, +0x04=w, +0x08=w/2, +0x0c=box.y - ((h*(w+a5))-a5)/2,
  * +0x10=box.x - x/2, +0x14=box.x, +0x18=h, +0x1c=a5, +0x20=w+a5.
  * (muls r2,r3,r2 @0x28d3e = h*(w+a5); asrs aritmeticos.) */
-static void set_button_ui_info_by_box_info(InGameMenu *m, int x, int w,
-                                           int h, int a5)
+void ingamemenu_set_button_ui_info_by_box_info(InGameMenu *m, int x, int w,
+                                               int h, int a5)
 {
     int t = w + a5;
     int prod = h * t;
@@ -105,6 +105,21 @@ static void set_button_ui_info_by_box_info(InGameMenu *m, int x, int w,
     m->btn[6] = h;
     m->btn[7] = a5;
     m->btn[8] = t;
+}
+
+/* getBoxUIInfo @0x28cf4: devuelve el puntero del record (ldr r0,[pc,#4]
+ * @0x28cf4 + add r0,pc @0x28cf6 + ldr r0,[r0] @0x28cf8; GOT 0x79648 ->
+ * m_stUIBoxArea). */
+int *ingamemenu_get_box_ui_info(InGameMenu *m)
+{
+    return m->box;
+}
+
+/* getButtonUIInfo @0x28d64: mismo patron, GOT 0x79660 ->
+ * m_stUIButtonArea. */
+int *ingamemenu_get_button_ui_info(InGameMenu *m)
+{
+    return m->btn;
 }
 
 /* setPopupType(0) @0x39e14 (caso 0x1c): hook + registro local. */
@@ -255,11 +270,11 @@ void ingamemenu_change(InGameMenu *m, int state, int init)
     case 7:                                 /* 0x2cd4e */
         if (init != 0)
             set_select_index(m, 0);
-        set_box_ui_info(m, m->screen_a - 0x8c, m->screen_b - 0x7c,
+        ingamemenu_set_box_ui_info(m, m->screen_a - 0x8c, m->screen_b - 0x7c,
                         0x118, 0x10e);
         /* getBoxUIInfo @0x38cf4 + setButtonUIInfoByBoxInfo(box,0x7e,
          * 0x16,4,0x14) @0x2cd74..e6 (b 0x2cde6). */
-        set_button_ui_info_by_box_info(m, 0x7e, 0x16, 4, 0x14);
+        ingamemenu_set_button_ui_info_by_box_info(m, 0x7e, 0x16, 4, 0x14);
         return;
 
     case 9:                                 /* 0x2cd84; cae en 0x25 */
@@ -276,9 +291,9 @@ void ingamemenu_change(InGameMenu *m, int state, int init)
     case 0xb:                               /* 0x2cdb6 */
         if (init != 0)
             set_select_index(m, 0);
-        set_box_ui_info(m, m->screen_a - 0x78, m->screen_b - 0x78,
+        ingamemenu_set_box_ui_info(m, m->screen_a - 0x78, m->screen_b - 0x78,
                         0xf0, 0xf0);
-        set_button_ui_info_by_box_info(m, 0x7e, 0x16, 2, 0x11);
+        ingamemenu_set_button_ui_info_by_box_info(m, 0x7e, 0x16, 2, 0x11);
         return;
 
     case 0xc:                               /* 0x2cdee */
@@ -287,26 +302,26 @@ void ingamemenu_change(InGameMenu *m, int state, int init)
             set_select_index(m, 0);
             init_send_gift_phone_number(m);
         }
-        set_box_ui_info(m, m->screen_a - 0x78, m->screen_b - 0x78,
+        ingamemenu_set_box_ui_info(m, m->screen_a - 0x78, m->screen_b - 0x78,
                         0xf0, 0xf0);
-        set_button_ui_info_by_box_info(m, 0xa7, 0x34, 2, 0x0a);
+        ingamemenu_set_button_ui_info_by_box_info(m, 0xa7, 0x34, 2, 0x0a);
         return;
 
     case 0xd:                               /* 0x2ce2a */
         if (init != 0)
             set_select_index(m, 0);
-        set_box_ui_info(m, m->screen_a - 0x78, m->screen_b - 0x78,
+        ingamemenu_set_box_ui_info(m, m->screen_a - 0x78, m->screen_b - 0x78,
                         0xf0, 0xf0);
-        set_button_ui_info_by_box_info(m, 0xc3, 0x16, 2, 5);
+        ingamemenu_set_button_ui_info_by_box_info(m, 0xc3, 0x16, 2, 5);
         return;
 
     case 0xe:                               /* 0x2ce5a (tambien 0x10) */
     case 0x10:
         if (init != 0)
             set_select_index(m, 0);
-        set_box_ui_info(m, m->screen_a - 0x78, m->screen_b - 0x78,
+        ingamemenu_set_box_ui_info(m, m->screen_a - 0x78, m->screen_b - 0x78,
                         0xf0, 0xf0);
-        set_button_ui_base_info(m, m->screen_a - 0x72, m->screen_b - 0x3e,
+        ingamemenu_set_button_ui_base_info(m, m->screen_a - 0x72, m->screen_b - 0x3e,
                                 0x70, 0x2b, 6, 8);
         return;
 
@@ -405,8 +420,8 @@ void ingamemenu_change(InGameMenu *m, int state, int init)
     case 0x22:
         if (init != 0)
             set_select_index(m, 0);
-        set_box_ui_info(m, 0, 0, m->scrwidth, m->scrheight);
-        set_button_ui_base_info(m, 0x10, 0x3a,
+        ingamemenu_set_box_ui_info(m, 0, 0, m->scrwidth, m->scrheight);
+        ingamemenu_set_button_ui_base_info(m, 0x10, 0x3a,
                                 (m->scrwidth >> 1) - 0x12, 0x3f, 6, 8);
         if ((int8_t)m->in_game_status == 0x21)  /* @0x2cf4c..50 */
             m->s2_10e988_0 = 0;

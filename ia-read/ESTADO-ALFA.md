@@ -1,6 +1,17 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u82 COMPLETADA - golden isThisPortalUnit @0x5b804
+Unidad actual: u83 COMPLETADA - port+golden resetMyMoney @0x60e54
+(shop.c): funcion nueva shop_reset_my_money 1:1 (delta del dinero
+global GOT 0x79380: flag == 0 -> money += price con techo 2000000000
+(W @0x60e7c); flag != 0 -> money -= price con suelo 0; adds/subs
+envuelven a 32 bits antes del clamp) + declaracion en shop.h + op
+combo rmm (rmmmon=/rmmamt=/rmmflg=, dinero en un int estatico del
+driver) en main.c + espejo reset_my_money + 13 casos en
+tests/combo_test.py (260 checks; cubre techo, suelo exacto, wrap
+int32 en ambos modos y flag != 1). Suite 0 FALLA; make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 406 con golden (+1).
+
+Anterior: u82 COMPLETADA - golden isThisPortalUnit @0x5b804
 (Ghidra 0x6b804, minimap.c): port ya existia como static
 is_portal_unit - hecho publico minimap_is_portal_unit + declaracion
 en minimap.h. DOS DESVIOS corregidos (el binario manda): las restas

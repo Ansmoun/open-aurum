@@ -225,6 +225,25 @@ struct InGameMenu {
 InGameMenu *ingamemenu_init(void);
 void ingamemenu_free(InGameMenu *m);
 
+/* Helpers UI del motor, porteado 1:1 como funciones publicas:
+ *   setBoxUIInfo @0x28cd0: box[0]=w, [1]=h, [2]=x+w/2, [3]=y+h/2
+ *     (asrs aritmeticos), [4]=x, [5]=y (m_stUIBoxArea @0x10eac0).
+ *   getBoxUIInfo @0x28cf4: devuelve el puntero del record (GOT 0x79648).
+ *   setButtonUIBaseInfo @0x28d00: btn[0]=w, [1]=h, [2]=h/2, [3]=x,
+ *     [4]=y, [5]=x+w/2, [6]=a5, [7]=a6, [8]=h+a6 (m_stUIButtonArea
+ *     @0x10ea9c).
+ *   setButtonUIInfoByBoxInfo @0x28d2c: btn[0]=x, [1]=w, [2]=w/2,
+ *     [3]=box.y - ((h*(w+a5))-a5)/2, [4]=box.x - x/2, [5]=box.x,
+ *     [6]=h, [7]=a5, [8]=w+a5 (muls r2,r3,r2 @0x28d3e).
+ *   getButtonUIInfo @0x28d64: puntero del record (GOT 0x79660). */
+void ingamemenu_set_box_ui_info(InGameMenu *m, int x, int y, int w, int h);
+int *ingamemenu_get_box_ui_info(InGameMenu *m);
+void ingamemenu_set_button_ui_base_info(InGameMenu *m, int x, int y,
+                                        int w, int h, int a5, int a6);
+void ingamemenu_set_button_ui_info_by_box_info(InGameMenu *m, int x,
+                                               int w, int h, int a5);
+int *ingamemenu_get_button_ui_info(InGameMenu *m);
+
 /* changeInGameMenu @0x3cbb0 (1:1): state = nuevo estado, init = 2o arg. */
 void ingamemenu_change(InGameMenu *m, int state, int init);
 

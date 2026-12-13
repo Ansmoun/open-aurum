@@ -24,7 +24,11 @@ import pathlib
 import collections
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
-FUENTE = RAIZ / "ia-read" / "SUBSISTEMAS.md"
+FUENTE_CANDIDATAS = (
+    RAIZ / "ia-read" / "SUBSISTEMAS.md",
+    RAIZ.parent / "github__Ansmoun__Central-" / "ordenes" / "open-aurum" / "legado" / "ia-read" / "SUBSISTEMAS.md",
+)
+FUENTE = next((p for p in FUENTE_CANDIDATAS if p.exists()), FUENTE_CANDIDATAS[0])
 INDEX_TXT = RAIZ / "extracted" / "pdc" / "INDEX.txt"
 SALIDA = RAIZ / "docs" / "ASM-VERIFICACION.md"
 DIR_TESTS = RAIZ / "tests"

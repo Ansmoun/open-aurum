@@ -1,6 +1,24 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u92 COMPLETADA - golden setDrawItemInfoStartY
+Unidad actual: u93 COMPLETADA - golden getItemSelectIndex @0x28324
+(shop.c, ya porteada: op combo gisi con un Shop estatico del driver
+haciendo de global 0x10eafe, ldrsh s16) + setButtonInfoIndex @0x29b5c
+(ingamemenu.c): ingamemenu_set_button_info_index nueva (str plano
+sobre el global 0x10eb04, GOT 0x79684; golden por puntero, patron
+u91) + declaracion en ingamemenu.h. Citas ELF anadidas para los
+getters getBoxUIInfo @0x28cf4 y getButtonUIInfo @0x28d64 (u84,
+ejercitados por las ops sbui/sbbb). Ops gisi (gisiv=) y sbidx
+(sbidxv=) + espejos + 8 casos en combo_test.py (342 checks). Suite 0
+FALLA; make all + make rayapp 0 warnings. Matriz: 546 portadas, 432
+con golden (+4).
+
+PENDIENTE anotado (no portear esta sesion): sortItemInven @0x65a40
+arrastra gatherOverlapItem @0x65964 que MODIFICA el inventario (llama
+a removeItemFromInvenUseIdx @0x62f88 y 0x65178); requiere la cadena
+de inventario completa. removeShopItem @0x62840: semantica a
+re-verificar (marca la cola con (u16)-1 y decrementa el conteo).
+
+Anterior: u92 COMPLETADA - golden setDrawItemInfoStartY
 @0x29e04 (popup.c) + setDrawItemInfoStartY2 @0x2cba0
 (ingamemenu.c): stores planos de 32 bits sobre los globals 0x10eaf8
 (GOT 0x79694) y 0x10eaf0 (GOT 0x796f4); funciones nuevas

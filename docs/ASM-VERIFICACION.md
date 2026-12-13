@@ -31,13 +31,13 @@ Leyenda de verificación:
 | BUFFS | 10 | 10 | 0 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 5 | 2 | 23 | 0 |
 | UNIDADES/PROGRESION | 65 | 64 | 1 | 52 | 0 |
-| ITEMS (DB/INTERFAZ) | 19 | 17 | 2 | 35 | 0 |
+| ITEMS (DB/INTERFAZ) | 19 | 18 | 1 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 30 | 9 | 17 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 25 | 24 | 1 | 22 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 13 | 11 | 2 | 74 | 0 |
-| HUD/UI COMUN | 34 | 24 | 10 | 24 | 0 |
+| HUD/UI COMUN | 34 | 27 | 7 | 24 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 8 | 3 | 5 | 13 | 0 |
 | LOOP PRINCIPAL/JUEGO | 27 | 13 | 14 | 13 | 0 |
 | BOOT/MENU/FLUJO | 8 | 2 | 6 | 6 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 12 | 0 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **428** | **118** | | **165** |
+| **TOTAL** | **546** | **432** | **114** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -350,7 +350,7 @@ Leyenda de verificación:
 | 0x30ed8 | 0x40ed8 | `drawGold` | shop.c, shop.h | 1:1+golden | shop_inv_test.py |
 | 0x2e9e8 | 0x3e9e8 | `drawItemSimpleInfo2` | shop.c, shop.h | 1:1+golden | shop_draw_test.py |
 | 0x2f318 | 0x3f318 | `drawItemSimpleInfoUsingItemId` | main.c, shop.c, shop.h | 1:1+golden | shop_ccpop_test.py, shop_cipop_test.py, shop_dic_test.py, shop_draw_test.py |
-| 0x28324 | 0x38324 | `getItemSelectIndex` | shop.c | 1:1 | - |
+| 0x28324 | 0x38324 | `getItemSelectIndex` | shop.c | 1:1+golden | combo_test.py |
 | 0x29b40 | 0x39b40 | `getItemStrColor` | main.c, shop.c, shop.h | 1:1+golden | shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_inv_test.py |
 | 0x65018 | 0x75018 | `getItemTotalCount` | inventory.c, inventory.h, main.c … | 1:1+golden | inventory_test.py, shop_alchemy_test.py, shop_ccpop_test.py, shop_cipop_test.py, shop_crystal_test.py |
 | 0x65046 | 0x75046 | `getItemTotalNum` | inventory.c, inventory.h | 1:1+golden | inventory_test.py |
@@ -496,15 +496,15 @@ Leyenda de verificación:
 | 0x27c34 | 0x37c34 | `drawProcessingPopup` | popupdraw.c, popupdraw.h | 1:1+golden | popupdraw_test.py |
 | 0x27868 | 0x37868 | `drawSimpleBaseBGPopup` | popupdraw.c, popupdraw.h | 1:1+golden | popupdraw_test.py |
 | 0x278b8 | 0x378b8 | `drawSimplePopup` | popupdraw.c, popupdraw.h, question.c … | 1:1+golden | popupdraw_golden.c, popupdraw_test.py |
-| 0x28cf4 | 0x38cf4 | `getBoxUIInfo` | ingamemenu.c, ingamemenu.h, shop.c | 1:1 | - |
-| 0x28d64 | 0x38d64 | `getButtonUIInfo` | shop.c | 1:1 | - |
+| 0x28cf4 | 0x38cf4 | `getBoxUIInfo` | ingamemenu.c, ingamemenu.h, shop.c | 1:1+golden | combo_test.py |
+| 0x28d64 | 0x38d64 | `getButtonUIInfo` | shop.c | 1:1+golden | combo_test.py |
 | 0x277bc | 0x377bc | `getPopupArea` | main.c, popup.c, popup.h … | 1:1+golden | popup_golden.c, popup_test.py, shop_ccpop_test.py |
 | 0x2785c | 0x3785c | `getPopupInfo` | popup.c, popup.h, popupdraw.c … | 1:1+golden | popup_golden.c, popup_test.py |
 | 0x277e8 | 0x377e8 | `getPopupNextStepType` | popup.c, popup.h | 1:1+golden | popup_test.py |
 | 0x277c8 | 0x377c8 | `getPopupType` | popup.c, popup.h, popupdraw.c … | 1:1+golden | popup_test.py |
 | 0x2cb30 | 0x3cb30 | `initPopupInfo` | popup.c, popup.h | 1:1+golden | popup_test.py |
 | 0x28cd0 | 0x38cd0 | `setBoxUIInfo` | ingamemenu.c, ingamemenu.h | 1:1+golden | combo_test.py |
-| 0x29b5c | 0x39b5c | `setButtonInfoIndex` | ingamemenu.c, ingamemenu.h, popup.c … | 1:1 | - |
+| 0x29b5c | 0x39b5c | `setButtonInfoIndex` | ingamemenu.c, ingamemenu.h, popup.c … | 1:1+golden | combo_test.py |
 | 0x28d00 | 0x38d00 | `setButtonUIBaseInfo` | ingamemenu.c, ingamemenu.h | 1:1+golden | combo_test.py |
 | 0x28d2c | 0x38d2c | `setButtonUIInfoByBoxInfo` | ingamemenu.c, ingamemenu.h | 1:1+golden | combo_test.py |
 | 0x2b334 | 0x3b334 | `setPopupInfo` | combat.c, ingamemenu.c, ingamemenu.h … | 1:1+golden | popup_golden.c, popup_test.py, shop_enckey_test.py, shop_enctouch_test.py, shop_mkey_test.py, shop_popup_test.py, shop_skey_test.py |

@@ -1387,8 +1387,10 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo slg slgv=<n> (set/getLogoStatus @0x28d90/0x28da0)\n"
                         "      %s <assets_root> combo ssel sselv=<n> (set/getSelectIndex @0x28d70/0x28d80)\n"
                         "      %s <assets_root> combo sdiy sdiyv=<n> (setDrawItemInfoStartY @0x29e04)\n"
-                        "      %s <assets_root> combo sdiy2 sdiy2v=<n> (setDrawItemInfoStartY2 @0x2cba0)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo sdiy2 sdiy2v=<n> (setDrawItemInfoStartY2 @0x2cba0)\n"
+                        "      %s <assets_root> combo gisi gisiv=<n> (getItemSelectIndex @0x28324)\n"
+                        "      %s <assets_root> combo sbidx sbidxv=<n> (setButtonInfoIndex @0x29b5c)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3718,6 +3720,9 @@ int main(int argc, char **argv)
         const char *slt_val = "";
         int slg_val = 0, ssel_val = 0;
         int sdiy_val = 0, sdiy2_val = 0;
+        int gisi_val = 0, sbidx_val = 0;
+        static Shop cb_gisi_shop;
+        static int cb_sbidx_g;
         static int cb_ni_g, cb_nlc_g;
         static int cb_logo_g, cb_sel_g;
         static int cb_sdiy_g, cb_sdiy2_g;
@@ -3958,6 +3963,10 @@ int main(int argc, char **argv)
                 sdiy2_val = (int)strtol(a + 7, 0, 0);
             else if (!strncmp(a, "sdiyv=", 6))
                 sdiy_val = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "gisiv=", 6))
+                gisi_val = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "sbidxv=", 7))
+                sbidx_val = (int)strtol(a + 7, 0, 0);
             else if (!strncmp(a, "ukind=", 6))
                 ukind = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "usk=", 4))
@@ -4441,6 +4450,17 @@ int main(int argc, char **argv)
              * 0x10eaf0) (golden u92). */
             ingamemenu_set_draw_item_info_start_y2(&cb_sdiy2_g, sdiy2_val);
             printf("SDIY2 %d\n", cb_sdiy2_g);
+        } else if (!strcmp(fn, "gisi")) {
+            /* gisi: getItemSelectIndex @0x28324 (ldrsh s16 del global
+             * 0x10eafe, GOT 0x79604) (golden u93); el Shop hace de
+             * global (campo g_10eafe). */
+            cb_gisi_shop.g_10eafe = (short)gisi_val;
+            printf("GISI %d\n", shop_get_item_select_index(&cb_gisi_shop));
+        } else if (!strcmp(fn, "sbidx")) {
+            /* sbidx: setButtonInfoIndex @0x29b5c (str plano, global
+             * 0x10eb04) (golden u93). */
+            ingamemenu_set_button_info_index(&cb_sbidx_g, sbidx_val);
+            printf("SBIDX %d\n", cb_sbidx_g);
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

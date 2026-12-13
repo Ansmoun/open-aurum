@@ -249,6 +249,11 @@ int *ingamemenu_get_button_ui_info(InGameMenu *m);
  * usa m->scroll_start_y2 via set_draw_item_info_start_y2. */
 void ingamemenu_set_draw_item_info_start_y2(int *g, int v);
 
+/* setButtonInfoIndex @0x29b5c: store plano de 32 bits en el global
+ * 0x10eb04 (GOT 0x79684; golden: global por puntero). El uso interno
+ * del port usa m->button_info_index via set_button_info_index. */
+void ingamemenu_set_button_info_index(int *g, int v);
+
 /* changeInGameMenu @0x3cbb0 (1:1): state = nuevo estado, init = 2o arg. */
 void ingamemenu_change(InGameMenu *m, int state, int init);
 

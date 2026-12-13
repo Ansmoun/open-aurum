@@ -355,6 +355,18 @@ def set_draw_item_info_start_y2(v):
     return s32(v & 0xffffffff)
 
 
+def item_select_index(v):
+    # getItemSelectIndex @0x28324 (shop.c): ldrsh r0,[r3] @0x2832c
+    # (s16, sin offset) del global 0x10eafe (GOT 0x79604).
+    return s16(v & 0xffff)
+
+
+def set_button_info_index(v):
+    # setButtonInfoIndex @0x29b5c: str r0 -> global 0x10eb04 (GOT
+    # 0x79684), store plano de 32 bits.
+    return s32(v & 0xffffffff)
+
+
 def is_portal_unit(idx):
     # isThisPortalUnit @0x5b804 (minimap.c): entrada (short)u[2] via ldrsh;
     # literal @0x5b848 = 0x10f (271). Las restas se comparan sin signo
@@ -1645,7 +1657,7 @@ def check(name, fn, env, extra=None):
                    "uih", "ubx", "ubw", "ubh", "uba5", "uba6",
                    "ptlo", "pthi", "pt0lo", "pt0hi", "gsaval", "gsctv",
                    "nival", "nlcv", "stpv", "slgv", "sselv",
-                   "sdiyv", "sdiy2v"):
+                   "sdiyv", "sdiy2v", "gisiv", "sbidxv"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1814,10 +1826,14 @@ def check(name, fn, env, extra=None):
         btn = [0] * 9
         set_box_ui_info(box, extra["uix"], extra["uiy"],
                         extra["uiw"], extra["uih"])
+        # BOX se imprime via getBoxUIInfo @0x28cf4 (devuelve el puntero
+        # del record; ingamemenu_get_box_ui_info en el port).
         env.lines.append("BOX " + " ".join(str(v) for v in box))
         set_button_ui_info_by_box_info(box, btn, extra["ubx"],
                                        extra["ubw"], extra["ubh"],
                                        extra.get("uba5", 0))
+        # BTN se imprime via getButtonUIInfo @0x28d64 (puntero del
+        # record; ingamemenu_get_button_ui_info en el port).
         env.lines.append("BTN " + " ".join(str(v) for v in btn))
     elif fn == "sbbb":
         btn = [0] * 9
@@ -1860,6 +1876,11 @@ def check(name, fn, env, extra=None):
     elif fn == "sdiy2":
         env.lines.append("SDIY2 %d" %
                          set_draw_item_info_start_y2(extra["sdiy2v"]))
+    elif fn == "gisi":
+        env.lines.append("GISI %d" % item_select_index(extra["gisiv"]))
+    elif fn == "sbidx":
+        env.lines.append("SBIDX %d" %
+                         set_button_info_index(extra["sbidxv"]))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -3170,6 +3191,20 @@ def main():
     check("sdiy2_3e", "sdiy2", ComboEnv(), {"sdiy2v": 0x3e})
     check("sdiy2_0", "sdiy2", ComboEnv(), {"sdiy2v": 0})
     check("sdiy2_neg", "sdiy2", ComboEnv(), {"sdiy2v": -7})
+
+    # 91. getItemSelectIndex @0x28324 (golden u93): op gisi (ldrsh s16
+    #     del global 0x10eafe; el Shop hace de global).
+    check("gisi_5", "gisi", ComboEnv(), {"gisiv": 5})
+    check("gisi_neg", "gisi", ComboEnv(), {"gisiv": -1})
+    check("gisi_7fff", "gisi", ComboEnv(), {"gisiv": 32767})
+    check("gisi_8000", "gisi", ComboEnv(), {"gisiv": 0x8000})
+    check("gisi_ffff", "gisi", ComboEnv(), {"gisiv": 0xffff})
+
+    # 92. setButtonInfoIndex @0x29b5c (golden u93): op sbidx (str plano
+    #     sobre 0x10eb04).
+    check("sbidx_0", "sbidx", ComboEnv(), {"sbidxv": 0})
+    check("sbidx_7", "sbidx", ComboEnv(), {"sbidxv": 7})
+    check("sbidx_neg", "sbidx", ComboEnv(), {"sbidxv": -2})
 
     print("---")
     if FAILS:

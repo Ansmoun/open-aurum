@@ -40,6 +40,15 @@ static void set_button_info_index(InGameMenu *m, int v)
     m->button_info_index = v;
 }
 
+/* setButtonInfoIndex @ELF 0x29b5c..0x29b64 (Ghidra 0x39b5c): ldr/add/
+ * ldr (GOT 0x79684 -> 0x10eb04) + str r0,[r3] @0x29b62: store plano de
+ * 32 bits (golden: global por puntero, patron u91). El getter par
+ * @0x29b6c lee el mismo global con ldr plano. */
+void ingamemenu_set_button_info_index(int *g, int v)
+{
+    *g = v;                                  /* str r0,[r3] @0x29b62 */
+}
+
 /* setDrawItemInfoStartY2 @0x3cba0: *(int*)0x10eaf0 = v. */
 static void set_draw_item_info_start_y2(InGameMenu *m, int v)
 {

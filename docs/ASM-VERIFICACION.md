@@ -29,7 +29,7 @@ Leyenda de verificación:
 | COMBATE/SKILLS | 69 | 69 | 0 | 31 | 0 |
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 9 | 1 | 17 | 0 |
-| EFECTOS/PARTICULAS | 7 | 4 | 3 | 23 | 0 |
+| EFECTOS/PARTICULAS | 7 | 5 | 2 | 23 | 0 |
 | UNIDADES/PROGRESION | 65 | 58 | 7 | 52 | 0 |
 | ITEMS (DB/INTERFAZ) | 19 | 10 | 9 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **392** | **154** | | **165** |
+| **TOTAL** | **546** | **393** | **153** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -267,7 +267,7 @@ Leyenda de verificación:
 | 0x4b4b4 | 0x5b4b4 | `clearAllUiEffects` | zone.h | 1:1 | - |
 | 0x5b464 | 0x6b464 | `drawUnitEffect` | rayapp.c | 1:1 | - |
 | 0x66d60 | 0x76d60 | `getWeaponEffectDataIndex` | combat.c, combat.h | 1:1+golden | attack_test.py |
-| 0x476de | 0x576de | `resetCardEffect` | enemyai.c | 1:1 | - |
+| 0x476de | 0x576de | `resetCardEffect` | enemyai.c | 1:1+golden | combo_test.py |
 | 0x47712 | 0x57712 | `setBaseWeaponEffect` | blade.c, combat.c, rayapp.c | 1:1+golden | attack_test.py, unitstatus_test.py |
 | 0x48124 | 0x58124 | `setShake` | combat.c, combat.h | 1:1+golden | attack_test.py, combo_test.py |
 | 0x66d50 | 0x76d50 | `setWeaponEffectDataIndex` | combat.c, combat.h | 1:1+golden | attack_test.py |

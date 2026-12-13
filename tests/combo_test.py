@@ -967,6 +967,19 @@ class ComboEnv:
                 return
             u[0x97] = self.eai_rotate(u[0x97], -s8(u[0xb6]))
 
+    def eai_rce(self, u):
+        # resetCardEffect @0x576de (enemyai.c). set_status = setUnitStatus
+        # @0x68df0 con st=0: si status_96 != 0 limpia frame 0xac y pone
+        # status_96 = 0; st=0 retorna sin mas.
+        if u[0xd4] == 0x22:
+            if u[0x96] != 0:
+                struct.pack_into("<H", u, 0xac, 0)
+            u[0x96] = 0
+            u[0xc9] = 0
+        u[0xd4] = 0xff
+        struct.pack_into("<H", u, 0xd6, 0xffff)
+        u[0xd5] = 0xff
+
     # --- dump identico al CLI ---
     def dump(self):
         self.lines.append("WCS %d" % self.wcs)
@@ -1165,6 +1178,14 @@ def check(name, fn, env, extra=None):
         env.lines.append("EFM %d %d %d" %
                          (r, s16(struct.unpack_from("<H", u, 0xa2)[0]),
                           s16(struct.unpack_from("<H", u, 0xa4)[0])))
+    elif fn == "rce":
+        u = env.u
+        env.eai_rce(u)
+        env.lines.append("RCE %d %d %d %d %d %d" %
+                         (u[0x96],
+                          s16(struct.unpack_from("<H", u, 0xac)[0]),
+                          u[0xc9], u[0xd4], u[0xd5],
+                          s16(struct.unpack_from("<H", u, 0xd6)[0])))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -1993,6 +2014,29 @@ def main():
                   (0, 0xb4, 1, 2), (1, 0x92, 200, 2), (1, 0x94, 200, 2)],
            "occ": ["11:11:1", "10:11:1", "11:10:1"],
            "echase": 1})
+
+    # 67. resetCardEffect @0x576de (golden u72): trigger u[0xd4] == 0x22
+    #     -> setUnitStatus(u,0) (limpia 0xac si 0x96 != 0, 0x96 = 0) y
+    #     0xc9 = 0; siempre 0xd4/0xd5 = 0xff y 0xd6 = 0xffff.
+    check("rce_trigger", "rce", ComboEnv(),
+          {"uw": [(0, 0xd4, 0x22, 1), (0, 0x96, 3, 1),
+                  (0, 0xac, 77, 2), (0, 0xc9, 5, 1)]})
+    # trigger con status ya 0: 0xac se preserva.
+    check("rce_trigger_st0", "rce", ComboEnv(),
+          {"uw": [(0, 0xd4, 0x22, 1), (0, 0x96, 0, 1),
+                  (0, 0xac, 0x1234, 2), (0, 0xc9, 7, 1)]})
+    # trigger con status_96 = 0xff (-1): != 0 -> limpia 0xac.
+    check("rce_trigger_stff", "rce", ComboEnv(),
+          {"uw": [(0, 0xd4, 0x22, 1), (0, 0x96, 255, 1),
+                  (0, 0xac, 99, 2)]})
+    # sin trigger (0xd4 != 0x22): 0x96/0xac/0xc9 intactos.
+    check("rce_notrigger", "rce", ComboEnv(),
+          {"uw": [(0, 0xd4, 0x21, 1), (0, 0x96, 2, 1),
+                  (0, 0xac, 99, 2), (0, 0xc9, 3, 1)]})
+    # sin trigger y con 0xd5/0xd6 pre-cargados: se sobreescriben.
+    check("rce_notrigger_pre", "rce", ComboEnv(),
+          {"uw": [(0, 0xd4, 0, 1), (0, 0xd5, 1, 1),
+                  (0, 0xd6, 1, 2), (0, 0x96, 1, 1)]})
 
     print("---")
     if FAILS:

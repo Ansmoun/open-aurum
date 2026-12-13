@@ -1,6 +1,14 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u71 COMPLETADA - golden readDataString @0x59c60
+Unidad actual: u72 COMPLETADA - golden resetCardEffect @0x576de
+(enemyai.c): wrapper publico enemyai_reset_card_effect + op combo rce
+(hook cli_eai_set_status silencioso -> unit_set_status st=0) + 5 casos
+en tests/combo_test.py (trigger 0x22 con status != 0/== 0/0xff, sin
+trigger con y sin 0xd5/0xd6 pre-cargados). Suite completa 0 FALLA;
+make all + make rayapp 0 warnings. Matriz: 546 portadas, 393 con
+golden (+1). Lote u70-u72 listo para REVISION (#147).
+
+Anterior: u71 COMPLETADA - golden readDataString @0x59c60
 (dialog.c): helper publico dialog_read_data_string 1:1 (buf + cursor
 explícito, NUL en dst[count]; con count < 0 el bucle no corre y el NUL
 va a dst[0] por el cast/shift del asm) + op combo rdstr (rcnt=/rbuf=/
@@ -428,3 +436,20 @@ loadImageGameObject @0x55d4c.
   no comprueba bordes; los casos respetan pos+count <= len).
 - Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
   546 portadas, 392 con golden (+1: readDataString), 0 citas a revisar.
+
+## u72 (2026-12-13)
+
+- golden de resetCardEffect @0x576de (enemyai.c): wrapper publico
+  enemyai_reset_card_effect en enemyai.c/h + op combo rce en main.c
+  (imprime RCE st0x96 ac0xac c9 d4 d5 d6short) + hook
+  cli_eai_set_status (delega en unit_set_status, sin linea STATUS) +
+  5 casos en tests/combo_test.py (cita @0x576de).
+- Semantica 1:1: trigger u[0xd4] == 0x22 -> setUnitStatus(u,0) (limpia
+  el short 0xac solo si 0x96 != 0; 0x96 = 0; st=0 retorna sin mas por
+  la rama status<6 y !=4) + u[0xc9] = 0; siempre u[0xd4]/u[0xd5] = 0xff
+  y short 0xd6 = 0xffff.
+- 5 casos: trigger con status 3/0/0xff (el 0xff cubre la comparacion
+  con signo), sin trigger 0x21 y 0x00 con 0xd5/0xd6 pre-cargados
+  (comprueba la sobreescritura incondicional).
+- Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+  546 portadas, 393 con golden (+1: resetCardEffect), 0 citas a revisar.

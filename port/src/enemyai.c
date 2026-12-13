@@ -607,3 +607,8 @@ void enemyai_move_field_unit_to_target(EnemyAIEnv *env, unsigned char *u,
 {
     move_field_unit_to_target(env, u, chase);
 }
+
+void enemyai_reset_card_effect(EnemyAIEnv *env, unsigned char *u)
+{
+    reset_card_effect(env, u);
+}

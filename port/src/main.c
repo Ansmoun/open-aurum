@@ -522,6 +522,15 @@ static int skm48_get_random(int n)
     return n <= 0 ? 0 : (int)(v % (unsigned int)n);
 }
 
+/* Hook setUnitStatus para el EnemyAIEnv del driver combo (u72): silencioso
+ * (sin linea STATUS), delega en unit_set_status como eai_set_status de
+ * rayapp.c. */
+static void cli_eai_set_status(unsigned char *u, int st)
+{
+    unit_set_status((UnitStat *)u, st, &unitstat_hooks,
+                    &unitpool_pause_byte);
+}
+
 /* Hooks del dispatcher updateSkill @0x67bc4 para el driver skmove
  * (u49): imprimen los eventos que el dispatcher dispara. Los callees
  * createSkillEffect @0x66b5c, setSkillBuff @0x67b18 y
@@ -4026,6 +4035,21 @@ int main(int argc, char **argv)
             for (int i = 0; i < (int)sizeof dst; i++)
                 printf("%02x", dst[i]);
             printf(" %d\n", rds_pos);
+        } else if (!strcmp(fn, "rce")) {
+            /* rce: resetCardEffect @0x576de (golden u72). Imprime status
+             * 0x96, frame 0xac (short), mode 0xc9, card 0xd4/0xd5 y
+             * 0xd6 (short) del lider. */
+            EnemyAIEnv eenv;
+            memset(&eenv, 0, sizeof eenv);
+            eenv.pool = &cb_pool;
+            eenv.rand_less = skm48_get_random;
+            eenv.set_status = cli_eai_set_status;
+            enemyai_reset_card_effect(&eenv, leader);
+            printf("RCE %d %d %d %d %d %d\n",
+                   leader[0x96],
+                   *(const short *)(leader + 0xac),
+                   leader[0xc9], leader[0xd4], leader[0xd5],
+                   *(const short *)(leader + 0xd6));
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

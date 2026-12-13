@@ -1,30 +1,40 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u60 COMPLETADA - attackEnemyUsingSkill @0x67418 PORTADA
-(combat.c). Ultima funcion FALTANTE de mi carril Fase 0: carril sin
-FALTANTEs. combat_attack_enemy_using_skill(env, benv, req): req +4 skill,
-+8 idx pool 0x8935c, +0xc dir byte, +0x20 px, +0x24 py; detail = 1 heroe /
-(s8)((u8)base[skill]+(u8)add[skill]) con slots 0x897ec/0x895ec; mult
-(s16@+6 de skill_tbl0x12 0x89bf8) -> px/py += mult*(s8)dir_tbl[dir*2/+1];
-shape 0 -> setHitNewPos (swap w/h dir 2/6 + centrado); modo u16@+0xe 0 ->
-searchCloseTargetInsideRange + skillHitUnit + flyMeToTheMoon; modo 1 ->
-shape 0 = attackEnemyInRect / shape 1 = attackEnemyInCircle con r=w.
-Slot 0x89bf8 es R_ARM_RELATIVE sin addend (runtime): skill.c (u46) lo
-mapea a SKILL_DESC_TABLE @ELF 0xd9a66; con la tabla real ninguna fila
-activa modo 0/1 (u16@+0xe: 0xffff x112, 0x0101 x9, 0xff01 x4, 0x0100 x3
-en 128 filas) - el golden ejercita las ramas con filas sinteticas (flag
-t12=) y anade un caso negativo con la fila real 1 (todo 0xff). Sin
-callers directos (no existe bl 0x57418 en .text): llamada por puntero de
-funcion/despachador. Golden: op aeu + flags t12=/auidx=/adir=, 8 casos
-(55-60). Hallazgo del golden: searchCloseTargetInsideRange devuelve
-units + charIdx*0x1e0 (best = u[0], no el pool-idx escaneado) - quirk
-1:1 del asm; los casos deben alinear charIdx con pool-idx. Suite dorada
-0 FALLA. make all + make rayapp: 0 warnings. Matriz: 580 portadas,
-363 con golden.
+Unidad actual: u61 COMPLETADA - Fase 0 auditoria sin-golden UNIDADES (32)
+y PAPERDOLL (20): 30 falsas PORTADAs corregidas a FALTANTE con evidencia
+(mismo criterio u55). UNIDADES quedan 65 portadas reales / 52 faltantes
+(16 sin-golden confirmadas: deleteUnit/deleteGroupUnit -> unitpool_*,
+drawLoadStatus, getSetNameDefineIdx -> paperdoll_state_block_full,
+getTargetDirection1, isThisPortalUnit -> is_portal_unit,
+moveFieldUnitToTarget, resetMyMoney -> popup_reset_my_money, setNewTarget,
+setEnemyUnitType/setNpcUnitType/setOurUnitType -> unitpool_*,
+setUnitDirection -> combat_set_unit_direction, updateEnemyUnitCommon ->
+enemyai_update; getLogoStatus/setLogoStatus se mantienen: modeladas como
+campo b->logo_status en boot.c). PAPERDOLL quedan 13 portadas reales / 74
+faltantes (6 sin-golden confirmadas: freeDialogHeadImg, loadDialogHeadImg,
+loadImageGameObject -> map_obj_anchor, getMultiObjectCount ->
+skill_multi_object_count, getEffectObjectUsingIndex ->
+skill_get_effect_object, updateRighthandRotationMovingPos ->
+skill_update_righthand_rotation_moving_pos).
 
-Siguiente: Fase 0 - auditar estado real fila a fila del resto de
-subsistemas sin-golden (UNIDADES 36, PAPERDOLL 20; LOOP 21 es del
-COORD).
+Patrones de falsa PORTADA detectados: (1) hooks de zone.h con call-site en
+zone.c y wiring NULL documentado en rayapp.c (clearDropItem, freeObject,
+loadObject, loadFieldEnemy, setGameReadyStatus, setNewUnitAndItem);
+(2) hooks de save.h sin wiring (loadMyAnim/loadMyHead/loadMySword,
+resetSlotSumItemId - ojo: s->reset_slot_sum es resetSlotSum @0x284cc, otra
+funcion); (3) solo doc/comentario de convencion (createNewUnitImage,
+newGameUnit, resetMapBoard, checkAndCreate*, getCurrentWeaponType); (4)
+adaptaciones front-end con desviacion consciente en rayapp.c
+(drawSelectHero, selectHeroTouch, setAllUnitPosition, updateOurUnit,
+checkDialogHeadAndEmoticon); (5) sin cita ni implementacion
+(setAutoLootState, getCharSetType, checkAndCreateHead/Lefthand/SetAndAnim);
+(6) pendiente explicito (setItemLevel, item.c:99). Hallazgo colateral:
+discrepancia de direccion en checkAndCreateLefthand (fila 0x54410 vs cita
+@0x544b8 en paperdoll.c) - a revisar cuando se porte.
+
+Siguiente: Fase 0 - continuar auditoria sin-golden por subsistema (los
+16+6 confirmados son portadas reales sin golden: candidatos a golden o a
+marcado de auditoria; luego SAVE/LOAD 11, ITEMS 9, MAPA 11).
 
 Bloqueos: ninguno. warKeyFire vive en rayapp.c (del COORD): el hueco
 queda anotado, no lo toco.
@@ -106,3 +116,27 @@ igual que los aer/aec. Debug colateral: combo_test.py usa el binario
 precompilado port/build/paperdoll (no recompila) - tras editar main.c hay que
 make all antes de correr el golden. Suite 0 FALLA; matriz 580 portadas /
 363 con golden. Mi carril Fase 0 sin FALTANTEs.
+
+---
+u61 (completada): Fase 0 auditoria sin-golden UNIDADES/PROGRESION (32
+filas) y PAPERDOLL/OBJETOS ESCENA (20 filas), criterio u55. Metodo: para
+cada fila sin golden se busco la implementacion real (definicion en .c con
+cita ASM de la funcion, no call-site bl ni hook en .h) y el estado real del
+wiring. Resultado: 30 falsas PORTADAs -> FALTANTE con evidencia en la
+columna refs. UNIDADES: 16 falsas (6 hooks de zone con wiring NULL en
+rayapp.c, loadMy* de save.h sin wiring, docs sin cuerpo, adaptaciones
+front-end con desviacion consciente, setItemLevel pendiente explicito,
+setAutoLootState/getCharSetType sin cita). PAPERDOLL: 14 falsas
+(checkAndCreate* solo doc, freeObject/loadObject hooks NULL,
+loadMy*/createParticleObject/getCharSetType sin cuerpo,
+checkDialogHeadAndEmoticon distribuido en rayapp). Confirmadas PORTADA
+real sin golden: UNIDADES 16 (unitpool_*, draw_load_status,
+paperdoll_state_block_full, get_target_direction1, is_portal_unit,
+move_field_unit_to_target, popup_reset_my_money, set_new_target,
+combat_set_unit_direction, enemyai_update; get/setLogoStatus modeladas
+como campo b->logo_status), PAPERDOLL 6 (freeDialogHeadImg,
+dlg_load_head/load_dialog_head, map_obj_anchor, skill_multi_object_count,
+skill_get_effect_object, skill_update_righthand_rotation_moving_pos).
+Matriz: 550 portadas (-30), 363 con golden, 187 sin golden. Discrepancia
+anotada: checkAndCreateLefthand fila 0x54410 vs cita @0x544b8. Suite
+dorada 0 FALLA (solo docs, sin cambio de codigo).

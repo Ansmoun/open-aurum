@@ -30,13 +30,13 @@ Leyenda de verificación:
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 7 | 3 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 4 | 3 | 23 | 0 |
-| UNIDADES/PROGRESION | 81 | 49 | 32 | 36 | 0 |
+| UNIDADES/PROGRESION | 65 | 49 | 16 | 52 | 0 |
 | ITEMS (DB/INTERFAZ) | 19 | 10 | 9 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 30 | 9 | 17 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 29 | 18 | 11 | 18 | 0 |
-| PAPERDOLL/OBJETOS ESCENA | 27 | 7 | 20 | 60 | 0 |
+| PAPERDOLL/OBJETOS ESCENA | 13 | 7 | 6 | 74 | 0 |
 | HUD/UI COMUN | 34 | 18 | 16 | 24 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 8 | 3 | 5 | 13 | 0 |
 | LOOP PRINCIPAL/JUEGO | 27 | 10 | 17 | 13 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **580** | **363** | **217** | | **165** |
+| **TOTAL** | **550** | **363** | **187** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -280,12 +280,9 @@ Leyenda de verificación:
 | 0x46df8 | 0x56df8 | `addNewUnit` | cutscene.c, cutscene.h, event.c … | 1:1+golden | scaled_test.py, unitpool_test.py |
 | 0x4e078 | 0x5e078 | `checkDropObjOk` | drop.c, drop.h | 1:1+golden | drop_test.py |
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | levelup.c, levelup.h | 1:1+golden | levelup_golden.c, levelup_test.py |
-| 0x4e038 | 0x5e038 | `clearDropItem` | zone.c, zone.h | 1:1 | - |
-| 0x47a54 | 0x57a54 | `clearFieldAllUnit` | rayapp.c, zone.c, zone.h | 1:1 | - |
 | 0x47b52 | 0x57b52 | `closeUnitBetween` | combat.c, combat.h | 1:1+golden | combo_test.py |
 | 0x47ae8 | 0x57ae8 | `closeUnitBetweenP` | enemyai.c, rayapp.c | 1:1+golden | combo_test.py |
 | 0x47cfc | 0x57cfc | `closeUnitBetweenPoint` | combat.c, combat.h | 1:1+golden | combo_test.py |
-| 0x434e4 | 0x534e4 | `createNewUnitImage` | atlas.h | 1:1 | - |
 | 0x49088 | 0x59088 | `deleteGroupUnit` | cutscene.c, cutscene.h, enemyai.h … | 1:1 | - |
 | 0x4911c | 0x5911c | `deleteUnit` | boss.c, combat.h, enemyai.h … | 1:1 | - |
 | 0x5b11c | 0x6b11c | `drawKill` | kill.c, kill.h | 1:1+golden | kill_golden.c, kill_test.py |
@@ -293,13 +290,11 @@ Leyenda de verificación:
 | 0x47eb0 | 0x57eb0 | `drawNPCName` | main.c, npcname.c, npcname.h … | 1:1+golden | ui_test.py |
 | 0x44d50 | 0x54d50 | `drawNormalSizeUnit` | paperdoll.c, paperdoll.h | 1:1+golden | frame_test.py, scaled_test.py |
 | 0x454b8 | 0x554b8 | `drawScalingUnit` | main.c, paperdoll.c, paperdoll.h … | 1:1+golden | scaled_test.py |
-| 0x40adc | 0x50adc | `drawSelectHero` | grp.c, rayapp.c, selecthero.h … | 1:1 | - |
 | 0x5c83c | 0x6c83c | `drawUnit` | camera.h, main.c, paperdoll.c … | 1:1+golden | scaled_test.py |
 | 0x60730 | 0x70730 | `drawUnitImg` | boss.h, paperdoll.c, paperdoll.h | 1:1+golden | scaled_test.py |
 | 0x4bfd4 | 0x5bfd4 | `drawWarStat` | hud.c, hud.h, levelup.c … | 1:1+golden | ui_test.py |
 | 0x238cc | 0x338cc | `dropUnit` | cutscene.c, cutscene.h, event.c … | 1:1+golden | attack_test.py, unitpool_test.py, zone_test.py |
 | 0x4e0f4 | 0x5e0f4 | `dropValidCheck` | drop.c, drop.h | 1:1+golden | drop_test.py |
-| 0x5b338 | 0x6b338 | `getCurrentWeaponType` | move.c | 1:1 | - |
 | 0x5b44c | 0x6b44c | `getEnemyType` | blade.c, rayapp.c, reward.c … | 1:1+golden | attack_test.py, blade_test.py, reward_golden.c |
 | 0x5fd74 | 0x6fd74 | `getExp` | event.c, levelup.c, levelup.h … | 1:1+golden | levelup_golden.c, levelup_test.py, reward_golden.c |
 | 0x479f0 | 0x579f0 | `getGameReadyStatus` | zone.h | 1:1+golden | zone_test.py |
@@ -315,32 +310,22 @@ Leyenda de verificación:
 | 0x58d48 | 0x68d48 | `isHeroUnit` | combat.c, combat.h, cutscene.h … | 1:1+golden | levelup_golden.c, unitstatus_golden.c |
 | 0x5b804 | 0x6b804 | `isThisPortalUnit` | minimap.c, minimap.h | 1:1 | - |
 | 0x5fca4 | 0x6fca4 | `levelUp` | levelup.c, levelup.h | 1:1+golden | levelup_golden.c, levelup_test.py, reward_golden.c |
-| 0x47ab8 | 0x57ab8 | `loadFieldEnemy` | zone.c, zone.h | 1:1 | - |
 | 0x5a2b4 | 0x6a2b4 | `moveFieldUnitToTarget` | enemyai.c, enemyai.h | 1:1 | - |
-| 0x58c80 | 0x68c80 | `newGameUnit` | move.c | 1:1 | - |
 | 0x4b3f0 | 0x5b3f0 | `nextAlert` | alert.c, alert.h, popup.c … | 1:1+golden | alert_golden.c, alert_test.py, popup_golden.c, popup_test.py |
 | 0x4b350 | 0x5b350 | `putNewAlert` | alert.c, alert.h, event.c … | 1:1+golden | alert_golden.c, alert_test.py |
 | 0x23598 | 0x33598 | `removeUnitPosition` | camera.c, camera.h, combat.c … | 1:1+golden | combo_test.py |
 | 0x5aeb4 | 0x6aeb4 | `resetKill` | kill.c, kill.h, zone.c … | 1:1+golden | kill_golden.c, kill_test.py |
-| 0x2366c | 0x3366c | `resetMapBoard` | main.c, map.c, map.h … | 1:1 | - |
 | 0x60e54 | 0x70e54 | `resetMyMoney` | shop.c, shop.h | 1:1 | - |
 | 0x5d174 | 0x6d174 | `resetMyStat` | ingamemenu.c, ingamemenu.h, levelup.c … | 1:1+golden | ingamemenu_test.py, levelup_golden.c, levelup_test.py, mystat_test.py, resetstat_test.py, save_test.py |
-| 0x28548 | 0x38548 | `resetSlotSumItemId` | inventory.c, inventory.h | 1:1 | - |
 | 0x47b80 | 0x57b80 | `searchAndSetEnemyTarget` | combat.c, enemyai.c, enemyai.h | 1:1+golden | attack_test.py |
-| 0x3a7b0 | 0x4a7b0 | `selectHeroTouch` | paperdoll.c, rayapp.c, selecthero.c … | 1:1 | - |
-| 0x474a0 | 0x574a0 | `setAllUnitPosition` | main.c, npc.c, npc.h … | 1:1 | - |
-| 0x4edcc | 0x5edcc | `setAutoLootState` | inventory.c, inventory.h | 1:1 | - |
 | 0x4e6ec | 0x5e6ec | `setDropItem` | drop.c, drop.h, reward.h | 1:1+golden | drop_test.py |
 | 0x596f4 | 0x696f4 | `setEnemyUnitType` | unitpool.c, unitpool.h | 1:1 | - |
 | 0x22850 | 0x32850 | `setGamePlayStatus` | boot.c, boot.h, ingamemenu.c … | 1:1+golden | save_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_skey_test.py, shop_stouch_test.py |
-| 0x479e0 | 0x579e0 | `setGameReadyStatus` | zone.c, zone.h | 1:1 | - |
 | 0x29eac | 0x39eac | `setGameStatusGameMenu` | boot.c, boot.h, ingamemenu.c … | 1:1+golden | save_test.py |
 | 0x4a8c4 | 0x5a8c4 | `setGameStatusGamePlaying` | audio.h, cutscene.c, cutscene.h … | 1:1+golden | zone_golden.c, zone_test.py |
-| 0x63bb0 | 0x73bb0 | `setItemLevel` | item.c, item.h | 1:1 | - |
 | 0x28d90 | 0x38d90 | `setLogoStatus` | boot.c | 1:1 | - |
 | 0x5fda8 | 0x6fda8 | `setMyStat` | levelup.h, main.c, move.c … | 1:1+golden | attack_test.py, hud_test.py, levelup_golden.c, levelup_test.py, move_test.py, mystat_test.py, resetstat_test.py, save_test.py |
 | 0x5a870 | 0x6a870 | `setNewTarget` | enemyai.c, enemyai.h | 1:1 | - |
-| 0x4d76c | 0x5d76c | `setNewUnitAndItem` | zone.c, zone.h | 1:1 | - |
 | 0x59724 | 0x69724 | `setNpcUnitType` | npc.h, unitpool.c, unitpool.h | 1:1 | - |
 | 0x5975c | 0x6975c | `setOurUnitType` | npc.h, unitpool.c, unitpool.h | 1:1 | - |
 | 0x58de8 | 0x68de8 | `setUnitDirection` | boss.h, combat.c, combat.h … | 1:1 | - |
@@ -354,7 +339,6 @@ Leyenda de verificación:
 | 0x54260 | 0x64260 | `updateEnemyUnitCommon` | enemyai.c, enemyai.h, rayapp.c | 1:1 | - |
 | 0x5b078 | 0x6b078 | `updateKill` | kill.c, kill.h | 1:1+golden | kill_golden.c, kill_test.py |
 | 0x56f28 | 0x66f28 | `updateMovingToEnemyPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
-| 0x5bacc | 0x6bacc | `updateOurUnit` | rayapp.c | 1:1 | - |
 | 0x58ecc | 0x68ecc | `updateUnitActionCount` | main.c, rayapp.c, selecthero.c … | 1:1+golden | boss_test.py, unitstat_test.py |
 | 0x56f88 | 0x66f88 | `updateUnitMovingForward` | skill.c, skill.h, main.c, unitpool.c | 1:1+golden | attack_test.py |
 
@@ -482,31 +466,17 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
-| 0x44874 | 0x54874 | `checkAndCreateEtclayer` | paperdoll.c | 1:1 | - |
-| 0x43778 | 0x53778 | `checkAndCreateHead` | paperdoll.c | 1:1 | - |
-| 0x44410 | 0x54410 | `checkAndCreateLefthand` | paperdoll.c | 1:1 | - |
-| 0x44a9c | 0x54a9c | `checkAndCreateSetAndAnim` | datfile.c | 1:1 | - |
-| 0x43d94 | 0x53d94 | `checkAndCreateShield` | paperdoll.c | 1:1 | - |
-| 0x43b78 | 0x53b78 | `checkAndCreateSword` | paperdoll.c, rayapp.c | 1:1 | - |
-| 0x4a100 | 0x5a100 | `checkDialogHeadAndEmoticon` | dialog.c, dialog.h, rayapp.c | 1:1 | - |
 | 0x58d1c | 0x68d1c | `checkMonsterCostumeStatus` | paperdoll.c, paperdoll.h | 1:1+golden | npc_test.py |
-| 0x67b50 | 0x77b50 | `createParticleObject` | drop.h, enemyai.h, rayapp.c | 1:1 | - |
 | 0x57074 | 0x67074 | `deleteMovingEffectObject` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 | 0x46094 | 0x56094 | `drawMapObject` | camera.h, main.c, map.c … | 1:1+golden | frame_test.py, objdraw_test.py |
 | 0x45f58 | 0x55f58 | `drawObjectAnimation` | objdraw.h | 1:1+golden | objdraw_test.py |
 | 0x45f10 | 0x55f10 | `drawObjectShadow` | objdraw.c, objdraw.h | 1:1+golden | objdraw_test.py |
 | 0x4a09c | 0x5a09c | `freeDialogHeadImg` | dialog.c, dialog.h, rayapp.c … | 1:1 | - |
 | 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
-| 0x47330 | 0x57330 | `freeObject` | zone.c, zone.h | 1:1 | - |
-| 0x5b19c | 0x6b19c | `getCharSetType` | move.c | 1:1 | - |
 | 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | skill.c, skill.h, main.c | 1:1 | - |
 | 0x56a28 | 0x66a28 | `getMultiObjectCount` | skill.c, skill.h | 1:1 | - |
 | 0x4a0b8 | 0x5a0b8 | `loadDialogHeadImg` | rayapp.c, selecthero.c, selecthero.h | 1:1 | - |
 | 0x45d4c | 0x55d4c | `loadImageGameObject` | map.c, map.h | 1:1 | - |
-| 0x59120 | 0x69120 | `loadMyAnim` | rayapp.c | 1:1 | - |
-| 0x58fc8 | 0x68fc8 | `loadMyHead` | paperdoll.c | 1:1 | - |
-| 0x59074 | 0x69074 | `loadMySword` | paperdoll.c, rayapp.c | 1:1 | - |
-| 0x472a4 | 0x572a4 | `loadObject` | zone.c, zone.h | 1:1 | - |
 | 0x5a1c0 | 0x6a1c0 | `moveMapSword` | combat.c, combat.h, main.c … | 1:1+golden | combo_test.py |
 | 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | skill.c, skill.h, main.c | 1:1 | - |
 

@@ -212,6 +212,15 @@ int paperdoll_array_data_length(const unsigned char *buf, int cap)
     return i;
 }
 
+/* calcScaledSize @0x4fa5c: floatsisf de ambos args, __mulsf3(scale, 0.1f),
+ * __addsf3(+1.0f), __mulsf3(size, ...), __fixsfsi (asm ELF 0x4fa5c..0x4fa86;
+ * el pdc sale garraleteado: DAT mal resuelta y sin el fixsfsi final). */
+int paperdoll_calc_scaled_size(int size, int scale)
+{
+    float f = 1.0f + (float)scale * 0.1f;
+    return (int)((float)size * f);
+}
+
 /* getSetNameDefineIdx @0x6c258, case -1 (despachado por unit[0x96]): bloque
  * de anim (0-19) por estado y mini-dir con la cadena de fallbacks EXACTA del
  * binario (cada paso solo si el bloque esta vacio; len = getArrayDataLength

@@ -1360,8 +1360,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo rdstr rcnt=<n> rbuf=<hex> [rpos=<n>] (readDataString @0x59c60)\n"
                         "      %s <assets_root> combo gadl gbuf=<hex> gcap=<n> (getArrayDataLength @0x55d30)\n"
                         "      %s <assets_root> combo eupd [eurange=<n>] [eualen=<n>] [eumapid=<n>] [eumap=<hex>] (updateEnemyUnitCommon @0x64260)\n"
-                        "      %s <assets_root> combo ubidx ukind=<n> usk=<n> [suk=<k0>,...] (getUnitUseBuffIndex @0x66a54)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo ubidx ukind=<n> usk=<n> [suk=<k0>,...] (getUnitUseBuffIndex @0x66a54)\n"
+                        "      %s <assets_root> combo css csize=<n> cscale=<n> (calcScaledSize @0x4fa5c)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3673,6 +3674,7 @@ int main(int argc, char **argv)
         unsigned char cb_rds_buf[32];
         int g_cap = 0;
         unsigned char cb_gadl_buf[32];
+        int csize = 0, cscale = 0;
         int ukind = 0, uskill = 0, suk_set = 0;
         static unsigned char cb_sutbl[0x62 * 0x1a];
         int e_range = 0, eua_len = 0;
@@ -3820,6 +3822,10 @@ int main(int argc, char **argv)
             else if (!strncmp(a, "gbuf=", 5))
                 combo_parse_hex(a + 5, cb_gadl_buf,
                                 (int)sizeof cb_gadl_buf);
+            else if (!strncmp(a, "csize=", 6))
+                csize = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "cscale=", 7))
+                cscale = (int)strtol(a + 7, 0, 0);
             else if (!strncmp(a, "ukind=", 6))
                 ukind = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "usk=", 4))
@@ -4177,6 +4183,11 @@ int main(int argc, char **argv)
             cenv.skill_use_tbl = suk_set ? cb_sutbl : NULL;
             printf("UBIDX %d\n",
                    combat_get_unit_use_buff_index(&cenv, ukind, uskill));
+        } else if (!strcmp(fn, "css")) {
+            /* css: calcScaledSize @0x4fa5c (golden u76). Soft-float del
+             * binario: (int)(size * (1.0f + scale * 0.1f)) con float32
+             * paso a paso (literal 0.1f @0x4fa88). */
+            printf("CSS %d\n", paperdoll_calc_scaled_size(csize, cscale));
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

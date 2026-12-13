@@ -1,6 +1,20 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u75 COMPLETADA - golden getUnitUseBuffIndex @0x66a54
+Unidad actual: u76 COMPLETADA - golden calcScaledSize @0x4fa5c
+(paperdoll.c): helper publico paperdoll_calc_scaled_size 1:1
+((int)(size * (1.0f + scale * 0.1f)), float32 paso a paso; asm ELF
+0x4fa5c..0x4fa86 verificado: floatsisf x2, mulsf3 con literal 0.1f
+@0x4fa88, addsf3 +1.0f inmediato 0xfe<<22, mulsf3, fixsfsi - el pdc
+de la fila estaba garraleteado) + op combo css (csize=/cscale=) en
+main.c + 14 casos en tests/combo_test.py (194 checks). HALLAZGO:
+la prediccion previa del quirk era incorrecta - css(10,3) = 13 (no
+12): 3*0.1f + 1.0f cae en empate exacto en f32 que rompe a par
+(1.30000007f). Quirks reales verificados contra el binario:
+css(45,4) = 63 (double 62) y css(10,-7) = 3 (double 2). Suite
+completa 0 FALLA; make all + make rayapp 0 warnings. Matriz: 546
+portadas, 398 con golden (+2: calcScaledSize y __fixsfsi @0x6f9c0).
+
+Anterior: u75 COMPLETADA - golden getUnitUseBuffIndex @0x66a54
 (combat.c): op combo ubidx en main.c (tabla skill_use_tbl via suk=
 comma-list de kinds, short @i*0x1a+4 de 0x62 filas de 0x1a; sin suk=
 la tabla queda NULL -> -1) + 7 casos en tests/combo_test.py (NULL,

@@ -50,12 +50,12 @@ Leyenda de verificación:
 | RENDER GL/GRP (middleware) | 38 | 18 | 20 | 0 | 0 |
 | PUENTE JNI/ANDROID | 2 | 0 | 2 | 0 | 0 |
 | FORMATOS/MIDDLEWARE | 5 | 2 | 3 | 0 | 0 |
-| LIBC/COMPILADOR | 29 | 22 | 7 | 0 | 0 |
-| PLATAFORMA/PANTALLA | 5 | 3 | 2 | 0 | 0 |
+| LIBC/COMPILADOR | 29 | 23 | 6 | 0 | 0 |
+| PLATAFORMA/PANTALLA | 5 | 4 | 1 | 0 | 0 |
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **396** | **150** | | **165** |
+| **TOTAL** | **546** | **398** | **148** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -701,7 +701,7 @@ Leyenda de verificación:
 | 0x6ea94 | 0x7ea94 | `__aeabi_idivmod` | rng.h, shop.c, shop.h | 1:1+golden | shop_fcdraw_test.py, shop_fedraw_test.py |
 | 0x718ac | 0x818ac | `__aeabi_uidivmod` | rayapp.c | 1:1 | - |
 | 0x6e9b8 | 0x7e9b8 | `__divsi3` | cutscene.h, eventtime.c, eventtime.h … | 1:1+golden | blade_test.py, cutscene_test.py, mystat_test.py, reward_test.py, scaled_test.py, shop_dmelting_test.py, shop_fcdraw_test.py, shop_fctouch_test.py, shop_fedraw_test.py, shop_fetouch_test.py |
-| 0x6f9c0 | 0x7f9c0 | `__fixsfsi` | grp.h | 1:1 | - |
+| 0x6f9c0 | 0x7f9c0 | `__fixsfsi` | grp.h | 1:1+golden | combo_test.py |
 | 0x6e9a4 | 0x7e9a4 | `__gnu_thumb1_case_uhi` | ingamemenu.h | 1:1+golden | shop_hforge_test.py |
 | 0x6e990 | 0x7e990 | `__gnu_thumb1_case_uqi` | item.c, mystat.c | 1:1 | - |
 | 0x6fa70 | 0x7fa70 | `__muldi3` | eventtime.c, eventtime.h | 1:1 | - |
@@ -730,7 +730,7 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
-| 0x4fa5c | 0x5fa5c | `calcScaledSize` | paperdoll.c, raster.c | 1:1 | - |
+| 0x4fa5c | 0x5fa5c | `calcScaledSize` | paperdoll.c, raster.c | 1:1+golden | combo_test.py |
 | 0x401b4 | 0x501b4 | `drawDarkBackground` | selecthero.c, selecthero.h | 1:1+golden | shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py |
 | 0x1b1f4 | 0x2b1f4 | `initScreenSize` | camera.c, camera.h, main.c … | 1:1+golden | camera_test.py, frame_test.py, questmenu_test.py |
 | 0x6c090 | 0x7c090 | `isPad` | shop.c, shop.h | 1:1+golden | shop_dmelting_test.py, shop_dsketting_test.py |

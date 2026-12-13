@@ -159,6 +159,17 @@ def hexbuf(spec, size):
     return b
 
 
+def f32(x):
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+def calc_scaled_size(size, scale):
+    # calcScaledSize @0x4fa5c (paperdoll.c): float32 paso a paso
+    # (soft-float __mulsf3/__addsf3): (int)(size * (1.0f + scale*0.1f)).
+    f = f32(f32(f32(scale) * f32(0.1)) + 1.0)
+    return int(f32(f32(size) * f))
+
+
 class ComboEnv:
     """Estado minimo del harness: board 32x32 libre, lider en (10,10)."""
 
@@ -1406,7 +1417,7 @@ def check(name, fn, env, extra=None):
             cli_args.append("elcg=%d" % v)
         elif k in ("edx", "edy", "emode", "ex", "ey", "edir",
                    "epw", "eph", "echase", "eurange", "eualen",
-                   "eumapid"):
+                   "eumapid", "csize", "cscale"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1526,6 +1537,9 @@ def check(name, fn, env, extra=None):
     elif fn == "ubidx":
         env.lines.append("UBIDX %d" % env.eai_ubidx(extra["ukind"],
                                                     extra["usk"]))
+    elif fn == "css":
+        env.lines.append("CSS %d" % calc_scaled_size(extra["csize"],
+                                                     extra["cscale"]))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -2543,6 +2557,30 @@ def main():
     # matches previos.
     check("ubidx_full", "ubidx", ComboEnv(),
           {"suk": [3] * 0x62, "ukind": 3, "usk": 0x61})
+
+    # 70. calcScaledSize @0x4fa5c (golden u76): op css, soft-float float32
+    #     (0.1f literal @0x4fa88); trunc hacia 0 en __fixsfsi.
+    check("css_cero", "css", ComboEnv(), {"csize": 0, "cscale": 3})
+    check("css_scale0", "css", ComboEnv(), {"csize": 123, "cscale": 0})
+    check("css_scale5", "css", ComboEnv(), {"csize": 20, "cscale": 5})
+    check("css_scale10", "css", ComboEnv(), {"csize": 50, "cscale": 10})
+    check("css_neg10", "css", ComboEnv(), {"csize": 50, "cscale": -10})
+    check("css_neg", "css", ComboEnv(), {"csize": -5, "cscale": 5})
+    check("css_trunc", "css", ComboEnv(), {"csize": 3, "cscale": 5})
+    # 3*0.1f + 1.0f: empate exacto en f32 que rompe a par (1.30000007f):
+    # 10 * 1.30000007f = 13.0000007 -> 13 (el double tambien da 13).
+    check("css_dec3", "css", ComboEnv(), {"csize": 10, "cscale": 3})
+    check("css_dec3b", "css", ComboEnv(), {"csize": 20, "cscale": 3})
+    # quirk float32 real: 4*0.1f + 1.0f = 1.39999997f; 45 * 1.39999997f =
+    # 62.9999989 -> 63 (el double da 62: 45*1.4000000000000001 cae en
+    # 62.99999999999999).
+    check("css_f32_quirk", "css", ComboEnv(), {"csize": 45, "cscale": 4})
+    # otro quirk: -7*0.1f + 1.0f = 0.30000001f; 10 * 0.30000001f =
+    # 3.0000001 -> 3 (el double da 2: 10*0.29999999999999993).
+    check("css_f32_quirk2", "css", ComboEnv(), {"csize": 10, "cscale": -7})
+    check("css_scale100", "css", ComboEnv(), {"csize": 7, "cscale": 100})
+    check("css_scale1", "css", ComboEnv(), {"csize": 100, "cscale": 1})
+    check("css_big", "css", ComboEnv(), {"csize": 10000, "cscale": 100})
 
     print("---")
     if FAILS:

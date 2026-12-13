@@ -49,6 +49,13 @@ CAE_A = Elf().read(0xb2cf4 - 0x10000, CAE_ROWS * 0x29)
 CAE_B = Elf().read(0xb2826 - 0x10000, CAE_ROWS * 0x52)
 CAE_C = Elf().read(0xb25be - 0x10000, CAE_ROWS * 0x29)
 
+# attackEnemyUsingSkill @0x67418: tabla runtime 0x89bf8 (R_ARM_RELATIVE
+# sin addend en fichero; skill.c la mapea a SKILL_DESC_TABLE 0xd9a66,
+# 121 filas de 0x12). Con la real, u16@+0xe nunca es 0/1 (0xffff x112,
+# 0x0101 x9, 0xff01 x4, 0x0100 x3): el golden ejercita las ramas con
+# filas sinteticas y un caso negativo con la fila real 1.
+SKILL_DESC = Elf().read(0xd9a66, 0x40 * 0x12)
+
 TBL_A_N, TBL_B_N, TBL_C_N, TBL_D_N = 0x40, 0x200, 0x20, 0x200
 HERO_N, ACT_N, DIR_N = 8, 0x400, 0x20
 HIT_N, AREA_N = 0x400, 0x200
@@ -75,6 +82,17 @@ def rotate_direction(d, s):
     while d < 0:
         d += 8
     return d
+
+
+def aeu_row(mult, shape, w, h, mode, fly):
+    r = bytearray(b"\xff" * 0x12)
+    struct.pack_into("<h", r, 6, mult)
+    r[8] = shape & 0xff
+    struct.pack_into("<h", r, 0xa, w)
+    struct.pack_into("<h", r, 0xc, h)
+    struct.pack_into("<H", r, 0xe, mode & 0xffff)
+    struct.pack_into("<h", r, 0x10, fly)
+    return r
 
 
 def hexbuf(spec, size):
@@ -138,6 +156,7 @@ class ComboEnv:
         self.hero_tbl = bytearray(HERO_N)
         self.act_tbl = bytearray(ACT_N)
         self.dir_tbl = bytearray(DIR_N)
+        self.t12 = bytearray(SKILL_DESC)
         self.lines = []
 
     # --- record 0x1e0 del lider ---
@@ -603,6 +622,42 @@ class ComboEnv:
             # driver) y detail nuestro = 1.
             self.lines.append("FLY %d %d" % (u[0], fly))
 
+    # --- attackEnemyUsingSkill @0x67418 (Fase 0, golden u60) ---
+    def attack_enemy_using_skill(self, skill, uidx, dirb, px, py):
+        base = skill * 0x12
+        mult = s16(struct.unpack_from("<H", self.t12, base + 6)[0])
+        shape = self.t12[base + 8]
+        w = s16(struct.unpack_from("<H", self.t12, base + 0xa)[0])
+        h = s16(struct.unpack_from("<H", self.t12, base + 0xc)[0])
+        mode = s16(struct.unpack_from("<H", self.t12, base + 0xe)[0])
+        fly = s16(struct.unpack_from("<H", self.t12, base + 0x10)[0])
+        attacker = self.units[uidx]
+        if mult != 0:  # mult * (s8)dir_tbl[dir*2 / +1] (0x67490..c2)
+            px += mult * s8(self.dir_tbl[s8(dirb * 2)])
+            py += mult * s8(self.dir_tbl[s8(dirb * 2) + 1])
+        if shape == 0:  # setHitNewPos @0x673e8 (w/h por dir + centrado)
+            if dirb == 2 or dirb == 6:
+                w, h = h, w
+            px -= w >> 1
+            py -= h >> 1
+        if mode == 0:
+            found = self.search_close_target(attacker, px, py, w, h,
+                                             s8(shape))
+            if found:
+                if (s16(struct.unpack_from("<H", found, 2)[0]) >= 0 or
+                        s16(struct.unpack_from("<H", found, 0xa6)[0]) == 2):
+                    raise AssertionError("golden: hit de skill no "
+                                         "replicable (gates de "
+                                         "skillHitUnit con dano)")
+                self.lines.append("FLY %d %d" % (found[0], fly))
+        elif mode == 1:
+            if shape == 0:
+                self.attack_enemy_area(attacker, 0, px, py, w, h, fly,
+                                       skill)
+            elif shape == 1:
+                self.attack_enemy_area(attacker, 1, px, py, w, 0, fly,
+                                       skill)
+
     # --- dump identico al CLI ---
     def dump(self):
         self.lines.append("WCS %d" % self.wcs)
@@ -660,7 +715,8 @@ class ComboEnv:
              "area4=" + self.area_tbl[4].hex(),
              "caeA=" + CAE_A.hex(),
              "caeB=" + CAE_B.hex(),
-             "caeC=" + CAE_C.hex()]
+             "caeC=" + CAE_C.hex(),
+             "t12=" + self.t12.hex()]
         return a
 
 
@@ -720,7 +776,8 @@ def check(name, fn, env, extra=None):
                 else:
                     env.units[uu][uo] = uval & 0xff
                 cli_args.append("u=%d:%d:%d:%d" % (uu, uo, uval, uw2))
-        elif k in ("ax", "ay", "aw", "ah", "afly", "askill"):
+        elif k in ("ax", "ay", "aw", "ah", "afly", "askill",
+                   "auidx", "adir"):
             cli_args.append("%s=%d" % (k, v))
         elif k in ("crow", "cmatch"):
             cli_args.append("%s=%d" % (k, v))
@@ -753,6 +810,11 @@ def check(name, fn, env, extra=None):
                               extra["aw"], 0,
                               extra.get("afly", 0),
                               extra.get("askill", -1))
+    elif fn == "aeu":
+        env.attack_enemy_using_skill(extra["askill"],
+                                     extra.get("auidx", 0),
+                                     extra.get("adir", 0),
+                                     extra["ax"], extra["ay"])
     elif fn == "movemap":
         env.move_map_sword(extra.get("dir", env.dir), extra["step"])
     elif fn == "movep":
@@ -1319,6 +1381,83 @@ def main():
     e = ComboEnv()
     e.dir = 4
     check("cae_dir4", "cae", e, {"crow": 8, "cmatch": 0})
+
+    # 55-60. attackEnemyUsingSkill @0x67418 (Fase 0, golden u60) via op
+    # aeu: req (skill, uidx, dir, px, py) + fila t12; objetivo con
+    # charIdx < 0 (skillHitUnit silencioso) y FLY observable.
+    def aeu_base(skill, row):
+        e = ComboEnv()
+        e.t12[skill * 0x12:(skill + 1) * 0x12] = row
+        return e
+
+    # 55. modo 0 + shape 0 (busqueda en caja con setHitNewPos): hit.
+    e = aeu_base(0, aeu_row(0, 0, 0x36, 0x48, 0, 7))
+    check("aeu_single", "aeu", e,
+          {"uc": (0, 1), "ui": [(0x28, 1)],
+           "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 90, 2),
+                  (1, 0x94, 80, 2)],
+           "ax": 100, "ay": 100, "askill": 0})
+
+    # 56. modo 0 + shape 0 sin objetivo dentro de la caja.
+    e = aeu_base(0, aeu_row(0, 0, 0x36, 0x48, 0, 7))
+    check("aeu_single_vacio", "aeu", e,
+          {"uc": (0, 1), "ui": [(0x28, 1)],
+           "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 90, 2),
+                  (1, 0x94, 20, 2)],
+           "ax": 100, "ay": 100, "askill": 0})
+
+    # 57. modo 1 + shape 0 (attackEnemyInRect) con 2 objetivos.
+    e = aeu_base(1, aeu_row(0, 0, 0x28, 0x28, 1, 3))
+    check("aeu_rect", "aeu", e,
+          {"uc": (0, 2), "ui": [(0x28, 1), (0x29, 2)],
+           "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 90, 2),
+                  (1, 0x94, 80, 2),
+                  (2, 0, 2, 1), (2, 2, 0xffff, 2), (2, 0x92, 100, 2),
+                  (2, 0x94, 90, 2)],
+           "ax": 100, "ay": 100, "askill": 1})
+
+    # 58. modo 1 + shape 1 (attackEnemyInCircle): radio 5, uno dentro
+    #     (d2=8) y otro fuera (d2=100).
+    e = aeu_base(2, aeu_row(0, 1, 5, 0, 1, 1))
+    check("aeu_circle", "aeu", e,
+          {"uc": (0, 2), "ui": [(0x28, 1), (0x29, 2)],
+           "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 102, 2),
+                  (1, 0x94, 102, 2),
+                  (2, 0, 2, 1), (2, 2, 0xffff, 2), (2, 0x92, 110, 2),
+                  (2, 0x94, 100, 2)],
+           "ax": 100, "ay": 100, "askill": 2})
+
+    # 59. modo 0 + shape 1 (busqueda por radio, searchCloseTargetInside-
+    #     Range modo 1 con r = w).
+    e = aeu_base(3, aeu_row(0, 1, 4, 0, 0, 9))
+    check("aeu_circle_search", "aeu", e,
+          {"uc": (0, 1), "ui": [(0x28, 1)],
+           "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 102, 2),
+                  (1, 0x94, 102, 2)],
+           "ax": 100, "ay": 100, "askill": 3})
+
+    # 60. modo 2 (cae sin rama) con la fila REAL 1 de SKILL_DESC_TABLE
+    #     (todo 0xff: mult -1, shape 0xff, mode 0xffff) y ruta de mult
+    #     con dir_tbl: dir 2 = (0,-1), mult -2 -> py += 2.
+    e = ComboEnv()
+    check("aeu_real_fila1", "aeu", e,
+          {"uc": (0, 1), "ui": [(0x28, 1)],
+           "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 90, 2),
+                  (1, 0x94, 68, 2)],
+           "ax": 100, "ay": 100, "askill": 1})
+    e = aeu_base(0, aeu_row(0, 0, 0x36, 0x48, 0, 4))
+    check("aeu_mult0", "aeu", e,
+          {"uc": (0, 1), "ui": [(0x28, 1)],
+           "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 90, 2),
+                  (1, 0x94, 68, 2)],
+           "ax": 100, "ay": 100, "askill": 0})
+    e = aeu_base(0, aeu_row(-2, 0, 0x36, 0x48, 0, 4))
+    e.dir_tbl[5] = 0xff  # dir 2 = (0,-1) (DIRT del binario)
+    check("aeu_mult_dir2", "aeu", e,
+          {"uc": (0, 1), "ui": [(0x28, 1)],
+           "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 90, 2),
+                  (1, 0x94, 68, 2)],
+           "ax": 100, "ay": 100, "askill": 0, "adir": 2})
 
 
     print("---")

@@ -26,7 +26,7 @@ Leyenda de verificación:
 | TIENDA/ALQUIMIA/CRAFT | 34 | 25 | 9 | 2 | 0 |
 | MENU IN-GAME | 4 | 3 | 1 | 12 | 0 |
 | SAVE/LOAD/DATOS | 19 | 8 | 11 | 36 | 0 |
-| COMBATE/SKILLS | 68 | 68 | 0 | 32 | 0 |
+| COMBATE/SKILLS | 69 | 69 | 0 | 31 | 0 |
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 7 | 3 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 4 | 3 | 23 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **579** | **362** | **217** | | **165** |
+| **TOTAL** | **580** | **363** | **217** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -163,6 +163,7 @@ Leyenda de verificación:
 | 0x5afa4 | 0x6afa4 | `addHit` | combat.c, combat.h, main.c | 1:1+golden | attack_test.py |
 | 0x531bc | 0x631bc | `attackEnemyInCircle` | combat.c (walk + skillHit/normalHit + fly), combat.h, main.c (op aec) | 1:1+golden | combo_test.py |
 | 0x532e0 | 0x632e0 | `attackEnemyInRect` | combat.c (walk + skillHit/normalHit + fly), combat.h, main.c (op aer) | 1:1+golden | combo_test.py |
+| 0x57418 | 0x67418 | `attackEnemyUsingSkill` | combat.c (req + mult dir_tbl + setHitNewPos + search/skillHit + fly; area via rect/circle), combat.h, main.c (op aeu) | 1:1+golden | attack_test.py, combo_test.py |
 | 0x47734 | 0x57734 | `canBossDamage` | combat.c, combat.h | 1:1+golden | attack_test.py |
 | 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | skill.c, skill.h | 1:1+golden | skill_test.py, so_cu |
 | 0x4b87c | 0x5b87c | `checkSpecialComboKey` | combat.c, combat.h, main.c | 1:1+golden | combo_test.py |
@@ -200,7 +201,7 @@ Leyenda de verificación:
 | 0x6b928 | 0x7b928 | `releaseAllSkillObjects` | skill.c, skill.h | 1:1+golden | skill_test.py, so_rel |
 | 0x4b980 | 0x5b980 | `resetCombo` | combat.c, combat.h, main.c … | 1:1+golden | combo_test.py |
 | 0x4b9d8 | 0x5b9d8 | `resetGrenade` | zone.c (zone_reset_grenade; slots 0x799ac/0x79364/0x79318; bl 0x58df0) | 1:1+golden | zone_golden.c, zone_test.py |
-| 0x4bb3c | 0x5bb3c | `searchCloseTarget` | combat.c, combat.h | 1:1+golden | attack_test.py |
+| 0x4bb3c | 0x5bb3c | `searchCloseTarget` | combat.c, combat.h | 1:1+golden | attack_test.py, combo_test.py |
 | 0x4bbe8 | 0x5bbe8 | `searchCloseTargetInsideRange` | combat.c, combat.h | 1:1+golden | attack_test.py |
 | 0x4b4d0 | 0x5b4d0 | `searchMissileSlot` | skill.c, skill.h | 1:1+golden | skill_test.py |
 | 0x4bef0 | 0x5bef0 | `searchSwordUnitAttack` | combat.c, combat.h, move.c … | 1:1+golden | combo_test.py |

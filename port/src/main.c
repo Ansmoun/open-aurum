@@ -3379,6 +3379,7 @@ int main(int argc, char **argv)
         static unsigned char cb_hit_tbl[0x400];
         static unsigned char cb_cae_a[0x19 * 0x29], cb_cae_c[0x19 * 0x29];
         static unsigned char cb_cae_b[0x19 * 0x52];
+        static unsigned char cb_t12[0x40 * 0x12];
         static unsigned char cb_area0[0x200], cb_area1[0x200];
         static unsigned char cb_area2[0x200], cb_area3[0x200];
         static unsigned char cb_area4[0x200];
@@ -3401,6 +3402,7 @@ int main(int argc, char **argv)
         int chk_occ = 0;
         int area_x = 0, area_y = 0, area_w = 0, area_h = 0;
         int area_fly = 0, area_skill = -1;
+        int area_uidx = 0, area_dir = 0;
         int cae_row = 0, cae_match = 0;
         memset(cb_board, 0, sizeof cb_board);
         memset(cb_units, 0, sizeof cb_units);
@@ -3417,6 +3419,7 @@ int main(int argc, char **argv)
         memset(cb_cae_a, 0, sizeof cb_cae_a);
         memset(cb_cae_b, 0, sizeof cb_cae_b);
         memset(cb_cae_c, 0, sizeof cb_cae_c);
+        memset(cb_t12, 0, sizeof cb_t12);
         memset(cb_area0, 0, sizeof cb_area0);
         memset(cb_area1, 0, sizeof cb_area1);
         memset(cb_area2, 0, sizeof cb_area2);
@@ -3463,6 +3466,7 @@ int main(int argc, char **argv)
         cenv.attack_effect_tbl = cb_cae_a;
         cenv.attack_effect_id_tbl = cb_cae_b;
         cenv.attack_effect_kind_tbl = cb_cae_c;
+        cenv.skill_tbl0x12 = cb_t12;
         cenv.create_effect_object = combo_cli_ceo;
         cenv.combo_area_tbl[0] = cb_area0;
         cenv.combo_area_tbl[1] = cb_area1;
@@ -3505,6 +3509,12 @@ int main(int argc, char **argv)
                 combo_parse_hex(a + 5, cb_cae_b, (int)sizeof cb_cae_b);
             else if (!strncmp(a, "caeC=", 5))
                 combo_parse_hex(a + 5, cb_cae_c, (int)sizeof cb_cae_c);
+            else if (!strncmp(a, "t12=", 4))
+                combo_parse_hex(a + 4, cb_t12, (int)sizeof cb_t12);
+            else if (!strncmp(a, "auidx=", 6))
+                area_uidx = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "adir=", 5))
+                area_dir = (int)strtol(a + 5, 0, 0);
             else if (!strncmp(a, "crow=", 5))
                 cae_row = (int)strtol(a + 5, 0, 0);
             else if (!strncmp(a, "cmatch=", 7))
@@ -3699,6 +3709,17 @@ int main(int argc, char **argv)
             combat_attack_enemy_in_circle(&cenv, NULL, leader, area_x,
                                           area_y, area_w, area_fly,
                                           area_skill);
+        } else if (!strcmp(fn, "aeu")) {
+            /* aeu: attackEnemyUsingSkill @0x67418 (Fase 0, golden u60).
+             * req: +4 skill, +8 idx del pool, +0xc dir, +0x20 px, +0x24 py. */
+            unsigned char req[0x28];
+            memset(req, 0, sizeof req);
+            *(int *)(req + 4) = area_skill;
+            *(int *)(req + 8) = area_uidx;
+            req[0xc] = (unsigned char)area_dir;
+            *(int *)(req + 0x20) = area_x;
+            *(int *)(req + 0x24) = area_y;
+            combat_attack_enemy_using_skill(&cenv, NULL, req);
         } else {
             fprintf(stderr, "combo: fn desconocida '%s'\n", fn);
             return 2;

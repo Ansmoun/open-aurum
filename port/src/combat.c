@@ -1198,6 +1198,64 @@ void combat_attack_enemy_in_circle(CombatEnv *env, const struct BladeEnv *benv,
                              skill, 1);
 }
 
+/* attackEnemyUsingSkill @0x67418 (asm 0x67418..0x67562). */
+void combat_attack_enemy_using_skill(CombatEnv *env,
+                                     const struct BladeEnv *benv,
+                                     const unsigned char *req)
+{
+    int skill = *(const int *)(req + 4);            /* ldr r6,[r0,#4] @0x6741e */
+    unsigned char *units = env->pool->units;        /* *(0x8935c) @0x6742c */
+    unsigned char dir = req[0xc];                   /* ldrb @0x6742a */
+    unsigned char *attacker = units +               /* idx*0x1e0 @0x67420..36 */
+                             (size_t)*(const int *)(req + 8) * 0x1e0;
+    const unsigned char *rec = env->skill_tbl0x12 + /* *(0x89bf8)+s*0x12 @0x67438..3e */
+                               (env->skill_tbl0x12 ? (size_t)skill * 0x12 : 0);
+    int mult = env->skill_tbl0x12 ? rd_s16(rec, 6) : 0;   /* ldrsh +6 @0x67442 */
+    int shape = env->skill_tbl0x12 ? (int)rec[8] : 0;     /* ldrb +8 @0x67446 */
+    int w = env->skill_tbl0x12 ? rd_s16(rec, 0xa) : 0;    /* ldrsh +0xa @0x6744c */
+    int h = env->skill_tbl0x12 ? rd_s16(rec, 0xc) : 0;    /* ldrsh +0xc @0x67452 */
+    int mode = env->skill_tbl0x12 ? rd_s16(rec, 0xe) : 0; /* ldrh +0xe @0x67456 */
+    int fly = env->skill_tbl0x12 ? rd_s16(rec, 0x10) : 0; /* ldrsh +0x10 @0x6745c */
+    int detail = 1;                                 /* movs r1,#1 @0x6746c */
+    int x = *(const int *)(req + 0x20);             /* ldr r3,[r4,#0x20] @0x6748a */
+    int y = *(const int *)(req + 0x24);             /* ldr r3,[r4,#0x24] @0x674a6 */
+
+    if (combat_is_hero_unit(env, attacker)) {       /* bl 0x58d48 @0x67468 */
+        detail = (unsigned char)(                   /* lsls 24/lsrs 24 @0x67480..84 */
+            (env->enemy_skill_detail_base
+                 ? (unsigned char)env->enemy_skill_detail_base[skill]
+                 : 0) +
+            (env->enemy_skill_detail_add
+                 ? (unsigned char)env->enemy_skill_detail_add[skill]
+                 : 0));
+    }
+    if (mult != 0 && env->dir_tbl) {                /* cmp r2,#0 @0x6748c/0x674a8 */
+        const signed char *dt = (const signed char *)env->dir_tbl;
+        x += mult * (int)dt[(int)(signed char)(dir * 2)];       /* @0x67496..9a */
+        y += mult * (int)dt[(int)(signed char)(dir * 2) + 1];   /* ldrb+1 @0x674b8 */
+    }
+    if (shape == 0)                                 /* cmp r2,#0 @0x674c8 */
+        combat_set_hit_new_pos(&x, &y, &w, &h,      /* bl 0x573e8 @0x674dc */
+                               (int)(signed char)dir);
+    if (mode == 0) {                                /* lsls 16/asrs 16 @0x674e2 */
+        unsigned char *found = combat_search_close_target_inside_range(
+            env, attacker, x, y, w, h, (int)(signed char)shape); /* bl 0x4bbe8 @0x67502 */
+        if (found) {                                /* subs r4,r0,#0 @0x67506 */
+            combat_skill_hit_unit(env, benv, attacker, skill, /* bl 0x52818 @0x67516 */
+                                  (int)(signed char)detail, found);
+            if (env->fly_to_the_moon)               /* bl 0x4778c @0x67520 */
+                env->fly_to_the_moon(env->ud, attacker, found, fly);
+        }
+    } else if (mode == 1) {                         /* cmp r3,#1 @0x674e8 */
+        if (shape == 0)                             /* bl 0x532e0 @0x67548 */
+            combat_attack_enemy_in_rect(env, benv, attacker, x, y, w, h,
+                                        fly, skill);
+        else if (shape == 1)                        /* bl 0x531bc @0x6755c */
+            combat_attack_enemy_in_circle(env, benv, attacker, x, y, w,
+                                          fly, skill);
+    }
+}
+
 /* hitWeaponAttack @0x6340c (asm 0x6340c..0x63682). Jumptables:
  * @0x634c0 (accion 2, index (u8)hero = [2,4,ret,4,4] -> setShake(2,2)
  * hero 0 / (4,4) hero 1/3/4 / return hero 2), @0x6364e (SFX index hero =

@@ -91,6 +91,11 @@ typedef struct CombatEnv {
                                       * attackEnemyInCircle/Rect) */
     const signed char *enemy_skill_detail_add;  /* *(int*)0x895ec: add s8
                                       * por skill (se suma al base) */
+    const unsigned char *skill_tbl0x12;         /* (0x89bf8): records de
+                                      * 0x12 por skill: s16@+6 mult de
+                                      * dir_tbl, u8@+8 shape, s16@+0xa w,
+                                      * s16@+0xc h, u16@+0xe modo,
+                                      * s16@+0x10 fly (attackEnemyUsingSkill) */
 
     /* --- createAttackEffect @0x32fec (tablas rodata, neutras a 0) --- */
     const unsigned char *attack_effect_tbl;    /* *(int*)0x89444: s8 por
@@ -306,6 +311,21 @@ void combat_attack_enemy_in_rect(CombatEnv *env, const struct BladeEnv *benv,
 void combat_attack_enemy_in_circle(CombatEnv *env, const struct BladeEnv *benv,
                                    unsigned char *attacker, int x, int y,
                                    int radius, int fly, int skill);
+
+/* attackEnemyUsingSkill @0x67418: peticion de ataque por skill (req +4
+ * skill, +8 idx del pool 0x8935c, +0xc dir byte, +0x20 px, +0x24 py).
+ * record = skill_tbl0x12 + skill*0x12. detail = 1; si el atacante es
+ * heroe: (s8)((u8)base[skill] + (u8)add[skill]) (0x897ec/0x895ec).
+ * mult != 0 -> px += mult * (s8)dir_tbl[dir*2]; py += mult *
+ * (s8)dir_tbl[dir*2 + 1]. shape 0 -> setHitNewPos(&px,&py,&w,&h,dir).
+ * modo 0 -> searchCloseTargetInsideRange(unit, px, py, w, h, (s8)shape);
+ * target != 0 -> skillHitUnit(unit, skill, detail, target) +
+ * flyMeToTheMoon(unit, target, fly). modo 1 -> shape 0 =
+ * attackEnemyInRect(unit, px, py, w, h, fly, skill); shape 1 =
+ * attackEnemyInCircle(unit, px, py, r=w, fly, skill); resto = nada. */
+void combat_attack_enemy_using_skill(CombatEnv *env,
+                                     const struct BladeEnv *benv,
+                                     const unsigned char *req);
 
 /* createAttackEffect @0x32fec: recorre 0x29 entradas de la fila row
  * (cidx*5+hero); byte < 0 = terminador; byte == match (wcs) -> efecto

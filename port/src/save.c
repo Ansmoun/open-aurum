@@ -1181,3 +1181,81 @@ int save_get_load_type(SaveCtx *s)
 {
     return *s->load_type_793cc;                /* @0x22844-6 */
 }
+
+/* ===== u121: encodeDataWithKey @0x6e7bc..0x6e7ec /
+ * decodeDataWithKey @0x6e878..0x6e8a8 / getStartDataP @0x6b3a0 /
+ * MyReadFile @0x6b030..0x6b04e ===== */
+
+/* Cuerpo comun del par XOR (idéntico byte a byte en ambas:
+ * 0x6e7d2-0x6e7ea y 0x6e88e-0x6e8a6): blx 0x1acf8 @0x6e7ca/0x6e886
+ * = PLT strlen (idx 8) sobre la clave; bucle r7 = start..start+len-1:
+ * buf[r7] ^= key[k] (ldrb/eors/strb @0x6e7d2-da); k++ @0x6e7d6 y
+ * reinicio k = 0 cuando k == keylen (idioma subs r2, r3, r0 /
+ * subs r1, r2, #1 / sbcs / rsbs / ands @0x6e7dc-e4: r3 se anula solo
+ * cuando alcanza strlen(key)). XOR es involutivo: encode y decode
+ * comparten cuerpo. Sin callers bl directos en .text (los dos
+ * bl 0x6e812/0x6e92c salen de rutinas de red OMITIDA @0x6e7f0/
+ * @0x6e8ac); portado por la metodologia Fase 0. */
+static void save_data_with_key(uint8_t *buf, int start, int len,
+                               const uint8_t *key)
+{
+    int klen = (int)strlen((const char *)key); /* PLT 0x1acf8 */
+    int end = start + len;                     /* adds r4, r7, r4 */
+    int k = 0;                                 /* movs r3, #0 */
+    int i;
+
+    for (i = start; i < end; i++) {            /* cmp r7, r4 / blt */
+        buf[i] = (uint8_t)(buf[i] ^ key[k]);   /* eors/strb */
+        k++;                                   /* adds r3, #1 */
+        if (k == klen)                         /* idioma @0x6e7dc-e4 */
+            k = 0;
+    }
+}
+
+/* encodeDataWithKey @0x6e7bc: args r0 = buf, r1 = start, r2 = len,
+ * r3 = key. */
+void save_encode_data_with_key(uint8_t *buf, int start, int len,
+                               const uint8_t *key)
+{
+    save_data_with_key(buf, start, len, key);
+}
+
+/* decodeDataWithKey @0x6e878: mismo cuerpo (XOR involutivo). */
+void save_decode_data_with_key(uint8_t *buf, int start, int len,
+                               const uint8_t *key)
+{
+    save_data_with_key(buf, start, len, key);
+}
+
+/* getStartDataP @0x6b3a0: ldr r0, [pc, #4] @0x6b3a0 (literal @0x6b3a8
+ * -> 0x79e2c), ldr r0, [r0] @0x6b3a4; retorna el puntero almacenado
+ * en 0x79e2c (el struct de start data). Getter trivial. Callers bl:
+ * 0x29f9e, 0x29faa. */
+void *save_get_start_data_p(SaveCtx *s)
+{
+    return *s->start_data_79e2c;               /* @0x6b3a4 */
+}
+
+/* MyReadFile @0x6b030: r0 = offset, r1 = cursor (puntero a un s32
+ * que contiene la base del stream), r2 = dst, r3 = len. Si len != 0
+ * @0x6b034-6: bucle r4 = 0..len-1 @0x6b03a-44: dst[r4] =
+ * (u8)(base + offset)[r4] (adds r6, r5, r0 @0x6b03a, ldrb/strb
+ * @0x6b03c-e); base (el cursor) += len @0x6b046-4a. Retorna len
+ * @0x6b04c. NOTA de port: el binario guarda la base del stream en un
+ * s32 (ARM32); aqui intptr_t para no truncar en hosts de 64 bits —
+ * aritmetica identica. Sin callers bl directos en .text (escaneo de
+ * encodings BL). */
+int save_my_read_file(int offset, intptr_t *cursor, uint8_t *dst,
+                      int len)
+{
+    const uint8_t *src;
+    int i;
+
+    if (len == 0)                              /* cmp r3, #0 @0x6b034 */
+        return 0;                              /* @0x6b04c */
+    src = (const uint8_t *)(*cursor) + offset; /* adds r6, r5, r0 */
+    for (i = 0; i < len; i++)                  /* @0x6b03a-44 */
+        dst[i] = src[i];
+    *cursor += len;                            /* @0x6b046-4a */
+    return len;                                /* @0x6b04c */
+}

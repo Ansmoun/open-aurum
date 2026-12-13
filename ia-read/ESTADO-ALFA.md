@@ -1,5 +1,40 @@
 # ESTADO - lane ALFA (open-aurum)
 
+Unidad actual: u121 COMPLETADA - port real encodeDataWithKey
+@0x6e7bc..0x6e7ec + decodeDataWithKey @0x6e878..0x6e8a8 +
+getStartDataP @0x6b3a0 + MyReadFile @0x6b030..0x6b04e (save.c/save.h
+save_encode_data_with_key / save_decode_data_with_key /
+save_get_start_data_p / save_my_read_file; SUBSISTEMAS las marcaba
+FALTANTE). Par XOR de cifrado de datos: cuerpo identico en ambas
+(@0x6e7d2-ea y @0x6e88e-a6), klen = strlen(key) via PLT 0x1acf8
+@0x6e7ca/0x6e886 (idx 8 confirmado); bucle buf[i] ^= key[k]; k++;
+el idioma subs/subs/sbcs/rsbs/ands @0x6e7dc-e4 (y @0x6e88e-a4 en
+decode) resetea k=0 SOLO cuando k alcanza klen (verificado caso a
+caso: r3==klen -> C=0 en subs r1,r2,#1 -> sbcs 0 -> rsbs 0 -> ands
+anula). getStartDataP: getter trivial, return *(void**)0x79e2c
+@0x6b3a4; callers bl 0x29f9e/0x29faa; nueva ref SaveCtx
+start_data_79e2c (void**). MyReadFile: r0=offset, r1=cursor (s32 con
+la base del stream en ARM32), r2=dst, r3=len; si len!=0 @0x6b034-6
+copia dst[i]=(base+offset)[i] @0x6b03a-44, cursor+=len @0x6b046-4a,
+return len @0x6b04c; port con intptr_t* (adaptacion mecanica 32->64
+documentada). Sin callers bl directos (escaneo de encodings BL
+Thumb-2 en .text 0x1ad00..0x6f000). Golden propio
+tests/u121_datakey_golden.c (stdin init/wb/rd/enc/dec/sdset/gsdp/
+mbase/mrf) + espejo tests/save_datakey_test.py 21 checks verdes (S1
+encode 2 ciclos, S2 roundtrip 0x20, S3 start 2 len 10 key 4, S4
+klen 1/2/0x20 con triple aplicacion, S5 getStartDataP 0/1/0x1234/-1,
+S6 MyReadFile secuencial con offset, S7 len 0). BUG DE HARNESS
+detectado y corregido: la key del driver no llevaba terminador NUL
+y save_data_with_key usa strlen(key) (como el binario) -> leia
+basura de pila como continuation de la key (con rd intermedio el
+layout cambiaba y "funcionaba"); fix: key[klen]=0 en el driver y
+cursor de MyReadFile inicializado en init (no en cada mrf). Suite
+113 tests 0 FALLA; make all + make rayapp 0 warnings; matriz 582
+portadas / 492 con golden.
+
+Unidad previa: u120 (getLoadType @0x22840 + golden checkSaveFile
+@0x606d4 + limpieza STALE).
+
 Unidad actual: u120 COMPLETADA - port real getLoadType @0x22840..0x2284a
 (save.c/save.h save_get_load_type; SUBSISTEMAS la marcaba FALTANTE) +
 golden de checkSaveFile @0x606d4 (ya portada: save_check_save_file,

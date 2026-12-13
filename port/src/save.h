@@ -104,6 +104,10 @@ typedef struct {
      * @0x22850, ya modelado como hook). */
     int32_t *load_type_793cc;
 
+    /* ===== refs u121 (getStartDataP @0x6b3a0) =====
+     * 0x79e2c: slot con el puntero al struct de start data. */
+    void **start_data_79e2c;
+
     /* loadMy* de readDataUnit @0x5aace: id 0..10 en el orden del asm
      * (0x59120 anim, 0x59020 body, 0x58fc8 head, 0x58f70 helmet,
      * 0x59074 sword, 0x590c8 shield, 0x59130 armor, 0x59184 righthand,
@@ -520,6 +524,29 @@ void save_make_recovery_save_data(SaveCtx *s);
 /* getLoadType @0x22840 (u120): getter trivial, retorna
  * *(int32_t*)*(GOT 0x793cc) (tipo de carga actual). */
 int save_get_load_type(SaveCtx *s);
+
+/* encodeDataWithKey @0x6e7bc (u121): XOR ciclico de buf[start..
+ * start+len) con key[k], k reiniciado al llegar a strlen(key)
+ * (PLT strlen 0x1acf8 @0x6e7ca). Sin SaveCtx (solo args). */
+void save_encode_data_with_key(uint8_t *buf, int start, int len,
+                               const uint8_t *key);
+
+/* decodeDataWithKey @0x6e878 (u121): mismo cuerpo que encode
+ * (XOR involutivo); 0x6e88e-a6 idéntico a 0x6e7d2-ea. */
+void save_decode_data_with_key(uint8_t *buf, int start, int len,
+                               const uint8_t *key);
+
+/* getStartDataP @0x6b3a0 (u121): getter trivial, retorna el puntero
+ * almacenado en el slot 0x79e2c (struct de start data). Callers bl:
+ * 0x29f9e, 0x29faa. */
+void *save_get_start_data_p(SaveCtx *s);
+
+/* MyReadFile @0x6b030 (u121): copia len bytes del stream
+ * (*cursor + offset) a dst y avanza el cursor len bytes; retorna
+ * len (0 si len == 0). El binario guarda la base del stream en un
+ * s32 (ARM32); aqui intptr_t para hosts de 64 bits. */
+int save_my_read_file(int offset, intptr_t *cursor, uint8_t *dst,
+                      int len);
 
 /* encapData @0x4cd5c: encapsula/obfusca el buffer in place.
  *   p[0] = (u8)(size & 0x800000ff, con fixup de signo @0x4cd6c-74)

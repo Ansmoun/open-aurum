@@ -1,6 +1,14 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u72 COMPLETADA - golden resetCardEffect @0x576de
+Unidad actual: u73 COMPLETADA - golden getArrayDataLength @0x55d30
+(paperdoll.c): helper publico paperdoll_array_data_length 1:1 (bytes
+hasta el primer 0xff con tope cap; devuelve cap sin terminador; quirk
+cap <= 0 del while inicial del asm: devuelve cap tal cual sin leer) +
+op combo gadl (gbuf=/gcap=) + espejo tests/gadl_test.py (9 casos).
+Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+546 portadas, 394 con golden (+1).
+
+Anterior: u72 COMPLETADA - golden resetCardEffect @0x576de
 (enemyai.c): wrapper publico enemyai_reset_card_effect + op combo rce
 (hook cli_eai_set_status silencioso -> unit_set_status st=0) + 5 casos
 en tests/combo_test.py (trigger 0x22 con status != 0/== 0/0xff, sin
@@ -453,3 +461,20 @@ loadImageGameObject @0x55d4c.
   (comprueba la sobreescritura incondicional).
 - Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
   546 portadas, 393 con golden (+1: resetCardEffect), 0 citas a revisar.
+
+## u73 (2026-12-13)
+
+- golden de getArrayDataLength @0x55d30 (paperdoll.c): helper publico
+  paperdoll_array_data_length en paperdoll.c/h (1:1) + op combo gadl
+  en main.c (gbuf= hex, gcap=) + espejo tests/gadl_test.py (cita
+  @0x55d30).
+- Semantica 1:1 del asm: indice del primer 0xff con tope cap; cap si no
+  hay terminador. Quirk verificado: con cap <= 0 la condicion del while
+  corta antes de leer y devuelve cap tal cual (caso cap=-5 -> -5).
+- 9 casos: terminador en 0/mitad/0xff inicial, sin terminador
+  (devuelve cap), cap 0, cap negativa, cap 0x42 (tope real del caller
+  de paperdoll_state_block_full). Sin casos OOB (los casos respetan
+  len >= cap cuando no hay terminador).
+- Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+  546 portadas, 394 con golden (+1: getArrayDataLength), 0 citas a
+  revisar.

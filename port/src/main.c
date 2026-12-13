@@ -1323,8 +1323,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> warstat <hp> <hpmax> <mp> <mpmax> <t88> <t8c> <lvl> <charIdx> <tick> <status> (drawWarStat @0x5bfd4)\n"
                         "      %s <assets_root> loadstatus <w> <h> <paso> <total> <out.ppm> (drawLoadStatus @0x32a00)\n"
                         "      %s <assets_root> bootrun <loadType> <frames> (setLoadType @0x32884 + updateLoad @0x32b90)\n"
-                        "      %s <assets_root> combo rdstr rcnt=<n> rbuf=<hex> [rpos=<n>] (readDataString @0x59c60)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo rdstr rcnt=<n> rbuf=<hex> [rpos=<n>] (readDataString @0x59c60)\n"
+                        "      %s <assets_root> combo gadl gbuf=<hex> gcap=<n> (getArrayDataLength @0x55d30)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3634,6 +3635,8 @@ int main(int argc, char **argv)
         int cae_row = 0, cae_match = 0;
         int rds_count = 0, rds_pos = 0, rds_buflen = 0;
         unsigned char cb_rds_buf[32];
+        int g_cap = 0;
+        unsigned char cb_gadl_buf[32];
         memset(cb_board, 0, sizeof cb_board);
         memset(cb_units, 0, sizeof cb_units);
         memset(cb_counts, 0, sizeof cb_counts);
@@ -3770,6 +3773,11 @@ int main(int argc, char **argv)
             else if (!strncmp(a, "rbuf=", 5))
                 rds_buflen = combo_parse_hex(a + 5, cb_rds_buf,
                                              (int)sizeof cb_rds_buf);
+            else if (!strncmp(a, "gcap=", 5))
+                g_cap = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "gbuf=", 5))
+                combo_parse_hex(a + 5, cb_gadl_buf,
+                                (int)sizeof cb_gadl_buf);
             else if (!strncmp(a, "elcg=", 5))
                 skm48_lcg = (int)strtoul(a + 5, 0, 0);
             else if (!strncmp(a, "crow=", 5))
@@ -4050,6 +4058,11 @@ int main(int argc, char **argv)
                    *(const short *)(leader + 0xac),
                    leader[0xc9], leader[0xd4], leader[0xd5],
                    *(const short *)(leader + 0xd6));
+        } else if (!strcmp(fn, "gadl")) {
+            /* gadl: getArrayDataLength @0x55d30 (golden u73). Buffer por
+             * gbuf= (hex) y tope gcap=. */
+            printf("GADL %d\n",
+                   paperdoll_array_data_length(cb_gadl_buf, g_cap));
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

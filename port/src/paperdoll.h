@@ -88,6 +88,10 @@ int paperdoll_block_frames(const Paperdoll *p, int state, int dir);
  * NO hay flip: las diagonales reusan los bloques frontal/trasero. */
 int paperdoll_mini_dir(int unit_dir);
 
+/* getArrayDataLength @0x55d30: bytes hasta el primer 0xff con tope cap
+ * (cap si no hay terminador; cap si cap <= 0). */
+int paperdoll_array_data_length(const unsigned char *buf, int cap);
+
 /* getSetNameDefineIdx @0x6c258 (case -1 por unit[0x96]): bloque 0-19 con la
  * cadena de fallbacks exacta del binario. Para skills (0xb/0xc) devuelve el
  * bloque 16+dir; el frame sale de paperdoll_hero_skill_frame. */

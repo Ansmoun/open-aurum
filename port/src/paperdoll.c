@@ -195,6 +195,23 @@ int paperdoll_block_frames(const Paperdoll *p, int state, int dir)
     return anim_block_len(p->anim, p->entry, block);
 }
 
+/* getArrayDataLength @0x55d30: bytes hasta el primer 0xff con tope cap;
+ * devuelve cap si no hay terminador (y cap tal cual si cap <= 0, quirk
+ * del while inicial del asm). Sin comprobacion de bordes: los callers
+ * pasan tablas estaticas con len >= cap. */
+int paperdoll_array_data_length(const unsigned char *buf, int cap)
+{
+    int i = 0;
+    for (;;) {
+        if (cap <= i)
+            return cap;
+        if (buf[i] == 0xff)
+            break;
+        i++;
+    }
+    return i;
+}
+
 /* getSetNameDefineIdx @0x6c258, case -1 (despachado por unit[0x96]): bloque
  * de anim (0-19) por estado y mini-dir con la cadena de fallbacks EXACTA del
  * binario (cada paso solo si el bloque esta vacio; len = getArrayDataLength

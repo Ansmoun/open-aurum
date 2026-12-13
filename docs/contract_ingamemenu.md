@@ -1128,3 +1128,14 @@ uint64_t y ademas registra hp_ret_lo/hp_ret_hi en la struct.
 - **PENDIENTE**: los draw* llamados siguen bloqueados por regla 6 (sin
   REFERENCIA-VISUAL no se portean); wiring de los espejos externos por el
   COORDINADOR.
+
+## Fase 0 — matriz pdc<->ASM del subsistema (2026-12-13, BRAVO)
+
+Verificacion Fase 0 (metodologia del admin 2026-12-12) de las 16 funciones
+MENU IN-GAME: `docs/fase0_menu_ingame.md` (numeros generados por
+`tools/fase0_verify.py`). Puntos clave: jumptable de inGameMenuSelectKey NO
+recuperada por Ghidra (@ELF 0x3b698) — decodificar a mano antes de portear;
+doble convencion de keycodes (negativos y 0x30/0x32/0x34/0x35/0x36/0x38);
+micro-helpers internos de changeInGameMenu @0x2d554/0x2d556/0x2d658 (no estan
+en INDEX). Los 12 FALTANTE quedan listos para port con golden espejo
+(sujetos a regla 6 de REFERENCIA-VISUAL los draw*).

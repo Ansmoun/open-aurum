@@ -25,6 +25,7 @@ import collections
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 FUENTE = RAIZ / "ia-read" / "SUBSISTEMAS.md"
+INDEX_TXT = RAIZ / "extracted" / "pdc" / "INDEX.txt"
 SALIDA = RAIZ / "docs" / "ASM-VERIFICACION.md"
 DIR_TESTS = RAIZ / "tests"
 DIR_PORT = RAIZ / "port" / "src"
@@ -62,6 +63,36 @@ FILA_RE = re.compile(
 SEC_RE = re.compile(r"^###\s+(.+?)\s+[-\u2014]\s+(\d+)\s+funciones\s*\((.*)\)\s*$")
 
 LIMITE_OMITIDAS_LISTADO = 200
+
+
+def cargar_index():
+    """addr (Ghidra, int) -> nombre; y nombre -> set(addrs), desde INDEX.txt."""
+    por_addr = {}
+    por_nombre = {}
+    for linea in INDEX_TXT.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = re.match(r"^([0-9a-fA-F]{8})\s+(\S+)\s+(\d+)\s*$", linea)
+        if not m:
+            continue
+        addr = int(m.group(1), 16)
+        nombre = m.group(2)
+        por_addr[addr] = nombre
+        por_nombre.setdefault(nombre, set()).add(addr)
+    return por_addr, por_nombre
+
+
+def validar_index(filas, por_addr, por_nombre):
+    """Lista de discrepancias (fila, tipo, detalle) contra INDEX.txt."""
+    disc = []
+    for f in filas:
+        addr = int(f["ghidra"], 16)
+        real = por_addr.get(addr)
+        if real is None:
+            disc.append((f, "ADDR-NO-EN-INDEX", ""))
+        elif real != f["nombre"]:
+            disc.append((f, "ADDR-OTRO-NOMBRE", real))
+        elif addr not in por_nombre.get(f["nombre"], set()):
+            disc.append((f, "NOMBRE-EN-OTRA-DIR", ""))
+    return disc
 
 
 def cargar_tests():
@@ -130,7 +161,11 @@ def main():
     subs = parsear()
     textos = cargar_tests()
     port_src = cargar_port()
+    idx_addr, idx_nombre = cargar_index()
 
+    todas = [f for s in subs for f in s["filas"]]
+    disc_index = validar_index(todas, idx_addr, idx_nombre)
+    subs_con_disc = {(f["ghidra"], f["nombre"]) for f, _, _ in disc_index}
     total_port = total_golden = 0
     omitidas = []
     no_resueltas = []
@@ -203,6 +238,29 @@ def main():
     out.append(f"| **TOTAL** | **{total_port}** | **{total_golden}** | **{total_port - total_golden}** | | **{len(omitidas)}** |")
     out.append("\n## Detalle (funciones PORTADA, matriz completa)\n")
     out.extend(lineas)
+
+    if disc_index:
+        out.append("\n## Validación contra extracted/pdc/INDEX.txt\n")
+        out.append(
+            "Cruce del par nombre<->dirección de TODAS las filas del inventario\n"
+            "contra el índice de descompilación (fuente de verdad). Tipos:\n"
+            "ADDR-OTRO-NOMBRE = la dirección corresponde a otra función;\n"
+            "ADDR-NO-EN-INDEX = dirección inexistente en el índice.\n"
+        )
+        out.append("\n| Subsistema | ELF | Ghidra | Función (inventario) | Tipo | INDEX.txt dice |")
+        out.append("|---|---|---|---|---|---|")
+        for (f, tipo, real) in disc_index:
+            snombre = next(s["nombre"] for s in subs if f in s["filas"])
+            out.append(
+                f"| {snombre} | {f['elf']} | {f['ghidra']} | `{f['nombre']}` | {tipo} | {real or '-'} |"
+            )
+    else:
+        out.append("\n## Validación contra extracted/pdc/INDEX.txt\n")
+        out.append(
+            "Cruce nombre<->dirección de las "
+            f"{len(todas)} filas del inventario contra INDEX.txt: "
+            "0 discrepancias.\n"
+        )
 
     if no_resueltas:
         out.append("\n## Citas a revisar (REVISAR-CITA)\n")

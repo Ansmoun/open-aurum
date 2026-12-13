@@ -795,6 +795,11 @@ Leyenda de verificación:
 | 0x45fa8 | 0x55fa8 | `drawSmokeAnimation` | objdraw.h | 1:1+golden | objdraw_test.py |
 | 0x40ccc | 0x50ccc | `openPaint` | boot.c, boot.h, mainmenu.h … | 1:1 | - |
 
+## Validación contra extracted/pdc/INDEX.txt
+
+Cruce nombre<->dirección de las 1492 filas del inventario contra INDEX.txt: 0 discrepancias.
+
+
 ## Funciones OMITIDAS — lista cerrada
 
 Justificación: decisión Ansmoun (2026-12-01) — los servidores se omiten;

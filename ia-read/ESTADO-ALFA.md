@@ -1,6 +1,18 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u84 COMPLETADA - golden helpers UI de ingamemenu.c
+Unidad actual: u85 COMPLETADA - port+golden setProcessTime
+@0x61d9c y getProcessTime @0x61db4 (boot.c): funciones nuevas
+boot_set_process_time (rec[0]=lo, rec[1]=hi; en el asm bl 0x6c050 es
+el reloj 64-bit, aqui inyectado como argumento) y
+boot_get_process_time (resta 64-bit subs+sbcs; devuelve -1 si
+now >= rec y 0 si now < rec, via bit 63) + declaraciones en boot.h.
+Op combo ppt (ptlo=/pthi=/pt0lo=/pt0hi=, rec en un array estatico del
+driver) en main.c + espejo process_time_pair + 9 casos en
+tests/combo_test.py (278 checks; cruce de palabra alta, negativos y
+wrap 64-bit). Suite 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 546 portadas, 411 con golden (+2).
+
+Anterior: u84 COMPLETADA - golden helpers UI de ingamemenu.c
 (setBoxUIInfo @0x28cd0, setButtonUIBaseInfo @0x28d00,
 setButtonUIInfoByBoxInfo @0x28d2c, ya porteado 1:1 como statics):
 hechos publicos ingamemenu_set_{box_ui_info,button_ui_base_info,

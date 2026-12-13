@@ -37,9 +37,9 @@ Leyenda de verificación:
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 30 | 9 | 17 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 25 | 24 | 1 | 22 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 13 | 11 | 2 | 74 | 0 |
-| HUD/UI COMUN | 34 | 23 | 11 | 24 | 0 |
+| HUD/UI COMUN | 34 | 24 | 10 | 24 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 8 | 3 | 5 | 13 | 0 |
-| LOOP PRINCIPAL/JUEGO | 27 | 12 | 15 | 13 | 0 |
+| LOOP PRINCIPAL/JUEGO | 27 | 13 | 14 | 13 | 0 |
 | BOOT/MENU/FLUJO | 8 | 2 | 6 | 6 | 0 |
 | AUDIO/VIBRACION | 11 | 3 | 8 | 14 | 0 |
 | TEXTO/FUENTE | 9 | 8 | 1 | 8 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **411** | **135** | | **165** |
+| **TOTAL** | **546** | **413** | **133** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -508,7 +508,7 @@ Leyenda de verificación:
 | 0x28d00 | 0x38d00 | `setButtonUIBaseInfo` | ingamemenu.c, ingamemenu.h | 1:1+golden | combo_test.py |
 | 0x28d2c | 0x38d2c | `setButtonUIInfoByBoxInfo` | ingamemenu.c, ingamemenu.h | 1:1+golden | combo_test.py |
 | 0x2b334 | 0x3b334 | `setPopupInfo` | combat.c, ingamemenu.c, ingamemenu.h … | 1:1+golden | popup_golden.c, popup_test.py, shop_enckey_test.py, shop_enctouch_test.py, shop_mkey_test.py, shop_popup_test.py, shop_skey_test.py |
-| 0x277d8 | 0x377d8 | `setPopupNextStepType` | popup.c, popup.h | 1:1 | - |
+| 0x277d8 | 0x377d8 | `setPopupNextStepType` | popup.c, popup.h | 1:1+golden | popup_golden.c, popup_test.py |
 | 0x277fc | 0x377fc | `setPopupPos` | popup.c, popup.h | 1:1+golden | popup_test.py, popupdraw_test.py |
 | 0x29e14 | 0x39e14 | `setPopupType` | boot.c, ingamemenu.c, ingamemenu.h … | 1:1+golden | ingamemenu_test.py, popup_golden.c, popup_test.py, question_test.py, shop_enckey_test.py, shop_enctouch_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_hforge_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_skey_test.py, shop_stouch_test.py |
 | 0x48ff8 | 0x58ff8 | `settingDisplayTxt` | zone.h | 1:1 | - |
@@ -552,7 +552,7 @@ Leyenda de verificación:
 | 0x262ec | 0x362ec | `runResult` | event.c, event.h, levelup.h … | 1:1+golden | event_test.py, levelup_golden.c, mapsweep_golden.c, quest_test.py |
 | 0x23e78 | 0x33e78 | `setDrawLimit` | camera.c, camera.h, main.c … | 1:1+golden | camera_test.py, questmenu_test.py |
 | 0x61d9c | 0x71d9c | `setProcessTime` | boot.c | 1:1+golden | combo_test.py |
-| 0x27c10 | 0x37c10 | `setProcessingType` | popup.c, popup.h | 1:1 | - |
+| 0x27c10 | 0x37c10 | `setProcessingType` | popup.c, popup.h | 1:1+golden | popup_golden.c, popup_test.py |
 | 0x22934 | 0x32934 | `startGameInit` | boot.c, boot.h | 1:1 | - |
 | 0x230d8 | 0x330d8 | `updateGame` | boot.h, rayapp.c | 1:1+golden | dlgkey_test.py, kill_golden.c, zone_golden.c, zone_test.py |
 | 0x22d0c | 0x32d0c | `updateGame2` | boot.c, boot.h, kill.c … | 1:1+golden | kill_golden.c |

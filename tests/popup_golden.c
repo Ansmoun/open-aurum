@@ -8,7 +8,8 @@
  *   pos <n>            popup_set_pos(n)
  *   type <n>           popup_set_type(n)
  *   info <p2> <p4> <p5> <type> <t1|--> <t2|-->   popup_set_info
- *   next <v>           popup_set_next_step_type(v)
+ *   next <v>           popup_set_next_step_type(v) @0x277d8
+ *   proc <v>           popup_set_processing_type(v) @0x27c10
  *   flag <v>           draw_flag byte (0x1066f8)
  *   keyv <v>           key global int (0x1066f4)
  *   toast <v>          toast timer s16 (0x110afe)
@@ -142,6 +143,8 @@ int main(void)
                 clr1[i] = (unsigned char)v;
             if (w == 2 && i >= 0 && i < 0x24)
                 clr2[i] = (unsigned char)v;
+        } else if (!strcmp(t, "proc")) {
+            popup_set_processing_type(&env, (int)strtol(tok(), 0, 0));
         } else if (!strcmp(t, "procv")) {
             procbyte = (unsigned char)strtol(tok(), 0, 0);
         } else if (!strcmp(t, "init")) {

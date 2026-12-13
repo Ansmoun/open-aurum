@@ -1,6 +1,6 @@
 # PENDIENTES — open-aurum — lista ALFA
 
-> Actualizada: 2026-12-12 (rev. 2, metodología del admin) · Origen: cuartel
+> Actualizada: 2026-12-13 (rev. 3, jornada 5h) · Origen: cuartel
 > (`Ansmoun/Central-`) · La mantiene el COORD
 > Fuentes: `README_TAREAS.md` (M0–M9), `Agentics-Guide.md` §5/§8 (histórico
 > como protocolo, vigente como catálogo), orden del administrador de 2026-12-12
@@ -60,8 +60,21 @@ archivos los declara la ORDEN vigente. Golden tests espejo Python en `tests/`.
 - [ ] M2d: drops/rewards (EQUIP_ITEM_DROPRATE_*, spawnBossMonster)
 - [ ] M8: specialSave/load completos
 
+## Estado de avance (2026-12-13, rama `agent/alfa`)
+
+- Última unidad: **u102** (`f3b69c6`) — port drawOkPopupBox @0x28580 con
+  verificación ASM; matriz 550 fns, 455 portadas con golden; suite 97 tests
+  0 FALLA; make all + rayapp 0 warnings.
+- Tienda: popups multi-item PORTADOS con funciones reales y hooks eliminados:
+  sellMulti (u98), buyMulti (u99), deleteMulti key/touch (u100),
+  drawDeleteMultiItemPopup (u101), drawOkPopupBox (u102), totalPopupTouch
+  (u97); espejos Python + op CLI `shop` por unidad.
+- Fase 0 (descompilación completa) sigue mandando: inventario 1492 funciones
+  en `ia-read/SUBSISTEMAS.md`; nueva partida de tienda = continuar con los
+  FALTANTE del carril ALFA verificado contra ASM.
+
 ## Regla de reloj
 
-Sesión de 7h30; a las 5h de reloj, modo cierre (unidad, commit, ESTADO, REPORTE).
+Sesión de 5h; a las 4h de reloj, modo cierre (unidad, commit, ESTADO, REPORTE).
 Push mínimo cada 20 min. Suite/golden verde antes de pushear. El detalle vive en
 `Central-/PROTOCOLO.md`.

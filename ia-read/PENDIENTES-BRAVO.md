@@ -1,6 +1,6 @@
 # PENDIENTES — open-aurum — lista BRAVO
 
-> Actualizada: 2026-12-12 (rev. 2, metodología del admin) · Origen: cuartel
+> Actualizada: 2026-12-13 (rev. 3, jornada 5h) · Origen: cuartel
 > (`Ansmoun/Central-`) · La mantiene el COORD
 > Fuentes: `README_TAREAS.md` (M0–M9), `Agentics-Guide.md` §5/§8 (histórico
 > como protocolo, vigente como catálogo), orden del administrador de 2026-12-12
@@ -75,8 +75,21 @@ archivos los declara la ORDEN vigente. Golden tests espejo Python en `tests/`.
 
 - [ ] Comparativa runtime real vs port (requiere entorno del admin)
 
+## Estado de avance (2026-12-13, rama `agent/bravo`)
+
+- Fase 0 del carril BRAVO COMPLETA: 49/49 fns del delta cubiertas por
+  matrices (`c83e176` #174); auditoría total 441/441 FALTANTE cubiertas
+  (`23d52b8` u56).
+- Últimas unidades: B-F0 u61–u63 (corroboración citas ALFA, literales
+  paperdoll/diálogo, tablas de datos inventario via GOT) + REVISION lote
+  u61-u63 (`8bbc063` #178); suite 68/68 verde, 0 warnings.
+- Insumos para-ALFA entregados: matriz SAVE/LOAD/DATOS 17/17 (`9e15cfd`
+  u55), matriz BOSS 3/3 (`7bfe48e` u54).
+- Sigue: Fase 1 (imitación visual caja negra JNI) y los M3–M7 del carril
+  según nueva ORDEN del COORD.
+
 ## Regla de reloj
 
-Sesión de 7h30; a las 5h de reloj, modo cierre (unidad, commit, ESTADO, REPORTE).
+Sesión de 5h; a las 4h de reloj, modo cierre (unidad, commit, ESTADO, REPORTE).
 Push mínimo cada 20 min. Suite/golden verde antes de pushear. El detalle vive en
 `Central-/PROTOCOLO.md`.

@@ -86,6 +86,11 @@ typedef struct CombatEnv {
     const unsigned char *char_data;          /* (0x899b8): CHAR_DATA @ELF 0x10049c */
     const unsigned char *dir_tbl;            /* (0x89490): tabla dir de golpe
                                               * (2 bytes por dir), runtime */
+    const signed char *enemy_skill_detail_base; /* *(int*)0x897ec: base s8
+                                      * por skill (ruta enemiga de
+                                      * attackEnemyInCircle/Rect) */
+    const signed char *enemy_skill_detail_add;  /* *(int*)0x895ec: add s8
+                                      * por skill (se suma al base) */
 
     /* --- M2b: combo de arma del lider (slots resueltos sobre la base
      * GOT 0x89eb4; el original guarda PUNTEROS a bytes/tablas escritos en
@@ -176,12 +181,6 @@ typedef struct CombatEnv {
                             unsigned char *target, int arg); /* @0x5778c */
     int (*shoot_grenade)(void *ud, unsigned char *target, int arg);
                                       /* shootGrenade @0x5ba0c; 0 = fallo */
-    void (*attack_enemy_in_rect)(void *ud, unsigned char *u, int x, int y,
-                                 int w, int h, int fly, int skill);
-                                      /* attackEnemyInRect @0x632e0 */
-    void (*attack_enemy_in_circle)(void *ud, unsigned char *u, int x,
-                                   int y, int radius, int fly, int skill);
-                                      /* attackEnemyInCircle @0x631bc */
     void (*set_blade_skill_effect)(void *ud, unsigned char *attacker,
                                    unsigned char *target, int dmg); /* skills */
     void (*set_status)(void *ud, unsigned char *u, int st);    /* setUnitStatus */
@@ -288,6 +287,19 @@ void combat_set_unit_attack_direction(CombatEnv *env, unsigned char *u);
 
 /* searchSwordUnitAttack @0x5bef0: dirección + status 2 + setCombo + cola. */
 void combat_search_sword_unit_attack(CombatEnv *env, unsigned char *u);
+
+/* attackEnemyInRect @0x632e0 / attackEnemyInCircle @0x631bc: ataque en
+ * área sobre la lista del pool según a6 (1 -> base/counts[0], detail 1;
+ * resto -> +0xa0/counts[1], detail = (s8)base[skill] + (s8)add[skill]
+ * con skill >= 0). Filtro: u[0] < 0x80 y status != 4. skill < 0 ->
+ * normalHitUnit; skill >= 0 -> skillHitUnit (benv NULL solo válido con
+ * los gates de skillHitUnit de lado); siempre flyMeToTheMoon. */
+void combat_attack_enemy_in_rect(CombatEnv *env, const struct BladeEnv *benv,
+                                 unsigned char *attacker, int x, int y,
+                                 int w, int h, int fly, int skill);
+void combat_attack_enemy_in_circle(CombatEnv *env, const struct BladeEnv *benv,
+                                   unsigned char *attacker, int x, int y,
+                                   int radius, int fly, int skill);
 
 /* hitSwordAttack @0x63f04: normalHitUnit sobre la lista contraria dentro
  * del rango^2 (u32 @0x14); rama de mapa tipo 6 (espada instakill sobre el

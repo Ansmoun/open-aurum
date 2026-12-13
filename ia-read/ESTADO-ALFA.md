@@ -26,3 +26,17 @@ Sesion: 2026-12-13, inicio 01:17 UTC, tope 08:47 UTC (protocolo v1:
 modo cierre 06:17, push obligatorio 08:37).
 
 Rama: agent/alfa.
+
+---
+u57 (en curso al ultimo push): attackEnemyInCircle @0x631bc y
+attackEnemyInRect @0x632e0 PORTADAs (port comun combat_attack_enemy_area:
+lista segun a6, detail 1/(s8)base[skill]+(s8)add[skill] con slots
+0x897ec/0x895ec, filtro u[0]<0x80 + status!=4, rect=closeUnitBetweenPoint,
+circulo=withinRange<=r^2, skill<0 -> normalHitUnit / >=0 -> skillHitUnit,
+siempre flyMeToTheMoon). hitWeaponAttack llama directo (hooks
+attack_enemy_in_rect/circle retirados del env; slots combo_hero_idx
+**(0x899a4) y combo_idx **(0x894a4) verificados: entry = (cidx*5+hero)*0x58
++ wcs correcto). Golden: ops aer/aec + flags ax/ay/aw/ah/afly/askill,
+7 casos (45-51), 51 en total. Suite 0 FALLA; matriz 357 con golden.
+Siguiente: u58 createAttackEffect @0x32fec (3 args: leader, cidx*5+hero,
+wcs; tablas slots 0x89444/0x89448/0x8944c -> rodata 0xc2cf4/0xc2826/0xc25be).

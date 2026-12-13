@@ -407,11 +407,9 @@ class ComboEnv:
                 raise AssertionError("golden sin enemigos en board")
         elif mode2 == 1:
             if shape == 0:
-                self.lines.append("AREARECT %d %d %d %d %d %d" %
-                                  (x, y, bw, bh, fly, -1))
+                self.attack_enemy_area(self.u, 0, x, y, bw, bh, fly, -1)
             elif shape == 1:
-                self.lines.append("AREACIRCLE %d %d %d %d %d" %
-                                  (x, y, bw, fly, -1))
+                self.attack_enemy_area(self.u, 1, x, y, bw, 0, fly, -1)
         if hero < 0 or hero > 4:
             return
         self.lines.append("SOUND %d" % SFX[hero])
@@ -547,6 +545,38 @@ class ComboEnv:
         self.qbyte = 0
         self.sword_active = 1
 
+    # --- attackEnemyInCircle @0x631bc / attackEnemyInRect @0x632e0 ---
+    def attack_enemy_area(self, attacker, shape, x, y, a, b, fly, skill):
+        if s16(struct.unpack_from("<H", attacker, 0xa6)[0]) == 1:
+            entries = self.unit_index[:0x28]
+            n = self.counts[0]
+            detail = 1
+        else:
+            entries = self.unit_index[0x28:]
+            n = self.counts[1]
+            detail = 0
+        for i in range(n):
+            u = self.units[entries[i]]
+            if u[0] >= 0x80 or u[0x96] == 4:
+                continue
+            ux = s16(struct.unpack_from("<H", u, 0x92)[0])
+            uy = s16(struct.unpack_from("<H", u, 0x94)[0])
+            if shape == 0:
+                if not self.close_unit_between_point(x, y, a, b, ux, uy):
+                    continue
+            else:
+                if self.within_range(x, y, ux, uy) > a * a:
+                    continue
+            if s16(struct.unpack_from("<H", u, 2)[0]) >= 0 or \
+                    s16(struct.unpack_from("<H", u, 0xa6)[0]) == 2:
+                raise AssertionError("golden: hit de area no replicable "
+                                     "(gates de skillHitUnit/normalHitUnit "
+                                     "con dano)")
+            # skillHitUnit/normalHitUnit silenciosos (gates); detail
+            # enemigo = 0 (tablas 0x11c31d/0x11c37f neutras a 0 en el
+            # driver) y detail nuestro = 1.
+            self.lines.append("FLY %d %d" % (u[0], fly))
+
     # --- dump identico al CLI ---
     def dump(self):
         self.lines.append("WCS %d" % self.wcs)
@@ -661,6 +691,8 @@ def check(name, fn, env, extra=None):
                 else:
                     env.units[uu][uo] = uval & 0xff
                 cli_args.append("u=%d:%d:%d:%d" % (uu, uo, uval, uw2))
+        elif k in ("ax", "ay", "aw", "ah", "afly", "askill"):
+            cli_args.append("%s=%d" % (k, v))
     env.sync()
     expected = []
     if fn == "setcombo":
@@ -677,6 +709,16 @@ def check(name, fn, env, extra=None):
         env.hit_weapon_attack()
     elif fn == "swa":
         env.search_sword_unit_attack()
+    elif fn == "aer":
+        env.attack_enemy_area(env.u, 0, extra["ax"], extra["ay"],
+                              extra["aw"], extra["ah"],
+                              extra.get("afly", 0),
+                              extra.get("askill", -1))
+    elif fn == "aec":
+        env.attack_enemy_area(env.u, 1, extra["ax"], extra["ay"],
+                              extra["aw"], 0,
+                              extra.get("afly", 0),
+                              extra.get("askill", -1))
     elif fn == "movemap":
         env.move_map_sword(extra.get("dir", env.dir), extra["step"])
     elif fn == "movep":
@@ -1140,6 +1182,88 @@ def main():
         "uc": (2, 0),
         "ui": [(1, 1)],
         "uw": [(1, 0, 1, 1), (1, 0x92, 200, 2), (1, 0x94, 150, 2)],
+    })
+
+    # 45-51. attackEnemyInRect @0x632e0 / attackEnemyInCircle @0x631bc
+    #     (Fase 0, golden u57): walk de la lista segun a6 (1 -> nuestra
+    #     base/counts[0], detail 1; resto -> enemigos +0xa0/counts[1],
+    #     detail = (s8)base[skill] + (s8)add[skill]), filtro u[0]<0x80 y
+    #     status != 4, rect = closeUnitBetweenPoint != 0, circulo =
+    #     withinRange <= r^2; skill < 0 -> normalHitUnit, skill >= 0 ->
+    #     skillHitUnit; siempre FLY (flyMeToTheMoon). Los hits son
+    #     silenciosos con charIdx 0xffff (gates de dano).
+
+    # 45. rect sin enemigos (counts enemigos 0): sin salida.
+    e = ComboEnv()
+    check("aer_sin_objetivo", "aer", e, {
+        "uc": (1, 0), "ax": 200, "ay": 150, "aw": 20, "ah": 20,
+        "afly": 3,
+    })
+
+    # 46. rect con enemigo dentro (200,150 en [190,220]x[140,170]):
+    #     normalHitUnit silencioso (charIdx 0xffff) + FLY 1 3.
+    e = ComboEnv()
+    check("aer_hit", "aer", e, {
+        "uc": (1, 1),
+        "ui": [(0x28, 1)],
+        "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 200, 2),
+               (1, 0x94, 150, 2)],
+        "ax": 190, "ay": 140, "aw": 30, "ah": 30, "afly": 3,
+    })
+
+    # 47. rect con enemigo fuera (x=200 < ax=210): sin salida.
+    e = ComboEnv()
+    check("aer_fuera", "aer", e, {
+        "uc": (1, 1),
+        "ui": [(0x28, 1)],
+        "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 200, 2),
+               (1, 0x94, 150, 2)],
+        "ax": 210, "ay": 140, "aw": 30, "ah": 30, "afly": 3,
+    })
+
+    # 48. circulo r=45: dist^2 (189,189)->(200,150) = 1642 <= 2025:
+    #     FLY 1 2.
+    e = ComboEnv()
+    check("aec_hit", "aec", e, {
+        "uc": (1, 1),
+        "ui": [(0x28, 1)],
+        "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 200, 2),
+               (1, 0x94, 150, 2)],
+        "ax": 189, "ay": 189, "aw": 45, "afly": 2,
+    })
+
+    # 49. circulo con enemigo status 4: filtro del walk, sin salida.
+    e = ComboEnv()
+    check("aec_muerto", "aec", e, {
+        "uc": (1, 1),
+        "ui": [(0x28, 1)],
+        "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 200, 2),
+               (1, 0x94, 150, 2), (1, 0x96, 4, 1)],
+        "ax": 189, "ay": 189, "aw": 45, "afly": 2,
+    })
+
+    # 50. a6=1 (lista NUESTRA): walk sobre base/counts[0] -> lider
+    #     (entry 0, d=0) y unidad nuestra (entry 1): FLY 0 2 + FLY 1 2.
+    e = ComboEnv()
+    check("aec_nuestra", "aec", e, {
+        "a6": 1,
+        "uc": (2, 0),
+        "ui": [(1, 1)],
+        "uw": [(0, 2, 0xffff, 2), (1, 0, 1, 1), (1, 2, 0xffff, 2),
+               (1, 0x92, 200, 2), (1, 0x94, 150, 2)],
+        "ax": 189, "ay": 189, "aw": 45, "afly": 2,
+    })
+
+    # 51. rect con skill >= 0 (ruta skillHitUnit, detail enemigo 0 por
+    #     tablas neutras): silencioso por gates + FLY 1 3.
+    e = ComboEnv()
+    check("aer_skill", "aer", e, {
+        "uc": (1, 1),
+        "ui": [(0x28, 1)],
+        "uw": [(1, 0, 1, 1), (1, 2, 0xffff, 2), (1, 0x92, 200, 2),
+               (1, 0x94, 150, 2)],
+        "ax": 190, "ay": 140, "aw": 30, "ah": 30, "afly": 3,
+        "askill": 2,
     })
 
 

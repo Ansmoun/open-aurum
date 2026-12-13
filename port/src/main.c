@@ -367,18 +367,6 @@ static void combo_cli_sound(void *ud, int id)
     (void)ud;
     printf("SOUND %d\n", id);
 }
-static void combo_cli_rect(void *ud, unsigned char *u, int x, int y,
-                           int w, int h, int fly, int skill)
-{
-    (void)ud; (void)u;
-    printf("AREARECT %d %d %d %d %d %d\n", x, y, w, h, fly, skill);
-}
-static void combo_cli_circle(void *ud, unsigned char *u, int x, int y,
-                             int r, int fly, int skill)
-{
-    (void)ud; (void)u;
-    printf("AREACIRCLE %d %d %d %d %d\n", x, y, r, fly, skill);
-}
 
 /* Stubs de hooks para el subcomando ingm (menu in-game M3). */
 static int igm_check_dungeon(void);
@@ -3408,6 +3396,8 @@ int main(int argc, char **argv)
         int ticks = 1, mv_dir = 0, mv_step = 0, mv_dx = 0, mv_dy = 0;
         int chk_tx = 0, chk_ty = 0, chk_idx = 0, chk_flag5 = 0;
         int chk_occ = 0;
+        int area_x = 0, area_y = 0, area_w = 0, area_h = 0;
+        int area_fly = 0, area_skill = -1;
         memset(cb_board, 0, sizeof cb_board);
         memset(cb_units, 0, sizeof cb_units);
         memset(cb_counts, 0, sizeof cb_counts);
@@ -3473,8 +3463,6 @@ int main(int argc, char **argv)
         cenv.set_shake = combo_cli_shake;
         cenv.fly_to_the_moon = combo_cli_fly;
         cenv.shoot_grenade = combo_cli_grenade;
-        cenv.attack_enemy_in_rect = combo_cli_rect;
-        cenv.attack_enemy_in_circle = combo_cli_circle;
         cenv.play_sound = combo_cli_sound;
         cenv.col_map_base = cb_board;
         cenv.char_data = CHAR_DATA;
@@ -3617,6 +3605,18 @@ int main(int argc, char **argv)
                     *(unsigned int *)(cb_index + (size_t)ue * 4) =
                         (unsigned)uv;
             }
+            else if (!strncmp(a, "ax=", 3))
+                area_x = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "ay=", 3))
+                area_y = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "aw=", 3))
+                area_w = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "ah=", 3))
+                area_h = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "afly=", 5))
+                area_fly = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "askill=", 7))
+                area_skill = (int)strtol(a + 7, 0, 0);
             else if (!strncmp(a, "u=", 2)) {
                 /* u=<idx>:<off>:<val>[:w] - escribe en el record 0x1e0
                  * (byte, o word LE con w=2). */
@@ -3666,6 +3666,16 @@ int main(int argc, char **argv)
         } else if (!strcmp(fn, "swa")) {
             /* swa: searchSwordUnitAttack @0x5bef0 (Fase 0, golden u56). */
             combat_search_sword_unit_attack(&cenv, leader);
+        } else if (!strcmp(fn, "aer")) {
+            /* aer: attackEnemyInRect @0x632e0 (Fase 0, golden u57). */
+            combat_attack_enemy_in_rect(&cenv, NULL, leader, area_x,
+                                        area_y, area_w, area_h, area_fly,
+                                        area_skill);
+        } else if (!strcmp(fn, "aec")) {
+            /* aec: attackEnemyInCircle @0x631bc (Fase 0, golden u57). */
+            combat_attack_enemy_in_circle(&cenv, NULL, leader, area_x,
+                                          area_y, area_w, area_fly,
+                                          area_skill);
         } else {
             fprintf(stderr, "combo: fn desconocida '%s'\n", fn);
             return 2;

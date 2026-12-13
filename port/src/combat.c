@@ -1092,6 +1092,77 @@ void combat_update_combo(CombatEnv *env)
     }
 }
 
+/* attackEnemyInCircle @0x631bc / attackEnemyInRect @0x632e0 (port comun).
+ * Lista contraria segun a6 (1 -> base/counts[0], detail 1; resto ->
+ * +0xa0/counts[1], detail = (s8)base[skill] + (s8)add[skill] con
+ * skill >= 0, neutro a 0 con tablas NULL). Filtro de walk: u[0] < 0x80
+ * y status != 4. shape 0 = rect (closeUnitBetweenPoint != 0), shape 1 =
+ * circulo (withinRange <= radio^2). skill < 0 -> normalHitUnit;
+ * skill >= 0 -> skillHitUnit; siempre flyMeToTheMoon(att, tgt, fly). */
+static void combat_attack_enemy_area(CombatEnv *env,
+                                     const struct BladeEnv *benv,
+                                     unsigned char *attacker, int x, int y,
+                                     int a, int b, int fly, int skill,
+                                     int shape)
+{
+    unsigned char *units = env->pool->units;
+    const unsigned char *counts = env->pool->unit_counts;
+    const unsigned char *list;
+    int n, detail;
+
+    if (rd_s16(attacker, 0xa6) == 1) {
+        list = env->pool->unit_index;
+        n = (signed char)counts[0];
+        detail = 1;
+    } else {
+        list = env->pool->unit_index + 0xa0;
+        n = (signed char)counts[1];
+        detail = 0;
+        if (skill >= 0)
+            detail = (env->enemy_skill_detail_base
+                          ? (int)env->enemy_skill_detail_base[skill]
+                          : 0) +
+                     (env->enemy_skill_detail_add
+                          ? (int)env->enemy_skill_detail_add[skill]
+                          : 0);
+    }
+    for (int i = 0; i < n; i++) {
+        unsigned int pidx = *(const unsigned int *)(list + (size_t)i * 4);
+        unsigned char *t = units + (size_t)pidx * 0x1e0;
+        if (t[0] >= 0x80 || t[0x96] == 4)
+            continue;
+        if (shape ? (combat_within_range(x, y, rd_s16(t, 0x92),
+                                         rd_s16(t, 0x94)) > a * a)
+                  : !combat_close_unit_between_point(x, y, a, b,
+                                                     rd_s16(t, 0x92),
+                                                     rd_s16(t, 0x94)))
+            continue;
+        if (skill >= 0)
+            combat_skill_hit_unit(env, benv, attacker, skill, detail, t);
+        else
+            combat_normal_hit_unit(env, attacker, t);
+        if (env->fly_to_the_moon)
+            env->fly_to_the_moon(env->ud, attacker, t, fly);
+    }
+}
+
+/* attackEnemyInRect @0x632e0. */
+void combat_attack_enemy_in_rect(CombatEnv *env, const struct BladeEnv *benv,
+                                 unsigned char *attacker, int x, int y,
+                                 int w, int h, int fly, int skill)
+{
+    combat_attack_enemy_area(env, benv, attacker, x, y, w, h, fly, skill, 0);
+}
+
+/* attackEnemyInCircle @0x631bc. */
+void combat_attack_enemy_in_circle(CombatEnv *env, const struct BladeEnv *benv,
+                                   unsigned char *attacker, int x, int y,
+                                   int radius, int fly, int skill)
+{
+    combat_attack_enemy_area(env, benv, attacker, x, y, radius, 0, fly,
+                             skill, 1);
+}
+
 /* hitWeaponAttack @0x6340c (asm 0x6340c..0x63682). Jumptables:
  * @0x634c0 (accion 2, index (u8)hero = [2,4,ret,4,4] -> setShake(2,2)
  * hero 0 / (4,4) hero 1/3/4 / return hero 2), @0x6364e (SFX index hero =
@@ -1192,15 +1263,12 @@ void combat_hit_weapon_attack(CombatEnv *env)
                 env->fly_to_the_moon(env->ud, leader, found, fly);
         }
     } else if (mode2 == 1) {
-        if (shape == 0) {
-            if (env->attack_enemy_in_rect)
-                env->attack_enemy_in_rect(env->ud, leader, x, y, bw, bh,
+        if (shape == 0)
+            combat_attack_enemy_in_rect(env, NULL, leader, x, y, bw, bh,
+                                        fly, -1);
+        else if (shape == 1)
+            combat_attack_enemy_in_circle(env, NULL, leader, x, y, bw,
                                           fly, -1);
-        } else if (shape == 1) {
-            if (env->attack_enemy_in_circle)
-                env->attack_enemy_in_circle(env->ud, leader, x, y, bw,
-                                            fly, -1);
-        }
     }
     if (hero < 0 || hero > 4)
         return;

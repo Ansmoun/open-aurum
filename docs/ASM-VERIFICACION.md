@@ -26,11 +26,11 @@ Leyenda de verificación:
 | TIENDA/ALQUIMIA/CRAFT | 34 | 25 | 9 | 2 | 0 |
 | MENU IN-GAME | 4 | 3 | 1 | 12 | 0 |
 | SAVE/LOAD/DATOS | 19 | 8 | 11 | 36 | 0 |
-| COMBATE/SKILLS | 63 | 63 | 0 | 37 | 0 |
+| COMBATE/SKILLS | 65 | 65 | 0 | 35 | 0 |
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 7 | 3 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 4 | 3 | 23 | 0 |
-| UNIDADES/PROGRESION | 81 | 46 | 35 | 36 | 0 |
+| UNIDADES/PROGRESION | 81 | 49 | 32 | 36 | 0 |
 | ITEMS (DB/INTERFAZ) | 19 | 10 | 9 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **574** | **354** | **220** | | **165** |
+| **TOTAL** | **576** | **359** | **217** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -161,6 +161,8 @@ Leyenda de verificación:
 |---|---|---|---|---|---|
 | 0x54070 | 0x64070 | `ACTION_ATTACK_commonAct` | combat.c, combat.h, enemyai.h … | 1:1+golden | attack_test.py, combo_test.py |
 | 0x5afa4 | 0x6afa4 | `addHit` | combat.c, combat.h, main.c | 1:1+golden | attack_test.py |
+| 0x531bc | 0x631bc | `attackEnemyInCircle` | combat.c (walk + skillHit/normalHit + fly), combat.h, main.c (op aec) | 1:1+golden | combo_test.py |
+| 0x532e0 | 0x632e0 | `attackEnemyInRect` | combat.c (walk + skillHit/normalHit + fly), combat.h, main.c (op aer) | 1:1+golden | combo_test.py |
 | 0x47734 | 0x57734 | `canBossDamage` | combat.c, combat.h | 1:1+golden | attack_test.py |
 | 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | skill.c, skill.h | 1:1+golden | skill_test.py, so_cu |
 | 0x4b87c | 0x5b87c | `checkSpecialComboKey` | combat.c, combat.h, main.c | 1:1+golden | combo_test.py |
@@ -192,7 +194,7 @@ Leyenda de verificación:
 | 0x6b838 | 0x7b838 | `initSkillObject` | skill.c, skill.h | 1:1+golden | skill_test.py, so_init |
 | 0x6048c | 0x7048c | `loadCombatEffectImgs` | objdraw.c | 1:1+golden | objdraw_test.py |
 | 0x56cd0 | 0x66cd0 | `makeSkillEffect` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
-| 0x51634 | 0x61634 | `normalHitUnit` | combat.c, combat.h, main.c … | 1:1+golden | attack_test.py, skill_test.py |
+| 0x51634 | 0x61634 | `normalHitUnit` | combat.c, combat.h, main.c … | 1:1+golden | attack_test.py, combo_test.py, skill_test.py |
 | 0x4b4f8 | 0x5b4f8 | `putMissile` | combat.c, combat.h, rayapp.c … | 1:1+golden | skill_test.py |
 | 0x6b928 | 0x7b928 | `releaseAllSkillObjects` | skill.c, skill.h | 1:1+golden | skill_test.py, so_rel |
 | 0x4b980 | 0x5b980 | `resetCombo` | combat.c, combat.h, main.c … | 1:1+golden | combo_test.py |
@@ -209,7 +211,7 @@ Leyenda de verificación:
 | 0x4bd34 | 0x5bd34 | `setUnitAttackDirection` | combat.c, combat.h, main.c | 1:1+golden | combo_test.py |
 | 0x48d38 | 0x58d38 | `setWeaponDamageEffect` | combat.c, combat.h, main.c | 1:1+golden | attack_test.py |
 | 0x4ba0c | 0x5ba0c | `shootGrenade` | combat.h | 1:1+golden | combo_test.py |
-| 0x52818 | 0x62818 | `skillHitUnit` | combat.c, combat.h, main.c | 1:1+golden | attack_test.py |
+| 0x52818 | 0x62818 | `skillHitUnit` | combat.c, combat.h, main.c | 1:1+golden | attack_test.py, combo_test.py |
 | 0x56eb4 | 0x66eb4 | `updateBoomerangPos` | skill.c, skill.h, main.c | 1:1+golden | skeff_case("boom", skm_case("boom" |
 | 0x4be14 | 0x5be14 | `updateCombo` | combat.c, combat.h, main.c … | 1:1+golden | combo_test.py |
 | 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | hud.c, hud.h | 1:1+golden | hud_test.py |
@@ -221,7 +223,7 @@ Leyenda de verificación:
 | 0x57bc4 | 0x67bc4 | `updateSkill` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py, skill_test.py |
 | 0x5cd00 | 0x6cd00 | `useBossSkill` | boss.c, boss.h, bossanim.h … | 1:1+golden | boss_test.py, bossanim_test.py |
 | 0x57674 | 0x67674 | `useSkill` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py, skill_test.py |
-| 0x47ad8 | 0x57ad8 | `withinRange` | combat.c, combat.h, npcname.c … | 1:1+golden | skill_test.py |
+| 0x47ad8 | 0x57ad8 | `withinRange` | combat.c, combat.h, npcname.c … | 1:1+golden | combo_test.py, skill_test.py |
 
 ### BOSS
 
@@ -276,9 +278,9 @@ Leyenda de verificación:
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | levelup.c, levelup.h | 1:1+golden | levelup_golden.c, levelup_test.py |
 | 0x4e038 | 0x5e038 | `clearDropItem` | zone.c, zone.h | 1:1 | - |
 | 0x47a54 | 0x57a54 | `clearFieldAllUnit` | rayapp.c, zone.c, zone.h | 1:1 | - |
-| 0x47b52 | 0x57b52 | `closeUnitBetween` | combat.c, combat.h | 1:1 | - |
-| 0x47ae8 | 0x57ae8 | `closeUnitBetweenP` | enemyai.c, rayapp.c | 1:1 | - |
-| 0x47cfc | 0x57cfc | `closeUnitBetweenPoint` | combat.c, combat.h | 1:1 | - |
+| 0x47b52 | 0x57b52 | `closeUnitBetween` | combat.c, combat.h | 1:1+golden | combo_test.py |
+| 0x47ae8 | 0x57ae8 | `closeUnitBetweenP` | enemyai.c, rayapp.c | 1:1+golden | combo_test.py |
+| 0x47cfc | 0x57cfc | `closeUnitBetweenPoint` | combat.c, combat.h | 1:1+golden | combo_test.py |
 | 0x434e4 | 0x534e4 | `createNewUnitImage` | atlas.h | 1:1 | - |
 | 0x49088 | 0x59088 | `deleteGroupUnit` | cutscene.c, cutscene.h, enemyai.h … | 1:1 | - |
 | 0x4911c | 0x5911c | `deleteUnit` | boss.c, combat.h, enemyai.h … | 1:1 | - |
@@ -568,7 +570,7 @@ Leyenda de verificación:
 | 0x47de0 | 0x57de0 | `drawHPMPGage` | hud.h, main.c, rayapp.c | 1:1+golden | hud_test.py |
 | 0x61c98 | 0x71c98 | `drawProcessingAni` | popupdraw.c, popupdraw.h | 1:1 | - |
 | 0x2a7f0 | 0x3a7f0 | `drawViolence` | boot.c | 1:1 | - |
-| 0x4778c | 0x5778c | `flyMeToTheMoon` | combat.h, rayapp.c | 1:1+golden | skill_test.py |
+| 0x4778c | 0x5778c | `flyMeToTheMoon` | combat.h, rayapp.c | 1:1+golden | combo_test.py, skill_test.py |
 | 0x4f75c | 0x5f75c | `gamePlayingKeyPressed` | keyevt.c, keyevt.h | 1:1 | - |
 | 0x47274 | 0x57274 | `gamePlayingKeyReleased` | keyevt.c, keyevt.h | 1:1 | - |
 | 0x55f80 | 0x65f80 | `gamePlayingPaint` | hud.c, hud.h, levelup.h … | 1:1+golden | levelup_golden.c |

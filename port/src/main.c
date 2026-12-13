@@ -1361,8 +1361,9 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo gadl gbuf=<hex> gcap=<n> (getArrayDataLength @0x55d30)\n"
                         "      %s <assets_root> combo eupd [eurange=<n>] [eualen=<n>] [eumapid=<n>] [eumap=<hex>] (updateEnemyUnitCommon @0x64260)\n"
                         "      %s <assets_root> combo ubidx ukind=<n> usk=<n> [suk=<k0>,...] (getUnitUseBuffIndex @0x66a54)\n"
-                        "      %s <assets_root> combo css csize=<n> cscale=<n> (calcScaledSize @0x4fa5c)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo css csize=<n> cscale=<n> (calcScaledSize @0x4fa5c)\n"
+                        "      %s <assets_root> combo sud sdir=<n> (setUnitDirection @0x58de8)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3675,6 +3676,7 @@ int main(int argc, char **argv)
         int g_cap = 0;
         unsigned char cb_gadl_buf[32];
         int csize = 0, cscale = 0;
+        int sdir = 0;
         int ukind = 0, uskill = 0, suk_set = 0;
         static unsigned char cb_sutbl[0x62 * 0x1a];
         int e_range = 0, eua_len = 0;
@@ -3826,6 +3828,8 @@ int main(int argc, char **argv)
                 csize = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "cscale=", 7))
                 cscale = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "sdir=", 5))
+                sdir = (int)strtol(a + 5, 0, 0);
             else if (!strncmp(a, "ukind=", 6))
                 ukind = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "usk=", 4))
@@ -4188,6 +4192,11 @@ int main(int argc, char **argv)
              * binario: (int)(size * (1.0f + scale * 0.1f)) con float32
              * paso a paso (literal 0.1f @0x4fa88). */
             printf("CSS %d\n", paperdoll_calc_scaled_size(csize, cscale));
+        } else if (!strcmp(fn, "sud")) {
+            /* sud: setUnitDirection @0x58de8 (golden u77). u[0x97] = dir
+             * (strb, trunc a byte). */
+            combat_set_unit_direction(leader, sdir);
+            printf("SUD %d\n", leader[0x97]);
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

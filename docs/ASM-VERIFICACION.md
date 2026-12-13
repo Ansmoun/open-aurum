@@ -30,7 +30,7 @@ Leyenda de verificación:
 | BOSS | 11 | 8 | 3 | 2 | 0 |
 | BUFFS | 10 | 10 | 0 | 17 | 0 |
 | EFECTOS/PARTICULAS | 7 | 5 | 2 | 23 | 0 |
-| UNIDADES/PROGRESION | 65 | 59 | 6 | 52 | 0 |
+| UNIDADES/PROGRESION | 65 | 60 | 5 | 52 | 0 |
 | ITEMS (DB/INTERFAZ) | 19 | 10 | 9 | 35 | 0 |
 | INVENTARIO/EQUIPO | 13 | 9 | 4 | 54 | 0 |
 | QUICKSLOTS | 0 | 0 | 0 | 12 | 0 |
@@ -55,7 +55,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **398** | **148** | | **165** |
+| **TOTAL** | **546** | **399** | **147** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -328,7 +328,7 @@ Leyenda de verificación:
 | 0x5a870 | 0x6a870 | `setNewTarget` | enemyai.c, enemyai.h | 1:1+golden | combo_test.py |
 | 0x59724 | 0x69724 | `setNpcUnitType` | npc.h, unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |
 | 0x5975c | 0x6975c | `setOurUnitType` | npc.h, unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |
-| 0x58de8 | 0x68de8 | `setUnitDirection` | boss.h, combat.c, combat.h … | 1:1 | - |
+| 0x58de8 | 0x68de8 | `setUnitDirection` | boss.h, combat.c, combat.h … | 1:1+golden | combo_test.py |
 | 0x59290 | 0x69290 | `setUnitImageNumber` | main.c, paperdoll.c, paperdoll.h … | 1:1+golden | npc_test.py, unitpool_test.py |
 | 0x235d0 | 0x335d0 | `setUnitMapObjPosition` | camera.c, camera.h, main.c … | 1:1+golden | combo_test.py, frame_test.py, unitpool_test.py |
 | 0x58d94 | 0x68d94 | `setUnitObjPosition` | npc.h, unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |

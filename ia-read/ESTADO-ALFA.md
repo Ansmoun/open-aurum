@@ -1,6 +1,14 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u76 COMPLETADA - golden calcScaledSize @0x4fa5c
+Unidad actual: u77 COMPLETADA - golden setUnitDirection @0x58de8
+(ELF; Ghidra 0x68de8): funcion trivial (strb u[0x97] = dir), ya
+porteada 1:1 en combat_set_unit_direction (combat.c). Op combo sud
+(sdir=) en main.c + 6 casos en tests/combo_test.py (200 checks;
+trunc a byte: 255, 256 -> 0, -1 -> 255). Suite completa 0 FALLA;
+make all + make rayapp 0 warnings. Matriz: 546 portadas, 399 con
+golden (+1).
+
+Anterior: u76 COMPLETADA - golden calcScaledSize @0x4fa5c
 (paperdoll.c): helper publico paperdoll_calc_scaled_size 1:1
 ((int)(size * (1.0f + scale * 0.1f)), float32 paso a paso; asm ELF
 0x4fa5c..0x4fa86 verificado: floatsisf x2, mulsf3 con literal 0.1f

@@ -1417,7 +1417,7 @@ def check(name, fn, env, extra=None):
             cli_args.append("elcg=%d" % v)
         elif k in ("edx", "edy", "emode", "ex", "ey", "edir",
                    "epw", "eph", "echase", "eurange", "eualen",
-                   "eumapid", "csize", "cscale"):
+                   "eumapid", "csize", "cscale", "sdir"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1540,6 +1540,11 @@ def check(name, fn, env, extra=None):
     elif fn == "css":
         env.lines.append("CSS %d" % calc_scaled_size(extra["csize"],
                                                      extra["cscale"]))
+    elif fn == "sud":
+        # setUnitDirection @0x58de8 (combat.c): u[0x97] = dir (strb).
+        env.u[0x97] = extra["sdir"] & 0xff
+        env.dir = env.u[0x97]
+        env.lines.append("SUD %d" % env.u[0x97])
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -2581,6 +2586,15 @@ def main():
     check("css_scale100", "css", ComboEnv(), {"csize": 7, "cscale": 100})
     check("css_scale1", "css", ComboEnv(), {"csize": 100, "cscale": 1})
     check("css_big", "css", ComboEnv(), {"csize": 10000, "cscale": 100})
+
+    # 71. setUnitDirection @0x58de8 (golden u77): op sud, u[0x97] = dir
+    #     (strb, trunc a byte).
+    check("sud_0", "sud", ComboEnv(), {"dir": 3, "sdir": 0})
+    check("sud_5", "sud", ComboEnv(), {"dir": 3, "sdir": 5})
+    check("sud_255", "sud", ComboEnv(), {"sdir": 255})
+    check("sud_256", "sud", ComboEnv(), {"sdir": 256})
+    check("sud_neg1", "sud", ComboEnv(), {"sdir": -1})
+    check("sud_0xb", "sud", ComboEnv(), {"dir": 7, "sdir": 0xb})
 
     print("---")
     if FAILS:

@@ -181,6 +181,87 @@ typedef struct {
     uint8_t *n_7927c;
     const char *const *str_79228;
     const char *const *str_79280;
+
+    /* ===== hooks u124 (handleReadData @0x21360 + helpers 0x1d018
+     * parse_gift_list, 0x1fb74 package_popup, 0x6b24c
+     * makeTempDataBuffer; bloque de red/popup/dungeon) =====
+     * OMITIDAS (red/JNI): setNothingServerSaveData @0x1d350
+     * (strb r0,[r3] @0x1d356: firma void(int)),
+     * getNetRankingStruct @0x1d370, successSaveFileUpload
+     * getSendGiftInvenIndex @0x1efd4, setSendGiftInvenIndex
+     * @0x1efc4, createCashItemListStruct @0x1f9fc,
+     * createPackageItemStruct @0x1fb48,
+     * getPackageItemTempStruct @0x1fb64, NET_CloseSocket1
+     * @0x6b2a0, setNetHandleResult @0x6b1b0,
+     * freeCashDungeonInfo @0x2626c,
+     * initCashDungeonMonsterCount @0x25afc,
+     * freeCashDungeonStruct @0x208cc, createCashDungeonStruct
+     * @0x208e8, handleCashDungeonQuestion @0x2118c,
+     * getCashDungeonPlayStruct @0x50d90.
+     * PORTADAS en otros carriles (cablear via hook):
+     * checkPackageItem @0x666bc, getPackageItemIndex @0x666d0,
+     * setPackageItemInfo @0x666ec (shop.c), itemUseFirstIdx
+     * @0x65344, useItem @0x63150, searchEmptyIdx @0x627ae,
+     * putItemToInven @0x65178, getItemInvenType @0x62930,
+     * removeItemFromInven @0x6301c,
+     * removeItemFromInvenUseIdx @0x62f88 (inventory.c u108),
+     * setPopupType @0x29e14, setPopupNextStepType @0x277d8,
+     * setPopupInfo @0x2b334, setSelectIndex @0x28d70 (shop.c),
+     * changeInGameMenu @0x2cbb0, saveData @0x4cfb8,
+     * setUnitStatus @0x58df0, cOtP @0x60d04,
+     * setGameStatusGamePlaying @0x4a8c4 (game.c). */
+    void (*set_nothing_server_save_data)(int v);
+    void *(*get_net_ranking_struct)(void);
+    void (*success_save_file_upload)(void);
+    void (*success_save_file_download)(void);
+    int (*get_send_gift_inven_index)(void);
+    void (*set_send_gift_inven_index)(int v);
+    void (*create_cash_item_list_struct)(void);
+    void (*create_package_item_struct)(void);
+    int *(*get_package_item_temp_struct)(void);
+    void (*net_close_socket1)(int v);
+    void (*set_net_handle_result)(int v);
+    void (*free_cash_dungeon_info)(void);
+    void (*init_cash_dungeon_monster_count)(void);
+    void (*free_cash_dungeon_struct)(void);
+    void (*create_cash_dungeon_struct)(void);
+    void (*handle_cash_dungeon_question)(void);
+    uint8_t *(*get_cash_dungeon_play_struct)(void);
+    int (*check_package_item)(int id);
+    int (*get_package_item_index)(int id);
+    void (*set_package_item_info)(void *item, int a, int b, int c);
+    int (*item_use_first_idx)(void *inven, int id, int idx);
+    int (*use_item)(int id, void *unit, int prev);
+    void (*set_popup_type)(int v);
+    void (*set_popup_next_step_type)(int v);
+    void (*set_popup_info)(int a, int b, const char *str, int c,
+                           int d, int e);
+    void (*set_select_index)(int v);
+    void (*change_in_game_menu)(int a, int b);
+    void (*save_data_fn)(int idx);
+    void (*set_unit_status)(void *unit, int v);
+    int (*c_o_t_p)(int v);
+    int (*search_empty_idx)(void *inven, int id);
+    int (*put_item_to_inven)(int a, int b, int c);
+    int (*get_item_inven_type)(int id);
+    int (*remove_item_from_inven)(int id, int n);
+    int (*remove_item_from_inven_use_idx)(int id, int n, int idx);
+    void (*set_game_status_game_playing)(int v);
+
+    /* ===== refs u124 (tabla GOT r5 = 0x79eb4 - offset, verificada
+     * contra el binario 2026-12-13) ===== */
+    char **msg_7922c;     /* 0x7922c = LoadDataRefs.name_ref */
+    int *n_79238;         /* 0x79238 */
+    int *cnt_79274;       /* 0x79274 */
+    int *n_79304;         /* 0x79304: contador cash */
+    int8_t *s8_792f8;     /* 0x792f8 */
+    int8_t *s8_79310;     /* 0x79310 */
+    void **p_792e8;       /* 0x792e8: inven_main */
+    void **p_79314;       /* 0x79314: array caso 2 */
+    void **p_79318;       /* 0x79318: pool de unidades */
+    uint8_t *b_7931c;     /* 0x7931c */
+    int *n_79320;         /* 0x79320 */
+    uint16_t **p_79328;   /* 0x79328 */
 } SaveCtx;
 
 /* ids de hook load_my (orden de llamada del asm @0x5ab1e..0x5abb0) */
@@ -618,5 +699,17 @@ int save_make_data_packet(SaveCtx *s, int type, int arg);
  *             idivmod(i,3) @0x4cdb0; eor + strb @0x4cdb6-ba)
  *   p[3] = (u8)acc @0x4cdc4 */
 void save_encap_data(SaveCtx *s, uint8_t *p, uint32_t size);
+
+/* makeTempDataBuffer @0x6b24c (u124): inverso de makeWriteDataBuffer
+ * (u123); copia desde net+0x424 a net+cursor+0xc14+4 con corte
+ * 0x3ec, cursor en *(int*)(net+0x12414). Sin valor de retorno. */
+void save_make_temp_data_buffer(SaveCtx *s, int off);
+
+/* handleReadData @0x21360 (u124): procesa el packet entrante en
+ * net+0x810 (switch de 15 casos, tabla @0x213e8 via
+ * __gnu_thumb1_case_uhi @0x6e9a4); salida comun @0x224c4 reescribe
+ * net[4/8/0xc] y llama al trio de tiempos; epilogo @0x2250c.
+ * Guard net NULL -> no-op (defensivo port-only). */
+void save_handle_read_data(SaveCtx *s);
 
 #endif

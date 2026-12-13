@@ -1719,3 +1719,1103 @@ epilogo:
         s->set_dead_server_time();             /* bl 0x6b16c @0x20f5e */
     return type;                               /* pop {r0,..} @0x20f62 */
 }
+/* =================================================================
+ * u124: handleReadData @0x21360..0x2251c (handler de packets
+ * recibidos del bloque de red OMITIDA) + helpers
+ * 0x1d018/0x1fb74/0x6b24c/0x6bd9e. Fase 0 completa en
+ * ia-read/FASE0-HANDLEREADDATA.md; los 4 PENDIENTES fueron
+ * re-verificados contra el binario antes de portar (case 8/11
+ * stride 0x21bb6-0x21bee; case 10/14 switches @0x21ed8/0x223a0;
+ * case 7 halfwords @0x21940-6; case 12 bne @0x221fa).
+ * ================================================================= */
+
+/* UTIL_ByteToShort @0x6bd9e..0x6bda8: ((s8)p[off] << 8) | p[off+1]
+ * (ldrsb @0x6bda0, lsls #8 @0x6bda4, orrs con p[off+1] @0x6bda2-6). */
+static int save_util_byte_to_short(const uint8_t *p, int off)
+{
+    return ((int)(int8_t)p[off] << 8) | (int)p[off + 1];
+}
+
+/* Strings .rodata citadas por handleReadData (leidas del ELF; los
+ * add rX, pc @0x2144a/0x2145a/0x214bc/0x215be/0x215fc/0x21668/
+ * 0x2170c/0x21712/0x217ae/0x217b4/0x217d6/0x21822/0x21832/0x21888/
+ * 0x218b4/0x21ae6/0x21d2a/0x21d3a/0x21d8a/0x21dd8/0x21dfa/0x21e00/
+ * 0x21e06/0x21e0c/0x21ea2/0x21eb2/0x21f20/0x21f2a/0x21f34/0x21f3e/
+ * 0x2228a/0x222a8/0x222f2/0x22302/0x223d4/0x22464/0x2246a/0x22470/
+ * 0x22476/0x224ec y el pool los resuelven a estas direcciones). */
+static const struct save_net_str {
+    uint32_t addr;
+    const char *s;
+} save_net_strings[] = {
+    { 0x7549c, "버전이 맞지않아 이 기능을 이용하실수 없습니다!\n새로운 버전으로 업데이트해주세요!" },
+    { 0x75510, "고객님은 블랙리스트에 등록되어 이 기능을 이용하실수 없습니다!" },
+    { 0x75569, "공지사항" },
+    { 0x75576, "랭킹 정보 업데이트 실패!" },
+    { 0x75599, "데이터 백업 성공!" },
+    { 0x755b2, "데이터 복구 성공!" },
+    { 0x755cb, "선물 보내기 성공!\n보내기 횟수는 선물함이 비워질때마다 다시 증가합니다." },
+    { 0x75630, "선물 보내기 성공!\n앞으로 %d번의 선물을 더 보낼 수 있습니다!\n보내기 횟수는 선물함이 비워질때마다 다시 증가합니다." },
+    { 0x756cf, "더 이상 선물을 보낼 수 없습니다!\n보내기 횟수는 선물함이 비워질때마다 다시 증가합니다." },
+    { 0x75749, "받을 선물이 없습니다!" },
+    { 0x75768, "선물받기 성공!" },
+    { 0x7577d, "아이템 구매 성공!" },
+    { 0x75796, "아이템 구매에 실패하였습니다.\n잠시후에 다시 시도해주세요!" },
+    { 0x757e9, "정보료 상한알 또는 선불 잔액이 부족하여 구매하실 수 없습니다" },
+    { 0x75840, "고객님은 월 구매한도로 인해 현재 사용이 불가하니, 다음달에 다시 이용하시기 바랍니다" },
+    { 0x758b8, "LGT임직원은 사용이 불가함을 양해바랍니다.문의처 zou@gavaplus.co.kr" },
+    { 0x7590f, "알 수 없는 문제 발생!!!" },
+};
+
+static const char *save_net_string(uint32_t addr)
+{
+    size_t i;
+
+    for (i = 0; i < sizeof(save_net_strings) / sizeof(save_net_strings[0]);
+         i++)
+        if (save_net_strings[i].addr == addr)
+            return save_net_strings[i].s;
+    return "";
+}
+
+/* Wrapper 0x22290 @0x22290-6: fuerza r3 = 0xf03300 y llama a
+ * setPopupInfo bl 0x2b334 con (r0, r1, r2) tal cual; cola 0x22482
+ * @0x22482-6: identica (r3 = 0xf03300). Los callers pasan r0 = 0,
+ * r1 = -1, r2 = str, sp[0] = -1, sp[4] = 1. */
+static void save_net_popup_fail(SaveCtx *s, const char *str)
+{
+    if (s->set_popup_info)
+        s->set_popup_info(0, -1, str, 0xf03300, -1, 1);
+}
+
+/* Par saveData((s8)*0x7927c[0]) bl 0x4cfb8 + saveList() bl 0x494b4
+ * (patron repetido en case 5 @0x21768-6c, case 7 @0x21b0a-e,
+ * case 9 @0x21dee-f2, case 12 @0x224fa-0x22506, case 14
+ * @0x223fa-0x22400). */
+static void save_net_save_both(SaveCtx *s)
+{
+    if (s->save_data_fn)
+        s->save_data_fn(s->n_7927c ? (int)(int8_t)*s->n_7927c : 0);
+    if (s->save_list_fn)
+        s->save_list_fn();
+}
+
+/* makeTempDataBuffer @0x6b24c..0x6b28a: inverso de
+ * makeWriteDataBuffer (u123). cur = *(int*)(net+0x12414) @0x6b25c;
+ * dst = net + cur + 0xc14 + 4 @0x6b258-66 (0xc1<<4 = 0xc10, +4
+ * @0x6b266); src = net + 0x424 @0x6b262-8 (literal @0x6b294); n =
+ * off - cur @0x6b25e; si n <= 0x3eb @0x6b26a-e: memcpy(dst, src, n)
+ * @0x6b270 y cursor = off @0x6b274; si no: memcpy(dst, src, 0x3ec)
+ * @0x6b27c y cursor = cur + 0x3ec @0x6b280-8. Sin valor de retorno
+ * (pop @0x6b28a). Caller: case 4 @0x2162c/0x2163e. Con net NULL ->
+ * no-op (defensivo port-only). */
+void save_make_temp_data_buffer(SaveCtx *s, int off)
+{
+    uint8_t *net = s->get_network_struct ? s->get_network_struct() : NULL;
+    uint8_t *dst;
+    int cur, n;
+
+    if (net == NULL)
+        return;
+    cur = *(int *)(void *)(net + 0x12414);     /* ldr r0,[r4,r5] @0x6b25c */
+    dst = net + cur + 0xc14 + 4;               /* @0x6b258-66 */
+    n = off - cur;                             /* subs r2,r6,r0 @0x6b25e */
+    if (n > 0x3eb) {                           /* cmp r2,0x3eb/bgt @0x6b26a-e */
+        memcpy(dst, net + 0x424, 0x3ec);       /* movs r2,#0xfb lsls 2 */
+        *(int *)(void *)(net + 0x12414) = cur + 0x3ec; /* @0x6b280-8 */
+    } else {
+        memcpy(dst, net + 0x424, (size_t)n);   /* @0x6b270 */
+        *(int *)(void *)(net + 0x12414) = off; /* str r6 @0x6b274 */
+    }
+}
+
+/* parse_gift_list @0x1d018..0x1d100 (helper sin nombre; bl 0x1d018
+ * @0x21854 case 6 / @0x218fe case 7): p = net+0x410 @0x1d020-4;
+ * off = *cursor @0x1d01c; dest[8] = ByteToInt(p,off) @0x1d02e-34;
+ * dest[0xc] = ByteToInt(p,off+4) @0x1d038-40 (stores INT str
+ * [r4,#8]/[r4,#0xc]); off += 8 @0x1d03c; por i (r7) 0..dest[0xc]-1
+ * @0x1d0f0-f6 (r5 = dest + 4i @0x1d0f2):
+ *   dest[0x28+4i] = ByteToInt(p,off) @0x1d04c-52
+ *   len = ByteToInt(p,off+4) @0x1d058 (sp[4])
+ *   memcpy(dest + 0x10 + 5i, net + 0x418 + off, len) @0x1d07e
+ *     (r3 = i*5 @0x1d066-a; src = net + off + 0x418, 0x83<<3
+ *      @0x1d06e-72 = p + off + 8)
+ *   dest[0x10 + 5i + len] = 0 @0x1d08e
+ *   off2 = off + 8 + len @0x1d092-8 (sp[0])
+ *   dest[0x3c+4i] = ByteToInt(p,off2) @0x1d0a0
+ *   dest[0x50+4i] = ByteToInt(p,off2+4) @0x1d0a6-ac
+ *   len2 = ByteToInt(p,off2+8) @0x1d0b2 (sp[4])
+ *   memcpy(dest + 0x68 + 32i, net + 0x41c + off2, len2) @0x1d0d6
+ *     (r1 = off2 + 0x41c @0x1d0c6-cc con literal @0x1d104; src =
+ *      p + off2 + 0xc @0x1d0bc-be: off' = off2 + 0xc)
+ *   dest[0x68 + 32i + len2] = 0 @0x1d0e6
+ *   off = off2 + 0xc + len2 @0x1d0e8-ee (sp[0x10] = off2+0xc
+ *     @0x1d0bc; sp[0] = sp[0x10] + len2)
+ * *cursor = off @0x1d0fe. */
+static void save_parse_gift_list(uint8_t *net, uint8_t *dest, int *cursor)
+{
+    const uint8_t *p = net + 0x410;            /* @0x1d020-4 */
+    int off = *cursor;                         /* ldr r5,[r2] @0x1d01c */
+    int i, len, len2;
+
+    *(int *)(void *)(dest + 8) = save_util_byte_to_int(p, off);   /* @0x1d02e-34 */
+    *(int *)(void *)(dest + 0xc) = save_util_byte_to_int(p, off + 4); /* @0x1d038-40 */
+    off += 8;                                  /* @0x1d03c */
+    for (i = 0; i < *(int *)(void *)(dest + 0xc); i++) { /* @0x1d0f0-f6 */
+        *(int *)(void *)(dest + 0x28 + 4 * i) =
+            save_util_byte_to_int(p, off);     /* @0x1d04c-52 */
+        len = save_util_byte_to_int(p, off + 4); /* @0x1d058 */
+        memcpy(dest + 0x10 + 5 * i, p + off + 8, (size_t)len); /* @0x1d07e */
+        dest[0x10 + 5 * i + len] = 0;          /* @0x1d08e */
+        off = off + 8 + len;                   /* @0x1d092-8 */
+        *(int *)(void *)(dest + 0x3c + 4 * i) =
+            save_util_byte_to_int(p, off);     /* @0x1d0a0 */
+        *(int *)(void *)(dest + 0x50 + 4 * i) =
+            save_util_byte_to_int(p, off + 4); /* @0x1d0a6-ac */
+        len2 = save_util_byte_to_int(p, off + 8); /* @0x1d0b2 */
+        memcpy(dest + 0x68 + 32 * i, p + off + 0xc, (size_t)len2); /* @0x1d0d6 */
+        dest[0x68 + 32 * i + len2] = 0;        /* @0x1d0e6 */
+        off = off + 0xc + len2;                /* @0x1d0e8-ee */
+    }
+    *cursor = off;                             /* @0x1d0fe */
+}
+
+/* package_popup @0x1fb74..0x1fce6 (helper sin nombre; bl 0x1fb74
+ * @0x21dce case 9 a==0 / @0x224e0 case 12 loop-exit): idx =
+ * getSelectIndex bl 0x28d80 @0x1fb82; cash = getCashItemListTempStruct
+ * bl 0x1fa18 @0x1fb88/0x1fb90/0x1fb6/0x1fbd6; pkg = cash[idx*4]
+ * @0x1fb8e; item = cash[(idx+0x1e)*4] @0x1fb9a (sp[8]); memset
+ * (sp+0x10, 0, 0x6a) @0x1fba4; rc = checkPackageItem(pkg) bl 0x666bc
+ * @0x1fbaa. rc == 0 @0x1fbb2-4: putItemToInven((s16)pkg, (s16)cash
+ * [(idx+0x1e)*4] ldrsh @0x1fbbe, rc) bl 0x65178 @0x1fbc4 y fin.
+ * rc != 0 @0x1fbca-d4: sp[0x10] = (u16)pkg; sp[0x12] = (u16)sp[8];
+ * strcpy(sp+0x3a, cash + (idx+0xf)*32) blx 0x1ad28 @0x1fbe2; n =
+ * getPackageItemIndex(pkg) bl 0x666d0 @0x1fbe8; pkglist =
+ * getPackageItemTempStruct bl 0x1fb64 @0x1fbee; 5 llamadas
+ * setPackageItemInfo(sp+0x10, slot, pkglist[(n+A)*4+4],
+ * pkglist[(n+B)*4]) bl 0x666ec @0x1fc0c/0x1fc30/0x1fc54/0x1fc78/
+ * 0x1fc9a con (slot,A,B) = (0,4,0xa) (1,0xe,0x14) (2,0x18,0x1e)
+ * (3,0x22,0x28) (4,0x2c,0x32); inv = *(GOT 0x792e8) @0x1fca8; slot =
+ * searchEmptyIdx(inv, (s8)*(GOT 0x792f8)) bl 0x627ae @0x1fcb0;
+ * putItemToInven((s16)sp[0x10], (s16)sp[0x12], 0) bl 0x65178
+ * @0x1fcc4; memcpy(inv + slot*0x6a, sp+0x10, 0x6a) blx 0x1ad04
+ * @0x1fcd2. */
+static void save_package_popup(SaveCtx *s)
+{
+    uint8_t item[0x6a];
+    int idx, pkg, itemv, rc, n, slot, i;
+    int *cash;
+    int *pkglist;
+    uint8_t *inv;
+    static const int pkg_a[5] = { 4, 0xe, 0x18, 0x22, 0x2c };
+    static const int pkg_b[5] = { 0xa, 0x14, 0x1e, 0x28, 0x32 };
+
+    idx = s->get_select_index ? s->get_select_index() : 0; /* bl 0x28d80 @0x1fb82 */
+    cash = s->get_cash_item_list_temp_struct
+               ? (int *)s->get_cash_item_list_temp_struct() : NULL;
+    pkg = cash ? cash[idx * 4] : 0;            /* @0x1fb8e */
+    itemv = cash ? cash[(idx + 0x1e) * 4] : 0; /* @0x1fb9a */
+    memset(item, 0, 0x6a);                     /* blx 0x1ad10 @0x1fba4 */
+    rc = s->check_package_item ? s->check_package_item(pkg) : 0; /* @0x1fbaa */
+    if (rc == 0) {                             /* cmp/bne @0x1fbb2-4 */
+        if (cash)
+            itemv = *(int16_t *)(void *)(cash + (idx + 0x1e) * 4); /* ldrsh @0x1fbbe */
+        if (s->put_item_to_inven)              /* bl 0x65178 @0x1fbc4 */
+            s->put_item_to_inven((int16_t)pkg, itemv, rc);
+        return;                                /* b 0x1fcd6 @0x1fbc8 */
+    }
+    *(uint16_t *)(void *)(item + 0) = (uint16_t)pkg;    /* strh @0x1fbd0 */
+    *(uint16_t *)(void *)(item + 2) = (uint16_t)itemv;  /* @0x1fbce-d4 */
+    if (cash)
+        strcpy((char *)item + 0x2a,
+               (const char *)cash + (idx + 0xf) * 32); /* blx 0x1ad28 @0x1fbe2 */
+    n = s->get_package_item_index ? s->get_package_item_index(pkg) : 0; /* @0x1fbe8 */
+    pkglist = s->get_package_item_temp_struct
+                  ? s->get_package_item_temp_struct() : NULL; /* bl 0x1fb64 @0x1fbee */
+    for (i = 0; i < 5; i++) {                  /* desenrollado @0x1fc0c-9a */
+        int va = pkglist ? pkglist[(n + pkg_a[i]) * 4 + 4] : 0;
+        int vb = pkglist ? pkglist[(n + pkg_b[i]) * 4] : 0;
+
+        if (s->set_package_item_info)          /* bl 0x666ec */
+            s->set_package_item_info(item, i, va, vb);
+    }
+    inv = s->p_792e8 ? *s->p_792e8 : NULL;     /* ldr r5,[r5] @0x1fca8 */
+    slot = s->search_empty_idx
+               ? s->search_empty_idx(inv,
+                                     s->s8_792f8 ? (int)(int8_t)*s->s8_792f8 : 0)
+               : 0;                            /* bl 0x627ae @0x1fcb0 */
+    if (s->put_item_to_inven)                  /* bl 0x65178 @0x1fcc4 */
+        s->put_item_to_inven((int16_t)*(uint16_t *)(void *)(item + 0),
+                             (int16_t)*(int16_t *)(void *)(item + 2), 0);
+    if (inv)
+        memcpy(inv + slot * 0x6a, item, 0x6a); /* blx 0x1ad04 @0x1fcd2 */
+}
+
+/* Cuerpo comun de los cases 8/11 con off4==4 (@0x21b30..0x21d4e y su
+ * copia literal @0x21f5e..0x2217a): createCashItemListStruct
+ * bl 0x1f9fc @0x21b30/0x21f5e; n = ByteToInt(net+0x410,0x14)
+ * @0x21b3c-4c -> *(GOT 0x79304); loop de items cash (r7) @0x21bee-f4
+ * con base variable (r5 empieza 0x18 @0x21b4a):
+ *   cash[i*4] = ByteToInt(p, base) @0x21b62
+ *   cash[(i+0x1e)*4] = ByteToInt(p, base+4) @0x21b78
+ *   cash[(i+0x3c)*4] = ByteToInt(p, base+8) @0x21b90
+ *   cash[(i+0x5a)*4] = ByteToInt(p, base+0xc) @0x21ba8
+ *   len = ByteToInt(p, base+0x10) @0x21bb0
+ *   memcpy(cash + (i+0xf)*32, net + base + 0x424, len) @0x21bd2
+ *     (r5 += 0x424 @0x21bca solo para calcular src = net+base+0x424)
+ *   cash[(i+0xf)*32 + len] = 0 @0x21bda-e8 (plegado: i*32 + len +
+ *     0x1e0, 0xe1+0xff @0x21be2-4)
+ *   base = base + 0x14 + len @0x21bea (r5 = sp[0x14] + len)
+ * loop de paquetes (r7 = 0..4, cmp #5 @0x21d0a) @0x21bfc-0x21d08:
+ *   pkglist = getPackageItemTempStruct bl 0x1fb64 @0x21bfe y en cada
+ *   lectura; 11 ints por j leidos de p+base+{0,4,8,0xc,0x10,0x14,
+ *   0x18,0x1c,0x20,0x24,0x28} @0x21c0c-0x21d06 y escritos en
+ *   pkglist[j*4 + 20k] (k = 0..10) = pkglist[j + 5k];
+ *   base += 0x2c @0x21d08.
+ * Al final: sp[0x10] = base de cash @0x21bf6; a = ByteToInt(p,
+ * cash_end + 0xdc) @0x21d10-16; a == 0xd/0xe @0x21d1a-22 ->
+ * NET_CloseSocket1(1) bl 0x6b2a0 @0x21d26/0x21d36 + popup
+ * (0,-1,0x7549c/0x75510,0xf03300,-1,1) bl 0x2b334 @0x21d4c. El
+ * caller hace makeDataPacket(tipo, 1) @0x21d50-2 (case 8) /
+ * @0x2217e-80 (case 11). */
+static void save_read_cash_packages(SaveCtx *s, uint8_t *net)
+{
+    const uint8_t *p = net + 0x410;
+    int base, cash_end, i, j, len, a;
+    uint8_t *cash;
+    int *pkglist;
+
+    if (s->create_cash_item_list_struct)       /* bl 0x1f9fc @0x21b30 */
+        s->create_cash_item_list_struct();
+    if (s->n_79304)                            /* str r0,[r3] @0x21b4c */
+        *s->n_79304 = save_util_byte_to_int(p, 0x14);
+    base = 0x18;                               /* movs r5,#0x18 @0x21b4a */
+    for (i = 0; i < (s->n_79304 ? *s->n_79304 : 0); i++) { /* @0x21bee-f4 */
+        cash = s->get_cash_item_list_temp_struct
+                   ? s->get_cash_item_list_temp_struct() : NULL; /* @0x21b52 */
+        if (cash == NULL)
+            break;
+        *(int *)(void *)(cash + i * 4) =
+            save_util_byte_to_int(p, base);    /* @0x21b62 */
+        *(int *)(void *)(cash + (i + 0x1e) * 4) =
+            save_util_byte_to_int(p, base + 4);    /* @0x21b78 */
+        *(int *)(void *)(cash + (i + 0x3c) * 4) =
+            save_util_byte_to_int(p, base + 8);    /* @0x21b90 */
+        *(int *)(void *)(cash + (i + 0x5a) * 4) =
+            save_util_byte_to_int(p, base + 0xc);  /* @0x21ba8 */
+        len = save_util_byte_to_int(p, base + 0x10); /* @0x21bb0 */
+        memcpy(cash + (i + 0xf) * 32, net + base + 0x424,
+               (size_t)len);                   /* @0x21bd2 (src plegado) */
+        cash[(i + 0xf) * 32 + len] = 0;        /* @0x21bda-e8 */
+        base = base + 0x14 + len;              /* r5 = sp[0x14]+len @0x21bea */
+    }
+    cash_end = base;                           /* str r5,[sp,#0x10] @0x21bf6 */
+    if (s->create_package_item_struct)         /* bl 0x1fb48 @0x21bf8 */
+        s->create_package_item_struct();
+    for (j = 0; j < 5; j++) {                  /* r7 @0x21bfc-0x21d0a */
+        static const int pk[11] = { 0, 4, 8, 0xc, 0x10, 0x14, 0x18,
+                                    0x1c, 0x20, 0x24, 0x28 };
+        int k;
+
+        pkglist = s->get_package_item_temp_struct
+                      ? s->get_package_item_temp_struct() : NULL; /* @0x21bfe */
+        for (k = 0; k < 11; k++) {
+            int e = j + 5 * k;
+
+            if (pkglist)                       /* str r0,[r3,r4] @0x21c0e;
+                                                * str r0,[r4,#4] @0x21c24 */
+                pkglist[e] = save_util_byte_to_int(p, base + pk[k]);
+        }
+        base += 0x2c;                          /* @0x21d08 */
+    }
+    a = save_util_byte_to_int(p, cash_end + 0xdc); /* @0x21d10-16 */
+    if (a == 0xd || a == 0xe) {                /* cmp/beq/bne @0x21d1a-22 */
+        if (s->net_close_socket1)              /* movs r0,#1; bl 0x6b2a0 */
+            s->net_close_socket1(1);           /* @0x21d26/0x21d36 */
+        save_net_popup_fail(s, save_net_string(a == 0xd ? 0x7549c
+                                                        : 0x75510));
+    }
+}
+
+/* handleReadData @0x21360..0x2251c. Cabecera @0x21370-d4: net =
+ * getNetStruct bl 0x6b070; si *(int*)(net+0x810) <= 0x3ff
+ * @0x21378-84 -> epilogo directo (bl 0x2250c, SIN salida comun);
+ * off0/off4/off8/offc = UTIL_ByteToInt(net+0x810, 0/4/8/0xc)
+ * bl 0x6bd74 @0x21392-0x213b0; anti-duplicado @0x213b8-d4: si
+ * net[4] >= 0 && net[4] == off0 && net[8] == off4 && net[0xc] ==
+ * offc -> epilogo directo; switch 15 casos via
+ * __gnu_thumb1_case_uhi bl 0x6e9a4 @0x213e4 con tabla @0x213e8
+ * (targets 0x21406/0x214d8/0x215d4/0x21600/0x2168a/0x217e2/0x218d4/
+ * 0x21b1a/0x21d98/0x21e24/0x21f4a/0x221d0/0x222bc/0x22368/0x22490 =
+ * tipos 1..15); fuera de rango -> bl 0x224c4 @0x213e0 (salida
+ * comun). SALIDA COMUN @0x224c4-dc: net[4] = off0, net[8] = off4,
+ * net[0xc] = offc + trio setNetNoTouchTime bl 0x6b0e4 /
+ * setNetEmptyPacketSendTime bl 0x6b128 / setDeadServerTime
+ * bl 0x6b16c. EPILOGO @0x2250c-1c: canary + pop (el port no
+ * necesita canary: ABI pura). Los segundos switches por byte de los
+ * cases 9/10/14 son mecanismo GCC (__gnu_thumb1_case_uqi
+ * @0x6e990 @0x21dc4/0x21ed8/0x223a0 con tablas @0x21dc8/0x21edc/
+ * 0x223a4), NO funciones: se portan como switch(a). Guard net NULL
+ * -> salida inmediata (defensivo port-only; el ASM @0x21370
+ * derefearia). */
+void save_handle_read_data(SaveCtx *s)
+{
+    uint8_t *net = s->get_network_struct ? s->get_network_struct() : NULL;
+    const uint8_t *p;
+    int off0, off4, off8, offc;
+    int b, i;
+    void *st;
+    char *msg;
+
+    if (net == NULL)                           /* defensivo port-only */
+        return;
+    if (*(int *)(void *)(net + 0x810) <= 0x3ff) /* cmp 0x3ff/bgt @0x21378-84 */
+        return;                                /* bl 0x2250c @0x21384 */
+    p = net + 0x810;                           /* @0x21388-8c */
+    off0 = save_util_byte_to_int(p, 0);        /* @0x21392 */
+    off4 = save_util_byte_to_int(p, 4);        /* @0x2139c */
+    off8 = save_util_byte_to_int(p, 8);        /* @0x213a6 -> r6 */
+    offc = save_util_byte_to_int(p, 0xc);      /* @0x213b0 */
+    if (*(int *)(void *)(net + 4) >= 0 &&      /* ldr r3,[r2,#4] @0x213b8 */
+        *(int *)(void *)(net + 4) == off0 &&
+        *(int *)(void *)(net + 8) == off4 &&
+        *(int *)(void *)(net + 0xc) == offc)
+        return;                                /* bl 0x2250c @0x213d4 */
+    if ((unsigned int)(off0 - 1) > 14u)        /* subs/cmp/bls @0x213d8-de */
+        goto comun;                            /* bl 0x224c4 @0x213e0 */
+
+    switch (off0) {
+    case 1: {                                  /* @0x21406 */
+        uint8_t *n1 = s->get_network_struct
+                          ? s->get_network_struct() : NULL; /* @0x21406 */
+        if (off4 == 4) {                       /* @0x2140e-10 */
+            const uint8_t *q = n1 + 0x410;     /* @0x2141c-20 */
+            int aa, bb;
+
+            aa = save_util_byte_to_int(q, 0x14);   /* @0x21426 -> r6 */
+            bb = save_util_byte_to_int(q, 0x18);   /* @0x21430 */
+            if (aa == 0xd || aa == 0xe) {      /* @0x21434-3c */
+                msg = s->msg_7922c ? *s->msg_7922c : NULL; /* @0x21448 */
+                if (s->net_close_socket1)      /* movs r0,#1 @0x2143e/50 */
+                    s->net_close_socket1(1);   /* bl 0x6b2a0 @0x21440/50 */
+                if (msg) {
+                    strcpy(msg, save_net_string(aa == 0xd ? 0x7549c
+                                                          : 0x75510));
+                }                              /* blx 0x1ad28 @0x2145e */
+                if (s->set_popup_info)         /* bl 0x2b334 @0x21472 */
+                    s->set_popup_info(0, -1, msg ? msg : "",
+                                      0xf03300, -1, 1);
+            }
+            if (s->set_nothing_server_save_data)   /* bl 0x1d350 @0x2147e */
+                s->set_nothing_server_save_data(bb <= 0 ? 1 : 0);
+            save_make_data_packet(s, 1, 1);    /* via 0x224a0 @0x21482-6 */
+            goto comun;                        /* b 0x224c4 @0x2148a... */
+        }
+        if (off4 != 6)                         /* @0x21412-14 */
+            goto comun;                        /* bl 0x224c4 @0x21416 */
+        /* off4 == 6: cola compartida con case 2 @0x2148a-d4. */
+        {
+            const uint8_t *q = n1 + 0x410;
+            int aa = save_util_byte_to_int(q, 0x14); /* @0x21492 */
+
+            msg = s->msg_7922c ? *s->msg_7922c : NULL;   /* @0x2149c */
+            if (msg)
+                memcpy(msg, n1 + 0x428, (size_t)aa);     /* @0x214a6 */
+            if (msg)
+                msg[aa] = 0;                   /* strb r6,[r5,r7] @0x214b2 */
+            if (s->set_popup_info)             /* bl 0x2b334 @0x214c2 */
+                s->set_popup_info(0x75569, 0xfff9d7, msg ? msg : "",
+                                  0x1a, 0xffad33, -1);
+            if (s->set_game_status_game_menu)  /* movs r0,#0x10 @0x214c6 */
+                s->set_game_status_game_menu(0x10); /* bl 0x29eac @0x214c8 */
+            if (s->set_select_index)           /* r0 = r6 = 0 @0x214cc */
+                s->set_select_index(0);        /* bl 0x28d70 @0x214ce */
+            n1[0] = 0;                         /* strb r6,[r4] @0x214d2 */
+            goto comun;                        /* bl 0x224c4 @0x214d4 */
+        }
+    }
+    case 2: {                                  /* @0x214d8 */
+        uint8_t *n2 = s->get_network_struct
+                          ? s->get_network_struct() : NULL; /* @0x214d8 */
+        void *ranking = s->get_net_ranking_struct
+                            ? s->get_net_ranking_struct() : NULL; /* @0x214de */
+        if (off4 == 4) {                       /* @0x214e6-8 */
+            save_make_data_packet(s, 2, 1);    /* via 0x2249e @0x214f4-6 */
+            goto comun;
+        }
+        if (off4 != 6)                         /* @0x214ea-ec */
+            goto comun;                        /* bl 0x224c4 @0x214ee */
+        {
+            const uint8_t *q = n2 + 0x410;
+            int fila, col;
+            int aa = save_util_byte_to_int(q, 0x14); /* @0x214fa-506 */
+
+            if (s->set_net_handle_result)      /* bl 0x6b1b0 @0x2150c */
+                s->set_net_handle_result(aa);
+            if (aa != 5) {                     /* cmp #5/bne @0x21510-12 */
+                save_net_popup_fail(s, save_net_string(0x75576)); /* @0x215b4-c6 */
+                n2[0] = 0;                     /* strb r3,[r2] @0x215ce */
+                goto comun;                    /* bl 0x224c4 @0x215d0 */
+            }
+            for (fila = 0; fila < 4; fila++) { /* r5, cmp #4 @0x2158a */
+                for (col = 0; col < 8; col++) {    /* r6, cmp #8 @0x2157e */
+                    int cell = fila * 0x80 + 0x18 + col * 0x10; /* @0x21598-9c */
+                    int v = save_util_byte_to_int(q, cell); /* @0x21520 */
+                    int v2 = save_util_byte_to_int(q, cell + 8); /* @0x21558 */
+                    int v3 = save_util_byte_to_int(q, cell + 0xc); /* @0x2156a */
+
+                    if (ranking) {
+                        *(int *)(void *)((uint8_t *)ranking + 0xa0
+                                         + fila * 0x20 + col * 4) = v; /* @0x2152e */
+                        memcpy((uint8_t *)ranking + fila * 0x28 + col * 5,
+                               q + cell + 4, 4);   /* @0x21546 */
+                        ((uint8_t *)ranking)[fila * 0x28 + col * 5 + 4] = 0; /* @0x21550 */
+                        *(int *)(void *)((uint8_t *)ranking + 0xa0
+                                         + fila * 0x20 + col * 4 + 0x120) = v2; /* @0x21566 */
+                        *(int *)(void *)((uint8_t *)ranking + 0xa0
+                                         + fila * 0x20 + col * 4 + 0x140) = v3; /* @0x2157a */
+                    }
+                }
+            }
+            if (s->set_popup_type)             /* movs r0,#0 @0x215a6 */
+                s->set_popup_type(0);          /* bl 0x29e14 @0x215a8 */
+            if (s->set_game_status_game_menu)  /* movs r0,#0x14 @0x215ac */
+                s->set_game_status_game_menu(0x14); /* bl 0x29eac @0x215ae */
+            n2[0] = 0;                         /* @0x215ce */
+            goto comun;                        /* @0x215d0 */
+        }
+    }
+    case 3:                                    /* @0x215d4 */
+        if (off4 == 5) {                       /* @0x215d6-8 */
+            save_make_data_packet(s, 3, 2);    /* b 0x21772 @0x215ec-ee */
+            goto comun;
+        }
+        if (off4 == 4) {                       /* @0x215de-e2 */
+            save_make_data_packet(s, 3, 1);    /* via 0x2249e @0x215e8 */
+            goto comun;
+        }
+        if (off4 != 6)                         /* @0x215da-dc */
+            goto comun;                        /* bl 0x224c4 @0x215e4 */
+        if (s->success_save_file_upload)       /* bl 0x1dc2c @0x215f2 */
+            s->success_save_file_upload();
+        if (s->set_popup_info)                 /* @0x215f6-fe -> 0x2166a-74 */
+            s->set_popup_info(0, -1, save_net_string(0x75599),
+                              0xfff9d7, -1, 1);
+        if (s->set_popup_next_step_type)       /* movs r0,#0 @0x21678 */
+            s->set_popup_next_step_type(0);    /* bl 0x277d8 @0x2167a */
+        {                                      /* @0x2167e-84 */
+            uint8_t *n3 = s->get_network_struct
+                              ? s->get_network_struct() : NULL;
+            if (n3)
+                n3[0] = 0;                     /* strb r3,[r0] @0x21684 */
+        }
+        goto comun;                            /* bl 0x224c4 @0x21686 */
+    case 4:                                    /* @0x21600 */
+        /* NOTA wrapper-exit (verificado en binario): las etiquetas
+         * internas 0x2249e y 0x224a0 hacen 'bl 0x20914; b 0x224c4'
+         * — tras cualquier makeDataPacket via wrapper el control va
+         * SIEMPRE a la salida comun, sin fall-through. */
+        if (off4 == 1) {                       /* @0x2160a-c */
+            if (s->n_79234)                    /* movs r4,#0; str @0x2161a */
+                *s->n_79234 = 0;
+            if (s->n_79238)                    /* str r1,[r3] @0x21620 */
+                *s->n_79238 = offc;
+            {
+                uint8_t *n6 = s->get_network_struct
+                                  ? s->get_network_struct() : NULL;
+                if (n6)                        /* bl 0x6b070 @0x21622 */
+                    *(int *)(void *)(n6 + 0x12414) = 0; /* @0x21628 */
+            }
+            save_make_temp_data_buffer(s, off8);   /* bl 0x6b24c @0x2162c */
+            save_make_data_packet(s, 4, 5);    /* via 0x2249e @0x21648 */
+            goto comun;                        /* b 0x224c4 @0x224a2 */
+        }
+        if (off4 == 2) {                       /* @0x21602-4 */
+            if (s->n_79234)                    /* ldr/ldr/adds/str @0x21638-c */
+                (*s->n_79234)++;
+            save_make_temp_data_buffer(s, off8);   /* bl 0x6b24c @0x2163e */
+            if (offc != 0) {                   /* cmp/beq @0x21644-6 */
+                save_make_data_packet(s, 4, 5);    /* via 0x224a0 @0x2164c */
+                goto comun;                    /* b 0x224c4 @0x224a2 */
+            }
+            save_make_recovery_save_data(s);   /* bl 0x1d42c @0x21650 */
+            save_make_data_packet(s, 4, 6);    /* via 0x224a0 @0x21654-8 */
+            goto comun;                        /* b 0x224c4 @0x224a2 */
+        }
+        if (off4 == 3) {                       /* @0x21606-8 */
+            if (s->success_save_file_download) /* bl 0x1d4c8 @0x2165e */
+                s->success_save_file_download();
+            if (s->set_popup_info)             /* @0x21662-74 */
+                s->set_popup_info(0, -1, save_net_string(0x755b2),
+                                  0xfff9d7, -1, 1);
+            if (s->set_popup_next_step_type)   /* @0x2167a */
+                s->set_popup_next_step_type(0);
+            {
+                uint8_t *n5 = s->get_network_struct
+                                  ? s->get_network_struct() : NULL;
+                if (n5)
+                    n5[0] = 0;                 /* @0x21684 */
+            }
+            goto comun;                        /* bl 0x224c4 @0x21686 */
+        }
+        goto comun;                            /* bl 0x224c4 @0x2160e */
+    case 5: {                                  /* @0x2168a */
+        void *item = s->get_send_gift_item
+                         ? s->get_send_gift_item() : NULL; /* bl 0x1f010 @0x2168a */
+        if (off4 == 4) {                       /* @0x2169a-c */
+            uint8_t *n8 = s->get_network_struct
+                              ? s->get_network_struct() : NULL; /* @0x216a2 */
+            int aa = save_util_byte_to_int(n8 + 0x410, 0x14); /* @0x216ae */
+
+            if (aa == 0xd || aa == 0xe) {      /* @0x216b2-ba */
+                if (s->net_close_socket1)      /* @0x21700/0x21710 */
+                    s->net_close_socket1(1);
+                save_net_popup_fail(s, save_net_string(aa == 0xd
+                                                           ? 0x7549c
+                                                           : 0x75510));
+            }
+            save_make_data_packet(s, 5, 1);    /* @0x2172c-e SIEMPRE */
+            goto comun;
+        }
+        if (off4 == 5) {                       /* @0x21692-4 */
+            uint8_t *n9 = s->get_network_struct
+                              ? s->get_network_struct() : NULL; /* @0x21732 */
+            int aa = save_util_byte_to_int(n9 + 0x410, 0x14); /* @0x2173e */
+
+            if (aa == 0xa) {                   /* cmp/bne @0x21742-4 */
+                int id = item ? (int16_t)*(uint16_t *)(void *)item
+                              : 0;             /* ldrh/sxth @0x21746-50 */
+                int idx = s->get_send_gift_inven_index
+                              ? s->get_send_gift_inven_index() : 0; /* @0x21748 */
+                int rc = s->remove_item_from_inven_use_idx
+                             ? s->remove_item_from_inven_use_idx(id, 1,
+                                 (int8_t)idx) : 0; /* bl 0x62f88 @0x21758 */
+                if (rc != 0)                   /* cmp/beq @0x2175c-e */
+                    save_net_save_both(s);     /* @0x21768-6c */
+            }
+            save_make_data_packet(s, 5, 2);    /* @0x21770-4 SIEMPRE */
+            goto comun;
+        }
+        if (off4 == 6) {                       /* @0x21696-8 */
+            uint8_t *na = s->get_network_struct
+                              ? s->get_network_struct() : NULL; /* @0x21778 */
+            int aa = save_util_byte_to_int(na + 0x410, 0x14); /* @0x21784 */
+            char buf[0x80];
+
+            if (s->net_close_socket1)          /* movs r0,#1 @0x2178c */
+                s->net_close_socket1(1);       /* bl 0x6b2a0 @0x2178e */
+            if (aa >= 0) {                     /* cmp/blt @0x21794-6 */
+                memset(buf, 0, 0x80);          /* blx 0x1ad10 @0x2179e */
+                if (s->set_send_gift_inven_index)  /* rsbs r5 @0x217a2 */
+                    s->set_send_gift_inven_index(-1); /* bl 0x1efc4 @0x217a4 */
+                sprintf(buf, save_net_string(aa == 0 ? 0x755cb : 0x75630),
+                        aa);                   /* blx 0x1ad34 @0x217ba */
+                if (s->set_popup_info)         /* via 0x22292 @0x217cc */
+                    s->set_popup_info(0, -1, buf, 0xfff9d7, -1, 1);
+                goto comun;                    /* b 0x224c4 @0x22296 */
+            }
+            if (s->set_popup_info)             /* via 0x22290 @0x217de */
+                s->set_popup_info(0, -1, save_net_string(0x756cf),
+                                  0xf03300, -1, 1);
+            goto comun;
+        }
+        goto comun;                            /* bl 0x224c4 @0x2169e */
+    }
+    case 6: {                                  /* @0x217e2 */
+        uint8_t *nb = s->get_network_struct
+                          ? s->get_network_struct() : NULL; /* @0x217e2 */
+        void *gift = s->get_get_gift_list_struct
+                         ? s->get_get_gift_list_struct() : NULL; /* @0x217e8 */
+        int cursor = 0x14;                     /* movs r1,#0x14 @0x217f0 */
+        if (off4 == 4) {                       /* @0x217f4-6 */
+            int aa = save_util_byte_to_int(nb + 0x410, 0x14); /* @0x21808 */
+            cursor += 4;                       /* @0x2180c-10 */
+
+            if (aa == 0xd || aa == 0xe) {      /* @0x21812-1a */
+                if (s->net_close_socket1)      /* @0x2181c/0x2182c */
+                    s->net_close_socket1(1);
+                save_net_popup_fail(s, save_net_string(aa == 0xd
+                                                           ? 0x7549c
+                                                           : 0x75510));
+            }
+            save_make_data_packet(s, 6, 1);    /* @0x21848-a SIEMPRE */
+            goto comun;
+        }
+        if (off4 != 6)                         /* @0x217f8-fa */
+            goto comun;                        /* bl 0x224c4 @0x217fc */
+        save_parse_gift_list(nb, (uint8_t *)gift, &cursor); /* bl 0x1d018 @0x21854 */
+        b = save_util_byte_to_int(nb + 0x410, cursor); /* @0x21858-60 */
+        cursor += 4;                           /* @0x2186a-c */
+        msg = s->msg_7922c ? *s->msg_7922c : NULL; /* @0x21874 */
+        if (msg) {
+            memcpy(msg, nb + 0x414 + (cursor - 4), (size_t)b); /* @0x2187a */
+            msg[b] = 0;                        /* @0x21882 */
+        }
+        if (s->set_popup_info)                 /* bl 0x2b334 @0x21896 */
+            s->set_popup_info(0x75569, 0xfff9d7, msg ? msg : "",
+                              0x1a, 0xffad33, -1);
+        {                                      /* @0x2189a-a2 */
+            void *gift2 = s->get_get_gift_list_struct
+                              ? s->get_get_gift_list_struct() : NULL;
+            if (gift2 && *(uint8_t *)gift2 == 0) {   /* ldrb/cmp @0x2189e-a2 */
+                if (s->set_popup_type)         /* bl 0x29e14 @0x218a4 */
+                    s->set_popup_type(0);
+            }
+        }
+        if (gift && *(int *)(void *)((uint8_t *)gift + 8) <= 0) { /* @0x218a8-ac */
+            if (s->set_popup_info)             /* @0x218ae-be */
+                s->set_popup_info(0, -1, save_net_string(0x75749),
+                                  0xf03300, -1, 1);
+            if (s->net_close_socket1)          /* via 0x2248a @0x218c2-4 */
+                s->net_close_socket1(1);
+        }
+        if (s->change_in_game_menu)            /* movs r0,#0xd @0x218c8 */
+            s->change_in_game_menu(0xd, 1);    /* bl 0x2cbb0 @0x218cc */
+        nb[0] = 0;                             /* via 0x22362 @0x218d0-4 */
+        goto comun;
+    }
+    case 7: {                                  /* @0x218d4 */
+        uint8_t *nc = s->get_network_struct
+                          ? s->get_network_struct() : NULL; /* @0x218d4 */
+        void *gift = s->get_get_gift_list_struct
+                         ? s->get_get_gift_list_struct() : NULL; /* @0x218da */
+        uint8_t item[0x6a];
+        int cursor = 0x14;                     /* movs r3,#0x14 @0x218e0 */
+        int id, lvl, idx, len, slot, k;
+        uint8_t *inv = NULL;
+        int hud = 0;
+        const uint8_t *q = nc + 0x410;
+
+        if (off4 == 4) {                       /* @0x218e6-8 */
+            save_make_data_packet(s, 7, 1);    /* via 0x2249e @0x218f4-6 */
+            goto comun;
+        }
+        if (off4 != 6)                         /* @0x218ea-ec */
+            goto comun;                        /* bl 0x224c4 @0x218ee */
+        save_parse_gift_list(nc, (uint8_t *)gift, &cursor); /* bl 0x1d018 @0x218fe */
+        memset(item, 0, 0x6a);                 /* blx 0x1ad10 @0x2190e */
+        id = save_util_byte_to_short(q, cursor);   /* bl 0x6bd9e @0x2191e */
+        *(uint16_t *)(void *)(item + 0) = (uint16_t)id; /* @0x21928-2a */
+        if (id < 0)                            /* cmp/bge @0x2192c-e */
+            goto case7_pop;                    /* b 0x21ade @0x21930 */
+        lvl = save_util_byte_to_short(q, cursor + 2); /* @0x21936 */
+        *(uint16_t *)(void *)(item + 2) = (uint16_t)lvl; /* @0x21940-6 */
+        item[4] = nc[0x414 + cursor];          /* ldrb @0x2194c-56 */
+        for (k = 0; k < 3; k++)                /* @0x2195e-72 */
+            *(uint16_t *)(void *)(item + 6 + 2 * k) =
+                (uint16_t)save_util_byte_to_short(q, cursor + 5 + 2 * k);
+        item[0xc] = nc[0x41b + cursor];        /* @0x2197c-86 */
+        *(uint16_t *)(void *)(item + 0xe) =
+            (uint16_t)save_util_byte_to_short(q, cursor + 0xc); /* @0x2198c-96 */
+        *(uint16_t *)(void *)(item + 0x10) =
+            (uint16_t)save_util_byte_to_short(q, cursor + 0xe); /* @0x2199c-a2 */
+        item[0x12] = nc[0x420 + cursor];       /* @0x219a4-b0 */
+        *(uint16_t *)(void *)(item + 0x14) =
+            (uint16_t)save_util_byte_to_short(q, cursor + 0x11); /* @0x219b2-c2 */
+        *(uint16_t *)(void *)(item + 0x16) =
+            (uint16_t)save_util_byte_to_short(q, cursor + 0x13); /* @0x219c6-d0 */
+        for (k = 0; k < 6; k++)                /* @0x219d4-e6 */
+            item[0x18 + k] = nc[0x425 + cursor + k];
+        for (k = 0; k < 6; k++)                /* @0x219fa-0x21a10 */
+            *(uint16_t *)(void *)(item + 0x1e + 2 * k) =
+                (uint16_t)save_util_byte_to_short(q, cursor + 0x1b + 2 * k);
+        len = save_util_byte_to_int(q, cursor + 0x27); /* @0x21a12-18 */
+        memcpy(item + 0x2a, nc + 0x43b + cursor, (size_t)len); /* @0x21a2e */
+        item[0x2a + len] = 0;                  /* @0x21a3e */
+        cursor = cursor + 0x2b + len;          /* @0x21a3c */
+        idx = s->get_item_inven_type
+                  ? s->get_item_inven_type(id) : 0; /* bl 0x62930 @0x21a44 */
+        if (idx == 0) {                        /* @0x21a4a-52 */
+            inv = s->p_792e8 ? *s->p_792e8 : NULL;   /* @0x21aba */
+            hud = s->s8_792f8 ? (int)(int8_t)*s->s8_792f8 : 0; /* @0x21a56-8 */
+        } else if (idx == 2) {                 /* @0x21a4c-50 */
+            inv = s->p_79314 ? *s->p_79314 : NULL;   /* @0x21aba */
+            hud = s->s8_79310 ? (int)(int8_t)*s->s8_79310 : 0; /* @0x21ab6 */
+        } else {
+            goto case7_pop;                    /* bne 0x21ade @0x21a4e */
+        }
+        slot = s->search_empty_idx ? s->search_empty_idx(inv, hud) : 0; /* @0x21abe */
+        if (s->put_item_to_inven)              /* bl 0x65178 @0x21ace */
+            s->put_item_to_inven(id, lvl, (int8_t)item[0x12]);
+        if (inv)
+            memcpy(inv + slot * 0x6a, item, 0x6a); /* blx 0x1ad04 @0x21ada */
+case7_pop:                                     /* @0x21ade */
+        if (s->set_popup_info)                 /* @0x21ade-f0 */
+            s->set_popup_info(0, -1, save_net_string(0x75768),
+                              0xfff9d7, -1, 1);
+        {                                      /* @0x21af4-fa */
+            void *gift3 = s->get_get_gift_list_struct
+                              ? s->get_get_gift_list_struct() : NULL;
+            if (gift3)
+                *(int *)(void *)((uint8_t *)gift3 + 4) = 0; /* str r4,[r0,#4] */
+        }
+        if (s->set_select_index)               /* movs r0,r4 = 0 @0x21afc */
+            s->set_select_index(0);            /* bl 0x28d70 @0x21afe */
+        save_net_save_both(s);                 /* @0x21b0a-e */
+        nc[0] = 0;                             /* strb r4,[r0] @0x21b14 */
+        goto comun;                            /* bl 0x224c4 @0x21b16 */
+    }
+    case 8:                                    /* @0x21b1a */
+    case 11: {                                 /* @0x21f4a */
+        uint8_t *nd = s->get_network_struct
+                          ? s->get_network_struct() : NULL; /* @0x21b1a/0x21f4a */
+        if (off4 == 4) {                       /* @0x21b22-4/0x21f52-4 */
+            save_read_cash_packages(s, nd);
+            save_make_data_packet(s, off0, 1); /* @0x21d50-2/0x2217e-80 */
+            goto comun;
+        }
+        if (off4 != 6)                         /* @0x21b26-8/0x21f56-8 */
+            goto comun;                        /* bl 0x224c4 @0x21b2a/0x21f5a */
+        {
+            const uint8_t *q = nd + 0x410;
+            int aa = save_util_byte_to_int(q, 0x14); /* @0x21d5c-5e/0x2218c */
+
+            msg = s->msg_7922c ? *s->msg_7922c : NULL; /* @0x21d68/0x22196 */
+            if (msg)
+                memcpy(msg, nd + 0x428, (size_t)aa); /* @0x21d74/0x221a2 */
+            if (msg)
+                msg[aa] = 0;                   /* @0x21d80/0x221ae */
+            if (s->set_popup_info)             /* @0x21d90/0x221be */
+                s->set_popup_info(0x75569, 0xfff9d7, msg ? msg : "",
+                                  0x1a, 0xffad33, -1);
+            if (s->change_in_game_menu)        /* r0 = 0xe/0x10 @0x21d94/0x221c2 */
+                s->change_in_game_menu(off0 == 8 ? 0xe : 0x10, 1);
+            nd[0] = 0;                         /* @0x221cc (case 11) */
+            goto comun;                        /* @0x221ce */
+        }
+    }
+    case 9: {                                  /* @0x21d98 */
+        uint8_t *ne = s->get_network_struct
+                          ? s->get_network_struct() : NULL; /* @0x21d98-0x21db4 */
+        const uint8_t *q = ne + 0x410;
+        int aa = save_util_byte_to_int(q, 0x14);   /* @0x21db8 */
+
+        if ((unsigned int)aa > 4u) {           /* cmp #4/bhi @0x21dbc-be */
+            ne[0] = 0;                         /* @0x21e1e-20 */
+            goto comun;
+        }
+        switch (aa) {                          /* tabla @0x21dc8 via 0x6e990 */
+        case 0:                                /* @0x21dce */
+            save_package_popup(s);             /* bl 0x1fb74 @0x21dce */
+            if (s->set_popup_info)             /* @0x21dd2-e2 */
+                s->set_popup_info(0, -1, save_net_string(0x7577d),
+                                  0xfff9d7, -1, 1);
+            save_net_save_both(s);             /* @0x21dee-f2 */
+            break;                             /* b 0x21e1e @0x21df6 */
+        case 1:                                /* @0x21df8 */
+            save_net_popup_fail(s, save_net_string(0x75796));
+            break;
+        case 2:                                /* @0x21dfe */
+            save_net_popup_fail(s, save_net_string(0x757e9));
+            break;
+        case 3:                                /* @0x21e04 */
+            save_net_popup_fail(s, save_net_string(0x75840));
+            break;
+        default:                               /* @0x21e0a (a == 4) */
+            save_net_popup_fail(s, save_net_string(0x758b8));
+            break;
+        }
+        ne[0] = 0;                             /* @0x21e1e-20 */
+        goto comun;                            /* b 0x224c4 @0x21e22 */
+    }
+    case 10: {                                 /* @0x21e24 */
+        uint8_t *nf = s->get_network_struct
+                          ? s->get_network_struct() : NULL; /* @0x21e24 */
+        const uint8_t *q = nf + 0x410;
+        if (off4 == 4) {                       /* @0x21e2c-e */
+            int aa = save_util_byte_to_int(q, 0x14); /* @0x21e88 */
+
+            if (aa == 0xd || aa == 0xe) {      /* @0x21e8c-94 */
+                if (s->net_close_socket1)      /* @0x21e96/0x21ea6 */
+                    s->net_close_socket1(1);
+                save_net_popup_fail(s, save_net_string(aa == 0xd
+                                                           ? 0x7549c
+                                                           : 0x75510));
+            }
+            save_make_data_packet(s, 0xa, 1);  /* @0x21ec2-4 SIEMPRE */
+            goto comun;
+        }
+        if (off4 != 6)                         /* @0x21e2e-32 */
+            goto comun;                        /* b 0x224c4 @0x21e32 */
+        {
+            int aa = save_util_byte_to_int(q, 0x14); /* @0x21ece */
+
+            if ((unsigned int)aa > 4u)         /* cmp/bls @0x21ed2-4 */
+                goto cierra;                   /* b 0x22488 @0x21ed6 */
+            switch (aa) {                      /* tabla @0x21edc via 0x6e990 */
+            case 0:                            /* @0x21ee2 */
+                if (s->set_popup_type)         /* movs r0,#0 @0x21ee2 */
+                    s->set_popup_type(0);      /* bl 0x29e14 @0x21ee4 */
+                st = s->p_79318 ? *s->p_79318 : NULL;    /* @0x21eec */
+                if (st) {
+                    void *unit = *(void **)st; /* ldr r0,[r3] @0x21eee */
+                    if (unit) {
+                        *(int *)(void *)((uint8_t *)unit + 0x1c) =
+                            *(int *)(void *)((uint8_t *)unit + 0x20); /* @0x21ef0-2 */
+                        *(int *)(void *)((uint8_t *)unit + 0x24) =
+                            *(int *)(void *)((uint8_t *)unit + 0x28); /* @0x21ef4-6 */
+                        if (s->set_unit_status)    /* r1 = 0 @0x21eea */
+                            s->set_unit_status(unit, 0); /* bl 0x58df0 @0x21ef8 */
+                    }
+                }
+                if (s->b_7931c)                /* movs r2,#0x12 @0x21efe */
+                    *s->b_7931c = 0x12;        /* strb @0x21f04 */
+                if (s->n_79320)                /* movs r2,#0x1e @0x21f08 */
+                    *s->n_79320 = 0x1e;        /* str @0x21f0c */
+                if (s->set_game_play_status)   /* movs r0,#2 @0x21f00 */
+                    s->set_game_play_status(2);    /* bl 0x22850 @0x21f0e */
+                if (s->set_game_status_game_playing) /* movs r0,#1 @0x21f12 */
+                    s->set_game_status_game_playing(1); /* bl 0x4a8c4 @0x21f14 */
+                break;                         /* b 0x22488 @0x21f18 */
+            case 1:                            /* @0x21f1a */
+                save_net_popup_fail(s, save_net_string(0x75796));
+                goto cierra;
+            case 2:                            /* @0x21f24 */
+                save_net_popup_fail(s, save_net_string(0x757e9));
+                goto cierra;
+            case 3:                            /* @0x21f2e */
+                save_net_popup_fail(s, save_net_string(0x75840));
+                goto cierra;
+            default:                           /* @0x21f38 (a == 4) */
+                save_net_popup_fail(s, save_net_string(0x758b8));
+                goto cierra;
+            }
+            goto cierra;                       /* case 0 -> 0x22488 */
+        }
+    }
+    case 12: {                                 /* @0x221d0 */
+        uint8_t *ng = s->get_network_struct
+                          ? s->get_network_struct() : NULL; /* @0x221d0 */
+        const uint8_t *q = ng + 0x410;
+        int aa = save_util_byte_to_int(q, 0x14);   /* @0x221e8-f0 */
+        if (off4 == 4) {                       /* @0x221d8-ba */
+            save_make_data_packet(s, 0xc, 1);  /* via 0x2249e @0x221e4-6 */
+            goto comun;
+        }
+        if (off4 != 6)                         /* @0x221dc-e0 */
+            goto comun;                        /* b 0x224c4 @0x221e0 */
+        if (aa != 0 && aa != 1)                /* @0x221f6-fa */
+            goto case12_cero;                  /* bne 0x222b6 @0x221fa */
+        if (aa == 1) {                         /* @0x221f8-fc */
+            if (s->set_popup_info)             /* @0x222a2-b2 */
+                s->set_popup_info(0, -1, save_net_string(0x75796),
+                                  0xf03300, -1, 1);
+            goto case12_cero;                  /* cae @0x222b6 */
+        }
+        {                                      /* a == 0 @0x221fe */
+            int idx = s->get_select_index ? s->get_select_index() : 0; /* @0x221fe */
+            int *cash = s->get_cash_item_list_temp_struct
+                            ? (int *)s->get_cash_item_list_temp_struct()
+                            : NULL;            /* bl 0x1fa18 @0x22204 */
+            int cnt = cash ? cash[(idx + 0x3c) * 4] : 0; /* @0x22208-e */
+
+            for (i = 0; i < cnt; i++) {        /* @0x2229a-e */
+                void *unit = NULL;
+                int r;
+                st = s->p_79318 ? *s->p_79318 : NULL; /* @0x22262-4 */
+                if (st)
+                    unit = *(void **)st;
+                r = s->item_use_first_idx
+                        ? s->item_use_first_idx(
+                              s->p_792e8 ? *s->p_792e8 : NULL,
+                              s->s8_792f8 ? (int)(int8_t)*s->s8_792f8 : 0,
+                              0x311) : 0;     /* bl 0x65344 @0x22270 */
+                r = s->use_item
+                        ? s->use_item(0x311, unit, r) : 0; /* bl 0x63150 @0x2227a */
+                if (r != 0)                    /* cmp/bne @0x2227e-80 */
+                    continue;                  /* b 0x22298 @0x22280 */
+                save_net_popup_fail(s, save_net_string(0x7590f)); /* @0x22282-92 via 0x22290 */
+                goto case12_cero;              /* b 0x224c4 @0x22294 */
+            }
+            save_package_popup(s);             /* via 0x224e0: bl 0x1fb74 */
+            if (s->set_popup_info)             /* @0x224e4-f6 */
+                s->set_popup_info(0, -1, save_net_string(0x7577d),
+                                  0xfff9d7, -1, 1);
+            save_net_save_both(s);             /* @0x224fa-0x22506 */
+        }
+case12_cero:                                   /* @0x222b6 */
+        ng[0] = 0;                             /* movs r3,#0; strb @0x222b8 */
+        goto comun;                            /* b 0x224c4 @0x222ba */
+    }
+    case 13: {                                 /* @0x222bc */
+        uint8_t *nh = s->get_network_struct
+                          ? s->get_network_struct() : NULL; /* @0x222bc */
+        const uint8_t *q = nh + 0x410;
+        if (off4 == 4) {                       /* @0x222c4-6 */
+            int aa = save_util_byte_to_int(q, 0x14); /* @0x222d8 */
+
+            if (aa == 0xd || aa == 0xe) {      /* @0x222dc-e4 */
+                if (s->net_close_socket1)      /* @0x222e6/0x222f6 */
+                    s->net_close_socket1(1);
+                save_net_popup_fail(s, save_net_string(aa == 0xd
+                                                           ? 0x7549c
+                                                           : 0x75510));
+            }
+            save_make_data_packet(s, 0xd, 1);  /* via 0x2249e @0x22312-4 */
+            goto comun;
+        }
+        if (off4 != 6)                         /* @0x222c8-ca */
+            goto comun;                        /* b 0x224c4 @0x222cc */
+        if (s->create_cash_dungeon_struct)     /* bl 0x208e8 @0x22316 */
+            s->create_cash_dungeon_struct();
+        {                                      /* @0x2231a-40 (5 bl 0x20904) */
+            uint8_t *cd;
+            cd = s->get_cash_dungeon_temp_struct
+                     ? s->get_cash_dungeon_temp_struct() : NULL;
+            if (cd) cd[2] = nh[0x424];         /* @0x22320-2 */
+            cd = s->get_cash_dungeon_temp_struct
+                     ? s->get_cash_dungeon_temp_struct() : NULL;
+            if (cd) cd[3] = nh[0x425];         /* @0x22328-2c */
+            cd = s->get_cash_dungeon_temp_struct
+                     ? s->get_cash_dungeon_temp_struct() : NULL;
+            if (cd) cd[0] = nh[0x426];         /* @0x22332-6 */
+            cd = s->get_cash_dungeon_temp_struct
+                     ? s->get_cash_dungeon_temp_struct() : NULL;
+            if (cd) cd[1] = nh[0x427];         /* @0x22338-40 */
+            cd = s->get_cash_dungeon_temp_struct
+                     ? s->get_cash_dungeon_temp_struct() : NULL;
+            if (cd)                            /* @0x22342-56 */
+                *(int *)(void *)(cd + 8) =
+                    save_util_byte_to_int(q, 0x18); /* str r0,[r5,#8] @0x22356 */
+        }
+        if (s->change_in_game_menu)            /* movs r0,#0x12 @0x22358 */
+            s->change_in_game_menu(0x12, 1);   /* bl 0x2cbb0 @0x2235a */
+        if (s->handle_cash_dungeon_question)   /* bl 0x2118c @0x2235e */
+            s->handle_cash_dungeon_question();
+        nh[0] = 0;                             /* via 0x22362 @0x22364 */
+        goto comun;                            /* b 0x224c4 @0x22366 */
+    }
+    case 14: {                                 /* @0x22368 */
+        uint8_t *ni = s->get_network_struct
+                          ? s->get_network_struct() : NULL; /* @0x22368 */
+        uint8_t *play = s->get_cash_dungeon_play_struct
+                            ? s->get_cash_dungeon_play_struct() : NULL; /* @0x2236e */
+        const uint8_t *q = ni + 0x410;
+        if (off4 == 4) {                       /* @0x2237e-80 */
+            save_make_data_packet(s, 0xe, 1);  /* via 0x2249e @0x22382-4 */
+            goto comun;
+        }
+        if (off4 != 6)                         /* @0x2237a-c */
+            goto comun;                        /* b 0x224c4 @0x2237e */
+        {
+            int aa = save_util_byte_to_int(q, 0x14); /* @0x22392 */
+            if ((unsigned int)aa > 4u)         /* cmp/bls @0x22396-8 */
+                goto cierra;                   /* b 0x22488 @0x2239a */
+            switch (aa) {                      /* tabla @0x223a4 via 0x6e990 */
+            case 0: {                          /* @0x223aa */
+                uint8_t *cd;
+                void *st2;
+                int bb = save_util_byte_to_int(q, 0x18); /* @0x223ac-e */
+
+                msg = s->msg_7922c ? *s->msg_7922c : NULL; /* @0x223b8 */
+                if (msg) {
+                    memcpy(msg, ni + 0x42c, (size_t)bb); /* @0x223bc-c2 */
+                    msg[bb] = 0;               /* @0x223cc */
+                }
+                if (s->set_popup_info)         /* @0x223ce-dc */
+                    s->set_popup_info(0x75569, 0xfff9d7, msg ? msg : "",
+                                      0x1a, 0xffad33, -1);
+                cd = s->get_cash_dungeon_temp_struct
+                         ? s->get_cash_dungeon_temp_struct() : NULL; /* @0x223e0 */
+                if (cd && (int8_t)cd[4] == 2) {    /* ldrsb/cmp @0x223e4-ea */
+                    if (s->remove_item_from_inven) /* movs r0,#0x313 @0x223ec */
+                        s->remove_item_from_inven(0x313, 1); /* bl 0x6301c @0x223f0 */
+                }
+                save_net_save_both(s);         /* @0x223f4-0x22400 */
+                if (play && s->cis_one) {      /* @0x22404-c */
+                    *(uint16_t *)(void *)(play + 2) =
+                        *(const uint16_t *)(const void *)s->cis_one; /* @0x2240a-c */
+                }
+                st2 = s->p_79318 ? *s->p_79318 : NULL; /* @0x2240e-12 */
+                if (st2) {
+                    void *unit = *(void **)st2;    /* ldr r3,[r6] @0x22412 */
+                    if (unit) {
+                        if (play) {
+                            *(uint16_t *)(void *)(play + 4) =
+                                *(uint16_t *)(void *)((uint8_t *)unit + 0x92); /* @0x22418-1c */
+                            *(uint16_t *)(void *)(play + 6) =
+                                *(uint16_t *)(void *)((uint8_t *)unit + 0x94); /* @0x2241e-22 */
+                        }
+                    }
+                }
+                if (play)
+                    play[0] = 1;               /* movs r3,#1; strb @0x22424-6 */
+                if (s->p_79328 && *s->p_79328) /* @0x22428-30 */
+                    *(*s->p_79328) = 0xc7;     /* strh r2,[r3] @0x22430 */
+                if (st2) {
+                    void *unit2 = *(void **)st2;
+                    if (unit2) {
+                        if (s->c_o_t_p) {      /* movs r0,#0x1b @0x22406 */
+                            *(uint16_t *)(void *)((uint8_t *)unit2 + 0x92) =
+                                (uint16_t)s->c_o_t_p(0x1b); /* @0x22432-6 */
+                            *(uint16_t *)(void *)((uint8_t *)unit2 + 0x94) =
+                                (uint16_t)s->c_o_t_p(0x2e); /* @0x2243a-42 */
+                        }
+                        if (s->set_unit_status)    /* r1 = 0 @0x22444 */
+                            s->set_unit_status(unit2, 0); /* bl 0x58df0 @0x22448 */
+                    }
+                }
+                if (s->init_cash_dungeon_monster_count) /* bl 0x25afc @0x2244c */
+                    s->init_cash_dungeon_monster_count();
+                if (s->set_game_play_status)   /* movs r0,#2 @0x22450 */
+                    s->set_game_play_status(2);    /* bl 0x22850 @0x22452 */
+                if (s->set_game_status_game_playing) /* movs r0,#0 @0x22456 */
+                    s->set_game_status_game_playing(0); /* bl 0x4a8c4 @0x22458 */
+                if (s->free_cash_dungeon_struct)   /* bl 0x208cc @0x2245c */
+                    s->free_cash_dungeon_struct();
+                break;                         /* b 0x22488 @0x22460 */
+            }
+            case 1:                            /* @0x22462 */
+                save_net_popup_fail(s, save_net_string(0x75796));
+                goto cierra;
+            case 2:                            /* @0x22468 */
+                save_net_popup_fail(s, save_net_string(0x757e9));
+                goto cierra;
+            case 3:                            /* @0x2246e */
+                save_net_popup_fail(s, save_net_string(0x75840));
+                goto cierra;
+            default:                           /* @0x22474 (a == 4) */
+                save_net_popup_fail(s, save_net_string(0x758b8));
+                goto cierra;
+            }
+            goto cierra;                       /* case 0 -> 0x22488 */
+        }
+    }
+    case 15:                                   /* @0x22490 */
+        if (off4 == 4) {                       /* @0x22492-4 */
+            save_make_data_packet(s, 0xf, 1);  /* via 0x2249c-a0 @0x2249c-a0 */
+            goto comun;                        /* b 0x224c4 @0x224a4 */
+        }
+        if (off4 != 6)                         /* @0x22496-8 */
+            goto comun;                        /* bne 0x224c4 @0x22498 */
+        if (s->net_close_socket1)              /* movs r0,#1 @0x224a6 */
+            s->net_close_socket1(1);           /* bl 0x6b2a0 @0x224a8 */
+        if (s->free_cash_dungeon_info)         /* bl 0x2626c @0x224ac */
+            s->free_cash_dungeon_info();
+        {                                      /* @0x224b0-c2 */
+            int slot = s->n_7927c ? (int)(int8_t)*s->n_7927c : 0;
+            if (s->cnt_79274)
+                s->cnt_79274[slot] += 1;       /* ldr/adds/str @0x224be-c2 */
+        }
+        goto comun;                            /* b 0x224c4 @0x224c2 */
+    default:
+        break;                                 /* (no ocurre: cubierto arriba) */
+    }
+    goto comun;
+
+cierra:                                        /* @0x22488-8e */
+    if (s->net_close_socket1)                  /* movs r0,#1 @0x22488 */
+        s->net_close_socket1(1);               /* bl 0x6b2a0 @0x2248a */
+    goto comun;                                /* b 0x224c4 @0x2248e */
+
+comun:                                         /* @0x224c4-dc */
+    *(int *)(void *)(net + 4) = off0;          /* str r2,[r3,#4] @0x224cc */
+    *(int *)(void *)(net + 8) = off4;          /* str r0,[r3,#8] @0x224ce */
+    *(int *)(void *)(net + 0xc) = offc;        /* str r1,[r3,#0xc] @0x224d0 */
+    if (s->set_net_no_touch_time)              /* bl 0x6b0e4 @0x224d2 */
+        s->set_net_no_touch_time();
+    if (s->set_net_empty_packet_send_time)     /* bl 0x6b128 @0x224d6 */
+        s->set_net_empty_packet_send_time();
+    if (s->set_dead_server_time)               /* bl 0x6b16c @0x224da */
+        s->set_dead_server_time();
+    return;                                    /* b 0x2250c @0x224de */
+}

@@ -1,6 +1,43 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u123 COMPLETADA - port real makeDataPacket
+Unidad actual: u124 COMPLETADA - port real handleReadData
+@0x21360..0x2251c (save.c/save.h save_handle_read_data;
+save_make_temp_data_buffer de 0x6b24c publicada) + golden driver
+tests/u124_readdata_golden.c (551 lineas, hooks H_* instrumentados)
++ espejo independiente tests/save_readdata_test.py (1566 checks,
+46+ escenarios S1..S4x cubriendo los 15 casos del switch @0x213e8
+delimitado por __gnu_thumb1_case_uhi @0x6e9a4, targets
+0x21406..0x22490). Cabecera 1:1: canary GOT 0x792f4, getNetStruct
+bl 0x6b070, chequeo net[0x810]<=0x3ff, 4x UTIL_ByteToInt bl 0x6bd74
+de net+0x810 (off0/off4/offc/arg), anti-duplicado contra net[4/8/0xc]
+@0x213c4-e8. Helpers 1:1: parse_gift_list 0x1d018 (dest[8]=count,
+nombres stride 5, dest[0x68+32i] nombre largo) y package_popup
+0x1fb74 (checkPackageItem 0x666bc, 5x 0x666ec, searchEmptyIdx
+0x627ae, putItemToInven 0x65178, memcpy 0x6a). Correcciones
+verificadas contra binario (documentadas en
+ia-read/FASE0-HANDLEREADDATA.md): GOT re-mapeado con base r5=0x79eb4
+@0x21362-68; 0x62f88 = removeItemFromInvenUseIdx (getItemInvenType
+es 0x62930); case 4 wrapper-exit (0x2249e/0x224a0 = bl 0x20914;
+b 0x224c4: tras makeDataPacket SIEMPRE salida comun): ==1 sin
+recovery/popup, ==2 recovery solo si offc==0, ==3 popup 0x755b2;
+case 2 ranking setNetHandleResult 0x6b1b0 + NUL ranking+fila*0x28+
+col*5+4; case 5 ==6 sprintf (PLT 13 0x1ad34) fmts 0x755cb/0x75630;
+case 7 item struct +4 SIN offset extra (net+0x414+cursor @0x2194c);
+case 8/11 cash stride variable (base += 0x14+len, NUL plegado
+i*32+0x1e0) + paquetes 11 ints pkglist[j+5k]; case 12 useItem fallo
+-> popup 0x7590f; case 14 play[2] = *(u16*)cis_one 0x79324; case 13
+==6 5x getCashDungeonTempStruct. Salida comun @0x224c4 reescribe
+net[4/8/0xc] + trio 0x6b0e4/0x6b128/0x6b16c; epilogo canary @0x2250c.
+36 hooks u124 en SaveCtx + 12 refs GOT. setNothingServerSaveData
+@0x1d350 firma void(int) (strb r0,[r3] @0x1d356, verificado).
+Suite dorada completa 0 FALLA; make all + make rayapp 0 warnings.
+Sesion 2026-12-13: rebase de agent/alfa sobre main tras
+consolidacion de docs al cuartel (conflictos modify/delete de
+ia-read/, canal, reportes resueltos aceptando la eliminacion de
+main; FASE0-HANDLEREADDATA.md y SUBSISTEMAS.md re-añadidos por
+commits propios de lane preservados).
+
+Unidad previa: u123 COMPLETADA - port real makeDataPacket
 @0x20914..0x20f62 + makeWriteDataBuffer @0x6b200 + helpers
 0x1d108 (append telefono) y 0x1f01c (append send gift) +
 UTIL_IntToByte @0x6bd8c / UTIL_ShortToByte @0x6bdaa (save.c/save.h

@@ -155,8 +155,9 @@ B2 (BRAVO). Mismo metodo y convencion que `docs/fase0_unidades_progresion.md`.
 #### drawItemSelectPopup / drawItemSelectPopup2 @ELF 0x3221c/0x325a8 (82/75 insns)
 - Gemelos: `drawInvenPopup` + `drawItemTmpInven[2]` + titulo
   (GRP_SetColor + GL_DrawString) + `drawItemSimpleInfo` del item marcado.
-- OJO: drawInvenPopup/drawItemTmpInven[2] son FALTANTE de INVENTARIO/EQUIPO
-  (20 FALTANTE, subsistema vecino) — dependencia a resolver al port.
+- OJO: drawInvenPopup/drawItemTmpInven[2] — CORRECCION 2026-12-13: ya
+  verificadas en u32 (`docs/fase0_inventario_equipo.md`, canal #133);
+  SUBSISTEMAS.md conserva la rotulacion FALTANTE vieja. Gana la matriz.
 
 #### drawItemSimpleInfo @ELF 0x2e0ec (352 insns)
 - bl: getItemStrColor, getDrawItemInfoStartY, GL_SetFontType,
@@ -212,11 +213,13 @@ B2 (BRAVO). Mismo metodo y convencion que `docs/fase0_unidades_progresion.md`.
    `nivel > 99`; getNewItem usa `nivel > 100 → -100` (mapa de tiers).
 3. **Stride 0x6a (106) del registro de arma/equipo** reaparece en stripItem,
    drawProcessItem, itemUseFirstIdx (coherente con u48 setItemLevel).
-4. **Dependencias de INVENTARIO/EQUIPO** (20 FALTANTE del subsistema
-   vecino): drawInvenPopup, drawItemTmpInven[2], freeTmpItemInven,
-   removeItemFromInven*, searchItemFromInven, sortInventory,
-   putItemToInven, removeCopyItem, checkCraftAlchemy, getNew*OpenCashBox.
-   Verificadas como bl; su port es la unidad siguiente natural.
+4. **Dependencias de INVENTARIO/EQUIPO**: drawInvenPopup, drawItemTmpInven[2],
+   freeTmpItemInven, removeItemFromInven*, searchItemFromInven,
+   sortInventory, putItemToInven, removeCopyItem, checkCraftAlchemy,
+   getNew*OpenCashBox. CORRECCION: el bloque draw de INVENTARIO/EQUIPO ya
+   estaba verificado en u32 (`docs/fase0_inventario_equipo.md`, canal
+   #133) y ya contaba en el total de Fase 0 BRAVO; el "345" de #158 no
+   anade esas 20 (solo las 27 de ITEMS). Ver canal #159.
 5. **getNewItem = generador de drop con rango adaptativo** (empieza en +-10
    niveles y crece hasta 200); doble pasada count-then-pick con getRandom.
    Candidata a golden test.

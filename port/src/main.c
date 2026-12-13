@@ -1059,6 +1059,52 @@ static void a2_gil_h(int n)
     a2_gil_last = n;
 }
 
+/* u115: trazador de MC_knlMalloc 0x1acb0 / MC_knlFree 0x6bfc4 para el
+ * op `shop gild` (ids de buffer secuenciales; gild_free_h registra QUE
+ * puntero libera la funcion real, gild_live_h clasifica slots). */
+static void *gild_track[16];
+static int gild_track_n;
+static int gild_freed_ids[16];
+static int gild_freed_n;
+
+static void *gild_alloc_h(int size)
+{
+    void *p = malloc((size_t)size);
+
+    if (p != NULL && gild_track_n < 16)
+        gild_track[gild_track_n++] = p;
+    return p;
+}
+
+static void gild_free_h(void *p)
+{
+    int k;
+
+    for (k = 0; k < gild_track_n; k++) {
+        if (gild_track[k] == p) {
+            if (gild_freed_n < 16)
+                gild_freed_ids[gild_freed_n++] = k;
+            break;
+        }
+    }
+    free(p);
+}
+
+static const char *gild_live_h(intptr_t v)
+{
+    int k;
+
+    if (v == 0)
+        return "null";
+    for (k = 0; k < gild_freed_n; k++)
+        if (v == (intptr_t)gild_track[gild_freed_ids[k]])
+            return "dead";
+    for (k = 0; k < gild_track_n; k++)
+        if (v == (intptr_t)gild_track[k])
+            return "live";
+    return "raw";
+}
+
 /* hooks u28 del CLI `shop a2` mode=gemt: gemShopTouch @0x3fe44.
  * getBoxUIInfo @0x28cf4 / getButtonUIInfo @0x28d64 devuelven structs
  * estaticos; 0x1c8c4 (helper JNI) y 0x58df0 (setUnitStatus directo)
@@ -10135,6 +10181,81 @@ int main(int argc, char **argv)
                    s->disp_count, s->dispt_count, s->dispk_count,
                    s->fti_count, s->dpro_count, s->dpro_last_x,
                    s->dpro_last_y, hf_dcb_n);
+        } else if (!strcmp(fn, "gild")) {
+            /* shop gild [id=N] [p38=SZ] [p3c=SZ] [p44=SZ] [p48=SZ]
+             * [ftiv=1] - driver u115 de getItemListFromData @0x6392c y
+             * freeTmpItemInven @0x638dc.
+             * Sin ftiv=1: shop_get_item_list_from_data(s, id), que
+             * primero corre freeTmpItemInven (los buffers pNN pre-set
+             * se liberan antes del build).
+             * ftiv=1: SOLO shop_free_tmp_item_inven con los slots.
+             * pNN=SZ (SZ > 0): pre-alloc buffer trazado de SZ bytes en
+             * la var (0x11c938/0x11c93c/0x11c944/0x11c948); ids de
+             * buffer secuenciales en orden p38,p3c,p44,p48 y luego el
+             * malloc 0xc0 del build (via alloc_1acb0/gil_free).
+             * Salidas: freed= (ids liberados, "," o "-"), s38=/s3c=/
+             * s44=/s48= (null|live|dead|raw), a4f= cnt= size= ids=
+             * (lista s16 hasta cnt, con -1 de relleno). */
+            int gild_id = 0, gild_ftiv = 0;
+            int gild_p38 = 0, gild_p3c = 0, gild_p44 = 0, gild_p48 = 0;
+            int16_t *garr;
+
+            gild_track_n = 0;
+            gild_freed_n = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "id=", 3))
+                    gild_id = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ftiv=", 5))
+                    gild_ftiv = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "p38=", 4))
+                    gild_p38 = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "p3c=", 4))
+                    gild_p3c = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "p44=", 4))
+                    gild_p44 = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "p48=", 4))
+                    gild_p48 = (int)strtol(a + 4, 0, 0);
+            }
+            s->alloc_1acb0 = gild_alloc_h;
+            s->gil_free = gild_free_h;
+            if (gild_p38 > 0)
+                s->g_11c938 = (intptr_t)gild_alloc_h(gild_p38);
+            if (gild_p3c > 0)
+                s->ceq_buf_11c93c = gild_alloc_h(gild_p3c);
+            if (gild_p44 > 0)
+                s->g_11c944 = (intptr_t)gild_alloc_h(gild_p44);
+            if (gild_p48 > 0) {
+                s->ceq_buf_11c948 = gild_alloc_h(gild_p48);
+                s->tab_11c948 = s->ceq_buf_11c948;
+            }
+            if (gild_ftiv)
+                shop_free_tmp_item_inven(s);
+            else
+                shop_get_item_list_from_data(s, gild_id);
+            printf("freed=");
+            if (gild_freed_n == 0)
+                printf("-");
+            for (i = 0; i < gild_freed_n; i++)
+                printf("%s%d", i ? "," : "", gild_freed_ids[i]);
+            printf("\n");
+            printf("s38=%s s3c=%s s44=%s s48=%s\n",
+                   gild_live_h(s->g_11c938),
+                   gild_live_h((intptr_t)s->ceq_buf_11c93c),
+                   gild_live_h(s->g_11c944),
+                   gild_live_h((intptr_t)s->ceq_buf_11c948));
+            printf("a4f=%u cnt=%u size=%u\n",
+                   (unsigned)s->g_10ea4f,
+                   (unsigned)s->g_11c941,
+                   (unsigned)s->ceq_size_11c940);
+            printf("ids=");
+            garr = (int16_t *)(intptr_t)s->g_11c938;
+            if (garr == NULL || s->g_11c941 == 0)
+                printf("-");
+            for (i = 0; garr != NULL && i < (int)s->g_11c941; i++)
+                printf("%s%d", i ? "," : "", (int)garr[i]);
+            printf("\n");
         } else if (!strcmp(fn, "a2")) {
             /* shop a2 mode=... - utilidades A2 (u25).
              * mode=ira:  isRecipeAll @0x64fc0; tab= 0x1e bytes. -> r=

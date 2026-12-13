@@ -773,6 +773,10 @@ struct Shop {
     void (*item_select_popup_touch)(void);              /* bl 0x2dc50 */
     void (*item_select_popup_key)(void);                /* bl 0x2db30 */
     void (*free_tmp_item_inven)(void);                  /* bl 0x638dc */
+    void (*gil_free)(void *);        /* MC_knlFree bl 0x6bfc4 (u115:
+                                      * lo usan freeTmpItemInven y
+                                      * getItemListFromData); NULL ->
+                                      * free() */
     void (*draw_process_item)(int x, int y);            /* bl 0x39e24 */
     int disp_count;                /* bl 0x3221c @0x41ed2 */
     int dispt_count;               /* bl 0x2dc50 @0x41ed6 */
@@ -2050,5 +2054,17 @@ void shop_crystal_equip_inven_question_popup_key(Shop *s);
  * gem_set_unit_status NULL -> solo registro; gem_strs_7cda0 sin
  * inicializar (0) -> openActivity recibe 0. */
 void shop_gem_shop_touch(Shop *s);
+
+/* u115: reales @ELF 0x638dc (freeTmpItemInven) y 0x6392c
+ * (getItemListFromData). El hook free_tmp_item_inven se conserva SOLO
+ * para ops legacy del CLI (precedencia hook, caida a la real).
+ * getItemListFromData escribe las mismas vars 0x11c938/0x11c93c/
+ * 0x11c940/0x11c941/0x11c944/0x11c948/0x10ea4f que ven los campos
+ * g_11c938, g_11c944, ceq_buf y tab_11c948, g_11c941, g_10ea4f
+ * (vistas duplicadas del mismo BSS, se mantienen sincronizadas).
+ * Caller en el binario: runResult @0x262ec bl 0x6392c @0x266cc
+ * (rama C==2 "tienda", llega por hook on_ui -> rayapp.c, COORD). */
+void shop_free_tmp_item_inven(Shop *s);
+void shop_get_item_list_from_data(Shop *s, int id);
 
 #endif /* SHOP_H */

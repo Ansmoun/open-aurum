@@ -158,7 +158,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4cd5c | 0x5cd5c | `encapData` | FALTANTE | — |
 | 0x6e7bc | 0x7e7bc | `encodeDataWithKey` | FALTANTE | — |
 | 0x45d30 | 0x55d30 | `getArrayDataLength` | PORTADA | enemyai.h, paperdoll.c, rayapp.c |
-| 0x6392c | 0x7392c | `getItemListFromData` | FALTANTE | — |
+| 0x6392c | 0x7392c | `getItemListFromData` | PORTADA | shop.c, shop.h, main.c (u115) |
 | 0x63124 | 0x73124 | `getItemUseDataIdx` | PORTADA (u114: inven_get_item_use_data_idx en inventory.c; tabla use-item @0xe7ab2 34x8 volcada del binario; caller useItem @0x63150 FALTANTE) | inventory.c, inventory.h, main.c |
 | 0x630f8 | 0x730f8 | `getItemUseDataType` | PORTADA (u114: inven_get_item_use_data_type en inventory.c; misma tabla @0xe7ab2; callers useItem @0x63150 y handlePressButton bl @0x349de, ambos FALTANTE: wiring PENDIENTE) | inventory.c, inventory.h, main.c |
 | 0x22840 | 0x32840 | `getLoadType` | FALTANTE | — |
@@ -186,7 +186,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x49c38 | 0x59c38 | `readDataBoolean` | FALTANTE | — |
 | 0x49a2c | 0x59a2c | `readDataByte` | PORTADA | dialog.c, dialog.h, map.h |
 | 0x49a94 | 0x59a94 | `readDataInt` | FALTANTE | — |
-| 0x637e4 | 0x737e4 | `readDataItem` | FALTANTE | — |
+| 0x637e4 | 0x737e4 | `readDataItem` | PORTADA | save.c `save_read_data_item` (entrada STALE: ya estaba portada, verificado u115) |
 | 0x49a50 | 0x59a50 | `readDataShort` | PORTADA | cutscene.c, cutscene.h, dialog.c … |
 | 0x4cfb8 | 0x5cfb8 | `saveData` | PORTADA | zone.h |
 | 0x49d3c | 0x59d3c | `saveJoypad2File` | FALTANTE | — |
@@ -199,7 +199,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x498ec | 0x598ec | `writeDataBoolean` | FALTANTE | — |
 | 0x49404 | 0x59404 | `writeDataByte` | FALTANTE | — |
 | 0x49470 | 0x59470 | `writeDataInt` | PORTADA | settings.h |
-| 0x6370c | 0x7370c | `writeDataItem` | FALTANTE | — |
+| 0x6370c | 0x7370c | `writeDataItem` | PORTADA | save.c `save_write_data_item` (entrada STALE: ya estaba portada, verificado u115) |
 | 0x496b8 | 0x596b8 | `writeDataLong` | FALTANTE | — |
 | 0x49428 | 0x59428 | `writeDataShort` | FALTANTE | — |
 
@@ -605,7 +605,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x65d30 | 0x75d30 | `equipSetItemTypeCount` | FALTANTE | — |
 | 0x66afc | 0x76afc | `equiplimitvalue` | FALTANTE | — |
 | 0x49cec | 0x59cec | `fakeSaveGemData` | FALTANTE | — |
-| 0x638dc | 0x738dc | `freeTmpItemInven` | FALTANTE | — |
+| 0x638dc | 0x738dc | `freeTmpItemInven` | PORTADA | shop.c, shop.h, main.c (u115; hook legacy free_tmp_item_inven conservado) |
 | 0x64cec | 0x74cec | `getEquipGroupItemId` | FALTANTE | — |
 | 0x639c4 | 0x739c4 | `getEquipItemPosFromInvenItem` | FALTANTE | — |
 | 0x64a34 | 0x74a34 | `getEquipItemWithEnemyLevel` | FALTANTE | — |

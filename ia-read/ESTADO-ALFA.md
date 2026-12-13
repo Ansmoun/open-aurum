@@ -1,6 +1,46 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u114 COMPLETADA - port real getItemUseDataType
+Unidad actual: u115 COMPLETADA - port real getItemListFromData
+@0x6392c..0x639a4 + freeTmpItemInven @0x638dc..0x6391a (shop.c/
+shop.h shop_get_item_list_from_data + shop_free_tmp_item_inven;
+SUBSISTEMAS las marcaba FALTANTE). Desensamblado capstone completo.
+freeTmpItemInven: bloque A @0x638e2-fa (si *0x11c948 != 0 -> libera
+*0x11c93c, NO *0x11c948, y *0x11c948 = 0; 0x11c93c queda dangling
+igual que el binario); bloque B @0x63902-18 (si *0x11c944 != 0 ->
+libera *0x11c938 y *0x11c944 = 0). getItemListFromData: bl 0x638dc
+@0x63932; *0x10ea4f = 0 (GOT 0x79638); *0x11c941 = 0 (GOT 0x796d8);
+*0x11c940 = 0x60 (GOT 0x796dc); arr = MC_knlMalloc(0xc0) blx 0x1acb0
+@0x63950 (96 x s16); el MISMO arr en *0x11c938 (str @0x6395c) y
+*0x11c944 (str @0x63962); fill @0x63964-78 arr16[i] = -1 mientras
+(s8)*0x11c940 > (s16)i; scan @0x6397a-a2 de la tabla *(GOT 0x79d78) =
+0xcb7dc (.data, 17 records de 4 bytes: group s16, itemId u16;
+VOLCADA DEL BINARIO), r3 = 0..0x44 paso 4 (cmp #0x44 / bne = 17
+iteraciones exactas); r4 = (s16)rec[0] (ldrsh @0x63984) vs r5 = id
+COMPLETO de 32 bits (ldr [sp,#4] @0x63986; cmp @0x63988) - mismo
+quirk que u114: id 0x10001 NO matchea (casos del espejo); match ->
+idx = (s8)*0x11c941 (ldrsb @0x6398e), val = (u16)rec[2] (ldrh
+@0x63990), arr16[idx] = val via *0x11c944 ACTUAL (strh @0x63996, sin
+check de capacidad), count++ (ldrb/adds/strb @0x63998-9c). Las vars
+son el MISMO BSS que las vistas u24/u25/u27 (tab_11c948, ceq_buf,
+ceq_size_11c940, ceq_cnt_11c941/g_11c941, g_11c938/g_11c944,
+g_10ea4f): escrituras sincronizan todas las vistas. MC_knlFree
+0x6bfc4 via hook gil_free nuevo (NULL -> free()); malloc via
+alloc_1acb0 existente (NULL -> malloc()). Cableado: los 2 sitios bl
+0x638dc portados (@0x41f0c u24, @0x2ad48 u27) caen a la real si el
+hook legacy free_tmp_item_inven no esta puesto. Caller de 0x6392c:
+runResult @0x262ec bl @0x266cc (rama C==2 tienda, via hook on_ui ->
+rayapp.c, COORD). SUBSISTEMAS STALE corregidos: 0x6370c writeDataItem
+y 0x637e4 readDataItem ya estaban portadas en save.c (save_write/read_
+data_item). Op CLI nuevo `shop gild [id=] [p38=/p3c=/p44=/p48=SZ]
+[ftiv=1]` (salida freed= s38/s3c/s44/s48= a4f= cnt= size= ids=, con
+trazador de alloc/free de ids secuenciales). Espejo
+tests/inven_ilist_test.py 19/19 verdes (build g0/g1/g2, nomatch
+3/-1/0, quirk 0x10001/0x10300/0x1FFFF/65535, build tras 4 buffers y
+p48/p44 solos, ftiv 4bufs/p48/p38+p44/p3c/empty). Suite 107 tests 0
+FALLA; make all 0 warnings; make rayapp 0 warnings; matriz 557
+portadas / 466 con golden.
+
+Unidad previa: u114 COMPLETADA - port real getItemUseDataType
 @0x630f8..0x63122 + getItemUseDataIdx @0x63124..0x6314a
 (inventory.c/inventory.h inven_get_item_use_data_type +
 inven_get_item_use_data_idx; SUBSISTEMAS los marcaba FALTANTE).

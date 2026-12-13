@@ -7361,6 +7361,8 @@ static void forge_item_select_popup(Shop *s)
     s->fti_count++;                         /* bl 0x638dc @0x41f0c */
     if (s->free_tmp_item_inven)
         s->free_tmp_item_inven();
+    else
+        shop_free_tmp_item_inven(s);        /* u115: real @0x638dc */
     do_play(s, 0x1b, 0);                    /* movs r0,#0x1b; movs r1,#0;
                                              * bl 0x58a20 @0x41f10-14 */
 }
@@ -8064,6 +8066,8 @@ static void u27_rebuild(Shop *s)
 
     if (s->free_tmp_item_inven)
         s->free_tmp_item_inven();           /* bl 0x638dc @0x2ad48 */
+    else
+        shop_free_tmp_item_inven(s);        /* u115: real @0x638dc */
     s->g_10ea4f = 0;                        /* strb r7(0) @0x2ad52 */
     s->ceq_cnt_11c941 = 0;                  /* strb r6(0) @0x2ad5a */
     s->ceq_size_11c940 = 0x70;              /* strb r0(0x70) @0x2ad5e */
@@ -8387,6 +8391,128 @@ void shop_gem_shop_touch(Shop *s)
                                             /* movs r0,#0x21; movs r1,#1;
                                              * bl 0x2cbb0 @0x3ffd4-8 */
             }
+        }
+    }
+}
+
+/* ====== freeTmpItemInven @ELF 0x638dc..0x6391a + getItemListFromData
+ * @ELF 0x6392c..0x639a4 (u115) ==========================================
+ *
+ * freeTmpItemInven @0x638dc (GOT base r4 = add r4,pc @0x638e0/0x638fe
+ * + W 0x6391c/0x63924; slots @0x796e0 -> 0x11c948, @0x79608 ->
+ * 0x11c93c, @0x79630 -> 0x11c944, @0x79634 -> 0x11c938):
+ *   bloque A @0x638e2-fa: r4 = *(0x796e0) = &var48; r3 = *r4;
+ *   cmp 0 / beq @0x638e8 -> si var48 != 0: r3 = *(0x79608) = &var3c;
+ *   r0 = *r3 (ldr @0x638f0); var48 = r0 (str [r4] @0x638f2);
+ *   MC_knlFree(r0) bl 0x6bfc4 @0x638f4; var48 = 0 (str @0x638fa).
+ *   OJO 1:1: libera *(0x11c93c), no *(0x11c948); 0x11c93c queda sin
+ *   poner a 0 (dangling, igual que el binario).
+ *   bloque B @0x63902-18: r4 = *(0x79630) = &var44; mismo patron:
+ *   si var44 != 0: var44 = *(0x11c938) (str @0x63910); free @0x63912;
+ *   var44 = 0 @0x63918. 0x11c938 queda sin poner a 0.
+ *
+ * getItemListFromData @0x6392c (r0 = id, guardado [sp,#4] @0x63930;
+ * GOT base r4 = add r4,pc @0x63938 pc 0x6393c + W 0x16578 @0x639a8 =
+ * 0x79eb4):
+ *   @0x63932: bl 0x638dc (libera los 2 buffers previos).
+ *   @0x6393a-40: *(u8*)*(GOT 0x79638 -> 0x10ea4f) = 0 (cursor otro).
+ *   @0x63942-8: *(u8*)*(GOT 0x796d8 -> 0x11c941) = 0 (count).
+ *   @0x6394a-e: *(u8*)*(GOT 0x796dc -> 0x11c940) = 0x60 (cap 96).
+ *   @0x6393e/50: r0 = 0xc0; blx 0x1acb0 MC_knlMalloc (0xc0 = 96*s16).
+ *   @0x63954-62: var38 (GOT 0x79634) = arr; var44 (GOT 0x79630) = arr
+ *   (el MISMO puntero en las dos vars).
+ *   @0x63964-78: fill: for (i = 0; (s8)*0x11c940 > (s16)i; i++)
+ *   arr16[i] = -1 (movs r1,#1; rsbs r1,r1,#0 @0x63956-8; strh
+ *   @0x6396c; ldrsb cap @0x63970; lsls/asrs #0x10 @0x63972-4; cmp/
+ *   bgt @0x63976-8).
+ *   @0x6397a-a2: scan de la tabla *(GOT 0x79d78) = 0xcb7dc (.data,
+ *   17 records de 4 bytes: +0 group s16, +2 itemId u16; VOLCADA DEL
+ *   BINARIO); r3 = 0..0x44 paso 4 (cmp #0x44 / bne @0x639a0-2 =
+ *   exactamente 17 iteraciones); r4 = (s16)rec[0] (ldrsh [r1,r5],
+ *   r5 = 0 @0x63984) vs r5 = [sp,#4] el id COMPLETO de 32 bits (ldr
+ *   @0x63986; cmp @0x63988) -> mismo quirk que u114: id 0x10001 no
+ *   matchea aunque (short)id caiga en rango. Match @0x6398c-9c:
+ *   idx = (s8)*0x11c941 (ldrsb @0x6398e); val = (u16)rec[2] (ldrh
+ *   [r1,#2] @0x63990); arr16[idx] = val (ldr r1,[r2] = var44 actual
+ *   @0x63992; lsls r4,#1 @0x63994; strh @0x63996) SIN check de
+ *   capacidad (17 records < 96, inalcanzable); count++ (ldrb/adds/
+ *   strb @0x63998-9c).
+ *   Retorno: pop {r0,r1,r2,...} restaura r0 = arg (retorno basura,
+ *   el resultado se lee por las globals).
+ *
+ * Las vars son el MISMO BSS que las vistas de u24/u25/u27 (tab_11c948,
+ * ceq_buf_11c93c/11c948, ceq_size_11c940, ceq_cnt_11c941/g_11c941,
+ * g_11c938/g_11c944, g_10ea4f): cada escritura mantiene sincronizadas
+ * todas las vistas del campo duplicado. Caller: runResult @0x262ec
+ * bl 0x6392c @0x266cc (rama C==2 tienda, via hook on_ui); los bl
+ * 0x638dc portados (@0x41f0c u24, @0x2ad48/@0x2aea2 u27, ...) caen a
+ * la real si el hook legacy no esta puesto. */
+
+static const int16_t SHOP_ITEM_LIST_FROM_DATA_TAB[17][2] = {
+    {0, 768}, {0, 769}, {0, 770}, {0, 771}, {0, 772}, {0, 773}, {0, 777},
+    {1, 778}, {1, 779}, {1, 780}, {1, 781},
+    {2, 778}, {2, 779}, {2, 780}, {2, 781}, {2, 782}, {2, 783}
+};
+
+static void shop_knl_free(Shop *s, void *p)
+{
+    if (s->gil_free)
+        s->gil_free(p);                     /* bl 0x6bfc4 @0x638f4/@0x63912 */
+    else
+        free(p);
+}
+
+void shop_free_tmp_item_inven(Shop *s)
+{
+    if (s->ceq_buf_11c948 != NULL) {        /* ldr r3,[r4]; cmp; beq
+                                             * @0x638e4-8 (var48) */
+        s->tab_11c948 = s->ceq_buf_11c93c;  /* str r0,[r4] @0x638f2 */
+        s->ceq_buf_11c948 = s->ceq_buf_11c93c;
+        shop_knl_free(s, s->ceq_buf_11c93c);
+        s->tab_11c948 = NULL;               /* str r3(0),[r4] @0x638fa */
+        s->ceq_buf_11c948 = NULL;
+    }
+    if (s->g_11c944 != 0) {                 /* ldr r3,[r4]; cmp; beq
+                                             * @0x63902-6 (var44) */
+        s->g_11c944 = s->g_11c938;          /* str r0,[r4] @0x63910 */
+        shop_knl_free(s, (void *)s->g_11c938);
+        s->g_11c944 = 0;                    /* str r3(0),[r4] @0x63918 */
+    }
+}
+
+void shop_get_item_list_from_data(Shop *s, int id)
+{
+    int16_t *arr;
+    int i, off;
+
+    shop_free_tmp_item_inven(s);            /* bl 0x638dc @0x63932 */
+    s->g_10ea4f = 0;                        /* strb r5(0) @0x63940 */
+    s->g_11c941 = 0;                        /* strb r5(0) @0x63948 */
+    s->ceq_cnt_11c941 = 0;
+    s->ceq_size_11c940 = 0x60;              /* movs r3,#0x60; strb @0x6394e */
+    arr = s->alloc_1acb0 ? s->alloc_1acb0(0xc0) : malloc(0xc0);
+                                            /* movs r0,#0xc0 @0x6393e;
+                                             * blx 0x1acb0 @0x63950 */
+    s->g_11c938 = (intptr_t)arr;            /* str r0,[r3] @0x6395c */
+    s->g_11c944 = (intptr_t)arr;            /* str r0,[r2] @0x63962 */
+    s->tab_11c948 = (const uint8_t *)arr;
+    s->ceq_buf_11c948 = (uint8_t *)arr;
+    for (i = 0; (int8_t)s->ceq_size_11c940 > (int16_t)i; i++)
+        arr[i] = -1;                        /* rsbs r1,#0; strh @0x6396c */
+    for (off = 0; off != 0x44; off += 4) {  /* cmp #0x44; bne @0x639a0-2 */
+        const int16_t *rec =
+            SHOP_ITEM_LIST_FROM_DATA_TAB[off / 4];
+
+        if ((int)rec[0] == id) {            /* ldrsh r4 + cmp r4,r5
+                                             * @0x63984-8 (id completo) */
+            int idx = (int8_t)s->g_11c941;  /* ldrsb [r6] @0x6398e */
+            int val = rec[1] & 0xffff;      /* ldrh [r1,#2] @0x63990 */
+
+            ((int16_t *)(intptr_t)s->g_11c944)[idx] = (int16_t)val;
+                                            /* strh [r1,r4] @0x63996 */
+            s->g_11c941 = (uint8_t)(idx + 1);
+                                            /* ldrb/adds #1/strb @0x63998-9c */
+            s->ceq_cnt_11c941 = s->g_11c941;
         }
     }
 }

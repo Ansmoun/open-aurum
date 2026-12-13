@@ -1,6 +1,16 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u87 COMPLETADA - golden GL_SetAlpha @0x6cda0,
+Unidad actual: u88 COMPLETADA - golden setNoticeIndex @0x1d4dc y
+setNoticeTotalLineCount @0x1d4fc (popup.c): funciones nuevas
+popup_set_notice_index (store plano del idx) y
+popup_set_notice_total_line_count (guarda max(n - 5, 0): subs #5 +
+suelo 0 @0x1d506-c; el port recibe el global por puntero, patron
+boot pair) + declaraciones en popup.h. Ops combo sni (nival=) y
+snlc (nlcv=) en main.c + espejos + 10 casos en tests/combo_test.py
+(299 checks). Suite 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 546 portadas, 418 con golden (+2).
+
+Anterior: u87 COMPLETADA - golden GL_SetAlpha @0x6cda0,
 GRP_SetScaleType @0x6927c y GRP_getScaleType @0x6928c (grp.c).
 DESVIO corregido en grp_set_alpha (el binario manda): con a > 0xff el
 asm guarda 0x3f800000 (movs #0xfe + lsls #22 = bits de 1.0f float) y

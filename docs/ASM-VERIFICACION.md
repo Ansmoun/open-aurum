@@ -52,10 +52,10 @@ Leyenda de verificación:
 | FORMATOS/MIDDLEWARE | 5 | 2 | 3 | 0 | 0 |
 | LIBC/COMPILADOR | 29 | 23 | 6 | 0 | 0 |
 | PLATAFORMA/PANTALLA | 5 | 4 | 1 | 0 | 0 |
-| UTIL/LOCALIZACION | 12 | 7 | 5 | 0 | 0 |
+| UTIL/LOCALIZACION | 12 | 9 | 3 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 2 | 1 | 2 | 0 |
-| **TOTAL** | **546** | **416** | **130** | | **165** |
+| **TOTAL** | **546** | **418** | **128** | | **165** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -748,8 +748,8 @@ Leyenda de verificación:
 | 0x6bc40 | 0x7bc40 | `mathCos` | skill.c, skill.h (u47) | 1:1+golden | attack_test.py |
 | 0x6bc68 | 0x7bc68 | `mathSin` | skill.c, skill.h (u47) | 1:1+golden | attack_test.py |
 | 0x1cdb8 | 0x2cdb8 | `setLocaleType` | boot.c, boot.h | 1:1 | - |
-| 0x1d4dc | 0x2d4dc | `setNoticeIndex` | popup.c, popup.h | 1:1 | - |
-| 0x1d4fc | 0x2d4fc | `setNoticeTotalLineCount` | popup.c, popup.h | 1:1 | - |
+| 0x1d4dc | 0x2d4dc | `setNoticeIndex` | popup.c, popup.h | 1:1+golden | combo_test.py |
+| 0x1d4fc | 0x2d4fc | `setNoticeTotalLineCount` | popup.c, popup.h | 1:1+golden | combo_test.py |
 | 0x6bd4a | 0x7bd4a | `shuffle` | skill.c, skill.h (u48) | 1:1+golden | attack_test.py |
 | 0x6bcd6 | 0x7bcd6 | `sortArray` | quest.c, quest.h | 1:1 | - |
 

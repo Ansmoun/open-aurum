@@ -291,6 +291,18 @@ def grp_scale_type(t):
     return b - 0x100 if b >= 0x80 else b
 
 
+def set_notice_index(g, idx):
+    # setNoticeIndex @0x1d4dc (popup.c): *(int*)GOT = idx (store plano).
+    return s32(idx & 0xffffffff)
+
+
+def set_notice_total_line_count(g, n):
+    # setNoticeTotalLineCount @0x1d4fc (popup.c): subs #5 + suelo 0
+    # (bge @0x1d506): guarda max(n - 5, 0), wrap 32 bits antes del suelo.
+    v = s32((n - 5) & 0xffffffff)
+    return v if v >= 0 else 0
+
+
 def is_portal_unit(idx):
     # isThisPortalUnit @0x5b804 (minimap.c): entrada (short)u[2] via ldrsh;
     # literal @0x5b848 = 0x10f (271). Las restas se comparan sin signo
@@ -1579,7 +1591,8 @@ def check(name, fn, env, extra=None):
                    "imax", "iid", "iwsid", "gidx", "gflag", "ipuidx",
                    "rmmmon", "rmmamt", "rmmflg", "uix", "uiy", "uiw",
                    "uih", "ubx", "ubw", "ubh", "uba5", "uba6",
-                   "ptlo", "pthi", "pt0lo", "pt0hi", "gsaval", "gsctv"):
+                   "ptlo", "pthi", "pt0lo", "pt0hi", "gsaval", "gsctv",
+                   "nival", "nlcv"):
             if k == "eumapid":
                 env.emapid = v
             cli_args.append("%s=%d" % (k, v))
@@ -1767,6 +1780,11 @@ def check(name, fn, env, extra=None):
         env.lines.append("GSA %d" % grp_set_alpha(extra["gsaval"]))
     elif fn == "gsct":
         env.lines.append("GSCT %d" % grp_scale_type(extra["gsctv"]))
+    elif fn == "sni":
+        env.lines.append("SNI %d" % set_notice_index(0, extra["nival"]))
+    elif fn == "snlc":
+        env.lines.append("SNLC %d" % set_notice_total_line_count(
+            0, extra["nlcv"]))
     elif fn == "mdir":
         env.lines.append("MDIR %d" % mini_dir_old(extra["adir"]))
     elif fn == "mft":
@@ -3004,6 +3022,21 @@ def main():
     check("gsct_255", "gsct", ComboEnv(), {"gsctv": 255})
     check("gsct_128", "gsct", ComboEnv(), {"gsctv": 128})
     check("gsct_0x1ff", "gsct", ComboEnv(), {"gsctv": 0x1ff})
+
+    # 81. setNoticeIndex @0x1d4dc (golden u88): op sni. Store plano.
+    check("sni_0", "sni", ComboEnv(), {"nival": 0})
+    check("sni_5", "sni", ComboEnv(), {"nival": 5})
+    check("sni_neg", "sni", ComboEnv(), {"nival": -3})
+    check("sni_wrap", "sni", ComboEnv(), {"nival": 0x1ff})
+
+    # 82. setNoticeTotalLineCount @0x1d4fc (golden u88): op snlc.
+    #     guarda max(n - 5, 0).
+    check("snlc_5", "snlc", ComboEnv(), {"nlcv": 5})
+    check("snlc_6", "snlc", ComboEnv(), {"nlcv": 6})
+    check("snlc_10", "snlc", ComboEnv(), {"nlcv": 10})
+    check("snlc_4", "snlc", ComboEnv(), {"nlcv": 4})
+    check("snlc_cero", "snlc", ComboEnv(), {"nlcv": 0})
+    check("snlc_neg", "snlc", ComboEnv(), {"nlcv": -3})
 
     print("---")
     if FAILS:

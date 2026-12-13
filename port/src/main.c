@@ -37,6 +37,7 @@
 #include "question.h"
 #include "boot.h"
 #include "grp.h"
+#include "popup.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <sys/mman.h>
@@ -1375,8 +1376,10 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo sbbb uix=<n> uiy=<n> uiw=<n> uih=<n> [uba5=<n>] [uba6=<n>] (setButtonUIBaseInfo @0x28d00)\n"
                         "      %s <assets_root> combo ppt ptlo=<n> pthi=<n> pt0lo=<n> pt0hi=<n> (setProcessTime/getProcessTime @0x61d9c/0x61db4)\n"
                         "      %s <assets_root> combo gsa gsaval=<n> (GL_SetAlpha @0x6cda0)\n"
-                        "      %s <assets_root> combo gsct gsctv=<n> (GRP_Set/getScaleType @0x6927c/0x6928c)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> combo gsct gsctv=<n> (GRP_Set/getScaleType @0x6927c/0x6928c)\n"
+                        "      %s <assets_root> combo sni nival=<n> (setNoticeIndex @0x1d4dc)\n"
+                        "      %s <assets_root> combo snlc nlcv=<n> (setNoticeTotalLineCount @0x1d4fc)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -3701,6 +3704,8 @@ int main(int argc, char **argv)
         int ub_x = 0, ub_w = 0, ub_h = 0, ub_a5 = 0, ub_a6 = 0;
         int pt_lo = 0, pt_hi = 0, pt0_lo = 0, pt0_hi = 0;
         int gsa_val = 0, gsct_val = 0;
+        int ni_val = 0, nlc_val = 0;
+        static int cb_ni_g, cb_nlc_g;
         static int32_t cb_ppt_rec[2];
         static InGameMenu cb_sbm_menu;
         int ukind = 0, uskill = 0, suk_set = 0;
@@ -3922,6 +3927,10 @@ int main(int argc, char **argv)
                 gsa_val = (int)strtol(a + 7, 0, 0);
             else if (!strncmp(a, "gsctv=", 6))
                 gsct_val = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "nival=", 6))
+                ni_val = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "nlcv=", 5))
+                nlc_val = (int)strtol(a + 5, 0, 0);
             else if (!strncmp(a, "ukind=", 6))
                 ukind = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "usk=", 4))
@@ -4358,6 +4367,14 @@ int main(int argc, char **argv)
              * (golden u87). */
             grp_set_scale_type(gsct_val);
             printf("GSCT %d\n", grp_get_scale_type());
+        } else if (!strcmp(fn, "sni")) {
+            /* sni: setNoticeIndex @0x1d4dc (golden u88). */
+            popup_set_notice_index(&cb_ni_g, ni_val);
+            printf("SNI %d\n", cb_ni_g);
+        } else if (!strcmp(fn, "snlc")) {
+            /* snlc: setNoticeTotalLineCount @0x1d4fc (golden u88). */
+            popup_set_notice_total_line_count(&cb_nlc_g, nlc_val);
+            printf("SNLC %d\n", cb_nlc_g);
         } else if (!strcmp(fn, "mdir")) {
             /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
             printf("MDIR %d\n", paperdoll_mini_dir(area_dir));

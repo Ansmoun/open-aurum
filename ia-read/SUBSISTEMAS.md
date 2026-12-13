@@ -152,7 +152,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x606d4 | 0x706d4 | `checkSaveFile` | PORTADA (pre-u120: save.c save_check_save_file; golden u120 tests/save_checkfile_test.py; sprintf "save%d" @0x77150 + MC_fsIsExist bl 0x6c00e @0x60702; 1 si existe save0/1/2, si no 0; callers bl 0x1e8a8/0x1e994/0x1eb50) | save.c, save.h |
 | 0x4d4a0 | 0x5d4a0 | `decapData` | PORTADA (pre-u119: save.c save_decap_data, inverso de encapData; guard 7 < size, byte alto con fixup de signo, lectura BE32 @0x6be10, loop xor con i y p[i%3], checksum p[3]; bl desde loadData @0x5d9fc) | save.c, save.h |
 | 0x6e878 | 0x7e878 | `decodeDataWithKey` | PORTADA (u121) | save.c save_decode_data_with_key; par XOR: klen=strlen PLT 0x1acf8 @0x6e886, buf[i]^=key[k] @0x6e88e-a6, reset k=0 @0x6e88e-a4 (subs/sbcs/rsbs/ands); sin callers bl |
-| 0x6b050 | 0x7b050 | `decodeLZMAImage` | FALTANTE | — |
+| 0x6b050 | 0x7b050 | `decodeLZMAImage` | PORTADA (u122) | save.c save_decode_lzma_image: en el binario es stub vacio, bx lr @0x6b050 (2 bytes) y SIN callers bl en .text 0x1ad00..0x6f000 (escaneo encodings BL); no-op 1:1; el binario gana sobre el nombre del catalogo |
 | 0x3ae64 | 0x4ae64 | `drawLoadGame` | FALTANTE | — |
 | 0x2944c | 0x3944c | `drawOptionData` | PORTADA | grp.c, grp.h, optionsmenu.c … |
 | 0x4cd5c | 0x5cd5c | `encapData` | PORTADA (pre-u119: save.c save_encap_data, p[0] con fixup de signo, 2 getRandom(0x7f)+1, intToByte(size>>8) BE @p[4..7], loop p[i] ^= p[i%3]^i, checksum acc en p[3]) | save.c, save.h |

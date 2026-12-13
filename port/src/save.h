@@ -548,6 +548,10 @@ void *save_get_start_data_p(SaveCtx *s);
 int save_my_read_file(int offset, intptr_t *cursor, uint8_t *dst,
                       int len);
 
+/* decodeLZMAImage @0x6b050 (u122): stub vacio en el binario
+ * (bx lr @0x6b050, sin callers bl) -> no-op 1:1. */
+void save_decode_lzma_image(void);
+
 /* encapData @0x4cd5c: encapsula/obfusca el buffer in place.
  *   p[0] = (u8)(size & 0x800000ff, con fixup de signo @0x4cd6c-74)
  *   p[1] = (u8)(getRandom(0x7f) + 1) @0x4cd7a-80

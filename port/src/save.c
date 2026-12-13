@@ -1259,3 +1259,12 @@ int save_my_read_file(int offset, intptr_t *cursor, uint8_t *dst,
     *cursor += len;                            /* @0x6b046-4a */
     return len;                                /* @0x6b04c */
 }
+
+/* decodeLZMAImage @0x6b050: EN el binario es un stub vacio de 2
+ * bytes (bx lr @0x6b050) y SIN callers bl en .text 0x1ad00..0x6f000
+ * (escaneo de encodings BL Thumb-2): doble evidencia de no-op. El
+ * vecino 0x6b054 (NET_InitNetwork1, memset del netstruct) si tiene
+ * caller @0x22752 y queda OMITIDA (red). Port 1:1: no hace nada. */
+void save_decode_lzma_image(void)
+{
+}

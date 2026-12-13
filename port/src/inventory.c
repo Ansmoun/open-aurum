@@ -304,3 +304,81 @@ int inven_put_item(int id, int count, int param_2)
     /* bl 0x28548(id) @0x652fe — PENDIENTE (no-op) */
     return 0;
 }
+
+/* removeItemFromInvenUseIdx @ELF 0x62f88..0x6300a (Thumb, verificado con
+ * capstone + pdc/removeItemFromInvenUseIdx.c; port u108). push {r0,r1,r2,
+ * r4-r7,lr} usado como aloca ([sp]=id, [sp,#4]=n, [sp,#8]=idx) y pop
+ * {r1,r2,r3,r4-r7,pc} @0x6300a que los restaura.
+ *   - idx < 0 (subs/blt @0x62f8e-90) o id < 0 (lsrs r4,r0,#0x1f; bne
+ *     @0x62f92-4) -> return 0 @0x63008.
+ *   - t = getItemInvenType(id) bl 0x62930 @0x62f96; switch @0x62f9a-b6:
+ *     0 -> array = *(GOT 0x792e8) (ldr [pc,#0x64] @0x62fa6 -> W 0x1633c
+ *     @0x6300c + pc 0x62fac; add r3,pc @0x62fa8); 1 -> *(GOT 0x7961c)
+ *     (W 0x16664 @0x63014 + pc 0x62fb8 @0x62fb2-4); 2 -> *(GOT 0x79314)
+ *     (W 0x16362 @0x63010 + pc 0x62fb2 @0x62fae-b0); otro -> return
+ *     (id>>31) = 0 (r4 ya 0: id >= 0) @0x63004-6.
+ *   - rec = array + idx*0x6a (muls @0x62fb6-8; ldr r3,[r3] @0x62fba).
+ *   - rid = (s16)rec[0] (ldrsh @0x62fc0); rid != id -> return 0
+ *     @0x62fc4-6.
+ *   - b5 = (s8)ITEM_DATA[id*9 + 5] @0x62fc8-d6 (ldr r2,[pc,#0x4c] ->
+ *     W 0x1630e @0x63018 + pc 0x62fd2 @0x62fce = GOT 0x792e0 ITEM_DATA;
+ *     lsls id*8 + adds id = id*9; ldrsb [r2,#5]).
+ *   - b5 == 0 (cmp r1,r0; bne @0x62fd8-da): cnt = (u16)rec[2] (ldrh
+ *     @0x62fdc); r2 = (u16)(cnt - n) (ldr [sp,#4] @0x62fde; subs/lsls/
+ *     lsrs @0x62fe0-4); strh @0x62fe6; (s16) (lsls/asrs @0x62fe8-a);
+ *     > 0 -> sigue en 0x62ffa; si no -> rec[2] = 0 (strh r1, r1 = b5 = 0
+ *     @0x62ff0) y CAE al removeCopyItem. b5 != 0 -> removeCopyItem.
+ *   - removeCopyItem(id, idx) bl 0x62d60 @0x62ff6 (adds r0,r5 @0x62ff2;
+ *     adds r1,r6 @0x62ff4) — FALTANTE (hook Shop remove_copy_item;
+ *     no-op aqui, precedentes @0x63634/@0x28548 en inven_put_item).
+ *   - resetSlotSumItemId(rid) bl 0x28548 @0x62ffc (adds r0,r7 @0x62ffa;
+ *     rid = (s16)rec[0] ORIGINAL) — FALTANTE, no-op (precedente
+ *     inventory.c @0x6529e/@0x652fe).
+ *   - return 1 @0x63000. El asm NO toca cur del inventario (verificado:
+ *     ninguna strb a los slots cur en 0x62f88..0x6300a). */
+int inven_remove_item_use_idx(int id, int n, int idx)
+{
+    unsigned char *arr;
+    unsigned char *rec;
+    short rid;
+    signed char b5;
+
+    if (idx < 0 || id < 0)              /* @0x62f8e-94 */
+        return 0;                       /* @0x63008 */
+    switch (inven_get_item_inven_type(id)) {    /* bl 0x62930 @0x62f96 */
+    case 0:
+        arr = &inven_main[0][0];        /* *(GOT 0x792e8) @0x62fa6-ba */
+        break;
+    case 1:
+        arr = &inven_stuff[0][0];       /* *(GOT 0x7961c) @0x62fb2-ba */
+        break;
+    case 2:
+        arr = &inven_card[0][0];        /* *(GOT 0x79314) @0x62fae-ba */
+        break;
+    default:
+        return 0;                       /* @0x63004-6 */
+    }
+    rec = arr + (unsigned)idx * INVEN_RECORD_STRIDE;    /* @0x62fb6-c2 */
+    rid = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+                                            /* ldrsh @0x62fc0 */
+    if (rid != (short)id)               /* cmp/bne @0x62fc4-6 */
+        return 0;
+    b5 = (signed char)ITEM_DATA[id * 9 + 5];    /* ldrsb @0x62fd6 */
+    if (b5 == 0) {                      /* @0x62fd8-da */
+        short cnt = (short)((unsigned)rec[2] | ((unsigned)rec[3] << 8));
+                                            /* ldrh @0x62fdc */
+        short rest = (short)((unsigned)(cnt - n) & 0xFFFFu);
+                                            /* subs/lsls/lsrs @0x62fe0-4 */
+        rec[2] = (unsigned char)(rest & 0xFF);      /* strh @0x62fe6 */
+        rec[3] = (unsigned char)((rest >> 8) & 0xFF);
+        if (rest <= 0) {                /* cmp/bgt @0x62fec-ee */
+            rec[2] = 0;                 /* strh r1 (=0) @0x62ff0 */
+            rec[3] = 0;
+            /* bl 0x62d60(id, idx) @0x62ff6 — removeCopyItem PENDIENTE */
+        }
+    } else {
+        /* bl 0x62d60(id, idx) @0x62ff6 — removeCopyItem PENDIENTE */
+    }
+    /* bl 0x28548(rid) @0x62ffc — resetSlotSumItemId PENDIENTE (no-op) */
+    return 1;                           /* @0x63000 */
+}

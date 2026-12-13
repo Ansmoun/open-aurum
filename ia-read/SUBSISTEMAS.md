@@ -628,7 +628,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6537c | 0x7537c | `moveItemStashToInven` | FALTANTE | — |
 | 0x65178 | 0x75178 | `putItemToInven` | PORTADA | event.c, inventory.c, inventory.h … |
 | 0x6301c | 0x7301c | `removeItemFromInven` | PORTADA | event.c |
-| 0x62f88 | 0x72f88 | `removeItemFromInvenUseIdx` | PORTADA | main.c, shop.c, shop.h |
+| 0x62f88 | 0x72f88 | `removeItemFromInvenUseIdx` | PORTADA | inventory.c, inventory.h, shop.c, shop.h, main.c |
 | 0x627d8 | 0x727d8 | `removeStashItem` | FALTANTE | — |
 | 0x4cf0c | 0x5cf0c | `saveGemData` | FALTANTE | — |
 | 0x4cdd0 | 0x5cdd0 | `saveGemData2File` | FALTANTE | — |

@@ -102,4 +102,11 @@ extern unsigned char inven_hook_byte_1101e1;
  * 3. Hooks @0x63634 y @0x28548: pendientes (no-op). */
 int inven_put_item(int id, int count, int param_2);
 
+/* removeItemFromInvenUseIdx @0x62f88 (u108): resta n del count (u16) del
+ * slot idx del inventario del tipo del item; slot vacio/id distinto/
+ * idx < 0/id < 0/tipo invalido -> 0; si no, 1. b5 != 0 o count que llega
+ * a <= 0 -> removeCopyItem @0x62d60 (PENDIENTE, no-op) y count a 0.
+ * resetSlotSumItemId @0x28548 (PENDIENTE, no-op). El asm NO toca cur. */
+int inven_remove_item_use_idx(int id, int n, int idx);
+
 #endif

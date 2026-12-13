@@ -1078,9 +1078,12 @@ static int popup_remove_item(Shop *s, int id, int n, int sort)
     s->rem_count++;
     s->rem_last_id = id;
     s->rem_last_sort = sort;
+    /* u108: port real removeItemFromInvenUseIdx @0x62f88 (bl @0x37ce6/
+     * @0x2be2e/@0x2bff6/@0x2c704/@0x2c8ba). El hook queda SOLO para los
+     * ops CLI legacy sellmulti/delmulti; sin hook -> real. */
     if (s->remove_item_from_inven_use_idx)
         return s->remove_item_from_inven_use_idx(id, n, sort);
-    return 0;
+    return inven_remove_item_use_idx(id, n, sort);
 }
 
 /* ====== sellMultiItemPopupKey @ELF 0x2bd24..0x2be5e (u98) ==============

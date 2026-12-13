@@ -379,8 +379,8 @@ Leyenda de verificación:
 | 0x31ca4 | 0x41ca4 | `drawMyInventoryOnMenu` | shop.c, shop.h | 1:1+golden | shop_draw_test.py |
 | 0x62930 | 0x72930 | `getItemInvenType` | inventory.c, inventory.h, main.c … | 1:1+golden | inventory_test.py, shop_alchemy_test.py, shop_cipop_test.py, shop_crystal_test.py, shop_delkey_test.py, shop_deltouch_test.py, shop_mvitem_test.py |
 | 0x65178 | 0x75178 | `putItemToInven` | event.c, inventory.c, inventory.h … | 1:1+golden | inventory_test.py, shop_bmkey_test.py, shop_bmtouch_test.py |
-| 0x6301c | 0x7301c | `removeItemFromInven` | event.c | 1:1+golden | shop_delkey_test.py, shop_deltouch_test.py, shop_smkey_test.py, shop_smtouch_test.py |
-| 0x62f88 | 0x72f88 | `removeItemFromInvenUseIdx` | main.c, shop.c, shop.h | 1:1+golden | shop_delkey_test.py, shop_deltouch_test.py, shop_smkey_test.py, shop_smtouch_test.py |
+| 0x6301c | 0x7301c | `removeItemFromInven` | event.c | 1:1+golden | shop_delkey_test.py, shop_deltouch_test.py, shop_popup_test.py, shop_smkey_test.py, shop_smtouch_test.py |
+| 0x62f88 | 0x72f88 | `removeItemFromInvenUseIdx` | main.c, shop.c, shop.h | 1:1+golden | shop_delkey_test.py, shop_deltouch_test.py, shop_popup_test.py, shop_smkey_test.py, shop_smtouch_test.py |
 | 0x6295c | 0x7295c | `searchItemFromInven` | ingamemenu.h, inventory.c, inventory.h … | 1:1+golden | ingamemenu_golden.c, inventory_test.py, questbook_golden.c, shop_bmkey_test.py, shop_bmtouch_test.py |
 | 0x4e284 | 0x5e284 | `setDropItemForEquip` | drop.h, reward.h | 1:1 | - |
 | 0x65b78 | 0x75b78 | `sortAllItemInven` | shop.c, shop.h | 1:1+golden | shop_touch_test.py |

@@ -1,7 +1,33 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u107 EN CURSO - conversion de hooks del popup con port
-real existente. PASO C COMPLETADO: popup_get_sell_price llama la REAL
+Unidad actual: u108 COMPLETADA - port real removeItemFromInvenUseIdx
+@0x62f88..0x6300a (inventory.c/inventory.h inven_remove_item_use_idx;
+SUBSISTEMAS lo marcaba PORTADA solo por citas del caller, sin cuerpo:
+ahora FUNCION REAL). Desensamblado capstone completo + pdc. push
+{r0,r1,r2,r4-r7,lr} como aloca ([sp]=id, [sp,#4]=n, [sp,#8]=idx), pop
+{r1,r2,r3,r4-r7,pc} @0x6300a restaura. idx < 0 (subs/blt @0x62f8e-90)
+o id < 0 (lsrs #0x1f; bne @0x62f92-4) -> 0 @0x63008. t =
+getItemInvenType bl 0x62930 @0x62f96; switch: 0 -> *(GOT 0x792e8) (W
+0x1633c @0x6300c + pc 0x62fac @0x62fa8), 1 -> *(GOT 0x7961c) (W 0x16664
+@0x63014 + pc 0x62fb8 @0x62fb4), 2 -> *(GOT 0x79314) (W 0x16362 @0x63010
++ pc 0x62fb2 @0x62fae); otro -> 0 @0x63004-6. rec = array + idx*0x6a
+(muls @0x62fb6-8, ldr [r3] @0x62fba); rid = (s16)rec[0] ldrsh @0x62fc0;
+rid != id -> 0 @0x62fc4-6. b5 = (s8)ITEM_DATA[id*9+5] @0x62fc8-d6 (W
+0x1630e @0x63018 + pc 0x62fd2 @0x62fce = GOT 0x792e0). b5 == 0: cnt =
+(u16)rec[2] ldrh @0x62fdc, (u16)(cnt - n) strh @0x62fe0-6, (s16) <= 0
+-> rec[2] = 0 (strh r1 = 0 @0x62ff0) + removeCopyItem(id, idx) bl
+0x62d60 @0x62ff6 (FALTANTE: no-op, precedente 0x63634/0x28548);
+b5 != 0 -> removeCopyItem directo. resetSlotSumItemId(rid) bl 0x28548
+@0x62ffc — FALTANTE no-op. return 1 @0x63000; el asm NO toca cur
+(verificado). popup_remove_item llama la real (hook conservado SOLO
+para ops legacy sellmulti/delmulti). Op popup: remret= eliminado,
+knob remok=1 llena inven_main[(s8)sort] con rec_id/rec_cnt (slot
+real: sin el la venta hace rollback); casos del espejo: sell_ok
+(remok -> ret 1 -> spif 1915), sell_rollback/sell_negidx (slot vacio
+/ sort 200 = (s8)-56 -> ret 0 -> rollback), sell_stack_zero NUEVO
+(rec_cnt 1 -> count llega a 0 -> removeCopyItem no-op), sell_norec
+(ret 0). Espejo 20/20 verdes; suite 101/101; matriz 550/458.
+u107 COMPLETADA (pasos A/B/C): PASO C COMPLETADO: popup_get_sell_price llama la REAL
 item_sell_price (getItemSellPrice @0x63b4c, verificado 1:1 contra
 capstone: ldrsh id @0x63b52, type = (s8)ITEM_DATA[id*9] @0x63b5a-e, bl
 checkEquipItem @0x63b60; equip: plus = (s8)rec[0x12] @0x63b68-a, cmp #4

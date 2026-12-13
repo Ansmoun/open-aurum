@@ -13,6 +13,10 @@ Convenciones clave:
   - VENTA (flag 0x7967c == 0): gisp(price) -> rmm(price,0) ->
     rem((s16)[rec],1,(s8)*0x10ea51); ret==0 -> gisp+rmm(price,1)
     (rollback) SIN spif; ret!=0 -> spif(0,-1,MSG 1915,0xfff9d7,-1,1).
+    u108: ret es el de removeItemFromInvenUseIdx REAL @0x62f88 (idx<0,
+    id<0, slot vacio o rid != id -> 0; si no 1; b5==0 con count que
+    llega a <= 0 -> removeCopyItem @0x62d60 no-op y count a 0; el asm
+    NO toca cur). remok=1 llena inven_main[(s8)sort] con rec_id/rec_cnt.
   - COMPRA (flag != 0): rec==NULL -> return; kind 3/4: mult = TAB[t]
     (t = rec[0x12], tabla 1,5,0xa,1,1, t>4 -> 0), id = (s16)[rec],
     price = pt[id]*mult; otro: id = (s16)src[(s8)*0x10ea51] (u16) y
@@ -97,7 +101,7 @@ SPIF_OK = 0xFFF9D7
 SPIF_NO = 0xF03300
 
 
-def mirror_popup(fn, qpk, remret, mvfail, cffail, ede0, flg, kind,
+def mirror_popup(fn, qpk, mvfail, cffail, remok, ede0, flg, kind,
                  sort, money, rec_id, rec_t, rec_cnt, id3, id4, pt, srcv,
                  norec):
     o = dict(dqp=0, qpt=0, qpk=0, dbp=0, dbmp=0, bmt=0, bmk=0, dsmp=0,
@@ -183,7 +187,17 @@ def mirror_popup(fn, qpk, remret, mvfail, cffail, ede0, flg, kind,
     o["rmm"] = (1, price_v, 0)
     idx = s16(rec_id)
     o["rem"] = (1, idx, s8(sort))
-    if remret == 0:
+    # u108: removeItemFromInvenUseIdx REAL @0x62f88 sobre inven_main.
+    rem_idx = s8(sort)
+    if rem_idx < 0 or idx < 0:
+        ret = 0                 # @0x62f8e-94: idx < 0 / id < 0
+    elif remok:
+        # CLI: inven_main[rem_idx] = rec_id/rec_cnt -> rid == id @0x62fc4-6.
+        # b5 de los items usados (7) = 0 -> resta count; ret 1 igual.
+        ret = 1
+    else:
+        ret = 0                 # slot vacio (0xffff): rid != id @0x62fc6
+    if ret == 0:
         o["gisp"] = 2
         o["rmm"] = (2, price_v, 1)
         return o
@@ -228,7 +242,7 @@ def check(name, **st):
         eq(k, exp[k], tuple(int(x) for x in got[k].split(",")))
 
 
-ZERO = dict(fn=4, qpk=0, remret=0, mvfail=0, cffail=0, ede0=0,
+ZERO = dict(fn=4, qpk=0, mvfail=0, cffail=0, remok=0, ede0=0,
             flg=0, kind=0, sort=0, money=0, rec_id=0, rec_t=0, rec_cnt=0,
             id3=0, id4=0, pt=[], srcv=[], norec=0)
 
@@ -244,15 +258,18 @@ check("fn_f_sellmulti", **{**ZERO, "fn": 0xF})
 # u107 PASO C: venta con precio REAL (getItemSellPrice @0x63b4c). Los
 # items 7 y 3 son weapons (type 0 <= 0x10): price = count * mult(plus)
 # con plus = rec_t (rec[0x12]) y count = rec_cnt (rec[0x10]).
-check("sell_ok", **{**ZERO, "qpk": 1, "flg": 0, "remret": 1,
+# u108: ret de removeItemFromInvenUseIdx REAL @0x62f88 (remok= llena el
+# slot real; item 7 b5=0 -> resta count; removeCopyItem @0x62d60 no-op).
+check("sell_ok", **{**ZERO, "qpk": 1, "flg": 0, "remok": 1,
                     "rec_id": 7, "rec_cnt": 5})
-check("sell_rollback", **{**ZERO, "qpk": 1, "flg": 0, "remret": 0,
+check("sell_rollback", **{**ZERO, "qpk": 1, "flg": 0,
                           "rec_id": 7, "rec_cnt": 5})
-check("sell_sort", **{**ZERO, "qpk": 1, "flg": 0, "remret": 1,
-                      "rec_id": 3, "rec_cnt": 2, "rec_t": 1,
-                      "sort": 200})
-check("sell_norec", **{**ZERO, "qpk": 1, "flg": 0, "remret": 1,
-                       "norec": 1})
+check("sell_negidx", **{**ZERO, "qpk": 1, "flg": 0,
+                        "rec_id": 3, "rec_cnt": 2, "rec_t": 1,
+                        "sort": 200})
+check("sell_stack_zero", **{**ZERO, "qpk": 1, "flg": 0, "remok": 1,
+                            "rec_id": 7, "rec_cnt": 1})
+check("sell_norec", **{**ZERO, "qpk": 1, "flg": 0, "norec": 1})
 
 # ---- compra kind 3/4 ---------------------------------------------------
 PT3 = [100, 250, 300, 0, 0, 0, 0, 70]

@@ -5431,8 +5431,7 @@ int main(int argc, char **argv)
         } else if (!strcmp(fn, "popup")) {
             /* popup (handleShopPopup @ELF 0x37b5c): fn= (param_1: 0/4/
              * 0xe/0xf/otro) + hooks scripted: qpk= (return de
-             * questionPopupKey), price= (getItemSellPrice), remret=,
-             * full=; estado: ede0= flg= kind= sort= money= rec_id=
+             * questionPopupKey); estado: ede0= flg= kind= sort= money= rec_id=
              * rec_t= rec_cnt= id3= id4= pt= srcv=, mvfail= (inven_main lleno:
              * checkFullInven del moveItemShopToInven REAL u106 devuelve
              * 3 y el rsi del caller no se dispara) y cffail= (inven_main
@@ -5456,6 +5455,7 @@ int main(int argc, char **argv)
             int popup_norec = 0;
             int popup_mvfail = 0;
             int popup_cffail = 0;
+            int popup_remok = 0;
             int popup_i;
             s->bkey_1066f8 = &shop_bkey;
             s->keycode_1066f4 = &shop_keycode;
@@ -5488,8 +5488,8 @@ int main(int argc, char **argv)
                     shop_popup_qpk_v = (int)strtol(a + 4, 0, 0);
                 else if (!strncmp(a, "price=", 6))
                     shop_popup_price_v = (int)strtol(a + 6, 0, 0);
-                else if (!strncmp(a, "remret=", 7))
-                    shop_popup_remret_v = (int)strtol(a + 7, 0, 0);
+                else if (!strncmp(a, "remok=", 6))
+                    popup_remok = (int)strtol(a + 6, 0, 0);
                 else if (!strncmp(a, "cffail=", 7))
                     popup_cffail = (int)strtol(a + 7, 0, 0);
                 else if (!strncmp(a, "ede0=", 5))
@@ -5573,6 +5573,19 @@ int main(int argc, char **argv)
                     inven_main[mv_j][1] = 0;
                 }
             }
+            if (popup_remok && (int8_t)s->g_10ea51 >= 0) {
+                /* u108: prepara el slot REAL del inventario para que el
+                 * removeItemFromInvenUseIdx REAL @0x62f88 del op popup
+                 * tenga exito (rid == id): sin esto el inven esta vacio
+                 * (0xffff) y devuelve 0 -> rollback. remret= ya no
+                 * existe: el retorno es el de la funcion real. */
+                int rk = (int8_t)s->g_10ea51;
+
+                inven_main[rk][0] = popup_rec[0];
+                inven_main[rk][1] = popup_rec[1];
+                inven_main[rk][2] = popup_rec[0x10];
+                inven_main[rk][3] = popup_rec[0x11];
+            }
             if (popup_cffail) {
                 int cf_j;
 
@@ -5605,7 +5618,10 @@ int main(int argc, char **argv)
             s->shop3_ptr = &popup_id3;
             s->shop4_ptr = &popup_id4;
             s->question_popup_key = shop_popup_qpk;
-            s->remove_item_from_inven_use_idx = shop_popup_rem;
+            /* u108: remove_item_from_inven_use_idx ya NO se asigna aqui ->
+             * popup_remove_item llama la REAL @0x62f88 (remok= prepara el
+             * slot real; idx = (s8)*0x10ea51 < 0 o slot vacio -> 0 ->
+             * rollback de la venta). */
             /* u107 PASO C: get_item_sell_price ya NO se asigna aqui ->
              * popup_get_sell_price llama item_sell_price REAL (bl
              * 0x63b4c @0x37ccc); precio sale de ITEM_DATA/ITEM_PRICE_DATA

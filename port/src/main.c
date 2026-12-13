@@ -3602,6 +3602,40 @@ int main(int argc, char **argv)
                 chk_idx = (int)strtol(a + 4, 0, 0);
             else if (!strncmp(a, "flag5=", 6))
                 chk_flag5 = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "gate=", 5))
+                cenv.attack_dir_gate = (unsigned char)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "uc=", 3))
+                sscanf(a + 3, "%hhu:%hhu", &cb_counts[0], &cb_counts[1]);
+            else if (!strncmp(a, "ui=", 3)) {
+                /* ui=<entry>:<poolidx> - entrada de unitIndex (0..0x27
+                 * nuestros, 0x28..0x4f enemigos); como skmove ui=. */
+                int ue = (int)strtol(a + 3, (char **)&a, 0);
+                int uv = 0;
+                if (*a == ':')
+                    uv = (int)strtol(a + 1, 0, 0);
+                if (ue >= 0 && ue < 0x50)
+                    *(unsigned int *)(cb_index + (size_t)ue * 4) =
+                        (unsigned)uv;
+            }
+            else if (!strncmp(a, "u=", 2)) {
+                /* u=<idx>:<off>:<val>[:w] - escribe en el record 0x1e0
+                 * (byte, o word LE con w=2). */
+                int uu = (int)strtol(a + 2, (char **)&a, 0);
+                int uo = 0, uval = 0, uw = 1;
+                if (*a == ':')
+                    uo = (int)strtol(a + 1, (char **)&a, 0);
+                if (*a == ':')
+                    uval = (int)strtol(a + 1, (char **)&a, 0);
+                if (*a == ':')
+                    uw = (int)strtol(a + 1, 0, 0);
+                if (uu >= 0 && uu < 0x28 && uo >= 0 && uo < 0x1e0) {
+                    unsigned char *up = cb_units + (size_t)uu * 0x1e0;
+                    if (uw == 2)
+                        *(short *)(up + uo) = (short)uval;
+                    else
+                        up[uo] = (unsigned char)uval;
+                }
+            }
             else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
         }
 
@@ -3629,6 +3663,9 @@ int main(int argc, char **argv)
                                                 (unsigned char)chk_flag5));
         } else if (!strcmp(fn, "hitweapon")) {
             combat_hit_weapon_attack(&cenv);
+        } else if (!strcmp(fn, "swa")) {
+            /* swa: searchSwordUnitAttack @0x5bef0 (Fase 0, golden u56). */
+            combat_search_sword_unit_attack(&cenv, leader);
         } else {
             fprintf(stderr, "combo: fn desconocida '%s'\n", fn);
             return 2;
@@ -3643,6 +3680,7 @@ int main(int argc, char **argv)
         printf("FLAG64 %d\n", cenv.combo_flag_89a64);
         printf("FLAG60 %d\n", cenv.combo_flag_89a60);
         printf("QBYTE %d\n", cenv.sword_queue_byte);
+        printf("SACT %d\n", cenv.sword_active);
         printf("STATMODE %d\n", cenv.stat_pair_mode);
         int hi = (int)cenv.combo_hero_idx;
         printf("HEROTBL %d\n",

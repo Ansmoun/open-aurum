@@ -35,6 +35,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "extracted", "assets", "res")
 BIN = os.path.join(ROOT, "port", "build", "paperdoll")
 
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from elfread import Elf
+
+CHARD_ELF = 0x10049C     # CHAR_DATA, records de 0x1a
+CHAR_DATA = Elf().read(CHARD_ELF, 7540)
+
 TBL_A_N, TBL_B_N, TBL_C_N, TBL_D_N = 0x40, 0x200, 0x20, 0x200
 HERO_N, ACT_N, DIR_N = 8, 0x400, 0x20
 HIT_N, AREA_N = 0x400, 0x200
@@ -111,6 +117,10 @@ class ComboEnv:
         self.statmode = 0
         self.a8978 = 0
         self.sword_active = 0
+        self.attack_dir_gate = 0
+        self.counts = [1, 0]         # add_new_unit(type 0) del lider
+        self.unit_index = [0] * 0x50
+        self.unit_index[0] = 0       # lider en pool idx 0
         self.hit_tbl = bytearray(HIT_N)
         self.area_tbl = [bytearray(AREA_N) for _ in range(5)]
         self.tbl_a = bytearray(TBL_A_N)
@@ -438,6 +448,105 @@ class ComboEnv:
             return
         raise AssertionError("commonAct: solo rama lider en el golden")
 
+    # --- busqueda de objetivo (searchSwordUnitAttack @0x5bef0, Fase 0) ---
+    def within_range(self, x1, y1, x2, y2):
+        return (x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2)
+
+    def close_unit_between_point(self, px, py, w, h, ux, uy):
+        if px <= ux and ux <= px + w and py <= uy:
+            return (((py + h) >> 31) - (uy >> 31) +
+                    (1 if uy <= py + h else 0)) & 0xff
+        return 0
+
+    def search_close_target(self, attacker, px, py, w, h, mode):
+        if s16(struct.unpack_from("<H", attacker, 0xa6)[0]) == 1:
+            entries = self.unit_index[:0x28]
+            n = self.counts[0]
+        else:
+            entries = self.unit_index[0x28:]
+            n = self.counts[1]
+        best = -1
+        best_d = 0xf4240                 # COMBAT_INIT_RANGE2 (DAT_0005bd30)
+        for i in range(n):
+            pidx = entries[i]
+            u = self.units[pidx]
+            if u[0] >= 0x80 or u[0x96] == 4:
+                continue
+            ux = s16(struct.unpack_from("<H", u, 0x92)[0])
+            uy = s16(struct.unpack_from("<H", u, 0x94)[0])
+            if mode == 0:
+                if not self.close_unit_between_point(px, py, w, h, ux, uy):
+                    continue
+                d = self.within_range(px, py, ux, uy)
+                if d < best_d:
+                    best = u[0]
+                    best_d = d
+            else:
+                d = self.within_range(px, py, ux, uy)
+                if d <= w * w and d < best_d:
+                    best = u[0]
+                    best_d = d
+        return self.units[best] if best >= 0 else None
+
+    def get_target_direction_u(self, a, b):
+        dx = (s16(struct.unpack_from("<H", b, 0x92)[0]) -
+              s16(struct.unpack_from("<H", a, 0x92)[0]))
+        dy = (s16(struct.unpack_from("<H", b, 0x94)[0]) -
+              s16(struct.unpack_from("<H", a, 0x94)[0]))
+        ax, ay = abs(dx), abs(dy)
+        r = 4
+        if ax < ay:
+            a_true = True
+        else:
+            r = 6
+            if dx < 1:
+                r = 2
+                a_true = (-1 < dx)
+            else:
+                a_true = False
+        if a_true:
+            if ay < ax:
+                b_true = True
+            else:
+                r = 0
+                b_true = (dy < 1)
+            if b_true:
+                r = 4
+        return r
+
+    def set_unit_attack_direction(self):
+        # range de CHAR_DATA[cls*0x1a+4] (rd_s16 @0x5bd52); no-op sin gate.
+        cls = s16(struct.unpack_from("<H", self.u, 2)[0])
+        rng = s16(struct.unpack_from("<H", CHAR_DATA, cls * 0x1a + 4)[0])
+        if not self.attack_dir_gate:
+            return
+        d = self.dir               # el CLI escribe dir= en leader[0x97]
+        x = s8(self.dir_tbl[d * 2]) * 0x24 + self.px
+        y = s8(self.dir_tbl[d * 2 + 1]) * 0x24 + self.py
+        w, h = 0x36, 0x48
+        if d == 2 or d == 6:
+            w, h = h, w
+        x -= w >> 1
+        y -= h >> 1
+        found = self.search_close_target(self.u, x, y, w, h, 0)
+        if not found:
+            found = self.search_close_target(self.u, self.px, self.py,
+                                             rng, rng, 1)
+            if found:
+                self.u[0x97] = self.get_target_direction_u(self.u, found) & 0xff
+                self.dir = self.u[0x97]
+
+    def search_sword_unit_attack(self):
+        self.set_unit_attack_direction()
+        # setUnitStatus(u, 2) via hook: unit_set_status + linea STATUS.
+        if self.u[0x96] != 2:
+            self.wr16(0xac, 0)
+        self.u[0x96] = 2
+        self.lines.append("STATUS %d %d" % (self.u[0], 2))
+        self.set_combo()
+        self.qbyte = 0
+        self.sword_active = 1
+
     # --- dump identico al CLI ---
     def dump(self):
         self.lines.append("WCS %d" % self.wcs)
@@ -449,6 +558,7 @@ class ComboEnv:
         self.lines.append("FLAG64 %d" % self.flag64)
         self.lines.append("FLAG60 %d" % self.flag60)
         self.lines.append("QBYTE %d" % self.qbyte)
+        self.lines.append("SACT %d" % self.sword_active)
         self.lines.append("STATMODE %d" % self.statmode)
         if 0 <= s8(self.hero_idx) < HERO_N:
             ht = self.hero_tbl[s8(self.hero_idx)]
@@ -531,6 +641,26 @@ def check(name, fn, env, extra=None):
             cli_args.append("oa6=%d" % oa6)
         elif k == "idx":
             cli_args.append("idx=%d" % v)
+        elif k == "gate":
+            env.attack_dir_gate = v
+            cli_args.append("gate=%d" % v)
+        elif k == "a6":
+            struct.pack_into("<H", env.u, 0xa6, v & 0xffff)
+            cli_args.append("a6=%d" % v)
+        elif k == "ui":
+            for ue, up in v:
+                env.unit_index[ue] = up
+                cli_args.append("ui=%d:%d" % (ue, up))
+        elif k == "uc":
+            env.counts = list(v)
+            cli_args.append("uc=%d:%d" % tuple(v))
+        elif k == "uw":
+            for uu, uo, uval, uw2 in v:
+                if uw2 == 2:
+                    struct.pack_into("<H", env.units[uu], uo, uval & 0xffff)
+                else:
+                    env.units[uu][uo] = uval & 0xff
+                cli_args.append("u=%d:%d:%d:%d" % (uu, uo, uval, uw2))
     env.sync()
     expected = []
     if fn == "setcombo":
@@ -545,6 +675,8 @@ def check(name, fn, env, extra=None):
         env.common_act()
     elif fn == "hitweapon":
         env.hit_weapon_attack()
+    elif fn == "swa":
+        env.search_sword_unit_attack()
     elif fn == "movemap":
         env.move_map_sword(extra.get("dir", env.dir), extra["step"])
     elif fn == "movep":
@@ -922,6 +1054,94 @@ def main():
     e.want = 3
     e.dir = 3
     check("special_hero1_cidx3_dirigual", "special", e)
+
+    # 38-43. searchSwordUnitAttack @0x5bef0 (Fase 0, golden u56): espejo
+    #     de setUnitAttackDirection @0x5bd34 (range CHAR_DATA[cls*0x1a+4],
+    #     caja dir 0x36/0x48 con setHitNewPos @0x673e8, fallback rango
+    #     cuadrado con d <= range^2) + setUnitStatus(u,2) + setCombo +
+    #     sword_queue_byte=0 / sword_active=1 (0x89370/0x89a70).
+    rng0 = s16(struct.unpack_from("<H", CHAR_DATA, 4)[0])
+
+    # 38. gate 0 (fichero): setUnitAttackDirection no-op; dir sin cambio.
+    e = ComboEnv()
+    e.qbyte = 1
+    check("swa_gate0", "swa", e)
+
+    # 39. gate 1, enemigo DENTRO de la caja de dir 2 (0,-1): found por caja
+    #     -> dir sin cambio (el cambio de dir solo en el fallback).
+    e = ComboEnv()
+    e.dir = 2
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.counts = [1, 1]
+    check("swa_caja", "swa", e, {
+        "gate": 1,
+        "uc": (1, 1),
+        "ui": [(0x28, 1)],
+        "uw": [(1, 0, 1, 1), (1, 0x92, 200, 2), (1, 0x94, 150, 2)],
+    })
+
+    # 40. gate 1, caja vacia y enemigo solo en el fallback de rango
+    #     (rng clase 0 = 50): (189,200) queda fuera de la caja (y>180) y
+    #     dentro del cuadrado [164,214]^2; dir resultante 0 (dx=0, dy>0).
+    assert 180 < 189 + rng0 // 3 <= 189 + rng0 // 2 + 1
+    e = ComboEnv()
+    e.dir = 2
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.counts = [1, 1]
+    ey = 189 + rng0 // 3
+    check("swa_fallback", "swa", e, {
+        "gate": 1,
+        "uc": (1, 1),
+        "ui": [(0x28, 1)],
+        "uw": [(1, 0, 1, 1), (1, 0x92, 189, 2), (1, 0x94, ey, 2)],
+    })
+
+    # 41. fallback con cambio de dir: (200,200) fuera de la caja, en rango;
+    #     getTargetDirectionU (dx=11, dy=11) -> 6.
+    e = ComboEnv()
+    e.dir = 2
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.counts = [1, 1]
+    check("swa_fallback_dir6", "swa", e, {
+        "gate": 1,
+        "uc": (1, 1),
+        "ui": [(0x28, 1)],
+        "uw": [(1, 0, 1, 1), (1, 0x92, 200, 2), (1, 0x94, 200, 2)],
+    })
+
+    # 42. gate 1 sin enemigos: ni caja ni fallback encuentran; dir 2.
+    e = ComboEnv()
+    e.dir = 2
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    check("swa_sin_objetivo", "swa", e, {"gate": 1})
+
+    # 43. enemigo en caja pero status 4: se salta en ambas fases.
+    e = ComboEnv()
+    e.dir = 2
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.counts = [1, 1]
+    check("swa_muerto", "swa", e, {
+        "gate": 1,
+        "uc": (1, 1),
+        "ui": [(0x28, 1)],
+        "uw": [(1, 0, 1, 1), (1, 0x92, 200, 2), (1, 0x94, 150, 2),
+               (1, 0x96, 4, 1)],
+    })
+
+    # 44. lider con a6=1: la busqueda va sobre la lista NUESTRA
+    #     (unit_index base, counts[0]); unidad nuestra en caja.
+    e = ComboEnv()
+    e.dir = 2
+    e.dir_tbl = hexbuf(DIRT, DIR_N)
+    e.counts = [2, 0]
+    check("swa_a6_1", "swa", e, {
+        "a6": 1,
+        "gate": 1,
+        "uc": (2, 0),
+        "ui": [(1, 1)],
+        "uw": [(1, 0, 1, 1), (1, 0x92, 200, 2), (1, 0x94, 150, 2)],
+    })
+
 
     print("---")
     if FAILS:

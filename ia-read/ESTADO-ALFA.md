@@ -1,16 +1,23 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: Fase 0 - auditoria de las filas sin golden de COMBATE/
-SKILLS: 6 falsas PORTADAs corregidas a FALTANTE en SUBSISTEMAS.md
-(attackEnemyInCircle/Rect, createAttackEffect, resetGrenade,
-setCanUseSkillMap: hook declarado sin implementacion; warKeyFire:
-emulado parcial en rayapp, deuda M2b). Solo searchSwordUnitAttack
-@0x5bef0 esta implementada de verdad y sin golden -> golden en curso.
+Unidad actual: u56 COMPLETADA - golden de searchSwordUnitAttack
+@0x5bef0. Driver CLI `combo` op `swa` + flags gate=/uc=/ui=/u= en
+port/src/main.c (precedente u47-u49, ops de driver para goldens);
+espejo Python en tests/combo_test.py (7 casos nuevos 38-44, 44 en
+total): caja de ataque con setHitNewPos @0x673e8 (w=0x36/h=0x48
+intercambiadas si dir 2/6), fallback de rango cuadrado
+(CHAR_DATA[cls*0x1a+4], clase 0 = 50), getTargetDirectionU, y side
+effects: setUnitStatus(u,2) + setCombo + sword_queue_byte(0x89370)=0
++ sword_active(0x89a70)=1. Suite dorada: 0 FALLA. make all +
+make rayapp: 0 warnings. Matriz regenerada: 574 portadas, 354 con
+golden (COMBATE/SKILLS queda sin huecos de golden: 0).
 
-Siguiente: golden de searchSwordUnitAttack (u56); despues, hooks sin
-implementar = deuda del port (atacar los de mi carril: hooks de
-combat/zone); resto de subsistemas sin-golden: auditar estado real
-fila a fila como en COMBATE/SKILLS.
+Siguiente: Fase 0 - hooks sin implementar de mi carril (deuda del
+port, pseudocodigo en extracted/pdc/): attackEnemyInCircle @0x631bc,
+attackEnemyInRect @0x632e0, createAttackEffect @0x32fec,
+resetGrenade @0x4b9d8, setCanUseSkillMap @0x5f3e0. Despues auditar
+estado real fila a fila del resto de subsistemas sin-golden
+(UNIDADES 36, PAPERDOLL 20; LOOP 21 es del COORD).
 
 Bloqueos: ninguno. warKeyFire vive en rayapp.c (del COORD): el hueco
 queda anotado, no lo toco.

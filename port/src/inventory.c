@@ -3,6 +3,7 @@
 #include "gamedata.h"
 #include "question.h"        /* question_sort_flag 0x10673c (u110) */
 #include <string.h>          /* memcpy blx 0x1ad04 @0x62efa (u110) */
+#include <stdlib.h>          /* malloc blx 0x1acb0 / free bl 0x6bfc4 (u137) */
 
 unsigned char inven_main_max_size;      /* 0x123b48 */
 unsigned char inven_main_cur_size;      /* 0x123b49 */
@@ -1454,4 +1455,94 @@ int inven_move_item_stash_to_inven(int idx)
             inven_main_cur_size = b;            /* strb @0x6549a */
     }
     return 1;                                   /* @0x6549e */
+}
+
+/* gatherOverlapItem @0x65964..0x65a3c (ELF, Thumb, verificado con
+ * capstone; literales verificados desde halfwords crudos, GOT base
+ * 0x79eb4). u137:
+ *   r5 = n; n <= 0 -> return @0x65968-6a. entries = malloc(6*n) blx
+ *   0x1acb0 = MC_knlMalloc @0x65974; memset(entries, 0xff, 6*n) blx
+ *   0x1ad10 = memset @0x65980 (r1 = -1 via rsbs @0x65978-7c).
+ *   Fase 1 @0x65984-ce: para i en [0, n) con rec = arr + 0x6a*i (r2 +=
+ *   0x6a @0x659c4): id = (s16)ldrsh [rec] @0x65992; b5 = (s8)ITEM_DATA
+ *   [id*9+5] @0x65996-a4 (ITEM_DATA via GOT 0x792e0: literal W 0x13948
+ *   @0x65a3c + pc 0x65998 = 0x792e0); b5 != 0 -> saltar @0x659a6; b5 == 0
+ *   (apilable): e = entries + 6*(s16)r4 @0x659a8-b0; *(u16*)(e) = i
+ *   (r0 = (u16)i del cmp @0x659c8-ca; strh @0x659b2); *(u16*)(e+2) =
+ *   (u16)rec[0] (ldrh @0x659b4; strh @0x659ba); *(u16*)(e+4) = (u16)
+ *   rec[2] (ldrh @0x659bc; strh @0x659c0); r4 = (u16)(r4+1) @0x659b6-be.
+ *   r4 == 0 -> MC_knlFree bl 0x6bfc4 @0x65a34 y return @0x659d0-2.
+ *   Fase 2 @0x659d4-a2 (DESCENDENTE): r6 = (u16)(r4-1); [sp,#4] = -6*r4
+ *   (lsls/subs @0x659da-e0: r3 = r6 - 4*r6 = -3*r6, lsls #1 -> -6*r6,
+ *   subs #6 -> -6*(r6+1) = -6*r4); base = entries + 6*(s16)(r4-1)
+ *   @0x659e2-ee; bucle r5 = 0, -6, ..., -6*(r4-1) (subs #6 @0x659fc;
+ *   cmp r5,[sp,#4] bne @0x65a08-a): id = (s16)ldrsh [e+2] @0x659f4;
+ *   count = (s16)ldrsh [e+4] @0x659f8; idx = (s8)ldrb [e] @0x659fa-a0;
+ *   removeItemFromInvenUseIdx(id, count, idx) bl 0x62f88 @0x65a02 (opera
+ *   sobre la array de la CATEGORIA del id, no sobre arr, tal cual).
+ *   Fase 3 @0x65a0c-30 (ASCENDENTE): para k en [0, r4): id = (s16)e[2..3],
+ *   count = (s16)e[4..5]; putItemToInven(id, count, 0) bl 0x65178 @0x65a24
+ *   (r2 = 0 @0x65a22); r5 cuenta 1..r4 (adds #1 @0x65a14; cmp r3,r4 blt
+ *   @0x65a2e-30).
+ *   Cola @0x65a32-4: MC_knlFree(entries) bl 0x6bfc4; return.
+ *   Efecto neto: quita todos los apilables y los re-inserta para que
+ *   putItemToInven los fusione. */
+void inven_gather_overlap_item(unsigned char *arr, int n)
+{
+    unsigned char *ent;
+    const unsigned char *rec;
+    int i, r4, k;
+
+    if (n <= 0)                                 /* @0x65968-6a */
+        return;
+    ent = malloc((size_t)n * 6);                /* blx 0x1acb0 @0x65974 */
+    memset(ent, 0xff, (size_t)n * 6);           /* blx 0x1ad10 @0x65980 */
+    r4 = 0;                                     /* @0x65988 */
+    rec = arr;
+    for (i = 0; i != n; i++, rec += INVEN_RECORD_STRIDE) {
+        int id = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+        signed char b5 = (signed char)ITEM_DATA[id * 9 + 5];
+        unsigned short v;
+
+        if (b5 != 0)                            /* bne @0x659a6 */
+            continue;
+        {
+            unsigned char *e = ent +
+                (size_t)(short)r4 * 6;          /* @0x659a8-b0 */
+
+            e[0] = (unsigned char)i;            /* strh @0x659b2 */
+            e[1] = (unsigned char)(((unsigned)i >> 8) & 0xFF);
+            v = (unsigned short)((unsigned)rec[0] |
+                                 ((unsigned)rec[1] << 8));
+            e[2] = (unsigned char)v;            /* strh @0x659ba */
+            e[3] = (unsigned char)(v >> 8);
+            v = (unsigned short)((unsigned)rec[2] |
+                                 ((unsigned)rec[3] << 8));
+            e[4] = (unsigned char)v;            /* strh @0x659c0 */
+            e[5] = (unsigned char)(v >> 8);
+        }
+        r4 = (unsigned short)(r4 + 1);          /* @0x659b6-be */
+    }
+    if (r4 == 0) {                              /* @0x659d0-2 */
+        free(ent);                              /* bl 0x6bfc4 @0x65a34 */
+        return;
+    }
+    for (k = r4 - 1; k >= 0; k--) {             /* @0x659d4-a2 */
+        const unsigned char *e = ent + (size_t)k * 6;
+        int id = (short)((unsigned)e[2] | ((unsigned)e[3] << 8));
+        int count = (short)((unsigned)e[4] | ((unsigned)e[5] << 8));
+        int idx = (signed char)e[0];            /* @0x659fa-a0 */
+
+        inven_remove_item_use_idx(id, count, idx);
+                                                /* bl 0x62f88 @0x65a02 */
+    }
+    for (k = 0, rec = ent; k < r4; k++, rec += 6) {
+                                                /* @0x65a0c-30 */
+        int id = (short)((unsigned)rec[2] | ((unsigned)rec[3] << 8));
+        int count = (short)((unsigned)rec[4] |
+                            ((unsigned)rec[5] << 8));
+
+        inven_put_item(id, count, 0);           /* bl 0x65178 @0x65a24 */
+    }
+    free(ent);                                  /* bl 0x6bfc4 @0x65a34 */
 }

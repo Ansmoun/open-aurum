@@ -11,6 +11,7 @@
  *   inv_golden srm <idx> <count> <rec id:cnt>...
  *   inv_golden mvs <idx> <id> <cnt> <p12> <scount> <scur> <smax> <nrec> <rec id:cnt>...
  *   inv_golden mst <idx> <nrec> <rec id:cnt>...   (u136)
+ *   inv_golden gov <n> <rec id:cnt>...            (u137)
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -271,6 +272,63 @@ int main(int argc, char **argv)
         printf("%d %d %d %d", ret, inven_main_cur_size,
                inven_stuff_cur_size, inven_card_cur_size);
         for (i = 0; i < 4; i++) {
+            const unsigned char *r = &inven_main[i][0];
+
+            printf(" %d:%d",
+                   (short)((unsigned)r[0] | ((unsigned)r[1] << 8)),
+                   (unsigned)r[2] | ((unsigned)r[3] << 8));
+        }
+        for (i = 0; i < 4; i++) {
+            const unsigned char *r = &inven_stuff[i][0];
+
+            printf(" %d:%d",
+                   (short)((unsigned)r[0] | ((unsigned)r[1] << 8)),
+                   (unsigned)r[2] | ((unsigned)r[3] << 8));
+        }
+        for (i = 0; i < 4; i++) {
+            const unsigned char *r = &inven_card[i][0];
+
+            printf(" %d:%d",
+                   (short)((unsigned)r[0] | ((unsigned)r[1] << 8)),
+                   (unsigned)r[2] | ((unsigned)r[3] << 8));
+        }
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "gov")) {
+        /* gov <n> <rec id:cnt>...  (u137: gatherOverlapItem @0x65964
+         * sobre inven_main). stuff/card sembrados como en mst. Imprime
+         * curs 3 + 6 recs main + 4 stuff + 4 card. */
+        int n = atoi(argv[2]);
+        int i;
+
+        if (argc < 3 + n) {
+            fprintf(stderr, "uso insuficiente\n");
+            return 2;
+        }
+        seed(0, 10, n, 0, 0, 0);
+        for (i = 0; i < n; i++) {
+            int rid = 0, rcnt = 0;
+
+            if (sscanf(argv[3 + i], "%d:%d", &rid, &rcnt) != 2)
+                return 2;
+            inven_main[i][0] = (unsigned char)(rid & 0xFF);
+            inven_main[i][1] = (unsigned char)((rid >> 8) & 0xFF);
+            inven_main[i][2] = (unsigned char)(rcnt & 0xFF);
+            inven_main[i][3] = (unsigned char)((rcnt >> 8) & 0xFF);
+        }
+        seed(1, 10, 2, 0, 0, 0);
+        inven_stuff[0][0] = 713 & 0xFF; inven_stuff[0][1] = 713 >> 8;
+        inven_stuff[0][2] = 2;          inven_stuff[0][3] = 0;
+        inven_stuff[1][0] = 700 & 0xFF; inven_stuff[1][1] = 700 >> 8;
+        inven_stuff[1][2] = 1;          inven_stuff[1][3] = 0;
+        seed(2, 10, 1, 0, 0, 0);
+        inven_card[0][0] = 644 & 0xFF;  inven_card[0][1] = 644 >> 8;
+        inven_card[0][2] = 1;           inven_card[0][3] = 0;
+        inven_gather_overlap_item(&inven_main[0][0], n);
+        printf("%d %d %d", inven_main_cur_size,
+               inven_stuff_cur_size, inven_card_cur_size);
+        for (i = 0; i < 6; i++) {
             const unsigned char *r = &inven_main[i][0];
 
             printf(" %d:%d",

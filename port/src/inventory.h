@@ -304,4 +304,17 @@ int inven_move_item_inven_to_stash(const unsigned char *arr, int idx);
  * setItemLevel @0x73bb0 (PENDIENTE, no-op); goldens ids no-weapon. */
 int inven_move_item_stash_to_inven(int idx);
 
+/* gatherOverlapItem @0x65964..0x65a3c (u137): arr = array de records
+ * 0x6a, n = numero de records. n <= 0 -> return @0x65968-6a. entries =
+ * malloc(6*n) blx 0x1acb0 @0x65974 + memset 0xff blx 0x1ad10 @0x65980.
+ * Fase 1 @0x65984-ce: recolecta los records con b5 = (s8)ITEM_DATA
+ * [id*9+5] == 0 en entries de 6 bytes (idx u16, id u16, count u16);
+ * r4 = numero recolectado. r4 == 0 -> MC_knlFree bl 0x6bfc4 @0x65a34 y
+ * return. Fase 2 @0x659d4-a2 DESCENDENTE: removeItemFromInvenUseIdx(id,
+ * count, idx) bl 0x62f88 @0x65a02 (opera sobre la array de la CATEGORIA
+ * del id, no sobre arr). Fase 3 @0x65a0c-30 ASCENDENTE: putItemToInven
+ * (id, count, 0) bl 0x65178 @0x65a24. Cola: MC_knlFree. Efecto neto:
+ * quita los apilables y los re-inserta para fusionarlos. */
+void inven_gather_overlap_item(unsigned char *arr, int n);
+
 #endif

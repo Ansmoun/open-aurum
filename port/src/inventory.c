@@ -1355,3 +1355,103 @@ int inven_move_item_inven_to_stash(const unsigned char *arr, int idx)
         }
     }
 }
+
+/* moveItemStashToInven @0x6537c..0x654dc (ELF, Thumb, verificado con
+ * capstone; literales verificados desde halfwords crudos, GOT base
+ * 0x79eb4). u136:
+ *   rec = stash(0x11ebc4) + 0x6a*idx (muls r2,r0,#0x6a @0x65386; adds
+ *   r3,r2,r3 @0x6538e; str [sp,#8] @0x65390); *0x10ea58 = rec (str @0x65398,
+ *   GOT 0x79624) — ANTES de los gates; id = (u16)ldrh [rec] @0x6539a;
+ *   count = (u16)ldrh [rec,#2] -> [sp] @0x6539c-a0.
+ *   idx < 0 -> 0 (cmp r0,r5=0 / bge @0x653a2-6; r5 = 0 inicial @0x6538c).
+ *   id = (s16)r6 (lsls/asrs @0x653a8-aa); r5 = 1 @0x653ac; id < 0 -> 1
+ *   (cmp/bge @0x653ae-b2).
+ *   cat = getItemInvenType(id) bl 0x62930 @0x653b6 -> r7 (ITEM_DATA[id*9]
+ *   via GOT 0x792e0, tabla @0x779e8). Switch r7: ==1 @0x653bc->0x653de
+ *   (A=byte 0x122e06 via GOT 0x794a8, B=0x122e07 via 0x794ac,
+ *   P=arr 0x122e08 via 0x7961c); ==2 @0x653c0->0x653f2 (A=0x120644 via
+ *   0x79310, B=0x120645 via 0x794b0, P=0x120646 via 0x79314); r5 = 0
+ *   @0x653c4 y r7 != 0 -> 0 @0x653c6-8; ==0 @0x653ca (A=0x123b48 via
+ *   0x792f8, B=0x123b49 via 0x792e4, P=0x123b4a via 0x792e8). Triplos
+ *   identicos a inven_pick (u- port).
+ *   Comun @0x65404: [sp,#4] = P; r0 = id; r5 = 0 @0x65408; count = (s16)
+ *   ([sp] sx @0x6540c-14); bl checkFullInven 0x65074 @0x65416; != 2 -> 0
+ *   (cmp/bne @0x6541a-1c).
+ *   b5 = (s8)ITEM_DATA[id*9+5] @0x6541e-2e (r3 = id*8+id @0x65422-6).
+ *   b5 == 0 (apilable) @0x65432: r2 = 0; bl putItemToInven 0x65178
+ *   @0x65438 (id, count, 0); rsbs r5,r0,#0 + adcs r5,r0 @0x6543c-3e ->
+ *   r5 = (ret == 0); return r5 (0 o 1) @0x654a0-a4.
+ *   b5 != 0 @0x65442: empty = fn_627ae(P, (s8)A) bl 0x627ae @0x6544a
+ *   (r0 = [sp,#4], r1 = (s8)[sp,#0xc]); < 0 -> 0 (cmp/blt @0x6544e-50);
+ *   r5 = 0x6a*empty @0x65452-6; dest = P + 0x6a*empty @0x65458-5c;
+ *   item_set(dest, id, (s8)(*0x10ea58)[0x12]) bl 0x64230 @0x65468
+ *   (r3 = [r2] con r2 = [sp,#0x14] = &0x10ea58, ldrsb +0x12 @0x6545e-66);
+ *   memcpy(dest, rec, 0x6a) blx PLT 0x1ad04 @0x65472 — SOBREESCRIBE el
+ *   record completo (el setItem queda tapado, tal cual u135);
+ *   b = (u8)(B + 1) @0x65476-7c; switch r7 @0x6547e-9c: 1 -> *0x122e07 = b
+ *   (strb @0x65494), 2 -> *0x120645 = b (@0x6549c), 0 -> *0x123b49 = b
+ *   (@0x6549a via literal @0x654b8), otro (3) -> sin incrementar
+ *   @0x65486-8; r5 = 1 @0x6549e; return 1. */
+int inven_move_item_stash_to_inven(int idx)
+{
+    unsigned char *stash = &inven_unk_11ebc4[0][0];
+    unsigned char *rec = stash + (size_t)idx * INVEN_RECORD_STRIDE;
+    unsigned char *max, *cur, *arr;
+    int id, count, cat, b5, empty, ret;
+
+    inven_sel_rec_10ea58 = rec;                 /* str @0x65398 */
+    id = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+    count = (short)((unsigned)rec[2] | ((unsigned)rec[3] << 8));
+    if (idx < 0)                                /* @0x653a2-6 */
+        return 0;
+    if (id < 0)                                 /* @0x653ae-b2 */
+        return 1;
+    cat = inven_get_item_inven_type(id);        /* bl 0x62930 @0x653b6 */
+    if (cat == 1) {
+        max = &inven_stuff_max_size;            /* GOT 0x794a8 */
+        cur = &inven_stuff_cur_size;            /* GOT 0x794ac */
+        arr = &inven_stuff[0][0];               /* GOT 0x7961c */
+    } else if (cat == 2) {
+        max = &inven_card_max_size;             /* GOT 0x79310 */
+        cur = &inven_card_cur_size;             /* GOT 0x794b0 */
+        arr = &inven_card[0][0];                /* GOT 0x79314 */
+    } else if (cat == 0) {
+        max = &inven_main_max_size;             /* GOT 0x792f8 */
+        cur = &inven_main_cur_size;             /* GOT 0x792e4 */
+        arr = &inven_main[0][0];                /* GOT 0x792e8 */
+    } else {
+        return 0;                               /* r5 = 0 @0x653c4-8 */
+    }
+    if (inven_check_full(id, count) != 2)       /* bl 0x65074 @0x65416 */
+        return 0;
+    b5 = (signed char)ITEM_DATA[id * 9 + 5];    /* @0x6541e-2e */
+    if (b5 == 0) {                              /* bne 0x65442 @0x65430 */
+        ret = inven_put_item(id, count, 0);     /* bl 0x65178 @0x65438 */
+        return ret == 0 ? 1 : 0;                /* rsbs/adcs @0x6543c-3e */
+    }
+    empty = inven_find_empty(arr, (signed char)*max);
+                                                /* bl 0x627ae @0x6544a */
+    if (empty < 0)                              /* cmp/blt @0x6544e-50 */
+        return 0;
+    {
+        unsigned char *dest = arr +
+            (size_t)empty * INVEN_RECORD_STRIDE;
+
+        item_set(dest, id,
+                 (signed char)inven_sel_rec_10ea58[0x12]);
+                                                /* bl 0x64230 @0x65468 */
+        memcpy(dest, rec, INVEN_RECORD_STRIDE); /* blx 0x1ad04 @0x65472 */
+    }
+    {
+        unsigned char b = (unsigned char)(*cur + 1);
+                                                /* @0x65476-7c */
+
+        if (cat == 1)
+            inven_stuff_cur_size = b;           /* strb @0x65494 */
+        else if (cat == 2)
+            inven_card_cur_size = b;            /* strb @0x6549c */
+        else if (cat == 0)
+            inven_main_cur_size = b;            /* strb @0x6549a */
+    }
+    return 1;                                   /* @0x6549e */
+}

@@ -10,6 +10,7 @@
  *   inv_golden sfull <id> <n> <count> <cur> <cap> <nfmain> <mainid>
  *   inv_golden srm <idx> <count> <rec id:cnt>...
  *   inv_golden mvs <idx> <id> <cnt> <p12> <scount> <scur> <smax> <nrec> <rec id:cnt>...
+ *   inv_golden mst <idx> <nrec> <rec id:cnt>...   (u136)
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -205,6 +206,86 @@ int main(int argc, char **argv)
         printf("%d %d", i, inven_unk_11ebc3_cur);
         for (i = 0; i < 10; i++) {
             const unsigned char *r = &inven_unk_11ebc4[i][0];
+
+            printf(" %d:%d",
+                   (short)((unsigned)r[0] | ((unsigned)r[1] << 8)),
+                   (unsigned)r[2] | ((unsigned)r[3] << 8));
+        }
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "mst")) {
+        /* mst <idx> <nrec> <rec id:cnt>...  (u136: moveItemStashToInven
+         * @0x6537c). Siembra el stash (vacios id 0xffff + recs al frente)
+         * y las tres categorias con estado fijo:
+         *   main : max 10, cur 3, recs [(700:2), 0xffff, (713:1)]
+         *   stuff: max 10, cur 3, recs [(713:2), (700:1), 0xffff]
+         *   card : max 10, cur 3, recs [(644:1), 0xffff, (706:1)]
+         * Imprime ret, c0cur c1cur c2cur, 4 recs de cada cat. */
+        int idx = atoi(argv[2]);
+        int nrec = atoi(argv[3]);
+        int i;
+        int ret;
+
+        if (argc < 4 + nrec) {
+            fprintf(stderr, "uso insuficiente\n");
+            return 2;
+        }
+        memset(&inven_unk_11ebc4[0][0], 0,
+               (size_t)64 * INVEN_RECORD_STRIDE);
+        for (i = 0; i < 64; i++) {
+            inven_unk_11ebc4[i][0] = 0xFF;
+            inven_unk_11ebc4[i][1] = 0xFF;
+        }
+        inven_unk_11ebc2_count = (unsigned char)(nrec > 0 ? nrec : 1);
+        inven_unk_11ebc3_cur = (unsigned char)(nrec > 0 ? nrec : 1);
+        for (i = 0; i < nrec; i++) {
+            int rid = 0, rcnt = 0;
+
+            if (sscanf(argv[4 + i], "%d:%d", &rid, &rcnt) != 2)
+                return 2;
+            inven_unk_11ebc4[i][0] = (unsigned char)(rid & 0xFF);
+            inven_unk_11ebc4[i][1] = (unsigned char)((rid >> 8) & 0xFF);
+            inven_unk_11ebc4[i][2] = (unsigned char)(rcnt & 0xFF);
+            inven_unk_11ebc4[i][3] = (unsigned char)((rcnt >> 8) & 0xFF);
+        }
+        seed(0, 10, 3, 0, 0, 0);
+        inven_main[0][0] = 700 & 0xFF;  inven_main[0][1] = 700 >> 8;
+        inven_main[0][2] = 2;           inven_main[0][3] = 0;
+        inven_main[1][0] = 0xFF;        inven_main[1][1] = 0xFF;
+        inven_main[2][0] = 713 & 0xFF;  inven_main[2][1] = 713 >> 8;
+        inven_main[2][2] = 1;           inven_main[2][3] = 0;
+        seed(1, 10, 3, 0, 0, 0);
+        inven_stuff[0][0] = 713 & 0xFF; inven_stuff[0][1] = 713 >> 8;
+        inven_stuff[0][2] = 2;          inven_stuff[0][3] = 0;
+        inven_stuff[1][0] = 700 & 0xFF; inven_stuff[1][1] = 700 >> 8;
+        inven_stuff[1][2] = 1;          inven_stuff[1][3] = 0;
+        inven_stuff[2][0] = 0xFF;       inven_stuff[2][1] = 0xFF;
+        seed(2, 10, 3, 0, 0, 0);
+        inven_card[0][0] = 644 & 0xFF;  inven_card[0][1] = 644 >> 8;
+        inven_card[0][2] = 1;           inven_card[0][3] = 0;
+        inven_card[1][0] = 0xFF;        inven_card[1][1] = 0xFF;
+        inven_card[2][0] = 706 & 0xFF;  inven_card[2][1] = 706 >> 8;
+        inven_card[2][2] = 1;           inven_card[2][3] = 0;
+        ret = inven_move_item_stash_to_inven(idx);
+        printf("%d %d %d %d", ret, inven_main_cur_size,
+               inven_stuff_cur_size, inven_card_cur_size);
+        for (i = 0; i < 4; i++) {
+            const unsigned char *r = &inven_main[i][0];
+
+            printf(" %d:%d",
+                   (short)((unsigned)r[0] | ((unsigned)r[1] << 8)),
+                   (unsigned)r[2] | ((unsigned)r[3] << 8));
+        }
+        for (i = 0; i < 4; i++) {
+            const unsigned char *r = &inven_stuff[i][0];
+
+            printf(" %d:%d",
+                   (short)((unsigned)r[0] | ((unsigned)r[1] << 8)),
+                   (unsigned)r[2] | ((unsigned)r[3] << 8));
+        }
+        for (i = 0; i < 4; i++) {
+            const unsigned char *r = &inven_card[i][0];
 
             printf(" %d:%d",
                    (short)((unsigned)r[0] | ((unsigned)r[1] << 8)),

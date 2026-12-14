@@ -287,4 +287,21 @@ extern unsigned char *inven_sel_rec_10ea58;     /* 0x10ea58 */
  * @0x73bb0 (PENDIENTE, no-op en el port); goldens con ids no-weapon. */
 int inven_move_item_inven_to_stash(const unsigned char *arr, int idx);
 
+/* moveItemStashToInven @0x6537c..0x654dc (u136): inverso de la anterior.
+ * rec = stash + 0x6a*idx; *0x10ea58 = rec @0x65398 ANTES de los gates;
+ * id = (s16)rec[0], count = (s16)rec[2] @0x6539a-a0; idx < 0 -> 0
+ * @0x653a2-6; id < 0 -> 1 @0x653ae-b2; cat = getItemInvenType bl 0x62930
+ * @0x653b6; cat 1 -> (max 0x122e06, cur 0x122e07, arr 0x122e08), cat 2 ->
+ * (0x120644/0x120645/0x120646), cat 0 -> (0x123b48/0x123b49/0x123b4a);
+ * otro -> 0 @0x653c6-8. checkFullInven bl 0x65074 @0x65416 != 2 -> 0.
+ * b5 = (s8)ITEM_DATA[id*9+5] @0x6541e-2e: b5 == 0 -> ret = putItemToInven
+ * (id, count, 0) bl 0x65178 @0x65438 y return (ret == 0) (rsbs/adcs
+ * @0x6543c-3e); b5 != 0 -> empty = fn_627ae(arr, (s8)max) bl 0x627ae
+ * @0x6544a, < 0 -> 0; setItem(rec[empty], id, (s8)(*0x10ea58)[0x12]) bl
+ * 0x64230 @0x65468; memcpy(rec[empty], rec_stash, 0x6a) blx PLT 0x1ad04
+ * @0x65472 SOBREESCRIBE; *cur = (u8)(*cur + 1) @0x65476-9c solo en la cat
+ * elegida (0/1/2); return 1 @0x6549e. DESVIO: setItem weapon llama
+ * setItemLevel @0x73bb0 (PENDIENTE, no-op); goldens ids no-weapon. */
+int inven_move_item_stash_to_inven(int idx);
+
 #endif

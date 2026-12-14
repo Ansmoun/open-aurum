@@ -1546,3 +1546,35 @@ void inven_gather_overlap_item(unsigned char *arr, int n)
     }
     free(ent);                                  /* bl 0x6bfc4 @0x65a34 */
 }
+
+/* --- u139: itemUseFirstIdx @ELF 0x65344..0x6537a ------------------- *
+ * r0 = arr (base de records 0x6a), r1 = count, r2 = id buscado.
+ *   Prologo @0x65344-4e: r4 = 0 (desplazamiento negativo acumulado),
+ *   r6 = 0x6a*r1 (muls @0x6534c), r3 = 0 (contador k), b 0x6536a (el
+ *   bucle es while, chequea condicion ANTES de la 1a iteracion).
+ *   Cuerpo @0x65350-8: r4 -= 0x6a; rec = arr + 0x6a*r1 + r4, es decir
+ *   el record de indice count-1-k (barrido DESCENDENTE); rid =
+ *   (s16)ldrsh [rec] @0x65354; si rid == r2 @0x65356-8: r1 -= 1
+ *   @0x6535a, ret = (u8)(r1 - k) @0x6535c-60 y return (s8)ret via
+ *   lsls 24/asrs 24 @0x65374-6 -> devuelve el INDICE del record
+ *   encontrado (el de id igual mas cercano al final).
+ *   No match: k = (u8)(k+1) @0x65364-8; condicion @0x6536a-70:
+ *   (s8)k < r1 (count) -> otra vuelta; agotado -> r3 = 0xff
+ *   @0x65372 y return -1 @0x65374-6. Sin llamadas ni globals: pura. */
+int inven_item_use_first_idx(const unsigned char *arr, int count, int id)
+{
+    int k;
+
+    for (k = 0; (signed char)k < count; k++) {  /* @0x6536a-70 */
+        const unsigned char *rec = arr +
+            (size_t)(count - 1 - k) * INVEN_RECORD_STRIDE;
+        int rid = (short)((unsigned)rec[0] |
+                          ((unsigned)rec[1] << 8));
+
+        if (rid == id) {                        /* @0x65356-8 */
+            return (signed char)(unsigned char)
+                (count - 1 - k);                /* @0x6535a-62 */
+        }
+    }
+    return -1;                                  /* @0x65372-6 */
+}

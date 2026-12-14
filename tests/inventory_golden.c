@@ -12,6 +12,7 @@
  *   inv_golden mvs <idx> <id> <cnt> <p12> <scount> <scur> <smax> <nrec> <rec id:cnt>...
  *   inv_golden mst <idx> <nrec> <rec id:cnt>...   (u136)
  *   inv_golden gov <n> <rec id:cnt>...            (u137)
+ *   inv_golden ufi <count> <id> <rec id:cnt>...   (u139)
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -350,6 +351,32 @@ int main(int argc, char **argv)
                    (unsigned)r[2] | ((unsigned)r[3] << 8));
         }
         printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "ufi")) {
+        /* ufi <count> <id> <rec id:cnt>...  (u139: itemUseFirstIdx
+         * @0x65344 sobre inven_main). Imprime el indice devuelto. */
+        int n = atoi(argv[2]);
+        int target = atoi(argv[3]);
+        int i;
+
+        if (argc < 4 + n) {
+            fprintf(stderr, "uso insuficiente\n");
+            return 2;
+        }
+        seed(0, 10, n, 0, 0, 0);
+        for (i = 0; i < n; i++) {
+            int rid = 0, rcnt = 0;
+
+            if (sscanf(argv[4 + i], "%d:%d", &rid, &rcnt) != 2)
+                return 2;
+            inven_main[i][0] = (unsigned char)(rid & 0xFF);
+            inven_main[i][1] = (unsigned char)((rid >> 8) & 0xFF);
+            inven_main[i][2] = (unsigned char)(rcnt & 0xFF);
+            inven_main[i][3] = (unsigned char)((rcnt >> 8) & 0xFF);
+        }
+        printf("%d\n",
+               inven_item_use_first_idx(&inven_main[0][0], n, target));
         return 0;
     }
     if (!strcmp(argv[1], "type")) {

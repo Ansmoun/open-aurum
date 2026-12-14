@@ -317,4 +317,14 @@ int inven_move_item_stash_to_inven(int idx);
  * quita los apilables y los re-inserta para fusionarlos. */
 void inven_gather_overlap_item(unsigned char *arr, int n);
 
+/* u139: itemUseFirstIdx @ELF 0x65344..0x6537a. r0 = arr (base de
+ * records 0x6a), r1 = count, r2 = id buscado. Barrido DESCENDENTE de
+ * arr[count-1] hacia arr[0] (r4 -= 0x6a desde 0x6a*r1 @0x65350-4):
+ * rid = (s16)rec[0] @0x65354; al primer rid == id @0x65356-8 devuelve
+ * (s8)(u8)(count-1-k) @0x6535c-62 (el INDICE del record hallado, el
+ * de id igual mas cercano al final); bucle while con condicion
+ * (s8)k < count ANTES de iterar @0x6536a-70; agotado -> -1 (r3=0xff
+ * @0x65372, sign-extend @0x65374-6). Sin llamadas ni globals. */
+int inven_item_use_first_idx(const unsigned char *arr, int count, int id);
+
 #endif

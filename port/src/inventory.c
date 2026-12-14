@@ -1029,3 +1029,149 @@ int inven_get_item_use_data_idx(int id)
     }
     return -1;                          /* movs r3,#0xff @0x63142 */
 }
+
+/* ---- stash @0x11ebc2/0x11ebc3/0x11ebc4 + stack max @0x11c934 (u134) -- */
+
+unsigned char inven_unk_11ebc2_count;   /* 0x11ebc2 (GOT 0x79828) */
+
+/* Tamano maximo de pila (u16). initGamePlaying @0x5388e-96: ldr r1,[pc]
+ * -> W 0xfffff6f8 @pool 0x53a98 -> GOT 0x795ac -> 0x11c934; strh r0 con
+ * r0 = 0x32 @0x53896 (init 50). runResult @0x27092-b0 lo lee para
+ * clampear apilado: si count + qty > (s16)*0x11c934 -> qty =
+ * *0x11c934 - count. checkFullStashInven lo usa como divisor. */
+unsigned short inven_stack_max_11c934 = 0x32;   /* 0x11c934 (GOT 0x795ac) */
+
+/* searchItemFromStash @ELF 0x65708..0x65750 (Thumb, verificado con
+ * capstone y literales crudos; SUBSISTEMAS fila 0x65708 FALTANTE).
+ * push {r4-r6,lr}. r6 = (s8)*0x11ebc2: ldr r3,[pc,#0x3c] -> W 0x14116
+ * @pool 0x65748; add r3,pc @0x6570e (pc = 0x65712) = 0x79828; ldr r3
+ * -> 0x11ebc2; ldrb + lsls/asrs #0x18 @0x65712-1c. r4 = *(GOT 0x7977c)
+ * = 0x11ebc4: W 0x14060 @pool 0x6574c + pc 0x6571c @0x65718. Loop
+ * (entrada b 0x6573a): check (s8)i < (s8)count @0x6573a-40 (lsls/asrs
+ * r2 #0x18; cmp r1,r6); cuerpo: r1 = ldrh [r3] (id u16 del record) +
+ * extension (s16) @0x65728-2c; r5 = i; r3 += 0x6a; i += 1 @0x65724-2a;
+ * cmp r1, id @0x6572e; match -> return r4 + 0x6a*r5 (muls r0,r5,#0x6a
+ * @0x65732-6, word completo); agotado -> movs r0,#0 @0x65742. */
+const unsigned char *inven_search_item_from_stash(int id)
+{
+    const unsigned char *arr = &inven_unk_11ebc4[0][0];
+    signed char count = (signed char)inven_unk_11ebc2_count;
+    int i;
+
+    for (i = 0; (signed char)i < count; i++) {  /* @0x6573a-40 */
+        const unsigned char *rec = arr + (size_t)i * INVEN_RECORD_STRIDE;
+        short rid = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+
+        if (rid == (short)id)           /* cmp r1,r0 @0x6572e */
+            return arr + (size_t)i * INVEN_RECORD_STRIDE;
+    }
+    return 0;                           /* movs r0,#0 @0x65742 */
+}
+
+/* checkFullStashInven @ELF 0x65644..0x65708 (Thumb, verificado con
+ * capstone y literales crudos; SUBSISTEMAS fila 0x65644 FALTANTE).
+ * push {r4-r7,lr}; sub sp,#0x14. GOT base r5: ldr r5,[pc,#0xa8] -> W
+ * 0x14864 @pool 0x656f0 + add r5,pc @0x6564c (pc = 0x65650) = 0x79eb4.
+ * ITEM_DATA = *(GOT 0x792e0): W 0xfffff42c @pool 0x656f4; b5 = (s8)
+ * ITEM_DATA[id*9+5] @0x65650-66 (ldrb [r3,#5] + lsls/asrs #0x18).
+ * ptr 0x11ebc3 -> [sp,#4]: W 0xfffff9d8 @pool 0x656f8 @0x65662; ptr
+ * 0x11ebc2 -> [sp,#0xc]: W 0xfffff974 @pool 0x656fc @0x6566a.
+ * b5 != 0 -> 0x656d4 (bne @0x6566c): a = (s8)*0x11ebc3 (ldrsb
+ * @0x656da), b = (s8)*0x11ebc2 (ldrsb @0x656de); idioma de comparacion
+ * con signo @0x656e0-e8: asrs r0,a,#31 + lsrs r1,b,#31 + cmp a,b +
+ * adcs r0,r1 + adds r0,#2 -> r0 = 2 + (a<0) + (b<0) + carry, con
+ * carry = (u32)a >= (u32)b (a == b -> carry 1 -> 3).
+ * b5 == 0: ptr 0x11c934 -> [sp,#8]: W 0xfffff6f8 @pool 0x65700
+ * @0x6566e-72 (GOT 0x795ac); cap0 = ldrh [r3] @0x65674; bl
+ * searchItemFromInven 0x6295c @0x65676 (r0 = id); r0 == 0 -> r5 =
+ * (s16)cap0 (lsls/asrs @0x6567e-80); r0 != 0 -> 0x65684: r0 = *(GOT
+ * 0x7977c) = 0x11ebc4 (W 0xfffff8c8 @pool 0x65704), r1 = (s8)*0x11ebc3
+ * (ldrsb @0x6568c), r2 = id; bl getItemTotalCount 0x65018 @0x65690;
+ * r0 (resultado) NUNCA se lee en el ASM; r5 = ldrsh [0x11c934]
+ * @0x65694-8. Division: r1 = r5, r0 = n; blx __divsi3 0x6e9b8
+ * @0x6569e (q = n/r5, trunc); blx __aeabi_idivmod 0x6ea94 @0x656a8 (r1
+ * = resto); r4 = (u8)q (lsls/lsrs @0x656a4/ac); resto != 0 -> r4 =
+ * (u8)(q+1) @0x656b2-b6; r4 = (s8)r4 (lsls/asrs @0x656bc-c2); r4 =
+ * (s8)*0x11ebc3 + r4 (ldrsb @0x656be + adds @0x656c4); return
+ * (s8)*0x11ebc2 >= ... : cmp r4,r3 (b = (s8)*0x11ebc2, ldrsb
+ * @0x656c8); bgt @0x656ce -> movs r0,#3 @0x656ca; si no movs r0,#2
+ * @0x656d0. */
+int inven_check_full_stash(int id, int n)
+{
+    unsigned char *curp = &inven_unk_11ebc3_cur;    /* [sp,#4] @0x65662 */
+    unsigned char *cntp = &inven_unk_11ebc2_count;  /* [sp,#0xc] @0x6566a */
+    signed char b5 = (signed char)ITEM_DATA[id * 9 + 5];
+
+    if (b5 != 0) {                          /* bne 0x656d4 @0x6566c */
+        int a = (signed char)*curp;         /* ldrsb @0x656da */
+        int b = (signed char)*cntp;         /* ldrsb @0x656de */
+
+        return 2 + (a < 0) + (b < 0) +
+               ((unsigned int)a >= (unsigned int)b);
+    }
+    unsigned cap0 = inven_stack_max_11c934; /* ldrh @0x65674 */
+    short cap;
+
+    if (inven_search_item_from_inven(id) != 0) {    /* bl 0x6295c @0x65676 */
+        (void)inven_get_item_total_count(&inven_unk_11ebc4[0][0],
+                                         (signed char)*curp, id);
+                                            /* bl 0x65018 @0x65690;
+                                             * r0 descartado en el ASM */
+    }
+    cap = (short)cap0;                      /* ldrsh/lsls+asrs @0x6567e-80
+                                             * y @0x65698 */
+    {
+        int q = n / cap;                    /* blx 0x6e9b8 @0x6569e */
+        int rem = n - q * cap;              /* blx 0x6ea94 @0x656a8 */
+        int r4 = (unsigned char)q;          /* lsls/lsrs @0x656a4/ac */
+        int total;
+
+        if (rem != 0)                       /* lsls/beq @0x656ae-b0 */
+            r4 = (unsigned char)(q + 1);    /* adds/lsls/lsrs @0x656b2-b6 */
+        r4 = (signed char)r4;               /* lsls/asrs @0x656bc-c2 */
+        total = (signed char)*curp + r4;    /* ldrsb + adds @0x656be-c4 */
+        if (total > (signed char)*cntp)     /* cmp/bgt @0x656cc-ce */
+            return 3;                       /* movs r0,#3 @0x656ca */
+        return 2;                           /* movs r0,#2 @0x656d0 */
+    }
+}
+
+/* removeStashItem @ELF 0x627d8..0x62840 (Thumb, size 104 en symtab;
+ * verificado con capstone y literales crudos; SUBSISTEMAS fila 0x627d8
+ * FALTANTE). push {r0-r2,r4-r7,lr} (alloca 12). GOT base r4: ldr r4,
+ * [pc,#0x50] -> W 0x176ca @pool 0x62834 + add r4,pc @0x627e6 (pc =
+ * 0x627ea) = 0x79eb4. [sp,#4] = 0x6a*idx (muls @0x627da-e0); r7 = idx.
+ * Control ANTES del cuerpo (b 0x62802): ip = idx + n (r6, empieza 0);
+ * r3 = *0x11ebc3 (ldrb @0x6280e); cmp ip, (s8)r3 - 1 (lsls/asrs
+ * @0x62810-12, subs @0x62814); blt 0x627ee -> cuerpo con r5 = 0x6a*(n+1)
+ * (r5 += 0x6a @0x6280c antes de volver): r1 = *(GOT 0x7977c) = 0x11ebc4
+ * (W 0xfffff8c8 @pool 0x62838) + [sp,#4] + r5 @0x627ee-f8; r0 = r1 -
+ * 0x6a @0x627fa-fc; blx memcpy 0x1ad04 @0x627fe (GOT 0x79ee4 = memcpy;
+ * 0x1ad10 = free) -> rec[idx+n] = rec[idx+n+1] (0x6a bytes). Cola
+ * @0x6281a-2e: si (s8)*0x11ebc3 > 0 (cmp/ble) -> r2 = (s8)*0x11ebc3 - 1
+ * (del ultimo pase de control), *(u16*)(0x11ebc4 + 0x6a*r2) = 0xffff
+ * (strh r4=-1 @0x6282a; SOLO el id, el count del record conserva su
+ * valor); strb con r3 = byte crudo - 1 @0x6282c-e (*0x11ebc3 =
+ * (u8)(byte-1); con byte 0 -> 0xff). Sin callers BL directos en
+ * 0x10000..0x77a00 (llegan via blx/veneer). */
+void inven_remove_stash_item(int idx)
+{
+    unsigned char *arr = &inven_unk_11ebc4[0][0];   /* *(GOT 0x7977c) */
+    unsigned char *curp = &inven_unk_11ebc3_cur;    /* *(GOT 0x7988c) */
+    int n = 0;
+
+    while (idx + n < (signed char)*curp - 1) {      /* @0x62802-18 */
+        memcpy(arr + (size_t)(idx + n) * INVEN_RECORD_STRIDE,
+               arr + (size_t)(idx + n + 1) * INVEN_RECORD_STRIDE,
+               INVEN_RECORD_STRIDE);        /* blx 0x1ad04 @0x627fe */
+        n++;                                /* r6 += 1 @0x6280a */
+    }
+    if ((signed char)*curp > 0) {           /* cmp/ble @0x6281a-1c */
+        unsigned char *last = arr +
+            (size_t)((signed char)*curp - 1) * INVEN_RECORD_STRIDE;
+
+        last[0] = 0xff;                     /* strh -1 @0x6282a */
+        last[1] = 0xff;
+    }
+    *curp = (unsigned char)(*curp - 1);     /* subs/strb @0x6282c-e */
+}

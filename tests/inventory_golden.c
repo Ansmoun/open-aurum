@@ -6,6 +6,9 @@
  *   inv_golden check <cat> <max> <cur> <nfilled> <countper> <id> <count>
  *   inv_golden search <cat> <max> <cur> <nfilled> <countper> <id>
  *   inv_golden totals <cat> <max> <cur> <nfilled> <countper> <id>
+ *   inv_golden ssearch <id> <count> <rec id:cnt>...
+ *   inv_golden sfull <id> <n> <count> <cur> <cap> <nfmain> <mainid>
+ *   inv_golden srm <idx> <count> <rec id:cnt>...
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -65,11 +68,91 @@ static void seed(int cat, int max, int cur, int nfilled, int countper, int id)
     }
 }
 
+/* Siembra el stash 0x11ebc2/0x11ebc3/0x11ebc4 con records id:cnt. */
+static int seed_stash(int count, int nspec, char **spec)
+{
+    unsigned char *arr = &inven_unk_11ebc4[0][0];
+    int i;
+
+    memset(arr, 0, (size_t)64 * INVEN_RECORD_STRIDE);
+    inven_unk_11ebc2_count = (unsigned char)count;
+    inven_unk_11ebc3_cur = (unsigned char)count;
+    for (i = 0; i < nspec; i++) {
+        int rid = 0, cnt = 0;
+
+        if (sscanf(spec[i], "%d:%d", &rid, &cnt) != 2) {
+            fprintf(stderr, "record invalido: %s\n", spec[i]);
+            return -1;
+        }
+        arr[i * INVEN_RECORD_STRIDE + 0] = (unsigned char)(rid & 0xFF);
+        arr[i * INVEN_RECORD_STRIDE + 1] =
+            (unsigned char)((rid >> 8) & 0xFF);
+        arr[i * INVEN_RECORD_STRIDE + 2] = (unsigned char)(cnt & 0xFF);
+        arr[i * INVEN_RECORD_STRIDE + 3] =
+            (unsigned char)((cnt >> 8) & 0xFF);
+    }
+    return nspec;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 3) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;
+    }
+    if (!strcmp(argv[1], "ssearch")) {
+        /* ssearch <id> <count> <rec id:cnt>... */
+        int id = atoi(argv[2]);
+        int count = atoi(argv[3]);
+        const unsigned char *r;
+
+        if (seed_stash(count, argc - 4, argv + 4) < 0)
+            return 2;
+        r = inven_search_item_from_stash(id);
+        if (!r) {
+            printf("-1\n");
+        } else {
+            printf("%d\n",
+                   (int)(r - &inven_unk_11ebc4[0][0]) / INVEN_RECORD_STRIDE);
+        }
+        return 0;
+    }
+    if (!strcmp(argv[1], "sfull")) {
+        /* sfull <id> <n> <count> <cur> <cap> <nfmain> <mainid> */
+        if (argc < 9) {
+            fprintf(stderr, "uso insuficiente\n");
+            return 2;
+        }
+        inven_unk_11ebc2_count = (unsigned char)atoi(argv[4]);
+        inven_unk_11ebc3_cur = (unsigned char)atoi(argv[5]);
+        inven_stack_max_11c934 = (unsigned short)atoi(argv[6]);
+        memset(&inven_unk_11ebc4[0][0], 0,
+               (size_t)64 * INVEN_RECORD_STRIDE);
+        seed(0, 64, atoi(argv[7]), atoi(argv[7]), 1, atoi(argv[8]));
+        printf("%d\n", inven_check_full_stash(atoi(argv[2]), atoi(argv[3])));
+        return 0;
+    }
+    if (!strcmp(argv[1], "srm")) {
+        /* srm <idx> <count> <rec id:cnt>... */
+        int idx = atoi(argv[2]);
+        int count = atoi(argv[3]);
+        int nspec = argc - 4;
+        int i;
+
+        if (seed_stash(count, nspec, argv + 4) < 0)
+            return 2;
+        inven_remove_stash_item(idx);
+        printf("%d", inven_unk_11ebc3_cur);
+        for (i = 0; i < nspec; i++) {
+            const unsigned char *rec =
+                &inven_unk_11ebc4[i][0];
+
+            printf(" %d:%d",
+                   (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8)),
+                   (unsigned)rec[2] | ((unsigned)rec[3] << 8));
+        }
+        printf("\n");
+        return 0;
     }
     if (!strcmp(argv[1], "type")) {
         printf("%d\n", inven_get_item_inven_type(atoi(argv[2])));

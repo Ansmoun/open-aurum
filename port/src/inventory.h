@@ -222,4 +222,36 @@ int inven_get_item_use_data_type(int id);
  * (s16)id == id, o -1 (0xff). Caller: useItem @0x63150 (FALTANTE). */
 int inven_get_item_use_data_idx(int id);
 
+/* Stash (u134): byte 0x11ebc2 (GOT 0x79828) = count/size del stash;
+ * 0x11ebc3 (GOT 0x7988c) = cursor (inven_unk_11ebc3_cur, ya declarado);
+ * 0x11ebc4 (GOT 0x7977c) = array de records de 0x6a (ya declarado). */
+extern unsigned char inven_unk_11ebc2_count;    /* 0x11ebc2 */
+
+/* Tamano maximo de pila (u16) @0x11c934 (GOT 0x795ac). initGamePlaying
+ * @0x5388e-96 escribe 0x32; runResult @0x27092-b0 clampea apilado con
+ * el; checkFullStashInven @0x65644 lo usa como divisor. */
+extern unsigned short inven_stack_max_11c934;   /* 0x11c934 */
+
+/* searchItemFromStash @0x65708..0x65750 (u134): primer record del stash
+ * (0x11ebc4, count = (s8)*0x11ebc2) con (s16)id == id -> puntero al
+ * record (arr + 0x6a*i); agotado -> 0. */
+const unsigned char *inven_search_item_from_stash(int id);
+
+/* checkFullStashInven @0x65644..0x65708 (u134): b5 = (s8)
+ * ITEM_DATA[id*9+5]. b5 != 0 -> 2 + (a<0) + (b<0) + ((u32)a>=(u32)b)
+ * con a = (s8)*0x11ebc3, b = (s8)*0x11ebc2 (idioma adcs @0x656e0-e8;
+ * a == b -> 3). b5 == 0 -> cap = (s16)*0x11c934 (tras bl
+ * searchItemFromInven 0x6295c @0x65676 y bl getItemTotalCount 0x65018
+ * @0x65690 con resultado descartado, tal cual el ASM); slots = (s8)(u8)
+ * (n/cap + ((n%cap) != 0)) (__divsi3 0x6e9b8 / __aeabi_idivmod 0x6ea94);
+ * return (slots + (s8)*0x11ebc3 > (s8)*0x11ebc2) ? 3 : 2. */
+int inven_check_full_stash(int id, int n);
+
+/* removeStashItem @0x627d8..0x62840 (u134): compacta el stash hacia la
+ * izquierda con memcpy 0x6a (PLT 0x1ad04) mientras (idx+n) <
+ * (s8)*0x11ebc3 - 1; si (s8)*0x11ebc3 > 0 pone id = 0xffff en el
+ * record ((s8)*0x11ebc3 - 1) sin tocar su count; *0x11ebc3 = (u8)(byte
+ * - 1) siempre (byte 0 -> 0xff). */
+void inven_remove_stash_item(int idx);
+
 #endif

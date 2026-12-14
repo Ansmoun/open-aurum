@@ -561,7 +561,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2db30 | 0x3db30 | `itemSelectPopupKey` | FALTANTE | — |
 | 0x2dc50 | 0x3dc50 | `itemSelectPopupTouch` | FALTANTE | — |
 | 0x2deb4 | 0x3deb4 | `itemSelectPopupTouch2` | FALTANTE | — |
-| 0x65344 | 0x75344 | `itemUseFirstIdx` | FALTANTE | — |
+| 0x65344 | 0x75344 | `itemUseFirstIdx` | PORTADA (u139: inven_item_use_first_idx en inventory.c; pura, sin llamadas ni globals: r6 = 0x6a*r1 muls @0x6534c, k = r3, while condicion (s8)k < r1 ANTES de iterar @0x6536a-70; cuerpo @0x65350-8: r4 -= 0x6a, rec = arr + 0x6a*r1 + r4 = indice count-1-k (barrido DESCENDENTE), rid = (s16)ldrsh [rec] @0x65354; rid == r2 -> ret = (u8)((r1-1)-k) @0x6535a-60, return (s8)ret @0x65374-6 (el INDICE del record hallado, el de id igual mas cercano al final); agotado -> r3 = 0xff @0x65372, return -1) | inventory.c, inventory.h, tests/inven_ufi_test.py |
 | 0x627ae | 0x727ae | `searchEmptyIdx` | PORTADA | inventory.c, inventory.h |
 | 0x62784 | 0x72784 | `searchItemIdx` | PORTADA | inventory.c, inventory.h |
 | 0x29e04 | 0x39e04 | `setDrawItemInfoStartY` | PORTADA | popup.c, popup.h, shop.c … |

@@ -1175,3 +1175,183 @@ void inven_remove_stash_item(int idx)
     }
     *curp = (unsigned char)(*curp - 1);     /* subs/strb @0x6282c-e */
 }
+
+/* ---- moveItemInvenToStash @0x65750..0x65965 (u135) ------------------- */
+
+unsigned char *inven_sel_rec_10ea58;    /* 0x10ea58 (GOT 0x79624) */
+
+/* moveItemInvenToStash @ELF 0x65750..0x65965 (Thumb, size 532 en symtab;
+ * verificado con capstone y literales crudos; SUBSISTEMAS fila 0x65750
+ * FALTANTE). push {r4-r7,lr}; sub sp,#0x24. GOT base r5: ldr r5,[pc,
+ * #0x1f0] -> W 0x14750 @pool 0x65948 + add r5,pc @0x65760 (pc = 0x65764)
+ * = 0x79eb4. r1 = 0x6a*idx (muls @0x65752-4); rec = arr + r1 -> [sp,#8]
+ * @0x6575a-e. ptr 0x10ea58: W 0xfffff770 @pool 0x6594c -> GOT 0x79624;
+ * r3 = *(0x79624) = 0x10ea58 -> [sp,#0xc] @0x65762-6; *(0x10ea58) = rec
+ * @0x65768. id = (s16)ldrsh [rec] @0x6576e; count = (s16)ldrh [rec,#2]
+ * @0x6576a/78-80 ([sp,#0x10]). r6 = [sp,#0xc] = 0x10ea58 @0x65770.
+ *   - id < 0 -> return 1 (r4 = 1 @0x65764; b 0x65940 @0x65776).
+ *   - bl checkFullStashInven 0x65644 @0x65782 (r0 = id, r1 = count);
+ *     r4 = 0 @0x65786; != 2 -> return 0 @0x65788-c.
+ *   - b5 = (s8)ITEM_DATA[id*9+5] (W 0xfffff42c @pool 0x65950 -> GOT
+ *     0x792e0) @0x6578e-9e -> [sp,#4]; b5 != 0 -> 0x658f8 @0x657a0-a4.
+ *   Stackable (b5 == 0) @0x657a6: r4 = *(GOT 0x795ac) = 0x11c934;
+ *     stackmax = ldrh [r4] -> [sp,#8] @0x657ac-ae (sobrescribe rec);
+ *     bl searchItemFromStash 0x65708 @0x657b0 -> [sp,#0x14] @0x657b6;
+ *     [sp,#0x1c] = 0x11c934 @0x657b8; [sp,#0xc] = 0x6a @0x657ba-b6.
+ *     hit != 0 -> merge @0x658ea: k = [sp,#4] (= b5 = 0); while (s16)k <
+ *     count @0x658ea-f4: e = itemCountPlusIdx(stash 0x11ebc4 (W
+ *     0xfffff8c8 @pool 0x65958), (s8)*0x11ebc2 (W 0xfffff974 @pool
+ *     0x6595c), id) bl 0x65144 @0x658a4; r0 = 0x6a*e ([sp,#0xc])
+ *     @0x658a8-aa; rid = (s16)ldrsh [r0 + stash] @0x658ac; rid >= 0 ->
+ *     @0x658dc: count = (u16)(ldrh [rec,#2] + 1) strh @0x658de-82; si no
+ *     -> @0x658b2: empty = fn_627ae @0x658ba; setItem(rec_empty, id,
+ *     (s8)(*0x10ea58)[0x12]) bl 0x64230 @0x658cc; *0x11ebc3 += 1 (byte)
+ *     @0x658d0-d8; k++ @0x658e4-8; fin -> movs r4,#1 @0x6593a.
+ *     hit == 0 -> @0x657c2: q = (s8)(count / (s16)stackmax) blx __divsi3
+ *     0x6e9b8 @0x657cc (sx @0x657d0-4) -> [sp,#0x18]; q <= 0 -> 0x65840.
+ *     Bucle de pilas llenas @0x657da: empty = fn_627ae @0x657ea (UNA vez;
+ *     [sp,#0xc] = empty @0x657f6, [sp,#0x14] = 0x6a*empty @0x657f8; el
+ *     registro r4 = [sp,#0x14] = resultado de searchItemFromStash = 0 en
+ *     esta rama, y el bucle lo reusa como contador j @0x65826): check
+ *     adds r0,r4,r1 = j + empty; bpl @0x657fc-fe (negativo -> 0x6593e
+ *     return 0); setItem(rec[empty+j], id, (s8)(*0x10ea58)[0x12]) bl
+ *     0x64230 @0x65812 (r0 = 0x6a*(j+empty) muls @0x65804); *(u16*)
+ *     (rec[empty+j]+2) = stackmax (ldrh [0x11c934] @0x65828 + strh
+ *     @0x6582a; r3 = stash + 0x6a*empty + j*0x6a @0x65816-24); *0x11ebc3
+ *     += 1 @0x6582c-34; j++; while (s8)j < q @0x65836-3c.
+ *     Resto @0x65840: rem = __aeabi_idivmod(count, (s16)stackmax) blx
+ *     0x6ea94 @0x65844 -> r1 = rem; rem = (u16)rem @0x65848-4a ->
+ *     [sp,#4]; (s16)rem <= 0 -> return 1 (r4 = 1 @0x65852; b @0x65858).
+ *     Si no @0x6585a: empty2 = fn_627ae @0x6586c; < 0 -> return 0 (cmp
+ *     r0,r4=0; blt @0x65870-2); setItem(rec[empty2], id, (s8)(*0x10ea58)
+ *     [0x12]) bl 0x64230 @0x65886; *(u16*)(rec[empty2]+2) = rem strh
+ *     @0x6588e; b 0x65930: *0x11ebc3 += 1 @0x65930-8; return 1.
+ *   NO stackable @0x658f8: empty = fn_627ae @0x65906; < 0 -> return 0
+ *     (blt @0x6590c; r4 = 0); setItem(rec[empty], id, (s8)(*0x10ea58)
+ *     [0x12]) bl 0x64230 @0x65922; memcpy(rec[empty], rec_inven, 0x6a)
+ *     blx PLT 0x1ad04 @0x6592c ([sp,#8] = rec de entrada intacto en esta
+ *     rama) — el memcpy SOBREESCRIBE todo el record; *0x11ebc3 += 1
+ *     @0x65930-8; return 1 (movs r4,#1 @0x6593a).
+ *   DESVIO documentado: setItem con items weapon (getWeaponItemType != -1)
+ *     llama setItemLevel @0x73bb0 (PENDIENTE, no-op en el port); en el
+ *     binario escribe level/refs. Los goldens usan ids no-weapon. */
+int inven_move_item_inven_to_stash(const unsigned char *arr, int idx)
+{
+    unsigned char *rec = (unsigned char *)arr +
+        (size_t)idx * INVEN_RECORD_STRIDE;      /* [sp,#8] @0x65752-e0 */
+    unsigned char *curp = &inven_unk_11ebc3_cur;
+    unsigned char *stash = &inven_unk_11ebc4[0][0];
+    int id, count, b5;
+
+    inven_sel_rec_10ea58 = rec;                 /* str r1,[r3] @0x65768 */
+    id = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+    count = (short)((unsigned)rec[2] | ((unsigned)rec[3] << 8));
+    if (id < 0)                                 /* @0x65772-6 */
+        return 1;                               /* r4 = 1 @0x65764 */
+    if (inven_check_full_stash(id, count) != 2) /* bl 0x65644 @0x65782 */
+        return 0;                               /* r4 = 0 @0x65786 */
+    b5 = (signed char)ITEM_DATA[id * 9 + 5];    /* @0x6578e-9e */
+    if (b5 != 0) {                              /* bne 0x658f8 @0x657a2 */
+        int empty = inven_find_empty(stash, (signed char)*curp);
+                                                    /* bl 0x627ae @0x65906 */
+        if (empty < 0)                              /* blt @0x6590c */
+            return 0;
+        item_set(stash + (size_t)empty * INVEN_RECORD_STRIDE, id,
+                 (signed char)inven_sel_rec_10ea58[0x12]);
+                                                    /* bl 0x64230 @0x65922 */
+        memcpy(stash + (size_t)empty * INVEN_RECORD_STRIDE, rec,
+               INVEN_RECORD_STRIDE);                /* blx 0x1ad04 @0x6592c */
+        *curp = (unsigned char)(*curp + 1);         /* @0x65930-8 */
+        return 1;                                   /* movs r4,#1 @0x6593a */
+    }
+    {                       /* stackable @0x657a6 */
+        unsigned short stackmax = inven_stack_max_11c934;
+                                                    /* ldrh [0x11c934] @0x657ac */
+        const unsigned char *hit = inven_search_item_from_stash(id);
+                                                    /* bl 0x65708 @0x657b0 */
+        if (hit != 0) {                             /* merge @0x658ea */
+            int k = 0;                              /* [sp,#4] = b5 = 0 */
+            while ((short)k < count) {              /* @0x658ea-f4 */
+                int e = inven_item_count_plus_idx(stash,
+                                                  (signed char)*curp, id);
+                                                    /* bl 0x65144 @0x658a4 */
+                unsigned char *r = stash +
+                    (size_t)e * INVEN_RECORD_STRIDE;
+                short rid = (short)((unsigned)r[0] |
+                                    ((unsigned)r[1] << 8));
+                                                    /* ldrsh @0x658ac */
+                if (rid >= 0) {                     /* bge 0x658dc @0x658b0 */
+                    unsigned cnt = (unsigned)r[2] | ((unsigned)r[3] << 8);
+                    cnt = (cnt + 1) & 0xFFFFu;      /* adds @0x658e0 */
+                    r[2] = (unsigned char)cnt;      /* strh @0x658e2 */
+                    r[3] = (unsigned char)(cnt >> 8);
+                } else {                            /* @0x658b2 */
+                    int empty = inven_find_empty(stash,
+                                                 (signed char)*curp);
+                                                    /* bl 0x627ae @0x658ba */
+                    item_set(stash + (size_t)empty * INVEN_RECORD_STRIDE,
+                             id, (signed char)inven_sel_rec_10ea58[0x12]);
+                                                    /* bl 0x64230 @0x658cc */
+                    *curp = (unsigned char)(*curp + 1);
+                                                    /* @0x658d0-d8 */
+                }
+                k++;                                /* @0x658e4-8 */
+            }
+            return 1;                               /* movs r4,#1 @0x6593a */
+        }
+        {                                           /* hit == 0 @0x657c2 */
+            int q = (signed char)(count / (short)stackmax);
+                                                    /* blx 0x6e9b8 @0x657cc */
+            if (q > 0) {                            /* ble 0x65840 @0x657d8 */
+                int empty = inven_find_empty(stash, (signed char)*curp);
+                                                    /* bl 0x627ae @0x657ea */
+                int j = 0;                          /* r4 = [sp,#0x14] = 0 */
+                for (;;) {
+                    if (empty + j < 0)              /* adds/bpl @0x657fc-fe */
+                        return 0;                   /* 0x6593e: r4 = 0 */
+                    item_set(stash +
+                             (size_t)(empty + j) * INVEN_RECORD_STRIDE,
+                             id, (signed char)inven_sel_rec_10ea58[0x12]);
+                                                    /* bl 0x64230 @0x65812 */
+                    {
+                        unsigned char *r = stash +
+                            (size_t)(empty + j) * INVEN_RECORD_STRIDE;
+                                                    /* @0x65816-24 */
+                        r[2] = (unsigned char)stackmax;     /* strh @0x6582a */
+                        r[3] = (unsigned char)(stackmax >> 8);
+                    }
+                    *curp = (unsigned char)(*curp + 1);
+                                                    /* @0x6582c-34 */
+                    j++;                            /* adds r4,#1 @0x65826 */
+                    if ((signed char)j >= q)        /* cmp/blt @0x65838-3c */
+                        break;
+                }
+            }
+            {                                       /* resto @0x65840 */
+                int rem = count % (short)stackmax;  /* blx 0x6ea94 @0x65844 */
+                rem = (unsigned short)rem;          /* lsls/lsrs @0x65848-4a */
+                if ((short)rem <= 0)                /* cmp/bgt @0x65852-6 */
+                    return 1;                       /* r4 = 1 @0x65852 */
+                {
+                    int empty2 = inven_find_empty(stash,
+                                                  (signed char)*curp);
+                                                    /* bl 0x627ae @0x6586c */
+                    if (empty2 < 0)                 /* cmp/blt @0x65870-2 */
+                        return 0;
+                    item_set(stash +
+                             (size_t)empty2 * INVEN_RECORD_STRIDE, id,
+                             (signed char)inven_sel_rec_10ea58[0x12]);
+                                                    /* bl 0x64230 @0x65886 */
+                    {
+                        unsigned char *r = stash +
+                            (size_t)empty2 * INVEN_RECORD_STRIDE;
+                        r[2] = (unsigned char)rem;  /* strh @0x6588e */
+                        r[3] = (unsigned char)(((unsigned)rem) >> 8);
+                    }
+                    *curp = (unsigned char)(*curp + 1);     /* 0x65930-8 */
+                    return 1;
+                }
+            }
+        }
+    }
+}

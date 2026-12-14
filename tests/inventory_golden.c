@@ -9,6 +9,7 @@
  *   inv_golden ssearch <id> <count> <rec id:cnt>...
  *   inv_golden sfull <id> <n> <count> <cur> <cap> <nfmain> <mainid>
  *   inv_golden srm <idx> <count> <rec id:cnt>...
+ *   inv_golden mvs <idx> <id> <cnt> <p12> <scount> <scur> <smax> <nrec> <rec id:cnt>...
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -150,6 +151,64 @@ int main(int argc, char **argv)
             printf(" %d:%d",
                    (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8)),
                    (unsigned)rec[2] | ((unsigned)rec[3] << 8));
+        }
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "mvs")) {
+        /* mvs <idx> <id> <cnt> <p12> <scount> <scur> <smax> <nrec>
+         *     <rec id:cnt>...  (u135: moveItemInvenToStash @0x65750) */
+        int idx = atoi(argv[2]);
+        int id = atoi(argv[3]);
+        int cnt = atoi(argv[4]);
+        int p12 = atoi(argv[5]);
+        int scount = atoi(argv[6]);
+        int scur = atoi(argv[7]);
+        int smax = atoi(argv[8]);
+        int nrec = atoi(argv[9]);
+        int i;
+        unsigned char *rec = &inven_main[idx][0];
+
+        if (argc < 10 + nrec) {
+            fprintf(stderr, "uso insuficiente\n");
+            return 2;
+        }
+        memset(&inven_unk_11ebc4[0][0], 0,
+               (size_t)64 * INVEN_RECORD_STRIDE);
+        for (i = 0; i < 64; i++) {
+            inven_unk_11ebc4[i][0] = 0xFF;      /* vacio = id 0xffff */
+            inven_unk_11ebc4[i][1] = 0xFF;
+        }
+        inven_unk_11ebc2_count = (unsigned char)scount;
+        inven_unk_11ebc3_cur = (unsigned char)scur;
+        inven_stack_max_11c934 = (unsigned short)smax;
+        for (i = 0; i < nrec; i++) {
+            int rid = 0, rcnt = 0;
+
+            if (sscanf(argv[10 + i], "%d:%d", &rid, &rcnt) != 2)
+                return 2;
+            inven_unk_11ebc4[i][0] = (unsigned char)(rid & 0xFF);
+            inven_unk_11ebc4[i][1] = (unsigned char)((rid >> 8) & 0xFF);
+            inven_unk_11ebc4[i][2] = (unsigned char)(rcnt & 0xFF);
+            inven_unk_11ebc4[i][3] = (unsigned char)((rcnt >> 8) & 0xFF);
+        }
+        memset(&inven_main[0][0], 0,
+               (size_t)INVEN_MAIN_SLOTS * INVEN_RECORD_STRIDE);
+        inven_main_max_size = 64;
+        inven_main_cur_size = (unsigned char)(idx + 1);
+        rec[0] = (unsigned char)(id & 0xFF);
+        rec[1] = (unsigned char)((id >> 8) & 0xFF);
+        rec[2] = (unsigned char)(cnt & 0xFF);
+        rec[3] = (unsigned char)((cnt >> 8) & 0xFF);
+        rec[0x12] = (unsigned char)p12;
+        i = inven_move_item_inven_to_stash(&inven_main[0][0], idx);
+        printf("%d %d", i, inven_unk_11ebc3_cur);
+        for (i = 0; i < 10; i++) {
+            const unsigned char *r = &inven_unk_11ebc4[i][0];
+
+            printf(" %d:%d",
+                   (short)((unsigned)r[0] | ((unsigned)r[1] << 8)),
+                   (unsigned)r[2] | ((unsigned)r[3] << 8));
         }
         printf("\n");
         return 0;

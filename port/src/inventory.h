@@ -254,4 +254,37 @@ int inven_check_full_stash(int id, int n);
  * - 1) siempre (byte 0 -> 0xff). */
 void inven_remove_stash_item(int idx);
 
+/* Record seleccionado (u135): puntero global @0x10ea58 (GOT 0x79624);
+ * moveItemInvenToStash @0x65768 escribe en el el record de entrada y el
+ * propio port lo relee en [0x12] para el 3er arg de setItem. */
+extern unsigned char *inven_sel_rec_10ea58;     /* 0x10ea58 */
+
+/* moveItemInvenToStash @0x65750..0x65965 (u135): rec = arr + 0x6a*idx;
+ * *0x10ea58 = rec @0x65768; id = (s16)rec[0] @0x6576e; count =
+ * (s16)rec[2] @0x65778-80; id < 0 -> 1 @0x65772-6; checkFullStashInven
+ * bl 0x65644 @0x65782 != 2 -> 0; b5 = (s8)ITEM_DATA[id*9+5] @0x6578e-9e.
+ * b5 != 0 (no apilable) @0x658f8: empty = fn_627ae @0x65906; < 0 -> 0;
+ * setItem(rec[empty], id, (s8)(*0x10ea58)[0x12]) bl 0x64230 @0x65922;
+ * memcpy(rec[empty], rec_inven, 0x6a) blx PLT 0x1ad04 @0x6592c (el
+ * memcpy SOBREESCRIBE todo el record); *0x11ebc3 += 1 @0x65930-8; -> 1.
+ * b5 == 0 (apilable) @0x657a6: stackmax = (u16)*0x11c934 @0x657ac;
+ * hit = searchItemFromStash bl 0x65708 @0x657b0. hit != 0 (merge)
+ * @0x658ea: k = 0; mientras (s16)k < count: e = itemCountPlusIdx bl
+ * 0x65144 @0x658a4; rid = (s16)ldrsh [stash + 0x6a*e] @0x658ac; rid >=
+ * 0 -> *(u16*)(rec+2) += 1 @0x658de-82; si no -> empty2 = fn_627ae
+ * @0x658ba, setItem(rec[empty2], id, (s8)(*0x10ea58)[0x12]) bl 0x64230
+ * @0x658cc, *0x11ebc3 += 1 @0x658d0-d8; k++; -> 1 @0x6593a. hit == 0
+ * @0x657c2: q = (s8)(count / (s16)stackmax) blx 0x6e9b8 @0x657cc; q > 0
+ * -> empty = fn_627ae @0x657ea UNA vez; j = 0; mientras (s8)j < q:
+ * setItem(rec[empty+j], id, ...) bl 0x64230 @0x65812; *(u16*)(rec
+ * [empty+j]+2) = stackmax @0x6582a; *0x11ebc3 += 1 @0x6582c-34; j++
+ * @0x65826; empty + j < 0 -> 0 @0x657fc-fe (bpl). Resto @0x65840: rem =
+ * __aeabi_idivmod(count, (s16)stackmax) blx 0x6ea94 @0x65844; rem =
+ * (u16)rem @0x65848-4a; (s16)rem <= 0 -> 1 @0x65852; empty2 = fn_627ae
+ * @0x6586c; < 0 -> 0; setItem(rec[empty2], id, ...) bl 0x64230 @0x65886;
+ * *(u16*)(rec[empty2]+2) = rem @0x6588e; *0x11ebc3 += 1 @0x65930-8; -> 1.
+ * DESVIO: setItem weapon (getWeaponItemType != -1) llama setItemLevel
+ * @0x73bb0 (PENDIENTE, no-op en el port); goldens con ids no-weapon. */
+int inven_move_item_inven_to_stash(const unsigned char *arr, int idx);
+
 #endif

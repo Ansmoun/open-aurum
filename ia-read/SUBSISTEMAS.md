@@ -584,7 +584,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5d0c0 | 0x6d0c0 | `checkEquipGroupTypeItem` | FALTANTE | — |
 | 0x63b3c | 0x73b3c | `checkEquipItem` | PORTADA | drop.h, item.c, item.h … |
 | 0x65074 | 0x75074 | `checkFullInven` | PORTADA | inventory.c, inventory.h, main.c … |
-| 0x65644 | 0x75644 | `checkFullStashInven` | FALTANTE | — |
+| 0x65644 | 0x75644 | `checkFullStashInven` | PORTADA (u134: inven_check_full_stash en inventory.c; b5=(s8)ITEM_DATA[id*9+5] @0x65658-66; rama b5!=0 @0x656d4: idioma asrs/lsrs/cmp/adcs/adds#2 @0x656e0-e8 -> 2+(a<0)+(b<0)+((u32)a>=(u32)b) con a=(s8)*0x11ebc3 b=(s8)*0x11ebc2, a==b->3; rama b5==0: cap0=ldrh [0x11c934] @0x65674, bl searchItemFromInven 0x6295c @0x65676, si !=0 bl getItemTotalCount 0x65018 @0x65690 con r0 DESCARTADO (ASM literal) y r5=ldrsh [0x11c934] @0x65698; q=n/r5 trunc blx __divsi3 0x6e9b8 @0x6569e, rem blx __aeabi_idivmod 0x6ea94 @0x656a8, slots=(s8)(u8)(q+(rem!=0)) @0x656a4-c2; bgt @0x656ce -> 3 : 2 @0x656ca/d0) | inventory.c, inventory.h, tests/inven_stash_test.py |
 | 0x4f224 | 0x5f224 | `checkInvenItemUse` | FALTANTE | — |
 | 0x5d144 | 0x6d144 | `checkLefthandEquipGroupTypeItem` | FALTANTE | — |
 | 0x5d114 | 0x6d114 | `checkRighthandEquipGroupTypeItem` | FALTANTE | — |
@@ -629,12 +629,12 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x65178 | 0x75178 | `putItemToInven` | PORTADA | event.c, inventory.c, inventory.h … |
 | 0x6301c | 0x7301c | `removeItemFromInven` | PORTADA | inventory.c, inventory.h, shop.c (era stale: solo cita en event.c, sin cuerpo) |
 | 0x62f88 | 0x72f88 | `removeItemFromInvenUseIdx` | PORTADA | inventory.c, inventory.h, shop.c, shop.h, main.c |
-| 0x627d8 | 0x727d8 | `removeStashItem` | FALTANTE | — |
+| 0x627d8 | 0x727d8 | `removeStashItem` | PORTADA (u134: inven_remove_stash_item en inventory.c; control ANTES de cuerpo (b 0x62802): while (idx+n) < (s8)*0x11ebc3-1 @0x62802-18 con cur releido cada pasada; cuerpo: memcpy(rec[idx+n], rec[idx+n+1], 0x6a) blx PLT 0x1ad04=memcpy (GOT 0x79ee4) @0x627fe; cola @0x6281a-2e: si (s8)*0x11ebc3>0 strh 0xffff SOLO en id de rec[(s8)cur-1] @0x6282a conservando count, strb *0x11ebc3=(u8)(byte-1) SIEMPRE @0x6282e (byte 0 -> 0xff); sin callers BL directos 0x10000..0x77a00, llegan via blx/veneer) | inventory.c, inventory.h, tests/inven_stash_test.py |
 | 0x4cf0c | 0x5cf0c | `saveGemData` | FALTANTE | — |
 | 0x4cdd0 | 0x5cdd0 | `saveGemData2File` | FALTANTE | — |
 | 0x4ce7c | 0x5ce7c | `saveTempGemFile` | FALTANTE | — |
 | 0x6295c | 0x7295c | `searchItemFromInven` | PORTADA | ingamemenu.h, inventory.c, inventory.h … |
-| 0x65708 | 0x75708 | `searchItemFromStash` | FALTANTE | — |
+| 0x65708 | 0x75708 | `searchItemFromStash` | PORTADA (u134: inven_search_item_from_stash en inventory.c; r6=(s8)*0x11ebc2 via slot 0x79828 (literal add-pc 0x14116 @pool 0x65748 + pc 0x65712), r4=*(0x7977c)=0x11ebc4 (0x14060 @pool 0x6574c); loop while (s8)i<(s8)count @0x6573a-40, (s16)rec[i].id==id -> return arr+0x6a*i (muls word @0x65732-6); agotado -> 0 @0x65742) | inventory.c, inventory.h, tests/inven_stash_test.py |
 | 0x4e284 | 0x5e284 | `setDropItemForEquip` | PORTADA | drop.h, reward.h |
 | 0x4f204 | 0x5f204 | `setInvenCooltimeCounter` | FALTANTE | — |
 | 0x4f294 | 0x5f294 | `setInvenSameGroupTypeCooltime` | FALTANTE | — |

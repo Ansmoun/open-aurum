@@ -1055,3 +1055,10 @@ EOF
   2/3 sin implementar (caen a fill entero; impactará questbook/shop
   reales); DrawBox sin jt de modos y sin inset de esquinas (binario
   0x68f50 deja esquinas vacías); flaggado a ALFA, sin tocar su zona.
+
+## Rev. 110 (2026-12-15, B-F1) — U-F0.119: verificación rng.c — erratas §36.61
+
+- U-F0.119 (BRAVO): §36.78 — semilla = 16 WORDS (0x20..0x573, no 16
+  bytes) y decideRunByRandomRate = getRandom(10000) (literal 0x2710
+  @0x6bbd0), no getRandom(16); port rng.c CONFORME en todo (semilla,
+  quirks, urand 27 bits, srand48(time)) — sin cambios de código.

@@ -5909,3 +5909,26 @@ doc↔port de la familia de cajas:
    conformes ([sp+0x50]/[sp+0x54] del binario).
 
 Flaggado al canal para ALFA; yo no toco grp.c (no es mi lane).
+
+### §36.78 — U-F0.119 [C04] (2026-12-15, B-F1, rev. 110): verificación rng.c — erratas a §36.61 (binario manda; el port estaba BIEN)
+
+Verificación cruzada de rng.c contra el binario (dump directo de .data
+y re-disasm 0x6bb58..0x6bbf0). El port es CONFORME; mi §36.61 tenía 2
+erratas:
+
+1. **Semilla de getRandom**: la tabla 0xb777c (.data) son **16 WORDS**,
+   no 16 bytes — volcado directo: 0x20, 0x10, 0x1, 0xc1, 0x15d, 0xc8,
+   0x324, 0x929, 0xcaf, 0x11ec, 0xd5c, 0x16a9, 0x926, 0xb43, 0xe00,
+   0x573. Mi §36.61 listaba 16 bytes = los low-bytes de las words.
+2. **decideRunByRandomRate llama getRandom(10000)**, no getRandom(16):
+   `ldr r0, [pc, #0x48]` @0x6bb84 → literal @0x6bbd0 = **0x2710 =
+   10000** → bl getRandom 0x6baf4. (El 0x10 de mi nota venía de leer
+   el byte bajo del literal.) Quirks de rate: conformes con lo
+   documentado (no-divisor → v%(100/rate)==0; divisor → (v%100)<rate;
+   rate>100 → true; rate≤0 → false).
+
+El port (rng.c): semilla 16 words ✓, rng_get(10000) ✓, quirks ✓,
+urand 3×lrand48 stitch 27 bits ✓, srand48(time(NULL)+word WELL) ✓
+(replicar el no-determinismo es lo correcto según ACK del COORD a
+U-F0.103), getfluctuantNumber = getRandom(n)+1 con signo por
+decideRunByRandomRate(50) ✓. SIN cambios de código.

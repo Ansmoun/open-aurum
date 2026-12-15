@@ -270,4 +270,39 @@ typedef struct ZoneLoadImgsEnv {
  * dynsym es engañoso: es un (re)cargador. */
 void zone_free_game_playing_imgs(ZoneLoadImgsEnv *env);
 
+/* ---- u287: familia free*Imgs (5 funciones) ---------------------------- */
+
+/* Env del destroy (GL_DestroyTexture 0x6cc84) + log de ids destruidos
+ * en orden (para el golden). NULL en el hook = solo log. */
+typedef struct ZoneFreeImgsEnv {
+    void (*destroy_texture)(unsigned int tex);
+    unsigned int log[96];
+    int log_n;
+} ZoneFreeImgsEnv;
+
+/* freePlayingImgs @0x60454 (asm re-verificado capstone u286-u287):
+ * scan de 0x128/4 = 74 slots word de gamePlayingImg 0x11c670 (GOT
+ * 0x792d4); slot != 0 -> GL_DestroyTexture + slot = 0; luego
+ * *(GOT 0x79458) = 0 (contador 0x10670c, compartido por las 5). */
+void zone_free_playing_imgs(unsigned int *slots, unsigned int *counter,
+                            ZoneFreeImgsEnv *env);
+
+/* freeCombatEffectImgs @0x604d0: 17 slots (0x44/4) de 0x11c62c. */
+void zone_free_combat_effect_imgs(unsigned int *slots,
+                                  unsigned int *counter,
+                                  ZoneFreeImgsEnv *env);
+
+/* freeItemIconImgs @0x605c0: 7 slots (0x1c/4) de itemIconImg 0x11c5ec
+ * (contract_save §5). */
+void zone_free_item_icon_imgs(unsigned int *slots, unsigned int *counter,
+                              ZoneFreeImgsEnv *env);
+
+/* freeSkillIconImgs @0x60638: 3 slots (0xc/4). */
+void zone_free_skill_icon_imgs(unsigned int *slots, unsigned int *counter,
+                               ZoneFreeImgsEnv *env);
+
+/* freeTmpImgs @0x6066c: 5 slots (0x14/4). */
+void zone_free_tmp_imgs(unsigned int *slots, unsigned int *counter,
+                        ZoneFreeImgsEnv *env);
+
 #endif

@@ -589,3 +589,17 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
   0x6066c, scan de slots con GL_DestroyTexture 0x6cc84 + contador a 0;
   freePlayingImgs cubre 0x128/4 = 74 slots, no 37 como decía u245) sin
   port; candidatos para un bloque siguiente.
+
+## §14 Bloque 10 — familia free*Imgs portada + golden (u287)
+
+- **PORTADAS** las 5 (asm re-verificado capstone en los dumps u286):
+  freePlayingImgs 0x60454 (74 slots = 0x128/4 — el "37 imgs" de u245
+  era la mitad: el scan llega a 0x128), freeCombatEffectImgs 0x604d0
+  (17), freeItemIconImgs 0x605c0 (7), freeSkillIconImgs 0x60638 (3),
+  freeTmpImgs 0x6066c (5). Todas: slot != 0 -> GL_DestroyTexture
+  (0x6cc84) + slot = 0; al final *(GOT 0x79458) = 0 (contador 0x10670c
+  COMPARTIDO por las 5). freeEmoticonImgs 0x60548 ya portada (u39).
+- Firma: `zone_free_*_imgs(slots, counter, ZoneFreeImgsEnv*)` con hook
+  destroy_texture + log de ids en orden. Golden:
+  tests/freeimgs_golden.c + freeimgs_test.py (15 checks: 5 funciones ×
+  log/contador/slots).

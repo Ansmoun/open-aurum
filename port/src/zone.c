@@ -460,3 +460,55 @@ void zone_free_game_playing_imgs(ZoneLoadImgsEnv *env)
     if (env->load_skill_icon_imgs)
         env->load_skill_icon_imgs();        /* bl 0x605f4 @0x606b2 */
 }
+
+/* ---- u287: familia free*Imgs (asm verificado capstone u286-u287) ------ */
+
+static void free_img_slots(unsigned int *slots, int n,
+                           unsigned int *counter, ZoneFreeImgsEnv *env)
+{
+    int i;
+
+    for (i = 0; i < n; i++) {
+        unsigned int tex = slots[i];
+
+        if (tex == 0)
+            continue;               /* beq @0x60466/0x604e2/... */
+        if (env->log_n < (int)(sizeof env->log / sizeof env->log[0]))
+            env->log[env->log_n++] = tex;
+        if (env->destroy_texture)
+            env->destroy_texture(tex);      /* bl 0x6cc84 */
+        slots[i] = 0;               /* str r7(0), [r4] */
+    }
+    *counter = 0;                   /* str r2, [r3] final */
+}
+
+void zone_free_playing_imgs(unsigned int *slots, unsigned int *counter,
+                            ZoneFreeImgsEnv *env)
+{
+    free_img_slots(slots, 0x128 / 4, counter, env);   /* 74 @0x60460-76 */
+}
+
+void zone_free_combat_effect_imgs(unsigned int *slots,
+                                  unsigned int *counter,
+                                  ZoneFreeImgsEnv *env)
+{
+    free_img_slots(slots, 0x44 / 4, counter, env);    /* 17 @0x604dc-ee */
+}
+
+void zone_free_item_icon_imgs(unsigned int *slots, unsigned int *counter,
+                              ZoneFreeImgsEnv *env)
+{
+    free_img_slots(slots, 0x1c / 4, counter, env);    /* 7 @0x605cc-de */
+}
+
+void zone_free_skill_icon_imgs(unsigned int *slots, unsigned int *counter,
+                               ZoneFreeImgsEnv *env)
+{
+    free_img_slots(slots, 0xc / 4, counter, env);     /* 3 @0x60644-56 */
+}
+
+void zone_free_tmp_imgs(unsigned int *slots, unsigned int *counter,
+                        ZoneFreeImgsEnv *env)
+{
+    free_img_slots(slots, 0x14 / 4, counter, env);    /* 5 @0x60678-8a */
+}

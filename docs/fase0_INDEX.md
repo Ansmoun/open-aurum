@@ -961,3 +961,12 @@ EOF
   glEnable/glColor4f/glVertexPointer/glDrawArrays(GL_LINES,0,2)/
   glDisable (PLT 12 B resuelta). GRP_ResetDrawPos 0x692d1 = cull de
   rects fuera de pantalla (recorte por 4 bordes, devuelve w>0).
+
+## Rev. 98 (2026-12-15, B-F1) — U-F0.107: censo callers createEffectObject
+
+- U-F0.107 (BRAVO): §36.66 — firma cuantificada
+  `createEffectObject(x, y, flip, type, [sp]=effectId,
+  [sp+4]=getEffectTotalFrame(effectId))` verificada en los 13 sites / 9
+  funciones; types estáticos 0 (×6), 7 (×2), 0xa3 (×1); dinámicos vía
+  arma (createAttackEffect), skill (createSkillEffect) y unit[0x97]
+  (setSkillAffectedBuff, callBossReadyAttackEffect).

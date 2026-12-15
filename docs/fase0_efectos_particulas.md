@@ -5529,3 +5529,48 @@ pantalla antes del fill.
 
 Con esto la cadena del núcleo de drawLaser queda COMPLETA a nivel GLES:
 GRP_DrawLine → GL_DrawLine → glDrawArrays(GL_LINES).
+
+### §36.66 — U-F0.107 [C04] (2026-12-15, B-F1, rev. 98): censo de los 13 callers de createEffectObject y firma cuantificada
+
+**Firma de createEffectObject 0x66c64 (132 B), confirmada en TODOS los
+sites**: `createEffectObject(x=r0, y=r1, flip=r2, type=r3, [sp+0]=effectId,
+[sp+4]=getEffectTotalFrame(effectId))`. El id de pila SIEMPRE coincide con
+el argumento pasado a `getEffectTotalFrame 0x66b58` en la llamada
+inmediatamente previa (sp[4] = su retorno).
+
+**13 call sites en 9 funciones (censo skipdata, rev. 91)**:
+
+| Caller | Site | type (r3) | flip (r2) | effectId (sp[0]) |
+|---|---|---|---|---|
+| createAttackEffect | 0x2307e | (s8)parámetro r0 de la fn (vía datos de arma) | byte tabla arma; override: byte==2 → 1; type==4 → 1 | halfword tabla arma (stride 0x52) |
+| runCutScene | 0x258e2 | 0 | — | — |
+| normalHitUnit | 0x5212c | 7 | — | — |
+| normalHitUnit | 0x521b0 | 0 | — | — |
+| updateGrenade | 0x52744 | 0 | — | — |
+| skillHitUnit | 0x52f12 | 7 | — | — |
+| skillHitUnit | 0x52f94 | 0 | — | — |
+| createSkillEffect | 0x56c32 | (s8)byte de datos de skill (GOT-slot base + [sp+0x18] + r5) | — | — |
+| setSkillAffectedBuff | 0x578ce | 0 | — | — |
+| setSkillAffectedBuff | 0x57920 | (s8)unit[0x97] | — | 0xb4 |
+| setSkillAffectedBuff | 0x57948 | (s8)unit[0x97] (otro offset base) | — | 0xb6 |
+| callBossReadyAttackEffect | 0x5cb2a | (s8)unit[0x97] | 0 o 1 (ramas: r5∈{5,2} → flip 1) | 0x5b |
+| updateBossUnit | 0x5d05c | **0xa3** (literal) | 1 | 0xa3 |
+
+**Hallazgos**:
+- Tipos estáticos observados: **0** (×6: genérico/impacto), **7** (×2:
+  normalHitUnit/skillHitUnit — mismo tipo para hit de normal y skill),
+  **0xa3=163** (×1: updateBossUnit, prep de ataque de boss con posición
+  fluctuada por getRandom 0x6baf4: `y − fluct` antes del spawn).
+- Tipos dinámicos: createAttackEffect recibe el type como ARGUMENTO (r0,
+  (s8) — decisión del caller con datos de arma); createSkillEffect lo lee
+  de datos de skill; setSkillAffectedBuff y callBossReadyAttackEffect lo
+  leen del byte del unit en offset 0x97.
+- updateBossUnit 0x5d05c: `y = ldrsh[r5] − getRandom(0x3c)` (fluctuación
+  de ±60 px) y luego spawn type 0xa3 con effectId 0xa3, flip=1.
+- callBossReadyAttackEffect 0x5cb2a: dos variantes (0x5cae0: id 0x14,
+  flip 0, y+0x3c; 0x5cb06: id 0x5b, flip 1, x−0x3c, y−0x73) según
+  r5∈{5,2} — estado del boss.
+- Coherencia con §36.22 (mapa de tipos del dispatcher): tipos 0/7/0xa3 y
+  los dinámicos (arma/skill/unit[0x97]) cierran el lado "quién spawnnea"
+  del dispatcher drawEffectObject 0x6776c; los types >3 del jt del
+  dispatcher (§36.22) son alcanzados vía estos types dinámicos.

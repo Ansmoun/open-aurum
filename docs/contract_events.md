@@ -728,3 +728,106 @@ elfread de los slots; (2) el flujo cutSceneTouch → pressTouchKeyEvent(0x23)
 pressTouchKeyEvent noma 0x1066f8/0x1066f4. 0x1066b4 es de
 setNoticeIndex/getNoticeIndex (netNoticePopup) y 0x10edf1 (slot 0x7925c) es
 otra global sin relación con este helper.
+
+## 13. dialogTouch — u213 (CERRADO 1:1)
+
+ELF 0x4aae8..0x4abac (196 B) / G 0x5aae8. Caller único (blsweep): 
+`drawMapObject` 0x56094 (PORTADA) BL @0x5635e, en secuencia con
+`drawDialog` 0x4ac54 (FALTANTE, BL @0x5635a va a 0x4abac = dialogKeyPressed
+PORTADA; BL @0x56356 a 0x4ac54) — orden por frame: drawDialog →
+dialogKeyPressed → dialogTouch. Anchor GOT r4 = 0x79eb4 (pool @0x4ab88 =
+0x2f3b8, `add r4, pc` @0x4aaf8, pc = 0x4aafc).
+
+### 13.1 Flujo 1:1 (direcciones ELF citadas)
+
+1. `r5 = getTouchEvent 0x22e24` (bl @0x4aaea) — struct touch {x@[r5],
+   y@[r5+4]}. `readyTouchPress 0x22d60` (bl @0x4aaf0) != 0 → out @0x4ab84.
+2. **Gate emoticón**: `r2 = *(GOT 0x799e8)` = ptr **0x110938
+   (dialogueCounter, §9 paperdoll)**; `*(int*)0x110938 > 0` → return
+   (ldr @0x4ab02, bgt @0x4ab06). checkDialogHeadAndEmoticon escribe 0xa
+   aquí cuando matchea un emoticón: mientras el timer corre, el touch del
+   diálogo no procesa (y drawDialog 0x4ac54 tiene el MISMO gate @0x4ac5e..66
+   con el mismo slot 0x799e8 → no pinta).
+3. **Botón skip** (esquina sup. dcha., MISMO rect que cutSceneTouch §12):
+   `isTouchInBox 0x22fac` (bl @0x4ab1c) con (tx, ty,
+   x = *SCRWIDTH(0x1ec190, GOT 0x791f8) − 0x4b, y = 0 (r3 residual — QUIRK
+   recurrente), w = 0x4b en [sp] @0x4ab14, h = 0x23 en [sp+4] @0x4ab1a).
+   Hit → `bl 0x4a68c dialogFastForward` @0x4ab24 y salta al canal común
+   (@0x4ab28 b 0x4ab5e).
+4. **Rect pantalla completa**: `isTouchInBox` (bl @0x4ab3a) con
+   (tx, ty, x = 0 (r2 = r3 residual = 0 — QUIRK), y = 0 (r3), w = *SCRWIDTH
+   en [sp] @0x4ab2e, h = *SCRHEIGHT (0x1ec18c, GOT 0x79200) en [sp+4]
+   @0x4ab36). == 0 → out.
+5. **Gates de estado**: `*(u8*)0x110953` (GOT 0x79524) != 0 → out
+   (@0x4ab46..4a); `*(u8*)0x110952` (GOT 0x79528) != 0 → out (@0x4ab4e..54).
+6. `bl 0x4a6b8 dialogScrollStep` @0x4ab56; == 0 → out (el toque sólo
+   consume cuando la línea terminó de mostrarse).
+7. **Canal común** (skip o diálogo terminado), @0x4ab5e:
+   - `bl 0x4a71c closeDialog` @0x4ab5e.
+   - `putEvent 0x245dc` (PORTADA, event.h) @0x4ab74 con r0 = *(GOT 0x79420)
+     = EventEnv 0x116508, r1 = 2, r2 = 6, r3 = 9, [sp] = *(GOT 0x793a4) =
+     *(int*)0x1109c0 → trigger [2, 6, 0, 9, d & 0xffff, d >> 16]
+     (fields escritos por putEvent: a, b, b>>8, c, d, d>>8).
+   - `setGameStatusGamePlaying 0x4a8c4` (contract_map §; PORTADA) @0x4ab80
+     con r0 = (s8)*(GOT 0x79378) = (s8)*0x110f00 (status aux): restaura el
+     modo de juego vigente, no una constante (QUIRK).
+
+### 13.2 Callees nuevos del gap 0x4a68c..0x4a71c (trazados 1:1)
+
+- **0x4a68c dialogFastForward** (44 B, ELF 0x4a68c..0x4a6b8): loop
+  `i = *(GOT 0x793ac → 0x110870 idxLínea)` .. `< (s8)*(GOT 0x793a8 →
+  0x1109bc count)` llamando `checkDialogHeadAndEmoticon 0x4a100(i)` (§9
+  paperdoll) — quema todas las líneas pendientes (efecto de saltar el
+  texto). Callers: dialogTouch @0x4ab24 y warpGateTouch @0x4ac04 (blsweep).
+- **0x4a6b8 dialogScrollStep** (74 B, ELF 0x4a6b8..0x4a702): 
+  `A = *(GOT 0x793b0 → 0x11086c)`, `B = *(GOT 0x793b8 → 0x110864)`;
+  si `A + B < *(GOT 0x793b4 → 0x110868)` → `*0x11086c = A + B`, return 0
+  (scroll en curso). Si no: `idx = *0x110870 + 1`; `idx >= (s8)*0x1109bc` →
+  return 1 (diálogo agotado); si no `checkDialogHeadAndEmoticon(idx)` y
+  reintenta el scroll (b @0x4a6f4 → 0x4a6c6); aquél == 0 → return 0.
+  Callers (blsweep): dialogTouch @0x4ab56, warpGateTouch @0x4abfa,
+  fcn 0x4a77c (no indexada) @0x4a86e, drawScalingUnit 0x554b8 @0x55d24,
+  loadImageGameObject 0x55d4c @0x55d60.
+- **0x4a71c closeDialog** (148 B, ELF 0x4a71c..0x4a762): 
+  `freeDialogHeadImg 0x4a09c` (PORTADA, bl @0x4a720); loop `i < (s8)
+  *0x1109bc`: `MC_knlFree 0x6bfc4(dialogBlockDPTR[i])` (GOT 0x79a04 →
+  0x110874, §9) y `tempDialogLine[i] = −1` (GOT 0x79a08 → 0x1109b8, s16,
+  strh @0x4a746); luego `*0x1109bc = 0` @0x4a754, `*(u8*)0x7d110
+  dialogImgNumber = 0xff` (GOT 0x796b0, §9) @0x4a75a, `*(GOT 0x79458 →
+  0x10670c) = 0` @0x4a760 (tick; ver globals.md 0x10670c). Callers:
+  dialogTouch @0x4ab5e, warpGateTouch @0x4ac08, fcn 0x4a77c @0x4a79c.
+
+Nota: dialogKeyPressed 0x4abac (PORTADA) gatea sobre bKey 0x1066f8 (slot
+0x79254, pool @0x4ac34 = 0xfffff3a0 con ancla 0x4abb2+4=0x4abb6 → 0x79254)
+— consistente con u212b.
+
+### 13.3 Quirks ASM
+
+1. y = 0 por r3 residual en ambas llamadas a isTouchInBox (recurrente:
+   §11 QUIRK 5, §12).
+2. El gate de emoticón lee **(int)**dialogueCounter: el mismo global que §9
+   usa como timer de emoticón (0xa) silencia touch Y dibujo del diálogo.
+3. El rect de diálogo es la PANTALLA COMPLETA (0, 0, SCRWIDTH, SCRHEIGHT):
+   cualquier toque avanza; el filtrado real lo hacen los gates
+   0x110952/0x110953 y el retorno de dialogScrollStep.
+4. setGameStatusGamePlaying recibe (s8)*0x110f00 (status aux), no constante.
+
+### 13.4 CORRECCIONES binario-manda
+
+- **Borrador pre-compactación de u213**: el pool 0xfffff4f0 se había
+  resuelto como slot 0x793c4 → 0x110854 (writeIdx de alertas). FALSO:
+  0xfffff4f0 = −0xb10 → slot **0x793a4 → 0x1109c0** (0x793c4 corresponde al
+  literal 0xfffff510). Aritmética del ancla 0x79eb4; elfread de ambos slots.
+- **contract_combate §16.0 (u166)**: la fila `0x799e8 → 0x110aec myMoney`
+  es errónea en el SLOT: word(0x799e8) = **0x110938 (dialogueCounter)**,
+  corroborado por §9 paperdoll y por el gate de esta unidad. El objeto
+  0x110aec (myMoney, resetMyMoney 0x60...) sigue válido; su slot GOT queda
+  por re-verificar. Filas "por verificar" de la misma tabla resueltas:
+  word(0x79a80) = **0x10fdc0** y word(0x79a84) = **0x10fdba** (≠
+  0x1109c0/0x1109c4).
+
+### 13.5 Globals nuevas (globals.md)
+
+0x110952, 0x110953 (gates u8 de diálogo), 0x1109bc (count s8), 0x110870
+(idx u32), 0x11086c/0x110868 (scroll A/clamp C; 0x110864 ya estaba), 
+0x1109c0 (int, 5º arg de putEvent), 0x799e8 (corrección → 0x110938).

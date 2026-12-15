@@ -33,7 +33,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 14 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
-| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 5 | 0 | 0 |
+| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 4 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **130** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **129** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -663,7 +663,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4f450 | 0x5f450 | `useSlot` | FALTANTE | — |
 | 0x49458 | 0x59458 | `writeDataQuickSlot` | PORTADA (pre-u119: save.c save_write_data_quickslot; ldrsb->[0], ldrsh->[2]; usada por saveData @0x5d2b8-ca) | save.c, save.h |
 
-### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 5, entendidas sin port 0)
+### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 4, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -676,7 +676,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x47244 | 0x57244 | `cutSceneKey` | ENTENDIDO | contract_events §12 (u212b) |
 | 0x4720c | 0x5720c | `cutSceneTouch` | ENTENDIDO | contract_events §12 (u212b) |
 | 0x4abac | 0x5abac | `dialogKeyPressed` | PORTADA | dialog.c, dialog.h, rayapp.c |
-| 0x4aae8 | 0x5aae8 | `dialogTouch` | FALTANTE | — |
+| 0x4aae8 | 0x5aae8 | `dialogTouch` | ENTENDIDO | contract_events §13 (u213: caller drawMapObject bl @0x5635e; gates dialogueCounter 0x110938 + 0x110952/0x110953; skip rect (W−0x4b,0,0x4b,0x23); canal común closeDialog 0x4a71c + putEvent(env,2,6,9,*0x1109c0) + setGameStatusGamePlaying((s8)*0x110f00); callees nuevos 0x4a68c/0x4a6b8/0x4a71c trazados) |
 | 0x22db8 | 0x32db8 | `dragGameTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x23204 | 0x33204 | `dragTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x48154 | 0x58154 | `drawCutScene` | PORTADA | cutscene.h, main.c, rayapp.c |

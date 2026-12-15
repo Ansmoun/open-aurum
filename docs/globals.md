@@ -135,6 +135,14 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10ff9a | `spawnMonsterCount **(0x10ff9a)`. |
 | 0x110020 | - `maxEnemySpawn **(0x7d03a)`; `spawnUnit **(0x110020)`; (+2) |
 | 0x110864 | maptype 6); 0x793b8 -> ptr runtime @0x110864 (copia viva de CHAR_DATA, |
+| 0x110952 | - u8 gate de dialogo (GOT 0x79528): dialogTouch 0x4aae8 exige ==0 para procesar el rect de pantalla (ldrb/cmp @0x4ab50..54); drawDialog 0x4ac54 lo lee para elegir rama de pintado (@0x4ac84..8a). Escritor PENDIENTE (u213). |
+| 0x110953 | - u8 gate de dialogo (GOT 0x79524): igual que 0x110952, se lee antes (dialogTouch @0x4ab46..4a, drawDialog @0x4ac76..82). Escritor PENDIENTE (u213). |
+| 0x1109bc | - s8 count de lineas de dialogo (GOT 0x793a8): cota de los loops de dialogFastForward 0x4a68c, dialogScrollStep 0x4a6b8 y closeDialog 0x4a71c; closeDialog lo pone a 0 al cerrar (strb @0x4a754) (u213). |
+| 0x110870 | - u32 idx de linea de dialogo (GOT 0x793ac): avanza dialogScrollStep (+1 @0x4a6dc), lo lee dialogFastForward como inicio del loop (@0x4a69a) (u213). |
+| 0x11086c | - s32 scroll acumulado A del dialogo (GOT 0x793b0): dialogScrollStep hace *A += *0x110864 con clamp vs *0x110868 (@0x4a6ca..f8) (u213). |
+| 0x110868 | - s32 clamp C del scroll de dialogo (GOT 0x793b4): cota de A+B en dialogScrollStep (@0x4a6d2) (u213). |
+| 0x1109c0 | - int fuente del 5o arg de putEvent en dialogTouch (GOT 0x793a4): putEvent(EventEnv 0x116508, 2, 6, 9, *(int*)0x1109c0) @0x4ab74. DAT, hipotesis: parametro del dialogo activo (id NPC/evento) - verificar al portear (u213). |
+| 0x799e8 | - slot GOT -> 0x110938 dialogueCounter (CORRECCION u213: la tabla u166 de contract_combate lo daba como myMoney 0x110aec; word(0x799e8) = 0x110938, corroborado por contract_paperdoll 9 y el gate de dialogTouch/drawDialog). |
 | 0x1109cc | - Se guarda en el global **byte @0x1109cc** (slot GOT 0x79c80) por el setter (+1) |
 | 0x110a14 | @0x110a14 (u16, maptype 5); 0x79b98 -> waveLevel @0x10fdbe (u16, (+1) |
 | 0x110a16 | - u16 que updateEventPlayTime @0x2771c borra al terminar el timer (GOT 0x7953c, strh r4 @0x27778) |

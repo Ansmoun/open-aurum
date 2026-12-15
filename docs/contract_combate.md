@@ -1528,9 +1528,9 @@ capstone.
 | 0x79a44 | 0x110efe | currentFieldMap (u166) |
 | 0x79860 | 0xbe2d6 | MAP_DATA (u166) |
 | 0x797f0 | 0x11bbec | bladeMoney (u166) |
-| 0x799e8 | 0x110aec | myMoney (u166) |
-| 0x79a84 | 0x1109c4?? | currentMainInvenSize (u166, *slot por verificar) |
-| 0x79a80 | 0x1109c0?? | mainItemInven (u166, *slot por verificar) |
+| 0x799e8 | 0x110938 | **CORREGIDO (u213)**: word(0x799e8) = 0x110938 = dialogueCounter (contract_paperdoll §9, gate de dialogTouch); NO myMoney. El objeto myMoney 0x110aec sigue válido; su slot GOT por re-verificar |
+| 0x79a84 | 0x10fdba | resuelto (u213): word(0x79a84) = 0x10fdba, no 0x1109c4 (nombre pendiente de re-verificar) |
+| 0x79a80 | 0x10fdc0 | resuelto (u213): word(0x79a80) = 0x10fdc0, no 0x1109c0 (nombre pendiente de re-verificar) |
 
 stDropItem 0x1101e4: 15 records de 0x54 (0x4ec/0x54). Campos: +0 s16
 id (-1 = libre; 0 = nada; -2 = dinero; 0x311 = GEM; >0 = item),

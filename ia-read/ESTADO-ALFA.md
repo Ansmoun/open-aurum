@@ -281,10 +281,31 @@ sin conflicto de contenido). Unidades cerradas:
   (elfread + flujo cutscene + pseudocode Ghidra). Fila corregida.
   SUBSISTEMAS EVENTOS faltantes 7 -> 5 (TOTAL FALTANTE 132 -> 130).
 
-Siguiente: EVENTOS restantes 5 (dialogTouch 0x4aae8,
-drawGameUIBaseDialogueBox 0x6131c, drawLeftRightQuestionPopup 0x27f50,
-leftRightQuestionPopupTouch 0x2af78, requestPurchase 0x1c8c4); ITEMS 14;
-INPUT/LOOP 13; QUICKSLOTS 10.
+- u213 dialogTouch 0x4aae8 — contract_events §13, CERRADO 1:1. Caller único
+  drawMapObject 0x56094 (bl @0x5635e; secuencia drawDialog 0x4ac54 →
+  dialogKeyPressed 0x4abac → dialogTouch). Gates: *(int*)dialogueCounter
+  0x110938 (slot 0x799e8, timer de emoticón §9) > 0 → return (también en
+  drawDialog); readyTouchPress; skip rect (W−0x4b, 0, 0x4b, 0x23) →
+  dialogFastForward 0x4a68c (nuevo: quema líneas con
+  checkDialogHeadAndEmoticon); rect pantalla completa (0,0,SCRW,SCRH) con
+  gates *(u8*)0x110953/0x110952 == 0 → dialogScrollStep 0x4a6b8 (nuevo:
+  scroll 0x11086c += 0x110864 clamp 0x110868; al agotar idx 0x110870 vs
+  count s8 0x1109bc return 1). Canal común: closeDialog 0x4a71c (nuevo:
+  freeDialogHeadImg + MC_knlFree(dialogBlockDPTR[i]) + tempDialogLine[i]=−1
+  + count=0 + dialogImgNumber=0xff + 0x10670c=0) → putEvent 0x245dc(env
+  0x116508, 2, 6, 9, *(int*)0x1109c0) → setGameStatusGamePlaying((s8)
+  *0x110f00 status aux). **CORRECCIONES binario-manda** (contract_events
+  §13.4): (1) borrador pre-compactación resolvía pool 0xfffff4f0 como slot
+  0x793c4→0x110854 — FALSO, real 0x793a4→0x1109c0; (2) fila u166 de
+  contract_combate: slot 0x799e8 → 0x110938 dialogueCounter, NO myMoney
+  0x110aec (objeto válido, slot por re-verificar); filas "por verificar"
+  0x79a80/0x79a84 resueltas (0x10fdc0/0x10fdba). Globals nuevas: 0x110952,
+  0x110953, 0x1109bc, 0x110870, 0x11086c, 0x110868, 0x1109c0, 0x799e8.
+  SUBSISTEMAS EVENTOS faltantes 5 -> 4 (TOTAL FALTANTE 130 -> 129).
+
+Siguiente: EVENTOS restantes 4 (drawGameUIBaseDialogueBox 0x6131c,
+drawLeftRightQuestionPopup 0x27f50, leftRightQuestionPopupTouch 0x2af78,
+requestPurchase 0x1c8c4); ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10.
 
 ---
 

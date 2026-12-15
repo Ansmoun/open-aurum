@@ -1243,8 +1243,9 @@ unsigned char *inven_sel_rec_10ea58;    /* 0x10ea58 (GOT 0x79624) */
  *     rama) — el memcpy SOBREESCRIBE todo el record; *0x11ebc3 += 1
  *     @0x65930-8; return 1 (movs r4,#1 @0x6593a).
  *   DESVIO documentado: setItem con items weapon (getWeaponItemType != -1)
- *     llama setItemLevel @0x73bb0 (PENDIENTE, no-op en el port); en el
- *     binario escribe level/refs. Los goldens usan ids no-weapon. */
+ *     llama setItemLevel @0x73bb0 (portado en u279: item_set_level); en el
+ *     binario escribe level/refs. Los goldens usan ids no-weapon (el
+ *     setItem queda tapado por el memcpy en ambos casos). */
 int inven_move_item_inven_to_stash(const unsigned char *arr, int idx)
 {
     unsigned char *rec = (unsigned char *)arr +

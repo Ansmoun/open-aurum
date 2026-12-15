@@ -18,6 +18,9 @@ BIN = "/tmp/item_set_golden_bin"
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from elfread import Elf
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from itemlevel_test import mirror_set as itemlevel_mirror_set
+
 elf = Elf()
 ITEM_DATA = elf.read(0xEEAF0, 868 * 9)
 ITEM_NAME_RAW = elf.read(0xF69AD, 868 * 0x2D)
@@ -71,7 +74,8 @@ def main():
     cc = subprocess.run(["cc", "-O2", "-std=c99", "-Wall", "-Wextra",
                          "-I" + SRC,
                          os.path.join(ROOT, "tests", "item_set_golden.c"),
-                         os.path.join(SRC, "item.c"), "-o", BIN],
+                         os.path.join(SRC, "item.c"),
+                         os.path.join(SRC, "rng.c"), "-o", BIN],
                         capture_output=True, text=True)
     if cc.returncode != 0:
         print(cc.stderr)
@@ -97,7 +101,11 @@ def main():
         wt = mirror_get_weapon_type(i)
         got = bytes.fromhex(run("set", i))
         if wt != -1:
-            assert got == b"\xAA" * 87, ("set weapon no debe tocar el buffer", i)
+            # rama weapon (u279): setItemLevel con level = (s16)opt[+6];
+            # el espejo completo vive en itemlevel_test (mismo RNG, time
+            # constante en ambos lados).
+            want = itemlevel_mirror_set(i)
+            assert got == want, ("set weapon", i, got.hex(), want.hex())
             checks += 1
             continue
         want = mirror_set_item(i, 0x5A)

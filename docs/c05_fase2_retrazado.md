@@ -315,3 +315,94 @@ Estado verificado hook a hook (zone.c case 0/4/5, rayapp.c zone_env_wire):
   contrato (§5); resetSlotSumItemId ya PORTADA.
 - Bloques 3-6 de la cola [C05] (setItem/setItemLevel, wiring
   useItem/getItemUseDataType, ~130 sin golden, port base).
+
+## §6 Bloque 3 — setItemLevel 0x63bb0 portado + golden (u279)
+
+Trazado binario insn-a-insn 0x63bb0..0x64226 (capstone, volcados
+/tmp/setitemlevel.asm + /tmp/sil2.asm). Portado como `item_set_level()`
+en port/src/item.c, declarado en item.h, cableado en la rama weapon de
+`item_set()` con `level = (s16)ITEM_OPTION_DATA[id*0x1a + 6]`
+(ldrsh @0x6424e..58). Tabla NUEVA en gamedata.h:
+WEAPON_TYPE_OPTION_DATA @ELF 0xd8d7b (36 B, via R_ARM_RELATIVE addend;
+ARMOR_TYPE_OPTION_DATA @0xd8d57 ya estaba).
+
+### CORRECCIONES al contract_inventario §6 (binario manda)
+
+1. **Límite del rango de id = literal 0x363 en pool @0x63ec0**
+   (ldr r2,[pc,#0x2d4] @0x63bea -> 0x63ec0), NO `word *[0x7a217]`
+   (§6 erróneo). Comparación firmada: id > 0x363 -> rank 0.
+2. **Overwrite de dst+0x12** con (u8)ITEM_DATA[id*9+1] también cuando
+   subtype > 2, SIN checkEquipItem (bgt @0x63c86 -> 0x63c92 directo);
+   checkEquipItem solo participa para subtype <= 2 (@0x63c88-90:
+   != 0 conserva arg3, == 0 sobrescribe).
+3. **Bound del loop de opciones (§9) = nº de dados del bono salvaje
+   (r7)**, NO (s8)dst[+0x12]: type1 -> rng_get(2)+1 (1..2), type2 ->
+   rng_get(3)+3 (3..5), type3 -> 0 (sin opciones), type4 -> rng_get(3)+1,
+   sin bono -> 0 (r7=0 @0x63ea0). Los rangos de id de opción (8/14/18/18
+   arma @0x63fd4; 7/14/18/18 armor @0x640e0) sí dependen de dst[0x12];
+   default (bhi) -> r5 sin cambiar (reusa el id de la iteración
+   anterior — QUIRK, conservado en el port).
+
+### Semántica verificada por rama (todas con direcciones)
+
+- step1 cabecera @0x63bb2..0x63c58: dst+0x10 = level, dst[0] = id,
+  dst[2] = 1, strcpy(dst+0x2a, ITEM_NAME[id]).
+- step2 rango @0x63bdc..0x63c5a: tipo ITEM_DATA[id*9+1] ∈ {3,4} ->
+  dst[4] = getRandom(3); si no getRandom(100) con umbrales 0x32 /
+  0x33-0x50 / 0x51-0x62 / 0x63 para level <= 29 y 0x28 / 0x29-0x4b /
+  0x4c-0x5f / 0x60 para level >= 30.
+- step3 campos base @0x63c5c..0x63c9e: -1 en +6/+8/+0a, 0 en
+  +0c/+0e; dst[+0x12] = arg3 con la corrección 2.
+- step4 opciones base @0x63ca0..0x63cd8: ITEM_OPTION_DATA stride 0x1a:
+  +0xa -> +0x14, +0xe -> +0x16, +0x10 -> +0x18 (byte), +0x14 -> +0x19
+  (byte), +0x1a..+0x1d = 0xff, +0x12 -> +0x1e, +0x16 -> +0x20,
+  +0x22..+0x28 = 0. Legend si dst[0x12] ∈ {3,4} via getLegendBonusValue
+  0x626ec (§8.2 cerrada: gate level <= 99 -> base; statId unsigned
+  > 0x21 -> base; incrementos de §8.2; dst+0x20 usa (s8)dst[0x19]).
+- step5 arma @0x63d06..0x63e8e: tier +1/+2/+3 (tabla 0x63d26 =
+  02 06 04 06: type1 -> +1, type3 -> +2, type2/4 -> +3); atk =
+  (u16)(4*lvl/3 + 33 + 35*lvl²/625) con WRAP 32-bit en lvl² y
+  0x23*lvl² (muls wrap — implementado con uint32). Sub-cases
+  (tabla 0x63d74 = 08 05 0a 0d 10 12 1f 2c 3b, (s8)ITEM_DATA[id*9]):
+  sub0 90%; sub1 +3% y 85%; sub2 +2% y 95%; sub3 +5% y 85%; sub4 46% y
+  85%; sub5 48% y 95%; sub6 49% y 80%; sub7 27% y 85%; sub8 +4% y 90%
+  (dst+0x16 se re-escribe ANTES de dst+0x14 en sub1..8; sub0 no toca
+  +0x16; sub > 8 -> skip sin tocar +0x14). Armor (tabla 0x63e2a =
+  0d 04 27 27 27 21 1e 17): sub9 lvl+6 y lvl/10+5; sub10 9*lvl/10+4;
+  sub11-13 6*lvl/10+3; sub14 (lvl+10)*2; sub15 lvl*10; sub16 lvl/5+1;
+  dst+0x16 = 0 en armor. wtype == -1 -> RETURN @0x63e9a.
+- step6 bono salvaje @0x63e9c..0x63f7c (tabla 0x63eac = 0e 1f 29 45):
+  type1 += getRandom(x/100) a ambos; type2/type4 ×3/100; type3 /50.
+- step7 cap arma @0x63f80: si (s16)dst14 >= (s16)dst16 ->
+  dst14 = dst16-1.
+- step8 conteo slots @0x63f9c: k ∈ 0..4 con (s8)dst[0x18+k] != -1
+  (5 bytes, +0x1d excluido).
+- step9 loop @0x63fc6..0x64226: dedupe scan j ∈ 0..assigned-1 sobre
+  (s8)dst[0x18+j] == (s8)tabla[2*id_opt] -> ACUMULA
+  (s16)(dst[0x1e+2j] + (s8)tabla[2j+1]*(s8)roll) SIN assigned++; el
+  índice externo i AVANZA igual (gaps posibles). Slot nuevo ->
+  dst[0x18+i] = (u8)tabla[2*id_opt], dst[0x1e+2i] = (u16)(valor);
+  si 0 -> escribir 1; **assigned++ SIEMPRE en slot nuevo**.
+  roll = (u8)rng_get(n), n = (s16)dst[0x10]/10+1, luego
+  max(roll, n/2) con corrección de signo (r3 = r0>>31; (r0+r3)>>1).
+
+### Verificación
+
+- Golden espejo tests/itemlevel_golden.c + tests/itemlevel_test.py
+  (mirror python desde ELF: ITEM_DATA @0xeeaf0 rec 9, ITEM_OPTION_DATA
+  @0xe7bc2 rec 0x1a, ITEM_NAME @0xf69ad rec 45, WEP/ARMOR_OPT_TAB; RNG
+  espejo lrand48+xorshift de rng_test.py con time = 1000000 constante
+  interpuerta en el driver C). 338 checks OK: arma sub 0..8 × niveles
+  {1,29,30,55,99,100} (3 ids por sub), armor sub 9..16 ídem, no-equipable
+  (wtype -1 -> retorno sin opciones ni bono), Legend dst[0x12] ∈ {3,4}
+  (arg3 0..5, 0xff), rank paths tipo 3/4, `set` weapon (rama item_set).
+- item_set_test.py actualizado: rama weapon ahora se compara contra el
+  mirror de itemlevel_test (905 checks OK); link con rng.c + time
+  interpuesta.
+- inventory_test.py: item_set_bytes (mirror de id/count impresos)
+  actualizado — ambas ramas escriben +0=id, +2=1 antes de cualquier RNG
+  (908 checks OK). drop_test.py: link con rng.c (58 OK).
+- Suite: make all + zone 20 + bootconfirm 7/7 + bootload 4/4 +
+  gamedata 77 tablas + rng 260 + inventory 908 + item_set 905 +
+  itemlevel 338 + drop 58 + stash 42 + mvs 60 + shop 45 + purchase 8 +
+  reward 193 + resto de inven_* verde.

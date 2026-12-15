@@ -243,7 +243,8 @@ def main():
                          "-I" + SRC,
                          os.path.join(ROOT, "tests", "drop_golden.c"),
                          os.path.join(SRC, "drop.c"),
-                         os.path.join(SRC, "item.c"), "-o", BIN],
+                         os.path.join(SRC, "item.c"),
+                         os.path.join(SRC, "rng.c"), "-o", BIN],
                         capture_output=True, text=True)
     if cc.returncode != 0:
         print(cc.stderr)

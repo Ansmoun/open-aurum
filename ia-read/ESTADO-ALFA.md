@@ -4,6 +4,29 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u279 (2026-12-15, sesion 3) — [C05] bloque 3 setItemLevel portado + golden
+
+setItemLevel 0x63bb0..0x64226 trazado insn-a-insn y PORTADO como
+item_set_level() en item.c (decl en item.h; wiring en la rama weapon de
+item_set con level = (s16)ITEM_OPTION_DATA[id*0x1a+6], ldrsh
+@0x6424e..58). Tabla nueva en gamedata.h: WEAPON_TYPE_OPTION_DATA
+@ELF 0xd8d7b (36 B). TRES correcciones binarias a contract_inventario
+§6 (docs/c05_fase2_retrazado.md §6): (1) limite del rango = literal
+0x363 en pool @0x63ec0, no *(0x7a217); (2) overwrite de dst+0x12 con
+ITEM_DATA[id*9+1] tambien para subtype > 2 SIN checkEquipItem (bgt
+@0x63c86); (3) bound del loop de opciones = nº de dados del bono
+salvaje (type1 1..2, type2 3..5, type3 0, type4 1..3), no
+(s8)dst[+0x12]; rangos de id de opcion (8/14/18 arma, 7/14/18/18
+armor) si dependen de dst[0x12]; QUIRK del bhi (r5 sin cambiar ->
+reusa id anterior) conservado. Golden espejo tests/itemlevel_test.py
+(338 checks OK, mirror desde ELF + RNG lrand48/xorshift con time
+constante). Goldens afectados actualizados: item_set_test 905 (rama
+weapon contra el mirror de itemlevel_test, time interpuesta),
+inventory_test 908 (item_set_bytes: ambas ramas escriben +0=id +2=1
+antes de RNG), drop_test 58 (link rng.c). Suite completa verde (zone
+20, boot 7/7 y 4/4, gamedata 77, rng 260, shop 45, purchase 8, reward
+193, inven_* todo verde).
+
 ## u278 (2026-12-15, sesion 3) — [C05] bloque 2 hooks del loader
 
 clearDropItem 0x4e038 trazado insn-a-insn (0x4e038..0x4e068: id=-1 strh

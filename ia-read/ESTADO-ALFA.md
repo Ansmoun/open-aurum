@@ -545,6 +545,23 @@ sin conflicto de contenido). Unidades cerradas:
   42 bl 0x22e24 del barrido: el resto son [sp,#0x14] (stack).
   SUBSISTEMAS: INPUT 13 -> 12, TOTAL FALTANTE 111 -> 110.
 
+- u230 callSystemPopup 0x1cf8c..0x1d002 — contract_events §18, CERRADO
+  1:1. Puente JNI estático, familia de requestPurchase (u217 §17):
+  preámbulo idéntico (vm = *(0x1062d8); AttachCurrentThreadAsDaemon(vm,
+  &g202620, 0) via vtable[0x10] @0x1cfa8); guard jclass *(0x1062dc);
+  GetStaticMethodID(env, clazz, "callPopup" @0x74c50,
+  "(Ljava/lang/String;)Z" @0x74835) — strings verificadas con elfread;
+  mid cacheado en g202624 @0x1cfcc — QUIRK: CELDA COMPARTIDA con
+  requestPurchase (que escribe allí el mid de "requestPurchaseItem"
+  @0x1c90c; sin uso de mid ajeno porque cada función re-escribe y
+  relee el suyo @0x1cfec); NewStringUTF (idx 167) + CallStaticBooleanMethod
+  (idx 117, firma Z SIN el mismatch Object/void de §17) +
+  DeleteLocalRef (idx 23); QUIRK: mid==0 → return 0 (requestPurchase
+  devuelve 1 en lookup fallido). Caller ÚNICO showGemDataChangeWarning
+  0x6c0c4 bl @0x6c0ce (u171) con getLocalizedString("KEY_STR_2042"
+  @0x7ccc2). globals.md: 0x1062dc y 0x202624 actualizadas.
+  SUBSISTEMAS: HUD 13 -> 12, TOTAL FALTANTE 110 -> 109.
+
 Siguiente: ITEMS 2 (drawItemSimpleInfo 0x2e0ec 1150 hw, drawProcessItem
 0x39e24 1222 hw — grandes); INPUT/LOOP 12; QUICKSLOTS 10 (pequeños).
 

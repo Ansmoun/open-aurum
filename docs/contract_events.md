@@ -1163,3 +1163,52 @@ Globals nuevas: 0x1062dc (jclass cache, escritor = inicialización JNI,
 pendiente de localizar), 0x202620 (caché JNIEnv* de la familia, escritor =
 AttachCurrentThreadAsDaemon del preámbulo), 0x202624 (caché jmethodID
 "requestPurchaseItem", escritor = esta función @0x1c90c).
+
+## 18. callSystemPopup — u230 (CERRADO 1:1)
+
+ELF 0x1cf8c..0x1d002 (117 B code + pools hasta 0x1d018) / G 0x2cf8c. INDEX:
+"callSystemPopup 0". Puente JNI estático (misma familia que §17, preámbulo
+idéntico). Caller ÚNICO (barrido BL): `showGemDataChangeWarning` 0x6c0c4
+(ENTENDIDO u171, contract_inventario §1.8) bl @0x6c0ce —
+callSystemPopup(getLocalizedString("KEY_STR_2042" @0x7ccc2)).
+
+Firma observada: `callSystemPopup(const char* msg) → jboolean (0/1)`.
+
+### 18.1 Flujo 1:1 (con los globals de §17.1)
+
+1. `vm = *(0x1062d8)` @0x1cf94 (pool 0xe9342 + pc → 0x1062d8); si 0 →
+   return 0 (@0x1cf98 beq 0x1d002).
+2. PREAMBULO (idéntico a §17.2 paso 3): `movs r2,#0` @0x1cf9e;
+   `vm->vtable[0x10](vm, &g202620, 0)` blx @0x1cfa8 =
+   AttachCurrentThreadAsDaemon (r5 = *(GOT 0x791ec) = &g202620
+   @0x1cfa2).
+3. `clazz = *(0x1062dc)` @0x1cfaa (ldr r1,[r6,#4]); si 0 → return 0
+   (@0x1cfac beq 0x1d002, r0 = clazz = 0).
+4. `mid = GetStaticMethodID(env = g202620 @0x1cfb0, clazz, "callPopup"
+   @0x74c50, "(Ljava/lang/String;)Z" @0x74835)` blx @0x1cfc2 — vtable
+   0x1c4 (idx 113). `str r0,[r4]` @0x1cfcc cachea mid en g202624 (r4 =
+   *(GOT 0x791f0) = &g202624).
+   **QUIRK COMPARTIDO (corrige/amplía §17.1)**: g202624 es UNA SOLA
+   celda de caché usada por DOS funciones — requestPurchase escribe allí
+   el mid de "requestPurchaseItem" @0x1c90c y callSystemPopup el de
+   "callPopup" @0x1cfcc. La última llamada en ejecutarse pisa el mid de
+   la otra (en la práctica cada función re-escribe el suyo antes de
+   usarlo — el reload @0x1cfec lee la celda que acaba de escribir —, así
+   que no hay uso de mid ajeno, pero la celda NO es por-método).
+   Si mid == 0 → **return 0** (@0x1cfce beq 0x1d000). QUIRK: al revés
+   que requestPurchase (§17.2 paso 4 devuelve 1 en lookup fallido).
+5. `jstr = NewStringUTF(env, msg)` blx @0x1cfde — vtable 0x29c (idx
+   167); jstr → [sp,#4] @0x1cfe0 (sobrescribe arg0, como §17.2 paso 5).
+6. `ret = CallStaticBooleanMethod(env, clazz, mid, jstr)` blx @0x1cff2
+   — vtable 0x1d4 (idx 117). Coincide con la firma "(...)Z" (sin el
+   mismatch Object/void de §17.2 paso 6).
+7. `DeleteLocalRef(env, jstr)` blx @0x1cffe — vtable 0x5c (idx 23).
+8. Return ret @0x1d000.
+
+### 18.2 Semántica
+
+Muestra el popup de sistema Java `Clazz.callPopup(String msg)` con el
+texto ya localizado por el caller (único uso: KEY_STR_2042, aviso de
+cambio de datos de gemas). Retorno: 0 = JNI sin inicializar (vm/clazz/
+mid nulos) o el propio false de Java; 1 = true de Java. Los strings
+"callPopup"/"(Ljava/lang/String;)Z" verificados con elfread.

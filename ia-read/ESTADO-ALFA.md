@@ -4,6 +4,21 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u271 (2026-12-15, sesion 3)
+
+drawGemShop 0x3fc30 (532 B) + helper drawGameUIGemItemBoxIphone 0x3fb10
+(288 B) ENTENDIDO 1:1 insn-a-insn -> contract_shop **§30**. Cierra las
+diferidas regla 4 [G] de 29.1: grid 3x2 de celdas con T_GEMS 0xba994
+{10,22,35,62,125,260} ("%d Gems") y T_PRICES 0xba970 {"0.99","1.99",
+"2.99","4.99","9.99","19.99"} ("$ %s" + label "Price"); contador
+count=*(0x110ae8) con sprintf "%s: %d" loc("Gem"); dos layouts según
+bOnlyGemShop *(u8*)0x10e988; atlas = word@(*(GOT 0x792d4)+0x114);
+único caller bl @0x432d6 con "KEY_STR_16". RENDER-ONLY (regla 4 [G]):
+sin port esta sesión. **Nota metodológica crítica (§30.3)**: `add rX,pc`
+(0x44xx) usa PC = insn+4 SIN alinear (verificado: "%s: %d" @0x75e46 =
+0x3fd82+0x360c4; alineado daria 0x75e44 = "8"); `ldr [pc,#imm]` sí
+alinea. SUBSISTEMAS: TOTAL 3->**2 FALTANTES**. Docs-only.
+
 ## u270 (2026-12-15, sesion 3)
 
 getItemUseDataType 0x630f8 fila especial (PORTADA) CERRADA: el único

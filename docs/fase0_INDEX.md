@@ -914,3 +914,11 @@ EOF
   16 callers internos; updateAllParticleObject ← drawMap @0x23c3c;
   screenfx con 1-2 callers cada uno (divergencia con anotaciones
   previas flaggada, no bloqueante); 4 exports puras 0-refs.
+
+## Rev. 92 (2026-12-15, B-F1) — U-F0.101: auditoría cableado screenfx CONFORME
+
+- U-F0.101 (BRAVO): §36.60 — call sites reales verificados insn-a-insn:
+  update/draw screen-effect 1 caller cada uno (rayapp.c idéntico);
+  "4 callers" de B01 = errata del censo roto; resetCutSceneAlphaEffect
+  tiene 2º caller (updateLoad lt3 p2 @0x22c94) dentro de la adaptación
+  documentada de boot.c. Cableado [B01] CONFORME, sin cambios.

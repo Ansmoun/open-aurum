@@ -5350,3 +5350,37 @@ autorizado por COORD); auditar en siguiente jornada si el COORD lo
 pide. 4 exports puras (0 refs de todo tipo): loadAllEffectImages,
 releaseAllParticleObjects, freeAllParticleImages,
 getPackageInsideItemsCount.
+
+### §36.60 — U-F0.101 [C04] (2026-12-15, B-F1, rev. 92): auditoría del cableado screenfx/effectstate vs censo fiable — CONFORME
+
+Objetivo: resolver la divergencia flaggada en §36.59 entre los callers
+de screenfx anotados en jornadas previas y el censo skipdata, porque el
+cableado [B01] de rayapp.c se basó en aquellas anotaciones.
+
+Verificación insn-a-insn (censo skipdata, sites exactos):
+- updateScreenEffect 0x67931 ← updateGame2 @0x22d1a (ÚNICO).
+- drawBackScreenEffect 0x679ad ← drawBackAllEffect @0x68edc (ÚNICO).
+- drawFrontScreenEffect 0x67a05 ← paintGame2 @0x22f2e (ÚNICO).
+- getScreenEffect 0x67925 ← drawMap @0x23b42 + gamePlayingPaint
+  @0x55f84 (2).
+- resetCutSceneAlphaEffect 0x466a5 ← updateGamePlaying @0x55c6e +
+  **updateLoad @0x22c94** (2; el 2º no estaba anotado).
+- runCutScene/updateDrawWar: CERO llamadas a 0x67900..0x67a60 — los
+  "4 callers" de la nota ESTADO de B01 eran producto del censo roto
+  pre-skipdata (errata de documentación, no de código).
+
+rayapp.c (port/src/rayapp.c:2913/3308/3669): 1 call site por función,
+EXACTAMENTE los del binario → cableado [B01] CONFORME, sin cambios.
+
+El 2º caller de resetCutSceneAlphaEffect (updateLoad, rama loadType 3
+paso 2 @0x22c94: resetCutSceneAlphaEffect → 0x47088 → 0x23300) vive
+dentro de la adaptación documentada de boot.c (update_load lt3 caso 2 =
+"cargas de datos del motor → world_setup"): el paso ya está portado
+como adaptación; opcionalmente podría invocarse
+effectstate_reset_cutscene_alpha ahí para fidelidad extra (sin efecto
+en smoke: el estado alpha está a 0 en boot). Queda anotado, sin cambio
+de código.
+
+Errata adicional: boot.h/boot.c citan "updateLoad @0x32b90" — la
+dirección dynsym real es 0x22b91 (0x32b90 es espacio Ghidra ELF+0x10000;
+los comentarios del fichero ya avisan de la convención, no es bug).

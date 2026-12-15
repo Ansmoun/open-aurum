@@ -652,3 +652,15 @@ EOF
   GL_MakeTexture → FBO + COLOR_ATTACHMENT0 + check + clear). CORRECCIÓN
   §36.12.3: args GL_Init en GL_GraphicInit son [0x79BF8]/[0x79C00]
   (error de resta de offsets negativos GOT).
+
+## Rev. 2026-12-15 (tarde 47, [C04]) — U-F0.56+U-F0.57: render targets + RESOLUCIÓN cross-lane blobs skill
+
+- U-F0.56 (BRAVO): §36.14 — SetCurrentBuffer 0x6e1f0 / createTempBuffer
+  0x6e280 / createBackBuffer 0x6e33d (FBO + COLOR_ATTACHMENT0);
+  corrección §36.12.3 (args GL_Init = [0x79BF8]/[0x79C00]).
+- U-F0.57 (BRAVO): §36.15 — CROSS-LANE: 0xd9a66/0xd9ed4/0xda8ac son
+  globals de dimensiones (buffer w, viewport w/h) vía GOT 0x79BF8/
+  0x79BF4/0x79BFC (R_ARM_RELATIVE verificado); REFUTACIÓN de U-F0.51
+  INVALIDADA (word0 de los "blobs skill" = dims runtime; rastreador
+  falló 2ª vez); createBackBuffer 0 callers (hipótesis dlsym Java);
+  initScreenSize 0x1b1f5 = 2º escritor del clúster.

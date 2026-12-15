@@ -332,3 +332,15 @@ Verificación del rebase (números):
 - Siguiente: objetivos propios (más caracterización / deuda técnica de
   la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
   REPORTE en el cuartel.
+- **U-F0.54..57** (14:00-14:08 UTC): GL_Init 0x6c7b0 COMPLETO (ortho Y-
+  invertida; callers: 2 JNI, GameMainInit, minimapa ×3, GL_GraphicInit,
+  SetCurrentBuffer); GL_MakeTexture 0x6c8a8 COMPLETO (AndroidBitmap→
+  textura, MAG=LINEAR/MIN=NEAREST, quirk RGBA_4444→GL_ALPHA, layout
+  §25.2 4ª confirmación); render targets COMPLETOS (SetCurrentBuffer/
+  createTempBuffer/createBackBuffer, FBOs 0x79E90/0x79E88, mitades
+  0x79C10/C14); **CROSS-LANE: 0xd9a66/0xd9ed4/0xda8ac = globals de
+  dimensiones vía GOT — REFUTACIÓN U-F0.51 INVALIDADA** (word0 de los
+  "blobs skill" = buffer w / vpw / vph runtime; avisar a COMBATE/SKILLS
+  en el reporte). createBackBuffer sin callers.
+- Siguiente: verificación a mano de los 5 sitios descartados por
+  U-F0.51 (updateSkill/updateBossUnit); después más lane hasta cierre.

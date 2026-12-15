@@ -3697,3 +3697,45 @@ clasificadas en **docs/fase0_censo_huerfanos.md**:
 - CAVEAT de método: DEAD? = sin bl ni word-ref NATIVO; las exportadas
   pueden ser llamadas por dlsym desde la capa Java (inverificable
   desde el .so). NO omitir en el port sin verificación Java.
+
+## 36.20 Profundizado [C04] (2026-12-15, tarde, BRAVO, rev. 52) — U-F0.62: cadena REAL de init GL + bloque .bss de dimensiones (0x1ec180..0x1ec1a0)
+
+### 36.20.1 Cadena de inicialización (corrige la visión de §36.12)
+
+- **nativeStart 0x1c81c** (JNI, entry Java) → **initScreenSize 0x1b1f5**
+  @0x1c876 (ÚNICO caller de initScreenSize) → escribe el clúster
+  0xd9ed4/0xd9a66/0xda8ac/0x7d80c + mitades (§36.15.1/§36.17.1).
+- **ndkOpenGLInit 0x1b2f0** (JNI) → **GL_Init(*(0x1ec190), *(0x1ec18c),
+  *(0x1ec1a0), *(0x1ec19c))** @0x1b312 (args leídos del bloque .bss,
+  NO de los args Java) + GL_SetClip(0) + GameMainInit.
+- **ndkSurfaceChanged 0x1b339** (JNI) → log WARN + GL_Init(mismos 4
+  globals .bss) + GL_SetClip.
+- **GL_GraphicInit 0x6c820 = SIN CALLERS** (confirmado en censo
+  §36.19): su secuencia (reset color + GL_Init por globals 0x79BF4-8)
+  nunca ejecuta; la init real es ndkOpenGLInit→GL_Init directo.
+  CONSECUENCIA: los globals de color 0x79e68..0x79e80 (slots) NO se
+  resetean por GL_GraphicInit — su estado inicial es el .bss (0) y lo
+  que escriba SetColor/GetColor en runtime.
+
+### 36.20.2 Bloque .bss de dimensiones (slots GOT 0x791f4..0x79214)
+
+9 globals: 0x1ec180, 0x1ec184, 0x1ec188, **0x1ec18c (SCRHEIGHT)**,
+**0x1ec190 (buffer/viewport W principal)**, 0x1ec194, 0x1ec198,
+0x1ec19c, 0x1ec1a0. GL_Init de los JNI recibe
+(w=0x1ec190, h=0x1ec18c, vpw=0x1ec1a0, vph=0x1ec19c).
+- Escritor confirmado: **GameMainInit 0x23099 escribe 0x1ec19c**
+  (@0x230c8/0x230cc) y lee 0x1ec18c/0x1ec190/0x1ec1a0. (Los escritores
+  de 0x1ec18c/0x1ec190 son stores de segundo nivel — punteros cargados
+  de slot y escritos después; no trazados sitio a sitio en esta
+  unidad.)
+- Lectores (censo directo de slots): LANE EFECTOS — **drawBackScreen-
+  Effect 0x679xx, drawFrontScreenEffect 0x67axx, drawRedRushBeam
+  0x67168** (efectos de pantalla full-size), GRP_ResetDrawPos 0x692xx
+  (0x1ec18c/0x1ec190 = posición de draw por defecto), GL_CopyScreen
+  (SCRHEIGHT §36.11), createTempBuffer, isPad 0x6c094 (0x1ec180 =
+  flag pad), GameMainInit, nativeStart; ~30 touch/UI (drawMainMenu,
+  popups, ranking, cashShop...); combate: updateChaseEnemyPos
+  0x570xx, updateMovingToEnemyPos 0x56fxx, drawKill 0x5b128
+  (0x1ec188).
+- 0x1ec184/0x1ec188 = dims de popup/menú (drawMainMenu, setPopupPos,
+  optionDataTouch...).

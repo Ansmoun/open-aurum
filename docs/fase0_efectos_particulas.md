@@ -5574,3 +5574,28 @@ inmediatamente previa (sp[4] = su retorno).
   los dinámicos (arma/skill/unit[0x97]) cierran el lado "quién spawnnea"
   del dispatcher drawEffectObject 0x6776c; los types >3 del jt del
   dispatcher (§36.22) son alcanzados vía estos types dinámicos.
+
+### §36.67 — U-F0.108 [C04] (2026-12-15, B-F1, rev. 99): familia de cajas 0x68f50..0x691a0 insn-a-insn (extremos abiertos de §36.64 cerrados)
+
+Los 5 helpers sin dynsym del hueco 0x68f50..0x691a0, todos con firma
+común `(x=r0, y=r1, w=r2, h=r3)` y todos vía `GL_FillRect 0x6d084`:
+
+| Helper | Cuerpo | Usado por |
+|---|---|---|
+| 0x68f50 | **Borde 1px clásico**: 4 franjas (x+1,y,w−2,1) / (x+1,y+h−1,w−2,1) / (x,y+1,1,h−2) / (x+w−1,y+1,1,h−2) | GRP_DrawBox, GRP_FillBorderBox |
+| 0x68f9e | **Fill con inset h 1px**: 3 fills (x+1,y,w−2,1) / (x,y+1,w,h−2) / (x+1,y+h−1,w−2,1) — interior lleno, filas sup/inf recortadas 1px | GRP_FillBox **mode 1**, GRP_FillBorderBox |
+| 0x68fd6 | **Borde 1px esquinas cortadas 1px**: 8 fills — 4 franjas (x+2,y+2,w−4,1)/(x+2,y+h−1,w−4,1)/(x,y+2,1,h−4)/(x+w−1,y+2,1,h−4) + 4 píxeles (x+1,y+1)/(x+w−2,y+1)/(x+1,y+h−2)/(x+w−2,y+h−2) | GRP_DrawBox, GRP_FillBorderBox |
+| 0x6906c | **Fill biselado 2px**: 5 fills — (x+2,y,w−4,1) / (x+1,y+1,w−2,1) / (x,y+2,w,h−4) / (x+1,y+h−2,w−2,1) / (x+2,y+h−1,w−4,1) | GRP_FillBox **mode 2**, GRP_FillBorderBox |
+| 0x690c8 | **Borde 1px esquinas cortadas 2px**: 11 fills — 4 franjas (x+3,y,w−6,1)/(x+3,y+h−1,w−6,1)/(x,y+3,1,h−6)/(x+w−1,y+3,1,h−6) + 7 píxeles de esquina (x+1,y+2)/(x+w−2,y+2)/(x+2,y+h−2)/(x+w−3,y+h−2)/(x+w−2,y+h−3)/(x+w−3,y+1)... patrón de bisel 2px | GRP_DrawBox, GRP_FillBorderBox |
+
+**Cierre del mapa de cajas** (§36.64 + §11/U-F0.9):
+- GRP_FillBox 0x69371: mode 0 = GL_FillRect entero; mode 1 = 0x68f9e
+  (fill inset 1px); mode 2 = 0x6906c (fill biselado 2px); mode 3 =
+  borde inset inline (§36.64).
+- GRP_DrawBox 0x69464 (sites 0x694cc/0x694d4/0x694dc): borde clásico
+  (0x68f50) + borde cortado 1px (0x68fd6) + borde cortado 2px (0x690c8)
+  — caja de borde 1px con esquinas biseladas.
+- GRP_FillBorderBox 0x6956c (sites 0x69592..0x695e2): usa los 5 helpers
+  — borde + relleno en una pasada.
+- boot.h: mapping FUN_00078f9e = 0x68f9e CONFIRMADO (§36.64); los otros
+  4 quedan identificados funcionalmente aquí.

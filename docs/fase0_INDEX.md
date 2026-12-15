@@ -970,3 +970,11 @@ EOF
   funciones; types estáticos 0 (×6), 7 (×2), 0xa3 (×1); dinámicos vía
   arma (createAttackEffect), skill (createSkillEffect) y unit[0x97]
   (setSkillAffectedBuff, callBossReadyAttackEffect).
+
+## Rev. 99 (2026-12-15, B-F1) — U-F0.108: familia de cajas 0x68f50..0x691a0
+
+- U-F0.108 (BRAVO): §36.67 — los 5 helpers sin dynsym cuantificados
+  insn-a-insn: borde 1px (0x68f50), fill inset 1px (0x68f9e = mode 1),
+  borde cortado 1px (0x68fd6), fill biselado 2px (0x6906c = mode 2),
+  borde cortado 2px (0x690c8); mapa DrawBox/FillBox/FillBorderBox
+  cerrado.

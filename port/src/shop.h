@@ -857,6 +857,12 @@ struct Shop {
     uint8_t ceq_cnt_11c941;        /* count de indices utiles */
     uint8_t *ceq_buf_11c93c;       /* *(0x11c93c) = buffer */
     uint8_t *ceq_buf_11c948;       /* *(0x11c948) = buffer (tab u24) */
+    /* getItemList @0x643b4 (u141) lee ademas: mySkillLevel (GOT
+     * 0x795ec -> 0x11c37f, array 98B, casos 4 con offsets 0x42/0x44)
+     * y el byte flag 0x11c5a1 (GOT 0x794a4, casos 3 y 4; global SIN
+     * documentar en docs/globals.md — citar en SUBSISTEMAS). */
+    const uint8_t *gil_skill_11c37f;   /* mySkillLevel (GOT 0x795ec) */
+    const uint8_t *gil_flag_11c5a1;    /* byte flag (GOT 0x794a4) */
     /* g_10ede0 (confirm byte) ya existe: campo de la unidad 3 @350. */
     void *(*alloc_1acb0)(int size);/* blx 0x1acb0 (malloc 0x70) */
     int ceq_pt_count;              /* calls a 0x64320 en el scan */
@@ -2066,5 +2072,43 @@ void shop_gem_shop_touch(Shop *s);
  * (rama C==2 "tienda", llega por hook on_ui -> rayapp.c, COORD). */
 void shop_free_tmp_item_inven(Shop *s);
 void shop_get_item_list_from_data(Shop *s, int id);
+
+/* getItemList @0x643b4..0x64a12 (u141, 1:1). r0 = selector de lista
+ * (switch u16 sobre tabla inline @0x64412, 15 casos 0..14; arg > 0xe
+ * unsigned -> return @0x64406-0a). Prologo @0x643ba-0x64402: bl
+ * freeTmpItemInven 0x638dc; *0x10ea4f = 0 (GOT 0x79638); *0x11c941 = 0
+ * (GOT 0x796d8); *0x11c940 = 0x70 (GOT 0x796dc); malloc(0x70) via blx
+ * 0x1acb0 @0x643d6 -> el MISMO ptr en *0x11c93c (GOT 0x79608) y
+ * *0x11c948 (GOT 0x796e0); fill buf[i] = 0xff para i < (s8)*0x11c940
+ * @0x643ee-0x64402. Resultado por globals: buf = ceq_buf_11c93c y
+ * count = g_11c941 (espejo ceq_cnt_11c941). Casos main-inven (count
+ * byte = (s8)*(GOT 0x792e4 -> 0x123b49), records 0x123b4a stride 0x6a,
+ * id = (s16)rec[0], type = ITEM_DATA[id*9] con GOT 0x792e0): el asm
+ * tiene UN loop por caso (0x64494/88/7c/58/64/70/48/645c2/646a8/
+ * 648cc/64918/6497c/6443c/64430); el port hoistea el loop compartido
+ * (sustitucion documentada, sin cambio de conducta):
+ *   0: (s8)type == 0xe (@0x64520); 1: == 0xb (@0x6455c);
+ *   2: (u8)type - 0xf <= 1 (@0x64598-9c); 3: getWeaponItemType(id) bl
+ *      0x63894 == 0 @0x645e4 Y flag=(s8)*0x11c5a1 @0x645ce: flag==2 ->
+ *      (u8)type ∈ {7,8} (@0x645fc-600), otro -> ∉ {7,8} (@0x6464c-e);
+ *   4: flag=(u8)*0x11c5a1 @0x646ac: 0 -> sl=(s8)mySkillLevel[0x42]
+ *      @0x646c4: sl>0 -> (u8)type <= 9 Y (1<<(s8)type) & 0x20f
+ *      (literals @0x64978) @0x646d8-e8, sl<=0 -> (s8)type == 9
+ *      @0x646f6-fa; 1 -> sl=(s8)mySkillLevel[0x44] @0x6473e: sl>0 ->
+ *      mask 0x9c<<2 = 0x270 @0x6475a-62, sl<=0 -> type == 9;
+ *      2 -> type == 9 (loop @0x647b0-c6); otro -> return @0x647a2;
+ *   5: == 0xa (@0x6483c); 6: == 0xc (@0x64878); 7: == 0xd (@0x64800);
+ *   8: checkEquipItem((s8)type) bl 0x63b3c != 0 @0x644b0-b4;
+ *   10: checkBlockSocketItem(&rec) bl 0x642d0 != 0 @0x648ae-b4;
+ *   11: checkEmptySocketItem(&rec) bl 0x64320 != 0 @0x648fa-900;
+ *   12: getCrystalSocketCount(&rec) bl 0x6436c > 0 @0x6494a-c;
+ *   13: (s8)rec[0xc] <= 0xe @0x6499e-a2 Y (u8)type <= 0x10
+ *       @0x649b6-ba; 14: (u16)((u16)rec[0] - 0x31b) <= 1 (ldr r6
+ *       constante @0x649e2-6, NO GOT) @0x649e6-ec.
+ *   Caso 9 SIN main-inven (loop @0x644f8-0x6450a): llena buf[k] = k
+ *   para k < (s8)*(GOT 0x794b0 -> 0x120645, card cur size) @0x644e2-
+ *   0x64508. Match comun @0x644b8-c4 y similares: buf[(s8)*0x11c941]
+ *   = (u8)i; *0x11c941 = (u8)(*0x11c941 + 1). */
+void shop_get_item_list(Shop *s, int n);
 
 #endif /* SHOP_H */

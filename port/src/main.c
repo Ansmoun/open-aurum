@@ -10256,6 +10256,117 @@ int main(int argc, char **argv)
             for (i = 0; garr != NULL && i < (int)s->g_11c941; i++)
                 printf("%s%d", i ? "," : "", (int)garr[i]);
             printf("\n");
+        } else if (!strcmp(fn, "gil")) {
+            /* shop gil n=CASE [cnt=V] [card=V] [flag=V] [sk42=V]
+             * [sk44=V] [rec=id,sock,xc,g0,...;...] [db=b,...] - driver
+             * u141 de getItemList @0x643b4 (1:1 en shop.c).
+             * n=: selector del switch (0..14; >0xe unsigned retorna
+             * tras el prologo). cnt=: count byte main-inven
+             * (ds_cnt_p0 -> 0x123b49). card=: count byte del caso 9
+             * (ds_cnt_p2 -> 0x120645). flag=: byte 0x11c5a1 (casos 3
+             * y 4; s8 en caso 3, u8 en caso 4). sk42=/sk44=: bytes de
+             * mySkillLevel 0x11c37f leidos por el caso 4. rec=:
+             * records main-inven 0x6a separados por ';' con campos
+             * id (s16 +0), sock (s8 +4), xc (s8 +0xc) y gems (s16
+             * +6..), max 8; db=: bytes flat 9/entry de inv_itemdb
+             * (GOT 0x792e0); sin db= usa la tabla real ITEM_DATA
+             * (gamedata.h), igual que los helpers 0x642d0/0x64320.
+             * Salidas: a4f= cnt= size= y list= (los 0x70 bytes del
+             * buffer ceq_buf_11c93c tras el fill 0xff y el caso). */
+            static unsigned char gil_recs[8][0x6a];
+            static unsigned char gil_db[868 * 9];
+            static unsigned char gil_skill[98];
+            static unsigned char gil_cnt_b, gil_card_b, gil_flag_b;
+            int gil_n = 0, gil_nrec = 0, gil_have_db = 0;
+
+            memset(gil_recs, 0, sizeof gil_recs);
+            memset(gil_db, 0, sizeof gil_db);
+            memset(gil_skill, 0, sizeof gil_skill);
+            gil_cnt_b = 0;
+            gil_card_b = 0;
+            gil_flag_b = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "n=", 2))
+                    gil_n = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "cnt=", 4))
+                    gil_cnt_b = (unsigned char)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "card=", 5))
+                    gil_card_b = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "flag=", 5))
+                    gil_flag_b = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "sk42=", 5))
+                    gil_skill[0x42] =
+                        (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "sk44=", 5))
+                    gil_skill[0x44] =
+                        (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "rec=", 4)) {
+                    const char *p = a + 4;
+
+                    while (*p && gil_nrec < 8) {
+                        unsigned char *r = gil_recs[gil_nrec];
+                        int f = 0;
+
+                        while (*p && *p != ';') {
+                            int v = (int)strtol(p, (char **)&p, 0);
+
+                            if (f == 0) {
+                                r[0] = (unsigned char)(v & 0xff);
+                                r[1] = (unsigned char)
+                                    ((v >> 8) & 0xff);
+                            } else if (f == 1) {
+                                r[4] = (unsigned char)v;
+                            } else if (f == 2) {
+                                r[0xc] = (unsigned char)v;
+                            } else if (f - 3 < 0x1a) {
+                                r[6 + 2 * (f - 3)] =
+                                    (unsigned char)(v & 0xff);
+                                r[7 + 2 * (f - 3)] =
+                                    (unsigned char)
+                                    ((v >> 8) & 0xff);
+                            }
+                            f++;
+                            if (*p == ',')
+                                p++;
+                        }
+                        if (*p == ';')
+                            p++;
+                        gil_nrec++;
+                    }
+                } else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int n = 0;
+
+                    gil_have_db = 1;
+                    while (*p && n < 868 * 9) {
+                        gil_db[n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                }
+            }
+            s->ds_cnt_p0 = &gil_cnt_b;
+            s->items_123b4a = gil_recs[0];
+            s->inv_itemdb = gil_have_db ? gil_db : ITEM_DATA;
+            s->ds_cnt_p2 = &gil_card_b;
+            s->gil_flag_11c5a1 = &gil_flag_b;
+            s->gil_skill_11c37f = gil_skill;
+            s->ceq_buf_11c948 = NULL;
+            s->g_11c944 = 0;
+            shop_get_item_list(s, gil_n);
+            printf("a4f=%u cnt=%u size=%u\n",
+                   (unsigned)s->g_10ea4f,
+                   (unsigned)s->g_11c941,
+                   (unsigned)s->ceq_size_11c940);
+            printf("list=");
+            for (i = 0; i < 0x70; i++)
+                printf("%s%d", i ? "," : "",
+                       s->ceq_buf_11c93c ?
+                       (int)s->ceq_buf_11c93c[i] : 0);
+            printf("\n");
         } else if (!strcmp(fn, "a2")) {
             /* shop a2 mode=... - utilidades A2 (u25).
              * mode=ira:  isRecipeAll @0x64fc0; tab= 0x1e bytes. -> r=

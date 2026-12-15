@@ -8516,3 +8516,218 @@ void shop_get_item_list_from_data(Shop *s, int id)
         }
     }
 }
+
+void shop_get_item_list(Shop *s, int n)
+{
+    const uint8_t *cntp, *recs, *db, *flagp, *skill, *cards;
+    uint8_t *buf;
+    int i, k, cnt, cardn, id, type, flag = 0, sl, add;
+
+    shop_free_tmp_item_inven(s);            /* bl 0x638dc @0x643ba */
+    s->g_10ea4f = 0;                        /* strb r5(0) @0x643c8 (GOT
+                                             * 0x79638 -> 0x10ea4f) */
+    s->g_11c941 = 0;                        /* strb r5(0) @0x643d0 (GOT
+                                             * 0x796d8 -> 0x11c941) */
+    s->ceq_cnt_11c941 = 0;
+    s->ceq_size_11c940 = 0x70;              /* movs r0,#0x70 + strb
+                                             * @0x643d4 (GOT 0x796dc) */
+    buf = s->alloc_1acb0 ? s->alloc_1acb0(0x70) : malloc(0x70);
+                                            /* movs r0,#0x70 @0x643d0 +
+                                             * blx 0x1acb0 @0x643d6 */
+    s->ceq_buf_11c93c = buf;                /* str r0,[r3] @0x643e0 (GOT
+                                             * 0x79608 -> 0x11c93c) */
+    s->ceq_buf_11c948 = buf;                /* str r0,[r2] @0x643ea (GOT
+                                             * 0x796e0 -> 0x11c948) */
+    s->tab_11c948 = buf;
+    for (i = 0; (int8_t)s->ceq_size_11c940 > (int16_t)i; i++)
+        buf[i] = 0xff;                      /* movs r1,#0xff + ldr r2,
+                                             * [r4] + strb @0x643f2-6;
+                                             * bound (s8)*0x11c940 leido
+                                             * por iteracion @0x643fa */
+    if ((unsigned)n > 0xe)                  /* ldr r7,[sp] + cmp #0xe +
+                                             * bls 0x6440c / b 0x64a10
+                                             * @0x64404-0a */
+        return;
+    cntp = s->ds_cnt_p0;                    /* GOT 0x792e4 -> 0x123b49 */
+    recs = s->items_123b4a;                 /* GOT 0x792e8 -> 0x123b4a */
+    db = (const uint8_t *)s->inv_itemdb;    /* GOT 0x792e0 -> 0xeeaf0 */
+    flagp = s->gil_flag_11c5a1;             /* GOT 0x794a4 -> 0x11c5a1 */
+    skill = s->gil_skill_11c37f;            /* GOT 0x795ec -> 0x11c37f */
+    cards = s->ds_cnt_p2;                   /* GOT 0x794b0 -> 0x120645 */
+    if (n == 9) {
+        /* caso 9: sin main-inven, llena indices 0..cardn-1 @0x644f8-
+         * 0x6450a; cardn = (s8)*(GOT 0x794b0 -> 0x120645) @0x64500. */
+        cardn = cards ? (int)(int8_t)*cards : 0;
+                                            /* sustitucion: NULL no
+                                             * dereferenceable */
+        for (k = 0; k < cardn; k++) {       /* cmp (s8)k, n @0x64502-8 */
+            buf[(int8_t)s->g_11c941] = (uint8_t)k;
+                                            /* ldrsb idx @0x644e4 + ldr
+                                             * buf @0x644e6 + strb r3
+                                             * @0x644e8 */
+            s->g_11c941 = (uint8_t)(s->g_11c941 + 1);
+                                            /* ldrb/adds #1/strb
+                                             * @0x644ea-f2 */
+            s->ceq_cnt_11c941 = s->g_11c941;
+        }
+        return;                             /* b 0x64a10 @0x6450a */
+    }
+    if (!cntp || !recs)
+        return;                             /* sustitucion: NULL no
+                                             * dereferenceable */
+    cnt = (int)(int8_t)*cntp;               /* ldrsb r7,[r0] del check
+                                             * @0x64a04-6 y similares */
+    if ((n <= 8 || n == 13) && !db)
+        return;                             /* sustitucion: los casos
+                                             * 0..8 y 13 leen ITEM_DATA */
+    if (n == 3 || n == 4) {
+        if (!flagp)
+            return;                         /* sustitucion */
+        flag = (n == 3) ? (int)(int8_t)*flagp
+                        : (int)*flagp;      /* ldrsb @0x645ce (caso 3) /
+                                             * ldrb @0x646ac (caso 4) */
+        if (n == 4 && flag != 0 && flag != 1 && flag != 2)
+            return;                         /* cmp #1/bne 0x6479e +
+                                             * cmp #2/beq @0x64726-a4 */
+        if (n == 4 && !skill)
+            return;                         /* sustitucion */
+    }
+    for (i = 0; i < cnt; i++) {             /* un loop por caso en el
+                                             * asm; hoisteado aqui */
+        const uint8_t *rec = recs + 0x6a * i;
+                                            /* adds r2,#0x6a por iter */
+        add = 0;
+        id = (int)(int16_t)(rec[0] | (rec[1] << 8));
+                                            /* ldrsh r1,[r2,#0] */
+        type = db[id * 9];                  /* ldrsb/ldrb [r1+r7] con
+                                             * r1 = id*9 (lsls #3 + adds
+                                             * @0x64516-8); indexado con
+                                             * el id tal cual, como en
+                                             * item_check_block_socket
+                                             * (id negativo cae antes de
+                                             * la tabla, sin guard en el
+                                             * asm) */
+        switch (n) {
+        case 0:                             /* loop @0x6450c-0x64546 */
+            add = ((int8_t)type == 0xe);    /* ldrsb + cmp #0xe
+                                             * @0x6451e-22 */
+            break;
+        case 1:                             /* loop @0x64548-0x64582 */
+            add = ((int8_t)type == 0xb);    /* cmp #0xb @0x6455c */
+            break;
+        case 2:                             /* loop @0x64584-0x645c0 */
+            add = ((unsigned)((type & 0xff) - 0xf) <= 1);
+                                            /* ldrb + subs #0xf + cmp
+                                             * #1 + bhi (unsigned)
+                                             * @0x64596-9c */
+            break;
+        case 3:                             /* loops @0x645de-0x6461c
+                                             * (flag==2) y @0x6462c-0x6466a */
+            if (item_get_weapon_type(id) == 0) {
+                                            /* bl 0x63894 @0x645e4/e32 +
+                                             * cmp #0/bne @0x645e8-a */
+                if (flag == 2)
+                    add = ((unsigned)((type & 0xff) - 7) <= 1);
+                                            /* ldrb + subs #7 + cmp #1
+                                             * + bhi (unsigned)
+                                             * @0x645fa-600 */
+                else
+                    add = ((unsigned)((type & 0xff) - 7) > 1);
+                                            /* bls 0x6465e (unsigned)
+                                             * @0x6464c-e */
+            }
+            break;
+        case 4:                             /* loops @0x646be-0x64712
+                                             * (flag==0), @0x64738-0x6478c
+                                             * (flag==1), @0x647b0-0x647de
+                                             * (flag==2) */
+            if (flag == 0) {
+                sl = (int)(int8_t)skill[0x42];
+                                            /* movs r0,#0x42 + ldrsb
+                                             * @0x646c0-c4 */
+                if (sl > 0)                 /* cmp #0 + ble 0x646ec
+                                             * @0x646ca-cc */
+                    add = ((type & 0xff) <= 9 &&
+                           (1u << (type & 0xff)) & 0x20f);
+                                            /* ldrb + cmp #9/bhi
+                                             * @0x646d8-dc + ldrsb +
+                                             * movs r0,#1 + lsls + ldr
+                                             * 0x20f (@0x64978) + tst
+                                             * @0x646de-e8 */
+                else
+                    add = ((int8_t)type == 9);
+                                            /* ldrsb + cmp #9/bne
+                                             * @0x646f6-fa */
+            } else if (flag == 1) {
+                sl = (int)(int8_t)skill[0x44];
+                                            /* movs r0,#0x44 + ldrsb
+                                             * @0x6473a-e */
+                if (sl > 0)
+                    add = ((type & 0xff) <= 9 &&
+                           (1u << (type & 0xff)) & (0x9c << 2));
+                                            /* 0x270 @0x64752-62 */
+                else
+                    add = ((int8_t)type == 9);
+                                            /* @0x64772-6 */
+            } else {
+                add = ((int8_t)type == 9);  /* @0x647c2-6 */
+            }
+            break;
+        case 5:                             /* loop @0x64828-0x64862 */
+            add = ((int8_t)type == 0xa);    /* cmp #0xa @0x6483c */
+            break;
+        case 6:                             /* loop @0x64864-0x6489e */
+            add = ((int8_t)type == 0xc);    /* cmp #0xc @0x64878 */
+            break;
+        case 7:                             /* loop @0x647ec-0x64826 */
+            add = ((int8_t)type == 0xd);    /* cmp #0xd @0x64800 */
+            break;
+        case 8:                             /* loop @0x644a0-0x644d2 */
+            add = (item_check_equip(type) != 0);
+                                            /* ldrsb + bl 0x63b3c
+                                             * @0x644ae-b4 */
+            break;
+        case 10:                            /* loop @0x648a0-0x648d6 */
+            add = (item_check_block_socket(rec) != 0);
+                                            /* adds r0 = i*0x6a + bl
+                                             * 0x642d0 @0x648a6-ae */
+            break;
+        case 11:                            /* loop @0x648ec-0x64922 */
+            add = (item_check_empty_socket(
+                       (unsigned char *)(uintptr_t)rec) != 0);
+                                            /* bl 0x64320 @0x648fa */
+            break;
+        case 12:                            /* loop @0x64938-0x64986 */
+            add = (shop_get_crystal_socket_count(s, rec) > 0);
+                                            /* bl 0x6436c @0x64946 +
+                                             * cmp #0/ble @0x6494a-c */
+            break;
+        case 13:                            /* loop @0x6499c-0x649de */
+            add = ((int8_t)rec[0xc] <= 0xe &&
+                   (type & 0xff) <= 0x10);
+                                            /* movs r1,#0xc + ldrsb +
+                                             * cmp #0xe/bgt @0x6499e-a2
+                                             * + ldrb + cmp #0x10/bhi
+                                             * @0x649b6-ba */
+            break;
+        case 14:                            /* loop @0x649e0-0x64a0e */
+            add = (((unsigned)(rec[0] | (rec[1] << 8)) - 0x31b) &
+                   0xffff) <= 1;
+                                            /* ldrh [r2] + ldr r6
+                                             * constante -0x31b @0x649e2
+                                             * + adds + lsls/lsrs #16 +
+                                             * cmp #1/bhi @0x649e6-ec */
+            break;
+        }
+        if (add) {
+            buf[(int8_t)s->g_11c941] = (uint8_t)i;
+                                            /* ldrsb idx @0x644ba +
+                                             * ldr buf @0x644bc + strb
+                                             * @0x644be */
+            s->g_11c941 = (uint8_t)(s->g_11c941 + 1);
+                                            /* ldrb/adds #1/strb
+                                             * @0x644c0-c4 */
+            s->ceq_cnt_11c941 = s->g_11c941;
+        }
+    }
+}

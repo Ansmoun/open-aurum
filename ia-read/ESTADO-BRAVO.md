@@ -450,3 +450,7 @@ Verificación del rebase (números):
   (stride 0x52), rows 0xB5DD4, handles 0x1303C4; loadAttack/
   freeEffectImagesByEffectType/freeAttackEffectImages trazados
   insn-a-insn (GL_DestroyTexture 0x6cc84). §36.49 + INDEX rev. 81.
+- **U-F0.91**: updateAllEffectObject 0x67060 insn-a-insn: tick de
+  frames (rec[0x24]/rec[0x28]) + freeEffectImage + compactación de la
+  lista activa 0x130A04 por rec[8] con flag dirty 0x1309FE. Único
+  caller updateGamePlaying. §36.50 + INDEX rev. 82.

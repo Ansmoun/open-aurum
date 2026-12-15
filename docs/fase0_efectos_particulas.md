@@ -4995,3 +4995,32 @@ word 0x12F3C + 0x66F78 = 0x79EB4):
   (set/get 0x66d50/0x66d60); freeEffectImage 0x66d70 (§36.46) usa el
   MISMO stride 0x52 vía el getter — sistema coherente sin
   contradicciones.
+
+## 36.50 U-F0.91 [C04] (2026-12-15, B-F1, rev. 82) — updateAllEffectObject 0x67060 insn-a-insn: tick + compactación de la lista activa
+
+Trazado completo (0x67060, 248 B, dynsym; anchor r5 = dirección de
+ranura 0x79eb4, verificado 0x67068: word + 0x6706C = 0x79EB4). Único
+caller: **updateGamePlaying @0x55df0** (1×/frame).
+
+Estructura:
+- Lista activa = **0x130A04** (ranura 0x79d90), contador =
+  **0x130A00** (ranura 0x79d94), flag dirty byte = *(ranura 0x79d98)
+  = **0x1309FE** (.bss).
+- **Fase 1 (tick, 0x67070..0x6709C):** para i en 0..contador:
+  rec = lista[i]; si rec==0 continúa; **rec[0x24]++** (avance de
+  frame); si rec[0x24] >= rec[0x28] (duración agotada):
+  **freeEffectImage(rec)** (0x66d70) + **rec[8] = -1** (marca libre) +
+  flag dirty 0x1309FE = 1.
+- **Fase 2 (compactación, 0x670A8..0x67142):** si flag dirty:
+  limpiarlo; insertion sort ASC de la lista activa por **rec[8]** (id);
+  contar los entries con rec[8] >= 0 (vivos) → **contador 0x130A00 =
+  n_vivos**; segunda pasada de insertion sort ASC por rec[8] sobre los
+  vivos. Resultado: lista compactada, solo vivos al frente, ordenada
+  por id.
+
+Coherencia: cierra el ciclo de vida del arma — createEffectObject
+añade a 0x130A04 + contador++, updateAllEffectObject avanza frames y
+libera agotados, freeEffectImage/freeEffectImagesByEffectType
+gestionan las texturas. El record 0x2c B queda: +0 type, +4, +5
+(dir), +8 id (−1 = libre), +0xc, +0x10, +0x24 frame, +0x28 duración.
+Sin contradicciones con §36.44/§36.46/§36.49.

@@ -817,3 +817,11 @@ EOF
   (GL_DestroyTexture 0x6cc84); freeAttackEffectImages 0x67038 = por
   cada tipo del set del arma. Reset final a global .bss 0x10670C
   (ranura 0x79458). Sistema coherente con §36.46.
+
+## Rev. 82 (2026-12-15, B-F1) — U-F0.91: updateAllEffectObject insn-a-insn
+
+- U-F0.91 (BRAVO): §36.50 — updateAllEffectObject 0x67060 (único caller
+  updateGamePlaying @0x55df0): fase 1 = tick rec[0x24]++ vs duración
+  rec[0x28] + freeEffectImage + marca rec[8]=-1 + flag dirty 0x1309FE
+  (ranura 0x79d98); fase 2 = compactación por insertion sort ASC por
+  rec[8] y contador 0x130A00 = vivos. Ciclo de vida del arma cerrado.

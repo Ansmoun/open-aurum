@@ -225,21 +225,21 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b8b8 | 0x7b8b8 | `createSkillObject` | PORTADA | skill.c, skill.h, main.c |
 | 0x56ad8 | 0x66ad8 | `createSkillScreenEffect` | FALTANTE | — |
 | 0x32810 | 0x42810 | `drawBladeSimpleInfo` | FALTANTE | — |
-| 0x67628 | 0x77628 | `drawBossCanonBeam` | FALTANTE | — |
-| 0x676bc | 0x776bc | `drawBossMardukBeam` | FALTANTE | — |
-| 0x67568 | 0x77568 | `drawBossSkillLaser` | FALTANTE | — |
+| 0x67628 | 0x77628 | `drawBossCanonBeam` | ENTENDIDO | docs/contract_combate.md §1.10 (u152, sin port) |
+| 0x676bc | 0x776bc | `drawBossMardukBeam` | ENTENDIDO | docs/contract_combate.md §1.11 (u152, sin port) |
+| 0x67568 | 0x77568 | `drawBossSkillLaser` | ENTENDIDO | docs/contract_combate.md §1.9 (u152, sin port) |
 | 0x48c50 | 0x58c50 | `drawCriticalPrint` | FALTANTE | — |
 | 0x467c8 | 0x567c8 | `drawDamagePrint` | FALTANTE | — |
 | 0x4b5a8 | 0x5b5a8 | `drawGrenade` | FALTANTE | — |
 | 0x333f8 | 0x433f8 | `drawInGameMenuSkillTree` | FALTANTE | — |
-| 0x67260 | 0x77260 | `drawLaser` | FALTANTE | — |
-| 0x673dc | 0x773dc | `drawLaserEffect` | FALTANTE | — |
+| 0x67260 | 0x77260 | `drawLaser` | ENTENDIDO | docs/contract_combate.md §1.7 (u152, sin port) |
+| 0x673dc | 0x773dc | `drawLaserEffect` | ENTENDIDO | docs/contract_combate.md §1.8 (u152, sin port) |
 | 0x4b620 | 0x5b620 | `drawMissile` | FALTANTE | — |
-| 0x67158 | 0x77158 | `drawRedRushBeam` | FALTANTE | — |
+| 0x67158 | 0x77158 | `drawRedRushBeam` | ENTENDIDO | docs/contract_combate.md §1.5 (u152, sin port) |
 | 0x32da4 | 0x42da4 | `drawSkillSimpleInfo` | FALTANTE | — |
-| 0x67190 | 0x77190 | `drawYellowFocusBeam` | FALTANTE | — |
+| 0x67190 | 0x77190 | `drawYellowFocusBeam` | ENTENDIDO | docs/contract_combate.md §1.6 (u152, sin port) |
 | 0x475e0 | 0x575e0 | `elementDamage` | PORTADA | combat.c, combat.h |
-| 0x67038 | 0x77038 | `freeAttackEffectImages` | FALTANTE | — |
+| 0x67038 | 0x77038 | `freeAttackEffectImages` | ENTENDIDO | docs/contract_combate.md §1.1 (u152, sin port) |
 | 0x604d0 | 0x704d0 | `freeCombatEffectImgs` | FALTANTE | — |
 | 0x60638 | 0x70638 | `freeSkillIconImgs` | FALTANTE | — |
 | 0x569b8 | 0x669b8 | `getActiveSkillDetailDataIndex` | PORTADA | blade.c, blade.h |
@@ -371,15 +371,15 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5b464 | 0x6b464 | `drawUnitEffect` | PORTADA | rayapp.c |
 | 0x66e84 | 0x76e84 | `freeAllEffectImages` | FALTANTE | — |
 | 0x67ce0 | 0x77ce0 | `freeAllParticleImages` | FALTANTE | — |
-| 0x66d70 | 0x76d70 | `freeEffectImage` | FALTANTE | — |
-| 0x66f60 | 0x76f60 | `freeEffectImagesByEffectType` | FALTANTE | — |
+| 0x66d70 | 0x76d70 | `freeEffectImage` | ENTENDIDO | docs/contract_combate.md §1.4 (u152, sin port) |
+| 0x66f60 | 0x76f60 | `freeEffectImagesByEffectType` | ENTENDIDO | docs/contract_combate.md §1.2 (u152, sin port) |
 | 0x66b58 | 0x76b58 | `getEffectTotalFrame` | FALTANTE | — |
 | 0x23b2c | 0x33b2c | `getMapParticleIndex` | FALTANTE | — |
 | 0x67924 | 0x77924 | `getScreenEffect` | FALTANTE | — |
 | 0x66d60 | 0x76d60 | `getWeaponEffectDataIndex` | PORTADA | combat.c, combat.h |
 | 0x66ce8 | 0x76ce8 | `loadAllEffectImages` | FALTANTE | — |
 | 0x67c7c | 0x77c7c | `loadAllParticleImages` | FALTANTE | — |
-| 0x66be0 | 0x76be0 | `loadEffectImage` | FALTANTE | — |
+| 0x66be0 | 0x76be0 | `loadEffectImage` | ENTENDIDO | docs/contract_combate.md §1.3 (u152, sin port) |
 | 0x66b80 | 0x76b80 | `releaseAllEffectObjects` | FALTANTE | — |
 | 0x67c28 | 0x77c28 | `releaseAllParticleObjects` | FALTANTE | — |
 | 0x476de | 0x576de | `resetCardEffect` | PORTADA | enemyai.c |

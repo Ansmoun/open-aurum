@@ -754,3 +754,13 @@ EOF
   targets del handoff; tabla familia oleada 13-17.
 - U-F0.86: §36.44 — casos 0-1 wrappers finos; DISPATCHER DE PARTÍCULAS
   COMPLETO (18/18 + wrappers + bloques compartidos + helpers).
+- U-F0.86: §36.44 — casos 0-1 wrappers finos; DISPATCHER DE PARTÍCULAS
+  COMPLETO (18/18 + wrappers + bloques compartidos + helpers).
+
+## Rev. 77 (2026-12-15, B-F1) — U-F0.87: writers de 0x1EC184/0x1EC188 resueltos
+
+- U-F0.87 (BRAVO): §36.45 — censo mecánico insn-a-insn del idioma ancla
+  (ldr pc + add pc + ldr [rA,rB], 2 niveles para str): GL_SetCurrentBuffer
+  0x6e1f0 es el ÚNICO writer de SCRWIDTH 0x1EC190 (=w), SCRHEIGHT
+  0x1EC18C (=h), CX 0x1EC188 (=w/2), CY 0x1EC184 (=h/2); GL_GraphicInit
+  (DEAD) escribe 0x1EC1A4/A8/AC. Deuda del handoff CERRADA.

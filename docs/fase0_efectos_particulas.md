@@ -4690,3 +4690,47 @@ __aeabi_idiv/__divsi3 0x6e9b8, __aeabi_idivmod 0x6ea94, getRandom
 este cierre: variante byte==2 del caso 5 (§36.32 → b 0x687b0 = estado 2
 del caso 17, ya explicado por §36.43.2) y la verificación de writers de
 0x1EC184/0x1EC188 (globals sin nombre).
+
+## 36.45 U-F0.87 [C04] (2026-12-15, B-F1, rev. 77) — WRITERS de 0x1EC184/0x1EC188 resueltos: GL_SetCurrentBuffer es el ÚNICO escritor del bloque de pantalla
+
+Censo mecánico insn-a-insn (propagación de literales pc-rel con capstone
+sobre .text completo 0x1b058..0x718cc, skipdata, resolución del idioma
+ancla `ldr rA,[pc]` + `add rA,pc` + `ldr rB,[pc]` + `ldr/str [rA,rB]`,
+con ventana de 40 insns y kill conservador de registros):
+
+- Los slots GOT que apuntan al bloque .bss de pantalla:
+  0x7920c→0x1EC180, 0x79214→0x1EC184 (CY), 0x79210→0x1EC188 (CX),
+  0x79200→0x1EC18C (SCRHEIGHT), 0x79208→0x1EC194, 0x79204→0x1EC198,
+  0x791f8→0x1EC190 (SCRWIDTH), 0x791fc→0x1EC19C, 0x791f4→0x1EC1A0
+  (verificados contra el contenido de .got).
+- **STORERS (censo de `str` de 2 niveles, puntero cargado + str [reg]):**
+  exactamente 4 sitios, todos en **GL_SetCurrentBuffer @0x6e1f0**
+  (0x90 B, dynsym):
+  - 0x6e1fe `str r1,[r5]` → 0x1EC190 = arg1 (**SCRWIDTH**)
+  - 0x6e206 `str r2,[r6]` → 0x1EC18C = arg2 (**SCRHEIGHT**)
+  - 0x6e20c `str r1>>1` → 0x1EC188 = arg1/2 (**CX**, asrs #1)
+  - 0x6e212 `str r2>>1` → 0x1EC184 = arg2/2 (**CY**, asrs #1)
+  Firma: GL_SetCurrentBuffer(buffer, w, h): r0 = buffer (cmp #0/#1/#2),
+  r1=w, r2=h. CIERRA la deuda del handoff "writers de 0x1EC184/0x1EC188".
+- **GL_GraphicInit @0x6c820** (SIN callers, U-F0.61 DEAD) escribe
+  0x1EC1A4 (str r2 @0x6c858), 0x1EC1A8 (str r1 @0x6c850), 0x1EC1AC
+  (str r1 @0x6c84a) y deref 0x1EC1B0 @0x6c83c — muerto en runtime.
+- Lectores del bloque (censo ldr, para referencia de la familia):
+  SCRHEIGHT 0x1EC18C ← 18 fns (drawMainMenuBG, drawViolence,
+  drawInGameMenu*, drawForge*, drawQuickSlotPopup, drawSelectHero,
+  dialogTouch, drawDialog, drawVirtualPad, GL_DrawRect, GL_FillRect,
+  GL_DrawShadowImage, GL_SetCurrentBuffer, GL_GraphicInit);
+  CX 0x1EC188 ← 35; CY 0x1EC184 ← 33 (familia UI/menús/forja/minimapa/
+  touch + loadMap @0x25bc4); SCRWIDTH 0x1EC190 ← 15 (mismas UI + dialog);
+  0x1EC194/0x1EC198/0x1EC1A0/0x1EC19C ← familia touch-event
+  (press/release/dragTouchEvent @0x23104/0x2318c/0x23204: escala y
+  offsets del mirror de touch — cruza con touchevent.c del port).
+- Coherencia: U-F0.63 ya documentaba drawBack/Front screen-effect con
+  FillBox(W=0x1EC190, H=0x1EC18C) — misma pareja que GL_SetCurrentBuffer
+  escribe. Sin contradicciones.
+
+Nota de método: el censo ldr/str directo por literal NO sirve en este
+binario (0 pool-words absolutos en rango GOT: todo el acceso va por el
+idioma ancla 0x79eb4 + offset negativo; el censo antiguo de §8 ya lo
+anticipaba). El censo de este §36.45 resuelve el idioma completo; los 4
+storers y los lectores listados están verificados insn a insn.

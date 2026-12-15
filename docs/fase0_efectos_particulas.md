@@ -3669,3 +3669,31 @@ indirección GOT→global (los efectos y la UI dependen de ella).
   0x8748). Igual que createBackBuffer (§36.15.2): HIPÓTESIS dlsym desde
   Java o código muerto/deshabilitado. El dispatcher de efectos NO pasa
   por aquí.
+
+## 36.19 Profundizado [C04] (2026-12-15, tarde, BRAVO, rev. 51) — U-F0.61: CENSO BINARIO de funciones dynsym sin referencias (entregable COORD)
+
+Barrido completo: 1442 funciones dynsym en .text; 3893 bl-targets
+únicos + búsqueda de dirección (odd/even) como word en todo el
+binario salvo .dynsym. Resultado bruto: 223 sin referencias →
+clasificadas en **docs/fase0_censo_huerfanos.md**:
+- RUNTIME/ALIAS/JNI_ENTRY: excluidas (libgcc, _Unwind, entry points
+  Java, aliases de dirección).
+- **DEAD?: 98 candidatas** — entre ellas, LANE EFECTOS/PARTÍCULAS:
+  **loadAllEffectImages 0x66ce8**, **releaseAllParticleObjects
+  0x67c28**, **freeAllParticleImages 0x67ce0** (¡el loader y la
+  limpieza del sistema de efectos/partículas SIN referencias!),
+  GRP_Buffer* ×4 (§36.18), GRP_SetTransparentColor/getScaleType/
+  FillMapRect/DrawRectImage, resetLCDInfo, GRP_CopyBuffer/DrawBuffer
+  (stubs bx lr).
+- Otros hallazgos: **GL_GraphicInit 0x6c820 sin callers** (nadie la
+  llama; la init gráfica real va por ndkOpenGLInit→GL_Init directo),
+  createBackBuffer/deleteBackBuffer/deleteTempBuffer (buffers nunca
+  creados ni borrados por código nativo → hipótesis dlsym Java),
+  BGM_Pause/Resume/SetVolume/SetSoundSpeed/AV_Destroy (stubs bx lr),
+  LzmaDecode 1734 B + LzmaDecodeProperties (¿descompresor muerto?),
+  NET_RunNetwork + NET_Write/Read{Byte,Short,Data}Info (red muerta
+  nativa — coherente con OMITIDAS red), PNG_*Palette ×4, drawHeroInfo
+  1356 B, handleReadData 4656 B, KStoJohabUint16 (kode coreano).
+- CAVEAT de método: DEAD? = sin bl ni word-ref NATIVO; las exportadas
+  pueden ser llamadas por dlsym desde la capa Java (inverificable
+  desde el .so). NO omitir en el port sin verificación Java.

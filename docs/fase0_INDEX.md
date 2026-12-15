@@ -664,3 +664,19 @@ EOF
   INVALIDADA (word0 de los "blobs skill" = dims runtime; rastreador
   falló 2ª vez); createBackBuffer 0 callers (hipótesis dlsym Java);
   initScreenSize 0x1b1f5 = 2º escritor del clúster.
+
+## Rev. 2026-12-15 (tarde 51, [C04]) — U-F0.58..61: verificación 5 sitios, censo dims, GRP_Buffer huérfano, censo 98 DEAD?
+
+- U-F0.58 (BRAVO): §36.16 — 5 sitios de U-F0.51 verificados a mano:
+  falsos positivos reales (updateSkill=struct; updateBossUnit escribe
+  .bss 0x11c470 vía GOT 0x79CA0).
+- U-F0.59 (BRAVO): §36.17 — censo COMPLETO del clúster de dimensiones
+  (VPW/VPH/BUFW/BUFH/MITADW/MITADH + clip/touch): efectos GRP_Buffer*
+  y drawLaserEffect leen bufw; mitades = centro de UI (~70 lectores).
+- U-F0.60 (BRAVO): §36.18 — grupo GRP_Buffer* HUÉRFANO (0 referencias;
+  BufferEffectUsingImage = blend RGB565 software; DrawBuffer = stub).
+- U-F0.61 (BRAVO): §36.19 — censo binario de sin-referencias:
+  docs/fase0_censo_huerfanos.md, 98 DEAD? (lane: loadAllEffectImages,
+  releaseAllParticleObjects, freeAllParticleImages, GRP_Buffer*;
+  también GL_GraphicInit sin callers, buffers FBO nunca creados/borrados
+  nativamente, LzmaDecode, NET_*, PNG_*Palette, BGM stubs).

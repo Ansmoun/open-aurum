@@ -13,12 +13,14 @@
  *   inv_golden mst <idx> <nrec> <rec id:cnt>...   (u136)
  *   inv_golden gov <n> <rec id:cnt>...            (u137)
  *   inv_golden ufi <count> <id> <rec id:cnt>...   (u139)
+ *   inv_golden sck <cbs|ces> <byte rec>...        (u140)
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "inventory.h"
+#include "item.h"
 
 static unsigned char *arr_of(int cat)
 {
@@ -377,6 +379,27 @@ int main(int argc, char **argv)
         }
         printf("%d\n",
                inven_item_use_first_idx(&inven_main[0][0], n, target));
+        return 0;
+    }
+    if (!strcmp(argv[1], "sck")) {
+        /* sck <cbs|ces> <byte rec>...  (u140: checkBlockSocketItem
+         * @0x642d0 / checkEmptySocketItem @0x64320). Los bytes del
+         * record van en orden (rec[0], rec[1], ...). Imprime el
+         * retorno de la funcion elegida. */
+        int nb = argc - 3;
+        int i;
+        unsigned char rec[0x80];
+
+        if (argc < 3 || nb < 1 || nb > (int)sizeof rec) {
+            fprintf(stderr, "uso: sck <cbs|ces> <byte>...\n");
+            return 2;
+        }
+        for (i = 0; i < nb; i++)
+            rec[i] = (unsigned char)atoi(argv[3 + i]);
+        if (!strcmp(argv[2], "cbs"))
+            printf("%d\n", item_check_block_socket(rec));
+        else
+            printf("%d\n", item_check_empty_socket(rec));
         return 0;
     }
     if (!strcmp(argv[1], "type")) {

@@ -73,4 +73,16 @@ int item_get_weapon_style(int id);
  * (los llamadores nunca pasan ids fuera de la tabla). */
 void item_set(unsigned char *out87, int id, int param_3);
 
+/* checkBlockSocketItem @0x742d0 (ELF 0x642d0, Thumb): rec == NULL ->
+ * 0; id = (s16)rec[0]; checkEquipItem(ITEM_DATA[id*9]) == 0 -> 0;
+ * return (u8)((s8)rec[4] < (s16)ITEM_OPTION_DATA[id*0x1a + 0x18])
+ * (GOT 0x795f0 -> 0xe7bc2, stride 0x1a, s16 en +0x18). */
+int item_check_block_socket(const unsigned char *rec);
+
+/* checkEmptySocketItem @0x74320 (ELF 0x64320, Thumb): rec == NULL o
+ * id < 0 o checkEquipItem(ITEM_DATA[id*9]) == 0 -> 0; si alguno de
+ * los primeros (s8)rec[4] slots (s16)rec[6 + 2k] es < 0 -> 1; si no
+ * 0 (loop b cond @0x6435a, adds r4,#2 + ldrsh [r4,#4] @0x6434e-52). */
+int item_check_empty_socket(unsigned char *rec);
+
 #endif

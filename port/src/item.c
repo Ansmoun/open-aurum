@@ -143,3 +143,70 @@ void item_set(unsigned char *out, int id, int param_3)
             it->f_1e[i] = 0;
     }
 }
+
+/* checkBlockSocketItem @0x642d0 (ELF, Thumb, verificado con capstone):
+ *   r4 = rec
+ *   subs r0,#0; beq 0x64314            -> rec == NULL: return r0 = 0
+ *   id = (s16)rec[0]                   (ldrsh [r4] @0x642dc)
+ *   type = (s8)ITEM_DATA[id*9]         (ldrsb [r2,r3] @0x642e6; GOT 0x792e0)
+ *   if (checkEquipItem(type) == 0)     (bl 0x63b3c @0x642e8; beq 0x64314)
+ *       return r0 = 0
+ *   sockets = (s8)rec[4]               (ldrsb [r4,#4] @0x64304)
+ *   lim = (s16)ITEM_OPTION_DATA[id*0x1a + 0x18]   (r2 = id*0x1a muls
+ *       @0x642f8; GOT 0x795f0 -> 0xe7bc2; ldrsh [r3,0x18] @0x64308)
+ *   r0 = 1 @0x642fe; cmp r2,r3 @0x6430a; blt 0x64310 -> 1; si no r0 = 0
+ *   return (u8)r0                      (lsls/lsrs 0x18 @0x64310-2) */
+int item_check_block_socket(const unsigned char *rec)
+{
+    int id, sockets, lim;
+
+    if (rec == 0)
+        return 0;
+    id = (short)(rec[0] | (rec[1] << 8));
+    if (item_check_equip((unsigned char)ITEM_DATA[id * 9]) == 0)
+        return 0;
+    sockets = (signed char)rec[4];
+    lim = (short)(ITEM_OPTION_DATA[id * 0x1a + 0x18] |
+                  (ITEM_OPTION_DATA[id * 0x1a + 0x19] << 8));
+    if (sockets < lim)
+        return 1;
+    return 0;
+}
+
+/* checkEmptySocketItem @0x64320 (ELF, Thumb, verificado con capstone):
+ *   r4 = rec
+ *   subs r0,#0; beq 0x64364            -> rec == NULL: return r0 = 0
+ *   id = (s16)rec[0]                   (ldrsh [r4] @0x6432a)
+ *   cmp r2, r0 (0); blt 0x64364        -> id < 0: return r0 = 0
+ *   type = (s8)ITEM_DATA[id*9]         (ldrsb [r2,r3] @0x6433c)
+ *   if (checkEquipItem(type) == 0)     (bl 0x63b3c @0x6433e; beq 0x64364)
+ *       return r0 = 0
+ *   n = (s8)rec[4]                     (ldrsb [r4,#4] @0x64348)
+ *   loop k = 0..n-1 (b cond 0x6435a primero; adds r4,#2 @0x6434e +
+ *   ldrsh r1,[r4,#4] @0x64352 -> slot = (s16)rec[6 + 2k]):
+ *       slot < 0 -> return 1           (blt 0x64362 @0x64356)
+ *   agotado -> return 0                (movs r0,#0 @0x6435e) */
+int item_check_empty_socket(unsigned char *rec)
+{
+    int id, n, k;
+    unsigned char *p;
+
+    if (rec == 0)
+        return 0;
+    id = (short)(rec[0] | (rec[1] << 8));
+    if (id < 0)
+        return 0;
+    if (item_check_equip((unsigned char)ITEM_DATA[id * 9]) == 0)
+        return 0;
+    n = (signed char)rec[4];
+    p = rec;
+    for (k = 0; k < n; k++) {
+        short slot;
+
+        p += 2;
+        slot = (short)(p[4] | (p[5] << 8));
+        if (slot < 0)
+            return 1;
+    }
+    return 0;
+}

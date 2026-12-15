@@ -816,8 +816,10 @@ callers en .text (verificado).
   (w=4/h=0x10 α=7 vs w=0xc/h=1). Cierre: GRP_SetAlpha(0x64) (¡deja
   α=100!), GRP_SetColor(color2), GL_DrawLine 0x69368(x0,y0,x1,y1)
   — la línea GL va ENCIMA de los tiles. Quirk: NO restaura α.
-- **drawLaserEffect(x, tipo)**: ancla 0x79eb4; r4 = *(0x79200) (struct
-  de estado/color, HIPÓTESIS: config del laser actual); blanco
+- **drawLaserEffect(x, tipo)**: ancla 0x79eb4; r4 = *(0x79200) =
+  **SCRHEIGHT** (u32 .bss 0x1ec18c — CORRECCIÓN U-F0.14/ver 12.3; la
+  "struct de estado del laser" NO existe: sus accesos [r4+off] leen el
+  bloque de variables de pantalla SCRWIDTH/GAMEAREA_*/m_f*); blanco
   0xffffff; r7 = 0xffff0000. Switch tipo (0..3, >3 default; 0x6e990):
   cada caso = 2..4 drawLaser con params FIJOS: longitudes 0x3c/0x32,
   0x1e/0x69, 0xdc, 0x122 (=0x91<<1), 0x10e (=0x87<<1), 0x6e; colores
@@ -1722,8 +1724,8 @@ directionResult 0x79490.
   SKILL_EFFECT_FRAME_DATA (accesos 0x56ae6/0x56b08/0x56b0c/0x56b1e/
   0x56b24; ancla 0x79eb4).
 - **drawUnitEffect 0x5b464** consume stunEffectAlpha/CX/CY (accesos
-  0x5b5f0/0x5b60c/0x5b616) — sin trazar insn-a-insn (fuera del bloque
-  efectos; anotado como consumidor del efecto de stun de unidades).
+  0x5b5f0/0x5b60c/0x5b616) — trazado estructuralmente en §27 (U-F0.25):
+  es el ÚNICO consumidor de las 3 tablas stun.
 - **directionResult**: 24 accesos distribuidos (0x25a3e..0x5ce54) —
   tabla de dirección compartida por todo el juego (ya anotada §12);
   no es exclusiva del carril.
@@ -1941,3 +1943,67 @@ real drawEffectObject, el helper pow2 y los 28 glue GLES (todos con
 identificación por firma/constantes). Todo lo demás tiene nombre
 dynsym verificado. El carril queda listo para el documento-maestro
 cuando el PIPELINE abra la puerta del port.
+
+## 27. Profundizado [C04] (2026-12-15, BRAVO, rev. 22) — U-F0.25: drawUnitEffect 0x5b464 — consumo stun (cierra el censo de consumidores)
+
+**Alcance**: drawUnitEffect 0x5b464 es de 928 B, dynsym real, 1 caller
+(BL en 0x5ca3a) y pertenece mayoritariamente al subsistema UNIDADES
+(barras de vida via GRP_FillBox 0x69370, caso tipo 0x47 con α animado +
+GRP_DrawImageEX, etc. — NO se traza aquí: fuera del carril, anotado para
+la lane UNIDADES). Esta unidad documenta SÓLO su consumo estructural del
+bloque stun del carril efectos (0x5b5a0..0x5b630), que cierra la nota
+pendiente de §23.2 y el censo de consumidores de las tablas stun.
+
+### 27.1 Ancla GOT de la función
+
+Prólogo: `ldr r6,[pc,#0x2a4]` @0x5b466 (literal @0x5b70c) +
+`add r6,pc` @0x5b46e → **r6 = 0x79eb4** (PC = insn+4 SIN alinear, regla
+U-F0.20) — la MISMA ancla que la familia laser (§12.3). Slots usados en
+el bloque stun (todos con nombre dynsym real):
+
+| Slot | Valor | Símbolo | Uso |
+|---|---|---|---|
+| 0x79968 | 0x11c62c | combatEffectImg | base de handles de imagen (fields +0x3c/+0x40) |
+| 0x79c60 | 0x7d878 | stunEffectAlpha | α por (estado, fase) — u32[12] |
+| 0x79c64 | 0x7d8b4 | stunEffectCX | offset x por (estado, fase) — s8[12] |
+| 0x79c68 | 0x7d8a8 | stunEffectCY | offset y por (estado, fase) — s8[12] |
+
+### 27.2 Flujo del overlay stun (insn-a-insn, 0x5b5a0..0x5b630)
+
+1. **Gate**: `rec[0xd4]` (u8) == 0x22 (0x5b5a4-0x5b5ac); si no, el
+   bloque no se ejecuta (b 0x5b7b8).
+2. **Índice de estado**: r0 = (s8)`rec[0xd5]`; `stun = 2 − (rec[0xd5]
+   mod 3)` vía __aeabi_idivmod 0x6ea94 @0x5b5b4 y `subs r1,2,r1`
+   @0x5b5ba; signo extendido con lsls/asrs 0x18. Guardado [sp,0x14].
+3. **α del marco base**: `α = 255 − 100·stun` (0x5b5be-0x5b5c6: rsbs
+   sobre 0x64, muls, adds #0xff) → GRP_SetAlpha 0x69230 @0x5b5ca.
+   stun∈{0,1,2} → α∈{255,155,55}.
+4. **Marco base**: `y' = y − 45` (subs #0x2d @0x5b5d4);
+   GRP_DrawImageEX 0x6964a @0x5b5e8 con img = `*(combatEffectImg+0x3c)`,
+   x, y', r3=4, [sp]=1 (mismos params de cola en los dos draws).
+5. **Loop de 4 fases** (r4 = 0..3, 0x5b5f8..0x5b62e):
+   - GRP_SetAlpha 0x69230 @0x5b5fe con
+     `stunEffectAlpha[stun*4 + k]` (u32; r2 = base + stun*16, r3 = k*4).
+   - GRP_DrawImageEX 0x6964a @0x5b628 con
+     img = `*(combatEffectImg+0x40)`,
+     x'' = x + (s8)`stunEffectCX[stun*4 + k]` (ldrsb @0x5b610, base +
+     stun*4 + k),
+     y'' = y' + (s8)`stunEffectCY[stun*4 + k]` (ldrsb @0x5b61a).
+
+### 27.3 Confirmaciones del carril
+
+- stunEffectAlpha = **12 u32 = 3 estados × 4 fases** (CONFIRMADO por el
+  acceso word [stun*4+k] con stun∈[0,2], k∈[0,3]; volcado §23.1:
+  50,125,50,255,125,255,255,125,255,255,125,125). stunEffectCX/CY = 12
+  s8 cada una, MISMA indexación (s8 @0x5b610/0x5b61a; volcados §23.1:
+  CX −13,−3,13,3,4,12,−4,−11,8,−9,−8,9; CY 0,−10,−4,5,−10,1,5,−6,4,3,
+  −8,−8).
+- **combatEffectImg @0x11c62c** (nombre dynsym real): cae FUERA de .data
+  (termina en 0x1062d4) → es .bss: handles de imagen cargados en runtime
+  (via JNI_CreateImage, §26). HIPÓTESIS (marcada): array de handles u32,
+  +0x3c/+0x40 = entradas 15/16 — verificar cuando se trace el cargador
+  de unidades (fuera del carril).
+- **Censo de consumidores CERRADO**: drawUnitEffect 0x5b464 es el ÚNICO
+  consumidor de stunEffectAlpha/CX/CY; createSkillScreenEffect 0x56ad9
+  (§23.2) el ÚNICO del resto del bloque SCREEN_EFFECT. Ninguna tabla del
+  carril queda con consumidor desconocido.

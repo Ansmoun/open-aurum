@@ -339,3 +339,16 @@ EOF
   0x1b490 (la carga de assets va por JNI), JNI_CreateSubImage
   0x1b53c, JNI_CreateSubImageByImage 0x1b600, JNI_CreateDataImage
   0x1b698, clearLocalBitmap 0x1b460. — §26.
+
+## Rev. 2026-12-15 (tarde 17, [C04]) — U-F0.25: drawUnitEffect 0x5b464 — consumo stun (cierra censo de consumidores)
+
+- U-F0.25 (BRAVO): consumo stun de drawUnitEffect 0x5b464 documentado
+  estructuralmente (§27; el resto de la función es UNIDADES, no se
+  traza): gate rec[0xd4]==0x22, stun = 2−(rec[0xd5] mod 3), α base =
+  255−100·stun, marco base en y−45 con *(combatEffectImg+0x3c), loop
+  k=0..3 con stunEffectAlpha/CX/CY[stun*4+k] y *(combatEffectImg+0x40).
+  Slots reales: 0x79968 (combatEffectImg, .bss — HIPÓTESIS handles u32),
+  0x79c60/64/68 (stun*). Ancla r6 = 0x79eb4 confirmada (regla U-F0.20).
+  Censo de consumidores del carril CERRADO. — §27.
+- Corrección menor §12.2: texto viejo de la "struct de estado del laser"
+  alineado con la corrección SCRHEIGHT de 12.3.

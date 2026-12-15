@@ -155,6 +155,12 @@ Verificación del rebase (números):
   pow2 0x6c794 y 28 glue GLES); familia JNI de imágenes con nombres
   reales (JNI_CreateImage/SubImage/SubImageByImage/DataImage,
   clearLocalBitmap). — §26.
-- Siguiente: (carril al día) propuestos propios: drawUnitEffect
-  0x5b464 (consumidor stun) o verificación fina de §12 con las
-  resoluciones nuevas (SCRHEIGHT/CX/CY + capa GL).
+- **U-F0.25**: consumo stun de drawUnitEffect 0x5b464 trazado
+  estructuralmente (§27): gate rec[0xd4]==0x22, stun = 2−(rec[0xd5]
+  mod 3), α = 255−100·stun, marco base y−45 + loop k=0..3 con
+  stunEffectAlpha/CX/CY[stun*4+k]; combatEffectImg @0x11c62c (.bss,
+  handles +0x3c/+0x40). Censo de consumidores del carril CERRADO.
+- Siguiente: (carril al día, fase 0 del carril EFECTOS/PARTÍCULAS
+  completa §1-§27) propuestos propios: limpieza/revisión final del
+  documento-maestro (índices, hipótesis marcadas, coherencia de
+  secciones) como preparación de la puerta del PIPELINE.

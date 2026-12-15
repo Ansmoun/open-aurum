@@ -159,8 +159,13 @@ Verificación del rebase (números):
   estructuralmente (§27): gate rec[0xd4]==0x22, stun = 2−(rec[0xd5]
   mod 3), α = 255−100·stun, marco base y−45 + loop k=0..3 con
   stunEffectAlpha/CX/CY[stun*4+k]; combatEffectImg @0x11c62c (.bss,
-  handles +0x3c/+0x40). Censo de consumidores del carril CERRADO.
-- Siguiente: (carril al día, fase 0 del carril EFECTOS/PARTÍCULAS
-  completa §1-§27) propuestos propios: limpieza/revisión final del
-  documento-maestro (índices, hipótesis marcadas, coherencia de
-  secciones) como preparación de la puerta del PIPELINE.
+  handles u32 CONFIRMADO por drawDamagePrint 0x46a46). Censo de
+  consumidores del carril CERRADO. — §27 (+§27.4 censo literales).
+- **U-F0.26**: verificación fina (§28): directionResult[18] = 9 pares
+  de dirección RESUELTA; TOTAL_FRAME_DATA = α inicial/fijo RESUELTA;
+  4 textos inline viejos alineados; censo de hipótesis restantes: sin
+  bloqueantes del documento-maestro.
+- Siguiente: (fase 0 del carril EFECTOS/PARTÍCULAS completa §1-§28)
+  propuestos propios: revisión final del documento-maestro (índice de
+  secciones, tamaños, refs cruzadas) como preparación de la puerta del
+  PIPELINE.

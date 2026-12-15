@@ -798,8 +798,8 @@ callers en .text (verificado).
   (0x69736). Quirk: α siempre 7 (máx), flip solo con bit0.
 - **drawYellowFocusBeam(rec, img)**: idx = (s8)rec[5]; x = rec[0xc] +
   (s8)data[idx*2] * 0x3c − camX; y = rec[0x10] + (s8)data[idx*2+1] *
-  0x3c − camY; data = *(0x79490) (pares s8; HIPÓTESIS anotada: tabla de
-  offsets por unidad/objeto — contenido a verificar al portear);
+  0x3c − camY; data = &directionResult[18] (0x7d8c0; RESUELTO U-F0.26
+  §28.1: 9 pares s8 (dx,dy) = 8 direcciones + centro, escala 0x3c);
   cámara: *(0x79468)/(*(0x7946c)) doble-deref. Switch rec[0x24] (&3,
   via 0x6e990 case-uqi): (0) h=0x60 w=0x52 α=0xff; (1) +6, h=6, w=0x12,
   α=0xff; (2) +0x25, h=0x5a, w=0xca, α=0xff; (3) +0x25, idem α=0x7d;
@@ -1049,7 +1049,7 @@ Para i en [0,0x638) step 4 (399 words): si textures[i] != 0 →
 | 0x68d74 | drawParticleObject | 0xf0 (dynsym: 240) | dibuja los sub-registros tipo 3 de una partícula | 2: drawFrontAllEffect+0x4a (0x68eae), drawBackAllEffect+0x4e (0x68f26) |
 | 0x68e64 | drawFrontAllEffect | 0x74 (dynsym: 116) | pasada FRONTAL: efectos rec[4]!=0 + partículas rec[8]!=0 | 1: 0x23d96 |
 | 0x68ed8 | drawBackAllEffect | 0x78 (dynsym: 120) | pasada TRASERA: drawBackScreenEffect + efectos rec[4]==0 + partículas rec[8]==0 | 1: 0x23c40 |
-| 0x679ac | drawBackScreenEffect | — | pantalla de fondo (screen-effect *(0x79db0) del §9); trazado pendiente (U-F0.14) | 1: drawBackAllEffect+0x4 |
+| 0x679ac | drawBackScreenEffect | — | pantalla de fondo (screen-effect *(0x79db0) del §9); TRAZADO (§19.4, gemela de drawFrontScreenEffect) | 1: drawBackAllEffect+0x4 |
 
 ### 15.2 drawFrontAllEffect() 0x68e64 y drawBackAllEffect() 0x68ed8 — gemelos con polaridad invertida
 
@@ -1163,7 +1163,7 @@ directamente volcables; los .bss se llenan en runtime.
 | HIPÓTESIS | Resolución |
 |---|---|
 | §12: *(0x79200) = "struct de estado del laser" | **RETIRADA**: es SCRHEIGHT (u32 de pantalla). Releer drawLaserEffect (U-F0.15): sus accesos [*(0x79200)+off] leen el bloque de variables de pantalla (SCRWIDTH, GAMEAREA_*, ...) |
-| §12: *(0x79490) = "pares s8 por unidad" | **PARCIAL**: es directionResult[18] (u8/s8 de dirección) + al lado directionMiniResult[8] y las vibraciones (explosionVib, heroHitVib, ...). Verificación fina por offsets en U-F0.15 |
+| §12: *(0x79490) = "pares s8 por unidad" | **RESUELTA (U-F0.26 §28.1)**: es directionResult[18] s8 = 9 pares (dx,dy) — 8 direcciones + centro (0,0) — escalados por 0x3c; los beams lo indexan por la dirección del rec (idx = (s8)rec[5]) |
 | §14: 0x79458 "flag de texturas de efecto" | **RETIRADA**: es g_nFreeMemory |
 | §15: tabla de imágenes de partícula | CONFIRMADA con nombre: m_cParticleEffectImage[37] + m_anParticleImageData[37×(w,h,mod,flagα)] |
 | createEffectObject/quota 0x20 | coherente con m_pstEffect[32 ptrs] + m_stEffectObject[32×0x2c] |
@@ -1460,13 +1460,14 @@ Literales (pool 0x678e4..0x678fc, ancla r6 = 0x79eb4 vía `ldr r6,[pc]`
       con 0xff` es identidad de 8 bits de `255 − x` (sin quirk real:
       x + (255^x) = 255 siempre que 0 ≤ x ≤ 255).
     - **Quirk de escala**: si D > 10 → `D = 10 − D` (queda NEGATIVO)
-      → `GRP_SetScale(D)`. HIPÓTESIS: escala negativa = espejo en
-      el renderer; verificar en GRP_SetScale/GRP_DrawImageEX.
+      → `GRP_SetScale(D)`. RESUELTO §21 (U-F0.19): GRP_SetScale(v) =
+      1.0 − v·0.025f → D>10 AMPLÍA (no espejo).
     - `GRP_SetFlipType(B)` (B = actionSet[+4]).
     - `GRP_DrawImageEX(img, rec[0x14], rec[0x18], 0, [sp]=argA,
       [sp+4]=argB)` — argA = [sp,0x18] (0/7 según mode), argB =
-      [sp,8] (0/1 según mode). Firma HIPÓTESIS: (img, x, y, ?,
-      ¿flip/α?, ¿modo?); 50 B, verificar en U-F0.19.
+      [sp,8] (0/1 según mode). RESUELTO §21/§22 (U-F0.19/U-F0.20):
+      flag = argB != 0; argA = selector de orientación del quad
+      (GL_DrawTextureEX, 8 modos; efectos usan 0 y 7).
 
 ### 20.3 getMiniDirectionOld(dir) 0x60d20 (28 B)
 
@@ -2030,3 +2031,64 @@ combatEffectImg):
 - Caller de drawUnitEffect refinado: el BL @0x5ca3a está en
   **drawUnit 0x5c83c** (+0x1fe) — la unidad dibuja su overlay stun desde
   su propia rutina de render.
+
+## 28. Verificación fina [C04] (2026-12-15, BRAVO, rev. 23) — U-F0.26: cierre de hipótesis PARCIALES y textos viejos
+
+Revisión de coherencia del documento: textos inline que conservaban
+HIPÓTESIS ya resueltas por unidades posteriores + verificación
+insn-a-insn de dos hipótesis PARCIALES abiertas.
+
+### 28.1 directionResult[18] = 9 pares de dirección — RESUELTA (era PARCIAL §16.2)
+
+drawYellowFocusBeam 0x67190 verificado insn-a-insn (cabecera,
+0x67190..0x671ce):
+- `idx = (s8)rec[5]` (ldrsb @0x6719a); `idx2 = idx*2` (lsls #1
+  @0x671a0).
+- r3 = *(slot 0x79490) = **&directionResult** (0x7d8c0).
+- dx = (s8)directionResult[idx2] (ldrsb @0x671a4) · 0x3c;
+  x = rec[0xc] + dx − *(g_nCameraX) (doble-deref @0x671b2-0x671b4).
+- dy = (s8)directionResult[idx2+1] (ldrsb @0x671bc, base dir[idx2])
+  · 0x3c; y = rec[0x10] + dy − *(g_nCameraY).
+
+Contenido estático (18 bytes @0x7d8c0): 0,1,255,1,255,0,255,255,0,255,
+1,255,1,0,1,1,0,0 → **9 pares s8 (dx,dy)**: (0,1),(−1,1),(−1,0),
+(−1,−1),(0,−1),(1,−1),(1,0),(1,1),(0,0) = las 8 direcciones como
+unit-vectors escalados por 0x3c (60 px) + centro. La interpretación
+"pares s8" de §12 era correcta en estructura; la identidad de la tabla
+es directionResult (U-F0.14). Al lado (0x7d8d2) directionMiniResult[8]:
+0,1,255,0,0,255,1,0 — mismo estilo (variante mini, sin par central).
+
+### 28.2 SCREEN_EFFECT_TOTAL_FRAME_DATA = α inicial/fijo — RESUELTA (era HIPÓTESIS §23.2)
+
+updateScreenEffect 0x67930 (124 B) verificado insn-a-insn (completo,
+0x67930..0x679998): +0x0c es el **α actual**, animado ±50/frame en los
+modos 1/2 (modo 1: α += 0x32, cap 0xff vía comparación > 0xcd;
+modo 2: α −= 0x32, floor 0 vía <= 0x31, clamp protector α > 0x131
+(literal @0x679a8 = 0x131) → 0xff); modo 0 NO se anima (queda fijo);
++0x10 = contador de frames; +0x14 = duración → modo = −1 al expirar.
+Con el mapeo de setScreenEffect (§19.2: 4º arg → +0x0c), el valor de
+TOTAL_FRAME_DATA que escribe createSkillScreenEffect (§23) es el **α
+inicial/fijo** del fundido, NO un número de frames ni un "α objetivo"
+(nada lo compara como objetivo). La quirk de §23 (modo 0 = efecto
+estático) queda explicada por el dispatch del update.
+
+### 28.3 Textos inline alineados (sin cambio semántico)
+
+- §12.2 drawYellowFocusBeam: texto viejo "pares s8; HIPÓTESIS..." →
+  referencia a §28.1.
+- §20.2 quirk de escala: "HIPÓTESIS: escala negativa = espejo" →
+  RESUELTO §21 (GRP_SetScale(v) = 1.0 − v·0.025f; D>10 AMPLÍA).
+- §20.2 firma GRP_DrawImageEX: "Firma HIPÓTESIS" → RESUELTO §21/§22
+  (flag = argB != 0; argA = selector de orientación, 8 modos).
+- Fila 0x679ac del censo temprano: "trazado pendiente (U-F0.14)" →
+  TRAZADO §19.4 (ya trazada en U-F0.17).
+
+### 28.4 Estado de hipótesis del carril tras U-F0.26
+
+Abiertas que quedan (todas marcadas como tales en su sección):Hipótesis
+de semántica de grupos de partícula (§17, u32 {idx,idx,idx,idx,modo,
+vida,flag} — a verificar contra dispatcher U-F0.18 ya trazado: los casos
+del dispatcher consumen actionSet[+0..], ver §20); loadAllEffectImages
+0 BL (indirecta/JNI, §14); inicializador de 0x793b4 (§15, corregido a
+m_cParticleEffectImage — error de resta documentado); SCREEN_EFFECT_
+SKILL_DATA (3 B: 07 08 0f, §23.2). Ninguna bloquea el documento-maestro.

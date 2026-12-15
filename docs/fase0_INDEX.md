@@ -352,3 +352,14 @@ EOF
   Censo de consumidores del carril CERRADO. — §27.
 - Corrección menor §12.2: texto viejo de la "struct de estado del laser"
   alineado con la corrección SCRHEIGHT de 12.3.
+
+## Rev. 2026-12-15 (tarde 18, [C04]) — U-F0.26: verificación fina — dos hipótesis RESUELTAS + textos viejos alineados
+
+- U-F0.26 (BRAVO): §28.1 directionResult[18] RESUELTA insn-a-insn (9
+  pares s8 (dx,dy) = 8 direcciones × 0x3c + centro; beam indexa por
+  (s8)rec[5]). §28.2 SCREEN_EFFECT_TOTAL_FRAME_DATA RESUELTA (α
+  inicial/fijo en +0x0c; updateScreenEffect anima ±50/frame modos 1/2,
+  cap 0xff/0, clamp 0x131; modo 0 fijo). §28.3 textos inline viejos
+  (escala espejo, firma DrawImageEX, 0x679ac pendiente) alineados.
+  §28.4 censo de hipótesis restantes: ninguna bloquea el
+  documento-maestro. — §28.

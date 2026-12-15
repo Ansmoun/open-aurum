@@ -1106,7 +1106,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x601d4 | 0x701d4 | `createChangePaletteImage` | PORTADA | atlas.c, rayapp.c |
 | 0x60280 | 0x70280 | `createImage` | PORTADA | boot.c, rayapp.c, selecthero.c … |
 | 0x60398 | 0x70398 | `freeOpenImgs` | ENTENDIDO | contract_hud §15 (u245: GL_DestroyTexture 0x6cc84 sobre 7 imgs del array 0x11c798 (slot 0x79664) + contador *(0x10670c)=0 (slot 0x79458, reutilización quirk de u239); callers initFunction 0x225b0 bl @0x228b4/@0x228dc) |
-| 0x60454 | 0x70454 | `freePlayingImgs` | ENTENDIDO | contract_hud §15 (u245: GL_DestroyTexture sobre 37 imgs de gamePlayingImg 0x11c670 (slot 0x792d4) + *(0x10670c)=0; caller ÚNICO bl @0x606ba región carga/changeMap) |
+| 0x60454 | 0x70454 | `freePlayingImgs` | PORTADA (u287: CORRECCIÓN u245 — son 74 slots (scan 0..0x128 step 4), no 37; GL_DestroyTexture 0x6cc84 + slot=0 + *(0x10670c)=0 (contador compartido por las 5 free*); zone.c zone_free_playing_imgs con hook, golden freeimgs_test) | zone.c, zone.h |
 | 0x6066c | 0x7066c | `freeTmpImgs` | PORTADA | boot.c |
 
 ### RENDER GL/GRP (middleware) — 138 funciones (portadas 38, faltantes 0, entendidas sin port 0, otras 100)

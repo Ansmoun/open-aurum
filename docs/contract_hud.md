@@ -330,7 +330,8 @@ kind = (u8)ITEM_DATA[9*t].
   `r = canISave()` (0x34614); si `t == 0x309 (777)` y `(s16)*currentFieldMap
   (0x110efe, slot 0x79324) == 0` -> popup "KEY_STR_1996" @0x76143 via
   0x34d84 (0xfff333); elif r != 0 -> `checkInvenItemUse(t)` (0x4f224):
-  ok -> `useItem(*unitIndex, t, -1)` (0x63150): ok ->
+  ok -> `useItem(t, *unitIndex, -1)` (0x63150, orden r0=id/r1=unit/r2=n,
+  corregido en contract_events §24.3): ok ->
   `setInvenSameGroupTypeCooltime(t)` (0x4f294) + tail; fallo -> popup
   "KEY_STR_1994" @0x76183; no-ok -> popup "KEY_STR_1995" @0x76190; r == 0
   -> popup "KEY_STR_1996".
@@ -358,7 +359,7 @@ kind = (u8)ITEM_DATA[9*t].
     nombre; todos 0 -> popup comun.
   - 8 -> `(s8)*mainInvenMaxSize (0x123b48, slot 0x792f8) <= 0x6f` -> popup
     nombre; si no popup "KEY_STR_1988" @0x7615d (inventario lleno).
-  - 11 -> `useItem(*unitIndex, t, -1)` + epilogo (uso directo).
+  - 11 -> `useItem(t, *unitIndex, -1)` + epilogo (uso directo).
   - 12 -> `checkOpenPackageItem(rec)` (0x668ec) != 0 ->
     setPopupNextStepType(8) + popup nombre; == 0 -> popup "KEY_STR_1989"
     @0x7616a.

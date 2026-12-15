@@ -4,6 +4,20 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u257 (2026-12-15, sesion 3)
+
+- Lote QUICKSLOTS II (3 funciones, TOTAL FALTANTE 35 -> 32): quickSlotPopupKey
+  0x2a874 + quickSlotPopupTouch 0x2aa58 (asignación de quickslot: cursor
+  popupSelectIdx2, toggle página quickSlotPos, item desde mainItemInven,
+  skill desde tmpSkillId con cooltime SKILL_DATA[+6]*0xa, desduplicación;
+  QUIRK touch: r3 sin inicializar en el back-button) + useSlot 0x4f450
+  (skill: useSkill + recarga cooltime; item: itemUseFirstIdx + useItem con
+  scrolls kind 0x18 gateados por canISave; slot 9 = toggle g_bSpawnUnit).
+  Documentado en contract_events §24. CORRECCIÓN a u253: orden real de
+  useItem es (itemId, *unitIndex, n) — contract_hud §16 casos 3/11
+  corregidos.
+- FALTANTES 35 -> 32. Siguiente: u258 virtual pad.
+
 ## u256 (2026-12-15, sesion 3)
 
 - Lote QUICKSLOTS (4 funciones, TOTAL FALTANTE 39 -> 35): checkQuickSlotItem

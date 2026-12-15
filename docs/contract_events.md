@@ -1501,3 +1501,82 @@ inventario de equip pero indexa con stride 0xa de quickslot);
 
 Caller ÚNICO (blsweep): quickSlotPopupKey 0x2a874 bl @0x2a966 (FALTANTE,
 tras bl 0x284cc @0x2a960).
+
+## 24. quickSlotPopupKey 0x2a874 + quickSlotPopupTouch 0x2aa58 + useSlot 0x4f450 — asignación y uso de quickslots — u257 (CERRADOS trazado 1:1, sin port)
+
+Records quickSlot (0x10ff9e, 8×0xa): [0] tipo (0/1 item, 3 skill), [2] (s16)
+id, [4] (s16) count, [6] (u16) cooltime restante, [8] (u16) cooltime total.
+Slot visible = qsPos*4 + idx (quickSlotPos 0x10ea60 = página, popupSelectIdx2
+0x10ea56 = cursor 0..3).
+
+### 24.1 quickSlotPopupKey() 0x2a874..0x2aa28 (434 B)
+
+Gate bKey 0x1066f8; k = *keyCode 0x1066f4:
+- k == 0x30 o -0x10 -> cerrar: `setPopupType(0)` (0x29e14); `play(0x1c, 0)`.
+- k == -4 o 0x34 -> prev: `popupSelectIdx2 = (popupSelectIdx2 > 0) ?
+  popupSelectIdx2 - 1 : 3`.
+- k == -3 o 0x36 -> next: `popupSelectIdx2 = (popupSelectIdx2 > 2) ? 0 :
+  popupSelectIdx2 + 1`.
+- k == 0x31 -> `*quickSlotPos ^= 1` (página); `play(0x1c, 0)`.
+- k == -5 o 0x35 -> ASIGNAR: `slot = (u16)((s8)*quickSlotPos*4 +
+  (s8)*popupSelectIdx2)`; `rec = quickSlot + slot*0xa`; `rec[0] = (u8)
+  *tmpQuickSlotType (0x10ea61)`:
+  - tipo 0 (item): `rec[2] = *(u16*)(mainItemInven (0x123b4a) + (s8)
+    *selectItemIdx (0x10ea51)*0x6a)`; `resetSlotSum()` (0x284cc);
+    `setRegistQuickSlotCooltime(slot)` (0x4f36c); si `(s8)ITEM_DATA
+    [9*rec[2]] == 0x1a` -> `setInvenCooltimeCounter((s8)type)` (0x4f204).
+  - tipo 3 (skill): `rec[2] = (s8)*tmpSkillId (0x10ea39)`; `rec[6] = rec[8]
+    = (u16)(SKILL_DATA[0x1a*skillId+6] * 0xa)`.
+  - tipo 1: sólo rec[0] (el id se asigna por otro flujo).
+  - Desduplicación: para j = 0..7, j != slot, si `rec_j[0] == rec[0] &&
+    rec_j[2] == rec[2]` -> `rec_j[2] = -1`.
+  - `setPopupType(0)`; `play(0x1b, 0)`.
+
+### 24.2 quickSlotPopupTouch() 0x2aa58..0x2ad2 (634 B)
+
+- Página: rect isPad ? ((joypadTouchData (0x10fddc)[+0x10]+0xa,
+  [+0x14]+0xa, joypadData (0x10fe1c)[+0x18]-5, [+0x1c]-5) : (0x110, 0xfe,
+  0x2a, 0x32) — closePointToRect(touch, ...); hit -> `*quickSlotPos ^= 1`;
+  `play(0x1c, 0)`.
+- 4 slots q = 0..3: misma tabla de posiciones que drawQuickSlot (17.1:
+  quickSlotPos 1->(SCRWIDTH-0x93, SCRHEIGHT-0x69), 2->(SCRWIDTH-0x69,
+  SCRHEIGHT-0x93), 3->(SCRWIDTH-0x32, SCRHEIGHT-0xa8), default->
+  (SCRWIDTH-0xa8, SCRHEIGHT-0x32)); isPad: de joypadData (+0x24/0x28,
+  +0x30/0x34, +0x3c/0x40, +0x48/0x4c) y joypadTouchData (+0x18/0x1c,
+  +0x20/0x24, +0x28/0x2c, +0x30/0x34) con -3/+0xa. Rect (x-2, y-2, w, h):
+  hit -> misma asignación que 24.1 (popupSelectIdx2 = q) pero la
+  desduplicación también pone `rec_j[4] = 0`; `setPopupType(0)`;
+  `play(0x1b, 0)`.
+- Back tras los 4 slots: rect (SCRWIDTH-0x24, 0x1f, 0x1f, 0x1f) — QUIRK:
+  el binario deja r3 (rect y) SIN inicializar en ese punto (arrastra el y
+  del último slot del bucle); el hit-test real depende de ese valor
+  heredado. Binario manda: reproducir la dependencia.
+  `setPopupType(0)`; `play(0x1c, 0)`.
+
+### 24.3 useSlot(ctx, slot) 0x4f450..0x4f582 (306 B)
+
+- `if ((s8)*((u8*)ctx + 0x96) == 4) return;` (estado del caller).
+- `slot == 9`: si `*(u8*)g_bSpawnUnit (0x10fedc, slot 0x79450) == 0` -> =1;
+  return (toggle spawn de unidad, sin usar record).
+- `rec = quickSlot + slot*0xa`; `t = (s16)rec[2]`; `t < 0` o
+  `(s16)rec[6] > 0` (cooltime) -> return. `type = (s8)rec[0]`.
+- **Skill (type 3)**: `checkCanUseSkillMap() (0x4f440) == 0` -> fin;
+  `useSkill(ctx, t)` (0x57674); si ok -> `rec[6] = rec[8] = (u16)
+  (SKILL_DATA[0x1a*t+6] * 0xa)`.
+- **Item**: `count = (s16)rec[4] <= 0` -> fin; `kind = (s8)ITEM_DATA[9*t]`:
+  - kind == 0x18 (scroll retorno): `canISave()` (0x34614); si `t == 0x309 &&
+    (s16)*currentFieldMap (0x110efe) == 0` -> `setSimpleInfo (0x4bf24)
+    ("KEY_STR_1996" @0x76143)`; elif `canISave() != 0` ->
+    `idx = itemUseFirstIdx (0x65344)(t, (s8)*mainInvenMaxSize (0x123b48))`;
+    `useItem (0x63150)(t, *unitIndex (0x11181c), -1)`; ok ->
+    `setQuickSlotSameGroupTypeCooltime(slot)` (0x4f318); fallo ->
+    `setSimpleInfo("KEY_STR_1994" @0x76183)`; canISave()==0 -> "KEY_STR_1996".
+  - otro kind: `idx = itemUseFirstIdx(t, (s8)*mainInvenMaxSize)`;
+    `useItem(t, *unitIndex, idx)`; ok -> setQuickSlotSameGroupTypeCooltime;
+    fallo -> `setSimpleInfo("- 사용 실패 -" coreano inline @0x7717c,
+    literal propio @0x4f5b0)`.
+- Siempre al final: `resetSlotSum(slot)` (0x284cc).
+
+CORRECCIÓN u253 (contract_hud §16, casos 0/3/11): el orden real de
+useItem es `useItem(t = itemId, *unitIndex, n/idx)` (r0 = id, r1 = unit,
+r2 = n) — confirmado aquí insn-a-insn; §16 decía el orden invertido.

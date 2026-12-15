@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **35** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **32** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -649,7 +649,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5fa70 | 0x6fa70 | `wearItem` | PORTADA | question.h |
 | 0x665e0 | 0x765e0 | `wearItemWithData` | ENTENDIDO | contract_inventario §4 | — |
 
-### QUICKSLOTS — 12 funciones (portadas 2, faltantes 4, entendidas sin port 6)
+### QUICKSLOTS — 12 funciones (portadas 2, faltantes 1, entendidas sin port 9)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -658,12 +658,12 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3d840 | 0x4d840 | `drawQuickSlot4iPad` | ENTENDIDO | contract_hud §17.2 (u256): variante iPad del mismo pipeline; posiciones desde joypadData (0x10fe1c, +0x24..+0x4c por qsPos) y joypadTouchData (0x10fddc, +0x18..+0x34); GRP_DrawImageEX + calcScaledSize 0x4fa5c en vez de DrawImage; mismos records/iconos/cooltime/blade gauge |
 | 0x3e324 | 0x4e324 | `drawQuickSlotPopup` | ENTENDIDO | contract_hud §17.3 (u256): velo GRP_SetAlpha(200)+FillBox fullscreen + drawQuickSlot(0,0); caja (CX−0x96, CY−0x28, 0xc8, 0x64) + KEY_STR_2030; icono parpadeante (g_nGameCounter%5≤2) del tmpQuickSlotType==3 ? skillIconImg[SKILL_DATA[0x1a*tmpSkillId]] : itemIconImg[ITEM_DATA[9t+8]]; KEY_STR_2031 + drawCancelButton |
 | 0x3ad84 | 0x4ad84 | `drawSaveSlot` | ENTENDIDO | contract_save §x.1 (u255): color 0xceb67b; sprintf "%d/%d/%d %d:%d" de saveDate (0x1109d0, 5xu32 stride 0x14) + DrawString(x,y,1); savePos[i]>=0 -> MAP_NAME (0xbad9f) + v*0x31 en y+0x12; sprintf "LV%d" de saveLevel (0x110a2c s16) en (x-0x2d, y+0x25, 0); HERO_STR (0xb7e4c) + saveHeroId (0x110a28 s8)*0x10 en (x+0xa, y+0x25, 0) |
-| 0x2a874 | 0x3a874 | `quickSlotPopupKey` | FALTANTE | — |
-| 0x2aa58 | 0x3aa58 | `quickSlotPopupTouch` | FALTANTE | — |
+| 0x2a874 | 0x3a874 | `quickSlotPopupKey` | ENTENDIDO | contract_events §24.1 (u257): 0x30/-0x10 cerrar, -4/0x34 y -3/0x36 cursor popupSelectIdx2 (0..3 wrap), 0x31 toggle quickSlotPos, -5/0x35 asignar slot qsPos*4+idx (item: id de mainItemInven[selectItemIdx] + setRegistQuickSlotCooltime + setInvenCooltimeCounter si kind 0x1a; skill: tmpSkillId + cooltime SKILL_DATA[+6]*0xa; desdup rec_j[2]=-1) |
+| 0x2aa58 | 0x3aa58 | `quickSlotPopupTouch` | ENTENDIDO | contract_events §24.2 (u257): toggle página (rect isPad joypadData/joypadTouchData : (0x110,0xfe,0x2a,0x32)); 4 slots con posiciones de drawQuickSlot; asignación como 24.1 (desdup también rec_j[4]=0); back (SCRWIDTH−0x24, 0x1f, 0x1f, 0x1f) QUIRK r3 sin inicializar (hereda y del último slot) |
 | 0x49a7c | 0x59a7c | `readDataQuickSlot` | PORTADA (pre-u119: save.c save_read_data_quickslot; byte->[0], short->[2], *(u16*)(qs+6)=0; usada por loadData x8 @0x795c4 stride 0xa) | save.c, save.h |
 | 0x4f318 | 0x5f318 | `setQuickSlotSameGroupTypeCooltime` | ENTENDIDO | contract_events §23 (u240: cooldown 0x3c en +6/+8 de los 5 slots de QS 0x10ff9e (slot 0x795c4, stride 0xa) cuyo byte de grupo ITEM_DATA 0xeeaf9 [tipo*9 + slot[0]] coincide con el del argumento; skip slot[0]==3; caller ÚNICO useSlot 0x4f450 bl @0x4f538) |
 | 0x4f36c | 0x5f36c | `setRegistQuickSlotCooltime` | ENTENDIDO | contract_events §23 (u240: copia el cooldown (+6/+8) del primer slot de equipItemInven 0x11e872 (slot 0x795c0, stride 0xa — QUIRK mezcla de strides) con mismo 'grupo' al slot del argumento; HIPÓTESIS bug del original: compara contra itemIconImg 0x11c5ec (slot 0x792dc) en vez de ITEM_DATA, bytes de punteros, no corregir sin A/B; caller ÚNICO quickSlotPopupKey 0x2a874 bl @0x2a966) |
-| 0x4f450 | 0x5f450 | `useSlot` | FALTANTE | — |
+| 0x4f450 | 0x5f450 | `useSlot` | ENTENDIDO | contract_events §24.3 (u257): gate ctx[0x96]==4; slot 9 = toggle g_bSpawnUnit 0x10fedc; skill: checkCanUseSkillMap + useSkill + cooltime rec[6]/[8]=SKILL_DATA[+6]*0xa; item: kind 0x18 scroll (canISave/t==0x309 gate, itemUseFirstIdx + useItem(t, *unitIndex, idx)) con setSimpleInfo KEY_STR_1994/1996 o "- 사용 실패 -" @0x7717c; setQuickSlotSameGroupTypeCooltime + resetSlotSum. CORRECCIÓN: orden useItem = (id, unit, n) — §16 corregido |
 | 0x49458 | 0x59458 | `writeDataQuickSlot` | PORTADA (pre-u119: save.c save_write_data_quickslot; ldrsb->[0], ldrsh->[2]; usada por saveData @0x5d2b8-ca) | save.c, save.h |
 
 ### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 0, entendidas sin port 17)

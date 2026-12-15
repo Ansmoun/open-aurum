@@ -1969,3 +1969,31 @@ x+0x1e, x+0x82] con by=[h-0x3f, h-0x3f, h-0x22, h-0x22]. Misma imagen
   `setButtonInfoIndex(i)`; `pressTouchKeyEvent(-5)` (0x22f88) y fin.
 - Ningún botón: rect (x+0xe6, y, 0x32, 0x32) -> `pressTouchKeyEvent(-0x10)`
   (cancelar).
+
+## 29. getNumberWidthCount(int n /*r0*/) 0x6bc90..0x6bcac (30 B, dynsym 0x6bc91) — u265 (CERRADO trazado 1:1, sin port)
+
+- Único bl: `__aeabi_idiv` (blx 0x6e9b8 @0x6bc9e); leaf en lo demás.
+- Capstone completo:
+```
+06bc90 push {r3, r4, r5, lr}
+06bc92 subs r5, r0, #1
+06bc94 orrs r5, r0          ; r5 = (n-1) | n
+06bc96 movs r4, #0
+06bc98 lsrs r5, r5, #0x1f   ; sign = ((n-1)|n) >>> 31  (1 si n <= 0)
+06bc9a b 0x6bca2
+06bc9c movs r1, #0xa
+06bc9e blx __aeabi_idiv     ; n /= 10
+06bca2 adds r3, r4, r5      ; r3 = cnt + sign
+06bca4 adds r4, #1
+06bca6 cmp r0, #0
+06bca8 bgt 0x6bc9c
+06bcaa adds r0, r3, #0
+06bcac pop {r3, r4, r5, pc}
+```
+- Semántica: `return digitos_decimales(n) + ((n <= 0) ? 1 : 0)` — el bucle
+  divide entre 10 mientras n > 0; el `(n-1)|n` inicial es el cálculo del bit
+  de signo (n<=0 → +1, ancho del '-'/dígito 0). n=0 → 1; n<0 → 1.
+- Corrobora docs/fase0_boot_dungeons_otros.md §OTROS (pdc: "cuenta dígitos
+  decimales; el n-1|n inicial es artifact del pdc" — el ASM muestra que es el
+  bit de signo sumado, no artifact).
+- Gemelo de getDecimalNumber (§20, u236, 0x6bcae — siguiente función).

@@ -1045,3 +1045,123 @@ Pantalla del menú STASH (caller gameMenuPaint). SCRWIDTH (0x1ec190, GOT
      *inventoryStatus == 2 -> `drawItemSimpleInfo2(&stashItemInven
      [0x6a*(s8)*selectStashItemIdx], *CX + 0xa, 0x1e)`.
 9. `drawCancelButton()` (0x60bdc).
+
+## 13. changeWeaponPopupSelect + stuffPocketKey + getWeaponStylePointIdx — u265 (CERRADOS trazado 1:1, sin port)
+
+### 13.1 changeWeaponPopupSelect(void) — ELF 0x2c92c..0x2cafc (pool 0x2cb00..0x2cb2e), 464 B
+
+- GOT base r4 = 0x79eb4 (`add r4,pc` @0x2c934, pool 0x4d57c @0x2cb00).
+- Globals: currentTmpInvenSize 0x11c941 (GOT 0x796d8, u8), unitIndex 0x11181c
+  (GOT 0x79318, ptr), tmpItemInvenIdxDptr 0x11c93c (GOT 0x79608, char**),
+  tmpItemIdxInven 0x11c948 (GOT 0x796e0, char*), selectTmpInvenItemIdx 0x10ea4f
+  (GOT 0x79638), mainItemInven 0x123b4a (GOT 0x792e8, stride 0x6a),
+  inGameMenuSelectIdx 0x10ea3e (GOT 0x796f0, u8 slot destino), ITEM_DATA 0xeeaf0
+  (GOT 0x792e0), equipItemInven 0x11e872 (GOT 0x795c0; +0x13e s16 = id del arma
+  equipada), mySkillLevel 0x11c37f (GOT 0x795ec; +0x42/+0x44 u8), heroID
+  0x11c5a1 (GOT 0x794a4).
+- Flujo insn-a-insn:
+  1. @0x2c93c gate `(s8)currentTmpInvenSize <= 0` → epílogo 0x2cae4.
+  2. @0x2c954-56: `arr = *tmpItemInvenIdxDptr; *(char**)0x11c948 = arr;`
+  3. @0x2c95a-6c: `sel = (s8)*selectTmpInvenItemIdx; idx = (s8)arr[sel];
+     item = &mainItemInven[0x6a*idx]; id = (u16)item[0]` (sp[8]).
+  4. @0x2c976: `ok = checkWearItem(item, (s8)*inGameMenuSelectIdx)`
+     (bl 0x2b888).
+  5. @0x2c986-94: `ok == 0` → `resetMyStat(*unitIndex)` (bl 0x5d174),
+     `freeTmpItemInven()` (bl 0x638dc), `play(0x1b, 0)` (bl 0x58a20) y RETURN
+     (sin setPopupType).
+  6. @0x2c980: `r5 = &inGameMenuSelectIdx` (0x10ea3e); `slot = (s8)*r5`.
+  7. @0x2c99a-9d4 (slot==4): `st = getItemWeaponStyle((s8)ITEM_DATA[9*id])`
+     (bl 0x638c0; **byte 0 del record**, verificado pool @0x2cb20 = 0xfffff42c
+     → GOT 0x792e0 → 0xeeaf0, `ldrsb [r3=9*id, r7=ITEM_DATA]` @0x2c9ac; NO es
+     +7). Si `st != 3`: `eqId = (s16)*(s16*)(equipItemInven+0x13e)` @0x2c9be;
+     si `eqId >= 0 && getItemWeaponStyle((s8)ITEM_DATA[9*eqId]) == 2`
+     @0x2c9ce → `inGameMenuSelectIdx = 3` (strb @0x2c9d4).
+  8. @0x2c9e0-2ca56 (regla doble empuñadura clase 1): gates `(s8)*heroID == 1`
+     (0x2c9e0), `slot == 4` (0x2c9e8), `(s8)mySkillLevel[0x44] > 0` (0x2c9f8),
+     `eqId = (s16)equipItemInven[0x13e] >= 0` (0x2ca0a):
+     - si `getItemWeaponStyle((s8)ITEM_DATA[9*id]) == 0` → slot = 3 (0x2ca28);
+     - si no, si `getItemWeaponStyle((s8)ITEM_DATA[9*eqId]) == 0` (0x2ca40)
+       **y** `getItemWeaponStyle((s8)ITEM_DATA[9*id]) == 1` (0x2ca50, segunda
+       llamada sobre id) → slot = 3 (0x2ca56).
+  9. @0x2ca58-2cacc (regla doble empuñadura clase 0): gates `(s8)*heroID == 0`
+     (0x2ca5e), `slot == 4` (0x2ca68), `(s8)mySkillLevel[0x42] > 0` (0x2ca78),
+     `eqId >= 0` (0x2ca88):
+     - si `getItemWeaponStyle((s8)ITEM_DATA[9*id]) == 1` → slot = 3 (0x2caa4);
+     - si no, si `getItemWeaponStyle((s8)ITEM_DATA[9*eqId]) == 1` (0x2cab8)
+       **y** `getItemWeaponStyle((s8)ITEM_DATA[9*id]) == 0` (0x2cac6) →
+       slot = 3 (0x2cacc).
+  10. @0x2cace-2cae0: `wearItem(*unitIndex, (s8)arr[(s8)*selectTmpInvenItemIdx],
+      (s8)*inGameMenuSelectIdx, (s8)*selectTmpInvenItemIdx)` (bl 0x5fa70; 4
+      args: unidad, idx item, slot destino — puede ser el 3 forzado, sel en la
+      lista tmp).
+  11. Epílogo 0x2cae4 (compartido con early-exit): `setPopupType(0)`
+      (bl 0x29e14), `resetMyStat(*unitIndex)`, `freeTmpItemInven()`,
+      `play(0x1b, 0)`.
+- Semántica: confirmación del popup de cambio de arma; el bloque 8/9 es la
+  regla de doble empuñadura por clase (heroID 1 usa mySkillLevel+0x44, heroID 0
+  usa +0x42): si el arma nueva y la equipada son de estilo compatible, el slot
+  destino se fuerza a 3 (mano secundaria) antes de wearItem.
+
+### 13.2 stuffPocketKey(void) — ELF 0x32658..0x32810, 440 B
+
+- Globals: bKey 0x1066f8 (GOT 0x79254, u8), keyCode 0x1066f4 (GOT 0x79258,
+  int), currentStuffInvenSize 0x122e07 (GOT 0x794ac, u8), g_10ea50 (GOT
+  0x796ec, u8 cursor del stuff pocket), g_10ea54 (GOT 0x79734, s16; mismo
+  campo u16 que el popup value de shop), g_10ea57 (GOT 0x797d8, u8),
+  inGameMenuSelectIdx3 0x10ea3c (GOT 0x79738, u8), play 0x58a20.
+- Flujo insn-a-insn:
+  1. @0x32662: `r1 = (u8)currentStuffInvenSize`; @0x32666-6e: si
+     `*(u8*)bKey == 0` → return.
+  2. @0x32674: `kc = *(int*)keyCode`; @0x32676-78: `kc == -1` → bloque UP.
+  3. Switch por cadena de cmp @0x3267a-326c6: `0x30`→CANCEL, `0x32`→UP,
+     `0x34`→LEFT, `0x35`→TOGGLE, `0x36`→RIGHT, `0x38`→DOWN; negativos:
+     `-2`→DOWN, `-3`→LEFT, `-4`→RIGHT, `-5`→TOGGLE, `-0x10`→CANCEL;
+     default → return.
+  4. UP @0x326c8 (-1/0x32): gates `(s8)currentStuffInvenSize > 0` (0x326ca-d2)
+     y `*(s16*)0x10ea54 == 0` (0x326d4-de). `cur = *(u8*)0x10ea50`:
+     `cur == 0` → `cur = currentStuffInvenSize - 1` (0x326ee-f0, wrap);
+     `(s8)cur <= 4` → `cur = 0` (0x326fa-fc, store vía 0x32776);
+     si no → `cur -= 5` (0x326fe). Return SIN play.
+  5. LEFT @0x32748 (-3/0x34): mismos gates. `cur != 0` → `cur -= 1`
+     (0x32766-76); `cur == 0` → `cur = currentStuffInvenSize - 1`
+     (0x32770-76). Return SIN play.
+  6. RIGHT @0x3277a (-4/0x36): mismos gates. `r0 = kc - 1`;
+     `(s8)cur == kc-1` → `cur = 0` (0x327a2-aa); si no → `cur = (u8)(cur+1)`
+     (0x327a4-a8). Return SIN play.
+  7. DOWN @0x32704 (-2/0x38): mismos gates. `r0 = kc - 1`;
+     `(s8)cur == kc-1` → `cur = 0` (0x3272a-30); si no:
+     `(s8)cur + 4 >= kc-1` (0x3273a, r4 = (s8)cur+4) → `cur = (u8)(size-1)`
+     (0x32732 + strb 0x32744); si no → `cur = (u8)(cur + 5)` (0x3273e).
+     Return SIN play.
+  8. TOGGLE @0x327ae (-5/0x35): si falla el gate `(s8)size > 0` → salta a
+     0x327d0 → `play(0x1b, 0)`; si `*(s16*)0x10ea54 != 0` → `play(0x1b, 0)`;
+     si no: `*(s16*)0x10ea54 = 1` (strh @0x327c6), `*(u8*)0x10ea57 = 0`
+     (0x327c8-ce), `play(0x1b, 0)`.
+  9. CANCEL @0x327d4 (-0x10/0x30): si `*(s16*)0x10ea54 == 0` →
+     `*(u8*)inGameMenuSelectIdx3 (0x10ea3c) = 0` (strb @0x327e4);
+     `play(0x1c, 0)` SIEMPRE (0x327e6-ea).
+- Mapeo: -1/0x32 = arriba (fila −5, wrap 0→size−1, tope 0 si cur<=4);
+  -3/0x34 = izquierda (−1, wrap a size−1); -4/0x36 = derecha (+1, o 0 si
+  cur==kc−1); -2/0x38 = abajo (+5, o size−1 si a una fila del final); -5/0x35
+  = seleccionar (0x10ea54=1 y limpia 0x10ea57); -0x10/0x30 = cancelar (limpia
+  0x10ea3c si 0x10ea54==0).
+- Nombres g_10ea50/g_10ea54/g_10ea57: 0x10ea50 ya documentado como cursor
+  escrito en select/rejilla (contract_ingamemenu §"0x796ec → 0x10ea50");
+  0x10ea57 solo se escribe 0 aquí (sin nombre previo).
+
+### 13.3 getWeaponStylePointIdx(int v /*r0 se ignora*/) — ELF 0x5b84c..0x5b872 (dynsym 0x5b84d), 38 B
+
+```
+r3 = &g_p7a9a4 (pool 0x1e150 → 0x7a9a4, .data, word init 0xffffffff);
+r0 = 0xff;
+r3 = *(0x7a9a4);                      // puntero runtime (g_weapon de fase0)
+v = *(u8*)r3;
+si (s8)v < 0 → return -1 (0x5b86e: (s8)0xff);
+base = *(0x79c6c) = 0x11c5a2;         // byte array adyacente a heroID 0x11c5a1
+return (s8)(u8)(base[(s8)v] + 5*v);   // ldrb [base,(s8)v] + adds 5*v (u8) → (s8)
+```
+- Corrobora docs/fase0_boot_dungeons_otros.md §OTROS (`w = *g_weapon;
+  if (w < 0) return -1; return table[w] + w*5` — índice de punto de anclaje
+  del estilo de arma, tabla por arma + stride 5).
+- g_11c5a2 y g_p7a9a4 sin nombre previo (adyacentes a heroID / puntero
+  runtime init −1 en .data).

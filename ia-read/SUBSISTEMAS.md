@@ -36,8 +36,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
-| HUD/UI COMUN | 58 | 37 | 5 | 0 | 0 |
-| INPUT (TOUCH/KEY/PAD) | 21 | 8 | 12 | 0 | 0 |
+| HUD/UI COMUN | 58 | 37 | 3 | 0 | 0 |
+| INPUT (TOUCH/KEY/PAD) | 21 | 8 | 0 | 0 | 0 |
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 4 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 1 | 1 | 0 |
 | AUDIO/VIBRACION | 25 | 11 | 0 | 0 | 0 |
@@ -53,8 +53,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | PLATAFORMA/PANTALLA | 12 | 5 | 0 | 7 | 0 |
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
-| OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **13** | **342** | **167** |
+| OTROS | 5 | 3 | 0 | 2 | 0 |
+| **TOTAL** | **1492** | **622** | **8** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -869,20 +869,20 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67d14 | 0x77d14 | `updateAllParticleObject` | ENTENDIDO | contract_paperdoll.md §8.7 (u198, CERRADO 1:1): doble bucle manual (externo 0x126a44/0x126a48, interno stride 0x28), switch uhi jumptable 0x67d5c, 18 casos trazados (8.7.5) con bloques compartidos (8.7.4: común 0x68b08, órbita 0x680c8 Q10 10°/frame, variantes gate temporal frame>0x14), helpers PRNG corregidos 8.7.3 (0x6baf4=rand_n xorshift128+srand48(time+xorshift)+3x lrand48; 0x6bbd4 rand_sim; 0x6bb80 rand_pct quirk p|100; 0x6bbf2 isqrt), limpieza post-bucle 0x68cd0 (sort desc por +0xc, count vivos, sort asc). Evidencia cruda: ia-read/TRAZADO-u198-updateAllParticleObject-casos.md |
 | 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | PORTADA | skill.c, skill.h, main.c |
 
-### HUD/UI COMUN — 58 funciones (portadas 37, faltantes 5, entendidas sin port 16)
+### HUD/UI COMUN — 58 funciones (portadas 37, faltantes 3, entendidas sin port 18)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x350f4 | 0x450f4 | `buttonInfoWindowKey` | PORTADA | shop.c, shop.h |
 | 0x2d978 | 0x3d978 | `buttonInfoWindowTouch` | ENTENDIDO | contract_events §28.6 (u261: scroll ±0x14 y botones por closePointToRect → pressTouchKeyEvent(-5)/(-0x10)) |
 | 0x35924 | 0x45924 | `buttonInfoWindowTouch2` | PORTADA | main.c, shop.c, shop.h |
 | 0x1cf8c | 0x2cf8c | `callSystemPopup` | ENTENDIDO | contract_events §18 (u230: puente JNI estático — mismo preámbulo que requestPurchase (AttachCurrentThreadAsDaemon via vm 0x1062d8 + env cache g202620); GetStaticMethodID(env, jclass 0x1062dc, "callPopup" @0x74c50, "(Ljava/lang/String;)Z" @0x74835) -> mid a g202624 (QUIRK: celda COMPARTIDA con requestPurchase); NewStringUTF + CallStaticBooleanMethod (idx 117, firma Z sin mismatch) + DeleteLocalRef; mid==0 -> return 0 (al revés que requestPurchase que devuelve 1); caller ÚNICO showGemDataChangeWarning 0x6c0c4 bl @0x6c0ce con KEY_STR_2042) |
-| 0x2c92c | 0x3c92c | `changeWeaponPopupSelect` | FALTANTE | — |
+| 0x2c92c | 0x3c92c | `changeWeaponPopupSelect` | ENTENDIDO | contract_inventario §13.1 (u265: gate (s8)currentTmpInvenSize>0; arr=*(0x11c93c), *(0x11c948)=arr; idx=(s8)arr[(s8)*0x10ea4f]; id=(u16)mainItemInven[0x6a*idx][0]; checkWearItem(item,(s8)*0x10ea3e)==0 → resetMyStat+freeTmpItemInven+play(0x1b,0) SIN setPopupType; slot==4 → getItemWeaponStyle((s8)ITEM_DATA[9*id]) (byte 0 del record) y regla doble empuñadura por clase (heroID 1: mySkillLevel+0x44; heroID 0: +0x42) puede forzar inGameMenuSelectIdx=3; wearItem(*unitIndex, idx, slot, sel); epílogo setPopupType(0)+resetMyStat+freeTmpItemInven+play(0x1b,0)) |
 | 0x2b2d8 | 0x3b2d8 | `drawBasePopup` | PORTADA | popupdraw.c, popupdraw.h, shop.c … |
 | 0x29b20 | 0x39b20 | `drawBaseResultPopup` | ENTENDIDO | contract_events §28.2 (u261: gemela de drawInvenPopup → drawGameUIBox(x,y,w,h,0,5)) |
 | 0x29b9c | 0x39b9c | `drawButtonInfoWindow` | ENTENDIDO | contract_events §28.4 (u261: box 0x118×h, layouts de botones, img [+0xc0], color 0x443419) |
 | 0x29cf0 | 0x39cf0 | `drawButtonInfoWindow2` | ENTENDIDO | contract_events §28.5 (u261: como §28.4 sin box, h 0xac/0x108, otros layouts) |
 | 0x60bdc | 0x70bdc | `drawCancelButton` | PORTADA | mainmenu.h, optionsmenu.h, selecthero.c … |
-| 0x2fa9c | 0x3fa9c | `drawCharInfoBox` | FALTANTE | — |
+| 0x2fa9c | 0x3fa9c | `drawCharInfoBox` | ENTENDIDO | contract_hud §18 (u265: 12 GRP_FillBox leaf — fondo 0x392b20 (x+2,y+2,w-2,h-3) + franja inferior, 6 píxeles de esquina 0x36291e/0x110d0a/0x16110d/0x1c1510/0x291f17, bordes interiores 0x19130e/0x2e231a) |
 | 0x60b5c | 0x70b5c | `drawDownArrow` | ENTENDIDO | contract_hud §1.4 (u202): wrapper DrawSubImage(x,y,0xd,0xb, baseImg+0x5c, sx=0xd, 0, arg2, 1); sin mode |
 | 0x617a4 | 0x717a4 | `drawGameUIActiveBox` | PORTADA | shop.c, shop.h |
 | 0x60ea8 | 0x70ea8 | `drawGameUIBase4EdgeBox` | PORTADA | grp.c, grp.h |
@@ -931,7 +931,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x27a78 | 0x37a78 | `totalPopupTouch` | PORTADA | popupdraw.c, popupdraw.h, shop.c |
 | 0x4eec4 | 0x5eec4 | `updateDrawWar` | FALTANTE | — |
 
-### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 1, entendidas sin port 12)
+### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 0, entendidas sin port 13)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x60b88 | 0x70b88 | `checkReturnKey` | ENTENDIDO | contract_hud §1.6 (u202): 1 si *(u32)0x10ee18==3 o getPopupType()==0x14 o (estado==2 y byte 0x110f01==1 y lider[+0x96]==0xb); callers 0x2310e/0x2320e |
@@ -951,7 +951,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2b490 | 0x3b490 | `newGameTouch` | ENTENDIDO | contract_ingamemenu §17.1 (u254): 3 slots rect (CX−0xa0, CY−0x71+i*0x54, 0x140, 0x50) → currentSavePos=i; savePos[i]==-1 → status 0x17, si no popup KEY_STR_1895 @0x75c94 + selectKeyType=1; play(0x1b,0); back (SCRWIDTH−0x1f,0,0x1f,0x1f) → status 7 + m_byIndex=0 |
 | 0x22d60 | 0x32d60 | `readyTouchPress` | PORTADA | ingamemenu.c, ingamemenu.h, mainmenu.h … |
 | 0x3a938 | 0x4a938 | `selectWeaponKey` | PORTADA | selecthero.c, selecthero.h, zone.c |
-| 0x32658 | 0x42658 | `stuffPocketKey` | FALTANTE | — |
+| 0x32658 | 0x42658 | `stuffPocketKey` | ENTENDIDO | contract_inventario §13.2 (u265: gate bKey 0x1066f8; kc=-1/0x32 UP (cur-5, wrap 0→size-1, tope 0 si cur<=4), -3/0x34 LEFT (cur-1 wrap), -4/0x36 RIGHT (cur+1 o 0 si cur==kc-1), -2/0x38 DOWN (cur+5 o size-1), -5/0x35 TOGGLE (0x10ea54=1 + 0x10ea57=0 + play 0x1b), -0x10/0x30 CANCEL (0x10ea3c=0 + play 0x1c); gates (s8)currentStuffInvenSize>0 y *(s16*)0x10ea54==0) |
 | 0x22e30 | 0x32e30 | `updateTouchPressCounter` | ENTENDIDO | contract_events §10.1 (u229: 11 hw; contador de frames desde el press en m_stTouchEvent 0x1066d0+0x14 — incremento en [0,9], a 10 salta a -1 congelado (QUIRK), guard v<0 return; caller ÚNICO initTouchEvent bl @0x22e52 (por frame via paintGame2); lectores ==1 = press fresco: buttonInfoWindowTouch @0x2d9a4 y buttonInfoWindowTouch2 @0x35950) |
 | 0x4fe0c | 0x5fe0c | `virtualPad4iPadTouch` | ENTENDIDO | contract_events §25.4 (u258: CLON insn-a-insn de virtualPadTouch — mismos 4 rects fijos (0,0,0xa0,0x28)/(SCRWIDTH−0x32,0,0x32,0x32)/(SCRWIDTH−0x88,0,0x3c,0x28)/(SCRWIDTH−0xd2,0,0x32,0x28), gate readyTouchPress()==0, cola común changeInGameMenu(0x1c/0x17/0x21,1), btn3 con canISave+setPopupInfo KEY_STR_1898+selectKeyType=0; NO lee joypadData pese al nombre) |
 | 0x4f8f0 | 0x5f8f0 | `virtualPadTouch` | ENTENDIDO | contract_events §25.3 (u258: btn1 ataque — gate currentFieldMap==1, stop/stopVib/play(0x1c,0), lastHitTargetNumber=0xff, setUnitStatus(*unitIndex), firePressed=0, setGamePlayStatus(4), changeInGameMenu(0x1c,1); btn2 menú 0x17 sin gate; btn3 menú 0x14+popup KEY_STR_1898+selectKeyType=0 con gate canISave; btn4 menú 0x21 con gate canISave; QUIRK: 2º arg de play = cercanía residual de closePointToRect) |
@@ -1699,14 +1699,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1e964 | 0x2e964 | `uploadSaveDataKey` | OMITIDA (red) | — |
 | 0x1e904 | 0x2e904 | `uploadSaveDataTouch` | OMITIDA (red) | — |
 
-### OTROS — 5 funciones (portadas 3, faltantes 2, entendidas sin port 0)
+### OTROS — 5 funciones (portadas 3, faltantes 0, entendidas sin port 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x22fac | 0x32fac | `closePointToRect` | PORTADA | ingamemenu.c, main.c, mainmenu.c … |
 | 0x45fa8 | 0x55fa8 | `drawSmokeAnimation` | PORTADA | objdraw.h |
-| 0x6bc90 | 0x7bc90 | `getNumberWidthCount` | FALTANTE | — |
-| 0x5b84c | 0x6b84c | `getWeaponStylePointIdx` | FALTANTE | — |
+| 0x6bc90 | 0x7bc90 | `getNumberWidthCount` | ENTENDIDO | contract_events §29 (u265: dígitos decimales de n (división entre 10 mientras n>0) + bit de signo ((n-1)|n)>>>31 — n<=0 devuelve 1; corrobora fase0_boot_dungeons_otros) |
+| 0x5b84c | 0x6b84c | `getWeaponStylePointIdx` | ENTENDIDO | contract_inventario §13.3 (u265: v=*(u8*)*(g_p7a9a4 .data init -1); (s8)v<0 → -1; return (s8)(u8)(g_11c5a2[(s8)v] + 5*v) — tabla junto a heroID + stride 5; corrobora fase0_boot_dungeons_otros) |
 | 0x40ccc | 0x50ccc | `openPaint` | PORTADA | boot.c, boot.h, mainmenu.h … |
 
 > REV. BRAVO 2026-12-15 (tarde, [C04], U-F0.8): de los helpers sin nombre

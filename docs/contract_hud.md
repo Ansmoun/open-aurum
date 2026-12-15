@@ -592,3 +592,26 @@ Overlay de asignación de quickslot (llamado cuando ePopupType == 0xd):
 6. `GRP_SetColor(0xaaaaaa)`; `GL_DrawString("KEY_STR_2031" @0x7657a,
    SCRWIDTH-0xeb, SCRHEIGHT-0x24, 2)`.
 7. `drawCancelButton()` (0x60bdc).
+
+## 18. drawCharInfoBox(x /*r0*/, y /*r1*/, w /*r2*/, h /*r3*/) 0x2fa9c..0x2fc08 (364 B) — u265 (CERRADO trazado 1:1, sin port)
+
+- Leaf: solo `GRP_SetColor` (bl 0x69228) y `GRP_FillBox` (bl 0x69370; los 12
+  calls pasan stack args 0,0). r6=x, r5=y, sp[0x18]=w, sp[0x1c]=h.
+- Secuencia insn-a-insn (color, luego FillBox(x, y, w, h)):
+  1. 0x392b20 @0x2faa4: `FillBox(x+2, y+2, w-2, h-3)` @0x2fac8 (fondo);
+     `FillBox(x+2, y+h-1, w-3, 1)` @0x2fae4 (franja inferior).
+  2. 0x36291e @0x2fae8: `FillBox(x+2, y+2, 1, 1)` @0x2fafa.
+  3. 0x110d0a @0x2fafe: `FillBox(x+1, y, 1, 1)` @0x2fb14;
+     `FillBox(x, y+1, 1, 1)` @0x2fb28.
+  4. 0x16110d @0x2fb2c: `FillBox(x+2, y, 1, 1)` @0x2fb3e;
+     `FillBox(x, y+2, 1, 1)` @0x2fb4e.
+  5. 0x1c1510 @0x2fb52: `FillBox(x+1, y+1, 1, 1)` @0x2fb64.
+  6. 0x291f17 @0x2fb68: `FillBox(x+2, y+1, 1, 1)` @0x2fb7a;
+     `FillBox(x+1, y+2, 1, 1)` @0x2fb8a.
+  7. 0x19130e @0x2fb8e: `FillBox(x+3, y, w-4, 1)` @0x2fba4 (borde superior
+     interior); `FillBox(x, y+3, 1, h-4)` @0x2fbb8 (borde izq. interior).
+  8. 0x2e231a @0x2fbbc: `FillBox(x+3, y+1, w-3, 1)` @0x2fbce;
+     `FillBox(x+1, y+3, 1, h-3)` @0x2fbde.
+- Semántica: marco/paño oscuro (marrones) con esquinas redondeadas por píxeles
+  del panel de info de personaje; misma paleta que initUIBaseBox (§ arriba).
+- Caller: drawInGameMenuCharInfo 0x2fc09 (siguiente dynsym).

@@ -4,6 +4,37 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u265 (2026-12-15, sesion 3)
+
+- Lote de 5 FALTANTES (TOTAL 13 -> 8), todos trazados insn-a-insn con
+  capstone + pyelftools (GOT/relocs resueltos):
+  - changeWeaponPopupSelect 0x2c92c..0x2cafc → docs/contract_inventario.md
+    §13.1. CORRECCIÓN vs nota previa: getItemWeaponStyle se llama sobre el
+    **byte 0** del record ITEM_DATA[9*id] (pool @0x2cb20 = 0xfffff42c → GOT
+    0x792e0, `ldrsb [r3=9*id, r7=ITEM_DATA]` @0x2c9ac), NO +7. Y el byte 3
+    del doble empuñadura se escribe en **inGameMenuSelectIdx 0x10ea3e**
+    (r5 se recarga con &inGameMenuSelectIdx @0x2c980), no en
+    tmpItemIdxInven. Regla por clase: heroID 1 usa mySkillLevel+0x44,
+    heroID 0 usa +0x42; comparaciones de estilo id/eqId según §13.1.
+  - stuffPocketKey 0x32658..0x32810 → §13.2. Navegación del stuff pocket:
+    UP -1/0x32 (cur−5, wrap 0→size−1, tope 0 si cur<=4), LEFT -3/0x34,
+    RIGHT -4/0x36 (o 0 si cur==kc−1), DOWN -2/0x38 (+5 o size−1), TOGGLE
+    -5/0x35 (0x10ea54=1 + 0x10ea57=0 + play 0x1b), CANCEL -0x10/0x30
+    (0x10ea3c=0 + play 0x1c). Slots nuevos: 0x10ea50 (GOT 0x796ec),
+    0x10ea54 (GOT 0x79734), 0x10ea57 (GOT 0x797d8), 0x10ea3c (GOT 0x79738).
+  - drawCharInfoBox 0x2fa9c..0x2fc08 (364 B, no 38) → docs/contract_hud.md
+    §18: 12 GRP_FillBox, paleta 0x392b20/0x36291e/0x110d0a/0x16110d/
+    0x1c1510/0x291f17/0x19130e/0x2e231a.
+  - getNumberWidthCount 0x6bc90..0x6bcac → docs/contract_events.md §29:
+    dígitos decimales + bit de signo ((n-1)|n)>>>31; el "(n-1)|n artifact"
+    de fase0 queda explicado por ASM.
+  - getWeaponStylePointIdx 0x5b84c..0x5b872 (ELF; la 0x6b84c era Ghidra)
+    → §13.3: v=*(u8*)*(g_p7a9a4); (s8)v<0 → −1; return (s8)(u8)(
+    g_11c5a2[(s8)v] + 5*v); corrobora fase0_boot_dungeons_otros.
+- SUBSISTEMAS.md: 5 filas FALTANTE→ENTENDIDO, headers HUD/INPUT/OTROS,
+  resumen y TOTAL col3 13→8 (8 FALTANTES: 2 regla 4 [G] shop 28.1/29.1 +
+  0x2e0ec, 0x39e24, 0x61814, 0x61aec, 0x4eec4, 0x420b8).
+
 ## u264 (2026-12-15, sesion 3)
 
 - REWIRE rayapp.c-106744 (ORDEN del COORD 19:45Z, ACK enviado): el par

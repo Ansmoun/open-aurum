@@ -622,3 +622,23 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
   loaders + 2 variantes de device byte, nombres y slots verificados).
 - Con u286/u287 el clúster de imágenes de partida queda completo:
   orquestador + 5 free* + 5 load*.
+
+## §16 Bloque 12 — updateDrawWar portada + golden (u289)
+
+- **PORTADA** updateDrawWar 0x4eec4 (428 B, u269 trazado): war.c/war.h
+  con WarEnv (globals inyectados: cola de anuncios 0x110a3a como buffer
+  directo de 3 lineas de 0x32, timers 0x110ad0, shift 0x110adc,
+  announce 0x110a38/a39, event_timer 0x10fee2, revive_state 0x10fee0,
+  toast 0x110afe, shop 0x110af2/af0, unit_base *(0x11181c)) + hooks
+  remove_drop_item 0x4ee18 / update_shake 0x48fa8 / put_event 0x245dc
+  con board *(0x116508).
+- **CORRECCIONES contract_combate §25** (asm re-verificado u289):
+  strcpy del paso 2 resueltos (strcpy(p,p+0x32), strcpy(p+0x32,p+0x64)
+  en i=0 y i=1); putEvent lleva r1=2 (valor del record que paso el cmp)
+  -> putEvent(board,2,0xd,0,0); rec = *(u32*)0x11181c + 0x90 con UNA
+  desreferencia; p+0xc8 no se accede; los clears de linea son strb de
+  1 byte; QUIRK: timer2++ tambien en la rama que acaba de copiar.
+- Golden: tests/war_golden.c + war_test.py (60 seeds x hasta 200
+  frames, estado completo C vs espejo asm; put_event disparado en 15
+  seeds). war.c fuera del build del port (wiring fase posterior, igual
+  que screenfx.c).

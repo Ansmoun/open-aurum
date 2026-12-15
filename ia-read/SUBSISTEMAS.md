@@ -929,7 +929,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x48ff8 | 0x58ff8 | `settingDisplayTxt` | PORTADA | zone.h |
 | 0x2b294 | 0x3b294 | `totalPopupKey` | PORTADA | popupdraw.c, popupdraw.h |
 | 0x27a78 | 0x37a78 | `totalPopupTouch` | PORTADA | popupdraw.c, popupdraw.h, shop.c |
-| 0x4eec4 | 0x5eec4 | `updateDrawWar` | ENTENDIDO | contract_combate §25 (u269) |
+| 0x4eec4 | 0x5eec4 | `updateDrawWar` | PORTADA (u289: war.c/war.h, WarEnv con globals inyectados + hooks remove_drop_item 0x4ee18 / update_shake 0x48fa8 / put_event 0x245dc; CORRECCIONES §25: strcpy(p,p+0x32)/strcpy(p+0x32,p+0x64) resueltos, putEvent lleva r1=2 (putEvent(board,2,0xd,0,0)), rec = *(u32*)0x11181c + 0x90 (una sola desreferencia); el clear de línea del queue es 1 byte (strb), no strlen; golden war_test 60 seeds) | war.c, war.h |
 
 ### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 0, entendidas sin port 13)
 | ELF | Ghidra | Función | Estado | Referencia en port |

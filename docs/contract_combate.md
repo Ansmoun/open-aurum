@@ -2006,7 +2006,7 @@ drawInGameBagButton real: ver contract_hud §4 (u228).
 16. u199: CORREGIR en globals.md la nota de 0x899a8 ("weapon_combo_short,
     -1 = sin arma"): -1 = SIN COMBO EN CURSO (resetCombo 0x4b976; ver §23.3).
 
-## 25. updateDrawWar() — ELF 0x4eec4 / G 0x5eec4 (428 B) — u269 (CERRADO trazado 1:1, sin port)
+## 25. updateDrawWar() — ELF 0x4eec4 / G 0x5eec4 (428 B) — u269 trazado / PORTADA u289 (war.c/war.h, golden war_test 60 seeds)
 
 - Tick de animaciones de UI de guerra: timers de popup flotante (3 slots),
   timers de drop/shake, y contador de evento de war. Sin args.
@@ -2040,16 +2040,16 @@ drawInGameBagButton real: ver contract_hud §4 (u228).
        0x4ef0a ldr r0,[sp,#0xc] (=p); 0x4ef0c ldr r1,[sp,#0x14] (=p+0x32);
        blx strcpy → strcpy(p, p+0x32)); p+0x64 → sp0xc; r5b[0] = r5b[4];
        r4[0] = r4[4]; si *(u8*)(p+0x64) == 0 → *(u8*)(p+0x32) = 0 → 0x4ef5a;
-       si no: strcpy(p+0x64, p+0xc8)?? insn @0x4ef30: r1 = sp0xc (=p+0x64),
-       r0 quedó = p+0x64?? — verbatim: ldr r1,[sp,#0xc]; blx 0x1ad28 con
-       r0 = sp0x14 (p+0x32, seteado @0x4ef16 ldr r0,[sp,#0x14]) — strcpy
-       (p+0x32, p+0x64); luego r5b[4] = r5b[8]; *(u8*)(p+0x64) = 0
+       si no: strcpy(p+0x64, p+0xc8)?? RESUELTO u289 insn @0x4ef30:
+       r1 = sp0xc (=p+0x64), r0 quedó = p+0x32 (seteado @0x4ef16 ldr
+       r0,[sp,#0x14]) — strcpy(p+0x32, p+0x64); p+0xc8 NO se toca; luego r5b[4] = r5b[8]; *(u8*)(p+0x64) = 0
        (strb r7,[r1], r1 = p+0x64); r4[4] = r4[8]. → 0x4ef82
        (r4[8]++).
      - r7 == 1 @0x4ef48: p = sp0xc; r5b = *(u32*)0x110adc-struct;
        p2 = p+0x64; r0 = p+0x32; si *(u8*)p2 == 0 → *(u8*)(p+0x32) = 0;
        r3 = r4[4]; r3++; r4[4] = r3 → siguiente. Si no: strcpy(p+0x32,
-       p+0x64) (r1 = p+0x64); r5b[4] = r5b[8]; r4[4] = r4[8];
+       p+0x64) (r1 = p+0x64, r0 = p+0x32 — RESUELTO u289); r5b[4] =
+       r5b[8]; r4[4] = r4[8];
        *(u8*)p2 = 0 (movs r2,#0; strb r2,[r5], r5 = p+0x64) → 0x4ef82
        (r4[8]++).
      - r7 == 2 (else) @0x4ef78: *(u8*)(sp0xc + 0x64) = 0; r4[8]++? insn:
@@ -2061,11 +2061,14 @@ drawInGameBagButton real: ver contract_hud §4 (u228).
      *(u8*)r2 = 0xff.
   4. @0x4efb6: handleRemoveDropItem() (bl 0x4ee18); updateShake()
      (bl 0x48fa8).
-  5. @0x4efbe-f4: r1 = *(u32*)0x10fee2... insn: ldr r1,[r5,r3] slot
-     0x79a88 → var 0x10fee2; u16 v = *r1; si (s16)v > 0 → *r1 = v-1
-     (u16); luego u = *(u32*)0x11181c (unitIndex); rec = *(u32*)u + 0x90;
-     si (s16)rec[0] == 2 Y (v-1) == 5 → putEvent(*(u32*)0x116508, 0xd, 0)
-     (bl 0x245dc; sp0=0, r2=0xd, r3=0).
+  5. @0x4efbe-f4: insn: ldr r1,[r5,r3] slot 0x79a88 → var 0x10fee2;
+     u16 v = *r1; si (s16)v > 0 → *r1 = v-1 (u16); luego r2 =
+     *(u32*)0x79318 = *(u32*)0x11181c (una sola desreferencia —
+     CORRECCIÓN u289); rec = r2 + 0x90; si (s16)rec[0] == 2 Y
+     (v-1) == 5 → putEvent(*(u32*)0x116508, 2, 0xd, 0, 0)
+     (bl 0x245dc @0x4eff2; CORRECCIÓN u289: r1 = 2 — es el valor del
+     record que pasó el cmp y no se toca hasta la llamada; sp0=0,
+     r2=0xd, r3=0).
   6. @0x4eff6: r3 = *(u32*)0x10fee0; si (s8)*(u8*)r3 > 0 → (*(u8*)r3)--.
   7. @0x4f006: r2 = *(u32*)0x110afe; u16 v2 = *r2; si (s16)v2 > 0 →
      *r2 = v2-1 (u16).
@@ -2073,9 +2076,14 @@ drawInGameBagButton real: ver contract_hud §4 (u228).
      si llega a 0 (bne falla) → *(u16*)(*(u32*)0x110af0) = 0xffff
      (strh r2,[r3], r2 = -1, r3 = *(u32*)0x110af0).
   9. Return @0x4f038.
-- NOTAS: (a) la secuencia strcpy del paso 2 implementa una cola de 3
-  líneas de texto de anuncio de guerra (p, p+0x32, p+0x64, p+0xc8,
-  stride 0x32/0x64) con rotación de campos {+0,+4,+8} del struct
-  0x110adc y contador por línea en r4 = *(0x110adc)+0/+4/+8; (b) los
-  structs de timer del array 0x110ad0 se itera de 4 en 4 bytes sobre el
-  puntero base (sp0x10 += 4) — verbatim.
+- NOTAS (actualizado u289): (a) la secuencia strcpy del paso 2
+  implementa una cola de 3 líneas de texto de anuncio de guerra (p,
+  p+0x32, p+0x64; cada línea 0x32 bytes; p+0xc8 NO se accede en esta
+  función) con rotación de campos {+0,+4,+8} del struct 0x110adc y
+  timers por línea en r4 = array 0x110ad0 (+0/+4/+8); (b) el array de
+  timers ES 0x110ad0 (3 s32): sp0x10 arranca en el mismo puntero r4 y
+  avanza de 4 en 4 (sp0x10 += 4) — no hay structs anidados; (c) los
+  clears de línea (p[0], p[0x32], p[0x64] = 0) son strb de 1 byte: el
+  strcpy NUNCA limpia el resto de la línea destino; (d) QUIRK: el slot
+  recién vaciado SIEMPRE incrementa su timer (timer2++ también en la
+  rama que acaba de copiar timer1 = timer2).

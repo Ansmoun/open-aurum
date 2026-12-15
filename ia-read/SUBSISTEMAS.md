@@ -29,7 +29,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BOSS | 13 | 11 | 2 | 0 | 0 |
 | BUFFS | 27 | 11 | 16 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 23 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 68 | 43 | 6 | 0 |
+| UNIDADES/PROGRESION | 117 | 68 | 37 | 12 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 26 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 26 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
@@ -462,29 +462,29 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4b3f0 | 0x5b3f0 | `nextAlert` | PORTADA | alert.c, alert.h, popup.c … |
 | 0x4b350 | 0x5b350 | `putNewAlert` | PORTADA | alert.c, alert.h, event.c … |
 | 0x5aace | 0x6aace | `readDataUnit` | FALTANTE | — |
-| 0x47d78 | 0x57d78 | `removeUnitFromGroup` | FALTANTE | — |
+| 0x47d78 | 0x57d78 | `removeUnitFromGroup` | ENTENDIDO | contract_unidades §2 |
 | 0x23598 | 0x33598 | `removeUnitPosition` | PORTADA | camera.c, camera.h, combat.c … |
 | 0x4fa8c | 0x5fa8c | `resetJoyPad4iPad` | FALTANTE | — |
 | 0x4fb5c | 0x5fb5c | `resetJoyPadTouchdata4iPad` | FALTANTE | — |
 | 0x5aeb4 | 0x6aeb4 | `resetKill` | PORTADA | kill.c, kill.h, zone.c … |
 | 0x691c4 | 0x791c4 | `resetLCDInfo` | ENTENDIDO | contract_unidades §1 |
-| 0x2366c | 0x3366c | `resetMapBoard` | FALTANTE | solo doc map.c/h (pixelW=w*18, pixelH=h*18); cuerpo sin port |
+| 0x2366c | 0x3366c | `resetMapBoard` | ENTENDIDO | contract_unidades §2 |
 | 0x60e54 | 0x70e54 | `resetMyMoney` | PORTADA | shop.c, shop.h |
 | 0x5d174 | 0x6d174 | `resetMyStat` | PORTADA | ingamemenu.c, ingamemenu.h, levelup.c … |
 | 0x5ad1a | 0x6ad1a | `resetOurUnitStat` | FALTANTE | — |
 | 0x284cc | 0x384cc | `resetSlotSum` | PORTADA (u113: inven_reset_copy_sum en inventory.c; worker de la copy tab @0x10ff9e: t==3 o (s16)rec[2]<0 -> rec[4]=0; si no rec[4] = getItemTotalCount del cat del item bl 0x65018 @0x28520; hook save.c → real con fallback) | inventory.c, inventory.h, save.c |
 | 0x28548 | 0x38548 | `resetSlotSumItemId` | PORTADA (u113: inven_reset_slot_sum_item_id en inventory.c; scan 8 records de la copy tab @0x10ff9e salta t==3, primer (s16)rec[2]==id → resetSlotSum((s8)i); callers @0x6529e/@0x652fe/@0x62ffc) | inventory.c, inventory.h, main.c |
-| 0x46d64 | 0x56d64 | `returnUnitToPool` | FALTANTE | — |
+| 0x46d64 | 0x56d64 | `returnUnitToPool` | ENTENDIDO | contract_unidades §2 |
 | 0x47b80 | 0x57b80 | `searchAndSetEnemyTarget` | PORTADA | combat.c, enemyai.c, enemyai.h |
-| 0x491e4 | 0x591e4 | `searchUnit` | FALTANTE | — |
-| 0x49220 | 0x59220 | `searchUnitByPos` | FALTANTE | — |
+| 0x491e4 | 0x591e4 | `searchUnit` | ENTENDIDO | contract_unidades §2 |
+| 0x49220 | 0x59220 | `searchUnitByPos` | ENTENDIDO | contract_unidades §2 |
 | 0x3a7b0 | 0x4a7b0 | `selectHeroTouch` | FALTANTE | sin port; comportamiento esencial (charIdx = sel*6) emulado en rayapp.c world_setup y paperdoll.c |
 | 0x474a0 | 0x574a0 | `setAllUnitPosition` | FALTANTE | hook cableado a zh_set_all_unit_position (rayapp.c, simplificacion: solo el lider sobrevive); cuerpo sin port |
 | 0x4edcc | 0x5edcc | `setAutoLootState` | ENTENDIDO | contract_unidades §1 |
 | 0x4e6ec | 0x5e6ec | `setDropItem` | PORTADA | drop.c, drop.h, reward.h |
 | 0x596f4 | 0x696f4 | `setEnemyUnitType` | PORTADA | unitpool.c, unitpool.h |
 | 0x22850 | 0x32850 | `setGamePlayStatus` | PORTADA | boot.c, boot.h, ingamemenu.c … |
-| 0x479e0 | 0x579e0 | `setGameReadyStatus` | FALTANTE | hook zone.h + call-site zone.c @0x4a964; cuerpo sin port (wiring NULL en rayapp.c) |
+| 0x479e0 | 0x579e0 | `setGameReadyStatus` | ENTENDIDO | contract_unidades §2 |
 | 0x29eac | 0x39eac | `setGameStatusGameMenu` | PORTADA | boot.c, boot.h, ingamemenu.c … |
 | 0x4a8c4 | 0x5a8c4 | `setGameStatusGamePlaying` | PORTADA | audio.h, cutscene.c, cutscene.h … |
 | 0x58db4 | 0x68db4 | `setHeroStartPos` | FALTANTE | — |

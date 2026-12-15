@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1492** | **622** | **7** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **6** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -535,7 +535,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2e9e8 | 0x3e9e8 | `drawItemSimpleInfo2` | PORTADA | shop.c, shop.h |
 | 0x2f318 | 0x3f318 | `drawItemSimpleInfoUsingItemId` | PORTADA | main.c, shop.c, shop.h |
 | 0x2ba70 | 0x3ba70 | `drawMakingItemPopup` | ENTENDIDO | contract_items §7 (u224: popup fabricación + completación; caller handleItemInvenPopup 0x3e4ac bl @0x3e5d2; frames 0..29 solo dibujo con icono random de ITEM_DATA por rango de tipo (0x284/0/0x13e/0x1d6); desde frame 30 y gate *(0x10ea58)!=0: setProcessingCounter(0)+setPopupNextStepType(0)+useItem(material), getNew*OpenCashBox (OMITIDA red) → putItemToInven(id,1,(s8)ITEM_DATA[id*9+1]); sel!=1 → rec=último de cat0, setItemLevel(lvl=max(count raiz+0x90, ITEM_OPTION_DATA[id*0x1a+6])+5, clamp count>99), rec+0x10=count, sprintf(rec+0x2a,"%s %s",loc KEY_STR_123,loc namebase 0xf69ad+0x2d*id); común setPopupInfo(KEY_STR_1957,0xffffff,name,id,3,getItemStrColor) + saveData((s8)*0x110a20)+saveList) |
-| 0x39e24 | 0x49e24 | `drawProcessItem` | FALTANTE | — |
+| 0x39e24 | 0x49e24 | `drawProcessItem` | ENTENDIDO | contract_items §9 (u267) |
 | 0x4bf4c | 0x5bf4c | `drawSimpleInfoAni` | ENTENDIDO | contract_items §6 (u223: banner getSimpleInfo; espera 30 frames, fade-in 0x32*t<=0x64, tabla rodata 0x77840+0x2e; drawGameUIWidthBox+GL_DrawString; caller drawWarStat) |
 | 0x605c0 | 0x705c0 | `freeItemIconImgs` | ENTENDIDO | contract_save §7 (u195: libera itemIconImg[0..6] con GL_DestroyTexture 0x6cc84 + g_nFreeMemory 0x10670c=0 via slot 0x79458; caller freeAllImgs 0x606c6) |
 | 0x65964 | 0x75964 | `gatherOverlapItem` | PORTADA (u137: inven_gather_overlap_item en inventory.c; n<=0->return @0x65968-6a; entries=malloc(6*n) blx 0x1acb0 @0x65974 + memset 0xff blx 0x1ad10 @0x65980 (r1=-1 via rsbs @0x65978-7c); fase 1 @0x65984-ce recolecta apilables (b5==0, b5=(s8)ITEM_DATA[id*9+5] via GOT 0x792e0, literal W 0x13948 @0x65a3c) en entries de 6 bytes: idx u16 strh @0x659b2, id @0x659ba, count @0x659c0, r4=(u16)(r4+1) @0x659b6-be; r4==0 -> bl MC_knlFree 0x6bfc4 @0x65a34; fase 2 @0x659d4-a2 DESCENDENTE (r5=0,-6..-6*(r4-1), [sp,#4]=-6*r4 via lsls/subs @0x659da-e0): bl removeItemFromInvenUseIdx 0x62f88 @0x65a02 opera sobre la array de la CATEGORIA del id, no sobre arr; fase 3 @0x65a0c-30 ASCENDENTE: bl putItemToInven 0x65178 @0x65a24 (id,count,0); cola free @0x65a34. Efecto: quita apilables y los re-inserta para fusionarlos) | inventory.c, inventory.h, tests/inven_gov_test.py |

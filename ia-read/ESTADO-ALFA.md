@@ -4,6 +4,27 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u267 (2026-12-15, sesion 3)
+
+drawProcessItem 0x39e24 (ELF, 2444 B; Ghidra 0x49e24) ENTENDIDO 1:1 ->
+contract_items **§9** (14 pasos): handler del popup de PROCESO conmutado
+por (s16)*(u32*)0x10ea54 (0x2b usar, 0x83 ?, 0x84 mejorar, 0x8a fundir,
+0x8b cristal, 0x8c engastar, 0x8d ?). Marco drawBaseResultPopup(0xb4,0x53),
+icono aleatorio, título KEY_STR_206/207/208, gage animado drawGage 0x39d50.
+Casos: engastar (0x8c) descuenta materiales por pares u16 de record 0xe
+en 0xcb600 y da item con n=1..2 (10% doble); cristal (0x8b) igual con
+loop de consumo; fundir (0x8a) getMeltingResutItemId/getMeltingResultRate
+con éxito/fallo KEY_STR_1944/1945; mejorar (0x84) ramas A (grade<=8,
+tasas (u8)(247*lvl+127)/tablas TBL_UP_A 0x777fd y TBL_UP_B 0x7780b) y B
+(grade>8, ±2 fijo), id centinela 0x31c bloquea downgrade, reparto a equip
+(modo 1) o inventario (modo 2) con setItem+memcpy 0x6a; usar (0x2b)
+sub_3a722 useItem+sortInventory. Epílogo: *(0x10ea54)=0, *(0x10ea3d)=0,
+*(0x10e9d0)=0xff, sub_5d174(*unitIndex). sub_3a760 = return puro.
+RESUELTO (metodología): mapeo vaddr->file offset por PT_LOAD (LOAD2
+vaddr 0x790c4 = file 0x780c4, delta -0x1000); valores GOT almacenados
+están sesgados +0x10000 (relocs ya aplicados); strings de `add rX,pc`
+son ELF-land. SUBSISTEMAS: TOTAL 7->**6 FALTANTES**. Docs-only.
+
 ## u266 (2026-12-15, sesion 3)
 
 drawItemSimpleInfo 0x2e0ec..0x2e9b0 (2284 B + pools; dynsym 2300) ENTENDIDO

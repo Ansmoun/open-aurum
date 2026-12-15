@@ -322,3 +322,16 @@ los bytes que no toca (gaps de items), replicando el quirk it[0x49].
 - `saveJoypad2File/loadJoypadFromFile` — [D] (dispositivo).
 - `shareSaveData/shareLoadData`, `saveGemData*` — dependen de gem data
   (fakeSaveGemData @0x59cec sugiere stub del original).
+
+## §5 — loadItemIconImgs (0x6057c..0x605b2) — carga de iconos de item — u188 (CERRADO trazado 1:1, sin port)
+
+`void loadItemIconImgs(void)` (capstone completo 0x6057c..0x605b2, 0x36 bytes; pool 0x605b4..0x605bc; símbolo .dynsym #1963, size 68). Símbolos validados con readelf: createImage 0x60280, GL_DestroyTexture 0x6cc84, itemIconImg 0x11c5ec (OBJECT 28 B = 7 ptrs, .bss).
+
+- Base del array NO via GOT: lit @0x605b8 = 0x18d50, `add r3,pc` @0x60588 (pc = 0x6058c) → 0x792dc; `itemIconImgs_base = \*(0x792dc) = 0x11c5ec` (doble indirección: 0x792dc es un slot de puntero local, no GOT).
+- Loop i = 0..6 (0x60584..0x605b0): si `itemIconImg[i] == 0`:
+  1. `r4 = \*(0x79228)` — lit @0x605bc = 0x18c8e, pc = 0x6059a → 0x79228. `\*(0x79228) = 0xc09ee = GAME_VERSION` (OBJECT 19 B, .dynsym #140). **QUIRK: el buffer global GAME_VERSION se reutiliza como scratch de ruta.**
+  2. `sprintf(GAME_VERSION, "res/img/itemicon/itemicon_%d.png" @0x77392, i)` (blx PLT 0x1ad34; format verificado con elfread).
+  3. `createImage (0x60280)(&itemIconImg[i], GAME_VERSION)` (0x605a8).
+- Resultado: itemIconImg[0..6] cargados perezosamente (solo los que estén a 0).
+
+**Funciones hermanas del mismo cluster (mismo patrón, por si SUBSISTEMAS las pide):** 0x605c0 free de 7 (loop 0x1c/4: `GL_DestroyTexture(itemIconImg[i])` + null; al final `\*(0x79458) = 0` — lit @0x605f0, pc 0x605e8), 0x605f4 load de 3 (loop 3, prefijo propio), 0x60638 free de 3, 0x6066c free de 5 (0x14/4), 0x606a0 load-all (bl 0x603cc/0x6048c/0x60504/0x6057c/0x605f4), 0x606b8 free-all (bl 0x60454/0x604d0/0x60548/0x605c0/0x60638/0x6066c). checkSaveFile @0x606d4 (PORTEADA §1b) usa el mismo patrón de scratch.

@@ -115,6 +115,32 @@ Grupos (corroborado aquí): `unitIndex (0x11181c)` = u32[3 grupos × 40], stride
 - `withinRange (0x47ad8)` = `(a-c)² + (b-d)²` (distancia²).
 - `closeUnitBetween (0x47b30 aprox)` / `closeUnitBetweenP` / `closeUnitBetweenO`: distancia² entre rec+0x92/+0x94 de dos records (con cPtO en la variante P).
 
+## §4 Spawn de unidades-blade y layout de joypad (iPad)
+
+### spawnMyUnit — 0x5b898 (Thumb, ~0x230 bytes)
+- Spawnea las unidades invocadas por el blade equipado. Caller: `paintGame` @0x230fa.
+- Gates: `selectBlade (0x7d808)` byte >= 0 Y `bladeCoolTimeCounter (0x11bbf4)` (s16) <= 0.
+- Datos: `BLADE_SUMMON_DATA (0x100418)` — records de 0xa por blade; word @`+selectBlade*0xa+2` = nº de unidades a invocar.
+- Fase 1 — retirar unidades existentes del grupo 0: bucle hacia atrás sobre `unitIndex[0][i]` (count = byte unitIndexCount[0]); por cada una: `setDamagePrint(8, rec+0x92, rec+0x94+0x28, 8)` (cartel de daño "8") y `deleteUnit(0, (byte)rec[0])`. Luego `unitIndex[0](héroe)->+0x24 -= v` (descuento por unidad retirada).
+- Fase 2 — invocar: `for i in 0..n-1: u = addNewUnit(tipo, 0)`; si ok: `resetOurUnitStat(u, s16@var)`, `dropUnit(fieldMap (0x116508), cPtO(hero+0x92), cPtO(hero+0x94), (byte)u[0], 0)`, `setUnitStatus(u, 0)`, `createParticleObject(u, 2, 1, 0, 0)`; stats desde `getBladeDataValue(selectBlade, k)`:
+  - k=5 → u+0x1c = u+0x20 = v
+  - k=3 → u+0x38 = u+0x40 = v
+  - k=7 → u+0x83 = v (byte)
+  - k=4 → u+0x70 = v (halfword)
+  - k=6 → u+0x18 = v; **u+0x14 = v*v** (QUIRK: campo cuadrado, verificar semántica daño/HP en A/B)
+  - k=0 → u+0x1d8 = u+0x1da = v (halfwords)
+- Cierre: `bladeCoolTimeTotalCounter (0x7d806) = 0x12c` y `bladeCoolTimeCounter (0x11bbf4) = 0x12c` (halfwords; cooldown 300 frames).
+- Anchors (TODOS verificados): GOT base r6 = **0x79eb4** (lit 0x1e610 @0x5ba74, base 0x5b8a4); slots: selectBlade 0x7958c, unitIndex 0x79318, bladeCoolTimeCounter 0x7989c, BLADE_SUMMON_DATA 0x795bc, unitIndexCount 0x794c4, fieldMap 0x79420, bladeCoolTimeTotalCounter 0x79898.
+
+### resetJoyPad4iPad — 0x4fa8c (Thumb)
+- Si `isPad()` (byte `g_bScreenScale (0x1ec180)` != 0): inicializa EN PARALELO `joypadData (0x10fe1c)` y `JOYPAD_DATA (0x10fe7c)` con la misma tabla de valores pero offsets propios de cada struct (QUIRK: layouts no idénticos, p.ej. el campo SCRHEIGHT−0x2d cae en +0x10 de joypadData y +0x1c de JOYPAD_DATA).
+- Tabla: +0 = 0x50 (byte); +4 = SCRHEIGHT−0x50; +8 = 1; +0xc = SCRWIDTH−0x3c; SCRHEIGHT−0x2d (ver arriba); +0x18 = SCRWIDTH−0xe6; 1 en +0x14/+0x20/+0x2c/+0x38/+0x44/+0x50/+0x5c; +0x24 = SCRWIDTH−0xa8; +0x28 = SCRHEIGHT−0x32; +0x30 = SCRWIDTH−0x93; +0x34 = SCRHEIGHT−0x69; +0x3c = SCRWIDTH−0x69; +0x40 = SCRHEIGHT−0x93; +0x48 = SCRWIDTH−0x32; +0x4c = SCRHEIGHT−0xa8; +0x54 = SCRWIDTH−0x32; +0x58 = SCRHEIGHT−0xd4; el resto de 1s como arriba. Los bytes "1" son las escalas que consume resetJoyPadTouchdata4iPad.
+- Termina `loadJoypadFromFile()` (sobreescribe si existe "joypadData" guardado). Caller: `initGamePlaying` @0x5399c.
+
+### resetJoyPadTouchdata4iPad — 0x4fb5c (Thumb)
+- Rellena `joypadTouchData (0x10fddc)`: 8 botones × par (w,h) en +0x00..+0x3e; cada tamaño = `calcScaledSize(GL_GetImage*([gamePlayingImg (0x11c670)+0xfc] o [+0x78]/[+0x50]/[+0x7c]), joypadData[+8/+0x14/+0x20/+0x2c/+0x38/+0x44/+0x50/+0x5c])`.
+- Callers: `gameMenuPaint` @0x42746, `controlCustomTouch` @0x50376/0x5040c, `loadPlayingImgs` @0x60430.
+
 ## PENDIENTES
 
 - setItemLevel 0x63bb0: trazado parcial (inventario §, ver contract_inventario §PENDIENTES); bucles de gemas/bonos 0x63e8e..0x64224 sin cerrar (case tables @0x63eac, @0x63fd2, @0x640e0; literal 0xfffffec8 @0x64228). Llamado desde setItem 0x6425a, getDropItem 0x4e92e, drawMakingItemPopup 0x2bc4e. Cerrarlo en §2 de este contract o derivarlo a contract_items según la estructura de ITEM_OPTION_DATA que domina.

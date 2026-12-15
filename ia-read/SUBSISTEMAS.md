@@ -29,7 +29,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BOSS | 13 | 11 | 2 | 0 | 0 |
 | BUFFS | 27 | 11 | 16 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 23 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 68 | 32 | 17 | 0 |
+| UNIDADES/PROGRESION | 117 | 68 | 29 | 20 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 26 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 26 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
@@ -464,8 +464,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5aace | 0x6aace | `readDataUnit` | FALTANTE | — |
 | 0x47d78 | 0x57d78 | `removeUnitFromGroup` | ENTENDIDO | contract_unidades §2 |
 | 0x23598 | 0x33598 | `removeUnitPosition` | PORTADA | camera.c, camera.h, combat.c … |
-| 0x4fa8c | 0x5fa8c | `resetJoyPad4iPad` | FALTANTE | — |
-| 0x4fb5c | 0x5fb5c | `resetJoyPadTouchdata4iPad` | FALTANTE | — |
+| 0x4fa8c | 0x5fa8c | `resetJoyPad4iPad` | ENTENDIDO | contract_unidades §4 |
+| 0x4fb5c | 0x5fb5c | `resetJoyPadTouchdata4iPad` | ENTENDIDO | contract_unidades §4 |
 | 0x5aeb4 | 0x6aeb4 | `resetKill` | PORTADA | kill.c, kill.h, zone.c … |
 | 0x691c4 | 0x791c4 | `resetLCDInfo` | ENTENDIDO | contract_unidades §1 |
 | 0x2366c | 0x3366c | `resetMapBoard` | ENTENDIDO | contract_unidades §2 |
@@ -502,7 +502,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x58d94 | 0x68d94 | `setUnitObjPosition` | PORTADA | npc.h, unitpool.c, unitpool.h |
 | 0x58df0 | 0x68df0 | `setUnitStatus` | PORTADA | blade.c, boss.c, boss.h … |
 | 0x4926c | 0x5926c | `spawnMonster` | PORTADA | main.c, unitpool.c, unitpool.h … |
-| 0x5b898 | 0x6b898 | `spawnMyUnit` | FALTANTE | — |
+| 0x5b898 | 0x6b898 | `spawnMyUnit` | ENTENDIDO | contract_unidades §4 |
 | 0x30cb0 | 0x40cb0 | `statUpgradeTouch` | FALTANTE | — |
 | 0x54808 | 0x64808 | `unitWarMove` | PORTADA | main.c, move.c, move.h … |
 | 0x570b0 | 0x670b0 | `updateChaseEnemyPos` | PORTADA | skill.c, skill.h, main.c |

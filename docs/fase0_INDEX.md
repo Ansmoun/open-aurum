@@ -642,3 +642,13 @@ EOF
   textura vacía (quirk); clearLocalBitmap 0x1b461. Censo: 11
   call-sites/9 contenedores, incl. GL_SetCurrentBuffer (render
   targets).
+
+## Rev. 2026-12-15 (tarde 46, [C04]) — U-F0.56: render targets COMPLETOS + corrección §36.12.3
+
+- U-F0.56 (BRAVO): §36.14 — GL_SetCurrentBuffer 0x6e1f0 (id 0=pantalla,
+  1=temp FBO [0x79E90], 2=back FBO [0x79E88]; globals buffer actual
+  0x79BF8/0x79C00, mitades 0x79C10/0x79C14); createTempBuffer 0x6e280 /
+  createBackBuffer 0x6e33d (JNI_CreateBitmapImage 0x1cbd8 →
+  GL_MakeTexture → FBO + COLOR_ATTACHMENT0 + check + clear). CORRECCIÓN
+  §36.12.3: args GL_Init en GL_GraphicInit son [0x79BF8]/[0x79C00]
+  (error de resta de offsets negativos GOT).

@@ -3460,3 +3460,54 @@ Bloque GL §36: init (§36.12) + fábrica de texturas (§36.13) +
 CopyScreen (§36.11) + EX (§36.8) cubiertos. Siguiente unidad natural:
 GL_SetCurrentBuffer 0x6e1f1 (render targets: backbuffer, glFramebuffer
 o textura-pantalla).
+
+## 36.14 Profundizado [C04] (2026-12-15, tarde, BRAVO, rev. 46) — U-F0.56: GL_SetCurrentBuffer 0x6e1f0 + createTempBuffer 0x6e280 + createBackBuffer 0x6e33d (render targets COMPLETOS). CORRECCIÓN §36.12.3
+
+### 36.14.1 CORRECCIÓN a §36.12.3 (error aritmético de offsets GOT)
+
+Re-cálculo de los offsets negativos del ancla 0x79eb4 (0x100000000−
+0xFFFFF344 = 0xCBC, no 0x344): en GL_GraphicInit los args de GL_Init
+son r0 = [**0x79BF8**] (w) y r1 = [**0x79C00**] (h) — NO 0x79b70/
+0x79200 como se documentó. r2 = [0x79BF4] y r3 = [0x79BFC] siguen
+correctos (viewport). Las direcciones 0x79e68..0x79e80 del reset de
+color NO cambian (offsets cortos, verificados). Lección de método:
+verificar cada resta de offset negativo, no encadenarlas de memoria.
+
+### 36.14.2 GL_SetCurrentBuffer 0x6e1f0 (dynsym, 144 B) — trazado
+
+`GL_SetCurrentBuffer(id=r0, w=r1, h=r2)` (ancla GOT 0x79eb4):
+1. Globals de buffer actual: **[0x79BF8] = w; [0x79C00] = h;
+   [0x79C10] = w>>1; [0x79C14] = h>>1** (asrs #1 — las MITADES se
+   mantienen siempre actualizadas: los efectos renderizan al backbuffer
+   a media resolución).
+2. Switch por id:
+   - **0 = pantalla**: glBindFramebufferOES(GL_FRAMEBUFFER_OES 0x8d40,
+     0) + GL_Init(w, h, vpw=[0x79BF4], vph=[0x79BFC]).
+   - **1 = temp buffer**: glBindFramebufferOES(0x8d40, [0x79E90]) +
+     GL_Init(w, h, w, h).
+   - **2 = back buffer**: glBindFramebufferOES(0x8d40, [0x79E88]) +
+     GL_Init(w, h, w, h).
+   - otro → return sin tocar GL (id no válido).
+   0x79E90/0x79E88 = punteros a los FBO ids de los buffers 1/2
+   (creados por createTempBuffer/createBackBuffer).
+
+### 36.14.3 createTempBuffer 0x6e280 (dynsym, 188 B) y createBackBuffer 0x6e33d (dynsym, 172 B)
+
+Patrón idéntico (dos buffers FBO): **JNI_CreateBitmapImage 0x1cbd8**
+(dynsym, 136 B — crea un AndroidBitmap nativo) → GL_MakeTexture(out,
+bitmap) (§36.13) → glGenFramebuffersOES(1,&fbo) → glBindFramebufferOES
+→ glGenRenderbuffersOES(1,&rb) → glBindRenderbufferOES(GL_RENDERBUFFER
+0x8d41, rb) → **glFramebufferTexture2DOES(0x8d40,
+GL_COLOR_ATTACHMENT0 0x8ce0, GL_TEXTURE_2D, tex, 0)** →
+glCheckFramebufferStatusOES(0x8d40); si != GL_FRAMEBUFFER_COMPLETE
+→ __android_log_print(WARN 4, tag, msg) → glClear(GL_COLOR_BUFFER_BIT
+0x4100) → GL_SetCurrentBuffer(id, w, h) (@0x6e308 temp, @0x6e3bc
+back). El contenido renderizado a buffer 1/2 queda en la textura
+asociada, dibujable después con la familia Draw*/EX (efectos de
+pantalla: el clúster U-F0.2-U-F0.7 usa estos buffers).
+
+Bloque GL §36 COMPLETO en su cadena: GL_GraphicInit → GL_Init →
+{createTempBuffer, createBackBuffer} → GL_SetCurrentBuffer →
+GL_MakeTexture → familia Draw*/EX/CopyScreen. Siguiente paso natural:
+quién llama a SetCurrentBuffer/createBackBuffer (secuencia de
+frame: pantalla → efectos a backbuffer → composición).

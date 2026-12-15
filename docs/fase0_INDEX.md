@@ -1040,3 +1040,11 @@ EOF
   paquetes, la última toca inventario) + 3 sub-helpers nuevos
   (0x1f010/0x1fa18/0x1fb64): censo 11→14; propuesta de reasignación al
   COORD.
+
+## Rev. 108 (2026-12-15, B-F1) — U-F0.117: errata §36.74 + verificación cruzada doc-port
+
+- U-F0.117 (BRAVO): §36.76 — errata: drawFrontScreenEffect 0x67a04 SÍ
+  se usa (paintGame2 @0x22f2e, verificado); drawFrontAllEffect sólo
+  efectos/partículas; port CONFORME sin cambios; resto del sistema de
+  efectos verificado contra port (effectstate.c, skill.c) sin
+  divergencias.

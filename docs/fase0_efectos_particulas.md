@@ -5824,14 +5824,17 @@ partículas capa-1 → UI), y deja el bloque 0x68d74..0x69208 censado al
    drawBackAllEffect (§36.73): flip≠0 = delante.
 2. Loop por partículas activas: si `p != 0 && (u8)p[8] != 0` →
    `drawParticleObject 0x68d74(p)`.
-3. **NO llama drawFrontScreenEffect** — los screenfx sólo se dibujan en
-   la pasada trasera (drawBackScreenEffect); "front screen effect" no
-   existe en el render (el nombre de la export es engañoso).
+3. **NO llama drawFrontScreenEffect** — drawFrontAllEffect sólo dibuja
+   efectos/partículas. ERRATA §36.76: drawFrontScreenEffect 0x67a04 SÍ
+   se usa — lo llama paintGame2 directamente @0x22f2e (censo rev. 91),
+   FUERA de drawFrontAllEffect; el fundido delantero va tras las capas
+   de juego. El port (rayapp.c screenfx_draw_front) es CONFORME.
 
 **Modelo de capas del render de efectos — CONFIRMADO insn-a-insn**:
 `drawMap: drawBackAllEffect (screenfx back → efectos flip=0 →
 partículas byte[8]=0) → [mapa/acción] → paintGame2: drawFrontAllEffect
-(efectos flip≠0 → partículas byte[8]≠0) → UI`.
+(efectos flip≠0 → partículas byte[8]≠0) → drawFrontScreenEffect @0x22f2e
+(fundido delantero, directamente en paintGame2) → UI`.
 
 **LANE [C04] CERRADA**: el bloque completo 0x66000..0x69712 (sistema de
 efectos + partículas + GRP) queda censado y trazado al 100%: 46 dynsym
@@ -5865,3 +5868,20 @@ dueño; no es lane C04 (efectos) ni debe solaparse con la cola de ALFA.
 Sugerencia: asignarla como lane nueva o a la cola de ALFA con las 8
 regiones anotadas aquí (trazado hecho, sólo falta dueño que lo
 documente insn-a-insn).
+
+### §36.76 — U-F0.117 [C04] (2026-12-15, B-F1, rev. 108): errata §36.74 — drawFrontScreenEffect SÍ se usa (paintGame2 @0x22f2e)
+
+La verificación cruzada doc↔port (motivo de la unidad) detectó la
+sobregeneralización de §36.74. Binario manda: `bl 0x67a04` en
+paintGame2 @0x22f2e (verificado insn-a-insn ahora). Lo correcto:
+- drawFrontAllEffect 0x68e64 no llama screenfx (lo de §36.74 sigue
+  valiendo para ESA función).
+- PERO drawFrontScreenEffect 0x67a04 se ejecuta desde paintGame2,
+  después de las capas de juego — el fundido delantero existe.
+- El port ya lo hace así (rayapp.c: screenfx_draw_front tras el render
+  de juego) — CONFORME, sin cambio de código.
+
+Verificación cruzada doc↔port del resto del sistema de efectos:
+effectstate.c (total_frame como tabla, weapon_effect_idx, skip entries)
+y skill.c (records 0x2c, eo[8] sentinel) — todo CONFORME con
+§36.71/§36.72; sin divergencias.

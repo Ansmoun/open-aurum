@@ -2005,3 +2005,77 @@ drawInGameBagButton real: ver contract_hud §4 (u228).
     caller no).
 16. u199: CORREGIR en globals.md la nota de 0x899a8 ("weapon_combo_short,
     -1 = sin arma"): -1 = SIN COMBO EN CURSO (resetCombo 0x4b976; ver §23.3).
+
+## 25. updateDrawWar() — ELF 0x4eec4 / G 0x5eec4 (428 B) — u269 (CERRADO trazado 1:1, sin port)
+
+- Tick de animaciones de UI de guerra: timers de popup flotante (3 slots),
+  timers de drop/shake, y contador de evento de war. Sin args.
+- GOT base r5 = 0x89eb4 Ghidra (pool @0x4f03c, `add r5,pc` @0x4eecc —
+  slots ELF-land: base ELF 0x79eb4 + word con signo). Slots:
+  timersPtr 0x79388→0x110ad0 (array de structs {s32 +0, +4, +8} ×3,
+  stride 4 en puntero), msgBase 0x799c4→0x110a3a (s32 puntero? ver
+  nota), 0x79384→0x110adc, 0x7938c→0x110a39, 0x79390→0x110a38,
+  0x79a88→0x10fee2, unitIndex 0x79318→0x11181c, 0x79420→0x116508,
+  0x7931c→0x10fee0, 0x79a34→0x110afe, 0x7954c→0x110af2,
+  0x79548→0x110af0.
+- Flujo insn-a-insn:
+  1. @0x4eecd-d4: r4 = *(u32*)0x110adc (contador global); sp0x10 = r3 =
+     mismo puntero; r7 = 0 (índice de loop 0..2).
+  2. Loop ×3 @0x4eed8-90 (por cada struct de timer en array base
+     *(u32*)0x110ad0 con stride 4 sobre el PUNTERO — sp0x10 += 4 por
+     iteración, i.e. itera sobre un array de punteros/sp0x10 apuntando a
+     un array de structs):
+     - t = (s32)*cur; si t <= 0x1d → *cur = t+1; siguiente.
+     - si t != 0x1e → siguiente (solo actúa en t == 0x1e).
+     - p = *(u32*)0x110a3a (base de mensajes) → sp0xc.
+     - r7 == 0: q = p + 0x32; si *(u8*)q == 0 → *(u8*)p = 0 (sp0xc[0]=0),
+       contador (r4)++ ; si no: strcpy(p, q) (blx 0x1ad28); p2 = p+0x64
+       → sp0xc; r5b = *(u32*)0x110adc-struct: r5b[0] = r5b[4] (shift de
+       campos); r4[0] = r4[4]; si *(u8*)p2 == 0 → *(u8*)(p+0x32) = 0...
+       insn: strb r7,[r0] con r0 = sp0x14 = p+0x32 → *(p+0x32) = 0; →
+       0x4ef5a (r3 = r4[4]; r3++; r4[4] = r3).
+       Si *(u8*)p2 != 0: strcpy(p2, sp0xc=p+0x64)?? insn: ldr r0,[sp,
+       #0x14] (=p+0x32... no: sp0x14 = p+0x32 del paso anterior? re-leído
+       @0x4ef0c: r1 = sp0x14; blx strcpy(r0=sp0x14=p+0x32?? — secuencia:
+       0x4ef0a ldr r0,[sp,#0xc] (=p); 0x4ef0c ldr r1,[sp,#0x14] (=p+0x32);
+       blx strcpy → strcpy(p, p+0x32)); p+0x64 → sp0xc; r5b[0] = r5b[4];
+       r4[0] = r4[4]; si *(u8*)(p+0x64) == 0 → *(u8*)(p+0x32) = 0 → 0x4ef5a;
+       si no: strcpy(p+0x64, p+0xc8)?? insn @0x4ef30: r1 = sp0xc (=p+0x64),
+       r0 quedó = p+0x64?? — verbatim: ldr r1,[sp,#0xc]; blx 0x1ad28 con
+       r0 = sp0x14 (p+0x32, seteado @0x4ef16 ldr r0,[sp,#0x14]) — strcpy
+       (p+0x32, p+0x64); luego r5b[4] = r5b[8]; *(u8*)(p+0x64) = 0
+       (strb r7,[r1], r1 = p+0x64); r4[4] = r4[8]. → 0x4ef82
+       (r4[8]++).
+     - r7 == 1 @0x4ef48: p = sp0xc; r5b = *(u32*)0x110adc-struct;
+       p2 = p+0x64; r0 = p+0x32; si *(u8*)p2 == 0 → *(u8*)(p+0x32) = 0;
+       r3 = r4[4]; r3++; r4[4] = r3 → siguiente. Si no: strcpy(p+0x32,
+       p+0x64) (r1 = p+0x64); r5b[4] = r5b[8]; r4[4] = r4[8];
+       *(u8*)p2 = 0 (movs r2,#0; strb r2,[r5], r5 = p+0x64) → 0x4ef82
+       (r4[8]++).
+     - r7 == 2 (else) @0x4ef78: *(u8*)(sp0xc + 0x64) = 0; r4[8]++? insn:
+       ldr r3,[r4,#8]; → 0x4ef82 r3++; r4[8] = r3.
+     - Cola: sp0x10 += 4 (siguiente struct del array); r7++; loop mientras
+       r7 < 3.
+  3. @0x4ef92-b4: r2 = *(u32*)0x110a39 (u8*); si *(u8*)r2 <= 0x7f →
+     r1 = *(u32*)0x110a38; c = (u8)*r1; c--; *r1 = c; si (s8)c <= 0 →
+     *(u8*)r2 = 0xff.
+  4. @0x4efb6: handleRemoveDropItem() (bl 0x4ee18); updateShake()
+     (bl 0x48fa8).
+  5. @0x4efbe-f4: r1 = *(u32*)0x10fee2... insn: ldr r1,[r5,r3] slot
+     0x79a88 → var 0x10fee2; u16 v = *r1; si (s16)v > 0 → *r1 = v-1
+     (u16); luego u = *(u32*)0x11181c (unitIndex); rec = *(u32*)u + 0x90;
+     si (s16)rec[0] == 2 Y (v-1) == 5 → putEvent(*(u32*)0x116508, 0xd, 0)
+     (bl 0x245dc; sp0=0, r2=0xd, r3=0).
+  6. @0x4eff6: r3 = *(u32*)0x10fee0; si (s8)*(u8*)r3 > 0 → (*(u8*)r3)--.
+  7. @0x4f006: r2 = *(u32*)0x110afe; u16 v2 = *r2; si (s16)v2 > 0 →
+     *r2 = v2-1 (u16).
+  8. @0x4f018: r2 = *(u32*)0x110af2; si (s8)*(u8*)r2 > 0 → (*(u8*)r2)--;
+     si llega a 0 (bne falla) → *(u16*)(*(u32*)0x110af0) = 0xffff
+     (strh r2,[r3], r2 = -1, r3 = *(u32*)0x110af0).
+  9. Return @0x4f038.
+- NOTAS: (a) la secuencia strcpy del paso 2 implementa una cola de 3
+  líneas de texto de anuncio de guerra (p, p+0x32, p+0x64, p+0xc8,
+  stride 0x32/0x64) con rotación de campos {+0,+4,+8} del struct
+  0x110adc y contador por línea en r4 = *(0x110adc)+0/+4/+8; (b) los
+  structs de timer del array 0x110ad0 se itera de 4 en 4 bytes sobre el
+  puntero base (sp0x10 += 4) — verbatim.

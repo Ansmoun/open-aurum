@@ -4,6 +4,20 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u269 (2026-12-15, sesion 3)
+
+updateDrawWar 0x4eec4 (ELF, 428 B; G 0x5eec4) ENTENDIDO 1:1 ->
+contract_combate **§25**: tick de UI de guerra. Loop x3 sobre timers
+(array *(0x110ad0), stride 4): solo actua en t==0x1e — cola de 3 lineas
+de anuncio (mensajes base *(0x110a3a), stride 0x32/0x64) con strcpy
+ascendente y rotacion de contadores en struct 0x110adc (+0/+4/+8);
+decremento de u8 con reset 0xff (0x110a39/0x110a38); handleRemoveDropItem
+(0x4ee18) + updateShake (0x48fa8); u16 countdown 0x10fee2 que al llegar
+a 5 con estado de unidad (rec+0x90)==2 dispara putEvent(*(0x116508),0xd,0);
+3 contadores u8/u16 mas (0x10fee0, 0x110afe, 0x110af2) y reset 0xffff en
+*(0x110af0) al agotarse el ultimo. SUBSISTEMAS: TOTAL 5->**4 FALTANTES**.
+Docs-only.
+
 ## u268 (2026-12-15, sesion 3)
 
 drawGameUIBoardBox 0x61814 (152 B) + drawGameUISubjectBox 0x61aec (340 B)

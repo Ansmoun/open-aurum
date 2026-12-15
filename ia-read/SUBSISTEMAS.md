@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1492** | **622** | **5** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **4** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -929,7 +929,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x48ff8 | 0x58ff8 | `settingDisplayTxt` | PORTADA | zone.h |
 | 0x2b294 | 0x3b294 | `totalPopupKey` | PORTADA | popupdraw.c, popupdraw.h |
 | 0x27a78 | 0x37a78 | `totalPopupTouch` | PORTADA | popupdraw.c, popupdraw.h, shop.c |
-| 0x4eec4 | 0x5eec4 | `updateDrawWar` | FALTANTE | — |
+| 0x4eec4 | 0x5eec4 | `updateDrawWar` | ENTENDIDO | contract_combate §25 (u269) |
 
 ### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 0, entendidas sin port 13)
 | ELF | Ghidra | Función | Estado | Referencia en port |

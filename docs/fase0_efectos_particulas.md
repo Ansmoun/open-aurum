@@ -870,3 +870,237 @@ callers en .text (verificado).
   updateAllEffectObject (ÚNICO caller: la liberación de imagen de
   efecto SOLO ocurre por expiración en el update — quirk: si el juego
   nunca llega a expirar el efecto, la imagen queda).
+
+## 14. Profundizado [C04] (2026-12-15, BRAVO, rev. 10) — U-F0.12: familia de gestión de imágenes de efecto 0x66b58..0x67060 + accesores
+
+### 14.0 CORRECCIÓN binario-manda: bug del censo BL (afecta censos de §10–§13)
+
+El censo BL usado hasta hoy resolvía el destino con base `Align(PC,4)`.
+En Thumb **BL usa base = insn+4 SIN alinear** (solo BLX alinea): todo
+`bl` en dirección ≡2 (mod 4) se registraba 2 bytes desviado y caía
+fuera del diccionario de targets. Efecto: censos con callers FALTANTES
+(no falsos: los reportados siguen siendo válidos). Censo re-hecho con
+base correcta sobre .text (0x1b058..0x718cc). Diferencias materiales:
+
+| Función | Censo viejo | Censo corregido |
+|---|---|---|
+| drawEffectObject 0x6776c | (dispatcher implícito) | **2 callers: drawFrontAllEffect+0x26 (0x68e8a), drawBackAllEffect+0x2a (0x68f02)** |
+| getEffectTotalFrame 0x66b58 | 9 | 17 |
+| createEffectObject 0x66c64 | 7 | 13 |
+| getEffectObjectUsingIndex 0x66bcc | 1 | 2 (0x57098, 0x57cee) |
+| releaseAllEffectObjects 0x66b80 | 0 | 1 (0x4b4c6) |
+| setWeaponEffectDataIndex 0x66d50 | 0 | 1 (0x5b416) |
+| getWeaponEffectDataIndex 0x66d60 | 0 | 2 (0x66d7a, 0x66eca) |
+| loadAttackEffectImages 0x66ebc | 0 | 1 (0x5b41a) |
+| freeAllEffectImages 0x66e84 | 0 | 1 (0x22c7e) |
+| GL_DestroyTexture 0x6cc84 | 28 | 39 |
+| decideRunByRandomRate 0x6bb80 | — | 50 (los bloques 0x665xx son REALES: tail-dup con `rsbs/adcs` → r2=(r==0)+1) |
+
+Los callers clave ya documentados se CONFIRMAN con el censo corregido:
+updateAllEffectObject ← updateGamePlaying+0x6d8 (0x55df0) único;
+initEffectObject ← initFunction+0x18a (0x2273a) único;
+updateAllParticleObject ← 0x23c3c; drawRedRushBeam ← 0x67872 (dentro de
+drawEffectObject). §13 (freeEffectImage ← 0x6708a, único) queda
+confirmado.
+
+### 14.1 Nombres dynsym recuperados (bit Thumb en st_value)
+
+El lookup de símbolos fallaba porque **st_value lleva el bit Thumb
+(impar)** y se indexaba la tabla con la dirección par. Corregido: toda
+la familia tiene nombre REAL en .dynsym. Los "sin nombre" de unidades
+anteriores se reducen a funciones realmente locales (p.ej.
+drawEffectObject 0x6776c no está en dynsym; nombre por contexto).
+
+### 14.2 Tabla de funciones (dynsym = nombre real del binario)
+
+| ELF | fn | bytes | rol 1:1 | callers (censo corregido) |
+|---|---|---|---|---|
+| 0x66b58 | getEffectTotalFrame | 0x10 | `return (*(0x79d88))[tipo]` — tabla de frames totales por tipo | 17 (juego: 0x2306c, 0x2589e, 0x258d0, 0x51754, 0x5211a, 0x5219c, 0x52732, 0x52efe, 0x52f80, 0x56c10, 0x578ba, 0x578e2, 0x5790c, 0x57934, 0x5cae0, 0x5cb12, 0x5d04a) |
+| 0x66b68 | freeEffectObjectUsingIndex | 0x18 | kill forzado: `rec = pool+idx*0x2c; rec[0x24] = rec[0x28]-1` (expira en el próximo update) | 2: 0x56d9c, 0x570a4 |
+| 0x66b80 | releaseAllEffectObjects | 0x3c | reset total: rec[8]=-1 ×32, lista 0x79d90 a 0, contador 0x79d94=0, flag byte 0x79d98=0 | 1: 0x4b4c6 |
+| 0x66bcc | getEffectObjectUsingIndex | 0x14 | accesor puro: `return pool+idx*0x2c` | 2: 0x57098, 0x57cee |
+| 0x66be0 | loadEffectImage | 0x84 | carga las 8 capas del tipo (ver 14.4) | 1: createEffectObject+0x6e (0x66cd2) |
+| 0x66c64 | createEffectObject | 0x84 | alta de efecto (ver 14.5) | 13 |
+| 0x66ce8 | loadAllEffectImages | 0x6c | carga las 399 texturas (ver 14.6) | **0 BL** (HIPÓTESIS: llamada indirecta/JNI; dynsym exportada) |
+| 0x66d50 | setWeaponEffectDataIndex | 0x10 | `*(0x79da0) = r0` | 1: 0x5b416 |
+| 0x66d60 | getWeaponEffectDataIndex | 0x10 | `return *(0x79da0)` | 2: freeEffectImage+0xa, loadAttackEffectImages+0xe |
+| 0x66d70 | freeEffectImage | 0x114 | liberación con refcount (ver 14.7) | 1: updateAllEffectObject+0x2a (0x6708a) |
+| 0x66e84 | freeAllEffectImages | 0x38 | GL_DestroyTexture ×399 (ver 14.8) | 1: 0x22c7e |
+| 0x66ebc | loadAttackEffectImages | 0xa4 | carga las capas de todos los tipos de la fila de arma (ver 14.9) | 1: 0x5b41a |
+| 0x66f60 | freeEffectImagesByEffectType | 0xd8 | freeEffectImage sin pre-chequeo de fila de arma (ver 14.10) | 1: freeAttackEffectImages+0x18 (0x67050) |
+| 0x67038 | freeAttackEffectImages | 0x28 | itera la fila de arma llamando freeEffectImagesByEffectType por tipo | 2: 0x5b3ec, 0x5b404 |
+
+Funciones auxiliares referenciadas (dynsym): createImage 0x60280,
+GL_DestroyTexture 0x6cc84 (`if(img){blx 0x1ae60(1,img); blx 0x1acec(img)}` —
+teardown en dos pasos; HIPÓTESIS: release de ref + free).
+
+### 14.3 Slots verificados (literal+pc, ancla 0x79eb4 donde aplica)
+
+| Slot | Uso |
+|---|---|
+| 0x79d88 | *(ptr) tabla u32 de frames totales por tipo (getEffectTotalFrame) — confirma §8 |
+| 0x79d8c / 0x79d90 / 0x79d94 / 0x79d98 | pool 32×0x2c / lista / contador / flag sucia (ya §4.2) |
+| 0x79d9c | *(ptr) tabla de capas: 8 s32 por tipo de efecto (≤8, terminada por <0) |
+| 0x79da0 | weaponEffectDataIndex (u32; set/get 0x66d50/0x66d60) — NUEVO |
+| 0x79448 | *(ptr) attackTable: 41 s16 por fila, stride 0x52, fila = weaponEffectDataIndex — NUEVO |
+| 0x79458 | global u32 puesta a 0 por freeAllEffectImages y por cada free de textura — HIPÓTESIS: flag/contador "texturas de efecto cargadas" (se busca su inicializador) |
+| 0x79a3c | *(ptr) array de texturas 399×u32 @0x1303c4 (ya §9) |
+| 0x792f4 | canary de stack (loadEffectImage, loadAttackEffectImages, loadAllEffectImages) |
+| 0x773ea | string de formato compartida por los 3 load (`sprintf(buf, fmt, índice GLOBAL de capa)`) — quirk del índice global CONFIRMADO |
+
+### 14.4 loadEffectImage(rec) 0x66be0 (0x84)
+
+1. Canary *(0x792f4) → [sp,0x4c]; buf = sp+0xc (0x40); memset buf.
+2. Bucle k=0..7 ([sp] como contador): `capa = (*(0x79d9c))[rec[0]*8+k]`
+   (indexado s32); si capa < 0 → BREAK (filas < 8 capas).
+3. Si *(0x79a3c)[capa] == 0: `sprintf(buf, fmt@0x773ea, capa)` (el %d es
+   el índice GLOBAL de capa, no el tipo — quirk) y
+   `createImage(textures+capa*4, buf)`.
+4. Canary check; `blx 0x1ad40` (__stack_chk_fail) si difiere.
+
+### 14.5 createEffectObject(p1=r0, p2=r1, b4=r2, b5=r3, tipo=[sp+0x20], dur=[sp+0x24]) 0x66c64 (0x84)
+
+Firma 1:1: el TIPO va como 5º argumento (en stack), quirk del ABI
+original — `push {r0,r1,r2,...}` salva los registros para reusarlos.
+1. pool = *(0x79d8c); busca idx en [0,0x20) con rec[idx][8] < 0; si no
+   hay → return -1 (SIN tocar lista/contador).
+2. Slot hallado: rec[8]=idx; old = *(0x79d94); si old < 0 → return -1;
+   *(0x79d94) = old+1; lista[old] = rec.
+3. **Quirk**: `if (old+1 > 0x20) return -1` DESPUÉS de haber escrito
+   lista[old] y el contador — el alta queda hecha aunque devuelva -1.
+4. Fill: rec[5]=(u8)b5, rec[4]=(u8)b4, rec[0]=tipo, rec[0xc]=p1,
+   rec[0x10]=p2, rec[0x24]=-1, rec[0x28]=dur; `bl loadEffectImage(rec)`;
+   return rec[8].
+
+### 14.6 loadAllEffectImages() 0x66ce8 (0x6c)
+
+Para i en [0,0x18e] (399 slots): si textures[i]==0 →
+`sprintf(buf, fmt@0x773ea, i)` + `createImage(textures+i*4, buf)`.
+Sin canary-break: bucle completo siempre. 0 callers BL (ver 14.2).
+
+### 14.7 freeEffectImage(rec) 0x66d70 (0x114)
+
+Semántica 1:1: libera las capas del tipo del efecto SOLO si ninguna
+otra entidad viva las comparte.
+1. `atk = getWeaponEffectDataIndex()`; si atk >= 0: fila =
+   *(0x79448) + atk*0x52; escanea 41 s16: **si fila[j] == rec[0] →
+   RETURN** (el tipo también lo usa el efecto de arma actual: no liberar).
+2. Copia local (stack, 0x20) de mis 8 capas: tabla
+   (*(0x79d9c))[rec[0]*8 .. +8] (siempre 8 entradas, incluidas <0).
+3. Refcount sobre la lista viva *(0x79d90)[0..*(0x79d94)):
+   - **skip si rec2[8] == rec[8]** — auto-exclusión por IGUALDAD DE Z,
+     no por identidad de puntero (quirk: dos efectos con mismo Z se
+     saltan mutuamente el chequeo);
+   - si rec2[0] == rec[0] → **RETURN** (otro efecto vivo del mismo tipo);
+   - si no, para cada capa c >= 0 de rec2 (tabla
+     (*(0x79d9c))[rec2[0]*8..], break en c<0): si c == alguna capa L mía
+     → L = -1 (marcada compartida).
+4. Para cada capa L >= 0 restante: t = textures[*(0x79a3c)][L]; si t != 0
+   → `GL_DestroyTexture(t); textures[L] = 0`.
+5. *(0x79458) = 0.
+NO toca rec[8] ni la lista (eso lo hace updateAllEffectObject tras el
+call — coherente con §13).
+
+### 14.8 freeAllEffectImages() 0x66e84 (0x38)
+
+Para i en [0,0x638) step 4 (399 words): si textures[i] != 0 →
+`GL_DestroyTexture(textures[i]); textures[i] = 0`. Luego *(0x79458) = 0.
+
+### 14.9 loadAttackEffectImages() 0x66ebc (0xa4)
+
+1. Canary 0x792f4; buf sp+0x14 (0x40).
+2. `atk = getWeaponEffectDataIndex()`; si atk < 0 → RETURN (solo canary).
+3. fila = *(0x79448) + atk*0x52; para j en [0,41) (s16, ldrsh): t =
+   fila[j]; si t < 0 → BREAK; para cada capa c de
+   (*(0x79d9c))[t*8..] (break en c<0): si textures[c]==0 →
+   `sprintf(buf, fmt@0x773ea, c)` + `createImage(textures+c*4, buf)`.
+
+### 14.10 freeEffectImagesByEffectType(tipo) 0x66f60 (0xd8) y freeAttackEffectImages(tipo) 0x67038 (0x28)
+
+- ByEffectType = 14.7 SIN el paso 1 (pre-chequeo de fila de arma) y con
+  el argumento tipo por VALOR (no rec): copia las 8 capas de tipo,
+  recorre la lista viva (skip si rec2[0]==tipo → RETURN; marca capas
+  compartidas), libera las restantes, *(0x79458)=0. **Sin skip por
+  rec[8]** (no hay self: el tipo ya no está en la lista cuando se llama).
+- freeAttackEffectImages(atk): para j en [0,41) sobre fila
+  *(0x79448)+atk*0x52 (ldrsh, break en <0):
+  `freeEffectImagesByEffectType(fila[j])`.
+
+### 14.11 Lectura estructural
+
+- La cadena de vida de imágenes de efecto tiene DOS ganchos de carga
+  (por tipo en createEffectObject; por arma en loadAttackEffectImages
+  0x5b41a, mismo entorno de calls que setWeaponEffectDataIndex 0x5b416
+  y freeAttackEffectImages 0x5b3ec/0x5b404 → cambio de arma = free fila
+  anterior + set índice + load nueva fila) y DOS de descarga (por
+  expiración en update; por cambio de arma).
+- El refcount de freeEffectImage es por LISTA VIVA (no contador por
+  textura): la corrección de lo compartido se hace re-escaneando la
+  lista en cada free — O(n·tipos) pero fiel al binario.
+
+## 15. Profundizado [C04] (2026-12-15, BRAVO, rev. 10) — U-F0.13: dibujo por capas de efectos y partículas (0x68d74..0x68f04)
+
+### 15.1 Tabla de funciones
+
+| ELF | fn (dynsym) | bytes | rol 1:1 | callers |
+|---|---|---|---|---|
+| 0x68d74 | drawParticleObject | 0xd6 | dibuja los sub-registros tipo 3 de una partícula | 2: drawFrontAllEffect+0x4a (0x68eae), drawBackAllEffect+0x4e (0x68f26) |
+| 0x68e64 | drawFrontAllEffect | 0xa2 | pasada FRONTAL: efectos rec[4]!=0 + partículas rec[8]!=0 | 1: 0x23d96 |
+| 0x68ed8 | drawBackAllEffect | 0xa4 | pasada TRASERA: drawBackScreenEffect + efectos rec[4]==0 + partículas rec[8]==0 | 1: 0x23c40 |
+| 0x679ac | drawBackScreenEffect | — | pantalla de fondo (screen-effect *(0x79db0) del §9); trazado pendiente (U-F0.14) | 1: drawBackAllEffect+0x4 |
+
+### 15.2 drawFrontAllEffect() 0x68e64 y drawBackAllEffect() 0x68ed8 — gemelos con polaridad invertida
+
+1. **Frontal** (0x68e64): count = *(0x79d94), lista = *(0x79d90):
+   para i<count: rec = lista[i]; si rec != 0 && (u8)rec[4] != 0 &&
+   rec[0x24] >= 0 → `drawEffectObject(rec)`.
+   Luego count = *(0x79dc0), lista = *(0x79dbc) (partículas):
+   si rec != 0 && (u8)rec[8] != 0 → `drawParticleObject(rec)`.
+2. **Trasera** (0x68ed8): primero `bl drawBackScreenEffect 0x679ac`;
+   luego los MISMOS dos bucles con polaridad invertida:
+   efectos con (u8)rec[4] == 0 (y rec[0x24] >= 0), partículas con
+   (u8)rec[8] == 0.
+3. **Lectura**: rec[4] (byte) es el flag de CAPA del efecto y el byte
+   bajo de rec[8] el de la partícula: 0 = se dibuja en la pasada
+   trasera, != 0 en la frontal. Complementarios: los dos draw-all
+   cubren el conjunto disjunto y completo. rec[0x24] < 0 = efecto aún
+   no inicializado (createEffectObject pone -1) → no se dibuja.
+4. Callers 0x23c40 (back) y 0x23d96 (front): la MISMA función del
+   render llama 0x23c3c a updateAllParticleObject y 4 bytes después a
+   drawBackAllEffect (update+back-layer juntos), y más tarde la frontal.
+
+### 15.3 drawParticleObject(rec) 0x68d74 (0xd6)
+
+1. Gate: `t = rec[4]` (u32); si t == 6 || t == 4 → dibujar SIEMPRE;
+   si no: si `(s8)*(0x79350) == 2` → RETURN (gate global de modo).
+2. Bucle k < rec[0x1c] (count) sobre sub-registros stride 0x28 desde
+   rec+0x20 (layout CONFIRMADO por draw, amplía §10):
+   - sub+0x00 u8 tipo: solo se dibuja si (s8)sub[0] == 3;
+   - sub+0x04 / sub+0x08: x / y (resta cámara: dx = sub.x -
+     *(0x79468), dy = sub.y - *(0x7946c));
+   - sub+0x1c: índice i → fila = (*(0x793b4))[i] (si 0 → skip);
+     entry = (*(0x79DD4)) + i*0x10 (w=[+0], h=[+4], mod=[+8],
+     flagα=[+0xc]);
+   - sub+0x20: valor v; `blx 0x6ea94 __aeabi_idivmod(v, mod)` (llamada
+     indirecta; censo 0 BL — vía literal) → resto anim;
+     w*resto = ancho del frame;
+   - flagα: alpha final = (flagα != 0) ? 7 : 0 (quirk: no es el valor
+     del flag, es SIEMPRE 7);
+   - sub+0x24: arg a GRP_SetAlpha 0x69230; luego
+     `GRP_DrawSubImageEX 0x69668` con (fila, dx, dy, w·resto, h, α=7,
+     args de stack: fila[+0]=src x?, [sp+4]=w·resto, [sp+0xc]=4,
+     [sp+0x10]=α).
+
+### 15.4 Slots nuevos verificados
+
+| Slot | Uso |
+|---|---|
+| 0x79dbc / 0x79dc0 | lista/count de partículas (ya §8/U-F0.8) — aquí leídos por los draw-all |
+| 0x79350 | byte global de modo; (s8)==2 suprime el draw de partículas de tipo != 4/6 |
+| 0x793b4 | *(ptr) tabla de punteros a imagen por índice i (drawParticleObject) |
+| 0x79DD4 | *(ptr) tabla de entries 0x10 (w,h,mod,flagα) por índice i — NUEVO |
+| 0x79468 / 0x7946c | cámara (ya §8) |
+
+HIPÓTESIS pendientes de esta unidad: inicializadores de 0x793b4/0x79DD4
+(probablemente en initEffectObject §11 o en el init de partículas);
+drawBackScreenEffect 0x679ac sin trazar (candidato U-F0.14).

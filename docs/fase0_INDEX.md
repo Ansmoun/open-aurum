@@ -179,3 +179,26 @@ EOF
   → freeEffectImage (su ÚNICO caller) + rec[8]=-1 + flag 0x79d98
   (confirma §4.2); mismo Z-sort de dos pasadas que partículas pero por
   rec[8]. loadEffectImage ← createEffectObject únicamente. — §13.
+
+## Rev. 2026-12-15 (tarde 5, [C04]) — U-F0.12: familia de gestión de imágenes 0x66b58..0x67060
+
+- U-F0.12 (BRAVO): 14 funciones con NOMBRE dynsym real (getEffectTotalFrame,
+  freeEffectObjectUsingIndex, releaseAllEffectObjects, getEffectObjectUsingIndex,
+  loadEffectImage, createEffectObject, loadAllEffectImages,
+  set/getWeaponEffectDataIndex, freeEffectImage, freeAllEffectImages,
+  loadAttackEffectImages, freeEffectImagesByEffectType, freeAttackEffectImages).
+  CORRECCIÓN binario-manda: bug del censo BL (base alineada vs insn+4 sin
+  alinear) — censos de §10–§13 re-verificados, callers clave confirmados,
+  drawEffectObject tiene 2 callers (drawFront/drawBackAllEffect). Slots
+  nuevos: 0x79da0 (weaponEffectDataIndex), 0x79448 (attackTable 41×s16,
+  stride 0x52), 0x79458 (HIPÓTESIS flag de texturas). — §14.
+
+## Rev. 2026-12-15 (tarde 5b, [C04]) — U-F0.13: dibujo por capas 0x68d74..0x68f04
+
+- U-F0.13 (BRAVO): drawFrontAllEffect 0x68e64 / drawBackAllEffect 0x68ed8
+  (gemelos, polaridad invertida por flag de capa: rec[4] efectos,
+  byte bajo rec[8] partículas; back llama drawBackScreenEffect 0x679ac) +
+  drawParticleObject 0x68d74 (sub-registros stride 0x28: layout ampliado,
+  cámara, idivmod de anim, α siempre 7 si flagα!=0). Callers: render del
+  juego (0x23c40 back junto a updateAllParticleObject 0x23c3c; 0x23d96
+  front). — §15.

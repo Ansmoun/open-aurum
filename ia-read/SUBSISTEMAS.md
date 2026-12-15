@@ -1753,3 +1753,19 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 > freeEffectImage 0x66d70 + flag 0x79d98 + Z-sort por rec[8];
 > loadEffectImage/freeEffectImage con caller único cada una). Ver
 > docs/fase0_efectos_particulas.md §13.
+
+> REV. BRAVO 2026-12-15 (tarde 5, [C04], U-F0.12+U-F0.13): familia de
+> gestión de imágenes de efecto 0x66b58..0x67060 completa con NOMBRES
+> dynsym reales (getEffectTotalFrame, createEffectObject, freeEffectImage,
+> load/freeAttackEffectImages, ...): slots nuevos 0x79da0
+> (weaponEffectDataIndex) y 0x79448 (attackTable 41×s16 por fila);
+> refcount de freeEffectImage por lista viva (quirks: skip por igualdad
+> de rec[8], alta-anticipada de createEffectObject si count>0x20).
+> CORRECCIÓN de método: el censo BL usaba base alineada — en Thumb BL la
+> base es insn+4 SIN alinear; censos de §10–§13 re-verificados (callers
+> clave confirmados; drawEffectObject 0x6776c tiene 2 callers:
+> drawFrontAllEffect/drawBackAllEffect). Dibujo por capas confirmado:
+> back (rec[4]==0 / rec[8]==0, con drawBackScreenEffect 0x679ac) vs
+> front (!=0); drawParticleObject 0x68d74 amplía el layout de
+> sub-registros stride 0x28. Detalle insn-a-insn:
+> docs/fase0_efectos_particulas.md §14–§15.

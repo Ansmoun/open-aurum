@@ -67,3 +67,16 @@ Verificación del rebase (números):
   insn-a-insn; o load/freeEffectImage 0x66be0/0x66d70; o verificación
   de las HIPÓTESIS 0x79490/0x79200 vía inicializadores).
 
+- **U-F0.12**: familia de gestión de imágenes 0x66b58..0x67060 completa
+  (14 fns, nombres dynsym reales). CORRECCIÓN de método: bug del censo
+  BL (base Thumb sin alinear) — re-censo y re-verificación de §10–§13.
+  Slots: 0x79da0 weaponEffectDataIndex, 0x79448 attackTable, 0x79458
+  HIPÓTESIS. — §14.
+- **U-F0.13**: dibujo por capas — drawFrontAllEffect 0x68e64 /
+  drawBackAllEffect 0x68ed8 (polaridad invertida, flag rec[4] y byte
+  rec[8]) + drawParticleObject 0x68d74 (layout sub-registros ampliado;
+  tabla entries 0x79DD4, tabla imgs 0x793b4, gate 0x79350).
+  drawBackScreenEffect 0x679ac sin trazar (candidato U-F0.14). — §15.
+- Siguiente: U-F0.14 (candidatos: drawBackScreenEffect 0x679ac;
+  drawEffectObject 0x6776c insn-a-insn completo; verificación de las
+  HIPÓTESIS 0x79490/0x79200/0x79458 vía inicializadores).

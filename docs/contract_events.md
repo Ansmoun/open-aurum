@@ -413,3 +413,47 @@ BL a addNewUnit ELF 0x46df8 en 0x4547e/0x45fa8/0x4607e/0x47226/0x4734e/
 cutscene**: loadCutSceneImage @0x570c0 construye rutas en runtime y no hay
 ficheros en res/cutsceneImage (hook image_load no-op documentado);
 **tabla de quests bss** (puntero @0x8980c, la lee el op 2 y drawWarStat).
+
+## 10. Familia touch-event (u211, 2026-12-15 sesión 2) — entrada táctil Java→nativo
+
+Record de estado: **m_stTouchEvent 0x1066d0** (24 B, símbolo .dynsym;
+slot 0x7932c): +0 = pos actual (x en view != 2, y en view 2); +4 = base
+espejo − x; +8 = pos de press; +0xc = base espejo − x de press; +0x10 =
+flag init; +0x11 = flag "pressed". La "base espejo" = *(u32*)(*(u32*)
+0x79300) = *(u32*)0xf0974 (variable .data, valor estático "ITEM"/
+0x4d455449 — la rellena el motor en runtime; HIPÓTESIS: ancho de
+pantalla para espejar x; pendiente runtime). getViewType 0x691d8 == 2
+selección del eje (view 2 = ¿iPad/landscape invertido?).
+
+- **initTouchEvent 0x22e50..0x22e6a**: updateTouchPressCounter 0x22e30 +
+  si m_stTouchEvent[+0x10] == 0 → = 1. Caller único: paintGame2 @0x22f62
+  (por frame). Exportada en .dynsym (0x22e51).
+- **pressGameTouchEvent 0x22d74..0x22db8** (r0=x, r1=y):
+  getViewType(); m_stTouchEvent[+0x10] = 0; +0 = (view==2 ? x : y);
+  si view != 2: +4 = *(0xf0974) − x; +0x11 = 1; +8 = y (o x si view 2);
+  +0xc = *(0xf0974) − x (ídem); +0x14 = 0.
+- **dragGameTouchEvent 0x22db8..0x22dea**: +0 = (view==2 ? x : y);
+  si view != 2: +4 = *(0xf0974) − x.
+- **releaseGameTouchEvent 0x22dec..0x22e24**: +0 = (view==2 ? x : y);
+  si view != 2: +4 = *(0xf0974) − x; +0x11 = 0.
+- **pressTouchEvent 0x23104..0x2318c** (EXPORTADA .dynsym 0x23105; Java
+  Java_..._ndkTouchPress @0x1b3bb → tail-call): gate checkReturnKey
+  0x60b88 != 0 → return; si *(u8*)0x1ec180 (slot 0x7920c) != 0 → escala
+  x' = *(int*)0x1ec198 * x / *(int*)0x1ec1a0, y' = *(int*)0x1ec194 * y /
+  *(int*)0x1ec19c (__divsi3; globals de métrica de pantalla 0x1ec19x);
+  readyTouchPress 0x22d60 != 0 → pressGameTouchEvent(x', y') + isPad
+  0x6c090() ? gamePlayingPressTouch4iPad 0x5092c(x, y, 0)
+  : gamePlayingPressTouch 0x5053c(x, y, 0).
+- **releaseTouchEvent 0x2318c..0x23204** (EXPORTADA 0x2318d; Java
+  ndkTouchRelease @0x1b3c7): misma escala condicional;
+  releaseGameTouchEvent(x', y') + isPad ? gamePlayingReleaseTouch4iPad
+  0x50c84(x, y) : gamePlayingReleaseTouch 0x50854(x, y).
+- **dragTouchEvent 0x23204..0x23288** (EXPORTADA 0x23205; Java
+  ndkTouchDrag @0x1b3d3): misma escala condicional;
+  dragGameTouchEvent(x', y') + isPad ? gamePlayingPressTouch4iPad(x, y,
+  1) : gamePlayingPressTouch(x, y, 1) — el drag reusa el handler de
+  press con flag r2 = 1.
+Callers (blsweep + .dynsym): los Game* tienen UN caller cada uno (los
+exportados @0x23154/0x2324c/0x231cc); initTouchEvent ← paintGame2
+@0x22f62; los exportados los llama Java (wrappers JNI 0x1b3bb/0x1b3c7/
+0x1b3d3, ver contract_jni.md).

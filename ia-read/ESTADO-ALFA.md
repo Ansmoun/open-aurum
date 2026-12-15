@@ -211,8 +211,28 @@ sin conflicto de contenido). Unidades cerradas:
   (0xE B). SUBSISTEMAS MAPA faltantes 1 -> 0 (TOTAL FALTANTE 143 ->
   142). MAPA: 0 FALTANTES — subsistema cerrado.
 
-Siguiente: EVENTOS 17 (subsistema FALTANTE más grande); ITEMS 14;
-INPUT/LOOP 13; QUICKSLOTS 10.
+- u211 familia touch-event (7 funciones: initTouchEvent 0x22e50,
+  pressGameTouchEvent 0x22d74, dragGameTouchEvent 0x22db8,
+  releaseGameTouchEvent 0x22dec, pressTouchEvent 0x23104,
+  releaseTouchEvent 0x2318c, dragTouchEvent 0x23204) — contract_events
+  §10, CERRADO 1:1: entrada táctil Java→nativo. Record
+  m_stTouchEvent 0x1066d0 (24 B, símbolo dynsym): pos actual / base
+  espejo − x / pos press / flag pressed; eje según getViewType 0x691d8
+  == 2. Los 3 exportados (dynsym; Java ndkTouchPress/Release/Drag
+  @0x1b3bb/0x1b3c7/0x1b3d3) hacen: gate checkReturnKey 0x60b88, escala
+  condicional *(u8*)0x1ec180 → x*(*0x1ec198)/(*0x1ec1a0) y
+  y*(*0x1ec194)/(*0x1ec19c), Game*, y dispatch isPad 0x6c090 →
+  gamePlayingPressTouch4iPad 0x5092c / gamePlayingPressTouch 0x5053c
+  (drag reusa press con flag 1) o gamePlayingReleaseTouch4iPad 0x50c84 /
+  gamePlayingReleaseTouch 0x50854. initTouchEvent (updateTouchPress-
+  Counter + flag) ← paintGame2 @0x22f62 por frame. HIPÓTESIS anotada:
+  base espejo *(u32*)0xf0974 (variable .data "ITEM", la rellena el
+  motor; probable ancho de pantalla).
+  SUBSISTEMAS EVENTOS faltantes 17 -> 10 (TOTAL FALTANTE 142 -> 135).
+
+Siguiente: EVENTOS restantes 10 (cutscene 2, questbook 3, popup
+izq/der 2, dialogTouch, drawGameUIBaseDialogueBox, requestPurchase);
+ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10.
 
 ---
 

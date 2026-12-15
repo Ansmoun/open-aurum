@@ -33,7 +33,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 14 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
-| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
+| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 10 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **142** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **135** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -663,7 +663,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4f450 | 0x5f450 | `useSlot` | FALTANTE | — |
 | 0x49458 | 0x59458 | `writeDataQuickSlot` | PORTADA (pre-u119: save.c save_write_data_quickslot; ldrsb->[0], ldrsh->[2]; usada por saveData @0x5d2b8-ca) | save.c, save.h |
 
-### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 17, entendidas sin port 0)
+### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 10, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -677,8 +677,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4720c | 0x5720c | `cutSceneTouch` | FALTANTE | — |
 | 0x4abac | 0x5abac | `dialogKeyPressed` | PORTADA | dialog.c, dialog.h, rayapp.c |
 | 0x4aae8 | 0x5aae8 | `dialogTouch` | FALTANTE | — |
-| 0x22db8 | 0x32db8 | `dragGameTouchEvent` | FALTANTE | — |
-| 0x23204 | 0x33204 | `dragTouchEvent` | FALTANTE | — |
+| 0x22db8 | 0x32db8 | `dragGameTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
+| 0x23204 | 0x33204 | `dragTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x48154 | 0x58154 | `drawCutScene` | PORTADA | cutscene.h, main.c, rayapp.c |
 | 0x4ac54 | 0x5ac54 | `drawDialog` | PORTADA | rayapp.c |
 | 0x4b388 | 0x5b388 | `drawEventPopup` | PORTADA | popupdraw.h, question.c, question.h |
@@ -698,21 +698,21 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x22e24 | 0x32e24 | `getTouchEvent` | PORTADA | ingamemenu.c, ingamemenu.h, popup.h … |
 | 0x33e5c | 0x43e5c | `inGameMenuQuestBookKey` | FALTANTE | — |
 | 0x33c54 | 0x43c54 | `inGameMenuQuestBookTouch` | FALTANTE | — |
-| 0x22e50 | 0x32e50 | `initTouchEvent` | FALTANTE | — |
+| 0x22e50 | 0x32e50 | `initTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x2b050 | 0x3b050 | `leftRightQuestionPopupKey` | PORTADA | question.c, question.h |
 | 0x2af78 | 0x3af78 | `leftRightQuestionPopupTouch` | FALTANTE | — |
 | 0x470c0 | 0x570c0 | `loadCutSceneImage` | PORTADA | cutscene.c, cutscene.h, rayapp.c |
 | 0x24584 | 0x34584 | `loadEvent` | PORTADA | event.c, event.h, main.c … |
 | 0x4a6b8 | 0x5a6b8 | `nextDialogSetting` | PORTADA | cutscene.h, dialog.c, dialog.h … |
-| 0x22d74 | 0x32d74 | `pressGameTouchEvent` | FALTANTE | — |
-| 0x23104 | 0x33104 | `pressTouchEvent` | FALTANTE | — |
+| 0x22d74 | 0x32d74 | `pressGameTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
+| 0x23104 | 0x33104 | `pressTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x22f88 | 0x32f88 | `pressTouchKeyEvent` | PORTADA | popup.h |
 | 0x245dc | 0x345dc | `putEvent` | PORTADA | boss.h, cutscene.c, cutscene.h … |
 | 0x46c58 | 0x56c58 | `putQuestReceiveData` | PORTADA | event.c, quest.c, quest.h … |
 | 0x2b1f8 | 0x3b1f8 | `questionPopupKey` | PORTADA | main.c, popupdraw.h, question.c … |
 | 0x27b84 | 0x37b84 | `questionPopupTouch` | PORTADA | main.c, shop.c, shop.h |
-| 0x22dec | 0x32dec | `releaseGameTouchEvent` | FALTANTE | — |
-| 0x2318c | 0x3318c | `releaseTouchEvent` | FALTANTE | — |
+| 0x22dec | 0x32dec | `releaseGameTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
+| 0x2318c | 0x3318c | `releaseTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x46ca4 | 0x56ca4 | `removeQuestReceiveData` | PORTADA | event.c, quest.c, quest.h |
 | 0x1c8c4 | 0x2c8c4 | `requestPurchase` | FALTANTE | — |
 | 0x252c8 | 0x352c8 | `runCutScene` | PORTADA | camera.h, cutscene.c, cutscene.h … |

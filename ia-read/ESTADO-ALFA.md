@@ -4,6 +4,18 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u263 (2026-12-15, sesion 3)
+
+- handleItemInvenPopup 0x3e4ac (TOTAL FALTANTE 14 -> 13): re-verificación
+  insn-a-insn de la fila — YA estaba documentada y portada por BRAVO en
+  docs/contract_ingamemenu.md §16 (u11, con golden de 55 casos). Mi trazado
+  independiente confirma §16: jumptable case_uhi @0x3e4be (target = base +
+  2*entry), casos 0/4/5/0xa/0xc/0xd/0x10/0x11/0x12/0x1b/0x1c activos, resto
+  -> drawBasePopup; colores setPopupInfo 0xfff9d7 (1905/1907/2003/2019) y
+  0xf03300 (1911/1994); casos 0x12: ITEM_DATA[9*id]==0x12 ->
+  crystalEquipPopupSelect, ==0x1e && id==0x315 -> crystalExtractSelect.
+  Sin port nuevo; solo flip de fila.
+
 ## u262 (2026-12-15, sesion 3)
 
 - Trio inventarios (TOTAL FALTANTE 17 -> 14): drawMyInventory 0x31778,

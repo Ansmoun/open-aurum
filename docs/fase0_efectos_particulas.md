@@ -4541,3 +4541,39 @@ Globals nuevos resueltos: slot 0x79DCC = **m_anDiagonalDirection**
 (0x7EEC0, 32 B) — se añade a la lista de nombres reales; helper
 0x6e9b8 = __aeabi_idiv/__divsi3 (dynsym, NO helper nuevo). Siguiente:
 caso 14 (0x5ae → 0x688B8) + la cola compartida 0x68928.
+
+## 36.41 U-F0.83 [C04] (2026-12-15, tarde, rev. 73) — caso 14 del jt (0x688b8..0x689ba): oleada en ABANICO (3 direcciones) + cola compartida 0x68928 — COMPLETO
+
+Entrada jt: 0x5ae → **0x688B8** (0x67d5c + 2·0x5ae = 0x67d5c+0xB5C ✓).
+If-chain: `cmp 2 → 0x688ca; cmp (s8)3 → 0x68936; otro → continue`.
+GEMELO del caso 13 con abanico de 3 en vez de 4 diagonales:
+
+- **estado 2** (0x688ca): rand(4); timer=0; img; vida=0xFF;
+  rec[4] = container[0x10]; rec[8] = container[0x14]; r0 = rand(0x50) →
+  sp[0x10]; **`blx 0x6ea94` con (r0=k, r1=3) = `__aeabi_idivmod`** (dynsym
+  ✓ — usa el RESTO r1 = k % 3, no máscara); `r1 = (k%3)*8`;
+  `rec[0xc] = container[0x10] + m_anFanShapeDirection[k%3] * rand(0x50)`
+  — **slot 0x79DD0 → 0x7EEA8 = m_anFanShapeDirection** (dynsym GLOBAL,
+  24 B = 3×8 ✓; corrige la dirección del handoff, que daba el SLOT, no el
+  global). → 0x68924: `r4 = m_anFanShapeDirection + (k%3)*8` →
+  **0x68928 (COLA COMPARTIDA)**: `r3 = *(r4+4)` (SEGUNDA palabra de la
+  entrada de 8 B); `rec[0x10] = container[0x14] + r3 * rand(0x50)`;
+  `movs r0,#5` → 0x68bec: `vel = getRandom(3)+5`; 0x68bf4: estado=3;
+  continue. ESTA cola también la usa el preámbulo 0x67dbc de los casos
+  2/3 (§36.29) y el estado 2 del caso 13 (§36.40) — misma semántica.
+- **estado 3** (0x68936): COPIA byte-a-byte de la persecución del caso 13
+  (§36.40): rec[0xc]/rec[0x10] objetivos via __divsi3, vida−0xf sin
+  check, llegada |Δ|≤9 en ambos ejes + timer>0x14, registro → estado=0,
+  último registro: arg==0 → kill-request, arg≠0 → reset de TODOS los
+  registros a estado=2 (relanza la oleada).
+
+Semántica neta: OLEADA EN ABANICO — 3 direcciones (k mod 3, división
+real) desde el origen, convergencia a los destinos y relanzamiento.
+Diferencias con el caso 13: tabla (m_anFanShapeDirection 3×8 vs
+m_anDiagonalDirection 4×8), índice (idivmod vs máscara &3) y el sign-fix
+0x80000003 AQUÍ sí es real (resto de idivmod puede ser 0..2, no negativo
+— el idiom del caso 13 era el muerto).
+
+Validación del método de slots: slot 0x79DD4 → 0x7F110 =
+m_anParticleImageData (592 B) — coincide con el handoff ✓.
+Siguiente: caso 15 (0x62f → 0x689BA).

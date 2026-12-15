@@ -446,3 +446,13 @@ Quirks:
   degenerado que el flujo real nunca alcanza (sel siempre 0..3 aquí).
 - El id mostrado durante la animación (random) y el id producido (del
   servidor vía getNew*OpenCashBox OMITIDA red) NO están relacionados.
+
+### 7.3 Addendum u228: setProcessingCounter 0x27c00..0x27c0e (8 hw) — ENTENDIDO
+
+`*(0x10eb10) = r0` via `r3 = *(GOT 0x795e0); *r3 = r0; bx lr`
+(trazado 0x27c00: ldr r3 [pc,#8] = 0x519da + pc → 0x795e0; ldr r3,[r3];
+str r0,[r3]). Es el RESET del contador de §7.1: drawMakingItemPopup lo
+llama con 0 @0x2bb66 tras superarse el frame 29 → el ciclo de fabricación
+se repite CADA 30 FRAMES (corrige el quirk "cada frame" de §7.2), y
+handleItemInvenPopup lo llama @0x3e722 (2º caller, blsweep). setPopupNextStepType 0x277d8
+(0) en la misma secuencia resetea el next-step 0x10eb0c.

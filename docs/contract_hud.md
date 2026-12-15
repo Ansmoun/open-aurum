@@ -93,6 +93,55 @@ sistema). Semántica: "¿se pidió volver/confirmar?" — 3 estados del word
   0x27e8e (este último dentro del cluster setPressNumberButton 0x27d00).
 - checkReturnKey 0x60b88: 0x2310e, 0x2320e.
 
+## 4. drawInGameBagButton (0x3ba68..0x3bc16, 216 hw) — botón de aviso de inventario — u228 (CERRADO trazado 1:1, sin port)
+
+CORRECCIÓN u227: la unidad u227 trazó la dirección GHIDRA 0x4ba68 como ELF
+(duplicó shootGrenade, ver contract_combate §24). Esta §4 es la función
+verdadera (INDEX ELF 0x3ba68). Caller ÚNICO (blsweep): gameMenuPaint
+0x420b8 bl @0x4226c. GOT: r4 = 0x79eb4. Slots: 0x79210→0x1ec188 (CX),
+0x792f8→0x123b48 (count cat 0), 0x792e4→0x123b49 (count cat 0 pág 2?),
+0x79250→0x1ea100 (contador de parpadeo), 0x792dc→0x11c5ec (itemIconImg),
+0x792e0→0xeeaf0 (ITEM_DATA), 0x795d4→0x10edd8 (gate popup), 0x79400→
+0x110ae8 (umbral), 0x79238→0x10ede0. Textos: "KEY_STR_2032" @0x76522,
+"KEY_STR_2033" @0x7652f, "KEY_STR_2034" @0x7653c.
+
+1. Gates de VISIBILIDAD (si fallan → return sin dibujar):
+   `(s8)*0x123b48 > 0x6f` → return @0x3ba84-8; `(s8)*0x123b48 − (s8)
+   *0x123b49 > 0xa` → return @0x3ba94-8. (El botón solo se dibuja con
+   count ≤ 111 y count−count2 ≤ 10.)
+2. Caja de alerta: `GRP_SetAlpha 0x69230(0x96)` @0x3ba9e +
+   `GRP_SetColor 0x69228(0x172a39)` @0x3baa4 + `GRP_FillBox 0x69370
+   (CX−0x8c, 4, 0x118, 0x1a, 0, 2)` @0x3babe (caja 280×26 arriba).
+3. Parpadeo: `q = *(0x1ea100) / 12` (__aeabi_idivmod 0x6ea94, resto r1)
+   @0x3bad0; `alpha = (q<=5) ? 0x14*q : 0xf0 − 0x14*q` @0x3bad4-e6;
+   `GRP_SetAlpha 0x69230(alpha)` — diente de sierra 20..120/20.
+4. Borde: `GRP_DrawBox 0x69468(CX−0x8c, 4, 0x118, 0x1a, 0, 2)` @0x3bafc.
+5. Icono 18×18: b1 = (s8)ITEM_DATA[0x1be9] (offset fijo 0x1be9, byte
+   marker), b2 = (s8)ITEM_DATA[0x1be4];
+   `GRP_DrawSubImage 0x69618(CX−0x78, 0x11, 0x12, 0x12,
+   *(0x11c5ec + 4*b1), 0x12*b2, 0, 4, 0)` @0x3bb2c.
+6. Texto: `GRP_SetColor 0x69228(0xadc6bd)` @0x3bb32 + `GL_DrawString
+   0x6c414("KEY_STR_2032", CX+0x14, 9, 1)` @0x3bb42.
+7. Gate popup: `if (*(0x10edd8) != 0) return` @0x3bb4a-4e.
+8. Touch: `getTouchEvent 0x22e24` + `readyTouchPress 0x22d60` (!=0 →
+   return) @0x3bb50-62; `isTouchInBox 0x22fac(x, y, CX−0x8c, 4, 0x118,
+   0x1e)` @0x3bb76 (re-check gates count ≤ 0x6f y diff ≤ 0xa
+   @0x3bb7e-94). Hit @0x3bb96-c4:
+   - si `*(0x110ae8) > 8` → `setPopupInfo 0x2b334(0, −1, "KEY_STR_2033",
+     0x1b, −1, 0x1b)` ([sp]=−1, [sp+4]=0x1b) @0x3bba8-c0;
+   - si no → `setPopupInfo 0x2b334(0, −1, "KEY_STR_2034", 0x1c, −1,
+     0x1c)` @0x3bbb4-c0;
+   - `(u8)*0x10ede0 = 0` @0x3bbc4. Return.
+
+Semántica: botón/aviso de "mochila" en el HUD del menú in-game: cuando el
+inventario principal se acerca al límite (count ≤ 111 y count−count2
+≤ 10) dibuja una caja parpadeante con icono fijo (bytes marker de
+ITEM_DATA en 0x1be4/0x1be9) y el texto KEY_STR_2032; al tocarlo abre el
+popup 0x1b (KEY_STR_2033 si *(0x110ae8) > 8, si no KEY_STR_2034) y
+limpia 0x10ede0. HIPÓTESIS anotada: los umbrales exactos (0x6f, 0xa, 8)
+dependen del significado de 0x123b48/0x123b49/0x110ae8 (counts y
+capacidad), no verificado contra el flujo de juego.
+
 ## 3. PENDIENTES
 
 1. u202: intención de la fórmula Y de drawUDCursor (`idx>>1` +
@@ -103,3 +152,4 @@ sistema). Semántica: "¿se pidió volver/confirmar?" — 3 estados del word
    — grep en pdc al portear.
 3. u202: frames del atlas baseImg +0x14/+0x58/+0x5c/+0x18 — dump de
    rodata 0x11c7b4 (200 B) al portear el atlas.
+

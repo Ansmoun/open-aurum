@@ -357,45 +357,41 @@ Array base = \*(0x792dc) → 0x11c5ec itemIconImg (28 B, .dynsym #307) — MISMO
 **initItemFunction** (void, .dynsym #391 size 24): `memset (PLT 0x1ad10 → R_ARM_JUMP_SLOT @0x79ee8 memset)(m_anItemGroupTypeData, 0, 20)`.
 Global: 0x11c920 m_anItemGroupTypeData (20 B, .dynsym #2016). Slot GOT 0x79d58 → 0x11c920. Caller: 0x225b8 dentro de initFunction 0x225b0 (PORTADA, mystat.h).
 
-## §8 — handleGameOverUseItem (inicio REAL 0x5a8f6..0x5aacc, 235 hw) — serializador del jugador en saveData — u226 (CERRADO trazado 1:1, sin port)
+## §8 — handleGameOverUseItem (0x4aa30..0x4aac4, 92 hw) — revive con item tras game over — u228 (CERRADO trazado 1:1, sin port)
 
-RE-DELIMITACIÓN: INDEX da 0x5aa30 (G 0x6aa30, 92 hw) pero esa dirección es
-un límite INTERIOR falso — en 0x5aa30 no hay prólogo (r4 sin inicializar,
-arranca con bl). El inicio real es 0x5a8f6 (push {r4,r5,r6,lr};
-r4 = arg) y el fin real 0x5aacc (pop {r4,r5,r6,pc}); 0x5aae8 (dialogTouch,
-INDEX) es la función siguiente (0x5aace es un helper sin nombre). Caller
-ÚNICO (blsweep 0x5a8f6): saveData 0x4cfb8 (G 0x5cfb8, PORTADA zone.h) bl
-@0x4cff2 — es el volcado del struct del JUGADOR dentro del guardado. Pese
-al nombre de INDEX, NO toca game-over ni useItem: escribe el struct campo
-a campo al stream de datos.
+CORRECCIÓN u226: la unidad u226 trazó por error la dirección GHIDRA
+0x5aa30 como si fuera ELF y atribuyó a handleGameOverUseItem la función
+ELF 0x5a8f6..0x5aacc, que en realidad es writeDataUnit (ya ENTENDIDO,
+contract_unidades §5) — su trazado serializador sigue siendo válido como
+corroboración de aquella sección. Esta §8 es la función verdadera
+(INDEX/ELF 0x4aa30; la dirección G 0x5aa30 de INDEX es ELF+0x10000).
 
-Orden exacto de escritura (todas PORTADA/ENTENDIDAS: writeDataShort
-0x49428 con r2=0, writeDataByte 0x49404, writeDataInt 0x49470,
-writeDataBuff 0x577bc = contract_combate §10.3):
+Caller ÚNICO (blsweep): gamePlayingPaint 0x55f80 (G 0x65f80) bl @0x564d2.
+GOT: r4 = 0x79eb4. Slots: 0x79318→0x11181c (raíz), 0x7931c→0x10fee0,
+0x79320→0x11bba8, 0x79508→0xbe2d6 (map_data var, ver u142),
+0x79324→0x110efe (currentFieldMap). Cadena "KEY_STR_2010" @0x76ff6.
 
-1. writeDataShort: (s16)[r4+2], (s16)[r4+4] @0x5a8fa-906.
-2. writeDataByte: (s8)[r4+6], (s8)[r4+7] @0x5a90a-916.
-3. writeDataShort: (s16)[r4+8] @0x5a91e.
-4. writeDataByte ×8: (s8)[r4+0xa..0x11] @0x5a922-95e.
-5. writeDataInt ×4: [r4+0x1c], [r4+0x20], [r4+0x24], [r4+0x28]
-   @0x5a962-976.
-6. writeDataByte ×3: (s8)[r4+0x2c..0x2e] @0x5a97a-98e.
-7. writeDataShort: (s16)[r4+0x30] @0x5a994.
-8. writeDataShort ×10: (s16)[r4+0x6e..0x80] (pares, 0x6e/70/72/74/76/78/
-   7a/7c/7e/80) @0x5a99a-aa0e.
-9. writeDataByte ×3: (s8)[r4+0x82..0x84] @0x5aa12-26.
-10. writeDataInt ×2: [r4+0x88], [r4+0x8c] @0x5aa2a-3a.
-11. writeDataShort ×3: (s16)[r4+0x90], [r4+0x92], [r4+0x94] @0x5aa44-5e.
-12. writeDataByte ×2: (s8)[r4+0x96], (s8)[r4+0x97] @0x5aa62-6e.
-13. writeDataInt ×2: [r4+0xc0], [r4+0xc4] @0x5aa76-82.
-14. writeDataBuff ×11: r4 + 0xdc + 12*i, i = 0..0xa @0x5aa86-9a
-    (loop muls r0 = 12*i).
-15. writeDataBuff ×6: r4 + 0x160 + 12*i, i = 0..5 @0x5aa9c-b2 (offset
-    0x61+0xff = 0x160).
-16. writeDataBuff ×4: r4 + 0x1a8 + 12*i, i = 0..3 @0x5aab4-cc (offset
-    0xa9+0xff = 0x1a8). Return.
+1. `r0 = searchItemFromInven 0x6295c(0x310)` @0x4aa3a — busca el item
+   0x310 (el item de revivir). Si 0 (no lo tiene) @0x4aa42-5c:
+   `setPopupInfo 0x2b334(0, −1, "KEY_STR_2010", 0xf03300, −1, 4)`
+   ([sp]=−1, [sp+4]=4; popup rojo) + `setPopupNextStepType 0x277d8(0x12)`
+   + epilogo `play 0x58a20(0x1b, 0)`. Return.
+2. Si lo tiene: `removeItemFromInven 0x6301c((s16)[ret+0], 1)` @0x4aa64
+   — lo consume.
+3. raiz = *(0x11181c) @0x4aa6e; `[raiz+0x1c] = [raiz+0x20]` @0x4aa72;
+   `[raiz+0x24] = [raiz+0x28]` @0x4aa76 (restaura 2 pares de campos del
+   líder); `setUnitStatus 0x58df0(raiz)` @0x4aa78 (PORTADA).
+4. `(u8)[raiz+0x98] = 0xff` @0x4aa84; `(u8)*(0x10fee0) = 0x12`
+   @0x4aa8c; `*(0x11bba8) = 0x1e` @0x4aa94 (timer 30).
+5. `setGamePlayStatus 0x22850(2)` @0x4aa96 (PORTADA) +
+   `setGameStatusGamePlaying 0x4a8c4(1)` @0x4aa9c (PORTADA) — vuelve al
+   juego.
+6. Música de mapa: `r0 = (s16)[0xbe2d6 + 0x24*(s16)*(0x110efe) + 0x12]`
+   @0x4aaa0-b4; `play 0x58a20(r0, 1)` @0x4aab8; epilogo `play(0x1b, 0)`
+   @0x4aac0. Return.
 
-Total: 17 shorts + 16 bytes + 8 ints + 21 buffs de 12 B = 35 escalares +
-252 B de buffs. Los tres bloques de buffs (0xdc×11, 0x160×6, 0x1a8×4)
-son la familia que writeDataBuff (u160) serializa. Sin globals, sin
-switch: secuencia lineal de stores al stream.
+Semántica: en el popup de game over, si el jugador posee el item 0x310,
+se consume, se restauran los campos 0x1c/0x24 del líder (copiados desde
+0x20/0x28), se marcan estado (0x10fee0=0x12) y timer (0x11bba8=30) y se
+regresa al campo con la música del mapa; si no, popup rojo KEY_STR_2010
+con next-step 0x12.

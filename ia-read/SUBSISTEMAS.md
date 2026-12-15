@@ -38,7 +38,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 13 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
-| LOOP PRINCIPAL/JUEGO | 40 | 27 | 13 | 0 | 0 |
+| LOOP PRINCIPAL/JUEGO | 40 | 27 | 12 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
 | AUDIO/VIBRACION | 25 | 11 | 12 | 0 | 0 |
 | TEXTO/FUENTE | 17 | 9 | 7 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **112** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **111** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -554,7 +554,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4bf40 | 0x5bf40 | `getSimpleInfo` | ENTENDIDO | contract_inventario §7 (u196: return &m_stSimpleInfo 0x11019c via slot 0x79a74, UNA deref; caller drawSimpleInfoAni 0x4bf4e) |
 | 0x630d4 | 0x730d4 | `getSortIndex` | PORTADA | question.c, question.h |
 | 0x63894 | 0x73894 | `getWeaponItemType` | PORTADA | inventory.c, item.c, item.h |
-| 0x4aa30 | 0x5aa30 | `handleGameOverUseItem` | ENTENDIDO | contract_save §8 (u226: RE-DELIMITADO — límite INDEX 0x5aa30 falso (sin prólogo); real 0x5a8f6..0x5aacc 235 hw; serializador del struct del JUGADOR llamado SOLO por saveData 0x4cfb8 bl @0x4cff2; secuencia lineal writeDataShort/Byte/Int (17s+16b+8i) + writeDataBuff ×21 (bloques 0xdc×11, 0x160×6, 0x1a8×4, records 12 B); NO toca game-over/useItem pese al nombre) |
+| 0x4aa30 | 0x5aa30 | `handleGameOverUseItem` | ENTENDIDO | contract_save §8 (u228, corrige u226 que trazó la dirección G por error: la función ELF 0x5a8f6 era writeDataUnit, ya ENTENDIDA; real 0x4aa30..0x4aac4 92 hw: revive con item — searchItemFromInven(0x310), si falta popup rojo KEY_STR_2010 + setPopupNextStepType(0x12); si hay removeItemFromInven(id,1), [raiz+0x1c]=[raiz+0x20], [raiz+0x24]=[raiz+0x28], setUnitStatus, [raiz+0x98]=0xff, *(0x10fee0)=0x12, *(0x11bba8)=0x1e, setGamePlayStatus(2)+setGameStatusGamePlaying(1)+play(música mapa 0xbe2d6+0x24*currentFieldMap+0x12); caller gamePlayingPaint 0x55f80 bl @0x564d2) |
 | 0x6263c | 0x7263c | `initItemFunction` | ENTENDIDO | contract_save §7 (u195: memset(PLT 0x1ad10) de m_anItemGroupTypeData 0x11c920 20 B; caller initFunction 0x225b0 @0x225b8) |
 | 0x64fdc | 0x74fdc | `isCardAll` | ENTENDIDO | contract_items §5 (u222: 99 records de tabla 0x120646 stride 0x6a, todos (s16)+0 >= 0; callers checkEvent x2) |
 | 0x65144 | 0x75144 | `itemCountPlusIdx` | PORTADA | inventory.c, inventory.h |
@@ -893,7 +893,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x61964 | 0x71964 | `drawGameUIWidthBox` | PORTADA | grp.c, grp.h, mainmenu.h … |
 | 0x6084c | 0x7084c | `drawImageNumber` | PORTADA | kill.h |
 | 0x2797c | 0x3797c | `drawImagePopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
-| 0x3ba68 | 0x4ba68 | `drawInGameBagButton` | ENTENDIDO (nombre DUDOSO) | contract_combate §24 (u227: RE-DELIMITADO — límite INDEX 0x4ba68 falso; real 0x4ba0c..0x4bb2c 144 hw; NO dibuja: registra disparo de granada en estado 0x10feec, one-shot por gate [0]; pos inicial = (u16)(u[0x92/0x94]−0x14), paso 0x90*dx/dy de la tabla 0x7d8c0 + getfluctuantNumber(0x12); retorno SIEMPRE 1 → caller hitWeaponAttack 0x5340c bl @0x535de hace setShake(4,4) = el par shoot_grenade+set_shake del port; arg r1 ignorado, path A muerto) |
+| 0x3ba68 | 0x4ba68 | `drawInGameBagButton` | ENTENDIDO | contract_hud §4 (u228, corrige u227 que trazó la dirección G por error: la función ELF 0x4ba0c era shootGrenade, PORTADA; real 0x3ba68..0x3bc16 216 hw: botón de aviso de mochila en gameMenuPaint 0x420b8 bl @0x4226c — gates count 0x123b48 ≤ 0x6f y count−0x123b49 ≤ 0xa; caja parpadeante 280×26 (alpha diente de sierra 0x14*q, q=*(0x1ea100)/12) + icono 18×18 (itemIconImg[ITEM_DATA[0x1be9]], off 0x12*ITEM_DATA[0x1be4]) + KEY_STR_2032; gate *(0x10edd8)==0; touch → setPopupInfo(0,−1,KEY_STR_2033 si *(0x110ae8)>8 si no KEY_STR_2034, 0x1b/0x1c) + *0x10ede0=0) |
 | 0x3d2bc | 0x4d2bc | `drawKeyInfo` | PORTADA | minimap.h |
 | 0x60aa8 | 0x70aa8 | `drawLeftArrow` | ENTENDIDO | contract_hud §1.1 (u202): wrapper DrawSubImage(x,y,(0xf,0xd)|mode?+(0x10,0xe), baseImg+0x14|0x58, 0,0, arg2, 1); 4 callers (0x1e358/0x1f8c6/0x2064e/0x3f1c0) |
 | 0x27910 | 0x37910 | `drawMutiBoxPopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
@@ -957,7 +957,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4fe0c | 0x5fe0c | `virtualPad4iPadTouch` | FALTANTE | — |
 | 0x4f8f0 | 0x5f8f0 | `virtualPadTouch` | FALTANTE | — |
 
-### LOOP PRINCIPAL/JUEGO — 40 funciones (portadas 27, faltantes 13, entendidas sin port 0)
+### LOOP PRINCIPAL/JUEGO — 40 funciones (portadas 27, faltantes 12, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -993,7 +993,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x23e78 | 0x33e78 | `setDrawLimit` | PORTADA | camera.c, camera.h, main.c … |
 | 0x4f0a0 | 0x5f0a0 | `setGameSpeed` | FALTANTE | — |
 | 0x61d9c | 0x71d9c | `setProcessTime` | PORTADA | boot.c |
-| 0x27c00 | 0x37c00 | `setProcessingCounter` | FALTANTE | — |
+| 0x27c00 | 0x37c00 | `setProcessingCounter` | ENTENDIDO | contract_items §7.3 (u228: 8 hw `*(*(0x795e0))=r0` → escribe 0x10eb10; 2 callers: drawMakingItemPopup @0x2bb66 reset 0 tras frame 29 → ciclo CADA 30 frames, y handleItemInvenPopup @0x3e722) |
 | 0x27c10 | 0x37c10 | `setProcessingType` | PORTADA | popup.c, popup.h |
 | 0x22934 | 0x32934 | `startGameInit` | PORTADA | boot.c, boot.h |
 | 0x230d8 | 0x330d8 | `updateGame` | PORTADA | boot.h, rayapp.c |

@@ -1942,58 +1942,20 @@ ajustar al trazado.
   0x479c4..0x479dc. Pseudocódigo PDC 107440..107490 (warKeyFire),
   112915..112932 (resetCombo), 112836..112844 (setCombo).
 
-## 24. fn_0x4ba0c (INDEX "drawInGameBagButton" — nombre DUDOSO, límite falso) — registro de disparo de granada/proyectil — u227 (CERRADO trazado 1:1, sin port)
+## 24. shootGrenade 0x4ba0c..0x4bb2c — corroboración de trazado — u227 (PORTADA; corrección de atribución)
 
-RE-DELIMITACIÓN: INDEX da 0x4ba68 (G 0x4ba68... G 0x5ba68, 216 hw) pero es
-un límite INTERIOR falso (sin prólogo; blsweep 0x4ba68 = 0 callers). Inicio
-real 0x4ba0c (push {r4-r7,lr}), fin real 0x4bb2c (pop, 144 hw). Caller
-ÚNICO (blsweep 0x4ba0c): hitWeaponAttack 0x5340c (PORTADA) bl @0x535de.
-Pese al nombre de INDEX, NO dibuja nada: REGISTRA un disparo (granada) en
-el estado 0x10feec y devuelve 1; el caller responde con setShake(4,4) —
-exactamente el par `env->shoot_grenade(...)` + `set_shake(4,4)` que el port
-ya modelo en combat.c (hitWeaponAttack, rama mode==2). El nombre INDEX se
-conserva en la fila por trazabilidad, marcado como dudoso.
-
-Firma ASM: fn(r0 = unidad que dispara, r1 = (s8)*(0x7d024) — IGNORADO, el
-callee machaca r1 en 0x4ba1c, r2 = ptr de proyectil/arma (se guarda en
-record+0x18)). Retorno: SIEMPRE 1 (única salida 0x4bb28-2c; el chequeo
-r0!=0 del caller @0x535e2 es defensivo).
-
-Estado: struct en *(GOT 0x799ac) = 0x10feec. Tabla de direcciones:
-*(GOT 0x79490) = 0x7d8c0 (pares s8 dx/dy por dir, la misma del boomerang,
-ver globals 0x79490). Raíz = *(GOT 0x79318) = 0x11181c.
-
-Flujo (r6 = 0x10feec):
-1. Loop head @0x4ba28: si (u8)[r6] != 0 (gate ya activo) → salta directo
-   al avance @0x4bb14 (no-op) y EXIT(1) — el registro es ONE-SHOT: solo el
-   primer call con gate 0 ejecuta el cuerpo; los siguientes no hacen nada
-   (algo externo debe limpiar [r6]; HIPÓTESIS: el updater del vuelo del
-   proyectil, no localizado en esta unidad).
-2. Cuerpo (gate 0): r5 = r6 + 0x24*i (i = [sp+4], solo i=0 ejecuta);
-   `[r5+0x20] = raiz` @0x4ba46; `(s8)[r6+3] = (s8)[raiz+0x97]` @0x4ba4a-c
-   (dirección de la unidad); `[r6+6] = (u16)(x − 0x14)` con x =
-   (u16)[raiz+0x92] @0x4ba52-6; `[state+8] = (u16)(y − 0x14)` con y =
-   (u16)[raiz+0x94] @0x4ba5e-68 (posición inicial retrasada 20 px).
-3. Trayectoria (via viva, path B @0x4ba8e; el path A 0x4ba6e-8c es CÓDIGO
-   MUERTO en este flujo — requiere (u8)[r6] != 0 que el loop head ya
-   habría desviado): `[r5+0x1c] = unidad` @0x4ba94;
-   dx = (s8)tbl[2*dir], dy = (s8)tbl[2*dir+1] (ldrsb @0x4baa2/baca);
-   `[state+0xa] = (u16)(x + 0x90*dx + getfluctuantNumber(0x12))`
-   @0x4baa6-bc; `[state+0xc] = (u16)(y + 0x90*dy +
-   getfluctuantNumber(0x12))` @0x4bac4-e8 — paso de 144 px en la
-   dirección de la unidad con jitter ±(1..18) (getfluctuantNumber 0x6bbd4
-   = rand_sim, ver u198).
-4. Campos de estado @0x4baea-f6: [r6+0] = 1 (gate ON), [r6+2] = 3,
-   [r6+4] = [r6+5] = 0xa, [r6+1] = 0, [r6+0x16] = 1; `[r6+0x18] = arg2`
-   @0x4bb00.
-5. Volcado al record @0x4bb02-10: `[state+0xe] = (u16)[r6+6]` (x0),
-   `[r5+0x12] = x0`, `[r5+0x10] = [r5+0x14] = (u16)[state+8]` (y0).
-   Avance @0x4bb14-26: [sp] += 0x24, [sp+4] += 0x24; EXIT cuando
-   [sp+4] == 0x48 (2 registros B de 0x24 en +0x0/+0x24; array A de
-   0x24 en +0xe).
-
-Quirks: retorno constante 1; arg r1 ignorado; path A muerto; gate
-one-shot sin reset visible en esta unidad (hipótesis anotada).
+CORRECCIÓN u227: la unidad u227 trazó por error la dirección GHIDRA
+0x4ba68 como ELF. La función ELF 0x4ba0c..0x4bb2c documentada ahí es
+shootGrenade (PORTADA combat.h), NO drawInGameBagButton. El trazado y el
+análisis son válidos y REFUERZAN el port existente: firma
+fn(unidad, (s8)*(0x7d024) [IGNORADO], ptr_proyectil), retorno SIEMPRE 1,
+estado one-shot en *(GOT 0x799ac) = 0x10feec (gate +0, dir +3 desde
+[raiz+0x97], pos inicial (u16)([raiz+0x92/0x94] − 0x14), paso 0x90*dx/dy
+de la tabla 0x7d8c0 + getfluctuantNumber(0x12), records B 0x24 en +0x0/
++0x24, array A en +0xe, [0x18]=arg2), path A 0x4ba6e-8c código muerto,
+caller hitWeaponAttack 0x5340c bl @0x535de → setShake(4,4) = el par
+env->shoot_grenade + set_shake(4,4) del port. Ver docs/globals.md 0x10feec.
+drawInGameBagButton real: ver contract_hud §4 (u228).
 
 ## 20. PENDIENTES
 

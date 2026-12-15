@@ -495,9 +495,44 @@ sin conflicto de contenido). Unidades cerradas:
   0x10ea58/0x10eb10 al cerrar el popup vive fuera de esta función.
   SUBSISTEMAS ITEMS faltantes 4 -> 3 (TOTAL FALTANTE 115 -> 114).
 
-Siguiente: ITEMS 3 (drawItemSimpleInfo 331, drawProcessItem 432,
-handleGameOverUseItem — boundary INDEX dudosa, re-delimitar);
-INPUT/LOOP 13; QUICKSLOTS 10.
+- u228 setProcessingCounter 0x27c00 + handleGameOverUseItem 0x4aa30 +
+  drawInGameBagButton 0x3ba68 — contract_items §7.3, contract_save §8,
+  contract_hud §4, CERRADOS 1:1. **CORRECCIÓN de u226/u227 (lección
+  innegociable): ambas unidades trazaron la dirección GHIDRA (col 2 de
+  SUBSISTEMAS / valor INDEX) como si fuera ELF** — u226 (commit a1d94fe)
+  trazó ELF 0x5a8f6 que es writeDataUnit (ya ENTENDIDA, contract_unidades
+  §5) creyendo que era handleGameOverUseItem; u227 (commit 7fe77f3) trazó
+  ELF 0x4ba0c que es shootGrenade (PORTADA combat.h) creyendo que era
+  drawInGameBagButton. El trazado publicado era válido pero la atribución
+  era errónea; docs reescritos y filas SUBSISTEMAS corregidas. Regla
+  reforzada: el INDEX de SUBSISTEMAS es ELF+0x10000; ELF = INDEX −
+  0x10000; verificar SIEMPRE el prologue contra el nombre esperado.
+  Contenido real cerrado: (1) setProcessingCounter 0x27c00..0x27c0e (8
+  hw: r3 = *(0x795e0); *r3 = r0 → escribe 0x10eb10); 2 callers
+  drawMakingItemPopup @0x2bb66 (reset 0 tras frame 29 → el craft cicla
+  CADA 30 frames, corrige la hipótesis de u224) y handleItemInvenPopup
+  @0x3e722. (2) handleGameOverUseItem 0x4aa30..0x4aac4 (92 hw): revive
+  con item 0x310 tras game over — searchItemFromInven(0x310); sin item →
+  popup rojo KEY_STR_2010 @0x76ff6 + setPopupNextStepType(0x12); con item
+  → removeItemFromInven((s16)[ret],1), [raiz+0x1c]=[raiz+0x20],
+  [raiz+0x24]=[raiz+0x28], setUnitStatus(raiz), [raiz+0x98]=0xff,
+  *(0x10fee0)=0x12, *(0x11bba8)=0x1e, setGamePlayStatus(2),
+  setGameStatusGamePlaying(1), play(música mapa 0xbe2d6+0x24*curMap+0x12)
+  + play(0x1b,0). Caller ÚNICO gamePlayingPaint 0x55f80 bl @0x564d2. (3)
+  drawInGameBagButton 0x3ba68..0x3bc16 (216 hw): botón de aviso de
+  mochila en gameMenuPaint 0x420b8 bl @0x4226c — gates (s8)*0x123b48 >
+  0x6f y count−(s8)*0x123b49 > 0xa; caja parpadeante (CX−0x8c, 4,
+  0x118, 0x1a) con alpha diente de sierra 0x14*q, q=*(0x1ea100)/12
+  (idivmod @0x3bb56); icono itemIconImg[ITEM_DATA[0x1be9]] 18×18 +
+  KEY_STR_2032; gate *(0x10edd8)==0; touch → setPopupInfo(0,−1,
+  KEY_STR_2033 si *(0x110ae8)>8 si no KEY_STR_2034, 0x1b/0x1c) +
+  *(0x10ede0)=0. Globals actualizadas: 0x10eb10 (writer resuelto),
+  0x10fee0, 0x11bba8, 0x1ea100, 0x110ae8, 0x10edd8, 0x10ede0, 0x10feec
+  (shootGrenade citada).
+  SUBSISTEMAS: LOOP 13 -> 12, TOTAL FALTANTE 112 -> 111.
+
+Siguiente: ITEMS 2 (drawItemSimpleInfo 0x2e0ec 1150 hw, drawProcessItem
+0x39e24 1222 hw — grandes); INPUT/LOOP 12; QUICKSLOTS 10 (pequeños).
 
 ---
 

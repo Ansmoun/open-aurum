@@ -4,6 +4,23 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u282 (2026-12-15, sesion 3) — [C05] bloque 5: checkQuickSlotItem + QUIRK corregido
+
+Portado checkQuickSlotItem 0x299a4 (contract_hud §17.0, cola quick slots
+de los FALTANTES) como `inven_check_quickslot_item(id, quickslot)` en
+port/src/inventory.c (quickSlot 0x10ff9e = inven_copy_tab inyectado como
+param). **CORRECCIÓN a §17.0**: la rama skill TAMBIÉN devuelve 1, no el
+id — el return @0x299de es `adds r0,r2,#0` con r2=(s8)rec[0]=1; el id
+queda en r1 y no se propaga (el contrato anterior decía "skill devuelve
+el id"; callers solo distinguen !=0, sin impacto). Asm re-verificado
+capstone. Golden tests/quickslot_test.py: 826 checks OK (matriz
+sistemática tipos×valores + 300 aleatorios). Suite verde (make 0
+warnings, equipgrp 3348, invenhelper 4024, itemlevel 338, item_set 905,
+inventory 908, drop 58, rayapp syntax-check 0). NOTA: 0x299e6 NO es
+"countQuickSlotSameType" — es el dispatcher de estado grande del HUD
+(leí inGameStatus y salta a 12 ramas); se necesita nombre real de
+símbolo antes de tocarlo.
+
 ## u281 (2026-12-15, sesion 3) — [C05] bloque 4b equip-group + equiplimitvalue
 
 Portados checkEquipGroupTypeItem 0x5d0c0, checkRighthand/LeftHand

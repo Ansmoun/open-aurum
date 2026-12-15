@@ -490,3 +490,24 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
   kinds (incluye req==9 y wrap s16).
 - Suite: make all (0 warnings) + inventory 908 + invenhelper 4024 +
   itemlevel 338 + zone 20 verde.
+
+## §9 Bloque 5 — checkQuickSlotItem 0x299a4 portado + golden (u282)
+
+- **checkQuickSlotItem 0x299a4** (contract_hud §17.0, cola quick slots de
+  los FALTANTES) -> `inven_check_quickslot_item(id, quickslot)` en
+  port/src/inventory.c. Scan 8 records ×0xa de quickSlot (0x10ff9e =
+  inven_copy_tab; inyectado como param): (u8)rec[0]==0 (item) y
+  (s16)rec[2]==id -> 1; (s8)rec[0]==1 (skill) y (s16)rec[2]==id -> 1;
+  tipos 2/3 ignorados; sin match -> 0.
+- **CORRECCIÓN a §17.0**: el QUIRK anterior ("skill devuelve el id") era
+  incorrecto. El return de la rama skill es `adds r0,r2,#0` @0x299de con
+  r2 = (s8)rec[0] = 1 (el id queda en r1 @0x299ca y no se propaga).
+  Item y skill devuelven 1; sin impacto en callers (solo !=0).
+  Asm re-verificado insn-a-insn con capstone.
+- Golden: tests/quickslot_golden.c + quickslot_test.py, 826 checks OK
+  (matriz sistemática t∈{0,1,2,3,0x7f,0x80,0xff} × v × id + casos de
+  doble match + 300 aleatorios con semilla 282).
+- NOTA: 0x299e6 no es "countQuickSlotSameType" (apunte de sesión anterior
+  erróneo): es el dispatcher de estado del HUD (lee inGameStatus 0x10ea41
+  via GOT 0xfffff5f0→base 0x10eaae y salta a ~12 ramas). No tocarlo sin
+  nombre de símbolo real.

@@ -5885,3 +5885,27 @@ Verificación cruzada doc↔port del resto del sistema de efectos:
 effectstate.c (total_frame como tabla, weapon_effect_idx, skip entries)
 y skill.c (records 0x2c, eo[8] sentinel) — todo CONFORME con
 §36.71/§36.72; sin divergencias.
+
+### §36.77 — U-F0.118 [C04→ALFA] (2026-12-15, B-F1, rev. 109): verificación cruzada grp.c vs §36.67/§36.68 — 2 divergencias detectadas (zona ALFA, no toco)
+
+grp.c es de agent-alfa (commits 32c81b9/5000834/...). Verificación
+doc↔port de la familia de cajas:
+
+1. **grp_fill_box (rayapp.c:1689 → grp.c:169)**: mode 1 = helper
+   0x68f9e EXACTO (3 fills idénticos §36.67) ✓; **modes 2/3 NO
+   implementados** — caen al `else` = fill entero. Binario: mode 2 =
+   fill biselado 2px (0x6906c, 5 franjas), mode 3 = borde inset inline
+   (§36.64). Impacto actual: los callers reales de render usan modes
+   0/1 (boot.c, screenfx.c); los callers con mode 2 (questbookui.c:311/
+   323/329, shop) van por hooks de test que sólo loguean — cuando el
+   questbook/shop se rendericen de verdad, DIVERGIRÁN (falta el bisel).
+2. **grp_draw_box (grp.c:184)**: sin parámetro mode (binario GRP_DrawBox
+   0x69468 tiene jt 0..3: GL_DrawRect / borde / cortado 1px / cortado
+   2px) y dibuja top/bottom de ancho completo (x, w, 1) + laterales de
+   alto completo — el binario usa helper 0x68f50 con top/bottom INSET
+   (x+1, w−2, 1), dejando los 4 píxeles de esquina SIN pintar.
+   Divergencia visual en las esquinas.
+3. Firma (x, y, w, h, align, mode) y cierre GRP_SetAlpha(0xff): ✓
+   conformes ([sp+0x50]/[sp+0x54] del binario).
+
+Flaggado al canal para ALFA; yo no toco grp.c (no es mi lane).

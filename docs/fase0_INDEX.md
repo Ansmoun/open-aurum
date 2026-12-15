@@ -1048,3 +1048,10 @@ EOF
   efectos/partículas; port CONFORME sin cambios; resto del sistema de
   efectos verificado contra port (effectstate.c, skill.c) sin
   divergencias.
+
+## Rev. 109 (2026-12-15, B-F1) — U-F0.118: verificación grp.c (divergencias para ALFA)
+
+- U-F0.118 (BRAVO): §36.77 — grp.c: mode 1 de FillBox exacto ✓, modes
+  2/3 sin implementar (caen a fill entero; impactará questbook/shop
+  reales); DrawBox sin jt de modos y sin inset de esquinas (binario
+  0x68f50 deja esquinas vacías); flaggado a ALFA, sin tocar su zona.

@@ -444,9 +444,28 @@ sin conflicto de contenido). Unidades cerradas:
   Globals nuevas: 0x120646 (tabla cards), count raiz+0x90.
   SUBSISTEMAS ITEMS faltantes 9 -> 6 (TOTAL FALTANTE 120 -> 117).
 
-Siguiente: ITEMS 6 (handleGameOverUseItem 36, stripItem 49,
-drawSimpleInfoAni 39, drawMakingItemPopup 85, drawItemSimpleInfo 331,
-drawProcessItem 432); INPUT/LOOP 13; QUICKSLOTS 10.
+- u223 stripItem 0x5f9b8..0x5fa62 + drawSimpleInfoAni 0x4bf4c..0x4bfca —
+  contract_items §6, CERRADOS 1:1. stripItem(unit, slot): guards slot>=0 y
+  (s16)[0x11e872+0x6a*slot] >= 0; switch (u8)(slot−1) <= 5 vía
+  __gnu_thumb1_case_uqi 0x6e990 (helper trazado 0x6e990..0x6e9a2, target =
+  base + 2·off; tabla u8 @0x5f9da): slot1→freeMyHelmet, slot3→freeMySword,
+  slot4→freeMyShield, slot6→changeArmor(0) + FALLTHROUGH
+  changeRighthand/Lefthand/Boots/Etclayer(0) (desequipa 5), slots 2/5 y
+  default SIN handler; tramo común getCharSetType → changeHead/changeBody/
+  changeSetAnim con tabla *(GOT 0x79970) = g110024 (records 8 B) +
+  currentWeaponType → g11c448 (GOT 0x799a0) + resetMyStat. Callers (4):
+  runResult @0x3741a, handlePressButton @0x44962, wearItem @0x5fc1c,
+  wearItemWithData @0x665f2. drawSimpleInfoAni: banner de getSimpleInfo
+  (timer +0x40): espera 30 frames sin draw, luego fade-in (alpha
+  0x32·t clamp 0x64, offset tabla rodata 0x77840+0x2e, y = 0x41−byte/2),
+  drawGameUIWidthBox + GRP_SetColor(0xefddb1) + GRP_SetAlpha +
+  GL_DrawString(s, screen_a, 0x41, 4); decrementa timer siempre. Caller
+  ÚNICO drawWarStat @0x4c70e.
+  SUBSISTEMAS ITEMS faltantes 6 -> 4 (TOTAL FALTANTE 117 -> 115).
+
+Siguiente: ITEMS 4 (drawMakingItemPopup 85, drawItemSimpleInfo 331,
+drawProcessItem 432, handleGameOverUseItem — boundary INDEX dudosa,
+re-delimitar); INPUT/LOOP 13; QUICKSLOTS 10.
 
 ---
 

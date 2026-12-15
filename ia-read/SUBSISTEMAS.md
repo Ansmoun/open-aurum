@@ -30,7 +30,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BUFFS | 27 | 11 | 4 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 1 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 1 | 0 | 0 |
-| ITEMS (DB/INTERFAZ) | 54 | 28 | 6 | 0 | 0 |
+| ITEMS (DB/INTERFAZ) | 54 | 28 | 4 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **117** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **115** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -515,7 +515,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x56f88 | 0x66f88 | `updateUnitMovingForward` | PORTADA | skill.c, skill.h, main.c, unitpool.c |
 | 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | ENTENDIDO | contract_unidades §5 |
 
-### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 6, entendidas sin port 12)
+### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 4, entendidas sin port 12)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -532,7 +532,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2f318 | 0x3f318 | `drawItemSimpleInfoUsingItemId` | PORTADA | main.c, shop.c, shop.h |
 | 0x2ba70 | 0x3ba70 | `drawMakingItemPopup` | FALTANTE | — |
 | 0x39e24 | 0x49e24 | `drawProcessItem` | FALTANTE | — |
-| 0x4bf4c | 0x5bf4c | `drawSimpleInfoAni` | FALTANTE | — |
+| 0x4bf4c | 0x5bf4c | `drawSimpleInfoAni` | ENTENDIDO | contract_items §6 (u223: banner getSimpleInfo; espera 30 frames, fade-in 0x32*t<=0x64, tabla rodata 0x77840+0x2e; drawGameUIWidthBox+GL_DrawString; caller drawWarStat) |
 | 0x605c0 | 0x705c0 | `freeItemIconImgs` | ENTENDIDO | contract_save §7 (u195: libera itemIconImg[0..6] con GL_DestroyTexture 0x6cc84 + g_nFreeMemory 0x10670c=0 via slot 0x79458; caller freeAllImgs 0x606c6) |
 | 0x65964 | 0x75964 | `gatherOverlapItem` | PORTADA (u137: inven_gather_overlap_item en inventory.c; n<=0->return @0x65968-6a; entries=malloc(6*n) blx 0x1acb0 @0x65974 + memset 0xff blx 0x1ad10 @0x65980 (r1=-1 via rsbs @0x65978-7c); fase 1 @0x65984-ce recolecta apilables (b5==0, b5=(s8)ITEM_DATA[id*9+5] via GOT 0x792e0, literal W 0x13948 @0x65a3c) en entries de 6 bytes: idx u16 strh @0x659b2, id @0x659ba, count @0x659c0, r4=(u16)(r4+1) @0x659b6-be; r4==0 -> bl MC_knlFree 0x6bfc4 @0x65a34; fase 2 @0x659d4-a2 DESCENDENTE (r5=0,-6..-6*(r4-1), [sp,#4]=-6*r4 via lsls/subs @0x659da-e0): bl removeItemFromInvenUseIdx 0x62f88 @0x65a02 opera sobre la array de la CATEGORIA del id, no sobre arr; fase 3 @0x65a0c-30 ASCENDENTE: bl putItemToInven 0x65178 @0x65a24 (id,count,0); cola free @0x65a34. Efecto: quita apilables y los re-inserta para fusionarlos) | inventory.c, inventory.h, tests/inven_gov_test.py |
 | 0x2cb90 | 0x3cb90 | `getDrawItemInfoStartY` | ENTENDIDO | contract_ingamemenu §11 (u194: accesor 16 B → \*(0x10eaf8 m_nScrollStartY) via slot 0x79694; callers 0x2d99a/0x2db3a/0x2dc60/0x2dec4/0x2e102/0x2e91c/0x35102) |
@@ -571,7 +571,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x282f8 | 0x382f8 | `setItemSelectIndex` | ENTENDIDO | contract_inventario §3 |
 | 0x28d70 | 0x38d70 | `setSelectIndex` | PORTADA | ingamemenu.c, ingamemenu.h |
 | 0x4bf24 | 0x5bf24 | `setSimpleInfo` | PORTADA | reward.h, unitstatus.c, unitstatus.h … |
-| 0x5f9b8 | 0x6f9b8 | `stripItem` | FALTANTE | — |
+| 0x5f9b8 | 0x6f9b8 | `stripItem` | ENTENDIDO | contract_items §6 (u223: switch slot via case_uqi 0x6e990 tabla 0x5f9da; slots 2/5 sin handler; slot 6 desequipa 5 por fallthrough; refresh charSet+resetMyStat; callers runResult/handlePressButton/wearItem/wearItemWithData) |
 | 0x63150 | 0x73150 | `useItem` | PORTADA (u143: inven_use_item en inventory.c/h, env InvenUseItemEnv con globals inyectables + hooks; switch de 12 casos (0-6/13/14/15/18/20) insn a insn; remocion inven_remove_item_use_idx + popup getLocalizedString/setPopupInfo; espejo tests/inven_usi_test.py 231 checks; golden modo usi en tests/inventory_golden.c; wiring en main.c PENDIENTE) | inventory.c, inventory.h, tests/inventory_golden.c, main.c |
 
 ### INVENTARIO/EQUIPO — 67 funciones (portadas 28, faltantes 12, entendidas sin port 27)

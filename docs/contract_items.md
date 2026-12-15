@@ -283,3 +283,57 @@ creciente (10 → 200) del contador count = *(raiz+0x90) (con wrap −100 si
 
 Globals nuevas: 0x120646 (tabla cards 99×0x6a, via slot 0x79314), count en
 raiz+0x90 (via slot 0x79318 → g11181c).
+
+## 6. stripItem 0x5f9b8 + drawSimpleInfoAni 0x4bf4c — u223 (CERRADO 1:1)
+
+### 6.1 stripItem 0x5f9b8..0x5fa62 (49 halfwords + cola; G 0x6f9b8)
+
+`stripItem(unit, slot)`. Callers (barrido BL, 4): runResult 0x362ec
+@0x3741a, handlePressButton 0x4477c @0x44962, wearItem 0x5fa70 @0x5fc1c,
+wearItemWithData 0x65e0 @0x665f2.
+
+1. Guards: slot (r1) >= 0 y `(s16)[ 0x11e872 + 0x6a*slot ] >= 0`
+   (slot 0x795c0 → tabla DB de items de §1/u218 @0x5f9ca-cе) — el ítem
+   debe existir; si no → return @0x5fa60.
+2. Switch `(u8)(slot−1) <= 5` vía __gnu_thumb1_case_uqi 0x6e990 (bl
+   @0x5f9d6; tabla u8 en 0x5f9da, target = base + 2·off):
+   - slot 1 (off 0x07) → freeMyHelmet 0x58f28(unit) @0x5f9ea.
+   - slot 3 (off 0x20) → freeMySword 0x59030(unit) @0x5fa1c.
+   - slot 4 (off 0x03) → freeMyShield 0x59084(unit) @0x5f9e2.
+   - slot 6 (off 0x0b) → changeArmor 0x59884(unit, 0) @0x5f9f4 y POR
+     FALLTHROUGH changeRighthand 0x598a2(0), changeLefthand 0x598c0(0),
+     changeBoots 0x598de(0), changeEtclayer 0x598fc(0) — desequipa los 5.
+   - slot 2 y slot 5 (off 0x23 ambos) → SIN handler, caen al tramo común
+     (igual que default slot 0/>6: bhi @0x5f9d4).
+3. Tramo común @0x5fa20: `idx = getCharSetType 0x5b19c(unit)`; si >= 0:
+   r7 = *(GOT 0x79970) = **g110024** (tabla charSet, records 8 B) + 8·idx:
+   `changeHead 0x59864(unit, (s8)[r7+2])` @0x5fa38,
+   `changeBody 0x597e4(unit, (s16)[r7+4])` @0x5fa42,
+   `changeSetAnim 0x59804(unit, (s16)[r7+0])` @0x5fa4a; luego
+   `currentWeaponType = (u8)getCurrentWeaponType 0x5b338(unit)` → strb a
+   *(GOT 0x799a0) = **g11c448** @0x5fa58; `resetMyStat 0x5d174(unit)`
+   @0x5fa5c. Return.
+
+Semántica: quita el equipo del slot pedido (liberando texturas de
+sword/shield/helmet o desequipando la ropa), refresca head/body/anim del
+charSet vigente y recalcula stats.
+
+### 6.2 drawSimpleInfoAni 0x4bf4c..0x4bfca (39 halfwords; G 0x5bf4c)
+
+Popup animado de "info simple". Caller ÚNICO (barrido BL): drawWarStat
+0x5bfd4 @0x4c70e.
+
+1. `s = getSimpleInfo 0x5bf40()` → r4 (struct con texto inline y timer
+   int en +0x40). `t = s->[+0x40]`; si <= 0 → return.
+2. Si t > 0x1e (30): `s->[+0x40] -= 1` y return (fase de espera sin draw).
+3. Draw (t <= 30): `byte = (s8)tbl8[t + 0x2e]` @0x77840 (tabla rodata de
+   offsets) @0x4bf70; `y = 0x41 − byte/2` @0x4bf78; alpha r6 = 0xcc, pero
+   si t <= 3 → `r6 = 0x32*t` con clamp ≤ 0x64 @0x4bf7e..86 (fade-in).
+   `drawGameUIWidthBox 0x61964(screen_a − 0x7d, y, t, byte, [sp]=r6)`
+   @0x4bf96 (PORTADA); `GRP_SetColor 0x69228(0xefddb1)` @0x4bfa2;
+   `GRP_SetAlpha 0x69230(r6)` @0x4bfb0 (r6 = 0xff si t > 3 @0x4bfac);
+   `GL_DrawString 0x6c414(s, screen_a, 0x41, 4)` @0x4bfbc.
+4. `s->[+0x40] -= 1` @0x4bfc0 siempre que t > 0.
+
+Semántica: banner de info simple que espera 30 frames y sube/desvanece
+durante 30 más (offset desde tabla 0x77840+0x2e, alpha 0x32·t → 0x64/0xff).

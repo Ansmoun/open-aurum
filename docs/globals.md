@@ -1743,3 +1743,8 @@ sumar los offsets negativos del literal pool de la funcion.
 | 0xf69ad | **u212**: objetivos de side quests (claves KEY_STR_n), stride 0x2d (45 B) indexado por recB[idx][1]; entrada 0 = "KEY_STR_753" (@0x3404a..56/@0x3441a..26). (+1) |
 | 0x10ee04 | **u212**: struct de draw del quest book (.bss, GOT 0x792b8): +0x10 = dato del icono de pagina (GRP_DrawSubImage @0x3451a), +0x98/+0x9c = handles de imagen de assets fijos (GRP_DrawImage @0x34570/0x34582, y = 0x11e, x = 0x1e/0xeb). (+1) |
 | 0xf62d8 | **u212**: cache del env/bridge de localizacion (.data, pool pc-rel @0x1cd88): getLocalizedString 0x1cc74 retorna 0 con __android_log_print(4,...) si es 0 (@0x1cc80..96); el bridge vive en *(GOT 0x791EC) = 0x202620 (.bss). Caché de texto: base *(GOT 0x7921C), contador *(GOT 0x79220), slots de 2048 B (~7, circular) @0x1cd32..60. (+1) |
+| 0x106988 | **u212b**: passCutScene (u8, .bss, GOT 0x794e8): cutSceneKey 0x47244 lo pone a 1 con bKey 0x1066f8 != 0 y keyCode 0x1066f4 == 0x23 (@0x4725c..64); setCutScene (Ghidra) lo reinicia a 0 al inicializar una cutscene (con cutSceneInit 0x106996 = 1, currentCutSceneId 0x106a34, cutSceneDataCount 0x106a30 = 0, cutSceneEffectCounter 0x10698a = -1, y setGameStatusGamePlaying(6)). (+1) |
+| 0x106996 | **u212b**: cutSceneInit (u8, .bss, nombre Ghidra): setCutScene lo pone a 1 al arrancar una cutscene. (+1) |
+| 0x106a34 | **u212b**: currentCutSceneId (u8, .bss, nombre Ghidra): setCutScene escribe el id de la cutscene. (+1) |
+| 0x106a30 | **u212b**: cutSceneDataCount (u8, .bss, nombre Ghidra): setCutScene lo pone a 0. (+1) |
+| 0x10698a | **u212b**: cutSceneEffectCounter (s16, .bss, nombre Ghidra): setCutScene lo pone a -1 (rsbs, halfword). (+1) |

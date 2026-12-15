@@ -265,10 +265,26 @@ sin conflicto de contenido). Unidades cerradas:
   (globals.md). SUBSISTEMAS EVENTOS faltantes 10 -> 7 (TOTAL FALTANTE
   135 -> 132).
 
-Siguiente: EVENTOS restantes 7 (cutSceneKey 0x47244, cutSceneTouch
-0x4720c, dialogTouch 0x4aae8, drawGameUIBaseDialogueBox 0x6131c,
-drawLeftRightQuestionPopup 0x27f50, leftRightQuestionPopupTouch 0x2af78,
-requestPurchase 0x1c8c4); ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10.
+- u212b pareja cutscene skip — contract_events §12, CERRADO 1:1 (verificado
+  además contra pseudocode Ghidra): cutSceneTouch 0x4720c (botón skip
+  isTouchInBox(W−0x4b, 0, 0x4b, 0x23) → pressTouchKeyEvent 0x22f88(0x23))
+  y cutSceneKey 0x47244 (gate *(u8*)0x1066f8 != 0 y *(int*)0x1066f4 == 0x23
+  → *(u8*)0x106988 = 1 = passCutScene, slot 0x794e8). Canal común: el
+  touch sintetiza la tecla vía pressTouchKeyEvent (bKey/keyCode
+  0x1066f8/0x1066f4) y la key la consume al frame siguiente; eventPopupKey
+  usa el mismo canal. passCutScene la reinia setCutScene (Ghidra) junto a
+  cutSceneInit 0x106996, currentCutSceneId 0x106a34, cutSceneDataCount
+  0x106a30, cutSceneEffectCounter 0x10698a (globals.md).
+  **CORRECCIÓN binario-manda**: la fila u128 de SUBSISTEMAS.md atribuía a
+  pressTouchKeyEvent los slots 0x79248→0x1066b4 / 0x7925c→0x10edf1 —
+  error de pc-rel; los reales son 0x79254→0x1066f8 y 0x79258→0x1066f4
+  (elfread + flujo cutscene + pseudocode Ghidra). Fila corregida.
+  SUBSISTEMAS EVENTOS faltantes 7 -> 5 (TOTAL FALTANTE 132 -> 130).
+
+Siguiente: EVENTOS restantes 5 (dialogTouch 0x4aae8,
+drawGameUIBaseDialogueBox 0x6131c, drawLeftRightQuestionPopup 0x27f50,
+leftRightQuestionPopupTouch 0x2af78, requestPurchase 0x1c8c4); ITEMS 14;
+INPUT/LOOP 13; QUICKSLOTS 10.
 
 ---
 

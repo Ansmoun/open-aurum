@@ -685,3 +685,46 @@ getLocalizedString(ptrClave) → ptrTexto (puntero a CACHÉ, no al blob Java).
 6. **r3 de setPopupInfo 0x2b334 = color literal** confirmado de nuevo
    (0xfff9d7 @0x340c2), y [sp] = −1 vía rsbs (@0x34084..86), [sp+4] = 0x17
    — consistente con u208/u210.
+
+## 12. Pareja cutscene: skip por touch y tecla (u212b, 2026-12-15 sesión 2)
+
+cutSceneTouch 0x4720c..0x47244 y cutSceneKey 0x47244..0x47274, despachadas
+por **gamePlayingPaint 0x65f80** (BL @0x666c4 / @0x666c8, blsweep; 1 caller
+cada una). Verificado 1:1 contra pseudocode Ghidra (docs/pseudocode_pdc.txt
+~línea 106570: mismos slots y constantes).
+
+- **cutSceneTouch 0x4720c**: getTouchEvent 0x22e24 + readyTouchPress
+  0x22d60 != 0 → return (@0x4720e..1a); botón skip: isTouchInBox 0x22fac
+  (tx, ty, *0x1ec190 − 0x4b, 0, 0x4b, 0x23) @0x47230 — caja (W−75, 0, 75,
+  35) esquina superior derecha (y = 0 por el r3 residual de
+  readyTouchPress, mismo patrón de reutilización que el QUIRK 5 de §11);
+  hit → pressTouchKeyEvent 0x22f88(0x23) @0x4723a.
+- **cutSceneKey 0x47244**: gate *(u8*)0x1066f8 == 0 → return
+  (@0x4724c..50, slot 0x79254); si *(int*)0x1066f4 == 0x23 (slot 0x79258,
+  @0x47258..5a) → *(u8*)0x106988 = 1 (slot 0x794e8, @0x4725c..64) —
+  **0x106988 = passCutScene** (nombre Ghidra), el flag de saltar cutscene.
+- **Canal común**: pressTouchKeyEvent 0x22f88 (ya PORTADA, popup.h) pone
+  *(u8*)0x1066f8 = 1 y *(int*)0x1066f4 = clave si bKey == 0 — el touch
+  sintetiza la tecla 0x23 y cutSceneKey la consume el frame siguiente.
+  eventPopupKey usa el mismo canal (globals.md 0x1066f4/0x1066f8).
+- **0x106988 (passCutScene)**: la escribe cutSceneKey (skip) y la REINIA a
+  0 **setCutScene** (nombre Ghidra; pseudocode ~línea 36046), que además
+  inicializa el estado de cutscene: cutSceneInit 0x106996 = 1,
+  currentCutSceneId 0x106a34, cutSceneDataCount 0x106a30 = 0,
+  cutSceneEffectCounter 0x10698a = −1 (halfword), y llama
+  setGameStatusGamePlaying(6). Caller de setCutScene: fcn.000267b4 (Ghidra)
+  @+0x2de. Globals 0x106996/0x106a34/0x106a30/0x10698a añadidas a
+  globals.md.
+
+**CORRECCIÓN binario-manda (fila u128 de SUBSISTEMAS.md)**: la nota de
+inGameMenuSetSystemTouch decía que pressTouchKeyEvent escribe "0x79248 →
+0x1066b4 (m_nNoticeLineIndex)" y "0x7925c → 0x10edf1". FALSO: los pools
+pc-rel de pressTouchKeyEvent 0x22f88 (@0x22fa4 = 0x562c6 y @0x22fa8 =
+0x562ba con anclas 0x22f8e/0x22f9e) apuntan a los slots **0x79254 →
+0x1066f8 (bKey)** y **0x79258 → 0x1066f4 (keyCode)**. Evidencia: (1)
+elfread de los slots; (2) el flujo cutSceneTouch → pressTouchKeyEvent(0x23)
+→ cutSceneKey solo funciona con 0x1066f8/0x1066f4; (3) eventPopupKey
+(documentado) gatea sobre 0x1066f8; (4) pseudocode Ghidra de
+pressTouchKeyEvent noma 0x1066f8/0x1066f4. 0x1066b4 es de
+setNoticeIndex/getNoticeIndex (netNoticePopup) y 0x10edf1 (slot 0x7925c) es
+otra global sin relación con este helper.

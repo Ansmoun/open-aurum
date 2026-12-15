@@ -425,7 +425,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x44d50 | 0x54d50 | `drawNormalSizeUnit` | PORTADA | paperdoll.c, paperdoll.h |
 | 0x454b8 | 0x554b8 | `drawScalingUnit` | PORTADA | main.c, paperdoll.c, paperdoll.h … |
 | 0x40adc | 0x50adc | `drawSelectHero` | FALTANTE | adaptacion front-end en rayapp.c @2609; sin port 1:1 |
-| 0x30990 | 0x40990 | `drawStatUpgrade` | FALTANTE | — |
+| 0x30990 | 0x40990 | `drawStatUpgrade` | ENTENDIDO | contract_ingamemenu §9 (u187: trazado 1:1 completo, strings verificados) |
 | 0x5c83c | 0x6c83c | `drawUnit` | PORTADA | camera.h, main.c, paperdoll.c … |
 | 0x46eb8 | 0x56eb8 | `drawUnitHalo` | ENTENDIDO | docs/contract_combate.md §13.2 (u163, sin port) |
 | 0x60730 | 0x70730 | `drawUnitImg` | PORTADA | boss.h, paperdoll.c, paperdoll.h |

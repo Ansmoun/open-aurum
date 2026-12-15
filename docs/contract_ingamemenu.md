@@ -284,3 +284,20 @@ AVISOs:
   real del campo (pulsado / consumido / soltado) no se verifica.
 - **PENDIENTE**: drawInGameMenuCharInfo @0x3fc08 (ELF 0x2fc08) no
   portado (draw-heavy); drawItemIcon sobre ITEM_DATA idem.
+
+## 9. drawStatUpgrade @0x30990 (ELF) — pantalla de reparto de puntos de stat — u187 (CERRADO trazado 1:1, sin port)
+
+`void drawStatUpgrade(void)` (capstone 0x30990..0x30c2e completo, sin case tables; caller: gameMenuPaint 0x421de). CX = \*(0x1ec188), CY = \*(0x1ec184) (GOT base r4 = 0x3099a + lit 0x49518 @0x30c30 = 0x79eb4). Héroe = \*unitIndex (0x11181c, \*[GOT 0x79318]; líder). tmpBuffer = 0x10675c (\*[GOT 0x7922c], verificado).
+
+1. **Caja** (0x309b6): `drawGameUIBox (0x61670)(CX+0xa, CY−0x78, 0xdc, 0xf0, 0, 0)`.
+2. **Título** (0x309ba..0x309d2): `GRP_SetColor (0x69228)(0xf97968)`; `GL_DrawString (0x6c414)("STAT POINT" @0x75edf, CX+0x42, CY−0x5d, 3)`.
+3. **Puntos disponibles** (0x309d6..0x30a00): `GRP_SetColor(0xf1cf0c)`; `sprintf(tmpBuffer, "%d" @0x74e30, *(s32*)(lider + 0xc0))`; `GL_DrawString(tmpBuffer, CX+0xc3, CY−0x5d, 4)`.
+4. **Iconos de punto** (loop 0x30a16..0x30a46): `y = CY−0x43`; while `y != CY+0x55` (paso 0x26, 4 iteraciones): si `*(s32*)(lider+0xc0) > 0` → `GRP_SetScale (0x69240)(3)` + `GRP_DrawImageEX (0x69736)(\*(u32*)(gamePlayingImg (0x11c670) + 0x88), CX+0xaf, y, 0, 0)`.
+5. **Filas de stat** (loop do-while 0x30a58..0x30a92, 4 iteraciones): `GRP_SetScale(3)` + `GRP_DrawSubImageEX (0x69668)(CX+0x2b, CY−0x45 + i*0x26, 0x14, 0x14, img=\*(u32*)(gamePlayingImg + 8 + 0x7c) = \*(gamePlayingImg+0x84), [sp+4] = i*0x14)` — sub-rect y-offset i*0x14 sobre una tira; condición de salida sobre el offset: `while (offset += 0x14) != 0x50` (QUIRK: compara el offset absoluto, no CY).
+6. **Etiquetas** (0x30a94..0x30aea, color blanco 0xffffff): `GL_DrawString("STR" @0x75eea, CX+0x5a, CY−0x42, 0)`; `"DEX" @0x75eee` en CY−0x1c; `"INT" @0x75ef2` en CY+0xa; `"VIT" @0x75ef6` en CY+0x30 (x = CX+0x5a en las 4).
+7. **Valores** (×4, 0x30aee..0x30bd6): por stat: `v2 = (u16)\*heroX2` (heroStr2 0x11c59a / heroDex2 0x11c594 / heroInt2 0x11c58e / heroVit2 0x11c588); `(s16)v2 > 0` → `GRP_SetColor(0xd5d73d)` (amarillo); `== 0` → `GRP_SetColor(0x2c99bd)`; luego `sprintf(tmpBuffer, "%d", (s16)\*heroX)` (heroStr 0x11c59e / heroDex 0x11c598 / heroInt 0x11c592 / heroVit 0x11c58c) + `GL_DrawString(tmpBuffer, CX+0xa0, misma_y_que_la_etiqueta, 2)`.
+8. **Botones** (0x30bda..0x30c28): `img = \*(u32*)(gamePlayingImg + 0xc0)` (0x11c730); `GRP_DrawImage (0x6964a)(img, CX+0x49, CY+0x55, 1, 0)`; `GRP_SetColor(0x443419)`; `GL_DrawString("KEY_STR_2038" @0x75efa, CX+0x49, CY+0x59, 1)`; `GRP_DrawImage(img, CX+0xa7, CY+0x55, 1, 0)`; `GL_DrawString("KEY_STR_2039" @0x75f07, CX+0xa7, CY+0x59, 1)`.
+
+**Global no documentada**: líder+0xc0 = puntos de stat disponibles del héroe (word; ya citado en globals.md fila 0x11181c como "pts"). Strings verificados con elfread: 0x75edf "STAT POINT", 0x74e30 "%d", 0x75eea/0x75eee/0x75ef2/0x75ef6 STR/DEX/INT/VIT, 0x75efa/0x75f07 KEY_STR_2038/2039.
+
+Slots de valores (verificados): heroStr2 \*[0x797a8], heroStr \*[0x795f4], heroDex2 \*[0x797ac], heroDex \*[0x795f8], heroInt2 \*[0x797b0], heroInt \*[0x795fc], heroVit2 \*[0x797b4], heroVit \*[0x79600].

@@ -562,6 +562,19 @@ sin conflicto de contenido). Unidades cerradas:
   @0x7ccc2). globals.md: 0x1062dc y 0x202624 actualizadas.
   SUBSISTEMAS: HUD 13 -> 12, TOTAL FALTANTE 110 -> 109.
 
+- u231 setPressNumberButton 0x27d00 + initUIBaseBox 0x60e90 —
+  contract_hud §5, CERRADOS 1:1. (1) setPressNumberButton: setter puro
+  5 hw, *(GOT 0x795e8) = r0 → global NUEVA 0x10eb08 (botón numérico
+  presionado); 3 callers: networkSendGiftKey @0x1f4fc (OMITIDA red,
+  reset -1), netInputPhoneNumberPopupTouch @0x27d82 (OMITIDA red) y
+  handleItemInvenPopup @0x3ea2a (FALTANTE, reset -1 epílogo); lector de
+  0x10eb08 sin identificar (sin getPressNumberButton en SUBSISTEMAS —
+  pendiente anotado). (2) initUIBaseBox: 9 hw memset(*(GOT 0x79d30) =
+  0x11c8b4, 0, 0x2c) — reset de la struct cfg 9-slice de 44 B (familia
+  contract_events §14.1); caller ÚNICO initFunction 0x225b0 bl @0x22742
+  en la cadena de init.
+  SUBSISTEMAS: HUD 12 -> 10, TOTAL FALTANTE 109 -> 107.
+
 Siguiente: ITEMS 2 (drawItemSimpleInfo 0x2e0ec 1150 hw, drawProcessItem
 0x39e24 1222 hw — grandes); INPUT/LOOP 12; QUICKSLOTS 10 (pequeños).
 

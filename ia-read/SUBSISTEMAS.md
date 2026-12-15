@@ -36,7 +36,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
-| HUD/UI COMUN | 58 | 37 | 12 | 0 | 0 |
+| HUD/UI COMUN | 58 | 37 | 10 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 12 | 0 | 0 |
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 12 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **109** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **107** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -868,7 +868,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67d14 | 0x77d14 | `updateAllParticleObject` | ENTENDIDO | contract_paperdoll.md §8.7 (u198, CERRADO 1:1): doble bucle manual (externo 0x126a44/0x126a48, interno stride 0x28), switch uhi jumptable 0x67d5c, 18 casos trazados (8.7.5) con bloques compartidos (8.7.4: común 0x68b08, órbita 0x680c8 Q10 10°/frame, variantes gate temporal frame>0x14), helpers PRNG corregidos 8.7.3 (0x6baf4=rand_n xorshift128+srand48(time+xorshift)+3x lrand48; 0x6bbd4 rand_sim; 0x6bb80 rand_pct quirk p|100; 0x6bbf2 isqrt), limpieza post-bucle 0x68cd0 (sort desc por +0xc, count vivos, sort asc). Evidencia cruda: ia-read/TRAZADO-u198-updateAllParticleObject-casos.md |
 | 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | PORTADA | skill.c, skill.h, main.c |
 
-### HUD/UI COMUN — 58 funciones (portadas 37, faltantes 19, entendidas sin port 1)
+### HUD/UI COMUN — 58 funciones (portadas 37, faltantes 17, entendidas sin port 1)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -915,7 +915,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x29b8c | 0x39b8c | `getSelectedButtonType` | PORTADA (u144: ingamemenu_get_selected_button_type en ingamemenu.c/h; lectura plana del mismo 0x10eb00 via GOT 0x79688, lit @0x29b98) | ingamemenu.c, ingamemenu.h, tests/ingamemenu_golden.c |
 | 0x3477c | 0x4477c | `handlePressButton` | FALTANTE | — |
 | 0x2cb30 | 0x3cb30 | `initPopupInfo` | PORTADA | popup.c, popup.h |
-| 0x60e90 | 0x70e90 | `initUIBaseBox` | FALTANTE | — |
+| 0x60e90 | 0x70e90 | `initUIBaseBox` | ENTENDIDO | contract_hud §5 (u231: 9 hw memset(*(GOT 0x79d30) = 0x11c8b4, 0, 0x2c) — reset de la struct cfg 9-slice de 44 B (contract_events 14.1); caller ÚNICO initFunction 0x225b0 bl @0x22742 en la cadena de init) |
 | 0x28cd0 | 0x38cd0 | `setBoxUIInfo` | PORTADA | ingamemenu.c, ingamemenu.h |
 | 0x29b5c | 0x39b5c | `setButtonInfoIndex` | PORTADA | ingamemenu.c, ingamemenu.h, popup.c … |
 | 0x28d00 | 0x38d00 | `setButtonUIBaseInfo` | PORTADA | ingamemenu.c, ingamemenu.h |
@@ -924,7 +924,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x277d8 | 0x377d8 | `setPopupNextStepType` | PORTADA | popup.c, popup.h |
 | 0x277fc | 0x377fc | `setPopupPos` | PORTADA | popup.c, popup.h |
 | 0x29e14 | 0x39e14 | `setPopupType` | PORTADA | boot.c, ingamemenu.c, ingamemenu.h … |
-| 0x27d00 | 0x37d00 | `setPressNumberButton` | FALTANTE | — |
+| 0x27d00 | 0x37d00 | `setPressNumberButton` | ENTENDIDO | contract_hud §5 (u231: setter puro 5 hw `*(GOT 0x795e8) = r0` -> escribe 0x10eb08 (nueva: botón numérico presionado, lector sin identificar — pendiente); 3 callers: networkSendGiftKey @0x1f4fc y netInputPhoneNumberPopupTouch @0x27d82 (OMITIDAS red, reset -1) y handleItemInvenPopup @0x3ea2a (reset -1 epílogo)) |
 | 0x29b7c | 0x39b7c | `setSelectedButtonType` | PORTADA (u144: ingamemenu_set_selected_button_type en ingamemenu.c/h; store plano *(int*)0x10eb00 = r0, GOT 0x79688; 0x10eb00 SIN doc en globals.md; golden modo sbt tests/ingamemenu_sbt_test.py 16 checks) | ingamemenu.c, ingamemenu.h, tests/ingamemenu_golden.c |
 | 0x48ff8 | 0x58ff8 | `settingDisplayTxt` | PORTADA | zone.h |
 | 0x2b294 | 0x3b294 | `totalPopupKey` | PORTADA | popupdraw.c, popupdraw.h |

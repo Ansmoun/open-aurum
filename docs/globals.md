@@ -217,7 +217,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x79d30 | - slot GOT -> 0x11c8b4 struct cfg del 9-slice (drawGameUIBaseDialogueBox 0x6131c u214 / wrapper drawGameUIDialogueBox 0x618ac): campos +0/+4 src xy, +8/+0xc region src, +0x10/+0x14 tile, +0x18/+0x1c pasos de tiling, +0x20 u8 gate del FillBox central y 9o arg de DrawSubImage, +0x24 alpha (0xff/0xcc), +0x28 color (0/0x2d2e59) (contract_events 14.1). |
 | 0x11c7b4 | - base_imgs[0] (u214): la skin de las cajas es *(0x11c7b4 + 8), pasada como img a drawGameUIBaseDialogueBox por el wrapper @0x6193c (ldr r2,[r2,#8]); fila existente documentaba el puntero base. (+1) |
 | 0x11c7b4 | uint8_t *base0;              /* base_imgs[0] @0x11c7b4: skin de las cajas */ (+2) |
-| 0x11c8b4 | * original es el global 0x11c8b4; aqui es local (un solo caso). */ |
+| 0x11c8b4 | * original es el global 0x11c8b4; aqui es local (un solo caso). */ u231: struct cfg del 9-slice UI base box (44 B, via slot 0x79d30): initUIBaseBox 0x60e90 la pone a 0 con memset(0x2c) en la cadena de init (initFunction 0x225b0 bl @0x22742); los draw la rellenan por copia antes de cada uso (contract_hud §5). (+1) u231 (global nueva): 0x10eb08 = valor del botón numérico presionado (int, .bss, slot 0x795e8): escritor setPressNumberButton 0x27d00; callers resetean a -1 (networkSendGiftKey @0x1f4fc OMITIDA, netInputPhoneNumberPopupTouch @0x27d82 OMITIDA, handleItemInvenPopup @0x3ea2a FALTANTE); lector sin identificar (pendiente). |
 | 0x11e872 | getItemWeaponStyle, struct heroe 0x11e872 weapon@0x9f/shield@0xd4, (+1) |
 | 0x12c320 | * play(0x19) con el mismo esquema sobre el latch 0x12c320 (el tipo |
 | 0x12c420 | * 0x12c420, reset en frame_ac == 3. Resto de enemigos (a6 == 1): |

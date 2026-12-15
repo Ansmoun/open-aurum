@@ -142,6 +142,41 @@ limpia 0x10ede0. HIPÓTESIS anotada: los umbrales exactos (0x6f, 0xa, 8)
 dependen del significado de 0x123b48/0x123b49/0x110ae8 (counts y
 capacidad), no verificado contra el flujo de juego.
 
+## 5. Mini-funciones HUD — u231 (CERRADAS trazado 1:1, sin port)
+
+### setPressNumberButton 0x27d00..0x27d08 (5 hw)
+
+Setter puro, sin stack:
+```
+r3 = *(GOT 0x795e8)      ; pool @0x27d0c = 0x518e2, add pc(0x27d06) -> 0x795e8
+*(int*)r3 = r0           ; str @0x27d06 -> escribe 0x10eb08
+bx lr
+```
+Global nueva **0x10eb08** (int, .bss): valor del "botón numérico
+presionado" (según nombre INDEX `setPressNumberButton`; sin función
+getPressNumberButton en SUBSISTEMAS — el lector queda sin identificar,
+anotado como pendiente). Callers (blsweep, 3):
+- networkSendGiftKey 0x1f484 bl @0x1f4fc (OMITIDA red): reset a -1
+  (movs r0,#1 + rsbs @0x1f4f8-fa).
+- netInputPhoneNumberPopupTouch 0x27d10 bl @0x27d82 (OMITIDA red).
+- handleItemInvenPopup 0x3e4ac bl @0x3ea2a (FALTANTE): reset a -1 en el
+  epílogo @0x3ea26-2a.
+
+### initUIBaseBox 0x60e90..0x60ea0 (9 hw)
+
+```
+r0 = *(GOT 0x79d30)      ; pool @0x60ea4 = 0x18e94, add pc(0x60e9c) -> 0x79d30
+                         ; valor estático del slot = 0x11c8b4
+memset(r0, 0, 0x2c)      ; PLT 0x1ad10 @0x60e9c
+```
+Pone a 0 la struct cfg del 9-slice UI base box (44 B, 0x11c8b4 — la
+misma familia documentada en contract_events §14.1: campos +0/+4 src xy,
+region, tile, pasos, gate +0x20, alpha +0x24, color +0x28). Caller ÚNICO
+(blsweep): initFunction 0x225b0 bl @0x22742 — la cadena de init del juego
+(junto a initItemFunction 0x6263c, initSkillObject 0x67ad0/0x6b838,
+0x4eddc). Semántica: reset de la cfg al inicializar; los draw la rellenan
+por copia antes de cada uso.
+
 ## 3. PENDIENTES
 
 1. u202: intención de la fórmula Y de drawUDCursor (`idx>>1` +

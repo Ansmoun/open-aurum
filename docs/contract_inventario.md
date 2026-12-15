@@ -465,6 +465,70 @@ Valida canjear el coupon seleccionado del menú cash; NO mueve items:
 HIPÓTESIS: el consumo de coupons y la entrega del item los hace el
 caller (gameMenuPaint +0xbee) tras el return 1; A/B al portear.
 
+## 6. setItemLevel (0x63bb0) — generación de item con nivel y opciones — u184 (CERRADO trazado 1:1, sin port)
+
+Firma (capstone 0x63bb0..0x64226, completo; PDC garbled en las case tables — resueltas leyendo los bytes crudos con elfread, convención `__gnu_thumb1_case_uqi` 0x6e990 verificada por desensamblado: `dest = lr + byte*2`, lr = bl+4, byte SIN signo):
+
+`void setItemLevel(StItemGen* dst, s16 id, u8 arg3, s16 level)` — r0 = dst, r1 = id, r2 = arg3 (guardado en sp+8), r3 = level. Record dst: ≥ 0x57 bytes (0x2a + nombre 45).
+
+**Globals (GOT base 0x79eb4, var_ch = 0x63bbe + lit 0x162f6 @0x63eb0):** ITEM_NAME = \*[0x792fc] (stride fijo **45** bytes/nombre), ITEM_OPTION_DATA = \*[0x795f0] (records 0x1a), ITEM_DATA = \*[0x792e0] (records 9), WEAPON_TYPE_OPTION_DATA = \*[0x79d7c] (lit 0xfffffec8 @0x64228), ARMOR_TYPE_OPTION_DATA = \*[0x79d80] (lit 0xfffffecc @0x6422c). Llamadas: strcpy (blx 0x1ad28), getRandom 0x6baf4, __aeabi_idiv 0x6e9b8, checkEquipItem 0x63b3c, getWeaponItemType 0x63894, getLegendBonusValue 0x626ec (FALTANTE), case_uqi 0x6e990. Callers: setItem 0x6425a, getDropItem 0x4e92e, drawMakingItemPopup 0x2bc4e.
+
+**1. Cabecera:** `dst[+0x00] = (half)id`; `dst[+0x02] = 1`; `dst[+0x10] = (half)level` (0x63bc0); strcpy(dst+0x2a, ITEM_NAME + 45*id) (0x63bc8..0x63bd8: r1 = 45*id + \*[0x792fc]).
+
+**2. Rango (dst+0x04, byte)** — si `id <= (word)\*[0x7a217]` (cmp r3,r2 @0x63bec, límite leído de GOT 0x7a217; PDC decía 0x363) y `(s16)ITEM_OPTION_DATA[id*0x1a + 0x18] > 0` (0x63bf0..0x63bfc):
+- tipo = (u8)ITEM_DATA[id*9 + 1] (0x63c04); **tipo ∈ {3,4}** (subs #3, cmp #1, bhi @0x63c06-0a) → `dst[+4] = getRandom(3)`.
+- si no: `r = getRandom(100)` (0x63c16):
+  - **level ≤ 29** (ldrsh dst+0x10, cmp 0x1d @0x63c22): r ≤ 0x32 → rank 0; 0x33..0x50 → rank 1 (strb r5=1 @0x63c46); 0x51..0x62 → rank 2 (0x63c50); ≥ 0x63 → rank 3 (0x63c54).
+  - **level ≥ 30**: r ≤ 0x28 → rank 0; 0x29..0x4b → rank 1; 0x4c..0x5f → rank 2; ≥ 0x60 → rank 3.
+- fuera (id > límite u opt[+0x18] ≤ 0): rank 0 (0x63c58).
+
+**3. Campos base:** dst+0x06/+0x08/+0x0a (half) = −1; +0x0c (byte) = 0; +0x0e (half) = 0 (0x63c5c..0x63c6a). `dst[+0x12] = (u8)arg3` (0x63c76); si `(s8)ITEM_DATA[id*9+1] <= 2` y `checkEquipItem((s8)ITEM_DATA[id*9]) == 0` → `dst[+0x12] = (u8)ITEM_DATA[id*9+1]` (0x63c7e..0x63c9e; si checkEquipItem ≠ 0 se conserva arg3).
+
+**4. Opciones base de ITEM_OPTION_DATA** (r7 = ITEM_OPTION_DATA + id*0x1a, 0x63ca0..0x63cd8): dst+0x14 (half) = opt[+0xa]; dst+0x16 (half) = opt[+0xe]; dst+0x18 (byte) = (u8)opt[+0x10]; dst+0x19 (byte) = (u8)opt[+0x14]; dst+0x1a..+0x1d (4 bytes) = 0xff; dst+0x1e (half) = opt[+0x12]; dst+0x20 (half) = opt[+0x16]; dst+0x22/+0x24/+0x26/+0x28 (half) = 0.
+- **Legend (dst+0x12 ∈ {3,4})** (0x63cda..0x63d04): `dst+0x1e = getLegendBonusValue((s16)opt[+0x12], level, (s8)dst[+0x12])`; `dst+0x20 = getLegendBonusValue((s16)dst[+0x20], level, (s8)dst[+0x19])`.
+
+**5. Escalado arma/armor** — wtype = getWeaponItemType(id) (0x63d0c); lvl = (u16)level (r5).
+- **wtype == 0 (arma)**: ajuste de tier por dst+0x12 (switch (s8)dst[+0x12]−1 ∈ 0..3, case table @0x63d26 = bytes `02 06 04 06`): type1 → lvl += 1 (0x63d2a); type2 → lvl += 3 (0x63d32); type3 → lvl += 2 (0x63d2e); type4 → lvl += 3 (0x63d32); otro → sin ajuste (bhi 0x63d38). Luego (0x63d38..0x63d62): `atk = lvl + 4*lvl/3 + 33 + 35*lvl*lvl/625` (r0 = 4*lvl/3 + 0x21 @0x63d3c..0x63d4a; r0 = 0x23*lvl²/0x271 @0x63d4c..0x63d52; r5 = suma, (u16)) → `dst[+0x16] = (half)atk` (0x63d62). Después switch por **subtype ITEM_DATA[id*9] ∈ 0..8** (ldrsb @0x63d64, cmp #8 bhi @0x63d68 → fuera; case table @0x63d74 = bytes `08 05 0a 0d 10 12 1f 2c 3b`, r3 = (s16)atk):
+  - sub0 → 0x63d84: `dst[+0x14] = atk − atk/10` (90%).
+  - sub1 → 0x63d7e: atk += 3*atk/100 → dst+0x16; `dst[+0x14] = atk − 15*atk/100` (85%).
+  - sub2 → 0x63d88: atk += atk/50 → dst+0x16; `dst[+0x14] = atk − atk/20` (95%).
+  - sub3 → 0x63d8e: atk += atk/20 → dst+0x16; dst+0x14 = 85% atk.
+  - sub4 → 0x63d94: atk += 46*atk/100 → dst+0x16; dst+0x14 = 85% atk.
+  - sub5 → 0x63d98: atk += 48*atk/100 → dst+0x16; dst+0x14 = 95% atk.
+  - sub6 → 0x63db2: atk += 49*atk/100 → dst+0x16; `dst[+0x14] = atk − atk/5` (80%).
+  - sub7 → 0x63dcc: atk += 27*atk/100 → dst+0x16; dst+0x14 = 85% atk.
+  - sub8 → 0x63dea: atk += atk/25 → dst+0x16; dst+0x14 = 90% atk.
+- **wtype == 1 (armor)** (0x63e0c..0x63e24): condición `(s8)ITEM_DATA[id*9] − 9 <= 7` (subtype 9..16); switch sobre subtype−9 (case table @0x63e2a = bytes `0d 04 27 27 27 21 1e 17`, 8 entradas):
+  - sub9 → 0x63e44: `dst[+0x14] = lvl + 6`; `dst[+0x16] = lvl/10 + 5`.
+  - sub10 → 0x63e32 (común): `dst[+0x14] = 9*lvl/10 + 4`; dst+0x16 = 0.
+  - sub11/12/13 → 0x63e78: `dst[+0x14] = 6*lvl/10 + 3`; dst+0x16 = 0.
+  - sub14 → 0x63e6c: `dst[+0x14] = (lvl + 10) * 2`; dst+0x16 = 0.
+  - sub15 → 0x63e66: `dst[+0x14] = lvl * 10`; dst+0x16 = 0.
+  - sub16 → 0x63e58: `dst[+0x14] = lvl/5 + 1`; dst+0x16 = 0.
+- **wtype == −1 (no equipable)** → RETURN inmediato (0x63e96..0x63e9a: adds #1, beq 0x64224) — sin bono salvaje ni opciones.
+
+**6. Bono salvaje por dst+0x12 ∈ {1..4}** (switch (s8)dst[+0x12]−1, table @0x63eac = `0e 1f 29 45`; fuera → skip 0x63f7e):
+- type1 → 0x63ec8: `dst+0x14 += getRandom(dst+0x14/100)`; `dst+0x16 += getRandom(dst+0x16/100)` (cola común 0x63f5e..0x63f7c).
+- type2 → 0x63eea: r7 = getRandom(3)+3; `dst+0x14 += getRandom(3*(s16)dst+0x14/100)`; `dst+0x16 += getRandom(3*(s16)dst+0x16/100)` (0x63f48: ×3 = lsls1+add, idiv 0x64).
+- type3 → 0x63efe: `dst+0x14 += getRandom((s16)dst+0x14/50)`; `dst+0x16 += getRandom((s16)dst+0x16/50)` (idiv 0x32).
+- type4 → 0x63f36: r7 = getRandom(3)+1; mismo ×3/100 que type2.
+- (r7 queda = nº de dados, solo se reusa como contador de opciones abajo — no multiplica aquí.)
+
+**7. Cap arma:** si wtype == 0 (0x63f80..0x63f86) y `(s16)dst[+0x14] >= (s16)dst[+0x16]` → `dst[+0x14] = dst[+0x16] − 1` (0x63f8a..0x63f9a).
+
+**8. Conteo de slots ocupados** (0x63f9c..0x63fb6): `r6 = nº de k ∈ 0..4 con (s8)dst[+0x18+k] != −1` (QUIRK: escanea 5 de los 6 bytes de id; el +0x1d nunca se cuenta).
+
+**9. Asignación de opciones aleatorias** — bound = (s8)dst[+0x12] (el TIPO manda: 1..4 slots); arma (wtype 0, loop 0x63fc6..0x640c0) usa WEAPON_TYPE_OPTION_DATA, armor (wtype 1, loop 0x640d2..0x641c8) usa ARMOR_TYPE_OPTION_DATA; por iteración i ∈ 0..bound−1:
+- id de opción: switch (s8)dst[+0x12]−1: arma type1/2/3/4 → `getRandom(8/14/18/18)` (table @0x63fd4 = `02 04 06 06`); armor type1/2/3/4 → `getRandom(7/14/18/18)` (table @0x640e0 = `02 04 06 06`); otro tipo → r5 sin cambiar (bhi 0x63fea/0x640f6, i>0 reusa el id anterior — QUIRK).
+- roll de valor: `n = (s16)dst[+0x10]/10 + 1`; `r7 = getRandom(n)`; `r7 = max(r7, n/2)` (0x63fea..0x64024 y 0x640f6..0x64130: redondeo hacia 0 con signo).
+- dedupe: scan j ∈ 0..r6−1 (r6 = slots asignados; inicial = conteo §8) de `dst[+0x18+j]`: si ya existe `table[2*r5]` → ACUMULA: `dst[+0x1e+2j] += (s8)table[2*r5+1] * r7` (0x64062..0x64086 / 0x6416a..0x6418e; (u16)); si no existe → slot nuevo: `dst[+0x18+i] = (u8)table[2*r5]`; `dst[+0x1e+2i] = (u16)((s8)table[2*r5+1] * r7)`; si el valor da 0 → 1 (0x641f0..0x641f4 / 0x6421e..0x64220: lsls pone Z); r6++ solo en slot nuevo.
+
+**10. Return** 0x64224 (sp += 0x24; pop r4-r7,pc).
+
+**Interpretación de campos (HIPÓTESIS de nombres, ASM literal arriba):** +0x04 = rank (0..3); +0x10 = nivel requerido del item; +0x12 = clase de equipamiento (arma type1..4 / armor; determina nº de slots y pool); +0x14/+0x16 = par de stats (arma: min/max damage — el cap §7 es coherente con min < max; armor: defensa en +0x14 y 0 en +0x16); +0x18..+0x1d = 6 ids de opción (bytes), +0x1e..+0x29 = 6 valores (halfs); +0x2a = nombre (45). Subtipos arma 0..8 y armor 9..16 = columna 0 de ITEM_DATA (misma que usa getWeaponItemType/checkEquipItem).
+
+- Anchors: GOT base 0x79eb4 (lit 0x162f6 @0x63eb0, base = 0x63bbe + lit — NO alinear, verificado); slots: ITEM_NAME 0x792fc, ITEM_OPTION_DATA 0x795f0, ITEM_DATA 0x792e0, WEAPON_TYPE_OPTION_DATA 0x79d7c, ARMOR_TYPE_OPTION_DATA 0x79d80; límite id = word \*[0x7a217]; 6 case tables leídas byte a byte (0x63d26, 0x63d74, 0x63e2a, 0x63eac, 0x63fd4, 0x640e0) y TODOS los dests verificados dentro de la función.
+
 ## 5. PENDIENTES
 
 1. u171: callers de addGem (0x49cd0) — grep en pdc al portear.

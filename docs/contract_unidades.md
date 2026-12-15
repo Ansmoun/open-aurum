@@ -249,4 +249,3 @@ Firma (desde capstone, `bl 0x5ad1a` en spawnMyUnit 0x5b898 y setNewUnitAndItem v
 
 ## PENDIENTES
 
-- setItemLevel 0x63bb0: trazado parcial (inventario §, ver contract_inventario §PENDIENTES); bucles de gemas/bonos 0x63e8e..0x64224 sin cerrar (case tables @0x63eac, @0x63fd2, @0x640e0; literal 0xfffffec8 @0x64228). Llamado desde setItem 0x6425a, getDropItem 0x4e92e, drawMakingItemPopup 0x2bc4e. Cerrarlo en §2 de este contract o derivarlo a contract_items según la estructura de ITEM_OPTION_DATA que domina.

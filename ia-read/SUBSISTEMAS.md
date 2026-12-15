@@ -488,7 +488,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x29eac | 0x39eac | `setGameStatusGameMenu` | PORTADA | boot.c, boot.h, ingamemenu.c … |
 | 0x4a8c4 | 0x5a8c4 | `setGameStatusGamePlaying` | PORTADA | audio.h, cutscene.c, cutscene.h … |
 | 0x58db4 | 0x68db4 | `setHeroStartPos` | ENTENDIDO | contract_unidades §3 |
-| 0x63bb0 | 0x73bb0 | `setItemLevel` | FALTANTE | pendiente explicito en item.c:99 (jumptables + RNG); rama weapon devuelve sin tocar buffer |
+| 0x63bb0 | 0x73bb0 | `setItemLevel` | ENTENDIDO | contract_inventario §6 (u184: trazado 1:1 completo, 6 case tables verificadas byte a byte) |
 | 0x28d90 | 0x38d90 | `setLogoStatus` | PORTADA | boot.c |
 | 0x5fda8 | 0x6fda8 | `setMyStat` | PORTADA | levelup.h, main.c, move.c … |
 | 0x5a870 | 0x6a870 | `setNewTarget` | PORTADA | enemyai.c, enemyai.h |

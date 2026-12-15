@@ -36,7 +36,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
-| HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
+| HUD/UI COMUN | 58 | 37 | 13 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 13 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **113** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **112** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -893,7 +893,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x61964 | 0x71964 | `drawGameUIWidthBox` | PORTADA | grp.c, grp.h, mainmenu.h … |
 | 0x6084c | 0x7084c | `drawImageNumber` | PORTADA | kill.h |
 | 0x2797c | 0x3797c | `drawImagePopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
-| 0x3ba68 | 0x4ba68 | `drawInGameBagButton` | FALTANTE | — |
+| 0x3ba68 | 0x4ba68 | `drawInGameBagButton` | ENTENDIDO (nombre DUDOSO) | contract_combate §24 (u227: RE-DELIMITADO — límite INDEX 0x4ba68 falso; real 0x4ba0c..0x4bb2c 144 hw; NO dibuja: registra disparo de granada en estado 0x10feec, one-shot por gate [0]; pos inicial = (u16)(u[0x92/0x94]−0x14), paso 0x90*dx/dy de la tabla 0x7d8c0 + getfluctuantNumber(0x12); retorno SIEMPRE 1 → caller hitWeaponAttack 0x5340c bl @0x535de hace setShake(4,4) = el par shoot_grenade+set_shake del port; arg r1 ignorado, path A muerto) |
 | 0x3d2bc | 0x4d2bc | `drawKeyInfo` | PORTADA | minimap.h |
 | 0x60aa8 | 0x70aa8 | `drawLeftArrow` | ENTENDIDO | contract_hud §1.1 (u202): wrapper DrawSubImage(x,y,(0xf,0xd)|mode?+(0x10,0xe), baseImg+0x14|0x58, 0,0, arg2, 1); 4 callers (0x1e358/0x1f8c6/0x2064e/0x3f1c0) |
 | 0x27910 | 0x37910 | `drawMutiBoxPopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |

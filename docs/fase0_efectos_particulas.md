@@ -3399,3 +3399,64 @@ Bloque GL §36: familia de inicialización cubierta (GL_Init,
 GL_GraphicInit, pow2ceil). Siguiente unidad natural: GL_MakeTexture
 0x6c8a9 (472 B, usa pow2ceil ×2) y la familia CreateTexture /
 SetCurrentBuffer (render targets).
+
+## 36.13 Profundizado [C04] (2026-12-15, tarde, BRAVO, rev. 45) — U-F0.55: GL_MakeTexture 0x6c8a8 trazado COMPLETO (fábrica de texturas desde AndroidBitmap)
+
+### 36.13.1 Firma y flujo (insn-a-insn)
+
+`int GL_MakeTexture(struct imagen** out=r0, jobject bitmap=r1)` — 472 B:
+
+1. r4 = [GOT slot vía lit 0xc938 @0x6ca38] → JNIEnv cacheado global;
+   arg r0 (out) → [sp+0x38], arg r1 (bitmap) → [sp+0x24].
+2. AndroidBitmap_getInfo(env, bitmap, &info@sp+0x44): width@+0,
+   height@+4, stride@+8, format@+0xc ([sp+0x50]). Fallo (r0<0) →
+   __android_log_print(ANDROID_LOG_ERROR 6, tag, msg) y **return 0**.
+3. AndroidBitmap_lockPixels(env, bitmap, &px@sp+0x40). Fallo → log +
+   **return 0**.
+4. w_pow2 = 0x6c794(width) @0x6c8f4, h_pow2 = 0x6c794(height)
+   @0x6c900.
+5. buf = malloc(w_pow2·h_pow2·4) + memset 0; bucle por filas
+   (0x6c92e..0x6c952, h iteraciones): memcpy(fila dst i·w_pow2·4,
+   fila src i·stride, w·bpp) — reempaquetado a stride potenciado.
+6. img = malloc(0x1c); **[out] = img** (out-param) @0x6c962;
+   img[4]=w_pow2, img[8]=h_pow2, img[0x14]=w, img[0x18]=h,
+   img[0xc]=i2f(w)/ui2f(w_pow2), img[0x10]=i2f(h)/ui2f(h_pow2)
+   (__floatsisf 0x6f520 / __floatunsisf 0x6f518 / __divsf3 0x6f764) —
+   **layout §25.2 confirmado por 4ª vez**, mismas UVs máximas que
+   CopyScreen (§36.11).
+7. glGenTextures(1, &img[0]); glBindTexture(GL_TEXTURE_2D 0xde1,
+   img[0]).
+8. glTexParameterf ×4: **MAG_FILTER = GL_LINEAR (9729.0f 0x46180400);
+   MIN_FILTER = GL_NEAREST (9728.0f 0x46180000)** — ¡minificación
+   NEAREST, no LINEAR como CopyScreen!; **WRAP_S/T = GL_CLAMP_TO_EDGE
+   (33071.0f 0x47012f00)**. Constantes decodificadas de los literales
+   float.
+9. glTexEnvf(GL_TEXTURE_ENV 0x2300, GL_TEXTURE_ENV_MODE 0x2200,
+   **GL_MODULATE 8448.0f 0x46040000**).
+10. Switch por format ([sp+0x50], enum AndroidBitmapFormat):
+    - 1 (RGBA_8888) → glTexImage2D(..., GL_RGBA 0x1908, type
+      GL_UNSIGNED_BYTE 0x1401, buf) @0x6ca18;
+    - 4 (RGB_565) → GL_RGB 0x1907 + **GL_UNSIGNED_SHORT_5_6_5 0x8363**;
+    - 8 (RGBA_4444) → **GL_ALPHA 0x1906** + GL_UNSIGNED_BYTE (quirk:
+      4444 subida como ALPHA — solo canal α llega a GL);
+    - otro → **QUIRK: salta glTexImage2D** (textura creada VACÍA) y
+      sigue igual; el return es 1 en todos los casos post-lock.
+11. AndroidBitmap_unlockPixels(env, bitmap); **clearLocalBitmap
+    0x1b461** (dynsym, 48 B: wrapper JNI del bitmap); free(buf);
+    return 1.
+
+### 36.13.2 Censo de callers (11 call-sites, 9 contenedores)
+
+GL_CreateTexture 0x6ca81 @0x6ca8e; GL_CreateSubTexture 0x6ca95
+@0x6caac; GL_CreateSubTextureByImage 0x6cab5 @0x6cad4;
+GRP_CreateUIImageWithData 0x6cb05 @0x6cb12; GL_CreateTextTexture
+0x6cb59 @0x6cb8a; GL_CreateMultiTextTexture 0x6cb9d @0x6cbda;
+GL_CreateDataTextTexture 0x6cbed @0x6cc1e/0x6cc6e (×2);
+**GL_SetCurrentBuffer 0x6e1f1 @0x6e294/0x6e354 (×2: crea texturas de
+render target/backbuffer)** — conecta la fábrica de texturas con el
+cambio de buffer (§36.12: SetCurrentBuffer también llama GL_Init).
+
+Bloque GL §36: init (§36.12) + fábrica de texturas (§36.13) +
+CopyScreen (§36.11) + EX (§36.8) cubiertos. Siguiente unidad natural:
+GL_SetCurrentBuffer 0x6e1f1 (render targets: backbuffer, glFramebuffer
+o textura-pantalla).

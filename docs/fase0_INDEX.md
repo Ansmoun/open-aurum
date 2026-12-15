@@ -630,3 +630,15 @@ EOF
   [0x79bf4], [0x79bfc]). Helper 0x6c794 pow2ceil: quirk pow2ceil(0)=0,
   4 call-sites (MakeTexture ×2, CopyScreen ×2). 0x6f520=__floatsisf,
   0x6f518=__floatunsisf.
+
+## Rev. 2026-12-15 (tarde 45, [C04]) — U-F0.55: GL_MakeTexture trazado COMPLETO
+
+- U-F0.55 (BRAVO): §36.13 — GL_MakeTexture 0x6c8a8
+  (out**, jobject bitmap): getInfo/lockPixels, pow2ceil ×2
+  (0x6c794), reempaquetado por filas, struct imagen 0x1c (layout
+  §25.2 4ª confirmación), MAG=LINEAR/MIN=NEAREST/WRAP=CLAMP_TO_EDGE,
+  env MODULATE; formatos: RGBA_8888→GL_RGBA, RGB_565→GL_RGB+
+  UNSIGNED_SHORT_5_6_5 0x8363, RGBA_4444→GL_ALPHA (quirk), otro→
+  textura vacía (quirk); clearLocalBitmap 0x1b461. Censo: 11
+  call-sites/9 contenedores, incl. GL_SetCurrentBuffer (render
+  targets).

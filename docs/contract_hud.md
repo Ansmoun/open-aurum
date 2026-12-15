@@ -188,3 +188,27 @@ por copia antes de cada uso.
 3. u202: frames del atlas baseImg +0x14/+0x58/+0x5c/+0x18 — dump de
    rodata 0x11c7b4 (200 B) al portear el atlas.
 
+
+## N. drawTouchEffect 0x22e6c (88 B) — u244 (CERRADO trazado 1:1, sin port)
+
+dynsym #522 (0x22e6d, 88 B). Efecto visual del toque en pantalla.
+
+```
+drawTouchEffect():
+if (*(u8*)(*(0x793cc) = 0x106750 load_type) - 1 > 3) return;  @0x22e76-86
+   (solo load_type 1..4)
+eff = *(0x79328) = 0x110efc nextFieldMap (u32);
+if (*(u32*)eff == 4) return;                     @0x22e72-78
+obj = *(0x792b8) = 0x10ee04 (struct draw, cf. contract_events §0x10ee04);
+switch (trampolín __gnu_thumb1_case_uqi 0x6e990) sobre *(u8*)obj:  @0x22e8e
+    0 → img = obj[0x30];
+    1 → img = obj[0x34];
+    2 → GRP_SetAlpha 0x69230(0x7d); img = obj[0x38];  @0x22e9e-a4
+    default → return;
+GRP_DrawImageEX 0x69736(img, r1, r2 (ldm r5! {r1,r2} de obj+0x??),
+    r3=1, [sp]=7, [sp+4]=4);                   @0x22eb2
+```
+
+Caller ÚNICO (blsweep): paintGame2 0x22ec4 (PORTADA, boot.c región
+paint) bl @0x22f5e — justo antes del par de strb 0 sobre
+*(0xfffff558-slot)/y epílogo @0x22f40-5e.

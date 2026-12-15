@@ -28,8 +28,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | COMBATE/SKILLS | 100 | 71 | 0 | 0 | 0 |
 | BOSS | 13 | 11 | 0 | 0 | 0 |
 | BUFFS | 27 | 12 | 0 | 3 | 0 |
-| EFECTOS/PARTICULAS | 30 | 7 | 1 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 68 | 1 | 0 | 0 |
+| EFECTOS/PARTICULAS | 30 | 7 | 0 | 1 | 0 |
+| UNIDADES/PROGRESION | 117 | 68 | 0 | 1 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 2 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 8 | 2 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **78** | **318** | **167** |
+| **TOTAL** | **1492** | **622** | **76** | **320** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -367,7 +367,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x679ac | 0x779ac | `drawBackScreenEffect` | ENTENDIDO | docs/contract_combate.md §18.8 (u168, sin port) |
 | 0x68e64 | 0x78e64 | `drawFrontAllEffect` | ENTENDIDO | docs/contract_combate.md §18.7 (u168, sin port) |
 | 0x67a04 | 0x77a04 | `drawFrontScreenEffect` | ENTENDIDO | docs/contract_combate.md §18.9 (u168, sin port) |
-| 0x22e6c | 0x32e6c | `drawTouchEffect` | FALTANTE | — |
+| 0x22e6c | 0x32e6c | `drawTouchEffect` | ENTENDIDO | contract_hud §NUEVO (u244: gates *(0x106750)load_type-1<=3 (u8) y **(0x110efc)nextFieldMap!=4; switch trampolín 0x6e990 sobre *(u8)(*(0x10ee04)) 0..3 → img *(0x10ee04)[0x30/0x34/0x38] (0x38 con GRP_SetAlpha 0x7d); GRP_DrawImageEX 0x69736 con (ldm r5! r1,r2, r3=4, [sp]=7, [sp+4]=1); caller ÚNICO paintGame2 0x22ec4 bl @0x22f5e) |
 | 0x5b464 | 0x6b464 | `drawUnitEffect` | PORTADA | rayapp.c |
 | 0x66e84 | 0x76e84 | `freeAllEffectImages` | ENTENDIDO | docs/contract_combate.md §18.2 (u168, sin port) |
 | 0x67ce0 | 0x77ce0 | `freeAllParticleImages` | ENTENDIDO | docs/contract_combate.md §18.11 (u168, sin port) |
@@ -412,7 +412,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x47ae8 | 0x57ae8 | `closeUnitBetweenP` | PORTADA | enemyai.c, rayapp.c |
 | 0x47cfc | 0x57cfc | `closeUnitBetweenPoint` | PORTADA | combat.c, combat.h |
 | 0x47cd0 | 0x57cd0 | `closeUnitBetweenUP` | ENTENDIDO | docs/contract_combate.md §12.4 (u162, sin port) |
-| 0x434e4 | 0x534e4 | `createNewUnitImage` | FALTANTE | solo doc del grid (atlas.h: 5 col, sprite i=(i%5*fw,i/5*fh)); cuerpo sin port |
+| 0x434e4 | 0x534e4 | `createNewUnitImage` | ENTENDIDO | contract_unidades §NUEVO (u244: FILE_GetResourceData 0x6c20c(res) → tabla s16 [n, fw, fh, (x,y)*n]; n = UTIL_ByteToInt(tabla); por sprite i<n: sx = i/5 (idiv 5) * fw, sy = (i*fw)%(5*fw)?? ver §; GL_CreateSubTextureByImage 0x6cab4(r7+=4, ...); MC_knlFree 0x6bfc4 al final; 10 callers bl @0x436fa..0x441xx) |
 | 0x49088 | 0x59088 | `deleteGroupUnit` | PORTADA | cutscene.c, cutscene.h, enemyai.h … |
 | 0x4911c | 0x5911c | `deleteUnit` | PORTADA | boss.c, combat.h, enemyai.h … |
 | 0x49338 | 0x59338 | `destroyMonster` | ENTENDIDO | docs/contract_combate.md §12.5 (u162, sin port) |

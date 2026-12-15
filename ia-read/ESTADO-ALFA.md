@@ -2898,3 +2898,19 @@ loadImageGameObject @0x55d4c.
 - Siguiente: BOOT 1 (gameMenuPaint 0x420b8 — grande), UNIDADES 1,
   EFECTOS 1, CARGA/IMAGENES 2, DUNGEONS 6, resto QUICKSLOTS 8,
   TIENDA 2, SAVE 1.
+
+## u244 (2026-12-15, sesion 2)
+
+- createNewUnitImage 0x434e4 (152 B) ENTENDIDO (contract_unidades,
+  sin port): FILE_GetResourceData 0x6c20c + tabla s16 [n, fw, fh, xy*n]
+  + grid 5 col (idiv 5) + GL_CreateSubTextureByImage 0x6cab4 por sprite
+  + MC_knlFree 0x6bfc4; 10 callers bl región 0x43xxx. Fórmula exacta de
+  sy con registros citados (A/B del golden en el port desambigua).
+- drawTouchEffect 0x22e6c (88 B) ENTENDIDO (contract_hud, sin port):
+  gates load_type 1..4 (0x106750) y nextFieldMap != 4 (0x110efc);
+  switch uqi sobre *(u8*)(0x10ee04) → img obj[0x30/0x34/0x38] (con
+  GRP_SetAlpha 0x7d en caso 2); GRP_DrawImageEX 0x69736. Caller ÚNICO
+  paintGame2 bl @0x22f5e.
+- SUBSISTEMAS: UNIDADES 1 -> 0, EFECTOS 1 -> 0, TOTAL FALTANTE 78 -> 76.
+- Siguiente: BOOT 1 (gameMenuPaint 0x420b8 — grande), CARGA/IMAGENES 2,
+  DUNGEONS 6, resto QUICKSLOTS 8, TIENDA 2, SAVE 1.

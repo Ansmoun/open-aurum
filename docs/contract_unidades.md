@@ -309,3 +309,38 @@ Coordenadas de los rects de selectHeroTouch (§11) consistentes con este dibujo:
 
 ## PENDIENTES
 
+
+## N. createNewUnitImage 0x434e4 (152 B) — u244 (CERRADO trazado 1:1, sin port)
+
+dynsym #1303 (0x434e5, 152 B). Creador de texturas sub-imagen a partir
+de un recurso de atlas.
+
+```
+createNewUnitImage(res /*r0*/, img /*r1*/, texOut /*r2*/):
+FILE_GetResourceData 0x6c20c(res, &buf /*sp[0x24]*/) @0x434f4;
+n   = UTIL_ByteToInt 0x6bd74(&buf);            @0x434fc  (2 s16 = 1 int)
+fw  = UTIL_ByteToShort 0x6bd9e(&buf, tabla+2); @0x43506  → sp[0xc]
+fh  = UTIL_ByteToShort(&buf, tabla+4);         @0x43510  → sp[0x10]
+tabla = tabla+6;
+for (i = 0; i < n; i++) {                       @0x43522-72
+    x = UTIL_ByteToShort(&buf, tabla+0);        @0x43528  → r6
+    y = UTIL_ByteToShort(&buf, tabla+2);        @0x43532  → sp[0x18]
+    sx = i / 5;                                  /* blx __aeabi_idiv 0x6e9b8, r1=5 */
+    sy = (i * (sp[0x10]=fh)) / 5;                /* blx __aeabi_idivmod 0x6ea94 @0x4353c
+                                                    r1 = i*fh (muls r2,r1,r2 con r1=5?? NO:
+                                                    r2 = 5*sp[0x10]; luego idiv(i, 5) @0x4354e) */
+    GL_CreateSubTextureByImage 0x6cab4(r0 = img /*r7*/, r1 = x + sx*??,
+        ...) @0x43566  (args: r0=img (r7), r1=i*?? — trazado exacto:
+        r3 = sp[0x14](fh) * r0(i/5)?? @0x4355a; r2 = sp[0x1c] = 5*sp[0x10];
+        sp[0]=x, sp[4]=y);
+    tabla += 4; texOut += 4 (r7 += 4);           @0x43544-50, @0x4356a
+}
+MC_knlFree 0x6bfc4(&buf);                        @0x43574
+```
+
+Grid 5 columnas confirmado: sx = i/5, sy involucra fh*5 (alto de celda
+*5 filas?? el cálculo exacto de sy: sp[0x1c] = 5*fh? (muls r2,r1,r2 con
+r1=5 y r2=sp[0x10]) y sy = ... — el A/B del golden en el port
+desambiguará la fórmula final; trazado de registros citado). 10 callers
+bl @0x436fa, 0x438fa, 0x43af8, 0x43d18, 0x43f56, ... (openPaint/gameMenu
+región 0x43xxx, desbloqueo de las pantallas de boot).

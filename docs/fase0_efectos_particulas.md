@@ -4577,3 +4577,36 @@ m_anDiagonalDirection 4×8), índice (idivmod vs máscara &3) y el sign-fix
 Validación del método de slots: slot 0x79DD4 → 0x7F110 =
 m_anParticleImageData (592 B) — coincide con el handoff ✓.
 Siguiente: caso 15 (0x62f → 0x689BA).
+
+## 36.42 U-F0.84 [C04] (2026-12-15, tarde, rev. 74) — caso 15 del jt (0x689ba..0x68ada): oleada diagonal de banda fija, respawn individual — COMPLETO
+
+Entrada jt: 0x62f → **0x689BA** (0x67d5c + 2·0x62f = 0x67d5c+0xC5E ✓).
+If-chain: `cmp 2 → 0x689cc; cmp (s8)3 → 0x68a48; otro → continue`.
+
+- **estado 2** (0x689cc): rand(4); timer=0; img; vida=0xFF;
+  rec[4] = container[0x10]; rec[8] = container[0x14];
+  `rec[0xc] = container[0x10] + m_anDiagonalDirection[k & 3] *
+  (getRandom(0x1e) + 0x14)` — MISMA tabla de 4 diagonales del caso 13
+  (slot 0x79DCC ✓) y mismo índice k&3 con sign-fix muerto, pero
+  **magnitud en BANDA FIJA 20..49** (rand(30)+20; el caso 13 usaba
+  rand(80) crudo 0..79); `rec[0x10] = container[0x14] +
+  m_anDiagonalDirection[k&3].word1 * (rand(30)+20)` (segunda palabra de
+  la entrada, en línea — sin pasar por la cola 0x68928);
+  `vel = getRandom(2)+3` (3..4; los casos 13/14 usaban rand(3)+5 vía
+  0x68bec); b 0x68bf2: estado=3; continue.
+- **estado 3** (0x68a48): persecución estándar idéntica (objetivos
+  rec[0xc]/rec[0x10] via __divsi3) pero `vida −= 0x19` (**25** por tick;
+  casos 13/14: −0xf) y llegada por la COLA COMPARTIDA **0x68b38**
+  (truco +9/0x12 en ambos ejes) → **0x68b54**: `container[0x19]`==0 →
+  0x68b60 (estado=0 + kill-si-último-registro); !=0 → estado=**2**
+  (0x68b5c) + timer++ + continue → **CICLO 2↔3 con respawn INDIVIDUAL**
+  (el registro que llega vuelve a lanzarse solo; NO relanza la oleada
+  completa como los casos 13/14).
+
+Semántica neta: oleada diagonal con magnitud acotada (20..49) y
+velocidad 3..4; cada registro se relanza a sí mismo al llegar a su
+destino si arg≠0. Vida −25/tick (sin check de muerte en update — posible
+uso en draw, hipótesis).
+
+Siguiente: caso 16 (0x68f → 0x68ADA) y caso 17 (0x70a → 0x68BD0) — con
+ellos se cierra la tabla jt completa (18/18).

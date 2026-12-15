@@ -2765,3 +2765,128 @@ GRP_FillBox/GRP_FillBorderBox — **lane RENDER-GRP/UI**, "solicitadas
 para la matriz" desde rev. 8 y aún SIN fila). El COORD debe asignar
 las 6 externas al carril (1 minimapa + 5 marco) en el documento-
 maestro.
+
+## §36 Familia GL de sombras y fill — CORTESÍA CROSS-LANE para RENDER (U-F0.42)
+
+**Alcance**: tres funciones SIN-DYNSYM de la capa GL (nombres de trabajo,
+todos verificados insn-a-insn hoy) que completan la familia de dibujo
+junto a §33/§35. NO son del carril EFECTOS/PARTÍCULAS: se trazan como
+cortesía para RENDER (el carril no deja deudas). Método: capstone Thumb +
+pools verificados byte a byte + censo de `bl` con skipdata sobre .text
+completo (0x1b058..0x718cc).
+
+| Función (nombre de trabajo) | Dir | Tamaño | Callers |
+|---|---|---:|---|
+| GL_FillRect | 0x6d084 | 0xf4 B (244) | 43 × bl en 0x68f50..0x695f2 (primitivas de marco sin dynsym 0x68f50/0x68f9e/0x68fd6/0x6906c/0x690c8 + familia GRP_DrawBox/FillBox/FillBorderBox — lane RENDER-GRP/UI) |
+| GL_DrawShadowTexture | 0x6d968 | 0x118 B (280) | 1: 0x6e112 (GL_DrawShadowImage) |
+| GL_DrawShadowImage | 0x6e020 | 0x160 B (352) | 1: 0x45f50 (fuera del carril — lane MAPA/UNIDADES) |
+
+### §36.1 GL_FillRect 0x6d084 (244 B) — fill de color puro, sin textura
+
+Firma (observada): `GL_FillRect(int x, int y, int w, int h)` — r0=x,
+r1=y, r2=w, r3=h.
+
+- **y-flip**: `y' = SCRHEIGHT − h − y` — r3 = [0x79200] (ptr SCRHEIGHT,
+  GOT ancla r4 = 0xce24 + pc @0x6d08c = **0x79eb4** ✓; slot
+  0xfffff34c @0x6d158 → 0x79200), `subs r3,r5; subs r3,r1` @0x6d098-9a;
+  `[sp] = y'` (int, luego i2f).
+- **Vértices** (array en sp+0x10, GL_FLOAT ×2, stride 0, TRIANGLE_STRIP
+  mode 5, first 0, count 4 — DrawArrays @0x6d140):
+  - v0 = (x, y'+h) — [sp+0x10/0x14]: fadd(0.0·w, x_f) y fadd(y'_f, h_f)
+  - v1 = (x+w, y'+h) — [sp+0x18/0x1c]: fadd(w_f, x_f); [sp+0x1c] = copia
+  - v2 = (x, y') — [sp+0x20/0x24]: fmul(h_f, 0.0) + fadd con y'_f
+  - v3 = (x+w, y') — [sp+0x28/0x2c]
+  - Quirk aritmético: las coords x se computan como `fadd(fmul(w_f, 0.0), x_f)`
+    y `fadd(w_f, x_f)` (mul por 0.0 inocuo) — no hay centrado ni escala.
+- **Estado GL**: glEnable(GL_BLEND 0xbe2 @0x6d15c) + glEnableClientState
+  (GL_VERTEX_ARRAY 0x8074 @0x6d160); glVertexPointer(2, GL_FLOAT
+  0x1406 @0x6d164, 0, sp+0x10). Al salir: glDisableClientState +
+  glDisable (orden inverso).
+- **Color**: `glColor4f(*0x79e68, *0x79e6c, *0x79e70, *0x79e74)` —
+  los 4 slots GOT del bloque m_fRed/m_fGreen/m_fBlue/m_fAlpha (mismo
+  bloque que §35: 0x79e68=R, 0x79e6c=G, 0x79e70=B, 0x79e74=A), es decir
+  **usa el color GL vigente**, sin tocar blending (sin glBlendFunc propio).
+- **Sin glBindTexture niTexCoordPointer**: fill de color puro.
+
+### §36.2 GL_DrawShadowTexture 0x6d968 (280 B) — quad paralelogramo de sombra
+
+Firma: `GL_DrawShadowTexture(float x, float y, float w, float h, tex* t)`
+— r0=x→[sp+8], r1=y→[sp+0xc], r2=w (FLOAT), r3=h (FLOAT), [sp+0x68] = t
+(struct textura: word0 = id GL, word4 = ancho px, word8 = alto px).
+
+- **UV**: `u = w / (float)t[4]`, `v = h / (float)t[8]` (fdiv 0x6f764;
+  ui2f 0x6f518) — **computados de w/h, NO de img[+0xc]** (distinto de
+  GL_DrawTexture §35). Array UV en sp+0x10: (0,v), (u,v), (0,0), (u,0).
+- **w/2, h/2** por fmul ×0.5f (truco 0xfc<<22), floats r5/r6.
+- **Vértices** (array en sp+0x30, negación float por +0x80000000 con
+  `movs r2,#0x80; lsls r2,#0x18` + adds):
+  - v0 = (−w/2, −h/2)
+  - v1 = (+w/2, −h/2)
+  - v2 = (h/2 − w/2, **K**), v3 = (w/2 + h/2, **K**)
+    con **K = (float)((double)(h/2) × 0.2)** — f2d 0x6edb8, dmul 0x6ee6c,
+    d2f 0x6f2dc; literal double 0.2 = **0x3FC99999_9999999A**
+    (hi @0x6da68 = 0x3fc99999, lo @0x6da6c = 0x9999999a, verificado
+    por bytes). K va a [sp] y [sp+0x44] (y de v2 y v3).
+  - → **paralelogramo de sombra clásico**: skew de +h/2 en x y squash
+    vertical 0.2 respecto al centro.
+- **Estado GL**: glBindTexture(GL_TEXTURE_2D 0xde1 @0x6da74, t[0])
+  @0x6da06; glEnableClientState(GL_VERTEX_ARRAY 0x8074 @0x6da78) +
+  (GL_TEXTURE_COORD_ARRAY 0x8078 @0x6da7c); glVertexPointer(2, GL_FLOAT
+  0x1406 @0x6da70, 0, sp+0x30); glTexCoordPointer(2, GL_FLOAT, 0,
+  sp+0x10); glTranslatef(x + w/2, y + h/2, 0) @0x6da46; DrawArrays
+  (TRIANGLE_STRIP 5, 0, 4) @0x6da50; glDisableClientState ×2 al salir.
+- **Sin blending propio** (hereda el vigente) ni push/pop de matriz.
+
+### §36.3 GL_DrawShadowImage 0x6e020 (352 B) — wrapper de alto nivel
+
+Firma: `GL_DrawShadowImage(int x, int y, int w, int h, tex* img, int
+align, int type, u8 blendflag)` — r0=x, r1=y, r2=w, r3=h; stack:
+arg5=[sp+0x38]=img, arg6=[sp+0x3c]=align, arg7=[sp+0x40]=type,
+arg8=[sp+0x44] (byte) = blendflag.
+
+1. `scale = GL_GetScale()` 0x6ce98 @0x6e032; `w_s = f2iz(w·scale)`,
+   `h_s = f2iz(h·scale)` (i2f 0x6f520 + fmul 0x6f5cc + f2iz 0x6f9c0).
+2. `GRP_SetAlign(&x, &y, w_s, h_s, align)` — bl 0x6ccaa @0x6e06e,
+   align = arg6 (5º arg por stack).
+3. **y-flip**: y = [0x79200] − h_s − y (slot 0xfffff34c, mismo patrón).
+4. `glPushMatrix` 0x1af14 @0x6e082; glEnable(GL_TEXTURE_2D 0xde1
+   @0x6e160) + glEnable(GL_BLEND 0xbe2 @0x6e164) @0x6e086-8e.
+5. **Selección de blending** @0x6e092-0xb4 (glBlendFunc PLT 0x1adf4):
+   - `fcmpge(m_fAlpha, 1.0f)` 0x6f998 (m_fAlpha via GOT 0xffffffc0 →
+     **&m_fAlpha = 0x79e74**): si α ≥ 1.0 → **glBlendFunc(GL_ONE,
+     GL_ONE_MINUS_SRC_ALPHA)** (quirk: premultiplicado, no documentado antes);
+   - si α < 1.0: arg8 (byte) ≠ 0 → **glBlendFunc(GL_SRC_ALPHA 0x302
+     @0x6e16c, GL_ONE)** = ADITIVO; arg8 == 0 → **glBlendFunc(0x302,
+     GL_ONE_MINUS_SRC_ALPHA 0x303 @0x6e170)** = NORMAL.
+6. **Selección de color** por `case_uqi` 0x6e990 @0x6e0cc (type = arg7,
+   `cmp #7; bhi 0x6e0f8` — si type > 7 se salta glColor4f POR COMPLETO,
+   quirk). Tabla inline en 0x6e0d0 (base = lr alineado): bytes
+   **`0d 04 04 0d 04 04 09 09`** (verificados) →
+   - cases 0,3 → 0x6e0ea: **glColor4f(1.0, 1.0, 1.0, m_fAlpha)**
+     (blanco, sin tocar blend — hereda el del paso 5);
+   - cases 1,2,4,5 → 0x6e0d8: **glColor4f(*0x79e68, *0x79e6c,
+     *0x79e70, m_fAlpha)** (color GL vigente R/G/B/A);
+   - cases 6,7 → 0x6e0e2: **glBlendFunc(GL_SRC_ALPHA, GL_ONE) ADITIVO
+     FORZADO** + glColor4f(1.0, 1.0, 1.0, m_fAlpha).
+7. `GL_DrawShadowTexture(x_f, y_f, w_f, h_f, img)` bl 0x6d968 @0x6e112
+   (x/y convertidos i2f en el momento; w/h ya float de [sp+0xc/0x10];
+   img = arg5).
+8. **Cola** (0x6e116-0x152): glDisable(GL_BLEND) + glDisable(GL_TEXTURE_2D)
+   (lits 0x6e164/0x6e160); glPopMatrix 0x1af20; glColor4f(R,G,B,m_fAlpha)
+   (restauración del color); **GRP_SetAlpha(0xff)** bl 0x6cda0 @0x6e134;
+   bl 0x6cea8(0) @0x6e13a; **GRP_SetScale(1.0f)** bl 0x6ce88 @0x6e142
+   (truco 0xfe<<22); bl 0x6cec8(0) @0x6e148; y **glBlendFunc(GL_SRC_ALPHA,
+   GL_ONE_MINUS_SRC_ALPHA)** final @0x6e150 (lits 0x6e16c/0x6e170) —
+   restaura el blend por defecto de la capa.
+
+**Notas cross-lane**: (a) los 4 helpers GRP/GL de estado llamados en la
+cola — 0x6cda0 (SetAlpha), 0x6ce88 (SetScale), 0x6cea8 (¿SetFlipType?,
+HIPÓTESIS por aridad/valor 0 — verificar en RENDER), 0x6cec8(0) (sin
+nombre, HIPÓTESIS reset de estado) — y 0x6ccaa (SetAlign) son
+SIN-DYNSYM; quedan anotados para RENDER-GRP/UI. (b) El caller 0x45f50
+de GL_DrawShadowImage está fuera del carril (lane MAPA/UNIDADES) —
+cortesía cerrada aquí, trazo del caller pertenece a su lane. (c) El
+censo global sin-dynsym de §35.10 (8 funciones) NO incluye estas tres
+ni los helpers: son descubrimientos de hoy; el bloque GL del carril
+queda SIN hipótesis abiertas (las 2 marcadas en (a) son de RENDER, no
+del carril).

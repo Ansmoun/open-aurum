@@ -245,5 +245,23 @@ Verificación del rebase (números):
   final (vs GRP_DrawImage: sólo en error). Mapa de cobertura §31.4
   actualizado con las 8 funciones del día; línea vieja §20 cerrada.
   Carril: SIN funciones sin trazar, SIN hipótesis abiertas.
-- Siguiente: preparación del cierre (ESTADO + REPORTE cuartel); si
-  sobra tiempo, objetivos propios adicionales.
+- **U-F0.40**: re-verificación post-§35.4 — switch mode de
+  drawEffectObject 0x6776c CONFIRMADO (0→(0,1), 2→(7,0),
+  otro→(0,0)) + GRP_DrawImageEX reset triple/flag byte CONFIRMADO. — §35.9.
+- **U-F0.41**: loop stun de drawUnitEffect blindado (α=255−100·stun;
+  GRP_DrawImage ×3 con align 4, flag 1 → aditivo por §35.4; CX/CY son
+  **ldrsb (s8)**, stunEffectAlpha u32). Censo global sin-dynsym
+  corregido a 8 (2 carril trazadas + 6 cross-lane para el COORD). — §35.10.
+- **U-F0.42** (CORTESÍA CROSS-LANE para RENDER): familia GL de sombras
+  y fill trazada completa — GL_FillRect 0x6d084 (fill color puro,
+  color GL vigente, 43 callers en primitivas de marco),
+  GL_DrawShadowTexture 0x6d968 (paralelogramo: skew +h/2, squash K =
+  (h/2)·0.2 vía double 0x3FC99999_9999999A @0x6da68), GL_DrawShadowImage
+  0x6e020 (wrapper con 3 ramas de glBlendFunc — quirk α≥1.0 →
+  (GL_ONE, 0x303) — y case_uqi tabla `0d 04 04 0d 04 04 09 09`;
+  cola con SetAlpha(0xff)/SetScale(1.0)/blend por defecto). Helpers
+  sin dynsym 0x6ccaa/0x6cda0/0x6ce88/0x6cea8/0x6cec8 anotados para
+  RENDER-GRP/UI. Caller 0x45f50 → lane MAPA/UNIDADES. — §36.
+- Siguiente: objetivos propios (más caracterización / deuda técnica de
+  la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
+  REPORTE en el cuartel.

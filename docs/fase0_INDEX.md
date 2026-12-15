@@ -475,3 +475,28 @@ EOF
   SetAlpha(0xff) SIEMPRE, vs GRP_DrawImage sólo-error); §31.4 —
   mapa de cobertura actualizado (8 fns COMPLETO hoy); línea vieja
   §20 cerrada. Carril sin huecos de trazo.
+
+## Rev. 2026-12-15 (tarde 31, [C04]) — U-F0.40/41: re-verificación post-§35.4 + stun blindado
+
+- U-F0.40 (BRAVO): §35.9 — switch mode de drawEffectObject 0x6776c
+  re-verificado (0→(argA=0,flag=1), 2→(7,0), otro→(0,0)); GRP_DrawImageEX
+  0x69736 confirmado (reset triple en img==0; argA word + flag byte →
+  GL_DrawImageEX). §27.2/§21.2 blindados contra §35.4.
+- U-F0.41 (BRAVO): §35.10 — loop stun de drawUnitEffect insn-a-insn
+  (α=255−100·stun; marco + 4 frames con CX/CY **s8 ldrsb**,
+  stunEffectAlpha u32; align 4, flag 1 → ADITIVO). Censo global
+  sin-dynsym corregido a 8: 2 del carril (trazadas) + 6 cross-lane
+  (0x6de90 minimapa + 5 primitivas de marco) para el COORD.
+
+## Rev. 2026-12-15 (tarde 32, [C04]) — U-F0.42: familia GL de sombras y fill (cortesía cross-lane)
+
+- U-F0.42 (BRAVO): §36 — GL_FillRect 0x6d084 (244 B; quad y-flip,
+  color GL vigente 0x79e68..0x79e74, sin textura; 43 callers en
+  0x68f50..0x695f2), GL_DrawShadowTexture 0x6d968 (280 B; UVs u/v de
+  w/h sobre t[4]/t[8]; paralelogramo K=(h/2)·0.2 vía double
+  @0x6da68), GL_DrawShadowImage 0x6e020 (352 B; 3 ramas glBlendFunc —
+  quirk α≥1.0 → (GL_ONE, 0x303); case_uqi tabla 0x6e0d0
+  `0d 04 04 0d 04 04 09 09`; cola SetAlpha/SetScale/blend default).
+  Helpers sin dynsym 0x6ccaa/0x6cda0/0x6ce88/0x6cea8/0x6cec8 →
+  RENDER-GRP/UI; caller 0x45f50 → MAPA/UNIDADES. Bloque GL SIN
+  hipótesis abiertas del carril.

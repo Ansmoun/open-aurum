@@ -592,3 +592,23 @@ String: `res/img/particle/particle_%d.png` @0x77407 (37 imágenes,
   0x18eb4) — corregir en el port: DOS arrays de texturas o una
   única global con dos punteros; verificación pendiente al portear
   (hipótesis: 0x18a3c y 0x79a3c apuntan al MISMO array).
+
+## 9. Profundizado [C04] (2026-12-15, BRAVO, rev. 5) — helper tick/init 0x68a84
+
+- **0x68a84** (llamado por los casos del jt, §7): init/refresh de
+  campos del registro partícula desde la tabla de defs:
+  - gate: `r3 == 3` → vía 0x68b08; si no → 0x68c90 (clamp).
+  - rand (`bl 0x6baf4`, arg 4): `[0x20] = 0`;
+    `[0x1c] = rand` (rango por tipo: 0x64/0x3c según caso);
+    `[0x24] = 0xff`; `[4] = def[0x10]`; `[8] = def[0x14]`.
+  - rand FIRMADO con máscara `0x80000003` (`ands` + `bpl`): si
+    negativo → `r3 = ((r3-1) | -4) + 1` (resto con signo de C):
+    resultado ±0/±1/±2 → escalado `<<3` → posición/velocidad inicial
+    `[0xc] = rand + def2[?] * r0` (r0 = rand anterior + 0x14).
+  - Segunda tabla de defs detectada: offsets 0xffffff14/0xffffff18
+    desde el ancla 0x79eb4 → **0x79dc8 (defs A, stride 0x1c)** y
+    **0x79dcc (defs B)** — la def B se indexa con el resultado del
+    rand firmado.
+- Con esto el patrón de los cuerpos del jt queda: gate byte[5]==2 →
+  helper 0x68a84 → escritura de campos desde defs A/B + rand firmado;
+  los 18 cuerpos difieren en rangos de rand y campos tocados.

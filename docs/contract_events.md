@@ -1779,3 +1779,103 @@ closePointToRect (0x22fac):
   `(s8)inGameMenuSelectIdx3 == i` ->
   `drawGameUIActiveBox(x, 0x5f, 0x24, 0xc, 4, 0xc)` (0x617a4).
 - `drawCancelButton()` (0x60bdc).
+
+## 27. gamePlayingPressTouch / gamePlayingReleaseTouch (+4iPad) — u260 (CERRADOS trazado 1:1, sin port)
+
+Gates comunes: getViewType() (0x691d8); *(s32*)gamePlayMenuStatus
+(0x106758, GOT 0x793d0) == 2; (s8)*gameStatus (0x110f01, GOT 0x79374) == 1;
+(s8)unit[*unitIndex (0x11181c, GOT 0x79318)+0x96] != 0xb; después
+*(u8*)pressedTouch (0x1066e9, GOT 0x79b04) = (u8)gameStatus (=1). En Press
+también *(u8*)forceTurnPressed (0x10ff38, GOT 0x79a6c) = 0.
+
+### 27.1 gamePlayingPressTouch(x, y, a3) 0x5053c..0x507fa (0x2be B, pool hasta 0x50854)
+
+- *(u8*)pressedTouch = (u8)gameStatus (byte leído de la copia local en
+  sp+0x14, valor 1); *(u8*)forceTurnPressed = 0.
+- Si a3 == 0 — cluster de quickslots (closePointToRect 0x22fac; qs =
+  *(u8*)quickSlotPos (0x10ea60, GOT 0x796c4); TODOS con y desde
+  SCRHEIGHT (GOT 0x79200)):
+  1. (SCRWIDTH-0xea, SCRHEIGHT-0x34, 0x2a, 0x32): quickSlotPos ^=
+     (u8)gameStatus (=1); play(0x1e, a3); return.
+  2. (SCRWIDTH-0xaa, SCRHEIGHT-0x34, 0x34, 0x39): slot = qs*4.
+  3. (SCRWIDTH-0x95, SCRHEIGHT-0x6b, 0x2f, 0x2a): slot = qs*4 + 0x10.
+  4. (SCRWIDTH-0x6b, SCRHEIGHT-0x95, 0x2f, 0x2a): slot = qs*4 + 0x20.
+  5. (SCRWIDTH-0xaa, SCRHEIGHT-0x34, 0x34, 0x2f): slot = qs*4 + 0x30.
+     (slots 2-5: useSlot(*unitIndex, slot, <r2 residual>) 0x4f450; los
+     desplazamientos salen de lsls #26 / asrs #24 sobre qs y constantes
+     0x80/0xc0 desplazadas #17/#18. NOTA: con qs en {0,1} los slots
+     {16..19, 32..35, 48..51} caen fuera de los 8 records de quickSlot
+     (8×0xa) documentados — comportamiento original, se deja anotado.)
+  6. (SCRWIDTH-0xde, SCRHEIGHT-0x34, 0x34, 0x2a): useSlot(*unitIndex, 9,
+     unitIndex) = toggle g_bSpawnUnit.
+- (con o sin hit de quickslot) bloque joystick/ataque, sólo si
+  getViewType() == 2 (si != 2: re-entra con punto transpuesto
+  (y, SCRHEIGHT-x) — 0x507d0):
+  - withinRange (0x47ad8) desde el ancla (0x47, SCRHEIGHT-0x47): si
+    dist² > 0x2710 (radio 100) -> bloque ataque; si no, dirección:
+    dx = x-0x47 / 0x47-x, dy = y-ancla / ancla-y; eje dominante:
+    0=abajo, 2=izquierda, 4=arriba, 6=derecha (mismos códigos que
+    nextFieldMove).
+  - Con la dirección dir:
+    - a3 == 0: setUnitStatus(*unitIndex, 0) (0x58df0) y escribe dir (ver
+      epílogo).
+    - a3 != 0 y (s8)unit[0x96] == 2: si (s8)*0x110f03 (GOT 0x79b1c, mirror
+      de dirección) != dir -> setUnitStatus(*unitIndex, 0) y escribe dir;
+      si == dir -> bloque ataque sin reescribir.
+    - a3 != 0 y unit[0x96] != 2 -> escribe dir sin setUnitStatus.
+  - Epílogo de dir (0x507dc): *(u8*)nextFieldMove (0x110f05, GOT 0x79368) =
+    dir; *(u8*)0x110f04 (GOT 0x7936c, mirror) = dir; *(u8*)0x10fedd
+    (GOT 0x79a68, junto a g_bSpawnUnit) = dir; *(u8*)forceTurnPressed = 1;
+    *(u8*)0x110f03 = dir.
+  - Bloque ataque (0x5074e): withinRange desde (SCRWIDTH-0x29,
+    SCRHEIGHT-0x29) (centro del botón de ataque); dist² > 0x640 (radio 40)
+    -> return.
+    - a3 == 0 -> SINTETIZA TECLA: *(u8*)0x106700 (contador de tecla
+      presionada, GOT 0x7940c) += 1; *(u8*)0x1066eb (flag de tecla
+      soltada, GOT 0x79414) = (u8)a3 (=0); *(s32*)0x1066fc (pressed_arg,
+      GOT 0x79410) = -5; *(u8*)0x1066ea (GOT 0x79b00) = 1
+      (keyPressed2 llamara gamePlayingKeyPressed(-5)).
+    - Si (s8)*currentWeaponType (0x7d040, GOT 0x799a4) != 2 -> return; si
+      (s8)*nextFieldMove == 8 -> return; si no: nextFieldMove = 8 y
+      *(u8*)0x110f04 = 8 (mismo par que escribe useSkill).
+
+### 27.2 gamePlayingReleaseTouch(x, y) 0x50854..0x508f8 (0xa4 B, pool hasta 0x5092c)
+
+Gates comunes; pressedTouch = 1. getViewType() == 2 (si no: punto
+transpuesto (y, SCRHEIGHT-x), 0x508f0):
+- withinRange desde el centro del botón de ataque (SCRWIDTH-0x29,
+  SCRHEIGHT-0x29); dist² <= 0x510 (radio 36) ->
+  *(u8*)0x1066eb (keyReleaseFlag, GOT 0x79414) = 1; *(s32*)0x1066f0
+  (keyReleaseCode, GOT 0x79418) = -5 (keyReleased2 sintetiza release de
+  -5); return.
+- Si no: si (s8)*nextFieldMove != 8 -> nextFieldMove = 8;
+  *(u8*)0x110f04 (justOneMove) = 8; si *(u8*)shotReleased (0x110004,
+  GOT 0x79440) == 0 -> shotReleased = 1.
+
+### 27.3 gamePlayingPressTouch4iPad(x, y, a3) 0x5092c..0x50c2a (0x2fe B, pool hasta 0x50c58)
+
+Misma estructura que 27.1 pero rects/anclas desde joypadData (jd,
+0x10fe1c) y joypadTouchData (jt, 0x10fddc) — record i = jd[i*0xc]{x,y},
+entrada i = jt[i*8]{w,h}; rects inflados ±5:
+- a3 == 0 — cluster (records 2..7):
+  1. rec2 (jd[0x18]-5, jd[0x1c]-5, jt[0x10]+0xa, jt[0x14]+0xa):
+     quickSlotPos ^= (u8)gameStatus; play(0x1e, a3); return.
+  2. rec3 (jt[0x18]+0xa / jt[0x1c]+0xa, jd[0x24]-5, jd[0x28]-5): slot =
+     qs*4.
+  3. rec4 (jd[0x30/0x34]-5, jt[0x20/0x24]+0xa): slot = qs*4 + 0x10.
+  4. rec5 (jd[0x3c/0x40]-5, jt[0x28/0x2c]+0xa): slot = qs*4 + 0x20.
+  5. rec6 (jd[0x48/0x4c]-5, jt[0x30/0x34]+0xa): slot = qs*4 + 0x30.
+  6. rec7 (jd[0x54/0x58]-5, jt[0x38/0x3c]+0xa): useSlot(*unitIndex, 9, ...).
+- a3 != 0 o sin hit: getViewType() == 2 (si no: transposición como 27.1,
+  0x50bfa); ancla joystick = (jd[0], jd[4]) con radio jt[0]/2 + 0x28
+  (comparación con radio²); dirección idéntica a 27.1; mismos epílogos
+  (setUnitStatus/dir-writes).
+- Bloque ataque: centro (jd[0xc], jd[0x10]), radio jt[8]/2 + 5; después
+  misma síntesis de tecla -5 (a3==0) y mismo gate currentWeaponType==2 ->
+  nextFieldMove=8.
+
+### 27.4 gamePlayingReleaseTouch4iPad(x, y) 0x50c84..0x50d32 (0xae B, pool hasta 0x50d5a)
+
+Clon de 27.2 con centro de ataque (jd[0xc], jd[0x10]) y radio jt[8]/2 + 5
+(en vez de 36 fijo); resto idéntico (release -5 sintetizado, o
+nextFieldMove=8 + justOneMove=8 + shotReleased=1).

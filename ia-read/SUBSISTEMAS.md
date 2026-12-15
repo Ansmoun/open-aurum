@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **26** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **22** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -956,7 +956,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4fe0c | 0x5fe0c | `virtualPad4iPadTouch` | ENTENDIDO | contract_events §25.4 (u258: CLON insn-a-insn de virtualPadTouch — mismos 4 rects fijos (0,0,0xa0,0x28)/(SCRWIDTH−0x32,0,0x32,0x32)/(SCRWIDTH−0x88,0,0x3c,0x28)/(SCRWIDTH−0xd2,0,0x32,0x28), gate readyTouchPress()==0, cola común changeInGameMenu(0x1c/0x17/0x21,1), btn3 con canISave+setPopupInfo KEY_STR_1898+selectKeyType=0; NO lee joypadData pese al nombre) |
 | 0x4f8f0 | 0x5f8f0 | `virtualPadTouch` | ENTENDIDO | contract_events §25.3 (u258: btn1 ataque — gate currentFieldMap==1, stop/stopVib/play(0x1c,0), lastHitTargetNumber=0xff, setUnitStatus(*unitIndex), firePressed=0, setGamePlayStatus(4), changeInGameMenu(0x1c,1); btn2 menú 0x17 sin gate; btn3 menú 0x14+popup KEY_STR_1898+selectKeyType=0 con gate canISave; btn4 menú 0x21 con gate canISave; QUIRK: 2º arg de play = cercanía residual de closePointToRect) |
 
-### LOOP PRINCIPAL/JUEGO — 40 funciones (portadas 27, faltantes 4, entendidas sin port 9)
+### LOOP PRINCIPAL/JUEGO — 40 funciones (portadas 27, faltantes 0, entendidas sin port 13)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x23098 | 0x33098 | `GameMainInit` | PORTADA | boot.h |
@@ -974,10 +974,10 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4f75c | 0x5f75c | `gamePlayingKeyPressed` | PORTADA | keyevt.c, keyevt.h |
 | 0x47274 | 0x57274 | `gamePlayingKeyReleased` | PORTADA | keyevt.c, keyevt.h |
 | 0x55f80 | 0x65f80 | `gamePlayingPaint` | PORTADA | hud.c, hud.h, levelup.h … |
-| 0x5053c | 0x6053c | `gamePlayingPressTouch` | FALTANTE | — |
-| 0x5092c | 0x6092c | `gamePlayingPressTouch4iPad` | FALTANTE | — |
-| 0x50854 | 0x60854 | `gamePlayingReleaseTouch` | FALTANTE | — |
-| 0x50c84 | 0x60c84 | `gamePlayingReleaseTouch4iPad` | FALTANTE | — |
+| 0x5053c | 0x6053c | `gamePlayingPressTouch` | ENTENDIDO | contract_events §27.1 (u260: gates menuStatus==2/gameStatus==1/unit[0x96]!=0xb; a3==0: 6 rects quickslots (toggle qs^=1, slots qs*4+{0,0x10,0x20,0x30} via useSlot, rec6 = useSlot(9) spawn) — slots 16+ OOB de los 8 records, anotado; joystick ancla (0x47,SCRHEIGHT−0x47) radio 100 con dir 0/2/4/6, transposición (y,SCRHEIGHT−x) si viewType!=2; epílogo dir: nextFieldMove 0x110f05 + 0x110f04 + 0x10fedd + forceTurnPressed=1 + 0x110f03; botón ataque radio 40: a3==0 sintetiza tecla −5 (0x106700++, 0x1066eb=a3, 0x1066fc=−5, 0x1066ea=1); currentWeaponType==2 -> nextFieldMove=8) |
+| 0x5092c | 0x6092c | `gamePlayingPressTouch4iPad` | ENTENDIDO | contract_events §27.3 (u260: misma estructura que §27.1 con rects/anclas de joypadData/joypadTouchData records 2..7 inflados ±5 (rec2=toggle, rec3-6=slots qs*4+{0,0x10,0x20,0x30}, rec7=useSlot(9)); ancla joystick (jd[0],jd[4]) radio jt[0]/2+0x28; ataque (jd[0xc],jd[0x10]) radio jt[8]/2+5; misma síntesis −5 y gate currentWeaponType==2) |
+| 0x50854 | 0x60854 | `gamePlayingReleaseTouch` | ENTENDIDO | contract_events §27.2 (u260: release en botón ataque (radio 36) sintetiza release −5 (0x1066eb=1, 0x1066f0=−5); fuera: nextFieldMove=8 + justOneMove 0x110f04=8 + shotReleased 0x110004=1 si era 0; transposición viewType!=2) |
+| 0x50c84 | 0x60c84 | `gamePlayingReleaseTouch4iPad` | ENTENDIDO | contract_events §27.4 (u260: clon de §27.2 con centro (jd[0xc],jd[0x10]) y radio jt[8]/2+5) |
 | 0x61db4 | 0x71db4 | `getProcessTime` | PORTADA | boot.c, boot.h |
 | 0x27c20 | 0x37c20 | `getProcessingType` | ENTENDIDO | contract_loop §2 (u252: return (s8)*0x10eb0d vía GOT 0x795e4; par de setProcessingType 0x27c10, mismo slot) |
 | 0x53b04 | 0x63b04 | `initDefenseMode` | ENTENDIDO | contract_loop §4 (u252: reset oleadas waveSpawnCount/Index=0, waveLevel=1; b4MapNumber/XPos/YPos = mapa+héroe (escritor del par que freePigDungeonInfo restaura); scan tabla DEFENSE_WAVE_DATA 0xb94e0 (350×0xe, 7 grupos × 50) por crystalDungeonNumber−10 → waveSpawnTotalNumbers 0x10fdba = índice+1; caller único updateGamePlaying bl @0x562fc) |

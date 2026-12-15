@@ -4,6 +4,23 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u260 (2026-12-15, sesion 3)
+
+- Lote GAMEPLAYING PRESS/RELEASE TOUCH ×4 (TOTAL FALTANTE 26 -> 22):
+  gamePlayingPressTouch 0x5053c + gamePlayingPressTouch4iPad 0x5092c +
+  gamePlayingReleaseTouch 0x50854 + gamePlayingReleaseTouch4iPad 0x50c84.
+  Claves: joystick ancla (0x47, SCRHEIGHT−0x47) con transposición
+  (y, SCRHEIGHT−x) si viewType!=2; dirs 0/2/4/6 escritas a nextFieldMove
+  0x110f05 + mirrors 0x110f04/0x10fedd/0x110f03 + forceTurnPressed=1;
+  botón de ataque sintetiza tecla −5 vía 0x106700/0x1066eb/0x1066fc/0x1066ea
+  (y release vía 0x1066eb/0x1066f0); currentWeaponType==2 ->
+  nextFieldMove=8 (mismo par que useSkill); variantes 4iPad toman
+  rects/anclas de joypadData/joypadTouchData (records 2..7). QUIRK
+  anotado: slots qs*4+{0x10,0x20,0x30} caen fuera de los 8 records de
+  quickSlot. Documentado en contract_events §27.
+- FALTANTES 26 -> 22. Siguiente: u261 inventarios/popups (drawMyInventory
+  0x41778, stash, handleItemInvenPopup...).
+
 ## u259 (2026-12-15, sesion 3)
 
 - Lote CUSTOM CONTROLES (2 funciones, TOTAL FALTANTE 28 -> 26):

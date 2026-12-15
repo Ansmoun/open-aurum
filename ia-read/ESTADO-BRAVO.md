@@ -354,3 +354,14 @@ Verificación del rebase (números):
   U-F0.64 lasers" del handoff era desactualizado: §12, rev. 8).
 - Siguiente: residuales de la lane (drawTouchEffect 0x22e6c, helpers
   0x68c90-0x68d68, SCREEN_EFFECT_*); modo cierre ~15:48 UTC.
+- **U-F0.65..U-F0.72** (14:20-14:33 UTC, rev. 59-62): clúster partícula
+  cerrado casi por completo — drawTouchEffect, CORRECCIÓN estructural
+  updateAllParticleObject (0x67d15, 4192 B; helpers §5.3/§9 = bloques
+  internos), drawParticleObject, drawFrontAllEffect, createParticleObject
+  (pool 24×0x660, quirk OOB, layouts reconciliados), cola free/release/
+  load (DEAD? confirmado sin callers), CORRECCIÓN sort (clave =
+  container[0xc] índice; §10.4 correcta), jt 18 casos + casos 2-4
+  (spawn circular mathSqrt radio 60/80, getRandom). Pendiente exacta:
+  variantes casos 5..17 (0x6808f..0x6846c) + helper 0x68810.
+- Siguiente: más carril hasta modo cierre (~15:48 UTC): ESTADO final +
+  REPORTE [BNN] en el cuartel.

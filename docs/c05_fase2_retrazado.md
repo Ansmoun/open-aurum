@@ -511,3 +511,20 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
   erróneo): es el dispatcher de estado del HUD (lee inGameStatus 0x10ea41
   via GOT 0xfffff5f0→base 0x10eaae y salta a ~12 ramas). No tocarlo sin
   nombre de símbolo real.
+
+## §10 Bloque 6 — getWeaponStylePointIdx + getNumberWidthCount portados + golden (u283)
+
+- **getWeaponStylePointIdx 0x5b84c** (contract_inventario §13.3) ->
+  `item_weapon_style_point_idx(weapon_ptr, style_table)` en
+  port/src/item.c (globals inyectados: *(*(0x7a9a4)) y tabla 0x11c5a2).
+  (s8)w<0 -> -1; si no (s8)(u8)(tabla[(s8)w] + 5*w).
+- **getNumberWidthCount 0x6bc90** (contract_events §29, u265) ->
+  `uitext_number_width_count(n)` en port/src/uitext.c: return
+  digitos_decimales(n) + (n <= 0). OJO: el asm suma sign en CADA
+  entrada al add (r3 = cnt + sign @0x6bca2) y devuelve el r3 PREVIO al
+  incremento final; para n>0 es digits, para n<=0 es 1 (un
+  do-while naive da 2 con INT_MIN — cazado por el golden).
+- La tabla 0x11c5a2 vive en .bss (se rellena en runtime): el golden usa
+  tabla sintética determinista (el asm no depende del contenido).
+- Golden: tests/misc283_golden.c + misc283_test.py, 367 checks OK
+  (25 bordes + 200 aleatorios num; w 0x78..0xff + bordes wp).

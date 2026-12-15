@@ -2000,10 +2000,33 @@ el bloque stun (todos con nombre dynsym real):
   −8,−8).
 - **combatEffectImg @0x11c62c** (nombre dynsym real): cae FUERA de .data
   (termina en 0x1062d4) → es .bss: handles de imagen cargados en runtime
-  (via JNI_CreateImage, §26). HIPÓTESIS (marcada): array de handles u32,
-  +0x3c/+0x40 = entradas 15/16 — verificar cuando se trace el cargador
-  de unidades (fuera del carril).
+  (via JNI_CreateImage, §26). Array de handles u32 CONFIRMADO por el
+  índice ×4 de drawDamagePrint (27.4); +0x3c/+0x40 = handles 15/16.
 - **Censo de consumidores CERRADO**: drawUnitEffect 0x5b464 es el ÚNICO
   consumidor de stunEffectAlpha/CX/CY; createSkillScreenEffect 0x56ad9
   (§23.2) el ÚNICO del resto del bloque SCREEN_EFFECT. Ninguna tabla del
   carril queda con consumidor desconocido.
+
+### 27.4 Censo de literales (verificación de unicidad, U-F0.25)
+
+Barrido de .text completo (0x1b058..0x718cc) buscando los words
+0xfffffdac/0xfffffdb0/0xfffffdb4 (= offsets r6-relativos a los slots
+0x79c60/0x79c64/0x79c68 desde el ancla 0x79eb4): aparecen SÓLO en
+0x5b728/0x5b72c/0x5b730 — los literales del bloque stun de
+drawUnitEffect. Límite de método: un consumidor con ancla distinta
+produciría otro offset (cubierto por el censo de slots de §23.2); la
+combinación de ambos censos cierra la unicidad.
+
+Hallazgo lateral del mismo barrido (offset 0xfffffab4 → slot 0x79968,
+combatEffectImg):
+- **drawMapObject 0x46094** (ancla 0x79eb4 confirmada en prólogo,
+  add r5,pc @0x4609e): literal @0x46390 → referencia a combatEffectImg.
+- **drawDamagePrint 0x467c8** (ancla 0x79eb4 vía add r1,pc @0x467d0):
+  literal @0x46a90, acceso `ldr r3,[r2,r3]` @0x46a4a con índice WORD
+  (`lsls r2,r1,#2` @0x46a4c) → `combatEffectImg[dmg]` (handle u32) y
+  draw via 0x69736 (r3=7, [sp]=1, [sp+4]=4). El índice ×4 CONFIRMA la
+  hipótesis de 27.3: combatEffectImg es un array de handles u32 (por
+  tanto +0x3c/+0x40 = handles 15/16).
+- Caller de drawUnitEffect refinado: el BL @0x5ca3a está en
+  **drawUnit 0x5c83c** (+0x1fe) — la unidad dibuja su overlay stun desde
+  su propia rutina de render.

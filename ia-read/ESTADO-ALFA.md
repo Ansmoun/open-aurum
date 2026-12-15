@@ -4,6 +4,29 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u284 (2026-12-15, sesion 3) — [C05] bloque 7: stripItemInven + stripItem
+
+Portados stripItemInven 0x5f874 -> inven_strip_item_inven y stripItem
+0x5f9b8 -> inven_strip_item (port/src/inventory.c) con InvenStripEnv
+(globals inyectados + hooks visuales freeMy*/change*/resetMyStat/
+getCharSetType 0x5b19c/getCurrentWeaponType 0x5b338 + log de orden).
+Clúster de dependencias de handlePressButton cerrado. Asm de ambos
+re-verificado capstone insn-a-insn (quirk setItem con offset, tablas
+case_uqi {07,23,20,03,23,0b}, único return 0 = getCharSetType<0).
+Golden tests/strip_test.py: 1188 checks OK (estados imposibles cur<occ
+excluidos: UB no comparable). Suite verde (make 0 warnings, inventory
+908, quickslot 826, misc283 367, rayapp syntax 0). docs/c05 §11.
+
+## u283 (2026-12-15, sesion 3) — [C05] bloque 6: getWeaponStylePointIdx + getNumberWidthCount
+
+Portados getWeaponStylePointIdx 0x5b84c -> item_weapon_style_point_idx
+(item.c; globals inyectados, r0 ignorado como en el binario) y
+getNumberWidthCount 0x6bc90 -> uitext_number_width_count (uitext.c:
+digitos + (n<=0); el asm suma sign en cada entrada y devuelve el r3
+PREVIO al incremento — un do-while naive da 2 con INT_MIN, cazado por
+el golden). Golden tests/misc283_test.py: 367 checks OK. Tabla
+0x11c5a2 en .bss (runtime): golden con tabla sintética. docs/c05 §10.
+
 ## u282 (2026-12-15, sesion 3) — [C05] bloque 5: checkQuickSlotItem + QUIRK corregido
 
 Portado checkQuickSlotItem 0x299a4 (contract_hud §17.0, cola quick slots

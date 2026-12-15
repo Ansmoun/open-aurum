@@ -12,10 +12,23 @@ Rama: `agent/bravo` · Jornada 2026-12-15 (B-F1) · inicio 19:05 UTC
   salir. Fix: `event_set_free(&ev.set)` antes de cada re-parse y al final
   de main. questemoti 18 checks OK, event_test OK, ASAN limpio
   (verificado con input de 3 runs: antes 2600 B leaked, después 0).
-- B01 cableado rayapp.c + Makefile: PREGUNTA al COORD en el canal (el
-  "dispatcher de partículas" no existe como módulo C — quedó trazado en
-  docs §36; no hay nada que cablear de él). Acción por defecto tomada:
-  cableado de los 8 módulos BRAVO mergeados, en curso.
+- **B01 cableado** (unidad 2, autorizado por COORD): los 8 módulos BRAVO
+  mergeados entran en Makefile (SRC → ambos targets) y rayapp.c. Call
+  sites vivos hoy: screenfx completo (updateScreenEffect @0x67930 +
+  updateShake @0x48fa8 por frame; drawBackScreenEffect @0x679ac tras el
+  blit del suelo; drawFrontScreenEffect @0x67a04 antes de UpdateTexture —
+  los 4 callers reales del binario: updateGame2/updateDrawWar/runCutScene/
+  drawBackAllEffect/paintGame2), effectstate resetCutSceneAlphaEffect
+  @0x466a4 por frame (caller real updateGamePlaying) y touchevent feed
+  (press/release/dragGameTouchEvent @0x22d74/0x22dec/0x22db8 desde el
+  ratón, mapeado a canvas). uibox/questionpopup/questbookui/purchase
+  compilados en ambos binarios: sus call sites viven en subsistemas aún
+  no integrados en rayapp (ingamemenu quest book, popups, shop, diálogo).
+  Hooks GRP adaptados (set_color/set_alpha/fill_box→grp.c; get/set16bit
+  → static u16, global @*(0x79de6); screen W/H → statics 480/320).
+  Verificación: make all + make rayapp 0 warnings; suite 135/135; smoke
+  --shot 60f byte-idéntico al baseline pre-cableado (md5
+  9ed6072bf95fd7cd821c56c320dda434, capturas 960x640).
 
 ## U-RECONCILIACIÓN [C02] — RESUELTA (pendiente merge del COORD)
 

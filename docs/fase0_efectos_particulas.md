@@ -2969,3 +2969,24 @@ RENDER: ResetState → ResizeSurface → (SetScale/GetScale/SetRotate/
 SetFlipType/SetAlpha/GetAlpha/GetAlphaInt/SetColor) → familia de dibujo
 (FillRect, DrawTexture, DrawSubImage, DrawImageEX/DrawSubImageEX,
 DrawShadowTexture, DrawShadowImage, GRP_Draw*).
+
+### §36.6 GL_SetColor 0x6ce00 (74 B) + helper 0x4f768 identificado — U-F0.46
+
+**GL_SetColor(u32 c 0xRRGGBB)** — SIN-DYNSYM, 74 B: `R = ((c>>16)&0xff)/
+255.0f → *GOT[0x79e68] (m_fRed 0x1ec1b8)`, `G = ((c>>8)&0xff)/255.0f →
+*GOT[0x79e6c] (m_fGreen)`, `B = (c&0xff)/255.0f → *GOT[0x79e70]
+(m_fBlue)` — literales 0xd04e/0xd03c/0xd02a @0x6ce50/54/58, α NO se toca.
+CONFIRMA la fórmula de §22.4 insn-a-insn. Callers (censo): wrapper
+GRP_SetColor 0x69228→0x6922a y 0x622b8 (cross-lane). Con esto la familia
+de accesores de §36.4 queda con trazo propio completo.
+
+**0x4f768 (0x188 B, SIN dynsym) — helper de gamePlayingPaint**: único
+caller 0x5641a DENTRO de **gamePlayingPaint 0x55f80** (dynsym, PORTADA
+en hud.c). Estructura observada (trazo ligero, trazo completo → lane
+HUD/UI): dibuja iconos de estado sobre la base r7+0xfc (struct de
+unión/HUD): `GRP_DrawImage 0x6964a(img=[r7+0xfc+0x20], 0x50,
+[r5]−0x50, 4, 1)` + serie condicional por bytes de estado (s8 ldrsb,
+cmp #4/#2/#6) que fija `GL_SetFlipType(4/5/3/7)` y llama
+`GRP_DrawImageEX 0x69736` con args por stack. Es el CONSUMIDOR real de
+los flip-types 3/4/5 del dispatcher (§21): los estados dibujan iconos
+girados/volteados según tipo. Nota para el COORD en SUBSISTEMAS.md.

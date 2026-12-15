@@ -280,6 +280,13 @@ Verificación del rebase (números):
   (anclado a su escritor; es el que restauran las colas §36.3/§34). 8
   callers (JNI init 0x1b312/0x1b36e, GL_ResetState 0x6c870, ...).
   Bloque GL completo para RENDER: §36.1-§36.5. — §36.5.
+- **U-F0.46**: GL_SetColor 0x6ce00 trazado insn-a-insn (fórmula §22.4
+  CONFIRMADA: R/G/B = bytes de 0xRRGGBB / 255.0f → 0x1ec1b8/b4/b0, α
+  intacto; census: wrapper GRP_SetColor 0x69228 + 0x622b8). Helper
+  0x4f768 (0x188 B) identificado: único caller 0x5641a dentro de
+  **gamePlayingPaint 0x55f80** (PORTADA, hud.c); dibuja iconos de
+  estado con GL_SetFlipType(3/4/5/7) — consumidor real de los
+  flip-types del dispatcher §21; trazo completo → lane HUD/UI. — §36.6.
 - Siguiente: objetivos propios (más caracterización / deuda técnica de
   la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
   REPORTE en el cuartel.

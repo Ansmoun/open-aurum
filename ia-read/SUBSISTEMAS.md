@@ -1846,8 +1846,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 > glBlendFunc(GL_SRC_ALPHA, 0x303) = blend por defecto de la capa,
 > anclado a su escritor) (§36.5). Caller de GL_DrawShadowImage =
 > drawObjectShadow 0x45f10 (dynsym, PORTADA en objdraw.c).
-> NOTA para el COORD: función SIN dynsym 0x4f768 (contenedora del
-> clúster 0x4f7d4-0x4fd5e que fija m_eFlipType 4/5/... antes de
-> GRP_DrawImageEX) sin asignar a lane — probablemente dibujo de
-> estados/efectos sobre unidades; sin trazar (fuera del carril).
+> NOTA para el COORD: helper SIN dynsym 0x4f768 (0x188 B) — ÚNICO
+> caller 0x5641a dentro de gamePlayingPaint 0x55f80 (PORTADA, hud.c);
+> dibuja iconos de estado (struct r7+0xfc) con GL_SetFlipType(3/4/5/7)
+> + GRP_DrawImage/GRP_DrawImageEX — es el consumidor real de los
+> flip-types del dispatcher §21. Trazo completo → lane HUD/UI (§36.6).
 > docs/fase0_efectos_particulas.md §35.9-§36.5.

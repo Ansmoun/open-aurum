@@ -531,3 +531,12 @@ EOF
   defecto de la capa**, anclado a su escritor (restaurado por las
   colas de DrawShadowImage/DrawImageEX). 8 callers (JNI init,
   GL_ResetState). Bloque GL §36.1-§36.5 completo para RENDER.
+
+## Rev. 2026-12-15 (tarde 36, [C04]) — U-F0.46: GL_SetColor trazado + 0x4f768 = helper de gamePlayingPaint
+
+- U-F0.46 (BRAVO): §36.6 — GL_SetColor 0x6ce00 (74 B) insn-a-insn
+  (fórmula §22.4 confirmada; α intacto). Helper 0x4f768 (0x188 B,
+  sin dynsym): único caller 0x5641a en gamePlayingPaint 0x55f80
+  (PORTADA); dibuja iconos de estado con GL_SetFlipType(3/4/5/7) +
+  GRP_DrawImage/EX — consumidor real de los flip-types del dispatcher.
+  Trazo completo → lane HUD/UI.

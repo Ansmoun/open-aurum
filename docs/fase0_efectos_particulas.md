@@ -561,3 +561,34 @@ String: `res/img/particle/particle_%d.png` @0x77407 (37 imágenes,
   decodificable sin ambigüedad.
 - Helpers locales del hub: 0x68cc0, 0x68c94, 0x68d68, 0x68c90,
   0x68a84 (tick), rand 0x6baf4.
+
+## 8. Profundizado [C04] (2026-12-15, BRAVO, rev. 4) — 0x6776c = dispatcher drawEffectObject
+
+- **0x6776c (0x198 B) NOMBREADO por evidencia: drawEffectObject**
+  (dispatcher de draw del objeto de efecto; sin pdc, sin fila —
+  la fila queda solicitada para la matriz).
+- Estructura 1:1:
+  1. Alpha/tono: `ldrsb rec[5]` → `bl 0x60d20`; quirk de byte: bit7
+     → desplazamiento aritmético; si el resultado == 7 → 0, si no +1
+     (segunda `bl 0x60d20`). Configura alpha progresivo por frame.
+  2. Frame: `frame = rec[0x24]`; `q = frame / X` vía
+     `__aeabi_idivmod @0x6ea94` (X de la tabla); índice de frame =
+     `(0x50*tipo + 0x14*q + resto)*4` sobre la tabla de frames de
+     efecto (ancla GOT 0x18eb4). De la entrada saca w ([0]), h
+     ([4]), flip/mode ([8], [0xc], [0x10]: 0/1/2 → alpha 0 o 7).
+  3. Posición: tabla de offsets (ancla 0x18eb4, offsets
+     -0x110/-0x12c → 0x18da4/0x18d88; stride 0xc*k + 0x20*tipo) +
+     `rec[0xc]` + cámara (GOT 0x18468/0x1846c de la 2ª región) →
+     `rec[0x14]`/`rec[0x18]` (x,y absolutos en pantalla).
+  4. Dispatch por tipo: casos laser/beam → `bl drawRedRushBeam
+     @0x67158`, `drawYellowFocusBeam @0x67190`, `drawLaserEffect
+     @0x673dc`, `drawBossSkillLaser @0x67568`, `drawBossCanonBeam
+     @0x67628`, `drawBossMardukBeam @0x676bc` (¡la familia laser
+     cuelga de AQUÍ, no del loop principal!). Resto: helpers
+     0x69230/0x69240/0x692a0 (GRP set color/alpha) +
+     `bl 0x69736` (DrawImageEX) con `(img, x, y, alpha, 1, 4)`.
+- Imágenes de efecto consultadas desde la 2ª región de GOT:
+  equivalente del array 0x79a3c en 0x18a3c (offset 0xfffffb88 desde
+  0x18eb4) — corregir en el port: DOS arrays de texturas o una
+  única global con dos punteros; verificación pendiente al portear
+  (hipótesis: 0x18a3c y 0x79a3c apuntan al MISMO array).

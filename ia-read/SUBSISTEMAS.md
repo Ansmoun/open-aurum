@@ -819,7 +819,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x45f58 | 0x55f58 | `drawObjectAnimation` | PORTADA | objdraw.h |
 | 0x466a0 | 0x566a0 | `drawObjectEffect` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x45f10 | 0x55f10 | `drawObjectShadow` | PORTADA | objdraw.c, objdraw.h |
-| 0x68d74 | 0x78d74 | `drawParticleObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.8 (u150, sin port; refs cámara pendientes) |
+| 0x68d74 | 0x78d74 | `drawParticleObject` | ENTENDIDO | docs/contract_paperdoll.md §8.8 (u150) + contract_combate.md §19 (u169: refs de cámara resueltas, GOT 0x79468/0x7946c; sin port) |
 | 0x46f3c | 0x56f3c | `drawShadow` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x4a09c | 0x5a09c | `freeDialogHeadImg` | PORTADA | dialog.c, dialog.h, rayapp.c … |
 | 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | PORTADA | skill.c, skill.h, main.c |

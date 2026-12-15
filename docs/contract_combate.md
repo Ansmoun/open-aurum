@@ -1009,7 +1009,7 @@ buff). buffSlot = getUnitUseBuffIndex(unit, skillIdx).
   u159: la región +0xdc son los 11 structs de initUnitUseBuff (§8.7).
 
 Callers: lógica de golpe de skill (skillHit / normalHitUnit — xref
-exacto pendiente de grep al portear, §19).
+exacto pendiente de grep al portear, §20).
 
 ## 8. Clúster infra de skills/efectos/buffs — u159 (CERRADO trazado 1:1, sin port)
 
@@ -1135,7 +1135,7 @@ updateLoad @0x22c88, setNewUnitAndItem @0x4d944, updateGamePlaying
   pool; verificar con getUnitUseBuffIndex al portear.
 - initUnitAffectedBuff(unit): 4 structs @ unit + 0x1a8 + 0xc*i →
   región de buffs recibidos (setSkillAffectedBuff §7.3: +0x1a8 activo,
-  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §19.5).
+  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §20.5).
 
 ## 10. Clúster boss ready-attack + buffs: iconos, abilities y save/load — u160 (CERRADO trazado 1:1, sin port)
 
@@ -1759,7 +1759,70 @@ set ← initFunction @0x2274e y loadMap @0x25ba0/0x25bd6 (con -1 y valores del
 mapa). HIPÓTESIS de rol: índice que selecciona el tipo de partícula ambiental
 del mapa actual, coherente con los callers en loadMap — verificar al portear.
 
-## 19. PENDIENTES
+## 19. fcn.0006776c — dispatcher de dibujo de effect object — u169 (CERRADO trazado 1:1, sin port)
+
+Función sin nombre en el pdc (no figura en el inventario de
+ia-read/SUBSISTEMAS.md); es la dependencia de dibujo de §18.6/§18.7.
+Cierra el pendiente 13 de §20 junto con drawParticleObject (0x68d74), ya
+entendido en docs/contract_paperdoll.md §8.8 (u150); sus refs de cámara
+pendientes quedan resueltas aquí: g_nCameraX vía GOT 0x79468 y g_nCameraY
+vía GOT 0x7946c (u159 §8.0 / u168 §18.0).
+
+### 19.0 Slots y tablas nuevas
+
+| slot ELF | *slot | papel |
+|---|---|---|
+| 0x79da4 | 0x7f694 | m_anEffectAnimationData: u32 por (tipo*0x50 + dir*0x14 + frame%total) → action id |
+| 0x79da8 | 0x8f6d4 | m_anEffectActionSetData: records de 0x14; index action*0x14 + tipo*0x1E0 |
+| 0x79dac | 0xa7734 | m_anEffectImageSetData: records de 0xc; index as[+0]*0xc + tipo*0x120 |
+
+Verificación: la base de accesos es r6 = 0x79eb4 (add r6,pc @0x67784, base
+0x67788 + lit 0x1272c) con offsets negativos -0x110/-0x10c/-0x108;
+*slot inicial contrastado con el binario (v2o = 0x780c4 + vaddr − 0x790c4).
+
+### 19.1 fcn.0006776c(pEffectObject) — ELF 0x6776c / G 0x7776c
+
+Dibuja un effect object activo (llamado desde §18.6 con capa trasera y
+§18.7 con capa frontal, con *(s32)(obj+0x24) >= 0). Layout del object
+(consolidado con §18.3/§18.6): +0 tipo (u32, índice de tablas), +4 capa
+(u8: 0 back / !=0 front), +5 mini-dirección (s8), +0xc x base (s32),
++0x10 y base (s32), +0x14/+0x18 x/y de pantalla (escritas aquí),
++0x24 frame actual (s32).
+
+1. dir = getMiniDirectionOld((s8)[obj+5]) @0x60d20; si [obj+5] < 0 se
+   re-llama con dir ajustada (dir == 7 → 0; si no → dir+1, wrap s8).
+2. total = m_anEffectTotalFrameData[tipo] (0x7f360, slot 0x79d88, u159);
+   frame = [obj+0x24]; idivmod(frame, total) → cociente q, resto f.
+3. action = m_anEffectAnimationData[tipo*0x50 + dir*0x14 + f] (0x7f694,
+   slot 0x79da4; u32; 20 entradas por tipo = 4 dirs × 5 frames).
+4. as = &m_anEffectActionSetData[action*0x14 + tipo*0x1E0] (0x8f6d4, slot
+   0x79da8), records de 0x14 (5 u32): +0 id de ImageSet, +4 flipType
+   (→ GRP_SetFlipType), +8 alpha base, +0xc scale, +0x10 selector
+   (0 → flag sp+8 = 1 y flip sp+0x18 = 0; 2 → sp+8 = 0 y flip sp+0x18 = 7;
+   otro → 0/0).
+5. is = &m_anEffectImageSetData[as[+0]*0xc + tipo*0x120] (0xa7734, slot
+   0x79dac), records de 0xc: +0 id de imagen, +4 offset X, +8 offset Y.
+6. Posición en pantalla: [obj+0x14] = [obj+0xc] + is[+4] − g_nCameraX
+   (0x131008, slot 0x79468); [obj+0x18] = [obj+0x10] + is[+8] − g_nCameraY
+   (0x131004, slot 0x7946c).
+7. img = m_cEffectImage[is[+0]] (0x1303c4, slot 0x79a3c); si 0 → return
+   (0x678e0) sin dibujar.
+8. Switch por tipo (0x67850..0x678a0): 0x62 → drawRedRushBeam(img, dir)
+   @0x67158; 0x8a → drawYellowFocusBeam(obj) @0x67190; 0xb9 →
+   drawLaserEffect(img, frame) @0x673dc; 0xba → drawBossSkillLaser(obj)
+   @0x67568; 0xc5 → drawBossCanonBeam(obj) @0x67628; 0xca →
+   drawBossMardukBeam(obj) @0x676bc.
+9. Default (0x678a2): GRP_SetAlpha(((as[+8]*255)/10) ^ 0xff) — alpha
+   invertido escalado del campo +8 de ActionSet; scale = as[+0xc], y si
+   scale > 0xa → scale = 0xa − scale (QUIRK: escala negativa para valores
+   > 0xa, flip por escala); GRP_SetScale(scale); GRP_SetFlipType(as[+4]);
+   GRP_DrawImageEX(img, [obj+0x14], [obj+0x18], 0, flip = sp+0x18 (0/7),
+   flag = sp+8 (1/0)) @0x69736.
+
+Los 6 draws especiales (lasers/beams de boss y rush) quedan como
+dependencias nuevas para el port del clúster (no trazados aquí).
+
+## 20. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: RESUELTO en u168 (§18.1) — rodata
    verificada: 0x773ea = "res/img/effect/effect_%d.png" (dirección exacta
@@ -1794,9 +1857,10 @@ del mapa actual, coherente con los callers en loadMap — verificar al portear.
 12. u166: conflicto de nombre en *slot 0x11c444 (bossSkillNum §10.1 vs
     myGEM §16.0) y *slot exactos de currentMainInvenSize/mainItemInven
     — resolver con relocations al portear.
-13. u168: trazar `fcn.0006776c` (0x6776c) y `drawParticleObject` (0x68d74),
-    dependencias directas de §18.6/§18.7 (cabeceras leídas: arg = puntero al
-    objeto; resto del cuerpo sin trazar) — dibujarlos antes de portear el
-    clúster de efectos.
+13. u168/u169: RESUELTO — `fcn.0006776c` (0x6776c) trazado en §19
+    (dispatcher de dibujo de effect object) y `drawParticleObject`
+    (0x68d74) ya entendido en contract_paperdoll.md §8.8 (u150), con sus
+    refs de cámara resueltas (GOT 0x79468/0x7946c). Quedan como deps nuevas
+    los 6 draws especiales de §19.1 paso 8.
 14. u168: significado de la capa (u8 +4 en effect object, u8 +8 en partícula)
     y rol de m_nMapParticleIndex (§18.13) — A/B visual contra el APK.

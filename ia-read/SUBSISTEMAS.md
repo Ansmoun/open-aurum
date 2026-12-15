@@ -360,6 +360,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 
 ### EFECTOS/PARTICULAS — 30 funciones (portadas 7, faltantes 23, entendidas sin port 22)
 
+> REV. BRAVO 2026-12-15 ([C04]): el trazado del clúster 0x66b58..0x67158
+> (docs/fase0_efectos_particulas.md §4) añade 6 funciones NO listadas:
+> freeEffectObjectUsingIndex 0x66b68, getEffectObjectUsingIndex 0x66bcc,
+> createEffectObject 0x66c64, loadAttackEffectImages 0x66ebc,
+> freeAttackEffectImages 0x67038, updateAllEffectObject 0x67060 —
+> + familia laser/beam 0x67158..0x676bc (7 fns) e initEffectObject
+> 0x67ad0 sin fila. Filas añadidas abajo tras la tabla original.
+
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x4b4b4 | 0x5b4b4 | `clearAllUiEffects` | PORTADA | zone.h |

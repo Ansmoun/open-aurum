@@ -162,3 +162,200 @@ B2 (BRAVO). Mismo metodo y convencion que `docs/fase0_menu_ingame.md`.
   al portar.
 5. Pool compartido con u45 (stride 0x660): capas back/front por campo
   del slot.
+
+## 4. Profundizado [C04] (2026-12-15, BRAVO) — clúster de objetos de efecto 0x66b58..0x67158
+
+Trazado ASM 1:1 con capstone (Thumb) + literales de pool + anclas GOT
+resueltas + censo de callers (escaneo bl/blx de todo .text). El pdc de
+Ghidra (`extracted/pdc/*.c`) se usó solo como contraste: donde difiere,
+manda el binario (correcciones anotadas).
+
+### 4.1 Mapa completo del clúster (incluye 6 funciones NO listadas en la matriz de 25)
+
+| ELF | Función | Bytes | En matriz | Estado port |
+|---|---|---:|---|---|
+| 0x66b58 | getEffectTotalFrame | 0x10 | sí | PORTADA u84 (effectstate.c) |
+| 0x66b68 | **freeEffectObjectUsingIndex** | 0x18 | **NO** | FALTANTE |
+| 0x66b80 | releaseAllEffectObjects | 0x3c | sí | FALTANTE |
+| 0x66bcc | **getEffectObjectUsingIndex** | 0x14 | **NO** | FALTANTE |
+| 0x66be0 | loadEffectImage | 0x84 | sí | FALTANTE |
+| 0x66c64 | **createEffectObject** | 0x84 | **NO** | FALTANTE |
+| 0x66ce8 | loadAllEffectImages | 0x68 | sí | FALTANTE |
+| 0x66d50 | setWeaponEffectDataIndex | 0x10 | sí | PORTADA u84 |
+| 0x66d60 | getWeaponEffectDataIndex | 0x10 | sí | PORTADA u84 |
+| 0x66d70 | freeEffectImage | 0x114 | sí | FALTANTE |
+| 0x66e84 | freeAllEffectImages | 0x38 | sí | FALTANTE |
+| 0x66ebc | **loadAttackEffectImages** | 0xa4 | **NO** | FALTANTE |
+| 0x66f60 | freeEffectImagesByEffectType | 0xd8 | sí | FALTANTE |
+| 0x67038 | **freeAttackEffectImages** | 0x28 | **NO** | FALTANTE |
+| 0x67060 | **updateAllEffectObject** | 0xf8 | **NO** | FALTANTE |
+| 0x67158..0x676bc | familia laser/beams (drawRedRushBeam, drawYellowFocusBeam, drawLaser, drawLaserEffect, drawBossSkillLaser, drawBossCanonBeam, drawBossMardukBeam) | — | NO (otra fila posible) | FALTANTE |
+| 0x67ad0 | **initEffectObject** | 0x80 | **NO** | FALTANTE |
+| 0x67a5c..0x67d14 | familia partícula (initParticleEffectObject, createParticleObject, freeParticleObjectUsingIndex, releaseAllParticleObjects, loadAllParticleImages, freeAllParticleImages, updateAllParticleObject) | — | sí | FALTANTE |
+
+### 4.2 Globals resueltas (GOT; ancla 0x79eb4 = `ldr rX,[pc]` + `add rX,pc` con offset con signo)
+
+| GOT | Contenido |
+|---|---|
+| 0x79d8c | Puntero al pool de objetos de efecto: 32 registros × 0x2c |
+| 0x79d90 | Puntero a lista de activos: 32 words. Init (release/init) = offsets 0,0x2c,...,0x580; al activar un registro su entrada se SOBREESCRIBE con el puntero al registro |
+| 0x79d94 | Puntero al contador de activos (s32) |
+| 0x79d98 | Puntero al flag byte "lista sucia" (set por updateAllEffectObject al expirar un efecto) |
+| 0x79d9c | Puntero a tabla de capas por tipo: `capas[tipo*8 + capa]` (s32) → índice global de imagen; <0 = sin capa. 398 entradas visibles por el rango de texturas |
+| 0x79a3c | Puntero al array de texturas: 398 u32 (0 = libre) |
+| 0x79448 | Puntero a tabla por arma: `tipos_ataque[arma_idx*0x52 + k]` (41 s16; tipos de efecto del ataque del arma) |
+| 0x79458 | Puntero a global u32 que se pone a 0 al liberar texturas de efecto (semántica por confirmar al portear) |
+| 0x792f4 | Canary de stack (patrón común) |
+| 0x79db0 | Struct de screen-effect (6×u32, 0x18 bytes) — la misma "S" de u83; initEffectObject la memset(0,0x18) |
+
+Registro de objeto de efecto (0x2c bytes): `[0x0]`=tipo (u32, el que
+indexa `capas`), `[0x4]`(byte), `[0x5]`(byte) (params 3/4 de
+create), `[0x8]`=índice de slot (-1 = libre), `[0xc]`=param_1,
+`[0x10]`=param_2, `[0x24]`=contador de frames (init -1),
+`[0x28]`=duración (param_6).
+
+String de ruta: `res/img/effect/effect_%d.png` @0x773ea; el `%d` es el
+ÍNDICE GLOBAL de capa (`v = capas[tipo*8+i]`), no el tipo ni la capa
+(quirk del original; verificado en los 3 load).
+
+### 4.3 Funciones una a una (lógica ASM 1:1 + callers)
+
+#### freeEffectObjectUsingIndex @ELF 0x66b68 (0x18 B) — NO LISTADA
+- `registro = pool + idx*0x2c` (GOT 0x79d8c); `registro[0x28] -= 1`;
+  `bx lr`. SIN guardas (índice sin validar).
+- Callers (2): 0x56d9c, 0x570a4 (zona update de unidades).
+- pdc `freeEffectObjectUsingIndex.c` coincide.
+
+#### releaseAllEffectObjects @ELF 0x66b80 (0x3c B)
+- Para los 32 registros: `[8] = -1` (rsbs). Lista de activos
+  (GOT 0x79d90) reiniciada a offsets 0,0x2c,...; contador = 0;
+  flag byte = 0.
+- Caller (1): 0x4b4c6 = dentro de clearAllUiEffects @0x4b4b4
+  (PORTADA zone.h) — la liberación de efectos de UI pasa por aquí.
+
+#### getEffectObjectUsingIndex @ELF 0x66bcc (0x14 B) — NO LISTADA
+- `return pool + idx*0x2c` (accesor puro). Callers (2): 0x57098,
+  0x57cee.
+
+#### loadEffectImage @ELF 0x66be0 (0x84 B)
+- Param = puntero a registro. `tipo = registro[0]`.
+- Para capa i = 0..7: `v = capas[tipo*8 + i]` (GOT 0x79d9c); si
+  `v >= 0` y `texturas[v] == 0` (GOT 0x79a3c):
+  `sprintf(buf, "res/img/effect/effect_%d.png", v)` y
+  `createImage(&texturas[v], buf)` (bl 0x60280).
+- Canary GOT 0x792f4 (check al final, __stack_chk_fail 0x1ad40).
+- Caller (1): createEffectObject @0x66cd2.
+
+#### createEffectObject @ELF 0x66c64 (0x84 B) — NO LISTADA
+- Firma (pdc + ASM): `(param_1, param_2, param_3(b), param_4(b),
+  param_5, param_6)` → devuelve índice de slot o -1.
+- Escanea los 32 registros buscando `[8] < 0` (libre); si no hay:
+  return -1.
+- Marca `[8] = slot` ANTES de las guardas (quirk 1: si el gate
+  falla, el slot queda ocupado-fantasma).
+- `if (contador >= 0)`: `lista[contador] = &registro`;
+  `contador++`. `if (contador <= 0x20)`: llena el registro
+  (`[0]=param_5, [4](b)=param_3, [5](b)=param_4, [0xc]=param_1,
+  [0x10]=param_2, [0x24]=-1, [0x28]=param_6`) y
+  `bl loadEffectImage`. Quirk 2: si `contador > 0x20` devuelve -1
+  dejando el registro marcado, en la lista y con contador
+  incrementado, pero SIN inicializar y SIN imágenes (registro
+  fantasma que updateAllEffectObject contará).
+- Callers (13): 0x2307e, 0x258e2 (efectos de touch/evento),
+  0x5212c, 0x521b0, 0x52744, 0x52f12, 0x52f94 (combate/skills),
+  0x56c32 (cutscene), 0x578ce, 0x57920, 0x57948 (unidades),
+  0x5cb2a (otro).
+
+#### loadAllEffectImages @ELF 0x66ce8 (0x68 B)
+- Para tipo = 0..397: si `texturas[tipo] == 0`:
+  `sprintf(buf, fmt, tipo)` + `createImage(&texturas[tipo], buf)`.
+  NOTA: aquí el array destino ES el de texturas (398), el índice va
+  directo (sin tabla de capas).
+- Callers (0): SIN llamada directa bl — muerta en el binario o
+  invocada por puntero. Anotar en el doc maestro: no cablear sin
+  evidencia de call-site.
+
+#### freeEffectImage @ELF 0x66d70 (0x114 B)
+- Param = puntero a registro. Dos protecciones ANTES de destruir:
+  1. `wi = getWeaponEffectDataIndex()`; si `wi >= 0`: para cada tipo
+     s16 de `tipos_ataque[wi*0x52 + k]` (k=0..40, stride 2): si
+     `tipo == registro[0]` → RETURN sin liberar (el tipo está en uso
+     por el arma activa). Confirma el quirk 3 de §3.
+  2. Copia las 8 capas del tipo a local; recorre la lista de
+     activos: si un registro activo tiene `[8] == registro[8]` → se
+     salta a sí mismo (quirk ASM: autoexclusión por slot, el pdc no
+     lo modela así); si un registro activo tiene `[0] ==
+     registro[0]` (MISMO tipo) → RETURN sin liberar.
+  3. Para cada capa del tipo: si la capa coincide con alguna capa de
+     un tipo de otro registro ACTIVO → marca -1 (no liberar, compartida).
+  4. Destruye (`bl 0x6cc84`, GL_DestroyTexture) las texturas de las
+     capas no compartidas y las pone a 0; `*(0x79458) = 0`.
+- Caller (1): updateAllEffectObject @0x6708a (la única vía de
+  liberación por expiración).
+
+#### freeAllEffectImages @ELF 0x66e84 (0x38 B)
+- Para las 398 texturas: si != 0 → GL_DestroyTexture y = 0;
+  `*(0x79458) = 0`.
+- Caller (1): 0x22c7e (limpieza/boot de la escena de efectos).
+
+#### loadAttackEffectImages @ELF 0x66ebc (0xa4 B) — NO LISTADA
+- `wi = getWeaponEffectDataIndex()`; si `wi < 0` return.
+- Para cada tipo s16 de `tipos_ataque[wi*0x52 + k]` (stride 2 hasta
+  0x52): si `tipo >= 0`: para capa j = 0..7:
+  `v = capas[tipo*8+j]`; si `v >= 0` y `texturas[v] == 0`:
+  `sprintf(buf, fmt, v)` + `createImage(&texturas[v], buf)`.
+- Caller (1): 0x5b41a (justo antes de drawUnitEffect @0x5b464 — la
+  carga es perezosa al dibujar la unidad).
+
+#### freeEffectImagesByEffectType @ELF 0x66f60 (0xd8 B)
+- Param = tipo. Copia las 8 capas del tipo a local.
+- Recorre la lista de activos: si un registro activo tiene
+  `[0] == tipo` → RETURN sin liberar (hay un efecto vivo de ese
+  tipo). Si no: marca -1 las capas del tipo que coincidan con capas
+  de los tipos de los registros activos (compartidas).
+- Destruye las capas no marcadas y `*(0x79458) = 0`.
+- Caller (1): freeAttackEffectImages @0x67050.
+
+#### freeAttackEffectImages @ELF 0x67038 (0x28 B) — NO LISTADA
+- Param = arma idx. Para cada tipo s16 de
+  `tipos_ataque[wi*0x52 + k]`: si `>= 0` →
+  `freeEffectImagesByEffectType(tipo)`.
+- Callers (2): 0x5b3ec, 0x5b404 (misma zona que loadAttackEffectImages).
+
+#### updateAllEffectObject @ELF 0x67060 (0xf8 B) — NO LISTADA
+- Recorre la lista de activos (contador): `registro[0x24]++`; si
+  `>= registro[0x28]` (duración): `freeEffectImage(registro)`;
+  `registro[8] = -1`; flag byte = 1.
+- Si flag: ordena/compacta la lista de activos por `[8]` (dos pasadas
+  de intercambio — verificación exacta del criterio pendiente al
+  portear) y `contador = nº de registros con [8] >= 0`.
+- Caller (1): 0x55df0 (loop principal de update).
+
+#### initEffectObject @ELF 0x67ad0 (0x80 B) — NO LISTADA
+- Init maestro: texturas[398] = 0; pool 32×0x2c a 0 con `[8] = -1`
+  en todos; lista de activos = offsets 0..0x580 (32 words);
+  contador = 0; flag = 0; memset(screen_effect_S, 0, 0x18)
+  (GOT 0x79db0); `bl initParticleEffectObject @0x67a5c`.
+- Caller (1): 0x2273a (boot de la escena de juego).
+
+### 4.4 Quirks y decisiones para el port (añadidos a §3)
+
+6. Los 3 load usan `effect_%d.png` con el índice GLOBAL de capa, no
+   el tipo: replicar exacto (A/B visual lo arbitrará).
+7. createEffectObject marca el slot antes de las guardas: los
+   registros fantasma (contador > 0x20) existen en el original y
+   updateAllEffectObject los recorre; NO "arreglarlo" en el port.
+8. freeEffectImage se autoexcluye por `[8]` (slot) y aborta si otro
+   registro activo comparte tipo; freeEffectImagesByEffectType aborta
+   si hay un activo de ese tipo. La compartición de capas entre tipos
+   activos se respeta capa a capa.
+9. loadAllEffectImages, freeAllParticleImages y
+   releaseAllParticleObjects: 0 call-sites directos — no cablear sin
+   evidencia (posible código muerto del original).
+10. La lista de activos empieza conteniendo OFFSETS (0,0x2c,...) y no
+    punteros: tras releaseAll/init, una lista "activa" apunta a la
+    base del pool + offset; solo createEffectObject la convierte en
+    punteros. En el port: mantener la misma dualidad o documentar la
+    desviación.
+11. updateAllEffectObject expira por `++[0x24] >= [0x28]` con
+    `[0x24]` inicializado a -1 (primer frame cuenta 0): exacto.

@@ -110,3 +110,15 @@ EOF
 # salida esperada: 441 <cubiertas>; las 25 de paperdoll casan via
 # fase0_paperdoll_capas.md (tabla de patron, no nombres sueltos)
 ```
+
+## Rev. 2026-12-15 ([C04]) — profundizado clúster de objetos de efecto
+
+- U-F0.2 (BRAVO): trazado ASM 1:1 del clúster 0x66b58..0x67158 con
+  globals GOT resueltas y censo de callers — `docs/fase0_efectos_particulas.md`
+  §4. Hallazgo: 6 funciones del clúster no estaban en la matriz
+  (freeEffectObjectUsingIndex, getEffectObjectUsingIndex,
+  createEffectObject, loadAttackEffectImages, freeAttackEffectImages,
+  updateAllEffectObject) + initEffectObject y familia laser/beam sin
+  fila. Filas añadidas a ia-read/SUBSISTEMAS.md. 3 fns con 0
+  call-sites directos (posible código muerto): loadAllEffectImages,
+  freeAllParticleImages, releaseAllParticleObjects.

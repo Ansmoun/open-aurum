@@ -5424,3 +5424,39 @@ Coherencia: §36.54 (variante por-haz de tiles), §36.46 (spawn de
 partículas getRandom(4)) y §30 (g_anParticleData words 0..3) usan este
 mismo PRNG determinista — la secuencia global de la secuencia depende
 del ORDEN de consumo (un solo stream, no streams por subsistema).
+
+### §36.62 — U-F0.103 [C04] (2026-12-15, B-F1, rev. 94): CORRECCIÓN de §36.61 — getRandom NO es determinista (lrand48/srand48 + time)
+
+Método: resolución PLT (entries de 12 B, base .plt 0x1ac84+0x14) +
+dynsym del helper 0x6bace = **_Z5urandv** ("urand()", C++ mangled,
+st_size 0 — por eso escapó al censo de funciones).
+
+Cadena PLT resuelta: 0x1ad89 = **lrand48**, 0x1ad95 = **time**,
+0x1ada1 = **srand48** (0x1ad11 = memset, 0x1ad35 = sprintf, 0x1ad41 =
+__stack_chk_fail — orden §32.2 confirmado con entries de 12 B).
+
+**CORRECCIÓN del claim de determinismo de §36.61**: el camino de
+retorno de getRandom 0x6baf5 es:
+1. El paso WELL512 sí se ejecuta (st[(idx+15)&15] = nuevo, idx−1 mod
+   16) — PERO su word r4 NO se devuelve.
+2. `srand48(time(NULL) + r4)` @0x6bb5e — RESEED de libc en CADA llamada
+   con el reloj + la word WELL.
+3. `r0 = urand()` @0x6bb62: **urand() 0x6bacf** = 3× lrand48()
+   combinados → entero de 27 bits ((l1&0xFFF) | ((l2&0xFFF)<<12) |
+   ((l3&0x7F)<<24)).
+4. return |urand() % n| (idivmod + abs).
+Las dos primeras llamadas PLT de getRandom (time + suma + srand48)
+quedan como efectos laterales reales (estado de lrand48) pero su valor
+se descarta.
+
+**Consecuencia**: la aleatoriedad del juego está sembrada con
+time(NULL) → NO determinista entre ejecuciones (el PRNG WELL y su
+semilla estática 0xB777C sólo perturban la semilla de lrand48). La
+afirmación de §36.61 "COMPLETAMENTE DETERMINISTA / clave para
+smoke/golden exactos" queda RETIRADA — el port NO debe replicar
+determinismo; debe replicar srand48(time+word)/urand() o una fuente
+equivalente no determinista. El smoke byte-idéntico del port no depende
+de esto (los efectos no consumen PRNG en el smoke).
+
+urand() 0x6bacf (27 B, sin STT_FUNC size): añadir al censo de "sin
+dynsym efectiva" como falsa ausencia (dynsym con st_size 0).

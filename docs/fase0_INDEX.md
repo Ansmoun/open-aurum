@@ -931,3 +931,11 @@ EOF
   decideRunByRandomRate 0x6bb81 (getRandom(16), quirks de divisores);
   getfluctuantNumber 0x6bbd5 = ±[1..n]. El juego es DETERMINISTA:
   secuencia única de PRNG compartida por todos los subsistemas.
+
+## Rev. 94 (2026-12-15, B-F1) — U-F0.103: CORRECCIÓN getRandom no determinista
+
+- U-F0.103 (BRAVO): §36.62 — PLT 12 B: 0x1ad89 lrand48, 0x1ad95 time,
+  0x1ada1 srand48; getRandom(n) = srand48(time(NULL)+word WELL) +
+  |urand()%n| con urand() _Z5urandv 0x6bacf (3× lrand48, 27 bits). El
+  juego NO es determinista (semilla = reloj); determinismo de §36.61
+  RETIRADO — el port no debe replicarlo.

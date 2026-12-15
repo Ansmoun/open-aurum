@@ -548,10 +548,10 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x626ec | 0x726ec | `getLegendBonusValue` | FALTANTE | — |
 | 0x64df4 | 0x74df4 | `getNewItem` | FALTANTE | — |
 | 0x28d80 | 0x38d80 | `getSelectIndex` | PORTADA | shop.c |
-| 0x65da4 | 0x75da4 | `getSetBonusIdx` | FALTANTE | — |
+| 0x65da4 | 0x75da4 | `getSetBonusIdx` | ENTENDIDO | contract_inventario §7 (u196: busca s16 en tabla 0xe76e6 107 entradas × 8 B via slot 0x79794, stride 8; return idx o -1; callers 0x2e608/0x2ef3e/0x5e566) |
 | 0x62654 | 0x72654 | `getSetBonusValue` | FALTANTE | — |
 | 0x639f0 | 0x739f0 | `getSetItemTypeId` | ENTENDIDO | contract_inventario §3 |
-| 0x4bf40 | 0x5bf40 | `getSimpleInfo` | FALTANTE | — |
+| 0x4bf40 | 0x5bf40 | `getSimpleInfo` | ENTENDIDO | contract_inventario §7 (u196: return &m_stSimpleInfo 0x11019c via slot 0x79a74, UNA deref; caller drawSimpleInfoAni 0x4bf4e) |
 | 0x630d4 | 0x730d4 | `getSortIndex` | PORTADA | question.c, question.h |
 | 0x63894 | 0x73894 | `getWeaponItemType` | PORTADA | inventory.c, item.c, item.h |
 | 0x4aa30 | 0x5aa30 | `handleGameOverUseItem` | FALTANTE | — |

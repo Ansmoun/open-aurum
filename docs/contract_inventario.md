@@ -554,3 +554,10 @@ Firma (capstone 0x63bb0..0x64226, completo; PDC garbled en las case tables — r
 11. u174: QUIRK §4.2 setItem(dst, 0x6a*slot, ...) tapado por memcpy —
     mantener 1:1 en el port y anotarlo.
 
+
+## 7. getSimpleInfo (0x4bf40, 12 B) + getSetBonusIdx (0x65da4..0x65dd0, 44 B) — u196 (CERRADO trazado 1:1, sin port)
+
+**getSimpleInfo** (0x4bf40, .dynsym #1545): `return &m_stSimpleInfo` — `ldr r0,[pc,#4]` (pool 0x4bf48, pc=Align(0x4bf44,4) ABAJO) + `add r0,pc` (pc=0x4bf46) + `ldr r0,[r0]` con slot 0x79a74 → 0x11019c m_stSimpleInfo (68 B, .dynsym #1544). Devuelve el PUNTERO (una sola deref, no dos). Caller: 0x4bf4e, primera instrucción útil de drawSimpleInfoAni 0x4bf4c (FALTANTE vecino).
+
+**getSetBonusIdx** (0x65da4, .dynsym #1028): `s8 getSetBonusIdx(s16 id /*r0*/)`.
+Tabla en \*(0x79794) → 0xe76e6 (rodata): 0x6b = 107 entradas × 8 B; campo [0] = s16 comparado (dump inicial: {0,2,0,0x64},{0,3,1,0x32},{1,2,0x1b,0xa},{1,3,1,0x96} — HIPÓTESIS: {setIdx, slotIdx, statId, value}); loop r2 += 8 (stride 8, NO 4), r3 contador de 1 B (`lsls/lsrs 0x18` = (u8), trunc si >255 — inalcanzable con 107). Coincidencia → return (s8)r3; agotado → return (s8)0xff = −1. Callers (barrido BL): 0x2e608, 0x2ef3e (cluster drawItemInfo popup), 0x5e566.

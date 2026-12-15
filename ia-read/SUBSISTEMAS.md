@@ -352,8 +352,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57838 | 0x67838 | `setSkillAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.3 (u158, sin port) |
 | 0x57958 | 0x67958 | `setSkillAllAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.4 (u158, sin port) |
 | 0x57b18 | 0x67b18 | `setSkillBuff` | ENTENDIDO | docs/contract_combate.md §7.5 (u158, sin port) |
-| 0x5867c | 0x6867c | `setSummonAffectedBuff` | FALTANTE | — |
-| 0x586b8 | 0x686b8 | `setSummonBuff` | FALTANTE | — |
+| 0x5867c | 0x6867c | `setSummonAffectedBuff` | ENTENDIDO | docs/contract_combate.md §11.2 (u161, sin port) |
+| 0x586b8 | 0x686b8 | `setSummonBuff` | ENTENDIDO | docs/contract_combate.md §11.1 (u161, sin port) |
 | 0x6ba7a | 0x7ba7a | `updateBuffStruct` | PORTADA | skill.c, skill.h |
 | 0x57dd8 | 0x67dd8 | `updateSkillBuff` | PORTADA | skill.c, skill.h |
 | 0x577bc | 0x677bc | `writeDataBuff` | ENTENDIDO | docs/contract_combate.md §10.3 (u160, sin port) |

@@ -1009,7 +1009,7 @@ buff). buffSlot = getUnitUseBuffIndex(unit, skillIdx).
   u159: la región +0xdc son los 11 structs de initUnitUseBuff (§8.7).
 
 Callers: lógica de golpe de skill (skillHit / normalHitUnit — xref
-exacto pendiente de grep al portear, §11).
+exacto pendiente de grep al portear, §12).
 
 ## 8. Clúster infra de skills/efectos/buffs — u159 (CERRADO trazado 1:1, sin port)
 
@@ -1134,7 +1134,7 @@ updateLoad @0x22c88, setNewUnitAndItem @0x4d944, updateGamePlaying
   pool; verificar con getUnitUseBuffIndex al portear.
 - initUnitAffectedBuff(unit): 4 structs @ unit + 0x1a8 + 0xc*i →
   región de buffs recibidos (setSkillAffectedBuff §7.3: +0x1a8 activo,
-  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §11.5).
+  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §12.5).
 
 ## 10. Clúster boss ready-attack + buffs: iconos, abilities y save/load — u160 (CERRADO trazado 1:1, sin port)
 
@@ -1243,7 +1243,51 @@ Iconos de buffs sobre un monstruo en el campo. Caller: drawUnitEffect
    fijo en el héroe) — probablemente sub-frame del spritesheet de
    iconos; verificar con A/B visual.
 
-## 11. PENDIENTES
+## 11. Clúster summon buffs — u161 (CERRADO trazado 1:1, sin port)
+
+2 funciones FALTANTES → ENTENDIDO: `setSummonBuff` (ELF 0x586b8),
+`setSummonAffectedBuff` (0x5867c). Cuerpos del pdc + anchor verificado
+con capstone (add r4,pc @0x586c2 → base 0x586c6 + 0x217ee = 0x79eb4,
+anchor universal; sin slots nuevos: 0x79318 unitIndex, 0x79bf8
+SKILL_HIT_DATA, 0x79490 directionResult, 0x794c4 unitIndexCount).
+
+### 11.1 setSummonBuff(arg1) — ELF 0x586b8 / G 0x686b8
+
+Buff del summon del blade sobre los enemigos. Caller: updateOurUnit
+@0x5bb22. arg1 = total (se pasa como arg2 a setSummonAffectedBuff).
+
+1. hero = *unitIndex (0x11181c); dir = (u8)hero[+0x97].
+2. Lee SKILL_HIT_DATA de la skill FIJA 85 (offset 0x3f6 = 85*0x12):
+   +0 u16 (var_14h, alcance/dirección), +2 u8 (modo), +4 s16 (radio),
+   +6 s16, +8 u16 (tipo). QUIRK: a diferencia de §7.4 (que leía
+   +6/+8/+a/+c/+e de skillIdx*0x12), aquí los campos son +0/+2/+4/+6/+8
+   del record — re-verificar el layout de SKILL_HIT_DATA al portear.
+3. skill = getBladeSkill(4) (bl 0x586cc); si <= 0 → nada.
+4. x = hero[+0x92] + (alcance != 0 ? alcance * (s8)directionResult[dir*2]
+   : 0); y = hero[+0x94] + alcance * (s8)directionResult[dir*2+1].
+5. Si modo == 0 → setHitNewPos(x, y, radio, +6, (s8)dir).
+6. Según tipo (+8):
+   - == 1 (área): itera unitIndex (tabla según hero[+0xa6]: 1 → count
+     [0], base unitIndex; si no count [1], base unitIndex+0xa0);
+     salta unit[0] > 0x7f y unit[+0x96] == 4;
+     - modo == 1 → si withinRange(unit.x, unit.y, x, y, radio, ..., dir)
+       <= radio^2 → setSummonAffectedBuff(hero, unit, arg1).
+     - modo == 0 → si closeUnitBetweenPoint(x, y, radio, +6, unit.x,
+       unit.y, ...) != 0 → setSummonAffectedBuff(hero, unit, arg1).
+     - modo == 2 → sin loop (solo el flujo del punto 5).
+   - != 1 → si searchCloseTargetInsideRange(x, y, radio, +6, (s8)dir)
+     != 0 → setSummonAffectedBuff(hero, target, arg1).
+
+### 11.2 setSummonAffectedBuff(target, total) — ELF 0x5867c / G 0x6867c
+
+Aplica el buff de summon (skill FIJA 0x3c) a `target`.
+idx = getUnitAffectedBuffIndex(target, 0x3c); si >= 0:
+getBladeSkill(4) (lvl — QUIRK: el pdc no muestra su uso; re-verificar
+con capstone al portear si lvl o `total` cae en +0x1b0). Escribe el
+struct affected (§8.7): target[0x1a8 + 0xc*idx] = 1 (activo), +4 = -1
+(timer), +8 = total. Callers: setSummonBuff @0x58798/0x58810/0x5885a.
+
+## 12. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer
@@ -1261,3 +1305,6 @@ Iconos de buffs sobre un monstruo en el campo. Caller: drawUnitEffect
 7. u160: HIPÓTESIS §10.2/§10.5 (unit+0x1c/+0x20 = HP actual/máxima en
    el gate del 40%) y §10.6 (arg 0x12*índice = sub-frame del
    spritesheet) — A/B visual contra el APK.
+8. u161: layout de SKILL_HIT_DATA (§7.4 +6/+8/+a/+c/+e vs §11.1
+   +0/+2/+4/+6/+8) y si el total de setSummonAffectedBuff es arg2 o
+   getBladeSkill(4) — re-verificar con capstone al portear.

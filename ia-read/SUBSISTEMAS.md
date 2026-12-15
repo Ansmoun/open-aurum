@@ -292,7 +292,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x48d38 | 0x58d38 | `setWeaponDamageEffect` | PORTADA | combat.c, combat.h, main.c |
 | 0x4ba0c | 0x5ba0c | `shootGrenade` | PORTADA | combat.h |
 | 0x52818 | 0x62818 | `skillHitUnit` | PORTADA | combat.c, combat.h, main.c |
-| 0x6b990 | 0x7b990 | `updateAllSkillObject` | FALTANTE | — |
+| 0x6b990 | 0x7b990 | `updateAllSkillObject` | ENTENDIDO | docs/contract_combate.md §8.1 (u159, sin port) |
 | 0x56eb4 | 0x66eb4 | `updateBoomerangPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x4be14 | 0x5be14 | `updateCombo` | PORTADA | combat.c, combat.h, main.c … |
 | 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | PORTADA | hud.c, hud.h |
@@ -342,9 +342,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x56a84 | 0x66a84 | `getUnitAffectedBuffIndex` | PORTADA | combat.c, combat.h |
 | 0x56a54 | 0x66a54 | `getUnitUseBuffIndex` | PORTADA | combat.c, combat.h |
 | 0x6ba6c | 0x7ba6c | `initBuffStruct` | PORTADA | mystat.c, skill.c, skill.h |
-| 0x56982 | 0x66982 | `initUnitAffectedBuff` | FALTANTE | — |
+| 0x56982 | 0x66982 | `initUnitAffectedBuff` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
 | 0x569a0 | 0x669a0 | `initUnitAllBuffInfo` | PORTADA | mystat.c, mystat.h |
-| 0x56948 | 0x66948 | `initUnitUseBuff` | FALTANTE | — |
+| 0x56948 | 0x66948 | `initUnitUseBuff` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
 | 0x4a77c | 0x5a77c | `loadDialogBuffer` | PORTADA | dialog.c, dialog.h, main.c … |
 | 0x6b24c | 0x7b24c | `makeTempDataBuffer` | FALTANTE | — |
 | 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | PORTADA (u123: save.c/save.h save_make_write_data_buffer; cur = *(int*)(net+0x12414) @0x6b210; dst = net+cur+0xc14 @0x6b212-1e; n = off-cur @0x6b216; si n>0x3eb @0x6b220-2: memcpy(net+0x24,dst,0x3ec) + cursor+=0x3ec @0x6b22c-3a; si no: memcpy(net+0x24,dst,n) + cursor=off @0x6b224-8; retorna dst (memcpy); caller bl 0x20ab8/0x20b1e (makeDataPacket u123)) | save.c, save.h |
@@ -373,9 +373,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67ce0 | 0x77ce0 | `freeAllParticleImages` | FALTANTE | — |
 | 0x66d70 | 0x76d70 | `freeEffectImage` | ENTENDIDO | docs/contract_combate.md §1.4 (u152, sin port) |
 | 0x66f60 | 0x76f60 | `freeEffectImagesByEffectType` | ENTENDIDO | docs/contract_combate.md §1.2 (u152, sin port) |
-| 0x66b58 | 0x76b58 | `getEffectTotalFrame` | FALTANTE | — |
+| 0x66b58 | 0x76b58 | `getEffectTotalFrame` | ENTENDIDO | docs/contract_combate.md §8.3 (u159, sin port) |
 | 0x23b2c | 0x33b2c | `getMapParticleIndex` | FALTANTE | — |
-| 0x67924 | 0x77924 | `getScreenEffect` | FALTANTE | — |
+| 0x67924 | 0x77924 | `getScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.5 (u159, sin port) |
 | 0x66d60 | 0x76d60 | `getWeaponEffectDataIndex` | PORTADA | combat.c, combat.h |
 | 0x66ce8 | 0x76ce8 | `loadAllEffectImages` | FALTANTE | — |
 | 0x67c7c | 0x77c7c | `loadAllParticleImages` | FALTANTE | — |
@@ -386,11 +386,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x466a4 | 0x566a4 | `resetCutSceneAlphaEffect` | FALTANTE | — |
 | 0x47712 | 0x57712 | `setBaseWeaponEffect` | PORTADA | blade.c, combat.c, rayapp.c |
 | 0x23b1c | 0x33b1c | `setMapParticleIndex` | FALTANTE | — |
-| 0x67904 | 0x77904 | `setScreenEffect` | FALTANTE | — |
+| 0x67904 | 0x77904 | `setScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.4 (u159, sin port) |
 | 0x48124 | 0x58124 | `setShake` | PORTADA | combat.c, combat.h |
 | 0x66d50 | 0x76d50 | `setWeaponEffectDataIndex` | PORTADA | combat.c, combat.h |
-| 0x56a9c | 0x66a9c | `skipMakeEffect` | FALTANTE | — |
-| 0x67930 | 0x77930 | `updateScreenEffect` | FALTANTE | — |
+| 0x56a9c | 0x66a9c | `skipMakeEffect` | ENTENDIDO | docs/contract_combate.md §8.2 (u159, sin port) |
+| 0x67930 | 0x77930 | `updateScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.6 (u159, sin port) |
 | 0x48fa8 | 0x58fa8 | `updateShake` | FALTANTE | — |
 
 ### UNIDADES/PROGRESION — 117 funciones (portadas 67, faltantes 50)
@@ -451,7 +451,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4e9b0 | 0x5e9b0 | `handleLootDropItem` | FALTANTE | — |
 | 0x4ee18 | 0x5ee18 | `handleRemoveDropItem` | FALTANTE | — |
 | 0x4eddc | 0x5eddc | `initDropItem` | FALTANTE | — |
-| 0x56964 | 0x66964 | `initUnitUseSummon` | FALTANTE | — |
+| 0x56964 | 0x66964 | `initUnitUseSummon` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
 | 0x4b30c | 0x5b30c | `isAlert` | PORTADA | alert.c, alert.h |
 | 0x58d48 | 0x68d48 | `isHeroUnit` | PORTADA | combat.c, combat.h, cutscene.h … |
 | 0x5b804 | 0x6b804 | `isThisPortalUnit` | PORTADA | minimap.c, minimap.h |

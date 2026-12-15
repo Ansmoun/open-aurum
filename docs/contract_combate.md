@@ -901,7 +901,7 @@ SCREEN_EFFECT_SKILL_DATA 0xd91a5 (3 filas de 5 bytes),
 SCREEN_EFFECT_START_FRAME_DATA 0xd9196 (5 bytes/fila),
 SCREEN_EFFECT_COLOR_DATA 0xd9178 (colores, idx<<2),
 SCREEN_EFFECT_ALPHA_DATA 0xd915a (s16), SCREEN_EFFECT_TOTAL_FRAME_DATA
-0xd9187. Slot heredado 0x7d864 = m_anScreenEffectColorSet.
+0xd9187. m_anScreenEffectColorSet 0x7d864 (slot 0x79bdc, ver §8.0).
 
 Otros slots heredados usados por el clúster (ya en §1.0): mySkillLevel
 0x795ec, addSkillLevel 0x797ec, SKILL_DATA 0x795cc (rodata 0xe339e,
@@ -964,7 +964,8 @@ r6 = getUnitAffectedBuffIndex(target, skillIdx) (slot de buff, stride
 - total = getActiveSkillDetailDataTotalCounter(skillIdx, 1).
 - Escribe el buff: base = target + 0xc*r6;
   *(base+0x1a8) = 1 (activo); *(base+0x1ac) = -1 (timer sin expirar);
-  *(base+0x160..) = total (contador del buff).
+  *(base+0x1b0) = total (contador del buff; struct de buff = activo u8
+  +0, timer s32 +4, total s32 +8 — ver §8.7).
 - QUIRK casos skillIdx 0x37/0x38 (buffs con visual): crea efectos
   visuales createEffectObject con imgs 0xb4/0xb5 (0x37) o 0xb4/0xb6
   (0x38) vía getEffectTotalFrame, coordenadas de
@@ -998,16 +999,144 @@ buff). buffSlot = getUnitUseBuffIndex(unit, skillIdx).
   si != 1 no entra a las ramas de buff propio (HIPÓTESIS: rec[0] es el
   tipo de activación — verificar contra el port).
 - type == 3 → setSkillAllAffectedBuff(unit, skillIdx) (buff de área).
-- type == 1 → buff propio: base = unit + 0xc*buffSlot;
-  *(base+0x160) = 1; *(base+0x164) = -1; *(base+0x16c) = total
-  (getActiveSkillDetailDataTotalCounter).
-- type == 2 → buff propio alternativo: base = unit + 0xc*buffSlot;
-  *(base+0xdc) = 1 (0xd8+4); *(base+0xe0) = -1 (0xe4); *(base) = total.
+- type == 1 → buff propio: base = unit + 0xc*buffSlot + 0x160;
+  *(base) = 1; *(base+4) = -1; *(base+8) = total
+  (getActiveSkillDetailDataTotalCounter). CORRECCIÓN u159: la región
+  +0x160 son los 6 structs de initUnitUseSummon (§8.7), layout
+  initBuffStruct activo/timer/total.
+- type == 2 → buff propio alternativo: base = unit + 0xc*buffSlot
+  + 0xdc; *(base) = 1; *(base+4) = -1; *(base+8) = total. CORRECCIÓN
+  u159: la región +0xdc son los 11 structs de initUnitUseBuff (§8.7).
 
 Callers: lógica de golpe de skill (skillHit / normalHitUnit — xref
-exacto pendiente de grep al portear, §8).
+exacto pendiente de grep al portear, §9).
 
-## 8. PENDIENTES
+## 8. Clúster infra de skills/efectos/buffs — u159 (CERRADO trazado 1:1, sin port)
+
+9 funciones FALTANTES → ENTENDIDO: `updateAllSkillObject` (ELF
+0x6b990), `skipMakeEffect` (0x56a9c), `getEffectTotalFrame` (0x66b58),
+`setScreenEffect` (0x67904), `getScreenEffect` (0x67924),
+`updateScreenEffect` (0x67930), `initUnitUseBuff` (0x56948),
+`initUnitUseSummon` (0x56964), `initUnitAffectedBuff` (0x56982).
+Cuerpos leídos del pdc y anchors verificados con capstone.
+
+### 8.0 Slots GOT nuevos
+
+| slot ELF | *slot | papel |
+|---|---|---|
+| 0x79e24 | 0x1e8a37 | m_bCallSortSkill (u8 flag; manda re-sort de skills) (u159) |
+| 0x79e28 | 0x1e8a38 | m_nCurrentSkillCount (int) (u159) |
+| 0x79e2c | 0x1e8a3c | m_pstSkill (array de ptrs a skill object) (u159) |
+| 0x79bd0 | 0xd91a8 | SKILL_OBJECT_DATA: 4 records de 8 bytes (s16 skill, s16 frame inicio skip, s16 frame excepción) (u159) |
+| 0x79bd4 | 0xd91a5 | SCREEN_EFFECT_SKILL_DATA (3 filas de 5 bytes) (u159, verificado en createSkillScreenEffect) |
+| 0x79bd8 | 0xd9196 | SCREEN_EFFECT_START_FRAME_DATA (5 bytes/fila) (u159) |
+| 0x79bdc | 0x7d864 | m_anScreenEffectColorSet (u159) |
+| 0x79be0 | 0xd9178 | SCREEN_EFFECT_COLOR_DATA (u159) |
+| 0x79be4 | 0xd915a | SCREEN_EFFECT_ALPHA_DATA (s16) (u159) |
+| 0x79be8 | 0xd9187 | SCREEN_EFFECT_TOTAL_FRAME_DATA (u159) |
+| 0x79d88 | 0x7f360 | m_anEffectTotalFrameData: u32 por tipo de efecto (u159) |
+| 0x79db0 | 0x1303a8 | m_stScreenEffect (struct, ver §8.4) (u159) |
+| 0x79468 | 0x131008 | g_nCameraX (u159) |
+| 0x7946c | 0x131004 | g_nCameraY (u159) |
+
+Anchors: updateAllSkillObject sobre el anchor universal 0x79eb4
+(add r5,pc @0x6b998, base 0x6b99c + lit 0xe518); skipMakeEffect
+(add r2,pc @0x56aa4, base 0x56aa8 + 0x23128); getEffectTotalFrame
+(add r3,pc @0x66b5c, base 0x66b60 + 0x13228); set/getScreenEffect
+(add @0x67908 / @0x67926 → base 0x6790c / 0x6792a + 0x124a4 / 0x12486
+→ 0x79db0 en ambos); updateScreenEffect (adds @0x67936/0x6793e/0x67946
+→ 0x79468 / 0x7946c / 0x79db0).
+
+### 8.1 updateAllSkillObject() — ELF 0x6b990 / G 0x7b990
+
+Actualiza todas las skills activas. Caller: updateGamePlaying @+0x4ce.
+
+1. Loop i < m_nCurrentSkillCount sobre m_pstSkill[i] (snapshot del
+   count al inicio en var_4h):
+   - s = m_pstSkill[i]; si NULL → sale (loc_0x6ba58).
+   - s[+0x28]++ (contador de frames de la skill); updateSkill(s)
+     (0x57bc4, PORTADA).
+   - Si s[+0x28] >= s[+0x2c] (frame fin): s[+0] = -1 (marca muerta,
+     rsbs 1) y m_bCallSortSkill = 1.
+2. Si m_bCallSortSkill: lo limpia y hace sort estable ascendente por
+   s[+0] entre los vivos (burbujeo: para i, si m_pstSkill[i][0] < 0,
+   empuja hacia atrás comparando con los siguientes; swap si
+   *j < *i). QUIRK: el bucle de ordenación usa el count SNAPSHOT
+   (var_4h), no el actual.
+3. Compacta: recorre de nuevo con el snapshot; si m_pstSkill[i][0] < 0
+   → m_pstSkill[i] = NULL y m_nCurrentSkillCount--.
+
+### 8.2 skipMakeEffect(skillId, frame) — ELF 0x56a9c / G 0x66a9c
+
+Gate de creación de efectos. Caller: createSkillEffect @0x56bcc.
+Recorre SKILL_OBJECT_DATA (0xd91a8, 4 records de 8: +0 s16 skill,
++4 s16 frame inicio skip, +6 s16 frame excepción). Si record.skill ==
+skillId: retorna 0 si frame == rec[+6] (excepción: se crea igual); si
+frame > rec[+6] (comparación unsigned del carry, sbcs @0x56ac6) →
+retorna 1 (skip). Sin match o frame < rec[+6] → 0. El valor rec[+4]
+solo interviene en la artimética del sbcs (se cancela): no afecta al
+resultado final.
+
+### 8.3 getEffectTotalFrame(type) — ELF 0x66b58 / G 0x76b58
+
+Retorna m_anEffectTotalFrameData[type] (u32 por tipo de efecto, tabla
+0x7f360, índice <<2). Callers xref (pdc): 0x2306c, 0x2589e, 0x258d0,
+0x51754, 0x5211a, 0x5219c, 0x52732, 0x52efe, 0x52f80, 0x56c10
+(createSkillEffect §7.2), 0x578ba, 0x578e2, 0x5790c, 0x57934
+(setSkillAffectedBuff §7.3), 0x5cae0, 0x5cb12 (callBossReadyAttackEffect),
+0x5d04a.
+
+### 8.4 setScreenEffect(arg1, arg2, color, alpha, totalFrames) — ELF 0x67904 / G 0x76904
+
+Escribe m_stScreenEffect 0x1303a8 (slot 0x79db0) — struct definitiva:
++0 s32 estado (arg1; createSkillScreenEffect pasa 0), +4 u8 (arg2,
+siempre 0 en ese caller), +8 s32 color (arg3), +0xc s32 alpha (arg4),
++0x10 s32 contador (init -1), +0x14 s32 frames totales (stack arg).
+Caller: createSkillScreenEffect @0x56b2e (§7.1).
+
+### 8.5 getScreenEffect() — ELF 0x67924 / G 0x76924
+
+Retorna el puntero m_stScreenEffect 0x1303a8 (slot 0x79db0). Callers:
+drawMap @0x23b42, gamePlayingPaint @0x55f84.
+
+### 8.6 updateScreenEffect() — ELF 0x67930 / G 0x76930
+
+Tick del efecto de pantalla. Caller: updateGame2 @0x22d1a.
+1. g_nCameraX 0x131008 = 0; g_nCameraY 0x131004 = 0 (reset del offset
+   de cámara cada frame — el shake lo aplica otro).
+2. st = m_stScreenEffect; si st[+0] >= 0: st[+0x10]++ (contador).
+   - estado 1 (fundido de entrada): alpha efectiva = si st[+0xc] <=
+     305 y st[+0xc] > 0x31 → st[+0xc] - 0x32; si <= 0x31 → 0; si > 305
+     → 0xff.
+   - estado 2 (fundido de salida): si st[+0xc] <= 0xcd →
+     st[+0xc] + 0x32 (cap 0xff implícito por el paso); si > 0xcd →
+     0xff. Escrito en st[+0xc] @0x6798a.
+   - Si st[+0x10] >= st[+0x14] → st[+0] = -1 (fin).
+   QUIRK: quién pone estado 1/2 no está en este clúster (HIPÓTESIS:
+   el pintado/cutscene via getScreenEffect en drawMap/gamePlayingPaint).
+
+### 8.7 initUnitUseBuff / initUnitUseSummon / initUnitAffectedBuff — ELF 0x56948 / 0x56964 / 0x56982
+
+Los tres llamados por initUnitAllBuffInfo 0x569a0 (PORTADA; callers:
+updateLoad @0x22c88, setNewUnitAndItem @0x4d944, updateGamePlaying
+@+0x564, setMyStat @0x5fe1e). Todos itera i y llama initBuffStruct
+(0x6ba6c, PORTADA) que inicializa el struct de buff de 0xc bytes:
++0 u8 activo = 0, +4 s32 timer = -1, +8 s32 total = 0.
+
+- initUnitUseBuff(unit): 11 structs @ unit + 0xdc + 0xc*i → región de
+  buffs propios (setSkillBuff §7.5 type==2 escribe aquí: +0xdc activo,
+  +0xe0 timer, +0xe4 total).
+- initUnitUseSummon(unit): 6 structs @ unit + 0x160 + 0xc*i → región
+  que escribe setSkillBuff type==1 (+0x160/+0x164/+0x168).
+  OBSERVACIÓN: el nombre "summon" sugiere uso para invocaciones;
+  setSkillBuff type==1 también escribe aquí (misma región) —
+  HIPÓTESIS: los buffs type==1 de skill y los de summon comparten
+  pool; verificar con getUnitUseBuffIndex al portear.
+- initUnitAffectedBuff(unit): 4 structs @ unit + 0x1a8 + 0xc*i →
+  región de buffs recibidos (setSkillAffectedBuff §7.3: +0x1a8 activo,
+  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente §9.6 de u158.
+
+## 9. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer
@@ -1017,9 +1146,8 @@ exacto pendiente de grep al portear, §8).
 3. xrefs de callers de las 5 funciones draw* (grep en pdc al portear).
 4. u158: xref exacto de callers de setSkillBuff (0x57b18) y
    setSkillAffectedBuff (0x57838) — grep en pdc al portear.
-5. u158: HIPÓTESIS §7.5 (rec[0] de SKILL_DATA como tipo de activación)
-   y signo de la rama type==2 (base+0xdc/0xe0 vs +0xd8/+0xe4) —
-   verificar contra el port.
-6. u158: campo total del buff en setSkillAffectedBuff: offsets
-   +0x1a8/+0x1ac exactos y dónde cae `total` (+0x160 vs +0x1b0) —
-   re-verificar con capstone al portear.
+5. u158/u159: HIPÓTESIS §7.5 (rec[0] de SKILL_DATA como tipo de
+   activación) y HIPÓTESIS §8.7 (pool compartido skill/summon en la
+   región +0x160) — verificar contra el port con getUnitUseBuffIndex.
+   RESUELTO en u159: offsets de buff structs (+0xdc, +0x160, +0x1a8
+   con layout activo/timer/total) confirmados por initBuffStruct.

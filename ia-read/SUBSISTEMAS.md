@@ -30,7 +30,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BUFFS | 27 | 11 | 4 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 1 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 1 | 0 | 0 |
-| ITEMS (DB/INTERFAZ) | 54 | 28 | 3 | 0 | 0 |
+| ITEMS (DB/INTERFAZ) | 54 | 28 | 2 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **114** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **113** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -554,7 +554,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4bf40 | 0x5bf40 | `getSimpleInfo` | ENTENDIDO | contract_inventario §7 (u196: return &m_stSimpleInfo 0x11019c via slot 0x79a74, UNA deref; caller drawSimpleInfoAni 0x4bf4e) |
 | 0x630d4 | 0x730d4 | `getSortIndex` | PORTADA | question.c, question.h |
 | 0x63894 | 0x73894 | `getWeaponItemType` | PORTADA | inventory.c, item.c, item.h |
-| 0x4aa30 | 0x5aa30 | `handleGameOverUseItem` | FALTANTE | — |
+| 0x4aa30 | 0x5aa30 | `handleGameOverUseItem` | ENTENDIDO | contract_save §8 (u226: RE-DELIMITADO — límite INDEX 0x5aa30 falso (sin prólogo); real 0x5a8f6..0x5aacc 235 hw; serializador del struct del JUGADOR llamado SOLO por saveData 0x4cfb8 bl @0x4cff2; secuencia lineal writeDataShort/Byte/Int (17s+16b+8i) + writeDataBuff ×21 (bloques 0xdc×11, 0x160×6, 0x1a8×4, records 12 B); NO toca game-over/useItem pese al nombre) |
 | 0x6263c | 0x7263c | `initItemFunction` | ENTENDIDO | contract_save §7 (u195: memset(PLT 0x1ad10) de m_anItemGroupTypeData 0x11c920 20 B; caller initFunction 0x225b0 @0x225b8) |
 | 0x64fdc | 0x74fdc | `isCardAll` | ENTENDIDO | contract_items §5 (u222: 99 records de tabla 0x120646 stride 0x6a, todos (s16)+0 >= 0; callers checkEvent x2) |
 | 0x65144 | 0x75144 | `itemCountPlusIdx` | PORTADA | inventory.c, inventory.h |

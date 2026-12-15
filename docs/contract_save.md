@@ -356,3 +356,46 @@ Array base = \*(0x792dc) → 0x11c5ec itemIconImg (28 B, .dynsym #307) — MISMO
 
 **initItemFunction** (void, .dynsym #391 size 24): `memset (PLT 0x1ad10 → R_ARM_JUMP_SLOT @0x79ee8 memset)(m_anItemGroupTypeData, 0, 20)`.
 Global: 0x11c920 m_anItemGroupTypeData (20 B, .dynsym #2016). Slot GOT 0x79d58 → 0x11c920. Caller: 0x225b8 dentro de initFunction 0x225b0 (PORTADA, mystat.h).
+
+## §8 — handleGameOverUseItem (inicio REAL 0x5a8f6..0x5aacc, 235 hw) — serializador del jugador en saveData — u226 (CERRADO trazado 1:1, sin port)
+
+RE-DELIMITACIÓN: INDEX da 0x5aa30 (G 0x6aa30, 92 hw) pero esa dirección es
+un límite INTERIOR falso — en 0x5aa30 no hay prólogo (r4 sin inicializar,
+arranca con bl). El inicio real es 0x5a8f6 (push {r4,r5,r6,lr};
+r4 = arg) y el fin real 0x5aacc (pop {r4,r5,r6,pc}); 0x5aae8 (dialogTouch,
+INDEX) es la función siguiente (0x5aace es un helper sin nombre). Caller
+ÚNICO (blsweep 0x5a8f6): saveData 0x4cfb8 (G 0x5cfb8, PORTADA zone.h) bl
+@0x4cff2 — es el volcado del struct del JUGADOR dentro del guardado. Pese
+al nombre de INDEX, NO toca game-over ni useItem: escribe el struct campo
+a campo al stream de datos.
+
+Orden exacto de escritura (todas PORTADA/ENTENDIDAS: writeDataShort
+0x49428 con r2=0, writeDataByte 0x49404, writeDataInt 0x49470,
+writeDataBuff 0x577bc = contract_combate §10.3):
+
+1. writeDataShort: (s16)[r4+2], (s16)[r4+4] @0x5a8fa-906.
+2. writeDataByte: (s8)[r4+6], (s8)[r4+7] @0x5a90a-916.
+3. writeDataShort: (s16)[r4+8] @0x5a91e.
+4. writeDataByte ×8: (s8)[r4+0xa..0x11] @0x5a922-95e.
+5. writeDataInt ×4: [r4+0x1c], [r4+0x20], [r4+0x24], [r4+0x28]
+   @0x5a962-976.
+6. writeDataByte ×3: (s8)[r4+0x2c..0x2e] @0x5a97a-98e.
+7. writeDataShort: (s16)[r4+0x30] @0x5a994.
+8. writeDataShort ×10: (s16)[r4+0x6e..0x80] (pares, 0x6e/70/72/74/76/78/
+   7a/7c/7e/80) @0x5a99a-aa0e.
+9. writeDataByte ×3: (s8)[r4+0x82..0x84] @0x5aa12-26.
+10. writeDataInt ×2: [r4+0x88], [r4+0x8c] @0x5aa2a-3a.
+11. writeDataShort ×3: (s16)[r4+0x90], [r4+0x92], [r4+0x94] @0x5aa44-5e.
+12. writeDataByte ×2: (s8)[r4+0x96], (s8)[r4+0x97] @0x5aa62-6e.
+13. writeDataInt ×2: [r4+0xc0], [r4+0xc4] @0x5aa76-82.
+14. writeDataBuff ×11: r4 + 0xdc + 12*i, i = 0..0xa @0x5aa86-9a
+    (loop muls r0 = 12*i).
+15. writeDataBuff ×6: r4 + 0x160 + 12*i, i = 0..5 @0x5aa9c-b2 (offset
+    0x61+0xff = 0x160).
+16. writeDataBuff ×4: r4 + 0x1a8 + 12*i, i = 0..3 @0x5aab4-cc (offset
+    0xa9+0xff = 0x1a8). Return.
+
+Total: 17 shorts + 16 bytes + 8 ints + 21 buffs de 12 B = 35 escalares +
+252 B de buffs. Los tres bloques de buffs (0xdc×11, 0x160×6, 0x1a8×4)
+son la familia que writeDataBuff (u160) serializa. Sin globals, sin
+switch: secuencia lineal de stores al stream.

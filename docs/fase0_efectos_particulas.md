@@ -4243,3 +4243,23 @@ de la pantalla (explosiones/destellos de habilidad). El gate del draw
 
 Los offsets aleatorios (±25/−50) sugieren polvo/chispas alrededor del
 punto de impacto con deriva hacia abajo.
+
+## 36.35 U-F0.77 [C04] (2026-12-15, tarde, rev. 67) — caso 8 (0x68330..0x683ba): chispas flotantes a velocidad constante — COMPLETO
+
+- Gate: ==2 → spawn 0x68342; ==3 → 0x68392; otro → siguiente j.
+- **Spawn (0x68342)**: img patrón común; rec[0x20]=0; rec[0x24]=0xff;
+  `rec[4] = def[0x10] + randSigned(9)`; `rec[8] = def[0x14] +
+  randSigned(10)`; `rec[0xc] = randSigned(1)`; `rec[0x10] = def[0x14] −
+  0x12`; `rec[0x14] = rand(3)+1` (vel 1..2) → b 0x6865a (state=3).
+- **Persecución NO estándar (0x68392) — velocidad constante, no
+  interpolación**: si `rec[0x18] == 0` Y `bit0 de g_nGameCounter
+  (u32 .bss 0x1ea100, slot 0x79250, NOMBRE REAL dynsym) == 0` →
+  `rec[4] += rec[0xc]` (¡rec[0xc] usado como VELOCIDAD x en este tipo!);
+  `rec[8] -= rec[0x14]` (deriva vertical constante); vida −0xa;
+  → b 0x68680 (cola común).
+- Quirk: el drift x va a media tasa (solo frames pares de
+  g_nGameCounter — 30 Hz efectivo).
+
+En este tipo rec[0xc] NO es x-objetivo sino velocidad horizontal — el
+layout de campos es por-tipo en la práctica (documentar así en el port:
+union semántica por tipo).

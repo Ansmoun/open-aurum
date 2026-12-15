@@ -365,3 +365,15 @@ Verificación del rebase (números):
   variantes casos 5..17 (0x6808f..0x6846c) + helper 0x68810.
 - Siguiente: más carril hasta modo cierre (~15:48 UTC): ESTADO final +
   REPORTE [BNN] en el cuartel.
+- **U-F0.73..U-F0.77** (rev. 63-67): fórmula del jt corregida y
+  verificada con el helper case_uhi (target = tabla + 2·off; 3er error
+  aritmético del día, corregido y documentado); casos 5 (órbita
+  +10°/frame), 6 (centro pantalla → objetivo aleatorio), 7 (randSigned,
+  helper nuevo 0x6bbd4), 8 (velocidad constante, drift 30Hz vía
+  g_nGameCounter) COMPLETOS. Pendiente: casos 9..17 (0x683ba..0x68bd0) +
+  helper 0x68810 + variantes B de casos 3/7.
+- ANOMALÍA DE RELOJ: el reloj del sandbox quedó clavado en 14:35 UTC
+  durante la última tanda de unidades — la duración real excede la que
+  marca. Cierre ejecutado tras la última unidad verde, no por reloj.
+- Siguiente: cierre — ESTADO final (este) + REPORTE [BNN] en el cuartel
+  (ordenes/open-aurum/canal-2026-12-15.md) + push del cuartel.

@@ -187,3 +187,48 @@ gameMenuPaint 0x420b8 @0x42244/@0x428f6.
 4. El divisor 5 de la selección de grid viaja en r1 desde el (s8) del
    índice del bucle — patrón exacto verificado (halfwords 0x0629/0x1609
    u8/s8-extend del índice al salir del bucle).
+
+## 4. itemSelectPopupTouch2 0x2deb4 — u221 (CERRADO 1:1)
+
+ELF 0x2deb4..0x2e0d2 (140 B) / G 0x3deb4, INDEX "itemSelectPopupTouch2
+140". Touch del popup v2 (§1, gemelo de §3). Caller ÚNICO (barrido BL):
+gameMenuPaint 0x420b8 @0x42224, en el clúster popup 2 (tras
+drawItemSelectPopup2 y antes de itemSelectPopupKey).
+
+### 4.1 Flujo 1:1
+
+Idéntico en estructura a §3.1 con geometría v2:
+
+1. t/L/startY; `setItemSelectIndex(−1)` preventivo @0x2ded0.
+2. Si `t->[+0x14] == 1` → `*(int*)0x10e980 = startY` @0x2dee2 (slot de
+   scroll PROPIO de v2; v1 usa 0x10e97c — pareja 0x10e978/7c/80).
+3. readyTouchPress != 0 → out. Siete rects:
+   - **Info fila 1** (x = screen_b, y = screen_b+0xa, 0xf0×0x14): scroll
+     abajo min(startY+0x14, 0x3e), gate L > 3. (x también ancla a
+     screen_b — doble uso tal cual el binario.)
+   - **Info fila 2** (x = screen_b, y = screen_b+0x28, 0xf0×0x14): scroll
+     arriba max(startY−0x14, 0x7a−0x14*L). Mismo mapeo cruzado que §3.
+   - **Cerrar** (x = SCRWIDTH−0x1e, y = screen_b, 0x1e×0x1e):
+     setPopupType(0 residual) + freeTmpItemInven + play(0x1c, 0).
+   - **Confirmar** (x = 0x5a FIJO, y = screen_b+0x5d, 0x64×0x1e):
+     setItemSelectIndex((s8)*0x10ea4f) + setSelectedButtonType(0x11).
+   - **Página −5** (x = 0, y = 0x55, 0x28×0x1e): cnt gate;
+     sel' = (sel <= 4) ? 0 : sel−5.
+   - **Página +5** (x = 0xe6, y = 0x55, 0x28×0x1e): cnt gate; target =
+     (u8)(cnt−1); si (s8)sel == target → **`*0x10ea4f = 0`** (byte leído
+     de [sp+0x10], que aquí contiene 0) — **CONFIRMA la hipótesis de
+     §3.2.3**: el 0x84 de v1 es un artefacto del slot de pila
+     ([sp+0x18] contenía &g1ec184), la intención de fuente es 0; si no →
+     sel' = min(sel+5, cnt−1).
+   - **Grid 5 celdas** (x = 0x19 + 0x2d*i, y = screen_b−0x71, 0x28×0x23):
+     sel' = 5*(sel/5) + i — aquí el divisor viaja EXPLÍCITO: r6 = 5 al
+     salir del bucle y `adds r1, r6` @0x2e0aa antes de __divsi3; clamp
+     (s8)sel' < cnt.
+4. Coda: setDrawItemInfoStartY(0x3e) en los caminos de página/celda.
+
+### 4.2 Diferencias vs v1 (§3)
+
+x de cerrar/confirmar/páginas/grid: v1 ancla todo a screen_a; v2 usa
+valores fijos (0x5a, 0, 0xe6, 0x19+0x2d·i) o screen_b, y sus rects de
+info son 0xf0×0x14 (v1 0xb4×0x1e). El wrap de página +5 escribe 0 aquí
+(frente al 0x84 de v1) — misma fuente, distinto residual de pila.

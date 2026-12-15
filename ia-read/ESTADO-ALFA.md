@@ -416,9 +416,21 @@ sin conflicto de contenido). Unidades cerradas:
   tomado de pila) — anotado, no corregido. Reset scroll 0x3e en coda.
   SUBSISTEMAS ITEMS faltantes 11 -> 10 (TOTAL FALTANTE 122 -> 121).
 
-Siguiente: ITEMS 10 (itemSelectPopupTouch2 0x2deb4 del clúster);
-INPUT/LOOP 13; QUICKSLOTS 10 (nota useSlot 0x4f450 pendiente en
-contract_map §8); HUD/UI COMUN 20.
+- u221 itemSelectPopupTouch2 0x2deb4..0x2e0d2 — contract_items §4, CERRADO
+  1:1. Gemelo del §3 para el popup v2. Caller ÚNICO gameMenuPaint
+  @0x42224 (clúster popup 2). Misma estructura de 7 rects con geometría
+  v2: info 0xf0x0x14 anclada a screen_b (x también screen_b); cerrar
+  (SCRWIDTH−0x1e, screen_b); confirmar x fijo 0x5a; páginas −5/±en (0, 0x55)
+  y (0xe6, 0x55); grid x = 0x19+0x2d*i, y = screen_b−0x71; scroll propio
+  *(int*)0x10e980 (globals 0x10e978/7c/80: +4 v1, +8 v2). **CONFIRMA la
+  hipótesis de §3.2.3**: el wrap de página +5 con sel último escribe 0
+  aquí (lee [sp+0x10] = 0) — el 0x84 de v1 era artefacto del slot de
+  pila ([sp+0x18] = &g1ec184), intención de fuente = 0. Divisor 5 del
+  grid explícito (adds r1,r6 con r6=5).
+  SUBSISTEMAS ITEMS faltantes 10 -> 9 (TOTAL FALTANTE 121 -> 120).
+
+Siguiente: ITEMS 9; INPUT/LOOP 13; QUICKSLOTS 10 (nota useSlot 0x4f450
+pendiente en contract_map §8); HUD/UI COMUN 20.
 
 ---
 

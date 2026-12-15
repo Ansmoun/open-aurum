@@ -4,6 +4,24 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+- u249 INVENTARIO/EQUIPO lote 2/3 (3 funciones): drawInGameMenuEquipItem
+  0x31528 + drawCharEquip 0x30f54 + drawEquipDetail 0x31180 —
+  contract_inventario §10 (§10.1-3) NUEVO. SUBSISTEMAS: INVENTARIO 9 ->
+  6, TOTAL FALTANTE 65 -> 62. Draw regla 4 [G] (estructura + globals +
+  callers por trazado propio; flujo largo contrastado con pseudocódigo
+  del admin). Hallazgos: (1) drawInGameMenuEquipItem construye buffer
+  local 0x90 con los nombres de hueco como literales word ("NECK",
+  "HEAD", "RING", "R HA"+"ND", "L HA"+"ND") y bucle 0..9 con copia
+  SIMD vst2.16 de los campos del item; (2) drawCharEquip: héroe
+  *(0x11181c), drawUnit(0,0x78,0x91), paginación de 3 items por página
+  (idiv/idivmod), marco de selección con GRP_SetScale(3) +
+  GRP_DrawSubImageEX(0xca,0x50,0x12,0x12), nombre "+%d %s" sobre
+  tmpBuffer con color por rareza getItemStrColor 0x29b41; (3)
+  drawEquipDetail: hero *(*(0x79318)), panel con labels verificados
+  R.ATK/L.ATK/CRI/DMG/DEF/HIT @0x75f14-2c y bonuses verdes
+  getPlusAbilityByBuf 0x58019(hero,0x2f). Callers blsweep: los 3 con
+  ÚNICO caller (gameMenuPaint bl @0x421ea; drawInGameMenuEquipItem
+  bl @0x316b0/@0x316a8). Suite 127/127 verde.
 - u248 INVENTARIO/EQUIPO lote 1/3 (3 funciones): drawInvenPopup 0x29b30
   + drawInGameMenuInventory 0x31e00 + drawGameUIGemItemBoxIphone 0x3fb10
   — contract_inventario §9 (§9.1-3) NUEVO. SUBSISTEMAS: INVENTARIO 12 ->

@@ -756,3 +756,87 @@ GL_DrawString(tmp, x + w - 0x12, y-0xb, 5)               @0x3fbfa
 
 Los dos precios (gems y USD) salen de tablas .rodata estáticas alineadas
 al grade 0..5; el gating inicial `grade > 5` es la única validación.
+
+## 10. UI de inventario (lote 2/3): drawInGameMenuEquipItem + drawCharEquip + drawEquipDetail — u249 (CERRADO trazado 1:1, sin port)
+
+Tres FALTANTES trazadas (2026-12-15 sesión 2). Draw regla 4 [G]:
+estructura + globals + callers verificados por trazado propio; flujo
+interno largo contrastado con pseudocódigo del admin (64228-64887,
+64887-65010, 64496+). Anchor GOT 0x79eb4.
+
+### 10.1 drawInGameMenuEquipItem() — ELF 0x31528 (G 0x41528), 592 B (0x31528..0x31778)
+
+Caller ÚNICO: gameMenuPaint bl @0x421ea (blsweep). Pantalla "EQUIP" del
+menú in-game.
+
+```
+memset(sp+0x78, 0, 0x90)  [PLT 0x1ad10]      @0x31532 — buffer local
+    de nombres de slot; literales escritos por words: "NECK"
+    (0x4b43454e@sp+0x78), "HEAD" (0x44414548@sp+0x88), "RING"
+    (0x474e4952@sp+0x98), "R HA"+"ND" (0x41482052/0x444e@sp+0xa8/ac),
+    "L HA"+"ND" (0x4148204c@sp+0xc8, 0x444e@sp+0xcc), +0xdc... — los 6
+    nombres de hueco de equipo
+bucle r5 = 0..9 (cmp #9 @0x31694, bne @0x31696): rellena las 10
+    entradas del hueco seleccionado (vst2.16 @0x31690 — copia SIMD
+    16-bit de los campos del item al buffer)
+drawEquipDetail 0x31180(0xa, *(0x1ec184 CY) - (sp[0x18] >> 1) + 0x64)
+    @0x316a8 (centrado vertical del panel de detalle)
+drawCharEquip 0x30f54(0, 0)                  @0x316b0
+GRP_SetColor 0x69228(0x313958); ... (fila inferior de stats desde
+    sp[0x2c]/sp[0x28], pseudocódigo 64887+)
+```
+
+### 10.2 drawCharEquip() — ELF 0x30f54 (G 0x40f54), 556 B (0x30f54..0x31180)
+
+Caller ÚNICO: drawInGameMenuEquipItem bl @0x316b0 (blsweep). Dibuja el
+personaje con su arma equipada y el nombre del item del hueco.
+
+```
+hero = *(0x11181c) (GOT 0xfffff464 → slot 0x79418; unitIndex —
+    verificado pool [0x31150])
+drawUnit 0x?(0, 0x78, 0x91, 0) — héroe en (0x78, 0x91) (pseudocódigo
+    64228+; dirección de drawUnit citada en port existente)
+paginación: __aeabi_idivmod/__aeabi_idiv (blx 0x6ea94/0x6e9b8) por 3 —
+    3 items por página del hueco (r6 = índice, gates r6-4 / r6-3)
+    @0x30f80-bc
+selected = (s8)*0x10ea3e inGameMenuSelectIdx (GOT 0xfffff83c →
+    0x79678) @0x30fc4-ce
+if (pageIdx != selected) → resaltar: GRP_SetScale 0x69241(3) +
+    GRP_DrawSubImageEX 0x69669(0xca, 0x50, 0x12, 0x12, ...) — marco
+    18x18 escalado x3 (pseudocódigo 64340+)
+nombre del item: sprintf "+%d %s"@0x76?? sobre tmpBuffer 0x10675c
+    (getLocalizedString 0x1cc74 de *(0x11e89c)), strcpy PLT;
+    getImageStringLength 0x61e65; GRP_SetColor(0) + GRP_SetAlpha
+    0x69230(0x64) + GRP_FillBox(0xbe, 0x33, *(0x106760), 0x10) —
+    sombra; getItemStrColor 0x29b41 + GL_DrawString(tmp, 0xbe, 0x35, 1)
+    (color por rareza del item)
+img del item: *(GOT → 0x11c670 gamePlayingImg) base (pseudocódigo
+    64360+: GRP_DrawImage del icono)
+```
+
+QUIRK: los "+" del nombre (sprintf "+%d %s") salen del nivel de mejora
+del item; el hueco NO seleccionado se dibuja con scale 3 como marco de
+selección (no al revés) — verificado contra pseudocódigo 64340-64360.
+
+### 10.3 drawEquipDetail(x /*r0*/, y /*r1*/) — ELF 0x31180 (G 0x41180), 936 B (0x31180..0x31528)
+
+Caller ÚNICO: drawInGameMenuEquipItem bl @0x316a8 (blsweep). Panel de
+stats del héroe con bonuses del equipamiento.
+
+```
+hero = *(*(GOT 0x79318)) = *(*(0x11181c))  (r4 = unidad héroe,
+    trazado propio @0x3118a-90)
+drawGameUIBox 0x61670(x+0xe, y+0x73, 0xd4, 0x4e, 0, 3)      @0x311a0
+GRP_SetColor 0x69228(0x313958);                             @0x311ba
+GRP_FillBox 0x69370(x+0x1e, y+0x76, 0xb4, 0x10, 0, 1)       @0x311ce
+labels (verificados con cstr, GL_DrawString):
+    "R.ATK"@0x75f14 (x+0x46, y+0x78), "L.ATK"@0x75f1a (x+0x46, y+0x8b),
+    "CRI"@0x75f20 (x+0x46, y+0x9e), "DMG"@0x75f24 (x+0x7d, y+0x9e),
+    "DEF"@0x75f28 (x+0x46, y+0xb1), "HIT"@0x75f2c (x+0x7d, y+0xb1)
+GRP_SetColor(0x2c99bd) + getPlusAbilityByBuf 0x58019(hero, 0x2f) por
+    stat (pseudocódigo 64496+) — valores verdes si hay bonus
+resto (0x31200..0x31528): lectura de stats del héroe + bonus de set
+    (getSetBonusIdx/campos +0x?? de la unidad) y valores numéricos;
+    trazado fino diferido al port (regla 4 [G], draw puro sin efectos
+    sobre estado)
+```

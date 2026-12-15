@@ -3603,3 +3603,52 @@ loadImageGameObject @0x55d4c.
   Paint bl @0x42180 + bl @0x43274. Diferencia con el reset de pueblo
   anotada (remove(0) vs remove(0xa5)).
 - SUBSISTEMAS: DUNGEONS 6 -> 5, TOTAL FALTANTE 74 -> 73.
+
+## Jornada 3 (2026-12-15, sesion 3, ~18:53Z-23:53Z) — u282-u290
+
+FALTANTES 0 al inicio (cerrados en jornadas previas); jornada dedicada
+a TAREA 2 = [C05] Fase 2 (re-trazado de fidelidad / ports con golden).
+Todo en agent/alfa sobre main 11f5b3a. Suite completa verde en cada
+push (make all 0 warnings + goldens python).
+
+- u282 `17123c1` + docs `81d9c60`: checkQuickSlotItem 0x299a4 PORTADA
+  (inven_check_quickslot_item, inventory.c). CORRECCION contract_hud
+  §17.0: la rama skill TAMBIEN devuelve 1 (no el id).
+- u283 `803ffc3` + docs `ad38b4a`: getWeaponStylePointIdx
+  (item_weapon_style_point_idx) + getNumberWidthCount
+  (uitext_number_width_count). OJO asm: devuelve el r3 PREVIO al
+  incremento final (cazado por golden con INT_MIN).
+- u284 `031c287` + docs `797a6bf` + ESTADO `fe99fbc`: stripItemInven +
+  stripItem (inven_strip_item_inven / inven_strip_item) con
+  InvenStripEnv + log de orden (codes 1-14). Cluster de dependencias de
+  handlePressButton CERRADO.
+- u285 `c60afea` + docs `04c37d4`: initDefenseMode
+  (zone_init_defense_mode, zone.c) con 10 globals .bss inyectadas.
+- u286 `14dc676`: freeGamePlayingImgs 0x606b8 CORRECCION u252
+  (capstone+dynsym): NO llama a los free* sino a los 5 LOAD — nombre
+  dynsym enganoso; es un (re)cargador. Port zone_free_game_playing_imgs.
+- u287 `6fff287` + SUBSISTEMAS `3daa0a7`: familia free*Imgs (5 ports):
+  freePlayingImgs 0x60454 (74 slots — el "37" de u245 era la mitad),
+  freeCombatEffectImgs 0x604d0 (17), freeItemIconImgs 0x605c0 (7),
+  freeSkillIconImgs 0x60638 (3), freeTmpImgs 0x6066c (5); contador
+  compartido *(0x10670c).
+- u288 `3efe48d`: familia load*Imgs (5 ports): loadPlayingImgs 0x603cc
+  (74), loadCombatEffectImgs 0x6048c (17), loadEmoticonImgs 0x60504
+  (9), loadItemIconImgs 0x6057c (7), loadSkillIconImgs 0x605f4 (3);
+  fmts en rodata via ADR pc-sin-alinear. Cluster de imagenes de partida
+  completo (orquestador + 5 free + 5 load).
+- u289 `3881ccb`: updateDrawWar 0x4eec4 PORTADA (war.c/war.h). 
+  CORRECCIONES contract_combate §25: strcpy del queue resueltos,
+  putEvent(board,2,0xd,0,0) con r1=2 (el contrato lo omitia), rec con
+  UNA desreferencia, clears de linea = 1 byte, QUIRK timer2++. Golden
+  war_test 60 seeds.
+- u290 `b8eb4e3`: getAutoLootState 0x4ee08 + handleRemoveDropItem
+  0x4ee18 PORTADAS (drop.c). CORRECCIONES §16.3: modulo = (timer tras
+  decremento) % 0x14 (no (timer+1)); en tick de pickup el chequeo
+  timer < 0 NO se ejecuta. getDropItem 0x4e7f8 queda como hook. Golden
+  droptick_test 48 seeds.
+
+Pendiente del cluster war/drops: getDropItem 0x4e7f8 (§16.1, sin port),
+handleLootDropItem 0x4e9b0 (§17, ENTENDIDO sin port). Sin portear sin
+re-analisis: checkWearItem 0x2b888 (§4.1, jumptable ambiguo),
+updateDrawWar ya resuelto.

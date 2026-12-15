@@ -266,6 +266,8 @@ struct InGameMenu {
     int btn[9];                  /* m_stUIButtonArea @0x10ea9c */
     int select_index;            /* 0x10ea98 m_nSelectIndex */
     int button_info_index;       /* 0x10eb04 m_nButtonInfoIndex */
+    int selected_button_type;    /* 0x10eb00 (set/get 0x29b7c/0x29b8c,
+                                  * u144; SIN doc en globals.md) */
     int scroll_start_y2;         /* 0x10eaf0 m_nScrollStartY2 */
     int scroll_start_y;          /* 0x10eaf8 m_nScrollStartY (setDraw
                                   * ItemInfoStartY @0x29e04) */
@@ -451,6 +453,13 @@ void ingamemenu_set_draw_item_info_start_y2(int *g, int v);
  * 0x10eb04 (GOT 0x79684; golden: global por puntero). El uso interno
  * del port usa m->button_info_index via set_button_info_index. */
 void ingamemenu_set_button_info_index(int *g, int v);
+
+/* setSelectedButtonType @0x29b7c (u144): store plano de 32 bits en el
+ * global 0x10eb00 (GOT 0x79688; golden: global por puntero). SIN doc
+ * en globals.md. El getter par @0x29b8c lee el mismo global con ldr
+ * plano (mismo slot GOT, lit @0x29b98). */
+void ingamemenu_set_selected_button_type(int *g, int v);
+int ingamemenu_get_selected_button_type(const int *g);
 
 /* changeInGameMenu @0x3cbb0 (1:1): state = nuevo estado, init = 2o arg. */
 void ingamemenu_change(InGameMenu *m, int state, int init);

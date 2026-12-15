@@ -1407,11 +1407,28 @@ static int run_eqtouch_mode(int argc, char **argv)
     return 0;
 }
 
+/* modo sbt (u144): setSelectedButtonType/getSelectedButtonType sobre
+ * 0x10eb00 (golden: global por puntero, patron u91). */
+static int run_sbt_mode(int argc, char **argv)
+{
+    static int g_10eb00;
+
+    (void)argc;
+    g_10eb00 = 0;
+    ingamemenu_set_selected_button_type(&g_10eb00,
+                                        (int)strtol(argv[2], NULL, 0));
+    printf("set=%d get=%d\n", g_10eb00,
+           ingamemenu_get_selected_button_type(&g_10eb00));
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     InGameMenu *m;
     int state, init, d[10], i;
 
+    if (argc >= 2 && strcmp(argv[1], "sbt") == 0)
+        return run_sbt_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "key") == 0)
         return run_key_mode(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "touch") == 0)

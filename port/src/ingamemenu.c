@@ -49,6 +49,24 @@ void ingamemenu_set_button_info_index(int *g, int v)
     *g = v;                                  /* str r0,[r3] @0x29b62 */
 }
 
+/* setSelectedButtonType @ELF 0x29b7c..0x29b84 (Ghidra 0x39b7c, u144):
+ * ldr/add/ldr (GOT 0x79688 -> 0x10eb00; lit @0x29b88 = 0x4fb06, add
+ * r3,pc pc=0x29b82) + str r0,[r3] @0x29b82: store plano de 32 bits
+ * (golden: global por puntero, patron u91). 0x10eb00 SIN doc en
+ * globals.md. */
+void ingamemenu_set_selected_button_type(int *g, int v)
+{
+    *g = v;                                  /* str r0,[r3] @0x29b82 */
+}
+
+/* getSelectedButtonType @ELF 0x29b8c..0x29b94 (Ghidra 0x39b8c, u144):
+ * ldr/add/ldr (mismo GOT 0x79688 -> 0x10eb00; lit @0x29b98 = 0x4faf6,
+ * add r3,pc pc=0x29b92) + ldr r0,[r3] @0x29b90 + bx lr @0x29b92. */
+int ingamemenu_get_selected_button_type(const int *g)
+{
+    return *g;                               /* ldr r0,[r3] @0x29b90 */
+}
+
 /* setDrawItemInfoStartY2 @0x3cba0: *(int*)0x10eaf0 = v. */
 static void set_draw_item_info_start_y2(InGameMenu *m, int v)
 {

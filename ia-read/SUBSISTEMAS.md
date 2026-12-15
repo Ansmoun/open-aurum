@@ -29,7 +29,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BOSS | 13 | 11 | 2 | 0 | 0 |
 | BUFFS | 27 | 11 | 16 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 23 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 68 | 37 | 12 | 0 |
+| UNIDADES/PROGRESION | 117 | 68 | 32 | 17 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 26 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 26 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
@@ -405,7 +405,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | PORTADA | levelup.c, levelup.h |
 | 0x635b4 | 0x735b4 | `checkUseStatInit` | PORTADA | inventory.c (u145, inven_check_use_stat_init), inventory.h |
 | 0x4e038 | 0x5e038 | `clearDropItem` | ENTENDIDO (cuerpo) | docs/contract_combate.md §16.4 (u166, sin port); call-site zone.c @0x55792 ya cableado |
-| 0x47a54 | 0x57a54 | `clearFieldAllUnit` | FALTANTE | hook zone.h + call-site zone.c @0x55796; adaptacion parcial en loader rayapp.c (solo no-heroes); cuerpo sin port |
+| 0x47a54 | 0x57a54 | `clearFieldAllUnit` | ENTENDIDO | contract_unidades §3 |
 | 0x23624 | 0x33624 | `clearUnitPosition` | ENTENDIDO | docs/contract_combate.md §12.2 (u162, sin port) |
 | 0x47b52 | 0x57b52 | `closeUnitBetween` | PORTADA | combat.c, combat.h |
 | 0x47b22 | 0x57b22 | `closeUnitBetweenO` | ENTENDIDO | docs/contract_combate.md §12.3 (u162, sin port) |
@@ -456,9 +456,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x58d48 | 0x68d48 | `isHeroUnit` | PORTADA | combat.c, combat.h, cutscene.h … |
 | 0x5b804 | 0x6b804 | `isThisPortalUnit` | PORTADA | minimap.c, minimap.h |
 | 0x5fca4 | 0x6fca4 | `levelUp` | PORTADA | levelup.c, levelup.h |
-| 0x47ab8 | 0x57ab8 | `loadFieldEnemy` | FALTANTE | hook zone.h + call-site zone.c paso 6 @0x55808; cuerpo sin port (wiring NULL en rayapp.c) |
+| 0x47ab8 | 0x57ab8 | `loadFieldEnemy` | ENTENDIDO | contract_unidades §3 |
 | 0x5a2b4 | 0x6a2b4 | `moveFieldUnitToTarget` | PORTADA | enemyai.c, enemyai.h |
-| 0x58c80 | 0x68c80 | `newGameUnit` | FALTANTE | solo doc (u[0x83]=9 no-heroe nueva partida, move.c); cuerpo sin port |
+| 0x58c80 | 0x68c80 | `newGameUnit` | ENTENDIDO | contract_unidades §3 |
 | 0x4b3f0 | 0x5b3f0 | `nextAlert` | PORTADA | alert.c, alert.h, popup.c … |
 | 0x4b350 | 0x5b350 | `putNewAlert` | PORTADA | alert.c, alert.h, event.c … |
 | 0x5aace | 0x6aace | `readDataUnit` | FALTANTE | — |
@@ -479,7 +479,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x491e4 | 0x591e4 | `searchUnit` | ENTENDIDO | contract_unidades §2 |
 | 0x49220 | 0x59220 | `searchUnitByPos` | ENTENDIDO | contract_unidades §2 |
 | 0x3a7b0 | 0x4a7b0 | `selectHeroTouch` | FALTANTE | sin port; comportamiento esencial (charIdx = sel*6) emulado en rayapp.c world_setup y paperdoll.c |
-| 0x474a0 | 0x574a0 | `setAllUnitPosition` | FALTANTE | hook cableado a zh_set_all_unit_position (rayapp.c, simplificacion: solo el lider sobrevive); cuerpo sin port |
+| 0x474a0 | 0x574a0 | `setAllUnitPosition` | ENTENDIDO | contract_unidades §3 |
 | 0x4edcc | 0x5edcc | `setAutoLootState` | ENTENDIDO | contract_unidades §1 |
 | 0x4e6ec | 0x5e6ec | `setDropItem` | PORTADA | drop.c, drop.h, reward.h |
 | 0x596f4 | 0x696f4 | `setEnemyUnitType` | PORTADA | unitpool.c, unitpool.h |
@@ -487,7 +487,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x479e0 | 0x579e0 | `setGameReadyStatus` | ENTENDIDO | contract_unidades §2 |
 | 0x29eac | 0x39eac | `setGameStatusGameMenu` | PORTADA | boot.c, boot.h, ingamemenu.c … |
 | 0x4a8c4 | 0x5a8c4 | `setGameStatusGamePlaying` | PORTADA | audio.h, cutscene.c, cutscene.h … |
-| 0x58db4 | 0x68db4 | `setHeroStartPos` | FALTANTE | — |
+| 0x58db4 | 0x68db4 | `setHeroStartPos` | ENTENDIDO | contract_unidades §3 |
 | 0x63bb0 | 0x73bb0 | `setItemLevel` | FALTANTE | pendiente explicito en item.c:99 (jumptables + RNG); rama weapon devuelve sin tocar buffer |
 | 0x28d90 | 0x38d90 | `setLogoStatus` | PORTADA | boot.c |
 | 0x5fda8 | 0x6fda8 | `setMyStat` | PORTADA | levelup.h, main.c, move.c … |

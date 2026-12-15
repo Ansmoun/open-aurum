@@ -71,6 +71,50 @@ Estructura central: array de unidades en **directPoint (0x1119fc)** — 40 recor
 - Termina con `bl clearUnitPosition (0x23624)`; caller `loadMap` @0x25c48.
 - QUIRK: coord en bytes + copia en halfwords pre-multiplicada por 18 (el board guarda tile y pixel-sync).
 
+## §3 Carga de campo, posiciones y unidad nueva
+
+Grupos (corroborado aquí): `unitIndex (0x11181c)` = u32[3 grupos × 40], stride de grupo **0xa0**; `unitIndexCount (0x111818)` = byte[3] (grupo 0 = nuestros, 1 = enemigos, 2 = NPC/otros).
+
+### clearFieldAllUnit — 0x47a54 (Thumb)
+- Args: (mode). flag = `mode >= 1` (`subs r3,r0,#1; sbcs r0,r3` — verificado con capstone).
+- Bucle de 3 grupos (stride 0xa0): si es el grupo 0 y flag != 0 → se preserva; si no: `returnUnitToPool(unitIndex[g][j])` para j < `(s8)unitIndexCount[g]` (ldrsb), luego `unitIndexCount[g] = 0` (byte).
+- Termina: `spawnUnit (0x110020) = 0`.
+- Anchors (verificados): unitIndex lit 0x318b6 @0x47aac, base 0x47a62 → slot **0x79318**; unitIndexCount lit 0x31a3a @0x47ab0, base 0x47a8a → slot **0x794c4**; spawnUnit lit 0x31edc @0x47ab4, base 0x47aa8 → slot **0x79984 → 0x110020**.
+- Callers: `setLoadType` +0x62, `updateLoad` @0x22c8e, `updateGamePlaying` @0x55798.
+- Semántica: `mode != 0` limpia solo enemigos/NPC; `mode == 0` limpia los 3 grupos.
+
+### loadFieldEnemy — 0x47ab8 (Thumb)
+- Args: (board*). Pone a 0 treinta halfwords: `for i in 0..29: *(s16*)(board + 0x523e + i*0xa) = 0` (literal directo 0x523e @0x47ad4 verificado; stride 0xa, cota 0x12c = 0x96<<1).
+- Caller: `updateGamePlaying` +0xf0. Semántica: resetea el estado por-celda del campo enemigo (30 registros de 0xa con halfword de estado en +0).
+
+### setAllUnitPosition — 0x474a0 (Thumb, ~0x12e bytes hasta el pool 0x475d0)
+- Args: (board*). Dos bucles: grupo 2 (count byte `unitIndexCount[2]`, recs en `unitIndex + 0x140`) y grupo 1 (`unitIndexCount[1]`, `unitIndex + 0xa0`); por record: `setUnitMapObjPosition (0x235d0)(board, cPtO(rec+0x92), cPtO(rec+0x94), (s8)rec[0], sp0=1)`.
+- Luego `checkGatePos (0x47364)(unitIndex[0])` — el héroe.
+- Héroe: si `ldrsh[hero+0x92] >= 0` → x = cPtO(hero+0x92), y = cPtO(hero+0x94), type = (s8)hero[0]; si no → x = `(byte)board[0x5155] >> 1`, y = `(byte)board[0x5156] >> 1`. En ambos: `dropUnit (0x238cc)(board, x, y, type, sp0=1)`.
+- Termina: `putEvent (0x245dc)(board, 2, 0, x, y)` con x/y = cPtO de la pos del héroe.
+- Anchors (verificados): unitIndex lit 0x31e6c @0x475d0, base 0x474ac → slot **0x79318**; unitIndexCount lit 0x3200e @0x475d4, base 0x474b6 → slot **0x794c4**; literales de board 0x5155/0x5156 @0x475d8/@0x475dc.
+- Callers: `runCutScene` +0x53a, `updateGamePlaying` +0xfc, `createEventBoss` @0x5c014.
+
+### newGameUnit — 0x58c80 (Thumb)
+- Args: (unit*, type). Inicializa un record de unidad nuevo:
+  - words +0x14, +0x18, +0x1c, +0x20, +0x24, +0x28 = 1 (seis flags de capa/estado activos); byte +0x11 = 0.
+  - bytes +0x2c = 1, +0x2d = 1, +0x2e = 0; byte +0x83 = 9; word +0x88 = 0, byte +0x8c = 0xa, bytes +0x96 = 0, +0x97 = 0; byte +0xc8 = 0xff.
+  - byte +0x00 = type (arg2); halfword +0x90 = 1; words +0xc0 y +0xc4 = 0.
+  - `comboCount (0x11c48c) = 0` (byte) — anchor: lit 0x20f70 @0x58cd4, base 0x58cbc → slot **0x79c2c → 0x11c48c** (verificado).
+- Caller: `updateLoad` +0xba.
+
+### setHeroStartPos — 0x58db4 (Thumb)
+- Posición inicial del héroe: `unitIndex[0]` → halfword +0x92 = 0x120 (px), halfword +0x94 = 0x1c2 (px) — tiles (16, 25) con celda de 18 px; byte +0x97 = 4 (dirección); `nextFieldMap (0x110efc) = 1` (halfword).
+- Anchors (verificados): unitIndex lit 0x2055a @0x58de0, base 0x58dbe → slot **0x79318**; nextFieldMap lit 0x2054e @0x58de4, base 0x58dda → slot **0x79328 → 0x110efc**.
+- Caller: `setNewUnitAndItem` @0x4d92a.
+
+### setUnitDirection — 0x58de8 (Thumb)
+- `(unit, dir)` → `unit[0x97] = (byte)dir`. Helper de 2 instrucciones; callers @0x47910, 0x25390, 0x42670, 0x47474, 0x4bdfe, 0x54534+.
+
+### Auxiliares geométricos (referencia)
+- `withinRange (0x47ad8)` = `(a-c)² + (b-d)²` (distancia²).
+- `closeUnitBetween (0x47b30 aprox)` / `closeUnitBetweenP` / `closeUnitBetweenO`: distancia² entre rec+0x92/+0x94 de dos records (con cPtO en la variante P).
+
 ## PENDIENTES
 
 - setItemLevel 0x63bb0: trazado parcial (inventario §, ver contract_inventario §PENDIENTES); bucles de gemas/bonos 0x63e8e..0x64224 sin cerrar (case tables @0x63eac, @0x63fd2, @0x640e0; literal 0xfffffec8 @0x64228). Llamado desde setItem 0x6425a, getDropItem 0x4e92e, drawMakingItemPopup 0x2bc4e. Cerrarlo en §2 de este contract o derivarlo a contract_items según la estructura de ITEM_OPTION_DATA que domina.

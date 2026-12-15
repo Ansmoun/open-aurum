@@ -4454,3 +4454,45 @@ registro último del contenedor (kill-request 0x68c86).
 
 Globals: slot 0x79200 = **SCRHEIGHT** (0x1EC18C) — se añade a la lista de
 nombres reales del clúster; 0x1EC188/0x1EC184 siguen sin nombre.
+
+## 36.39 U-F0.81 [C04] (2026-12-15, tarde, rev. 71) — caso 12 del jt (0x6868a..0x6879e): descenso al suelo, ciclo 2↔3 — COMPLETO
+
+Entrada jt: 0x497 → **0x6868A** (0x67d5c + 2·0x497 = 0x67d5c+0x92E ✓).
+If-chain por estado como el caso 11: `cmp 2 → 0x68706; cmp (s8)3 →
+0x68774; cmp 1 → 0x6869e; otro → continue`. El valor (s8) del byte de
+estado se guarda en **r4** al entrar y se REUTILIZA más abajo (ver QUIRK).
+
+- **estado 1** (0x6869e): timer=0; img = g_anParticleData[tipo*7+rand(4)];
+  vida=0xFF; `rec[4] = container[0x10] + randSigned(*(0x1EC188))`;
+  `rec[8] = container[0x14] + randSigned(*(0x1EC184))` (dispersión Y
+  COMPLETA, sin el >>1 de los casos 9-10); `rec[0xc] = randSigned(r4)` —
+  **CORRECCIÓN de la hipótesis de §36.37.1**: r4 NO es el índice de
+  registro del preámbulo, es el **byte de estado** guardado en la
+  if-chain (0x6868c-0x68690: ldrb/lsls/asrs) — con estado 1 ≡
+  randSigned(1); `rec[0x10] = SCRHEIGHT + 0xa` (slot 0x79200 =
+  SCRHEIGHT ✓ — objetivo DEBAJO del borde inferior); → cola 0x686fa:
+  `vel = getRandom(3)+3`; → 0x68702→0x6876c: `rec[0x18] = getRandom(2)`;
+  → 0x68bf4: estado=3; continue.
+- **estado 2** (0x68706): timer=0; img; vida=0xFF;
+  rec[4] = container[0x10] + randSigned(*(0x1EC188));
+  rec[8] = container[0x14] + randSigned(*(0x1EC184));
+  `rec[0xc] = randSigned(1)`; `rec[0x10] = SCRHEIGHT + 0xa`;
+  `vel = getRandom(3)+3`; r0 = r4 = (s8)rec[0] = **2** (de nuevo el byte
+  de estado reciclado como argumento) → 0x6876c:
+  `rec[0x18] = getRandom(2)`; estado=3; continue.
+- **estado 3** (0x68774): drift gate idéntica (rec[0x18]==0 &&
+  (g_nGameCounter&1)==0 → rec[4]+=rec[0xc]); `rec[8] += rec[0x14]`
+  (DESCENSO — coherente con el objetivo SCRHEIGHT+10);
+  **SIN decremento de vida** (como el caso 11); llegada
+  `rec[8] > rec[0x10]` → 0x6879c → b **0x68b54** (cola compartida con el
+  caso 11: container[0x19]==0 → estado=0 + kill-si-último-registro;
+  !=0 → estado=2 → **CICLO 2↔3**); no llegada → timer++ + continue.
+
+Semántica neta: gemelo del caso 11 pero hacia ABAJO (spawn alrededor del
+origen, descenso hastaSCRHEIGHT+10, reciclado 2↔3 sin vida, única salida
+kill si arg==0 en el último registro).
+
+Familia de globals confirmada: slot 0x79200 → SCRHEIGHT (0x1EC18C) en los
+3 usos de este caso (estados 1 y 2); 0x1EC188/0x1EC184 siguen sin nombre.
+Siguiente: caso 13 (0x521 → 0x6879E, empieza con otra if-chain cmp
+2→0x687b0).

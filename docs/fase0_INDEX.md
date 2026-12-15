@@ -946,3 +946,11 @@ EOF
   runtime (__aeabi_*, __gnu_Unwind_*); el censo T4 de código de juego
   no cambia. Auto-errata §36.62: _Z5urandv tiene size 0x26 (lookup sin
   &~1 falló); retirada la nota de "falsa ausencia".
+
+## Rev. 96 (2026-12-15, B-F1) — U-F0.105: GRP_DrawLine / GRP_FillBox
+
+- U-F0.105 (BRAVO): §36.64 — GRP_DrawLine 0x69369 = wrapper puro de
+  GL_DrawLine 0x6cee9. GRP_FillBox 0x69371: 4 modos cuantificados (0 =
+  rect; 1 = helper 0x68f9f CONFIRMADO como FUN_00078f9e de boot.h;
+  2 = helper 0x6906d; 3 = borde inset inline de 6 GL_FillRect) +
+  SetAlign/ResetDrawPos + reset α=0xff final.

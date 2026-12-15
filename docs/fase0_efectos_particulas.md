@@ -5481,3 +5481,27 @@ el lookup que dio vacío comparaba st_value exacto sin &~1. NO es
 
 Lección de método: para lookup de símbolos por dirección usar SIEMPRE
 (st_value & ~1); los pares exactos fallan con bit Thumb.
+
+### §36.64 — U-F0.105 [C04] (2026-12-15, B-F1, rev. 96): GRP_DrawLine y GRP_FillBox insn-a-insn
+
+**GRP_DrawLine 0x69369 (8 B)**: wrapper puro → `GL_DrawLine 0x6ceE9`
+(dynsym; x1=r0, y1=r1, x2=r2, y2=r3). Es la primitiva del núcleo de
+drawLaser (§36.54).
+
+**GRP_FillBox 0x69371 (0xf8 B; x=r0, y=r1, w=r2, h=r3, mode=[sp+0x50],
+align=[sp+0x54])**:
+1. GRP_SetAlign 0x6ccab (por punteros sobre x/y/w/h) + GRP_ResetDrawPos
+   0x692d1 → offsets dx/dy (0x79xxx) sumados a x/y.
+2. Switch mode (jt __gnu_thumb1_case_uqi, ≤3; >3 → sólo reset):
+   - **mode 0**: GL_FillRect 0x6d085(x, y, w, h) rect entero.
+   - **mode 1**: helper sin dynsym 0x68f9f (el FUN_00078f9e de boot.h —
+     mapping CONFIRMADO).
+   - **mode 2**: helper sin dynsym 0x6906d (los wrappers de §11).
+   - **mode 3**: borde inset INLINE de 6 GL_FillRect: franjas superiores
+     (x+3,y,w−6,1), (x+2,y+1,w−4,1), (x+1,y+2,w−2,1); banda central
+     (x,y+3,w,h−6); franjas inferiores espejo (y+h−3/y+h−2/y+h−1).
+3. Cierre: GRP_SetAlpha(0xff) SIEMPRE (reset de alpha — documentado en
+   boot.h, confirmado insn-a-insn).
+
+Coherencia: boot.h documentaba modes 0/1; aquí quedan los 4 cuantificados
+el 2 y el 3 eran desconocidos) sin contradicciones.

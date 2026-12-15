@@ -4,6 +4,20 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u277 (2026-12-15, sesion 3) — [C05] bloque 1.5 checkDialogHeadAndEmoticon
+
+Auditoria de la distribucion en el port contra contract_paperdoll §9
+(u151) -> docs/c05_fase2_retrazado.md §4. Cubierto 1:1: dlg_head_of
+(switch de cabeza valor a valor), dlg_load_head (loadDialogHeadImg), y
+el SALTO de las lineas marcador 이티 (justificado: el original con
+clase 2 hace return SIN calculTextImage — la linea jamas se renderiza).
+Pendiente documentado: efectos secundarios del marcador (dialogueCounter
+=0xa, setEmoticionType unit[+0xc8], CLEA->0xff) — el port no tiene
+searchUnit/searchUnitByPos (contract_unidades §2, sin port) ni
+consumidor de 0xc8 en la capa de dibujo; se porta con la capa visual
+(dex/post-A/B). Sin cambios de codigo. Suite verde (zone 20, boot 7/7
+y 4/4). BLOQUE 1 de [C05] COMPLETO (u274-u277).
+
 ## u276 (2026-12-15, sesion 3) — [C05] bloque 1.4 updateOurUnit
 
 Auditoria del seguidor del port contra contract_combate §22 (u186,

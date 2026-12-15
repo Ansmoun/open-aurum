@@ -203,9 +203,56 @@ portarse 1:1 según contract_combate §22 sin pasar por follow_leader.
 
 
 
+## §4 checkDialogHeadAndEmoticon 0x4a100 — auditoría de la distribución en el port (u277)
+
+Contrato base: contract_paperdoll **§9** (u151, CERRADO 1:1; calculTextImage
+caller único @0x4a64e, contract_events §22). El port reparte la función en
+rayapp.c: `dlg_head_of` (1124), `dlg_load_head` (1142), `dhk_check_head`
+(1184), `dlg_entry_is_marker` (1032).
+
+Cubierto 1:1:
+
+- **§9.1 switch de cabeza**: `dlg_head_of` valor a valor (0x11→4, 0→img
+  del héroe, 0xf→3, 0x14→6, 0x15→7, 0x12→5, resto 0xff/-1 = sin retrato).
+  El original escribe en dialogImgNumber y SIEMPRE continúa a la parte 2;
+  el port devuelve el índice y aplica loadDialogHeadImg — mismo efecto.
+- **loadDialogHeadImg 0x4a0b8**: `dlg_load_head` (sprintf path +
+  free previo ✓).
+- **Líneas marcador 이티**: el port las SALTA (dlg_entry_is_marker,
+  4-byte prefix EUC-KR C0 CC C6 BC → return 1 sin render). Justificado
+  con §9: para las líneas de clase 2 (marcador) el original hace return
+  0/1 SIN llamar calculTextImage (0x4a654/0x4a588 y rama clase 2), es
+  decir la línea jamás se renderiza — coherente con docs/dialogos.md 9.4.
+
+Pendiente (desviación documentada, NO corregida en u277): los EFECTOS
+SECUNDARIOS del parseo del marcador no están portados:
+
+- dialogueCounter (0x110938) = 0xa para los 6 primeros matches (§9.2).
+- setEmoticionType (unit[+0xc8] = tipo; tipos 2/3/4/5/6/8 para
+  주의/눈물/좋아/점점/싫어/뚜뚜) sobre la unidad hablante o por posición.
+- CLEA/해제 → unit[+0xc8] = 0xff del target (searchUnit(h) o
+  searchUnitByPos(atoi(linea+0xf), atoi(linea+0x12))).
+
+Motivo: el port no tiene ni `searchUnit 0x491e4` ni `searchUnitByPos
+0x49220` (ambos ENTENDIDOS en contract_unidades §2, barrido del pool
+directPoint 0x1119fc, 40×0x1e0) ni consumidor de `unit[+0xc8]` en la
+capa de dibujo (grep verificado: solo questemoti.c escribe 0xc8; nadie
+lo lee para renderizar la burbuja). Cuando se porte la capa visual de
+emoticones (dex / post-A/B): portar searchUnit/searchUnitByPos en
+unitpool.c y aplicar §9.2/§9.3 sobre las entries marcador.
+
+### Verificación
+
+- Auditoría contra contract_paperdoll §9 valor a valor (sin re-trazado
+  binario: §9 ya cerrada 1:1 con ASM en u151).
+- Suite: make all OK; zone_test 20 OK; bootconfirm 7/7; bootload 4/4
+  (sin cambios de código en esta unidad — solo auditoría).
+
 ## Pendientes del bloque 1 ([C05])
 
-- checkDialogHeadAndEmoticon: re-trazar 1:1 o justificar con ASM +
-  golden (última unidad del bloque 1).
+- BLOQUE 1 COMPLETO (u274-u277): drawSelectHero/selectHeroTouch ✓,
+  setAllUnitPosition ✓ (hook corregido 1:1), updateOurUnit ✓ (auditoría),
+  checkDialogHeadAndEmoticon ✓ (auditoría; efectos de marcador pendientes
+  de la capa visual, ver §4).
 - Bloques 2-6 de la cola [C05] (hooks sin wiring, setItem/setItemLevel,
   wiring useItem/getItemUseDataType, ~130 sin golden, port base).

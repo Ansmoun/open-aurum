@@ -399,23 +399,23 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 |---|---|---|---|---|
 | 0x5af28 | 0x6af28 | `addKill` | PORTADA | combat.c, combat.h, kill.c … |
 | 0x46df8 | 0x56df8 | `addNewUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |
-| 0x47088 | 0x57088 | `checkAndRemoveWarUnitToTarget` | FALTANTE | — |
+| 0x47088 | 0x57088 | `checkAndRemoveWarUnitToTarget` | ENTENDIDO | docs/contract_combate.md §12.1 (u162, sin port) |
 | 0x4e078 | 0x5e078 | `checkDropObjOk` | PORTADA | drop.c, drop.h |
 | 0x1d34c | 0x2d34c | `checkExperienceNotRegist` | FALTANTE | — |
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | PORTADA | levelup.c, levelup.h |
 | 0x635b4 | 0x735b4 | `checkUseStatInit` | PORTADA | inventory.c (u145, inven_check_use_stat_init), inventory.h |
 | 0x4e038 | 0x5e038 | `clearDropItem` | FALTANTE | hook zone.h + call-site zone.c @0x55792; cuerpo sin port (wiring NULL en rayapp.c) |
 | 0x47a54 | 0x57a54 | `clearFieldAllUnit` | FALTANTE | hook zone.h + call-site zone.c @0x55796; adaptacion parcial en loader rayapp.c (solo no-heroes); cuerpo sin port |
-| 0x23624 | 0x33624 | `clearUnitPosition` | FALTANTE | — |
+| 0x23624 | 0x33624 | `clearUnitPosition` | ENTENDIDO | docs/contract_combate.md §12.2 (u162, sin port) |
 | 0x47b52 | 0x57b52 | `closeUnitBetween` | PORTADA | combat.c, combat.h |
-| 0x47b22 | 0x57b22 | `closeUnitBetweenO` | FALTANTE | — |
+| 0x47b22 | 0x57b22 | `closeUnitBetweenO` | ENTENDIDO | docs/contract_combate.md §12.3 (u162, sin port) |
 | 0x47ae8 | 0x57ae8 | `closeUnitBetweenP` | PORTADA | enemyai.c, rayapp.c |
 | 0x47cfc | 0x57cfc | `closeUnitBetweenPoint` | PORTADA | combat.c, combat.h |
-| 0x47cd0 | 0x57cd0 | `closeUnitBetweenUP` | FALTANTE | — |
+| 0x47cd0 | 0x57cd0 | `closeUnitBetweenUP` | ENTENDIDO | docs/contract_combate.md §12.4 (u162, sin port) |
 | 0x434e4 | 0x534e4 | `createNewUnitImage` | FALTANTE | solo doc del grid (atlas.h: 5 col, sprite i=(i%5*fw,i/5*fh)); cuerpo sin port |
 | 0x49088 | 0x59088 | `deleteGroupUnit` | PORTADA | cutscene.c, cutscene.h, enemyai.h … |
 | 0x4911c | 0x5911c | `deleteUnit` | PORTADA | boss.c, combat.h, enemyai.h … |
-| 0x49338 | 0x59338 | `destroyMonster` | FALTANTE | — |
+| 0x49338 | 0x59338 | `destroyMonster` | ENTENDIDO | docs/contract_combate.md §12.5 (u162, sin port) |
 | 0x5ca54 | 0x6ca54 | `drawAlphaUnit` | FALTANTE | — |
 | 0x4eb48 | 0x5eb48 | `drawDropItem` | FALTANTE | — |
 | 0x3b07c | 0x4b07c | `drawHeroInfo` | FALTANTE | — |

@@ -1009,7 +1009,7 @@ buff). buffSlot = getUnitUseBuffIndex(unit, skillIdx).
   u159: la región +0xdc son los 11 structs de initUnitUseBuff (§8.7).
 
 Callers: lógica de golpe de skill (skillHit / normalHitUnit — xref
-exacto pendiente de grep al portear, §12).
+exacto pendiente de grep al portear, §13).
 
 ## 8. Clúster infra de skills/efectos/buffs — u159 (CERRADO trazado 1:1, sin port)
 
@@ -1134,7 +1134,7 @@ updateLoad @0x22c88, setNewUnitAndItem @0x4d944, updateGamePlaying
   pool; verificar con getUnitUseBuffIndex al portear.
 - initUnitAffectedBuff(unit): 4 structs @ unit + 0x1a8 + 0xc*i →
   región de buffs recibidos (setSkillAffectedBuff §7.3: +0x1a8 activo,
-  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §12.5).
+  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §13.5).
 
 ## 10. Clúster boss ready-attack + buffs: iconos, abilities y save/load — u160 (CERRADO trazado 1:1, sin port)
 
@@ -1287,7 +1287,53 @@ con capstone al portear si lvl o `total` cae en +0x1b0). Escribe el
 struct affected (§8.7): target[0x1a8 + 0xc*idx] = 1 (activo), +4 = -1
 (timer), +8 = total. Callers: setSummonBuff @0x58798/0x58810/0x5885a.
 
-## 12. PENDIENTES
+## 12. Clúster unidades en campo: proximidad y limpieza — u162 (CERRADO trazado 1:1, sin port)
+
+5 funciones FALTANTES → ENTENDIDO: `checkAndRemoveWarUnitToTarget`
+(ELF 0x47088), `clearUnitPosition` (0x23624), `closeUnitBetweenO`
+(0x47b22), `closeUnitBetweenUP` (0x47cd0), `destroyMonster` (0x49338).
+Cuerpos del pdc + anchors verificados con capstone. Sin slots nuevos:
+0x794c4 unitIndexCount y 0x79318 unitIndex (ya en §7.4/§11).
+
+### 12.1 checkAndRemoveWarUnitToTarget() — ELF 0x47088 / G 0x57088
+
+Devuelve al pool las unidades de guerra de la segunda tabla. Caller:
+updateLoad @+0x108. Loop i < (u8)unitIndexCount[1]: u = unitIndex[0xa0
++ 4*i]; returnUnitToPool(u). Al final unitIndexCount[1] = 0.
+Anchors: add @0x4708e → 0x794c4; add @0x4709a → 0x79318.
+
+### 12.2 clearUnitPosition(board) — ELF 0x23624 / G 0x33624
+
+Limpia el tablero de ocupación de unidades. Caller: resetMapBoard
+@0x23684. Estructura board (sin GOT, offsets directos): +0x5155 u8
+(filas), +0x5156 u8 (cols). Loop: por fila i < board[+0x5155] (avance
+0x33/fila), por col j < board[+0x5156]: board[0x472c + 0x33*i + j] =
+0xff (libre). QUIRK: el pdc muestra el bucle exterior con r2 = 2
+(dos pasadas idénticas sobre el mismo buffer) — posible capa perdida
+por r2dec; re-verificar con capstone al portear.
+
+### 12.3 closeUnitBetweenO(unit, x, y, radio) — ELF 0x47b22 / G 0x57b22
+
+Test de proximidad: retorna 1 si radio^2 >= (unit[+0x92] - x)^2 +
+(unit[+0x94] - y)^2, si no 0 (truco adcs: r0 = d2>>0x1f + r1 +
+carry de cmp d2, d1; ambas distancias son no negativas → carry ==
+(d2 >= d1)). Sin GOT.
+
+### 12.4 closeUnitBetweenUP(unit, x, y, radio) — ELF 0x47cd0 / G 0x57cd0
+
+QUIRK: cuerpo idéntico byte a byte a closeUnitBetweenO (§12.3) —
+duplicado/alias histórico del binario. Portear como una sola función
+con dos símbolos.
+
+### 12.5 destroyMonster(arg1) — ELF 0x49338 / G 0x59338
+
+Marca todas las unidades de la segunda tabla con estado 4. Caller:
+updateBossUnit @+0x2b2. Loop i = 1.. (u8)unitIndexCount[1]:
+u = *(unitIndex + 0xa4) (post-incremento 4); setUnitStatus(u, 4).
+Anchors: add @0x49340 → 0x79318; add @0x49344 → 0x794c4. arg1 sin uso
+visible en el pdc (QUIRK, re-verificar).
+
+## 13. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer
@@ -1308,3 +1354,5 @@ struct affected (§8.7): target[0x1a8 + 0xc*idx] = 1 (activo), +4 = -1
 8. u161: layout de SKILL_HIT_DATA (§7.4 +6/+8/+a/+c/+e vs §11.1
    +0/+2/+4/+6/+8) y si el total de setSummonAffectedBuff es arg2 o
    getBladeSkill(4) — re-verificar con capstone al portear.
+9. u162: doble pasada de clearUnitPosition (§12.2) y arg1 sin uso de
+   destroyMonster (§12.5) — re-verificar con capstone al portear.

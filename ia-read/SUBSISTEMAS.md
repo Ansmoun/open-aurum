@@ -403,7 +403,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4e078 | 0x5e078 | `checkDropObjOk` | PORTADA | drop.c, drop.h |
 | 0x1d34c | 0x2d34c | `checkExperienceNotRegist` | FALTANTE | — |
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | PORTADA | levelup.c, levelup.h |
-| 0x635b4 | 0x735b4 | `checkUseStatInit` | FALTANTE | — |
+| 0x635b4 | 0x735b4 | `checkUseStatInit` | PORTADA | inventory.c (u145, inven_check_use_stat_init), inventory.h |
 | 0x4e038 | 0x5e038 | `clearDropItem` | FALTANTE | hook zone.h + call-site zone.c @0x55792; cuerpo sin port (wiring NULL en rayapp.c) |
 | 0x47a54 | 0x57a54 | `clearFieldAllUnit` | FALTANTE | hook zone.h + call-site zone.c @0x55796; adaptacion parcial en loader rayapp.c (solo no-heroes); cuerpo sin port |
 | 0x23624 | 0x33624 | `clearUnitPosition` | FALTANTE | — |

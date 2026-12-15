@@ -675,9 +675,9 @@ píxeles diferido regla 4 [G] (igual que contract_ingamemenu §13-15).
 Wrapper trivial: `drawGameUIBox 0x61670(x, y, w, h, 0, 5)` — push
 {r0,r1,r4,lr} reserva los slots de pila, sp[0]=0, sp[4]=5 @0x29b34-38,
 bl @0x29b3a con r0-r3 intactos. Callers (blsweep): bl @0x32240 y
-bl @0x325c4 (función estática sin dynsym en el hueco 0x32214..0x326xx,
-entre drawItemTmpInven y drawItemTmpInven2 — trazado de ese bloque
-pendiente, pertenece al lote 2).
+bl @0x325c4 — CORRECCIÓN u250: NO son una función estática; son
+drawItemSelectPopup 0x3221c (192 B) y drawItemSelectPopup2 0x325a8
+(176 B), ya ENTENDIDAS en u218 (contract_items §1).
 
 ### 9.2 drawInGameMenuInventory() — ELF 0x31e00 (G 0x41e00), 316 B (0x31e00..0x31f3c)
 
@@ -840,3 +840,51 @@ resto (0x31200..0x31528): lectura de stats del héroe + bonus de set
     trazado fino diferido al port (regla 4 [G], draw puro sin efectos
     sobre estado)
 ```
+
+
+## 11. UI de inventario (lote 3/3): drawItemTmpInven + drawItemTmpInven2 — u250 (CERRADO trazado 1:1, sin port)
+
+Las dos últimas FALTANTES de INVENTARIO/EQUIPO (2026-12-15 sesión 2).
+Draw regla 4 [G]. Anchor GOT 0x79eb4. Son GEMELAS: el diff de sus
+callees en pseudocódigo (66080-66461 vs 66555-66922) es vacío salvo el
+nombre propio; difieren en literales de pool y en el popup que las
+llama.
+
+### 11.1 drawItemTmpInven(x, y, idx, ?, flags) — ELF 0x31f3c (G 0x41f3c), 736 B (0x31f3c..0x3221c)
+
+5 argumentos s16 (r0-r3 + [sp+0x70] dentro del cuerpo). Caller ÚNICO:
+drawItemSelectPopup 0x3221c bl @0x3225e (u218, contract_items §1).
+Grid de 5 columnas del popup de selección de item.
+
+```
+anchor r4 = 0x79eb4 (pool 0x47f5e @0x321f4)
+r7 = (s8)*(*(GOT 0xfffff828 → slot 0x796dc → 0x11c940))   @0x31f5e
+sp[0x44] = (u8)*(*(GOT 0xfffff824 → slot 0x796e0 → 0x11c948)) @0x31f64
+    (globals adyacentes a la lista Q 0x11c93c de u218 — página/índice
+    del popup; denominación exacta HIPÓTESIS)
+r5 = 0x17; if (arg1 == 0) r5 = 0x2d                       @0x31f5c-6c
+page = __aeabi_idiv blx 0x6e9b8(arg3, 5)                  @0x31f72
+    → r3 = page*5 (lsls#2 + adds) — 5 items por página
+bucle principal (while @0x31f6a..0x32118, pseudocódigo 66080+):
+    si el slot es el seleccionado (r5 == r2): GRP_SetScale 0x69241(3) +
+    GRP_DrawImageEX 0x69736 + drawGameUIActiveBox 0x617a5(0x7d, 0xa,
+    0x24, 0x24) — marco activo 36x36; si no, icono normal
+    GRP_DrawSubImageEX 0x69669(0x7d, 0xa, 0x12, 0x12)
+    checkWearItemInven 0x281a1(0x3496, -1): si el item NO se puede
+    equipar → GRP_SetAlpha 0x69230(0x50) + GRP_SetColor(0xff0000) +
+    GRP_FillBox(0x7d, 0xa, 0x19, 0x18) — velo rojo 50%
+    drawImageNumber 0x6084d(cantidad, 0x8c, 0xf, 2) — contador del stack
+    drawCharInfoBox 0x2fa9d(0x73, 0, 0x14, 0x14) en la rama con flag
+    negativo (v < 0)
+cierre: GRP_DrawSubImage x3 (0x1f,0x6,0x6 / -0x7d,0x1c,0xf,0xd /
+    0x7d,0x1c,0xf,0xc) — flechas/bordes del popup (pseudocódigo
+    66420-66461)
+```
+
+### 11.2 drawItemTmpInven2(x, y, idx, ?, flags) — ELF 0x322dc (G 0x422dc), 716 B (0x322dc..0x325a8)
+
+Gemela de §11.1: mismos callee (diff vacío), misma estructura de gates
+(r5 < r1, r5 == r2, v < 0, r3 == 0), mismas constantes de dibujo
+(0x7d/0xa/0x24/0x12, scale 3, velo rojo). Caller ÚNICO:
+drawItemSelectPopup2 0x325a8 bl @0x325e0 (u218). Difiere solo en
+literales de pool pc-relativos (mismos destinos).

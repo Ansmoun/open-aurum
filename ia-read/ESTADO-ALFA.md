@@ -4,6 +4,23 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+- u250 INVENTARIO/EQUIPO lote 3/3 — SUBSISTEMA CERRADO (2 funciones):
+  drawItemTmpInven 0x31f3c + drawItemTmpInven2 0x322dc —
+  contract_inventario §11 (§11.1-2) NUEVO. SUBSISTEMAS: INVENTARIO 6 ->
+  0, TOTAL FALTANTE 62 -> 60. Hallazgos: (1) SON GEMELAS (diff de
+  callees en pseudocódigo vacío): grid de 5 items/página (idiv/5),
+  marco activo GRP_SetScale(3)+GRP_DrawImageEX+drawGameUIActiveBox
+  0x617a5(0x7d,0xa,0x24,0x24), velo rojo GRP_SetAlpha(0x50)+0xff0000+
+  FillBox(0x19,0x18) cuando checkWearItemInven 0x281a1(0x3496,-1)
+  falla, contador drawImageNumber 0x6084d, drawCharInfoBox 0x2fa9d en
+  rama de flag negativo; (2) globals del popup 0x11c940/0x11c948
+  (GOTs 0x796dc/0x796e0), adyacentes a la lista Q 0x11c93c de u218
+  (denominación HIPÓTESIS); (3) CORRECCIÓN de §9.1 (u248): los callers
+  de drawInvenPopup NO eran una función estática — son
+  drawItemSelectPopup 0x3221c / drawItemSelectPopup2 0x325a8, ya
+  ENTENDIDAS en u218 (contract_items §1); corrección anotada in situ.
+  Callers blsweep: 0x31f3c → bl @0x3225e; 0x322dc → bl @0x325e0
+  (únicos). Suite 127/127 verde.
 - u249 INVENTARIO/EQUIPO lote 2/3 (3 funciones): drawInGameMenuEquipItem
   0x31528 + drawCharEquip 0x30f54 + drawEquipDetail 0x31180 —
   contract_inventario §10 (§10.1-3) NUEVO. SUBSISTEMAS: INVENTARIO 9 ->

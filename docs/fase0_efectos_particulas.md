@@ -2927,12 +2927,21 @@ Aportaciones NUEVAS de hoy (no cubiertas por §21/§22):
   = `f2iz(m_fAlpha × 255.0f)` (lit 0x437f0000 @0x6cdec) — helpers sin
   dynsym nuevos para RENDER.
 - **GL_ResetState 0x6c820** (nuevo, 0x5c B hasta pool 0x6c878): ceroea
-  m_fRed (0x79e68), m_fGreen (0x79e6c), 0x791FC, m_fBlue ← **1.0f**
-  (0x79e70), m_fAlpha ← 0, m_fScaleValue ← 0 (0x79e78), m_eFlipType ← 0
-  (0x79e80) — nota: el pool 0x6c890/94/98 (hits de slots 0x79e78/7c/80)
-  pertenece a ESTA función, no a otra; luego lee unknown(0x79e80)→
-  [0x791F8]→SCRHEIGHT→[0x791FC] y llama a 0x6c7b0 (8 callers: init de GL).
-  Estado inicial: color negro con azul=1, α=0, escala 0, flip 0.
+  m_fRed (0x79e68), m_fGreen (0x79e6c), m_fBlue ← **1.0f** (0x79e70),
+  m_fAlpha ← 0 (0x79e74), m_fScaleValue ← 0 (0x79e78), m_eFlipType ← 0
+  (0x79e80) — el pool 0x6c878..0x6c8a4 (con los hits 0x6c890/94/98 de
+  slots 0x79e78/7c/80) pertenece a ESTA función. Al final llama a
+  GL_ResizeSurface 0x6c7b0 con **(r0 = *(slot 0x79BF8 → 0xd9a66
+  SKILL_HIT_DATA), r1 = SCRHEIGHT (slot 0x79200 → 0x1ec18c), r2 =
+  *(slot 0x79BF4 → 0xd9ed4 MOVING_DATA), r3 = *(slot 0x79BFC → 0xda8ac
+  VIEW_DATA))** — CORRECCIÓN rev. 37: las direcciones 0x791F8/0x791FC
+  de la rev. 34 eran erróneas (sólo el caller JNI 0x1b2f0 usa
+  0x791F4/0x791F8→SCRWIDTH/0x791FC). HIPÓTESIS: los blobs de skill se
+  acceden con offset +4 en todo el código (u158), la word 0 de cada
+  uno estaría reservada y el runtime escribiría ahí dims de superficie;
+  por verificar en el lane COMBATE/SKILLS (quién escribe 0xd9a66/
+  0xd9ed4/0xda8ac +0). El patrón verificado de GL_ResizeSurface es
+  (w, h, vp_w, vp_h) con (w,h,w,h) en 0x6e24a.
 - **Caller de GL_DrawShadowImage identificado**: 0x45f50 está en
   **drawObjectShadow 0x45f10** (dynsym real, PORTADA en objdraw.c —
   contract_map.md §211: GRP_SetColor(0); GRP_SetAlpha(0x7d)). Refina
@@ -2949,8 +2958,10 @@ abiertas propias.
 
 SIN-DYNSYM. Firma observada: `(int w_ortho, int h_ortho, int vp_w, int
 vp_h)` — r0→r5, r1→r6, r2→r7, r3→[sp+0xc]. 8 callers: 0x1b312, 0x1b36e
-(zona JNI init), 0x230ba, 0x39790, 0x398f0, 0x39a06, 0x6c870
-(GL_ResetState §36.4), 0x6e252.
+(zona JNI init: slots 0x791F4→0x1ec1a0, 0x791F8→SCRWIDTH 0x1ec190,
+0x791FC→0x1ec19c), 0x230ba, 0x39790, 0x398f0, 0x39a06, 0x6c870
+(GL_ResetState §36.4), 0x6e252 — este último pasa el patrón verificado
+**(w, h, w, h)** (ldr r2,[r5]; ldr r3,[r6]; r0=r2; r1=r3 @0x6e24a-52).
 
 1. `glMatrixMode(GL_PROJECTION 0x1701 @0x6c810)` + `glLoadIdentity`.
 2. `glOrthof(0.0f, (float)w_ortho, 0.0f, (float)h_ortho, −1.0f, 1.0f)`

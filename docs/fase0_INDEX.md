@@ -540,3 +540,14 @@ EOF
   (PORTADA); dibuja iconos de estado con GL_SetFlipType(3/4/5/7) +
   GRP_DrawImage/EX — consumidor real de los flip-types del dispatcher.
   Trazo completo → lane HUD/UI.
+
+## Rev. 2026-12-15 (tarde 37, [C04]) — U-F0.47: corrección de slots en GL_ResetState + semántica de GL_ResizeSurface fijada
+
+- U-F0.47 (BRAVO): CORRECCIÓN §36.4 — los slots del call de
+  GL_ResetState→GL_ResizeSurface son 0x79BF8/0x79200/0x79BF4/0x79BFC
+  (primeras palabras de blobs SKILL_HIT/MOVING/VIEW + SCRHEIGHT), NO
+  0x791F8/0x791FC (esos son del caller JNI 0x1b2f0: 0x791F4→0x1ec1a0,
+  0x791F8→SCRWIDTH 0x1ec190, 0x791FC→0x1ec19c). HIPÓTESIS anotada:
+  word 0 de los blobs de skill reservada (acceso +4 en u158) para dims
+  runtime — a verificar en COMBATE/SKILLS. §36.5: patrón (w,h,w,h)
+  verificado en 0x6e24a.

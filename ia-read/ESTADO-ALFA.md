@@ -230,9 +230,45 @@ sin conflicto de contenido). Unidades cerradas:
   motor; probable ancho de pantalla).
   SUBSISTEMAS EVENTOS faltantes 17 -> 10 (TOTAL FALTANTE 142 -> 135).
 
-Siguiente: EVENTOS restantes 10 (cutscene 2, questbook 3, popup
-izq/der 2, dialogTouch, drawGameUIBaseDialogueBox, requestPurchase);
-ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10.
+- u212 cluster quest book (3 funciones + revisita de checkShowQuest) —
+  contract_events §11, CERRADO 1:1: inGameMenuQuestBookTouch 0x33c54,
+  inGameMenuQuestBookKey 0x33e5c, drawInGameMenuQuestBook 0x34144
+  (despachadas por gameMenuPaint 0x520b8 @0x422ca/da/de). Estado: cursor
+  ABSOLUTO 0x10ea3d (u8), selector fila 0x10ea3e, total 0x110b00 (s16),
+  lista plana u16 0x110b02 (confirma getQuestList/questbook.h de jornada
+  anterior). Touch: pager (0xa/0xd7, y 0x10a) ±6 con gate nPag*6, filas
+  y = 0x36+0x25*i, X de salida (*0x1ec190−0x28, y residual 0) →
+  setGameStatusGameMenu(4) + changeInGameMenu(0x1c,0) + fila 6 + play.
+  Key: teclas ±1/±5 con clamp nPag*5 (QUIRK: no 6*nPag), selección
+  (−5/0x35) → checkShowQuest + sprintf con markup ("%s|`1%s|( %d/%d )$"
+  @0x760C0) + setPopupInfo(r0 = clave nombre 0xd6227+0x31*id, r3 = color
+  0xfff9d7 literal, [sp] = −1 rsbs, [sp+4] = 0x17) + play(0x1b,0). Draw:
+  panel (drawGameUIBox/WidthBox + FillBox con 0x1ec188/8c/90), 6 filas
+  con highlight cursor%6, colores por typeByte 0xd8c90, popup de
+  detalles con getLocalizedString (tablas 0xcbbce "QUEST_EXP_<id>" 255 B,
+  0x102210 57 B, 0xf69ad 45 B, fmt "%s\n%s\n ( %d/%d )" @0x760F1), tira
+  de iconos GRP_DrawSubImage 0x11b + GRP_DrawImage *(0x10ee04+0x98/9c).
+  checkShowQuest 0x33db0 ya PORTEADA (questbook.c) — trazado confirma
+  1:1; checkShowQuest callers: Key @0x33f74 y Draw @0x3430c.
+  HALLAZGO transversal: getLocalizedString 0x1cc74 (276 B) = traductor
+  de claves KEY_STR vía bridge nativo (*(GOT 0x791EC) = 0x202620 .bss,
+  env cache *0xf62d8) con método Java "getLocalizedStr" @0x74BDB y caché
+  circular de ~7 slots de 2048 B (base *(GOT 0x7921C), contador
+  *(GOT 0x79220)); GL_DrawString la llama (@0x6c428) — por eso las
+  funciones de texto aceptan claves directas. Resuelve parcialmente la
+  nota "vtable+0x10 JNI helper" de u203 (contract_map §8).
+  QUIRKS anotados (5, verificados en ASM): visibilidad de filas lee
+  *(0x110b00 + 6*page) (solo correcto page 0), validez de fila en Touch
+  usa índice absoluto, clamp de teclado nPag*5, 7º arg de drawSimpleText
+  = id en la rama state==0, y residual en la X de salida.
+  NUEVAS globals: 0xd8c90, 0xd6227, 0xcbbce, 0xf69ad, 0x10ee04, 0xf62d8
+  (globals.md). SUBSISTEMAS EVENTOS faltantes 10 -> 7 (TOTAL FALTANTE
+  135 -> 132).
+
+Siguiente: EVENTOS restantes 7 (cutSceneKey 0x47244, cutSceneTouch
+0x4720c, dialogTouch 0x4aae8, drawGameUIBaseDialogueBox 0x6131c,
+drawLeftRightQuestionPopup 0x27f50, leftRightQuestionPopupTouch 0x2af78,
+requestPurchase 0x1c8c4); ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10.
 
 ---
 

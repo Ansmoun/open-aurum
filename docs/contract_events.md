@@ -457,3 +457,231 @@ Callers (blsweep + .dynsym): los Game* tienen UN caller cada uno (los
 exportados @0x23154/0x2324c/0x231cc); initTouchEvent ← paintGame2
 @0x22f62; los exportados los llama Java (wrappers JNI 0x1b3bb/0x1b3c7/
 0x1b3d3, ver contract_jni.md).
+
+## 11. Cluster quest book: UI del libro de quests (u212, 2026-12-15 sesión 2)
+
+Los tres handlers del menú quest book (menú in-game 0x1c) los despacha
+**gameMenuPaint 0x520b8** (ELF; Ghidra 0x620b8): BL draw @0x422ca, BL touch
+@0x422da, BL key @0x422de (blsweep, un caller cada uno). La búsqueda de
+quests, **checkShowQuest 0x33db0** (Ghidra 0x43db0), ya está PORTEADA y
+documentada (port/src/questbook.c + questbook.h, jornada anterior; filas
+PORTADA en SUBSISTEMAS.md) — aquí solo se citan sus puntos de uso. Sus
+globals (0x110af8 show_flag / 0x110afc show_index / 0x110afa show_value,
+tablas 0xcb904 y 0xcb820, valores 0x110c6e) ya están en globals.md y
+questbook.h; este trazado las confirma 1:1 (slots 0x79808/0x79810/0x79814/
+0x7980c/0x79818/0x79498, elfread).
+
+Estado propio del libro (todo .bss, resuelto por pool GOT, ancla r4 =
+0x79eb4):
+- **0x110b00** (s16, GOT 0x79424): total de quests en la lista. Ya en
+  globals.md (getQuestList 0x29910).
+- **0x110b02** (u16[] plano, GOT 0x79670): lista de questIds. Ya en
+  globals.md. 6 filas visibles por página; página = cursor/6.
+- **0x10ea3d** (u8, GOT 0x796fc): CURSOR ABSOLUTO del quest book (índice
+  seleccionado 0..count−1). Amplía la nota "init flag" de globals.md: en
+  este menú funciona como cursor; changeInGameMenu lo reinicia al entrar.
+- **0x10ea3e** (u8, GOT 0x796f0): fila/selector del menú in-game (ya en
+  globals.md); el quest book lo escribe a 5 al salir con tecla y a 6 al
+  salir con la X.
+- **0x1066f4** (int, GOT 0x79258): código de tecla; **0x1066f8** (u8, GOT
+  0x79254): gate de popup/menú activo (Key retorna si == 0, @0x33e8e..98).
+- **0x10ee04** (struct draw, GOT 0x792b8): +0x10 = dato del icono de página
+  (GRP_DrawSubImage), +0x98 y +0x9c = handles de imagen de los assets fijos
+  inferiores (ldr [r5+0x98]/[r5+0x9c] @0x34570/0x34582).
+
+Tablas .data del quest book (contenido verificado con elfread):
+- **0xcb904** — main quests, 73 records × 8 B: {s16 id; s16 idxObjetivo;
+  s16 idxProgreso; s16 meta}. rec0 = {0x3c, 0xb4, 0x24, 0x0f}.
+- **0xcb820** — side quests, 38 records × 6 B: {s16 id; s16 itemId; s16
+  meta}. rec0 = {0x09, 0x2d8, 0x01}. El progreso de una side = conteo del
+  item en inventario: searchItemFromInven 0x6295c(itemId) → *(u16*)(it+2).
+- **0xd8c90** — byte por questId: 0 → color ámbar 0xf5b802, ≠0 → azul
+  0x68a5f1 (ldrsb @0x342a4 / @0x34076; contenido casi todo 0; bytes 0 y 7
+  = 2). HIPÓTESIS: categoría/quest destacada.
+- **0xd6227** — nombres: clave KEY_STR_n por entrada, stride 0x31 (49 B);
+  entrada 0 = "KEY_STR_1621" (GL_DrawString la localiza, ver abajo).
+- **0xcbbce** — texto de la quest: stride 0xFF (255 B); entrada id =
+  "QUEST_EXP_<id>" (entrada 0 = "QUEST_EXP_0").
+- **0x102210** — objetivos main: stride 0x39 (57 B), claves KEY_STR_n
+  (entrada 0 = "KEY_STR_261"). globals.md ya lo conoce como CHAR_NAME con
+  "clave en +8": aquí la clave de la entrada k está en 0x102210 + 0x39*k
+  (+0) — reconcilar en el port.
+- **0xf69ad** — objetivos side: stride 0x2d (45 B); entrada 0 =
+  "KEY_STR_753".
+
+### inGameMenuQuestBookTouch 0x33c54..0x33d96
+
+getTouchEvent 0x22e24 → r4 = touch {x@0, y@4} (0x33c58); ptr cursor =
+*(GOT 0x796fc) = 0x10ea3d, snapshot [sp,0x14] (0x33c5e..68); readyTouchPress
+0x22d60 != 0 → return (0x33c6a..74). Firma observada de isTouchInBox
+0x22fac: (tx, ty, x, y, w, h) — r2 = x, r3 = y, [sp] = w, [sp+4] = h.
+- **Página arriba** (0x33c76..9e): isTouchInBox(tx, ty, 0xa, 0x10a, 0x28,
+  0x28); si hit y (s8)cursor > 5 → cursor −= 6 (strb @0x33c9c). Si cursor
+  <= 5 no hace nada.
+- **Página abajo** (0x33ca0..fc): isTouchInBox(tx, ty, 0xd7, 0x10a, 0x28,
+  0x28); hit → nPag = ceil((s16)*0x110b00 / 6) (__divsi3 0x6e9b8 +
+  __aeabi_idivmod 0x6ea94, resto > 0 → +1, @0x33cbe..e0); si (s8)cursor + 6
+  < nPag*6 → cursor += 6 (strb @0x33cfa).
+- **Filas i = 0..5** (loop 0x33cfe..5a; y = 0x36 + 0x25*i, [sp,0xc] init
+  0x36 @0x33d00, += 0x25 @0x33d54): isTouchInBox(tx, ty, 0x14, y, 0xdc,
+  0x21) @0x33d14; hit → check (s16)*(0x110b02 + 2*i) >= 0 (@0x33d22..2c —
+  QUIRK 2 abajo); *0x10ea3e = i (strb @0x33d34); cursor = 6*((s8)cursor /
+  6) + i (@0x33d36..4c, div + muls + adds + strb).
+- **X de salida** (0x33d5c..8e; solo se evalúa si ninguna fila fue tocada):
+  isTouchInBox(tx, ty, *0x1ec190 − 0x28, [sp,8], 0x28, 0x28) — y = [sp,8] =
+  flag residual de la última fila = 0 (QUIRK 5); hit → setGameStatusGameMenu(4)
+  0x29eac @0x33d78; changeInGameMenu(0x1c, 0) 0x2cbb0 @0x33d80; *0x10ea3e =
+  6 (r6 = contador del loop ya terminado) @0x33d8c; play(0x1c, 0) 0x58a20
+  @0x33d8e.
+
+### inGameMenuQuestBookKey 0x33e5c..0x34144
+
+nPag = ceil((s16)*0x110b00 / 6) (0x33e5c..8e); gate *(u8*)0x1066f8 == 0 →
+return (0x33e8e..98); k = *(int*)0x1066f4 (0x33e9a..9e). Switch:
+- **k == 0x30 o −0x10** → 0x340cc: changeInGameMenu(0x1c, 0) @0x340d0;
+  *0x10ea3e = 5 (pool f83c → slot 0x796f0, strb @0x340dc); play(0x1c, 0)
+  @0x340e0.
+- **k == −3 o 0x32** (izq/arriba) → 0x33eee: si (s8)cursor > 0 → cursor −= 1
+  (subs #1 @0x33ef6, strb @0x33f56).
+- **k == −2 o 0x38** (der/abajo) → 0x33efe: cursor = (u8)(cursor + 1)
+  (0x33f02..0c); límite: si (s8)cursor >= nPag*5 → cursor = nPag*5 − 1
+  (0x33f0e..24; QUIRK 3).
+- **k == −4 o 0x34** → 0x33f28: si (s8)cursor > 4 → cursor −= 5 (subs #5
+  @0x33f32, strb @0x33f56).
+- **k == 0x36** → 0x33f3a: si (s8)cursor + 5 < nPag*5 → cursor += 5
+  (0x33f3c..54; QUIRK 3).
+- **k == −5 o 0x35** (selección) → 0x33f5a: gate (s8)cursor < count
+  (0x33f5e..6a); id = (s16)*(0x110b02 + 2*cursor) @0x33f6c..72;
+  checkShowQuest(id) @0x33f74; state = (u16)*0x110af8 (0x33f78..92); si 0 →
+  0x34092 (popup sin progreso); target = state==1 ? recA[idx][3] (0xcb904 +
+  8*idx, ldrh +6, @0x33fa4..b2) : recB[idx][2] (0xcb820 + 6*idx, ldrh +4,
+  @0x33fb4..c2); progress = (s16)*0x110afa (@0x33fca..d0).
+  - progress < target (0x34002): claveTexto = 0xcbbce + 255*id (255*id =
+    (id<<8) − id, @0x34010..16; base 0xcbbce en [sp,8] pool f968);
+    sprintf(0x10675c, "%s|`1%s|( %d/%d )$" @0x760C0, claveTexto,
+    claveObjetivo, [sp]=progress, [sp+4]=target) @0x34060; claveObjetivo =
+    state==1 ? 0x102210 + 0x39*recA[idx][1] (@0x34020..36) : 0xf69ad +
+    0x2d*recB[idx][1] (@0x34038..4e).
+  - progress >= target (0x33fdc, completada): sprintf(0x10675c,
+    "%s|`3-…-$" @0x760B1, claveTexto) @0x33ff4 (markup de color del motor
+    de texto; las claves KEY_STR viajan dentro del buffer — HIPÓTESIS: el
+    popup las localiza al pintar; verificado que GL_DrawString sí llama
+    getLocalizedString).
+  - común (0x3406e..c4): typeByte = (s8)*(0xd8c90 + id) @0x3406e..76;
+    r1 = type==0 ? 0xf5b802 : 0x68a5f1; setPopupInfo 0x2b334(r0 = 0xd6227 +
+    0x31*id (clave nombre), r1 = color tipo, r2 = 0x10675c, r3 = 0xfff9d7
+    (COLOR literal — confirma la nota de u208/u210), [sp] = −1 (rsbs
+    @0x34084..86), [sp+4] = 0x17) @0x340c4; play(0x1b, 0) @0x340c8+de
+    (compartido con el caso 0x30).
+  - state == 0 (0x34092..c4): igual pero r2 = 0xcbbce + 255*id
+    (@0x340b0..ba) y mismos [sp] = −1, [sp+4] = 0x17, r3 = 0xfff9d7.
+
+### drawInGameMenuQuestBook 0x34144..0x34592
+
+1. **Cálculos** (0x34144..a8): count = (s16)*0x110b00; nPag = ceil(count/6)
+   (r5); page = (s8)*0x10ea3d / 6; base_idx = 6*page → [sp,0x20]
+   (@0x34160..82); fila seleccionada = cursor % 6 → [sp,0x38] (resto del
+   idivmod, @0x34188..92); ptrs de pantalla r6 = 0x1ec190, r7 = 0x1ec18c,
+   [sp,0x34] = 0x1ec188 (0x341aa..fa).
+2. **Panel** (0x341b0..1c / 0x34206..1c): drawGameUIBox 0x61670(*0x1ec188 +
+   0xa, 0x28, *0x1ec190/2 − 0x14, *0x1ec18c − 0x41, [sp]=0, [sp+4]=2);
+   drawGameUIWidthBox 0x61964(4, 4, 0x46, 0x11, [sp]=0x11, [sp+4]=0)
+   @0x341d0; GRP_SetColor 0x69228(0x94a6c4) @0x341d6; GL_SetFontType
+   0x6c278(2) @0x341dc; drawThickString 0x61e82("KEY_STR_94" @0x760D5, 0x27,
+   0xe, 4) @0x341ea; GL_SetFontType(1) @0x341f0; GRP_SetColor(0x313958)
+   @0x34202; GRP_FillBox 0x69370(*0x1ec188 + 0xa, 0x28, *0x1ec190/2 − 0x14,
+   *0x1ec18c − 0x41, 0, 2) @0x3421c (interior del panel).
+3. **Filas** (loop 0x3423c..dc, i = r7 = 0..5): GRP_SetColor(0x233145)
+   @0x3423e; y = 0x37 + 0x25*i ([sp,0x20] init 0x37 @0x34230, += 0x25
+   @0x342d2); rowPtr = 0x110b02 + 2*(6*page + i) (@0x3422e..34, += 2
+   @0x342d4); visibilidad: si (s16)(i + 6*page) >= (s16)*(0x110b00 + 6*page)
+   → skip (@0x3427c..88 — QUIRK 1); id = (s16)*rowPtr; si id < 0 → skip
+   (@0x3428a..92); highlight: si i == cursor%6 ([sp,0x38], cmp @0x34260) →
+   GRP_SetColor(0x4263a6) + GRP_FillBox(0x14, y, 0xdc, 0x15, 0, 2)
+   @0x34264..78; color texto: typeByte = (s8)*(0xd8c90 + id) (@0x3429a..a6)
+   → GRP_SetColor(type != 0 ? 0x68a5f1 : 0xf5b802) @0x34294..ac; GL_DrawString
+   0x6c414(0xd6227 + 0x31*id, 0x82, y+3, 1) @0x342c8 — GL_DrawString llama
+   getLocalizedString 0x1cc74 (@0x6c428, trazado) — por eso las claves
+   KEY_STR se pasan directas.
+4. **Popup de detalles** (gate (s8)*0x10ea3d < count @0x342de..f0): y =
+   1.5 * *0x1ec188 ([sp,0x1c] = v + v/2 @0x342f2..fc); x = *0x1ec190/2 −
+   0x50 (@0x342fe..06); id = (s16)*(0x110b02 + 2*cursor) @0x34308..0c;
+   checkShowQuest(id) @0x3430c; color tipo → [sp,8] @0x34318..36;
+   drawSimpleText 0x622ac(0xd6227 + 0x31*id, 1.5*CX, 0x3c, x, [sp]=5,
+   [sp+4]=1, [sp+8]=color) @0x34346 (drawSimpleText hace GL_SetColor 0x6ce00
+   con el 7º arg, @0x622b4..b8); state = (u16)*0x110af8 @0x3434a..56:
+   - state == 0 → drawSimpleText(0xcbbce + 255*id, y, 0x64, x, 5, 1,
+     id[cursor]) @0x34472 (QUIRK 4: el 7º arg es id, no color);
+   - state 1/2 → target = recA[idx][3] | recB[idx][2] (@0x3435c..82);
+     progress = (s16)*0x110afa (@0x34390);
+     - progress >= target (0x3439c..ca): sprintf(0x10675c, "%s\n%s"
+       @0x760EB, getLocalizedString(0xcbbce + 255*id) @0x343ae,
+       getLocalizedString("KEY_STR_2025" @0x760DE) @0x343b6) @0x343c6;
+     - progress < target (0x343cc..26): claveTexto =
+       getLocalizedString(0xcbbce + 255*id) @0x343de; objetivo =
+       getLocalizedString(state==1 ? 0x102210 + 0x39*recA[idx][1]
+       (@0x343ee..26) : 0xf69ad + 0x2d*recB[idx][1] (@0x3440a..26))
+       @0x34426; sprintf(0x10675c, "%s\n%s\n ( %d/%d )" @0x760F1,
+       claveTexto, objetivo, [sp]=progress, [sp+4]=target) @0x3443e;
+     - común: drawSimpleText(0x10675c, 1.5*CX, 0x64, x, 5, 1, 0xfff9d7)
+       @0x34472 (0x34442..50).
+5. **Tira de iconos de página** (0x34476..66): base y = 0x82 − 4*nPag
+   ([sp,0x20] y [sp,0x1c] @0x3447a..8e); si nPag == 0 → 1 (@0x34482..86);
+   loop i = 0..nPag−1 (gate @0x3455c..66): page_i = (s8)*0x10ea3d / 6
+   (@0x34508..14); GRP_DrawSubImage 0x69618(y_base + 10*i, 0x11b, 6, 6,
+   [sp]=*(0x10ee14), …, [sp+0x10]=1) @0x34550 — rama página actual:
+   [sp+4..c] = 0; rama resto: [sp+4] = 6 (semántica de args según firma de
+   GRP_DrawSubImage, pendiente); tras el loop (0x34568..8c):
+   GRP_DrawImage 0x6964a(*(0x10ee04+0x98), 0x1e, 0x11e, 4, [sp]=1) @0x3457c
+   y GRP_DrawImage(*(0x10ee04+0x9c), 0xeb, 0x11e, 4, [sp]=1) @0x3458c
+   (assets fijos inferiores, y = 0x11e = 286).
+
+### getLocalizedString 0x1cc74..0x1cd88 (hallazgo transversal)
+
+Traductor de claves de localización ("KEY_STR_n") a texto. Firma observada:
+getLocalizedString(ptrClave) → ptrTexto (puntero a CACHÉ, no al blob Java).
+- env/bridge cache: *0xf62d8 (.data, pool pc-rel @0x1cd88); si 0 →
+  __android_log_print(4, …) @0x1cc90 y return 0 (@0x1cc80..96).
+- bridge = *(GOT 0x791EC) = 0x202620 (.bss): objeto nativo con vtable
+  grande; probe vtable+0x10 (idx 4) @0x1cc9a..a8 — es el MISMO patrón
+  anotado como pendiente en contract_map §8 (u203, "método vtable+0x10 JNI
+  helper"): esta función es una instancia de ese helper, no setPopupInfo.
+- llamada principal bridge->vtable+0x1c4 (bridge, clave, "getLocalizedStr"
+  @0x74BDB, cadena @0x749BE) @0x1ccc2 — el 3er arg es el NOMBRE DEL MÉTODO
+  Java (verificado con elfread); el 4º arg es una cadena junto a un blob
+  RSA embebido (0x749BE "…IDAQAB") — HIPÓTESIS: parámetro de firma/
+  verificación de la llamada.
+- caché de resultado: base = *(GOT 0x7921C), contador = *(GOT 0x79220)
+  (@0x1ccc4..d8); slot de 2048 B (contador << 11, @0x1cd3c); memset 0x800
+  (0x1ad10) + strncpy (0x1acbc) + NUL (@0x1cd40..60); el contador avanza
+  mientras *0x79220 <= 6 (@0x1cd32..38) — caché circular de ~7 slots de
+  2048 B; retorna cacheBase + 2048*slot (@0x1cd7c..82). Refs JNI del bridge
+  usadas: vtable +0x10, +0x1c4, +0x1c8, +0x5c (release), +0x2e0, +0x2ac,
+  +0x300 — detalle profundo para contract_jni.md.
+- Consecuencia para el port: TODAS las funciones de texto del juego aceptan
+  claves KEY_STR y las resuelven (GL_DrawString verificado; drawSimpleText/
+  drawThickString/setPopupInfo por el mismo camino, HIPÓTESIS razonable).
+
+### Quirks anotados (verificados en ASM, no inferidos)
+
+1. **Visibilidad de filas en Draw** (@0x34284): ldrsh r3, [r0, r3] con
+   r0 = 0x110b00 y r3 = 6*page → lee (s16)*(0x110b00 + 6*page). Solo es el
+   total para page 0; para page ≥ 1 apunta a id[3p−1] (dentro de la lista).
+   Intención evidente: i + 6*page < count. Probable descuido del original
+   con la paginación.
+2. **Validez de fila en Touch** (@0x33d28): chequea (s16)*(0x110b02 + 2*i)
+   — índice ABSOLUTO i, no 6*page + i. Inocuo (solo check >= 0) pero
+   desalineado con la paginación.
+3. **Límites de teclado** (@0x33f0e..24 y @0x33f3c..54): el clamp usa
+   nPag*5 (no nPag*6): cursor+1 se clampa a nPag*5 − 1 y cursor+5 exige
+   < nPag*5. Con count = 6*nPag, las últimas filas de cada página no son
+   alcanzables por teclado (sí por touch). HIPÓTESIS: bug del original.
+4. **7º arg de drawSimpleText** (@0x3446a): en la rama state==0 del popup
+   se pasa id[cursor] donde el resto de llamadas pasa color (drawSimpleText
+   lo usa como GRP_SetColor, @0x622b4). Quirk del original o parámetro dual.
+5. **X de salida con y residual** (@0x33d6c): el 4º arg de isTouchInBox es
+   [sp,8] = resultado de la última comprobación de fila (= 0 al llegar
+   aquí). Valor 0 correcto por reutilización de slot.
+6. **r3 de setPopupInfo 0x2b334 = color literal** confirmado de nuevo
+   (0xfff9d7 @0x340c2), y [sp] = −1 vía rsbs (@0x34084..86), [sp+4] = 0x17
+   — consistente con u208/u210.

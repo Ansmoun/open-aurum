@@ -33,7 +33,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 14 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
-| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 10 | 0 | 0 |
+| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 7 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **135** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **132** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -663,7 +663,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4f450 | 0x5f450 | `useSlot` | FALTANTE | — |
 | 0x49458 | 0x59458 | `writeDataQuickSlot` | PORTADA (pre-u119: save.c save_write_data_quickslot; ldrsb->[0], ldrsh->[2]; usada por saveData @0x5d2b8-ca) | save.c, save.h |
 
-### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 10, entendidas sin port 0)
+### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 7, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -684,7 +684,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4b388 | 0x5b388 | `drawEventPopup` | PORTADA | popupdraw.h, question.c, question.h |
 | 0x6131c | 0x7131c | `drawGameUIBaseDialogueBox` | FALTANTE | — |
 | 0x618ac | 0x718ac | `drawGameUIDialogueBox` | PORTADA | rayapp.c |
-| 0x34144 | 0x44144 | `drawInGameMenuQuestBook` | FALTANTE | — |
+| 0x34144 | 0x44144 | `drawInGameMenuQuestBook` | ENTENDIDO | contract_events §11 (u212) |
 | 0x27f50 | 0x37f50 | `drawLeftRightQuestionPopup` | FALTANTE | — |
 | 0x27ab0 | 0x37ab0 | `drawQuestionPopup` | PORTADA | popupdraw.c, popupdraw.h, shop.c … |
 | 0x24658 | 0x34658 | `eventGateCheck` | PORTADA | event.c, event.h, main.c … |
@@ -696,8 +696,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x277ac | 0x377ac | `getEventTotalPlayTime` | PORTADA | eventtime.c, eventtime.h |
 | 0x29910 | 0x39910 | `getQuestList` | PORTADA | quest.h, questbook.c, questbook.h |
 | 0x22e24 | 0x32e24 | `getTouchEvent` | PORTADA | ingamemenu.c, ingamemenu.h, popup.h … |
-| 0x33e5c | 0x43e5c | `inGameMenuQuestBookKey` | FALTANTE | — |
-| 0x33c54 | 0x43c54 | `inGameMenuQuestBookTouch` | FALTANTE | — |
+| 0x33e5c | 0x43e5c | `inGameMenuQuestBookKey` | ENTENDIDO | contract_events §11 (u212) |
+| 0x33c54 | 0x43c54 | `inGameMenuQuestBookTouch` | ENTENDIDO | contract_events §11 (u212) |
 | 0x22e50 | 0x32e50 | `initTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x2b050 | 0x3b050 | `leftRightQuestionPopupKey` | PORTADA | question.c, question.h |
 | 0x2af78 | 0x3af78 | `leftRightQuestionPopupTouch` | FALTANTE | — |

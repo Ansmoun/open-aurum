@@ -4,6 +4,25 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u278 (2026-12-15, sesion 3) — [C05] bloque 2 hooks del loader
+
+clearDropItem 0x4e038 trazado insn-a-insn (0x4e038..0x4e068: id=-1 strh
+ANTES del test @0x4e04a; +0x1c >= 0 -> freeParticleObjectUsingIndex
+0x67c10 + -1; dropItemCheckFlag 0x10fedf = 0) -> portado como
+drop_clear_all() en drop.c + cableado (zh_clear_drop_item); free de
+particulas no-op (sin subsistema de particulas, desviacion documentada).
+Golden espejo: comando clear en drop_golden.c + escenario en drop_test.py
+(mirror con semantica ASM) — drop_test 58 OK (+3). loadFieldEnemy
+0x47ab8 (30 halfwords a 0 en board+0x523e stride 0xa) cableado como
+zh_load_field_enemy. NULLs justificados con contrato: clearMapTile
+(subsumido por la reconstruccion completa de load_map_world; 0x10670c =
+zone tick ya a 0 por paso), freeObject/loadObject (visual, paperdoll §7),
+setGameReadyStatus/setNewUnitAndItem/load_data (init-path: world_setup
+equivale a setNewUnitAndItem), loadMy* (save de paperdoll, §3.1).
+resetSlotSumItemId ya PORTADA (u113). docs/c05_fase2_retrazado.md §5.
+Suite: make all + zone 20 + bootconfirm 7/7 + bootload 4/4 + drop 58.
+BLOQUE 2 de [C05] COMPLETO.
+
 ## u277 (2026-12-15, sesion 3) — [C05] bloque 1.5 checkDialogHeadAndEmoticon
 
 Auditoria de la distribucion en el port contra contract_paperdoll §9

@@ -248,11 +248,70 @@ unitpool.c y aplicar §9.2/§9.3 sobre las entries marcador.
 - Suite: make all OK; zone_test 20 OK; bootconfirm 7/7; bootload 4/4
   (sin cambios de código en esta unidad — solo auditoría).
 
-## Pendientes del bloque 1 ([C05])
+## §5 Bloque 2 — hooks sin wiring real / aproximaciones del loader (u278)
 
-- BLOQUE 1 COMPLETO (u274-u277): drawSelectHero/selectHeroTouch ✓,
+Estado verificado hook a hook (zone.c case 0/4/5, rayapp.c zone_env_wire):
+
+- **clearDropItem 0x4e038 — PORTADO y CABLEADO (u278)**. Trazado
+  insn-a-insn 0x4e038..0x4e068 (capstone): loop r6 += 0x54 hasta 0x4ec
+  (15 records de stDropItem 0x1101e4, slot 0x79ab4); por record:
+  `strh -1,[rec]` @0x4e04a (id = -1, ANTES del test), `ldr r0,[rec+0x1c]`
+  @0x4e048, `cmp #0; blt` @0x4e04c → si >= 0:
+  `bl freeParticleObjectUsingIndex 0x67c10` + `[rec+0x1c] = -1`
+  @0x4e054; al salir: `dropItemCheckFlag (0x10fedf, slot 0x79ab8) = 0`
+  @0x4e066. Port: `drop_clear_all()` nuevo en drop.c (id = -1; +0x1c >= 0
+  → -1; el free de partículas es no-op: el port no tiene subsistema de
+  partículas — desviación documentada, drop_hook_create_particle es el
+  único productor de +0x1c) + hook `zh_clear_drop_item` registrado.
+  Golden espejo: comando `clear` en tests/drop_golden.c + escenario en
+  tests/drop_test.py (mirror con la semántica del ASM) — 58 checks OK.
+- **loadFieldEnemy 0x47ab8 — PORTADO y CABLEADO (u278)**. Contract
+  contract_unidades §3 (ya 1:1): 30 halfwords a 0 en board+0x523e stride
+  0xa (contadores PATH B del sistema de spawn de campo 0x5238..0x5242,
+  contract_map; el sistema consumidor aún sin portar). Hook
+  `zh_load_field_enemy` registrado.
+- **clearMapTile 0x23300 — NULL justificado** (contract_map §7.6, u203):
+  el original invalida el atlas primario (`*(s16*)(board+0x515c) = -1`),
+  libera texturas GL y resetea GRP_SetBufferEffect + g_nFreeMemory (0x10670c
+  = zone tick, que zone.c ya pone a 0 en cada paso). El port reconstruye
+  el board y el atlas COMPLETOS en load_map_world (rayapp.c:1776), lo que
+  subsume la invalidación; +0x515c se rellena del .DAT en cada carga.
+- **freeObject 0x47330 / loadObject 0x472a4 — NULL justificado** (visual,
+  contract_paperdoll §7, u149): objetos/atlas decorativos del mapa; el
+  port no tiene la capa de objetos decorativos — pendiente de la capa
+  visual (dex/post-A/B).
+- **setGameReadyStatus 0x479e0 / get_game_ready_status /
+  setNewUnitAndItem 0x4d76c / load_data — NULL justificado** (init-path,
+  contract_unidades §2/§8): el original decide en el paso 1 de la máquina
+  entre new-game (setNewUnitAndItem → newGameUnit 0x58c80 +
+  setHeroStartPos 0x58db4) y load (loadData según load_data_arg). El port
+  inicializa el mundo UNA vez en world_setup (rayapp.c, equivalente a
+  setNewUnitAndItem) antes de entrar en la máquina; el paso 1 no tiene
+  trabajo que hacer. m_byGPlayReadyStatus 0x1101e0 no tiene consumers
+  portados (grep verificado).
+- **loadMyAnim 0x59120 / loadMyHead / loadMySword 0x59074 — NULL
+  justificado** (contract_paperdoll §3.1, u147): hooks de SAVE del
+  paperdoll; el port cachea el paperdoll y tiene su propio save.c —
+  wiring pendiente del flujo cargar-partida.
+- **resetSlotSumItemId 0x28548 — ya PORTADA** (u113, inventory.c
+  inven_reset_slot_sum_item_id; fuera del alcance de este bloque).
+
+### Verificación
+
+- Trazado binario de clearDropItem (0x4e038..0x4e068) + confirmación de
+  slots 0x79ab4/0x79ab8 (§16.0).
+- make all OK; zone_test 20 OK; bootconfirm 7/7; bootload 4/4;
+  **drop_test 58 OK** (+3 nuevos con el escenario `clear`).
+
+## Pendientes del bloque 2 ([C05])
+
+- Bloque 1 COMPLETO (u274-u277): drawSelectHero/selectHeroTouch ✓,
   setAllUnitPosition ✓ (hook corregido 1:1), updateOurUnit ✓ (auditoría),
   checkDialogHeadAndEmoticon ✓ (auditoría; efectos de marcador pendientes
   de la capa visual, ver §4).
-- Bloques 2-6 de la cola [C05] (hooks sin wiring, setItem/setItemLevel,
-  wiring useItem/getItemUseDataType, ~130 sin golden, port base).
+- Bloque 2 COMPLETO (u278): clearDropItem + loadFieldEnemy portados y
+  cableados (golden 58 OK); clearMapTile/freeObject/loadObject/
+  setGameReadyStatus/setNewUnitAndItem/load_data/loadMy* justificados con
+  contrato (§5); resetSlotSumItemId ya PORTADA.
+- Bloques 3-6 de la cola [C05] (setItem/setItemLevel, wiring
+  useItem/getItemUseDataType, ~130 sin golden, port base).

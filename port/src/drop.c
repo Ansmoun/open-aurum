@@ -176,6 +176,26 @@ int drop_valid_check(void *owner, int slot)
     return 1;
 }
 
+/* clearDropItem @0x4e038 (Thumb, capstone 0x4e038..0x4e068;
+ * contract_combate §16.4): 15 records de drop_array (stride 0x54,
+ * cota 0x4ec): id = -1 (strh @0x4e04a, ANTES del test); si +0x1c >= 0
+ * (@0x4e04c) -> freeParticleObjectUsingIndex @0x67c10 + +0x1c = -1
+ * (@0x4e054); dropItemCheckFlag (0x10fedf) = 0 (@0x4e066). El port no
+ * tiene subsistema de particulas (drop_hook_create_particle es el unico
+ * productor de +0x1c y nadie lo libera): el free es no-op, el -1 si. */
+void drop_clear_all(void)
+{
+    int i;
+
+    for (i = 0; i < DROP_ARRAY_SLOTS; i++) {
+        int particle = drop_array[i].particle;
+        drop_array[i].id = -1;
+        if (particle >= 0)
+            drop_array[i].particle = -1;
+    }
+    drop_flag_any = 0;
+}
+
 /* setDropItem @0x4e6ec (Thumb, capstone 0x4e6ec..0x4e7d8) */
 void drop_set_item(void *owner, int id, int px, int py, int count)
 {

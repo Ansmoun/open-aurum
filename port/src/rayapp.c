@@ -47,6 +47,7 @@
 #include "objdraw.h"
 #include "unitstat.h"
 #include "unitpool.h"
+#include "drop.h"
 #include "mystat.h"
 #include "resetstat.h"
 #include "item.h"
@@ -2003,6 +2004,26 @@ static void zh_stop(ZoneEnv *z)
         audio_stop_bgm(g_audio);      /* stop @0x68b48 */
 }
 
+static void zh_clear_drop_item(ZoneEnv *z)
+{
+    (void)z;
+    drop_clear_all();                 /* clearDropItem @0x4e038 */
+}
+
+/* loadFieldEnemy @0x47ab8 (contract_unidades §3): pone a 0 treinta
+ * halfwords en board+0x523e con stride 0xa (los contadores PATH B del
+ * sistema de spawn de campo 0x5238..0x5242, contract_map; el sistema
+ * consumidor aun no esta portado — el reset es 1:1). */
+static void zh_load_field_enemy(ZoneEnv *z, void *board)
+{
+    unsigned char *b = board;
+    int i;
+
+    (void)z;
+    for (i = 0; i < 30; i++)
+        *(short *)(b + 0x523e + i * 0xa) = 0;
+}
+
 static void zh_remove_unit_position(ZoneEnv *z, void *board, int tx, int ty,
                                     int uid)
 {
@@ -2120,8 +2141,10 @@ static void zone_env_wire(void)
     z->hooks.unit_get_pos = zh_unit_get_pos;
     z->hooks.unit_set_pos = zh_unit_set_pos;
     z->hooks.fn_50d90 = zh_fn_50d90;                      /* 0x50d90 */
+    z->hooks.clear_drop_item = zh_clear_drop_item;        /* 0x4e038 */
+    z->hooks.load_field_enemy = zh_load_field_enemy;      /* 0x47ab8 */
     /* NULL: clear_all_ui_effects, get_game_ready_status, set_new_unit_and_item,
-     * load_data, free_object, clear_drop_item, clear_field_all_unit,
+     * load_data, free_object, clear_field_all_unit,
      * clear_map_tile (load_map_world reconstruye el board entero),
      * load_tile, load_game_playing_imgs, load_object, event_gate_check,
      * load_field_enemy, set_can_use_skill_map, on_cur_zero, dialog_table_init,

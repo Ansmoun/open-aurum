@@ -96,6 +96,8 @@ int main(void)
             if (scanf("%d", &s) != 1)
                 return 1;
             printf("R %d\n", drop_valid_check(mapbuf, s));
+        } else if (!strcmp(cmd, "clear")) {
+            drop_clear_all();          /* clearDropItem @0x4e038 */
         } else if (!strcmp(cmd, "dump")) {
             dump();
         } else {

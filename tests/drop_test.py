@@ -101,6 +101,16 @@ class Mirror:
         elif c == "valid":
             r = self.valid_check(int(tokens[1]))
             self.line("R %d" % r)
+        elif c == "clear":
+            # clearDropItem @0x4e038: id = -1 (strh ANTES del test @0x4e04a);
+            # si +0x1c >= 0 (@0x4e04c) -> free + +0x1c = -1 (@0x4e054);
+            # dropItemCheckFlag = 0 (@0x4e066).
+            for rec in self.recs:
+                part = struct.unpack_from("<h", rec, 0x1C)[0]
+                struct.pack_into("<h", rec, 0, -1)
+                if part >= 0:
+                    struct.pack_into("<h", rec, 0x1C, -1)
+            self.flag = 0
         elif c == "dump":
             parts = ["ST %d" % self.flag]
             for rec in self.recs:
@@ -317,6 +327,22 @@ def main():
         "set %d 9 9 1" % plain_id,
         "dump",
         "set %d 27 27 1" % plain_id,
+        "dump",
+    ])
+
+    # clearDropItem @0x4e038 (u278): id = -1 en los 15; +0x1c >= 0 -> -1;
+    # flag = 0. Un set previo deja +0x1c >= 0 via hook PT (kind 1/2);
+    # "free" conserva el +0x1c viejo >= 0 (tambien se limpia).
+    scenarios.append([
+        "map 10 10",
+        "set %d 9 9 1" % plain_id,
+        "set %d 27 27 1" % plain_id,
+        "free 5",
+        "seed 6 -2",
+        "dump",
+        "clear",
+        "dump",
+        "set %d 9 9 1" % plain_id,
         "dump",
     ])
 

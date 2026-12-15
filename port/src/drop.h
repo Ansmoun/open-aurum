@@ -107,4 +107,9 @@ int drop_valid_check(void *owner, int slot);
  *     drop_flag_any = 1 (GOT 0x79ab8 -> 0x10fedf, 0x4e7b8..be). */
 void drop_set_item(void *owner, int id, int px, int py, int count);
 
+/* clearDropItem @0x4e038: limpia los 15 records (id = -1, +0x1c = -1 si
+ * >= 0) y dropItemCheckFlag = 0. Caller: updateGamePlaying @0x55792
+ * (paso 1 de la maquina de zonas). */
+void drop_clear_all(void);
+
 #endif

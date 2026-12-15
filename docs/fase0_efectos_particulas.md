@@ -4225,3 +4225,21 @@ Uso probable: partículas que vuelan del centro hacia un punto aleatorio
 de la pantalla (explosiones/destellos de habilidad). El gate del draw
 (container[4] ∈ {4,6} dibuja siempre) sugiere que estos tipos son los
 "siempre visibles".
+
+## 36.34 U-F0.76 [C04] (2026-12-15, tarde, rev. 66) — caso 7 (0x6827c..): spawn con randSigned; estado 1 con cuerpo propio
+
+- Gate: ==2 → 0x682e6 (variante B, sin trazar fina); ==3 → 0x68392
+  (persecución, cola común); **==1 → 0x68296 (spawn variante A)** —
+  primer caso con cuerpo propio para state 1; otro → siguiente j.
+- **Variante A (0x68296)**: rand(4) → img (patrón común);
+  rec[0x20]=0; rec[0x24]=0xff;
+  `rec[4] = def[0x10] + randSigned(25)`; `rec[8] = def[0x14] − rand(50)`;
+  `rec[0xc] = randSigned(50)`; `rec[0x10] = def[0x14] − 0x32`;
+  `rec[0x14] = rand(3)+1` (vel 1..2 — lenta) → b 0x68700 (state=3).
+- **Helper NUEVO sin dynsym 0x6bbd4 (30 B): randSigned(n)** = 
+  `r = getRandom(n)+1; if decideRunByRandomRate(0x32) → r = −r; return r`
+  — aleatorio con signo, 50% negativo.
+- Variante B (0x682e6): mismo patrón de imagen, detalles sin trazar.
+
+Los offsets aleatorios (±25/−50) sugieren polvo/chispas alrededor del
+punto de impacto con deriva hacia abajo.

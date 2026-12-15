@@ -568,4 +568,57 @@ int inven_equip_limit_value(int item_id, int kind);
  * decia "skill devuelve el id" — binario manda). Sin match -> 0. */
 int inven_check_quickslot_item(int id, const unsigned char *quickslot);
 
+/* ---- u284: stripItemInven + stripItem --------------------------------- */
+
+/* Entorno de los strip (globals del juego + hooks de la capa visual,
+ * patron InvenUseItemEnv). log registra el ORDEN de hooks (codes
+ * 1 freeMyHelmet, 2 freeMySword, 3 freeMyShield, 4 changeArmor,
+ * 5 changeRighthand, 6 changeLefthand, 7 changeBoots, 8 changeEtclayer,
+ * 9 changeHead, 10 changeBody, 11 changeSetAnim, 12 resetMyStat) para
+ * el golden; NULL en un hook = solo log (el asm siempre los llama). */
+typedef struct InvenStripEnv {
+    unsigned char *equip_inven;     /* 0x11e872 (GOT 0x795c0) */
+    unsigned char *main_item_inven; /* 0x123b4a */
+    uint8_t *main_cur_size;         /* 0x123b49 */
+    uint8_t *main_max_size;         /* 0x123b48 */
+    const unsigned char *hero_charset; /* 0x110024 (records 8 B) */
+    uint8_t *current_weapon_type;   /* 0x11c448 */
+    int (*get_char_set_type)(const void *unit);       /* 0x5b19c */
+    int (*get_current_weapon_type)(const void *unit); /* 0x5b338 */
+    void (*free_my_helmet)(const void *unit);         /* 0x58f28 */
+    void (*free_my_sword)(const void *unit);          /* 0x59030 */
+    void (*free_my_shield)(const void *unit);         /* 0x59084 */
+    void (*change_armor)(const void *unit, int v);    /* 0x59884 */
+    void (*change_righthand)(const void *unit, int v);/* 0x598a2 */
+    void (*change_lefthand)(const void *unit, int v); /* 0x598c0 */
+    void (*change_boots)(const void *unit, int v);    /* 0x598de */
+    void (*change_etclayer)(const void *unit, int v); /* 0x598fc */
+    void (*change_head)(const void *unit, int v);     /* 0x59864 */
+    void (*change_body)(const void *unit, int v);     /* 0x597e4 */
+    void (*change_set_anim)(const void *unit, int v); /* 0x59804 */
+    void (*reset_my_stat)(const void *unit);          /* 0x5d174 */
+    unsigned char log[64];
+    int log_n;
+} InvenStripEnv;
+
+/* stripItemInven @0x5f874 (contract_inventario §4.2; asm re-verificado
+ * con capstone en u284): searchEmptyIdx ANTES de los guards (pura);
+ * slot<0 / (s16)equip[0x6a*slot]<0 / (s8)cur >= (s8)max -> 1;
+ * setItem(dst, 0x6a*slot, (s8)rec[0x12]) QUIRK 2º arg @0x5f8de +
+ * memcpy(dst, rec, 0x6a); cur++; refresh visual por slot (case_uqi
+ * tabla 0x5f8fe {07,23,20,03,23,0b}); equip[0x6a*slot] = -1;
+ * getCharSetType < 0 -> return 0 (unico camino con 0); si no
+ * changeHead((s8)hc[+2])/changeBody((s16)hc[+4])/changeSetAnim((s16)
+ * hc[+0]) + currentWeaponType = (u8)getCurrentWeaponType + resetMyStat
+ * -> 1. */
+int inven_strip_item_inven(void *unit, int slot, InvenStripEnv *env);
+
+/* stripItem @0x5f9b8 (contract_items §6.1, u223; asm re-verificado con
+ * capstone en u284): void; slot<0 o (s16)equip[0x6a*slot]<0 -> return;
+ * case_uqi tabla 0x5f9da {07,23,20,03,23,0b}: slot 1 helmet, 3 sword,
+ * 4 shield, 6 armor+righthand+lefthand+boots+etclayer (todos r1=0),
+ * 2/5 y default nada; tramo comun igual que stripItemInven (sin
+ * strh -1). */
+void inven_strip_item(void *unit, int slot, InvenStripEnv *env);
+
 #endif

@@ -2628,3 +2628,136 @@ int inven_check_quickslot_item(int id, const unsigned char *quickslot)
     }
     return 0;
 }
+
+/* ---- u284: stripItemInven 0x5f874 + stripItem 0x5f9b8 ----------------- */
+
+static void strip_log(InvenStripEnv *env, int code,
+                      void (*fn)(const void *), const void *unit)
+{
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = (unsigned char)code;
+    if (fn)
+        fn(unit);
+}
+
+static void strip_log2(InvenStripEnv *env, int code,
+                       void (*fn)(const void *, int), const void *unit,
+                       int v)
+{
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = (unsigned char)code;
+    if (fn)
+        fn(unit, v);
+}
+
+static int strip_common(void *unit, InvenStripEnv *env)
+{
+    int cs;
+    const unsigned char *hc;
+
+    /* tramo comun @0x5f950 (inven) / @0x5fa20 (item) */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 13;        /* getCharSetType */
+    cs = env->get_char_set_type ? env->get_char_set_type(unit) : -1;
+    if (cs < 0)
+        return cs;
+    hc = env->hero_charset + 8 * cs;
+    strip_log2(env, 9, env->change_head, unit,
+               (signed char)hc[2]);         /* ldrsb [r4,#2] @0x5f968 */
+    strip_log2(env, 10, env->change_body, unit,
+               (short)(hc[4] | (hc[5] << 8)));  /* ldrsh [r4,#4] */
+    strip_log2(env, 11, env->change_set_anim, unit,
+               (short)(hc[0] | (hc[1] << 8)));  /* ldrsh [r7,r4] */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 14;        /* getCurrentWeaponType */
+    env->current_weapon_type[0] = (unsigned char)
+        (env->get_current_weapon_type ? env->get_current_weapon_type(unit)
+                                      : 0);
+    strip_log(env, 12, env->reset_my_stat, unit);   /* bl 0x5d174 */
+    return cs;
+}
+
+int inven_strip_item_inven(void *unit, int slot, InvenStripEnv *env)
+{
+    int empty, off, cur, max;
+    unsigned char *rec, *dst;
+
+    empty = inven_find_empty(env->main_item_inven,
+                             (signed char)env->main_max_size[0]);
+    if (slot < 0)                       /* cmp/bge @0x5f898-9c */
+        return 1;
+    off = 0x6a * slot;
+    rec = env->equip_inven + off;
+    if ((short)(rec[0] | (rec[1] << 8)) < 0)    /* ldrsh/blt @0x5f8aa-b0 */
+        return 1;
+    cur = (signed char)env->main_cur_size[0];   /* @0x5f8bc */
+    max = (signed char)env->main_max_size[0];   /* @0x5f8c4 */
+    if (cur >= max)                     /* bge @0x5f8c6-c8 */
+        return 1;
+    dst = env->main_item_inven + 0x6a * empty;
+    item_set(dst, off, (signed char)rec[0x12]); /* QUIRK: id = 0x6a*slot
+                                                 * @0x5f8de */
+    memcpy(dst, rec, 0x6a);             /* blx memcpy @0x5f8e8 */
+    env->main_cur_size[0] = (unsigned char)(env->main_cur_size[0] + 1);
+    switch (slot) {                     /* case_uqi @0x5f8fa, tabla
+                                         * 0x5f8fe {07,23,20,03,23,0b} */
+    case 1:
+        strip_log(env, 1, env->free_my_helmet, unit);   /* 0x58f28 */
+        break;
+    case 3:
+        strip_log(env, 2, env->free_my_sword, unit);    /* 0x59030 */
+        break;
+    case 4:
+        strip_log(env, 3, env->free_my_shield, unit);   /* 0x59084 */
+        break;
+    case 6:
+        strip_log2(env, 4, env->change_armor, unit, 0); /* 0x59884 */
+        strip_log2(env, 5, env->change_righthand, unit, 0);
+        strip_log2(env, 6, env->change_lefthand, unit, 0);
+        strip_log2(env, 7, env->change_boots, unit, 0);
+        strip_log2(env, 8, env->change_etclayer, unit, 0);
+        break;
+    default:
+        break;                          /* slots 2/5 y >6: nada */
+    }
+    rec[0] = 0xff;                      /* strh -1 @0x5f94e */
+    rec[1] = 0xff;
+    if (strip_common(unit, env) < 0)
+        return 0;                       /* blt @0x5f956-8 */
+    return 1;
+}
+
+void inven_strip_item(void *unit, int slot, InvenStripEnv *env)
+{
+    int off;
+    unsigned char *rec;
+
+    if (slot < 0)                       /* cmp/blt @0x5f9bc-be */
+        return;
+    off = 0x6a * slot;
+    rec = env->equip_inven + off;
+    if ((short)(rec[0] | (rec[1] << 8)) < 0)    /* ldrsh/blt @0x5f9ca-ce */
+        return;
+    switch (slot) {                     /* case_uqi @0x5f9d6, tabla
+                                         * 0x5f9da {07,23,20,03,23,0b} */
+    case 1:
+        strip_log(env, 1, env->free_my_helmet, unit);   /* 0x58f28 */
+        break;
+    case 3:
+        strip_log(env, 2, env->free_my_sword, unit);    /* 0x59030 */
+        break;
+    case 4:
+        strip_log(env, 3, env->free_my_shield, unit);   /* 0x59084 */
+        break;
+    case 6:
+        strip_log2(env, 4, env->change_armor, unit, 0); /* 0x59884 */
+        strip_log2(env, 5, env->change_righthand, unit, 0);
+        strip_log2(env, 6, env->change_lefthand, unit, 0);
+        strip_log2(env, 7, env->change_boots, unit, 0);
+        strip_log2(env, 8, env->change_etclayer, unit, 0);
+        break;
+    default:
+        break;                          /* slots 2/5 y default: nada */
+    }
+    strip_common(unit, env);
+}

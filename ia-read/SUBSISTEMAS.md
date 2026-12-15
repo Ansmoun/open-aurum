@@ -43,7 +43,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | AUDIO/VIBRACION | 25 | 11 | 5 | 0 | 0 |
 | TEXTO/FUENTE | 17 | 9 | 0 | 7 | 0 |
 | EMOTICONES | 6 | 3 | 0 | 1 | 0 |
-| MASCOTAS (PET) | 3 | 1 | 2 | 0 | 0 |
+| MASCOTAS (PET) | 3 | 1 | 0 | 2 | 0 |
 | DUNGEONS ESPECIALES | 8 | 2 | 6 | 0 | 0 |
 | CARGA/GESTION IMAGENES | 5 | 3 | 2 | 0 | 0 |
 | RENDER GL/GRP (middleware) | 138 | 38 | 0 | 100 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **80** | **316** | **167** |
+| **TOTAL** | **1492** | **622** | **78** | **318** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1084,13 +1084,13 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x24e74 | 0x34e74 | `questEmoticonCheck` | PORTADA | event.c, quest.c, quest.h … |
 | 0x5aeac | 0x6aeac | `setEmoticionType` | PORTADA | questemoti.c, questemoti.h |
 
-### MASCOTAS (PET) — 3 funciones (portadas 1, faltantes 2, entendidas sin port 0)
+### MASCOTAS (PET) — 3 funciones (portadas 1, faltantes 0, entendidas sin port 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x5bd10 | 0x6bd10 | `deletePet` | FALTANTE | — |
+| 0x5bd10 | 0x6bd10 | `deletePet` | ENTENDIDO | contract_pets §1 (u243: pet = pets[idx] (array *(0x79c70) = 0x11c474, idx<<2); cPtO 0x60d10 x2 de pet[+0x92]/[+0x94] (coords) + removeUnitPosition 0x23598(*(0x79420) = 0x116508 fieldMap, x, y, 0) + freePet 0x46d64(pet) + pets[idx] = 0; caller ÚNICO updateSkillBuff 0x57dd8 bl @0x57e1c) |
 | 0x5b87c | 0x6b87c | `initAllPet` | PORTADA | combat.c, combat.h, main.c |
-| 0x5ba94 | 0x6ba94 | `updateAllPet` | FALTANTE | — |
+| 0x5ba94 | 0x6ba94 | `updateAllPet` | ENTENDIDO | contract_pets §1 (u243: loop sobre N pets del array *(0x796d8) = 0x11c941 (stride 0x18, límite base+0x18); si pet!=0: *(u16*)(pet+0xac) += 1 (u16 wrap); si > 0x752f?? NO — el umbral r4 = *(pool 0x796d0) = literal 0x752f cargado del pool @0x5bac8 como VALOR 0x752f?? ver §1: pool word 0x752f es el string "KEY_STR_2938"... trazado §1 manda) |
 
 ### DUNGEONS ESPECIALES — 8 funciones (portadas 2, faltantes 6, entendidas sin port 0)
 

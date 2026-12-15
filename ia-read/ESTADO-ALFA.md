@@ -2884,3 +2884,17 @@ loadImageGameObject @0x55d4c.
 - Siguiente: MASCOTAS 2, BOOT 1 (gameMenuPaint 0x420b8 — grande),
   UNIDADES 1, EFECTOS 1, CARGA/IMAGENES 2, DUNGEONS 6, resto
   QUICKSLOTS 8, TIENDA 2, SAVE 1.
+
+## u243 (2026-12-15, sesion 2)
+
+- updateAllPet 0x5ba94 (56 B) + deletePet 0x5bd10 (76 B) ENTENDIDOS
+  (contract_pets §1 NUEVO, sin port). updateAllPet: loop 4 pets
+  (0x11c941 stride 0x18), *(u16)(pet+0xac) += 1 con wrap y reset a 0
+  sobre umbral (pool literal 0x752f — HIPÓTESIS literal-embebido,
+  anotada); SIN callers BL. deletePet: cPtO x2 (pet+0x92/0x94) +
+  removeUnitPosition(fieldMap 0x116508) + freePet 0x46d64 + pets[idx]=0;
+  caller ÚNICO updateSkillBuff 0x57dd8 bl @0x57e1c.
+- SUBSISTEMAS: MASCOTAS 2 -> 0, TOTAL FALTANTE 80 -> 78.
+- Siguiente: BOOT 1 (gameMenuPaint 0x420b8 — grande), UNIDADES 1,
+  EFECTOS 1, CARGA/IMAGENES 2, DUNGEONS 6, resto QUICKSLOTS 8,
+  TIENDA 2, SAVE 1.

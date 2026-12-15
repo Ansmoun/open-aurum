@@ -4179,3 +4179,26 @@ trazado sigue válido; cambian las etiquetas de caso/entrada. Caso 3 →
 Pendiente real de casos: 0x680b8, 0x68184, 0x6827c, 0x68330, 0x683ba,
 0x6847e, 0x685a4, 0x6868e, 0x6879e, 0x688b8, 0x689ba, 0x68ada, 0x68bd0
 (casos 5..17 — 12 entradas, la cola del jt).
+
+## 36.32 U-F0.74 [C04] (2026-12-15, tarde, rev. 64) — caso 5 (0x680b8..0x68184): ÓRBITA
+
+Gate: byte[0]==2 → `b 0x687b0` (zona del caso 13, code-sharing);
+==3 → 0x680c8; otro → siguiente j. Cuerpo (==3):
+
+- **ROTACIÓN ORBITAL**: con matriz fija [1008, −178; +178, 1008] / 1024
+  (≈ rotación de **+10° por frame**: cos≈0.984, sin≈0.174) alrededor del
+  centro def[0x10]/def[0x14]:
+  `rec[4] = tx + (1008·(x−tx) − 178·(y−ty)) >> 10`;
+  `rec[8] = ty + (178·(x−tx) + 1008·(y−ty)) >> 10` (asrs #0xa = /1024);
+  **y a continuación rota TAMBIÉN el objetivo** rec[0xc]/rec[0x10] con
+  la misma matriz — el punto de mira gira con la órbita.
+- Después: persecución normal del objetivo rotado (rec[4] +=
+  (rec[0xc]−rec[4])/rec[0x14], __divsi3), **vida −0xa** (variante vs
+  −0xf de otros casos), llegada |Δ|≤9 + cadena/bloques comunes hacia
+  0x68184.
+- Quirk aritmético: la rotación usa multiplicación por 63<<4 (=1008) y
+  178 con corrección de signo via rsbs (−178 para el término cruzado de
+  rec[4], +178 para el de rec[8]) — matriz de rotación en Q6.10-ish
+  aproximada, tal cual el binario.
+
+Los tipos de partícula del caso 5 son los que ORBITAN (anillos/espirales).

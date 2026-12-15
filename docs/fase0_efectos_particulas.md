@@ -4411,3 +4411,46 @@ cola 0x684b0, cola de llegada 0x68594/0x68b60, drift gate.
   0x68702→0x6876c→0x68bf4.
 - Pendiente: caso 11 (U-F0.80), caso 12 (U-F0.81), casos 13-17 (0x6879e,
   0x688b8, 0x689ba, 0x68ada, 0x68bd0), helper 0x68810.
+
+## 36.38 U-F0.80 [C04] (2026-12-15, tarde, rev. 70) — caso 11 del jt (0x685a4..0x6868a): ascenso al techo con ciclo 2↔3 — COMPLETO
+
+Entrada jt: 0x424 → **0x685A4** (0x67d5c + 2·0x424 = 0x67d5c+0x848 ✓).
+A diferencia de los casos 9-10 (tabla libgcc), el caso 11 despacha por
+**if-chain** sobre el byte de estado: `cmp 2 → 0x68608; cmp (s8)3 →
+0x68660; cmp 1 → 0x685ba; otro → continue` (el valor con signo se guarda
+en [sp,#4] para reutilizarlo después).
+
+- **estado 1** (0x685ba): timer=0; `rec[0x1c] =
+  g_anParticleData[tipo*7 + getRandom(4)]`; vida=0xFF;
+  `rec[4] = container[0x10] + randSigned(*(0x1EC188))`;
+  `rec[8] = container[0x14] + getRandom(SCRHEIGHT)` — **NOMBRE RESUELTO**:
+  slot 0x79200 → R_ARM_RELATIVE → bss **0x1EC18C = SCRHEIGHT** (dynsym ✓;
+  el slot vecino 0x79204 → 0x1EC190 = SCRWIDTH, servirá para casos 12+).
+  `rec[0xc] = randSigned(r0)` con r0 = [sp,#4] = (s8)rec[0] = 1 — el byte
+  de estado recién leído se usa como ARGUMENTO (con estado 1 ≡
+  randSigned(1)). `rec[0x10] = −0xa` (objetivo ARRIBA, junto al techo);
+  → cola 0x686fa: `vel = getRandom(3)+3`; → 0x68702→0x6876c:
+  `rec[0x18] = getRandom(2)`; → 0x68bf4: estado=3; continue.
+- **estado 2** (0x68608): timer=0; img (mismo patrón); vida=0xFF;
+  `rec[4] = container[0x10] + randSigned(*(0x1EC188))`;
+  `rec[8] = container[0x14] + getRandom(0x32)`; → CAE en 0x68644
+  (compartido): `rec[0xc] = randSigned(1)`;
+  `rec[0x10] = −0xa`; `vel = getRandom(3)+3`; r0 = [sp,#4] = 2 →
+  0x6876c: `rec[0x18] = getRandom(2)` — QUIRK elegante: el byte de estado
+  guardado se recicla como argumento de getRandom; estado=3; continue.
+- **estado 3** (0x68660): drift gate idéntica (rec[0x18]==0 &&
+  (g_nGameCounter&1)==0 → `rec[4] += rec[0xc]`); `rec[8] −= rec[0x14]`
+  (ASCENSO); **SIN decremento de vida** (vida se queda en 0xFF);
+  llegada `rec[8] < rec[0x10]` → 0x68688 → **b 0x68b54** (cola DIFERENTE
+  de la de los casos 9/10): `container[0x19]`==0 → 0x68b60: estado=0 +
+  kill-request SOLO si último registro; !=0 → estado=**2** (0x68b5c) +
+  timer++ + continue → **CICLO 2↔3** (los casos 9/10 ciclaban 1→0→2→3).
+
+Semántica neta: partículas que suben hacia el techo desde posiciones
+aleatorias (estado 1) o desde el origen del contenedor con offset
+rand(50) (estado 2), y reciclan 2↔3 indefinidamente. Quirk: sin vida en
+descenso, la ÚNICA salida del ciclo es `container[0x19]==0` con el
+registro último del contenedor (kill-request 0x68c86).
+
+Globals: slot 0x79200 = **SCRHEIGHT** (0x1EC18C) — se añade a la lista de
+nombres reales del clúster; 0x1EC188/0x1EC184 siguen sin nombre.

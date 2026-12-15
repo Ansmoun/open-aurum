@@ -5384,3 +5384,43 @@ de código.
 Errata adicional: boot.h/boot.c citan "updateLoad @0x32b90" — la
 dirección dynsym real es 0x22b91 (0x32b90 es espacio Ghidra ELF+0x10000;
 los comentarios del fichero ya avisan de la convención, no es bug).
+
+### §36.61 — U-F0.102 [C04] (2026-12-15, B-F1, rev. 93): trío aleatorio insn-a-insn — PRNG determinista con semilla estática
+
+Método: disasm capstone de getRandom 0x6baf5 (0x8c B), decideRunByRandomRate
+0x6bb81 (0x54 B), getfluctuantNumber 0x6bbd5 (0x1e B); literales pc-relativos
+resueltos; __aeabi_idivmod 0x6ea95 (dynsym).
+
+**getRandom 0x6baf5 (n=r0)**: PRNG tipo WELL512/xorshift de estado 16:
+- Estado: tabla de 16 words en **.data 0xB777C** (ADR pc-relativo
+  directo, literal 0x4bc78 @0x6bb78 + pc 0x6bb04), índice en **.bss
+  0x1E9CFC** (literal 0x17e1fc @0x6bb74 + pc 0x6bb00).
+- Paso: a = st[idx]; c = st[(idx+13)&15]; nuevo = mezcla
+  (a^(a<<16))^c^(c<<15)... (tempering con máscara **0xDA442D20**
+  @0x6bb7c, shifts 15/18/28/5/2); st[(idx+15)&15] = nuevo (idx−1 mod 16);
+  idx = (idx+15)&15.
+- Escalado a [0,n): vía 2 llamadas PLT 0x1ad94/0x1ada0 + helper sin
+  dynsym 0x6bace (conversión escalar float/int) + __aeabi_idivmod →
+  **|X mod n|** (abs final asrs/eors).
+- **SEMILLA ESTÁTICA .data 0xB777C** (16 words): 20 10 01 c1 5d c8 24
+  09 af 1e 5c a9 26 43 e0 73 → el PRNG es COMPLETAMENTE DETERMINISTA
+  con esta semilla fijada en el binario: la "aleatoriedad" del juego
+  (tiles de laser, partículas, daños) es una secuencia reproducible
+  1:1 en el port — clave para smoke/golden exactos.
+
+**decideRunByRandomRate 0x6bb81 (rate)**: r = getRandom(**16**) (literal
+0x10 @0x6bbd0); rate ≤ 0 → 0; rate > 100 → 1; si 100 % rate == 0 →
+pasa si (r % (100/rate)) == 0; si no → pasa si (r mod 100) < rate
+(quirk: rates no divisores de 100 mayores que 16 pasan SIEMPRE — el
+camino no-divisor compara r<rate con r∈[0,16)). Con rate=100 (drawLaser
+§36.54): 100/100=1 → (r % 1)==0 → SIEMPRE true. Con rate=50
+(getfluctuantNumber): 100/50=2 → r par → 50 %.
+
+**getfluctuantNumber 0x6bbd5 (n)**: n==0 → 0; v = getRandom(n)+1;
+decideRunByRandomRate(50) → v = −v; devuelve v ∈ ±[1..n] (el
+"randSigned" de §36.48, nombre dynsym canónico).
+
+Coherencia: §36.54 (variante por-haz de tiles), §36.46 (spawn de
+partículas getRandom(4)) y §30 (g_anParticleData words 0..3) usan este
+mismo PRNG determinista — la secuencia global de la secuencia depende
+del ORDEN de consumo (un solo stream, no streams por subsistema).

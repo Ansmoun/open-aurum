@@ -922,3 +922,12 @@ EOF
   "4 callers" de B01 = errata del censo roto; resetCutSceneAlphaEffect
   tiene 2º caller (updateLoad lt3 p2 @0x22c94) dentro de la adaptación
   documentada de boot.c. Cableado [B01] CONFORME, sin cambios.
+
+## Rev. 93 (2026-12-15, B-F1) — U-F0.102: PRNG determinista (semilla estática)
+
+- U-F0.102 (BRAVO): §36.61 — getRandom 0x6baf5 = PRNG 16-word tipo
+  WELL512, estado .data 0xB777C (SEMILLA ESTÁTICA 20 10 01 c1 5d c8 24
+  09 af 1e 5c a9 26 43 e0 73), idx .bss 0x1E9CFC, máscara 0xDA442D20;
+  decideRunByRandomRate 0x6bb81 (getRandom(16), quirks de divisores);
+  getfluctuantNumber 0x6bbd5 = ±[1..n]. El juego es DETERMINISTA:
+  secuencia única de PRNG compartida por todos los subsistemas.

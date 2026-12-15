@@ -29,7 +29,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BOSS | 13 | 11 | 2 | 0 | 0 |
 | BUFFS | 27 | 11 | 16 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 23 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 68 | 29 | 20 | 0 |
+| UNIDADES/PROGRESION | 117 | 68 | 27 | 22 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 26 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 26 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
@@ -461,7 +461,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x58c80 | 0x68c80 | `newGameUnit` | ENTENDIDO | contract_unidades §3 |
 | 0x4b3f0 | 0x5b3f0 | `nextAlert` | PORTADA | alert.c, alert.h, popup.c … |
 | 0x4b350 | 0x5b350 | `putNewAlert` | PORTADA | alert.c, alert.h, event.c … |
-| 0x5aace | 0x6aace | `readDataUnit` | FALTANTE | — |
+| 0x5aace | 0x6aace | `readDataUnit` | ENTENDIDO | contract_unidades §5 |
 | 0x47d78 | 0x57d78 | `removeUnitFromGroup` | ENTENDIDO | contract_unidades §2 |
 | 0x23598 | 0x33598 | `removeUnitPosition` | PORTADA | camera.c, camera.h, combat.c … |
 | 0x4fa8c | 0x5fa8c | `resetJoyPad4iPad` | ENTENDIDO | contract_unidades §4 |
@@ -513,7 +513,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5bacc | 0x6bacc | `updateOurUnit` | FALTANTE | desviacion consciente documentada en rayapp.c (seguidor multi vs 1 del original); cuerpo sin port 1:1 |
 | 0x58ecc | 0x68ecc | `updateUnitActionCount` | PORTADA | main.c, rayapp.c, selecthero.c … |
 | 0x56f88 | 0x66f88 | `updateUnitMovingForward` | PORTADA | skill.c, skill.h, main.c, unitpool.c |
-| 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | FALTANTE | — |
+| 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | ENTENDIDO | contract_unidades §5 |
 
 ### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 26, entendidas sin port 0)
 

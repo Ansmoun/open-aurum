@@ -141,6 +141,33 @@ Grupos (corroborado aquí): `unitIndex (0x11181c)` = u32[3 grupos × 40], stride
 - Rellena `joypadTouchData (0x10fddc)`: 8 botones × par (w,h) en +0x00..+0x3e; cada tamaño = `calcScaledSize(GL_GetImage*([gamePlayingImg (0x11c670)+0xfc] o [+0x78]/[+0x50]/[+0x7c]), joypadData[+8/+0x14/+0x20/+0x2c/+0x38/+0x44/+0x50/+0x5c])`.
 - Callers: `gameMenuPaint` @0x42746, `controlCustomTouch` @0x50376/0x5040c, `loadPlayingImgs` @0x60430.
 
+## §5 Serialización de unidad (save/load)
+
+Esquema EXACTO de la unidad serializada (write order = read order; offsets del record de unidad):
+
+### writeDataUnit — 0x5a8f6 (Thumb)
+Caller: `saveData` @0x4cff2.
+1. s16 +0x02, s16 +0x04, u8 +0x06, u8 +0x07, s16 +0x08
+2. u8 +0x0a..+0x11 (8 bytes consecutivos)
+3. s32 +0x1c, +0x20, +0x24, +0x28
+4. u8 +0x2c, +0x2d, +0x2e
+5. s16 +0x30
+6. s16 +0x6e, +0x70, +0x72, +0x74, +0x76, +0x78, +0x7a, +0x7c, +0x7e, +0x80 (10 halfwords consecutivos)
+7. u8 +0x82, +0x83, +0x84
+8. s32 +0x88, +0x8c
+9. s16 +0x90, +0x92, +0x94
+10. u8 +0x96, +0x97
+11. s32 +0xc0, +0xc4
+12. `writeDataBuff` × **11** — records de **0xc bytes** en unit +**0xdc** + i*0xc
+13. `writeDataBuff` × **6** — unit +**0x160** + i*0xc
+14. `writeDataBuff` × **4** — unit +**0x1a8** + i*0xc (cierre de 3 bloques buff/equipo, stride 0xc confirmado en los tres bucles)
+
+### readDataUnit — 0x5aace (Thumb)
+Caller: `loadData` @0x4da28. Espejo exacto del esquema anterior con `readDataShort/Byte/Int/Buff` (mismos offsets, mismo orden, mismos 3 bucles 0xc-stride en +0xdc/+0x160/+0x1a8).
+- Recarga de capas visuales tras leer, con gate `campo != -1` (prueba `campo + 1 != 0`):
+  - `(s16)[+4]` → loadMyAnim; `(s16)[+8]` → loadMyBody; u8 +0x07 → loadMyHead; +0x06 → loadMyHelmet; +0x0a → loadMySword; +0x0b → loadMyShield; +0x0c → loadMyArmor; +0x0d → loadMyRighthand; +0x0e → loadMyLefthand; +0x0f → loadMyBoots; +0x10 → loadMyEtclayer.
+- Coherencia con el record: +0x02/+0x04 = posición, +0x06/+0x07 = helmet/head id, +0x08 = body id, +0x0a..+0x10 = sword/shield/armor/righthand/lefthand/boots/etclayer, +0x11 = ?, +0x92/+0x94 = pos px (no serializada aquí — se recalcula), +0x96/+0x97 = flags/dirección.
+
 ## PENDIENTES
 
 - setItemLevel 0x63bb0: trazado parcial (inventario §, ver contract_inventario §PENDIENTES); bucles de gemas/bonos 0x63e8e..0x64224 sin cerrar (case tables @0x63eac, @0x63fd2, @0x640e0; literal 0xfffffec8 @0x64228). Llamado desde setItem 0x6425a, getDropItem 0x4e92e, drawMakingItemPopup 0x2bc4e. Cerrarlo en §2 de este contract o derivarlo a contract_items según la estructura de ITEM_OPTION_DATA que domina.

@@ -307,3 +307,11 @@ Verificación del rebase (números):
 - Siguiente: objetivos propios (más caracterización / deuda técnica de
   la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
   REPORTE en el cuartel.
+- **U-F0.51** (cross-lane): HIPÓTESIS word0 de los blobs de skill
+  (0xd9a66/0xd9ed4/0xda8ac) REFUTADA — 0 escrituras vía slots
+  0x79BF4/8/C en todo .text (rastreador corregido; 5 falsos positivos
+  descartados en updateSkill 0x57bc5/updateBossUnit 0x5cd69), 0 ADR a
+  las bases, word0 estática no nula en .data. — §36.9.
+- Siguiente: objetivos propios (más caracterización / deuda técnica de
+  la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
+  REPORTE en el cuartel.

@@ -584,3 +584,14 @@ EOF
   (u1,v1); (3) env colors de §33.3 venían de .bss, no de pool.
   HIPÓTESIS nuevas: escritor runtime de 0x11A07C/0x11A08C; textura
   unit0 heredada del caller (modos 2/3).
+
+## Rev. 2026-12-15 (tarde 41, [C04]) — U-F0.51: HIPÓTESIS word0 blobs skill REFUTADA (cross-lane)
+
+- U-F0.51 (BRAVO, cortesía cross-lane COMBATE/SKILLS): §36.9 — doble
+  barrido global (str vía deref de slots 0x79BF4/8/C = 0 hits con
+  rastreador corregido; ADR a bases 0xd9a66/0xd9ed4/0xda8ac = 0 hits)
+  + word0 estáticas no nulas (0x0050000f / 0xff000303 / 0xff010100 en
+  .data). La hipótesis "word0 reservada para dims runtime" queda
+  REFUTADA; word0 = config estática. Falsos positivos de la primera
+  pasada (updateSkill/updateBossUnit) documentados como lección de
+  método (limpiar DEREF).

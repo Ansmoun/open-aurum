@@ -3193,3 +3193,46 @@ GL_DrawImageEX 0x6de50 → GL_DrawSubImageEX 0x6dd00 → **0x6d288**
 (único caller @0x6ddd4). Helper de conversión t[4]/t[8]:
 __aeabi_ui2f 0x6f518 (variante junto a i2f 0x6f520). Carril
 EFECTOS/PARTÍCULAS: §1-§36.8 sin hipótesis abiertas propias.
+
+## 36.9 Verificación [C04] (2026-12-15, tarde, BRAVO, rev. 41) — U-F0.51: HIPÓTESIS word0 de los blobs de skill REFUTADA (cortesía cross-lane COMBATE/SKILLS)
+
+Cierra la HIPÓTESIS anotada en §36.4/U-F0.47 ("word 0 de los blobs
+SKILL_HIT_DATA 0xd9a66 / MOVING 0xd9ed4 / VIEW 0xda8ac reservada; el
+runtime escribiría ahí dims de superficie"). Método, dos barridos
+globales sobre .text completo (0x1b058..0x718cc, capstone + rastreador
+de registros con propagación correcta de DEREF y limpieza en cada
+reescritura):
+
+1. **Escrituras vía slots**: patrón ldr-lit → add pc → ldr [rX]
+   (deref de slot GOT) seguido de str/strb/strh sobre el puntero
+   resultante, para slots 0x79BF4/0x79BF8/0x79BFC: **0 resultados** en
+   todo .text. (Una primera pasada dio 5 falsos positivos —
+   0x57d28/0x57d44 en updateSkill 0x57bc5, 0x5ce06/0x5cf34/0x5cf62/
+   0x5cf68 en updateBossUnit 0x5cd69 — por no limpiar el mapa DEREF;
+   el rastreador corregido los descarta: ninguno escribe sobre la base
+   de blob.)
+2. **ADR directo a las bases**: ningún `add rX, pc` de todo .text
+   calcula 0xd9a66/0xd9ed4/0xda8ac. Las bases SOLO se alcanzan deref
+   de los slots (solo lecturas).
+
+Además: los tres blobs viven en **.data** (escribible, flags 3), y sus
+word0 son **dato estático NO nulo** en el fichero:
+
+| blob | word0 | bytes +4..+11 |
+|---|---|---|
+| 0xd9a66 SKILL_HIT | 0x0050000f | 03 00 00 00 00 00 28 00 |
+| 0xd9ed4 MOVING | 0xff000303 | ff ff ff ff ff ff ff ff |
+| 0xda8ac VIEW | 0xff010100 | ff ff ff ff ff ff ff ff |
+
+**Conclusión**: word0 NO está reservada ni se escribe en runtime — es
+configuración estática (posible cabecera/par de constantes; p.ej.
+0x303/0x302 recuerdan a pares glBlendFunc, a interpretar por la lane
+COMBATE/SKILLS). Los accesos u158 con +4 simplemente empiezan donde
+empieza la tabla útil. HIPÓTESIS CERRADA: refutada. Nota para el
+COORD: el hallazgo transfiere la explicación de word0 a la lane
+COMBATE/SKILLS como dato estático, sin deuda para el port.
+
+Queda en pie la ÚNICA hipótesis abierta del bloque GL: escritor
+runtime de los arrays .bss 0x11A07C/0x11A08C (env colors de GL_Draw
+TextureEX modos 2/3, §36.8.2/3) — la init genérica que los rellena no
+es localizable por ADR/literal (barridos de §36.8 y U-F0.51).

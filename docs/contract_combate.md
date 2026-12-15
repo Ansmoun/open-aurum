@@ -1861,6 +1861,87 @@ drawBossCanonBeam (§1.10), drawBossMardukBeam (§1.11).
 
 - Anchors: slots: 0x79318 (unitIndex), 0x7958c (selectBlade), 0x7935c (directPoint), 0x79930 (tabla anim 0x10f8cc), 0x794c4 (unitIndexCount, en el caller); lits @0x5bcf8 (0x1d842→0x79318), @0x5bcfc (0x1da70→0x7958c), @0x5bd00 (0x11cc4 literal), @0x5bd04 (0xb64 literal), @0x5bd08 (0x1d77e→0x7935c), @0x5bd0c (0x1dcd2→0x79930); tabla de casos @0x5bb40 (6 bytes); literal pool 0x5bcf8..0x5bd0e.
 
+## 23. warKeyFire (0x4796c) — petición de disparo del héroe — u199 (CERRADO trazado 1:1, sin port)
+
+`void warKeyFire(void)` — sin args (capstone 0x4796c..0x479c0 completo, ~0x54 B;
+Ghidra 0x5796c; exportada en .dynsym #? — globals.md la lista en la tabla de
+exportaciones). NO es la ejecución del ataque: solo deja la PETICIÓN escrita
+en dos flags que el loop de juego/updateCombo consumen. Función mínima:
+7 pools + 6 globals + 2 stores; todo lo demás son guards.
+
+**Trazado insn a insn** (base GOT r3 = 0x32540 + pc@0x47974 = **0x79eb4**,
+la MISMA base que updateAllParticleObject; offsets negativos de pool
+verificados por relocations R_ARM_RELATIVE):
+
+1. **Guard líder vivo** (0x4796c..0x47980): `r2 = *(GOT 0x79318) =
+   unitIndex (0x11181c)`; `lider = *(u32*)unitIndex` (una deref — el héroe
+   es unitIndex[0]); `st = (s8)lider[+0x96]`; `if (st == 4) return`
+   (estado 4 = muerto/expirando, mismo guard que updateGrenade §14.1 y
+   updateEnemyParty §21 usan para saltar unidades muertas).
+2. **Guard arma válida** (0x47982..0x4798c): `r2 = (s8)*currentWeaponType`;
+   slot **0x799a4 → 0x7d040** (currentWeaponType u8, ya resuelto en §14/u164
+   via otro slot 0x79ec4 — DOS slots apuntan al mismo global);
+   `if (currentWeaponType < 0) return` (arma no inicializada).
+3. **Guard combo libre** (0x4798e..0x47998): `r1 = *(GOT 0x799a8) = 0x7d028`;
+   `comboDataIdx = (s16)*0x7d028 (ldrsh)`; `if (comboDataIdx >= 0) return`
+   (combo en curso → no encolar otro golpe). CORRECCIÓN de la nota M2b en
+   globals.md ("0x899a8 = weapon_combo_short, -1 = sin arma"): el -1 significa
+   **SIN COMBO EN CURSO**, no "sin arma" — resetCombo 0x4b976 escribe
+   -1 (rsbs r0,0 → halfword @0x4b9cc-4b9d0) y setCombo 0x4b84c escribe el
+   índice de combo >= 0 (verificado en PDC 112836..112844 y 112927..112932).
+   PDC nombra el global `comboDataIdx`.
+4. **Guard granada** (0x4799a..0x479ae): `if (currentWeaponType == 2)`
+   (arma lanzadora): `if (*(u8*)grenadeSlot[0].activo == 1) return`
+   (slot 0x799ac → **0x10feec grenadeSlot**, 2 records de 0x24, campo +0
+   u8 activo según §14.1); `if (*(u8*)(0x10feec+0x24) == 1) return`
+   (segunda granada activa → return). Con currentWeaponType != 2 salta
+   directo al disparo.
+5. **DISPARO** (0x479b0..0x479be): `*(u8*)0x110f02 = 1` (slot 0x79364;
+   **firePressed**, nombre PDC 22286 — el "queue byte" que rayapp.c emula
+   como g_attack_chain; updateCombo @0x5be14 lo consume al terminar el swing
+   para el encadenado); `*(u8*)0x110004 = 0` (slot 0x79440;
+   **shotReleased**, nombre PDC 2853 — el disparo nuevo NO es "released",
+   el swing lo marcará). `bx lr`.
+
+**Pools** (0x479c4..0x479dc): 0x479c4 = 0x32540 (const base GOT);
+0x479c8 = 0xfffff464 → slot 0x79318 (unitIndex 0x11181c);
+0x479cc = 0xfffffaf0 → slot 0x799a4 (0x7d040 currentWeaponType);
+0x479d0 = 0xfffffaf4 → slot 0x799a8 (0x7d028 comboDataIdx);
+0x479d4 = 0xfffffaf8 → slot 0x799ac (0x10feec grenadeSlot);
+0x479d8 = 0xfffff4b0 → slot 0x79364 (0x110f02 firePressed);
+0x479dc = 0xfffff58c → slot 0x79440 (0x110004 shotReleased).
+
+**Callers** (barrido BL sobre los 2 PT_LOAD ejecutables, patrón
+f000-f800 verificado): UNO solo — **fieldKeyPressed 0x4f5b8** (ella misma
+FALTANTE, exportada) en 0x4f668: caso de tecla `r5 == -5` (0x4f6f4:
+`adds r3,r5,#5; beq 0x4f652`) o `r5 == 0x35` (0x4f712:
+`cmp r5,#0x35; beq 0x4f652`): lee `*(u8*)0x11018c` (skill-usable-en-mapa
+byte, u36 A3 en globals.md; slot 0x79afc con r4 = GOT base 0x79eb0 del
+caller); si == 0 → exit SIN disparar; si != 0 → lo pone a 0
+(0x4f65c..0x4f65e), `bl checkAndDo (0x4ea18)` (PORTADA en rayapp.c);
+solo si devuelve 0 → `bl warKeyFire` → exit (0x4f66c b 0x4f730). La
+segunda llamada visible cerca (0x4f760) es a fieldKeyPressed, no a
+warKeyFire. Quirk del caller: el disparo depende del flag 0x11018c, que
+otra lógica pone a 1 (seteo no trazado aquí — ver PENDIENTES).
+
+**Semántica neta** (para el port): "pulso de ataque" = encolar
+firePressed=1 si (líder no en estado 4) && (arma inicializada) && (sin
+combo en curso) && (si arma 2: ninguna granada activa); y resetear
+shotReleased=0. Sin sonido, sin estado propio.
+
+**Nota rayapp.c**: el emulado parcial (g_attack_chain / g_attack_pending,
+líneas ~231 y ~2949) coincide en intención (un golpe por pulsación, cola
+de encadenado) pero añade un guard de status 2 que el binario NO tiene
+(warKeyFire no consulta unit[+0x96] == 2, solo != 4) — al portear M2b,
+ajustar al trazado.
+
+- Anchors: slots 0x79318/0x799a4/0x799a8/0x799ac/0x79364/0x79440; globals
+  0x11181c (unitIndex), 0x7d040 (currentWeaponType), 0x7d028
+  (comboDataIdx), 0x10feec (grenadeSlot), 0x110f02 (firePressed),
+  0x110004 (shotReleased), 0x11018c (skill-usable, caller); pool
+  0x479c4..0x479dc. Pseudocódigo PDC 107440..107490 (warKeyFire),
+  112915..112932 (resetCombo), 112836..112844 (setCombo).
+
 ## 20. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: RESUELTO en u168 (§18.1) — rodata
@@ -1903,3 +1984,9 @@ drawBossCanonBeam (§1.10), drawBossMardukBeam (§1.11).
     de §19.1 paso 8 ya estaban entendidos en §1.5-§1.11 (u152).
 14. u168: significado de la capa (u8 +4 en effect object, u8 +8 en partícula)
     y rol de m_nMapParticleIndex (§18.13) — A/B visual contra el APK.
+15. u199: quién pone a 1 el byte 0x11018c (skill-usable-en-mapa) que
+    habilita la rama de disparo de fieldKeyPressed 0x4f652 — grep en pdc
+    / capstone al portear (el guard de warKeyFire está completo, el del
+    caller no).
+16. u199: CORREGIR en globals.md la nota de 0x899a8 ("weapon_combo_short,
+    -1 = sin arma"): -1 = SIN COMBO EN CURSO (resetCombo 0x4b976; ver §23.3).

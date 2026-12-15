@@ -25,7 +25,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | TIENDA/ALQUIMIA/CRAFT | 36 | 34 | 2 | 0 | 0 |
 | MENU IN-GAME | 16 | 12 | 4 | 0 | 0 |
 | SAVE/LOAD/DATOS | 55 | 48 | 6 | 1 | 0 |
-| COMBATE/SKILLS | 100 | 71 | 29 | 0 | 0 |
+| COMBATE/SKILLS | 100 | 71 | 28 | 0 | 0 |
 | BOSS | 13 | 11 | 2 | 0 | 0 |
 | BUFFS | 27 | 11 | 16 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 23 | 0 | 0 |
@@ -305,7 +305,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57bc4 | 0x67bc4 | `updateSkill` | PORTADA | skill.c, skill.h, main.c |
 | 0x5cd00 | 0x6cd00 | `useBossSkill` | PORTADA | boss.c, boss.h, bossanim.h … |
 | 0x57674 | 0x67674 | `useSkill` | PORTADA | skill.c, skill.h, main.c |
-| 0x4796c | 0x5796c | `warKeyFire` | FALTANTE (emulado parcial en rayapp, deuda M2b) | rayapp.c (cola de encadenado emulada, sin port 1:1) |
+| 0x4796c | 0x5796c | `warKeyFire` | ENTENDIDO | contract_combate.md §23 (u199, CERRADO 1:1): encola petición de disparo — firePressed 0x110f02=1 + shotReleased 0x110004=0 tras 4 guards (líder[+0x96]!=4, currentWeaponType 0x7d040>=0, comboDataIdx 0x7d028<0 CORRIGE globals.md "-1=sin arma"→"sin combo", granadas 0x10feec inactivas si arma==2); caller único fieldKeyPressed 0x4f5b8 @0x4f668 (teclas -5/0x35 + byte 0x11018c + checkAndDo); emulación rayapp difiere (guard status 2 no existe en binario). Sin port: deuda M2b | rayapp.c (cola de encadenado emulada, sin port 1:1) |
 | 0x47ad8 | 0x57ad8 | `withinRange` | PORTADA | combat.c, combat.h, npcname.c … |
 
 ### BOSS — 13 funciones (portadas 11, faltantes 2, entendidas sin port 2)

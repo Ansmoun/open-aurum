@@ -3993,3 +3993,46 @@ verificar al portear antes de unificar structs.
 Con esto la partición de capas queda trazada completa a los dos lados:
 drawFrontAllEffect (este), drawBackAllEffect (§6, corrección de tamaño),
 drawEffectObject (§36.22), drawParticleObject (§36.25).
+
+## 36.27 U-F0.69 [C04] (2026-12-15, tarde, rev. 59) — createParticleObject 0x67b50 COMPLETO; layouts del clúster partícula RECONCILIADOS
+
+`createParticleObject(r0, r1, r2, tipo=r3, u8 5ºarg, u8 6ºarg)` (dynsym
+0x67b51, 192 B; entry real 0x67b50). Ancla por literales: 0x79DB8 (pool
+m_stParticleObject), 0x79DC0 (count), 0x79DBC (m_pstParticle),
+0x79DC8 (g_anParticleData).
+
+1. **Busca contenedor libre**: pool = *(0x79DB8), 24 contenedores de
+   **stride 0x660** (24×0x660 = 0x9900 = 39168 B = m_stParticleObject
+   EXACTO); libre ⇔ `container[0xc] < 0`; al reclamar:
+   `container[0xc] = índice` (marca ocupado con su propio índice).
+   Ninguno libre → return −1.
+2. **Registra**: `m_pstParticle[count] = container; count++` (en
+   0x79DC0); **quirk REAL del binario: el guard es POST-escritura** —
+   con count=24 escribe m_pstParticle[24] (4 B fuera del array de 96 B)
+   y luego count=25 > 24 → return −1 con el puntero huérfano escrito.
+   El port NO debe replicar el OOB (documentar como bug del original).
+3. **Init desde def** (`def = g_anParticleData[tipo]`, stride 0x1c):
+   container[0x4]=tipo, [0x8]=r2 (u8), [0x0]=def[0x10] (nº lógico),
+   [0x10]=r0, [0x14]=r1, [0x1c]=def[0x14] (nº registros), [0x19](u8)=
+   6º arg.
+4. **Estado inicial de los registros**: flag = 2; si `def[0x10] <= 0xc`
+   y `(1<<def[0x10]) & 0x1E80` (bits 7,9,10,11,12) → flag = 1 (quirk de
+   tabla de bits); escribe el byte en **container+0x20+0x28·k** para
+   k < def[0x14] (el bucle avanza r2 ANTES del cuerpo — primer write en
+   +0x20, no en −8).
+5. **Return**: container[0xc] (índice ≥ 0) o −1.
+
+### 36.27.1 RECONCILIACIÓN de layouts (cierra la nota de §36.25/§36.24)
+
+- **Contenedor** = m_stParticleObject[i], 0x660 B: [0x4]=tipo (gate
+  draw 4/6), [0xc]=índice/ocupación, [0x1c]=nº registros, [0x8]=byte.
+- **Registro k** = container + 0x20 + 0x28·k: [0]=state u8 (init 1/2;
+  3 = volando; 0 = muerto), [4]=x, [8]=y, [0xc]=x-objetivo, [0x10]=
+  y-objetivo, [0x14]=vel, [0x18]=flag, [0x19]=u8, [0x1c]=idx imagen,
+  [0x20]=timer/frame, [0x24]=vida.
+- **update** (§36.24.3) usa r5 = registro k (campos +0x00 relativos).
+- **draw** (§36.25) usa r4 = container+0x28·k = registro − 0x20 (por
+  eso sus offsets son +0x20/+0x24/+0x28/+0x3c/+0x40): r4[0x20]=state,
+  r4[0x24]=x, r4[0x28]=y, r4[0x3c]=idx img, r4[0x40]=timer. TODO
+  cuadra; una sola struct, dos bases. El sort por rec[0xc] = x-objetivo
+  queda como clave del registro.

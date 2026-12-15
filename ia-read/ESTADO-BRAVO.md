@@ -237,5 +237,13 @@ Verificación del rebase (números):
   del carril tienen trazo completo. Verificación cruzada con
   tools/fase0_verify.py: GL_DrawSubImage/GL_DrawTexture/GL_DrawImageEX/
   GRP_DrawImage/GL_DrawImage — tamaños, prólogos y bl 1:1 OK.
-- Siguiente: objetivos propios del carril (deuda técnica/revisión);
-  modo cierre a las 4h.
+- **U-F0.38**: marcador CORRECCIÓN §35.4 inline en §22.2.5 (fcmpge
+  0x6f998) + REV. BRAVO consolidada U-F0.27..U-F0.37 en
+  SUBSISTEMAS.md.
+- **U-F0.39**: GRP_DrawSubImage 0x69618 trazado (§35.8): x/y/w/h por
+  registro intactos, flag=(arg≠0) sbcs, SetAlpha(0xff) SIEMPRE al
+  final (vs GRP_DrawImage: sólo en error). Mapa de cobertura §31.4
+  actualizado con las 8 funciones del día; línea vieja §20 cerrada.
+  Carril: SIN funciones sin trazar, SIN hipótesis abiertas.
+- Siguiente: preparación del cierre (ESTADO + REPORTE cuartel); si
+  sobra tiempo, objetivos propios adicionales.

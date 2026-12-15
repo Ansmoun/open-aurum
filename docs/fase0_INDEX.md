@@ -466,3 +466,12 @@ EOF
   next_pow2); callers GL_MakeTexture + 0x6de90 (§35.5). Censo §32:
   2/2 "sin nombre" del carril con trazo completo. fase0_verify.py
   OK en las 5 funciones de las cadenas de dibujo.
+
+## Rev. 2026-12-15 (tarde 30, [C04]) — U-F0.38/39: correcciones propagadas + mapa de cobertura al día
+
+- U-F0.38 (BRAVO): marcador §35.4 inline en §22.2.5 (fcmpge 0x6f998);
+  REV. BRAVO consolidada U-F0.27..U-F0.37 en SUBSISTEMAS.md.
+- U-F0.39 (BRAVO): §35.8 — GRP_DrawSubImage 0x69618 trazado (50 B;
+  SetAlpha(0xff) SIEMPRE, vs GRP_DrawImage sólo-error); §31.4 —
+  mapa de cobertura actualizado (8 fns COMPLETO hoy); línea vieja
+  §20 cerrada. Carril sin huecos de trazo.

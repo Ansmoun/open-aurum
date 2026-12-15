@@ -1501,7 +1501,10 @@ drawEffectObject CIERRA el eslabón entre draw{Front,Back}AllEffect
 (§15) y las 6 funciones especiales de beam/laser (§12): el dispatcher
 queda trazado insn-a-insn con las tres tablas de animación cuantificadas
 (0x50w/0x14w/frameRest; 480 B/20 B; 288 B/12 B — los tres tamaños
-cierran exacto con 205 tipos). Pendiente del carril: GRP_DrawImageEX
+cierran exacto con 205 tipos). [CERRADO después: GRP_DrawImageEX
+0x69736 → §21.2/§34; GRP_SetScale → §21.3; argA/argB → §22.2.5
+(+CORRECCIÓN §35.4); datos SCREEN_EFFECT_* → §23/§29; inicializadores
+.bss pantalla → U-F0.14.] Pendiente del carril: GRP_DrawImageEX
 0x69736 y GRP_SetScale 0x69240 (firmas, para resolver las HIPÓTESIS de
 argA/argB y escala negativa), datos SCREEN_EFFECT_* (§19.5), y
 inicializadores .bss del bloque pantalla.
@@ -1623,7 +1626,7 @@ constantes verificadas en los pools 0x6de30..0x6de40).
    (SCRHEIGHT = *(0x79200), u32 @0x1ec18c — CONFIRMA el bloque
    pantalla de U-F0.14; el render GL mide y desde abajo).
 5. **Blending** (constantes verificadas): si `m_fAlpha > 1.0f`
-   (__aeabi_fcmpgt con 1.0f) → `glBlendFunc(GL_ONE,
+   (__aeabi_fcmpge 0x6f998 con 1.0f) → `glBlendFunc(GL_ONE,
    GL_ONE_MINUS_SRC_ALPHA)` (quirk: α fuera de rango fuerza blend
    premultiplicado-ish); si no → `glBlendFunc(GL_SRC_ALPHA,
    flag != 0 ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA)`.
@@ -2673,3 +2676,38 @@ del carril queda con nombre y semántica verificadas: `pow2`
 (trazado §20) + pow2 0x6c794 (trazado aquí) — AMBOS con trazo
 completo; el carril no tiene ninguna función sin Nombre ni sin
 trazar.
+
+### 35.8 GRP_DrawSubImage 0x69618 (50 B) — trazado completo (hermano de GRP_DrawImage)
+
+Firma: GRP_DrawSubImage(x, y, w, h, img, a, b, align, flag) —
+r0-r3 (x/y/w/h) pasan INTACTOS por registro a GL_DrawSubImage
+0x6da80; img = stack word 0 ([sp+0x28], gate `cmp img,#0`),
+a/b/align = words 1-3 recopidas a [sp..sp+0xc], flag = BYTE en
+[sp+0x38] → `subs/sbcs` (flag != 0) → [sp+0x10]. **Diferencia con
+GRP_DrawImage §35.1**: aquí GRP_SetAlpha(0xff) 0x69230 se ejecuta
+SIEMPRE al final (path normal y path img==0) — reset de α post-draw;
+en GRP_DrawImage el SetAlpha(0xff) es SOLO el path de error img==0.
+Verificado con fase0_verify.py (50 B, bl GRP_SetAlpha+GL_DrawSubImage).
+
+### 31.4 Actualización del mapa de cobertura (tarde, rev. 28 — U-F0.31..U-F0.37)
+
+Añadidos de hoy al mapa §31.2 (todos trazados insn-a-insn y
+verificados con tools/fase0_verify.py):
+
+| Función | Dirección | Estado |
+|---|---|---|
+| GL_DrawTextureEX | 0x6d288 | COMPLETO (§33, 523 insns) |
+| GL_DrawImageEX | 0x6de50 | COMPLETO (§34, 32 insns) |
+| GL_DrawSubImage | 0x6da80 | COMPLETO (§35.2, 296 B) |
+| GL_DrawTexture | 0x6d178 | COMPLETO (§35.3, 272 B) |
+| GL_DrawImage | 0x6dba8 | COMPLETO (§27.2/§35.1, 56 B) |
+| GRP_DrawImage | 0x6964a | COMPLETO (§35.1, 30 B) |
+| GRP_DrawSubImage | 0x69618 | COMPLETO (§35.8, 50 B) |
+| pow2 | 0x6c794 | COMPLETO (§35.7, 29 B) |
+
+Deudas §31.3: 31.3.1 y 31.3.2 CERRADAS (§33.6/§32). Restante:
+sólo la nota de la función sin nombre 0x6de90 (§35.5, cross-lane
+MINIMAPA — para el COORD). La línea vieja "Pendiente del carril:
+GRP_DrawImageEX" de §20 queda CERRADA por §34. El carril queda SIN
+funciones sin trazar en sus cadenas de dibujo y SIN hipótesis
+abiertas: puerta del documento-maestro reforzada para el PIPELINE.

@@ -485,4 +485,18 @@ typedef struct InvenUseItemEnv {
  * item. Return 0 si id < 0, 1 en otro caso. */
 int inven_use_item(int id, void *unit, int slot, InvenUseItemEnv *env);
 
+/* checkUseStatInit @ELF 0x635b4..0x63614 (u145, caso anidado 13 del
+ * handlePressButton): llama el caller con los globals del pergamino warp
+ * inyectados: lvl = (s8)*(GOT 0x796cc = 0x10ea51), espejos m1..m4 =
+ * (u16 en 0x11c59c/0x11c596/0x11c590/0x11c58a) y tabla warp =
+ * (GOT 0x79a9c = 0x100460, records de 6 u16). Compara cada espejo
+ * (s16) contra wr = tabla + lvl*0xc en offsets +0/+2/+4/+6
+ * (ldrsh [r0,r4]/[r2,r1] @0x635d2..0x63608) y retorna 1 en el primer
+ * espejo > warp (bgt @0x635d8/0x635e8/0x635f6/0x63610), 0 si todos son
+ * <= (movs r0,#0 @0x6360e). */
+int inven_check_use_stat_init(const uint8_t *lvl, const uint16_t *m1,
+                              const uint16_t *m2, const uint16_t *m3,
+                              const uint16_t *m4,
+                              const uint16_t *warp_tab);
+
 #endif

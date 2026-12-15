@@ -27,6 +27,7 @@
 #include "gamedata.h"   /* ITEM_DATA @0xeeaf0 (modo fgi, u142) */
 
 static int usi_mode(int argc, char **argv);
+static int cui_mode(int argc, char **argv);
 
 static unsigned char *arr_of(int cat)
 {
@@ -110,6 +111,8 @@ int main(int argc, char **argv)
 {
     if (argc >= 2 && !strcmp(argv[1], "usi"))
         return usi_mode(argc, argv);
+    if (argc >= 2 && !strcmp(argv[1], "cui"))
+        return cui_mode(argc, argv);
     if (argc < 3) {
         fprintf(stderr, "uso insuficiente\n");
         return 2;
@@ -897,5 +900,49 @@ static int usi_mode(int argc, char **argv)
         }
         printf(" %d\n", inven_hook_byte_1101e1);
     }
+    return 0;
+}
+
+/* Modo cui (u145): checkUseStatInit. Args: lvl=<byte 0x10ea51>,
+ * m1..m4=<u16 espejos> y w0..w3=<record warp del lvl>. Solo imprime el
+ * retorno (la funcion no toca estado). */
+static int cui_mode(int argc, char **argv)
+{
+    int w0 = 0, w1 = 0, w2 = 0, w3 = 0;
+    int i, ret;
+
+    memset(usi_warp_tab, 0, sizeof usi_warp_tab);
+    usi_lvl = 0;
+    usi_m1 = usi_m2 = usi_m3 = usi_m4 = 0;
+    for (i = 2; i < argc; i++) {
+        char *k = argv[i];
+        char *eq = strchr(k, '=');
+        char *tok;
+        int v;
+
+        if (!eq)
+            continue;
+        *eq = 0;
+        tok = eq + 1;
+        v = (int)strtol(tok, NULL, 0);
+        if (!strcmp(k, "lvl")) usi_lvl = (uint8_t)v;
+        else if (!strcmp(k, "w0")) w0 = v;
+        else if (!strcmp(k, "w1")) w1 = v;
+        else if (!strcmp(k, "w2")) w2 = v;
+        else if (!strcmp(k, "w3")) w3 = v;
+        else if (!strcmp(k, "m1")) usi_m1 = (uint16_t)v;
+        else if (!strcmp(k, "m2")) usi_m2 = (uint16_t)v;
+        else if (!strcmp(k, "m3")) usi_m3 = (uint16_t)v;
+        else if (!strcmp(k, "m4")) usi_m4 = (uint16_t)v;
+        *eq = '=';
+    }
+    usi_warp_tab[(size_t)usi_lvl * 6 + 0] = (uint16_t)w0;
+    usi_warp_tab[(size_t)usi_lvl * 6 + 1] = (uint16_t)w1;
+    usi_warp_tab[(size_t)usi_lvl * 6 + 2] = (uint16_t)w2;
+    usi_warp_tab[(size_t)usi_lvl * 6 + 3] = (uint16_t)w3;
+    ret = inven_check_use_stat_init(&usi_lvl, &usi_m1, &usi_m2, &usi_m3,
+                                    &usi_m4, usi_warp_tab);
+    printf("R %d\n", ret);
+    printf("M %d %d %d %d\n", usi_m1, usi_m2, usi_m3, usi_m4);
     return 0;
 }

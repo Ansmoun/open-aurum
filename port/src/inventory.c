@@ -2289,3 +2289,29 @@ int inven_use_item(int id, void *unit, int slot, InvenUseItemEnv *env)
     return ret;                                 /* adds r0,r7,#0
                                                  * @0x6357e */
 }
+
+/* checkUseStatInit @ELF 0x635b4..0x63614 (u145): r2 = (s8)*lvl
+ * (ldrb @0x635c4 + asrs @0x635ca), wr = warp_tab + lvl*0xc
+ * (muls r2,r4 @0x635ce), y cuatro checks espejo vs warp con cmp+bgt
+ * (ldrsh @0x635d2/0x635e2/0x635f0/0x63600 vs [wr+0/2/4/6]); el primer
+ * espejo > warp retorna 1 (r0 = 1 @0x635d6, bgt @0x635d8/0x635e8/
+ * 0x635f6/0x63610), si no movs r0,#0 @0x6360e -> 0. */
+int inven_check_use_stat_init(const uint8_t *lvl, const uint16_t *m1,
+                              const uint16_t *m2, const uint16_t *m3,
+                              const uint16_t *m4,
+                              const uint16_t *warp_tab)
+{
+    const uint16_t *wr = warp_tab + (ptrdiff_t)(signed char)*lvl * 6;
+    const uint16_t *m[4];                       /* espejos m1..m4 */
+    int i;
+
+    m[0] = m1;
+    m[1] = m2;
+    m[2] = m3;
+    m[3] = m4;
+    for (i = 0; i < 4; i++) {                   /* checks @0x635d2..0x6360c */
+        if ((int16_t)*m[i] > (int16_t)wr[i])
+            return 1;                           /* bgt -> r0 = 1 */
+    }
+    return 0;                                   /* movs r0,#0 @0x6360e */
+}

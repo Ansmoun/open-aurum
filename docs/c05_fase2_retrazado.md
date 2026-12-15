@@ -528,3 +528,28 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
   tabla sintética determinista (el asm no depende del contenido).
 - Golden: tests/misc283_golden.c + misc283_test.py, 367 checks OK
   (25 bordes + 200 aleatorios num; w 0x78..0xff + bordes wp).
+
+## §11 Bloque 7 — stripItemInven + stripItem portados + golden (u284)
+
+- **stripItemInven 0x5f874** (contract_inventario §4.2) ->
+  `inven_strip_item_inven(unit, slot, env)` y **stripItem 0x5f9b8**
+  (contract_items §6.1, u223) -> `inven_strip_item(unit, slot, env)` en
+  port/src/inventory.c, con `InvenStripEnv` (globals inyectados:
+  equipItemInven 0x11e872, mainItemInven 0x123b4a, cur/max size
+  0x123b49/48, heroCharSet 0x110024, currentWeaponType 0x11c448) +
+  hooks de la capa visual (freeMy*, change*, resetMyStat,
+  getCharSetType 0x5b19c, getCurrentWeaponType 0x5b338) + log de orden
+  para el golden. Clúster de dependencias de handlePressButton cerrado.
+- Ambos asm re-verificados insn-a-insn con capstone (u284):
+  - searchEmptyIdx se llama ANTES de los guards en stripItemInven
+    (pura, sin efecto observable).
+  - QUIRK confirmado: setItem(dst, 0x6a*slot, (s8)rec[0x12]) @0x5f8de
+    con el offset como 2º arg, sobrescrito por memcpy 0x6a.
+  - case_uqi tablas 0x5f8fe/0x5f9da {07,23,20,03,23,0b}: slots 1/3/4
+    helmet/sword/shield, 6 cadena de 5 change* (r1=0), 2/5/default
+    nada; slot-1 > 5 (bhi) -> tramo común.
+  - Único return 0: getCharSetType < 0 tras el strip.
+- Golden: tests/strip_golden.c + strip_test.py, 1188 checks OK
+  (matriz slot × id × (cur,max,occ consistentes) × cs × cwt; estados
+  imposibles cur<occ excluidos: escribirían antes del array, UB no
+  comparable). Tabla heroCharSet sintética (.bss runtime).

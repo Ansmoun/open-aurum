@@ -4036,3 +4036,55 @@ m_stParticleObject), 0x79DC0 (count), 0x79DBC (m_pstParticle),
   r4[0x24]=x, r4[0x28]=y, r4[0x3c]=idx img, r4[0x40]=timer. TODO
   cuadra; una sola struct, dos bases. El sort por rec[0xc] = x-objetivo
   queda como clave del registro.
+
+## 36.28 U-F0.70 [C04] (2026-12-15, tarde, rev. 60) — cola de la familia partícula (4 funciones) + CORRECCIÓN de §36.24.3/§36.27
+
+### 36.28.1 CORRECCIÓN binario-manda (clave del sort y kill)
+
+- El **sort de dos pasadas (0x68cde..0x68d66) ordena m_pstParticle —
+  CONTENEDORES — con clave `container[0xc]`** (índice de slot asignado
+  por createParticleObject; **−1 = libre**). La lectura de §36.24.3/
+  §36.27 ("clave = x-objetivo del registro") es **RETIRADA**: son dos
+  campos distintos que viven a offset 0xc de structs distintas
+  (container[0xc] = ocupación; record[0xc] = x-objetivo). La
+  interpretación ORIGINAL de §10.4 ("índice de slot") era la correcta.
+- El **kill (0x68ca8) escribe `container[0xc] = −1`** (r6 = contenedor,
+  libera el slot del pool) y `container[0x18] = 0`, NO
+  record[0xc] = −1. El flag container[0x18] es la "petición de kill"
+  que setea freeParticleObjectUsingIndex (abajo) y consume update.
+- El reconto del sort cuenta contenedores con [0xc] ≥ 0 →
+  m_nCurrentParticleObjectCount. Mecánica idéntica al Z-sort de efectos
+  (§13, clave rec[8] = índice de slot) — patrón común del subsistema.
+
+### 36.28.2 freeParticleObjectUsingIndex 0x67c10 (24 B) — COMPLETO
+
+`freeParticleObjectUsingIndex(idx)`: `pool = *(0x79DB8)`;
+`pool[idx*0x660].byte[0x18] = 1` — solo marca la petición; la
+liberación real la hace updateAllParticleObject al ver el flag
+(container[0xc] = −1). Trazado completo, trivial.
+
+### 36.28.3 releaseAllParticleObjects 0x67c28 (84 B) — COMPLETO
+
+Sin args. Pool = *(0x79DB8), lista = *(0x79DBC): para los 24
+contenedores: `container[0x18] = 0` y `container[0xc] = −1`; además
+zero-ea las 24 entradas de m_pstParticle (stm r2!); `*(0x79DC0) = 0`
+(count) y `*(0x79DC4) = 0` (m_bCallSortParticleEffect). Teardown
+completo del subsistema. SIN callers nativos (censo §36.19/DEAD?) —
+hipótesis dlsym Java pendiente de verificar contra la capa Java antes
+de omitir en el port.
+
+### 36.28.4 loadAllParticleImages 0x67c7c (100 B) — COMPLETO
+
+Sin args; stack canary (0x79... chk). Para i en [0, 37):
+`img = m_cParticleEffectImage[i]` (slot 0x79DB4, 148 B = 37×4); si 0 →
+`sprintf(buf64, fmt@0xf769, i)` y `bl 0x60280(buf, &img[i])` (cargador
+de imagen; misma rutina que la familia de efectos). 37 imágenes de
+partícula con nombre generado. SIN callers nativos (DEAD? — misma
+hipótesis dlsym).
+
+### 36.28.5 freeAllParticleImages 0x67ce0 (52 B) — COMPLETO
+
+Para i en [0, 37): si m_cParticleEffectImage[i] != 0 →
+`GL_DestroyTexture 0x6cc84(img)` y = 0. Cierre: `*(0x79458) = 0`
+(g_nFreeMemory 0x10670c, §16 — patrón de liberación de texturas).
+SIN callers nativos (DEAD?).

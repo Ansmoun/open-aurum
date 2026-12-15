@@ -692,3 +692,16 @@ EOF
   1=in/2=out, duración), drawBack/Front con GRP_SetColor+SetAlpha+
   FillBox(W=0x1ec190, H=0x1ec18c); origen createSkillScreenEffect;
   callers updateGame2/drawBackAllEffect/paintGame2.
+
+## Rev. 2026-12-15 (tarde 54, [C04]) — U-F0.64: dispatcher drawEffectObject completo
+
+- U-F0.64 (BRAVO): §36.22 — drawEffectObject 0x6776c trazado
+  insn-a-insn: dir (getMiniDirectionOld + quirk bit0), índice anim =
+  tipo*0x50+dir*0x14+(frame % totalFrames) [CORRECCIÓN §8: solo resto],
+  ActionSet 20 B (A/B/C/D/mode), ImageSet 12 B (imgIdx/dx/dy), posición
+  rec[0x14/0x18] con cámara, gate m_cEffectImage (0x79A3C único array),
+  mapa completo de casos: 0x62→RedRush(img,dir), 0x8a→YellowFocus,
+  0xb9→LaserEffect(img, FRAME), 0xba/0xc5/0xca→Boss lasers (rec,img),
+  resto→genérico (alpha=255−(C*255)/10 con eors-quirk, escala D quirk
+  negativa, mode→argA/argB). §12 laser/beam re-verificada con volcados
+  frescos: sin diferencias.

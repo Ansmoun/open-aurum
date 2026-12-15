@@ -344,3 +344,13 @@ Verificación del rebase (números):
   en el reporte). createBackBuffer sin callers.
 - Siguiente: verificación a mano de los 5 sitios descartados por
   U-F0.51 (updateSkill/updateBossUnit); después más lane hasta cierre.
+- **U-F0.64** (14:40 UTC): drawEffectObject 0x6776c COMPLETO insn-a-insn
+  (§36.22): correcciones a §8 (solo resto del idivmod; dir=0x60d20 con
+  quirk bit0), mapa de casos tipo→handler (0x62/0x8a/0xb9/0xba/0xc5/0xca),
+  drawLaserEffect recibe FRAME (corrige §12), alpha genérica
+  255−(C*255)/10 (eors-quirk), escala D quirk negativa, m_cEffectImage
+  0x79A3C único array (hipótesis 2 arrays cerrada). §12 laser/beam
+  re-verificada con volcados frescos — SIN diferencias (el "en curso
+  U-F0.64 lasers" del handoff era desactualizado: §12, rev. 8).
+- Siguiente: residuales de la lane (drawTouchEffect 0x22e6c, helpers
+  0x68c90-0x68d68, SCREEN_EFFECT_*); modo cierre ~15:48 UTC.

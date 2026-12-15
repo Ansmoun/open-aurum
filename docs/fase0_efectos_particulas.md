@@ -3772,3 +3772,68 @@ Cobertura lane: fade full-pantalla (back/front) completo; se suma a
 lasers/beams (drawLaser, drawLaserEffect, drawBossSkillLaser,
 drawBossCanonBeam, drawBossMardukBeam, drawRedRushBeam,
 drawYellowFocusBeam — aún sin trazar 1:1).
+
+## 36.22 U-F0.64 [C04] (2026-12-15, tarde, rev. 54) — drawEffectObject 0x6776c COMPLETO insn-a-insn + re-verificación §12
+
+Dispatcher de draw del objeto de efecto (0x198 B, sin dynsym; §8 era
+estructural, esto es el trazo completo). Ancla única GOT **0x79eb4**
+(confirmada; la "2ª región 0x18xxx" de §8 ya corregida en rev.7).
+
+### 36.22.1 Estructura 1:1 (rec = r4)
+
+1. **dir**: `dir = getMiniDirectionOld((s8)rec[5])` (0x60d20); quirk:
+   si `(u8)rec[5] & 1` → `dir = getMiniDirectionOld(rec[5]==7 ? 0 :
+   rec[5]+1)` (avance de dirección en registros impares). `dir` alimenta
+   el índice de animación Y el arg `flags` de drawRedRushBeam.
+   CORRECCIÓN §8: no es "alpha progresivo" — 0x60d20 es direcciones (§20.3).
+2. **Frame**: `q = __aeabi_idivmod(rec[0x24], totalFrames[tipo])`
+   (0x6ea94). **CORRECCIÓN §8: solo se usa el RESTO** `rem =
+   rec[0x24] % totalFrames[tipo]` — el cociente queda en r0 y se
+   descarta (índice = `(tipo*0x50 + dir*0x14 + rem)` u32 sobre
+   m_anEffectAnimationData (slot 0x79DA4) → X).
+3. **ActionSet** (slot 0x79DA8, 480 B/tipo, entrada 20 B, índice X):
+   `[0]=A` (índice imageSet), `[4]=B` (flipType), `[8]=C`
+   (transparencia 0..10), `[0xc]=D` (escala), `[0x10]=mode`.
+4. **ImageSet** (slot 0x79DAC, 288 B/tipo, entrada 12 B, índice A):
+   `[0]=imgIdx`, `[4]=dx`, `[8]=dy`.
+5. **Posición**: `rec[0x14] = rec[0xc] + dx − *(0x79468)` (camX);
+   `rec[0x18] = rec[0x10] + dy − *(0x7946c)` (camY) — doble-deref GOT.
+6. **Gate**: `img = m_cEffectImage[imgIdx]` (slot 0x79A3C — MISMO array
+   que el resto de la lane; hipótesis "dos arrays" cerrada definitivamente);
+   `img == 0` → return.
+7. **Dispatch por tipo (r5) — mapa completo de casos** (cmp/bne, no jt):
+   | tipo | handler | args |
+   |---|---|---|
+   | 0x62 (98) | drawRedRushBeam 0x67158 | (img, dir) |
+   | 0x8a (138) | drawYellowFocusBeam 0x67190 | (rec, img) |
+   | 0xb9 (185) | drawLaserEffect 0x673dc | **(img, rec[0x24]=FRAME)** |
+   | 0xba (186) | drawBossSkillLaser 0x67568 | (rec, img) |
+   | 0xc5 (197) | drawBossCanonBeam 0x67628 | (rec, img) |
+   | 0xca (202) | drawBossMardukBeam 0x676bc | (rec, img) |
+   | resto | genérico (abajo) | — |
+   CORRECCIÓN §12: el 2º arg de drawLaserEffect es el FRAME del efecto
+   (rec[0x24]), no un "tipo" — su switch de 4 casos es por frame.
+8. **Camino genérico**: `alpha = 255 − (C*255)/10` (r0=(C<<8−C)/10,
+   luego `eors 0xff` = NOT de 8 bits — quirk: C=0→opaco 255, C=10→0);
+   `GRP_SetAlpha 0x69230(alpha)`; `GRP_SetScale 0x69240(D)` con **quirk:
+   si D > 10 → escala = 10 − D (NEGATIVA — tal cual el binario)**;
+   `GRP_SetFlipType 0x692a0(B)`; `GRP_DrawImageEX 0x69736(img,
+   rec[0x14], rec[0x18], 0, argA, argB)` con `mode 0 → (argA=0,
+   argB=1)`, `mode 1/otro → (1, 0)`, `mode 2 → (7, 0)` — coincide con
+   §20.2/§21/§22 (argA = orientación del quad, argB = flag).
+
+### 36.22.2 Re-verificación §12 (rev. 8) con volcados frescos
+
+Volcado 1:1 de las 7 funciones laser/beam re-hecho hoy: los slots
+0x79210/0x79214 (CX/CY), 0x79200 (SCRHEIGHT), 0x79468/0x7946c (cámara),
+switches case_uqi y quirks de §12.2-12.3 se CONFIRMAN sin diferencias.
+NOTA: el cierre de §36.21 ("aún sin trazar 1:1") era desactualizado —
+la familia está trazada desde rev. 8 y ahora re-verificada.
+
+### 36.22.3 Residuales de la lane
+
+Sin trazar: drawTouchEffect 0x22e6c (0x58 B, esbozo §5.2), helpers de
+updateAllParticleObject 0x68c90/0x68c94/0x68cc0/0x68d68 (§5.3), datos
+SCREEN_EFFECT_* (§19.5), criterio exacto del Z-sort (§13, verificación
+al portear). TODO lo demás del clúster 0x66b58..0x67904 + screen-effect
++ dispatcher está trazado insn-a-insn.

@@ -1783,8 +1783,9 @@ argA ∈ {0,7} del dispatcher de efectos.
 
 ### 24.2 Flujo estructural (no insn-a-insn; 1:1 en los puntos trazados)
 
-1. `rot = GL_GetRotate()` (0x6ced8 → m_fRotateValue, guardado
-   [sp,0x14]).
+1. `flip = GL_GetFlipType()` (0x6ced8 → m_eFlipType @0x1ec1a4,
+   guardado [sp,0x14]). [CORRECCIÓN rev.19.1: antes decía GetRotate;
+   0x6ced8 = GL_GetFlipType, binario manda]
 2. **Cálculo de UVs**: usa img[+4] y img[+8] (dimensiones de la
    textura; NOTA: el struct pasado aquí expone w/h en +4/+8, mientras
    GL_GetImageWidth/Height del §21 leen +0x14/+0x18 del struct imagen —
@@ -1808,9 +1809,10 @@ argA ∈ {0,7} del dispatcher de efectos.
      comparten (recalcula x+w / y+h con __aeabi_fadd y llama glue
      0x1aed8); caso 0 propio. En el camino de efectos sólo aparecen
      argA = 0 y 7 (mode 0 → argA 0, mode 2 → argA 7).
-5. **Switch de ROTACIÓN por rot** (case_uqi 0x6e990; tabla de 8 bytes
+5. **Switch de FLIP por flip** (case_uqi 0x6e990; tabla de 8 bytes
    @0x6d778 = [04,13,22,31,44,58,6e,8b] → 8 casos que recombinan
-   x/y/w/h con __aeabi_fadd/__aeabi_fsub y glue 0x1aed8/0x1ae90).
+   x/y/w/h con __aeabi_fadd/__aeabi_fsub y glue 0x1aed8/0x1ae90) —
+   [CORRECCIÓN rev.19.1: es el flip type, no rotación].
 6. **Draw**: `glDrawArrays(GL_TRIANGLE_STRIP (=5), 0, 4)` (glue
    0x1aeb4), `glDisableClientState` ×2 (glue 0x1aec0), ajustes
    finales por argA ∈ {1,2,3} (glue 0x1aefc/0x1ae84) y restauración
@@ -1828,3 +1830,11 @@ GL_DrawSubImageEX (§22) → GL_DrawTextureEX (§24) → glDrawArrays.
 imagen (+4/+8 vs +0x14/+0x18) — verificar con createImage 0x60280
 (U-F0.23 candidato). Restan: censo de FALTANTES "sin nombre" con
 lookup dynsym corregido.
+
+### 24.4 CORRECCIÓN rev.19.1 (binario manda)
+
+0x6ced8 = GL_GetFlipType (16 B: `return m_eFlipType`), NO
+GL_GetRotate. El 2º switch de GL_DrawTextureEX (§24.2.5) despacha por
+m_eFlipType (el tipo que setea GRP_SetFlipType del dispatcher), no por
+rotación. GL_SetRotate 0x6cea8 escribe m_fRotateValue pero no interviene
+en este submit.

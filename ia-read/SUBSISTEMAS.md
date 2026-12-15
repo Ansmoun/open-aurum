@@ -212,19 +212,19 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x531bc | 0x631bc | `attackEnemyInCircle` | PORTADA | combat.c (walk + skillHit/normalHit + fly), combat.h, main.c (op aec) |
 | 0x532e0 | 0x632e0 | `attackEnemyInRect` | PORTADA | combat.c (walk + skillHit/normalHit + fly), combat.h, main.c (op aer) |
 | 0x57418 | 0x67418 | `attackEnemyUsingSkill` | PORTADA | combat.c (req + mult dir_tbl + setHitNewPos + search/skillHit + fly; area via rect/circle), combat.h, main.c (op aeu) |
-| 0x32c9c | 0x42c9c | `bladeSimpleInfoKey` | FALTANTE | — |
-| 0x32d48 | 0x42d48 | `bladeSimpleInfoTouch` | FALTANTE | — |
+| 0x32c9c | 0x42c9c | `bladeSimpleInfoKey` | ENTENDIDO | docs/contract_combate.md §2.3 (u153, sin port) |
+| 0x32d48 | 0x42d48 | `bladeSimpleInfoTouch` | ENTENDIDO | docs/contract_combate.md §2.4 (u153, sin port) |
 | 0x5caa0 | 0x6caa0 | `callBossReadyAttackEffect` | FALTANTE | — |
 | 0x47734 | 0x57734 | `canBossDamage` | PORTADA | combat.c, combat.h |
 | 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | PORTADA | skill.c, skill.h |
-| 0x29974 | 0x39974 | `checkRegistQuickSlotSkill` | FALTANTE | — |
+| 0x29974 | 0x39974 | `checkRegistQuickSlotSkill` | ENTENDIDO | docs/contract_combate.md §2.1 (u153, sin port) |
 | 0x4b87c | 0x5b87c | `checkSpecialComboKey` | PORTADA | combat.c, combat.h, main.c |
 | 0x4b494 | 0x5b494 | `clearMissile` | PORTADA | skill.c, skill.h |
 | 0x22fec | 0x32fec | `createAttackEffect` | PORTADA | combat.c (tablas 0x89444/0x89448/0x8944c + hooks effect), combat.h, main.c (op cae) |
 | 0x56b5c | 0x66b5c | `createSkillEffect` | FALTANTE | — |
 | 0x6b8b8 | 0x7b8b8 | `createSkillObject` | PORTADA | skill.c, skill.h, main.c |
 | 0x56ad8 | 0x66ad8 | `createSkillScreenEffect` | FALTANTE | — |
-| 0x32810 | 0x42810 | `drawBladeSimpleInfo` | FALTANTE | — |
+| 0x32810 | 0x42810 | `drawBladeSimpleInfo` | ENTENDIDO | docs/contract_combate.md §2.2 (u153, sin port) |
 | 0x67628 | 0x77628 | `drawBossCanonBeam` | ENTENDIDO | docs/contract_combate.md §1.10 (u152, sin port) |
 | 0x676bc | 0x776bc | `drawBossMardukBeam` | ENTENDIDO | docs/contract_combate.md §1.11 (u152, sin port) |
 | 0x67568 | 0x77568 | `drawBossSkillLaser` | ENTENDIDO | docs/contract_combate.md §1.9 (u152, sin port) |

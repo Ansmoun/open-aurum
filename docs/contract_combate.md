@@ -247,7 +247,154 @@ switch 0x6e990 sobre obj[+0x24] con los MISMOS constantes 0x0f/0x60/
   drawBossMardukBeam ← updateBossUnit / skills de boss (verificar
   xrefs al portear).
 
-## 2. PENDIENTES de §1
+## 2. Clúster menú blade / skill-info — u153 (CERRADO 1:1, sin port)
+
+Región ELF 0x29974..0x32da4. Cierra 4 FALTANTES: checkRegistQuickSlotSkill,
+drawBladeSimpleInfo, bladeSimpleInfoKey, bladeSimpleInfoTouch.
+
+### 2.0 Globals (anchor GOT 0x79eb4, regla (addr+4)&~1 verificada)
+
+| slot ELF | *slot | papel |
+|---|---|---|
+| 0x79200 | 0x1ec18c | SCRHEIGHT (int) |
+| 0x79210 | 0x1ec188 | CX / ancho pantalla (int) |
+| 0x7923c | 0x10675c | tmpBuffer (char[]) |
+| 0x79550 | 0x11bc09 | bladeLevel (u8[?] por blade, idx directo) |
+| 0x79560 | 0x7d686 | BLADE_NAME (rodata, strings, stride 0x40 (<<6) y 0x39) |
+| 0x7958c | 0x7d808 | selectBlade (u8) |
+| 0x79590 | (bss) | bladePoints (u8 por blade, ACCESO stride 4 — quirk §2.3) |
+| 0x795c4 | 0x106f0c | tabla quickslots (bss, filas 0xa: u8 tipo + s16 id — §2.1) |
+| 0x796f0 | 0x10ea3e | inGameMenuSelectIdx (u8) |
+| 0x796fc | 0x10ea3d | inGameMenuSelectIdx2 (u8) |
+| 0x797ac | 0x100418 | BLADE_SUMMON_DATA (ptr; record por blade: stride 0xa, u16 step @+2, u16 skill @+8) |
+| 0x797bc | 0xe339e | SKILL_DATA (rodata; s16 @+0x1a leído directo — quirk §2.2) |
+| 0x79980 | 0x106978 | game_locale (u8) |
+| 0x799dc | 0x11c5e0 | skillIconImg (array de imágenes, idx<<2) |
+| 0x799e0 | 0x102210 | CHAR_NAME (rodata, stride 0x39) |
+| 0x799e4 | 0x7d2b4 | BLADE_SKILL_NAME (rodata, stride 0x40 (<<6)) |
+| 0x799e8 | 0x7d134 | BLADE_SKILL_EXP (rodata, stride 0x40 (<<6)) |
+| 0x79a94 | 0x11c670 | gamePlayingImg (struct; +0x8c y +0xc0 imágenes) |
+
+Primitivos usados: GL_SetFontType, GRP_DrawImage 0x6964a,
+GRP_DrawSubImage 0x69618, GRP_SetColor 0x69228, drawSimpleText,
+drawThickString, getLocalizedString, getBladeDataValue (0x58096, PORTADA),
+getBladeSkillValue (0x584c4, PORTADA), setPopupType 0x29e14, play 0x58a20,
+getTouchEvent 0x22e24, readyTouchPress 0x22d60, closePointToRect 0x22fac,
+sprintf 0x1ad34, __aeabi_idiv.
+
+### 2.1 checkRegistQuickSlotSkill(skillId) — ELF 0x29974 / G 0x39974
+
+ASM 0x29974..0x2999c. Devuelve u8.
+
+Recorre 8 filas de `*(0x795c4)` (0x106f0c, .bss llenada en runtime;
+fila 0xa bytes): `tipo = (s8)row[0]`; si `tipo == 3` y
+`*(s16*)(row+2) == skillId` → 1. Si agota (offset 0x50) → 0.
+Tabla en .bss: contenido no visible en el binario (HIPÓTESIS: la llena
+la lógica de registro de quickslots al asignar; verificar caller
+getActionPopupType @0x29a68 que la consulta para el menú de acción).
+
+Caller: getActionPopupType (uso en rama tmpSkillId, pdc línea ~47718).
+
+### 2.2 drawBladeSimpleInfo() — ELF 0x32810 / G 0x42810
+
+ASM 0x32810..0x32c9c (0x48c B). Sin args relevantes (todo por globals).
+Callers: gameMenuPaint @0x422b2, drawInGameMenuSkillTree @0x336fc.
+
+1. `idx = *(u8*)0x10ea3e` (inGameMenuSelectIdx); `CX = *(int*)0x1ec188`
+   (via 0x79210); `GL_SetFontType(1)`.
+2. Record blade: `sum = *(0x797ac) + idx*0xa`; `step = *(u16*)(sum+2)`.
+3. Fondo: `GRP_DrawImage(*(gamePlayingImg(0x79a94)+0x8c), 0xc, 0x30, ...)`.
+4. Icono skill: `id = *(s16*)(*(0x797bc) + 0x1a)` — QUIRK: la id se lee
+   de SKILL_DATA+0x1a fija (no depende de idx en este acceso); icono =
+   `skillIconImg[id]` (idx<<2); `GRP_DrawSubImage(icon, 0xf, 0x33,
+   0x12, 0x12, ...)`.
+5. Fila y=0x36 (título): `getLocalizedString(BLADE_NAME + idx*0x40)`
+   (BLADE_NAME via 0x79560, idx<<6); sprintf en tmpBuffer:
+   locale==2 → fmt "%s\n(STEP %d)" @0x75f3c; resto → "%s (STEP %d)"
+   @0x75f49; args (nombre, bladeLevel[idx] via 0x79550/0x11bc09).
+   drawSimpleText(tmpBuffer, x=CX+0xf, 0x36, 0xb4?, sp: 3, 0, 0xffffff).
+6. Fila y=0x5e: locale==2 → "%s LV %d" @0x75f56 con
+   getBladeDataValue(idx,9); resto → "KEY_STR_171" @0x75f5f +
+   CHAR_NAME + step*0x39 (CHAR_NAME via 0x799e0/0x102210) + fmt
+   "%s [%s] LV %d" @0x75f6b con getBladeDataValue(idx,9).
+   drawSimpleText y=0x5e color 0xf0.
+7. Fila y=0x72: "ATK:%d DEF:%d HP:%d" @0x75f79 con
+   getBladeDataValue(idx,3/4/5). color 0xf0.
+8. Fila y=0x86: fmt "%s [%d] %s [%d sec]" @0x75fa5 con
+   getLocalizedString(KEY_STR_161 @0x75f8d) + getBladeDataValue(idx,1)/0xa
+   y getLocalizedString(KEY_STR_160 @0x75f99) + getBladeDataValue(idx,0)/0xa
+   — QUIRK: ambos valores divididos por 10 (__aeabi_idiv con divisor 0xa).
+   color 0xf0.
+9. Fila y=0x9a (skill): `skillId2 = *(s16*)(sum+8)`;
+   locale==2 → drawSimpleText directo con
+   BLADE_SKILL_NAME + skillId2*0x40 (via 0x799e4/0x7d2b4), color 0xfee86d;
+   resto → sprintf "%s [%s]" @0x75fc5 con getLocalizedString(KEY_STR_162
+   @0x75fb9) + getLocalizedString(BLADE_SKILL_NAME + skillId2*0x40);
+   color 0xf0. Ambas y=0x9a.
+10. Fila y=0xae (exp del skill): si `0 <= skillId2 <= 5`:
+    `flags = 1 << skillId2`;
+    - `flags & 0x24` (bits 2,5) → "%s [%d]" @0x75fd7 con
+      getLocalizedString(BLADE_SKILL_EXP + skillId2*0x40, via
+      0x799e8/0x7d134) y getBladeSkillValue(idx).
+    - `flags & 0x1b` (bits 0,1,3,4) → "%s [%d%s]" @0x75fcd igual +
+      literal "%" @0x75fcd+0x... (rodata "%") como 3er arg.
+    - QUIRK: los bits que muestran PORCENTAJE son 0,1,3,4; los que
+      muestran valor plano 2,5.
+    Si skillId2 > 5 (unsigned) → fila vacía. drawSimpleText y=0xae
+    color 0xdc.
+11. Fila y=0xc2 (peso): "KEY_STR_167" @0x75fdf + fmt "%s : %d" @0x75feb
+    con getBladeDataValue(idx,8). x=CX+0xe1 (¡no +0xf!), y=0xc2,
+    color 0xf0, sp[0]=2.
+12. Fila y=0xd6 (nivel): `lvl = bladeLevel[idx]`;
+    nombre = getLocalizedString(BLADE_NAME + idx*0x40);
+    - lvl <= 0x13 → KEY_STR_169 @0x75ff3, fmt "%s %s" @0x75d7e,
+      color 0xfee86d.
+    - lvl > 0x13 → KEY_STR_170 @0x75fff, fmt "%s %s" @0x75d7e,
+      color 0x878181.
+    drawSimpleText y=0xd6 color 0xdc.
+13. Pie: `GRP_DrawImage(*(gamePlayingImg+0xc0), x=CX+0x78,
+    y=SCRHEIGHT-0x3c, 1, ...)` (SCRHEIGHT via 0x79200/0x1ec18c);
+    `GRP_SetColor(0x443419)`; `drawThickString(KEY_STR_259 @0x7600b,
+    x=CX+0x78, y=SCRHEIGHT-0x30, 4)`.
+
+### 2.3 bladeSimpleInfoKey() — ELF 0x32c9c / G 0x42c9c
+
+ASM 0x32c9c..0x32d48. Caller: gameMenuPaint @0x422ba.
+
+1. `bKey = *(u8*)0x1066f8` (via 0x79254); si 0 → exit.
+2. `kc = *(int*)0x1066f4` (keyCode, via 0x79258):
+   - `kc == -5` → rama seleccionar (3).
+   - `kc+5 > 0`: si `kc == 0x30` ('0') → cerrar; si `kc == 0x35` ('5')
+     → rama subir nivel (4); resto → exit.
+   - `kc+5 < 0`: si `kc == -0x10` → cerrar; resto → exit.
+3. Cerrar (0x32d16): `setPopupType(0)` (0x29e14); `play(0x1c, 0)`.
+4. Seleccionar (0x32cc8): `idx2 = *(u8*)0x10ea3d`;
+   `idx = *(u8*)0x10ea3e` (inGameMenuSelectIdx, via 0x796f0);
+   - `idx2 == 3` → `*(u8*)0x7d808 = idx` (selectBlade, via 0x7958c);
+     `setPopupType(0)`; `play(0x1b, 0)`.
+   - `idx2 != 3` (0x32cea) → subir nivel:
+     `base = *(0x79550)` (bladeLevel, 0x11bc09); `lvl = base[idx]`;
+     si `lvl > 1`: `pts = *(0x79590)` (bladePoints);
+     `pts[idx*4] += 1` — QUIRK: bladePoints con STRIDE 4
+     (offset idx*4: `r5 = idx*2 + idx; r1 = r5 + idx`); `base[idx] -= 1`.
+     `play(0x1b, 0)`.
+
+### 2.4 bladeSimpleInfoTouch() — ELF 0x32d48 / G 0x42d48
+
+ASM 0x32d48..0x32da4. Caller: gameMenuPaint @0x422b6.
+
+1. `t = getTouchEvent()` (0x22e24) → r4 = &t (x,y en 2 words, ldm).
+2. `press = readyTouchPress()` (0x22d60); si != 0 → exit.
+3. `y = *(int*)0x1ec18c - 0x41` (SCRHEIGHT-65, via 0x79200);
+   `closePointToRect(t.x, t.y, 0x136, y, 0x64, 0x23)` (0x22fac) —
+   rect x=0x136, y=SCRHEIGHT-0x41, w=0x64, h=0x23 (botón "elegir").
+   HIPÓTESIS del mapeo arg→rect según orden de args del primitivo
+   (verificar al portear).
+4. Si dentro: `idx = *(u8*)0x10ea3e`;
+   `*(u8*)0x7d808 = idx` (selectBlade, via 0x7958c);
+   `setPopupType(0)`; `play(0x1b, press=0)`.
+
+## 3. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer

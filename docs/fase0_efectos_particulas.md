@@ -3967,3 +3967,29 @@ Nota de layout: el registro de draw (stride 0x28, campos 0x20/0x24/0x28/
 0x3c/0x40) difiere del de update (§36.24.3, stride 0x28 pero campos
 0x0..0x24) — dos vistas del pool m_stParticleObject (offsets distintos);
 verificar al portear antes de unificar structs.
+
+## 36.26 U-F0.68 [C04] (2026-12-15, tarde, rev. 58) — drawFrontAllEffect 0x68e64 COMPLETO + identidad del contenedor de partículas
+
+`drawFrontAllEffect(void)` (dynsym 0x68e64, 116 B). Ancla por literales
+(verificadas a mano — 2º error aritmético del día corregido:
+0x68e6e+0x10f26 = **0x79D94**, no 0x79794). Caller (1): 0x23d96.
+
+- **Loop 1 EFECTOS**: `count = *(0x79D94)`, `list = *(0x79D90)`;
+  rec NULL → **break al loop 2** (el puente 0x68eb6 hace `r5 = r0 = 0`
+  y cae en la cabecera del loop de partículas — r5 se reusa como
+  índice; NO es bug ni bucle infinito); gates: `rec[4] (u8) != 0` Y
+  `rec[0x24] >= 0` → `drawEffectObject(rec) 0x6776c`.
+- **Loop 2 PARTÍCULAS**: `list = *(0x79DBC) = m_pstParticle`,
+  `count = *(0x79DC0) = m_nCurrentParticleObjectCount`; rec NULL →
+  **exit de la función** (0x68ec4); gate: `rec[8] (u8) != 0` →
+  `drawParticleObject(rec) 0x68d74`.
+- **CORRECCIÓN §36.25**: el contenedor que recibe drawParticleObject
+  SÍ es un elemento de m_pstParticle (el mismo que recorre
+  updateAllParticleObject) — la identidad queda confirmada por los
+  slots de este caller. El gate del loop es el byte container[8].
+- §5.2 quedaba confirmado en sus gates; lo nuevo: slots resueltos,
+  detalle del puente entre bucles y el exit temprano por NULL.
+
+Con esto la partición de capas queda trazada completa a los dos lados:
+drawFrontAllEffect (este), drawBackAllEffect (§6, corrección de tamaño),
+drawEffectObject (§36.22), drawParticleObject (§36.25).

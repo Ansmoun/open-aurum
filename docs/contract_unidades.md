@@ -200,6 +200,23 @@ Caller: `drawMap` @0x23c38. Arg: (unit* hero) — se usa solo para el gate de et
 - Anchors (TODOS verificados): GOT base r6 = **0x79eb4** (lit 0x2b360 @0x4ed8c, base 0x4eb54); slots: stDropItem 0x79ab4, g_nGameCounter 0x79250, fieldMap 0x79420, gamePlayingImg 0x792d4, itemIconImg 0x792dc, ITEM_DATA 0x792e0, tmpBuffer 0x7922c.
 - Estructura del record stDropItem (0x54): +0x00 id (s16; -1 vacío, -2 oro), +0x04 x (word), +0x08 y (word), +0x0c cantidad (word), +0x10 id byte, +0x14 anim counter (word), +0x18 expiración (word), +0x22 nombre (string).
 
+## §8 Creación del héroe (nueva partida)
+
+### setNewUnitAndItem — 0x4d76c (Thumb, ~0x1f6 bytes, pool 0x4d964)
+Caller: `updateGamePlaying` @0x5577c. Sin args (usa globals de selección de clase).
+1. `hero = addNewUnit (0x46df8)(0, 0)`.
+2. `heroID (0x11c5a1) = (byte)selectUnitId (0x10ee00)` (clase elegida).
+3. Stats base: `CLASS_BASE_STAT_DATA (0x100460)` — records de **0xc** por clase: rec[+0] → `heroStr1 (0x11c59c)`, rec[+2] → `heroDex1 (0x11c596)`, rec[+4] → `heroInt1 (0x11c590)`, rec[+6] → `heroVit1 (0x11c58a)` (halfwords; orden STR/DEX/INT/VIT dentro del record).
+4. Disponibilidad de equipamiento (17 flags, byte step 3): `for k in 0..0x10: v = (byte)ITEM_EQUIP_AVAILABLE_DATA (0x1ea104)[class + k*3]; heroItemEquipAvailable (0x11c4e1)[k] = (v==0 ? 1 : v==1 ? 0 : sin cambio)` — **QUIRK: invierte el flag** (0↔1).
+5. Detalle de equip: `(byte)ITEM_EQUIP_DETAIL_DATA (0x100496)[class + 0]` → `heroItemEquipDetail (0x11c4df)[0]` y `[class + 3]` → `[1]`, con la MISMA inversión (0→1, 1→0).
+6. Equipo inicial por clase: `CLASS_BASE_ITEM_DATA (0xed3ea)` — records de **0xe** (14 bytes); para cada campo ≥ 0: `putItemToInven (0x65178)(id, 1, 0)` → `searchItemIdx (0x62784)(mainItemInven (0x123b4a), (s8)mainInvenMaxSize[0])` → `wearItem (0x5fa70)(hero, inv, slot)`:
+   - rec[+0] → slot 3 (espada); rec[+4] → slot 6 (armor); `freeMyShield` antes; rec[+2] → slot 4 (shield); rec[+6] → slot 1 (helmet).
+7. `resetMyStat (0x5d174)(hero)`; `hero+0x1c = hero+0x20`, `hero+0x24 = hero+0x28` (HP/MP = máx); `setHeroStartPos (0x58db4)`.
+8. `initRankingScore (0x1dce8)((s8)currentSavePos (0x110a20)[0])`; `loadGemDataFromFile (0x4d510)()`; `shareLoadData (0x4d668)()`; `initUnitAllBuffInfo (0x569a0)(hero)`.
+9. Cutscene fade: `cutSceneEffectAlpha (0x106995) = 1` (byte), `cutSceneEffectColor (0x106990) = 0` (word), `cutSceneEffectAlphaValue (0x10698c) = 0xff` (halfword).
+- Anchors (TODOS verificados): GOT base r4 = **0x79eb4** (lit 0x2c734 @0x4d964, base 0x4d780); 18 slots: selectUnitId 0x79860, heroID 0x794a4, heroStr1 0x79708, CLASS_BASE_STAT_DATA 0x79a9c, heroVit1 0x79720, heroInt1 0x79718, heroDex1 0x79710, ITEM_EQUIP_AVAILABLE_DATA 0x79aa0, heroItemEquipAvailable 0x795a4, ITEM_EQUIP_DETAIL_DATA 0x79aa4, heroItemEquipDetail 0x795a8, CLASS_BASE_ITEM_DATA 0x79aa8, mainItemInven 0x792e8, mainInvenMaxSize 0x792f8, currentSavePos 0x7927c, cutSceneEffectAlpha 0x79480, cutSceneEffectColor 0x79484, cutSceneEffectAlphaValue 0x79488.
+- Callers aux confirmados: addNewUnit 0x46df8, putItemToInven 0x65178, searchItemIdx 0x62784, wearItem 0x5fa70, resetMyStat 0x5d174, initRankingScore 0x1dce8, loadGemDataFromFile 0x4d510, shareLoadData 0x4d668, initUnitAllBuffInfo 0x569a0.
+
 ## PENDIENTES
 
 - setItemLevel 0x63bb0: trazado parcial (inventario §, ver contract_inventario §PENDIENTES); bucles de gemas/bonos 0x63e8e..0x64224 sin cerrar (case tables @0x63eac, @0x63fd2, @0x640e0; literal 0xfffffec8 @0x64228). Llamado desde setItem 0x6425a, getDropItem 0x4e92e, drawMakingItemPopup 0x2bc4e. Cerrarlo en §2 de este contract o derivarlo a contract_items según la estructura de ITEM_OPTION_DATA que domina.

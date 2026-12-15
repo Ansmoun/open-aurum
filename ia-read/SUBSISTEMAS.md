@@ -29,7 +29,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BOSS | 13 | 11 | 2 | 0 | 0 |
 | BUFFS | 27 | 11 | 16 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 23 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 68 | 25 | 24 | 0 |
+| UNIDADES/PROGRESION | 117 | 68 | 24 | 25 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 26 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 26 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
@@ -492,7 +492,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x28d90 | 0x38d90 | `setLogoStatus` | PORTADA | boot.c |
 | 0x5fda8 | 0x6fda8 | `setMyStat` | PORTADA | levelup.h, main.c, move.c … |
 | 0x5a870 | 0x6a870 | `setNewTarget` | PORTADA | enemyai.c, enemyai.h |
-| 0x4d76c | 0x5d76c | `setNewUnitAndItem` | FALTANTE | hook zone.h + call-site zone.c @0x5577c; cuerpo sin port (wiring NULL en rayapp.c) |
+| 0x4d76c | 0x5d76c | `setNewUnitAndItem` | ENTENDIDO | contract_unidades §8 |
 | 0x59724 | 0x69724 | `setNpcUnitType` | PORTADA | npc.h, unitpool.c, unitpool.h |
 | 0x5975c | 0x6975c | `setOurUnitType` | PORTADA | npc.h, unitpool.c, unitpool.h |
 | 0x1d32c | 0x2d32c | `setRegistExperience` | ENTENDIDO | contract_unidades §1 |

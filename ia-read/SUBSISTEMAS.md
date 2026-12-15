@@ -439,7 +439,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4e0f4 | 0x5e0f4 | `dropValidCheck` | PORTADA | drop.c, drop.h |
 | 0x4ee08 | 0x5ee08 | `getAutoLootState` | PORTADA (u290: drop.c drop_get_auto_loot + drop_auto_loot 0x1101e1; golden droptick_test) | drop.c, drop.h |
 | 0x5b338 | 0x6b338 | `getCurrentWeaponType` | ENTENDIDO | docs/contract_combate.md §14.2 (u164, sin port) |
-| 0x4e7f8 | 0x5e7f8 | `getDropItem` | ENTENDIDO | docs/contract_combate.md §16.1 (u166, sin port; u290 lo consume via drop_hook_get_item desde drop_handle_remove) |
+| 0x4e7f8 | 0x5e7f8 | `getDropItem` | PORTADA (u291: drop.c drop_get_item + DropGetEnv con globals inyectados verificados en ELF; CORRECCIONES §16.1: gate solo id==-1, putItemToInven(id,1,(s8)rec[0x10]), GEM llena consume el drop sin dar gema, getWeaponItemType==-1 consume sin copia, mod del ret 3/4 sobre rec[+0x18] % 0xdc; golden dropget_test 13 escenarios con stubs) | drop.c, drop.h |
 | 0x5b44c | 0x6b44c | `getEnemyType` | PORTADA | blade.c, rayapp.c, reward.c … |
 | 0x5fd74 | 0x6fd74 | `getExp` | PORTADA | event.c, levelup.c, levelup.h … |
 | 0x479f0 | 0x579f0 | `getGameReadyStatus` | PORTADA | zone.h |

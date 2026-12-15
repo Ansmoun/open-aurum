@@ -661,3 +661,25 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
 - Golden: tests/droptick_golden.c + droptick_test.py (48 seeds x
   hasta 64 frames, estado completo C vs espejo asm; create_particle
   disparado en 9 seeds, free_particle en 8).
+
+## §18 Bloque 14 — getDropItem portado + golden (u291)
+
+- **PORTADA** getDropItem 0x4e7f8 en drop.c (drop_get_item +
+  DropGetEnv): dinero (id -2, gate maptype (s16)MAP_DATA[0x24*mapId],
+  bladeMoney/myMoney + aviso sprintf 0x10675c + display 0xb3b3c4),
+  GEM (id 0x311, setSimpleInfo KEY_STR_2044 + myGEM++ + saveGemData),
+  item (putItemToInven real de inventory.c; ret 3/4 con mod
+  rec[+0x18] % 0xdc y sysmsg 0xb877c/0xb875c a 0xff0000; color
+  getItemStrColor con 0xbdb6ce → 0xb3b3c4; copia al slot mainInven
+  via setItemLevel + strncpy 0x32 a +0x2a + level byte +0x5b = 0) y
+  tail comun (id = -1 + free particula, return 1).
+- **CORRECCIONES contract_combate §16.1**: gate inicial SOLO id == -1;
+  putItemToInven(id, 1, (s8)rec[+0x10]) — no record[+0x10] primero;
+  myGEM > 0x3e7 consume el drop sin dar gema; getWeaponItemType == -1
+  consume sin copia; slots GOT re-verificados word-a-word (myMoney =
+  GOT 0x79380 → 0x110aec, bladeMoney = GOT 0x79578 → 0x11bbec).
+- Golden: tests/dropget_golden.c + dropget_stubs.c + dropget_test.py
+  (13 escenarios con stubs escenificados de putItemToInven/
+  getWeaponItemType/checkEquipItem). drop_test/droptick_test/reward_test
+  actualizados para enlazar inventory.c+question.c (drop.c ahora llama
+  a inven_put_item real).

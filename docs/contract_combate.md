@@ -1544,11 +1544,41 @@ Anchors: getDropItem add @0x4e800 → base 0x4e804 (anchor universal
 handleRemoveDropItem adds @0x4ee24/0x4ee36 → 0x79ab8/0x79ab4;
 clearDropItem adds @0x4e040/0x4e062 → 0x79ab4/0x79ab8.
 
-### 16.1 getDropItem(record, arg2) — ELF 0x4e7f8 / G 0x5e7f8
+### 16.1 getDropItem(record, arg2) — ELF 0x4e7f8 / G 0x5e7f8 — PORTADA u291
 
 Recoge un drop. Callers: handleLootDropItem @0x4e9e0 (FALTANTE,
-siguiente unidad), handleRemoveDropItem @0x4ee72.
-- id == 0 o id == -1 → return 0.
+siguiente unidad), handleRemoveDropItem @0x4ee72. Port: drop.c
+drop_get_item(rec, arg2, DropGetEnv) con globals inyectados verificados
+word-a-word en el ELF (my_money 0x110aec via GOT 0x79380 — fila de
+globals re-verificada, blade_money 0x11bbec via GOT 0x79578, my_gem
+0x110ae8 via GOT 0x79400, MAP_DATA 0xbe2d6 via GOT 0x79508, sysmsg
+0xb877c/0xb875c via GOT 0x79ae8/0x79aec — strings rodata, name_buf
+0x10675c, mainInven cnt/base via GOT 0x792e4/0x792e8) y hooks
+(0x1cc74 loc_str, 0x48ff8 display, 0x4bf24 setSimpleInfo, 0x4cf0c
+saveGemData, 0x29b40 getItemStrColor, 0x63bb0 setItemLevel, 0x67c10
+free). Golden: tests/dropget_test.py (13 escenarios, stubs de
+putItemToInven/getWeaponItemType).
+
+CORRECCIONES u291 (asm re-verificado insn-a-insn):
+- El gate inicial es SOLO id == -1 (0x4e80e: adds r2,r0,#1; el asm NO
+  chequea id == 0).
+- putItemToInven se llama como putItemToInven(id, 1, (s8)rec[+0x10])
+  (0x4e89c; r0 = id sin recargar) — el contrato anterior decia
+  putItemToInven(record[+0x10], 1, ...).
+- GEM: si myGEM > 0x3e7 salta DIRECTAMENTE al tail (0x4e880 bgt
+  0x4e950): el drop se consume (id = -1 + free particula) y return 1
+  SIN dar gema ni aviso.
+- getWeaponItemType(id) == -1 (0x4e8fe..904) consume el drop (tail,
+  return 1) SIN copia al inventario.
+- El mod del ret 3/4 es sobre rec[+0x18] (el TIMER del drop):
+  (int)rec[+0x18] % 0xdc (0x4e8b0..b6 via __aeabi_idivmod 0x6ea94).
+- Los 3 avisos de display usan settingDisplayTxt 0x48ff8 con color
+  0xb3b3c4 (dinero), 0xff0000 (ret 3/4) y getItemStrColor(rec+0x22
+  -> nombre, 0xbdb6ce → 0xb3b3c4).
+
+El gate de dinero: maptype = (s16)MAP_DATA[0x24*(s16)**(0x79324)]
+(0x4e82a..34); == 1 → bladeMoney += cant (0x4e83e..44); si no →
+myMoney += cant + aviso (0x4e84c..74).
 - id == -2 (dinero): cant = (s16)record[+0xc]; si
   MAP_DATA[0x24*currentFieldMap[0]] == 1 → bladeMoney += cant; si no →
   myMoney += cant + aviso getLocalizedString(KEY_STR_1958 0xb879c) via

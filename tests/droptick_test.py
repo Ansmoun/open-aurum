@@ -99,6 +99,8 @@ def main():
                          "-I" + SRC,
                          os.path.join(ROOT, "tests", "droptick_golden.c"),
                          os.path.join(SRC, "drop.c"),
+                         os.path.join(SRC, "inventory.c"),
+                         os.path.join(SRC, "question.c"),
                          os.path.join(SRC, "item.c"),
                          os.path.join(SRC, "unitstatus.c"),
                          os.path.join(SRC, "rng.c"),

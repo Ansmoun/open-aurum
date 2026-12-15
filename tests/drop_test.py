@@ -243,6 +243,8 @@ def main():
                          "-I" + SRC,
                          os.path.join(ROOT, "tests", "drop_golden.c"),
                          os.path.join(SRC, "drop.c"),
+                         os.path.join(SRC, "inventory.c"),
+                         os.path.join(SRC, "question.c"),
                          os.path.join(SRC, "item.c"),
                          os.path.join(SRC, "rng.c"), "-o", BIN],
                         capture_output=True, text=True)

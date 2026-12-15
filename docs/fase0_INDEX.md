@@ -122,3 +122,7 @@ EOF
   fila. Filas añadidas a ia-read/SUBSISTEMAS.md. 3 fns con 0
   call-sites directos (posible código muerto): loadAllEffectImages,
   freeAllParticleImages, releaseAllParticleObjects.
+- U-F0.3..U-F0.5 (BRAVO): familia partícula completa + drawBack/Front
+  + drawTouchEffect + corrección drawBackAllEffect (0x64 B real) +
+  jt 18 casos de updateAllParticleObject decodificada —
+  docs/fase0_efectos_particulas.md §5-§7.

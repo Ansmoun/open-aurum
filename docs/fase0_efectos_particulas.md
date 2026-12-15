@@ -4531,12 +4531,11 @@ estados 2 y 3 tienen cuerpo (estados 0/1 = congelado).
     !=0 → 0x688a0: **RESET de TODOS los registros del contenedor a
     estado=2** (bucle strb sobre container+0x20+0x28k, r3 <
     container[0x1c]) → RELANZA LA OLEADA completa.
-- Semántica neta: OLEADA DIAGONAL — los registros salen del origen del
-  contenedor en 4 direcciones diagonales (k mod 4) con magnitud
-  aleatoria, persiguen... espera: estado 3 persigue rec[0xc] (fijado en
-  estado 2 como punto diagonal) — no, rec[0xc] ES el destino diagonal;
-  la persecución converge al destino, y al llegar todos (el último
-  registra la llegada), la oleada se relanza si arg≠0.
+- Semántica neta: OLEADA DIAGONAL — en estado 2 cada registro fija como
+  destino (rec[0xc]) un punto diagonal al origen del contenedor
+  (dirección k mod 4, magnitud aleatoria); en estado 3 converge a ese
+  destino con la persecución estándar; al llegar el ÚLTIMO registro, la
+  oleada completa se relanza (reset a estado 2) si arg≠0.
 
 Globals nuevos resueltos: slot 0x79DCC = **m_anDiagonalDirection**
 (0x7EEC0, 32 B) — se añade a la lista de nombres reales; helper

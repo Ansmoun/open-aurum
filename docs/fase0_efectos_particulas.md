@@ -5223,3 +5223,26 @@ Coherencia: §12 ("drawLaserEffect recibe FRAME", U-F0.64) CONFIRMADO —
 el selector es el jt de 4 casos; la "duplicación YellowFocus/Marduk"
 no aplica aquí (geometría propia). Callers de drawLaserEffect: ver
 U-F0.64 (drawEffectObject casos beam).
+
+### §36.56 — U-F0.97 [C04] (2026-12-15, B-F1, rev. 88): drawBossSkillLaser 0x67569 insn-a-insn — haz doble con recorte de cámara
+
+Método: disasm capstone 0x67568 (0xc0 B, dynsym); ranuras resueltas con
+PC truncado (insn+4 & ~3) + literales firmados.
+
+**drawBossSkillLaser 0x67569 (rec=r0, img=r1)**:
+- Lee del record: rec[0xc] (x A), rec[0x10] (y A), rec[0x1c] (x B),
+  rec[0x20] (y B). Convierte a espacio de PANTALLA con la cámara:
+  ranuras 0x79468/0x7946c → **g_nCameraX 0x131008 / g_nCameraY
+  0x131004** (doble deref insn-a-insn).
+- Orientación: si rec[0x1c] > rec[0xc] → segmento A→B; si no → B→A
+  (ramas 0x67598/0x675d6, geométricamente el mismo segmento).
+- Segmento: extremo A = (rec[0xc]−camX, rec[0x10]−camY); extremo B =
+  (rec[0x1c]−camX, rec[0x20]−camY−**0x7d** (125 px de ajuste vertical)).
+- Dos haces: `drawLaser(img, A, B, 0xffffff, 0x00ffff)` (lineColor
+  blanco w(0x67620), tileColor cian w(0x67624)) + segundo paralelo con
+  el extremo B desplazado ±**0xa** px en x (signo según rama).
+
+Coherencia: familia §12 — drawBossSkillLaser es el único de los 3 boss
+beams que recibe RECORD (coordenadas dentro); los otros dos
+(drawBossCanonBeam 0x67629, drawBossMardukBeam 0x676bd) quedan como
+siguiente unidad.

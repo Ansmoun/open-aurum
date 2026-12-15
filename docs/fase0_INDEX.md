@@ -879,3 +879,11 @@ EOF
   0xFF0000 (frames 0-2) vs 0xfff344 (frame 3); coordenadas SCRHEIGHT
   0x1EC18C / SCRWIDTH 0x1EC190 vía anchor 0x79eb4 (ranuras
   0x79200/0x791f8). "Recibe FRAME" de U-F0.64 confirmado.
+
+## Rev. 88 (2026-12-15, B-F1) — U-F0.97: drawBossSkillLaser insn-a-insn
+
+- U-F0.97 (BRAVO): §36.56 — drawBossSkillLaser 0x67569 (rec, img):
+  doble drawLaser en espacio pantalla (− g_nCameraX/Y vía ranuras
+  0x79468/0x7946c) entre (rec[0xc],rec[0x10]) y (rec[0x1c],
+  rec[0x20]−0x7d), segundo haz paralelo ±0xa; lineColor 0xffffff /
+  tileColor 0x00ffff.

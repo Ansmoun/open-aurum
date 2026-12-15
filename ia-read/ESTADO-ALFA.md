@@ -1,6 +1,87 @@
 # ESTADO - lane ALFA (open-aurum)
 
-Unidad actual: u128 COMPLETADA - port real inGameMenuSetSystemKey
+JORNADA 2026-12-15 (arranque ~00:30 UTC) CORTADA POR PROBLEMAS
+TECNICOS a ~01:30 UTC por orden del admin: entrega anticipada. Todo lo
+hecho esta pusheado en `agent/alfa`; u146 queda con trazado completo y
+port pendiente.
+
+Unidad actual: u145 COMPLETADA - checkUseStatInit @0x635b4..0x63614
+-> inven_check_use_stat_init (inventory.c/h). 1:1 insn a insn:
+lvl = (s8)*(0x10ea51) (ldrb @0x635c4 + asrs @0x635ca), wr = tabla
+warp 0x100460 + lvl*0xc (muls @0x635ce), cuatro checks espejo vs
+warp (ldrsh @0x635d2/0x635e2/0x635f0/0x63600 vs wr+0/2/4/6,
+cmp+bgt): retorna 1 si ALGUN espejo (s16) m1..m4
+(0x11c59c/0x11c596/0x11c590/0x11c58a) es > su warp (s16), 0 si todos
+<= (movs r0,#0 @0x6360e). Caller: handlePressButton caso anidado 13
+@0x34ad8 (bl @0x34adc). Golden modo `cui` en inventory_golden.c
+(reutiliza statics usi) + espejo tests/inven_cui_test.py: 16 checks
+0 fallos. SUBSISTEMAS fila 0x635b4 PORTADA.
+
+Previas de esta jornada:
+
+- u144 COMPLETADA - setSelectedButtonType @0x29b7c +
+  getSelectedButtonType @0x29b8c -> ingamemenu_set/get_selected_
+  button_type (ingamemenu.c/h): store/ldr plano del global 0x10eb00
+  (GOT 0x79688, sin doc en globals.md; campo nuevo selected_button_
+  type en struct InGameMenu). Golden modo `sbt` + espejo
+  tests/ingamemenu_sbt_test.py (16 checks). Dependencia del tail
+  comun de handlePressButton (bl 0x29b7c @0x35004).
+- u143 COMPLETADA - useItem @0x63150..0x635b2 -> inven_use_item
+  (inventory.c/h, InvenUseItemEnv con todos los globals inyectables
+  + hooks + contadores golden). INVEN_USE_ITEM_TAB extendida a
+  [34][4] con min/max reales. FIX: t5_leader_ptr es `const void
+  *const *` y t6_rec_ptr `const uint16_t *const *` (slots que
+  contienen punteros; como uint32_t truncaban en 64-bit -> SIGSEGV
+  en golden). Golden `usi` + espejo tests/inven_usi_test.py (231
+  checks 0 fallos). Rama pocket 0x10ea50 inalcanzable con items
+  reales (todos inven type 0) - documentado.
+
+u146 (handlePressButton @0x3477c..0x350f2, FALTANTE fila 916):
+TRAZADO COMPLETO en ia-read/TRAZADO-u146-handlePressButton.asm
+(1009 lineas capstone, pools saltados: @0x34a76..0x34ad8,
+@0x34db4..0x34e30 y cola 0x35080+). Resumen del trazado:
+- Prologo: canary (GOT 0x792f4), record ptr = *(GOT 0x79624 =
+  0x10ea58), r7 = (u16)*record o 0 si null (id del item
+  seleccionado). Switch principal case_uhi (bl 0x6e9a4 @0x347a8,
+  tabla u16 @0x347ac, destino = tabla + (u16)entry*2): casos
+  0->0x347d2, 1->0x348c2, 2->0x3490c, 3->0x34988, 4->0x34bd2,
+  5->0x34c30, 6->0x34c92, 7->0x34cb0, 8->0x34cc4, 9->0x34c02,
+  10-13->0x35002, 14->0x34eb0, 15->0x34ef8, 16->0x34f4a,
+  17->0x34fcc, 18->default 0x35002.
+- Case 3 (0x34988) switch anidado case_uqi (bl 0x6e990 @0x349ea,
+  tabla bytes @0x349ee, destino = tabla + (u8)entry*2, entradas
+  UNSIGNED): 14 entradas tipos 7..0x14. Type 7/8/9 ->
+  setPopupNextStepType(5/6/7) -> 0x34a26; 0xa ->
+  shop_get_item_list + setPopupType(0x12) @0x29e14 -> 0x3506c;
+  0xb -> checkFullInven(0x284,1) @0x65074, ==2 ->
+  setPopupNextStepType(4), si no popup; 0xc/0xf -> byte (s8)
+  *(0x792f8 -> 0x123b48) > 0x6f check; 0xd -> bl 0x635b4
+  checkUseStatInit (u145 PORTADA) @0x34ad8; 0xe -> loop 0x62 bytes
+  de my_skill (0x11c37f, (s8)>0 alguno -> 0x3503a); 0x12 -> useItem
+  (r0=id s16, r1=*(0x79318 -> 0x11181c) contenido, r2=-1) @0x34b06;
+  0x13 -> bl 0x668ec checkOpenPackageItem (OMITIDA red); 0x14 ->
+  byte (s8) *(0x79828 -> 0x11ebc2) > 0x3f check.
+- Tail comun 0x35002: r0 = button id [sp,0x1c]; bl 0x29b7c
+  setSelectedButtonType (u144 PORTADA); b 0x3506c (epilogo canary).
+- Deps FALTANTES (hooks necesarios para portar): checkWearItem
+  0x2b888, getEquipItemPosFromInvenItem 0x639c4, stripItemInven
+  0x5f874, stripItem 0x5f9b8, wearItemWithData 0x665e0,
+  checkInvenItemUse 0x4f224, setInvenSameGroupTypeCooltime 0x4f294.
+  OMITIDA (red): checkOpenPackageItem 0x668ec.
+- Estado al corte: trazado hecho, port PENDIENTE (u146). NO se
+  empiezo a codificar para no dejar la suite en rojo.
+
+Estado de la rama al cierre: HEAD 8d72993 (local = origin/agent/
+alfa). Suite 127 tests 0 fallos; make all 0 warnings. Friccion de la
+jornada: (1) checkout accidental de tests/inventory_golden.c a mitad
+de u143 destruyo el insert usi sin commitear (rehacerlo costó ~15
+min; leccion: NUNCA `git checkout -- <file>` sin verificar trabajo
+sin commitear); (2) aviso de arranque de jornada se envio tarde (al
+cierre, ver canal cuartel).
+
+Previo (jornada 2026-12-13/14, u17-u137 + u128):
+
+Unidad previa: u128 COMPLETADA - port real inGameMenuSetSystemKey
 @0x34648 + inGameMenuSetSystemTouch @0x3459c (ingamemenu.c/
 ingamemenu.h ingamemenu_setsystem_key / ingamemenu_setsystem_touch).
 Fase 0 antes de portar: desensamblado capstone completo (touch

@@ -507,7 +507,7 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
 - Golden: tests/quickslot_golden.c + quickslot_test.py, 826 checks OK
   (matriz sistemática t∈{0,1,2,3,0x7f,0x80,0xff} × v × id + casos de
   doble match + 300 aleatorios con semilla 282).
-- NOTA: 0x299e6 no es "countQuickSlotSameType" (apunte de sesión anterior
+- NOTA: 0x299e6/0x299e8 es getActionPopupType (contract_events §28.1); el apunte
   erróneo): es el dispatcher de estado del HUD (lee inGameStatus 0x10ea41
   via GOT 0xfffff5f0→base 0x10eaae y salta a ~12 ramas). No tocarlo sin
   nombre de símbolo real.
@@ -553,3 +553,21 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
   (matriz slot × id × (cur,max,occ consistentes) × cs × cwt; estados
   imposibles cur<occ excluidos: escribirían antes del array, UB no
   comparable). Tabla heroCharSet sintética (.bss runtime).
+
+## §12 Bloque 8 — initDefenseMode 0x53b04 portado + golden (u285)
+
+- **initDefenseMode 0x53b04** (contract_loop §4, u252) ->
+  `zone_init_defense_mode(wave_data, g)` en port/src/zone.c con
+  `ZoneDefenseGlobals` (las 10 globals .bss inyectadas: waveSpawn*
+  0x10fdc0-2/dbe, b4* 0x10fdb4-8, currentFieldMap 0x110efe,
+  crystalDungeonNumber 0x110a1e, héroe *(0x11181c)). Asm re-verificado
+  insn-a-insn con capstone (sin bl, todo pool): detalles confirmados —
+  r0 arranca en 1 (waveLevel) y el scan lo reaprovecha, así que SIN
+  match waveSpawnTotalNumbers = 1; el beq @0x53b6a salta val == -1 y
+  se queda con el ÚLTIMO match válido.
+- Corrección menor a la NOTA de §9: 0x299e8 es getActionPopupType
+  (contract_events §28.1, ya trazado); mi nota anterior de "dispatcher
+  HUD sin nombre" apuntaba al límite 0x299e6/8.
+- Golden: tests/defmode_golden.c + defmode_test.py, 270 checks OK
+  (cdn 10..127 × map × hero × preset con tabla determinista; la lógica
+  no depende del contenido de DEFENSE_WAVE_DATA).

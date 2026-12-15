@@ -5780,3 +5780,37 @@ freeEffectImagesByEffectType(hw) — libera TODOS los sets de un ataque.
   load/free de imágenes.
 - Tabla C (total frames): words indexadas por id — getEffectTotalFrame.
 - Tabla D (handles de imagen cargada): words indexadas por imgId.
+
+### §36.73 — U-F0.114 [C04] (2026-12-15, B-F1, rev. 105): drawBackAllEffect 0x68ed8 insn-a-insn (errata de tamaño) + 8 accessors 0x691a0..0x691f8
+
+**Errata (§4/§11 y tabla inicial)**: drawBackAllEffect 0x68ed8 =
+**120 B (0x78)** por dynsym, NO 0x2c8 B / 321 insns (la medición vieja
+llegaba hasta 0x691a0 — cruzaba el hueco de helpers de caja §36.67).
+Rango real 0x68ed8..0x68f50; sus call sites (0x68f26 drawParticleObject)
+caen dentro. drawFrontAllEffect 0x68e64 (0x74 B) sí estaba bien.
+
+**drawBackAllEffect 0x68ed8 (120 B; sin args)** — pasada TRASERA:
+1. `bl drawBackScreenEffect 0x679ac`.
+2. Loop por la lista global de effect-objects activos (count en GOT):
+   si `obj != 0 && (u8)obj[4] == 0 && obj[0x24] >= 0` →
+   `drawEffectObject 0x6776c(obj)`. **El byte obj[4] (flip de
+   §36.71) hace de flag de capa: 0 = atrás, ≠0 = delante** (la pasada
+   delantera la hace drawFrontAllEffect con el test complementario);
+   `obj[0x24] >= 0` = frame iniciado (init −1, coherente §36.71).
+3. Loop por la lista de partículas activas: si `p != 0 &&
+   (u8)p[8] == 0` → `drawParticleObject 0x68d74(p)` (capa BACK;
+   drawFrontAllEffect dibuja las de byte[8] != 0).
+
+**8 accessors triviales 0x691a0..0x69208 (todos vía slot GOT propia)**:
+- isTouchScreenSupport 0x691a0 (4 B) = `return 1` CONSTANTE.
+- resetLCDInfo 0x691c4 (4 B) = `return 1` CONSTANTE.
+- setTouchPhone/isThisTouchPhone 0x691a4/0x691b4: byte global (strb/
+  ldrb).
+- setViewType/getViewType 0x691c8/0x691d8: word global (str/ldr).
+- GRP_SetTransparentColor/GetTransparentColor 0x691e8/0x691f8:
+  halfword global (strh/ldrh — color 5-6-5).
+
+Coherencia: completa el modelo de capas del render de efectos
+(screenfx back → efectos capa-0 → partículas capa-0 | efectos capa-1 →
+partículas capa-1 → UI), y deja el bloque 0x68d74..0x69208 censado al
+100% sin huecos.

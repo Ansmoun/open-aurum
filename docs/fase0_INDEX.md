@@ -1017,3 +1017,11 @@ EOF
   freeEffectImagesByEffectType (desreferencia objetos activos + free
   0x6cc84), freeAttackEffectImages (26 sets por fila); mapa de 4 tablas
   del sistema cerrado.
+
+## Rev. 105 (2026-12-15, B-F1) — U-F0.114: drawBackAllEffect + accessors
+
+- U-F0.114 (BRAVO): §36.73 — drawBackAllEffect 0x68ed8 (120 B, errata:
+  no 0x2c8 B): screenfx back + efectos obj[4]==0 && frame≥0 +
+  partículas byte[8]==0; obj[4] = flag de capa (0=atrás); 8 accessors
+  triviales 0x691a0..0x69208 (2 const return 1, 3 pares get/set);
+  bloque 0x68d74..0x69208 censado 100%.

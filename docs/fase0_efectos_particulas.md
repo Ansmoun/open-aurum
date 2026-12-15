@@ -4263,3 +4263,92 @@ punto de impacto con deriva hacia abajo.
 En este tipo rec[0xc] NO es x-objetivo sino velocidad horizontal — el
 layout de campos es por-tipo en la práctica (documentar así en el port:
 union semántica por tipo).
+
+## 36.36 U-F0.78 [C04] (2026-12-15, tarde, rev. 68) — caso 9 del jt (0x683ba..0x684de): máquina de estados por BYTE con switch libgcc — COMPLETO
+
+Entrada jt: 0x32f → **0x683BA** (target = 0x67d5c + 2·0x32f ✓ verificado).
+El caso 9 NO es un spawn plano como los casos 2-8: es una **máquina de
+estados de 4 estados (0..3) del registro**, despachada por un SEGUNDO
+switch dentro del bloque del tipo.
+
+### 36.36.1 Estructura del dispatcher confirmada (CORRECCIÓN a §36.28/§36.35)
+
+- **0x68c90 NO es kill — es el bloque CONTINUE interno** del bucle doble
+  de updateAllParticleObject: `[sp,0xc]++`; si `[sp,0xc]` <
+  `container[0x1c]` → long-branch a 0x67d42 (siguiente REGISTRO); si no →
+  procesa kill-request `container[0x18]` (=1 → `container[0xc]`=−1,
+  `[0x18]`=0, **m_bCallSortParticleEffect**=1 — semántica de §36.28
+  correcta, pero 0x68ca8 es la COLA del CONTINUE, no su entrada) →
+  `[sp,0x18]++`; si < `m_nCurrentParticleObjectCount` (slot 0x79DC0 ✓) →
+  long-branch a 0x67d2a (siguiente CONTENEDOR); si no → salida. Los `bl`
+  a 0x68c90 desde los casos son **continue**: NUNCA retornan al bl.
+- 0x68c8a = `registro[0x20]++` (timer) + continue; 0x68c86 = kill-request
+  (`container[0x18]`=1) + timer++ + continue.
+- Prólogo del dispatcher: r7 = 0x67d22 + 0x12192 = **0x79EB4** (base GOT,
+  verificada con el slot 0x79DC0 → m_nCurrentParticleObjectCount ✓); jt
+  despacha sobre `container[0]` = `def[0x10]` (≤0x11, si no → continue).
+
+### 36.36.2 El switch por byte: helper libgcc __gnu_thumb1_case_uqi
+
+- **0x6E990 = `__gnu_thumb1_case_uqi`** (dynsym GLOBAL, 18 B — NO es
+  helper nuevo; hermano de case_uhi 0x6e9a4 de §36.31). Modifica lr:
+  `lr = (lr&~1) + 2·byte[lr + r0]` → salto relativo a la dirección de
+  retorno, indexado por r0 (el byte de estado), con tabla de bytes INLINE
+  en el flujo de código.
+- Entrada 0x683BA: `(s8)registro[0]` en r0; guard `cmp #3; bls` — si
+  estado > 3 → continue (protege el switch: un byte >3 indexaría bytes de
+  código). Tabla inline en **0x683CA**: bytes 0x80,0x02,0x11,0x41 →
+  estado 0→0x684CA, 1→0x683CE, 2→0x683EC, 3→0x6844C.
+- Estado inicial: createParticleObject (§36.27, init 0x67be0..0x67bf2)
+  escribe el byte de estado en `registro+0` (= container+0x20+0x28k, el
+  bucle avanza r2 ANTES del cuerpo) con **1 o 2** según
+  `(1<<def[0x10]) & 0x1E80` (bits 7,9,10,11,12). Tipo 9 = bit 9 ∈ 0x1E80
+  → **estado inicial 1** (el "flag=1/2" de §36.27 ES el byte de estado).
+
+### 36.36.3 La máquina de estados del tipo 9
+
+- **estado 1** (0x683CE): `container[0x10] = g_nCameraX + *(0x1EC188)`;
+  `container[0x14] = g_nCameraY + *(0x1EC184)`; → 0x684B0: timer=0;
+  `vel = getRandom(0x32)+1`; estado=0; continue.
+- **estado 0** (0x684CA): timer++; si timer ≤ vel → continue (espera);
+  si timer > vel → estado=2 (0x68bf6); continue.
+- **estado 2** (0x683EC): timer=0;
+  `rec[0x1c] = g_anParticleData[tipo*7 + getRandom(4)]` (slot 0x79DC8 ✓ —
+  palabras 0..3 del def = índices de imagen; el def es 7 palabras);
+  rec[0x24]=0xFF (vida); `rec[4] = container[0x10] +
+  randSigned(*(0x1EC188))`; `rec[8] = container[0x14] +
+  randSigned(*(0x1EC184))`; `rec[0xc] = randSigned(1)`;
+  `rec[0x10] = rec[8] − getRandom(0xa) − 0x28`; → 0x68700:
+  `vel = getRandom(3)+2` (str r0,[r5,#0x14]); → 0x6876c:
+  `rec[0x18] = getRandom(2)`; → 0x68bf4: estado=3; continue.
+- **estado 3** (0x6844C — BLOQUE COMPARTIDO con el caso 8, §36.35): si
+  rec[0x18]==0 && (g_nGameCounter & 1)==0 → `rec[4] += rec[0xc]` (drift x
+  a 30 Hz); `rec[8] −= rec[0x14]` (descenso a velocidad constante);
+  vida −= 0xa; si `rec[8] < rec[0x10]` (llegó al objetivo) → 0x68594;
+  si no → timer++ + continue.
+- **0x68594** (fin de descenso): si `container[0x19]` (6º arg) != 0 →
+  timer=0, estado=1 (REINICIA el ciclo); si == 0 → 0x68b60: estado=0 y,
+  QUIRK: solo si este registro es el ÚLTIMO del contenedor
+  (`k == container[0x1c]−1`) → kill-request (0x68c86); los registros no
+  últimos reinician el ciclo aunque el contenedor vaya a morir.
+
+Semántica neta: lluvia de partículas que aparecen cerca de la cámara,
+esperan (estado 0/1), se dispersan alrededor del origen del contenedor
+(estado 2), descienden a velocidad constante hasta un objetivo (estado 3)
+y, si el 6º arg del def != 0, el ciclo se repite indefinidamente.
+HIPÓTESIS (sin verificar): el ciclo con arg!=0 dura hasta que algo
+externo libere el contenedor (freeParticleObjectUsingIndex 0x67c10).
+
+### 36.36.4 Globals y slots (base GOT r7 = 0x79EB4, verificado)
+
+- 0xfffff5b4 → slot 0x79468 = **g_nCameraX** (→0x131008) ✓;
+  0xfffff5b8 → slot 0x7946c = **g_nCameraY** (→0x131004) ✓.
+- 0xfffff35c → slot 0x79210 → R_ARM_RELATIVE → bss **0x1EC188** (SIN
+  dynsym, sin nombre); 0xfffff360 → slot 0x79214 → bss **0x1EC184** (SIN
+  dynsym). Vecinos de SCRHEIGHT 0x1EC18C / SCRWIDTH 0x1EC190. HIPÓTESIS
+  (anotada como tal): radios/offsets de dispersión X/Y relativos a
+  cámara, familia de dimensiones de pantalla. Pendiente: census de
+  escritores para nombrarlos.
+- 0xfffff14 → slot 0x79DC8 = **g_anParticleData** ✓; 0xfffff39c → slot
+  0x79250 = **g_nGameCounter** ✓.
+- randSigned = 0x6bbd4 (§36.34) reutilizado 3 veces en estado 2.

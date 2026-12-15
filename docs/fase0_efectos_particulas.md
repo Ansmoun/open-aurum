@@ -3739,3 +3739,36 @@ clasificadas en **docs/fase0_censo_huerfanos.md**:
   (0x1ec188).
 - 0x1ec184/0x1ec188 = dims de popup/menú (drawMainMenu, setPopupPos,
   optionDataTouch...).
+
+## 36.21 Profundizado [C04] (2026-12-15, tarde, BRAVO, rev. 53) — U-F0.63: familia screen-effect TRAZADA COMPLETA (fade full-pantalla back/front)
+
+Estado: struct .bss **0x1303a8** vía GOT **0x79DB0** (todas las 5
+funciones anclan ahí; lección: verificar la suma — error mío
+transitorio 0x18db0/.hash por drop de dígito).
+
+- **setScreenEffect 0x67904** (type=r0, mode=u8 r1, color=r2, alpha=r3,
+  duration=[sp+8]): struct[0x0]=type, [0x4]=mode u8 (**0=back,
+  1=front**), [0x8]=color, [0xc]=alpha, [0x10]=−1 (timer), [0x14]=
+  duration.
+- **getScreenEffect 0x67924**: devuelve el puntero al struct.
+- **updateScreenEffect 0x67930** (por frame, desde updateGame2 0x22d0c
+  @0x22d1a): escribe 0 en dos flags .bss (vía slots 0x79464/0x79468);
+  si type ≥ 0: timer++; **type 1: alpha += 0x32 (cap 0xff)**;
+  **type 2: alpha −= 0x32** (si alpha ≤ 0x31 → 0; quirk: umbral
+  superior 0x131=305); al terminar: [0xc]=alpha; si timer ≥ duration →
+  type = −1 (desactiva).
+- **drawBackScreenEffect 0x679ac** (desde drawBackAllEffect 0x68ed8
+  @0x68edc): si type ≥ 0 y mode == 0: GRP_Get16bitColor 0x69218 (save)
+  → GRP_SetColor 0x69228([0x8]) → GRP_SetAlpha 0x69230([0xc]) →
+  **GRP_FillBox 0x69370(r5=mode, r5, W=*(0x1ec190), H=*(0x1ec18c)=
+  SCRHEIGHT, 0, 0)** → GRP_Set16bitColor 0x69208 (restore).
+- **drawFrontScreenEffect 0x67a04** (desde paintGame2 0x22ec4 @0x22f2e):
+  igual con mode != 0; FillBox(0, 0, W, H, 0, 0).
+- Origen: **createSkillScreenEffect 0x56ad8 @0x56b2e** — los SKILLS
+  disparan el fade de pantalla. Otro lector: drawMap 0x23b3d y
+  gamePlayingPaint 0x55f81 llaman getScreenEffect (consultan estado).
+
+Cobertura lane: fade full-pantalla (back/front) completo; se suma a
+lasers/beams (drawLaser, drawLaserEffect, drawBossSkillLaser,
+drawBossCanonBeam, drawBossMardukBeam, drawRedRushBeam,
+drawYellowFocusBeam — aún sin trazar 1:1).

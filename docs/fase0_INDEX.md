@@ -680,3 +680,15 @@ EOF
   releaseAllParticleObjects, freeAllParticleImages, GRP_Buffer*;
   también GL_GraphicInit sin callers, buffers FBO nunca creados/borrados
   nativamente, LzmaDecode, NET_*, PNG_*Palette, BGM stubs).
+
+## Rev. 2026-12-15 (tarde 53, [C04]) — U-F0.62+U-F0.63: init real + familia screen-effect completa
+
+- U-F0.62 (BRAVO): §36.20 — init real: nativeStart→initScreenSize
+  (único caller); ndkOpenGLInit/ndkSurfaceChanged→GL_Init con bloque
+  .bss 0x1ec18c/0x1ec190/0x1ec19c/0x1ec1a0; GL_GraphicInit SIN callers;
+  censo bloque .bss 9 globals (efectos full-size leen 0x1ec18c/0x1ec190).
+- U-F0.63 (BRAVO): §36.21 — familia screen-effect TRAZADA: struct .bss
+  0x1303a8 (GOT 0x79DB0), set/get/update (fade ±0x32/frame, type
+  1=in/2=out, duración), drawBack/Front con GRP_SetColor+SetAlpha+
+  FillBox(W=0x1ec190, H=0x1ec18c); origen createSkillScreenEffect;
+  callers updateGame2/drawBackAllEffect/paintGame2.

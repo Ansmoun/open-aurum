@@ -4,6 +4,18 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u270 (2026-12-15, sesion 3)
+
+getItemUseDataType 0x630f8 fila especial (PORTADA) CERRADA: el único
+punto FALTANTE era el wiring del caller handlePressButton bl @0x349de —
+documentado desde u253 en contract_hud §16 paso 3 (común @0x349d6-9ee:
+setPopupNextStepType(0), u = getItemUseDataType(t) - 7, popup
+KEY_STR_200 si (u8)u > 0xd, tabla uqi 16 @0x6e990). Función porteada
+(u114, inven_get_item_use_data_type, contract_save §7, tabla 0xe7ab2).
+Fila volteada a ENTENDIDO con refs; el wiring físico en port/ quedará
+para el port de handlePressButton (fuera de alcance ENTENDIDO).
+SUBSISTEMAS: TOTAL 4->**3 FALTANTES**. Docs-only.
+
 ## u269 (2026-12-15, sesion 3)
 
 updateDrawWar 0x4eec4 (ELF, 428 B; G 0x5eec4) ENTENDIDO 1:1 ->

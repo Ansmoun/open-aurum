@@ -34,7 +34,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 10 | 0 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 8 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **152** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **150** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -724,7 +724,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x261a8 | 0x361a8 | `startEventPlayTime` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
 | 0x2771c | 0x3771c | `updateEventPlayTime` | PORTADA | eventtime.c, eventtime.h |
 
-### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 10, entendidas sin port 11)
+### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 8, entendidas sin port 11)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -758,8 +758,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x60dfe | 0x70dfe | `getRotateDirection` | PORTADA | move.c, move.h, rayapp.c |
 | 0x59a74 | 0x69a74 | `getWallDirection` | PORTADA | enemyai.c, enemyai.h |
 | 0x25b6c | 0x35b6c | `loadMap` | PORTADA | main.c, map.c, map.h … |
-| 0x39c78 | 0x49c78 | `miniMapKey` | FALTANTE | — |
-| 0x39bd4 | 0x49bd4 | `miniMapTouch` | FALTANTE | — |
+| 0x39c78 | 0x49c78 | `miniMapKey` | ENTENDIDO | contract_map §7.12 (u207) |
+| 0x39bd4 | 0x49bd4 | `miniMapTouch` | ENTENDIDO | contract_map §7.12 (u207) |
 | 0x59cc8 | 0x69cc8 | `moveMap` | PORTADA | main.c, move.c, move.h … |
 | 0x5a12c | 0x6a12c | `moveMapP` | PORTADA | combat.c, combat.h, cutscene.c … |
 | 0x23510 | 0x33510 | `newGameMap` | ENTENDIDO | contract_map §7.6 (u203: 9 halfwords 0x5192..0x51a2 a 0 (cámara X/Y 0x519e/0x51a0 incl.), byte 0x51a6, words 0x5368..0x5374 (count/tail/match_count eventos) a 0; cierra newGameMapTile(board,board) @0x23554 → self-ptr en +0x00; caller único updateLoad 0x22bd4) | — |

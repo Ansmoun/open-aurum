@@ -598,7 +598,53 @@ llama portalVisitCheck (@0x266fe/@0x2676a, §7.9).
   probablemente el draw genérico de menús/ventanas). HIPÓTESIS: los ids
   son tipos de ventana/popup.
 
-## 8. Pendientes del subsistema mapa
+### 7.12 miniMapTouch 0x39bd4 + miniMapKey 0x39c78 (u207, 2026-12-15 sesión 2)
+
+Input del minimapa del menú in-game (el mapa a pantalla del popup).
+Caller único de AMBAS: `gameMenuPaint` @0x43302 (touch) y @0x43306 (key) —
+tail de gameMenuPaint (0x42088..0x43504); barrido BL con decod exacta.
+
+- **miniMapTouch 0x39bd4..0x39c58**:
+  1. `t = getTouchEvent 0x22e24` @0x39bd6; GOT r4 = 0x79eb4.
+     `readyTouchPress 0x22d60` @0x39be0: si t[+0x10] != 0 → return.
+  2. **Caja 1** @0x39c04: `isTouchInBox 0x22fac(tx, ty, CX-0x82, CY-0x82,
+     0x104, 0x104)` — CX = *(0x1ec188) via slot 0x79210 (r7=0 cuando
+     FALLA, se reusa como arg de play más abajo), CY = *(0x1ec184) via
+     slot 0x79214. HIT → normaliza el byte **0x10e999** (via slot
+     0x79774): `*(u8*)0x10e999 = ((s8)flag >= 2 || flag < 0) ? 1 : 0`
+     (idiom subs/subs/sbcs: 1 si (s8)flag>=2 o negativo, 0 si 0/1) —
+     clamp del estado del minimapa a {0,1}.
+  3. **Caja 2** (miss de la 1) @0x39c3a: `isTouchInBox(tx, ty,
+     SCRWIDTH-0x24, CY - SCRHEIGHT/2 + 4, 0x1f, 0x1f)` — SCRWIDTH =
+     *(0x1ec190) via slot 0x791f8; SCRHEIGHT = *(0x1ec18c) via slot
+     0x79200 (resuelto: word @0x79200 = 0x1ec18c); asrs #1 = mitad
+     inferior, +4. HIT → `setGamePlayStatus(2) 0x22850` @0x39c44 +
+     `play(0x1b, 0)` @0x39c4c + `*(u8*)0x10edf1 = 2` (via slot 0x7925c)
+     @0x39c56 → abre el menú in-game (misma global que la caja 2 del
+     touch Select, u126/u133; 0x10edf1 = selección de menú).
+
+- **miniMapKey 0x39c78..0x39d32**: gate @0x39c80: si
+  (u8)*(0x1066f8 via slot 0x79254) == 0 → return (draw_flag del popup de
+  eventos; sin popup no hay input). `k = *(int*)0x1066f4` (key global,
+  via slot 0x79258) @0x39c8a. Casos (k):
+  - **k == -3 o k == 0x34** → @0x39cb0: si (u8)**(slot 0x79770 →
+    0x10e9a0) > 0x7f → return; cur = (u8)**(slot 0x79768 → 0x10e9a1);
+    nuevo = cur - 1, pero si cur == 0 → max - 1 con max =
+    (u8)**(slot 0x7976c → 0x10e9a2); store en 0x10e9a1. Cursor atrás
+    con wrap.
+  - **k == 0x36** → @0x39cdc: mismo gate 0x10e9a0; cur = *(0x10e9a1);
+    max = (s8)**(0x10e9a2); avanza cur+1 SALVO cur == max-1 (se queda).
+    Cursor adelante, wrap implícito por el máximo.
+  - **k == -5 o k == 0x35** → @0x39d0a: flag = (s8)**(slot 0x79774 →
+    0x10e999); mismo idiom de la caja 1 del touch → clamp
+    *(u8*)0x10e999 = (flag != 0 con matiz: 1 si >=2 o <0, 0 si 0/1).
+  - **k == -0x10** → @0x39d1c: `setGameStatusGamePlaying(1) 0x4a8c4`
+    @0x39d1e + `setGamePlayStatus(2) 0x22850` @0x39d24 + `play(0x1c, 0)`
+    @0x39d2c → abrir el menú in-game por tecla (sonido distinto: 0x1c
+    vs 0x1b del touch).
+  Globals 0x10e999/0x10e9a0..a2 = área de menú in-game (globals.md M3
+  unidad 1; write ref: changeInGameMenu 0x3cbb0).
+
 
 - [u203] Papel exacto del global 0x10670c (la ponen a 0 clearMapTile
   @0x2334c y todas las rutas free* de objetos; 13 refs al slot 0x79458).

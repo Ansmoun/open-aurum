@@ -138,9 +138,25 @@ sin conflicto de contenido). Unidades cerradas:
   GRP_SetFlipType id 8) — dispatcher FALTANTE anotado como pendiente.
   SUBSISTEMAS MAPA faltantes 12 -> 10 (TOTAL FALTANTE 154 -> 152).
 
-Siguiente: FALTANTES puros por tamaño (MAPA restante 10: checkMoreFieldSpawn,
+- u207 miniMapTouch 0x39bd4 + miniMapKey 0x39c78 — contract_map §7.12,
+  CERRADO 1:1: input del minimapa del menú in-game; ambos llamados solo
+  desde gameMenuPaint (@0x43302/@0x43306, barrido BL decod exacta).
+  Touch: caja 1 isTouchInBox(tx,ty,CX-0x82,CY-0x82,0x104,0x104) → clamp
+  del byte 0x10e999 a {0,1} (idiom subs/subs/sbcs: 1 si (s8)flag>=2 o
+  <0); caja 2 (miss, esquina inferior derecha SCRWIDTH-0x24 × 0x1f en
+  CY-SCRHEIGHT/2+4) → setGamePlayStatus(2) + play(0x1b,0) +
+  *(u8*)0x10edf1 = 2 (abre menú in-game, misma global que el touch
+  Select). Key: gate draw_flag popup (u8)*(0x1066f8)==0 → return;
+  k = *(int*)0x1066f4: {-3,0x34} cursor atrás con wrap (0x10e9a1 cur /
+  0x10e9a2 max, gate (u8)*0x10e9a0>0x7f); {0x36} cursor adelante salvo
+  cur==max-1; {-5,0x35} mismo clamp de 0x10e999; {-0x10}
+  setGameStatusGamePlaying(1)+setGamePlayStatus(2)+play(0x1c,0).
+  Pendiente resuelto: word del slot 0x79200 = 0x1ec18c (SCRHEIGHT).
+  SUBSISTEMAS MAPA faltantes 10 -> 8 (TOTAL FALTANTE 152 -> 150).
+
+Siguiente: FALTANTES puros por tamaño (MAPA restante 8: checkMoreFieldSpawn,
 clearMyField, closeRectBetweenRect, drawGameUIMapBox, drawWarpGate,
-fieldKeyPressed, miniMapKey, miniMapTouch + 2; EVENTOS 17; ITEMS 14;
+fieldKeyPressed + 2; EVENTOS 17; ITEMS 14;
 INPUT/LOOP 13; QUICKSLOTS 10).
 
 ---

@@ -595,3 +595,14 @@ EOF
   REFUTADA; word0 = config estática. Falsos positivos de la primera
   pasada (updateSkill/updateBossUnit) documentados como lección de
   método (limpiar DEREF).
+
+## Rev. 2026-12-15 (tarde 42, [C04]) — U-F0.52: EX único usuario de texenv; modos 2/3 probablemente muertos
+
+- U-F0.52 (BRAVO): §36.10 — censos globales: glTexEnvfv 4/4 callers en
+  EX; glTexEnvi 47 en EX + 1 reset en GL_CopyScreen 0x6de91; glActive
+  Texture 8/8 en EX. Arrays .bss 0x11A07C/0x11A08C: único lector EX,
+  cero escritores por ADR/literal. Censo argA de los 7 callers de
+  GL_DrawSubImageEX: nadie pasa 2/3 (font=0, strings=param propio,
+  efectos=0/7 §34.5). Modos 2/3 = probable código muerto; port: no
+  replicar arrays, usar (0,0,0,0). Hipótesis del escritor rebajada a
+  nota informativa.

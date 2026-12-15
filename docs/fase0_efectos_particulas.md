@@ -3236,3 +3236,47 @@ Queda en pie la ÚNICA hipótesis abierta del bloque GL: escritor
 runtime de los arrays .bss 0x11A07C/0x11A08C (env colors de GL_Draw
 TextureEX modos 2/3, §36.8.2/3) — la init genérica que los rellena no
 es localizable por ADR/literal (barridos de §36.8 y U-F0.51).
+
+## 36.10 Verificación [C04] (2026-12-15, tarde, BRAVO, rev. 42) — U-F0.52: env colors .bss de EX — EX es el ÚNICO usuario de texenv del binario; modos 2/3 probablemente muertos
+
+Cierra el análisis de la HIPÓTESIS del escritor de 0x11A07C/0x11A08C
+(§36.8.2/3). Tres censos globales (bl/blx 0x1aee4/0x1aef0/0x1aefc sobre
+.text completo, resolución de función contenedora por dynsym):
+
+1. **glTexEnvfv**: 4 callers, TODOS en GL_DrawTextureEX 0x6d289
+   (0x6d3ec/0x6d4ee/0x6d5a2/0x6d634). Nadie más en el binario toca
+   GL_TEXTURE_ENV_COLOR.
+2. **glTexEnvi**: 48 callers — 47 en GL_DrawTextureEX + 1 en
+   **GL_CopyScreen 0x6de91** @0x6dfcc (glTexEnvi(0x2300, 0x2200,
+   GL_MODULATE 0x2100) = reset defensivo, junto a glTexParameteri(
+   GL_TEXTURE_2D, 0x2803 WRAP_T, 0x812f CLAMP_TO_EDGE); sin relación
+   con los env colors).
+3. **glActiveTexture**: 8 callers, todos EX.
+
+Los arrays .bss 0x11A07C/0x11A08C tienen un ÚNICO lector (las copias
+de EX a sp+0x40/sp+0x20/sp+0x30, ADRs @0x6d382/0x6d464 verificados
+manualmente) y NINGÚN escritor localizable por ADR/literal (barrido
+robusto por emparejado ldr-lit/add-pc sin estado global; punto ciego
+conocido: instrucciones tras tablas de salto — los ADRs propios de EX
+no salen en el barrido lineal por desync tras la tabla 0x6d36c, y se
+localizaron a mano). No hay vía texenv de inicialización (censos 1-3).
+
+**Censo de argA en los callers de GL_DrawSubImageEX 0x6dd00** (7:
+GRP_DrawSubImageEX 0x69669, GRP_DrawFontImage 0x69769, GL_DrawString
+0x6c415, GL_DrawMultiString 0x6c4f5, GL_DrawDataString 0x6c5dd,
+GL_DrawDataMultiString 0x6c6b5, GL_DrawImageEX 0x6de51):
+- GRP_DrawFontImage: argA = **0** constante (movs r4,#0 @0x69708/
+  0x6972a/0x6977a).
+- GL_Draw*String (×4): argA = parámetro propio (r3=[sp+0x1c], con rama
+  0/1 para flag) — sin indicios de 2/3.
+- GRP_DrawSubImageEX: propaga el argA de su caller (cadena de efectos).
+- GL_DrawImageEX: propaga (dispatcher de efectos §34.5: solo 0/7).
+
+**Conclusión (refino la HIPÓTESIS)**: (a) los modos 2/3 de EX son
+probablemente **código muerto** en la práctica del juego (nadie pasa
+argA 2/3 por las cadenas trazadas); (b) si algún init genérico
+rellena 0x11A07C/0x11A08C, no es localizable estáticamente — el
+escenario más probable es env color = (0,0,0,0) (negro) si algún día
+se ejecutaran; (c) para el port: NO replicar los arrays; si se portean
+los modos 2/3, usar (0,0,0,0) y documentar el quirk. Hipótesis
+restante rebajada a nota informativa (no bloquea el port).

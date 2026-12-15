@@ -315,3 +315,11 @@ Verificación del rebase (números):
 - Siguiente: objetivos propios (más caracterización / deuda técnica de
   la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
   REPORTE en el cuartel.
+- **U-F0.52**: EX 0x6d289 = ÚNICO usuario de texenv del binario
+  (glTexEnvfv 4/4, glActiveTexture 8/8; glTexEnvi 47+1 reset en
+  GL_CopyScreen 0x6de91). Arrays .bss 0x11A07C/0x11A08C sin escritor;
+  censo argA de los 7 callers de DrawSubImageEX: nadie pasa 2/3 →
+  modos 2/3 probable código muerto; port: no replicar arrays. — §36.10.
+- Siguiente: objetivos propios (más caracterización / deuda técnica de
+  la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
+  REPORTE en el cuartel.

@@ -9,14 +9,18 @@ DIALOGO/QUEST** (SUBSISTEMAS.md detalle: 56 funciones, 39 PORTADAS /
 - Verificacion: `python3 tools/fase0_verify.py <17 nombres>` (17/17 OK),
   contraste 1:1 con `extracted/pdc/*.c`.
 
-## 1. Resumen (17/17 FALTANTE verificadas; 16 PORTADAS + 1 OMITIDA)
+## 1. Resumen (17/17 FALTANTE verificadas; 17 PORTADAS)
 
-ESTADO 2026-12-13 (BRAVO, sesion 5h): las 17 funciones FALTANTE fueron
-portadas a C limpio con golden espejo propio, SALVO `requestPurchase`
-(JNI puro, OMITIDA por decision CASH documentada abajo). Portadas:
-questbookui (u64-u66), touchevent x7 (u67-u73), sceneinput x3 (u74-u76),
-questionpopup x2 (u77-u78), uibox/drawGameUIBaseDialogueBox (u79),
-drawGameUIMapBox + drawMapBox (u80-u81).
+ESTADO 2026-12-14 (BRAVO, sesion U41): las 17 funciones FALTANTE estan
+portadas a C limpio con golden espejo propio, INCLUIDA `requestPurchase`
+(JNI puro, portada u82 como hook inyectable — ver §2 "Compra (JNI)").
+Portadas: questbookui (u64-u66), touchevent x7 (u67-u73), sceneinput x3
+(u74-u76), questionpopup x2 (u77-u78), uibox/drawGameUIBaseDialogueBox
+(u79), drawGameUIMapBox + drawMapBox (u80-u81), requestPurchase (u82,
+`port/src/purchase.c` + golden 8 casos). El billing real sigue en
+RED/CASH-OMITIDA (decision Ansmoun): lo portado es el flujo JNI 1:1 con
+mock JNIEnv para A/B; la observacion real en dispositivo queda para M9
+(Frida, entorno del admin).
 
 | Funcion | ELF | Bytes | Insns | pdc (lineas) | Clase |
 |---|---|---:|---:|---:|---|
@@ -217,15 +221,40 @@ de mi PENDIENTE resuelven por cadena if/else de keycodes).
 
 ### Compra (JNI)
 
-#### requestPurchase @ELF 0x1c8c4 (0x98 B, 76 insns)
+#### requestPurchase @ELF 0x1c8c4 (0x98 B, 76 insns) — PORTADA u82 (2026-12-14)
 - bl: NINGUNO (todas las llamadas son indirectas `blx rX` por vtable —
-  el verificador confirma 0 bl directos)
-- Logica (pdc 0x2c8c4): mismas vtable JNI que callSystemPopup
-  (offsets `0x10`, `0x1c4`, `0x29c`, `0x1c8`, `0x5c`): resuelve JVM,
-  busca metodo de compra, llama con (producto, payload), guarda resultado.
-- DECISION: billing/In-app purchase -> cubierto por RED/CASH-OMITIDA
-  (decision Ansmoun); hook / no aplica en port desktop. Cero logica de
-  juego en la funcion.
+  el verificador confirma 0 bl directos). ASM 0x1c8c4..0x1c946
+  re-verificado insn a insn con capstone esta sesion.
+- Port: `port/src/purchase.c` (`purchase_request`) + golden espejo
+  `tests/purchase_test.py` (8 casos, driver `tests/purchase_golden.c`
+  con mock JNIEnv). ASAN/UBSAN limpio.
+- Globals (anclas reales del pool 0x1c948..0x1c958 + add rX,pc):
+  `g_vm = *(0x1062d8)` (JavaVM*, .bss — .bss empieza en 0x1062d8),
+  `g_clazz = *(0x1062dc)` (.bss, adyacente), `env_slot = *(GOT 0x791ec)`
+  (&var JNIEnv* que escribe AttachCurrentThread), `mid_slot =
+  *(GOT 0x791f0)` (&var jmethodID). NOTA: leer la vaddr del .got como
+  file offset da basura (relocations); mapeo vaddr->off = -0x10000 en
+  ese tramo (ver docs/globals.md).
+- Literales rodata: "requestPurchaseItem" @0x74b40 y
+  "(Ljava/lang/String;I)V" @0x74b54 (metodo ESTATICO: (String, int)V).
+- Vtables JNI (offset = 4*indice de JNINativeInterface):
+  JavaVM+0x10 AttachCurrentThread(vm, &env, NULL) — retorno ignorado;
+  env+0x1c4 GetStaticMethodID (idx 113); env+0x29c NewStringUTF
+  (idx 167); env+0x1c8 CallStaticObjectMethod (idx 114; payload via
+  pila [sp], 5o arg); env+0x5c DeleteLocalRef (idx 23).
+- Secuencia: vm==0 -> return 0; AttachCurrentThread; clazz==0 ->
+  return 0; mid = GetStaticMethodID(*env_slot, clazz, 0x74b40,
+  0x74b54); *mid_slot = mid; QUIRK: si mid==0 devuelve 1 igualmente
+  (0x1c90e) — solo vm/clazz nulos dan 0; NewStringUTF(producto);
+  CallStaticObjectMethod(env, clazz, mid, jstr, payload);
+  DeleteLocalRef(jstr); return 1.
+- OJO 1:1: `*env_slot` se RELEE antes de CADA llamada (0x1c8ee,
+  0x1c912, 0x1c922, 0x1c938) — el port replica la releccion (golden U5
+  la cubre con mutacion de la var env entre getmid y las calls).
+- DECISION: billing real -> RED/CASH-OMITIDA (decision Ansmoun); el
+  flujo JNI queda portado con hooks inyectables para A/B. La caja
+  negra con observacion real en dispositivo pertenece a M9 (Frida,
+  requiere entorno del admin). Cero logica de juego en la funcion.
 
 ## 3. Quirks y decisiones para el port
 
@@ -240,6 +269,8 @@ de mi PENDIENTE resuelven por cadena if/else de keycodes).
    (`pages * 6`) con `pages = ceil(count / 6)`; keycode `-3` no-op.
    Strides de tablas: nombres UI `0x31`, strings `0xff`, progreso
    `*8+2 *0x39` / `*6+2 *0x2d`.
-5. requestPurchase = JNI puro (0 bl) -> omitido por decision de CASH.
+5. requestPurchase = JNI puro (0 bl) -> PORTADA u82 con hooks
+   inyectables (purchase.c); billing real sigue RED/CASH-OMITIDA y la
+   observacion real en dispositivo es M9.
 6. drawGameUIBaseDialogueBox: struct de 11 campos; verificar el loop
    derecho del pdc contra ASM en el port.

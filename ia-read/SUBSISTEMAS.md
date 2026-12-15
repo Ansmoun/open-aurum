@@ -236,7 +236,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x673dc | 0x773dc | `drawLaserEffect` | ENTENDIDO | docs/contract_combate.md §1.8 (u152, sin port) |
 | 0x4b620 | 0x5b620 | `drawMissile` | FALTANTE | — |
 | 0x67158 | 0x77158 | `drawRedRushBeam` | ENTENDIDO | docs/contract_combate.md §1.5 (u152, sin port) |
-| 0x32da4 | 0x42da4 | `drawSkillSimpleInfo` | FALTANTE | — |
+| 0x32da4 | 0x42da4 | `drawSkillSimpleInfo` | ENTENDIDO | docs/contract_combate.md §3 (u154, sin port) |
 | 0x67190 | 0x77190 | `drawYellowFocusBeam` | ENTENDIDO | docs/contract_combate.md §1.6 (u152, sin port) |
 | 0x475e0 | 0x575e0 | `elementDamage` | PORTADA | combat.c, combat.h |
 | 0x67038 | 0x77038 | `freeAttackEffectImages` | ENTENDIDO | docs/contract_combate.md §1.1 (u152, sin port) |

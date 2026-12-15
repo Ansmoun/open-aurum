@@ -394,7 +394,110 @@ ASM 0x32d48..0x32da4. Caller: gameMenuPaint @0x422b6.
    `*(u8*)0x7d808 = idx` (selectBlade, via 0x7958c);
    `setPopupType(0)`; `play(0x1b, press=0)`.
 
-## 3. PENDIENTES
+## 3. drawSkillSimpleInfo(x, y, skillIdx) — u154 (CERRADO 1:1, sin port)
+
+ELF 0x32da4..0x333f8 (0x654 B). Caller: drawInGameMenuSkillTree @0x33c2a
+(args 0xa, 0x1e, skillIdx — pdc). Anchor 0x79eb4 verificado
+(`add r6,pc` @0x32db4 → base 0x32db0 + 0x470fc).
+
+### 3.0 Globals
+
+| slot ELF | *slot | papel |
+|---|---|---|
+| 0x797bc | 0xe339e | SKILL_DATA (rodata): record por skillIdx, stride 0x1a. Campos s16: +0 tipo (0 = ACTIVA, !=0 = PASIVA), +2 (usado *0x12), +0x10 req?, +0x12 s16, +0x14 s16, +0x16 s16 |
+| 0x797ec | 0x11c31d | addSkillLevel (u8 por skillIdx) |
+| 0x797f0 | 0xdd19e | ACTIVE_SKILL_DETAIL_DATA (rodata): record por detailIdx (r7), stride 0xe. s16: +0, +2 coste MP/nivel, +4 extra, +6, +8, +0xa, +0xc |
+| 0x797f4 | 0xdfbba | SKILL_FRONT_EXPLANATION (rodata strings, offset skillIdx*0x6b) |
+| 0x797f8 | 0xdd0ee | PASSIVE_SKILL_DETAIL_DATA (rodata): record por detailIdx, stride 5. u8: +0 id, +1, +2, +3, +4 |
+| 0x79790 | 0xe24b0 | SKILL_KOREAN_NAME (rodata strings, offset skillIdx*0x27) |
+| 0x7923c | 0x10675c | tmpBuffer |
+| 0x79980 | 0x106978 | game_locale (u8) |
+| 0x79a94 | 0x11c670 | gamePlayingImg (+0x8c fondo) |
+| 0x799dc | 0x11c5e0 | skillIconImg (icono = slot[s16 id<<2]) |
+| 0x79318 | 0x11181c | unitIndex (ptr; +0x90 s16 leído) |
+| 0x7980c | 0x11c37f | mySkillLevel (u8 por skillIdx) |
+
+Primitivos: drawButtonInfoWindow2 0x29cf0, getActiveSkillDetailDataIndex
+0x569b8, getPassiveSkillDetailDataIndex 0x569e0, GRP_DrawImage 0x6964a,
+GRP_DrawSubImage 0x69618, GRP_SetColor 0x69228, GL_DrawString 0x6c414,
+drawSimpleText, sprintf 0x1ad34, __aeabi_idiv 0x6e9b8,
+getLocalizedString.
+
+### 3.1 Flujo (cuerpo citado por instrucción)
+
+1. `rec = SKILL_DATA + skillIdx*0x1a` (0x32db6..0x32dbc);
+   `tipo = (s16)rec[0]` (0x32dba); si tipo == 0 →
+   `detailIdx = getActiveSkillDetailDataIndex(skillIdx)` (0x569b8),
+   si no → `getPassiveSkillDetailDataIndex` (0x569e0). r7 = detailIdx.
+2. `drawButtonInfoWindow2(x, y, 1, ...)` (bl 0x29cf0 @0x32dd6).
+3. Fondo: `GRP_DrawImage(*(gamePlayingImg+0x8c), x+5, y+0x10, 0)`
+   (0x32dda..0x32df2).
+4. Icono: `id = (s16)rec[0]` otra vez (0x32e18..0x32e1e);
+   `icon = skillIconImg[id*4]` (r0 = id<<2);
+   `GRP_DrawSubImage(icon, x+8, y+0x13, 0x12, 0x12, ...)`;
+   QUIRK: usa rec[0] (campo tipo) como id de icono — para activas
+   tipo==0 → icono 0. (HIPÓTESIS: rec[0] guarda el id de icono y el
+   flag activo/pasivo se deduce por otro campo; verificar en A/B.)
+5. `lvl = mySkillLevel[skillIdx]`; `lvlEff = lvl ? lvl : 1`
+   (0x32ea4..0x32eb8).
+6. Título (y+0x16): `getLocalizedString(SKILL_KOREAN_NAME +
+   skillIdx*0x27)`; sprintf tmpBuffer:
+   - addSkillLevel[skillIdx] > 0 → "%s (%d/%d) + %d" @0x76017 con
+     (nombre, lvlEff, *(s16*)(rec+0x10), addSkillLevel[skillIdx]).
+   - si no → "%s (%d/%d)" @0x76027 con (nombre, lvlEff, rec[0x10]).
+   `drawSimpleText(tmpBuffer, x+0x24, y+0x16, 0xb9, sp: 5, 0, 0)`;
+   `GRP_SetColor(0xffffff)` antes (0x32e30).
+7. Fila nivel (GL_DrawString x+6, y+0x41): `GRP_SetColor(0x12c709)`
+   (0x32ec0). Casos:
+   - addSkillLevel[skillIdx] > 0: locale==2 → "Lv%d + %d" @0x76032
+     (lvlEff, add); resto → "%s Lv%d + %d" @0x7603c (nombre, lvlEff,
+     add).
+   - addSkillLevel == 0 y lvl > 0: locale==2 → "Lv%d" @0x76049 (lvl);
+     resto → "%s Lv%d" @0x7604e (nombre, lvl).
+   - addSkillLevel == 0 y lvl == 0 → no dibuja nada.
+8. Fila MP (GL_DrawString x+0xc9, y+0x41, align 2) — solo activas
+   (tipo == 0, 0x32f6a..0x32f6c): `GRP_SetColor(0xffff)` (0x32f6e);
+   `det = ACTIVE_SKILL_DETAIL_DATA + detailIdx*0xe`;
+   `mp = lvlEff * (s16)det[+2] + (s16)det[+4]` (0x32f80..0x32f90,
+   verificado en crudo); sprintf "MP %d" @0x76056.
+9. Explicación 1 (drawSimpleText x+6, y+0x55, color 0xd7):
+   `GRP_SetColor(0xffffff)` (0x32fa6);
+   `getLocalizedString(SKILL_FRONT_EXPLANATION + skillIdx*0x6b)`
+   (via 0x797f4). Valores:
+   - ACTIVA y det[+4] == 0: arg = lvlEff*(s16)det[+6] + (s16)det[+8]
+     (0x32ffc..0x33012).
+   - ACTIVA y det[+4] != 0: arg = (lvlEff*(s16)det[+0xa] + (s16)det[+0xc])
+     / 0x12 (__aeabi_idiv) + lvlEff*(s16)det[+6] + (s16)det[+8]
+     (0x32fd2..0x3303c).
+   - PASIVA y 0 <= (skillIdx-0x58) <= 8 (u8): b = PASSIVE_SKILL_DETAIL_DATA
+     + detailIdx*5; arg = lvlEff*b[1] + b[2] + lvlEff*b[3] + b[4]
+     (0x33050..0x33080).
+   - PASIVA resto: b = ...*5; arg = lvlEff*b[1] + b[2] (0x32fbe..0x32fda).
+10. Fila KEY_STR_109 (GL_DrawString x+0x5d, y+0xaa, align 1) — solo
+    si lvl == 0 (0x33134..0x33138): req = (s16)rec[0x12];
+    `heroVal = *(s16*)(*(0x11181c) + 0x90)`; si req > heroVal →
+    `GRP_SetColor(0xff0000)` (0x3314c: r0 = 0xff<<16), si no 0xffffff;
+    sprintf "%s: %d" @0x75e46 con getLocalizedString(KEY_STR_109 @0x75bbd)
+    y req.
+11. Fila KEY_STR_110 (GL_DrawString x+0x5d, y+0xbe, align 1) — si
+    `rec[0x14] >= 0` y `mySkillLevel[rec[0x14]] < (s16)rec[0x16]`
+    (0x331a8..0x331c2): `GRP_SetColor(0xff0000)`;
+    sprintf "%s (LV %d) %s" @0x7605c con
+    getLocalizedString(SKILL_KOREAN_NAME + rec[0x14]*0x27),
+    (s16)rec[0x16], getLocalizedString(KEY_STR_110 @0x75e4d).
+    QUIRK: rec[0x14] se usa como ÍNDICE de skill (skill requerido) y
+    rec[0x16] como nivel requerido.
+12. Fila siguiente nivel (GL_DrawString x+6, y+0x8c) — solo si
+    lvl > 0 (0x33206) y `lvl < (s16)rec[0x10]` (0x3321e):
+    `GRP_SetColor(0x12c709)`; locale==2 → "Lv%d" @0x76049 con lvl+1;
+    resto → "%s Lv%d" @0x7604e con (nombre, lvl+1). Y MP siguiente
+    (x+0xc9, y+0x8c, align 2) si tipo==0: `GRP_SetColor(0xffff)`;
+    `mpNext = (lvl+1)*(s16)det[+2] + (s16)det[+4]`; "MP %d" @0x76056.
+    Explicación 2 (drawSimpleText x+6, y+0xa0, color 0xd7): mismo
+    cálculo que §3.1-9 pero con lvl+1 en vez de lvlEff.
+13. Fin: sp += 0x44; pop.
+
+## 4. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer

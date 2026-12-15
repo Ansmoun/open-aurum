@@ -1044,9 +1044,9 @@ Para i en [0,0x638) step 4 (399 words): si textures[i] != 0 →
 
 | ELF | fn (dynsym) | bytes | rol 1:1 | callers |
 |---|---|---|---|---|
-| 0x68d74 | drawParticleObject | 0xd6 | dibuja los sub-registros tipo 3 de una partícula | 2: drawFrontAllEffect+0x4a (0x68eae), drawBackAllEffect+0x4e (0x68f26) |
-| 0x68e64 | drawFrontAllEffect | 0xa2 | pasada FRONTAL: efectos rec[4]!=0 + partículas rec[8]!=0 | 1: 0x23d96 |
-| 0x68ed8 | drawBackAllEffect | 0xa4 | pasada TRASERA: drawBackScreenEffect + efectos rec[4]==0 + partículas rec[8]==0 | 1: 0x23c40 |
+| 0x68d74 | drawParticleObject | 0xf0 (dynsym: 240) | dibuja los sub-registros tipo 3 de una partícula | 2: drawFrontAllEffect+0x4a (0x68eae), drawBackAllEffect+0x4e (0x68f26) |
+| 0x68e64 | drawFrontAllEffect | 0x74 (dynsym: 116) | pasada FRONTAL: efectos rec[4]!=0 + partículas rec[8]!=0 | 1: 0x23d96 |
+| 0x68ed8 | drawBackAllEffect | 0x78 (dynsym: 120) | pasada TRASERA: drawBackScreenEffect + efectos rec[4]==0 + partículas rec[8]==0 | 1: 0x23c40 |
 | 0x679ac | drawBackScreenEffect | — | pantalla de fondo (screen-effect *(0x79db0) del §9); trazado pendiente (U-F0.14) | 1: drawBackAllEffect+0x4 |
 
 ### 15.2 drawFrontAllEffect() 0x68e64 y drawBackAllEffect() 0x68ed8 — gemelos con polaridad invertida
@@ -1242,3 +1242,89 @@ Caller único: initEffectObject+0x1cc (0x67b2c), tras el init de efectos
 | obj+0x0c | init −1 (u32) |
 | obj+0x18 | init 0 (u8) |
 | 0x79dc8 | g_anParticleData (20×7 u32, .data) — solo updateAllParticleObject |
+
+## 18. Profundizado [C04] (2026-12-15, BRAVO, rev. 13) — U-F0.16: familia de vida de partículas 0x67b50..0x67d14 (dynsym: createParticleObject, freeParticleObjectUsingIndex, releaseAllParticleObjects, loadAllParticleImages, freeAllParticleImages)
+
+### 18.0 Tabla de funciones (tamaños = dynsym, verificados)
+
+| ELF | fn (dynsym) | bytes | rol 1:1 | callers (censo BL corregido) |
+|---|---|---|---|---|
+| 0x67b50 | createParticleObject | 192 | alta de partícula (18.2) | 11: 0x25bd2, 0x272a8, 0x273a6, 0x48ca0, 0x48f92, 0x4e254, 0x4ee88, 0x53d5c, 0x54010, 0x546b0, 0x5b9de |
+| 0x67c10 | freeParticleObjectUsingIndex | 24 | kill: `m_stParticleObject[idx*0x660][0x18] = 1` (u8) | 5: 0x25b98, 0x4e050, 0x4e95e, 0x4eea0, 0x58d12 |
+| 0x67c28 | releaseAllParticleObjects | 84 | reset total (18.3) | 0 BL (HIPÓTESIS: indirecta/JNI) |
+| 0x67c7c | loadAllParticleImages | 100 | carga las 37 imágenes (18.4) | 1: 0x60314 |
+| 0x67ce0 | freeAllParticleImages | 52 | GL_DestroyTexture ×37 + g_nFreeMemory=0 | 0 BL |
+
+NOTA de método: las direcciones de dynsym son ODD (bit Thumb) —
+entrada real = sym−1. Desensamblar desde el valor tal cual produce
+basura (detectado y corregido en esta unidad).
+
+### 18.1 Layout del objeto de partícula (0x660 B) — campos conocidos
+
+| Campo | Tipo | Init (initParticleEffectObject §17) | Uso |
+|---|---|---|---|
+| +0x00 | u32 | 0 | create: g_anParticleData[tipo*7+4] (§18.2) |
+| +0x04 | u32 | — | create: TIPO (4º arg) |
+| +0x08 | u8 | — | create: 3º arg (byte) |
+| +0x0c | u32 | −1 | create: índice de slot propio; free/release no lo tocan (kill por +0x18) |
+| +0x18 | u8 | 0 | kill=1; release=0; draw gate lee (u8)+0x08?? — no: draw-back/front leen (u8)rec[8] (byte bajo de +0x08, el 3º arg de create) |
+| +0x10 | u32 | — | create: 1º arg |
+| +0x14 | u32 | — | create: 2º arg |
+| +0x19 | u8 | — | create: 5º arg (byte de stack) |
+| +0x1c | u32 | — | create: g_anParticleData[tipo*7+5] = Nº de sub-registros |
+| +0x20.. | 0x28 × n | 0 | sub-registros (§15.3); "clase" escrita por create (quirk 18.2) |
+
+### 18.2 createParticleObject(a=r0→+0x10, b=r1→+0x14, c=r2→+0x08 u8, tipo=r3→+0x04 y selector, flag=[sp+0x20]→+0x19 u8) 0x67b50 (192)
+
+1. pool = m_stParticleObject; busca idx en [0,0x18) con obj[0xc] < 0;
+   no hay → return −1. Hallado: obj[0xc] = idx.
+2. old = m_nCurrentParticleObjectCount; old < 0 → return −1;
+   m_pstParticle[old] = obj; count = old+1.
+   **Quirk (idéntico a createEffectObject §14.5): `if (old+1 > 0x18)
+   return −1` DESPUÉS del alta** — quota de 24 partículas, el alta
+   queda hecha aunque devuelva −1.
+3. fila = g_anParticleData + tipo*0x1c (**CONFIRMA grupos de 7 u32,
+   stride 0x1c**); obj[0] = fila[4]; obj[0x1c] = fila[5] (nº subs);
+   obj[4] = tipo; obj[8] = (u8)c; obj[0x10] = a; obj[0x14] = b;
+   obj[0x19] = (u8)flag.
+4. Clase de sub: `clase = (fila[4] <= 0xc && ((1 << fila[4]) & 0x1E80))
+   ? 1 : 2` (0x1E80 = bits 7..12).
+   **Quirk de desfase (quirk 1:1 del binario): los n=fila[5] bytes de
+   clase se escriben en obj−8+k*0x28** — es decir, el byte de clase
+   del sub k aterriza en sub[k−1][0] del draw (draw subs = obj+0x20+
+   j*0x28) y el PRIMERO cae en obj−8 (última cola de padding del
+   objeto ANTERIOR del pool: obj_prev+0x658). Consecuencia: el sub 0
+   del draw recibe la clase del create-sub 1, y el create-sub 0 se
+   pierde en el padding del vecino. El draw sólo pinta subs con
+   (s8)sub[0]==3 (§15.3) — la clase 1/2 NO es la condición de dibujo,
+   es otro campo del sub reutilizado; la escritura desfasada es fiel
+   al binario y el port DEBE reproducirla o documentar la desviación.
+5. return obj[0xc] (idx) — vía ldr [r4,#0xc].
+
+### 18.3 releaseAllParticleObjects() 0x67c28 (84)
+
+Para cada uno de los 24 objetos: obj[0x18] = 0 (u8), obj[0xc] = −1;
+m_pstParticle[i] = 0 ×24; m_nCurrentParticleObjectCount = 0;
+m_bCallSortParticleEffect = 0. (Espejo exacto de releaseAllEffectObjects
+§14.2 con stride 0x660 y kill-byte +0x18.)
+
+### 18.4 loadAllParticleImages() 0x67c7c (100) y freeAllParticleImages() 0x67ce0 (52)
+
+- Load: canary 0x792f4; para i en [0,0x25) (37): si
+  m_cParticleEffectImage[i] == 0 → `sprintf(buf,
+  "res/img/particle/particle_%d.png" @0x77407, i)` +
+  `createImage(m_cParticleEffectImage+i*4, buf)`.
+  (La fmt de EFECTOS es otra: "res/img/effect/effect_%d.png" @0x773ea.)
+- Free: para i en [0,0x94) step 4 (37 words):
+  GL_DestroyTexture(m_cParticleEffectImage[i]); = 0; luego
+  g_nFreeMemory = 0.
+
+### 18.5 La familia partícula queda CERRADA 1:1
+
+init (§17) → create (§18.2) → update (§10, dispatcher con
+g_anParticleData) → draw (§15) → free (§18). Cadena de vida completa
+con nombres reales. Quedan fuera de la unidad: screen-effect
+(0x67904..0x67a5c: setScreenEffect 32 B, getScreenEffect 12 B,
+updateScreenEffect 124 B, drawBackScreenEffect 88 B,
+drawFrontScreenEffect 88 B — candidatos U-F0.17) y drawEffectObject
+0x6776c insn-a-insn.

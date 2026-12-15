@@ -95,3 +95,10 @@ Verificación del rebase (números):
   casos del dispatcher; spawner de partículas (quien rellena
   m_pstParticle/m_stParticleObject desde el juego); drawBackScreenEffect
   0x679ac; drawEffectObject 0x6776c insn-a-insn).
+- **U-F0.16**: familia de vida de partículas completa (create/free/
+  release/load/freeAll 0x67b50..0x67d14) con nombres dynsym reales;
+  layout objeto 0x660 confirmado (campos §18.1); quirks: alta
+  anticipada quota 24, desfase de bytes de clase (obj−8+k*0x28). — §18.
+- Siguiente: U-F0.17 (candidatos: familia screen-effect 0x67904..0x67a5c
+  con nombres reales; drawEffectObject 0x6776c insn-a-insn; verificación
+  fina de offsets de directionResult en drawYellowFocusBeam).

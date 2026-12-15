@@ -228,3 +228,16 @@ EOF
   consumida solo por updateAllParticleObject (19 lecturas = casos del
   dispatcher). HIPÓTESIS de grupo {img×4, modo, vida, flag} a verificar
   en U-F0.16. — §17.
+
+## Rev. 2026-12-15 (tarde 8, [C04]) — U-F0.16: familia de vida de partículas 0x67b50..0x67d14
+
+- U-F0.16 (BRAVO): createParticleObject 0x67b50 (11 callers; alta con
+  quota 24 y MISMO quirk de alta anticipada que createEffectObject;
+  lee g_anParticleData[tipo*0x1c] — CONFIRMA grupos de 7 u32; quirk de
+  desfase: bytes de clase escritos en obj−8+k*0x28, el primero cae en
+  el padding del objeto anterior), freeParticleObjectUsingIndex
+  (kill obj+0x18=1), releaseAllParticleObjects (espejo de efectos),
+  loadAllParticleImages (37× "res/img/particle/particle_%d.png"
+  @0x77407), freeAllParticleImages (+g_nFreeMemory=0). Familia
+  partícula CERRADA 1:1. NOTA método: direcciones dynsym ODD (bit
+  Thumb) — desensamblar desde sym−1. — §18.

@@ -24,24 +24,24 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | FORJA | 18 | 18 | 0 | 0 | 0 |
 | TIENDA/ALQUIMIA/CRAFT | 36 | 34 | 2 | 0 | 0 |
 | MENU IN-GAME | 16 | 12 | 4 | 0 | 0 |
-| SAVE/LOAD/DATOS | 55 | 48 | 6 | 1 | 0 |
-| COMBATE/SKILLS | 100 | 71 | 28 | 0 | 0 |
-| BOSS | 13 | 11 | 2 | 0 | 0 |
-| BUFFS | 27 | 11 | 16 | 0 | 0 |
-| EFECTOS/PARTICULAS | 30 | 7 | 23 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 68 | 24 | 25 | 0 |
-| ITEMS (DB/INTERFAZ) | 54 | 28 | 24 | 0 | 0 |
-| INVENTARIO/EQUIPO | 67 | 28 | 26 | 0 | 0 |
+| SAVE/LOAD/DATOS | 55 | 48 | 1 | 1 | 2 |
+| COMBATE/SKILLS | 100 | 71 | 0 | 0 | 0 |
+| BOSS | 13 | 11 | 0 | 0 | 0 |
+| BUFFS | 27 | 11 | 4 | 0 | 0 |
+| EFECTOS/PARTICULAS | 30 | 7 | 1 | 0 | 0 |
+| UNIDADES/PROGRESION | 117 | 68 | 1 | 0 | 0 |
+| ITEMS (DB/INTERFAZ) | 54 | 28 | 14 | 0 | 0 |
+| INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 21 | 0 | 0 |
-| PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 12 | 0 | 0 |
-| HUD/UI COMUN | 58 | 37 | 21 | 0 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 19 | 0 | 0 |
+| PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
+| HUD/UI COMUN | 58 | 37 | 20 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 13 | 0 | 0 |
-| BOOT/MENU/FLUJO | 14 | 8 | 6 | 0 | 0 |
-| AUDIO/VIBRACION | 25 | 11 | 14 | 0 | 0 |
-| TEXTO/FUENTE | 17 | 9 | 8 | 0 | 0 |
+| BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
+| AUDIO/VIBRACION | 25 | 11 | 12 | 0 | 0 |
+| TEXTO/FUENTE | 17 | 9 | 7 | 0 | 0 |
 | EMOTICONES | 6 | 3 | 3 | 0 | 0 |
 | MASCOTAS (PET) | 3 | 1 | 2 | 0 | 0 |
 | DUNGEONS ESPECIALES | 8 | 2 | 6 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **317** | **298** | **165** |
+| **TOTAL** | **1492** | **621** | **167** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -122,7 +122,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x36f00 | 0x46f00 | `shopKey` | PORTADA | main.c, shop.c, shop.h |
 | 0x37510 | 0x47510 | `shopTouch` | PORTADA | main.c, shop.c, shop.h |
 
-### MENU IN-GAME — 16 funciones (portadas 12, faltantes 3, entendidas sin port 0)
+### MENU IN-GAME — 16 funciones (portadas 12, faltantes 4, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -143,7 +143,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x34648 | 0x44648 | `inGameMenuSetSystemKey` | PORTADA (u128: ingamemenu.c ingamemenu_setsystem_key; sel = getSelectIndex bl 0x28d80 @0x3464a (**GOT 0x79650 -> 0x10ea98); gate bKey **0x1066f8 @0x34656-5e + kc **0x1066f4 @0x34660-64; -1/0x32 -> setSelectIndex((sel==0)?3:sel-1) bl 0x28d70 @0x346a4 SIN play, -2/0x38 -> (sel==3)?0:sel+1, -0x10/0x30 @0x3473a -> change(0x1c,0) bl 0x2cbb0 @0x3473e (caso 0x1c init=0: a3e=*0x10e98a @0x2cc32 + popup_type=0) + *0x10ea3e=8 strb @0x3474a (**GOT 0x796f0, DESPUES del change) + play(0x1c,0) @0x3474e; -5/0x35 @0x346aa: (u32)sel>3 bhi @0x346ac -> solo play(0x1b,0); tabla case_uqi @0x346b4 = 02 28 2a 2f (target = 0x346b4 + 2*byte, bl 0x6e990 @0x346b0): 0->0x346b8 canISave bl 0x34614 @0x346b8: !=0 -> popup(0,-1,0x76102 "KEY_STR_1898",0xfff9d7,-1,4) bl 0x2b334 @0x346d6 + *0x10ede0=0 strb @0x346e2 (**0x79238) + setPopupNextStepType(1) bl 0x277d8 @0x34732 (solo strb r0 @0x277de en byte **GOT 0x795d8 -> 0x10eb0c; r1/r2/r3 en la llamada son basura de registro) + play(0x1b,0); ==0 -> play(0x1b,r6=0) @0x346ea + popup(0,-1,0x75b76 "KEY_STR_2002",0xf03300,-1,1) @0x346fe + play(0x1b,0) SEGUNDO @0x3474e (DOBLE play); 1->0x34704 change(9,0) @0x3470c + play; 2->0x34708 change(0xa,0) + play; 3->0x34712 popup(0,-1,0x7610f "KEY_STR_1899",0xfff9d7,-1,4) @0x34724 + *0x10ede0=0 @0x34730 + setPopupNextStepType(3) @0x34732 + play; resto sin efecto epilogo @0x34752) | ingamemenu.c, ingamemenu.h |
 | 0x3459c | 0x4459c | `inGameMenuSetSystemTouch` | PORTADA (u128: ingamemenu.c ingamemenu_setsystem_touch; getTouchEvent bl 0x22e24 @0x345a0 + getButtonUIInfo bl 0x28d64 @0x345a6 (**GOT 0x7964C -> 0x10ea9c = m_stUIButtonArea; OJO 0x79660 -> 0x10ede8 es OTRA global, correccion de pc-rel) + readyTouchPress bl 0x22d60 @0x345b2 (t[0x10]!=0 -> epilogo @0x3460c); r7 = btn[0x10]+8 = btn[4]+8 @0x345aa-ae; loop r6 0..3 @0x345ba-e8: isTouchInBox bl 0x22fac @0x345d2 (t0,t4, x=btn[3] @0x345ca, y=btn[4]+8+btn[8]*i @0x345bc-c4, w=btn[0] @0x345c6, h=btn[1] @0x345ce); hit -> setSelectIndex(i) bl 0x28d70 @0x345dc + pressTouchKeyEvent(-5) bl 0x22f88 @0x34608 (rsbs @0x34606; flag **0x79248 -> 0x1066b4 = 1 strb @0x22f96 + *(int*)**0x7925c -> 0x10edf1 = key str r0 @0x22f9e, store 32 bits que solapa el byte); cierre @0x345ea-fa: isTouchInBox (t0,t4, SCRWIDTH-0x1f (**0x791f8 -> 0x1ec190) - 0x1f, y heredada de la ultima iteracion i=3 = btn[4]+8+3*btn[8], 0x1f, 0x1f) -> pressTouchKeyEvent(-0x10); el touch NO llama a play) | ingamemenu.c, ingamemenu.h |
 
-### SAVE/LOAD/DATOS — 55 funciones (portadas 48, faltantes 4, entendidas sin port 0)
+### SAVE/LOAD/DATOS — 55 funciones (portadas 48, faltantes 1, entendidas sin port 3, otras 3)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -203,7 +203,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x496b8 | 0x596b8 | `writeDataLong` | PORTADA | save.c `save_write_data_long` (u116) |
 | 0x49428 | 0x59428 | `writeDataShort` | PORTADA | save.c `save_write_data_short` (entrada STALE: ya estaba portada, verificado u116) |
 
-### COMBATE/SKILLS — 100 funciones (portadas 71, faltantes 29, entendidas sin port 28)
+### COMBATE/SKILLS — 100 funciones (portadas 71, faltantes 0, entendidas sin port 29)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -308,7 +308,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4796c | 0x5796c | `warKeyFire` | ENTENDIDO | contract_combate.md §23 (u199, CERRADO 1:1): encola petición de disparo — firePressed 0x110f02=1 + shotReleased 0x110004=0 tras 4 guards (líder[+0x96]!=4, currentWeaponType 0x7d040>=0, comboDataIdx 0x7d028<0 CORRIGE globals.md "-1=sin arma"→"sin combo", granadas 0x10feec inactivas si arma==2); caller único fieldKeyPressed 0x4f5b8 @0x4f668 (teclas -5/0x35 + byte 0x11018c + checkAndDo); emulación rayapp difiere (guard status 2 no existe en binario). Sin port: deuda M2b | rayapp.c (cola de encadenado emulada, sin port 1:1) |
 | 0x47ad8 | 0x57ad8 | `withinRange` | PORTADA | combat.c, combat.h, npcname.c … |
 
-### BOSS — 13 funciones (portadas 11, faltantes 2, entendidas sin port 2)
+### BOSS — 13 funciones (portadas 11, faltantes 0, entendidas sin port 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -326,7 +326,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5ccb4 | 0x6ccb4 | `spawnBossMonster` | PORTADA | boss.h, bossanim.h, bossanim_tables.h … |
 | 0x5cd68 | 0x6cd68 | `updateBossUnit` | PORTADA | boss.c, boss.h, main.c … |
 
-### BUFFS — 27 funciones (portadas 11, faltantes 16, entendidas sin port 12)
+### BUFFS — 27 funciones (portadas 11, faltantes 4, entendidas sin port 12)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -358,7 +358,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57dd8 | 0x67dd8 | `updateSkillBuff` | PORTADA | skill.c, skill.h |
 | 0x577bc | 0x677bc | `writeDataBuff` | ENTENDIDO | docs/contract_combate.md §10.3 (u160, sin port) |
 
-### EFECTOS/PARTICULAS — 30 funciones (portadas 7, faltantes 23, entendidas sin port 22)
+### EFECTOS/PARTICULAS — 30 funciones (portadas 7, faltantes 1, entendidas sin port 22)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -393,7 +393,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67930 | 0x77930 | `updateScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.6 (u159, sin port) |
 | 0x48fa8 | 0x58fa8 | `updateShake` | ENTENDIDO | docs/contract_combate.md §13.1 (u163, sin port) |
 
-### UNIDADES/PROGRESION — 117 funciones (portadas 68, faltantes 49, entendidas sin port 14)
+### UNIDADES/PROGRESION — 117 funciones (portadas 68, faltantes 1, entendidas sin port 48)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -515,7 +515,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x56f88 | 0x66f88 | `updateUnitMovingForward` | PORTADA | skill.c, skill.h, main.c, unitpool.c |
 | 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | ENTENDIDO | contract_unidades §5 |
 
-### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 26, entendidas sin port 0)
+### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 14, entendidas sin port 12)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -574,7 +574,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5f9b8 | 0x6f9b8 | `stripItem` | FALTANTE | — |
 | 0x63150 | 0x73150 | `useItem` | PORTADA (u143: inven_use_item en inventory.c/h, env InvenUseItemEnv con globals inyectables + hooks; switch de 12 casos (0-6/13/14/15/18/20) insn a insn; remocion inven_remove_item_use_idx + popup getLocalizedString/setPopupInfo; espejo tests/inven_usi_test.py 231 checks; golden modo usi en tests/inventory_golden.c; wiring en main.c PENDIENTE) | inventory.c, inventory.h, tests/inventory_golden.c, main.c |
 
-### INVENTARIO/EQUIPO — 67 funciones (portadas 28, faltantes 26, entendidas sin port 27)
+### INVENTARIO/EQUIPO — 67 funciones (portadas 28, faltantes 12, entendidas sin port 27)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -724,7 +724,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x261a8 | 0x361a8 | `startEventPlayTime` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
 | 0x2771c | 0x3771c | `updateEventPlayTime` | PORTADA | eventtime.c, eventtime.h |
 
-### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 21, entendidas sin port 0)
+### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 19, entendidas sin port 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -776,7 +776,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3aa68 | 0x4aa68 | `warpGateKey` | FALTANTE | — |
 | 0x3abbc | 0x4abbc | `warpGateTouch` | FALTANTE | — |
 
-### PAPERDOLL/OBJETOS ESCENA — 87 funciones (portadas 13, faltantes 12, entendidas sin port 75 — reconciliación u201: las 75 filas con trazado 1:1 en contract_paperdoll §2-§8 pasan de FALTANTE a ENTENDIDO)
+### PAPERDOLL/OBJETOS ESCENA — 87 funciones (portadas 13, faltantes 0, entendidas sin port 74 — reconciliación u201: las filas con trazado 1:1 en contract_paperdoll §2-§8 pasan de FALTANTE a ENTENDIDO)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -868,7 +868,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67d14 | 0x77d14 | `updateAllParticleObject` | ENTENDIDO | contract_paperdoll.md §8.7 (u198, CERRADO 1:1): doble bucle manual (externo 0x126a44/0x126a48, interno stride 0x28), switch uhi jumptable 0x67d5c, 18 casos trazados (8.7.5) con bloques compartidos (8.7.4: común 0x68b08, órbita 0x680c8 Q10 10°/frame, variantes gate temporal frame>0x14), helpers PRNG corregidos 8.7.3 (0x6baf4=rand_n xorshift128+srand48(time+xorshift)+3x lrand48; 0x6bbd4 rand_sim; 0x6bb80 rand_pct quirk p|100; 0x6bbf2 isqrt), limpieza post-bucle 0x68cd0 (sort desc por +0xc, count vivos, sort asc). Evidencia cruda: ia-read/TRAZADO-u198-updateAllParticleObject-casos.md |
 | 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | PORTADA | skill.c, skill.h, main.c |
 
-### HUD/UI COMUN — 58 funciones (portadas 37, faltantes 21, entendidas sin port 0)
+### HUD/UI COMUN — 58 funciones (portadas 37, faltantes 20, entendidas sin port 1)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1002,7 +1002,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x54f78 | 0x64f78 | `updateOurLeader` | PORTADA | rayapp.c |
 | 0x22d40 | 0x32d40 | `updateTimeCount` | PORTADA | kill.c, kill.h |
 
-### BOOT/MENU/FLUJO — 14 funciones (portadas 8, faltantes 6, entendidas sin port 0)
+### BOOT/MENU/FLUJO — 14 funciones (portadas 8, faltantes 2, entendidas sin port 4)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1021,7 +1021,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x420b8 | 0x520b8 | `gameMenuPaint` | FALTANTE | — |
 | 0x28db4 | 0x38db4 | `handleLogo` | PORTADA | boot.c, boot.h |
 
-### AUDIO/VIBRACION — 25 funciones (portadas 11, faltantes 14, entendidas sin port 0)
+### AUDIO/VIBRACION — 25 funciones (portadas 11, faltantes 12, entendidas sin port 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1051,7 +1051,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x589c8 | 0x689c8 | `volumeDown` | FALTANTE | — |
 | 0x589f4 | 0x689f4 | `volumeUp` | FALTANTE | — |
 
-### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 8, entendidas sin port 0)
+### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 7, entendidas sin port 1)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1115,7 +1115,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x60454 | 0x70454 | `freePlayingImgs` | FALTANTE | — |
 | 0x6066c | 0x7066c | `freeTmpImgs` | PORTADA | boot.c |
 
-### RENDER GL/GRP (middleware) — 138 funciones (portadas 38, faltantes 0, entendidas sin port 0)
+### RENDER GL/GRP (middleware) — 138 funciones (portadas 38, faltantes 0, entendidas sin port 0, otras 100)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1258,7 +1258,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1aea8 | 0x2aea8 | `glVertexPointer` | no aplica | — |
 | 0x1ade8 | 0x2ade8 | `glViewport` | no aplica | — |
 
-### PUENTE JNI/ANDROID — 50 funciones (portadas 2, faltantes 0, entendidas sin port 0)
+### PUENTE JNI/ANDROID — 50 funciones (portadas 2, faltantes 0, entendidas sin port 0, otras 48)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1313,7 +1313,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1b3ba | 0x2b3ba | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkTouchPress` | no aplica | — |
 | 0x1b3c6 | 0x2b3c6 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkTouchRelease` | no aplica | — |
 
-### FORMATOS/MIDDLEWARE — 31 funciones (portadas 7, faltantes 0, entendidas sin port 0)
+### FORMATOS/MIDDLEWARE — 31 funciones (portadas 7, faltantes 0, entendidas sin port 0, otras 24)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1349,7 +1349,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6bd8c | 0x7bd8c | `UTIL_IntToByte` | PORTADA (u123: save.c save_util_int_to_byte, ya usada por u113-u122; BE32; deja r0 intacto = retorna el valor escrito) | save.c |
 | 0x6bdaa | 0x7bdaa | `UTIL_ShortToByte` | PORTADA (u123: save.c save_util_short_to_byte; BE16 @0x6bdac/0x6bdb0; usada por save_append_send_gift 0x1f01c) | save.c |
 
-### LIBC/COMPILADOR — 124 funciones (portadas 29, faltantes 0, entendidas sin port 0)
+### LIBC/COMPILADOR — 124 funciones (portadas 29, faltantes 0, entendidas sin port 0, otras 95)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1478,7 +1478,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1ad94 | 0x2ad94 | `time` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
 | 0x6bace | 0x7bace | `urand` | PORTADA | rng.c, rng.h |
 
-### PLATAFORMA/PANTALLA — 12 funciones (portadas 5, faltantes 0, entendidas sin port 0)
+### PLATAFORMA/PANTALLA — 12 funciones (portadas 5, faltantes 0, entendidas sin port 0, otras 7)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1495,7 +1495,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x691a4 | 0x791a4 | `setTouchPhone` | no aplica | — |
 | 0x691c8 | 0x791c8 | `setViewType` | no aplica | — |
 
-### UTIL/LOCALIZACION — 35 funciones (portadas 12, faltantes 0, entendidas sin port 0)
+### UTIL/LOCALIZACION — 35 funciones (portadas 12, faltantes 0, entendidas sin port 0, otras 23)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1535,7 +1535,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6bcd6 | 0x7bcd6 | `sortArray` | PORTADA | quest.c, quest.h |
 | 0x6bdb4 | 0x7bdb4 | `writeByte` | no aplica | — |
 
-### RED/CASH-OMITIDA (decision Ansmoun) — 165 funciones (portadas 0, faltantes 0, entendidas sin port 0)
+### RED/CASH-OMITIDA (decision Ansmoun) — 165 funciones (portadas 0, faltantes 0, entendidas sin port 0, otras 165)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|

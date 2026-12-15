@@ -52,8 +52,18 @@ sin conflicto de contenido). Unidades cerradas:
   loadObject/freeObject). Balance real: PAPERDOLL faltantes 74 -> 12,
   FALTANTES totales 394 -> 317 (238 ENTENDIDO).
 
-Siguiente: COMBATE 28 e INVENTARIO/UNIDADES/ITEMS (FALTANTES puros por
-tamaño); los 12 restantes de PAPERDOLL (majoría draw/scene sin § propio).
+- u201b AUDITORÍA de encabezados/totales de SUBSISTEMAS.md: los headers
+  de sección y la tabla resumen estaban desfasados respecto a las filas
+  de detalle (p.ej. COMBATE decía "faltantes 29/28" pero su detalle tiene
+  0 filas FALTANTE y 29 ENTENDIDO). Recalculados programáticamente desde
+  las filas: TOTAL 1492 = 621 PORTADA + 167 FALTANTE + 239 ENTENDIDO +
+  298 no aplica + 167 OMITIDA (2 OMITIDA-red candidato de SAVE añadidos
+  a la columna omitidas). FALTANTES reales por subsistema: HUD 20, MAPA
+  19, EVENTOS 17, ITEMS 14, QUICKSLOTS 10, INVENTARIO 12, AUDIO 12,
+  INPUT 13, LOOP 13, BUFFS 4, TEXTO 7, resto <5.
+
+Siguiente: FALTANTES puros por tamaño (HUD/MAPA/EVENTOS/ITEMS/
+QUICKSLOTS).
 
 ---
 

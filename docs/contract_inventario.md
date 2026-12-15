@@ -1,7 +1,7 @@
 # Contract INVENTARIO/EQUIPO — trazado 1:1 (ALFA)
 
 Puerta del port del subsistema INVENTARIO/EQUIPO (67 funciones: 15 portadas,
-36 faltantes al 2026-12-15 u173). Reglas: binario manda sobre cualquier doc;
+12 faltantes al 2026-12-15 u174). Reglas: binario manda sobre cualquier doc;
 toda función trazada cita su dirección (ELF; Ghidra = ELF + 0x10000); anchors
 GOT resueltos con capstone (Thumb, `add rX,pc` → base = addr+4, slot = base +
 lit; literales negativos = 0x100000000 − lit) y *slot inicial contrastado con
@@ -307,7 +307,165 @@ Callers: crystalExtractSelect @0x2b756, crystalEquipPopupSelect
 @0x2b7d2, handleItemInvenPopup +0xd6, gameMenuPaint +0x852.
 (getItemSelectIndex 0x28324 ya PORTADA — shop.c.)
 
-## 4. PENDIENTES
+## 4. Clúster wear/strip y drops por nivel — u174 (CERRADO trazado 1:1, sin port)
+
+### 4.1 checkWearItem(pItem, kind) — ELF 0x2b888 (G 0x3b888) — return 1 = se puede equipar
+
+Gates sobre el item (s16)pItem[0] = id, (s16)pItem[0x10] = requisito de nivel,
+kind = r1 ([sp,0x10] en el caller):
+
+1. `id < 0` → 0 (@0x2b894 blt).
+2. `getWeaponItemType(id) == 0` (es arma) → tipo de héroe: `t =
+   ITEM_DATA[id*9 + 0]` (s8; vía heroID 0x11c5a1 → hero por clase);
+   arma de OTRA clase (t 7..8 con héroe 2; t 4..5 resto) → popup
+   KEY_STR_1979 → 0 (@0x2b8ac-0x2b8f4, case por heroID).
+3. `kind == 4` → gates de skill dual (@0x2b8f4-0x2b958): arma de mano
+   (t 4..5/6..8) exige mySkillLevel[0x42] (o [0x44]) > 0 Y mano derecha
+   equipada ((s16)equipItemInven[+0x13e] >= 0) Y t en rango exigido
+   (4..5 / 6..8 según skill); si no → popup KEY_STR_1979 → 0.
+4. Nivel: `req = (s16)pItem[0x10]`; `req > 0` y `(s16)*(unitIndex[0]
+   + 0x90) < req` → popup KEY_STR_1980 → 0 (@0x2b958-0x2b978).
+5. `heroItemEquipAvailable[ITEM_DATA[id*9 + 0]] == 0` → 1 SIN checks
+   (@0x2b98c beq; byte por tipo de item).
+6. Requisito de stat (@0x2b990-0x2b9ca): `reqStat =
+   (s16)ITEM_OPTION_DATA[id*0x1a + 0]`; `sel = reqStat − 0x19`;
+   si `sel <= 3` (case_uqi @0x2b9a2, tabla @0x2b9a6 = {02,04,06,08}):
+   `stat = (u16)*heroStat[sel]` (heroStr/heroDex/heroVit/heroEne por
+   sel 0..3); `lim = equiplimitvalue(id, sel)` (§3.5); si `stat < lim`
+   → popup KEY_STR_1979 → 0. Item sin reqStat válido → skip.
+   QUIRK: el valor del case_uqi queda en r6 = (u32)(u16)(u8)sel y se
+   pasa como arg1 de equiplimitvalue (= el itemId del §3.5) — 1:1
+   verificado @0x2b9a6-0x2b9bc (lsls/lsrs 32); HIPÓTESIS: la intención
+   era pasar el id del item (r6 se recicla); A/B al portear.
+7. Éxito → 1 (r5=1 @0x2b984, épilogo @0x2b9fe).
+
+Callers: changeWeaponPopupSelect @0x2c976, handlePressButton @0x347e0.
+
+### 4.2 stripItemInven(unit, slot) — ELF 0x5f874 (G 0x6f874) — return 1 casi siempre
+
+Desequipa el record `slot` de equipItemInven y lo mueve al inventario:
+
+1. `slot < 0` → 1 sin hacer nada (@0x5f898 blt; r3=1 @0x5f896).
+2. `id = (s16)equipItemInven[0x6a*slot] < 0` → 1 (@0x5f8ae blt;
+   equipItemInven 0x11e872 vía slot 0x795c0).
+3. `cur = (s8)*currentMainInvenSize (0x123b49)`; `max =
+   (s8)*mainInvenMaxSize (0x123b48)`; `cur >= max` → 1 (@0x5f8c6 bge).
+4. `empty = searchEmptyIdx(mainItemInven (0x123b4a), max)` (@0x5f892
+   bl 0x627ae); `dst = mainItemInven + 0x6a*empty`.
+5. `setItem(dst, 0x6a*slot, (s8)rec[0x12])` (@0x5f8de bl 0x64230) —
+   QUIRK 1:1: el 2º arg es el offset 0x6a*slot, NO el id (queda con el
+   residual de la búsqueda); irrelevante porque el `memcpy(dst, rec,
+   0x6a)` de @0x5f8e8 SOBREESCRIBE el record completo.
+6. `(*currentMainInvenSize)++` (byte) (@0x5f8ee-0x5f8f4).
+7. Refresh visual por slot (case_uqi @0x5f8fa, tabla @0x5f8fe = {07,
+   23, 20, 03, 23, 0b}, sobre slot−1): slot 1 → freeMyHelmet (0x58f28);
+   slot 3 → freeMySword (0x59030); slot 4 → freeMyShield (0x59084);
+   slot 6 → changeArmor+changeRighthand+changeLefthand+changeBoots+
+   changeEtclayer (cadena 0x5f914-0x5f93c, todos con r1=0); slots 2/5
+   → nada. Coincide con el mapping de §3.2/4.3 (3=mano dcha, 4=izda).
+8. `(s16)equipItemInven[0x6a*slot] = −1` (@0x5f94e strh).
+9. `cs = getCharSetType()`; `cs < 0` → return 0 (@0x5f956 blt; ÚNICO
+   camino con 0); si no: `heroCharSet[cs]` (0x11c4f2): changeHead(unit,
+   (s8)[cs*8+2]), changeBody(unit, (s16)[cs*8+4]), changeSetAnim(unit,
+   (s16)[cs*8+0]), `*currentWeaponType (0x7d040) = (u8)
+   getCurrentWeaponType()`, resetMyStat(unit) → return 1.
+
+Callers: wearItem @0x5fb5a/0x5fb78/0x5fbb6/0x5fbea, fcn.000348a0 +0x86.
+
+### 4.3 wearItemWithData(unit, rec, kind) — ELF 0x665e0 (G 0x765e0)
+
+Equipa aplicando datos del record `rec` (0x6a bytes) + tipo de capa:
+
+1. `rec == 0` o `kind < 0` → return sin hacer nada (@0x665e8/0x665ee).
+2. `stripItem(unit, kind)` (@0x665f2 bl 0x5f9b8; libera la capa actual).
+3. `costume = getCostumeImgNo((s16)rec[0])` (@0x665fa bl 0x5991c).
+4. Cambio de capa por kind (case_uqi @0x66606, tabla @0x6660a = {08,
+   32, 2e, 03, 32, 0d}, sobre kind−1): kind 1 → changeHelmet(unit,
+   costume) (0x59844 @0x6661e); kind 3 → changeSword (0x59824 @0x6666a); kind 4 →
+   changeShield (0x597c4 @0x66614); kind 6 → changeArmor (0x59884) +
+   getRighthandCostumeImgNo→changeRighthand (0x5997c→0x598a2) +
+   getLefthandCostumeImgNo→changeLefthand (0x5998c→0x598c0) +
+   getBootsCostumeImgNo→changeBoots (0x5999c→0x598de) +
+   getEtclayerCostumeImgNo→changeEtclayer (0x599ac→0x598fc); kinds 2/5
+   → sin capa. MISMA tabla de slots que §4.2.
+5. `cs = getCharSetType()`; `cs < 0` → return (@0x66672 blt);
+   setHeroCharSetNumber(cs) (@0x66678 bl 0x46cf4, r0 = cs);
+   changeHead(unit, (s8)heroCharSet[cs*8+2]), changeBody(unit,
+   (s16)[+4]), changeSetAnim(unit, (s16)[+0]), `*currentWeaponType =
+   (u8)getCurrentWeaponType()` (@0x666a0-0x666aa; slot 0x7d040),
+   resetMyStat(unit).
+
+QUIRK: a diferencia de §4.2, NO escribe −1 en el record origen (lo
+hacen sus callers: stripItem interno / loadData / wearItem).
+Callers: fcn.000348a0 +0xd2, loadData @0x4ddbc, wearItem @0x5fc6c.
+
+### 4.4 getEquipItemWithEnemyLevel(level, kind, ...) — ELF 0x64a34 (G 0x74a34)
+
+Elige un item equipable aleatorio cuya dificultad caiga en una banda
+derivada del nivel del enemigo (para drops). return (s16) id o 0xffff.
+
+1. Banda base por `tier = level / 10` (@0x64a3e idiv):
+   tier 0 → min = level−2, max = level+3; tier 1 → min = level−2,
+   max = level+4; tier >= 2 → min = level−1 + level/(−40) (= level−1−
+   level/40), max = level+1 + level/8 (@0x64a68-0x64a86, literal).
+2. Refino (@0x64a86-0x64ad8): si (u16)(level−100) <= 9 (level
+   100..109) → min = level, max = level+1+level/8; si no: min > 99 →
+   min −= 100; max > 99 → max −= 100; min < 0 → min = 0 (mvns/asrs
+   @0x64ac2); min > max → (min, max) = (1, 100).
+3. kind == 3 (@0x64ae6): min = level−22, max = level+13; si level > 22
+   y max > 100 → cota doble (r7 = level−122, r6 = level−87, max = 100);
+   si level <= 22 → min = 1, max = level+13. En el resto de kinds:
+   r7 = min, r6 = max.
+4. Clase de item: `cls = (kind == 3) ? 3 : 0` (@0x64b4e-0x64b58: r3 =
+   kind−1 (u8); (u8)(kind−1) > 1 → cls = kind; kind 0/1/2 → 0, kind 3
+   → 3). Coincide con el byte +1 de ITEM_DATA (0 normal, 3 set, §3.1).
+5. Moneda: `r = getRandom(0x64)`; `wflag = (r <= 0x27) ? 1 : 0`
+   (@0x64b60-0x64b76, adcs).
+6. Barrido 1 (@0x64b8c-0x64c22): para id 0..0x363 (868 items), rec =
+   ITEM_DATA + id*9 (slot 0x792e0), opt = ITEM_OPTION_DATA +
+   id*0x1a + 6 (slot 0x795f0): cuenta candidatos si TODO: (a)
+   checkEquipItem((s8)rec[0]) != 0; (b) rec[1] == cls; (c)
+   (s8)rec[2] != −1; (d) getWeaponItemType(id) == wflag; (e)
+   itemLv = (s16)opt[0] cumple (itemLv >= min) y (itemLv <= max o la
+   doble cota de kind 3).
+7. 0 candidatos → return 0xffff (@0x64c28, literal 0xffff @0x64ce8).
+   Si no: `pick = getRandom(count) + 1` (@0x64c2a-0x64c3c); barrido 2
+   idéntico (@0x64c3e-0x64cca, args por pila del caller: contador en
+   [arg_8h], pick en [arg_10h], wflag/cls/opt por referencia) hasta
+   alcanzar el pick-ésimo → return ese id; agotado → 0xffff.
+
+HIPÓTESIS: banda = rango de dificultad de drop; kind = subselección
+(normal vs set) + moneda de tipo de arma; A/B contra el APK.
+Caller: setDropItemForEquip @0x4e422 (que copia a stDropItem 0x1101e4:
+name strncpy 50 desde ITEM_NAME 0xf69ad + id*0x2d @+0x22, dptrs cPtO/
+cOtP @+4/+8, ITEM_DATA[+1] @+0x10, ITEM_OPTION_DATA[id*0x1a+6] @+0x20,
++0x14 = 0x19, +0x18 = 0xf0).
+
+### 4.5 handlePutCouponItemToInven() — ELF 0x1fa28 (G 0x2fa28) — validación pura
+
+Valida canjear el coupon seleccionado del menú cash; NO mueve items:
+
+1. `i = getSelectIndex()` (@0x1fa2a bl 0x28d80); `temp =
+   getCashItemListTempStruct()` (@0x1fa30 bl 0x1fa18); `needed =
+   temp[i]`, `itemId = temp[i+0x1e]`, `coupons = temp[i+0x3c]`
+   (u32 cada uno, stride 4).
+2. `total = getItemTotalCount(mainItemInven (0x123b4a, slot 0x792e8),
+   (s8)*currentMainInvenSize (0x123b49, slot 0x792e4), 0x311)`
+   (@0x1fa60 bl 0x65018) — el coupon es SIEMPRE el id 0x311.
+   getItemTotalCount(arr, max, id): suma (s16)rec[2] de los records
+   con (s16)rec[0] == id.
+3. `total <= 0` → popup "쿠폰이 하나도 없네요~" @0x75168 → return 0.
+4. `total < coupons` → `pct = total*100/coupons` (@0x1fa82 idiv);
+   sprintf(tmpBuffer (0x10675c, slot 0x7922c), pct <= 0x31 ?
+   "쿠폰이 %d장이나 모자라네요~" @0x75183 : "쿠폰 %d장만 더 있으면
+   되겠네요~" @0x751a4, coupons − total) → popup → return 0.
+5. `checkFullInven((s16)needed, (s16)itemId) != 2` → popup
+   KEY_STR_2001 @0x751da → return 0; `== 2` → return 1 (sin consumo).
+
+HIPÓTESIS: el consumo de coupons y la entrega del item los hace el
+caller (gameMenuPaint +0xbee) tras el return 1; A/B al portear.
+
+## 5. PENDIENTES
 
 1. u171: callers de addGem (0x49cd0) — grep en pdc al portear.
 2. u171: HIPÓTESIS §1.5 (rol de "shareGData": espejo anti-tamper vs
@@ -325,4 +483,10 @@ Callers: crystalExtractSelect @0x2b756, crystalEquipPopupSelect
    — comprobar callers al portear (ninguno distingue hoy).
 8. u173: confirmar callers de setItemSelectIndex (0x282f8) con capstone
    al portear (pdc lista 5 xrefs de popups de selección de item).
+9. u174: HIPÓTESIS §4.1 paso 6 (r6 reciclado como arg1 de
+   equiplimitvalue en checkWearItem) — A/B contra el APK al portear.
+10. u174: HIPÓTESIS §4.4 (banda de drop; kind 3 doble cota) y §4.5
+    (consumo del coupon en el caller gameMenuPaint +0xbee) — A/B.
+11. u174: QUIRK §4.2 setItem(dst, 0x6a*slot, ...) tapado por memcpy —
+    mantener 1:1 en el port y anotarlo.
 

@@ -129,7 +129,6 @@ static unsigned char g_z_b10fee0;          /* 0x10fee0 (paso 7: 0xff) */
 static unsigned char g_z_b106731;          /* 0x106731 (paso 7: 0xff) */
 static unsigned int g_z_frame_budget;      /* 0x7d01c (paso 8: 0x3840/0x4650) */
 static unsigned char g_z_budget_alt;       /* 0x1062e8 */
-static short g_z_p106744;                  /* 0x106744 (1->2; ==2 spawn) */
 static short g_z_p110a1c;                  /* 0x110a1c (== cur) */
 static unsigned char g_z_p110a12;          /* 0x110a12 (== 0) */
 static short g_z_p110a1a;                  /* 0x110a1a (tx del spawn) */
@@ -2021,7 +2020,7 @@ static void zone_env_wire(void)
     z->b_106731 = &g_z_b106731;           /* 0x106731 */
     z->frame_budget = &g_z_frame_budget;  /* 0x7d01c */
     z->budget_alt = &g_z_budget_alt;      /* 0x1062e8 */
-    z->p_106744 = &g_z_p106744;           /* 0x106744 */
+    z->p_110a16 = (short *)&g_z_110a16;   /* REWIRE u264: el binario resuelve este par via GOT 0x7953c -> 0x110a16 (pigMapStatus, dynsym), NO 0x106744 = gameSleepTime (evidencia: ldr @0x55a3e -> pool 0x55c98 = 0xfffff688 -> slot 0x7953c; contract_loop §1) */
     z->p_110a1c = &g_z_p110a1c;           /* 0x110a1c */
     z->p_110a12 = &g_z_p110a12;           /* 0x110a12 */
     z->p_110a1a = &g_z_p110a1a;           /* 0x110a1a */

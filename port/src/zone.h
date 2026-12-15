@@ -143,7 +143,7 @@ typedef struct ZoneEnv {
     const unsigned char *budget_alt;     /* 0x1062e8 (slot 0x79308): !=0 -> 0x4650 */
 
     /* bloque de spawn del paso 8 (0x55a3e..0x55ae2) */
-    short *p_106744;                     /* 0x106744 (slot 0x7933c): 1 -> 2, ==2 habilita */
+    short *p_110a16;                     /* REWIRE u264: 0x110a16 pigMapStatus (GOT 0x7953c): 1 -> 2, ==2 habilita */
     const short *p_110a1c;               /* 0x110a1c (slot 0x798cc): == cur */
     const unsigned char *p_110a12;       /* 0x110a12 (slot 0x798d8): == 0 */
     const short *p_110a1a;               /* 0x110a1a (slot 0x798d0): tx del dropUnit */

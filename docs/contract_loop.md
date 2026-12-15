@@ -52,10 +52,14 @@ leyendo su word (v2o: 2º LOAD 0x790c4..0x1062d4 → file off = vaddr − 0x1000
   (pigMapStatus/charIdx Select, dynsym) — NO 0x106744. 0x106744 es
   `gameSleepTime` y su escritor verificado es setGameSpeed. Fila corregida in
   situ en globals.md.
-- **IMPACTO EN EL PORT (PREGUNTA al COORD)**: `port/src/zone.c:268-275` replica
-  el bloque 1→2 / ==2 sobre `z->p_106744`, y `rayapp.c:2024` lo cablea a la
-  dirección 0x106744 — el binario usa 0x110a16. Wiring a corregir en rayapp.c
-  (COORD): apuntar ese par al almacen de 0x110a16.
+- **IMPACTO EN EL PORT (RESUELTO — ORDEN rayapp.c-106744)**: `port/src/zone.c`
+  replica el bloque 1→2 / ==2 sobre el par, y `rayapp.c` lo cableaba a la
+  dirección 0x106744 — el binario usa 0x110a16. REWIRE u264: campo renombrado
+  a `p_110a16` (zone.h/zone.c) y wiring `z->p_110a16 = (short*)&g_z_110a16`
+  en rayapp.c (storage compartido con el env de eventtime `g_ztenv`, igual
+  que el binario: updateEventPlayTime escribe *(u16*)*(GOT 0x7953c)).
+  Verificación: make all sin warnings + zone_test 20 OK + bootconfirm 7/7 +
+  bootload 4/4.
 - Callers: `loadOption` bl @0x4f13e (tras leer el byte de opciones; rama
   `cmp r0, #0; ble` — solo aplica si el valor leído > 0). Handlers de menú vía
   tabla (ver `docs/fase0_gamemenupaint_jt.md`).

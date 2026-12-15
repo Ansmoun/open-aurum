@@ -4,6 +4,20 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u264 (2026-12-15, sesion 3)
+
+- REWIRE rayapp.c-106744 (ORDEN del COORD 19:45Z, ACK enviado): el par
+  1->2 / ==2 del loader (zone.c 0x55a44..0x55a6c) estaba cableado al
+  storage de 0x106744 (= gameSleepTime) en vez de 0x110a16 (pigMapStatus).
+  Cambios: campo p_106744 -> p_110a16 (zone.h/zone.c, 3 usos), wiring
+  z->p_110a16 = (short*)&g_z_110a16 en rayapp.c:2023 con la evidencia GOT
+  0x7953c citada en el commit (ldr @0x55a3e -> pool 0x55c98 = 0xfffff688),
+  static g_z_p106744 eliminado, zone_golden.c actualizado. Storage ahora
+  compartido con g_ztenv (eventtime), como el binario. Verificación: make
+  all SIN warnings + zone_test 20 OK + bootconfirm 7/7 + bootload 4/4
+  (raylib ausente en sandbox: build/rayapp no compilable aquí, línea
+  trivial).
+
 ## u263 (2026-12-15, sesion 3)
 
 - handleItemInvenPopup 0x3e4ac (TOTAL FALTANTE 14 -> 13): re-verificación

@@ -185,7 +185,7 @@ static void env_init(void)
     env.b_106731 = &v_b106731;
     env.frame_budget = &v_budget;
     env.budget_alt = &v_budgetalt;
-    env.p_106744 = &v_p106744;
+    env.p_110a16 = &v_p106744;   /* REWIRE u264: storage comun con rayapp (0x110a16) */
     env.p_110a1c = &v_p110a1c;
     env.p_110a12 = &v_p110a12;
     env.p_110a1a = &v_p110a1a;

@@ -265,14 +265,14 @@ void zone_step(ZoneEnv *z)
                     z->hooks.put_event(z, 2, 0x1a, 0, 0);
             }
         }
-        if (*z->p_106744 == 1) {          /* ldrsh; cmp #1 @0x55a44..48 */
-            *z->p_106744 = 2;             /* movs r4,#2; strh @0x55a4a..50 */
+        if (*z->p_110a16 == 1) {          /* ldrsh; cmp #1 @0x55a44..48 */
+            *z->p_110a16 = 2;             /* movs r4,#2; strh @0x55a4a..50 */
             if (z->hooks.start_event_play_time) /* 0x96<<3 = 0x4b0 @0x55a4c..52 */
                 z->hooks.start_event_play_time(z, 0x4b0);
             if (z->hooks.put_event)       /* putEvent(ev,2,0x1c,0,0) @0x55a56..62 */
                 z->hooks.put_event(z, 2, 0x1c, 0, 0);
         }
-        if (*z->p_106744 == 2) {          /* ldrsh; cmp #2 @0x55a68..6c */
+        if (*z->p_110a16 == 2) {          /* ldrsh; cmp #2 @0x55a68..6c */
             int cur = (int)(short)*z->cur;
             if (md_s16(z, cur, 0x16) == 5) { /* cmp #5 @0x55a80 */
                 if (*z->p_110a1c == cur) { /* ldrsh; cmp r0,r1 @0x55a8c */

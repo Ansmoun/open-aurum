@@ -297,3 +297,13 @@ Verificación del rebase (números):
 - Siguiente: objetivos propios (más caracterización / deuda técnica de
   la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
   REPORTE en el cuartel.
+- **U-F0.50**: REVISIÓN de §33 (GL_DrawTextureEX 0x6d288) — tablas de
+  salto resueltas con fórmula exacta de case_uhi/case_uqi; blend §36.7
+  CERRADO (argA: 0 blanco/1,4,5 color GL/6,7 aditivo transitorio/2,3
+  pipelines COMBINE multi-unidad; caller restaura blend). CORRECCIONES:
+  quirk img+0x1a ELIMINADO (era tabla case_uqi @0x6d778), UVs orden
+  correcto, env colors en .bss 0x11A07C/0x11A08C. 2 HIPÓTESIS nuevas
+  (escritor .bss; unit0 heredada). — §36.8.
+- Siguiente: objetivos propios (más caracterización / deuda técnica de
+  la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
+  REPORTE en el cuartel.

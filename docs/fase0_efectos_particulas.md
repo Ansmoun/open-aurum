@@ -3041,3 +3041,155 @@ SÍ tienen el bloque.
 α<1; la tabla de pools 0x6db94/98 (DrawSubImage) y 0x6de3c/40 (EX)
 sigue válida; se añade la rama α≥1.0 (lits @0x6db94/98 también la
 cubren: 0x6db94=0x302, 0x6db98=0x303, con GL_ONE inline por movs r0,#1).
+
+## 36.8 Profundizado [C04] (2026-12-15, tarde, BRAVO, rev. 40) — U-F0.50: REVISIÓN de §33 GL_DrawTextureEX 0x6d288 — blend §36.7 verificado + CORRECCIONES (tabla flip, UVs, env colors .bss)
+
+Pregunta que motiva (seguimiento de §36.7): EX no tiene bloque
+fcmpge(m_fAlpha,1.0)+glBlendFunc propio (censo 0 hits) — ¿cómo gestiona
+el blending? Respuesta insn-a-insn re-trazando toda la función
+(0x6d288..0x6d930, 523 insns confirmadas) y resolviendo AMBAS tablas de
+salto con la fórmula exacta de los trampolines:
+
+- **case_uhi 0x6e9a4**: destino = (lr tras bl, alineado &~1) + halfword·2.
+- **case_uqi 0x6e990**: destino = (lr tras bl, alineado &~1) + byte·2.
+
+### 36.8.1 Switch 1 (argA) — modo de color/mezcla, tabla @0x6d36c (CORRECCIÓN a §33.3)
+
+`bl 0x6e9a4` @0x6d368 → lr = 0x6d36c, tabla @0x6d36c =
+`f6 01 99 01 08 00 77 00 99 01 99 01 f2 01 f2 01` (halfwords). Destinos:
+
+| argA | dest | configuración |
+|---|---|---|
+| 0 | 0x6d758 | **blanco**: glColor4f(1.0, 1.0, 1.0, m_fAlpha) (GOT−0x40→0x1ec1bc). SIN glBlendFunc: hereda el estado del caller |
+| 1/4/5 | 0x6d69e | **color GL vigente**: r0..r3 = [GOT−0x4c/−0x48/−0x44/−0x40] = m_fRed/m_fGreen/m_fBlue/m_fAlpha (0x79e68/6c/70/74 → 0x1ec1b8/b4/b0/bc) → glColor4f (tail 0x6d766) |
+| 6/7 | 0x6d750 | **aditivo forzado**: glBlendFunc(GL_SRC_ALPHA 0x302 lit@0x6d934, GL_ONE inline) y cae al caso 0 (blanco×α) |
+| 2 | 0x6d37c | **COMBINE 2 unidades** (ver 36.8.2) |
+| 3 | 0x6d45a | **COMBINE 4 unidades** (ver 36.8.3) |
+| >7 | 0x6d364→0x6d76a | sin config extra |
+
+Respuesta a la pregunta de blend: EX modula SIEMPRE por glColor4f
+(blanco×α o color GL) o por glTexEnvfv(GL_TEXTURE_ENV_COLOR) en los
+modos COMBINE; el ÚNICO glBlendFunc que emite es el aditivo de 6/7, y
+NO lo restaura (la cola 0x6d8ca.. sólo desactiva client states y
+unidades). El reset lo hace el CALLER: GL_DrawSubImageEX 0x6dd00, tras
+`bl 0x6d288` @0x6ddd4, ejecuta glDisable(GL_BLEND 0xbe2/GL_TEXTURE_2D)
+→ glPopMatrix → glColor4f(restore) → SetAlpha(0xff) 0x6cda0 →
+SetRotate(0) 0x6cea8 → SetScale(1.0f) 0x6ce88 → SetFlipType(0) 0x6cec8
+→ **glBlendFunc(0x302, 0x303)** @0x6de20. Mismo patrón de cola que la
+familia §36.3. → §36.7 queda COMPLETO: la regla de 3 ramas vale para
+la familia DrawSubImage/DrawTexture/DrawSubImageEX/DrawShadowImage, y
+EX añade la vía argA (0/1/4/5 heredan, 6/7 fuerzan aditivo transitorio,
+2/3 COMBINE).
+
+### 36.8.2 argA=2 — pipeline COMBINE de 2 unidades (0x6d37c..0x6d458)
+
+1. Copia 4 words de **0x11A07C (.bss)** → sp+0x40 (ADRs: lit 0xa6f6
+   @0x6d6c8 + pc 0x6d386). NO es pool de literales (CORRECCIÓN §33.3:
+   "tabla de 7 words del pool" → son 4 floats de .bss, rellenados en
+   runtime; el escritor NO se localiza por ADR ni literal — HIPÓTESIS:
+   init genérico por tabla, a localizar en lane RENDER/INIT).
+2. Unidad activa (unit0): glTexEnvi(0x2300, GL_TEXTURE_ENV_MODE
+   0x2200, **GL_COMBINE 0x8570**); COMBINE_RGB 0x8571 = **GL_INTERPOLATE
+   0x8575**; SRC0_RGB 0x8580 = GL_TEXTURE 0x1702; SRC1_RGB 0x8581 =
+   GL_CONSTANT 0x8576; SRC2_RGB 0x8582 = GL_CONSTANT; COMBINE_ALPHA
+   0x8572 = **GL_REPLACE 0x1e01**; SRC0_ALPHA 0x8588 = GL_TEXTURE;
+   glTexEnvfv(0x2300, GL_TEXTURE_ENV_COLOR 0x2201, sp+0x40).
+   (Constantes verificadas contra cabecera GL del entorno x11root.)
+3. glActiveTexture(**GL_TEXTURE1 0x84c1**); glEnable(GL_TEXTURE_2D);
+   glBindTexture(GL_TEXTURE_2D, img[0]) — img en unit1; unit0 SIN bind
+   propio (usa el que dejara el caller — HIPÓTESIS).
+4. Unit1: COMBINE; COMBINE_RGB = **GL_DOT3_RGB 0x86ae**; SRC0_RGB =
+   **GL_PREVIOUS 0x8578**; SRC1_RGB = **GL_PRIMARY_COLOR 0x8577**;
+   COMBINE_ALPHA = GL_REPLACE; SRC0_ALPHA = GL_PREVIOUS.
+5. glColor4f(**0.646, 0.794, 0.557, 0.5**) (lits 0x3f256042/0x3f4b4396/
+   0x3f0e978d @0x6d710/14/18 + 0.5f inline) = color primario fijo que
+   consume el DOT3 (SRC1).
+
+### 36.8.3 argA=3 — pipeline COMBINE de 4 unidades (0x6d45a..0x6d69c)
+
+Tres arrays de env-color: A = 4 words de 0x11A07C → sp+0x20; B = 4
+words de **0x11A08C (.bss)** → sp+0x30 (ADR lit 0xa616 + pc 0x6d466);
+C = [0.0, 0.0, 0.0, 1.0] montado inline en sp+0x40 (@0x6d486..0x6d498).
+
+1. Unit0: idéntico al paso 2 de argA=2 (INTERPOLATE TEXTURE×CONSTANT,
+   α REPLACE/TEXTURE), glTexEnvfv(..., A).
+2. AT(GL_TEXTURE1) + glEnable + glBindTexture(img); unit1: COMBINE,
+   COMBINE_RGB = DOT3_RGB (SRC0=PREVIOUS, SRC1=PRIMARY_COLOR),
+   COMBINE_ALPHA = REPLACE, SRC0_ALPHA = PREVIOUS.
+3. glColor4f(0.646, 0.794, 0.557, **0.5**).
+4. AT(**GL_TEXTURE2 0x84c2**) + enable + bind(img); unit2: COMBINE;
+   COMBINE_RGB = **GL_MODULATE 0x2100**; COMBINE_ALPHA = REPLACE;
+   glTexEnvfv(..., B); SRC0_RGB = GL_CONSTANT (OPERAND0_RGB 0x8590 =
+   GL_SRC_COLOR 0x300); SRC0_ALPHA = PREVIOUS (OPERAND0_ALPHA 0x8598 =
+   GL_SRC_ALPHA 0x302); SRC1_RGB = PREVIOUS (OPERAND1_RGB 0x8591 =
+   GL_SRC_COLOR).
+5. AT(**GL_TEXTURE3 0x84c3**) + enable + bind(img); unit3: COMBINE;
+   COMBINE_RGB = **GL_INTERPOLATE**; COMBINE_ALPHA = REPLACE;
+   glTexEnvfv(..., **C**); SRC0_RGB = TEXTURE (op SRC_COLOR);
+   SRC0_ALPHA = PREVIOUS (op SRC_ALPHA); SRC1_RGB = PREVIOUS (op
+   SRC_COLOR); SRC2_RGB = GL_CONSTANT (OPERAND2_RGB 0x8592 =
+   GL_ONE_MINUS_SRC_ALPHA 0x303).
+
+img queda enlazada en unidades 1, 2 y 3. La unidad 0 sigue sin bind
+propio (HIPÓTESIS: textura heredada del caller, consumida por el
+INTERPOLATE unit0 vía SRC0=TEXTURE).
+
+### 36.8.4 Cola común y limpieza por argA (0x6d8ca..0x6d930) — §33.5 CONFIRMADA con detalle
+
+glDrawArrays(GL_TRIANGLE_STRIP 5, 0, 4) @0x6d8d0 →
+glDisableClientState(0x8074) + (0x8078) → limpieza por argA:
+- 0/4/5/6/7: nada más.
+- 1: glTexEnvi(0x2300, 0x2200, GL_MODULATE 0x2100) @0x6d92a.
+- 2: AT(GL_TEXTURE1) + glDisable(GL_TEXTURE_2D) + AT(**GL_TEXTURE0**
+  0x84c0 lit@0x6d964) + glTexEnvi(..., GL_MODULATE).
+- 3: AT(T1)+Disable, AT(T2)+Disable, AT(T3)+Disable, AT(GL_TEXTURE0),
+  glTexEnvi(..., GL_MODULATE).
+
+### 36.8.5 Switch 2 (flip) — tabla @0x6d778 (CORRECCIÓN MAYOR a §33.4/§34.4)
+
+`bl 0x6e990` @0x6d774 → lr = 0x6d778, tabla @0x6d778..0x6d77f =
+`04 13 22 31 44 58 6e 8b` (8 bytes). Destinos (todos código válido):
+
+| flip | dest | transformación (dx = w·escala·0.5, dy = h·escala·0.5 = [sp+8]) |
+|---|---|---|
+| 0 | 0x6d780 | glTranslatef(x+dx, y+dy, 0) |
+| 1 | 0x6d79e | glTranslatef(x+dx, y+dy, 0); glRotatef(180, 0, 1, 0) |
+| 2 | 0x6d7bc | glTranslatef(x+dx, y+dy, 0); glRotatef(180, 1, 0, 0) |
+| 3 | 0x6d7da | glTranslatef(x+dy, y+dy−dx, 0); glRotatef(90, 0, 0, −1) |
+| 4 | 0x6d800 | glTranslatef(x+dx, y+dy, 0); glRotatef(180, 0, 0, 1) |
+| 5 | 0x6d828 | glTranslatef(x+dy, y+dy−dx, 0); glRotatef(270, 0, 0, −1) |
+| 6 | 0x6d854 | ídem flip 5; + glRotatef(180, 0, 1, 0) (cae @0x6d882) |
+| 7 | 0x6d88e | ídem flip 5; + glRotatef(180, 1, 0, 0) (cae @0x6d8bc) |
+
+Ángulos por literal: 90.0 = 0x42b40000 @0x6d93c, 180.0 = 0x43340000
+@0x6d940, 270.0 = 0x43870000 @0x6d944; eje −1.0 = 0xbf800000 @0x6d948;
+1.0 inline (movs 0xfe; lsls 0x16). fadd 0x6f388 / fsub 0x6f384;
+x=[sp+0], y=[sp+4], dy=[sp+8].
+
+**CORRECCIÓN §33.4/§34.4**: el supuesto `ldrh r6,[r5,#0x1a]` @0x6d77e
+NO ES CÓDIGO: son los bytes 6-7 (0x6e, 0x8b) de la tabla case_uqi
+(decodificación errónea por arrancar capstone dentro de la tabla). Los
+8 destinos caen en código válido y flip 0 = fadd(x,dx)/fadd(y,dy) sin
+ninguna lectura del struct imagen. La conclusión de §34.4 "el struct
+imagen NO tiene campo +0x1a" sigue en pie (ahora sin NINGÚN lector);
+el quirk y su HIPÓTESIS de escritor quedan ELIMINADOS (el fuente
+simplemente sumaba dy). §25.3 sin cambios.
+
+### 36.8.6 UVs (CORRECCIÓN a §33.2)
+
+Stores @0x6d30e..0x6d320: [sp+0x50]=u0, [sp+0x54]=v0, [sp+0x58]=u1,
+[sp+0x5c]=v0, [sp+0x60]=u0, [sp+0x64]=v1, [sp+0x68]=u1, [sp+0x6c]=v1 →
+array secuencial **(u0,v0),(u1,v0),(u0,v1),(u1,v1)** contra vértices
+(−dx,−dy),(+dx,−dy),(−dx,+dy),(+dx,+dy) = mapeo rectangular directo
+TL/TR/BL/BR (§33.2 listaba el orden invertido en v).
+
+### 36.8.7 Estado U-F0.50
+
+§33 REVISADA y quedan DOS hipótesis nuevas anotadas COMO tal: (a)
+escritor runtime de 0x11A07C/0x11A08C (.bss, env colors de los modos
+2/3); (b) textura de unit0 en modos 2/3 heredada del caller. Cadena
+caller única confirmada por barrido bl: GRP_DrawImageEX 0x69736 →
+GL_DrawImageEX 0x6de50 → GL_DrawSubImageEX 0x6dd00 → **0x6d288**
+(único caller @0x6ddd4). Helper de conversión t[4]/t[8]:
+__aeabi_ui2f 0x6f518 (variante junto a i2f 0x6f520). Carril
+EFECTOS/PARTÍCULAS: §1-§36.8 sin hipótesis abiertas propias.

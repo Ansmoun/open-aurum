@@ -567,3 +567,20 @@ EOF
   GL_DrawShadowImage (idéntico): α≥1.0 → (GL_ONE, 0x303) con prioridad
   sobre el flag; aditivo sólo con α<1. GL_DrawImage/GRP_DrawImage sin
   bloque propio (heredan). §35.4 refinado, no invalidado.
+
+## Rev. 2026-12-15 (tarde 40, [C04]) — U-F0.50: REVISIÓN de §33 GL_DrawTextureEX — blend §36.7 cerrado + correcciones tablas/UVs
+
+- U-F0.50 (BRAVO): §36.8 — re-traza completa de EX 0x6d288 resolviendo
+  las DOS tablas de salto con la fórmula exacta de case_uhi/case_uqi.
+  Blend §36.7 COMPLETO: argA 0=blanco×α (hereda), 1/4/5=color GL,
+  6/7=aditivo forzado (transitorio: la cola de DrawSubImageEX 0x6dd00
+  restaura glBlendFunc(0x302,0x303) @0x6de20), 2=COMBINE 2 unidades
+  (INTERPOLATE unit0 + DOT3 unit1, color primario fijo 0.646/0.794/
+  0.557/0.5), 3=COMBINE 4 unidades (units 0-3, img en 1/2/3, env colors
+  en .bss 0x11A07C/0x11A08C + [0,0,0,1] inline). CORRECCIONES: (1)
+  flip-table @0x6d778 — el "ldrh img+0x1a" de §33.4/§34.4 era bytes de
+  la tabla, quirk ELIMINADO (flip0 = T(x+dx,y+dy)); rotaciones 90/180/
+  270 documentadas para flips 1-7; (2) UVs (u0,v0),(u1,v0),(u0,v1),
+  (u1,v1); (3) env colors de §33.3 venían de .bss, no de pool.
+  HIPÓTESIS nuevas: escritor runtime de 0x11A07C/0x11A08C; textura
+  unit0 heredada del caller (modos 2/3).

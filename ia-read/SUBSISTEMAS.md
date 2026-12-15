@@ -34,7 +34,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 1 | 0 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **143** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **142** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -724,14 +724,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x261a8 | 0x361a8 | `startEventPlayTime` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
 | 0x2771c | 0x3771c | `updateEventPlayTime` | PORTADA | eventtime.c, eventtime.h |
 
-### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 1, entendidas sin port 11)
+### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 0, entendidas sin port 11)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x60d04 | 0x70d04 | `cOtP` | PORTADA | camera.c, camera.h, drop.c … |
 | 0x60d10 | 0x70d10 | `cPtO` | PORTADA | camera.c, camera.h, combat.c … |
 | 0x47364 | 0x57364 | `checkGatePos` | ENTENDIDO | contract_map §7.8 (u204: si el héroe está sobre capa3==0xC8 (portal) o en celda no transitable, lo empuja a la celda adyacente libre no-portal según tabla gate-ids u32 @0x7785c {2,3,1} → pares (s8 dx,dy) @0x7d8d2: (0,-1)/(1,0)/(-1,0) en ese orden; unit[+0x92/94] = cOtP(nx/ny) + setUnitDirection(unit, getMiniDirectionOld(gateId)); QUIRK 4ª entrada 0x07050301 fuera del .so; caller único setAllUnitPosition @0x4754e) | — |
-| 0x55204 | 0x65204 | `checkMoreFieldSpawn` | FALTANTE | hook zone.h + call-site zone.c; cuerpo sin port (wiring NULL en rayapp.c) |
+| 0x55204 | 0x65204 | `checkMoreFieldSpawn` | ENTENDIDO | contract_map §7.15 (u210) |
 | 0x2452c | 0x3452c | `checkNextFieldMovePos` | PORTADA | move.c, move.h |
 | 0x2447c | 0x3447c | `checkNpcBox` | PORTADA | event.c, event.h, questmenu.c |
 | 0x2369c | 0x3369c | `checkPositionMove` | PORTADA | map.c, move.c, move.h |

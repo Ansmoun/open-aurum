@@ -193,8 +193,26 @@ sin conflicto de contenido). Unidades cerradas:
   Pendiente nuevo §8: useSlot 0x4f450 y byte 0x10ea60 (QUICKSLOTS).
   SUBSISTEMAS MAPA faltantes 5 -> 1 (TOTAL FALTANTE 147 -> 143).
 
-Siguiente: FALTANTES puros por tamaño (MAPA restante 1: checkMoreFieldSpawn
-0x55204; EVENTOS 17; ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10).
+- u210 checkMoreFieldSpawn 0x55204 — contract_map §7.15, CERRADO 1:1:
+  spawner del modo campo + condición de VICTORIA. Cooldown 0x7d03b
+  (tick 120 -> putEvent(fieldMap,2,0xa) y reset 0xff/0xff); gate
+  (s16)*(0xbe2d6 + 0x24*currentFieldMap) == 6 -> PATH A (drop de items
+  alrededor del líder con setDropItem + regen de unidades 0x112
+  [+0x1c] += [+0x20]/0xa cada 100 ticks); búsqueda de record 0xE B en
+  tabla 0xb94e0 (594 records) por (fieldSpawnId-0xa, X=*(0x10fdc0)):
+  SIN MATCH -> setGameStatusGamePlaying(0x11) + setPopupInfo("YOU WIN"
+  @0x771cc) + checkDefenseMode (FIN DE MODO CAMPO); CON MATCH ->
+  spawn loop con addNewUnit 0x46df8 + dropUnit 0x238cc +
+  setUnitStatus(unit,0xa) + countdowns en fieldMap+0x523a/3c/3e/40/42;
+  tail: closeUnitBetween(obj, unidad) <= 9999 -> countdown 0x10ff9a--;
+  < 0 -> spawnMonster(obj, rec[2], rand%rec[2]+3) y reset 180.
+  NUEVAS globals: *(0x110020) obj campo, *(0x1119fc) array units stride
+  0x1E0, tabla records mapa 0xbe2d6 (0x24 B), tabla spawn 0xb94e0
+  (0xE B). SUBSISTEMAS MAPA faltantes 1 -> 0 (TOTAL FALTANTE 143 ->
+  142). MAPA: 0 FALTANTES — subsistema cerrado.
+
+Siguiente: EVENTOS 17 (subsistema FALTANTE más grande); ITEMS 14;
+INPUT/LOOP 13; QUICKSLOTS 10.
 
 ---
 

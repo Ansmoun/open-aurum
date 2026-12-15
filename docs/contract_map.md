@@ -793,6 +793,87 @@ la key global *(int*)0x1066f4 (slot 0x79258). DATOS CLAVE (cruce con u204):
   bit24/25 + quickslot << 26): semántica exacta de sus argumentos y del
   byte 0x10ea60 (selección de quickslot) — pertenece a QUICKSLOTS,
   cruzar con su contract cuando se abra.
+
+### 7.15 checkMoreFieldSpawn 0x55204 (u210, 2026-12-15 sesión 2)
+
+Spawner del modo campo (unidades enemigas periódicas alrededor del
+líder + condición de VICTORIA). 0x514 B, trazado completo.
+
+Globales (slots resueltos): byte A = *(u8*)0x110a1f (slot 0x79398);
+cooldown = *(u8*)0x7d03b (slot 0x79bbc, writable); fieldSpawnId =
+(s8)*(u8*)0x110a1e (slot 0x79598); tabla de records de mapa 0x24 B =
+0xbe2d6 (slot 0x79508, indexada por currentFieldMap*0x24); gate ptr =
+*(0x111818) (slot 0x794c4, byte +1); tick = (s16)*(0x10fdc2) (slot
+0x79b94); X = (s16)*(0x10fdc0) (slot 0x79a80); tabla de spawn records
+0xE B = 0xb94e0 (slot 0x795a0); P4 = 0x10fdbc, P3 = 0x10fdbe, P5 =
+0x10fdba; units base = *(0x1119fc) stride 0x1E0 (slot 0x7935c); obj
+campo = *(0x110020) (slot 0x79984); countdown = (s16)*(0x10ff9a) (slot
+0x79988); dirTable = 0x7d8c0 (slot 0x798d8, u158); canvas = *(0x1ea100)
+(slot 0x79250).
+
+- **Entry 0x55204**: si (s8)byteA == -1 → main; si no → cooldown
+  @0x55218: si (s8)cooldown < 0 → return; cooldown = (u8)(cooldown+1);
+  si (s8)cooldown > 0x78 (120) → `putEvent 0x245dc(fieldMap *(0x79420),
+  2, 0xa, [sp]=0)` + byteA = 0xff + cooldown = 0xff; return.
+- **Main 0x5524e**: rec = base 0xbe2d6 + 0x24*currentFieldMap; si
+  (s16)rec[6]... ldrsh[r2 + 0x24*cfm] == 6 → PATH A @0x5526a; si no →
+  PATH B @0x5562e.
+- **PATH A (rec == 6)**: gate: si (s8)*(0x111818)[+1] != 0 → return.
+  Si (s16)*(0x10fdc2) (tick) != 0 → @0x55360 (tick++ y evalúa umbral).
+  Segundo gate: si (s16)*(0x79a80 ptr) <= 0 → @0x55360; si no, bucle de
+  unidades @0x55294: recorre array en *(0x11181c) desde base+0x140,
+  paso 4 B (punteros), hasta (s8)*(0x111818)[+2] unidades: unidad con
+  (s16)[+2] == 0x112 →
+  [+0x1c] += [+0x20]/0xa (regen), clamp a [+0x20]; luego
+  n = getRandom(3)+3 efectos @0x552d6: for: r0 = getRandom(fieldSpawnId
+  - 0xa); dir = (s8)dirTable[unit[0x97]*2] / (s8)[+1]; setDropItem
+  0x4e6ec(fieldMap, rand+0x300, unit[0x92]+0x5a*dirX,
+  unit[0x94]+0x5a*dirY, [sp]=1) (drop alrededor del líder); play(0x1f,
+  0). Tras el bloque: tick++ @0x55360; si (s16)tick <= 0x63 (99) →
+  return; si no continúa.
+- **Búsqueda de record 0x55376**: X = (s16)*(0x10fdc0); clave =
+  fieldSpawnId - 0xa; escanea records 0xE B en 0xb94e0 (hasta offset
+  0x1324 = 594 records): match si rec[0] == clave && rec[2] == X.
+  SIN MATCH → **VICTORIA** @0x556aa: setGameStatusGamePlaying(0x11)
+  0x4a8c4 + setPopupInfo 0x2b334(0, -1, "YOU WIN" @0x771cc, color
+  0xfff9d7, [sp]=-1, [sp+4]=1) + *(u16*)0x10fdc0 = (u16)*(0x10fdba) +
+  checkDefenseMode 0x53bb4. CON MATCH: *(0x10fdbe) = rec[0xc];
+  tick(0x10fdc2) = 0; *(0x10fdc0) = X+1; *(0x10fdbc) = 0x50;
+  play(0x18, 0). per-row: si rec[6]+rec[0xa] > 1 → (s8)fieldMap[0x5238]
+  / (rec[6]+rec[0xa]) (__divsi3; fieldMap + 0x5238 = contador de spawns
+  del mapa), si no 0.
+- **PATH A bucle de spawn 0x55412..0x554ce**: para i = 0..
+  (s8)fieldMap[0x5238], j = 0x5242-área step 0xa: t =
+  (s16)fieldMap[j+0x5242]; si 0 → next; si per-row > 0 y i % per-row !=
+  0 (__aeabi_idivmod) → next; si t == 1: si rec[4] > 0 → unit =
+  addNewUnit 0x46df8(rec[8]), rec[4]--; si t != 1: si rec[6] > 0 →
+  unit = addNewUnit(rec[4]), rec[6]-- (ojo: rec[6] es el campo tipo==6
+  del gate — ver QUIRK); si unit: dropUnit 0x238cc(fieldMap,
+  fieldMap[j+0x523a], fieldMap[j+0x523c], (s8)unit[0], [sp]=1) +
+  setUnitStatus 0x58df0(unit, 0xa) + fieldMap[j+0x5240] = (s8)unit[0].
+- **PATH B (rec != 6)** @0x5562e: [sp+0x1c] = fieldMap ptr; bucle i =
+  0..(s8)fieldMap[0x5238], j step 0xa @0x55524: t =
+  (s16)fieldMap[j+0x5242]; si 0 → next; cnt = (s16)fieldMap[j+0x523e];
+  si cnt < 0 → timeout @0x555ea; si --cnt != 0 → store y next; al llegar
+  a 0: si t == 1 → unit = addNewUnit((s16)[0xbe2d6 + 2*(0x12*
+  getRandom((s16)currentFieldMap) + getRandom + 1)]) (tipo aleatorio del
+  bloque del mapa); si no → unit = addNewUnit((s16)rec[6]); fieldMap
+  [j+0x5242] = 0; si unit: dropUnit(fieldMap, fieldMap[j+0x523a],
+  fieldMap[j+0x523c], (s8)unit[0], 1) + setUnitStatus(unit, 0xa) +
+  fieldMap[j+0x5240] = (s8)unit[0]. TIMEOUT @0x555ea: id =
+  (s16)fieldMap[j+0x5240]; si >= 0: u = *(0x1119fc) + 0x1E0*id; si
+  (s8)u[0x96] == 4 → fieldMap[j+0x5240] = rec[0x14] (re-armar).
+  QUIRK (trazado): en PATH B los slots [sp+0xc]/[sp+0x10] conservan los
+  valores de la ENTRY (base 0xbe2d6 y ptr 0x110efe) — así los reads
+  (s16)currentFieldMap*0x24 + 0xbe2d6 = rec[0x14] cuadran; no hay
+  reinicialización en PATH B.
+- **Tail común 0x5564a**: obj = *(0x110020); si *(u32)obj == 0 →
+  return; d = closeUnitBetween 0x47b52(obj, *(0x11181c) primera unidad);
+  si d <= 9999 → countdown(0x10ff9a)--; si countdown < 0 →
+  r = *(0x1ea100) % rec[2] (__aeabi_idivmod); spawnMonster 0x4926c(obj,
+  rec[2], (s8)(r+3)) @0x556a0; countdown = 0xb4 (180).
+
+
 - [u208] Origen de la tabla de NOMBRES de mapas *(0x796f8) → 0xbad9f
   (49 B/mapa; primer campo = nombre; 0x31*mapId indexa). Puede venir de
   .rodata con records de 49 B (long. fija) — verificar layout completo.

@@ -441,3 +441,10 @@ EOF
   resto structs ajenos. h_real word completa @0x6c966 (+0x18); +0x1a
   no es campo; quirk inocuo (+0.0f). CERO hipótesis abiertas en el
   carril.
+
+## Rev. 2026-12-15 (tarde 27, [C04]) — U-F0.35: revisión cruzada §21/§22 ↔ §33 sin contradicciones
+
+- U-F0.35 (BRAVO): §34.5 — combos del dispatcher verificados contra
+  las dos capas de blending; CORRECCIÓN de matiz §22.2.5 (combo
+  "otro" = aditivo con α=0); firma 9 args §22.2.7 ≡ §33; case 7
+  confirmado (0x302 @0x6d934, PLT 0x1adf4 = glBlendFunc).

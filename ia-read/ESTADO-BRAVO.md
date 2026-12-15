@@ -210,5 +210,12 @@ Verificación del rebase (números):
   ddiv; resto = structs ajenos. h_real se escribe word completa
   (str [r0,#0x18] @0x6c966); +0x1a NO es campo; valor 0 en la
   práctica → suma +0.0f, quirk inocuo. CERO hipótesis abiertas.
-- Siguiente: revisión cruzada §21/§22 con la semántica de argA;
+- **U-F0.35**: revisión cruzada §21/§22 ↔ §33 SIN contradicciones
+  (§34.5): tabla de combos del dispatcher (flag→blend de
+  DrawSubImageEX; argA→case de DrawTextureEX); CORRECCIÓN de matiz
+  §22.2.5 — combo "otro" es ADITIVO con α=0 (no "normal"); firma 9
+  args de §22.2.7 casa 1:1 con §33; literal 0x302 @0x6d934 +
+  PLT 0x1adf4 = glBlendFunc confirman el case 7. Refs viejas
+  "sin nombre" superseded por tabla PLT §32.2.
+- Siguiente: objetivos propios del carril (deuda técnica/revisión);
   modo cierre a las 4h.

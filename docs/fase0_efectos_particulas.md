@@ -2495,3 +2495,30 @@ sumaba h_real y el compilador reutiliza la mitad" → verificada como
 compatible con el binario; el carril NO repite el quirk en el port
 (se suma h_real como float). Queda CERO hipótesis abiertas en el
 carril EFECTOS/PARTÍCULAS.
+
+### 34.5 Reconciliación [C04] (2026-12-15, BRAVO, rev. 28) — U-F0.35: §21/§22 contra la semántica argA de §33 (revisión cruzada)
+
+Verificación de los combos del dispatcher (§20.4/§21.2.4) con las
+dos capas de blending ahora trazadas (flag en GL_DrawSubImageEX
+§22.2.5; argA en GL_DrawTextureEX §33.3):
+
+| mode | (argA, flag) | Blend de §22.2.5 (flag) | Case §33.3 (argA) | Resultado |
+|---|---|---|---|---|
+| 0 | (0, 1) | glBlendFunc(SRC_ALPHA, ONE_MINUS_SRC_ALPHA) — normal | 0: modulación blanco×m_fAlpha, blend intacto | efecto normal con α global ✓ |
+| 2 | (7, 0) | glBlendFunc(SRC_ALPHA, ONE) — aditivo | 7: RE-fija glBlendFunc(SRC_ALPHA, ONE) + blanco×α | aditivo ✓ (doble fijación CONSISTENTE: ambos sitios escriben el MISMO par) |
+| otro | (0, 0) | glBlendFunc(SRC_ALPHA, ONE) — **aditivo** | 0: blanco×m_fAlpha | con α=0 → aporta 0 ✓ |
+
+**CORRECCIÓN de matiz en §22.2.5**: el combo "otro" NO usa blending
+"normal": con flag=0 el blend de DrawSubImageEX es ADITIVO
+(GL_ONE); resulta invisible porque α=0 (blanco×0 = negro → aporta
+0 al aditivo), no por el modo de blend. Sin efecto práctico, pero
+la semántica queda ahora exacta.
+
+Verificado además: la firma de §22.2.7
+GL_DrawTextureEX(x,y,w,h,img,a,b,scale,argA) casa 1:1 con los 9
+args de §33; el literal 0x302 (GL_SRC_ALPHA) del case 7 confirmado
+en el pool @0x6d934 con PLT 0x1adf4 = glBlendFunc (tabla §32.2, ya
+correcta en el doc). Las refs viejas "sin nombre 0x1adf4/0x1ae24..."
+(§22, rev. 17) quedan superseded por la tabla PLT §32.2. Cierre de
+la revisión cruzada: SIN contradicciones restantes entre §20-§22 y
+§33.

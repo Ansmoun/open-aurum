@@ -810,7 +810,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x44d30 | 0x54d30 | `checkAndFreeSetAndAnim` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
 | 0x43f94 | 0x53f94 | `checkAndFreeShield` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
 | 0x43d4c | 0x53d4c | `checkAndFreeSword` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x4a100 | 0x5a100 | `checkDialogHeadAndEmoticon` | FALTANTE | logica esencial distribuida en rayapp.c (dlg_head_of + wrap + marcadores, dialog.h); cuerpo unico (310 lineas) sin port |
+| 0x4a100 | 0x5a100 | `checkDialogHeadAndEmoticon` | FALTANTE | cuerpo 1:1 cerrado en docs/contract_paperdoll.md §9 (u151, sin port); logica esencial ya distribuida en rayapp.c (dlg_head_of + marcadores) |
 | 0x58d1c | 0x68d1c | `checkMonsterCostumeStatus` | PORTADA | paperdoll.c, paperdoll.h |
 | 0x66c64 | 0x76c64 | `createEffectObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.2 (u150, sin port) |
 | 0x67b50 | 0x77b50 | `createParticleObject` | FALTANTE | solo hook declarado en drop.h; cuerpo sin port — entendido en docs/contract_paperdoll.md §8.5 (u150, sin port) |

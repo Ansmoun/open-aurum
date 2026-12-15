@@ -539,13 +539,120 @@ Por sub-partícula (stride 0x28 desde +0x20): si `byte sub+0x20 == 3`:
 con `frame = idivmod(sub[+0x40], prop[+8])`. PENDIENTE: refs de cámara
 (GOT exactos de cam_x/cam_y).
 
-## 9. checkDialogHeadAndEmoticon — u151 (BORRADOR: leer completo)
+## 9. checkDialogHeadAndEmoticon — u151 (CERRADO 1:1, sin port)
 
-ELF 0x4a100 / G 0x5a100, 311 líneas. La lógica esencial ya está
-distribuida en rayapp.c (dlg_head_of + wrap + marcadores) según
-SUBSISTEMAS.md; esta sección debe cerrar el 1:1 del cuerpo completo
-(mapa speaker→dialogHead, rama emoticon, carga `res/dialogHead/*`)
-antes de cualquier re-port. PENDIENTE u151.
+ELF 0x4a100 / G 0x5a100 (ASM 0x4a100..0x4a66e; literal pool 0x4a410..0x4a674).
+Firma: (arg1 = índice de diálogo). Devuelve 0 (vía calculTextImage /
+setEmoticionType / marcador sin unidad) o 1 (salidas tempranas
+0x4a654 con r0=1 de 0x4a32a/0x4a588). Canary: guarda *(0x792f4) en
+sp+0x44 al entrar; si difiere al salir → __stack_chk_fail (0x1ad40).
+
+### 9.0 Globals (GOT, anchor r5 = 0x79eb4 — el mismo del §8)
+
+| slot ELF | apunta a | papel |
+|---|---|---|
+| 0x792f4 | valor canary | stack guard (G 0x892f4) |
+| 0x79a00 | 0x110954 dialogHeadNumber (G 0x120954) | s16[arg1] = cabeza del diálogo |
+| 0x796b0 | 0x7d110 dialogImgNumber (G 0x8d110) | byte[0] = nº de imagen |
+| 0x794a4 | 0x11c5a1 heroID (G 0x12c5a1) | byte[0] |
+| 0x793e8 | 0x106978 game_locale (G 0x116978) | byte[0] |
+| 0x79a04 | 0x110874 dialogBlockDPTR (G 0x120874) | ptr[arg1] = línea |
+| 0x79a08 | 0x1109b8 tempDialogLine (G 0x1209b8) | se le escribe la línea |
+| 0x79438 | 0x11093c dialogWidth (G 0x12093c) | valor leído para calculTextImage |
+
+Llamadas: strcmp2 0x6c02a, searchUnit 0x491e4, searchUnitByPos 0x49220,
+setEmoticionType 0x5aeac, loadDialogHeadImg 0x4a0b8, calculTextImage
+0x623c4, memset/strncpy/atoi/__stack_chk_fail por PLT.
+
+### 9.1 Parte 1 — switch de cabeza (0x4a124..0x4a16a)
+
+`h = dialogHeadNumber[arg1]` (s16). `*(u8*)dialogImgNumber =`:
+
+| h | byte |
+|---|---|
+| 0x11 | 4 |
+| 0x00 | *(u8*)heroID |
+| 0x0f | 3 |
+| 0x14 | 6 |
+| 0x15 | 7 |
+| 0x12 | 5 |
+| resto | 0xff |
+
+El switch NO corta el flujo: siempre continúa a la parte 2.
+
+### 9.2 Parte 2 — cadena de emoticones (dos ramas por locale)
+
+`locale = *(u8*)game_locale`; `linea = dialogBlockDPTR[arg1]`
+(también escrita en tempDialogLine); `memset(buf,0,0x20);
+strncpy(buf, linea, 9)` (los 9 primeros bytes de la línea = nombre).
+
+- locale == 2 → rama 0x4a18a..0x4a310, strings 0x2cd31 (EMOT_ATTE),
+  0x2cd21, 0x2cd11 (EMOT_GOOD), 0x2cd01 (EMOT_DOTO), 0x2ccef
+  (EMOT_HATE), 0x2ccdf, 0x2ccd1 (EMOT_CLEA).
+- locale != 2 → rama 0x4a378..0x4a570, strings 0x2cb99 (이티_주의),
+  0x2cb2f, 0x2cb69 (이티_좋아), 0x2cb5d (이티_점점), 0x2cae9 (이티_싫어),
+  0x2ca83 (이티_뚜뚜), 0x2cabd (이티_해제).
+
+Las dos ramas son SIMÉTRICAS y difieren sólo en qué slot de pila lleva
+el tipo (rama locale==2: tipo en sp+8, clase=2 en sp+4; rama
+locale!=2: tipo en sp+4, clase=2 en sp+8) y en las tablas de strings.
+
+Para cada uno de los 6 primeros matches: `*(u32*)dialogueCounter = 0xa`
+(literal 0xfffffb34 → slot 0x79a9c → objeto 0x110938, G 0x120938).
+TIPOS:
+
+| orden de comparación | tipo |
+|---|---|
+| 1º (ATTE / 주의) | 2 |
+| 2º (CRY / 눈물) | 3 |
+| 3º (GOOD / 좋아) | 4 |
+| 4º (DOTO / 점점) | 5 |
+| 5º (HATE / 싫어) | 6 |
+| 6º (DODO / 뚜뚜) | 8 |
+
+Quirk 1:1 (rama locale==2, 1er match): el tipo 2 NO se carga como
+inmediata — `ldr r1,[sp,#4]` reutiliza el valor de locale (2) como
+constante de tipo.
+
+Séptimo match (CLEA / 해제): NO escribe dialogueCounter. Copia 4 bytes
+de linea+0xa a buf (buf[4]=0) y compara:
+- rama locale==2: con 0x2ccb5 (pdc "SPEA") → `searchUnit(h)`; si no,
+  con 0x2cc9e ("COOR") → `x = atoi(2 bytes de linea+0xf)`,
+  `y = atoi(2 bytes de linea+0x12)`, `searchUnitByPos(x, y)`.
+- rama locale!=2: con 0x2caa7 (화자) → searchUnit; si no, con 0x2ca90
+  (좌표) → searchUnitByPos igual.
+Si la unidad devuelta != 0: `*(u8*)(unidad + 0xc8) = 0xff`.
+Tipo resultante: 0xff (con marcador SPEA/COOR, haya unidad o no) o
+0x9c (sin marcador reconocible).
+Sin NINGÚN match de los 7 → tipo = 0x9c (mismo camino que CLEA sin
+marcador: 0x4a2f6 / 0x4a556).
+
+### 9.3 Parte 3 — cola (dos versiones simétricas, 0x4a310..0x4a376 y 0x4a570..0x4a632)
+
+1. Si `*(u8*)dialogImgNumber <= 0x7f` → `loadDialogHeadImg()` (0x4a0b8).
+2. Si clase != 2 (sólo posible con tipo 0x9c) → `calculTextImage(linea,
+   *(u32*)dialogWidth, 0x2d \'-\', &dialogWidth)` (0x623c4, r3 = ptr),
+   return 0.
+3. `tipo = (s8)tipo`; si tipo == 0xff → return 1 (sin llamar nada más).
+4. Parseo del marcador en linea+0xa (4 bytes): compara con el string
+   de "hablante" (rama locale==2: 0x2cbc5; rama locale!=2: 0x2c9bb) →
+   `searchUnit(dialogHeadNumber[arg1])`; si no, con el de "coordenada"
+   (0x2cbba / 0x2c9a6) → `searchUnitByPos(atoi(linea+0xf, 2),
+   atoi(linea+0x12, 2))`.
+5. Si la unidad != 0 → `setEmoticionType(tipo)` (0x5aeac) y return 0.
+   Si == 0 → return 0 sin llamar (quirk: en el caso "ni SPEA ni COOR"
+   r7 conserva un valor viejo — 0 en la práctica — y tampoco se llama).
+
+### 9.4 Contraste con rayapp.c
+
+La lógica esencial ya está distribuida en rayapp.c (dlg_head_of + wrap
++ marcadores, dialog.h) según SUBSISTEMAS.md. Este §9 es el cuerpo 1:1
+de referencia para cualquier re-port; las diferencias a vigilar al
+consolidar: (a) el switch de cabeza no corta el flujo; (b) el tipo 2
+del primer emoticon se hereda de locale en la rama locale==2; (c) CLEA
+no toca dialogueCounter; (d) tipo 0xff corta ANTES del parseo del
+marcador de la cola (el marcador de CLEA ya se resolvió dentro de la
+cadena, con las strings de la cadena, no las de la cola).
 
 ## 10. Deuda y verificación pendiente (acumulada)
 

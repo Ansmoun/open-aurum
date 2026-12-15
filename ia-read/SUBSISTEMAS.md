@@ -503,7 +503,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x58df0 | 0x68df0 | `setUnitStatus` | PORTADA | blade.c, boss.c, boss.h … |
 | 0x4926c | 0x5926c | `spawnMonster` | PORTADA | main.c, unitpool.c, unitpool.h … |
 | 0x5b898 | 0x6b898 | `spawnMyUnit` | ENTENDIDO | contract_unidades §4 |
-| 0x30cb0 | 0x40cb0 | `statUpgradeTouch` | FALTANTE | — |
+| 0x30cb0 | 0x40cb0 | `statUpgradeTouch` | ENTENDIDO | contract_ingamemenu §10 (u188: trazado 1:1 completo, slots GOT verificados) |
 | 0x54808 | 0x64808 | `unitWarMove` | PORTADA | main.c, move.c, move.h … |
 | 0x570b0 | 0x670b0 | `updateChaseEnemyPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x54710 | 0x64710 | `updateEnemyParty` | ENTENDIDO | contract_combate §21 (u185: dispatcher, gate de pausa, estados muerte 9/10) |

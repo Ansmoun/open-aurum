@@ -301,3 +301,30 @@ AVISOs:
 **Global no documentada**: líder+0xc0 = puntos de stat disponibles del héroe (word; ya citado en globals.md fila 0x11181c como "pts"). Strings verificados con elfread: 0x75edf "STAT POINT", 0x74e30 "%d", 0x75eea/0x75eee/0x75ef2/0x75ef6 STR/DEX/INT/VIT, 0x75efa/0x75f07 KEY_STR_2038/2039.
 
 Slots de valores (verificados): heroStr2 \*[0x797a8], heroStr \*[0x795f4], heroDex2 \*[0x797ac], heroDex \*[0x795f8], heroInt2 \*[0x797b0], heroInt \*[0x795fc], heroVit2 \*[0x797b4], heroVit \*[0x79600].
+
+## 10. statUpgradeTouch @0x30cb0 (ELF 0x30cb0..0x30e5a) — touch del reparto de puntos — u188 (CERRADO trazado 1:1, sin port)
+
+`void statUpgradeTouch(void)` (capstone 0x30cb0..0x30e5a completo, sin case tables; PDC 63892-64060 congruente). Caller: `gameMenuPaint` (despachador por tipo de popup; PDC xref @0x421e2, llamada indirecta/tabla — no hay `bl` directo a 0x30cb0 en .text, verificado por barrido; gameMenuPaint ejecuta `drawStatUpgrade(); statUpgradeTouch()` en el caso del popup de stats). GOT base r4 = 0x30cc0 + lit 0x491f2 @0x30e5c = **0x79eb4** (la habitual).
+
+Prólogo (0x30cb4..0x30cd6): `getTouchEvent (0x22e24)()` → r5 = ptr struct touch (x @+0, y @+4); CX = \*(0x1ec188) (\*[GOT 0x79210]) → [sp+0x10]; CY = \*(0x1ec184) (\*[GOT 0x79214]) → [sp+0x18]; `readyTouchPress (0x22d60)()` ≠ 0 → return (touch no listo).
+
+**Loop 1 — celdas de stat (0x30cd8..0x30d58, i = r6 = 0..3):** rect `closePointToRect (0x22fac)(touch.x, touch.y, CX+0x23, CY−0x46 + i*0x26, 0x1e, 0xaa)` (x constante CX+0x23, y arranca CY−0x46 y suma 0x26 por iteración; resultado también guardado en [sp+0x14] CADA iteración). Sin hit → i++, siguiente. Con hit:
+
+1. líder = \*unitIndex ([0x11181c], \*[GOT 0x79318]; héroe). Si `*(s32*)(líder+0xc0)` (puntos disponibles, word) ≤ 0 → return.
+2. Slot de stat por i (switch 0x30d14..0x30d2c, lits @0x30e70/74/78/7c): **i=0 (default) → heroStr1 0x11c59c** (\*[GOT 0x79708]); **i=1 → heroDex1 0x11c596** (\*[0x79710]); **i=2 → heroInt1 0x11c590** (\*[0x79718]); **i=3 → heroVit1 0x11c58a** (\*[0x79720]). Mismo orden STR/DEX/INT/VIT que las etiquetas de drawStatUpgrade §9.
+3. Si `(s16)*stat > 399` (lit @0x30e6c = 399) → return. QUIRK: el incremento se permite con valor ≤ 399, así que el máximo alcanzable es **400**.
+4. `*(líder+0xc0) -= 1`; `*stat += 1` (store u16); `resetMyStat (0x5d174)(líder)` (r0 = líder, se mantiene desde el paso 1); `play (0x58a20)(0x1e, 0)` (r0 = 0x1e, r7 del ancho del rect reutilizado @0x30d48); return.
+
+**Loop 2 — solo si las 4 celdas fallan (i llega a 4, cae a 0x30d5a).** A este punto [sp+0x14] = 0 (resultado del último test, i=3).
+
+- **Botón A (izquierdo, zona KEY_STR_2038, 0x30d5a..0x30db4):** rect `closePointToRect(touch.x, touch.y, CX+0x21, CY+0x50, 0x23, 0x50)`. Con hit: 4 copias u16 tempHeroX ← heroX1 (orden ASM 0x30d7a..0x30daa): **tempHeroStr 0x11c586** (\*[GOT 0x7970c]) ← heroStr1 0x11c59c; **tempHeroDex 0x11c584** (\*[0x79714]) ← heroDex1 0x11c596; **tempHeroInt 0x11c582** (\*[0x7971c]) ← heroInt1 0x11c590; **tempHeroVit 0x11c580** (\*[0x79724]) ← heroVit1 0x11c58a (mismos pares stat/espejo que changeInGameMenu @0x3cbb0, globals.md fila 0x11c580). Luego `setPopupType (0x29e14)([sp+0x14])` = setPopupType(0) — QUIRK: el compilador reutiliza el slot del loop 1, cuyo valor aquí es siempre 0; y `play(0x1c, [sp+0x14])` = play(0x1c, 0). Return.
+- **Botón B (derecho, zona KEY_STR_2039, 0x30db6..0x30e52):** rect `closePointToRect(touch.x, touch.y, CX+0x7f, CY+0x50, 0x23, 0x50)` (touch recargado con `ldm r5!, {r0,r1}` — r5 avanza, sin consecuencia). Sin hit → return. Con hit (r6 = 1):
+  1. líder = \*unitIndex; r5 = líder+0xc0.
+  2. Devolución de puntos + aplicación (0x30dd0..0x30e44), por stat en orden Str/Dex/Int/Vit: `diff = (s16)heroX1 − (s16)tempHeroX` (leído ANTES de sobrescribir); `heroX1 = tempHeroX` (store u16); acumula. Al final `*(s32*)(líder+0xc0) = puntos + diffStr + diffDex + diffInt + diffVit` (0x30e42).
+  3. `resetMyStat(líder)` (0x30e46).
+  4. `setPopupType(r6)` = setPopupType(1) @0x30e4c — pasa el resultado del rect (1) como tipo de popup (el despachador de gameMenuPaint sale del popup de stats).
+  5. `play(0x1c, r6)` = play(0x1c, 1) @0x30e54.
+
+**Interpretación (HIPÓTESIS, verificar por A/B visual según contract_jni.md):** botón A (KEY_STR_2038) = guardar/replicar el reparto pendiente en los espejos temp (estado previo a confirmar); botón B (KEY_STR_2039) = confirmar: aplica los valores guardados en temp a los pendientes heroX1 y devuelve a puntos la diferencia (los puntos que ya no estén invertidos). El texto real de KEY_STR_2038/2039 depende de la tabla de localización (no resuelto offline). Los heroX1 son los valores pendientes que consume resetMyStat para recomputar heroX/heroX2 (§7-§9).
+
+Slots verificados por lectura GOT (todas apuntan a 0x11c58x-0x11c59x, regiones ya documentadas en globals.md): heroStr1 \*[0x79708]→0x11c59c, heroDex1 \*[0x79710]→0x11c596, heroInt1 \*[0x79718]→0x11c590, heroVit1 \*[0x79720]→0x11c58a, tempHeroStr \*[0x7970c]→0x11c586, tempHeroDex \*[0x79714]→0x11c584, tempHeroInt \*[0x7971c]→0x11c582, tempHeroVit \*[0x79724]→0x11c580. closePointToRect 0x22fac verificado: containment 2D, devuelve 0/1 (u8). Constante 399 @0x30e6c.

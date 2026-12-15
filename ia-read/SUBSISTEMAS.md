@@ -36,7 +36,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
-| HUD/UI COMUN | 58 | 37 | 10 | 0 | 0 |
+| HUD/UI COMUN | 58 | 37 | 5 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 12 | 0 | 0 |
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 4 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 1 | 1 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **22** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **17** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -869,18 +869,18 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67d14 | 0x77d14 | `updateAllParticleObject` | ENTENDIDO | contract_paperdoll.md §8.7 (u198, CERRADO 1:1): doble bucle manual (externo 0x126a44/0x126a48, interno stride 0x28), switch uhi jumptable 0x67d5c, 18 casos trazados (8.7.5) con bloques compartidos (8.7.4: común 0x68b08, órbita 0x680c8 Q10 10°/frame, variantes gate temporal frame>0x14), helpers PRNG corregidos 8.7.3 (0x6baf4=rand_n xorshift128+srand48(time+xorshift)+3x lrand48; 0x6bbd4 rand_sim; 0x6bb80 rand_pct quirk p|100; 0x6bbf2 isqrt), limpieza post-bucle 0x68cd0 (sort desc por +0xc, count vivos, sort asc). Evidencia cruda: ia-read/TRAZADO-u198-updateAllParticleObject-casos.md |
 | 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | PORTADA | skill.c, skill.h, main.c |
 
-### HUD/UI COMUN — 58 funciones (portadas 37, faltantes 10, entendidas sin port 11)
+### HUD/UI COMUN — 58 funciones (portadas 37, faltantes 5, entendidas sin port 16)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x350f4 | 0x450f4 | `buttonInfoWindowKey` | PORTADA | shop.c, shop.h |
-| 0x2d978 | 0x3d978 | `buttonInfoWindowTouch` | FALTANTE | — |
+| 0x2d978 | 0x3d978 | `buttonInfoWindowTouch` | ENTENDIDO | contract_events §28.6 (u261: scroll ±0x14 y botones por closePointToRect → pressTouchKeyEvent(-5)/(-0x10)) |
 | 0x35924 | 0x45924 | `buttonInfoWindowTouch2` | PORTADA | main.c, shop.c, shop.h |
 | 0x1cf8c | 0x2cf8c | `callSystemPopup` | ENTENDIDO | contract_events §18 (u230: puente JNI estático — mismo preámbulo que requestPurchase (AttachCurrentThreadAsDaemon via vm 0x1062d8 + env cache g202620); GetStaticMethodID(env, jclass 0x1062dc, "callPopup" @0x74c50, "(Ljava/lang/String;)Z" @0x74835) -> mid a g202624 (QUIRK: celda COMPARTIDA con requestPurchase); NewStringUTF + CallStaticBooleanMethod (idx 117, firma Z sin mismatch) + DeleteLocalRef; mid==0 -> return 0 (al revés que requestPurchase que devuelve 1); caller ÚNICO showGemDataChangeWarning 0x6c0c4 bl @0x6c0ce con KEY_STR_2042) |
 | 0x2c92c | 0x3c92c | `changeWeaponPopupSelect` | FALTANTE | — |
 | 0x2b2d8 | 0x3b2d8 | `drawBasePopup` | PORTADA | popupdraw.c, popupdraw.h, shop.c … |
-| 0x29b20 | 0x39b20 | `drawBaseResultPopup` | FALTANTE | — |
-| 0x29b9c | 0x39b9c | `drawButtonInfoWindow` | FALTANTE | — |
-| 0x29cf0 | 0x39cf0 | `drawButtonInfoWindow2` | FALTANTE | — |
+| 0x29b20 | 0x39b20 | `drawBaseResultPopup` | ENTENDIDO | contract_events §28.2 (u261: gemela de drawInvenPopup → drawGameUIBox(x,y,w,h,0,5)) |
+| 0x29b9c | 0x39b9c | `drawButtonInfoWindow` | ENTENDIDO | contract_events §28.4 (u261: box 0x118×h, layouts de botones, img [+0xc0], color 0x443419) |
+| 0x29cf0 | 0x39cf0 | `drawButtonInfoWindow2` | ENTENDIDO | contract_events §28.5 (u261: como §28.4 sin box, h 0xac/0x108, otros layouts) |
 | 0x60bdc | 0x70bdc | `drawCancelButton` | PORTADA | mainmenu.h, optionsmenu.h, selecthero.c … |
 | 0x2fa9c | 0x3fa9c | `drawCharInfoBox` | FALTANTE | — |
 | 0x60b5c | 0x70b5c | `drawDownArrow` | ENTENDIDO | contract_hud §1.4 (u202): wrapper DrawSubImage(x,y,0xd,0xb, baseImg+0x5c, sx=0xd, 0, arg2, 1); sin mode |
@@ -904,7 +904,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x278b8 | 0x378b8 | `drawSimplePopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
 | 0x60c10 | 0x70c10 | `drawUDCursor` | ENTENDIDO | contract_hud §1.5 (u202): DrawImage(baseImg+0x18, x+w-0x14, y+(idx>>1)+(idx+arg5)*arg6, 0,0) — fórmula Y literal anotada; 6 callers |
 | 0x60b34 | 0x70b34 | `drawUpArrow` | ENTENDIDO | contract_hud §1.3 (u202): wrapper DrawSubImage(x,y,0xd,0xb, baseImg+0x5c, 0,0, arg2, 1); r3 ignorado |
-| 0x299e8 | 0x399e8 | `getActionPopupType` | FALTANTE | — |
+| 0x299e8 | 0x399e8 | `getActionPopupType` | ENTENDIDO | contract_events §28.1 (u261: switch inGameStatus, k=ITEM_DATA[9*id+7], tabla uqi @0x29acc) |
 | 0x28cf4 | 0x38cf4 | `getBoxUIInfo` | PORTADA | ingamemenu.c, ingamemenu.h, shop.c |
 | 0x29b6c | 0x39b6c | `getButtonInfoIndex` | ENTENDIDO | contract_ingamemenu §12 (u197: return *(0x10eb04) via slot 0x79684, par de setButtonInfoIndex; callers 0x350f6/0x35a7e) | — |
 | 0x28d64 | 0x38d64 | `getButtonUIInfo` | PORTADA | shop.c |

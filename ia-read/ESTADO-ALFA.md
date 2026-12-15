@@ -4,6 +4,22 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u261 (2026-12-15, sesion 3)
+
+- Familia buttonInfoWindow + getActionPopupType (TOTAL FALTANTE 22 -> 17):
+  getActionPopupType 0x299e8, drawBaseResultPopup 0x29b20, drawInvenPopup
+  0x29b30, getItemStrColor 0x29b40, set/getButtonInfoIndex 0x29b5c/0x29b6c,
+  set/getSelectedButtonType 0x29b7c/0x29b8c, drawButtonInfoWindow 0x29b9c,
+  drawButtonInfoWindow2 0x29cf0, setDrawItemInfoStartY 0x29e04,
+  buttonInfoWindowTouch 0x2d978. Contrato: docs/contract_events.md §28.
+  Claves: popupData (0x7cdcc .rodata) indexa nº de botones + índices de
+  popupMenuTxt (strings 0x20 B); getActionPopupType = switch sobre
+  (s8)*inGameStatus con k = ITEM_DATA[9*id+7] y tabla uqi @0x29acc;
+  drawButtonInfoWindow(2) difieren en box/h/layouts; buttonInfoWindowTouch
+  scrollea ±0x14 clamped a [0xb6−0x14*totalLine, 0x3e] y los hits de botón
+  sintetizan tecla −5 vía pressTouchKeyEvent (0x22f88); rect (x+0xe6, y,
+  0x32, 0x32) = cancelar (−0x10).
+
 ## u260 (2026-12-15, sesion 3)
 
 - Lote GAMEPLAYING PRESS/RELEASE TOUCH ×4 (TOTAL FALTANTE 26 -> 22):

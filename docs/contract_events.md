@@ -1879,3 +1879,93 @@ entrada i = jt[i*8]{w,h}; rects inflados ±5:
 Clon de 27.2 con centro de ataque (jd[0xc], jd[0x10]) y radio jt[8]/2 + 5
 (en vez de 36 fijo); resto idéntico (release -5 sintetizado, o
 nextFieldMove=8 + justOneMove=8 + shotReleased=1).
+
+## 28. Familia buttonInfoWindow + getActionPopupType — u261 (CERRADOS trazado 1:1, sin port)
+
+Datos: popupData (0x7cdcc, GOT 0x7968c, en .rodata): por tipo t de
+getActionPopupType, popupData[t*4] = nº de botones (0..4) seguido de
+popData[t*4+1..] = índices de string en popupMenuTxt (0xb847c, GOT 0x79690,
+strings de 0x20 B). m_nButtonInfoIndex (0x10eb04, GOT 0x79684);
+m_nPressButtonType (0x10eb00, GOT 0x79688); m_nScrollStartY (0x10eaf8,
+GOT 0x79694); scroll backup 0x10e978 (sin nombre en globals.md).
+
+### 28.1 getActionPopupType() 0x299e8..0x29b00 (0x118 B)
+
+t = getPopupType() (0x277c8); switch sobre (s8)*inGameStatus (0x10ea41,
+GOT 0x793d4):
+- 0xc o 0x16 -> 0x12.
+- 1: t == 0xb -> 0x12; si no k = ITEM_DATA[9**(s16*)selectItem (0x10ea58,
+  GOT 0x79624) + 7] (s8): k != 0 -> 0x12; k == 0 -> 0x13.
+- 2: t != 0 -> 0xff; *(s32*)selectItem == 0 -> 0xff; k = (s8)
+  ITEM_DATA[9*id+7]: >5 -> 0xff; k==0 -> 0; k==1 -> 1; k==2 ->
+  checkQuickSlotItem(id) (0x299a4) != 0 ? 8 : 2; k==3/4/5 -> 3/4/5.
+  (tabla __gnu_thumb1_case_uqi de 6 entradas 03/15/05/0d/0f/11 @0x29acc,
+  base 0x29acc, destino 0x29acc+2*e.)
+- 4: s = (s8)*select_active_skill_select (0x10e9d3, GOT 0x79674): s==1 ->
+  checkRegistQuickSlotSkill((s8)*tmpSkillId (0x10ea39)) (0x29974) != 0 ?
+  0xb : 0xa; s==2 -> 9; s==0 -> 0x12; otro -> 0xff.
+- 0x15 -> 0xe + (buyItemStatus (0x10e9d2, GOT 0x7967c) != 0 ? 1 : 0).
+- 0x1b -> 0x10 + (putMyInvenToStashStatus (0x10e989, GOT 0x79680) != 0 ?
+  1 : 0).
+- otro -> 0xff.
+
+### 28.2 drawBaseResultPopup(x, y, w, h) 0x29b20 y drawInvenPopup(x, y, w, h) 0x29b30 (16 B cada una)
+
+Gemelas: `drawGameUIBox(x, y, w, h, 0, 5)` (0x61670) — r2/r3 pasan sin
+tocar, sp0=0, sp4=5.
+
+### 28.3 Accesores diminutos (con dynsym, sin fila)
+
+- getItemStrColor 0x29b40 (28 B): idx (u8) <= 4 -> *(u32*)(tabla@0x77770 +
+  idx*4); si no 0 (tabla de 5 colores de string de popup).
+- setButtonInfoIndex 0x29b5c / getButtonInfoIndex 0x29b6c:
+  *(s32*)m_nButtonInfoIndex (0x10eb04) = v / return.
+- setSelectedButtonType 0x29b7c / getSelectedButtonType 0x29b8c:
+  *(s32*)m_nPressButtonType (0x10eb00) = v / return.
+- setDrawItemInfoStartY 0x29e04: *(s32*)m_nScrollStartY (0x10eaf8) = v.
+
+### 28.4 drawButtonInfoWindow(x, y, mode) 0x29b9c..0x29cee (0x152 B, pool hasta 0x29cf0)
+
+- h = mode != 0 ? 0xe0 : 0xac; `drawGameUIBox(x, y, 0x118, h, 0, 0)`.
+- t = getActionPopupType(); t < 0 -> fin. n = (s8)popupData[t*4]; n <= 0 ->
+  fin.
+- Layout de botones (bx[i] en sp+0x28, by[i] en sp+0x38, relativos a
+  (x, y+h)):
+  - n==1: bx = [x+0x64]; by = [h-0x22].
+  - n==2: bx = [x+0x32, x+0x96]; by = [h-0x22, h-0x22].
+  - n==3: bx = [x+0x11, x+0x64, x+0xb7]; by = [h-0x22]×3.
+  - n==4: bx = [x+0x32, x+0x96, x+0x32, x+0x96]; by = [h-0x3f, h-0x3f,
+    h-0x22, h-0x22] (2×2).
+- Por botón i: `GRP_DrawImage(gamePlayingImg[+0xc0], bx[i], by[i], 0, 0)`;
+  `GRP_SetColor(0x443419)`; `GL_DrawString(popupMenuTxt +
+  popupData[t*4+1+i]*0x20, bx[i]+0x28, by[i]+0xc, 4)`.
+- mode != 0 -> `GRP_DrawImage(baseImg[+0x44], x+0xff, y+8, 1, 0)`.
+
+### 28.5 drawButtonInfoWindow2(x, y, mode) 0x29cf0..0x2e02 (0x114 B, pool hasta 0x2e04)
+
+Igual que 28.4 pero SIN drawGameUIBox y h = mode != 0 ? 0x108 : 0xac;
+layouts: n==1: bx=[x+0x50]; n==2: bx=[x+0x1e, x+0x82]; n==3: bx=[x+0x1e,
+x+0x82, x+0x1e] con by=[h-0x3f, h-0x3f, h-0x22]; n==4: bx=[x+0x1e, x+0x82,
+x+0x1e, x+0x82] con by=[h-0x3f, h-0x3f, h-0x22, h-0x22]. Misma imagen
+[+0xc0], mismo color 0x443419, mismos strings; sin el draw de baseImg.
+
+### 28.6 buttonInfoWindowTouch(x, y) 0x2d978..0x2db30 (0x1b8 B, pool hasta 0x2db2e)
+
+- totalLine = getItemInfoTotalLine (0x2d968); startY =
+  getDrawItemInfoStartY (0x2cb90); t = getTouchEvent.
+- Si *(s32*)(t+0x14) == 1 (press fresco, contract_events §10.1):
+  *(s32*)0x10e978 = startY (snapshot para drag de scroll).
+- p = readyTouchPress; p != 0 -> return.
+- Scroll (sólo si totalLine > 6):
+  - rect (CX-0x64, y+0x3e, 0xc8, 0x3c): startY =
+    min(startY+0x14, 0x3e) -> setDrawItemInfoStartY.
+  - rect (CX-0x64, y+0x7a, 0xc8, 0x3c): startY =
+    max(startY-0x14, 0xb6 - 0x14*totalLine) -> setDrawItemInfoStartY.
+- Botones: t2 = getActionPopupType(); t2 < 0 o n = popupData[t2*4] <= 0 ->
+  fin. Layouts (w×h por caso): n==1: 1 botón (x+0x5a, y+0xb4) 0x64×0x2c;
+  n==2: (x+0x32, y+0xbe) y (x+0x96, y+0xbe) 0x50×0x18; n==3: (x+0x11,
+  x+0x64, x+0xb7 en y+0xbe) 0x64×0x18; n==4: (x+0x32/x+0x96 en y+0xa1 y
+  y+0xbe) 0x50×0x18. Hit con closePointToRect(tx,ty,bx,by,w,h) ->
+  `setButtonInfoIndex(i)`; `pressTouchKeyEvent(-5)` (0x22f88) y fin.
+- Ningún botón: rect (x+0xe6, y, 0x32, 0x32) -> `pressTouchKeyEvent(-0x10)`
+  (cancelar).

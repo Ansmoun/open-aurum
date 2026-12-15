@@ -2233,8 +2233,8 @@ JNI": el port debe exponerlas con la misma firma JNI
 
 ### 31.3 Deuda conocida del carril (para el pipeline, ninguna bloqueante)
 
-1. GL_DrawTextureEX 0x6d288: traza ESTRUCTURAL (no insn-a-insn; 523
-   insns) — suficiente para el port (los puntos 1:1 están trazados).
+1. ~~GL_DrawTextureEX 0x6d288~~ CERRADO (§33, U-F0.31): traza completa
+   insn-a-insn (523 insns).
 2. ~~28 glue GLES 0x1acc8..0x1af20~~ CERRADO (§32): son entradas de la
    .plt con símbolo exacto (libc + GLES 1.x + AndroidBitmap_*); no hay
    capa intermedia que re-implementar.
@@ -2313,3 +2313,72 @@ por constantes de §22 (0xbe2→glBlendFunc, 0xde1→glBindTexture).
 La capa GL/GRP del port llama directamente a GLES 1.x + libc +
 AndroidBitmap_* + __android_log_print (mismos símbolos); no hay capa
 intermedia que re-implementar. La deuda 31.3.2 queda CERRADA.
+
+## 33. Profundizado [C04] (2026-12-15, BRAVO, rev. 28) — U-F0.31: GL_DrawTextureEX 0x6d288 trazado COMPLETO insn-a-insn (cierra la deuda 31.3.1)
+
+### 33.1 Firma real (CORRECCIÓN a §24)
+
+`GL_DrawTextureEX(x=r0, y=r1, w=r2, h=r3, img=[sp+0xa8], a=[sp+0xac],
+b=[sp+0xb0], escala=[sp+0xb4], argA=[sp+0xb8])` — 9 args. Deducción
+insn-a-insn: img[+4]/[+8] (w/h pow2) → __aeabi_ui2f 0x6f518; a/w_pow2
+y (a+w)/w_pow2 → UV u0/u1 (fdiv 0x6f764); b/h_pow2 y (b+h)/h_pow2 →
+v0/v1; dx = w·escala·0.5, dy = h·escala·0.5 (fmul 0x6f5cc ×0.5
+0x3f000000).
+
+### 33.2 Quad y arrays (0x6d288..0x6d35a)
+
+- Quad CENTRADO en el origen (4 vértices, bits con signo flippeados
+  con `+0x80000000` @0x6d312-0x6d324): (−dx,−dy),(+dx,−dy),(−dx,+dy),
+  (+dx,+dy) → [sp+0x70..0x8c] (TRIANGLE_STRIP).
+- UVs → [sp+0x50..0x6c]: (u0,v1),(u1,v1),(u0,v0),(u1,v0).
+- glEnableClientState(GL_VERTEX_ARRAY 0x8074) + (GL_TEXTURE_COORD_
+  ARRAY 0x8078); glVertexPointer(2, GL_FLOAT 0x1406, 0, quad);
+  glTexCoordPointer(2, GL_FLOAT, 0, uvs). Ancla r4 = 0x79eb4.
+
+### 33.3 Switch 1 por argA — MODO DE MEZCLA/TEXTURE-ENV (CORRECCIÓN: NO es orientación)
+
+Tabla case_uhi 0x6e9a4 (target = ret + off·2): sólo 5 handlers:
+- **case 2 → 0x6d37c**: copia tabla de 7 words del pool → sp+0x40;
+  cadena glTexEnvi(GL_TEXTURE_ENV 0x2300, ...) + glTexEnvfv(sp+0x40)
+  (GL_COMBINE 0x8570 y operandos), glActiveTexture, glEnable,
+  glBindTexture(img[0]) — configura COMBINE multi-textura.
+- **case 3 → 0x6d45a**: igual con DOS tablas de 7 words (sp+0x20/
+  sp+0x30) — segunda variante COMBINE; añade glColor4f(...,0.5f...).
+- **cases 1/4/5 → 0x6d69e**: SIN cadena texenv: carga r0..r3 =
+  m_fRed/m_fGreen/m_fBlue/m_fAlpha (slots 0x79e68/0x79e6c/0x79e70/
+  0x79e74 → 0x1ec1b8/0x1ec1b4/0x1ec1b0/0x1ec1bc) → glColor4f (tail).
+- **cases 6/7 → 0x6d750**: glBlendFunc(**GL_SRC_ALPHA 0x302, GL_ONE**)
+  (aditivo; literal @0x6d934) + cae al caso 0.
+- **case 0 → 0x6d758**: glColor4f(1.0, 1.0, 1.0, m_fAlpha) (blanco ×
+  α global; SIN glBlendFunc — usa el estado que dejó el caller).
+- default (argA > 7) → 0x6d76a sin config extra.
+- LOS EFECTOS usan argA 0 y 7 (dispatcher): 0 = modulación blanca×α
+  con blend heredado; 7 = glBlendFunc + blanco×α.
+
+### 33.4 Switch 2 por flip (GL_GetFlipType 0x6ced8, case_uqi 0x6e990) — TRANSFORM
+
+8 casos (0x6d780..0x6d88e), todos terminan en glTranslatef(0x1aed8):
+caso 0: translate(x+dx, y+img[+0x1a]); 1/2: variantes x±dx/y; 3/5/6/7:
+usar h ([sp,8]) y dx/dy con fadd/fsub (0x6f384 = fsub junto a fadd);
+casos 6/7 añaden **glRotatef**(0x1af08) con ángulo por literal y eje
+por literales: glRotatef(**270.0** 0x43870000, 0, 0, **−1.0**
+0xbf800000) y la variante (lit, 0, **1.0**, 0) — rotación en Z/Y. Nota: `ldrh r6,[img+0x1a]` (mitad alta de
++0x18 h_real) se suma como float — para alturas < 65536 son bits 0
+= +0.0f (quirk inocuo; HIPÓTESIS: el fuente sumaba h_real y el
+compilador reutiliza la mitad — verificar escritor del struct §25.3).
+
+### 33.5 Cola común (0x6d8ca..0x6d930)
+
+glDrawArrays(**GL_TRIANGLE_STRIP=5**, 0, 4) → glDisableClientState ×2
+(GL_TEXTURE_COORD_ARRAY/GL_VERTEX_ARRAY, lits @0x6d954/0x6d958) →
+switch de restauración por argA (cmp 1/2/3): glActiveTexture(GL_
+TEXTUREn) + glDisable(GL_TEXTURE_2D 0xde1) por cada unidad activada →
+glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE) final.
+Retorno.
+
+### 33.6 Estado
+
+Deuda 31.3.1 CERRADA: GL_DrawTextureEX queda trazado 1:1 (523 insns).
+Censo "sin nombre"/deudas del carril: TODO cerrado salvo las notas
+marcadas como HIPÓTESIS (escritor de img+0x1a; literales exactos de
+ángulo/eje de glRotatef en flip 6/7).

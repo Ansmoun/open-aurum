@@ -400,3 +400,14 @@ EOF
   nombres de §26.2 (0x1acc8, 0x1ae30, 0x1ae3c). Censo "sin nombre" del
   carril: queda en 2 (drawEffectObject + pow2). Deuda 31.3.2 CERRADA.
   — §32.
+
+## Rev. 2026-12-15 (tarde 23, [C04]) — U-F0.31: GL_DrawTextureEX trazado COMPLETO insn-a-insn
+
+- U-F0.31 (BRAVO): §33 — firma real de 9 args (x,y,w,h,img,a,b,escala,
+  argA); quad centrado ±w·s/2,±h·s/2; switch argA = MODO DE MEZCLA
+  (CORRECCIÓN §24: NO orientación): case 0 = blanco×m_fAlpha,
+  1/4/5 = color global m_f*, 2/3 = cadenas COMBINE, 6/7 =
+  glBlendFunc(GL_SRC_ALPHA,GL_ONE)+blanco×α; switch 2 = flip vía
+  GL_GetFlipType → glTranslatef/glRotatef(270°,Z etc.); cola =
+  glDrawArrays(GL_TRIANGLE_STRIP,0,4) + disables + restore texenv.
+  Deuda 31.3.1 CERRADA. — §33.

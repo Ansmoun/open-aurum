@@ -397,3 +397,35 @@ void zone_set_can_use_skill_map(ZoneEnv *z, int map_id)
     if (z->can_use_skill)                 /* *(0x79afc) @0x4f3e0..e4 */
         *z->can_use_skill = v;            /* strb r2,[r3] @0x4f432 */
 }
+
+/* initDefenseMode @ELF 0x53b04..0x53b7e (Thumb, verificado con
+ * capstone en u285; contract_loop §4, u252). Sin bl, todo pool. r0
+ * arranca en 1 (waveLevel) y lo reaprovecha el scan (adds r0,r2,#0
+ * @0x53b4c): sin match queda 0 y el cierre suma 1 -> total = 1. */
+void zone_init_defense_mode(const unsigned char *wave_data,
+                            ZoneDefenseGlobals *g)
+{
+    int off, r0 = 1, key, val;
+
+    *g->wave_spawn_count = 0;           /* strh @0x53b14 */
+    *g->wave_spawn_index = 0;           /* strh @0x53b1a */
+    *g->wave_level = 1;                 /* strh @0x53b20 */
+    *g->b4_map_number = (short)*g->current_field_map; /* ldrh/strh
+                                                       * @0x53b2a-c */
+    *g->b4_hero_x = (short)(g->hero[0x92] | (g->hero[0x93] << 8));
+    *g->b4_hero_y = (short)(g->hero[0x94] | (g->hero[0x95] << 8));
+    key = (signed char)g->crystal_dungeon_number[0] - 10; /* @0x53b50-4 */
+    r0 = 0;                             /* adds r0, r2, #0 @0x53b4c */
+    for (off = 0; off != 0x1324; off += 0xe) {  /* @0x53b58-74 */
+        const unsigned char *rec = wave_data + off;
+        int k = (short)(rec[0] | (rec[1] << 8));
+
+        if (k != key)
+            continue;
+        val = (short)(rec[2] | (rec[3] << 8));  /* ldrh + sx16 */
+        if (val + 1 == 0)
+            continue;                   /* beq @0x53b6a: val == -1 */
+        r0 = val;                       /* ULTIMO match valido */
+    }
+    *g->wave_spawn_total = (short)(r0 + 1);     /* @0x53b78-c */
+}

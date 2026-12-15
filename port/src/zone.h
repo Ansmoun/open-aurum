@@ -222,4 +222,30 @@ void zone_reset_grenade(ZoneEnv *z);
  * *(0x79afc) (strb @0x4f432). */
 void zone_set_can_use_skill_map(ZoneEnv *z, int map_id);
 
+/* ---- u285: initDefenseMode -------------------------------------------- */
+
+/* Globals del modo defensa (todas .bss en el original; inyectadas). */
+typedef struct ZoneDefenseGlobals {
+    short *wave_spawn_count;   /* 0x10fdc2 (GOT 0x79b94) */
+    short *wave_spawn_index;   /* 0x10fdc0 (GOT 0x79a80) */
+    short *wave_level;         /* 0x10fdbe (GOT 0x79b98) */
+    short *b4_map_number;      /* 0x10fdb8 (GOT 0x79530) */
+    short *b4_hero_x;          /* 0x10fdb6 (GOT 0x79534) */
+    short *b4_hero_y;          /* 0x10fdb4 (GOT 0x79538) */
+    short *wave_spawn_total;   /* 0x10fdba (GOT 0x79a84) */
+    const short *current_field_map;              /* 0x110efe */
+    const unsigned char *crystal_dungeon_number; /* 0x110a1e, byte */
+    const unsigned char *hero; /* *(unitIndex 0x11181c) */
+} ZoneDefenseGlobals;
+
+/* initDefenseMode @0x53b04 (contract_loop §4, u252; asm re-verificado
+ * con capstone en u285; sin bl, todo pool): waveSpawnCount/Index = 0,
+ * waveLevel = 1; b4MapNumber = (s16)currentFieldMap; b4HeroX/Y =
+ * (s16)hero[+0x92]/[+0x94]; key = (s8)*crystalDungeonNumber - 10;
+ * scan DEFENSE_WAVE_DATA 0xb94e0 (350 x 0xe, inyectada): por record
+ * key=(s16)[+0], val=(s16)[+2]; se queda con el ULTIMO val != -1
+ * matcheando key; waveSpawnTotalNumbers = val + 1. */
+void zone_init_defense_mode(const unsigned char *wave_data,
+                            ZoneDefenseGlobals *g);
+
 #endif

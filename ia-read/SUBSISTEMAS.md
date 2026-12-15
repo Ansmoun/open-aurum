@@ -29,7 +29,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BOSS | 13 | 11 | 2 | 0 | 0 |
 | BUFFS | 27 | 11 | 16 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 23 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 68 | 27 | 22 | 0 |
+| UNIDADES/PROGRESION | 117 | 68 | 26 | 23 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 26 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 26 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
@@ -447,7 +447,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x60dd2 | 0x70dd2 | `getTargetDirection1` | PORTADA | enemyai.c |
 | 0x60d3c | 0x70d3c | `getTargetDirectionU` | PORTADA | combat.c, combat.h |
 | 0x46dc0 | 0x56dc0 | `getUnitFromPool` | PORTADA | rayapp.c, unitpool.c, unitpool.h |
-| 0x55e24 | 0x65e24 | `goBackTownHero` | FALTANTE | — |
+| 0x55e24 | 0x65e24 | `goBackTownHero` | ENTENDIDO | contract_unidades §6 |
 | 0x4e9b0 | 0x5e9b0 | `handleLootDropItem` | ENTENDIDO | docs/contract_combate.md §17.1 (u167, sin port) |
 | 0x4ee18 | 0x5ee18 | `handleRemoveDropItem` | ENTENDIDO | docs/contract_combate.md §16.3 (u166, sin port) |
 | 0x4eddc | 0x5eddc | `initDropItem` | ENTENDIDO | contract_unidades §1 |

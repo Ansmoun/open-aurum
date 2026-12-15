@@ -168,6 +168,21 @@ Caller: `loadData` @0x4da28. Espejo exacto del esquema anterior con `readDataSho
   - `(s16)[+4]` → loadMyAnim; `(s16)[+8]` → loadMyBody; u8 +0x07 → loadMyHead; +0x06 → loadMyHelmet; +0x0a → loadMySword; +0x0b → loadMyShield; +0x0c → loadMyArmor; +0x0d → loadMyRighthand; +0x0e → loadMyLefthand; +0x0f → loadMyBoots; +0x10 → loadMyEtclayer.
 - Coherencia con el record: +0x02/+0x04 = posición, +0x06/+0x07 = helmet/head id, +0x08 = body id, +0x0a..+0x10 = sword/shield/armor/righthand/lefthand/boots/etclayer, +0x11 = ?, +0x92/+0x94 = pos px (no serializada aquí — se recalcula), +0x96/+0x97 = flags/dirección.
 
+## §6 Retorno del héroe a pueblo (fin de dungeon)
+
+### goBackTownHero — 0x55e24 (Thumb, ~0x130 bytes)
+Caller: `gamePlayingPaint` +0x676 y `updateGamePlaying` @0x565f6 (ruta de salida de mapa).
+1. `hero = unitIndex[0]`; `getCashDungeonPlayStruct (0x50d90)` → byte = 0; `endEvenPlayTime (0x261c8)`.
+2. `nextFieldMap (0x110efc) = 0`; `cOtP (0x60d04)(0x1b)` → hero+0x92 = px(27); `cOtP(0x23)` → hero+0x94 = px(35) (posición de entrada del pueblo, tiles 27/35 ×18).
+3. `setUnitStatus (0x58df0)(hero, 0)`; `specialBattleNumber (0x110a1f) = 0xff` (byte); **hero+0x1c = hero+0x20 y hero+0x24 = hero+0x28** (HP/MP actuales = máximos — curación al volver).
+4. `mapType = (s16)MAP_DATA (0xbe2d6)[(s16)currentFieldMap (0x110efe)]` (records de 0x24, type en +0):
+   - type ∈ {5, 2, 6} (pueblo/seguro): `pigMapStatus (0x110a16) = 0`; `questData (0x110dae)[0x14a] = 0`; `lastAskedQuest (0x110af4) = 0xa5`; `removeQuestReceiveData (0x46ca4)(0xa5)`; si type == 6 → `checkDefenseMode (0x53bb4)`.
+   - otro (dungeon): **penalización de salida** — `myMoney (0x110aec) = myMoney/5` vía `resetMyMoney (0x60e54)(money/5, 1)`; y `hero->+0x88 += hero->+0x88 / (-10)` (i.e. campo −10%, idiv por −10 verificado).
+5. Reconvocar al grupo: `for i = 1; i < (s8)unitIndexCount[0]; i++` (ldrsb — count con signo): `rec = unitIndex[0][i]`; `rec->+0xc9 = (byte)hero[+0xca]`; `rec->+0xcc = (s32)hero[+0xd0]`; `setUnitStatus(rec, 0)`.
+6. `setGamePlayStatus (0x22850)(2)`; `setGameStatusGamePlaying (0x4a8c4)(0)`; `play (0x58a20)(0x1b, 0)`; `loadAutosaveFlag (0x106738) = 1` (byte).
+- Anchors (TODOS verificados): GOT base r5 = **0x79eb4** (lit 0x24084 @0x55f50, base 0x55e30); slots: unitIndex 0x79318, nextFieldMap 0x79328, specialBattleNumber 0x79398, MAP_DATA 0x79508, currentFieldMap 0x79324, myMoney 0x79380, unitIndexCount 0x794c4, pigMapStatus 0x7953c, questData 0x7949c, lastAskedQuest 0x7937c, loadAutosaveFlag 0x793e4.
+- QUIRK: el count del grupo 0 se lee como byte CON signo (ldrsb) en la condición del bucle.
+
 ## PENDIENTES
 
 - setItemLevel 0x63bb0: trazado parcial (inventario §, ver contract_inventario §PENDIENTES); bucles de gemas/bonos 0x63e8e..0x64224 sin cerrar (case tables @0x63eac, @0x63fd2, @0x640e0; literal 0xfffffec8 @0x64228). Llamado desde setItem 0x6425a, getDropItem 0x4e92e, drawMakingItemPopup 0x2bc4e. Cerrarlo en §2 de este contract o derivarlo a contract_items según la estructura de ITEM_OPTION_DATA que domina.

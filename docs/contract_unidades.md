@@ -183,6 +183,23 @@ Caller: `gamePlayingPaint` +0x676 y `updateGamePlaying` @0x565f6 (ruta de salida
 - Anchors (TODOS verificados): GOT base r5 = **0x79eb4** (lit 0x24084 @0x55f50, base 0x55e30); slots: unitIndex 0x79318, nextFieldMap 0x79328, specialBattleNumber 0x79398, MAP_DATA 0x79508, currentFieldMap 0x79324, myMoney 0x79380, unitIndexCount 0x794c4, pigMapStatus 0x7953c, questData 0x7949c, lastAskedQuest 0x7937c, loadAutosaveFlag 0x793e4.
 - QUIRK: el count del grupo 0 se lee como byte CON signo (ldrsb) en la condición del bucle.
 
+## §7 Dibujo de drops en el mapa
+
+### drawDropItem — 0x4eb48 (Thumb, ~0x244 bytes, pool 0x4ed8c)
+Caller: `drawMap` @0x23c38. Arg: (unit* hero) — se usa solo para el gate de etiqueta.
+- Bucle sobre **stDropItem (0x1101e4)**: 15 records de 0x54 (stride 0x54, cota literal 0x4ec @0x4edc8 — verificado).
+- Skip: `ldrsh [rec+0] == -1` (vacío).
+- Blink de expiración: si `rec->+0x18 (word) <= 0x13`, solo dibuja cuando `g_nGameCounter (0x1ea100) & 1` (bit0, `lsls #0x1f` + bmi — verificado).
+- Posición de pantalla: `sx = rec->+4 - (s16)fieldMap[0x519e]`, `sy = rec->+8 - (s16)fieldMap[0x51a0]` (scroll de cámara en halfwords del struct fieldMap).
+- Ramas por id:
+  - **id == -2 (oro)**: etiqueta `sprintf(tmpBuffer (0x10675c), "%d %s", rec->+0xc, getLocalizedString("KEY_STR_190"))`; sombra `GRP_DrawImage (0x6964a)(itemShadow (0x11bb70), sx, sy-2, 4)`; icono `GRP_DrawSubImage (0x69618)(gamePlayingImg[+0xfc]->+0xe4, sx-8, sy-0xf, 0x10, 0xf)`; color fijo 0xf7f1ed.
+  - **id == 0x311 (cupón)**: sombra + `GRP_DrawImage(gamePlayingImg[+0xfc]->+0x18, sx, sy)`; sin etiqueta de item.
+  - **item normal**: nombre en `rec+0x22` (buffer in-record); `getImageStringLength (0x61e64)`; sombra; icono = `itemIconImg (0x11c5ec)[ (s8)ITEM_DATA (0xeeaf0)[id*9+8] << 2 ]` dibujado con `GRP_DrawSubImage(icono, sx-9, sy-0x12, 0x12, 0x12)` (sub-y = `(s8)ITEM_DATA[id*9+3] * 0x12`).
+- Etiqueta (si `withinRange (0x47ad8)(hero+0x92, hero+0x94, rec+4, rec+8) <= 0x384` — 900 px²): `GRP_SetColor(0) (0x69228)` + `GRP_SetAlpha(0x64) (0x69230)` + `GRP_FillBox (0x69370)`; color del texto = `getItemStrColor (0x29b40)((s8)id)` (rareza); `GL_DrawString (0x6c414)(texto, sx, sy+2, 1)`.
+- Anim de recogida: `rec->+0x14 (word)` decrementa; si `< 0` → wrap a 0x19 (25); si `<= 2` → frames de parpadeo `GRP_DrawImage(gamePlayingImg[(0xa - r2) << 2], sx, sy, 4, sp0=1)`.
+- Anchors (TODOS verificados): GOT base r6 = **0x79eb4** (lit 0x2b360 @0x4ed8c, base 0x4eb54); slots: stDropItem 0x79ab4, g_nGameCounter 0x79250, fieldMap 0x79420, gamePlayingImg 0x792d4, itemIconImg 0x792dc, ITEM_DATA 0x792e0, tmpBuffer 0x7922c.
+- Estructura del record stDropItem (0x54): +0x00 id (s16; -1 vacío, -2 oro), +0x04 x (word), +0x08 y (word), +0x0c cantidad (word), +0x10 id byte, +0x14 anim counter (word), +0x18 expiración (word), +0x22 nombre (string).
+
 ## PENDIENTES
 
 - setItemLevel 0x63bb0: trazado parcial (inventario §, ver contract_inventario §PENDIENTES); bucles de gemas/bonos 0x63e8e..0x64224 sin cerrar (case tables @0x63eac, @0x63fd2, @0x640e0; literal 0xfffffec8 @0x64228). Llamado desde setItem 0x6425a, getDropItem 0x4e92e, drawMakingItemPopup 0x2bc4e. Cerrarlo en §2 de este contract o derivarlo a contract_items según la estructura de ITEM_OPTION_DATA que domina.

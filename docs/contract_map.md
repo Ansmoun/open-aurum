@@ -559,6 +559,45 @@ llama portalVisitCheck (@0x266fe/@0x2676a, §7.9).
    @0x25154 (PORTADA, SUBSISTEMAS 0x235d0; u203: escribe type en
    celda[+4] del grid si cond!=0 o celda libre).
 
+### 7.11 drawMapBox 0x392ec + drawMapBoard 0x3931c (u206, 2026-12-15 sesión 2)
+
+- **drawMapBox 0x392ec..0x39316** (r0=x, r1=y, r2=w, r3=h):
+  `GRP_SetColor 0x69228(0xfffe3)` @0x392f8 (pool @0x39318, literal) y
+  `GRP_FillBox 0x69370(x+0xb, y+0xb, w-0x16, h-0x16, 0, 0)` @0x39312 —
+  pinta el interior del recuadro dejando un margen de 11 px sin pintar
+  (el marco lo dibuja drawMapBoard encima).
+- **drawMapBoard 0x3931c..0x394ce** (r0=x, r1=y, r2=w, r3=h), trazado
+  completo, TODOS los rects verificados:
+  1. `GRP_SetColor(0)` @0x3932a; `GRP_SetAlpha 0x69230(0xd8)` @0x39330;
+     4 franjas translúcidas (alpha 216, re-set por franja):
+     FillBox(x, y+3, w, 0xc) @0x39346 · FillBox(x, y+h-0xf, w, 0xc)
+     @0x39362 · FillBox(x, y+0xf, 1, h-0x1e) @0x39382 ·
+     FillBox(x+w-1, y+0xf, 1, h-0x1e) @0x393a2.
+  2. Líneas de bisel superior (w-8 de ancho, x+4):
+     color 0x2d1f04 en y+0 @0x393c0 y en y+3 @0x393d0; color 0xa68b32 en
+     y+1 @0x393e6; color 0x48360d en y+2 @0x393fe (pools @0x394d0/d4/d8).
+  3. `GRP_SetFlipType 0x692a0(1)` @0x39404 y @0x39496 (flip vertical para
+     las esquinas inferiores).
+  4. Esquinas con la imagen `t[+0x18]`, t = *(slot 0x79cbc) → 0xd8f67
+     (tabla estática .data de handles de UI; handle +0x18 cargado en
+     runtime): DrawImageEX 0x69736(img, x-3, y-2, 0, 0, 0) @0x39422 ·
+     DrawImage 0x6964a(img, x+w-4, y-2, 0, 0) @0x39436 · tras flip:
+     DrawImageEX(img, x-3, y+h-6, 0, 0, 0) @0x394aa · DrawImage(img,
+     x+w-4, y+h-6, 0, 0) @0x394b8.
+  5. Bisel inferior (espejo del 2): 0x2d1f04 en y+h-1 @0x3944e y y+h-4
+     @0x39460; 0xa68b32 en y+h-3 @0x39478; 0x48360d en y+h-2 @0x39490.
+  6. Interior: `drawMapBox(x+1, y+0xf, w-2, h-0x1e)` @0x394c8 (tail).
+- Callers: drawMapBox → SOLO drawMapBoard @0x394c8 (barrido BL).
+  drawMapBoard → 0 callers BL; su dirección (+1) aparece como HANDLER en
+  una tabla estática de despacho de UI en .rodata ELF 0x4930..0x49bc
+  (records de 4 words {0x70012, aux, handler+1, id}: drawMapBox = id 0x30,
+  drawMapBoard = id 0x1c4, junto a handlers de forja —forgeCrystalCraftKey
+  0x3883d/id 0x18c, forgeCrystalCraftTouch 0x389c9/0x494, forgeMeltingKey
+  0x39131/0xcc, forgeMeltingTouch 0x391fd/0xf0— y GRP_SetFlipType+1/id 8).
+  El dispatcher que recorre esa tabla es FALTANTE (pendiente identificar;
+  probablemente el draw genérico de menús/ventanas). HIPÓTESIS: los ids
+  son tipos de ventana/popup.
+
 ## 8. Pendientes del subsistema mapa
 
 - [u203] Papel exacto del global 0x10670c (la ponen a 0 clearMapTile

@@ -34,7 +34,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 12 | 0 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 10 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **154** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **152** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -724,7 +724,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x261a8 | 0x361a8 | `startEventPlayTime` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
 | 0x2771c | 0x3771c | `updateEventPlayTime` | PORTADA | eventtime.c, eventtime.h |
 
-### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 12, entendidas sin port 9)
+### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 10, entendidas sin port 11)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -746,8 +746,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3d4f8 | 0x4d4f8 | `drawDetailMiniMap2` | PORTADA | minimap.c, minimap.h, rayapp.c |
 | 0x61a98 | 0x71a98 | `drawGameUIMapBox` | FALTANTE | — |
 | 0x23b3c | 0x33b3c | `drawMap` | PORTADA | camera.h, main.c, map.c … |
-| 0x3931c | 0x4931c | `drawMapBoard` | FALTANTE | — |
-| 0x392ec | 0x492ec | `drawMapBox` | FALTANTE | — |
+| 0x3931c | 0x4931c | `drawMapBoard` | ENTENDIDO | contract_map §7.11 (u206: marco completo trazado — 4 franjas alpha 0xd8 color 0, biseles 0x2d1f04/0xa68b32/0x48360d y+0..2 / y+h-4..h-1, esquinas img *(0x79cbc)+0x18 (flip vertical abajo), interior drawMapBox(x+1,y+0xf,w-2,h-0x1e); 0 callers BL: handler id 0x1c4 de la tabla de despacho UI @0x4930..0x49bc, dispatcher FALTANTE) | — |
+| 0x392ec | 0x492ec | `drawMapBox` | ENTENDIDO | contract_map §7.11 (u206: SetColor(0xfffe3) + FillBox(x+0xb, y+0xb, w-0x16, h-0x16); caller único drawMapBoard @0x394c8; handler id 0x30 de la misma tabla) | — |
 | 0x41098 | 0x51098 | `drawMiniMap` | PORTADA | main.c, minimap.c, minimap.h … |
 | 0x407ec | 0x507ec | `drawWarpGate` | FALTANTE | — |
 | 0x4f5b8 | 0x5f5b8 | `fieldKeyPressed` | FALTANTE | cita fortuita: @0x5f5b8 en strtable_data.h es el pool arsc EN, no la funcion; sin implementacion |

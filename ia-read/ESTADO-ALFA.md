@@ -127,10 +127,21 @@ sin conflicto de contenido). Unidades cerradas:
   "imagen de suelo compuesta 0x8941C"); fieldMap vive SOLO en 0x79420.
   SUBSISTEMAS MAPA faltantes 13 -> 12 (TOTAL FALTANTE 155 -> 154).
 
-Siguiente: FALTANTES puros por tamaño (MAPA restante 12: checkMoreFieldSpawn,
-clearMyField, closeRectBetweenRect, drawGameUIMapBox, drawMapBoard,
-drawMapBox, drawWarpGate, fieldKeyPressed, miniMapKey, miniMapTouch + 2;
-EVENTOS 17; ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10).
+- u206 drawMapBox 0x392ec + drawMapBoard 0x3931c — contract_map §7.11,
+  CERRADO 1:1: drawMapBox = SetColor(0xfffe3) + FillBox interior con
+  margen 11px; drawMapBoard = marco completo (4 franjas alpha 0xd8,
+  biseles 0x2d1f04/0xa68b32/0x48360d arriba/abajo, esquinas con img
+  *(0x79cbc)+0x18 y flip vertical, interior via drawMapBox tail).
+  Ninguno tiene callers BL directos: ambos son HANDLERS (ids 0x30/0x1c4)
+  de una tabla estática de despacho de UI en .rodata 0x4930..0x49bc
+  (records {0x70012, aux, handler+1, id}, junto a handlers de forja y
+  GRP_SetFlipType id 8) — dispatcher FALTANTE anotado como pendiente.
+  SUBSISTEMAS MAPA faltantes 12 -> 10 (TOTAL FALTANTE 154 -> 152).
+
+Siguiente: FALTANTES puros por tamaño (MAPA restante 10: checkMoreFieldSpawn,
+clearMyField, closeRectBetweenRect, drawGameUIMapBox, drawWarpGate,
+fieldKeyPressed, miniMapKey, miniMapTouch + 2; EVENTOS 17; ITEMS 14;
+INPUT/LOOP 13; QUICKSLOTS 10).
 
 ---
 

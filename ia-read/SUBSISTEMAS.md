@@ -510,7 +510,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x54260 | 0x64260 | `updateEnemyUnitCommon` | PORTADA | enemyai.c, enemyai.h, rayapp.c |
 | 0x5b078 | 0x6b078 | `updateKill` | PORTADA | kill.c, kill.h |
 | 0x56f28 | 0x66f28 | `updateMovingToEnemyPos` | PORTADA | skill.c, skill.h, main.c |
-| 0x5bacc | 0x6bacc | `updateOurUnit` | FALTANTE | desviacion consciente documentada en rayapp.c (seguidor multi vs 1 del original); cuerpo sin port 1:1 |
+| 0x5bacc | 0x6bacc | `updateOurUnit` | ENTENDIDO | contract_combate §22 (u186: seguidor/invocación, 6 estados, caller itera unitIndex[1..] excluyendo héroe) |
 | 0x58ecc | 0x68ecc | `updateUnitActionCount` | PORTADA | main.c, rayapp.c, selecthero.c … |
 | 0x56f88 | 0x66f88 | `updateUnitMovingForward` | PORTADA | skill.c, skill.h, main.c, unitpool.c |
 | 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | ENTENDIDO | contract_unidades §5 |

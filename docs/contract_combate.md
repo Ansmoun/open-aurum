@@ -1843,6 +1843,24 @@ drawBossCanonBeam (§1.10), drawBossMardukBeam (§1.11).
 
 - Anchors: 3 slots: 0x793a0 (pauseUpdate ptr), 0x79a78 (skillUnitNumber ptr), 0x79318 (unitIndex). Literal pool 0x547fc..0x54806.
 
+## 22. updateOurUnit (0x5bacc) — update del seguidor/invocación (unidades nuestras ≠ héroe) — u186 (CERRADO trazado 1:1, sin port)
+
+`void updateOurUnit(UnitRecord* unit)` (capstone 0x5bacc..0x5bcf6 completo; caller ÚNICO: updateGamePlaying 0x55b84). OJO capstone lineal desincronizado en la case table (los 6 bytes de la tabla @0x5bb40 decodifican como instrucciones "movs r4,#3 / subs r2,#0x85 / add r1,sp,#0x2fc" — ARTEFACTO, el PDC heredó el fantasma "arg_2fch"; bytes reales verificados con elfread). TODAS las funciones llamadas ya PORTADAS/ENTENDIDAS.
+
+**Caller (0x55b72..0x55b90, updateGamePlaying):** `for k = 1; k < (s8)unitIndexCount (0x111818)[0]; k++: updateOurUnit(unitIndex[k])` — unitIndex (0x11181c, \*[GOT 0x79318]) es array de PUNTEROS a unidad (héroe en [0], EXCLUIDO del loop); count byte = \*[0x794c4] = 0x111818[0] (nuestros). El port rayapp.c tiene una desviación consciente (seguidor multi vs 1) — con este trazado el comportamiento ORIGINAL queda documentado.
+
+**Prólogo (0x5bace..0x5bb36):** r5 = \*unitIndex = unitIndex[0] = HÉROE (record); `updateUnitActionCount (0x58ecc)(unit)`; `if ((s16)--unit[+0x1da] <= 0)` (halfword, 0xed<<1): `setDamagePrint (0x466c0)(8, (s16)unit[+0x92], (u16)unit[+0x94] + 0x28, 8)` (r0=8, r1=x, r2=y+40, r3=8) + `deleteUnit (0x4911c)(0, (s8)unit[+0x00])` (r0 = 0) → RETURN. Si timer > 0: `getBladeDataValue (0x5809c)((s8)selectBlade[0], 2)` (selectBlade 0x7d808, \*[GOT 0x7958c]); `setSummonBuff (0x586b8)()`; `unit[+0x83] = hero[+0x83]` (byte). `st = (s8)unit[+0x96]`; si > 5 → RETURN; switch st 0..5, **case table @0x5bb40 = bytes crudos `03 24 85 3a bf a9`** (lr = 0x5bb40, dest = lr + byte*2):
+- **st0 → 0x5bb46**: `unit[+0xc9] = 0`; `t = searchAndSetEnemyTarget (0x47b80)(unit, 1, 0x11cc4)` (arg3 = PUNTERO directo 0x11cc4, lit @0x5bd00): t != 0 → `setUnitStatus (0x58df0)(unit, 3)`; t == 0 → `d = closeUnitBetweenP (0x47ae8)(unit, hero, 0xb64)` (0xb64 = 2916 = 54², dist² umbral, lit @0x5bd04): d != 0 → RETURN; d == 0 → `setNewTarget (0x5a870)(unit, 1, (s8)hero[+0x00], hero, 8)` (5º arg = 8 en stack @0x5bb7a) → `setUnitStatus(unit, 1)`.
+- **st1 → 0x5bb88**: `r6 = (s16)unit[+0xa0]`; r6 != 1 → `setUnitStatus(unit, 0)`. r6 == 1: `closeUnitBetweenP(unit, hero, 0xb64)` != 0 → `setUnitStatus(unit, 0)`; == 0 → `moveFieldUnitToTarget (0x5a2b4)(unit, 1)` → `setUnitStatus(unit, 1)`.
+- **st2 → 0x5bc4a (auto-ataque)**: `off = (getMiniDirectionOld (0x60d20)((s8)unit[+0x97]) + 8) * 0x42 + 0x388`; `base = *(u32*)(0x10f8cc + (s16)unit[+0x04]*4)` (\*[GOT 0x79930] = 0x10f8cc, tabla indexed por unit[+4]); `len = getArrayDataLength (0x45d30)(base + off)`; len <= 0 → RETURN; `(q, rem) = __aeabi_idivmod (0x6ea94)((s16)unit[+0xac], len)`; `rem == len−1` (último frame) → `ACTION_ATTACK_commonAct (0x54070)(unit)`.
+- **st3 → 0x5bbb4 (seguir target)**: `ti = (s16)unit[+0xa2]`; ti == −1 → `setUnitStatus(unit, 0)` + `unit[+0xa0] = 0` + `unit[+0xa2] = −1` → RETURN. `target = directPoint (0x1119fc, \*[GOT 0x7935c]) + ti*0x1e0` (muls r5*15, lsls 5 → *480 ✓ stride 0x1e0); `(s8)target[+0x96] == 4` (muerto) → mismo reset → RETURN. `d = closeUnitBetweenP(unit, target, unit[+0x14])` (unit[+0x14] word): d != 0 → `setUnitDirection (0x58de8)(unit, getTargetDirectionU (0x60d3c)(unit, target))`; si `(s16)unit[+0xae] <= 0` → `setUnitStatus(unit, 2)`; d == 0 → `c = (s16)unit[+0xac]`: c > 0x3b → `setUnitStatus(unit, 0)`; c ≤ 0x3b → `moveFieldUnitToTarget(unit, 1)`.
+- **st4 → 0x5bcbe (expiración de invocación)**: `r5 = (s16)unit[+0xa6]`; != 0 → RETURN; `(s16)unit[+0xac] > 5` → `setDamagePrint(8, (s16)unit[+0x92], (u16)unit[+0x94]+0x28, 8)` + `deleteUnit(r5=0, (s8)unit[+0x00])` (r0 = r5 = 0, 0x5bcf0).
+- **st5 → 0x5bc92**: `(s16)unit[+0xac] <= 1` → RETURN; `unit[+0xc9] = unit[+0xca]`; `unit[+0xcc] = unit[+0xd0]` (word u32); `setUnitStatus(unit, 0)`.
+
+**Campos del record usados:** +0x00 type (deleteUnit), +0x04 (s16 índice de tabla de anim 0x10f8cc), +0x14 word (umbral dist² de st3), +0x92/+0x94 pos px, +0x83 byte copiado del héroe, +0x96 estado (0..5), +0x97 dir, +0x1da halfword timer de vida (expira → damage print + delete), +0xa0 half (flag activo == 1), +0xa2 half (índice de target en directPoint), +0xac half (contador/frames), +0xae half, +0xc9/+0xca bytes, +0xcc/+0xd0 words.
+
+- Anchors: slots: 0x79318 (unitIndex), 0x7958c (selectBlade), 0x7935c (directPoint), 0x79930 (tabla anim 0x10f8cc), 0x794c4 (unitIndexCount, en el caller); lits @0x5bcf8 (0x1d842→0x79318), @0x5bcfc (0x1da70→0x7958c), @0x5bd00 (0x11cc4 literal), @0x5bd04 (0xb64 literal), @0x5bd08 (0x1d77e→0x7935c), @0x5bd0c (0x1dcd2→0x79930); tabla de casos @0x5bb40 (6 bytes); literal pool 0x5bcf8..0x5bd0e.
+
 ## 20. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: RESUELTO en u168 (§18.1) — rodata

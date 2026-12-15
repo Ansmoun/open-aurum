@@ -36,7 +36,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 19 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
-| HUD/UI COMUN | 58 | 37 | 20 | 0 | 0 |
+| HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 13 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **167** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **161** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -883,7 +883,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x29cf0 | 0x39cf0 | `drawButtonInfoWindow2` | FALTANTE | — |
 | 0x60bdc | 0x70bdc | `drawCancelButton` | PORTADA | mainmenu.h, optionsmenu.h, selecthero.c … |
 | 0x2fa9c | 0x3fa9c | `drawCharInfoBox` | FALTANTE | — |
-| 0x60b5c | 0x70b5c | `drawDownArrow` | FALTANTE | — |
+| 0x60b5c | 0x70b5c | `drawDownArrow` | ENTENDIDO | contract_hud §1.4 (u202): wrapper DrawSubImage(x,y,0xd,0xb, baseImg+0x5c, sx=0xd, 0, arg2, 1); sin mode |
 | 0x617a4 | 0x717a4 | `drawGameUIActiveBox` | PORTADA | shop.c, shop.h |
 | 0x60ea8 | 0x70ea8 | `drawGameUIBase4EdgeBox` | PORTADA | grp.c, grp.h |
 | 0x61208 | 0x71208 | `drawGameUIBaseWidthBox` | PORTADA | grp.c, grp.h, mainmenu.c |
@@ -895,15 +895,15 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2797c | 0x3797c | `drawImagePopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
 | 0x3ba68 | 0x4ba68 | `drawInGameBagButton` | FALTANTE | — |
 | 0x3d2bc | 0x4d2bc | `drawKeyInfo` | PORTADA | minimap.h |
-| 0x60aa8 | 0x70aa8 | `drawLeftArrow` | FALTANTE | — |
+| 0x60aa8 | 0x70aa8 | `drawLeftArrow` | ENTENDIDO | contract_hud §1.1 (u202): wrapper DrawSubImage(x,y,(0xf,0xd)|mode?+(0x10,0xe), baseImg+0x14|0x58, 0,0, arg2, 1); 4 callers (0x1e358/0x1f8c6/0x2064e/0x3f1c0) |
 | 0x27910 | 0x37910 | `drawMutiBoxPopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
 | 0x28580 | 0x38580 | `drawOkPopupBox` | PORTADA | shop.c, shop.h (u102) |
 | 0x27c34 | 0x37c34 | `drawProcessingPopup` | PORTADA | popupdraw.c, popupdraw.h |
-| 0x60aec | 0x70aec | `drawRightArrow` | FALTANTE | — |
+| 0x60aec | 0x70aec | `drawRightArrow` | ENTENDIDO | contract_hud §1.2 (u202): espejo del izquierdo, frames vecinos sx=0xf/0x10 (QUIRK solapa 1px); mismos 4 callers |
 | 0x27868 | 0x37868 | `drawSimpleBaseBGPopup` | PORTADA | popupdraw.c, popupdraw.h |
 | 0x278b8 | 0x378b8 | `drawSimplePopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
-| 0x60c10 | 0x70c10 | `drawUDCursor` | FALTANTE | — |
-| 0x60b34 | 0x70b34 | `drawUpArrow` | FALTANTE | — |
+| 0x60c10 | 0x70c10 | `drawUDCursor` | ENTENDIDO | contract_hud §1.5 (u202): DrawImage(baseImg+0x18, x+w-0x14, y+(idx>>1)+(idx+arg5)*arg6, 0,0) — fórmula Y literal anotada; 6 callers |
+| 0x60b34 | 0x70b34 | `drawUpArrow` | ENTENDIDO | contract_hud §1.3 (u202): wrapper DrawSubImage(x,y,0xd,0xb, baseImg+0x5c, 0,0, arg2, 1); r3 ignorado |
 | 0x299e8 | 0x399e8 | `getActionPopupType` | FALTANTE | — |
 | 0x28cf4 | 0x38cf4 | `getBoxUIInfo` | PORTADA | ingamemenu.c, ingamemenu.h, shop.c |
 | 0x29b6c | 0x39b6c | `getButtonInfoIndex` | ENTENDIDO | contract_ingamemenu §12 (u197: return *(0x10eb04) via slot 0x79684, par de setButtonInfoIndex; callers 0x350f6/0x35a7e) | — |
@@ -935,7 +935,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x60b88 | 0x70b88 | `checkReturnKey` | FALTANTE | — |
+| 0x60b88 | 0x70b88 | `checkReturnKey` | ENTENDIDO | contract_hud §1.6 (u202): 1 si *(u32)0x10ee18==3 o getPopupType()==0x14 o (estado==2 y byte 0x110f01==1 y lider[+0x96]==0xb); callers 0x2310e/0x2320e |
 | 0x50248 | 0x60248 | `controlCustomTouch` | FALTANTE | — |
 | 0x4ff78 | 0x5ff78 | `drawControlCustom` | FALTANTE | — |
 | 0x4f768 | 0x5f768 | `drawVirtualPad` | FALTANTE | — |

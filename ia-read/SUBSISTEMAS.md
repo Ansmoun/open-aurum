@@ -30,7 +30,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BUFFS | 27 | 11 | 4 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 1 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 1 | 0 | 0 |
-| ITEMS (DB/INTERFAZ) | 54 | 28 | 14 | 0 | 0 |
+| ITEMS (DB/INTERFAZ) | 54 | 28 | 12 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **125** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **123** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -515,7 +515,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x56f88 | 0x66f88 | `updateUnitMovingForward` | PORTADA | skill.c, skill.h, main.c, unitpool.c |
 | 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | ENTENDIDO | contract_unidades §5 |
 
-### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 14, entendidas sin port 12)
+### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 12, entendidas sin port 12)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -525,8 +525,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2c770 | 0x3c770 | `deleteMultiItemPopupTouch` | PORTADA | shop.c, shop.h (u100) |
 | 0x28ad8 | 0x38ad8 | `drawDeleteMultiItemPopup` | PORTADA | shop.c, shop.h (u101) |
 | 0x30ed8 | 0x40ed8 | `drawGold` | PORTADA | shop.c, shop.h |
-| 0x3221c | 0x4221c | `drawItemSelectPopup` | FALTANTE | — |
-| 0x325a8 | 0x425a8 | `drawItemSelectPopup2` | FALTANTE | — |
+| 0x3221c | 0x4221c | `drawItemSelectPopup` | ENTENDIDO | contract_items §1 (u218: popup v1 centrado en screen_a; grid drawItemTmpInven; info drawItemSimpleInfo del record 0x6a*Q[tab]) |
+| 0x325a8 | 0x425a8 | `drawItemSelectPopup2` | ENTENDIDO | contract_items §1 (u218: popup v2 x fijos 0/0x1e/0x78; grid drawItemTmpInven2; misma lista Q = *(0x11c93c)) |
 | 0x2e0ec | 0x3e0ec | `drawItemSimpleInfo` | FALTANTE | — |
 | 0x2e9e8 | 0x3e9e8 | `drawItemSimpleInfo2` | PORTADA | shop.c, shop.h |
 | 0x2f318 | 0x3f318 | `drawItemSimpleInfoUsingItemId` | PORTADA | main.c, shop.c, shop.h |

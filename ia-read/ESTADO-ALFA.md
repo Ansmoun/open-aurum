@@ -367,7 +367,26 @@ sin conflicto de contenido). Unidades cerradas:
   0x202620, 0x202624.
   SUBSISTEMAS EVENTOS faltantes 1 -> 0 (TOTAL FALTANTE 126 -> 125).
 
-Siguiente: EVENTOS CERRADO. ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10
+- u218 drawItemSelectPopup 0x3221c + drawItemSelectPopup2 0x325a8 —
+  docs/contract_items.md §1 (NUEVO contract para ITEMS DB/INTERFAZ),
+  CERRADAS 1:1. Pareja de popups de selección de item, gemelas
+  estructurales: drawInvenPopup 0x29b30 (v1 centrado en screen_a
+  0x118x0x5a; v2 x fijos 0, caja 0x104x0x64 anclada a screen_b − 0x96);
+  grid drawItemTmpInven 0x31f3c / drawItemTmpInven2 0x322dc con
+  tab = (s8)*0x10ea4f; título GRP_SetColor(0xadd2ed) + GL_DrawString
+  "KEY_STR_184" @0xb89fc (slot 0x797d4); info del record marcado vía
+  drawItemSimpleInfo 0x2e0ec con gate cuádruple: P = *(0x11c948) != 0,
+  copia *(0x11c948) = *(0x11c93c) en cada draw (fuente → lista vigente),
+  idx = Q[(s8)*0x10ea4f] >= 0, y (s16)rec[0] >= 0 con rec = records +
+  0x6a*idx. records = tabla DB stride 0x6a elegida por caller
+  (handleItemInvenPopup caso 0x11: *(u8*)[slot 0x796e4]==1 → 0x11e872
+  si no 0x123b4a; gameMenuPaint pasa residual). Callers v1 (4):
+  handleItemInvenPopup @0x3e546, handleForge @0x41ed2, gameMenuPaint
+  @0x42240/@0x428f2; v2 (1): gameMenuPaint @0x42220 (clúster popup 2).
+  Globals nuevas: 0x796e4 (selector de tabla DB).
+  SUBSISTEMAS ITEMS faltantes 14 -> 12 (TOTAL FALTANTE 125 -> 123).
+
+Siguiente: ITEMS 12; INPUT/LOOP 13; QUICKSLOTS 10
 (nota useSlot 0x4f450 pendiente en contract_map §8); HUD/UI COMUN 20.
 
 ---

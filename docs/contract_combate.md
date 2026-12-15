@@ -1009,7 +1009,7 @@ buff). buffSlot = getUnitUseBuffIndex(unit, skillIdx).
   u159: la región +0xdc son los 11 structs de initUnitUseBuff (§8.7).
 
 Callers: lógica de golpe de skill (skillHit / normalHitUnit — xref
-exacto pendiente de grep al portear, §14).
+exacto pendiente de grep al portear, §15).
 
 ## 8. Clúster infra de skills/efectos/buffs — u159 (CERRADO trazado 1:1, sin port)
 
@@ -1134,7 +1134,7 @@ updateLoad @0x22c88, setNewUnitAndItem @0x4d944, updateGamePlaying
   pool; verificar con getUnitUseBuffIndex al portear.
 - initUnitAffectedBuff(unit): 4 structs @ unit + 0x1a8 + 0xc*i →
   región de buffs recibidos (setSkillAffectedBuff §7.3: +0x1a8 activo,
-  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §14.5).
+  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §15.5).
 
 ## 10. Clúster boss ready-attack + buffs: iconos, abilities y save/load — u160 (CERRADO trazado 1:1, sin port)
 
@@ -1389,7 +1389,79 @@ cutSceneEffectGray 0x106994 = 0; cutSceneEffectAlpha 0x106995 = 0
 0x32e44 = 0x795F0?? verificar al portear; el pdc cita los *slot).
 Callers: updateLoad @+0x104, updateGamePlaying @+0x556.
 
-## 14. PENDIENTES
+## 14. Clúster granada + arma actual — u164 (CERRADO trazado 1:1, sin port)
+
+2 funciones FALTANTES → ENTENDIDO: `updateGrenade` (ELF 0x525ec),
+`getCurrentWeaponType` (0x5b338). Cuerpos del pdc + anchors
+verificados con capstone (updateGrenade sobre el anchor universal
+0x79eb4: add @0x525f4, base 0x525f8 + 0x278bc).
+
+### 14.0 Slots GOT nuevos
+
+| slot ELF | *slot | papel |
+|---|---|---|
+| 0x79b68 | (global) | tmpGrenadeX (s16) (u164) |
+| 0x79b6c | (global) | tmpGrenadeY (s16) (u164) |
+| 0x79a70 | (global) | launcherBulletCount (u164) |
+| 0x79ea8 | 0x11e872 | equipItemInven (u164; +0x13e s16 arma 1, +0x1a8 s16 arma 2) |
+| 0x792e0 | 0xeeaf0 | ITEM_DATA (stride 9; +0 u8 tipo) (u164) |
+| 0x79ec4 | 0x7d040 | currentWeaponType (u8) (u164) |
+
+(Los demás slots son heredados: 0x79eac grenadeSlot, 0x79318
+unitIndex, 0x794c4 unitIndexCount, 0x79490 directionResult, 0x794a4
+heroID.)
+
+### 14.1 updateGrenade() — ELF 0x525ec / G 0x625ec
+
+Tick de las granadas en vuelo. Caller: updateGamePlaying @+0x4a0.
+grenadeSlot 0x10feec: 2 records de 0x24. Por record (r4 = base,
+r5 = base+8 = pos actual, r7 = base con historial):
+- Campos: +0 u8 activo, +1 u8 timer, +2 u8 pasos restantes, +3 u8 dir,
+  +4/+5 u8 vel x/y, +6 s16 x; sub (+8): +0 s16 y, +2 s16, +4 s16,
+  +6 u16; record: +0x10/+0x12/+0x14 s16 historial de pos, +0x18 y
+  +0x1c (ptr objetivo).
+- Si activo == 0 → siguiente.
+- Guarda historial: +0x12 = sub[+6]; +0x14 = +0x10; +0x10 = sub[+0].
+- Detección de impacto (r6 = 1): itera tabla 2 de unidades
+  (unitIndex+0xa0, count[1]); salta unit[+0x96] == 4;
+  withinRange(x = +6, y = sub[+0], unit.x, unit.y - 0x14) <= 0x270
+  (0x9c<<2) → hit. Si no: si +0x1c (objetivo) != 0: si
+  target[+0x96] == 4 → +0x1c = 0, si no mismo withinRange; si +0x1c
+  == 0 → closeUnitBetweenPoint(sub[0], sub[2], 0x26, 0x26, sub[4],
+  ...) != 0 → hit.
+- timer (+1)++; si timer <= 0x1e:
+  - hit → explota (abajo).
+  - no hit → avanza: +6 += (u8)+4 * directionResult[dir*2];
+    sub[0] += (s8)dirY * (u8)+5; +2--; si (s8)+2 < 0 → +3 =
+    getTargetDirection(x+0xf, y+0xf, target.x, target.y) y +2 =
+    getRandom(2)+1.
+  - timer > 0x1e → explota siempre.
+- Explota: setShake(2, 4); tmpGrenadeX = +6; tmpGrenadeY = sub[0];
+  total = getEffectTotalFrame(0x18); createEffectObject(x, y, 1,
+  total, 0x18, 0); hitTargetByLauncher(x, y, 0x1081, [+0x18]);
+  +0 = 0 (libera); launcherBulletCount = 1.
+
+### 14.2 getCurrentWeaponType() — ELF 0x5b338 / G 0x6b338
+
+Estilo de arma combinado de las dos armas equipadas. Callers:
+unitWarMove @0x54840, stripItemInven @0x5f982, stripItem @0x5fa4e,
+wearItemWithData @0x666a0.
+1. w1 = (s16)equipItemInven[+0x13e]; si >= 0 → t1 = (u8)ITEM_DATA[w1*9]
+   (stride 9, campo +0 = tipo); si no t1 = 0xff. Ídem w2 =
+   equipItemInven[+0x1a8] → t2.
+2. Combina getItemWeaponStyle(t1) / (t2) en r4 ∈ {0..4} (0xff =
+   ninguna): style1 == 2 y style2 ∈ {2,3} → 4; style1 == 0 → 0;
+   style1 == 1 y style2 ∈ {1,3} → 4... (combinación fina: re-verificar
+   las ramas 0x5b3a0..0x5b3d0 con capstone al portear; HIPÓTESIS:
+   r4 = "estilo de attack effect" para el sprite de ataque dual).
+3. Si (s8)r4 != (s8)currentWeaponType (0x7d040): 
+   freeAttackEffectImages(heroID[0]*5 + old) (heroID slot 0x794a4);
+   setWeaponEffectDataIndex(heroID[0]*5 + r4); loadAttackEffectImages().
+   Si r4 == 0xff: solo freeAttackEffectImages(heroID[0]*5 + old) si
+   old >= 0.
+4. Retorna (s8)r4.
+
+## 15. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer
@@ -1415,3 +1487,6 @@ Callers: updateLoad @+0x104, updateGamePlaying @+0x556.
 10. u163: condición de fin de updateShake (§13.1), orden de args de
     drawUnit en drawAlphaUnit (§13.3) y slots de §13.4 — verificar con
     capstone al portear.
+11. u164: ramas finas de combinación de estilos en getCurrentWeaponType
+    (§14.2 paso 2) y significado de 0x1081 en hitTargetByLauncher —
+    re-verificar con capstone / A/B al portear.

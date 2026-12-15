@@ -298,7 +298,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | PORTADA | hud.c, hud.h |
 | 0x46734 | 0x56734 | `updateDamagePrint` | PORTADA | hud.c, hud.h |
 | 0x57268 | 0x67268 | `updateGolemCanonPos` | PORTADA | skill.c, skill.h, main.c |
-| 0x525ec | 0x625ec | `updateGrenade` | FALTANTE | — |
+| 0x525ec | 0x625ec | `updateGrenade` | ENTENDIDO | docs/contract_combate.md §14.1 (u164, sin port) |
 | 0x57170 | 0x67170 | `updateMeteorPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x53bb8 | 0x63bb8 | `updateMissile` | PORTADA | rayapp.c, skill.c, skill.h |
 | 0x57354 | 0x67354 | `updateShurikenAttakPos` | PORTADA | skill.c, skill.h, main.c |
@@ -433,7 +433,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x238cc | 0x338cc | `dropUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |
 | 0x4e0f4 | 0x5e0f4 | `dropValidCheck` | PORTADA | drop.c, drop.h |
 | 0x4ee08 | 0x5ee08 | `getAutoLootState` | FALTANTE | — |
-| 0x5b338 | 0x6b338 | `getCurrentWeaponType` | FALTANTE | sin cita ni implementacion (solo mencion en doc move.c) |
+| 0x5b338 | 0x6b338 | `getCurrentWeaponType` | ENTENDIDO | docs/contract_combate.md §14.2 (u164, sin port) |
 | 0x4e7f8 | 0x5e7f8 | `getDropItem` | FALTANTE | — |
 | 0x5b44c | 0x6b44c | `getEnemyType` | PORTADA | blade.c, rayapp.c, reward.c … |
 | 0x5fd74 | 0x6fd74 | `getExp` | PORTADA | event.c, levelup.c, levelup.h … |

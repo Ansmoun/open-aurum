@@ -847,3 +847,114 @@ Nota: dialogKeyPressed 0x4abac (PORTADA) gatea sobre bKey 0x1066f8 (slot
 0x110952, 0x110953 (gates u8 de diálogo), 0x1109bc (count s8), 0x110870
 (idx u32), 0x11086c/0x110868 (scroll A/clamp C; 0x110864 ya estaba), 
 0x1109c0 (int, 5º arg de putEvent), 0x799e8 (corrección → 0x110938).
+
+## 14. drawGameUIBaseDialogueBox — u214 (CERRADO 1:1)
+
+ELF 0x6131c..0x6166a (828 B) / G 0x7131c. 9-slice genérico de caja de
+diálogo sobre una skin (base_0). Caller único (blsweep):
+`drawGameUIDialogueBox` 0x618ac (PORTADA, rayapp.c) BL @0x61950 — el port
+actual usa un panel placeholder ("mientras no se porte el 9-slice real",
+rayapp.c ~3560); esta sección ES la especificación del 9-slice real.
+
+### 14.1 Firma y struct de configuración
+
+`drawGameUIBaseDialogueBox(x, y, w, h, img, cfg, indX, indFlag)` — r0..r3 +
+4 en stack; callee guarda: x→[sp+0x24], y→r6, w→[sp+0x28], h→[sp+0x20],
+img→r5 ([sp+0x58]), cfg→r4 ([sp+0x5c]), indX→[sp+0x60], indFlag→[sp+0x64].
+
+cfg = *(GOT 0x79d30) = **0x11c8b4** (globals.md 0x11c7b4 = base_imgs[0];
+0x11c8b4 ya citada en grp.c). Campos (todos verificados en el trazado):
+
+| off | tipo | papel (evidencia) |
+|---|---|---|
+| +0x00 | s32 | src X de la skin (sx esquina TL; bl @0x6135e) |
+| +0x04 | s32 | src Y de la skin (sy) |
+| +0x08 | s32 | ancho total de la región src (bordes: sx_right = +0 + +8 − +0x10 @0x613d0-d8) |
+| +0x0c | s32 | alto total de la región src (sy_bottom = +4 + +0xc − +0x14 @0x613dc-e0) |
+| +0x10 | s32 | tile W (w/h de cada GRP_DrawSubImage; también paso src horizontal) |
+| +0x14 | s32 | tile H |
+| +0x18 | s32 | paso de tiling horizontal (divisor de __divsi3 @0x61458) |
+| +0x1c | s32 | paso de tiling vertical (divisor @0x6153e) |
+| +0x20 | u8 | gate del relleno central: ==0 → FillBox (wrapper lo pone a 0) |
+| +0x24 | s32 | alpha para GRP_SetAlpha (0xff; style 0xe → 0xcc) |
+| +0x28 | u32 | color para GRP_SetColor (0 o 0x2d2e59 con style 0xe) |
+
+img real = *( *(GOT 0x792bc) + 8 ) = *(0x11c7b4 + 8) (wrapper @0x6193c).
+
+### 14.2 Flujo 1:1
+
+Fase A — 4 esquinas (GRP_DrawSubImage 0x69618, firma asm (dstX, dstY, w,
+h, img, sx, sy, sel, last); sel (8º) ∈ {0,2,6,8} y last (9º) =
+*(u8*)(cfg+0x20): papeles NO resueltos — el stub PDC de GRP_DrawSubImage
+@0x79618 sólo gatea sobre el 5º arg (img != 0 → GL_DrawSubImage) y resetea
+alpha a 0xff; hipótesis para sel: flip/align de GL_DrawSubImage 0x7da80.
+Nótese que last=0 en esta cadena (el wrapper escribe cfg+0x20=0) y los
+draws SÍ pintan: last no es un alpha que oculte.
+
+1. GRP_SetAlpha(cfg+0x24) @0x6133e; TL: DrawSubImage(x, y, tileW=cfg+0x10,
+   tileH=cfg+0x14, img, sx=cfg+0, sy=cfg+4, sel=0, alpha) @0x6135e.
+2. GRP_SetAlpha @0x61364; TR: DrawSubImage(x+w, y, tileW, tileH, img,
+   sx=cfg0+cfg8−cfg10, sy=cfg4, sel=2, alpha) @0x61390.
+3. BL: DrawSubImage(x, y+h, tileW, tileH, img, sx=cfg0,
+   sy=cfg4+cfgC−cfg14, sel=6, last) @0x613c0.
+4. GRP_SetAlpha(cfg+0x24) @0x613c6; BR: DrawSubImage(x+w, y+h, tileW,
+   tileH, img, sx=cfg0+cfg8−cfg10, sy=cfg4+cfgC−cfg14, sel=8, last)
+   @0x613f0.
+
+Fase B — span y relleno (@0x613f4..0x61452):
+- spanW = w − 2*tileW → [sp+0x1c] @0x613fe; spanH = h − 2*tileH →
+  [sp+0x28] @0x61404.
+- si *(u8*)(cfg+0x20) == 0 (@0x61408): GRP_SetColor(cfg+0x28) @0x6140e;
+  GRP_SetAlpha(cfg+0x24) @0x61414; GRP_FillBox 0x69370(x+tileW, y+tileH,
+  spanW, spanH, 0, 0) @0x6142a; y si indFlag > 0 (@0x61430):
+  GRP_SetColor(**0x2d2e59**) @0x61436 (literal, pool @0x6166c);
+  GRP_SetAlpha @0x6143c; GRP_FillBox(indX, y+h−tileH, 0x17, 0x14, 0, 0)
+  @0x61450 — indicador de scroll 23×20 cerca del borde inferior.
+
+Fase C — 4 bordes (todos con sel=0; el slicing lo hacen sx/sy):
+- Top (@0x61466..0x614a0): n = __divsi3(spanW, cfg+0x18) @0x61458; para
+  i<n: DrawSubImage(x+tileW+i*cfg18, y, w=cfg18, h=cfg14, img,
+  sx=cfg0+cfg10, sy=cfg4, sel=0, alpha).
+- Top remainder (@0x614b4..0x614f0): r = __aeabi_idivmod(spanW, cfg+0x18)
+  @0x614a6 → resto; para i<r: DrawSubImage(x+tileW+n*cfg18+i, y, w=1,
+  h=cfg14, img, sx=cfg0+cfg10, sy=cfg4, sel=0, last) — columnas de 1px.
+- Bottom (@0x614fa..0x61538): para i<spanW: DrawSubImage(x+tileW+i,
+  y+h−tileH, w=1, h=cfg14, img, sx=cfg0+cfg10, sy=cfg4+cfgC−cfg14, sel=0,
+  last) — QUIRK: estira la MISMA columna src (sx fijo) a lo ancho, 1px
+  por iteración.
+- Left+Right (@0x6154c..0x615ca): m = __divsi3(spanH, cfg+0x1c) @0x6153e;
+  para i<m: DrawSubImage(x, y+tileH+i*cfg1c, w=cfg10, h=cfg1c, img,
+  sx=cfg0, sy=cfg4+cfg14, sel=0, last) @0x6157a Y DrawSubImage(x+w−tileW,
+  y+tileH+i*cfg1c, w=cfg10, h=cfg1c, img, sx=cfg0+cfg8−cfg10,
+  sy=cfg4+cfg14, sel=0, last) @0x615c2 — dos draws por iteración.
+
+Fase D — bottom remainder (@0x615de..0x61666): r2 = __aeabi_idivmod(spanH,
+cfg+0x1c) @0x615d0 → resto; para i<r: DrawSubImage(x, y+tileH+m*cfg1c+i,
+w=cfg10, h=1, img, sx=cfg0, sy=cfg4+cfg14, sel=0, last) @0x6165e — filas
+de 1px. Epílogo: add sp,#0x44; pop @0x61668-6a.
+
+### 14.3 Caller: drawGameUIDialogueBox 0x618ac (PORTADA, corrobora)
+
+ELF 0x618ac..0x61956. `GRP_SetAlign 0x6ccaa(&x, &y, w, h, align)` @0x618c8
+(align = 5º arg del wrapper, en stack); cfg+0x20 = 0 @0x618d2, cfg+0x24 =
+0xff @0x618d6; si styleType ([sp+0x34]) == 0xe: cfg = {+0:0, +4:0, +8:0x14,
++0xc:0x30, +0x10:7, +0x14:0x18, +0x18:6, +0x1c:0x10, +0x24:0xcc,
++0x28:0x2d2e59} (@0x618de..0x61900); mode ([sp+0x38]): 1 → indX = x +
+(w*0x1e)/100 + 0x2a − 0xb (@0x6190c..0x61948, __divsi3); 2 → indX = x +
+(w*0x46)/100 − 0x2a − 0xb (@0x6191c..); otro → indFlag = 0, sin indicador.
+Llama drawGameUIBaseDialogueBox(x, y, w, h, *(0x11c7b4+8), cfg, indX,
+indFlag) @0x61950.
+
+### 14.4 Quirks
+
+1. Bordes horizontales asimétricos: top tilea con w=cfg18 y remate 1px;
+   bottom estira 1px por iteración con sx fijo (mismo muestreo src).
+2. sel (8º arg de GRP_DrawSubImage) = 0 en TODOS los bordes y 0/2/6/8 en
+   esquinas: el slicing de bordes va por sx/sy, no por subimg. Papel exacto
+   de sel y del 9º arg (= byte cfg+0x20, 0 en esta cadena) pendiente de
+   GL_DrawSubImage 0x7da80 (hipótesis: sel = flip/align).
+3. El relleno central y el indicador solo ocurren con *(u8*)(cfg+0x20)==0
+   (el wrapper siempre escribe 0); cfg+0x28=0 (style≠0xe) pinta el centro
+   de negro con color 0.
+4. Epílogo real en 0x61668-6a: no hay entrada de índice entre medias
+   (INDEX 0x61634 = Ghidra = ELF 0x51634, normalHitUnit — sin colisión).

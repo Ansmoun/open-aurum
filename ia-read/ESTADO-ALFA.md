@@ -307,9 +307,25 @@ sin conflicto de contenido). Unidades cerradas:
   0x110953, 0x1109bc, 0x110870, 0x11086c, 0x110868, 0x1109c0, 0x799e8.
   SUBSISTEMAS EVENTOS faltantes 5 -> 4 (TOTAL FALTANTE 130 -> 129).
 
-Siguiente: EVENTOS restantes 4 (drawGameUIBaseDialogueBox 0x6131c,
-drawLeftRightQuestionPopup 0x27f50, leftRightQuestionPopupTouch 0x2af78,
-requestPurchase 0x1c8c4); ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10.
+- u214 drawGameUIBaseDialogueBox 0x6131c..0x6166a — contract_events §14,
+  CERRADO 1:1. 9-slice real de la caja de diálogo (el port rayapp.c usa
+  panel placeholder). Caller único drawGameUIDialogueBox 0x618ac (PORTADA)
+  bl @0x61950; wrapper corroborado (style 0xe → cfg tile 7x0x18 pasos
+  6/0x10, alpha 0xcc, color 0x2d2e59; modes 1/2 → indicador de scroll
+  indX = x + w*0x1e|0x46/100 ± 0x2a − 0xb, flag 0x17). Estructura: 4
+  esquinas GRP_DrawSubImage 0x69618 (sel 0/2/6/8), FillBox 0x69370 central
+  + indicador 23x20 color 0x2d2e59 (gate *(u8*)(cfg+0x20)==0), 4 bordes con
+  slicing por sx/sy (top tilea cfg18 + remate 1px; bottom estira 1px con sx
+  fijo — QUIRK; left+right 2 draws/iter; bottom remainder filas 1px).
+  Divisores __divsi3 0x6e9b8 / __aeabi_idivmod 0x6ea94 (PORTADA). cfg =
+  *(GOT 0x79d30) = 0x11c8b4; img = *(0x11c7b4+8). 8º/9º args de
+  GRP_DrawSubImage sin resolver (hipótesis anotada; stub PDC @0x79618 sólo
+  gatea img y resetea alpha). Globals: 0x79d30, +8 de 0x11c7b4.
+  SUBSISTEMAS EVENTOS faltantes 4 -> 3 (TOTAL FALTANTE 129 -> 128).
+
+Siguiente: EVENTOS restantes 3 (drawLeftRightQuestionPopup 0x27f50,
+leftRightQuestionPopupTouch 0x2af78, requestPurchase 0x1c8c4); ITEMS 14;
+INPUT/LOOP 13; QUICKSLOTS 10.
 
 ---
 

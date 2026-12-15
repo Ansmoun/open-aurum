@@ -213,6 +213,8 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11c62c | (17 imagenes), tabla = `*(ELF 0x11c62c)`, formato (0x7735a): (+4) |
 | 0x11c670 | (`res/img/playing/playing_%d.png`, global 0x11c670) y tabla de efectos (+5) |
 | 0x11c798 | openimgs_load(assets_root);          /* BG y Facebook (globals 0x11c798) */ (+1) |
+| 0x79d30 | - slot GOT -> 0x11c8b4 struct cfg del 9-slice (drawGameUIBaseDialogueBox 0x6131c u214 / wrapper drawGameUIDialogueBox 0x618ac): campos +0/+4 src xy, +8/+0xc region src, +0x10/+0x14 tile, +0x18/+0x1c pasos de tiling, +0x20 u8 gate del FillBox central y 9o arg de DrawSubImage, +0x24 alpha (0xff/0xcc), +0x28 color (0/0x2d2e59) (contract_events 14.1). |
+| 0x11c7b4 | - base_imgs[0] (u214): la skin de las cajas es *(0x11c7b4 + 8), pasada como img a drawGameUIBaseDialogueBox por el wrapper @0x6193c (ldr r2,[r2,#8]); fila existente documentaba el puntero base. (+1) |
 | 0x11c7b4 | uint8_t *base0;              /* base_imgs[0] @0x11c7b4: skin de las cajas */ (+2) |
 | 0x11c8b4 | * original es el global 0x11c8b4; aqui es local (un solo caso). */ |
 | 0x11e872 | getItemWeaponStyle, struct heroe 0x11e872 weapon@0x9f/shield@0xd4, (+1) |

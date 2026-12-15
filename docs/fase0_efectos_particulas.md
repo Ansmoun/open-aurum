@@ -3651,3 +3651,21 @@ mitadh 0x11c3f9) + 3 auxiliares de clip/touch (0x7d434, 0x11c414,
 0x11c404), escritores initScreenSize/GL_SetCurrentBuffer, lectores
 GL + touch + UI + efectos. El port debe replicar exactamente esta
 indirección GOT→global (los efectos y la UI dependen de ella).
+
+## 36.18 Profundizado [C04] (2026-12-15, tarde, BRAVO, rev. 50) — U-F0.60: grupo GRP_Buffer* = HUÉRFANO (cero referencias) + caracterización RGB565 software
+
+- **GRP_BufferEffectUsingImage 0x69995** (3428 B): blend de píxeles en
+  SOFTWARE sobre el buffer con máscaras **RGB565** (0x7e0 = green,
+  0xf81f = red, 0xfc0/0x1f/0x3e = sub-máscaras), bucles por fila,
+  args por stack (r4=[sp+0x60]... ldrb [sp+0x74] — lista larga de
+  args), lee BUFW 0xd9a66 ×2 (§36.17.2).
+- **GRP_BufferEffectExceptImage 0x6a6f9** (52 B): wrapper que llama a
+  los mismos helpers (sub_6a6d6/691f8/69218 región GRP).
+- **GRP_DrawBuffer 0x6a72d** (2 B): `bx lr` puro — stub no-op.
+- **GRP_DrawBufferAlpha 0x6a731** (500 B): lee BUFW @0x6a854.
+- **CERO referencias en el binario**: ni bl (barrido .text completo) ni
+  words 0x69994/0x6a6f8/0x6a730/0x6a72c en datos (las únicas words
+  encontradas son sus propias entradas .dynsym en 0x8718/0x8728/0x8738/
+  0x8748). Igual que createBackBuffer (§36.15.2): HIPÓTESIS dlsym desde
+  Java o código muerto/deshabilitado. El dispatcher de efectos NO pasa
+  por aquí.

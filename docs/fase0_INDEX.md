@@ -870,3 +870,12 @@ EOF
   decideRunByRandomRate(100) (GRP_DrawSubImageEX vs GRP_DrawSubImage,
   tiles 0x10 vs 0xc); cierre GRP_SetAlpha(100) + SetColor(lineColor) +
   GRP_DrawLine 0x69369 (el haz real es la línea; tiles = ribete).
+
+## Rev. 87 (2026-12-15, B-F1) — U-F0.96: drawLaserEffect insn-a-insn
+
+- U-F0.96 (BRAVO): §36.55 — drawLaserEffect 0x673dd (img, frame): jt 4
+  casos = ráfagas de 4-5 drawLaser desde (0,0) con lineColor 0xfff344
+  (literal -0xcbc compartido como offset GOT — pooling) y tileColor
+  0xFF0000 (frames 0-2) vs 0xfff344 (frame 3); coordenadas SCRHEIGHT
+  0x1EC18C / SCRWIDTH 0x1EC190 vía anchor 0x79eb4 (ranuras
+  0x79200/0x791f8). "Recibe FRAME" de U-F0.64 confirmado.

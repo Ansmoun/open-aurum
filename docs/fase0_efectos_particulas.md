@@ -5189,3 +5189,37 @@ Método: disasm capstone 0x67260 (0x17c B, dynsym); resolución del helper
 
 Coherencia: sin contradicciones con §12/§36.53; callers pendientes en
 drawLaserEffect 0x673dd (siguiente unidad).
+
+### §36.55 — U-F0.96 [C04] (2026-12-15, B-F1, rev. 87): drawLaserEffect 0x673dd insn-a-insn — ráfagas de haces con coords de pantalla
+
+Método: disasm capstone 0x673dc (0x18c B, dynsym); anchor 0x79eb4 +
+offs firmados; lookup dynsym de datos.
+
+**drawLaserEffect 0x673dd (img=r0, frame=r1)**: jt __gnu_thumb1_case_uqi
+(frame ≤ 3; >3 cae al caso 3). Cada caso = ráfaga de 4-5 llamadas a
+drawLaser 0x67261 (§36.54) desde el origen (0,0), con lineColor fijo
+= **0xfff344** (literal 0xfffff344 = -0xcbc; por extracción de bytes en
+GL_SetColor → RGB(255,243,68) amarillo pálido; el MISMO word sirve de
+offset GOT al anchor — pooling del compilador) y:
+- **frame 0** (0x673fe), tileColor = **0xFF0000** (r7): haces
+  (0,60,50,0), (0,30,105,SCRHEIGHT), (0,270,SCRWIDTH,220),
+  (0,110,160,0).
+- **frame 1** (0x67426), tile 0xFF0000: los 3 primeros + (90,
+  SCRHEIGHT, 160, 0) + (0,110,*(0x79eb4),290).
+- **frame 2** (0x6747c), tile 0xFF0000: 3 primeros + (90,SCRHEIGHT,
+  160,0) + (0,110,*(0x79eb4),290) — 5º haz igual que frame 1 (los
+  casos 1 y 2 comparten cola 0x674d6..0x6754e).
+- **frame 3/default** (0x674e6), tileColor = 0xfff344 (r5): 3 primeros
+  + (90,SCRHEIGHT,160,0) + (0,110,SCRWIDTH,290).
+
+Coordenadas de pantalla reales vía anchor 0x79eb4: ranura 0x79200 →
+**SCRHEIGHT 0x1EC18C** (y1/y2 de haces), ranura 0x791f8 → **SCRWIDTH
+0x1EC190** (x2 de haces). Global **0x79eb4** (el anchor mismo): sin
+relocation, valor de fichero 0, usado como x2 del 5º haz en frames 1-2
+— micro-punto abierto (posible global "origen X de láser" nunca
+escrito; censo de writers vía [anchor+0] no concluyente).
+
+Coherencia: §12 ("drawLaserEffect recibe FRAME", U-F0.64) CONFIRMADO —
+el selector es el jt de 4 casos; la "duplicación YellowFocus/Marduk"
+no aplica aquí (geometría propia). Callers de drawLaserEffect: ver
+U-F0.64 (drawEffectObject casos beam).

@@ -463,9 +463,41 @@ sin conflicto de contenido). Unidades cerradas:
   ÚNICO drawWarStat @0x4c70e.
   SUBSISTEMAS ITEMS faltantes 6 -> 4 (TOTAL FALTANTE 117 -> 115).
 
-Siguiente: ITEMS 4 (drawMakingItemPopup 85, drawItemSimpleInfo 331,
-drawProcessItem 432, handleGameOverUseItem — boundary INDEX dudosa,
-re-delimitar); INPUT/LOOP 13; QUICKSLOTS 10.
+- u224 drawMakingItemPopup 0x2ba70..0x2bcd8 — contract_items §7, CERRADO
+  1:1. Popup de fabricación + completación del craft; caller ÚNICO
+  handleItemInvenPopup 0x3e4ac bl @0x3e5d2 (blsweep re-hecho). Fase draw
+  (frames 0..29): drawGameUIBox(CX−0x50, CY−0x3a, 0xa0, 0x75) +
+  GRP_DrawImage(*(0x11c6fc)) + icono ALEATORIO por GRP_DrawSubImage con
+  id = getRandom(rango del selector (s8)*0x10eb0d: 0=cristal 0x284+0x38,
+  1=arma 0x13e, 2=defensa 0x13e+0x98, 3=accesorio 0x1d6+0x65) sobre
+  ITEM_DATA 0xeeaf0 (entry[3] s8 ×0x12 offset, textura itemIconImg[8])
+  + drawProcessingAni 0x61c98. Contador *(0x10eb10)++ y return mientras
+  <= 29. Fase completación (>=30, gate *(0x10ea58)!=0):
+  setProcessingCounter(0)+setPopupNextStepType(0) +
+  useItem((s16)rec_sel, *(0x11181c), −1) CONSUME el material +
+  getNew*OpenCashBox por selector (OMITIDAS red: id del servidor) +
+  putItemToInven(id, 1, (s8)ITEM_DATA[id*9+1]); si sel!=1: rec = último
+  de cat 0 (0x123b4a + 0x6a*((s8)*0x123b49−1)), setItemLevel(rec, id,
+  (s8)ITEM_OPTION_DATA[id*0x1a+2], max(count *(u16)(raiz+0x90), opción
+  [id*0x1a+6]) +5 con clamp count>99 → opción), rec+0x10 = count,
+  sprintf(rec+0x2a, "%s %s", loc("KEY_STR_123"), loc(0xf69ad+0x2d*id));
+  común: setPopupInfo("KEY_STR_1957", 0xffffff, name, id, 3,
+  getItemStrColor((s8)ITEM_DATA[id*9+1])) + saveData((s8)*0x110a20) +
+  saveList. CORRECCIONES de sesión anterior (base INDEX = Ghidra):
+  caller real es handleItemInvenPopup (no gameMenuPaint), 0x1ad34 es
+  sprintf (no strcat), 0x4cfb8/0x494b4 son saveData/saveList (no
+  drawItemSimpleInfo/writeDataInt), 0x61c98 es drawProcessingAni, caja
+  real 0xa0×0x75 (no 0x148×0x75). Globals nuevas/actualizadas:
+  0x10eb10 (contador frames), 0x10eb0d (selector con rangos),
+  0x11181c (+0x90 count), 0x10ea58 (gate), 0x123b49 (último record),
+  0xeeaf0 = ITEM_DATA (stride 9, entry[1] tipo, entry[3] offset),
+  0x110a20 como slot de saveData. Hipótesis anotada: el reset de
+  0x10ea58/0x10eb10 al cerrar el popup vive fuera de esta función.
+  SUBSISTEMAS ITEMS faltantes 4 -> 3 (TOTAL FALTANTE 115 -> 114).
+
+Siguiente: ITEMS 3 (drawItemSimpleInfo 331, drawProcessItem 432,
+handleGameOverUseItem — boundary INDEX dudosa, re-delimitar);
+INPUT/LOOP 13; QUICKSLOTS 10.
 
 ---
 

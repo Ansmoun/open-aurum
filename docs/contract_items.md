@@ -337,3 +337,112 @@ Popup animado de "info simple". Caller ÚNICO (barrido BL): drawWarStat
 
 Semántica: banner de info simple que espera 30 frames y sube/desvanece
 durante 30 más (offset desde tabla 0x77840+0x2e, alpha 0x32·t → 0x64/0xff).
+
+## 7. drawMakingItemPopup 0x2ba70..0x2bcd8 (167 halfwords; G 0x3ba70) — u224 (CERRADO 1:1)
+
+Popup de FABRICACIÓN (craft) en curso + COMPLETACIÓN del craft. Caller
+ÚNICO (barrido BL re-verificado esta unidad): handleItemInvenPopup 0x3e4ac
+(G 0x4e4ac) bl @0x3e5d2. NOTA de base: los callee de esta sección se
+resolvieron con bisect en base Ghidra (INDEX = ELF+0x10000) — la sesión
+anterior los tenía con la base equivocada; aquí todos son matches EXACTOS
+de INDEX salvo los helpers.
+
+GOT: r5 = 0x79eb4 (ancla estándar). Slots usados: 0x79210→0x1ec188 (CX),
+0x79214→0x1ec184 (CY), 0x792d4→0x11c670, 0x795e4→0x10eb0d (selector),
+0x792dc→0x11c5ec (itemIconImg), 0x792e0→0xeeaf0 (ITEM_DATA, records 9 B),
+0x795e0→0x10eb10 (contador), 0x79624→0x10ea58 (record seleccionado),
+0x79318→0x11181c (raíz), 0x792fc→0xf69ad (namebase KEY_STR, stride 0x2d),
+0x792e4→0x123b49 (count cat 0), 0x792e8→0x123b4a (records 0x6a cat 0),
+0x795f0→0xe7bc2 (ITEM_OPTION_DATA, stride 0x1a), 0x7927c→0x110a20,
+0x792f8→(no usada), literal de teclas: 0x75d72 "KEY_STR_123",
+0x75d7e "%s %s", 0x75d84 "KEY_STR_1957" (offsets de pool + pc).
+
+### 7.1 Fase de dibujo (frames 0..29)
+
+1. `drawGameUIBox 0x61670(CX−0x50, CY−0x3a, 0xa0, 0x75, 0, 1)` @0x2ba9a
+   (PORTADA; caja 160×117 centrada en screen_a/screen_b).
+2. `GRP_DrawImage 0x6964a(*(0x11c6fc), CX, CY−0x19, 4, 0)` @0x2bab4 —
+   imagen de marco/fondo (entry +0x8c de la tabla playing 0x11c670).
+3. Selector `sel = (s8)*(0x10eb0d)` (ldrsb @0x2babe); si `sel−1 <= 3`
+   (unsigned, @0x2bac2-c6) → switch vía `__gnu_thumb1_case_uqi 0x6e990`
+   @0x2bac8 con `getRandom 0x6baf4` (PORTADA): r6 = id aleatorio de
+   ITEM_DATA dentro del rango del tipo de fabricación:
+   - sel==0: `r6 = getRandom(0x38) + 0x284` @0x2bad0-da;
+   - sel==1: `r6 = getRandom(0x13e)` @0x2bae2-e6 (0x9f<<1);
+   - sel==2: `r6 = getRandom(0x98) + 0x13e` @0x2baea-f4;
+   - sel==3: `r6 = getRandom(0x65) + 0x1d6` @0x2baf8-b02 (0xeb<<1);
+   - sel==−1 u otro: r6 = 0 (movs inicial @0x2ba7c, sin random).
+   Rangos de id: cristal 0x284..0x2bb, arma 0x0..0x13d, defensa
+   0x13e..0x1d5, accesorio 0x1d6..0x23a.
+4. `GRP_DrawSubImage 0x69618(CX, CY−0x19, ITEM_DATA + 9*r6, 0x12,
+   *(0x11c5ec+0x20), 0x12*(s8)[ITEM_DATA+9*r6+3], 0, 4, 0)` @0x2bb3a —
+   icono del item aleatorio (entry +0x20 de itemIconImg 0x11c5ec como
+   textura; offset vertical del record campo +3 (s8) × 0x12).
+5. `drawProcessingAni 0x61c98(CX, CY+0x19)` @0x2bb44 (PORTADA
+   popupdraw.c).
+6. Contador: `r3 = *(0x10eb10) + 1; *(0x10eb10) = r3` @0x2bb4c-50; si
+   `r3 <= 0x1d` (29) → RETURN @0x2bb56. Los primeros 29 frames SOLO
+   dibujan (animación de fabricación con icono aleatorio parpadeante).
+
+### 7.2 Fase de completación (contador >= 30)
+
+Gate: `if (*(0x10ea58) == 0) return` @0x2bb5e-62 — exige record
+seleccionado (inven_sel_rec). Luego:
+
+7. `setProcessingCounter 0x27c00(0)` @0x2bb66 y
+   `setPopupNextStepType 0x277d8(0)` @0x2bb6c (ambos con r0 = r7 = 0;
+   reset del estado de processing; setProcessingCounter sigue FALTANTE,
+   setPopupNextStepType PORTADA popup.c).
+8. `useItem 0x63150((s16)[*(0x10ea58)], *(0x11181c), −1)` @0x2bb80 —
+   CONSUME el material: id = (s16) del record seleccionado, raíz =
+   *(0x11181c) (la misma cuyo +0x90 guarda el count compartido), r2 = −1
+   (rsbs @0x2bb72-4). (PORTADA u143.)
+9. Switch de producción sobre `sel` de nuevo (ldrsb @0x2bb88, case_uqi
+   @0x2bb90): getNewCrystalOpenCashBox 0x64d9c / getNewWeaponOpenCashBox
+   0x64efc / getNewDefenseItemOpenCashBox 0x64f6c /
+   getNewAccessoryOpenCashBox 0x64f9c (todas OMITIDAS red — el id lo da
+   el servidor); default → r6 = 0. r6 = id del item nuevo.
+10. `r7 = (s16)r6` @0x2bbb0-4;
+    `putItemToInven 0x65178((s16)id, 1, (s8)ITEM_DATA[id*9+1])` @0x2bbc6
+    (PORTADA) — inserta el item nuevo (tipo del record ITEM_DATA +1).
+11. SOLO si `sel != 1` (@0x2bbd6-8; las armas saltan el bloque de nivel):
+    - `rec = 0x123b4a + 0x6a*((s8)*(0x123b49) − 1)` @0x2bbda-f4 — el
+      ÚLTIMO record de la categoría 0 (el recién insertado; el count
+      byte 0x123b49 se incrementó en putItemToInven). Hipótesis anotada
+      como tal: putItemToInven añade al final de la categoría 0.
+    - `id2 = (s16)rec[0]` (ldrsh @0x2bbf8); opción =
+      `(u16)ITEM_OPTION_DATA[id2*0x1a + 6]` (ldrh [r3,#6] @0x2bc0c).
+    - `count = (s16)*(u16*)(*(0x11181c) + 0x90)` @0x2bc12-1c (el count
+      compartido de u222). Nivel: si `count > 99` → `lvl = opción`;
+      si no → `lvl = max(count, opción)` (cmp/bge @0x2bc2c-36);
+      `lvl = (u16)(lvl + 5)` @0x2bc42-4a.
+    - `setItemLevel 0x63bb0(rec, id2, (s8)ITEM_OPTION_DATA[id2*0x1a+2],
+      lvl)` @0x2bc4e (ENTENDIDO contract_inventario §6).
+    - `*(u16*)(rec + 0x10) = count` (strh @0x2bc5e).
+    - Nombre: `sprintf 0x1ad34(rec + 0x2a, "%s %s",
+      getLocalizedString 0x1cc74("KEY_STR_123" @0x75d72),
+      getLocalizedString(0xf69ad + 0x2d*id2))` @0x2bc70-94 — la 2ª
+      getLocalizedString recibe la CLAVE KEY_STR del namebase 0xf69ad
+      (stride 0x2d, ver u212) indexada por el id. sprintf es match
+      EXACTO de INDEX (la sesión anterior lo llamaba "veneer strcat":
+      CORREGIDO).
+12. Común (también sel==1, @0x2bc98): `color = getItemStrColor 0x29b40(
+    (s8)ITEM_DATA[id*9+1])` @0x2bca4 (PORTADA);
+    `setPopupInfo 0x2b334("KEY_STR_1957" @0x75d84, 0xffffff,
+    0xf69ad + 0x2d*id, (s16)id, 3, color)` @0x2bcc0 ([sp]=(s16)id,
+    [sp+4]=3) — popup de resultado con nombre y color del item nuevo.
+13. Coda: `saveData 0x4cfb8((s8)*(0x110a20))` @0x2bccc (PORTADA zone.h;
+    el byte 0x110a20 reutilizado como slot/flag de guardado) +
+    `saveList 0x494b4()` @0x2bcd0 (PORTADA). Return.
+
+Quirks:
+- La completación corre CADA FRAME desde el frame 30 mientras el gate
+  *(0x10ea58) != 0: el reset del estado debe venir de fuera (el caller
+  handleItemInvenPopup u otra vía debe limpiar 0x10ea58/0x10eb10;
+  HIPÓTESIS anotada, no verificada en esta unidad).
+- sel==1 (arma) se salta TODO el bloque de nivel/nombre del record
+  (11): el arma nueva no recibe setItemLevel ni nombre compuesto aquí.
+- r6=0 en selector inválido produce putItemToInven(0, 1, ...): caso
+  degenerado que el flujo real nunca alcanza (sel siempre 0..3 aquí).
+- El id mostrado durante la animación (random) y el id producido (del
+  servidor vía getNew*OpenCashBox OMITIDA red) NO están relacionados.

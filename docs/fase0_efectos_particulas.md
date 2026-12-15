@@ -5657,7 +5657,8 @@ dynsym + 5 helpers de caja + 2 wrappers puros (FillMapRect, DrawRectImage).
 ### §36.70 — U-F0.111 [C04] (2026-12-15, B-F1, rev. 102): dispatcher drawEffectObject 0x6776c — selección de familia por type y path genérico cuantificados
 
 Cruce del censo U-F0.100/§36.66 con el cuerpo del dispatcher (completa
-§36.22). `r5 = rec[0]` (type). Búsqueda binaria de tipos especiales:
+§36.22). `r5 = rec[0]` = **effectId** (errata §36.71: NO es el type byte —
+createEffectObject escribe el type en rec[5]). Búsqueda binaria de ids especiales:
 - **0x62 (98)** → drawRedRushBeam 0x67158(img, [sp,0xc])
 - **0x8a (138)** → drawYellowFocusBeam 0x67190(rec)
 - **0xb9 (185)** → drawLaserEffect 0x673dc(img, [sp,0x10])
@@ -5677,7 +5678,7 @@ Cruce del censo U-F0.100/§36.66 con el cuerpo del dispatcher (completa
      otro → arg=1 ([sp+0x18] del GRP_DrawImageEX 0x69736).
   6. GRP_DrawImageEX(img=data[type], rec[0x14], rec[0x18], 0, variantes).
 
-**Coherencia con U-F0.107 (censo spawners)**: los 6 tipos especiales
+**Coherencia con U-F0.107 (censo spawners)**: los 6 ids especiales
 NO aparecen como literales en ningún createEffectObject → los beams se
 spawnnean con types DINÁMICOS de datos de arma (createAttackEffect) o
 unit[0x97]; los literales observados (0, 7, 0xa3=163) caen todos en el
@@ -5685,3 +5686,53 @@ path genérico de sprite. Mapa type→familia CERRADO y consistente.
 
 Nota: bytes tras 0x678e2 = literal pool (los "mrc2/bl lejanos" del dump
 son datos, no código).
+
+### §36.71 — U-F0.112 [C04] (2026-12-15, B-F1, rev. 103): struct effect-object (0x2c B) y núcleo del ciclo de vida insn-a-insn
+
+**createEffectObject 0x66c64 (cuerpo)**:
+1. Busca slot libre: recorre 32 slots (`cmp r0, #0x20`) hasta
+   `obj[8] < 0` (sentinel −1); si no hay → return −1.
+2. `obj[8] = idx`; registra el puntero en la lista global de activos
+   (GOT): `ptrs[count] = obj; count++` (cap 32; si count > 0x20 →
+   return −1 igualmente).
+3. Campos escritos (de la firma de §36.66):
+   - `obj[0x00] = effectId` ([sp+0] — **NO el type**: errata a §36.70,
+     el dispatcher despacha por effectId)
+   - `obj[0x04] = (u8)flip` (r2) · `obj[0x05] = (u8)type` (r3)
+   - `obj[0x08] = idx` · `obj[0x0c] = x` · `obj[0x10] = y`
+   - `obj[0x24] = −1` (frame actual, arranca en −1) ·
+     `obj[0x28] = totalFrames`
+4. `loadEffectImage(obj)` 0x66be0 (recibe el rec entero) y devuelve
+   `obj[8]` (idx) o −1.
+
+**initEffectObject 0x67ad0**: cero a 0 de una región GOT de 0x638 B;
+memset (0x1ad10) de 0x580 B = **32 slots × 0x2c**; bucle
+`obj[i][8] = −1` para los 32 (stride 0x2c confirmado dos veces); dos
+globals a 0 (word + byte); memset de otro buffer GOT; cierra con
+initParticleEffectObject 0x67a5c.
+
+**getEffectObjectUsingIndex 0x66bcc (20 B)**: `return base + idx*0x2c`.
+
+**freeEffectObjectUsingIndex 0x66b68 (24 B)**:
+`obj[0x24] = obj[0x28] − 1` (fuerza frame actual = totalFrames−1 —
+el objeto expira en el siguiente update; no hay free real de memoria).
+
+**getEffectTotalFrame 0x66b58 (16 B)**: `return tabla[id]` — word de la
+tabla de datos de efectos por slot GOT (la misma familia de tablas que
+consulta el dispatcher).
+
+**Layout effect-object (0x2c = 44 B) CERRADO**:
+| Off | Campo |
+|---|---|
+| 0x00 | effectId (u32, despacha el dispatcher) |
+| 0x04 | flip (u8) |
+| 0x05 | type (u8) |
+| 0x08 | idx (u32; −1 = slot libre) |
+| 0x0c | x (mundo) |
+| 0x10 | y (mundo) |
+| 0x14 | x pantalla (escrito por dispatcher) |
+| 0x18 | y pantalla (escrito por dispatcher) |
+| 0x24 | frame actual (init −1) |
+| 0x28 | totalFrames |
+
+Array: 32 slots; lista de punteros activos global (count ≤ 32).

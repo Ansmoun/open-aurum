@@ -1000,3 +1000,11 @@ EOF
   sprite genérico (alpha=255−img, scale con override >10, flip, coords
   −cámara, variantes DrawImageEX 0/1/7); coherencia total con censo
   spawners U-F0.107; mapa type→familia cerrado.
+
+## Rev. 103 (2026-12-15, B-F1) — U-F0.112: struct effect-object 0x2c B
+
+- U-F0.112 (BRAVO): §36.71 — layout del effect-object CERRADO
+  (effectId@0x00, flip@0x04, type@0x05, idx@0x08, x/y@0x0c/0x10,
+  pant@0x14/0x18, frame@0x24 init −1, totalFrames@0x28); 32 slots;
+  createEffectObject/init/get/free-by-index insn-a-insn; errata §36.70:
+  el dispatcher despacha por effectId (rec[0]), no por type (rec[5]).

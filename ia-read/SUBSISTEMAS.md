@@ -790,26 +790,26 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x59804 | 0x69804 | `changeSetAnim` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
 | 0x597c4 | 0x697c4 | `changeShield` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
 | 0x59824 | 0x69824 | `changeSword` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x43fdc | 0x53fdc | `checkAndCreateArmor` | FALTANTE | — |
-| 0x43978 | 0x53978 | `checkAndCreateBody` | FALTANTE | — |
-| 0x44874 | 0x54874 | `checkAndCreateEtclayer` | FALTANTE | solo doc de convencion (paperdoll.c: etclayer id<0x0e -> bootsImage); cuerpo sin port |
-| 0x43778 | 0x53778 | `checkAndCreateHead` | FALTANTE | sin cita ni implementacion |
-| 0x4357c | 0x5357c | `checkAndCreateHelmet` | FALTANTE | — |
-| 0x44410 | 0x54410 | `checkAndCreateLefthand` | FALTANTE | sin cita en la direccion de la fila (paperdoll.c cita @0x544b8: discrepancia a revisar); cuerpo sin port |
-| 0x441f4 | 0x541f4 | `checkAndCreateRighthand` | FALTANTE | — |
-| 0x44a9c | 0x54a9c | `checkAndCreateSetAndAnim` | FALTANTE | sin cita ni implementacion |
-| 0x43d94 | 0x53d94 | `checkAndCreateShield` | FALTANTE | solo doc de convencion (paperdoll.c: shield id<0x21 -> swordImage); cuerpo sin port |
-| 0x43b78 | 0x53b78 | `checkAndCreateSword` | FALTANTE | solo doc (estela del arma via loadMySword, paperdoll.c/rayapp.c); cuerpo sin port |
-| 0x441ac | 0x541ac | `checkAndFreeArmor` | FALTANTE | — |
-| 0x43b30 | 0x53b30 | `checkAndFreeBody` | FALTANTE | — |
-| 0x44a54 | 0x54a54 | `checkAndFreeEtclayer` | FALTANTE | — |
-| 0x43930 | 0x53930 | `checkAndFreeHead` | FALTANTE | — |
-| 0x43730 | 0x53730 | `checkAndFreeHelmet` | FALTANTE | — |
-| 0x44610 | 0x54610 | `checkAndFreeLefthand` | FALTANTE | — |
-| 0x443c8 | 0x543c8 | `checkAndFreeRighthand` | FALTANTE | — |
-| 0x44d30 | 0x54d30 | `checkAndFreeSetAndAnim` | FALTANTE | — |
-| 0x43f94 | 0x53f94 | `checkAndFreeShield` | FALTANTE | — |
-| 0x43d4c | 0x53d4c | `checkAndFreeSword` | FALTANTE | — |
+| 0x43fdc | 0x53fdc | `checkAndCreateArmor` | FALTANTE | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
+| 0x43978 | 0x53978 | `checkAndCreateBody` | FALTANTE | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
+| 0x44874 | 0x54874 | `checkAndCreateEtclayer` | FALTANTE | solo doc de convencion (paperdoll.c: etclayer id<0x0e -> bootsImage); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
+| 0x43778 | 0x53778 | `checkAndCreateHead` | FALTANTE | sin cita ni implementacion; entendido en docs/contract_paperdoll.md §5 (u148) |
+| 0x4357c | 0x5357c | `checkAndCreateHelmet` | FALTANTE | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
+| 0x44410 | 0x54410 | `checkAndCreateLefthand` | FALTANTE | sin cita en la direccion de la fila (paperdoll.c cita @0x544b8: discrepancia a revisar); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
+| 0x441f4 | 0x541f4 | `checkAndCreateRighthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
+| 0x44a9c | 0x54a9c | `checkAndCreateSetAndAnim` | FALTANTE | sin cita ni implementacion; entendido en docs/contract_paperdoll.md §5 (u148) |
+| 0x43d94 | 0x53d94 | `checkAndCreateShield` | FALTANTE | solo doc de convencion (paperdoll.c: shield id<0x21 -> swordImage); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
+| 0x43b78 | 0x53b78 | `checkAndCreateSword` | FALTANTE | solo doc (estela del arma via loadMySword, paperdoll.c/rayapp.c); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
+| 0x441ac | 0x541ac | `checkAndFreeArmor` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43b30 | 0x53b30 | `checkAndFreeBody` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x44a54 | 0x54a54 | `checkAndFreeEtclayer` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43930 | 0x53930 | `checkAndFreeHead` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43730 | 0x53730 | `checkAndFreeHelmet` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x44610 | 0x54610 | `checkAndFreeLefthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x443c8 | 0x543c8 | `checkAndFreeRighthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x44d30 | 0x54d30 | `checkAndFreeSetAndAnim` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43f94 | 0x53f94 | `checkAndFreeShield` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43d4c | 0x53d4c | `checkAndFreeSword` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
 | 0x4a100 | 0x5a100 | `checkDialogHeadAndEmoticon` | FALTANTE | logica esencial distribuida en rayapp.c (dlg_head_of + wrap + marcadores, dialog.h); cuerpo unico (310 lineas) sin port |
 | 0x58d1c | 0x68d1c | `checkMonsterCostumeStatus` | PORTADA | paperdoll.c, paperdoll.h |
 | 0x66c64 | 0x76c64 | `createEffectObject` | FALTANTE | — |
@@ -1007,8 +1007,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x598de | 0x698de | `changeBoots` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x44658 | 0x54658 | `checkAndCreateBoots` | FALTANTE | — |
-| 0x4482c | 0x5482c | `checkAndFreeBoots` | FALTANTE | — |
+| 0x44658 | 0x54658 | `checkAndCreateBoots` | FALTANTE | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
+| 0x4482c | 0x5482c | `checkAndFreeBoots` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
 | 0x28ee0 | 0x38ee0 | `drawGameTitle` | PORTADA | boot.c, openimgs.h, optionsmenu.c … |
 | 0x29338 | 0x39338 | `drawMainMenu` | PORTADA | mainmenu.c, mainmenu.h, openimgs.h … |
 | 0x292b4 | 0x392b4 | `drawMainMenuBG` | PORTADA | boot.c, mainmenu.c, mainmenu.h … |

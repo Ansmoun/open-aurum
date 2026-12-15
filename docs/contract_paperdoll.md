@@ -223,10 +223,10 @@ stride de la tabla de definición, branch de asset):
 | set/anim | 0x44a9c | 0x54a9c | 0x8b0 | 2 (+0xb) y 0x388 (+0x42) | — | setNameDefine.dat + animDataDefine.dat | sin imágenes |
 
 Notas:
-- Discrepancia SUBSISTEMAS.md fila `checkAndCreateLefthand` (dice cita
-  @0x544b8 en paperdoll.c, fila ELF 0x44410): el cuerpo real empieza en
-  ELF 0x44410 (Ghidra 0x54410); 0x544b8 será un call-site o bloque
-  interno. Revisar cita en paperdoll.c antes de portear (PENDIENTE u148).
+- Discrepancia RESUELTA (u148): `checkAndCreateLefthand` empieza en ELF
+  0x44410 (Ghidra 0x54410, ASM verificado: push @0x44411); la cita
+  @0x544b8 de paperdoll.c es un BLOQUE INTERNO de la misma función
+  (0x444b8 = `ldrsb r4,[r2,r4]` del branch del fmt), no otro cuerpo.
 - set/anim: `param_1` (id) se usa DIRECTO como índice de entrada en ambos
   recursos (sin tabla de definición) y NO crea texturas: sólo strings de
   frames + datos de anim. El slot +4 de unidad guarda ese id (u16).

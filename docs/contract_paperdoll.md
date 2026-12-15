@@ -349,64 +349,195 @@ callers lo ignoran mayormente. El port puede devolver void, anotado.
   stripItemInven, wearItemWithData. (Identidad rodata de sel/tbl9:
   confirmar con valores reales de las tablas al portear.)
 
-## 8. Efectos y partículas — u150 (BORRADOR)
+## 8. Efectos y partículas — u150 (CERRADO 1:1, sin port)
 
-- `initEffectObject` ELF 0x67ad0 / G 0x77ad0: zero 0x18e words (0x638 B) de
-  un array global; `memset(pool, 0, 0x580)`; el pool = 0x20 (32) records de
-  0x2c: `rec[2] (offset 8) = -1` por record; array de punteros activos a 0;
-  contadores a 0; `memset(ptr, 0, 0x18)`; llama `initParticleEffectObject`.
-- `createEffectObject(a,b,tl?,tr?,x,y)` ELF 0x66c64 / G 0x76c64: busca el
-  primer record con `rec[2] < 0` (32 intentos, stride 0x2c);
-  `rec[2] = idx`; `count = *(G?))`; si `count >= 0`:
-  `active[count] = rec; count++`; si `count < 0x21`: llena
-  rec[5]=param_4(b, u8@+5), rec[1]=param_3 (u8@+4), rec[0]=param_5 (x),
-  rec[3]=a, rec[4]=b, rec[9]=-1, rec[10]=param_6, `loadEffectImage(rec)`;
-  devuelve idx. Si pool lleno o count >= 0x21 → -1.
-  Callers: createAttackEffect, createSkillEffect, normalHitUnit,
-  runCutScene (op efecto), setSkillAffectedBuff, skillHitUnit,
-  updateBossUnit, updateGrenade, callBossReadyAttackEffect.
-- `updateAllEffectObject` ELF 0x67060 / G 0x77060: por cada activo (count
-  de la lista): `rec->timer(+0x24)++`; si `timer >= rec->life(+0x28)`:
-  `freeEffectImage(rec)`, `rec[2] = -1`, flag dirty = 1. Al final, si
-  dirty: bubble-sort de la lista de activos por `rec[2]` (indice de
-  pool), luego re-cuenta los activos con `rec[2] >= 0` (compactación),
-  y bubble-sort por `rec[8]`?? (campo +8 = zorder/idx según init) —
-  CERRAR en u150 con ASM: el pseudocódigo repite +8; probablemente orden
-  de dibujo por idx.
-- `initParticleEffectObject` ELF 0x67a5c / G 0x77a5c: 0x25 words a 0;
-  `memset(pool, 0, 0x9900)` = 0x18 (24) records de 0x660; por record:
-  `*(u8*)(rec+0xc) = 0; rec[0] = -1` (campo +0xc = byte, +0 = s32);
-  lista de activos a 0; contadores a 0.
-- `createParticleObject(id, ?, tl, tipo, x?)` ELF 0x67b50 / G 0x77b50:
-  busca record libre (`*(int*)(pool + i*0x660 + 0xc) < 0`, 24 intentos);
-  `rec[3] = idx (i)`; `count = *(G)`; si count >= 0:
-  `active[count] = rec; count++`; si `count < 0x19`: rellena
-  `rec[1] = param_4` (tipo), byte +8 = param_3, rec[4] = param_1,
-  rec[0] = tabla[tipo].u32[+0x10] (n), rec[5] = param_2,
-  rec[7] = tabla[tipo].u32[+0x14] (n2), byte +0x19 = param_5;
-  por sub-partícula (n2): byte estado = 1 si `n <= 0xc && (1<<n) & 0x1e80`
-  (bits 7,9,10,11,12), sino 2; stride 0x28 (10 words) desde +8.
-  Tabla de partículas: base + tipo*0x1c (28 B/tipo). Callers:
-  drawCriticalPrint, handleRemoveDropItem, hitSwordAttack, loadMap,
-  setWeaponDamageEffect, spawnMyUnit, updateEnemyUnitCommon.
-- `freeParticleObjectUsingIndex` ELF 0x67c10 / G 0x77c10:
-  `*(u8*)(pool + i*0x660 + 0x18) = 1` (marca de muerte; el update la
-  recoge).
-- `updateAllParticleObject` ELF 0x67d14 / G 0x77d14: llama FUN_00078cc0,
-  FUN_00078d68 (si puntero == 0), FUN_00078c94 y despacha por jumptable
-  según `*head` (u16; cap 0x28) a `UNK_00077d5c + delta*2` — jumptable
-  ILEGIBLE para Ghidra: CERRAR en u150 desensamblando la tabla (≤ 0x28
-  casos... probablemente por tipo). HIPÓTESIS: es el update por tipo de
-  partícula.
-- `drawParticleObject(rec)` ELF 0x68d74 / G 0x78d74: gates: `rec[1]` (tipo)
-  == 6 || == 4 || `*estado_global != 2`; por sub-partícula
-  (count = rec[+0x1c], stride 0x28): si `byte +0x20 == 3`:
-  idx_img = rec_sub[+0x3c]?? (dentro del sub-record), lookup en dos
-  tablas (imgs y props 0x10), `GRP_SetAlpha(sub[+0x44])`,
-  `GRP_DrawSubImageEX(x - cam_x, y - cam_y, img, prop[+4],
-  *(imgs + idx*4), prop_w * (frame % prop[+8]), 0, 4, flags, prop[+0xc])`
-  con frame = `__aeabi_idivmod(sub[+0x40], prop[+8])`. CAM refs por
-  resolver.
+### 8.0 Globals (resueltas por GOT; Ghidra = ELF + 0x10000)
+
+Anchor de literales en todo el subsistema: r4/r5 = 0x79eb4 (G 0x89eb4),
+cargado como `ldr rX,[pc]; add rX,pc` — verificado en las 5 funciones.
+
+Sistema de EFECTOS (records de 0x2c, capacidad 0x20 = 32):
+
+| slot ELF | Ghidra | contenido |
+|---|---|---|
+| 0x79a3c | 0x89a3c | array global 0x638 B (0x18e words) a 0 en init (via `*(anchor-0x478)`, stm de 8 B x 0xc7) |
+| 0x79d8c | 0x89d8c | ptr al POOL de records (memset 0x580 = 32 x 0x2c) |
+| 0x79d90 | 0x89d90 | ptr a la LISTA DE ACTIVOS (32 ptrs, a 0 en init) |
+| 0x79d94 | 0x89d94 | ptr al CONTADOR de activos (int, a 0) |
+| 0x79d98 | 0x89d98 | ptr al BYTE dirty (a 0) |
+| 0x79db0 | 0x89db0 | ptr a bloque de 0x18 B a 0 (memset en init) |
+
+Sistema de PARTÍCULAS (records de 0x660, capacidad 0x18 = 24):
+
+| slot ELF | Ghidra | contenido |
+|---|---|---|
+| 0x79db4 | 0x89db4 | array 0x94 B a 0 (0x25 words) |
+| 0x79db8 | 0x89db8 | ptr al POOL (memset 0x9900 = 24 x 0x660) |
+| 0x79dbc | 0x89dbc | ptr a la LISTA DE ACTIVOS |
+| 0x79dc0 | 0x89dc0 | ptr al CONTADOR (int) |
+| 0x79dc4 | 0x89dc4 | ptr al BYTE dirty |
+| 0x79dc8 | 0x89dc8 | ptr a la TABLA DE TIPOS de partícula (0x1c B/tipo) |
+
+Campos record EFECTO (0x2c): +0x00 s32 = x (param_5), +0x04 u8 = param_3,
++0x05 u8 = param_4, +0x08 s32 rec[2] = idx de pool (-1 = libre),
++0x0c s32 = param_1, +0x10 s32 = param_2, +0x24 s32 = timer,
++0x28 s32 = life (param_6).
+
+Campos record PARTÍCULA (0x660): +0x00 s32 = n (subpartículas, de tabla),
++0x04 s32 = tipo (param_4), +0x08 u8 = param_3, +0x0c s32 = idx (-1 libre),
++0x10 s32 = param_1, +0x18 u8 = flag de muerte (freeParticleUsingIndex),
++0x19 u8 = param_5, +0x1c = n2, subs desde +0x20, stride 0x28
+(byte sub+0x00 = estado: 1 si `n<=0xc && (1<<n)&0x1e80`, sino 2;
+sub+0x3c idx imagen, sub+0x40 frame, sub+0x44 alpha).
+
+### 8.1 initEffectObject — ELF 0x67ad0 / G 0x77ad0
+
+1. `*(0x79a3c)` (via literal 0xfffffb88): zero 0x638 B.
+2. `memset(*(0x79d8c), 0, 0x580)` — pool de 32 records de 0x2c.
+3. Por record (stride 0x2c): `rec[2] (rec+8) = -1`.
+4. Lista de activos `*(0x79d90)`: 32 words a 0 (stm r2!, {r6} por iter).
+5. `**(0x79d94) = 0` (contador), `**(0x79d98) = 0` (byte dirty).
+6. `memset(*(0x79db0), 0, 0x18)`.
+7. `bl 0x67a5c` = initParticleEffectObject.
+
+### 8.2 createEffectObject — ELF 0x66c64 / G 0x76c64
+
+Firma (push {r0,r1,r2} + stack): (param_1, param_2, param_3, param_4,
+param_5, param_6) = (a, b, u8@+4, u8@+5, x, life).
+
+1. Busca el primer record con `rec[2] (rec+8) < 0` (32 intentos,
+   stride 0x2c). Sin hueco → return -1.
+2. `rec[2] = idx`.
+3. `count = **(0x79d94)`; si `count < 0` → return -1 (quirk 1:1: un
+   contador negativo aborta DESPUÉS de ocupar el record, que queda
+   huérfano: rec[2] ya no es -1 pero no está en la lista de activos).
+4. `active[count] = rec; *(0x79d94) = ++count`.
+5. Si `count > 0x20` → salta el relleno (quirk: el record entra en la
+   lista igualmente en el paso 4).
+6. Relleno (verificado 0x66cb8..0x66cd0):
+   `byte+0x05 = param_4; byte+0x04 = param_3; +0x00 = param_5;
+   +0x0c = param_1; +0x10 = param_2; +0x24 = -1 (movs r2,#1; rsbs →
+   timer arranca en -1, NO en 0); +0x28 = param_6 (life)`.
+7. `bl 0x66be0` = loadEffectImage(rec). Return `rec[2]` (idx).
+
+Callers: createAttackEffect, createSkillEffect, normalHitUnit,
+runCutScene (op efecto), setSkillAffectedBuff, skillHitUnit,
+updateBossUnit, updateGrenade, callBossReadyAttackEffect.
+
+### 8.3 updateAllEffectObject — ELF 0x67060 / G 0x77060 (ASM completo 0x67060..0x67146)
+
+- `r7 = *(0x79d94)` (ptr al contador); `count = *r7`.
+- Bucle i < count (r6): `rec = *(0x79d90)[i]`; `rec == 0` → fin
+  (b 0x67144). `rec->timer(+0x24)++`; si `timer >= life(+0x28)`:
+  `bl 0x66d70` (freeEffectImage), `rec[2] = -1`
+  (movs r0,#1; rsbs r0,r0,#0), `**(0x79d98) = 1` (dirty).
+- Si dirty: `dirty = 0` y REORDENACIÓN EN 3 FASES (verificada ASM,
+  NO hipótesis):
+  1. Bubble-sort DESCENDENTE de la lista de activos por `rec[2]`
+     (campo +8; 0x670ca..0x670f4: swap si activo[i].f8 < activo[j].f8).
+  2. Compactación (0x670fa..0x6710e): cuenta los entradas iniciales
+     con `rec[2] >= 0`; ese conteo NUEVO se escribe en `**(0x79d94)`
+     y sustituye a count para la fase 3 (los muertos, que quedaron al
+     final por la fase 1, salen de la lista).
+  3. Bubble-sort ASCENDENTE por el mismo campo `rec[2]`
+     (0x6711e..0x67142: swap si activo[i].f8 > activo[j].f8) — restaura
+     el orden por índice de pool.
+  La duplicidad de clave (+8) del pseudocódigo de Ghidra es correcta:
+  las dos pasadas ordenan por el mismo campo en sentidos opuestos.
+
+### 8.4 initParticleEffectObject — ELF 0x67a5c / G 0x77a5c
+
+1. `*(0x79db4)`: zero 0x94 B (0x25 words).
+2. `memset(*(0x79db8), 0, 0x9900)` — pool de 24 records de 0x660.
+3. Por record (stride 0x660): `*(u8*)(rec+0xc) = 0; rec[0] = -1`.
+4. `**(0x79dc0) = 0`; `**(0x79dc4) = 0`.
+
+### 8.5 createParticleObject — ELF 0x67b50 / G 0x77b50
+
+1. Busca record con `*(s32*)(pool + i*0x660 + 0xc) < 0` (24 intentos).
+2. `rec[3] (rec+0xc) = idx`.
+3. `count = **(0x79dc0)`; si `count < 0` → return -1 (mismo quirk que
+   8.2.3: record ocupado y huérfano).
+4. `active[count] = rec` (lista `*(0x79dbc)`); `count++` guardado.
+5. Si `count > 0x18` (24) → aborta sin rellenar.
+6. `tabla = *(0x79dc8) + tipo*0x1c` (tipo = param_4).
+7. Relleno: `rec[1] (+0x04) = tipo; byte+0x08 = param_3;
+   rec[4] (+0x10) = param_1; rec[0] (+0x00) = tabla[+0x10] (n);
+   rec[5] = param_2; rec[7] = tabla[+0x14] (n2); byte+0x19 = param_5`.
+8. Por sub-partícula (n2, stride 0x28 desde +0x08 en la escritura de
+   estado): `byte estado = 1 si n<=0xc && ((1<<n)&0x1e80)!=0, sino 2`
+   (bits 7,9,10,11,12 de la máscara).
+
+Callers: drawCriticalPrint, handleRemoveDropItem, hitSwordAttack,
+loadMap, setWeaponDamageEffect, spawnMyUnit, updateEnemyUnitCommon.
+
+### 8.6 freeParticleObjectUsingIndex — ELF 0x67c10 / G 0x77c10
+
+`*(u8*)(*(0x79db8) + idx*0x660 + 0x18) = 1` — marca de muerte; el
+update del tipo correspondiente la recoge (no libera memoria aquí).
+
+### 8.7 updateAllParticleObject — ELF 0x67d14 / G 0x77d14
+
+Cabecera verificada (0x67d14..0x67d5c):
+
+1. `bl 0x68cc0` (helper pre-update, G 0x78cc0).
+2. `rec = *(0x79d90)-lista[i]` (lista de activos de partículas); si
+   `rec == 0` → `bl 0x68d68` (helper de alternativa, G 0x78d68).
+3. `bl 0x68c94` (helper, G 0x78c94).
+4. `sub = rec + 0x20 + i*0x28` (sub-partícula i, stride 0x28 — mismo
+   layout que drawParticleObject 8.8).
+5. Selector: `head = *(u16*)rec` con cap `#0x11` (cmp r0,#0x11; bls ok;
+   si mayor → `bl 0x68c90`): 18 casos (0..0x11), NO 0x28.
+6. `bl 0x6e9a4` calcula el salto y despacha por la jumptable.
+
+Jumptable (resuelta 1:1; en ELF 0x67d5c / G 0x77d5c, 18 halfwords s16,
+target = 0x67d5c + h*2; ilegible para Ghidra):
+
+| caso | target ELF | instrs | bls |
+|---|---|---|---|
+| 0 | 0x67d80 | 7 | 0x68a84 |
+| 1 | 0x67d90 | 54 | 0x68a84, 0x6baf4 x3, 0x68810 |
+| 2 | 0x67e06 | 129 | 0x68c90, 0x6baf4 x2, 0x6bbf2, 0x68c8a x3, 0x68c86 |
+| 3 | 0x67f1e | 118 | 0x68c90, 0x6baf4 x2, 0x6bbf2, 0x68bf4, 0x68c8a x3, 0x68c86 |
+| 4 | 0x68020 | 60 | 0x6baf4 x3, 0x68932 |
+| 5 | 0x680b4 | 99 | 0x68c90, 0x68c8a, 0x68b4c |
+| 6 | 0x68184 | 110 | 0x68c90, 0x6baf4 x6, 0x6bb80, 0x68c8a x3, 0x68b60 |
+| 7 | 0x6827c | 78 | 0x68c90, 0x6baf4 x4, 0x6bbd4 x5 |
+| 8 | 0x6832c | 65 | 0x68c90, 0x6baf4 x2, 0x6bbd4 x3 |
+| 9 | 0x683ba | 89 | 0x68c90, 0x6e990, 0x6baf4 x3, 0x6bbd4 x3, 0x68c8a |
+| 10 | 0x6847e | 48 | 0x68c90 x3, 0x6e990, 0x6baf4 |
+| 11 | 0x685a4 | 106 | 0x6baf4 x5, 0x6bbd4 x4 |
+| 12 | 0x6868a | 127 | 0x6baf4 x4, 0x6bbd4 x6 |
+| 13 | 0x6879e | 58 | 0x6baf4 x3 |
+| 14 | 0x688b8 | 123 | 0x6baf4 x3 |
+| 15 | 0x689ba | 90 | 0x6baf4 x4 |
+| 16 | 0x68a7a | 117 | 0x6baf4 x4 |
+| 17 | 0x68b70 | — | cae al default (target == fin de la tabla) |
+
+Cola común: 0x68c90 (mismo target que el gate de head>0x11 — es el
+"siguiente iteración/fin de caso"). Helpers de matemática
+llamados por los casos: 0x6baf4 (mul fija, el más frecuente),
+0x6bbd4, 0x6bbf2, 0x6bb80. Helper 0x68a84 (casos 0-1), 0x68810,
+0x68b4c, 0x68b60, 0x68bf4, 0x68c8a/0x68c86 (variantes), 0x6e990.
+
+Estado del trazado: ESTRUCTURA DEL DESPACHO 1:1 CERRADA (tabla,
+cap, selector, punteros, helpers citados). Los CUERPOS de los 18
+casos (región 0x67d80..0x68b70, ~0xdf0 B Thumb) quedan como
+PENDIENTE de trazado individual: cada caso es una máquina de estados
+por tipo de partícula que consume la marca de muerte (+0x18), avanza
+sub+0x40 (frame) y fija sub+0x44 (alpha) — hipótesis de Alto Nivel
+basada en 8.5/8.6/8.8, a verificar caso a caso antes de portear.
+
+### 8.8 drawParticleObject — ELF 0x68d74 / G 0x78d74
+
+Gates: `rec[1] (tipo) == 6 || == 4 || *estado_global != 2` → no dibuja.
+Por sub-partícula (stride 0x28 desde +0x20): si `byte sub+0x20 == 3`:
+`idx = sub[+0x3c]`, lookup imgs/props (tabla props de 0x10),
+`GRP_SetAlpha(sub[+0x44])`,
+`GRP_DrawSubImageEX(x - cam_x, y - cam_y, img, prop[+4],
+*(imgs + idx*4), w * (frame % prop[+8]), 0, 4, flags, prop[+0xc])`
+con `frame = idivmod(sub[+0x40], prop[+8])`. PENDIENTE: refs de cámara
+(GOT exactos de cam_x/cam_y).
 
 ## 9. checkDialogHeadAndEmoticon — u151 (BORRADOR: leer completo)
 

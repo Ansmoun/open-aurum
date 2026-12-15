@@ -812,14 +812,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x43d4c | 0x53d4c | `checkAndFreeSword` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
 | 0x4a100 | 0x5a100 | `checkDialogHeadAndEmoticon` | FALTANTE | logica esencial distribuida en rayapp.c (dlg_head_of + wrap + marcadores, dialog.h); cuerpo unico (310 lineas) sin port |
 | 0x58d1c | 0x68d1c | `checkMonsterCostumeStatus` | PORTADA | paperdoll.c, paperdoll.h |
-| 0x66c64 | 0x76c64 | `createEffectObject` | FALTANTE | — |
-| 0x67b50 | 0x77b50 | `createParticleObject` | FALTANTE | solo hook declarado en drop.h; cuerpo sin port |
+| 0x66c64 | 0x76c64 | `createEffectObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.2 (u150, sin port) |
+| 0x67b50 | 0x77b50 | `createParticleObject` | FALTANTE | solo hook declarado en drop.h; cuerpo sin port — entendido en docs/contract_paperdoll.md §8.5 (u150, sin port) |
 | 0x57074 | 0x67074 | `deleteMovingEffectObject` | PORTADA | skill.c, skill.h, main.c |
 | 0x46094 | 0x56094 | `drawMapObject` | PORTADA | camera.h, main.c, map.c … |
 | 0x45f58 | 0x55f58 | `drawObjectAnimation` | PORTADA | objdraw.h |
 | 0x466a0 | 0x566a0 | `drawObjectEffect` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x45f10 | 0x55f10 | `drawObjectShadow` | PORTADA | objdraw.c, objdraw.h |
-| 0x68d74 | 0x78d74 | `drawParticleObject` | FALTANTE | — |
+| 0x68d74 | 0x78d74 | `drawParticleObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.8 (u150, sin port; refs cámara pendientes) |
 | 0x46f3c | 0x56f3c | `drawShadow` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x4a09c | 0x5a09c | `freeDialogHeadImg` | PORTADA | dialog.c, dialog.h, rayapp.c … |
 | 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | PORTADA | skill.c, skill.h, main.c |
@@ -835,7 +835,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x59084 | 0x69084 | `freeMyShield` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
 | 0x59030 | 0x69030 | `freeMySword` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
 | 0x47330 | 0x57330 | `freeObject` | FALTANTE | hook zone.h + call-site zone.c @0x5578e; cuerpo sin port (wiring NULL en rayapp.c); entendido en docs/contract_paperdoll.md §7 (u149) |
-| 0x67c10 | 0x77c10 | `freeParticleObjectUsingIndex` | FALTANTE | — |
+| 0x67c10 | 0x77c10 | `freeParticleObjectUsingIndex` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.6 (u150, sin port) |
 | 0x5993c | 0x6993c | `getBodyCostumeImgIdx` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
 | 0x5999c | 0x6999c | `getBootsCostumeImgNo` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
 | 0x5b19c | 0x6b19c | `getCharSetType` | FALTANTE | sin cita ni implementacion; entendido en docs/contract_paperdoll.md §7 (u149) |
@@ -845,8 +845,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5998c | 0x6998c | `getLefthandCostumeImgNo` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
 | 0x56a28 | 0x66a28 | `getMultiObjectCount` | PORTADA | skill.c, skill.h |
 | 0x5997c | 0x6997c | `getRighthandCostumeImgNo` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
-| 0x67ad0 | 0x77ad0 | `initEffectObject` | FALTANTE | — |
-| 0x67a5c | 0x77a5c | `initParticleEffectObject` | FALTANTE | — |
+| 0x67ad0 | 0x77ad0 | `initEffectObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.1 (u150, sin port) |
+| 0x67a5c | 0x77a5c | `initParticleEffectObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.4 (u150, sin port) |
 | 0x4a0b8 | 0x5a0b8 | `loadDialogHeadImg` | PORTADA | rayapp.c, selecthero.c, selecthero.h |
 | 0x45d4c | 0x55d4c | `loadImageGameObject` | PORTADA | map.c, map.h |
 | 0x59120 | 0x69120 | `loadMyAnim` | FALTANTE | call-site save.c (hook s->load_my, bl 0x59120 @0x5ab24); cuerpo sin port (hook sin wiring); entendido en docs/contract_paperdoll.md §3.1 (u147) |
@@ -864,8 +864,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x45d46 | 0x55d46 | `newGameObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x46cf4 | 0x56cf4 | `setHeroCharSetNumber` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x45e28 | 0x55e28 | `showHideObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
-| 0x67060 | 0x77060 | `updateAllEffectObject` | FALTANTE | — |
-| 0x67d14 | 0x77d14 | `updateAllParticleObject` | FALTANTE | — |
+| 0x67060 | 0x77060 | `updateAllEffectObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.3 (u150, sin port) |
+| 0x67d14 | 0x77d14 | `updateAllParticleObject` | FALTANTE | — — despacho 1:1 en docs/contract_paperdoll.md §8.7 (u150); cuerpos de los 18 casos pendientes |
 | 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | PORTADA | skill.c, skill.h, main.c |
 
 ### HUD/UI COMUN — 58 funciones (portadas 34, faltantes 24)

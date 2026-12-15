@@ -1808,18 +1808,16 @@ argA ∈ {0,7} del dispatcher de efectos.
 3. **Construcción del quad**: 4 vértices en sp+0x70 (posiciones,
    con x/w/y/h y el truco de signo 0x80000000) y UVs en sp+0x50;
    sub-quad UV (a, b, a+w, b+h) escalado.
-4. **Switch de ORIENTACIÓN por argA** (__gnu_thumb1_case_uhi
-   0x6e9a4; tabla de 8 halfwords @0x6d36c = [01f6,0199,0008,0077,
-   0199,0199,01f2,01f2] → targets: 0→0x6d75e, 1→0x6d69e, 2→0x6d37c,
-   3→0x6d45a, 4→0x6d69e, 5→0x6d69e, 6→0x6d780, 7→0x6d780):
-   - **RESUELVE argA del dispatcher (§20/§21): argA = selector de
-     orientación del quad** (8 modos). Caso 2 = normal (inline, sube
-     una matriz identidad de rodata y 7+ uploads con glue 0x1aee4);
-     caso 3 = dos matrices de rodata + 1.0f; casos 1/4/5 comparten
-     cuerpo (4 floats desde globals + glue 0x1ae90); casos 6/7
-     comparten (recalcula x+w / y+h con __aeabi_fadd y llama glue
-     0x1aed8); caso 0 propio. En el camino de efectos sólo aparecen
-     argA = 0 y 7 (mode 0 → argA 0, mode 2 → argA 7).
+4. **Switch por argA** (__gnu_thumb1_case_uhi
+   0x6e9a4; tabla de 8 halfwords @0x6d36c):
+   - **CORRECCIÓN U-F0.31 (§33.3): argA = MODO DE MEZCLA/TEXTURE-ENV,
+     NO orientación del quad** (el quad es único, centrado, y el flip
+     lo aplica el switch 5). Targets correctos (ret + off·2):
+     0→0x6d758 (blanco×m_fAlpha), 1/4/5→0x6d69e (color global m_f*),
+     2→0x6d37c y 3→0x6d45a (cadenas COMBINE multi-textura),
+     6/7→0x6d750 (glBlendFunc(GL_SRC_ALPHA,GL_ONE) + blanco×α).
+     En el camino de efectos sólo aparecen argA = 0 y 7 (mode 0 →
+     argA 0, mode 2 → argA 7 = ADITIVO).
 5. **Switch de FLIP por flip** (case_uqi 0x6e990; tabla de 8 bytes
    @0x6d778 = [04,13,22,31,44,58,6e,8b] → 8 casos que recombinan
    x/y/w/h con __aeabi_fadd/__aeabi_fsub y glue 0x1aed8/0x1ae90) —

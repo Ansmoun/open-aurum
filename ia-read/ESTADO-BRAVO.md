@@ -182,7 +182,11 @@ Verificación del rebase (números):
   son entradas de la .plt (orden 1:1 con .rel.plt) → símbolos externos
   exactos; 3 nombres de §26.2 corregidos; censo "sin nombre" queda en
   2 (drawEffectObject + pow2). Deuda 31.3.2 CERRADA.
-- Siguiente: (fase 0 del carril §1-§32; única deuda: GL_DrawTextureEX
-  insn-a-insn completo) propuestos propios: traza completa de
-  GL_DrawTextureEX 0x6d288 para cerrar la última deuda; modo cierre a
-  las 4h.
+- **U-F0.31**: GL_DrawTextureEX 0x6d288 trazado COMPLETO (§33): firma
+  9 args, quad centrado, argA = modo de mezcla (CORRECCIÓN: no
+  orientación; case 6/7 = aditivo GL_SRC_ALPHA/GL_ONE), flip =
+  translate/rotate, cola DrawArrays(TRIANGLE_STRIP,0,4). Deuda
+  31.3.1 CERRADA.
+- Siguiente: (fase 0 del carril §1-§33 sin deudas abiertas) propuestos
+  propios: traza 1:1 de GL_DrawImageEX 0x6de50 (camino GRP_DrawImageEX
+  usado por efectos); modo cierre a las 4h.

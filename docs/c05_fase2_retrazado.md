@@ -89,9 +89,69 @@ insn-a-insn (§11/§12 + 0x3a938 nuevo) + golden espejo 146 checks. La
 adaptación de rayapp.c está justificada con ASM; pendiente solo el A/B
 visual (fuera de este sandbox, según contract_jni).
 
+## §2 setAllUnitPosition 0x474a0 — hook del port (u275)
+
+Contrato base: contract_unidades **§3** (fila SUBSISTEMAS ENTENDIDO).
+Re-trazado insn-a-insn (capstone Thumb, 0x474a0..0x475cc, to_off por
+PT_LOAD; slots GOT 0x79318/0x794c4 confirmados vía literales 0x475d0 =
+0x31e6c → pc 0x474ac + 0x31e6c = **0x79318** (unitIndex) y 0x475d4 =
+0x3200e → pc 0x474b6 + 0x3200e = **0x794c4** (unitIndexCount)):
+
+1. **Bucle grupo 2** @0x474be-0x47502: recs = unitIndex + 0xa0*2 =
+   +0x140, count = (s8)unitIndexCount[2]; por rec: x = cPtO 0x60d10
+   (ldrsh rec[+0x92]), y = cPtO(ldrsh rec[+0x94]), type = (s8)rec[0]
+   (lsls/asrs #0x18), `setUnitMapObjPosition 0x235d0(board, x, y, type, 1)`.
+2. **Bucle grupo 1** @0x4750c-0x4754a: recs = unitIndex + 0xa0, count =
+   (s8)unitIndexCount[1]; misma llamada.
+3. **checkGatePos 0x47364(unitIndex[0])** @0x4754e (contract_map §7.8).
+4. **Héroe** @0x47552-0x4759e: si ldrsh hero[+0x92] >= 0 → x = cPtO(+0x92),
+   y = cPtO(+0x94); si no (blt 0x47586) → **x = (s8)board[0x5155] >> 1**,
+   **y = (s8)board[0x5156] >> 1** (ldrsb con literales 0x475d8/0x475dc =
+   0x5155/0x5156, asrs #1). Ambas ramas: type = (s8)hero[0],
+   `dropUnit 0x238cc(board, x, y, type, 1)`.
+5. **putEvent 0x245dc(board, 2, 0, x, y)** @0x475a2-0x475c6 con x/y
+   **RE-leídos de hero[+0x92/94] TRAS el drop** (dropUnit puede mover al
+   héroe a una celda libre de la espiral y actualizar +0x92/94).
+
+### Veredicto sobre el port (rayapp.c `zh_set_all_unit_position`)
+
+Estado previo: solo `occupy(-1,-1, cPtO(hero+0x92), cPtO(hero+0x94),
+pool_idx)` — le faltaban checkGatePos, la rama fallback, dropUnit y el
+putEvent. **Corregido (u275)**:
+
+- checkGatePos portado 1:1 como `zh_check_gate_pos` (gate-ids {2,3,1} →
+  pares (0,-1)/(1,0)/(-1,0), capa3 en board+0x32da+x*0x66+y*2, cota 0xC8
+  de portal, cOtP + setUnitDirection con getMiniDirectionOld =
+  (s8)((id<<25)>>25); QUIRK de la 4ª entrada 0x07050301 inalcanzable
+  documentado en contract_map §7.8).
+- Rama fallback `(s8)board[0x5155]>>1` / `[0x5156]>>1` añadida.
+- `unitpool_drop_unit(&g_pool, x, y, (s8)hero[0], 1)` (dropUnit @0x238cc
+  con set_status=1 y espiral de búsqueda) en vez de occupy.
+- `event_put(&g_eenv, 2, 0, x, y)` con posición RE-leída tras el drop.
+
+Desviación **justificada** (no corregida): los bucles de grupos 2/1 no
+se ejecutan dentro del hook. En el port, load_map_world (paso 1 de la
+máquina de zonas, via zh_load_map) ya reconstruye el board y registra el
+grupo 2 con `npc_register_occ` (npc.c:139, setUnitMapObjPosition(...,1),
+misma convención u[0]) sobre el MISMO grid de ocupantes de g_board; los
+pasos intermedios (load_object, event_gate_check, load_field_enemy —
+este NULL en el port, grupo 1 vacío) no tocan el grid de ocupantes, así
+que re-ejecutar los bucles en el paso 7 sería idempotente. Estado final
+idéntico; nota: los no-líderes quedan desactivados (0xd8=0) tras la
+recarga, igual que clearFieldAllUnit @0x47a54.
+
+### Verificación
+
+- Re-trazado insn-a-insn completo 0x474a0..0x475cc + literales
+  0x475d0-0x475dc (capstone; sin inferencia).
+- `cc -fsyntax-only` de rayapp.c limpio (cero warnings; raylib no
+  compila en sandbox: A/B visual fuera de alcance, contract_jni).
+- Suite: make all OK; zone_test 20 OK; bootconfirm 7/7; bootload 4/4.
+- checkGatePos caller único verificado (bl 0x47364 solo en 0x4754e).
+
 ## Pendientes del bloque 1 ([C05])
 
-- setAllUnitPosition, updateOurUnit, checkDialogHeadAndEmoticon:
+- updateOurUnit, checkDialogHeadAndEmoticon:
   re-trazar 1:1 o justificar con ASM + golden (siguientes unidades).
 - Bloques 2-6 de la cola [C05] (hooks sin wiring, setItem/setItemLevel,
   wiring useItem/getItemUseDataType, ~130 sin golden, port base).

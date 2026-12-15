@@ -1853,14 +1853,79 @@ static void zh_update_camera(ZoneEnv *z, void *board)
     camera_update(&g_cam, &g_camenv, g_upx, g_upy, MAX_UNITS); /* bl 0x24098 */
 }
 
+/* checkGatePos @0x47364 (contract_map §7.8, caller único setAllUnitPosition
+ * @0x4754e): si el héroe está sobre un tile de portal (capa3 == 0xC8) o en
+ * celda no transitable, lo empuja a la celda adyacente libre no-portal
+ * según los gate-ids {2,3,1} @0x7785c → pares (s8 dx,dy) @0x7d8d2:
+ * (0,-1)/(1,0)/(-1,0) en ese orden; unit[+0x92/94] = cOtP(nx/ny) +
+ * setUnitDirection(unit, getMiniDirectionOld(gateId)) ((s8)((id<<25)>>25),
+ * u197 = identidad para 1..3). */
+static void zh_check_gate_pos(unsigned char *u)
+{
+    static const unsigned char k_gate_ids[3] = { 2, 3, 1 };
+    static const signed char k_gate_dir[3][2] = {
+        { 0, -1 }, { 1, 0 }, { -1, 0 }
+    };
+    int tx = board_cpto(*(const short *)(u + 0x92));
+    int ty = board_cpto(*(const short *)(u + 0x94));
+    int type = (signed char)u[0];
+    int i;
+
+    if (unitpool_check_position_move_o(&g_pool, tx, ty, type, 1)) {
+        unsigned short c3 = *(const unsigned short *)(g_board + 0x32da +
+                                                      tx * 0x66 + ty * 2);
+        if (c3 != 0xc8)
+            return;
+    }
+    for (i = 0; i < 3; i++) {
+        int nx = tx + k_gate_dir[i][0];
+        int ny = ty + k_gate_dir[i][1];
+        unsigned short c3;
+
+        if (ny < 0 || nx < 0 || nx >= (signed char)g_board[0x5155] ||
+            ny >= (signed char)g_board[0x5156])
+            continue;
+        if (!unitpool_check_position_move_o(&g_pool, nx, ny, type, 1))
+            continue;
+        c3 = *(const unsigned short *)(g_board + 0x32da + nx * 0x66 + ny * 2);
+        if (c3 == 0xc8)
+            continue;
+        *(short *)(u + 0x92) = unitpool_c_otp(nx);
+        *(short *)(u + 0x94) = unitpool_c_otp(ny);
+        combat_set_unit_direction(u, (signed char)((k_gate_ids[i] << 25) >> 25));
+        return;
+    }
+}
+
 static void zh_set_all_unit_position(ZoneEnv *z, void *board)
 {
+    /* setAllUnitPosition @0x474a0 (re-trazado insn-a-insn u275, docs/
+     * c05_fase2_retrazado.md §2): (1) bucles de grupos 2 (@unitIndex+0x140,
+     * count[2]) y 1 (@+0xa0, count[1]) con setUnitMapObjPosition(...,1) —
+     * el port los ejecuta al cargar el board en load_map_world
+     * (npc_register_occ), sobre el MISMO grid de ocupantes que ningún paso
+     * intermedio toca: estado final idéntico (u275, desviación justificada);
+     * (2) checkGatePos(unitIndex[0]); (3) héroe: si (s16)[+0x92] >= 0 →
+     * x/y = cPtO(+0x92/94), si no → (s8)board[0x5155]>>1 / [0x5156]>>1;
+     * dropUnit(board,x,y,(s8)hero[0],1); (4) putEvent(2,0,x,y) con la
+     * posición RE-leída tras el drop (0x475a2..0x475c6). */
+    unsigned char *hero = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
+    int x, y;
+
     (void)z; (void)board;
-    /* setAllUnitPosition @0x474a0: re-registra las unidades en el grid
-     * del board nuevo. En el port solo el lider sobrevive a la recarga. */
-    unsigned char *u = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
-    occupy(-1, -1, board_cpto(*(const short *)(u + 0x92)),
-           board_cpto(*(const short *)(u + 0x94)), g_hero[0].pool_idx);
+    zh_check_gate_pos(hero);
+    if (*(const short *)(hero + 0x92) >= 0) {
+        x = board_cpto(*(const short *)(hero + 0x92));
+        y = board_cpto(*(const short *)(hero + 0x94));
+    } else {
+        x = (signed char)g_board[0x5155] >> 1;
+        y = (signed char)g_board[0x5156] >> 1;
+    }
+    unitpool_drop_unit(&g_pool, (unsigned)x, (unsigned)y,
+                       (signed char)hero[0], 1);       /* dropUnit @0x238cc */
+    x = board_cpto(*(const short *)(hero + 0x92));
+    y = board_cpto(*(const short *)(hero + 0x94));
+    event_put(&g_eenv, 2, 0, x, y);                    /* putEvent @0x245dc */
 }
 
 static int zh_get_random(ZoneEnv *z, int n)

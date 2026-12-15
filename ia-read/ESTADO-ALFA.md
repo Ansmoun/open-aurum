@@ -4,7 +4,24 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
-## u274 (2026-12-15, sesion 3) — inicio [C05] Fase 2
+## u275 (2026-12-15, sesion 3) — [C05] bloque 1.3 setAllUnitPosition
+
+Re-trazado insn-a-insn de 0x474a0 (0x12c B, capstone; literales
+0x475d0-dc resuelven slots 0x79318/0x794c4 y offsets 0x5155/0x5156) ->
+docs/c05_fase2_retrazado.md §2. Detalle NUEVO vs contract_unidades §3:
+el putEvent(2,0,x,y) @0x475c6 usa la posicion del heroe RE-leida TRAS
+dropUnit (dropUnit puede moverlo en la espiral y actualizar +0x92/94).
+Hook del port corregido a 1:1 en rayapp.c: zh_check_gate_pos nuevo
+(checkGatePos 0x47364, contract_map §7.8: gates {2,3,1} ->
+(0,-1)/(1,0)/(-1,0), capa3 0xC8 = portal, cOtP + setUnitDirection +
+getMiniDirectionOld), rama fallback (s8)board[0x5155]>>1 / [0x5156]>>1,
+unitpool_drop_unit(...,1) y event_put(2,0,x,y) post-drop. Bucles de
+grupos 2/1 NO en el hook: desviacion justificada (npc_register_occ ya
+los ejecuta en load_map_world sobre el mismo grid; grupo 1 vacio en el
+port). Verificacion: re-trazado completo + cc -fsyntax-only rayapp.c
+limpio (raylib no compila en sandbox) + make all + zone_test 20 OK +
+bootconfirm 7/7 + bootload 4/4.
+
 
 Bloque 1 item 1-2 del re-trazado [C05]: drawSelectHero/selectHeroTouch
 (adaptación selecthero.c + rayapp.c) -> docs/c05_fase2_retrazado.md §1.

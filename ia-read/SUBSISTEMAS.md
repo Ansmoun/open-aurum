@@ -360,6 +360,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 
 ### EFECTOS/PARTICULAS — 30 funciones (portadas 7, faltantes 1, entendidas sin port 22)
 
+> REV. BRAVO 2026-12-15 ([C04]): el trazado del clúster 0x66b58..0x67158
+> (docs/fase0_efectos_particulas.md §4) añade 6 funciones NO listadas:
+> freeEffectObjectUsingIndex 0x66b68, getEffectObjectUsingIndex 0x66bcc,
+> createEffectObject 0x66c64, loadAttackEffectImages 0x66ebc,
+> freeAttackEffectImages 0x67038, updateAllEffectObject 0x67060 —
+> + familia laser/beam 0x67158..0x676bc (7 fns) e initEffectObject
+> 0x67ad0 sin fila. Filas añadidas abajo tras la tabla original.
+
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x4b4b4 | 0x5b4b4 | `clearAllUiEffects` | PORTADA | zone.h |
@@ -1714,3 +1722,134 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6bc90 | 0x7bc90 | `getNumberWidthCount` | FALTANTE | — |
 | 0x5b84c | 0x6b84c | `getWeaponStylePointIdx` | FALTANTE | — |
 | 0x40ccc | 0x50ccc | `openPaint` | PORTADA | boot.c, boot.h, mainmenu.h … |
+
+> REV. BRAVO 2026-12-15 (tarde, [C04], U-F0.8): de los helpers sin nombre
+> sugeridos en [B05] SOLO son funciones reales drawEffectObject 0x6776c
+> (0x198 B, sin símbolo dynsym) y 0x68f50 (hueco 0x68f50..0x691a0;
+> callers GRP_DrawBox/GRP_FillBorderBox). 0x68c90/0x68c94/0x68cc0/0x68d68
+> y 0x68a84 son etiquetas INTERNAS de updateAllParticleObject (0x67d14,
+> 0x1060 B; long-branches GCC) — sin fila de matriz. Global nueva:
+> 0x79dc4 flag "lista de partículas sucia" (Z-sort al expirar; ver
+> docs/fase0_efectos_particulas.md §10).
+
+> REV. BRAVO 2026-12-15 (tarde 2, [C04], U-F0.9): initEffectObject 0x67ad0
+> resuelto completo (master-init, caller initFunction+0x18a). 5 funciones
+> sin nombre REALES en hueco 0x68f50..0x691a0 (wrappers GL_FillRect 0x6d084;
+> callers GRP_DrawBox/GRP_FillBox/GRP_FillBorderBox) — filas solicitadas.
+> CORRECCIÓN: la "2ª GOT ancla 0x18eb4" de §8 no existe (escaneo global de
+> anclas, 1442 fns); todo resuelve desde 0x79eb4. Ver
+> docs/fase0_efectos_particulas.md §11.
+
+> REV. BRAVO 2026-12-15 (tarde 3, [C04], U-F0.10): familia laser/beam
+> 0x67158..0x6776c (7 fns dynsym-nombradas) trazada 1:1 — filas de matriz
+> solicitadas (drawRedRushBeam, drawYellowFocusBeam, drawLaser,
+> drawLaserEffect, drawBossSkillLaser, drawBossCanonBeam,
+> drawBossMardukBeam). Callers: todas cuelgan de drawEffectObject 0x6776c.
+> Quirks: tiles de láser con variante aleatoria (0x6bb80), drawLaser deja
+> α=100 sin restaurar. Ver docs/fase0_efectos_particulas.md §12.
+
+> REV. BRAVO 2026-12-15 (tarde 4, [C04], U-F0.11): updateAllEffectObject
+> 0x67060 resuelto completo (caller updateGamePlaying+0x6d8; expiración →
+> freeEffectImage 0x66d70 + flag 0x79d98 + Z-sort por rec[8];
+> loadEffectImage/freeEffectImage con caller único cada una). Ver
+> docs/fase0_efectos_particulas.md §13.
+
+> REV. BRAVO 2026-12-15 (tarde 5, [C04], U-F0.12+U-F0.13): familia de
+> gestión de imágenes de efecto 0x66b58..0x67060 completa con NOMBRES
+> dynsym reales (getEffectTotalFrame, createEffectObject, freeEffectImage,
+> load/freeAttackEffectImages, ...): slots nuevos 0x79da0
+> (weaponEffectDataIndex) y 0x79448 (attackTable 41×s16 por fila);
+> refcount de freeEffectImage por lista viva (quirks: skip por igualdad
+> de rec[8], alta-anticipada de createEffectObject si count>0x20).
+> CORRECCIÓN de método: el censo BL usaba base alineada — en Thumb BL la
+> base es insn+4 SIN alinear; censos de §10–§13 re-verificados (callers
+> clave confirmados; drawEffectObject 0x6776c tiene 2 callers:
+> drawFrontAllEffect/drawBackAllEffect). Dibujo por capas confirmado:
+> back (rec[4]==0 / rec[8]==0, con drawBackScreenEffect 0x679ac) vs
+> front (!=0); drawParticleObject 0x68d74 amplía el layout de
+> sub-registros stride 0x28. Detalle insn-a-insn:
+> docs/fase0_efectos_particulas.md §14–§15.
+
+> REV. BRAVO 2026-12-15 (tarde 6, [C04], U-F0.14): HALLAZGO de método —
+> la dynsym del .so tiene 2387 símbolos con nombre (funciones y datos):
+> st_value con bit Thumb + mapeo del PT_LOAD de datos (va−0x1000) para
+> leer la .got. Todo el clúster EFECTOS/PARTÍCULAS resuelve a variables
+> con NOMBRE ORIGINAL (m_stEffectObject, m_pstEffect, m_bCallSortEffect,
+> m_anEffectImageGroupData 205×8, m_anEffectTotalFrameData 205,
+> COMBO_EFFECT_TYPE 15×41, m_cEffectImage 398, m_nWeaponEffectDataIndex,
+> g_nCameraX/Y, g_nFreeMemory, directionResult, SCRHEIGHT, ...).
+> HIPÓTESIS retiradas: "struct de estado del laser" (§12) = SCRHEIGHT;
+> "flag de texturas" (§14) = g_nFreeMemory. Corrección §15: tabla de
+> partículas = *(0x79db4) m_cParticleEffectImage. IMPACTO pipeline: los
+> FALTANTES "sin nombre" deben re-censarse con el lookup corregido.
+> docs/fase0_efectos_particulas.md §16.
+>
+> REV. BRAVO 2026-12-15 (tarde 7-18, [C04], U-F0.15..U-F0.26): carril
+> EFECTOS/PARTÍCULAS COMPLETO (fase 0, §1-§28 del documento-maestro):
+> initParticleEffectObject + pool m_stParticleObject 39168 B (§17);
+> familia vida de partículas CERRADA (§18); familia screen-effect con
+> m_stScreenEffect 24 B (§19); dispatcher drawEffectObject 0x6776c
+> insn-a-insn + getMiniDirectionOld LUT (§20); capa GRP_/GL_ de render
+> (§21); GL_DrawSubImageEX/GRP_SetAlign (§22); datos SCREEN_EFFECT_* con
+> volcados + createSkillScreenEffect (§23); GL_DrawTextureEX submit GPU
+> (§24); struct imagen 28 B RESUELTO (§25); censo sin-nombre CERRADO +
+> familia JNI de imágenes (§26); consumo stun de drawUnitEffect 0x5b464
+> con censo de consumidores CERRADO (§27); verificación fina:
+> directionResult[18] = 9 pares de dirección y TOTAL_FRAME_DATA = α
+> inicial/fijo RESUELTAS (§28). Fase 0 del carril lista para el
+> documento-maestro del PIPELINE (puerta del port, [C04]).
+>
+> REV. BRAVO 2026-12-15 (tarde 19-29, [C04], U-F0.27..U-F0.37): carril
+> EFECTOS/PARTÍCULAS profundizado y SIN DEUDAS (§29-§35 del
+> documento-maestro): censo SCREEN_EFFECT_* + 2º consumidor de
+> SKILL_EFFECT_FRAME_DATA = createSkillEffect 0x56b5c (§29); layout
+> g_anParticleData RESUELTO (§30); mapa de cobertura + "0 BL" JNI
+> RESUELTO — PUERTA del PIPELINE cumplida (§31); mapa PLT exacto
+> 1:1 con .rel.plt (§32); GL_DrawTextureEX 0x6d288 trazado COMPLETO
+> 523 insns, argA = modo de mezcla CORRECCIÓN §24 (§33); GL_DrawImageEX
+> 0x6de50 trazado COMPLETO + literales exactos de glRotatef del flip
+> (90/180/270, ejes X/Y/Z, tabla case_uqi @0x6d778) (§33.7/§34);
+> HIPÓTESIS img+0x1a RESUELTA — no es campo, quirk +0.0f inocuo,
+> CERO hipótesis abiertas (§34.4); cadena corta CERRADA: GL_DrawSubImage
+> 0x6da80 + GL_DrawTexture 0x6d178 trazados COMPLETO (§35);
+> **CORRECCIÓN MAYOR §35.4**: semántica del flag de blending INVERTIDA
+> respecto a §22.2.5 — flag≠0 → ADITIVO (SRC_ALPHA, GL_ONE), flag=0 →
+> NORMAL (SRC_ALPHA, 0x303); pools 0x6db94/98 + 0x6de3c/40 verificados
+> por bytes; dispatcher re-derivado: modos 0 y 2 = ADITIVO por caminos
+> distintos (flag / argA=7), "otro" = normal invisible por α=0;
+> pow2 0x6c794 trazado (§35.7) — censo "sin nombre" del carril 2/2
+> con trazo completo; verificación fase0_verify.py OK en las 5 fns de
+> las cadenas de dibujo. HALLAZGO cross-lane para el COORD: función
+> SIN dynsym 0x6de90..0x6dffc (~364 B), sólo llamada por
+> createDetailMiniMap 0x394e1 (usa pow2 + texparams) → asignar al
+> lane MINIMAPA. Verificado con tools/fase0_verify.py.
+> docs/fase0_efectos_particulas.md §29-§35.
+
+> REV. BRAVO 2026-12-15 (tarde 30-35, [C04], U-F0.38..U-F0.45): carril
+> EFECTOS/PARTÍCULAS sigue SIN DEUDAS y SIN hipótesis abiertas; cortesía
+> cross-lane para RENDER (§36 del documento-maestro, bloque GL de la
+> capa de dibujo COMPLETO): U-F0.40 re-verificación post-§35.4 (switch
+> mode drawEffectObject 0x6776c + GRP_DrawImageEX reset triple/flag
+> byte, §35.9); U-F0.41 loop stun de drawUnitEffect blindado (CX/CY
+> ldrsb s8, §35.10; censo global sin-dynsym corregido a 8); U-F0.42
+> GL_FillRect 0x6d084 (43 callers = primitivas de marco), 
+> GL_DrawShadowTexture 0x6d968 (paralelogramo K=(h/2)·0.2 vía double
+> 0x3FC99999_9999999A @0x6da68), GL_DrawShadowImage 0x6e020 (3 ramas
+> glBlendFunc; quirk α≥1.0 → (GL_ONE, 0x303); case_uqi tabla 0x6e0d0)
+> trazados COMPLETO (§36.1-§36.3); U-F0.43/44 accesores censados y
+> ALINEADOS con §22.4 (GL_SetRotate 0x6cea8/m_fRotateValue 0x1ec1a8;
+> GL_SetFlipType 0x6cec8/m_eFlipType 0x1ec1a4 CONFIRMADO por
+> SetFlipType(4/5) pre-GRP_DrawImageEX @0x4f7d4/0x4f802; SetAlpha
+> clamps + a/255.0f → m_fAlpha ∈ [0,1]) + NUEVOS GL_GetAlpha 0x6cdf0,
+> GetAlphaInt 0x6cdd0, GL_ResetState 0x6c820 (§36.4); U-F0.45
+> GL_ResizeSurface 0x6c7b0 (ortho(0,w,0,h,−1,1) + viewport +
+> glBlendFunc(GL_SRC_ALPHA, 0x303) = blend por defecto de la capa,
+> anclado a su escritor) (§36.5). Caller de GL_DrawShadowImage =
+> drawObjectShadow 0x45f10 (dynsym, PORTADA en objdraw.c).
+> NOTA para el COORD: trío de helpers SIN dynsym de gamePlayingPaint
+> 0x55f80 (PORTADA, hud.c), llamados desde 0x56410/0x5641a/0x5641e:
+> **0x4fc64 (0x1a8 B), 0x4f768 (0x188 B), 0x4f8f0** — dibujan iconos/
+> estados con GL_SetFlipType(3/4/5/7) + GRP_DrawImage/GRP_DrawImageEX;
+> son los consumidores reales de los flip-types del dispatcher §21.
+> Trazo completo → lane HUD/UI (§36.6).
+> docs/fase0_efectos_particulas.md §35.9-§36.5.

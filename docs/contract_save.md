@@ -545,3 +545,144 @@ que myDialogNumber 0x1109c0 y saveDate 0x1109d0, dynsym #431/#1196).
 PDC sin CALL XREFs para ambos. Clasificación OMITIDA red aplicable
 (mismo cluster que u192, decisión ya del COORD) — se dejan ENTENDIDAS
 sin port y sin reclasificar unilateralmente.
+## §5 writeDataLong @ELF 0x496b8 (Ghidra 0x596b8) — PORTEADA (2026-12-02, BRAVO)
+
+- Firma asm: (r0 = lo, r1 = hi); 8 bytes en buf+pos (buf = *(GOT 0x79454),
+  pos = *(GOT 0x79468), literales 0x2fd90/0x2fd98 via pc @0x496ba-ce);
+  pos += 8 @0x498da-dc. Port: `save_write_data_long(SaveCtx*, uint32_t lo,
+  int32_t hi)` en save.c (convencion SaveCtx del lane).
+- Semantica 1:1 byte a byte (adds/adcs/bpl @0x496d2-0x498d4):
+  b0 = lo & 0xff (la rama negativa ((0xffffff00|(b-1))+1) es identidad
+  sobre el byte); b1 = ((0|0xff + lo) >> 8) & 0xff con carry en hi y
+  correccion -1 si hi+C < 0; b2 = anologo con mascara 0xffff y >> 0x10;
+  b3 = mascara 0x00ffffff, >> 0x18; b4 = (hi + C) & 0xff con C de
+  (0|0xffffffff + lo), correccion -1 si hi+C < 0; b5/b6 = mascaras
+  0xffffffff, extraccion aritmetica >> 8 / >> 0x10 con la misma
+  correccion; b7 = mascara 0xffffffff, asrs #0x18, SIN correccion.
+- QUIRK (FALLOS F8): con hi < 0 el original NO escribe el LE64 del par;
+  el port reproduce la corrupcion exacta. Para hi >= 0 equivale a LE64
+  (verificado: 0/100000 vectores aleatorios difieren del LE64).
+- Sin llamadores en extracted/pdc/ (solo INDEX.txt): funcion muerta del
+  original, porteada por completitud del lane B1.
+- Golden: save_golden.c comando `long <lo> <hi>`; espejo S2L en
+  tests/save_test.py (grupo hi>=0 vs LE64 + grupo hi<0 vs modelo del asm
+  + self-check de 1000 vectores). save_test: 1318 checks OK.
+
+## §6 saveList @ELF 0x494b4 + loadList @ELF 0x49acc (Ghidra 0x594b4/0x59acc) — PORTEADA (2026-12-02, BRAVO)
+
+- Lista de procesos de items; fichero "list" (literal @0x7cd70, ELF).
+  Callers asm: drawProcessItem/drawMakingItemPopup/cashItemPayquestionPopup
+  -> saveList; successSaveFileDownload -> loadList (retorno descartado).
+- Estado global via GOT (base r4 = 0x79eb4 en ambos): idx *(0x7927c) ->
+  0x110a20 (int8), list *(0x79868) -> 0x1109d0, time5 *(0x794a0) ->
+  0x10fff0, s16a *(0x79870) -> 0x110a2c, bya *(0x792a8) -> 0x110a28,
+  s16b *(0x79278) -> 0x110a22, pair1/2 *(0x79264/0x79260), q_a..q_d
+  *(0x79268/0x7926c/0x79270/0x79274). Port: `SaveListRefs` con punteros
+  nombrados por GOT destino + hook `get_time` en SaveCtx.
+- saveList 1:1: get_time(time5); list[idx*5+j] = time5[j]; alloc(1000),
+  pos = 0; 3x(writeShort((u16)(s16a[i]+0xd)), writeByte(bya[i]),
+  writeShort(s16b[i])); 15x writeInt(list[0xf+i]) (= list+0x3c..0x78);
+  3x(writeInt(pair1[i]), writeInt(pair2[i])); 3x(writeInt(q_a+0xc99),
+  q_b+0x1b0, q_c+0x144, q_d+0x52c); writeByte(idx); fileSave("list", pos);
+  free. Tamaño del stream: 148.
+- loadList 1:1: file_exist("list")==0 -> saveList() y return pass. Si no:
+  alloc(1000), pos = 0, fileLoad; 3x(short-0xd con cap u>200 -> 1, byte,
+  short); 15x int list[0xf+i]; 3x pares; 3x quads con guards: q_a = v-0xc99
+  guard <0; q_b = v-0x1b0 SIN guard; CHECK del q_c[i] VIEJO (antes de
+  sobreescribir) <0 -> fail; q_c = v-0x144 guard; q_d = v-0x52c guard;
+  byte -> idx. Fail: set_game_play_status(1), set_game_status_game_menu(0x18),
+  free, deja de leer. Ambos caminos retornan `pass`.
+- Golden: comandos `lset/lexist/sl/ll/ldumps/ldumpp/ldumpq/ldumpl`;
+  escenarios S25 (saveList + adump + ldumpl), S26 (roundtrip via
+  sdfile/ldfile con cap s16a 201->1), S27 (fallo guard q_a con blob de
+  ceros: A/O/S 1/T 24/F, pos queda en 100), S28 (lexist 0 -> delega en
+  saveList). save_test: 1349 checks OK. Suite 68/68.
+- Nota harness: scripted_file_load ahora copia min(sizeof file_blob,
+  last_alloc) para no desbordar el alloc de 1000 de loadList (antes
+  copiaba 0x4e20 siempre; seguro en loadData/saveData que alocan 0x4e20).
+
+## §7 getItemUseDataType/Idx + freeTmpItemInven + getItemListFromData (ELF 0x630f8 / 0x63124 / 0x638dc / 0x6392c) — PORTEADA (2026-12-02, BRAVO)
+
+- getItemUseDataType @0x630f8: tabla *(GOT 0x79d70) -> 0xe7ab2
+  (ITEM_USE_EFFECT_DATA), 34 entradas x 8B; busca s16 id @+0 y devuelve
+  el byte type @+2 con extension de signo (lsls/asrs #0x18); -1 si no
+  esta. Dato real: ids 768.. con types 0/2/4/...
+- getItemUseDataIdx @0x63124: tabla *(GOT 0x79d74) -> 0x110af6 (bss,
+  rellena en runtime), 34 entradas x 8B; devuelve el INDICE (contador
+  truncado a byte @0x63138-3a, devuelto con extension de signo); -1 si
+  no esta.
+- freeTmpItemInven @0x638dc: dos bloques iguales sobre pares de vars
+  puntero (0x11c948/0x11c93c y 0x11c944/0x11c938): si el primero != 0,
+  copia el puntero del segundo (str @0x638f2/@0x63910), free (bl
+  0x6bfc4) y pone a 0 SOLO el primero (el segundo queda colgando:
+  quirk 1:1). GOT: slots 0x796e0/0x79608/0x79630/0x79634.
+- getItemListFromData @0x6392c (GOT base r4 = 0x79eb4): 
+  freeTmpItemInven; *0x10ea4f = 0; *0x11c941 = 0; *0x11c940 = 0x60;
+  arr = malloc(0xc0) guardado en 0x11c938 y 0x11c944; 96 words de arr
+  = 0xffff con limite leido POR ITERACION como byte con signo de
+  0x11c940 (@0x6396e-78); scan de SHOP_DATA *(GOT 0x79d78) -> 0xcb7dc
+  (17 x 4B: s16 grupo @+0, s16 item id @+2): por cada match escribe
+  arr[(int8)*0x11c941] = item id e incrementa el contador de byte
+  (wrap 256); retorno = id (r0 restaurado por pop {r0,r1,r2,..}).
+  Callers: grupo 0/1/2 = categorias de compra de la tienda.
+- Port: SaveItemDataRefs en save.h (10 campos nombrados por GOT/ELF) +
+  save_get_item_use_data_type / save_get_item_use_data_idx /
+  save_free_tmp_item_inven / save_get_item_list_from_data en save.c.
+  Las tablas van por refs (la DB de items es lane B4).
+- Golden: comandos usetbl/usetg/udt/udi/gilf/idump/gdump; escenarios
+  S29 (type/idx con id negativo s16 y no-match), S30 (grupo 0, 3 ids,
+  gdump inicial), S31 (re-llamadas: F del par B, dptr16 colgando,
+  reinicio), S32 (duplicados: contador crece por match, sel/max/cur
+  pre-setados). save_test: 1377 checks OK. Suite 68/68.
+- Nota: patron GOT de DataType/Idx usa anclaje pc = insn+4 SIN align4
+  (literal 0x16c6e + 0x63102 = slot 0x79d70 alineado); verificado
+  empinicamente contra el contenido del slot (punteros de tabla
+  validos 0xe7ab2/0x110af6).
+
+## §8 encodeDataWithKey/decodeDataWithKey + omisiones de la unidad (ELF 0x6e7bc / 0x6e878; 0x21360 / 0x6b6bc / 0x1c778) — (2026-12-02, BRAVO)
+
+- encodeDataWithKey @0x6e7bc y decodeDataWithKey @0x6e878 — PORTEADAS:
+  XOR de buf[start..start+len) con clave C-string (klen = strlen, blx
+  0x1acf8); el indice de clave avanza por byte y vuelve a 0 exactamente
+  cuando alcanza klen (subs/sbcs/rsbs/ands @0x6e7dc-e4; verificado caso
+  a caso). Codigo identico en ambas (se duplica 1:1). QUIRK: con
+  klen == 0 el indice nunca vuelve a 0 y key[ki] se lee DEL NUL en
+  adelante (determinista si el buffer tiene bytes conocidos tras el
+  NUL; replicado). Golden: xset/kset/ek/dk/xdump; S33 (roundtrip
+  CLAVE), S34 (bordes de wrap), S35 (clave vacia). save_test 1387.
+- handleReadData @0x21360 — OMITIDA (network): getNetworkStruct (bl
+  0x6b070) + dispatch por jumptable de 15 comandos de paquete
+  (uVar5 = cmd-1, bls 0..14 @0x213da-de; tabla en 0x313e8). Del bloque
+  de servidores omitido por orden #81.
+- handleReadData1 @0x6b6bc — OMITIDA (network): getNetworkP,
+  NET_ReadIntInfo/NET_ReadStirngInfo, netCloseSocket, getStartDataP;
+  flujo de descarga por red. Mismo motivo #81.
+- setSecurityKey @0x1c778 (Ghidra 0x2c778) — OMITIDA (JNI glue):
+  __android_log_print + llamadas por vtable JNIEnv (offsets 0x10,
+  0x1c4, 0x29c, 0x234, 0x5c) para obtener la clave desde el lado
+  Java/Android; sin runtime JVM en el port. La clave que consumen
+  encode/decodeDataWithKey la aportara el caller via refs/config.
+
+## §9 MyReadFile + loadMyBoots + cierre del bloque B1 (ELF 0x6b030 / 0x5922c; omisiones 0x6b3a0 / 0x1d42c; aplazadas 0x2d7e8 / 0x2b580 / 0x2b39c) — (2026-12-02, BRAVO)
+
+- MyReadFile @0x6b030 — PORTEADA: copia dst[i] = base[pos+i] para
+  [0,len), pos += len, retorna len; con len == 0 NO toca pos (bmi
+  @0x6b036). Exportada GLOBAL sin callers internos ni literales
+  (helper de stream de memoria para el lado Java/companion); se porta
+  por completitud del lane. Golden: mrdb/mrdp/mrd; S36.
+- loadMyBoots @0x5922c — PORTEADA: si (int8)unit[0xf] >= 0 (bmi
+  @0x59234) llama checkAndCreateBoots (bl 0x44658; hook
+  check_and_create_boots en SaveCtx; checkAndCreateBoots @0x44658 es
+  FALTANTE de otra tanda). Golden: uboot/lmboot; S37. save_test 1398.
+- getStartDataP @0x6b3a0 — OMITIDA: getter de 2 instrucciones que
+  retorna *(GOT 0x79e2c) -> 0x1e89a8 (estado de descarga del bloque
+  network; su unico caller interno es handleReadData1, omitida por
+  #81). Sin el network stack el getter no tiene consumidor.
+- makeRecoverySaveData @0x1d42c — OMITIDA: lee slots de datos del
+  network struct (getNetworkStruct bl 0x6b070 + offsets) y los escribe
+  con FILE_SaveNSData (recuperacion de saves descargados). Fuente de
+  datos = network omitido #81; sin descarga es codigo muerto.
+- optionDataTouch @0x2d7e8 y loadGameKey @0x2b580 / loadGameTouch
+  @0x2b39c — APLAZADAS a B3 MENU IN-GAME (mi lane): son handlers de
+  UI (getTouchEvent, closePointToRect, pressTouchKeyEvent,
+  changeInGameMenu), no de save/load; se portearan con su menu.

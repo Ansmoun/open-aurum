@@ -1,0 +1,391 @@
+# ESTADO — BRAVO · open-aurum
+
+Rama: `agent/bravo` · Jornada 2026-12-15 · inicio 11:48 UTC
+
+## U-RECONCILIACIÓN [C02] — RESUELTA (pendiente merge del COORD)
+
+Base nueva: `origin/main` `b17d86b` (rebase 86/86 commits, sin conflictos
+manuales: driver `union` para `docs/contract_{save,ingamemenu}.md`,
+`-X ours` para `ia-read/SUBSISTEMAS.md`).
+
+Verificación del rebase (números):
+- `port/` y `tests/` byte-idénticos al tip pre-rebase `06f5eb2`
+  (`git diff 06f5eb2 HEAD -- port tests` = 0 líneas).
+- Contenido nuevo de main u147–u197 presente al 100% en los 3 docs
+  compartidos (contract_save +23 líneas nuevas de main / 0 faltan,
+  contract_ingamemenu +74/0, SUBSISTEMAS +287/0); 0 secciones duplicadas.
+- Duplicados con ALFA: los 12 ficheros de la zona `inven_*`
+  (`port/src/{inventory,ingamemenu,save}.{c,h}` + tests) byte-idénticos a
+  main (blob hash verificado) — se conserva la versión de main (ALFA) en
+  todos; ninguna implementación mía demostró ser más fiel 1:1 (criterio
+  [C02] aplicado en la jornada anterior, re-verificado hoy por hash).
+- Solapamiento de símbolos entre mis módulos no duplicados
+  (purchase/screenfx/effectstate/questbookui/questionpopup/sceneinput/
+  touchevent/uibox) y el código de main: 0 (censo por definición de
+  función: 53 símbolos míos vs 139 en los ficheros de la zona).
+
+## Build + suite (en esta rama rebasada)
+
+- `make all` (drivers CLI): OK, 0 warnings.
+- `make rayapp` (raylib 6.2 + rlsw + x11root reconstruidos hoy): OK,
+  0 warnings.
+- Suite dorada: **135/135 verde** (los 8 fallos iniciales eran solo deps
+  Python frías: capstone/pillow/pyelftools, instaladas).
+- ASAN+UBSAN (shim `cc -fsanitize=address,undefined` sobre los drivers
+  golden, suite completa): **134/135 limpios**. Único hallazgo: leak
+  pre-existente de 1300 B en `event_set_parse` (`port/src/event.c:529`,
+  calloc sin free) — `event.c` es byte-idéntico a main (verificado por
+  diff), NO es código de esta rama; anotado para su dueño.
+- Smoke rayapp: captura 960×640, 60 colores, luminancia media 12.0 —
+  idéntica al baseline verificado de la jornada anterior (determinista).
+
+## Siguiente
+
+- Mensaje REVISIÓN en canal pidiendo merge de `agent/bravo` a `main` +
+  cableado [B01] (Makefile/rayapp.c) al COORD — una sola vez, tras merge.
+
+## Fase 0 [C04] EFECTOS/PARTÍCULAS — avances del día (tras la reconciliación)
+
+- **U-F0.8** (commit `6d1dc73`): updateAllParticleObject @0x67d14 es UNA
+  función de 0x1060 B — los "helpers" 0x68c90/0x68c94/0x68cc0/0x68d68/
+  0x68a84 de §7/§9 son etiquetas internas (long-branches GCC). Estructura
+  real: doble bucle + gate compartido + expiración→rec[0xc]=-1 + flag
+  NUEVO 0x79dc4 + Z-sort de dos pasadas con reconto. Caso 0 comparte
+  init del caso 4. — fase0_efectos_particulas.md §10.
+- **U-F0.9**: initEffectObject 0x67ad0 resuelto completo (master-init,
+  caller initFunction+0x18a). 5 funciones sin nombre REALES en el hueco
+  0x68f50..0x691a0 (wrappers de GL_FillRect 0x6d084; callers
+  GRP_DrawBox/FillBox/FillBorderBox). CORRECCIÓN mayor: la "2ª GOT (ancla
+  0x18eb4)" de §8 NO existe (escaneo global 1442 fns: 0 anclas, 0
+  literales 0x18xxx); todo resuelve desde 0x79eb4. Hipótesis
+  0x18a3c==0x79a3c retirada. — §11.
+- **U-F0.10**: familia laser/beam 0x67158..0x6776c (7 fns) trazada 1:1
+  — tabla + quirks en fase0_efectos_particulas.md §12 (tiles aleatorios
+  via decideRunByRandomRate 0x6bb80; drawLaser deja α=100; cámara
+  0x79468/0x7946c; duplicación YellowFocus/Marduk documentada).
+- Siguiente: U-F0.11 (candidatos: updateAllEffectObject 0x67060
+  insn-a-insn; o load/freeEffectImage 0x66be0/0x66d70; o verificación
+  de las HIPÓTESIS 0x79490/0x79200 vía inicializadores).
+
+- **U-F0.12**: familia de gestión de imágenes 0x66b58..0x67060 completa
+  (14 fns, nombres dynsym reales). CORRECCIÓN de método: bug del censo
+  BL (base Thumb sin alinear) — re-censo y re-verificación de §10–§13.
+  Slots: 0x79da0 weaponEffectDataIndex, 0x79448 attackTable, 0x79458
+  HIPÓTESIS. — §14.
+- **U-F0.13**: dibujo por capas — drawFrontAllEffect 0x68e64 /
+  drawBackAllEffect 0x68ed8 (polaridad invertida, flag rec[4] y byte
+  rec[8]) + drawParticleObject 0x68d74 (layout sub-registros ampliado;
+  tabla entries 0x79DD4, tabla imgs 0x793b4, gate 0x79350).
+  drawBackScreenEffect 0x679ac sin trazar (candidato U-F0.14). — §15.
+- Siguiente: U-F0.14 (candidatos: drawBackScreenEffect 0x679ac;
+  drawEffectObject 0x6776c insn-a-insn completo; verificación de las
+  HIPÓTESIS 0x79490/0x79200/0x79458 vía inicializadores).
+- **U-F0.14**: nombres originales vía dynsym de datos (2387 símbolos):
+  tabla maestra de slots del clúster en §16.1; hipótesis de §12/§14
+  retiradas (SCRHEIGHT, g_nFreeMemory); corrección §15 (0x79db4
+  m_cParticleEffectImage). FALTANTES sin nombre: re-censar con lookup
+  corregido. — §16.
+- Siguiente: U-F0.15 (candidatos: layout de m_stParticleObject 39168 B +
+  g_anParticleData; drawBackScreenEffect 0x679ac; drawEffectObject
+  0x6776c insn-a-insn; releer drawLaserEffect con SCRHEIGHT).
+- **U-F0.15**: initParticleEffectObject 0x67a5c completo; pool de
+  partículas = 24×0x660 B; g_anParticleData 20×7 u32 solo en
+  updateAllParticleObject. — §17.
+- Siguiente: U-F0.16 (candidatos: layout de grupo g_anParticleData vía
+  casos del dispatcher; spawner de partículas (quien rellena
+  m_pstParticle/m_stParticleObject desde el juego); drawBackScreenEffect
+  0x679ac; drawEffectObject 0x6776c insn-a-insn).
+- **U-F0.16**: familia de vida de partículas completa (create/free/
+  release/load/freeAll 0x67b50..0x67d14) con nombres dynsym reales;
+  layout objeto 0x660 confirmado (campos §18.1); quirks: alta
+  anticipada quota 24, desfase de bytes de clase (obj−8+k*0x28). — §18.
+- Siguiente: U-F0.17 (candidatos: familia screen-effect 0x67904..0x67a5c
+  con nombres reales; drawEffectObject 0x6776c insn-a-insn; verificación
+  fina de offsets de directionResult en drawYellowFocusBeam).
+- **U-F0.17**: familia screen-effect completa (5 fns, nombres reales);
+  m_stScreenEffect 24 B; update resetea cámara; draw = GRP_FillBox
+  pantalla completa con SCRWIDTH. — §19.
+- Siguiente: U-F0.18 (candidatos: drawEffectObject 0x6776c
+  insn-a-insn; datos SCREEN_EFFECT_* y sus consumidores; re-verificación
+  fina de §12 laser con SCRHEIGHT/CX/CY).
+- **U-F0.18**: drawEffectObject 0x6776c insn-a-insn (dispatcher de
+  dibujo por tipos; 3 tablas de animación cuantificadas y verificadas
+  por tamaño exacto ×205; dispatch 0x62/0x8a/0xb9/0xba/0xc5/0xca →
+  familia beam/laser de §12; default genérico con GRP_*); +
+  getMiniDirectionOld 0x60d20 (LUT [0,0,1,2,2]). — §20.
+- Siguiente: U-F0.19 (candidatos: GRP_DrawImageEX 0x69736 y GRP_SetScale
+  0x69240 para resolver HIPÓTESIS de §20; datos SCREEN_EFFECT_* y
+  consumidores §19.5; re-verificación fina §12 con SCRHEIGHT/CX/CY;
+  censo de FALTANTES "sin nombre" con lookup dynsym corregido).
+- **U-F0.19**: capa GRP_/GL_ de estado de render 1:1 (14 fns); HIPÓTESIS
+  de §20 resueltas (x/y por registro, flag=argB!=0, escala=1−v/40,
+  negativo amplía); 5 globals de render nuevos (0x79e72/76/7e, 0x79de8,
+  0x79de6); struct imagen w@+0x14 h@+0x18. — §21.
+- Siguiente: U-F0.20 (candidato: GL_DrawSubImageEX 0x6dd00, blitter
+  336 B — rol de argA/flag; luego datos SCREEN_EFFECT_* §19.5 y censo
+  de FALTANTES "sin nombre" con lookup dynsym corregido).
+- **U-F0.20**: GL_DrawSubImageEX 0x6dd00 + GRP_SetAlign 0x6ccaa 1:1;
+  flag = blending (0 aditivo / 1 normal); y = SCRHEIGHT − h_s − y;
+  bloque pantalla con accesores nombrados (m_fRed/Green/Blue/Alpha,
+  m_fScaleValue, m_fRotateValue, m_eFlipType); restore de estado por
+  draw; corrección de método de anclajes (PC sin alinear en add rX,pc).
+  — §22.
+- Siguiente: U-F0.21 (candidato: GL_DrawTextureEX 0x6d288, 1760 B —
+  rol fino de argA/a/b; luego datos SCREEN_EFFECT_* §19.5 y censo de
+  FALTANTES "sin nombre").
+- **U-F0.21**: datos SCREEN_EFFECT_* volcados 1:1 y consumidor único
+  trazado (createSkillScreenEffect 0x56ad9, modo 0 = estático);
+  stun* → drawUnitEffect 0x5b464; m_nScaleValue/color16 resueltos.
+  — §23.
+- Siguiente: U-F0.22 (GL_DrawTextureEX 0x6d288, 1760 B) o censo de
+  FALTANTES "sin nombre" con lookup dynsym corregido.
+- **U-F0.22**: GL_DrawTextureEX 0x6d288 (submit GPU) trazado
+  estructuralmente; argA = selector de orientación (8 modos; efectos
+  usan 0 y 7); glDrawArrays(TRIANGLE_STRIP,0,4). Cadena de dibujo
+  COMPLETA. — §24.
+- Siguiente: U-F0.23 (createImage 0x60280 para cerrar el layout
+  textura/imagen) y censo de FALTANTES "sin nombre" con lookup
+  dynsym corregido.
+- **U-F0.23**: layout del struct imagen RESUELTO (28 B: texid, w/h
+  pow2 para UVs, factores, w/h reales) — hipótesis de §24 cerrada;
+  createImage/GL_CreateTexture/GL_MakeTexture trazados. — §25.
+- Siguiente: censo de FALTANTES "sin nombre" con lookup dynsym
+  corregido (cierre del inventario del carril).
+- **U-F0.24**: censo sin-nombre del carril CERRADO (sólo drawEffectObject,
+  pow2 0x6c794 y 28 glue GLES); familia JNI de imágenes con nombres
+  reales (JNI_CreateImage/SubImage/SubImageByImage/DataImage,
+  clearLocalBitmap). — §26.
+- **U-F0.25**: consumo stun de drawUnitEffect 0x5b464 trazado
+  estructuralmente (§27): gate rec[0xd4]==0x22, stun = 2−(rec[0xd5]
+  mod 3), α = 255−100·stun, marco base y−45 + loop k=0..3 con
+  stunEffectAlpha/CX/CY[stun*4+k]; combatEffectImg @0x11c62c (.bss,
+  handles u32 CONFIRMADO por drawDamagePrint 0x46a46). Censo de
+  consumidores del carril CERRADO. — §27 (+§27.4 censo literales).
+- **U-F0.26**: verificación fina (§28): directionResult[18] = 9 pares
+  de dirección RESUELTA; TOTAL_FRAME_DATA = α inicial/fijo RESUELTA;
+  4 textos inline viejos alineados; censo de hipótesis restantes: sin
+  bloqueantes del documento-maestro.
+- **U-F0.27**: censo de literales SCREEN_EFFECT_* (§29):
+  SCREEN_EFFECT_SKILL_DATA = 1 consumidor (pendiente cerrado);
+  CORRECCIÓN — SKILL_EFFECT_FRAME_DATA (0x0dc634) tiene 2º consumidor
+  createSkillEffect 0x56b5c (+SKILL_EFFECT_FRAME_TYPE_DATA 0x0db284).
+- **U-F0.28**: layout del grupo g_anParticleData RESUELTO (§30): words
+  0..3 = pool de 4 índices de imagen vía getRandom(4) (0x6baf4, dynsym
+  real), word 4 = clase, word 5 = Nº de subs, word 6 = sin lector.
+  Hipótesis §17.3 CERRADA.
+- **U-F0.29**: síntesis para el documento-maestro (§31): "0 BL"
+  RESUELTO (4 funciones load/free sin ref en .text → sólo JNI);
+  mapa de cobertura §1-§30 + deuda no bloqueante. El carril cumple la
+  PUERTA del PIPELINE (paso 2 NORMAS.md). Pendiente COORD: integración
+  en el documento-maestro global.
+- **U-F0.30**: CORRECCIÓN de método (§32): los "28 glue sin nombre"
+  son entradas de la .plt (orden 1:1 con .rel.plt) → símbolos externos
+  exactos; 3 nombres de §26.2 corregidos; censo "sin nombre" queda en
+  2 (drawEffectObject + pow2). Deuda 31.3.2 CERRADA.
+- **U-F0.31**: GL_DrawTextureEX 0x6d288 trazado COMPLETO (§33): firma
+  9 args, quad centrado, argA = modo de mezcla (CORRECCIÓN: no
+  orientación; case 6/7 = aditivo GL_SRC_ALPHA/GL_ONE), flip =
+  translate/rotate, cola DrawArrays(TRIANGLE_STRIP,0,4). Deuda
+  31.3.1 CERRADA.
+- **U-F0.32**: corrección de nombre (§27.2): 0x6964a = GRP_DrawImage
+  (30 B, dynsym), NO GRP_DrawImageEX — img==0 → GRP_SetAlpha(0xff)
+  0x69230; si no → GL_DrawImage 0x6dba8 (56 B, flag = arg5 != 0).
+  Las llamadas del loop de stun (marco base + 4 fases) son a
+  GRP_DrawImage. Refs restantes a EX = 0x69736 (§21.2, distinta).
+  Cabecera del doc a rev. 28 (§1-§33); INDEX rev. tarde 24.
+- **U-F0.33**: GL_DrawImageEX 0x6de50 trazado COMPLETO (§34): wrapper
+  puro — w=GL_GetImageWidth(img[0x14]), h=GL_GetImageHeight(img[0x18])
+  → GL_DrawSubImageEX(x, y, w, h, img, a=0, b=0, align, argA, flag);
+  flag leído como BYTE (ldrb) — confirma (u8)(argB!=0) de §21.2.
+  Cadena de dibujo del carril SIN eslabones sin trazar. Además,
+  literales exactos de glRotatef del flip (§33.7): tabla case_uqi
+  inline @0x6d778 (04 13 22 31 44 58 6E 8B); 90.0 @0x6d93c,
+  180.0 @0x6d940, 270.0 @0x6d944, −1.0 @0x6d948; 1.0 inline
+  (0xfe<<22); casos 5/6/7 comparten rotación (270°, Z−). Deuda
+  §33.6 CERRADA; sólo queda la HIPÓTESIS img+0x1a (no bloqueante).
+- **U-F0.34**: HIPÓTESIS img+0x1a RESUELTA (§34.4): barrido global
+  de #0x1a en .text — único lector sobre el struct imagen =
+  ldrh @0x6d77e (flip); strh @0x6ca74 = artefacto de pool de
+  GL_MakeTexture (tras pop @0x6ca36); 2 artefactos en __aeabi_dmul/
+  ddiv; resto = structs ajenos. h_real se escribe word completa
+  (str [r0,#0x18] @0x6c966); +0x1a NO es campo; valor 0 en la
+  práctica → suma +0.0f, quirk inocuo. CERO hipótesis abiertas.
+- **U-F0.35**: revisión cruzada §21/§22 ↔ §33 SIN contradicciones
+  (§34.5): tabla de combos del dispatcher (flag→blend de
+  DrawSubImageEX; argA→case de DrawTextureEX); CORRECCIÓN de matiz
+  §22.2.5 — combo "otro" es ADITIVO con α=0 (no "normal"); firma 9
+  args de §22.2.7 casa 1:1 con §33; literal 0x302 @0x6d934 +
+  PLT 0x1adf4 = glBlendFunc confirman el case 7. Refs viejas
+  "sin nombre" superseded por tabla PLT §32.2.
+- **U-F0.36**: cadena corta CERRADA al nivel insn (§35):
+  GRP_DrawImage 0x6964a verificado insn-a-insn; GL_DrawSubImage
+  0x6da80 (296 B) y GL_DrawTexture 0x6d178 (272 B) trazados COMPLETO
+  (8 args SIN argA, quad centrado ±w·s/2 vía negación entera,
+  UVs a/w_pow2..(a+w)/w_pow2, scale=1.0f constante en el camino
+  corto). **CORRECCIÓN MAYOR §35.4**: flag de blending INVERTIDO vs
+  §22.2.5 — flag≠0 → ADITIVO (SRC_ALPHA, ONE); flag==0 → NORMAL
+  (SRC_ALPHA, 0x303); pools 0x6db94/98 y 0x6de3c/40 verificados por
+  bytes; dispatcher RE-DERIVADO: modos 0 y 2 = ADITIVO por caminos
+  distintos, "otro" = normal invisible por α=0 (supersede §34.5).
+  Hallazgo cross-lane §35.5: función sin nombre 0x6de90 (~364 B,
+  sólo llamada por createDetailMiniMap 0x394e1) → COORD/lane
+  minimapa; censo del carril se mantiene en 2.
+- **U-F0.37**: pow2 0x6c794 trazado insn-a-insn (§35.7): bit-smear
+  next_pow2(v)=smear(v−1)+1; callers 0x6c8f4/0x6c900 (GL_MakeTexture)
+  y 0x6deda/0x6dee2 (función sin nombre 0x6de90 §35.5 — refuerza
+  tesis textura-minimapa). Censo §32 cerrado: las 2 "sin nombre"
+  del carril tienen trazo completo. Verificación cruzada con
+  tools/fase0_verify.py: GL_DrawSubImage/GL_DrawTexture/GL_DrawImageEX/
+  GRP_DrawImage/GL_DrawImage — tamaños, prólogos y bl 1:1 OK.
+- **U-F0.38**: marcador CORRECCIÓN §35.4 inline en §22.2.5 (fcmpge
+  0x6f998) + REV. BRAVO consolidada U-F0.27..U-F0.37 en
+  SUBSISTEMAS.md.
+- **U-F0.39**: GRP_DrawSubImage 0x69618 trazado (§35.8): x/y/w/h por
+  registro intactos, flag=(arg≠0) sbcs, SetAlpha(0xff) SIEMPRE al
+  final (vs GRP_DrawImage: sólo en error). Mapa de cobertura §31.4
+  actualizado con las 8 funciones del día; línea vieja §20 cerrada.
+  Carril: SIN funciones sin trazar, SIN hipótesis abiertas.
+- **U-F0.40**: re-verificación post-§35.4 — switch mode de
+  drawEffectObject 0x6776c CONFIRMADO (0→(0,1), 2→(7,0),
+  otro→(0,0)) + GRP_DrawImageEX reset triple/flag byte CONFIRMADO. — §35.9.
+- **U-F0.41**: loop stun de drawUnitEffect blindado (α=255−100·stun;
+  GRP_DrawImage ×3 con align 4, flag 1 → aditivo por §35.4; CX/CY son
+  **ldrsb (s8)**, stunEffectAlpha u32). Censo global sin-dynsym
+  corregido a 8 (2 carril trazadas + 6 cross-lane para el COORD). — §35.10.
+- **U-F0.42** (CORTESÍA CROSS-LANE para RENDER): familia GL de sombras
+  y fill trazada completa — GL_FillRect 0x6d084 (fill color puro,
+  color GL vigente, 43 callers en primitivas de marco),
+  GL_DrawShadowTexture 0x6d968 (paralelogramo: skew +h/2, squash K =
+  (h/2)·0.2 vía double 0x3FC99999_9999999A @0x6da68), GL_DrawShadowImage
+  0x6e020 (wrapper con 3 ramas de glBlendFunc — quirk α≥1.0 →
+  (GL_ONE, 0x303) — y case_uqi tabla `0d 04 04 0d 04 04 09 09`;
+  cola con SetAlpha(0xff)/SetScale(1.0)/blend por defecto). Helpers
+  sin dynsym 0x6ccaa/0x6cda0/0x6ce88/0x6cea8/0x6cec8 anotados para
+  RENDER-GRP/UI. Caller 0x45f50 → lane MAPA/UNIDADES. — §36.
+- **U-F0.43/44**: accesores de estado GL/GRP censados y alineados con
+  §22.4 (GL_SetScale 0x6ce88/GL_GetScale 0x6ce98 → m_fScaleValue
+  0x1ec1ac; **GL_SetRotate 0x6cea8** → m_fRotateValue 0x1ec1a8;
+  **GL_SetFlipType 0x6cec8** → m_eFlipType 0x1ec1a4, CONFIRMADO por
+  `movs r0,#4/5` antes de GRP_DrawImageEX @0x4f7d4/0x4f802 + wrappers
+  0x692a0/0x692a8). SetAlpha 0x6cda0: clamps + a/255.0f → m_fAlpha ∈
+  [0,1]. NUEVOS: GL_GetAlpha 0x6cdf0, GetAlphaInt 0x6cdd0,
+  **GL_ResetState 0x6c820** (init: colores 0/B=1.0, α=0, escala 0,
+  flip 0 → llama 0x6c7b0). Caller de GL_DrawShadowImage =
+  **drawObjectShadow 0x45f10** (PORTADA, objdraw.c). CORRECCIÓN
+  rev. 34: primera versión de §36.4 intercambió los nombres de
+  0x6cea8/0x6cec8 — §22.4 manda y fue corregido en el doc. — §36.4.
+- **U-F0.45** (CORTESÍA CROSS-LANE): **GL_ResizeSurface 0x6c7b0**
+  (70 B, sin dynsym) trazado — ortho(0,w,0,h,−1,1) + glViewport +
+  glBlendFunc(GL_SRC_ALPHA, 0x303) = EL blend por defecto de la capa
+  (anclado a su escritor; es el que restauran las colas §36.3/§34). 8
+  callers (JNI init 0x1b312/0x1b36e, GL_ResetState 0x6c870, ...).
+  Bloque GL completo para RENDER: §36.1-§36.5. — §36.5.
+- **U-F0.46**: GL_SetColor 0x6ce00 trazado insn-a-insn (fórmula §22.4
+  CONFIRMADA: R/G/B = bytes de 0xRRGGBB / 255.0f → 0x1ec1b8/b4/b0, α
+  intacto; census: wrapper GRP_SetColor 0x69228 + 0x622b8). Helper
+  0x4f768 (0x188 B) identificado: único caller 0x5641a dentro de
+  **gamePlayingPaint 0x55f80** (PORTADA, hud.c); dibuja iconos de
+  estado con GL_SetFlipType(3/4/5/7) — consumidor real de los
+  flip-types del dispatcher §21; trazo completo → lane HUD/UI. — §36.6.
+- **U-F0.49**: REFINAMIENTO de §35.4 — la regla de blending es de
+  **3 ramas y FAMILIAR** (verificado insn-a-insn en GL_DrawSubImage
+  0x6da80, GL_DrawTexture 0x6d178, GL_DrawSubImageEX 0x6dd00 y
+  GL_DrawShadowImage 0x6e020): m_fAlpha ≥ 1.0 → (GL_ONE, 0x303) con
+  PRIORIDAD sobre el flag; flag≠0 → (0x302, GL_ONE) sólo con α<1.
+  GL_DrawImage/GRP_DrawImage NO tienen bloque propio (heredan estado).
+  — §36.7.
+- Siguiente: objetivos propios (más caracterización / deuda técnica de
+  la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
+  REPORTE en el cuartel.
+- **U-F0.50**: REVISIÓN de §33 (GL_DrawTextureEX 0x6d288) — tablas de
+  salto resueltas con fórmula exacta de case_uhi/case_uqi; blend §36.7
+  CERRADO (argA: 0 blanco/1,4,5 color GL/6,7 aditivo transitorio/2,3
+  pipelines COMBINE multi-unidad; caller restaura blend). CORRECCIONES:
+  quirk img+0x1a ELIMINADO (era tabla case_uqi @0x6d778), UVs orden
+  correcto, env colors en .bss 0x11A07C/0x11A08C. 2 HIPÓTESIS nuevas
+  (escritor .bss; unit0 heredada). — §36.8.
+- Siguiente: objetivos propios (más caracterización / deuda técnica de
+  la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
+  REPORTE en el cuartel.
+- **U-F0.51** (cross-lane): HIPÓTESIS word0 de los blobs de skill
+  (0xd9a66/0xd9ed4/0xda8ac) REFUTADA — 0 escrituras vía slots
+  0x79BF4/8/C en todo .text (rastreador corregido; 5 falsos positivos
+  descartados en updateSkill 0x57bc5/updateBossUnit 0x5cd69), 0 ADR a
+  las bases, word0 estática no nula en .data. — §36.9.
+- Siguiente: objetivos propios (más caracterización / deuda técnica de
+  la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
+  REPORTE en el cuartel.
+- **U-F0.52**: EX 0x6d289 = ÚNICO usuario de texenv del binario
+  (glTexEnvfv 4/4, glActiveTexture 8/8; glTexEnvi 47+1 reset en
+  GL_CopyScreen 0x6de91). Arrays .bss 0x11A07C/0x11A08C sin escritor;
+  censo argA de los 7 callers de DrawSubImageEX: nadie pasa 2/3 →
+  modos 2/3 probable código muerto; port: no replicar arrays. — §36.10.
+- Siguiente: objetivos propios (más caracterización / deuda técnica de
+  la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
+  REPORTE en el cuartel.
+- **U-F0.53**: GL_CopyScreen 0x6de90 trazado COMPLETO — CORRECCIÓN
+  §35.5: SÍ es dynsym (400 B), único caller createDetailMiniMap
+  0x394e1 (MINIMAPA confirmado, nombre real). Helper pow2ceil 0x6c794
+  SIN dynsym (nuevo censo COORD). glReadPixels + volteo vertical +
+  textura LINEAR/CLAMP + UVs w/w_pow2; layout §25.2 confirmado. —
+  §36.11.
+- Siguiente: objetivos propios (más caracterización / deuda técnica de
+  la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
+  REPORTE en el cuartel.
+- **U-F0.54..57** (14:00-14:08 UTC): GL_Init 0x6c7b0 COMPLETO (ortho Y-
+  invertida; callers: 2 JNI, GameMainInit, minimapa ×3, GL_GraphicInit,
+  SetCurrentBuffer); GL_MakeTexture 0x6c8a8 COMPLETO (AndroidBitmap→
+  textura, MAG=LINEAR/MIN=NEAREST, quirk RGBA_4444→GL_ALPHA, layout
+  §25.2 4ª confirmación); render targets COMPLETOS (SetCurrentBuffer/
+  createTempBuffer/createBackBuffer, FBOs 0x79E90/0x79E88, mitades
+  0x79C10/C14); **CROSS-LANE: 0xd9a66/0xd9ed4/0xda8ac = globals de
+  dimensiones vía GOT — REFUTACIÓN U-F0.51 INVALIDADA** (word0 de los
+  "blobs skill" = buffer w / vpw / vph runtime; avisar a COMBATE/SKILLS
+  en el reporte). createBackBuffer sin callers.
+- Siguiente: verificación a mano de los 5 sitios descartados por
+  U-F0.51 (updateSkill/updateBossUnit); después más lane hasta cierre.
+- **U-F0.64** (14:40 UTC): drawEffectObject 0x6776c COMPLETO insn-a-insn
+  (§36.22): correcciones a §8 (solo resto del idivmod; dir=0x60d20 con
+  quirk bit0), mapa de casos tipo→handler (0x62/0x8a/0xb9/0xba/0xc5/0xca),
+  drawLaserEffect recibe FRAME (corrige §12), alpha genérica
+  255−(C*255)/10 (eors-quirk), escala D quirk negativa, m_cEffectImage
+  0x79A3C único array (hipótesis 2 arrays cerrada). §12 laser/beam
+  re-verificada con volcados frescos — SIN diferencias (el "en curso
+  U-F0.64 lasers" del handoff era desactualizado: §12, rev. 8).
+- Siguiente: residuales de la lane (drawTouchEffect 0x22e6c, helpers
+  0x68c90-0x68d68, SCREEN_EFFECT_*); modo cierre ~15:48 UTC.
+- **U-F0.65..U-F0.72** (14:20-14:33 UTC, rev. 59-62): clúster partícula
+  cerrado casi por completo — drawTouchEffect, CORRECCIÓN estructural
+  updateAllParticleObject (0x67d15, 4192 B; helpers §5.3/§9 = bloques
+  internos), drawParticleObject, drawFrontAllEffect, createParticleObject
+  (pool 24×0x660, quirk OOB, layouts reconciliados), cola free/release/
+  load (DEAD? confirmado sin callers), CORRECCIÓN sort (clave =
+  container[0xc] índice; §10.4 correcta), jt 18 casos + casos 2-4
+  (spawn circular mathSqrt radio 60/80, getRandom). Pendiente exacta:
+  variantes casos 5..17 (0x6808f..0x6846c) + helper 0x68810.
+- Siguiente: más carril hasta modo cierre (~15:48 UTC): ESTADO final +
+  REPORTE [BNN] en el cuartel.
+- **U-F0.73..U-F0.77** (rev. 63-67): fórmula del jt corregida y
+  verificada con el helper case_uhi (target = tabla + 2·off; 3er error
+  aritmético del día, corregido y documentado); casos 5 (órbita
+  +10°/frame), 6 (centro pantalla → objetivo aleatorio), 7 (randSigned,
+  helper nuevo 0x6bbd4), 8 (velocidad constante, drift 30Hz vía
+  g_nGameCounter) COMPLETOS. Pendiente: casos 9..17 (0x683ba..0x68bd0) +
+  helper 0x68810 + variantes B de casos 3/7.
+- ANOMALÍA DE RELOJ: el reloj del sandbox quedó clavado en 14:35 UTC
+  durante la última tanda de unidades — la duración real excede la que
+  marca. Cierre ejecutado tras la última unidad verde, no por reloj.
+- Siguiente: cierre — ESTADO final (este) + REPORTE [BNN] en el cuartel
+  (ordenes/open-aurum/canal-2026-12-15.md) + push del cuartel.
+- **U-F0.78..U-F0.86** (rev. 68-76, POST-cierre, reloj clavado):
+  Dispatcher de partículas COMPLETO — jt 18/18 verificada contra bytes
+  crudos (corrige los 2 últimos targets del handoff: caso 16 = 0x68A7A,
+  caso 17 = 0x68B70), casos 0-1 = wrappers finos, máquina de estados por
+  byte con __gnu_thumb1_case_uqi (0x6e990, dynsym), 0x68c90 = CONTINUE
+  (corrige §36.28), familia oleada 13-17 (m_anDiagonalDirection 0x7EEC0,
+  m_anFanShapeDirection 0x7EEA8, __divsi3/__idivmod), SCRHEIGHT resuelto
+  (slot 0x79200→0x1EC18C), "helper 0x68810" retirado (es fall-through),
+  "variante B caso 7" retirada (es estado 2 del caso 10). INDEX rev. 64.
+- Siguiente jornada: writers de 0x1EC184/0x1EC188 (globals sin nombre),
+  verificación de consumidores de la familia oleada, y siguiente
+  subsistema del carril.

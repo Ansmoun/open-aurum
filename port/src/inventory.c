@@ -2316,3 +2316,155 @@ int inven_check_use_stat_init(const uint8_t *lvl, const uint16_t *m1,
     }
     return 0;                                   /* movs r0,#0 @0x6360e */
 }
+
+/* ---- Clúster cooltime de quickSlot + pos de equip + set id (u280) ----- */
+
+/* m_nInvenCooltimeCounter @0x110198 (GOT 0x79af8). */
+int inven_cooltime_counter;             /* 0x110198 (.bss -> 0) */
+
+/* setInvenCooltimeCounter @0x4f204: *(u32*)0x110198 = v. */
+void inven_set_cooltime_counter(int v)
+{
+    inven_cooltime_counter = v;         /* str @0x4f20a */
+}
+
+/* getInvenCooltimeCounter @0x4f214. */
+int inven_get_cooltime_counter(void)
+{
+    return inven_cooltime_counter;      /* ldr @0x4f21a */
+}
+
+/* checkInvenItemUse @ELF 0x4f224..0x4f286 (Thumb, verificado con
+ * capstone; contract_inventario §2.5, u172). r0 = itemIdx.
+ * GOT base r2 = 0x2ac84 + pc(0x4f22e) = 0x79eb4; tab = *(GOT 0x795c4)
+ * = 0x10ff9e (lit 0xfffff710 @0x4f28c) = inven_copy_tab; ITEM_DATA via
+ * GOT 0x792e0 (lit 0xfffff42c @0x4f290). Loop 8 records de 0xa:
+ *   (s8)rec[0] == 3 -> siguiente (@0x4f23a-c);
+ *   slotItem = (s16)rec[2] (ldrsh [r3,#2] @0x4f246);
+ *   (s8)ITEM_DATA[9*itemIdx] != (s8)ITEM_DATA[9*slotItem] -> siguiente
+ *   (ldrsb cmp bne @0x4f250-6);
+ *   (s16)rec[6] > 0 -> return 0 (bgt @0x4f25e -> movs r0,#0 @0x4f282).
+ * Tras el loop: group = (s8)ITEM_DATA[9*itemIdx] @0x4f26e; != 0x1a ->
+ * return 1 (movs r0,#1 @0x4f270). == 0x1a: c = getInvenCooltimeCounter()
+ * bl 0x4f214 @0x4f276; r0 = (u32)(c | (c-1)) >> 31 (LSRS LOGICO
+ * @0x4f27e) = 1 sii c <= 0. */
+int inven_check_item_use(int item_idx)
+{
+    const unsigned char *rec = inven_copy_tab;
+    const unsigned char *end = inven_copy_tab + 0x50;
+    int group;
+
+    for (; rec != end; rec += 0xa) {    /* @0x4f236-0x4f264 */
+        int slot_item, cool;
+
+        if ((signed char)rec[0] == 3)   /* ldrsb cmp beq @0x4f238-c */
+            continue;
+        slot_item = (short)(rec[2] | (rec[3] << 8));
+        if ((signed char)ITEM_DATA[item_idx * 9] !=
+            (signed char)ITEM_DATA[slot_item * 9])
+            continue;                   /* ldrsb cmp bne @0x4f250-6 */
+        cool = (short)(rec[6] | (rec[7] << 8));
+        if (cool > 0)                   /* ldrsh cmp bgt @0x4f25a-e */
+            return 0;
+    }
+    group = (signed char)ITEM_DATA[item_idx * 9];
+    if (group != 0x1a)                  /* cmp #0x1a; bne @0x4f272-4 */
+        return 1;                       /* movs r0,#1 @0x4f270 */
+    {
+        int c = inven_get_cooltime_counter();
+        return (unsigned)(c | (c - 1)) >> 31;   /* orrs + LSRS #0x1f */
+    }
+}
+
+/* setInvenSameGroupTypeCooltime @ELF 0x4f294..0x4f30a (Thumb, verificado
+ * con capstone; contract_inventario §2.6, u172, CON CORRECCION binaria:
+ * el set del contador 0x3c ocurre cuando NO se encontro ningun slot
+ * (cmp r1,#0 / bne @0x4f2e8-ea salta si found != 0), no "si found").
+ * Mismo tab/GOT que checkInvenItemUse. Loop 8 records de 0xa:
+ *   (s8)rec[0] == 3 -> siguiente (@0x4f2b2-4);
+ *   (s8)ITEM_DATA[9*(s16)rec[2]] != (s8)ITEM_DATA[9*itemIdx] -> sig.;
+ *   (s16)rec[6] > 0 -> siguiente (@0x4f2d4-6);
+ *   rec[6] = 0x3c; rec[8] = 0x3c (strh x2 @0x4f2d8-da); found = 1.
+ * Tras el loop: found == 0 Y (s8)ITEM_DATA[9*itemIdx] == 0x1a Y
+ * getInvenCooltimeCounter() == 0 -> setInvenCooltimeCounter(0x3c)
+ * (@0x4f2e8-0x4f304). */
+void inven_set_same_group_type_cooltime(int item_idx)
+{
+    unsigned char *rec = inven_copy_tab;
+    unsigned char *end = inven_copy_tab + 0x50;
+    int found = 0;
+
+    for (; rec != end; rec += 0xa) {    /* @0x4f2ae-0x4f2e4 */
+        int slot_item, cool;
+
+        if ((signed char)rec[0] == 3)
+            continue;
+        slot_item = (short)(rec[2] | (rec[3] << 8));
+        if ((signed char)ITEM_DATA[slot_item * 9] !=
+            (signed char)ITEM_DATA[item_idx * 9])
+            continue;
+        cool = (short)(rec[6] | (rec[7] << 8));
+        if (cool > 0)
+            continue;
+        rec[6] = 0x3c;                  /* strh @0x4f2d8 (halfword: +6 y +7) */
+        rec[7] = 0;
+        rec[8] = 0x3c;                  /* strh @0x4f2da (halfword: +8 y +9) */
+        rec[9] = 0;
+        found = 1;                      /* movs r1,#1 @0x4f2dc */
+    }
+    if (found != 0)                     /* cmp r1,#0; bne @0x4f2e8-ea */
+        return;
+    if ((signed char)ITEM_DATA[item_idx * 9] != 0x1a)
+        return;                         /* cmp #0x1a; bne @0x4f2f6-8 */
+    if (inven_get_cooltime_counter() != 0)
+        return;                         /* cmp #0; bne @0x4f2fe-0x4f300 */
+    inven_set_cooltime_counter(0x3c);   /* movs r0,#0x3c + bl @0x4f302-4 */
+}
+
+/* getEquipItemPosFromInvenItem @ELF 0x639c4..0x639e8 (Thumb, verificado
+ * con capstone; contract_inventario §3.2, u173). id = (s16)pItem[0];
+ * type = (u8)ITEM_DATA[9*id]; > 0x10 -> return -1 (movs r0,#0xff
+ * @0x639ca + lsls/asrs @0x639e2-4); si no POS_TABLE[type] (s8), tabla
+ * @0x77a0e (anchor add r3,pc @0x639dc = 0x639e0 + 0x14008 + 0x26). */
+static const signed char EQUIP_POS_TABLE[17] = {
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 6, 1, 7, 5, 0, 2, 2,
+};
+
+int inven_get_equip_item_pos(const unsigned char *pitem)
+{
+    int id = (short)(pitem[0] | (pitem[1] << 8));   /* ldrsh @0x639c8 */
+    unsigned char type = ITEM_DATA[id * 9];         /* ldrb @0x639d4 */
+
+    if (type > 0x10)                    /* cmp/bhi @0x639d6-8 */
+        return -1;
+    return EQUIP_POS_TABLE[type];       /* ldrb + (s8) @0x639e0-4 */
+}
+
+/* getSetItemTypeId @ELF 0x639f0..0x639ea (Thumb, verificado con
+ * capstone; contract_inventario §3.1, u173). type = (s8)ITEM_DATA[9*id+1]
+ * (ldrsb [r3,#1] @0x63a00); != 3 -> return -1 (movs r3,#0xff @0x63a02).
+ * Loop SET_ITEM_DATA (0xe7a3e via GOT 0x79798, lit 0x15d86 @0x63a40;
+ * 29 entradas de 4: {s16 start, s16 count}; r1 += 4 hasta 0x74):
+ * start = (s16)[r5]; start > id -> siguiente (bgt @0x63a1a);
+ * id < start + (s16)[r5+2] -> return indice (r3) @0x63a24 blt.
+ * Agotado -> return 0 (movs r3,#0 @0x63a32). QUIRK: 0 es
+ * indistinguible del set 0. */
+int inven_get_set_item_type_id(int item_id)
+{
+    int i;
+
+    if ((signed char)ITEM_DATA[item_id * 9 + 1] != 3)
+        return -1;                      /* movs r3,#0xff @0x63a02 */
+    for (i = 0; i < 29; i++) {          /* r1 += 4; cmp #0x74 @0x63a2e */
+        int start = (short)(SET_ITEM_DATA[i * 4] |
+                            (SET_ITEM_DATA[i * 4 + 1] << 8));
+        int count = (short)(SET_ITEM_DATA[i * 4 + 2] |
+                            (SET_ITEM_DATA[i * 4 + 3] << 8));
+
+        if (start > item_id)            /* cmp/bgt @0x63a18-1a */
+            continue;
+        if (item_id < start + count)    /* cmp/blt @0x63a22-4 */
+            return i;                   /* r3 = indice */
+    }
+    return 0;                           /* movs r3,#0 @0x63a32 */
+}

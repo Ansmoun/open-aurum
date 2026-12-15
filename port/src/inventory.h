@@ -499,4 +499,35 @@ int inven_check_use_stat_init(const uint8_t *lvl, const uint16_t *m1,
                               const uint16_t *m4,
                               const uint16_t *warp_tab);
 
+/* ---- u280: clúster cooltime de quickSlot + pos de equip + set id ----- */
+
+/* m_nInvenCooltimeCounter @0x110198 (GOT 0x79af8). En el binario la tab
+ * quickSlot @0x10ff9e (8 records de 0xa: +0 s8 tipo, +2 s16 item,
+ * +6 s16 cooltime, +8 s16) ES inven_copy_tab (el juego reutiliza el
+ * mismo buffer; ver u110 y contract_inventario §2.5/§2.6). */
+
+/* setInvenCooltimeCounter @0x4f204 / getInvenCooltimeCounter @0x4f214. */
+void inven_set_cooltime_counter(int v);
+int inven_get_cooltime_counter(void);
+
+/* checkInvenItemUse @0x4f224 (contract_inventario §2.5, u172; asm
+ * re-verificado con capstone en u280): 0 si algun slot del mismo grupo
+ * de ITEM_DATA[itemIdx*9] esta en cooltime ((s16)rec[+6] > 0); si no 1,
+ * excepto grupo 0x1a: (u32)(c | (c-1)) >> 31 (= 1 sii contador <= 0). */
+int inven_check_item_use(int item_idx);
+
+/* setInvenSameGroupTypeCooltime @0x4f294 (§2.6; CORRECCION binaria
+ * u280: el contador se pone a 0x3c cuando NO se encontro ningun slot
+ * del grupo, no "si found" — bne @0x4f2e8). */
+void inven_set_same_group_type_cooltime(int item_idx);
+
+/* getEquipItemPosFromInvenItem @0x639c4 (§3.2): (s8)POS_TABLE de 17
+ * entradas @0x77a0e sobre (u8)ITEM_DATA[(s16)pItem[0]*9], -1 si > 0x10. */
+int inven_get_equip_item_pos(const unsigned char *pitem);
+
+/* getSetItemTypeId @0x639f0 (§3.1): -1 si (s8)ITEM_DATA[id*9+1] != 3;
+ * si no indice en SET_ITEM_DATA (29x4 @0xe7a3e) o 0 si fuera de rango
+ * (QUIRK: 0 indistinguible del set 0). */
+int inven_get_set_item_type_id(int item_id);
+
 #endif

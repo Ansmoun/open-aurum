@@ -4,6 +4,25 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u280 (2026-12-15, sesion 3) — [C05] bloque 4a helpers de handlePressButton
+
+Portados los 5 helpers ENTENDIDO-sin-port que necesita el dispatcher
+handlePressButton 0x3477c (contract_hud §16), con asm re-verificado
+capstone insn-a-insn: setInvenCooltimeCounter/getInvenCooltimeCounter
+(0x4f204/0x4f214, contador @0x110198), checkInvenItemUse 0x4f224
+(quickSlot 0x10ff9e = inven_copy_tab, grupo 0x1a con truco
+(u32)(c|(c-1))>>31 LSRS logico), setInvenSameGroupTypeCooltime 0x4f294
+(CORRECCION a contract_inventario §2.6: el contador 0x3c se pone cuando
+NO se encontro ningun slot del grupo — bne @0x4f2e8; writes STRH
+halfword, el golden cazo un byte-vs-halfword), getEquipItemPosFromInvenItem
+0x639c4 (POS_TABLE @0x77a0e verificada), getSetItemTypeId 0x639f0
+(SET_ITEM_DATA 29x4, QUIRK return 0 conservado). Golden espejo
+tests/invenhelper_test.py: 4024 checks OK. Suite completa verde (zone
+20, boot 7/7 y 4/4, drop 58, item_set 905, itemlevel 338, inventory
+908, stash 42, mvs 60, rng 260, gamedata 77, shop 45, purchase 8,
+reward 193). docs/c05_fase2_retrazado.md §7. Pendiente para el
+dispatcher: checkWearItem §4.1, stripItemInven §4.2, stripItem.
+
 ## u279 (2026-12-15, sesion 3) — [C05] bloque 3 setItemLevel portado + golden
 
 setItemLevel 0x63bb0..0x64226 trazado insn-a-insn y PORTADO como

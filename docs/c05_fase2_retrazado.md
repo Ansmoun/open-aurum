@@ -406,3 +406,50 @@ ARMOR_TYPE_OPTION_DATA @0xd8d57 ya estaba).
   gamedata 77 tablas + rng 260 + inventory 908 + item_set 905 +
   itemlevel 338 + drop 58 + stash 42 + mvs 60 + shop 45 + purchase 8 +
   reward 193 + resto de inven_* verde.
+
+## §7 Bloque 4a — helpers ENTENDIDO-sin-port de handlePressButton (u280)
+
+Preparatorio para el dispatcher handlePressButton 0x3477c (contract_hud
+§16): portadas las 5 piezas pequeñas que necesita y estaban ENTENDIDO sin
+port. Asm re-verificado con capstone (fase0_dis2) insn-a-insn antes de
+portear. Todo en port/src/inventory.c + inventory.h:
+
+- **setInvenCooltimeCounter 0x4f204 / getInvenCooltimeCounter 0x4f214**:
+  getter/setter de m_nInvenCooltimeCounter @0x110198 (GOT 0x79af8) ->
+  `inven_cooltime_counter`.
+- **checkInvenItemUse 0x4f224** (contract_inventario §2.5) ->
+  `inven_check_item_use`: loop 8 records de 0xa sobre quickSlot
+  0x10ff9e (= inven_copy_tab, el juego reutiliza el buffer; (s8)rec[0]
+  == 3 -> skip; (s8)ITEM_DATA[9*itemIdx] != (s8)ITEM_DATA[9*(s16)rec[2]]
+  -> skip; (s16)rec[6] > 0 -> 0). group = (s8)ITEM_DATA[9*itemIdx];
+  != 0x1a -> 1; == 0x1a -> (u32)(c | (c-1)) >> 31 (LSRS LOGICO
+  @0x4f27e) = 1 sii contador <= 0.
+- **setInvenSameGroupTypeCooltime 0x4f294** (§2.6) ->
+  `inven_set_same_group_type_cooltime`. **CORRECCION binaria a §2.6**:
+  el set del contador 0x3c ocurre cuando NO se encontro ningun slot del
+  grupo (cmp r1,#0 / bne @0x4f2e8-ea salta si found != 0), no "si
+  found" como decia el contrato. Los writes son STRH (halfword +6 y
+  +8), no bytes — el golden lo cazó (rec[7] residual 0xff -> -196).
+- **getEquipItemPosFromInvenItem 0x639c4** (§3.2) ->
+  `inven_get_equip_item_pos`: (s8)POS_TABLE de 17 entradas @0x77a0e
+  (verificada desde ELF) sobre (u8)ITEM_DATA[(s16)pItem[0]*9]; > 0x10
+  -> -1.
+- **getSetItemTypeId 0x639f0** (§3.1) -> `inven_get_set_item_type_id`:
+  -1 si (s8)ITEM_DATA[id*9+1] != 3; si no loop SET_ITEM_DATA (29x4
+  @0xe7a3e, ya en gamedata.h) hasta offset 0x74; QUIRK del return 0
+  conservado.
+
+### Verificación
+
+- Golden espejo tests/invenhelper_golden.c + tests/invenhelper_test.py
+  (mirror desde ELF: ITEM_DATA, SET_ITEM_DATA, POS_TABLE @0x77a0e):
+  **4024 checks OK** — pos y setid sobre los 868 ids, contador
+  set/get, y 9 escenarios de quickSlot × 11 itemIdx (grupos 0x1a y
+  otros) para use/cool con tab y contador verificados.
+- Suite completa verde: make all + zone 20 + bootconfirm 7/7 +
+  bootload 4/4 + drop 58 + item_set 905 + itemlevel 338 + inventory
+  908 + stash 42 + mvs 60 + rng 260 + gamedata 77 + shop 45 +
+  purchase 8 + reward 193.
+- Pendiente para cerrar handlePressButton: checkWearItem (§4.1),
+  stripItemInven (§4.2), stripItem (contract_items §6), y los popups
+  (setPopupInfo ya PORTADA).

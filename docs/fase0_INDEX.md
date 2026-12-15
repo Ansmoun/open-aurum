@@ -522,3 +522,12 @@ EOF
   GetAlphaInt 0x6cdd0, GL_ResetState 0x6c820 (init GL: R=G=0, B=1.0,
   α=0, escala=0, flip=0 → 0x6c7b0). Caller de GL_DrawShadowImage =
   drawObjectShadow 0x45f10 (PORTADA). SetAlpha: m_fAlpha ∈ [0,1].
+
+## Rev. 2026-12-15 (tarde 35, [C04]) — U-F0.45: GL_ResizeSurface 0x6c7b0 trazado
+
+- U-F0.45 (BRAVO): §36.5 — GL_ResizeSurface 0x6c7b0 (70 B, sin
+  dynsym): ortho(0,w,0,h,−1,1), glViewport, GL_MODELVIEW, y
+  **glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA) = blend por
+  defecto de la capa**, anclado a su escritor (restaurado por las
+  colas de DrawShadowImage/DrawImageEX). 8 callers (JNI init,
+  GL_ResetState). Bloque GL §36.1-§36.5 completo para RENDER.

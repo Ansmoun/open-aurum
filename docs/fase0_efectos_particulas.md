@@ -2944,3 +2944,28 @@ Aportaciones NUEVAS de hoy (no cubiertas por §21/§22):
 Con esto, las HIPÓTESIS de §36.3(a) quedan RESUELTAS por §22.4 +
 evidencia de hoy; el carril EFECTOS/PARTÍCULAS sigue sin hipótesis
 abiertas propias.
+
+### §36.5 GL_ResizeSurface 0x6c7b0 (70 B) — U-F0.45 (cortesía cross-lane, RENDER)
+
+SIN-DYNSYM. Firma observada: `(int w_ortho, int h_ortho, int vp_w, int
+vp_h)` — r0→r5, r1→r6, r2→r7, r3→[sp+0xc]. 8 callers: 0x1b312, 0x1b36e
+(zona JNI init), 0x230ba, 0x39790, 0x398f0, 0x39a06, 0x6c870
+(GL_ResetState §36.4), 0x6e252.
+
+1. `glMatrixMode(GL_PROJECTION 0x1701 @0x6c810)` + `glLoadIdentity`.
+2. `glOrthof(0.0f, (float)w_ortho, 0.0f, (float)h_ortho, −1.0f, 1.0f)`
+   — near = **−1.0f = 0xbf800000 @0x6c814** (por stack), far = 1.0f
+   (truco 0xfe<<22); w/h convertidos con __aeabi_i2f.
+3. `glViewport(0, 0, vp_w, vp_h)`.
+4. `glMatrixMode(GL_MODELVIEW 0x1700)` (truco movs r0,#0xb8; lsls #5)
+   + `glLoadIdentity`.
+5. **`glBlendFunc(GL_SRC_ALPHA 0x302 @0x6c818, GL_ONE_MINUS_SRC_ALPHA
+   0x303 @0x6c81c)`** — ESTE es el blend por defecto de la capa que
+   restauran las colas de GL_DrawShadowImage (§36.3 paso 8) y
+   GL_DrawImageEX; queda anclado a su escritor.
+
+Con §36.1-§36.5 el bloque GL de la capa de dibujo queda completo para
+RENDER: ResetState → ResizeSurface → (SetScale/GetScale/SetRotate/
+SetFlipType/SetAlpha/GetAlpha/GetAlphaInt/SetColor) → familia de dibujo
+(FillRect, DrawTexture, DrawSubImage, DrawImageEX/DrawSubImageEX,
+DrawShadowTexture, DrawShadowImage, GRP_Draw*).

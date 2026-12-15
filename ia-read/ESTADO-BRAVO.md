@@ -274,6 +274,12 @@ Verificación del rebase (números):
   **drawObjectShadow 0x45f10** (PORTADA, objdraw.c). CORRECCIÓN
   rev. 34: primera versión de §36.4 intercambió los nombres de
   0x6cea8/0x6cec8 — §22.4 manda y fue corregido en el doc. — §36.4.
+- **U-F0.45** (CORTESÍA CROSS-LANE): **GL_ResizeSurface 0x6c7b0**
+  (70 B, sin dynsym) trazado — ortho(0,w,0,h,−1,1) + glViewport +
+  glBlendFunc(GL_SRC_ALPHA, 0x303) = EL blend por defecto de la capa
+  (anclado a su escritor; es el que restauran las colas §36.3/§34). 8
+  callers (JNI init 0x1b312/0x1b36e, GL_ResetState 0x6c870, ...).
+  Bloque GL completo para RENDER: §36.1-§36.5. — §36.5.
 - Siguiente: objetivos propios (más caracterización / deuda técnica de
   la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
   REPORTE en el cuartel.

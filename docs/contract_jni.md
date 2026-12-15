@@ -1,4 +1,4 @@
-# contract_jni.md — plan para abrir el puente JNI/Android (M9, orden admin 2026-12-15)
+# contract_jni.md — plan para abrir el puente JNI/Android (M9, orden admin 2026-12-15; APROBADO por el admin 2026-12-15, sin modificaciones)
 
 Fuente de verdad disponible en el propio repo: `original/aurumblade-1.0.2.apk`
 + `extracted/classes.dex` (lado Java) + `extracted/lib/armeabi/libGameNDKLIB.so`

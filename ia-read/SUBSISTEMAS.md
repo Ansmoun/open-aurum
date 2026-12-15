@@ -30,7 +30,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BUFFS | 27 | 11 | 16 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 23 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 24 | 25 | 0 |
-| ITEMS (DB/INTERFAZ) | 54 | 28 | 26 | 0 | 0 |
+| ITEMS (DB/INTERFAZ) | 54 | 28 | 24 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 26 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **394** | **298** | **165** |
+| **TOTAL** | **1492** | **622** | **392** | **298** | **165** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -545,11 +545,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x65018 | 0x75018 | `getItemTotalCount` | PORTADA | inventory.c, inventory.h, main.c … |
 | 0x65046 | 0x75046 | `getItemTotalNum` | PORTADA | inventory.c, inventory.h |
 | 0x638c0 | 0x738c0 | `getItemWeaponStyle` | PORTADA | resetstat.h |
-| 0x626ec | 0x726ec | `getLegendBonusValue` | FALTANTE | — |
+| 0x626ec | 0x726ec | `getLegendBonusValue` | ENTENDIDO | contract_inventario.md §8.2 (u200): base+incremento por statId (switch uqi jumptable 0x626fe, tabla Legend: +200/+300/+8/+30/+5/...), gates level>99 y statId<=0x21; callers 0x63cee/0x63d00 = paso Legend de setItemLevel (cierra HIPÓTESIS de §6) |
 | 0x64df4 | 0x74df4 | `getNewItem` | FALTANTE | — |
 | 0x28d80 | 0x38d80 | `getSelectIndex` | PORTADA | shop.c |
 | 0x65da4 | 0x75da4 | `getSetBonusIdx` | ENTENDIDO | contract_inventario §7 (u196: busca s16 en tabla 0xe76e6 107 entradas × 8 B via slot 0x79794, stride 8; return idx o -1; callers 0x2e608/0x2ef3e/0x5e566) |
-| 0x62654 | 0x72654 | `getSetBonusValue` | FALTANTE | — |
+| 0x62654 | 0x72654 | `getSetBonusValue` | ENTENDIDO | contract_inventario.md §8.1 (u200): (setIdx<0)->0; rec = *(0x79794)+8*setIdx (MISMA tabla 0xe76e6 de getSetBonusIdx u196, layout {s16,s16 statId,s16 base}); statId==0x1d o level<=99 o statId>0x21 -> base sin incremento; si no base+INC[statId] (switch uqi 0x6267e: +1000/+500 stats mayores, +150 grupo 5-12, ...); callers 0x2e68c/0x2efc2/0x5e592 (drawItemInfo, nivel item en +0x10) |
 | 0x639f0 | 0x739f0 | `getSetItemTypeId` | ENTENDIDO | contract_inventario §3 |
 | 0x4bf40 | 0x5bf40 | `getSimpleInfo` | ENTENDIDO | contract_inventario §7 (u196: return &m_stSimpleInfo 0x11019c via slot 0x79a74, UNA deref; caller drawSimpleInfoAni 0x4bf4e) |
 | 0x630d4 | 0x730d4 | `getSortIndex` | PORTADA | question.c, question.h |

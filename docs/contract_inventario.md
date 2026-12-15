@@ -553,6 +553,10 @@ Firma (capstone 0x63bb0..0x64226, completo; PDC garbled en las case tables — r
     (consumo del coupon en el caller gameMenuPaint +0xbee) — A/B.
 11. u174: QUIRK §4.2 setItem(dst, 0x6a*slot, ...) tapado por memcpy —
     mantener 1:1 en el port y anotarlo.
+12. u200: en drawItemInfo 0x5e592, tras llamar a getSetBonusValue hay un
+    switch uqi INLINE sobre el mismo statId (@0x5e5a0..0x5e5a6, jumptable
+    propia) — decidir al portear si es búsqueda de nombre de stat (rodata)
+    o duplicado del cálculo; no trazado aún.
 
 
 ## 7. getSimpleInfo (0x4bf40, 12 B) + getSetBonusIdx (0x65da4..0x65dd0, 44 B) — u196 (CERRADO trazado 1:1, sin port)
@@ -561,3 +565,101 @@ Firma (capstone 0x63bb0..0x64226, completo; PDC garbled en las case tables — r
 
 **getSetBonusIdx** (0x65da4, .dynsym #1028): `s8 getSetBonusIdx(s16 id /*r0*/)`.
 Tabla en \*(0x79794) → 0xe76e6 (rodata): 0x6b = 107 entradas × 8 B; campo [0] = s16 comparado (dump inicial: {0,2,0,0x64},{0,3,1,0x32},{1,2,0x1b,0xa},{1,3,1,0x96} — HIPÓTESIS: {setIdx, slotIdx, statId, value}); loop r2 += 8 (stride 8, NO 4), r3 contador de 1 B (`lsls/lsrs 0x18` = (u8), trunc si >255 — inalcanzable con 107). Coincidencia → return (s8)r3; agotado → return (s8)0xff = −1. Callers (barrido BL): 0x2e608, 0x2ef3e (cluster drawItemInfo popup), 0x5e566.
+
+## 8. getSetBonusValue (0x62654) + getLegendBonusValue (0x626ec) — u200 (CERRADO trazado 1:1, sin port)
+
+Par de funciones de BONUS por estadística sobre el valor base; gemelas en
+estructura (switch uqi de 0x22 entradas + gate de nivel > 99), distinta
+tabla de incrementos.
+
+### 8.1 getSetBonusValue(setIdx /*r0*/, level /*r1*/) — ELF 0x62654 / G 0x72654
+
+Trazado capstone 0x62654..0x626ea completo:
+1. `if (setIdx < 0) return 0` (0x62656..0x6265a: r3=0; blt 0x626e4 → return r3).
+2. `rec = *(GOT 0x79794) + 8*setIdx` — **MISMA tabla que getSetBonusIdx
+   (u196 §7): \*(0x79794) = 0xe76e6, 107 entradas × 8 B** (verificado con
+   elfread: word @0x79794 = 0xe76e6). Layout por entry (8 B): [0] s16
+   (comparado en getSetBonusIdx), [4] s16 statId, [6] s16 valor base.
+3. `statId = (s16)rec[+4]` (ldrsh @0x62668); `if (statId == 0x1d) return
+   (s16)rec[+6]` — stat 29 = SIN bonus (default path 0x626de: r2 = tabla +
+   8*setIdx, r3 = ldrsh [r2+6]).
+4. `if (level <= 0x63) return (s16)rec[+6]` (0x6266e: cmp #0x63, ble
+   0x626de) — **QUIRK ASM literal: el bonus de set solo aplica con level
+   > 99**; con level <= 99 devuelve el valor base sin incremento.
+5. `base = (s16)rec[+6]` (0x62672-74); `if ((unsigned)statId > 0x21)
+   return base` (0x62676-78: bhi 0x626e4).
+6. switch (uqi 0x6e990, **jumptable @0x6267e = 0x22 bytes**, dest =
+   0x6267e + b*2) sobre statId; incremento sobre base:
+
+| statId | incremento | addr ELF |
+|---|---|---|
+| 0 | +1000 (movs 0xfa; lsls #2) | 0x626a0 |
+| 1 | +500 (adds 0xf5 + adds 0xff, 2 insns porque 500 > 255) | 0x626a8 |
+| 2,3,18,19,21,24,29,30,31,32 | +0 (cae al return) | 0x626e4 |
+| 4 | +43 (0x2b) | 0x626ba |
+| 5,6,7,8,9,10,11,12 | +150 (0x96) | 0x626d2 |
+| 13 | +8 | 0x626be |
+| 14,17 | +30 (0x1e) | 0x626c6 |
+| 15 | +100 (0x64) | 0x626ce |
+| 16 | +55 (0x37) | 0x626c2 |
+| 20 | +80 (0x50) | 0x626ca |
+| 22 | +19 (0x13) | 0x626d6 |
+| 23,27 | +50 (0x32) | 0x626da |
+| 25 | +15 (0xf) | 0x626ae |
+| 26 | +20 (0x14) | 0x626b2 |
+| 28 | +12 (0xc) | 0x626b6 |
+
+  (los ids > 0x21 ya retornaron en el paso 5; los 0/1 con +1000/+500 son
+  los stats "mayores" del set.)
+
+**Callers** (barrido BL sobre PT_LOAD): 0x2e68c, 0x2efc2 (cluster
+drawItemInfo popup — junto a getSetBonusIdx 0x2e608/0x2ef3e de u196; en
+0x2efbe arg1 = ldrsh [record+0x10] = campo de nivel del item, resultado a
+sprintf 0x1ad34), 0x5e592 (drawItemInfo interior; a continuación repite el
+mismo switch uqi inline @0x5e5a6 — código duplicado, ver PENDIENTES).
+
+### 8.2 getLegendBonusValue(base /*r0*/, level /*r1*/, statId /*r2*/) — ELF 0x626ec / G 0x726ec
+
+Trazado capstone 0x626ec..0x62783 completo:
+1. `if (level <= 0x63) return base` (0x626f0-2: ble 0x62782, r0 intacto) —
+   mismo gate > 99.
+2. `if ((unsigned)statId > 0x21) return base` (0x626f4-6: bhi 0x62780,
+   0x62780 = adds r0,r3,#0).
+3. switch (uqi, **jumptable @0x626fe = 0x22 bytes**) sobre statId;
+   incremento sobre r3 = base (r0 es arg0, NO se recalcula):
+
+| statId | incremento | addr ELF |
+|---|---|---|
+| 0 | +200 (0xc8) | 0x62720 |
+| 1 | +300 (movs 0x96; lsls #1 = 0x12c) | 0x62726 |
+| 2 | +12 (0xc) | 0x6272e |
+| 3 | +15 (0xf) | 0x62734 |
+| 4,14,18,19,28 | +8 | 0x6273a |
+| 5,6,7,8 | +30 (0x1e) | 0x62740 |
+| 9,10,11,12,16 | +5 | 0x62746 |
+| 13 | +10 (0xa) | 0x6274a |
+| 15,24,29,31,32 | +0 | 0x62780 |
+| 17 | +72 (0x48) | 0x62750 |
+| 20 | +100 (0x64) | 0x62756 |
+| 21 | +40 (0x28) | 0x6275c |
+| 22 | +60 (0x3c) | 0x62762 |
+| 23,25 | +98 (0x62) | 0x62768 |
+| 26,27 | +35 (0x23) | 0x6276e |
+| 30,33 | +11 (0xb) | 0x62774 |
+
+  (33 > 0x21 es INALCANZABLE — el paso 2 ya retornó; la entry de la
+  jumptable es residuo, igual que la 15 en getSetBonusValue.)
+
+4. `pop {pc}` (0x62782) — función hoja de 1 push.
+
+**Callers** (barrido BL): 0x63cee y 0x63d00 — EXACTAMENTE los 2 que ya
+citaba §6 (setItemLevel u184, paso Legend 0x63cda..0x63d04):
+`dst+0x1e = getLegendBonusValue((s16)opt[+0x12], level, (s8)dst[+0x12])` y
+`dst+0x20 = getLegendBonusValue((s16)dst[+0x20], level, (s8)dst[+0x19])`.
+La tabla de incrementos es la que el paso Legend de setItemLevel venía
+usando con la etiqueta HIPÓTESIS — ahora queda cerrada con direcciones.
+
+**Diferencia getSet vs getLegend**: getSet lee {statId, base} de la entry
+de tabla (arg0 = setIdx, sin acceso a statId externo) y usa SU tabla de
+incrementos; getLegend recibe {base, statId} como args y usa la tabla de
+Legend. Misma jaula (level > 99, statId 0..0x21), tablas distintas.

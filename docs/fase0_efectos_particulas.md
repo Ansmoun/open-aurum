@@ -3280,3 +3280,63 @@ escenario más probable es env color = (0,0,0,0) (negro) si algún día
 se ejecutaran; (c) para el port: NO replicar los arrays; si se portean
 los modos 2/3, usar (0,0,0,0) y documentar el quirk. Hipótesis
 restante rebajada a nota informativa (no bloquea el port).
+
+## 36.11 Profundizado [C04] (2026-12-15, tarde, BRAVO, rev. 43) — U-F0.53: GL_CopyScreen 0x6de90 trazado COMPLETO (CORRECCIÓN §35.5: SÍ es dynsym) + helper 0x6c794 = pow2ceil
+
+### 36.11.1 CORRECCIÓN a §35.5
+
+La "función SIN NOMBRE 0x6de90..0x6dffc" SÍ tiene entrada dynsym:
+**GL_CopyScreen 0x6de91 (400 B)**. No es helper de minimapa anónimo —
+es una función nominada cuyo ÚNICO caller es **createDetailMiniMap
+0x394e1** (2 llamadas: 0x39a18/0x39a36): la deducción de §35.5
+(asignación MINIMAPA) queda CONFIRMADA por callers, con nombre real.
+El COORD debe eliminar 0x6de90 de su lista de funciones sin dynsym
+cross-lane.
+
+### 36.11.2 Firma y flujo (insn-a-insn)
+
+`GL_CopyScreen(x=r0, y=r1, w=r2, h=r3) → struct imagen* (0x1c)`:
+
+1. buf = malloc(w·h·4); memset(buf, 0, w·h·4).
+2. Origen Y-flip de la familia: r1 = SCRHEIGHT − y − h
+   (slot 0x79200 vía GOT: lit 0xb340 @0x6dffc + pc 0x6dec0 →
+   0x79200 = ptr SCRHEIGHT 0x1ec18c; mismo patrón que §35.4/§22.2).
+3. **glReadPixels**(x, SCRHEIGHT−y−h, w, h, GL_RGBA 0x1908,
+   GL_UNSIGNED_BYTE 0x1401, buf) @0x6ded4.
+4. w_pow2 = **0x6c794**(w); h_pow2 = 0x6c794(h) — helper SIN dynsym
+   (nuevo para el censo del COORD): round-up a potencia de 2 (x−1;
+   ors 1/2/4/8/16; +1). buf2 = malloc(w_pow2·h_pow2·4); memset 0.
+5. Bucle de **volteo vertical** (0x6df1a..0x6df3c, h iteraciones):
+   memcpy(fila dst = buf2 + i·w_pow2·4, fila src = buf +
+   (h−1−i)·w·4, w·4) — la última fila de buf va primero; el padding
+   derecho de cada fila (w_pow2 > w) queda a 0.
+6. free(buf). img = malloc(0x1c):
+   img[4] = w_pow2, img[8] = h_pow2, img[0x14] = w, img[0x18] = h
+   (layout §25.2 CONFIRMADO por tercer sitio de construcción), y
+   **UVs máximas**: img[0xc] = i2f(w)/ui2f(w_pow2) (fdiv 0x6f764,
+   i2f 0x6f520 / ui2f 0x6f518), img[0x10] = i2f(h)/ui2f(h_pow2)
+   @0x6df6c/0x6df86 — la MISMA semántica u/w_pow2 que EX §33.1.
+7. glGenTextures(1, &img[0]); glBindTexture(GL_TEXTURE_2D, img[0]).
+8. glTexParameteri ×4 @0x6df9e..0x6dfbc: **MAG_FILTER 0x2800 =
+   GL_LINEAR 0x2601; MIN_FILTER 0x2801 = GL_LINEAR**;
+   **WRAP_S 0x2802 = CLAMP_TO_EDGE 0x812f; WRAP_T 0x2803 =
+   CLAMP_TO_EDGE** (0x2601 = GL_LINEAR; 0x812f = GL_CLAMP_TO_EDGE,
+   verificado contra cabecera GL del entorno).
+9. glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, **GL_MODULATE
+   0x2100**) @0x6dfcc — el ÚNICO glTexEnvi fuera de EX (ver §36.10):
+   reset defensivo del env mode, no env color.
+10. glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w_pow2, h_pow2, 0,
+    GL_RGBA, GL_UNSIGNED_BYTE, buf2) @0x6dfea; free(buf2); return img
+    (adds r0,r4 @0x6dff6).
+
+### 36.11.3 Semántica
+
+Captura el rectángulo (x,y,w,h) en COORDENADAS DE JUEGO (origen
+arriba-izquierda: el Y-flip del origen + el volteo del bucle se
+cancelan) a una textura GL potenciada a pow2 con UVs máximas
+w/w_pow2 — snapshot de pantalla para el minimapa detallado. Bloque
+GL §36 ahora cubre la familia completa: EX 0x6d288 (§33/§36.8),
+CopyScreen 0x6de90 (§36.11) y todas las Draw*/Shadow*/FillRect
+(§27-§36.7). Carril EFECTOS/PARTÍCULAS §1-§36.11: sin hipótesis
+abiertas propias (la única nota informativa es el escritor .bss de
+§36.10, rebajada).

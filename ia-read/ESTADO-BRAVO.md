@@ -323,3 +323,12 @@ Verificación del rebase (números):
 - Siguiente: objetivos propios (más caracterización / deuda técnica de
   la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
   REPORTE en el cuartel.
+- **U-F0.53**: GL_CopyScreen 0x6de90 trazado COMPLETO — CORRECCIÓN
+  §35.5: SÍ es dynsym (400 B), único caller createDetailMiniMap
+  0x394e1 (MINIMAPA confirmado, nombre real). Helper pow2ceil 0x6c794
+  SIN dynsym (nuevo censo COORD). glReadPixels + volteo vertical +
+  textura LINEAR/CLAMP + UVs w/w_pow2; layout §25.2 confirmado. —
+  §36.11.
+- Siguiente: objetivos propios (más caracterización / deuda técnica de
+  la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
+  REPORTE en el cuartel.

@@ -606,3 +606,15 @@ EOF
   efectos=0/7 §34.5). Modos 2/3 = probable código muerto; port: no
   replicar arrays, usar (0,0,0,0). Hipótesis del escritor rebajada a
   nota informativa.
+
+## Rev. 2026-12-15 (tarde 43, [C04]) — U-F0.53: GL_CopyScreen 0x6de90 trazado COMPLETO + CORRECCIÓN §35.5
+
+- U-F0.53 (BRAVO): §36.11 — la "función sin nombre 0x6de90" de §35.5
+  SÍ es dynsym: GL_CopyScreen (400 B), único caller createDetailMiniMap
+  0x394e1 (deducción MINIMAPA confirmada con nombre real; COORD debe
+  sacarla de la lista sin-dynsym). Trazo completo: glReadPixels con
+  Y-flip de la familia (slot 0x79200), volteo vertical por memcpy,
+  pow2ceil helper SIN dynsym 0x6c794 (NUEVO censo COORD), struct
+  imagen 0x1c con UVs máximas w/w_pow2, filtros LINEAR + WRAP
+  CLAMP_TO_EDGE, env MODULATE, glTexImage2D GL_RGBA. Layout §25.2
+  confirmado por tercer sitio.

@@ -683,8 +683,10 @@ sin conflicto de contenido). Unidades cerradas:
   unilateralmente (COORD). SUBSISTEMAS: TEXTO 2 -> 0 (subsistema 17/17
   cubierto), TOTAL FALTANTE 92 -> 90.
 
-Siguiente: MASCOTAS 2, BOOT 2, QUICKSLOTS 10 (pequeños); ITEMS 2
-grandes al final.
+Siguiente por tamaño (SUBSISTEMAS manda): SAVE/LOAD 1, TIENDA 2,
+IN-GAME MENU 4, BUFFS 4, MASCOTAS 2, BOOT 2, UNIDADES 1, EFECTOS 1,
+CARGA/IMÁGENES 2, DUNGEONS 6, QUICKSLOTS 10 — lote pequeño primero;
+ITEMS 2 grandes al final.
 
 ---
 

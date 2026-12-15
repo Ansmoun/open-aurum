@@ -31,7 +31,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | EFECTOS/PARTICULAS | 30 | 7 | 23 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 49 | 0 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 26 | 0 | 0 |
-| INVENTARIO/EQUIPO | 67 | 28 | 39 | 0 | 0 |
+| INVENTARIO/EQUIPO | 67 | 28 | 31 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 21 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **408** | **298** | **165** |
+| **TOTAL** | **1492** | **621** | **400** | **298** | **165** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -550,7 +550,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x28d80 | 0x38d80 | `getSelectIndex` | PORTADA | shop.c |
 | 0x65da4 | 0x75da4 | `getSetBonusIdx` | FALTANTE | — |
 | 0x62654 | 0x72654 | `getSetBonusValue` | FALTANTE | — |
-| 0x639f0 | 0x739f0 | `getSetItemTypeId` | FALTANTE | — |
+| 0x639f0 | 0x739f0 | `getSetItemTypeId` | ENTENDIDO | contract_inventario §3 |
 | 0x4bf40 | 0x5bf40 | `getSimpleInfo` | FALTANTE | — |
 | 0x630d4 | 0x730d4 | `getSortIndex` | PORTADA | question.c, question.h |
 | 0x63894 | 0x73894 | `getWeaponItemType` | PORTADA | inventory.c, item.c, item.h |
@@ -568,13 +568,13 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2cba0 | 0x3cba0 | `setDrawItemInfoStartY2` | PORTADA | ingamemenu.c, ingamemenu.h, shop.c … |
 | 0x64230 | 0x74230 | `setItem` | PORTADA | inventory.c, inventory.h, item.c … |
 | 0x2d958 | 0x3d958 | `setItemInfoTotalLine` | FALTANTE | — |
-| 0x282f8 | 0x382f8 | `setItemSelectIndex` | FALTANTE | — |
+| 0x282f8 | 0x382f8 | `setItemSelectIndex` | ENTENDIDO | contract_inventario §3 |
 | 0x28d70 | 0x38d70 | `setSelectIndex` | PORTADA | ingamemenu.c, ingamemenu.h |
 | 0x4bf24 | 0x5bf24 | `setSimpleInfo` | PORTADA | reward.h, unitstatus.c, unitstatus.h … |
 | 0x5f9b8 | 0x6f9b8 | `stripItem` | FALTANTE | — |
 | 0x63150 | 0x73150 | `useItem` | PORTADA (u143: inven_use_item en inventory.c/h, env InvenUseItemEnv con globals inyectables + hooks; switch de 12 casos (0-6/13/14/15/18/20) insn a insn; remocion inven_remove_item_use_idx + popup getLocalizedString/setPopupInfo; espejo tests/inven_usi_test.py 231 checks; golden modo usi en tests/inventory_golden.c; wiring en main.c PENDIENTE) | inventory.c, inventory.h, tests/inventory_golden.c, main.c |
 
-### INVENTARIO/EQUIPO — 67 funciones (portadas 28, faltantes 39, entendidas sin port 0)
+### INVENTARIO/EQUIPO — 67 funciones (portadas 28, faltantes 31, entendidas sin port 22)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -602,18 +602,18 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x31778 | 0x41778 | `drawMyInventory` | FALTANTE | — |
 | 0x31ca4 | 0x41ca4 | `drawMyInventoryOnMenu` | PORTADA | shop.c, shop.h |
 | 0x3bc18 | 0x4bc18 | `drawMyStashInven` | FALTANTE | — |
-| 0x65d30 | 0x75d30 | `equipSetItemTypeCount` | FALTANTE | — |
-| 0x66afc | 0x76afc | `equiplimitvalue` | FALTANTE | — |
+| 0x65d30 | 0x75d30 | `equipSetItemTypeCount` | ENTENDIDO | contract_inventario §3 |
+| 0x66afc | 0x76afc | `equiplimitvalue` | ENTENDIDO | contract_inventario §3 |
 | 0x49cec | 0x59cec | `fakeSaveGemData` | ENTENDIDO | docs/contract_inventario.md §1.5 (u171, sin port) |
 | 0x638dc | 0x738dc | `freeTmpItemInven` | PORTADA | shop.c, shop.h, main.c (u115; hook legacy free_tmp_item_inven conservado) |
 | 0x64cec | 0x74cec | `getEquipGroupItemId` | ENTENDIDO | docs/contract_inventario.md §2.4 (u172, sin port) |
-| 0x639c4 | 0x739c4 | `getEquipItemPosFromInvenItem` | FALTANTE | — |
+| 0x639c4 | 0x739c4 | `getEquipItemPosFromInvenItem` | ENTENDIDO | contract_inventario §3 |
 | 0x64a34 | 0x74a34 | `getEquipItemWithEnemyLevel` | FALTANTE | — |
-| 0x30e90 | 0x40e90 | `getEquipPosX` | FALTANTE | — |
-| 0x30eb4 | 0x40eb4 | `getEquipPosY` | FALTANTE | — |
+| 0x30e90 | 0x40e90 | `getEquipPosX` | ENTENDIDO | contract_inventario §3 |
+| 0x30eb4 | 0x40eb4 | `getEquipPosY` | ENTENDIDO | contract_inventario §3 |
 | 0x4f214 | 0x5f214 | `getInvenCooltimeCounter` | ENTENDIDO | docs/contract_inventario.md §2.7 (u172, sin port) |
 | 0x62930 | 0x72930 | `getItemInvenType` | PORTADA | inventory.c, inventory.h, main.c … |
-| 0x28334 | 0x38334 | `getMainInvenItemIndex` | FALTANTE | — |
+| 0x28334 | 0x38334 | `getMainInvenItemIndex` | ENTENDIDO | contract_inventario §3 |
 | 0x3e4ac | 0x4e4ac | `handleItemInvenPopup` | FALTANTE | — |
 | 0x1fa28 | 0x2fa28 | `handlePutCouponItemToInven` | FALTANTE | — |
 | 0x3571c | 0x4571c | `inGameMenuEquipItemKey` | PORTADA (u132: ingamemenu.c ingamemenu_equipitem_key; r4 = GOT base 0x79eb4 (0x4478e + pc(0x35726)); literales 0xfffff850 -> 0x79704 (&0x10eddc), 0xfffff3a0 -> 0x79254 (&0x1066f8 bKey), 0xfffff3a4 -> 0x79258 (&0x1066f4 kc), 0xfffff83c -> 0x796f0 (&0x10ea3e cursor), 0xfffff70c -> 0x795c0 (&0x11e872 equipItemInven), 0xfffff770 -> 0x79624 (&0x10ea58), 0xfffff874 -> 0x79728 (&0x10e98b); SIN gate 0x10ea3b en toda la unidad. Dispatcher @0x35726-34: *0x10eddc ==1 -> buttonInfoWindowKey bl 0x350f4 @0x35736 (PORTADA shop.c) + return; ==2 o ==0 -> sigue; resto -> epilogo @0x35902. Gate bKey @0x3573c-46: *(u8*)0x1066f8 ==0 -> return; *0x10eddc = 0 (movs r1,#0 @0x3574a + str @0x3574c); kc = *(int*)0x1066f4 @0x3574e-50. UP (-1/0x32) @0x357a6: cur = ldrb *0x10ea3e @0x357aa; (s8)cur > 7 (lsls/asrs/cmp/bls @0x357ac-b4) -> return; switch Thumb-1 bl 0x6e990 __gnu_thumb1_case_uqi @0x357b6 (helper libgcc, NO llamada de negocio) con tabla @0x357ba = {4,4,4,6,8,8,10,6}, dest = lr + 2*tbl[cur], casos 0x357c2 (+5) / 0x357c6 (-3) / 0x357ca (-2) / 0x357ce (movs r2,#1), store comun strb @0x35900 -> mapping cur 0..7 = [5,6,7,0,2,3,1,4]. DOWN (-2/0x38) @0x357d2: igual, tabla @0x357e6 = {6,10,8,8,6,4,4,4}, casos 0x357ee (-5) / 0x357f2 (+3) / 0x357f6 (+2) / 0x357fa (movs r2,#6) -> mapping [3,6,4,5,7,0,1,2] (inversa exacta de UP). LEFT (-3/0x34) @0x357fe: cur > 7 (cmp/bls @0x35806-a) -> return; r0 = 1 << (s8)cur @0x35810-12; tst 0xe0 @0x35816 -> cur 5,6,7 @0x35840-4a: cur==5 -> 7, resto (u8)(cur-1); tst 0x18 @0x3581c -> cur 3,4 @0x35832-3a: idioma subs r1,#3; subs r3,r1,#1; sbcs; movs r3,#4; subs r1,r3,r1 = 4-(cur-3) (swap 3<->4) + strb @0x3583c; resto cur 0,1,2 @0x35820-30: cur==0 -> 2 (movs r2,#2 @0x35824 + beq @0x35828), resto (u8)(cur-1) @0x3582a-30; store comun @0x3584c. RIGHT (-4/0x36) @0x35850: cur > 7 (cmp/bhi @0x35858-5c) -> return; tst 0xe0 @0x35866 -> cur 5,6,7 @0x35886-90: cur==7 -> 5, resto (u8)(cur+1); ands 0x18 @0x3586c -> cur 3,4 @0x3587a-80: idioma subs r1,#4; subs r3,r1,#1; sbcs; adds r1,#3 = swap 3<->4 + strb @0x35882; resto @0x35870-90: cur==2 -> 0 (r3 = 0 del ands via b 0x35878), resto (u8)(cur+1); store comun strb r3,[r5] @0x35892. Confirmar (-5/0x35) @0x35896: r5 = &0x10ea3e, r6 = 0x6a, r7 = &0x11e872; cur = ldrb + (s8) @0x3589e-a4; v = ldrsh [0x11e872 + 0x6a*(s8)cur] (muls @0x358a8 + ldrsh @0x358aa): v<0 -> getItemList(r0 = (s8)cur residual) bl 0x643b4 @0x358b0 + setPopupType(0xb) bl 0x29e14 @0x358b4-b6 + b 0x358da; v>=0 -> *0x10eddc=1 (movs r3,#1 + str r3,[r2] @0x358bc-be, r2 = &0x10eddc intacto del prologo) + setButtonInfoIndex(0) bl 0x29b5c @0x358c0-c2 + setDrawItemInfoStartY(0x3e) bl 0x29e04 @0x358c6-c8 (-> 0x10eaf8) + *0x10ea58 = 0x11e872 + 0x6a*(s8)cur (ldrsb @0x358ce + muls @0x358d2 + adds @0x358d6 + str @0x358d8); AMBAS rutas -> play(0x1b,0) @0x358da-ea. Cerrar (-0x10/0x30) @0x358de: change(0x1c,0) bl 0x2cbb0 @0x358e2 + play(0x1c,0) (cae en 0x358e8-ea). 0x23 @0x358f0: r3 = &0x10e98b; ==2 -> strb r1 (=0 del prologo) @0x358fa, resto adds r2,#1 + strb @0x358fe-900; ciclo 0->1->2->0) | ingamemenu.c, ingamemenu.h |

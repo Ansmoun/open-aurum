@@ -1,7 +1,7 @@
 # Contract INVENTARIO/EQUIPO — trazado 1:1 (ALFA)
 
 Puerta del port del subsistema INVENTARIO/EQUIPO (67 funciones: 15 portadas,
-52 faltantes al 2026-12-15 u170). Reglas: binario manda sobre cualquier doc;
+36 faltantes al 2026-12-15 u173). Reglas: binario manda sobre cualquier doc;
 toda función trazada cita su dirección (ELF; Ghidra = ELF + 0x10000); anchors
 GOT resueltos con capstone (Thumb, `add rX,pc` → base = addr+4, slot = base +
 lit; literales negativos = 0x100000000 − lit) y *slot inicial contrastado con
@@ -200,7 +200,114 @@ setInvenSameGroupTypeCooltime @0x4f304, initGamePlaying @0x538dc,
 updateOurLeader @0x55138. Del getter: checkInvenItemUse @0x4f276,
 setInvenSameGroupTypeCooltime @0x4f2fa, updateOurLeader @0x5512e.
 
-## 3. PENDIENTES
+## 3. Clúster equip: posiciones, conteo de sets y límites — u173 (CERRADO trazado 1:1, sin port)
+
+### 3.1 getSetItemTypeId(itemId) — ELF 0x639f0 (G 0x739f0)
+
+Devuelve el id de SET del item (0..28) o 0xff si no es tipo set:
+
+1. `type = (s8)ITEM_DATA[itemId*9 + 1]` (ITEM_DATA 0xeeaf0 vía slot
+   0x792e0; stride 9, byte +1). Si `type != 3` → return 0xff
+   (@0x63a04 cmp; @0x63a02 movs r3,0xff).
+2. Recorre SET_ITEM_DATA (0xe7a3e vía slot 0x79798; 29 entradas de 4
+   bytes: {s16 start, s16 count}; fin en offset 0x74, verificado en el
+   binario: rangos contiguos 571..867): si `start <= itemId` y
+   `itemId < start+count` → return índice de entrada (@0x63a24 blt).
+   Si `start > itemId` → sigue (@0x63a1a bgt, tabla ordenada).
+3. Tabla agotada → return 0 (@0x63a32 movs r3,0).
+
+QUIRK: "no encontrado" devuelve 0, indistinguible del set 0 — solo
+llega ahí si byte+1 == 3 y el id no cae en ningún rango.
+Callers: equipSetItemTypeCount @0x65d52/0x65d78/0x65d82,
+drawItemSimpleInfo @0x2e602, drawItemSimpleInfo2 @0x2ef38.
+
+### 3.2 getEquipItemPosFromInvenItem(pItem) — ELF 0x639c4 (G 0x739c4)
+
+`type = (u8)ITEM_DATA[(s16)pItem[0]*9 + 0]` (byte +0, sin signo aquí);
+si `type > 0x10` → return 0xff; si no → return `(s8)POS_TABLE[type]`
+con POS_TABLE @0x77a0e (rodata, literal directo sin slot; anchor:
+`add r3,pc` @0x639dc → base 0x639e0 + 0x14008 = 0x779e8; +0x26):
+`03 03 03 03 03 03 03 03 03 04 06 01 07 05 00 02 02` (17 entradas,
+types 0x00..0x10). Valores 0..7 = índices de record de equipItemInven
+(stride 0x6a, 8 records — mano derecha = record 3 @+0x13e, izquierda =
+record 4 @+0x1a8, ver u172/§3.4). Types 0x00..0x08 → slot 3.
+Callers: drawInGameMenuEquipItem @0x3165a (pasa el pos como arg2 de
+getEquipPosX/Y).
+
+### 3.3 getEquipPosX(baseX, w) / getEquipPosY(baseY, w), kind — ELF 0x30e90 / 0x30eb4 (G 0x40e90 / 0x40eb4)
+
+Switch sobre `kind` (r2, u8) con tabla de bytes Thumb1
+(`__gnu_thumb1_case_uqi` @0x6e990; `cmp r2,3; bhi` → return 0):
+
+- getEquipPosX (tabla @0x30ea0, lr=0x30ea0): kind 0/1 → `baseX + (w
+  asr 1)` (@0x30ea4); kind 2 → `baseX − 7` (@0x30eaa); kind 3 →
+  `baseX + w + 7` (@0x30eae).kind > 3 → 0.
+- getEquipPosY (tabla @0x30ec4, lr=0x30ec4): kind 0 → `baseY − 7`
+  (@0x30ec8); kind 1 → `baseY + w + 7` (@0x30ecc); kind 2/3 → `baseY
+  + (w asr 1)` (@0x30ed2). kind > 3 → 0.
+
+Caller único de ambos: drawInGameMenuEquipItem @0x31660/0x3166e con
+w = 0x18 (24 px) y kind = pos de §3.2: centra el icono en el hueco,
+con offset −7/+7 según cuadrante.
+
+### 3.4 equipSetItemTypeCount(setTypeId) — ELF 0x65d30 (G 0x75d30)
+
+Cuenta cuántos records del set están equipados (return s8):
+
+1. Recorre equipItemInven (0x11e872 vía slot 0x795c0; 8 records de
+   0x6a, fin base+0x350): si `(s8)rec[+0x12] == 3` (equipado) y
+   `getSetItemTypeId((s16)rec[+0]) == setTypeId` → count++ (u8).
+2. Caso arma doble (@0x65d68): si `(s16)base[+0x1a8] ==
+   (s16)base[+0x13e]` (misma arma en AMBAS manos) y
+   `getSetItemTypeId(base[+0x1a8]) == setTypeId` (re-check) y
+   `(s8)base[+0x150] == 3` (flag equipado de la mano DERECHA: 0x13e +
+   0x12) → count−− (el set se contaba dos veces por la misma arma).
+
+QUIRK: el conteo es u8 con wrap (lsls/lsrs 0x18) y el caso doble solo
+comprueba el flag de la mano derecha (la izquierda se asume equipada
+por la igualdad de ids). Callers: drawItemSimpleInfo @0x2e6a6,
+drawItemSimpleInfo2 @0x2efdc, resetMyStat @0x5e558.
+
+### 3.5 equiplimitvalue(itemId, kind) — ELF 0x66afc (G 0x76afc)
+
+Valor de requisito del item según `kind` (return s16):
+
+- `kind < 0` → return 0 (@0x66b00 blt).
+- `kind <= 0x63` → return `(u16)ITEM_OPTION_DATA[itemId*0x1a + 2]`
+  (ITEM_OPTION_DATA 0xe7bc2 vía slot 0x795f0; record 0x1a verificado:
+  +0 s16 stat requerida, +2 u16 valor).
+- `kind >= 100` → `req = (u8)ITEM_DATA[itemId*9 + 0]` (byte +0 vía
+  slot 0x792e0); `base = ((kind−1)*4) / 3 + 0xa` (idiv @0x66b2e); si
+  `req == 9` → `base = (base / 3) + 1` (segundo idiv @0x66b40); return
+  base (u16).
+
+HIPÓTESIS (kind >= 100): requisito escalado por nivel/estadística para
+ciertos items (cat. 9 comprimida ÷3); verificar A/B contra el APK.
+Callers: checkWearItemInven @0x282a6, checkWearItem @0x2b9be,
+drawItemSimpleInfo @0x2e4ae, drawItemSimpleInfo2 @0x2eddc. En
+checkWearItem: la stat del héroe (str/dex/vit/ene según
+ITEM_OPTION_DATA[itemId*0x1a + 0] − 0x19, case_uqi) se compara con
+este valor; menor → popup KEY_STR_1979/1980 y no equipa.
+
+### 3.6 setItemSelectIndex(idx) — ELF 0x282f8 (G 0x382f8)
+
+`m_nTempItemSelectIndex (0x10eafe, slot 0x79604) = (s16)idx`; si
+`tmpItemInvenIdxDptr (0x11c93c, slot 0x79608) != 0` →
+`m_nMainItemSelectIndex (0x10eafc, slot 0x7960c) = (s8)dptr[idx]`
+(ldrsb — CON signo). Slots 0x79604/0x79608/0x7960c verificados en el
+binario. Caller: solo sym.crystalExtractSelect zona +trans (pdc);
+llamado desde itemSelectPopupKey @0x2dc1c, itemSelectPopupTouch
+@0x2dc6c/0x2dd64, itemSelectPopupTouch2 @0x2ded0/0x2dfae.
+
+### 3.7 getMainInvenItemIndex() — ELF 0x28334 (G 0x38334)
+
+Return `(s16)m_nMainItemSelectIndex (0x10eafc)` vía slot 0x7960c
+(literal 0x512d2 @0x28340, anchor base 0x2833a — verificado). Trivial.
+Callers: crystalExtractSelect @0x2b756, crystalEquipPopupSelect
+@0x2b7d2, handleItemInvenPopup +0xd6, gameMenuPaint +0x852.
+(getItemSelectIndex 0x28324 ya PORTADA — shop.c.)
+
+## 4. PENDIENTES
 
 1. u171: callers de addGem (0x49cd0) — grep en pdc al portear.
 2. u171: HIPÓTESIS §1.5 (rol de "shareGData": espejo anti-tamper vs
@@ -212,4 +319,10 @@ setInvenSameGroupTypeCooltime @0x4f2fa, updateOurLeader @0x5512e.
 5. u172: semántica del byte +0 de ITEM_DATA (group con ldrsb → con signo) y
    del umbral 0x1a en §2.5/§2.6 (¿grupo de consumibles?) — A/B contra el
    APK al portear.
+6. u173: HIPÓTESIS §3.5 (kind >= 100: requisito escalado; cat. 9 ÷3) —
+   A/B contra el APK al portear.
+7. u173: QUIRK §3.1 colisión set 0 vs "no encontrado" en getSetItemTypeId
+   — comprobar callers al portear (ninguno distingue hoy).
+8. u173: confirmar callers de setItemSelectIndex (0x282f8) con capstone
+   al portear (pdc lista 5 xrefs de popups de selección de item).
 

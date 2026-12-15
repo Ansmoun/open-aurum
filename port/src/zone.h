@@ -305,4 +305,43 @@ void zone_free_skill_icon_imgs(unsigned int *slots, unsigned int *counter,
 void zone_free_tmp_imgs(unsigned int *slots, unsigned int *counter,
                         ZoneFreeImgsEnv *env);
 
+/* ---- u288: familia load*Imgs (5 funciones) ---------------------------- */
+
+/* Env de los loaders (createImage 0x60280 + buffer 0x10675c +
+ * device byte 0x106978 inyectados). names/log_n los rellena el hook
+ * create_image del golden (orden de carga). */
+typedef struct ZoneLoadImgEnv {
+    int (*create_image)(unsigned int *slot, const char *name);
+    void (*reset_joy_pad)(void);  /* 0x4fb5c resetJoyPadTouchdata4iPad,
+                                   * solo loadPlayingImgs @0x60430 */
+    const unsigned char *device_byte; /* 0x106978 */
+    char *name_buf;                   /* 0x10675c */
+    char names[80][52];
+    int log_n;
+} ZoneLoadImgEnv;
+
+/* loadPlayingImgs @0x603cc (asm re-verificado capstone u288;
+ * contract_map §6.6): loop i 0..0x49 (74); slot == 0 -> sprintf(buf,
+ * fmt, i) + createImage(&slot, buf). fmt general
+ * res/img/playing/playing_%d.png; para i == 0x49/0x46 depende de
+ * *device_byte: 1 -> playing_%dK.png, 2 -> playing_%dJ.png, otro ->
+ * general. Cola: bl resetJoyPadTouchdata4iPad @0x60430. */
+void zone_load_playing_imgs(unsigned int *slots, ZoneLoadImgEnv *env);
+
+/* loadCombatEffectImgs @0x6048c: 17 slots (i 0..0x10),
+ * res/img/effects/effects_%d.png. */
+void zone_load_combat_effect_imgs(unsigned int *slots, ZoneLoadImgEnv *env);
+
+/* loadEmoticonImgs @0x60504: 9 slots (i 0..8),
+ * res/img/emot/emot_%d.png. */
+void zone_load_emoticon_imgs(unsigned int *slots, ZoneLoadImgEnv *env);
+
+/* loadItemIconImgs @0x6057c (contract_save §5): 7 slots (i 0..6),
+ * res/img/itemicon/itemicon_%d.png. */
+void zone_load_item_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env);
+
+/* loadSkillIconImgs @0x605f4: 3 slots (i 0..2),
+ * res/img/skillicon/skillicon_%d.png. */
+void zone_load_skill_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env);
+
 #endif

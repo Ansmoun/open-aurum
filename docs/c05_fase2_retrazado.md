@@ -603,3 +603,22 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
   destroy_texture + log de ids en orden. Golden:
   tests/freeimgs_golden.c + freeimgs_test.py (15 checks: 5 funciones ×
   log/contador/slots).
+
+## §15 Bloque 11 — familia load*Imgs portada + golden (u288)
+
+- **PORTADAS** los 5 loaders (asm re-verificado capstone u288; fmts
+  leídos de rodata vía ADR pc-sin-alinear): loadPlayingImgs 0x603cc
+  (74 slots, fmts res/img/playing/playing_%d.png | %dK | %dJ según
+  *(0x106978) para i==0x49/0x46, cola bl resetJoyPadTouchdata4iPad
+  0x4fb5c @0x60430), loadCombatEffectImgs 0x6048c (17,
+  effects_%d.png), loadEmoticonImgs 0x60504 (9, emot_%d.png),
+  loadItemIconImgs 0x6057c (7, itemicon_%d.png), loadSkillIconImgs
+  0x605f4 (3, skillicon_%d.png). Patrón común: slot == 0 ->
+  sprintf(*(0x7922c) = buf 0x10675c, fmt, i) + createImage(&slot, buf)
+  (0x60280; retorno ignorado).
+- Firma: `zone_load_*_imgs(slots, ZoneLoadImgEnv*)` con hooks
+  create_image / reset_joy_pad + device_byte + name_buf inyectados.
+  Golden: tests/loadimgs_golden.c + loadimgs_test.py (21 checks: 5
+  loaders + 2 variantes de device byte, nombres y slots verificados).
+- Con u286/u287 el clúster de imágenes de partida queda completo:
+  orquestador + 5 free* + 5 load*.

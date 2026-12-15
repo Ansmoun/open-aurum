@@ -5,6 +5,8 @@
  *   zone_teleport        = accion 11 de runResult @0x2639a
  *   zone_warp_gate       = case 7 (C==0x11) @0x26adc
  */
+#include <stdio.h>
+#include <string.h>
 #include <stddef.h>
 #include "zone.h"
 #include "unitstatus.h"
@@ -511,4 +513,82 @@ void zone_free_tmp_imgs(unsigned int *slots, unsigned int *counter,
                         ZoneFreeImgsEnv *env)
 {
     free_img_slots(slots, 0x14 / 4, counter, env);    /* 5 @0x60678-8a */
+}
+
+/* ---- u288: familia load*Imgs (asm verificado capstone u288) ----------- */
+
+static void load_img_slots(unsigned int *slots, int n, const char *fmt,
+                           ZoneLoadImgEnv *env)
+{
+    int i;
+
+    for (i = 0; i < n; i++) {
+        if (slots[i] != 0)
+            continue;               /* bne @0x603de/0x6049e/... */
+        sprintf(env->name_buf, fmt, i);
+        if (env->log_n < (int)(sizeof env->names /
+                               sizeof env->names[0])) {
+            strncpy(env->names[env->log_n], env->name_buf,
+                    sizeof env->names[0] - 1);
+            env->names[env->log_n][sizeof env->names[0] - 1] = 0;
+            env->log_n++;
+        }
+        if (env->create_image)
+            env->create_image(&slots[i], env->name_buf); /* bl 0x60280 */
+    }
+}
+
+void zone_load_playing_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
+{
+    static const char *const FMT_GEN = "res/img/playing/playing_%d.png";
+    static const char *const FMT_K = "res/img/playing/playing_%dK.png";
+    static const char *const FMT_J = "res/img/playing/playing_%dJ.png";
+    int i;
+
+    for (i = 0; i < 0x4a; i++) {    /* cmp #0x4a @0x6042c */
+        const char *fmt = FMT_GEN;
+        int dev;
+
+        if (slots[i] != 0)
+            continue;
+        if (i == 0x49 || i == 0x46) {   /* beq/bne @0x603ea-f0 */
+            dev = env->device_byte ? *env->device_byte : 0;
+            if (dev == 1)
+                fmt = FMT_K;            /* @0x603fa-fe */
+            else if (dev == 2)
+                fmt = FMT_J;            /* @0x60404-0a */
+        }
+        sprintf(env->name_buf, fmt, i);
+        if (env->log_n < (int)(sizeof env->names /
+                               sizeof env->names[0])) {
+            strncpy(env->names[env->log_n], env->name_buf,
+                    sizeof env->names[0] - 1);
+            env->names[env->log_n][sizeof env->names[0] - 1] = 0;
+            env->log_n++;
+        }
+        if (env->create_image)
+            env->create_image(&slots[i], env->name_buf);
+    }
+    if (env->reset_joy_pad)
+        env->reset_joy_pad();       /* bl 0x4fb5c @0x60430 */
+}
+
+void zone_load_combat_effect_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
+{
+    load_img_slots(slots, 0x11, "res/img/effects/effects_%d.png", env);
+}
+
+void zone_load_emoticon_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
+{
+    load_img_slots(slots, 9, "res/img/emot/emot_%d.png", env);
+}
+
+void zone_load_item_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
+{
+    load_img_slots(slots, 7, "res/img/itemicon/itemicon_%d.png", env);
+}
+
+void zone_load_skill_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
+{
+    load_img_slots(slots, 3, "res/img/skillicon/skillicon_%d.png", env);
 }

@@ -446,3 +446,7 @@ Verificación del rebase (números):
   6 erratas de apodos "sin dynsym" corregidas; huérfano real 0x6776c
   → propuesta drawEffectObject; censo sistemático: solo 11 inicios sin
   dynsym en .text. §36.48 + INDEX rev. 80.
+- **U-F0.90**: sistema weapon-effect-data COMPLETO: sets 0xC2826
+  (stride 0x52), rows 0xB5DD4, handles 0x1303C4; loadAttack/
+  freeEffectImagesByEffectType/freeAttackEffectImages trazados
+  insn-a-insn (GL_DestroyTexture 0x6cc84). §36.49 + INDEX rev. 81.

@@ -4942,3 +4942,56 @@ BL targets de .text completo fuera de rangos dynsym con prólogo
   nombre dynsym confirmado; verificar capa Java/dlsym".
 - GRP_BufferEffectUsingImage 0x69994: NO es huérfano de datos — lee
   SCRHEIGHT vía anchor (@0x6a294, ver §36.47).
+
+## 36.49 U-F0.90 [C04] (2026-12-15, B-F1, rev. 81) — Familia weapon-effect-data insn-a-insn: loadAttackEffectImages / freeEffectImagesByEffectType / freeAttackEffectImages
+
+Trazado completo (todas las cadenas resueltas con el idioma corregido:
+anchor r5 = dirección de ranura 0x79eb4 verificado en 0x66f74:
+word 0x12F3C + 0x66F78 = 0x79EB4):
+
+### Globals del sistema (definitivos)
+
+- **WeaponEffectDataSets**: *(ranura 0x79448) = **0xC2826** (.data):
+  array por weapon idx, **stride 0x52 (82 B = 41 shorts)**, cada short =
+  id de effect type, **-1 = terminador**. Volcado set[0]: {0,2,3,4,6,7,
+  5,8,204,9,8,11,10,12,-1,...} (14 tipos; el 204 = tipo compartido
+  especial).
+- **Tabla rows por tipo**: *(0x79d9c) = 0xB5DD4: 8 words por type
+  (type*8+i), -1 terminador — la MISMA tabla que consume
+  loadEffectImage (§36.46).
+- **handles** 0x1303C4 (398), **lista activa** 0x130A04 +
+  **contador** 0x130A00 (ranuras 0x79a3c/0x79d90/0x79d94),
+  **WeaponEffectDataIndex** 0x1303C0 (ranura 0x79da0),
+  fmt "res/img/effect/effect_%d.png" 0x773EA, canary ranura 0x792F4.
+
+### Funciones
+
+- **loadAttackEffectImages 0x66ebc (164 B)** — arg weaponIdx:
+  idx = getWeaponEffectDataIndex(); si <0 return; para cada uno de los
+  41 shorts del set weaponIdx (ldrsh, -1 = fin): type = short; para
+  cada uno de los 8 words de row[type*8..] (ldr, -1 = fin): id = word;
+  si handles[id]==0 → sprintf(buf,"res/img/effect/effect_%d.png",id) +
+  createImage(&handles[id], buf). Precarga lazy de todas las imágenes
+  de los tipos de efecto del arma activa.
+- **freeEffectImagesByEffectType 0x66f60 (216 B)** — arg type:
+  copia row[type*8..] (8 words) a pila; recorre la lista activa
+  (contador 0x130A00): si un record activo tiene [rec+0]==type →
+  ABORTA (0x6701c, en uso); si no, para cada record activo marca en la
+  copia los ids que también estén en row[[rec+0]*8..] como -1
+  (protección: otro tipo activo comparte imagen); luego para cada id
+  restante >=0 con handles[id]!=0 → **GL_DestroyTexture 0x6cc84
+  (dynsym, 22 B)** y handles[id]=0; al final escribe 0 en el global
+  *(ranura 0x79458) = **0x10670C** (.bss, reset del estado de ataque).
+- **freeAttackEffectImages 0x67038 (40 B)** — arg weaponIdx:
+  para cada short del set weaponIdx (stride 0x52, -1 = fin):
+  freeEffectImagesByEffectType(short).
+
+### callers y coherencia
+
+- freeAttackEffectImages/loadAttackEffectImages son la pareja
+  load/free del arma activa; el par updateAllEffectObject 0x67060
+  (248 B) + createEffectObject + freeEffectObjectUsingIndex completan
+  el ciclo de vida. WeaponEffectDataIndex (0x1303C0) selecciona el set
+  (set/get 0x66d50/0x66d60); freeEffectImage 0x66d70 (§36.46) usa el
+  MISMO stride 0x52 vía el getter — sistema coherente sin
+  contradicciones.

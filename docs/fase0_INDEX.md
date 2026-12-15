@@ -806,3 +806,14 @@ EOF
   0x6776c (408 B, callers drawFront/BackAllEffect) → propuesta
   drawEffectObject. Censo BL targets sin dynsym: solo 11 inicios en
   .text completo.
+
+## Rev. 81 (2026-12-15, B-F1) — U-F0.90: sistema weapon-effect-data completo
+
+- U-F0.90 (BRAVO): §36.49 — WeaponEffectDataSets *(0x79448)=0xC2826
+  (.data, stride 0x52=41 shorts por arma, -1 terminador; set[0] volcado);
+  loadAttackEffectImages 0x66ebc = precarga lazy de los 8 ids/tipo vía
+  createImage; freeEffectImagesByEffectType 0x66f60 = libera row[type]
+  con protección de compartidos y abort si el tipo está activo
+  (GL_DestroyTexture 0x6cc84); freeAttackEffectImages 0x67038 = por
+  cada tipo del set del arma. Reset final a global .bss 0x10670C
+  (ranura 0x79458). Sistema coherente con §36.46.

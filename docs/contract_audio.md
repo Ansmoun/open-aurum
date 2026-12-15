@@ -1,0 +1,173 @@
+# contract_audio — AUDIO/VIBRACION
+
+Contrato del subsistema AUDIO/VIBRACION (25 funciones: 11 portadas,
+pendientes según SUBSISTEMAS.md). Evidencia de trazado 1:1 por unidad.
+
+## 1. Stubs y wrappers BGM + cluster vibración — u232 (CERRADOS trazado 1:1, sin port)
+
+### Stubs BGM (sin callers BL — barrido vacío, código muerto en este build)
+
+| ELF | Cuerpo |
+|---|---|
+| BGM_ResumeMusic 0x6c108 | `bx lr` (no-op) |
+| BGM_SetVolume 0x6c10a | `bx lr` (no-op) |
+| BGM_GetVolume 0x6c10c | `movs r0,#0; bx lr` (return 0) |
+| BGM_SetSoundSpeed 0x6c110 | `bx lr` (no-op) |
+
+### Wrappers BGM (tail-call a JNI de la familia 0x1c4xx, "no aplica" en SUBSISTEMAS)
+
+- **BGM_ReleaseResource 0x6c0f6..0x6c0fc**: `push {r3,lr}; bl 0x1c408
+  (JNI_ReleaseBGMResource); pop` — wrapper puro. Caller ÚNICO:
+  startSound 0x58a94 bl @0x58aaa.
+- **BGM_PlayMusic 0x6c0fe..0x6c104** (PORTADA audio.h): `push; bl
+  0x1c470 (JNI_StartBGMSound); pop`. Caller ÚNICO: startSound 0x58a94
+  bl @0x58aba — startSound encadena release del BGM anterior + play del
+  nuevo.
+
+### Cluster vibración (globals nuevas)
+
+- **0x11c5c8** (u8, .bss, slot GOT 0x79d2c): flag "vibración activa".
+- **0x11c5c0** (int, .bss, slot GOT 0x79d28): contador/duración de
+  vibración.
+- **0x106749** (u8 (s8), .bss, slot GOT 0x79330): nivel de vibración
+  (nivel <= 0 desactiva el camino activo).
+
+**stopVib 0x60ca0..0x60cb2 (11 hw)**:
+```
+*(u8*)*(GOT 0x79d2c) = 0     ; 0x11c5c8 flag = 0  (pool 0x19084, pc 0x60ca8)
+*(int*)*(GOT 0x79d28) = 0    ; 0x11c5c0 counter = 0 (pool 0x19078, pc 0x60cb0)
+```
+QUIRK: NO llama a ningún JNI de paro — solo limpia los dos globals; el
+corte físico de la vibración queda en el lado Java (o pendiente de
+localizar un JNI_StopVibrator).
+
+**runVib 0x60cbc..0x60cf4 (29 hw)** — caller ÚNICO (blsweep): updateGame2
+0x22d0c bl @0x22d16 (por frame; PORTADA kill.c/boot.c):
+```
+r4 = *(GOT 0x79d2c); if (*(u8*)0x11c5c8 == 0) return;         @0x60cc4-c8
+n = (s8)*(u8*)*(GOT 0x79330) = (s8)*0x106749;                 @0x60cca-d6
+if (n <= 0) return;                                           @0x60cd8 (SIN limpiar flag)
+c = *(int*)*(GOT 0x79d28) = *(int*)0x11c5c0;                  @0x60cde-e0
+if (c == 0) stopVib();                     @0x60ce6
+else        bl 0x1c968 JNI_StartVibrator;  @0x60cec
+*(u8*)0x11c5c8 = 0;                                            @0x60cf0-f2
+```
+Semántica: barrido por frame del flag de vibración: si hay flag y nivel
+> 0, rearranca el vibrador JNI mientras el contador dure y al llegar a 0
+limpia estado vía stopVib. QUIRK: la rama nivel <= 0 sale SIN limpiar el
+flag ni parar el JNI (el flag queda armado para cuando el nivel suba).
+
+Callers de stopVib (blsweep, 11): 9 en los handlers de campo/pad
+0x4f602/0x4f672/0x4f6b4/0x4f936/0x4f986/0x4f9c4/0x4fe52/0x4fea2/0x4fee0
+(FALTANTES de INPUT), 0x55c6a (gamePlayingPaint zona) y runVib @0x60ce6.
+
+## 3. Bloque de volumen: initSound + soundSetting + volumeDown/Up + startSound — u251 (CERRADO trazado 1:1, sin port)
+
+Las 5 FALTANTES restantes de AUDIO trazadas (2026-12-15 sesión 2).
+Anchor GOT 0x79eb4. Bloque de globals de audio (bss, adyacentes):
+
+| Global | Tipo | Papel (denominación HIPÓTESIS salvo indicación) |
+|---|---|---|
+| 0x11c3f8 | u8 | flag (slot 0x79c18) — cero en init |
+| 0x11c3f9 | u8 | flag (slot 0x79c14) — cero en init |
+| 0x11c3fa | u8 | flag "otro canal off" (slot 0x79698) — cero en init; soundSetting lo usa en rama mute |
+| 0x11c3fc | int | (slot 0x79a14) = -1 en initSound |
+| 0x11c400 | int | destino del -1 en initSound y del mute en soundSetting (slot 0x79c10) |
+| 0x11c404 | u8 | selector de divisor (slot 0x79c0c): !=0 → usa 0x11c410 |
+| 0x11c408 | int | VOLUMEN bruto actual (slot 0x799d0) |
+| 0x11c40c | int | VOLUMEN máximo/por defecto (slot 0x79c20) |
+| 0x11c410 | int | divisor alternativo (slot 0x79c1c) = 100 en init |
+| 0x11c414 | int | VOLUMEN efectivo 0..100 (slot 0x79c08) |
+| 0x11c418 | u8 | flag "sonido ON" (slot 0x799d4) |
+| 0x11c41c | int | (slot 0x79a10) = 0 en initSound |
+| 0x11c40c-lectura en volumeUp/Down vía *0x11c40c | | máximo para el wrap |
+
+### 3.1 initSound() — ELF 0x5888c (G 0x6888c), 188 B
+
+Caller ÚNICO: initFunction 0x225b0 bl @0x22988 (blsweep).
+```
+*0x11c41c = 0; *0x11c418(b) = 1; *0x11c400 = -1; *0x11c3fc = -1;
+*0x11c3fa(b) = 0; *0x11c3f9(b) = 0; *0x11c3f8(b) = 0;   @0x5889a-c8
+*0x11c410 = 100;                                        @0x588d4
+if (*0x11c40c > 100) { *0x11c40c = 100; *0x11c404(b) = 1; }
+else                 *0x11c40c = 5;                     @0x588da-e6
+*0x11c408 = (*0x11c40c >> 1) + 1;   — volumen inicial = max/2 + 1 @0x588e8-f2
+r5 = *0x11c408; div = (*0x11c404(b) != 0) ? *0x11c410 : (QUIRK: el
+    divisor leído es SIEMPRE *0x11c410 — el else no recarga, r1
+    conserva 0x11c40c del paso anterior SOLO si el byte es 0... ver
+    nota); v = __aeabi_idiv blx 0x6e9b8(100, div) * r5;
+*0x11c414 = min(v, 100)                                 @0x588f4-90c
+bl AV_Init 0x6c144                                      @0x590e
+```
+NOTA (quirk del divisor, trazado ASM @0x588f4-900): r1 se carga con
+*0x11c410 SOLO si *(u8)0x11c404 != 0 (ldr r1,[r3] con r3=0x11c410);
+si el byte es 0, r1 conserva el valor del ldr anterior — que en este
+punto es *0x11c40c (post-ajuste). idiv(100, divisor) con divisor 5/100.
+
+### 3.2 soundSetting() — ELF 0x58948 (G 0x68948), 128 B
+
+Callers (blsweep, 3): bl @0x4f122 (INPUT, función de key), bl @0x589e4
+(volumeDown), bl @0x58a12 (volumeUp).
+```
+vol = *0x11c408;
+if (vol > 0) {
+    *0x11c418(b) = 1;
+    div = (*(u8)*0x11c404 != 0) ? *0x11c410 : *0x11c40c;   @0x58964-74
+    v = __aeabi_idiv blx 0x6e9b8(100, div) * vol;           @0x5897a
+    *0x11c414 = v; if (v > 100) *0x11c414 = 100;            @0x58980-88
+} else {
+    *0x11c418(b) = 0;
+    *0x11c3fa(b) = 0;                                       @0x58992
+    *0x11c400 = -1;                                         @0x5899e
+    *0x11c414 = 0;                                          @0x589a0
+}
+```
+Aquí el divisor SÍ se recarga en ambas ramas (al contrario que en
+initSound — quirk de register-reuse solo allí).
+
+### 3.3 volumeDown() — ELF 0x589c8 (G 0x689c8), 44 B — SIN callers BL (callback vía puntero)
+
+```
+*0x11c408 -= 1;                          @0x589d0-d4
+if (*0x11c408 < 0) *0x11c408 = *0x11c40c;   — wrap al máximo @0x589d6-e2
+bl soundSetting 0x58948                  @0x589e4
+```
+
+### 3.4 volumeUp() — ELF 0x589f4 (G 0x689f4), 44 B — SIN callers BL (callback vía puntero)
+
+```
+*0x11c408 += 1;                          @0x58a02-08
+if (*0x11c408 > *0x11c40c) *0x11c408 = 0;   — wrap a 0 (cíclico) @0x58a0a-10
+bl soundSetting 0x58948                  @0x58a12
+```
+QUIRK conjunto: el volumen es CÍCLICO — Up sobre el máximo vuelve a 0
+(mute) y Down bajo 0 salta al máximo. El 0 cuenta como "sonido OFF"
+(rama else de soundSetting).
+
+### 3.5 startSound(id /*r0*/, loop /*r1*/) — ELF 0x58a94 (G 0x68a94), 58 B
+
+Caller ÚNICO: play 0x58a20 bl @0x58af0 (blsweep).
+```
+t = getAudioChanelType 0x6c0da();        @0x58a9a
+if (t == 0) {                            — canal BGM
+    if (JNI_IsPlayingBGMSound 0x1c4e0() != 0) return;   @0x58aa2-a8
+    BGM_LoadResource 0x6c134(id);                        @0x58ab0
+    BGM_PlayMusic 0x6c0fe(id, (loop != 0));              @0x58aba
+        (r1 = resultado sbcs subs/1 @0x58ab6-b8: 1 si loop >= 1,
+        0 si loop == 0 — verificado con los 3 casos)
+} else {                                 — canal efecto
+    SND_PlaySound 0x6c0e6(id, (loop != 0));              @0x58ac8
+}
+```
+QUIRK: en la rama BGM, el argumento "loop" hace doble uso (mismo valor
+pasado a LoadResource NO — solo a PlayMusic); el check
+JNI_IsPlayingBGMSound evita reiniciar un BGM ya en marcha.
+
+## 2. PENDIENTES
+
+1. Escritores de 0x11c5c0/0x11c5c8 (startVib real — la fila startVib
+   0x58a94 de SUBSISTEMAS sigue FALTANTE y es candidata a contenerlos).
+2. Lector/consumidor del nivel 0x106749 (¿setting de volumen de
+   vibración? soundSetting 0x58948 FALTANTE es candidato).
+3. JNI_StopVibrator: no localizado; verificar si JNI_StartVibrator
+   0x1c968 con duración 0 hace de paro (contract_jni.md).

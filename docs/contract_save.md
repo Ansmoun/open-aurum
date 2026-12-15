@@ -356,3 +356,192 @@ Array base = \*(0x792dc) → 0x11c5ec itemIconImg (28 B, .dynsym #307) — MISMO
 
 **initItemFunction** (void, .dynsym #391 size 24): `memset (PLT 0x1ad10 → R_ARM_JUMP_SLOT @0x79ee8 memset)(m_anItemGroupTypeData, 0, 20)`.
 Global: 0x11c920 m_anItemGroupTypeData (20 B, .dynsym #2016). Slot GOT 0x79d58 → 0x11c920. Caller: 0x225b8 dentro de initFunction 0x225b0 (PORTADA, mystat.h).
+
+## §8 — handleGameOverUseItem (0x4aa30..0x4aac4, 92 hw) — revive con item tras game over — u228 (CERRADO trazado 1:1, sin port)
+
+CORRECCIÓN u226: la unidad u226 trazó por error la dirección GHIDRA
+0x5aa30 como si fuera ELF y atribuyó a handleGameOverUseItem la función
+ELF 0x5a8f6..0x5aacc, que en realidad es writeDataUnit (ya ENTENDIDO,
+contract_unidades §5) — su trazado serializador sigue siendo válido como
+corroboración de aquella sección. Esta §8 es la función verdadera
+(INDEX/ELF 0x4aa30; la dirección G 0x5aa30 de INDEX es ELF+0x10000).
+
+Caller ÚNICO (blsweep): gamePlayingPaint 0x55f80 (G 0x65f80) bl @0x564d2.
+GOT: r4 = 0x79eb4. Slots: 0x79318→0x11181c (raíz), 0x7931c→0x10fee0,
+0x79320→0x11bba8, 0x79508→0xbe2d6 (map_data var, ver u142),
+0x79324→0x110efe (currentFieldMap). Cadena "KEY_STR_2010" @0x76ff6.
+
+1. `r0 = searchItemFromInven 0x6295c(0x310)` @0x4aa3a — busca el item
+   0x310 (el item de revivir). Si 0 (no lo tiene) @0x4aa42-5c:
+   `setPopupInfo 0x2b334(0, −1, "KEY_STR_2010", 0xf03300, −1, 4)`
+   ([sp]=−1, [sp+4]=4; popup rojo) + `setPopupNextStepType 0x277d8(0x12)`
+   + epilogo `play 0x58a20(0x1b, 0)`. Return.
+2. Si lo tiene: `removeItemFromInven 0x6301c((s16)[ret+0], 1)` @0x4aa64
+   — lo consume.
+3. raiz = *(0x11181c) @0x4aa6e; `[raiz+0x1c] = [raiz+0x20]` @0x4aa72;
+   `[raiz+0x24] = [raiz+0x28]` @0x4aa76 (restaura 2 pares de campos del
+   líder); `setUnitStatus 0x58df0(raiz)` @0x4aa78 (PORTADA).
+4. `(u8)[raiz+0x98] = 0xff` @0x4aa84; `(u8)*(0x10fee0) = 0x12`
+   @0x4aa8c; `*(0x11bba8) = 0x1e` @0x4aa94 (timer 30).
+5. `setGamePlayStatus 0x22850(2)` @0x4aa96 (PORTADA) +
+   `setGameStatusGamePlaying 0x4a8c4(1)` @0x4aa9c (PORTADA) — vuelve al
+   juego.
+6. Música de mapa: `r0 = (s16)[0xbe2d6 + 0x24*(s16)*(0x110efe) + 0x12]`
+   @0x4aaa0-b4; `play 0x58a20(r0, 1)` @0x4aab8; epilogo `play(0x1b, 0)`
+   @0x4aac0. Return.
+
+Semántica: en el popup de game over, si el jugador posee el item 0x310,
+se consume, se restauran los campos 0x1c/0x24 del líder (copiados desde
+0x20/0x28), se marcan estado (0x10fee0=0x12) y timer (0x11bba8=30) y se
+regresa al campo con la música del mapa; si no, popup rojo KEY_STR_2010
+con next-step 0x12.
+
+## 9. loadEmoticonImgs 0x60504 + freeEmoticonImgs 0x60548 — u233 (CERRADOS trazado 1:1, sin port)
+
+Par hermano de los clusters de itemIconImg (§5/§7), también invocado
+desde ellos.
+
+### loadEmoticonImgs 0x60504..0x6053a (27 hw)
+
+```
+fmt = "res/img/emot/emot_%d.png"      ; @0x77379 (pool 0x16e6b, pc 0x6050e)
+base = *(GOT 0x79c30) = 0x11c608      ; pool 0x1971c, pc 0x60514
+buf = *(GOT 0x7922c) = 0x10675c       ; pool 0x18d06, pc 0x60526
+for (i = 0; i < 9; i++) {             ; cmp r6,#9 @0x60536
+    if (base[i] == 0) {               ; ldr r3,[r5] @0x60516
+        sprintf(buf, fmt, i);         ; blx 0x1ad34 @0x60528
+        createImage(&base[i], buf);   ; bl 0x60280 @0x60530 (PORTADA)
+    }
+}
+```
+Carga perezosa de los 9 emoticons (punteros 0x11c608..0x11c62c, 4 B
+cada uno) solo si el slot está vacío.
+
+### freeEmoticonImgs 0x60548..0x6057a (25 hw)
+
+```
+base = *(GOT 0x79c30) = 0x11c608      ; pool 0x196dc, pc 0x60554
+for (i = 0; i < 0x24; i += 4) {       ; cmp r6,#0x24 @0x60564
+    if (base[i/4] != 0) {
+        GL_DestroyTexture(base[i/4]); ; bl 0x6cc84 @0x6055c
+        base[i/4] = 0;                ; @0x60560
+    }
+}
+*(GOT 0x79458) = 0x10670c = 0         ; pool 0x18ee8, pc 0x60570 — g_nFreeMemory
+```
+Mismo quirk de g_nFreeMemory 0x10670c = 0 documentado en §7 para
+freeItemIconImgs (u195).
+
+### Callers (blsweep, 1 cada uno)
+
+- loadEmoticonImgs ← loadItemIconImgs 0x6057c bl @0x606aa (§5, u192 —
+  el "cluster de loads hermanos" ya anotado allí).
+- freeEmoticonImgs ← freeItemIconImgs 0x605c0 bl @0x606c2 (§7, u195).
+
+Globals nuevas: 0x11c608 (array 9 punteros de emoticon), 0x10675c
+(buffer scratch del sprintf de rutas). 0x10670c ampliada (escritor
+freeEmoticonImgs).
+
+### drawEmoticon (0x599bc..0x59a62, 53 hw) — dibuja el emoticon activo de una unidad — u234 (CERRADO trazado 1:1, sin port)
+
+`void drawEmoticon(int id /*r0*/, int x /*r1*/, int y /*r2*/)`
+(capstone completo 0x599bc..0x59a62; pool 0x59a64..0x59a72). Sin símbolo
+.dynsym propio; nombre por rol (setEmoticionType 0x5aeac escribe el id en
+unit[+0xc8] y drawUnitEffect lo consume).
+
+**Guardas** (@0x599c8..0x599da):
+1. `adds r2, r0, #1; beq return` @0x599c8 — id == -1 → return. QUIRK:
+   guard REDUNDANTE — cualquier negativo ya lo atrapa el guard uhi de
+   abajo (solo -1 pasa por aquí; se documenta como está en el binario).
+2. `img = m_stMachineInfo[id]` (`ldr r3 = 0x204ea + pc 0x599ca → ancla
+   GOT 0x79eb4`; offset @0x59a68 = 0xfffffd7c → slot 0x79e30 → base
+   0x1e88f8 = **m_stMachineInfo** (.dynsym #2176, 176 B, .bss); luego
+   `ldr r2, [base + 4*id]`) — img == 0 → return.
+   **CORRECCIÓN u234 sobre u233**: el array que consume drawEmoticon NO
+   es emoticonImg 0x11c608 (cargado por loadEmoticonImgs §9) sino
+   m_stMachineInfo[0..8] (primeros 36 B del struct, 9 punteros a
+   imagen). HIPÓTESIS pendiente (verificar): o hay dos juegos de
+   imágenes de emoticon (loadEmoticonImgs alimenta otro consumidor) o
+   m_stMachineInfo[0..8] se rellena copiando emoticonImg / con otra
+   carga. Escritor de m_stMachineInfo[0..8] sin identificar; candidatos:
+   init que lo pone a 0 con memset(...,0xb0) @0x6b3d6 y los dos callers
+   de getMachineInfoP 0x6b3ac (bl @0x6b3c4 y @0x6b514, zona de
+   serialización 0x6b3xx).
+3. `(u32)id > 8 → return` (bhi @0x599da) — ids válidos 0..8.
+
+**Dispatch** (@0x599dc): `bl case_uqi 0x6e990` con r0 = id — helper de
+salto por tabla de BYTES inline en lr (lee `table[id]` con
+table = 0x599e0 y salta a `0x599e0 + 2*table[id]`). Tabla de bytes
+@0x599e0 = {05,05,1c,2c,2c,0d,1c,1c,2c} → casos:
+- ids 0,1 → caso A @0x599ea
+- id 5 → caso B @0x599fa
+- ids 2,6,7 → caso C @0x59a18
+- ids 3,4,8 → caso D @0x59a38
+
+**Caso A (ids 0,1) — sprite completo**: `GRP_DrawImage 0x6964a(img, x,
+y, [sp]=0)` @0x599f4; return.
+
+**Casos B/C/D — frame del atlas animado**: todos terminan en la cola
+común @0x59a4c: `GRP_DrawSubImage 0x69618(x, y, 0x11, 0xf, [sp]=img,
+[sp+4]=sx, [sp+8..0x10]=0)` @0x59a5c — caja de destino 17×15, sy = 0;
+la celda fuente se elige con el contador GLOBAL de frames
+g = *(0x1ea100) (via slot 0x79250; contract_hud §/globals.md: updateGame2
+lo incrementa, envuelve en 0xf4240):
+- caso B (id 5) @0x599fa: `sx = 17 * ((g % 15) / 5)` — idivmod 0x6ea94
+  (resto r1) + __divsi3 0x6e9b8; animación de 3 frames a 5 ticks.
+- caso C (ids 2,6,7) @0x59a18: `sx = 17 * g` — QUIRK: SIN módulo; sx
+  crece sin cota con el contador global (17*1.000.000 desborda el
+  atlas). HIPÓTESIS (verificar A/B visual): bug del original o celda
+  fuente fuera de rango recortada por el renderer; no inferir corrección.
+- caso D (ids 3,4,8) @0x59a38: `sx = 17 * (g % 3)` — idivmod; animación
+  de 3 frames a 1 tick.
+
+**Caller ÚNICO (blsweep)**: drawUnitEffect 0x5b464 (PORTADA, rayapp.c)
+`bl @0x5b7e6` — al final de su cola: guard `unit[+0xc8] == 0xff → skip`
+(ldrb @0x5b7ba + cmp @0x5b7c0); args `r0 = (s8)unit[+0xc8]` (el id
+escrito por setEmoticionType 0x5aeac), `r1 = x_arg - 9`,
+`r2 = y_arg - 0x41 + *(0x1066b0)/2` (división ENTERA CON SIGNO por 2 con
+fixup ARM 0x80000003 @0x5b7d2..0x5b7e2; 0x1066b0 via pool 0xfffff39c
+desde ancla r6 = 0x79eb0 → slot 0x7924c).
+
+Globals: 0x1e88f8 m_stMachineInfo (NUEVA lectura: primer campo img[9]);
+0x1ea100 (contador de frames global, lector drawEmoticon); 0x1066b0
+(lector drawUnitEffect, offset vertical del emoticon). CORRECCIÓN en
+globals.md: 0x11c608 emoticonImg queda SIN consumidor identificado
+(u233 decía que drawEmoticon la consumía — falso, ver arriba).
+
+### writeDataNumberToString (0x4961c..0x496b8, 156 B) + writeDataString (0x49c9c..0x49cc4, 52 B) — serializadores del buffer de guardado — u239 (CERRADOS trazado 1:1, sin port)
+
+Símbolos .dynsym validados con readelf: writeDataNumberToString #1454
+(0x4961d, 156 B), writeDataString #1463 (0x49c9d, 52 B). SIN callers
+estáticos (blsweep 0 para ambos; los consume el despachador de
+serialización por vtable del save — mismo patrón de los makeDataPacket/
+handleReadData u192, ya reclasificados OMITIDA red por el COORD).
+
+**writeDataNumberToString(int n /*r0*/)** (@0x4961c..0x496aa):
+`buf = *(0x1109c4 saveArray)` (4 B, dynsym #581, slot 0x7945c);
+`pos = *(0x1109c8 writePoint)` (4 B, dynsym #582, slot 0x79460);
+- n == 0 → escribe '0' (0x30) en buf[writePoint] y writePoint += 1;
+- n < 0 → escribe '-' (0x2d) y n = -n;
+- cuenta dígitos: `while ((n = n/10) != 0) len++` (blx 0x6e9b8);
+- rellena DESDE EL FINAL hacia el puntero de escritura: `p =
+  writePoint + len - digits_left; buf[p] = '0' + (n % 10)`
+  (idivmod 0x6ea94; loop @0x49678..0x496a2 con n /= 10);
+- `writePoint += len` (@0x496a4..0x496a8). Sin terminador NUL — QUIRK:
+  el consumidor debe saber cuántos bytes escribió (o el siguiente
+  writeData* lo delimita).
+
+**writeDataString(char *s /*r0*/, int len /*r1*/)** (@0x49c9c..0x49cc4):
+`r3 = *(0x79460 → 0x1109c8 writePoint)`; bucle `for (i = 0; i < len;
+i++) buf[i + *writePoint] = s[i]` donde buf = `*(0x79458 → 0x10670c)`
+— QUIRK CONFIRMADO: usa 0x10670c como BASE del buffer (la global
+documentada como g_nFreeMemory/tick de campo — mismo slot GOT 0x79458;
+la reutilización de la dirección es del binario, no del análisis);
+`*writePoint += len`. Tampoco escribe NUL.
+
+ROL: par de serializadores que alimentan saveArray 0x1109c4 con
+writePoint 0x1109c8 como cursor (cluster del guardado — mismo vecindario
+que myDialogNumber 0x1109c0 y saveDate 0x1109d0, dynsym #431/#1196).
+PDC sin CALL XREFs para ambos. Clasificación OMITIDA red aplicable
+(mismo cluster que u192, decisión ya del COORD) — se dejan ENTENDIDAS
+sin port y sin reclasificar unilateralmente.

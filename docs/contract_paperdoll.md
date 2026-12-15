@@ -476,57 +476,242 @@ loadMap, setWeaponDamageEffect, spawnMyUnit, updateEnemyUnitCommon.
 `*(u8*)(*(0x79db8) + idx*0x660 + 0x18) = 1` — marca de muerte; el
 update del tipo correspondiente la recoge (no libera memoria aquí).
 
-### 8.7 updateAllParticleObject — ELF 0x67d14 / G 0x77d14
+### 8.7 updateAllParticleObject — ELF 0x67d14 / G 0x77d14 (u198, CERRADO 1:1)
 
-Cabecera verificada (0x67d14..0x67d5c):
+Trazado completo insn a insn (región 0x67d14..0x68d68, capstone sobre el
+.so; evidencia cruda en `ia-read/TRAZADO-u198-updateAllParticleObject-casos.md`).
+CORRIGE tres puntos de la versión u150: (a) NO es un switch simple sino un
+DOBLE BUCLE manual con switch interior; (b) los "helpers de matemática"
+0x6baf4/0x6bbd4/0x6bb80/0x6bbf2 son en realidad el PRNG y sus envolturas;
+(c) el caso 17 tiene handler propio en 0x68b70 (no "cae al default").
 
-1. `bl 0x68cc0` (helper pre-update, G 0x78cc0).
-2. `rec = *(0x79d90)-lista[i]` (lista de activos de partículas); si
-   `rec == 0` → `bl 0x68d68` (helper de alternativa, G 0x78d68).
-3. `bl 0x68c94` (helper, G 0x78c94).
-4. `sub = rec + 0x20 + i*0x28` (sub-partícula i, stride 0x28 — mismo
-   layout que drawParticleObject 8.8).
-5. Selector: `head = *(u16*)rec` con cap `#0x11` (cmp r0,#0x11; bls ok;
-   si mayor → `bl 0x68c90`): 18 casos (0..0x11), NO 0x28.
-6. `bl 0x6e9a4` calcula el salto y despacha por la jumptable.
+#### 8.7.1 Estructura (0x67d14..0x67d80, 0x68c60..0x68d68)
 
-Jumptable (resuelta 1:1; en ELF 0x67d5c / G 0x77d5c, 18 halfwords s16,
-target = 0x67d5c + h*2; ilegible para Ghidra):
+- Prólogo: `r7 = 0x12192 + pc @0x67d1e = **GOT base 0x79eb4**`;
+  `[sp+0x1c] = *(GOT 0x79dc0) = 0x126a44`; `[sp+0x18] = 0` (índice de objeto).
+- **Bucle externo** (condición en 0x68cc0): si `idx_obj >= *(u32*)0x126a44`
+  (contador de objetos) → limpieza 0x68cd0; si no → 0x67d2a.
+- 0x67d2a: `rec = *(u32*)(0x126a48 + 4*idx_obj)` (**array de punteros en
+  0x126a48**, una sola desreferencia; GOT 0x79dbc→0x126a48). Si `rec == 0`
+  → `bl 0x68d68` (epílogo invocado como función = RETURN total; truco
+  `bl`→`pop {pc}`).
+- **Bucle interno** (condición en 0x68c94): `[sp+0xc] = idx_sub`; si
+  `idx_sub >= rec->nsubs` (`+0x1c`) → fin de objeto 0x68ca2; si no → cuerpo
+  0x67d42.
+- 0x67d42: `sub = rec + 0x20 + 0x28*idx_sub`; `tipo = rec->+0x00 (u32)`;
+  si `tipo > 0x11` → `bl 0x68c90` (siguiente sub); si no → `bl 0x6e9a4`
+  (`__gnu_thumb1_case_uhi`) despacha con la jumptable en 0x67d5c (18
+  halfwords s16, target = 0x67d5c + h*2).
+- **Fin de objeto** (0x68ca2): si `rec->+0x18` (marca de muerte, u8) != 0:
+  `rec->+0x0c (s32) = -1`; `rec->+0x18 = 0`; `*(u8*)0x126a40 = 1` (flag
+  "hubo muertes"); `idx_obj++` → 0x68cc0.
+- **Limpieza post-bucle** (0x68cd0..0x68d68, NUEVA — no estaba en u150):
+  si `*(u8*)0x126a40 == 0` → epílogo; si no: flag = 0 y
+  1. **selection sort DESCENDENTE por `rec->+0x0c`** sobre
+     `0x126a48[0..count)` (0x68cda..0x68d1a, con swap): los VIVOS
+     (`+0xc >= 0`) quedan primero, los muertos (`+0xc == -1`) al final.
+  2. **cuenta de vivos**: escaneo mientras `+0xc >= 0` (0x68d1c..0x68d30)
+     → `count = *(u32*)0x126a44 = nº vivos` (0x68d38).
+  3. **selection sort ASCENDENTE por `+0xc`** entre los vivos
+     (0x68d3a..0x68d66): orden de prioridad por `+0xc`.
+  (Quirk: los muertos no se liberan aquí; quedan tras `count` para ser
+  reutilizados/sobrescritos por el spawner.)
 
-| caso | target ELF | instrs | bls |
-|---|---|---|---|
-| 0 | 0x67d80 | 7 | 0x68a84 |
-| 1 | 0x67d90 | 54 | 0x68a84, 0x6baf4 x3, 0x68810 |
-| 2 | 0x67e06 | 129 | 0x68c90, 0x6baf4 x2, 0x6bbf2, 0x68c8a x3, 0x68c86 |
-| 3 | 0x67f1e | 118 | 0x68c90, 0x6baf4 x2, 0x6bbf2, 0x68bf4, 0x68c8a x3, 0x68c86 |
-| 4 | 0x68020 | 60 | 0x6baf4 x3, 0x68932 |
-| 5 | 0x680b4 | 99 | 0x68c90, 0x68c8a, 0x68b4c |
-| 6 | 0x68184 | 110 | 0x68c90, 0x6baf4 x6, 0x6bb80, 0x68c8a x3, 0x68b60 |
-| 7 | 0x6827c | 78 | 0x68c90, 0x6baf4 x4, 0x6bbd4 x5 |
-| 8 | 0x6832c | 65 | 0x68c90, 0x6baf4 x2, 0x6bbd4 x3 |
-| 9 | 0x683ba | 89 | 0x68c90, 0x6e990, 0x6baf4 x3, 0x6bbd4 x3, 0x68c8a |
-| 10 | 0x6847e | 48 | 0x68c90 x3, 0x6e990, 0x6baf4 |
-| 11 | 0x685a4 | 106 | 0x6baf4 x5, 0x6bbd4 x4 |
-| 12 | 0x6868a | 127 | 0x6baf4 x4, 0x6bbd4 x6 |
-| 13 | 0x6879e | 58 | 0x6baf4 x3 |
-| 14 | 0x688b8 | 123 | 0x6baf4 x3 |
-| 15 | 0x689ba | 90 | 0x6baf4 x4 |
-| 16 | 0x68a7a | 117 | 0x6baf4 x4 |
-| 17 | 0x68b70 | — | cae al default (target == fin de la tabla) |
+#### 8.7.2 Registros (verificados con el trazado)
 
-Cola común: 0x68c90 (mismo target que el gate de head>0x11 — es el
-"siguiente iteración/fin de caso"). Helpers de matemática
-llamados por los casos: 0x6baf4 (mul fija, el más frecuente),
-0x6bbd4, 0x6bbf2, 0x6bb80. Helper 0x68a84 (casos 0-1), 0x68810,
-0x68b4c, 0x68b60, 0x68bf4, 0x68c8a/0x68c86 (variantes), 0x6e990.
+- **Objeto** (`rec`, r6): `+0x00` u32 tipo (0..0x11) · `+0x04` u32 id de
+  tabla (índice ×7 en tablas rodata) · `+0x0c` s32 prioridad/-1 muerto ·
+  `+0x10` s32 emisor x · `+0x14` s32 emisor y · `+0x18` u8 marca de muerte ·
+  `+0x19` u8 estado-siguiente · `+0x1c` u32 nº sub-partículas · `+0x20..`
+  sub[k] (stride 0x28).
+- **Sub-partícula** (`sub`, r5; 0x28 B) — campos REUTILIZADOS por tipo:
+  `+0x00` u8 estado · `+0x04` x · `+0x08` y · `+0x0c` destino_x **o**
+  vel_x · `+0x10` destino_y · `+0x14` velocidad **o** desplazamiento ·
+  `+0x18` flag (tipos 7-12) · `+0x1c` índice de imagen · `+0x20` s32 frame ·
+  `+0x24` s32 alpha.
+- **GOT/objetos resueltos por R_ARM_RELATIVE**: 0x79dbc→0x126a48 (array),
+  0x79dc0→0x126a44 (count), 0x79dc4→0x126a40 (flag muertes); tablas rodata
+  0x79dc8→0x7eee0 (imgs por tipo, filas de 7 words), 0x79dcc→0x7eec0
+  (signos %4: {1,1},{1,-1},{-1,1},{-1,-1}), 0x79dd0→0x7eea8 (signos %3:
+  {-1,-1},{0,-1},{1,-1} + {1,1}); cámara 0x79468→0x131008 (cam_x) /
+  0x7946c→0x131004 (cam_y) — MISMOS slots que drawParticleObject (§8.8/u169);
+  pantalla 0x791f8→0x1ec190, 0x79200→0x1ec18c, 0x79210→0x1ec188,
+  0x79214→0x1ec184; flag global 0x79250→0x1ea100 (bit31 = inhibe drift x).
 
-Estado del trazado: ESTRUCTURA DEL DESPACHO 1:1 CERRADA (tabla,
-cap, selector, punteros, helpers citados). Los CUERPOS de los 18
-casos (región 0x67d80..0x68b70, ~0xdf0 B Thumb) quedan como
-PENDIENTE de trazado individual: cada caso es una máquina de estados
-por tipo de partícula que consume la marca de muerte (+0x18), avanza
-sub+0x40 (frame) y fija sub+0x44 (alpha) — hipótesis de Alto Nivel
-basada en 8.5/8.6/8.8, a verificar caso a caso antes de portear.
+#### 8.7.3 Helpers (CORRECCIÓN binario-manda de la etiqueta "mul fija" de u150)
+
+- **0x6baf4 = `rand_n(n)`** — PRNG del juego: xorshift128 con estado de 16
+  palabras en bss (pools 0x17e1fc/0x4bc78+pc → index en bss 0x1e9cfc, tabla
+  via GOT 0x79dc4→0x126a40-región), semilla = `time(0) + palabra_xorshift`
+  → `srand48` (veneer ARM 0x1ada0 → GOT 0x79f18 = **srand48**), valor de 26
+  bits combinando 3× `lrand48` (0x6bace; veneer 0x1ad88 → GOT 0x79f10 =
+  **lrand48**; 0x1ad94 → GOT 0x79f14 = **time**), resultado
+  `|rnd % n|` vía `__aeabi_idivmod` 0x6ea94; devuelve 0 si n <= 0.
+- **0x6bbd4(n) = rand_sim(n)**: n==0 → 0; si no `±(1..n)` con el signo
+  negado cuando `0x6bb80(0x32)` != 0.
+- **0x6bb80(p) = rand_pct(p)**: devuelve 1 con probabilidad p% —
+  `r = rand(10000)`; p<=0 → 0; p>100 → 1; si `100%p != 0`:
+  `(r % 100) < p`; si `100%p == 0` (p∈{1,2,4,5,10,20,25,50,100}):
+  `(r % (100/p)) == 0` → P = (100/p)/10000. QUIRK: para p=50 (el signo de
+  rand_sim) la probabilidad real es 0.02%, no 50% — el ASM es inequívoco
+  (0x6bba0..0x6bbcc); probable intención original 50%.
+- **0x6bbf2 = isqrt(x)** raíz entera iterativa (x<<14, `__aeabi_idiv`
+  0x6e9b8 → ARM 0x6f060).
+- 0x6e9a4 = `__gnu_thumb1_case_uhi`; 0x6e990 = `__gnu_thumb1_case_uqi`
+  (switches anidados por estado en casos 9/10); 0x6e9b8 = `__aeabi_idiv`;
+  0x6ea94 = `__aeabi_idivmod`.
+- Colas compartidas: **0x68c8a** frame++ → 0x68c90 (idx_sub++ → siguiente
+  sub) · **0x68c86/88** matar objeto (`rec->+0x18 = 1`) → 0x68c8a ·
+  **0x68c60** si es la última sub: `[rec+0x19] != 0` → TODAS las subs
+  estado=2 (bucle 0x68c6e..0x68c84), `== 0` → matar objeto ·
+  **0x68bf4** sub.estado = 3 → siguiente sub · **0x68bec/0x68bf2**
+  `vel = rand(r0) + c` ( callers fijan r0 y el offset: 0x68932 → +5 con
+  r0=5; 0x68bea → +5 con r0=3; 0x68a44 → +3 con r0=2; 0x68b04 → +6 con
+  r0=3; 0x68658/0x68766 → +3 con r0=3; 0x682e2/0x6838e → +1 con r0=3;
+  0x684c0 → +1 con r0=0x32) · **0x6876c** `sub->+0x18 = rand(r0)` (flag de
+  drift; r0 = estado o 2, o idx_sub en el caso 12 — quirk) ·
+  **0x68b08** estado-3 común (ver 8.7.4).
+
+#### 8.7.4 Bloques de movimiento (estado 3)
+
+- **0x68b08 (común, casos 0/1/16 y cola de 15)**:
+  `x += (dest_x - x)/vel; y += (dest_y - y)/vel; alpha -= 0xf`; gates:
+  `(x_nuevo - x_viejo) + 9 <= 0x12` (0x68b3e..0x68b42) Y
+  `(y_nuevo - dest_y) + 9 <= 0x12` (0x68b48..0x68b50) — QUIRK: el gate X
+  mide el DELTA de movimiento, el gate Y la DISTANCIA al destino; si no
+  converge → frame++/siguiente sub; si converge → 0x68b54:
+  `[rec+0x19] != 0` → sub.estado = 2 (reinicia ciclo); `== 0` →
+  sub.estado = 0 y, si es la última sub, matar objeto (0x68b6e→0x68c86).
+- **Variantes lineales con gate temporal** (0x68936 caso 14, 0x68834 caso
+  13, 0x68c0e caso 17): mismo movimiento/alpha, pero antes de estado=0
+  exigen `frame > 0x14` (20 frames); su fin de objeto mata directamente
+  (0x68c86) o pasa todas las subs a estado 2.
+- **Órbita 0x680c8 (casos 4/5)**: offset (dx,dy) respecto al emisor
+  rotado 10°/frame con la matriz Q10 `(1008,-178 / 178,1008)>>10`
+  (cos/sen 10°; 0x680d2..0x68100), el destino rota igual (0x68102..0x68142),
+  `x += (dest_rot - x)/vel; alpha -= 0xa` (no 0xf); convergencia →
+  0x68b4c (fin).
+- **Caída/subida con velocidad propia** (tipos 7-12): `x += sub->+0x0c`
+  (vel_x, solo si `sub->+0x18 == 0` y bit31 de `*(u32*)0x1ea100 == 0`),
+  `y ± sub->+0x14` según tipo (7/8/9/11 suben `y -= vel`; 10/12/13 bajan
+  `y += vel`), alpha -= 5 (caso 10) o 0xa (7/8) o 0xf; fin por destino
+  (`cmp` contra `+0x10`) → estado 0/1 o matar.
+
+#### 8.7.5 Los 18 casos (estado-2 = init; addr ELF)
+
+Común a casi todos los state-2: `frame = 0` (`+0x20 = 0`), `alpha = 0xff`
+(`+0x24`), `img = tabla0x7eee0[7*tipo + rand(4)]` (salvo casos 0/1/4/5/13
+que no suman rand, y 6/15/16 que tampoco), x/y de partida y destino según
+tipo. `t = rec->+0x04`.
+
+- **Caso 0** 0x67d80 (7 insns): estado2 → 0x6802a (compartido con 4);
+  estado3 → 0x68b08; resto → siguiente sub.
+- **Caso 1** 0x67d90: img `tabla[7t+rand(4)]`; x=y=emisor; **dest_x =
+  em_x + rand(100)*signos0x7eec0[2*(idx%4)]**; **dest_y = em_y +
+  signos[2*(idx%4)+1]*(rand(100)+30)**; vel = rand(5)+5 (5..9); estado 3.
+  Movimiento lineal al destino (0x68b08).
+- **Caso 2** 0x67e06: x = em_x + rand(0x3c)*signos[2*(idx%4)];
+  **y = em_y + signos[+1]*isqrt(0xe10 - dx²)** (círculo de radio 60,
+  0xe10=3600, dx=|em_x-x|); dest = (em_x, em_y); vel = 5 fija; estado 3.
+  Al converger (0x67e98): estado=0 + fin de objeto si última sub.
+  **Implosión**: nace en círculo, vuelve al centro.
+- **Caso 3** 0x67f1e: x=y=emisor; **dest_x = em_x + rand(0x3c)*signos**;
+  **dest_y = em_y + signos[+1]*isqrt(0xe10 - dx²)**; vel = 5; estado 3.
+  Fin por TIEMPO (0x67fb6): `frame > 0xa` → estado=0 + fin. **Explosión**:
+  nace en el centro, va al círculo.
+- **Caso 4** 0x68020: init compartido 0x6802a: img `tabla[7t+rand(4)]`;
+  x = em_x + rand(0x50)*signos[2*(idx%4)]; y = em_y +
+  signos[+1]*rand(0x50); dest = emisor; vel = 5 (0x68932). estado3 =
+  **ÓRBITA** (0x680c8, alpha -0xa).
+- **Caso 5** 0x680b4: estado2 → 0x687b0 (compartido con 13); estado3 →
+  órbita 0x680c8 (compartida con 4).
+- **Caso 6** 0x68184: **emisor = centro de pantalla**:
+  `em_x = cam_x + *(0x1ec188)`, `em_y = cam_y + *(0x1ec184)`
+  (0x68198..0x681b8); x=y=emisor; **dest_x = rand(scrwidth 0x1ec190)**,
+  **dest_y = rand(scrheight 0x1ec18c)** (0x681e0..0x681f6); vel via 0x68930
+  (fija r0 y cae a 0x68932 → rand(5)+5); estado 3. En estado 3 (0x681f8):
+  lineal al destino; **alpha = 0xff si rand_pct(0x4b) si no 0x7d**
+  (parpadeo 75/125, 0x6821c..0x6822a); al converger: `[rec+0x19]==0` →
+  estado 0 (0x68b60); **nuevo destino aleatorio en pantalla** + vel =
+  rand(5)+5 (0x68256..0x68278). Retícula/diana que salta por la pantalla.
+- **Caso 7** 0x6827c: estados 1/2/3 explícitos. **estado1 (0x68296)**: img
+  `tabla[7t+rand(4)]`; x = em_x + rand_sim(0x19); y = em_y - rand(0x32);
+  dest_x = rand_sim(1) (±1); dest_y = em_y - 0x32; vel = rand(3)+1 (1..3);
+  flag `[+0x18] = rand(2)`; estado 3. **estado2 (0x682e6)**: igual con
+  x = em_x + rand_sim(0x14), y = em_y + rand_sim(0xa). **estado3
+  (0x68392)**: si flag==0 y bit31(0x1ea100)==0 → `x += dest_x` (vel_x ±1);
+  `y -= vel` (sube); alpha -= 0xa; gate destino 0x68680 → fin (0x68b54).
+  Chispa/brasa ascendente con drift.
+- **Caso 8** 0x6832c: estado2 (0x68342): img `tabla[7t+rand(4)]`; x = em_x
+  + rand_sim(9); y = em_y + rand_sim(0xa); dest_x = rand_sim(1); dest_y =
+  em_y - 0x12; vel = rand(3)+1; flag = rand(2); estado3 → 0x68392
+  (compartido con 7).
+- **Caso 9** 0x683ba: `(s8)estado > 3` → siguiente sub; si no **switch
+  anidado uqi** (tabla en 0x683ca: estado0→0x684ca, 1→0x683ce, 2→0x683ec,
+  3→0x6844c). **estado1 (0x683ce)**: emisor = cam_x + 0x1ec188 y
+  **cam_y + (0x1ec184)>>1** (mitad, 0x684ae); frame=0;
+  **vel = rand(0x32)+1 (1..50)**; sub.estado = 0 (espera). **estado0
+  (0x684ca)**: frame++; `frame > vel` → estado 2. **estado2 (0x683ec)**:
+  img `tabla[7t+rand(4)]`; x = em_x + rand_sim(0x1ec188);
+  y = em_y + rand_sim(0x1ec184); dest_x = rand_sim(1); dest_y =
+  y - rand(0xa) - 0x28; vel = rand(3)+2 (2..4); flag = rand(2); estado 3.
+  **estado3 (0x6844c)**: drift x + `y -= vel`; gate: `y-vel >= dest_y` →
+  frame++/sigue subiendo; `y-vel < dest_y` → 0x68594: `[rec+0x19]==0` →
+  estado 0 (espera de nuevo); si no → frame=0, estado=1 (re-ancla emisor).
+  Burbuja/brasa que sube, espera, y repite.
+- **Caso 10** 0x6847e: mismo switch uqi (tabla en 0x6848e: 0→0x684ca,
+  1→0x68492, 2→0x68500, 3→0x68566). estado1 = 0x68492 (emisor como caso 9,
+  y **em_y con (0x1ec184)>>1**). estado2 (0x68500): x = em_x +
+  rand_sim(0x1ec188); y = em_y + rand_sim((0x1ec184)>>1) (mitad, 0x6853a);
+  dest_x = rand_sim(1); **dest_y = y + (0x1ec184) + rand(0x1ec184)**
+  (por debajo de la pantalla, 0x6854c..0x68562); vel = rand(5)+3 (3..7);
+  flag = rand(2); estado 3. **estado3 (0x68566)**: drift x; `y += vel`
+  (baja); **alpha -= 5**; gate: `y+vel > dest_y` → fin (estado 0 o 1).
+  Nieve/lluvia que cae fuera de pantalla.
+- **Caso 11** 0x685a4: estado1 (0x685ba): x = em_x + rand_sim(0x1ec188);
+  y = em_y + rand(0x1ec184); dest_x = rand_sim(1); **dest_y = -0xa** (arriba
+  de la pantalla); vel = rand(3)+3; flag = rand(1) = 0. estado2 (0x68608):
+  y = em_y + rand(0x32); resto igual; flag = rand(2). estado3 (0x68660):
+  drift x; **`y -= vel` (sube)**; gate 0x68680: `y-vel >= dest_y (-10)` →
+  sigue; converge → 0x68b54 (estado 0/2 + matar última). Humo/chispa que
+  sube hasta salir por arriba.
+- **Caso 12** 0x6868a: estado1 (0x6869e): x = em_x + rand_sim(0x1ec188);
+  y = em_y + rand_sim(0x1ec184); **dest_x = rand_sim(idx_sub)** (QUIRK:
+  amplitud = índice de sub, r4=idx_sub del bucle, 0x686e6); dest_y =
+  0x1ec184 + 0xa; vel = rand(3)+3; **flag = rand(idx_sub)** (0x6876a).
+  estado2 (0x68706): igual (dest_x = rand_sim(1) @0x6874e, dest_y =
+  0x1ec184+0xa, vel = rand(3)+3, flag = rand(idx_sub)). estado3 (0x68774):
+  drift x; **`y += vel` (baja)**; gate: `y+vel > dest_y` → fin 0x68b54.
+  Cayó hacia abajo.
+- **Caso 13** 0x6879e: estado2 → 0x687b0 (compartido con 5): img
+  `tabla[7t+rand(4)]`; x=y=emisor; dest_x = em_x +
+  rand(0x50)*signos0x7eec0[2*(idx%4)]; dest_y = em_y +
+  signos[+1]*rand(0x50); vel = rand(5)+5; estado 3. estado3 → 0x68834
+  (lineal con gate temporal frame>0x14).
+- **Caso 14** 0x688b8: estado2 (0x688ca): img `tabla[7t+rand(4)]`; x=y=
+  emisor; **dest_x = em_x + rand(0x50)*signos0x7eea8[2*(idx%3)]**;
+  dest_y = em_y + signos[+1]*rand(0x50); vel = rand(5)+5; estado 3 →
+  0x68936 (lineal + gate temporal).
+- **Caso 15** 0x689ba: estado2 (0x689cc): img `tabla[7t]` (sin rand); x=y=
+  emisor; **dest_x = em_x + (rand(0x1e)+0x14)*signos0x7eec0[2*(idx%4)]**
+  (radio 20..49); dest_y = em_y + signos[+1]*(rand(0x1e)+0x14); vel =
+  rand(2)+3 (3..4); estado 3 → 0x68a48: lineal; **alpha -= 0x19** (25,
+  decae rapidísimo, 0x68a76); convergencia → 0x68b38/0x68b4c.
+- **Caso 16** 0x68a7a: estado2 (0x68a8c): img `tabla[7t]`; x=y=emisor;
+  **dest_x = em_x + (rand(0x3c)+0x14)*signos0x7eec0[2*(idx%4)]** (radio
+  20..79); dest_y = em_y + signos[+1]*(rand(0x3c)+0x14); vel = rand(3)+6
+  (6..8); estado 3 → 0x68b08 (común, alpha -0xf).
+- **Caso 17** 0x68b70: estado2 (0x68b82): img `tabla[7t+rand(4)]`; x=y=
+  emisor; **dest_x = em_x + rand(0x32)*signos0x7eea8[2*(idx%3)]**;
+  dest_y = em_y + signos[+1]*rand(0x32); vel = rand(3)+5 (5..7); estado 3
+  → 0x68c0c/0x68c0e (lineal + gate temporal frame>0x14).
+
+Callers: `bl 0x67d14` desde el loop principal (verificar barrido BL en la
+unidad de integración; el update corre 1 vez por frame por objeto activo).
+
+Estado: **ENTENDIDO 1:1** — estructura, registros, helpers PRNG, 18 casos y
+limpieza trazados con dirección. Lo único marcado HIPÓTESIS: la intención
+original de `rand_pct` para p que divide 100 (el ASM es literal; ver 8.7.3).
 
 ### 8.8 drawParticleObject — ELF 0x68d74 / G 0x78d74
 

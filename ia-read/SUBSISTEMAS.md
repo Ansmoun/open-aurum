@@ -23,29 +23,29 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 |---|---:|---:|---:|---:|---:|
 | FORJA | 18 | 18 | 0 | 0 | 0 |
 | TIENDA/ALQUIMIA/CRAFT | 36 | 34 | 2 | 0 | 0 |
-| MENU IN-GAME | 16 | 12 | 4 | 0 | 0 |
-| SAVE/LOAD/DATOS | 55 | 48 | 6 | 1 | 0 |
-| COMBATE/SKILLS | 100 | 71 | 29 | 0 | 0 |
-| BOSS | 13 | 11 | 2 | 0 | 0 |
-| BUFFS | 27 | 11 | 16 | 0 | 0 |
-| EFECTOS/PARTICULAS | 30 | 7 | 23 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 68 | 24 | 25 | 0 |
-| ITEMS (DB/INTERFAZ) | 54 | 28 | 26 | 0 | 0 |
-| INVENTARIO/EQUIPO | 67 | 28 | 26 | 0 | 0 |
-| QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
-| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 21 | 0 | 0 |
-| PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 74 | 0 | 0 |
-| HUD/UI COMUN | 58 | 37 | 21 | 0 | 0 |
-| INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
-| LOOP PRINCIPAL/JUEGO | 40 | 27 | 13 | 0 | 0 |
-| BOOT/MENU/FLUJO | 14 | 8 | 6 | 0 | 0 |
-| AUDIO/VIBRACION | 25 | 11 | 14 | 0 | 0 |
-| TEXTO/FUENTE | 17 | 9 | 8 | 0 | 0 |
-| EMOTICONES | 6 | 3 | 3 | 0 | 0 |
-| MASCOTAS (PET) | 3 | 1 | 2 | 0 | 0 |
-| DUNGEONS ESPECIALES | 8 | 2 | 6 | 0 | 0 |
-| CARGA/GESTION IMAGENES | 5 | 3 | 2 | 0 | 0 |
+| MENU IN-GAME | 16 | 12 | 0 | 4 | 0 |
+| SAVE/LOAD/DATOS | 55 | 48 | 1 | 1 | 2 |
+| COMBATE/SKILLS | 100 | 71 | 0 | 0 | 0 |
+| BOSS | 13 | 11 | 0 | 0 | 0 |
+| BUFFS | 27 | 12 | 0 | 3 | 0 |
+| EFECTOS/PARTICULAS | 30 | 7 | 0 | 1 | 0 |
+| UNIDADES/PROGRESION | 117 | 68 | 0 | 1 | 0 |
+| ITEMS (DB/INTERFAZ) | 54 | 28 | 2 | 0 | 0 |
+| INVENTARIO/EQUIPO | 67 | 28 | 0 | 0 | 0 |
+| QUICKSLOTS | 12 | 2 | 8 | 2 | 0 |
+| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
+| PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
+| HUD/UI COMUN | 58 | 37 | 10 | 0 | 0 |
+| INPUT (TOUCH/KEY/PAD) | 21 | 8 | 12 | 0 | 0 |
+| LOOP PRINCIPAL/JUEGO | 40 | 27 | 12 | 0 | 0 |
+| BOOT/MENU/FLUJO | 14 | 8 | 1 | 1 | 0 |
+| AUDIO/VIBRACION | 25 | 11 | 0 | 0 | 0 |
+| TEXTO/FUENTE | 17 | 9 | 0 | 7 | 0 |
+| EMOTICONES | 6 | 3 | 0 | 1 | 0 |
+| MASCOTAS (PET) | 3 | 1 | 0 | 2 | 0 |
+| DUNGEONS ESPECIALES | 8 | 2 | 0 | 6 | 0 |
+| CARGA/GESTION IMAGENES | 5 | 3 | 0 | 2 | 0 |
 | RENDER GL/GRP (middleware) | 138 | 38 | 0 | 100 | 0 |
 | PUENTE JNI/ANDROID | 50 | 2 | 0 | 48 | 0 |
 | FORMATOS/MIDDLEWARE | 31 | 7 | 0 | 24 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **395** | **298** | **165** |
+| **TOTAL** | **1492** | **622** | **55** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -122,16 +122,16 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x36f00 | 0x46f00 | `shopKey` | PORTADA | main.c, shop.c, shop.h |
 | 0x37510 | 0x47510 | `shopTouch` | PORTADA | main.c, shop.c, shop.h |
 
-### MENU IN-GAME — 16 funciones (portadas 12, faltantes 3, entendidas sin port 0)
+### MENU IN-GAME — 16 funciones (portadas 12, faltantes 0, entendidas sin port 4)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x2cbb0 | 0x3cbb0 | `changeInGameMenu` | PORTADA | ingamemenu.c, ingamemenu.h, main.c … |
 | 0x2fc08 | 0x3fc08 | `drawInGameMenuCharInfo` | PORTADA | levelup.h |
-| 0x3eb28 | 0x4eb28 | `drawInGameMenuHelp` | FALTANTE | — |
-| 0x3cd6c | 0x4cd6c | `drawInGameMenuLostMemory` | FALTANTE | — |
-| 0x40534 | 0x50534 | `drawInGameMenuSelect` | FALTANTE | — |
-| 0x41f80 | 0x51f80 | `drawInGameMenuSetSystem` | FALTANTE | — [G] draw: diferido (regla 4), igual que drawInGameMenuHelp 0x3eb28 |
+| 0x3eb28 | 0x4eb28 | `drawInGameMenuHelp` | ENTENDIDO | contract_ingamemenu §13.2 (u241: caja 0x61670(CX-0x8c, CY-0x5d, 0x118, 0xd8, 0, 1); título KEY_STR_3 @0x765ec (CX-0x82, CY-0x48, 0); nombre de página KEY_STR_211+0x27*idx2 (CX+0x82, CY-0x48, 2); idx2==0x24 ('$') → drawGameInfo 0x3ea84(CX, CY-0x2f); si no drawSimpleText 0x622ac(HELP_EXP_0+385*idx2, (idx2==0x23)?CX:CX-0x78, CY-0x2f, 0xf0, 3, (idx2==0), 0xf4bd85); sprintf "%d / %d" (idx2+1, *(0x13540c)==1?0x25:0x24) a 0x1e89a8 + GL_DrawString (CX+2, CY+0x61, 1); flechas *(0x79ebc)[0x20]/[0x24] a CY+0x61; drawCancelButton; caller ÚNICO openPaint bl @0x427dc) |
+| 0x3cd6c | 0x4cd6c | `drawInGameMenuLostMemory` | ENTENDIDO | contract_ingamemenu §13.5 (u241: pantalla completa 0x61670(CX-W/2, CY-H/2, W, H, 0, 2); 6 filas de recetas: flag = tabla 0x110c50[6*(idx2/6)+i]; nombre 0xe7050+0x29*idx o KEY_STR_191; cursor sp[0x38]=idx2%6; detalle inferior drawSimpleText (0x29*idx, 433*idx + 0xe3d92) si flag==1; iconos de rareza desde *(0x79ebc)[0x10]/0x11b + F[0x98]/F[0x9c]; caller ÚNICO openPaint bl @0x43482) |
+| 0x40534 | 0x50534 | `drawInGameMenuSelect` | ENTENDIDO | contract_ingamemenu §14 (u241: caja 0x140×0xf0 en (CX-0xa0, CY-0x78); lista de 9 BLADEs: nombre CHAR_NAME+0x39*id, exp = SKILL_EXP[0x46*((s8)(*(0x110ae8)/5))], subimagen skillIconImg[(id<<3)+3] en Y+0x24*rank; rama gamePlaying: **(0x792d4)[0xb0/b4/b8] según *(0x11c5a1)==1/2 y dos GRP_DrawSubImage de coins si *(0x11181c)>0 y *(u8)((0x1ea100)/6)%2? (idiv 6, resto<=2); pie: GRP_FillBox (0x1e, Y-0x1e, 0x96, 0x1a, 2) + drawThickString KEY_STR_2035 + sprintf "%d %s" (gold 0x110ae8, 's' 0x76609) + GRP_DrawImage **(0x792d4)[0x18] + drawCancelButton; caller ÚNICO gameMenuPaint bl @0x42126) |
+| 0x41f80 | 0x51f80 | `drawInGameMenuSetSystem` | ENTENDIDO | contract_ingamemenu §15 (u241: trazado 1:1 completo [G] draw igual que Help; draw deferido al port igual que 0x3eb28; caller openPaint bl @0x427d8) |
 | 0x30738 | 0x40738 | `inGameMenuCharInfoKey` | PORTADA | ingamemenu.c, ingamemenu.h, main.c … |
 | 0x30918 | 0x40918 | `inGameMenuCharInfoTouch` | PORTADA | ingamemenu.c, ingamemenu.h, main.c |
 | 0x36194 | 0x46194 | `inGameMenuHelpKey` | PORTADA (u125: ingamemenu.c ingamemenu_help_key; gate **0x1066f8 bKey @0x361a2 + kc **0x1066f4 @0x361a8; arbol adds/beq/bgt @0x361aa-c8: -3/0x34 -> pagina abajo @0x361cc (cur==0 -> 0x24, si no cur-1 u8; max 0x24 FIJO sin mirar 0x106978), 0x36/-4 -> pagina arriba @0x361de (cur==0x24 -> 0, si no cur+1), 0x30/-0x10 -> cerrar: changeInGameMenu(7,0) bl 0x2cbb0 @0x361fa + play(0x1c,0) bl 0x58a20 @0x36202; resto sin efecto; GOT 0x79eb4: 0x796fc->0x10ea3d cursor, 0x79254->0x1066f8, 0x79258->0x1066f4) | ingamemenu.c, ingamemenu.h |
@@ -141,9 +141,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3b5c8 | 0x4b5c8 | `inGameMenuSelectKey` | PORTADA (u126: ingamemenu.c ingamemenu_select_key; gate bKey **0x1066f8 @0x3b5d6 + kc **0x1066f4 @0x3b5de; -1/0x32 arriba @0x3b62a (a3e=u8(a3e-3) @0x3b630-36; si bit7 @0x3b63a-40 -> a3e=u8(v+6) @0x3b65c), -2/0x38 abajo @0x3b642 (a3e=u8(a3e+3); si (s8)>8 @0x3b654-56 -> a3e=u8(v-6)), -3/0x34 izq @0x3b660 (0->8, si no a3e-1), -4/0x36 der @0x3b672 (8->0, si no a3e+1), -0x10/0x30 -> setGamePlayStatus(2) bl 0x22850 @0x3b79c, -5/0x35 confirmar @0x3b68a: sel=(s8)*0x10ea3e @0x3b690; sel>8 (bhi unsigned @0x3b692-96) -> change((s8)*0x10e98a,1) directo @0x3b78a-94; tabla __gnu_thumb1_case_uqi @0x3b69c (bytes crudos 05 09 0d 11 15 20 24 3d 73 @0x3b69c): 0/1/2->0x3b6a6/ae/b6 (strb 0/1/2 en **0x10e98a + change), 3->0x3b6be (strb 4), 4->0x3b6c6 (strb 0x16 en 0x10e98a, strb 2 en **0x10e9d1, checkCraftCrystal bl 0x2834c @0x3b6d6, sin change), 5->0x3b6dc (strb 5), 6->save 0x3b6e4 (canISave bl 0x34614: ret==0 -> popup rojo 0xf03300/-1/1 "KEY_STR_65" 0x764f2; si no popup 0xfff9d7/-1/4 tarifa 0x74d93 + setProcessingType(5) bl 0x27c10 @0x3b710 + **0x10ede0=0 @0x3b77e), 7->cash 0x3b716 (getCashDungeonPlayStruct bl 0x50d90 OMITIDA red; c=(s8)ret[0] @0x3b71c: c!=0 -> popup 0xfff9d7/-1/4 "KEY_STR_64" 0x764fd + **0x10ede0=0; canISave!=0 @0x3b72c -> popup 0xfff9d7/-1/4 tarifa + setProcessingType(6) @0x3b758 + **0x10ede0=0; si no popup rojo 0xf03300/-1/1), 8->0x3b782 (strb 7); change bl 0x2cbb0 @0x3b794 con r0=(s8)**0x10e98a, r1=1) | ingamemenu.c, ingamemenu.h |
 | 0x3b7dc | 0x4b7dc | `inGameMenuSelectTouch` | PORTADA (u126: ingamemenu.c ingamemenu_select_touch; getTouchEvent bl 0x22e24 + readyTouchPress bl 0x22d60 (t[0x10]!=0 -> epilogo); CX=*(int*)0x1ec188, CY=*(int*)0x1ec184, SCRHEIGHT=*(int*)0x1ec18c; r7=0xff hit @0x3b7f6; loop 9 celdas @0x3b80c-6c: col=c%3 (idivmod 0x6ea94, resto r1) @0x3b81e, row=c/3 (idiv 0x6e9b8, cociente r0) @0x3b836, caja isTouchInBox @0x22fac (CX-0x76+0x6e*col-0x23, CY-0x50+0x46*row-0x19, 0x5a, 0x46) -> hit=c + *0x10ea3e=c @0x3b862; hit==-1 ((u8)r7>8 @0x3b874): caja cierre 1 @0x3b9a8 (0, SCRHEIGHT-0x23, 0x9b, 0x23) -> setGamePlayStatus(4) bl 0x22850 @0x3b9c8 + change(0x22,1) @0x3b9cc-d0; caja cierre 2 @0x3b9d6 (SCRWIDTH-0x28, SCRHEIGHT-0x23, 0x28, 0x28; r3=SCRHEIGHT-0x23 se arrastra del calculo de la caja 1 porque isTouchInBox @0x22fac..d2 no toca r1/r3) -> setGamePlayStatus(2) + *0x10edf1=2 strb @0x3b9f4-fa (GOT 0x7925c->0x10edf1); hit: case_uqi @0x3b87c (bytes crudos c1 c1 c1 05 07 c1 0f 11 13): 0,1,2,5->0x3b9fe (r7=r3=idx @0x3b870 adds r3,r7,#0), 3->0x3b886 (r7=4), 4->0x3b88a (strb 2 en **0x10e9d1 @0x3b890 + checkCraftCrystal bl 0x2834c @0x3b892, r7=0x16), 6->0x3b89a (r7=0x21), 7->0x3b89e (r7=0x12), 8->0x3b8a2 (r7=7); strb r7 en **0x10e98a @0x3b8b0; r7==0x12 @0x3b8b8 -> rama cash @0x3b934 (a16=(s16)**0x110a16 ldrsh GOT 0x7953c: ==2 -> popup 0xfff9d7/-1/4 "KEY_STR_2052" 0x76515 + **0x10ede0=0 @0x3b994-9a; si no c=(s8)ret[0] de 0x50d90: c!=0 -> popup "KEY_STR_64" + ede0=0, canISave!=0 -> popup tarifa + setProcessingType(6) + ede0=0, si no popup rojo; TODAS las vias salen sin 0x3b99c); r7==0x21 @0x3b8bc -> canISave bl 0x34614 @0x3b8c0: ret==0 -> popup 0xfff9d7/-1/1 "KEY_STR_2029" 0x76508 @0x3b8cc + s2 (byte **0x10e988)=1 @0x3b8d8 + **0x7cdb8=(u8)**0x106758 @0x3b8de-e4 + **0x7cdb9=in_game_status @0x3b8ea + r7=0x22 movs @0x3b8e4 (-> change(0x22,1)); ret!=0 -> do_can_i_save inline (setProcessingType 5/6 @0x3b8f4-908, **0x10ede0=0); default 0x3b99c: setGamePlayStatus(4) @0x3b9a0 + change((s8)r7,1) @0x3b9a4-a8; GOT 0x79884->0x7cdb8, 0x79888->0x7cdb9, 0x793d0->0x106758, 0x793d4->0x10ea41) | ingamemenu.c, ingamemenu.h |
 | 0x34648 | 0x44648 | `inGameMenuSetSystemKey` | PORTADA (u128: ingamemenu.c ingamemenu_setsystem_key; sel = getSelectIndex bl 0x28d80 @0x3464a (**GOT 0x79650 -> 0x10ea98); gate bKey **0x1066f8 @0x34656-5e + kc **0x1066f4 @0x34660-64; -1/0x32 -> setSelectIndex((sel==0)?3:sel-1) bl 0x28d70 @0x346a4 SIN play, -2/0x38 -> (sel==3)?0:sel+1, -0x10/0x30 @0x3473a -> change(0x1c,0) bl 0x2cbb0 @0x3473e (caso 0x1c init=0: a3e=*0x10e98a @0x2cc32 + popup_type=0) + *0x10ea3e=8 strb @0x3474a (**GOT 0x796f0, DESPUES del change) + play(0x1c,0) @0x3474e; -5/0x35 @0x346aa: (u32)sel>3 bhi @0x346ac -> solo play(0x1b,0); tabla case_uqi @0x346b4 = 02 28 2a 2f (target = 0x346b4 + 2*byte, bl 0x6e990 @0x346b0): 0->0x346b8 canISave bl 0x34614 @0x346b8: !=0 -> popup(0,-1,0x76102 "KEY_STR_1898",0xfff9d7,-1,4) bl 0x2b334 @0x346d6 + *0x10ede0=0 strb @0x346e2 (**0x79238) + setPopupNextStepType(1) bl 0x277d8 @0x34732 (solo strb r0 @0x277de en byte **GOT 0x795d8 -> 0x10eb0c; r1/r2/r3 en la llamada son basura de registro) + play(0x1b,0); ==0 -> play(0x1b,r6=0) @0x346ea + popup(0,-1,0x75b76 "KEY_STR_2002",0xf03300,-1,1) @0x346fe + play(0x1b,0) SEGUNDO @0x3474e (DOBLE play); 1->0x34704 change(9,0) @0x3470c + play; 2->0x34708 change(0xa,0) + play; 3->0x34712 popup(0,-1,0x7610f "KEY_STR_1899",0xfff9d7,-1,4) @0x34724 + *0x10ede0=0 @0x34730 + setPopupNextStepType(3) @0x34732 + play; resto sin efecto epilogo @0x34752) | ingamemenu.c, ingamemenu.h |
-| 0x3459c | 0x4459c | `inGameMenuSetSystemTouch` | PORTADA (u128: ingamemenu.c ingamemenu_setsystem_touch; getTouchEvent bl 0x22e24 @0x345a0 + getButtonUIInfo bl 0x28d64 @0x345a6 (**GOT 0x7964C -> 0x10ea9c = m_stUIButtonArea; OJO 0x79660 -> 0x10ede8 es OTRA global, correccion de pc-rel) + readyTouchPress bl 0x22d60 @0x345b2 (t[0x10]!=0 -> epilogo @0x3460c); r7 = btn[0x10]+8 = btn[4]+8 @0x345aa-ae; loop r6 0..3 @0x345ba-e8: isTouchInBox bl 0x22fac @0x345d2 (t0,t4, x=btn[3] @0x345ca, y=btn[4]+8+btn[8]*i @0x345bc-c4, w=btn[0] @0x345c6, h=btn[1] @0x345ce); hit -> setSelectIndex(i) bl 0x28d70 @0x345dc + pressTouchKeyEvent(-5) bl 0x22f88 @0x34608 (rsbs @0x34606; flag **0x79248 -> 0x1066b4 = 1 strb @0x22f96 + *(int*)**0x7925c -> 0x10edf1 = key str r0 @0x22f9e, store 32 bits que solapa el byte); cierre @0x345ea-fa: isTouchInBox (t0,t4, SCRWIDTH-0x1f (**0x791f8 -> 0x1ec190) - 0x1f, y heredada de la ultima iteracion i=3 = btn[4]+8+3*btn[8], 0x1f, 0x1f) -> pressTouchKeyEvent(-0x10); el touch NO llama a play) | ingamemenu.c, ingamemenu.h |
+| 0x3459c | 0x4459c | `inGameMenuSetSystemTouch` | PORTADA (u128: ingamemenu.c ingamemenu_setsystem_touch; getTouchEvent bl 0x22e24 @0x345a0 + getButtonUIInfo bl 0x28d64 @0x345a6 (**GOT 0x7964C -> 0x10ea9c = m_stUIButtonArea; OJO 0x79660 -> 0x10ede8 es OTRA global, correccion de pc-rel) + readyTouchPress bl 0x22d60 @0x345b2 (t[0x10]!=0 -> epilogo @0x3460c); r7 = btn[0x10]+8 = btn[4]+8 @0x345aa-ae; loop r6 0..3 @0x345ba-e8: isTouchInBox bl 0x22fac @0x345d2 (t0,t4, x=btn[3] @0x345ca, y=btn[4]+8+btn[8]*i @0x345bc-c4, w=btn[0] @0x345c6, h=btn[1] @0x345ce); hit -> setSelectIndex(i) bl 0x28d70 @0x345dc + pressTouchKeyEvent(-5) bl 0x22f88 @0x34608 (rsbs @0x34606; flag **0x79254 -> 0x1066f8 = 1 strb @0x22f96 + *(int*)**0x79258 -> 0x1066f4 = key str r0 @0x22f9e, store 32 bits que solapa el byte; CORRECCION u212b: la nota anterior decia 0x79248 -> 0x1066b4 / 0x7925c -> 0x10edf1, pc-rel erroneo — ver contract_events §12); cierre @0x345ea-fa: isTouchInBox (t0,t4, SCRWIDTH-0x1f (**0x791f8 -> 0x1ec190) - 0x1f, y heredada de la ultima iteracion i=3 = btn[4]+8+3*btn[8], 0x1f, 0x1f) -> pressTouchKeyEvent(-0x10); el touch NO llama a play) | ingamemenu.c, ingamemenu.h |
 
-### SAVE/LOAD/DATOS — 55 funciones (portadas 48, faltantes 4, entendidas sin port 0)
+### SAVE/LOAD/DATOS — 55 funciones (portadas 48, faltantes 1, entendidas sin port 3, otras 3)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -173,7 +173,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6057c | 0x7057c | `loadItemIconImgs` | ENTENDIDO | contract_save §5 (u188: trazado 1:1, itemIconImg[7] 0x11c5ec, quirk scratch GAME_VERSION) |
 | 0x49e30 | 0x59e30 | `loadJoypadFromFile` | PORTADA | save.c `save_load_joypad_from_file` (u117) |
 | 0x49acc | 0x59acc | `loadList` | PORTADA | save.c `save_load_list` (u118) |
-| 0x5922c | 0x6922c | `loadMyBoots` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x5922c | 0x6922c | `loadMyBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
 | 0x60354 | 0x70354 | `loadOpenImgs` | PORTADA | boot.c, openimgs.h |
 | 0x4f0d4 | 0x5f0d4 | `loadOption` | PORTADA | settings.c, settings.h |
 | 0x603cc | 0x703cc | `loadPlayingImgs` | PORTADA | hud.h, objdraw.c |
@@ -203,7 +203,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x496b8 | 0x596b8 | `writeDataLong` | PORTADA | save.c `save_write_data_long` (u116) |
 | 0x49428 | 0x59428 | `writeDataShort` | PORTADA | save.c `save_write_data_short` (entrada STALE: ya estaba portada, verificado u116) |
 
-### COMBATE/SKILLS — 100 funciones (portadas 71, faltantes 29, entendidas sin port 28)
+### COMBATE/SKILLS — 100 funciones (portadas 71, faltantes 0, entendidas sin port 29)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -305,10 +305,10 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57bc4 | 0x67bc4 | `updateSkill` | PORTADA | skill.c, skill.h, main.c |
 | 0x5cd00 | 0x6cd00 | `useBossSkill` | PORTADA | boss.c, boss.h, bossanim.h … |
 | 0x57674 | 0x67674 | `useSkill` | PORTADA | skill.c, skill.h, main.c |
-| 0x4796c | 0x5796c | `warKeyFire` | FALTANTE (emulado parcial en rayapp, deuda M2b) | rayapp.c (cola de encadenado emulada, sin port 1:1) |
+| 0x4796c | 0x5796c | `warKeyFire` | ENTENDIDO | contract_combate.md §23 (u199, CERRADO 1:1): encola petición de disparo — firePressed 0x110f02=1 + shotReleased 0x110004=0 tras 4 guards (líder[+0x96]!=4, currentWeaponType 0x7d040>=0, comboDataIdx 0x7d028<0 CORRIGE globals.md "-1=sin arma"→"sin combo", granadas 0x10feec inactivas si arma==2); caller único fieldKeyPressed 0x4f5b8 @0x4f668 (teclas -5/0x35 + byte 0x11018c + checkAndDo); emulación rayapp difiere (guard status 2 no existe en binario). Sin port: deuda M2b | rayapp.c (cola de encadenado emulada, sin port 1:1) |
 | 0x47ad8 | 0x57ad8 | `withinRange` | PORTADA | combat.c, combat.h, npcname.c … |
 
-### BOSS — 13 funciones (portadas 11, faltantes 2, entendidas sin port 2)
+### BOSS — 13 funciones (portadas 11, faltantes 0, entendidas sin port 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -326,16 +326,16 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5ccb4 | 0x6ccb4 | `spawnBossMonster` | PORTADA | boss.h, bossanim.h, bossanim_tables.h … |
 | 0x5cd68 | 0x6cd68 | `updateBossUnit` | PORTADA | boss.c, boss.h, main.c … |
 
-### BUFFS — 27 funciones (portadas 11, faltantes 16, entendidas sin port 12)
+### BUFFS — 27 funciones (portadas 12, faltantes 0, entendidas sin port 3)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x577ec | 0x677ec | `checkActivatedSkillBuff` | PORTADA | combat.c, combat.h, move.c |
 | 0x4a71c | 0x5a71c | `clearDialogBuffer` | PORTADA | dialog.c, dialog.h, rayapp.c |
-| 0x6e33c | 0x7e33c | `createBackBuffer` | FALTANTE | — |
+| 0x6e33c | 0x7e33c | `createBackBuffer` | ENTENDIDO | contract_render §1 (u242: FBO helper — glCheckFramebufferStatusOES(GL_FRAMEBUFFER_OES)==0x8cd5 o __android_log_print(4, "AurumBladeEX", msg, ...) + exit(0x41000); glViewport(0, 0, w, h) + GL_SetCurrentBuffer 0x6e1f0(2, w, h); SIN callers BL — patrón vtable render como u192/u239, no reclasificar OMITIDA red unilateralmente) |
 | 0x6e280 | 0x7e280 | `createTempBuffer` | PORTADA | boot.c |
-| 0x6e180 | 0x7e180 | `deleteBackBuffer` | FALTANTE | — |
-| 0x6e1b8 | 0x7e1b8 | `deleteTempBuffer` | FALTANTE | — |
+| 0x6e180 | 0x7e180 | `deleteBackBuffer` | ENTENDIDO | contract_render §1 (u242: if(arg!=0): GL_DestroyTexture 0x6cc84(*(0x79e84)=buf 0x1ec178), glDeleteRenderbuffersOES(1,&buf)+buf=0, glDeleteFramebuffersOES(1,&fbo 0x1ec17c)+fbo=0; SIN callers BL) |
+| 0x6e1b8 | 0x7e1b8 | `deleteTempBuffer` | ENTENDIDO | contract_render §1 (u242: clon byte a byte de deleteBackBuffer con los buffers TEMP: temp_render 0x1ec170 (slot 0x79e8c) y temp_frame 0x1ec174 (slot 0x79e90); SIN callers BL) |
 | 0x57e50 | 0x67e50 | `drawHeroBuffIcon` | ENTENDIDO | docs/contract_combate.md §10.5 (u160, sin port) |
 | 0x57f20 | 0x67f20 | `drawMonsterBuffIcon` | ENTENDIDO | docs/contract_combate.md §10.6 (u160, sin port) |
 | 0x58018 | 0x68018 | `getPlusAbilityByBuf` | ENTENDIDO | docs/contract_combate.md §10.2 (u160, sin port) |
@@ -346,7 +346,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x569a0 | 0x669a0 | `initUnitAllBuffInfo` | PORTADA | mystat.c, mystat.h |
 | 0x56948 | 0x66948 | `initUnitUseBuff` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
 | 0x4a77c | 0x5a77c | `loadDialogBuffer` | PORTADA | dialog.c, dialog.h, main.c … |
-| 0x6b24c | 0x7b24c | `makeTempDataBuffer` | FALTANTE | — |
+| 0x6b24c | 0x7b24c | `makeTempDataBuffer` | PORTADA | save.c (save_make_temp_data_buffer, u124), save.h |
 | 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | PORTADA (u123: save.c/save.h save_make_write_data_buffer; cur = *(int*)(net+0x12414) @0x6b210; dst = net+cur+0xc14 @0x6b212-1e; n = off-cur @0x6b216; si n>0x3eb @0x6b220-2: memcpy(net+0x24,dst,0x3ec) + cursor+=0x3ec @0x6b22c-3a; si no: memcpy(net+0x24,dst,n) + cursor=off @0x6b224-8; retorna dst (memcpy); caller bl 0x20ab8/0x20b1e (makeDataPacket u123)) | save.c, save.h |
 | 0x577d4 | 0x677d4 | `readDataBuff` | ENTENDIDO | docs/contract_combate.md §10.4 (u160, sin port) |
 | 0x57838 | 0x67838 | `setSkillAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.3 (u158, sin port) |
@@ -358,7 +358,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57dd8 | 0x67dd8 | `updateSkillBuff` | PORTADA | skill.c, skill.h |
 | 0x577bc | 0x677bc | `writeDataBuff` | ENTENDIDO | docs/contract_combate.md §10.3 (u160, sin port) |
 
-### EFECTOS/PARTICULAS — 30 funciones (portadas 7, faltantes 23, entendidas sin port 22)
+### EFECTOS/PARTICULAS — 30 funciones (portadas 7, faltantes 1, entendidas sin port 22)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -367,7 +367,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x679ac | 0x779ac | `drawBackScreenEffect` | ENTENDIDO | docs/contract_combate.md §18.8 (u168, sin port) |
 | 0x68e64 | 0x78e64 | `drawFrontAllEffect` | ENTENDIDO | docs/contract_combate.md §18.7 (u168, sin port) |
 | 0x67a04 | 0x77a04 | `drawFrontScreenEffect` | ENTENDIDO | docs/contract_combate.md §18.9 (u168, sin port) |
-| 0x22e6c | 0x32e6c | `drawTouchEffect` | FALTANTE | — |
+| 0x22e6c | 0x32e6c | `drawTouchEffect` | ENTENDIDO | contract_hud §14 (u244: gates *(u8)0x106750 load_type 1..4 y **(0x79328)nextFieldMap 0x110efc != 4; switch uqi 0x6e990 sobre *(u8)(0x10ee04) → img obj[0x30]/[0x34]/[0x38] (GRP_SetAlpha 0x7d caso 2); GRP_DrawImageEX 0x69736 (r3=1, [sp]=7, [sp+4]=4); caller ÚNICO paintGame2 0x22ec4 bl @0x22f5e) |
 | 0x5b464 | 0x6b464 | `drawUnitEffect` | PORTADA | rayapp.c |
 | 0x66e84 | 0x76e84 | `freeAllEffectImages` | ENTENDIDO | docs/contract_combate.md §18.2 (u168, sin port) |
 | 0x67ce0 | 0x77ce0 | `freeAllParticleImages` | ENTENDIDO | docs/contract_combate.md §18.11 (u168, sin port) |
@@ -393,7 +393,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67930 | 0x77930 | `updateScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.6 (u159, sin port) |
 | 0x48fa8 | 0x58fa8 | `updateShake` | ENTENDIDO | docs/contract_combate.md §13.1 (u163, sin port) |
 
-### UNIDADES/PROGRESION — 117 funciones (portadas 68, faltantes 49, entendidas sin port 14)
+### UNIDADES/PROGRESION — 117 funciones (portadas 68, faltantes 1, entendidas sin port 48)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -412,7 +412,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x47ae8 | 0x57ae8 | `closeUnitBetweenP` | PORTADA | enemyai.c, rayapp.c |
 | 0x47cfc | 0x57cfc | `closeUnitBetweenPoint` | PORTADA | combat.c, combat.h |
 | 0x47cd0 | 0x57cd0 | `closeUnitBetweenUP` | ENTENDIDO | docs/contract_combate.md §12.4 (u162, sin port) |
-| 0x434e4 | 0x534e4 | `createNewUnitImage` | FALTANTE | solo doc del grid (atlas.h: 5 col, sprite i=(i%5*fw,i/5*fh)); cuerpo sin port |
+| 0x434e4 | 0x534e4 | `createNewUnitImage` | ENTENDIDO | contract_unidades §16 (u244: FILE_GetResourceData 0x6c20c → tabla s16 [n, fw, fh, (x,y)*n]; por sprite i<n: grid 5 col (idiv 5) + GL_CreateSubTextureByImage 0x6cab4; MC_knlFree 0x6bfc4 al final; 10 callers bl región 0x43xxx; fórmula exacta de sy citada por registros, A/B del golden en el port) |
 | 0x49088 | 0x59088 | `deleteGroupUnit` | PORTADA | cutscene.c, cutscene.h, enemyai.h … |
 | 0x4911c | 0x5911c | `deleteUnit` | PORTADA | boss.c, combat.h, enemyai.h … |
 | 0x49338 | 0x59338 | `destroyMonster` | ENTENDIDO | docs/contract_combate.md §12.5 (u162, sin port) |
@@ -515,24 +515,24 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x56f88 | 0x66f88 | `updateUnitMovingForward` | PORTADA | skill.c, skill.h, main.c, unitpool.c |
 | 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | ENTENDIDO | contract_unidades §5 |
 
-### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 26, entendidas sin port 0)
+### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 4, entendidas sin port 12)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x4f070 | 0x5f070 | `checkAutoLootItem` | PORTADA | zone.c, zone.h |
-| 0x64a20 | 0x74a20 | `checkCardItem` | FALTANTE | — |
+| 0x64a20 | 0x74a20 | `checkCardItem` | ENTENDIDO | contract_items §5 (u222: kind ∈ {0x11,0x12}; sin callers BL, probablemente puntero/muerto) |
 | 0x2c5e0 | 0x3c5e0 | `deleteMultiItemPopupKey` | PORTADA | shop.c, shop.h (u100) |
 | 0x2c770 | 0x3c770 | `deleteMultiItemPopupTouch` | PORTADA | shop.c, shop.h (u100) |
 | 0x28ad8 | 0x38ad8 | `drawDeleteMultiItemPopup` | PORTADA | shop.c, shop.h (u101) |
 | 0x30ed8 | 0x40ed8 | `drawGold` | PORTADA | shop.c, shop.h |
-| 0x3221c | 0x4221c | `drawItemSelectPopup` | FALTANTE | — |
-| 0x325a8 | 0x425a8 | `drawItemSelectPopup2` | FALTANTE | — |
+| 0x3221c | 0x4221c | `drawItemSelectPopup` | ENTENDIDO | contract_items §1 (u218: popup v1 centrado en screen_a; grid drawItemTmpInven; info drawItemSimpleInfo del record 0x6a*Q[tab]) |
+| 0x325a8 | 0x425a8 | `drawItemSelectPopup2` | ENTENDIDO | contract_items §1 (u218: popup v2 x fijos 0/0x1e/0x78; grid drawItemTmpInven2; misma lista Q = *(0x11c93c)) |
 | 0x2e0ec | 0x3e0ec | `drawItemSimpleInfo` | FALTANTE | — |
 | 0x2e9e8 | 0x3e9e8 | `drawItemSimpleInfo2` | PORTADA | shop.c, shop.h |
 | 0x2f318 | 0x3f318 | `drawItemSimpleInfoUsingItemId` | PORTADA | main.c, shop.c, shop.h |
-| 0x2ba70 | 0x3ba70 | `drawMakingItemPopup` | FALTANTE | — |
+| 0x2ba70 | 0x3ba70 | `drawMakingItemPopup` | ENTENDIDO | contract_items §7 (u224: popup fabricación + completación; caller handleItemInvenPopup 0x3e4ac bl @0x3e5d2; frames 0..29 solo dibujo con icono random de ITEM_DATA por rango de tipo (0x284/0/0x13e/0x1d6); desde frame 30 y gate *(0x10ea58)!=0: setProcessingCounter(0)+setPopupNextStepType(0)+useItem(material), getNew*OpenCashBox (OMITIDA red) → putItemToInven(id,1,(s8)ITEM_DATA[id*9+1]); sel!=1 → rec=último de cat0, setItemLevel(lvl=max(count raiz+0x90, ITEM_OPTION_DATA[id*0x1a+6])+5, clamp count>99), rec+0x10=count, sprintf(rec+0x2a,"%s %s",loc KEY_STR_123,loc namebase 0xf69ad+0x2d*id); común setPopupInfo(KEY_STR_1957,0xffffff,name,id,3,getItemStrColor) + saveData((s8)*0x110a20)+saveList) |
 | 0x39e24 | 0x49e24 | `drawProcessItem` | FALTANTE | — |
-| 0x4bf4c | 0x5bf4c | `drawSimpleInfoAni` | FALTANTE | — |
+| 0x4bf4c | 0x5bf4c | `drawSimpleInfoAni` | ENTENDIDO | contract_items §6 (u223: banner getSimpleInfo; espera 30 frames, fade-in 0x32*t<=0x64, tabla rodata 0x77840+0x2e; drawGameUIWidthBox+GL_DrawString; caller drawWarStat) |
 | 0x605c0 | 0x705c0 | `freeItemIconImgs` | ENTENDIDO | contract_save §7 (u195: libera itemIconImg[0..6] con GL_DestroyTexture 0x6cc84 + g_nFreeMemory 0x10670c=0 via slot 0x79458; caller freeAllImgs 0x606c6) |
 | 0x65964 | 0x75964 | `gatherOverlapItem` | PORTADA (u137: inven_gather_overlap_item en inventory.c; n<=0->return @0x65968-6a; entries=malloc(6*n) blx 0x1acb0 @0x65974 + memset 0xff blx 0x1ad10 @0x65980 (r1=-1 via rsbs @0x65978-7c); fase 1 @0x65984-ce recolecta apilables (b5==0, b5=(s8)ITEM_DATA[id*9+5] via GOT 0x792e0, literal W 0x13948 @0x65a3c) en entries de 6 bytes: idx u16 strh @0x659b2, id @0x659ba, count @0x659c0, r4=(u16)(r4+1) @0x659b6-be; r4==0 -> bl MC_knlFree 0x6bfc4 @0x65a34; fase 2 @0x659d4-a2 DESCENDENTE (r5=0,-6..-6*(r4-1), [sp,#4]=-6*r4 via lsls/subs @0x659da-e0): bl removeItemFromInvenUseIdx 0x62f88 @0x65a02 opera sobre la array de la CATEGORIA del id, no sobre arr; fase 3 @0x65a0c-30 ASCENDENTE: bl putItemToInven 0x65178 @0x65a24 (id,count,0); cola free @0x65a34. Efecto: quita apilables y los re-inserta para fusionarlos) | inventory.c, inventory.h, tests/inven_gov_test.py |
 | 0x2cb90 | 0x3cb90 | `getDrawItemInfoStartY` | ENTENDIDO | contract_ingamemenu §11 (u194: accesor 16 B → \*(0x10eaf8 m_nScrollStartY) via slot 0x79694; callers 0x2d99a/0x2db3a/0x2dc60/0x2dec4/0x2e102/0x2e91c/0x35102) |
@@ -545,22 +545,22 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x65018 | 0x75018 | `getItemTotalCount` | PORTADA | inventory.c, inventory.h, main.c … |
 | 0x65046 | 0x75046 | `getItemTotalNum` | PORTADA | inventory.c, inventory.h |
 | 0x638c0 | 0x738c0 | `getItemWeaponStyle` | PORTADA | resetstat.h |
-| 0x626ec | 0x726ec | `getLegendBonusValue` | FALTANTE | — |
-| 0x64df4 | 0x74df4 | `getNewItem` | FALTANTE | — |
+| 0x626ec | 0x726ec | `getLegendBonusValue` | ENTENDIDO | contract_inventario.md §8.2 (u200): base+incremento por statId (switch uqi jumptable 0x626fe, tabla Legend: +200/+300/+8/+30/+5/...), gates level>99 y statId<=0x21; callers 0x63cee/0x63d00 = paso Legend de setItemLevel (cierra HIPÓTESIS de §6) |
+| 0x64df4 | 0x74df4 | `getNewItem` | ENTENDIDO | contract_items §5 (u222: elige al azar par anim 0xeeaf0/shop 0xe7bc2 kind+type 3/4 con tolerancia 10..200 sobre count *(raiz+0x90); caller getNewWeaponOpenCashBox) |
 | 0x28d80 | 0x38d80 | `getSelectIndex` | PORTADA | shop.c |
 | 0x65da4 | 0x75da4 | `getSetBonusIdx` | ENTENDIDO | contract_inventario §7 (u196: busca s16 en tabla 0xe76e6 107 entradas × 8 B via slot 0x79794, stride 8; return idx o -1; callers 0x2e608/0x2ef3e/0x5e566) |
-| 0x62654 | 0x72654 | `getSetBonusValue` | FALTANTE | — |
+| 0x62654 | 0x72654 | `getSetBonusValue` | ENTENDIDO | contract_inventario.md §8.1 (u200): (setIdx<0)->0; rec = *(0x79794)+8*setIdx (MISMA tabla 0xe76e6 de getSetBonusIdx u196, layout {s16,s16 statId,s16 base}); statId==0x1d o level<=99 o statId>0x21 -> base sin incremento; si no base+INC[statId] (switch uqi 0x6267e: +1000/+500 stats mayores, +150 grupo 5-12, ...); callers 0x2e68c/0x2efc2/0x5e592 (drawItemInfo, nivel item en +0x10) |
 | 0x639f0 | 0x739f0 | `getSetItemTypeId` | ENTENDIDO | contract_inventario §3 |
 | 0x4bf40 | 0x5bf40 | `getSimpleInfo` | ENTENDIDO | contract_inventario §7 (u196: return &m_stSimpleInfo 0x11019c via slot 0x79a74, UNA deref; caller drawSimpleInfoAni 0x4bf4e) |
 | 0x630d4 | 0x730d4 | `getSortIndex` | PORTADA | question.c, question.h |
 | 0x63894 | 0x73894 | `getWeaponItemType` | PORTADA | inventory.c, item.c, item.h |
-| 0x4aa30 | 0x5aa30 | `handleGameOverUseItem` | FALTANTE | — |
+| 0x4aa30 | 0x5aa30 | `handleGameOverUseItem` | ENTENDIDO | contract_save §8 (u228, corrige u226 que trazó la dirección G por error: la función ELF 0x5a8f6 era writeDataUnit, ya ENTENDIDA; real 0x4aa30..0x4aac4 92 hw: revive con item — searchItemFromInven(0x310), si falta popup rojo KEY_STR_2010 + setPopupNextStepType(0x12); si hay removeItemFromInven(id,1), [raiz+0x1c]=[raiz+0x20], [raiz+0x24]=[raiz+0x28], setUnitStatus, [raiz+0x98]=0xff, *(0x10fee0)=0x12, *(0x11bba8)=0x1e, setGamePlayStatus(2)+setGameStatusGamePlaying(1)+play(música mapa 0xbe2d6+0x24*currentFieldMap+0x12); caller gamePlayingPaint 0x55f80 bl @0x564d2) |
 | 0x6263c | 0x7263c | `initItemFunction` | ENTENDIDO | contract_save §7 (u195: memset(PLT 0x1ad10) de m_anItemGroupTypeData 0x11c920 20 B; caller initFunction 0x225b0 @0x225b8) |
-| 0x64fdc | 0x74fdc | `isCardAll` | FALTANTE | — |
+| 0x64fdc | 0x74fdc | `isCardAll` | ENTENDIDO | contract_items §5 (u222: 99 records de tabla 0x120646 stride 0x6a, todos (s16)+0 >= 0; callers checkEvent x2) |
 | 0x65144 | 0x75144 | `itemCountPlusIdx` | PORTADA | inventory.c, inventory.h |
-| 0x2db30 | 0x3db30 | `itemSelectPopupKey` | FALTANTE | — |
-| 0x2dc50 | 0x3dc50 | `itemSelectPopupTouch` | FALTANTE | — |
-| 0x2deb4 | 0x3deb4 | `itemSelectPopupTouch2` | FALTANTE | — |
+| 0x2db30 | 0x3db30 | `itemSelectPopupKey` | ENTENDIDO | contract_items §2 (u219: teclado popup §1; scroll ±0x14 rango [0x7a−0x14*L, 0x3e] con L>3; ciclo sel 0x10ea4f con cnt 0x11c941; confirmar setItemSelectIndex+setSelectedButtonType(0x11); cerrar setPopupType(0)+freeTmpItemInven+play(0x1c)) |
+| 0x2dc50 | 0x3dc50 | `itemSelectPopupTouch` | ENTENDIDO | contract_items §3 (u220: 7 rects touch del popup v1; scroll cruzado filas info; paginas ±5; grid 5 celdas sel=5*(sel/5)+i; BUG pag+5 escribe 0x84; setItemSelectIndex(-1) preventivo) |
+| 0x2deb4 | 0x3deb4 | `itemSelectPopupTouch2` | ENTENDIDO | contract_items §4 (u221: gemelo de §3 con geometría v2, x fijos 0x5a/0/0xe6/0x19+0x2d*i; scroll propio 0x10e980; wrap pag+5 escribe 0 — confirma que el 0x84 de §3 es residual de pila) |
 | 0x65344 | 0x75344 | `itemUseFirstIdx` | PORTADA (u139: inven_item_use_first_idx en inventory.c; pura, sin llamadas ni globals: r6 = 0x6a*r1 muls @0x6534c, k = r3, while condicion (s8)k < r1 ANTES de iterar @0x6536a-70; cuerpo @0x65350-8: r4 -= 0x6a, rec = arr + 0x6a*r1 + r4 = indice count-1-k (barrido DESCENDENTE), rid = (s16)ldrsh [rec] @0x65354; rid == r2 -> ret = (u8)((r1-1)-k) @0x6535a-60, return (s8)ret @0x65374-6 (el INDICE del record hallado, el de id igual mas cercano al final); agotado -> r3 = 0xff @0x65372, return -1) | inventory.c, inventory.h, tests/inven_ufi_test.py |
 | 0x627ae | 0x727ae | `searchEmptyIdx` | PORTADA | inventory.c, inventory.h |
 | 0x62784 | 0x72784 | `searchItemIdx` | PORTADA | inventory.c, inventory.h |
@@ -571,10 +571,10 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x282f8 | 0x382f8 | `setItemSelectIndex` | ENTENDIDO | contract_inventario §3 |
 | 0x28d70 | 0x38d70 | `setSelectIndex` | PORTADA | ingamemenu.c, ingamemenu.h |
 | 0x4bf24 | 0x5bf24 | `setSimpleInfo` | PORTADA | reward.h, unitstatus.c, unitstatus.h … |
-| 0x5f9b8 | 0x6f9b8 | `stripItem` | FALTANTE | — |
+| 0x5f9b8 | 0x6f9b8 | `stripItem` | ENTENDIDO | contract_items §6 (u223: switch slot via case_uqi 0x6e990 tabla 0x5f9da; slots 2/5 sin handler; slot 6 desequipa 5 por fallthrough; refresh charSet+resetMyStat; callers runResult/handlePressButton/wearItem/wearItemWithData) |
 | 0x63150 | 0x73150 | `useItem` | PORTADA (u143: inven_use_item en inventory.c/h, env InvenUseItemEnv con globals inyectables + hooks; switch de 12 casos (0-6/13/14/15/18/20) insn a insn; remocion inven_remove_item_use_idx + popup getLocalizedString/setPopupInfo; espejo tests/inven_usi_test.py 231 checks; golden modo usi en tests/inventory_golden.c; wiring en main.c PENDIENTE) | inventory.c, inventory.h, tests/inventory_golden.c, main.c |
 
-### INVENTARIO/EQUIPO — 67 funciones (portadas 28, faltantes 26, entendidas sin port 27)
+### INVENTARIO/EQUIPO — 67 funciones (portadas 28, faltantes 0, entendidas sin port 39)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -590,15 +590,15 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5d114 | 0x6d114 | `checkRighthandEquipGroupTypeItem` | ENTENDIDO | docs/contract_inventario.md §2.2 (u172, sin port) |
 | 0x2b888 | 0x3b888 | `checkWearItem` | ENTENDIDO | contract_inventario §4 | — |
 | 0x281a0 | 0x381a0 | `checkWearItemInven` | PORTADA | shop.c, shop.h |
-| 0x30f54 | 0x40f54 | `drawCharEquip` | FALTANTE | — |
-| 0x31180 | 0x41180 | `drawEquipDetail` | FALTANTE | — |
-| 0x3fb10 | 0x4fb10 | `drawGameUIGemItemBoxIphone` | FALTANTE | — |
-| 0x31528 | 0x41528 | `drawInGameMenuEquipItem` | FALTANTE | — |
-| 0x31e00 | 0x41e00 | `drawInGameMenuInventory` | FALTANTE | — |
+| 0x30f54 | 0x40f54 | `drawCharEquip` | ENTENDIDO | contract_inventario §10.2 (u249: héroe *(0x11181c) drawUnit(0,0x78,0x91), paginación de 3 via idiv/idivmod, marco selección GRP_SetScale 0x69241(3)+GRP_DrawSubImageEX 0x69669, nombre sprintf "+%d %s" sobre tmpBuffer 0x10675c con getItemStrColor 0x29b41; caller drawInGameMenuEquipItem bl @0x316b0) |
+| 0x31180 | 0x41180 | `drawEquipDetail` | ENTENDIDO | contract_inventario §10.3 (u249: panel de stats, caja (x+0xe,y+0x73,0xd4,0x4e), labels R.ATK/L.ATK/CRI/DMG/DEF/HIT @0x75f14-2c, bonuses getPlusAbilityByBuf 0x58019(hero,0x2f) en verde 0x2c99bd; caller drawInGameMenuEquipItem bl @0x316a8) |
+| 0x3fb10 | 0x4fb10 | `drawGameUIGemItemBoxIphone` | ENTENDIDO | contract_inventario §9.3 (u248: caja IAP de gems; gating grade>5 return; precios gems [10,22,35,62,125,260] tabla 0xba994 (GOT 0x79454) con "%d Gems"@0x76603; precios USD stride 6 @0xba970 (GOT 0x798b4) con "$ %s"@0x7668d; "Price"@0x75c1f; img *(0x11c784) bss desde gamePlayingImg 0x11c670+0xfc+0x18; caller bl @0x3fcf8) |
+| 0x31528 | 0x41528 | `drawInGameMenuEquipItem` | ENTENDIDO | contract_inventario §10.1 (u249: memset buffer 0x90 con literales "NECK"/"HEAD"/"RING"/"R HAND"/"L HAND", bucle 10 entradas con vst2.16, drawEquipDetail 0x31180(0xa, CY-(sp[0x18]>>1)+0x64) + drawCharEquip 0x30f54(0,0); caller gameMenuPaint bl @0x421ea) |
+| 0x31e00 | 0x41e00 | `drawInGameMenuInventory` | ENTENDIDO | contract_inventario §9.2 (u248: caja pantalla completa 0x1ec190/0x1ec18c, título "KEY_STR_9"@0x75c15, switch (s8)*0x10ea3a inventorySelectidx → 3 pestañas {0x123b49/4a main, 0x122e07/8 stuff, 0x120645/6 card}, drawMyInventoryOnMenu 0x31ca4(0,0x39,size,arr), FillBox(CX+0xa,0x28,SCRW/2-0x14,SCRH-0x41), tooltip drawItemSimpleInfo2 0x2e9e8(0x6a,CX+0xa,arr+0x6a*idx,0x1e) si *(s8)0x10eddc==1; caller gameMenuPaint bl @0x42268) |
 | 0x3c0ec | 0x4c0ec | `drawInGameMenuStash` | FALTANTE | — |
-| 0x29b30 | 0x39b30 | `drawInvenPopup` | FALTANTE | — |
-| 0x31f3c | 0x41f3c | `drawItemTmpInven` | FALTANTE | — |
-| 0x322dc | 0x422dc | `drawItemTmpInven2` | FALTANTE | — |
+| 0x29b30 | 0x39b30 | `drawInvenPopup` | ENTENDIDO | contract_inventario §9.1 (u248: wrapper trivial drawGameUIBox 0x61670(x,y,w,h,0,5); callers bl @0x32240 + bl @0x325c4, función estática sin dynsym 0x32214..0x326xx) |
+| 0x31f3c | 0x41f3c | `drawItemTmpInven` | ENTENDIDO | contract_inventario §11.1 (u250: grid 5/página del popup, idiv/5, marco activo scale 3 + drawGameUIActiveBox 0x617a5, velo rojo alpha 0x50 si checkWearItemInven 0x281a1 falla, drawImageNumber 0x6084d, drawCharInfoBox 0x2fa9d; globals 0x11c940/0x11c948 junto a lista Q 0x11c93c; caller drawItemSelectPopup bl @0x3225e) |
+| 0x322dc | 0x422dc | `drawItemTmpInven2` | ENTENDIDO | contract_inventario §11.2 (u250: GEMELA de drawItemTmpInven, diff de callees vacío, mismos gating/constantes; caller drawItemSelectPopup2 bl @0x325e0) |
 | 0x31778 | 0x41778 | `drawMyInventory` | FALTANTE | — |
 | 0x31ca4 | 0x41ca4 | `drawMyInventoryOnMenu` | PORTADA | shop.c, shop.h |
 | 0x3bc18 | 0x4bc18 | `drawMyStashInven` | FALTANTE | — |
@@ -646,7 +646,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5fa70 | 0x6fa70 | `wearItem` | PORTADA | question.h |
 | 0x665e0 | 0x765e0 | `wearItemWithData` | ENTENDIDO | contract_inventario §4 | — |
 
-### QUICKSLOTS — 12 funciones (portadas 2, faltantes 10, entendidas sin port 0)
+### QUICKSLOTS — 12 funciones (portadas 2, faltantes 8, entendidas sin port 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -658,12 +658,12 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2a874 | 0x3a874 | `quickSlotPopupKey` | FALTANTE | — |
 | 0x2aa58 | 0x3aa58 | `quickSlotPopupTouch` | FALTANTE | — |
 | 0x49a7c | 0x59a7c | `readDataQuickSlot` | PORTADA (pre-u119: save.c save_read_data_quickslot; byte->[0], short->[2], *(u16*)(qs+6)=0; usada por loadData x8 @0x795c4 stride 0xa) | save.c, save.h |
-| 0x4f318 | 0x5f318 | `setQuickSlotSameGroupTypeCooltime` | FALTANTE | — |
-| 0x4f36c | 0x5f36c | `setRegistQuickSlotCooltime` | FALTANTE | — |
+| 0x4f318 | 0x5f318 | `setQuickSlotSameGroupTypeCooltime` | ENTENDIDO | contract_events §23 (u240: cooldown 0x3c en +6/+8 de los 5 slots de QS 0x10ff9e (slot 0x795c4, stride 0xa) cuyo byte de grupo ITEM_DATA 0xeeaf9 [tipo*9 + slot[0]] coincide con el del argumento; skip slot[0]==3; caller ÚNICO useSlot 0x4f450 bl @0x4f538) |
+| 0x4f36c | 0x5f36c | `setRegistQuickSlotCooltime` | ENTENDIDO | contract_events §23 (u240: copia el cooldown (+6/+8) del primer slot de equipItemInven 0x11e872 (slot 0x795c0, stride 0xa — QUIRK mezcla de strides) con mismo 'grupo' al slot del argumento; HIPÓTESIS bug del original: compara contra itemIconImg 0x11c5ec (slot 0x792dc) en vez de ITEM_DATA, bytes de punteros, no corregir sin A/B; caller ÚNICO quickSlotPopupKey 0x2a874 bl @0x2a966) |
 | 0x4f450 | 0x5f450 | `useSlot` | FALTANTE | — |
 | 0x49458 | 0x59458 | `writeDataQuickSlot` | PORTADA (pre-u119: save.c save_write_data_quickslot; ldrsb->[0], ldrsh->[2]; usada por saveData @0x5d2b8-ca) | save.c, save.h |
 
-### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 17, entendidas sin port 0)
+### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 0, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -673,19 +673,19 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x25274 | 0x35274 | `checkRunCutScene` | PORTADA | cutscene.c, cutscene.h, rayapp.c |
 | 0x33db0 | 0x43db0 | `checkShowQuest` | PORTADA | questbook.c, questbook.h |
 | 0x4a008 | 0x5a008 | `clearDialogVariable` | PORTADA | dialog.c, dialog.h, rayapp.c |
-| 0x47244 | 0x57244 | `cutSceneKey` | FALTANTE | — |
-| 0x4720c | 0x5720c | `cutSceneTouch` | FALTANTE | — |
+| 0x47244 | 0x57244 | `cutSceneKey` | ENTENDIDO | contract_events §12 (u212b) |
+| 0x4720c | 0x5720c | `cutSceneTouch` | ENTENDIDO | contract_events §12 (u212b) |
 | 0x4abac | 0x5abac | `dialogKeyPressed` | PORTADA | dialog.c, dialog.h, rayapp.c |
-| 0x4aae8 | 0x5aae8 | `dialogTouch` | FALTANTE | — |
-| 0x22db8 | 0x32db8 | `dragGameTouchEvent` | FALTANTE | — |
-| 0x23204 | 0x33204 | `dragTouchEvent` | FALTANTE | — |
+| 0x4aae8 | 0x5aae8 | `dialogTouch` | ENTENDIDO | contract_events §13 (u213: caller gamePlayingPaint 0x55f80 bl @0x5635e; gates dialogueCounter 0x110938 + 0x110952/0x110953; skip rect (W−0x4b,0,0x4b,0x23); canal común closeDialog 0x4a71c + putEvent(env,2,6,9,*0x1109c0) + setGameStatusGamePlaying((s8)*0x110f00); callees nuevos 0x4a68c/0x4a6b8/0x4a71c trazados) |
+| 0x22db8 | 0x32db8 | `dragGameTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
+| 0x23204 | 0x33204 | `dragTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x48154 | 0x58154 | `drawCutScene` | PORTADA | cutscene.h, main.c, rayapp.c |
 | 0x4ac54 | 0x5ac54 | `drawDialog` | PORTADA | rayapp.c |
 | 0x4b388 | 0x5b388 | `drawEventPopup` | PORTADA | popupdraw.h, question.c, question.h |
-| 0x6131c | 0x7131c | `drawGameUIBaseDialogueBox` | FALTANTE | — |
+| 0x6131c | 0x7131c | `drawGameUIBaseDialogueBox` | ENTENDIDO | contract_events §14 (u214: 9-slice real de la caja de diálogo; caller drawGameUIDialogueBox 0x618ac PORTADA bl @0x61950; cfg 0x11c8b4 slot 0x79d30; esquinas sel 0/2/6/8 + bordes con sx/sy y remates 1px; FillBox central + indicador 0x17x0x14 color 0x2d2e59) |
 | 0x618ac | 0x718ac | `drawGameUIDialogueBox` | PORTADA | rayapp.c |
-| 0x34144 | 0x44144 | `drawInGameMenuQuestBook` | FALTANTE | — |
-| 0x27f50 | 0x37f50 | `drawLeftRightQuestionPopup` | FALTANTE | — |
+| 0x34144 | 0x44144 | `drawInGameMenuQuestBook` | ENTENDIDO | contract_events §11 (u212) |
+| 0x27f50 | 0x37f50 | `drawLeftRightQuestionPopup` | ENTENDIDO | contract_events §15 (u215: caller handleItemInvenPopup 0x3e4ac bl @0x3e5d8 + touch 0x2af78 @0x3e5dc; gate popup+0x88; texto popup+0x7c; botones drawGameUIWidthBox + etiquetas KEY_STR_1977/1978; cursor (s8)*0x10ede0) |
 | 0x27ab0 | 0x37ab0 | `drawQuestionPopup` | PORTADA | popupdraw.c, popupdraw.h, shop.c … |
 | 0x24658 | 0x34658 | `eventGateCheck` | PORTADA | event.c, event.h, main.c … |
 | 0x4b440 | 0x5b440 | `eventPopupKey` | PORTADA | popup.c, popup.h |
@@ -696,25 +696,25 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x277ac | 0x377ac | `getEventTotalPlayTime` | PORTADA | eventtime.c, eventtime.h |
 | 0x29910 | 0x39910 | `getQuestList` | PORTADA | quest.h, questbook.c, questbook.h |
 | 0x22e24 | 0x32e24 | `getTouchEvent` | PORTADA | ingamemenu.c, ingamemenu.h, popup.h … |
-| 0x33e5c | 0x43e5c | `inGameMenuQuestBookKey` | FALTANTE | — |
-| 0x33c54 | 0x43c54 | `inGameMenuQuestBookTouch` | FALTANTE | — |
-| 0x22e50 | 0x32e50 | `initTouchEvent` | FALTANTE | — |
+| 0x33e5c | 0x43e5c | `inGameMenuQuestBookKey` | ENTENDIDO | contract_events §11 (u212) |
+| 0x33c54 | 0x43c54 | `inGameMenuQuestBookTouch` | ENTENDIDO | contract_events §11 (u212) |
+| 0x22e50 | 0x32e50 | `initTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x2b050 | 0x3b050 | `leftRightQuestionPopupKey` | PORTADA | question.c, question.h |
-| 0x2af78 | 0x3af78 | `leftRightQuestionPopupTouch` | FALTANTE | — |
+| 0x2af78 | 0x3af78 | `leftRightQuestionPopupTouch` | ENTENDIDO | contract_events §16 (u216: pareja del draw §15; botones izq/der → wearItem(*(int*)0x11181c, getSortIndex((s8)*0x10ea51), 3|4) + setPopupType(0); rect flecha 0x28x0x28 → setPopupType(0)+play(0x1c,0); NO togglea 0x10ede0, la KEY 0x2b050 sí) |
 | 0x470c0 | 0x570c0 | `loadCutSceneImage` | PORTADA | cutscene.c, cutscene.h, rayapp.c |
 | 0x24584 | 0x34584 | `loadEvent` | PORTADA | event.c, event.h, main.c … |
 | 0x4a6b8 | 0x5a6b8 | `nextDialogSetting` | PORTADA | cutscene.h, dialog.c, dialog.h … |
-| 0x22d74 | 0x32d74 | `pressGameTouchEvent` | FALTANTE | — |
-| 0x23104 | 0x33104 | `pressTouchEvent` | FALTANTE | — |
+| 0x22d74 | 0x32d74 | `pressGameTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
+| 0x23104 | 0x33104 | `pressTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x22f88 | 0x32f88 | `pressTouchKeyEvent` | PORTADA | popup.h |
 | 0x245dc | 0x345dc | `putEvent` | PORTADA | boss.h, cutscene.c, cutscene.h … |
 | 0x46c58 | 0x56c58 | `putQuestReceiveData` | PORTADA | event.c, quest.c, quest.h … |
 | 0x2b1f8 | 0x3b1f8 | `questionPopupKey` | PORTADA | main.c, popupdraw.h, question.c … |
 | 0x27b84 | 0x37b84 | `questionPopupTouch` | PORTADA | main.c, shop.c, shop.h |
-| 0x22dec | 0x32dec | `releaseGameTouchEvent` | FALTANTE | — |
-| 0x2318c | 0x3318c | `releaseTouchEvent` | FALTANTE | — |
+| 0x22dec | 0x32dec | `releaseGameTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
+| 0x2318c | 0x3318c | `releaseTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x46ca4 | 0x56ca4 | `removeQuestReceiveData` | PORTADA | event.c, quest.c, quest.h |
-| 0x1c8c4 | 0x2c8c4 | `requestPurchase` | FALTANTE | — |
+| 0x1c8c4 | 0x2c8c4 | `requestPurchase` | ENTENDIDO | contract_events §17 (u217: JNI compra; caller gemShopTouch 0x3fe44; AttachCurrentThreadAsDaemon + GetStaticMethodID "requestPurchaseItem" + NewStringUTF + CallStaticObjectMethod + DeleteLocalRef; cierra [u203] vtable+0x10 de contract_map §8) |
 | 0x252c8 | 0x352c8 | `runCutScene` | PORTADA | camera.h, cutscene.c, cutscene.h … |
 | 0x276e0 | 0x376e0 | `runEvent` | PORTADA | event.c, event.h, main.c … |
 | 0x275b8 | 0x375b8 | `runEventOneLine` | PORTADA | event.c, event.h |
@@ -724,33 +724,33 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x261a8 | 0x361a8 | `startEventPlayTime` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
 | 0x2771c | 0x3771c | `updateEventPlayTime` | PORTADA | eventtime.c, eventtime.h |
 
-### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 21, entendidas sin port 0)
+### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 0, entendidas sin port 11)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x60d04 | 0x70d04 | `cOtP` | PORTADA | camera.c, camera.h, drop.c … |
 | 0x60d10 | 0x70d10 | `cPtO` | PORTADA | camera.c, camera.h, combat.c … |
-| 0x47364 | 0x57364 | `checkGatePos` | FALTANTE | — |
-| 0x55204 | 0x65204 | `checkMoreFieldSpawn` | FALTANTE | hook zone.h + call-site zone.c; cuerpo sin port (wiring NULL en rayapp.c) |
+| 0x47364 | 0x57364 | `checkGatePos` | ENTENDIDO | contract_map §7.8 (u204: si el héroe está sobre capa3==0xC8 (portal) o en celda no transitable, lo empuja a la celda adyacente libre no-portal según tabla gate-ids u32 @0x7785c {2,3,1} → pares (s8 dx,dy) @0x7d8d2: (0,-1)/(1,0)/(-1,0) en ese orden; unit[+0x92/94] = cOtP(nx/ny) + setUnitDirection(unit, getMiniDirectionOld(gateId)); QUIRK 4ª entrada 0x07050301 fuera del .so; caller único setAllUnitPosition @0x4754e) | — |
+| 0x55204 | 0x65204 | `checkMoreFieldSpawn` | ENTENDIDO | contract_map §7.15 (u210) |
 | 0x2452c | 0x3452c | `checkNextFieldMovePos` | PORTADA | move.c, move.h |
 | 0x2447c | 0x3447c | `checkNpcBox` | PORTADA | event.c, event.h, questmenu.c |
 | 0x2369c | 0x3369c | `checkPositionMove` | PORTADA | map.c, move.c, move.h |
 | 0x23728 | 0x33728 | `checkPositionMoveO` | PORTADA | boss.c, combat.c, combat.h … |
-| 0x1b460 | 0x2b460 | `clearLocalBitmap` | FALTANTE | — |
-| 0x23300 | 0x33300 | `clearMapTile` | FALTANTE | hook zone.h + call-site zone.c @0x557a0; aproximacion en loader rayapp.c (grids 0x472b/0x472c); cuerpo sin port (wiring NULL) |
-| 0x58cd8 | 0x68cd8 | `clearMyField` | FALTANTE | — |
-| 0x6ba94 | 0x7ba94 | `closeRectBetweenRect` | FALTANTE | — |
+| 0x1b460 | 0x2b460 | `clearLocalBitmap` | ENTENDIDO | contract_map §7.7 (u203: vm=*(0x1062d8) + env=*(0x791ec); vm->vtable[0x10](vm,env,0) preámbulo común JNI + DeleteLocalRef(env,obj) vtable 0x5c @0x1b482; 11 callers BL: 10 checkAndCreate* paperdoll 0x43700..0x44a1c + GL_MakeTexture 0x6ca28) | — |
+| 0x23300 | 0x33300 | `clearMapTile` | ENTENDIDO | contract_map §7.6 (u203: *(s16*)(board+0x515c)=-1 (VV invalidado), free atlas +4/+8 GL_DestroyTexture 0x6cc84, GRP_SetBufferEffect(0,0,0,0,0,0,-1,-1,-1) setter puro 0x69788 (record *(0x79df4), init GRP_Init 0x6995c), *(u32)0x10670c=0 slot 0x79458; callers BL: updateGamePlaying 0x557a0, createFullMap 0x39bba, updateLoad 0x22ca0) | — |
+| 0x58cd8 | 0x68cd8 | `clearMyField` | ENTENDIDO | contract_map §7.14 (u209) |
+| 0x6ba94 | 0x7ba94 | `closeRectBetweenRect` | ENTENDIDO | contract_map §7.14 (u209) |
 | 0x394e0 | 0x494e0 | `createDetailMiniMap` | PORTADA | main.c, minimap.c, minimap.h … |
 | 0x39aa4 | 0x49aa4 | `createFullMap` | PORTADA | main.c, map.c, map.h … |
 | 0x3d30c | 0x4d30c | `drawDetailMiniMap` | PORTADA | main.c, minimap.h, rayapp.c |
 | 0x3d4f8 | 0x4d4f8 | `drawDetailMiniMap2` | PORTADA | minimap.c, minimap.h, rayapp.c |
-| 0x61a98 | 0x71a98 | `drawGameUIMapBox` | FALTANTE | — |
+| 0x61a98 | 0x71a98 | `drawGameUIMapBox` | ENTENDIDO | contract_map §7.14 (u209) |
 | 0x23b3c | 0x33b3c | `drawMap` | PORTADA | camera.h, main.c, map.c … |
-| 0x3931c | 0x4931c | `drawMapBoard` | FALTANTE | — |
-| 0x392ec | 0x492ec | `drawMapBox` | FALTANTE | — |
+| 0x3931c | 0x4931c | `drawMapBoard` | ENTENDIDO | contract_map §7.11 (u206: marco completo trazado — 4 franjas alpha 0xd8 color 0, biseles 0x2d1f04/0xa68b32/0x48360d y+0..2 / y+h-4..h-1, esquinas img *(0x79cbc)+0x18 (flip vertical abajo), interior drawMapBox(x+1,y+0xf,w-2,h-0x1e); 0 callers BL: handler id 0x1c4 de la tabla de despacho UI @0x4930..0x49bc, dispatcher FALTANTE) | — |
+| 0x392ec | 0x492ec | `drawMapBox` | ENTENDIDO | contract_map §7.11 (u206: SetColor(0xfffe3) + FillBox(x+0xb, y+0xb, w-0x16, h-0x16); caller único drawMapBoard @0x394c8; handler id 0x30 de la misma tabla) | — |
 | 0x41098 | 0x51098 | `drawMiniMap` | PORTADA | main.c, minimap.c, minimap.h … |
-| 0x407ec | 0x507ec | `drawWarpGate` | FALTANTE | — |
-| 0x4f5b8 | 0x5f5b8 | `fieldKeyPressed` | FALTANTE | cita fortuita: @0x5f5b8 en strtable_data.h es el pool arsc EN, no la funcion; sin implementacion |
+| 0x407ec | 0x507ec | `drawWarpGate` | ENTENDIDO | contract_map §7.13 (u208) |
+| 0x4f5b8 | 0x5f5b8 | `fieldKeyPressed` | ENTENDIDO | contract_map §7.14 (u209) |
 | 0x60e16 | 0x70e16 | `getDivideDirection` | PORTADA | skill.c, skill.h |
 | 0x60e80 | 0x70e80 | `getIndexFromPosY` | ENTENDIDO | contract_ingamemenu §12 (u197: r2*(r0-r1)/r3 via __divsi3, sin callers BL) | — |
 | 0x60d9c | 0x70d9c | `getLargeDirection` | ENTENDIDO | contract_ingamemenu §12 (u197: (s8)((r0<<25)>>25) sign-extend 7 bits; caller 0x4746c) | sin cita ni implementacion; reward.h/levelup.h citan 0x60d9c (Ghidra) como getRewardFromTarget, otra funcion |
@@ -758,14 +758,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x60dfe | 0x70dfe | `getRotateDirection` | PORTADA | move.c, move.h, rayapp.c |
 | 0x59a74 | 0x69a74 | `getWallDirection` | PORTADA | enemyai.c, enemyai.h |
 | 0x25b6c | 0x35b6c | `loadMap` | PORTADA | main.c, map.c, map.h … |
-| 0x39c78 | 0x49c78 | `miniMapKey` | FALTANTE | — |
-| 0x39bd4 | 0x49bd4 | `miniMapTouch` | FALTANTE | — |
+| 0x39c78 | 0x49c78 | `miniMapKey` | ENTENDIDO | contract_map §7.12 (u207) |
+| 0x39bd4 | 0x49bd4 | `miniMapTouch` | ENTENDIDO | contract_map §7.12 (u207) |
 | 0x59cc8 | 0x69cc8 | `moveMap` | PORTADA | main.c, move.c, move.h … |
 | 0x5a12c | 0x6a12c | `moveMapP` | PORTADA | combat.c, combat.h, cutscene.c … |
-| 0x23510 | 0x33510 | `newGameMap` | FALTANTE | — |
-| 0x232f4 | 0x332f4 | `newGameMapTile` | FALTANTE | — |
-| 0x47a04 | 0x57a04 | `portalVisitCheck` | FALTANTE | — |
-| 0x2507c | 0x3507c | `pushFootStep` | FALTANTE | — |
+| 0x23510 | 0x33510 | `newGameMap` | ENTENDIDO | contract_map §7.6 (u203: 9 halfwords 0x5192..0x51a2 a 0 (cámara X/Y 0x519e/0x51a0 incl.), byte 0x51a6, words 0x5368..0x5374 (count/tail/match_count eventos) a 0; cierra newGameMapTile(board,board) @0x23554 → self-ptr en +0x00; caller único updateLoad 0x22bd4) | — |
+| 0x232f4 | 0x332f4 | `newGameMapTile` | ENTENDIDO | contract_map §7.6 (u203: *(tile)=world; tile[+4]=0; tile[+8]=0; 12 B; caller único newGameMap @0x23554) | — |
+| 0x47a04 | 0x57a04 | `portalVisitCheck` | ENTENDIDO | contract_map §7.9 (u204: marca visited[i]=1 (@0x1164fe) y *(u8*)(*(0x79360))=i (@0x1164fd) para el i cuyo PORTALS[i].map (tabla 9×3 B @0xc3562, mapIds {0,9,20,28,47,53,69,88,104}) == (s16)currentFieldMap 0x110efe; callers: runResult @0x266fe/@0x2676a + gameMenuPaint @0x43370) | — |
+| 0x2507c | 0x3507c | `pushFootStep` | ENTENDIDO | contract_map §7.10 (u204: paso del líder — dir = getRotateDirection((s8)lider[+0x97],4) o **(0x794c8)→0x10ff6d si >0x7f con dist 0x24 (2 tiles); dist 0x12 normal; setUnitStatus(lider,0) si estado 2/0xb; removeUnitPosition 0x23598 + avance px/py con directionResult 0x7d8c0 (slot 0x79490) + setUnitMapObjPosition 0x235d0; caller único runResult @0x2677e, mismo handler que portalVisitCheck) | — |
 | 0x62d60 | 0x72d60 | `removeCopyItem` | PORTADA | inventory.c, inventory.h, shop.c (u110; wrapper u26_remove_copy_item firma 1:1 (id, idx), hook solo op legacy a2) |
 | 0x23fe4 | 0x33fe4 | `setCamera` | PORTADA | camera.c, camera.h, cutscene.c … |
 | 0x49370 | 0x59370 | `setNewFreeMove` | PORTADA | enemyai.c, enemyai.h |
@@ -773,109 +773,109 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x24098 | 0x34098 | `updateCamera` | PORTADA | camera.c, camera.h, cutscene.c … |
 | 0x571d0 | 0x671d0 | `updateRandomRotationMovingPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x56ddc | 0x66ddc | `updateStraightPauseMovingPos` | PORTADA | skill.c, skill.h, main.c |
-| 0x3aa68 | 0x4aa68 | `warpGateKey` | FALTANTE | — |
-| 0x3abbc | 0x4abbc | `warpGateTouch` | FALTANTE | — |
+| 0x3aa68 | 0x4aa68 | `warpGateKey` | ENTENDIDO | contract_map §7.13 (u208) |
+| 0x3abbc | 0x4abbc | `warpGateTouch` | ENTENDIDO | contract_map §7.13 (u208) |
 
-### PAPERDOLL/OBJETOS ESCENA — 87 funciones (portadas 13, faltantes 74, entendidas sin port 1)
+### PAPERDOLL/OBJETOS ESCENA — 87 funciones (portadas 13, faltantes 0, entendidas sin port 74 — reconciliación u201: las filas con trazado 1:1 en contract_paperdoll §2-§8 pasan de FALTANTE a ENTENDIDO)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x59884 | 0x69884 | `changeArmor` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x597e4 | 0x697e4 | `changeBody` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x598fc | 0x698fc | `changeEtclayer` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x59864 | 0x69864 | `changeHead` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x59844 | 0x69844 | `changeHelmet` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x598c0 | 0x698c0 | `changeLefthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x598a2 | 0x698a2 | `changeRighthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x59804 | 0x69804 | `changeSetAnim` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x597c4 | 0x697c4 | `changeShield` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x59824 | 0x69824 | `changeSword` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x43fdc | 0x53fdc | `checkAndCreateArmor` | FALTANTE | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
-| 0x43978 | 0x53978 | `checkAndCreateBody` | FALTANTE | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
-| 0x44874 | 0x54874 | `checkAndCreateEtclayer` | FALTANTE | solo doc de convencion (paperdoll.c: etclayer id<0x0e -> bootsImage); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
-| 0x43778 | 0x53778 | `checkAndCreateHead` | FALTANTE | sin cita ni implementacion; entendido en docs/contract_paperdoll.md §5 (u148) |
-| 0x4357c | 0x5357c | `checkAndCreateHelmet` | FALTANTE | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
-| 0x44410 | 0x54410 | `checkAndCreateLefthand` | FALTANTE | sin cita en la direccion de la fila (paperdoll.c cita @0x544b8: discrepancia a revisar); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
-| 0x441f4 | 0x541f4 | `checkAndCreateRighthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
-| 0x44a9c | 0x54a9c | `checkAndCreateSetAndAnim` | FALTANTE | sin cita ni implementacion; entendido en docs/contract_paperdoll.md §5 (u148) |
-| 0x43d94 | 0x53d94 | `checkAndCreateShield` | FALTANTE | solo doc de convencion (paperdoll.c: shield id<0x21 -> swordImage); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
-| 0x43b78 | 0x53b78 | `checkAndCreateSword` | FALTANTE | solo doc (estela del arma via loadMySword, paperdoll.c/rayapp.c); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
-| 0x441ac | 0x541ac | `checkAndFreeArmor` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x43b30 | 0x53b30 | `checkAndFreeBody` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x44a54 | 0x54a54 | `checkAndFreeEtclayer` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x43930 | 0x53930 | `checkAndFreeHead` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x43730 | 0x53730 | `checkAndFreeHelmet` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x44610 | 0x54610 | `checkAndFreeLefthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x443c8 | 0x543c8 | `checkAndFreeRighthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x44d30 | 0x54d30 | `checkAndFreeSetAndAnim` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x43f94 | 0x53f94 | `checkAndFreeShield` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x43d4c | 0x53d4c | `checkAndFreeSword` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x4a100 | 0x5a100 | `checkDialogHeadAndEmoticon` | FALTANTE | cuerpo 1:1 cerrado en docs/contract_paperdoll.md §9 (u151, sin port); logica esencial ya distribuida en rayapp.c (dlg_head_of + marcadores) |
+| 0x59884 | 0x69884 | `changeArmor` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x597e4 | 0x697e4 | `changeBody` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x598fc | 0x698fc | `changeEtclayer` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x59864 | 0x69864 | `changeHead` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x59844 | 0x69844 | `changeHelmet` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x598c0 | 0x698c0 | `changeLefthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x598a2 | 0x698a2 | `changeRighthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x59804 | 0x69804 | `changeSetAnim` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x597c4 | 0x697c4 | `changeShield` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x59824 | 0x69824 | `changeSword` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x43fdc | 0x53fdc | `checkAndCreateArmor` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
+| 0x43978 | 0x53978 | `checkAndCreateBody` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
+| 0x44874 | 0x54874 | `checkAndCreateEtclayer` | ENTENDIDO | solo doc de convencion (paperdoll.c: etclayer id<0x0e -> bootsImage); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
+| 0x43778 | 0x53778 | `checkAndCreateHead` | ENTENDIDO | sin cita ni implementacion; entendido en docs/contract_paperdoll.md §5 (u148) |
+| 0x4357c | 0x5357c | `checkAndCreateHelmet` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
+| 0x44410 | 0x54410 | `checkAndCreateLefthand` | ENTENDIDO | sin cita en la direccion de la fila (paperdoll.c cita @0x544b8: discrepancia a revisar); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
+| 0x441f4 | 0x541f4 | `checkAndCreateRighthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
+| 0x44a9c | 0x54a9c | `checkAndCreateSetAndAnim` | ENTENDIDO | sin cita ni implementacion; entendido en docs/contract_paperdoll.md §5 (u148) |
+| 0x43d94 | 0x53d94 | `checkAndCreateShield` | ENTENDIDO | solo doc de convencion (paperdoll.c: shield id<0x21 -> swordImage); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
+| 0x43b78 | 0x53b78 | `checkAndCreateSword` | ENTENDIDO | solo doc (estela del arma via loadMySword, paperdoll.c/rayapp.c); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
+| 0x441ac | 0x541ac | `checkAndFreeArmor` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43b30 | 0x53b30 | `checkAndFreeBody` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x44a54 | 0x54a54 | `checkAndFreeEtclayer` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43930 | 0x53930 | `checkAndFreeHead` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43730 | 0x53730 | `checkAndFreeHelmet` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x44610 | 0x54610 | `checkAndFreeLefthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x443c8 | 0x543c8 | `checkAndFreeRighthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x44d30 | 0x54d30 | `checkAndFreeSetAndAnim` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43f94 | 0x53f94 | `checkAndFreeShield` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43d4c | 0x53d4c | `checkAndFreeSword` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x4a100 | 0x5a100 | `checkDialogHeadAndEmoticon` | ENTENDIDO | cuerpo 1:1 cerrado en docs/contract_paperdoll.md §9 (u151, sin port); logica esencial ya distribuida en rayapp.c (dlg_head_of + marcadores) |
 | 0x58d1c | 0x68d1c | `checkMonsterCostumeStatus` | PORTADA | paperdoll.c, paperdoll.h |
-| 0x66c64 | 0x76c64 | `createEffectObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.2 (u150, sin port) |
-| 0x67b50 | 0x77b50 | `createParticleObject` | FALTANTE | solo hook declarado en drop.h; cuerpo sin port — entendido en docs/contract_paperdoll.md §8.5 (u150, sin port) |
+| 0x66c64 | 0x76c64 | `createEffectObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.2 (u150, sin port) |
+| 0x67b50 | 0x77b50 | `createParticleObject` | ENTENDIDO | solo hook declarado en drop.h; cuerpo sin port — entendido en docs/contract_paperdoll.md §8.5 (u150, sin port) |
 | 0x57074 | 0x67074 | `deleteMovingEffectObject` | PORTADA | skill.c, skill.h, main.c |
 | 0x46094 | 0x56094 | `drawMapObject` | PORTADA | camera.h, main.c, map.c … |
 | 0x45f58 | 0x55f58 | `drawObjectAnimation` | PORTADA | objdraw.h |
-| 0x466a0 | 0x566a0 | `drawObjectEffect` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
+| 0x466a0 | 0x566a0 | `drawObjectEffect` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x45f10 | 0x55f10 | `drawObjectShadow` | PORTADA | objdraw.c, objdraw.h |
 | 0x68d74 | 0x78d74 | `drawParticleObject` | ENTENDIDO | docs/contract_paperdoll.md §8.8 (u150) + contract_combate.md §19 (u169: refs de cámara resueltas, GOT 0x79468/0x7946c; sin port) |
-| 0x46f3c | 0x56f3c | `drawShadow` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
+| 0x46f3c | 0x56f3c | `drawShadow` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x4a09c | 0x5a09c | `freeDialogHeadImg` | PORTADA | dialog.c, dialog.h, rayapp.c … |
 | 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | PORTADA | skill.c, skill.h, main.c |
-| 0x45e14 | 0x55e14 | `freeImageGameObject` | FALTANTE | — |
-| 0x590d8 | 0x690d8 | `freeMyAnim` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x59140 | 0x69140 | `freeMyArmor` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x58fd8 | 0x68fd8 | `freeMyBody` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x59780 | 0x69780 | `freeMyEtclayer` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x58f80 | 0x68f80 | `freeMyHead` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x58f28 | 0x68f28 | `freeMyHelmet` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x591e8 | 0x691e8 | `freeMyLefthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x59194 | 0x69194 | `freeMyRighthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x59084 | 0x69084 | `freeMyShield` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x59030 | 0x69030 | `freeMySword` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x47330 | 0x57330 | `freeObject` | FALTANTE | hook zone.h + call-site zone.c @0x5578e; cuerpo sin port (wiring NULL en rayapp.c); entendido en docs/contract_paperdoll.md §7 (u149) |
-| 0x67c10 | 0x77c10 | `freeParticleObjectUsingIndex` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.6 (u150, sin port) |
-| 0x5993c | 0x6993c | `getBodyCostumeImgIdx` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
-| 0x5999c | 0x6999c | `getBootsCostumeImgNo` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
-| 0x5b19c | 0x6b19c | `getCharSetType` | FALTANTE | sin cita ni implementacion; entendido en docs/contract_paperdoll.md §7 (u149) |
-| 0x5991c | 0x6991c | `getCostumeImgNo` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
+| 0x45e14 | 0x55e14 | `freeImageGameObject` | ENTENDIDO | contract_paperdoll §7 (u201 verificada: if (obj[+4]) GL_DestroyTexture 0x6cc84 + null; 12 B; callers loadObject 0x472d0 / freeObject 0x47344) |
+| 0x590d8 | 0x690d8 | `freeMyAnim` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x59140 | 0x69140 | `freeMyArmor` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x58fd8 | 0x68fd8 | `freeMyBody` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x59780 | 0x69780 | `freeMyEtclayer` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x58f80 | 0x68f80 | `freeMyHead` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x58f28 | 0x68f28 | `freeMyHelmet` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x591e8 | 0x691e8 | `freeMyLefthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x59194 | 0x69194 | `freeMyRighthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x59084 | 0x69084 | `freeMyShield` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x59030 | 0x69030 | `freeMySword` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x47330 | 0x57330 | `freeObject` | ENTENDIDO | hook zone.h + call-site zone.c @0x5578e; cuerpo sin port (wiring NULL en rayapp.c); entendido en docs/contract_paperdoll.md §7 (u149) |
+| 0x67c10 | 0x77c10 | `freeParticleObjectUsingIndex` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.6 (u150, sin port) |
+| 0x5993c | 0x6993c | `getBodyCostumeImgIdx` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
+| 0x5999c | 0x6999c | `getBootsCostumeImgNo` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
+| 0x5b19c | 0x6b19c | `getCharSetType` | ENTENDIDO | sin cita ni implementacion; entendido en docs/contract_paperdoll.md §7 (u149) |
+| 0x5991c | 0x6991c | `getCostumeImgNo` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
 | 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | PORTADA | skill.c, skill.h, main.c |
-| 0x599ac | 0x699ac | `getEtclayerCostumeImgNo` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
-| 0x5998c | 0x6998c | `getLefthandCostumeImgNo` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
+| 0x599ac | 0x699ac | `getEtclayerCostumeImgNo` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
+| 0x5998c | 0x6998c | `getLefthandCostumeImgNo` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
 | 0x56a28 | 0x66a28 | `getMultiObjectCount` | PORTADA | skill.c, skill.h |
-| 0x5997c | 0x6997c | `getRighthandCostumeImgNo` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
-| 0x67ad0 | 0x77ad0 | `initEffectObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.1 (u150, sin port) |
-| 0x67a5c | 0x77a5c | `initParticleEffectObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.4 (u150, sin port) |
+| 0x5997c | 0x6997c | `getRighthandCostumeImgNo` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
+| 0x67ad0 | 0x77ad0 | `initEffectObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.1 (u150, sin port) |
+| 0x67a5c | 0x77a5c | `initParticleEffectObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.4 (u150, sin port) |
 | 0x4a0b8 | 0x5a0b8 | `loadDialogHeadImg` | PORTADA | rayapp.c, selecthero.c, selecthero.h |
 | 0x45d4c | 0x55d4c | `loadImageGameObject` | PORTADA | map.c, map.h |
-| 0x59120 | 0x69120 | `loadMyAnim` | FALTANTE | call-site save.c (hook s->load_my, bl 0x59120 @0x5ab24); cuerpo sin port (hook sin wiring); entendido en docs/contract_paperdoll.md §3.1 (u147) |
-| 0x59130 | 0x69130 | `loadMyArmor` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x59020 | 0x69020 | `loadMyBody` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x59280 | 0x69280 | `loadMyEtclayer` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x58fc8 | 0x68fc8 | `loadMyHead` | FALTANTE | call-site save.c (bl 0x58fc8 @0x5ab40); cuerpo sin port; entendido en docs/contract_paperdoll.md §3.1 (u147) |
-| 0x58f70 | 0x68f70 | `loadMyHelmet` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x591d8 | 0x691d8 | `loadMyLefthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x59184 | 0x69184 | `loadMyRighthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x590c8 | 0x690c8 | `loadMyShield` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x59074 | 0x69074 | `loadMySword` | FALTANTE | call-site save.c (SAVE_LMY_SWORD, bl 0x59074); estela del arma adaptada en rayapp.c; cuerpo sin port; entendido en docs/contract_paperdoll.md §3.1 (u147) |
-| 0x472a4 | 0x572a4 | `loadObject` | FALTANTE | hook zone.h + call-site zone.c @0x557f2; cuerpo sin port (wiring NULL en rayapp.c); entendido en docs/contract_paperdoll.md §7 (u149) |
+| 0x59120 | 0x69120 | `loadMyAnim` | ENTENDIDO | call-site save.c (hook s->load_my, bl 0x59120 @0x5ab24); cuerpo sin port (hook sin wiring); entendido en docs/contract_paperdoll.md §3.1 (u147) |
+| 0x59130 | 0x69130 | `loadMyArmor` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x59020 | 0x69020 | `loadMyBody` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x59280 | 0x69280 | `loadMyEtclayer` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x58fc8 | 0x68fc8 | `loadMyHead` | ENTENDIDO | call-site save.c (bl 0x58fc8 @0x5ab40); cuerpo sin port; entendido en docs/contract_paperdoll.md §3.1 (u147) |
+| 0x58f70 | 0x68f70 | `loadMyHelmet` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x591d8 | 0x691d8 | `loadMyLefthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x59184 | 0x69184 | `loadMyRighthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x590c8 | 0x690c8 | `loadMyShield` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x59074 | 0x69074 | `loadMySword` | ENTENDIDO | call-site save.c (SAVE_LMY_SWORD, bl 0x59074); estela del arma adaptada en rayapp.c; cuerpo sin port; entendido en docs/contract_paperdoll.md §3.1 (u147) |
+| 0x472a4 | 0x572a4 | `loadObject` | ENTENDIDO | hook zone.h + call-site zone.c @0x557f2; cuerpo sin port (wiring NULL en rayapp.c); entendido en docs/contract_paperdoll.md §7 (u149) |
 | 0x5a1c0 | 0x6a1c0 | `moveMapSword` | PORTADA | combat.c, combat.h, main.c … |
-| 0x45d46 | 0x55d46 | `newGameObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
-| 0x46cf4 | 0x56cf4 | `setHeroCharSetNumber` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
-| 0x45e28 | 0x55e28 | `showHideObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
-| 0x67060 | 0x77060 | `updateAllEffectObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §8.3 (u150, sin port) |
-| 0x67d14 | 0x77d14 | `updateAllParticleObject` | FALTANTE | — — despacho 1:1 en docs/contract_paperdoll.md §8.7 (u150); cuerpos de los 18 casos pendientes |
+| 0x45d46 | 0x55d46 | `newGameObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
+| 0x46cf4 | 0x56cf4 | `setHeroCharSetNumber` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
+| 0x45e28 | 0x55e28 | `showHideObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
+| 0x67060 | 0x77060 | `updateAllEffectObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.3 (u150, sin port) |
+| 0x67d14 | 0x77d14 | `updateAllParticleObject` | ENTENDIDO | contract_paperdoll.md §8.7 (u198, CERRADO 1:1): doble bucle manual (externo 0x126a44/0x126a48, interno stride 0x28), switch uhi jumptable 0x67d5c, 18 casos trazados (8.7.5) con bloques compartidos (8.7.4: común 0x68b08, órbita 0x680c8 Q10 10°/frame, variantes gate temporal frame>0x14), helpers PRNG corregidos 8.7.3 (0x6baf4=rand_n xorshift128+srand48(time+xorshift)+3x lrand48; 0x6bbd4 rand_sim; 0x6bb80 rand_pct quirk p|100; 0x6bbf2 isqrt), limpieza post-bucle 0x68cd0 (sort desc por +0xc, count vivos, sort asc). Evidencia cruda: ia-read/TRAZADO-u198-updateAllParticleObject-casos.md |
 | 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | PORTADA | skill.c, skill.h, main.c |
 
-### HUD/UI COMUN — 58 funciones (portadas 37, faltantes 21, entendidas sin port 0)
+### HUD/UI COMUN — 58 funciones (portadas 37, faltantes 17, entendidas sin port 1)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x350f4 | 0x450f4 | `buttonInfoWindowKey` | PORTADA | shop.c, shop.h |
 | 0x2d978 | 0x3d978 | `buttonInfoWindowTouch` | FALTANTE | — |
 | 0x35924 | 0x45924 | `buttonInfoWindowTouch2` | PORTADA | main.c, shop.c, shop.h |
-| 0x1cf8c | 0x2cf8c | `callSystemPopup` | FALTANTE | — |
+| 0x1cf8c | 0x2cf8c | `callSystemPopup` | ENTENDIDO | contract_events §18 (u230: puente JNI estático — mismo preámbulo que requestPurchase (AttachCurrentThreadAsDaemon via vm 0x1062d8 + env cache g202620); GetStaticMethodID(env, jclass 0x1062dc, "callPopup" @0x74c50, "(Ljava/lang/String;)Z" @0x74835) -> mid a g202624 (QUIRK: celda COMPARTIDA con requestPurchase); NewStringUTF + CallStaticBooleanMethod (idx 117, firma Z sin mismatch) + DeleteLocalRef; mid==0 -> return 0 (al revés que requestPurchase que devuelve 1); caller ÚNICO showGemDataChangeWarning 0x6c0c4 bl @0x6c0ce con KEY_STR_2042) |
 | 0x2c92c | 0x3c92c | `changeWeaponPopupSelect` | FALTANTE | — |
 | 0x2b2d8 | 0x3b2d8 | `drawBasePopup` | PORTADA | popupdraw.c, popupdraw.h, shop.c … |
 | 0x29b20 | 0x39b20 | `drawBaseResultPopup` | FALTANTE | — |
@@ -883,7 +883,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x29cf0 | 0x39cf0 | `drawButtonInfoWindow2` | FALTANTE | — |
 | 0x60bdc | 0x70bdc | `drawCancelButton` | PORTADA | mainmenu.h, optionsmenu.h, selecthero.c … |
 | 0x2fa9c | 0x3fa9c | `drawCharInfoBox` | FALTANTE | — |
-| 0x60b5c | 0x70b5c | `drawDownArrow` | FALTANTE | — |
+| 0x60b5c | 0x70b5c | `drawDownArrow` | ENTENDIDO | contract_hud §1.4 (u202): wrapper DrawSubImage(x,y,0xd,0xb, baseImg+0x5c, sx=0xd, 0, arg2, 1); sin mode |
 | 0x617a4 | 0x717a4 | `drawGameUIActiveBox` | PORTADA | shop.c, shop.h |
 | 0x60ea8 | 0x70ea8 | `drawGameUIBase4EdgeBox` | PORTADA | grp.c, grp.h |
 | 0x61208 | 0x71208 | `drawGameUIBaseWidthBox` | PORTADA | grp.c, grp.h, mainmenu.c |
@@ -893,17 +893,17 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x61964 | 0x71964 | `drawGameUIWidthBox` | PORTADA | grp.c, grp.h, mainmenu.h … |
 | 0x6084c | 0x7084c | `drawImageNumber` | PORTADA | kill.h |
 | 0x2797c | 0x3797c | `drawImagePopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
-| 0x3ba68 | 0x4ba68 | `drawInGameBagButton` | FALTANTE | — |
+| 0x3ba68 | 0x4ba68 | `drawInGameBagButton` | ENTENDIDO | contract_hud §4 (u228, corrige u227 que trazó la dirección G por error: la función ELF 0x4ba0c era shootGrenade, PORTADA; real 0x3ba68..0x3bc16 216 hw: botón de aviso de mochila en gameMenuPaint 0x420b8 bl @0x4226c — gates count 0x123b48 ≤ 0x6f y count−0x123b49 ≤ 0xa; caja parpadeante 280×26 (alpha diente de sierra 0x14*q, q=*(0x1ea100)/12) + icono 18×18 (itemIconImg[ITEM_DATA[0x1be9]], off 0x12*ITEM_DATA[0x1be4]) + KEY_STR_2032; gate *(0x10edd8)==0; touch → setPopupInfo(0,−1,KEY_STR_2033 si *(0x110ae8)>8 si no KEY_STR_2034, 0x1b/0x1c) + *0x10ede0=0) |
 | 0x3d2bc | 0x4d2bc | `drawKeyInfo` | PORTADA | minimap.h |
-| 0x60aa8 | 0x70aa8 | `drawLeftArrow` | FALTANTE | — |
+| 0x60aa8 | 0x70aa8 | `drawLeftArrow` | ENTENDIDO | contract_hud §1.1 (u202): wrapper DrawSubImage(x,y,(0xf,0xd)|mode?+(0x10,0xe), baseImg+0x14|0x58, 0,0, arg2, 1); 4 callers (0x1e358/0x1f8c6/0x2064e/0x3f1c0) |
 | 0x27910 | 0x37910 | `drawMutiBoxPopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
 | 0x28580 | 0x38580 | `drawOkPopupBox` | PORTADA | shop.c, shop.h (u102) |
 | 0x27c34 | 0x37c34 | `drawProcessingPopup` | PORTADA | popupdraw.c, popupdraw.h |
-| 0x60aec | 0x70aec | `drawRightArrow` | FALTANTE | — |
+| 0x60aec | 0x70aec | `drawRightArrow` | ENTENDIDO | contract_hud §1.2 (u202): espejo del izquierdo, frames vecinos sx=0xf/0x10 (QUIRK solapa 1px); mismos 4 callers |
 | 0x27868 | 0x37868 | `drawSimpleBaseBGPopup` | PORTADA | popupdraw.c, popupdraw.h |
 | 0x278b8 | 0x378b8 | `drawSimplePopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |
-| 0x60c10 | 0x70c10 | `drawUDCursor` | FALTANTE | — |
-| 0x60b34 | 0x70b34 | `drawUpArrow` | FALTANTE | — |
+| 0x60c10 | 0x70c10 | `drawUDCursor` | ENTENDIDO | contract_hud §1.5 (u202): DrawImage(baseImg+0x18, x+w-0x14, y+(idx>>1)+(idx+arg5)*arg6, 0,0) — fórmula Y literal anotada; 6 callers |
+| 0x60b34 | 0x70b34 | `drawUpArrow` | ENTENDIDO | contract_hud §1.3 (u202): wrapper DrawSubImage(x,y,0xd,0xb, baseImg+0x5c, 0,0, arg2, 1); r3 ignorado |
 | 0x299e8 | 0x399e8 | `getActionPopupType` | FALTANTE | — |
 | 0x28cf4 | 0x38cf4 | `getBoxUIInfo` | PORTADA | ingamemenu.c, ingamemenu.h, shop.c |
 | 0x29b6c | 0x39b6c | `getButtonInfoIndex` | ENTENDIDO | contract_ingamemenu §12 (u197: return *(0x10eb04) via slot 0x79684, par de setButtonInfoIndex; callers 0x350f6/0x35a7e) | — |
@@ -915,7 +915,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x29b8c | 0x39b8c | `getSelectedButtonType` | PORTADA (u144: ingamemenu_get_selected_button_type en ingamemenu.c/h; lectura plana del mismo 0x10eb00 via GOT 0x79688, lit @0x29b98) | ingamemenu.c, ingamemenu.h, tests/ingamemenu_golden.c |
 | 0x3477c | 0x4477c | `handlePressButton` | FALTANTE | — |
 | 0x2cb30 | 0x3cb30 | `initPopupInfo` | PORTADA | popup.c, popup.h |
-| 0x60e90 | 0x70e90 | `initUIBaseBox` | FALTANTE | — |
+| 0x60e90 | 0x70e90 | `initUIBaseBox` | ENTENDIDO | contract_hud §5 (u231: 9 hw memset(*(GOT 0x79d30) = 0x11c8b4, 0, 0x2c) — reset de la struct cfg 9-slice de 44 B (contract_events 14.1); caller ÚNICO initFunction 0x225b0 bl @0x22742 en la cadena de init) |
 | 0x28cd0 | 0x38cd0 | `setBoxUIInfo` | PORTADA | ingamemenu.c, ingamemenu.h |
 | 0x29b5c | 0x39b5c | `setButtonInfoIndex` | PORTADA | ingamemenu.c, ingamemenu.h, popup.c … |
 | 0x28d00 | 0x38d00 | `setButtonUIBaseInfo` | PORTADA | ingamemenu.c, ingamemenu.h |
@@ -924,18 +924,18 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x277d8 | 0x377d8 | `setPopupNextStepType` | PORTADA | popup.c, popup.h |
 | 0x277fc | 0x377fc | `setPopupPos` | PORTADA | popup.c, popup.h |
 | 0x29e14 | 0x39e14 | `setPopupType` | PORTADA | boot.c, ingamemenu.c, ingamemenu.h … |
-| 0x27d00 | 0x37d00 | `setPressNumberButton` | FALTANTE | — |
+| 0x27d00 | 0x37d00 | `setPressNumberButton` | ENTENDIDO | contract_hud §5 (u231: setter puro 5 hw `*(GOT 0x795e8) = r0` -> escribe 0x10eb08 (nueva: botón numérico presionado, lector sin identificar — pendiente); 3 callers: networkSendGiftKey @0x1f4fc y netInputPhoneNumberPopupTouch @0x27d82 (OMITIDAS red, reset -1) y handleItemInvenPopup @0x3ea2a (reset -1 epílogo)) |
 | 0x29b7c | 0x39b7c | `setSelectedButtonType` | PORTADA (u144: ingamemenu_set_selected_button_type en ingamemenu.c/h; store plano *(int*)0x10eb00 = r0, GOT 0x79688; 0x10eb00 SIN doc en globals.md; golden modo sbt tests/ingamemenu_sbt_test.py 16 checks) | ingamemenu.c, ingamemenu.h, tests/ingamemenu_golden.c |
 | 0x48ff8 | 0x58ff8 | `settingDisplayTxt` | PORTADA | zone.h |
 | 0x2b294 | 0x3b294 | `totalPopupKey` | PORTADA | popupdraw.c, popupdraw.h |
 | 0x27a78 | 0x37a78 | `totalPopupTouch` | PORTADA | popupdraw.c, popupdraw.h, shop.c |
 | 0x4eec4 | 0x5eec4 | `updateDrawWar` | FALTANTE | — |
 
-### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 13, entendidas sin port 0)
+### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 12, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x60b88 | 0x70b88 | `checkReturnKey` | FALTANTE | — |
+| 0x60b88 | 0x70b88 | `checkReturnKey` | ENTENDIDO | contract_hud §1.6 (u202): 1 si *(u32)0x10ee18==3 o getPopupType()==0x14 o (estado==2 y byte 0x110f01==1 y lider[+0x96]==0xb); callers 0x2310e/0x2320e |
 | 0x50248 | 0x60248 | `controlCustomTouch` | FALTANTE | — |
 | 0x4ff78 | 0x5ff78 | `drawControlCustom` | FALTANTE | — |
 | 0x4f768 | 0x5f768 | `drawVirtualPad` | FALTANTE | — |
@@ -953,11 +953,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x22d60 | 0x32d60 | `readyTouchPress` | PORTADA | ingamemenu.c, ingamemenu.h, mainmenu.h … |
 | 0x3a938 | 0x4a938 | `selectWeaponKey` | PORTADA | selecthero.c, selecthero.h, zone.c |
 | 0x32658 | 0x42658 | `stuffPocketKey` | FALTANTE | — |
-| 0x22e30 | 0x32e30 | `updateTouchPressCounter` | FALTANTE | — |
+| 0x22e30 | 0x32e30 | `updateTouchPressCounter` | ENTENDIDO | contract_events §10.1 (u229: 11 hw; contador de frames desde el press en m_stTouchEvent 0x1066d0+0x14 — incremento en [0,9], a 10 salta a -1 congelado (QUIRK), guard v<0 return; caller ÚNICO initTouchEvent bl @0x22e52 (por frame via paintGame2); lectores ==1 = press fresco: buttonInfoWindowTouch @0x2d9a4 y buttonInfoWindowTouch2 @0x35950) |
 | 0x4fe0c | 0x5fe0c | `virtualPad4iPadTouch` | FALTANTE | — |
 | 0x4f8f0 | 0x5f8f0 | `virtualPadTouch` | FALTANTE | — |
 
-### LOOP PRINCIPAL/JUEGO — 40 funciones (portadas 27, faltantes 13, entendidas sin port 0)
+### LOOP PRINCIPAL/JUEGO — 40 funciones (portadas 27, faltantes 12, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -967,7 +967,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x53bb4 | 0x63bb4 | `checkDefenseMode` | PORTADA | combat.c |
 | 0x225a2 | 0x325a2 | `destroyGameInfo` | FALTANTE | — |
 | 0x39d50 | 0x49d50 | `drawGage` | PORTADA | hud.h |
-| 0x3ea84 | 0x4ea84 | `drawGameInfo` | FALTANTE | — |
+| 0x3ea84 | 0x4ea84 | `drawGameInfo` | ENTENDIDO | contract_ingamemenu §13.3 (u241: página '$' del Help — GRP_FillBox (CX-0x82, y, 0x104, 0x73, 0, 0) color 0x249200 + 6 filas de dos GRP_DrawBox 0x87×0x13 / 0x7d×0x13 blancas con GAME_INFO_LEFT 0xb9420 / GAME_INFO_RIGHT 0xb9360 (stride 32) a y+2; callers: drawInGameMenuHelp @0x3ebb8 + drawMainMenuHelp @0x3ed7a) |
 | 0x47de0 | 0x57de0 | `drawHPMPGage` | PORTADA | hud.h, main.c, rayapp.c |
 | 0x61c98 | 0x71c98 | `drawProcessingAni` | PORTADA | popupdraw.c, popupdraw.h |
 | 0x2a7f0 | 0x3a7f0 | `drawViolence` | PORTADA | boot.c |
@@ -993,7 +993,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x23e78 | 0x33e78 | `setDrawLimit` | PORTADA | camera.c, camera.h, main.c … |
 | 0x4f0a0 | 0x5f0a0 | `setGameSpeed` | FALTANTE | — |
 | 0x61d9c | 0x71d9c | `setProcessTime` | PORTADA | boot.c |
-| 0x27c00 | 0x37c00 | `setProcessingCounter` | FALTANTE | — |
+| 0x27c00 | 0x37c00 | `setProcessingCounter` | ENTENDIDO | contract_items §7.3 (u228: 8 hw `*(*(0x795e0))=r0` → escribe 0x10eb10; 2 callers: drawMakingItemPopup @0x2bb66 reset 0 tras frame 29 → ciclo CADA 30 frames, y handleItemInvenPopup @0x3e722) |
 | 0x27c10 | 0x37c10 | `setProcessingType` | PORTADA | popup.c, popup.h |
 | 0x22934 | 0x32934 | `startGameInit` | PORTADA | boot.c, boot.h |
 | 0x230d8 | 0x330d8 | `updateGame` | PORTADA | boot.h, rayapp.c |
@@ -1002,108 +1002,108 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x54f78 | 0x64f78 | `updateOurLeader` | PORTADA | rayapp.c |
 | 0x22d40 | 0x32d40 | `updateTimeCount` | PORTADA | kill.c, kill.h |
 
-### BOOT/MENU/FLUJO — 14 funciones (portadas 8, faltantes 6, entendidas sin port 0)
+### BOOT/MENU/FLUJO — 14 funciones (portadas 8, faltantes 1, entendidas sin port 5)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x598de | 0x698de | `changeBoots` | FALTANTE | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x44658 | 0x54658 | `checkAndCreateBoots` | FALTANTE | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
-| 0x4482c | 0x5482c | `checkAndFreeBoots` | FALTANTE | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x598de | 0x698de | `changeBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x44658 | 0x54658 | `checkAndCreateBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
+| 0x4482c | 0x5482c | `checkAndFreeBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
 | 0x28ee0 | 0x38ee0 | `drawGameTitle` | PORTADA | boot.c, openimgs.h, optionsmenu.c … |
 | 0x29338 | 0x39338 | `drawMainMenu` | PORTADA | mainmenu.c, mainmenu.h, openimgs.h … |
 | 0x292b4 | 0x392b4 | `drawMainMenuBG` | PORTADA | boot.c, mainmenu.c, mainmenu.h … |
-| 0x3ecb0 | 0x4ecb0 | `drawMainMenuHelp` | FALTANTE | — |
+| 0x3ecb0 | 0x4ecb0 | `drawMainMenuHelp` | ENTENDIDO | contract_ingamemenu §13.4 (u241: espejo de drawInGameMenuHelp para el menú principal — drawGameUIWidthBox(0, 0x14, 0x96, 0x11) previo, título KEY_STR_3 fijo (0x4b, 0x1e, 4), caja (CX-0x8c, CY-0x6f, 0x118, 0xe6, 0, 0), subrayado GRP_SetAlpha(0x7d)+GRP_FillBox(CX-0x51, CY-0x65, 0xf0, 2), resto idéntico con offsets ±5 px (CY+0x5e vs CY+0x61); caller ÚNICO openPaint bl @0x40dca seguido de mainMenuHelpTouch 0x2a238) |
 | 0x2d8bc | 0x3d8bc | `drawMainMenuOption` | PORTADA | grp.c, optionsmenu.c, optionsmenu.h … |
 | 0x3af70 | 0x4af70 | `drawNewGame` | PORTADA | mainmenu.h, rayapp.c, selecthero.h |
 | 0x28e3c | 0x38e3c | `drawOddyArtsLogo` | PORTADA | boot.c |
 | 0x2a4e8 | 0x3a4e8 | `drawPublishLogo` | PORTADA | boot.c |
-| 0x5923c | 0x6923c | `freeMyBoots` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x5923c | 0x6923c | `freeMyBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
 | 0x420b8 | 0x520b8 | `gameMenuPaint` | FALTANTE | — |
 | 0x28db4 | 0x38db4 | `handleLogo` | PORTADA | boot.c, boot.h |
 
-### AUDIO/VIBRACION — 25 funciones (portadas 11, faltantes 14, entendidas sin port 0)
+### AUDIO/VIBRACION — 25 funciones (portadas 11, faltantes 5, entendidas sin port 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x6c168 | 0x7c168 | `BGM_GetSoundNumber` | PORTADA | audio.c, audio.h, rayapp.c |
-| 0x6c10c | 0x7c10c | `BGM_GetVolume` | FALTANTE | — |
+| 0x6c10c | 0x7c10c | `BGM_GetVolume` | ENTENDIDO | contract_audio §1 (u232: stub `movs r0,#0` — return 0; SIN callers BL, código muerto en este build) |
 | 0x6c134 | 0x7c134 | `BGM_LoadResource` | PORTADA | audio.h |
 | 0x6c106 | 0x7c106 | `BGM_PauseMusic` | PORTADA | audio.h |
 | 0x6c0fe | 0x7c0fe | `BGM_PlayMusic` | PORTADA | audio.h |
-| 0x6c0f6 | 0x7c0f6 | `BGM_ReleaseResource` | FALTANTE | — |
-| 0x6c108 | 0x7c108 | `BGM_ResumeMusic` | FALTANTE | — |
+| 0x6c0f6 | 0x7c0f6 | `BGM_ReleaseResource` | ENTENDIDO | contract_audio §1 (u232: wrapper tail-call bl 0x1c408 JNI_ReleaseBGMResource; caller ÚNICO startSound 0x58a94 bl @0x58aaa) |
+| 0x6c108 | 0x7c108 | `BGM_ResumeMusic` | ENTENDIDO | contract_audio §1 (u232: stub bx lr no-op; SIN callers BL) |
 | 0x6c114 | 0x7c114 | `BGM_SetSoundNumber` | PORTADA | audio.h |
-| 0x6c110 | 0x7c110 | `BGM_SetSoundSpeed` | FALTANTE | — |
-| 0x6c10a | 0x7c10a | `BGM_SetVolume` | FALTANTE | — |
+| 0x6c110 | 0x7c110 | `BGM_SetSoundSpeed` | ENTENDIDO | contract_audio §1 (u232: stub bx lr no-op; SIN callers BL) |
+| 0x6c10a | 0x7c10a | `BGM_SetVolume` | ENTENDIDO | contract_audio §1 (u232: stub bx lr no-op; SIN callers BL) |
 | 0x6c124 | 0x7c124 | `BGM_StopMusic` | PORTADA | audio.c, audio.h, boot.c … |
 | 0x6c0da | 0x7c0da | `getAudioChanelType` | ENTENDIDO | contract_ingamemenu §12 (u197: (r0>12)?1:0; callers 0x58a9a en play/0x6c152) | — |
 | 0x58c7c | 0x68c7c | `getVibLevel` | ENTENDIDO | contract_ingamemenu §12 (u197: return 100 constante, stub vibración; caller 0x22962) | — |
-| 0x5888c | 0x6888c | `initSound` | FALTANTE | — |
+| 0x5888c | 0x6888c | `initSound` | ENTENDIDO | contract_audio §3.1 (u251: bloque globals 0x11c3f8..0x11c41c, max clamp 100/5, volumen inicial max/2+1, quirk register-reuse del divisor, AV_Init 0x6c144; caller initFunction bl @0x22988) |
 | 0x58a20 | 0x68a20 | `play` | PORTADA | audio.h, boot.c, boot.h … |
 | 0x58b64 | 0x68b64 | `play2` | PORTADA | audio.h, rayapp.c |
 | 0x58ad0 | 0x68ad0 | `runSound` | PORTADA | audio.h |
-| 0x60cbc | 0x70cbc | `runVib` | FALTANTE | — |
-| 0x58948 | 0x68948 | `soundSetting` | FALTANTE | — |
-| 0x58a94 | 0x68a94 | `startSound` | FALTANTE | — |
+| 0x60cbc | 0x70cbc | `runVib` | ENTENDIDO | contract_audio §1 (u232: 29 hw; caller ÚNICO updateGame2 bl @0x22d16 por frame; flag 0x11c5c8 + nivel (s8)*0x106749 > 0 + contador 0x11c5c0: ==0 -> stopVib, !=0 -> bl 0x1c968 JNI_StartVibrator; flag = 0; QUIRK: nivel <= 0 sale SIN limpiar flag) |
+| 0x58948 | 0x68948 | `soundSetting` | ENTENDIDO | contract_audio §3.2 (u251: vol *0x11c408 > 0 → efectivo *0x11c414 = idiv(100,div)*vol clamp 100, flag 0x11c418=1; si no mute: flags 0, *0x11c400=-1, efectivo=0; callers bl @0x4f122 + volumeDown/Up) |
+| 0x58a94 | 0x68a94 | `startSound` | ENTENDIDO | contract_audio §3.5 (u251: getAudioChanelType 0x6c0da==0 → BGM (check JNI_IsPlayingBGMSound 0x1c4e0, BGM_LoadResource 0x6c134 + BGM_PlayMusic 0x6c0fe(id, loop!=0)); si no SND_PlaySound 0x6c0e6; caller play 0x58a20 bl @0x58af0) |
 | 0x58b48 | 0x68b48 | `stop` | PORTADA | cutscene.c, rayapp.c, stb_image.h … |
-| 0x60ca0 | 0x70ca0 | `stopVib` | FALTANTE | — |
+| 0x60ca0 | 0x70ca0 | `stopVib` | ENTENDIDO | contract_audio §1 (u232: 11 hw; limpia flag 0x11c5c8 = 0 y contador 0x11c5c0 = 0 via slots 0x79d2c/0x79d28; QUIRK: NO llama a JNI de paro; 11 callers: 9 handlers 0x4f6xx-0x4ffxx, 0x55c6a, runVib @0x60ce6) |
 | 0x60c40 | 0x70c40 | `vib` | PORTADA | optionsmenu.c, settings.h |
-| 0x589c8 | 0x689c8 | `volumeDown` | FALTANTE | — |
-| 0x589f4 | 0x689f4 | `volumeUp` | FALTANTE | — |
+| 0x589c8 | 0x689c8 | `volumeDown` | ENTENDIDO | contract_audio §3.3 (u251: (*0x11c408)-=1, wrap al máximo *0x11c40c si <0, soundSetting; SIN callers BL — callback vía puntero) |
+| 0x589f4 | 0x689f4 | `volumeUp` | ENTENDIDO | contract_audio §3.4 (u251: (*0x11c408)+=1, wrap a 0 si > máximo — volumen CÍCLICO, 0 = mute; soundSetting; SIN callers BL — callback vía puntero) |
 
-### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 8, entendidas sin port 0)
+### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 0, entendidas sin port 7)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x623c4 | 0x723c4 | `calculTextImage` | FALTANTE | — |
+| 0x623c4 | 0x723c4 | `calculTextImage` | ENTENDIDO | contract_events §22 (u238: cálculo de líneas del diálogo — currentStartLineNum 0x11086c = 0, currentPrintEnableHeight 0x110864 = maxW/15, currentPrintEnableRemain 0x110860 = (maxW/15)/2, currentTotalLineNum 0x110868 = nº de líneas (partiendo en '\n' y midiendo con 0x6c364 vs maxW), skip KS (u8)(c+0x50)>=0x18; frame de 0x41c bytes + guard/restore de m_stUIBox 0x11c8b4 con free defensivo (quirk); caller ÚNICO checkDialogHeadAndEmoticon 0x4a100 bl @0x4a64e) |
 | 0x62608 | 0x72608 | `checkStringLineNum` | PORTADA | popup.h |
-| 0x624c4 | 0x724c4 | `drawCharString` | FALTANTE | — |
-| 0x61eb8 | 0x71eb8 | `drawChars` | FALTANTE | — |
+| 0x624c4 | 0x724c4 | `drawCharString` | ENTENDIDO | contract_events §21 (u237: layout por líneas/segmentos sobre drawChars — paginación con tmpOffset 0x11c8e4/charNum 0x11c8ec/charIdx 0x11c8e8 (dynsym #1472..74), skip KS de pares (u8)(c+0x50)>=0x18, wrap por getSubImageStringLength 0x61e74, split por '|', GRP_SetAlpha(0xff) final, retorno ligado a dialogMonologueEnd 0x110950; caller ÚNICO handleGameOverUseItem bl @0x4ace6) |
+| 0x61eb8 | 0x71eb8 | `drawChars` | ENTENDIDO | contract_events §19 (u235: motor de la fuente bitmap bajo drawCharString/calculTextImage — bucle con escapes '`'+dígito (salva 0x1066b8 en 0x11c8f0 + GRP_SetColor(FONT_COLOR[idx] 0x7ebc8)) y '$' (restaura); dígitos/letras vía GRP_DrawFontImage 0x69768 (off = 9*c − 0xb1/− 0x1ef/− 0x25) con avance x += 6; camino coreano KStoJohabBytes 0x61de0 + 3 tablas Johab (0x7d954/0x7d936/0x79d54) y avance x += 10; callers drawCharString bl @0x62556/@0x625f2) |
 | 0x60998 | 0x70998 | `drawImageAlphabet` | PORTADA | optionsmenu.h, popupdraw.c, popupdraw.h … |
 | 0x622ac | 0x722ac | `drawSimpleText` | PORTADA | boot.c, popupdraw.c, popupdraw.h … |
 | 0x622cc | 0x722cc | `drawTextImage` | PORTADA | rayapp.c |
 | 0x61e82 | 0x71e82 | `drawThickString` | PORTADA | selecthero.c, selecthero.h, shop.c … |
-| 0x6bcae | 0x7bcae | `getDecimalNumber` | FALTANTE | — |
+| 0x6bcae | 0x7bcae | `getDecimalNumber` | ENTENDIDO | contract_events §20 (u236: out[0] = b/a; out[1] = ((10*n)*a/b) % (10*n) via __aeabi_idiv/__aeabi_idivmod; SIN caller estático — blsweep 0 + barrido manual BL/BLX + pools + relocs vacíos, huérfana verificada, no OMITIDA red) |
 | 0x61e64 | 0x71e64 | `getImageStringLength` | PORTADA | main.c, npcname.c, npcname.h … |
 | 0x1cc74 | 0x2cc74 | `getLocalizedString` | PORTADA | alert.h, gamedata.h, item.h … |
 | 0x62622 | 0x72622 | `getStrHalfHeight` | PORTADA | popupdraw.c, popupdraw.h, strhalf.c … |
 | 0x61e74 | 0x71e74 | `getSubImageStringLength` | ENTENDIDO | contract_ingamemenu §12 (u197: wrapper GL_GetSubStringWidth 0x6c384 con r3=0xe y stackarg=0; callers 0x62522/0x62598) | — |
 | 0x49c60 | 0x59c60 | `readDataString` | PORTADA | dialog.c, dialog.h |
-| 0x61ea0 | 0x71ea0 | `specialFont` | FALTANTE | — |
-| 0x4961c | 0x5961c | `writeDataNumberToString` | FALTANTE | — |
-| 0x49c9c | 0x59c9c | `writeDataString` | FALTANTE | — |
+| 0x61ea0 | 0x71ea0 | `specialFont` | ENTENDIDO | contract_events §19 (u235: ancho de glifo ASCII — tabla sbyte @0x7795C para 0x21..0x7e, 0x20 por defecto; caller ÚNICO drawChars bl @0x61fc8) |
+| 0x4961c | 0x5961c | `writeDataNumberToString` | ENTENDIDO | contract_save §9 (u239: serializa int al buffer de guardado — '0'/'-' + dígitos desde el final con idiv/idivmod, sin NUL (quirk); buf = saveArray 0x1109c4 (#581), cursor = writePoint 0x1109c8 (#582, slot 0x79460); SIN callers estáticos, cluster de vtables del save como u192) |
+| 0x49c9c | 0x59c9c | `writeDataString` | ENTENDIDO | contract_save §9 (u239: copia len bytes al buffer de guardado en writePoint y avanza el cursor, sin NUL; base del buffer vía slot 0x79458 → 0x10670c — QUIRK: reutiliza la dirección documentada como g_nFreeMemory; SIN callers estáticos) |
 
-### EMOTICONES — 6 funciones (portadas 3, faltantes 3, entendidas sin port 0)
+### EMOTICONES — 6 funciones (portadas 3, faltantes 1, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x4a68c | 0x5a68c | `clearAllDialogEmoticon` | PORTADA | dialog.c, dialog.h, rayapp.c |
-| 0x599bc | 0x699bc | `drawEmoticon` | FALTANTE | — |
-| 0x60548 | 0x70548 | `freeEmoticonImgs` | FALTANTE | — |
-| 0x60504 | 0x70504 | `loadEmoticonImgs` | FALTANTE | — |
+| 0x599bc | 0x699bc | `drawEmoticon` | ENTENDIDO | contract_save §9 (u234: dibuja m_stMachineInfo[id] (0x1e88f8, NO emoticonImg 0x11c608 — corrección sobre u233) con guardas id==-1/img==0/id>8; dispatch case_uqi 0x6e990 tabla bytes @0x599e0 → 4 casos: ids 0,1 GRP_DrawImage completo; ids 2..8 GRP_DrawSubImage 17×15 con sx = 17*g / 17*((g%15)/5) / 17*(g%3) según id, g = contador de frames *(0x1ea100) — QUIRK ids 2,6,7: sx = 17*g sin módulo; caller ÚNICO drawUnitEffect 0x5b464 bl @0x5b7e6 con id=(s8)unit[+0xc8] de setEmoticionType) |
+| 0x60548 | 0x70548 | `freeEmoticonImgs` | ENTENDIDO | contract_save §9 (u233: libera los 9 slots de 0x11c608 con GL_DestroyTexture 0x6cc84 + NULL y resetea g_nFreeMemory 0x10670c = 0 (quirk u195); caller ÚNICO freeItemIconImgs bl @0x606c2) |
+| 0x60504 | 0x70504 | `loadEmoticonImgs` | ENTENDIDO | contract_save §9 (u233: carga perezosa de 9 emoticons sobre 0x11c608 via slot 0x79c30 — sprintf(buf 0x10675c, "res/img/emot/emot_%d.png" @0x77379, i) + createImage 0x60280 si el slot está vacío; caller ÚNICO loadItemIconImgs bl @0x606aa) |
 | 0x24e74 | 0x34e74 | `questEmoticonCheck` | PORTADA | event.c, quest.c, quest.h … |
 | 0x5aeac | 0x6aeac | `setEmoticionType` | PORTADA | questemoti.c, questemoti.h |
 
-### MASCOTAS (PET) — 3 funciones (portadas 1, faltantes 2, entendidas sin port 0)
+### MASCOTAS (PET) — 3 funciones (portadas 1, faltantes 0, entendidas sin port 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x5bd10 | 0x6bd10 | `deletePet` | FALTANTE | — |
+| 0x5bd10 | 0x6bd10 | `deletePet` | ENTENDIDO | contract_pets §1 (u243: pet = pets[idx] (array *(0x79c70) = 0x11c474, idx<<2); cPtO 0x60d10 x2 de pet[+0x92]/[+0x94] (coords) + removeUnitPosition 0x23598(*(0x79420) = 0x116508 fieldMap, x, y, 0) + freePet 0x46d64(pet) + pets[idx] = 0; caller ÚNICO updateSkillBuff 0x57dd8 bl @0x57e1c) |
 | 0x5b87c | 0x6b87c | `initAllPet` | PORTADA | combat.c, combat.h, main.c |
-| 0x5ba94 | 0x6ba94 | `updateAllPet` | FALTANTE | — |
+| 0x5ba94 | 0x6ba94 | `updateAllPet` | ENTENDIDO | contract_pets §1 (u243: loop sobre N pets del array *(0x796d8) = 0x11c941 (stride 0x18, límite base+0x18); si pet!=0: *(u16*)(pet+0xac) += 1 (u16 wrap); si > 0x752f?? NO — el umbral r4 = *(pool 0x796d0) = literal 0x752f cargado del pool @0x5bac8 como VALOR 0x752f?? ver §1: pool word 0x752f es el string "KEY_STR_2938"... trazado §1 manda) |
 
-### DUNGEONS ESPECIALES — 8 funciones (portadas 2, faltantes 6, entendidas sin port 0)
+### DUNGEONS ESPECIALES — 8 funciones (portadas 2, faltantes 0, entendidas sin port 6)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x49fbc | 0x59fbc | `checkFreePowerDungeon` | PORTADA | ingamemenu.h |
 | 0x49f5c | 0x59f5c | `checkNewFreePowerDungeon` | PORTADA | zone.h |
-| 0x403c4 | 0x503c4 | `drawPowerDungeonMenu` | FALTANTE | — |
-| 0x40254 | 0x50254 | `drawSetDungeonMenu` | FALTANTE | — |
-| 0x261dc | 0x361dc | `freePigDungeonInfo` | FALTANTE | — |
-| 0x4000c | 0x5000c | `powerDungeonMenuTouch` | FALTANTE | — |
-| 0x49fd8 | 0x59fd8 | `saveUseFreePowerDungeon` | FALTANTE | — |
-| 0x400e0 | 0x500e0 | `setDungeonMenuTouch` | FALTANTE | — |
+| 0x403c4 | 0x503c4 | `drawPowerDungeonMenu` | ENTENDIDO | contract_map §7.16.4 (u247: gemelo de drawSetDungeonMenu; título "KEY_STR_242"@0x766f2, cuerpo "KEY_STR_58"@0x766fe, pie "KEY_STR_59"@0x76709, drawGameUIWidthBox width 0xc8; mismas 2 líneas sprintf con *(s8)0x10ea3d/0x10ea3c sobre tmpBuffer 0x10675c; caller gameMenuPaint bl @0x42f84) |
+| 0x40254 | 0x50254 | `drawSetDungeonMenu` | ENTENDIDO | contract_map §7.16.3 (u247: drawDarkBackground 0x401b4, caja 0x61670(CX-0x8c,CY-0x78,0x118,0xf0), título "KEY_STR_2046"@0x766c0, cuerpo "KEY_STR_2047"@0x766cd, sprintf KEY_STR_60 + *(s8)0x10ea3d y "%s: %d"+KEY_STR_1540 0xff404 + *(s8)0x10ea3c sobre tmpBuffer 0x10675c, pie "KEY_STR_2048"@0x766e5, drawCancelButton; caller gameMenuPaint bl @0x4309e) |
+| 0x261dc | 0x361dc | `freePigDungeonInfo` | ENTENDIDO | contract_map §7.10 (u246: restaura mapId *(u16)0x110efc = *(u16)0x10fdb8, pos héroe +0x92/+0x94 desde 0x10fdb6/0x10fdb4, setUnitStatus 0x58df0, pigMapStatus 0x110a16 = 0, questData 0x110dae[0x14a] = 0, lastAskedQuest 0x110af4 = 0xa5, removeQuestReceiveData 0x46ca4(0), endEvenPlayTime 0x261c8 (OMITIDA red), setGameStatusGameMenu 0x29e14(0), setGamePlayStatus 0x22850(2), closeUI 0x4a8c4(0); callers gameMenuPaint bl @0x42180 + bl @0x43274) |
+| 0x4000c | 0x5000c | `powerDungeonMenuTouch` | ENTENDIDO | contract_map §7.16.1 (u247: readyTouchPress 0x22d60 gate; OK rect (CX-0x64,CY+0x4b,0xc8,0x23) via closePointToRect 0x22fac → setPopupInfo 0x2b334(0,-1,"KEY_STR_61/62/63",0x13FA51,-1,4) según *(s8)0x10ea3d/0x10ea3c; cerrar rect (*(0x1ec190)-0x1f,0,0x1f,0x1f) → setGamePlayStatus 0x22850(2), 0x4a8c4(1), play 0x58a20(0x1b,0); caller gameMenuPaint bl @0x42f94) |
+| 0x49fd8 | 0x59fd8 | `saveUseFreePowerDungeon` | ENTENDIDO | contract_map §7.16.5 (u247: getCurrentTime 0x47d28 resultado NO usado (quirk u117); copia 12 B questData 0x110dae (GOT 0x7949c) → m_stFreeTicket 0x11bbb0 (GOT 0x799e4) [0..2], flag [3]=0, saveJoypad2File 0x49d3c; callers gameMenuPaint bl @0x42fc6 + bl @0x430e2) |
+| 0x400e0 | 0x500e0 | `setDungeonMenuTouch` | ENTENDIDO | contract_map §7.16.2 (u247: GEMELA byte-a-byte de powerDungeonMenuTouch, mismos slots/strings/cierre, solo literales de pool distintos; caller gameMenuPaint bl @0x430ae) |
 
 ### CARGA/GESTION IMAGENES — 5 funciones (portadas 3, faltantes 2, entendidas sin port 0)
 
@@ -1111,11 +1111,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 |---|---|---|---|---|
 | 0x601d4 | 0x701d4 | `createChangePaletteImage` | PORTADA | atlas.c, rayapp.c |
 | 0x60280 | 0x70280 | `createImage` | PORTADA | boot.c, rayapp.c, selecthero.c … |
-| 0x60398 | 0x70398 | `freeOpenImgs` | FALTANTE | — |
-| 0x60454 | 0x70454 | `freePlayingImgs` | FALTANTE | — |
+| 0x60398 | 0x70398 | `freeOpenImgs` | ENTENDIDO | contract_hud §15 (u245: GL_DestroyTexture 0x6cc84 sobre 7 imgs del array 0x11c798 (slot 0x79664) + contador *(0x10670c)=0 (slot 0x79458, reutilización quirk de u239); callers initFunction 0x225b0 bl @0x228b4/@0x228dc) |
+| 0x60454 | 0x70454 | `freePlayingImgs` | ENTENDIDO | contract_hud §15 (u245: GL_DestroyTexture sobre 37 imgs de gamePlayingImg 0x11c670 (slot 0x792d4) + *(0x10670c)=0; caller ÚNICO bl @0x606ba región carga/changeMap) |
 | 0x6066c | 0x7066c | `freeTmpImgs` | PORTADA | boot.c |
 
-### RENDER GL/GRP (middleware) — 138 funciones (portadas 38, faltantes 0, entendidas sin port 0)
+### RENDER GL/GRP (middleware) — 138 funciones (portadas 38, faltantes 0, entendidas sin port 0, otras 100)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1258,7 +1258,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1aea8 | 0x2aea8 | `glVertexPointer` | no aplica | — |
 | 0x1ade8 | 0x2ade8 | `glViewport` | no aplica | — |
 
-### PUENTE JNI/ANDROID — 50 funciones (portadas 2, faltantes 0, entendidas sin port 0)
+### PUENTE JNI/ANDROID — 50 funciones (portadas 2, faltantes 0, entendidas sin port 0, otras 48)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1313,7 +1313,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1b3ba | 0x2b3ba | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkTouchPress` | no aplica | — |
 | 0x1b3c6 | 0x2b3c6 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkTouchRelease` | no aplica | — |
 
-### FORMATOS/MIDDLEWARE — 31 funciones (portadas 7, faltantes 0, entendidas sin port 0)
+### FORMATOS/MIDDLEWARE — 31 funciones (portadas 7, faltantes 0, entendidas sin port 0, otras 24)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1349,7 +1349,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6bd8c | 0x7bd8c | `UTIL_IntToByte` | PORTADA (u123: save.c save_util_int_to_byte, ya usada por u113-u122; BE32; deja r0 intacto = retorna el valor escrito) | save.c |
 | 0x6bdaa | 0x7bdaa | `UTIL_ShortToByte` | PORTADA (u123: save.c save_util_short_to_byte; BE16 @0x6bdac/0x6bdb0; usada por save_append_send_gift 0x1f01c) | save.c |
 
-### LIBC/COMPILADOR — 124 funciones (portadas 29, faltantes 0, entendidas sin port 0)
+### LIBC/COMPILADOR — 124 funciones (portadas 29, faltantes 0, entendidas sin port 0, otras 95)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1478,7 +1478,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1ad94 | 0x2ad94 | `time` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
 | 0x6bace | 0x7bace | `urand` | PORTADA | rng.c, rng.h |
 
-### PLATAFORMA/PANTALLA — 12 funciones (portadas 5, faltantes 0, entendidas sin port 0)
+### PLATAFORMA/PANTALLA — 12 funciones (portadas 5, faltantes 0, entendidas sin port 0, otras 7)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1495,7 +1495,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x691a4 | 0x791a4 | `setTouchPhone` | no aplica | — |
 | 0x691c8 | 0x791c8 | `setViewType` | no aplica | — |
 
-### UTIL/LOCALIZACION — 35 funciones (portadas 12, faltantes 0, entendidas sin port 0)
+### UTIL/LOCALIZACION — 35 funciones (portadas 12, faltantes 0, entendidas sin port 0, otras 23)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1535,7 +1535,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6bcd6 | 0x7bcd6 | `sortArray` | PORTADA | quest.c, quest.h |
 | 0x6bdb4 | 0x7bdb4 | `writeByte` | no aplica | — |
 
-### RED/CASH-OMITIDA (decision Ansmoun) — 165 funciones (portadas 0, faltantes 0, entendidas sin port 0)
+### RED/CASH-OMITIDA (decision Ansmoun) — 165 funciones (portadas 0, faltantes 0, entendidas sin port 0, otras 165)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|

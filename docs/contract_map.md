@@ -56,6 +56,7 @@ Literal pools verificados: 0x35e70–0x35ebc, 0x36158–0x361a4 (loadMap),
 
 | Offset | Contenido |
 |---|---|
+| `+0x00` | self-ptr: apunta al PROPIO board (lo escribe `newGameMapTile` @0x232f4; por eso los setters que derivan `*(board+0)` caen de vuelta en el struct, ver §7.6) |
 | `+0x04` | imagen1 (atlas `resultimage_VV`) — `loadTile` hace `createImage(param_1+1, ...)` |
 | `+0x08` | imagen2 (atlas `resultimage_id2`) — `createImage(param_1+2, ...)` |
 | `+0x0C` | byte id de formato (4) |
@@ -383,8 +384,506 @@ cOtP), `warp_gate = 0`, `setGamePlayStatus(2) @0x22850`,
 en la ruta checkAndDo (sin portear); Port: `zone_warp_gate` expuesto en
 zone.c, sin cablear aun en el demo.
 
+### 7.6 Ciclo de vida del board: newGameMapTile / newGameMap / clearMapTile (u203, 2026-12-15 sesión 2)
+
+Board = `fieldMap`, struct @ELF 0x116508 (puntero en los slots GOT 0x7941c y
+0x79420, R_ARM_RELATIVE → 0x116508 ambos; ver contract_combate §globals).
+Los offsets citados abajo son campos de ese struct (tabla §3).
+
+- **newGameMapTile 0x232f4..0x232fe** (12 B): `*(u32*)tile = world;
+  tile[+4] = 0; tile[+8] = 0`. Caller ÚNICO (barrido BL): `newGameMap`
+  @0x23554.
+- **newGameMap 0x23510..0x23558** (r0 = board): pone a 0 las 9 halfwords
+  +0x5192/+0x5194/+0x5196/+0x5198/+0x519a/+0x519c/+0x519e (cámara X,
+  ldrsh @0x2359a en removeUnitPosition)/+0x51a0 (cámara Y)/+0x51a2 (pools
+  @0x2355c..0x23584, literales de struct NO slots), el byte +0x51a6 (flag
+  "redibujar fondo", pool @0x23588) y las 4 words +0x5368 (count de
+  eventos)/+0x536c/+0x5370 (tail)/+0x5374 (match_count) (pools
+  @0x2358c..0x23594; nombres según contract_events §6.5). Cierra con
+  `newGameMapTile(board, board)` @0x23554 — QUIRK: el campo +0x00 del board
+  queda apuntando al PROPIO board y +0x04/+0x08 (handles de atlas
+  imagen1/imagen2) a 0. Caller ÚNICO (barrido BL): `updateLoad` @0x22bd4
+  (arg = `*(r4 + 0xfffff56c)` con base GOT r4 = 0x79eb4 → slot 0x79420 =
+  fieldMap).
+- **clearMapTile 0x23300..0x23350** (r0 = board):
+  1. `*(s16*)(*(board+0x00) + 0x515c) = -1` @0x2330a (literal 0x515c en
+     pool @0x23350 — offset de struct, NO slot): invalida el tileset
+     primario VV (§3). Gracias al self-ptr de +0x00, `*(board+0)` == board.
+  2. Libera los atlas imagen1 (board+0x04) e imagen2 (board+0x08) con
+     `GL_DestroyTexture 0x6cc84` + null (@0x23312-0x2331c y
+     @0x2331e-0x2332a; los mismos handles que crea loadTile §2).
+  3. `GRP_SetBufferEffect(0, 0, 0, 0, 0, 0, -1, -1, -1)` @0x23340
+     (r0..r3 = 0 @0x2332c-0x23334; stack: sp+0/sp+4 = 0, sp+8/0xc/0x10 = -1
+     @0x23336-0x2333a): reset del efecto de buffer de GRP.
+  4. `*(u32*)0x10670c = 0` @0x2334c (slot 0x79458 → 0x10670c,
+     R_ARM_RELATIVE): MISMA global que ponen a 0 `freeObject` @0x4734e,
+     `returnUnitToPool` @0x46dae, `freeCutSceneImage` @0x471f8,
+     `freeOpenImgs` @0x603b8 y `freePlayingImgs` @0x60478 (xref del slot
+     0x79458: 13 refs) — flag/contador de estado de objetos de escena;
+     papel exacto pendiente (§8).
+  - `GRP_SetBufferEffect` **0x69788..0x697b0** (INDEX/Ghidra 0x79788,
+    "no aplica" en SUBSISTEMAS): setter puro de 9 campos del record de
+    efecto `*(slot 0x79df4)` (R_ARM_RELATIVE, valor en reposo 0x1d6434 =
+    placeholder; lo inicializa `GRP_Init` @0x6995c en runtime): byte arg5
+    →+0x00 (ldrb @0x6978c), arg6 →+0x04 (@0x69796), arg7 →+0x08 (@0x6979e),
+    arg8 →+0x0c (@0x697a4), arg9 →+0x10 (@0x697aa), r0 →+0x14, r1 →+0x18,
+    r2 →+0x1c, r3 →+0x20 (@0x69794-0x697a2). Verificado con el cuerpo
+    completo 0x69788..0x697ae.
+  - Callers de clearMapTile (barrido BL, 3): `updateGamePlaying` paso 1
+    @0x557a0 (arg = `*(baseGOT − 0xa94)` = slot 0x79420 = fieldMap; §7.2),
+    `createFullMap` @0x39bba (arg = param_1 board — cierra la composición
+    del suelo §4) y `updateLoad` @0x22ca0 (arg = *(0x79420)).
+
+### 7.7 clearLocalBitmap 0x1b460 (u203)
+
+0x1b460..0x1b484 (0x25 B). Con r0 = referencia local JNI (jobject del
+bitmap):
+
+1. `vm = *(slot 0x1062d8)` @0x1b46a (literal 0xeae6c + pc; slot en .bss,
+   SIN reloc — lo escribe la inicialización JNI en runtime) y
+   `env = *(slot 0x791ec)` @0x1b46e (literal 0x5dd7c + pc; R_ARM_RELATIVE,
+   valor en reposo 0x202620 = placeholder).
+2. `vm->vtable[0x10](vm, env, 0)` blx @0x1b478 (r1 = env por VALOR) —
+   preámbulo común a TODA la familia JNI_* (43 refs al slot 0x1062d8:
+   JNI_CreateImage @0x1b492, JNI_CreateSubImage @0x1b53e,
+   JNI_GetResourceData @0x1bf05, getUTFSTR @0x1bde2, ...). El offset 0x10
+   es el de `AttachCurrentThreadAsDaemon` en JNIInvokeInterface, pero r1 =
+   env (no &env) no matchea la firma estándar y el objeto además guarda
+   datos en +0x04 (JNI_CreateImage lee `*(helper+4)` @0x1b4c4): es un
+   helper propio del motor. HIPÓTESIS funcional (contract_jni.md): ensure-
+   attach/validación de env; la secuencia de llamadas es 1:1 verificada,
+   la identidad del método queda PENDIENTE (§8).
+3. `env->vtable[0x5c](env, obj)` blx @0x1b482 = **DeleteLocalRef(env, obj)**
+   — offset 0x5c verificado idéntico en `setSecurityKey` (DeleteLocalRef
+   @0x1c7f4, SUBSISTEMAS).
+
+Papel: tras crear la textura GL desde un bitmap JNI, libera la referencia
+local del bitmap. Callers (barrido BL, 11): los 10 `checkAndCreate*` del
+paperdoll (Helmet @0x43700, Head @0x43900, Body @0x43afe, Sword @0x43d1e,
+Shield @0x43f5c, Armor @0x4417c, Righthand @0x44398, Lefthand @0x445d8,
+Boots @0x447fe, Etclayer @0x44a1c) y `GL_MakeTexture` @0x6ca28.
+
+### 7.8 checkGatePos 0x47364 (u204, 2026-12-15 sesión 2)
+
+0x47364..0x47482. r0 = unit (el héroe). Caller ÚNICO (barrido BL):
+`setAllUnitPosition` @0x4754e — secuencia ya citada en
+contract_unidades.md ("Luego checkGatePos(0x47364)(unitIndex[0])").
+
+1. Copia 16 B de la tabla de gate-ids u32 @ELF 0x7785c a sp+0x28
+   (base = literal 0x304d0 + pc → slot tabla @0x77840, +0x1c → 0x7785c;
+   ldm r3!,{r0,r4,r5} + ldr @0x47374-0x4737c). Entradas:
+   **{2, 3, 1, 0x07050301}** — las 3 válidas son ids de dirección; la 4ª
+   es basura de padding (ver QUIRK final).
+2. tx = cPtO 0x60d10(unit[+0x92]) → sp+0x1c @0x47388-0x4738e;
+   ty = cPtO(unit[+0x94]) → sp+0x18 @0x47394-0x4739c.
+3. board = *(slot 0x79420) (literal 0x3209c + pc @0x47380-0x47384) =
+   fieldMap 0x116508; hero = *(0x11181c) (slot 0x79318, literal 0x31f74 +
+   pc @0x473a0-0x473a4); type = (s8)hero[0].
+4. `checkPositionMoveO 0x23728(board, tx, ty, type, 1)` @0x473b8:
+   - si != 0: lee capa3[tx][ty] = `ldrsh [board + (tx*0x33 + ty + 0x196c)*2,
+     +2]` @0x473d0-0x473e4 (base efectiva +0x32DA = capa3, §3). Si
+     != 0xC8 → return (hero quieto). Si == 0xC8 (está SOBRE un tile de
+     portal) → paso 5.
+   - si == 0 (celda actual no transitable) → paso 5.
+5. Loop sobre las 3 direcciones (pares (s8 dx, s8 dy) @ELF **0x7d8d2** via
+   slot 0x7999c, indexados id*2 @0x473f2-0x473fa): id2 = (0,-1) ARRIBA,
+   id3 = (1,0) DERECHA, id1 = (-1,0) IZQUIERDA — en ese orden:
+   nx = tx+dx, ny = ty+dy @0x473ec-0x47404; descarta ny < 0 (bmi @0x47406),
+   nx < 0 (@0x47408-0x4740a), nx >= (s8)board[+0x5155]=w (@0x4740c-12),
+   ny >= (s8)board[+0x5156]=h (@0x47414-0x4741c);
+   `checkPositionMoveO(board, nx, ny, type, 1)` @0x47432 == 0 → descarta;
+   capa3[nx][ny] == 0xC8 (otro portal) → descarta (@0x4743a-0x47450).
+   ÉXITO @0x47452-0x47478: unit[+0x92] = cOtP 0x60d04(nx) (v*18+9, strh
+   @0x4745c); unit[+0x94] = cOtP(ny) @0x47468;
+   `setUnitDirection 0x58de8(unit, getMiniDirectionOld 0x60d9c(gateId))`
+   @0x4746c-0x47474 (getMiniDirectionOld = (s8)((id<<25)>>25), u197 —
+   este call-site ya figuraba en su fila de SUBSISTEMAS); return.
+   QUIRK: la 4ª entrada (0x07050301) indexaría 0x7d8d2 + 0x0E0A0602, fuera
+   del .so — inalcanzable mientras una de las 3 direcciones sea válida;
+   un héroe encerrado sin salida en las 3 crashearía el original.
+
+### 7.9 portalVisitCheck 0x47a04 (u204)
+
+0x47a04..0x47a40, sin args. Tabla de 9 portales @ELF **0xc3562**
+(9 records × 3 B: `[s8 mapId][b1][b2]`; volcado completo:
+(00,0f,1f) (09,10,20) (14,0c,08) (1c,1f,2b) (2f,06,1f) (35,1e,0e)
+(45,1f,2a) (58,29,06) (68,0d,10) → mapIds {0, 9, 20, 28, 47, 53, 69, 88,
+104}):
+
+```
+for i in 0..8:
+    si (s8)PORTALS[i].map (ldrsb [r3], r3 = *(slot 0x7955c) = 0xc3562,
+       r3 += 3 por iteración @0x47a3a)
+       == (s16)currentFieldMap 0x110efe (ldrsh *(slot 0x79324) @0x47a16;
+       globals.md u44):
+        visited[i] = 1  (array 9 bytes @0x1164fe via slot 0x79864, strb
+                         @0x47a2c)
+        *(u8*)(*(slot 0x79360)) = i  (byte @0x1164fd, strb @0x47a34)
+        return
+```
+
+Sin match → no hace nada (recorre los 9). Los campos b1/b2 de los records
+no se usan AQUÍ (HIPÓTESIS: coords del portal en el mapa destino; verificar
+con los handlers de runResult que la llaman). Callers (barrido BL, 3):
+`runResult` @0x266fe y @0x2676a (dos acciones del jump table,
+contract_events §5) y `gameMenuPaint` @0x43370.
+
+### 7.10 pushFootStep 0x2507c (u204)
+
+0x2507c..0x2515a. Sin args. Da el paso de avance al LÍDER (remove de la
+celda vieja + avance px/py + set en la celda nueva del grid de unidades).
+Caller ÚNICO (barrido BL): `runResult` @0x2677e — el MISMO handler que
+llama portalVisitCheck (@0x266fe/@0x2676a, §7.9).
+
+1. `leader = *(0x11181c)` (slot 0x79318); `dir = getRotateDirection
+   0x60dfe((s8)leader[+0x97], 4)` → sp+0x0c @0x2508c-0x25096 (facing del
+   líder; getRotateDirection PORTADA en move.c).
+2. `st = (s8)leader[+0x96]` @0x25098-0x2509e:
+   - st == 2: si `(u8)**(slot 0x794c8) > 0x7f` (byte @0x10ff6d, sin
+     nombre en globals.md) → `dir = getRotateDirection((s8)**(0x794c8), 4)`
+     @0x250b2 y dist = 0x24; si no dist = 0x12. En ambos:
+     `setUnitStatus 0x58df0(leader, 0)` @0x250be.
+   - st == 0xb: `setUnitStatus(leader, 0)` @0x250ce y dist = 0x24.
+   - resto: dist = 0x12 (0x12 = 18 px = 1 tile; 0x24 = 2 tiles, carrera).
+3. tx = cPtO 0x60d10(leader[+0x92]) → sp+0x14; ty = cPtO(leader[+0x94])
+   @0x250dc-0x250ec.
+4. `removeUnitPosition 0x23598(*(0x79420) = fieldMap, tx, ty, (s8)leader[0])`
+   @0x25100 — libera la celda vieja del grid (u203 §7.6: pone 0xff si
+   coincide el tipo).
+5. Avance con la tabla directionResult **0x7d8c0** (slot 0x79490, ya
+   documentada u158; pares (s8 dx, dy) indexados dir*2):
+   `leader[+0x92] = (u16)(px + dx*dist)` @0x25104-0x25124 (lsls/lsrs u16
+   explícito); `leader[+0x94] = py + dy*dist` @0x25126-0x25136.
+6. ntx = cPtO(leader[+0x92]), nty = cPtO(leader[+0x94]) @0x25138-0x25146;
+   `setUnitMapObjPosition 0x235d0(fieldMap, ntx, nty, (s8)leader[0], 1)`
+   @0x25154 (PORTADA, SUBSISTEMAS 0x235d0; u203: escribe type en
+   celda[+4] del grid si cond!=0 o celda libre).
+
+### 7.11 drawMapBox 0x392ec + drawMapBoard 0x3931c (u206, 2026-12-15 sesión 2)
+
+- **drawMapBox 0x392ec..0x39316** (r0=x, r1=y, r2=w, r3=h):
+  `GRP_SetColor 0x69228(0xfffe3)` @0x392f8 (pool @0x39318, literal) y
+  `GRP_FillBox 0x69370(x+0xb, y+0xb, w-0x16, h-0x16, 0, 0)` @0x39312 —
+  pinta el interior del recuadro dejando un margen de 11 px sin pintar
+  (el marco lo dibuja drawMapBoard encima).
+- **drawMapBoard 0x3931c..0x394ce** (r0=x, r1=y, r2=w, r3=h), trazado
+  completo, TODOS los rects verificados:
+  1. `GRP_SetColor(0)` @0x3932a; `GRP_SetAlpha 0x69230(0xd8)` @0x39330;
+     4 franjas translúcidas (alpha 216, re-set por franja):
+     FillBox(x, y+3, w, 0xc) @0x39346 · FillBox(x, y+h-0xf, w, 0xc)
+     @0x39362 · FillBox(x, y+0xf, 1, h-0x1e) @0x39382 ·
+     FillBox(x+w-1, y+0xf, 1, h-0x1e) @0x393a2.
+  2. Líneas de bisel superior (w-8 de ancho, x+4):
+     color 0x2d1f04 en y+0 @0x393c0 y en y+3 @0x393d0; color 0xa68b32 en
+     y+1 @0x393e6; color 0x48360d en y+2 @0x393fe (pools @0x394d0/d4/d8).
+  3. `GRP_SetFlipType 0x692a0(1)` @0x39404 y @0x39496 (flip vertical para
+     las esquinas inferiores).
+  4. Esquinas con la imagen `t[+0x18]`, t = *(slot 0x79cbc) → 0xd8f67
+     (tabla estática .data de handles de UI; handle +0x18 cargado en
+     runtime): DrawImageEX 0x69736(img, x-3, y-2, 0, 0, 0) @0x39422 ·
+     DrawImage 0x6964a(img, x+w-4, y-2, 0, 0) @0x39436 · tras flip:
+     DrawImageEX(img, x-3, y+h-6, 0, 0, 0) @0x394aa · DrawImage(img,
+     x+w-4, y+h-6, 0, 0) @0x394b8.
+  5. Bisel inferior (espejo del 2): 0x2d1f04 en y+h-1 @0x3944e y y+h-4
+     @0x39460; 0xa68b32 en y+h-3 @0x39478; 0x48360d en y+h-2 @0x39490.
+  6. Interior: `drawMapBox(x+1, y+0xf, w-2, h-0x1e)` @0x394c8 (tail).
+- Callers: drawMapBox → SOLO drawMapBoard @0x394c8 (barrido BL).
+  drawMapBoard → 0 callers BL; su dirección (+1) aparece como HANDLER en
+  una tabla estática de despacho de UI en .rodata ELF 0x4930..0x49bc
+  (records de 4 words {0x70012, aux, handler+1, id}: drawMapBox = id 0x30,
+  drawMapBoard = id 0x1c4, junto a handlers de forja —forgeCrystalCraftKey
+  0x3883d/id 0x18c, forgeCrystalCraftTouch 0x389c9/0x494, forgeMeltingKey
+  0x39131/0xcc, forgeMeltingTouch 0x391fd/0xf0— y GRP_SetFlipType+1/id 8).
+  El dispatcher que recorre esa tabla es FALTANTE (pendiente identificar;
+  probablemente el draw genérico de menús/ventanas). HIPÓTESIS: los ids
+  son tipos de ventana/popup.
+
+### 7.12 miniMapTouch 0x39bd4 + miniMapKey 0x39c78 (u207, 2026-12-15 sesión 2)
+
+Input del minimapa del menú in-game (el mapa a pantalla del popup).
+Caller único de AMBAS: `gameMenuPaint` @0x43302 (touch) y @0x43306 (key) —
+tail de gameMenuPaint (0x42088..0x43504); barrido BL con decod exacta.
+
+- **miniMapTouch 0x39bd4..0x39c58**:
+  1. `t = getTouchEvent 0x22e24` @0x39bd6; GOT r4 = 0x79eb4.
+     `readyTouchPress 0x22d60` @0x39be0: si t[+0x10] != 0 → return.
+  2. **Caja 1** @0x39c04: `isTouchInBox 0x22fac(tx, ty, CX-0x82, CY-0x82,
+     0x104, 0x104)` — CX = *(0x1ec188) via slot 0x79210 (r7=0 cuando
+     FALLA, se reusa como arg de play más abajo), CY = *(0x1ec184) via
+     slot 0x79214. HIT → normaliza el byte **0x10e999** (via slot
+     0x79774): `*(u8*)0x10e999 = ((s8)flag >= 2 || flag < 0) ? 1 : 0`
+     (idiom subs/subs/sbcs: 1 si (s8)flag>=2 o negativo, 0 si 0/1) —
+     clamp del estado del minimapa a {0,1}.
+  3. **Caja 2** (miss de la 1) @0x39c3a: `isTouchInBox(tx, ty,
+     SCRWIDTH-0x24, CY - SCRHEIGHT/2 + 4, 0x1f, 0x1f)` — SCRWIDTH =
+     *(0x1ec190) via slot 0x791f8; SCRHEIGHT = *(0x1ec18c) via slot
+     0x79200 (resuelto: word @0x79200 = 0x1ec18c); asrs #1 = mitad
+     inferior, +4. HIT → `setGamePlayStatus(2) 0x22850` @0x39c44 +
+     `play(0x1b, 0)` @0x39c4c + `*(u8*)0x10edf1 = 2` (via slot 0x7925c)
+     @0x39c56 → abre el menú in-game (misma global que la caja 2 del
+     touch Select, u126/u133; 0x10edf1 = selección de menú).
+
+- **miniMapKey 0x39c78..0x39d32**: gate @0x39c80: si
+  (u8)*(0x1066f8 via slot 0x79254) == 0 → return (draw_flag del popup de
+  eventos; sin popup no hay input). `k = *(int*)0x1066f4` (key global,
+  via slot 0x79258) @0x39c8a. Casos (k):
+  - **k == -3 o k == 0x34** → @0x39cb0: si (u8)**(slot 0x79770 →
+    0x10e9a0) > 0x7f → return; cur = (u8)**(slot 0x79768 → 0x10e9a1);
+    nuevo = cur - 1, pero si cur == 0 → max - 1 con max =
+    (u8)**(slot 0x7976c → 0x10e9a2); store en 0x10e9a1. Cursor atrás
+    con wrap.
+  - **k == 0x36** → @0x39cdc: mismo gate 0x10e9a0; cur = *(0x10e9a1);
+    max = (s8)**(0x10e9a2); avanza cur+1 SALVO cur == max-1 (se queda).
+    Cursor adelante, wrap implícito por el máximo.
+  - **k == -5 o k == 0x35** → @0x39d0a: flag = (s8)**(slot 0x79774 →
+    0x10e999); mismo idiom de la caja 1 del touch → clamp
+    *(u8*)0x10e999 = (flag != 0 con matiz: 1 si >=2 o <0, 0 si 0/1).
+  - **k == -0x10** → @0x39d1c: `setGameStatusGamePlaying(1) 0x4a8c4`
+    @0x39d1e + `setGamePlayStatus(2) 0x22850` @0x39d24 + `play(0x1c, 0)`
+    @0x39d2c → abrir el menú in-game por tecla (sonido distinto: 0x1c
+    vs 0x1b del touch).
+  Globals 0x10e999/0x10e9a0..a2 = área de menú in-game (globals.md M3
+  unidad 1; write ref: changeInGameMenu 0x3cbb0).
+
+### 7.13 warpGateKey 0x3aa68 + warpGateTouch 0x3abbc + drawWarpGate 0x407ec (u208, 2026-12-15 sesión 2)
+
+UI del warp-gate (viaje rápido por portales, 9 destinos; GRID 2 columnas
+× 5 franjas, sel = col*5 + fila, range 0..8 — fila 4 de col 1 = hueco).
+Comparte con miniMapKey el gate de popup *(u8*)0x1066f8 (slot 0x79254) y
+la key global *(int*)0x1066f4 (slot 0x79258). DATOS CLAVE (cruce con u204):
+- **Tabla de portales 0xc3562** (u204, 9 records × 3 B): record de
+  (fila, col) = offset (sel*3); byte 0 = (s8) mapId del portal.
+- **visited[] 0x1164fe** (u204, portalVisitCheck): visited[sel] = u8.
+
+- **warpGateKey 0x3aa68..0x3ab8e**: gate popup 0x1066f8 == 0 → return;
+  k = *(int*)0x1066f4. Casos:
+  - **k == 0x30 o -0x10** → @0x3aac8: setGameStatusGamePlaying(1)
+    0x4a8c4 + setGamePlayStatus(2) 0x22850 + play(0x1c, 0) (abrir/cerrar
+    el menú in-game, igual que miniMapKey -0x10).
+  - **k == 0x32** → @0x3aad8: si (s8)*(u8*)0x10ea3d (selector, slot
+    0x796fc) > 0 → selector--.
+  - **k == -2 o 0x38** → @0x3aae8: selector = min(selector+1, 9).
+  - **k == -4 o 0x36** → @0x3ab16: si (s8)selector <= 4 → selector += 5
+    (cambio de columna hacia abajo).
+  - **k == 0x34** → @0x3ab04: si (s8)selector > 4 → selector -= 5
+    (cambio de columna hacia arriba).
+  - **k == -5, 0x35 o 0x84** → @0x3ab2a CONFIRMAR: si (s8)selector > 8 →
+    return. mapId = (s8)*(0xc3562 + sel*3) (slot 0x7955c); si mapId ==
+    (s16)*(0x110efe) (currentFieldMap, slot 0x79324) →
+    setPopupInfo 0x2b334(0, -1, literal coreano 0x76469 "selecciona otro
+    lugar distinto al actual", color 0xfff9d7, [sp]=-1, [sp+4]=1) y
+    fin. Si no: si visited[sel] (tabla u8 @0x1164fe via slot 0x79864)
+    != 0 → setPopupInfo(0, -1, "KEY_STR_1900" @0x7645c, 0xfff9d7, -1,
+    [sp+4]=4) y fin; si no → SOLO play(0x1b, 0) (portal no visitado:
+    beep sin popup). Tras setPopupInfo: *(u8*)0x10ede0 (slot 0x79238)
+    = 0. QUIRK: en la rama "ya estás aquí" el KEY pasa el literal
+    coreano hardcodeado y el TOUCH pasa la clave de tabla KEY_STR_1901.
+    NOTA: r3 de setPopupInfo = literal de COLOR (patrón de 132 callers;
+    p.ej. 0x1d2c4 pasa 0xf03300).
+- **warpGateTouch 0x3abbc..0x3ad44**: t = getTouchEvent 0x22e24; sel
+  (0x10ea3d) y readyTouchPress 0x22d60 (t[0x10]!=0 → return). CX/CY =
+  *(0x1ec188)/(*(0x1ec184)) (slots 0x79210/0x79214). Botones 30×30:
+  isTouchInBox(tx,ty, CX-0x69, CY+0x6a, 0x1e, 0x1e) → si (s8)sel > 4,
+  sel -= 5 @0x3ac3c; isTouchInBox(tx,ty, CX+0x4b, CY+0x6a, 0x1e, 0x1e)
+  → si (s8)sel <= 4, sel += 5. Luego barrido de 5 FRANJAS (i = 0..4):
+  isTouchInBox(tx,ty, CX-0x78, CY-0x42+0x1f*i, 0xf0, 0x15) — hit:
+  *(u8*)0x10ea3e (slot 0x796f0) = 0; sel = i + 5*((s8)sel_old / 5)
+  (__divsi3 0x6e9b8 @0x3ac7c; conserva columna, cambia fila); si
+  (s8)sel <= 8: MISMA lógica confirmar que el key (mapId==current →
+  popup "KEY_STR_1901" @0x764b2 flag 1; visited → popup "KEY_STR_1900"
+  flag 4; sin visited → nada); luego *(u8*)0x10ede0 = 0 y play(0x1b, 0)
+  @0x3ace6. Miss de las 5 → caja X: isTouchInBox(tx,ty,
+  CX+SCRWIDTH/2-0x24, CY-SCRHEIGHT/2+4, 0x1f, 0x1f) (SCRWIDTH/HEIGHT =
+  slots 0x791f8/0x79200 → 0x1ec190/0x1ec18c) → setGamePlayStatus(2)
+  + play(0x1b, [sp+0x10]=res franja) + *(u8*)0x10edf1 = 2 @0x3ad40
+  (abrir menú in-game, igual que miniMapTouch caja 2).
+- **drawWarpGate 0x407ec..0x40b2c**: col = sel/5 (__divsi3 @0x40804),
+  fila = sel%5 (__aeabi_idivmod 0x6ea94 @0x4081a); base de columna =
+  0xc3562 + 15*col (5 records × 3 B). drawDarkBackground 0x401b4;
+  drawGameUIBox 0x61670(CX-0x8c, CY-0x7c, 0x118, 0x10e, 0, 2);
+  drawGameUIWidthBox 0x61964(CX-0x88, CY-0x78, 0x64, 0x11, [sp]=0x11);
+  GL_SetFontType 0x6c278(2) + drawThickString 0x61e82("KEY_STR_189"
+  @0x7672c, CX-0x55, CY-0x6e, 4) + GL_SetFontType(1). Bucle 5 franjas
+  (y = CY-0x47 + 0x1f*i, x = CX-0x78, 240×21): GRP_SetColor(0x233145) +
+  GRP_FillBox 0x69370 fondo; si fila i == fila sel → SetColor(0x4263a6)
+  + FillBox highlight. Celda (solo si sel_idx = i + 5*col <= 8):
+  - visited[sel_idx] == 0: GRP_DrawImage 0x6964a(*(0x11c670), CX-0x73,
+    y-2, 0, [sp]=0) (icono completo "???", objeto slot 0x792d4);
+    SetColor(fila sel ? 0xffc000 : 0x6a6a6a); GL_DrawString 0x6c414(
+    nombre directo, CX+0xa, y, 1).
+  - visited y mapId == currentFieldMap: SetColor(fila sel ? 0xffc000 :
+    0x298ad9); GRP_DrawSubImage 0x69618(0x11c670, CX-0x73, y-2, 0x10,
+    0x10, [sp]=*(obj+0xe8), [sp+0x10]=1) (marcador "estás aquí");
+    strcpy(buf *(0x7922c)→0x10675c, nombre) + GL_DrawString(buf, ...).
+  - visited y mapId != current: SetColor(0xffc000/0x298ad9); strcpy +
+    GL_DrawString. NOMBRE = *(0x796f8)→0xbad9f + 0x31*mapId (tabla de
+    nombres de mapa, 49 B/mapa — nueva: resolver origen, ver §8).
+  Tras el bucle: dots de columna — para i en 0..1: si i == col →
+  GRP_DrawSubImage(*(0x792bc)→0x11c7b4 +0x10, CX-8+10*i, CY+0x72, 6, 6,
+  [sp+4]=0, [sp+0x10]=1) (dot activo) si no mismo img con [sp+4]=6
+  (inactivo) @0x40a54; GRP_DrawImage(*(dotsobj+0x98), CX-0x5a, CY+0x75,
+  4, [sp]=1) y GRP_DrawImage(*(dotsobj+0x9c), CX+0x5a, CY+0x75, 4,
+  [sp]=1) @0x40a7a/@0x40a8c (etiquetas izq/der como imágenes del objeto
+  0x11c7b4).
+- Callers: 0 BL en los tres (barrido). HANDLERS de tablas estáticas
+  .rodata {handler+1, size, 0x70012, aux}: warpGateKey @0x4b98
+  (size 0x154), warpGateTouch @0x4bb8 (size 0x1c8), drawWarpGate @0x4ff8
+  (size 0x340) — mismo patrón de despacho UI que drawMapBox/drawMapBoard
+  (u206); dispatcher FALTANTE (ver §8, cerrado en u206).
+
+### 7.14 fieldKeyPressed 0x4f5b8 + clearMyField 0x58cd8 + closeRectBetweenRect 0x6ba94 + drawGameUIMapBox 0x61a98 (u209, 2026-12-15 sesión 2)
+
+- **fieldKeyPressed 0x4f5b8..0x4f732** (r0 = tecla k, r6 = retorno de
+  gate): `isAlert 0x4b30c` @0x4f5bc != 0 → return. Unit = *(0x11181c)
+  (slot 0x79318); si (s8)*(u8*)(unit+0x96) == 0xb → return (estado que
+  bloquea input). Casos (k):
+  - **k == 0x30** → @0x4f5e4: `useSlot 0x4f450((u8)*(u8*)0x10ea60 << 26
+    | 0x02000000)` — byte 0x10ea60 (slot 0x796c4) = selección de
+    quickslot; bit 25 = modificador. useSlot NO está portada (ver §8).
+  - **k == 0x2a** → @0x4f632: useSlot(byte << 26 | 0x01000000) (bit 24).
+  - **k == 0x23** → @0x4f642: useSlot(byte << 26 | 0x03000000) (bits
+    25+24).
+  - **k == 0x37** → @0x4f61e: useSlot((s8)((u8)byte << 2 >> 24)) —
+    pasa el campo de 2 bits alto del byte como VALOR (bits 6-7).
+  - **k == 0x39** → @0x4f62e: useSlot(9).
+  - **k == 0x31** → @0x4f5f0: *(u8*)0x10ea60 ^= 1 (toggle).
+  - **k == 0x33** → @0x4f5fe: stop 0x58b48 + stopVib 0x60ca0 +
+    play(0x1b, 0) + setGamePlayStatus(4) + changeInGameMenu 0x2cbb0
+    (0x17, 1) — abrir menú in-game (submenú 0x17).
+  - **k == -0x10** → @0x4f66e: stop + stopVib; si (s16)*(0x110efe)
+    (currentFieldMap, slot 0x79324) == 1 → return (mapa 1 no permite);
+    *(u8*)0x110a39 (slot 0x7938c) = 0xff; setUnitStatus 0x58df0(unit, 0)
+    @0x4f68e; *(u8*)0x110f02 (slot 0x79364) = 0; setGamePlayStatus(4) +
+    changeInGameMenu(0x1c, 1) + play(0x1c, 0).
+  - **k == -0xa** → @0x4f6b0: stop + stopVib + play(0x1c, 0) +
+    setGamePlayStatus(4) + changeInGameMenu(0x14, 1) + setPopupInfo
+    0x2b334(0, -1, "KEY_STR_1898" @0x76102, color 0xfff9d7, [sp]=-1,
+    [sp+4]=4) + *(u8*)0x10ede0 (slot 0x79238) = 0.
+  - **k == -5 o 0x35** → @0x4f652: flag = *(u8*)0x1066ea (slot
+    0x79b00); si 0 → return; flag = 0; `checkAndDo 0x4ea18` @0x4f660;
+    si != 0 → return; si no `warKeyFire 0x4796c` @0x4f66c.
+- **clearMyField 0x58cd8..0x58d1a** (r0 = unit): reset de campos del
+  "my field" del unit: *(u8*)(unit+0x96) = 4 (estado); *(u8*)(unit+0x98)
+  = 0xff; *(u32*)(unit+0xa0) = 0; *(s32*)(unit+0xa4) = -1 (strh -1 en
+  +0xa2, y +0xa0 = 0 32-bit); *(u64*)(unit+0xc0..0xc7) = 0; *(s8*)
+  (unit+0xc8) = -1; *(s16*)(unit+2) = -1; *(u8*)(unit+0xd8) = 0; handle
+  = *(s32*)(unit+0x1dc) (offset word 0xee<<1): si >= 0 →
+  `freeParticleObjectUsingIndex 0x67c10(handle)` @0x58d12; handle = -1.
+  Conexión partículas del unit.
+- **closeRectBetweenRect 0x6ba94..0x6bacd** (r0=x, r1=y, r2=w, r3=h,
+  [sp+0x10]=x2, [sp+0x14]=y2, [sp+0x18]=w2, [sp+0x1c]=h2): test AABB.
+  Si y > y2+h2 o y+h < y2 → return 0 (sin solape vertical); si no:
+  disjoint_h = (x > x2+w2) | (x+w < x2); return (u8)(!disjoint_h) —
+  1 si los rects SE SOLAPAN, 0 si no. (Nombre engañoso: no "cierra"
+  nada, es un test de intersección.)
+- **drawGameUIMapBox 0x61a98..0x61ae2** (r0=x, r1=y, r2=w, r3=h,
+  [sp+0x20]=alpha): GRP_SetColor 0x69228(0x2b2b2b) + GRP_SetAlpha
+  0x69230(alpha) + GRP_FillBox 0x69370(x, y, w, h, 0, 2); luego
+  SetColor(0xc6c6c6) + SetAlpha(alpha) + GRP_DrawBox 0x69468(x+1, y+1,
+  w-2, h-2, 0, 1) — caja de mapa del HUD: fondo oscuro + borde gris.
+- Callers: 0 BL en las cuatro (barrido). HANDLERS de tablas estáticas
+  .rodata {handler+1, size, 0x70012, aux}: fieldKeyPressed @0x6638
+  (size 0x17a), clearMyField @0x57c8 (0x48), drawGameUIMapBox @0x61b8
+  (0x88), closeRectBetweenRect @0x8ac8 (0x3a) — mismo patrón de despacho
+  UI que u206/u208.
+
 ## 8. Pendientes del subsistema mapa
 
+- [u209] `useSlot 0x4f450` (llamada por fieldKeyPressed con masks
+  bit24/25 + quickslot << 26): semántica exacta de sus argumentos y del
+  byte 0x10ea60 (selección de quickslot) — pertenece a QUICKSLOTS,
+  cruzar con su contract cuando se abra.
+
+### 7.15 checkMoreFieldSpawn 0x55204 (u210, 2026-12-15 sesión 2)
+
+Spawner del modo campo (unidades enemigas periódicas alrededor del
+líder + condición de VICTORIA). 0x514 B, trazado completo.
+
+Globales (slots resueltos): byte A = *(u8*)0x110a1f (slot 0x79398);
+cooldown = *(u8*)0x7d03b (slot 0x79bbc, writable); fieldSpawnId =
+(s8)*(u8*)0x110a1e (slot 0x79598); tabla de records de mapa 0x24 B =
+0xbe2d6 (slot 0x79508, indexada por currentFieldMap*0x24); gate ptr =
+*(0x111818) (slot 0x794c4, byte +1); tick = (s16)*(0x10fdc2) (slot
+0x79b94); X = (s16)*(0x10fdc0) (slot 0x79a80); tabla de spawn records
+0xE B = 0xb94e0 (slot 0x795a0); P4 = 0x10fdbc, P3 = 0x10fdbe, P5 =
+0x10fdba; units base = *(0x1119fc) stride 0x1E0 (slot 0x7935c); obj
+campo = *(0x110020) (slot 0x79984); countdown = (s16)*(0x10ff9a) (slot
+0x79988); dirTable = 0x7d8c0 (slot 0x798d8, u158); canvas = *(0x1ea100)
+(slot 0x79250).
+
+- **Entry 0x55204**: si (s8)byteA == -1 → main; si no → cooldown
+  @0x55218: si (s8)cooldown < 0 → return; cooldown = (u8)(cooldown+1);
+  si (s8)cooldown > 0x78 (120) → `putEvent 0x245dc(fieldMap *(0x79420),
+  2, 0xa, [sp]=0)` + byteA = 0xff + cooldown = 0xff; return.
+- **Main 0x5524e**: rec = base 0xbe2d6 + 0x24*currentFieldMap; si
+  (s16)rec[6]... ldrsh[r2 + 0x24*cfm] == 6 → PATH A @0x5526a; si no →
+  PATH B @0x5562e.
+- **PATH A (rec == 6)**: gate: si (s8)*(0x111818)[+1] != 0 → return.
+  Si (s16)*(0x10fdc2) (tick) != 0 → @0x55360 (tick++ y evalúa umbral).
+  Segundo gate: si (s16)*(0x79a80 ptr) <= 0 → @0x55360; si no, bucle de
+  unidades @0x55294: recorre array en *(0x11181c) desde base+0x140,
+  paso 4 B (punteros), hasta (s8)*(0x111818)[+2] unidades: unidad con
+  (s16)[+2] == 0x112 →
+  [+0x1c] += [+0x20]/0xa (regen), clamp a [+0x20]; luego
+  n = getRandom(3)+3 efectos @0x552d6: for: r0 = getRandom(fieldSpawnId
+  - 0xa); dir = (s8)dirTable[unit[0x97]*2] / (s8)[+1]; setDropItem
+  0x4e6ec(fieldMap, rand+0x300, unit[0x92]+0x5a*dirX,
+  unit[0x94]+0x5a*dirY, [sp]=1) (drop alrededor del líder); play(0x1f,
+  0). Tras el bloque: tick++ @0x55360; si (s16)tick <= 0x63 (99) →
+  return; si no continúa.
+- **Búsqueda de record 0x55376**: X = (s16)*(0x10fdc0); clave =
+  fieldSpawnId - 0xa; escanea records 0xE B en 0xb94e0 (hasta offset
+  0x1324 = 594 records): match si rec[0] == clave && rec[2] == X.
+  SIN MATCH → **VICTORIA** @0x556aa: setGameStatusGamePlaying(0x11)
+  0x4a8c4 + setPopupInfo 0x2b334(0, -1, "YOU WIN" @0x771cc, color
+  0xfff9d7, [sp]=-1, [sp+4]=1) + *(u16*)0x10fdc0 = (u16)*(0x10fdba) +
+  checkDefenseMode 0x53bb4. CON MATCH: *(0x10fdbe) = rec[0xc];
+  tick(0x10fdc2) = 0; *(0x10fdc0) = X+1; *(0x10fdbc) = 0x50;
+  play(0x18, 0). per-row: si rec[6]+rec[0xa] > 1 → (s8)fieldMap[0x5238]
+  / (rec[6]+rec[0xa]) (__divsi3; fieldMap + 0x5238 = contador de spawns
+  del mapa), si no 0.
+- **PATH A bucle de spawn 0x55412..0x554ce**: para i = 0..
+  (s8)fieldMap[0x5238], j = 0x5242-área step 0xa: t =
+  (s16)fieldMap[j+0x5242]; si 0 → next; si per-row > 0 y i % per-row !=
+  0 (__aeabi_idivmod) → next; si t == 1: si rec[4] > 0 → unit =
+  addNewUnit 0x46df8(rec[8]), rec[4]--; si t != 1: si rec[6] > 0 →
+  unit = addNewUnit(rec[4]), rec[6]-- (ojo: rec[6] es el campo tipo==6
+  del gate — ver QUIRK); si unit: dropUnit 0x238cc(fieldMap,
+  fieldMap[j+0x523a], fieldMap[j+0x523c], (s8)unit[0], [sp]=1) +
+  setUnitStatus 0x58df0(unit, 0xa) + fieldMap[j+0x5240] = (s8)unit[0].
+- **PATH B (rec != 6)** @0x5562e: [sp+0x1c] = fieldMap ptr; bucle i =
+  0..(s8)fieldMap[0x5238], j step 0xa @0x55524: t =
+  (s16)fieldMap[j+0x5242]; si 0 → next; cnt = (s16)fieldMap[j+0x523e];
+  si cnt < 0 → timeout @0x555ea; si --cnt != 0 → store y next; al llegar
+  a 0: si t == 1 → unit = addNewUnit((s16)[0xbe2d6 + 2*(0x12*
+  getRandom((s16)currentFieldMap) + getRandom + 1)]) (tipo aleatorio del
+  bloque del mapa); si no → unit = addNewUnit((s16)rec[6]); fieldMap
+  [j+0x5242] = 0; si unit: dropUnit(fieldMap, fieldMap[j+0x523a],
+  fieldMap[j+0x523c], (s8)unit[0], 1) + setUnitStatus(unit, 0xa) +
+  fieldMap[j+0x5240] = (s8)unit[0]. TIMEOUT @0x555ea: id =
+  (s16)fieldMap[j+0x5240]; si >= 0: u = *(0x1119fc) + 0x1E0*id; si
+  (s8)u[0x96] == 4 → fieldMap[j+0x5240] = rec[0x14] (re-armar).
+  QUIRK (trazado): en PATH B los slots [sp+0xc]/[sp+0x10] conservan los
+  valores de la ENTRY (base 0xbe2d6 y ptr 0x110efe) — así los reads
+  (s16)currentFieldMap*0x24 + 0xbe2d6 = rec[0x14] cuadran; no hay
+  reinicialización en PATH B.
+- **Tail común 0x5564a**: obj = *(0x110020); si *(u32)obj == 0 →
+  return; d = closeUnitBetween 0x47b52(obj, *(0x11181c) primera unidad);
+  si d <= 9999 → countdown(0x10ff9a)--; si countdown < 0 →
+  r = *(0x1ea100) % rec[2] (__aeabi_idivmod); spawnMonster 0x4926c(obj,
+  rec[2], (s8)(r+3)) @0x556a0; countdown = 0xb4 (180).
+
+
+- [u208] Origen de la tabla de NOMBRES de mapas *(0x796f8) → 0xbad9f
+  (49 B/mapa; primer campo = nombre; 0x31*mapId indexa). Puede venir de
+  .rodata con records de 49 B (long. fija) — verificar layout completo.
+- [u203] Papel exacto del global 0x10670c (la ponen a 0 clearMapTile
+  @0x2334c y todas las rutas free* de objetos; 13 refs al slot 0x79458).
+- [CERRADO u217] Identidad del método vtable+0x10 del helper JNI
+  *(0x1062d8): es AttachCurrentThreadAsDaemon(vm, &g202620, 0) — r1 es
+  &g202620 (dirección del caché del JNIEnv, slot 0x791ec), NO env por
+  valor; matchea la firma estándar (contract_events §17.1). Corrige la
+  lectura de §7.7.
 - [CERRADO 6.3] Casos especiales de `drawMapObject`: portados con golden
   de traza (quedan abiertos los PNG de overlays, ver 6.4).
 - Port C de cámara/ventana (`drawMap` con viewport +0x5178..+0x518C).
@@ -406,3 +905,176 @@ Identificación visual de los mapas (evidencia `docs/evidencia/map_*_full.png`):
 map 0 = pueblo/campo (casas, pozo, farolas, árboles); map 1 = plaza con
 fuente, estatuas, farolas, edificios y cofres; map 3 = INTERIOR (escritorio,
 estantería con libros, sofá azul, suelo de tablones).
+
+## 7.10 freePigDungeonInfo() — u246 (CERRADO trazado 1:1, sin port)
+
+dynsym #710 (0x261dd, 144 B). Reset del estado de mapa al salir de un
+pig-dungeon. Anchor GOT 0x79eb4. Callers (blsweep): gameMenuPaint
+0x420b8 bl @0x42180 (seguido de bl 0x4349c @0x42184) + bl @0x43274.
+
+```
+*(u16*)(0x10fdb8) = *(u16*)(0x110efc + 0x92)?? — @0x261ec/f0:
+    r2 = *(u16*)(slot 0x79530 → 0x10fdb8); strh a (slot 0x79328 →
+    0x110efc nextFieldMap): *(u16*)nextFieldMap = *(u16*)0x10fdb8
+    (restaura el mapId guardado);
+hero = *(0x79318) = 0x11181c (unitIndex base? — el puntero del héroe);
+*(u16*)(hero + 0x92) = *(u16*)(slot 0x79534 → 0x10fdb6);   @0x26200-02
+*(u16*)(hero + 0x94) = *(u16*)(slot 0x79538 → 0x10fdb4);   @0x2620c-0e
+setUnitStatus 0x58df0(hero)                                 @0x26210
+*(u16*)(slot 0x7953c → 0x110a16 pigMapStatus) = 0;          @0x2621a
+*(u16*)(slot 0x7949c → 0x110dae + 0x14a (0xa5*2)) = 0;      @0x26224
+   (questData[0x14a] = 0 — cf. contract_unidades:179)
+*(u16*)(slot 0x7937c → 0x110af4 lastAskedQuest) = 0xa5;     @0x2622a
+removeQuestReceiveData 0x46ca4(0);                          @0x2622c
+endEvenPlayTime 0x261c8();                                  @0x26230 (OMITIDA red)
+setGameStatusGameMenu 0x29e14(0);                           @0x26236
+setGamePlayStatus 0x22850(2);                               @0x2623c
+closeUI 0x4a8c4(0);                                         @0x26242
+```
+
+Patrón idéntico al reset de pueblo (contract_unidades:179, type 5/2/6):
+pigMapStatus = 0, questData[0x14a] = 0, lastAskedQuest = 0xa5,
+removeQuestReceiveData + a 0xa5?? — OJO: aquí lastAskedQuest = 0xa5 y
+removeQuestReceiveData(0) (en el pueblo era = 0xa5 + remove(0xa5));
+diferencia anotada.
+
+## 7.16 MENÚS DE MAZMORRA (Power/Set) + saveUseFreePowerDungeon — u247 (CERRADO trazado 1:1, sin port)
+
+Cinco funciones FALTANTES de DUNGEONS ESPECIALES trazadas (2026-12-15
+sesión 2). Anchor GOT 0x79eb4 en todas. Fuente: trazado capstone propio
+(trace.py/blsweep.py) + pseudocódigo del admin (pseudocode_pdc.txt
+95336-95868) para resolver literales de string (mi primera aritmética
+pc+lit dio direcciones de .text por acarreo perdido: 0x4005e+0x36641 =
+0x7669F "KEY_STR_61", NO 0x3C69F — corrección verificada leyendo cstr).
+
+### 7.16.1 powerDungeonMenuTouch 0x4000c (212 B, 0x4000c..0x400e0)
+
+Caller ÚNICO: gameMenuPaint bl @0x42f94 (blsweep).
+
+```
+getTouchEvent 0x22e24 → r5 (struct touch {x,y} @+0/+4)
+readyTouchPress 0x22d60 → r6:
+    r3 = *(GOT 0x7932c) = 0x1066d0 (struct touch/cursor);
+    return (*(u8)(0x1066d0+0x10) != 0) ? 1 : 0   (subs/sbcs @0x22d68-6c)
+if (r6 != 0) return;                       @0x4001e-20 (pulsación en curso)
+// Botón OK: rect (CX-0x64, CY+0x4b, 0xc8, 0x23)
+r0 = touch.x; r1 = touch.y;
+r2 = *(u32*)(*(GOT 0x79210)) - 0x64;       // *(0x1ec188) CX  @0x4002c-30
+r3 = *(u32*)(*(GOT 0x79214)) + 0x4b;       // *(0x1ec184) CY  @0x40032-3a
+sp[0] = 0xc8; sp[4] = 0x23;
+closePointToRect 0x22fac(x, y, CX-0x64, CY+0x4b, 0xc8, 0x23) @0x4003e
+r7 = ret;
+if (r7 != 0) {                             @0x40042-44
+    // popup de texto según el origen del menú (ldrsb — QUIRK signo)
+    if (*(s8)0x10ea3d > 0)      key = "KEY_STR_61" @0x7669f;  (GOT 0x796fc)
+    else if (*(s8)0x10ea3c > 0) key = "KEY_STR_62" @0x766aa;  (GOT 0x79738)
+    else                        key = "KEY_STR_63" @0x766b5;
+    sp[0] = -1 (rsbs 1); sp[4] = 4;
+    setPopupInfo 0x2b334(0, -1, key, 0x13FA51, -1, 4)   @0x4007a
+} else {                                   @0x40086
+    // Botón cerrar: rect (SCRW-0x1f, 0, 0x1f, 0x1f) — esquina sup. dcha
+    ldm r5!, {r0, r1};                     // touch.x, touch.y
+    r2 = *(u32*)(*(GOT 0x791f8)) - 0x1f;   // *(0x1ec190) @0x4008a-94
+    sp[0] = 0x1f; sp[4] = 0x1f; r3 = r7 (== 0 aquí — QUIRK: y del rect
+    = 0 reciclada del fallo del primer closePointToRect, no touch.y);
+    closePointToRect(x, y, *(0x1ec190)-0x1f, 0, 0x1f, 0x1f) @0x40098
+    if (ret != 0) {                        @0x4009c-9e
+        setGamePlayStatus 0x22850(2);      @0x400a2
+        setGameStatusGamePlaying 0x4a8c4(1);  @0x400a8 (Ghidra lo llama
+            así; u246 lo catalogó closeUI — MISMA 0x4a8c4, alias anotado)
+        play 0x58a20(0x1b, r7=0);          @0x400b0
+    }
+}
+```
+
+setPopupInfo 0x2b334 (104 B, trazado completo): base = *(GOT 0x795d4) =
+0x10edd8 (struct popup en bss); *(base) = arg1 (-1); si arg0 != 0 y
+strlen(arg0) <= 0x80 → strcpy(base+4, arg0) [PLT strlen 0x1acf8, strcpy
+0x1ad28]; *(base+0x84) = arg3 (0x13FA51 — puntero/flag de contexto,
+fuera de PT_LOAD leído en runtime); si arg2 != 0 y strlen <= 0x200 →
+strcpy(base+0x88, arg2); *(u16)(base+0x288) = (u16)sp[0]; cierra con
+setGameStatusGameMenu 0x29e14(sp[1]). Aquí arg0 = 0 (r6 = 0 de
+readyTouchPress reciclado) → sin primer string. Los "KEY_STR_6x" son
+claves de localización: HIPÓTESIS (no verificada con datos) que
+0x10ea3d/0x10ea3c son flags de qué entrada del menú in-game abrió este
+popup (nombradas inGameMenuSelectIdx2/Idx3 por Ghidra).
+
+### 7.16.2 setDungeonMenuTouch 0x400e0 (212 B, 0x400e0..0x401b4)
+
+GEMELA de powerDungeonMenuTouch: mismo anchor 0x79eb4 (pool 0x39dc0),
+mismas globals, mismos strings 0x7669f/0x766aa/0x766b5, mismo cierre
+(setGamePlayStatus(2), 0x4a8c4(1), play(0x1b,0)). Difieren SOLO en los
+literales de pool (0x3656d/0x36564/0x3655b vs 0x36641/0x36638/0x3662f,
+mismo destino por distinto pc base). Caller ÚNICO: gameMenuPaint
+bl @0x430ae. Duplicación código-compilada (no factorizada), anotada.
+
+### 7.16.3 drawSetDungeonMenu 0x40254 (368 B, 0x40254..0x403c4)
+
+Caller ÚNICO: gameMenuPaint bl @0x4309e. Trazado propio 0x40254..0x40330
+verificado instrucción a instrucción; cola (0x40330..0x403c4) contrastada
+con pseudocódigo 95595-95724.
+
+```
+drawDarkBackground 0x401b4();                     (dynsym, 160 B)
+CX = *(u32*)(*(GOT 0x79210)) = *(0x1ec188); CY = *(0x1ec184); @0x40264-76
+drawGameUIBox 0x61670(CX-0x8c, CY-0x78, 0x118, 0xf0, 0, 0);  @0x40282
+GRP_SetColor 0x69228(0xded7de);                   @0x40288
+GL_SetFontType 0x6c278(3);
+GL_DrawString 0x6c414("KEY_STR_2046"@0x766c0, 0, CY-0x6e, 1); @0x4029e
+GL_SetFontType(1);
+drawSimpleText 0x622ac("KEY_STR_2047"@0x766cd, CX-0x6e, CY-0x50, 0xdc, 0, 2);
+GRP_SetColor(0xaaaaaa); GL_SetFontType(2);
+GRP_DrawBox 0x69468(CX-0x6e, CY+0xf, 0xdc, 0x32, 0, 2);
+GRP_SetColor(0xc9ab76);
+fmt = getLocalizedString 0x1cc74("KEY_STR_60"@0x766da);      (dynsym 312 B)
+tmp = *(GOT 0x7922c) = 0x10675c (tmpBuffer);
+sprintf blx 0x1ad34(tmp, fmt, (s8)*0x10ea3d);     ldrsb — QUIRK signo
+GL_DrawString(tmp, 0, CY+0x14, 1);                @0x40314
+getLocalizedString(*(GOT 0x792fc) + 0x8a57);      // 0xf69ad+0x8a57 =
+    0xff404 "KEY_STR_1540" (offset FIJO sobre tabla ITEM_NAME 0xf69ad)
+sprintf blx 0x1ad34(tmp, "%s: %d"@0x75e46, esa, (s8)*0x10ea3c);
+GL_DrawString(tmp, 0, CY+0x28, 1);
+drawGameUIWidthBox 0x61964(CX, CY+0x4b, 0xf0, 1, sp[0]=0xf);
+GRP_SetColor(0xded7de); GL_SetFontType(3);
+GL_DrawString("KEY_STR_2048"@0x766e5, 0, CY+0x50, 1);
+GL_SetFontType(2); drawCancelButton 0x60bdc();
+```
+
+### 7.16.4 drawPowerDungeonMenu 0x403c4 (368 B, 0x403c4..0x40534)
+
+Caller ÚNICO: gameMenuPaint bl @0x42f84. Mismo esqueleto que
+drawSetDungeonMenu; diferencias verificadas (pseudocódigo 95730-95864 +
+strings leídos): título "KEY_STR_242"@0x766f2 (no 2046); cuerpo
+"KEY_STR_58"@0x766fe (no 2047); drawGameUIWidthBox width 0xc8 (no 0xf0);
+pie "KEY_STR_59"@0x76709 (no 2048). Idéntico: cajas, colores, ambas
+líneas sprintf (KEY_STR_60 + *(s8)0x10ea3d, "%s: %d" + KEY_STR_1540 +
+*(s8)0x10ea3c), drawCancelButton.
+
+### 7.16.5 saveUseFreePowerDungeon 0x49fd8 (48 B, 0x49fd8..0x4a008)
+
+Callers (blsweep): gameMenuPaint bl @0x42fc6 + bl @0x430e2 (2 puntos, la
+función se llama tras pulsar OK en cada uno de los dos menús — HIPÓTESIS
+de emparejamiento con los touch, no verificada con flujo).
+
+```
+getCurrentTime 0x47d28();                     @0x49fda (dynsym, 80 B;
+    llena *(GOT 0x794a0) = 0x10fff0 {y+1900, m, d, h, min} — resultado
+    NO usado aquí: QUIRK compartido con loadJoypadFromFile u117)
+r2 = *(GOT 0x7949c) = 0x110dae (questData);
+r3 = *(GOT 0x799e4) = 0x11bbb0 (m_stFreeTicket {anio, mes, dia, flag},
+    struct fecha persistida en joypadData — u117);
+r3[0] = r2[0]; r3[1] = r2[1]; r3[2] = r2[2];  @0x49fea-f4 (copia 12 B
+    questData → m_stFreeTicket[0..2])
+r3[3] = 0;                                    @0x49ff6-f8 (flag = 0)
+saveJoypad2File 0x49d3c();                    @0x49ffa (reescribe
+    "joypadData" con la fecha de uso del ticket gratis)
+return;                                       @0x49ffe
+```
+
+Lectura conjunta: el ticket gratis de power-dungeon se marca USADO
+copiando en m_stFreeTicket la fecha guardada en questData y apagando el
+flag, y el joypadData se reescribe inmediatamente (persistencia). La
+fecha que questData[0..0xb] contenga en ese momento es la que queda
+sellada — su escritor no está trazado en esta unidad (HIPÓTESIS: la fija
+checkNewFreePowerDungeon 0x49f5c / checkFreePowerDungeon 0x49fbc al
+otorgar el ticket; ambas PORTADAS, no re-trazadas aquí).

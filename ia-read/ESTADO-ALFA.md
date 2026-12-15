@@ -1,5 +1,808 @@
 # ESTADO - lane ALFA (open-aurum)
 
+JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
+ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
+sin conflicto de contenido). Unidades cerradas:
+
+- u251 AUDIO/VIBRACION CERRADO (5 funciones): initSound 0x5888c +
+  soundSetting 0x58948 + volumeDown 0x589c8 + volumeUp 0x589f4 +
+  startSound 0x58a94 — contract_audio §3 (§3.1-5) NUEVO. SUBSISTEMAS:
+  AUDIO 5 -> 0, TOTAL FALTANTE 60 -> 55. Trazado 1:1 propio completo
+  (todas < 200 B). Hallazgos: (1) bloque de globals de audio bss
+  0x11c3f8..0x11c41c documentado (volumen bruto 0x11c408, máximo
+  0x11c40c, divisor alt 0x11c410=100, efectivo 0x11c414, flag ON
+  0x11c418, selector 0x11c404); (2) initSound: max clamp 100 (selector
+  =1) o 5, volumen inicial = max/2+1, QUIRK register-reuse: el divisor
+  del idiv(100,div) solo se recarga a 0x11c410 si el byte selector != 0,
+  si no conserva *0x11c40c; (3) volumeUp/Down SIN callers BL (callbacks
+  vía puntero) y volumen CÍCLICO: Up sobre el máximo → 0 (mute), Down
+  bajo 0 → máximo; (4) soundSetting: efectivo = idiv(100,div)*vol clamp
+  100, rama mute apaga flags + *0x11c400 = -1 + efectivo = 0; (5)
+  startSound(id, loop): getAudioChanelType 0x6c0da == 0 → BGM con check
+  JNI_IsPlayingBGMSound 0x1c4e0 + BGM_LoadResource 0x6c134 +
+  BGM_PlayMusic 0x6c0fe(id, loop!=0); si no SND_PlaySound 0x6c0e6;
+  caller play 0x58a20 bl @0x58af0. Suite 127/127 verde.
+- u250 INVENTARIO/EQUIPO lote 3/3 — SUBSISTEMA CERRADO (2 funciones):
+  drawItemTmpInven 0x31f3c + drawItemTmpInven2 0x322dc —
+  contract_inventario §11 (§11.1-2) NUEVO. SUBSISTEMAS: INVENTARIO 6 ->
+  0, TOTAL FALTANTE 62 -> 60. Hallazgos: (1) SON GEMELAS (diff de
+  callees en pseudocódigo vacío): grid de 5 items/página (idiv/5),
+  marco activo GRP_SetScale(3)+GRP_DrawImageEX+drawGameUIActiveBox
+  0x617a5(0x7d,0xa,0x24,0x24), velo rojo GRP_SetAlpha(0x50)+0xff0000+
+  FillBox(0x19,0x18) cuando checkWearItemInven 0x281a1(0x3496,-1)
+  falla, contador drawImageNumber 0x6084d, drawCharInfoBox 0x2fa9d en
+  rama de flag negativo; (2) globals del popup 0x11c940/0x11c948
+  (GOTs 0x796dc/0x796e0), adyacentes a la lista Q 0x11c93c de u218
+  (denominación HIPÓTESIS); (3) CORRECCIÓN de §9.1 (u248): los callers
+  de drawInvenPopup NO eran una función estática — son
+  drawItemSelectPopup 0x3221c / drawItemSelectPopup2 0x325a8, ya
+  ENTENDIDAS en u218 (contract_items §1); corrección anotada in situ.
+  Callers blsweep: 0x31f3c → bl @0x3225e; 0x322dc → bl @0x325e0
+  (únicos). Suite 127/127 verde.
+- u249 INVENTARIO/EQUIPO lote 2/3 (3 funciones): drawInGameMenuEquipItem
+  0x31528 + drawCharEquip 0x30f54 + drawEquipDetail 0x31180 —
+  contract_inventario §10 (§10.1-3) NUEVO. SUBSISTEMAS: INVENTARIO 9 ->
+  6, TOTAL FALTANTE 65 -> 62. Draw regla 4 [G] (estructura + globals +
+  callers por trazado propio; flujo largo contrastado con pseudocódigo
+  del admin). Hallazgos: (1) drawInGameMenuEquipItem construye buffer
+  local 0x90 con los nombres de hueco como literales word ("NECK",
+  "HEAD", "RING", "R HA"+"ND", "L HA"+"ND") y bucle 0..9 con copia
+  SIMD vst2.16 de los campos del item; (2) drawCharEquip: héroe
+  *(0x11181c), drawUnit(0,0x78,0x91), paginación de 3 items por página
+  (idiv/idivmod), marco de selección con GRP_SetScale(3) +
+  GRP_DrawSubImageEX(0xca,0x50,0x12,0x12), nombre "+%d %s" sobre
+  tmpBuffer con color por rareza getItemStrColor 0x29b41; (3)
+  drawEquipDetail: hero *(*(0x79318)), panel con labels verificados
+  R.ATK/L.ATK/CRI/DMG/DEF/HIT @0x75f14-2c y bonuses verdes
+  getPlusAbilityByBuf 0x58019(hero,0x2f). Callers blsweep: los 3 con
+  ÚNICO caller (gameMenuPaint bl @0x421ea; drawInGameMenuEquipItem
+  bl @0x316b0/@0x316a8). Suite 127/127 verde.
+- u248 INVENTARIO/EQUIPO lote 1/3 (3 funciones): drawInvenPopup 0x29b30
+  + drawInGameMenuInventory 0x31e00 + drawGameUIGemItemBoxIphone 0x3fb10
+  — contract_inventario §9 (§9.1-3) NUEVO. SUBSISTEMAS: INVENTARIO 12 ->
+  9, TOTAL FALTANTE 68 -> 65. Draw con estructura completa + globals;
+  detalle de píxeles diferido regla 4 [G]. Hallazgos: (1) drawInvenPopup
+  = wrapper trivial de drawGameUIBox(x,y,w,h,0,5) (16 B), callers en
+  función estática sin dynsym 0x32214..0x326xx (lote 2); (2)
+  drawInGameMenuInventory: 3 pestañas vía switch (s8)*0x10ea3a
+  (inventorySelectidx) → {main 0x123b49/4a, stuff 0x122e07/8, card
+  0x120645/6}, drawMyInventoryOnMenu 0x31ca4(0,0x39,size,arr) con
+  r0/r1 RECICLADOS de GL_SetFontType(0)/drawThickString (quirk), y
+  tooltip drawItemSimpleInfo2 0x2e9e8(0x6a, CX+0xa, arr+0x6a*idx, 0x1e)
+  si (s8)*0x10eddc==1 && idx<size — stride 0x6a por entrada de inventario;
+  (3) drawGameUIGemItemBoxIphone (C++ mangled, 5º arg en pila): caja IAP
+  de gems con gating grade>5, tabla de precios en gems [10,22,35,62,125,260]
+  @0xba994 (GOT 0x79454) con "%d Gems"@0x76603, y precios USD stride 6
+  @0xba970 (GOT 0x798b4: "0.99".."19.99") con "$ %s"@0x7668d, label
+  "Price"@0x75c1f, icono *(0x11c784) (bss, gamePlayingImg 0x11c670 +
+  0xfc + 0x18). Callers blsweep: 0x31e00 → gameMenuPaint bl @0x42268
+  (único); 0x3fb10 → bl @0x3fcf8 (único); 0x29b30 → 2 bl en la estática.
+  Suite 127/127 verde.
+- u247 MENÚS DE MAZMORRA COMPLETOS (5 funciones): drawPowerDungeonMenu
+  0x403c4 + drawSetDungeonMenu 0x40254 + powerDungeonMenuTouch 0x4000c +
+  setDungeonMenuTouch 0x400e0 + saveUseFreePowerDungeon 0x49fd8 —
+  contract_map §7.16 (§7.16.1-5) NUEVO. SUBSISTEMAS: DUNGEONS 5 -> 0,
+  TOTAL FALTANTE 73 -> 68. Trazado capstone propio + pseudocódigo del
+  admin (95336-95868) para resolver strings (QUIRK propio: la aritmética
+  pc+literal dio .text por acarreo perdido; corregido 0x7669F
+  "KEY_STR_61" y verificado con cstr). Hallazgos: (1) los dos touch son
+  GEMELOS byte-a-byte (solo literales de pool distintos) — botón OK
+  rect (CX-0x64, CY+0x4b, 0xc8, 0x23) via closePointToRect 0x22fac →
+  setPopupInfo 0x2b334(0,-1,"KEY_STR_61/62/63",0x13FA51,-1,4) según
+  *(s8)0x10ea3d (GOT 0x796fc) / *(s8)0x10ea3c (GOT 0x79738) — ldrsb,
+  QUIRK signo; botón cerrar rect (*(0x1ec190)-0x1f, 0, 0x1f, 0x1f) con
+  y=0 RECICLADA del r7 del primer test fallido (quirk ASM) →
+  setGamePlayStatus 0x22850(2), 0x4a8c4(1) (Ghidra: setGameStatusGamePlaying;
+  u246: closeUI — alias anotado), play 0x58a20(0x1b,0); (2)
+  readyTouchPress 0x22d60 (20 B): flag de pulsación (*(u8)(*(0x7932c) +
+  0x10) != 0) → 1/0 con truco subs/sbcs, slot 0x7932c -> 0x1066d0; (3)
+  setPopupInfo 0x2b334 (104 B): base *(0x795d4) = 0x10edd8, strcpy con
+  límites 0x80/0x200 (PLT strlen 0x1acf8 / strcpy 0x1ad28), campos
+  +0x84/+0x88/+0x288, cierre setGameStatusGameMenu 0x29e14(stack1); (4)
+  los draw comparten esqueleto (drawDarkBackground 0x401b4, caja
+  0x61670(CX-0x8c,CY-0x78,0x118,0xf0), 2 líneas sprintf sobre tmpBuffer
+  *(0x7922c)=0x10675c: getLocalizedString("KEY_STR_60"@0x766da) +
+  (s8)0x10ea3d, y "%s: %d"@0x75e46 + getLocalizedString(0xf69ad+0x8a57 =
+  0xff404 "KEY_STR_1540", offset FIJO sobre tabla ITEM_NAME 0xf69ad) +
+  (s8)0x10ea3c, getLocalizedString 0x1cc74 dynsym) y difieren en
+  título/cuerpo/pie (2046/2047/2048 vs 242/58/59) y width 0xf0/0xc8;
+  (5) saveUseFreePowerDungeon (48 B): getCurrentTime 0x47d28 con
+  resultado NO usado (quirk compartido con u117), copia 12 B de
+  questData 0x110dae (GOT 0x7949c) a m_stFreeTicket 0x11bbb0 (GOT
+  0x799e4 — struct {anio,mes,dia,flag} persistida en joypadData, u117),
+  flag=0, saveJoypad2File 0x49d3c → el ticket gratis de power-dungeon
+  queda sellado USADO con la fecha que questData traiga y persistido al
+  instante; escritor de esa fecha = HIPÓTESIS (checkNewFreePowerDungeon
+  0x49f5c / checkFreePowerDungeon 0x49fbc, PORTADAS, no re-trazadas).
+  Callers blsweep: los 4 de menú y saveUse tienen ÚNICO caller
+  gameMenuPaint 0x420b8 (bl @0x42f94/@0x430ae/@0x4309e/@0x42f84/
+  @0x42fc6+@0x430e2). Suite 127/127 verde; make all 0 warnings.
+- u198 updateAllParticleObject 0x67d14 (0x67d14..0x68d68) — PAPERDOLL §8.7
+  CERRADO 1:1 (docs/contract_paperdoll.md §8.7 final; evidencia cruda
+  ia-read/TRAZADO-u198-updateAllParticleObject-casos.md). Hallazgos: (1)
+  la función es DOBLE BUCLE manual (externo por objeto via count 0x126a44 /
+  array punteros 0x126a48, interno por sub stride 0x28) con switch uhi
+  interior (jumptable 0x67d5c, 18 casos) — corrige el "switch simple" de
+  u150; (2) CORRECCIÓN binario-manda: 0x6baf4 NO es "mul fija" (etiqueta
+  errónea de jornada anterior) — es rand_n(n) = |rnd % n| con PRNG
+  xorshift128 en bss + srand48(time+xorshift) + 3×lrand48 (veneers ARM
+  0x1ad88=lrand48 / 0x1ad94=time / 0x1ada0=srand48, GOTs 0x79f10/14/18);
+  0x6bbd4=rand_sim ±(1..n); 0x6bb80=rand_pct con QUIRK ASM literal para
+  p|100 (p=50 → 0.02%, no 50%); 0x6bbf2=isqrt; (3) el caso 17 SÍ tiene
+  handler propio (0x68b70), corrige nota u150 "cae al default"; (4)
+  limpieza post-bucle NUEVA (0x68cd0..0x68d68): flag 0x126a40 → sort
+  descendente por +0xc (vivos primero), count=vivos en 0x126a44, re-sort
+  ascendente de vivos; (5) semántica completa de los 18 casos (implosión
+  círculo r=60, explosión, órbita 10°/frame Q10 (1008,±178/±178,1008)>>10,
+  retícula pantalla con parpadeo rand_pct(75), brasas/nieve/humo/cayó,
+  radios 20-49/20-79, alphas 0x19/0xa/0xf).
+- u199 warKeyFire 0x4796c (0x4796c..0x479c0) — COMBATE §23, CERRADO 1:1.
+  Solo ENCOLA la petición de disparo: firePressed 0x110f02=1 +
+  shotReleased 0x110004=0 tras 4 guards (líder[+0x96]!=4,
+  currentWeaponType 0x7d040>=0, comboDataIdx 0x7d028<0 — CORRIGE
+  globals.md M2b: "-1=sin arma" es "SIN COMBO EN CURSO" (resetCombo
+  escribe -1, setCombo escribe idx>=0), granadas 0x10feec[+0]/[+0x24]
+  inactivas si currentWeaponType==2). Caller ÚNICO (barrido BL sobre
+  PT_LOAD): fieldKeyPressed 0x4f5b8 @0x4f668 (teclas -5 y 0x35, gate byte
+  0x11018c + checkAndDo 0x4ea18). La emulación de rayapp.c tiene un guard
+  de status 2 que el binario NO tiene — anotado para M2b.
+- u200 getSetBonusValue 0x62654 + getLegendBonusValue 0x626ec —
+  contract_inventario §8, CERRADAS 1:1. Par gemelo de bonus por statId
+  (switch uqi, jumptables 0x6267e/0x626fe de 0x22 entradas) con jaula
+  común level>99 y statId<=0x21; getSet usa la MISMA tabla 0xe76e6 de
+  getSetBonusIdx (u196) via *(0x79794) con layout {s16 id, s16 statId,
+  s16 base}, stat 0x1d = sin bonus, QUIRK literal: bonus de set solo con
+  level>99; tablas de incremento distintas volcadas completas (+1000/+500
+  vs +200/+300 en los stats mayores); callers 0x63cee/0x63d00 cierran la
+  HIPÓTESIS del paso Legend de setItemLevel (u184 §6).
+- u201 RECONCILIACIÓN SUBSISTEMAS.md: 76 filas de PAPERDOLL con trazado
+  1:1 ya cerrado en contract_paperdoll §2-§8 (u147-u150, mergeado en
+  main) estaban con estado FALTANTE — pasan a ENTENDIDO. Muestra
+  re-verificada contra ASM antes de voltear (drawObjectEffect 0x466a0 =
+  stub bx lr literal; changeHead 0x59864 = patrón free/load ±(-1) §2;
+  checkAndFreeHelmet 0x43730 = patrón knlFree §6) + freeImageGameObject
+  0x45e14 trazada en la sesión (12 B, GL_DestroyTexture, callers
+  loadObject/freeObject). Balance real: PAPERDOLL faltantes 74 -> 12,
+  FALTANTES totales 394 -> 317 (238 ENTENDIDO).
+
+- u201b AUDITORÍA de encabezados/totales de SUBSISTEMAS.md: los headers
+  de sección y la tabla resumen estaban desfasados respecto a las filas
+  de detalle (p.ej. COMBATE decía "faltantes 29/28" pero su detalle tiene
+  0 filas FALTANTE y 29 ENTENDIDO). Recalculados programáticamente desde
+  las filas: TOTAL 1492 = 621 PORTADA + 167 FALTANTE + 239 ENTENDIDO +
+  298 no aplica + 167 OMITIDA (2 OMITIDA-red candidato de SAVE añadidos
+  a la columna omitidas). FALTANTES reales por subsistema: HUD 20, MAPA
+  19, EVENTOS 17, ITEMS 14, QUICKSLOTS 10, INVENTARIO 12, AUDIO 12,
+  INPUT 13, LOOP 13, BUFFS 4, TEXTO 7, resto <5.
+
+- u202 Cluster flechas/cursor HUD — docs/contract_hud.md NUEVO (§1.1-§1.6),
+  CERRADO 1:1: drawLeftArrow 0x60aa8 / drawRightArrow 0x60aec (mode elige
+  frame baseImg+0x14 vs +0x58; QUIRK espejo: la derecha recorta sx=0xf/0x10
+  solapando 1px), drawUpArrow 0x60b34 / drawDownArrow 0x60b5c (baseImg+0x5c,
+  cols 0/0xd, r3 ignorado), drawUDCursor 0x60c10 (DrawImage(baseImg+0x18,
+  x+w-0x14, y+(idx>>1)+(idx+arg5)*arg6) — fórmula literal), checkReturnKey
+  0x60b88 (1 si *(u32)0x10ee18==3 o getPopupType 0x277c8()==0x14 o
+  (estado==2 y byte 0x110f01==1 y líder[+0x96]==0xb); callers 0x2310e/
+  0x2320e). Todos sobre GRP_DrawSubImage 0x69618 (r0=x,r1=y,r2=w,r3=h,
+  stack img,sx,sy,arg2,1) y GRP_DrawImage 0x6964a. Regla PC anotada:
+  add rX,pc lee PC=insn+4 SIN alinear (verificado con 4 slots que resuelven
+  0x792bc = baseImg 0x11c7b4; alinear a 4 daba slots falsos). SUBSISTEMAS
+  HUD faltantes 20 -> 14.
+- u203 Cluster tiles de mapa — contract_map §7.6/§7.7, CERRADO 1:1:
+  newGameMapTile 0x232f4 (12 B: *(tile)=world; +4=0; +8=0; caller único
+  newGameMap @0x23554), newGameMap 0x23510 (0 en 9 halfwords 0x5192..0x51a2
+  — cámara X/Y 0x519e/0x51a0 incluidas —, byte 0x51a6 y words 0x5368..0x5374
+  del contador/tail/match_count de eventos; cierra con
+  newGameMapTile(board, board) → QUIRK self-ptr en board+0x00; caller único
+  updateLoad @0x22bd4 con arg *(slot 0x79420) = fieldMap 0x116508),
+  clearMapTile 0x23300 (VV 0x515c = -1 @0x2330a; libera atlas +4/+8 con
+  GL_DestroyTexture 0x6cc84; GRP_SetBufferEffect(0,0,0,0, 0,0,-1,-1,-1)
+  @0x23340 — 0x69788 trazado completo: setter puro de 9 campos del record
+  *(slot 0x79df4), inicializado por GRP_Init @0x6995c; *(u32)0x10670c = 0
+  @0x2334c, misma global que limpian freeObject/returnUnitToPool/
+  freeCutSceneImage/freeOpenImgs/freePlayingImgs (slot 0x79458, 13 refs);
+  callers BL: updateGamePlaying paso 1 @0x557a0, createFullMap @0x39bba,
+  updateLoad @0x22ca0), clearLocalBitmap 0x1b460 (vm=*(0x1062d8)+env=
+  *(0x791ec); vm->vtable[0x10](vm,env,0) — preámbulo común a la familia
+  JNI_*, 43 refs al slot; helper propio del motor, HIPÓTESIS ensure-attach
+  anotada — + DeleteLocalRef(env,obj) vtable 0x5c @0x1b482 (idéntico a
+  setSecurityKey @0x1c7f4); 11 callers BL: los 10 checkAndCreate* del
+  paperdoll 0x43700..0x44a1c + GL_MakeTexture 0x6ca28). NOTA TECNICA: el
+  barrido BL necesita decodificación exacta S/I1/I2 del offset 24 bits
+  (imm10/imm11 con J1/J2) — un decodificador simple de 22 bits da 0
+  callers falsos; corregido en tools de sesión. SUBSISTEMAS MAPA faltantes
+  19 -> 15 (TOTAL FALTANTE 161 -> 157).
+
+- u204 Par portales — contract_map §7.8/§7.9, CERRADO 1:1:
+  checkGatePos 0x47364 (si el héroe está sobre capa3==0xC8 o en celda no
+  transitable, lo empuja a la celda adyacente libre no-portal: tabla
+  gate-ids u32 @0x7785c {2,3,1} → pares (s8 dx,dy) @0x7d8d2 (0,-1)/(1,0)/
+  (-1,0) en ese orden; reposiciona con cOtP y setUnitDirection(unit,
+  getMiniDirectionOld(gateId)); QUIRK 4ª entrada 0x07050301 indexaría
+  fuera del .so; caller único setAllUnitPosition @0x4754e),
+  portalVisitCheck 0x47a04 (marca visited[i] @0x1164fe y byte índice
+  @0x1164fd del portal cuyo mapId (tabla 9×3 B @0xc3562: {0,9,20,28,47,
+  53,69,88,104}) == currentFieldMap 0x110efe; callers runResult @0x266fe/
+  @0x2676a + gameMenuPaint @0x43370). SUBSISTEMAS MAPA faltantes 15 -> 13
+  (TOTAL FALTANTE 157 -> 155).
+
+- u205 pushFootStep 0x2507c — contract_map §7.10, CERRADO 1:1: paso del
+  líder (dir = getRotateDirection((s8)lider[+0x97],4) @0x2508c; si
+  (u8)**(0x794c8)→byte 0x10ff6d > 0x7f: dir = getRotateDirection de ese
+  byte y dist = 0x24 (2 tiles, carrera), si no 0x12 (1 tile);
+  setUnitStatus(lider,0) en estados 2/0xb; removeUnitPosition 0x23598 en
+  la celda vieja + avance px/py con directionResult 0x7d8c0 (slot 0x79490,
+  u158) + setUnitMapObjPosition 0x235d0 en la nueva; caller único runResult
+  @0x2677e (mismo handler que las 2 llamadas a portalVisitCheck).
+  CORRECCIÓN contract_combate: el slot 0x7941c NO es fieldMap/alias de
+  0x79420 — su valor en reposo (R_ARM_RELATIVE) es 0x1d649c = canvas .bss
+  del suelo compuesto 1024×1024 u16 (coincide con contract_map §3
+  "imagen de suelo compuesta 0x8941C"); fieldMap vive SOLO en 0x79420.
+  SUBSISTEMAS MAPA faltantes 13 -> 12 (TOTAL FALTANTE 155 -> 154).
+
+- u206 drawMapBox 0x392ec + drawMapBoard 0x3931c — contract_map §7.11,
+  CERRADO 1:1: drawMapBox = SetColor(0xfffe3) + FillBox interior con
+  margen 11px; drawMapBoard = marco completo (4 franjas alpha 0xd8,
+  biseles 0x2d1f04/0xa68b32/0x48360d arriba/abajo, esquinas con img
+  *(0x79cbc)+0x18 y flip vertical, interior via drawMapBox tail).
+  Ninguno tiene callers BL directos: ambos son HANDLERS (ids 0x30/0x1c4)
+  de una tabla estática de despacho de UI en .rodata 0x4930..0x49bc
+  (records {0x70012, aux, handler+1, id}, junto a handlers de forja y
+  GRP_SetFlipType id 8) — dispatcher FALTANTE anotado como pendiente.
+  SUBSISTEMAS MAPA faltantes 12 -> 10 (TOTAL FALTANTE 154 -> 152).
+
+- u207 miniMapTouch 0x39bd4 + miniMapKey 0x39c78 — contract_map §7.12,
+  CERRADO 1:1: input del minimapa del menú in-game; ambos llamados solo
+  desde gameMenuPaint (@0x43302/@0x43306, barrido BL decod exacta).
+  Touch: caja 1 isTouchInBox(tx,ty,CX-0x82,CY-0x82,0x104,0x104) → clamp
+  del byte 0x10e999 a {0,1} (idiom subs/subs/sbcs: 1 si (s8)flag>=2 o
+  <0); caja 2 (miss, esquina inferior derecha SCRWIDTH-0x24 × 0x1f en
+  CY-SCRHEIGHT/2+4) → setGamePlayStatus(2) + play(0x1b,0) +
+  *(u8*)0x10edf1 = 2 (abre menú in-game, misma global que el touch
+  Select). Key: gate draw_flag popup (u8)*(0x1066f8)==0 → return;
+  k = *(int*)0x1066f4: {-3,0x34} cursor atrás con wrap (0x10e9a1 cur /
+  0x10e9a2 max, gate (u8)*0x10e9a0>0x7f); {0x36} cursor adelante salvo
+  cur==max-1; {-5,0x35} mismo clamp de 0x10e999; {-0x10}
+  setGameStatusGamePlaying(1)+setGamePlayStatus(2)+play(0x1c,0).
+  Pendiente resuelto: word del slot 0x79200 = 0x1ec18c (SCRHEIGHT).
+  SUBSISTEMAS MAPA faltantes 10 -> 8 (TOTAL FALTANTE 152 -> 150).
+
+- u208 warpGateKey 0x3aa68 + warpGateTouch 0x3abbc + drawWarpGate
+  0x407ec — contract_map §7.13, CERRADO 1:1: UI del warp-gate (viaje
+  rápido, 9 portales; grid 2 col × 5 franjas, sel = col*5+fila, datos
+  COMPARTIDOS con u204: tabla de mapIds 0xc3562 y visited[] 0x1164fe).
+  Key: gate popup 0x1066f8 + key 0x1066f4 (mismos que miniMapKey);
+  navegación {0x32,-2/0x38,-4/0x36,0x34}; confirmar {-5,0x35,0x84}:
+  mapId==currentFieldMap -> setPopupInfo(literal coreano 0x76469,
+  color 0xfff9d7, flag 1); visited -> popup "KEY_STR_1900" flag 4; sin
+  visited -> solo play(0x1b,0). Touch: botones sel±5 con guards +
+  5 franjas 240x21 (sel = i + 5*(sel/5) via __divsi3 0x6e9b8) + caja X
+  (CX+SCRWIDTH/2-0x24) -> menú in-game. drawWarpGate: panel
+  drawGameUIBox 280x270, título "KEY_STR_189", franjas 0x233145 con
+  highlight 0x4263a6, celdas: nombre = *(0x796f8)→0xbad9f + 0x31*mapId
+  (TABLA DE NOMBRES DE MAPAS nueva, 49 B/mapa — pendiente en §8),
+  colores 0xffc000/0x298ad9/0x6a6a6a, icono "estás aquí"
+  GRP_DrawSubImage de *(0x792d4)+0xe8, dots de columna del objeto
+  0x11c7b4. 0 callers BL: handlers de tablas estáticas .rodata
+  (0x4b98/0x4bb8/0x4ff8, {handler+1,size,0x70012,aux}). NOTA general:
+  r3 de setPopupInfo = literal de COLOR (132 callers, p.ej. 0xf03300
+  @0x1d2c4). Restaurado encabezado "## 8" de contract_map (se perdió en
+  la edición u207). SUBSISTEMAS MAPA faltantes 8 -> 5 (TOTAL FALTANTE
+  150 -> 147).
+
+- u209 fieldKeyPressed 0x4f5b8 + clearMyField 0x58cd8 +
+  closeRectBetweenRect 0x6ba94 + drawGameUIMapBox 0x61a98 — contract_map
+  §7.14, CERRADO 1:1: fieldKeyPressed = dispatch de teclas de campo con
+  gates isAlert 0x4b30c y estado 0xb del líder *(0x11181c); quickslots
+  via useSlot 0x4f450 (masks bit24/25 + sel 0x10ea60 << 26; casos 0x30/
+  0x2a/0x23/0x37/0x39/0x31 toggle); menús {0x33→0x17, -0x10→0x1c (no en
+  map 1), -0xa→0x14 + popup KEY_STR_1898}; {-5,0x35} flag 0x1066ea →
+  checkAndDo 0x4ea18 / warKeyFire 0x4796c. clearMyField = reset campos
+  0x96-0xd8 del unit + free de partícula *(unit+0x1dc)
+  (freeParticleObjectUsingIndex 0x67c10, handle=-1). closeRectBetweenRect
+  = test AABB (1 si solapan; nombre engañoso). drawGameUIMapBox = caja
+  HUD 0x2b2b2b + borde 0xc6c6c6 con alpha (GRP_DrawBox 0x69468).
+  0 callers BL: handlers .rodata 0x6638/0x57c8/0x61b8/0x8ac8.
+  Pendiente nuevo §8: useSlot 0x4f450 y byte 0x10ea60 (QUICKSLOTS).
+  SUBSISTEMAS MAPA faltantes 5 -> 1 (TOTAL FALTANTE 147 -> 143).
+
+- u210 checkMoreFieldSpawn 0x55204 — contract_map §7.15, CERRADO 1:1:
+  spawner del modo campo + condición de VICTORIA. Cooldown 0x7d03b
+  (tick 120 -> putEvent(fieldMap,2,0xa) y reset 0xff/0xff); gate
+  (s16)*(0xbe2d6 + 0x24*currentFieldMap) == 6 -> PATH A (drop de items
+  alrededor del líder con setDropItem + regen de unidades 0x112
+  [+0x1c] += [+0x20]/0xa cada 100 ticks); búsqueda de record 0xE B en
+  tabla 0xb94e0 (594 records) por (fieldSpawnId-0xa, X=*(0x10fdc0)):
+  SIN MATCH -> setGameStatusGamePlaying(0x11) + setPopupInfo("YOU WIN"
+  @0x771cc) + checkDefenseMode (FIN DE MODO CAMPO); CON MATCH ->
+  spawn loop con addNewUnit 0x46df8 + dropUnit 0x238cc +
+  setUnitStatus(unit,0xa) + countdowns en fieldMap+0x523a/3c/3e/40/42;
+  tail: closeUnitBetween(obj, unidad) <= 9999 -> countdown 0x10ff9a--;
+  < 0 -> spawnMonster(obj, rec[2], rand%rec[2]+3) y reset 180.
+  NUEVAS globals: *(0x110020) obj campo, *(0x1119fc) array units stride
+  0x1E0, tabla records mapa 0xbe2d6 (0x24 B), tabla spawn 0xb94e0
+  (0xE B). SUBSISTEMAS MAPA faltantes 1 -> 0 (TOTAL FALTANTE 143 ->
+  142). MAPA: 0 FALTANTES — subsistema cerrado.
+
+- u211 familia touch-event (7 funciones: initTouchEvent 0x22e50,
+  pressGameTouchEvent 0x22d74, dragGameTouchEvent 0x22db8,
+  releaseGameTouchEvent 0x22dec, pressTouchEvent 0x23104,
+  releaseTouchEvent 0x2318c, dragTouchEvent 0x23204) — contract_events
+  §10, CERRADO 1:1: entrada táctil Java→nativo. Record
+  m_stTouchEvent 0x1066d0 (24 B, símbolo dynsym): pos actual / base
+  espejo − x / pos press / flag pressed; eje según getViewType 0x691d8
+  == 2. Los 3 exportados (dynsym; Java ndkTouchPress/Release/Drag
+  @0x1b3bb/0x1b3c7/0x1b3d3) hacen: gate checkReturnKey 0x60b88, escala
+  condicional *(u8*)0x1ec180 → x*(*0x1ec198)/(*0x1ec1a0) y
+  y*(*0x1ec194)/(*0x1ec19c), Game*, y dispatch isPad 0x6c090 →
+  gamePlayingPressTouch4iPad 0x5092c / gamePlayingPressTouch 0x5053c
+  (drag reusa press con flag 1) o gamePlayingReleaseTouch4iPad 0x50c84 /
+  gamePlayingReleaseTouch 0x50854. initTouchEvent (updateTouchPress-
+  Counter + flag) ← paintGame2 @0x22f62 por frame. HIPÓTESIS anotada:
+  base espejo *(u32*)0xf0974 (variable .data "ITEM", la rellena el
+  motor; probable ancho de pantalla).
+  SUBSISTEMAS EVENTOS faltantes 17 -> 10 (TOTAL FALTANTE 142 -> 135).
+
+- u212 cluster quest book (3 funciones + revisita de checkShowQuest) —
+  contract_events §11, CERRADO 1:1: inGameMenuQuestBookTouch 0x33c54,
+  inGameMenuQuestBookKey 0x33e5c, drawInGameMenuQuestBook 0x34144
+  (despachadas por gameMenuPaint 0x520b8 @0x422ca/da/de). Estado: cursor
+  ABSOLUTO 0x10ea3d (u8), selector fila 0x10ea3e, total 0x110b00 (s16),
+  lista plana u16 0x110b02 (confirma getQuestList/questbook.h de jornada
+  anterior). Touch: pager (0xa/0xd7, y 0x10a) ±6 con gate nPag*6, filas
+  y = 0x36+0x25*i, X de salida (*0x1ec190−0x28, y residual 0) →
+  setGameStatusGameMenu(4) + changeInGameMenu(0x1c,0) + fila 6 + play.
+  Key: teclas ±1/±5 con clamp nPag*5 (QUIRK: no 6*nPag), selección
+  (−5/0x35) → checkShowQuest + sprintf con markup ("%s|`1%s|( %d/%d )$"
+  @0x760C0) + setPopupInfo(r0 = clave nombre 0xd6227+0x31*id, r3 = color
+  0xfff9d7 literal, [sp] = −1 rsbs, [sp+4] = 0x17) + play(0x1b,0). Draw:
+  panel (drawGameUIBox/WidthBox + FillBox con 0x1ec188/8c/90), 6 filas
+  con highlight cursor%6, colores por typeByte 0xd8c90, popup de
+  detalles con getLocalizedString (tablas 0xcbbce "QUEST_EXP_<id>" 255 B,
+  0x102210 57 B, 0xf69ad 45 B, fmt "%s\n%s\n ( %d/%d )" @0x760F1), tira
+  de iconos GRP_DrawSubImage 0x11b + GRP_DrawImage *(0x10ee04+0x98/9c).
+  checkShowQuest 0x33db0 ya PORTEADA (questbook.c) — trazado confirma
+  1:1; checkShowQuest callers: Key @0x33f74 y Draw @0x3430c.
+  HALLAZGO transversal: getLocalizedString 0x1cc74 (276 B) = traductor
+  de claves KEY_STR vía bridge nativo (*(GOT 0x791EC) = 0x202620 .bss,
+  env cache *0xf62d8) con método Java "getLocalizedStr" @0x74BDB y caché
+  circular de ~7 slots de 2048 B (base *(GOT 0x7921C), contador
+  *(GOT 0x79220)); GL_DrawString la llama (@0x6c428) — por eso las
+  funciones de texto aceptan claves directas. Resuelve parcialmente la
+  nota "vtable+0x10 JNI helper" de u203 (contract_map §8).
+  QUIRKS anotados (5, verificados en ASM): visibilidad de filas lee
+  *(0x110b00 + 6*page) (solo correcto page 0), validez de fila en Touch
+  usa índice absoluto, clamp de teclado nPag*5, 7º arg de drawSimpleText
+  = id en la rama state==0, y residual en la X de salida.
+  NUEVAS globals: 0xd8c90, 0xd6227, 0xcbbce, 0xf69ad, 0x10ee04, 0xf62d8
+  (globals.md). SUBSISTEMAS EVENTOS faltantes 10 -> 7 (TOTAL FALTANTE
+  135 -> 132).
+
+- u212b pareja cutscene skip — contract_events §12, CERRADO 1:1 (verificado
+  además contra pseudocode Ghidra): cutSceneTouch 0x4720c (botón skip
+  isTouchInBox(W−0x4b, 0, 0x4b, 0x23) → pressTouchKeyEvent 0x22f88(0x23))
+  y cutSceneKey 0x47244 (gate *(u8*)0x1066f8 != 0 y *(int*)0x1066f4 == 0x23
+  → *(u8*)0x106988 = 1 = passCutScene, slot 0x794e8). Canal común: el
+  touch sintetiza la tecla vía pressTouchKeyEvent (bKey/keyCode
+  0x1066f8/0x1066f4) y la key la consume al frame siguiente; eventPopupKey
+  usa el mismo canal. passCutScene la reinia setCutScene (Ghidra) junto a
+  cutSceneInit 0x106996, currentCutSceneId 0x106a34, cutSceneDataCount
+  0x106a30, cutSceneEffectCounter 0x10698a (globals.md).
+  **CORRECCIÓN binario-manda**: la fila u128 de SUBSISTEMAS.md atribuía a
+  pressTouchKeyEvent los slots 0x79248→0x1066b4 / 0x7925c→0x10edf1 —
+  error de pc-rel; los reales son 0x79254→0x1066f8 y 0x79258→0x1066f4
+  (elfread + flujo cutscene + pseudocode Ghidra). Fila corregida.
+  SUBSISTEMAS EVENTOS faltantes 7 -> 5 (TOTAL FALTANTE 132 -> 130).
+
+- u213 dialogTouch 0x4aae8 — contract_events §13, CERRADO 1:1. Caller único
+  gamePlayingPaint 0x55f80 (bl @0x5635e; secuencia drawDialog 0x4ac54 →
+  dialogKeyPressed 0x4abac → dialogTouch). CORRECCIÓN posterior en §13:
+  la atribución a drawMapObject del commit u213 nació de bisectar INDEX.txt
+  con direcciones ELF — INDEX.txt está en GHIDRA (ELF+0x10000); contenedores
+  de los helpers corregidos (dialogKeyPressed, loadDialogBuffer,
+  updateGamePlaying). Gates: *(int*)dialogueCounter
+  0x110938 (slot 0x799e8, timer de emoticón §9) > 0 → return (también en
+  drawDialog); readyTouchPress; skip rect (W−0x4b, 0, 0x4b, 0x23) →
+  dialogFastForward 0x4a68c (nuevo: quema líneas con
+  checkDialogHeadAndEmoticon); rect pantalla completa (0,0,SCRW,SCRH) con
+  gates *(u8*)0x110953/0x110952 == 0 → dialogScrollStep 0x4a6b8 (nuevo:
+  scroll 0x11086c += 0x110864 clamp 0x110868; al agotar idx 0x110870 vs
+  count s8 0x1109bc return 1). Canal común: closeDialog 0x4a71c (nuevo:
+  freeDialogHeadImg + MC_knlFree(dialogBlockDPTR[i]) + tempDialogLine[i]=−1
+  + count=0 + dialogImgNumber=0xff + 0x10670c=0) → putEvent 0x245dc(env
+  0x116508, 2, 6, 9, *(int*)0x1109c0) → setGameStatusGamePlaying((s8)
+  *0x110f00 status aux). **CORRECCIONES binario-manda** (contract_events
+  §13.4): (1) borrador pre-compactación resolvía pool 0xfffff4f0 como slot
+  0x793c4→0x110854 — FALSO, real 0x793a4→0x1109c0; (2) fila u166 de
+  contract_combate: slot 0x799e8 → 0x110938 dialogueCounter, NO myMoney
+  0x110aec (objeto válido, slot por re-verificar); filas "por verificar"
+  0x79a80/0x79a84 resueltas (0x10fdc0/0x10fdba). Globals nuevas: 0x110952,
+  0x110953, 0x1109bc, 0x110870, 0x11086c, 0x110868, 0x1109c0, 0x799e8.
+  SUBSISTEMAS EVENTOS faltantes 5 -> 4 (TOTAL FALTANTE 130 -> 129).
+
+- u214 drawGameUIBaseDialogueBox 0x6131c..0x6166a — contract_events §14,
+  CERRADO 1:1. 9-slice real de la caja de diálogo (el port rayapp.c usa
+  panel placeholder). Caller único drawGameUIDialogueBox 0x618ac (PORTADA)
+  bl @0x61950; wrapper corroborado (style 0xe → cfg tile 7x0x18 pasos
+  6/0x10, alpha 0xcc, color 0x2d2e59; modes 1/2 → indicador de scroll
+  indX = x + w*0x1e|0x46/100 ± 0x2a − 0xb, flag 0x17). Estructura: 4
+  esquinas GRP_DrawSubImage 0x69618 (sel 0/2/6/8), FillBox 0x69370 central
+  + indicador 23x20 color 0x2d2e59 (gate *(u8*)(cfg+0x20)==0), 4 bordes con
+  slicing por sx/sy (top tilea cfg18 + remate 1px; bottom estira 1px con sx
+  fijo — QUIRK; left+right 2 draws/iter; bottom remainder filas 1px).
+  Divisores __divsi3 0x6e9b8 / __aeabi_idivmod 0x6ea94 (PORTADA). cfg =
+  *(GOT 0x79d30) = 0x11c8b4; img = *(0x11c7b4+8). 8º/9º args de
+  GRP_DrawSubImage sin resolver (hipótesis anotada; stub PDC @0x79618 sólo
+  gatea img y resetea alpha). Globals: 0x79d30, +8 de 0x11c7b4.
+  SUBSISTEMAS EVENTOS faltantes 4 -> 3 (TOTAL FALTANTE 129 -> 128).
+
+- u215 drawLeftRightQuestionPopup 0x27f50..0x28062 — contract_events §15,
+  CERRADO 1:1. Popup pregunta izq/der. Caller handleItemInvenPopup 0x3e4ac
+  (FALTANTE) bl @0x3e5d8 + touch 0x2af78 @0x3e5dc (pareja). Gate popup+0x88
+  (getPopupInfo 0x2785c); geometría getPopupArea 0x277bc (botones +0x20/24
+  izq, +0x28/2c der, tamaño +0x30/34); panel drawGameUIBox 0x61670 +
+  drawGameUIWidthBox 0x61964 x2; pregunta drawSimpleText 0x622ac con string
+  popup+0x7c; etiquetas GL_DrawString 0x6c414 "KEY_STR_1977"/"KEY_STR_1978"
+  (0x75bf1/0x75bfe) color 0xcccccc; cursor GRP_DrawImage con img
+  base_imgs+0x18 según (s8)*0x10ede0 (0=izq). Globals: 0x10ede0 (slot
+  0x79238).
+  SUBSISTEMAS EVENTOS faltantes 3 -> 2 (TOTAL FALTANTE 128 -> 127).
+
+- u216 leftRightQuestionPopupTouch 0x2af78..0x2b042 — contract_events §16,
+  CERRADO 1:1. Pareja táctil del draw §15; gemela de la KEY 0x2b050
+  (PORTADA, question.h). Caller handleItemInvenPopup 0x3e4ac (FALTANTE)
+  bl @0x3e5dc, justo tras el draw. Botón IZQUIERDO (area+0x20/24, tamaño
+  +0x30/34) → wearItem 0x5fa70(*(int*)0x11181c, (s8)getSortIndex
+  0x630d4(obj, (s8)*0x10ea51), 3) @0x2afce + setPopupType 0x29e14(0);
+  botón DERECHO (area+0x28/2c) → idéntico con slot 4 (el 0 de setPopupType
+  es residual del primer isTouchInBox — QUIRK). Rect de la flecha del draw
+  (x = area+8+area+0x10−0x19, y = area+0xc+8, 0x28x0x28 — mismo x/y que la
+  GRP_DrawImage) → setPopupType(0) + play 0x58a20(0x1c, 0). Semántica
+  clave: el touch NO togglea el confirm byte 0x10ede0 (eso lo hace la KEY
+  0x2b050) — mapea izq→slot 3 / der→slot 4 DIRECTO; globals.md corregido.
+  SUBSISTEMAS EVENTOS faltantes 2 -> 1 (TOTAL FALTANTE 127 -> 126).
+
+- u217 requestPurchase 0x1c8c4..0x1c948 — contract_events §17, CERRADO 1:1.
+  Último FALTANTE de EVENTOS (subsistema CERRADO: 39 portadas + 17
+  entendidas). Función JNI de compra; caller ÚNICO gemShopTouch 0x3fe44
+  (G 0x4fe44, FALTANTE) bl @0x3ff1e. Firma (const char* itemId, int
+  count) → int: guard vm=*(0x1062d8) y clazz=*(0x1062dc) (0 → return 0);
+  preámbulo AttachCurrentThreadAsDaemon(vm, &g202620, 0) — **CIERRA [u203]
+  de contract_map §8**: r1 del preámbulo es &g202620 (dirección del caché
+  JNIEnv vía slot 0x791ec R_ARM_RELATIVE), no "env por valor"; tabla
+  JNIEnv verificada con 3 anclas (GetStaticMethodID 0x1c4 = idx 113,
+  NewStringUTF 0x29c = idx 167, DeleteLocalRef 0x5c = idx 23). Flujo:
+  mid = GetStaticMethodID(env, clazz, "requestPurchaseItem",
+  "(Ljava/lang/String;I)V") → g202624 (slot 0x791f0); si mid == 0 →
+  return 1 (QUIRK); jstr = NewStringUTF(env, itemId); CallStaticObjectMethod
+  (vtable 0x1c8, idx 114 — QUIRK: firma V pero variante Object; count por
+  pila); DeleteLocalRef(env, jstr); return 1. Globals nuevas: 0x1062dc,
+  0x202620, 0x202624.
+  SUBSISTEMAS EVENTOS faltantes 1 -> 0 (TOTAL FALTANTE 126 -> 125).
+
+- u218 drawItemSelectPopup 0x3221c + drawItemSelectPopup2 0x325a8 —
+  docs/contract_items.md §1 (NUEVO contract para ITEMS DB/INTERFAZ),
+  CERRADAS 1:1. Pareja de popups de selección de item, gemelas
+  estructurales: drawInvenPopup 0x29b30 (v1 centrado en screen_a
+  0x118x0x5a; v2 x fijos 0, caja 0x104x0x64 anclada a screen_b − 0x96);
+  grid drawItemTmpInven 0x31f3c / drawItemTmpInven2 0x322dc con
+  tab = (s8)*0x10ea4f; título GRP_SetColor(0xadd2ed) + GL_DrawString
+  "KEY_STR_184" @0xb89fc (slot 0x797d4); info del record marcado vía
+  drawItemSimpleInfo 0x2e0ec con gate cuádruple: P = *(0x11c948) != 0,
+  copia *(0x11c948) = *(0x11c93c) en cada draw (fuente → lista vigente),
+  idx = Q[(s8)*0x10ea4f] >= 0, y (s16)rec[0] >= 0 con rec = records +
+  0x6a*idx. records = tabla DB stride 0x6a elegida por caller
+  (handleItemInvenPopup caso 0x11: *(u8*)[slot 0x796e4]==1 → 0x11e872
+  si no 0x123b4a; gameMenuPaint pasa residual). Callers v1 (4):
+  handleItemInvenPopup @0x3e546, handleForge @0x41ed2, gameMenuPaint
+  @0x42240/@0x428f2; v2 (1): gameMenuPaint @0x42220 (clúster popup 2).
+  Globals nuevas: 0x796e4 (selector de tabla DB).
+  SUBSISTEMAS ITEMS faltantes 14 -> 12 (TOTAL FALTANTE 125 -> 123).
+
+- u219 itemSelectPopupKey 0x2db30..0x2db9d — contract_items §2, CERRADO
+  1:1. Teclado del popup de selección (pareja §1). Callers (5):
+  handleItemInvenPopup @0x3e552, handleForge @0x41eda, gameMenuPaint
+  @0x42228/@0x42248/@0x428fa. Gate *(u8*)0x1066f8 + key *(int*)0x1066f4,
+  mismos pares de códigos que inGameMenuCharInfoKey (-1/0x32 scroll abajo
+  min(startY+0x14, 0x3e); -2/0x38 arriba max(startY−0x14, 0x7a−0x14*L),
+  ambos solo si L = getItemInfoTotalLine() > 3; -3/0x34 y -4/0x36 ciclo
+  del cursor *0x10ea4f contra cnt = (s8)*0x11c941 con reset de scroll a
+  0x3e; -5/0x35 confirmar setItemSelectIndex((s8)*0x10ea4f) +
+  setSelectedButtonType(0x11) sin reset; -0x10/0x30 cerrar setPopupType(0)
+  + freeTmpItemInven + play(0x1c,0)). Refinamiento de §1: 0x10ea4f es el
+  CURSOR del popup (el grid dibuja con él), 0x11c941 su contador (tercer
+  uso del almacen, tras forja u24 y question popup u27).
+  SUBSISTEMAS ITEMS faltantes 12 -> 11 (TOTAL FALTANTE 123 -> 122).
+
+- u220 itemSelectPopupTouch 0x2dc50..0x2dce2 — contract_items §3, CERRADO
+  1:1. Touch del popup v1 (§1). Callers (4): handleItemInvenPopup
+  @0x3e54e, handleForge @0x41ed6, gameMenuPaint @0x42244/@0x428f6.
+  setItemSelectIndex(-1) preventivo; si t->[+0x14]==1 guarda startY en
+  *(int*)0x10e97c (globals nuevas 0x10e978/0x10e97c); 7 rects:
+  filas info scroll cruzado (arriba baja, abajo sube, rango como u219);
+  cerrar x = SCRWIDTH−0x1e (slot 0x791f8 → g1ec190) + freeTmpItemInven +
+  play(0x1c,0); confirmar como key −5; páginas ±5 sobre el cursor;
+  grid 5 celdas (x0 = screen_a−0x6e, y0 = screen_b−0x63, 0x28×0x23,
+  stride 0x2d) con sel' = 5*(sel/5)+i (divisor 5 del contador del bucle,
+  verificado a nivel halfword) y clamp (s8)sel' < cnt. QUIRK/BUG: página
+  +5 con sel en el último record escribe 0x84 (byte bajo de &g1ec184
+  tomado de pila) — anotado, no corregido. Reset scroll 0x3e en coda.
+  SUBSISTEMAS ITEMS faltantes 11 -> 10 (TOTAL FALTANTE 122 -> 121).
+
+- u221 itemSelectPopupTouch2 0x2deb4..0x2e0d2 — contract_items §4, CERRADO
+  1:1. Gemelo del §3 para el popup v2. Caller ÚNICO gameMenuPaint
+  @0x42224 (clúster popup 2). Misma estructura de 7 rects con geometría
+  v2: info 0xf0x0x14 anclada a screen_b (x también screen_b); cerrar
+  (SCRWIDTH−0x1e, screen_b); confirmar x fijo 0x5a; páginas −5/±en (0, 0x55)
+  y (0xe6, 0x55); grid x = 0x19+0x2d*i, y = screen_b−0x71; scroll propio
+  *(int*)0x10e980 (globals 0x10e978/7c/80: +4 v1, +8 v2). **CONFIRMA la
+  hipótesis de §3.2.3**: el wrap de página +5 con sel último escribe 0
+  aquí (lee [sp+0x10] = 0) — el 0x84 de v1 era artefacto del slot de
+  pila ([sp+0x18] = &g1ec184), intención de fuente = 0. Divisor 5 del
+  grid explícito (adds r1,r6 con r6=5).
+  SUBSISTEMAS ITEMS faltantes 10 -> 9 (TOTAL FALTANTE 121 -> 120).
+
+- u222 checkCardItem 0x64a20 + isCardAll 0x64fdc + getNewItem 0x64df4 —
+  contract_items §5, CERRADOS 1:1 (trío de cartas). checkCardItem(kind) =
+  kind ∈ {0x11, 0x12} (7 halfwords; SIN callers BL — hipótesis anotada:
+  puntero o muerto). isCardAll() = todos los 99 records de la tabla
+  0x120646 (slot 0x79314, stride 0x6a, tamaño 0x27c0) tienen (s16)+0 >= 0;
+  callers checkEvent @0x34c0c/@0x34c18. getNewItem(kindByte): count =
+  (u16)[*(0x11181c)+0x90] con wrap −100 si >100; barrido paralelo de 868
+  pares anim 0xeeaf0 (9 B, [+0] kind, [+1] type) / shop 0xe7bc2 ((s16)+6
+  valor de ventana) con match kind && type ∈ {3,4} && tolerancia
+  |field6−count| <= r6 (0xa creciente a 0xc8); pick = rand_n(matches)+1
+  (0x6baf4) y segundo barrido hasta pick → return &e7bc2[i].field6;
+  agotado → 0. Caller getNewWeaponOpenCashBox 0x64efc (FALTANTE) x3.
+  Globals nuevas: 0x120646 (tabla cards), count raiz+0x90.
+  SUBSISTEMAS ITEMS faltantes 9 -> 6 (TOTAL FALTANTE 120 -> 117).
+
+- u223 stripItem 0x5f9b8..0x5fa62 + drawSimpleInfoAni 0x4bf4c..0x4bfca —
+  contract_items §6, CERRADOS 1:1. stripItem(unit, slot): guards slot>=0 y
+  (s16)[0x11e872+0x6a*slot] >= 0; switch (u8)(slot−1) <= 5 vía
+  __gnu_thumb1_case_uqi 0x6e990 (helper trazado 0x6e990..0x6e9a2, target =
+  base + 2·off; tabla u8 @0x5f9da): slot1→freeMyHelmet, slot3→freeMySword,
+  slot4→freeMyShield, slot6→changeArmor(0) + FALLTHROUGH
+  changeRighthand/Lefthand/Boots/Etclayer(0) (desequipa 5), slots 2/5 y
+  default SIN handler; tramo común getCharSetType → changeHead/changeBody/
+  changeSetAnim con tabla *(GOT 0x79970) = g110024 (records 8 B) +
+  currentWeaponType → g11c448 (GOT 0x799a0) + resetMyStat. Callers (4):
+  runResult @0x3741a, handlePressButton @0x44962, wearItem @0x5fc1c,
+  wearItemWithData @0x665f2. drawSimpleInfoAni: banner de getSimpleInfo
+  (timer +0x40): espera 30 frames sin draw, luego fade-in (alpha
+  0x32·t clamp 0x64, offset tabla rodata 0x77840+0x2e, y = 0x41−byte/2),
+  drawGameUIWidthBox + GRP_SetColor(0xefddb1) + GRP_SetAlpha +
+  GL_DrawString(s, screen_a, 0x41, 4); decrementa timer siempre. Caller
+  ÚNICO drawWarStat @0x4c70e.
+  SUBSISTEMAS ITEMS faltantes 6 -> 4 (TOTAL FALTANTE 117 -> 115).
+
+- u224 drawMakingItemPopup 0x2ba70..0x2bcd8 — contract_items §7, CERRADO
+  1:1. Popup de fabricación + completación del craft; caller ÚNICO
+  handleItemInvenPopup 0x3e4ac bl @0x3e5d2 (blsweep re-hecho). Fase draw
+  (frames 0..29): drawGameUIBox(CX−0x50, CY−0x3a, 0xa0, 0x75) +
+  GRP_DrawImage(*(0x11c6fc)) + icono ALEATORIO por GRP_DrawSubImage con
+  id = getRandom(rango del selector (s8)*0x10eb0d: 0=cristal 0x284+0x38,
+  1=arma 0x13e, 2=defensa 0x13e+0x98, 3=accesorio 0x1d6+0x65) sobre
+  ITEM_DATA 0xeeaf0 (entry[3] s8 ×0x12 offset, textura itemIconImg[8])
+  + drawProcessingAni 0x61c98. Contador *(0x10eb10)++ y return mientras
+  <= 29. Fase completación (>=30, gate *(0x10ea58)!=0):
+  setProcessingCounter(0)+setPopupNextStepType(0) +
+  useItem((s16)rec_sel, *(0x11181c), −1) CONSUME el material +
+  getNew*OpenCashBox por selector (OMITIDAS red: id del servidor) +
+  putItemToInven(id, 1, (s8)ITEM_DATA[id*9+1]); si sel!=1: rec = último
+  de cat 0 (0x123b4a + 0x6a*((s8)*0x123b49−1)), setItemLevel(rec, id,
+  (s8)ITEM_OPTION_DATA[id*0x1a+2], max(count *(u16)(raiz+0x90), opción
+  [id*0x1a+6]) +5 con clamp count>99 → opción), rec+0x10 = count,
+  sprintf(rec+0x2a, "%s %s", loc("KEY_STR_123"), loc(0xf69ad+0x2d*id));
+  común: setPopupInfo("KEY_STR_1957", 0xffffff, name, id, 3,
+  getItemStrColor((s8)ITEM_DATA[id*9+1])) + saveData((s8)*0x110a20) +
+  saveList. CORRECCIONES de sesión anterior (base INDEX = Ghidra):
+  caller real es handleItemInvenPopup (no gameMenuPaint), 0x1ad34 es
+  sprintf (no strcat), 0x4cfb8/0x494b4 son saveData/saveList (no
+  drawItemSimpleInfo/writeDataInt), 0x61c98 es drawProcessingAni, caja
+  real 0xa0×0x75 (no 0x148×0x75). Globals nuevas/actualizadas:
+  0x10eb10 (contador frames), 0x10eb0d (selector con rangos),
+  0x11181c (+0x90 count), 0x10ea58 (gate), 0x123b49 (último record),
+  0xeeaf0 = ITEM_DATA (stride 9, entry[1] tipo, entry[3] offset),
+  0x110a20 como slot de saveData. Hipótesis anotada: el reset de
+  0x10ea58/0x10eb10 al cerrar el popup vive fuera de esta función.
+  SUBSISTEMAS ITEMS faltantes 4 -> 3 (TOTAL FALTANTE 115 -> 114).
+
+- u228 setProcessingCounter 0x27c00 + handleGameOverUseItem 0x4aa30 +
+  drawInGameBagButton 0x3ba68 — contract_items §7.3, contract_save §8,
+  contract_hud §4, CERRADOS 1:1. **CORRECCIÓN de u226/u227 (lección
+  innegociable): ambas unidades trazaron la dirección GHIDRA (col 2 de
+  SUBSISTEMAS / valor INDEX) como si fuera ELF** — u226 (commit a1d94fe)
+  trazó ELF 0x5a8f6 que es writeDataUnit (ya ENTENDIDA, contract_unidades
+  §5) creyendo que era handleGameOverUseItem; u227 (commit 7fe77f3) trazó
+  ELF 0x4ba0c que es shootGrenade (PORTADA combat.h) creyendo que era
+  drawInGameBagButton. El trazado publicado era válido pero la atribución
+  era errónea; docs reescritos y filas SUBSISTEMAS corregidas. Regla
+  reforzada: el INDEX de SUBSISTEMAS es ELF+0x10000; ELF = INDEX −
+  0x10000; verificar SIEMPRE el prologue contra el nombre esperado.
+  Contenido real cerrado: (1) setProcessingCounter 0x27c00..0x27c0e (8
+  hw: r3 = *(0x795e0); *r3 = r0 → escribe 0x10eb10); 2 callers
+  drawMakingItemPopup @0x2bb66 (reset 0 tras frame 29 → el craft cicla
+  CADA 30 frames, corrige la hipótesis de u224) y handleItemInvenPopup
+  @0x3e722. (2) handleGameOverUseItem 0x4aa30..0x4aac4 (92 hw): revive
+  con item 0x310 tras game over — searchItemFromInven(0x310); sin item →
+  popup rojo KEY_STR_2010 @0x76ff6 + setPopupNextStepType(0x12); con item
+  → removeItemFromInven((s16)[ret],1), [raiz+0x1c]=[raiz+0x20],
+  [raiz+0x24]=[raiz+0x28], setUnitStatus(raiz), [raiz+0x98]=0xff,
+  *(0x10fee0)=0x12, *(0x11bba8)=0x1e, setGamePlayStatus(2),
+  setGameStatusGamePlaying(1), play(música mapa 0xbe2d6+0x24*curMap+0x12)
+  + play(0x1b,0). Caller ÚNICO gamePlayingPaint 0x55f80 bl @0x564d2. (3)
+  drawInGameBagButton 0x3ba68..0x3bc16 (216 hw): botón de aviso de
+  mochila en gameMenuPaint 0x420b8 bl @0x4226c — gates (s8)*0x123b48 >
+  0x6f y count−(s8)*0x123b49 > 0xa; caja parpadeante (CX−0x8c, 4,
+  0x118, 0x1a) con alpha diente de sierra 0x14*q, q=*(0x1ea100)/12
+  (idivmod @0x3bb56); icono itemIconImg[ITEM_DATA[0x1be9]] 18×18 +
+  KEY_STR_2032; gate *(0x10edd8)==0; touch → setPopupInfo(0,−1,
+  KEY_STR_2033 si *(0x110ae8)>8 si no KEY_STR_2034, 0x1b/0x1c) +
+  *(0x10ede0)=0. Globals actualizadas: 0x10eb10 (writer resuelto),
+  0x10fee0, 0x11bba8, 0x1ea100, 0x110ae8, 0x10edd8, 0x10ede0, 0x10feec
+  (shootGrenade citada).
+  SUBSISTEMAS: LOOP 13 -> 12, TOTAL FALTANTE 112 -> 111.
+
+- u229 updateTouchPressCounter 0x22e30..0x22e4a — contract_events §10.1,
+  CERRADO 1:1 (11 hw). Contador de frames desde el press sobre
+  m_stTouchEvent 0x1066d0+0x14 (el campo que pressGameTouchEvent pone a
+  0): incremento en [0,9], a 10 SALTA a -1 en un frame y el guard v<0 lo
+  congela (QUIRK: -1 = pulsación larga / sin press nuevo). Caller ÚNICO
+  initTouchEvent (bl @0x22e52, por frame via paintGame2 @0x22f62).
+  Lectores ==1 verificados (edge-detector de press fresco):
+  buttonInfoWindowTouch 0x2d978 @0x2d9a4 (snapshot scroll -> bss
+  0x10e978) y buttonInfoWindowTouch2 0x35924 @0x35950 (PORTADA, -> bss
+  0x10e976). Escaneo exhaustivo de lectores: único pool hit del ancla
+  0x564f6 del slot 0x7932c es el propio escritor; ventana 0x60 tras los
+  42 bl 0x22e24 del barrido: el resto son [sp,#0x14] (stack).
+  SUBSISTEMAS: INPUT 13 -> 12, TOTAL FALTANTE 111 -> 110.
+
+- u230 callSystemPopup 0x1cf8c..0x1d002 — contract_events §18, CERRADO
+  1:1. Puente JNI estático, familia de requestPurchase (u217 §17):
+  preámbulo idéntico (vm = *(0x1062d8); AttachCurrentThreadAsDaemon(vm,
+  &g202620, 0) via vtable[0x10] @0x1cfa8); guard jclass *(0x1062dc);
+  GetStaticMethodID(env, clazz, "callPopup" @0x74c50,
+  "(Ljava/lang/String;)Z" @0x74835) — strings verificadas con elfread;
+  mid cacheado en g202624 @0x1cfcc — QUIRK: CELDA COMPARTIDA con
+  requestPurchase (que escribe allí el mid de "requestPurchaseItem"
+  @0x1c90c; sin uso de mid ajeno porque cada función re-escribe y
+  relee el suyo @0x1cfec); NewStringUTF (idx 167) + CallStaticBooleanMethod
+  (idx 117, firma Z SIN el mismatch Object/void de §17) +
+  DeleteLocalRef (idx 23); QUIRK: mid==0 → return 0 (requestPurchase
+  devuelve 1 en lookup fallido). Caller ÚNICO showGemDataChangeWarning
+  0x6c0c4 bl @0x6c0ce (u171) con getLocalizedString("KEY_STR_2042"
+  @0x7ccc2). globals.md: 0x1062dc y 0x202624 actualizadas.
+  SUBSISTEMAS: HUD 13 -> 12, TOTAL FALTANTE 110 -> 109.
+
+- u231 setPressNumberButton 0x27d00 + initUIBaseBox 0x60e90 —
+  contract_hud §5, CERRADOS 1:1. (1) setPressNumberButton: setter puro
+  5 hw, *(GOT 0x795e8) = r0 → global NUEVA 0x10eb08 (botón numérico
+  presionado); 3 callers: networkSendGiftKey @0x1f4fc (OMITIDA red,
+  reset -1), netInputPhoneNumberPopupTouch @0x27d82 (OMITIDA red) y
+  handleItemInvenPopup @0x3ea2a (FALTANTE, reset -1 epílogo); lector de
+  0x10eb08 sin identificar (sin getPressNumberButton en SUBSISTEMAS —
+  pendiente anotado). (2) initUIBaseBox: 9 hw memset(*(GOT 0x79d30) =
+  0x11c8b4, 0, 0x2c) — reset de la struct cfg 9-slice de 44 B (familia
+  contract_events §14.1); caller ÚNICO initFunction 0x225b0 bl @0x22742
+  en la cadena de init.
+  SUBSISTEMAS: HUD 12 -> 10, TOTAL FALTANTE 109 -> 107.
+
+- u232 lote AUDIO (7): stubs BGM_ResumeMusic 0x6c108 / BGM_SetVolume
+  0x6c10a / BGM_GetVolume 0x6c10c / BGM_SetSoundSpeed 0x6c110 (bx lr /
+  return 0, SIN callers — código muerto en este build) + wrappers
+  BGM_ReleaseResource 0x6c0f6 → JNI_ReleaseBGMResource 0x1c408 y
+  BGM_PlayMusic 0x6c0fe → JNI_StartBGMSound 0x1c470 (ambos con caller
+  ÚNICO startSound 0x58a94 @0x58aaa/0x58aba: release + play encadenados)
+  + cluster vibración stopVib 0x60ca0 / runVib 0x60cbc — contract_audio
+  §1 (nuevo). Globals NUEVAS: 0x11c5c8 (flag vib), 0x11c5c0 (contador
+  vib), 0x106749 (nivel vib (s8)). runVib: caller ÚNICO updateGame2
+  @0x22d16 (por frame); flag + nivel > 0 + contador == 0 → stopVib,
+  != 0 → bl 0x1c968 JNI_StartVibrator, luego flag = 0; QUIRK: nivel <= 0
+  sale SIN limpiar flag. stopVib: limpia flag+contador, NO llama a JNI
+  de paro (QUIRK); 11 callers (9 handlers 0x4f6xx-0x4ffxx, 0x55c6a,
+  runVib). Pendientes anotados: escritor del flag/contador (startVib
+  0x58a94 FALTANTE candidato), JNI_StopVibrator.
+  SUBSISTEMAS: AUDIO 12 -> 5, TOTAL FALTANTE 107 -> 100.
+
+- u233 loadEmoticonImgs 0x60504 + freeEmoticonImgs 0x60548 —
+  contract_save §9, CERRADOS 1:1. Par hermano de los clusters
+  itemIconImg (§5/§7): carga perezosa de 9 emoticons sobre el array
+  0x11c608 (nueva, 9×4 B, slot 0x79c30) — sprintf(buf NUEVO 0x10675c,
+  "res/img/emot/emot_%d.png" @0x77379, i) + createImage 0x60280 si el
+  slot está vacío; liberación con GL_DestroyTexture 0x6cc84 + NULL +
+  g_nFreeMemory 0x10670c = 0 (quirk u195). Callers ÚNICOS:
+  loadItemIconImgs bl @0x606aa y freeItemIconImgs bl @0x606c2 (los
+  clusters hermanos ya anotados en u192/u195). Queda drawEmoticon
+  0x599bc (EMOTICONES 1).
+  SUBSISTEMAS: EMOTICONES 3 -> 1, TOTAL FALTANTE 100 -> 98.
+
+- u234 drawEmoticon 0x599bc — contract_save §9, CERRADO 1:1. Último
+  FALTANTE de EMOTICONES (subsistema 6/6 cubierto). Firma (id, x, y);
+  guardas id==-1 (redundante), img==0, (u32)id>8; dispatch case_uqi
+  0x6e990 (tabla de bytes inline @0x599e0): ids 0,1 → GRP_DrawImage
+  completo; ids 2..8 → GRP_DrawSubImage 17×15 con sx elegido por el
+  contador global de frames *(0x1ea100): 17*((g%15)/5) id 5, 17*(g%3)
+  ids 3,4,8 y QUIRK 17*g SIN módulo ids 2,6,7 (sx sin cota — HIPÓTESIS
+  bug del original, no corregir sin A/B). Caller ÚNICO drawUnitEffect
+  0x5b464 bl @0x5b7e6 (id = (s8)unit[+0xc8] escrito por
+  setEmoticionType 0x5aeac; y -= 0x41 + *(0x1066b0)/2 con signo).
+  CORRECCIÓN sobre u233: el array consumido es m_stMachineInfo[0..8]
+  (0x1e88f8, slot 0x79e30; 176 B, init memset 0xb0 @0x6b3d6, getter
+  getMachineInfoP 0x6b3ac), NO emoticonImg 0x11c608 — globals.md
+  corregida; escritor de m_stMachineInfo[0..8] pendiente (candidatos
+  0x6b3c0/0x6b510). Pendientes anotados en contract_save §9.
+  SUBSISTEMAS: EMOTICONES 1 -> 0, TOTAL FALTANTE 98 -> 97.
+
+- u235 specialFont 0x61ea0 + drawChars 0x61eb8 — contract_events §19
+  (nuevo), CERRADOS 1:1 (símbolos .dynsym #1998/#1999 verificados con
+  readelf). specialFont: ancho de glifo ASCII (tabla sbyte @0x7795C,
+  0x21..0x7e, 0x20 por defecto). drawChars (1012 B): motor de la fuente
+  bitmap que consumen drawCharString/calculTextImage — bucle sobre
+  (str, off, len, img, arg5) con escapes de color '`'+dígito (salva
+  0x1066b8 en 0x11c8f0 y GRP_SetColor(FONT_COLOR[idx] 0x7ebc8) — QUIRK
+  sin check de dígito) y '$' (restaura); dígitos/mayúsculas/minúsculas
+  vía GRP_DrawFontImage 0x69768 con off = 9*c − 0xb1 / − 0x1ef /
+  − 0x25 y avance x += 6 (minúsculas con descenso de cola según máscara
+  0x40601); espacio solo avanza; camino coreano via KStoJohabBytes
+  0x61de0 (caller ÚNICO) + 3 tablas Johab (0x7d954/0x7d936/0x79d54) con
+  máscaras de clasificación jamo (HIPÓTESIS anotada) y avance x += 10.
+  Callers: drawCharString 0x624c4 bl @0x62556/@0x625f2 (y este, caller
+  ÚNICO handleGameOverUseItem bl @0x4ace6). Globals nuevas: 0x1066b8,
+  0x11c8f0, 0x11c8f4 (contexto de fuente, rellenador pendiente).
+  SUBSISTEMAS: TEXTO 7 -> 5, TOTAL FALTANTE 97 -> 95.
+
+- u236 getDecimalNumber 0x6bcae — contract_events §20, CERRADO 1:1
+  (.dynsym #2211, 40 B). out[0] = b/a; out[1] = ((10*n)*a/b) % (10*n)
+  via __aeabi_idiv/__aeabi_idivmod. SIN caller estático verificado por
+  triple vía (blsweep, barrido manual BL/BLX de .text completo, pools +
+  relocs ABS32/REL32 = 0) — HUÉRFANA, no OMITIDA red (matemática pura);
+  PDC sin CALL XREFs. Estado final: ENTENDIDA + huérfana, decisión de
+  depuración para el COORD.
+  SUBSISTEMAS: TEXTO 5 -> 4, TOTAL FALTANTE 95 -> 94.
+
+- u237 drawCharString 0x624c4 — contract_events §21, CERRADO 1:1
+  (.dynsym #1493, 324 B). Layout por líneas/segmentos sobre drawChars:
+  paginación con charCount 0x11c8e0 / tmpOffset 0x11c8e4 / charIdx
+  0x11c8e8 / charNum 0x11c8ec (dynsym #2015/#1472..74, PDC confirma);
+  skip KS de pares ((u8)(c+0x50) >= 0x18 → +1 si no +2, quirk Johab);
+  wrap de línea por getSubImageStringLength 0x61e74 vs ancho máx;
+  split por '|' en 2ª pasada con drawChars por segmento (los 2 callers
+  del u235); GRP_SetAlpha(0xff) de cierre; retorno ligado a
+  dialogMonologueEnd 0x110950 (HIPÓTESIS anotada: nº de líneas 1-2).
+  Caller ÚNICO handleGameOverUseItem bl @0x4ace6 (contract_save §8).
+  SUBSISTEMAS: TEXTO 4 -> 3, TOTAL FALTANTE 94 -> 93.
+
+- u238 calculTextImage 0x623c4 — contract_events §22, CERRADO 1:1
+  (.dynsym #1481). Cálculo de líneas del diálogo: frame de 0x41c bytes,
+  currentStartLineNum 0x11086c = 0, currentPrintEnableHeight 0x110864 =
+  maxW/15, currentPrintEnableRemain 0x110860 = (maxW/15)/2,
+  currentTotalLineNum 0x110868 = nº de líneas (partiendo en '\n',
+  midiendo con 0x6c364 vs maxW, skip KS igual que u237); guard/restore
+  de m_stUIBox 0x11c8b4 con free defensivo (quirk anotado). Alimenta el
+  scroll del diálogo (dialogTouch u213 / nextDialogSetting 0x4a6b8).
+  Caller ÚNICO checkDialogHeadAndEmoticon 0x4a100 (PORTADA u151) bl
+  @0x4a64e. SUBSISTEMAS: TEXTO 3 -> 2, TOTAL FALTANTE 93 -> 92.
+
+- u239 writeDataNumberToString 0x4961c + writeDataString 0x49c9c —
+  contract_save §9, CERRADOS 1:1 (.dynsym #1454/#1463). Serializadores
+  del buffer de guardado: buf = saveArray 0x1109c4 (#581) con cursor
+  writePoint 0x1109c8 (#582, slot 0x79460); int con signo + dígitos
+  desde el final (idiv/idivmod) y copia de len bytes; SIN NUL en
+  ninguno (quirk). QUIRK writeDataString: base del buffer via slot
+  0x79458 → 0x10670c (dirección documentada como g_nFreeMemory —
+  reutilización del binario, anotada). SIN callers estáticos (blsweep
+  0, patrón vtables del save como u192); NO se reclasifica OMITIDA red
+  unilateralmente (COORD). SUBSISTEMAS: TEXTO 2 -> 0 (subsistema 17/17
+  cubierto), TOTAL FALTANTE 92 -> 90.
+
+Siguiente por tamaño (SUBSISTEMAS manda): SAVE/LOAD 1, TIENDA 2,
+IN-GAME MENU 4, BUFFS 4, MASCOTAS 2, BOOT 2, UNIDADES 1, EFECTOS 1,
+CARGA/IMÁGENES 2, DUNGEONS 6, QUICKSLOTS 10 — lote pequeño primero;
+ITEMS 2 grandes al final.
+
+---
+
 JORNADA 2026-12-15 (arranque ~03:08 UTC) — FASE DESCOMPILACIÓN/ENTENDIMIENTO
 según PIPELINE del admin ([C04]): port de u146 SUSPENDIDO como unidad de
 producto (trazado preservado cuenta como fase 1). Trabajo del día: cobertura
@@ -2120,3 +2923,134 @@ loadImageGameObject @0x55d4c.
 - Suite completa 0 FALLA (combo_test 180 checks); make all + make
   rayapp 0 warnings. Matriz: 546 portadas, 396 con golden (+1:
   getUnitUseBuffIndex), 165 omitidas, 0 citas a revisar.
+
+## u240 (2026-12-15, sesion 2)
+
+- setQuickSlotSameGroupTypeCooltime 0x4f318 (.dynsym #1614, 84 B) +
+  setRegistQuickSlotCooltime 0x4f36c (.dynsym #916, 116 B) ENTENDIDOS,
+  trazado 1:1 en contract_events §23 (sin port, fase descompilacion).
+- setQuickSlotSameGroupTypeCooltime: QS 0x10ff9e (slot GOT 0x795c4,
+  stride 0xa, 5 slots); qtype = *(s16)(q+2); loop i<5 skip slot[0]==3;
+  compara byte de grupo *(s8)(ITEM_DATA 0xeeaf0 [slot 0x792e0] +
+  tipo*9 + *(s8)s) — QUIRK: usa *(s8)s del slot i en ambas lecturas;
+  si iguales → *(u16)(s+6)=0x3c, *(u16)(s+8)=0x3c. Caller ÚNICO
+  useSlot 0x4f450 bl @0x4f538 (blsweep).
+- setRegistQuickSlotCooltime: base equipItemInven 0x11e872 (slot
+  0x795c0, .dynsym #762, records 0x6a) pero indexa stride 0xa (QUIRK
+  mezcla de strides); loop 8, skip slot[0]==3 y i==type; compara con
+  *(GOT 0x792dc) = 0x11c5ec itemIconImg en vez de ITEM_DATA (HIPÓTESIS
+  bug copy-paste del original — bytes de punteros; anotada, no
+  corregir sin A/B); si coincide y *(s16)(s+6)>0 copia cooldown s+6/s+8
+  al slot del argumento. Caller ÚNICO quickSlotPopupKey 0x2a874
+  (FALTANTE) bl @0x2a966.
+- SUBSISTEMAS: QUICKSLOTS 10 -> 8, TOTAL FALTANTE 90 -> 88.
+- Plan (repriorización u239+ vigente): siguiente IN-GAME MENU 4
+  (drawInGameMenuHelp 0x3eb28, drawInGameMenuLostMemory 0x3cd6c,
+  drawInGameMenuSelect 0x40534, drawInGameMenuSetSystem 0x41f80 [G]
+  draw diferido), BUFFS 4, MASCOTAS 2, BOOT 2, UNIDADES 1, EFECTOS 1,
+  CARGA/IMAGENES 2, DUNGEONS 6, resto QUICKSLOTS 8.
+
+## u241 (2026-12-15, sesion 2)
+
+- Lote MENU IN-GAME + BOOT: drawInGameMenuHelp 0x3eb28 (392 B),
+  drawGameInfo 0x3ea84 (164 B), drawMainMenuHelp 0x3ecb0 (392 B),
+  drawInGameMenuLostMemory 0x3cd6c (816 B), drawInGameMenuSelect
+  0x40534 (696 B, §14), drawInGameMenuSetSystem 0x41f80 (312 B, §15)
+  ENTENDIDOS, trazado 1:1 en contract_ingamemenu §13-§15 (sin port;
+  0x40534/0x41f80 con draw diferido regla 4 igual que Help).
+- Callers verificados con blsweep: Help → openPaint bl @0x427dc (tras
+  drawInGameMenuSetSystem @0x427d8, secuencia 0x36218/0x36194/0x4349c/
+  0x1ecb8); LostMemory → openPaint bl @0x43482; Select → gameMenuPaint
+  bl @0x42126; drawGameInfo → 2 BL (@0x3ebb8 Help in-game +
+  @0x3ed7a Help main menu, página '$' idx2==0x24).
+- Globals nuevas resueltas: 0x13540c (flag modo Help, 37/36 páginas),
+  0x1e89a8 (buffer sprintf), 0x798a8→0xca718 KEY_STR_211 (stride 0x27),
+  0x798ac→0xc6f73 HELP_EXP_0 (stride 385), 0x798a0→0xb9420 +
+  0x798a4→0xb9360 (GAME_INFO_LEFT/RIGHT, stride 32), 0x79ebc (struct
+  imágenes de pantalla: flechas +0x20/+0x24, rareza +0x10, F[0x98]/
+  F[0x9c]), 0x110a16 (slot 0x7953c, charIdx Select), 0xb82ac
+  KEY_STR_7 (fmt gold).
+- SUBSISTEMAS: MENU IN-GAME 4 -> 0 (4 ENTENDIDO), BOOT 2 -> 1,
+  TOTAL FALTANTE 88 -> 83.
+- Siguiente (repriorización u239+): BUFFS 4, MASCOTAS 2, BOOT 1
+  (gameMenuPaint 0x420b8 — grande), UNIDADES 1, EFECTOS 1,
+  CARGA/IMAGENES 2, DUNGEONS 6, resto QUICKSLOTS 8, TIENDA 2, SAVE 1.
+
+## u242 (2026-12-15, sesion 2)
+
+- createBackBuffer 0x6e33c (172 B), deleteBackBuffer 0x6e180 (56 B),
+  deleteTempBuffer 0x6e1b8 (56 B) ENTENDIDOS (contract_render §1 NUEVO,
+  sin port). Helpers FBO GL ES 1.x OES: glGen/glbBind/glbFramebuffer-
+  Texture2DOES + check GL_FRAMEBUFFER_COMPLETE (0x8cd5) con
+  __android_log_print + exit(0x41000) en fallo; delete* = GL_Destroy-
+  Texture + glDeleteRenderbuffers/FramebuffersOES y globals a 0.
+  PLT resuelto vía stub ARM (0x1af44..0x1af98 → GOT 0x79fa4..0x79fc0).
+- Globals nuevas: 0x1ec178/0x1ec17c (back_buffer render/frame, slots
+  0x79e84/0x79e88), 0x1ec170/0x1ec174 (temp_buffer render/frame, slots
+  0x79e8c/0x79e90). SIN callers BL en las tres (patrón vtable render
+  como u192/u239; no reclasificar OMITIDA red unilateralmente).
+- makeTempDataBuffer 0x6b24c: corrección de fila — ya PORTADA como
+  save_make_temp_data_buffer (port/src/save.c:1811, u124), callers
+  @0x2162c/@0x2163e verificados. FALTANTE -> PORTADA.
+- SUBSISTEMAS: BUFFS 4 -> 0 (3 ENTENDIDO + 1 PORTADA), TOTAL FALTANTE
+  83 -> 80.
+- Siguiente: MASCOTAS 2, BOOT 1 (gameMenuPaint 0x420b8 — grande),
+  UNIDADES 1, EFECTOS 1, CARGA/IMAGENES 2, DUNGEONS 6, resto
+  QUICKSLOTS 8, TIENDA 2, SAVE 1.
+
+## u243 (2026-12-15, sesion 2)
+
+- updateAllPet 0x5ba94 (56 B) + deletePet 0x5bd10 (76 B) ENTENDIDOS
+  (contract_pets §1 NUEVO, sin port). updateAllPet: loop 4 pets
+  (0x11c941 stride 0x18), *(u16)(pet+0xac) += 1 con wrap y reset a 0
+  sobre umbral (pool literal 0x752f — HIPÓTESIS literal-embebido,
+  anotada); SIN callers BL. deletePet: cPtO x2 (pet+0x92/0x94) +
+  removeUnitPosition(fieldMap 0x116508) + freePet 0x46d64 + pets[idx]=0;
+  caller ÚNICO updateSkillBuff 0x57dd8 bl @0x57e1c.
+- SUBSISTEMAS: MASCOTAS 2 -> 0, TOTAL FALTANTE 80 -> 78.
+- Siguiente: BOOT 1 (gameMenuPaint 0x420b8 — grande), UNIDADES 1,
+  EFECTOS 1, CARGA/IMAGENES 2, DUNGEONS 6, resto QUICKSLOTS 8,
+  TIENDA 2, SAVE 1.
+
+## u244 (2026-12-15, sesion 2)
+
+- createNewUnitImage 0x434e4 (152 B) ENTENDIDO (contract_unidades,
+  sin port): FILE_GetResourceData 0x6c20c + tabla s16 [n, fw, fh, xy*n]
+  + grid 5 col (idiv 5) + GL_CreateSubTextureByImage 0x6cab4 por sprite
+  + MC_knlFree 0x6bfc4; 10 callers bl región 0x43xxx. Fórmula exacta de
+  sy con registros citados (A/B del golden en el port desambigua).
+- drawTouchEffect 0x22e6c (88 B) ENTENDIDO (contract_hud, sin port):
+  gates load_type 1..4 (0x106750) y nextFieldMap != 4 (0x110efc);
+  switch uqi sobre *(u8*)(0x10ee04) → img obj[0x30/0x34/0x38] (con
+  GRP_SetAlpha 0x7d en caso 2); GRP_DrawImageEX 0x69736. Caller ÚNICO
+  paintGame2 bl @0x22f5e.
+- SUBSISTEMAS: UNIDADES 1 -> 0, EFECTOS 1 -> 0, TOTAL FALTANTE 78 -> 76.
+- Siguiente: BOOT 1 (gameMenuPaint 0x420b8 — grande), CARGA/IMAGENES 2,
+  DUNGEONS 6, resto QUICKSLOTS 8, TIENDA 2, SAVE 1.
+
+## u245 (2026-12-15, sesion 2)
+
+- freeOpenImgs 0x60398 (52 B) + freePlayingImgs 0x60454 (56 B)
+  ENTENDIDOS (contract_hud §15, sin port). Liberadores: GL_Destroy-
+  Texture 0x6cc84 por slot + 0 sobre arrays open 0x11c798 (7 imgs,
+  slot 0x79664) y playing 0x11c670 gamePlayingImg (37 imgs, slot
+  0x792d4); ambos ponen a 0 el contador *(0x10670c) (slot 0x79458 — la
+  global que u239 documentó como g_nFreeMemory; reutilización como
+  contador de imágenes, quirk consistente). Callers: freeOpenImgs →
+  initFunction 0x225b0 (PORTADA) bl @0x228b4/@0x228dc; freePlayingImgs
+  → bl @0x606ba (región carga/changeMap).
+- SUBSISTEMAS: CARGA/IMAGENES 2 -> 0, TOTAL FALTANTE 76 -> 74.
+
+## u246 (2026-12-15, sesion 2)
+
+- freePigDungeonInfo 0x261dc (144 B) ENTENDIDO (contract_map §7.10,
+  sin port): restaura mapId *(u16)0x110efc desde 0x10fdb8, posición del
+  héroe (unitIndex 0x11181c +0x92/+0x94) desde 0x10fdb6/0x10fdb4,
+  setUnitStatus 0x58df0, pigMapStatus 0x110a16 = 0, questData
+  0x110dae[0x14a] = 0, lastAskedQuest 0x110af4 = 0xa5,
+  removeQuestReceiveData 0x46ca4(0), endEvenPlayTime 0x261c8 (OMITIDA
+  red — llamada igualmente trazada), setGameStatusGameMenu 0x29e14(0),
+  setGamePlayStatus 0x22850(2), closeUI 0x4a8c4(0). Callers: gameMenu-
+  Paint bl @0x42180 + bl @0x43274. Diferencia con el reset de pueblo
+  anotada (remove(0) vs remove(0xa5)).
+- SUBSISTEMAS: DUNGEONS 6 -> 5, TOTAL FALTANTE 74 -> 73.

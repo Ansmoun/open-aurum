@@ -553,6 +553,10 @@ Firma (capstone 0x63bb0..0x64226, completo; PDC garbled en las case tables — r
     (consumo del coupon en el caller gameMenuPaint +0xbee) — A/B.
 11. u174: QUIRK §4.2 setItem(dst, 0x6a*slot, ...) tapado por memcpy —
     mantener 1:1 en el port y anotarlo.
+12. u200: en drawItemInfo 0x5e592, tras llamar a getSetBonusValue hay un
+    switch uqi INLINE sobre el mismo statId (@0x5e5a0..0x5e5a6, jumptable
+    propia) — decidir al portear si es búsqueda de nombre de stat (rodata)
+    o duplicado del cálculo; no trazado aún.
 
 
 ## 7. getSimpleInfo (0x4bf40, 12 B) + getSetBonusIdx (0x65da4..0x65dd0, 44 B) — u196 (CERRADO trazado 1:1, sin port)
@@ -561,3 +565,326 @@ Firma (capstone 0x63bb0..0x64226, completo; PDC garbled en las case tables — r
 
 **getSetBonusIdx** (0x65da4, .dynsym #1028): `s8 getSetBonusIdx(s16 id /*r0*/)`.
 Tabla en \*(0x79794) → 0xe76e6 (rodata): 0x6b = 107 entradas × 8 B; campo [0] = s16 comparado (dump inicial: {0,2,0,0x64},{0,3,1,0x32},{1,2,0x1b,0xa},{1,3,1,0x96} — HIPÓTESIS: {setIdx, slotIdx, statId, value}); loop r2 += 8 (stride 8, NO 4), r3 contador de 1 B (`lsls/lsrs 0x18` = (u8), trunc si >255 — inalcanzable con 107). Coincidencia → return (s8)r3; agotado → return (s8)0xff = −1. Callers (barrido BL): 0x2e608, 0x2ef3e (cluster drawItemInfo popup), 0x5e566.
+
+## 8. getSetBonusValue (0x62654) + getLegendBonusValue (0x626ec) — u200 (CERRADO trazado 1:1, sin port)
+
+Par de funciones de BONUS por estadística sobre el valor base; gemelas en
+estructura (switch uqi de 0x22 entradas + gate de nivel > 99), distinta
+tabla de incrementos.
+
+### 8.1 getSetBonusValue(setIdx /*r0*/, level /*r1*/) — ELF 0x62654 / G 0x72654
+
+Trazado capstone 0x62654..0x626ea completo:
+1. `if (setIdx < 0) return 0` (0x62656..0x6265a: r3=0; blt 0x626e4 → return r3).
+2. `rec = *(GOT 0x79794) + 8*setIdx` — **MISMA tabla que getSetBonusIdx
+   (u196 §7): \*(0x79794) = 0xe76e6, 107 entradas × 8 B** (verificado con
+   elfread: word @0x79794 = 0xe76e6). Layout por entry (8 B): [0] s16
+   (comparado en getSetBonusIdx), [4] s16 statId, [6] s16 valor base.
+3. `statId = (s16)rec[+4]` (ldrsh @0x62668); `if (statId == 0x1d) return
+   (s16)rec[+6]` — stat 29 = SIN bonus (default path 0x626de: r2 = tabla +
+   8*setIdx, r3 = ldrsh [r2+6]).
+4. `if (level <= 0x63) return (s16)rec[+6]` (0x6266e: cmp #0x63, ble
+   0x626de) — **QUIRK ASM literal: el bonus de set solo aplica con level
+   > 99**; con level <= 99 devuelve el valor base sin incremento.
+5. `base = (s16)rec[+6]` (0x62672-74); `if ((unsigned)statId > 0x21)
+   return base` (0x62676-78: bhi 0x626e4).
+6. switch (uqi 0x6e990, **jumptable @0x6267e = 0x22 bytes**, dest =
+   0x6267e + b*2) sobre statId; incremento sobre base:
+
+| statId | incremento | addr ELF |
+|---|---|---|
+| 0 | +1000 (movs 0xfa; lsls #2) | 0x626a0 |
+| 1 | +500 (adds 0xf5 + adds 0xff, 2 insns porque 500 > 255) | 0x626a8 |
+| 2,3,18,19,21,24,29,30,31,32 | +0 (cae al return) | 0x626e4 |
+| 4 | +43 (0x2b) | 0x626ba |
+| 5,6,7,8,9,10,11,12 | +150 (0x96) | 0x626d2 |
+| 13 | +8 | 0x626be |
+| 14,17 | +30 (0x1e) | 0x626c6 |
+| 15 | +100 (0x64) | 0x626ce |
+| 16 | +55 (0x37) | 0x626c2 |
+| 20 | +80 (0x50) | 0x626ca |
+| 22 | +19 (0x13) | 0x626d6 |
+| 23,27 | +50 (0x32) | 0x626da |
+| 25 | +15 (0xf) | 0x626ae |
+| 26 | +20 (0x14) | 0x626b2 |
+| 28 | +12 (0xc) | 0x626b6 |
+
+  (los ids > 0x21 ya retornaron en el paso 5; los 0/1 con +1000/+500 son
+  los stats "mayores" del set.)
+
+**Callers** (barrido BL sobre PT_LOAD): 0x2e68c, 0x2efc2 (cluster
+drawItemInfo popup — junto a getSetBonusIdx 0x2e608/0x2ef3e de u196; en
+0x2efbe arg1 = ldrsh [record+0x10] = campo de nivel del item, resultado a
+sprintf 0x1ad34), 0x5e592 (drawItemInfo interior; a continuación repite el
+mismo switch uqi inline @0x5e5a6 — código duplicado, ver PENDIENTES).
+
+### 8.2 getLegendBonusValue(base /*r0*/, level /*r1*/, statId /*r2*/) — ELF 0x626ec / G 0x726ec
+
+Trazado capstone 0x626ec..0x62783 completo:
+1. `if (level <= 0x63) return base` (0x626f0-2: ble 0x62782, r0 intacto) —
+   mismo gate > 99.
+2. `if ((unsigned)statId > 0x21) return base` (0x626f4-6: bhi 0x62780,
+   0x62780 = adds r0,r3,#0).
+3. switch (uqi, **jumptable @0x626fe = 0x22 bytes**) sobre statId;
+   incremento sobre r3 = base (r0 es arg0, NO se recalcula):
+
+| statId | incremento | addr ELF |
+|---|---|---|
+| 0 | +200 (0xc8) | 0x62720 |
+| 1 | +300 (movs 0x96; lsls #1 = 0x12c) | 0x62726 |
+| 2 | +12 (0xc) | 0x6272e |
+| 3 | +15 (0xf) | 0x62734 |
+| 4,14,18,19,28 | +8 | 0x6273a |
+| 5,6,7,8 | +30 (0x1e) | 0x62740 |
+| 9,10,11,12,16 | +5 | 0x62746 |
+| 13 | +10 (0xa) | 0x6274a |
+| 15,24,29,31,32 | +0 | 0x62780 |
+| 17 | +72 (0x48) | 0x62750 |
+| 20 | +100 (0x64) | 0x62756 |
+| 21 | +40 (0x28) | 0x6275c |
+| 22 | +60 (0x3c) | 0x62762 |
+| 23,25 | +98 (0x62) | 0x62768 |
+| 26,27 | +35 (0x23) | 0x6276e |
+| 30,33 | +11 (0xb) | 0x62774 |
+
+  (33 > 0x21 es INALCANZABLE — el paso 2 ya retornó; la entry de la
+  jumptable es residuo, igual que la 15 en getSetBonusValue.)
+
+4. `pop {pc}` (0x62782) — función hoja de 1 push.
+
+**Callers** (barrido BL): 0x63cee y 0x63d00 — EXACTAMENTE los 2 que ya
+citaba §6 (setItemLevel u184, paso Legend 0x63cda..0x63d04):
+`dst+0x1e = getLegendBonusValue((s16)opt[+0x12], level, (s8)dst[+0x12])` y
+`dst+0x20 = getLegendBonusValue((s16)dst[+0x20], level, (s8)dst[+0x19])`.
+La tabla de incrementos es la que el paso Legend de setItemLevel venía
+usando con la etiqueta HIPÓTESIS — ahora queda cerrada con direcciones.
+
+**Diferencia getSet vs getLegend**: getSet lee {statId, base} de la entry
+de tabla (arg0 = setIdx, sin acceso a statId externo) y usa SU tabla de
+incrementos; getLegend recibe {base, statId} como args y usa la tabla de
+Legend. Misma jaula (level > 99, statId 0..0x21), tablas distintas.
+
+## 9. UI de inventario (lote 1/3): drawInvenPopup + drawInGameMenuInventory + drawGameUIGemItemBoxIphone — u248 (CERRADO trazado 1:1, sin port)
+
+Tres FALTANTES de INVENTARIO/EQUIPO trazadas (2026-12-15 sesión 2).
+Anchor GOT 0x79eb4. Draw: estructura completa + globals; detalle de
+píxeles diferido regla 4 [G] (igual que contract_ingamemenu §13-15).
+
+### 9.1 drawInvenPopup(x /*r0*/, y /*r1*/, w /*r2*/, h /*r3*/) — ELF 0x29b30 (G 0x39b30), 16 B
+
+Wrapper trivial: `drawGameUIBox 0x61670(x, y, w, h, 0, 5)` — push
+{r0,r1,r4,lr} reserva los slots de pila, sp[0]=0, sp[4]=5 @0x29b34-38,
+bl @0x29b3a con r0-r3 intactos. Callers (blsweep): bl @0x32240 y
+bl @0x325c4 — CORRECCIÓN u250: NO son una función estática; son
+drawItemSelectPopup 0x3221c (192 B) y drawItemSelectPopup2 0x325a8
+(176 B), ya ENTENDIDAS en u218 (contract_items §1).
+
+### 9.2 drawInGameMenuInventory() — ELF 0x31e00 (G 0x41e00), 316 B (0x31e00..0x31f3c)
+
+Caller ÚNICO: gameMenuPaint bl @0x42268 (blsweep). Inventario del menú
+in-game con 3 pestañas.
+
+```
+anchor r4 = 0x79eb4
+drawGameUIBox 0x61670(0, 0, *(0x1ec190), *(0x1ec18c), 0, 2)  @0x31e20
+    (SCRWIDTH/GOT 0x791f8, SCRHEIGHT/GOT 0x79200 — pantalla completa)
+drawGameUIWidthBox 0x61964(4, 4, 0x72, 0, sp0=0x11)          @0x31e30
+GRP_SetColor 0x69228(0x94a6c4); GL_SetFontType 0x6c278(2);
+drawThickString 0x61e82("KEY_STR_9"@0x75c15, 0x39, 0xe, 4)   @0x31e4a
+GL_SetFontType(0);
+switch ((s8)*0x10ea3a inventorySelectidx, GOT 0x79730):      @0x31e62-8c
+    1 → size = (s8)*0x122e07 currentStuffInvenSize (GOT 0x794ac);
+        arr  = 0x122e08 stuffItemInven (GOT 0x7961c)
+    2 → size = (s8)*0x120645 currentCardInvenSize (GOT 0x794b0);
+        arr  = 0x120646 cardItemInven (GOT 0x79314)
+    0 → size = (s8)*0x123b49 currentMainInvenSize (GOT 0x792e4);
+        arr  = 0x123b4a mainItemInven (GOT 0x792e8)
+    otro → size = arr = 0
+drawMyInventoryOnMenu 0x31ca4(0, 0x39, size, arr)            @0x31e98
+    (dynsym drawMyInventoryOnMenu, 348 B — callee, r1=0x39 reciclado
+    del drawThickString, verificado con pseudocódigo 65944+)
+GL_SetFontType(1);
+GRP_SetColor 0x69228(0x313958);
+GRP_FillBox 0x69370(*(0x1ec188) + 0xa, 0x28, *(0x1ec190)/2 - 0x14,
+    *(0x1ec18c) - 0x41, 0, 2)                                @0x31ecc
+if ((s8)*0x10eddc (GOT 0x79704) == 1) {                      @0x31ed6
+    idx = (s8)*0x10edec (GOT 0x7969c);
+    if (idx < size)
+        drawItemSimpleInfo2 0x2e9e8(0x6a, *(0x1ec188) + 0xa,
+            arr + 0x6a*idx, 0x1e)                            @0x31ef4
+}   (tooltip/detalle del item bajo el cursor; stride 0x6a por entrada)
+```
+
+QUIRK: drawMyInventoryOnMenu recibe r0=0 y r1=0x39 sin reasignar desde
+GL_SetFontType(0)/drawThickString (reciclaje de registros, no parámetros
+calculados). Nombres inventorySelectidx/current*InvenSize/*ItemInven =
+etiquetas Ghidra coherentes con la semántica del switch (HIPÓTESIS de
+denominación, trazado verificado).
+
+### 9.3 drawGameUIGemItemBoxIphone(x, y, w, h, grade) — ELF 0x3fb10 (G 0x4fb10), 288 B (0x3fb10..0x3fc30)
+
+C++ mangled `_Z26drawGameUIGemItemBoxIphoneiiiii` (5 ints; 5º arg en
+[sp+0x30] dentro del cuerpo). Caller ÚNICO: bl @0x3fcf8 (función de
+tienda de gems, bloque ITEMS/TIENDA). Caja de compra de gems IAP.
+
+```
+if (grade > 5) return;                                   @0x3fb1e-20
+drawGameUIBox 0x61670(x, y, h, 0xb, 0, 0xb)              @0x3fb2e
+    (OJO: r2 = h del argumento, r3 = 0xb fijo — QUIRK aparente del
+    orden de args en la llamada original)
+GRP_SetColor 0x69228(0xd3f39);
+GRP_FillBox 0x69370(x+3, y+3, 0x12, 0x12, 0, 2)          @0x3fb4a
+img = *(*(0x792d4) + 0xfc + 0x18)   // *(0x11c784), bss —
+    base gamePlayingImg 0x11c670 (u245) + campo 0xfc + 0x18
+GRP_DrawImage 0x6964a(img, x+2, y+2, 0, 0)               @0x3fb62
+GRP_SetColor(0xffbe31);
+tmp = *(0x7922c) = 0x10675c (tmpBuffer);
+sprintf blx 0x1ad34(tmp, "%d Gems"@0x76603,
+    *(GOT 0x79454 → 0xba994)[grade])                     @0x3fb82
+    — tabla de precios en gems: [10, 22, 35, 62, 125, 260]
+GL_DrawString 0x6c414(tmp, x+0x28, y+0xc, 3)             @0x3fb92
+GRP_SetColor(0x27887c);
+GRP_FillBox(x+3, y + h - 0x13, w - 6, 0x10, 0, 2)        @0x3fbb2
+GRP_SetColor(0xd3f39);
+GL_DrawString("Price"@0x75c1f, x+0xa, y-0xb, 3)          @0x3fbca
+GRP_SetColor(0xd7ecff);
+sprintf blx 0x1ad34(tmp, "$ %s"@0x7668d, 0xba970 + 6*grade)  @0x3fbe8
+    — tabla de precios USD stride 6: "0.99","1.99","2.99","4.99",
+    "9.99","19.99" (GOT 0x798b4 → 0xba970)
+GL_DrawString(tmp, x + w - 0x12, y-0xb, 5)               @0x3fbfa
+```
+
+Los dos precios (gems y USD) salen de tablas .rodata estáticas alineadas
+al grade 0..5; el gating inicial `grade > 5` es la única validación.
+
+## 10. UI de inventario (lote 2/3): drawInGameMenuEquipItem + drawCharEquip + drawEquipDetail — u249 (CERRADO trazado 1:1, sin port)
+
+Tres FALTANTES trazadas (2026-12-15 sesión 2). Draw regla 4 [G]:
+estructura + globals + callers verificados por trazado propio; flujo
+interno largo contrastado con pseudocódigo del admin (64228-64887,
+64887-65010, 64496+). Anchor GOT 0x79eb4.
+
+### 10.1 drawInGameMenuEquipItem() — ELF 0x31528 (G 0x41528), 592 B (0x31528..0x31778)
+
+Caller ÚNICO: gameMenuPaint bl @0x421ea (blsweep). Pantalla "EQUIP" del
+menú in-game.
+
+```
+memset(sp+0x78, 0, 0x90)  [PLT 0x1ad10]      @0x31532 — buffer local
+    de nombres de slot; literales escritos por words: "NECK"
+    (0x4b43454e@sp+0x78), "HEAD" (0x44414548@sp+0x88), "RING"
+    (0x474e4952@sp+0x98), "R HA"+"ND" (0x41482052/0x444e@sp+0xa8/ac),
+    "L HA"+"ND" (0x4148204c@sp+0xc8, 0x444e@sp+0xcc), +0xdc... — los 6
+    nombres de hueco de equipo
+bucle r5 = 0..9 (cmp #9 @0x31694, bne @0x31696): rellena las 10
+    entradas del hueco seleccionado (vst2.16 @0x31690 — copia SIMD
+    16-bit de los campos del item al buffer)
+drawEquipDetail 0x31180(0xa, *(0x1ec184 CY) - (sp[0x18] >> 1) + 0x64)
+    @0x316a8 (centrado vertical del panel de detalle)
+drawCharEquip 0x30f54(0, 0)                  @0x316b0
+GRP_SetColor 0x69228(0x313958); ... (fila inferior de stats desde
+    sp[0x2c]/sp[0x28], pseudocódigo 64887+)
+```
+
+### 10.2 drawCharEquip() — ELF 0x30f54 (G 0x40f54), 556 B (0x30f54..0x31180)
+
+Caller ÚNICO: drawInGameMenuEquipItem bl @0x316b0 (blsweep). Dibuja el
+personaje con su arma equipada y el nombre del item del hueco.
+
+```
+hero = *(0x11181c) (GOT 0xfffff464 → slot 0x79418; unitIndex —
+    verificado pool [0x31150])
+drawUnit 0x?(0, 0x78, 0x91, 0) — héroe en (0x78, 0x91) (pseudocódigo
+    64228+; dirección de drawUnit citada en port existente)
+paginación: __aeabi_idivmod/__aeabi_idiv (blx 0x6ea94/0x6e9b8) por 3 —
+    3 items por página del hueco (r6 = índice, gates r6-4 / r6-3)
+    @0x30f80-bc
+selected = (s8)*0x10ea3e inGameMenuSelectIdx (GOT 0xfffff83c →
+    0x79678) @0x30fc4-ce
+if (pageIdx != selected) → resaltar: GRP_SetScale 0x69241(3) +
+    GRP_DrawSubImageEX 0x69669(0xca, 0x50, 0x12, 0x12, ...) — marco
+    18x18 escalado x3 (pseudocódigo 64340+)
+nombre del item: sprintf "+%d %s"@0x76?? sobre tmpBuffer 0x10675c
+    (getLocalizedString 0x1cc74 de *(0x11e89c)), strcpy PLT;
+    getImageStringLength 0x61e65; GRP_SetColor(0) + GRP_SetAlpha
+    0x69230(0x64) + GRP_FillBox(0xbe, 0x33, *(0x106760), 0x10) —
+    sombra; getItemStrColor 0x29b41 + GL_DrawString(tmp, 0xbe, 0x35, 1)
+    (color por rareza del item)
+img del item: *(GOT → 0x11c670 gamePlayingImg) base (pseudocódigo
+    64360+: GRP_DrawImage del icono)
+```
+
+QUIRK: los "+" del nombre (sprintf "+%d %s") salen del nivel de mejora
+del item; el hueco NO seleccionado se dibuja con scale 3 como marco de
+selección (no al revés) — verificado contra pseudocódigo 64340-64360.
+
+### 10.3 drawEquipDetail(x /*r0*/, y /*r1*/) — ELF 0x31180 (G 0x41180), 936 B (0x31180..0x31528)
+
+Caller ÚNICO: drawInGameMenuEquipItem bl @0x316a8 (blsweep). Panel de
+stats del héroe con bonuses del equipamiento.
+
+```
+hero = *(*(GOT 0x79318)) = *(*(0x11181c))  (r4 = unidad héroe,
+    trazado propio @0x3118a-90)
+drawGameUIBox 0x61670(x+0xe, y+0x73, 0xd4, 0x4e, 0, 3)      @0x311a0
+GRP_SetColor 0x69228(0x313958);                             @0x311ba
+GRP_FillBox 0x69370(x+0x1e, y+0x76, 0xb4, 0x10, 0, 1)       @0x311ce
+labels (verificados con cstr, GL_DrawString):
+    "R.ATK"@0x75f14 (x+0x46, y+0x78), "L.ATK"@0x75f1a (x+0x46, y+0x8b),
+    "CRI"@0x75f20 (x+0x46, y+0x9e), "DMG"@0x75f24 (x+0x7d, y+0x9e),
+    "DEF"@0x75f28 (x+0x46, y+0xb1), "HIT"@0x75f2c (x+0x7d, y+0xb1)
+GRP_SetColor(0x2c99bd) + getPlusAbilityByBuf 0x58019(hero, 0x2f) por
+    stat (pseudocódigo 64496+) — valores verdes si hay bonus
+resto (0x31200..0x31528): lectura de stats del héroe + bonus de set
+    (getSetBonusIdx/campos +0x?? de la unidad) y valores numéricos;
+    trazado fino diferido al port (regla 4 [G], draw puro sin efectos
+    sobre estado)
+```
+
+
+## 11. UI de inventario (lote 3/3): drawItemTmpInven + drawItemTmpInven2 — u250 (CERRADO trazado 1:1, sin port)
+
+Las dos últimas FALTANTES de INVENTARIO/EQUIPO (2026-12-15 sesión 2).
+Draw regla 4 [G]. Anchor GOT 0x79eb4. Son GEMELAS: el diff de sus
+callees en pseudocódigo (66080-66461 vs 66555-66922) es vacío salvo el
+nombre propio; difieren en literales de pool y en el popup que las
+llama.
+
+### 11.1 drawItemTmpInven(x, y, idx, ?, flags) — ELF 0x31f3c (G 0x41f3c), 736 B (0x31f3c..0x3221c)
+
+5 argumentos s16 (r0-r3 + [sp+0x70] dentro del cuerpo). Caller ÚNICO:
+drawItemSelectPopup 0x3221c bl @0x3225e (u218, contract_items §1).
+Grid de 5 columnas del popup de selección de item.
+
+```
+anchor r4 = 0x79eb4 (pool 0x47f5e @0x321f4)
+r7 = (s8)*(*(GOT 0xfffff828 → slot 0x796dc → 0x11c940))   @0x31f5e
+sp[0x44] = (u8)*(*(GOT 0xfffff824 → slot 0x796e0 → 0x11c948)) @0x31f64
+    (globals adyacentes a la lista Q 0x11c93c de u218 — página/índice
+    del popup; denominación exacta HIPÓTESIS)
+r5 = 0x17; if (arg1 == 0) r5 = 0x2d                       @0x31f5c-6c
+page = __aeabi_idiv blx 0x6e9b8(arg3, 5)                  @0x31f72
+    → r3 = page*5 (lsls#2 + adds) — 5 items por página
+bucle principal (while @0x31f6a..0x32118, pseudocódigo 66080+):
+    si el slot es el seleccionado (r5 == r2): GRP_SetScale 0x69241(3) +
+    GRP_DrawImageEX 0x69736 + drawGameUIActiveBox 0x617a5(0x7d, 0xa,
+    0x24, 0x24) — marco activo 36x36; si no, icono normal
+    GRP_DrawSubImageEX 0x69669(0x7d, 0xa, 0x12, 0x12)
+    checkWearItemInven 0x281a1(0x3496, -1): si el item NO se puede
+    equipar → GRP_SetAlpha 0x69230(0x50) + GRP_SetColor(0xff0000) +
+    GRP_FillBox(0x7d, 0xa, 0x19, 0x18) — velo rojo 50%
+    drawImageNumber 0x6084d(cantidad, 0x8c, 0xf, 2) — contador del stack
+    drawCharInfoBox 0x2fa9d(0x73, 0, 0x14, 0x14) en la rama con flag
+    negativo (v < 0)
+cierre: GRP_DrawSubImage x3 (0x1f,0x6,0x6 / -0x7d,0x1c,0xf,0xd /
+    0x7d,0x1c,0xf,0xc) — flechas/bordes del popup (pseudocódigo
+    66420-66461)
+```
+
+### 11.2 drawItemTmpInven2(x, y, idx, ?, flags) — ELF 0x322dc (G 0x422dc), 716 B (0x322dc..0x325a8)
+
+Gemela de §11.1: mismos callee (diff vacío), misma estructura de gates
+(r5 < r1, r5 == r2, v < 0, r3 == 0), mismas constantes de dibujo
+(0x7d/0xa/0x24/0x12, scale 3, velo rojo). Caller ÚNICO:
+drawItemSelectPopup2 0x325a8 bl @0x325e0 (u218). Difiere solo en
+literales de pool pc-relativos (mismos destinos).

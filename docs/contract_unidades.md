@@ -310,7 +310,7 @@ Coordenadas de los rects de selectHeroTouch (§11) consistentes con este dibujo:
 ## PENDIENTES
 
 
-## N. createNewUnitImage 0x434e4 (152 B) — u244 (CERRADO trazado 1:1, sin port)
+## 16. createNewUnitImage 0x434e4 (152 B) — u244 (CERRADO trazado 1:1, sin port)
 
 dynsym #1303 (0x434e5, 152 B). Creador de texturas sub-imagen a partir
 de un recurso de atlas.

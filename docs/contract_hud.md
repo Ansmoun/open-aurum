@@ -189,7 +189,7 @@ por copia antes de cada uso.
    rodata 0x11c7b4 (200 B) al portear el atlas.
 
 
-## N. drawTouchEffect 0x22e6c (88 B) — u244 (CERRADO trazado 1:1, sin port)
+## 14. drawTouchEffect 0x22e6c (88 B) — u244 (CERRADO trazado 1:1, sin port)
 
 dynsym #522 (0x22e6d, 88 B). Efecto visual del toque en pantalla.
 

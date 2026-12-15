@@ -386,8 +386,24 @@ sin conflicto de contenido). Unidades cerradas:
   Globals nuevas: 0x796e4 (selector de tabla DB).
   SUBSISTEMAS ITEMS faltantes 14 -> 12 (TOTAL FALTANTE 125 -> 123).
 
-Siguiente: ITEMS 12; INPUT/LOOP 13; QUICKSLOTS 10
-(nota useSlot 0x4f450 pendiente en contract_map §8); HUD/UI COMUN 20.
+- u219 itemSelectPopupKey 0x2db30..0x2db9d — contract_items §2, CERRADO
+  1:1. Teclado del popup de selección (pareja §1). Callers (5):
+  handleItemInvenPopup @0x3e552, handleForge @0x41eda, gameMenuPaint
+  @0x42228/@0x42248/@0x428fa. Gate *(u8*)0x1066f8 + key *(int*)0x1066f4,
+  mismos pares de códigos que inGameMenuCharInfoKey (-1/0x32 scroll abajo
+  min(startY+0x14, 0x3e); -2/0x38 arriba max(startY−0x14, 0x7a−0x14*L),
+  ambos solo si L = getItemInfoTotalLine() > 3; -3/0x34 y -4/0x36 ciclo
+  del cursor *0x10ea4f contra cnt = (s8)*0x11c941 con reset de scroll a
+  0x3e; -5/0x35 confirmar setItemSelectIndex((s8)*0x10ea4f) +
+  setSelectedButtonType(0x11) sin reset; -0x10/0x30 cerrar setPopupType(0)
+  + freeTmpItemInven + play(0x1c,0)). Refinamiento de §1: 0x10ea4f es el
+  CURSOR del popup (el grid dibuja con él), 0x11c941 su contador (tercer
+  uso del almacen, tras forja u24 y question popup u27).
+  SUBSISTEMAS ITEMS faltantes 12 -> 11 (TOTAL FALTANTE 123 -> 122).
+
+Siguiente: ITEMS 11 (touches 0x2dc50/0x2deb4 del mismo clúster);
+INPUT/LOOP 13; QUICKSLOTS 10 (nota useSlot 0x4f450 pendiente en
+contract_map §8); HUD/UI COMUN 20.
 
 ---
 

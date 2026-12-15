@@ -80,3 +80,50 @@ Globals usadas: 0x1ec188/0x1ec184 (screen_a/b, existentes), 0x10ea4f
 citadas en globals.md u24/u27 con roles de forja/question popup; aquí
 segundo uso confirmado como listas del popup de selección), 0xb89fc
 ("KEY_STR_184", slot 0x797d4), 0x796e4 (byte selector de tabla DB, nuevo).
+
+## 2. itemSelectPopupKey 0x2db30 — u219 (CERRADO 1:1)
+
+ELF 0x2db30..0x2db9d (109 B) / G 0x3db30, INDEX "itemSelectPopupKey 109".
+Teclado del popup de selección de item (pareja de §1). Callers (barrido
+BL, 5): handleItemInvenPopup 0x3e4ac @0x3e552, handleForge 0x41d30
+@0x41eda, gameMenuPaint 0x420b8 @0x42228/@0x42248/@0x428fa.
+
+### 2.1 Flujo 1:1
+
+1. `totalLine = getItemInfoTotalLine 0x2d968()` @0x2db32 → r5;
+   `startY = getDrawItemInfoStartY 0x2cb90()` @0x2db3a → r0.
+2. Gate: `*(u8*)0x1066f8` (draw_flag del popup, slot 0x79254) == 0 → out
+   (@0x2db46..4a).
+3. `key = *(int*)0x1066f4` (slot 0x79258) @0x2db50 — switch por búsqueda
+   binaria; pares (-1/0x32, -2/0x38, -3/0x34, -4/0x36, -5/0x35,
+   -0x10/0x30), idénticos a inGameMenuCharInfoKey (globals.md 0x1066f4):
+   - **-1 / 0x32 (scroll abajo)** @0x2db94: si totalLine <= 3 → out;
+     `startY = min(startY + 0x14, 0x3e)` → `setDrawItemInfoStartY
+     0x29e04(startY)` @0x2dc0e.
+   - **-2 / 0x38 (scroll arriba)** @0x2dba0: si totalLine <= 3 → out;
+     `startY = max(startY − 0x14, 0x7a − 0x14*totalLine)` →
+     setDrawItemInfoStartY (el suelo 0x7a − 20·líneas deja ver la última).
+   - **-3 / 0x34 (anterior)** @0x2dbba: `cnt = (s8)*(u8*)0x11c941` (slot
+     0x796d8); si <= 0 → out. `sel = *(u8*)0x10ea4f` (slot 0x79638);
+     `*0x10ea4f = (sel != 0) ? sel−1 : (u8)(cnt−1)` (ciclo) @0x2dbde;
+     luego `setDrawItemInfoStartY(0x3e)` (reset scroll) @0x2dc0c.
+   - **-4 / 0x36 (siguiente)** @0x2dbe2: mismo cnt gate; `*0x10ea4f =
+     (sel == cnt−1) ? 0 : sel+1` @0x2dc0a; setDrawItemInfoStartY(0x3e).
+   - **-5 / 0x35 (confirmar)** @0x2dc14: `setItemSelectIndex
+     0x282f8((s8)*0x10ea4f)` @0x2db1c y `setSelectedButtonType
+     0x29b7c(0x11)` @0x2dc22; SIN reset de scroll; out directo.
+   - **-0x10 / 0x30 (cerrar)** @0x2dc28: `setPopupType 0x29e14(0)` +
+     `freeTmpItemInven 0x638dc()` + `play 0x58a20(0x1c, 0)` @0x2dc36.
+
+### 2.2 Semántica / quirks
+
+1. 0x11c941 = contador (s8) de records usables del popup (ya citado en
+   globals.md u27 como contador del question popup crystal-equip: mismo
+   almacen, tercer uso) y 0x10ea4f = índice seleccionado (el mismo byte
+   que §1 usa como "tab": en el popup es el CURSOR, no la pestaña —
+   refinamiento de §1.1 paso 2: el grid dibuja con el cursor).
+2. Los scrolls (-1/-2) solo actúan con totalLine > 3 (si la info cabe, no
+   hay scroll); el rango válido es [0x7a − 0x14·totalLine, 0x3e].
+3. Confirmar (-5/0x35) no resetea el scroll; cambiar de record (-3/-4) sí
+   (vuelve a 0x3e).
+4. Cerrar libera el grid temporal (freeTmpItemInven) y suena play(0x1c).

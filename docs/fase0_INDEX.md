@@ -448,3 +448,14 @@ EOF
   las dos capas de blending; CORRECCIÓN de matiz §22.2.5 (combo
   "otro" = aditivo con α=0); firma 9 args §22.2.7 ≡ §33; case 7
   confirmado (0x302 @0x6d934, PLT 0x1adf4 = glBlendFunc).
+
+## Rev. 2026-12-15 (tarde 28, [C04]) — U-F0.36: cadena corta cerrada + CORRECCIÓN MAYOR del flag de blending
+
+- U-F0.36 (BRAVO): §35 — GL_DrawSubImage 0x6da80 y GL_DrawTexture
+  0x6d178 trazados COMPLETO (8 args sin argA, quad centrado, UVs
+  w_pow2/h_pow2, scale=1.0f); GRP_DrawImage 0x6964a insn-a-insn.
+  CORRECCIÓN MAYOR §35.4: flag≠0 → ADITIVO (SRC_ALPHA, GL_ONE),
+  flag==0 → NORMAL (SRC_ALPHA, 0x303) — inverso de §22.2.5;
+  pools 0x6db94/98 + 0x6de3c/40 verificados; dispatcher re-derivado
+  (modos 0 y 2 aditivos por caminos distintos). Hallazgo §35.5:
+  función sin nombre 0x6de90 (createDetailMiniMap) → COORD.

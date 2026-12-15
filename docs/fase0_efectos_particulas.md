@@ -2522,3 +2522,122 @@ correcta en el doc). Las refs viejas "sin nombre 0x1adf4/0x1ae24..."
 (§22, rev. 17) quedan superseded por la tabla PLT §32.2. Cierre de
 la revisión cruzada: SIN contradicciones restantes entre §20-§22 y
 §33.
+
+## 35. Profundizado [C04] (2026-12-15, BRAVO, rev. 28) — U-F0.36: GL_DrawSubImage 0x6da80 + GL_DrawTexture 0x6d178 trazados COMPLETO + CORRECCIÓN MAYOR del flag de blending
+
+Cierre de la cadena CORTA de dibujo (GRP_DrawImage 0x6964a →
+GL_DrawImage 0x6dba8 → **GL_DrawSubImage 0x6da80** → **GL_DrawTexture
+0x6d178**), con dos funciones que NO estaban trazadas. Incluye una
+CORRECCIÓN MAYOR que afecta a §22.2.5 y a la tabla de §34.5.
+
+### 35.1 GRP_DrawImage 0x6964a (30 B) — verificado insn-a-insn
+
+`push {r0,r1,r2,r4,r5,lr}` (x/y/img al stack) → r4 = BYTE del arg de
+stack ([sp+0x18] = flag) → si img==0 → `GRP_SetAlpha(0xff)` 0x69230
+y return; si no → `subs r5,r4,#1; sbcs r4,r5` (flag != 0 → 0/1),
+`str r4,[sp]` → `bl GL_DrawImage 0x6dba8` con img,x,y,align en
+r0-r3 + flag en stack. Confirma §27.2 (U-F0.32) al nivel insn.
+
+### 35.2 GL_DrawSubImage 0x6da80 (296 B) — trazado completo
+
+1. Marco 0x40 B; args: r0=x, r1=y, r2=w, r3=h, [0x40]=img,
+   [0x44]=a, [0x48]=b, [0x4c]=align, [0x50]=flag (BYTE, ldrb).
+2. `GRP_SetAlign(&x,&y,w,h,align)` 0x6ccaa — SIN multiplicar por
+   escala (a diferencia de EX §22.2.2: aquí w/h van CRUDOS).
+3. Conversión de origen IGUAL que EX: `y = *(0x79200) − h − y`
+   (GOT: ancla r5 = 0x79eb4, slot 0xfffff34c @0x6db84 → **0x79200**
+   verificado; [0x6db80] = 0xc40a → r5 = 0x6daaa + 0xc40a = 0x79eb4).
+4. glPushMatrix 0x1af14 → glEnable(GL_TEXTURE_2D 0xde1, GL_BLEND
+   0xbe2) (lits @0x6db88/0x6db8c) → glBindTexture(img[0]) 0x1ae24.
+5. **Blending (CORRECCIÓN MAYOR, ver 35.4)**: fcmpge(m_fAlpha
+   __aeabi_fcmpge 0x6f998, 1.0f inline 0xfe<<22) → si >: 
+   glBlendFunc(**GL_ONE**, **0x303 = GL_ONE_MINUS_SRC_ALPHA**)
+   (quirk igual que EX ✓); si no: r0 = lit @0x6db94 = **0x302
+   GL_SRC_ALPHA**; flag≠0 → r1 = 1 = **GL_ONE**; flag==0 → r1 =
+   lit @0x6db98 = **0x303**.
+6. glColor4f(**1.0, 1.0, 1.0, m_fAlpha**) 0x1ae90 — la modulación
+   "blanco×α" va por COLOR aquí (EX la hace por texenv §33.3).
+7. `GL_DrawTexture(x_f, y_f, w_f, h_f, img, a_f, b_f, scale=1.0f)`
+   0x6d178 — **8 args, SIN argA**; x/y/w/h convertidos a float
+   (i2f 0x6f520); scale CONSTANTE 1.0f (0xfe<<22 @0x6db40).
+8. Cola: glDisable(GL_BLEND/GL_TEXTURE_2D) ×2 → glPopMatrix 0x1af20
+   → glColor4f(m_fRed/m_fGreen/m_fBlue vía GOT, m_fAlpha) →
+   GL_SetAlpha(0xff) 0x6cda0 → glBlendFunc(0x302, 0x303) restore
+   (lits @0x6db94/0x6db98). Defaults idénticos a §22.2.8.
+
+### 35.3 GL_DrawTexture 0x6d178 (272 B) — trazado completo
+
+Firma: **(x, y, w, h, img, a, b, scale)** — todo float salvo img.
+SIN argA, SIN flip, SIN blend (todo eso lo pone el caller; EX
+0x6d288 = esta + switch argA + flip + texenv §33).
+
+1. UVs: u0 = a/w_pow2 (img[+4] ui2f 0x6f518 + fdiv 0x6f764),
+   u1 = (a+w)/w_pow2 (fadd 0x6f388 + fdiv); v0 = b/h_pow2 (img[+8]),
+   v1 = (b+h)/h_pow2. Array UV (sp+0x18..0x38): (u0,v1),(u1,v1),
+   (u0,v0),(u1,v0) — orden vertical invertido, coherente con la
+   conversión de origen del caller.
+2. Geometría: w_s = w×scale (fmul 0x6f5cc), mitad con **0.5f inline
+   (0xfc<<22 = 0x3f000000)**; quads por truco de negación entera:
+   `movs r1,#0x80; lsls r1,#0x18` = 0x80000000 y `adds` (sumar el
+   bit de signo) → ±w_s/2, ±h_s/2. Vértices (sp+0x38..0x58):
+   (−w/2,−h/2),(w/2,−h/2),(−w/2,h/2),(w/2,h/2) — **quad centrado
+   IGUAL que §33.2**.
+3. glEnableClientState ×2 (0x1ae9c) → glVertexPointer(2, GL_FLOAT,
+   0, verts) 0x1aea8 → glTexCoordPointer(2, GL_FLOAT, 0, UVs)
+   0x1aecc → glTranslatef(**x + w_s/2, y + h_s/2**, 0) 0x1aed8 →
+   glDrawArrays(**GL_TRIANGLE_STRIP=5**, 0, 4) 0x1aeb4 →
+   glDisableClientState ×2 0x1aec0. Sin texenv/blend/color propio.
+
+### 35.4 CORRECCIÓN MAYOR — semántica del flag INVERTIDA (corrige §22.2.5 y la tabla de §34.5)
+
+Prueba literal (bytes crudos de ambos pools): GL_DrawSubImage →
+0x6db94 = **0x302**, 0x6db98 = **0x303**; GL_DrawSubImageEX →
+0x6de3c = **0x302**, 0x6de40 = **0x303** (pool 0x6de28..0x6de50).
+Constantes GL: GL_SRC_ALPHA = 0x302, **GL_ONE_MINUS_SRC_ALPHA =
+0x303** (NO 0x305), GL_ONE = 1. Ramas idénticas en ambas funciones:
+
+- **flag ≠ 0 → glBlendFunc(GL_SRC_ALPHA, GL_ONE) = ADITIVO**
+- **flag == 0 → glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA) =
+  NORMAL (alfa)**
+- quirk m_fAlpha > 1.0f → (GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
+  (§22.2.5, se mantiene ✓)
+
+§22.2.5 decía lo contrario ("flag != 0 → normal; flag = 0 →
+aditivo") — CORREGIDO. Tabla del dispatcher RE-DERIVADA (supersede
+§34.5 y el matiz de §22.2.5):
+
+| mode | (argA, flag) | Blend DrawSubImage(EX) | Case argA en EX §33.3 | Resultado final |
+|---|---|---|---|---|
+| 0 | (0, 1) | (SRC_ALPHA, ONE) **ADITIVO** | 0: blanco×α, blend intacto | **ADITIVO** por flag |
+| 2 | (7, 0) | (SRC_ALPHA, 1−SRC_ALPHA) normal | 7: RE-fija (SRC_ALPHA, ONE) + blanco×α | **ADITIVO** por argA=7 |
+| otro | (0, 0) | normal | 0: blanco×α | **NORMAL**; invisible por α=0 |
+
+Los DOS modos de efecto del dispatcher (0 y 2) renderizan ADITIVO,
+por caminos distintos (flag en la capa sub-image; argA=7 en la capa
+texture). El caso "otro" es el único normal (y queda invisible por
+α=0). Esto también explica por qué el juego usa dos modos para el
+mismo resultado: distinto camino de estado GL.
+
+### 35.5 Hallazgo cross-lane: función SIN NOMBRE 0x6de90..0x6dffc (~364 B)
+
+Entre GL_DrawImageEX (fin 0x6de90) y GL_DrawShadowImage (0x6e020)
+hay una función SIN entrada dynsym (prologue push/sub en 0x6de90,
+código real con bl largos f7ac, glTexEnvi 0x1aee4/glColor4f, pool
+propio 0x6dffc..0x6e020). ÚNICOS callers (scan BL de todo .text):
+**createDetailMiniMap 0x394e1** (0x39a18 y 0x39a36) — lane
+MINIMAPA/MAPA, NO del carril efectos. El censo "sin nombre = 2"
+(§32) era del carril: se mantiene para EFECTOS/PARTÍCULAS; se
+reporta al COORD como 3ª función sin nombre del binario, a asignar
+al lane de minimapa. Su pool usa las constantes 0x1401/0x1908/0xde1
+(UPLOAD de textura) + 0x2801/0x2802/0x2803/0x812f (texparams) —
+aspecto de "crear textura + draw de minimapa".
+
+### 35.6 Estado
+
+Cadena de dibujo del carril COMPLETA en ambas ramas y al nivel
+insn: GRP_DrawImage 0x6964a → GL_DrawImage 0x6dba8 → GL_DrawSubImage
+0x6da80 → GL_DrawTexture 0x6d178 → glDrawArrays; y GRP_DrawImageEX
+0x69736 → GL_DrawImageEX 0x6de50 → GL_DrawSubImageEX 0x6dd00 →
+GL_DrawTextureEX 0x6d288 → glDrawArrays. CORRECCIÓN MAYOR de §22.2.5
+aplicada (35.4). Pendiente del hallazgo 35.5: nada en este carril
+(reportado al COORD).

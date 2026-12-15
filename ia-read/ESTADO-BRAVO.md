@@ -217,5 +217,18 @@ Verificación del rebase (números):
   args de §22.2.7 casa 1:1 con §33; literal 0x302 @0x6d934 +
   PLT 0x1adf4 = glBlendFunc confirman el case 7. Refs viejas
   "sin nombre" superseded por tabla PLT §32.2.
+- **U-F0.36**: cadena corta CERRADA al nivel insn (§35):
+  GRP_DrawImage 0x6964a verificado insn-a-insn; GL_DrawSubImage
+  0x6da80 (296 B) y GL_DrawTexture 0x6d178 (272 B) trazados COMPLETO
+  (8 args SIN argA, quad centrado ±w·s/2 vía negación entera,
+  UVs a/w_pow2..(a+w)/w_pow2, scale=1.0f constante en el camino
+  corto). **CORRECCIÓN MAYOR §35.4**: flag de blending INVERTIDO vs
+  §22.2.5 — flag≠0 → ADITIVO (SRC_ALPHA, ONE); flag==0 → NORMAL
+  (SRC_ALPHA, 0x303); pools 0x6db94/98 y 0x6de3c/40 verificados por
+  bytes; dispatcher RE-DERIVADO: modos 0 y 2 = ADITIVO por caminos
+  distintos, "otro" = normal invisible por α=0 (supersede §34.5).
+  Hallazgo cross-lane §35.5: función sin nombre 0x6de90 (~364 B,
+  sólo llamada por createDetailMiniMap 0x394e1) → COORD/lane
+  minimapa; censo del carril se mantiene en 2.
 - Siguiente: objetivos propios del carril (deuda técnica/revisión);
   modo cierre a las 4h.

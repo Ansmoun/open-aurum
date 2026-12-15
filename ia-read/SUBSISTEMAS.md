@@ -1824,3 +1824,30 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 > createDetailMiniMap 0x394e1 (usa pow2 + texparams) → asignar al
 > lane MINIMAPA. Verificado con tools/fase0_verify.py.
 > docs/fase0_efectos_particulas.md §29-§35.
+
+> REV. BRAVO 2026-12-15 (tarde 30-35, [C04], U-F0.38..U-F0.45): carril
+> EFECTOS/PARTÍCULAS sigue SIN DEUDAS y SIN hipótesis abiertas; cortesía
+> cross-lane para RENDER (§36 del documento-maestro, bloque GL de la
+> capa de dibujo COMPLETO): U-F0.40 re-verificación post-§35.4 (switch
+> mode drawEffectObject 0x6776c + GRP_DrawImageEX reset triple/flag
+> byte, §35.9); U-F0.41 loop stun de drawUnitEffect blindado (CX/CY
+> ldrsb s8, §35.10; censo global sin-dynsym corregido a 8); U-F0.42
+> GL_FillRect 0x6d084 (43 callers = primitivas de marco), 
+> GL_DrawShadowTexture 0x6d968 (paralelogramo K=(h/2)·0.2 vía double
+> 0x3FC99999_9999999A @0x6da68), GL_DrawShadowImage 0x6e020 (3 ramas
+> glBlendFunc; quirk α≥1.0 → (GL_ONE, 0x303); case_uqi tabla 0x6e0d0)
+> trazados COMPLETO (§36.1-§36.3); U-F0.43/44 accesores censados y
+> ALINEADOS con §22.4 (GL_SetRotate 0x6cea8/m_fRotateValue 0x1ec1a8;
+> GL_SetFlipType 0x6cec8/m_eFlipType 0x1ec1a4 CONFIRMADO por
+> SetFlipType(4/5) pre-GRP_DrawImageEX @0x4f7d4/0x4f802; SetAlpha
+> clamps + a/255.0f → m_fAlpha ∈ [0,1]) + NUEVOS GL_GetAlpha 0x6cdf0,
+> GetAlphaInt 0x6cdd0, GL_ResetState 0x6c820 (§36.4); U-F0.45
+> GL_ResizeSurface 0x6c7b0 (ortho(0,w,0,h,−1,1) + viewport +
+> glBlendFunc(GL_SRC_ALPHA, 0x303) = blend por defecto de la capa,
+> anclado a su escritor) (§36.5). Caller de GL_DrawShadowImage =
+> drawObjectShadow 0x45f10 (dynsym, PORTADA en objdraw.c).
+> NOTA para el COORD: función SIN dynsym 0x4f768 (contenedora del
+> clúster 0x4f7d4-0x4fd5e que fija m_eFlipType 4/5/... antes de
+> GRP_DrawImageEX) sin asignar a lane — probablemente dibujo de
+> estados/efectos sobre unidades; sin trazar (fuera del carril).
+> docs/fase0_efectos_particulas.md §35.9-§36.5.

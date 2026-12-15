@@ -3340,3 +3340,62 @@ CopyScreen 0x6de90 (§36.11) y todas las Draw*/Shadow*/FillRect
 (§27-§36.7). Carril EFECTOS/PARTÍCULAS §1-§36.11: sin hipótesis
 abiertas propias (la única nota informativa es el escritor .bss de
 §36.10, rebajada).
+
+## 36.12 Profundizado [C04] (2026-12-15, tarde, BRAVO, rev. 44) — U-F0.54: GL_Init 0x6c7b0 trazado COMPLETO + GL_GraphicInit 0x6c820 + censo del gap 0x6c794 (pow2ceil)
+
+### 36.12.1 Helper 0x6c794 (pow2ceil) — confirmación y quirk
+
+0x6c794..0x6c7ad, SIN dynsym, en el gap entre GL_DrawDataMultiString
+(0x6c6b5, fin dynsym 0x6c795) y GL_Init (0x6c7b1). Insn-a-insn:
+`subs r0,#1; lsrs/orrs 1,2,4,8,16; adds r0,r3,#1; bx lr` — round-up a
+potencia de 2 estándar. **QUIRK: pow2ceil(0) = 0** (0−1 = 0xFFFFFFFF
+se propaga por los ors y +1 desborda a 0), a diferencia del pow2ceil
+convencional que devuelve 1. Los 4 call-sites del binario:
+0x6c8f4/0x6c900 (GL_MakeTexture 0x6c8a9) y 0x6deda/0x6dee2
+(GL_CopyScreen, §36.11). Confirmada la entrada para el censo sin-
+dynsym del COORD.
+
+### 36.12.2 GL_Init 0x6c7b0 (dynsym, 112 B) — trazado completo
+
+`GL_Init(w=r0, h=r1, vpw=r2, vph=r3)`:
+1. glMatrixMode(GL_PROJECTION 0x1701) + glLoadIdentity.
+2. w_f = __floatsisf(w) (0x6f520), h_f = __floatsisf(h) — confirma
+   0x6f520 = __floatsisf (i2f SIGNED) y 0x6f518 = __floatunsisf (ui2f),
+   libgcc.
+3. glOrthof(left=0, right=w_f, bottom=h_f, top=0, near=−1.0f
+   0xbf800000, far=1.0f 0x3f800000) — **proyección con Y INVERTIDA**
+   (bottom>top), origen arriba-izquierda, coherente con el Y-flip de
+   la familia (§35.4/§22.2/§36.11).
+4. glViewport(0, 0, vpw, vph).
+5. glMatrixMode(GL_MODELVIEW 0x1700) + glLoadIdentity.
+6. glBlendFunc(GL_SRC_ALPHA 0x302, GL_ONE_MINUS_SRC_ALPHA 0x303) —
+   blend por defecto del engine (el mismo que restauran DrawSubImageEX
+   §36.8 y FillRect).
+
+**Censo de callers (8 call-sites, 6 contenedores):**
+- ndkOpenGLInit 0x1b2f1 @0x1b312 (JNI init)
+- ndkSurfaceChanged 0x1b339 @0x1b36e (JNI resize)
+- GameMainInit 0x23099 @0x230ba
+- createDetailMiniMap 0x394e1 @0x39790/0x398f0/0x39a06 (×3: monta su
+  propia proyección para renderizar el minimapa — refuerza §36.11)
+- GL_GraphicInit 0x6c820 @0x6c870
+- GL_SetCurrentBuffer 0x6e1f1 @0x6e252 (cambio de render target:
+  reproyecta por buffer — NUEVO caller de la familia)
+
+### 36.12.3 GL_GraphicInit 0x6c820 (dynsym, 136 B) — trazado
+
+1. GOT ancla 0x79eb4 (add r3,pc @0x6c828 + lit 0xd688): escribe 0 en
+   0x79e68, 0x79e6c, 0x79e70, 0x79e78, 0x79e7c, 0x79e80 y **1.0f en
+   0x79e74** — reset de los globals de color GL de §36.8 (r/g/b en
+   0x79e68/6c/70, **α=1.0 en 0x79e74**; 0x79e78/7c/80 = 3 globals GL
+   más, reseteados a 0).
+2. Carga 4 valores por puntero y llama GL_Init:
+   r0 = [0x79b70] (width), r1 = [0x79200] = SCRHEIGHT (ptr confirmado),
+   r2 = [0x79bf4] (viewport w), r3 = [0x79bfc] (viewport h).
+3. Es la inicialización gráfica de alto nivel: reset estado color +
+   proyección inicial desde los globals de dimensiones.
+
+Bloque GL §36: familia de inicialización cubierta (GL_Init,
+GL_GraphicInit, pow2ceil). Siguiente unidad natural: GL_MakeTexture
+0x6c8a9 (472 B, usa pow2ceil ×2) y la familia CreateTexture /
+SetCurrentBuffer (render targets).

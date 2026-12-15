@@ -618,3 +618,15 @@ EOF
   imagen 0x1c con UVs máximas w/w_pow2, filtros LINEAR + WRAP
   CLAMP_TO_EDGE, env MODULATE, glTexImage2D GL_RGBA. Layout §25.2
   confirmado por tercer sitio.
+
+## Rev. 2026-12-15 (tarde 44, [C04]) — U-F0.54: GL_Init + GL_GraphicInit trazados; gap 0x6c794 confirmado
+
+- U-F0.54 (BRAVO): §36.12 — GL_Init 0x6c7b0 (orthof Y-INVERTIDA,
+  viewport, MODELVIEW reset, blend SRC_ALPHA/1-SRC_ALPHA) con censo de
+  8 call-sites en 6 contenedores (ndkOpenGLInit, ndkSurfaceChanged,
+  GameMainInit, createDetailMiniMap ×3, GL_GraphicInit,
+  GL_SetCurrentBuffer). GL_GraphicInit 0x6c820: reset globals color
+  0x79e68..0x79e80 (α=1.0f) + GL_Init([0x79b70], SCRHEIGHT,
+  [0x79bf4], [0x79bfc]). Helper 0x6c794 pow2ceil: quirk pow2ceil(0)=0,
+  4 call-sites (MakeTexture ×2, CopyScreen ×2). 0x6f520=__floatsisf,
+  0x6f518=__floatunsisf.

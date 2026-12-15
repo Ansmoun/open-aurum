@@ -4,6 +4,22 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u262 (2026-12-15, sesion 3)
+
+- Trio inventarios (TOTAL FALTANTE 17 -> 14): drawMyInventory 0x31778,
+  drawMyStashInven 0x3bc18, drawInGameMenuStash 0x3c0ec. Contrato:
+  docs/contract_inventario.md §12. Claves: grid 4×4 (0x32/0x28 de paso,
+  frames gamePlayingImg[+0x8c]/[+0x90] + drawGameUIActiveBox), banner del
+  slot seleccionado con sprintf "+%d %s" (enchant item[0xc] + nombre
+  localizado) / strcpy ITEM_NAME+0x2d*id (package) / strcpy inline item+0x2a,
+  icono itemIconImg[(s8)ITEM_DATA[9*id+8]] con sub-rect 0x12*ITEM[+3],
+  drawImageNumber(0xaed4f3) si stack > 1, pips de llenado (celdas de 16,
+  baseImg[+0x10], 3 variantes sp4=0/6/0xc), drawGold(0xf0, SCRHEIGHT−0x19,
+  myMoney). QUIRK: GRP_SetScale recibe r0 residual (x−0x16) en las ramas de
+  marco activo de ambas funciones (y en la rama normal de drawMyStashInven).
+  PLT resueltos: 0x1ad28 = strcpy, 0x1ad34 = sprintf (entradas PLT de 12 B;
+  GOT 0x79ef0/0x79ef4).
+
 ## u261 (2026-12-15, sesion 3)
 
 - Familia buttonInfoWindow + getActionPopupType (TOTAL FALTANTE 22 -> 17):

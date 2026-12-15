@@ -888,3 +888,160 @@ Gemela de §11.1: mismos callee (diff vacío), misma estructura de gates
 (0x7d/0xa/0x24/0x12, scale 3, velo rojo). Caller ÚNICO:
 drawItemSelectPopup2 0x325a8 bl @0x325e0 (u218). Difiere solo en
 literales de pool pc-relativos (mismos destinos).
+
+## 12. UI de inventario (lote 4): drawMyInventory + drawMyStashInven + drawInGameMenuStash — u262 (CERRADO trazado 1:1, sin port)
+
+Función clave común: `drawItemEntryGrid` NO existe — el patrón grid+banner
+se repite inline en drawMyInventory y drawMyStashInven con pequeñas
+diferencias (se anotan las de cada una).
+
+drawItemSimpleInfo2 (0x2e9e8) es la ventanita de info: ya entendida
+(contract_inventario §9.2 / filas); aquí solo se citan sus llamadas.
+
+### 12.1 drawMyInventory(x, y) 0x31778..0x31c6e (pool 0x31c70..0x31ca4)
+
+Globals: inventorySelectidx (0x10ea3a, GOT 0x79730); pestaña 0 =
+currentMainInvenSize (0x123b49, GOT 0x792e4) / mainInvenMaxSize (0x123b48,
+GOT 0x792f8) / mainItemInven (0x123b4a, GOT 0x792e8); pestaña 1 =
+currentStuffInvenSize (0x122e07, GOT 0x794ac) / stuffInvenMaxSize
+(0x122e06, GOT 0x794a8) / stuffItemInven (0x122e08, GOT 0x7961c); pestaña 2
+= currentCardInvenSize (0x120645, GOT 0x794b0) / cardInvenMaxSize
+(0x120644, GOT 0x79310) / cardItemInven (0x120646, GOT 0x79314); otra
+pestaña -> cur = max = 0, arr = NULL. selectItemIdx (0x10ea51, GOT
+0x796cc); inGameMenuSelectIdx (0x10ea3e, GOT 0x796f0); tmpSkillId (0x10ea39,
+GOT 0x79678); inventoryStatus (0x10ea3b, GOT 0x7972c); simpleInfoStatus
+(0x10eddc, GOT 0x79704); tmpBuffer (0x10675c, GOT 0x7922c);
+REAL_LCD_HEIGHT (0x1ec19c, GOT 0x791fc); CX/CY/SCRHEIGHT (0x1ec188/84/8c,
+GOT 0x79210/14/00); baseImg (0x11c7b4, GOT 0x792bc); gamePlayingImg
+(0x11c670, GOT 0x792d4); itemIconImg (0x11c5ec, GOT 0x792dc); ITEM_DATA
+(0xeeaf0, GOT 0x792e0); ITEM_NAME (0xf69ad, GOT 0x792fc); myMoney
+(0x110aec, GOT 0x79380). PLT: strcpy (via 0x1ad28), sprintf (via 0x1ad34).
+
+1. switch (s8)*inventorySelectidx -> (cur, max, arr) (arriba).
+2. `GRP_SetColor(0x2e466c)`; `GRP_FillBox(x-0x16, y-0xb, 0xeb, 0xb4, 0, 3)`.
+3. Grid 4x4, i = 0..15: bx = x + 0x32*(i&3); by = y + 0x28*(i>>2); sx = bx+0x14,
+   sy = by+0x14.
+   - Marco: si (s8)*inventoryStatus == 1 && (s8)*tmpSkillId == i:
+     `GRP_SetScale(r0)` con r0 RESIDUAL = x-0x16 (QUIRK binario, ver nota);
+     `GRP_DrawImageEX(gamePlayingImg[0x24] ([+0x90]), sx, sy, 4, 0, 0)`;
+     `drawGameUIActiveBox(sx, sy, 0x24, 0x24, 4, 0xc)` (0x617a4).
+     Si no: `GRP_SetScale(3)`; `GRP_DrawImageEX(gamePlayingImg[0x23]
+     ([+0x8c]), sx, sy, 4, 0, 0)`.
+   - Banner del slot seleccionado (sólo en la rama del marco activo, con
+     item = &arr[0x6a*(s8)*selectItemIdx]):
+     - id = (s16)item[0]; id < 0 -> continuar loop.
+     - *(s32*)simpleInfoStatus == 1 (lectura word) -> continuar loop.
+     - ench = (s8)item[0xc]: ench > 0 -> `sprintf(tmpBuffer, "+%d %s"
+       @0x75ddb, ench, getLocalizedString(item+0x2a))` (0x1cc74);
+       si no: `checkPackageItem(item)` (0x666bc) != 0 ->
+       `strcpy(tmpBuffer, ITEM_NAME + 0x2d*(s16)item[0])`; si no
+       `strcpy(tmpBuffer, (char*)item + 0x2a)` (nombre inline).
+     - w = getImageStringLength(tmpBuffer) (0x61e64) + 4; tx = sx, centrado:
+       tx = max(sx - w/2, w/2); clamp: si tx + w/2 > *REAL_LCD_HEIGHT ->
+       tx = *REAL_LCD_HEIGHT - w/2.
+     - `GRP_SetColor(0)`; `GRP_SetAlpha(0x64)`; `GRP_FillBox(tx, by-0xf, w,
+       0x10, 1, 1)`; `GRP_SetColor(getItemStrColor((s8)item[0x12]))`
+       (0x29b40); `GL_DrawString(tmpBuffer, tx, by-0xf, 1)` (0x6c414).
+   - Contenido (sólo si i < cur): idx = (s8)*selectItemIdx -
+     (s8)*inGameMenuSelectIdx + i; item = &arr[0x6a*idx]; id = (s16)item[0];
+     id < 0 -> continuar.
+     - `checkWearItemInven(item, -1)` (0x281a0) == 0 -> velo:
+       `GRP_SetAlpha(0x50)`; `GRP_SetColor(0xff0000)`;
+       `GRP_FillBox(sx, sy, 0x19, 0x18, 4, 0)`.
+     - `GRP_SetScale(3)`; img = itemIconImg[(s8)ITEM_DATA[9*id+8]];
+       `GRP_DrawSubImageEX(sx, sy, img, img, sp0=img, sp4=0x12*(s8)
+       ITEM_DATA[9*id+3], sp8=0, spC=4, sp10=0, sp14=0)` (0x69668).
+     - n = (s16)item[2]; n > 1 -> `GRP_SetColor(0xaed4f3)`;
+       `drawImageNumber(sx+0x23, sy+0x19, n, 2, 1, 0, 0, 1)` (0x6084c).
+4. Capacidad: `GRP_SetColor(0xffffff)`; `sprintf(tmpBuffer, "%d/%d"
+   @0x75ea1, cur, max)`; `GL_DrawString(tmpBuffer, 0xd7, *CY+0x72, 2)`.
+5. Barra de pips (llenado, celdas de 16): cells = max/16, +1 si max>0,
+   min 1; filled = cur/16, +1 si cur>0; x0 = 0x82 - (6*cells + 4*(cells-1))/2;
+   y = *CY + 0x75. j = 0..cells-1, x = x0 + 0xa*j, img = baseImg[0x10]
+   ([+0x10]): j >= filled -> `GRP_DrawSubImage(x, y, 6, 6, img, sp0=img,
+   sp4=0xc, sp8=0, spC=0, sp10=1)` (0x69618, vacío); si no, j ==
+   (s8)*selectItemIdx/16 -> sp4=0 (cursor); si no sp4=6 (lleno).
+6. `GRP_DrawImage(baseImg[0x26] ([+0x98]), 0x1e, *CY+0x78, 4, 1)` (0x6964a);
+   `GRP_DrawImage(baseImg[0x27] ([+0x9c]), 0xe6, *CY+0x78, 4, 1)`.
+7. `drawGold(0xf0, *SCRHEIGHT - 0x19, *myMoney)` (0x30ed8).
+
+NOTA QUIRK (paso 3, rama activa): GRP_SetScale recibe r0 sin recargar
+(= x-0x16, residual de la preparación de GRP_FillBox). El factor real sería
+(x-0x16)*0.1+1.0 — anotado tal cual el binario manda; en el port debe
+replicarse el valor residual.
+
+### 12.2 drawMyStashInven(x, y) 0x3bc18..0x3c0ac (pool 0x3c0b0..0x3c0ea)
+
+Igual estructura que 12.1 con stash: currentStashInvenSize (0x11ebc3, GOT
+0x7988c) / stashInvenMaxSize (0x11ebc2, GOT 0x79828) / stashItemInven
+(0x11ebc4, GOT 0x7977c); selectStashItemIdx (0x10ea4d, GOT 0x79778);
+inGameMenuSelectIdx2 (0x10ea3d, GOT 0x796fc). Diferencias:
+
+1. Mismo fondo: `GRP_SetColor(0x2e466c)`; `GRP_FillBox(x-0x16, y-0xb, 0xeb,
+   0xb4, 0, 3)`.
+2. Grid 4x4 idéntico (bx/by/sx/sy iguales). Marco activo: gate
+   (s8)*inventoryStatus == 2 && (s8)*inGameMenuSelectIdx2 == i; `GRP_SetScale
+   (r0 residual x-0x16, mismo QUIRK)`; `GRP_DrawImageEX(gamePlayingImg[0x24],
+   sx, sy, 4, 0, 0)`; `drawGameUIActiveBox(sx, sy, 0x24, 0x24, 4, 0xc)`.
+   Rama normal: `GRP_SetScale(r0 residual x-0x16)` SIN recargar 3 (QUIRK:
+   aquí ni la rama normal recarga; drawMyInventory sí usa 3);
+   `GRP_DrawImageEX(gamePlayingImg[0x23], sx, sy, 4, 0, 0)`.
+3. Banner del slot seleccionado (rama activa): item =
+   &stashItemInven[0x6a*((s8)*selectStashItemIdx - (s8)*inGameMenuSelectIdx2
+   + i)]; id < 0 -> seguir; *(s32*)simpleInfoStatus == 1 -> seguir; texto
+   idéntico a 12.1 (+%d %s / ITEM_NAME 0x2d*id / inline +0x2a). Caja:
+   `GRP_FillBox(tx, by-0x11, w+8, 0x10, 1, 1)`; texto `GL_DrawString
+   (tmpBuffer, tx, by-0xf, 1)`; clamp tx idéntico (REAL_LCD_HEIGHT).
+4. Contenido (i < (s8)*currentStashInvenSize): idx = (s8)*selectStashItemIdx
+   - (s8)*inGameMenuSelectIdx2 + i; SIN checkWearItemInven (no velo);
+   `GRP_SetScale(3)`; icono con la misma GRP_DrawSubImageEX de 12.1;
+   drawImageNumber(0xaed4f3) si (s16)item[2] > 1.
+5. Capacidad: `sprintf(tmpBuffer, "%d/%d", (s8)*currentStashInvenSize,
+   (s8)*stashInvenMaxSize)`; `GL_DrawString(tmpBuffer, 0xd7, *CY+0x72, 2)`;
+   color 0xffffff.
+6. Pips: cells = (s8)*stashInvenMaxSize/16 (+1 si >0, min 1); filled =
+   (s8)*currentStashInvenSize/16 (+1 si >0); x0 = 0x82 - 5*cells (SIN el
+   -2 de 12.1); y = *CY + 0x75; cursor cell = (s8)*selectStashItemIdx/16;
+   mismas 3 variantes de GRP_DrawSubImage (sp4 = 0 cursor / 6 lleno / 0xc
+   vacío).
+7. Cofres: `GRP_DrawImage(baseImg[0x26], 0x1e, *CY+0x78, 4, 1)`;
+   `GRP_DrawImage(baseImg[0x27], 0xe6, *CY+0x78, 4, 1)`.
+8. `drawGold(0xf0, *SCRHEIGHT - 0x19, *myMoney)`.
+
+### 12.3 drawInGameMenuStash() 0x3c0ec..0x3c322 (pool 0x3c324..0x3c3a2)
+
+Pantalla del menú STASH (caller gameMenuPaint). SCRWIDTH (0x1ec190, GOT
+0x791f8); putMyInvenToStashStatus (0x10e989, GOT 0x79680, byte);
+
+1. `drawGameUIBox(0, 0, *SCRWIDTH, *SCRHEIGHT, 0, 2)` (0x61670);
+   `drawGameUIWidthBox(4, 4, 0x4a, 0, 0x11)` (0x61964).
+2. `GRP_SetColor(0xded7de)`; `GL_SetFontType(2)` (0x6c278);
+   `drawThickString("KEY_STR_186"@0x76549, 0x29, 0xe, 4)` (0x61e82);
+   `GL_SetFontType(0)`.
+3. `GRP_SetColor(0x283e5f)`; `GRP_FillBox(0x10, 0x1e, 0x1e, 0x1d, 0, 3)`;
+   `GRP_DrawImage(baseImg[0x22] ([+0x88]), 0x1f, 1, 4, 1)`;
+   `GRP_SetColor(0x173247)`; `GRP_FillBox(6, 0x3b, 0x46, 0x10, 0, 1)`;
+   `GRP_SetColor(0x6991d0)`; `GL_DrawString("KEY_STR_185"@0x75f30, 0x29,
+   0x43, 4)`.
+4. sel = (s8)*inventorySelectidx -> cur/arr (main/stuff/card, igual que
+   12.1; sin max).
+5. `GL_SetFontType(0)`; CX = *CX; `drawGameUIWidthBox(CX-0x55, 6, 0x50, 0,
+   0x10)`; `drawGameUIWidthBox(CX+5, 6, 0x50, 0, 0x10)`.
+6. pestañas: si (s8)*putMyInvenToStashStatus == 0 -> `GRP_SetColor(0x01d8ff)`;
+   `GL_DrawString("STASH"@0x76555, CX-0x2d, 0xa, 1)`; `GRP_SetColor
+   (0x99b2da)`; `GL_DrawString("INVEN"@0x7655b, CX+0x2d, 0xa, 1)`;
+   `drawMyStashInven(0x1e, 0x5f)`. Si no -> colores/strings invertidos
+   (INVEN en 0x01d8ff a CX-0x2d, STASH en 0x99b2da a CX+0x2d) y
+   `drawMyInventoryOnMenu()` (0x31ca4, PORTADA shop.c).
+7. Separador: `GRP_SetColor(0x313958)`; `GRP_FillBox(*CX+0xa, *SCRWIDTH/2 -
+   0x14, 0x28, *SCRHEIGHT - 0x41, 0, 2)`.
+8. `GL_SetFontType(1)`; si *(s32*)simpleInfoStatus == 1:
+   - *putMyInvenToStashStatus != 0 (ramo inventario): gate (s8)cur >
+     (s8)*selectItemIdx && (s8)*inventoryStatus == 1 ->
+     `drawItemSimpleInfo2(&arr[0x6a*(s8)*selectItemIdx], *CX + 0xa, 0x1e)`
+     (0x2e9e8).
+   - *putMyInvenToStashStatus == 0 (ramo stash): gate (s8)
+     *currentStashInvenSize > (s8)*selectStashItemIdx && (s8)
+     *inventoryStatus == 2 -> `drawItemSimpleInfo2(&stashItemInven
+     [0x6a*(s8)*selectStashItemIdx], *CX + 0xa, 0x1e)`.
+9. `drawCancelButton()` (0x60bdc).

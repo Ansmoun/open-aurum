@@ -31,7 +31,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | EFECTOS/PARTICULAS | 30 | 7 | 0 | 1 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 0 | 1 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 2 | 0 | 0 |
-| INVENTARIO/EQUIPO | 67 | 28 | 0 | 0 | 0 |
+| INVENTARIO/EQUIPO | 67 | 28 | 1 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 8 | 2 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **17** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **14** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -578,7 +578,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5f9b8 | 0x6f9b8 | `stripItem` | ENTENDIDO | contract_items §6 (u223: switch slot via case_uqi 0x6e990 tabla 0x5f9da; slots 2/5 sin handler; slot 6 desequipa 5 por fallthrough; refresh charSet+resetMyStat; callers runResult/handlePressButton/wearItem/wearItemWithData) |
 | 0x63150 | 0x73150 | `useItem` | PORTADA (u143: inven_use_item en inventory.c/h, env InvenUseItemEnv con globals inyectables + hooks; switch de 12 casos (0-6/13/14/15/18/20) insn a insn; remocion inven_remove_item_use_idx + popup getLocalizedString/setPopupInfo; espejo tests/inven_usi_test.py 231 checks; golden modo usi en tests/inventory_golden.c; wiring en main.c PENDIENTE) | inventory.c, inventory.h, tests/inventory_golden.c, main.c |
 
-### INVENTARIO/EQUIPO — 67 funciones (portadas 28, faltantes 4, entendidas sin port 35)
+### INVENTARIO/EQUIPO — 67 funciones (portadas 28, faltantes 1, entendidas sin port 38)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x49cd0 | 0x59cd0 | `addGem` | ENTENDIDO | docs/contract_inventario.md §1.1 (u171, sin port) |
@@ -598,13 +598,13 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3fb10 | 0x4fb10 | `drawGameUIGemItemBoxIphone` | ENTENDIDO | contract_inventario §9.3 (u248: caja IAP de gems; gating grade>5 return; precios gems [10,22,35,62,125,260] tabla 0xba994 (GOT 0x79454) con "%d Gems"@0x76603; precios USD stride 6 @0xba970 (GOT 0x798b4) con "$ %s"@0x7668d; "Price"@0x75c1f; img *(0x11c784) bss desde gamePlayingImg 0x11c670+0xfc+0x18; caller bl @0x3fcf8) |
 | 0x31528 | 0x41528 | `drawInGameMenuEquipItem` | ENTENDIDO | contract_inventario §10.1 (u249: memset buffer 0x90 con literales "NECK"/"HEAD"/"RING"/"R HAND"/"L HAND", bucle 10 entradas con vst2.16, drawEquipDetail 0x31180(0xa, CY-(sp[0x18]>>1)+0x64) + drawCharEquip 0x30f54(0,0); caller gameMenuPaint bl @0x421ea) |
 | 0x31e00 | 0x41e00 | `drawInGameMenuInventory` | ENTENDIDO | contract_inventario §9.2 (u248: caja pantalla completa 0x1ec190/0x1ec18c, título "KEY_STR_9"@0x75c15, switch (s8)*0x10ea3a inventorySelectidx → 3 pestañas {0x123b49/4a main, 0x122e07/8 stuff, 0x120645/6 card}, drawMyInventoryOnMenu 0x31ca4(0,0x39,size,arr), FillBox(CX+0xa,0x28,SCRW/2-0x14,SCRH-0x41), tooltip drawItemSimpleInfo2 0x2e9e8(0x6a,CX+0xa,arr+0x6a*idx,0x1e) si *(s8)0x10eddc==1; caller gameMenuPaint bl @0x42268) |
-| 0x3c0ec | 0x4c0ec | `drawInGameMenuStash` | FALTANTE | — |
+| 0x3c0ec | 0x4c0ec | `drawInGameMenuStash` | ENTENDIDO | contract_inventario §12.3 (u262: pantalla STASH, pestañas STASH/INVEN via putMyInvenToStashStatus, drawMyStashInven(0x1e,0x5f) / drawMyInventoryOnMenu, tooltip drawItemSimpleInfo2) |
 | 0x29b30 | 0x39b30 | `drawInvenPopup` | ENTENDIDO | contract_inventario §9.1 (u248: wrapper trivial drawGameUIBox 0x61670(x,y,w,h,0,5); callers bl @0x32240 + bl @0x325c4, función estática sin dynsym 0x32214..0x326xx) |
 | 0x31f3c | 0x41f3c | `drawItemTmpInven` | ENTENDIDO | contract_inventario §11.1 (u250: grid 5/página del popup, idiv/5, marco activo scale 3 + drawGameUIActiveBox 0x617a5, velo rojo alpha 0x50 si checkWearItemInven 0x281a1 falla, drawImageNumber 0x6084d, drawCharInfoBox 0x2fa9d; globals 0x11c940/0x11c948 junto a lista Q 0x11c93c; caller drawItemSelectPopup bl @0x3225e) |
 | 0x322dc | 0x422dc | `drawItemTmpInven2` | ENTENDIDO | contract_inventario §11.2 (u250: GEMELA de drawItemTmpInven, diff de callees vacío, mismos gating/constantes; caller drawItemSelectPopup2 bl @0x325e0) |
-| 0x31778 | 0x41778 | `drawMyInventory` | FALTANTE | — |
+| 0x31778 | 0x41778 | `drawMyInventory` | ENTENDIDO | contract_inventario §12.1 (u262: grid 4×4 + banner seleccionado (+%d %s / ITEM_NAME / inline +0x2a), velo checkWearItemInven, pips celdas de 16, drawGold) |
 | 0x31ca4 | 0x41ca4 | `drawMyInventoryOnMenu` | PORTADA | shop.c, shop.h |
-| 0x3bc18 | 0x4bc18 | `drawMyStashInven` | FALTANTE | — |
+| 0x3bc18 | 0x4bc18 | `drawMyStashInven` | ENTENDIDO | contract_inventario §12.2 (u262: gemela stash de §12.1; selectStashItemIdx/inGameMenuSelectIdx2, sin velo, pips x0=0x82−5*cells) |
 | 0x65d30 | 0x75d30 | `equipSetItemTypeCount` | ENTENDIDO | contract_inventario §3 |
 | 0x66afc | 0x76afc | `equiplimitvalue` | ENTENDIDO | contract_inventario §3 |
 | 0x49cec | 0x59cec | `fakeSaveGemData` | ENTENDIDO | docs/contract_inventario.md §1.5 (u171, sin port) |

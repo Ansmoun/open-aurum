@@ -288,5 +288,24 @@ Prólogo: `getTouchEvent (0x22e24)` → r5 = struct touch; `readyTouchPress (0x2
 
 **Interpretación (HIPÓTESIS, verificar por A/B visual según contract_jni.md):** pantalla de selección de héroe con preview en vivo: las flechas ciclan selectHeroIdx ∈ {0,1,2} y regeneran la unidad de preview con tipo `idx*6` (los 3 héroes son los tipos 0/6/12 — coincide con la nota previa de SUBSISTEMAS "charIdx = sel*6" emulada en rayapp.c), mostrando su retrato via dialogImgNumber + loadDialogHeadImg; la barra inferior confirma (selectUnitId = selectHeroIdx + setLoadType(1), sin volver al menú) y la esquina superior derecha cancela (setGameStatusGameMenu(8) + sonido 0x1c). unit[+0xc9] y unit[+0x82] a 0 en la preview (flags de estado inicial; +0x96/+0xc9 son estado/flags en combate según contract_combate §21-§22).
 
+## §12 — drawSelectHero (0x40adc..0x40c88) — dibujo del selector de héroe — u188 (CERRADO trazado 1:1, sin port)
+
+`void drawSelectHero(void)` (capstone completo, 1 pool 0x40c8c..0x40cc8; GOT base r4 = 0x40ae8 + 0x393cc @0x40c8c = **0x79eb4**). Caller (PDC): `openPaint` @+0x30c — mismo despachador que selectHeroTouch (§11, @+0x310). Todos los símbolos validados con readelf (.dynsym): drawDarkBackground 0x401b4, drawGameUIWidthBox 0x61964, drawThickString 0x61e82, drawUnit 0x5c83c, drawSimpleText 0x622ad, drawCancelButton 0x60bdc, GRP_DrawImage 0x6964a, GRP_DrawSubImage 0x69618, GRP_SetColor 0x69228, GL_SetFontType 0x6c278, GL_DrawString 0x6c414, drawGameUIBox 0x61670; globals: dialogHeadImg \*[GOT 0x798bc] → 0x11085c (ptr, 4 B), SCRHEIGHT = \*(0x1ec18c) (\*[0x79200]), SCRWIDTH = \*(0x1ec190) (\*[0x791f8]), CY = \*(0x1ec184) (\*[0x79214]), selectHeroIdx \*[0x796ac] → 0x10e998, HERO_STR \*[0x797a4] → 0xb7e4c (48 B = 3×16), tmpHeroUnit \*[0x796b4] → 0x10ea94, HERO_FEATURE_STRING \*[0x798c0] → 0x100241 (471 B = 3×0x9d), baseImg \*[0x792bc] → 0x11c7b4 (OBJECT 200 B).
+
+1. **Retrato (0x40adc..0x40afa)**: `GRP_DrawImage(\*dialogHeadImg, 0, SCRHEIGHT, 6, 1)` — QUIRK: y = SCRHEIGHT (borde inferior); HIPÓTESIS: el retrato se ancla/escala desde abajo o queda fuera de clip (A/B visual).
+2. `drawDarkBackground()` (0x40afe).
+3. **Caja de título**: `drawGameUIWidthBox(0, 0x14, 0xd2, 0, 0x11)` (0x40b0e; 5º arg por pila = 0x11).
+4. **Título**: `GRP_SetColor(0x94a6c4)`; `GL_SetFontType(3)`; `GL_DrawString("KEY_STR_5" @0x76738, 0x69, 0x1e, 4)`; `GL_SetFontType(2)`.
+5. **Panel principal**: `drawGameUIBox (0x61670)(SCRWIDTH−0xfa, CY−0x64, 0xdc, 0xc8, 0, 0)` (0x40b50; y guardado en [sp+0x20]).
+6. **Nombre del héroe**: `GRP_SetColor(0xef7d6b)`; `drawThickString (0x61e82)(HERO_STR + (s8)selectHeroIdx*0x10, SCRWIDTH−0x8c, CY−0x4b, 4)` (0x40b80; HERO_STR = [KEY_STR_261, KEY_STR_262, KEY_STR_263], elfread).
+7. **Preview de unidad (0x40b84..0x40b96)**: si `*tmpHeroUnit != 0` → `drawUnit (0x5c83c)(*tmpHeroUnit, SCRWIDTH−0x8c, CY−0x14, 0)`.
+8. **Rasgos**: `GL_SetFontType(1)`; `drawSimpleText (0x622ac)(HERO_FEATURE_STRING + 0x9d*(s8)selectHeroIdx, SCRWIDTH−0xe6, CY−0xa, 0xb4, [sp]=5, [sp+4]=0, [sp+8]=0xceb67b)` (0x40bc6; entries = ["HERO_0","HERO_1","HERO_2"], elfread; stride 0x9d verificado con el tamaño .dynsym 471).
+9. **Decoración**: `GRP_DrawImage(\*(baseImg+0x98), SCRWIDTH−0xe1, CY−0x64+0xaa = CY+0x46, 4, 1)` y `GRP_DrawImage(\*(baseImg+0x9c), SCRWIDTH−0x37, CY+0x46, 4, 1)` (0x40be4/0x40bf8).
+10. **Selector de 3 pestañas (loop 0x40bfc..0x40c4a, i = r4 = 0..2, x = SCRWIDTH−0xa4 + i*0xf)**: `GRP_DrawSubImage (0x69618)(x, CY+0x46, 6, 6, img=\*(baseImg+0x10), sub_x = ((s8)selectHeroIdx − i == 0) ? 0 : 6, sub_y = 0, 4, 1)` — el sub-offset se calcula con el idioms `subs/sbcs/rsbs/ands #6` (0x40c0c..0x40c1a): máscara 6 salvo pestaña seleccionada (frame 0 de una tira de marcos de 6 px). HIPÓTESIS: indicador de héroe seleccionado.
+11. **Barra inferior**: `drawGameUIWidthBox(SCRWIDTH−0xf0, CY−0x64+0xd2 = CY+0x6e, 0xc8, 0, 0xf)` (0x40c5c).
+12. **Texto de confirmación**: `GRP_SetColor(0xded7de)`; `GL_SetFontType(3)` (r7 = 3, valor del contador al salir del loop — verificado, corrige el PDC que decía 1); `GL_DrawString("KEY_STR_6" @0x76742, SCRWIDTH−0x8c, CY−0x64+0xe2 = CY+0x7e, 4)`; `GL_SetFontType(2)`; `drawCancelButton()` (0x60bdc).
+
+Coordenadas de los rects de selectHeroTouch (§11) consistentes con este dibujo: flechas en SCRWIDTH−0x4b/−0xf5 a CY+0x32, barra confirmar (SCRWIDTH−0xf0, CY+0x6e, 0xc8, 0x20) = la caja del punto 11, esquina sup-der (SCRWIDTH−0x1f, 0, 0x1f, 0x1f) = drawCancelButton.
+
 ## PENDIENTES
 

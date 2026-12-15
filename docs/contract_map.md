@@ -463,6 +463,71 @@ paperdoll (Helmet @0x43700, Head @0x43900, Body @0x43afe, Sword @0x43d1e,
 Shield @0x43f5c, Armor @0x4417c, Righthand @0x44398, Lefthand @0x445d8,
 Boots @0x447fe, Etclayer @0x44a1c) y `GL_MakeTexture` @0x6ca28.
 
+### 7.8 checkGatePos 0x47364 (u204, 2026-12-15 sesión 2)
+
+0x47364..0x47482. r0 = unit (el héroe). Caller ÚNICO (barrido BL):
+`setAllUnitPosition` @0x4754e — secuencia ya citada en
+contract_unidades.md ("Luego checkGatePos(0x47364)(unitIndex[0])").
+
+1. Copia 16 B de la tabla de gate-ids u32 @ELF 0x7785c a sp+0x28
+   (base = literal 0x304d0 + pc → slot tabla @0x77840, +0x1c → 0x7785c;
+   ldm r3!,{r0,r4,r5} + ldr @0x47374-0x4737c). Entradas:
+   **{2, 3, 1, 0x07050301}** — las 3 válidas son ids de dirección; la 4ª
+   es basura de padding (ver QUIRK final).
+2. tx = cPtO 0x60d10(unit[+0x92]) → sp+0x1c @0x47388-0x4738e;
+   ty = cPtO(unit[+0x94]) → sp+0x18 @0x47394-0x4739c.
+3. board = *(slot 0x79420) (literal 0x3209c + pc @0x47380-0x47384) =
+   fieldMap 0x116508; hero = *(0x11181c) (slot 0x79318, literal 0x31f74 +
+   pc @0x473a0-0x473a4); type = (s8)hero[0].
+4. `checkPositionMoveO 0x23728(board, tx, ty, type, 1)` @0x473b8:
+   - si != 0: lee capa3[tx][ty] = `ldrsh [board + (tx*0x33 + ty + 0x196c)*2,
+     +2]` @0x473d0-0x473e4 (base efectiva +0x32DA = capa3, §3). Si
+     != 0xC8 → return (hero quieto). Si == 0xC8 (está SOBRE un tile de
+     portal) → paso 5.
+   - si == 0 (celda actual no transitable) → paso 5.
+5. Loop sobre las 3 direcciones (pares (s8 dx, s8 dy) @ELF **0x7d8d2** via
+   slot 0x7999c, indexados id*2 @0x473f2-0x473fa): id2 = (0,-1) ARRIBA,
+   id3 = (1,0) DERECHA, id1 = (-1,0) IZQUIERDA — en ese orden:
+   nx = tx+dx, ny = ty+dy @0x473ec-0x47404; descarta ny < 0 (bmi @0x47406),
+   nx < 0 (@0x47408-0x4740a), nx >= (s8)board[+0x5155]=w (@0x4740c-12),
+   ny >= (s8)board[+0x5156]=h (@0x47414-0x4741c);
+   `checkPositionMoveO(board, nx, ny, type, 1)` @0x47432 == 0 → descarta;
+   capa3[nx][ny] == 0xC8 (otro portal) → descarta (@0x4743a-0x47450).
+   ÉXITO @0x47452-0x47478: unit[+0x92] = cOtP 0x60d04(nx) (v*18+9, strh
+   @0x4745c); unit[+0x94] = cOtP(ny) @0x47468;
+   `setUnitDirection 0x58de8(unit, getMiniDirectionOld 0x60d9c(gateId))`
+   @0x4746c-0x47474 (getMiniDirectionOld = (s8)((id<<25)>>25), u197 —
+   este call-site ya figuraba en su fila de SUBSISTEMAS); return.
+   QUIRK: la 4ª entrada (0x07050301) indexaría 0x7d8d2 + 0x0E0A0602, fuera
+   del .so — inalcanzable mientras una de las 3 direcciones sea válida;
+   un héroe encerrado sin salida en las 3 crashearía el original.
+
+### 7.9 portalVisitCheck 0x47a04 (u204)
+
+0x47a04..0x47a40, sin args. Tabla de 9 portales @ELF **0xc3562**
+(9 records × 3 B: `[s8 mapId][b1][b2]`; volcado completo:
+(00,0f,1f) (09,10,20) (14,0c,08) (1c,1f,2b) (2f,06,1f) (35,1e,0e)
+(45,1f,2a) (58,29,06) (68,0d,10) → mapIds {0, 9, 20, 28, 47, 53, 69, 88,
+104}):
+
+```
+for i in 0..8:
+    si (s8)PORTALS[i].map (ldrsb [r3], r3 = *(slot 0x7955c) = 0xc3562,
+       r3 += 3 por iteración @0x47a3a)
+       == (s16)currentFieldMap 0x110efe (ldrsh *(slot 0x79324) @0x47a16;
+       globals.md u44):
+        visited[i] = 1  (array 9 bytes @0x1164fe via slot 0x79864, strb
+                         @0x47a2c)
+        *(u8*)(*(slot 0x79360)) = i  (byte @0x1164fd, strb @0x47a34)
+        return
+```
+
+Sin match → no hace nada (recorre los 9). Los campos b1/b2 de los records
+no se usan AQUÍ (HIPÓTESIS: coords del portal en el mapa destino; verificar
+con los handlers de runResult que la llaman). Callers (barrido BL, 3):
+`runResult` @0x266fe y @0x2676a (dos acciones del jump table,
+contract_events §5) y `gameMenuPaint` @0x43370.
+
 ## 8. Pendientes del subsistema mapa
 
 - [u203] Papel exacto del global 0x10670c (la ponen a 0 clearMapTile

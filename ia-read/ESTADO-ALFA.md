@@ -100,9 +100,23 @@ sin conflicto de contenido). Unidades cerradas:
   callers falsos; corregido en tools de sesión. SUBSISTEMAS MAPA faltantes
   19 -> 15 (TOTAL FALTANTE 161 -> 157).
 
-Siguiente: FALTANTES puros por tamaño (MAPA restante 15: checkGatePos,
-portalVisitCheck, pushFootStep...; EVENTOS 17; ITEMS 14; INPUT/LOOP 13;
-QUICKSLOTS 10).
+- u204 Par portales — contract_map §7.8/§7.9, CERRADO 1:1:
+  checkGatePos 0x47364 (si el héroe está sobre capa3==0xC8 o en celda no
+  transitable, lo empuja a la celda adyacente libre no-portal: tabla
+  gate-ids u32 @0x7785c {2,3,1} → pares (s8 dx,dy) @0x7d8d2 (0,-1)/(1,0)/
+  (-1,0) en ese orden; reposiciona con cOtP y setUnitDirection(unit,
+  getMiniDirectionOld(gateId)); QUIRK 4ª entrada 0x07050301 indexaría
+  fuera del .so; caller único setAllUnitPosition @0x4754e),
+  portalVisitCheck 0x47a04 (marca visited[i] @0x1164fe y byte índice
+  @0x1164fd del portal cuyo mapId (tabla 9×3 B @0xc3562: {0,9,20,28,47,
+  53,69,88,104}) == currentFieldMap 0x110efe; callers runResult @0x266fe/
+  @0x2676a + gameMenuPaint @0x43370). SUBSISTEMAS MAPA faltantes 15 -> 13
+  (TOTAL FALTANTE 157 -> 155).
+
+Siguiente: FALTANTES puros por tamaño (MAPA restante 13: checkMoreFieldSpawn,
+clearMyField, closeRectBetweenRect, drawGameUIMapBox, drawMapBoard,
+drawMapBox, drawWarpGate, fieldKeyPressed, miniMapKey, miniMapTouch,
+pushFootStep + 2; EVENTOS 17; ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10).
 
 ---
 

@@ -1,5 +1,70 @@
 # ESTADO - lane ALFA (open-aurum)
 
+JORNADA 2026-12-15 (arranque ~03:08 UTC) — FASE DESCOMPILACIÓN/ENTENDIMIENTO
+según PIPELINE del admin ([C04]): port de u146 SUSPENDIDO como unidad de
+producto (trazado preservado cuenta como fase 1). Trabajo del día: cobertura
+de FALTANTES por subsistema, trazado 1:1 + contract. HEAD de la jornada:
+u188-u197 (ver commits a231710, 628ce8b, f75edff, ab8b681, afc5098, 1dff59f,
+b3e1871, 10d6fd2, 795cdba, 030ef62 en `agent/alfa`). Suite verde (127+
+tests), `make all` 0 warnings en cada commit.
+
+Unidades CERRADAS esta jornada (todas ENTENDIDO, trazado 1:1 sin port,
+evidencia en docs/contract_*.md + filas SUBSISTEMAS.md):
+
+- u188 statUpgradeTouch 0x30cb0 -> contract_ingamemenu §10 (loop 4 celdas
+  STR/DEX/INT/VIT, límite 399, botones A/B temp+devolución, slots
+  heroStr/Dex/Int/Vit1 0x11c59c/96/90/8a, tempHeroX 0x11c586..).
+- u189 drawHeroInfo 0x3b07c..0x3b5c8 -> contract_unidades §10 (switch
+  (u8)heroInfo[0] casos C/A/B; QUIRK caso A: 5 valores para 6 etiquetas;
+  sin callers estáticos, export .dynsym #1201).
+- u190 selectHeroTouch 0x3a7b0 -> contract_unidades §11 (flechas ciclan
+  selectHeroIdx 0..2, loadDialogHeadImg + addNewUnit(6*idx) preview, barra
+  confirmar -> selectUnitId + setLoadType(1), esquina cancela -> menú 8).
+- u191 drawSelectHero 0x40adc -> contract_unidades §12 (retrato
+  GRP_DrawImage y=SCRHEIGHT quirk; rasgos stride 0x9d; 3 pestañas subimg
+  sel==i ? 0 : 6; "KEY_STR_6" font 3 corrige PDC).
+- u192 loadItemIconImgs 0x6057c -> contract_save §5 (loop 7 itemicon_%d.png,
+  scratch GAME_VERSION 0xc09ee; cluster de loads/frees hermanos anotado;
+  makeDataPacket1 0x6b4a8 y handleReadData1 0x6b6bc reclasificados OMITIDA
+  red (candidato) con evidencia FASE0 — decisión final COORD).
+- u193 optionDataTouch 0x2d7e8 -> contract_save §6 (caller ELF 0x326e4 pasa
+  &inGameMenuSelectIdx2 0x10ea3d; 5 filas -> pressTouchKeyEvent(-5); pad
+  inGameStatus 9 -> changeInGameMenu(0x25, r1 QUIRK = 0 siempre); esquina
+  -> -0x10; pressTouchKeyEvent 0x22f88 trazada de paso).
+- u194 accesores scroll item-info -> contract_ingamemenu §11
+  (getDrawItemInfoStartY 0x2cb90 -> m_nScrollStartY 0x10eaf8;
+  getDrawItemInfoStartY2 0x2d948 -> m_nScrollStartY2 0x10eaf0;
+  set/getItemInfoTotalLine 0x2d958/0x2d968 -> m_nItemInfoTotalLine 0x10eaf4;
+  barrido BL completo con fórmula S/I1/I2/imm10/imm11; CORRECCIÓN u130:
+  bl @0x353c8 es setDrawItemInfoStartY 0x29e04, no 0x2cba0).
+- u195 freeItemIconImgs 0x605c0 + initItemFunction 0x6263c -> contract_save
+  §7 (loop 7 GL_DestroyTexture + g_nFreeMemory 0x10670c = 0 quirk;
+  memset PLT 0x1ad10 de m_anItemGroupTypeData 0x11c920 20 B; NOTA técnica:
+  Align de `ldr literal` redondea hacia ABAJO — pool de 0x605c2 es 0x605ec,
+  no 0x605f0).
+- u196 getSimpleInfo 0x4bf40 + getSetBonusIdx 0x65da4 ->
+  contract_inventario §7 (return &m_stSimpleInfo 0x11019c UNA deref;
+  búsqueda s16 en tabla rodata 0xe76e6, 107 entradas × 8 B, stride 8,
+  return idx o -1; callers 0x2e608/0x2ef3e/0x5e566).
+- u197 6 mini-helpers -> contract_ingamemenu §12 (getButtonInfoIndex
+  0x29b6c; getVibLevel 0x58c7c return 100; getLargeDirection 0x60d9c
+  sign-extend 7 bits; getIndexFromPosY 0x60e80 __divsi3 sin callers BL;
+  getSubImageStringLength 0x61e74 wrapper GL_GetSubStringWidth 0x6c384;
+  getAudioChanelType 0x6c0da (r0>12)?1:0).
+
+Balance: FALTANTES 264 -> 253 filas en SUBSISTEMAS.md (11 funciones
+ENTENDIDAS/ reclasificadas esta jornada). Subsistemas grandes pendientes
+(siguen en orden de tamaño del admin): PAPERDOLL 74, COMBATE 59,
+INVENTARIO 54, UNIDADES 52, SAVE/LOAD 36, ITEMS 35, EFECTOS 25, HUD 24,
+MAPA 22.
+
+Siguiente: continuar FALTANTES por subsistema (candidatos pequeños ya
+mapeados en la lista de tamaños de .dynsym; los switches de 152 B
+getSetBonusValue 0x62654 / getLegendBonusValue 0x626ec quedan identificados
+con jump table __gnu_thumb1_case_uqi, sin trazado aún).
+
+---
+
 JORNADA 2026-12-15 (arranque ~00:30 UTC) CORTADA POR PROBLEMAS
 TECNICOS a ~01:30 UTC por orden del admin: entrega anticipada. Todo lo
 hecho esta pusheado en `agent/alfa`; u146 queda con trazado completo y

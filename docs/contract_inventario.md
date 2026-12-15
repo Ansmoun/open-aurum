@@ -1,0 +1,563 @@
+# Contract INVENTARIO/EQUIPO — trazado 1:1 (ALFA)
+
+Puerta del port del subsistema INVENTARIO/EQUIPO (67 funciones: 15 portadas,
+12 faltantes al 2026-12-15 u174). Reglas: binario manda sobre cualquier doc;
+toda función trazada cita su dirección (ELF; Ghidra = ELF + 0x10000); anchors
+GOT resueltos con capstone (Thumb, `add rX,pc` → base = addr+4, slot = base +
+lit; literales negativos = 0x100000000 − lit) y *slot inicial contrastado con
+el binario (v2o = 0x780c4 + vaddr − 0x790c4 en el segundo LOAD).
+
+## 1. Clúster gemas: myGEM y persistencia — u171 (CERRADO trazado 1:1, sin port)
+
+8 funciones FALTANTES → ENTENDIDO: `addGem` (0x49cd0), `saveGemData`
+(0x4cf0c), `saveGemData2File` (0x4cdd0), `saveTempGemFile` (0x4ce7c),
+`fakeSaveGemData` (0x49cec), `loadGemDataFromFile` (0x4d510),
+`loadTempGemFile` (0x4d5d8), `showGemDataChangeWarning` (0x6c0c4).
+
+### 1.0 Slots y globals
+
+| slot ELF | *slot / var | papel |
+|---|---|---|
+| 0x79400 | 0x110ae8 | myGEM (int; ya en u164/u166) |
+| 0x7945c | 0x1109c4 | saveArray (ptr var → buffer de escritura de writeData*) |
+| 0x79460 | 0x1109c8 | writePoint (int, cursor de escritura de writeData*) |
+
+Strings de ficheros (rodata verificada): "bladex.png" @0x7592f (persistente
+de gemas), "tempdata" @0x77147 (temporal de sesión), "shareGData" @0x76ea8
+(espejo crudo), "KEY_STR_2042" @0x774c2 (texto del warning).
+
+### 1.1 addGem(n) — ELF 0x49cd0 / G 0x59cd0
+
+myGEM (0x110ae8, slot 0x79400) += n; si myGEM > 0xfa<<2 = 1000 (0x3e8) →
+myGEM = 1000 (cap). Callers: pendiente de grep al portear (el pdc no lista
+XREF de llamada).
+
+### 1.2 saveGemData() — ELF 0x4cf0c / G 0x5cf0c
+
+Wrapper: saveGemData2File() (§1.3) + saveTempGemFile() (§1.4), en ese orden.
+Callers (bl): 0x229c8/0x229d6 (startGameInit), 0x232e0, 0x3e624, 0x4d416,
+0x4d52a y 0x4d5b0 (loadGemDataFromFile), 0x4e890, 0x5623c, 0x564e6.
+
+### 1.3 saveGemData2File() — ELF 0x4cdd0 / G 0x5cdd0
+
+Persistencia ofuscada de myGEM en "bladex.png":
+1. buf = malloc(0x3e8) (0xfa<<2); saveArray = buf; writePoint = 8
+   (cabecera reservada de 8 bytes).
+2. Escribe 4 pares (byte de ruido, int ofuscado), byte = getRandom(100)
+   (0..99) vía writeDataByte/writeDataInt (PORTADAS):
+   - (myGEM + 0x2f4)
+   - (myGEM + 0xed)
+   - (myGEM − 0xaa − 0xff) = (myGEM − 0x159)
+   Redundancia anti-cheat: 3 codificaciones distintas del mismo valor.
+3. encapData(saveArray, writePoint, 0) (r0=[saveArray], r1=[writePoint],
+   r2=0).
+4. FILE_SaveNSData("bladex.png", saveArray, writePoint) @0x6c214;
+   MC_knlFree(buf) @0x6bfc4; fakeSaveGemData() (§1.5) @0x4ce64; return 1.
+
+### 1.4 saveTempGemFile() — ELF 0x4ce7c / G 0x5ce7c
+
+Copia temporal de myGEM en "tempdata":
+1. buf = malloc(0x400) (0x80<<3); memset(buf, 0, 0x400); saveArray = buf;
+   writePoint = 8.
+2. Bucle i = 2..0x3f (62 ints):
+   - i == 0x3c → writeDataInt((myGEM + 0x603) << 1)  [el int real, en el
+     offset 240 del payload: (0x3c−2)*4 + 8 = 0xf0].
+   - resto → writeDataInt(getRandom(myGEM + 0x5c7))  [ruido puro con tope
+     dependiente de myGEM; bl getRandom 0x6baf4, writeDataInt 0x49470].
+3. encapData(saveArray, writePoint, 0); FILE_SaveNSData("tempdata",
+   saveArray, writePoint); MC_knlFree(buf); return 1.
+
+### 1.5 fakeSaveGemData() — ELF 0x49cec / G 0x59cec
+
+Espejo CRUDO de myGEM en "shareGData": buf = malloc(0x3e8); writePoint = 4;
+saveArray = buf; writeDataInt(myGEM) (sin ofuscar ni ruido, un solo int);
+FILE_SaveNSData("shareGData", saveArray, 4) @0x6c214; MC_knlFree(buf).
+Llamada: saveGemData2File @0x4ce64 (tras el save principal). El nombre viene
+del símbolo C++ residual "_Z15fakeSaveGemDatav" (rodata). HIPÓTESIS de rol:
+fichero espejo/compartido para verificación externa o anti-tamper —
+verificar al portear.
+
+### 1.6 loadGemDataFromFile() — ELF 0x4d510 / G 0x5d510
+
+Retorna 1 si cargó myGEM de "bladex.png", 0 si no:
+1. Si MC_fsIsExist("bladex.png", 1) != 0 → saveGemData() (re-guarda el
+   valor actual) y return 0. QUIRK verificado con capstone (beq @0x4d526):
+   SOLO carga si el fichero NO existe; si existe, conserva y re-guarda.
+2. Si no existe: buf = malloc(0x3e8); writePoint = 8; saveArray = buf;
+   FILE_LoadNSData("bladex.png", buf, 0x3e8); FILE_GetNSDataSize;
+   decapData(buf, size). Si decap falla → return 0 sin tocar myGEM.
+3. decap OK: secuencia (readDataByte [ruido], readDataInt)x3 →
+   v1 = i1 − 0x2f4; v2 = i2; v3 = i3 + 0xaa + 0xff.
+   - Si v1 == v3 Y (v2 − 0xed) == v1 → myGEM = v1; free; return 1.
+   - Si no → myGEM = 0; free; saveGemData(); showGemDataChangeWarning()
+     (§1.8); return 0. (Consistencia anti-cheat: 2 de 3 copias deben
+     coincidir; verificación capstone de la cadena de comparaciones
+     0x4d590..0x4d5a8.)
+
+### 1.7 loadTempGemFile() — ELF 0x4d5d8 / G 0x5d5d8
+
+Recupera myGEM del tempdata de sesión; retorna el valor (o −1):
+1. Si MC_fsIsExist("tempdata", 1) != 0 → return −1.
+2. buf = malloc(0x400); memset(buf, 0, 0x400); writePoint = 8; saveArray =
+   buf; FILE_LoadNSData("tempdata", buf, 0x400); FILE_GetNSDataSize;
+   decapData(buf, size).
+   - decap == 0 (OK) → setGamePlayStatus(1) @0x22850 +
+     setGameStatusGameMenu(0x18) @0x29eac (restaura la sesión "continue");
+     return 0.
+   - decap != 0 (fichero alterado/caído el encap) → writePoint = 0xf0
+     (offset del int real, §1.4); readDataInt(); candidato =
+     (i >> 1) − 0x603; free; return candidato.
+3. Caller verificado (startGameInit @0x229b6..0x229d0): r0 =
+   loadTempGemFile(); si r0 != myGEM actual → myGEM = r5 (HIPÓTESIS: r5 = 0,
+   reset; verificar al portear) + saveGemData() + showGemDataChangeWarning().
+   Si igual → continúa sin warning.
+
+### 1.8 showGemDataChangeWarning() — ELF 0x6c0c4 / G 0x7c0c4
+
+callSystemPopup(getLocalizedString("KEY_STR_2042" @0x774c2)). Callers:
+startGameInit @0x229cc, loadGemDataFromFile @0x4d5ba.
+
+## 2. Clúster equip-group y cooltime de inventario — u172 (CERRADO trazado 1:1, sin port)
+
+8 funciones FALTANTES → ENTENDIDO: `checkEquipGroupTypeItem` (0x5d0c0),
+`checkRighthandEquipGroupTypeItem` (0x5d114), `checkLefthandEquipGroupTypeItem`
+(0x5d144), `getEquipGroupItemId` (0x64cec), `checkInvenItemUse` (0x4f224),
+`setInvenSameGroupTypeCooltime` (0x4f294), `setInvenCooltimeCounter`
+(0x4f204), `getInvenCooltimeCounter` (0x4f214).
+
+### 2.0 Slots y globals
+
+| slot ELF | *slot / var | papel |
+|---|---|---|
+| 0x795c0 | 0x11e872 | equipItemInven (ya en u164; +0x13e arma derecha, +0x1a8 arma izquierda, s16) |
+| 0x795c4 | 0x10ff9e | quickSlot: array de records de 0xa bytes (+0 tipo u8, +2 item s16, +6 contador/cooltime s16, +8 cooltime s16; 8 records: fin en base+0x50) |
+| 0x79af8 | 0x110198 | m_nInvenCooltimeCounter (int) |
+| 0x792e0 | 0xeeaf0 | ITEM_DATA (ya en u164): 868 items (0x364), stride 9 (0x1e84 bytes hasta 0xf0974); +0 group (sbyte), +1 group-exacto, +2 sub-type |
+
+### 2.1 checkEquipGroupTypeItem(type) — ELF 0x5d0c0 / G 0x6d0c0
+
+¿Hay un arma equipada del grupo `type`? Revisa ambas manos:
+1. rh = (s16)equipItemInven[+0x13e]; si rh >= 0 y ITEM_DATA[rh*9] (byte +0,
+   leído con ldrsb → con signo) == type → return 1.
+2. Si no: lh = (s16)equipItemInven[+0x1a8]; si lh < 0 → return 0; si no →
+   return (ITEM_DATA[lh*9] == type). (Extensión de signo verificada con
+   capstone: lsls/asrs #16 @0x5d0ea-0x5d0ee.)
+Callers: 6 en la zona de touch de equipo 0x5e9b8..0x5ef7a.
+
+### 2.2 checkRighthandEquipGroupTypeItem(type) — ELF 0x5d114 / G 0x6d114
+
+Solo mano derecha: rh = (s16)equipItemInven[+0x13e]; si rh >= 0 →
+return (ITEM_DATA[rh*9] == type) (vía rsbs/adcs); si no → 0. Callers: 9 en
+0x5ea04..0x5efc4.
+
+### 2.3 checkLefthandEquipGroupTypeItem(type) — ELF 0x5d144 / G 0x6d144
+
+Solo mano izquierda: lh = (s16)equipItemInven[+0x1a8]; misma lógica que §2.2.
+Callers: 9 en 0x5ea36..0x5eff6.
+
+### 2.4 getEquipGroupItemId(group, sub) — ELF 0x64cec / G 0x74cec
+
+Elige al azar un item equipable del grupo (group, sub); devuelve su índice
+(0..0x363) o 0xffff (-1):
+1. Pasada 1 (puntero, stride 9, hasta ITEM_DATA + 0x1e84 = 0xf0974): cuenta
+   (u32) los items con checkEquipItem(item[+0]) != 0 && item[+1] == group &&
+   item[+2] == sub. (checkEquipItem PORTADA.)
+2. Si count == 0 → return 0.
+3. pick = getRandom(count) + 1 (1..count).
+4. Pasada 2 (índice r5 = 0.., stride 9): devuelve el índice del pick-ésimo
+   match; límite del bucle r5 == 0xd9<<2 = 0x364 (868 items ✓ consistente
+   con el tamaño de la tabla); si se agota → return 0xffff.
+Caller: setDropItemForEquip @0x4e418 (PORTADA).
+
+### 2.5 checkInvenItemUse(itemIdx) — ELF 0x4f224 / G 0x5f224
+
+¿Se puede usar el item `itemIdx`? Recorre los 8 records de quickSlot
+(stride 0xa):
+- record[+0] == 3 (slot vacío) → siguiente.
+- slotItem = (s16)record[+2]; si ITEM_DATA[slotItem*9] ==
+  ITEM_DATA[itemIdx*9] (mismo group) y (s16)record[+6] > 0 → return 0
+  (cooltime activo en otro slot del mismo grupo).
+- Si ningún slot del grupo está en cooltime: group = ITEM_DATA[itemIdx*9];
+  si group == 0x1a → return (getInvenCooltimeCounter() <= 0) (truco
+  (c | (c-1)) >> 31); si no → return 1.
+Caller: fcn.000348a0 (+0x2be, +0x2f8).
+
+### 2.6 setInvenSameGroupTypeCooltime(itemIdx) — ELF 0x4f294 / G 0x5f294
+
+Aplica cooltime a los slots del mismo grupo:
+1. Recorre quickSlot: si record[+0] != 3 y ITEM_DATA[record[+2]*9] ==
+   ITEM_DATA[itemIdx*9] y (s16)record[+6] <= 0 → record[+6] = 0x3c (60);
+   record[+8] = 0x3c; found = 1.
+2. Si found y ITEM_DATA[itemIdx*9] == 0x1a y getInvenCooltimeCounter() == 0
+   → setInvenCooltimeCounter(0x3c).
+Caller: fcn.000348a0 (+0x318).
+
+### 2.7 setInvenCooltimeCounter(v) / getInvenCooltimeCounter() — ELF 0x4f204 / 0x4f214 (G 0x5f204 / 0x5f214)
+
+Setter/getter trivial de m_nInvenCooltimeCounter (0x110198, slot 0x79af8).
+Callers del setter: quickSlotPopupKey @0x2a980, quickSlotPopupTouch @0x2ac2c,
+setInvenSameGroupTypeCooltime @0x4f304, initGamePlaying @0x538dc,
+updateOurLeader @0x55138. Del getter: checkInvenItemUse @0x4f276,
+setInvenSameGroupTypeCooltime @0x4f2fa, updateOurLeader @0x5512e.
+
+## 3. Clúster equip: posiciones, conteo de sets y límites — u173 (CERRADO trazado 1:1, sin port)
+
+### 3.1 getSetItemTypeId(itemId) — ELF 0x639f0 (G 0x739f0)
+
+Devuelve el id de SET del item (0..28) o 0xff si no es tipo set:
+
+1. `type = (s8)ITEM_DATA[itemId*9 + 1]` (ITEM_DATA 0xeeaf0 vía slot
+   0x792e0; stride 9, byte +1). Si `type != 3` → return 0xff
+   (@0x63a04 cmp; @0x63a02 movs r3,0xff).
+2. Recorre SET_ITEM_DATA (0xe7a3e vía slot 0x79798; 29 entradas de 4
+   bytes: {s16 start, s16 count}; fin en offset 0x74, verificado en el
+   binario: rangos contiguos 571..867): si `start <= itemId` y
+   `itemId < start+count` → return índice de entrada (@0x63a24 blt).
+   Si `start > itemId` → sigue (@0x63a1a bgt, tabla ordenada).
+3. Tabla agotada → return 0 (@0x63a32 movs r3,0).
+
+QUIRK: "no encontrado" devuelve 0, indistinguible del set 0 — solo
+llega ahí si byte+1 == 3 y el id no cae en ningún rango.
+Callers: equipSetItemTypeCount @0x65d52/0x65d78/0x65d82,
+drawItemSimpleInfo @0x2e602, drawItemSimpleInfo2 @0x2ef38.
+
+### 3.2 getEquipItemPosFromInvenItem(pItem) — ELF 0x639c4 (G 0x739c4)
+
+`type = (u8)ITEM_DATA[(s16)pItem[0]*9 + 0]` (byte +0, sin signo aquí);
+si `type > 0x10` → return 0xff; si no → return `(s8)POS_TABLE[type]`
+con POS_TABLE @0x77a0e (rodata, literal directo sin slot; anchor:
+`add r3,pc` @0x639dc → base 0x639e0 + 0x14008 = 0x779e8; +0x26):
+`03 03 03 03 03 03 03 03 03 04 06 01 07 05 00 02 02` (17 entradas,
+types 0x00..0x10). Valores 0..7 = índices de record de equipItemInven
+(stride 0x6a, 8 records — mano derecha = record 3 @+0x13e, izquierda =
+record 4 @+0x1a8, ver u172/§3.4). Types 0x00..0x08 → slot 3.
+Callers: drawInGameMenuEquipItem @0x3165a (pasa el pos como arg2 de
+getEquipPosX/Y).
+
+### 3.3 getEquipPosX(baseX, w) / getEquipPosY(baseY, w), kind — ELF 0x30e90 / 0x30eb4 (G 0x40e90 / 0x40eb4)
+
+Switch sobre `kind` (r2, u8) con tabla de bytes Thumb1
+(`__gnu_thumb1_case_uqi` @0x6e990; `cmp r2,3; bhi` → return 0):
+
+- getEquipPosX (tabla @0x30ea0, lr=0x30ea0): kind 0/1 → `baseX + (w
+  asr 1)` (@0x30ea4); kind 2 → `baseX − 7` (@0x30eaa); kind 3 →
+  `baseX + w + 7` (@0x30eae).kind > 3 → 0.
+- getEquipPosY (tabla @0x30ec4, lr=0x30ec4): kind 0 → `baseY − 7`
+  (@0x30ec8); kind 1 → `baseY + w + 7` (@0x30ecc); kind 2/3 → `baseY
+  + (w asr 1)` (@0x30ed2). kind > 3 → 0.
+
+Caller único de ambos: drawInGameMenuEquipItem @0x31660/0x3166e con
+w = 0x18 (24 px) y kind = pos de §3.2: centra el icono en el hueco,
+con offset −7/+7 según cuadrante.
+
+### 3.4 equipSetItemTypeCount(setTypeId) — ELF 0x65d30 (G 0x75d30)
+
+Cuenta cuántos records del set están equipados (return s8):
+
+1. Recorre equipItemInven (0x11e872 vía slot 0x795c0; 8 records de
+   0x6a, fin base+0x350): si `(s8)rec[+0x12] == 3` (equipado) y
+   `getSetItemTypeId((s16)rec[+0]) == setTypeId` → count++ (u8).
+2. Caso arma doble (@0x65d68): si `(s16)base[+0x1a8] ==
+   (s16)base[+0x13e]` (misma arma en AMBAS manos) y
+   `getSetItemTypeId(base[+0x1a8]) == setTypeId` (re-check) y
+   `(s8)base[+0x150] == 3` (flag equipado de la mano DERECHA: 0x13e +
+   0x12) → count−− (el set se contaba dos veces por la misma arma).
+
+QUIRK: el conteo es u8 con wrap (lsls/lsrs 0x18) y el caso doble solo
+comprueba el flag de la mano derecha (la izquierda se asume equipada
+por la igualdad de ids). Callers: drawItemSimpleInfo @0x2e6a6,
+drawItemSimpleInfo2 @0x2efdc, resetMyStat @0x5e558.
+
+### 3.5 equiplimitvalue(itemId, kind) — ELF 0x66afc (G 0x76afc)
+
+Valor de requisito del item según `kind` (return s16):
+
+- `kind < 0` → return 0 (@0x66b00 blt).
+- `kind <= 0x63` → return `(u16)ITEM_OPTION_DATA[itemId*0x1a + 2]`
+  (ITEM_OPTION_DATA 0xe7bc2 vía slot 0x795f0; record 0x1a verificado:
+  +0 s16 stat requerida, +2 u16 valor).
+- `kind >= 100` → `req = (u8)ITEM_DATA[itemId*9 + 0]` (byte +0 vía
+  slot 0x792e0); `base = ((kind−1)*4) / 3 + 0xa` (idiv @0x66b2e); si
+  `req == 9` → `base = (base / 3) + 1` (segundo idiv @0x66b40); return
+  base (u16).
+
+HIPÓTESIS (kind >= 100): requisito escalado por nivel/estadística para
+ciertos items (cat. 9 comprimida ÷3); verificar A/B contra el APK.
+Callers: checkWearItemInven @0x282a6, checkWearItem @0x2b9be,
+drawItemSimpleInfo @0x2e4ae, drawItemSimpleInfo2 @0x2eddc. En
+checkWearItem: la stat del héroe (str/dex/vit/ene según
+ITEM_OPTION_DATA[itemId*0x1a + 0] − 0x19, case_uqi) se compara con
+este valor; menor → popup KEY_STR_1979/1980 y no equipa.
+
+### 3.6 setItemSelectIndex(idx) — ELF 0x282f8 (G 0x382f8)
+
+`m_nTempItemSelectIndex (0x10eafe, slot 0x79604) = (s16)idx`; si
+`tmpItemInvenIdxDptr (0x11c93c, slot 0x79608) != 0` →
+`m_nMainItemSelectIndex (0x10eafc, slot 0x7960c) = (s8)dptr[idx]`
+(ldrsb — CON signo). Slots 0x79604/0x79608/0x7960c verificados en el
+binario. Caller: solo sym.crystalExtractSelect zona +trans (pdc);
+llamado desde itemSelectPopupKey @0x2dc1c, itemSelectPopupTouch
+@0x2dc6c/0x2dd64, itemSelectPopupTouch2 @0x2ded0/0x2dfae.
+
+### 3.7 getMainInvenItemIndex() — ELF 0x28334 (G 0x38334)
+
+Return `(s16)m_nMainItemSelectIndex (0x10eafc)` vía slot 0x7960c
+(literal 0x512d2 @0x28340, anchor base 0x2833a — verificado). Trivial.
+Callers: crystalExtractSelect @0x2b756, crystalEquipPopupSelect
+@0x2b7d2, handleItemInvenPopup +0xd6, gameMenuPaint +0x852.
+(getItemSelectIndex 0x28324 ya PORTADA — shop.c.)
+
+## 4. Clúster wear/strip y drops por nivel — u174 (CERRADO trazado 1:1, sin port)
+
+### 4.1 checkWearItem(pItem, kind) — ELF 0x2b888 (G 0x3b888) — return 1 = se puede equipar
+
+Gates sobre el item (s16)pItem[0] = id, (s16)pItem[0x10] = requisito de nivel,
+kind = r1 ([sp,0x10] en el caller):
+
+1. `id < 0` → 0 (@0x2b894 blt).
+2. `getWeaponItemType(id) == 0` (es arma) → tipo de héroe: `t =
+   ITEM_DATA[id*9 + 0]` (s8; vía heroID 0x11c5a1 → hero por clase);
+   arma de OTRA clase (t 7..8 con héroe 2; t 4..5 resto) → popup
+   KEY_STR_1979 → 0 (@0x2b8ac-0x2b8f4, case por heroID).
+3. `kind == 4` → gates de skill dual (@0x2b8f4-0x2b958): arma de mano
+   (t 4..5/6..8) exige mySkillLevel[0x42] (o [0x44]) > 0 Y mano derecha
+   equipada ((s16)equipItemInven[+0x13e] >= 0) Y t en rango exigido
+   (4..5 / 6..8 según skill); si no → popup KEY_STR_1979 → 0.
+4. Nivel: `req = (s16)pItem[0x10]`; `req > 0` y `(s16)*(unitIndex[0]
+   + 0x90) < req` → popup KEY_STR_1980 → 0 (@0x2b958-0x2b978).
+5. `heroItemEquipAvailable[ITEM_DATA[id*9 + 0]] == 0` → 1 SIN checks
+   (@0x2b98c beq; byte por tipo de item).
+6. Requisito de stat (@0x2b990-0x2b9ca): `reqStat =
+   (s16)ITEM_OPTION_DATA[id*0x1a + 0]`; `sel = reqStat − 0x19`;
+   si `sel <= 3` (case_uqi @0x2b9a2, tabla @0x2b9a6 = {02,04,06,08}):
+   `stat = (u16)*heroStat[sel]` (heroStr/heroDex/heroVit/heroEne por
+   sel 0..3); `lim = equiplimitvalue(id, sel)` (§3.5); si `stat < lim`
+   → popup KEY_STR_1979 → 0. Item sin reqStat válido → skip.
+   QUIRK: el valor del case_uqi queda en r6 = (u32)(u16)(u8)sel y se
+   pasa como arg1 de equiplimitvalue (= el itemId del §3.5) — 1:1
+   verificado @0x2b9a6-0x2b9bc (lsls/lsrs 32); HIPÓTESIS: la intención
+   era pasar el id del item (r6 se recicla); A/B al portear.
+7. Éxito → 1 (r5=1 @0x2b984, épilogo @0x2b9fe).
+
+Callers: changeWeaponPopupSelect @0x2c976, handlePressButton @0x347e0.
+
+### 4.2 stripItemInven(unit, slot) — ELF 0x5f874 (G 0x6f874) — return 1 casi siempre
+
+Desequipa el record `slot` de equipItemInven y lo mueve al inventario:
+
+1. `slot < 0` → 1 sin hacer nada (@0x5f898 blt; r3=1 @0x5f896).
+2. `id = (s16)equipItemInven[0x6a*slot] < 0` → 1 (@0x5f8ae blt;
+   equipItemInven 0x11e872 vía slot 0x795c0).
+3. `cur = (s8)*currentMainInvenSize (0x123b49)`; `max =
+   (s8)*mainInvenMaxSize (0x123b48)`; `cur >= max` → 1 (@0x5f8c6 bge).
+4. `empty = searchEmptyIdx(mainItemInven (0x123b4a), max)` (@0x5f892
+   bl 0x627ae); `dst = mainItemInven + 0x6a*empty`.
+5. `setItem(dst, 0x6a*slot, (s8)rec[0x12])` (@0x5f8de bl 0x64230) —
+   QUIRK 1:1: el 2º arg es el offset 0x6a*slot, NO el id (queda con el
+   residual de la búsqueda); irrelevante porque el `memcpy(dst, rec,
+   0x6a)` de @0x5f8e8 SOBREESCRIBE el record completo.
+6. `(*currentMainInvenSize)++` (byte) (@0x5f8ee-0x5f8f4).
+7. Refresh visual por slot (case_uqi @0x5f8fa, tabla @0x5f8fe = {07,
+   23, 20, 03, 23, 0b}, sobre slot−1): slot 1 → freeMyHelmet (0x58f28);
+   slot 3 → freeMySword (0x59030); slot 4 → freeMyShield (0x59084);
+   slot 6 → changeArmor+changeRighthand+changeLefthand+changeBoots+
+   changeEtclayer (cadena 0x5f914-0x5f93c, todos con r1=0); slots 2/5
+   → nada. Coincide con el mapping de §3.2/4.3 (3=mano dcha, 4=izda).
+8. `(s16)equipItemInven[0x6a*slot] = −1` (@0x5f94e strh).
+9. `cs = getCharSetType()`; `cs < 0` → return 0 (@0x5f956 blt; ÚNICO
+   camino con 0); si no: `heroCharSet[cs]` (0x11c4f2): changeHead(unit,
+   (s8)[cs*8+2]), changeBody(unit, (s16)[cs*8+4]), changeSetAnim(unit,
+   (s16)[cs*8+0]), `*currentWeaponType (0x7d040) = (u8)
+   getCurrentWeaponType()`, resetMyStat(unit) → return 1.
+
+Callers: wearItem @0x5fb5a/0x5fb78/0x5fbb6/0x5fbea, fcn.000348a0 +0x86.
+
+### 4.3 wearItemWithData(unit, rec, kind) — ELF 0x665e0 (G 0x765e0)
+
+Equipa aplicando datos del record `rec` (0x6a bytes) + tipo de capa:
+
+1. `rec == 0` o `kind < 0` → return sin hacer nada (@0x665e8/0x665ee).
+2. `stripItem(unit, kind)` (@0x665f2 bl 0x5f9b8; libera la capa actual).
+3. `costume = getCostumeImgNo((s16)rec[0])` (@0x665fa bl 0x5991c).
+4. Cambio de capa por kind (case_uqi @0x66606, tabla @0x6660a = {08,
+   32, 2e, 03, 32, 0d}, sobre kind−1): kind 1 → changeHelmet(unit,
+   costume) (0x59844 @0x6661e); kind 3 → changeSword (0x59824 @0x6666a); kind 4 →
+   changeShield (0x597c4 @0x66614); kind 6 → changeArmor (0x59884) +
+   getRighthandCostumeImgNo→changeRighthand (0x5997c→0x598a2) +
+   getLefthandCostumeImgNo→changeLefthand (0x5998c→0x598c0) +
+   getBootsCostumeImgNo→changeBoots (0x5999c→0x598de) +
+   getEtclayerCostumeImgNo→changeEtclayer (0x599ac→0x598fc); kinds 2/5
+   → sin capa. MISMA tabla de slots que §4.2.
+5. `cs = getCharSetType()`; `cs < 0` → return (@0x66672 blt);
+   setHeroCharSetNumber(cs) (@0x66678 bl 0x46cf4, r0 = cs);
+   changeHead(unit, (s8)heroCharSet[cs*8+2]), changeBody(unit,
+   (s16)[+4]), changeSetAnim(unit, (s16)[+0]), `*currentWeaponType =
+   (u8)getCurrentWeaponType()` (@0x666a0-0x666aa; slot 0x7d040),
+   resetMyStat(unit).
+
+QUIRK: a diferencia de §4.2, NO escribe −1 en el record origen (lo
+hacen sus callers: stripItem interno / loadData / wearItem).
+Callers: fcn.000348a0 +0xd2, loadData @0x4ddbc, wearItem @0x5fc6c.
+
+### 4.4 getEquipItemWithEnemyLevel(level, kind, ...) — ELF 0x64a34 (G 0x74a34)
+
+Elige un item equipable aleatorio cuya dificultad caiga en una banda
+derivada del nivel del enemigo (para drops). return (s16) id o 0xffff.
+
+1. Banda base por `tier = level / 10` (@0x64a3e idiv):
+   tier 0 → min = level−2, max = level+3; tier 1 → min = level−2,
+   max = level+4; tier >= 2 → min = level−1 + level/(−40) (= level−1−
+   level/40), max = level+1 + level/8 (@0x64a68-0x64a86, literal).
+2. Refino (@0x64a86-0x64ad8): si (u16)(level−100) <= 9 (level
+   100..109) → min = level, max = level+1+level/8; si no: min > 99 →
+   min −= 100; max > 99 → max −= 100; min < 0 → min = 0 (mvns/asrs
+   @0x64ac2); min > max → (min, max) = (1, 100).
+3. kind == 3 (@0x64ae6): min = level−22, max = level+13; si level > 22
+   y max > 100 → cota doble (r7 = level−122, r6 = level−87, max = 100);
+   si level <= 22 → min = 1, max = level+13. En el resto de kinds:
+   r7 = min, r6 = max.
+4. Clase de item: `cls = (kind == 3) ? 3 : 0` (@0x64b4e-0x64b58: r3 =
+   kind−1 (u8); (u8)(kind−1) > 1 → cls = kind; kind 0/1/2 → 0, kind 3
+   → 3). Coincide con el byte +1 de ITEM_DATA (0 normal, 3 set, §3.1).
+5. Moneda: `r = getRandom(0x64)`; `wflag = (r <= 0x27) ? 1 : 0`
+   (@0x64b60-0x64b76, adcs).
+6. Barrido 1 (@0x64b8c-0x64c22): para id 0..0x363 (868 items), rec =
+   ITEM_DATA + id*9 (slot 0x792e0), opt = ITEM_OPTION_DATA +
+   id*0x1a + 6 (slot 0x795f0): cuenta candidatos si TODO: (a)
+   checkEquipItem((s8)rec[0]) != 0; (b) rec[1] == cls; (c)
+   (s8)rec[2] != −1; (d) getWeaponItemType(id) == wflag; (e)
+   itemLv = (s16)opt[0] cumple (itemLv >= min) y (itemLv <= max o la
+   doble cota de kind 3).
+7. 0 candidatos → return 0xffff (@0x64c28, literal 0xffff @0x64ce8).
+   Si no: `pick = getRandom(count) + 1` (@0x64c2a-0x64c3c); barrido 2
+   idéntico (@0x64c3e-0x64cca, args por pila del caller: contador en
+   [arg_8h], pick en [arg_10h], wflag/cls/opt por referencia) hasta
+   alcanzar el pick-ésimo → return ese id; agotado → 0xffff.
+
+HIPÓTESIS: banda = rango de dificultad de drop; kind = subselección
+(normal vs set) + moneda de tipo de arma; A/B contra el APK.
+Caller: setDropItemForEquip @0x4e422 (que copia a stDropItem 0x1101e4:
+name strncpy 50 desde ITEM_NAME 0xf69ad + id*0x2d @+0x22, dptrs cPtO/
+cOtP @+4/+8, ITEM_DATA[+1] @+0x10, ITEM_OPTION_DATA[id*0x1a+6] @+0x20,
++0x14 = 0x19, +0x18 = 0xf0).
+
+### 4.5 handlePutCouponItemToInven() — ELF 0x1fa28 (G 0x2fa28) — validación pura
+
+Valida canjear el coupon seleccionado del menú cash; NO mueve items:
+
+1. `i = getSelectIndex()` (@0x1fa2a bl 0x28d80); `temp =
+   getCashItemListTempStruct()` (@0x1fa30 bl 0x1fa18); `needed =
+   temp[i]`, `itemId = temp[i+0x1e]`, `coupons = temp[i+0x3c]`
+   (u32 cada uno, stride 4).
+2. `total = getItemTotalCount(mainItemInven (0x123b4a, slot 0x792e8),
+   (s8)*currentMainInvenSize (0x123b49, slot 0x792e4), 0x311)`
+   (@0x1fa60 bl 0x65018) — el coupon es SIEMPRE el id 0x311.
+   getItemTotalCount(arr, max, id): suma (s16)rec[2] de los records
+   con (s16)rec[0] == id.
+3. `total <= 0` → popup "쿠폰이 하나도 없네요~" @0x75168 → return 0.
+4. `total < coupons` → `pct = total*100/coupons` (@0x1fa82 idiv);
+   sprintf(tmpBuffer (0x10675c, slot 0x7922c), pct <= 0x31 ?
+   "쿠폰이 %d장이나 모자라네요~" @0x75183 : "쿠폰 %d장만 더 있으면
+   되겠네요~" @0x751a4, coupons − total) → popup → return 0.
+5. `checkFullInven((s16)needed, (s16)itemId) != 2` → popup
+   KEY_STR_2001 @0x751da → return 0; `== 2` → return 1 (sin consumo).
+
+HIPÓTESIS: el consumo de coupons y la entrega del item los hace el
+caller (gameMenuPaint +0xbee) tras el return 1; A/B al portear.
+
+## 6. setItemLevel (0x63bb0) — generación de item con nivel y opciones — u184 (CERRADO trazado 1:1, sin port)
+
+Firma (capstone 0x63bb0..0x64226, completo; PDC garbled en las case tables — resueltas leyendo los bytes crudos con elfread, convención `__gnu_thumb1_case_uqi` 0x6e990 verificada por desensamblado: `dest = lr + byte*2`, lr = bl+4, byte SIN signo):
+
+`void setItemLevel(StItemGen* dst, s16 id, u8 arg3, s16 level)` — r0 = dst, r1 = id, r2 = arg3 (guardado en sp+8), r3 = level. Record dst: ≥ 0x57 bytes (0x2a + nombre 45).
+
+**Globals (GOT base 0x79eb4, var_ch = 0x63bbe + lit 0x162f6 @0x63eb0):** ITEM_NAME = \*[0x792fc] (stride fijo **45** bytes/nombre), ITEM_OPTION_DATA = \*[0x795f0] (records 0x1a), ITEM_DATA = \*[0x792e0] (records 9), WEAPON_TYPE_OPTION_DATA = \*[0x79d7c] (lit 0xfffffec8 @0x64228), ARMOR_TYPE_OPTION_DATA = \*[0x79d80] (lit 0xfffffecc @0x6422c). Llamadas: strcpy (blx 0x1ad28), getRandom 0x6baf4, __aeabi_idiv 0x6e9b8, checkEquipItem 0x63b3c, getWeaponItemType 0x63894, getLegendBonusValue 0x626ec (FALTANTE), case_uqi 0x6e990. Callers: setItem 0x6425a, getDropItem 0x4e92e, drawMakingItemPopup 0x2bc4e.
+
+**1. Cabecera:** `dst[+0x00] = (half)id`; `dst[+0x02] = 1`; `dst[+0x10] = (half)level` (0x63bc0); strcpy(dst+0x2a, ITEM_NAME + 45*id) (0x63bc8..0x63bd8: r1 = 45*id + \*[0x792fc]).
+
+**2. Rango (dst+0x04, byte)** — si `id <= (word)\*[0x7a217]` (cmp r3,r2 @0x63bec, límite leído de GOT 0x7a217; PDC decía 0x363) y `(s16)ITEM_OPTION_DATA[id*0x1a + 0x18] > 0` (0x63bf0..0x63bfc):
+- tipo = (u8)ITEM_DATA[id*9 + 1] (0x63c04); **tipo ∈ {3,4}** (subs #3, cmp #1, bhi @0x63c06-0a) → `dst[+4] = getRandom(3)`.
+- si no: `r = getRandom(100)` (0x63c16):
+  - **level ≤ 29** (ldrsh dst+0x10, cmp 0x1d @0x63c22): r ≤ 0x32 → rank 0; 0x33..0x50 → rank 1 (strb r5=1 @0x63c46); 0x51..0x62 → rank 2 (0x63c50); ≥ 0x63 → rank 3 (0x63c54).
+  - **level ≥ 30**: r ≤ 0x28 → rank 0; 0x29..0x4b → rank 1; 0x4c..0x5f → rank 2; ≥ 0x60 → rank 3.
+- fuera (id > límite u opt[+0x18] ≤ 0): rank 0 (0x63c58).
+
+**3. Campos base:** dst+0x06/+0x08/+0x0a (half) = −1; +0x0c (byte) = 0; +0x0e (half) = 0 (0x63c5c..0x63c6a). `dst[+0x12] = (u8)arg3` (0x63c76); si `(s8)ITEM_DATA[id*9+1] <= 2` y `checkEquipItem((s8)ITEM_DATA[id*9]) == 0` → `dst[+0x12] = (u8)ITEM_DATA[id*9+1]` (0x63c7e..0x63c9e; si checkEquipItem ≠ 0 se conserva arg3).
+
+**4. Opciones base de ITEM_OPTION_DATA** (r7 = ITEM_OPTION_DATA + id*0x1a, 0x63ca0..0x63cd8): dst+0x14 (half) = opt[+0xa]; dst+0x16 (half) = opt[+0xe]; dst+0x18 (byte) = (u8)opt[+0x10]; dst+0x19 (byte) = (u8)opt[+0x14]; dst+0x1a..+0x1d (4 bytes) = 0xff; dst+0x1e (half) = opt[+0x12]; dst+0x20 (half) = opt[+0x16]; dst+0x22/+0x24/+0x26/+0x28 (half) = 0.
+- **Legend (dst+0x12 ∈ {3,4})** (0x63cda..0x63d04): `dst+0x1e = getLegendBonusValue((s16)opt[+0x12], level, (s8)dst[+0x12])`; `dst+0x20 = getLegendBonusValue((s16)dst[+0x20], level, (s8)dst[+0x19])`.
+
+**5. Escalado arma/armor** — wtype = getWeaponItemType(id) (0x63d0c); lvl = (u16)level (r5).
+- **wtype == 0 (arma)**: ajuste de tier por dst+0x12 (switch (s8)dst[+0x12]−1 ∈ 0..3, case table @0x63d26 = bytes `02 06 04 06`): type1 → lvl += 1 (0x63d2a); type2 → lvl += 3 (0x63d32); type3 → lvl += 2 (0x63d2e); type4 → lvl += 3 (0x63d32); otro → sin ajuste (bhi 0x63d38). Luego (0x63d38..0x63d62): `atk = lvl + 4*lvl/3 + 33 + 35*lvl*lvl/625` (r0 = 4*lvl/3 + 0x21 @0x63d3c..0x63d4a; r0 = 0x23*lvl²/0x271 @0x63d4c..0x63d52; r5 = suma, (u16)) → `dst[+0x16] = (half)atk` (0x63d62). Después switch por **subtype ITEM_DATA[id*9] ∈ 0..8** (ldrsb @0x63d64, cmp #8 bhi @0x63d68 → fuera; case table @0x63d74 = bytes `08 05 0a 0d 10 12 1f 2c 3b`, r3 = (s16)atk):
+  - sub0 → 0x63d84: `dst[+0x14] = atk − atk/10` (90%).
+  - sub1 → 0x63d7e: atk += 3*atk/100 → dst+0x16; `dst[+0x14] = atk − 15*atk/100` (85%).
+  - sub2 → 0x63d88: atk += atk/50 → dst+0x16; `dst[+0x14] = atk − atk/20` (95%).
+  - sub3 → 0x63d8e: atk += atk/20 → dst+0x16; dst+0x14 = 85% atk.
+  - sub4 → 0x63d94: atk += 46*atk/100 → dst+0x16; dst+0x14 = 85% atk.
+  - sub5 → 0x63d98: atk += 48*atk/100 → dst+0x16; dst+0x14 = 95% atk.
+  - sub6 → 0x63db2: atk += 49*atk/100 → dst+0x16; `dst[+0x14] = atk − atk/5` (80%).
+  - sub7 → 0x63dcc: atk += 27*atk/100 → dst+0x16; dst+0x14 = 85% atk.
+  - sub8 → 0x63dea: atk += atk/25 → dst+0x16; dst+0x14 = 90% atk.
+- **wtype == 1 (armor)** (0x63e0c..0x63e24): condición `(s8)ITEM_DATA[id*9] − 9 <= 7` (subtype 9..16); switch sobre subtype−9 (case table @0x63e2a = bytes `0d 04 27 27 27 21 1e 17`, 8 entradas):
+  - sub9 → 0x63e44: `dst[+0x14] = lvl + 6`; `dst[+0x16] = lvl/10 + 5`.
+  - sub10 → 0x63e32 (común): `dst[+0x14] = 9*lvl/10 + 4`; dst+0x16 = 0.
+  - sub11/12/13 → 0x63e78: `dst[+0x14] = 6*lvl/10 + 3`; dst+0x16 = 0.
+  - sub14 → 0x63e6c: `dst[+0x14] = (lvl + 10) * 2`; dst+0x16 = 0.
+  - sub15 → 0x63e66: `dst[+0x14] = lvl * 10`; dst+0x16 = 0.
+  - sub16 → 0x63e58: `dst[+0x14] = lvl/5 + 1`; dst+0x16 = 0.
+- **wtype == −1 (no equipable)** → RETURN inmediato (0x63e96..0x63e9a: adds #1, beq 0x64224) — sin bono salvaje ni opciones.
+
+**6. Bono salvaje por dst+0x12 ∈ {1..4}** (switch (s8)dst[+0x12]−1, table @0x63eac = `0e 1f 29 45`; fuera → skip 0x63f7e):
+- type1 → 0x63ec8: `dst+0x14 += getRandom(dst+0x14/100)`; `dst+0x16 += getRandom(dst+0x16/100)` (cola común 0x63f5e..0x63f7c).
+- type2 → 0x63eea: r7 = getRandom(3)+3; `dst+0x14 += getRandom(3*(s16)dst+0x14/100)`; `dst+0x16 += getRandom(3*(s16)dst+0x16/100)` (0x63f48: ×3 = lsls1+add, idiv 0x64).
+- type3 → 0x63efe: `dst+0x14 += getRandom((s16)dst+0x14/50)`; `dst+0x16 += getRandom((s16)dst+0x16/50)` (idiv 0x32).
+- type4 → 0x63f36: r7 = getRandom(3)+1; mismo ×3/100 que type2.
+- (r7 queda = nº de dados, solo se reusa como contador de opciones abajo — no multiplica aquí.)
+
+**7. Cap arma:** si wtype == 0 (0x63f80..0x63f86) y `(s16)dst[+0x14] >= (s16)dst[+0x16]` → `dst[+0x14] = dst[+0x16] − 1` (0x63f8a..0x63f9a).
+
+**8. Conteo de slots ocupados** (0x63f9c..0x63fb6): `r6 = nº de k ∈ 0..4 con (s8)dst[+0x18+k] != −1` (QUIRK: escanea 5 de los 6 bytes de id; el +0x1d nunca se cuenta).
+
+**9. Asignación de opciones aleatorias** — bound = (s8)dst[+0x12] (el TIPO manda: 1..4 slots); arma (wtype 0, loop 0x63fc6..0x640c0) usa WEAPON_TYPE_OPTION_DATA, armor (wtype 1, loop 0x640d2..0x641c8) usa ARMOR_TYPE_OPTION_DATA; por iteración i ∈ 0..bound−1:
+- id de opción: switch (s8)dst[+0x12]−1: arma type1/2/3/4 → `getRandom(8/14/18/18)` (table @0x63fd4 = `02 04 06 06`); armor type1/2/3/4 → `getRandom(7/14/18/18)` (table @0x640e0 = `02 04 06 06`); otro tipo → r5 sin cambiar (bhi 0x63fea/0x640f6, i>0 reusa el id anterior — QUIRK).
+- roll de valor: `n = (s16)dst[+0x10]/10 + 1`; `r7 = getRandom(n)`; `r7 = max(r7, n/2)` (0x63fea..0x64024 y 0x640f6..0x64130: redondeo hacia 0 con signo).
+- dedupe: scan j ∈ 0..r6−1 (r6 = slots asignados; inicial = conteo §8) de `dst[+0x18+j]`: si ya existe `table[2*r5]` → ACUMULA: `dst[+0x1e+2j] += (s8)table[2*r5+1] * r7` (0x64062..0x64086 / 0x6416a..0x6418e; (u16)); si no existe → slot nuevo: `dst[+0x18+i] = (u8)table[2*r5]`; `dst[+0x1e+2i] = (u16)((s8)table[2*r5+1] * r7)`; si el valor da 0 → 1 (0x641f0..0x641f4 / 0x6421e..0x64220: lsls pone Z); r6++ solo en slot nuevo.
+
+**10. Return** 0x64224 (sp += 0x24; pop r4-r7,pc).
+
+**Interpretación de campos (HIPÓTESIS de nombres, ASM literal arriba):** +0x04 = rank (0..3); +0x10 = nivel requerido del item; +0x12 = clase de equipamiento (arma type1..4 / armor; determina nº de slots y pool); +0x14/+0x16 = par de stats (arma: min/max damage — el cap §7 es coherente con min < max; armor: defensa en +0x14 y 0 en +0x16); +0x18..+0x1d = 6 ids de opción (bytes), +0x1e..+0x29 = 6 valores (halfs); +0x2a = nombre (45). Subtipos arma 0..8 y armor 9..16 = columna 0 de ITEM_DATA (misma que usa getWeaponItemType/checkEquipItem).
+
+- Anchors: GOT base 0x79eb4 (lit 0x162f6 @0x63eb0, base = 0x63bbe + lit — NO alinear, verificado); slots: ITEM_NAME 0x792fc, ITEM_OPTION_DATA 0x795f0, ITEM_DATA 0x792e0, WEAPON_TYPE_OPTION_DATA 0x79d7c, ARMOR_TYPE_OPTION_DATA 0x79d80; límite id = word \*[0x7a217]; 6 case tables leídas byte a byte (0x63d26, 0x63d74, 0x63e2a, 0x63eac, 0x63fd4, 0x640e0) y TODOS los dests verificados dentro de la función.
+
+## 5. PENDIENTES
+
+1. u171: callers de addGem (0x49cd0) — grep en pdc al portear.
+2. u171: HIPÓTESIS §1.5 (rol de "shareGData": espejo anti-tamper vs
+   compatibilidad externa) — A/B contra el APK al portear.
+3. u171: HIPÓTESIS §1.7 paso 3 (r5 = 0 en el reset de startGameInit) —
+   verificar con capstone al portear.
+4. u171: RESUELTO — encapData (0x4cd5c) y decapData (0x4d4a0) ya PORTADAS
+   (pre-u119, save.c save_encap_data/save_decap_data; ver SUBSISTEMAS).
+5. u172: semántica del byte +0 de ITEM_DATA (group con ldrsb → con signo) y
+   del umbral 0x1a en §2.5/§2.6 (¿grupo de consumibles?) — A/B contra el
+   APK al portear.
+6. u173: HIPÓTESIS §3.5 (kind >= 100: requisito escalado; cat. 9 ÷3) —
+   A/B contra el APK al portear.
+7. u173: QUIRK §3.1 colisión set 0 vs "no encontrado" en getSetItemTypeId
+   — comprobar callers al portear (ninguno distingue hoy).
+8. u173: confirmar callers de setItemSelectIndex (0x282f8) con capstone
+   al portear (pdc lista 5 xrefs de popups de selección de item).
+9. u174: HIPÓTESIS §4.1 paso 6 (r6 reciclado como arg1 de
+   equiplimitvalue en checkWearItem) — A/B contra el APK al portear.
+10. u174: HIPÓTESIS §4.4 (banda de drop; kind 3 doble cota) y §4.5
+    (consumo del coupon en el caller gameMenuPaint +0xbee) — A/B.
+11. u174: QUIRK §4.2 setItem(dst, 0x6a*slot, ...) tapado por memcpy —
+    mantener 1:1 en el port y anotarlo.
+
+
+## 7. getSimpleInfo (0x4bf40, 12 B) + getSetBonusIdx (0x65da4..0x65dd0, 44 B) — u196 (CERRADO trazado 1:1, sin port)
+
+**getSimpleInfo** (0x4bf40, .dynsym #1545): `return &m_stSimpleInfo` — `ldr r0,[pc,#4]` (pool 0x4bf48, pc=Align(0x4bf44,4) ABAJO) + `add r0,pc` (pc=0x4bf46) + `ldr r0,[r0]` con slot 0x79a74 → 0x11019c m_stSimpleInfo (68 B, .dynsym #1544). Devuelve el PUNTERO (una sola deref, no dos). Caller: 0x4bf4e, primera instrucción útil de drawSimpleInfoAni 0x4bf4c (FALTANTE vecino).
+
+**getSetBonusIdx** (0x65da4, .dynsym #1028): `s8 getSetBonusIdx(s16 id /*r0*/)`.
+Tabla en \*(0x79794) → 0xe76e6 (rodata): 0x6b = 107 entradas × 8 B; campo [0] = s16 comparado (dump inicial: {0,2,0,0x64},{0,3,1,0x32},{1,2,0x1b,0xa},{1,3,1,0x96} — HIPÓTESIS: {setIdx, slotIdx, statId, value}); loop r2 += 8 (stride 8, NO 4), r3 contador de 1 B (`lsls/lsrs 0x18` = (u8), trunc si >255 — inalcanzable con 107). Coincidencia → return (s8)r3; agotado → return (s8)0xff = −1. Callers (barrido BL): 0x2e608, 0x2ef3e (cluster drawItemInfo popup), 0x5e566.

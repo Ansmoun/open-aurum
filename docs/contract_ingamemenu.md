@@ -136,7 +136,9 @@ En el port, la tabla estática vive en `ingamemenu.c`
 | setButtonUIInfoByBoxInfo | 0x28d2c | `t = w + a5; prod = h*t; btn[3] = box[5] - ((prod-a5)>>1); btn[4] = box[4] - (x>>1); btn[5] = box[4]` (`muls r2,r3,r2` @0x28d3e) |
 | setSelectIndex | 0x28d70 | → 0x10ea98 |
 | setButtonInfoIndex | 0x29b5c | → 0x10eb04 |
+| setDrawItemInfoStartY | 0x29e04 | → 0x10eaf8 |
 | setDrawItemInfoStartY2 | 0x2cba0 | → 0x10eaf0 |
+| setItemInfoTotalLine | 0x2d958 | → 0x10eaf4 |
 | setSendGiftInvenIndex | 0x1efc4 | → 0x106404 (escritura pura, sin red) |
 | initSendGiftPhoneNumber | 0x1ef0c | `0x106474[0]=0; 0x106473=0` |
 
@@ -284,3 +286,98 @@ AVISOs:
   real del campo (pulsado / consumido / soltado) no se verifica.
 - **PENDIENTE**: drawInGameMenuCharInfo @0x3fc08 (ELF 0x2fc08) no
   portado (draw-heavy); drawItemIcon sobre ITEM_DATA idem.
+
+## 9. drawStatUpgrade @0x30990 (ELF) — pantalla de reparto de puntos de stat — u187 (CERRADO trazado 1:1, sin port)
+
+`void drawStatUpgrade(void)` (capstone 0x30990..0x30c2e completo, sin case tables; caller: gameMenuPaint 0x421de). CX = \*(0x1ec188), CY = \*(0x1ec184) (GOT base r4 = 0x3099a + lit 0x49518 @0x30c30 = 0x79eb4). Héroe = \*unitIndex (0x11181c, \*[GOT 0x79318]; líder). tmpBuffer = 0x10675c (\*[GOT 0x7922c], verificado).
+
+1. **Caja** (0x309b6): `drawGameUIBox (0x61670)(CX+0xa, CY−0x78, 0xdc, 0xf0, 0, 0)`.
+2. **Título** (0x309ba..0x309d2): `GRP_SetColor (0x69228)(0xf97968)`; `GL_DrawString (0x6c414)("STAT POINT" @0x75edf, CX+0x42, CY−0x5d, 3)`.
+3. **Puntos disponibles** (0x309d6..0x30a00): `GRP_SetColor(0xf1cf0c)`; `sprintf(tmpBuffer, "%d" @0x74e30, *(s32*)(lider + 0xc0))`; `GL_DrawString(tmpBuffer, CX+0xc3, CY−0x5d, 4)`.
+4. **Iconos de punto** (loop 0x30a16..0x30a46): `y = CY−0x43`; while `y != CY+0x55` (paso 0x26, 4 iteraciones): si `*(s32*)(lider+0xc0) > 0` → `GRP_SetScale (0x69240)(3)` + `GRP_DrawImageEX (0x69736)(\*(u32*)(gamePlayingImg (0x11c670) + 0x88), CX+0xaf, y, 0, 0)`.
+5. **Filas de stat** (loop do-while 0x30a58..0x30a92, 4 iteraciones): `GRP_SetScale(3)` + `GRP_DrawSubImageEX (0x69668)(CX+0x2b, CY−0x45 + i*0x26, 0x14, 0x14, img=\*(u32*)(gamePlayingImg + 8 + 0x7c) = \*(gamePlayingImg+0x84), [sp+4] = i*0x14)` — sub-rect y-offset i*0x14 sobre una tira; condición de salida sobre el offset: `while (offset += 0x14) != 0x50` (QUIRK: compara el offset absoluto, no CY).
+6. **Etiquetas** (0x30a94..0x30aea, color blanco 0xffffff): `GL_DrawString("STR" @0x75eea, CX+0x5a, CY−0x42, 0)`; `"DEX" @0x75eee` en CY−0x1c; `"INT" @0x75ef2` en CY+0xa; `"VIT" @0x75ef6` en CY+0x30 (x = CX+0x5a en las 4).
+7. **Valores** (×4, 0x30aee..0x30bd6): por stat: `v2 = (u16)\*heroX2` (heroStr2 0x11c59a / heroDex2 0x11c594 / heroInt2 0x11c58e / heroVit2 0x11c588); `(s16)v2 > 0` → `GRP_SetColor(0xd5d73d)` (amarillo); `== 0` → `GRP_SetColor(0x2c99bd)`; luego `sprintf(tmpBuffer, "%d", (s16)\*heroX)` (heroStr 0x11c59e / heroDex 0x11c598 / heroInt 0x11c592 / heroVit 0x11c58c) + `GL_DrawString(tmpBuffer, CX+0xa0, misma_y_que_la_etiqueta, 2)`.
+8. **Botones** (0x30bda..0x30c28): `img = \*(u32*)(gamePlayingImg + 0xc0)` (0x11c730); `GRP_DrawImage (0x6964a)(img, CX+0x49, CY+0x55, 1, 0)`; `GRP_SetColor(0x443419)`; `GL_DrawString("KEY_STR_2038" @0x75efa, CX+0x49, CY+0x59, 1)`; `GRP_DrawImage(img, CX+0xa7, CY+0x55, 1, 0)`; `GL_DrawString("KEY_STR_2039" @0x75f07, CX+0xa7, CY+0x59, 1)`.
+
+**Global no documentada**: líder+0xc0 = puntos de stat disponibles del héroe (word; ya citado en globals.md fila 0x11181c como "pts"). Strings verificados con elfread: 0x75edf "STAT POINT", 0x74e30 "%d", 0x75eea/0x75eee/0x75ef2/0x75ef6 STR/DEX/INT/VIT, 0x75efa/0x75f07 KEY_STR_2038/2039.
+
+Slots de valores (verificados): heroStr2 \*[0x797a8], heroStr \*[0x795f4], heroDex2 \*[0x797ac], heroDex \*[0x795f8], heroInt2 \*[0x797b0], heroInt \*[0x795fc], heroVit2 \*[0x797b4], heroVit \*[0x79600].
+
+## 10. statUpgradeTouch @0x30cb0 (ELF 0x30cb0..0x30e5a) — touch del reparto de puntos — u188 (CERRADO trazado 1:1, sin port)
+
+`void statUpgradeTouch(void)` (capstone 0x30cb0..0x30e5a completo, sin case tables; PDC 63892-64060 congruente). Caller: `gameMenuPaint` (despachador por tipo de popup; PDC xref @0x421e2, llamada indirecta/tabla — no hay `bl` directo a 0x30cb0 en .text, verificado por barrido; gameMenuPaint ejecuta `drawStatUpgrade(); statUpgradeTouch()` en el caso del popup de stats). GOT base r4 = 0x30cc0 + lit 0x491f2 @0x30e5c = **0x79eb4** (la habitual).
+
+Prólogo (0x30cb4..0x30cd6): `getTouchEvent (0x22e24)()` → r5 = ptr struct touch (x @+0, y @+4); CX = \*(0x1ec188) (\*[GOT 0x79210]) → [sp+0x10]; CY = \*(0x1ec184) (\*[GOT 0x79214]) → [sp+0x18]; `readyTouchPress (0x22d60)()` ≠ 0 → return (touch no listo).
+
+**Loop 1 — celdas de stat (0x30cd8..0x30d58, i = r6 = 0..3):** rect `closePointToRect (0x22fac)(touch.x, touch.y, CX+0x23, CY−0x46 + i*0x26, 0x1e, 0xaa)` (x constante CX+0x23, y arranca CY−0x46 y suma 0x26 por iteración; resultado también guardado en [sp+0x14] CADA iteración). Sin hit → i++, siguiente. Con hit:
+
+1. líder = \*unitIndex ([0x11181c], \*[GOT 0x79318]; héroe). Si `*(s32*)(líder+0xc0)` (puntos disponibles, word) ≤ 0 → return.
+2. Slot de stat por i (switch 0x30d14..0x30d2c, lits @0x30e70/74/78/7c): **i=0 (default) → heroStr1 0x11c59c** (\*[GOT 0x79708]); **i=1 → heroDex1 0x11c596** (\*[0x79710]); **i=2 → heroInt1 0x11c590** (\*[0x79718]); **i=3 → heroVit1 0x11c58a** (\*[0x79720]). Mismo orden STR/DEX/INT/VIT que las etiquetas de drawStatUpgrade §9.
+3. Si `(s16)*stat > 399` (lit @0x30e6c = 399) → return. QUIRK: el incremento se permite con valor ≤ 399, así que el máximo alcanzable es **400**.
+4. `*(líder+0xc0) -= 1`; `*stat += 1` (store u16); `resetMyStat (0x5d174)(líder)` (r0 = líder, se mantiene desde el paso 1); `play (0x58a20)(0x1e, 0)` (r0 = 0x1e, r7 del ancho del rect reutilizado @0x30d48); return.
+
+**Loop 2 — solo si las 4 celdas fallan (i llega a 4, cae a 0x30d5a).** A este punto [sp+0x14] = 0 (resultado del último test, i=3).
+
+- **Botón A (izquierdo, zona KEY_STR_2038, 0x30d5a..0x30db4):** rect `closePointToRect(touch.x, touch.y, CX+0x21, CY+0x50, 0x23, 0x50)`. Con hit: 4 copias u16 tempHeroX ← heroX1 (orden ASM 0x30d7a..0x30daa): **tempHeroStr 0x11c586** (\*[GOT 0x7970c]) ← heroStr1 0x11c59c; **tempHeroDex 0x11c584** (\*[0x79714]) ← heroDex1 0x11c596; **tempHeroInt 0x11c582** (\*[0x7971c]) ← heroInt1 0x11c590; **tempHeroVit 0x11c580** (\*[0x79724]) ← heroVit1 0x11c58a (mismos pares stat/espejo que changeInGameMenu @0x3cbb0, globals.md fila 0x11c580). Luego `setPopupType (0x29e14)([sp+0x14])` = setPopupType(0) — QUIRK: el compilador reutiliza el slot del loop 1, cuyo valor aquí es siempre 0; y `play(0x1c, [sp+0x14])` = play(0x1c, 0). Return.
+- **Botón B (derecho, zona KEY_STR_2039, 0x30db6..0x30e52):** rect `closePointToRect(touch.x, touch.y, CX+0x7f, CY+0x50, 0x23, 0x50)` (touch recargado con `ldm r5!, {r0,r1}` — r5 avanza, sin consecuencia). Sin hit → return. Con hit (r6 = 1):
+  1. líder = \*unitIndex; r5 = líder+0xc0.
+  2. Devolución de puntos + aplicación (0x30dd0..0x30e44), por stat en orden Str/Dex/Int/Vit: `diff = (s16)heroX1 − (s16)tempHeroX` (leído ANTES de sobrescribir); `heroX1 = tempHeroX` (store u16); acumula. Al final `*(s32*)(líder+0xc0) = puntos + diffStr + diffDex + diffInt + diffVit` (0x30e42).
+  3. `resetMyStat(líder)` (0x30e46).
+  4. `setPopupType(r6)` = setPopupType(1) @0x30e4c — pasa el resultado del rect (1) como tipo de popup (el despachador de gameMenuPaint sale del popup de stats).
+  5. `play(0x1c, r6)` = play(0x1c, 1) @0x30e54.
+
+**Interpretación (HIPÓTESIS, verificar por A/B visual según contract_jni.md):** botón A (KEY_STR_2038) = guardar/replicar el reparto pendiente en los espejos temp (estado previo a confirmar); botón B (KEY_STR_2039) = confirmar: aplica los valores guardados en temp a los pendientes heroX1 y devuelve a puntos la diferencia (los puntos que ya no estén invertidos). El texto real de KEY_STR_2038/2039 depende de la tabla de localización (no resuelto offline). Los heroX1 son los valores pendientes que consume resetMyStat para recomputar heroX/heroX2 (§7-§9).
+
+Slots verificados por lectura GOT (todas apuntan a 0x11c58x-0x11c59x, regiones ya documentadas en globals.md): heroStr1 \*[0x79708]→0x11c59c, heroDex1 \*[0x79710]→0x11c596, heroInt1 \*[0x79718]→0x11c590, heroVit1 \*[0x79720]→0x11c58a, tempHeroStr \*[0x7970c]→0x11c586, tempHeroDex \*[0x79714]→0x11c584, tempHeroInt \*[0x7971c]→0x11c582, tempHeroVit \*[0x79724]→0x11c580. closePointToRect 0x22fac verificado: containment 2D, devuelve 0/1 (u8). Constante 399 @0x30e6c.
+
+## 11. Accesores de scroll/líneas de item-info — u194 (CERRADO trazado 1:1, sin port)
+
+Cinco accesores de 16 B (`ldr r3,[pc,#8]; add r3,pc; ldr r3,[r3]; ldr/str r0,[r3]; bx lr`),
+todos verificados capstone + readelf .dynsym. Patrón de dirección: `add r3, pc`
+con pc = addr+4 SIN alinear (regla verificada); pool a 0x800/0x808 del literal.
+
+| función | ELF | GOT slot | global | operación |
+|---|---|---|---|---|
+| setDrawItemInfoStartY | 0x29e04 (ya PORTADA) | \*[0x793d8] → 0x10eaf8 | m_nScrollStartY (4 B) | \*(0x10eaf8) = r0 |
+| getDrawItemInfoStartY | 0x2cb90 | \*[0x79694] → 0x10eaf8 | m_nScrollStartY | return \*(0x10eaf8) |
+| setDrawItemInfoStartY2 | 0x2cba0 (ya PORTADA) | \*[0x796f4] → 0x10eaf0 | m_nScrollStartY2 (4 B) | \*(0x10eaf0) = r0 |
+| getDrawItemInfoStartY2 | 0x2d948 | \*[0x796f4] → 0x10eaf0 | m_nScrollStartY2 | return \*(0x10eaf0) |
+| setItemInfoTotalLine | 0x2d958 | \*[0x79780] → 0x10eaf4 | m_nItemInfoTotalLine (4 B, .dynsym #1015) | \*(0x10eaf4) = r0 |
+| getItemInfoTotalLine | 0x2d968 | \*[0x79780] → 0x10eaf4 | m_nItemInfoTotalLine | return \*(0x10eaf4) |
+
+Callers (barrido BL completo, fórmula S/I1/I2/imm10/imm11 verificada contra
+bl 0x29e04 @0x353c8):
+
+- `setDrawItemInfoStartY` (0x29e04): 0x29e60, 0x2da28, 0x2dc0e, 0x2de90,
+  0x2e0ca, 0x351a2, 0x353c8, 0x3562c, 0x358c8, 0x372ac, 0x3c666.
+- `getDrawItemInfoStartY` (0x2cb90): 0x2d99a, 0x2db3a, 0x2dc60, 0x2dec4,
+  0x2e102, 0x2e91c, 0x35102.
+- `setDrawItemInfoStartY2` (0x2cba0): 0x2ccfe, 0x2d5b4, 0x359d2, 0x35b52,
+  0x35c60, 0x35dba, 0x35ee8, 0x360f6, 0x372f6, 0x3732c, 0x37376, 0x37600,
+  0x376f4, 0x37916, 0x37a50, 0x3c938, 0x3c9be, 0x3ca6e, 0x3cbac.
+- `getDrawItemInfoStartY2` (0x2d948): 0x2e9fe, 0x2f254, 0x35946.
+- `setItemInfoTotalLine` (0x2d958): 0x2e904, 0x2f23c.
+- `getItemInfoTotalLine` (0x2d968): 0x2d994, 0x2db32, 0x2dc5a, 0x2debe,
+  0x350fc, 0x35940.
+
+CORRECCIÓN a trazados previos de u130: la cola de inGameMenuSkillTreeKey
+@0x353c8 llama a `setDrawItemInfoStartY` (0x29e04 → 0x10eaf8), NO a
+setDrawItemInfoStartY2 como decía la nota original de la fila 0x351fc de
+SUBSISTEMAS (verificado capstone: bytes f4f7 1cfd → 0x29e04).
+
+NOTA: para el port, la pareja scroll1/scroll2 es el start-Y del panel de
+item-info según pestaña (1 = inventario principal, 2 = equip/cash), y
+m_nItemInfoTotalLine el alto en líneas usado por los drawItemInfo
+(0x2e9fe..0x2f254 son el cluster de draw del popup de item-info).
+
+## 12. Mini-helpers (6 funciones, 4–16 B) — u197 (CERRADO trazado 1:1, sin port)
+
+| función | ELF | semántica 1:1 | callers (barrido BL) |
+|---|---|---|---|
+| getButtonInfoIndex | 0x29b6c (16 B) | `return \*(int\*)0x10eb04` — par de setButtonInfoIndex 0x29b5c (§4); slot 0x79684 | 0x350f6 (buttonInfoWindowKey), 0x35a7e |
+| getVibLevel | 0x58c7c (4 B) | `return 100` — constante 0x64 (stub de vibración al 100%) | 0x22962 |
+| getLargeDirection | 0x60d9c (6 B) | `return (s8)((r0 << 25) >> 25)` — sign-extend de 7 bits (lsls/asrs) | 0x4746c |
+| getIndexFromPosY | 0x60e80 (14 B) | `return (r2 \* (r0 − r1)) / r3` — división con signo C vía __divsi3 0x6e9b8 (args r0..r3); SIN callers BL (barrido vacío: probablemente invocada por puntero o solo de registro) | — |
+| getSubImageStringLength | 0x61e74 (14 B) | wrapper tail-call: `GL_GetSubStringWidth (0x6c384)(r0, r1, r2, stackarg=0, r3=0xe)` — push {r0,r1,r2,lr} + `str r3(0),[sp]` (5º arg en pila = 0) + r3 = 0xe (alto de sub-imagen/fuente 14) | 0x62522, 0x62598 |
+| getAudioChanelType | 0x6c0da (12 B) | `return (r0 > 12) ? 1 : 0` — tipo de canal de audio según id | 0x58a9a (dentro de play 0x58a20), 0x6c152 |

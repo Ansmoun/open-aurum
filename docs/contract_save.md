@@ -322,3 +322,37 @@ los bytes que no toca (gaps de items), replicando el quirk it[0x49].
 - `saveJoypad2File/loadJoypadFromFile` — [D] (dispositivo).
 - `shareSaveData/shareLoadData`, `saveGemData*` — dependen de gem data
   (fakeSaveGemData @0x59cec sugiere stub del original).
+
+## §5 — loadItemIconImgs (0x6057c..0x605b2) — carga de iconos de item — u188 (CERRADO trazado 1:1, sin port)
+
+`void loadItemIconImgs(void)` (capstone completo 0x6057c..0x605b2, 0x36 bytes; pool 0x605b4..0x605bc; símbolo .dynsym #1963, size 68). Símbolos validados con readelf: createImage 0x60280, GL_DestroyTexture 0x6cc84, itemIconImg 0x11c5ec (OBJECT 28 B = 7 ptrs, .bss).
+
+- Base del array NO via GOT: lit @0x605b8 = 0x18d50, `add r3,pc` @0x60588 (pc = 0x6058c) → 0x792dc; `itemIconImgs_base = \*(0x792dc) = 0x11c5ec` (doble indirección: 0x792dc es un slot de puntero local, no GOT).
+- Loop i = 0..6 (0x60584..0x605b0): si `itemIconImg[i] == 0`:
+  1. `r4 = \*(0x79228)` — lit @0x605bc = 0x18c8e, pc = 0x6059a → 0x79228. `\*(0x79228) = 0xc09ee = GAME_VERSION` (OBJECT 19 B, .dynsym #140). **QUIRK: el buffer global GAME_VERSION se reutiliza como scratch de ruta.**
+  2. `sprintf(GAME_VERSION, "res/img/itemicon/itemicon_%d.png" @0x77392, i)` (blx PLT 0x1ad34; format verificado con elfread).
+  3. `createImage (0x60280)(&itemIconImg[i], GAME_VERSION)` (0x605a8).
+- Resultado: itemIconImg[0..6] cargados perezosamente (solo los que estén a 0).
+
+**Funciones hermanas del mismo cluster (mismo patrón, por si SUBSISTEMAS las pide):** 0x605c0 free de 7 (loop 0x1c/4: `GL_DestroyTexture(itemIconImg[i])` + null; al final `\*(0x79458) = 0` — lit @0x605f0, pc 0x605e8), 0x605f4 load de 3 (loop 3, prefijo propio), 0x60638 free de 3, 0x6066c free de 5 (0x14/4), 0x606a0 load-all (bl 0x603cc/0x6048c/0x60504/0x6057c/0x605f4), 0x606b8 free-all (bl 0x60454/0x604d0/0x60548/0x605c0/0x60638/0x6066c). checkSaveFile @0x606d4 (PORTEADA §1b) usa el mismo patrón de scratch.
+
+## §6 — optionDataTouch (0x2d7e8..0x2d8a8, 212 B) — touch de la pantalla de opciones — u188 (CERRADO trazado 1:1, sin port)
+
+`void optionDataTouch(u8 *selIndex /*r0*/)` (capstone completo 0x2d7e8..0x2d8a8, pool 0x2d8ac..0x2d8b8; símbolo .dynsym #1011, size 212). Caller (PDC xref ELF 0x326e4, despachador tipo gameMenuPaint): `drawOptionData(...)` + `optionDataTouch(\*[GOT 0xfffff848] → slot 0x796fc → 0x10ea3d = inGameMenuSelectIdx2)` + `optionDataKey(mismo ptr)` (el `(-1)` del PDC es basura de tipado). Símbolos validados con readelf: closePointToRect 0x22fac, pressTouchKeyEvent 0x22f88, changeInGameMenu 0x2cbb0, isPad 0x6c090, bKey 0x1066f8 (1 B), keyCode 0x1066f4 (4 B), inGameMenuSelectIdx2 0x10ea3d (1 B), inGameStatus 0x10ea41.
+
+- **pressTouchKeyEvent (0x22f88, auxiliar trazada de paso)**: si `\*bKey == 0` → `\*bKey = 1; \*keyCode = id` (encola una pulsación sintética; la consume inGameMenuSelectKey, PDC @0x3b5c8: lee bKey + keyCode).
+- Prólogo: `getTouchEvent (0x22e24)` → r4 = touch; CX = \*(0x1ec188) (\*[0x79210]), CY = \*(0x1ec184) (\*[0x79214]); `readyTouchPress (0x22d60)` ≠ 0 → return.
+- **Loop 1 — 5 filas de opción (i = 0..4, 0x2d80e..0x2d842)**: `closePointToRect(touch.x, touch.y, CX+0x28, CY−0x48 + i*0x24, 0x46, 0x1e)`. Hit → `\*selIndex = (u8)i` (strb @0x2d838) y `pressTouchKeyEvent(−5)` (r0 = 5 → rsbs → −5 @0x2d8a0); return.
+- **Sin hit — botón pad (0x2d844..0x2d880)**: si `(s8)inGameStatus == 9` y `isPad() != 0`: rect `(CX−0xa, CY+0x6c, 0x78, 0x1e)`; hit → `changeInGameMenu (0x2cbb0)(0x25, [sp+0xc])` — QUIRK: r1 = resultado del ÚLTIMO rect del loop 1, que aquí es siempre 0; return sin sonido.
+- **Sin hit — esquina superior derecha (0x2d882..0x2d89e)**: rect `(SCRWIDTH−0x1f, 0, 0x1f, 0x1f)` (y = 0 literal); hit → `pressTouchKeyEvent(−0x10)`; return.
+
+**Interpretación (HIPÓTESIS, verificar por A/B visual):** el índice de fila tocado se escribe en inGameMenuSelectIdx2 y se encola la "tecla" −5 que optionDataKey procesa como confirmación de fila; −0x10 = cierre (esquina); el rect extra solo en inGameStatus 9 + pad abre el menú 0x25 (controles custom — el dispatcher vecino dibuja drawControlCustom/controlCustomTouch).
+
+## §7 — freeItemIconImgs (0x605c0..0x605f4, 52 B) + initItemFunction (0x6263c, 24 B) — u195 (CERRADO trazado 1:1, sin port)
+
+**freeItemIconImgs** (void, .dynsym #1964 size 52): hermano de free del cluster §5.
+`for (i = 0; i < 7; i++) { if (itemIconImg[i] != 0) { GL_DestroyTexture (0x6cc84)(itemIconImg[i]); itemIconImg[i] = 0; } }`
+Array base = \*(0x792dc) → 0x11c5ec itemIconImg (28 B, .dynsym #307) — MISMO array que loadItemIconImgs §5 (pool 0x18d10 + pc 0x605cc = slot 0x792dc; el slot 0x7943c que sale del pool mal alineado es FALSO: el Align de `ldr literal` redondea hacia ABAJO, verificado contra el contenido del slot). Cierre: `\*(0x79458) → 0x10670c g_nFreeMemory (4 B, .dynsym #545) = 0` — quirk: resetea el contador de memoria libre al liberar los iconos (HIPÓTESIS: contabilidad de memoria de texturas; verificar A/B). Caller: 0x606c6 (freeAllImgs, cluster u192).
+
+**initItemFunction** (void, .dynsym #391 size 24): `memset (PLT 0x1ad10 → R_ARM_JUMP_SLOT @0x79ee8 memset)(m_anItemGroupTypeData, 0, 20)`.
+Global: 0x11c920 m_anItemGroupTypeData (20 B, .dynsym #2016). Slot GOT 0x79d58 → 0x11c920. Caller: 0x225b8 dentro de initFunction 0x225b0 (PORTADA, mystat.h).

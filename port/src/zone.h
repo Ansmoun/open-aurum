@@ -248,4 +248,26 @@ typedef struct ZoneDefenseGlobals {
 void zone_init_defense_mode(const unsigned char *wave_data,
                             ZoneDefenseGlobals *g);
 
+/* ---- u286: freeGamePlayingImgs ---------------------------------------- */
+
+/* Hooks de los loaders que freeGamePlayingImgs invoca (dynsym:
+ * 0x603cc loadPlayingImgs, 0x6048c loadCombatEffectImgs, 0x60504
+ * loadEmoticonImgs, 0x6057c loadItemIconImgs, 0x605f4
+ * loadSkillIconImgs; sin port aún). log 1..5 = orden de llamada. */
+typedef struct ZoneLoadImgsEnv {
+    void (*load_playing_imgs)(void);
+    void (*load_combat_effect_imgs)(void);
+    void (*load_emoticon_imgs)(void);
+    void (*load_item_icon_imgs)(void);
+    void (*load_skill_icon_imgs)(void);
+    unsigned char log[8];
+    int log_n;
+} ZoneLoadImgsEnv;
+
+/* freeGamePlayingImgs @0x606b8 (asm re-verificado con capstone y
+ * dynsym en u286; CORRECCION contract_loop §3: NO llama a los free* —
+ * llama a los 5 LOAD en orden fijo + pop, sin freeTmpImgs). El nombre
+ * dynsym es engañoso: es un (re)cargador. */
+void zone_free_game_playing_imgs(ZoneLoadImgsEnv *env);
+
 #endif

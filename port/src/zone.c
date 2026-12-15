@@ -429,3 +429,34 @@ void zone_init_defense_mode(const unsigned char *wave_data,
     }
     *g->wave_spawn_total = (short)(r0 + 1);     /* @0x53b78-c */
 }
+
+/* freeGamePlayingImgs @ELF 0x606a0..0x606b8 (Thumb, verificado con
+ * capstone + dynsym en u286): push {r3,lr} + 5 bl en orden fijo a los
+ * LOAD (0x603cc playing, 0x6048c combatEffect, 0x60504 emoticon,
+ * 0x6057c itemIcon, 0x605f4 skillIcon) + pop. El contrato u252
+ * (contract_loop §3) decia 6 bl a los free*: INCORRECTO — binario
+ * manda (ver contract_map §6.6: los loaders son lazy-load con
+ * sprintf+createImage). */
+void zone_free_game_playing_imgs(ZoneLoadImgsEnv *env)
+{
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 1;
+    if (env->load_playing_imgs)
+        env->load_playing_imgs();           /* bl 0x603cc @0x606a2 */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 2;
+    if (env->load_combat_effect_imgs)
+        env->load_combat_effect_imgs();     /* bl 0x6048c @0x606a6 */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 3;
+    if (env->load_emoticon_imgs)
+        env->load_emoticon_imgs();          /* bl 0x60504 @0x606aa */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 4;
+    if (env->load_item_icon_imgs)
+        env->load_item_icon_imgs();         /* bl 0x6057c @0x606ae */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 5;
+    if (env->load_skill_icon_imgs)
+        env->load_skill_icon_imgs();        /* bl 0x605f4 @0x606b2 */
+}

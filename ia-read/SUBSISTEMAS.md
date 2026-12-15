@@ -970,7 +970,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x61c98 | 0x71c98 | `drawProcessingAni` | PORTADA | popupdraw.c, popupdraw.h |
 | 0x2a7f0 | 0x3a7f0 | `drawViolence` | PORTADA | boot.c |
 | 0x4778c | 0x5778c | `flyMeToTheMoon` | PORTADA | combat.h, rayapp.c |
-| 0x606b8 | 0x706b8 | `freeGamePlayingImgs` | ENTENDIDO | contract_loop §3 (u252: orquestador 6 bl — freePlayingImgs u245 + freeCombatEffectImgs + freeEmoticonImgs + freeItemIconImgs + freeSkillIconImgs + freeTmpImgs, dynsym verificadas) |
+| 0x606b8 | 0x706b8 | `freeGamePlayingImgs` | PORTADA (u286: CORRECCIÓN u252 — capstone+dynsym: 5 bl a los LOAD (loadPlayingImgs 0x603cc, loadCombatEffectImgs 0x6048c, loadEmoticonImgs 0x60504, loadItemIconImgs 0x6057c, loadSkillIconImgs 0x605f4), NO a los free* y sin freeTmpImgs; nombre dynsym engañoso, es un (re)cargador; zone.c zone_free_game_playing_imgs con hooks, golden gpi_test) | zone.c, zone.h |
 | 0x4f75c | 0x5f75c | `gamePlayingKeyPressed` | PORTADA | keyevt.c, keyevt.h |
 | 0x47274 | 0x57274 | `gamePlayingKeyReleased` | PORTADA | keyevt.c, keyevt.h |
 | 0x55f80 | 0x65f80 | `gamePlayingPaint` | PORTADA | hud.c, hud.h, levelup.h … |

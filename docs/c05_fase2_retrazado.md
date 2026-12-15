@@ -571,3 +571,21 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
 - Golden: tests/defmode_golden.c + defmode_test.py, 270 checks OK
   (cdn 10..127 × map × hero × preset con tabla determinista; la lógica
   no depende del contenido de DEFENSE_WAVE_DATA).
+
+## §13 Bloque 9 — freeGamePlayingImgs: CORRECCIÓN u252 + port con hooks (u286)
+
+- **HALLAZGO (capstone + dynsym, insn-a-insn)**: freeGamePlayingImgs
+  0x606b8 NO llama a la familia free\* como decía contract_loop §3
+  (u252). El binario es push {r3,lr} + 5 bl a los LOAD: loadPlayingImgs
+  0x603cc, loadCombatEffectImgs 0x6048c, loadEmoticonImgs 0x60504,
+  loadItemIconImgs 0x6057c, loadSkillIconImgs 0x605f4, + pop. Sin
+  freeTmpImgs. El nombre dynsym es engañoso: es un (re)cargador (los
+  load\* son lazy-load sprintf+createImage, contract_map §6.6).
+  Contract_loop §3 y SUBSISTEMAS corregidos.
+- **PORTADA**: `zone_free_game_playing_imgs(ZoneLoadImgsEnv*)` en
+  port/src/zone.c (los 5 loaders inyectados como hooks + log de orden).
+  Golden: tests/gpi_golden.c + gpi_test.py (orden 1..5).
+- PENDIENTE relacionado: los 5 free\* (0x60454/0x604d0/0x605c0/0x60638/
+  0x6066c, scan de slots con GL_DestroyTexture 0x6cc84 + contador a 0;
+  freePlayingImgs cubre 0x128/4 = 74 slots, no 37 como decía u245) sin
+  port; candidatos para un bloque siguiente.

@@ -76,19 +76,29 @@ leyendo su word (v2o: 2º LOAD 0x790c4..0x1062d4 → file off = vaddr − 0x1000
 - Consumidor documentado: drawMakingItemPopup lee el type como selector de
   fabricación 0/1/2/3 (globals.md fila 0x10eb0d, u224).
 
-## 3. freeGamePlayingImgs — 0x606b8 (28 B, dynsym #?) — u252 (CERRADO, orquestador 1:1)
+## 3. freeGamePlayingImgs — 0x606b8 (28 B, dynsym 0x606b9) — u252 (CORREGIDO u286)
 
-- Cuerpo completo (8 insns): `push {r3, lr}` + 6 `bl` en orden fijo +
-  `pop {r3, pc}`:
-  1. `bl 0x60454` = **freePlayingImgs** (56 B, ENTENDIDO u245 — gamePlayingImg
-     0x11c670, 37 imgs + contador 0x10670c a 0)
-  2. `bl 0x604d0` = **freeCombatEffectImgs** (52 B, dynsym verificada)
-  3. `bl 0x60548` = **freeEmoticonImgs** (52 B, PORTADA u39)
-  4. `bl 0x605c0` = **freeItemIconImgs** (52 B, dynsym verificada)
-  5. `bl 0x60638` = **freeSkillIconImgs** (52 B, dynsym verificada)
-  6. `bl 0x6066c` = **freeTmpImgs** (52 B, dynsym verificada)
-- Orquestador de teardown de imágenes de partida; mismo patrón que freeOpenImgs
-  (u245). Sin globals propias.
+**CORRECCIÓN u286 (capstone + dynsym, insn-a-insn)**: la versión u252
+decía "6 bl alfamilia free\* (freePlayingImgs 0x60454, freeCombatEffectImgs
+0x604d0, freeEmoticonImgs 0x60548, freeItemIconImgs 0x605c0,
+freeSkillIconImgs 0x60638, freeTmpImgs 0x6066c)". El binario real
+(0x606a0..0x606b6) es `push {r3, lr}` + **5 bl a los LOAD** + `pop {r3, pc}`:
+
+1. `bl 0x603cc` = **loadPlayingImgs** (dynsym; 74 imgs lazy, ver
+   contract_map §6.6)
+2. `bl 0x6048c` = **loadCombatEffectImgs** (17 imgs)
+3. `bl 0x60504` = **loadEmoticonImgs** (9 imgs)
+4. `bl 0x6057c` = **loadItemIconImgs** (7 imgs, contract_save §5)
+5. `bl 0x605f4` = **loadSkillIconImgs** (3 imgs)
+
+- Sin freeTmpImgs (0x6066c existe pero NO es llamada desde aquí).
+- El nombre dynsym "freeGamePlayingImgs" es engañoso: el cuerpo es un
+  (re)cargador de las imágenes de partida (los load\* son lazy-load
+  sprintf+createImage, contract_map §6.6). Los free\* son funciones
+  separadas llamadas desde otros puntos.
+- PORTADA en u286: `zone_free_game_playing_imgs(ZoneLoadImgsEnv*)` en
+  port/src/zone.c (5 loaders inyectados como hooks + log de orden).
+  Golden: tests/gpi_golden.c + gpi_test.py.
 
 ## 4. initDefenseMode — 0x53b04 (0xb0 B, dynsym, pool 0x53b80..0x53bb2) — u252 (CERRADO trazado 1:1, sin port)
 

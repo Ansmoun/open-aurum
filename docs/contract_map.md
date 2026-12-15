@@ -905,3 +905,35 @@ Identificación visual de los mapas (evidencia `docs/evidencia/map_*_full.png`):
 map 0 = pueblo/campo (casas, pozo, farolas, árboles); map 1 = plaza con
 fuente, estatuas, farolas, edificios y cofres; map 3 = INTERIOR (escritorio,
 estantería con libros, sofá azul, suelo de tablones).
+
+## 7.10 freePigDungeonInfo() — u246 (CERRADO trazado 1:1, sin port)
+
+dynsym #710 (0x261dd, 144 B). Reset del estado de mapa al salir de un
+pig-dungeon. Anchor GOT 0x79eb4. Callers (blsweep): gameMenuPaint
+0x420b8 bl @0x42180 (seguido de bl 0x4349c @0x42184) + bl @0x43274.
+
+```
+*(u16*)(0x10fdb8) = *(u16*)(0x110efc + 0x92)?? — @0x261ec/f0:
+    r2 = *(u16*)(slot 0x79530 → 0x10fdb8); strh a (slot 0x79328 →
+    0x110efc nextFieldMap): *(u16*)nextFieldMap = *(u16*)0x10fdb8
+    (restaura el mapId guardado);
+hero = *(0x79318) = 0x11181c (unitIndex base? — el puntero del héroe);
+*(u16*)(hero + 0x92) = *(u16*)(slot 0x79534 → 0x10fdb6);   @0x26200-02
+*(u16*)(hero + 0x94) = *(u16*)(slot 0x79538 → 0x10fdb4);   @0x2620c-0e
+setUnitStatus 0x58df0(hero)                                 @0x26210
+*(u16*)(slot 0x7953c → 0x110a16 pigMapStatus) = 0;          @0x2621a
+*(u16*)(slot 0x7949c → 0x110dae + 0x14a (0xa5*2)) = 0;      @0x26224
+   (questData[0x14a] = 0 — cf. contract_unidades:179)
+*(u16*)(slot 0x7937c → 0x110af4 lastAskedQuest) = 0xa5;     @0x2622a
+removeQuestReceiveData 0x46ca4(0);                          @0x2622c
+endEvenPlayTime 0x261c8();                                  @0x26230 (OMITIDA red)
+setGameStatusGameMenu 0x29e14(0);                           @0x26236
+setGamePlayStatus 0x22850(2);                               @0x2623c
+closeUI 0x4a8c4(0);                                         @0x26242
+```
+
+Patrón idéntico al reset de pueblo (contract_unidades:179, type 5/2/6):
+pigMapStatus = 0, questData[0x14a] = 0, lastAskedQuest = 0xa5,
+removeQuestReceiveData + a 0xa5?? — OJO: aquí lastAskedQuest = 0xa5 y
+removeQuestReceiveData(0) (en el pueblo era = 0xa5 + remove(0xa5));
+diferencia anotada.

@@ -2927,3 +2927,17 @@ loadImageGameObject @0x55d4c.
   initFunction 0x225b0 (PORTADA) bl @0x228b4/@0x228dc; freePlayingImgs
   → bl @0x606ba (región carga/changeMap).
 - SUBSISTEMAS: CARGA/IMAGENES 2 -> 0, TOTAL FALTANTE 76 -> 74.
+
+## u246 (2026-12-15, sesion 2)
+
+- freePigDungeonInfo 0x261dc (144 B) ENTENDIDO (contract_map §7.10,
+  sin port): restaura mapId *(u16)0x110efc desde 0x10fdb8, posición del
+  héroe (unitIndex 0x11181c +0x92/+0x94) desde 0x10fdb6/0x10fdb4,
+  setUnitStatus 0x58df0, pigMapStatus 0x110a16 = 0, questData
+  0x110dae[0x14a] = 0, lastAskedQuest 0x110af4 = 0xa5,
+  removeQuestReceiveData 0x46ca4(0), endEvenPlayTime 0x261c8 (OMITIDA
+  red — llamada igualmente trazada), setGameStatusGameMenu 0x29e14(0),
+  setGamePlayStatus 0x22850(2), closeUI 0x4a8c4(0). Callers: gameMenu-
+  Paint bl @0x42180 + bl @0x43274. Diferencia con el reset de pueblo
+  anotada (remove(0) vs remove(0xa5)).
+- SUBSISTEMAS: DUNGEONS 6 -> 5, TOTAL FALTANTE 74 -> 73.

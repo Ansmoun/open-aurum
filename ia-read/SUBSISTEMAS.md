@@ -44,7 +44,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | TEXTO/FUENTE | 17 | 9 | 0 | 7 | 0 |
 | EMOTICONES | 6 | 3 | 0 | 1 | 0 |
 | MASCOTAS (PET) | 3 | 1 | 0 | 2 | 0 |
-| DUNGEONS ESPECIALES | 8 | 2 | 6 | 0 | 0 |
+| DUNGEONS ESPECIALES | 8 | 2 | 5 | 1 | 0 |
 | CARGA/GESTION IMAGENES | 5 | 3 | 0 | 2 | 0 |
 | RENDER GL/GRP (middleware) | 138 | 38 | 0 | 100 | 0 |
 | PUENTE JNI/ANDROID | 50 | 2 | 0 | 48 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **74** | **322** | **167** |
+| **TOTAL** | **1492** | **622** | **73** | **323** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1100,7 +1100,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x49f5c | 0x59f5c | `checkNewFreePowerDungeon` | PORTADA | zone.h |
 | 0x403c4 | 0x503c4 | `drawPowerDungeonMenu` | FALTANTE | — |
 | 0x40254 | 0x50254 | `drawSetDungeonMenu` | FALTANTE | — |
-| 0x261dc | 0x361dc | `freePigDungeonInfo` | FALTANTE | — |
+| 0x261dc | 0x361dc | `freePigDungeonInfo` | ENTENDIDO | contract_map §7.10 (u246: restaura mapId *(u16)0x110efc = *(u16)0x10fdb8, pos héroe +0x92/+0x94 desde 0x10fdb6/0x10fdb4, setUnitStatus 0x58df0, pigMapStatus 0x110a16 = 0, questData 0x110dae[0x14a] = 0, lastAskedQuest 0x110af4 = 0xa5, removeQuestReceiveData 0x46ca4(0), endEvenPlayTime 0x261c8 (OMITIDA red), setGameStatusGameMenu 0x29e14(0), setGamePlayStatus 0x22850(2), closeUI 0x4a8c4(0); callers gameMenuPaint bl @0x42180 + bl @0x43274) |
 | 0x4000c | 0x5000c | `powerDungeonMenuTouch` | FALTANTE | — |
 | 0x49fd8 | 0x59fd8 | `saveUseFreePowerDungeon` | FALTANTE | — |
 | 0x400e0 | 0x500e0 | `setDungeonMenuTouch` | FALTANTE | — |

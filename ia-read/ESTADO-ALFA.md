@@ -4,6 +4,21 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u274 (2026-12-15, sesion 3) — inicio [C05] Fase 2
+
+Bloque 1 item 1-2 del re-trazado [C05]: drawSelectHero/selectHeroTouch
+(adaptación selecthero.c + rayapp.c) -> docs/c05_fase2_retrazado.md §1.
+selectWeaponKey @0x3a938 (304 B) trazado insn-a-insn (nuevo): switch
+-3/0x34 izq, -4/0x36 der, -5/0x35 confirm (setLoadType(1)+play(0x1b)),
+-0x10/0x30 cancel (setGameStatusGameMenu(8)+play(0x1c)), bloque común
+de flechas con DOBLE strb (selectHeroIdx Y dialogImgNumber). Golden
+espejo tests/selecthero_golden.c + selecthero_test.py: 146 checks VERDE
+(espejo desde el ELF; closePointToRect 0x22fac re-verificada inclusiva;
+rects de §11 valor a valor). Paint auditado punto a punto contra §12
+(12/12); desviaciones conscientes documentadas (edge-fill, wrap,
+paperdoll cacheado, puentes fallo #10). Suite verde (zone 20, boot 7/7
+y 4/4). Contract: contract_unidades §11/§12 sin cambios (ya 1:1).
+
 ## u273 (2026-12-15, sesion 3) — 0 FALTANTES
 
 gameMenuPaint 0x420b8 (0x142c B) ENTENDIDO 1:1 -> contract_ingamemenu

@@ -1,0 +1,97 @@
+# c05_fase2_retrazado.md — [C05] Fase 2: re-trazado de fidelidad (lane ALFA)
+
+Instrucción [C05] (ordenes/open-aurum/canal-2026-12-15.md, aprobada por el
+admin 2026-12-15): ninguna PORTADA es definitiva sin (a) trazado
+insn-a-insn con direcciones ELF o (b) golden espejo independiente. Cola
+del bloque 1 (adaptaciones front-end de rayapp.c): drawSelectHero,
+selectHeroTouch, setAllUnitPosition, updateOurUnit,
+checkDialogHeadAndEmoticon.
+
+## §1 drawSelectHero + selectHeroTouch + selectWeaponKey (u274)
+
+Estado del par draw/touch: ya trazado 1:1 en contract_unidades §11/§12
+(u188). Esta unidad cierra el hueco [C05] que quedaba: la ADAPTACIÓN del
+port (`port/src/selecthero.c` + el bloque APP_SELECT_HERO de
+`port/src/rayapp.c`) contra ese contrato, con golden propio.
+
+### 1.1 Golden espejo (regla (b) de [C05])
+
+- `tests/selecthero_golden.c` + `tests/selecthero_test.py`: 146 checks
+  VERDE. El espejo se calcula desde el ELF, no desde el C del port.
+- selectWeaponKey @ELF 0x3a938..0x3aa4a (304 B, dynsym, pool 0x3aa4c)
+  trazado insn-a-insn para el golden (nuevo, no estaba en §11/§12):
+  - Gate 0x3a940-8: byte *(u8*)*(GOT [r4+r3]) == 0 -> return sin actuar
+    (gate de "tecla disponible" del motor; en el port vive en el caller:
+    rayapp solo llama selecthero_key con tecla pulsada — adaptación
+    estructural del front-end, sin efecto semántico).
+  - Switch (cmp/adds encadenados 0x3a94e..0x3a97c): key -3/0x34 -> izq
+    (idx==0 -> 2, si no idx-1); -4/0x36 -> der (idx==2 -> 0, si no
+    idx+1); -5/0x35 -> confirm; -0x10/0x30 -> cancel; resto -> return.
+  - Bloque común de flechas 0x3a9a0-e0: selectHeroIdx Y dialogImgNumber
+    = nuevo idx (DOBLE strb @0x3a9a2/a6, dos slots GOT distintos),
+    loadDialogHeadImg 0x4a0b8, deleteUnit(0, preview) + *tmpHeroUnit=0,
+    addNewUnit(6*idx, 0) 0x46df8, unit[+0xc9]=unit[+0x82]=0. En el port
+    esto es SELH_CHANGED -> rayapp regenera el paperdoll cacheado
+    (adaptación: sin sistema de unidades vivo en el menú; equivalencia
+    visual por A/B, hypothesis ya anotada en §11).
+  - Confirm 0x3a9e2-18: dialogImgNumber=0 + freeDialogHeadImg 0x4a09c +
+    deleteUnit preview + selectUnitId=(u8)selectHeroIdx + setLoadType(1)
+    0x22884 + play(0x1b, 0) 0x58a20. Port: SELH_CONFIRM + play(0x1b);
+    selectUnitId/setLoadType quedan implícitos en el puente
+    world_setup(sel*6) de rayapp.c (desviación CONSCIENTE ya documentada
+    in-situ: "puente provisional hasta portar la carga", fallo #10).
+  - Cancel 0x3aa1a-46: dialogImgNumber=0 + freeDialogHeadImg +
+    deleteUnit preview + setGameStatusGameMenu(8) 0x29eac +
+    play(0x1c, 0). Port: SELH_CANCEL + play(0x1c); el destino estado 8
+    (selección de slot, drawNewGame @0x4af70 sin port) cae a título en
+    el port (documentado in-situ, fallo #10).
+- selectHeroTouch §11: los 4 rects del port coinciden valor a valor
+  (der W-0x4b/CY+0x32/0x28/0x28; izq W-0xf5/idem; confirm W-0xf0/
+  CY+0x6e/0xc8/0x20 SIN sfx; cancel W-0x1f/0/0x1f/0x1f CON play(0x1c);
+  el QUIRK y=0 del cancel replicado). closePointToRect @0x22fac
+  re-verificada insn-a-insn: x<=px<=x+w && y<=py<=y+h para coordenadas
+  no negativas (cmp/bgt x2 + carry adcs @0x22fc4..cc, u8 @0x22fce..d0) —
+  el helper del port coincide.
+
+### 1.2 Auditoría del paint (selecthero_paint vs §12)
+
+Los 12 puntos de §12 están en el port, coordenada a coordenada:
+retrato (0, SCRHEIGHT, align 6), drawDarkBackground, caja título
+(0,0x14,0xd2, caso 0x11), título KEY_STR_5 (0x69,0x1e) 0x94a6c4, panel
+drawGameUIBox(W-0xfa, CY-0x64, 0xdc, 0xc8), nombre drawThickString
+(HERO_STR+sel*0x10 -> KEY_STR_261+sel, W-0x8c, CY-0x4b) 0xef7d6b,
+preview drawUnit (W-0x8c, CY-0x14) con contador de frames 1:1
+(updateUnitActionCount @0x68ecc emulado), rasgos drawSimpleText
+(W-0xe6, CY-0xa, ancho 0xb4, color 0xceb67b), flechas baseImg+0x98/0x9c
+(W-0xe1 / W-0x37, CY+0x46), selector GRP_DrawSubImage 3 pestañas
+(W-0xa4+i*0xf, sub_x = sel==i ? 0 : 6), barra drawGameUIWidthBox
+(W-0xf0, CY+0x6e, 0xc8, caso 0xf), texto KEY_STR_6 (W-0x8c, CY+0x7e)
+0xded7de, drawCancelButton omitido (touch-only del dispositivo,
+documentado).
+
+Desviaciones conscientes (todas ya anotadas in-situ en el .c):
+1. drawDarkBackground: relleno de franjas laterales con el alpha medio
+   del borde de base_49 cuando el canvas es más ancho que 480 (el
+   original asume pantalla fija).
+2. drawSimpleText -> wrap propio por palabras a 30 chars / 5 líneas
+   (el motor delega el wrap en el render de texto de Android).
+3. Preview por paperdoll cacheado + contador de frames, en vez de
+   tmpHeroUnit vivo (deleteUnit/addNewUnit). El golden cubre la
+   máquina de estados de entrada; la equivalencia de la IMAGEN es
+   hipótesis pendiente de A/B visual (raylib no corre en este sandbox).
+4. Confirm/cancel: puentes documentados (world_setup / título) por los
+   fallos #10 (carga y selección de slot sin port).
+
+### 1.3 Veredicto [C05]
+
+drawSelectHero/selectHeroTouch/selectWeaponKey: CUMPLEN — trazado
+insn-a-insn (§11/§12 + 0x3a938 nuevo) + golden espejo 146 checks. La
+adaptación de rayapp.c está justificada con ASM; pendiente solo el A/B
+visual (fuera de este sandbox, según contract_jni).
+
+## Pendientes del bloque 1 ([C05])
+
+- setAllUnitPosition, updateOurUnit, checkDialogHeadAndEmoticon:
+  re-trazar 1:1 o justificar con ASM + golden (siguientes unidades).
+- Bloques 2-6 de la cola [C05] (hooks sin wiring, setItem/setItemLevel,
+  wiring useItem/getItemUseDataType, ~130 sin golden, port base).

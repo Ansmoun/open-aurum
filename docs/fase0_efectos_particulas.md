@@ -4202,3 +4202,26 @@ Gate: byte[0]==2 → `b 0x687b0` (zona del caso 13, code-sharing);
   aproximada, tal cual el binario.
 
 Los tipos de partícula del caso 5 son los que ORBITAN (anillos/espirales).
+
+## 36.33 U-F0.75 [C04] (2026-12-15, tarde, rev. 65) — caso 6 (0x68184..0x68936): spawn centro-pantalla → objetivo aleatorio
+
+Gate: byte==2 → spawn 0x68198; ==3 → persecución 0x681f8 (cola común);
+otro → siguiente j.
+
+Spawn (0x68198):
+- `container[0x10] = g_nCameraX + CX` (slots 0x79468 + 0x79210, valores
+  reales doble-deref) y `container[0x14] = g_nCameraY + CY`
+  (0x7946c + 0x79214) — el CENTRO de la pantalla en coords de mundo.
+- getRandom(4) → `rec[0x1c] = g_anParticleData[def[4]*7 + rand]`;
+  rec[0x20]=0; rec[0x24]=0xff; rec[4]/rec[8] = centro (container[0x10]/
+  [0x14]).
+- **Objetivo ALEATORIO en pantalla**: `rec[0xc] = getRandom(*(0x791F8)=
+  SCRWIDTH-ish 0x1ec190)` y `rec[0x10] = getRandom(*(0x79200)=
+  SCRHEIGHT 0x1ec18c)` (cola compartida 0x68930: str rec[0x10];
+  velocidad r0=5 → b 0x68bec).
+- Luego persecución estándar (0x681f8 → cola común).
+
+Uso probable: partículas que vuelan del centro hacia un punto aleatorio
+de la pantalla (explosiones/destellos de habilidad). El gate del draw
+(container[4] ∈ {4,6} dibuja siempre) sugiere que estos tipos son los
+"siempre visibles".

@@ -230,5 +230,12 @@ Verificación del rebase (números):
   Hallazgo cross-lane §35.5: función sin nombre 0x6de90 (~364 B,
   sólo llamada por createDetailMiniMap 0x394e1) → COORD/lane
   minimapa; censo del carril se mantiene en 2.
+- **U-F0.37**: pow2 0x6c794 trazado insn-a-insn (§35.7): bit-smear
+  next_pow2(v)=smear(v−1)+1; callers 0x6c8f4/0x6c900 (GL_MakeTexture)
+  y 0x6deda/0x6dee2 (función sin nombre 0x6de90 §35.5 — refuerza
+  tesis textura-minimapa). Censo §32 cerrado: las 2 "sin nombre"
+  del carril tienen trazo completo. Verificación cruzada con
+  tools/fase0_verify.py: GL_DrawSubImage/GL_DrawTexture/GL_DrawImageEX/
+  GRP_DrawImage/GL_DrawImage — tamaños, prólogos y bl 1:1 OK.
 - Siguiente: objetivos propios del carril (deuda técnica/revisión);
   modo cierre a las 4h.

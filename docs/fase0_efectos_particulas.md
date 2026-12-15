@@ -2641,3 +2641,28 @@ insn: GRP_DrawImage 0x6964a → GL_DrawImage 0x6dba8 → GL_DrawSubImage
 GL_DrawTextureEX 0x6d288 → glDrawArrays. CORRECCIÓN MAYOR de §22.2.5
 aplicada (35.4). Pendiente del hallazgo 35.5: nada en este carril
 (reportado al COORD).
+
+### 35.7 pow2 0x6c794 trazado insn-a-insn (29 B) — cierra el censo §32
+
+Bit-smear clásico de next-power-of-2, verificado instrucción a
+instrucción:
+
+```
+subs r0,#1              ; v-1 (0 → 0xffffffff, ver quirk)
+lsrs r3,r0,#1; orrs r3,r0   ; smear 1
+lsrs r2,r3,#2; orrs r3,r2   ; smear 2
+lsrs r2,r3,#4; orrs r3,r2   ; smear 4
+lsrs r2,r3,#8; orrs r3,r2   ; smear 8
+lsrs r0,r3,#0x10; orrs r3,r0; adds r0,r3,#1; bx lr
+```
+
+= `next_pow2(v) = smear(v−1) + 1`. Callers (scan BL de .text):
+0x6c8f4 y 0x6c900 = GL_MakeTexture §25.3 (w_pow2/h_pow2 ✓) y
+**0x6deda/0x6dee2 = DENTRO de la función sin nombre 0x6de90 (§35.5)**
+— refuerza que esa función sube texturas de minimapa (necesita
+pow2 para el buffer RGBA). Con esto, la 2ª función "sin nombre"
+del carril queda con nombre y semántica verificadas: `pow2`
+(next power of two, u32). Censo §32: drawEffectObject 0x6776c
+(trazado §20) + pow2 0x6c794 (trazado aquí) — AMBOS con trazo
+completo; el carril no tiene ninguna función sin Nombre ni sin
+trazar.

@@ -459,3 +459,10 @@ EOF
   pools 0x6db94/98 + 0x6de3c/40 verificados; dispatcher re-derivado
   (modos 0 y 2 aditivos por caminos distintos). Hallazgo §35.5:
   función sin nombre 0x6de90 (createDetailMiniMap) → COORD.
+
+## Rev. 2026-12-15 (tarde 29, [C04]) — U-F0.37: pow2 trazado + verificación fase0_verify
+
+- U-F0.37 (BRAVO): §35.7 — pow2 0x6c794 insn-a-insn (bit-smear
+  next_pow2); callers GL_MakeTexture + 0x6de90 (§35.5). Censo §32:
+  2/2 "sin nombre" del carril con trazo completo. fase0_verify.py
+  OK en las 5 funciones de las cadenas de dibujo.

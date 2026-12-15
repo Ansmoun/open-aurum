@@ -1819,8 +1819,10 @@ Dibuja un effect object activo (llamado desde §18.6 con capa trasera y
    GRP_DrawImageEX(img, [obj+0x14], [obj+0x18], 0, flip = sp+0x18 (0/7),
    flag = sp+8 (1/0)) @0x69736.
 
-Los 6 draws especiales (lasers/beams de boss y rush) quedan como
-dependencias nuevas para el port del clúster (no trazados aquí).
+Los 6 draws especiales (lasers/beams de boss y rush) ya están entendidos
+1:1 en §1.5-§1.11 (u152): drawRedRushBeam (§1.5), drawYellowFocusBeam
+(§1.6), drawLaserEffect (§1.8), drawBossSkillLaser (§1.9),
+drawBossCanonBeam (§1.10), drawBossMardukBeam (§1.11).
 
 ## 20. PENDIENTES
 
@@ -1860,7 +1862,7 @@ dependencias nuevas para el port del clúster (no trazados aquí).
 13. u168/u169: RESUELTO — `fcn.0006776c` (0x6776c) trazado en §19
     (dispatcher de dibujo de effect object) y `drawParticleObject`
     (0x68d74) ya entendido en contract_paperdoll.md §8.8 (u150), con sus
-    refs de cámara resueltas (GOT 0x79468/0x7946c). Quedan como deps nuevas
-    los 6 draws especiales de §19.1 paso 8.
+    refs de cámara resueltas (GOT 0x79468/0x7946c). Los 6 draws especiales
+    de §19.1 paso 8 ya estaban entendidos en §1.5-§1.11 (u152).
 14. u168: significado de la capa (u8 +4 en effect object, u8 +8 en partícula)
     y rol de m_nMapParticleIndex (§18.13) — A/B visual contra el APK.

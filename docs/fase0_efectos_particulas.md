@@ -3574,3 +3574,28 @@ campos de un registro de skill.
    descartados como falsos positivos eran reales. Regla: nunca
    descartar hits por "el mapa DEREF no se limpió" sin verificar a
    mano el sitio.
+
+## 36.16 Profundizado [C04] (2026-12-15, tarde, BRAVO, rev. 48) — U-F0.58: verificación manual de los 5 sitios de U-F0.51 (updateSkill/updateBossUnit)
+
+Verificación insn-a-insn de los sitios que U-F0.51 descartó:
+
+- **updateSkill 0x57bc5** (0x57d28 `str r2,[r3,#4]`, 0x57d44 `strb
+  r1,[r3]` con r3 = r4+0x30): escrituras a ESTRUCTURA local/indexada
+  (r4 = base de struct de juego), NO pasan por los slots GOT
+  0x79BF4/8/C. Falsos positivos REALES — el descarte de U-F0.51 fue
+  correcto aquí.
+- **updateBossUnit 0x5cd69** (0x5ce06/0x5cf34/0x5cf62/0x5cf68): r4 SÍ es
+  el ancla GOT 0x79EB4 (add r4,pc @0x5cd74 + lit 0x1d13c), pero el slot
+  usado es **0x79CA0** (lit 0xfffffdec = −0x214), NO 0x79BF4/8/C:
+  `str rX,[r3]` con r3 = *(0x79CA0) = **.bss 0x11c470** (global de
+  estado de boss, verificado contra .got). También 0x5cf68 `strb r2,
+  [r5+0xc9]` = campo de struct. Falsos positivos REALES también.
+
+**Balance final de U-F0.51 tras U-F0.57/U-F0.58**: el rastreador no
+encontró escrituras de skill vía 0x79BF4/8/C — CORRECTO (ninguno de
+los 5 sitios las toca). Pero la conclusión "word0 = config estática,
+sin deuda para el port" era EQUIVOCADA: word0 de 0xd9a66/0xd9ed4/
+0xda8ac son los globals de dimensiones runtime (buffer w / vpw / vph,
+escritos por GL_SetCurrentBuffer @0x6e1fe/@0x6e206 e initScreenSize
+0x1b1f5); los skills que leen esas direcciones leen el TAMAÑO DE
+PANTALLA. Los "blobs" = pools de globals del engine en .data.

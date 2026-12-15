@@ -268,3 +268,15 @@ EOF
   re-llamada de getMiniDirectionOld si rec[5] impar (7→0), D>10 →
   10−D (escala negativa, HIPÓTESIS espejo). getMiniDirectionOld
   0x60d20 = LUT 5 B @0x778f2 [0,0,1,2,2] (dir−2, si no → 0). — §20.
+
+## Rev. 2026-12-15 (tarde 11, [C04]) — U-F0.19: capa GRP_/GL_ de estado de render
+
+- U-F0.19 (BRAVO): RESUELVE las HIPÓTESIS de §20 — x/y viajan por
+  registro (no se pierden), flag = argB!=0, escala = 1.0 − v/40 (el
+  quirk D>10→10−D AMPLÍA, no espejo). Cadena: GRP_DrawImageEX 0x69736
+  (gate img==0 → reset SetScale(0)/SetAlpha(0xff)/SetFlipType(0)) →
+  GL_DrawImageEX 0x6de50 (w=img[0x14], h=img[0x18]) → GL_DrawSubImageEX
+  0x6dd00 (blitter 336 B, sin trazar). GL_SetAlpha: clamp [0,255] →
+  f32 /255.0f. Globals nuevos: α f32 *(0x79e72), scale f32 *(0x79e76),
+  flip *(0x79e7e), copia int de escala *(0x79de8), color u16
+  *(0x79de6). — §21.

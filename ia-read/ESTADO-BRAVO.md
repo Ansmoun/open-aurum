@@ -117,3 +117,10 @@ Verificación del rebase (números):
   0x69240 para resolver HIPÓTESIS de §20; datos SCREEN_EFFECT_* y
   consumidores §19.5; re-verificación fina §12 con SCRHEIGHT/CX/CY;
   censo de FALTANTES "sin nombre" con lookup dynsym corregido).
+- **U-F0.19**: capa GRP_/GL_ de estado de render 1:1 (14 fns); HIPÓTESIS
+  de §20 resueltas (x/y por registro, flag=argB!=0, escala=1−v/40,
+  negativo amplía); 5 globals de render nuevos (0x79e72/76/7e, 0x79de8,
+  0x79de6); struct imagen w@+0x14 h@+0x18. — §21.
+- Siguiente: U-F0.20 (candidato: GL_DrawSubImageEX 0x6dd00, blitter
+  336 B — rol de argA/flag; luego datos SCREEN_EFFECT_* §19.5 y censo
+  de FALTANTES "sin nombre" con lookup dynsym corregido).

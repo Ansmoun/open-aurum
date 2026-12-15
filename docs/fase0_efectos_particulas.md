@@ -1496,3 +1496,91 @@ cierran exacto con 205 tipos). Pendiente del carril: GRP_DrawImageEX
 0x69736 y GRP_SetScale 0x69240 (firmas, para resolver las HIPÓTESIS de
 argA/argB y escala negativa), datos SCREEN_EFFECT_* (§19.5), y
 inicializadores .bss del bloque pantalla.
+
+## 21. Profundizado [C04] (2026-12-15, BRAVO, rev. 16) — U-F0.19: capa de estado de render GRP_/GL_ (resuelve las HIPÓTESIS de §20)
+
+### 21.1 Tabla de funciones (tamaños = dynsym)
+
+| ELF | fn (dynsym) | bytes | rol 1:1 |
+|---|---|---|---|
+| 0x69230 | GRP_SetAlpha | 8 | → GL_SetAlpha 0x6cda0 (48) |
+| 0x69228 | GRP_SetColor | 8 | → GL_SetColor 0x6ce00 (92) |
+| 0x69240 | GRP_SetScale | 44 | global int + GL_SetScale(1.0 − v·0.025f) (21.3) |
+| 0x692a0 | GRP_SetFlipType | 8 | → GL_SetFlipType 0x6cec8 (16) |
+| 0x69218 | GRP_Get16bitColor | 16 | lee u16 @*(0x79de6) |
+| 0x69208 | GRP_Set16bitColor | 16 | escribe u16 @*(0x79de6) |
+| 0x69736 | GRP_DrawImageEX | 50 (0x32) | gate img==0 + reset; si no → GL_DrawImageEX (21.2) |
+| 0x6de50 | GL_DrawImageEX | 64 (0x40) | w/h de la imagen + GL_DrawSubImageEX (21.2) |
+| 0x6cc9a | GL_GetImageWidth | 4 | `return img[0x14]` (u32) |
+| 0x6cc9e | GL_GetImageHeight | 4 | `return img[0x18]` (u32) |
+| 0x6dd00 | GL_DrawSubImageEX | 336 (0x150) | blitter real — SIN trazar aún (candidato U-F0.20) |
+| 0x6ce88 | GL_SetScale | 16 | `*(0x79e76) = f32` (store directo) |
+| 0x6cec8 | GL_SetFlipType | 16 | `*(0x79e7e) = int` |
+| 0x6cda0 | GL_SetAlpha | 48 | clamp + /255.0f (21.4) |
+
+Los helpers float de GRP_SetScale/GL_SetAlpha son libgcc soft-float
+verificados por dynsym: __aeabi_i2f 0x6f520, __aeabi_fmul 0x6f5cc,
+__aeabi_fadd 0x6f388, __aeabi_fdiv 0x6f764; constante 255.0f =
+0x437f0000 @0x6cdc8, −0.025f = 0xcc3dcccd @0x69268, 1.0f = 0x3f800000
+(vía movs r,#0xfe + lsls #0x16).
+
+### 21.2 GRP_DrawImageEX(img, x, y, r3, argA, argB) 0x69736 → GL_DrawImageEX 0x6de50
+
+1. Si **img == 0** → `GRP_SetScale(0); GRP_SetAlpha(0xff);
+   GRP_SetFlipType(0)` (reset de estado) y return — sin dibujar.
+   (Resuelve §20: el gate de img lo repite DrawImageEX aunque
+   drawEffectObject ya filtró img==0.)
+2. Si no → `GL_DrawImageEX(img, x, y, r3, argA, (u8)(argB != 0))`
+   (el flag se computa con `subs r5,r0,#1; sbcs r0,r5` = argB!=0).
+   **Resuelve §20: x/y viajan por REGISTRO (r1/r2), no se pierden**;
+   el juego de push/str sobre los slots de stack es scratch, no paso
+   de x/y por stack.
+3. GL_DrawImageEX 0x6de50: `w = GL_GetImageWidth(img)` (+0x14),
+   `h = GL_GetImageHeight(img)` (+0x18) →
+   `GL_DrawSubImageEX(x, y, w, h, img, 0, 0, r3, argA, flag)`.
+   **Resuelve §20: DrawImageEX = atajo "imagen completa" de
+   DrawSubImageEX** (mismos argA/flag al final).
+4. Firma concluida de drawEffectObject §20: GRP_DrawImageEX(img,
+   x_pant, y_pant, 0, argA∈{0,7}, flag∈{0,1}) con (argA,flag) por
+   mode de la entrada de acción: mode 0 → (0,1); mode 2 → (7,0);
+   otro → (0,0). argA/flag van a GL_DrawSubImageEX — rol exacto
+   dentro del blitter: U-F0.20.
+
+### 21.3 GRP_SetScale(v) 0x69240
+
+1. `**(0x79de8) = v` (int, global nueva — HIPÓTESIS: copia entera del
+   parámetro para lecturas del juego).
+2. `factor = __aeabi_fadd(__aeabi_fmul((float)v, −0.025f), 1.0f)`
+   = **1.0 − v/40**.
+3. `GL_SetScale(factor)` → `*(0x79e76) = factor` (f32).
+   **Resuelve la HIPÓTESIS del espejo (§20): no hay espejo**; v∈[0,10]
+   encoge (factor 1.0 → 0.75) y el quirk D>10 → D=10−D (negativo)
+   produce factor > 1.0, es decir AMPLÍA la imagen. El quirk sigue
+   siendo 1:1 obligatorio, pero su efecto es escala >1.
+
+### 21.4 GL_SetAlpha(a) 0x6cda0
+
+- Si a > 0xff → guarda 1.0f directamente (0x3f800000 vía
+  `movs r0,#0xfe; lsls #0x16`).
+- Si no: clamp inferior a 0 (truco `mvns/asrs 31/ands`), f =
+  __aeabi_i2f(a); f = __aeabi_fdiv(f, 255.0f @0x6cdc8).
+- `*(0x79e72) = f` (α normalizada 0.0..1.0, f32).
+
+### 21.5 Globals de estado de render (nuevos, verificados por slot)
+
+| Slot | Contenido | Escritor |
+|---|---|---|
+| 0x79e72 | α f32 normalizada (0.0..1.0) | GL_SetAlpha |
+| 0x79e76 | scale f32 (1.0 − v/40) | GL_SetScale |
+| 0x79e7e | flip type int | GL_SetFlipType |
+| 0x79de8 | copia int del parámetro de escala | GRP_SetScale |
+| 0x79de6 | color 16-bit actual (u16) | GRP_Get/Set16bitColor |
+
+### 21.6 Estado del clúster tras U-F0.19
+
+Las HIPÓTESIS de §20 (argA/argB de DrawImageEX, pérdida de x/y,
+escala negativa=espejo) quedan RESUELTAS: x/y por registro, flag =
+argB!=0, escala = 1 − v/40 (negativo amplía). La cadena de dibujo
+queda: drawEffectObject → GRP_DrawImageEX → GL_DrawImageEX →
+GL_DrawSubImageEX (blitter 336 B, sin trazar — candidato U-F0.20).
+Struct de imagen: w @+0x14, h @+0x18 (GL_GetImageWidth/Height).

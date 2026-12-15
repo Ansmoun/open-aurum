@@ -3837,3 +3837,29 @@ updateAllParticleObject 0x68c90/0x68c94/0x68cc0/0x68d68 (§5.3), datos
 SCREEN_EFFECT_* (§19.5), criterio exacto del Z-sort (§13, verificación
 al portear). TODO lo demás del clúster 0x66b58..0x67904 + screen-effect
 + dispatcher está trazado insn-a-insn.
+
+## 36.23 U-F0.65 [C04] (2026-12-15, tarde, rev. 55) — drawTouchEffect 0x22e6c COMPLETO
+
+`drawTouchEffect(void)` (0x58 B, sin dynsym; §5.2 era esbozo). Caller
+(1): 0x22f5e — cola del bloque de draw de UI de juego (junto a
+0x22e50 y 0x58b64), no paintGame2 genérico.
+
+1. **Gate**: `*(*(0x79430)) == 4` → return. Slot 0x79430 →
+   **dialogStartX** (u32 .bss 0x110944, NOMBRE REAL dynsym): si el
+   estado de diálogo/flujo vale 4, el efecto táctil no se dibuja.
+2. **Tipo**: `r5 = m_stTouchEvent (struct 24 B @0x1066d0, slot 0x7932c,
+   NOMBRE REAL dynsym)`; `t = r5[0x14]`; `t-1 > 3` → return (t ∈ 1..4).
+3. **Imágenes**: `baseImg = *(0x792bc)` (array 200 B @0x11c7b4, NOMBRE
+   REAL dynsym); selección por case_uqi 0x6e990 sobre t−1:
+   t−1=0 → baseImg[0x30], =1 → baseImg[0x34], =2 → **GRP_SetAlpha(0x7d
+   =125)** y baseImg[0x38], =3 → baseImg[0x30] (case por defecto del
+   helper). Quirk: el α=125 SOLO en la variante 3.
+4. **Quirk dead-code**: tras el helper, `lsls r2,r0,#0x10` /
+   `lsls r1,r1,#0x18` escriben r1/r2 que `ldm r5!,{r1,r2}` sobrescribe
+   inmediatamente — stores muertos del compilador.
+5. **Draw**: `GRP_DrawImageEX 0x69736(img, x=r5[0x0], y=r5[0x4], α=4,
+   argA=7, argB=1)` — α=4 (≠7 de la familia laser; orientación 7).
+
+Layout m_stTouchEvent: [0x0]=x (draw), [0x4]=y (draw), [0x14]=tipo
+(1..4). Escritores: no rastreados (lane INPUT escribió m_stTouchEvent
+en fase0_input.md — cruzar al portear).

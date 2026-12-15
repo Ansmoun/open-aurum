@@ -217,6 +217,36 @@ Caller: `updateGamePlaying` @0x5577c. Sin args (usa globals de selección de cla
 - Anchors (TODOS verificados): GOT base r4 = **0x79eb4** (lit 0x2c734 @0x4d964, base 0x4d780); 18 slots: selectUnitId 0x79860, heroID 0x794a4, heroStr1 0x79708, CLASS_BASE_STAT_DATA 0x79a9c, heroVit1 0x79720, heroInt1 0x79718, heroDex1 0x79710, ITEM_EQUIP_AVAILABLE_DATA 0x79aa0, heroItemEquipAvailable 0x795a4, ITEM_EQUIP_DETAIL_DATA 0x79aa4, heroItemEquipDetail 0x795a8, CLASS_BASE_ITEM_DATA 0x79aa8, mainItemInven 0x792e8, mainInvenMaxSize 0x792f8, currentSavePos 0x7927c, cutSceneEffectAlpha 0x79480, cutSceneEffectColor 0x79484, cutSceneEffectAlphaValue 0x79488.
 - Callers aux confirmados: addNewUnit 0x46df8, putItemToInven 0x65178, searchItemIdx 0x62784, wearItem 0x5fa70, resetMyStat 0x5d174, initRankingScore 0x1dce8, loadGemDataFromFile 0x4d510, shareLoadData 0x4d668, initUnitAllBuffInfo 0x569a0.
 
+## §9 — resetOurUnitStat (0x5ad1a) — stats derivados por nivel
+
+Firma (desde capstone, `bl 0x5ad1a` en spawnMyUnit 0x5b898 y setNewUnitAndItem vía addNewUnit): `resetOurUnitStat(UnitRecord* unit, int level)`; r0 = unit, r1 = level.
+
+**Gate** (0x5ad24): `if ((s16)unit[+0xa6] != 0)` (halfword) → salta SOLO al clamp final (HP cur ≤ max, MP cur ≤ max, 0x5ae92..0x5aea6). Si == 0 (unidad recién creada/respawn) → reinicializa stats.
+
+**Reset de campos (nivel base)** — bytes +0xda/+0xdb = 0; word +0x20 = word +0x28 = 10 (HP/MP máx base); words +0x34/+0x38/+0x3c/+0x40 = 1; words +0x44..+0x60 (8 words) = 0; halfwords +0x64/+0x66/+0x68/+0x6a = 0; +0x70 = 1; +0x78/+0x7a/+0x7c = 1; +0x7e/+0x80 = 0; **halfword +0x90 = level** (0x5ad92: `strh r5,[r0,#0x12]` con r0 = unit+0x7e).
+
+**Selector por clase** (0x5ad96..0x5adaa): `r0 = (s8)unit[+0x82]` (byte de clase del record: r0 = unit+0x7e, `adds r0,#4`, `ldrb` — resuelve la duda previa: NO es +0x94, es **+0x82**); `clase−1; if ((u8)(clase−1) <= 3)` → `bl 0x6e990` (`__gnu_thumb1_case_uqi`, case table de 4 bytes en 0x5adaa: bytes `02 0C 0D 13` → dests 0x5adae/0x5adc2/0x5adc4/0x5add0) que además escribe `0x12c` (300) en `unit[+0x68]` (halfword, 0x5adae). Salida del switch: (r6, r7, sp4, sp8) multiplicadores iniciales:
+- clase 1 → 0x5adae: r7 = level, r6 = 0, sp4 = 0, sp8 = 0.
+- clase 3 → 0x5adc4: r7 = r6 = 0 (0x5adca), sp8 = 0, sp4 = level.
+- clase 4 → 0x5add0: r6 = 0, r7 = 0 (0x5add6), sp8 = level, sp4 = 0.
+- default (clase 0 o >4, 0x5adda): r6 = r7 = 0x12c; sp4 = sp8 = 0x12c.
+- clase 2 → dest 0x5adc2 (`b 0x5ade2`) heredaría r6/r7 del flujo común (punteros): **HIPÓTESIS** — clase 2 no ocurre en la práctica o el case table apunta a otro byte; verificar con A/B visual (contract_jni).
+
+**Fórmulas (idiv = `__aeabi_idiv` 0x6e9b8)** — con L = level:
+- `A = 3*L`; `B = (27*L)/10 + A + 20` (0x5adec..0x5adfa: r0 = 0x1b*L, idiv 10; r3 = A + 0x14 + r0); `HPmax = B − L/10 − 10` (0x5adfc..0x5ae02) → `unit+0x1c = unit+0x20 = HPmax` (0x5ae08: dos `str` word).
+- `MPmax = ((L+2) * (25*L + 0x32)) / 10 + 0x64` (0x5ae04..0x5ae18: r0 = 0x19*L + 0x32; r2 = L+2; r2*r0; idiv 10; + 0x64) → sp+0x14. Almacenamiento de MPmax en `+0x24/+0x28`: **HIPÓTESIS** (simétrico a HP; no visto explícito en el trozo desensamblado, verificar con A/B).
+- `X = MPmax / ((3*L)/0x28 + 5)` (0x5ae1c: idiv(A, 0x28) → r1 = r0+5; idiv(MPmax, r1)) → sp+0x10.
+- `DEF = ((B * (18*L + 0x24)) / 10 + 0x64) / 0x28` (0x5ae28..0x5ae38: r0 = 0x12*L + 0x24; r0 = B*r0; idiv 10; +0x64; idiv 0x28).
+- `unit+0x38 = unit+0x40 = X + DEF`; `unit+0x34 = unit+0x3c = X + DEF − L − 3` (0x5ae44/0x5ae50: subs r0,r5; subs r0,#3).
+- Halfwords: `unit+0x70 = 0`; `+0x78 = 0x50`; `+0x7c = 5`; `+0x7e = 0x64` (0x5ae62..0x5ae74).
+- Multiplicador final `k = idiv(DEF, 0x64)` (0x5ae78, r1 = 0x64): `unit+0x4c = r7*k`; `unit+0x48 = sp4*k`; `unit+0x50 = r6*k`; `unit+0x44 = sp8*k` (0x5ae7c..0x5ae94). Los 4 stats derivados = base_de_clase * DEF/100.
+- Clamp final: `if (unit+0x1c > unit+0x20) unit+0x1c = unit+0x20;` ídem +0x24/+0x28 (0x5ae92..0x5aea6).
+
+**Funciones contiguas identificadas** (para SUBSISTEMAS): 0x5aeb4..0x5aef8 = reset de globals (limpia una batería de punteros/flags); 0x5af28 = reset por pares (no trazadas aún, FALTANTES).
+
+- Anchors: case table @0x5adaa (bytes leídos del desensamblado capstone), idiv 0x6e9b8 (blx), case_uqi 0x6e990 (bl). Caller: spawnMyUnit 0x5b898 (fase 2, tras addNewUnit); también llamado desde el flujo de respawn de unidades.
+- Callers verificados: `grep resetOurUnitStat` → spawnMyUnit 0x5b898, setNewUnitAndItem 0x4d76c (via addNewUnit 0x46df8 → 0x5ad1a).
+
 ## PENDIENTES
 
 - setItemLevel 0x63bb0: trazado parcial (inventario §, ver contract_inventario §PENDIENTES); bucles de gemas/bonos 0x63e8e..0x64224 sin cerrar (case tables @0x63eac, @0x63fd2, @0x640e0; literal 0xfffffec8 @0x64228). Llamado desde setItem 0x6425a, getDropItem 0x4e92e, drawMakingItemPopup 0x2bc4e. Cerrarlo en §2 de este contract o derivarlo a contract_items según la estructura de ITEM_OPTION_DATA que domina.

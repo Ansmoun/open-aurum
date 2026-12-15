@@ -471,7 +471,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2366c | 0x3366c | `resetMapBoard` | ENTENDIDO | contract_unidades §2 |
 | 0x60e54 | 0x70e54 | `resetMyMoney` | PORTADA | shop.c, shop.h |
 | 0x5d174 | 0x6d174 | `resetMyStat` | PORTADA | ingamemenu.c, ingamemenu.h, levelup.c … |
-| 0x5ad1a | 0x6ad1a | `resetOurUnitStat` | FALTANTE | — |
+| 0x5ad1a | 0x6ad1a | `resetOurUnitStat` | ENTENDIDO | contract_unidades §9 |
 | 0x284cc | 0x384cc | `resetSlotSum` | PORTADA (u113: inven_reset_copy_sum en inventory.c; worker de la copy tab @0x10ff9e: t==3 o (s16)rec[2]<0 -> rec[4]=0; si no rec[4] = getItemTotalCount del cat del item bl 0x65018 @0x28520; hook save.c → real con fallback) | inventory.c, inventory.h, save.c |
 | 0x28548 | 0x38548 | `resetSlotSumItemId` | PORTADA (u113: inven_reset_slot_sum_item_id en inventory.c; scan 8 records de la copy tab @0x10ff9e salta t==3, primer (s16)rec[2]==id → resetSlotSum((s8)i); callers @0x6529e/@0x652fe/@0x62ffc) | inventory.c, inventory.h, main.c |
 | 0x46d64 | 0x56d64 | `returnUnitToPool` | ENTENDIDO | contract_unidades §2 |

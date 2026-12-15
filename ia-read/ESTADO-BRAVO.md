@@ -59,7 +59,11 @@ Verificación del rebase (números):
   0x18eb4)" de §8 NO existe (escaneo global 1442 fns: 0 anclas, 0
   literales 0x18xxx); todo resuelve desde 0x79eb4. Hipótesis
   0x18a3c==0x79a3c retirada. — §11.
-- Siguiente: U-F0.10 (candidatos: familia laser/beam insn-a-insn con los
-  slots corregidos; o censo de callers de las 5 primitivas de marco para
-  nombre propuesto).
+- **U-F0.10**: familia laser/beam 0x67158..0x6776c (7 fns) trazada 1:1
+  — tabla + quirks en fase0_efectos_particulas.md §12 (tiles aleatorios
+  via decideRunByRandomRate 0x6bb80; drawLaser deja α=100; cámara
+  0x79468/0x7946c; duplicación YellowFocus/Marduk documentada).
+- Siguiente: U-F0.11 (candidatos: updateAllEffectObject 0x67060
+  insn-a-insn; o load/freeEffectImage 0x66be0/0x66d70; o verificación
+  de las HIPÓTESIS 0x79490/0x79200 vía inicializadores).
 

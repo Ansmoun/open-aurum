@@ -159,3 +159,15 @@ EOF
   0 literales absolutos 0x18xxx; todo resuelve desde 0x79eb4 (slots
   0x79da4/0x79d88, 0x79468/0x7946c cámara, 0x79a3c imágenes). Hipótesis
   0x18a3c==0x79a3c retirada: solo existe 0x79a3c. — §11.
+
+## Rev. 2026-12-15 (tarde 3, [C04]) — U-F0.10: familia laser/beam 0x67158..0x6776c
+
+- U-F0.10 (BRAVO): 7 funciones trazadas 1:1 (dynsym nombradas, FALTANTE,
+  filas solicitadas): drawRedRushBeam (DrawImageEX plano, globals
+  0x79210/0x79214), drawYellowFocusBeam / drawBossCanonBeam /
+  drawBossMardukBeam (segmentos verticales por rec[0x24], cámara
+  0x79468/0x7946c, data *(0x79490) HIPÓTESIS), drawLaser (tiles +
+  GL_DrawLine, variante ALEATORIA por tile via decideRunByRandomRate
+  0x6bb80, quirk: deja α=100), drawLaserEffect (dispatcher de combos,
+  struct *(0x79200) HIPÓTESIS), drawBossSkillLaser (2×drawLaser).
+  Todos los callers = drawEffectObject. — §12.

@@ -769,3 +769,80 @@ puros de GL_FillRect @0x6d084 (0xf4 B; 42 BL en todo .text):
 - drawEffectObject 0x6776c confirmada por censo: callers
   drawFrontAllEffect+0x26 (0x68e8a) y drawBackAllEffect+0x2a (0x68f02)
   — coherente con §8 (dispatcher).
+
+## 12. Profundizado [C04] (2026-12-15, BRAVO, rev. 8) — familia laser/beam 0x67158..0x6776c trazada 1:1 (7 funciones)
+
+Límites por dynsym (todas CON nombre, todas FALTANTE, sin fila de
+matriz — filas solicitadas). Censo BL por decodificación directa.
+
+### 12.1 Tabla de la familia
+
+| ELF | Fn | B | Rol 1:1 | Callers (censo BL) |
+|---|---|---:|---|---|
+| 0x67158 | drawRedRushBeam | 0x38 | DrawImageEX plano con globals de posición | drawEffectObject (0x67872) |
+| 0x67190 | drawYellowFocusBeam | 0xd0 | segmentos verticales por rec[0x24]&3 | drawEffectObject (0x6787a) |
+| 0x67260 | drawLaser | 0x17c | línea por tiles + GL_DrawLine final | drawLaserEffect ×13, drawBossSkillLaser ×3 |
+| 0x673dc | drawLaserEffect | 0x18c | dispatcher de combos (tipo 0..3+default) | drawEffectObject (0x67884) |
+| 0x67568 | drawBossSkillLaser | 0xc0 | 2×drawLaser (haz + núcleo, insets ±0xa/0x7d) | drawEffectObject (0x6788c) |
+| 0x67628 | drawBossCanonBeam | 0x94 | segmentos verticales por rec[0x24] (0/1/2) | drawEffectObject (0x67894) |
+| 0x676bc | drawBossMardukBeam | 0xb0 | clon de drawYellowFocusBeam (4 casos) | drawEffectObject (0x6789c) |
+
+TODA la familia cuelga del dispatcher drawEffectObject (§8) — sin otros
+callers en .text (verificado).
+
+### 12.2 Detalle por función (quirks)
+
+- **drawRedRushBeam(img, flags)**: x = *(*(0x79210)), y = *(*(0x79214))
+  — posiciones en globals YA en pantalla (sin cámara). `flags&1` →
+  GRP_SetFlipType(3) (0x692a0). GRP_DrawImageEX(img, x, y, α=7, 4, 1)
+  (0x69736). Quirk: α siempre 7 (máx), flip solo con bit0.
+- **drawYellowFocusBeam(rec, img)**: idx = (s8)rec[5]; x = rec[0xc] +
+  (s8)data[idx*2] * 0x3c − camX; y = rec[0x10] + (s8)data[idx*2+1] *
+  0x3c − camY; data = *(0x79490) (pares s8; HIPÓTESIS anotada: tabla de
+  offsets por unidad/objeto — contenido a verificar al portear);
+  cámara: *(0x79468)/(*(0x7946c)) doble-deref. Switch rec[0x24] (&3,
+  via 0x6e990 case-uqi): (0) h=0x60 w=0x52 α=0xff; (1) +6, h=6, w=0x12,
+  α=0xff; (2) +0x25, h=0x5a, w=0xca, α=0xff; (3) +0x25, idem α=0x7d;
+  (>3) todo 0. GRP_SetAlpha(α) → GRP_DrawImage(img, x, y, 7, 1)
+  (0x6964a) → loop: GRP_SetAlpha + GRP_DrawSubImage (0x69618) por
+  segmento (y decrece 1 por iter, args de pila 1,0,0,1,1).
+- **drawLaser(color, x0, y0, x1, y1, color2, color3)**: GRP_SetColor;
+  dx=|x1-x0|, dy=|y1-y0|; step = 1 | signo (subs/asrs/eors = abs);
+  si dx>dy: barrido horizontal x0→x1 (paso step): en cada tile,
+  **decideRunByRandomRate 0x6bb80** (0x54 B) decide variante:
+  true → GRP_DrawSubImageEX (0x69668) w=3 h=0x10 grosor 1 α=7;
+  false → GRP_DrawSubImage w=2 h=4 (quirk: variante ALEATORIA por
+  tile — parpadeo del láser); si dy>=dx: barrido vertical análogo
+  (w=4/h=0x10 α=7 vs w=0xc/h=1). Cierre: GRP_SetAlpha(0x64) (¡deja
+  α=100!), GRP_SetColor(color2), GL_DrawLine 0x69368(x0,y0,x1,y1)
+  — la línea GL va ENCIMA de los tiles. Quirk: NO restaura α.
+- **drawLaserEffect(x, tipo)**: ancla 0x79eb4; r4 = *(0x79200) (struct
+  de estado/color, HIPÓTESIS: config del laser actual); blanco
+  0xffffff; r7 = 0xffff0000. Switch tipo (0..3, >3 default; 0x6e990):
+  cada caso = 2..4 drawLaser con params FIJOS: longitudes 0x3c/0x32,
+  0x1e/0x69, 0xdc, 0x122 (=0x91<<1), 0x10e (=0x87<<1), 0x6e; colores
+  desde *(r4)/r4-fields y constantes; [sp+8] = 0xffff0000 (casos 0-3)
+  o 0xffffff (default). Sin globals de cámara: coordenadas absolutas.
+- **drawBossSkillLaser(rec, ?)**: coords = rec[0xc]/rec[0x10] − cámara
+  (0x79468/0x7946c) + rec[0x1c]/rec[0x20]; dos drawLaser: haz exterior
+  (inset −0x7d/−0xa en y) y núcleo (+0xa), colores 0xffffff (r4) y
+  0xffff (r5).
+- **drawBossCanonBeam(rec, img)**: x/y como YellowFocus (cámara
+  0x79468/0x7946c); switch rec[0x24] EXACTO (no &3): 0 → y+=0xf,
+  h=0x60, w=0x52; 1 ó 2 → y+=6, h=6, w=0x12; otro → 0. Mismo patrón
+  DrawImage + loop de segmentos.
+- **drawBossMardukBeam(rec, img)**: CLON 1:1 de drawYellowFocusBeam
+  (mismos 4 casos por rec[0x24]&3 vía 0x6e990 y params 0x60/0x52,
+  6/0x12, 0x5a/0xca α0xff/0x7d; caso >3 → todo 0 en 0x6770e; cámara
+  0x79468/0x7946c). Duplicación de código del original — el port puede
+  factorizar PERO debe documentarse la duplicación.
+
+### 12.3 Globals/slots usados por la familia (todos verificados por literal+pc)
+
+| Slot | Uso |
+|---|---|
+| 0x79468 / 0x7946c | cámara x/y (doble-deref: *(ptr)) — usada por 5 de 7 |
+| 0x79490 | *(ptr) a pares s8 de offsets (YellowFocus; HIPÓTESIS tabla por unidad) |
+| 0x79210 / 0x79214 | *(ptr) a x/y en pantalla del red-rush |
+| 0x79200 | *(ptr) a struct de estado del laser (drawLaserEffect; HIPÓTESIS) |
+| 0x79eb4 | ancla común de la familia (drawLaserEffect; los demás usan literales directos con pc) |

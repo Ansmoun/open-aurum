@@ -1739,3 +1739,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 > CORRECCIÓN: la "2ª GOT ancla 0x18eb4" de §8 no existe (escaneo global de
 > anclas, 1442 fns); todo resuelve desde 0x79eb4. Ver
 > docs/fase0_efectos_particulas.md §11.
+
+> REV. BRAVO 2026-12-15 (tarde 3, [C04], U-F0.10): familia laser/beam
+> 0x67158..0x6776c (7 fns dynsym-nombradas) trazada 1:1 — filas de matriz
+> solicitadas (drawRedRushBeam, drawYellowFocusBeam, drawLaser,
+> drawLaserEffect, drawBossSkillLaser, drawBossCanonBeam,
+> drawBossMardukBeam). Callers: todas cuelgan de drawEffectObject 0x6776c.
+> Quirks: tiles de láser con variante aleatoria (0x6bb80), drawLaser deja
+> α=100 sin restaurar. Ver docs/fase0_efectos_particulas.md §12.

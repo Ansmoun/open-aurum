@@ -3648,7 +3648,13 @@ push (make all 0 warnings + goldens python).
   timer < 0 NO se ejecuta. getDropItem 0x4e7f8 queda como hook. Golden
   droptick_test 48 seeds.
 
-Pendiente del cluster war/drops: getDropItem 0x4e7f8 (§16.1, sin port),
-handleLootDropItem 0x4e9b0 (§17, ENTENDIDO sin port). Sin portear sin
-re-analisis: checkWearItem 0x2b888 (§4.1, jumptable ambiguo),
-updateDrawWar ya resuelto.
+- u291 `1e8096b`: getDropItem 0x4e7f8 PORTADA (drop.c drop_get_item +
+  DropGetEnv, slots GOT verificados word-a-word en ELF). CORRECCIONES
+  §16.1: gate solo id==-1; putItemToInven(id,1,(s8)rec[0x10]); myGEM
+  llena consume el drop sin dar gema; getWeaponItemType==-1 consume sin
+  copia; mod del ret 3/4 sobre rec[+0x18] % 0xdc. Golden dropget_test
+  13 escenarios. Clúster de drops completo (set/valid/clear/tick/get).
+
+Pendiente del cluster war/drops: handleLootDropItem 0x4e9b0 (§17,
+ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
+(§4.1, jumptable ambiguo), updateDrawWar ya resuelto (u289).

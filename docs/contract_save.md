@@ -441,3 +441,71 @@ freeItemIconImgs (u195).
 Globals nuevas: 0x11c608 (array 9 punteros de emoticon), 0x10675c
 (buffer scratch del sprintf de rutas). 0x10670c ampliada (escritor
 freeEmoticonImgs).
+
+### drawEmoticon (0x599bc..0x59a62, 53 hw) — dibuja el emoticon activo de una unidad — u234 (CERRADO trazado 1:1, sin port)
+
+`void drawEmoticon(int id /*r0*/, int x /*r1*/, int y /*r2*/)`
+(capstone completo 0x599bc..0x59a62; pool 0x59a64..0x59a72). Sin símbolo
+.dynsym propio; nombre por rol (setEmoticionType 0x5aeac escribe el id en
+unit[+0xc8] y drawUnitEffect lo consume).
+
+**Guardas** (@0x599c8..0x599da):
+1. `adds r2, r0, #1; beq return` @0x599c8 — id == -1 → return. QUIRK:
+   guard REDUNDANTE — cualquier negativo ya lo atrapa el guard uhi de
+   abajo (solo -1 pasa por aquí; se documenta como está en el binario).
+2. `img = m_stMachineInfo[id]` (`ldr r3 = 0x204ea + pc 0x599ca → ancla
+   GOT 0x79eb4`; offset @0x59a68 = 0xfffffd7c → slot 0x79e30 → base
+   0x1e88f8 = **m_stMachineInfo** (.dynsym #2176, 176 B, .bss); luego
+   `ldr r2, [base + 4*id]`) — img == 0 → return.
+   **CORRECCIÓN u234 sobre u233**: el array que consume drawEmoticon NO
+   es emoticonImg 0x11c608 (cargado por loadEmoticonImgs §9) sino
+   m_stMachineInfo[0..8] (primeros 36 B del struct, 9 punteros a
+   imagen). HIPÓTESIS pendiente (verificar): o hay dos juegos de
+   imágenes de emoticon (loadEmoticonImgs alimenta otro consumidor) o
+   m_stMachineInfo[0..8] se rellena copiando emoticonImg / con otra
+   carga. Escritor de m_stMachineInfo[0..8] sin identificar; candidatos:
+   init que lo pone a 0 con memset(...,0xb0) @0x6b3d6 y los dos callers
+   de getMachineInfoP 0x6b3ac (bl @0x6b3c4 y @0x6b514, zona de
+   serialización 0x6b3xx).
+3. `(u32)id > 8 → return` (bhi @0x599da) — ids válidos 0..8.
+
+**Dispatch** (@0x599dc): `bl case_uqi 0x6e990` con r0 = id — helper de
+salto por tabla de BYTES inline en lr (lee `table[id]` con
+table = 0x599e0 y salta a `0x599e0 + 2*table[id]`). Tabla de bytes
+@0x599e0 = {05,05,1c,2c,2c,0d,1c,1c,2c} → casos:
+- ids 0,1 → caso A @0x599ea
+- id 5 → caso B @0x599fa
+- ids 2,6,7 → caso C @0x59a18
+- ids 3,4,8 → caso D @0x59a38
+
+**Caso A (ids 0,1) — sprite completo**: `GRP_DrawImage 0x6964a(img, x,
+y, [sp]=0)` @0x599f4; return.
+
+**Casos B/C/D — frame del atlas animado**: todos terminan en la cola
+común @0x59a4c: `GRP_DrawSubImage 0x69618(x, y, 0x11, 0xf, [sp]=img,
+[sp+4]=sx, [sp+8..0x10]=0)` @0x59a5c — caja de destino 17×15, sy = 0;
+la celda fuente se elige con el contador GLOBAL de frames
+g = *(0x1ea100) (via slot 0x79250; contract_hud §/globals.md: updateGame2
+lo incrementa, envuelve en 0xf4240):
+- caso B (id 5) @0x599fa: `sx = 17 * ((g % 15) / 5)` — idivmod 0x6ea94
+  (resto r1) + __divsi3 0x6e9b8; animación de 3 frames a 5 ticks.
+- caso C (ids 2,6,7) @0x59a18: `sx = 17 * g` — QUIRK: SIN módulo; sx
+  crece sin cota con el contador global (17*1.000.000 desborda el
+  atlas). HIPÓTESIS (verificar A/B visual): bug del original o celda
+  fuente fuera de rango recortada por el renderer; no inferir corrección.
+- caso D (ids 3,4,8) @0x59a38: `sx = 17 * (g % 3)` — idivmod; animación
+  de 3 frames a 1 tick.
+
+**Caller ÚNICO (blsweep)**: drawUnitEffect 0x5b464 (PORTADA, rayapp.c)
+`bl @0x5b7e6` — al final de su cola: guard `unit[+0xc8] == 0xff → skip`
+(ldrb @0x5b7ba + cmp @0x5b7c0); args `r0 = (s8)unit[+0xc8]` (el id
+escrito por setEmoticionType 0x5aeac), `r1 = x_arg - 9`,
+`r2 = y_arg - 0x41 + *(0x1066b0)/2` (división ENTERA CON SIGNO por 2 con
+fixup ARM 0x80000003 @0x5b7d2..0x5b7e2; 0x1066b0 via pool 0xfffff39c
+desde ancla r6 = 0x79eb0 → slot 0x7924c).
+
+Globals: 0x1e88f8 m_stMachineInfo (NUEVA lectura: primer campo img[9]);
+0x1ea100 (contador de frames global, lector drawEmoticon); 0x1066b0
+(lector drawUnitEffect, offset vertical del emoticon). CORRECCIÓN en
+globals.md: 0x11c608 emoticonImg queda SIN consumidor identificado
+(u233 decía que drawEmoticon la consumía — falso, ver arriba).

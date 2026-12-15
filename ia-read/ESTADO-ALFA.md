@@ -604,8 +604,27 @@ sin conflicto de contenido). Unidades cerradas:
   0x599bc (EMOTICONES 1).
   SUBSISTEMAS: EMOTICONES 3 -> 1, TOTAL FALTANTE 100 -> 98.
 
-Siguiente: ITEMS 2 (drawItemSimpleInfo 0x2e0ec 1150 hw, drawProcessItem
-0x39e24 1222 hw — grandes); INPUT/LOOP 12; QUICKSLOTS 10 (pequeños).
+- u234 drawEmoticon 0x599bc — contract_save §9, CERRADO 1:1. Último
+  FALTANTE de EMOTICONES (subsistema 6/6 cubierto). Firma (id, x, y);
+  guardas id==-1 (redundante), img==0, (u32)id>8; dispatch case_uqi
+  0x6e990 (tabla de bytes inline @0x599e0): ids 0,1 → GRP_DrawImage
+  completo; ids 2..8 → GRP_DrawSubImage 17×15 con sx elegido por el
+  contador global de frames *(0x1ea100): 17*((g%15)/5) id 5, 17*(g%3)
+  ids 3,4,8 y QUIRK 17*g SIN módulo ids 2,6,7 (sx sin cota — HIPÓTESIS
+  bug del original, no corregir sin A/B). Caller ÚNICO drawUnitEffect
+  0x5b464 bl @0x5b7e6 (id = (s8)unit[+0xc8] escrito por
+  setEmoticionType 0x5aeac; y -= 0x41 + *(0x1066b0)/2 con signo).
+  CORRECCIÓN sobre u233: el array consumido es m_stMachineInfo[0..8]
+  (0x1e88f8, slot 0x79e30; 176 B, init memset 0xb0 @0x6b3d6, getter
+  getMachineInfoP 0x6b3ac), NO emoticonImg 0x11c608 — globals.md
+  corregida; escritor de m_stMachineInfo[0..8] pendiente (candidatos
+  0x6b3c0/0x6b510). Pendientes anotados en contract_save §9.
+  SUBSISTEMAS: EMOTICONES 1 -> 0, TOTAL FALTANTE 98 -> 97.
+
+Siguiente: TEXTO 7 (drawChars 0x61eb8, specialFont 0x61ea0,
+getDecimalNumber 0x6bcae, drawCharString 0x624c4, calculTextImage
+0x623c4, writeDataNumberToString 0x4961c, writeDataString 0x49c9c),
+MASCOTAS 2, BOOT 2, QUICKSLOTS 10 (pequeños); ITEMS 2 grandes al final.
 
 ---
 

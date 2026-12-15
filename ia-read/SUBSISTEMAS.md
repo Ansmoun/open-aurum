@@ -42,7 +42,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
 | AUDIO/VIBRACION | 25 | 11 | 5 | 0 | 0 |
 | TEXTO/FUENTE | 17 | 9 | 7 | 0 | 0 |
-| EMOTICONES | 6 | 3 | 1 | 0 | 0 |
+| EMOTICONES | 6 | 3 | 0 | 1 | 0 |
 | MASCOTAS (PET) | 3 | 1 | 2 | 0 | 0 |
 | DUNGEONS ESPECIALES | 8 | 2 | 6 | 0 | 0 |
 | CARGA/GESTION IMAGENES | 5 | 3 | 2 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **98** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **97** | **299** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1078,7 +1078,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x4a68c | 0x5a68c | `clearAllDialogEmoticon` | PORTADA | dialog.c, dialog.h, rayapp.c |
-| 0x599bc | 0x699bc | `drawEmoticon` | FALTANTE | — |
+| 0x599bc | 0x699bc | `drawEmoticon` | ENTENDIDO | contract_save §9 (u234: dibuja m_stMachineInfo[id] (0x1e88f8, NO emoticonImg 0x11c608 — corrección sobre u233) con guardas id==-1/img==0/id>8; dispatch case_uqi 0x6e990 tabla bytes @0x599e0 → 4 casos: ids 0,1 GRP_DrawImage completo; ids 2..8 GRP_DrawSubImage 17×15 con sx = 17*g / 17*((g%15)/5) / 17*(g%3) según id, g = contador de frames *(0x1ea100) — QUIRK ids 2,6,7: sx = 17*g sin módulo; caller ÚNICO drawUnitEffect 0x5b464 bl @0x5b7e6 con id=(s8)unit[+0xc8] de setEmoticionType) |
 | 0x60548 | 0x70548 | `freeEmoticonImgs` | ENTENDIDO | contract_save §9 (u233: libera los 9 slots de 0x11c608 con GL_DestroyTexture 0x6cc84 + NULL y resetea g_nFreeMemory 0x10670c = 0 (quirk u195); caller ÚNICO freeItemIconImgs bl @0x606c2) |
 | 0x60504 | 0x70504 | `loadEmoticonImgs` | ENTENDIDO | contract_save §9 (u233: carga perezosa de 9 emoticons sobre 0x11c608 via slot 0x79c30 — sprintf(buf 0x10675c, "res/img/emot/emot_%d.png" @0x77379, i) + createImage 0x60280 si el slot está vacío; caller ÚNICO loadItemIconImgs bl @0x606aa) |
 | 0x24e74 | 0x34e74 | `questEmoticonCheck` | PORTADA | event.c, quest.c, quest.h … |

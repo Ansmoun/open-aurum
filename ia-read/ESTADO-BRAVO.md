@@ -465,3 +465,4 @@ Verificación del rebase (números):
   con callers catalogados. Carril C04 cerrado por ambos lados.
   §36.52 + INDEX rev. 84.
 - **U-F0.94**: familia beam/laser núcleo insn-a-insn (§36.53 + INDEX rev. 85): drawRedRushBeam 0x67159 (wrapper GRP_DrawImageEX(rec, CX, CY, 4, [7,1]), CX/CY 0x1EC188/0x1EC184) y drawYellowFocusBeam 0x67191 (dir via tabla 0x7D8C0 bytes (dx,dy), paso 0x3c, cámara g_nCameraX/Y 0x131008/0x131004, jt frame 0..3 con (off,α,h,w) exactos, cuerpo + h franjas 1 px). Ambas exports dynsym puras sin BL callers → API externa; apodos §12 retirados.
+- **U-F0.95**: drawLaser 0x67261 insn-a-insn (§36.54 + rev. 86): Bresenham de tiles con __divsi3 0x6e9b8 (carrera horizontal 1×0x10 / vertical 0x10×1 según extents), variante por-haz decideRunByRandomRate(100), cierre GRP_SetAlpha(100)+SetColor+GRP_DrawLine 0x69369 (el haz es la línea, tiles=ribete).

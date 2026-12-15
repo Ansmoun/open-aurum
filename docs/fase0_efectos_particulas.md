@@ -5157,3 +5157,35 @@ nombres dynsym canónicos y globals de cámara CX/CY/g_nCameraX/Y
 resueltos; sin contradicciones (el §12 ya anotaba la duplicación
 YellowFocus/Marduk — queda pendiente trazado fino de
 drawBossMardukBeam 0x676bd).
+
+### §36.54 — U-F0.95 [C04] (2026-12-15, B-F1, rev. 86): drawLaser 0x67261 insn-a-insn — Bresenham de tiles
+
+Método: disasm capstone 0x67260 (0x17c B, dynsym); resolución del helper
+0x6e9b8 = **__divsi3** (dynsym, STT_FUNC).
+
+**drawLaser 0x67261 (img=r0, x1=r1, y1=r2, x2=r3, y2=[sp], lineColor=
+[sp+4], tileColor=[sp+8])**:
+1. Extents: xext = |x1−x2| (r5), yext = |y1−y2| (r4), dir = ±1
+   ([sp+0x24], signo de y2−y1).
+2. `GRP_SetColor(tileColor)` @0x6728c (wrapper 0x69228; color de los
+   tiles del haz).
+3. Tiles Bresenham: si xext > yext → carrera horizontal de tiles
+   VERTICALES (w=1, h=0x10): k = 0..xext−1, x = x1+k, y = y1 +
+   dir*(acc/yext) con acc += yext por iteración (división __divsi3 vía
+   blx 0x6e9b8). Si no → carrera vertical de tiles HORIZONTALES
+   (w=0x10, h=1): y = y1+dir·k, x = x1 + acc/xext.
+   Variante de tile elegida UNA vez por haz con
+   `decideRunByRandomRate(100)` 0x6bb80 (dynsym): true →
+   GRP_DrawSubImageEX 0x69669 (tiles 0x10, stack [img, 0, 3, 7, 1] /
+   [img, 0, 4, 7, 1]); false → GRP_DrawSubImage 0x69619 (tiles 0xc,
+   stack [img, 1/2, 4, 1, 1]) — dos variantes de sprite por orientación.
+   (§12 ya anotaba "tiles aleatorios vía decideRunByRandomRate": aquí
+   queda preciso — la tirada es por-haz, no por-tile.)
+4. Cierre @0x673c0: `GRP_SetAlpha(100)` — el "deja α=100" de §12 es el
+   ESTADO FINAL tras dibujar (restaura α fija 100 antes de la línea);
+   `GRP_SetColor(lineColor)`; `GRP_DrawLine(x1, y1, x2, y2)` 0x69369
+   (dynsym, 8 B) — el núcleo del haz es la línea, los tiles son el
+   ribete.
+
+Coherencia: sin contradicciones con §12/§36.53; callers pendientes en
+drawLaserEffect 0x673dd (siguiente unidad).

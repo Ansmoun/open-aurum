@@ -860,3 +860,13 @@ EOF
   (off, α, h, w) exactos; cuerpo GRP_DrawImage + h franjas de 1 px vía
   GRP_DrawSubImage). Ambas exports dynsym puras (0 BL callers en
   .text): nombres canónicos, apodos §12 retirados.
+
+## Rev. 86 (2026-12-15, B-F1) — U-F0.95: drawLaser insn-a-insn
+
+- U-F0.95 (BRAVO): §36.54 — drawLaser 0x67261 (img,x1,y1,x2,y2,
+  lineColor,tileColor): tiles Bresenham (helper __divsi3 0x6e9b8 vía
+  blx) — carrera horizontal de tiles 1×0x10 o vertical de 0x10×1
+  según extents; variante de sprite por-haz vía
+  decideRunByRandomRate(100) (GRP_DrawSubImageEX vs GRP_DrawSubImage,
+  tiles 0x10 vs 0xc); cierre GRP_SetAlpha(100) + SetColor(lineColor) +
+  GRP_DrawLine 0x69369 (el haz real es la línea; tiles = ribete).

@@ -3599,3 +3599,55 @@ sin deuda para el port" era EQUIVOCADA: word0 de 0xd9a66/0xd9ed4/
 escritos por GL_SetCurrentBuffer @0x6e1fe/@0x6e206 e initScreenSize
 0x1b1f5); los skills que leen esas direcciones leen el TAMAÑO DE
 PANTALLA. Los "blobs" = pools de globals del engine en .data.
+
+## 36.17 Profundizado [C04] (2026-12-15, tarde, BRAVO, rev. 49) — U-F0.59: censo COMPLETO de accesos al clúster de dimensiones (método: escaneo por función, ancla verificada = 0x79EB4)
+
+Escaneo de todo .text función a función (emparejamiento ldr-literal +
+add rX,pc con PC = addr+4 SIN alinear, ancla verificada 0x79EB4;
+solo accesos [ancla + offset] con offset en −0xCC0..−0xCA0):
+
+### 36.17.1 VPW 0xd9ed4 / VPH 0xda8ac (viewport) — 7 lectores c/u
+
+GL_GraphicInit, GL_SetClip, GL_SetCurrentBuffer (caso pantalla),
+initScreenSize (escritor), y los 3 handlers de touch: pressTouchEvent
+0x23105, dragTouchEvent 0x23205, releaseTouchEvent 0x2318d (mapean
+coordenadas de touch al viewport). g0x79C04→0x7d434, g0x79C08→
+0x11c414, g0x79C0C→0x11c404: mismo grupo (clip rect / límites de
+touch; initScreenSize escribe 1 en 0x11c404).
+
+### 36.17.2 BUFW 0xd9a66 / BUFH 0x7d80c (buffer actual) — LANE EFECTOS
+
+- **GRP_BufferEffectUsingImage 0x69995** (2 lecturas @0x69b56/0x69ca6)
+  y **GRP_DrawBufferAlpha 0x6a731** (@0x6a854): el subsistema de
+  efectos de buffer lee el ANCHO del buffer → efectos posicionados por
+  dimensiones de buffer, NO usa FBO (coherente con §36.15.2).
+- **drawLaserEffect 0x673dd**: bufw ×3 (0x67456/0x674ac/0x67514) +
+  bufh @0x673ec — el láser se estira a lo ancho del buffer.
+- GL_DrawLine 0x6cee9, GL_DrawRect 0x6cf95, GL_FillRect 0x6d085,
+  GL_DrawShadowImage 0x6e021, GL_DrawSubImage 0x6da81,
+  GL_DrawSubImageEX 0x6dd01 (recorte/clipping por buffer),
+  GL_SetClip 0x6cce9, GL_GraphicInit, GL_SetCurrentBuffer.
+- ~55 funciones de UI/draw/touch (drawCutScene ×3, drawDialog,
+  drawMap, gamePlayingPaint ×2, updateCamera, updateGolemCanonPos
+  0x57269 — golem/cañón posicionado por pantalla, loadMap,
+  createDetailMiniMap, forja, menús, pads...). Lista completa en el
+  censo de esta sesión (transcript); resumen: bufw 70 lectores,
+  bufh 58.
+
+### 36.17.3 MITADW .bss 0x11c400 / MITADH .bss 0x11c3f9 — el centro de la UI
+
+~70 lectores cada uno (escritores: GL_SetCurrentBuffer @0x6e208/0x6e210
+e initScreenSize @0x1b2b2/0x1b2c0): TODA la UI se centra con las
+mitades del buffer (drawMiniMap, drawHeroInfo ×3, drawDetailMiniMap2,
+popups de craft/sell/buy/delete, changeInGameMenu ×5,
+setGameStatusGameMenu ×5, touch de menús...). Son el equivalente a
+"screenW/2, screenH/2" del engine.
+
+### 36.17.4 Implicación para el port
+
+El clúster de dimensiones es UNA unidad del port: 6 globals (bufw
+0xd9a66, bufh 0x7d80c, vpw 0xd9ed4, vph 0xda8ac, mitadw 0x11c400,
+mitadh 0x11c3f9) + 3 auxiliares de clip/touch (0x7d434, 0x11c414,
+0x11c404), escritores initScreenSize/GL_SetCurrentBuffer, lectores
+GL + touch + UI + efectos. El port debe replicar exactamente esta
+indirección GOT→global (los efectos y la UI dependen de ella).

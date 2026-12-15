@@ -329,3 +329,13 @@ EOF
   w_real/w_pow2 y h_real/h_pow2, +0x14/+0x18 w/h reales — CIERRA la
   HIPÓTESIS de §24.3 (las dos vistas del struct). glTexImage2D por
   bpp (4/8/1). — §25.
+
+## Rev. 2026-12-15 (tarde 16, [C04]) — U-F0.24: censo sin-nombre + familia JNI de imágenes
+
+- U-F0.24 (BRAVO): censo CERRADO — en el carril sólo quedan sin nombre
+  real drawEffectObject 0x6776c, pow2 0x6c794 (trazado: bit-smear
+  clásico) y 28 glue GLES 0x1acc8..0x1af20 (identificados por
+  constantes/firma). Nombres REALES resueltos: JNI_CreateImage
+  0x1b490 (la carga de assets va por JNI), JNI_CreateSubImage
+  0x1b53c, JNI_CreateSubImageByImage 0x1b600, JNI_CreateDataImage
+  0x1b698, clearLocalBitmap 0x1b460. — §26.

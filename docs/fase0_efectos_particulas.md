@@ -1846,7 +1846,7 @@ en este submit.
 | ELF | fn (dynsym) | bytes | rol 1:1 |
 |---|---|---|---|
 | 0x60280 | createImage | 8 | wrapper → GL_CreateTexture(out, filename) |
-| 0x6ca80 | GL_CreateTexture | 20 (0x14) | carga el fichero (glue 0x1b490) → GL_MakeTexture |
+| 0x6ca80 | GL_CreateTexture | 20 (0x14) | carga el fichero vía JNI_CreateImage 0x1b490 (§26.3) → GL_MakeTexture |
 | 0x6c8a8 | GL_MakeTexture | 472 (0x1d8) | decodifica + sube la textura (25.3) |
 | 0x6c794 | (SIN NOMBRE dynsym) | ? | pow2-siguiente (usado sobre w y h de la cabecera) |
 
@@ -1896,3 +1896,48 @@ reales). El carril EFECTOS/PARTÍCULAS tiene la cadena de vida y la
 cadena de dibujo completas con layouts resueltos. Siguiente: censo de
 FALTANTES "sin nombre" con lookup dynsym corregido (cierre del
 inventario del carril).
+
+## 26. Profundizado [C04] (2026-12-15, BRAVO, rev. 21) — U-F0.24: censo de "sin nombre" del carril + familia JNI de imágenes
+
+### 26.1 Helper pow2 0x6c794 (28 B, SIN NOMBRE dynsym) — trazado completo
+
+`pow2(x)`: `x−1`; OR en cascada >>1, >>2, >>4, >>8, >>16; `+1` →
+siguiente potencia de 2 ≥ x. Clásico bit-smear. Usado sobre w y h de
+la cabecera en GL_MakeTexture (§25.3.2).
+
+### 26.2 Censo final de funciones SIN NOMBRE del carril
+
+Con el lookup dynsym corregido (st_value & ~1):
+- **0x6776c drawEffectObject** (dispatcher §20) — sin nombre real.
+- **0x6c794 pow2** (§26.1) — sin nombre real.
+- **28 glue ARM 0x1acc8..0x1af20** — sin nombre real; identificados
+  por constantes GLES/función (malloc 0x1acb0, memset 0x1ad10,
+  memcpy 0x1ad04, log/abort 0x1acc8, free 0x1acec/0x1ad34, glGenTextures
+  0x1ae18, glBindTexture 0x1ae24, glTexParameteri 0x1ae30,
+  glPixelStorei 0x1ae3c, glTexImage2D 0x1ae48, glEnable/glDisable
+  0x1ae6c/0x1ae84, glColor4f 0x1ae90, glVertex/TexPointer-family
+  0x1ae9c/0x1aea8/0x1aecc/0x1aee4, glDrawArrays 0x1aeb4, 0x1aed8/
+  0x1aefc/0x1af08/0x1af14/0x1af20 — HIPÓTESIS de nombre por firma,
+  constantes verificadas).
+
+### 26.3 Familia JNI de imágenes — NOMBRES REALES resueltos
+
+| ELF | fn (dynsym) | bytes | rol |
+|---|---|---|---|
+| 0x1b490 | JNI_CreateImage | 172 | carga fichero → datos (lo usa GL_CreateTexture §25.1: la carga pasa por JNI/assets) |
+| 0x1b53c | JNI_CreateSubImage | 196 | (usado por GL_CreateTexture variante 0x6ca94) |
+| 0x1b600 | JNI_CreateSubImageByImage | 152 | (variante 0x6cab4) |
+| 0x1b698 | JNI_CreateDataImage | 176 | (variante 0x6cb04) |
+| 0x1b460 | clearLocalBitmap | 48 | free del fichero (llamado por GL_MakeTexture §25.3.6) |
+
+CORRECCIÓN §25.1: la "carga de fichero (glue 0x1b490)" es
+JNI_CreateImage — la lectura de assets es vía JNI (Java), no nativa.
+Las 4 variantes JNI_* convergen todas en GL_MakeTexture 0x6c8a8.
+
+### 26.4 Estado del inventario del carril tras U-F0.24
+
+Censo CERRADO: en el carril EFECTOS/PARTÍCULAS sólo quedan sin nombre
+real drawEffectObject, el helper pow2 y los 28 glue GLES (todos con
+identificación por firma/constantes). Todo lo demás tiene nombre
+dynsym verificado. El carril queda listo para el documento-maestro
+cuando el PIPELINE abra la puerta del port.

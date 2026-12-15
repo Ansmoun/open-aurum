@@ -151,3 +151,10 @@ Verificación del rebase (números):
   createImage/GL_CreateTexture/GL_MakeTexture trazados. — §25.
 - Siguiente: censo de FALTANTES "sin nombre" con lookup dynsym
   corregido (cierre del inventario del carril).
+- **U-F0.24**: censo sin-nombre del carril CERRADO (sólo drawEffectObject,
+  pow2 0x6c794 y 28 glue GLES); familia JNI de imágenes con nombres
+  reales (JNI_CreateImage/SubImage/SubImageByImage/DataImage,
+  clearLocalBitmap). — §26.
+- Siguiente: (carril al día) propuestos propios: drawUnitEffect
+  0x5b464 (consumidor stun) o verificación fina de §12 con las
+  resoluciones nuevas (SCRHEIGHT/CX/CY + capa GL).

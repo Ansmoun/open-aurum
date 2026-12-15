@@ -1783,3 +1783,18 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 > partículas = *(0x79db4) m_cParticleEffectImage. IMPACTO pipeline: los
 > FALTANTES "sin nombre" deben re-censarse con el lookup corregido.
 > docs/fase0_efectos_particulas.md §16.
+>
+> REV. BRAVO 2026-12-15 (tarde 7-18, [C04], U-F0.15..U-F0.26): carril
+> EFECTOS/PARTÍCULAS COMPLETO (fase 0, §1-§28 del documento-maestro):
+> initParticleEffectObject + pool m_stParticleObject 39168 B (§17);
+> familia vida de partículas CERRADA (§18); familia screen-effect con
+> m_stScreenEffect 24 B (§19); dispatcher drawEffectObject 0x6776c
+> insn-a-insn + getMiniDirectionOld LUT (§20); capa GRP_/GL_ de render
+> (§21); GL_DrawSubImageEX/GRP_SetAlign (§22); datos SCREEN_EFFECT_* con
+> volcados + createSkillScreenEffect (§23); GL_DrawTextureEX submit GPU
+> (§24); struct imagen 28 B RESUELTO (§25); censo sin-nombre CERRADO +
+> familia JNI de imágenes (§26); consumo stun de drawUnitEffect 0x5b464
+> con censo de consumidores CERRADO (§27); verificación fina:
+> directionResult[18] = 9 pares de dirección y TOTAL_FRAME_DATA = α
+> inicial/fijo RESUELTAS (§28). Fase 0 del carril lista para el
+> documento-maestro del PIPELINE (puerta del port, [C04]).

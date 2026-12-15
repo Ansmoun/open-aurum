@@ -4,7 +4,13 @@ Fase 0 (metodologia del admin 2026-12-12), subsistema
 **EFECTOS/PARTICULAS** (30 funciones, 5 PORTADAS / 25 FALTANTE), carril
 B2 (BRAVO). Mismo metodo y convencion que `docs/fase0_menu_ingame.md`.
 
-- Fecha: 2026-12-13 · Autor: BRAVO · Rama `agent/bravo`
+- Fecha: 2026-12-13 (base) · actualizado 2026-12-15 hasta rev. 23
+  (§1-§28) · Autor: BRAVO · Rama `agent/bravo`
+- Índice cronológico de unidades U-F0.x: `docs/fase0_INDEX.md`.
+- Estado: fase 0 del carril EFECTOS/PARTÍCULAS COMPLETA — 25/25
+  FALTANTE verificadas + clúster ampliado trazado (dynsym con nombre,
+  slots GOT, consumers census cerrado §27.4, hipótesis §28.4 sin
+  bloqueantes). Listo para el documento-maestro del PIPELINE ([C04]).
 - Verificacion: `python3 tools/fase0_verify.py <25 nombres>` (25/25 OK),
   contraste 1:1 con `extracted/pdc/*.c`.
 - ESTADO DEL PORT (u83/u84, 2026-12-14): portadas 13/25 — familia de

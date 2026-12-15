@@ -731,8 +731,68 @@ la key global *(int*)0x1066f4 (slot 0x79258). DATOS CLAVE (cruce con u204):
   (size 0x340) — mismo patrón de despacho UI que drawMapBox/drawMapBoard
   (u206); dispatcher FALTANTE (ver §8, cerrado en u206).
 
+### 7.14 fieldKeyPressed 0x4f5b8 + clearMyField 0x58cd8 + closeRectBetweenRect 0x6ba94 + drawGameUIMapBox 0x61a98 (u209, 2026-12-15 sesión 2)
+
+- **fieldKeyPressed 0x4f5b8..0x4f732** (r0 = tecla k, r6 = retorno de
+  gate): `isAlert 0x4b30c` @0x4f5bc != 0 → return. Unit = *(0x11181c)
+  (slot 0x79318); si (s8)*(u8*)(unit+0x96) == 0xb → return (estado que
+  bloquea input). Casos (k):
+  - **k == 0x30** → @0x4f5e4: `useSlot 0x4f450((u8)*(u8*)0x10ea60 << 26
+    | 0x02000000)` — byte 0x10ea60 (slot 0x796c4) = selección de
+    quickslot; bit 25 = modificador. useSlot NO está portada (ver §8).
+  - **k == 0x2a** → @0x4f632: useSlot(byte << 26 | 0x01000000) (bit 24).
+  - **k == 0x23** → @0x4f642: useSlot(byte << 26 | 0x03000000) (bits
+    25+24).
+  - **k == 0x37** → @0x4f61e: useSlot((s8)((u8)byte << 2 >> 24)) —
+    pasa el campo de 2 bits alto del byte como VALOR (bits 6-7).
+  - **k == 0x39** → @0x4f62e: useSlot(9).
+  - **k == 0x31** → @0x4f5f0: *(u8*)0x10ea60 ^= 1 (toggle).
+  - **k == 0x33** → @0x4f5fe: stop 0x58b48 + stopVib 0x60ca0 +
+    play(0x1b, 0) + setGamePlayStatus(4) + changeInGameMenu 0x2cbb0
+    (0x17, 1) — abrir menú in-game (submenú 0x17).
+  - **k == -0x10** → @0x4f66e: stop + stopVib; si (s16)*(0x110efe)
+    (currentFieldMap, slot 0x79324) == 1 → return (mapa 1 no permite);
+    *(u8*)0x110a39 (slot 0x7938c) = 0xff; setUnitStatus 0x58df0(unit, 0)
+    @0x4f68e; *(u8*)0x110f02 (slot 0x79364) = 0; setGamePlayStatus(4) +
+    changeInGameMenu(0x1c, 1) + play(0x1c, 0).
+  - **k == -0xa** → @0x4f6b0: stop + stopVib + play(0x1c, 0) +
+    setGamePlayStatus(4) + changeInGameMenu(0x14, 1) + setPopupInfo
+    0x2b334(0, -1, "KEY_STR_1898" @0x76102, color 0xfff9d7, [sp]=-1,
+    [sp+4]=4) + *(u8*)0x10ede0 (slot 0x79238) = 0.
+  - **k == -5 o 0x35** → @0x4f652: flag = *(u8*)0x1066ea (slot
+    0x79b00); si 0 → return; flag = 0; `checkAndDo 0x4ea18` @0x4f660;
+    si != 0 → return; si no `warKeyFire 0x4796c` @0x4f66c.
+- **clearMyField 0x58cd8..0x58d1a** (r0 = unit): reset de campos del
+  "my field" del unit: *(u8*)(unit+0x96) = 4 (estado); *(u8*)(unit+0x98)
+  = 0xff; *(u32*)(unit+0xa0) = 0; *(s32*)(unit+0xa4) = -1 (strh -1 en
+  +0xa2, y +0xa0 = 0 32-bit); *(u64*)(unit+0xc0..0xc7) = 0; *(s8*)
+  (unit+0xc8) = -1; *(s16*)(unit+2) = -1; *(u8*)(unit+0xd8) = 0; handle
+  = *(s32*)(unit+0x1dc) (offset word 0xee<<1): si >= 0 →
+  `freeParticleObjectUsingIndex 0x67c10(handle)` @0x58d12; handle = -1.
+  Conexión partículas del unit.
+- **closeRectBetweenRect 0x6ba94..0x6bacd** (r0=x, r1=y, r2=w, r3=h,
+  [sp+0x10]=x2, [sp+0x14]=y2, [sp+0x18]=w2, [sp+0x1c]=h2): test AABB.
+  Si y > y2+h2 o y+h < y2 → return 0 (sin solape vertical); si no:
+  disjoint_h = (x > x2+w2) | (x+w < x2); return (u8)(!disjoint_h) —
+  1 si los rects SE SOLAPAN, 0 si no. (Nombre engañoso: no "cierra"
+  nada, es un test de intersección.)
+- **drawGameUIMapBox 0x61a98..0x61ae2** (r0=x, r1=y, r2=w, r3=h,
+  [sp+0x20]=alpha): GRP_SetColor 0x69228(0x2b2b2b) + GRP_SetAlpha
+  0x69230(alpha) + GRP_FillBox 0x69370(x, y, w, h, 0, 2); luego
+  SetColor(0xc6c6c6) + SetAlpha(alpha) + GRP_DrawBox 0x69468(x+1, y+1,
+  w-2, h-2, 0, 1) — caja de mapa del HUD: fondo oscuro + borde gris.
+- Callers: 0 BL en las cuatro (barrido). HANDLERS de tablas estáticas
+  .rodata {handler+1, size, 0x70012, aux}: fieldKeyPressed @0x6638
+  (size 0x17a), clearMyField @0x57c8 (0x48), drawGameUIMapBox @0x61b8
+  (0x88), closeRectBetweenRect @0x8ac8 (0x3a) — mismo patrón de despacho
+  UI que u206/u208.
+
 ## 8. Pendientes del subsistema mapa
 
+- [u209] `useSlot 0x4f450` (llamada por fieldKeyPressed con masks
+  bit24/25 + quickslot << 26): semántica exacta de sus argumentos y del
+  byte 0x10ea60 (selección de quickslot) — pertenece a QUICKSLOTS,
+  cruzar con su contract cuando se abra.
 - [u208] Origen de la tabla de NOMBRES de mapas *(0x796f8) → 0xbad9f
   (49 B/mapa; primer campo = nombre; 0x31*mapId indexa). Puede venir de
   .rodata con records de 49 B (long. fija) — verificar layout completo.

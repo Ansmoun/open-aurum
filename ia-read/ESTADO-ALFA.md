@@ -177,9 +177,24 @@ sin conflicto de contenido). Unidades cerradas:
   la edición u207). SUBSISTEMAS MAPA faltantes 8 -> 5 (TOTAL FALTANTE
   150 -> 147).
 
-Siguiente: FALTANTES puros por tamaño (MAPA restante 5: checkMoreFieldSpawn,
-clearMyField, closeRectBetweenRect, drawGameUIMapBox, fieldKeyPressed;
-EVENTOS 17; ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10).
+- u209 fieldKeyPressed 0x4f5b8 + clearMyField 0x58cd8 +
+  closeRectBetweenRect 0x6ba94 + drawGameUIMapBox 0x61a98 — contract_map
+  §7.14, CERRADO 1:1: fieldKeyPressed = dispatch de teclas de campo con
+  gates isAlert 0x4b30c y estado 0xb del líder *(0x11181c); quickslots
+  via useSlot 0x4f450 (masks bit24/25 + sel 0x10ea60 << 26; casos 0x30/
+  0x2a/0x23/0x37/0x39/0x31 toggle); menús {0x33→0x17, -0x10→0x1c (no en
+  map 1), -0xa→0x14 + popup KEY_STR_1898}; {-5,0x35} flag 0x1066ea →
+  checkAndDo 0x4ea18 / warKeyFire 0x4796c. clearMyField = reset campos
+  0x96-0xd8 del unit + free de partícula *(unit+0x1dc)
+  (freeParticleObjectUsingIndex 0x67c10, handle=-1). closeRectBetweenRect
+  = test AABB (1 si solapan; nombre engañoso). drawGameUIMapBox = caja
+  HUD 0x2b2b2b + borde 0xc6c6c6 con alpha (GRP_DrawBox 0x69468).
+  0 callers BL: handlers .rodata 0x6638/0x57c8/0x61b8/0x8ac8.
+  Pendiente nuevo §8: useSlot 0x4f450 y byte 0x10ea60 (QUICKSLOTS).
+  SUBSISTEMAS MAPA faltantes 5 -> 1 (TOTAL FALTANTE 147 -> 143).
+
+Siguiente: FALTANTES puros por tamaño (MAPA restante 1: checkMoreFieldSpawn
+0x55204; EVENTOS 17; ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10).
 
 ---
 

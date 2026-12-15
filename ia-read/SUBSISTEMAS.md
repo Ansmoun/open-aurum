@@ -34,7 +34,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 5 | 0 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 1 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **147** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **143** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -724,7 +724,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x261a8 | 0x361a8 | `startEventPlayTime` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
 | 0x2771c | 0x3771c | `updateEventPlayTime` | PORTADA | eventtime.c, eventtime.h |
 
-### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 5, entendidas sin port 11)
+### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 1, entendidas sin port 11)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -738,19 +738,19 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x23728 | 0x33728 | `checkPositionMoveO` | PORTADA | boss.c, combat.c, combat.h … |
 | 0x1b460 | 0x2b460 | `clearLocalBitmap` | ENTENDIDO | contract_map §7.7 (u203: vm=*(0x1062d8) + env=*(0x791ec); vm->vtable[0x10](vm,env,0) preámbulo común JNI + DeleteLocalRef(env,obj) vtable 0x5c @0x1b482; 11 callers BL: 10 checkAndCreate* paperdoll 0x43700..0x44a1c + GL_MakeTexture 0x6ca28) | — |
 | 0x23300 | 0x33300 | `clearMapTile` | ENTENDIDO | contract_map §7.6 (u203: *(s16*)(board+0x515c)=-1 (VV invalidado), free atlas +4/+8 GL_DestroyTexture 0x6cc84, GRP_SetBufferEffect(0,0,0,0,0,0,-1,-1,-1) setter puro 0x69788 (record *(0x79df4), init GRP_Init 0x6995c), *(u32)0x10670c=0 slot 0x79458; callers BL: updateGamePlaying 0x557a0, createFullMap 0x39bba, updateLoad 0x22ca0) | — |
-| 0x58cd8 | 0x68cd8 | `clearMyField` | FALTANTE | — |
-| 0x6ba94 | 0x7ba94 | `closeRectBetweenRect` | FALTANTE | — |
+| 0x58cd8 | 0x68cd8 | `clearMyField` | ENTENDIDO | contract_map §7.14 (u209) |
+| 0x6ba94 | 0x7ba94 | `closeRectBetweenRect` | ENTENDIDO | contract_map §7.14 (u209) |
 | 0x394e0 | 0x494e0 | `createDetailMiniMap` | PORTADA | main.c, minimap.c, minimap.h … |
 | 0x39aa4 | 0x49aa4 | `createFullMap` | PORTADA | main.c, map.c, map.h … |
 | 0x3d30c | 0x4d30c | `drawDetailMiniMap` | PORTADA | main.c, minimap.h, rayapp.c |
 | 0x3d4f8 | 0x4d4f8 | `drawDetailMiniMap2` | PORTADA | minimap.c, minimap.h, rayapp.c |
-| 0x61a98 | 0x71a98 | `drawGameUIMapBox` | FALTANTE | — |
+| 0x61a98 | 0x71a98 | `drawGameUIMapBox` | ENTENDIDO | contract_map §7.14 (u209) |
 | 0x23b3c | 0x33b3c | `drawMap` | PORTADA | camera.h, main.c, map.c … |
 | 0x3931c | 0x4931c | `drawMapBoard` | ENTENDIDO | contract_map §7.11 (u206: marco completo trazado — 4 franjas alpha 0xd8 color 0, biseles 0x2d1f04/0xa68b32/0x48360d y+0..2 / y+h-4..h-1, esquinas img *(0x79cbc)+0x18 (flip vertical abajo), interior drawMapBox(x+1,y+0xf,w-2,h-0x1e); 0 callers BL: handler id 0x1c4 de la tabla de despacho UI @0x4930..0x49bc, dispatcher FALTANTE) | — |
 | 0x392ec | 0x492ec | `drawMapBox` | ENTENDIDO | contract_map §7.11 (u206: SetColor(0xfffe3) + FillBox(x+0xb, y+0xb, w-0x16, h-0x16); caller único drawMapBoard @0x394c8; handler id 0x30 de la misma tabla) | — |
 | 0x41098 | 0x51098 | `drawMiniMap` | PORTADA | main.c, minimap.c, minimap.h … |
 | 0x407ec | 0x507ec | `drawWarpGate` | ENTENDIDO | contract_map §7.13 (u208) |
-| 0x4f5b8 | 0x5f5b8 | `fieldKeyPressed` | FALTANTE | cita fortuita: @0x5f5b8 en strtable_data.h es el pool arsc EN, no la funcion; sin implementacion |
+| 0x4f5b8 | 0x5f5b8 | `fieldKeyPressed` | ENTENDIDO | contract_map §7.14 (u209) |
 | 0x60e16 | 0x70e16 | `getDivideDirection` | PORTADA | skill.c, skill.h |
 | 0x60e80 | 0x70e80 | `getIndexFromPosY` | ENTENDIDO | contract_ingamemenu §12 (u197: r2*(r0-r1)/r3 via __divsi3, sin callers BL) | — |
 | 0x60d9c | 0x70d9c | `getLargeDirection` | ENTENDIDO | contract_ingamemenu §12 (u197: (s8)((r0<<25)>>25) sign-extend 7 bits; caller 0x4746c) | sin cita ni implementacion; reward.h/levelup.h citan 0x60d9c (Ghidra) como getRewardFromTarget, otra funcion |

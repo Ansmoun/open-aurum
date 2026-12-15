@@ -486,12 +486,20 @@ total (skills)`. 4 slots visibles empiezan en `qsPos*4` donde
 for (rec = quickSlot; rec != quickSlot+0x50; rec += 0xa) {
     t = (u8)rec[0];
     if (t == 0 && (s16)rec[2] == id) return 1;      /* item: flag */
-    if ((s8)t == 1 && (s16)rec[2] == id) return (s16)rec[2];  /* skill: id */
+    if ((s8)t == 1 && (s16)rec[2] == id) return 1;  /* skill: flag */
 }
 return 0;
 ```
-QUIRK: los slots de item devuelven 1, los de skill devuelven el id (el
-caller solo distingue != 0).
+QUIRK **CORREGIDO u282** (re-verificación insn-a-insn con capstone): la
+versión anterior decía "skill devuelve el id", pero el return de la rama
+skill es `adds r0,r2,#0` @0x299de con r2 = (s8)rec[0] = 1 — TAMBIÉN
+devuelve 1, no el id (el id queda en r1 @0x299ca y no se propaga). Item y
+skill devuelven 1; el caller solo distingue != 0.
+
+PORTADA en u282: `inven_check_quickslot_item(id, quickslot)` en
+port/src/inventory.c (quickSlot inyectado como param; 0x10ff9e =
+inven_copy_tab). Golden: tests/quickslot_golden.c + quickslot_test.py
+(826 checks).
 
 ### 17.1 drawQuickSlot(x0, y0) 0x3ddf8..0x3e302 (1324 B)
 

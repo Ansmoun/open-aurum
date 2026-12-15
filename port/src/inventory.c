@@ -2597,3 +2597,34 @@ int inven_equip_limit_value(int item_id, int kind)
         return (short)(r & 0xffff);
     }
 }
+
+/* checkQuickSlotItem @ELF 0x299a4..0x299e2 (Thumb, verificado con
+ * capstone en u282; contract_hud §17.0). Scan de 8 records de 0xa:
+ * item (t==0): ldrsh (s16)rec[2] vs id @0x299b8-be -> 1 @0x299da; skill
+ * ((s8)t==1): ldrsh (s16)rec[2] vs id @0x299c8-ce, y el return
+ * @0x299de es adds r0,r2,#0 con r2=(s8)rec[0]=1 -> TAMBIEN 1 (el
+ * contrato anterior decia "devuelve el id": incorrecto). Tipos 2/3
+ * ignorados; sin match -> 0 @0x299d6. */
+int inven_check_quickslot_item(int id, const unsigned char *quickslot)
+{
+    const unsigned char *rec = quickslot;
+    const unsigned char *end = quickslot + 0x50;
+
+    while (rec != end) {                    /* @0x299b0-0x299d4 */
+        int t = rec[0];
+
+        if (t == 0) {                       /* rama item @0x299b6-be */
+            int v = (short)(rec[2] | (rec[3] << 8));
+
+            if (v == id)
+                return 1;
+        } else if ((signed char)t == 1) {   /* rama skill @0x299c0-ce */
+            int v = (short)(rec[2] | (rec[3] << 8));
+
+            if (v == id)
+                return 1;                   /* (s8)rec[0] @0x299de */
+        }
+        rec += 0xa;
+    }
+    return 0;
+}

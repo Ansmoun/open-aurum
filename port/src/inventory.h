@@ -557,4 +557,15 @@ int inven_get_equip_group_item_id(int group, int sub);
  * ((kind-1)*4/3 + 0xa, o ((...)+0xa)/3+1 si (s8)ITEM_DATA[id*9] == 9). */
 int inven_equip_limit_value(int item_id, int kind);
 
+/* ---- u282: checkQuickSlotItem ----------------------------------------- */
+
+/* checkQuickSlotItem @0x299a4 (contract_hud §17.0; asm re-verificado con
+ * capstone en u282): scan de los 8 records de 0xa de quickSlot
+ * (0x10ff9e = inven_copy_tab, GOT 0x4fc18; inyectado como param).
+ * (u8)rec[0]==0 (item) y (s16)rec[2]==id -> 1; (s8)rec[0]==1 (skill) y
+ * (s16)rec[2]==id -> 1 TAMBIEN (QUIRK CORREGIDO u282: el asm hace
+ * adds r0,r2,#0 @0x299de con r2=(s8)rec[0]=1; el contrato anterior
+ * decia "skill devuelve el id" — binario manda). Sin match -> 0. */
+int inven_check_quickslot_item(int id, const unsigned char *quickslot);
+
 #endif

@@ -615,3 +615,21 @@ int item_check_empty_socket(unsigned char *rec)
     }
     return 0;
 }
+
+/* getWeaponStylePointIdx @ELF 0x5b84c..0x5b872 (Thumb, verificado con
+ * capstone en u283; contract_inventario §13.3). El binario ignora r0:
+ * lee w = (u8)*(*(0x7a9a4)) (puntero runtime, init -1 en .data); (s8)w
+ * < 0 -> -1 @0x5b86e; base = *(0x79c6c) = 0x11c5a2; return
+ * (s8)(u8)(base[(s8)w] + 5*w) (ldrb [base, w] + adds 5*v @0x5b864-6a).
+ * Globals inyectados: weapon_ptr = valor del puntero runtime,
+ * style_table = 0x11c5a2. */
+int item_weapon_style_point_idx(const unsigned char *weapon_ptr,
+                                const unsigned char *style_table)
+{
+    int w = weapon_ptr[0];              /* (u8)*r3 @0x5b85c */
+
+    if ((signed char)w < 0)             /* cmp @0x5b860-4 */
+        return -1;
+    return (signed char)(unsigned char)
+        (style_table[(signed char)w] + 5 * w);
+}

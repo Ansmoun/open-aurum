@@ -38,4 +38,12 @@ void uitext_push(UiTextList *l, const char *text, int x, int y, int align,
  * normal (alli el texto va a la capa de ventana, fe_draw_uitext). */
 void uitext_draw_canvas(UiTextList *l, Canvas *vp);
 
+/* ---- u283: getNumberWidthCount ---------------------------------------- */
+
+/* getNumberWidthCount @0x6bc90 (contract_events §29, u265; asm
+ * re-verificado con capstone en u283): digitos decimales de n con n>0
+ * tras la division (bucle blx __aeabi_idiv mientras n>0), + 1 si
+ * n <= 0 (sign = ((n-1)|n) >>> 31). n=0 -> 1; n<0 -> 1. */
+int uitext_number_width_count(int n);
+
 #endif

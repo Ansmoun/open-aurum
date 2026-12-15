@@ -72,3 +72,23 @@ void uitext_draw_canvas(UiTextList *l, Canvas *vp)
         }
     }
 }
+
+/* getNumberWidthCount @ELF 0x6bc90..0x6bcac (Thumb, verificado con
+ * capstone en u283; contract_events §29, u265). Bucle: r3 = cnt + sign
+ * (@0x6bca2), cnt++, blx __aeabi_idiv entre 10 mientras n > 0; sign =
+ * ((n-1)|n) >>> 31 @0x6bc92-98 = 1 sii n <= 0. n=0 -> 1; n<0 -> 1. */
+int uitext_number_width_count(int n)
+{
+    int sign = (int)(((unsigned int)(n - 1) | (unsigned int)n) >> 31);
+    int cnt = 0;
+    int r;
+
+    for (;;) {
+        r = cnt + sign;                 /* adds r3, r4, r5 @0x6bca2 */
+        cnt++;                          /* adds r4, #1 @0x6bca4 */
+        if (n <= 0)
+            break;                      /* cmp/bgt @0x6bca6-8 */
+        n /= 10;                        /* blx __aeabi_idiv @0x6bc9e */
+    }
+    return r;                           /* adds r0, r3, #0 @0x6bcaa */
+}

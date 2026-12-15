@@ -95,4 +95,14 @@ int item_check_block_socket(const unsigned char *rec);
  * 0 (loop b cond @0x6435a, adds r4,#2 + ldrsh [r4,#4] @0x6434e-52). */
 int item_check_empty_socket(unsigned char *rec);
 
+/* ---- u283: getWeaponStylePointIdx ------------------------------------- */
+
+/* getWeaponStylePointIdx @0x5b84c (contract_inventario §13.3; asm
+ * re-verificado con capstone en u283; r0 se ignora en el binario).
+ * w = (u8)*weapon_ptr (runtime, *(0x7a9a4) init -1); (s8)w < 0 -> -1;
+ * si no (s8)(u8)(style_table[(s8)w] + 5*w) (tabla 0x11c5a2, adyacente a
+ * heroID 0x11c5a1; stride 5). Globals inyectados como params. */
+int item_weapon_style_point_idx(const unsigned char *weapon_ptr,
+                                const unsigned char *style_table);
+
 #endif

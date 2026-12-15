@@ -509,3 +509,39 @@ Globals: 0x1e88f8 m_stMachineInfo (NUEVA lectura: primer campo img[9]);
 (lector drawUnitEffect, offset vertical del emoticon). CORRECCIÓN en
 globals.md: 0x11c608 emoticonImg queda SIN consumidor identificado
 (u233 decía que drawEmoticon la consumía — falso, ver arriba).
+
+### writeDataNumberToString (0x4961c..0x496b8, 156 B) + writeDataString (0x49c9c..0x49cc4, 52 B) — serializadores del buffer de guardado — u239 (CERRADOS trazado 1:1, sin port)
+
+Símbolos .dynsym validados con readelf: writeDataNumberToString #1454
+(0x4961d, 156 B), writeDataString #1463 (0x49c9d, 52 B). SIN callers
+estáticos (blsweep 0 para ambos; los consume el despachador de
+serialización por vtable del save — mismo patrón de los makeDataPacket/
+handleReadData u192, ya reclasificados OMITIDA red por el COORD).
+
+**writeDataNumberToString(int n /*r0*/)** (@0x4961c..0x496aa):
+`buf = *(0x1109c4 saveArray)` (4 B, dynsym #581, slot 0x7945c);
+`pos = *(0x1109c8 writePoint)` (4 B, dynsym #582, slot 0x79460);
+- n == 0 → escribe '0' (0x30) en buf[writePoint] y writePoint += 1;
+- n < 0 → escribe '-' (0x2d) y n = -n;
+- cuenta dígitos: `while ((n = n/10) != 0) len++` (blx 0x6e9b8);
+- rellena DESDE EL FINAL hacia el puntero de escritura: `p =
+  writePoint + len - digits_left; buf[p] = '0' + (n % 10)`
+  (idivmod 0x6ea94; loop @0x49678..0x496a2 con n /= 10);
+- `writePoint += len` (@0x496a4..0x496a8). Sin terminador NUL — QUIRK:
+  el consumidor debe saber cuántos bytes escribió (o el siguiente
+  writeData* lo delimita).
+
+**writeDataString(char *s /*r0*/, int len /*r1*/)** (@0x49c9c..0x49cc4):
+`r3 = *(0x79460 → 0x1109c8 writePoint)`; bucle `for (i = 0; i < len;
+i++) buf[i + *writePoint] = s[i]` donde buf = `*(0x79458 → 0x10670c)`
+— QUIRK CONFIRMADO: usa 0x10670c como BASE del buffer (la global
+documentada como g_nFreeMemory/tick de campo — mismo slot GOT 0x79458;
+la reutilización de la dirección es del binario, no del análisis);
+`*writePoint += len`. Tampoco escribe NUL.
+
+ROL: par de serializadores que alimentan saveArray 0x1109c4 con
+writePoint 0x1109c8 como cursor (cluster del guardado — mismo vecindario
+que myDialogNumber 0x1109c0 y saveDate 0x1109d0, dynsym #431/#1196).
+PDC sin CALL XREFs para ambos. Clasificación OMITIDA red aplicable
+(mismo cluster que u192, decisión ya del COORD) — se dejan ENTENDIDAS
+sin port y sin reclasificar unilateralmente.

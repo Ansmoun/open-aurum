@@ -671,9 +671,20 @@ sin conflicto de contenido). Unidades cerradas:
   Caller ÚNICO checkDialogHeadAndEmoticon 0x4a100 (PORTADA u151) bl
   @0x4a64e. SUBSISTEMAS: TEXTO 3 -> 2, TOTAL FALTANTE 93 -> 92.
 
-Siguiente: TEXTO 2 (writeDataNumberToString 0x4961c, writeDataString
-0x49c9c), MASCOTAS 2, BOOT 2, QUICKSLOTS 10 (pequeños); ITEMS 2 grandes
-al final.
+- u239 writeDataNumberToString 0x4961c + writeDataString 0x49c9c —
+  contract_save §9, CERRADOS 1:1 (.dynsym #1454/#1463). Serializadores
+  del buffer de guardado: buf = saveArray 0x1109c4 (#581) con cursor
+  writePoint 0x1109c8 (#582, slot 0x79460); int con signo + dígitos
+  desde el final (idiv/idivmod) y copia de len bytes; SIN NUL en
+  ninguno (quirk). QUIRK writeDataString: base del buffer via slot
+  0x79458 → 0x10670c (dirección documentada como g_nFreeMemory —
+  reutilización del binario, anotada). SIN callers estáticos (blsweep
+  0, patrón vtables del save como u192); NO se reclasifica OMITIDA red
+  unilateralmente (COORD). SUBSISTEMAS: TEXTO 2 -> 0 (subsistema 17/17
+  cubierto), TOTAL FALTANTE 92 -> 90.
+
+Siguiente: MASCOTAS 2, BOOT 2, QUICKSLOTS 10 (pequeños); ITEMS 2
+grandes al final.
 
 ---
 

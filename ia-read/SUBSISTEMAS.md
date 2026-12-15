@@ -41,7 +41,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 12 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
 | AUDIO/VIBRACION | 25 | 11 | 5 | 0 | 0 |
-| TEXTO/FUENTE | 17 | 9 | 2 | 5 | 0 |
+| TEXTO/FUENTE | 17 | 9 | 0 | 7 | 0 |
 | EMOTICONES | 6 | 3 | 0 | 1 | 0 |
 | MASCOTAS (PET) | 3 | 1 | 2 | 0 | 0 |
 | DUNGEONS ESPECIALES | 8 | 2 | 6 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **92** | **304** | **167** |
+| **TOTAL** | **1492** | **621** | **90** | **306** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1051,7 +1051,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x589c8 | 0x689c8 | `volumeDown` | FALTANTE | — |
 | 0x589f4 | 0x689f4 | `volumeUp` | FALTANTE | — |
 
-### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 2, entendidas sin port 5)
+### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 0, entendidas sin port 7)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1070,8 +1070,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x61e74 | 0x71e74 | `getSubImageStringLength` | ENTENDIDO | contract_ingamemenu §12 (u197: wrapper GL_GetSubStringWidth 0x6c384 con r3=0xe y stackarg=0; callers 0x62522/0x62598) | — |
 | 0x49c60 | 0x59c60 | `readDataString` | PORTADA | dialog.c, dialog.h |
 | 0x61ea0 | 0x71ea0 | `specialFont` | ENTENDIDO | contract_events §19 (u235: ancho de glifo ASCII — tabla sbyte @0x7795C para 0x21..0x7e, 0x20 por defecto; caller ÚNICO drawChars bl @0x61fc8) |
-| 0x4961c | 0x5961c | `writeDataNumberToString` | FALTANTE | — |
-| 0x49c9c | 0x59c9c | `writeDataString` | FALTANTE | — |
+| 0x4961c | 0x5961c | `writeDataNumberToString` | ENTENDIDO | contract_save §9 (u239: serializa int al buffer de guardado — '0'/'-' + dígitos desde el final con idiv/idivmod, sin NUL (quirk); buf = saveArray 0x1109c4 (#581), cursor = writePoint 0x1109c8 (#582, slot 0x79460); SIN callers estáticos, cluster de vtables del save como u192) |
+| 0x49c9c | 0x59c9c | `writeDataString` | ENTENDIDO | contract_save §9 (u239: copia len bytes al buffer de guardado en writePoint y avanza el cursor, sin NUL; base del buffer vía slot 0x79458 → 0x10670c — QUIRK: reutiliza la dirección documentada como g_nFreeMemory; SIN callers estáticos) |
 
 ### EMOTICONES — 6 funciones (portadas 3, faltantes 1, entendidas sin port 0)
 

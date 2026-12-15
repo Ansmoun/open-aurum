@@ -912,7 +912,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2785c | 0x3785c | `getPopupInfo` | PORTADA | popup.c, popup.h, popupdraw.c … |
 | 0x277e8 | 0x377e8 | `getPopupNextStepType` | PORTADA | popup.c, popup.h |
 | 0x277c8 | 0x377c8 | `getPopupType` | PORTADA | popup.c, popup.h, popupdraw.c … |
-| 0x29b8c | 0x39b8c | `getSelectedButtonType` | FALTANTE | — |
+| 0x29b8c | 0x39b8c | `getSelectedButtonType` | PORTADA (u144: ingamemenu_get_selected_button_type en ingamemenu.c/h; lectura plana del mismo 0x10eb00 via GOT 0x79688, lit @0x29b98) | ingamemenu.c, ingamemenu.h, tests/ingamemenu_golden.c |
 | 0x3477c | 0x4477c | `handlePressButton` | FALTANTE | — |
 | 0x2cb30 | 0x3cb30 | `initPopupInfo` | PORTADA | popup.c, popup.h |
 | 0x60e90 | 0x70e90 | `initUIBaseBox` | FALTANTE | — |
@@ -925,7 +925,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x277fc | 0x377fc | `setPopupPos` | PORTADA | popup.c, popup.h |
 | 0x29e14 | 0x39e14 | `setPopupType` | PORTADA | boot.c, ingamemenu.c, ingamemenu.h … |
 | 0x27d00 | 0x37d00 | `setPressNumberButton` | FALTANTE | — |
-| 0x29b7c | 0x39b7c | `setSelectedButtonType` | FALTANTE | — |
+| 0x29b7c | 0x39b7c | `setSelectedButtonType` | PORTADA (u144: ingamemenu_set_selected_button_type en ingamemenu.c/h; store plano *(int*)0x10eb00 = r0, GOT 0x79688; 0x10eb00 SIN doc en globals.md; golden modo sbt tests/ingamemenu_sbt_test.py 16 checks) | ingamemenu.c, ingamemenu.h, tests/ingamemenu_golden.c |
 | 0x48ff8 | 0x58ff8 | `settingDisplayTxt` | PORTADA | zone.h |
 | 0x2b294 | 0x3b294 | `totalPopupKey` | PORTADA | popupdraw.c, popupdraw.h |
 | 0x27a78 | 0x37a78 | `totalPopupTouch` | PORTADA | popupdraw.c, popupdraw.h, shop.c |

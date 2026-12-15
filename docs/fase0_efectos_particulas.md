@@ -7,13 +7,19 @@ B2 (BRAVO). Mismo metodo y convencion que `docs/fase0_menu_ingame.md`.
 - Fecha: 2026-12-13 · Autor: BRAVO · Rama `agent/bravo`
 - Verificacion: `python3 tools/fase0_verify.py <25 nombres>` (25/25 OK),
   contraste 1:1 con `extracted/pdc/*.c`.
-- ESTADO DEL PORT (u83, 2026-12-14): portadas 6/25 — familia de
+- ESTADO DEL PORT (u83/u84, 2026-12-14): portadas 13/25 — familia de
   fundidos + shake en `port/src/screenfx.c/.h` con golden espejo
   `tests/screenfx_test.py` (9 casos, driver `tests/screenfx_golden.c`):
   setScreenEffect, getScreenEffect, updateScreenEffect,
   drawBackScreenEffect, drawFrontScreenEffect (§2 "Accessors y estado
-  de pantalla" + §2 "drawBack/FrontScreenEffect"), updateShake.
-  Pendientes 19/25 (capas de efectos y carga/liberacion de imagenes).
+  de pantalla" + §2 "drawBack/FrontScreenEffect"), updateShake;
+  accessors y estado en `port/src/effectstate.c/.h` con golden espejo
+  `tests/effectstate_test.py` (6 casos, driver
+  `tests/effectstate_golden.c`): getEffectTotalFrame,
+  get/setMapParticleIndex, get/setWeaponEffectDataIndex,
+  resetCutSceneAlphaEffect, skipMakeEffect (§2 "Getters/setters y
+  helpers"). Pendientes 12/25 (capas de efectos y carga/liberacion de
+  imagenes).
 
 ## 1. Resumen (25/25 FALTANTE verificadas)
 

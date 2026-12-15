@@ -5302,3 +5302,51 @@ ranuras, globals) queda en pie.
   llamadas desde regiones sin dynsym → exports puras (JNI/dlsym).
   Refuerza §31 ("0 BL RESUELTO: sólo JNI").
 - drawLaser 0x67261: 16 callers internos (los beams de la familia).
+
+### §36.59 — U-F0.100 [C04] (2026-12-15, B-F1, rev. 91): tabla fiable de callers del clúster (skipdata, 46 exports)
+
+Método: censo BL con capstone `skipdata=True`, función-a-función
+(46 exports dynsym del clúster 0x66000..0x68000 + 11 regiones sin
+dynsym). Tabla de referencia (sustituye a cualquier conteo previo):
+
+- wearItemWithData 3 (handlePressButton/loadData/wearItem);
+  checkPackageItem 11; getPackageItemIndex 6; setPackageItemInfo 10;
+  setPackageItemInfoIphone 1; getPackageItemInfo 1;
+  **getPackageInsideItemsCount 0** (cross-lane INVEN: export pura);
+  getPackageItemExplanation 2; checkOpenPackageItem 1;
+  putPackageItemToInven 1; equiplimitvalue 4.
+- getEffectTotalFrame 17 (createAttackEffect/runCutScene/normalHitUnit
+  ...); freeEffectObjectUsingIndex 2 (updateBaseMovingPos/
+  deleteMovingEffectObject); releaseAllEffectObjects 1
+  (clearAllUiEffects); getEffectObjectUsingIndex 2; loadEffectImage 1
+  (createEffectObject); createEffectObject 13; **loadAllEffectImages 0**;
+  setWeaponEffectDataIndex 1 (getCurrentWeaponType);
+  getWeaponEffectDataIndex 2; freeEffectImage 1 (updateAllEffectObject);
+  freeAllEffectImages 1 (updateLoad); loadAttackEffectImages 1
+  (getCurrentWeaponType); freeEffectImagesByEffectType 1;
+  freeAttackEffectImages 2 (getCurrentWeaponType ×2);
+  updateAllEffectObject 1 (updateGamePlaying @0x55df0).
+- Familia beam: drawRedRushBeam/YellowFocusBeam/LaserEffect/
+  BossSkillLaser/BossCanonBeam/BossMardukBeam = 1 caller cada una, TODAS
+  desde el dispatcher drawEffectObject 0x6776c (@0x67872..0x6789c);
+  drawLaser 16 (13 drawLaserEffect + 3 drawBossSkillLaser) — familia
+  autocontenida, entrada única por dispatcher.
+- Screen-effect: **setScreenEffect 1 (createSkillScreenEffect);
+  getScreenEffect 2 (drawMap, gamePlayingPaint); updateScreenEffect 1
+  (updateGame2 @0x22d1a); drawBackScreenEffect 1 (drawBackAllEffect
+  @0x68edc); drawFrontScreenEffect 1 (paintGame2 @0x22f2e)**.
+- Partículas: initParticleEffectObject 1 (← initEffectObject);
+  initEffectObject 1 (← initFunction); createParticleObject 11;
+  freeParticleObjectUsingIndex 5; **releaseAllParticleObjects 0**;
+  loadAllParticleImages 1 (loadBaseImg); **freeAllParticleImages 0**;
+  updateAllParticleObject 1 (**drawMap @0x23c3c**).
+
+**Divergencias a auditar (no bloqueantes)**: los callers múltiples de
+screenfx anotados en jornadas previas (updateDrawWar/runCutScene como
+callers de update/draw screen-effect) NO aparecen en este censo fiable;
+o eran del censo roto pre-skipdata o referían a funciones distintas.
+El cableado [B01] de rayapp.c no se ve afectado (smoke byte-idéntico,
+autorizado por COORD); auditar en siguiente jornada si el COORD lo
+pide. 4 exports puras (0 refs de todo tipo): loadAllEffectImages,
+releaseAllParticleObjects, freeAllParticleImages,
+getPackageInsideItemsCount.

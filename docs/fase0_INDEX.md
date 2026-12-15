@@ -906,3 +906,11 @@ EOF
   updateGamePlaying @0x55df0 (U-F0.91 correcta), updateAllParticleObject
   ← drawMap @0x23c1c, y loadAllEffectImages/releaseAllParticleObjects/
   freeAllParticleImages = exports puras (0 refs de todo tipo).
+
+## Rev. 91 (2026-12-15, B-F1) — U-F0.100: tabla fiable de callers del clúster
+
+- U-F0.100 (BRAVO): §36.59 — censo BL skipdata de las 46 exports del
+  clúster: familia beam 100% vía dispatcher drawEffectObject; drawLaser
+  16 callers internos; updateAllParticleObject ← drawMap @0x23c3c;
+  screenfx con 1-2 callers cada uno (divergencia con anotaciones
+  previas flaggada, no bloqueante); 4 exports puras 0-refs.

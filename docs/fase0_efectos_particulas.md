@@ -4496,3 +4496,49 @@ Familia de globals confirmada: slot 0x79200 → SCRHEIGHT (0x1EC18C) en los
 3 usos de este caso (estados 1 y 2); 0x1EC188/0x1EC184 siguen sin nombre.
 Siguiente: caso 13 (0x521 → 0x6879E, empieza con otra if-chain cmp
 2→0x687b0).
+
+## 36.40 U-F0.82 [C04] (2026-12-15, tarde, rev. 72) — caso 13 del jt (0x6879e..0x688b8): abanico diagonal + persecución estándar (oleada) — COMPLETO
+
+Entrada jt: 0x521 → **0x6879E** (0x67d5c + 2·0x521 = 0x67d5c+0xA42 ✓).
+If-chain: `cmp 2 → 0x687b0; cmp (s8)3 → 0x68834; otro → continue` — SOLO
+estados 2 y 3 tienen cuerpo (estados 0/1 = congelado).
+
+- **estado 2** (0x687b0): rand(4); timer=0; img =
+  g_anParticleData[tipo*7+rand(4)]; vida=0xFF;
+  rec[4] = container[0x10]; rec[8] = container[0x14];
+  `rec[0xc] = container[0x10] + m_anDiagonalDirection[k & 3] *
+  getRandom(0x50)` — **NOMBRE RESUELTO**: slot 0x79DCC → R_ARM_RELATIVE →
+  bss **0x7EEC0 = m_anDiagonalDirection** (dynsym GLOBAL, 32 B = 4×8;
+  stride 8 vía `lsls r3,#3`; k = índice de registro [sp,0xc]; el idiom
+  0x80000003+bpl es corrección de signo MUERTA para k≥0). Abanico
+  DIAGONAL: cada registro toma una de 4 direcciones según su índice mod
+  4, escalada por rand(80) — sin OOB (4 entradas exactas). → 0x68810:
+  `r4 = m_anDiagonalDirection + (k&3)*8` y long-branch a **0x68928**
+  (cola COMPARTIDA con el preámbulo 0x67dbc de los casos 2/3, §36.29 —
+  completa rec[0x10] y estado; ver U-F0.83). **El "helper 0x68810" del
+  handoff NO existe como función**: es el fall-through del bloque.
+- **estado 3** (0x68834): PERSECUCIÓN ESTÁNDAR bidimensional, misma
+  fórmula que U-F0.66 estado 3: `r4 = rec[0xc]` (0x68834, verificado por
+  bytes: halfword 0x68EC); `rec[4] += (rec[0xc] − rec[4]) / rec[0x14]`
+  vía **__aeabi_idiv/__divsi3 0x6e9b8** (dynsym ✓, blx); ídem Y con
+  rec[0x10] objetivo; `vida −= 0xf` (SIN check de muerte en este camino);
+  llegada con el truco +9/cmp 0x12 en AMBOS ejes (`|Δx|≤9 && |Δy|≤9`)
+  **Y** `timer > 0x14`:
+  - este registro → estado=0 (queda DORMIDO: los estados 0/1 no tienen
+    cuerpo en este caso);
+  - si NO es el último registro del contenedor → continue;
+  - si es el ÚLTIMO: `container[0x19]`==0 → 0x68c86 kill-request;
+    !=0 → 0x688a0: **RESET de TODOS los registros del contenedor a
+    estado=2** (bucle strb sobre container+0x20+0x28k, r3 <
+    container[0x1c]) → RELANZA LA OLEADA completa.
+- Semántica neta: OLEADA DIAGONAL — los registros salen del origen del
+  contenedor en 4 direcciones diagonales (k mod 4) con magnitud
+  aleatoria, persiguen... espera: estado 3 persigue rec[0xc] (fijado en
+  estado 2 como punto diagonal) — no, rec[0xc] ES el destino diagonal;
+  la persecución converge al destino, y al llegar todos (el último
+  registra la llegada), la oleada se relanza si arg≠0.
+
+Globals nuevos resueltos: slot 0x79DCC = **m_anDiagonalDirection**
+(0x7EEC0, 32 B) — se añade a la lista de nombres reales; helper
+0x6e9b8 = __aeabi_idiv/__divsi3 (dynsym, NO helper nuevo). Siguiente:
+caso 14 (0x5ae → 0x688B8) + la cola compartida 0x68928.

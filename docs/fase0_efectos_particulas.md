@@ -7,6 +7,13 @@ B2 (BRAVO). Mismo metodo y convencion que `docs/fase0_menu_ingame.md`.
 - Fecha: 2026-12-13 · Autor: BRAVO · Rama `agent/bravo`
 - Verificacion: `python3 tools/fase0_verify.py <25 nombres>` (25/25 OK),
   contraste 1:1 con `extracted/pdc/*.c`.
+- ESTADO DEL PORT (u83, 2026-12-14): portadas 6/25 — familia de
+  fundidos + shake en `port/src/screenfx.c/.h` con golden espejo
+  `tests/screenfx_test.py` (9 casos, driver `tests/screenfx_golden.c`):
+  setScreenEffect, getScreenEffect, updateScreenEffect,
+  drawBackScreenEffect, drawFrontScreenEffect (§2 "Accessors y estado
+  de pantalla" + §2 "drawBack/FrontScreenEffect"), updateShake.
+  Pendientes 19/25 (capas de efectos y carga/liberacion de imagenes).
 
 ## 1. Resumen (25/25 FALTANTE verificadas)
 
@@ -51,6 +58,17 @@ B2 (BRAVO). Mismo metodo y convencion que `docs/fase0_menu_ingame.md`.
   si no 0/0xff); tipo 2 = fundido de salida (`n > 0x31` ->
   `n - 0x32`); al superar duracion -> `-1` (inactivo). Pasos de 50
   (0x32) sobre nivel 0..255.
+- **PORT u83 (2026-12-14, binario manda — correcciones al pdc):** la
+  firma real es `set(tipo, modo, color, nivel, duracion)` — S[2] es el
+  COLOR del fundido (va a GRP_SetColor en los draws), no "w"; S[4] se
+  inicia a -1 con `rsbs`. En tipo 2 el gate superior es `n > 0x131`
+  (literal pool @0x679a8) -> 0xff, y `n <= 0x31` -> 0. Los draws
+  distinguen la capa por el byte modo (back dibuja con modo == 0,
+  front con modo != 0) y W/H salen de la doble deref
+  **(GOT 0x791f8)/**(GOT 0x79200). Estado S ancla GOT 0x79db0; las 2
+  globals reseteadas por update: GOT 0x79468/0x7946c. Quirk de
+  retorno de los draws: `pop {r0,r1,...}` devuelve los r0/r1 de
+  entrada (ignorado por callers; el port devuelve void).
 
 #### drawBackScreenEffect / drawFrontScreenEffect @ELF 0x679ac / 0x67a04
 (0x58 B, 39 insns — gemelas)

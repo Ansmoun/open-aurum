@@ -1009,7 +1009,7 @@ buff). buffSlot = getUnitUseBuffIndex(unit, skillIdx).
   u159: la región +0xdc son los 11 structs de initUnitUseBuff (§8.7).
 
 Callers: lógica de golpe de skill (skillHit / normalHitUnit — xref
-exacto pendiente de grep al portear, §9).
+exacto pendiente de grep al portear, §11).
 
 ## 8. Clúster infra de skills/efectos/buffs — u159 (CERRADO trazado 1:1, sin port)
 
@@ -1134,9 +1134,116 @@ updateLoad @0x22c88, setNewUnitAndItem @0x4d944, updateGamePlaying
   pool; verificar con getUnitUseBuffIndex al portear.
 - initUnitAffectedBuff(unit): 4 structs @ unit + 0x1a8 + 0xc*i →
   región de buffs recibidos (setSkillAffectedBuff §7.3: +0x1a8 activo,
-  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente §9.6 de u158.
+  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §11.5).
 
-## 9. PENDIENTES
+## 10. Clúster boss ready-attack + buffs: iconos, abilities y save/load — u160 (CERRADO trazado 1:1, sin port)
+
+6 funciones FALTANTES → ENTENDIDO: `callBossReadyAttackEffect` (ELF
+0x5caa0), `getPlusAbilityByBuf` (0x58018), `writeDataBuff` (0x577bc),
+`readDataBuff` (0x577d4), `drawHeroBuffIcon` (0x57e50),
+`drawMonsterBuffIcon` (0x57f20). Cuerpos del pdc + anchors verificados
+con capstone.
+
+### 10.0 Slots GOT nuevos
+
+| slot ELF | *slot | papel |
+|---|---|---|
+| 0x79c00 | 0x7d80c | m_anSkillIconPosNumber: 22 entradas u32, índices de skill con icono de buff, en orden de dibujo (u160) |
+| 0x79c7c | 0x11c444 | bossSkillNum (int) (u160) |
+
+Anchors: callBossReadyAttackEffect (add r3,pc @0x5caa8, base 0x5caac +
+0x1d1d0 → 0x79c7c); drawHeroBuffIcon (add r5,pc @0x57e58, base 0x57e5c
++ 0x22058 → 0x79eb4, lits relativos); drawMonsterBuffIcon (adds
+@0x57f34/0x57f38/0x57f50/0x57fd0 → 0x79420 fieldMap / 0x79c00 /
+0x795cc SKILL_DATA / 0x797dc skillIconImg). getPlusAbilityByBuf usa
+0x795ec mySkillLevel / 0x797ec addSkillLevel (ya en §1.0, con ldrsb
+s8).
+
+### 10.1 callBossReadyAttackEffect(boss, arg2) — ELF 0x5caa0 / G 0x6caa0
+
+Efecto de preparación de ataque del boss. Caller: updateBossUnit
+@+0xb0 (0x5cd68, PORTADA).
+
+1. v0 = getBossDataValue(boss, 3*bossSkillNum + 7) (bl 0x5becc;
+   bossSkillNum vía slot 0x79c7c).
+2. Si boss[+2] (s16) == 0x72:
+   - v0 == 0x23 y arg2 == 1 → createEffectObject(x = boss[+0x92],
+     y = boss[+0x94] + 0x3c, flag = 0, dir = (s8)boss[+0x97],
+     type = 0x14, total = getEffectTotalFrame(0x14)).
+   - v0 == 0x24 y arg2 ∈ {5, 2} → createEffectObject(x = boss[+0x92]
+     - 0x3c, y = boss[+0x94] - 0x73, flag = 1, dir = (s8)boss[+0x97],
+     type = 0x5b, total = getEffectTotalFrame(0x5b)).
+   QUIRK: los offsets +/-0x3c/-0x73 desplazan el efecto respecto al
+   centro del boss (dos puntos de anclaje distintos por tipo 0x23/0x24
+   = ¿caster/melee?).
+
+### 10.2 getPlusAbilityByBuf(unit, buf) — ELF 0x58018 / G 0x68018
+
+Bonus de ability por buff activo. XREFS(25) callers (getMyStat y
+derivados). Retorno en r0.
+
+1. isHeroUnit(unit) → lvl = (s8)mySkillLevel[buf] + (s8)addSkillLevel[buf]
+   (ldrsb, slots 0x795ec/0x797ec); si no hero → lvl = 1.
+2. Si lvl > 0:
+   - buf ∈ {0x2c, 0x2f, 0x30, 0x31, 0x32, 0x35} → si
+     checkActivatedSkillBuff(unit, buf) != 0 → return
+     getSkillDetailDataValue(buf, lvl).
+   - buf ∈ {0x51, 0x52, 0x53} → si unit[+0x1c] <= 0x28*unit[+0x20]/0x64
+     (40% del valor de +0x20) → return getSkillDetailDataValue(buf,
+     lvl); si no → 0. HIPÓTESIS: +0x1c/+0x20 = HP actual/máxima (gate
+     "por debajo del 40% de vida").
+   - otros buf → 0.
+
+### 10.3 writeDataBuff(buff) — ELF 0x577bc / G 0x677bc
+
+Serializa un struct de buff (§8.7): writeDataBoolean(buff+0 activo),
+writeDataInt(buff+4 timer), writeDataInt(buff+8 total). Callers:
+writeDataUnit @0x5aa94/0x5aaac/0x5aac4 — 11x región +0xdc, 6x +0x160,
+4x +0x1a8 (confirma las 3 regiones de §8.7); writeDataUnit ← saveData
+@0x4cff2.
+
+### 10.4 readDataBuff(buff) — ELF 0x577d4 / G 0x677d4
+
+Deserializa espejo de §10.3: buff+0 = readDataBoolean(), buff+4 =
+readDataInt(), buff+8 = readDataInt(). Callers: readDataUnit
+@0x5ace0/0x5acf8/0x5ad10 (mismas 3 regiones).
+
+### 10.5 drawHeroBuffIcon(unit, arg2) — ELF 0x57e50 / G 0x67e50
+
+Iconos de buffs del héroe en la pantalla de stats. Caller: drawWarStat
+@0x4ca0c. Recorre m_anSkillIconPosNumber (slot 0x79c00, 22 entradas
+u32 = skill idx). Por skill: type = (s8)SKILL_DATA[skill*0x1a + 4]
+(mismo campo type de §7.5):
+- type == 3 → idx = getUnitAffectedBuffIndex(unit, skill); dibuja si
+  unit[0x1a8 + 0xc*idx] != 0 (byte activo del struct §8.7).
+- type ∈ {1, 2} → dibuja si checkActivatedSkillBuff(unit, skill) != 0.
+- type <= 0 o type > 3 → lvl = (u8)mySkillLevel[skill] +
+  (u8)addSkillLevel[skill]; dibuja si lvl > 0 y unit[+0x1c] <=
+  0x28*unit[+0x20]/0x64 (misma condición 40% que §10.2).
+Dibujo: GRP_DrawSubImage(2, x = 0x41 + 0x14*i, 0x12, 0x12, 0, 0, 0,
+skillIconImg[8] (slot 0x797dc, imagen @+8), 0) — iconos 0x12x0x12 en
+fila, máx 22 (r6 de 0 a 0x18c step 0x12).
+
+### 10.6 drawMonsterBuffIcon(unit) — ELF 0x57f20 / G 0x67f20
+
+Iconos de buffs sobre un monstruo en el campo. Caller: drawUnitEffect
+@0x5b49a. Dos fases:
+1. Recolección: memset(buffer local 0x58 bytes, 0) — capacidad 22 u32.
+   Loop r7 = 0..0x15 (22) leyendo skill = m_anSkillIconPosNumber[r7]:
+   - type == 3 → getUnitAffectedBuffIndex + byte activo != 0 → guarda.
+   - type ∈ {1, 2} → checkActivatedSkillBuff(unit, skill) != 0 → guarda.
+   - type <= 0 o > 3 → NO se muestra (a diferencia del héroe §10.5,
+     sin rama de nivel).
+   Guarda el ÍNDICE de iteración r7 en buffer[r6++], no el skill idx.
+2. Dibujo: x0 = unit[+0x92] - fieldMap.scrollX (0x519e, slot 0x79420) +
+   1 - 9*r6; y0 = unit[+0x94] - fieldMap.scrollY (0x51a0) - 0x3c. Loop
+   i < r6: GRP_DrawSubImage(1, x0 + 0x14*i, y0, 0x12, 0x12, 0, 0, 0,
+   skillIconImg[8], 0x12*buffer[i]).
+   QUIRK/HIPÓTESIS: el último arg es 0x12 * índice guardado (vs 0x12
+   fijo en el héroe) — probablemente sub-frame del spritesheet de
+   iconos; verificar con A/B visual.
+
+## 11. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer
@@ -1151,3 +1258,6 @@ updateLoad @0x22c88, setNewUnitAndItem @0x4d944, updateGamePlaying
    región +0x160) — verificar contra el port con getUnitUseBuffIndex.
    RESUELTO en u159: offsets de buff structs (+0xdc, +0x160, +0x1a8
    con layout activo/timer/total) confirmados por initBuffStruct.
+7. u160: HIPÓTESIS §10.2/§10.5 (unit+0x1c/+0x20 = HP actual/máxima en
+   el gate del 40%) y §10.6 (arg 0x12*índice = sub-frame del
+   spritesheet) — A/B visual contra el APK.

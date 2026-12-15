@@ -214,7 +214,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57418 | 0x67418 | `attackEnemyUsingSkill` | PORTADA | combat.c (req + mult dir_tbl + setHitNewPos + search/skillHit + fly; area via rect/circle), combat.h, main.c (op aeu) |
 | 0x32c9c | 0x42c9c | `bladeSimpleInfoKey` | ENTENDIDO | docs/contract_combate.md §2.3 (u153, sin port) |
 | 0x32d48 | 0x42d48 | `bladeSimpleInfoTouch` | ENTENDIDO | docs/contract_combate.md §2.4 (u153, sin port) |
-| 0x5caa0 | 0x6caa0 | `callBossReadyAttackEffect` | FALTANTE | — |
+| 0x5caa0 | 0x6caa0 | `callBossReadyAttackEffect` | ENTENDIDO | docs/contract_combate.md §10.1 (u160, sin port) |
 | 0x47734 | 0x57734 | `canBossDamage` | PORTADA | combat.c, combat.h |
 | 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | PORTADA | skill.c, skill.h |
 | 0x29974 | 0x39974 | `checkRegistQuickSlotSkill` | ENTENDIDO | docs/contract_combate.md §2.1 (u153, sin port) |
@@ -336,9 +336,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6e280 | 0x7e280 | `createTempBuffer` | PORTADA | boot.c |
 | 0x6e180 | 0x7e180 | `deleteBackBuffer` | FALTANTE | — |
 | 0x6e1b8 | 0x7e1b8 | `deleteTempBuffer` | FALTANTE | — |
-| 0x57e50 | 0x67e50 | `drawHeroBuffIcon` | FALTANTE | — |
-| 0x57f20 | 0x67f20 | `drawMonsterBuffIcon` | FALTANTE | — |
-| 0x58018 | 0x68018 | `getPlusAbilityByBuf` | FALTANTE | — |
+| 0x57e50 | 0x67e50 | `drawHeroBuffIcon` | ENTENDIDO | docs/contract_combate.md §10.5 (u160, sin port) |
+| 0x57f20 | 0x67f20 | `drawMonsterBuffIcon` | ENTENDIDO | docs/contract_combate.md §10.6 (u160, sin port) |
+| 0x58018 | 0x68018 | `getPlusAbilityByBuf` | ENTENDIDO | docs/contract_combate.md §10.2 (u160, sin port) |
 | 0x56a84 | 0x66a84 | `getUnitAffectedBuffIndex` | PORTADA | combat.c, combat.h |
 | 0x56a54 | 0x66a54 | `getUnitUseBuffIndex` | PORTADA | combat.c, combat.h |
 | 0x6ba6c | 0x7ba6c | `initBuffStruct` | PORTADA | mystat.c, skill.c, skill.h |
@@ -348,7 +348,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4a77c | 0x5a77c | `loadDialogBuffer` | PORTADA | dialog.c, dialog.h, main.c … |
 | 0x6b24c | 0x7b24c | `makeTempDataBuffer` | FALTANTE | — |
 | 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | PORTADA (u123: save.c/save.h save_make_write_data_buffer; cur = *(int*)(net+0x12414) @0x6b210; dst = net+cur+0xc14 @0x6b212-1e; n = off-cur @0x6b216; si n>0x3eb @0x6b220-2: memcpy(net+0x24,dst,0x3ec) + cursor+=0x3ec @0x6b22c-3a; si no: memcpy(net+0x24,dst,n) + cursor=off @0x6b224-8; retorna dst (memcpy); caller bl 0x20ab8/0x20b1e (makeDataPacket u123)) | save.c, save.h |
-| 0x577d4 | 0x677d4 | `readDataBuff` | FALTANTE | — |
+| 0x577d4 | 0x677d4 | `readDataBuff` | ENTENDIDO | docs/contract_combate.md §10.4 (u160, sin port) |
 | 0x57838 | 0x67838 | `setSkillAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.3 (u158, sin port) |
 | 0x57958 | 0x67958 | `setSkillAllAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.4 (u158, sin port) |
 | 0x57b18 | 0x67b18 | `setSkillBuff` | ENTENDIDO | docs/contract_combate.md §7.5 (u158, sin port) |
@@ -356,7 +356,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x586b8 | 0x686b8 | `setSummonBuff` | FALTANTE | — |
 | 0x6ba7a | 0x7ba7a | `updateBuffStruct` | PORTADA | skill.c, skill.h |
 | 0x57dd8 | 0x67dd8 | `updateSkillBuff` | PORTADA | skill.c, skill.h |
-| 0x577bc | 0x677bc | `writeDataBuff` | FALTANTE | — |
+| 0x577bc | 0x677bc | `writeDataBuff` | ENTENDIDO | docs/contract_combate.md §10.3 (u160, sin port) |
 
 ### EFECTOS/PARTICULAS — 30 funciones (portadas 5, faltantes 25)
 

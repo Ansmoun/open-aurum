@@ -5273,3 +5273,32 @@ insn-a-insn COMPLETA: drawRedRushBeam (§36.53), drawYellowFocusBeam
 (§36.53), drawLaser (§36.54), drawLaserEffect (§36.55),
 drawBossSkillLaser (§36.56), drawBossCanonBeam + drawBossMardukBeam
 (esta unidad) — y el dispatcher drawEffectObject 0x6776c (§36.22).
+
+### §36.58 — U-F0.99 [C04] (2026-12-15, B-F1, rev. 90): CORRECCIÓN de método + de §36.53 — censo BL fiable (skipdata)
+
+**Error de método descubierto**: capstone DETIENE el disasm al primer
+byte no decodificable (pools de literales internos, .byte de
+long-branches) — tanto el barrido lineal de .text como el censo
+función-a-función SIN skipdata subcuentan BL silenciosamente. Censo
+fiable = disasm por función con `skipdata=True` + las 11 regiones sin
+dynsym.
+
+**CORRECCIÓN de §36.53 (U-F0.94)**: el claim "drawRedRushBeam /
+drawYellowFocusBeam: 0 BL callers → export dynsym pura (API externa)"
+es FALSO. Callers reales (censo skipdata):
+- drawRedRushBeam 0x67159 ← **drawEffectObject 0x6776c @0x679d2**
+- drawYellowFocusBeam 0x67191 ← **drawEffectObject 0x6776c @0x679da**
+Coherente con el mapa de tipos de §36.22 (los tipos beam del dispatcher
+llaman a estas dos). Todo lo demás de §36.53 (disasm insn-a-insn,
+ranuras, globals) queda en pie.
+
+**Confirmaciones con el método fiable**:
+- updateAllEffectObject 0x67060 ← updateGamePlaying @0x55df0 — el claim
+  de §36.50/U-F0.91 era CORRECTO (la falsa alarma vino del censo roto).
+- updateAllParticleObject 0x67d14 ← drawMap @0x23c1c (caller interno;
+  el sistema de partículas se actualiza en el draw del mapa).
+- loadAllEffectImages 0x66ce8, releaseAllParticleObjects 0x67c28,
+  freeAllParticleImages 0x67ce0: 0 BL, 0 literales, 0 relocations, 0
+  llamadas desde regiones sin dynsym → exports puras (JNI/dlsym).
+  Refuerza §31 ("0 BL RESUELTO: sólo JNI").
+- drawLaser 0x67261: 16 callers internos (los beams de la familia).

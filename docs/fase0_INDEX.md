@@ -895,3 +895,14 @@ EOF
   drawBossCanonBeam 0x67629 = versión reducida (3 estados: 0x0f/(0x60,
   0x52), 0x06/(0x06,0x12), invisible; α 0xff fijo). Familia beam/laser
   0x67158..0x6776c trazada insn-a-insn COMPLETA.
+
+## Rev. 90 (2026-12-15, B-F1) — U-F0.99: CORRECCIÓN censo BL (skipdata)
+
+- U-F0.99 (BRAVO): §36.58 — capstone se detiene en bytes no
+  decodificables: todo censo BL previo sin skipdata subcuenta.
+  CORRECCIÓN §36.53: drawRedRushBeam/drawYellowFocusBeam SÍ tienen
+  caller interno (drawEffectObject 0x6776c @0x679d2/@0x679da); "export
+  pura" retirado. Confirmado con método fiable: updateAllEffectObject ←
+  updateGamePlaying @0x55df0 (U-F0.91 correcta), updateAllParticleObject
+  ← drawMap @0x23c1c, y loadAllEffectImages/releaseAllParticleObjects/
+  freeAllParticleImages = exports puras (0 refs de todo tipo).

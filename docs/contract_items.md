@@ -232,3 +232,54 @@ x de cerrar/confirmar/páginas/grid: v1 ancla todo a screen_a; v2 usa
 valores fijos (0x5a, 0, 0xe6, 0x19+0x2d·i) o screen_b, y sus rects de
 info son 0xf0×0x14 (v1 0xb4×0x1e). El wrap de página +5 escribe 0 aquí
 (frente al 0x84 de v1) — misma fuente, distinto residual de pila.
+
+## 5. checkCardItem 0x64a20 + isCardAll 0x64fdc + getNewItem 0x64df4 — u222 (CERRADO 1:1)
+
+Subsistema de cartas sobre dos tablas paralelas: anim entries de 9 B en
+**0xeeaf0** (slot 0x792e0; entry[0] (s8) kind, entry[1] u8 type) y records
+de 0x1a B en **0xe7bc2** (slot 0x795f0; campo (s16)+6 = "valor de ventana",
+la tabla de getItemIdInShop — globals.md 0xe7bc2). Ambas con 868 pares
+(0x5828/0x1a = 868; 0x364 = 868).
+
+### 5.1 checkCardItem 0x64a20 (7 halfwords, 0x64a20..0x64a2e)
+
+`checkCardItem(kind)` = `((u8)(kind − 0x11)) <= 1` — TRUE solo para kind
+0x11/0x12 (cmp r2=1 vs (u8)(r0−0x11) + adcs @0x64a2c). **Sin callers BL**
+(barrido exacto 0): probablemente vía puntero o código muerto (hipótesis
+anotada, sin verificar).
+
+### 5.2 isCardAll 0x64fdc..0x64ffc (16 halfwords)
+
+`isCardAll()` → base = *(slot 0x79314) = **0x120646** (nuevo global, tabla
+stride 0x6a de 0x27c0/0x6a = **99 records**); loop r2 = 0..0x27c0 paso
+0x6a: si `(s16)[base+r2] < 0` → return 0; agotado → return 1 (@0x64ff6).
+Es "¿todos los 99 records de 0x120646 están ocupados?". Callers (2):
+checkEvent 0x34890 (PORTADA) @0x34c0c y @0x34c18.
+
+### 5.3 getNewItem 0x64df4..0x64ee8 (63 halfwords)
+
+`getNewItem(kindByte)` → puntero o 0. Callers (3): getNewWeaponOpenCashBox
+0x64efc (FALTANTE) @0x64f5a/@0x64f92/@0x64fb6.
+
+1. `count = (u16)[ *(0x11181c) + 0x90 ]` (slot 0x79318) @0x64e06; si
+   (s16)count > 0x64 → `count = (u16)(count − 0x64)` @0x64e10 (wrap único).
+2. Bucle exterior (tolerancia `r6`, empieza en 0xa, +1 por intento, tope
+   0xc8 = 200 intentos; agotado → return 0 @0x64ee2):
+   - Barrido paralelo (r1 = anim +9·i, r2 = e7bc2 +0x1a·i, i < 868):
+     match si `(s8)anim[i][0] == kindByte` && `anim[i][1] − 3 <= 1`
+     (type ∈ {3,4}) @0x64e3a..44 && `r6 >= |(s16)e7bc2[i].field6 − count|`
+     @0x64e52..62 (abs por asrs/eors + adcs carry). `r3` = nº matches.
+   - Si r3 > 0: `pick = rand_n(r3) + 1` @0x64e7e (0x6baf4 = rand_n, u198)
+     → [sp,0x14] (1-based).
+   - Segundo barrido idéntico (mismas condiciones); cada match incrementa
+     r3'; al alcanzar r3' == pick → **return &e7bc2[i].field6** (r1,
+     @0x64ee4) — selección uniforme aleatoria entre los matches.
+   - Si el segundo barrido no alcanza pick (raro) → reintento exterior.
+
+Semántica: elige al azar un par (anim, shop-record) cuyo kind coincida con
+el pedido, sea de type 3/4, y cuyo valor de ventana esté a tolerancia
+creciente (10 → 200) del contador count = *(raiz+0x90) (con wrap −100 si
+>100); devuelve el puntero al campo valor del record elegido.
+
+Globals nuevas: 0x120646 (tabla cards 99×0x6a, via slot 0x79314), count en
+raiz+0x90 (via slot 0x79318 → g11181c).

@@ -429,8 +429,24 @@ sin conflicto de contenido). Unidades cerradas:
   grid explícito (adds r1,r6 con r6=5).
   SUBSISTEMAS ITEMS faltantes 10 -> 9 (TOTAL FALTANTE 121 -> 120).
 
-Siguiente: ITEMS 9; INPUT/LOOP 13; QUICKSLOTS 10 (nota useSlot 0x4f450
-pendiente en contract_map §8); HUD/UI COMUN 20.
+- u222 checkCardItem 0x64a20 + isCardAll 0x64fdc + getNewItem 0x64df4 —
+  contract_items §5, CERRADOS 1:1 (trío de cartas). checkCardItem(kind) =
+  kind ∈ {0x11, 0x12} (7 halfwords; SIN callers BL — hipótesis anotada:
+  puntero o muerto). isCardAll() = todos los 99 records de la tabla
+  0x120646 (slot 0x79314, stride 0x6a, tamaño 0x27c0) tienen (s16)+0 >= 0;
+  callers checkEvent @0x34c0c/@0x34c18. getNewItem(kindByte): count =
+  (u16)[*(0x11181c)+0x90] con wrap −100 si >100; barrido paralelo de 868
+  pares anim 0xeeaf0 (9 B, [+0] kind, [+1] type) / shop 0xe7bc2 ((s16)+6
+  valor de ventana) con match kind && type ∈ {3,4} && tolerancia
+  |field6−count| <= r6 (0xa creciente a 0xc8); pick = rand_n(matches)+1
+  (0x6baf4) y segundo barrido hasta pick → return &e7bc2[i].field6;
+  agotado → 0. Caller getNewWeaponOpenCashBox 0x64efc (FALTANTE) x3.
+  Globals nuevas: 0x120646 (tabla cards), count raiz+0x90.
+  SUBSISTEMAS ITEMS faltantes 9 -> 6 (TOTAL FALTANTE 120 -> 117).
+
+Siguiente: ITEMS 6 (handleGameOverUseItem 36, stripItem 49,
+drawSimpleInfoAni 39, drawMakingItemPopup 85, drawItemSimpleInfo 331,
+drawProcessItem 432); INPUT/LOOP 13; QUICKSLOTS 10.
 
 ---
 

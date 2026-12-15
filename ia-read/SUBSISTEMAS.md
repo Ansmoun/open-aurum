@@ -30,7 +30,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BUFFS | 27 | 11 | 4 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 1 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 1 | 0 | 0 |
-| ITEMS (DB/INTERFAZ) | 54 | 28 | 9 | 0 | 0 |
+| ITEMS (DB/INTERFAZ) | 54 | 28 | 6 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **120** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **117** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -515,12 +515,12 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x56f88 | 0x66f88 | `updateUnitMovingForward` | PORTADA | skill.c, skill.h, main.c, unitpool.c |
 | 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | ENTENDIDO | contract_unidades §5 |
 
-### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 9, entendidas sin port 12)
+### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 6, entendidas sin port 12)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x4f070 | 0x5f070 | `checkAutoLootItem` | PORTADA | zone.c, zone.h |
-| 0x64a20 | 0x74a20 | `checkCardItem` | FALTANTE | — |
+| 0x64a20 | 0x74a20 | `checkCardItem` | ENTENDIDO | contract_items §5 (u222: kind ∈ {0x11,0x12}; sin callers BL, probablemente puntero/muerto) |
 | 0x2c5e0 | 0x3c5e0 | `deleteMultiItemPopupKey` | PORTADA | shop.c, shop.h (u100) |
 | 0x2c770 | 0x3c770 | `deleteMultiItemPopupTouch` | PORTADA | shop.c, shop.h (u100) |
 | 0x28ad8 | 0x38ad8 | `drawDeleteMultiItemPopup` | PORTADA | shop.c, shop.h (u101) |
@@ -546,7 +546,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x65046 | 0x75046 | `getItemTotalNum` | PORTADA | inventory.c, inventory.h |
 | 0x638c0 | 0x738c0 | `getItemWeaponStyle` | PORTADA | resetstat.h |
 | 0x626ec | 0x726ec | `getLegendBonusValue` | ENTENDIDO | contract_inventario.md §8.2 (u200): base+incremento por statId (switch uqi jumptable 0x626fe, tabla Legend: +200/+300/+8/+30/+5/...), gates level>99 y statId<=0x21; callers 0x63cee/0x63d00 = paso Legend de setItemLevel (cierra HIPÓTESIS de §6) |
-| 0x64df4 | 0x74df4 | `getNewItem` | FALTANTE | — |
+| 0x64df4 | 0x74df4 | `getNewItem` | ENTENDIDO | contract_items §5 (u222: elige al azar par anim 0xeeaf0/shop 0xe7bc2 kind+type 3/4 con tolerancia 10..200 sobre count *(raiz+0x90); caller getNewWeaponOpenCashBox) |
 | 0x28d80 | 0x38d80 | `getSelectIndex` | PORTADA | shop.c |
 | 0x65da4 | 0x75da4 | `getSetBonusIdx` | ENTENDIDO | contract_inventario §7 (u196: busca s16 en tabla 0xe76e6 107 entradas × 8 B via slot 0x79794, stride 8; return idx o -1; callers 0x2e608/0x2ef3e/0x5e566) |
 | 0x62654 | 0x72654 | `getSetBonusValue` | ENTENDIDO | contract_inventario.md §8.1 (u200): (setIdx<0)->0; rec = *(0x79794)+8*setIdx (MISMA tabla 0xe76e6 de getSetBonusIdx u196, layout {s16,s16 statId,s16 base}); statId==0x1d o level<=99 o statId>0x21 -> base sin incremento; si no base+INC[statId] (switch uqi 0x6267e: +1000/+500 stats mayores, +150 grupo 5-12, ...); callers 0x2e68c/0x2efc2/0x5e592 (drawItemInfo, nivel item en +0x10) |
@@ -556,7 +556,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x63894 | 0x73894 | `getWeaponItemType` | PORTADA | inventory.c, item.c, item.h |
 | 0x4aa30 | 0x5aa30 | `handleGameOverUseItem` | FALTANTE | — |
 | 0x6263c | 0x7263c | `initItemFunction` | ENTENDIDO | contract_save §7 (u195: memset(PLT 0x1ad10) de m_anItemGroupTypeData 0x11c920 20 B; caller initFunction 0x225b0 @0x225b8) |
-| 0x64fdc | 0x74fdc | `isCardAll` | FALTANTE | — |
+| 0x64fdc | 0x74fdc | `isCardAll` | ENTENDIDO | contract_items §5 (u222: 99 records de tabla 0x120646 stride 0x6a, todos (s16)+0 >= 0; callers checkEvent x2) |
 | 0x65144 | 0x75144 | `itemCountPlusIdx` | PORTADA | inventory.c, inventory.h |
 | 0x2db30 | 0x3db30 | `itemSelectPopupKey` | ENTENDIDO | contract_items §2 (u219: teclado popup §1; scroll ±0x14 rango [0x7a−0x14*L, 0x3e] con L>3; ciclo sel 0x10ea4f con cnt 0x11c941; confirmar setItemSelectIndex+setSelectedButtonType(0x11); cerrar setPopupType(0)+freeTmpItemInven+play(0x1c)) |
 | 0x2dc50 | 0x3dc50 | `itemSelectPopupTouch` | ENTENDIDO | contract_items §3 (u220: 7 rects touch del popup v1; scroll cruzado filas info; paginas ±5; grid 5 celdas sel=5*(sel/5)+i; BUG pag+5 escribe 0x84; setItemSelectIndex(-1) preventivo) |

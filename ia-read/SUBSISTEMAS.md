@@ -37,7 +37,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 13 | 0 | 0 |
-| INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
+| INPUT (TOUCH/KEY/PAD) | 21 | 8 | 12 | 0 | 0 |
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 12 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
 | AUDIO/VIBRACION | 25 | 11 | 12 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **111** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **110** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -931,7 +931,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x27a78 | 0x37a78 | `totalPopupTouch` | PORTADA | popupdraw.c, popupdraw.h, shop.c |
 | 0x4eec4 | 0x5eec4 | `updateDrawWar` | FALTANTE | — |
 
-### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 13, entendidas sin port 0)
+### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 12, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -953,7 +953,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x22d60 | 0x32d60 | `readyTouchPress` | PORTADA | ingamemenu.c, ingamemenu.h, mainmenu.h … |
 | 0x3a938 | 0x4a938 | `selectWeaponKey` | PORTADA | selecthero.c, selecthero.h, zone.c |
 | 0x32658 | 0x42658 | `stuffPocketKey` | FALTANTE | — |
-| 0x22e30 | 0x32e30 | `updateTouchPressCounter` | FALTANTE | — |
+| 0x22e30 | 0x32e30 | `updateTouchPressCounter` | ENTENDIDO | contract_events §10.1 (u229: 11 hw; contador de frames desde el press en m_stTouchEvent 0x1066d0+0x14 — incremento en [0,9], a 10 salta a -1 congelado (QUIRK), guard v<0 return; caller ÚNICO initTouchEvent bl @0x22e52 (por frame via paintGame2); lectores ==1 = press fresco: buttonInfoWindowTouch @0x2d9a4 y buttonInfoWindowTouch2 @0x35950) |
 | 0x4fe0c | 0x5fe0c | `virtualPad4iPadTouch` | FALTANTE | — |
 | 0x4f8f0 | 0x5f8f0 | `virtualPadTouch` | FALTANTE | — |
 

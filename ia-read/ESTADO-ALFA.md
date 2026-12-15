@@ -531,6 +531,20 @@ sin conflicto de contenido). Unidades cerradas:
   (shootGrenade citada).
   SUBSISTEMAS: LOOP 13 -> 12, TOTAL FALTANTE 112 -> 111.
 
+- u229 updateTouchPressCounter 0x22e30..0x22e4a — contract_events §10.1,
+  CERRADO 1:1 (11 hw). Contador de frames desde el press sobre
+  m_stTouchEvent 0x1066d0+0x14 (el campo que pressGameTouchEvent pone a
+  0): incremento en [0,9], a 10 SALTA a -1 en un frame y el guard v<0 lo
+  congela (QUIRK: -1 = pulsación larga / sin press nuevo). Caller ÚNICO
+  initTouchEvent (bl @0x22e52, por frame via paintGame2 @0x22f62).
+  Lectores ==1 verificados (edge-detector de press fresco):
+  buttonInfoWindowTouch 0x2d978 @0x2d9a4 (snapshot scroll -> bss
+  0x10e978) y buttonInfoWindowTouch2 0x35924 @0x35950 (PORTADA, -> bss
+  0x10e976). Escaneo exhaustivo de lectores: único pool hit del ancla
+  0x564f6 del slot 0x7932c es el propio escritor; ventana 0x60 tras los
+  42 bl 0x22e24 del barrido: el resto son [sp,#0x14] (stack).
+  SUBSISTEMAS: INPUT 13 -> 12, TOTAL FALTANTE 111 -> 110.
+
 Siguiente: ITEMS 2 (drawItemSimpleInfo 0x2e0ec 1150 hw, drawProcessItem
 0x39e24 1222 hw — grandes); INPUT/LOOP 12; QUICKSLOTS 10 (pequeños).
 

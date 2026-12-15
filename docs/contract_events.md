@@ -458,6 +458,35 @@ exportados @0x23154/0x2324c/0x231cc); initTouchEvent ← paintGame2
 @0x22f62; los exportados los llama Java (wrappers JNI 0x1b3bb/0x1b3c7/
 0x1b3d3, ver contract_jni.md).
 
+### 10.1 updateTouchPressCounter 0x22e30..0x22e4a (u229, addendum) — contador de frames desde el press
+
+11 halfwords, sin stack ni callee:
+```
+p = *(GOT 0x7932c)            ; pool @0x22e4c = 0x564f6, add pc → 0x7932c
+                              ; (el valor estático del slot = 0x1066d0 m_stTouchEvent)
+v = *(int*)(p + 0x14)         ; ldr r2,[r3,#0x14] @0x22e36
+if (v < 0) return;            ; blt @0x22e3a
+if (v <= 9) v = v + 1;        ; cmp/bgt; adds r2,#1 @0x22e40
+else       v = -1;            ; movs r2,#1 + rsbs r2,r2,#0 @0x22e44-46
+*(int*)(p + 0x14) = v;        ; str @0x22e48
+```
+Semántica: **contador de frames transcurridos desde el press** sobre
+m_stTouchEvent[+0x14] (el campo que pressGameTouchEvent pone a 0 en cada
+press, §10). Cada frame initTouchEvent (su ÚNICO caller BL, blsweep:
+bl @0x22e52; initTouchEvent ← paintGame2 @0x22f62) lo incrementa.
+QUIRK del rango: el rango de incremento es [0,9] — al llegar a 10 el
+contador SALTA a -1 en un solo frame (no 10→11), y el guard `v < 0 →
+return` congela -1 para siempre: -1 = "pulsación larga o touch ya
+liberado sin press nuevo". Lectores verificados (==1 = "pulsado hace
+exactamente 1 frame", edge-detector de press fresco):
+- buttonInfoWindowTouch 0x2d978 (FALTANTE): getTouchEvent @0x2d9a0 →
+  `ldr r3,[r0,#0x14]` @0x2d9a4 + `cmp r3,#1` @0x2d9a8; ==1 → snapshot
+  del scroll (r7 = getItemInfoTotalLine) a bss 0x10e978 @0x2d9b0.
+- buttonInfoWindowTouch2 0x35924 (PORTADA main.c/shop.c): mismo patrón
+  @0x35950-56; ==1 → snapshot a bss 0x10e976 @0x3595c.
+El resto de lectores potenciales (ventana 0x60 tras cada uno de los 42
+bl 0x22e24 del barrido) usan [sp,#0x14] (slot de stack, no el campo).
+
 ## 11. Cluster quest book: UI del libro de quests (u212, 2026-12-15 sesión 2)
 
 Los tres handlers del menú quest book (menú in-game 0x1c) los despacha

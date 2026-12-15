@@ -203,5 +203,12 @@ Verificación del rebase (números):
   180.0 @0x6d940, 270.0 @0x6d944, −1.0 @0x6d948; 1.0 inline
   (0xfe<<22); casos 5/6/7 comparten rotación (270°, Z−). Deuda
   §33.6 CERRADA; sólo queda la HIPÓTESIS img+0x1a (no bloqueante).
+- **U-F0.34**: HIPÓTESIS img+0x1a RESUELTA (§34.4): barrido global
+  de #0x1a en .text — único lector sobre el struct imagen =
+  ldrh @0x6d77e (flip); strh @0x6ca74 = artefacto de pool de
+  GL_MakeTexture (tras pop @0x6ca36); 2 artefactos en __aeabi_dmul/
+  ddiv; resto = structs ajenos. h_real se escribe word completa
+  (str [r0,#0x18] @0x6c966); +0x1a NO es campo; valor 0 en la
+  práctica → suma +0.0f, quirk inocuo. CERO hipótesis abiertas.
 - Siguiente: revisión cruzada §21/§22 con la semántica de argA;
   modo cierre a las 4h.

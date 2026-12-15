@@ -2463,3 +2463,35 @@ Deuda "literales exactos de ángulo/eje de glRotatef en flip 6/7"
 CERRADA (§33.7): los 8 casos del switch 2 quedan con ángulo, eje y
 literal fuente exactos. Deuda restante del carril: sólo la HIPÓTESIS
 marcada del escritor de img+0x1a (§33.4/§25.3), no bloqueante.
+
+### 34.4 Resolución [C04] (2026-12-15, BRAVO, rev. 28) — U-F0.34: HIPÓTESIS img+0x1a RESUELTA (cierra §33.4/§25.3)
+
+Barrido global de .text (capstone con skipdata, 0x1b058..0x718cc) de
+todo `ldr/str` con offset `#0x1a`: 21 coincidencias, clasificadas:
+
+- **0x6d77e** `ldrh r6,[r5,#0x1a]` (GL_DrawTextureEX §33.4, caso 0
+  del flip): el ÚNICO lector sobre el struct imagen.
+- **0x6ca74** `strh r3,[r4,#0x1a]`: ARTEFACTO de pool — está en el
+  literal pool de GL_MakeTexture, tras su `pop {..,pc}` @0x6ca36
+  (función dynsym 0x6c8a9 +472 B). Nunca ejecuta. Confirma la nota
+  previa del doc.
+- **0x6ef0a / 0x6f21e** `strh`: artefactos de decodificación DENTRO
+  de __aeabi_dmul 0x6ee6c y __aeabi_ddiv 0x6f0d8 (helpers de dobles
+  de libc) — no son accesos a structs.
+- Las 16 restantes: `strb/strh/ldrb` sobre structs de OTROS
+  subsistemas (records de unidad 0x5bdc2/0x5be1c/0x5be4e/0x5be8e,
+  save 0x216bc, buffers 0x5e5b0/0x5fe68/0x60150, etc.) — offsets
+  coincidentes por azar, no es el struct imagen (0x1c B, malloc
+  único en GL_MakeTexture 0x6c954).
+
+**Conclusión**: el struct imagen NO tiene campo +0x1a. h_real se
+escribe como WORD completa en +0x18 (`str r1,[r0,#0x18]`
+@0x6c966, GL_MakeTexture §25.3) — el layout §25.2 queda cerrado sin
+huecos. El `ldrh +0x1a` del flip lee la MITAD ALTA de h_real: para
+toda textura real (h_real < 65536) vale 0, y el entero 0 pasará como
+arg del fadd 0x6f388 tiene bits 0x00000000 = +0.0f → la suma
+`y + (ldrh)` es +0.0f, QUIRK INOCUO confirmado. HIPÓTESIS "el fuente
+sumaba h_real y el compilador reutiliza la mitad" → verificada como
+compatible con el binario; el carril NO repite el quirk en el port
+(se suma h_real como float). Queda CERO hipótesis abiertas en el
+carril EFECTOS/PARTÍCULAS.

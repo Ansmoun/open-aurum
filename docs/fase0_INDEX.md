@@ -432,3 +432,12 @@ EOF
   switch de flip (case_uqi inline @0x6d778): 90/180/270 grados,
   ejes X (180), Y (180), Z (90/180/270), 1.0 construido inline
   (0xfe<<22); casos 5/6/7 comparten (270°, Z−). Deuda §33.6 CERRADA.
+
+## Rev. 2026-12-15 (tarde 26, [C04]) — U-F0.34: HIPÓTESIS img+0x1a RESUELTA
+
+- U-F0.34 (BRAVO): §34.4 — barrido global de accesos #0x1a: único
+  lector del struct imagen = ldrh @0x6d77e (flip); strh @0x6ca74 =
+  artefacto de pool de GL_MakeTexture; 2 artefactos en dobles libc;
+  resto structs ajenos. h_real word completa @0x6c966 (+0x18); +0x1a
+  no es campo; quirk inocuo (+0.0f). CERO hipótesis abiertas en el
+  carril.

@@ -124,3 +124,12 @@ Verificación del rebase (números):
 - Siguiente: U-F0.20 (candidato: GL_DrawSubImageEX 0x6dd00, blitter
   336 B — rol de argA/flag; luego datos SCREEN_EFFECT_* §19.5 y censo
   de FALTANTES "sin nombre" con lookup dynsym corregido).
+- **U-F0.20**: GL_DrawSubImageEX 0x6dd00 + GRP_SetAlign 0x6ccaa 1:1;
+  flag = blending (0 aditivo / 1 normal); y = SCRHEIGHT − h_s − y;
+  bloque pantalla con accesores nombrados (m_fRed/Green/Blue/Alpha,
+  m_fScaleValue, m_fRotateValue, m_eFlipType); restore de estado por
+  draw; corrección de método de anclajes (PC sin alinear en add rX,pc).
+  — §22.
+- Siguiente: U-F0.21 (candidato: GL_DrawTextureEX 0x6d288, 1760 B —
+  rol fino de argA/a/b; luego datos SCREEN_EFFECT_* §19.5 y censo de
+  FALTANTES "sin nombre").

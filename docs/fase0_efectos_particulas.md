@@ -1584,3 +1584,110 @@ argB!=0, escala = 1 − v/40 (negativo amplía). La cadena de dibujo
 queda: drawEffectObject → GRP_DrawImageEX → GL_DrawImageEX →
 GL_DrawSubImageEX (blitter 336 B, sin trazar — candidato U-F0.20).
 Struct de imagen: w @+0x14, h @+0x18 (GL_GetImageWidth/Height).
+
+## 22. Profundizado [C04] (2026-12-15, BRAVO, rev. 17) — U-F0.20: GL_DrawSubImageEX 0x6dd00 + GRP_SetAlign 0x6ccaa (blitter, preparación de estado GL)
+
+### 22.1 Tabla de funciones
+
+| ELF | fn (dynsym) | bytes | rol 1:1 |
+|---|---|---|---|
+| 0x6dd00 | GL_DrawSubImageEX | 336 (0x150) | prepara estado GL y llama GL_DrawTextureEX (22.2) |
+| 0x6ccaa | GRP_SetAlign | 62 (0x3e) | alineación de 9 posiciones por switch(align−1) (22.3) |
+| 0x6ce98 | GL_GetScale | 16 | `return *(0x1ec1ac)` (m_fScaleValue f32) |
+| 0x6cea8 | GL_SetRotate | 16 | `*(0x1ec1a8) = v` (m_fRotateValue — NUEVA var del bloque pantalla) |
+| 0x6d288 | GL_DrawTextureEX | 1760 (0x6e0) | submit real a GL — SIN trazar (candidato U-F0.21) |
+
+Los helpers sin nombre 0x1adf4/0x1ae24/0x1ae6c/0x1ae84/0x1ae90/0x1af14/
+0x1af20 (ARM, BLX) son glue de GLES identificados por constantes:
+GL_TEXTURE_2D = 0xde1, GL_BLEND = 0xbe2, GL_SRC_ALPHA = 0x302,
+GL_ONE_MINUS_SRC_ALPHA = 0x303, GL_ONE = 1 → glEnable/glDisable/
+glBindTexture/glBlendFunc/glColor4f (HIPÓTESIS de nombre por firma;
+constantes verificadas en los pools 0x6de30..0x6de40).
+
+### 22.2 GL_DrawSubImageEX(x, y, w, h, img, a, b, align, argA, flag) 0x6dd00
+
+1. `scale = GL_GetScale()` (f32).
+2. `w_s = (int)((float)w * scale)`; `h_s = (int)((float)h * scale)`
+   (vía __aeabi_i2f/__aeabi_fmul/__aeabi_f2iz).
+3. `GRP_SetAlign(&x, &y, w_s, h_s, align)` — MODIFICA x/y in place.
+4. **Conversión de origen**: `y = SCRHEIGHT − h_s − y`
+   (SCRHEIGHT = *(0x79200), u32 @0x1ec18c — CONFIRMA el bloque
+   pantalla de U-F0.14; el render GL mide y desde abajo).
+5. **Blending** (constantes verificadas): si `m_fAlpha > 1.0f`
+   (__aeabi_fcmpgt con 1.0f) → `glBlendFunc(GL_ONE,
+   GL_ONE_MINUS_SRC_ALPHA)` (quirk: α fuera de rango fuerza blend
+   premultiplicado-ish); si no → `glBlendFunc(GL_SRC_ALPHA,
+   flag != 0 ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE)`.
+   **RESUELVE el flag de drawEffectObject §20/§21: flag = 0 → blending
+   ADITIVO (ONE); flag != 0 → blending normal (alpha)**. En el
+   dispatcher: mode 0 → aditivo, mode 2 → normal, otro → normal con
+   α = 0 (invisible).
+6. `glEnable(GL_TEXTURE_2D); glEnable(GL_BLEND);
+   glBindTexture(GL_TEXTURE_2D, img[0])` (textura en img+0x00).
+7. `GL_DrawTextureEX((float)x, (float)y, (float)w, (float)h, img,
+   (float)a, (float)b, scale, argA)` — args de stack: img, a, b,
+   scale, argA (a/b del caller venían a 0; argA ∈ {0,7} del
+   dispatcher; rol fino dentro de GL_DrawTextureEX: U-F0.21).
+8. **Restore de estado**: `glDisable(GL_BLEND);
+   glDisable(GL_TEXTURE_2D)`;
+   `glColor4f(m_fRed, m_fGreen, m_fBlue, m_fAlpha)` (re-afirma el
+   color vigente); `GL_SetAlpha(0xff); GL_SetRotate(0);
+   GL_SetScale(1.0f); GL_SetFlipType(0);
+   glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)` — tras cada
+   draw el estado vuelve a los defaults (por eso el dispatcher hace
+   Set* por objeto antes de cada draw).
+
+### 22.3 GRP_SetAlign(&x, &y, w_s, h_s, align) 0x6ccaa (62 B)
+
+Dispatch por tabla (__gnu_thumb1_case_uqi 0x6e990, tabla de 8 bytes
+@0x6ccba = [04,05,0d,09,0a,13,0f,10]) sobre `align−1` (align > 8 →
+sin cambio). Restas sobre *x (r4) y *y (r1):
+
+| align | ajuste |
+|---|---|
+| 1 | x −= w_s/2 |
+| 2 | x −= w_s |
+| 3 | y −= h_s/2 |
+| 4 | x −= w_s/2; y −= h_s/2 |
+| 5 | x −= w_s; y −= h_s/2 |
+| 6 | y −= h_s |
+| 7 | x −= w_s/2; y −= h_s |
+| 8 | x −= w_s; y −= h_s |
+| 0 / >8 | sin cambio (caso de drawEffectObject: align = 0) |
+
+En la cadena de efectos el align llega a 0 (4º arg de
+GRP_DrawImageEX/GL_DrawImageEX = 0) → SetAlign no opera.
+
+### 22.4 Globals del bloque pantalla — RESUELTOS con nombre real
+
+Corrección de método: `add rX, pc` (T2, registro) usa PC = insn+4 SIN
+alinear (solo ADR/ldr-literal alinean) — re-calibrados todos los
+anclajes de §21 (0x79e72→0x79e74 etc.). El bloque .bss de pantalla
+(0x1ec18c.., ya inventariado en U-F0.14) recibe ahora los accesores:
+
+| Var (bloque pantalla) | Dir | Escritor (slot) |
+|---|---|---|
+| SCRHEIGHT (u32) | 0x1ec18c | (leído por 22.2.4) |
+| SCRWIDTH (u32) | 0x1ec190 | (leído por screen-effect §19) |
+| m_eFlipType | 0x1ec1a4 | GL_SetFlipType (slot 0x79e80) |
+| m_fRotateValue (f32) | 0x1ec1a8 | GL_SetRotate (slot vía 0x6cea8) |
+| m_fScaleValue (f32) | 0x1ec1ac | GL_SetScale (slot 0x79e78) |
+| m_fBlue (f32) | 0x1ec1b0 | GL_SetColor (slot 0x79e70) |
+| m_fGreen (f32) | 0x1ec1b4 | GL_SetColor (slot 0x79e6c) |
+| m_fRed (f32) | 0x1ec1b8 | GL_SetColor (slot 0x79e68) |
+| m_fAlpha (f32) | 0x1ec1bc | GL_SetAlpha (slot 0x79e74) |
+
+GL_SetColor(c): R = ((c>>16)&0xff)/255.0f, G = ((c>>8)&0xff)/255.0f,
+B = (c&0xff)/255.0f (u32 0xRRGGBB; α NO se toca). La copia int de
+GRP_SetScale va a *(slot 0x79de8) → var @0x1d6414 (.data, nombre
+pendiente). El u16 de GRP_Get/Set16bitColor = *(slot 0x79de4), var
+pendiente de nombrar.
+
+### 22.5 Estado del clúster tras U-F0.20
+
+Cadena de dibujo completa y verificada insn-a-insn:
+drawEffectObject (§20) → GRP_DrawImageEX (§21) → GL_DrawImageEX →
+GL_DrawSubImageEX (§22) → GL_DrawTextureEX 0x6d288 (1760 B, único
+eslabón sin trazar — candidato U-F0.21). Las tres HIPÓTESIS de §20/§21
+quedan resueltas (x/y por registro; flag = blending aditivo vs normal;
+escala = 1 − v/40). Bloque pantalla con accesores nombrados (§22.4).

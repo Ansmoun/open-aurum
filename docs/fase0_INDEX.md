@@ -280,3 +280,18 @@ EOF
   f32 /255.0f. Globals nuevos: α f32 *(0x79e72), scale f32 *(0x79e76),
   flip *(0x79e7e), copia int de escala *(0x79de8), color u16
   *(0x79de6). — §21.
+
+## Rev. 2026-12-15 (tarde 12, [C04]) — U-F0.20: GL_DrawSubImageEX + GRP_SetAlign
+
+- U-F0.20 (BRAVO): blitter trazado insn-a-insn. GL_DrawSubImageEX
+  0x6dd00: escala w/h por m_fScaleValue, GRP_SetAlign (9 posiciones,
+  align=0 no opera), conversión de origen y = SCRHEIGHT − h_s − y,
+  blending por flag (0 = ADITIVO GL_ONE, !=0 = normal — RESUELVE el
+  flag del dispatcher §20; quirk: m_fAlpha>1.0 fuerza GL_ONE+
+  ONE_MINUS_SRC_ALPHA), y restore total de estado tras cada draw.
+  Glue GLES identificado por constantes (0xde1/0xbe2/0x302/0x303).
+  CORRECCIÓN de método: add rX,pc usa PC = insn+4 SIN alinear —
+  anclajes §21 recalibrados. Bloque pantalla RESUELTO con accesores:
+  m_fRed 0x1ec1b8, m_fGreen 0x1ec1b4, m_fBlue 0x1ec1b0, m_fAlpha
+  0x1ec1bc, m_fScaleValue 0x1ec1ac, m_fRotateValue 0x1ec1a8,
+  m_eFlipType 0x1ec1a4. — §22.

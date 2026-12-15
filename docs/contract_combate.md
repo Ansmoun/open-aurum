@@ -1009,7 +1009,7 @@ buff). buffSlot = getUnitUseBuffIndex(unit, skillIdx).
   u159: la región +0xdc son los 11 structs de initUnitUseBuff (§8.7).
 
 Callers: lógica de golpe de skill (skillHit / normalHitUnit — xref
-exacto pendiente de grep al portear, §13).
+exacto pendiente de grep al portear, §14).
 
 ## 8. Clúster infra de skills/efectos/buffs — u159 (CERRADO trazado 1:1, sin port)
 
@@ -1134,7 +1134,7 @@ updateLoad @0x22c88, setNewUnitAndItem @0x4d944, updateGamePlaying
   pool; verificar con getUnitUseBuffIndex al portear.
 - initUnitAffectedBuff(unit): 4 structs @ unit + 0x1a8 + 0xc*i →
   región de buffs recibidos (setSkillAffectedBuff §7.3: +0x1a8 activo,
-  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §13.5).
+  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §14.5).
 
 ## 10. Clúster boss ready-attack + buffs: iconos, abilities y save/load — u160 (CERRADO trazado 1:1, sin port)
 
@@ -1333,7 +1333,63 @@ u = *(unitIndex + 0xa4) (post-incremento 4); setUnitStatus(u, 4).
 Anchors: add @0x49340 → 0x79318; add @0x49344 → 0x794c4. arg1 sin uso
 visible en el pdc (QUIRK, re-verificar).
 
-## 13. PENDIENTES
+## 13. Clúster shake/halo/alpha de unidad — u163 (CERRADO trazado 1:1, sin port)
+
+4 funciones FALTANTES → ENTENDIDO: `updateShake` (ELF 0x48fa8),
+`drawUnitHalo` (0x46eb8), `drawAlphaUnit` (0x5ca54),
+`resetCutSceneAlphaEffect` (0x466a4). Cuerpos del pdc + anchors
+verificados con capstone.
+
+### 13.0 Slots GOT nuevos
+
+| slot ELF | *slot | papel |
+|---|---|---|
+| 0x799c0 | 0x10ff9c | shakeDelay (u16) (u163) |
+| 0x7939c | 0x110a0e | shakeFlag (u8) (u163) |
+| 0x799bc | 0x110a10 | shakeTime (u8) (u163) |
+| 0x77840 | (rodata) | tabla de halos: u8 por tipo-0x53 (0x53..0x68), -1 = sin halo (u163) |
+
+Anchors: updateShake (adds @0x48faa/0x48fb8/0x48fd0 → 0x799c0/0x7939c/
+0x799bc); drawUnitHalo (adds @0x46ed0/0x46ede/0x46f16 → 0x77840 /
+0x79250 g_nGameCounter / 0x79968 combatEffectImg, ambos ya en §1.0);
+drawAlphaUnit (add @0x5ca70 → 0x79420 fieldMap).
+
+### 13.1 updateShake() — ELF 0x48fa8 / G 0x58fa8
+
+Tick del shake de cámara. Callers: runCutScene @+0x3ee, updateDrawWar
+@0x4efba. Si shakeDelay > 0: shakeDelay--, shakeFlag = 0. Si
+shakeFlag != 0: shakeTime--; si (s8)shakeTime < 0 → shakeFlag = 0 y
+shakeDelay = 0x1e (30 frames de cooldown). QUIRK: el pdc deja ambigua
+la condición de fin (v<0 heredada vs signo de shakeTime); re-verificar
+con capstone al portear.
+
+### 13.2 drawUnitHalo(unit, x, y) — ELF 0x46eb8 / G 0x56eb8
+
+Halo bajo la unidad. Caller: drawUnit @0x5c8ca. Si unit != 0 y
+(u16)unit[+2] ∈ [0x53, 0x68]: idx = tablaHalos[unit[+2] - 0x53]
+(slot 0x77840). Para tipo != 0x68: pulso de alpha con
+t = ((s8)unit[0] + g_nGameCounter) % 0x14; alpha = 0xa*t + 0x64 si
+t <= 9, si no 0x12c - 0xa*t; GRP_SetAlpha(alpha, 200); img =
+combatEffectImg[(idx+6)] (u32 por entrada, slot 0x79968);
+GRP_DrawImageEX(x, y, img, 4, 7, 1). Para tipo == 0x68: no dibuja
+(r3 = idx+1 calculado sin uso — QUIRK).
+
+### 13.3 drawAlphaUnit(unit) — ELF 0x5ca54 / G 0x6ca54
+
+Dibuja la unidad semitransparente (¿fantasma/preview?). Caller:
+drawMap @0x23d80. unit[+0xc9] = 3; unit[+0xcc] = 0x64 (alpha 100);
+x = unit[+0x92] - fieldMap.scrollX (0x519e); y = unit[+0x94] -
+fieldMap.scrollY (0x51a0); drawUnit(unit, x, y, 2, -1) (orden de args
+según pdc, confirmar al portear); al final unit[+0xc9] = 0.
+
+### 13.4 resetCutSceneAlphaEffect() — ELF 0x466a4 / G 0x566a4
+
+cutSceneEffectGray 0x106994 = 0; cutSceneEffectAlpha 0x106995 = 0
+(ambos u8, slots vía lits 0x32e44/0x32dcc — anchor 0x79eb4: 0x466ac +
+0x32e44 = 0x795F0?? verificar al portear; el pdc cita los *slot).
+Callers: updateLoad @+0x104, updateGamePlaying @+0x556.
+
+## 14. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer
@@ -1356,3 +1412,6 @@ visible en el pdc (QUIRK, re-verificar).
    getBladeSkill(4) — re-verificar con capstone al portear.
 9. u162: doble pasada de clearUnitPosition (§12.2) y arg1 sin uso de
    destroyMonster (§12.5) — re-verificar con capstone al portear.
+10. u163: condición de fin de updateShake (§13.1), orden de args de
+    drawUnit en drawAlphaUnit (§13.3) y slots de §13.4 — verificar con
+    capstone al portear.

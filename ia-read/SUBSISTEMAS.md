@@ -383,7 +383,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x66b80 | 0x76b80 | `releaseAllEffectObjects` | FALTANTE | — |
 | 0x67c28 | 0x77c28 | `releaseAllParticleObjects` | FALTANTE | — |
 | 0x476de | 0x576de | `resetCardEffect` | PORTADA | enemyai.c |
-| 0x466a4 | 0x566a4 | `resetCutSceneAlphaEffect` | FALTANTE | — |
+| 0x466a4 | 0x566a4 | `resetCutSceneAlphaEffect` | ENTENDIDO | docs/contract_combate.md §13.4 (u163, sin port) |
 | 0x47712 | 0x57712 | `setBaseWeaponEffect` | PORTADA | blade.c, combat.c, rayapp.c |
 | 0x23b1c | 0x33b1c | `setMapParticleIndex` | FALTANTE | — |
 | 0x67904 | 0x77904 | `setScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.4 (u159, sin port) |
@@ -391,7 +391,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x66d50 | 0x76d50 | `setWeaponEffectDataIndex` | PORTADA | combat.c, combat.h |
 | 0x56a9c | 0x66a9c | `skipMakeEffect` | ENTENDIDO | docs/contract_combate.md §8.2 (u159, sin port) |
 | 0x67930 | 0x77930 | `updateScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.6 (u159, sin port) |
-| 0x48fa8 | 0x58fa8 | `updateShake` | FALTANTE | — |
+| 0x48fa8 | 0x58fa8 | `updateShake` | ENTENDIDO | docs/contract_combate.md §13.1 (u163, sin port) |
 
 ### UNIDADES/PROGRESION — 117 funciones (portadas 67, faltantes 50)
 
@@ -416,7 +416,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x49088 | 0x59088 | `deleteGroupUnit` | PORTADA | cutscene.c, cutscene.h, enemyai.h … |
 | 0x4911c | 0x5911c | `deleteUnit` | PORTADA | boss.c, combat.h, enemyai.h … |
 | 0x49338 | 0x59338 | `destroyMonster` | ENTENDIDO | docs/contract_combate.md §12.5 (u162, sin port) |
-| 0x5ca54 | 0x6ca54 | `drawAlphaUnit` | FALTANTE | — |
+| 0x5ca54 | 0x6ca54 | `drawAlphaUnit` | ENTENDIDO | docs/contract_combate.md §13.3 (u163, sin port) |
 | 0x4eb48 | 0x5eb48 | `drawDropItem` | FALTANTE | — |
 | 0x3b07c | 0x4b07c | `drawHeroInfo` | FALTANTE | — |
 | 0x5b11c | 0x6b11c | `drawKill` | PORTADA | kill.c, kill.h |
@@ -427,7 +427,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x40adc | 0x50adc | `drawSelectHero` | FALTANTE | adaptacion front-end en rayapp.c @2609; sin port 1:1 |
 | 0x30990 | 0x40990 | `drawStatUpgrade` | FALTANTE | — |
 | 0x5c83c | 0x6c83c | `drawUnit` | PORTADA | camera.h, main.c, paperdoll.c … |
-| 0x46eb8 | 0x56eb8 | `drawUnitHalo` | FALTANTE | — |
+| 0x46eb8 | 0x56eb8 | `drawUnitHalo` | ENTENDIDO | docs/contract_combate.md §13.2 (u163, sin port) |
 | 0x60730 | 0x70730 | `drawUnitImg` | PORTADA | boss.h, paperdoll.c, paperdoll.h |
 | 0x4bfd4 | 0x5bfd4 | `drawWarStat` | PORTADA | hud.c, hud.h, levelup.c … |
 | 0x238cc | 0x338cc | `dropUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |

@@ -159,8 +159,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6e7bc | 0x7e7bc | `encodeDataWithKey` | PORTADA (u121) | save.c save_encode_data_with_key; klen=strlen PLT 0x1acf8 @0x6e7ca, buf[i]^=key[k] @0x6e7d2-ea, reset k=0 solo si k==klen (subs/sbcs/rsbs/ands @0x6e7dc-e4); golden tests/u121_datakey_golden.c |
 | 0x45d30 | 0x55d30 | `getArrayDataLength` | PORTADA | enemyai.h, paperdoll.c, rayapp.c |
 | 0x6392c | 0x7392c | `getItemListFromData` | PORTADA | shop.c, shop.h, main.c (u115) |
-| 0x63124 | 0x73124 | `getItemUseDataIdx` | PORTADA (u114: inven_get_item_use_data_idx en inventory.c; tabla use-item @0xe7ab2 34x8 volcada del binario; caller useItem @0x63150 FALTANTE) | inventory.c, inventory.h, main.c |
-| 0x630f8 | 0x730f8 | `getItemUseDataType` | PORTADA (u114: inven_get_item_use_data_type en inventory.c; misma tabla @0xe7ab2; callers useItem @0x63150 y handlePressButton bl @0x349de, ambos FALTANTE: wiring PENDIENTE) | inventory.c, inventory.h, main.c |
+| 0x63124 | 0x73124 | `getItemUseDataIdx` | PORTADA (u114: inven_get_item_use_data_idx en inventory.c; tabla use-item @0xe7ab2 34x8 volcada del binario; caller useItem @0x63150 PORTADA u143) | inventory.c, inventory.h, main.c |
+| 0x630f8 | 0x730f8 | `getItemUseDataType` | PORTADA (u114: inven_get_item_use_data_type en inventory.c; misma tabla @0xe7ab2; caller useItem @0x63150 PORTADA u143; caller handlePressButton bl @0x349de FALTANTE: wiring PENDIENTE) | inventory.c, inventory.h, main.c |
 | 0x22840 | 0x32840 | `getLoadType` | PORTADA (u120: save.c save_get_load_type; getter trivial, retorna *(int32_t*)*(GOT 0x793cc) @0x22844-6; sin callers bl directos) | save.c, save.h |
 | 0x6b3a0 | 0x7b3a0 | `getStartDataP` | PORTADA (u121) | save.c save_get_start_data_p: return *(void**)0x79e2c @0x6b3a4; callers bl 0x29f9e/0x29faa |
 | 0x21360 | 0x31360 | `handleReadData` | PORTADA (u124: save.c/save.h save_handle_read_data; switch 15 casos via __gnu_thumb1_case_uhi @0x6e9a4 con tabla @0x213e8 (targets 0x21406..0x22490); cabecera: canary GOT 0x792f4, getNetStruct bl 0x6b070, chequeo net[0x810]<=0x3ff, 4x UTIL_ByteToInt bl 0x6bd74 de net+0x810, anti-duplicado net[4/8/0xc]; helpers parse_gift_list 0x1d018 y package_popup 0x1fb74 (checkPackageItem 0x666bc, searchEmptyIdx 0x627ae, putItemToInven 0x65178); makeTempDataBuffer 0x6b24c publicada (save_make_temp_data_buffer); case4 semantica wrapper-exit (0x2249e/0x224a0 = bl 0x20914; b 0x224c4 -> salida comun SIEMPRE tras makeDataPacket); salida comun @0x224c4 reescribe net[4/8/0xc] + trio 0x6b0e4/0x6b128/0x6b16c; epilogo canary @0x2250c; strings 0x7549c..0x7590f; golden tests/u124_readdata_golden.c + espejo tests/save_readdata_test.py 1566 checks, 46+ escenarios S1..S4x) | save.c, save.h |
@@ -572,7 +572,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x28d70 | 0x38d70 | `setSelectIndex` | PORTADA | ingamemenu.c, ingamemenu.h |
 | 0x4bf24 | 0x5bf24 | `setSimpleInfo` | PORTADA | reward.h, unitstatus.c, unitstatus.h … |
 | 0x5f9b8 | 0x6f9b8 | `stripItem` | FALTANTE | — |
-| 0x63150 | 0x73150 | `useItem` | FALTANTE | — |
+| 0x63150 | 0x73150 | `useItem` | PORTADA (u143: inven_use_item en inventory.c/h, env InvenUseItemEnv con globals inyectables + hooks; switch de 12 casos (0-6/13/14/15/18/20) insn a insn; remocion inven_remove_item_use_idx + popup getLocalizedString/setPopupInfo; espejo tests/inven_usi_test.py 231 checks; golden modo usi en tests/inventory_golden.c; wiring en main.c PENDIENTE) | inventory.c, inventory.h, tests/inventory_golden.c, main.c |
 
 ### INVENTARIO/EQUIPO — 67 funciones (portadas 17, faltantes 50)
 

@@ -126,3 +126,22 @@ EOF
   + drawTouchEffect + corrección drawBackAllEffect (0x64 B real) +
   jt 18 casos de updateAllParticleObject decodificada —
   docs/fase0_efectos_particulas.md §5-§7.
+
+## Rev. 2026-12-15 (tarde, [C04]) — U-F0.8: estructura interna de updateAllParticleObject
+
+- U-F0.8 (BRAVO): corrección binario-manda — updateAllParticleObject es
+  UNA función de 0x1060 B (0x67d14..0x68d74, dynsym); los "helpers"
+  0x68c90/0x68c94/0x68cc0/0x68d68/0x68a84 de §7/§9 son etiquetas
+  internas (long-branches GCC, lr muerto por el dispatch
+  __gnu_thumb1_case_uhi). Estructura real: doble bucle (lista activos
+  0x79dbc / sub-registros stride 0x28 desde +0x20, count rec[0x1c]),
+  gate compartido de casos, expiración → rec[0xc]=-1 + flag NUEVO
+  0x79dc4, y Z-sort de dos pasadas (desc + asc por rec[0xc]) con
+  reconto del contador 0x79dc0. Caso 0 comparte el init del caso 4
+  (b 0x6802a). — docs/fase0_efectos_particulas.md §10.
+- Funciones sin nombre CONFIRMADAS como reales: drawEffectObject
+  0x6776c (0x198 B, hueco 0x6776c..0x67904) y 0x68f50 (hueco
+  0x68f50..0x691a0; callers GRP_DrawBox 0x694cc / GRP_FillBorderBox
+  0x69592). Las otras 4 sugeridas en [B05]: NO son funciones (sin
+  fila de matriz). drawBackAllEffect afinado: 0x78 B dynsym
+  (0x68ed8..0x68f50).

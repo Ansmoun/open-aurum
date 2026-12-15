@@ -612,3 +612,95 @@ String: `res/img/particle/particle_%d.png` @0x77407 (37 imágenes,
 - Con esto el patrón de los cuerpos del jt queda: gate byte[5]==2 →
   helper 0x68a84 → escritura de campos desde defs A/B + rand firmado;
   los 18 cuerpos difieren en rangos de rand y campos tocados.
+
+## 10. Profundizado [C04] (2026-12-15, BRAVO, rev. 6) — estructura interna de updateAllParticleObject: CORRECCIÓN binario-manda a §7/§9
+
+Trazado insn-a-insn de 0x67d14..0x68d75 + censo BL por decodificación
+directa de la codificación Thumb BL (barrido alineado; el barrido lineal
+capstone desde 0x0 desincroniza y da 0 resultados: no usarlo).
+
+### 10.1 Límites reales (dynsym, manda sobre §7/§9)
+
+- **updateAllParticleObject @ELF 0x67d14 (dynsym 0x67d15, bit Thumb),
+  size 0x1060 (4192 B), rango 0x67d14..0x68d74** — UNA sola función.
+  TODO lo que §7 llamaba "helpers locales del hub" (0x68c90, 0x68c94,
+  0x68cc0, 0x68d68) y §9 "helper tick/init 0x68a84" es CÓDIGO INTERNO
+  de esta función (etiquetas de control de bucle / colas compartidas),
+  NO funciones: 0 llamadas BL externas; los BL que las alcanzan son
+  LONG-BRANCHES internos de GCC (lr muerto: lo reescribe el dispatch
+  `bl 0x6e9a4` __gnu_thumb1_case_uhi antes de cualquier retorno).
+- Las 6 "filas de matriz sugeridas" de [B05] quedan: drawEffectObject
+  0x6776c (función sin nombre real, 0x198 B, llena el hueco
+  0x6776c..0x67904 — sin símbolo dynsym, verificado) y 0x68f50
+  (función sin nombre real, prólogo push propio, en el hueco
+  0x68f50..0x691a0; 2 callers cross-función: 0x694cc GRP_DrawBox y
+  0x69592 GRP_FillBorderBox — detalle en U-F0.9). Las otras 4
+  (0x68cc0/0x68c94/0x68d68/0x68c90) y 0x68a84: NO son funciones → sin
+  fila de matriz.
+- Corrección a §6.1/U-F0.4: drawBackAllEffect @0x68ed8, size dynsym
+  0x78 (0x68ed8..0x68f50) — el "0x64 B real" de §6.1 queda afinado:
+  el fin real es 0x68f50 (donde empieza la función sin nombre).
+
+### 10.2 Estructura 1:1 de updateAllParticleObject
+
+1. Cabeza 0x67d14: `push {r4-r7,lr}`; r7 = ancla GOT **0x79eb4**
+   (literal @0x6809c = 0x12192 + add r7,pc @0x67d1e); sp[0x1c] =
+   *(GOT **0x79dc0**) = puntero al CONTADOR de activos; sp[0x18] = i = 0.
+2. Bucle EXTERNO sobre la lista de activos:
+   - 0x67d26 `bl 0x68cc0` (long-branch): condición — si i >= *(0x79dc0
+     desreferenciado) → fase final (10.4); si no, vuelve 0x67d2a.
+   - 0x67d2a..0x67d36: r6 = lista[i] (lista = *(GOT **0x79dbc**),
+     32 words); `cmp r6,#0` → si NULL, `bl 0x68d68` = RETURN (epílogo).
+   - 0x67d3c: j = 0 (sp[0xc]); `bl 0x68c94` (long-branch): si
+     j >= rec[0x1c] (contador interno del registro) → cola del registro
+     (10.3); si no `bl 0x67d42` (siguiente sub-registro).
+   - 0x67d42: r5 = r6 + 0x20 + j*0x28 (sub-registro de 0x28 B);
+     r0 = tipo = *(u32*)r6; si tipo > 0x11 → `bl 0x68c90` = j++
+     (saltar sub-registro). Si no: `bl 0x6e9a4` + jt @0x67d5c
+     (18 casos u16 → targets de §7, tabla VÁLIDA).
+3. Gate compartido de los casos (§9 revisado): **0x68a84 NO es función:
+   es la cola del caso 0x10** (target 0x68a7a + 0xa): `ldrb r2,[r5]`
+   (byte[0] del SUB-registro); byte==2 → init 0x68a8c; si no,
+   (s8)byte==3 → 0x68b08; si no → 0x68c90 (siguiente j). Los casos 0/1
+   entran AQUÍ con `bl 0x68a84` (0x67d8a/0x67d9a). El caso 0 tras el
+   gate hace `b 0x6802a` = entra en el init del CASO 4 (code sharing:
+   mismo init, gate del caso 4 omitido). El caso 1 tiene el init
+   inline duplicado (0x67d9e..0x67e04) + `bl 0x68810`.
+4. Cola del registro (0x68ca2, tras agotar j): `ldrb r3,[r6,#0x18]`
+   (byte de expiración, el que freeParticle marca): si != 0 →
+   rec[0xc] = -1 (rsbs; clave de orden = inactivo), byte[0x18] = 0, y
+   `strb 1` en *(GOT **0x79dc4**) = FLAG "lista sucia" (GLOBAL NUEVA,
+   junto a defs A 0x79dc8); luego i++ (0x68cba) → condición 0x68cc0.
+5. Epílogo (0x68d68): `add sp,#0x24; pop {r4-r7,pc}`.
+
+### 10.3 Globals resueltas (ancla 0x79eb4)
+
+| GOT | Contenido | Estado vs §5.1 |
+|---|---|---|
+| 0x79dbc | *(GOT) = puntero a lista de activos (32 words) | confirmada |
+| 0x79dc0 | *(GOT) = puntero al contador de activos (s32) | confirmada |
+| 0x79dc4 | *(GOT) = puntero al flag byte "lista de partículas SUCIA" (set 0x68cb8, read+clear 0x68cd0-0x68cdc) | **NUEVA** |
+| 0x79dc8/0x79dcc | defs A/B (§9) | inmediatamente contiguas — coherente |
+
+### 10.4 Fase final (0x68cd0..0x68d66): Z-ORDEN por dirty flag
+
+Si el flag 0x79dc4 está a 0 → epílogo directo. Si no:
+1. Clear del flag (`strb 0` @0x68cdc).
+2. **Burbuja DESCENDENTE por rec[0xc]** sobre lista[0..count) (par
+   adyacente con cur[0xc] < next[0xc] → swap @0x68d08/0x68d0a): las
+   claves negativas (inactivos) se hunden al final.
+3. Recuento: *contador(0x79dc0) = # entradas con rec[0xc] >= 0
+   (@0x68d24..0x68d38).
+4. **Burbuja ASCENDENTE por rec[0xc]** sobre el prefijo activo
+   [0..nuevo_count) (@0x68d42..0x68d66, swap si cur[0xc] > next[0xc]).
+   NETO: la lista de activos queda ordenada ASCENDENTE por la clave
+   rec[0xc] (z/orden de dibujo) y el contador exacto. El flag evita
+   ordenar en cada frame (solo cuando algo expira).
+
+### 10.5 Implicaciones para el port (documento-maestro)
+
+- El port de updateAllParticleObject debe reproducir: doble bucle,
+  code-sharing caso0→init-caso4, gate compartido (no función), expiración
+  → clave -1 + flag 0x79dc4, y el Z-sort de dos pasadas con reconto.
+- 0x6e9a4 = __gnu_thumb1_case_uhi (PLT/runtime): en el port es un
+  switch normal; los long-branches internos desaparecen.

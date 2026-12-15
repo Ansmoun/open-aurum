@@ -1722,3 +1722,12 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6bc90 | 0x7bc90 | `getNumberWidthCount` | FALTANTE | — |
 | 0x5b84c | 0x6b84c | `getWeaponStylePointIdx` | FALTANTE | — |
 | 0x40ccc | 0x50ccc | `openPaint` | PORTADA | boot.c, boot.h, mainmenu.h … |
+
+> REV. BRAVO 2026-12-15 (tarde, [C04], U-F0.8): de los helpers sin nombre
+> sugeridos en [B05] SOLO son funciones reales drawEffectObject 0x6776c
+> (0x198 B, sin símbolo dynsym) y 0x68f50 (hueco 0x68f50..0x691a0;
+> callers GRP_DrawBox/GRP_FillBorderBox). 0x68c90/0x68c94/0x68cc0/0x68d68
+> y 0x68a84 son etiquetas INTERNAS de updateAllParticleObject (0x67d14,
+> 0x1060 B; long-branches GCC) — sin fila de matriz. Global nueva:
+> 0x79dc4 flag "lista de partículas sucia" (Z-sort al expirar; ver
+> docs/fase0_efectos_particulas.md §10).

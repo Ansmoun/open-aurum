@@ -4352,3 +4352,62 @@ externo libere el contenedor (freeParticleObjectUsingIndex 0x67c10).
 - 0xfffff14 → slot 0x79DC8 = **g_anParticleData** ✓; 0xfffff39c → slot
   0x79250 = **g_nGameCounter** ✓.
 - randSigned = 0x6bbd4 (§36.34) reutilizado 3 veces en estado 2.
+
+## 36.37 U-F0.79 [C04] (2026-12-15, tarde, rev. 69) — caso 10 del jt (0x6847e..0x685a4): lluvia hacia abajo — COMPLETO
+
+Entrada jt: 0x391 → **0x6847E** (0x67d5c + 2·0x391 = 0x67d5c+0x722 ✓).
+Mismo patrón que el caso 9 (§36.36): guard `(s8)registro[0] > 3 →
+continue` + switch por byte vía `__gnu_thumb1_case_uqi` 0x6E990. Tabla
+inline en **0x6848E** (bytes de los halfwords 0x021E/0x6C39: 1E 02 39 6C)
+→ estado 0→0x684CA, 1→0x68492, 2→0x68500, 3→0x68566 (los 4 targets
+verificados con entrada limpia; error mío inicial de bytes corregido
+decodificando los halfwords, no los bytes sueltos).
+
+- **estado 1** (0x68492): `container[0x10] = g_nCameraX + *(0x1EC188)`;
+  `container[0x14] = g_nCameraY + (*(0x1EC184) >> 1)` — DIFERENCIA con el
+  caso 9: offset Y a la MITAD (asrs #1 en 0x684ae). → cola compartida
+  0x684b0: timer=0, `vel = getRandom(0x32)+1`, estado=0, continue.
+  QUIRK: `ldr r1,[r7,#0x40]` (0x68490) = slot 0x79EF4 = JUMP_SLOT
+  **sprintf** — CARGA MUERTA (r1 se sobreescribe en 0x684b2 sin usar).
+- **estado 0** (0x684CA): BLOQUE COMPARTIDO con el caso 9 (timer++ /
+  espera hasta timer > vel / → estado 2).
+- **estado 2** (0x68500) — CORRECCIÓN: el bloque 0x68500..0x68564 que el
+  handoff etiquetaba "variante B de caso 7" ES el estado 2 del caso 10
+  (retiro esa etiqueta). timer=0; `rec[0x1c] =
+  g_anParticleData[tipo*7 + getRandom(4)]`; vida=0xFF;
+  `rec[4] = container[0x10] + randSigned(*(0x1EC188))`;
+  `rec[8] = container[0x14] + randSigned(*(0x1EC184) >> 1)` (asrs #1 en
+  0x6853a); `rec[0xc] = randSigned(1)`; `rec[0x10] = rec[8] +
+  *(0x1EC184) + getRandom(*(0x1EC184))` — objetivo Y ABAJO del spawn (el
+  caso 9 ponía el objetivo ARRIBA: rec[8]−rand(10)−40). QUIRK: `movs
+  r0,#5` (0x6855e) MUERTO — r0 lo pisa `bl getRandom` en 0x686fa. →
+  0x686fa: `vel = getRandom(3)+3` (3..5); → 0x68702/0x6876c:
+  `rec[0x18] = getRandom(2)`; → 0x68bf4: estado=3; continue.
+- **estado 3** (0x68566): drift gate idéntica a la del caso 8/9
+  (rec[0x18]==0 && (g_nGameCounter&1)==0 → `rec[4] += rec[0xc]`).
+  DIFERENCIAS con el caso 9: `rec[8] += rec[0x14]` (ADDS — movimiento
+  hacia ABAJO; el caso 9 RESTABA) y `vida −= 5` (el caso 9 −0xa);
+  llegada cuando `rec[8] > rec[0x10]` (bgt — objetivo abajo; el caso 9
+  blt con objetivo arriba) → 0x68594, cola COMPARTIDA del caso 9:
+  container[0x19]!=0 → timer=0/estado=1 (ciclo); ==0 → 0x68b60 estado=0
+  + kill-request SOLO si es el último registro del contenedor.
+
+Semántica neta: lluvia hacia abajo (gravedad positiva), vida 5/tick,
+dispersión Y a mitad de radio. Comparte con el caso 9: handler estado 0,
+cola 0x684b0, cola de llegada 0x68594/0x68b60, drift gate.
+
+### 36.37.1 Mapa actualizado de la región (para casos 11-12)
+
+- 0x685a4 = **caso 11** (jt 0x424): if-chain por estado (2→0x68608,
+  3→0x68660, 1→0x685ba, otro → continue), SIN tabla libgcc. Asoma: estado
+  3 SUBE (rec[8]−=vel, objetivo rec[0x10]=−0xa, rec[0xc]=randSigned(1),
+  rec[0x10]=−10 vía cola 0x686f6), sin decremento de vida en estado 3.
+- 0x6868a = **caso 12** (jt 0x497): if-chain (2→0x68706, 3→0x68774,
+  1→0x6869e). Asoma en estado 1: `rec[0xc] = randSigned(r4)` con r4 =
+  índice de registro k del preámbulo (QUIRK a verificar) y
+  `rec[0x10] = *(0x79200-slot→G3) + 0xa`.
+- 0x686f6/0x686fa = colas compartidas de estado 1/2 (rec[0x10] y
+  vel=rand(3)+3); 0x68700 = `str r0,[r5,#0x14]` + estado=3 vía
+  0x68702→0x6876c→0x68bf4.
+- Pendiente: caso 11 (U-F0.80), caso 12 (U-F0.81), casos 13-17 (0x6879e,
+  0x688b8, 0x689ba, 0x68ada, 0x68bd0), helper 0x68810.

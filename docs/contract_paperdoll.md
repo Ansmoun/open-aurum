@@ -262,65 +262,92 @@ N por slot (= (NAMES_OFF-4)/4 del §5, verificado contra los bucles):
 Retorno: `CONCAT44(param_1,param_1)` = devuelve el id (r0 = id); los
 callers lo ignoran mayormente. El port puede devolver void, anotado.
 
-## 7. Objetos de escena (game objects) — u149 (BORRADOR: cerrar con ASM de los DAT)
+## 7. Objetos de escena (game objects) — u149 (CERRADO con ASM)
 
 - `newGameObject` ELF 0x45d46 / G 0x55d46: `obj[0] = id` (1 word). Nada más.
-- `loadImageGameObject` ELF 0x45d4c / G 0x55d4c (PORTADA): carga sprite del
-  objeto id: `sprintf("res/object/object_%d.png"?)` — fmt exacto y tabla de
-  propiedades (5 B/objeto) PENDIENTES de resolver DATs; después:
-  `createImage(obj+1, name)`, `MC_grpGetImageProperty(w,h)`, y
-  `obj[2] = (clase_ancho→u6>>1)*0x12 + prop[2]`, `obj[3] = prop[3] - h + 0x12`
-  (anclas de dibujo). Marcar los casos del switch de clase (1..6) 1:1.
+- `loadImageGameObject` ELF 0x45d4c / G 0x55d4c (PORTADA):
+  `if (obj[1]) return;` -> `sprintf(name, "res/objImage/objImage_%d.png",
+  obj[0])` (fmt @Ghidra 0x86d42, literal 0x30fcc+pc @0x45d6d) ->
+  `prop = *(GOT 0x79510) = 0xbaaca` (5 B por objeto: byte0 = clase 1..6,
+  byte2 = dx, byte3 = dy); `if (clase < 1) return;` ->
+  `createImage(obj+1, name)`; `w = MC_grpGetImageProperty(img,0)`,
+  `h = (...,1)`; `obj[2] = (clamp(clase - {1:0,2..4:2,5:4,6:6}) >> 1) * 0x12
+  + prop[2]`; `obj[3] = prop[3] - h + 0x12`.
 - `freeImageGameObject` ELF 0x45e14 / G 0x55e14: `if (obj[1])
   GL_DestroyTexture(); obj[1] = 0;`
-- `showHideObject` ELF 0x45e28 / G 0x55e28: doble tabla (unit map 0x66
-  bytes por fila, hasta `unit[+?]` filas) ↔ hasta 4 anclas (count cVar6
-  con return si >3): modo param_3==0: buscar `(row,col)` en dos tablas
-  s16 (`*(G?) + i*2`) y escribir id en `unit + col*2 + ?`; modo != 0:
-  buscar id y escribir la posición de vuelta + poner id = -1. DATs por
-  resolver (HIPÓTESIS de direcciones, cerrar en u149 con ASM).
-- `loadObject` ELF 0x472a4 / G 0x572a4: (a) si param_2 != 0, por cada uno
-  de 0x91 objetos: si `map[+off]` flag == 0 y textura cargada → free; (b)
-  por cada uno de 0x91: si flag != 0 → `if (obj[1]==0) newGameObject(obj,
-  idx)` + `loadImageGameObject(obj)`; (c) zero 0x1e bytes de un array
-  global (estados). 0x91 = 145 objetos. Callers citados: zone.c
-  (call-site 0x557f2), wiring NULL en rayapp.c.
-- `freeObject` ELF 0x47330 / G 0x57330: destruye las 0x91 texturas y
-  `*(int*)(GOT) = 0` (contador/estado). Caller: setLoadType.
-- `drawObjectEffect` ELF 0x466a0 / G 0x566a0: **STUB — `bx lr`** (verificado
-  en ASM: la función entera es un retorno). No-op en el original: NO hay
-  nada que portear. Quitar de FALTANTES como "stub original".
-- `drawShadow` ELF 0x46f3c / G 0x56f3c: sombra por unidad. Gates: unit !=
-  NULL, `*screen_mode? != 3`, no (==2 y flag == 0), no portal
-  (isThisPortalUnit == 0), charIdx != 0x81 y != 0x4a. Escala 5 si
-  `unit[0xa6] == 1` según getEnemyType (4/2/1; tipo 2 y status 4 → sin
-  sombra). Alpha 100 fija si `unit[0xc9] != 3`... (rama 0x82 == 0:
-  GRP_SetAlpha(100) solo si c9==3, SetColor(0), SetScale, DrawImageEX
-  con `**(G)`); rama 0x82 != 0: alpha = f(`(unit[0] + base) % 0x14`),
-  idx = (u8)unit[0x82]-2 < 3 → tabla 3 bytes, y DrawImageEX con y-5.
-  DATs por resolver en u149 (callers: drawUnit).
-- `setHeroCharSetNumber` ELF 0x46cf4 / G 0x56cf4: 15 iteraciones
-  (local_1c != 0xf): por cada heroe: `charset = heroes_tbl[i]`;
-  `setname = charImageDefine[charset*0x16]` (s16, stride 0x16 — la tabla
-  clásica); `idx = getBodyCostumeImgIdx(cidef[charset].u16[+4],
-  (u8)cidef[+6])`; escribe en struct de salida (stride 16 B: [0]=setname,
-  [2]=idx s16, byte[+2]=cidef[idx].u8[+2]). DATs por resolver.
-- `getCharSetType` ELF 0x4b19c / G 0x6b19c: selecciona el id de charset
-  según estilo de arma de las dos manos:
-  `a = (s16)(base+0x13e)`, `b = (s16)(base+0x1a8)` (ids de arma en mano
-  der/izq; base = `*(GOT 0x89eb4) - 0x8f4`), `sa = getItemWeaponStyle(a)`,
-  `sb = getItemWeaponStyle(b)`; matriz de casos:
-  - ambos -1 (sin armas): tabla[0/1/2] según un byte de estado
-    (`*str_ptr`: 0→[0], 1→[5], 2→[0xc])
-  - sa==2: 0→[2], 1→[7], 2→[0xc]
-  - sb==3: 0→[0], 1→[5], 2→[0xa]
-  - sa==0: si b==-1 → caso sb==3; sino sigue
-  - sb==-1 (y sa!=0/2): 0→[1], 1→[6], 2→[0xb]
-  - sa==1 o sb==1: 0→[4], 1→[9], 2→[0xe]
-  - resto: 0→[3], 1→[8], 2→[0xd]
-  default -1 (LAB_0006b2f8). Callers: resetMyStat, stripItem,
-  stripItemInven, wearItemWithData. (CERRAR en u149 con ASM para
-  confirmar la lectura de los 15 índices).
+- `showHideObject` ELF 0x45e28 / G 0x55e28 (ASM 0x45e29..0x45ef3):
+  struct base = param_1; count byte @ `param_1 + 0x5155` (literal
+  0x5155 @0x45ef8, `ldrsb r0,[r5,r0]` @0x45e39); tabla de s16 ids de la
+  fila/col @ `param_1 + 0x32da` (literal 0x32da @0x45f00), filas de 0x66
+  B, 2 B por columna; tablas de anclas A/B: `*(GOT 0x89960)` y
+  `*(GOT 0x89964)` (slots 0x79eb4-0x554 / -0x550, ASM @0x45e6b/0x45e7f),
+  hasta 4 anclas (count cVar6, return si >3). Modo `param_3 == 0` (mostrar):
+  para cada ancla i con `A[i]==fila && B[i]==col` -> escribe param_2 (s16)
+  en la entrada de la unidad. Modo != 0 (ocultar): entrada == param_2 ->
+  `A[i]=fila; B[i]=col; entrada = -1`. Sin callers en pdc (llamada
+  indireta/eventos): buscar call-sites en ASM si se porta.
+- `loadObject` ELF 0x472a4 / G 0x572a4 (ASM 0x472a5..): base anchor
+  0x79eb4; flags @ `param_1 + 0x51a7` (literal 0x51a7 @0x47324, byte por
+  objeto); tabla de objetos `*(GOT 0x79eb4-0xa3c = 0x79478)` = 0x110f08,
+  0x91 (145) records de 0x10 (`obj+4` = textura). (a) si `param_2 != 0`:
+  por cada objeto con flag == 0 y textura != 0 -> `freeImageGameObject`;
+  (b) por cada objeto con flag != 0: `if (obj[1]==0) newGameObject(obj,
+  idx)` + `loadImageGameObject(obj)`; (c) zero 0x1e bytes de
+  `*(GOT 0x79eb4 + DAT_0005732c)` (array de estados de objetos activos).
+  Callers citados: zone.c @0x557f2; wiring NULL en rayapp.c.
+- `freeObject` ELF 0x47330 / G 0x57330: por cada uno de 0x91 objetos con
+  textura -> free; luego `*(GOT 0x89458) = 0` (slot 0x79458 -> 0x10670c,
+  contador/estado de objetos). Caller: setLoadType.
+- `drawObjectEffect` ELF 0x466a0 / G 0x566a0: **STUB — `bx lr`**
+  (verificado en ASM: la funcion entera es un retorno). No-op en el
+  original: NO hay nada que portear. Bajar de FALTANTES como
+  "stub original".
+- `drawShadow` ELF 0x46f3c / G 0x56f3c (ASM completo 0x46f3d..0x4706b):
+  gates: unit != 0; `*(GOT modo) != 3` (slot 0x793d0 -> 0x106758 = estado
+  de juego); no (`== 2` y `*(u8*)0x110f01 == 0`, slot 0x79374);
+  `isThisPortalUnit(unit) == 0` (bl 0x5b804); `unit[+2] (s16) != 0x81` y
+  != 0x4a. Escala: si `unit[+0xa6] (s16) == 1`: `t = getEnemyType(unit)`
+  (bl 0x5b44c); t==4 -> scale 5; t==2 -> si `unit[+0x96] == 4` RETURN sino
+  scale 5; t==1 -> scale 5; resto scale 0. Rama `unit[+0x82] == 0`: si
+  `unit[+0xc9] (s8) == 3` -> `GRP_SetAlpha(100)` (bl 0x69230);
+  `GRP_SetColor(0)`; `GRP_SetScale(scale)`; img = `**(slot 0x7998c)` ->
+  0x11bb74 (imgs de sombra por tipo); `GRP_DrawImageEX(img, x, y, 4, 1, 1)`
+  (bl 0x69736). Rama `unit[+0x82] != 0`:
+  `r = ((s8)unit[0] + *(slot 0x79250)) % 0x14` (__aeabi_idivmod blx 0x6ea94);
+  alpha = `r < 10 ? r*10 + 100 : 300 - r*10`; idx3 = `unit[+0x82]-2 <= 2 ?
+  tabla3b[idx] : 0` con tabla3b @0x77856 = {1,2,3}; img =
+  `*(0x11bb74 + idx3*4)`; `GRP_DrawImageEX(img, x, y-5, 4, 0, 1)`.
+  Caller: drawUnit.
+- `setHeroCharSetNumber` ELF 0x46cf4 / G 0x56cf4 (ASM 0x46cf5..0x46d51):
+  salida = struct de 15 x 8 B @ 0x11c4f2 (GOT 0x89974); heroes_tbl =
+  0x7d101 (GOT 0x89978, s8 charIdx por heroe); charImageDefine = 0x7a00c
+  (GOT 0x8997c, stride 0x16); tabla 0x14 = 0x7b8f8 (GOT 0x89980,
+  stride 0x14). Por heroe i en [0,15): `cs = heroes_tbl[i]`;
+  `out[0] (s16) = cidef[cs].u16[+0]` (setname);
+  `idx = getBodyCostumeImgIdx(cidef[cs].s16[+4], (s8)cidef[cs].u8[+6])`
+  (bl 0x5993c); `out[+4] (s16) = idx`; `out[+2] (u8) = *(u16*)(0x7b8f8 +
+  idx*0x14 + 2)`. Callers: initGamePlaying, wearItemWithData.
+- `getCharSetType` ELF 0x4b19c / G 0x6b19c: anchor 0x79eb4;
+  `weapon_r = (s16)(*(GOT 0x895c0) + 0x13e)`, `weapon_l = (s16)(... + 0x1a8)`
+  (literal -0x8f4 / -0xbd4 @0x6b328/0x6b32c); `tbl9 = *(GOT 0x892e0)`
+  (stride 9, byte +0 = estilo de arma; ITEMS db);
+  `estado = *(u8*)(*(GOT 0x894a4))` (literal -0xa10 @0x6b330, byte 0/1/2);
+  tabla de seleccion `sel = *(GOT 0x89778)` (literal -0x53c @0x6b334).
+  Matriz (estilo, estado) -> `sel[k]`:
+
+  | rama | estado 0 | estado 1 | estado 2 |
+  |---|---|---|---|
+  | ambos sin arma (sa==-1 y sb==-1) | [0] | [5] | [0xc] |
+  | sa==2 | [2] | [7] | [0xc] |
+  | sb==3 | [0] | [5] | [0xa] |
+  | sa==0 y b==-1 | [0] | [5] | [0xa] |
+  | sa!=0,2 y b==-1 | [1] | [6] | [0xb] |
+  | sa==1 o sb==1 | [4] | [9] | [0xe] |
+  | resto (dos manos, otros estilos) | [3] | [8] | [0xd] |
+
+  default -1 (LAB_0x6b2f8). Callers: resetMyStat, stripItem,
+  stripItemInven, wearItemWithData. (Identidad rodata de sel/tbl9:
+  confirmar con valores reales de las tablas al portear.)
 
 ## 8. Efectos y partículas — u150 (BORRADOR)
 

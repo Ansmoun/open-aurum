@@ -817,10 +817,10 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57074 | 0x67074 | `deleteMovingEffectObject` | PORTADA | skill.c, skill.h, main.c |
 | 0x46094 | 0x56094 | `drawMapObject` | PORTADA | camera.h, main.c, map.c … |
 | 0x45f58 | 0x55f58 | `drawObjectAnimation` | PORTADA | objdraw.h |
-| 0x466a0 | 0x566a0 | `drawObjectEffect` | FALTANTE | — |
+| 0x466a0 | 0x566a0 | `drawObjectEffect` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x45f10 | 0x55f10 | `drawObjectShadow` | PORTADA | objdraw.c, objdraw.h |
 | 0x68d74 | 0x78d74 | `drawParticleObject` | FALTANTE | — |
-| 0x46f3c | 0x56f3c | `drawShadow` | FALTANTE | — |
+| 0x46f3c | 0x56f3c | `drawShadow` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x4a09c | 0x5a09c | `freeDialogHeadImg` | PORTADA | dialog.c, dialog.h, rayapp.c … |
 | 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | PORTADA | skill.c, skill.h, main.c |
 | 0x45e14 | 0x55e14 | `freeImageGameObject` | FALTANTE | — |
@@ -834,11 +834,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x59194 | 0x69194 | `freeMyRighthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
 | 0x59084 | 0x69084 | `freeMyShield` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
 | 0x59030 | 0x69030 | `freeMySword` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x47330 | 0x57330 | `freeObject` | FALTANTE | hook zone.h + call-site zone.c @0x5578e; cuerpo sin port (wiring NULL en rayapp.c) |
+| 0x47330 | 0x57330 | `freeObject` | FALTANTE | hook zone.h + call-site zone.c @0x5578e; cuerpo sin port (wiring NULL en rayapp.c); entendido en docs/contract_paperdoll.md §7 (u149) |
 | 0x67c10 | 0x77c10 | `freeParticleObjectUsingIndex` | FALTANTE | — |
 | 0x5993c | 0x6993c | `getBodyCostumeImgIdx` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
 | 0x5999c | 0x6999c | `getBootsCostumeImgNo` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
-| 0x5b19c | 0x6b19c | `getCharSetType` | FALTANTE | sin cita ni implementacion |
+| 0x5b19c | 0x6b19c | `getCharSetType` | FALTANTE | sin cita ni implementacion; entendido en docs/contract_paperdoll.md §7 (u149) |
 | 0x5991c | 0x6991c | `getCostumeImgNo` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
 | 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | PORTADA | skill.c, skill.h, main.c |
 | 0x599ac | 0x699ac | `getEtclayerCostumeImgNo` | FALTANTE | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
@@ -859,11 +859,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x59184 | 0x69184 | `loadMyRighthand` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
 | 0x590c8 | 0x690c8 | `loadMyShield` | FALTANTE | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
 | 0x59074 | 0x69074 | `loadMySword` | FALTANTE | call-site save.c (SAVE_LMY_SWORD, bl 0x59074); estela del arma adaptada en rayapp.c; cuerpo sin port; entendido en docs/contract_paperdoll.md §3.1 (u147) |
-| 0x472a4 | 0x572a4 | `loadObject` | FALTANTE | hook zone.h + call-site zone.c @0x557f2; cuerpo sin port (wiring NULL en rayapp.c) |
+| 0x472a4 | 0x572a4 | `loadObject` | FALTANTE | hook zone.h + call-site zone.c @0x557f2; cuerpo sin port (wiring NULL en rayapp.c); entendido en docs/contract_paperdoll.md §7 (u149) |
 | 0x5a1c0 | 0x6a1c0 | `moveMapSword` | PORTADA | combat.c, combat.h, main.c … |
-| 0x45d46 | 0x55d46 | `newGameObject` | FALTANTE | — |
-| 0x46cf4 | 0x56cf4 | `setHeroCharSetNumber` | FALTANTE | — |
-| 0x45e28 | 0x55e28 | `showHideObject` | FALTANTE | — |
+| 0x45d46 | 0x55d46 | `newGameObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
+| 0x46cf4 | 0x56cf4 | `setHeroCharSetNumber` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
+| 0x45e28 | 0x55e28 | `showHideObject` | FALTANTE | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x67060 | 0x77060 | `updateAllEffectObject` | FALTANTE | — |
 | 0x67d14 | 0x77d14 | `updateAllParticleObject` | FALTANTE | — |
 | 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | PORTADA | skill.c, skill.h, main.c |

@@ -363,3 +363,13 @@ EOF
   (escala espejo, firma DrawImageEX, 0x679ac pendiente) alineados.
   §28.4 censo de hipótesis restantes: ninguna bloquea el
   documento-maestro. — §28.
+
+## Rev. 2026-12-15 (tarde 19, [C04]) — U-F0.27: censo de literales SCREEN_EFFECT_* — 2º consumidor de SKILL_EFFECT_FRAME_DATA
+
+- U-F0.27 (BRAVO): censo por literal de los 7 slots 0x79bd4..0x79bec
+  (§29): SCREEN_EFFECT_SKILL_DATA RESUELTO (1 consumidor,
+  createSkillScreenEffect); CORRECCIÓN §23.2 — SKILL_EFFECT_FRAME_DATA
+  (nombre real @0x0dc634) tiene 2º consumidor createSkillEffect
+  0x56b5c (scan 40 entradas s8 con terminador negativo + tabla paralela
+  SKILL_EFFECT_FRAME_TYPE_DATA @0x0db284, 40 s16/fila, stride 0x50).
+  — §29.

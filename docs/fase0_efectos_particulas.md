@@ -1729,7 +1729,9 @@ directionResult 0x79490.
 - **createSkillScreenEffect 0x56ad9 (132 B) = ÚNICO consumidor** de
   m_anScreenEffectColorSet + las 4 tablas SCREEN_EFFECT_* +
   SKILL_EFFECT_FRAME_DATA (accesos 0x56ae6/0x56b08/0x56b0c/0x56b1e/
-  0x56b24; ancla 0x79eb4).
+  0x56b24; ancla 0x79eb4). CORRECCIÓN U-F0.27 (§29): "único" sólo vale
+  para las 6 primeras tablas; SKILL_EFFECT_FRAME_DATA tiene un 2º
+  consumidor (createSkillEffect 0x56b5c, censo de literales §29).
 - **drawUnitEffect 0x5b464** consume stunEffectAlpha/CX/CY (accesos
   0x5b5f0/0x5b60c/0x5b616) — trazado estructuralmente en §27 (U-F0.25):
   es el ÚNICO consumidor de las 3 tablas stun.
@@ -2098,3 +2100,54 @@ del dispatcher consumen actionSet[+0..], ver §20); loadAllEffectImages
 0 BL (indirecta/JNI, §14); inicializador de 0x793b4 (§15, corregido a
 m_cParticleEffectImage — error de resta documentado); SCREEN_EFFECT_
 SKILL_DATA (3 B: 07 08 0f, §23.2). Ninguna bloquea el documento-maestro.
+
+## 29. Verificación fina [C04] (2026-12-15, BRAVO, rev. 24) — U-F0.27: censo de literales del bloque SCREEN_EFFECT_* (0x79bd4..0x79bec)
+
+Barrido de .text completo buscando los 7 offsets r6-relativos de los
+slots del bloque screen-effect (ancla 0x79eb4). Resultado: cada slot
+tiene UNA sola referencia literal en todo .text:
+
+| Slot | Tabla (@dynsym) | Literal | Consumidor |
+|---|---|---|---|
+| 0x79bd4 | SCREEN_EFFECT_SKILL_DATA | 0x56b44 | createSkillScreenEffect 0x56ad9 |
+| 0x79bd8 | SCREEN_EFFECT_START_FRAME_DATA | 0x56b48 | createSkillScreenEffect |
+| 0x79bdc | m_anScreenEffectColorSet | 0x56b4c | createSkillScreenEffect |
+| 0x79be0 | SCREEN_EFFECT_COLOR_DATA | 0x56b50 | createSkillScreenEffect |
+| 0x79be4 | SCREEN_EFFECT_ALPHA_DATA | 0x56b54 | createSkillScreenEffect |
+| 0x79be8 | SCREEN_EFFECT_TOTAL_FRAME_DATA | 0x56b58 | createSkillScreenEffect |
+| 0x79bec | **SKILL_EFFECT_FRAME_DATA** (0x0dc634) | 0x56c80 | **createSkillEffect 0x56b5c** |
+
+### 29.1 Resoluciones
+
+- **SCREEN_EFFECT_SKILL_DATA (3 B: 07 08 0f) — pendiente de §28.4
+  RESUELTO**: su ÚNICO consumidor es createSkillScreenEffect (0x56b44);
+  no hay ningún otro lector en el binario.
+- **CORRECCIÓN a §23.2** ("createSkillScreenEffect = ÚNICO consumidor"
+  de SKILL_EFFECT_FRAME): FALSO. El slot 0x79bec tiene un 2º consumidor:
+  **createSkillEffect 0x56b5c (0x138 B, dynsym)**, literal @0x56c80.
+- **Nombres reales** (mejoran los de §23.1): el slot 0x79bec apunta a
+  **SKILL_EFFECT_FRAME_DATA @0x0dc634** y la tabla de stride 0x50 que
+  lee createSkillEffect es **SKILL_EFFECT_FRAME_TYPE_DATA @0x0db284**
+  (ambos nombres dynsym reales).
+
+### 29.2 Consumo de SKILL_EFFECT_FRAME_DATA en createSkillEffect (estructural, 0x56b94..0x56c6a)
+
+- Ancla r6 = 0x79eb4 (add r6,pc @0x56b7e) — misma ancla global.
+- r0 = rec[+4] (u32 → [sp,0xc]: índice base, fuera del carril —
+  habilidad/unidad); loop r5 = 0..0x27 (40 entradas, cmp @0x56c68):
+  1. `t = (s8)SKILL_EFFECT_FRAME_DATA[r0 + r5]` (ldrb+sxt @0x56ba0);
+     `t < 0` → fin del scan (bmi @0x56ba6) — negativo = terminador.
+  2. `t != arg1 ([sp,0x20])` → siguiente (filtro por tipo).
+  3. Coincidencia: `v = (s16)SKILL_EFFECT_FRAME_TYPE_DATA[r0*0x50 +
+     r5*2]` (ldrsh @0x56bbc; 40 s16 = 0x50 por fila → las dos tablas
+     son paralelas: FRAME_DATA = tipo s8, TYPE_DATA = valor s16).
+  4. v → [sp,0x10] y sigue el flujo del efecto (fuera del carril).
+
+### 29.3 Impacto
+
+- El censo de consumidores del bloque SCREEN_EFFECT queda CUANTIFICADO
+  por literal (método U-F0.25b): 6 slots con 1 consumidor
+  (createSkillScreenEffect) y SKILL_EFFECT_FRAME_DATA con 2
+  (createSkillScreenEffect + createSkillEffect).
+- Pendiente de §28.4 cerrado; ninguna hipótesis nueva abierta (el rol
+  fino de createSkillEffect es del subsistema SKILLS, no del carril).

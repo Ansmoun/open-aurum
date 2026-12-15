@@ -308,3 +308,15 @@ EOF
   solo anima 1/2); HIPÓTESIS: TOTAL_FRAME_DATA = α objetivo. stun* →
   drawUnitEffect 0x5b464 (anotado, sin trazar). Nombres resueltos:
   m_nScaleValue 0x1d6414, color16 0x1d641e. — §23.
+
+## Rev. 2026-12-15 (tarde 14, [C04]) — U-F0.22: GL_DrawTextureEX (submit GPU)
+
+- U-F0.22 (BRAVO): GL_DrawTextureEX 0x6d288 (1760 B) trazado
+  estructuralmente: UVs de img[+4]/[+8] (a/b = sub-ventana UV), quad
+  de 4 vértices, switch de ORIENTACIÓN por argA (case_uhi, 8 modos —
+  RESUELVE argA del dispatcher: selector de orientación; en efectos
+  sólo 0 y 7), switch de ROTACIÓN por m_fRotateValue (8 casos), y
+  glDrawArrays(GL_TRIANGLE_STRIP, 0, 4). Cadena de dibujo del carril
+  COMPLETA de punta a punta. Última HIPÓTESIS: layout textura
+  (+4/+8) vs imagen (+0x14/+0x18) — verificar con createImage
+  0x60280. — §24.

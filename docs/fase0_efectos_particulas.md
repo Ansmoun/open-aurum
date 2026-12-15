@@ -1771,3 +1771,60 @@ por índice desde SKILL_EFFECT_FRAME_DATA (matriz 2520 B, sin trazar).
 consumidor trazado. Quedan del carril: GL_DrawTextureEX 0x6d288
 (1760 B, U-F0.22), drawUnitEffect 0x5b464 (consumidor stun, opcional),
 y censo de FALTANTES "sin nombre" con el lookup dynsym corregido.
+
+## 24. Profundizado [C04] (2026-12-15, BRAVO, rev. 19) — U-F0.22: GL_DrawTextureEX 0x6d288 (submit GPU; traza estructural)
+
+### 24.1 Identidad y firma (tamaño dynsym 1760 B, 523 insns Thumb)
+
+GL_DrawTextureEX(x_f, y_f, w_f, h_f, img=[sp+0xa8], a=[sp+0xac],
+b=[sp+0xb0], scale=[sp+0xb4], argA=[sp+0xb8]) — llamada desde
+GL_DrawSubImageEX §22.2.7 con a=b=0, scale = m_fScaleValue,
+argA ∈ {0,7} del dispatcher de efectos.
+
+### 24.2 Flujo estructural (no insn-a-insn; 1:1 en los puntos trazados)
+
+1. `rot = GL_GetRotate()` (0x6ced8 → m_fRotateValue, guardado
+   [sp,0x14]).
+2. **Cálculo de UVs**: usa img[+4] y img[+8] (dimensiones de la
+   textura; NOTA: el struct pasado aquí expone w/h en +4/+8, mientras
+   GL_GetImageWidth/Height del §21 leen +0x14/+0x18 del struct imagen —
+   dos vistas del mismo recurso o structs hermanos; HIPÓTESIS a
+   cerrar con createImage 0x60280) con __aeabi_ui2f/__aeabi_fdiv/
+   __aeabi_fadd → normaliza a/img[4], b/img[8] y sus complementarios.
+   a y b = offsets de sub-ventana UV (en el camino de efectos llegan a
+   0 → imagen completa).
+3. **Construcción del quad**: 4 vértices en sp+0x70 (posiciones,
+   con x/w/y/h y el truco de signo 0x80000000) y UVs en sp+0x50;
+   sub-quad UV (a, b, a+w, b+h) escalado.
+4. **Switch de ORIENTACIÓN por argA** (__gnu_thumb1_case_uhi
+   0x6e9a4; tabla de 8 halfwords @0x6d36c = [01f6,0199,0008,0077,
+   0199,0199,01f2,01f2] → targets: 0→0x6d75e, 1→0x6d69e, 2→0x6d37c,
+   3→0x6d45a, 4→0x6d69e, 5→0x6d69e, 6→0x6d780, 7→0x6d780):
+   - **RESUELVE argA del dispatcher (§20/§21): argA = selector de
+     orientación del quad** (8 modos). Caso 2 = normal (inline, sube
+     una matriz identidad de rodata y 7+ uploads con glue 0x1aee4);
+     caso 3 = dos matrices de rodata + 1.0f; casos 1/4/5 comparten
+     cuerpo (4 floats desde globals + glue 0x1ae90); casos 6/7
+     comparten (recalcula x+w / y+h con __aeabi_fadd y llama glue
+     0x1aed8); caso 0 propio. En el camino de efectos sólo aparecen
+     argA = 0 y 7 (mode 0 → argA 0, mode 2 → argA 7).
+5. **Switch de ROTACIÓN por rot** (case_uqi 0x6e990; tabla de 8 bytes
+   @0x6d778 = [04,13,22,31,44,58,6e,8b] → 8 casos que recombinan
+   x/y/w/h con __aeabi_fadd/__aeabi_fsub y glue 0x1aed8/0x1ae90).
+6. **Draw**: `glDrawArrays(GL_TRIANGLE_STRIP (=5), 0, 4)` (glue
+   0x1aeb4), `glDisableClientState` ×2 (glue 0x1aec0), ajustes
+   finales por argA ∈ {1,2,3} (glue 0x1aefc/0x1ae84) y restauración
+   de punteros 0x1aee4(0x2300, 0x2200, 0x2100).
+7. Los glue sin nombre 0x1aeb4/0x1aec0/0x1aed8/0x1aee4/0x1aefc son
+   wrappers GLES (nombres por HIPÓTESIS de firma; las constantes
+   GL_TRIANGLE_STRIP=5 y los flujos enable/disable son verificables).
+
+### 24.3 Estado del clúster tras U-F0.22
+
+La cadena de dibujo del carril está trazada COMPLETA de punta a punta:
+drawEffectObject (§20) → GRP_DrawImageEX (§21) → GL_DrawImageEX →
+GL_DrawSubImageEX (§22) → GL_DrawTextureEX (§24) → glDrawArrays.
+Última HIPÓTESIS abierta del carril: layout exacto del struct textura/
+imagen (+4/+8 vs +0x14/+0x18) — verificar con createImage 0x60280
+(U-F0.23 candidato). Restan: censo de FALTANTES "sin nombre" con
+lookup dynsym corregido.

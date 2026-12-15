@@ -139,3 +139,10 @@ Verificación del rebase (números):
   — §23.
 - Siguiente: U-F0.22 (GL_DrawTextureEX 0x6d288, 1760 B) o censo de
   FALTANTES "sin nombre" con lookup dynsym corregido.
+- **U-F0.22**: GL_DrawTextureEX 0x6d288 (submit GPU) trazado
+  estructuralmente; argA = selector de orientación (8 modos; efectos
+  usan 0 y 7); glDrawArrays(TRIANGLE_STRIP,0,4). Cadena de dibujo
+  COMPLETA. — §24.
+- Siguiente: U-F0.23 (createImage 0x60280 para cerrar el layout
+  textura/imagen) y censo de FALTANTES "sin nombre" con lookup
+  dynsym corregido.

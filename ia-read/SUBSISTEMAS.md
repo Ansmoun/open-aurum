@@ -404,7 +404,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x1d34c | 0x2d34c | `checkExperienceNotRegist` | FALTANTE | — |
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | PORTADA | levelup.c, levelup.h |
 | 0x635b4 | 0x735b4 | `checkUseStatInit` | PORTADA | inventory.c (u145, inven_check_use_stat_init), inventory.h |
-| 0x4e038 | 0x5e038 | `clearDropItem` | FALTANTE | hook zone.h + call-site zone.c @0x55792; cuerpo sin port (wiring NULL en rayapp.c) |
+| 0x4e038 | 0x5e038 | `clearDropItem` | ENTENDIDO (cuerpo) | docs/contract_combate.md §16.4 (u166, sin port); call-site zone.c @0x55792 ya cableado |
 | 0x47a54 | 0x57a54 | `clearFieldAllUnit` | FALTANTE | hook zone.h + call-site zone.c @0x55796; adaptacion parcial en loader rayapp.c (solo no-heroes); cuerpo sin port |
 | 0x23624 | 0x33624 | `clearUnitPosition` | ENTENDIDO | docs/contract_combate.md §12.2 (u162, sin port) |
 | 0x47b52 | 0x57b52 | `closeUnitBetween` | PORTADA | combat.c, combat.h |
@@ -432,9 +432,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4bfd4 | 0x5bfd4 | `drawWarStat` | PORTADA | hud.c, hud.h, levelup.c … |
 | 0x238cc | 0x338cc | `dropUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |
 | 0x4e0f4 | 0x5e0f4 | `dropValidCheck` | PORTADA | drop.c, drop.h |
-| 0x4ee08 | 0x5ee08 | `getAutoLootState` | FALTANTE | — |
+| 0x4ee08 | 0x5ee08 | `getAutoLootState` | ENTENDIDO | docs/contract_combate.md §16.2 (u166, sin port) |
 | 0x5b338 | 0x6b338 | `getCurrentWeaponType` | ENTENDIDO | docs/contract_combate.md §14.2 (u164, sin port) |
-| 0x4e7f8 | 0x5e7f8 | `getDropItem` | FALTANTE | — |
+| 0x4e7f8 | 0x5e7f8 | `getDropItem` | ENTENDIDO | docs/contract_combate.md §16.1 (u166, sin port) |
 | 0x5b44c | 0x6b44c | `getEnemyType` | PORTADA | blade.c, rayapp.c, reward.c … |
 | 0x5fd74 | 0x6fd74 | `getExp` | PORTADA | event.c, levelup.c, levelup.h … |
 | 0x479f0 | 0x579f0 | `getGameReadyStatus` | PORTADA | zone.h |
@@ -449,7 +449,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x46dc0 | 0x56dc0 | `getUnitFromPool` | PORTADA | rayapp.c, unitpool.c, unitpool.h |
 | 0x55e24 | 0x65e24 | `goBackTownHero` | FALTANTE | — |
 | 0x4e9b0 | 0x5e9b0 | `handleLootDropItem` | FALTANTE | — |
-| 0x4ee18 | 0x5ee18 | `handleRemoveDropItem` | FALTANTE | — |
+| 0x4ee18 | 0x5ee18 | `handleRemoveDropItem` | ENTENDIDO | docs/contract_combate.md §16.3 (u166, sin port) |
 | 0x4eddc | 0x5eddc | `initDropItem` | FALTANTE | — |
 | 0x56964 | 0x66964 | `initUnitUseSummon` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
 | 0x4b30c | 0x5b30c | `isAlert` | PORTADA | alert.c, alert.h |

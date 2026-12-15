@@ -1009,7 +1009,7 @@ buff). buffSlot = getUnitUseBuffIndex(unit, skillIdx).
   u159: la región +0xdc son los 11 structs de initUnitUseBuff (§8.7).
 
 Callers: lógica de golpe de skill (skillHit / normalHitUnit — xref
-exacto pendiente de grep al portear, §16).
+exacto pendiente de grep al portear, §17).
 
 ## 8. Clúster infra de skills/efectos/buffs — u159 (CERRADO trazado 1:1, sin port)
 
@@ -1134,7 +1134,7 @@ updateLoad @0x22c88, setNewUnitAndItem @0x4d944, updateGamePlaying
   pool; verificar con getUnitUseBuffIndex al portear.
 - initUnitAffectedBuff(unit): 4 structs @ unit + 0x1a8 + 0xc*i →
   región de buffs recibidos (setSkillAffectedBuff §7.3: +0x1a8 activo,
-  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §16.5).
+  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §17.5).
 
 ## 10. Clúster boss ready-attack + buffs: iconos, abilities y save/load — u160 (CERRADO trazado 1:1, sin port)
 
@@ -1509,7 +1509,83 @@ celda = board + 0x33*x + y + 0x4728, unidad en celda[+4] (u8).
   re-verificar con capstone al portear. El caller moveBoss2Target
   (PORTADA) ya consume el resultado.
 
-## 16. PENDIENTES
+## 16. Clúster drop items — u166 (CERRADO trazado 1:1, sin port)
+
+4 funciones FALTANTES → ENTENDIDO: `getDropItem` (ELF 0x4e7f8),
+`getAutoLootState` (0x4ee08), `handleRemoveDropItem` (0x4ee18),
+`clearDropItem` (0x4e038). Cuerpos del pdc + anchors verificados con
+capstone.
+
+### 16.0 Slots GOT nuevos y struct stDropItem
+
+| slot ELF | *slot | papel |
+|---|---|---|
+| 0x79ab4 | 0x1101e4 | stDropItem (u166) |
+| 0x79ab8 | 0x10fedf | dropItemCheckFlag (u8) (u166) |
+| 0x79af4 | 0x1101e1 | m_bAutoLoot (u8) (u166) |
+| 0x79400 | 0x11c444 | myGEM (int) (u166) — CONFLICTO de nombre con bossSkillNum (§10.1, mismo *slot por vía distinta): resolver al portear |
+| 0x79a44 | 0x110efe | currentFieldMap (u166) |
+| 0x79860 | 0xbe2d6 | MAP_DATA (u166) |
+| 0x797f0 | 0x11bbec | bladeMoney (u166) |
+| 0x799e8 | 0x110aec | myMoney (u166) |
+| 0x79a84 | 0x1109c4?? | currentMainInvenSize (u166, *slot por verificar) |
+| 0x79a80 | 0x1109c0?? | mainItemInven (u166, *slot por verificar) |
+
+stDropItem 0x1101e4: 15 records de 0x54 (0x4ec/0x54). Campos: +0 s16
+id (-1 = libre; 0 = nada; -2 = dinero; 0x311 = GEM; >0 = item),
++0xc s16 cantidad, +0x10 u8 tipo de item, +0x18 s32 timer de vida
+(countdown), +0x1c s32 índice de partícula (-1 = ninguna), +0x22
+string nombre. (Campos +4/+8/+0x20 usados por drawDropItem §5 /
+handleRemoveDropItem.)
+
+Anchors: getDropItem add @0x4e800 → base 0x4e804 (anchor universal
+0x79eb4); getAutoLootState add @0x4ee0a → 0x79af4;
+handleRemoveDropItem adds @0x4ee24/0x4ee36 → 0x79ab8/0x79ab4;
+clearDropItem adds @0x4e040/0x4e062 → 0x79ab4/0x79ab8.
+
+### 16.1 getDropItem(record, arg2) — ELF 0x4e7f8 / G 0x5e7f8
+
+Recoge un drop. Callers: handleLootDropItem @0x4e9e0 (FALTANTE,
+siguiente unidad), handleRemoveDropItem @0x4ee72.
+- id == 0 o id == -1 → return 0.
+- id == -2 (dinero): cant = (s16)record[+0xc]; si
+  MAP_DATA[0x24*currentFieldMap[0]] == 1 → bladeMoney += cant; si no →
+  myMoney += cant + aviso getLocalizedString(KEY_STR_1958 0xb879c) via
+  settingDisplayTxt(tmpBuffer 0x10675c).
+- id == 0x311 (GEM): si *myGEM <= 0x3e7 (999): setSimpleInfo
+  (KEY_STR_2044 0x7716f), (*myGEM)++, saveGemData().
+- item: ret = putItemToInven(record[+0x10], 1, ...):
+  - ret == 3/4 (inventario lleno / error): aviso SYSTEM_MSG 0xb877c
+    (settingDisplayTxt 0xff0000); ret 4 con arg2 != 0 → chequeo
+    record[+0x18] % 0xdc.
+  - ok: color = getItemStrColor(record[+0x10]) (0xbdb6ce → 0xb3b3c4 si
+    coincide); settingDisplayTxt(record+0x22, color); copia al slot de
+    mainItemInven (stride 0x6a): setItemLevel(...), strncpy(nombre,
+    record+0x22, 50) a +0x2a, level byte a +0x5b = 0.
+
+### 16.2 getAutoLootState() — ELF 0x4ee08 / G 0x5ee08
+
+Retorna (u8)m_bAutoLoot 0x1101e1 (slot 0x79af4). Caller:
+handleRemoveDropItem @0x4ee1c.
+
+### 16.3 handleRemoveDropItem() — ELF 0x4ee18 / G 0x5ee18
+
+Tick de los drops en el suelo. Caller: updateDrawWar @0x4efb6.
+dropItemCheckFlag = 0; loop 15 records (stride 0x54): si id != -1:
+dropItemCheckFlag = 1; timer (+0x18)--; si autoLoot y
+(timer+1) % 0x14 == 0 → getDropItem(record, 1, 0, 0); si ret != 0 →
+createParticleObject(record[+4], record[+8] - 0x12, 1, 1, ...). Si
+timer < 0 → id = -1; si +0x1c >= 0 → freeParticleObjectUsingIndex y
++0x1c = -1.
+
+### 16.4 clearDropItem() — ELF 0x4e038 / G 0x5e038
+
+Limpia todos los drops (cambio de mapa). Caller: updateGamePlaying
+@0x55792 (call-site ya cableado en zone.c, cuerpo sin port — ver fila
+SUBSISTEMAS). Loop 15 records: id = -1; si +0x1c >= 0 →
+freeParticleObjectUsingIndex, +0x1c = -1. dropItemCheckFlag = 0.
+
+## 17. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer
@@ -1541,3 +1617,6 @@ celda = board + 0x33*x + y + 0x4728, unidad en celda[+4] (u8).
 12. u165: jumptable de initEventBoss (¿áreas distintas por boss?,
     §15.1) y lógica fina de retorno de checkPositionMoveBoss (§15.2) —
     re-verificar con capstone al portear.
+13. u166: conflicto de nombre en *slot 0x11c444 (bossSkillNum §10.1 vs
+    myGEM §16.0) y *slot exactos de currentMainInvenSize/mainItemInven
+    — resolver con relocations al portear.

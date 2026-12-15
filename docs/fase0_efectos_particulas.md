@@ -5592,10 +5592,41 @@ común `(x=r0, y=r1, w=r2, h=r3)` y todos vía `GL_FillRect 0x6d084`:
 - GRP_FillBox 0x69371: mode 0 = GL_FillRect entero; mode 1 = 0x68f9e
   (fill inset 1px); mode 2 = 0x6906c (fill biselado 2px); mode 3 =
   borde inset inline (§36.64).
-- GRP_DrawBox 0x69464 (sites 0x694cc/0x694d4/0x694dc): borde clásico
+- GRP_DrawBox 0x69468 (sites 0x694cc/0x694d4/0x694dc): borde clásico
   (0x68f50) + borde cortado 1px (0x68fd6) + borde cortado 2px (0x690c8)
   — caja de borde 1px con esquinas biseladas.
-- GRP_FillBorderBox 0x6956c (sites 0x69592..0x695e2): usa los 5 helpers
+- GRP_FillBorderBox 0x694ea (sites 0x69592..0x695e2): usa los 5 helpers
   — borde + relleno en una pasada.
 - boot.h: mapping FUN_00078f9e = 0x68f9e CONFIRMADO (§36.64); los otros
   4 quedan identificados funcionalmente aquí.
+
+### §36.68 — U-F0.109 [C04] (2026-12-15, B-F1, rev. 100): GRP_DrawBox y GRP_FillBorderBox insn-a-insn (+ errata §36.67)
+
+**Errata §36.67**: starts reales por dynsym — GRP_DrawBox = **0x69468**
+(130 B; 0x69464 era su epílogo) y GRP_FillBorderBox = **0x694ea**
+(262 B; 0x6956c era un punto medio). Sites de helpers sin cambio.
+
+**GRP_DrawBox 0x69468 (x=r0, y=r1, w=r2, h=r3, [sp+0x30]=?, mode=[sp+0x34])**:
+1. GRP_SetAlign 0x6ccaa + GRP_ResetDrawPos 0x692d0 → dx/dy sumados;
+   si cull falla → sólo cierre.
+2. mode ≤ 3 vía jt __gnu_thumb1_case_uqi 0x6e990:
+   - **mode 0**: GL_DrawRect 0x6cf94 (borde a nivel GL).
+   - **mode 1**: helper 0x68f50 (borde 1px clásico).
+   - **mode 2**: helper 0x68fd6 (borde 1px cortado 1px).
+   - **mode 3**: helper 0x690c8 (borde 1px cortado 2px).
+3. Cierre: GRP_SetAlpha(0xff) SIEMPRE 0x69230.
+
+**GRP_FillBorderBox 0x694ea (mismo patrón; fillColor=r7, borderColor=[sp+0x44])**:
+por modo, relleno + borde en una pasada:
+- **mode 0**: GRP_SetColor(fill) → GL_FillRect(x+1, y+1, w−2, h−2) →
+  GRP_SetColor(border) → helper 0x68f50.
+- **mode 1**: 0x68f9e (fill inset) → borde 0x68fd6.
+- **mode 2**: 0x6906c (fill biselado) → borde 0x690c8.
+- Cierre GRP_SetAlpha(0xff).
+
+**Bonus**: GRP_FillMapRect 0x695f0 (8 B) = wrapper puro → GL_FillRect
+0x6d084. Siguiente en el clúster: GRP_DrawRectImage 0x695f8.
+
+Coherencia: la familia de cajas queda COMPLETA a nivel binario:
+DrawBox (borde) / FillBox (relleno) / FillBorderBox (ambos), 4 modos
+cada uno, mismos helpers compartidos.

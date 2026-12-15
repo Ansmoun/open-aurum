@@ -978,3 +978,10 @@ EOF
   borde cortado 1px (0x68fd6), fill biselado 2px (0x6906c = mode 2),
   borde cortado 2px (0x690c8); mapa DrawBox/FillBox/FillBorderBox
   cerrado.
+
+## Rev. 100 (2026-12-15, B-F1) — U-F0.109: GRP_DrawBox / GRP_FillBorderBox
+
+- U-F0.109 (BRAVO): §36.68 — DrawBox 0x69468 (mode 0 = GL_DrawRect
+  0x6cf94, 1-3 = helpers de borde) y FillBorderBox 0x694ea (fill+borde
+  por modo con setColor doble); errata starts §36.67; GRP_FillMapRect
+  0x695f0 = wrapper GL_FillRect.

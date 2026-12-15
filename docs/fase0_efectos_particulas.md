@@ -5024,3 +5024,38 @@ libera agotados, freeEffectImage/freeEffectImagesByEffectType
 gestionan las texturas. El record 0x2c B queda: +0 type, +4, +5
 (dir), +8 id (−1 = libre), +0xc, +0x10, +0x24 frame, +0x28 duración.
 Sin contradicciones con §36.44/§36.46/§36.49.
+
+## 36.51 U-F0.92 [C04] (2026-12-15, B-F1, rev. 83) — initEffectObject 0x67ad0 + lifecycle trio: inicializadores verificados
+
+Trazado completo (anchor r4 = dirección de ranura 0x79eb4, verificado
+0x67ad8). **Único caller: initFunction @0x2273a** (init global) —
+confirma que TODOS los globals del subsistema se inicializan aquí:
+
+- **Handles 0x1303C4** (ranura 0x79a3c): cero de 0x638 B (= 398 × 4).
+- **Pool de records 0x130A84** (ranura 0x79d8c): memset 0 a 0x580 B
+  (= 0x20 × 0x2c) + **[rec_i + 8] = -1** para los 32 records (marca
+  libre).
+- **Lista activa 0x130A04** (ranura 0x79d90): cero de 32 words.
+- **Contador 0x130A00** (ranura 0x79d94) = 0; **flag dirty 0x1309FE**
+  (ranura 0x79d98) = 0.
+- **memset 0x18** de *(ranura 0x79db0) = **0x1303A8** (.bss, struct de
+  24 B — estado del efecto de arma actual).
+- Encadenado: **initParticleEffectObject 0x67a5c** al final.
+
+Lifecycle trio (todos sobre el pool 0x130A84 vía ranura 0x79d8c):
+- **getEffectObjectUsingIndex 0x66bcc (20 B)**: return
+  0x130A84 + idx*0x2c.
+- **freeEffectObjectUsingIndex 0x66b68 (24 B)**:
+  rec[0x24] = rec[0x28] - 1 — fuerza la expiración en el próximo tick
+  de updateAllEffectObject (no libera directamente).
+- **getEffectTotalFrame 0x66b58 (16 B)**: return
+  *(ranura 0x79d88 → **tabla 0x7F360** (.data))[idx*4] — total de
+  frames por tipo (tabla paralela a los ids 0xB5DD4).
+- **releaseAllEffectObjects 0x66b80 (76 B)**: pool[i][8] = -1 para los
+  32, lista activa a cero, contador = 0, flag = 0 (no destruye
+  texturas). Único caller: **clearAllUiEffects @0x4b4c6**.
+
+Coherencia: los inicializadores confirman byte-a-byte los tamaños y
+signados deducidos en §36.46/§36.49/§36.50 (0x638 = 398 handles,
+0x580 = 32 records, lista 32 words, marca -1 en +8, dirty flag
+0x1309FE). Sin contradicciones.

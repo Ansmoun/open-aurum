@@ -454,3 +454,7 @@ Verificación del rebase (números):
   frames (rec[0x24]/rec[0x28]) + freeEffectImage + compactación de la
   lista activa 0x130A04 por rec[8] con flag dirty 0x1309FE. Único
   caller updateGamePlaying. §36.50 + INDEX rev. 82.
+- **U-F0.92**: initEffectObject 0x67ad0 + lifecycle trio trazados;
+  inicializadores confirman todos los tamaños del sistema (handles
+  0x638 B, pool 0x580 B, tabla frames/tipo 0x7F360). Callers:
+  initFunction / clearAllUiEffects. §36.51 + INDEX rev. 83.

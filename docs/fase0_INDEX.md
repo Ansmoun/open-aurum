@@ -825,3 +825,15 @@ EOF
   rec[0x28] + freeEffectImage + marca rec[8]=-1 + flag dirty 0x1309FE
   (ranura 0x79d98); fase 2 = compactación por insertion sort ASC por
   rec[8] y contador 0x130A00 = vivos. Ciclo de vida del arma cerrado.
+
+## Rev. 83 (2026-12-15, B-F1) — U-F0.92: initEffectObject + lifecycle trio
+
+- U-F0.92 (BRAVO): §36.51 — initEffectObject 0x67ad0 (único caller
+  initFunction @0x2273a) inicializa: handles 0x1303C4 (0x638 B), pool
+  0x130A84 (0x580 B, [rec+8]=-1), lista 0x130A04, contador 0x130A00=0,
+  flag 0x1309FE=0, memset 0x18 de 0x1303A8 (ranura 0x79db0), y encadena
+  initParticleEffectObject. Trio: getEffectObjectUsingIndex 0x66bcc,
+  freeEffectObjectUsingIndex 0x66b68 (fuerza expiración rec[0x24]=
+  rec[0x28]-1), getEffectTotalFrame 0x66b58 (tabla frames/tipo
+  *(0x79d88)=0x7F360), releaseAllEffectObjects 0x66b80 (caller
+  clearAllUiEffects @0x4b4c6).

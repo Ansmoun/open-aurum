@@ -127,3 +127,63 @@ BL, 5): handleItemInvenPopup 0x3e4ac @0x3e552, handleForge 0x41d30
 3. Confirmar (-5/0x35) no resetea el scroll; cambiar de record (-3/-4) sí
    (vuelve a 0x3e).
 4. Cerrar libera el grid temporal (freeTmpItemInven) y suena play(0x1c).
+
+## 3. itemSelectPopupTouch 0x2dc50 — u220 (CERRADO 1:1)
+
+ELF 0x2dc50..0x2dce2 (146 B) / G 0x3dc50, INDEX "itemSelectPopupTouch 146".
+Touch del popup de selección v1 (§1). Callers (barrido BL, 4):
+handleItemInvenPopup 0x3e4ac @0x3e54e, handleForge 0x41d30 @0x41ed6,
+gameMenuPaint 0x420b8 @0x42244/@0x428f6.
+
+### 3.1 Flujo 1:1
+
+1. `t = getTouchEvent 0x22e24()` → r4; `L = getItemInfoTotalLine()`;
+   `startY = getDrawItemInfoStartY()` → [sp,0x14].
+2. `setItemSelectIndex 0x282f8(-1)` @0x2dc6c — deselección preventiva al
+   entrar en procesado táctil (el key handler NO la hace).
+3. Si `t->[+0x14] == 1` (int) → `*(int*)0x10e97c = startY` @0x2dc7e
+   (memoria del scroll entre aperturas; pareja nueva 0x10e978/0x10e97c,
+   0x10e978 sin leer aquí).
+4. `readyTouchPress 0x22d60()` != 0 → out.
+5. Siete rects con isTouchInBox 0x22fac (tx=t->[0], ty=t->[4]), en orden:
+   - **Info fila 1** (x = screen_a−0x64, y = screen_b+0xa, 0xb4×0x1e):
+     hit → si L <= 3 out; `setDrawItemInfoStartY 0x29e04(min(startY+0x14,
+     0x3e))` = scroll abajo (igual que key −1/0x32).
+   - **Info fila 2** (mismo x, y = screen_b+0x28, 0xb4×0x1e): hit → mismo
+     gate; `setDrawItemInfoStartY(max(startY−0x14, 0x7a−0x14*L))` = scroll
+     arriba (igual que key −2/0x38). NOTA: fila 1 (arriba) baja y fila 2
+     (abajo) sube — mapeo cruzado tal cual el binario.
+   - **Cerrar** (x = SCRWIDTH−0x1e [slot 0x791f8 → g1ec190], y =
+     screen_b−0x1e, 0x1e×0x1e): hit → setPopupType(0) (valor residual 0
+     del isTouchInBox previo — QUIRK), freeTmpItemInven(), play(0x1c, 0)
+     (igual que key −0x10/0x30); out.
+   - **Confirmar** (x = screen_a−0x32, y = screen_b+0x5d, 0x64×0x1e): hit
+     → setItemSelectIndex((s8)*0x10ea4f) + setSelectedButtonType(0x11)
+     (igual que key −5/0x35); out.
+   - **Página −5** (x = screen_a−0x4f, y = screen_b−0x96, 0x28×0x1e): hit
+     → cnt = (s8)*0x11c941, gate <= 0; `sel' = (sel <= 4) ? 0 : sel−5`;
+     strb a 0x10ea4f; cae al reset de scroll.
+   - **Página +5** (x = screen_a+0x6e, y = screen_b−0x96, 0x28×0x1e): hit
+     → cnt gate; target = (u8)(cnt−1); si (s8)sel == target →
+     `*0x10ea4f = (u8)[sp+0x18] = 0x84` — byte bajo de &g1ec184 cargado
+     por error desde la pila (QUIRK/BUG del binario; hipótesis: la fuente
+     quería 0); si no → `sel' = min(sel+5, cnt−1)` (bucle cmp sel+4 vs
+     target). Cae al reset de scroll.
+   - **Grid 5 celdas** (x0 = screen_a−0x6e, y0 = screen_b−0x63, 0x28×0x23,
+     stride x 0x2d, i = 0..4): primer hit i → `sel' = 5*(sel/5) + i`
+     (división __divsi3 0x6e9b8 con divisor 5 del propio contador del
+     bucle — el r1=5 sale del (s8) del índice al salir); si
+     (s8)sel' < cnt → strb a 0x10ea4f.
+6. Coda común (no cerrar/confirmar): `setDrawItemInfoStartY(0x3e)`
+   @0x2de8e..90 (reset de scroll en cambio de página/celda); out.
+
+### 3.2 Quirks
+
+1. setItemSelectIndex(−1) preventivo solo en el touch (paso 2).
+2. Mapeo cruzado de las filas de info (arriba=abajo, abajo=arriba).
+3. BUG de página +5 con sel ya en el último record: escribe 0x84 en el
+   cursor (byte bajo de un puntero tomado de la pila). Anotado como tal,
+   NO corregido en port.
+4. El divisor 5 de la selección de grid viaja en r1 desde el (s8) del
+   índice del bucle — patrón exacto verificado (halfwords 0x0629/0x1609
+   u8/s8-extend del índice al salir del bucle).

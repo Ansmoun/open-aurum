@@ -30,7 +30,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BUFFS | 27 | 11 | 4 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 1 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 1 | 0 | 0 |
-| ITEMS (DB/INTERFAZ) | 54 | 28 | 11 | 0 | 0 |
+| ITEMS (DB/INTERFAZ) | 54 | 28 | 10 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **122** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **121** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -515,7 +515,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x56f88 | 0x66f88 | `updateUnitMovingForward` | PORTADA | skill.c, skill.h, main.c, unitpool.c |
 | 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | ENTENDIDO | contract_unidades §5 |
 
-### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 11, entendidas sin port 12)
+### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 10, entendidas sin port 12)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -559,7 +559,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x64fdc | 0x74fdc | `isCardAll` | FALTANTE | — |
 | 0x65144 | 0x75144 | `itemCountPlusIdx` | PORTADA | inventory.c, inventory.h |
 | 0x2db30 | 0x3db30 | `itemSelectPopupKey` | ENTENDIDO | contract_items §2 (u219: teclado popup §1; scroll ±0x14 rango [0x7a−0x14*L, 0x3e] con L>3; ciclo sel 0x10ea4f con cnt 0x11c941; confirmar setItemSelectIndex+setSelectedButtonType(0x11); cerrar setPopupType(0)+freeTmpItemInven+play(0x1c)) |
-| 0x2dc50 | 0x3dc50 | `itemSelectPopupTouch` | FALTANTE | — |
+| 0x2dc50 | 0x3dc50 | `itemSelectPopupTouch` | ENTENDIDO | contract_items §3 (u220: 7 rects touch del popup v1; scroll cruzado filas info; paginas ±5; grid 5 celdas sel=5*(sel/5)+i; BUG pag+5 escribe 0x84; setItemSelectIndex(-1) preventivo) |
 | 0x2deb4 | 0x3deb4 | `itemSelectPopupTouch2` | FALTANTE | — |
 | 0x65344 | 0x75344 | `itemUseFirstIdx` | PORTADA (u139: inven_item_use_first_idx en inventory.c; pura, sin llamadas ni globals: r6 = 0x6a*r1 muls @0x6534c, k = r3, while condicion (s8)k < r1 ANTES de iterar @0x6536a-70; cuerpo @0x65350-8: r4 -= 0x6a, rec = arr + 0x6a*r1 + r4 = indice count-1-k (barrido DESCENDENTE), rid = (s16)ldrsh [rec] @0x65354; rid == r2 -> ret = (u8)((r1-1)-k) @0x6535a-60, return (s8)ret @0x65374-6 (el INDICE del record hallado, el de id igual mas cercano al final); agotado -> r3 = 0xff @0x65372, return -1) | inventory.c, inventory.h, tests/inven_ufi_test.py |
 | 0x627ae | 0x727ae | `searchEmptyIdx` | PORTADA | inventory.c, inventory.h |

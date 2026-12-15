@@ -401,7 +401,22 @@ sin conflicto de contenido). Unidades cerradas:
   uso del almacen, tras forja u24 y question popup u27).
   SUBSISTEMAS ITEMS faltantes 12 -> 11 (TOTAL FALTANTE 123 -> 122).
 
-Siguiente: ITEMS 11 (touches 0x2dc50/0x2deb4 del mismo clúster);
+- u220 itemSelectPopupTouch 0x2dc50..0x2dce2 — contract_items §3, CERRADO
+  1:1. Touch del popup v1 (§1). Callers (4): handleItemInvenPopup
+  @0x3e54e, handleForge @0x41ed6, gameMenuPaint @0x42244/@0x428f6.
+  setItemSelectIndex(-1) preventivo; si t->[+0x14]==1 guarda startY en
+  *(int*)0x10e97c (globals nuevas 0x10e978/0x10e97c); 7 rects:
+  filas info scroll cruzado (arriba baja, abajo sube, rango como u219);
+  cerrar x = SCRWIDTH−0x1e (slot 0x791f8 → g1ec190) + freeTmpItemInven +
+  play(0x1c,0); confirmar como key −5; páginas ±5 sobre el cursor;
+  grid 5 celdas (x0 = screen_a−0x6e, y0 = screen_b−0x63, 0x28×0x23,
+  stride 0x2d) con sel' = 5*(sel/5)+i (divisor 5 del contador del bucle,
+  verificado a nivel halfword) y clamp (s8)sel' < cnt. QUIRK/BUG: página
+  +5 con sel en el último record escribe 0x84 (byte bajo de &g1ec184
+  tomado de pila) — anotado, no corregido. Reset scroll 0x3e en coda.
+  SUBSISTEMAS ITEMS faltantes 11 -> 10 (TOTAL FALTANTE 122 -> 121).
+
+Siguiente: ITEMS 10 (itemSelectPopupTouch2 0x2deb4 del clúster);
 INPUT/LOOP 13; QUICKSLOTS 10 (nota useSlot 0x4f450 pendiente en
 contract_map §8); HUD/UI COMUN 20.
 

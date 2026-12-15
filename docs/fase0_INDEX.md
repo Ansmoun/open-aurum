@@ -218,3 +218,13 @@ EOF
   HIPÓTESIS RETIRADAS: "struct de estado del laser" (§12) = SCRHEIGHT;
   "flag de texturas" (§14) = g_nFreeMemory. CORRECCIÓN §15: tabla de
   partículas es *(0x79db4), no 0x793b4. — §16.
+
+## Rev. 2026-12-15 (tarde 7, [C04]) — U-F0.15: initParticleEffectObject y layout del pool de partículas
+
+- U-F0.15 (BRAVO): initParticleEffectObject 0x67a5c completo — pool
+  m_stParticleObject = 24 objetos × 0x660 B (coincide con m_pstParticle
+  24 ptrs y memset 0x9900); init obj+0xc=−1, obj+0x18=0; count y
+  m_bCallSortParticleEffect a 0. g_anParticleData = 20 grupos × 7 u32,
+  consumida solo por updateAllParticleObject (19 lecturas = casos del
+  dispatcher). HIPÓTESIS de grupo {img×4, modo, vida, flag} a verificar
+  en U-F0.16. — §17.

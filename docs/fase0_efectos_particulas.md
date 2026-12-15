@@ -843,7 +843,7 @@ callers en .text (verificado).
 |---|---|
 | 0x79468 / 0x7946c | cámara x/y (doble-deref: *(ptr)) — usada por 5 de 7 |
 | 0x79490 | *(ptr) → **directionResult[18] (.data 0x7d8c0, NOMBRE REAL dynsym; U-F0.14)** — CORRECCIÓN: no es una tabla genérica de pares s8 |
-| 0x79210 / 0x79214 | *(ptr) a x/y en pantalla del red-rush |
+| 0x79210 / 0x79214 | *(ptr) → **CX (0x1ec188) / CY (0x1ec184)** (NOMBRES REALES dynsym; U-F0.14) — centro de pantalla, no "x/y del red-rush" |
 | 0x79200 | *(ptr) → **SCRHEIGHT (u32 .bss 0x1ec18c; NOMBRE REAL dynsym; U-F0.14)** — CORRECCIÓN binario-manda: la "struct de estado del laser" de la HIPÓTESIS NO existe; el slot apunta a la variable de pantalla SCRHEIGHT (bloque SCRWIDTH/GAMEAREA_*/m_fRed...) |
 | 0x79eb4 | ancla común de la familia (drawLaserEffect; los demás usan literales directos con pc) |
 
@@ -1096,7 +1096,7 @@ Para i en [0,0x638) step 4 (399 words): si textures[i] != 0 →
 | Slot | Uso |
 |---|---|
 | 0x79dbc / 0x79dc0 | lista/count de partículas — NOMBRES REALES (U-F0.14): *(0x79dbc) = m_pstParticle[24 ptrs], *(0x79dc0) = m_nCurrentParticleObjectCount |
-| 0x79350 | byte global de modo; (s8)==2 suprime el draw de partículas de tipo != 4/6 |
+| 0x79350 | *(ptr) → **bGraphicOption** (u8 .bss 0x106730, NOMBRE REAL dynsym; U-F0.14); (s8)==2 suprime el draw de partículas de tipo != 4/6 |
 | 0x79db4 | *(ptr) → **m_cParticleEffectImage[37 ptrs] (.bss 0x1269ac, NOMBRE REAL dynsym; U-F0.14)** — CORRECCIÓN: versión previa decía 0x793b4 (error de resta del literal) |
 | 0x79dd4 | *(ptr) → **m_anParticleImageData[37 × 0x10 = (w,h,mod,flagα)] (.data 0x7f110, NOMBRE REAL dynsym; U-F0.14)** — layout CONFIRMADO con datos estáticos |
 | 0x79468 / 0x7946c | cámara — NOMBRES REALES: g_nCameraX (0x131008) / g_nCameraY (0x131004) |
@@ -1188,3 +1188,57 @@ drawFrontAllEffect) y dejar los alias sintéticos solo donde no haya
 símbolo (p.ej. drawEffectObject 0x6776c). Los FALTANTES "sin nombre"
 de SUBSISTEMAS.md deben re-censarse con el lookup corregido (bit
 Thumb) antes de dar una función por anónima.
+
+## 17. Profundizado [C04] (2026-12-15, BRAVO, rev. 12) — U-F0.15: initParticleEffectObject 0x67a5c y layout del pool de partículas
+
+### 17.1 initParticleEffectObject() 0x67a5c (0x74) — completo
+
+Caller único: initEffectObject+0x1cc (0x67b2c), tras el init de efectos
+(§11). Insns 1:1 (ancla 0x79eb4):
+1. `memset(m_cParticleEffectImage, 0, 0x94)` — 37 ptrs a 0 (148 B).
+2. `memset(m_stParticleObject, 0, 0x9900)` — 39168 B.
+3. Bucle sobre el pool con stride **0x660**: para cada objeto
+   (base+0xc, 24 iteraciones hasta base+0x990c): `obj[0xc] = -1`
+   (u32) y `obj[0x18] = 0` (u8).
+4. `m_nCurrentParticleObjectCount = 0`; `m_bCallSortParticleEffect = 0`.
+
+### 17.2 Layout del pool m_stParticleObject (39168 B)
+
+- **24 objetos × 0x660 (1632 B)** — coincide EXACTO con m_pstParticle
+  [24 ptrs] (96 B) y con el memset 0x9900.
+- Cabecera conocida: +0x0c (u32, init −1; papel por confirmar en el
+  spawner/update — HIPÓTESIS: id/estado libre), +0x18 (u8, init 0),
+  +0x1c (count de sub-registros), sub-registros desde +0x20 con stride
+  0x28 (drawParticleObject §15.3: +0x00 tipo, +0x04 x, +0x08 y,
+  +0x1c índice imagen, +0x20 valor anim, +0x24 α).
+- Capacidad máxima de subs: (0x660−0x20)/0x28 = 39 (con 24 B de cola;
+  el count real lo fija el spawner vía g_anParticleData).
+
+### 17.3 g_anParticleData (0x7eee0, 560 B, .data) — config de update por tipo
+
+- 560 = **20 grupos × 7 u32**. Consumida EXCLUSIVAMENTE por
+  updateAllParticleObject 0x67d14 (19 lecturas repartidas por los casos
+  del dispatcher: 0x67daa, 0x67e26, 0x67f3e, 0x68036, 0x681c4, 0x682a2,
+  0x682f2, 0x6834e, 0x683f8, 0x6850c, 0x685c6, 0x68614, 0x686aa,
+  0x68712, 0x687bc, 0x688d6, 0x689d8, 0x68a98, 0x68b8e).
+- Primeros grupos (u32): {4,5,6,7,1,30,0}, {9,10,11,12,8,5,1},
+  {21,22,23,24,8,5,1}, {0,0,0,0,0,14,10}, {4,5,6,7,9,40,1}, ...
+- HIPÓTESIS (a verificar contra los casos del dispatcher, U-F0.16): los
+  4 primeros u32 son índices en m_anParticleImageData/m_cParticleEffectImage
+  (coinciden con el rango 0..36), el 5º un parámetro de modo, el 6º una
+  vida/frames y el 7º un flag.
+
+### 17.4 Carga de imágenes de partícula
+
+- m_cParticleEffectImage se rellena en initEffectObject (createImage
+  desde 0x67cba, ya §11) — NO hay otra escritura vía .got (censo).
+- drawParticleObject la consume por índice del sub-registro (+0x1c).
+
+### 17.5 Slots/campos nuevos verificados
+
+| Slot/campo | Valor |
+|---|---|
+| stride objeto partícula | 0x660, 24 objetos |
+| obj+0x0c | init −1 (u32) |
+| obj+0x18 | init 0 (u8) |
+| 0x79dc8 | g_anParticleData (20×7 u32, .data) — solo updateAllParticleObject |

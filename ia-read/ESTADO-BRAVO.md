@@ -88,3 +88,10 @@ Verificación del rebase (números):
 - Siguiente: U-F0.15 (candidatos: layout de m_stParticleObject 39168 B +
   g_anParticleData; drawBackScreenEffect 0x679ac; drawEffectObject
   0x6776c insn-a-insn; releer drawLaserEffect con SCRHEIGHT).
+- **U-F0.15**: initParticleEffectObject 0x67a5c completo; pool de
+  partículas = 24×0x660 B; g_anParticleData 20×7 u32 solo en
+  updateAllParticleObject. — §17.
+- Siguiente: U-F0.16 (candidatos: layout de grupo g_anParticleData vía
+  casos del dispatcher; spawner de partículas (quien rellena
+  m_pstParticle/m_stParticleObject desde el juego); drawBackScreenEffect
+  0x679ac; drawEffectObject 0x6776c insn-a-insn).

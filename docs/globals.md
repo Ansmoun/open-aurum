@@ -164,7 +164,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x106738 | - u8 gate 2 del bloque final del paso 8 (GOT 0x793e4): arg de fn_58a20(0x1b,.) y SIEMPRE 0 al final del paso (strb @0x55b3e) (+1) |
 | 0x106739 | - u8 gate 1 del bloque final del paso 8 (GOT 0x79358; ldrb/cmp #0 @0x55aec) (+1) |
 | 0x10674c | - paso del loader u8 (GOT 0x793d8): la maquina @0x55718 lee (s8)paso-1 y la cola @0x55b40 hace paso++ u8; setGameStatusGamePlaying case 0 lo pone a 0 (+1) |
-| 0x106744 | - s16 (GOT 0x7933c): el paso 8 hace 1 -> 2 (strh @0x55a4a) y con ==2 habilita el bloque de spawn (@0x55a68) (+1) |
+| 0x106744 | u252 CORRECCIÓN: es `gameSleepTime` (dynsym #405, s16, GOT 0x7933c) — su escritor verificado es setGameSpeed 0x4f0a0 (strh {70,55,40,25,10} @0x4f0ca). La fila anterior ("paso 8 hace 1→2 @0x55a4a") era OTRA global: ese código usa GOT 0x7953c → 0x110a16 (pigMapStatus, verificado pool 0x55c98 = 0xfffff688); la identificación previa arrastró un wiring erróneo a port zone.c/rayapp.c (PREGUNTA al COORD, contract_loop §1). |
 | 0x10674a | - u8 (GOT 0x793e0); setGameStatusGamePlaying case 1 escribe 0 (movs r3,#0 @0x4a91c) (+1) |
 | 0x10674b | - u8 (GOT 0x793dc); setGameStatusGamePlaying case 0 escribe 8 (movs r2,#8 @0x4a93c) (+1) |
 | 0x1062e8 | - u8 alt del presupuesto de frames (GOT 0x79308): != 0 -> 0x7d01c = 0x4650 en el paso 8 (@0x55a24) (+1) |

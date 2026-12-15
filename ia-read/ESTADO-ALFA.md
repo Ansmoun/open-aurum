@@ -4,6 +4,39 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u252 (2026-12-15, sesion 3)
+
+- Lote FLUJO DE JUEGO (7 funciones LOOP PRINCIPAL, TOTAL FALTANTE 55 real -> 46):
+  pauseGameInfo 0x225ac + resumeGameInfo 0x225ae (stubs `bx lr` 2 B, NO-OP) +
+  destroyGameInfo 0x225a2 (wrapper NET_CloseSocket1(1) @0x6b2a0, teardown RED ->
+  OMITIDA-red) + setGameSpeed 0x4f0a0 (switch case_uqi tabla 0x4f2... bytes
+  0b 09 07 05 03 -> {70,55,40,25,10} sobre *(s16)gameSleepTime 0x106744, GOT
+  0x7933c; gate 1..5 unsigned; caller loadOption bl @0x4f13e) + getProcessingType
+  0x27c20 (return (s8)*0x10eb0d, par de setProcessingType) + freeGamePlayingImgs
+  0x606b8 (orquestador de 6 free*) + initDefenseMode 0x53b04 (reset oleadas
+  waveSpawnCount/Index=0 + waveLevel=1; guarda b4MapNumber/b4HeroXPos/b4HeroYPos
+  = escritor del par que freePigDungeonInfo restaura (u246); scan DEFENSE_WAVE_DATA
+  0xb94e0 = 350 records x 0xe [grupo][oleada][itemId][id2][-1][-1][N], 7 grupos x
+  50 = crystalDungeonNumber-10; waveSpawnTotalNumbers 0x10fdba = oleada+1;
+  caller unico updateGamePlaying bl @0x562fc) — docs/contract_loop.md NUEVO
+  (SS1-4). Trazado capstone propio + dynsym + elfread; corroborado con
+  docs/fase0_loop_principal.md de BRAVO.
+- HALLAZGO/RECONCILIACION SUBSISTEMAS.md: la fila 0x106744 de globals.md
+  describia el s16 de spawn del loader; verificado insn-a-insn que ese bloque
+  (0x55a3e..0x55a50) usa GOT 0x7953c -> 0x110a16 (pigMapStatus) — NO 0x106744.
+  Fila corregida in situ. IMPACTO EN PORT: zone.c:268-275 / rayapp.c:2024
+  replica el par 1->2/==2 sobre 0x106744 — wiring a 0x110a16 pedido al COORD
+  (PREGUNTA ref: rayapp.c).
+- AUDITORIA de encabezados de SUBSISTEMAS.md (estilo u201b): 14 headers de
+  seccion desfasados respecto a sus filas (trabajo u240-u251 volto filas sin
+  actualizar headers). Recalculados desde las filas. Veredicto: la "lista de 55"
+  de la orden tenia ~9 ya ENTENDIDAS en detalle; FALTANTES REALES = 46.
+  LOOP queda 4 (los 4 touch de juego), INVENTARIO revela 4 FALTANTES reales
+  (drawInGameMenuStash/drawMyInventory/drawMyStashInven/handleItemInvenPopup,
+  ya en la cola de la orden), ITEMS 2, INPUT 11, HUD 11.
+- Canal ntfy: 429 intermitentes por limite por IP compartida del sandbox;
+  pauta aplicada (reintento hasta id + verificacion local por bandeja).
+
 - u251 AUDIO/VIBRACION CERRADO (5 funciones): initSound 0x5888c +
   soundSetting 0x58948 + volumeDown 0x589c8 + volumeUp 0x589f4 +
   startSound 0x58a94 — contract_audio §3 (§3.1-5) NUEVO. SUBSISTEMAS:

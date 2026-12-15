@@ -2299,3 +2299,59 @@ getBoxUIInfo/getButtonUIInfo/getSelectIndex lecturas del layout in-game).
   drawGameUIBox, sprintf, GL_DrawString ya existen en raster/grp del
   port) se hará con el wiring del menú in-game. Sin golden nuevo: no
   hay lógica de estado que testear (solo lectura de layout).
+
+## 31. drawCrystalEqupInvenQuestionPopup @ELF 0x28078..0x2818a
+## (Ghidra 0x38078) — u272 (A2 12/12)
+
+Completa la diferida regla 4 [G] de 28.1: trazado insn-a-insn completo.
+RENDER-ONLY (draw/touch/key triple del popup; touch 0x2ad0c y key
+0x2ae4c ya trazadas en §28).
+
+- dynsym `drawCrystalEqupInvenQuestionPopup` @0x28079, 296 B, sin args.
+- Único caller: handleItemInvenPopup @0x3e4ac (900 B), bl @0x3e51e —
+  caso del switch de popups: draw 0x28078 / touch 0x2ad0c / key
+  0x2ae4c (patrón idéntico al caso drawQuickSlotPopup @0x3e502 y
+  drawDeleteMultiItemPopup @0x3e510).
+- 0x2807c bl getPopupInfo (0x2785c) -> Q ([sp,0x18]); 0x28082 bl
+  getPopupArea (0x277bc) -> A (r4): A[0]=x?, A[4]=y?, A[8], A[0xc],
+  A[0x10], A[0x14], A[0x18]?, A[0x1c]?, A[0x20]=btn1 x, A[0x24]=btn1 y,
+  A[0x28]=btn2 x, A[0x2c]=btn2 y, A[0x30]=w común, A[0x34]=h común
+  (campos leídos literalmente, sin nombres en binario).
+- 0x2808a r3 = Q+0x88 (str @[sp,0x14]); si Q[0x88] == 0 -> return
+  sin dibujar (cmp/beq @0x2808e-90). Q[0x88] = char* pregunta.
+- 0x280a6 drawGameUIBox(A[8], A[0xc], A[0x10], A[0x14], 0, 1) —
+  caja del popup.
+- 0x280be GRP_DrawImage(word@(*(GOT 0x792bc) + 0x44), A[8]+A[0x10],
+  A[0xc]+A[0x10]-0x19, 0, 1) — icono decorativo; GOT 0x792bc ->
+  bss 0x11c7b4 (mismo G2 que el icono de gemas §30.1, aquí +0x44).
+- 0x280cc h = getStrHalfHeight(Q[0x88] ([sp,0x14]), A[0x10]-0x14)
+  (bl 0x62622; ancho máx = A[0x10]-0x14) -> h en r0.
+- 0x280f2 drawSimpleText(Q[0x88] ([sp,0x14]), A[4] - (A[0x14]>>3) - h,
+  A[0xc]+8, 3, [sp,4]=1, [sp,8]=word@(Q+0x84)) — el 6º arg se lee de
+  (Q+8)->[0x7c] @0x280e6-e8, i.e. word@(Q+0x84), campo del popup
+  junto al puntero de pregunta (Q+0x88). Texto de pregunta sobre la
+  caja.
+- 0x28100 drawGameUIWidthBox(A[0x20], A[0x24], A[0x30], 0, [sp]=0x10)
+  y 0x2810e drawGameUIWidthBox(A[0x28], A[0x2c], A[0x30], 0, 0x10) —
+  los DOS botones (Sí/No).
+- 0x28114 GRP_SetColor(0xcccccc); 0x2812e GL_DrawString("KEY_STR_8"
+  [rodata 0x75c0b], A[0x20]+(A[0x30]>>1), A[0x24]+(A[0x34]>>1), 4);
+  0x28148 GL_DrawString("KEY_STR_9" [rodata 0x75c15],
+  A[0x28]+(A[0x30]>>1), A[0x2c]+(A[0x34]>>1), 4) — textos de botón.
+- Cursor de selección (0x2814c..0x28182): flag = (s8)*(u8*)0x10ede0
+  (GOT 0x79238: ldr r3,[r3] @0x28154 -> 0x10ede0, ldrb+sxtb
+  @0x28158-c). img = word@(*(GOT 0x792bc) + 0x18) (r5 = word@0x792bc
+  = G2 0x11c7b4 cargado en 0x280ae; ldr r0,[r5,#0x18] @0x28156).
+  - flag == 0 (botón 1): 0x28162-70: r1 = A[0x20]+A[0x30]-0x14,
+    r2 = A[0x24]+A[0x34]-0xa, [sp] = flag = 0; r3 = 0 (queda del
+    sxtb, flag==0).
+  - flag != 0 (botón 2, @0x28172): r1 = A[0x28]+A[0x30]-0x14,
+    r2 = A[0x2c]+A[0x34]-0xa, r3 = 0 (0x28180), [sp] = 0 (0x2817a).
+  - 0x28182 GRP_DrawImage(img, r1, r2, 0, 0) en ambos caminos
+    (3er y 4º arg = 0 verificado insn a insn).
+- Retorno @0x28186. Pool 0x2818a..0x2819e.
+- Nota: flag en 0x10ede0 = índice de botón seleccionado del popup
+  (escrito por crystalEqupInvenQuestionPopupTouch/Key §28).
+
+Estado: ENTENDIDO 1:1; RENDER-ONLY, sin port esta sesión (regla 4 [G]);
+touch/key ya en §28. Sin golden nuevo (sin lógica de estado).

@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1492** | **622** | **2** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **1** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -98,7 +98,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2884c | 0x3884c | `drawBuyMultiItemPopup` | PORTADA | shop.c (shop_draw_buy_multi, u104), shop.h, tests/shop_bmdraw_test.py |
 | 0x2f684 | 0x3f684 | `drawCraftCrystalPopup` | PORTADA | main.c, shop.c, shop.h |
 | 0x2f864 | 0x3f864 | `drawCraftItemPopup` | PORTADA | main.c, shop.c, shop.h |
-| 0x28078 | 0x38078 | `drawCrystalEqupInvenQuestionPopup` | FALTANTE (regla 4 [G], contrato) | sin port por regla 4 [G]; contrato en docs/contract_shop.md 28.1 |
+| 0x28078 | 0x38078 | `drawCrystalEqupInvenQuestionPopup` | ENTENDIDO | contract_shop §31 (u272: trazado insn-a-insn — popup Sí/No del equipado de cristal: gate Q[0x88]!=0 (char* pregunta), drawGameUIBox + icono word@(*(0x792bc)+0x44), getStrHalfHeight+drawSimpleText, 2 drawGameUIWidthBox + KEY_STR_8/KEY_STR_9 (0x75c0b/0x75c15), cursor word@(*(0x792bc)+0x18) según (s8)*(u8*)0x10ede0; RENDER-ONLY regla 4 [G]: sin port esta sesión, caller handleItemInvenPopup bl @0x3e51e, touch/key ya en §28) | — |
 | 0x3fc30 | 0x4fc30 | `drawGemShop` | ENTENDIDO | contract_shop §30 (u271: trazado insn-a-insn completo — cajas, atlas word@(*(0x792d4)+0x114), bucle 6 celdas con drawGameUIGemItemBoxIphone 0x3fb10 trazada (T_GEMS 0xba994 {10,22,35,62,125,260} "%d Gems" + T_PRICES 0xba970 {"0.99".."19.99"} "$ %s" + "Price"), contador count=*(0x110ae8) "%s: %d" loc("Gem") con dos layouts según bOnlyGemShop *(u8*)0x10e988; RENDER-ONLY regla 4 [G]: sin port esta sesión, caller bl @0x432d6 "KEY_STR_16"; nota metodológica 30.3: add rX,pc usa PC SIN alinear) | — |
 | 0x2f5bc | 0x3f5bc | `drawItemSimpleInfoUsingItemIdForCraft` | PORTADA | main.c, shop.c, shop.h |
 | 0x285dc | 0x385dc | `drawSellMultiItemPopup` | PORTADA | shop.c (`shop_draw_sell_multi`, u103), shop.h, tests/shop_seldraw_test.py |

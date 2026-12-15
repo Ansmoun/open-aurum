@@ -4,6 +4,20 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u272 (2026-12-15, sesion 3)
+
+drawCrystalEqupInvenQuestionPopup 0x28078 (296 B) ENTENDIDO 1:1
+insn-a-insn -> contract_shop **§31**. Cierra la última diferida regla 4
+[G] de 28.1: popup de confirmación Sí/No del equipado de cristal —
+gate Q[0x88]!=0 (char* pregunta en getPopupInfo+0x88), caja +
+icono word@(*(GOT 0x792bc)+0x44), getStrHalfHeight + drawSimpleText
+(6º arg = word@(Q+0x84)), 2 drawGameUIWidthBox (botones) con textos
+KEY_STR_8/KEY_STR_9 (0x75c0b/0x75c15) y cursor word@(*(0x792bc)+0x18)
+según (s8)*(u8*)0x10ede0 (3º/4º arg de GRP_DrawImage = 0 verificado en
+ambos caminos). Único caller: handleItemInvenPopup bl @0x3e51e (triple
+draw/touch/key; touch 0x2ad0c y key 0x2ae4c ya en §28). RENDER-ONLY:
+sin port esta sesión. SUBSISTEMAS: TOTAL 2->**1 FALTANTE**. Docs-only.
+
 ## u271 (2026-12-15, sesion 3)
 
 drawGemShop 0x3fc30 (532 B) + helper drawGameUIGemItemBoxIphone 0x3fb10

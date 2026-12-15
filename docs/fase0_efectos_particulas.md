@@ -1626,11 +1626,18 @@ constantes verificadas en los pools 0x6de30..0x6de40).
    (__aeabi_fcmpgt con 1.0f) → `glBlendFunc(GL_ONE,
    GL_ONE_MINUS_SRC_ALPHA)` (quirk: α fuera de rango fuerza blend
    premultiplicado-ish); si no → `glBlendFunc(GL_SRC_ALPHA,
-   flag != 0 ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE)`.
-   **RESUELVE el flag de drawEffectObject §20/§21: flag = 0 → blending
-   ADITIVO (ONE); flag != 0 → blending normal (alpha)**. En el
+   flag != 0 ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA)`.
+   **RESUELVE el flag de drawEffectObject §20/§21: flag != 0 →
+   blending ADITIVO (ONE); flag = 0 → blending normal (alpha)**. En el
    dispatcher: mode 0 → aditivo, mode 2 → normal, otro → normal con
    α = 0 (invisible).
+   [CORRECCIÓN §35.4 (U-F0.36): la asignación anterior estaba
+   INVERTIDA — pools 0x6db94/0x6db98 y 0x6de3c/0x6de40 verificados
+   por bytes: flag != 0 → (SRC_ALPHA, GL_ONE) ADITIVO; flag = 0 →
+   (SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA) NORMAL. Con eso: mode 0 →
+   ADITIVO por flag; mode 2 → ADITIVO por argA=7 (case 7 re-fija
+   SRC_ALPHA,ONE); otro → normal invisible por α=0. Ver tabla
+   completa §35.4.]
 6. `glEnable(GL_TEXTURE_2D); glEnable(GL_BLEND);
    glBindTexture(GL_TEXTURE_2D, img[0])` (textura en img+0x00).
 7. `GL_DrawTextureEX((float)x, (float)y, (float)w, (float)h, img,

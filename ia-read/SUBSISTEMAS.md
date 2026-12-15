@@ -1798,3 +1798,29 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 > directionResult[18] = 9 pares de dirección y TOTAL_FRAME_DATA = α
 > inicial/fijo RESUELTAS (§28). Fase 0 del carril lista para el
 > documento-maestro del PIPELINE (puerta del port, [C04]).
+>
+> REV. BRAVO 2026-12-15 (tarde 19-29, [C04], U-F0.27..U-F0.37): carril
+> EFECTOS/PARTÍCULAS profundizado y SIN DEUDAS (§29-§35 del
+> documento-maestro): censo SCREEN_EFFECT_* + 2º consumidor de
+> SKILL_EFFECT_FRAME_DATA = createSkillEffect 0x56b5c (§29); layout
+> g_anParticleData RESUELTO (§30); mapa de cobertura + "0 BL" JNI
+> RESUELTO — PUERTA del PIPELINE cumplida (§31); mapa PLT exacto
+> 1:1 con .rel.plt (§32); GL_DrawTextureEX 0x6d288 trazado COMPLETO
+> 523 insns, argA = modo de mezcla CORRECCIÓN §24 (§33); GL_DrawImageEX
+> 0x6de50 trazado COMPLETO + literales exactos de glRotatef del flip
+> (90/180/270, ejes X/Y/Z, tabla case_uqi @0x6d778) (§33.7/§34);
+> HIPÓTESIS img+0x1a RESUELTA — no es campo, quirk +0.0f inocuo,
+> CERO hipótesis abiertas (§34.4); cadena corta CERRADA: GL_DrawSubImage
+> 0x6da80 + GL_DrawTexture 0x6d178 trazados COMPLETO (§35);
+> **CORRECCIÓN MAYOR §35.4**: semántica del flag de blending INVERTIDA
+> respecto a §22.2.5 — flag≠0 → ADITIVO (SRC_ALPHA, GL_ONE), flag=0 →
+> NORMAL (SRC_ALPHA, 0x303); pools 0x6db94/98 + 0x6de3c/40 verificados
+> por bytes; dispatcher re-derivado: modos 0 y 2 = ADITIVO por caminos
+> distintos (flag / argA=7), "otro" = normal invisible por α=0;
+> pow2 0x6c794 trazado (§35.7) — censo "sin nombre" del carril 2/2
+> con trazo completo; verificación fase0_verify.py OK en las 5 fns de
+> las cadenas de dibujo. HALLAZGO cross-lane para el COORD: función
+> SIN dynsym 0x6de90..0x6dffc (~364 B), sólo llamada por
+> createDetailMiniMap 0x394e1 (usa pow2 + texparams) → asignar al
+> lane MINIMAPA. Verificado con tools/fase0_verify.py.
+> docs/fase0_efectos_particulas.md §29-§35.

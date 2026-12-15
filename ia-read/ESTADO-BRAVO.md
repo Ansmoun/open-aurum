@@ -476,3 +476,4 @@ Verificación del rebase (números):
 - **U-F0.103**: CORRECCIÓN §36.61 (§36.62 + rev. 94): PLT 12 B resuelto (lrand48/time/srand48); getRandom = srand48(time(NULL)+word WELL) + |urand()%n|, urand() _Z5urandv 0x6bacf (3× lrand48, 27 bits). El juego NO es determinista (semilla = reloj) — determinismo RETIRADO; el port no debe replicarlo.
 - **U-F0.104**: censo FUNC st_size==0 (§36.63 + rev. 95): 14 símbolos = sólo helpers runtime (__aeabi_*/__gnu_Unwind_*), censo T4 intacto; auto-errata §36.62 (_Z5urandv sí tiene size 0x26, lookup sin &~1).
 - **U-F0.105**: GRP_DrawLine 0x69369 (wrapper GL_DrawLine) + GRP_FillBox 0x69371 con los 4 modos cuantificados (mode 3 = borde inset inline) — §36.64 + rev. 96.
+- **U-F0.106**: GL_DrawLine 0x6cee9 (Y-flip + GLES: glColor4f/glVertexPointer/glDrawArrays(GL_LINES)) y GRP_ResetDrawPos 0x692d1 (cull de rects OOB) — §36.65 + rev. 97. Cadena del núcleo drawLaser completa a nivel GLES.

@@ -954,3 +954,10 @@ EOF
   rect; 1 = helper 0x68f9f CONFIRMADO como FUN_00078f9e de boot.h;
   2 = helper 0x6906d; 3 = borde inset inline de 6 GL_FillRect) +
   SetAlign/ResetDrawPos + reset α=0xff final.
+
+## Rev. 97 (2026-12-15, B-F1) — U-F0.106: GL_DrawLine / GRP_ResetDrawPos
+
+- U-F0.106 (BRAVO): §36.65 — GL_DrawLine 0x6cee9: Y-flip (SCR−y) +
+  glEnable/glColor4f/glVertexPointer/glDrawArrays(GL_LINES,0,2)/
+  glDisable (PLT 12 B resuelta). GRP_ResetDrawPos 0x692d1 = cull de
+  rects fuera de pantalla (recorte por 4 bordes, devuelve w>0).

@@ -5505,3 +5505,27 @@ align=[sp+0x54])**:
 
 Coherencia: boot.h documentaba modes 0/1; aquí quedan los 4 cuantificados
 el 2 y el 3 eran desconocidos) sin contradicciones.
+
+### §36.65 — U-F0.106 [C04] (2026-12-15, B-F1, rev. 97): GL_DrawLine y GRP_ResetDrawPos insn-a-insn
+
+**GL_DrawLine 0x6cee9 (172 B; x1=r0, y1=r1, x2=r2, y2=r3)**:
+- Flips Y: f(x1), f(SCR−y1), f(x2), f(SCR−y2) vía __floatsisf 0x6f521
+  (SCR = global de pantalla por doble deref del anchor; coherente con
+  la ortho Y-invertida de GL_Init §36.5).
+- GLES (PLT 12 B resuelta): **glEnable** → **glColor4f**(r0..r3 = 4
+  globals de color GL, los accesores de §22.4) →
+  **glEnableClientState**(GL_VERTEX_ARRAY) → **glVertexPointer**(2,
+  GL_FLOAT, 0, buffer en pila con los 2 vértices) →
+  **glDrawArrays**(GL_LINES, 0, 2) → **glDisableClientState** →
+  **glDisable**. Línea = primitiva GLES directa de 2 vértices.
+
+**GRP_ResetDrawPos 0x692d1 (152 B; px*=r0→r6, py*=r1→r5, w*=r2, h*=r3,
+stack: SCR-ptr)**: recolocación de rects que se salen por la derecha/
+abajo (usado por GRP_FillBox §36.64): si px < 0 → *px_out = −px; *w +=
+px (recorta por la izquierda); si no, si px+w > SCR_w → *w = SCR_w − px
+(recorta por la derecha); idem en Y con SCR_h; luego clamps finales
+(*w, *h ≤ SCR) y devuelve 1 si w > 0. Es el "cull" de rects fuera de
+pantalla antes del fill.
+
+Con esto la cadena del núcleo de drawLaser queda COMPLETA a nivel GLES:
+GRP_DrawLine → GL_DrawLine → glDrawArrays(GL_LINES).

@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **46** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **45** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -869,7 +869,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67d14 | 0x77d14 | `updateAllParticleObject` | ENTENDIDO | contract_paperdoll.md §8.7 (u198, CERRADO 1:1): doble bucle manual (externo 0x126a44/0x126a48, interno stride 0x28), switch uhi jumptable 0x67d5c, 18 casos trazados (8.7.5) con bloques compartidos (8.7.4: común 0x68b08, órbita 0x680c8 Q10 10°/frame, variantes gate temporal frame>0x14), helpers PRNG corregidos 8.7.3 (0x6baf4=rand_n xorshift128+srand48(time+xorshift)+3x lrand48; 0x6bbd4 rand_sim; 0x6bb80 rand_pct quirk p|100; 0x6bbf2 isqrt), limpieza post-bucle 0x68cd0 (sort desc por +0xc, count vivos, sort asc). Evidencia cruda: ia-read/TRAZADO-u198-updateAllParticleObject-casos.md |
 | 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | PORTADA | skill.c, skill.h, main.c |
 
-### HUD/UI COMUN — 58 funciones (portadas 37, faltantes 11, entendidas sin port 10)
+### HUD/UI COMUN — 58 funciones (portadas 37, faltantes 10, entendidas sin port 11)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x350f4 | 0x450f4 | `buttonInfoWindowKey` | PORTADA | shop.c, shop.h |
@@ -913,7 +913,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x277e8 | 0x377e8 | `getPopupNextStepType` | PORTADA | popup.c, popup.h |
 | 0x277c8 | 0x377c8 | `getPopupType` | PORTADA | popup.c, popup.h, popupdraw.c … |
 | 0x29b8c | 0x39b8c | `getSelectedButtonType` | PORTADA (u144: ingamemenu_get_selected_button_type en ingamemenu.c/h; lectura plana del mismo 0x10eb00 via GOT 0x79688, lit @0x29b98) | ingamemenu.c, ingamemenu.h, tests/ingamemenu_golden.c |
-| 0x3477c | 0x4477c | `handlePressButton` | FALTANTE | — |
+| 0x3477c | 0x4477c | `handlePressButton` | ENTENDIDO | contract_hud §16 (u253): dispatcher 19 casos uhi (tabla @0x347ac, corroborado BRAVO). Caso 0 equipar (two-hand guards via helpers 0x3500a/0x3501a, wearItem@0x5fa70), 2 desequipar (swap slots 0x13e/0x1a8 de equipItemInven), 3 usar item (pre-switch scrolls kind 0x18/0x1e con canISave; sub-switch uqi 16 @0x349ee sobre getItemUseDataType−7; helper 0x3503a popup prefijo KEY_STR_1993+ITEM_NAME[t*0x2d]), 4/5 quickslot, 6 confirmar forja (forgeStatus=1), 8 subir nivel skill (gasta *(unit+0xc4), resetMyStat), 13/14 shop, 15/16 stash (main/stuff/card via inventorySelectidx), 18 cerrar forja (memcpy 0x6a + changeInGameMenu 0x16); default setSelectedButtonType |
 | 0x2cb30 | 0x3cb30 | `initPopupInfo` | PORTADA | popup.c, popup.h |
 | 0x60e90 | 0x70e90 | `initUIBaseBox` | ENTENDIDO | contract_hud §5 (u231: 9 hw memset(*(GOT 0x79d30) = 0x11c8b4, 0, 0x2c) — reset de la struct cfg 9-slice de 44 B (contract_events 14.1); caller ÚNICO initFunction 0x225b0 bl @0x22742 en la cadena de init) |
 | 0x28cd0 | 0x38cd0 | `setBoxUIInfo` | PORTADA | ingamemenu.c, ingamemenu.h |

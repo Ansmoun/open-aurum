@@ -252,3 +252,221 @@ función contigua a createPlayingImgs).
 HIPÓTESIS de denominación (contenidos verificados, nombres por
 simetría con los arrays usados por los draw*): open = pantallas de
 menú (7), playing = en-juego (37). No corregir sin A/B.
+
+## 16. handlePressButton 0x3477c..0x3507e (2424 B, 1100 hw) — dispatcher central de botones de item del HUD — u253 (CERRADO trazado 1:1, sin port)
+
+Firma: `handlePressButton(int buttonType)` (r0 = tipo de boton, gate
+`> 0x12` -> default). Caller (u252): updateGamePlaying bl @0x562fc.
+Prologo @0x3477c: canary (`[sp+0xac]`, falla -> __stack_chk_fail 0x1ad40);
+`r5 = &selectItem (0x10ea58, slot 0x79624)`; `r3 = *selectItem` (puntero a
+record 0x6a); `r7 = (s16)r3[0]` = **itemTypeId**; `r6 = GOT base 0x79eb4`.
+`*selectItem == 0` -> epilogo. Jumptable uhi @0x347a8 (`__gnu_thumb1_case_uhi`
+0x6e9a4, tabla 19 entradas u16 @0x347ac..d1, target = 0x347ac + t[i]*2) —
+decodificada por BRAVO (fase0_handlepressbutton_jt.md), corroborada insn-a-insn.
+
+### 16.0 Helpers internos (ELF)
+
+- **0x35002 default/tail**: `setSelectedButtonType(buttonType)` (0x29b7c,
+  escribe 0x10eb00) + b epilogo. Destino de cases 9-12, 17 y de todos los
+  tails `bl 0x35002`.
+- **0x3500a re-guard bifurcada** (solo caso 0): `if ((s8)itemRec[0] == 1)
+  goto 0x34860 else goto 0x348a0` — reevalua con el record seleccionado.
+- **0x3501a popup dos-manos**: setPopupInfo 0x2b334(0, -1, "KEY_STR_1985"
+  @0x76263, 0xfff9d7, [sp]=-1, [sp+4]=0xa); `*(u8*)selectKeyType
+  (0x10ede0, slot 0x79238) = 0`; epilogo. Llamado cuando el arma equipada
+  choca con restriccion de dos manos.
+- **0x3503a popup nombre-de-item**: `sprintf(sp+0x2c, "%s%s",
+  getLocalizedString(0x76270 "KEY_STR_1993"),
+  getLocalizedString(ITEM_NAME (0xf69ad, slot 0x792fc) + itemTypeId*0x2d))`
+  (blx 0x1ad34 = sprintf); luego setPopupInfo(0, -1, buf, 0xfff9d7,
+  [sp]=-1, [sp+4]=4) via 0x34ca2 + reset selectKeyType=0 (0x34ca8) +
+  forgeStatus(0x10e9d1)=1 (0x34eac). Prefijo de mensaje + nombre localizado
+  del item (tabla ITEM_NAME stride 0x2d, misma que los draw* de item).
+- **0x3506c epilogo**: canary check + `add sp,#0xb4; pop {r4-r7,pc}`.
+
+### 16.1 Casos (target ELF / tamano / semantica)
+
+**Caso 0 EQUIPAR @0x347d2 (240 B)**: rec = *selectItem.
+1. `checkWearItem(rec, -1)` (0x2b888) == 0 -> epilogo.
+2. `pos = getEquipItemPosFromInvenItem(rec)` (0x639c4) -> [sp+0x14].
+3. `t = getWeaponItemType((s16)rec[0])` (0x63894); `t != 0` -> 0x348a0
+   (wear directo). t == 0 (no-arma) -> validaciones two-hand:
+4. `w = (s16)equipItemInven[0x13e]` (0x11e872 + 0x9f*2, slot mano actual);
+   `w < 0` -> 0x348a0.
+5. Guards via helper 0x3500a (que exige `(s8)rec[0] == 1` para seguir en
+   0x34860): `(s8)*heroID (0x11c5a1) != 0`; `(s8)mySkillLevel[0x42]
+   (0x11c37f+0x42) > 0`; `getItemWeaponStyle((s8)ITEM_DATA[9*t]) (0x638c0)
+   != 0`. Cualquiera que falle salta la bifurcacion.
+6. `(u8)ITEM_DATA[9*t] <= 3` -> 0x3501a (popup dos-manos) y fin.
+7. Bloque 0x34860 (doble arma): `(s8)mySkillLevel[0x44] > 0` si no -> wear;
+   `getItemWeaponStyle(ITEM_DATA[9*w]) == 1` si no -> wear;
+   `(u8)ITEM_DATA[9*t]` en 4..6 -> 0x3501a y fin.
+8. **0x348a0 wear**: `wearItem(*unitIndex (0x11181c, slot 0x79318),
+   (s8)getSortIndex((s8)*selectItemIdx (0x10ea51, slot 0x796cc)) (0x630d4),
+   pos)` (0x5fa70); tail 0x35002.
+
+**Caso 1 INFO @0x348c2 (74 B)**: kind6 = (s8)ITEM_DATA[9*t+6].
+- kind6 != 0 -> popup "KEY_STR_1986" @0x76129 via 0x34f40 (setPopupInfo
+  0,-1,str,0xfff333,[sp]=-1,[sp+4]=1).
+- kind6 == 0: kind5 = (s8)ITEM_DATA[9*t+5]; si 0 -> setPopupType(0xf)
+  (0x29e14) + `*(s16*)popupSelectItemCount (0x10ea52) = 1` + tail;
+  si no -> setPopupInfo(0,-1,"KEY_STR_1909" @0x7611c, 0xfff9d7, -1, 4) +
+  `*(u8*)0x10ede0 = 0` + tail.
+
+**Caso 2 DESEQUIPAR @0x3490c (124 B)**: idx = (s8)*inGameMenuSelectIdx
+(0x10ea3e, slot 0x796f0).
+- `stripItemInven(*unitIndex, idx)` (0x5f874) == 0 -> popup "KEY_STR_1987"
+  @0x76136 via 0x34c1c (0xfff333).
+- idx != 3 -> tail. idx == 3 (arma): `getWeaponItemType((s16)
+  equipItemInven[0x1a8]) != 0` -> tail; `memcpy(equipItemInven+0x13e,
+  equipItemInven+0x1a8, 0x6a)` (blx 0x1ad04); `stripItem(*unitIndex, 4)`
+  (0x5f9b8); `*(s16*)(equipItemInven+0x1a8) = -1`;
+  `wearItemWithData(*unitIndex, equipItemInven+0x13e, idx)` (0x665e0); tail.
+  (0x1a8 = 0xd4*2 = slot arma secundaria; 0x13e = primaria.)
+
+**Caso 3 USAR ITEM @0x34988 (586 B)**: t = itemTypeId;
+kind = (u8)ITEM_DATA[9*t].
+- **Pre-switch**: kind == 0x18 (scroll de retorno) -> 0x34b3e:
+  `r = canISave()` (0x34614); si `t == 0x309 (777)` y `(s16)*currentFieldMap
+  (0x110efe, slot 0x79324) == 0` -> popup "KEY_STR_1996" @0x76143 via
+  0x34d84 (0xfff333); elif r != 0 -> `checkInvenItemUse(t)` (0x4f224):
+  ok -> `useItem(*unitIndex, t, -1)` (0x63150): ok ->
+  `setInvenSameGroupTypeCooltime(t)` (0x4f294) + tail; fallo -> popup
+  "KEY_STR_1994" @0x76183; no-ok -> popup "KEY_STR_1995" @0x76190; r == 0
+  -> popup "KEY_STR_1996".
+  kind == 0x1e (30, pergaminos especiales) -> 0x349a6: con
+  `id = t + (-0x314)` (pool @0x34ab4 = 0xfffffcec, QUIRK literal): si
+  `(u16)id <= 0xb` y `(1 << id) & 0x99d` (bits 0,2,3,4,7,8,11) y
+  `canISave() == 0` -> popup "KEY_STR_1996" (no se puede usar aqui).
+  NOTA: t == 0x309/0x314..0x31f son ids de scrolls del rango alto de la
+  tabla (ITEM_NAME idx*0x2d).
+- **Comun**: `setPopupNextStepType(0)` (0x277d8) @0x349d6;
+  `u = getItemUseDataType(t) (0x630f8) - 7`; `(u8)u > 0xd` -> popup comun
+  "KEY_STR_200" @0x76177 via 0x34b34/0x34f40; si no, tabla uqi 16 entradas
+  @0x349ee (0x6e990). Sub-casos:
+  - 0/1/2 -> `setPopupNextStepType(5/6/7)` + popup
+    prefijo KEY_STR_1993 + ITEM_NAME[t] (helper 0x3503a; el sub-caso 2
+    pasa por 0x34a2e, el 0 por 0x349fc).
+  - 3 -> `getItemList(0)` (0x643b4) + `setPopupType(0x12)` + epilogo.
+  - 4 -> `checkFullInven(0x284, 1)` (0x65074) == 2 ->
+    setPopupNextStepType(4) + popup nombre; != 2 -> popup "KEY_STR_2003"
+    @0x76150.
+  - 5/9/10 -> popup comun "KEY_STR_200".
+  - 6 -> `checkUseStatInit(t)` (0x635b4) != 0 -> popup nombre; == 0 ->
+    popup comun.
+  - 7 -> si existe `i en 0..0x61` con `(s8)mySkillLevel[i] > 0` -> popup
+    nombre; todos 0 -> popup comun.
+  - 8 -> `(s8)*mainInvenMaxSize (0x123b48, slot 0x792f8) <= 0x6f` -> popup
+    nombre; si no popup "KEY_STR_1988" @0x7615d (inventario lleno).
+  - 11 -> `useItem(*unitIndex, t, -1)` + epilogo (uso directo).
+  - 12 -> `checkOpenPackageItem(rec)` (0x668ec) != 0 ->
+    setPopupNextStepType(8) + popup nombre; == 0 -> popup "KEY_STR_1989"
+    @0x7616a.
+  - 13 -> `(s8)*stashInvenMaxSize (0x11ebc2, slot 0x79828) <= 0x3f` ->
+    popup nombre; si no "KEY_STR_1988".
+  - 14 -> entra en 0x349f8 (byte compartido, realinea al camino del
+    sub-caso 0: mismo popup nombre).
+  - 15 -> directo a 0x34a2e -> popup nombre (sin setPopupNextStepType).
+
+**Caso 4 POPUP ACCION @0x34bd2 (94 B)**: `*(u8*)popupSelectIdx2
+(0x10ea56, slot 0x795c8) = 0`; `setPopupType(0xd)`;
+`st = (s8)*inGameStatus (0x10ea41, slot 0x793d4)`.
+- st == 4: `*(u8*)tmpQuickSlotType (0x10ea61, slot 0x796c8) = 3`; si
+  `(s8)mySkillLevel[(s8)*tmpSkillId (0x10ea39, slot 0x79678)] <= 0` ->
+  popup "KEY_STR_1969" @0x7619d (0xfff333); si no tail.
+- st != 4: `*(u8*)tmpQuickSlotType = getItemInvenType((s16)t)` (0x62930);
+  tail.
+
+**Caso 5 LIMPIAR QUICKSLOT @0x34c30 (98 B)**: skill = (s8)*tmpSkillId;
+scan 8 records de 0xa de `quickSlot (0x10ff9e, slot 0x795c4)`:
+match si `(st == 4 && (s8)rec[0] == 3 && (s16)rec[2] == skill)` o
+`((s8)rec[0] en {0,1} && (s16)rec[2] == (s16)t)`; al match:
+`*(s16*)(quickSlot + i*0xa + 2) = -1`; tail.
+
+**Caso 6 CONFIRMAR FORJA @0x34c92 (30 B)**: setPopupInfo(0,-1,
+"KEY_STR_1997" @0x761aa, 0xfff9d7, -1, 0x10); `*(u8*)0x10ede0 = 0`;
+`*(u8*)forgeStatus (0x10e9d1, slot 0x79558) = 1`; tail.
+
+**Caso 7 LISTA @0x34cb0 (20 B)**: `getItemList((s8)*inGameMenuSelectIdx)`;
+`setPopupType(0xb)`; tail.
+
+**Caso 8 SUBIR NIVEL DE SKILL @0x34cc4 (364 B)** (BRAVO lo llamo "reset de
+stats"; el binario muestra level-up con gasto de punto):
+lvl = (u8)mySkillLevel[s]; sd = SKILL_DATA (0xe339e, slot 0x795cc) + 0x1a*s.
+- `(s8)s != (s16)sd[0x10]` -> popup "KEY_STR_1964" @0x761b7 (0xfff333).
+- `pts = *(u32*)(*unitIndex + 0xc4)`; `pts <= 0` -> "KEY_STR_1965" @0x761c4.
+- `(s16)sd[0x12] > (s16)sd[0x0]` -> popup "Not Enough Level!" @0x75bab
+  (UNICO string en ingles, literal @0x34e18).
+- `(s16)sd[0x16] >= 0 && (s8)mySkillLevel[(s8)sd[0x14]] < (s16)sd[0x16]` ->
+  "KEY_STR_1967" @0x761d1.
+- `req = (s16)sd[0x18] > 0 && (s8)skillStylePoint[(s8)tmpSkillStyle[s]]
+  (0x10e9d4 / 0x10e9d7, slots 0x7982c/0x79830) < req` -> popup
+  "선행 스킬 스타일 포인트가 필요합..." (coreano inline @0x761de, NO
+  KEY_STR) via 0x34d84.
+- Todo ok: `*(u32*)(*unitIndex+0xc4) = pts - 1`;
+  `mySkillLevel[s] = lvl + 1`; `resetMyStat()` (0x5d174); popup exito
+  "KEY_STR_1968" @0x76215 (0xfff9d7).
+
+**Caso 13 SHOP @0x34eb0 (72 B)**: n = (u8)*shopNumber (0x11c918, slot
+0x79554); `id = (n-3 <= 1) ? t : (u16)tmpItemIdInven[(s8)*selectTmpInvenItemIdx
+(0x10ea4f, slot 0x79638)] (0x11c944)`; kind5 = (s8)ITEM_DATA[9*id+5];
+kind5 != 1 -> setPopupType(0xf) + popupSelectItemCount=1; == 1 -> popup
+"KEY_STR_1914" @0x76222 (0xfff9d7, -1, 4).
+
+**Caso 14 @0x34ef8 (82 B)**: kind6 = (s8)ITEM_DATA[9*t+6]; != 0 -> popup
+"KEY_STR_1998" @0x7623c via 0x34f40; == 0: kind5 == 1 -> popup "KEY_STR_1913"
+@0x7622f (0xfff9d7, -1, 4) via 0x34f24; kind5 != 1 -> setPopupType(0xf) +
+popupSelectItemCount = 1 + tail.
+
+**Caso 15 GUARDAR EN STASH @0x34f4a (130 B)**: sel = (s8)*inventorySelectidx
+(0x10ea3a, slot 0x79730); base = sel==1 ? stuffInven (0x122e06, slot
+0x7961c) : sel==2 ? cardInven (0x120646, slot 0x79314) : mainItemInven
+(0x123b4a, slot 0x792e8) (segun categoria 0/1/2, misma tabla que
+removeItemFromInvenUseIdx, contract_inventory §11).
+- kind6 = (s8)ITEM_DATA[9*t+6] != 0 -> popup "KEY_STR_2000" @0x76256
+  (no se puede guardar).
+- `moveItemInvenToStash(base, (s8)*selectItemIdx)` (0x65750) != 0 ->
+  `removeCopyItem(t, (s8)*selectItemIdx)` (0x62d60) -> 0x34fc8;
+  == 0 -> popup "KEY_STR_1999" @0x76249 (0xfff333). Luego
+  `resetSlotSumItemId((s16)t)` (0x28548) + tail.
+
+**Caso 16 SACAR DEL STASH @0x34fcc (54 B)**: idx = (s8)*selectStashItemIdx
+(0x10ea4d, slot 0x79778); `moveItemStashToInven(idx)` (0x6537c) != 0 ->
+`removeStashItem(idx)` (0x627d8); == 0 -> popup "KEY_STR_2001" @0x751da
+(0xfff333). Luego `resetSlotSumItemId((s16)t)` + tail.
+
+**Caso 18 CERRAR FORJA @0x34e30 (128 B)**: `memset(forgeItem (0x11cc42,
+slot 0x79834), 0, 0x6a)` (blx 0x1ad10); st = (u8)*inGameStatus:
+- st == 1: `memcpy(equipItemInven + (s8)*inGameMenuSelectIdx*0x6a,
+  forgeItem, 0x6a)`; `*(u8*)crystalEquipInven (0x10ea92, slot 0x796e4) =
+  (u8)*inGameMenuSelectIdx`.
+- st == 2: `memcpy(mainItemInven + (s8)*selectItemIdx*0x6a, forgeItem,
+  0x6a)`; `removeCopyItem((s16)*(u16*)(mainItemInven + idx*0x6a), idx)`.
+Luego `changeInGameMenu(0x16, 1)` (0x2cbb0); `*(u8*)forgeStatus = 1`; tail.
+
+**Casos 9-12, 17**: default (0x35002, sin efecto).
+
+### 16.2 Colores y convenciones
+
+- r3 de setPopupInfo = color literal (u208): 0xfff9d7 (amarillo suave,
+  popups de info/exito), 0xfff333 (rojo-amarillo, popups de error). Caso
+  8 usa un color por literal del pool en cada rama.
+- [sp] = -1 y [sp+4] = paso del popup (0xa/4/1/0x10) en todas las
+  llamadas; r0 = 0, r1 = -1 constantes.
+- Globals usadas (slots GOT): selectItem 0x10ea58, selectItemIdx 0x10ea51,
+  inGameMenuSelectIdx 0x10ea3e, inventorySelectidx 0x10ea3a,
+  selectStashItemIdx 0x10ea4d, selectTmpInvenItemIdx 0x10ea4f,
+  popupSelectIdx2 0x10ea56, popupSelectItemCount 0x10ea52,
+  unitIndex 0x11181c, heroID 0x11c5a1, mySkillLevel 0x11c37f,
+  tmpSkillId 0x10ea39, tmpSkillStyle 0x10e9d7, skillStylePoint 0x10e9d4,
+  SKILL_DATA 0xe339e, ITEM_DATA 0xeeaf0, ITEM_NAME 0xf69ad,
+  equipItemInven 0x11e872, forgeItem 0x11cc42, forgeStatus 0x10e9d1,
+  crystalEquipInven 0x10ea92, mainItemInven 0x123b4a, stuffInven 0x122e06,
+  cardInven 0x120646, mainInvenMaxSize 0x123b48, stashInvenMaxSize 0x11ebc2,
+  shopNumber 0x11c918, tmpItemIdInven 0x11c944, tmpQuickSlotType 0x10ea61,
+  inGameStatus 0x10ea41, currentFieldMap 0x110efe, quickSlot 0x10ff9e,
+  selectKeyType 0x10ede0.
+- blx 0x1ad04 = memcpy, 0x1ad10 = memset, 0x1ad34 = sprintf,
+  0x1ad40 = __stack_chk_fail.
+- Trazado completo anotado: ia-read/TRAZADO-u146-handlePressButton.asm
+  (crudo) + /tmp/hpb.txt (anotado capstone, sesion).

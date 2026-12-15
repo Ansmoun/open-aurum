@@ -4,6 +4,26 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u253 (2026-12-15, sesion 3)
+
+- handlePressButton 0x3477c..0x3507e (2424 B, dynsym #1111) CERRADO trazado
+  1:1 sin port (contract_hud §16). Dispatcher de 19 casos uhi (tabla
+  @0x347ac, jumptable de BRAVO corroborada insn-a-insn con capstone +
+  /tmp/annot.py). Casos: 0 equipar (guards two-hand, helpers 0x3500a/
+  0x3501a), 1 info, 2 desequipar (swap 0x13e/0x1a8), 3 usar item
+  (pre-switch scrolls kind 0x18/0x1e + canISave; sub-switch uqi 16 @0x349ee
+  sobre getItemUseDataType−7; helper 0x3503a = sprintf prefijo
+  KEY_STR_1993 + ITEM_NAME[t*0x2d]), 4/5 quickslot, 6 confirmar forja,
+  7 lista, 8 subir nivel de skill (gasta *(unit+0xc4), resetMyStat) —
+  BRAVO lo etiquetaba "reset de stats", el binario es level-up —, 13/14
+  shop, 15/16 stash (base main/stuff/card segun inventorySelectidx),
+  18 cerrar forja. default = setSelectedButtonType.
+- HALLAZGOS: helper 0x3503a revela ITEM_NAME (0xf69ad, slot 0x792fc),
+  tabla de nombres stride 0x2d; caso 8 compara contra SKILL_DATA + 0x1a*s
+  (0x1a = stride de skill); caso 15 usa la tabla cat 0/1/2 ->
+  mainItemInven/stuffInven/cardInven de contract_inventory §11.
+- FALTANTES 46 -> 45. Siguiente: u254 newGame/help.
+
 ## u252 (2026-12-15, sesion 3)
 
 - Lote FLUJO DE JUEGO (7 funciones LOOP PRINCIPAL, TOTAL FALTANTE 55 real -> 46):

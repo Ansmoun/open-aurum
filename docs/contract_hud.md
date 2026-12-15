@@ -212,3 +212,43 @@ GRP_DrawImageEX 0x69736(img, r1, r2 (ldm r5! {r1,r2} de obj+0x??),
 Caller ÚNICO (blsweep): paintGame2 0x22ec4 (PORTADA, boot.c región
 paint) bl @0x22f5e — justo antes del par de strb 0 sobre
 *(0xfffff558-slot)/y epílogo @0x22f40-5e.
+
+## 15. freeOpenImgs 0x60398 (52 B) + freePlayingImgs 0x60454 (56 B) — u245 (CERRADOS trazado 1:1, sin port)
+
+dynsym: freeOpenImgs #446 (0x60399, 52 B), freePlayingImgs #1958
+(0x60455, 56 B). Liberadores de los arrays de imágenes de pantalla.
+
+### 15.1 freeOpenImgs() — 0x60398..0x603cc
+
+```
+arr = *(0x79664) = 0x11c798;              /* @0x603a0-a4 */
+for (i = 0; i < 7; i++) {                  /* r6 += 4 hasta 0x1c */
+    if (arr[i] != 0) { GL_DestroyTexture 0x6cc84(arr[i]); arr[i] = 0; }
+}
+*(0x79458) = 0x10670c = 0;                 /* @0x603c0 — contador a 0 */
+```
+
+7 imágenes (0x1c/4) del array open 0x11c798 + contador *(0x10670c)=0
+(la misma global que u239 documentó como g_nFreeMemory — reutilización
+como contador de imágenes abiertas, ver QUIRK u239).
+Callers (blsweep): 2 BL — @0x228b4 y @0x228dc (initFunction 0x225b0,
+PORTADA mystat.h, rama load_type 8 / reset de juego).
+
+### 15.2 freePlayingImgs() — 0x60454..0x6048c
+
+```
+arr = *(0x792d4) = 0x11c670 gamePlayingImg;
+for (i = 0; i < 0x25; i++) {               /* r6 += 4 hasta 0x94<<1=0x128 */
+    if (arr[i] != 0) { GL_DestroyTexture(arr[i]); arr[i] = 0; }
+}
+*(0x10670c) = 0;                            /* @0x60480 mismo contador */
+```
+
+0x25 = 37 imágenes del struct gamePlayingImg (el mismo que usan los
+drawInGameMenu* via offsets 0x8c/0xb0/0xc0/0xcc/0xfc/0x18...).
+Caller ÚNICO: bl @0x606ba (dentro de la región de carga/changeMap,
+función contigua a createPlayingImgs).
+
+HIPÓTESIS de denominación (contenidos verificados, nombres por
+simetría con los arrays usados por los draw*): open = pantallas de
+menú (7), playing = en-juego (37). No corregir sin A/B.

@@ -45,7 +45,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | EMOTICONES | 6 | 3 | 0 | 1 | 0 |
 | MASCOTAS (PET) | 3 | 1 | 0 | 2 | 0 |
 | DUNGEONS ESPECIALES | 8 | 2 | 6 | 0 | 0 |
-| CARGA/GESTION IMAGENES | 5 | 3 | 2 | 0 | 0 |
+| CARGA/GESTION IMAGENES | 5 | 3 | 0 | 2 | 0 |
 | RENDER GL/GRP (middleware) | 138 | 38 | 0 | 100 | 0 |
 | PUENTE JNI/ANDROID | 50 | 2 | 0 | 48 | 0 |
 | FORMATOS/MIDDLEWARE | 31 | 7 | 0 | 24 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **76** | **320** | **167** |
+| **TOTAL** | **1492** | **622** | **74** | **322** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1111,8 +1111,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 |---|---|---|---|---|
 | 0x601d4 | 0x701d4 | `createChangePaletteImage` | PORTADA | atlas.c, rayapp.c |
 | 0x60280 | 0x70280 | `createImage` | PORTADA | boot.c, rayapp.c, selecthero.c … |
-| 0x60398 | 0x70398 | `freeOpenImgs` | FALTANTE | — |
-| 0x60454 | 0x70454 | `freePlayingImgs` | FALTANTE | — |
+| 0x60398 | 0x70398 | `freeOpenImgs` | ENTENDIDO | contract_hud §15 (u245: GL_DestroyTexture 0x6cc84 sobre 7 imgs del array 0x11c798 (slot 0x79664) + contador *(0x10670c)=0 (slot 0x79458, reutilización quirk de u239); callers initFunction 0x225b0 bl @0x228b4/@0x228dc) |
+| 0x60454 | 0x70454 | `freePlayingImgs` | ENTENDIDO | contract_hud §15 (u245: GL_DestroyTexture sobre 37 imgs de gamePlayingImg 0x11c670 (slot 0x792d4) + *(0x10670c)=0; caller ÚNICO bl @0x606ba región carga/changeMap) |
 | 0x6066c | 0x7066c | `freeTmpImgs` | PORTADA | boot.c |
 
 ### RENDER GL/GRP (middleware) — 138 funciones (portadas 38, faltantes 0, entendidas sin port 0, otras 100)

@@ -2914,3 +2914,16 @@ loadImageGameObject @0x55d4c.
 - SUBSISTEMAS: UNIDADES 1 -> 0, EFECTOS 1 -> 0, TOTAL FALTANTE 78 -> 76.
 - Siguiente: BOOT 1 (gameMenuPaint 0x420b8 — grande), CARGA/IMAGENES 2,
   DUNGEONS 6, resto QUICKSLOTS 8, TIENDA 2, SAVE 1.
+
+## u245 (2026-12-15, sesion 2)
+
+- freeOpenImgs 0x60398 (52 B) + freePlayingImgs 0x60454 (56 B)
+  ENTENDIDOS (contract_hud §15, sin port). Liberadores: GL_Destroy-
+  Texture 0x6cc84 por slot + 0 sobre arrays open 0x11c798 (7 imgs,
+  slot 0x79664) y playing 0x11c670 gamePlayingImg (37 imgs, slot
+  0x792d4); ambos ponen a 0 el contador *(0x10670c) (slot 0x79458 — la
+  global que u239 documentó como g_nFreeMemory; reutilización como
+  contador de imágenes, quirk consistente). Callers: freeOpenImgs →
+  initFunction 0x225b0 (PORTADA) bl @0x228b4/@0x228dc; freePlayingImgs
+  → bl @0x606ba (región carga/changeMap).
+- SUBSISTEMAS: CARGA/IMAGENES 2 -> 0, TOTAL FALTANTE 76 -> 74.

@@ -268,7 +268,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x46b68 | 0x56b68 | `initCriticalPrint` | PORTADA | hud.c, hud.h |
 | 0x46b80 | 0x56b80 | `initDamagePrint` | PORTADA | hud.c, hud.h |
 | 0x6b838 | 0x7b838 | `initSkillObject` | PORTADA | skill.c, skill.h |
-| 0x66ebc | 0x76ebc | `loadAttackEffectImages` | FALTANTE | — |
+| 0x66ebc | 0x76ebc | `loadAttackEffectImages` | ENTENDIDO | docs/contract_combate.md §18.4 (u168, sin port) |
 | 0x6048c | 0x7048c | `loadCombatEffectImgs` | PORTADA | objdraw.c |
 | 0x605f4 | 0x705f4 | `loadSkillIconImgs` | ENTENDIDO | docs/contract_combate.md §6.3 (u157, sin port) |
 | 0x56cd0 | 0x66cd0 | `makeSkillEffect` | PORTADA | skill.c, skill.h, main.c |
@@ -363,29 +363,29 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x4b4b4 | 0x5b4b4 | `clearAllUiEffects` | PORTADA | zone.h |
-| 0x68ed8 | 0x78ed8 | `drawBackAllEffect` | FALTANTE | — |
-| 0x679ac | 0x779ac | `drawBackScreenEffect` | FALTANTE | — |
-| 0x68e64 | 0x78e64 | `drawFrontAllEffect` | FALTANTE | — |
-| 0x67a04 | 0x77a04 | `drawFrontScreenEffect` | FALTANTE | — |
+| 0x68ed8 | 0x78ed8 | `drawBackAllEffect` | ENTENDIDO | docs/contract_combate.md §18.6 (u168, sin port) |
+| 0x679ac | 0x779ac | `drawBackScreenEffect` | ENTENDIDO | docs/contract_combate.md §18.8 (u168, sin port) |
+| 0x68e64 | 0x78e64 | `drawFrontAllEffect` | ENTENDIDO | docs/contract_combate.md §18.7 (u168, sin port) |
+| 0x67a04 | 0x77a04 | `drawFrontScreenEffect` | ENTENDIDO | docs/contract_combate.md §18.9 (u168, sin port) |
 | 0x22e6c | 0x32e6c | `drawTouchEffect` | FALTANTE | — |
 | 0x5b464 | 0x6b464 | `drawUnitEffect` | PORTADA | rayapp.c |
-| 0x66e84 | 0x76e84 | `freeAllEffectImages` | FALTANTE | — |
-| 0x67ce0 | 0x77ce0 | `freeAllParticleImages` | FALTANTE | — |
+| 0x66e84 | 0x76e84 | `freeAllEffectImages` | ENTENDIDO | docs/contract_combate.md §18.2 (u168, sin port) |
+| 0x67ce0 | 0x77ce0 | `freeAllParticleImages` | ENTENDIDO | docs/contract_combate.md §18.11 (u168, sin port) |
 | 0x66d70 | 0x76d70 | `freeEffectImage` | ENTENDIDO | docs/contract_combate.md §1.4 (u152, sin port) |
 | 0x66f60 | 0x76f60 | `freeEffectImagesByEffectType` | ENTENDIDO | docs/contract_combate.md §1.2 (u152, sin port) |
 | 0x66b58 | 0x76b58 | `getEffectTotalFrame` | ENTENDIDO | docs/contract_combate.md §8.3 (u159, sin port) |
-| 0x23b2c | 0x33b2c | `getMapParticleIndex` | FALTANTE | — |
+| 0x23b2c | 0x33b2c | `getMapParticleIndex` | ENTENDIDO | docs/contract_combate.md §18.13 (u168, sin port) |
 | 0x67924 | 0x77924 | `getScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.5 (u159, sin port) |
 | 0x66d60 | 0x76d60 | `getWeaponEffectDataIndex` | PORTADA | combat.c, combat.h |
-| 0x66ce8 | 0x76ce8 | `loadAllEffectImages` | FALTANTE | — |
-| 0x67c7c | 0x77c7c | `loadAllParticleImages` | FALTANTE | — |
+| 0x66ce8 | 0x76ce8 | `loadAllEffectImages` | ENTENDIDO | docs/contract_combate.md §18.1 (u168, sin port) |
+| 0x67c7c | 0x77c7c | `loadAllParticleImages` | ENTENDIDO | docs/contract_combate.md §18.12 (u168, sin port) |
 | 0x66be0 | 0x76be0 | `loadEffectImage` | ENTENDIDO | docs/contract_combate.md §1.3 (u152, sin port) |
-| 0x66b80 | 0x76b80 | `releaseAllEffectObjects` | FALTANTE | — |
-| 0x67c28 | 0x77c28 | `releaseAllParticleObjects` | FALTANTE | — |
+| 0x66b80 | 0x76b80 | `releaseAllEffectObjects` | ENTENDIDO | docs/contract_combate.md §18.3 (u168, sin port) |
+| 0x67c28 | 0x77c28 | `releaseAllParticleObjects` | ENTENDIDO | docs/contract_combate.md §18.10 (u168, sin port) |
 | 0x476de | 0x576de | `resetCardEffect` | PORTADA | enemyai.c |
 | 0x466a4 | 0x566a4 | `resetCutSceneAlphaEffect` | ENTENDIDO | docs/contract_combate.md §13.4 (u163, sin port) |
 | 0x47712 | 0x57712 | `setBaseWeaponEffect` | PORTADA | blade.c, combat.c, rayapp.c |
-| 0x23b1c | 0x33b1c | `setMapParticleIndex` | FALTANTE | — |
+| 0x23b1c | 0x33b1c | `setMapParticleIndex` | ENTENDIDO | docs/contract_combate.md §18.13 (u168, sin port) |
 | 0x67904 | 0x77904 | `setScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.4 (u159, sin port) |
 | 0x48124 | 0x58124 | `setShake` | PORTADA | combat.c, combat.h |
 | 0x66d50 | 0x76d50 | `setWeaponEffectDataIndex` | PORTADA | combat.c, combat.h |

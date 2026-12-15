@@ -1009,7 +1009,7 @@ buff). buffSlot = getUnitUseBuffIndex(unit, skillIdx).
   u159: la región +0xdc son los 11 structs de initUnitUseBuff (§8.7).
 
 Callers: lógica de golpe de skill (skillHit / normalHitUnit — xref
-exacto pendiente de grep al portear, §18).
+exacto pendiente de grep al portear, §19).
 
 ## 8. Clúster infra de skills/efectos/buffs — u159 (CERRADO trazado 1:1, sin port)
 
@@ -1024,9 +1024,10 @@ Cuerpos leídos del pdc y anchors verificados con capstone.
 
 | slot ELF | *slot | papel |
 |---|---|---|
-| 0x79e24 | 0x1e8a37 | m_bCallSortSkill (u8 flag; manda re-sort de skills) (u159) |
-| 0x79e28 | 0x1e8a38 | m_nCurrentSkillCount (int) (u159) |
-| 0x79e2c | 0x1e8a3c | m_pstSkill (array de ptrs a skill object) (u159) |
+| 0x79e44 | 0x1e8a37 | m_bCallSortSkill (u8 flag; manda re-sort de skills) (u159; slot CORREGIDO en u168, antes 0x79e24) |
+| 0x79e40 | 0x1e8a38 | m_nCurrentSkillCount (int) (u159; slot CORREGIDO en u168, antes 0x79e28) |
+| 0x79e3c | 0x1e8a3c | m_pstSkill (array de ptrs a skill object) (u159; slot CORREGIDO en u168, antes 0x79e2c) |
+| 0x79e38 | 0x1e8b04 | m_stSkillObject: pool de 50 records de 0x5c bytes (0x11f8/0x5c; +0 = -1 libre) (u168, verificado por doble vía: releaseAllSkillObjects 0x6b928 e initSkillObject 0x6b828) |
 | 0x79bd0 | 0xd91a8 | SKILL_OBJECT_DATA: 4 records de 8 bytes (s16 skill, s16 frame inicio skip, s16 frame excepción) (u159) |
 | 0x79bd4 | 0xd91a5 | SCREEN_EFFECT_SKILL_DATA (3 filas de 5 bytes) (u159, verificado en createSkillScreenEffect) |
 | 0x79bd8 | 0xd9196 | SCREEN_EFFECT_START_FRAME_DATA (5 bytes/fila) (u159) |
@@ -1134,7 +1135,7 @@ updateLoad @0x22c88, setNewUnitAndItem @0x4d944, updateGamePlaying
   pool; verificar con getUnitUseBuffIndex al portear.
 - initUnitAffectedBuff(unit): 4 structs @ unit + 0x1a8 + 0xc*i →
   región de buffs recibidos (setSkillAffectedBuff §7.3: +0x1a8 activo,
-  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §18.5).
+  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §19.5).
 
 ## 10. Clúster boss ready-attack + buffs: iconos, abilities y save/load — u160 (CERRADO trazado 1:1, sin port)
 
@@ -1601,11 +1602,168 @@ Recoge los drops que estén al alcance del héroe. Caller: checkAndDo
 (u8)currentComboType > 0x7f → play(0x1e, 0) (sonido de recogida).
 Retorna 1 si recogió algo, 0 si no.
 
-## 18. PENDIENTES
+## 18. Clúster infra de efectos/partículas: carga, liberación y dibujo — u168 (CERRADO trazado 1:1, sin port)
 
-1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
-   contenido (la base `add r6,pc` da 0x773EA impar para string: leer
-   rodata 0x773E8..0x77400 al portear).
+14 funciones FALTANTES → ENTENDIDO: `loadAllEffectImages` (0x66ce8),
+`freeAllEffectImages` (0x66e84), `releaseAllEffectObjects` (0x66b80),
+`loadAttackEffectImages` (0x66ebc), `getWeaponEffectDataIndex` (0x66d60),
+`drawBackAllEffect` (0x68ed8), `drawBackScreenEffect` (0x679ac),
+`drawFrontAllEffect` (0x68e64), `drawFrontScreenEffect` (0x67a04),
+`releaseAllParticleObjects` (0x67c28), `freeAllParticleImages` (0x67ce0),
+`loadAllParticleImages` (0x67c7c), `getMapParticleIndex` (0x23b2c) y
+`setMapParticleIndex` (0x23b1c). Todos los anchors resueltos con capstone y
+los *slot iniciales contrastados contra el binario (v2o = 0x780c4 +
+vaddr − 0x790c4 en el segundo LOAD).
+
+CORRECCIÓN u168 sobre u159 (§8.0): los tres slots de skill de §8.0 estaban
+desplazados +0x20 (error de anchor en u159). Verificado por doble vía
+independiente (valor inicial del slot + releaseAllSkillObjects 0x6b928 +
+initSkillObject 0x6b828): 0x79e44 → 0x1e8a37 m_bCallSortSkill,
+0x79e40 → 0x1e8a38 m_nCurrentSkillCount, 0x79e3c → 0x1e8a3c m_pstSkill,
+y slot nuevo 0x79e38 → 0x1e8b04 m_stSkillObject (pool de 50 records de
+0x5c bytes, 0x11f8/0x5c; +0 = -1 libre). Los slots 0x79e24/28/2c del
+binario contienen 0x1d64b8/0x1d64b0/0x1e89a8 (otros globals, sin relación
+con skills; 0x79e2c sí es el slot legítimo de start data de getStartDataP
+@0x6b3a4, u121 — sin conflicto).
+
+### 18.0 Slots y globals nuevos
+
+| slot ELF | *slot / var | papel |
+|---|---|---|
+| 0x79a3c | 0x1303c4 | m_cEffectImage: array de 398 ptrs a textura de efecto (0xc7<<1 = 0x18e entradas) |
+| 0x79448 | 0xc2826 | COMBO_EFFECT_TYPE: 41 s16 (0x52/2), índice de tipo de combo → fila |
+| 0x79da0 | 0x1303c0 | m_nWeaponEffectDataIndex (int) |
+| 0x79d8c | 0x130a84 | m_stEffectObject: pool de 32 records de 0x2c bytes (0xb0<<3 = 0x580) |
+| 0x79d98 | 0x1309fe | m_bCallSortEffect (u8) |
+| 0x79db4 | 0x1269ac | m_cParticleEffectImage: array de 37 ptrs a textura de partícula |
+| 0x79db8 | 0x126aa8 | m_stParticleObject: pool de 24 records de 0x660 bytes |
+| 0x79dbc | 0x126a48 | m_pstParticle: array de 24 ptrs a partícula activa |
+| 0x79dc0 | 0x126a44 | m_nCurrentParticleObjectCount (int) |
+| 0x79dc4 | 0x126a40 | m_bCallSortParticleEffect (u8) |
+| 0x79458 | 0x10670c | g_nFreeMemory (int) |
+| 0x79464 | 0x10e970 | m_nMapParticleIndex (int; var BSS inicializada en carga) |
+| 0x791f8 | 0x1ec190 | SCRWIDTH (ptr var) |
+| 0x79200 | 0x1ec18c | SCRHEIGHT (ptr var) |
+
+### 18.1 loadAllEffectImages() — ELF 0x66ce8 / G 0x76ce8
+
+Carga las 398 imágenes de efecto. Stack guard slot 0x792f4; buffer local de
+0x40 bytes; loop i = 0..0x18d (bound 0xc7<<1 = 0x18e): si
+m_cEffectImage[i] (0x1303c4, slot 0x79a3c) == 0 → sprintf(buf,
+"res/img/effect/effect_%d.png", i) y createImage(&m_cEffectImage[i], buf).
+RESUELVE el pendiente 1 del antiguo §18 (hoy §19.1): la dirección 0x773ea
+es exacta y par (rodata verificada byte a byte: 0x773ea =
+"res/img/effect/effect_%d.png"; 0x77407 =
+"res/img/particle/particle_%d.png").
+
+### 18.2 freeAllEffectImages() — ELF 0x66e84 / G 0x76e84
+
+Caller: updateLoad @0x22c7e. Loop sobre las 398 entradas de m_cEffectImage
+(0x1303c4, slot 0x79a3c; bound 0xc7<<3 = 0x638 con paso 4): si [ptr] != 0 →
+GL_DestroyTexture(ptr) y [ptr] = 0. Al final g_nFreeMemory (0x10670c, slot
+0x79458) = 0.
+
+### 18.3 releaseAllEffectObjects() — ELF 0x66b80 / G 0x76b80
+
+Caller: clearAllUiEffects @0x4b4c6 (que llama a continuación a
+releaseAllSkillObjects 0x6b928, PORTADA en skill.c). Resetea el pool
+m_stEffectObject (0x130a84, slot 0x79d8c): 32 records de 0x2c bytes (bound
+0xb0<<3 = 0x580), campo +8 = -1 (libre) en cada record; m_pstEffect[i] = 0
+para los 32 (0x130a04, slot 0x79d90); m_nCurrentEffectCount (0x130a00, slot
+0x79d94) = 0; m_bCallSortEffect (0x1309fe, slot 0x79d98) = 0. Espejo exacto
+de releaseAllSkillObjects (m_stSkillObject 0x1e8b04, 50 records de 0x5c;
++0 = -1 libre).
+
+### 18.4 loadAttackEffectImages() — ELF 0x66ebc / G 0x76ebc
+
+Caller: getCurrentWeaponType @0x5b41a (PORTADA, §14). Carga el grupo de
+imágenes del efecto del arma actual: idx = getWeaponEffectDataIndex()
+(m_nWeaponEffectDataIndex 0x1303c0, slot 0x79da0); fila =
+COMBO_EFFECT_TYPE[idx] (0xc2826, slot 0x79448, s16 stride 2, 41 entradas);
+grupo = m_anEffectImageGroupData + fila*0x20 (0xb5dd4, slot 0x79d9c; 8 u32
+por grupo); para cada id del grupo con m_cEffectImage[id] == 0 (0x1303c4,
+slot 0x79a3c) → sprintf con el mismo fmt @0x773ea y createImage.
+
+### 18.5 getWeaponEffectDataIndex() — ELF 0x66d60 / G 0x76d60
+
+Getter puro: return m_nWeaponEffectDataIndex (0x1303c0, slot 0x79da0).
+Anchor: ldr @0x66d60 (lit @0x66d6c = 0x1303a), add @0x66d62 → slot 0x79da0
+(verificado: *0x79da0 = 0x1303c0). NOTA: el prólogo real está en 0x66d60
+(pdc lista 0x66d64 por el patrón ldr/add/ldr); SUBSISTEMAS ya lo registra
+como PORTADA (combat.c). Callers: freeEffectImage @0x66d7a,
+loadAttackEffectImages @0x66eca.
+
+### 18.6 drawBackAllEffect() — ELF 0x68ed8 / G 0x78ed8
+
+Caller: drawMap @0x23c40. 1) Llama drawBackScreenEffect() (§18.8). 2) Bucle
+de efectos: i = 0..m_nCurrentEffectCount (0x130a00, slot 0x79d94): e =
+m_pstEffect[i] (0x130a04, slot 0x79d90); si e != 0 y *(u8)(e+4) == 0 (capa
+trasera) y *(s32)(e+0x24) >= 0 (frame activo) → fcn.0006776c(e) (draw de un
+effect object; cabecera 0x6776c: r4 = r0, lee [r0] y [r0+5], con lo que el
+arg es el puntero al objeto). 3) Bucle de partículas: j = 0..
+m_nCurrentParticleObjectCount (0x126a44, slot 0x79dc0): p = m_pstParticle[j]
+(0x126a48, slot 0x79dbc); si p != 0 y *(u8)(p+8) == 0 → drawParticleObject(p)
+(0x68d74; cabecera: r6 = r0, lee [r0+4] tipo). QUIRK: en el bucle de
+partículas, p == 0 corta el bucle (break), no salta el elemento (m_pstParticle
+se asume compacto); el bucle de efectos sí salta (continue).
+
+### 18.7 drawFrontAllEffect() — ELF 0x68e64 / G 0x78e64
+
+Caller: drawMap @0x23d96. Espejo de §18.6 con capa frontal: efecto con
+*(u8)(e+4) != 0 y partícula con *(u8)(p+8) != 0. Mismos globals y slots
+(0x79d94/0x79d90/0x79dc0/0x79dbc), mismo quirk de break con p == 0.
+
+### 18.8 drawBackScreenEffect() — ELF 0x679ac / G 0x779ac
+
+Caller: drawBackAllEffect @0x68edc. GRP_Get16bitColor(); st = m_stScreenEffect
+(0x1303a8, slot 0x79db0); si *(s32)st >= 0 y *(u8)(st+4) == 0 (capa trasera):
+GRP_SetColor(*(st+8)); GRP_SetAlpha(*(st+0xc)); GRP_FillBox(0, 0, SCRWIDTH
+(0x1ec190, slot 0x791f8), SCRHEIGHT (0x1ec18c, slot 0x79200), 0, 0) — en esta
+rama la capa vale 0 y el compilador pasa esa capa (r5 = 0) en los 4 args
+sueltos, con lo que el rect efectivo es (0,0,W,H) tinte a pantalla completa;
+GRP_Set16bitColor(color guardado) al salir.
+
+### 18.9 drawFrontScreenEffect() — ELF 0x67a04 / G 0x77a04
+
+Caller: paintGame2 @0x22f2e. Idéntico a §18.8 pero con gate *(u8)(st+4) != 0
+(capas frontales; aquí r1 = 0 explícito en vez de reusar la capa). Mismo slot
+0x79db0 y SCRWIDTH/SCRHEIGHT vía 0x791f8/0x79200.
+
+### 18.10 releaseAllParticleObjects() — ELF 0x67c28 / G 0x77c28
+
+Resetea el pool de partículas: m_stParticleObject (0x126aa8, slot 0x79db8):
+24 records de 0x660 bytes (bound lit 0x990c desde base+0xc;
+(0x990c − 0xc) / 0x660 = 24), campo +0 = -1 (libre) y byte +0xc = 0 en cada
+record; m_pstParticle[i] = 0 (0x126a48, slot 0x79dbc);
+m_nCurrentParticleObjectCount (0x126a44, slot 0x79dc0) = 0;
+m_bCallSortParticleEffect (0x126a40, slot 0x79dc4) = 0.
+
+### 18.11 freeAllParticleImages() — ELF 0x67ce0 / G 0x77ce0
+
+Loop sobre las 37 entradas (0x94/4) de m_cParticleEffectImage (0x1269ac,
+slot 0x79db4): si [ptr] != 0 → GL_DestroyTexture(ptr) y [ptr] = 0. Al final
+g_nFreeMemory (0x10670c, slot 0x79458) = 0.
+
+### 18.12 loadAllParticleImages() — ELF 0x67c7c / G 0x77c7c
+
+Caller: loadBaseImg @0x60314. Stack guard 0x792f4; buffer local de 0x40
+bytes; loop i = 0..0x24 (37): si m_cParticleEffectImage[i] (0x1269ac, slot
+0x79db4) == 0 → sprintf(buf, "res/img/particle/particle_%d.png" @0x77407, i)
+y createImage(&m_cParticleEffectImage[i], buf).
+
+### 18.13 getMapParticleIndex() / setMapParticleIndex(v) — ELF 0x23b2c / 0x23b1c (G 0x33b2c / 0x33b1c)
+
+Par getter/setter trivial de m_nMapParticleIndex (var BSS 0x10e970 vía slot
+0x79464; verificado *0x79464 = 0x10e970). Callers: get ← loadMap @0x25b8e;
+set ← initFunction @0x2274e y loadMap @0x25ba0/0x25bd6 (con -1 y valores del
+mapa). HIPÓTESIS de rol: índice que selecciona el tipo de partícula ambiental
+del mapa actual, coherente con los callers en loadMap — verificar al portear.
+
+## 19. PENDIENTES
+
+1. fmt de loadEffectImage @0x773EA: RESUELTO en u168 (§18.1) — rodata
+   verificada: 0x773ea = "res/img/effect/effect_%d.png" (dirección exacta
+   y par) y 0x77407 = "res/img/particle/particle_%d.png".
 2. Roles exactos de arg5/arg6/arg7 de drawLaser (puntos de anclaje vs
    colores) — A/B visual contra el APK según contract_jni.md.
 3. xrefs de callers de las 5 funciones draw* (grep en pdc al portear).
@@ -1616,23 +1774,29 @@ Retorna 1 si recogió algo, 0 si no.
    región +0x160) — verificar contra el port con getUnitUseBuffIndex.
    RESUELTO en u159: offsets de buff structs (+0xdc, +0x160, +0x1a8
    con layout activo/timer/total) confirmados por initBuffStruct.
-7. u160: HIPÓTESIS §10.2/§10.5 (unit+0x1c/+0x20 = HP actual/máxima en
+6. u160: HIPÓTESIS §10.2/§10.5 (unit+0x1c/+0x20 = HP actual/máxima en
    el gate del 40%) y §10.6 (arg 0x12*índice = sub-frame del
    spritesheet) — A/B visual contra el APK.
-8. u161: layout de SKILL_HIT_DATA (§7.4 +6/+8/+a/+c/+e vs §11.1
+7. u161: layout de SKILL_HIT_DATA (§7.4 +6/+8/+a/+c/+e vs §11.1
    +0/+2/+4/+6/+8) y si el total de setSummonAffectedBuff es arg2 o
    getBladeSkill(4) — re-verificar con capstone al portear.
-9. u162: doble pasada de clearUnitPosition (§12.2) y arg1 sin uso de
+8. u162: doble pasada de clearUnitPosition (§12.2) y arg1 sin uso de
    destroyMonster (§12.5) — re-verificar con capstone al portear.
-10. u163: condición de fin de updateShake (§13.1), orden de args de
+9. u163: condición de fin de updateShake (§13.1), orden de args de
     drawUnit en drawAlphaUnit (§13.3) y slots de §13.4 — verificar con
     capstone al portear.
-11. u164: ramas finas de combinación de estilos en getCurrentWeaponType
+10. u164: ramas finas de combinación de estilos en getCurrentWeaponType
     (§14.2 paso 2) y significado de 0x1081 en hitTargetByLauncher —
     re-verificar con capstone / A/B al portear.
-12. u165: jumptable de initEventBoss (¿áreas distintas por boss?,
+11. u165: jumptable de initEventBoss (¿áreas distintas por boss?,
     §15.1) y lógica fina de retorno de checkPositionMoveBoss (§15.2) —
     re-verificar con capstone al portear.
-13. u166: conflicto de nombre en *slot 0x11c444 (bossSkillNum §10.1 vs
+12. u166: conflicto de nombre en *slot 0x11c444 (bossSkillNum §10.1 vs
     myGEM §16.0) y *slot exactos de currentMainInvenSize/mainItemInven
     — resolver con relocations al portear.
+13. u168: trazar `fcn.0006776c` (0x6776c) y `drawParticleObject` (0x68d74),
+    dependencias directas de §18.6/§18.7 (cabeceras leídas: arg = puntero al
+    objeto; resto del cuerpo sin trazar) — dibujarlos antes de portear el
+    clúster de efectos.
+14. u168: significado de la capa (u8 +4 en effect object, u8 +8 en partícula)
+    y rol de m_nMapParticleIndex (§18.13) — A/B visual contra el APK.

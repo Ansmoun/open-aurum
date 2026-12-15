@@ -2711,3 +2711,24 @@ MINIMAPA — para el COORD). La línea vieja "Pendiente del carril:
 GRP_DrawImageEX" de §20 queda CERRADA por §34. El carril queda SIN
 funciones sin trazar en sus cadenas de dibujo y SIN hipótesis
 abiertas: puerta del documento-maestro reforzada para el PIPELINE.
+
+### 35.9 Re-verificación del dispatcher y de GRP_DrawImageEX (U-F0.40, post-CORRECCIÓN §35.4)
+
+Con la semántica del flag corregida, re-verify sobre el binario:
+
+- **drawEffectObject 0x6776c, switch de mode @0x677f4**: r2 =
+  entry[+0x10]; mode==0 → flag=1 ([sp+8], default 0x677f2) +
+  argA=0 (`movs r1,#0` @0x67800); mode==2 → flag=0 ([sp+8]=0
+  @0x67806) + argA=7 (`movs r1,#7` @0x67808); otro → flag=0
+  (@0x677fc-0x677fe) + argA=0. **Tabla §20.4/§21.2.4 CONFIRMADA
+  1:1**: mode 0 → (0,1), mode 2 → (7,0), otro → (0,0). Con §35.4:
+  mode 0 = ADITIVO por flag; mode 2 = ADITIVO por argA=7; otro =
+  normal invisible (α=0). Coherente — los efectos del juego se
+  dibujan ADITIVOS por cualquiera de los dos modos.
+- **GRP_DrawImageEX 0x69736 (§21.2.1/§21.2.2 CONFIRMADAS)**:
+  img==0 → `GRP_SetScale(img=0)` 0x69240 + `GRP_SetAlpha(0xff)`
+  0x69230 + `GRP_SetFlipType(0)` 0x692a0 + return (reset triple);
+  si no → argA = word de stack (ldm @0x6973c), flag = BYTE
+  (ldrb @0x6973e) → `subs/sbcs` (flag≠0) → GL_DrawImageEX
+  0x6de50 con (argA, flag) en [sp]/[sp+4] — casa 1:1 con la firma
+  de §34.2.

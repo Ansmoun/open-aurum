@@ -4,6 +4,45 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+- u247 MENÚS DE MAZMORRA COMPLETOS (5 funciones): drawPowerDungeonMenu
+  0x403c4 + drawSetDungeonMenu 0x40254 + powerDungeonMenuTouch 0x4000c +
+  setDungeonMenuTouch 0x400e0 + saveUseFreePowerDungeon 0x49fd8 —
+  contract_map §7.16 (§7.16.1-5) NUEVO. SUBSISTEMAS: DUNGEONS 5 -> 0,
+  TOTAL FALTANTE 73 -> 68. Trazado capstone propio + pseudocódigo del
+  admin (95336-95868) para resolver strings (QUIRK propio: la aritmética
+  pc+literal dio .text por acarreo perdido; corregido 0x7669F
+  "KEY_STR_61" y verificado con cstr). Hallazgos: (1) los dos touch son
+  GEMELOS byte-a-byte (solo literales de pool distintos) — botón OK
+  rect (CX-0x64, CY+0x4b, 0xc8, 0x23) via closePointToRect 0x22fac →
+  setPopupInfo 0x2b334(0,-1,"KEY_STR_61/62/63",0x13FA51,-1,4) según
+  *(s8)0x10ea3d (GOT 0x796fc) / *(s8)0x10ea3c (GOT 0x79738) — ldrsb,
+  QUIRK signo; botón cerrar rect (*(0x1ec190)-0x1f, 0, 0x1f, 0x1f) con
+  y=0 RECICLADA del r7 del primer test fallido (quirk ASM) →
+  setGamePlayStatus 0x22850(2), 0x4a8c4(1) (Ghidra: setGameStatusGamePlaying;
+  u246: closeUI — alias anotado), play 0x58a20(0x1b,0); (2)
+  readyTouchPress 0x22d60 (20 B): flag de pulsación (*(u8)(*(0x7932c) +
+  0x10) != 0) → 1/0 con truco subs/sbcs, slot 0x7932c -> 0x1066d0; (3)
+  setPopupInfo 0x2b334 (104 B): base *(0x795d4) = 0x10edd8, strcpy con
+  límites 0x80/0x200 (PLT strlen 0x1acf8 / strcpy 0x1ad28), campos
+  +0x84/+0x88/+0x288, cierre setGameStatusGameMenu 0x29e14(stack1); (4)
+  los draw comparten esqueleto (drawDarkBackground 0x401b4, caja
+  0x61670(CX-0x8c,CY-0x78,0x118,0xf0), 2 líneas sprintf sobre tmpBuffer
+  *(0x7922c)=0x10675c: getLocalizedString("KEY_STR_60"@0x766da) +
+  (s8)0x10ea3d, y "%s: %d"@0x75e46 + getLocalizedString(0xf69ad+0x8a57 =
+  0xff404 "KEY_STR_1540", offset FIJO sobre tabla ITEM_NAME 0xf69ad) +
+  (s8)0x10ea3c, getLocalizedString 0x1cc74 dynsym) y difieren en
+  título/cuerpo/pie (2046/2047/2048 vs 242/58/59) y width 0xf0/0xc8;
+  (5) saveUseFreePowerDungeon (48 B): getCurrentTime 0x47d28 con
+  resultado NO usado (quirk compartido con u117), copia 12 B de
+  questData 0x110dae (GOT 0x7949c) a m_stFreeTicket 0x11bbb0 (GOT
+  0x799e4 — struct {anio,mes,dia,flag} persistida en joypadData, u117),
+  flag=0, saveJoypad2File 0x49d3c → el ticket gratis de power-dungeon
+  queda sellado USADO con la fecha que questData traiga y persistido al
+  instante; escritor de esa fecha = HIPÓTESIS (checkNewFreePowerDungeon
+  0x49f5c / checkFreePowerDungeon 0x49fbc, PORTADAS, no re-trazadas).
+  Callers blsweep: los 4 de menú y saveUse tienen ÚNICO caller
+  gameMenuPaint 0x420b8 (bl @0x42f94/@0x430ae/@0x4309e/@0x42f84/
+  @0x42fc6+@0x430e2). Suite 127/127 verde; make all 0 warnings.
 - u198 updateAllParticleObject 0x67d14 (0x67d14..0x68d68) — PAPERDOLL §8.7
   CERRADO 1:1 (docs/contract_paperdoll.md §8.7 final; evidencia cruda
   ia-read/TRAZADO-u198-updateAllParticleObject-casos.md). Hallazgos: (1)

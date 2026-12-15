@@ -44,7 +44,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | TEXTO/FUENTE | 17 | 9 | 0 | 7 | 0 |
 | EMOTICONES | 6 | 3 | 0 | 1 | 0 |
 | MASCOTAS (PET) | 3 | 1 | 0 | 2 | 0 |
-| DUNGEONS ESPECIALES | 8 | 2 | 5 | 1 | 0 |
+| DUNGEONS ESPECIALES | 8 | 2 | 0 | 6 | 0 |
 | CARGA/GESTION IMAGENES | 5 | 3 | 0 | 2 | 0 |
 | RENDER GL/GRP (middleware) | 138 | 38 | 0 | 100 | 0 |
 | PUENTE JNI/ANDROID | 50 | 2 | 0 | 48 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **73** | **323** | **167** |
+| **TOTAL** | **1492** | **622** | **68** | **329** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1092,18 +1092,18 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5b87c | 0x6b87c | `initAllPet` | PORTADA | combat.c, combat.h, main.c |
 | 0x5ba94 | 0x6ba94 | `updateAllPet` | ENTENDIDO | contract_pets §1 (u243: loop sobre N pets del array *(0x796d8) = 0x11c941 (stride 0x18, límite base+0x18); si pet!=0: *(u16*)(pet+0xac) += 1 (u16 wrap); si > 0x752f?? NO — el umbral r4 = *(pool 0x796d0) = literal 0x752f cargado del pool @0x5bac8 como VALOR 0x752f?? ver §1: pool word 0x752f es el string "KEY_STR_2938"... trazado §1 manda) |
 
-### DUNGEONS ESPECIALES — 8 funciones (portadas 2, faltantes 6, entendidas sin port 0)
+### DUNGEONS ESPECIALES — 8 funciones (portadas 2, faltantes 0, entendidas sin port 6)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x49fbc | 0x59fbc | `checkFreePowerDungeon` | PORTADA | ingamemenu.h |
 | 0x49f5c | 0x59f5c | `checkNewFreePowerDungeon` | PORTADA | zone.h |
-| 0x403c4 | 0x503c4 | `drawPowerDungeonMenu` | FALTANTE | — |
-| 0x40254 | 0x50254 | `drawSetDungeonMenu` | FALTANTE | — |
+| 0x403c4 | 0x503c4 | `drawPowerDungeonMenu` | ENTENDIDO | contract_map §7.16.4 (u247: gemelo de drawSetDungeonMenu; título "KEY_STR_242"@0x766f2, cuerpo "KEY_STR_58"@0x766fe, pie "KEY_STR_59"@0x76709, drawGameUIWidthBox width 0xc8; mismas 2 líneas sprintf con *(s8)0x10ea3d/0x10ea3c sobre tmpBuffer 0x10675c; caller gameMenuPaint bl @0x42f84) |
+| 0x40254 | 0x50254 | `drawSetDungeonMenu` | ENTENDIDO | contract_map §7.16.3 (u247: drawDarkBackground 0x401b4, caja 0x61670(CX-0x8c,CY-0x78,0x118,0xf0), título "KEY_STR_2046"@0x766c0, cuerpo "KEY_STR_2047"@0x766cd, sprintf KEY_STR_60 + *(s8)0x10ea3d y "%s: %d"+KEY_STR_1540 0xff404 + *(s8)0x10ea3c sobre tmpBuffer 0x10675c, pie "KEY_STR_2048"@0x766e5, drawCancelButton; caller gameMenuPaint bl @0x4309e) |
 | 0x261dc | 0x361dc | `freePigDungeonInfo` | ENTENDIDO | contract_map §7.10 (u246: restaura mapId *(u16)0x110efc = *(u16)0x10fdb8, pos héroe +0x92/+0x94 desde 0x10fdb6/0x10fdb4, setUnitStatus 0x58df0, pigMapStatus 0x110a16 = 0, questData 0x110dae[0x14a] = 0, lastAskedQuest 0x110af4 = 0xa5, removeQuestReceiveData 0x46ca4(0), endEvenPlayTime 0x261c8 (OMITIDA red), setGameStatusGameMenu 0x29e14(0), setGamePlayStatus 0x22850(2), closeUI 0x4a8c4(0); callers gameMenuPaint bl @0x42180 + bl @0x43274) |
-| 0x4000c | 0x5000c | `powerDungeonMenuTouch` | FALTANTE | — |
-| 0x49fd8 | 0x59fd8 | `saveUseFreePowerDungeon` | FALTANTE | — |
-| 0x400e0 | 0x500e0 | `setDungeonMenuTouch` | FALTANTE | — |
+| 0x4000c | 0x5000c | `powerDungeonMenuTouch` | ENTENDIDO | contract_map §7.16.1 (u247: readyTouchPress 0x22d60 gate; OK rect (CX-0x64,CY+0x4b,0xc8,0x23) via closePointToRect 0x22fac → setPopupInfo 0x2b334(0,-1,"KEY_STR_61/62/63",0x13FA51,-1,4) según *(s8)0x10ea3d/0x10ea3c; cerrar rect (*(0x1ec190)-0x1f,0,0x1f,0x1f) → setGamePlayStatus 0x22850(2), 0x4a8c4(1), play 0x58a20(0x1b,0); caller gameMenuPaint bl @0x42f94) |
+| 0x49fd8 | 0x59fd8 | `saveUseFreePowerDungeon` | ENTENDIDO | contract_map §7.16.5 (u247: getCurrentTime 0x47d28 resultado NO usado (quirk u117); copia 12 B questData 0x110dae (GOT 0x7949c) → m_stFreeTicket 0x11bbb0 (GOT 0x799e4) [0..2], flag [3]=0, saveJoypad2File 0x49d3c; callers gameMenuPaint bl @0x42fc6 + bl @0x430e2) |
+| 0x400e0 | 0x500e0 | `setDungeonMenuTouch` | ENTENDIDO | contract_map §7.16.2 (u247: GEMELA byte-a-byte de powerDungeonMenuTouch, mismos slots/strings/cierre, solo literales de pool distintos; caller gameMenuPaint bl @0x430ae) |
 
 ### CARGA/GESTION IMAGENES — 5 funciones (portadas 3, faltantes 2, entendidas sin port 0)
 

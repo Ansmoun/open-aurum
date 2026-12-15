@@ -937,3 +937,144 @@ pigMapStatus = 0, questData[0x14a] = 0, lastAskedQuest = 0xa5,
 removeQuestReceiveData + a 0xa5?? — OJO: aquí lastAskedQuest = 0xa5 y
 removeQuestReceiveData(0) (en el pueblo era = 0xa5 + remove(0xa5));
 diferencia anotada.
+
+## 7.16 MENÚS DE MAZMORRA (Power/Set) + saveUseFreePowerDungeon — u247 (CERRADO trazado 1:1, sin port)
+
+Cinco funciones FALTANTES de DUNGEONS ESPECIALES trazadas (2026-12-15
+sesión 2). Anchor GOT 0x79eb4 en todas. Fuente: trazado capstone propio
+(trace.py/blsweep.py) + pseudocódigo del admin (pseudocode_pdc.txt
+95336-95868) para resolver literales de string (mi primera aritmética
+pc+lit dio direcciones de .text por acarreo perdido: 0x4005e+0x36641 =
+0x7669F "KEY_STR_61", NO 0x3C69F — corrección verificada leyendo cstr).
+
+### 7.16.1 powerDungeonMenuTouch 0x4000c (212 B, 0x4000c..0x400e0)
+
+Caller ÚNICO: gameMenuPaint bl @0x42f94 (blsweep).
+
+```
+getTouchEvent 0x22e24 → r5 (struct touch {x,y} @+0/+4)
+readyTouchPress 0x22d60 → r6:
+    r3 = *(GOT 0x7932c) = 0x1066d0 (struct touch/cursor);
+    return (*(u8)(0x1066d0+0x10) != 0) ? 1 : 0   (subs/sbcs @0x22d68-6c)
+if (r6 != 0) return;                       @0x4001e-20 (pulsación en curso)
+// Botón OK: rect (CX-0x64, CY+0x4b, 0xc8, 0x23)
+r0 = touch.x; r1 = touch.y;
+r2 = *(u32*)(*(GOT 0x79210)) - 0x64;       // *(0x1ec188) CX  @0x4002c-30
+r3 = *(u32*)(*(GOT 0x79214)) + 0x4b;       // *(0x1ec184) CY  @0x40032-3a
+sp[0] = 0xc8; sp[4] = 0x23;
+closePointToRect 0x22fac(x, y, CX-0x64, CY+0x4b, 0xc8, 0x23) @0x4003e
+r7 = ret;
+if (r7 != 0) {                             @0x40042-44
+    // popup de texto según el origen del menú (ldrsb — QUIRK signo)
+    if (*(s8)0x10ea3d > 0)      key = "KEY_STR_61" @0x7669f;  (GOT 0x796fc)
+    else if (*(s8)0x10ea3c > 0) key = "KEY_STR_62" @0x766aa;  (GOT 0x79738)
+    else                        key = "KEY_STR_63" @0x766b5;
+    sp[0] = -1 (rsbs 1); sp[4] = 4;
+    setPopupInfo 0x2b334(0, -1, key, 0x13FA51, -1, 4)   @0x4007a
+} else {                                   @0x40086
+    // Botón cerrar: rect (SCRW-0x1f, 0, 0x1f, 0x1f) — esquina sup. dcha
+    ldm r5!, {r0, r1};                     // touch.x, touch.y
+    r2 = *(u32*)(*(GOT 0x791f8)) - 0x1f;   // *(0x1ec190) @0x4008a-94
+    sp[0] = 0x1f; sp[4] = 0x1f; r3 = r7 (== 0 aquí — QUIRK: y del rect
+    = 0 reciclada del fallo del primer closePointToRect, no touch.y);
+    closePointToRect(x, y, *(0x1ec190)-0x1f, 0, 0x1f, 0x1f) @0x40098
+    if (ret != 0) {                        @0x4009c-9e
+        setGamePlayStatus 0x22850(2);      @0x400a2
+        setGameStatusGamePlaying 0x4a8c4(1);  @0x400a8 (Ghidra lo llama
+            así; u246 lo catalogó closeUI — MISMA 0x4a8c4, alias anotado)
+        play 0x58a20(0x1b, r7=0);          @0x400b0
+    }
+}
+```
+
+setPopupInfo 0x2b334 (104 B, trazado completo): base = *(GOT 0x795d4) =
+0x10edd8 (struct popup en bss); *(base) = arg1 (-1); si arg0 != 0 y
+strlen(arg0) <= 0x80 → strcpy(base+4, arg0) [PLT strlen 0x1acf8, strcpy
+0x1ad28]; *(base+0x84) = arg3 (0x13FA51 — puntero/flag de contexto,
+fuera de PT_LOAD leído en runtime); si arg2 != 0 y strlen <= 0x200 →
+strcpy(base+0x88, arg2); *(u16)(base+0x288) = (u16)sp[0]; cierra con
+setGameStatusGameMenu 0x29e14(sp[1]). Aquí arg0 = 0 (r6 = 0 de
+readyTouchPress reciclado) → sin primer string. Los "KEY_STR_6x" son
+claves de localización: HIPÓTESIS (no verificada con datos) que
+0x10ea3d/0x10ea3c son flags de qué entrada del menú in-game abrió este
+popup (nombradas inGameMenuSelectIdx2/Idx3 por Ghidra).
+
+### 7.16.2 setDungeonMenuTouch 0x400e0 (212 B, 0x400e0..0x401b4)
+
+GEMELA de powerDungeonMenuTouch: mismo anchor 0x79eb4 (pool 0x39dc0),
+mismas globals, mismos strings 0x7669f/0x766aa/0x766b5, mismo cierre
+(setGamePlayStatus(2), 0x4a8c4(1), play(0x1b,0)). Difieren SOLO en los
+literales de pool (0x3656d/0x36564/0x3655b vs 0x36641/0x36638/0x3662f,
+mismo destino por distinto pc base). Caller ÚNICO: gameMenuPaint
+bl @0x430ae. Duplicación código-compilada (no factorizada), anotada.
+
+### 7.16.3 drawSetDungeonMenu 0x40254 (368 B, 0x40254..0x403c4)
+
+Caller ÚNICO: gameMenuPaint bl @0x4309e. Trazado propio 0x40254..0x40330
+verificado instrucción a instrucción; cola (0x40330..0x403c4) contrastada
+con pseudocódigo 95595-95724.
+
+```
+drawDarkBackground 0x401b4();                     (dynsym, 160 B)
+CX = *(u32*)(*(GOT 0x79210)) = *(0x1ec188); CY = *(0x1ec184); @0x40264-76
+drawGameUIBox 0x61670(CX-0x8c, CY-0x78, 0x118, 0xf0, 0, 0);  @0x40282
+GRP_SetColor 0x69228(0xded7de);                   @0x40288
+GL_SetFontType 0x6c278(3);
+GL_DrawString 0x6c414("KEY_STR_2046"@0x766c0, 0, CY-0x6e, 1); @0x4029e
+GL_SetFontType(1);
+drawSimpleText 0x622ac("KEY_STR_2047"@0x766cd, CX-0x6e, CY-0x50, 0xdc, 0, 2);
+GRP_SetColor(0xaaaaaa); GL_SetFontType(2);
+GRP_DrawBox 0x69468(CX-0x6e, CY+0xf, 0xdc, 0x32, 0, 2);
+GRP_SetColor(0xc9ab76);
+fmt = getLocalizedString 0x1cc74("KEY_STR_60"@0x766da);      (dynsym 312 B)
+tmp = *(GOT 0x7922c) = 0x10675c (tmpBuffer);
+sprintf blx 0x1ad34(tmp, fmt, (s8)*0x10ea3d);     ldrsb — QUIRK signo
+GL_DrawString(tmp, 0, CY+0x14, 1);                @0x40314
+getLocalizedString(*(GOT 0x792fc) + 0x8a57);      // 0xf69ad+0x8a57 =
+    0xff404 "KEY_STR_1540" (offset FIJO sobre tabla ITEM_NAME 0xf69ad)
+sprintf blx 0x1ad34(tmp, "%s: %d"@0x75e46, esa, (s8)*0x10ea3c);
+GL_DrawString(tmp, 0, CY+0x28, 1);
+drawGameUIWidthBox 0x61964(CX, CY+0x4b, 0xf0, 1, sp[0]=0xf);
+GRP_SetColor(0xded7de); GL_SetFontType(3);
+GL_DrawString("KEY_STR_2048"@0x766e5, 0, CY+0x50, 1);
+GL_SetFontType(2); drawCancelButton 0x60bdc();
+```
+
+### 7.16.4 drawPowerDungeonMenu 0x403c4 (368 B, 0x403c4..0x40534)
+
+Caller ÚNICO: gameMenuPaint bl @0x42f84. Mismo esqueleto que
+drawSetDungeonMenu; diferencias verificadas (pseudocódigo 95730-95864 +
+strings leídos): título "KEY_STR_242"@0x766f2 (no 2046); cuerpo
+"KEY_STR_58"@0x766fe (no 2047); drawGameUIWidthBox width 0xc8 (no 0xf0);
+pie "KEY_STR_59"@0x76709 (no 2048). Idéntico: cajas, colores, ambas
+líneas sprintf (KEY_STR_60 + *(s8)0x10ea3d, "%s: %d" + KEY_STR_1540 +
+*(s8)0x10ea3c), drawCancelButton.
+
+### 7.16.5 saveUseFreePowerDungeon 0x49fd8 (48 B, 0x49fd8..0x4a008)
+
+Callers (blsweep): gameMenuPaint bl @0x42fc6 + bl @0x430e2 (2 puntos, la
+función se llama tras pulsar OK en cada uno de los dos menús — HIPÓTESIS
+de emparejamiento con los touch, no verificada con flujo).
+
+```
+getCurrentTime 0x47d28();                     @0x49fda (dynsym, 80 B;
+    llena *(GOT 0x794a0) = 0x10fff0 {y+1900, m, d, h, min} — resultado
+    NO usado aquí: QUIRK compartido con loadJoypadFromFile u117)
+r2 = *(GOT 0x7949c) = 0x110dae (questData);
+r3 = *(GOT 0x799e4) = 0x11bbb0 (m_stFreeTicket {anio, mes, dia, flag},
+    struct fecha persistida en joypadData — u117);
+r3[0] = r2[0]; r3[1] = r2[1]; r3[2] = r2[2];  @0x49fea-f4 (copia 12 B
+    questData → m_stFreeTicket[0..2])
+r3[3] = 0;                                    @0x49ff6-f8 (flag = 0)
+saveJoypad2File 0x49d3c();                    @0x49ffa (reescribe
+    "joypadData" con la fecha de uso del ticket gratis)
+return;                                       @0x49ffe
+```
+
+Lectura conjunta: el ticket gratis de power-dungeon se marca USADO
+copiando en m_stFreeTicket la fecha guardada en questData y apagando el
+flag, y el joypadData se reescribe inmediatamente (persistencia). La
+fecha que questData[0..0xb] contenga en ese momento es la que queda
+sellada — su escritor no está trazado en esta unidad (HIPÓTESIS: la fija
+checkNewFreePowerDungeon 0x49f5c / checkFreePowerDungeon 0x49fbc al
+otorgar el ticket; ambas PORTADAS, no re-trazadas aquí).

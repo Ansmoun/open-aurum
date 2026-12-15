@@ -1769,3 +1769,17 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 > front (!=0); drawParticleObject 0x68d74 amplía el layout de
 > sub-registros stride 0x28. Detalle insn-a-insn:
 > docs/fase0_efectos_particulas.md §14–§15.
+
+> REV. BRAVO 2026-12-15 (tarde 6, [C04], U-F0.14): HALLAZGO de método —
+> la dynsym del .so tiene 2387 símbolos con nombre (funciones y datos):
+> st_value con bit Thumb + mapeo del PT_LOAD de datos (va−0x1000) para
+> leer la .got. Todo el clúster EFECTOS/PARTÍCULAS resuelve a variables
+> con NOMBRE ORIGINAL (m_stEffectObject, m_pstEffect, m_bCallSortEffect,
+> m_anEffectImageGroupData 205×8, m_anEffectTotalFrameData 205,
+> COMBO_EFFECT_TYPE 15×41, m_cEffectImage 398, m_nWeaponEffectDataIndex,
+> g_nCameraX/Y, g_nFreeMemory, directionResult, SCRHEIGHT, ...).
+> HIPÓTESIS retiradas: "struct de estado del laser" (§12) = SCRHEIGHT;
+> "flag de texturas" (§14) = g_nFreeMemory. Corrección §15: tabla de
+> partículas = *(0x79db4) m_cParticleEffectImage. IMPACTO pipeline: los
+> FALTANTES "sin nombre" deben re-censarse con el lookup corregido.
+> docs/fase0_efectos_particulas.md §16.

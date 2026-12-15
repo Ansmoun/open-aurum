@@ -202,3 +202,19 @@ EOF
   cámara, idivmod de anim, α siempre 7 si flagα!=0). Callers: render del
   juego (0x23c40 back junto a updateAllParticleObject 0x23c3c; 0x23d96
   front). — §15.
+
+## Rev. 2026-12-15 (tarde 6, [C04]) — U-F0.14: nombres originales + resolución de hipótesis
+
+- U-F0.14 (BRAVO): la dynsym tiene 2387 símbolos con nombre (bit Thumb
+  en st_value + mapeo PT_LOAD va−0x1000 para .got). Tabla maestra de
+  slots del clúster con NOMBRES REALES: m_stEffectObject, m_pstEffect,
+  m_nCurrentEffectCount, m_bCallSortEffect, m_anEffectImageGroupData
+  (205×8), m_anEffectTotalFrameData (205), m_nWeaponEffectDataIndex,
+  m_anEffectAnimationData/ActionSetData/ImageSetData, m_stScreenEffect,
+  m_cParticleEffectImage[37], m_stParticleObject (39168), m_pstParticle,
+  m_nCurrentParticleObjectCount, m_bCallSortParticleEffect, g_anParticleData,
+  m_anParticleImageData[37×(w,h,mod,flagα)], COMBO_EFFECT_TYPE (15×41),
+  g_nCameraX/Y, g_nFreeMemory, directionResult[18], SCRHEIGHT.
+  HIPÓTESIS RETIRADAS: "struct de estado del laser" (§12) = SCRHEIGHT;
+  "flag de texturas" (§14) = g_nFreeMemory. CORRECCIÓN §15: tabla de
+  partículas es *(0x79db4), no 0x793b4. — §16.

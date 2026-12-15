@@ -80,3 +80,11 @@ Verificación del rebase (números):
 - Siguiente: U-F0.14 (candidatos: drawBackScreenEffect 0x679ac;
   drawEffectObject 0x6776c insn-a-insn completo; verificación de las
   HIPÓTESIS 0x79490/0x79200/0x79458 vía inicializadores).
+- **U-F0.14**: nombres originales vía dynsym de datos (2387 símbolos):
+  tabla maestra de slots del clúster en §16.1; hipótesis de §12/§14
+  retiradas (SCRHEIGHT, g_nFreeMemory); corrección §15 (0x79db4
+  m_cParticleEffectImage). FALTANTES sin nombre: re-censar con lookup
+  corregido. — §16.
+- Siguiente: U-F0.15 (candidatos: layout de m_stParticleObject 39168 B +
+  g_anParticleData; drawBackScreenEffect 0x679ac; drawEffectObject
+  0x6776c insn-a-insn; releer drawLaserEffect con SCRHEIGHT).

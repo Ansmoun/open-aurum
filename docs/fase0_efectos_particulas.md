@@ -842,9 +842,9 @@ callers en .text (verificado).
 | Slot | Uso |
 |---|---|
 | 0x79468 / 0x7946c | cámara x/y (doble-deref: *(ptr)) — usada por 5 de 7 |
-| 0x79490 | *(ptr) a pares s8 de offsets (YellowFocus; HIPÓTESIS tabla por unidad) |
+| 0x79490 | *(ptr) → **directionResult[18] (.data 0x7d8c0, NOMBRE REAL dynsym; U-F0.14)** — CORRECCIÓN: no es una tabla genérica de pares s8 |
 | 0x79210 / 0x79214 | *(ptr) a x/y en pantalla del red-rush |
-| 0x79200 | *(ptr) a struct de estado del laser (drawLaserEffect; HIPÓTESIS) |
+| 0x79200 | *(ptr) → **SCRHEIGHT (u32 .bss 0x1ec18c; NOMBRE REAL dynsym; U-F0.14)** — CORRECCIÓN binario-manda: la "struct de estado del laser" de la HIPÓTESIS NO existe; el slot apunta a la variable de pantalla SCRHEIGHT (bloque SCRWIDTH/GAMEAREA_*/m_fRed...) |
 | 0x79eb4 | ancla común de la familia (drawLaserEffect; los demás usan literales directos con pc) |
 
 ## 13. Profundizado [C04] (2026-12-15, BRAVO, rev. 9) — updateAllEffectObject 0x67060 (0xf8 B) completo
@@ -943,7 +943,7 @@ teardown en dos pasos; HIPÓTESIS: release de ref + free).
 | 0x79d9c | *(ptr) tabla de capas: 8 s32 por tipo de efecto (≤8, terminada por <0) |
 | 0x79da0 | weaponEffectDataIndex (u32; set/get 0x66d50/0x66d60) — NUEVO |
 | 0x79448 | *(ptr) attackTable: 41 s16 por fila, stride 0x52, fila = weaponEffectDataIndex — NUEVO |
-| 0x79458 | global u32 puesta a 0 por freeAllEffectImages y por cada free de textura — HIPÓTESIS: flag/contador "texturas de efecto cargadas" (se busca su inicializador) |
+| 0x79458 | *(ptr) → **g_nFreeMemory (u32 .bss 0x10670c, NOMBRE REAL dynsym; U-F0.14)** — la HIPÓTESIS "flag de texturas" se retira: es la variable global de memoria libre, puesta a 0 por freeAllEffectImages/freeEffectImage/ByEffectType |
 | 0x79a3c | *(ptr) array de texturas 399×u32 @0x1303c4 (ya §9) |
 | 0x792f4 | canary de stack (loadEffectImage, loadAttackEffectImages, loadAllEffectImages) |
 | 0x773ea | string de formato compartida por los 3 load (`sprintf(buf, fmt, índice GLOBAL de capa)`) — quirk del índice global CONFIRMADO |
@@ -1078,9 +1078,9 @@ Para i en [0,0x638) step 4 (399 words): si textures[i] != 0 →
    - sub+0x00 u8 tipo: solo se dibuja si (s8)sub[0] == 3;
    - sub+0x04 / sub+0x08: x / y (resta cámara: dx = sub.x -
      *(0x79468), dy = sub.y - *(0x7946c));
-   - sub+0x1c: índice i → fila = (*(0x793b4))[i] (si 0 → skip);
-     entry = (*(0x79DD4)) + i*0x10 (w=[+0], h=[+4], mod=[+8],
-     flagα=[+0xc]);
+   - sub+0x1c: índice i → fila = (*(0x79db4))[i] (m_cParticleEffectImage;
+     si 0 → skip); entry = (*(0x79dd4)) + i*0x10 (w=[+0], h=[+4],
+     mod=[+8], flagα=[+0xc]);
    - sub+0x20: valor v; `blx 0x6ea94 __aeabi_idivmod(v, mod)` (llamada
      indirecta; censo 0 BL — vía literal) → resto anim;
      w*resto = ancho del frame;
@@ -1095,12 +1095,96 @@ Para i en [0,0x638) step 4 (399 words): si textures[i] != 0 →
 
 | Slot | Uso |
 |---|---|
-| 0x79dbc / 0x79dc0 | lista/count de partículas (ya §8/U-F0.8) — aquí leídos por los draw-all |
+| 0x79dbc / 0x79dc0 | lista/count de partículas — NOMBRES REALES (U-F0.14): *(0x79dbc) = m_pstParticle[24 ptrs], *(0x79dc0) = m_nCurrentParticleObjectCount |
 | 0x79350 | byte global de modo; (s8)==2 suprime el draw de partículas de tipo != 4/6 |
-| 0x793b4 | *(ptr) tabla de punteros a imagen por índice i (drawParticleObject) |
-| 0x79DD4 | *(ptr) tabla de entries 0x10 (w,h,mod,flagα) por índice i — NUEVO |
-| 0x79468 / 0x7946c | cámara (ya §8) |
+| 0x79db4 | *(ptr) → **m_cParticleEffectImage[37 ptrs] (.bss 0x1269ac, NOMBRE REAL dynsym; U-F0.14)** — CORRECCIÓN: versión previa decía 0x793b4 (error de resta del literal) |
+| 0x79dd4 | *(ptr) → **m_anParticleImageData[37 × 0x10 = (w,h,mod,flagα)] (.data 0x7f110, NOMBRE REAL dynsym; U-F0.14)** — layout CONFIRMADO con datos estáticos |
+| 0x79468 / 0x7946c | cámara — NOMBRES REALES: g_nCameraX (0x131008) / g_nCameraY (0x131004) |
 
 HIPÓTESIS pendientes de esta unidad: inicializadores de 0x793b4/0x79DD4
 (probablemente en initEffectObject §11 o en el init de partículas);
 drawBackScreenEffect 0x679ac sin trazar (candidato U-F0.14).
+
+## 16. Profundizado [C04] (2026-12-15, BRAVO, rev. 11) — U-F0.14: nombres originales del clúster (dynsym de datos) y resolución de hipótesis
+
+### 16.0 Hallazgo de método: la dynsym tiene 2387 símbolos CON NOMBRE
+
+Tres correcciones de método encadenadas y verificadas contra un caso
+conocido (0x66d8a → attackTable):
+1. **st_value lleva bit Thumb** (impar): indexar con la dirección par
+   fallaba silenciosamente.
+2. Los slots 0x79xxx NO están en fichero bajo va: el segmento 2 es
+   PT_LOAD va=0x790c4 off=0x780c4 (delta −0x1000); leer con identidad
+   daba basura (0xffffffff).
+3. El barrido lineal con capstone para en el primer byte
+   indescodificable: hay que saltar 2 bytes y continuar.
+
+Con esto, las entradas .got del clúster (818 relocations
+R_ARM_RELATIVE en 0x791ec..0x7a000) resuelven a variables .data/.bss
+CON NOMBRE ORIGINAL en dynsym. Los datos estáticos (.data) son
+directamente volcables; los .bss se llenan en runtime.
+
+### 16.1 Tabla maestra de slots del subsistema EFECTOS/PARTÍCULAS (nombre real = dynsym)
+
+| Slot .got | → variable | tamaño | tipo | lectura |
+|---|---|---|---|---|
+| 0x79d88 | m_anEffectTotalFrameData @0x7f360 | 820 = 205×u32 | .data | frames totales por tipo de efecto (tipos 0..204; primeros: 3,1,3,3,3,3,3,4,1,3,2,3,...) |
+| 0x79d8c | m_stEffectObject @0x130a84 | 1408 = 32×0x2c | .bss | pool de efectos (§4.2) |
+| 0x79d90 | m_pstEffect @0x130a04 | 128 = 32 ptrs | .bss | lista de efectos activos |
+| 0x79d94 | m_nCurrentEffectCount @0x130a00 | 4 | .bss | contador |
+| 0x79d98 | m_bCallSortEffect @0x1309fe | 1 | .bss | flag "re-sort" de efectos (§4.2/§13) |
+| 0x79d9c | m_anEffectImageGroupData @0xb5dd4 | 6560 = 205×8×s32 | .data | capas por tipo (≤8, terminada <0) |
+| 0x79da0 | m_nWeaponEffectDataIndex @0x1303c0 | 4 | .bss | índice de arma (set/get 0x66d50/0x66d60) |
+| 0x79da4 | m_anEffectAnimationData @0x7f694 | 65600 | .data | animación de efectos (§8 "frames/offsets") |
+| 0x79da8 | m_anEffectActionSetData @0x8f6d4 | 98400 | .data | action sets |
+| 0x79dac | m_anEffectImageSetData @0xa7734 | 59040 | .data | image sets |
+| 0x79db0 | m_stScreenEffect @0x1303a8 | 24 | .bss | screen-effect (§9) |
+| 0x79db4 | m_cParticleEffectImage @0x1269ac | 148 = 37 ptrs | .bss | imagen por tipo de partícula (drawParticleObject) |
+| 0x79db8 | m_stParticleObject @0x126aa8 | 39168 | .bss | pool de partículas (layout: U-F0.15) |
+| 0x79dbc | m_pstParticle @0x126a48 | 96 = 24 ptrs | .bss | lista de partículas activas |
+| 0x79dc0 | m_nCurrentParticleObjectCount @0x126a44 | 4 | .bss | contador de partículas |
+| 0x79dc4 | m_bCallSortParticleEffect @0x126a40 | 1 | .bss | flag "re-sort" de partículas (U-F0.8) |
+| 0x79dc8 | g_anParticleData @0x7eee0 | 560 | .data | datos de partículas |
+| 0x79dcc | m_anDiagonalDirection @0x7eec0 | 32 | .data | direcciones diagonales |
+| 0x79dd0 | m_anFanShapeDirection @0x7eea8 | 24 | .data | direcciones en abanico |
+| 0x79dd4 | m_anParticleImageData @0x7f110 | 592 = 37×0x10 | .data | (w,h,mod,flagα) por tipo de partícula — CONFIRMADO estático: (6,6,1,1),(9,9,1,1),(9,9,1,1),(9,9,1,1),(5,5,1,1),(8,8,1,1)... |
+| 0x79448 | COMBO_EFFECT_TYPE @0xc2826 | 1230 = 15×41×s16 | .data | fila por arma: tipos de efecto (−1 terminada). 15 filas válidas DENTRO del símbolo (filas 2==7, 3==8, 4==9: armas comparten sets). La fila 0 = {0,2,3,4,6,7,5,8,204,9,8,11,10,12,−1...} |
+| 0x79468 / 0x7946c | g_nCameraX @0x131008 / g_nCameraY @0x131004 | 4/4 | .bss | cámara |
+| 0x79458 | g_nFreeMemory @0x10670c | 4 | .bss | memoria libre; freeAll/FreeEffect la ponen a 0 |
+| 0x79490 | directionResult @0x7d8c0 | 18 (+directionMiniResult[8] @0x7d8d2, explosionVib/heroHitVib/.../revolverVib) | .data | resultado de dirección (beams §12) |
+| 0x79200 | SCRHEIGHT @0x1ec18c | 4 | .bss | bloque pantalla: CX, CY, SCRHEIGHT, SCRWIDTH, GAMEAREA_*, REAL_LCD_*, m_eFlipType, m_fRotateValue, m_fScaleValue, m_fRed/Green/Blue/Alpha... |
+| 0x79a3c | m_cEffectImage @0x1303c4 | 1592 = 398×u32 | .bss | array de texturas (§9) |
+| 0x792f4 | (canary) | — | — | stack protector |
+
+### 16.2 Resolución de hipótesis pendientes
+
+| HIPÓTESIS | Resolución |
+|---|---|
+| §12: *(0x79200) = "struct de estado del laser" | **RETIRADA**: es SCRHEIGHT (u32 de pantalla). Releer drawLaserEffect (U-F0.15): sus accesos [*(0x79200)+off] leen el bloque de variables de pantalla (SCRWIDTH, GAMEAREA_*, ...) |
+| §12: *(0x79490) = "pares s8 por unidad" | **PARCIAL**: es directionResult[18] (u8/s8 de dirección) + al lado directionMiniResult[8] y las vibraciones (explosionVib, heroHitVib, ...). Verificación fina por offsets en U-F0.15 |
+| §14: 0x79458 "flag de texturas de efecto" | **RETIRADA**: es g_nFreeMemory |
+| §15: tabla de imágenes de partícula | CONFIRMADA con nombre: m_cParticleEffectImage[37] + m_anParticleImageData[37×(w,h,mod,flagα)] |
+| createEffectObject/quota 0x20 | coherente con m_pstEffect[32 ptrs] + m_stEffectObject[32×0x2c] |
+| loadAllEffectImages 0 callers BL | sigue abierta (dynsym exportada; llamada indirecta/JNI) |
+
+### 16.3 Correcciones aplicadas a secciones previas
+
+- §12.3: filas 0x79200 (SCRHEIGHT) y 0x79490 (directionResult[18])
+  reescritas in situ.
+- §15.3/§15.4: la tabla de imágenes de partícula es *(0x79db4)
+  (m_cParticleEffectImage), NO 0x793b4 — error de resta del literal
+  (0xffffff00 = −0x100 → 0x79db4). Corregido in situ.
+- §14.3: fila 0x79458 → g_nFreeMemory, corregida in situ.
+- §14.2: COMBO_EFFECT_TYPE tiene 15 filas × 41 s16 (1230 B exactos);
+  el chequeo de freeEffectImage/loadAttackEffectImages barre 41 s16
+  igual que el binario, pero los índices de arma válidos son 0..14.
+
+### 16.4 Consecuencia para el pipeline [C04]
+
+Los nombres originales de funciones y datos están DISPONIBLES para
+todo el binario (2387 símbolos): el documento-maestro del pipeline y
+los ports 1:1 deben usar los nombres reales (p.ej. m_stEffectObject,
+drawFrontAllEffect) y dejar los alias sintéticos solo donde no haya
+símbolo (p.ej. drawEffectObject 0x6776c). Los FALTANTES "sin nombre"
+de SUBSISTEMAS.md deben re-censarse con el lookup corregido (bit
+Thumb) antes de dar una función por anónima.

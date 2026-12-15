@@ -2732,3 +2732,36 @@ Con la semántica del flag corregida, re-verify sobre el binario:
   (ldrb @0x6973e) → `subs/sbcs` (flag≠0) → GL_DrawImageEX
   0x6de50 con (argA, flag) en [sp]/[sp+4] — casa 1:1 con la firma
   de §34.2.
+
+### 35.10 Blindaje del loop de stun de drawUnitEffect (U-F0.41) + corrección del censo global de sin-dynsym
+
+Re-traza de 0x5b5c0..0x5b630 (post-corrección U-F0.32), insn-a-insn:
+
+- α = **255 − 100·stun**: `rsbs r0,r0,#0; muls r0,stun,r0;
+  adds r0,#0xff` → GRP_SetAlpha 0x69230 @0x5b5ca ✓ (§27).
+- Marco base @0x5b5e8: `GRP_DrawImage(r0=img=[combatEffectImg+0x3c],
+  r1=x, r2=y−0x2d, r3=4, [sp]=1)` ✓ — align 4, flag 1.
+- Loop k=0..3 (r4, `cmp #4` @0x5b62c):
+  - `GRP_SetAlpha(stunEffectAlpha[stun*4+k])` @0x5b5fe — r2 = base +
+    stun*16 + k*4, carga WORD (u32) ✓.
+  - `GRP_DrawImage(img=[combatEffectImg+0x40],
+    x = r7 + (s8)stunEffectCX[stun*4+k],
+    y = (y−0x2d) + (s8)stunEffectCY[stun*4+k], 4, 1)` @0x5b628 —
+    **detalle fino nuevo: CX/CY se cargan con `ldrsb` (BYTE CON
+    SIGNO)** — las tablas stunEffectCX/CY (0x7d8b4/0x7d8a8) son s8[12],
+    no u8; el port debe reproducir el signo. stunEffectAlpha (0x7d878)
+    sigue siendo u32 (ldr).
+- §27.2 queda BLINDADO contra la corrección U-F0.32: las tres
+  llamadas son a GRP_DrawImage 0x6964a (no EX), con align=4 y
+  flag=1 → por §35.4, el stun se dibuja ADITIVO (flag≠0).
+
+**Corrección del censo global de funciones sin dynsym** (matiza
+§35.5): las "sin nombre" del binario conocidas son **8**: las 2 del
+carril (drawEffectObject 0x6776c y pow2 0x6c794, AMBAS trazadas
+insn-a-insn), el helper de minimapa 0x6de90 (§35.5, lane MINIMAPA)
+y las **5 primitivas de marco** 0x68f50/0x68f9e/0x68fd6/0x6906c/
+0x690c8 (§11.4: wrappers de GL_FillRect, callers GRP_DrawBox/
+GRP_FillBox/GRP_FillBorderBox — **lane RENDER-GRP/UI**, "solicitadas
+para la matriz" desde rev. 8 y aún SIN fila). El COORD debe asignar
+las 6 externas al carril (1 minimapa + 5 marco) en el documento-
+maestro.

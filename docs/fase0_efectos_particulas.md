@@ -4,8 +4,8 @@ Fase 0 (metodologia del admin 2026-12-12), subsistema
 **EFECTOS/PARTICULAS** (30 funciones, 5 PORTADAS / 25 FALTANTE), carril
 B2 (BRAVO). Mismo metodo y convencion que `docs/fase0_menu_ingame.md`.
 
-- Fecha: 2026-12-13 (base) · actualizado 2026-12-15 hasta rev. 23
-  (§1-§28) · Autor: BRAVO · Rama `agent/bravo`
+- Fecha: 2026-12-13 (base) · actualizado 2026-12-15 hasta rev. 28
+  (§1-§33) · Autor: BRAVO · Rama `agent/bravo`
 - Índice cronológico de unidades U-F0.x: `docs/fase0_INDEX.md`.
 - Estado: fase 0 del carril EFECTOS/PARTÍCULAS COMPLETA — 25/25
   FALTANTE verificadas + clúster ampliado trazado (dynsym con nombre,
@@ -1981,12 +1981,15 @@ el bloque stun (todos con nombre dynsym real):
    sobre 0x64, muls, adds #0xff) → GRP_SetAlpha 0x69230 @0x5b5ca.
    stun∈{0,1,2} → α∈{255,155,55}.
 4. **Marco base**: `y' = y − 45` (subs #0x2d @0x5b5d4);
-   GRP_DrawImageEX 0x6964a @0x5b5e8 con img = `*(combatEffectImg+0x3c)`,
+   **GRP_DrawImage** 0x6964a @0x5b5e8 con img = `*(combatEffectImg+0x3c)`,
    x, y', r3=4, [sp]=1 (mismos params de cola en los dos draws).
+   [CORRECCIÓN U-F0.32: 0x6964a = GRP_DrawImage (30 B, dynsym), no
+   DrawImageEX: img==0 → GRP_SetAlpha(0xff); si no → GL_DrawImage
+   0x6dba8 con flag = arg5 != 0.]
 5. **Loop de 4 fases** (r4 = 0..3, 0x5b5f8..0x5b62e):
    - GRP_SetAlpha 0x69230 @0x5b5fe con
      `stunEffectAlpha[stun*4 + k]` (u32; r2 = base + stun*16, r3 = k*4).
-   - GRP_DrawImageEX 0x6964a @0x5b628 con
+   - **GRP_DrawImage** 0x6964a @0x5b628 con
      img = `*(combatEffectImg+0x40)`,
      x'' = x + (s8)`stunEffectCX[stun*4 + k]` (ldrsb @0x5b610, base +
      stun*4 + k),

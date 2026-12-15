@@ -187,6 +187,11 @@ Verificación del rebase (números):
   orientación; case 6/7 = aditivo GL_SRC_ALPHA/GL_ONE), flip =
   translate/rotate, cola DrawArrays(TRIANGLE_STRIP,0,4). Deuda
   31.3.1 CERRADA.
-- Siguiente: (fase 0 del carril §1-§33 sin deudas abiertas) propuestos
-  propios: traza 1:1 de GL_DrawImageEX 0x6de50 (camino GRP_DrawImageEX
-  usado por efectos); modo cierre a las 4h.
+- **U-F0.32**: corrección de nombre (§27.2): 0x6964a = GRP_DrawImage
+  (30 B, dynsym), NO GRP_DrawImageEX — img==0 → GRP_SetAlpha(0xff)
+  0x69230; si no → GL_DrawImage 0x6dba8 (56 B, flag = arg5 != 0).
+  Las llamadas del loop de stun (marco base + 4 fases) son a
+  GRP_DrawImage. Refs restantes a EX = 0x69736 (§21.2, distinta).
+  Cabecera del doc a rev. 28 (§1-§33); INDEX rev. tarde 24.
+- Siguiente: propuestos propios: traza 1:1 de GL_DrawImageEX 0x6de50
+  (camino GRP_DrawImageEX usado por efectos); modo cierre a las 4h.

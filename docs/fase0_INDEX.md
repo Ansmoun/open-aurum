@@ -411,3 +411,14 @@ EOF
   GL_GetFlipType → glTranslatef/glRotatef(270°,Z etc.); cola =
   glDrawArrays(GL_TRIANGLE_STRIP,0,4) + disables + restore texenv.
   Deuda 31.3.1 CERRADA. — §33.
+
+## Rev. 2026-12-15 (tarde 24, [C04]) — U-F0.32: corrección 0x6964a = GRP_DrawImage (no EX)
+
+- U-F0.32 (BRAVO): §27.2 CORRECCIÓN — 0x6964a = GRP_DrawImage (30 B,
+  dynsym), no GRP_DrawImageEX: img==0 → GRP_SetAlpha(0xff) 0x69230;
+  si no → GL_DrawImage 0x6dba8 (56 B) con flag = arg5 != 0. Las
+  llamadas del loop de stun de drawUnitEffect 0x5b464 (marco base +
+  4 fases) son a GRP_DrawImage. Cadena corta documentada:
+  GRP_DrawImage → GL_DrawImage 0x6dba8. Las refs restantes a
+  GRP_DrawImageEX corresponden a 0x69736 (§21.2, función distinta).
+  — §27.2.

@@ -992,3 +992,11 @@ EOF
   GL_DrawSubImage 0x6da80; DrawMapScaleImage 0x696ba = SetScale +
   DrawSubImageEX; DrawMapImage 0x696f2 ≡ DrawMapRectImage 0x69714
   (duplicación byte-a-byte); cluster GRP 0x69208..0x69712 censado 100%.
+
+## Rev. 102 (2026-12-15, B-F1) — U-F0.111: dispatcher — tipos especiales y path genérico
+
+- U-F0.111 (BRAVO): §36.70 — dispatcher 0x6776c cuantificado: 6 tipos
+  especiales (0x62/0x8a/0xb9/0xba/0xc5/0xca → familia beam), default =
+  sprite genérico (alpha=255−img, scale con override >10, flip, coords
+  −cámara, variantes DrawImageEX 0/1/7); coherencia total con censo
+  spawners U-F0.107; mapa type→familia cerrado.

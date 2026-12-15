@@ -5653,3 +5653,35 @@ img==0 aplica GRP_SetScale + SetAlpha(0xff) (patrón de guard).
 GRP_DrawSubImageEX 0x69668 / GL_DrawSubImage 0x6da80 → GLES.
 El cluster GRP 0x69208..0x69712 queda CENSADO al 100%: 30 funciones
 dynsym + 5 helpers de caja + 2 wrappers puros (FillMapRect, DrawRectImage).
+
+### §36.70 — U-F0.111 [C04] (2026-12-15, B-F1, rev. 102): dispatcher drawEffectObject 0x6776c — selección de familia por type y path genérico cuantificados
+
+Cruce del censo U-F0.100/§36.66 con el cuerpo del dispatcher (completa
+§36.22). `r5 = rec[0]` (type). Búsqueda binaria de tipos especiales:
+- **0x62 (98)** → drawRedRushBeam 0x67158(img, [sp,0xc])
+- **0x8a (138)** → drawYellowFocusBeam 0x67190(rec)
+- **0xb9 (185)** → drawLaserEffect 0x673dc(img, [sp,0x10])
+- **0xba (186)** → drawBossSkillLaser 0x67568(rec)
+- **0xc5 (197)** → drawBossCanonBeam 0x67628(rec)
+- **0xca (202)** → drawBossMardukBeam 0x676bc(rec)
+- **default (todo lo demás)** → sprite genérico:
+  1. `alpha = 255 − (img*255)/255 = 255 − img` (vía __divsi3 0x6e9b8)
+     → GRP_SetAlpha (fade por índice de imagen).
+  2. `scale = data[0xc]`; si `scale > 10` → `scale = 10 − scale` →
+     GRP_SetScale (escala negativa = ¿flip de tamaño?).
+  3. GRP_SetFlipType(data[4]).
+  4. Coordenadas: `rec[0x14] = rec[0xc] + data[4] − g_nCameraX`;
+     `rec[0x18] = rec[0x10] + data[8] − g_nCameraY` (offsets de la tabla
+     de datos + cámara — espacio pantalla).
+  5. Variantes DrawImageEX: según data[0x10]: 0 → arg=0; 2 → arg=7;
+     otro → arg=1 ([sp+0x18] del GRP_DrawImageEX 0x69736).
+  6. GRP_DrawImageEX(img=data[type], rec[0x14], rec[0x18], 0, variantes).
+
+**Coherencia con U-F0.107 (censo spawners)**: los 6 tipos especiales
+NO aparecen como literales en ningún createEffectObject → los beams se
+spawnnean con types DINÁMICOS de datos de arma (createAttackEffect) o
+unit[0x97]; los literales observados (0, 7, 0xa3=163) caen todos en el
+path genérico de sprite. Mapa type→familia CERRADO y consistente.
+
+Nota: bytes tras 0x678e2 = literal pool (los "mrc2/bl lejanos" del dump
+son datos, no código).

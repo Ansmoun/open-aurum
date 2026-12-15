@@ -2151,3 +2151,56 @@ tiene UNA sola referencia literal en todo .text:
   (createSkillScreenEffect + createSkillEffect).
 - Pendiente de §28.4 cerrado; ninguna hipótesis nueva abierta (el rol
   fino de createSkillEffect es del subsistema SKILLS, no del carril).
+
+## 30. Verificación fina [C04] (2026-12-15, BRAVO, rev. 25) — U-F0.28: layout del grupo g_anParticleData RESUELTO (cierra la hipótesis de §17.3)
+
+Hipótesis §17.3: grupos de 7 u32 {idx,idx,idx,idx,modo,vida,flag}.
+Verificación insn-a-insn (create 0x67b50 + update 0x67d14 + getRandom
+0x6baf4):
+
+### 30.1 Words 0..3 = pool de 4 índices de imagen — CONFIRMADO
+
+Patrón repetido en los casos del dispatcher de updateAllParticleObject
+(muestreo verificado insn-a-insn en 0x67f3e/0x68036/0x6834e/0x686aa/
+0x689d8; 19 accesos [r7,rY] en total):
+
+1. `r0 = getRandom(4)` (0x6baf4 — NOMBRE REAL dynsym, LFSR de 140 B;
+   la hipótesis de método lo añade al censo de helpers).
+2. `word = g_anParticleData[tipo*7 + rand]` (ldr [r7, rY] con
+   rY = tipo*7*4 + rand*4 — el rand elige SOLO entre los words 0..3).
+3. El word elegido → `sub[+0x1c]` (índice imagen del sub-registro) con
+   α = 0xff en el alta (p.ej. 0x67db6-0x67dbe); en otros casos alimenta
+   cálculos con constantes de spread (0x3c/0x50/0x1e/9).
+
+Es decir: **cada sub-registro de partícula nace con una de 4 variantes
+de imagen elegida al azar** — explica el parpadeo/variabilidad visual
+de las partículas (mismo mecanismo de aleatoriedad que el láser §12.2).
+
+### 30.2 Words 4/5/6 — roles reales (corrigen {modo, vida, flag})
+
+- **word 4 (+0x10) = clase** → `rec[+0x00]` (u8) en create (0x67bb0-
+  0x67bc2: fila = base + tipo*0x1c; ldr [fila,#0x10] → rec+0). El
+  dispatcher compara esa clase con 2/3 (ldrb [r5] + cmp en la entrada
+  de cada caso). No es un "modo" del grupo: es la clase del objeto.
+- **word 5 (+0x14) = Nº de sub-registros** → `rec[+0x1c]` (create
+  0x67bc0-0x67bc6; CONFIRMA §18.2). Además gobierna el loop de
+  inicialización de subs (stride 0x28 desde rec+0x20; clase de cada sub
+  = 1 si bit de `1 << (clase+1)` en 0x1E80 (clases 4,5,6,7,10,11), si
+  no 2 — quirk 30.3).
+- **word 6 (+0x18) = SIN LECTOR en .text**: ni create ni update lo
+  leen (create sólo +0x10/+0x14; update siempre via índice aleatorio
+  0..3). La hipótesis "flag" se RETIRA: campo muerto/reservado de la
+  config (o leído fuera de .text, p.ej. JNI — sin evidencia).
+
+### 30.3 Quirk nuevo (create, 0x67bca-0x67bde)
+
+`r6 = (clase <= 0xc) ? 1 << (clase+1) : clase`; `sub_class = (r6 &
+0x1E80) ? 1 : 2` — las clases 4,5,6,7,10,11 marcan sus sub-registros
+con clase interna 1; el resto con 2. (0x1E80 = 0xf4 << 5, literal
+@0x67bd6.)
+
+### 30.4 Estado
+
+Hipótesis §17.3 CERRADA: {4 índices de imagen (pool aleatorio), clase,
+Nº de subs, campo sin lector}. Ningún bloqueante nuevo para el
+documento-maestro.

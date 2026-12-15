@@ -165,7 +165,15 @@ Verificación del rebase (números):
   de dirección RESUELTA; TOTAL_FRAME_DATA = α inicial/fijo RESUELTA;
   4 textos inline viejos alineados; censo de hipótesis restantes: sin
   bloqueantes del documento-maestro.
-- Siguiente: (fase 0 del carril EFECTOS/PARTÍCULAS completa §1-§28)
-  propuestos propios: revisión final del documento-maestro (índice de
-  secciones, tamaños, refs cruzadas) como preparación de la puerta del
-  PIPELINE.
+- **U-F0.27**: censo de literales SCREEN_EFFECT_* (§29):
+  SCREEN_EFFECT_SKILL_DATA = 1 consumidor (pendiente cerrado);
+  CORRECCIÓN — SKILL_EFFECT_FRAME_DATA (0x0dc634) tiene 2º consumidor
+  createSkillEffect 0x56b5c (+SKILL_EFFECT_FRAME_TYPE_DATA 0x0db284).
+- **U-F0.28**: layout del grupo g_anParticleData RESUELTO (§30): words
+  0..3 = pool de 4 índices de imagen vía getRandom(4) (0x6baf4, dynsym
+  real), word 4 = clase, word 5 = Nº de subs, word 6 = sin lector.
+  Hipótesis §17.3 CERRADA.
+- Siguiente: (fase 0 del carril EFECTOS/PARTÍCULAS completa §1-§30,
+  hipótesis cerradas) propuestos propios: revisión final del
+  documento-maestro (índice de secciones, tamaños, refs cruzadas) como
+  preparación de la puerta del PIPELINE.

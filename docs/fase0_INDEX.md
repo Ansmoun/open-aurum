@@ -373,3 +373,12 @@ EOF
   0x56b5c (scan 40 entradas s8 con terminador negativo + tabla paralela
   SKILL_EFFECT_FRAME_TYPE_DATA @0x0db284, 40 s16/fila, stride 0x50).
   — §29.
+
+## Rev. 2026-12-15 (tarde 20, [C04]) — U-F0.28: layout del grupo g_anParticleData RESUELTO
+
+- U-F0.28 (BRAVO): §30 — words 0..3 = pool de 4 índices de imagen
+  elegido por getRandom(4) (0x6baf4, dynsym real) en los casos del
+  dispatcher (5 sitios verificados); word 4 = clase (rec+0x00), word 5
+  = Nº de subs (rec+0x1c) + loop de init de subs (quirk sub-class 1/2
+  via bit-test 0x1E80), word 6 = SIN LECTOR (hipótesis "flag"
+  retirada). Hipótesis §17.3 CERRADA. — §30.

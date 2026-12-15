@@ -4,6 +4,27 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+- u248 INVENTARIO/EQUIPO lote 1/3 (3 funciones): drawInvenPopup 0x29b30
+  + drawInGameMenuInventory 0x31e00 + drawGameUIGemItemBoxIphone 0x3fb10
+  — contract_inventario §9 (§9.1-3) NUEVO. SUBSISTEMAS: INVENTARIO 12 ->
+  9, TOTAL FALTANTE 68 -> 65. Draw con estructura completa + globals;
+  detalle de píxeles diferido regla 4 [G]. Hallazgos: (1) drawInvenPopup
+  = wrapper trivial de drawGameUIBox(x,y,w,h,0,5) (16 B), callers en
+  función estática sin dynsym 0x32214..0x326xx (lote 2); (2)
+  drawInGameMenuInventory: 3 pestañas vía switch (s8)*0x10ea3a
+  (inventorySelectidx) → {main 0x123b49/4a, stuff 0x122e07/8, card
+  0x120645/6}, drawMyInventoryOnMenu 0x31ca4(0,0x39,size,arr) con
+  r0/r1 RECICLADOS de GL_SetFontType(0)/drawThickString (quirk), y
+  tooltip drawItemSimpleInfo2 0x2e9e8(0x6a, CX+0xa, arr+0x6a*idx, 0x1e)
+  si (s8)*0x10eddc==1 && idx<size — stride 0x6a por entrada de inventario;
+  (3) drawGameUIGemItemBoxIphone (C++ mangled, 5º arg en pila): caja IAP
+  de gems con gating grade>5, tabla de precios en gems [10,22,35,62,125,260]
+  @0xba994 (GOT 0x79454) con "%d Gems"@0x76603, y precios USD stride 6
+  @0xba970 (GOT 0x798b4: "0.99".."19.99") con "$ %s"@0x7668d, label
+  "Price"@0x75c1f, icono *(0x11c784) (bss, gamePlayingImg 0x11c670 +
+  0xfc + 0x18). Callers blsweep: 0x31e00 → gameMenuPaint bl @0x42268
+  (único); 0x3fb10 → bl @0x3fcf8 (único); 0x29b30 → 2 bl en la estática.
+  Suite 127/127 verde.
 - u247 MENÚS DE MAZMORRA COMPLETOS (5 funciones): drawPowerDungeonMenu
   0x403c4 + drawSetDungeonMenu 0x40254 + powerDungeonMenuTouch 0x4000c +
   setDungeonMenuTouch 0x400e0 + saveUseFreePowerDungeon 0x49fd8 —

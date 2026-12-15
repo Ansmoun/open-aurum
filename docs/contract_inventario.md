@@ -663,3 +663,96 @@ usando con la etiqueta HIPÓTESIS — ahora queda cerrada con direcciones.
 de tabla (arg0 = setIdx, sin acceso a statId externo) y usa SU tabla de
 incrementos; getLegend recibe {base, statId} como args y usa la tabla de
 Legend. Misma jaula (level > 99, statId 0..0x21), tablas distintas.
+
+## 9. UI de inventario (lote 1/3): drawInvenPopup + drawInGameMenuInventory + drawGameUIGemItemBoxIphone — u248 (CERRADO trazado 1:1, sin port)
+
+Tres FALTANTES de INVENTARIO/EQUIPO trazadas (2026-12-15 sesión 2).
+Anchor GOT 0x79eb4. Draw: estructura completa + globals; detalle de
+píxeles diferido regla 4 [G] (igual que contract_ingamemenu §13-15).
+
+### 9.1 drawInvenPopup(x /*r0*/, y /*r1*/, w /*r2*/, h /*r3*/) — ELF 0x29b30 (G 0x39b30), 16 B
+
+Wrapper trivial: `drawGameUIBox 0x61670(x, y, w, h, 0, 5)` — push
+{r0,r1,r4,lr} reserva los slots de pila, sp[0]=0, sp[4]=5 @0x29b34-38,
+bl @0x29b3a con r0-r3 intactos. Callers (blsweep): bl @0x32240 y
+bl @0x325c4 (función estática sin dynsym en el hueco 0x32214..0x326xx,
+entre drawItemTmpInven y drawItemTmpInven2 — trazado de ese bloque
+pendiente, pertenece al lote 2).
+
+### 9.2 drawInGameMenuInventory() — ELF 0x31e00 (G 0x41e00), 316 B (0x31e00..0x31f3c)
+
+Caller ÚNICO: gameMenuPaint bl @0x42268 (blsweep). Inventario del menú
+in-game con 3 pestañas.
+
+```
+anchor r4 = 0x79eb4
+drawGameUIBox 0x61670(0, 0, *(0x1ec190), *(0x1ec18c), 0, 2)  @0x31e20
+    (SCRWIDTH/GOT 0x791f8, SCRHEIGHT/GOT 0x79200 — pantalla completa)
+drawGameUIWidthBox 0x61964(4, 4, 0x72, 0, sp0=0x11)          @0x31e30
+GRP_SetColor 0x69228(0x94a6c4); GL_SetFontType 0x6c278(2);
+drawThickString 0x61e82("KEY_STR_9"@0x75c15, 0x39, 0xe, 4)   @0x31e4a
+GL_SetFontType(0);
+switch ((s8)*0x10ea3a inventorySelectidx, GOT 0x79730):      @0x31e62-8c
+    1 → size = (s8)*0x122e07 currentStuffInvenSize (GOT 0x794ac);
+        arr  = 0x122e08 stuffItemInven (GOT 0x7961c)
+    2 → size = (s8)*0x120645 currentCardInvenSize (GOT 0x794b0);
+        arr  = 0x120646 cardItemInven (GOT 0x79314)
+    0 → size = (s8)*0x123b49 currentMainInvenSize (GOT 0x792e4);
+        arr  = 0x123b4a mainItemInven (GOT 0x792e8)
+    otro → size = arr = 0
+drawMyInventoryOnMenu 0x31ca4(0, 0x39, size, arr)            @0x31e98
+    (dynsym drawMyInventoryOnMenu, 348 B — callee, r1=0x39 reciclado
+    del drawThickString, verificado con pseudocódigo 65944+)
+GL_SetFontType(1);
+GRP_SetColor 0x69228(0x313958);
+GRP_FillBox 0x69370(*(0x1ec188) + 0xa, 0x28, *(0x1ec190)/2 - 0x14,
+    *(0x1ec18c) - 0x41, 0, 2)                                @0x31ecc
+if ((s8)*0x10eddc (GOT 0x79704) == 1) {                      @0x31ed6
+    idx = (s8)*0x10edec (GOT 0x7969c);
+    if (idx < size)
+        drawItemSimpleInfo2 0x2e9e8(0x6a, *(0x1ec188) + 0xa,
+            arr + 0x6a*idx, 0x1e)                            @0x31ef4
+}   (tooltip/detalle del item bajo el cursor; stride 0x6a por entrada)
+```
+
+QUIRK: drawMyInventoryOnMenu recibe r0=0 y r1=0x39 sin reasignar desde
+GL_SetFontType(0)/drawThickString (reciclaje de registros, no parámetros
+calculados). Nombres inventorySelectidx/current*InvenSize/*ItemInven =
+etiquetas Ghidra coherentes con la semántica del switch (HIPÓTESIS de
+denominación, trazado verificado).
+
+### 9.3 drawGameUIGemItemBoxIphone(x, y, w, h, grade) — ELF 0x3fb10 (G 0x4fb10), 288 B (0x3fb10..0x3fc30)
+
+C++ mangled `_Z26drawGameUIGemItemBoxIphoneiiiii` (5 ints; 5º arg en
+[sp+0x30] dentro del cuerpo). Caller ÚNICO: bl @0x3fcf8 (función de
+tienda de gems, bloque ITEMS/TIENDA). Caja de compra de gems IAP.
+
+```
+if (grade > 5) return;                                   @0x3fb1e-20
+drawGameUIBox 0x61670(x, y, h, 0xb, 0, 0xb)              @0x3fb2e
+    (OJO: r2 = h del argumento, r3 = 0xb fijo — QUIRK aparente del
+    orden de args en la llamada original)
+GRP_SetColor 0x69228(0xd3f39);
+GRP_FillBox 0x69370(x+3, y+3, 0x12, 0x12, 0, 2)          @0x3fb4a
+img = *(*(0x792d4) + 0xfc + 0x18)   // *(0x11c784), bss —
+    base gamePlayingImg 0x11c670 (u245) + campo 0xfc + 0x18
+GRP_DrawImage 0x6964a(img, x+2, y+2, 0, 0)               @0x3fb62
+GRP_SetColor(0xffbe31);
+tmp = *(0x7922c) = 0x10675c (tmpBuffer);
+sprintf blx 0x1ad34(tmp, "%d Gems"@0x76603,
+    *(GOT 0x79454 → 0xba994)[grade])                     @0x3fb82
+    — tabla de precios en gems: [10, 22, 35, 62, 125, 260]
+GL_DrawString 0x6c414(tmp, x+0x28, y+0xc, 3)             @0x3fb92
+GRP_SetColor(0x27887c);
+GRP_FillBox(x+3, y + h - 0x13, w - 6, 0x10, 0, 2)        @0x3fbb2
+GRP_SetColor(0xd3f39);
+GL_DrawString("Price"@0x75c1f, x+0xa, y-0xb, 3)          @0x3fbca
+GRP_SetColor(0xd7ecff);
+sprintf blx 0x1ad34(tmp, "$ %s"@0x7668d, 0xba970 + 6*grade)  @0x3fbe8
+    — tabla de precios USD stride 6: "0.99","1.99","2.99","4.99",
+    "9.99","19.99" (GOT 0x798b4 → 0xba970)
+GL_DrawString(tmp, x + w - 0x12, y-0xb, 5)               @0x3fbfa
+```
+
+Los dos precios (gems y USD) salen de tablas .rodata estáticas alineadas
+al grade 0..5; el gating inicial `grade > 5` es la única validación.

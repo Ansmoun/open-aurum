@@ -478,7 +478,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x47b80 | 0x57b80 | `searchAndSetEnemyTarget` | PORTADA | combat.c, enemyai.c, enemyai.h |
 | 0x491e4 | 0x591e4 | `searchUnit` | ENTENDIDO | contract_unidades §2 |
 | 0x49220 | 0x59220 | `searchUnitByPos` | ENTENDIDO | contract_unidades §2 |
-| 0x3a7b0 | 0x4a7b0 | `selectHeroTouch` | FALTANTE | sin port; comportamiento esencial (charIdx = sel*6) emulado en rayapp.c world_setup y paperdoll.c |
+| 0x3a7b0 | 0x4a7b0 | `selectHeroTouch` | ENTENDIDO | contract_unidades §11 (u188: trazado 1:1 completo, 4 rects, addNewUnit(idx*6,0) verificado, globals por .dynsym) |
 | 0x474a0 | 0x574a0 | `setAllUnitPosition` | ENTENDIDO | contract_unidades §3 |
 | 0x4edcc | 0x5edcc | `setAutoLootState` | ENTENDIDO | contract_unidades §1 |
 | 0x4e6ec | 0x5e6ec | `setDropItem` | PORTADA | drop.c, drop.h, reward.h |

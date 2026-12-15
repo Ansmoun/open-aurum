@@ -270,5 +270,23 @@ Firma (desde capstone, `bl 0x5ad1a` en spawnMyUnit 0x5b898 y setNewUnitAndItem v
 
 **Interpretación (HIPÓTESIS, verificar por A/B visual según contract_jni.md):** heroInfo[0] selecciona una de 3 tarjetas de info del héroe (0 = combate: HP par "%d-%d" + precisión/crítico/daño crítico/bloqueo según etiquetas coreanas; 1 = amplificación/velocidad de skill + resistencias elemental/estado; 2 = regeneración HP/MP + bonus EXP/oro). Los offsets de unidad citados (+0x34/+0x38, +0x64/+0x66/+0x68/+0x6a, +0x70/+0x78/+0x7c/+0x7e/+0x80, +0x2c/+0x2d) quedan fijados por dirección; el significado exacto de cada campo se contrasta con resetOurUnitStat (§9), que escribe varios de ellos. Strings, tamaños de arrays y símbolos verificados con elfread + readelf (.dynsym: HERO_INFO_TITLE 48 B, RIGHT_STAT0/1/2 96 B, heroHPSucking/heroSpellPower OBJECT 2 B).
 
+## §11 — selectHeroTouch (0x3a7b0..0x3a91a) — touch del selector de héroe — u188 (CERRADO trazado 1:1, sin port)
+
+`void selectHeroTouch(void)` (capstone completo 0x3a7b0..0x3a91a, 1 pool 0x3a91c..0x3a934; GOT base r4 = 0x3a7c6 + 0x3f6ee @0x3a91c = **0x79eb4**). Caller (PDC): `openPaint` @+0x310. Nombres de globals/símbolos validados con readelf (.dynsym): selectHeroIdx 0x10e998 (1 B), dialogImgNumber 0x7d110 (1 B), tmpHeroUnit 0x10ea94 (ptr, 4 B), selectUnitId 0x10ee00 (1 B), SCRWIDTH = \*(0x1ec190) (\*[GOT 0x791f8]), setLoadType 0x22884, setGameStatusGameMenu 0x29eac, addNewUnit 0x46df8, deleteUnit 0x4911c, loadDialogHeadImg 0x4a0b8, freeDialogHeadImg 0x4a09c.
+
+Prólogo: `getTouchEvent (0x22e24)` → r5 = struct touch; `readyTouchPress (0x22d60)` ≠ 0 → return. CY = \*(0x1ec184) (\*[GOT 0x79214]), SCRWIDTH = \*(0x1ec190) (\*[GOT 0x791f8]). Cuatro rects vía `closePointToRect (0x22fac)` (0/1):
+
+1. **Flecha derecha (0x3a7ee)**: rect (SCRWIDTH−0x4b, CY+0x32, 0x28, 0x28). Hit → `idx = (s8)selectHeroIdx`: si idx ≤ 1 → `selectHeroIdx = idx+1`; si idx == 2 → `selectHeroIdx = 0`; otro valor → sin cambio. Luego **bloque común** (0x3a840).
+2. **Flecha izquierda (0x3a812)**: rect (SCRWIDTH−0xf5, CY+0x32, 0x28, 0x28). Hit → `idx = (u8)selectHeroIdx`: si idx == 0 → `= 2`; si 1 ≤ idx ≤ 0x7f → `= idx−1`; idx ≥ 0x80 → sin cambio (comparación por `idx<<24` signo). Luego **bloque común**.
+3. **Barra de confirmación (0x3a882)**: rect (SCRWIDTH−0xf0, CY+0x6e, 0xc8, 0x20). Hit → `dialogImgNumber = 0`; `freeDialogHeadImg()`; si `*tmpHeroUnit != 0` → `deleteUnit(0, (s8)unit[0])` + `*tmpHeroUnit = 0`; luego `selectUnitId = (u8)selectHeroIdx` (0x3a8ca) y `setLoadType(1)` (0x22884, r0 = 1). Return.
+4. **Esquina superior derecha (0x3a8d2)**: rect (SCRWIDTH−0x1f, 0, 0x1f, 0x1f) — QUIRK: la y sale de r6, que el camino de ejecución dejó en 0 (resultado del test del botón 3 reutilizado; el rect queda anclado a y=0, coherente con una esquina). Hit → `dialogImgNumber = 0`; `freeDialogHeadImg()`; si `*tmpHeroUnit != 0` → `deleteUnit(0, (s8)unit[0])` + `*tmpHeroUnit = 0`; luego `setGameStatusGameMenu(8)` (0x29eac) y `play(0x1c, 0)` (0x58a20). Return. (Es el "cancelar/volver"; el botón 3 no reproduce sonido.)
+
+**Bloque común de selección (0x3a840..0x3a880, tras flecha izq/der):**
+1. `dialogImgNumber = (u8)selectHeroIdx` (0x3a846); `loadDialogHeadImg()` (0x4a0b8).
+2. Si `*tmpHeroUnit (0x10ea94) != 0`: `deleteUnit(0, (s8)(*tmpHeroUnit)[0])` y `*tmpHeroUnit = 0` (0x3a856..0x3a862).
+3. `addNewUnit(6 * (s8)selectHeroIdx, 0)` (0x46df8; r0 = idx*6, r1 = 0) → nueva unidad de preview; `*tmpHeroUnit = r0`; y se pone a 0 `unit[+0xc9]` y `unit[+0x82]` (strb 0 @0x3a87c/0x3a87e).
+
+**Interpretación (HIPÓTESIS, verificar por A/B visual según contract_jni.md):** pantalla de selección de héroe con preview en vivo: las flechas ciclan selectHeroIdx ∈ {0,1,2} y regeneran la unidad de preview con tipo `idx*6` (los 3 héroes son los tipos 0/6/12 — coincide con la nota previa de SUBSISTEMAS "charIdx = sel*6" emulada en rayapp.c), mostrando su retrato via dialogImgNumber + loadDialogHeadImg; la barra inferior confirma (selectUnitId = selectHeroIdx + setLoadType(1), sin volver al menú) y la esquina superior derecha cancela (setGameStatusGameMenu(8) + sonido 0x1c). unit[+0xc9] y unit[+0x82] a 0 en la preview (flags de estado inicial; +0x96/+0xc9 son estado/flags en combate según contract_combate §21-§22).
+
 ## PENDIENTES
 

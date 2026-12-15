@@ -4,6 +4,23 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u258 (2026-12-15, sesion 3)
+
+- Lote VIRTUAL PAD (4 funciones, TOTAL FALTANTE 32 -> 28): drawVirtualPad
+  0x4f768 + drawVirtualPad4iPad 0x4fc64 (coords fijas vs joypadData 0x10fe1c
+  con GRP_SetScale; ataque consume/resetea fireKeyPressedDraw 0x10fdcc) +
+  virtualPadTouch 0x4f8f0 (4 rects fijos; btn1 ataque: lastHitTargetNumber=
+  0xff, setUnitStatus, firePressed=0, setGamePlayStatus(4), cola común
+  changeInGameMenu(0x1c,1); btn3 = menú 0x14 + popup KEY_STR_1898 +
+  selectKeyType=0 con gate canISave) + virtualPad4iPadTouch 0x4fe0c (CLON
+  insn-a-insn de la normal; NO lee joypadData pese al nombre). Dos
+  CORRECCIONES a notas previas: y del ataque = SCRHEIGHT−0x29 (no SCRWIDTH)
+  y gate de img[+0x7c] = initComboCounter 0x106701 (no itemdb). Observación:
+  init sin nombre 0x4fa8c..0x4fc64 (isPad -> init joypadData/JOYPAD_DATA).
+  Documentado en contract_events §25.
+- FALTANTES 32 -> 28. Siguiente: u259 gamePlayingPress/ReleaseTouch +
+  controlCustom.
+
 ## u257 (2026-12-15, sesion 3)
 
 - Lote QUICKSLOTS II (3 funciones, TOTAL FALTANTE 35 -> 32): quickSlotPopupKey

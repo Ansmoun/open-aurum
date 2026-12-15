@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **32** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **28** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -931,14 +931,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x27a78 | 0x37a78 | `totalPopupTouch` | PORTADA | popupdraw.c, popupdraw.h, shop.c |
 | 0x4eec4 | 0x5eec4 | `updateDrawWar` | FALTANTE | — |
 
-### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 7, entendidas sin port 6)
+### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 3, entendidas sin port 10)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x60b88 | 0x70b88 | `checkReturnKey` | ENTENDIDO | contract_hud §1.6 (u202): 1 si *(u32)0x10ee18==3 o getPopupType()==0x14 o (estado==2 y byte 0x110f01==1 y lider[+0x96]==0xb); callers 0x2310e/0x2320e |
 | 0x50248 | 0x60248 | `controlCustomTouch` | FALTANTE | — |
 | 0x4ff78 | 0x5ff78 | `drawControlCustom` | FALTANTE | — |
-| 0x4f768 | 0x5f768 | `drawVirtualPad` | FALTANTE | — |
-| 0x4fc64 | 0x5fc64 | `drawVirtualPad4iPad` | FALTANTE | — |
+| 0x4f768 | 0x5f768 | `drawVirtualPad` | ENTENDIDO | contract_events §25.1 (u258: UP img[+0xfc+0x20] en (0x50,SCRHEIGHT−0x50); 4 casos nextFieldMove (4/0/2/6) gated por pressedTouch 0x1066e9 con flips GL 7/4/5/3; ataque img[+0x78] en (SCRWIDTH−0x29, SCRHEIGHT−0x29); combo img[+0x7c] si (s8)initComboCounter 0x106701>0; canISave -> alpha 0xaa img[+0x48] + 0xff img[+0xfc+0x14]) |
+| 0x4fc64 | 0x5fc64 | `drawVirtualPad4iPad` | ENTENDIDO | contract_events §25.2 (u258: igual a 25.1 pero coords/scale desde joypadData 0x10fe1c (jd[0/4/8] UP, jd[0xc/0x10/0x14] ataque) con GRP_SetScale; ataque consume y resetea fireKeyPressedDraw 0x10fdcc; offsets iPad casos 2 (x+0x19,y−0xa) y 6 (y−0xc)) |
 | 0x2a4ac | 0x3a4ac | `gameTitleKey` | PORTADA | boot.c, boot.h, rayapp.c |
 | 0x2a4d0 | 0x3a4d0 | `gameTitleTouch` | PORTADA | boot.c, boot.h, rayapp.c |
 | 0x22b20 | 0x32b20 | `keyPressed2` | PORTADA | keyevt.c, keyevt.h |
@@ -953,8 +953,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3a938 | 0x4a938 | `selectWeaponKey` | PORTADA | selecthero.c, selecthero.h, zone.c |
 | 0x32658 | 0x42658 | `stuffPocketKey` | FALTANTE | — |
 | 0x22e30 | 0x32e30 | `updateTouchPressCounter` | ENTENDIDO | contract_events §10.1 (u229: 11 hw; contador de frames desde el press en m_stTouchEvent 0x1066d0+0x14 — incremento en [0,9], a 10 salta a -1 congelado (QUIRK), guard v<0 return; caller ÚNICO initTouchEvent bl @0x22e52 (por frame via paintGame2); lectores ==1 = press fresco: buttonInfoWindowTouch @0x2d9a4 y buttonInfoWindowTouch2 @0x35950) |
-| 0x4fe0c | 0x5fe0c | `virtualPad4iPadTouch` | FALTANTE | — |
-| 0x4f8f0 | 0x5f8f0 | `virtualPadTouch` | FALTANTE | — |
+| 0x4fe0c | 0x5fe0c | `virtualPad4iPadTouch` | ENTENDIDO | contract_events §25.4 (u258: CLON insn-a-insn de virtualPadTouch — mismos 4 rects fijos (0,0,0xa0,0x28)/(SCRWIDTH−0x32,0,0x32,0x32)/(SCRWIDTH−0x88,0,0x3c,0x28)/(SCRWIDTH−0xd2,0,0x32,0x28), gate readyTouchPress()==0, cola común changeInGameMenu(0x1c/0x17/0x21,1), btn3 con canISave+setPopupInfo KEY_STR_1898+selectKeyType=0; NO lee joypadData pese al nombre) |
+| 0x4f8f0 | 0x5f8f0 | `virtualPadTouch` | ENTENDIDO | contract_events §25.3 (u258: btn1 ataque — gate currentFieldMap==1, stop/stopVib/play(0x1c,0), lastHitTargetNumber=0xff, setUnitStatus(*unitIndex), firePressed=0, setGamePlayStatus(4), changeInGameMenu(0x1c,1); btn2 menú 0x17 sin gate; btn3 menú 0x14+popup KEY_STR_1898+selectKeyType=0 con gate canISave; btn4 menú 0x21 con gate canISave; QUIRK: 2º arg de play = cercanía residual de closePointToRect) |
 
 ### LOOP PRINCIPAL/JUEGO — 40 funciones (portadas 27, faltantes 4, entendidas sin port 9)
 | ELF | Ghidra | Función | Estado | Referencia en port |
@@ -1837,5 +1837,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 > **0x4fc64 (0x1a8 B), 0x4f768 (0x188 B), 0x4f8f0** — dibujan iconos/
 > estados con GL_SetFlipType(3/4/5/7) + GRP_DrawImage/GRP_DrawImageEX;
 > son los consumidores reales de los flip-types del dispatcher §21.
-> Trazo completo → lane HUD/UI (§36.6).
+> Trazo completo → lane HUD/UI (§36.6). TRAZADOS en u258: contract_events
+> §25 (los tres + virtualPad4iPadTouch 0x4fe0c, clon insn-a-insn de
+> 0x4f8f0).
 > docs/fase0_efectos_particulas.md §35.9-§36.5.

@@ -1580,3 +1580,108 @@ Gate bKey 0x1066f8; k = *keyCode 0x1066f4:
 CORRECCIÓN u253 (contract_hud §16, casos 0/3/11): el orden real de
 useItem es `useItem(t = itemId, *unitIndex, n/idx)` (r0 = id, r1 = unit,
 r2 = n) — confirmado aquí insn-a-insn; §16 decía el orden invertido.
+
+## 25. Virtual pad: drawVirtualPad / drawVirtualPad4iPad / virtualPadTouch / virtualPad4iPadTouch — u258 (CERRADOS trazado 1:1, sin port)
+
+Imágenes vía gamePlayingImg (0x11c670, GOT 0x792d4), offsets byte sobre la
+base: +0xfc+0x20 UP normal, +0xfc+0x24 UP alternativo (por flip), +0x78
+ataque normal, +0x7c ataque con combo, +0x48 overlay save 1, +0xfc+0x14
+overlay save 2. Firmas usadas: GRP_DrawImage(img, x, y, a4, sp0) y
+GRP_DrawImageEX(img, x, y, a4, sp0, sp4); GL_SetFlipType(n); GRP_SetScale(f);
+GRP_SetAlpha(a).
+
+### 25.1 drawVirtualPad() 0x4f768..0x4f8d2 (0x16a B, pool hasta 0x4f8f0)
+
+1. UP: `GRP_DrawImage(img[+0xfc+0x20], 0x50, SCRHEIGHT-0x50, 4, 1)`.
+2. Si `*(u8*)pressedTouch (0x1066e9, GOT 0x79b04) != 0`, según `(s8)
+   nextFieldMove (0x110f05, GOT 0x79368)` (casos excluyentes en cascada,
+   cada bloque re-testea pressedTouch):
+   - == 4 -> `GRP_DrawImage(img[+0xfc+0x24], 0x50, SCRHEIGHT-0x50, 7, 1)`.
+   - == 0 -> `GL_SetFlipType(4)` + `GRP_DrawImageEX(img[+0x24], 0x50,
+     SCRHEIGHT-0x50, 1, 0, 1)`.
+   - == 2 -> `GL_SetFlipType(5)` + `GRP_DrawImageEX(img[+0x24], x=0x69,
+     y=SCRHEIGHT-0x5a, 5, 0, 1)`.
+   - == 6 -> `GL_SetFlipType(3)` + `GRP_DrawImageEX(img[+0x24], 0x50,
+     y=SCRHEIGHT-0x5c, 3, 0, 1)`.
+3. Ataque: `GRP_DrawImage(img[+0x78], SCRWIDTH-0x29, SCRHEIGHT-0x29, 4, 1)`.
+   CORRECCIÓN de la nota previa de sesión: y = SCRHEIGHT-0x29 (sp[0x14]
+   guarda el puntero a SCRHEIGHT, no a SCRWIDTH).
+4. Si `(s8)*(u8*)initComboCounter (0x106701, GOT 0x7943c) > 0` ->
+   `GRP_DrawImage(img[+0x7c], mismas coords, 4, 1)`. CORRECCIÓN: el gate es
+   initComboCounter, no la itemdb.
+5. Si `canISave() (0x34614) != 0`: `GRP_SetAlpha(0xaa)`; `GRP_DrawImage(
+   img[+0x48], SCRWIDTH-0x7e, 0, 0, 0)`; `GRP_SetAlpha(0xff)`;
+   `GRP_DrawImage(img[+0xfc+0x14], SCRWIDTH-0xc8, 0, 0, 0)`.
+
+### 25.2 drawVirtualPad4iPad() 0x4fc64..0x4fdec (0x288 B, pool hasta 0x4fe0c)
+
+jd = joypadData (0x10fe1c, GOT 0x796d4): jd[0]=x UP, jd[4]=y UP, jd[8]=
+scale UP (float), jd[0xc]=x ataque, jd[0x10]=y ataque, jd[0x14]=scale
+ataque (float).
+
+- Entrada: `GRP_SetScale(jd[8])`; UP idle `GRP_DrawImageEX(img[+0xfc+0x20],
+  jd[0], jd[4], 4, 0, 1)`.
+- Mismos 4 casos nextFieldMove (4/0/2/6) que 25.1 con GRP_DrawImageEX,
+  re-aplicando `GRP_SetScale(jd[8])` antes de cada dibujado; mismos flips
+  (4/5/3; ==4 usa modo 7 sin flip). Offsets iPad: caso 2 -> x+0x19, y-0xa;
+  caso 6 -> y-0xc; caso 0 sin offset.
+- Ataque: `GRP_SetScale(jd[0x14])`; img = `*(u8*)fireKeyPressedDraw
+  (0x10fdcc, GOT 0x79b0c) != 0 ? img[+0x7c] : img[+0x78]`;
+  `GRP_DrawImageEX(img, jd[0xc], jd[0x10], 4, 0, 1)`; después
+  `*(u8*)fireKeyPressedDraw = 0` (este dibujo es el consumidor que resetea
+  el flag).
+- canISave: idéntico a 25.1 paso 5 (sin cambios de coordenadas).
+
+### 25.3 virtualPadTouch() 0x4f8f0..0x4fa32 (0x142 B, pool hasta 0x4fa5a)
+
+`if (readyTouchPress() (0x22d60) != 0) return;` — sólo procesa cuando
+devuelve 0. t = getTouchEvent() (0x22e24); tx=[t], ty=[t+4]. Cuatro rects
+fijos probados con `closePointToRect(tx, ty, x, y, w, h)` (0x22fac); c =
+valor devuelto (cercanía):
+
+- btn1 (0, 0, 0xa0, 0x28), si c1 != 0:
+  - Gate: si `(s16)*currentFieldMap (0x110efe, GOT 0x79324) == 1` -> return
+    sin acción.
+  - `stop()` 0x58b48; `stopVib()` 0x60ca0; `play(0x1c, 0)` 0x58a20;
+    `*(u8*)lastHitTargetNumber (0x110a39, GOT 0x7938c) = 0xff`;
+    `setUnitStatus(*(u32*)unitIndex (0x11181c, GOT 0x79318))` 0x58df0;
+    `*(u8*)firePressed (0x110f02, GOT 0x79364) = 0`;
+    `setGamePlayStatus(4)` 0x22850; y cola compartida: `changeInGameMenu(
+    0x1c, 1)` 0x2cbb0. CORRECCIÓN de la nota previa de sesión: btn1 TAMBIÉN
+    llama changeInGameMenu(0x1c, 1) — las tres ramas btn1/btn2/btn4 saltan a
+    una cola común `movs r1,#1; bl changeInGameMenu` en 0x4ff48 (en
+    virtualPadTouch 0x4fa2c).
+- btn2 (SCRWIDTH-0x32, 0, 0x32, 0x32), si c2 != 0 (sin gate canISave):
+  `stop`; `stopVib`; `play(0x1b, c1)`; `setGamePlayStatus(4)`;
+  `changeInGameMenu(0x17, 1)`.
+- btn3 (SCRWIDTH-0x88, 0, 0x3c, 0x28), si c3 != 0, con gate
+  `canISave() (0x34614) != 0`: `stop`; `stopVib`; `play(0x1c, c2)`;
+  `setGamePlayStatus(4)`; `changeInGameMenu(0x14, 1)`;
+  `setPopupInfo(0, -1, "KEY_STR_1898" @0x76102, 0xfff9d7, -1, 4)` 0x2b334
+  (r0=0, r1=-1, r3=color 0xfff9d7, sp0=-1, sp4=4);
+  `*(u8*)selectKeyType (0x10ede0, GOT 0x79238) = 0`; return (sin cola
+  común).
+- btn4 (SCRWIDTH-0xd2, 0, 0x32, 0x28), si c4 != 0, con gate canISave():
+  `play(0x1c, c3)`; `setGamePlayStatus(4)`; `changeInGameMenu(0x21, 1)`.
+
+QUIRK: el 2º argumento de play() es un valor de cercanía residual de un
+closePointToRect anterior (c1/c2/c3 reutilizados por registro), no un
+parámetro con semántica propia.
+
+### 25.4 virtualPad4iPadTouch() 0x4fe0c..0x4ff50 (0x144 B, pool hasta 0x4ff78)
+
+IDÉNTICA insn-a-insn a virtualPadTouch (diff normalizado vacío: mismas
+llamadas, mismos rects fijos, misma cola compartida; sólo cambian
+direcciones de salto y pool). QUIRK documental: pese a su nombre NO lee
+joypadData/joypadTouchData — usa los mismos rects fijos que la variante
+normal; el modo iPad sólo existe en el dibujado (25.2). Clon literal
+(copy-paste del original).
+
+### 25.5 Observación: init sin nombre 0x4fa8c..0x4fc64 (sin dynsym, sin fila)
+
+Entre virtualPadTouch y drawVirtualPad4iPad: si `isPad() (0x6c090) != 0`
+inicializa campo a campo joypadData (0x10fe1c) y JOYPAD_DATA (0x10fe7c)
+(x=0x50, y desde SCRHEIGHT/SCRWIDTH, scale); helper float previo
+0x4fa5c..0x4fa88 = `(int)(a * (b*0.1f + 1.0f))` vía __aeabi_i2f/fmul/fadd/
+f2iz (coordenadas relativas a escala). No es FALTANTE (sin fila en
+SUBSISTEMAS); queda anotado para el census futuro.

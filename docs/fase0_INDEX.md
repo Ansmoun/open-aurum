@@ -1025,3 +1025,10 @@ EOF
   partículas byte[8]==0; obj[4] = flag de capa (0=atrás); 8 accessors
   triviales 0x691a0..0x69208 (2 const return 1, 3 pares get/set);
   bloque 0x68d74..0x69208 censado 100%.
+
+## Rev. 106 (2026-12-15, B-F1) — U-F0.115: drawFrontAllEffect — lane C04 cerrada
+
+- U-F0.115 (BRAVO): §36.74 — drawFrontAllEffect 0x68e64 = complemento
+  exacto del back pass (flip≠0, byte[8]≠0); NO existe
+  drawFrontScreenEffect en el render (sólo back); modelo de capas
+  confirmado; LANE [C04] CERRADA al 100% (0x66000..0x69712).

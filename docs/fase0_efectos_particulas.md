@@ -5814,3 +5814,26 @@ Coherencia: completa el modelo de capas del render de efectos
 (screenfx back → efectos capa-0 → partículas capa-0 | efectos capa-1 →
 partículas capa-1 → UI), y deja el bloque 0x68d74..0x69208 censado al
 100% sin huecos.
+
+### §36.74 — U-F0.115 [C04] (2026-12-15, B-F1, rev. 106): drawFrontAllEffect 0x68e64 — modelo de capas CONFIRMADO (cierre de lane)
+
+**drawFrontAllEffect 0x68e64 (116 B; sin args)** — pasada DELANTERA:
+1. Loop por la lista de effect-objects activos: si
+   `obj != 0 && (u8)obj[4] != 0 && obj[0x24] >= 0` →
+   `drawEffectObject 0x6776c(obj)` — test COMPLEMENTARIO exacto al de
+   drawBackAllEffect (§36.73): flip≠0 = delante.
+2. Loop por partículas activas: si `p != 0 && (u8)p[8] != 0` →
+   `drawParticleObject 0x68d74(p)`.
+3. **NO llama drawFrontScreenEffect** — los screenfx sólo se dibujan en
+   la pasada trasera (drawBackScreenEffect); "front screen effect" no
+   existe en el render (el nombre de la export es engañoso).
+
+**Modelo de capas del render de efectos — CONFIRMADO insn-a-insn**:
+`drawMap: drawBackAllEffect (screenfx back → efectos flip=0 →
+partículas byte[8]=0) → [mapa/acción] → paintGame2: drawFrontAllEffect
+(efectos flip≠0 → partículas byte[8]≠0) → UI`.
+
+**LANE [C04] CERRADA**: el bloque completo 0x66000..0x69712 (sistema de
+efectos + partículas + GRP) queda censado y trazado al 100%: 46 dynsym
++ 5 helpers de caja + dispatcher + structs (effect-object 0x2c, pool
+partículas 0x660) + 4 tablas de datos + PRNG + cadenas GLES.

@@ -2879,78 +2879,68 @@ arg8=[sp+0x44] (byte) = blendflag.
    GL_ONE_MINUS_SRC_ALPHA)** final @0x6e150 (lits 0x6e16c/0x6e170) —
    restaura el blend por defecto de la capa.
 
-**Notas cross-lane**: (a) los 4 helpers GRP/GL de estado llamados en la
-cola — 0x6cda0 (SetAlpha), 0x6ce88 (SetScale), 0x6cea8 (¿SetFlipType?,
-HIPÓTESIS por aridad/valor 0 — verificar en RENDER), 0x6cec8(0) (sin
-nombre, HIPÓTESIS reset de estado) — y 0x6ccaa (SetAlign) son
-SIN-DYNSYM; quedan anotados para RENDER-GRP/UI. (b) El caller 0x45f50
-de GL_DrawShadowImage está fuera del carril (lane MAPA/UNIDADES) —
-cortesía cerrada aquí, trazo del caller pertenece a su lane. (c) El
+**Notas cross-lane**: (a) los helpers de estado llamados en la cola —
+0x6cda0 (GL_SetAlpha), 0x6ce88 (GL_SetScale), 0x6cea8 (GL_SetRotate),
+0x6cec8 (GL_SetFlipType) y 0x6ccaa (GRP_SetAlign) — resueltos y
+censados en §36.4 (nombres §21/§22.4). (b) El caller 0x45f50
+de GL_DrawShadowImage está fuera del carril: es **drawObjectShadow
+0x45f10** (dynsym, PORTADA en objdraw.c) — ver §36.4. (c) El
 censo global sin-dynsym de §35.10 (8 funciones) NO incluye estas tres
 ni los helpers: son descubrimientos de hoy; el bloque GL del carril
-queda SIN hipótesis abiertas (las 2 marcadas en (a) son de RENDER, no
-del carril).
+queda SIN hipótesis abiertas (los helpers quedaron resueltos en
+§36.4 con nombres de §22.4).
 
-### §36.4 Resolución de las HIPÓTESIS de §36.3(a): accesores de estado GL/GRP (U-F0.43)
+### §36.4 Accesores de estado GL/GRP — U-F0.43/44 (CONSULTA cruzada con §21/§22)
 
-Cortesía cross-lane (RENDER-GRP/UI): los 5 helpers sin dynsym de la cola
-de GL_DrawShadowImage, trazados insn-a-insn. **Regla de método nueva
-confirmada empíricamente**: `LDR literal` usa PC ALINEADO
-(Align(insn+4,4)+imm), pero `ADD rX,pc` (ADR) usa PC SIN alinear
-(insn+4+lit) — verificar caso por caso.
+CORRECCIÓN de esta misma sección (rev. 34): la primera versión de §36.4
+etiquetó 0x6cea8 como "GL_SetFlipType" y 0x6cec8 como "unknown". §22.4 ya
+tenía el mapa resuelto y manda: **0x6cea8 = GL_SetRotate**
+(m_fRotateValue f32 = **0x1ec1a8**, slot 0x79e7c) y **0x6cec8 =
+GL_SetFlipType** (m_eFlipType = **0x1ec1a4**, slot 0x79e80). La evidencia
+nueva de hoy CONFIRMA §22.4: `movs r0,#4/5; bl 0x6cec8` inmediatamente
+antes de `bl GRP_DrawImageEX 0x69736` @0x4f7d4/0x4f802 (tipo de dibujo
+0..7 → los case_uqi de §33.7/§36.3), reset a 0 en las colas de
+GL_DrawImageEX/GL_DrawShadowImage, y wrappers de 6 bytes 0x692a0 (set) /
+0x692a8 (get) — coherente con "GRP_SetFlipType" de §21/§35.9.
 
-**Familia de accesores de 10 bytes** (`02 4b 7b 44 1b 68 (18|10) (60|68)
-70 47` = ldr r3,[pc,#8]; add r3,pc; ldr r3,[r3]; str/ldr r0,[r3]; bx lr
-+ pool), pares set/get sobre slots .rel.dyn R_ARM_RELATIVE:
+Tabla de accesores de 10 bytes (`02 4b 7b 44 1b 68 (18|10) (60|68) 70 47`
+= ldr r3,[pc,#8]; add r3,pc; ldr r3,[r3]; str/ldr r0,[r3]; bx lr) con
+nombres de §22.4 + censos de callers de hoy:
 
-| Función | Tipo | Slot GOT | Global real | Nombre de trabajo |
+| Función | Nombre (§22.4) | Slot GOT | Global | Callers (censo hoy) |
 |---|---|---|---|---|
-| 0x6ce88 | SET | 0x79e78 | 0x1ec1ac (float) | **GL_SetScale** |
-| 0x6ce98 | GET | 0x79e78 | 0x1ec1ac | **GL_GetScale** (§36.3 paso 1 ✓) |
-| 0x6cea8 | SET | 0x79e7c | 0x1ec1a8 (int?) | **GL_SetFlipType** (HIPÓTESIS: int, se llama con 0 en cola §36.3) |
-| 0x6ceb8 | GET | 0x79e7c | 0x1ec1a8 | GL_GetFlipType |
-| 0x6cec8 | SET | 0x79e80 | 0x1ec1a4 | GL_SetUnknown (HIPÓTESIS: reset de estado GL; se llama con 0) |
-| 0x6ced8 | GET | 0x79e80 | 0x1ec1a4 | GL_GetUnknown |
+| 0x6ce88 | GL_SetScale | 0x79e78 | m_fScaleValue 0x1ec1ac | 7: 0x6925c, 0x6c4a4, 0x6c58e, 0x6c666, 0x6c746, 0x6de12, 0x6e142 |
+| 0x6ce98 | GL_GetScale | 0x79e78 | m_fScaleValue | 2: 0x6dd14, 0x6e032 |
+| 0x6cea8 | GL_SetRotate | 0x79e7c | m_fRotateValue 0x1ec1a8 | 2 (colas 0x6de0a, 0x6e13a, valor 0) |
+| 0x6ceb8 | (get rotate) | 0x79e7c | m_fRotateValue | 0 directas |
+| 0x6cec8 | GL_SetFlipType | 0x79e80 | m_eFlipType 0x1ec1a4 | 9: 0x4f7d4(4), 0x4f802(5), 0x4f836, 0x4fce4, 0x4fd20, 0x4fd5e, 0x692a2, 0x6de18, 0x6e148 |
+| 0x6ced8 | GL_GetFlipType | 0x79e80 | m_eFlipType | 2: 0x692aa (wrapper), 0x6d296 |
 
-**SetAlpha 0x6cda0 CONFIRMADO** (ya no HIPÓTESIS): push {r3,lr};
-`cmp a,#0xff; bgt →1.0f`; clamp negativo a 0 (`mvns/asrs #0x1f/ands`);
-`m_fAlpha = (float)a / 255.0f` — divisor **255.0f = 0x437f0000**
-@0x6cdc8, store en *GOT[0x79e74] = **0x1ec1bc**. Consecuencia: **m_fAlpha
-∈ [0.0, 1.0]** — el `fcmpge(m_fAlpha, 1.0f)` de §36.3 paso 5 es "alpha a
-tope". Helpers derivados: **0x6cdd0 = GetAlphaInt** =
-`f2iz(m_fAlpha × 255.0f)` (lit 0x437f0000 @0x6cdec) y **0x6cdf0 =
-GL_GetAlpha** (lee 0x1ec1bc crudo, slot 0x79e74 ✓).
+Aportaciones NUEVAS de hoy (no cubiertas por §21/§22):
 
-**Mapa completo del bloque de color GL (globals reales en .bss)**:
-GOT 0x79e68→**0x1ec1b8 = m_fRed**, 0x79e6c→**0x1ec1b4 = m_fGreen**,
-0x79e70→**0x1ec1b0 = m_fBlue**, 0x79e74→**0x1ec1bc = m_fAlpha**,
-0x79e78→**0x1ec1ac = m_fScale (GL)**, 0x79e7c→**0x1ec1a8 = flipType?**,
-0x79e80→**0x1ec1a4 = unknown**. Los slots de color (0x79e68..0x79e74)
-usan SIEMPRE la aritmética GOT ancla 0x79eb4 (§35/§36.1/§36.3) ✓;
-m_fRed/Green/Blue/Alpha quedan identificados sin ambigüedad.
+- **GL_SetAlpha 0x6cda0, detalle de clamps**: `cmp a,#0xff; bgt →
+  m_fAlpha = 1.0f` (sin dividir); clamp negativo a 0 (`mvns/asrs
+  #0x1f/ands`); resto `m_fAlpha = (float)a / 255.0f` (divisor
+  0x437f0000 @0x6cdc8) — **m_fAlpha ∈ [0.0, 1.0]**; el
+  `fcmpge(m_fAlpha, 1.0f)` de §36.3 paso 5 es "alpha a tope".
+- **GL_GetAlpha 0x6cdf0** (lee 0x1ec1bc crudo) y **GetAlphaInt 0x6cdd0**
+  = `f2iz(m_fAlpha × 255.0f)` (lit 0x437f0000 @0x6cdec) — helpers sin
+  dynsym nuevos para RENDER.
+- **GL_ResetState 0x6c820** (nuevo, 0x5c B hasta pool 0x6c878): ceroea
+  m_fRed (0x79e68), m_fGreen (0x79e6c), 0x791FC, m_fBlue ← **1.0f**
+  (0x79e70), m_fAlpha ← 0, m_fScaleValue ← 0 (0x79e78), m_eFlipType ← 0
+  (0x79e80) — nota: el pool 0x6c890/94/98 (hits de slots 0x79e78/7c/80)
+  pertenece a ESTA función, no a otra; luego lee unknown(0x79e80)→
+  [0x791F8]→SCRHEIGHT→[0x791FC] y llama a 0x6c7b0 (8 callers: init de GL).
+  Estado inicial: color negro con azul=1, α=0, escala 0, flip 0.
+- **Caller de GL_DrawShadowImage identificado**: 0x45f50 está en
+  **drawObjectShadow 0x45f10** (dynsym real, PORTADA en objdraw.c —
+  contract_map.md §211: GRP_SetColor(0); GRP_SetAlpha(0x7d)). Refina
+  §36.3(b): no es solo "lane MAPA/UNIDADES" — es una función ya portada
+  que consume el trazado de hoy.
+- Regla de método (ya enunciada en §22.4, re-confirmada hoy): `LDR
+  literal` usa PC ALINEADO; `ADD rX,pc` usa PC = insn+4 SIN alinear.
 
-**GRP_SetAlign 0x6ccaa RESUELTO** (case_uqi 0x6e990, tabla inline
-@0x6ccba = bytes `04 05 0d 09 0a 13 0f 10`, índice = align−1, salto =
-0x6ccba + byte·2; r2=w, r3=h intactos al saltar; case_uqi preserva
-r1-r3): ajuste observado de (&x, &y) por align (align 0 u >8 → sin
-ajuste; bhi tras `subs r0,#1; cmp #7`):
-
-| align | ajuste x | ajuste y |
-|---|---|---|
-| 1 | −w/2 | — |
-| 2 | −w | — |
-| 3 | — | −h/2 |
-| 4 | −w/2 | −h/2 |
-| 5 | −w | −h/2 |
-| 6 | — | −h |
-| 7 | −w/2 | −h |
-| 8 | −w | −h |
-
-(Semántica de anclas — HIPÓTESIS razonada: 1=CX, 2=RX, 3=CY, 4=CR,
-5=RB?? ver patrón: 6=LX+BY, 7=CX+BY, 8=RX+BY — NOMBRAR en RENDER; el
-binario manda: tabla anterior es 1:1.)
-
-Con esto, las HIPÓTESIS marcadas en §36.3(a) quedan resueltas o
-reducidas a nombres (0x6cea8 flipType, 0x6cec8 unknown) — **el carril
-EFECTOS/PARTÍCULAS sigue sin hipótesis abiertas propias**; las 2
-restantes son globals de RENDER a confirmar por su lane.
+Con esto, las HIPÓTESIS de §36.3(a) quedan RESUELTAS por §22.4 +
+evidencia de hoy; el carril EFECTOS/PARTÍCULAS sigue sin hipótesis
+abiertas propias.

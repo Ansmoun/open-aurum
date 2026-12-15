@@ -511,3 +511,14 @@ EOF
   (R/G/B/A); **GRP_SetAlign 0x6ccaa resuelto** (tabla align 1..8 vía
   case_uqi @0x6ccba). Regla de método: LDR literal PC alineado vs
   ADD rX,pc PC sin alinear.
+
+## Rev. 2026-12-15 (tarde 34, [C04]) — U-F0.43/44: accesores GL censados, alineados con §22.4 + GL_ResetState
+
+- U-F0.43/44 (BRAVO): §36.4 reescrita — CORRECCIÓN de la rev. 33
+  (0x6cea8 = GL_SetRotate/m_fRotateValue 0x1ec1a8; 0x6cec8 =
+  GL_SetFlipType/m_eFlipType 0x1ec1a4 — §22.4 manda; evidencia nueva:
+  SetFlipType(4/5) antes de GRP_DrawImageEX @0x4f7d4/0x4f802, wrappers
+  0x692a0/0x692a8, censos de callers). NUEVOS: GL_GetAlpha 0x6cdf0,
+  GetAlphaInt 0x6cdd0, GL_ResetState 0x6c820 (init GL: R=G=0, B=1.0,
+  α=0, escala=0, flip=0 → 0x6c7b0). Caller de GL_DrawShadowImage =
+  drawObjectShadow 0x45f10 (PORTADA). SetAlpha: m_fAlpha ∈ [0,1].

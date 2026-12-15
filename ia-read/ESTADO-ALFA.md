@@ -639,10 +639,18 @@ sin conflicto de contenido). Unidades cerradas:
   0x11c8f0, 0x11c8f4 (contexto de fuente, rellenador pendiente).
   SUBSISTEMAS: TEXTO 7 -> 5, TOTAL FALTANTE 97 -> 95.
 
-Siguiente: TEXTO 5 (getDecimalNumber 0x6bcae, drawCharString 0x624c4,
-calculTextImage 0x623c4, writeDataNumberToString 0x4961c,
-writeDataString 0x49c9c), MASCOTAS 2, BOOT 2, QUICKSLOTS 10 (pequeños);
-ITEMS 2 grandes al final.
+- u236 getDecimalNumber 0x6bcae — contract_events §20, CERRADO 1:1
+  (.dynsym #2211, 40 B). out[0] = b/a; out[1] = ((10*n)*a/b) % (10*n)
+  via __aeabi_idiv/__aeabi_idivmod. SIN caller estático verificado por
+  triple vía (blsweep, barrido manual BL/BLX de .text completo, pools +
+  relocs ABS32/REL32 = 0) — HUÉRFANA, no OMITIDA red (matemática pura);
+  PDC sin CALL XREFs. Estado final: ENTENDIDA + huérfana, decisión de
+  depuración para el COORD.
+  SUBSISTEMAS: TEXTO 5 -> 4, TOTAL FALTANTE 95 -> 94.
+
+Siguiente: TEXTO 4 (drawCharString 0x624c4, calculTextImage 0x623c4,
+writeDataNumberToString 0x4961c, writeDataString 0x49c9c), MASCOTAS 2,
+BOOT 2, QUICKSLOTS 10 (pequeños); ITEMS 2 grandes al final.
 
 ---
 

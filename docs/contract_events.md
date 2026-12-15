@@ -1307,3 +1307,32 @@ clase de jamo), 0x7d954/0x7d936 tablas .data de índices Johab (slots
 0x79d4c/0x79d50). QUIRK de seguridad: si el carácter tras '`' no es
 dígito, el índice queda fuera de FONT_COLOR sin comprobar (lectura
 fuera de tabla potencial).
+
+## 20. getDecimalNumber (0x6bcae..0x6bcd6, 40 B) — separa un entero en cociente/resto — u236 (CERRADO trazado 1:1, sin port)
+
+Símbolo .dynsym #2211 validado con readelf (0x6bcaf, 40 B). Firma
+(justificada abajo): `void getDecimalNumber(int a /*r0*/, int *out /*r1*/,
+int b /*r2*/, int n /*r3*/)`.
+
+Capstone completo (@0x6bcae..0x6bcd4):
+```
+r7 = n * 10
+out[0] = b / a                  ; __aeabi_idiv (blx 0x6e9b8) @0x6bcbc
+r0 = (n * 10) * a
+out[1] = (r0 / b) % (n * 10)    ; idiv + idivmod @0x6bcc8..0x6bcce
+```
+En pseudo: `d = 10*n; out[0] = b/a; out[1] = ((d*a)/b) % d`.
+HIPÓTESIS anotada (nombres de args no verificables por A/B estático): util
+de descomposición decimal para el render de números de la fuente bitmap
+(subsistema TEXTO — de ahí su clasificación), con out[0]/out[1] como
+dígito(s) a dibujar; el orden exacto de los operandos (a vs b en cada
+división) es el literal del binario.
+
+**Sin caller estático** (blsweep 0; barrido manual de BL/BLX imm sobre
+todo .text 0x10000..0x79000 → 0 hits; sin pools con 0x6bcae/0x6bcaf;
+0 relocs ABS32/REL32 en el binario). Patrón idéntico al de drawChars
+u235 (también sin callers fuera de drawCharString — aquí ni eso). No es
+OMITIDA red (matemática pura, sin I/O). PDC solo la define (PDC @147928,
+sin CALL XREFs). Estado final: ENTENDIDA y huérfana — la clase exacta de
+código muerto la decide el COORD si algún día se quiere depurar del
+inventario.

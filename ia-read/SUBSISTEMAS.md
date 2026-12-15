@@ -41,7 +41,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 12 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
 | AUDIO/VIBRACION | 25 | 11 | 5 | 0 | 0 |
-| TEXTO/FUENTE | 17 | 9 | 5 | 2 | 0 |
+| TEXTO/FUENTE | 17 | 9 | 4 | 3 | 0 |
 | EMOTICONES | 6 | 3 | 0 | 1 | 0 |
 | MASCOTAS (PET) | 3 | 1 | 2 | 0 | 0 |
 | DUNGEONS ESPECIALES | 8 | 2 | 6 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **95** | **301** | **167** |
+| **TOTAL** | **1492** | **621** | **94** | **302** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1051,7 +1051,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x589c8 | 0x689c8 | `volumeDown` | FALTANTE | — |
 | 0x589f4 | 0x689f4 | `volumeUp` | FALTANTE | — |
 
-### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 5, entendidas sin port 2)
+### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 4, entendidas sin port 3)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1063,7 +1063,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x622ac | 0x722ac | `drawSimpleText` | PORTADA | boot.c, popupdraw.c, popupdraw.h … |
 | 0x622cc | 0x722cc | `drawTextImage` | PORTADA | rayapp.c |
 | 0x61e82 | 0x71e82 | `drawThickString` | PORTADA | selecthero.c, selecthero.h, shop.c … |
-| 0x6bcae | 0x7bcae | `getDecimalNumber` | FALTANTE | — |
+| 0x6bcae | 0x7bcae | `getDecimalNumber` | ENTENDIDO | contract_events §20 (u236: out[0] = b/a; out[1] = ((10*n)*a/b) % (10*n) via __aeabi_idiv/__aeabi_idivmod; SIN caller estático — blsweep 0 + barrido manual BL/BLX + pools + relocs vacíos, huérfana verificada, no OMITIDA red) |
 | 0x61e64 | 0x71e64 | `getImageStringLength` | PORTADA | main.c, npcname.c, npcname.h … |
 | 0x1cc74 | 0x2cc74 | `getLocalizedString` | PORTADA | alert.h, gamedata.h, item.h … |
 | 0x62622 | 0x72622 | `getStrHalfHeight` | PORTADA | popupdraw.c, popupdraw.h, strhalf.c … |

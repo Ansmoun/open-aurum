@@ -1032,3 +1032,11 @@ EOF
   exacto del back pass (flip≠0, byte[8]≠0); NO existe
   drawFrontScreenEffect en el render (sólo back); modelo de capas
   confirmado; LANE [C04] CERRADA al 100% (0x66000..0x69712).
+
+## Rev. 107 (2026-12-15, B-F1) — U-F0.116: censo de huérfanas zona red
+
+- U-F0.116 (BRAVO): §36.75 — censo de las 5 huérfanas restantes
+  (0x1b07c JNI-string helper, 0x1d018/0x1d108/0x1f01c/0x1fb74 red/
+  paquetes, la última toca inventario) + 3 sub-helpers nuevos
+  (0x1f010/0x1fa18/0x1fb64): censo 11→14; propuesta de reasignación al
+  COORD.

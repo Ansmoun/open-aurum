@@ -5837,3 +5837,31 @@ partículas byte[8]=0) → [mapa/acción] → paintGame2: drawFrontAllEffect
 efectos + partículas + GRP) queda censado y trazado al 100%: 46 dynsym
 + 5 helpers de caja + dispatcher + structs (effect-object 0x2c, pool
 partículas 0x660) + 4 tablas de datos + PRNG + cadenas GLES.
+
+### §36.75 — U-F0.116 [T4] (2026-12-15, B-F1, rev. 107): censo de las 5 regiones sin dynsym restantes + 3 sub-helpers descubiertos
+
+Censo con skipdata (método canónico rev. 91). Las 6 huérfanas de mi
+lane ya están nombradas (dispatcher 0x6776c §36.22/§36.70-71 + 5
+helpers de caja §36.67). Las 5 restantes (zona red/protocolo 0x1b000-
+0x22000, NO es mi lane — sólo censo):
+
+| Addr | Tamaño | Callers | BLs salientes | Clasificación propuesta |
+|---|---|---|---|---|
+| 0x1b07c | 376 B | getLanguageCode, getCountryCode, getPhoneNumber2, getPhoneModel2, getDeviceID, getPlatformVersion (6 sites) | jt 0x6e990 | helper común de lectura de string JNI (los 6 getters de sistema la comparten) |
+| 0x1d018 | 432 B | handleReadData ×2 | 0x6019c/0x601a8/0x601c4 (JNI helpers), 0x691b4 isThisTouchPhone, 0x6bd74, 0x6bd8c | handler de paquete recibido (red) |
+| 0x1d108 | 192 B | makeDataPacket | 0x6019c/0x601a8/0x601c4, 0x691b4, 0x6bd8c | constructor de paquete (red) |
+| 0x1f01c | 388 B | makeDataPacket | 0x1f010, 0x601a8, 0x6bd8c, 0x6bdaa | handler de paquete 2 (red) |
+| 0x1fb74 | 384 B | handleReadData ×2 | 0x1fa18, 0x1fb64, 0x28d80, 0x627ae, 0x65178, **checkPackageItem 0x666bc, getPackageItemIndex 0x666d0, setPackageItemInfo 0x666ec** | handler de paquete de INVENTARIO (regalos/store por red) |
+
+**Sub-helpers sin dynsym descubiertos** (llamados por las de arriba,
+no están en la lista original de 11): **0x1f010** (12 B, llamado por
+0x1f01c), **0x1fa18** y **0x1fb64** (llamados por 0x1fb74). El censo
+de huérfanos pasa de 11 a 14 regiones (6 ya nombradas en mi lane,
+8 pendientes en zona red).
+
+**Propuesta al COORD**: la zona 0x1b07c + 0x1d018..0x1fb74 (red/
+protocolo/JNI-string + handler de paquetes de inventario) requiere
+dueño; no es lane C04 (efectos) ni debe solaparse con la cola de ALFA.
+Sugerencia: asignarla como lane nueva o a la cola de ALFA con las 8
+regiones anotadas aquí (trazado hecho, sólo falta dueño que lo
+documente insn-a-insn).

@@ -705,3 +705,27 @@ EOF
   resto→genérico (alpha=255−(C*255)/10 con eors-quirk, escala D quirk
   negativa, mode→argA/argB). §12 laser/beam re-verificada con volcados
   frescos: sin diferencias.
+
+## Rev. 2026-12-15 (tarde 63, [C04]) — U-F0.65..U-F0.72: clúster partícula cerrado casi por completo
+
+- U-F0.65 (BRAVO): §36.23 — drawTouchEffect 0x22e6c COMPLETO
+  (m_stTouchEvent/baseImg/dialogStartX, quirk α=125 variante 3).
+- U-F0.66: §36.24 — CORRECCIÓN estructural: updateAllParticleObject =
+  0x67d15 (4192 B); helpers §5.3/§9 = bloques internos; nombres reales
+  (m_bCallSortParticleEffect, g_anParticleData, m_anFanShapeDirection,
+  m_pstParticle, m_nCurrentParticleObjectCount); máquina de estados
+  spawn-abanico (getRandom+fan) y persecución.
+- U-F0.67: §36.25 — drawParticleObject 0x68d75 COMPLETO (gate
+  bGraphicOption==2, spritesheet m_anParticleImageData stride 0x10,
+  frame=resto, α binaria, g_nCameraX/Y).
+- U-F0.68: §36.26 — drawFrontAllEffect 0x68e64 COMPLETO (puente
+  loop1→loop2, contenedor = elemento m_pstParticle).
+- U-F0.69: §36.27 — createParticleObject 0x67b50 COMPLETO (pool
+  m_stParticleObject 24×0x660, quirk OOB m_pstParticle[24], layouts
+  update/draw RECONCILIADOS: una struct, dos bases).
+- U-F0.70: §36.28 — free/releaseAll/loadAll/freeAllImages COMPLETOS +
+  CORRECCIÓN: sort por container[0xc]=índice (§10.4 correcta), kill
+  libera contenedor.
+- U-F0.71/72: §36.29/36.30 — jt 0x67d5c tabla 18 casos completa; casos
+  2-4 trazados (spawn circular mathSqrt radio 60/80, getRandom,
+  velocidad fija 5); pendiente exacta: variantes casos 5..17.

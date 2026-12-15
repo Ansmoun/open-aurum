@@ -4134,3 +4134,21 @@ Cuerpos de casos sin trazar insn-a-insn: 0x67e42 (caso 3, entra en
 0x6846c (casos 5..17) y helper 0x68810. La cabeza común (gates, estados
 2/3, sort, kill, cola) está cerrada (§10 + §36.24 + §36.27 + §36.28);
 lo pendiente son las variantes de init/parámetros por tipo.
+
+## 36.30 U-F0.72 [C04] (2026-12-15, tarde, rev. 62) — casos 3-4 del jt (0x67f76..0x6805c): variantes del spawn circular
+
+- **Caso 3 (0x67f76..0x6801c)**: misma mecánica circular del caso 2
+  (tabB 0x79DCC, mathSqrt, radio 60=0xE10) pero: objetivo en el eje Y
+  (`rec[0x10] = def[0x14] + sqrt·tabB[sel].w1` tras fijar rec[0xc]);
+  **velocidad fija rec[0x14] = 5** (no rand(3)+5); tras el spawn ejecuta
+  UN paso de persecución inmediato (rec[4] += (xobj−x)/5, rec[8] ídem,
+  __divsi3); vida −0xf; gate de llegada anticipada: timer > 0xa →
+  estado 0; cola: cadena de oleadas + bl 0x68c8a (bloque común).
+- **Caso 4 (0x6802a..)**: clon del state-2 de §36.24.3 con **radio
+  getRandom(0x50=80)** (vs 50) y misma imagen g_anParticleData[def[4]*7+
+  rand(4)]; resto idéntico (rec[0x24]=0xff, sel=%3, tabB).
+- **HIPÓTESIS (no verificada, anotada como tal)**: los cuerpos restantes
+  (0x6808f..0x6846c, casos 5..17) son variantes del mismo esqueleto
+  (gate byte[0] → spawn con radios/rangos distintos → cola común
+  persecución/llegada/cadena). Verificar caso a caso solo si el port lo
+  exige; la cabeza común ya está cerrada.

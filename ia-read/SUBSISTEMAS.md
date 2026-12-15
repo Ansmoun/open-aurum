@@ -40,7 +40,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 12 | 0 | 0 |
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 12 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
-| AUDIO/VIBRACION | 25 | 11 | 12 | 0 | 0 |
+| AUDIO/VIBRACION | 25 | 11 | 5 | 0 | 0 |
 | TEXTO/FUENTE | 17 | 9 | 7 | 0 | 0 |
 | EMOTICONES | 6 | 3 | 3 | 0 | 0 |
 | MASCOTAS (PET) | 3 | 1 | 2 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **107** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **100** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1021,20 +1021,20 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x420b8 | 0x520b8 | `gameMenuPaint` | FALTANTE | — |
 | 0x28db4 | 0x38db4 | `handleLogo` | PORTADA | boot.c, boot.h |
 
-### AUDIO/VIBRACION — 25 funciones (portadas 11, faltantes 12, entendidas sin port 2)
+### AUDIO/VIBRACION — 25 funciones (portadas 11, faltantes 5, entendidas sin port 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x6c168 | 0x7c168 | `BGM_GetSoundNumber` | PORTADA | audio.c, audio.h, rayapp.c |
-| 0x6c10c | 0x7c10c | `BGM_GetVolume` | FALTANTE | — |
+| 0x6c10c | 0x7c10c | `BGM_GetVolume` | ENTENDIDO | contract_audio §1 (u232: stub `movs r0,#0` — return 0; SIN callers BL, código muerto en este build) |
 | 0x6c134 | 0x7c134 | `BGM_LoadResource` | PORTADA | audio.h |
 | 0x6c106 | 0x7c106 | `BGM_PauseMusic` | PORTADA | audio.h |
 | 0x6c0fe | 0x7c0fe | `BGM_PlayMusic` | PORTADA | audio.h |
-| 0x6c0f6 | 0x7c0f6 | `BGM_ReleaseResource` | FALTANTE | — |
-| 0x6c108 | 0x7c108 | `BGM_ResumeMusic` | FALTANTE | — |
+| 0x6c0f6 | 0x7c0f6 | `BGM_ReleaseResource` | ENTENDIDO | contract_audio §1 (u232: wrapper tail-call bl 0x1c408 JNI_ReleaseBGMResource; caller ÚNICO startSound 0x58a94 bl @0x58aaa) |
+| 0x6c108 | 0x7c108 | `BGM_ResumeMusic` | ENTENDIDO | contract_audio §1 (u232: stub bx lr no-op; SIN callers BL) |
 | 0x6c114 | 0x7c114 | `BGM_SetSoundNumber` | PORTADA | audio.h |
-| 0x6c110 | 0x7c110 | `BGM_SetSoundSpeed` | FALTANTE | — |
-| 0x6c10a | 0x7c10a | `BGM_SetVolume` | FALTANTE | — |
+| 0x6c110 | 0x7c110 | `BGM_SetSoundSpeed` | ENTENDIDO | contract_audio §1 (u232: stub bx lr no-op; SIN callers BL) |
+| 0x6c10a | 0x7c10a | `BGM_SetVolume` | ENTENDIDO | contract_audio §1 (u232: stub bx lr no-op; SIN callers BL) |
 | 0x6c124 | 0x7c124 | `BGM_StopMusic` | PORTADA | audio.c, audio.h, boot.c … |
 | 0x6c0da | 0x7c0da | `getAudioChanelType` | ENTENDIDO | contract_ingamemenu §12 (u197: (r0>12)?1:0; callers 0x58a9a en play/0x6c152) | — |
 | 0x58c7c | 0x68c7c | `getVibLevel` | ENTENDIDO | contract_ingamemenu §12 (u197: return 100 constante, stub vibración; caller 0x22962) | — |
@@ -1042,11 +1042,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x58a20 | 0x68a20 | `play` | PORTADA | audio.h, boot.c, boot.h … |
 | 0x58b64 | 0x68b64 | `play2` | PORTADA | audio.h, rayapp.c |
 | 0x58ad0 | 0x68ad0 | `runSound` | PORTADA | audio.h |
-| 0x60cbc | 0x70cbc | `runVib` | FALTANTE | — |
+| 0x60cbc | 0x70cbc | `runVib` | ENTENDIDO | contract_audio §1 (u232: 29 hw; caller ÚNICO updateGame2 bl @0x22d16 por frame; flag 0x11c5c8 + nivel (s8)*0x106749 > 0 + contador 0x11c5c0: ==0 -> stopVib, !=0 -> bl 0x1c968 JNI_StartVibrator; flag = 0; QUIRK: nivel <= 0 sale SIN limpiar flag) |
 | 0x58948 | 0x68948 | `soundSetting` | FALTANTE | — |
 | 0x58a94 | 0x68a94 | `startSound` | FALTANTE | — |
 | 0x58b48 | 0x68b48 | `stop` | PORTADA | cutscene.c, rayapp.c, stb_image.h … |
-| 0x60ca0 | 0x70ca0 | `stopVib` | FALTANTE | — |
+| 0x60ca0 | 0x70ca0 | `stopVib` | ENTENDIDO | contract_audio §1 (u232: 11 hw; limpia flag 0x11c5c8 = 0 y contador 0x11c5c0 = 0 via slots 0x79d2c/0x79d28; QUIRK: NO llama a JNI de paro; 11 callers: 9 handlers 0x4f6xx-0x4ffxx, 0x55c6a, runVib @0x60ce6) |
 | 0x60c40 | 0x70c40 | `vib` | PORTADA | optionsmenu.c, settings.h |
 | 0x589c8 | 0x689c8 | `volumeDown` | FALTANTE | — |
 | 0x589f4 | 0x689f4 | `volumeUp` | FALTANTE | — |

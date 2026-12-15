@@ -575,6 +575,23 @@ sin conflicto de contenido). Unidades cerradas:
   en la cadena de init.
   SUBSISTEMAS: HUD 12 -> 10, TOTAL FALTANTE 109 -> 107.
 
+- u232 lote AUDIO (7): stubs BGM_ResumeMusic 0x6c108 / BGM_SetVolume
+  0x6c10a / BGM_GetVolume 0x6c10c / BGM_SetSoundSpeed 0x6c110 (bx lr /
+  return 0, SIN callers — código muerto en este build) + wrappers
+  BGM_ReleaseResource 0x6c0f6 → JNI_ReleaseBGMResource 0x1c408 y
+  BGM_PlayMusic 0x6c0fe → JNI_StartBGMSound 0x1c470 (ambos con caller
+  ÚNICO startSound 0x58a94 @0x58aaa/0x58aba: release + play encadenados)
+  + cluster vibración stopVib 0x60ca0 / runVib 0x60cbc — contract_audio
+  §1 (nuevo). Globals NUEVAS: 0x11c5c8 (flag vib), 0x11c5c0 (contador
+  vib), 0x106749 (nivel vib (s8)). runVib: caller ÚNICO updateGame2
+  @0x22d16 (por frame); flag + nivel > 0 + contador == 0 → stopVib,
+  != 0 → bl 0x1c968 JNI_StartVibrator, luego flag = 0; QUIRK: nivel <= 0
+  sale SIN limpiar flag. stopVib: limpia flag+contador, NO llama a JNI
+  de paro (QUIRK); 11 callers (9 handlers 0x4f6xx-0x4ffxx, 0x55c6a,
+  runVib). Pendientes anotados: escritor del flag/contador (startVib
+  0x58a94 FALTANTE candidato), JNI_StopVibrator.
+  SUBSISTEMAS: AUDIO 12 -> 5, TOTAL FALTANTE 107 -> 100.
+
 Siguiente: ITEMS 2 (drawItemSimpleInfo 0x2e0ec 1150 hw, drawProcessItem
 0x39e24 1222 hw — grandes); INPUT/LOOP 12; QUICKSLOTS 10 (pequeños).
 

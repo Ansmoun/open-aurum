@@ -4,6 +4,21 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u276 (2026-12-15, sesion 3) — [C05] bloque 1.4 updateOurUnit
+
+Auditoria del seguidor del port contra contract_combate §22 (u186,
+re-verificado contra binario: tabla de casos 0x5bb40 = 03 24 85 3a bf
+a9 y prologo 0x5bacc-0x5bb36 insn-a-insn identicos) ->
+docs/c05_fase2_retrazado.md §3. Veredicto: desviacion ESTRUCTURAL
+justificada (el original no tiene cadena de heroes: unitIndex[1..] son
+seguidores/invocaciones con maquina de 6 estados; el port usa
+companeros permanentes con primitivas ya portadas; invocacion sin
+portar, setSummonBuff pendiente M2b). Hallazgos: copia u[0x83] ✓; el
+port usa radio fijo 2916 (0xb64 de st0/st1) donde st3 usa el umbral por
+unidad unit[+0x14] — consciente, anotado; st2/st4/st5 no implementados
+(cubierto por la desviacion estructural). Sin cambios de codigo.
+Suite verde (zone 20, boot 7/7 y 4/4).
+
 ## u275 (2026-12-15, sesion 3) — [C05] bloque 1.3 setAllUnitPosition
 
 Re-trazado insn-a-insn de 0x474a0 (0x12c B, capstone; literales

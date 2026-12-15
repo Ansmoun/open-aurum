@@ -149,9 +149,63 @@ recarga, igual que clearFieldAllUnit @0x47a54.
 - Suite: make all OK; zone_test 20 OK; bootconfirm 7/7; bootload 4/4.
 - checkGatePos caller único verificado (bl 0x47364 solo en 0x4754e).
 
+## §3 updateOurUnit 0x5bacc — auditoría del seguidor del port (u276)
+
+Contrato base: contract_combate **§22** (u186, CERRADO trazado 1:1).
+Re-verificación contra el binario (capstone): tabla de casos @0x5bb40 =
+bytes crudos `03 24 85 3a bf a9` ✓ (artefacto del PDC confirmado);
+prólogo 0x5bacc..0x5bb36 insn-a-insn idéntico (r5 = \*unitIndex[0] =
+héroe; updateUnitActionCount @0x58ecc; `--(s16)unit[+0x1da]` via
+0xed<<1, <= 0 → setDamagePrint(8, x, (u16)y+0x28, 8) @0x466c0 +
+deleteUnit(0, (s8)unit[0]) @0x4911c; si no: getBladeDataValue @0x5809c,
+setSummonBuff @0x586b8, unit[+0x83] = hero[+0x83], st = (s8)unit[+0x96]).
+Caller 0x55b72-0x55b90: loop k=1..(s8)unitIndexCount[0] excluyendo [0].
+
+### Veredicto sobre el port (rayapp.c `follow_leader`, llamado por los
+héroes i>0 siguiendo a g_hero[i-1] @3068)
+
+Desviación **estructural justificada** (ya anotada en rayapp.c:717 y en
+la nota de §22): el original no tiene "cadena de héroes" — unitIndex[1..]
+son seguidores/INVOCACIONES gobernados por la máquina de 6 estados
+(st0 búsqueda de target, st1 aproximar, st2 AUTO-ATAQUE con
+ACTION_ATTACK_commonAct @0x54070 en el último frame, st3 seguir target
+con umbral POR UNIDAD unit[+0x14], st4 EXPIRACIÓN de invocación via
+timer +0x1da → damage print + deleteUnit, st5 restauración de
+tint/buff). El port modela los compañeros como seguidores permanentes en
+cadena con las primitivas del original ya portadas (closeUnitBetweenP
+@0x47ae8, moveFieldUnitToTarget @0x5a2b4, setNewTarget @0x5a870,
+searchAndSetEnemyTarget @0x47b80 — todas PORTADAS según SUBSISTEMAS):
+st2/st4/st5 no aplican a miembros permanentes del grupo y la
+invocación del blade no está portada (setSummonBuff ENTENDIDO sin
+port; pendiente de M2b/post-A/B).
+
+Hallazgos de fidelidad del `follow_leader` vs §22:
+
+- u[0x83] = leader[0x83] copiado cada frame ✓ (0x5bb26-0x5bb30).
+- Radio de seguir: el port usa SIEMPRE FOLLOW_RADIUS2 = 2916 (0xb64,
+  el umbral de st0/st1 @lit 0x5bd04); el original en st3 usa el umbral
+  POR UNIDAD `unit[+0x14]` (word). Desviación consciente: los héroes
+  del port comparten stat base (setMyStat), umbral uniforme equivalente;
+  anotar si se porta la invocación.
+- El port NO implementa st2 (auto-ataque del seguidor), st4 (expiración)
+  ni st5 (tint) — cubierto por la desviación estructural de arriba.
+- updateUnitActionCount corre por toda unidad viva en el port
+  (rayapp.c:3127) ✓ igual que el original (caller común).
+
+Cuando se porte la invocación (M2b o post-A/B), updateOurUnit debe
+portarse 1:1 según contract_combate §22 sin pasar por follow_leader.
+
+### Verificación
+
+- Re-verificación binaria de §22 (tabla de casos + prólogo completo).
+- Suite: make all OK; zone_test 20 OK; bootconfirm 7/7; bootload 4/4
+  (sin cambios de código en esta unidad — solo auditoría).
+
+
+
 ## Pendientes del bloque 1 ([C05])
 
-- updateOurUnit, checkDialogHeadAndEmoticon:
-  re-trazar 1:1 o justificar con ASM + golden (siguientes unidades).
+- checkDialogHeadAndEmoticon: re-trazar 1:1 o justificar con ASM +
+  golden (última unidad del bloque 1).
 - Bloques 2-6 de la cola [C05] (hooks sin wiring, setItem/setItemLevel,
   wiring useItem/getItemUseDataType, ~130 sin golden, port base).

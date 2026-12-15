@@ -2862,3 +2862,25 @@ loadImageGameObject @0x55d4c.
 - Siguiente (repriorización u239+): BUFFS 4, MASCOTAS 2, BOOT 1
   (gameMenuPaint 0x420b8 — grande), UNIDADES 1, EFECTOS 1,
   CARGA/IMAGENES 2, DUNGEONS 6, resto QUICKSLOTS 8, TIENDA 2, SAVE 1.
+
+## u242 (2026-12-15, sesion 2)
+
+- createBackBuffer 0x6e33c (172 B), deleteBackBuffer 0x6e180 (56 B),
+  deleteTempBuffer 0x6e1b8 (56 B) ENTENDIDOS (contract_render §1 NUEVO,
+  sin port). Helpers FBO GL ES 1.x OES: glGen/glbBind/glbFramebuffer-
+  Texture2DOES + check GL_FRAMEBUFFER_COMPLETE (0x8cd5) con
+  __android_log_print + exit(0x41000) en fallo; delete* = GL_Destroy-
+  Texture + glDeleteRenderbuffers/FramebuffersOES y globals a 0.
+  PLT resuelto vía stub ARM (0x1af44..0x1af98 → GOT 0x79fa4..0x79fc0).
+- Globals nuevas: 0x1ec178/0x1ec17c (back_buffer render/frame, slots
+  0x79e84/0x79e88), 0x1ec170/0x1ec174 (temp_buffer render/frame, slots
+  0x79e8c/0x79e90). SIN callers BL en las tres (patrón vtable render
+  como u192/u239; no reclasificar OMITIDA red unilateralmente).
+- makeTempDataBuffer 0x6b24c: corrección de fila — ya PORTADA como
+  save_make_temp_data_buffer (port/src/save.c:1811, u124), callers
+  @0x2162c/@0x2163e verificados. FALTANTE -> PORTADA.
+- SUBSISTEMAS: BUFFS 4 -> 0 (3 ENTENDIDO + 1 PORTADA), TOTAL FALTANTE
+  83 -> 80.
+- Siguiente: MASCOTAS 2, BOOT 1 (gameMenuPaint 0x420b8 — grande),
+  UNIDADES 1, EFECTOS 1, CARGA/IMAGENES 2, DUNGEONS 6, resto
+  QUICKSLOTS 8, TIENDA 2, SAVE 1.

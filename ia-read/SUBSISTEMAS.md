@@ -27,7 +27,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | SAVE/LOAD/DATOS | 55 | 48 | 1 | 1 | 2 |
 | COMBATE/SKILLS | 100 | 71 | 0 | 0 | 0 |
 | BOSS | 13 | 11 | 0 | 0 | 0 |
-| BUFFS | 27 | 11 | 4 | 0 | 0 |
+| BUFFS | 27 | 12 | 0 | 3 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 1 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 1 | 0 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 2 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **83** | **313** | **167** |
+| **TOTAL** | **1492** | **622** | **80** | **316** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -326,16 +326,16 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5ccb4 | 0x6ccb4 | `spawnBossMonster` | PORTADA | boss.h, bossanim.h, bossanim_tables.h … |
 | 0x5cd68 | 0x6cd68 | `updateBossUnit` | PORTADA | boss.c, boss.h, main.c … |
 
-### BUFFS — 27 funciones (portadas 11, faltantes 4, entendidas sin port 12)
+### BUFFS — 27 funciones (portadas 12, faltantes 0, entendidas sin port 3)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x577ec | 0x677ec | `checkActivatedSkillBuff` | PORTADA | combat.c, combat.h, move.c |
 | 0x4a71c | 0x5a71c | `clearDialogBuffer` | PORTADA | dialog.c, dialog.h, rayapp.c |
-| 0x6e33c | 0x7e33c | `createBackBuffer` | FALTANTE | — |
+| 0x6e33c | 0x7e33c | `createBackBuffer` | ENTENDIDO | contract_render §1 (u242: FBO helper — glCheckFramebufferStatusOES(GL_FRAMEBUFFER_OES)==0x8cd5 o __android_log_print(4, "AurumBladeEX", msg, ...) + exit(0x41000); glViewport(0, 0, w, h) + GL_SetCurrentBuffer 0x6e1f0(2, w, h); SIN callers BL — patrón vtable render como u192/u239, no reclasificar OMITIDA red unilateralmente) |
 | 0x6e280 | 0x7e280 | `createTempBuffer` | PORTADA | boot.c |
-| 0x6e180 | 0x7e180 | `deleteBackBuffer` | FALTANTE | — |
-| 0x6e1b8 | 0x7e1b8 | `deleteTempBuffer` | FALTANTE | — |
+| 0x6e180 | 0x7e180 | `deleteBackBuffer` | ENTENDIDO | contract_render §1 (u242: if(arg!=0): GL_DestroyTexture 0x6cc84(*(0x79e84)=buf 0x1ec178), glDeleteRenderbuffersOES(1,&buf)+buf=0, glDeleteFramebuffersOES(1,&fbo 0x1ec17c)+fbo=0; SIN callers BL) |
+| 0x6e1b8 | 0x7e1b8 | `deleteTempBuffer` | ENTENDIDO | contract_render §1 (u242: clon byte a byte de deleteBackBuffer con los buffers TEMP: temp_render 0x1ec170 (slot 0x79e8c) y temp_frame 0x1ec174 (slot 0x79e90); SIN callers BL) |
 | 0x57e50 | 0x67e50 | `drawHeroBuffIcon` | ENTENDIDO | docs/contract_combate.md §10.5 (u160, sin port) |
 | 0x57f20 | 0x67f20 | `drawMonsterBuffIcon` | ENTENDIDO | docs/contract_combate.md §10.6 (u160, sin port) |
 | 0x58018 | 0x68018 | `getPlusAbilityByBuf` | ENTENDIDO | docs/contract_combate.md §10.2 (u160, sin port) |
@@ -346,7 +346,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x569a0 | 0x669a0 | `initUnitAllBuffInfo` | PORTADA | mystat.c, mystat.h |
 | 0x56948 | 0x66948 | `initUnitUseBuff` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
 | 0x4a77c | 0x5a77c | `loadDialogBuffer` | PORTADA | dialog.c, dialog.h, main.c … |
-| 0x6b24c | 0x7b24c | `makeTempDataBuffer` | FALTANTE | — |
+| 0x6b24c | 0x7b24c | `makeTempDataBuffer` | PORTADA | save.c (save_make_temp_data_buffer, u124), save.h |
 | 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | PORTADA (u123: save.c/save.h save_make_write_data_buffer; cur = *(int*)(net+0x12414) @0x6b210; dst = net+cur+0xc14 @0x6b212-1e; n = off-cur @0x6b216; si n>0x3eb @0x6b220-2: memcpy(net+0x24,dst,0x3ec) + cursor+=0x3ec @0x6b22c-3a; si no: memcpy(net+0x24,dst,n) + cursor=off @0x6b224-8; retorna dst (memcpy); caller bl 0x20ab8/0x20b1e (makeDataPacket u123)) | save.c, save.h |
 | 0x577d4 | 0x677d4 | `readDataBuff` | ENTENDIDO | docs/contract_combate.md §10.4 (u160, sin port) |
 | 0x57838 | 0x67838 | `setSkillAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.3 (u158, sin port) |

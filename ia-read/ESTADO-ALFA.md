@@ -349,8 +349,26 @@ sin conflicto de contenido). Unidades cerradas:
   0x2b050) — mapea izq→slot 3 / der→slot 4 DIRECTO; globals.md corregido.
   SUBSISTEMAS EVENTOS faltantes 2 -> 1 (TOTAL FALTANTE 127 -> 126).
 
-Siguiente: EVENTOS restante 1 (requestPurchase 0x1c8c4); ITEMS 14;
-INPUT/LOOP 13; QUICKSLOTS 10.
+- u217 requestPurchase 0x1c8c4..0x1c948 — contract_events §17, CERRADO 1:1.
+  Último FALTANTE de EVENTOS (subsistema CERRADO: 39 portadas + 17
+  entendidas). Función JNI de compra; caller ÚNICO gemShopTouch 0x3fe44
+  (G 0x4fe44, FALTANTE) bl @0x3ff1e. Firma (const char* itemId, int
+  count) → int: guard vm=*(0x1062d8) y clazz=*(0x1062dc) (0 → return 0);
+  preámbulo AttachCurrentThreadAsDaemon(vm, &g202620, 0) — **CIERRA [u203]
+  de contract_map §8**: r1 del preámbulo es &g202620 (dirección del caché
+  JNIEnv vía slot 0x791ec R_ARM_RELATIVE), no "env por valor"; tabla
+  JNIEnv verificada con 3 anclas (GetStaticMethodID 0x1c4 = idx 113,
+  NewStringUTF 0x29c = idx 167, DeleteLocalRef 0x5c = idx 23). Flujo:
+  mid = GetStaticMethodID(env, clazz, "requestPurchaseItem",
+  "(Ljava/lang/String;I)V") → g202624 (slot 0x791f0); si mid == 0 →
+  return 1 (QUIRK); jstr = NewStringUTF(env, itemId); CallStaticObjectMethod
+  (vtable 0x1c8, idx 114 — QUIRK: firma V pero variante Object; count por
+  pila); DeleteLocalRef(env, jstr); return 1. Globals nuevas: 0x1062dc,
+  0x202620, 0x202624.
+  SUBSISTEMAS EVENTOS faltantes 1 -> 0 (TOTAL FALTANTE 126 -> 125).
+
+Siguiente: EVENTOS CERRADO. ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10
+(nota useSlot 0x4f450 pendiente en contract_map §8); HUD/UI COMUN 20.
 
 ---
 

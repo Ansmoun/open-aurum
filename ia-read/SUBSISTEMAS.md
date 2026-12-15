@@ -33,7 +33,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 14 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
-| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 1 | 0 | 0 |
+| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **126** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **125** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -663,7 +663,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4f450 | 0x5f450 | `useSlot` | FALTANTE | — |
 | 0x49458 | 0x59458 | `writeDataQuickSlot` | PORTADA (pre-u119: save.c save_write_data_quickslot; ldrsb->[0], ldrsh->[2]; usada por saveData @0x5d2b8-ca) | save.c, save.h |
 
-### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 1, entendidas sin port 0)
+### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 0, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -714,7 +714,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x22dec | 0x32dec | `releaseGameTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x2318c | 0x3318c | `releaseTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x46ca4 | 0x56ca4 | `removeQuestReceiveData` | PORTADA | event.c, quest.c, quest.h |
-| 0x1c8c4 | 0x2c8c4 | `requestPurchase` | FALTANTE | — |
+| 0x1c8c4 | 0x2c8c4 | `requestPurchase` | ENTENDIDO | contract_events §17 (u217: JNI compra; caller gemShopTouch 0x3fe44; AttachCurrentThreadAsDaemon + GetStaticMethodID "requestPurchaseItem" + NewStringUTF + CallStaticObjectMethod + DeleteLocalRef; cierra [u203] vtable+0x10 de contract_map §8) |
 | 0x252c8 | 0x352c8 | `runCutScene` | PORTADA | camera.h, cutscene.c, cutscene.h … |
 | 0x276e0 | 0x376e0 | `runEvent` | PORTADA | event.c, event.h, main.c … |
 | 0x275b8 | 0x375b8 | `runEventOneLine` | PORTADA | event.c, event.h |

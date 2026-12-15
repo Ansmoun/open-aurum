@@ -1072,3 +1072,65 @@ draw @0x3e5d8.
 Globals: 0x11181c (obj para wearItem, via slot 0x79318; ya citada en
 question.h), 0x10ea51 (índice de ítem, via slot 0x796cc; ya en globals.md
 u145), 0x10ede0 (escritor corregido: KEY 0x2b050, ver §15).
+
+## 17. requestPurchase — u217 (CERRADO 1:1)
+
+ELF 0x1c8c4..0x1c948 (36 B code + pools hasta 0x1c958) / G 0x2c8c4. INDEX:
+"requestPurchase 36". Función JNI de compra (familia JNI_*, preámbulo común
+contract_map §7.7). Caller ÚNICO (barrido BL): `gemShopTouch` ELF 0x3fe44
+(G 0x4fe44, FALTANTE) bl @0x3ff1e — tienda de gemas.
+
+Firma observada: `requestPurchase(const char* itemId, int count) → int`.
+
+### 17.1 Globals de la familia JNI (resuelve [u203] de contract_map §8)
+
+- `vm = *(0x1062d8)` @0x1c8ce (r7 = 0xe9a08 + pc; slot .bss SIN reloc, lo
+  escribe la inicialización JNI en runtime; 43 refs).
+- `&env = slot 0x791ec` @0x1c8d6+de (R_ARM_RELATIVE → **&g202620**, cola de
+  .bss; LOAD2 memsz llega a 0x202629). r5 = &g202620; `env = *r5 =
+  g202620` @0x1c8ee. **CORRECCIÓN a §7.7/§getLocalizedString**: r1 del
+  preámbulo NO es "env por valor" — es **&g202620**, la dirección del
+  global donde se cachea el JNIEnv. Con r2 = 0 matchea EXACTAMENTE la
+  firma `AttachCurrentThreadAsDaemon(vm, JNIEnv** p_env, void* args)`
+  (JavaVM vtable idx 4, offset 0x10). El método vtable+0x10 del helper
+  queda identificado: **AttachCurrentThreadAsDaemon** (o envolvedor 1:1);
+  g202620 = caché del JNIEnv*.
+- `&mid = slot 0x791f0` @0x1c904+0a (R_ARM_RELATIVE → **&g202624**):
+  `str r0,[r4]` @0x1c90c cachea el jmethodID en **g202624**.
+
+### 17.2 Flujo 1:1
+
+1. `vm = g1062d8`; si 0 → return 0 (@0x1c942, r6 = 0).
+2. `clazz = *(0x1062dc)` @0x1c8e8 ([r7,#4]); si 0 → return 0. Es el
+   jclass global cacheado de la clase de compra.
+3. PREAMBULO: `vm->vtable[0x10](vm, &g202620, 0)` blx @0x1c8e6 =
+   AttachCurrentThreadAsDaemon (ver 17.1).
+4. `mid = GetStaticMethodID(env, clazz, "requestPurchaseItem" @0x74b40,
+   "(Ljava/lang/String;I)V" @0x74b54)` blx @0x1c902 — vtable offset
+   0x1c4 (idx 113, tabla JNIEnv verificada contra NewStringUTF 0x29c =
+   idx 167 y DeleteLocalRef 0x5c = idx 23). mid → g202624.
+   Si mid == 0 → **return 1** (@0x1c910 beq; QUIRK: fallo de lookup no
+   devuelve 0, devuelve 1).
+5. `jstr = NewStringUTF(env, itemId)` blx @0x1c91e — vtable 0x29c (idx
+   167); r2 = residual de la tabla (T), sin efecto. jstr → [sp+8]
+   (sobrescribe arg0).
+6. `CallStaticObjectMethod(env, clazz, mid, jstr, [sp]=count)` blx
+   @0x1c936 — vtable **0x1c8 (idx 114)**; count (arg1 original) pasa por
+   pila @0x1c92c. QUIRK: la firma del método es "(...I)V" (void) pero la
+   llamada usa la variante Object; anotado tal cual el binario.
+7. `DeleteLocalRef(env, jstr)` blx @0x1c940 — vtable 0x5c (idx 23),
+   idéntico a §7.7 paso 3.
+8. Return 1 (r6 = 1 desde @0x1c906).
+
+### 17.3 Semántica
+
+Dispara la compra Java estática `Clazz.requestPurchaseItem(String itemId,
+int count)` del gemShopTouch. Retorno: 0 = JNI sin inicializar (vm o
+clazz nulos, no se llama a Java); 1 = camino intentado (incluso si el
+lookup del método falló). Los errores Java reales los reporta la vía de
+vuelta JNI, no esta función.
+
+Globals nuevas: 0x1062dc (jclass cache, escritor = inicialización JNI,
+pendiente de localizar), 0x202620 (caché JNIEnv* de la familia, escritor =
+AttachCurrentThreadAsDaemon del preámbulo), 0x202624 (caché jmethodID
+"requestPurchaseItem", escritor = esta función @0x1c90c).

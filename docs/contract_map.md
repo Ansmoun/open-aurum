@@ -879,10 +879,11 @@ campo = *(0x110020) (slot 0x79984); countdown = (s16)*(0x10ff9a) (slot
   .rodata con records de 49 B (long. fija) — verificar layout completo.
 - [u203] Papel exacto del global 0x10670c (la ponen a 0 clearMapTile
   @0x2334c y todas las rutas free* de objetos; 13 refs al slot 0x79458).
-- [u203] Identidad del método vtable+0x10 del helper JNI *(0x1062d8)
-  (preámbulo común a la familia JNI_*; r1 = env por valor no matchea la
-  firma estándar de AttachCurrentThreadAsDaemon). Cruce con el dex según
-  contract_jni.md §2.
+- [CERRADO u217] Identidad del método vtable+0x10 del helper JNI
+  *(0x1062d8): es AttachCurrentThreadAsDaemon(vm, &g202620, 0) — r1 es
+  &g202620 (dirección del caché del JNIEnv, slot 0x791ec), NO env por
+  valor; matchea la firma estándar (contract_events §17.1). Corrige la
+  lectura de §7.7.
 - [CERRADO 6.3] Casos especiales de `drawMapObject`: portados con golden
   de traza (quedan abiertos los PNG de overlays, ver 6.4).
 - Port C de cámara/ventana (`drawMap` con viewport +0x5178..+0x518C).

@@ -3511,3 +3511,66 @@ Bloque GL §36 COMPLETO en su cadena: GL_GraphicInit → GL_Init →
 GL_MakeTexture → familia Draw*/EX/CopyScreen. Siguiente paso natural:
 quién llama a SetCurrentBuffer/createBackBuffer (secuencia de
 frame: pantalla → efectos a backbuffer → composición).
+
+## 36.15 Profundizado [C04] (2026-12-15, tarde, BRAVO, rev. 47) — U-F0.57: RESOLUCIÓN cross-lane de los "blobs de skill" word0 (REFUTACIÓN de U-F0.51 INVALIDADA) + clúster completo de globals de dimensiones + censo render targets
+
+### 36.15.1 Los "blobs de skill" SON globals de pantalla (corrección mayor a U-F0.51)
+
+Verificación con la sección .got (sh_addr 0x791ec) + .rel.dyn (todas
+R_ARM_RELATIVE tipo 23 → el valor runtime = valor estático):
+
+- GOT **0x79BF8 → 0xd9a66** : global **BUFFER WIDTH** (u32). Escrito por
+  GL_SetCurrentBuffer @0x6e1fe (`str w,[r5]` con r5 = *(0x79BF8)).
+- GOT **0x79C00 → 0x7d80c** : global **BUFFER HEIGHT** (escrito
+  @0x6e206; valor estático inicial 0x2c).
+- GOT **0x79BF4 → 0xd9ed4** : global **VIEWPORT WIDTH**.
+- GOT **0x79BFC → 0xda8ac** : global **VIEWPORT HEIGHT**.
+- GOT 0x79C10 → .bss 0x11c400 = (buffer w)>>1; GOT 0x79C14 → .bss
+  0x11c3f9 = (buffer h)>>1 (escritos @0x6e20c/@0x6e212 — el backbuffer
+  renderiza a media resolución, ver §36.14).
+
+GL_GraphicInit y el caso 0 de SetCurrentBuffer leen EXACTAMENTE estos
+globals: GL_Init(*0xd9a66, *0x7d80c, *0xd9ed4, *0xda8ac) — coherencia
+total entre las dos funciones. initScreenSize 0x1b1f5 (JNI) es el
+OTRO escritor del clúster (viewport + buffer + mitades + 0x11c404=1).
+
+**Consecuencia para COMBATE/SKILLS**: las direcciones 0xd9a66 ("blob
+SKILL_HIT"), 0xd9ed4 ("blob MOVING") y 0xda8ac ("blob VIEW") NO son
+blobs de datos de skill con word0 de config estática: son los globals
+de dimensiones (buffer width, viewport width, viewport height). El
+"word0" que U-F0.51 declaró estático (0x0050000f/0xff000303/
+0xff010100) son valores estáticos INICIALES de globals de pantalla
+que se sobrescriben en runtime. La "REFUTACIÓN" de U-F0.51 (0
+escrituras vía slots 0x79BF4/8/C) queda INVALIDADA: el rastreador
+falló de nuevo (los 5 "falsos positivos" en updateSkill 0x57bc5 /
+updateBossUnit 0x5cd69 eran muy probablemente accesos REALES a estos
+globals de pantalla — los skills leen dimensiones para posicionarse).
+Los "blobs" son en realidad POOLS de globals del engine en .data; las
+lecturas "blob+0x18" etc. de la lane COMBATE son globals vecinos, no
+campos de un registro de skill.
+
+### 36.15.2 Censo render targets (cierre de §36.14.3)
+
+- createTempBuffer 0x6e280: ÚNICO caller updateLoad 0x22b91 @0x22bcc
+  (pantalla de carga: crea el FBO temp antes de jugar).
+- GL_SetCurrentBuffer callers: createDetailMiniMap 0x394e1 ×3
+  (0x395a4 id=1 temp, 0x395c0 id=1, 0x39780 id=0 pantalla — el
+  minimapa renderiza al FBO temp y restaura pantalla) + internos
+  (@0x6e308 desde createTempBuffer, @0x6e3bc desde createBackBuffer).
+- **createBackBuffer 0x6e33d: CERO callers** — ni bl ni literal en
+  .text (la única word 0x6e33d del binario es su propia entrada
+  .dynsym). HIPÓTESIS (no verificada): llamado por dlsym desde la
+  capa Java, o código muerto. Los efectos de pantalla (clúster
+  U-F0.2-U-F0.7) NO renderizan vía FBO backbuffer con este binario
+  actual; el buffer 2 queda creado pero sin switch observado.
+
+### 36.15.3 Lecciones de método
+
+1. Antes de declarar un rango .data como "blob estructural", cruzar
+   las direcciones contra la sección .got: si hay slot GOT apuntando
+   a la base (o a palabras interiores), es un GLOBAL individual, no
+   un campo.
+2. El rastreador lineal de derefs volvió a fallar (2ª vez): los hits
+   descartados como falsos positivos eran reales. Regla: nunca
+   descartar hits por "el mapa DEREF no se limpió" sin verificar a
+   mano el sitio.

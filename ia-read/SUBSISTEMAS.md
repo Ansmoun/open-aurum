@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **41** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **39** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -143,7 +143,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x34648 | 0x44648 | `inGameMenuSetSystemKey` | PORTADA (u128: ingamemenu.c ingamemenu_setsystem_key; sel = getSelectIndex bl 0x28d80 @0x3464a (**GOT 0x79650 -> 0x10ea98); gate bKey **0x1066f8 @0x34656-5e + kc **0x1066f4 @0x34660-64; -1/0x32 -> setSelectIndex((sel==0)?3:sel-1) bl 0x28d70 @0x346a4 SIN play, -2/0x38 -> (sel==3)?0:sel+1, -0x10/0x30 @0x3473a -> change(0x1c,0) bl 0x2cbb0 @0x3473e (caso 0x1c init=0: a3e=*0x10e98a @0x2cc32 + popup_type=0) + *0x10ea3e=8 strb @0x3474a (**GOT 0x796f0, DESPUES del change) + play(0x1c,0) @0x3474e; -5/0x35 @0x346aa: (u32)sel>3 bhi @0x346ac -> solo play(0x1b,0); tabla case_uqi @0x346b4 = 02 28 2a 2f (target = 0x346b4 + 2*byte, bl 0x6e990 @0x346b0): 0->0x346b8 canISave bl 0x34614 @0x346b8: !=0 -> popup(0,-1,0x76102 "KEY_STR_1898",0xfff9d7,-1,4) bl 0x2b334 @0x346d6 + *0x10ede0=0 strb @0x346e2 (**0x79238) + setPopupNextStepType(1) bl 0x277d8 @0x34732 (solo strb r0 @0x277de en byte **GOT 0x795d8 -> 0x10eb0c; r1/r2/r3 en la llamada son basura de registro) + play(0x1b,0); ==0 -> play(0x1b,r6=0) @0x346ea + popup(0,-1,0x75b76 "KEY_STR_2002",0xf03300,-1,1) @0x346fe + play(0x1b,0) SEGUNDO @0x3474e (DOBLE play); 1->0x34704 change(9,0) @0x3470c + play; 2->0x34708 change(0xa,0) + play; 3->0x34712 popup(0,-1,0x7610f "KEY_STR_1899",0xfff9d7,-1,4) @0x34724 + *0x10ede0=0 @0x34730 + setPopupNextStepType(3) @0x34732 + play; resto sin efecto epilogo @0x34752) | ingamemenu.c, ingamemenu.h |
 | 0x3459c | 0x4459c | `inGameMenuSetSystemTouch` | PORTADA (u128: ingamemenu.c ingamemenu_setsystem_touch; getTouchEvent bl 0x22e24 @0x345a0 + getButtonUIInfo bl 0x28d64 @0x345a6 (**GOT 0x7964C -> 0x10ea9c = m_stUIButtonArea; OJO 0x79660 -> 0x10ede8 es OTRA global, correccion de pc-rel) + readyTouchPress bl 0x22d60 @0x345b2 (t[0x10]!=0 -> epilogo @0x3460c); r7 = btn[0x10]+8 = btn[4]+8 @0x345aa-ae; loop r6 0..3 @0x345ba-e8: isTouchInBox bl 0x22fac @0x345d2 (t0,t4, x=btn[3] @0x345ca, y=btn[4]+8+btn[8]*i @0x345bc-c4, w=btn[0] @0x345c6, h=btn[1] @0x345ce); hit -> setSelectIndex(i) bl 0x28d70 @0x345dc + pressTouchKeyEvent(-5) bl 0x22f88 @0x34608 (rsbs @0x34606; flag **0x79254 -> 0x1066f8 = 1 strb @0x22f96 + *(int*)**0x79258 -> 0x1066f4 = key str r0 @0x22f9e, store 32 bits que solapa el byte; CORRECCION u212b: la nota anterior decia 0x79248 -> 0x1066b4 / 0x7925c -> 0x10edf1, pc-rel erroneo — ver contract_events §12); cierre @0x345ea-fa: isTouchInBox (t0,t4, SCRWIDTH-0x1f (**0x791f8 -> 0x1ec190) - 0x1f, y heredada de la ultima iteracion i=3 = btn[4]+8+3*btn[8], 0x1f, 0x1f) -> pressTouchKeyEvent(-0x10); el touch NO llama a play) | ingamemenu.c, ingamemenu.h |
 
-### SAVE/LOAD/DATOS — 55 funciones (portadas 48, faltantes 1, entendidas sin port 3, otras 3)
+### SAVE/LOAD/DATOS — 55 funciones (portadas 48, faltantes 0, entendidas sin port 5, otras 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -153,7 +153,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4d4a0 | 0x5d4a0 | `decapData` | PORTADA (pre-u119: save.c save_decap_data, inverso de encapData; guard 7 < size, byte alto con fixup de signo, lectura BE32 @0x6be10, loop xor con i y p[i%3], checksum p[3]; bl desde loadData @0x5d9fc) | save.c, save.h |
 | 0x6e878 | 0x7e878 | `decodeDataWithKey` | PORTADA (u121) | save.c save_decode_data_with_key; par XOR: klen=strlen PLT 0x1acf8 @0x6e886, buf[i]^=key[k] @0x6e88e-a6, reset k=0 @0x6e88e-a4 (subs/sbcs/rsbs/ands); sin callers bl |
 | 0x6b050 | 0x7b050 | `decodeLZMAImage` | PORTADA (u122) | save.c save_decode_lzma_image: en el binario es stub vacio, bx lr @0x6b050 (2 bytes) y SIN callers bl en .text 0x1ad00..0x6f000 (escaneo encodings BL); no-op 1:1; el binario gana sobre el nombre del catalogo |
-| 0x3ae64 | 0x4ae64 | `drawLoadGame` | FALTANTE [G] draw: diferido (regla 4), igual que drawInGameMenuSetSystem 0x41f80 (trazada u129: 3 cajas bl 0x61670 (x0=*0x1ec188-0xa0, y=*0x1ec184-0x71+0x54*i, 0x140, 0x50) @0x3aec6, color 0x94a6c4 bl 0x69228 @0x3ae78 + titulo 0x764d3 bl 0x6c414 @0x3ae8e (r1=0x4b,r2=0x1e,r3=4) + por fila: slot v[i] (*0x79278, ldrsh i*2 @0x3aeda) == -1 -> texto 0x763db (0x764d3-0xf8; "sin datos") @0x3aefc (r1=CX, r2=y+0x28, r3=4) sino drawSaveSlot bl 0x3ad84 @0x3aeea (r0=CX, r1=y+0xc, r2=(s8)i) + cursor: *0x10edf1 (ldrb @0x3af1a) == fila -> sprite *(int*)0x792bc + 0x18 bl 0x6964a @0x3af2e (r1=x0+0x12c, r2=y0-0x2b, r3=0, sp[0]=0); cierre bl 0x60bdc @0x3af3e) | — |
+| 0x3ae64 | 0x4ae64 | `drawLoadGame` | ENTENDIDO | contract_save §x.2 (u255, corrobora la fila diferida insn-a-insn): drawGameUIWidthBox(0,0x14,0x96,0,0x11) + titulo KEY_STR_1 @0x764d1 + 3 slots drawGameUIBox(CX-0xa0, CY-0x71+i*0x54, 0x140, 0x50) con colores 0x94a6c4/0xffffff; savePos[i]==-1 -> "Empty" @0x764db, si no drawSaveSlot(CX, y+0xc, i); cursor m_byIndex -> GRP_DrawImage(baseImg+0x18, x0+0x12c, y0-0x2b+i*0x54); drawCancelButton 0x60bdc |
 | 0x2944c | 0x3944c | `drawOptionData` | PORTADA | grp.c, grp.h, optionsmenu.c … |
 | 0x4cd5c | 0x5cd5c | `encapData` | PORTADA (pre-u119: save.c save_encap_data, p[0] con fixup de signo, 2 getRandom(0x7f)+1, intToByte(size>>8) BE @p[4..7], loop p[i] ^= p[i%3]^i, checksum acc en p[3]) | save.c, save.h |
 | 0x6e7bc | 0x7e7bc | `encodeDataWithKey` | PORTADA (u121) | save.c save_encode_data_with_key; klen=strlen PLT 0x1acf8 @0x6e7ca, buf[i]^=key[k] @0x6e7d2-ea, reset k=0 solo si k==klen (subs/sbcs/rsbs/ands @0x6e7dc-e4); golden tests/u121_datakey_golden.c |
@@ -657,7 +657,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3ddf8 | 0x4ddf8 | `drawQuickSlot` | FALTANTE | — |
 | 0x3d840 | 0x4d840 | `drawQuickSlot4iPad` | FALTANTE | — |
 | 0x3e324 | 0x4e324 | `drawQuickSlotPopup` | FALTANTE | — |
-| 0x3ad84 | 0x4ad84 | `drawSaveSlot` | FALTANTE [G] draw: diferido (regla 4); llamada desde drawLoadGame 0x3ae64 @0x3aeea (r0=CX, r1=fila_y+0xc, r2=(s8)i) | — |
+| 0x3ad84 | 0x4ad84 | `drawSaveSlot` | ENTENDIDO | contract_save §x.1 (u255): color 0xceb67b; sprintf "%d/%d/%d %d:%d" de saveDate (0x1109d0, 5xu32 stride 0x14) + DrawString(x,y,1); savePos[i]>=0 -> MAP_NAME (0xbad9f) + v*0x31 en y+0x12; sprintf "LV%d" de saveLevel (0x110a2c s16) en (x-0x2d, y+0x25, 0); HERO_STR (0xb7e4c) + saveHeroId (0x110a28 s8)*0x10 en (x+0xa, y+0x25, 0) |
 | 0x2a874 | 0x3a874 | `quickSlotPopupKey` | FALTANTE | — |
 | 0x2aa58 | 0x3aa58 | `quickSlotPopupTouch` | FALTANTE | — |
 | 0x49a7c | 0x59a7c | `readDataQuickSlot` | PORTADA (pre-u119: save.c save_read_data_quickslot; byte->[0], short->[2], *(u16*)(qs+6)=0; usada por loadData x8 @0x795c4 stride 0xa) | save.c, save.h |

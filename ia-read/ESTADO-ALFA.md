@@ -4,6 +4,18 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u255 (2026-12-15, sesion 3)
+
+- drawSaveSlot 0x3ad84 + drawLoadGame 0x3ae64 CERRADOS trazado 1:1 sin port
+  (contract_save §x; corrobora las filas diferidas [G] insn-a-insn).
+  drawSaveSlot: sprintf fecha de saveDate (0x1109d0, 5xu32 stride 0x14),
+  MAP_NAME (0xbad9f, stride 0x31) por savePos, "LV%d" de saveLevel
+  (0x110a2c), HERO_STR (0xb7e4c, stride 0x10) por saveHeroId (0x110a28).
+  drawLoadGame: 3 slots 0x140x0x50 paso 0x54, colores 0x94a6c4/0xffffff,
+  "Empty" @0x764db, cursor baseImg+0x18 en (x0+0x12c, y0-0x2b+i*0x54),
+  drawCancelButton 0x60bdc.
+- FALTANTES 41 -> 39 (2 filas [G] diferidas cerradas).
+
 ## u254 (2026-12-15, sesion 3)
 
 - Lote NEW GAME/HELP (4 funciones INPUT, TOTAL FALTANTE 45 -> 41): newGameTouch

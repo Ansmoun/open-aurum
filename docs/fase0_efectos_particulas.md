@@ -5246,3 +5246,30 @@ Coherencia: familia §12 — drawBossSkillLaser es el único de los 3 boss
 beams que recibe RECORD (coordenadas dentro); los otros dos
 (drawBossCanonBeam 0x67629, drawBossMardukBeam 0x676bd) quedan como
 siguiente unidad.
+
+### §36.57 — U-F0.98 [C04] (2026-12-15, B-F1, rev. 89): drawBossCanonBeam y drawBossMardukBeam — clones de YellowFocus confirmados insn-a-insn
+
+Método: disasm capstone 0x67628 (0x94 B) y 0x676bc (0xb0 B); ranuras
+resueltas (PC truncado + literales firmados).
+
+**drawBossMardukBeam 0x676bd (rec, img)**: COPIA EXACTA de
+drawYellowFocusBeam 0x67191 (§36.53) — misma jt 4 casos con los mismos
+(off, α, h, w): (0x0f, 0xff, 0x60, 0x52), (0x06, 0xff, 0x06, 0x12),
+(0x25, 0xff, 0x5a, 0xca), (0x25, 0x7d, 0x5a, 0xca); default invisible;
+mismo "cuerpo GRP_DrawImage + h franjas GRP_DrawSubImage"; misma
+posición dir*0x3c − g_nCameraX/g_nCameraY (ranuras 0x79468/0x7946c).
+La "duplicación YellowFocus/Marduk" de §12 queda CONFIRMADA a nivel
+insn (código duplicado en el binario original, no alias).
+
+**drawBossCanonBeam 0x67629 (rec, img)**: versión REDUCIDA del mismo
+patrón — sx/sy = rec[0xc]/rec[0x10] − g_nCameraX/g_nCameraY
+(0x79468/0x7946c); frame = rec[0x24] con SOLO 3 estados (cmp encadenado,
+sin jt): 0 → sy += 0x0f, (h, w) = (0x60, 0x52); 1-2 → sy += 0x06,
+(h, w) = (0x06, 0x12); otro → invisible (h=w=0). α fija 0xff
+(sin el caso 0x7d del Marduk/YFB); mismo cuerpo + franjas 1 px.
+
+Con esto la familia beam/laser 0x67158..0x6776c queda trazada
+insn-a-insn COMPLETA: drawRedRushBeam (§36.53), drawYellowFocusBeam
+(§36.53), drawLaser (§36.54), drawLaserEffect (§36.55),
+drawBossSkillLaser (§36.56), drawBossCanonBeam + drawBossMardukBeam
+(esta unidad) — y el dispatcher drawEffectObject 0x6776c (§36.22).

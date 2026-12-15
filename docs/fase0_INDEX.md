@@ -887,3 +887,11 @@ EOF
   0x79468/0x7946c) entre (rec[0xc],rec[0x10]) y (rec[0x1c],
   rec[0x20]−0x7d), segundo haz paralelo ±0xa; lineColor 0xffffff /
   tileColor 0x00ffff.
+
+## Rev. 89 (2026-12-15, B-F1) — U-F0.98: boss beams = clones de YellowFocus
+
+- U-F0.98 (BRAVO): §36.57 — drawBossMardukBeam 0x676bd = COPIA EXACTA
+  de drawYellowFocusBeam (jt (off,α,h,w) idénticos, cámara idéntica);
+  drawBossCanonBeam 0x67629 = versión reducida (3 estados: 0x0f/(0x60,
+  0x52), 0x06/(0x06,0x12), invisible; α 0xff fijo). Familia beam/laser
+  0x67158..0x6776c trazada insn-a-insn COMPLETA.

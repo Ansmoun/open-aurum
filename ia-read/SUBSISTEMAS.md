@@ -32,7 +32,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UNIDADES/PROGRESION | 117 | 68 | 1 | 0 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 2 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
-| QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
+| QUICKSLOTS | 12 | 2 | 8 | 2 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **90** | **306** | **167** |
+| **TOTAL** | **1492** | **621** | **88** | **308** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -646,7 +646,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5fa70 | 0x6fa70 | `wearItem` | PORTADA | question.h |
 | 0x665e0 | 0x765e0 | `wearItemWithData` | ENTENDIDO | contract_inventario §4 | — |
 
-### QUICKSLOTS — 12 funciones (portadas 2, faltantes 10, entendidas sin port 0)
+### QUICKSLOTS — 12 funciones (portadas 2, faltantes 8, entendidas sin port 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -658,8 +658,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2a874 | 0x3a874 | `quickSlotPopupKey` | FALTANTE | — |
 | 0x2aa58 | 0x3aa58 | `quickSlotPopupTouch` | FALTANTE | — |
 | 0x49a7c | 0x59a7c | `readDataQuickSlot` | PORTADA (pre-u119: save.c save_read_data_quickslot; byte->[0], short->[2], *(u16*)(qs+6)=0; usada por loadData x8 @0x795c4 stride 0xa) | save.c, save.h |
-| 0x4f318 | 0x5f318 | `setQuickSlotSameGroupTypeCooltime` | FALTANTE | — |
-| 0x4f36c | 0x5f36c | `setRegistQuickSlotCooltime` | FALTANTE | — |
+| 0x4f318 | 0x5f318 | `setQuickSlotSameGroupTypeCooltime` | ENTENDIDO | contract_events §23 (u240: cooldown 0x3c en +6/+8 de los 5 slots de QS 0x10ff9e (slot 0x795c4, stride 0xa) cuyo byte de grupo ITEM_DATA 0xeeaf9 [tipo*9 + slot[0]] coincide con el del argumento; skip slot[0]==3; caller ÚNICO useSlot 0x4f450 bl @0x4f538) |
+| 0x4f36c | 0x5f36c | `setRegistQuickSlotCooltime` | ENTENDIDO | contract_events §23 (u240: copia el cooldown (+6/+8) del primer slot de equipItemInven 0x11e872 (slot 0x795c0, stride 0xa — QUIRK mezcla de strides) con mismo 'grupo' al slot del argumento; HIPÓTESIS bug del original: compara contra itemIconImg 0x11c5ec (slot 0x792dc) en vez de ITEM_DATA, bytes de punteros, no corregir sin A/B; caller ÚNICO quickSlotPopupKey 0x2a874 bl @0x2a966) |
 | 0x4f450 | 0x5f450 | `useSlot` | FALTANTE | — |
 | 0x49458 | 0x59458 | `writeDataQuickSlot` | PORTADA (pre-u119: save.c save_write_data_quickslot; ldrsb->[0], ldrsh->[2]; usada por saveData @0x5d2b8-ca) | save.c, save.h |
 

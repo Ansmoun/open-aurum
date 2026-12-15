@@ -2810,3 +2810,29 @@ loadImageGameObject @0x55d4c.
 - Suite completa 0 FALLA (combo_test 180 checks); make all + make
   rayapp 0 warnings. Matriz: 546 portadas, 396 con golden (+1:
   getUnitUseBuffIndex), 165 omitidas, 0 citas a revisar.
+
+## u240 (2026-12-15, sesion 2)
+
+- setQuickSlotSameGroupTypeCooltime 0x4f318 (.dynsym #1614, 84 B) +
+  setRegistQuickSlotCooltime 0x4f36c (.dynsym #916, 116 B) ENTENDIDOS,
+  trazado 1:1 en contract_events §23 (sin port, fase descompilacion).
+- setQuickSlotSameGroupTypeCooltime: QS 0x10ff9e (slot GOT 0x795c4,
+  stride 0xa, 5 slots); qtype = *(s16)(q+2); loop i<5 skip slot[0]==3;
+  compara byte de grupo *(s8)(ITEM_DATA 0xeeaf0 [slot 0x792e0] +
+  tipo*9 + *(s8)s) — QUIRK: usa *(s8)s del slot i en ambas lecturas;
+  si iguales → *(u16)(s+6)=0x3c, *(u16)(s+8)=0x3c. Caller ÚNICO
+  useSlot 0x4f450 bl @0x4f538 (blsweep).
+- setRegistQuickSlotCooltime: base equipItemInven 0x11e872 (slot
+  0x795c0, .dynsym #762, records 0x6a) pero indexa stride 0xa (QUIRK
+  mezcla de strides); loop 8, skip slot[0]==3 y i==type; compara con
+  *(GOT 0x792dc) = 0x11c5ec itemIconImg en vez de ITEM_DATA (HIPÓTESIS
+  bug copy-paste del original — bytes de punteros; anotada, no
+  corregir sin A/B); si coincide y *(s16)(s+6)>0 copia cooldown s+6/s+8
+  al slot del argumento. Caller ÚNICO quickSlotPopupKey 0x2a874
+  (FALTANTE) bl @0x2a966.
+- SUBSISTEMAS: QUICKSLOTS 10 -> 8, TOTAL FALTANTE 90 -> 88.
+- Plan (repriorización u239+ vigente): siguiente IN-GAME MENU 4
+  (drawInGameMenuHelp 0x3eb28, drawInGameMenuLostMemory 0x3cd6c,
+  drawInGameMenuSelect 0x40534, drawInGameMenuSetSystem 0x41f80 [G]
+  draw diferido), BUFFS 4, MASCOTAS 2, BOOT 2, UNIDADES 1, EFECTOS 1,
+  CARGA/IMAGENES 2, DUNGEONS 6, resto QUICKSLOTS 8.

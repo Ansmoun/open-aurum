@@ -1445,3 +1445,59 @@ currentTotalLineNum / currentPrintEnable* los consume
 dialogScrollStep 0x4a6b8 nextDialogSetting y dialogTouch u213 —
 contract_events §13 @0x4a6ca..f8) y lo llama el pre-render del diálogo
 (checkDialogHeadAndEmoticon u151, PORTADA).
+
+## 23. setQuickSlotSameGroupTypeCooltime (0x4f318..0x4f36c, 84 B) + setRegistQuickSlotCooltime (0x4f36c..0x4f3d6, 106 B) — cooldowns de quickslots — u240 (CERRADOS trazado 1:1, sin port)
+
+Símbolos .dynsym validados con readelf: setQuickSlotSameGroupTypeCooltime
+#1614 (0x4f319, 84 B), setRegistQuickSlotCooltime #916 (0x4f36d, 116 B).
+Trazado completo:
+
+### setQuickSlotSameGroupTypeCooltime(int type /*r0*/)
+
+`QS = *(GOT 0x795c4) = 0x10ff9e` (struct de quickslots, records de
+0xa — cf. readDataQuickSlot u-prior: byte->[0], short->[2],
+*(u16*)(qs+6) = 0; stride 0xa; slot 0x795c4).
+`q = &QS[type]`; `qtype = *(s16*)(q + 2)`.
+`for (i = 0; i < 5; i++) { s = &QS[i]` (r2 += 0xa, cmp 0x50):
+- `if (*(s8*)(s) == 3) continue` — slot tipo 3 (vacío/desactivado);
+- `itype = *(s16*)(s + 2)`;
+- `ga = *(s8*)(ITEM_DATA + qtype*9 + *(s8*)s)` — grupo del item del
+  slot del ARGUMENTO (ITEM_DATA = *(GOT 0x792e0) = 0xeeaf0, records de
+  9 B — tabla compartida con el drawImagePopup, globals.md 302/1735);
+- `gb = *(s8*)(ITEM_DATA + itype*9 + *(s8*)s)` — mismo byte de grupo
+  con el tipo del slot i;
+- `if (ga == gb) { *(u16*)(s+6) = 0x3c; *(u16*)(s+8) = 0x3c; }` —
+  cooldown 60 (frames/pases) en ambos campos del record.
+QUIRK: la comparación usa `*(s8*)s` (el campo 0 del slot i, NO el del
+argumento) como byte de grupo en ambas lecturas — así está en el
+binario; no "corregir".
+
+Caller ÚNICO (blsweep): useSlot 0x4f450 bl @0x4f538 (tras el gate de
+@0x4f534).
+
+### setRegistQuickSlotCooltime(int type /*r0*/)
+
+`EQ = *(GOT 0x795c0) = 0x11e872 equipItemInven` (.dynsym #762, 848 B,
+records de 0x6a — global del inventario de equip, globals.md 1720).
+`q = &EQ[type]` (stride 0xa — OJO: mezcla strides: la base es el
+inventario de equip pero indexa con stride 0xa de quickslot);
+`qtype = *(s16*)(q + 2)`.
+`for (i = 0; i < 8; i++) { s = &EQ[i*0xa]` (r3 += 0xa, cmp r1,#8):
+- `if (*(s8*)s == 3) continue`;
+- `if (i == type) continue` (ip = r0 argumento);
+- `ga = *(s8*)(0x11c5ec itemIconImg?? NO — *(GOT 0x792dc) = 0x11c5ec
+  itemIconImg es el slot; +qtype*9 + *(s8*)s` — MISMA fórmula que la
+  anterior pero con el array de ICONOS de item como "ITEM_DATA" (pool
+  0x29f3e + pc 0x4f3a2 = slot 0x792dc → 0x11c5ec, 28 B = 7 punteros).
+  QUIRK/POSIBLE BUG DEL ORIGINAL: usar itemIconImg (array de imágenes)
+  donde la función hermana usa ITEM_DATA 0xeeaf0 hace que los bytes
+  comparados sean bytes de punteros, no grupos. HIPÓTESIS anotada:
+  bug del original (copy-paste) o reutilización intencional de la
+  dirección; NO corregir sin A/B;
+- `gb = *(s8*)(0x11c5ec + itype*9 + *(s8*)s)` (itype = *(s16*)(s+2));
+- `if (ga == gb && *(s16*)(s+6) > 0) { q[+8] = s[+8] (u16); q[+6] =
+  s[+6] (u16); }` — copia el cooldown del slot encontrado AL slot del
+  argumento (@0x4f3b6..0x4f3ca, lee de r1/i y escribe en ip/type).
+
+Caller ÚNICO (blsweep): quickSlotPopupKey 0x2a874 bl @0x2a966 (FALTANTE,
+tras bl 0x284cc @0x2a960).

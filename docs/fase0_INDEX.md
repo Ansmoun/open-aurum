@@ -320,3 +320,12 @@ EOF
   COMPLETA de punta a punta. Última HIPÓTESIS: layout textura
   (+4/+8) vs imagen (+0x14/+0x18) — verificar con createImage
   0x60280. — §24.
+
+## Rev. 2026-12-15 (tarde 15, [C04]) — U-F0.23: layout del struct imagen RESUELTO
+
+- U-F0.23 (BRAVO): createImage 0x60280 → GL_CreateTexture 0x6ca80 →
+  GL_MakeTexture 0x6c8a8 trazados. Struct imagen (28 B) COMPLETO:
+  +0x00 texid, +0x04/+0x08 w/h POW2 (UVs), +0x0c/+0x10 factores
+  w_real/w_pow2 y h_real/h_pow2, +0x14/+0x18 w/h reales — CIERRA la
+  HIPÓTESIS de §24.3 (las dos vistas del struct). glTexImage2D por
+  bpp (4/8/1). — §25.

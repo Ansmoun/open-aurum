@@ -1838,3 +1838,61 @@ GL_GetRotate. El 2º switch de GL_DrawTextureEX (§24.2.5) despacha por
 m_eFlipType (el tipo que setea GRP_SetFlipType del dispatcher), no por
 rotación. GL_SetRotate 0x6cea8 escribe m_fRotateValue pero no interviene
 en este submit.
+
+## 25. Profundizado [C04] (2026-12-15, BRAVO, rev. 20) — U-F0.23: createImage/GL_CreateTexture/GL_MakeTexture — layout del struct imagen RESUELTO
+
+### 25.1 Tabla de funciones
+
+| ELF | fn (dynsym) | bytes | rol 1:1 |
+|---|---|---|---|
+| 0x60280 | createImage | 8 | wrapper → GL_CreateTexture(out, filename) |
+| 0x6ca80 | GL_CreateTexture | 20 (0x14) | carga el fichero (glue 0x1b490) → GL_MakeTexture |
+| 0x6c8a8 | GL_MakeTexture | 472 (0x1d8) | decodifica + sube la textura (25.3) |
+| 0x6c794 | (SIN NOMBRE dynsym) | ? | pow2-siguiente (usado sobre w y h de la cabecera) |
+
+Glue GLES usados (mismos del §24): 0x1ae18 (glGenTextures, HIPÓTESIS
+por firma), 0x1ae24 (glBindTexture, ya visto §22), 0x1ae30
+(glTexParameteri ×4; GL_TEXTURE_MAG_FILTER = 0x2800 = 0xa0<<6), 0x1ae3c
+(glPixelStorei), 0x1ae48 (glTexImage2D), 0x1ae00/0x1ae0c (acceso al
+fichero), 0x1b460 (free fichero), 0x1acec (free buffer).
+
+### 25.2 Layout del struct imagen (28 B = 0x1c, malloc en 0x6c954) — CIERRA la HIPÓTESIS de §24.3
+
+| Campo | Contenido | Consumidor |
+|---|---|---|
+| +0x00 | texid (glGenTextures escribe aquí tras subir; antes contenía el puntero al buffer de píxeles) | glBindTexture (GL_DrawSubImageEX §22.2.6 lee img[0]) |
+| +0x04 | w_pow2 (u32) | GL_DrawTextureEX §24.2.2 (UVs) |
+| +0x08 | h_pow2 (u32) | ídem |
+| +0x0c | (float)w_real / w_pow2 | corrección UV |
+| +0x10 | (float)h_real / h_pow2 | corrección UV |
+| +0x14 | w_real (u32) | GL_GetImageWidth §21 |
+| +0x18 | h_real (u32) | GL_GetImageHeight §21 |
+
+Las DOS vistas de §24 quedan explicadas: las UVs se normalizan con
+las dimensiones POTENCIA DE 2 (+4/+8) y los recortes de juego usan las
+dimensiones REALES (+0x14/+0x18); los factores +0x0c/+0x10 convierten
+entre ambas.
+
+### 25.3 GL_MakeTexture(out, filedata) 0x6c8a8 — flujo
+
+1. Abre/fija el fichero (glue 0x1ae00/0x1ae0c; errores → abort con
+   glue de log 0x1acc8 y return 0).
+2. Cabecera: w_real = filedata[+0x44-slot], h_real = [+0x48-slot];
+   w_pow2 = pow2(w_real), h_pow2 = pow2(h_real) (0x6c794).
+3. Buffer RGBA = malloc(w_pow2 * h_pow2 * 4) (0x1acb0) + memset 0
+   (0x1ad10); decodifica fila a fila (0x1ad04).
+4. out = malloc(0x1c); rellena el layout §25.2.
+5. glGenTextures(1, &out[0]); glBindTexture(GL_TEXTURE_2D, texid);
+   glTexParameteri ×4 (MAG_FILTER 0x2800, etc.); glPixelStorei;
+   glTexImage2D según bpp de cabecera ([sp,0x50]: 4 → RGBA, 8 → ?, 1
+   → paleta — formatos exactos pendientes del volcado de glue).
+6. free(filedata); free(buffer); return 1.
+
+### 25.4 Estado del clúster tras U-F0.23
+
+Última HIPÓTESIS del carril de dibujo CERRADA: el layout del struct
+imagen es completo y explica ambos usos (+4/+8 UVs vs +0x14/+0x18
+reales). El carril EFECTOS/PARTÍCULAS tiene la cadena de vida y la
+cadena de dibujo completas con layouts resueltos. Siguiente: censo de
+FALTANTES "sin nombre" con lookup dynsym corregido (cierre del
+inventario del carril).

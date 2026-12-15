@@ -146,3 +146,8 @@ Verificación del rebase (números):
 - Siguiente: U-F0.23 (createImage 0x60280 para cerrar el layout
   textura/imagen) y censo de FALTANTES "sin nombre" con lookup
   dynsym corregido.
+- **U-F0.23**: layout del struct imagen RESUELTO (28 B: texid, w/h
+  pow2 para UVs, factores, w/h reales) — hipótesis de §24 cerrada;
+  createImage/GL_CreateTexture/GL_MakeTexture trazados. — §25.
+- Siguiente: censo de FALTANTES "sin nombre" con lookup dynsym
+  corregido (cierre del inventario del carril).

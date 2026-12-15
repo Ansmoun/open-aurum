@@ -464,3 +464,4 @@ Verificación del rebase (números):
   createParticleObject 0x67b50 + freeParticleObjectUsingIndex 0x67c10
   con callers catalogados. Carril C04 cerrado por ambos lados.
   §36.52 + INDEX rev. 84.
+- **U-F0.94**: familia beam/laser núcleo insn-a-insn (§36.53 + INDEX rev. 85): drawRedRushBeam 0x67159 (wrapper GRP_DrawImageEX(rec, CX, CY, 4, [7,1]), CX/CY 0x1EC188/0x1EC184) y drawYellowFocusBeam 0x67191 (dir via tabla 0x7D8C0 bytes (dx,dy), paso 0x3c, cámara g_nCameraX/Y 0x131008/0x131004, jt frame 0..3 con (off,α,h,w) exactos, cuerpo + h franjas 1 px). Ambas exports dynsym puras sin BL callers → API externa; apodos §12 retirados.

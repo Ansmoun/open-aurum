@@ -848,3 +848,15 @@ EOF
   0x67b50 (record: +0xc id, +0x10 x, +0x14 y, estado por imagen en
   +0x20+k*0x28) y freeParticleObjectUsingIndex 0x67c10 (marca
   [rec+0x18]=1). Carril C04 cerrado por ambos lados.
+
+## Rev. 85 (2026-12-15, B-F1) — U-F0.94: familia beam/laser núcleo
+
+- U-F0.94 (BRAVO): §36.53 — drawRedRushBeam 0x67159 (wrapper: flip
+  condicional + GRP_DrawImageEX(rec, CX, CY, 4, [7,1]) con doble deref
+  de ranuras 0x79210/0x79214 → CX 0x1EC188 / CY 0x1EC184) y
+  drawYellowFocusBeam 0x67191 insn-a-insn (dir=(s8)rec[5] → tabla
+  *(0x79490)=0x7D8C0 bytes (dx,dy), paso 0x3c; cámara = g_nCameraX
+  0x131008 / g_nCameraY 0x131004, dynsym reales; jt frame 0..3 con
+  (off, α, h, w) exactos; cuerpo GRP_DrawImage + h franjas de 1 px vía
+  GRP_DrawSubImage). Ambas exports dynsym puras (0 BL callers en
+  .text): nombres canónicos, apodos §12 retirados.

@@ -5106,3 +5106,54 @@ Con esto el carril C04 queda CERRADO por ambos lados: objetos de
 efecto (§36.49-§36.51) y partículas (§36.44 + esta unidad), con los
 globals, inicializadores, tablas y callers verificados insn-a-insn y
 sin contradicciones cruzadas.
+
+### §36.53 — U-F0.94 [C04] (2026-12-15, B-F1, rev. 85): familia beam/laser núcleo — drawRedRushBeam y drawYellowFocusBeam insn-a-insn
+
+Método: disasm capstone de 0x67158 (56 B) y 0x67190 (208 B); resolución de
+ranuras (PC sin alinear, literales hex) y lookup dynsym de datos.
+
+**drawRedRushBeam 0x67159 (56 B, dynsym export real, antes apodo)**:
+- Wrapper fino: `if (r1 & 1) GRP_SetFlipType(3)` @0x692a0; luego
+  `GRP_DrawImageEX(rec, [CX], [CY], 4, [7, 1])` @0x67182.
+- Doble deref confirmado insn-a-insn: ranura 0x79210 → **CX 0x1EC188**,
+  ranura 0x79214 → **CY 0x1EC184** (ldrx + ldr [rX]) — pasa VALORES de
+  los globals de pantalla como x/y. Ambos globals con dynsym (cerca de
+  SCRHEIGHT 0x1EC18C y SCRWIDTH 0x1EC190).
+- Callers: 0 BL en .text, 0 literales 0x67159/0x67191 → export dynsym
+  pura (API externa; los apodos del §12 son ahora nombres canónicos).
+
+**drawYellowFocusBeam 0x67191 (208 B, dynsym export real)**: args
+(rec=r0, img=r1).
+- dir = (s8)rec[5] @0x6719a; tabla de vectores ***(0x79490) = 0x7D8C0**
+  (la tabla de §36.47): bytes firmados (dx, dy) en [2*dir] y [2*dir+1]
+  (ldrsb ×2) → posición = rec[0xc] + dx*0x3c, rec[0x10] + dy*0x3c
+  (paso 0x3c = 60 px). La tabla 0x7D8C0 sirve TAMBIÉN como tabla de
+  vectores de dirección — no sólo multiplicadores por stat.
+- Cámara: sy -= **g_nCameraY 0x131004**, sx -= **g_nCameraX 0x131008**
+  (ranuras 0x79468/0x7946c — dynsym reales de datos; las "scroll
+  anónimas" del §12 quedan nombradas).
+- frame = rec[0x24] (rec[0x24] ldr word @0x671c0): si > 3 → α = 0
+  (invisible, h/w = 0); si 0..3 → jt __gnu_thumb1_case_uqi 0x6e990
+  (4 entradas):
+  - caso 0: sy += 0x0f, α=0xff, (h, w) = (0x60, 0x52)
+  - caso 1: sy += 0x06, α=0xff, (h, w) = (0x06, 0x12)
+  - caso 2: sy += 0x25, α=0xff, (h, w) = (0x5a, 0xca)
+  - caso 3: sy += 0x25, α=0x7d, (h, w) = (0x5a, 0xca)
+- Dibujo: GRP_SetAlpha(α) @0x69230; cuerpo `GRP_DrawImage(img, sx,
+  sy+off, 7, [1])` @0x6964a; luego bucle k = 0..h−1: GRP_SetAlpha(α);
+  `GRP_DrawSubImage(img, sx, ycur, w, 1, [0, 0, 1, 1])` @0x69618 con
+  ycur = sy+off−h+k... hacia abajo 1 px por iteración (h franjas
+  horizontales de anchura w; r5 decrementa desde sy+off−h hasta
+  sy+off−1). Estructura "cuerpo + franjas" del beam confirmada.
+
+Primitivas del camino (todas dynsym): GRP_SetFlipType 0x692a0,
+GRP_SetAlpha 0x69230, GRP_SetScale 0x69240, GRP_DrawImage 0x6964a,
+GRP_DrawSubImage 0x69618, GRP_DrawImageEX 0x69736 (que sobre record==0
+usa GRP_SetScale/GL_DrawImageEX 0x6de50; sobre record usa GL_DrawImageEX
+con los stack args).
+
+Coherencia: §12 (familia laser 0x67158..0x6776c) queda refinada con
+nombres dynsym canónicos y globals de cámara CX/CY/g_nCameraX/Y
+resueltos; sin contradicciones (el §12 ya anotaba la duplicación
+YellowFocus/Marduk — queda pendiente trazado fino de
+drawBossMardukBeam 0x676bd).

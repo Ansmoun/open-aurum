@@ -784,3 +784,13 @@ EOF
   setter/getter de 0x1303c0 (set actual, stride 0x52); 0x66d70 =
   release por id con refcount sobre la lista activa. PLT:
   0x1ad10=memset, 0x1ad34=sprintf; canary ranura 0x792f4.
+
+## Rev. 79 (2026-12-15, B-F1) — U-F0.89: hipótesis 0x79490/0x79200 verificadas
+
+- U-F0.89 (BRAVO): §36.47 — 0x79200 = SCRHEIGHT CONFIRMADA (87 accesos,
+  writer GL_SetCurrentBuffer §36.45); 0x79490 → tabla 0x7D8C0 = tabla
+  .data de multiplicadores por stat (pares de bytes 0/±1, idx*2 /
+  idx*2+1), usada por hitWeaponAttack 0x5340c y updateGrenade 0x525ec
+  (+13 lectores más, mismos pool words); anchor 0x79eb4 verificado en
+  prólogo (ldr-pc + add-pc, word 0x26A9C). Ranuras vecinas
+  0x79484/88/8C/94 catalogadas (flags .bss quest/diálogo/cámara).

@@ -438,3 +438,7 @@ Verificación del rebase (números):
   effect_%d.png+0x60280, makeEffect 0x66c64, precarga 0x66ce8,
   release 0x66d70 con refcount). 2 correcciones de método documentadas
   (hex capstone, PC no alineado). Docs §36.46 + INDEX rev. 78.
+- **U-F0.89**: hipótesis 0x79200 (SCRHEIGHT) y 0x79490 (tabla de
+  multiplicadores por stat 0x7D8C0, pares de bytes 0/±1) VERIFICADAS
+  vía prólogo de hitWeaponAttack (anchor 0x79eb4 explícito) + 22
+  lectores catalogados. §36.47 + INDEX rev. 79.

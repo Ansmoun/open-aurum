@@ -4826,3 +4826,46 @@ MISMO valor en ambas funciones — la dirección de la ranura 0x79eb4 es
 una constante global del binario, no algo por-función; los offsets
 firmados difieren por función pero direccionan siempre el mismo bloque
 de ranuras GOT (0x79DBC..0x79F98).
+
+## 36.47 U-F0.89 [C04] (2026-12-15, B-F1, rev. 79) — Hipótesis de ranuras 0x79490/0x79200 verificadas vía inicializadores y usos
+
+Verificación insn-a-insn de las hipótesis pendientes (T3), con el
+idioma corregido de §36.46:
+
+- **0x79200 = SCRHEIGHT (0x1EC18C) — CONFIRMADA.** 87 accesos directos
+  vía anchor en .text (initScreenSize 0x1b1f4, loadMap, drawMap,
+  updateCamera, familia UI/menús/forja/shop/inventario, drawCutScene,
+  gamePlayingPaint, familia GL: GL_SetClip/DrawLine/DrawRect/FillRect/
+  DrawSubImage(EX)/DrawShadowImage, GRP_BufferEffectUsingImage,
+  drawLaserEffect, updateAllParticleObject ×5). Writer único ya
+  establecido: GL_SetCurrentBuffer (§36.45). Sin contradicciones.
+- **0x79490 → 0x7D8C0 — VERIFICADA como tabla de multiplicadores por
+  stat.** Valor in-place (type 23) = 0x7D8C0 (.data). Contenido:
+  pares de bytes con valores 0/±1 (14 entradas visibles hasta 0x7D8DB;
+  a partir de 0x7D8DC empieza otra tabla de dwords: 50, 80, 150, 500,
+  1, 40, 150, 80, 40...). Acceso: r1 = *(0x79490); ldrsb [tabla +
+  idx*2] y ldrb [tabla + idx*2 + 1] con idx = stat id (byte de
+  record/unidad). Anchor verificado en el prólogo de
+  **hitWeaponAttack @0x5340c**: 0x5340e `ldr r4,[pc,#0x274]` +
+  0x53414 `add r4,pc` → r4 = 0x26A9C + 0x53418 = **0x79eb4**; pool
+  words -0xA24 (→ ranura 0x79490) y -0x444 (→ ranura 0x79A70).
+  Consumidores directos: **hitWeaponAttack 0x5340c** (@0x53552 byte
+  par, @0x53576 byte impar — escala de daño por stat del arma) y
+  **updateGrenade 0x525ec** (@0x52770/@0x52784, misma tabla — escala de
+  granada). Resto de lectores del slot (runCutScene, runResult,
+  drawNPCName, updateMissile, unitWarMove, checkMoreFieldSpawn,
+  updateGolemCanonPos, attackEnemyUsingSkill,
+  setSkillAllAffectedBuff, setSummonBuff, moveMap,
+  moveFieldUnitToTarget, updateBossUnit — 22 accesos): mismos pool
+  words (-0xA24/-0x444), mismo uso de tabla (multiplicadores de stat).
+- Ranuras vecinas catalogadas (para el censo de huérfanos):
+  0x79484→0x106990, 0x79488→0x10698C (.bss; lectores drawMap,
+  runCutScene ×2, gameMenuPaint, setNewUnitAndItem),
+  0x7948C→0x110A0F (byte .bss; updateCamera),
+  0x79494→0x106A36 (byte .bss; checkEvent, searchDialogCheck,
+  questEmoticonCheck, runResult — flag de estado quest/diálogo).
+
+Método: censo de accesos [anchor+off] con literales firmados hex +
+verificación insn-a-insn del prólogo y de un sitio representativo por
+ranura (binario manda: el anchor se carga explícitamente con
+ldr-pc + add-pc en el prólogo de cada función que lo usa).

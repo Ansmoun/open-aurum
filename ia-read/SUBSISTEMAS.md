@@ -231,7 +231,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x48c50 | 0x58c50 | `drawCriticalPrint` | FALTANTE | — |
 | 0x467c8 | 0x567c8 | `drawDamagePrint` | FALTANTE | — |
 | 0x4b5a8 | 0x5b5a8 | `drawGrenade` | FALTANTE | — |
-| 0x333f8 | 0x433f8 | `drawInGameMenuSkillTree` | FALTANTE | — |
+| 0x333f8 | 0x433f8 | `drawInGameMenuSkillTree` | ENTENDIDO | docs/contract_combate.md §4 (u155, sin port) |
 | 0x67260 | 0x77260 | `drawLaser` | ENTENDIDO | docs/contract_combate.md §1.7 (u152, sin port) |
 | 0x673dc | 0x773dc | `drawLaserEffect` | ENTENDIDO | docs/contract_combate.md §1.8 (u152, sin port) |
 | 0x4b620 | 0x5b620 | `drawMissile` | FALTANTE | — |

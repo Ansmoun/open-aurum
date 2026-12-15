@@ -497,7 +497,170 @@ getLocalizedString.
     cálculo que §3.1-9 pero con lvl+1 en vez de lvlEff.
 13. Fin: sp += 0x44; pop.
 
-## 4. PENDIENTES
+## 4. drawInGameMenuSkillTree() — u155 (CERRADO 1:1, sin port)
+
+ELF 0x333f8..0x3477c (0x1384 B). Caller: gameMenuPaint @0x42286.
+Anchor 0x79eb4 (`add r5,pc` @0x33404, base 0x33400 + 0x46ab0).
+
+### 4.0 Globals (nuevos respecto a §2/§3)
+
+| slot ELF | *slot | papel |
+|---|---|---|
+| 0x791f8 | 0x1ec190 | SCRWIDTH (int) |
+| 0x79200 | 0x1ec18c | SCRHEIGHT (int) |
+| 0x79210 | 0x1ec188 | CX (int) |
+| 0x79214 | 0x1ec184 | CY (int) |
+| 0x79664 | (ptr) | simpleInfoStatus (int) |
+| 0x79674 | 0x10e9d3 | select_active_skill_select (u8): 0=lista blades, 1/2= árbol activas/pasivas |
+| 0x79678 | (u8) | tmpSkillId |
+| 0x797fc | (ptr) | PASSIVE_SKILL_TREE_DATA (bss/runtime) |
+| 0x79800 | (ptr) | ACTIVE_SKILL_TREE_DATA (bss/runtime) |
+| 0x79804 | (ptr) | length (int, ancho del tooltip) |
+| 0x798c4 | (u8) | heroID |
+
+Reutilizados de §2/§3: inGameMenuSelectIdx 0x796f0/0x10ea3e,
+inGameMenuSelectIdx2 0x796fc/0x10ea3d, SKILL_DATA 0x797bc/0xe339e,
+SKILL_KOREAN_NAME 0x79790/0xe24b0 (stride 0x27), skillIconImg 0x799dc,
+gamePlayingImg 0x79a94 (+0x8c, +0x18, +0xcc, +0xe8), mySkillLevel
+0x7980c, addSkillLevel 0x797ec, unitIndex 0x79318 (+0x90 s16, +0xc4
+int = skill points), tmpBuffer 0x7923c, bladeLevel 0x79550, BLADE_NAME
+0x79560, selectBlade 0x7958c, game_locale 0x79980.
+
+Primitivos: memset, drawGameUIBox, drawGameUIWidthBox,
+drawGameUIActiveBox, drawCancelButton, GRP_FillBox, GRP_SetColor,
+GRP_SetAlpha, GRP_SetScale, GRP_DrawImage 0x6964a, GRP_DrawSubImage
+0x69618, GRP_DrawImageEX 0x69736, GRP_DrawSubImageEX 0x69668,
+GL_SetFontType, GL_DrawString 0x6c414, drawThickString, drawSimpleText,
+getImageStringLength, strcpy, sprintf 0x1ad34, getBladeDataValue 0x58096
+(PORTADA), drawBladeSimpleInfo (§2.2), drawSkillSimpleInfo (§3).
+
+### 4.1 Flujo
+
+1. `W = *(int*)0x1ec190` (SCRWIDTH); `H = *(int*)0x1ec18c`; memset
+   buffer 0x30; construye en pila los strings "Blade" (0x33420..0x33440,
+   literales 0x64616c42/0x69746341/0x6576/0x73736150/0x657669).
+2. `drawGameUIBox(0, 0, W, H)`; `drawGameUIWidthBox(4, 4, 0x44, ...)` —
+   si select == 0..2 pestaña.
+   `GRP_SetColor(0x94a6c4)`; `GL_SetFontType(2)`;
+   `drawThickString(KEY_STR_228 @0x7606a, 0x22, 0xe, 4)`;
+   `GL_SetFontType(1)`.
+3. Pestañas (loop r6 = 0..2, 0x33478..0x334c0):
+   `drawGameUIWidthBox(0x18 + r4, 0x1e, 0x40, ...)` (r4 empieza 0x18,
+   += 0x45); color 0x1d8ff si `r6 == *(u8*)0x10e9d3` (pestaña activa),
+   0x99b2da resto; `GL_DrawString(buf + r6*0x10, x, 0x29, 4)`.
+4. `GRP_SetColor(0x313958)`;
+   `GRP_FillBox(CX+0xa, 0x28, W/2-0x14, H-0x41)`;
+   `drawCancelButton()`.
+5. Si `*(u8*)select_active_skill_select != 0` → ÁRBOL (6), si no →
+   LISTA DE BLADES (7).
+6. ÁRBOL (0x3350c..0x33c2a):
+   a. `GL_SetFontType(0)`; `GRP_SetColor(0x283951)`;
+      `GRP_FillBox(0x7d, 0x37, 0x72, 0xe)`;
+      `GRP_SetColor(0xf97968)`;
+      `GL_DrawString("SKILL POINT" @0x7609f, 0x8d, 0x38, 0)`;
+      `GRP_SetColor(0xf1cf0c)`; sprintf(tmpBuffer, "%d" @0x7609d?,
+      `*(int*)(*(unitIndex) + 0xc4)`);
+      `GL_DrawString(tmpBuffer, 0xeb, 0x38, 2)`.
+   b. Cruz central: FillBox 0x30436f (0x7f,0x39,0xa,0xa), 0x3b4c6d
+      (0x80,0x3a,0x8,0x8), 0x8a95b8 (0x83,0x3a,0x2,0x8) y
+      (0x80,0x3d,0x8,0x2).
+   c. 4 cajas del árbol: drawGameUIBox en (0x14,0x50), (0x88,0x50),
+      (0x14,0xc4), (0x88,0xc4), todas 0x5f x 0x64.
+   d. Loop de 0x10 nodos (r6 = 0..0xf, 0x3389a..0x33ba2):
+      - `tree = (select==1) ? PASSIVE_SKILL_TREE_DATA (0x797fc)
+        : ACTIVE_SKILL_TREE_DATA (0x79800)` — wait: 1 → 0xfffff948,
+        2 → 0xfffff94c (ambas ramas en 0x33896..0x338a6);
+        `hero = *(u8*)0x798c4`;
+        `skillId = (s16)*(tree + hero*4 + (r6/4)*0xc + (r6&3))`
+        (byte leído, s16 extendido — árbol de 12 bytes por héroe,
+        4 nodos por bloque de 0xc, 3 bloques).
+      - coords: `col = r6 & 3`; x = col<=1 ? 0x24 + col*0x2d
+        : 0x97 + (col-2)*0x2d (0x338d8..0x338f0, r7);
+        `row = r6/4`; y = 0x25*row + 0x67 (r2; rama >7 inalcanzable
+        con 0x10 nodos).
+      - si `skillId == (s8)*(u8*)inGameMenuSelectIdx` (nodo
+        seleccionado): `drawGameUIActiveBox(x, y, 0x22, 0x22)`;
+        `GRP_DrawImage(*(gamePlayingImg+0x18), x+0x16, y+0x11)`;
+        si `simpleInfoStatus == 1`: strcpy(tmpBuffer,
+        SKILL_KOREAN_NAME + skillId*0x27);
+        `*length = getImageStringLength(tmpBuffer)`;
+        SetColor(0); SetAlpha(0x64);
+        `GRP_FillBox(x+0xd - *length/2 - 2, y-0x11, *length+4, 0x10)`;
+        SetColor(0xffffff);
+        `GL_DrawString(tmpBuffer, x-0xf, y+0xb, 1)`;
+        si no: `GRP_SetScale(3)`;
+        `GRP_DrawImageEX(*(gamePlayingImg+0x8c), x, y, 4)`.
+      - si `skillId >= 0` y NO seleccionado: `GRP_SetScale(3)`;
+        `icon = skillIconImg[(s16)SKILL_DATA[skillId*0x1a] << 2]`;
+        `GRP_DrawSubImageEX(icon, x, y, 0x12, 0x12, 4)`.
+      - overlay atenuado: `rec = SKILL_DATA + skillId*0x1a`; si
+        `(s16)rec[0x12] > *(s16*)(*(unitIndex)+0x90)` O (`(s16)rec[0x16]
+        >= 0` Y `mySkillLevel[rec[0x14]] < (s16)rec[0x16]`):
+        SetColor(0); SetAlpha(0x96); `GRP_FillBox(x, y, 0x18, 0x18)`.
+      - etiqueta de nivel: `myLvl = mySkillLevel[skillId]`;
+        `GRP_SetColor(0x1e1f2f)`;
+        `GRP_FillBox(x+0x18 o x+0x1e (según myLvl<=9), y+0xc, 7 u 0xd,
+        0xb)` (0x33a74..0x33a96);
+        si `addSkillLevel[skillId] > 0`: segunda caja
+        (x+0x24/0x2a, y+0xc, 0x12/0x18, 0xb) y
+        sprintf(tmpBuffer, "%d+%d" @0x760ab, myLvl, add);
+        si no: sprintf(tmpBuffer, "%d" @0x760b1 (lit 0x412b2), myLvl);
+        SetColor(0xffffff);
+        `GL_DrawString(tmpBuffer, x+0x12, y+0xb, 0)`.
+      - fin loop: r6 == 0x10.
+   e. `tmpSkillId = tree[hero*4 + (sel/4)*0xc + (sel&3)]` (mismo
+      índice con inGameMenuSelectIdx, división SIGNED por 4 con
+      corrección de signo 0x33bd0..0x33bf8, citada: r1 = sel<<0x18 >>
+      0x1f >> 0x1e + sel >> 2).
+      Si `simpleInfoStatus == 1` y `tmpSkillId <= 0x7f`:
+      `GL_SetFontType(0)`;
+      `drawSkillSimpleInfo(CX+0xa, 0x1e, tmpSkillId)` (bl 0x32da4
+      @0x33c2a).
+7. LISTA DE BLADES (0x3350c rama else..0x33700):
+   `arg_2ch = 0x276` (lit @0x33744); y0 = 0x4c; loop r7 = 0..5:
+   - `GRP_SetColor(0x233145)`; `GRP_FillBox(0x14, y0-3, 0xdc, 0x15)`;
+     si `inGameMenuSelectIdx == r7` → `GRP_SetColor(0x4263a6)` y
+     repite FillBox (fila seleccionada).
+   - `lvl = bladeLevel[r7]` (via 0x79550);
+     si `lvl < 0`: `GRP_DrawImage(*(gamePlayingImg+0xcc), 0x19, y0)`
+     y `GL_DrawString(BLADE_NAME + r7*0x40, ..., 0xaaaaaa)` (bloqueado).
+   - si no: si `selectBlade == r7` (via 0x7958c):
+     `GRP_DrawSubImage(*(gamePlayingImg+0xe8), 5, y0+2, 0x10, 0x10)`;
+     color 0xffc000; si no: color 0xaaaaaa si lvl==0, 0x298ad9 resto.
+     `GRP_SetColor(<elegido>)`;
+     `GRP_DrawImage(*(gamePlayingImg+0x8c), 0x16, y0-5)`;
+     icono: `icon = skillIconImg[(s16)*(SKILL_DATA+0x1a) << 2]` —
+     QUIRK 1:1: aquí el índice es `SKILL_DATA[0x1a]` FIJO (sin
+     multiplicar por r7: `ldrsh r2,[r2,r1]` con r1=0x1a sobre la base,
+     0x335ec..0x335f8); `GRP_DrawSubImage(icon, 0x19, y0, 0x12, 0x12)`.
+   - `val = getBladeDataValue(r7, 9)`; si `val <= 0`:
+     strcpy(tmpBuffer, BLADE_NAME + r7*0x40) (texto gris); x=0x8c.
+     Si no: locale==2 → `GL_DrawString(nombre, 0xb4, 0x4e)` y
+     sprintf "Lv %d" @0x76076 (x=0xbe); resto →
+     `GL_DrawString(nombre, 0x96, 0x4e, 2)` y sprintf "Level %d"
+     @0x7607c (x=0xa0).
+   - `GL_DrawString(tmpBuffer, x, 0x4e, 0)`.
+   - y0 += 0x25; fin loop r7 == 6.
+   - Cierre (0x336aa..0x33700): `idx = *(u8*)inGameMenuSelectIdx`;
+     `lvl = bladeLevel[idx]`; `lvlS = (s8)lvl` (r4 = lvl<<0x18);
+     - `lvlS < 0` → drawSimpleText(KEY_STR_1896 @0x76085, 0,
+       CY-0x28, CY/2-0x50, 5, 1, color 0xfff9d7).
+     - `lvl == 0` → drawSimpleText(KEY_STR_1897 @0x76092, ídem).
+     - resto → `*(u8*)0x10ea3d = 3` (inGameMenuSelectIdx2);
+       `drawBladeSimpleInfo()` (§2.2).
+
+### 4.2 Quirks
+
+- Índice del árbol: byte por héroe con layout `hero*4 + (i/4)*0xc +
+  (i&3)` — tabla de 0xc bytes por héroe, 4 nodos s16 por bloque;
+  división con signo corregida a mano en 0x33bdc..0x33bf8.
+- skillId 0xff/negativo = nodo vacío (no dibuja icono).
+- Los dos árboles (activas/pasivas) comparten estructura; el flag
+  select_active_skill_select decide la tabla (1 → 0x797fc, 2 → 0x79800).
+- Icono de la lista de blades usa SKILL_DATA[0x1a] fijo (igual que
+  §2.2 paso 4) — mismo patrón que apoya la HIPÓTESIS de §3.1-4.
+
+## 5. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer

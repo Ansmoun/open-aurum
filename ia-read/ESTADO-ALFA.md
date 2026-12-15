@@ -62,8 +62,47 @@ sin conflicto de contenido). Unidades cerradas:
   19, EVENTOS 17, ITEMS 14, QUICKSLOTS 10, INVENTARIO 12, AUDIO 12,
   INPUT 13, LOOP 13, BUFFS 4, TEXTO 7, resto <5.
 
-Siguiente: FALTANTES puros por tamaño (HUD/MAPA/EVENTOS/ITEMS/
-QUICKSLOTS).
+- u202 Cluster flechas/cursor HUD — docs/contract_hud.md NUEVO (§1.1-§1.6),
+  CERRADO 1:1: drawLeftArrow 0x60aa8 / drawRightArrow 0x60aec (mode elige
+  frame baseImg+0x14 vs +0x58; QUIRK espejo: la derecha recorta sx=0xf/0x10
+  solapando 1px), drawUpArrow 0x60b34 / drawDownArrow 0x60b5c (baseImg+0x5c,
+  cols 0/0xd, r3 ignorado), drawUDCursor 0x60c10 (DrawImage(baseImg+0x18,
+  x+w-0x14, y+(idx>>1)+(idx+arg5)*arg6) — fórmula literal), checkReturnKey
+  0x60b88 (1 si *(u32)0x10ee18==3 o getPopupType 0x277c8()==0x14 o
+  (estado==2 y byte 0x110f01==1 y líder[+0x96]==0xb); callers 0x2310e/
+  0x2320e). Todos sobre GRP_DrawSubImage 0x69618 (r0=x,r1=y,r2=w,r3=h,
+  stack img,sx,sy,arg2,1) y GRP_DrawImage 0x6964a. Regla PC anotada:
+  add rX,pc lee PC=insn+4 SIN alinear (verificado con 4 slots que resuelven
+  0x792bc = baseImg 0x11c7b4; alinear a 4 daba slots falsos). SUBSISTEMAS
+  HUD faltantes 20 -> 14.
+- u203 Cluster tiles de mapa — contract_map §7.6/§7.7, CERRADO 1:1:
+  newGameMapTile 0x232f4 (12 B: *(tile)=world; +4=0; +8=0; caller único
+  newGameMap @0x23554), newGameMap 0x23510 (0 en 9 halfwords 0x5192..0x51a2
+  — cámara X/Y 0x519e/0x51a0 incluidas —, byte 0x51a6 y words 0x5368..0x5374
+  del contador/tail/match_count de eventos; cierra con
+  newGameMapTile(board, board) → QUIRK self-ptr en board+0x00; caller único
+  updateLoad @0x22bd4 con arg *(slot 0x79420) = fieldMap 0x116508),
+  clearMapTile 0x23300 (VV 0x515c = -1 @0x2330a; libera atlas +4/+8 con
+  GL_DestroyTexture 0x6cc84; GRP_SetBufferEffect(0,0,0,0, 0,0,-1,-1,-1)
+  @0x23340 — 0x69788 trazado completo: setter puro de 9 campos del record
+  *(slot 0x79df4), inicializado por GRP_Init @0x6995c; *(u32)0x10670c = 0
+  @0x2334c, misma global que limpian freeObject/returnUnitToPool/
+  freeCutSceneImage/freeOpenImgs/freePlayingImgs (slot 0x79458, 13 refs);
+  callers BL: updateGamePlaying paso 1 @0x557a0, createFullMap @0x39bba,
+  updateLoad @0x22ca0), clearLocalBitmap 0x1b460 (vm=*(0x1062d8)+env=
+  *(0x791ec); vm->vtable[0x10](vm,env,0) — preámbulo común a la familia
+  JNI_*, 43 refs al slot; helper propio del motor, HIPÓTESIS ensure-attach
+  anotada — + DeleteLocalRef(env,obj) vtable 0x5c @0x1b482 (idéntico a
+  setSecurityKey @0x1c7f4); 11 callers BL: los 10 checkAndCreate* del
+  paperdoll 0x43700..0x44a1c + GL_MakeTexture 0x6ca28). NOTA TECNICA: el
+  barrido BL necesita decodificación exacta S/I1/I2 del offset 24 bits
+  (imm10/imm11 con J1/J2) — un decodificador simple de 22 bits da 0
+  callers falsos; corregido en tools de sesión. SUBSISTEMAS MAPA faltantes
+  19 -> 15 (TOTAL FALTANTE 161 -> 157).
+
+Siguiente: FALTANTES puros por tamaño (MAPA restante 15: checkGatePos,
+portalVisitCheck, pushFootStep...; EVENTOS 17; ITEMS 14; INPUT/LOOP 13;
+QUICKSLOTS 10).
 
 ---
 

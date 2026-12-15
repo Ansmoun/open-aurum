@@ -56,6 +56,7 @@ Literal pools verificados: 0x35e70–0x35ebc, 0x36158–0x361a4 (loadMap),
 
 | Offset | Contenido |
 |---|---|
+| `+0x00` | self-ptr: apunta al PROPIO board (lo escribe `newGameMapTile` @0x232f4; por eso los setters que derivan `*(board+0)` caen de vuelta en el struct, ver §7.6) |
 | `+0x04` | imagen1 (atlas `resultimage_VV`) — `loadTile` hace `createImage(param_1+1, ...)` |
 | `+0x08` | imagen2 (atlas `resultimage_id2`) — `createImage(param_1+2, ...)` |
 | `+0x0C` | byte id de formato (4) |
@@ -383,8 +384,93 @@ cOtP), `warp_gate = 0`, `setGamePlayStatus(2) @0x22850`,
 en la ruta checkAndDo (sin portear); Port: `zone_warp_gate` expuesto en
 zone.c, sin cablear aun en el demo.
 
+### 7.6 Ciclo de vida del board: newGameMapTile / newGameMap / clearMapTile (u203, 2026-12-15 sesión 2)
+
+Board = `fieldMap`, struct @ELF 0x116508 (puntero en los slots GOT 0x7941c y
+0x79420, R_ARM_RELATIVE → 0x116508 ambos; ver contract_combate §globals).
+Los offsets citados abajo son campos de ese struct (tabla §3).
+
+- **newGameMapTile 0x232f4..0x232fe** (12 B): `*(u32*)tile = world;
+  tile[+4] = 0; tile[+8] = 0`. Caller ÚNICO (barrido BL): `newGameMap`
+  @0x23554.
+- **newGameMap 0x23510..0x23558** (r0 = board): pone a 0 las 9 halfwords
+  +0x5192/+0x5194/+0x5196/+0x5198/+0x519a/+0x519c/+0x519e (cámara X,
+  ldrsh @0x2359a en removeUnitPosition)/+0x51a0 (cámara Y)/+0x51a2 (pools
+  @0x2355c..0x23584, literales de struct NO slots), el byte +0x51a6 (flag
+  "redibujar fondo", pool @0x23588) y las 4 words +0x5368 (count de
+  eventos)/+0x536c/+0x5370 (tail)/+0x5374 (match_count) (pools
+  @0x2358c..0x23594; nombres según contract_events §6.5). Cierra con
+  `newGameMapTile(board, board)` @0x23554 — QUIRK: el campo +0x00 del board
+  queda apuntando al PROPIO board y +0x04/+0x08 (handles de atlas
+  imagen1/imagen2) a 0. Caller ÚNICO (barrido BL): `updateLoad` @0x22bd4
+  (arg = `*(r4 + 0xfffff56c)` con base GOT r4 = 0x79eb4 → slot 0x79420 =
+  fieldMap).
+- **clearMapTile 0x23300..0x23350** (r0 = board):
+  1. `*(s16*)(*(board+0x00) + 0x515c) = -1` @0x2330a (literal 0x515c en
+     pool @0x23350 — offset de struct, NO slot): invalida el tileset
+     primario VV (§3). Gracias al self-ptr de +0x00, `*(board+0)` == board.
+  2. Libera los atlas imagen1 (board+0x04) e imagen2 (board+0x08) con
+     `GL_DestroyTexture 0x6cc84` + null (@0x23312-0x2331c y
+     @0x2331e-0x2332a; los mismos handles que crea loadTile §2).
+  3. `GRP_SetBufferEffect(0, 0, 0, 0, 0, 0, -1, -1, -1)` @0x23340
+     (r0..r3 = 0 @0x2332c-0x23334; stack: sp+0/sp+4 = 0, sp+8/0xc/0x10 = -1
+     @0x23336-0x2333a): reset del efecto de buffer de GRP.
+  4. `*(u32*)0x10670c = 0` @0x2334c (slot 0x79458 → 0x10670c,
+     R_ARM_RELATIVE): MISMA global que ponen a 0 `freeObject` @0x4734e,
+     `returnUnitToPool` @0x46dae, `freeCutSceneImage` @0x471f8,
+     `freeOpenImgs` @0x603b8 y `freePlayingImgs` @0x60478 (xref del slot
+     0x79458: 13 refs) — flag/contador de estado de objetos de escena;
+     papel exacto pendiente (§8).
+  - `GRP_SetBufferEffect` **0x69788..0x697b0** (INDEX/Ghidra 0x79788,
+    "no aplica" en SUBSISTEMAS): setter puro de 9 campos del record de
+    efecto `*(slot 0x79df4)` (R_ARM_RELATIVE, valor en reposo 0x1d6434 =
+    placeholder; lo inicializa `GRP_Init` @0x6995c en runtime): byte arg5
+    →+0x00 (ldrb @0x6978c), arg6 →+0x04 (@0x69796), arg7 →+0x08 (@0x6979e),
+    arg8 →+0x0c (@0x697a4), arg9 →+0x10 (@0x697aa), r0 →+0x14, r1 →+0x18,
+    r2 →+0x1c, r3 →+0x20 (@0x69794-0x697a2). Verificado con el cuerpo
+    completo 0x69788..0x697ae.
+  - Callers de clearMapTile (barrido BL, 3): `updateGamePlaying` paso 1
+    @0x557a0 (arg = `*(baseGOT − 0xa94)` = slot 0x79420 = fieldMap; §7.2),
+    `createFullMap` @0x39bba (arg = param_1 board — cierra la composición
+    del suelo §4) y `updateLoad` @0x22ca0 (arg = *(0x79420)).
+
+### 7.7 clearLocalBitmap 0x1b460 (u203)
+
+0x1b460..0x1b484 (0x25 B). Con r0 = referencia local JNI (jobject del
+bitmap):
+
+1. `vm = *(slot 0x1062d8)` @0x1b46a (literal 0xeae6c + pc; slot en .bss,
+   SIN reloc — lo escribe la inicialización JNI en runtime) y
+   `env = *(slot 0x791ec)` @0x1b46e (literal 0x5dd7c + pc; R_ARM_RELATIVE,
+   valor en reposo 0x202620 = placeholder).
+2. `vm->vtable[0x10](vm, env, 0)` blx @0x1b478 (r1 = env por VALOR) —
+   preámbulo común a TODA la familia JNI_* (43 refs al slot 0x1062d8:
+   JNI_CreateImage @0x1b492, JNI_CreateSubImage @0x1b53e,
+   JNI_GetResourceData @0x1bf05, getUTFSTR @0x1bde2, ...). El offset 0x10
+   es el de `AttachCurrentThreadAsDaemon` en JNIInvokeInterface, pero r1 =
+   env (no &env) no matchea la firma estándar y el objeto además guarda
+   datos en +0x04 (JNI_CreateImage lee `*(helper+4)` @0x1b4c4): es un
+   helper propio del motor. HIPÓTESIS funcional (contract_jni.md): ensure-
+   attach/validación de env; la secuencia de llamadas es 1:1 verificada,
+   la identidad del método queda PENDIENTE (§8).
+3. `env->vtable[0x5c](env, obj)` blx @0x1b482 = **DeleteLocalRef(env, obj)**
+   — offset 0x5c verificado idéntico en `setSecurityKey` (DeleteLocalRef
+   @0x1c7f4, SUBSISTEMAS).
+
+Papel: tras crear la textura GL desde un bitmap JNI, libera la referencia
+local del bitmap. Callers (barrido BL, 11): los 10 `checkAndCreate*` del
+paperdoll (Helmet @0x43700, Head @0x43900, Body @0x43afe, Sword @0x43d1e,
+Shield @0x43f5c, Armor @0x4417c, Righthand @0x44398, Lefthand @0x445d8,
+Boots @0x447fe, Etclayer @0x44a1c) y `GL_MakeTexture` @0x6ca28.
+
 ## 8. Pendientes del subsistema mapa
 
+- [u203] Papel exacto del global 0x10670c (la ponen a 0 clearMapTile
+  @0x2334c y todas las rutas free* de objetos; 13 refs al slot 0x79458).
+- [u203] Identidad del método vtable+0x10 del helper JNI *(0x1062d8)
+  (preámbulo común a la familia JNI_*; r1 = env por valor no matchea la
+  firma estándar de AttachCurrentThreadAsDaemon). Cruce con el dex según
+  contract_jni.md §2.
 - [CERRADO 6.3] Casos especiales de `drawMapObject`: portados con golden
   de traza (quedan abiertos los PNG de overlays, ver 6.4).
 - Port C de cámara/ventana (`drawMap` con viewport +0x5178..+0x518C).

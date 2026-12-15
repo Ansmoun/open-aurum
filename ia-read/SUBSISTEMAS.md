@@ -34,7 +34,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 19 | 0 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 15 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **161** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **157** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -724,7 +724,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x261a8 | 0x361a8 | `startEventPlayTime` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
 | 0x2771c | 0x3771c | `updateEventPlayTime` | PORTADA | eventtime.c, eventtime.h |
 
-### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 19, entendidas sin port 2)
+### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 15, entendidas sin port 6)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -736,8 +736,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2447c | 0x3447c | `checkNpcBox` | PORTADA | event.c, event.h, questmenu.c |
 | 0x2369c | 0x3369c | `checkPositionMove` | PORTADA | map.c, move.c, move.h |
 | 0x23728 | 0x33728 | `checkPositionMoveO` | PORTADA | boss.c, combat.c, combat.h … |
-| 0x1b460 | 0x2b460 | `clearLocalBitmap` | FALTANTE | — |
-| 0x23300 | 0x33300 | `clearMapTile` | FALTANTE | hook zone.h + call-site zone.c @0x557a0; aproximacion en loader rayapp.c (grids 0x472b/0x472c); cuerpo sin port (wiring NULL) |
+| 0x1b460 | 0x2b460 | `clearLocalBitmap` | ENTENDIDO | contract_map §7.7 (u203: vm=*(0x1062d8) + env=*(0x791ec); vm->vtable[0x10](vm,env,0) preámbulo común JNI + DeleteLocalRef(env,obj) vtable 0x5c @0x1b482; 11 callers BL: 10 checkAndCreate* paperdoll 0x43700..0x44a1c + GL_MakeTexture 0x6ca28) | — |
+| 0x23300 | 0x33300 | `clearMapTile` | ENTENDIDO | contract_map §7.6 (u203: *(s16*)(board+0x515c)=-1 (VV invalidado), free atlas +4/+8 GL_DestroyTexture 0x6cc84, GRP_SetBufferEffect(0,0,0,0,0,0,-1,-1,-1) setter puro 0x69788 (record *(0x79df4), init GRP_Init 0x6995c), *(u32)0x10670c=0 slot 0x79458; callers BL: updateGamePlaying 0x557a0, createFullMap 0x39bba, updateLoad 0x22ca0) | — |
 | 0x58cd8 | 0x68cd8 | `clearMyField` | FALTANTE | — |
 | 0x6ba94 | 0x7ba94 | `closeRectBetweenRect` | FALTANTE | — |
 | 0x394e0 | 0x494e0 | `createDetailMiniMap` | PORTADA | main.c, minimap.c, minimap.h … |
@@ -762,8 +762,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x39bd4 | 0x49bd4 | `miniMapTouch` | FALTANTE | — |
 | 0x59cc8 | 0x69cc8 | `moveMap` | PORTADA | main.c, move.c, move.h … |
 | 0x5a12c | 0x6a12c | `moveMapP` | PORTADA | combat.c, combat.h, cutscene.c … |
-| 0x23510 | 0x33510 | `newGameMap` | FALTANTE | — |
-| 0x232f4 | 0x332f4 | `newGameMapTile` | FALTANTE | — |
+| 0x23510 | 0x33510 | `newGameMap` | ENTENDIDO | contract_map §7.6 (u203: 9 halfwords 0x5192..0x51a2 a 0 (cámara X/Y 0x519e/0x51a0 incl.), byte 0x51a6, words 0x5368..0x5374 (count/tail/match_count eventos) a 0; cierra newGameMapTile(board,board) @0x23554 → self-ptr en +0x00; caller único updateLoad 0x22bd4) | — |
+| 0x232f4 | 0x332f4 | `newGameMapTile` | ENTENDIDO | contract_map §7.6 (u203: *(tile)=world; tile[+4]=0; tile[+8]=0; 12 B; caller único newGameMap @0x23554) | — |
 | 0x47a04 | 0x57a04 | `portalVisitCheck` | FALTANTE | — |
 | 0x2507c | 0x3507c | `pushFootStep` | FALTANTE | — |
 | 0x62d60 | 0x72d60 | `removeCopyItem` | PORTADA | inventory.c, inventory.h, shop.c (u110; wrapper u26_remove_copy_item firma 1:1 (id, idx), hook solo op legacy a2) |

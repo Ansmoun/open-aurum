@@ -377,3 +377,15 @@ Verificación del rebase (números):
   marca. Cierre ejecutado tras la última unidad verde, no por reloj.
 - Siguiente: cierre — ESTADO final (este) + REPORTE [BNN] en el cuartel
   (ordenes/open-aurum/canal-2026-12-15.md) + push del cuartel.
+- **U-F0.78..U-F0.86** (rev. 68-76, POST-cierre, reloj clavado):
+  Dispatcher de partículas COMPLETO — jt 18/18 verificada contra bytes
+  crudos (corrige los 2 últimos targets del handoff: caso 16 = 0x68A7A,
+  caso 17 = 0x68B70), casos 0-1 = wrappers finos, máquina de estados por
+  byte con __gnu_thumb1_case_uqi (0x6e990, dynsym), 0x68c90 = CONTINUE
+  (corrige §36.28), familia oleada 13-17 (m_anDiagonalDirection 0x7EEC0,
+  m_anFanShapeDirection 0x7EEA8, __divsi3/__idivmod), SCRHEIGHT resuelto
+  (slot 0x79200→0x1EC18C), "helper 0x68810" retirado (es fall-through),
+  "variante B caso 7" retirada (es estado 2 del caso 10). INDEX rev. 64.
+- Siguiente jornada: writers de 0x1EC184/0x1EC188 (globals sin nombre),
+  verificación de consumidores de la familia oleada, y siguiente
+  subsistema del carril.

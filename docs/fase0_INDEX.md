@@ -729,3 +729,28 @@ EOF
 - U-F0.71/72: §36.29/36.30 — jt 0x67d5c tabla 18 casos completa; casos
   2-4 trazados (spawn circular mathSqrt radio 60/80, getRandom,
   velocidad fija 5); pendiente exacta: variantes casos 5..17.
+- U-F0.78: §36.36 — caso 9 jt (0x683ba) COMPLETO: máquina de estados por
+  byte vía __gnu_thumb1_case_uqi (0x6e990, dynsym); 0x68c90 = CONTINUE
+  (corrige §36.28); globals 0x1EC184/0x1EC188 sin nombre.
+- U-F0.79: §36.37 — caso 10 (0x6847e) COMPLETO: lluvia hacia abajo,
+  vida−5; 0x68500 = estado 2 del caso 10 (retira "variante B caso 7");
+  carga muerta sprintf (slot 0x79EF4).
+- U-F0.80: §36.38 — caso 11 (0x685a4) COMPLETO: ascenso al techo
+  (rec[0x10]=−10), ciclo 2↔3 sin vida; slot 0x79200 = SCRHEIGHT
+  (0x1EC18c) resuelto.
+- U-F0.81: §36.39 — caso 12 (0x6868a) COMPLETO: descenso a
+  SCRHEIGHT+10, ciclo 2↔3; r4 = byte de estado reciclado (corrige
+  hipótesis índice-registro).
+- U-F0.82: §36.40 — caso 13 (0x6879e) COMPLETO: oleada diagonal
+  (m_anDiagonalDirection 0x7EEC0, 4×8, k&3) + persecución estándar
+  (__divsi3 0x6e9b8) + reset de oleada; 0x68810 NO es helper.
+- U-F0.83: §36.41 — caso 14 (0x688b8) COMPLETO: oleada abanico 3 dir
+  (m_anFanShapeDirection 0x7EEA8, idivmod 0x6ea94) + cola compartida
+  0x68928; slot 0x79DD4 → m_anParticleImageData 0x7F110 valida método.
+- U-F0.84: §36.42 — caso 15 (0x689ba) COMPLETO: diagonal banda 20..49,
+  respawn individual, vida−25.
+- U-F0.85: §36.43 — casos 16 (0x68a7a) y 17 (0x68b70) COMPLETOS: TABLA
+  jt CERRADA 18/18 verificada contra bytes crudos; corrige los 2 últimos
+  targets del handoff; tabla familia oleada 13-17.
+- U-F0.86: §36.44 — casos 0-1 wrappers finos; DISPATCHER DE PARTÍCULAS
+  COMPLETO (18/18 + wrappers + bloques compartidos + helpers).

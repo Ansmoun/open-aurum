@@ -4665,3 +4665,28 @@ If-chain: `cmp 2 → 0x68b82; cmp (s8)3 → 0x68c0c; otro → continue`.
 Todos: persecución estándar __divsi3 hacia el destino, llegada |Δ|≤9 en
 ambos ejes (+9/cmp 0x12) + timer>0x14, registro → estado=0; con arg==0
 kill-request solo en el último registro.
+
+## 36.44 U-F0.86 [C04] (2026-12-15, tarde, rev. 76) — casos 0-1: wrappers finos; DISPATCHER DE PARTÍCULAS COMPLETO (18/18 + wrappers)
+
+- **caso 0** (0x67d80): `if rec[0]==2 → b 0x6802a` (comparte el CUERPO de
+  spawn del caso 4, §36.30 — entra justo tras su if-chain); si no →
+  `bl 0x68a84` — cae en MEDIO de la if-chain del caso 16 (`cmp r3,#3`):
+  estado 3 → 0x68b08 (persecución del caso 16), otro → continue.
+  Code-sharing por caída en if-chain ajena.
+- **caso 1** (0x67d90): `if rec[0]==2` → spawn PROPIO (0x67d9e: rand(4),
+  timer=0, img, rand(0x64)=100) → preámbulo compartido 0x67dbc (§36.29:
+  vida=255, rec[4/8]=origen, rec[0xc] con m_anDiagonalDirection +
+  rand(0x64)+0x1e, helper 0x68810) → cola 0x68928 (§36.41); si no →
+  `bl 0x68a84` (mismo sharing: estado 3 → persecución del caso 16).
+
+Con esto el dispatcher updateAllParticleObject queda CARACTERIZADO AL
+COMPLETO: jt 18/18 (§36.43) + wrappers 0/1 + bloques compartidos
+(0x67dbc, 0x684b0, 0x68594/0x68b54/0x68b60, 0x68b38, 0x68928, 0x68bec/
+0x68bf2/0x68bf4/0x68bf6, 0x68c86/0x68c8a/0x68c90) + helpers libgcc
+(__gnu_thumb1_case_uqi 0x6e990, __gnu_thumb1_case_uhi 0x6e9a4,
+__aeabi_idiv/__divsi3 0x6e9b8, __aeabi_idivmod 0x6ea94, getRandom
+0x6baf4, randSigned 0x6bbd4 sin dynsym) + tablas m_anDiagonalDirection
+(0x7EEC0, 4×8) y m_anFanShapeDirection (0x7EEA8, 3×8). Quedan fuera de
+este cierre: variante byte==2 del caso 5 (§36.32 → b 0x687b0 = estado 2
+del caso 17, ya explicado por §36.43.2) y la verificación de writers de
+0x1EC184/0x1EC188 (globals sin nombre).

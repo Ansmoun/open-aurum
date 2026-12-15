@@ -1009,7 +1009,7 @@ buff). buffSlot = getUnitUseBuffIndex(unit, skillIdx).
   u159: la región +0xdc son los 11 structs de initUnitUseBuff (§8.7).
 
 Callers: lógica de golpe de skill (skillHit / normalHitUnit — xref
-exacto pendiente de grep al portear, §15).
+exacto pendiente de grep al portear, §16).
 
 ## 8. Clúster infra de skills/efectos/buffs — u159 (CERRADO trazado 1:1, sin port)
 
@@ -1134,7 +1134,7 @@ updateLoad @0x22c88, setNewUnitAndItem @0x4d944, updateGamePlaying
   pool; verificar con getUnitUseBuffIndex al portear.
 - initUnitAffectedBuff(unit): 4 structs @ unit + 0x1a8 + 0xc*i →
   región de buffs recibidos (setSkillAffectedBuff §7.3: +0x1a8 activo,
-  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §15.5).
+  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §16.5).
 
 ## 10. Clúster boss ready-attack + buffs: iconos, abilities y save/load — u160 (CERRADO trazado 1:1, sin port)
 
@@ -1461,7 +1461,55 @@ wearItemWithData @0x666a0.
    old >= 0.
 4. Retorna (s8)r4.
 
-## 15. PENDIENTES
+## 15. Clúster boss: init de evento y validación de movimiento — u165 (CERRADO trazado 1:1, sin port)
+
+2 funciones FALTANTES → ENTENDIDO: `initEventBoss` (ELF 0x5bd5c),
+`checkPositionMoveBoss` (0x23810). Cuerpos del pdc + anchors
+verificados con capstone.
+
+### 15.0 Slots GOT nuevos
+
+| slot ELF | *slot | papel |
+|---|---|---|
+| 0x799a0 | 0x11c448 | bossHitStatus (u8[4], init 0xe) (u165) |
+| 0x79c74 | 0x11c450 | bossArea (16 s16: {315, 0x78, 0x46, 0x46} x4) (u165) |
+| 0x79c78 | 0x11c44c | bossAreaIndex (init -1) (u165) |
+| 0x7935c | 0x1119fc | directPoint (alias del slot 0x79358 de §5.0) (u165) |
+
+(0x79c7c bossSkillNum ya en §10.0.) Anchors: initEventBoss
+(adds @0x5bd64/0x5bd78/0x5be9a/0x5bea2, base 0x5bd68 / 0x5be9e);
+checkPositionMoveBoss (adds @0x23856/0x2389a, base 0x2385a / 0x2389e).
+
+### 15.1 initEventBoss(bossId) — ELF 0x5bd5c / G 0x6bd5c
+
+Inicializa el estado del boss de evento. Caller: createEventBoss
+@0x5bfbc. idx = bossId - 0x6f (válidos 0x6f..0x74 → 0..5):
+1. bossHitStatus[0..3] = 0xe.
+2. Si idx <= 5: bossArea (0x11c450) = tabla fija de 16 s16:
+   {315, 0x78, 0x46, 0x46} repetido 4 veces (x/y/w/h de 4 zonas —
+   HIPÓTESIS: mismas coords para los 6 bosses; el jumptable uqi del
+   pdc está mangled, re-verificar si algún boss tiene áreas distintas).
+3. bossAreaIndex = -1; bossSkillNum = -1.
+
+### 15.2 checkPositionMoveBoss(board, x, y, arg4, dir) — ELF 0x23810 / G 0x33810
+
+Valida el movimiento del boss a la celda (x, y) del tablero. Caller:
+moveBoss2Target @0x5cca4. Tablero: +0x5155 u8 filas, +0x5156 u8 cols,
+celda = board + 0x33*x + y + 0x4728, unidad en celda[+4] (u8).
+- Fuera de rango (x < 0, y < 0, x >= filas o y >= cols) → 0.
+- celda libre (u == 0x7f) o u < 0 → 1.
+- Consulta directPoint (slot 0x7935c): dp = directPoint + 0xa4 +
+  y*480 (y*15<<5); (s16)dp[+2]:
+  - == 1 → si x > 0 e y > 0 re-checkea celda vecina (x < filas-1,
+    y < cols-1) antes de resolver.
+  - != 2 → resultado = sbcs con dir (var_4h): comparación
+    (dir - 1) que decide el retorno final.
+- Return 0/1 según esas ramas. QUIRK: la lógica fina de retorno
+  (0x23882..0x238b2) está mangled en el pdc (sbcs con arg de stack);
+  re-verificar con capstone al portear. El caller moveBoss2Target
+  (PORTADA) ya consume el resultado.
+
+## 16. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer
@@ -1490,3 +1538,6 @@ wearItemWithData @0x666a0.
 11. u164: ramas finas de combinación de estilos en getCurrentWeaponType
     (§14.2 paso 2) y significado de 0x1081 en hitTargetByLauncher —
     re-verificar con capstone / A/B al portear.
+12. u165: jumptable de initEventBoss (¿áreas distintas por boss?,
+    §15.1) y lógica fina de retorno de checkPositionMoveBoss (§15.2) —
+    re-verificar con capstone al portear.

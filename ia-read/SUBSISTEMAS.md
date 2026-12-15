@@ -312,11 +312,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x23810 | 0x33810 | `checkPositionMoveBoss` | FALTANTE | — |
+| 0x23810 | 0x33810 | `checkPositionMoveBoss` | ENTENDIDO | docs/contract_combate.md §15.2 (u165, sin port) |
 | 0x5bf4c | 0x6bf4c | `createEventBoss` | PORTADA | camera.h |
 | 0x5becc | 0x6becc | `getBossDataValue` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
 | 0x5c068 | 0x6c068 | `getBossStatusGuardOff` | PORTADA | boss.c, boss.h |
-| 0x5bd5c | 0x6bd5c | `initEventBoss` | FALTANTE | — |
+| 0x5bd5c | 0x6bd5c | `initEventBoss` | ENTENDIDO | docs/contract_combate.md §15.1 (u165, sin port) |
 | 0x47778 | 0x57778 | `isBoss` | PORTADA | blade.c, combat.c, combat.h |
 | 0x5cc30 | 0x6cc30 | `moveBoss2Target` | PORTADA | boss.h |
 | 0x5c078 | 0x6c078 | `setBossDifficultiy` | PORTADA | boss.c, boss.h, bossanim.h … |

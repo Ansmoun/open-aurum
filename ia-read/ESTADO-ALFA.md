@@ -323,9 +323,20 @@ sin conflicto de contenido). Unidades cerradas:
   gatea img y resetea alpha). Globals: 0x79d30, +8 de 0x11c7b4.
   SUBSISTEMAS EVENTOS faltantes 4 -> 3 (TOTAL FALTANTE 129 -> 128).
 
-Siguiente: EVENTOS restantes 3 (drawLeftRightQuestionPopup 0x27f50,
-leftRightQuestionPopupTouch 0x2af78, requestPurchase 0x1c8c4); ITEMS 14;
-INPUT/LOOP 13; QUICKSLOTS 10.
+- u215 drawLeftRightQuestionPopup 0x27f50..0x28062 — contract_events §15,
+  CERRADO 1:1. Popup pregunta izq/der. Caller handleItemInvenPopup 0x3e4ac
+  (FALTANTE) bl @0x3e5d8 + touch 0x2af78 @0x3e5dc (pareja). Gate popup+0x88
+  (getPopupInfo 0x2785c); geometría getPopupArea 0x277bc (botones +0x20/24
+  izq, +0x28/2c der, tamaño +0x30/34); panel drawGameUIBox 0x61670 +
+  drawGameUIWidthBox 0x61964 x2; pregunta drawSimpleText 0x622ac con string
+  popup+0x7c; etiquetas GL_DrawString 0x6c414 "KEY_STR_1977"/"KEY_STR_1978"
+  (0x75bf1/0x75bfe) color 0xcccccc; cursor GRP_DrawImage con img
+  base_imgs+0x18 según (s8)*0x10ede0 (0=izq). Globals: 0x10ede0 (slot
+  0x79238).
+  SUBSISTEMAS EVENTOS faltantes 3 -> 2 (TOTAL FALTANTE 128 -> 127).
+
+Siguiente: EVENTOS restantes 2 (leftRightQuestionPopupTouch 0x2af78,
+requestPurchase 0x1c8c4); ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10.
 
 ---
 

@@ -33,7 +33,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 14 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
-| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 3 | 0 | 0 |
+| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 2 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **128** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **127** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -663,7 +663,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4f450 | 0x5f450 | `useSlot` | FALTANTE | — |
 | 0x49458 | 0x59458 | `writeDataQuickSlot` | PORTADA (pre-u119: save.c save_write_data_quickslot; ldrsb->[0], ldrsh->[2]; usada por saveData @0x5d2b8-ca) | save.c, save.h |
 
-### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 3, entendidas sin port 0)
+### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 2, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -685,7 +685,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6131c | 0x7131c | `drawGameUIBaseDialogueBox` | ENTENDIDO | contract_events §14 (u214: 9-slice real de la caja de diálogo; caller drawGameUIDialogueBox 0x618ac PORTADA bl @0x61950; cfg 0x11c8b4 slot 0x79d30; esquinas sel 0/2/6/8 + bordes con sx/sy y remates 1px; FillBox central + indicador 0x17x0x14 color 0x2d2e59) |
 | 0x618ac | 0x718ac | `drawGameUIDialogueBox` | PORTADA | rayapp.c |
 | 0x34144 | 0x44144 | `drawInGameMenuQuestBook` | ENTENDIDO | contract_events §11 (u212) |
-| 0x27f50 | 0x37f50 | `drawLeftRightQuestionPopup` | FALTANTE | — |
+| 0x27f50 | 0x37f50 | `drawLeftRightQuestionPopup` | ENTENDIDO | contract_events §15 (u215: caller handleItemInvenPopup 0x3e4ac bl @0x3e5d8 + touch 0x2af78 @0x3e5dc; gate popup+0x88; texto popup+0x7c; botones drawGameUIWidthBox + etiquetas KEY_STR_1977/1978; cursor (s8)*0x10ede0) |
 | 0x27ab0 | 0x37ab0 | `drawQuestionPopup` | PORTADA | popupdraw.c, popupdraw.h, shop.c … |
 | 0x24658 | 0x34658 | `eventGateCheck` | PORTADA | event.c, event.h, main.c … |
 | 0x4b440 | 0x5b440 | `eventPopupKey` | PORTADA | popup.c, popup.h |

@@ -74,6 +74,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10eaf8 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab1: setDrawItemInfoStartY @0x29e04 escribe 0x3e; slot GOT 0x793d4; port/src/shop.c). (+1) |
 | 0x10eafe | Forja u24: (s16) indice de item-select; getItemSelectIndex @ELF 0x28324 lo lee (ldrsh via GOT 0x79604; < 0 -> EXIT del bloque 0x13 de handleForge @0x41ee2-4). Escritor no localizado (popup de seleccion de items). (+1) |
 | 0x10eb04 | Tienda unidad 1: int indice de button-info (shopKey @ELF 0x36f00 ACCION: setButtonInfoIndex @0x29b5c escribe 0; slot GOT 0x793d0; port/src/shop.c). (+1) |
+| 0x10ede0 | - u8 (s8) selector de lado del popup izq/der (GOT 0x79238): drawLeftRightQuestionPopup 0x27f50 lo lee @0x28030-34 (0 = cursor en boton izq) y lo pinta @0x2805a; escritor esperado en leftRightQuestionPopupTouch 0x2af78 (u215). |
 | 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). Tienda unidad 1: shopKey lo CERO antes del dispatcher (strb @0x36f92) y lo pone a 1 en ACCION exitosa (str r3 @0x372a2 y tab2); el gate st==1 lo lee como estado de popup (port/src/shop.c). (+1) |
 | 0x10ede8 | *                                 counter 0x10ede8 += 1 en TODOS los estados (+3) |
 | 0x10edec | int game_menu_status;        /* 0x10edec (GOT 0x8969c) */ |

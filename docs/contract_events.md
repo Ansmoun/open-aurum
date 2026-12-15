@@ -958,3 +958,65 @@ indFlag) @0x61950.
    de negro con color 0.
 4. Epílogo real en 0x61668-6a: no hay entrada de índice entre medias
    (INDEX 0x61634 = Ghidra = ELF 0x51634, normalHitUnit — sin colisión).
+
+## 15. drawLeftRightQuestionPopup — u215 (CERRADO 1:1)
+
+ELF 0x27f50..0x28062 (274 B) / G 0x37f50. Popup de pregunta con dos botones
+(izq/der) y cursor. Caller: `handleItemInvenPopup` 0x3e4ac (FALTANTE) bl
+@0x3e5d8, seguido INMEDIATAMENTE de bl `leftRightQuestionPopupTouch`
+0x2af78 @0x3e5dc (pareja draw+touch, como u212b).
+
+### 15.1 Flujo 1:1
+
+1. `popup = getPopupInfo 0x2785c` (PORTADA) @0x27f54 → [sp+0x18];
+   `area = getPopupArea 0x277bc` (PORTADA) @0x27f5a → r4. Gate:
+   `popup + 0x88 == 0` → return (@0x27f62-68) — sin popup activo no se
+   dibuja nada.
+2. `drawGameUIBox 0x61670` (PORTADA) @0x27f7e con (x=area+8, y=area+0xc,
+   w=area+0x10, h=area+0x14, [sp]=0, [sp+4]=1).
+3. `GRP_DrawImage 0x6964a` (PORTADA) @0x27f96: img = *(base_imgs
+   0x11c7b4 + 0x44) (slot GOT 0x792bc, pool @0x28064 = 0x5133c con ancla
+   0x27f80), x = area+8 + area+0x10 − 0x19, y = area+0xc + 8, r3 = 0,
+   [sp] = 1 — flecha/decoración superior derecha.
+4. `halfW = getStrHalfHeight 0x62622` (PORTADA) @0x27fa4 con
+   (popup, area+0x10 − 0x14) — medida del ancho disponible.
+5. `drawSimpleText 0x622ac` (PORTADA) @0x27fca: (popup, x=area+0,
+   y=area+4 − (area+0x14 >> 3) − halfW, w=area+0x10 − 0x28, h=area+0x10 −
+   0x28, [sp]=3, [sp+4]=1, [sp+8]=*(popup+0x7c)) — el TEXTO de la pregunta
+   vive en popup+0x7c.
+6. Botones: `drawGameUIWidthBox 0x61964` (PORTADA) x2 @0x27fd8/@0x27fe6:
+   izq (x=area+0x20, y=area+0x24, w=area+0x30, r3=0, [sp]=1); der
+   (x=area+0x28, y=area+0x2c, ídem).
+7. `GRP_SetColor 0x69228(0xcccccc)` @0x27fec (pool @0x28068); etiquetas
+   `GL_DrawString 0x6c414` (PORTADA) @0x28006/@0x28020:
+   - izq: str **"KEY_STR_1977"** (0x75bf1, pool @0x2806c = 0x4dbed + pc
+     0x28004), x = area+0x20 + (area+0x30 >> 1), y = area+0x24 +
+     (area+0x34 >> 1), r3 = 4, [sp] = 1 (residual).
+   - der: str **"KEY_STR_1978"** (0x75bfe, pool @0x28070), x = area+0x28 +
+     (area+0x30 >> 1), y = area+0x2c + (area+0x34 >> 1).
+   (Claves vía bridge getLocalizedString u212 §11.)
+8. Cursor: `sel = (s8)*( *(GOT 0x79238) )` = (s8)*0x10ede0 @0x2802c-34
+   (pool @0x28074 = 0x5120a + pc 0x2802e). == 0 → IZQUIERDO: x = area+0x20
+   + area+0x30 − 0x14, y = area+0x24 + area+0x34 − 0xa (@0x2803a-48);
+   != 0 → DERECHO: x = area+0x28 + area+0x30 − 0x14, y = area+0x2c +
+   area+0x34 − 0xa (@0x2804a-58). `GRP_DrawImage(r0 = *(base_imgs + 0x18),
+   x, y, r3=0, [sp]=0)` @0x2805a — img cursor = elemento +0x18 de
+   0x11c7b4.
+
+### 15.2 Quirks
+
+1. El gate de dibujo es popup+0x88 (objeto popup activo), no un global
+   suelto; el texto de la pregunta viene de popup+0x7c.
+2. Cursor: un solo byte con signo 0x10ede0 decide lado (0 = izq); los botones
+   NO son clicables aquí (sólo estado) — la selección la escribe
+   leftRightQuestionPopupTouch 0x2af78.
+3. La etiqueta se dibuja con GL_DrawString directo (claves KEY_STR) mientras
+   la pregunta usa drawSimpleText con el string del popup — dos canales de
+   texto distintos en la misma función.
+4. [sp] de GRP_DrawImage: 1 en panel/flecha, 0 en cursor (posible flag de
+   flush; papel no resuelto, hipótesis anotada).
+
+Globals nuevas: 0x10ede0 (u8 selector de lado del popup izq/der, slot
+0x79238), campos de popup (getPopupInfo) +0x7c (string pregunta) y +0x88
+(objeto activo), campos de getPopupArea +0x20/+0x24 (botón izq), +0x28/
++0x2c (botón der), +0x30/+0x34 (tamaño de botón).

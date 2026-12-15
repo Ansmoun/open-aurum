@@ -178,6 +178,11 @@ Verificación del rebase (números):
   mapa de cobertura §1-§30 + deuda no bloqueante. El carril cumple la
   PUERTA del PIPELINE (paso 2 NORMAS.md). Pendiente COORD: integración
   en el documento-maestro global.
-- Siguiente: (fase 0 del carril EFECTOS/PARTÍCULAS completa §1-§31)
-  propios: refinamientos menores / apoyo a otras lanes si el COORD lo
-  pide; modo cierre a las 4h.
+- **U-F0.30**: CORRECCIÓN de método (§32): los "28 glue sin nombre"
+  son entradas de la .plt (orden 1:1 con .rel.plt) → símbolos externos
+  exactos; 3 nombres de §26.2 corregidos; censo "sin nombre" queda en
+  2 (drawEffectObject + pow2). Deuda 31.3.2 CERRADA.
+- Siguiente: (fase 0 del carril §1-§32; única deuda: GL_DrawTextureEX
+  insn-a-insn completo) propuestos propios: traza completa de
+  GL_DrawTextureEX 0x6d288 para cerrar la última deuda; modo cierre a
+  las 4h.

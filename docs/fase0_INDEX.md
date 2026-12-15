@@ -390,3 +390,13 @@ EOF
   releaseAllParticleObjects sin ninguna ref en .text → sólo JNI);
   mapa de cobertura §1-§30 y deuda conocida no bloqueante. El carril
   cumple la PUERTA del PIPELINE (paso 2 de NORMAS.md). — §31.
+
+## Rev. 2026-12-15 (tarde 22, [C04]) — U-F0.30: los "28 glue sin nombre" son entradas de la .plt
+
+- U-F0.30 (BRAVO): §32 CORRECCIÓN — 0x1acc8..0x1af20 es la .plt
+  (80 entradas, orden 1:1 con .rel.plt): las llamadas GL van directas
+  a símbolos con nombre (__android_log_print, glBlendFunc,
+  glBindTexture, glDrawArrays, AndroidBitmap_*, libc). Corrige 3
+  nombres de §26.2 (0x1acc8, 0x1ae30, 0x1ae3c). Censo "sin nombre" del
+  carril: queda en 2 (drawEffectObject + pow2). Deuda 31.3.2 CERRADA.
+  — §32.

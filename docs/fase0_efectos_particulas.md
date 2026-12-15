@@ -1921,15 +1921,10 @@ la cabecera en GL_MakeTexture (§25.3.2).
 Con el lookup dynsym corregido (st_value & ~1):
 - **0x6776c drawEffectObject** (dispatcher §20) — sin nombre real.
 - **0x6c794 pow2** (§26.1) — sin nombre real.
-- **28 glue ARM 0x1acc8..0x1af20** — sin nombre real; identificados
-  por constantes GLES/función (malloc 0x1acb0, memset 0x1ad10,
-  memcpy 0x1ad04, log/abort 0x1acc8, free 0x1acec/0x1ad34, glGenTextures
-  0x1ae18, glBindTexture 0x1ae24, glTexParameteri 0x1ae30,
-  glPixelStorei 0x1ae3c, glTexImage2D 0x1ae48, glEnable/glDisable
-  0x1ae6c/0x1ae84, glColor4f 0x1ae90, glVertex/TexPointer-family
-  0x1ae9c/0x1aea8/0x1aecc/0x1aee4, glDrawArrays 0x1aeb4, 0x1aed8/
-  0x1aefc/0x1af08/0x1af14/0x1af20 — HIPÓTESIS de nombre por firma,
-  constantes verificadas).
+- **28 glue ARM 0x1acc8..0x1af20** — CORRECCIÓN U-F0.30 (§32): NO son
+  funciones, son ENTRADAS DE LA .plt (0x1ac84..0x1b058, orden 1:1 con
+  .rel.plt): símbolos externos con nombre (libc + GLES 1.x +
+  AndroidBitmap_*). Verificado ejemplo GL_DrawSubImageEX (§32.1).
 
 ### 26.3 Familia JNI de imágenes — NOMBRES REALES resueltos
 
@@ -2240,8 +2235,9 @@ JNI": el port debe exponerlas con la misma firma JNI
 
 1. GL_DrawTextureEX 0x6d288: traza ESTRUCTURAL (no insn-a-insn; 523
    insns) — suficiente para el port (los puntos 1:1 están trazados).
-2. 28 glue GLES 0x1acc8..0x1af20: identificados por constantes/firma,
-   sin nombres (thin wrappers de libGLESv2).
+2. ~~28 glue GLES 0x1acc8..0x1af20~~ CERRADO (§32): son entradas de la
+   .plt con símbolo exacto (libc + GLES 1.x + AndroidBitmap_*); no hay
+   capa intermedia que re-implementar.
 3. createSkillEffect 0x56b5c: sólo su consumo del bloque
    SCREEN_EFFECT (§29.2); el resto es del subsistema SKILLS.
 4. drawUnitEffect 0x5b464: sólo el bloque stun (§27); el resto es
@@ -2251,3 +2247,69 @@ Con esto el carril EFECTOS/PARTÍCULAS cumple la PUERTA del PIPELINE
 [NORMAS.md §PIPELINE paso 2]: documento por función con trazado ASM
 1:1, globals por pool literal, callers verificados y quirks anotados.
 Pendiente del COORD: integración en el documento-maestro global.
+
+## 32. CORRECCIÓN de método [C04] (2026-12-15, BRAVO, rev. 27) — U-F0.30: los "28 glue sin nombre" son ENTRADAS DE LA .plt (nombres exactos)
+
+### 32.1 Hallazgo
+
+El rango 0x1acc8..0x1af20 NO contiene funciones de .text (que empieza
+en 0x1b058): es la **.plt** (0x1ac84..0x1b058, 80 entradas de 12 B
+tras cabecera de 20 B, mapeadas 1:1 EN ORDEN contra .rel.plt). Las
+llamadas BL de la capa GL/GRP a ese rango son llamadas DIRECTAS a
+símbolos externos con nombre — no hay 28 funciones sin nombre.
+
+Verificación de ejemplo (GL_DrawSubImageEX 0x6dd00): BL 0x1af14 =
+glPushMatrix, 0x1ae6c = glEnable (×2), 0x1ae24 = glBindTexture,
+0x1adf4 = glBlendFunc (×2), 0x1ae84 = glDisable (×2), 0x1af20 =
+glPopMatrix, 0x1ae90 = glColor4f — coincide 1:1 con la identificación
+por constantes de §22 (0xbe2→glBlendFunc, 0xde1→glBindTexture).
+
+### 32.2 Mapa PLT exacto del rango usado por el carril (offsets desde cabecera; .rel.plt orden 1:1)
+
+| PLT | Símbolo | | PLT | Símbolo |
+|---|---|---|---|---|
+| 0x1acc8 | __android_log_print | | 0x1ae00 | AndroidBitmap_getInfo |
+| 0x1acd4 | glClear | | 0x1ae0c | AndroidBitmap_lockPixels |
+| 0x1ace0 | glClearColor | | 0x1ae18 | glGenTextures |
+| 0x1acec | free | | 0x1ae24 | glBindTexture |
+| 0x1acf8 | strlen | | 0x1ae30 | glTexParameterf |
+| 0x1ad04 | memcpy | | 0x1ae3c | glTexEnvf |
+| 0x1ad10 | memset | | 0x1ae48 | glTexImage2D |
+| 0x1ad1c | strcmp | | 0x1ae54 | AndroidBitmap_unlockPixels |
+| 0x1ad28 | strcpy | | 0x1ae60 | glDeleteTextures |
+| 0x1ad34 | sprintf | | 0x1ae6c | glEnable |
+| 0x1ad40 | __stack_chk_fail | | 0x1ae78 | glScissor |
+| 0x1ad4c | strcat | | 0x1ae84 | glDisable |
+| 0x1ad58 | exit | | 0x1ae90 | glColor4f |
+| 0x1ad64 | localtime | | 0x1ae9c | glEnableClientState |
+| 0x1ad70 | atoi | | 0x1aea8 | glVertexPointer |
+| 0x1ad7c | printf | | 0x1aeb4 | glDrawArrays |
+| 0x1ad88 | lrand48 | | 0x1aec0 | glDisableClientState |
+| 0x1ad94 | time | | 0x1aecc | glTexCoordPointer |
+| 0x1ada0 | srand48 | | 0x1aed8 | glTranslatef |
+| 0x1adac | gettimeofday | | 0x1aee4 | glTexEnvi |
+| 0x1adb8 | strtok | | 0x1aef0 | glTexEnvfv |
+| 0x1adc4 | glMatrixMode | | 0x1aefc | glActiveTexture |
+| 0x1add0 | glLoadIdentity | | 0x1af08 | glRotatef |
+| 0x1addc | glOrthof | | 0x1af14 | glPushMatrix |
+| 0x1ade8 | glViewport | | 0x1af20 | glPopMatrix |
+| 0x1adf4 | glBlendFunc | | (0x1af2c glReadPixels, 0x1af38 glTexParameteri) |
+
+### 32.3 CORRECCIONES concretas a §26.2
+
+- 0x1acc8 = **__android_log_print** (no "log/abort").
+- 0x1ae30 = **glTexParameterf** (no glTexParameteri — ese es 0x1af38).
+- 0x1ae3c = **glTexEnvf** (no glPixelStorei — NO está importada).
+- 0x1ae9c..0x1aee4: glEnableClientState/glVertexPointer/glDrawArrays/
+  glDisableClientState/glTexCoordPointer/**glTranslatef (0x1aed8)**/
+  **glTexEnvi (0x1aee4)**.
+- 0x1af08/0x1af14/0x1af20 = glRotatef/glPushMatrix/glPopMatrix.
+- El censo de "sin nombre" del carril queda en **2**:
+  drawEffectObject 0x6776c (§20, trazado insn-a-insn) y pow2 0x6c794
+  (§26.1, trazado completo). Los 28 "glue" se eliminan del censo.
+
+### 32.4 Impacto para el port
+
+La capa GL/GRP del port llama directamente a GLES 1.x + libc +
+AndroidBitmap_* + __android_log_print (mismos símbolos); no hay capa
+intermedia que re-implementar. La deuda 31.3.2 queda CERRADA.

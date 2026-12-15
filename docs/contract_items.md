@@ -456,3 +456,183 @@ llama con 0 @0x2bb66 tras superarse el frame 29 → el ciclo de fabricación
 se repite CADA 30 FRAMES (corrige el quirk "cada frame" de §7.2), y
 handleItemInvenPopup lo llama @0x3e722 (2º caller, blsweep). setPopupNextStepType 0x277d8
 (0) en la misma secuencia resetea el next-step 0x10eb0c.
+
+## 8. drawItemSimpleInfo(rec /*r0*/, x /*r1*/, y /*r2*/, compact /*r3*/) 0x2e0ec..0x2e9b0 (2284 B código + pools hasta 0x2e9e8; dynsym 0x2e0ed size 2300) — u266 (CERRADO trazado 1:1, sin port)
+
+- Tooltip simple de item. rec = record de 0x6a (mainItemInven/stash/equip):
+  +0 s16 id, +0xc s8 count, +0x12 s8 grade, +0x14/+0x16 s16, +0x18..0x1c
+  5 slots de gem (s8, -1 vacío), +0x1e s16, +0x2a nombre inline.
+- GOT base r6 = 0x79eb4 (pool 0x4bda6 @0x2e3d8, `add r6,pc` @0x2e10a).
+  Slots: gamePlayingImg 0x792d4→0x11c670, itemIconImg 0x792dc→0x11c5ec,
+  ITEM_DATA 0x792e0→0xeeaf0, tmpBuffer 0x7922c→0x10675c, ITEM_NAME
+  0x792fc→0xf69ad (stride 0x2d), ITEM_DESC 0x79300→0xf0974 (= fin de
+  ITEM_DATA; stride 0x99), frame counter 0x79250→0x1ea100, unitIndex
+  0x79318→0x11181c, inven_sel_rec_ptr 0x79624→0x10ea58, tabla nombres
+  grupo 0x79784→0xee716 (stride 0x1d), tabla stats 0x79788→0xee1a4
+  (stride 0x29), tabla nombres grade 0x7978c→0xb7dfc (stride 0x10),
+  SKILL_KOREAN_NAME 0x79790→0xe24b0 (stride 0x27), SET_BONUS_TABLE
+  0x79794→0xe76e6 (107×8B, u196), SET_ITEM_DATA 0x79798→0xe7a3e,
+  tabla 0x7979c→0xe751e (stride 8), T 0x797f0→0xdd19e (stride 0x1a),
+  0x797f4→0xdfbba, 0x797f8→0xdd0ee, 0x797fc→PASSIVE_SKILL_TREE_DATA,
+  0x79800→ACTIVE_SKILL_TREE_DATA, SCRWIDTH 0x791f8→0x1ec190, SCRHEIGHT
+  0x79200→0x1ec18c. Literales: −0x284 (pool 0x2e9b4), 0x283 (pool
+  0x2e9d4), colores 0x303c58/0xbbf9ff/0xff7e69/0xff0000/0x7c9db0,
+  máscara 0x10f y 0x3e00/0xf0 (pool 0x2e420).
+- sp clave: sp30=x, sp24=y, sp4c=h (0xac si compact==0, si no 0xe0),
+  sp48=maxLines (3 o 6), sp38=color, sp20=startY (cursor Y, se incrementa
+  0x14 por línea), sp34=x+0x14 (col izq), sp28=x+0x104 (col der, x+5+0xff),
+  sp50=y+startY, sp3c=ITEM_DATA, sp44=T (0xdd19e), sp5c=x+0xf,
+  sp58=y+0x36, sp1c/sp2c/sp50/sp54/sp5c/sp60/sp64/sp68/sp6c temporales.
+- Flujo insn-a-insn:
+  1. @0x2e0f6-100: `color = getItemStrColor((s8)rec[0x12])` (bl 0x29b40) →
+     sp38. @0x2e102: `startY = getDrawItemInfoStartY()` (bl 0x2cb90) → sp20.
+  2. @0x2e10c-20: compact==0 → h=0xac, maxLines=3; si no h=0xe0, maxLines=6.
+     GL_SetFontType(2) @0x2e124.
+  3. @0x2e12e: `drawButtonInfoWindow(x, y, compact, (compact!=0)?6:0)`
+     (bl 0x29b9c; r3 = compact si ==0, 6 si no — literal del binario).
+  4. @0x2e132-68 (marco interior): GRP_SetColor(0x303c58);
+     GRP_DrawBox(x+9, y+0x36, 0x106, h-0x5e, 0, 2) @0x2e154;
+     GRP_DrawBox(x+0xa, y+0x37, 0x104, h-0x60, 0, 2) @0x2e16c.
+  5. @0x2e17e-86: GRP_DrawImage(*(gamePlayingImg+0x8c), x+0xc, y+0x16, 0).
+  6. @0x2e18a-c6 (icono): id = (s16)rec[0];
+     icon = *(u32*)(itemIconImg + 4*(s8)ITEM_DATA[9*id+8]);
+     GRP_DrawSubImage(x+0xf, y+0x18, 0x12, 0x12, icon, 0x12*(s8)ITEM_DATA[9*id+3], 0, 0, 0).
+  7. @0x2e1ca-258 (nombre, línea 1): GRP_SetColor(color);
+     count = (s8)rec[0xc]; r7 = tmpBuffer:
+     - count > 0: sprintf(tmpBuffer, "+%d %s" @0x75ddb, count,
+       getLocalizedString(rec+0x2a)) @0x2e1e4-f2.
+     - si no: si checkPackageItem(id) (bl 0x666bc) != 0 →
+       strcpy(tmpBuffer, ITEM_NAME + 0x2d*id) @0x2e206-21a; si no →
+       strcpy(tmpBuffer, rec+0x2a) @0x2e214-16.
+     getLocalizedString(tmpBuffer) → GL_GetStringWidth(s, 2, 0) @0x2e228;
+     w > 0xe1 → drawSimpleText(tmpBuffer, x+0x2d, y+0xf, 0xe1, 5, 0, color)
+     @0x2e248; si no → GL_DrawString(tmpBuffer, x+0x2d, y+0x19, 0) @0x2e254.
+  8. @0x2e258-74: GRP_SetColor(0xbbf9ff);
+     GL_SetClip(x+0x14, y+0x3e, 0x104, 0x14*maxLines).
+  9. @0x2e27a-96: GL_SetFontType(1); g = (s8)ITEM_DATA[9*id+0] (byte 0);
+     strcpy(tmpBuffer, *(0x79784)=0xee716 + 0x1d*g) — tabla de nombres por
+     grupo, stride 0x1d.
+  10. @0x2e29a-b2: GL_DrawString(tmpBuffer, x+0x104, y+startY, 2) (nombre
+      del grupo alineado a la derecha).
+  11. @0x2e2b6-c8: `ok = checkEquipItem(id)` (bl 0x63b3c) → sp1c; ok==0 →
+      bloque N (paso 15).
+  12. @0x2e2ce-396 (stat principal): T = *(0x797f0) = 0xdd19e → sp44;
+      catA = (s16)T[0x1a*id + 0xc]; si catA == 3 → fmt "%s:%d - %d"
+      @0x75e0b con getLocalizedString(pasos siguientes) y rec[0x14],
+      rec[0x16] @0x2e33e-58; si no:
+      v = (s16)T[0x1a*id + 8]; row = *(0x79788)=0xee1a4 + 0x29*v;
+      g2 = (s8)ITEM_DATA[9*id+0]:
+      - g2 == 9: sprintf(tmpBuffer, "%s:%d %s %d" @0x75ded,
+        getLocalizedString(row), (s16)rec[0x14],
+        getLocalizedString("KEY_STR_28" @0x75de2), (s16)rec[0x16])
+        @0x2e300-26.
+      - g2 != 9: sprintf(tmpBuffer, "%s:%d" @0x75df9,
+        getLocalizedString(row), (s16)rec[0x14]) @0x2e328-38.
+      GL_DrawString(tmpBuffer, x+0x14, y+startY, 0) @0x2e35c-64.
+  13. @0x2e368-86 (grade): strcpy(tmpBuffer, *(0x7978c)=0xb7dfc +
+      0x10*(s8)rec[0x12]); GL_DrawString(tmpBuffer, x+0x104,
+      y+startY+0x14, 2) @0x2e37a-88.
+  14. @0x2e38e-3d6 (categoría→KEY_STR): gb = (u8)ITEM_DATA[9*id+0];
+      si gb > 0xd → KEY_STR_108 @0x2e430; si no: bits = 1<<(s8)gb;
+      (bits & 0x10f) → "KEY_STR_105"; (bits & 0x3e00) → "KEY_STR_106";
+      (bits & 0xf0) → "KEY_STR_107"; si no → "KEY_STR_108"
+      (strings @0x75e16/22/2e/3a). GL_DrawString(KEY_STR_10x, x+0x14,
+      y+startY+0x14, bits) @0x2e43a.
+  15. @0x2e43e-94 (nivel requerido): sp20 = startY+0x28;
+      GRP_SetColor(0xbbf9ff); lvl = (s16)*(*unitIndex + 0x90);
+      si lvl < (s16)rec[0x10] → GRP_SetColor(0xff0000) @0x2e45e;
+      GL_SetFontType(1); sprintf(tmpBuffer, "%s: %d" @0x75e46,
+      getLocalizedString("KEY_STR_109" @0x75bbd), (s16)rec[0x10])
+      @0x2e46c-80; GL_DrawString(tmpBuffer, x+0x14, y+startY+0x28, 0)
+      @0x2e484-94.
+  16. @0x2e498-534 (límite de uso): cat2 = (s16)T[0x1a*id + 0]; cat2 < 0 →
+      paso 17. lim = equiplimitvalue(cat2, (s16)rec[0x10]) (bl 0x66afc);
+      GRP_SetColor(0xbbf9ff); si (cat2-0x19) <= 3 → tabla case_uqi
+      (bl 0x6e990 @0x2e4cc) con 4 casos: ptr = *(0x797f4/797f8/797fc/79800)
+      → si (s16)*ptr < lim → GRP_SetColor(0xff0000) @0x2e4f8;
+      sprintf(tmpBuffer, "%s %s %d" @0x75e59, getLocalizedString("KEY_STR_110"
+      @0x75e4d), getLocalizedString(*(0x79788)=0xee1a4 + 0x29*cat2), lim)
+      @0x2e500-28; GL_DrawString(tmpBuffer, x+0x104, y+startY+0x28, 2)
+      @0x2e52c-34.
+  17. @0x2e538-5c8 (gems): filled = nº de i en [0,5) con (s8)rec[0x18+i] != -1
+      @0x2e53a-52; GRP_SetColor(color); sp28 = 3 (contador de líneas);
+      para i en [0, filled): sp20 += 0x14; gg = (s8)rec[0x18+i];
+      - gg == 0x1d: sprintf(tmpBuffer, "%s + 1Lv" @0x75e62,
+        getLocalizedString(*(0x79790)=0xe24b0 + 0x27*(s16)rec[0x1e]))
+        @0x2e582-a6.
+      - si no: sprintf(tmpBuffer, "%s +%d" @0x75e6b,
+        getLocalizedString(*(0x79788)=0xee1a4 + 0x29*gg), (s16)rec[0x1e])
+        @0x2e5a8-c4.
+      GL_DrawString(tmpBuffer, x+0x14, y+sp20, 0) @0x2e5c8-d4; rec avanza
+      2 (sp2c += 2) por iteración.
+  18. @0x2e5ec-6ec (set bonus): si (s8)ITEM_DATA[9*id+1] (byte 1) != 3 →
+      paso 19. setTypeId = getSetItemTypeId() (bl 0x639f0) → sp50;
+      setIdx = getSetBonusIdx() (bl 0x65da4) → sp54;
+      entry = *(0x79794)=0xe76e6 + 8*setIdx + 2 (sp1c); sp6c = 0xe76e6 +
+      4*setTypeId + 2; loop (cond @0x2e6d2-ea sobre sp2c/sp28/setIdx y
+      (s16)*sp6c): e = (s16)entry[2]... cuerpo:
+      - sp20 += 0x14; sp2c += 1;
+      - e == 0x1d: sprintf(tmpBuffer, "(%dPcs)%s +1Lv" @0x75e72,
+        (s16)entry[0], getLocalizedString(*(0x79790)=0xe24b0 +
+        0x27*(s16)entry[4])) @0x2e644-68.
+      - e != 0x1d: sprintf(tmpBuffer, "(%dPcs)%s +%d" @0x75e81,
+        (s16)entry[0], getLocalizedString(*(0x79788)=0xee1a4 +
+        0x29*(s16)entry[2]), getSetBonusValue((s16)entry[0], (s16)rec[0x10])
+        (bl 0x62654)) @0x2e66e-9c.
+      r4 = (u16)entry[0]; si r4 > equipSetItemTypeCount(setTypeId)
+      (bl 0x65d30) → GRP_SetColor(0x7c9db0) @0x2e6b6, si no GRP_SetColor(color);
+      GL_DrawString(tmpBuffer, x+0xf, y+sp20, 0) @0x2e6bc-c8; entry += 8.
+  19. @0x2e6ee-702: nDesc = (s16)T[0x1a*id + 0x18]; nDesc <= 0 → epílogo
+      (paso 21).
+  20. @0x2e704-900 (descripción/detalle, loop por línea): sp38 = rec;
+      sp1c = 0; sp44 = &*(gamePlayingImg)+0xc4 (dirección 0x11c670+0xc4);
+      sp20 += 0x19. Loop (cond @0x2e87e-8c: mientras (s8)sp1c < (s8)rec[4]):
+      sp28 += 1 (línea total); GRP_DrawImage(*(0x11c670+0xc4), x+0x14,
+      y_line-5, 0) @0x2e77a-82 (y_line = y+sp20); cnt = (s16)rec[6]:
+      - cnt < 0 @0x2e78c-78e → GRP_SetColor(0xff7e69); GL_DrawString(
+        "KEY_STR_194" @0x75e8f (STRING RAW, sin getLocalizedString — QUIRK),
+        x+0x37, y_line, 0) @0x2e852-64.
+      - cnt >= 0: icono @0x2e790-c6: sp2c = y_line+5;
+        icon = *(u32*)(itemIconImg + 4*(s8)ITEM_DATA[9*id+8]);
+        GRP_DrawSubImage(x+0x1e, y_line+5, 0x12, 0x12, icon,
+        0x12*(s8)ITEM_DATA[9*id+3], 0, 4, 0).
+        Línea de stats @0x2e7c8-842: wt = getWeaponItemType(id) (bl 0x63894);
+        idx = (u16)(rec[6] + (-0x284)) (rec[6]-0x284 truncado u16):
+        - wt == 0: row = (s16)(*(0xe751e + 8*idx));
+          sprintf(tmpBuffer, "%s +%d" @0x75e6b,
+          getLocalizedString(*(0x79788)=0xee1a4 + 0x29*row),
+          (s16)(*(0xe751e + 8*idx + 2))) @0x2e7e0-0a.
+        - wt == 1: base = 0xe751e + 8*idx;
+          sprintf(tmpBuffer, "%s +%d" @0x75e6b,
+          getLocalizedString(*(0x79788)=0xee1a4 + 0x29*(s16)(*(base+4))),
+          (s16)(*(base+6))) @0x2e818-42.
+        (wt != 0/1 → sin sprintf.)
+        GL_DrawString(tmpBuffer, x+0x37, y_line, 0) @0x2e846-64.
+      Tail: sp20 += 0x14; sp1c++ (u8); sp38 += 2 (rec avanza 2/iteración:
+      línea i lee (s16)rec[6+2i]).
+  21. @0x2e890-900 (no equipable / paquete): sp28 = 2; r3 = *(0x79624) =
+      *(0x10ea58) (record seleccionado actual); si == 0 → epílogo;
+      si checkPackageItem((s16)*r3) != 0 @0x2e8a6:
+      drawSimpleText(getPackageItemExplanation(rec) (bl 0x66808), x+0x14,
+      y+sp20+0x14, 0xf0, 5, ok(=0), color) @0x2e8ae-c8;
+      si no: did = (s16)rec[0]; si did > 0x283 → did -= 0x284 @0x2e8d2-da;
+      drawSimpleText(ITEM_DESC(0xf0974) + 0x99*did, x+0x14,
+      y+sp20+0x14, 0xf0, 5, 0, color) @0x2e8dc-fc; sp28 = 2 @0x2e900.
+  22. Epílogo @0x2e902-9b0: setItemInfoTotalLine(sp28) (bl 0x2d958);
+      si sp28 > maxLines Y (*(u32*)0x1ea100 & 6) == 0 @0x2e90c-1a:
+      startY = getDrawItemInfoStartY(); r7 = (maxLines - sp28)*0x14 + 0x3e;
+      startY <= 0x3d → GRP_SetScale(-5); GRP_DrawSubImageEX(x+0x8c, y+0x3b,
+      0x2e, 0x23, *(0x11c670+0x68), 0, 0, 1, 7, 1) @0x2e932-5a (flecha
+      abajo); startY > r7 → GRP_SetScale(-5); GRP_DrawSubImageEX(x+0x8c,
+      y+0x36+h-0x63, 0x2e, 0x23, *(0x11c670+0x6c), 0, 0, 7, 7, 1)
+      @0x2e95e-90 (flecha arriba); GRP_SetScale(0) @0x2e994.
+      GL_SetClip(0, 0, SCRWIDTH, SCRHEIGHT) @0x2e99a-aa; return.
+- NOTA tabla T (*(0x797f0) = 0xdd19e): aquí se accede con stride 0x1a y
+  campos +0 (s16 cat), +8 (s16 row de stats), +0xc (s16, ==3 especial),
+  +0x18 (s16 nº líneas). contract_combate.md documenta 0x797f0 → 0xdd19e
+  como ACTIVE_SKILL_DETAIL_DATA con stride 0xe — DISCREPANCIA de stride
+  entre documentos; el acceso observado aquí (0x1a) es insn-verificado.
+- NOTA strings: formatos en rodata 0x75ddb..0x75e92 ("+%d %s", "%s:%d %s %d",
+  "%s:%d", "%s:%d - %d", "%s: %d", "%s %s %d", "%s + 1Lv", "%s +%d",
+  "(%dPcs)%s +1Lv", "(%dPcs)%s +%d") y claves KEY_STR_28/105/106/107/108/
+  109/110/194.

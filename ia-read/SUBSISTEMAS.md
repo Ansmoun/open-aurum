@@ -30,7 +30,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BUFFS | 27 | 12 | 0 | 3 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 0 | 1 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 0 | 1 | 0 |
-| ITEMS (DB/INTERFAZ) | 54 | 28 | 2 | 0 | 0 |
+| ITEMS (DB/INTERFAZ) | 54 | 28 | 1 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 0 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 8 | 2 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1492** | **622** | **8** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **7** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -520,7 +520,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x56f88 | 0x66f88 | `updateUnitMovingForward` | PORTADA | skill.c, skill.h, main.c, unitpool.c |
 | 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | ENTENDIDO | contract_unidades §5 |
 
-### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 2, entendidas sin port 24)
+### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 1, entendidas sin port 25)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x4f070 | 0x5f070 | `checkAutoLootItem` | PORTADA | zone.c, zone.h |
@@ -531,7 +531,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x30ed8 | 0x40ed8 | `drawGold` | PORTADA | shop.c, shop.h |
 | 0x3221c | 0x4221c | `drawItemSelectPopup` | ENTENDIDO | contract_items §1 (u218: popup v1 centrado en screen_a; grid drawItemTmpInven; info drawItemSimpleInfo del record 0x6a*Q[tab]) |
 | 0x325a8 | 0x425a8 | `drawItemSelectPopup2` | ENTENDIDO | contract_items §1 (u218: popup v2 x fijos 0/0x1e/0x78; grid drawItemTmpInven2; misma lista Q = *(0x11c93c)) |
-| 0x2e0ec | 0x3e0ec | `drawItemSimpleInfo` | FALTANTE | — |
+| 0x2e0ec | 0x3e0ec | `drawItemSimpleInfo` | ENTENDIDO | contract_items §8 (u266) |
 | 0x2e9e8 | 0x3e9e8 | `drawItemSimpleInfo2` | PORTADA | shop.c, shop.h |
 | 0x2f318 | 0x3f318 | `drawItemSimpleInfoUsingItemId` | PORTADA | main.c, shop.c, shop.h |
 | 0x2ba70 | 0x3ba70 | `drawMakingItemPopup` | ENTENDIDO | contract_items §7 (u224: popup fabricación + completación; caller handleItemInvenPopup 0x3e4ac bl @0x3e5d2; frames 0..29 solo dibujo con icono random de ITEM_DATA por rango de tipo (0x284/0/0x13e/0x1d6); desde frame 30 y gate *(0x10ea58)!=0: setProcessingCounter(0)+setPopupNextStepType(0)+useItem(material), getNew*OpenCashBox (OMITIDA red) → putItemToInven(id,1,(s8)ITEM_DATA[id*9+1]); sel!=1 → rec=último de cat0, setItemLevel(lvl=max(count raiz+0x90, ITEM_OPTION_DATA[id*0x1a+6])+5, clamp count>99), rec+0x10=count, sprintf(rec+0x2a,"%s %s",loc KEY_STR_123,loc namebase 0xf69ad+0x2d*id); común setPopupInfo(KEY_STR_1957,0xffffff,name,id,3,getItemStrColor) + saveData((s8)*0x110a20)+saveList) |

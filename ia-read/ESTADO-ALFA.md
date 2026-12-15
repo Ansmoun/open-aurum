@@ -4,6 +4,30 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u266 (2026-12-15, sesion 3)
+
+drawItemSimpleInfo 0x2e0ec..0x2e9b0 (2284 B + pools; dynsym 2300) ENTENDIDO
+1:1 -> contract_items **§8** (22 pasos, insn-anchored): color/startY init,
+marco drawButtonInfoWindow + 2 GRP_DrawBox, icono itemIconImg, nombre
+(+%d %s / inline / ITEM_NAME paquete) con drawSimpleText si w>0xe1,
+nombre de grupo tabla 0xee716 stride 0x1d alineado der., stat principal
+tabla T=*(0x797f0)=0xdd19e **stride 0x1a** (+8 row stats 0xee1a4 stride
+0x29, +0xc==3 especial "%s:%d - %d", g2==9 variante KEY_STR_28),
+grade tabla 0xb7dfc stride 0x10, KEY_STR_105-110 por máscara de bits
+(0x10f/0x3e00/0xf0, gb>0xd→108), nivel requerido *(unit+0x90) vs
+rec[0x10] rojo, límite equiplimitvalue + case_uqi (0x797f4/f8/fc/800,
+rojo si (s16)*ptr < lim), gems rec[0x18..0x1c] (0x1d→0xe24b0 stride 0x27
++1Lv), set bonus getSetBonusIdx/getSetBonusValue/equipSetItemTypeCount
+(0xe76e6 107x8B), loop descripción rec[6+2i] con tabla 0xe751e stride 8
+(wt==0/1) e icono por línea, no-equipable: paquete→getPackageItemExplanation
+o ITEM_DESC 0xf0974 stride 0x99 (did>0x283→did-=0x284), epílogo
+setItemInfoTotalLine + flechas scroll GRP_DrawSubImageEX con
+*(gamePlayingImg+0x68/+0x6c) y GRP_SetScale(-5) + GL_SetClip reset.
+QUIRK anotado: "KEY_STR_194" se pasa RAW a GL_DrawString en rama cnt<0.
+DISCREPANCIA anotada: 0x797f0 stride 0x1a aquí vs 0xe en contract_combate
+(insn-verificado 0x1a). SUBSISTEMAS: TOTAL 8->**7 FALTANTES**; ITEMS
+faltantes 2->1. Docs-only (sin port).
+
 ## u265 (2026-12-15, sesion 3)
 
 - Lote de 5 FALTANTES (TOTAL 13 -> 8), todos trazados insn-a-insn con

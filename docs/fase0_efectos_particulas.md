@@ -5736,3 +5736,47 @@ consulta el dispatcher).
 | 0x28 | totalFrames |
 
 Array: 32 slots; lista de punteros activos global (count ≤ 32).
+
+### §36.72 — U-F0.113 [C04] (2026-12-15, B-F1, rev. 104): familia de carga/liberación de imágenes de efecto insn-a-insn
+
+**releaseAllEffectObjects 0x66b80 (76 B)**: reset total sin tocar
+imágenes — `obj[8] = −1` para los 32 slots (stride 0x2c, hasta 0x580);
+lista global de punteros activos a 0 (32 words); count = 0 (word);
+flag global = 0 (byte). Coherente con initEffectObject §36.71.
+
+**loadAttackEffectImages 0x66ebc (164 B; sin args)**:
+1. `id = getWeaponEffectDataIndex()` 0x66d60 (lee el índice global del
+   arma actual); si < 0 → return.
+2. Fila = WeaponEffectDataSets + **id*0x52** (stride 0x52 CONFIRMADO
+   aquí — la misma tabla que lee createAttackEffect §36.66).
+3. For offset 0..0x52 paso 2 (26 halfwords): `v = (s16)fila[off]`;
+   si < 0 → fin.
+4. For 0..0x20 paso 4 (8 words): `imgId = set[v*0x20 + k]` (tabla de
+   sets con stride 0x20); si < 0 → siguiente; si `imgs[imgId] == 0`:
+   `sprintf(buf64, patrón, imgId)` (PLT 0x1ad34) →
+   `imgs[imgId] = loadImage(buf)` 0x60280. Con __stack_chk guard.
+
+**freeEffectImagesByEffectType 0x66f60 (216 B; effectType=r0)**:
+1. Copia a pila el registro de 8 words de `sets[effectType]`
+   (stride 0x20).
+2. Recorre la lista global de effect-objects activos: para cada obj con
+   `obj[0] == effectType`, marca `−1` en la copia local cada word que
+   coincida con un valor del registro (los objetos dejan de referenciar
+   esas imágenes).
+3. Para cada word ≥ 0 del registro: si `imgs[w] != 0` →
+   `freeImage(imgs[w])` 0x6cc84 y `imgs[w] = 0`. Reset de un contador
+   global al final.
+
+**freeAttackEffectImages 0x67038 (40 B; idx=r0)**: fila = tabla
+0x52-stride[idx]; para los 26 halfwords ≥ 0 llama
+freeEffectImagesByEffectType(hw) — libera TODOS los sets de un ataque.
+
+**Mapa de tablas del sistema de efectos (cerrado)**:
+- Tabla A (sets de arma): stride 0x52, 26 halfwords/fila (ids de types
+  de efecto; −1 = fin) — la leen createAttackEffect,
+  loadAttackEffectImages y freeAttackEffectImages.
+- Tabla B (set por effectType): stride 0x20 = 8 words (ids de imagen;
+  −1 = fin) — la leen el dispatcher (img=data[type] vía §36.70) y
+  load/free de imágenes.
+- Tabla C (total frames): words indexadas por id — getEffectTotalFrame.
+- Tabla D (handles de imagen cargada): words indexadas por imgId.

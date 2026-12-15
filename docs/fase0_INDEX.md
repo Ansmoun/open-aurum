@@ -1008,3 +1008,12 @@ EOF
   pant@0x14/0x18, frame@0x24 init −1, totalFrames@0x28); 32 slots;
   createEffectObject/init/get/free-by-index insn-a-insn; errata §36.70:
   el dispatcher despacha por effectId (rec[0]), no por type (rec[5]).
+
+## Rev. 104 (2026-12-15, B-F1) — U-F0.113: carga/liberación de imágenes de efecto
+
+- U-F0.113 (BRAVO): §36.72 — releaseAllEffectObjects (reset 32 slots +
+  lista activos), loadAttackEffectImages (getWeaponEffectDataIndex →
+  tabla 0x52-stride → sets 0x20-stride → sprintf+loadImage con caché),
+  freeEffectImagesByEffectType (desreferencia objetos activos + free
+  0x6cc84), freeAttackEffectImages (26 sets por fila); mapa de 4 tablas
+  del sistema cerrado.

@@ -422,3 +422,13 @@ EOF
   GRP_DrawImage → GL_DrawImage 0x6dba8. Las refs restantes a
   GRP_DrawImageEX corresponden a 0x69736 (§21.2, función distinta).
   — §27.2.
+
+## Rev. 2026-12-15 (tarde 25, [C04]) — U-F0.33: GL_DrawImageEX trazado COMPLETO + literales glRotatef del flip
+
+- U-F0.33 (BRAVO): §34 — GL_DrawImageEX 0x6de50 insn-a-insn (32
+  insns): wrapper → GL_DrawSubImageEX(x, y, w=img[0x14], h=img[0x18],
+  img, a=0, b=0, align, argA, flag BYTE). Cadena de dibujo del carril
+  completa, sin eslabones sin trazar. §33.7 — literales exactos del
+  switch de flip (case_uqi inline @0x6d778): 90/180/270 grados,
+  ejes X (180), Y (180), Z (90/180/270), 1.0 construido inline
+  (0xfe<<22); casos 5/6/7 comparten (270°, Z−). Deuda §33.6 CERRADA.

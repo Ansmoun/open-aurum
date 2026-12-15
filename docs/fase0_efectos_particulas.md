@@ -2383,3 +2383,83 @@ Deuda 31.3.1 CERRADA: GL_DrawTextureEX queda trazado 1:1 (523 insns).
 Censo "sin nombre"/deudas del carril: TODO cerrado salvo las notas
 marcadas como HIPÓTESIS (escritor de img+0x1a; literales exactos de
 ángulo/eje de glRotatef en flip 6/7).
+
+## 34. Profundizado [C04] (2026-12-15, BRAVO, rev. 28) — U-F0.33: GL_DrawImageEX 0x6de50 trazado COMPLETO insn-a-insn (32 insns, 64 B)
+
+Cierre del eslabón intermedio de la cadena de dibujo de efectos
+(drawEffectObject → GRP_DrawImageEX 0x69736 → **GL_DrawImageEX
+0x6de50** → GL_DrawSubImageEX 0x6dd00 → GL_DrawTextureEX 0x6d288).
+Wrapper puro, sin estado propio.
+
+### 34.1 Trazado insn-a-insn
+
+| Insns | Instrucción | Semántica |
+|---|---|---|
+| 0x6de50 | `push {r4-r7,lr}` + `sub sp,#0x24` | marco; los args de stack del caller quedan a [sp+0x38]/[sp+0x3c] |
+| 0x6de54 | `adds r5,r3,#0` | r5 = align (r3 entrante) |
+| 0x6de56 | `add r3,sp,#0x38` | apunta al 1er arg de stack entrante |
+| 0x6de58 | `str r2,[sp,#0x1c]` | salva y |
+| 0x6de5a | `ldm r3!,{r2}` | r2 = argA (stack word 0 del caller) |
+| 0x6de5c/5e | `adds r7,r1` / `adds r4,r0` | r7 = x, r4 = img |
+| 0x6de60 | `ldrb r6,[r3]` | r6 = flag (BYTE, stack word 1 del caller) — confirma el `(u8)(argB!=0)` de GRP_DrawImageEX |
+| 0x6de62 | `str r2,[sp,#0x38]` | guarda argA en scratch |
+| 0x6de64 | `bl 0x6cc9a` = **GL_GetImageWidth** | `ldr r0,[r0,#0x14]`; resultado → [sp+0x18] |
+| 0x6de6c | `bl 0x6cc9e` = **GL_GetImageHeight** | `ldr r0,[r0,#0x18]`; resultado → r3 |
+| 0x6de70-86 | stores | monta los 10 args de GL_DrawSubImageEX |
+| 0x6de88 | `bl 0x6dd00` = **GL_DrawSubImageEX** | cola |
+| 0x6de8c/8e | `add sp` + `pop {...,pc}` | retorno directo (valor de DrawSubImageEX) |
+
+### 34.2 Llamada final exacta
+
+```
+GL_DrawSubImageEX(r0=x, r1=y, r2=w=img[0x14], r3=h=img[0x18],
+                  [sp+0x00]=img, [sp+0x04]=a=0, [sp+0x08]=b=0,
+                  [sp+0x0c]=align, [sp+0x10]=argA, [sp+0x14]=flag)
+```
+
+**Confirma §21.2 punto 3**: DrawImageEX = "imagen completa" de
+DrawSubImageEX con a=b=0; x/y viajan por REGISTRO (r7 → r0;
+[sp+0x1c] → r1), no por stack; align (r3) pasa intacto a la posición
+de align de la firma de §22.2; argA y flag llegan a las mismas
+posiciones finales que en GRP_DrawImageEX (§21.2 punto 2).
+
+### 34.3 Estado
+
+Deuda §21.2 (wrapper sin trazar) CERRADA. La cadena completa de
+dibujo del carril queda: GRP_DrawImage 0x6964a → GL_DrawImage
+0x6dba8 (§27.2, U-F0.32) y GRP_DrawImageEX 0x69736 → GL_DrawImageEX
+0x6de50 (§34) → GL_DrawSubImageEX 0x6dd00 (§22) → GL_DrawTextureEX
+0x6d288 (§33) → glDrawArrays. Sin eslabones sin trazar.
+
+### 33.7 Resolución [C04] (2026-12-15, BRAVO, rev. 28) — literales exactos de glRotatef del flip (§33.4/§33.6, cierra U-F0.33)
+
+Dispatch verificado insn-a-insn: `bl case_uqi 0x6e990` @0x6d774 con
+lr = 0x6d778 → tabla de 8 BYTES inline @0x6d778 = `04 13 22 31 44 58
+6E 8B`; target = 0x6d778 + byte·2. Bloques y rotación final:
+
+| flip | bloque | glRotatef (0x1af08) | literal ángulo | eje (r1,r2,r3) |
+|---:|---|---|---|---|
+| 0 | 0x6d780 | — (sólo translate, `b` cola) | — | — |
+| 1 | 0x6d79e | **180.0** | 0x6d940 | (0, **1.0**, 0) → eje Y |
+| 2 | 0x6d7bc | **180.0** | 0x6d940 | (**1.0**, 0, 0) → eje X |
+| 3 | 0x6d7da | **90.0** | 0x6d93c | (0, 0, **−1.0**) → eje Z |
+| 4 | 0x6d800 | **180.0** | 0x6d940 | (0, 0, **1.0**) → eje Z |
+| 5 | 0x6d828 | **270.0** | 0x6d944 | (0, 0, **−1.0**) → eje Z |
+| 6 | 0x6d854 | **270.0** | 0x6d944 | (0, 0, **−1.0**) → eje Z |
+| 7 | 0x6d88e | **270.0** | 0x6d944 | (0, 0, **−1.0**) → eje Z |
+
+Pool de literales float de la cola (verificado por bytes crudos):
+**90.0** = 0x42b40000 @0x6d93c · **180.0** = 0x43340000 @0x6d940 ·
+**270.0** = 0x43870000 @0x6d944 · **−1.0** = 0xbf800000 @0x6d948.
+El **1.0** de los ejes NO viene del pool: se construye inline con
+`movs rX,#0xfe; lsls rX,#0x16` = 0x3f800000 (0x6d824, 0x6d888,
+0x6d8c2). Supersede la nota aproximada "(lit, 0, 1.0, 0)" de §33.4.
+Corrección de matiz: los casos 5/6/7 comparten la MISMA rotación
+(270°, Z negativo) — difieren sólo en el translate previo.
+
+### 33.8 Estado (actualización de §33.6)
+
+Deuda "literales exactos de ángulo/eje de glRotatef en flip 6/7"
+CERRADA (§33.7): los 8 casos del switch 2 quedan con ángulo, eje y
+literal fuente exactos. Deuda restante del carril: sólo la HIPÓTESIS
+marcada del escritor de img+0x1a (§33.4/§25.3), no bloqueante.

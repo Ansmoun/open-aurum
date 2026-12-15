@@ -193,5 +193,15 @@ Verificación del rebase (números):
   Las llamadas del loop de stun (marco base + 4 fases) son a
   GRP_DrawImage. Refs restantes a EX = 0x69736 (§21.2, distinta).
   Cabecera del doc a rev. 28 (§1-§33); INDEX rev. tarde 24.
-- Siguiente: propuestos propios: traza 1:1 de GL_DrawImageEX 0x6de50
-  (camino GRP_DrawImageEX usado por efectos); modo cierre a las 4h.
+- **U-F0.33**: GL_DrawImageEX 0x6de50 trazado COMPLETO (§34): wrapper
+  puro — w=GL_GetImageWidth(img[0x14]), h=GL_GetImageHeight(img[0x18])
+  → GL_DrawSubImageEX(x, y, w, h, img, a=0, b=0, align, argA, flag);
+  flag leído como BYTE (ldrb) — confirma (u8)(argB!=0) de §21.2.
+  Cadena de dibujo del carril SIN eslabones sin trazar. Además,
+  literales exactos de glRotatef del flip (§33.7): tabla case_uqi
+  inline @0x6d778 (04 13 22 31 44 58 6E 8B); 90.0 @0x6d93c,
+  180.0 @0x6d940, 270.0 @0x6d944, −1.0 @0x6d948; 1.0 inline
+  (0xfe<<22); casos 5/6/7 comparten rotación (270°, Z−). Deuda
+  §33.6 CERRADA; sólo queda la HIPÓTESIS img+0x1a (no bloqueante).
+- Siguiente: revisión cruzada §21/§22 con la semántica de argA;
+  modo cierre a las 4h.

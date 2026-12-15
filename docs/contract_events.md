@@ -1387,3 +1387,61 @@ posicionar el popup de revive).
 
 Contraste con u235: aquí la codificación KS (saltos de 2 bytes) sí está
 implementada en el bucle; drawChars se apoya en este pre-procesado.
+
+## 22. calculTextImage (0x623c4..0x624a2, 224 B) — cálculo de líneas de diálogo — u238 (CERRADO trazado 1:1, sin port)
+
+Símbolo .dynsym #1481 validado con readelf (0x623c5, 256 B — el size
+dinSym incluye el pool; el cuerpo acaba en 0x624a2). Caller ÚNICO
+(blsweep): checkDialogHeadAndEmoticon 0x4a100 (PORTADA, u151, dynsym
+#1475 — 0x4a64e cae en su rango 1420 B) bl @0x4a64e, justo después de
+setEmoticionType(r7, *(sp+0x14)) @0x4a638.
+
+**Stack frame**: `add sp, r4` con r4 = pool 0xfffffbe4 = -0x41c →
+RESERVA 0x41c bytes (buffer de línea de 0x400 + locales); epílogo
+`add sp, #0x41c` (pool 0x41c @0x624c0). Ancla GOT r5 = 0x79eb4 (la
+misma de drawChars).
+
+**Firma**: `void calculTextImage(char *str /*r0*/, int maxW /*r1*/,
+int maxLines /*r2*/, int /*r3 sin usar*/)`. Globales del diálogo
+(dynsym #433..#437, .bss): currentPrintEnableRemain 0x110860 (slot
+0x793bc), currentPrintEnableHeight 0x110864 (0x793b8),
+currentTotalLineNum 0x110868 (0x793b4), currentStartLineNum 0x11086c
+(0x793b0), currentDialogNum 0x110870 (siguiente, no usada aquí).
+
+**Prólogo** (@0x623d6..0x62416): `r6 = *(GOT 0xfffff440 → slot 0x792f4)
+= 0x0 en FILE — puntero a buffer de trabajo (HIPÓTESIS anotada: un
+workspace del diálogo, o NULL y se ignora: solo se lee *r6 una vez para
+[sp+0x414]); salva *(0x11c8b4 m_stUIBox) en [sp+0x414] (guard/restore
+de la cfg del 9-slice, cf. contract_hud §5)`. Luego:
+`r0 = strlen(str) (0x1acf8 PLT) → [sp+8]`;
+`*currentStartLineNum = 0` (@0x623f0);
+`*currentPrintEnableHeight = maxW / 15` (blx 0x6e9b8 __aeabi_idiv)
+@0x623fc;
+`*currentPrintEnableRemain = (maxW / 15) / 2` (idivmod 0x6ea94, asrs
+r1,#1) @0x6240c;
+`*currentTotalLineNum = 0`; r6 = &currentTotalLineNum.
+
+**Bucle principal** (@0x62418..0x62488): por línea —
+`memcpy(sp+0x14, str + pos, len) (0x1acbc PLT); (sp+0x14)[len] = 0`;
+`w = GL_GetStringWidth? (0x6c364)(sp+0x14, 2, 1)` — medición del ancho
+de la línea candidata; `if (w > maxW)` → línea completa; si no, si
+`pos < strlen` y `str[pos] == '\n'` → r3 = 3 (línea forzada). En ambos
+casos `*currentTotalLineNum += 1` (@0x62450). Si r3 == 1 (línea corta
+sin '\n') → fin del texto, break a epílogo; si no, avanza saltando
+'\n' y ' ' (@0x6245a..0x6246e) y sigue. En cada iteración salta bytes
+KS con el patrón u237: `(u8)(c + 0x50) >= 0x18 ? +1 : +2`
+(adcs @0x62482, QUIRK Johab idéntico a drawCharString u237/drawChars
+u235 — el +1/+2 invertido respecto al drawChars es apariencia: aquí
+r1 = adcs del complemento).
+
+**Epílogo** (@0x6248a..0x6249e): `if (*(sp+0x414) != *(0x11c8b4))
+free(0x1ad40 PLT)` — QUIRK: compara el POINTER guardado contra el
+global, no el contenido; si alguien re-asignó m_stUIBox en medio,
+libera el viejo (defensivo; en la práctica nunca dispara). No restaura
+el contenido.
+
+ROL: este cálculo alimenta el SCROLL del diálogo (currentStartLineNum /
+currentTotalLineNum / currentPrintEnable* los consume
+dialogScrollStep 0x4a6b8 nextDialogSetting y dialogTouch u213 —
+contract_events §13 @0x4a6ca..f8) y lo llama el pre-render del diálogo
+(checkDialogHeadAndEmoticon u151, PORTADA).

@@ -660,9 +660,20 @@ sin conflicto de contenido). Unidades cerradas:
   Caller ÚNICO handleGameOverUseItem bl @0x4ace6 (contract_save §8).
   SUBSISTEMAS: TEXTO 4 -> 3, TOTAL FALTANTE 94 -> 93.
 
-Siguiente: TEXTO 3 (calculTextImage 0x623c4, writeDataNumberToString
-0x4961c, writeDataString 0x49c9c), MASCOTAS 2, BOOT 2, QUICKSLOTS 10
-(pequeños); ITEMS 2 grandes al final.
+- u238 calculTextImage 0x623c4 — contract_events §22, CERRADO 1:1
+  (.dynsym #1481). Cálculo de líneas del diálogo: frame de 0x41c bytes,
+  currentStartLineNum 0x11086c = 0, currentPrintEnableHeight 0x110864 =
+  maxW/15, currentPrintEnableRemain 0x110860 = (maxW/15)/2,
+  currentTotalLineNum 0x110868 = nº de líneas (partiendo en '\n',
+  midiendo con 0x6c364 vs maxW, skip KS igual que u237); guard/restore
+  de m_stUIBox 0x11c8b4 con free defensivo (quirk anotado). Alimenta el
+  scroll del diálogo (dialogTouch u213 / nextDialogSetting 0x4a6b8).
+  Caller ÚNICO checkDialogHeadAndEmoticon 0x4a100 (PORTADA u151) bl
+  @0x4a64e. SUBSISTEMAS: TEXTO 3 -> 2, TOTAL FALTANTE 93 -> 92.
+
+Siguiente: TEXTO 2 (writeDataNumberToString 0x4961c, writeDataString
+0x49c9c), MASCOTAS 2, BOOT 2, QUICKSLOTS 10 (pequeños); ITEMS 2 grandes
+al final.
 
 ---
 

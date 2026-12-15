@@ -1009,7 +1009,7 @@ buff). buffSlot = getUnitUseBuffIndex(unit, skillIdx).
   u159: la región +0xdc son los 11 structs de initUnitUseBuff (§8.7).
 
 Callers: lógica de golpe de skill (skillHit / normalHitUnit — xref
-exacto pendiente de grep al portear, §17).
+exacto pendiente de grep al portear, §18).
 
 ## 8. Clúster infra de skills/efectos/buffs — u159 (CERRADO trazado 1:1, sin port)
 
@@ -1134,7 +1134,7 @@ updateLoad @0x22c88, setNewUnitAndItem @0x4d944, updateGamePlaying
   pool; verificar con getUnitUseBuffIndex al portear.
 - initUnitAffectedBuff(unit): 4 structs @ unit + 0x1a8 + 0xc*i →
   región de buffs recibidos (setSkillAffectedBuff §7.3: +0x1a8 activo,
-  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §17.5).
+  +0x1ac timer, +0x1b0 total) — RESUELVE pendiente de u158 (ver §18.5).
 
 ## 10. Clúster boss ready-attack + buffs: iconos, abilities y save/load — u160 (CERRADO trazado 1:1, sin port)
 
@@ -1585,7 +1585,23 @@ Limpia todos los drops (cambio de mapa). Caller: updateGamePlaying
 SUBSISTEMAS). Loop 15 records: id = -1; si +0x1c >= 0 →
 freeParticleObjectUsingIndex, +0x1c = -1. dropItemCheckFlag = 0.
 
-## 17. PENDIENTES
+## 17. handleLootDropItem — u167 (CERRADO trazado 1:1, sin port)
+
+1 función FALTANTE → ENTENDIDO: `handleLootDropItem` (ELF 0x4e9b0).
+Cierra el clúster de drops (§16). Anchor: add @0x4e9b8, base 0x4e9bc +
+0x2b0f8 → 0x79ab4 (stDropItem, ya en §16.0); slot nuevo 0x79a56 →
+0x7d02a currentComboType (u8).
+
+### 17.1 handleLootDropItem(x, y) — ELF 0x4e9b0 / G 0x5e9b0
+
+Recoge los drops que estén al alcance del héroe. Caller: checkAndDo
+@0x4eaa6 (0x4ea18, PORTADA en rayapp.c). Loop 15 records de stDropItem
+(stride 0x54): si withinRange(record[+4], record[+8], x, y) <= 0x384
+(0xe1<<2) → ret = getDropItem(record, 0, 0, 0) (§16.1); si ret != 0 y
+(u8)currentComboType > 0x7f → play(0x1e, 0) (sonido de recogida).
+Retorna 1 si recogió algo, 0 si no.
+
+## 18. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer

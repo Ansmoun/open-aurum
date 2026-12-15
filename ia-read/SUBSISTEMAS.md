@@ -448,7 +448,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x60d3c | 0x70d3c | `getTargetDirectionU` | PORTADA | combat.c, combat.h |
 | 0x46dc0 | 0x56dc0 | `getUnitFromPool` | PORTADA | rayapp.c, unitpool.c, unitpool.h |
 | 0x55e24 | 0x65e24 | `goBackTownHero` | FALTANTE | — |
-| 0x4e9b0 | 0x5e9b0 | `handleLootDropItem` | FALTANTE | — |
+| 0x4e9b0 | 0x5e9b0 | `handleLootDropItem` | ENTENDIDO | docs/contract_combate.md §17.1 (u167, sin port) |
 | 0x4ee18 | 0x5ee18 | `handleRemoveDropItem` | ENTENDIDO | docs/contract_combate.md §16.3 (u166, sin port) |
 | 0x4eddc | 0x5eddc | `initDropItem` | FALTANTE | — |
 | 0x56964 | 0x66964 | `initUnitUseSummon` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |

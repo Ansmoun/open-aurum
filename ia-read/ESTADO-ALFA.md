@@ -1,5 +1,37 @@
 # ESTADO - lane ALFA (open-aurum)
 
+JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
+ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
+sin conflicto de contenido). Unidad cerrada:
+
+- u198 updateAllParticleObject 0x67d14 (0x67d14..0x68d68) — PAPERDOLL §8.7
+  CERRADO 1:1 (docs/contract_paperdoll.md §8.7 final; evidencia cruda
+  ia-read/TRAZADO-u198-updateAllParticleObject-casos.md). Hallazgos: (1)
+  la función es DOBLE BUCLE manual (externo por objeto via count 0x126a44 /
+  array punteros 0x12648-alias 0x126a48, interno por sub stride 0x28) con
+  switch uhi interior (jumptable 0x67d5c, 18 casos) — corrige el "switch
+  simple" de u150; (2) CORRECCIÓN binario-manda: 0x6baf4 NO es "mul fija"
+  (etiqueta errónea de jornada anterior) — es rand_n(n) = |rnd % n| con
+  PRNG xorshift128 en bss + srand48(time+xorshift) + 3×lrand48 (veneers
+  ARM 0x1ad88=lrand48 / 0x1ad94=time / 0x1ada0=srand48, GOTs
+  0x79f10/14/18); 0x6bbd4=rand_sim ±(1..n); 0x6bb80=rand_pct con QUIRK
+  ASM literal para p|100 (p=50 → 0.02%, no 50%); 0x6bbf2=isqrt; (3) el
+  caso 17 SÍ tiene handler propio (0x68b70), corrige nota u150 "cae al
+  default"; (4) limpieza post-bucle NUEVA (0x68cd0..0x68d68): flag
+  0x126a40 → sort descendente por +0xc (vivos primero), count=vivos en
+  0x126a44, re-sort ascendente de vivos; (5) semántica completa de los 18
+  casos (implosión círculo r=60, explosión, órbita 10°/frame Q10
+  (1008,±178/±178,1008)>>10, retícula pantalla con parpadeo rand_pct(75),
+  brasas/nieve/humo/cayó, radios 20-49/20-79, alphas 0x19/0xa/0xf).
+  Fila SUBSISTEMAS.md: FALTANTE → ENTENDIDO.
+
+Balance: PAPERDOLL faltantes 74 -> 73. Siguiente: warKeyFire 0x4796c
+(último FALTANTE de COMBATE) -> contract_combate.md; después
+getSetBonusValue 0x62654 / getLegendBonusValue 0x626ec (candidatos ya
+identificados), luego FALTANTES por tamaño (INVENTARIO/ITEMS/UNIDADES).
+
+---
+
 JORNADA 2026-12-15 (arranque ~03:08 UTC) — FASE DESCOMPILACIÓN/ENTENDIMIENTO
 según PIPELINE del admin ([C04]): port de u146 SUSPENDIDO como unidad de
 producto (trazado preservado cuenta como fase 1). Trabajo del día: cobertura

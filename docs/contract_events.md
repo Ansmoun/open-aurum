@@ -1336,3 +1336,54 @@ OMITIDA red (matemática pura, sin I/O). PDC solo la define (PDC @147928,
 sin CALL XREFs). Estado final: ENTENDIDA y huérfana — la clase exacta de
 código muerto la decide el COORD si algún día se quiere depurar del
 inventario.
+
+## 21. drawCharString (0x624c4..0x625e6, 324 B) — layout por líneas/segmentos sobre drawChars — u237 (CERRADO trazado 1:1, sin port)
+
+Símbolo .dynsym #1493 validado con readelf (0x624c5, 324 B). Caller
+ÚNICO (blsweep): handleGameOverUseItem 0x4aa30 bl @0x4ace6 (contract_save
+§8). Globals (símbolos .dynsym #1471..#1474, todas .bss):
+`charCount 0x11c8e0` (contados al vuelo, ver abajo), `tmpOffset
+0x11c8e4` (r6), `charIdx 0x11c8e8` (r4), `charNum 0x11c8ec` (r5) —
+PDC 111630 confirma los mismos objetos. `dialogMonologueEnd 0x110950`
+(1 B, .dynsym #1471 — símbolo #1471 es 0x110950; charCount es #2015).
+
+**Prologue** (@0x624c4..0x624ee): r7 = str; [sp+0x20] = r1 (y?),
+[sp+0x10] = r2, [sp+0x24] = r3; `r0 = 0x1acf8 → PLT/GL_GetStringWidth?`
+(devuelve len — r0 a [sp+0x18]); r6/r5/r4 = *(0x799fc)/ *(0x799f4)/
+*(0x799f8) → 0x11c8e4/0x11c8ec/0x11c8e8. `r2 = *tmpOffset + *charNum;
+if (r2 >= len) return-branch @0x62542` — CAPA DE PAGINACIÓN: el string
+ya viene acotado por los contadores persistentes.
+
+**Conteo y salto de línea (0x624f2..0x62540)**: `n = 0; if (len >
+*charNum)` — recorre desde `*charNum` saltando bytes >= 0x18 (control:
+`if ((u8)(c + 0x50) >= 0x18) skip 1; else skip 2` — los bytes
+0xb0..0xc7 son el 2º byte de pares KS/coreanos, QUIRK de la codificación
+Johab del original) hasta agotar; luego `c = str[*tmpOffset +
+*charNum]`; si c != '|': `if (getSubImageStringLength 0x61e74(str,
+*charNum + *tmpOffset, ...) > r3-arg) → *tmpOffset -= (charNum - n0);
+*charNum = 0; *charIdx += 1` — WRAP de línea (r3-arg = ancho máx).
+Al final (@0x62542) compone el arg de stack para drawChars:
+`[sp] = r2_arg + lineHeight * *charIdx` (lineHeight = [sp+0x40], arg de
+stack del caller) — el offset vertical por línea lo pone charIdx.
+
+**Segmentos por '|' (0x62556..0x625f6, segunda pasada)**: reinicia
+[sp+8]=0 (offset base) y [sp+0x14]=0 (índice de segmento); bucle por
+segmento hasta `*charIdx`: dentro, avanza byte a byte con el mismo
+skip KS (0x18/2) y corta en '|'; por cada segmento
+`getSubImageStringLength(...) > r3` → llama `drawChars 0x61eb8(str,
+[sp+8], len, img, [sp+0x10]...)` @0x625f2 (los 2 callers del u235);
+tras cada drawChars `x += r3 (ancho)` y `y += lineHeight` acumulados;
+cierra con `GRP_SetAlpha 0x69230(0xff)` @0x625be (restaura alpha tras
+el render) y re-sincroniza tmpOffset/charNum.
+
+**Cierre (0x625ca..0x625e4)**: `r3 = *(0x110950 dialogMonologueEnd)`
+(ldrsb); `return (s8)dialogMonologueEnd - 2 > -2 ? 2 : ...` — literal:
+`r0 = (s8)val; r3 = r0 - 2; r3 = r3 - 1 - 1; r0 = r0 - 2 - ...` (cadena
+de subs/sbcs) → devuelve 2 si `(s8)dialogMonologueEnd - 1 >= 1` (es
+decir, >= 2), si no un valor ≤ 1; HIPÓTESIS anotada: 0x110950 es el
+flag de "monólogo terminado" del diálogo y el retorno indica si el
+texto cabe en 1 o 2 líneas (el caller handleGameOverUseItem lo usa para
+posicionar el popup de revive).
+
+Contraste con u235: aquí la codificación KS (saltos de 2 bytes) sí está
+implementada en el bucle; drawChars se apoya en este pre-procesado.

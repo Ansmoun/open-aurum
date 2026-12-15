@@ -648,9 +648,21 @@ sin conflicto de contenido). Unidades cerradas:
   depuración para el COORD.
   SUBSISTEMAS: TEXTO 5 -> 4, TOTAL FALTANTE 95 -> 94.
 
-Siguiente: TEXTO 4 (drawCharString 0x624c4, calculTextImage 0x623c4,
-writeDataNumberToString 0x4961c, writeDataString 0x49c9c), MASCOTAS 2,
-BOOT 2, QUICKSLOTS 10 (pequeños); ITEMS 2 grandes al final.
+- u237 drawCharString 0x624c4 — contract_events §21, CERRADO 1:1
+  (.dynsym #1493, 324 B). Layout por líneas/segmentos sobre drawChars:
+  paginación con charCount 0x11c8e0 / tmpOffset 0x11c8e4 / charIdx
+  0x11c8e8 / charNum 0x11c8ec (dynsym #2015/#1472..74, PDC confirma);
+  skip KS de pares ((u8)(c+0x50) >= 0x18 → +1 si no +2, quirk Johab);
+  wrap de línea por getSubImageStringLength 0x61e74 vs ancho máx;
+  split por '|' en 2ª pasada con drawChars por segmento (los 2 callers
+  del u235); GRP_SetAlpha(0xff) de cierre; retorno ligado a
+  dialogMonologueEnd 0x110950 (HIPÓTESIS anotada: nº de líneas 1-2).
+  Caller ÚNICO handleGameOverUseItem bl @0x4ace6 (contract_save §8).
+  SUBSISTEMAS: TEXTO 4 -> 3, TOTAL FALTANTE 94 -> 93.
+
+Siguiente: TEXTO 3 (calculTextImage 0x623c4, writeDataNumberToString
+0x4961c, writeDataString 0x49c9c), MASCOTAS 2, BOOT 2, QUICKSLOTS 10
+(pequeños); ITEMS 2 grandes al final.
 
 ---
 

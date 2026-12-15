@@ -41,7 +41,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 12 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
 | AUDIO/VIBRACION | 25 | 11 | 5 | 0 | 0 |
-| TEXTO/FUENTE | 17 | 9 | 4 | 3 | 0 |
+| TEXTO/FUENTE | 17 | 9 | 3 | 4 | 0 |
 | EMOTICONES | 6 | 3 | 0 | 1 | 0 |
 | MASCOTAS (PET) | 3 | 1 | 2 | 0 | 0 |
 | DUNGEONS ESPECIALES | 8 | 2 | 6 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **94** | **302** | **167** |
+| **TOTAL** | **1492** | **621** | **93** | **303** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1051,13 +1051,13 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x589c8 | 0x689c8 | `volumeDown` | FALTANTE | — |
 | 0x589f4 | 0x689f4 | `volumeUp` | FALTANTE | — |
 
-### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 4, entendidas sin port 3)
+### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 3, entendidas sin port 4)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x623c4 | 0x723c4 | `calculTextImage` | FALTANTE | — |
 | 0x62608 | 0x72608 | `checkStringLineNum` | PORTADA | popup.h |
-| 0x624c4 | 0x724c4 | `drawCharString` | FALTANTE | — |
+| 0x624c4 | 0x724c4 | `drawCharString` | ENTENDIDO | contract_events §21 (u237: layout por líneas/segmentos sobre drawChars — paginación con tmpOffset 0x11c8e4/charNum 0x11c8ec/charIdx 0x11c8e8 (dynsym #1472..74), skip KS de pares (u8)(c+0x50)>=0x18, wrap por getSubImageStringLength 0x61e74, split por '|', GRP_SetAlpha(0xff) final, retorno ligado a dialogMonologueEnd 0x110950; caller ÚNICO handleGameOverUseItem bl @0x4ace6) |
 | 0x61eb8 | 0x71eb8 | `drawChars` | ENTENDIDO | contract_events §19 (u235: motor de la fuente bitmap bajo drawCharString/calculTextImage — bucle con escapes '`'+dígito (salva 0x1066b8 en 0x11c8f0 + GRP_SetColor(FONT_COLOR[idx] 0x7ebc8)) y '$' (restaura); dígitos/letras vía GRP_DrawFontImage 0x69768 (off = 9*c − 0xb1/− 0x1ef/− 0x25) con avance x += 6; camino coreano KStoJohabBytes 0x61de0 + 3 tablas Johab (0x7d954/0x7d936/0x79d54) y avance x += 10; callers drawCharString bl @0x62556/@0x625f2) |
 | 0x60998 | 0x70998 | `drawImageAlphabet` | PORTADA | optionsmenu.h, popupdraw.c, popupdraw.h … |
 | 0x622ac | 0x722ac | `drawSimpleText` | PORTADA | boot.c, popupdraw.c, popupdraw.h … |

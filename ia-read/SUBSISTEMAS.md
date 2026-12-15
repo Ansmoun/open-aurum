@@ -221,9 +221,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4b87c | 0x5b87c | `checkSpecialComboKey` | PORTADA | combat.c, combat.h, main.c |
 | 0x4b494 | 0x5b494 | `clearMissile` | PORTADA | skill.c, skill.h |
 | 0x22fec | 0x32fec | `createAttackEffect` | PORTADA | combat.c (tablas 0x89444/0x89448/0x8944c + hooks effect), combat.h, main.c (op cae) |
-| 0x56b5c | 0x66b5c | `createSkillEffect` | FALTANTE | — |
+| 0x56b5c | 0x66b5c | `createSkillEffect` | ENTENDIDO | docs/contract_combate.md §7.2 (u158, sin port) |
 | 0x6b8b8 | 0x7b8b8 | `createSkillObject` | PORTADA | skill.c, skill.h, main.c |
-| 0x56ad8 | 0x66ad8 | `createSkillScreenEffect` | FALTANTE | — |
+| 0x56ad8 | 0x66ad8 | `createSkillScreenEffect` | ENTENDIDO | docs/contract_combate.md §7.1 (u158, sin port) |
 | 0x32810 | 0x42810 | `drawBladeSimpleInfo` | ENTENDIDO | docs/contract_combate.md §2.2 (u153, sin port) |
 | 0x67628 | 0x77628 | `drawBossCanonBeam` | ENTENDIDO | docs/contract_combate.md §1.10 (u152, sin port) |
 | 0x676bc | 0x776bc | `drawBossMardukBeam` | ENTENDIDO | docs/contract_combate.md §1.11 (u152, sin port) |
@@ -349,9 +349,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b24c | 0x7b24c | `makeTempDataBuffer` | FALTANTE | — |
 | 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | PORTADA (u123: save.c/save.h save_make_write_data_buffer; cur = *(int*)(net+0x12414) @0x6b210; dst = net+cur+0xc14 @0x6b212-1e; n = off-cur @0x6b216; si n>0x3eb @0x6b220-2: memcpy(net+0x24,dst,0x3ec) + cursor+=0x3ec @0x6b22c-3a; si no: memcpy(net+0x24,dst,n) + cursor=off @0x6b224-8; retorna dst (memcpy); caller bl 0x20ab8/0x20b1e (makeDataPacket u123)) | save.c, save.h |
 | 0x577d4 | 0x677d4 | `readDataBuff` | FALTANTE | — |
-| 0x57838 | 0x67838 | `setSkillAffectedBuff` | FALTANTE | — |
-| 0x57958 | 0x67958 | `setSkillAllAffectedBuff` | FALTANTE | — |
-| 0x57b18 | 0x67b18 | `setSkillBuff` | FALTANTE | — |
+| 0x57838 | 0x67838 | `setSkillAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.3 (u158, sin port) |
+| 0x57958 | 0x67958 | `setSkillAllAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.4 (u158, sin port) |
+| 0x57b18 | 0x67b18 | `setSkillBuff` | ENTENDIDO | docs/contract_combate.md §7.5 (u158, sin port) |
 | 0x5867c | 0x6867c | `setSummonAffectedBuff` | FALTANTE | — |
 | 0x586b8 | 0x686b8 | `setSummonBuff` | FALTANTE | — |
 | 0x6ba7a | 0x7ba7a | `updateBuffStruct` | PORTADA | skill.c, skill.h |

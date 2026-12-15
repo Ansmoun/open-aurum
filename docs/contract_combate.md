@@ -26,7 +26,7 @@ regla `add rX, pc` → base = (addr+4) & ~1 (verificada en las 8 funciones).
 | 0x79448 | rodata 0xc2826 | tabla weapon-effect → 41 s16 (tipos de efecto) |
 | 0x79468 | 0x131008 | CAMARA_X (int, .data) |
 | 0x7946c | 0x131004 | CAMARA_Y (int, .data) |
-| 0x79490 | (rodata) | tabla de tipos de beam (pares s8) — drawYellowFocusBeam |
+| 0x79490 | 0x7d8c0 | directionResult: tabla s8 de pares dx/dy por dirección (idx*2 / idx*2+1) — corregido u158 |
 | 0x79a3c | 0x1303c4 | tabla de imágenes de efecto (m_cEffectImage; cache de texturas idx<<2; grenade usa idx 0x37+frame%3 — §5.3) |
 | 0x79a48 | rodata 0xc417d | tabla de liberación: filas 0x52 B (41 s16) por weapon-effect y filas de 8 words por tipo de efecto |
 | 0x79a58 | (int) | contador/flag de imágenes de efecto cargadas |
@@ -877,7 +877,137 @@ HIPÓTESIS: d1..d4 son los daños de los 4 elementos y devuelve el
 tipo del que sea negativo (convención de "daño absorbido/menos"),
 verificar en el port con normalHitUnit/skillHitUnit.
 
-## 7. PENDIENTES
+## 7. Clúster skill effects/buffs de combate — u158 (CERRADO trazado 1:1, sin port)
+
+5 funciones FALTANTES → ENTENDIDO: `createSkillScreenEffect` (ELF
+0x56ad8), `createSkillEffect` (0x56b5c), `setSkillAffectedBuff`
+(0x57838), `setSkillAllAffectedBuff` (0x57958), `setSkillBuff`
+(0x57b18). Cuerpos leídos íntegros del pdc
+(aurum_pseudocode_pdc.txt ~líneas 133715-136050) y anchors verificados
+en crudo con capstone THUMB. Anchor GOT 0x79eb4 verificado en las 5.
+
+### 7.0 Globals y tablas (anchor 0x79eb4, add r6,pc @0x56b7e → base 0x56b82 + lit 0x23332; lit @0x56c7c)
+
+| slot ELF | *slot | papel |
+|---|---|---|
+| 0x79bec | 0xdc634 | SKILL_EFFECT_FRAME_DATA: u8[0x28] por skill — frame de disparo de cada uno de los 0x28 efectos (u158) |
+| 0x79bf0 | 0xdb284 | SKILL_EFFECT_FRAME_TYPE_DATA: s16 por efecto, bloque 0x50 (0x28*2) por skill (u158) |
+| 0x79bf4 | 0xd9ed4 | SKILL_EFFECT_FRAME_MOVING_DATA: u8[0x28] por skill — modo de duración (u158) |
+| 0x79bf8 | 0xd9a66 | SKILL_HIT_DATA: stride 0x12 por skill (ya usado por setSkill*Buff) (u158) |
+| 0x79bfc | 0xda8ac | SKILL_EFFECT_FRAME_VIEW_DATA: u8[0x28] por skill — índice de vista (u158) |
+
+Tablas rodata accedidas directa (sin GOT) por createSkillScreenEffect:
+SCREEN_EFFECT_SKILL_DATA 0xd91a5 (3 filas de 5 bytes),
+SCREEN_EFFECT_START_FRAME_DATA 0xd9196 (5 bytes/fila),
+SCREEN_EFFECT_COLOR_DATA 0xd9178 (colores, idx<<2),
+SCREEN_EFFECT_ALPHA_DATA 0xd915a (s16), SCREEN_EFFECT_TOTAL_FRAME_DATA
+0xd9187. Slot heredado 0x7d864 = m_anScreenEffectColorSet.
+
+Otros slots heredados usados por el clúster (ya en §1.0): mySkillLevel
+0x795ec, addSkillLevel 0x797ec, SKILL_DATA 0x795cc (rodata 0xe339e,
+stride 0x1a), directionResult 0x79490→0x7d8c0 (CORREGIDO §1.0 en u158:
+tabla s8 de pares dx/dy por dirección, idx*2 / idx*2+1 — la usaba
+también drawYellowFocusBeam §1.6), unitIndex 0x79318,
+unitIndexCount→0x111818/0x11181c.
+
+### 7.1 createSkillScreenEffect(unit, frame) — ELF 0x56ad8 / G 0x66ad8
+
+Busca si la skill `unit` tiene efecto de pantalla asociado y lo activa.
+Recorre SCREEN_EFFECT_SKILL_DATA (3 filas de 5 bytes): si la skill está
+en la fila r3 y `frame` coincide con SCREEN_EFFECT_START_FRAME_DATA
+(5 bytes/fila), llama `setScreenEffect(color, alpha, totalframes)`
+con color = m_anScreenEffectColorSet / SCREEN_EFFECT_COLOR_DATA
+[colorIdx*5 + frame..], alpha = SCREEN_EFFECT_ALPHA_DATA (s16) y
+totalframes = SCREEN_EFFECT_TOTAL_FRAME_DATA.
+
+`setScreenEffect` escribe el estado global m_stScreenEffect 0x1303a8:
++0 int (color/effect), +4 u8, +8 int, +0xc int, +0x10 = -1 (contador
+o flag "activo"), +0x14 stack/frame restante. Caller: solo
+createSkillEffect (0x56b88).
+
+### 7.2 createSkillEffect(unit, frameArg, arg3=flags por frame) — ELF 0x56b5c / G 0x66b5c
+
+Crea los objetos de efecto de la skill `unit` en el frame `frameArg`.
+Caller: updateSkill @0x57c04 (bl 0x56b5c).
+
+1. r7 = *(u8*)(unit+0x30) (contador de efectos activos del unit).
+2. bl createSkillScreenEffect(*(u16*)(unit+4) [skill id], frameArg)
+   @0x56b88.
+3. Si skill id == 3 o 0x14 → r7 = 0 (esas skills resetean el contador).
+4. Loop i = 0..0x27 sobre SKILL_EFFECT_FRAME_DATA[skill*0x28 + i]
+   (byte = frame de disparo del efecto i):
+   - si frame != frameArg → siguiente.
+   - type = (s16)SKILL_EFFECT_FRAME_TYPE_DATA[skill*0x50 + i*2].
+   - Si *(u8*)(unit+0xd) > 0 → llama skipMakeEffect (gate de creación).
+   - QUIRK type 0x7b: solo crea si (unit[+0xc] & 1) == 0; type 0x7c:
+     solo si (unit[+0xc] & 1) != 0 (efectos espejados por orientación,
+     unit[+0xc] = dirección/bit bajo).
+   - moving = SKILL_EFFECT_FRAME_MOVING_DATA[skill*0x28 + i]: si <= 1
+     → total = (s16)SKILL_HIT_DATA[skill*0x12] - frame (duración desde
+     el hit data); si no → total = getEffectTotalFrame(type) (PORTADA).
+   - view = SKILL_EFFECT_FRAME_VIEW_DATA[skill*0x28 + i].
+   - bl createEffectObject(*(unit+0x20), *(unit+0x24), view, total,
+     type) (PORTADA) → handle.
+   - Si handle ok y (arg3[i] & 1): guarda handle en
+     unit[((r7+0xc)<<2) + 4] (array de handles de efectos del unit,
+     entrada 0xc + r7). Si r7 != 9 → r7++; si no r7 = (arg3[i] & 1)
+     (tras 10 efectos, recicla según flag). *(u8*)(unit+0x30) = r7.
+5. Fin del loop en i == 0x28.
+
+### 7.3 setSkillAffectedBuff(target, skillIdx, ...) — ELF 0x57838 / G 0x67838
+
+Aplica el buff de la skill `skillIdx` a `target`.
+r6 = getUnitAffectedBuffIndex(target, skillIdx) (slot de buff, stride
+0xc). Si >= 0:
+- lvl: isHeroUnit(target) → lvl = mySkillLevel[skillIdx] +
+  addSkillLevel[skillIdx]; si no → lvl base (1).
+- total = getActiveSkillDetailDataTotalCounter(skillIdx, 1).
+- Escribe el buff: base = target + 0xc*r6;
+  *(base+0x1a8) = 1 (activo); *(base+0x1ac) = -1 (timer sin expirar);
+  *(base+0x160..) = total (contador del buff).
+- QUIRK casos skillIdx 0x37/0x38 (buffs con visual): crea efectos
+  visuales createEffectObject con imgs 0xb4/0xb5 (0x37) o 0xb4/0xb6
+  (0x38) vía getEffectTotalFrame, coordenadas de
+  target+0x92 / +0x94 / +0x97.
+
+### 7.4 setSkillAllAffectedBuff(unit, skillIdx) — ELF 0x57958 / G 0x67958
+
+Buff de área: aplica el buff a todos los targets que toque el área de
+la skill. Lee SKILL_HIT_DATA[skillIdx*0x12]: +6 s16 (alcance/dir), +8
+u8 (modo), +0xa s16 (radio), +0xc s16, +0xe u16 (tipo de búsqueda).
+
+1. x/y del centro: directionResult (0x7d8c0 via slot 0x79490 — ver
+   corrección §1.0): x = unit[+0x92] + hit[+6]*dirRes[dir*2];
+   y = unit[+0x94] + hit[+6]*dirRes[dir*2+1].
+2. Si hit[+8] == 0 → setHitNewPos(x, y, hit[+0xa], hit[+0xc]).
+3. Según hit[+0xe]:
+   - 0 → searchCloseTargetInsideRange(...); si hay target →
+     setSkillAffectedBuff(target, skillIdx, ..., 0x28).
+   - 1 → itera unitIndex (0x11181c via 0x79318, unitIndexCount
+     0x111818): salta unit[+0x96] == 4 y tipo > 0x7f; si hit[+8] impar
+     → withinRange(...) → setSkillAffectedBuff(..., 0x640); si par →
+     closeUnitBetweenPoint(...) → setSkillAffectedBuff(..., 0x50).
+
+### 7.5 setSkillBuff(unit, skillIdx) — ELF 0x57b18 / G 0x67b18
+
+Dispatch del buff de la skill `skillIdx` sobre `unit`.
+type = SKILL_DATA (rodata 0xe339e, stride 0x1a)[+4] (u8, clase de
+buff). buffSlot = getUnitUseBuffIndex(unit, skillIdx).
+
+- Gate sobre byte 0 del registro SKILL_DATA (rec[0], var_4h en pdc):
+  si != 1 no entra a las ramas de buff propio (HIPÓTESIS: rec[0] es el
+  tipo de activación — verificar contra el port).
+- type == 3 → setSkillAllAffectedBuff(unit, skillIdx) (buff de área).
+- type == 1 → buff propio: base = unit + 0xc*buffSlot;
+  *(base+0x160) = 1; *(base+0x164) = -1; *(base+0x16c) = total
+  (getActiveSkillDetailDataTotalCounter).
+- type == 2 → buff propio alternativo: base = unit + 0xc*buffSlot;
+  *(base+0xdc) = 1 (0xd8+4); *(base+0xe0) = -1 (0xe4); *(base) = total.
+
+Callers: lógica de golpe de skill (skillHit / normalHitUnit — xref
+exacto pendiente de grep al portear, §8).
+
+## 8. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer
@@ -885,3 +1015,11 @@ verificar en el port con normalHitUnit/skillHitUnit.
 2. Roles exactos de arg5/arg6/arg7 de drawLaser (puntos de anclaje vs
    colores) — A/B visual contra el APK según contract_jni.md.
 3. xrefs de callers de las 5 funciones draw* (grep en pdc al portear).
+4. u158: xref exacto de callers de setSkillBuff (0x57b18) y
+   setSkillAffectedBuff (0x57838) — grep en pdc al portear.
+5. u158: HIPÓTESIS §7.5 (rec[0] de SKILL_DATA como tipo de activación)
+   y signo de la rama type==2 (base+0xdc/0xe0 vs +0xd8/+0xe4) —
+   verificar contra el port.
+6. u158: campo total del buff en setSkillAffectedBuff: offsets
+   +0x1a8/+0x1ac exactos y dónde cae `total` (+0x160 vs +0x1b0) —
+   re-verificar con capstone al portear.

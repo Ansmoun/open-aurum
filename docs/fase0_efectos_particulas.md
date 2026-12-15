@@ -4734,3 +4734,95 @@ binario (0 pool-words absolutos en rango GOT: todo el acceso va por el
 idioma ancla 0x79eb4 + offset negativo; el censo antiguo de §8 ya lo
 anticipaba). El censo de este §36.45 resuelve el idioma completo; los 4
 storers y los lectores listados están verificados insn a insn.
+
+## 36.46 U-F0.88 [C04] (2026-12-15, B-F1, rev. 78) — CONSUMIDORES de las tablas de oleada + sistema de imágenes de efectos (cadenas de punteros completas)
+
+Método: censo mecánico de accesos indexados `[base, off]` sobre .text
+completo con literales pc-relativos **firmados** (los offsets negativos
+son la norma; sin esto el censo da 0 resultados) y ventana de 15 insns
+para el offset + 120 para la base, con corte por escritura al registro.
+**Corrección de método (2 bugs de censo detectados y corregidos aquí):**
+1. Capstone imprime los literales en HEX (`#0x104`): un regex decimal
+   silencia TODO el censo (causa de 3 falsos "0 hits").
+2. El idioma `add rX,pc` usa PC = addr+4 **SIN alinear** (verificado:
+   la variante alineada produce targets desalineados imposibles para
+   `ldr` en 4 casos; la no-alineada produce todos alineados y
+   consistentes, p.ej. dos pairs distintos resuelven al mismo 0x79a3c).
+3. El "anchor" 0x7EFAC era un artefacto: la base real es **la dirección
+   de la ranura .got 0x79eb4** (el idioma ancla conocido); los accesos
+   `[anchor+off_firmado]` leen RANURAS GOT VECINAS (0x79DBC..0x79F98)
+   cuyos valores in-place son los punteros a tablas. Verificado en dos
+   funciones independientes (0x66d70: word 0x13138@pool0x66e68 +
+   0x66d7c = 0x79eb4; dispatcher: off -0xEC → ranura 0x79DC8 →
+   valor 0x7EEE0).
+
+### Consumidores de m_anFanShapeDirection 0x7EEA8 / m_anDiagonalDirection 0x7EEC0
+
+Censo cerrado sobre .text completo: **el ÚNICO consumidor de ambas
+tablas es `updateAllParticleObject @0x67d14`** (dynsym), 33 refs:
+
+- diag base — ranura 0x79DCC (→0x7EEC0), off -0xE8: 19 refs
+  (0x67daa, 0x67e26, 0x67f3e, 0x68036, 0x681c4, 0x682a2, 0x682f2,
+  0x6834e, 0x683f8, 0x6850c, 0x685c6, 0x68614, 0x686aa, 0x68712,
+  0x687bc, 0x688d6, 0x689d8, 0x68a98, 0x68b8e).
+- diag END — ranura 0x79DC8 (→0x7EEE0 = diag+0x20), off -0xEC: 7 refs
+  (0x67de8, 0x67e5c, 0x67f7c, 0x6806c, 0x687fa, 0x68a16, 0x68ad6) —
+  indexado hacia atrás desde el fin de tabla.
+- fan base — ranura 0x79DD0 (→0x7EEA8), off -0xE4: 2 refs
+  (0x6890c, 0x68bc4).
+- Ranuras 0x79DBC/0x79DC0/0x79DC4 (→ .bss 0x126A48/0x126A44/0x126A40),
+  offs -0xF8/-0xF4/-0xF0: 5 refs (0x67d2e, 0x67d22, 0x68cb4, 0x68cd2,
+  0x68ce2) — arrays .bss rellenados en runtime (buffers dinámicos).
+- m_anParticleImageData (ranura 0x79DD4): **0 refs vía anchor** — su
+  consumo no es por tabla sino por el sistema de imágenes (abajo).
+
+Contenido verificado (.data): fan = {-1,-1,0 | -1,1,-1};
+diag = {1,1,1 | -1,-1,1 | -1,-1,...} (coherente con §36.40/§36.41:
+oleada diagonal k&3 y abanico 3 dir).
+
+### Sistema de imágenes de efectos (resuelve U-F0.88: load/freeEffectImage 0x66be0/0x66d70)
+
+Cadenas de punteros resueltas insn-a-insn (todas con la corrección de
+PC no alineado):
+
+- **handles**: array .bss **0x1303c4**, **0x18e=398** entradas ×4B
+  (ranura 0x79a3c, type 23). Ranura 0x79a3a es la misma menos 2 (falso
+  target del PC alineado — descartado).
+- **Tabla de ids por tipo**: *(0x79d9c) = **0xb5dd4** (.data): 8 ids por
+  tipo (type*8+i), **-1 = terminador**. Volcado: type0={0,1,394},
+  type1={2,3}, type2={0,1,394}, type3={4,5,395}, ... (los ids altos
+  394/395 = efectos compartidos; luego relleno -1 hasta 8).
+- **loadEffectImage @0x66be0** (arg = record*): para i en 0..8:
+  id = ids[type*8+i] (type = *(record)); si id<0 break; handle =
+  handles[id]; si handle==0: memset(buf sp+0xc, 0, 0x40);
+  **sprintf(buf, "res/img/effect/effect_%d.png", id)** (fmt en .rodata
+  **0x773ea**; 0x1ad10=memset, 0x1ad34=sprintf, PLT); luego
+  **0x60280(&handles[id], buf)** = loader de imagen → handle.
+- **0x66c64** (huérfano, makeEffect de partículas): pool de records
+  **0x130a84** (0x20 records × 0x2c B, ranura 0x79d8c); busca record
+  libre con *(rec+8) < 0; lista activa **0x130a04** (ranura 0x79d90) +
+  contador **0x130a00** (ranura 0x79d94, stride lista = 4, máx 0x20);
+  canary = *(ranura 0x792f4, type 21). Campos: +0 type/id, +4, +5,
+  +8 id slot, +0xc, +0x10, +0x24, +0x28; al final llama loadEffectImage.
+- **0x66ce8** (huérfano, precarga total): para i en 0..0x18d: si
+  handles[i]==0 → sprintf(buf, fmt, i) + 0x60280 → precarga los 398
+  PNGs del set de efectos.
+- **0x66d50 / 0x66d60** (huérfanos setter/getter): global .bss
+  **0x1303c0** (ranura 0x79da0) = índice del set actual.
+- **0x66d70** (release por id): r5 = anchor 0x79eb4; getter (0x1303c0)
+  da índice con **stride 0x52 (82 B = 41 shorts)**; busca el id en la
+  tabla de 41 shorts del set activo; si está → rama de
+  descarga/refcount (0x66e64); si no, copia la fila de 8 words
+  (stride 0x20) del set (tabla vía ranura con offset, .bss) y recorre
+  la lista activa 0x130a04 decrementando usos por record.
+
+Coherencia con §36.40-§36.44: los casos 13-17 (dispatcher jt) leen
+fan/diag vía los mismos offsets del anchor; este censo confirma que no
+hay OTRO consumidor fuera del dispatcher + 0x66d70 (que no toca
+fan/diag, solo sus punteros vecinos 0x126A4x).
+
+Nota: el registro base (r7 en el dispatcher, r5 en 0x66d70) carga el
+MISMO valor en ambas funciones — la dirección de la ranura 0x79eb4 es
+una constante global del binario, no algo por-función; los offsets
+firmados difieren por función pero direccionan siempre el mismo bloque
+de ranuras GOT (0x79DBC..0x79F98).

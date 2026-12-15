@@ -764,3 +764,23 @@ EOF
   0x6e1f0 es el ÚNICO writer de SCRWIDTH 0x1EC190 (=w), SCRHEIGHT
   0x1EC18C (=h), CX 0x1EC188 (=w/2), CY 0x1EC184 (=h/2); GL_GraphicInit
   (DEAD) escribe 0x1EC1A4/A8/AC. Deuda del handoff CERRADA.
+
+## Rev. 78 (2026-12-15, B-F1) — U-F0.88: consumidores de fan/diag + sistema de imágenes de efectos
+
+- U-F0.88 (BRAVO): §36.46 — censo de consumidores de las tablas de
+  oleada con 2 correcciones de método (literales capstone en HEX;
+  PC no alineado en `add rX,pc`): el ÚNICO consumidor de
+  m_anFanShapeDirection 0x7EEA8 / m_anDiagonalDirection 0x7EEC0 es
+  **updateAllParticleObject @0x67d14** (33 refs: diag base 0x79DCC ×19,
+  diag END 0x79DC8→0x7EEE0 ×7 indexado negativo, fan base 0x79DD0 ×2,
+  .bss 0x126A40/44/48 ×5). Anchor real = dirección de la ranura
+  0x79eb4; los accesos [anchor+off] leen ranuras GOT vecinas.
+- Sistema de imágenes de efectos RESUELTO (cadenas completas): handles
+  .bss 0x1303c4 (398 ×4B, ranura 0x79a3c); tabla ids/tipo *(0x79d9c) =
+  0xb5dd4 (8 ids/tipo, -1 terminador); loadEffectImage @0x66be0 hace
+  sprintf("res/img/effect/effect_%d.png", id) + loader 0x60280 por
+  handle vacío; 0x66c64 = makeEffect (pool 0x130a84 0x20×0x2c, lista
+  0x130a04, contador 0x130a00); 0x66ce8 = precarga 398; 0x66d50/60 =
+  setter/getter de 0x1303c0 (set actual, stride 0x52); 0x66d70 =
+  release por id con refcount sobre la lista activa. PLT:
+  0x1ad10=memset, 0x1ad34=sprintf; canary ranura 0x792f4.

@@ -417,3 +417,24 @@ Verificación del rebase (números):
 - Siguiente jornada: writers de 0x1EC184/0x1EC188 (globals sin nombre),
   verificación de consumidores de la familia oleada, y siguiente
   subsistema del carril.
+
+## Jornada B-F1 (continuación, post-cableado [B01])
+
+- **T2 fix leak** (7ea3630): el leak ASAN de 1300 B no era de
+  event_set_parse; era del harness tests/questemoti_golden.c (re-parse
+  sin free + set final sin free). Fix en el harness; questemoti 18
+  checks + suite 135/135 + ASAN limpio.
+- **T1 [B01] cableado** (7de38c8, autorizado por COORD): Makefile +8
+  fuentes BRAVO en ambos targets; rayapp.c con init de hooks, update de
+  screenfx/effectstate por frame, draw_back tras suelo, draw_front antes
+  de UpdateTexture, feed ratón→touchevent. Suite 135/135, 0 warnings,
+  smoke byte-idéntico al baseline (md5 9ed6072b...).
+- **U-F0.87** (2ca3a5c): GL_SetCurrentBuffer 0x6e1f0 único writer del
+  bloque de pantalla (SCRWIDTH/HEIGHT/CX/CY); GL_GraphicInit DEAD.
+- **U-F0.88** (en curso): consumidores de fan/diag CERRADO — único
+  consumidor updateAllParticleObject @0x67d14 (33 refs); anchor real
+  = dirección de ranura 0x79eb4; sistema de imágenes de efectos
+  resuelto (handles 0x1303c4 ×398, ids/tipo 0xb5dd4,
+  effect_%d.png+0x60280, makeEffect 0x66c64, precarga 0x66ce8,
+  release 0x66d70 con refcount). 2 correcciones de método documentadas
+  (hex capstone, PC no alineado). Docs §36.46 + INDEX rev. 78.

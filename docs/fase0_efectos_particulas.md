@@ -4088,3 +4088,49 @@ Para i en [0, 37): si m_cParticleEffectImage[i] != 0 →
 `GL_DestroyTexture 0x6cc84(img)` y = 0. Cierre: `*(0x79458) = 0`
 (g_nFreeMemory 0x10670c, §16 — patrón de liberación de texturas).
 SIN callers nativos (DEAD?).
+
+## 36.29 U-F0.71 [C04] (2026-12-15, tarde, rev. 61) — jt 0x67d5c: tabla completa + caso 2 (spawn circular) trazado; PARCIAL con límites exactos
+
+### 36.29.1 Tabla del jt (18 casos u16, verificada por volcado crudo)
+
+Base de targets = 0x67d60 + offset (case_uhi). Offsets → targets:
+0x12→0x67d72, 0x1a→0x67d7a, 0x55→0x67dbc, 0xe1→0x67e42, 0x162→0x67ec4,
+0x1ac→0x67f0e, 0x214→0x67f76, 0x290→0x6800c, 0x2e8→0x68048, 0x32f→
+0x6808f, 0x391→0x680f2, 0x424→0x68184, 0x497→0x681f8, 0x521→0x68282,
+0x5ae→0x6830e, 0x62f→0x68390, 0x68f→0x683f0, 0x70a→0x6846c.
+Casos 0/1: code-sharing con el init del caso 4 (§10.2.3).
+
+### 36.29.2 Caso 2 (0x67dbc..0x67f1a) — spawn CIRCULAR, trazado
+
+- Vida=0xff; x=def[0x10], y=def[0x14]; sel = índice mod 3 (truco
+  `ands 0x80000003` + corrección de signo = % con signo).
+- Tabla B = *(GOT **0x79DCC**) ("defs B" de §10.3, stride 8, 3 entradas
+  — gemela de m_anFanShapeDirection para este caso).
+- `rec[0xc] = def[0x10] + (getRandom(N)+30) · tabB[sel].w0`;
+  helper `bl 0x68810(getRandom(100)+30)` (sin trazar aún).
+- Gate byte[0]==2 → re-spawn (0x67e1a): getRandom(4); rec[0x20]=0;
+  rec[0x1c] = g_anParticleData[def[4]*7 + rand(4)] (imagen, mismo
+  patrón que §36.24.3); rec[0x24]=0xff;
+  `rec[4] = def[0x10] + rand · tabB[sel].w0`;
+  **radio**: `dx = |def[0x10] − rec[4]|`; `r0 = 0xE10 − dx²`
+  (3600 = 60²); **`bl mathSqrt 0x6bbf2` (NOMBRE REAL dynsym, raíz
+  entera)**; `rec[8] = def[0x14] + sqrt(3600−dx²) · tabB[sel].w1` —
+  spawn sobre arco de radio 60 centrado en la def;
+  rec[0xc]=def[0x10], rec[0x10]=def[0x14] (objetivo = def) → pasa a
+  persecución.
+- **Cola común 0x67e98..0x67f1a** = bloque de persecución + llegada
+  (|Δ|≤9 ambos ejes, timer>0x14) + cadena de oleadas (escribe byte de
+  estado en registros siguientes, stride 0x28) — GEMELO del bloque
+  0x68c0e trazado en §36.24.3 (duplicación del compilador; misma
+  semántica, verificar cuál usa cada caso al portear).
+- Nombres reales dynsym nuevos: **getRandom 0x6baf4 (140 B)**,
+  **mathSqrt 0x6bbf2 (50 B)**.
+
+### 36.29.3 Pendiente exacto (no abandonado a medias)
+
+Cuerpos de casos sin trazar insn-a-insn: 0x67e42 (caso 3, entra en
+0x67ec4/0x67f0e compartido), 0x67f76, 0x6800c/0x68048 (caso 4+),
+0x6808f, 0x680f2, 0x68184, 0x681f8, 0x68282, 0x6830e, 0x68390, 0x683f0,
+0x6846c (casos 5..17) y helper 0x68810. La cabeza común (gates, estados
+2/3, sort, kill, cola) está cerrada (§10 + §36.24 + §36.27 + §36.28);
+lo pendiente son las variantes de init/parámetros por tipo.

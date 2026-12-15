@@ -837,3 +837,14 @@ EOF
   rec[0x28]-1), getEffectTotalFrame 0x66b58 (tabla frames/tipo
   *(0x79d88)=0x7F360), releaseAllEffectObjects 0x66b80 (caller
   clearAllUiEffects @0x4b4c6).
+
+## Rev. 84 (2026-12-15, B-F1) — U-F0.93: ciclo de vida de partículas CERRADO
+
+- U-F0.93 (BRAVO): §36.52 — pool de partículas *(0x79DB8)=0x126AA8
+  (.bss, 24 records × 0x660 B, libre [rec+0xc]=-1), lista
+  0x126A48/contador 0x126A44/flag 0x126A40 (validación cruzada de los
+  3 .bss del dispatcher §36.46), tabla config *(0x79DC8)=0x7EEE0 con
+  stride 0x1c (misma que el dispatcher lee hacia atrás). createParticleObject
+  0x67b50 (record: +0xc id, +0x10 x, +0x14 y, estado por imagen en
+  +0x20+k*0x28) y freeParticleObjectUsingIndex 0x67c10 (marca
+  [rec+0x18]=1). Carril C04 cerrado por ambos lados.

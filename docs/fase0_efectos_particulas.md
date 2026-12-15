@@ -5059,3 +5059,50 @@ Coherencia: los inicializadores confirman byte-a-byte los tamaños y
 signados deducidos en §36.46/§36.49/§36.50 (0x638 = 398 handles,
 0x580 = 32 records, lista 32 words, marca -1 en +8, dirty flag
 0x1309FE). Sin contradicciones.
+
+## 36.52 U-F0.93 [C04] (2026-12-15, B-F1, rev. 84) — Ciclo de vida de PARTÍCULAS: initParticleEffectObject / createParticleObject / freeParticleObjectUsingIndex
+
+Trazado completo (anchor r4 = dirección de ranura 0x79eb4 verificado
+en 0x67a64). **VALIDACIÓN CRUZADA de §36.46**: los tres .bss
+"buffers dinámicos" del dispatcher son los globals del sistema de
+partículas:
+
+- **Header** *(0x79DB4) = **0x1269AC** (.bss, 0x94 B = 37 words, a
+  cero).
+- **Pool de partículas** *(0x79DB8) = **0x126AA8** (.bss): memset 0 de
+  **0x9900 B = 24 records × 0x660 B**; por record: **[rec+0xc] = -1**
+  (libre) y [rec+0x18] byte = 0.
+- **Lista activa** *(0x79DBC) = **0x126A48** (24 words), **contador**
+  *(0x79DC0) = **0x126A44** (máx 0x18), **flag** *(0x79DC4) =
+  **0x126A40**.
+- **Tabla de config por tipo**: *(0x79DC8) = **0x7EEE0** (.data) —
+  ¡el MISMO puntero "diag END" del dispatcher (§36.46)! updateAllParticleObject
+  la lee hacia atrás (indexado negativo) y createParticleObject hacia
+  adelante con **stride 0x1c** (campos +0x10 = flags, +0x14 = nº de
+  imágenes). Sistema coherente confirmado desde ambos lados.
+
+Funciones:
+- **initParticleEffectObject 0x67a5c (116 B)**: inicializa todo lo
+  anterior; único caller initEffectObject 0x67b2c (cadena de init
+  global, §36.51).
+- **createParticleObject 0x67b50 (192 B)**: args (x=r0, y=r1, byte
+  r2, type=r3, byte por pila [sp+0x20]); busca record libre
+  ([rec+0xc] < 0, 24 max), rec[0xc] = idx, lista[count] = rec,
+  contador++ (≤0x18); rellena rec: +0x4 = type, +8 = byte r2, +0x10 =
+  x, +0x14 = y, +0 = cfg[type*0x1c + 0x10] (flags), +0x1c =
+  cfg[type*0x1c + 0x14] (nº imágenes), +0x19 = byte de pila; por cada
+  imagen k < n: byte [rec + 0x20 + k*0x28] = 1 o 2 según el bit
+  0x1E80 de cfg[+0x10] (estado inicial por imagen, stride 0x28 dentro
+  del record). Devuelve idx o -1. Callers: loadMap 0x25bd2, runResult
+  0x272a8/0x273a6, drawCriticalPrint 0x48ca0, setWeaponDamageEffect
+  0x48f92, dropValidCheck 0x4e254, handleRemoveDropItem 0x4ee88,
+  updateMissile 0x53d5c (y más en el dispatcher, §36.44).
+- **freeParticleObjectUsingIndex 0x67c10 (24 B)**: pool[idx*0x660 +
+  0x18] byte = 1 (marca; el dispatcher jt 18/18 ejecuta el resto).
+  Callers: loadMap, clearDropItem, getDropItem, handleRemoveDropItem,
+  clearMyField.
+
+Con esto el carril C04 queda CERRADO por ambos lados: objetos de
+efecto (§36.49-§36.51) y partículas (§36.44 + esta unidad), con los
+globals, inicializadores, tablas y callers verificados insn-a-insn y
+sin contradicciones cruzadas.

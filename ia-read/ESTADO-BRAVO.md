@@ -458,3 +458,9 @@ Verificación del rebase (números):
   inicializadores confirman todos los tamaños del sistema (handles
   0x638 B, pool 0x580 B, tabla frames/tipo 0x7F360). Callers:
   initFunction / clearAllUiEffects. §36.51 + INDEX rev. 83.
+- **U-F0.93**: ciclo de vida de partículas CERRADO: pool 0x126AA8
+  (24×0x660), lista 0x126A48/contador 0x126A44/flag 0x126A40,
+  config 0x7EEE0 (stride 0x1c, misma que dispatcher lee hacia atrás);
+  createParticleObject 0x67b50 + freeParticleObjectUsingIndex 0x67c10
+  con callers catalogados. Carril C04 cerrado por ambos lados.
+  §36.52 + INDEX rev. 84.

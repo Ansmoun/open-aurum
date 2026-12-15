@@ -41,7 +41,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 12 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
 | AUDIO/VIBRACION | 25 | 11 | 5 | 0 | 0 |
-| TEXTO/FUENTE | 17 | 9 | 7 | 0 | 0 |
+| TEXTO/FUENTE | 17 | 9 | 5 | 2 | 0 |
 | EMOTICONES | 6 | 3 | 0 | 1 | 0 |
 | MASCOTAS (PET) | 3 | 1 | 2 | 0 | 0 |
 | DUNGEONS ESPECIALES | 8 | 2 | 6 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **97** | **299** | **167** |
+| **TOTAL** | **1492** | **621** | **95** | **301** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1051,14 +1051,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x589c8 | 0x689c8 | `volumeDown` | FALTANTE | — |
 | 0x589f4 | 0x689f4 | `volumeUp` | FALTANTE | — |
 
-### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 7, entendidas sin port 1)
+### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 5, entendidas sin port 2)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x623c4 | 0x723c4 | `calculTextImage` | FALTANTE | — |
 | 0x62608 | 0x72608 | `checkStringLineNum` | PORTADA | popup.h |
 | 0x624c4 | 0x724c4 | `drawCharString` | FALTANTE | — |
-| 0x61eb8 | 0x71eb8 | `drawChars` | FALTANTE | — |
+| 0x61eb8 | 0x71eb8 | `drawChars` | ENTENDIDO | contract_events §19 (u235: motor de la fuente bitmap bajo drawCharString/calculTextImage — bucle con escapes '`'+dígito (salva 0x1066b8 en 0x11c8f0 + GRP_SetColor(FONT_COLOR[idx] 0x7ebc8)) y '$' (restaura); dígitos/letras vía GRP_DrawFontImage 0x69768 (off = 9*c − 0xb1/− 0x1ef/− 0x25) con avance x += 6; camino coreano KStoJohabBytes 0x61de0 + 3 tablas Johab (0x7d954/0x7d936/0x79d54) y avance x += 10; callers drawCharString bl @0x62556/@0x625f2) |
 | 0x60998 | 0x70998 | `drawImageAlphabet` | PORTADA | optionsmenu.h, popupdraw.c, popupdraw.h … |
 | 0x622ac | 0x722ac | `drawSimpleText` | PORTADA | boot.c, popupdraw.c, popupdraw.h … |
 | 0x622cc | 0x722cc | `drawTextImage` | PORTADA | rayapp.c |
@@ -1069,7 +1069,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x62622 | 0x72622 | `getStrHalfHeight` | PORTADA | popupdraw.c, popupdraw.h, strhalf.c … |
 | 0x61e74 | 0x71e74 | `getSubImageStringLength` | ENTENDIDO | contract_ingamemenu §12 (u197: wrapper GL_GetSubStringWidth 0x6c384 con r3=0xe y stackarg=0; callers 0x62522/0x62598) | — |
 | 0x49c60 | 0x59c60 | `readDataString` | PORTADA | dialog.c, dialog.h |
-| 0x61ea0 | 0x71ea0 | `specialFont` | FALTANTE | — |
+| 0x61ea0 | 0x71ea0 | `specialFont` | ENTENDIDO | contract_events §19 (u235: ancho de glifo ASCII — tabla sbyte @0x7795C para 0x21..0x7e, 0x20 por defecto; caller ÚNICO drawChars bl @0x61fc8) |
 | 0x4961c | 0x5961c | `writeDataNumberToString` | FALTANTE | — |
 | 0x49c9c | 0x59c9c | `writeDataString` | FALTANTE | — |
 

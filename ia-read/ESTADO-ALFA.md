@@ -621,10 +621,28 @@ sin conflicto de contenido). Unidades cerradas:
   0x6b3c0/0x6b510). Pendientes anotados en contract_save §9.
   SUBSISTEMAS: EMOTICONES 1 -> 0, TOTAL FALTANTE 98 -> 97.
 
-Siguiente: TEXTO 7 (drawChars 0x61eb8, specialFont 0x61ea0,
-getDecimalNumber 0x6bcae, drawCharString 0x624c4, calculTextImage
-0x623c4, writeDataNumberToString 0x4961c, writeDataString 0x49c9c),
-MASCOTAS 2, BOOT 2, QUICKSLOTS 10 (pequeños); ITEMS 2 grandes al final.
+- u235 specialFont 0x61ea0 + drawChars 0x61eb8 — contract_events §19
+  (nuevo), CERRADOS 1:1 (símbolos .dynsym #1998/#1999 verificados con
+  readelf). specialFont: ancho de glifo ASCII (tabla sbyte @0x7795C,
+  0x21..0x7e, 0x20 por defecto). drawChars (1012 B): motor de la fuente
+  bitmap que consumen drawCharString/calculTextImage — bucle sobre
+  (str, off, len, img, arg5) con escapes de color '`'+dígito (salva
+  0x1066b8 en 0x11c8f0 y GRP_SetColor(FONT_COLOR[idx] 0x7ebc8) — QUIRK
+  sin check de dígito) y '$' (restaura); dígitos/mayúsculas/minúsculas
+  vía GRP_DrawFontImage 0x69768 con off = 9*c − 0xb1 / − 0x1ef /
+  − 0x25 y avance x += 6 (minúsculas con descenso de cola según máscara
+  0x40601); espacio solo avanza; camino coreano via KStoJohabBytes
+  0x61de0 (caller ÚNICO) + 3 tablas Johab (0x7d954/0x7d936/0x79d54) con
+  máscaras de clasificación jamo (HIPÓTESIS anotada) y avance x += 10.
+  Callers: drawCharString 0x624c4 bl @0x62556/@0x625f2 (y este, caller
+  ÚNICO handleGameOverUseItem bl @0x4ace6). Globals nuevas: 0x1066b8,
+  0x11c8f0, 0x11c8f4 (contexto de fuente, rellenador pendiente).
+  SUBSISTEMAS: TEXTO 7 -> 5, TOTAL FALTANTE 97 -> 95.
+
+Siguiente: TEXTO 5 (getDecimalNumber 0x6bcae, drawCharString 0x624c4,
+calculTextImage 0x623c4, writeDataNumberToString 0x4961c,
+writeDataString 0x49c9c), MASCOTAS 2, BOOT 2, QUICKSLOTS 10 (pequeños);
+ITEMS 2 grandes al final.
 
 ---
 

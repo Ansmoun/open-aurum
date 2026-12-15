@@ -1212,3 +1212,98 @@ texto ya localizado por el caller (único uso: KEY_STR_2042, aviso de
 cambio de datos de gemas). Retorno: 0 = JNI sin inicializar (vm/clazz/
 mid nulos) o el propio false de Java; 1 = true de Java. Los strings
 "callPopup"/"(Ljava/lang/String;)Z" verificados con elfread.
+
+## 19. specialFont (0x61ea0..0x61eb8, 24 B) + drawChars (0x61eb8..0x622a6, 1012 B) — fuente bitmap con escapes — u235 (CERRADO trazado 1:1, sin port)
+
+Símbolos .dynsym validados con readelf: specialFont #1998 (0x61ea1, 24 B),
+drawChars #1999 (0x61eb9, 1012 B). drawChars es el render de la FUENTE
+BITMAP (imágenes GL) que consumen drawCharString 0x624c4 y
+calculTextImage 0x623c4 (portadas); es el "motor de texto" bajo
+drawTextImage 0x622cc / drawSimpleText 0x622ac (PORTADAS).
+
+### specialFont(int c /*r0*/) — ancho de glifo ASCII (24 B)
+
+Tabla de anchos (sbyte) @0x7795C (pool 0x15acc + pc 0x61eb0, 94 entradas
+0x21..0x7e): `if ((u32)(c - 0x21) <= 0x5d) return (s8)tabla[c - 0x21];
+else return 0x20` (@0x61ea2..0x61eb0) — fuera de ASCII imprimible, ancho
+32. Caller ÚNICO (blsweep): drawChars bl @0x61fc8.
+
+### drawChars(int str /*r0*/, int off /*r1*/, int len /*r2*/, int img /*r3*/, int arg5 /*[sp+0x60]*/) — 1012 B
+
+Pool 0x621cc..0x622aa. Bucle principal @0x61ed8..0x622a2: `i = off;
+while (i < off + len && (c = str[i]) != 0) { ...; i++ }` (i en
+[sp+0x18]; r5 = img; el bucle avanza i en cada rama).
+
+**Escapes de color** (slots r6 = ancla GOT 0x79eb4):
+- '`' 0x60 @0x61eea: salva el color actual *(0x1066b8) (u16, slot
+  0x79d3c) en *(0x11c8f0) (u16, slot 0x79d40); luego el carácter
+  SIGUIENTE debe ser dígito: idx = c - 0x30, `GRP_SetColor 0x69228
+  (*(0x7ebc8) /*.data FONT_COLOR, slot 0x79d44*/ [idx])` @0x61f0a
+  (tabla de 4 B/entrada). Consume 2 caracteres del bucle.
+- '$' 0x24 @0x61f10: restaura `*(0x1066b8) = *(0x11c8f0)` (swap inverso;
+  consume 1 carácter).
+
+**'0'..'9' @0x61f22 — glifos de dígito**: `aux = *(arg5 + 2)`
+(estructura de contexto pasada en el 5º arg); `off_img = 9*c - 0xb1`;
+`GRP_DrawFontImage 0x69768(img, x?, y?, 5, 9, [sp]=aux[+0x18],
+[sp+4]=0)` @0x61f6a; avance x += 6 (@0x6228e).
+
+**'A'..'Z' @0x61f42**: mismo aux y callee; `off_img = 9*c - 0xf0 - 0xff
+= 9*c - 0x1ef`; avance x += 6.
+
+**'a'..'z' @0x61f70**: dos sub-ramas — si `(s8)(c - 0x67) <= 0x12` y el
+bit de *(c-0x67) está en máscara 0x40601 → `y_arg += 2` y
+`off_img = 9*c + 0xfffffddb (= 9*c - 0x25)`; si no `y_arg += 1` y
+`off_img = 9*c - 0x25` (r1 = 2/1; QUIRK: la máscara 0x40601 solo activa
+el +2 para letras concretas — descenso de cola de glifo). `aux = *(arg5
++ 2)`; `GRP_DrawFontImage(img, x, y?, 7, 9, [sp]=aux[+0x18],
+[sp+4]=0)`; avance x += 6.
+
+**Otros imprimibles @0x61fba** (no espacio): `w = specialFont(c)`;
+`r4 = *(GOT 0xfffffe94 → 0x11c8f4)[+0x1c]`; `sx = 9*w`
+(0x61fd2..0x61fd6); `GRP_DrawFontImage(img, x, y, 7, 9, [sp]=r4,
+[sp+4]=0)`; avance x += 6. (0x11c8f4 = struct de contexto de fuente,
+4 B, .bss, slot 0x79d48).
+
+**Espacio ' ' 0x20** @0x61fba→0x61fbe: solo `x += 6`, sin dibujo.
+
+**Korean / multi-byte @0x61fe2**: `(u16)k = KStoJohabBytes(&c)
+(0x61de0, "no aplica", PDC @141021: convierte el par KS a código Johab;
+caller ÚNICO drawChars bl @0x61fe2)`. Descompone k en 3 campos con
+máscara 0x1f: `b0 = *(0x11c8f4 + 0)[(k >> 10) & 0x1f]`,
+`b1 = *(...+4)[(k >> 5) & 0x1f]`, `b2 = *(...+8)[k & 0x1f]`
+(GOT slots 0xfffffe98/fe9c/fea0 → 0x79d4c/0x79d50/0x79d54; en el FILE
+0x79d4c = 0x7d954 y 0x79d50 = 0x7d936: tablas .data de índices Johab;
+0x79d54 sin volcar). Elección de N ramas de dibujo (lotes
+@0x6201c..0x6222e y @0x62232..0x62280) mediante máscaras de bits sobre
+b0/b1/b2 (0x63100/0x1000ff/0x200ff00/0x50020/0x8003/0xf603/0x8462) que
+deciden: qué registro del struct 0x11c8f4 alimenta el sub-image
+([+0]/[+4]/[+8]/[+0xc]/[+0x10]/[+0x14]), el offset y del glifo
+(y += 0..5 fórmulas tipo 6*b, 5*b, 4*(b-1)... ver trazado 0x61f42..0x6222e
+en contract_events) y el avance x (0xa/6). TODAS las ramas terminan en
+`GRP_DrawFontImage 0x69768` con h=9 (una 0xa en @0x6204e) y avanzan
+x += 10 (@0x62286) — ancho de glifo coreano 10 vs 6 latino.
+HIPÓTESIS (no verificado por A/B): las máscaras clasifican el jamo
+inicial/medial/final para elegir la fila/columna del glifo compuesto en
+el atlas; el struct 0x11c8f4 (4 B, .bss) y el arg5 (con [+0x18] = imagen
+de la fuente y [+0x1c] = imagen alternativa) los rellena el portador
+(drawCharString).
+
+**Return**: nada (void); el color modificado por '`' persiste hasta '$'
+o hasta que el caller lo restaure.
+
+**Callers de drawChars (blsweep, 2)**: drawCharString 0x624c4 bl
+@0x62556 (por línea; PDC 111648) y bl @0x625f2 (por segmento hasta '|',
+PDC 111703). drawCharString a su vez: caller ÚNICO handleGameOverUseItem
+0x4aa30 bl @0x4ace6 (contrato §8 de contract_save — allí se usa para el
+texto del popup de revive).
+
+Globals usadas (todas ya en globals.md salvo indicación): 0x1066b8
+color de fuente u16 (slot 0x79d3c), 0x11c8f0 color temporal u16 (slot
+0x79d40), 0x7ebc8 FONT_COLOR .data (slot 0x79d44, tabla 4 B/entrada),
+0x11c8f4 contexto de fuente (slot 0x79d48; campos +0x18 y +0x1c = args
+[sp] del GRP_DrawFontImage; +0/+4/+8/+0xc/+0x10/+0x14 = imágenes por
+clase de jamo), 0x7d954/0x7d936 tablas .data de índices Johab (slots
+0x79d4c/0x79d50). QUIRK de seguridad: si el carácter tras '`' no es
+dígito, el índice queda fuera de FONT_COLOR sin comprobar (lectura
+fuera de tabla potencial).

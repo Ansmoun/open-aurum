@@ -29,7 +29,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BOSS | 13 | 11 | 2 | 0 | 0 |
 | BUFFS | 27 | 11 | 16 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 23 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 68 | 49 | 0 | 0 |
+| UNIDADES/PROGRESION | 117 | 68 | 43 | 6 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 26 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 26 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
@@ -401,7 +401,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x46df8 | 0x56df8 | `addNewUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |
 | 0x47088 | 0x57088 | `checkAndRemoveWarUnitToTarget` | ENTENDIDO | docs/contract_combate.md §12.1 (u162, sin port) |
 | 0x4e078 | 0x5e078 | `checkDropObjOk` | PORTADA | drop.c, drop.h |
-| 0x1d34c | 0x2d34c | `checkExperienceNotRegist` | FALTANTE | — |
+| 0x1d34c | 0x2d34c | `checkExperienceNotRegist` | ENTENDIDO | contract_unidades §1 |
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | PORTADA | levelup.c, levelup.h |
 | 0x635b4 | 0x735b4 | `checkUseStatInit` | PORTADA | inventory.c (u145, inven_check_use_stat_init), inventory.h |
 | 0x4e038 | 0x5e038 | `clearDropItem` | ENTENDIDO (cuerpo) | docs/contract_combate.md §16.4 (u166, sin port); call-site zone.c @0x55792 ya cableado |
@@ -439,7 +439,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5fd74 | 0x6fd74 | `getExp` | PORTADA | event.c, levelup.c, levelup.h … |
 | 0x479f0 | 0x579f0 | `getGameReadyStatus` | PORTADA | zone.h |
 | 0x28da0 | 0x38da0 | `getLogoStatus` | PORTADA | boot.c, shop.c |
-| 0x1d33c | 0x2d33c | `getRegistExperience` | FALTANTE | — |
+| 0x1d33c | 0x2d33c | `getRegistExperience` | ENTENDIDO | contract_unidades §1 |
 | 0x50d9c | 0x60d9c | `getRewardFromTarget` | PORTADA | enemyai.h, levelup.h, reward.c … |
 | 0x5c258 | 0x6c258 | `getSetNameDefineIdx` | PORTADA | paperdoll.c, paperdoll.h, rayapp.c |
 | 0x2471c | 0x3471c | `getStatusValue` | PORTADA | event.c, event.h, main.c … |
@@ -450,7 +450,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x55e24 | 0x65e24 | `goBackTownHero` | FALTANTE | — |
 | 0x4e9b0 | 0x5e9b0 | `handleLootDropItem` | ENTENDIDO | docs/contract_combate.md §17.1 (u167, sin port) |
 | 0x4ee18 | 0x5ee18 | `handleRemoveDropItem` | ENTENDIDO | docs/contract_combate.md §16.3 (u166, sin port) |
-| 0x4eddc | 0x5eddc | `initDropItem` | FALTANTE | — |
+| 0x4eddc | 0x5eddc | `initDropItem` | ENTENDIDO | contract_unidades §1 |
 | 0x56964 | 0x66964 | `initUnitUseSummon` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
 | 0x4b30c | 0x5b30c | `isAlert` | PORTADA | alert.c, alert.h |
 | 0x58d48 | 0x68d48 | `isHeroUnit` | PORTADA | combat.c, combat.h, cutscene.h … |
@@ -467,7 +467,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4fa8c | 0x5fa8c | `resetJoyPad4iPad` | FALTANTE | — |
 | 0x4fb5c | 0x5fb5c | `resetJoyPadTouchdata4iPad` | FALTANTE | — |
 | 0x5aeb4 | 0x6aeb4 | `resetKill` | PORTADA | kill.c, kill.h, zone.c … |
-| 0x691c4 | 0x791c4 | `resetLCDInfo` | FALTANTE | — |
+| 0x691c4 | 0x791c4 | `resetLCDInfo` | ENTENDIDO | contract_unidades §1 |
 | 0x2366c | 0x3366c | `resetMapBoard` | FALTANTE | solo doc map.c/h (pixelW=w*18, pixelH=h*18); cuerpo sin port |
 | 0x60e54 | 0x70e54 | `resetMyMoney` | PORTADA | shop.c, shop.h |
 | 0x5d174 | 0x6d174 | `resetMyStat` | PORTADA | ingamemenu.c, ingamemenu.h, levelup.c … |
@@ -480,7 +480,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x49220 | 0x59220 | `searchUnitByPos` | FALTANTE | — |
 | 0x3a7b0 | 0x4a7b0 | `selectHeroTouch` | FALTANTE | sin port; comportamiento esencial (charIdx = sel*6) emulado en rayapp.c world_setup y paperdoll.c |
 | 0x474a0 | 0x574a0 | `setAllUnitPosition` | FALTANTE | hook cableado a zh_set_all_unit_position (rayapp.c, simplificacion: solo el lider sobrevive); cuerpo sin port |
-| 0x4edcc | 0x5edcc | `setAutoLootState` | FALTANTE | sin cita ni implementacion |
+| 0x4edcc | 0x5edcc | `setAutoLootState` | ENTENDIDO | contract_unidades §1 |
 | 0x4e6ec | 0x5e6ec | `setDropItem` | PORTADA | drop.c, drop.h, reward.h |
 | 0x596f4 | 0x696f4 | `setEnemyUnitType` | PORTADA | unitpool.c, unitpool.h |
 | 0x22850 | 0x32850 | `setGamePlayStatus` | PORTADA | boot.c, boot.h, ingamemenu.c … |
@@ -495,7 +495,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4d76c | 0x5d76c | `setNewUnitAndItem` | FALTANTE | hook zone.h + call-site zone.c @0x5577c; cuerpo sin port (wiring NULL en rayapp.c) |
 | 0x59724 | 0x69724 | `setNpcUnitType` | PORTADA | npc.h, unitpool.c, unitpool.h |
 | 0x5975c | 0x6975c | `setOurUnitType` | PORTADA | npc.h, unitpool.c, unitpool.h |
-| 0x1d32c | 0x2d32c | `setRegistExperience` | FALTANTE | — |
+| 0x1d32c | 0x2d32c | `setRegistExperience` | ENTENDIDO | contract_unidades §1 |
 | 0x58de8 | 0x68de8 | `setUnitDirection` | PORTADA | boss.h, combat.c, combat.h … |
 | 0x59290 | 0x69290 | `setUnitImageNumber` | PORTADA | main.c, paperdoll.c, paperdoll.h … |
 | 0x235d0 | 0x335d0 | `setUnitMapObjPosition` | PORTADA | camera.c, camera.h, main.c … |

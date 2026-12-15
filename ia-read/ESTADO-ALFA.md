@@ -154,10 +154,32 @@ sin conflicto de contenido). Unidades cerradas:
   Pendiente resuelto: word del slot 0x79200 = 0x1ec18c (SCRHEIGHT).
   SUBSISTEMAS MAPA faltantes 10 -> 8 (TOTAL FALTANTE 152 -> 150).
 
-Siguiente: FALTANTES puros por tamaño (MAPA restante 8: checkMoreFieldSpawn,
-clearMyField, closeRectBetweenRect, drawGameUIMapBox, drawWarpGate,
-fieldKeyPressed + 2; EVENTOS 17; ITEMS 14;
-INPUT/LOOP 13; QUICKSLOTS 10).
+- u208 warpGateKey 0x3aa68 + warpGateTouch 0x3abbc + drawWarpGate
+  0x407ec — contract_map §7.13, CERRADO 1:1: UI del warp-gate (viaje
+  rápido, 9 portales; grid 2 col × 5 franjas, sel = col*5+fila, datos
+  COMPARTIDOS con u204: tabla de mapIds 0xc3562 y visited[] 0x1164fe).
+  Key: gate popup 0x1066f8 + key 0x1066f4 (mismos que miniMapKey);
+  navegación {0x32,-2/0x38,-4/0x36,0x34}; confirmar {-5,0x35,0x84}:
+  mapId==currentFieldMap -> setPopupInfo(literal coreano 0x76469,
+  color 0xfff9d7, flag 1); visited -> popup "KEY_STR_1900" flag 4; sin
+  visited -> solo play(0x1b,0). Touch: botones sel±5 con guards +
+  5 franjas 240x21 (sel = i + 5*(sel/5) via __divsi3 0x6e9b8) + caja X
+  (CX+SCRWIDTH/2-0x24) -> menú in-game. drawWarpGate: panel
+  drawGameUIBox 280x270, título "KEY_STR_189", franjas 0x233145 con
+  highlight 0x4263a6, celdas: nombre = *(0x796f8)→0xbad9f + 0x31*mapId
+  (TABLA DE NOMBRES DE MAPAS nueva, 49 B/mapa — pendiente en §8),
+  colores 0xffc000/0x298ad9/0x6a6a6a, icono "estás aquí"
+  GRP_DrawSubImage de *(0x792d4)+0xe8, dots de columna del objeto
+  0x11c7b4. 0 callers BL: handlers de tablas estáticas .rodata
+  (0x4b98/0x4bb8/0x4ff8, {handler+1,size,0x70012,aux}). NOTA general:
+  r3 de setPopupInfo = literal de COLOR (132 callers, p.ej. 0xf03300
+  @0x1d2c4). Restaurado encabezado "## 8" de contract_map (se perdió en
+  la edición u207). SUBSISTEMAS MAPA faltantes 8 -> 5 (TOTAL FALTANTE
+  150 -> 147).
+
+Siguiente: FALTANTES puros por tamaño (MAPA restante 5: checkMoreFieldSpawn,
+clearMyField, closeRectBetweenRect, drawGameUIMapBox, fieldKeyPressed;
+EVENTOS 17; ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10).
 
 ---
 

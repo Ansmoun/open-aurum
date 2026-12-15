@@ -34,7 +34,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 8 | 0 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 5 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **150** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **147** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -724,7 +724,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x261a8 | 0x361a8 | `startEventPlayTime` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
 | 0x2771c | 0x3771c | `updateEventPlayTime` | PORTADA | eventtime.c, eventtime.h |
 
-### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 8, entendidas sin port 11)
+### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 5, entendidas sin port 11)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -749,7 +749,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3931c | 0x4931c | `drawMapBoard` | ENTENDIDO | contract_map §7.11 (u206: marco completo trazado — 4 franjas alpha 0xd8 color 0, biseles 0x2d1f04/0xa68b32/0x48360d y+0..2 / y+h-4..h-1, esquinas img *(0x79cbc)+0x18 (flip vertical abajo), interior drawMapBox(x+1,y+0xf,w-2,h-0x1e); 0 callers BL: handler id 0x1c4 de la tabla de despacho UI @0x4930..0x49bc, dispatcher FALTANTE) | — |
 | 0x392ec | 0x492ec | `drawMapBox` | ENTENDIDO | contract_map §7.11 (u206: SetColor(0xfffe3) + FillBox(x+0xb, y+0xb, w-0x16, h-0x16); caller único drawMapBoard @0x394c8; handler id 0x30 de la misma tabla) | — |
 | 0x41098 | 0x51098 | `drawMiniMap` | PORTADA | main.c, minimap.c, minimap.h … |
-| 0x407ec | 0x507ec | `drawWarpGate` | FALTANTE | — |
+| 0x407ec | 0x507ec | `drawWarpGate` | ENTENDIDO | contract_map §7.13 (u208) |
 | 0x4f5b8 | 0x5f5b8 | `fieldKeyPressed` | FALTANTE | cita fortuita: @0x5f5b8 en strtable_data.h es el pool arsc EN, no la funcion; sin implementacion |
 | 0x60e16 | 0x70e16 | `getDivideDirection` | PORTADA | skill.c, skill.h |
 | 0x60e80 | 0x70e80 | `getIndexFromPosY` | ENTENDIDO | contract_ingamemenu §12 (u197: r2*(r0-r1)/r3 via __divsi3, sin callers BL) | — |
@@ -773,8 +773,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x24098 | 0x34098 | `updateCamera` | PORTADA | camera.c, camera.h, cutscene.c … |
 | 0x571d0 | 0x671d0 | `updateRandomRotationMovingPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x56ddc | 0x66ddc | `updateStraightPauseMovingPos` | PORTADA | skill.c, skill.h, main.c |
-| 0x3aa68 | 0x4aa68 | `warpGateKey` | FALTANTE | — |
-| 0x3abbc | 0x4abbc | `warpGateTouch` | FALTANTE | — |
+| 0x3aa68 | 0x4aa68 | `warpGateKey` | ENTENDIDO | contract_map §7.13 (u208) |
+| 0x3abbc | 0x4abbc | `warpGateTouch` | ENTENDIDO | contract_map §7.13 (u208) |
 
 ### PAPERDOLL/OBJETOS ESCENA — 87 funciones (portadas 13, faltantes 0, entendidas sin port 74 — reconciliación u201: las filas con trazado 1:1 en contract_paperdoll §2-§8 pasan de FALTANTE a ENTENDIDO)
 

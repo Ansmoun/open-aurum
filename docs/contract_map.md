@@ -645,7 +645,97 @@ tail de gameMenuPaint (0x42088..0x43504); barrido BL con decod exacta.
   Globals 0x10e999/0x10e9a0..a2 = área de menú in-game (globals.md M3
   unidad 1; write ref: changeInGameMenu 0x3cbb0).
 
+### 7.13 warpGateKey 0x3aa68 + warpGateTouch 0x3abbc + drawWarpGate 0x407ec (u208, 2026-12-15 sesión 2)
 
+UI del warp-gate (viaje rápido por portales, 9 destinos; GRID 2 columnas
+× 5 franjas, sel = col*5 + fila, range 0..8 — fila 4 de col 1 = hueco).
+Comparte con miniMapKey el gate de popup *(u8*)0x1066f8 (slot 0x79254) y
+la key global *(int*)0x1066f4 (slot 0x79258). DATOS CLAVE (cruce con u204):
+- **Tabla de portales 0xc3562** (u204, 9 records × 3 B): record de
+  (fila, col) = offset (sel*3); byte 0 = (s8) mapId del portal.
+- **visited[] 0x1164fe** (u204, portalVisitCheck): visited[sel] = u8.
+
+- **warpGateKey 0x3aa68..0x3ab8e**: gate popup 0x1066f8 == 0 → return;
+  k = *(int*)0x1066f4. Casos:
+  - **k == 0x30 o -0x10** → @0x3aac8: setGameStatusGamePlaying(1)
+    0x4a8c4 + setGamePlayStatus(2) 0x22850 + play(0x1c, 0) (abrir/cerrar
+    el menú in-game, igual que miniMapKey -0x10).
+  - **k == 0x32** → @0x3aad8: si (s8)*(u8*)0x10ea3d (selector, slot
+    0x796fc) > 0 → selector--.
+  - **k == -2 o 0x38** → @0x3aae8: selector = min(selector+1, 9).
+  - **k == -4 o 0x36** → @0x3ab16: si (s8)selector <= 4 → selector += 5
+    (cambio de columna hacia abajo).
+  - **k == 0x34** → @0x3ab04: si (s8)selector > 4 → selector -= 5
+    (cambio de columna hacia arriba).
+  - **k == -5, 0x35 o 0x84** → @0x3ab2a CONFIRMAR: si (s8)selector > 8 →
+    return. mapId = (s8)*(0xc3562 + sel*3) (slot 0x7955c); si mapId ==
+    (s16)*(0x110efe) (currentFieldMap, slot 0x79324) →
+    setPopupInfo 0x2b334(0, -1, literal coreano 0x76469 "selecciona otro
+    lugar distinto al actual", color 0xfff9d7, [sp]=-1, [sp+4]=1) y
+    fin. Si no: si visited[sel] (tabla u8 @0x1164fe via slot 0x79864)
+    != 0 → setPopupInfo(0, -1, "KEY_STR_1900" @0x7645c, 0xfff9d7, -1,
+    [sp+4]=4) y fin; si no → SOLO play(0x1b, 0) (portal no visitado:
+    beep sin popup). Tras setPopupInfo: *(u8*)0x10ede0 (slot 0x79238)
+    = 0. QUIRK: en la rama "ya estás aquí" el KEY pasa el literal
+    coreano hardcodeado y el TOUCH pasa la clave de tabla KEY_STR_1901.
+    NOTA: r3 de setPopupInfo = literal de COLOR (patrón de 132 callers;
+    p.ej. 0x1d2c4 pasa 0xf03300).
+- **warpGateTouch 0x3abbc..0x3ad44**: t = getTouchEvent 0x22e24; sel
+  (0x10ea3d) y readyTouchPress 0x22d60 (t[0x10]!=0 → return). CX/CY =
+  *(0x1ec188)/(*(0x1ec184)) (slots 0x79210/0x79214). Botones 30×30:
+  isTouchInBox(tx,ty, CX-0x69, CY+0x6a, 0x1e, 0x1e) → si (s8)sel > 4,
+  sel -= 5 @0x3ac3c; isTouchInBox(tx,ty, CX+0x4b, CY+0x6a, 0x1e, 0x1e)
+  → si (s8)sel <= 4, sel += 5. Luego barrido de 5 FRANJAS (i = 0..4):
+  isTouchInBox(tx,ty, CX-0x78, CY-0x42+0x1f*i, 0xf0, 0x15) — hit:
+  *(u8*)0x10ea3e (slot 0x796f0) = 0; sel = i + 5*((s8)sel_old / 5)
+  (__divsi3 0x6e9b8 @0x3ac7c; conserva columna, cambia fila); si
+  (s8)sel <= 8: MISMA lógica confirmar que el key (mapId==current →
+  popup "KEY_STR_1901" @0x764b2 flag 1; visited → popup "KEY_STR_1900"
+  flag 4; sin visited → nada); luego *(u8*)0x10ede0 = 0 y play(0x1b, 0)
+  @0x3ace6. Miss de las 5 → caja X: isTouchInBox(tx,ty,
+  CX+SCRWIDTH/2-0x24, CY-SCRHEIGHT/2+4, 0x1f, 0x1f) (SCRWIDTH/HEIGHT =
+  slots 0x791f8/0x79200 → 0x1ec190/0x1ec18c) → setGamePlayStatus(2)
+  + play(0x1b, [sp+0x10]=res franja) + *(u8*)0x10edf1 = 2 @0x3ad40
+  (abrir menú in-game, igual que miniMapTouch caja 2).
+- **drawWarpGate 0x407ec..0x40b2c**: col = sel/5 (__divsi3 @0x40804),
+  fila = sel%5 (__aeabi_idivmod 0x6ea94 @0x4081a); base de columna =
+  0xc3562 + 15*col (5 records × 3 B). drawDarkBackground 0x401b4;
+  drawGameUIBox 0x61670(CX-0x8c, CY-0x7c, 0x118, 0x10e, 0, 2);
+  drawGameUIWidthBox 0x61964(CX-0x88, CY-0x78, 0x64, 0x11, [sp]=0x11);
+  GL_SetFontType 0x6c278(2) + drawThickString 0x61e82("KEY_STR_189"
+  @0x7672c, CX-0x55, CY-0x6e, 4) + GL_SetFontType(1). Bucle 5 franjas
+  (y = CY-0x47 + 0x1f*i, x = CX-0x78, 240×21): GRP_SetColor(0x233145) +
+  GRP_FillBox 0x69370 fondo; si fila i == fila sel → SetColor(0x4263a6)
+  + FillBox highlight. Celda (solo si sel_idx = i + 5*col <= 8):
+  - visited[sel_idx] == 0: GRP_DrawImage 0x6964a(*(0x11c670), CX-0x73,
+    y-2, 0, [sp]=0) (icono completo "???", objeto slot 0x792d4);
+    SetColor(fila sel ? 0xffc000 : 0x6a6a6a); GL_DrawString 0x6c414(
+    nombre directo, CX+0xa, y, 1).
+  - visited y mapId == currentFieldMap: SetColor(fila sel ? 0xffc000 :
+    0x298ad9); GRP_DrawSubImage 0x69618(0x11c670, CX-0x73, y-2, 0x10,
+    0x10, [sp]=*(obj+0xe8), [sp+0x10]=1) (marcador "estás aquí");
+    strcpy(buf *(0x7922c)→0x10675c, nombre) + GL_DrawString(buf, ...).
+  - visited y mapId != current: SetColor(0xffc000/0x298ad9); strcpy +
+    GL_DrawString. NOMBRE = *(0x796f8)→0xbad9f + 0x31*mapId (tabla de
+    nombres de mapa, 49 B/mapa — nueva: resolver origen, ver §8).
+  Tras el bucle: dots de columna — para i en 0..1: si i == col →
+  GRP_DrawSubImage(*(0x792bc)→0x11c7b4 +0x10, CX-8+10*i, CY+0x72, 6, 6,
+  [sp+4]=0, [sp+0x10]=1) (dot activo) si no mismo img con [sp+4]=6
+  (inactivo) @0x40a54; GRP_DrawImage(*(dotsobj+0x98), CX-0x5a, CY+0x75,
+  4, [sp]=1) y GRP_DrawImage(*(dotsobj+0x9c), CX+0x5a, CY+0x75, 4,
+  [sp]=1) @0x40a7a/@0x40a8c (etiquetas izq/der como imágenes del objeto
+  0x11c7b4).
+- Callers: 0 BL en los tres (barrido). HANDLERS de tablas estáticas
+  .rodata {handler+1, size, 0x70012, aux}: warpGateKey @0x4b98
+  (size 0x154), warpGateTouch @0x4bb8 (size 0x1c8), drawWarpGate @0x4ff8
+  (size 0x340) — mismo patrón de despacho UI que drawMapBox/drawMapBoard
+  (u206); dispatcher FALTANTE (ver §8, cerrado en u206).
+
+## 8. Pendientes del subsistema mapa
+
+- [u208] Origen de la tabla de NOMBRES de mapas *(0x796f8) → 0xbad9f
+  (49 B/mapa; primer campo = nombre; 0x31*mapId indexa). Puede venir de
+  .rodata con records de 49 B (long. fija) — verificar layout completo.
 - [u203] Papel exacto del global 0x10670c (la ponen a 0 clearMapTile
   @0x2334c y todas las rutas free* de objetos; 13 refs al slot 0x79458).
 - [u203] Identidad del método vtable+0x10 del helper JNI *(0x1062d8)

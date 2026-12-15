@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **45** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **41** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -931,7 +931,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x27a78 | 0x37a78 | `totalPopupTouch` | PORTADA | popupdraw.c, popupdraw.h, shop.c |
 | 0x4eec4 | 0x5eec4 | `updateDrawWar` | FALTANTE | — |
 
-### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 11, entendidas sin port 2)
+### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 7, entendidas sin port 6)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x60b88 | 0x70b88 | `checkReturnKey` | ENTENDIDO | contract_hud §1.6 (u202): 1 si *(u32)0x10ee18==3 o getPopupType()==0x14 o (estado==2 y byte 0x110f01==1 y lider[+0x96]==0xb); callers 0x2310e/0x2320e |
@@ -943,12 +943,12 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2a4d0 | 0x3a4d0 | `gameTitleTouch` | PORTADA | boot.c, boot.h, rayapp.c |
 | 0x22b20 | 0x32b20 | `keyPressed2` | PORTADA | keyevt.c, keyevt.h |
 | 0x22b58 | 0x32b58 | `keyReleased2` | PORTADA | keyevt.c, keyevt.h |
-| 0x2a1ac | 0x3a1ac | `mainMenuHelpKey` | FALTANTE | — |
-| 0x2a238 | 0x3a238 | `mainMenuHelpTouch` | FALTANTE | — |
+| 0x2a1ac | 0x3a1ac | `mainMenuHelpKey` | ENTENDIDO | contract_ingamemenu §17.3 (u254): gate bKey 0x1066f8; k==-3/0x34 prev página (wrap 0->0x24), k==-4/0x36 siguiente (wrap 0x24->0), k==-0x10/0x30 cancel → setGameStatusGameMenu(7) + m_byIndex=3 + play(0x1c,0) |
+| 0x2a238 | 0x3a238 | `mainMenuHelpTouch` | ENTENDIDO | contract_ingamemenu §17.4 (u254): flechas (CX∓, CY+0x53, 0x2d, 0x2d) prev/next página de m_byIndex con wrap dependiente de game_locale 0x106978 (1→0x24, otro→0x23); back (SCRWIDTH−0x1f, 0, 0x1f, 0x1f) → status 7 + m_byIndex=3 + play(0x1c,0) |
 | 0x2a324 | 0x3a324 | `mainMenuKey` | PORTADA | boot.h, mainmenu.c, mainmenu.h … |
 | 0x2a3d0 | 0x3a3d0 | `mainMenuTouch` | PORTADA | boot.h, mainmenu.c, mainmenu.h … |
-| 0x2b668 | 0x3b668 | `newGameKey` | FALTANTE | — |
-| 0x2b490 | 0x3b490 | `newGameTouch` | FALTANTE | — |
+| 0x2b668 | 0x3b668 | `newGameKey` | ENTENDIDO | contract_ingamemenu §17.2 (u254): k==-1/0x32 arriba, -2/0x38 abajo (cursor m_byIndex 3 slots); -5/0x35 confirmar → currentSavePos=m_byIndex, savePos[i]==-1 → status 0x17, si no popup coreano inline @0x75cd9 + selectKeyType=1; -0x10/0x30 → status 7 |
+| 0x2b490 | 0x3b490 | `newGameTouch` | ENTENDIDO | contract_ingamemenu §17.1 (u254): 3 slots rect (CX−0xa0, CY−0x71+i*0x54, 0x140, 0x50) → currentSavePos=i; savePos[i]==-1 → status 0x17, si no popup KEY_STR_1895 @0x75c94 + selectKeyType=1; play(0x1b,0); back (SCRWIDTH−0x1f,0,0x1f,0x1f) → status 7 + m_byIndex=0 |
 | 0x22d60 | 0x32d60 | `readyTouchPress` | PORTADA | ingamemenu.c, ingamemenu.h, mainmenu.h … |
 | 0x3a938 | 0x4a938 | `selectWeaponKey` | PORTADA | selecthero.c, selecthero.h, zone.c |
 | 0x32658 | 0x42658 | `stuffPocketKey` | FALTANTE | — |

@@ -4,6 +4,20 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u254 (2026-12-15, sesion 3)
+
+- Lote NEW GAME/HELP (4 funciones INPUT, TOTAL FALTANTE 45 -> 41): newGameTouch
+  0x2b490 (3 slots rect CX-0xa0/CY-0x71+i*0x54 0x140x0x50; savePos[i]==-1 ->
+  status 0x17, ocupado -> popup KEY_STR_1895 + selectKeyType=1; back
+  (SCRWIDTH-0x1f,0,0x1f,0x1f) -> status 7 + m_byIndex=0; play 0x1b/0x1c) +
+  newGameKey 0x2b668 (cursor m_byIndex 3 slots; confirm igual al touch pero
+  con popup coreano inline @0x75cd9 — QUIRK: literales distintos key/touch) +
+  mainMenuHelpKey 0x2a1ac (paginas m_byIndex 0..0x24; cancel -> m_byIndex=3) +
+  mainMenuHelpTouch 0x2a238 (flechas CX∓/CY+0x53 0x2d; wrap de pagina depende
+  de game_locale 0x106978: 1->0x24, otro->0x23 — QUIRK). Documentado en
+  contract_ingamemenu §17.
+- FALTANTES 45 -> 41. Siguiente: u255 drawLoadGame/drawSaveSlot.
+
 ## u253 (2026-12-15, sesion 3)
 
 - handlePressButton 0x3477c..0x3507e (2424 B, dynsym #1111) CERRADO trazado

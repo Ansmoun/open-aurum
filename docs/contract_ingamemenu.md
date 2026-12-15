@@ -1348,3 +1348,66 @@ doble convencion de keycodes (negativos y 0x30/0x32/0x34/0x35/0x36/0x38);
 micro-helpers internos de changeInGameMenu @0x2d554/0x2d556/0x2d658 (no estan
 en INDEX). Los 12 FALTANTE quedan listos para port con golden espejo
 (sujetos a regla 6 de REFERENCIA-VISUAL los draw*).
+
+## 17. Menú principal: newGame + help (key/touch) — u254 (CERRADO trazado 1:1, sin port)
+
+Convención común: gate `(u8)*bKey (0x1066f8, slot 0x79254) == 0` -> return;
+`k = *keyCode (0x1066f4, slot 0x79258)`. Touch: `t = getTouchEvent()
+(0x22e24)`; `readyTouchPress()` (0x22d60) == 0 -> return. Hit-test con
+`closePointToRect(px, py, rx, ry, rw, rh)` (0x22fac). Sonidos via
+`play(id, 0)` (0x58a20). Cursor `m_byIndex (0x10edf1, slot 0x7925c)`.
+
+### 17.1 newGameTouch 0x2b490..0x2b556 (198 B)
+
+Pantalla de selección de slot de partida nueva. 3 slots i = 0..2, rects
+`(CX − 0xa0, CY − 0x71 + i*0x54, 0x140, 0x50)`:
+- Hit slot i: `*(u8*)currentSavePos (0x110a20, slot 0x7927c) = i`;
+  `(s16)savePos[i] (0x110a22 s16[], slot 0x79278, idx i) == -1` (slot vacío)
+  -> `setGameStatusGameMenu(0x17)` (0x29eac); ocupado -> `setPopupInfo(0, -1,
+  "KEY_STR_1895" @0x75c94, 0xfff333, -1, 4)` + `*(u8*)selectKeyType
+  (0x10ede0, slot 0x79238) = 1`. Luego `play(0x1b, 0)` y return.
+- Back: rect `(SCRWIDTH − 0x1f, 0, 0x1f, 0x1f)` (esquina sup-dcha 31×31):
+  `setGameStatusGameMenu(7)`; `m_byIndex = 0`; `play(0x1c, 0)`.
+
+### 17.2 newGameKey 0x2b668..0x2b72e (198 B)
+
+- k == -1 o 0x32 -> arriba: `m_byIndex = (m_byIndex == 0) ? 2 : m_byIndex-1`.
+- k == -2 o 0x38 -> abajo: `m_byIndex = (m_byIndex == 2) ? 0 : m_byIndex+1`.
+- k == -5 o 0x35 -> confirmar (igual que hit de touch): `currentSavePos =
+  m_byIndex`; `savePos[m_byIndex] == -1` -> setGameStatusGameMenu(0x17);
+  si no -> setPopupInfo(0, -1, coreano inline "저장데이터가 있습니다\n덮어..."
+  @0x75cd9 — NO KEY_STR, literal propio del pool @0x2b748, 0xfff333, -1, 4)
+  + selectKeyType = 1; luego play(0x1b, 0).
+- k == -0x10 o 0x30 -> cancel: setGameStatusGameMenu(7); m_byIndex = 0;
+  play(0x1c, 0).
+
+QUIRK: touch usa KEY_STR_1895 @0x75c94, key usa el coreano inline @0x75cd9
+(mensajes gemelos "hay datos guardados, ¿sobrescribir?" con literales
+distintos).
+
+### 17.3 mainMenuHelpKey 0x2a1ac..0x2a22e (130 B)
+
+- k == -3 o 0x34 -> página previa: `m_byIndex = (m_byIndex == 0) ? 0x24 :
+  m_byIndex - 1` (37 páginas 0..0x24).
+- k == -4 o 0x36 -> página siguiente: `m_byIndex = (m_byIndex == 0x24) ? 0 :
+  m_byIndex + 1`.
+- k == -0x10 o 0x30 -> cancel: setGameStatusGameMenu(7); `m_byIndex = 3`;
+  play(0x1c, 0).
+
+### 17.4 mainMenuHelpTouch 0x2a238..0x2a30c (212 B)
+
+- Flecha previa: rect `(CX − 0x41, CY + 0x53, 0x2d, 0x2d)`: `m_byIndex =
+  (m_byIndex == 0) ? ((u8)*game_locale (0x106978, slot 0x793e8) == 1 ? 0x24
+  : 0x23) : m_byIndex - 1`. QUIRK: el límite de wrap depende de game_locale
+  (1 -> 37 páginas, otro -> 36).
+- Flecha siguiente: rect `(CX + 0x14, CY + 0x53, 0x2d, 0x2d)`: si ya está
+  en la última página (0x24 con locale 1, 0x23 con otro) -> `m_byIndex = 0`
+  (el binario escribe r7 = resultado del closePoint previo = 0); si no ->
+  m_byIndex + 1.
+- Back: rect `(SCRWIDTH − 0x1f, 0, 0x1f, 0x1f)`: setGameStatusGameMenu(7);
+  `m_byIndex = 3`; play(0x1c, 0).
+
+Globals nuevas: ninguna (game_locale 0x106978 ya documentada en
+contract_combate/paperdoll). Caller de 17.3/17.4: openPaint (contract §x:
+drawMainMenuHelp bl @0x40dca → mainMenuHelpTouch bl @0x40dce →
+mainMenuHelpKey (bl 0x2a1ac) @0x40dd2).

@@ -4,6 +4,19 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u281 (2026-12-15, sesion 3) — [C05] bloque 4b equip-group + equiplimitvalue
+
+Portados checkEquipGroupTypeItem 0x5d0c0, checkRighthand/LeftHand
+0x5d114/0x5d144 (equipItemInven inyectado como param), getEquipGroupItemId
+0x64cec (2 CORRECCIONES a contract_inventario §2.4: count==0 -> -1 no 0,
+y group<0 es comodin en pasada 2 — blt @0x64d4e) y equiplimitvalue
+0x66afc (kind<=0x63 -> opt[+2]; kind>=100 -> base escalada, req==9 ->
+(base+0xa)/3+1 con el +0xa ANTES del /3). Asm re-verificado capstone.
+Golden espejo tests/equipgrp_test.py: 3348 checks OK. Suite verde
+(make 0 warnings, inventory 908, invenhelper 4024, itemlevel 338, zone
+20). docs/c05_fase2_retrazado.md §8. Cola handlePressButton: quedan
+checkWearItem §4.1, stripItemInven §4.2, stripItem (contract_items §6).
+
 ## u280 (2026-12-15, sesion 3) — [C05] bloque 4a helpers de handlePressButton
 
 Portados los 5 helpers ENTENDIDO-sin-port que necesita el dispatcher

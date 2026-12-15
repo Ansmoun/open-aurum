@@ -453,3 +453,40 @@ portear. Todo en port/src/inventory.c + inventory.h:
 - Pendiente para cerrar handlePressButton: checkWearItem (§4.1),
   stripItemInven (§4.2), stripItem (contract_items §6), y los popups
   (setPopupInfo ya PORTADA).
+
+## §8 Bloque 4b — clúster equip-group + equiplimitvalue (u281)
+
+Segunda tanda de helpers ENTENDIDO-sin-port para handlePressButton y
+callers (setDropItemForEquip, touch de equipo). Asm re-verificado con
+capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
+
+- **checkEquipGroupTypeItem 0x5d0c0** (§2.1) ->
+  `inven_check_equip_group_type_item(equip_inven, type)`: mano derecha
+  (+0x13e, ldrsh) y luego izquierda (+0x1a8, ldrh + extensión de signo
+  @0x5d0ea-ee) contra (s8)ITEM_DATA[9*id] == type.
+- **checkRighthandEquipGroupTypeItem 0x5d114** (§2.2) y
+  **checkLefthandEquipGroupTypeItem 0x5d144** (§2.3): solo una mano,
+  retorno via rsbs/adcs.
+- **getEquipGroupItemId 0x64cec** (§2.4) ->
+  `inven_get_equip_group_item_id(group, sub)`. **2 CORRECCIONES
+  binarias a §2.4**: (a) count == 0 -> return -1 (0xffff, beq @0x64d2e
+  -> 0x64d88), el contrato decía 0; (b) group < 0 es COMODÍN en la
+  pasada 2 (cmp r7,#0 / blt @0x64d4e-50 salta la comparación de
+  grupo). Pasada 1 cuenta (checkEquipItem + (s8)item[1] == group +
+  (s8)item[2] == sub), pick = getRandom(count)+1, pasada 2 devuelve el
+  pick-ésimo match (índice u16, loop while != 0x364 = 868).
+- **equiplimitvalue 0x66afc** (§3.5) -> `inven_equip_limit_value(id,
+  kind)`: kind < 0 -> 0; kind <= 0x63 -> (s16)ITEM_OPTION_DATA
+  [id*0x1a+2]; kind >= 100 -> base = (kind-1)*4/3; (s8)ITEM_DATA
+  [id*9] == 9 -> (base+0xa)/3 + 1 (el +0xa va ANTES del /3); si no
+  base + 0xa; return (s16)(u16).
+
+### Verificación
+
+- Golden espejo tests/equipgrp_golden.c + tests/equipgrp_test.py
+  (mirror desde ELF + RNG espejo de itemlevel_test): **3348 checks
+  OK** — grp: 10 manos rh × 10 lh × 7 tipos (3 funciones); gid: 124
+  pares (group,sub) reales + comodines + sin match; lim: 124 ids × 9
+  kinds (incluye req==9 y wrap s16).
+- Suite: make all (0 warnings) + inventory 908 + invenhelper 4024 +
+  itemlevel 338 + zone 20 verde.

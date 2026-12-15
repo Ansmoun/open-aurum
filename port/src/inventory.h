@@ -530,4 +530,31 @@ int inven_get_equip_item_pos(const unsigned char *pitem);
  * (QUIRK: 0 indistinguible del set 0). */
 int inven_get_set_item_type_id(int item_id);
 
+/* ---- u281: clúster equip-group + equiplimitvalue --------------------- */
+
+/* checkEquipGroupTypeItem @0x5d0c0 (§2.1): 1 si mano derecha (+0x13e)
+ * o izquierda (+0x1a8) de equip_inven (0x11e872, 8x0x6a) tiene un item
+ * con (s8)ITEM_DATA[id*9] == type. */
+int inven_check_equip_group_type_item(const unsigned char *equip_inven,
+                                      int type);
+
+/* checkRighthandEquipGroupTypeItem @0x5d114 (§2.2): solo mano derecha. */
+int inven_check_righthand_equip_group_type_item(
+    const unsigned char *equip_inven, int type);
+
+/* checkLefthandEquipGroupTypeItem @0x5d144 (§2.3): solo mano izquierda. */
+int inven_check_lefthand_equip_group_type_item(
+    const unsigned char *equip_inven, int type);
+
+/* getEquipGroupItemId @0x64cec (§2.4; CORRECCIONES binarias u281:
+ * count == 0 -> -1, y group < 0 es comodin en la pasada 2). Item
+ * equipable aleatorio del grupo (group, sub) via getRandom; -1 si no
+ * hay. Llama a rng_get. */
+int inven_get_equip_group_item_id(int group, int sub);
+
+/* equiplimitvalue @0x66afc (§3.5): kind < 0 -> 0; kind <= 0x63 ->
+ * (s16)ITEM_OPTION_DATA[id*0x1a+2]; kind >= 100 -> req escalado
+ * ((kind-1)*4/3 + 0xa, o ((...)+0xa)/3+1 si (s8)ITEM_DATA[id*9] == 9). */
+int inven_equip_limit_value(int item_id, int kind);
+
 #endif

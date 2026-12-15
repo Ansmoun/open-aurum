@@ -2468,3 +2468,132 @@ int inven_get_set_item_type_id(int item_id)
     }
     return 0;                           /* movs r3,#0 @0x63a32 */
 }
+
+/* ---- Clúster equip-group + equiplimitvalue (u281) --------------------- */
+
+/* checkEquipGroupTypeItem @ELF 0x5d0c0..0x5d108 (Thumb, verificado con
+ * capstone; contract_inventario §2.1, u172). equip_inven = 0x11e872
+ * (GOT 0x795c0), 8 records de 0x6a; mano derecha = +0x13e, izquierda =
+ * +0x1a8. rh = (s16)[+0x13e] (ldrsh @0x5d0ce); rh >= 0 y
+ * (s8)ITEM_DATA[9*rh] == type -> 1 (@0x5d0e4-8). Si no: lh =
+ * (s16)[+0x1a8] (ldrh @0x5d0d4 + lsls/asrs #16 @0x5d0ea-ee); lh < 0 ->
+ * 0; si no (s8)ITEM_DATA[9*lh] == type (rsbs/adcs @0x5d100-2). */
+int inven_check_equip_group_type_item(const unsigned char *equip_inven,
+                                      int type)
+{
+    int rh = (short)(equip_inven[0x13e] | (equip_inven[0x13f] << 8));
+    int lh;
+
+    if (rh >= 0 &&
+        (signed char)ITEM_DATA[rh * 9] == (signed char)type)
+        return 1;                       /* movs r1,#1 @0x5d0e4 */
+    lh = (short)(equip_inven[0x1a8] | (equip_inven[0x1a9] << 8));
+    if (lh < 0)                         /* cmp/blt @0x5d0f0-2 */
+        return 0;
+    return (signed char)ITEM_DATA[lh * 9] == (signed char)type;
+}
+
+/* checkRighthandEquipGroupTypeItem @ELF 0x5d114..0x5d13c (Thumb,
+ * verificado con capstone; §2.2). rh = (s16)[+0x13e] (ldrsh @0x5d11e);
+ * rh < 0 -> 0; si no (s8)ITEM_DATA[9*rh] == type (rsbs/adcs
+ * @0x5d134-6). */
+int inven_check_righthand_equip_group_type_item(
+    const unsigned char *equip_inven, int type)
+{
+    int rh = (short)(equip_inven[0x13e] | (equip_inven[0x13f] << 8));
+
+    if (rh < 0)                         /* cmp/blt @0x5d122-4 */
+        return 0;
+    return (signed char)ITEM_DATA[rh * 9] == (signed char)type;
+}
+
+/* checkLefthandEquipGroupTypeItem @ELF 0x5d144..0x5d16c (Thumb,
+ * verificado con capstone; §2.3). lh = (s16)[+0x1a8] (ldrsh @0x5d14e);
+ * misma lógica que §2.2. */
+int inven_check_lefthand_equip_group_type_item(
+    const unsigned char *equip_inven, int type)
+{
+    int lh = (short)(equip_inven[0x1a8] | (equip_inven[0x1a9] << 8));
+
+    if (lh < 0)                         /* cmp/blt @0x5d152-4 */
+        return 0;
+    return (signed char)ITEM_DATA[lh * 9] == (signed char)type;
+}
+
+/* getEquipGroupItemId @ELF 0x64cec..0x64d90 (Thumb, verificado con
+ * capstone; contract_inventario §2.4, u172, CON 2 CORRECCIONES
+ * binarias: (a) count == 0 -> return -1 (0xffff, beq @0x64d2e ->
+ * 0x64d88 ldr 0xffff), no 0 como dice el contrato; (b) en la pasada 2,
+ * group < 0 es comodín (cmp r7,#0 / blt @0x64d4e-50 salta la
+ * comparación de grupo). Pasada 1 (stride 9 hasta ITEM_DATA+0x1e84):
+ * cuenta (u32) los items con checkEquipItem(item[0]) != 0 (ldrsb +
+ * bl 0x63b3c @0x64d04-6), (s8)item[1] == group y (s8)item[2] == sub.
+ * pick = getRandom(count) + 1 (bl 0x6baf4 @0x64d36). Pasada 2 (índice
+ * u16 r5, while r5 != 0x364): mismo match (con grupo comodín si
+ * group < 0); el pick-ésimo match devuelve su índice (s16). Agotado ->
+ * 0xffff (-1). */
+int inven_get_equip_group_item_id(int group, int sub)
+{
+    int count = 0, pick, i;
+
+    for (i = 0; i < 868; i++) {         /* r5 stride 9 hasta +0x1e84 */
+        const unsigned char *rec = ITEM_DATA + i * 9;
+
+        if (item_check_equip((unsigned char)(signed char)rec[0]) == 0)
+            continue;                   /* beq @0x64d0c */
+        if ((signed char)rec[1] != (signed char)group)
+            continue;                   /* cmp/bne @0x64d12-4 */
+        if ((signed char)rec[2] != (signed char)sub)
+            continue;                   /* cmp/bne @0x64d1c-e */
+        count = (unsigned short)(count + 1);    /* lsls/lsrs #16 */
+    }
+    if (count == 0)
+        return -1;                      /* beq 0x64d88 -> 0xffff */
+    pick = rng_get(count) + 1;          /* bl 0x6baf4 + adds #1 */
+    count = 0;
+    for (i = 0; i != 0x364; i++) {      /* r5 u16, cmp 0xd9<<2 @0x64d84 */
+        const unsigned char *rec = ITEM_DATA + i * 9;
+
+        if (item_check_equip((unsigned char)(signed char)rec[0]) == 0)
+            continue;
+        if (group >= 0 &&
+            (signed char)rec[1] != (signed char)group)
+            continue;                   /* comodín group < 0 */
+        if ((signed char)rec[2] != (signed char)sub)
+            continue;
+        count = (unsigned short)(count + 1);
+        if ((short)count == pick)
+            return (short)i;            /* beq @0x64d72 -> return r5 */
+    }
+    return -1;                          /* 0xffff @0x64d88 */
+}
+
+/* equiplimitvalue @ELF 0x66afc..0x66b50 (Thumb, verificado con
+ * capstone; contract_inventario §3.5, u173). kind < 0 -> 0; kind <=
+ * 0x63 -> (s16)(u16)ITEM_OPTION_DATA[id*0x1a + 2] (ldrh [r3,#2]
+ * @0x66b14 + lsls/lsrs/asrs #0x10 @0x66b46-c); kind >= 100: req =
+ * (s8)ITEM_DATA[id*9] (ldrsb @0x66b24); base = (kind-1)*4/3 (idiv
+ * @0x66b2e); req == 9 -> base = (base + 0xa)/3 + 1 (idiv @0x66b40,
+ * el +0xa va ANTES del /3); si no base += 0xa. Return (s16)(u16)base. */
+int inven_equip_limit_value(int item_id, int kind)
+{
+    int r;
+
+    if (kind < 0)                       /* cmp/blt @0x66b00-2 */
+        return 0;
+    if (kind <= 0x63) {                 /* cmp/bgt @0x66b04-6 */
+        r = ITEM_OPTION_DATA[item_id * 0x1a + 2] |
+            (ITEM_OPTION_DATA[item_id * 0x1a + 3] << 8);
+        return (short)r;
+    }
+    {
+        int req = (signed char)ITEM_DATA[item_id * 9];
+        int base = 4 * (kind - 1) / 3;  /* lsls #2 + idiv 3 */
+
+        if (req == 9)                   /* cmp/beq @0x66b2a-c */
+            r = (base + 0xa) / 3 + 1;
+        else
+            r = base + 0xa;
+        return (short)(r & 0xffff);
+    }
+}

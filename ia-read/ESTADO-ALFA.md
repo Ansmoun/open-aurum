@@ -4,6 +4,20 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u273 (2026-12-15, sesion 3) — 0 FALTANTES
+
+gameMenuPaint 0x420b8 (0x142c B) ENTENDIDO 1:1 -> contract_ingamemenu
+**§18**. Dispatcher del menú in-game: getPopupType -> r4, estado =
+(s8)*(u8*)0x10ea41 (slot GOT 0x793d4, base 0x79eb4), tabla u16 de 38
+casos @0x420da (ya decodificada por BRAVO en fase0_gamemenupaint_jt.md
+— verificada insn-a-insn); salida común 0x4349c = `add sp,#0x14; pop
+{r4-r7,pc}` (RETURN PURO: cada bl 0x4349c en los bloques = return del
+dispatcher); estructura por bloque: draw -> input solo si r4==0 (sin
+popup) -> salir; ruta popup = drawBasePopup + salir. Casos RED
+11-19/33 OMITIDOS (decisión Ansmoun). Todas las llamadas ya trazadas
+en sus contratos. **FALTANTES 1->0: inventario SUBSISTEMAS al día**
+(TOTAL col3 = 0). Docs-only.
+
 ## u272 (2026-12-15, sesion 3)
 
 drawCrystalEqupInvenQuestionPopup 0x28078 (296 B) ENTENDIDO 1:1

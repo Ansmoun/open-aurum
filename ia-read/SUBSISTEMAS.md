@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1492** | **622** | **1** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **0** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1016,7 +1016,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x28e3c | 0x38e3c | `drawOddyArtsLogo` | PORTADA | boot.c |
 | 0x2a4e8 | 0x3a4e8 | `drawPublishLogo` | PORTADA | boot.c |
 | 0x5923c | 0x6923c | `freeMyBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x420b8 | 0x520b8 | `gameMenuPaint` | FALTANTE | — |
+| 0x420b8 | 0x520b8 | `gameMenuPaint` | ENTENDIDO | contract_ingamemenu §18 (u273: dispatcher 0x142c B verificado insn-a-insn contra docs/fase0_gamemenupaint_jt.md — getPopupType r4 + estado (s8)*0x10ea41 (GOT 0x793d4), tabla u16 38 casos @0x420da, salida común 0x4349c = add sp+pop (return puro); cada bloque draw + touch/key gated r4==0 + drawBasePopup en ruta popup; casos RED 11-19/33 OMITIDOS; todas las llamadas ya trazadas/porteadas en sus contratos) | — |
 | 0x28db4 | 0x38db4 | `handleLogo` | PORTADA | boot.c, boot.h |
 
 ### AUDIO/VIBRACION — 25 funciones (portadas 11, faltantes 0, entendidas sin port 14)

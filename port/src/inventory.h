@@ -1,3 +1,5 @@
+#include <stdint.h>
+
 /* Subsistema de inventario principal (main/stuff/card).
  *
  * Globals .bss del ELF (cero-init; los max-size quedan en 0 hasta que corra
@@ -345,5 +347,142 @@ int inven_item_use_first_idx(const unsigned char *arr, int count, int id);
 int inven_get_food_group_item_id(const unsigned char *map_data,
                                  const short *cur_map,
                                  const unsigned char *db);
+
+/* ---- u143: useItem @ELF 0x63150..0x635b2 ---------------------------- */
+
+/* Entorno de inven_use_item: globals del juego (punteros inyectables
+ * para el golden, replican los GOT del asm) + hooks a sistemas externos
+ * (patron ingamemenu.h/shop.h). Los contadores son registro para el
+ * golden; el hook externo, si esta instalado, sigue siendo el efecto
+ * real. Los punteros de globals se desreferencian sin check (el asm
+ * tampoco lo hace). */
+typedef struct InvenUseItemEnv {
+    /* globals leidas */
+    uint8_t *sort_idx_10ea51;     /* *(GOT 0x796cc) = 0x10ea51: leido como
+                                   * (s8) en slot<0 y getItemInvenType==0
+                                   * (ldrsb @0x63184); T18 escribe
+                                   * (u8)idx_use (strb @0x6352a) */
+    const uint8_t *select_pocket; /* *(GOT 0x796ec) = 0x10ea50: (u8) en
+                                   * slot<0 y tipo!=0 (ldrb @0x6319a) */
+    const short *use_tab;         /* *(GOT 0x79d70) = 0xe7ab2: records de
+                                   * 8 bytes, min (s16) @+4 / max (s16)
+                                   * @+6 del record idx (ldrsh
+                                   * @0x631b8/bc); NULL ->
+                                   * INVEN_USE_ITEM_TAB */
+    uint8_t *my_skill;            /* *(GOT 0x795ec) = 0x11c37f: byte +0x4d
+                                   * (s8) del bonus pasivo (ldr @0x631ce);
+                                   * T14 recorre 0x62 bytes (loop
+                                   * @0x63452-62) */
+    const uint8_t *add_skill;     /* *(GOT 0x797ec) = 0x11c31d: byte +0x4d
+                                   * (ldrb @0x631e2) */
+    const uint8_t *passive_detail;/* *(GOT 0x797f8) = 0xdd0ee: filas de 5
+                                   * bytes (+1 mul u8, +2 add u8), indice
+                                   * getPassiveSkillDetailDataIndex(0x4d)
+                                   * * 5 (lsls #2 + adds @0x631ec-ee) */
+    int (*get_passive_skill_detail_index)(int id);
+                                  /* getPassiveSkillDetailDataIndex
+                                   * @0x569e0 (bl @0x631e6, r0 = 0x4d;
+                                   * PORTADA en blade.c con su propia
+                                   * tabla; hook aqui) */
+    /* tipo 5 (volver al pueblo) @0x63324 */
+    uint16_t *t5_106986;          /* *(GOT 0x79580) = 0x106986: = current
+                                   * field map (strh @0x63332) */
+    uint16_t *t5_106984;          /* *(GOT 0x79584) = 0x106984: = lider
+                                   * [0x92] viejo (strh @0x63346) */
+    uint16_t *t5_106982;          /* *(GOT 0x79588) = 0x106982: = lider
+                                   * [0x94] viejo (strh @0x6334e) */
+    uint8_t *t5_106980;           /* *(GOT 0x7957c) = 0x106980: gate byte
+                                   * id 0x30 = 1 (strb @0x63356) */
+    const void *const *t5_leader_ptr;
+                                  /* *(GOT 0x79318) = 0x11181c: ptr a la
+                                   * unit lider (ldr r3,[r4] @0x6333c;
+                                   * slot que contiene el ptr) */
+    uint16_t *t5_next_map;        /* *(GOT 0x79328) = 0x110efc
+                                   * (nextFieldMap) = 0 (strh @0x6335c) */
+    const uint16_t *t5_cur_map;   /* *(GOT 0x79324) = 0x110efe
+                                   * (currentFieldMap, ldrh @0x63330) */
+    /* tipo 6 @0x6337e / tipo 18 @0x6350a */
+    uint8_t *t6_10e9d1;           /* *(GOT 0x79558) = 0x10e9d1: byte de
+                                   * estado, 5 en T6 (strb @0x63386) y 0
+                                   * en T18 (strb @0x63514) */
+    const uint16_t *const *t6_rec_ptr;
+                                  /* *(GOT 0x79624) = 0x10ea58: ptr al
+                                   * record inven actual (ldr r2,[r2]
+                                   * @0x6339c; slot que contiene el
+                                   * ptr al record) */
+    uint32_t *t6_used_id;         /* *(GOT 0x7985c) = 0x10e9cc: = (s32)
+                                   * (s16)*record (ldrsh @0x633a0 + str
+                                   * @0x633a2) */
+    /* tipo 13 (pergamino de warp) @0x633a6 */
+    const uint8_t *t13_lvl;       /* *(GOT 0x794a4) = 0x11c5a1: byte (s8)
+                                   * selector del record x0xc (ldrb
+                                   * @0x633b2) */
+    const uint16_t *t13_tab;      /* *(GOT 0x79a9c) = 0x100460: records de
+                                   * 6 u16, usa +0..+6 (ldrh
+                                   * @0x633bc-0x633c8) */
+    uint16_t *t13_m1;             /* *(GOT 0x79708) = 0x11c59c */
+    uint16_t *t13_m2;             /* *(GOT 0x79710) = 0x11c596 */
+    uint16_t *t13_m3;             /* *(GOT 0x79718) = 0x11c590 */
+    uint16_t *t13_m4;             /* *(GOT 0x79720) = 0x11c58a */
+    /* tipo 14 @0x63448 */
+    uint8_t *t14_tab;             /* *(GOT 0x795c4) = 0x10ff9e (.bss): 8
+                                   * records de 0xa (end = base+0x50
+                                   * @0x63476); byte==3 -> {0,-1,0}
+                                   * (@0x6347c-84) */
+    /* tipo 15 @0x634f8 / tipo 20 @0x634fc (cola compartida @0x634fe) */
+    uint8_t *t15_ctr;             /* *(GOT 0x792f8) = 0x123b48: += 0x10
+                                   * (ldrb/adds/strb @0x63500-4) */
+    uint8_t *t20_ctr;             /* *(GOT 0x79828) = 0x11ebc2 (stash):
+                                   * += 0x10 */
+    /* hooks de efecto */
+    void (*set_game_play_status)(int status);
+                                  /* setGamePlayStatus @0x22850 (bl
+                                   * @0x63372: 2 en T5; @0x63388/@0x63516:
+                                   * 4 en T6/T18) */
+    void (*set_game_status_game_playing)(void);
+                                  /* setGameStatusGamePlaying @0x4a8c4
+                                   * (bl @0x63378, r0 = 0, solo T5) */
+    void (*change_in_game_menu)(int state, int init);
+                                  /* changeInGameMenu @0x2cbb0 (bl
+                                   * @0x63390/@0x6351e: 0x16, 1) */
+    void (*reset_my_stat)(const void *unit);
+                                  /* resetMyStat @0x5d174 (bl
+                                   * @0x6348e, r0 = unit; T13/T14) */
+    const char *(*get_localized_string)(const char *key);
+                                  /* getLocalizedString @0x1cc74 (bl
+                                   * @0x63552/@0x6355c; patron shop.h) */
+    void (*set_popup_info)(int a, int b, const char *str,
+                           int c, int d, int e);
+                                  /* setPopupInfo @0x2b334 (bl @0x6357a;
+                                   * a=0, b=-1 (rsbs @0x6356e), c=0xfff9d7
+                                   * (literal @0x635b0), d=sp[0]=-1,
+                                   * e=sp[4]=1) */
+    /* registro para golden */
+    int gps_count, last_gps;
+    int gsgp_count;
+    int cigm_count, last_cigm_state, last_cigm_init;
+    int rms_count;
+    const void *last_rms_unit;
+    int popup_count;
+    int popup_a, popup_b, popup_c, popup_d, popup_e;
+    uintptr_t popup_str;
+} InvenUseItemEnv;
+
+/* Strings rodata del popup (pc-rel verificadas): base de nombres
+ * "KEY_STR_753" (0xf69ad + id*0x2d, muls @0x6354a + adds @0x63550),
+ * "KEY_STR_1962" @0x773d6 y formato "%s %s" @0x75d7e. */
+#define INVEN_USE_STR_BASE 0xf69ad
+#define INVEN_USE_STR_1962 0x773d6
+
+/* useItem @ELF 0x63150..0x635b2 (u143): usa el item id sobre la unit
+ * (arg2; campos s32 +0x1c/+0x20 y +0x24/+0x28 cur/max, word +0xc0 y
+ * acumulador s32 +0xc4) con slot (arg3; <0 -> idx por seleccion). El
+ * switch del type (u8 de la tabla use-item, u114) aplica el efecto;
+ * tipos sin caso (7-12/16/17/19) y > 0x14 no hacen nada. Tras el caso
+ * (salvo 6 y 18, que retornan 1 sin consumir) remueve 1 del slot de uso
+ * (inven_remove_item_use_idx(id, 1, (s8)idx_use), bl @0x6353c) y si el
+ * caso marco r6 != 0 (13/14/15/20) muestra el popup con el nombre del
+ * item. Return 0 si id < 0, 1 en otro caso. */
+int inven_use_item(int id, void *unit, int slot, InvenUseItemEnv *env);
 
 #endif

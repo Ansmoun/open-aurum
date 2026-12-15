@@ -5,6 +5,8 @@
 #include <string.h>          /* memcpy blx 0x1ad04 @0x62efa (u110) */
 #include <stdlib.h>          /* malloc blx 0x1acb0 / free bl 0x6bfc4 (u137) */
 #include "rng.h"             /* getRandom 0x6baf4 (bl @0x63abe, u142) */
+#include <stdio.h>           /* sprintf blx 0x1ad34 @0x6356a (u143) */
+#include <stddef.h>          /* ptrdiff_t (base de nombres + id*0x2d, u143) */
 
 unsigned char inven_main_max_size;      /* 0x123b48 */
 unsigned char inven_main_cur_size;      /* 0x123b49 */
@@ -980,17 +982,23 @@ void inven_reset_slot_sum_item_id(int id)
  * (u114) -------------------------------------------------------- */
 
 /* Tabla use-item @0xe7ab2 (.data, leida del binario con PT_LOAD; 34
- * records de 8 bytes: +0 id (s16), +2 type (u8); el resto del record
- * (params +4/+6 s16) lo consumen otros lectores de la misma tabla,
- * NO estas dos funciones). Ambas comparten el GOT 0x79d70: en
- * 0x630f8 r3 = 0x63102 + W 0x16c6e @0x63120 = 0x79d70; en 0x63124 r2
- * = 0x6312e + W 0x16c42 @0x6314c = 0x79d70. */
-static const short INVEN_USE_ITEM_TAB[34][2] = {
-    {768,0}, {769,0}, {770,0}, {771,2}, {772,2}, {773,2}, {774,4}, {775,4},
-    {776,4}, {777,5}, {778,6}, {779,6}, {780,6}, {781,6}, {782,6}, {783,6},
-    {786,12}, {788,11}, {789,10}, {790,7}, {791,8}, {792,9}, {793,15}, {794,20},
-    {795,16}, {796,17}, {797,13}, {798,14}, {799,18}, {800,19}, {801,19},
-    {802,19}, {803,19}, {804,19},
+ * records de 8 bytes: +0 id (s16), +2 type (u8), +4 min (s16), +6 max
+ * (s16). u114 volcó {id, type}; u143 (useItem) consume además min/max
+ * del record idx: r7 = min + getRandom(max - min) @0x631b8-c8). Ambas
+ * lectoras comparten el GOT 0x79d70: en 0x630f8 r3 = 0x63102 + W 0x16c6e
+ * @0x63120 = 0x79d70; en 0x63124 r2 = 0x6312e + W 0x16c42 @0x6314c =
+ * 0x79d70; en useItem r3 = 0x631b0 + W 0xfffffebc @0x631ac-b2 (GOT base
+ * 0x79eb4) = 0x79d70. */
+static const short INVEN_USE_ITEM_TAB[34][4] = {
+    {768,0,400,400}, {769,0,1000,1000}, {770,0,2000,2000}, {771,2,200,200},
+    {772,2,400,400}, {773,2,1000,1000}, {774,4,20,20}, {775,4,45,45},
+    {776,4,70,70}, {777,5,-1,0}, {778,6,-1,0}, {779,6,-1,0},
+    {780,6,-1,0}, {781,6,-1,0}, {782,6,-1,0}, {783,6,-1,0},
+    {786,12,-1,0}, {788,11,-1,0}, {789,10,-1,0}, {790,7,-1,0},
+    {791,8,-1,0}, {792,9,-1,0}, {793,15,-1,0}, {794,20,-1,0},
+    {795,16,-1,0}, {796,17,-1,0}, {797,13,-1,0}, {798,14,-1,0},
+    {799,18,-1,0}, {800,19,-1,0}, {801,19,-1,0}, {802,19,-1,0},
+    {803,19,-1,0}, {804,19,-1,0},
 };
 
 /* getItemUseDataType @ELF 0x630f8..0x63122 (Thumb, verificado con
@@ -1715,4 +1723,569 @@ check2:
                                              * @0x63b1c-e */
     return -1;                              /* 0x63b20: literal 0xffff
                                              * @0x63b38 */
+}
+
+/* ---- useItem @0x63150..0x635b2 (u143) -------------------------------- */
+
+/* useItem @ELF 0x63150..0x635b2 (Thumb, verificado con capstone; port
+ * u143; SUBSISTEMAS lo marcaba FALTANTE y era el caller pendiente de las
+ * tablas u114). push {r4-r7,lr}; r5 = GOT base 0x79eb4 (ldr [pc,#0x340]
+ * @0x63152 -> W 0x16d58 @0x63494 + add r5,pc @0x63158, pc = 0x6315c).
+ * Canary via *(GOT 0x792f4) (str @0x6315a-0x63168, cmp/blx __stack_chk_fail
+ * @0x63580-8a): artefacto del host, omitido como en el resto del port.
+ *   - r6 = arg3 slot (adds @0x6315e); r4 = arg2 unit (adds @0x63164);
+ *     r7 = 0 (return value). id (arg1) < 0 (cmp/bge @0x6316a-e) ->
+ *     return 0 (b 0x6357e con r7 = 0).
+ *   - idx_use ([sp,0x14] = r7 en la cola) = slot (str @0x63174). it =
+ *     getItemInvenType(id) bl 0x62930 @0x63170 (r0 = id). it == 0
+ *     (cmp r0,r7; bne @0x63176-8) y slot < 0 (cmp/bge @0x6317a-c) ->
+ *     idx_use = (s8)getSortIndex((s8)*sort_idx_10ea51) (movs r0,#0 +
+ *     ldrsb @0x63180-4, *(GOT 0x796cc) = 0x10ea51; bl 0x630d4 @0x63186;
+ *     lsls/asrs #0x18 @0x6318a-c). it != 0 y slot < 0 (cmp r6,#0; bge
+ *     @0x63192-4) -> idx_use = (u8)*select_pocket (ldrb @0x6319a,
+ *     *(GOT 0x796ec) = 0x10ea50).
+ *   - idx = getItemUseDataIdx(id) bl 0x63124 @0x631a0 (u114); type =
+ *     getItemUseDataType(id) bl 0x630f8 @0x631a8 (u114) -> [sp,0x10].
+ *   - rec = *(GOT 0x79d70) = 0xe7ab2 + idx*8 (ldr [pc,#0x2f4] @0x631ac
+ *     -> W 0xfffffebc @0x634a4; ldr @0x631b2; lsls #3 @0x631b0 + adds
+ *     @0x631b4). r7 = (s16)rec[+4] + getRandom((s16)rec[+6] - (s16)
+ *     rec[+4]) (ldrsh [r3,#4] @0x631b8, ldrsh [r3,#6] @0x631bc, subs
+ *     @0x631be, bl 0x6baf4 @0x631c0, adds r7,r6,r0 @0x631c6; rng_get
+ *     retorna 0 si n <= 0 y n.aleatorio % n si n > 0).
+ *   - bonus pasivo (r6): base = (s8)my_skill[0x4d] (ldr r1 = *(GOT
+ *     0x795ec) = 0x11c37f @0x631ca; adds r3,#0x4d @0x631ce; ldrb
+ *     @0x631d0; lsls r2 = (s8)base @0x631d4). Si base > 0 (cmp r2,r6;
+ *     ble 0x63204 @0x631d6-8): sum = (u8)(add_skill[0x4d] + base)
+ *     (ldr r2 = *(GOT 0x797ec) = 0x11c31d @0x631dc-e2; adds r6,r6,r3
+ *     @0x631e4; el truncado (u8) ocurre DESPUES del bl, en @0x631f2-4);
+ *     pi = getPassiveSkillDetailDataIndex(0x4d) bl 0x569e0 @0x631e6
+ *     (movs r0,#0x4d @0x631dc); fila = *(GOT 0x797f8) = 0xdd0ee + pi*5
+ *     (lsls r2,r0,#2 + adds r0,r2,r0 @0x631ec-ee + adds @0x631f6);
+ *     bonus = (u8)(fila[1] * sum + fila[2]) (ldrb/muls @0x631f8-fa +
+ *     ldrb/adds @0x631fc-fe + lsls/lsrs @0x63200-2). base <= 0 ->
+ *     bonus = 0 (r6 = 0 @0x631c8).
+ *   - Switch type ([sp,0x10], u8): type > 0x14 (cmp #0x14; bhi
+ *     0x63530 @0x63206-a) -> default; si no bl 0x6e9a4
+ *     (__gnu_thumb1_case_uhi) @0x6320e, tabla u16 INLINE en 0x63212
+ *     (lr tras el bl = 0x63212; destino = 0x63212 + (s16)tabla[type]*2):
+ *     0->0x6323c, 1->0x6325e, 2->0x63290, 3->0x632aa, 4->0x632c2,
+ *     5->0x63324, 6->0x6337e, 13->0x633a6, 14->0x63448, 15->0x634f8,
+ *     18->0x6350a, 20->0x634fc; 7-12/16/17/19 -> 0x63530 (entry
+ *     0x018f = default). Los casos 1 y 3 existen en el switch pero
+ *     NINGUN item real de la tabla los alcanza (type 1 y 3 ausentes),
+ *     igual que en el binario.
+ *
+ * Casos sobre la unit (r4; campos s32 +0x1c/+0x20 y +0x24/+0x28 =
+ * cur/max, word +0xc0, acumulador s32 +0xc4; r6 = flag popup):
+ *   T0 @0x6323c: r0 = r7 * (s8)bonus (lsls/asrs + muls @0x6323c-40);
+ *     r0 /= 100 (movs r1,#0x64 + blx 0x6e9b8 __divsi3 @0x63242-4);
+ *     r7 += r0 (adds @0x6324a) + cur[0x1c] (ldr @0x63248 + adds
+ *     @0x6324e); [0x1c] = r7 (str @0x63252); r6 = 0 (movs @0x6324c);
+ *     r7 > max[0x20] (ldr @0x63250 + cmp/bgt @0x63254-a) -> [0x1c] =
+ *     max (str @0x6325a).
+ *   T1 @0x6325e (sin item real): a = max[0x20] * r7 / 100 (ldr @0x6325e
+ *     + adds r0,r7 + muls r0,r3,r0 @0x63262-4 + idiv @0x63268); r7 = a
+ *     (adds @0x6326c); r0 = (s8)bonus * r7 / 100 (@0x6326e-76); r7 +=
+ *     r0 + cur[0x1c] (@0x6327e-80); [0x1c] = r7 (str @0x63282); r6 = 0
+ *     (@0x63284); r7 > max (cmp r7,r1 con r1 = [sp,0x10] = max guardado
+ *     @0x63266; bgt @0x63286-c) -> [0x1c] = max.
+ *   T2 @0x63290: r0 = (s8)bonus * r7 / 100 (@0x63290-98); r7 += r0 +
+ *     cur[0x24] (ldr @0x6329c + adds @0x6329e/a2); [0x24] = r7 (str
+ *     @0x632a4); r6 = 0 (@0x632a0); r7 > max[0x28] (ldr @0x632a6; via
+ *     0x6331a: cmp r7,r3; bgt 0x63320) -> [0x24] = max.
+ *   T3 @0x632aa (sin item real): a = max[0x28] * r7 / 100 (ldr @0x632aa
+ *     + muls @0x632b0 + idiv @0x632b4); r7 = a (@0x632b8); r0 = (s8)
+ *     bonus * r7 / 100 (@0x632ba-be; idiv via 0x63308-a); r7 += r0 +
+ *     cur[0x24] (@0x63310-14); [0x24] = r7 (str @0x63318); r6 = 0
+ *     (@0x63312); r7 > max (cmp con r3 = [sp,0x10] @0x63316/1a) ->
+ *     [0x24] = max (0x63320).
+ *   T4 @0x632c2: max1 = [0x20] (ldr @0x632c2); sb = (s8)bonus (lsls/asrs
+ *     @0x632c4-6); a = max1 * r7 / 100 (muls r0,r1,r0 @0x632cc + idiv
+ *     @0x632d0); b = sb * a / 100 (adds r0,r6 + muls r0,r2,r0 @0x632da-c
+ *     + idiv @0x632de); add = a + b (ldr r3,[sp,0x18] + adds r0,r3,r0
+ *     @0x632e2-e6); cur[0x1c] += add (ldr @0x632e8 + adds @0x632ea + str
+ *     @0x632ec); cur > max1 (cmp r3,r1; ble 0x632f4 @0x632ee-f2) ->
+ *     [0x1c] = max1; max2 = [0x28] (ldr @0x632f4); c = max2 * r7 / 100
+ *     (muls @0x632fa + idiv @0x632fe); r7 = c (adds @0x63302); d = sb *
+ *     r7 / 100 (@0x63304-a); r7 += d + cur[0x24] (@0x63310-14); [0x24]
+ *     = r7 (str @0x63318); r6 = 0 (@0x63312); r7 > max2 (0x6331a-22) ->
+ *     [0x24] = max2.
+ *   T5 @0x63324 (volver al pueblo): *(u16*)0x106986 = currentFieldMap
+ *     (ldr r2 = *(GOT 0x79324) = 0x110efe @0x6332a + ldrh/strh
+ *     @0x63330-2; r6 = 0 @0x63328); X = *(u32*)0x11181c (ldr r4 = *(GOT
+ *     0x79318) @0x63338 + ldr r3,[r4] @0x6333c); *(u16*)0x106984 = X[0x92]
+ *     (ldrh @0x63342 + strh @0x63346); *(u16*)0x106982 = X[0x94] (ldrh
+ *     @0x6334a + strh @0x6334e); *(u8*)0x106980 = 1 (gate byte id 0x30,
+ *     strb @0x63356); *(u16*)0x110efc = 0 (nextFieldMap, strh r6 @0x6335c);
+ *     X[0x92] = cOtP(0x19) (bl 0x60d04 @0x6335e + strh @0x63362; cOtP =
+ *     (s16)(t*18+9), precedentes drop.c) y X[0x94] = cOtP(0x1e) (bl
+ *     @0x63368 + strh @0x6336e); setGamePlayStatus(2) bl 0x22850
+ *     @0x63372; setGameStatusGamePlaying() bl 0x4a8c4 @0x63378 (r0 = 0);
+ *     -> post con r6 = 0.
+ *   T6 @0x6337e: *(u8*)0x10e9d1 = 5 (strb @0x63386; *(GOT 0x79558));
+ *     setGamePlayStatus(4) bl 0x22850 @0x63388; changeInGameMenu(0x16,1)
+ *     bl 0x2cbb0 @0x63390; *(u32*)0x10e9cc = (s32)(s16)*(u16*)(*(u32*)
+ *     0x10ea58) (ldr r2 = *(GOT 0x79624) @0x63398 + ldr r2,[r2]
+ *     @0x6339c + ldrsh [r2,r6] @0x633a0 + str r2,[r3] @0x633a2 con r3 =
+ *     *(GOT 0x7985c) = 0x10e9cc); -> b 0x6352c: r7 = 1 y return SIN
+ *     remover item ni popup.
+ *   T13 @0x633a6 (pergamino de warp): lvl = (s8)*t13_lvl (ldrb @0x633b2,
+ *     *(GOT 0x794a4) = 0x11c5a1); wr = 0x100460 + lvl*0xc (movs r1,#0xc
+ *     + muls @0x633aa-ba; *(GOT 0x79a9c) = 0x100460); w0..w3 = wr[0..3]
+ *     (ldrh [r3,r2] @0x633bc + [r3,#2]/#4/#6 @0x633c0-8 -> [sp,0x10/0x18/
+ *     0x20]); pos = *(u32*)(unit+0xc0) (ldr r2,[r6] @0x633da, r6 = unit);
+ *     pos += (s16)*m1 - (s16)w0 (ldr r1 = *(GOT 0x79708) = 0x11c59c
+ *     @0x633ce + ldrsh @0x633d2 + lsls/asrs w0 @0x633d4-6 + subs/adds
+ *     @0x633d8-dc) + (s16)*m2 - (s16)w1 (0x11c596: ldr @0x633de-e4 +
+ *     ldrsh @0x633ea + subs @0x633f2 + add ip @0x633f4) + (s16)*m3 -
+ *     (s16)w2 (0x11c590: ldr @0x633ee-f6 + ldrsh @0x633fa + subs
+ *     @0x63406-8) + (s16)*m4 - (s16)w3 (0x11c58a: ldr @0x6340c-e + ldrsh
+ *     @0x63418 + subs @0x63424); *(u32*)(unit+0xc0) = pos (str @0x6342a);
+ *     *m1 = w0 (strh @0x63410), *m2 = w1 (strh @0x63436), *m3 = w2 (strh
+ *     @0x63442), *m4 = w3 (strh @0x63444); resetMyStat(unit) bl 0x5d174
+ *     @0x6348e; -> r6 = 1 (via 0x63506).
+ *   T14 @0x63448: sum = *(u32*)(unit+0xc4) (ldr @0x6344c); loop k = 0..
+ *     0x61 (cmp r3,#0x62; bne @0x63460-2): old = (s8)my_skill[k] (ldrsb
+ *     @0x63458, r1 = [sp,0x18] = 0x11c37f guardado @0x631d2); my_skill[k]
+ *     = (u8)k (strb r0 @0x6345c); sum += old (adds @0x6345e);
+ *     *(u32*)(unit+0xc4) = sum (str @0x63468); loop p = 0x10ff9e ..
+ *     +0x50 paso 0xa (ldr r3 = *(GOT 0x795c4) @0x6346a-70 + adds
+ *     r0,#0x50 @0x63476 + cmp/bne @0x63488-a; 8 records): (s8)*p == 3
+ *     (ldrsb @0x6347a + cmp #3 @0x6347c) -> *p = 0 (strb @0x63480),
+ *     *(u16*)(p+2) = 0xffff (rsbs r1,#1 @0x63472 + strh @0x63482),
+ *     *(u16*)(p+6) = 0 (strh @0x63484); resetMyStat(unit); -> r6 = 1.
+ *   T15 @0x634f8 / T20 @0x634fc (cola compartida @0x634fe): ctr = *(GOT
+ *     0x792f8) = 0x123b48 (T15) / *(GOT 0x79828) = 0x11ebc2 (T20); *ctr
+ *     += 0x10 (ldrb @0x63500 + adds @0x63502 + strb @0x63504); r6 = 1
+ *     (movs @0x63506); -> post.
+ *   T18 @0x6350a: *(u8*)0x10e9d1 = 0 (strb @0x63514); setGamePlayStatus(4)
+ *     bl 0x22850 @0x63516; changeInGameMenu(0x16,1) bl 0x2cbb0 @0x6351e;
+ *     *(u8*)0x10ea51 = (u8)idx_use (ldrb [r1(0x14),r7(sp)] @0x63526 + strb
+ *     @0x6352a); -> b 0x6352c: r7 = 1 y return SIN remover item ni popup.
+ *   default (7-12/16/17/19 y > 0x14) @0x63530: r6 = 0; -> post.
+ *
+ * Post (0x63532, salvo T6/T18): inven_remove_item_use_idx(id, 1,
+ * (s8)idx_use) bl 0x62f88 @0x6353c (ldr r7 = [sp,0x14] @0x63532; ldr
+ * r0 = [sp,0x1c] @0x63534; movs r1,#1 @0x63536; lsls/asrs #0x18
+ * @0x63538-a); r7 = 1 (movs @0x63540). Si r6 != 0 (cmp/beq @0x63542-4;
+ * casos 13/14/15/20): popup con nombre del item: s1 =
+ * getLocalizedString(0xf69ad + id*0x2d) (ldr r6 = [sp,0x1c] @0x63546;
+ * movs r0,#0x2d + muls @0x6354a-c; ldr r3 = *(GOT 0x792fc) = 0xf69ad
+ * @0x6354e-0; bl 0x1cc74 @0x63552); s2 = getLocalizedString("KEY_STR_1962")
+ * (ldr r0 = W 0x13e78 + add r0,pc @0x63558-5a = 0x773d6; bl @0x6355c);
+ * sprintf(sp+0x34, "%s %s" @0x75d7e (ldr r1 = W 0x12814 + add r1,pc
+ * @0x63560-6), s1, s2) blx 0x1ad34 @0x6356a; setPopupInfo(0, -1, buf,
+ * 0xfff9d7, -1, 1) bl 0x2b334 @0x6357a (rsbs r1,r7,#0 @0x6356e con
+ * r7 = 1; movs r0,#0 @0x63570; r2 = sp+0x34 @0x63572; ldr r3 = W 0xfff9d7
+ * @0x63574 (literal @0x635b0); [sp] = -1 (str @0x63576); [sp,#4] = 1 (str
+ * @0x63578)). Return r7 (0 si id < 0; 1 en otro caso). */
+int inven_use_item(int id, void *unit, int slot, InvenUseItemEnv *env)
+{
+    unsigned char *u = (unsigned char *)unit;   /* r4 */
+    int idx_use;                                /* [sp,0x14] / r7 */
+    int r6 = 0;                                 /* flag popup */
+    int ret = 0;                                /* r7 */
+    const short *tab;
+    int idx, type, rmin, rmax, rnd, bonus;
+
+    if (id < 0)                                 /* cmp r0,r7; bge
+                                                 * @0x6316a-e */
+        return 0;                               /* b 0x6357e */
+
+    idx_use = slot;                             /* str r6,[sp,#0x14]
+                                                 * @0x63174 */
+    if (inven_get_item_inven_type(id) == 0) {   /* bl 0x62930 @0x63170;
+                                                 * cmp/bne @0x63176-8 */
+        if (slot < 0)                           /* cmp r6,r7; bge
+                                                 * @0x6317a-c */
+            idx_use = (signed char)question_get_sort_index(
+                (signed char)env->sort_idx_10ea51[0]);
+                                                /* movs r0,#0 + ldrsb
+                                                 * @0x63180-4 + bl 0x630d4
+                                                 * @0x63186 + lsls/asrs
+                                                 * #0x18 @0x6318a-c */
+    } else {
+        if (slot < 0)                           /* cmp r6,#0; bge
+                                                 * @0x63192-4 */
+            idx_use = env->select_pocket[0];    /* ldrb @0x6319a */
+    }
+
+    idx = inven_get_item_use_data_idx(id);      /* bl 0x63124 @0x631a0 */
+    type = inven_get_item_use_data_type(id);    /* bl 0x630f8 @0x631a8 */
+
+    tab = env->use_tab ? env->use_tab
+                       : (const short *)INVEN_USE_ITEM_TAB;
+                                                /* ldr r3 = *(GOT 0x79d70)
+                                                 * @0x631b2 */
+    rmin = tab[idx * 4 + 2];                    /* ldrsh [r3,#4] @0x631b8 */
+    rmax = tab[idx * 4 + 3];                    /* ldrsh [r3,#6] @0x631bc */
+    rnd = rng_get(rmax - rmin);                 /* subs @0x631be + bl
+                                                 * 0x6baf4 @0x631c0 */
+    ret = rmin + rnd;                           /* adds r7,r6,r0
+                                                 * @0x631c6 */
+
+    bonus = 0;                                  /* movs r6,#0 @0x631c8 */
+    {
+        int base = (signed char)env->my_skill[0x4d];
+                                                /* ldr r1 @0x631ca + adds
+                                                 * #0x4d @0x631ce + ldrb
+                                                 * @0x631d0 + lsls/asrs
+                                                 * @0x631d4 */
+        if (base > 0) {                         /* cmp r2,r6; ble
+                                                 * @0x631d6-8 */
+            int sum = env->add_skill[0x4d] + base;
+                                                /* ldr r2 @0x631dc-e2 +
+                                                 * adds r6,r6,r3 @0x631e4 */
+            int pi = env->get_passive_skill_detail_index(0x4d);
+                                                /* bl 0x569e0 @0x631e6 */
+            const uint8_t *row = env->passive_detail + pi * 5;
+                                                /* lsls #2 + adds @0x631ec-ee
+                                                 * + adds @0x631f6 */
+            bonus = (uint8_t)((unsigned)sum & 0xFFu);
+                                                /* lsls/lsrs #0x18
+                                                 * @0x631f2-4 (tras el bl) */
+            bonus = (uint8_t)((unsigned)row[1] * (unsigned)bonus +
+                              (unsigned)row[2]);
+                                                /* ldrb/muls @0x631f8-fa +
+                                                 * ldrb/adds @0x631fc-fe +
+                                                 * lsls/lsrs @0x63200-2 */
+        }
+    }
+
+    if (type > 0x14) {                          /* cmp #0x14; bhi
+                                                 * @0x63206-a */
+        r6 = 0;                                 /* 0x63530 */
+    } else {
+        switch (type) {                         /* case_uhi, tabla u16
+                                                 * inline @0x63212 */
+        case 0: {                               /* 0x6323c */
+            int addv = ret * (int)(signed char)bonus;
+                                                /* lsls/asrs r0 @0x6323c-e
+                                                 * + muls r0,r7,r0 @0x63240 */
+            addv /= 100;                        /* movs r1,#0x64 + blx
+                                                 * 0x6e9b8 @0x63242-4 */
+            ret += addv;                        /* adds r7,r7,r0
+                                                 * @0x6324a */
+            ret += *(int32_t *)(u + 0x1c);      /* ldr r3,[r4,#0x1c]
+                                                 * @0x63248 + adds @0x6324e */
+            *(int32_t *)(u + 0x1c) = (int32_t)ret;
+                                                /* str @0x63252 */
+            r6 = 0;                             /* movs r6,#0 @0x6324c */
+            if (ret > *(int32_t *)(u + 0x20))   /* ldr r3,[r4,#0x20]
+                                                 * @0x63250 + cmp/bgt
+                                                 * @0x63254-a */
+                *(int32_t *)(u + 0x1c) = *(int32_t *)(u + 0x20);
+                                                /* str @0x6325a */
+            break;
+        }
+        case 1: {                               /* 0x6325e (sin item
+                                                 * real) */
+            int max1 = *(int32_t *)(u + 0x20);  /* ldr r3,[r4,#0x20] */
+            int a = max1 * ret / 100;           /* adds r0,r7 + muls
+                                                 * r0,r3,r0 @0x63262-4 +
+                                                 * idiv @0x63268 */
+            int b;
+            ret = a;                            /* adds r7,r0,#0
+                                                 * @0x6326c */
+            b = (int)(signed char)bonus * ret / 100;
+                                                /* lsls/asrs + muls
+                                                 * @0x6326e-72 + idiv
+                                                 * @0x63276 */
+            ret += b;                           /* adds r7,r7,r0
+                                                 * @0x6327e */
+            ret += *(int32_t *)(u + 0x1c);      /* ldr r3,[r4,#0x1c]
+                                                 * @0x6327a + adds @0x63280 */
+            *(int32_t *)(u + 0x1c) = (int32_t)ret;
+                                                /* str @0x63282 */
+            r6 = 0;                             /* movs r6,#0 @0x63284 */
+            if (ret > max1)                     /* cmp r7,r1 ([sp,0x10] =
+                                                 * max1 guardado @0x63266);
+                                                 * bgt @0x63286-c */
+                *(int32_t *)(u + 0x1c) = max1;  /* str @0x6328c */
+            break;
+        }
+        case 2: {                               /* 0x63290 */
+            int addv = ret * (int)(signed char)bonus / 100;
+                                                /* lsls/asrs + muls
+                                                 * @0x63290-4 + idiv
+                                                 * @0x63298 */
+            int max2 = *(int32_t *)(u + 0x28);  /* ldr r3,[r4,#0x28]
+                                                 * @0x632a6 */
+            ret += addv;                        /* adds r7,r7,r0
+                                                 * @0x6329e */
+            ret += *(int32_t *)(u + 0x24);      /* ldr r3,[r4,#0x24]
+                                                 * @0x6329c + adds @0x632a2 */
+            *(int32_t *)(u + 0x24) = (int32_t)ret;
+                                                /* str @0x632a4 */
+            r6 = 0;                             /* movs r6,#0 @0x632a0 */
+            if (ret > max2)                     /* 0x6331a-0x63322 */
+                *(int32_t *)(u + 0x24) = max2;
+            break;
+        }
+        case 3: {                               /* 0x632aa (sin item
+                                                 * real) */
+            int max2 = *(int32_t *)(u + 0x28);  /* ldr r2,[r4,#0x28] */
+            int a = max2 * ret / 100;           /* muls r0,r2,r0 @0x632b0
+                                                 * + idiv @0x632b4 */
+            int b;
+            ret = a;                            /* adds r7,r0,#0
+                                                 * @0x632b8 */
+            b = (int)(signed char)bonus * ret / 100;
+                                                /* muls @0x632be + idiv via
+                                                 * 0x63308-a */
+            ret += b;                           /* adds r7,r7,r0
+                                                 * @0x63310 */
+            ret += *(int32_t *)(u + 0x24);      /* ldr r3,[r4,#0x24]
+                                                 * @0x6330e + adds @0x63314 */
+            *(int32_t *)(u + 0x24) = (int32_t)ret;
+                                                /* str @0x63318 */
+            r6 = 0;                             /* movs r6,#0 @0x63312 */
+            if (ret > max2)                     /* cmp r7,r3 ([sp,0x10] =
+                                                 * max2 guardado @0x632b2);
+                                                 * 0x6331a-22 */
+                *(int32_t *)(u + 0x24) = max2;
+            break;
+        }
+        case 4: {                               /* 0x632c2 */
+            int max1 = *(int32_t *)(u + 0x20);  /* ldr r1,[r4,#0x20] */
+            int sb = (int)(signed char)bonus;   /* lsls/asrs r6
+                                                 * @0x632c4-6 */
+            int a = max1 * ret / 100;           /* adds r0,r7 + muls
+                                                 * r0,r1,r0 @0x632cc + idiv
+                                                 * @0x632d0 */
+            int b = sb * a / 100;               /* adds r0,r6 + muls
+                                                 * r0,r2,r0 @0x632da-c +
+                                                 * idiv @0x632de */
+            int addv = a + b;                   /* ldr r3,[sp,#0x18] +
+                                                 * adds r0,r3,r0 @0x632e2-e6 */
+            int cur = *(int32_t *)(u + 0x1c);   /* ldr r3,[r4,#0x1c]
+                                                 * @0x632e8 */
+            int max2, c, cur2;
+            cur += addv;                        /* adds r3,r0,r3
+                                                 * @0x632ea */
+            *(int32_t *)(u + 0x1c) = (int32_t)cur;
+                                                /* str @0x632ec */
+            if (cur > max1)                     /* cmp r3,r1; ble
+                                                 * @0x632ee-f2 */
+                *(int32_t *)(u + 0x1c) = max1;  /* str @0x632f2 */
+            max2 = *(int32_t *)(u + 0x28);      /* ldr r2,[r4,#0x28]
+                                                 * @0x632f4 */
+            c = max2 * ret / 100;               /* adds r0,r7 + muls
+                                                 * r0,r2,r0 @0x632fa + idiv
+                                                 * @0x632fe */
+            ret = c;                            /* adds r7,r0,#0
+                                                 * @0x63302 */
+            ret += sb * ret / 100;              /* adds r0,r6 + muls
+                                                 * r0,r7,r0 @0x63304-6 +
+                                                 * idiv @0x6330a + adds
+                                                 * r7,r7,r0 @0x63310 */
+            cur2 = *(int32_t *)(u + 0x24);      /* ldr r3,[r4,#0x24]
+                                                 * @0x6330e */
+            ret += cur2;                        /* adds r7,r7,r3
+                                                 * @0x63314 */
+            *(int32_t *)(u + 0x24) = (int32_t)ret;
+                                                /* str @0x63318 */
+            r6 = 0;                             /* movs r6,#0 @0x63312 */
+            if (ret > max2)                     /* 0x6331a-22 */
+                *(int32_t *)(u + 0x24) = max2;
+            break;
+        }
+        case 5: {                               /* 0x63324 */
+            uintptr_t X;
+            *env->t5_106986 = *env->t5_cur_map;
+                                                /* ldr r2 = *(GOT 0x79324)
+                                                 * @0x6332a + ldrh/strh
+                                                 * @0x63330-2 */
+            X = (uintptr_t)*env->t5_leader_ptr; /* ldr r4 = *(GOT 0x79318)
+                                                 * @0x63338 + ldr r3,[r4]
+                                                 * @0x6333c */
+            *env->t5_106984 = *(const uint16_t *)(X + 0x92);
+                                                /* ldrh @0x63342 + strh
+                                                 * @0x63346 */
+            *env->t5_106982 = *(const uint16_t *)(X + 0x94);
+                                                /* ldrh @0x6334a + strh
+                                                 * @0x6334e */
+            *env->t5_106980 = 1;                /* strb @0x63356 */
+            *env->t5_next_map = 0;              /* strh r6 @0x6335c */
+            *(uint16_t *)(X + 0x92) =
+                (uint16_t)(int16_t)(0x19 * 18 + 9);
+                                                /* cOtP(0x19): bl 0x60d04
+                                                 * @0x6335e + strh @0x63362 */
+            *(uint16_t *)(X + 0x94) =
+                (uint16_t)(int16_t)(0x1e * 18 + 9);
+                                                /* cOtP(0x1e): bl @0x63368
+                                                 * + strh @0x6336e */
+            env->gps_count++;                   /* bl 0x22850 @0x63372 */
+            env->last_gps = 2;
+            if (env->set_game_play_status)
+                env->set_game_play_status(2);
+            env->gsgp_count++;                  /* bl 0x4a8c4 @0x63378 */
+            if (env->set_game_status_game_playing)
+                env->set_game_status_game_playing();
+            r6 = 0;
+            break;
+        }
+        case 6:                                 /* 0x6337e */
+            *env->t6_10e9d1 = 5;                /* strb @0x63386 */
+            env->gps_count++;                   /* bl 0x22850 @0x63388 */
+            env->last_gps = 4;
+            if (env->set_game_play_status)
+                env->set_game_play_status(4);
+            env->cigm_count++;                  /* bl 0x2cbb0 @0x63390 */
+            env->last_cigm_state = 0x16;
+            env->last_cigm_init = 1;
+            if (env->change_in_game_menu)
+                env->change_in_game_menu(0x16, 1);
+            {
+                const uint16_t *rp = *env->t6_rec_ptr;
+                *env->t6_used_id = (uint32_t)(int32_t)(int16_t)*rp;
+            }
+                                                /* ldr r2,[r2] @0x6339c +
+                                                 * ldrsh @0x633a0 + str
+                                                 * @0x633a2 */
+            return 1;                           /* b 0x6352c: movs r7,#1
+                                                 * @0x6352c + b 0x6357e */
+        case 13: {                              /* 0x633a6 */
+            int lvl = (int)(signed char)env->t13_lvl[0];
+                                                /* ldrb @0x633b2 + lsls/asrs
+                                                 * @0x633b6-8 */
+            const uint16_t *wr = env->t13_tab + (size_t)lvl * 6;
+                                                /* movs r1,#0xc + muls
+                                                 * @0x633aa-ba */
+            int w0 = wr[0], w1 = wr[1], w2 = wr[2], w3 = wr[3];
+                                                /* ldrh [r3,r2] @0x633bc +
+                                                 * [r3,#2]/#4/#6 @0x633c0-8 */
+            int32_t pos = *(int32_t *)(u + 0xc0);
+                                                /* ldr r2,[r6] @0x633da */
+            pos += (int)(int16_t)*env->t13_m1 - (int)(int16_t)w0;
+                                                /* ldrsh @0x633d2 + subs/
+                                                 * adds @0x633d8-dc */
+            pos += (int)(int16_t)*env->t13_m2 - (int)(int16_t)w1;
+                                                /* 0x633ea-f4 */
+            pos += (int)(int16_t)*env->t13_m3 - (int)(int16_t)w2;
+                                                /* 0x633fa-0x63408 */
+            pos += (int)(int16_t)*env->t13_m4 - (int)(int16_t)w3;
+                                                /* 0x63418-0x63428 */
+            *(int32_t *)(u + 0xc0) = pos;       /* str @0x6342a */
+            *env->t13_m1 = (uint16_t)w0;        /* strh @0x63410 */
+            *env->t13_m2 = (uint16_t)w1;        /* strh @0x63436 */
+            *env->t13_m3 = (uint16_t)w2;        /* strh @0x63442 */
+            *env->t13_m4 = (uint16_t)w3;        /* strh @0x63444 */
+            env->rms_count++;                   /* bl 0x5d174 @0x6348e */
+            env->last_rms_unit = unit;
+            if (env->reset_my_stat)
+                env->reset_my_stat(unit);
+            r6 = 1;                             /* via 0x63506 */
+            break;
+        }
+        case 14: {                              /* 0x63448 */
+            int32_t sum = *(int32_t *)(u + 0xc4);
+                                                /* ldr r2,[r3] @0x6344c */
+            int k;
+            for (k = 0; k < 0x62; k++) {        /* cmp r3,#0x62; bne
+                                                 * @0x63460-2 */
+                int old = (signed char)env->my_skill[k];
+                                                /* ldrsb @0x63458 */
+                env->my_skill[k] = (uint8_t)k;  /* strb r0 @0x6345c */
+                sum += old;                     /* adds r2,r2,r6 @0x6345e */
+            }
+            *(int32_t *)(u + 0xc4) = sum;       /* str @0x63468 */
+            {
+                uint8_t *p = env->t14_tab;      /* ldr r3 = *(GOT 0x795c4)
+                                                 * @0x6346a-70 */
+                uint8_t *end = p + 0x50;        /* adds r0,#0x50 @0x63476 */
+                for (; p != end; p += 0xa) {    /* cmp r3,r0; bne
+                                                 * @0x63488-a */
+                    if ((signed char)*p == 3) { /* ldrsb @0x6347a + cmp #3
+                                                 * @0x6347c */
+                        *p = 0;                 /* strb r2 @0x63480 */
+                        *(uint16_t *)(p + 2) = 0xffff;
+                                                /* rsbs r1,#1 @0x63472 +
+                                                 * strh @0x63482 */
+                        *(uint16_t *)(p + 6) = 0;
+                                                /* strh @0x63484 */
+                    }
+                }
+            }
+            env->rms_count++;                   /* bl 0x5d174 @0x6348e */
+            env->last_rms_unit = unit;
+            if (env->reset_my_stat)
+                env->reset_my_stat(unit);
+            r6 = 1;                             /* via 0x63506 */
+            break;
+        }
+        case 15:                                /* 0x634f8 */
+            *env->t15_ctr += 0x10;              /* ldrb/adds/strb
+                                                 * @0x63500-4 */
+            r6 = 1;                             /* movs r6,#1 @0x63506 */
+            break;
+        case 18:                                /* 0x6350a */
+            *env->t6_10e9d1 = 0;                /* strb @0x63514 */
+            env->gps_count++;                   /* bl 0x22850 @0x63516 */
+            env->last_gps = 4;
+            if (env->set_game_play_status)
+                env->set_game_play_status(4);
+            env->cigm_count++;                  /* bl 0x2cbb0 @0x6351e */
+            env->last_cigm_state = 0x16;
+            env->last_cigm_init = 1;
+            if (env->change_in_game_menu)
+                env->change_in_game_menu(0x16, 1);
+            *env->sort_idx_10ea51 = (uint8_t)idx_use;
+                                                /* ldrb [r1,r7] @0x63526 +
+                                                 * strb @0x6352a */
+            return 1;                           /* movs r7,#1 @0x6352c +
+                                                 * b 0x6357e */
+        case 20:                                /* 0x634fc */
+            *env->t20_ctr += 0x10;              /* cola compartida
+                                                 * @0x634fe-0x63504 */
+            r6 = 1;
+            break;
+        default:                                /* 7-12/16/17/19 y
+                                                 * > 0x14 */
+            r6 = 0;                             /* movs r6,#0 @0x63530 */
+            break;
+        }
+    }
+
+    inven_remove_item_use_idx(id, 1, (signed char)idx_use);
+                                                /* bl 0x62f88 @0x6353c:
+                                                 * r0 = id, r1 = 1,
+                                                 * r2 = (s8)[sp,0x14] */
+    ret = 1;                                    /* movs r7,#1 @0x63540 */
+    if (r6 != 0) {                              /* cmp r6,#0; beq
+                                                 * @0x63542-4 */
+        const char *s1, *s2;
+        char buf[128];
+        s1 = env->get_localized_string
+            ? env->get_localized_string(
+                  (const char *)(uintptr_t)(INVEN_USE_STR_BASE +
+                                (ptrdiff_t)id * 0x2d))
+            : (const char *)(uintptr_t)(INVEN_USE_STR_BASE +
+                            (ptrdiff_t)id * 0x2d);
+                                                /* muls @0x6354a + ldr
+                                                 * *(GOT 0x792fc) @0x6354e
+                                                 * + adds @0x63550 + bl
+                                                 * 0x1cc74 @0x63552 */
+        s2 = env->get_localized_string
+            ? env->get_localized_string(
+                  (const char *)(uintptr_t)INVEN_USE_STR_1962)
+            : (const char *)(uintptr_t)INVEN_USE_STR_1962;
+                                                /* ldr r0 = 0x13e78 + add
+                                                 * r0,pc @0x63558-5a + bl
+                                                 * @0x6355c */
+        sprintf(buf, "%s %s", s1, s2);          /* ldr r1 = "%s %s"
+                                                 * @0x63560-6 + blx
+                                                 * 0x1ad34 @0x6356a */
+        env->popup_count++;                     /* bl 0x2b334 @0x6357a */
+        env->popup_a = 0;
+        env->popup_b = -1;                      /* rsbs r1,r7,#0 @0x6356e */
+        env->popup_str = (uintptr_t)buf;
+        env->popup_c = (int)0xfff9d7;           /* literal @0x635b0 */
+        env->popup_d = -1;                      /* [sp] @0x63576 */
+        env->popup_e = 1;                       /* [sp,#4] @0x63578 */
+        if (env->set_popup_info)
+            env->set_popup_info(0, -1, buf, (int)0xfff9d7, -1, 1);
+    }
+    return ret;                                 /* adds r0,r7,#0
+                                                 * @0x6357e */
 }

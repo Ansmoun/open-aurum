@@ -39,3 +39,26 @@ void hud_draw_war_stat(Canvas *vp, const unsigned char *leader,
                        UiTextList *text, int tick);
 
 #endif
+
+/* Prints de dano/critico (A3, u37): logicos sobre el pool .bss
+ * 0x11009c (20 records de 0xc) / 0x110024 (10 records de 0xc).
+ * Record: [0]=tipo (0xff libre), [2]=x s16, [4]=y s16, [6]=ttl u8,
+ * [8]=valor u32. El dibujo (drawDamagePrint/drawCriticalPrint) queda
+ * como hook de presentacion. */
+#define HUD_DMGPRINT_SLOTS 20
+#define HUD_CRITPRINT_SLOTS 10
+#define HUD_PRINT_STRIDE 0xc
+
+typedef struct HudPrintEnv {
+    unsigned char *dmg_pool;   /* *(0x8996c) -> 0x11009c */
+    unsigned char *crit_pool;  /* *(0x89970) -> 0x110024 */
+} HudPrintEnv;
+
+void hud_init_damage_print(const HudPrintEnv *env);
+void hud_init_critical_print(const HudPrintEnv *env);
+void hud_set_damage_print(const HudPrintEnv *env, int type, short x,
+                          short y, unsigned int v);
+void hud_set_critical_print(const HudPrintEnv *env, int type, short x,
+                            short y, unsigned int v);
+void hud_update_damage_print(const HudPrintEnv *env);
+void hud_update_critical_print(const HudPrintEnv *env);

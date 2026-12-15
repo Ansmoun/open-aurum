@@ -77,6 +77,12 @@ class Mirror:
         self.upx = 0
         self.upy = 0
         self.intro = 0
+        self.gren0 = 0
+        self.gren24 = 0
+        self.gflag = 0
+        self.cus = 0
+        self.ust = 0
+        self.uac = 0
         self.rready = 0
         self.rrand = 0
         self.rhave = 0
@@ -173,6 +179,18 @@ class Mirror:
             self.upy = s16(v)
         elif name == "intro":
             self.intro = v & 0xFF
+        elif name == "gr0":
+            self.gren0 = v & 0xFF
+        elif name == "gr24":
+            self.gren24 = v & 0xFF
+        elif name == "gflag":
+            self.gflag = v & 0xFF
+        elif name == "cus":
+            self.cus = v & 0xFF
+        elif name == "ust":
+            self.ust = v & 0xFF
+        elif name == "uac":
+            self.uac = v & 0xFFFF
         elif name == "rready":
             self.rready = v
         elif name == "rrand":
@@ -287,7 +305,7 @@ class Mirror:
             self.log.append("U %d" % 1)
             self.cur = s16(self.next)
             cur = s16(self.cur)
-            self.log.append("k %d" % cur)
+            self.set_can_use_skill_map(cur)  # bl 0x4f3e0 @0x55846
             if cur == 0:
                 self.log.append("Z")
             if self.mds(cur, 0x16) == 5:
@@ -307,7 +325,7 @@ class Mirror:
             self.b106731 = 0xFF
             self.w11c41c = 1
             self.b10fddc = 0
-            self.log.append("G")
+            self.reset_grenade()  # bl 0x4b9d8 @0x558ea
             self.log.append("S")
             self.log.append("W")
         elif idx == 7:  # paso 8 @0x559cc
@@ -359,6 +377,26 @@ class Mirror:
             self.b106738 = 0
         self.paso = (self.paso + 1) & 0xFF
 
+    # ---------- resetGrenade @0x4b9d8 ----------
+    def reset_grenade(self):
+        self.gren0 = 0
+        self.gren24 = 0
+        if self.ust != 0:  # setUnitStatus(u,0): prev != 0 -> u16@0xac = 0
+            self.uac = 0
+        self.ust = 0
+        self.gflag = 0
+
+    # ---------- setCanUseSkillMap @0x4f3e0 ----------
+    def set_can_use_skill_map(self, map_id):
+        v = 1
+        if (map_id not in (0x5c, 0x2b, 0x44, 0x18, 0x6e) and
+                (map_id < 0x6e or ((map_id - 0xdd) & 0xFFFFFFFF) > 6)):
+            if (s16(self.md.get((map_id, 2), 0)) < 0 and
+                    s16(self.md.get((map_id, 4), 0)) < 0 and
+                    s16(self.md.get((map_id, 6), 0)) < 0):
+                v = 0
+        self.cus = v
+
     # ---------- teleport @0x2639a ----------
     def tele(self, map_id, tx, ty):
         self.next = s16(map_id)
@@ -404,6 +442,9 @@ class Mirror:
             self.p875c, self.budget & 0xFFFFFFFF, self.budgetalt, self.gate,
             s16(self.wmap), s16(self.wpx), s16(self.wpy), self.uid,
             s16(self.upx), s16(self.upy), self.intro))
+        self.out.append("R %d %d %d %d %d %d" % (
+            self.gren0, self.gren24, self.gflag, self.cus, self.ust,
+            self.uac))
         self.out.extend(self.log)
         self.log = []
 
@@ -438,6 +479,10 @@ def run_case(name, script, mirror, checks):
             m.out.append("O %d" % cotp(int(t[1], 0)))
         elif c == "cpto":
             m.out.append("O %d" % cpto(int(t[1], 0)))
+        elif c == "rg":
+            m.reset_grenade()
+        elif c == "scus":
+            m.set_can_use_skill_map(int(t[1], 0))
         else:
             m.set_var(t[0], int(t[1], 0) if len(t) > 1 else 0)
     m.dump()
@@ -461,6 +506,8 @@ def build():
                          "-I", SRC,
                          os.path.join(TESTS, "zone_golden.c"),
                          os.path.join(SRC, "zone.c"),
+                         os.path.join(SRC, "unitstatus.c"),
+                         os.path.join(SRC, "rng.c"),
                          "-o", BIN], capture_output=True, text=True)
     if cc.returncode != 0:
         print(cc.stderr)
@@ -553,6 +600,28 @@ def main():
     if not run_case("modos", ["mode 1", "step", "mode 3", "step", "mode 7",
                               "step", "mode 255", "step"],
                     Mirror(), checks):
+        return 1
+
+    # S11: resetGrenade @0x4b9d8 (A[0], A[0x24], setUnitStatus(0), flag).
+    if not run_case("gren", ["gr0 7", "gr24 9", "gflag 1", "ust 3",
+                             "uac 43981", "rg"], Mirror(), checks):
+        return 1
+    if not run_case("gren_prev0", ["gflag 1", "uac 22136", "ust 0", "rg"],
+                    Mirror(), checks):
+        return 1
+
+    # S12: setCanUseSkillMap @0x4f3e0: excepciones directas, rango 0xdd..0xe3
+    # y record MAP_DATA (3 shorts negativos -> 0; parcial -> 1).
+    if not run_case("scus_exc", ["scus 0x5c", "scus 0x2b", "scus 0x44",
+                                 "scus 0x18", "scus 0x6e", "scus 0xdd",
+                                 "scus 0xe3"], Mirror(), checks):
+        return 1
+    if not run_case("scus_rec0", ["md 3 2 -1", "md 3 4 -2", "md 3 6 -3",
+                                  "scus 3", "scus 0x6f", "scus 0xe4"],
+                    Mirror(), checks):
+        return 1
+    if not run_case("scus_rec1", ["md 4 2 -1", "md 4 4 5", "md 4 6 -1",
+                                  "scus 4"], Mirror(), checks):
         return 1
 
     print("zone_test: %d checks OK" % checks[0])

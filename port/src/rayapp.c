@@ -52,6 +52,7 @@
 #include "item.h"
 #include "event.h"
 #include "cutscene.h"
+#include "unitstatus.h"
 #include "npc.h"
 #include "move.h"
 #include "combat.h"
@@ -235,6 +236,12 @@ static unsigned char g_attack_chain = 0;
 /* ---- combate (combat.c: normalHitUnit @0x61634 y órbita, M2a) ---- */
 static CombatEnv g_cenv;
 static char g_combat_msg[128] = "ESPACIO atacar (nucleo melee M2a)";
+
+/* pools de prints de dano/critico (setDamagePrint @0x566c0, hud.c u37;
+ * originales en .bss 0x11009c / 0x110024) */
+static unsigned char g_dmg_pool[HUD_DMGPRINT_SLOTS * HUD_PRINT_STRIDE];
+static unsigned char g_crit_pool[HUD_CRITPRINT_SLOTS * HUD_PRINT_STRIDE];
+static HudPrintEnv g_printenv = { g_dmg_pool, g_crit_pool };
 /* stats del lider para el texto del HUD (drawHPMPGage @0x37de2) */
 static int g_hud_hp, g_hud_hpmax, g_hud_mp, g_hud_mpmax, g_hud_lvl;
 
@@ -592,8 +599,9 @@ static int cenv_rand(int n) { return app_rng(n); }
 static void cenv_print(void *ud, int type, int px, int py, int value)
 {
     (void)ud;
-    /* setDamagePrint @0x566c0: el pool de prints (0x8996c) es deuda; de
-     * momento el ultimo golpe queda en el HUD. */
+    /* setDamagePrint @0x566c0 (pool 0x8996c, PORTADO en hud.c u37). */
+    hud_set_damage_print(&g_printenv, type, (short)px, (short)py,
+                         (unsigned)value);
     snprintf(g_combat_msg, sizeof g_combat_msg, "DMG %d %d %d %d",
              type, px, py, value);
 }
@@ -672,6 +680,13 @@ static int bl_enemy_type(void *ud, const unsigned char *u)
 static void bl_set_status(unsigned char *u, int st)
 {
     unit_set_status((UnitStat *)u, st, &g_uhooks, &g_pause_byte);
+}
+static void bl_bwe(void *ud, unsigned char *u, int eff)
+{
+    (void)ud;
+    /* setBaseWeaponEffect @0x57712 (port fuerte en unitstatus.c); el
+     * setUnitStatus interno (0x2d) no usa env. */
+    unitstatus_set_base_weapon_effect(u, eff, NULL);
 }
 static void bl_effect(void *ud, unsigned char *attacker,
                       unsigned char *target, int dmg)
@@ -2144,6 +2159,7 @@ static int world_setup(int leader_char)
      * recarga via el hook load_map del paso 2) --- */
     screen_size_init(&g_ss, VIEW_W, VIEW_H, 0);
     hud_load(g_assets_root);
+    hud_init_damage_print(&g_printenv);   /* initDamagePrint @0x56b80 */
     if (load_map_world(1) < 0)
         return -1;
 
@@ -2223,24 +2239,30 @@ static int world_setup(int leader_char)
     g_skenv.normal_hit_unit = sk_normal_hit;
     g_cenv.skill = &g_skenv;
 
-    /* --- blade (setBladeSkillEffect @0x68518, M2b unidad 4): tablas
-     * *(0x895bc)/(*(0x897f0)/(*(0x897f8) etc. pobladas en runtime por el
-     * juego; aqui NULL (escritor no resuelto, deuda M2b) = buscador
-     * neutral. setBaseWeaponEffect @0x57712 sin portar: hook NULL. --- */
+    /* --- blade (setBladeSkillEffect @0x68518, M2b unidad 4): los
+     * punteros *(0x895bc)/(*(0x897f0)/(*(0x897f8) etc. NO son .bss: valen
+     * desde el fichero y apuntan a datos estaticos del ELF (BLADE_SUMMON_DATA,
+     * SKILL_DATA, ACTIVE/PASSIVE_SKILL_DETAIL_DATA, BLADE_DATA,
+     * BLADE_DUNGEON_DATA, selectBlade, CHAR_DATA; ver docs/globals.md).
+     * Solo lvl (*(0x89550) -> bladeLevel) y bonus (*(0x89590) -> bladePoints)
+     * viven en .bss (runtime): NULL = mejoras de skill al estado inicial. --- */
     memset(&g_blenv, 0, sizeof g_blenv);
-    g_blenv.blade_tbl = NULL;
-    g_blenv.skill_type_tbl = NULL;
-    g_blenv.active_tbl = NULL;
-    g_blenv.passive_tbl = NULL;
+    g_blenv.blade_tbl = BLADE_SUMMON_DATA;
+    g_blenv.skill_type_tbl = SKILL_DATA;
+    g_blenv.active_tbl = ACTIVE_SKILL_DETAIL_DATA;
+    g_blenv.passive_tbl = PASSIVE_SKILL_DETAIL_DATA;
     g_blenv.lvl_tbl = NULL;
-    g_blenv.slot_tbl = NULL;
+    g_blenv.slot_tbl = BLADE_DATA;
     g_blenv.bonus_tbl = NULL;
+    g_blenv.rec_tbl = BLADE_DUNGEON_DATA;
+    g_blenv.c4_tbl = selectBlade;
+    g_blenv.c6_tbl = CHAR_DATA;
     g_blenv.leader = g_units + (size_t)g_hero[0].pool_idx * 0x1e0;
     g_blenv.is_boss = bl_is_boss;
     g_blenv.enemy_type = bl_enemy_type;
     g_blenv.decide_run = rng_decide_rate;
     g_blenv.set_unit_status = bl_set_status;
-    g_blenv.set_base_weapon_effect = NULL;
+    g_blenv.set_base_weapon_effect = bl_bwe;
     g_blenv.set_damage_print = cenv_print;
     g_cenv.set_blade_skill_effect = bl_effect;
 

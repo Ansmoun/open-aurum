@@ -47,6 +47,11 @@ typedef struct {
 Dialog *dialog_load(const char *path);
 void dialog_free(Dialog *d);
 
+/* readDataString @0x59c60: count bytes de buf por el cursor *pos a dst
+ * + NUL en dst[count] (count < 0 -> sin lectura y NUL en dst[0]). */
+void dialog_read_data_string(uint8_t *dst, int count,
+                             const uint8_t *buf, int *pos);
+
 /* Ruta del archivo de escena N para el idioma dado
  * (0=EN, 1=ES/port, 2=JP, resto=KO). */
 void dialog_scene_path(char *buf, int bufsize, const char *assets_root,

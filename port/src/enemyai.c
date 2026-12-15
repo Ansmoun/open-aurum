@@ -34,20 +34,20 @@ static void set_unit_direction(unsigned char *u, int dir)
     u[0x97] = (unsigned char)dir;
 }
 
-/* decideRunByRandomRate @0x7bb80: consume el RNG SIEMPRE (fiel al asm,
- * mismo patron que combat_decide_run_by_random_rate). */
+/* decideRunByRandomRate @0x6bb80 (ELF): UNA sola llamada getRandom(10000); el
+ * resto del rate logic decide con ese valor (asm @0x6bb86, bl 0x6baf4). */
 static int decide_run(EnemyAIEnv *env, int rate)
 {
     if (!env->rand_less)
         return 0;
-    env->rand_less(10000);
+    int v = env->rand_less(10000);
     if (rate <= 0)
         return 0;
-    if (rate >= 0x65)
+    if (rate > 100)
         return 1;
     if (100 % rate == 0)
-        return env->rand_less(10000) % (100 / rate) == 0;
-    return env->rand_less(10000) % 100 < rate;
+        return v % (100 / rate) == 0;
+    return v % 100 < rate;
 }
 
 static void set_status(EnemyAIEnv *env, unsigned char *u, int st)
@@ -253,12 +253,24 @@ static void move_field_unit_to_target(EnemyAIEnv *env, unsigned char *u,
             return;
         }
     }
-    /* LAB_0006a6c2: 8 intentos rotando en el sentido u[0xb6] */
+    /* LAB_0006a6c2: 8 intentos rotando en el sentido u[0xb6]. 1:1 del asm:
+     * el indice del dirvec es la dir ROTADA u[0x97], pero el test diagonal
+     * usa la paridad de la dir objetivo (local_20 & 1). */
     for (int tries = 8; tries != 0; tries--) {
         set_unit_direction(u, move_rotate_direction(u[0x97],
                                                     (signed char)u[0xb6]));
         int sx, sy;
-        step_of_dir(u, u[0x97], &sx, &sy);
+        {
+            int sp = (int)u[0x83];
+            const signed char *v = DIRVEC[u[0x97]];
+            if (dir & 1) {
+                sx = sp * v[0] * 7 / 10;
+                sy = sp * v[1] * 7 / 10;
+            } else {
+                sx = v[0] * sp;
+                sy = v[1] * sp;
+            }
+        }
         if (sx != 0 && iabs(sx) < iabs(dx) && sy != 0 && iabs(sy) < iabs(dy)) {
             sx = dx;
             sy = dy;
@@ -401,16 +413,17 @@ static int map_type_of(const EnemyAIEnv *env)
 /* updateEnemyUnitCommon @0x64260. */
 void enemyai_update(EnemyAIEnv *env, unsigned char *u)
 {
-    if (!u[0xd8])
-        return;
     const UnitPoolEnv *pool = env->pool;
 
-    /* veneno: frame % 5 == 0 y u[0x2e] > 0 */
-    if (u[0x96] != 4 && rd_s16(u, 0xac) % 5 == 0 && u[0x2e] > 0) {
-        *(int *)(u + 0x1c) -= (int)u[0x2e];
+    /* veneno: frame % 5 == 0 y (signed char)u[0x2e] > 0 (asm @0x5428c:
+     * lsls/asrs r3 sobre u[0x2e] y ble; DMG value = (signed char)u[0x2e]). */
+    if (u[0x96] != 4 && rd_s16(u, 0xac) % 5 == 0 &&
+        (int)(signed char)u[0x2e] > 0) {
+        *(int *)(u + 0x1c) -= (int)(signed char)u[0x2e];
         if (env->set_damage_print)
             env->set_damage_print(env, 0, *(short *)(u + 0x92),
-                                  *(short *)(u + 0x94), 0);
+                                  *(short *)(u + 0x94),
+                                  (int)(signed char)u[0x2e]);
         if (*(int *)(u + 0x1c) < 1) {
             u[0x1c] = 0;
             u[0x1d] = 0;
@@ -541,7 +554,7 @@ void enemyai_update(EnemyAIEnv *env, unsigned char *u)
             *env->boss_out = 0;
         if (env->set_damage_print)
             env->set_damage_print(env, 8, *(short *)(u + 0x92),
-                                  *(short *)(u + 0x94), 0);
+                                  *(short *)(u + 0x94), 8);
         if (env->particle)
             env->particle(*(short *)(u + 0x92),
                           *(short *)(u + 0x94) - 0x28, 1, 3, 0);
@@ -560,4 +573,43 @@ void enemyai_update(EnemyAIEnv *env, unsigned char *u)
             set_unit_direction(u, move_rotate_direction(u[0x97], 2));
         return;
     }
+}
+
+/* ---- wrappers para el golden (tests/enemyai_test.py, u64) ---- */
+
+/* getTargetDirection1 @0x70dd2. */
+int enemyai_get_target_direction1(int dx, int dy)
+{
+    return get_target_direction1(dx, dy);
+}
+
+/* setNewTarget @0x6a870. */
+void enemyai_set_new_target(unsigned char *u, int mode, int x, int y,
+                            int dir)
+{
+    set_new_target(u, mode, x, y, dir);
+}
+
+/* getWallDirection @0x69a74. */
+int enemyai_get_wall_direction(EnemyAIEnv *env, unsigned char *u)
+{
+    return get_wall_direction(env, u);
+}
+
+/* setNewFreeMove @0x59370. */
+int enemyai_set_new_free_move(EnemyAIEnv *env, unsigned char *u)
+{
+    return set_new_free_move(env, u);
+}
+
+/* moveFieldUnitToTarget @0x6a2b4. */
+void enemyai_move_field_unit_to_target(EnemyAIEnv *env, unsigned char *u,
+                                       int chase)
+{
+    move_field_unit_to_target(env, u, chase);
+}
+
+void enemyai_reset_card_effect(EnemyAIEnv *env, unsigned char *u)
+{
+    reset_card_effect(env, u);
 }

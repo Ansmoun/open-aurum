@@ -13,6 +13,7 @@
  *   heroflag <v>           byte global 0x110a0d
  *   rngreset               siembra el xorshift (getRandom/decide reales)
  *   setst <status>         unitstatus_set(unit, status, env)
+ *   bwe <effect>           unitstatus_set_base_weapon_effect(unit, effect, env)
  *   si <texto>             info_set_simple_info(buf, texto)
  *   eeptset <f> <t>        siembra la struct 0x10e940 {u8; int}
  *   eept                   info_end_even_play_time
@@ -96,6 +97,11 @@ int main(void)
             if (!read_num(&st))
                 return 1;
             unitstatus_set(unit, st, &env);
+        } else if (!strcmp(cmd, "bwe")) {
+            int eff;
+            if (!read_num(&eff))
+                return 1;
+            unitstatus_set_base_weapon_effect(unit, eff, &env);
         } else if (!strcmp(cmd, "si")) {
             char tok[64];
             if (scanf("%63s", tok) != 1)
@@ -120,10 +126,11 @@ int main(void)
             printf("CASH %lu\n", (unsigned long)p);
         } else if (!strcmp(cmd, "dump")) {
             int i;
-            printf("US ac=%u c9=%u ca=%u cc=%d d0=%d x14=%d st=%d "
-                   "hf=%u ef=%u,%d cash=%s buf=",
+            printf("US ac=%u c9=%u ca=%u cc=%d d0=%d d4=%u d5=%u x14=%d "
+                   "st=%d hf=%u ef=%u,%d cash=%s buf=",
                    *(unsigned short *)(unit + 0xac), unit[0xc9], unit[0xca],
                    *(int *)(unit + 0xcc), *(int *)(unit + 0xd0),
+                   unit[0xd4], unit[0xd5],
                    *(int *)(unit + 0x14), (signed char)unit[0x96],
                    hero_flag, efbuf[0], *(int *)(efbuf + 4), cashbuf);
             for (i = 0; i < 0x44; i++)

@@ -136,9 +136,60 @@ int popupdraw_total_key(const PopupDrawEnv *env)
     return 0;                                    /* 0x2b2ca */
 }
 
+/* readyTouchPress @0x22d60: (record[0x10] != 0) — subs r3,r0,#1 +
+ * sbcs r0,r0,r3 @0x22d68..c (0 -> 0, cualquier otro valor -> 1). */
+int popupdraw_touch_ready(const unsigned char *rec)
+{
+    return rec[0x10] != 0;
+}
+
+/* hit test @0x22fac (5 args en r0..r3 + sp[0xc]/sp[0x10]):
+ * rx <= x <= rx+w && ry <= y <= ry+h, inclusivo y con semantica
+ * con signo (lsrs/asrs/adcs @0x22fc4..cc = comparacion con signo del
+ * borde inferior). */
+static int popupdraw_zone_hit(int x, int y, int rx, int ry, int w, int h)
+{
+    if (rx > x)                       /* cmp r2,r4; bgt @0x22fb2..b4 */
+        return 0;
+    if (x > rx + w)                   /* adds r2,r2,r5; cmp r4; bgt */
+        return 0;
+    if (ry > y)                       /* cmp r3,r1; bgt @0x22fbe..c0 */
+        return 0;
+    return y <= ry + h;               /* adds r3,r3,r2; adcs @0x22fc6..cc */
+}
+
+/* pressTouchKeyEvent @0x22f88: if (*flag == 0) { *flag = 1; *arg = key; }
+ * (ldrb/cmp/bne @0x22f8e..92, movs/strb @0x22f94..6, str @0x22f9e). */
+static void popupdraw_press_touch_key(const PopupDrawEnv *env, int key)
+{
+    if (*env->touch_key_flag == 0) {
+        *env->touch_key_flag = 1;
+        *env->touch_key_arg = key;
+    }
+}
+
+/* totalPopupTouch @0x27a78. */
+void popupdraw_total_touch(const PopupDrawEnv *env)
+{
+    int tx, ty;
+    const unsigned char *area = env->area;   /* bl 0x277bc @0x27a80 */
+
+    if (popupdraw_touch_ready(env->touch_record))
+        return;                              /* bne 0x27aac @0x27a8c */
+    tx = *(const int *)env->touch_record;    /* ldm r5!,{r0,r1} @0x27a8e */
+    ty = *((const int *)env->touch_record + 1);
+    if (popupdraw_zone_hit(tx, ty,
+                           *(const int *)(area + 0x18),   /* ldr [r4,#0x18] */
+                           *(const int *)(area + 0x1c),   /* ldr [r4,#0x1c] */
+                           *(const int *)(area + 0x30),   /* ldr [r4,#0x30] */
+                           *(const int *)(area + 0x34))) { /* ldr [r4,#0x34] */
+        popupdraw_press_touch_key(env, -5);  /* movs r0,#5; rsbs @0x27aa4..a8 */
+    }
+}
+
 static int popupdraw_tail(const PopupDrawEnv *env)
 {
-    env->total_popup_touch();                    /* bl 0x27a78 @0x2b322 */
+    popupdraw_total_touch(env);                  /* bl 0x27a78 @0x2b322 */
     return popupdraw_total_key(env);             /* bl 0x2b294 @0x2b326 */
 }
 

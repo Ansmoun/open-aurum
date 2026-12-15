@@ -4,12 +4,12 @@ CC      ?= cc
 CFLAGS  ?= -O2 -std=c99 -Wall -Wextra -Isrc
 LDFLAGS ?= -lm
 
-SRC := src/datfile.c src/raster.c src/atlas.c src/map.c src/dialog.c src/event.c src/cutscene.c src/move.c src/npc.c src/camera.c src/bossanim.c src/boss.c src/objdraw.c src/unitstat.c src/item.c src/inventory.c src/mystat.c src/resetstat.c src/levelup.c src/unitpool.c src/enemyai.c src/skill.c src/blade.c src/paperdoll.c src/combat.c src/hud.c src/strtable.c src/npcname.c src/minimap.c src/uitext.c src/settings.c src/rng.c src/drop.c src/reward.c src/kill.c src/unitstatus.c src/questemoti.c src/eventtime.c src/popup.c src/alert.c src/questbook.c src/question.c src/popupdraw.c src/strhalf.c src/keyevt.c src/zone.c src/ingamemenu.c src/shop.c src/main.c
+SRC := src/datfile.c src/raster.c src/atlas.c src/map.c src/dialog.c src/event.c src/cutscene.c src/move.c src/npc.c src/camera.c src/bossanim.c src/boss.c src/objdraw.c src/unitstat.c src/item.c src/inventory.c src/mystat.c src/resetstat.c src/levelup.c src/unitpool.c src/enemyai.c src/skill.c src/blade.c src/paperdoll.c src/combat.c src/hud.c src/strtable.c src/npcname.c src/minimap.c src/uitext.c src/settings.c src/rng.c src/drop.c src/reward.c src/kill.c src/unitstatus.c src/questemoti.c src/eventtime.c src/popup.c src/alert.c src/questbook.c src/question.c src/popupdraw.c src/strhalf.c src/keyevt.c src/zone.c src/ingamemenu.c src/shop.c src/grp.c src/openimgs.c src/boot.c src/main.c
 BIN := build/paperdoll
 
 all: $(BIN)
 
-$(BIN): $(SRC) src/paperdoll.h src/map.h src/datfile.h src/atlas.h src/raster.h src/dialog.h src/event.h src/cutscene.h src/move.h src/npc.h src/combat.h src/camera.h src/bossanim.h src/bossanim_tables.h src/boss.h src/objdraw.h src/hud.h src/tables.h
+$(BIN): $(SRC) src/paperdoll.h src/map.h src/datfile.h src/atlas.h src/raster.h src/dialog.h src/event.h src/cutscene.h src/move.h src/npc.h src/combat.h src/camera.h src/bossanim.h src/bossanim_tables.h src/boss.h src/objdraw.h src/hud.h src/tables.h src/grp.h src/openimgs.h src/boot.h
 >mkdir -p build
 >$(CC) $(CFLAGS) $(SRC) $(LDFLAGS) -o $@
 

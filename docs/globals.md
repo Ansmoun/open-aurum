@@ -12,6 +12,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 
 | direccion | evidencia (linea(s) que la citan) |
 |---|---|
+| 0xe7bc2 | u25 A2: tabla (stride 0x1a, campo (s16)+6 = valor de ventana) usada por getItemIdInShop @ELF 0x65dd0 (ldsh [r1,r0] @0x65e5e/0x65eb0, GOT 0x795f0, W@0x65ef8 = 0xfffff73c; en .rodata). (+1) |
 | 0x100241 | \| 10 \| Seleccion de personaje no respeta la original \| **RESUELTO (1:1, lote seleccion)**: `port/src/selecthero.{c,h}` = estado 0x17 de gameMenuStatus |
 | 0x100460 | 0x79a9c -> CLASS_BASE_STAT_DATA @0x100460 (consumidor localizado). |
 | 0x10049c | - Slots: 0x799b8 -> CHAR_DATA @0x10049c (stride 0x1a: +0 kind u8, +2 u16 |
@@ -30,7 +31,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x1066d0 | M3 unidad 3: struct touch del motor (ptr, GOT 0x7932c): inGameMenuCharInfoTouch @0x30918 (ELF) la obtiene via bl 0x22e24 @0x3091a (x int @+0 ldr @0x3092a, y int @+4 ldr @0x3092c) y su byte de estado @+0x10 via bl 0x22d60 @0x30920 (ldrb @0x22d66; != 0 -> return @0x30926). Contenido/semantica del campo de estado sin verificar (AVISO en contract_ingamemenu.md §8). (+1) |
 | 0x1066e8 | * indice 0x1066e8 solo lo escribe _INIT_0: siempre 0), (xc, yc-0x19), (+1) |
 | 0x106730 | - `shadow_type` byte = **0x106730** (no 0x10673C). (+1) |
-| 0x10673c | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ |
+| 0x10673c | ver hallazgos 20.7; los valores 0x1066b0/0x10fb34/0x106408/0x10673c/ Tienda u100: flag sortInventory del deleteMultiItemPopupKey @ELF 0x2c5e0 (ldrb @0x2c70e via GOT 0x7934c, slot pool 0x2c764): si != 0 llama sortInventory(0) @0x2c714 tras removeItemFromInvenUseIdx con ret != 0; campo nuevo g_10673c del ShopEnv (port/src/shop.h). |
 | 0x10674a | b->total = 8;      /* 0x10674a = 8 */ (+1) |
 | 0x10674c | b->paso = 0;           /* 0x10674c = 0 */ (+1) |
 | 0x106750 | b->load_type = lt;     /* 0x106750 */ (+1) |
@@ -38,7 +39,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10675c | @0x10675c, selector de dispositivo byte @0x106978. (+1) |
 | 0x106978 | - Para i == 0x49 (73) y 0x46 (70) el sufijo depende de *(0x106978): (+2) |
 | 0x106980 | - gate byte id 0x30 = **0x106980** (no 0x11BBEC). (+1) |
-| 0x10e988 | M3 unidad 1: S2 struct (0x10e988, base usada por casos 0x21/0x22 de changeInGameMenu @0x3cbb0; S2[0]=0 si status==0x21). (+1) |
+| 0x10e988 | M3 unidad 1: S2 struct (0x10e988, base usada por casos 0x21/0x22 de changeInGameMenu @0x3cbb0; S2[0]=0 si status==0x21). (+1) u28 A2: gemShopTouch lee (u8)*0x10e988 como gate del rect medio (GOT 0x79740, ldrb @0x3ffce; == 0 -> changeInGameMenu(0x21,1)). (+1) |
 | 0x10e989 | M3 unidad 1: bytes 0x10e989/0x10e98a/0x10e98b del menu in-game (caso 6: 0x10e98a -> 0x10ea3e; caso 0: 0x10e98b=0; GOT 0x79eb4; port/src/ingamemenu.c). (+1) |
 | 0x10e98a | M3 unidad 1: ver 0x10e989 (copiado a 0x10ea3e en casos 6/0x1c). (+1) |
 | 0x10e98b | M3 unidad 1: ver 0x10e989 (puesto a 0 en caso 0). (+1) |
@@ -49,14 +50,15 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10e9a2 | M3 unidad 1: ver 0x10e9a0. (+1) |
 | 0x10e9a3 | M3 unidad 1: ver 0x10e9a0. (+1) |
 | 0x10e9a5 | forja u14: lista u8 de items del equip-craft (GOT 0x794c0), indexada por (s8)0x10ea3d; guard de forgeEquipCraftKey kc -5/0x35 @0x38f46-4a y del rect YES de forgeEquipCraftTouch @0x390c0-4 (itemlist[i]==0 -> EXIT). Forja u16: drawForgeEquipCraft @ELF 0x389c8 filas bloqueadas cuando itemlist[base+i]==0 (ldr @0x38ba6, DrawImage assets+0xcc @0x38bd4) y detalle bloqueado cuando itemlist[(s8)cursor]==0 (ldr @0x38c0e, KEY_STR_191 @0x38dc2). (+2) |
-| 0x10e9d0 | M3 unidad 1: bytes 0x10e9d0..0x10e9d3 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
-| 0x10e9d1 | M3 unidad 1: ver 0x10e9d0. (+1) |
+| 0x10e9cc | forja u21: s32 crystal/slot seleccionado del menu melting, leido via GOT 0x7985c (slot = 0x79eb4 + (-0x658), pool W@0x414c4; contenido del slot = 0x10e9cc). Lectores: drawForgeMelting @0x51290 (ldr r3,[pc,#0x230] @0x51290 + ldr r2,[r4,r3] @0x51294 + ldr r3,[r2] @0x51296; usado como sel >= 0 gate @0x5129a, indice db[sel*9] y namebase+0x2d*sel, y como arg de getMeltingResultRate @0x513e4/getMeltingResutItemId @0x51424); drawProcessItem @0x4a1ce (ldrh r6,[r5,r3] @0x4a1d0 + ldrsh r0,[r6] @0x4a1d4); useItem @0x73396 (ldr r2,[r5,r3] @0x73398 + ldr r2,[r2] @0x7339c + ldrsh @0x733a0). Valores observados 0x30a..0x30f (slots crystal). Writer no localizado (scan de GOT-refs 0x3a4d8/0x414c4/0x634d8; port/src/shop.c campo sel_crystal_7985c). (+3) |
+| 0x10e9d0 | M3 unidad 1: bytes 0x10e9d0..0x10e9d3 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). Forja u24: handleForge bloque 0x13 escribe tab[(s8)0x10ea4f] en 0x10e9d0 (strb @0x41efe, slot 0x79760) — escritor resuelto. (+2) |
+| 0x10e9d1 | M3 unidad 1: ver 0x10e9d0. Forja u24: tab de forja; dispatcher handleForge @0x41d4a: 2 = crystal-craft, 3 = equip-craft (guard unsigned cmp #5; bls @0x41d40-2). (+2) |
 | 0x10e9d2 | M3 unidad 1: ver 0x10e9d0. (+1) |
 | 0x10e9d3 | M3 unidad 1: ver 0x10e9d0. (+1) |
 | 0x10ea3a | M3 unidad 1: bytes de estado del menu in-game 0x10ea3a..0x10ea3e (0x10ea3d/0x10ea3c init flags, 0x10ea3e selector; jumptable @0x2cbd0 de changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
 | 0x10ea3b | M3 unidad 1: ver 0x10ea3a. (+1) |
 | 0x10ea3c | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
-| 0x10ea3d | M3 unidad 1: ver 0x10ea3a (init flag). (+1) |
+| 0x10ea3d | M3 unidad 1: ver 0x10ea3a (init flag). Forja u24: handleForge bloque 0x13 lo pone a 1 tras el item-select (movs #1/strb @0x41f02-6, slot 0x796fc). (+2) |
 | 0x10ea3e | M3 unidad 1: ver 0x10ea3a (selector de pestana/submenu; caso 1=3, caso 0=0). M3 unidad 2: inGameMenuCharInfoKey @0x30738 (ELF) lo tabula con wraps (0->3 / 3->0, ldrb+strb @0x3079a..dc) y lo usa como indice de stat en el gasto (ldrsb+cmp #3 bhi @0x307fe..02; case_uqi tabla 0x3080a..0d). (+1) |
 | 0x10ea3f | M3 unidad 2: inGameMenuTabStatus (byte): case E de inGameMenuCharInfoKey @0x30738 (ELF): ldrb @0x30840; 0 -> compara 4 pares de stats (ldrsh @0x30850..9e) y llama changeInGameMenu(0x1c) @0x308ba o setPopupInfo @0x308b2; 2 -> 0 (strb @0x308c2); tras toda rama play(0x1c,0) @0x308c8. (+1) |
 | 0x10ea4a | M3 unidad 1: bytes 0x10ea4a..0x10ea51 del menu in-game (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
@@ -64,12 +66,13 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10ea4d | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch @ELF 0x37510 rect2 (compra) lo CERO @0x3765a; port/src/shop.c. (+1) |
 | 0x10ea4e | M3 unidad 1: ver 0x10ea4a (caso 2: indice 0). Tienda unidad 2: shopTouch grid tab1 escribe idx=(u8)(i+floor16((s8)a51)*16) @0x3779c; port/src/shop.c. (+1) |
 | 0x10ea4f | M3 unidad 1: ver 0x10ea4a. (+1) |
-| 0x10ea50 | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch grid tab1 escribe idx @0x377a2 (junto a 0x10ea4e); port/src/shop.c. (+1) |
+| 0x10ea50 | M3 unidad 1: ver 0x10ea4a. Tienda unidad 2: shopTouch grid tab1 escribe idx @0x377a2 (junto a 0x10ea4e); port/src/shop.c. Tienda u100: deleteMultiItemPopupKey @ELF 0x2c5e0 lo usa como sort ((s8) ldrb @0x2c6f6-8 + lsls/asrs @0x2c6fa-fc via GOT 0x796ec, slot pool 0x2c760) cuando getItemInvenType(id) != 0; la Touch @0x2c770 NO lo usa (sort directo 0x10ea51). |
 | 0x10ea51 | M3 unidad 1: ver 0x10ea4a (caso 2: indice de records 0x123b4a). (+1) |
-| 0x10ea54 | M3 unidad 1: u16 de trabajo del menu in-game (caso 1: *(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)0x10ea3e; 0x10ea54 u16 en jumptable @0x2cbd0; port/src/ingamemenu.c). (+1) |
-| 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). Tienda unidad 1: shopKey @ELF 0x36f00 ACCION escribe base+idx*0x6a (tab1, str r5 @0x372bc) o idx*0x6a+ptr (tab2 sel 3/4, @0x3733e/@0x37312; port/src/shop.c). (+1) |
+| 0x10ea54 | M3 unidad 1: u16 de trabajo del menu in-game (caso 1: *(int*)0x10ea58 = 0x11e872 + 0x6a*(s8)0x10ea3e; 0x10ea54 u16 en jumptable @0x2cbd0; port/src/ingamemenu.c). Forja u24: handleForge escribe 0x8b (crystal) / 0x8c (equip) al confirmar el popup de craft (strh @0x41e9a via b 0x41dfe, slot 0x79734). (+2) |
+| 0x10ea58 | M3 unidad 1: ptr de trabajo int (caso 1/2/0x15/0x1b: base de records/item actual; port/src/ingamemenu.c). Tienda unidad 1: shopKey @ELF 0x36f00 ACCION escribe base+idx*0x6a (tab1, str r5 @0x372bc) o idx*0x6a+ptr (tab2 sel 3/4, @0x3733e/@0x37312; port/src/shop.c). (+1) u26: crystalExtractSelect @0x2b754 lee el (s16) BAJO de la VARIABLE via ldrsh [r3] @0x2b79a (r3 = *(GOT 0x79624 = 0x10ea58)) — es el id a removeItemFromInven; OJO: el (s16) bajo del PUNTERO, no *(item_ptr[0]). u100: deleteMultiItemPopupKey/Touch leen *(item_ptr[0]) = rec (rec[2] u16 = max). u101: drawDeleteMultiItemPopup @0x28ad8 lee rec = *(item_ptr[0]) (ldr r3,[r0] @0x28b28): id = (s16)rec[0] (ldrsh @0x28b2c) para el strcpy del nombre (namebase 0x792fc + 0x2d*id) y el sprite (itemdb 0x792e0 +0x8/+0x3). |
 | 0x10eaf0 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab2: setDrawItemInfoStartY2 @0x2cba0 escribe 0x3e; slots GOT 0x793d8; port/src/shop.c). (+1) |
 | 0x10eaf8 | Tienda unidad 1: int start-Y de item-info (shopKey @ELF 0x36f00 ACCION tab1: setDrawItemInfoStartY @0x29e04 escribe 0x3e; slot GOT 0x793d4; port/src/shop.c). (+1) |
+| 0x10eafe | Forja u24: (s16) indice de item-select; getItemSelectIndex @ELF 0x28324 lo lee (ldrsh via GOT 0x79604; < 0 -> EXIT del bloque 0x13 de handleForge @0x41ee2-4). Escritor no localizado (popup de seleccion de items). (+1) |
 | 0x10eb04 | Tienda unidad 1: int indice de button-info (shopKey @ELF 0x36f00 ACCION: setButtonInfoIndex @0x29b5c escribe 0; slot GOT 0x793d0; port/src/shop.c). (+1) |
 | 0x10eddc | M3 unidad 1: int de resultado del menu in-game (caso 1/2/0x15: =1 si hay item/record; 0x10eddc via GOT 0x79eb4; port/src/ingamemenu.c). Tienda unidad 1: shopKey lo CERO antes del dispatcher (strb @0x36f92) y lo pone a 1 en ACCION exitosa (str r3 @0x372a2 y tab2); el gate st==1 lo lee como estado de popup (port/src/shop.c). (+1) |
 | 0x10ede8 | *                                 counter 0x10ede8 += 1 en TODOS los estados (+3) |
@@ -80,6 +83,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10e958 | Struct cash dungeon 0x17 B = {u8 idx_mapa; u8 restantes[22]} (GOT 0x79504/0x79500): initCashDungeonMonsterCount @0x25afc memset 0x17 + copia entry[+2] de CASH_DUNGEON_TABLE @0xc357e (22 x 0x18, ids 199..220) a restantes[i]; updateCashDungeonMonsterTotalCount @0x25b30 decrementa restantes[(s8)restantes[0]+1] si (s8)>0 (lo llama addKill por cada kill); getCashDungeonMonsterTotalCount @0x25b50 = strb idx en restantes[0] y devuelve (s8)restantes[idx+1]; getCashDungeonMapIndex @0x25ad0 busca entry[+0] (s16) y devuelve idx o -1. |
 | 0x10fdd9 | M3 unidad 1: byte de estado shop/gift (caso 0x25 lo pone a 0; 0x10fdd9 via GOT; port/src/ingamemenu.c). (+1) |
 | 0x110a20 | Byte kind del ultimo objetivo muerto (GOT 0x7927c): addKill @0x5af28 lo lee con ldrsb (0x5af38) para indexar contadores y racha; successSaveFileUpload @0x1dc74 lo pone a 0. |
+| 0x110c50 | u25 A2: tabla de 0x1e bytes u8 de flags recipe-all; isRecipeAll @ELF 0x64fc0 devuelve 1 sii los 0x1e bytes son != 0 (ldrb [r3,r2] @0x64fc8, cmp #0x1e @0x64fd0; GOT 0x794b8, W@0x64fd8 = 0x144f0). (+1) |
 | 0x11c428 | Cluster kill-streak 0x11c428..0x11c439 (GOT 0x79c24..0x79c58): 0x11c428 u8 flag 0xf multi-kill (addKill @0x5af78; decae por frame en updateKill @0x5b078), 0x11c429 u8 timer, 0x11c42a u8 copia racha, 0x11c42b u8 (0xff cuando contador UI <= 0, updateKill @0x5b0b8), 0x11c42c u8 (solo quirk de resetKill), 0x11c42d u8 timer de UI, 0x11c42e u16 contador de UI (drawImageNumber en drawKill @0x5b11c), 0x11c430 u16 N (updateKill transfiere N-1 a 0x11c42e cuando el timer expira), 0x11c432 u16 racha (addKill @0x5af5a..62: kills en el mismo frame del contador 0x1ea100), 0x11c438 int frame del ultimo kill (comparado en addKill @0x5af56). resetKill @0x5aeb4 los pone a 0 salvo QUIRK: 0x11c42b/0x11c42c reciben 0x38 (byte bajo del puntero 0x11c438, strb r1 @0x5aeee/0x5aef6). |
 | 0x11c580 | M3 unidad 1: espejos u16 del menu in-game: caso 0 copia 0x11c580=0x11c58a, 0x11c582=0x11c590, 0x11c584=0x11c596, 0x11c586=0x11c59c (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
 | 0x11c582 | M3 unidad 1: ver 0x11c580. (+1) |
@@ -89,13 +93,21 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11c590 | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
 | 0x11c596 | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
 | 0x11c59c | M3 unidad 1: ver 0x11c580 (fuente del espejo). (+1) |
+| 0x11c914 | u25 A2: struct 2 x s16 del slot de cristal en uso; initUsingCrystalSlotInfo @ELF 0x65004 escribe -1 en ambos (strh @0x650e/@0x6510; GOT 0x79d84, W@0x65014 = 0x14d76). (+1) |
 | 0x11c918 | M3 unidad 1: byte dispatch del caso 0x15: switch((s8)0x11c918) 3/4/default (changeInGameMenu @0x3cbb0; port/src/ingamemenu.c). (+1) |
+| 0x11c940 | u27 A2: byte size del buffer del question popup crystal-equip; crystalEqupInvenQuestionPopup REBUILD @0x2ad58-5e escribe 0x70 (movs r3,#0x70; strb; GOT 0x79420... buffers via 0x796e0/0x79420) y se usa como longitud del memset 0xff (u8)0x70 = 112 (bl 0x1ace0 @0x2ad9e). (+1) |
+| 0x11c948 | Forja u24: puntero (int*) a tabla u8 de tabs de forja, indexada por (s8)0x10ea4f; handleForge bloque 0x13 hace *(u8*)0x10e9d0 = tab[(s8)0x10ea4f] (ldr r2,[slot 0x796e0] + ldr r2,[r2] @0x41ef2 + ldrb [r2,r3] @0x41ef8; en BSS, sin contenido en file). (+1) u27 A2: mismo almacen reutilizado como buffer-B del question popup crystal-equip: REBUILD @0x2ad6c-74 escribe 0x11c93c = 0x11c948 = buf alloc(0x70) (str, GOT 0x79420/0x796e0). (+1) |
+| 0x11c93c | u27 A2: puntero buffer-A del question popup crystal-equip (int*, BSS); REBUILD @0x2ad6c-74 lo iguala a 0x11c948 = buf alloc 0x70; lo llena de 0xff y le escribe indices i de records usables (buf[cnt++] = i @0x2ada8-c2). (+1) |
+| 0x11c938 | M3 unidad 1: word (caso 0x15 default: 0x11c944 = 0x11c938; port/src/ingamemenu.c). (+1) |
+| 0x11c941 | M3 unidad 1: byte check caso 0x15 default: (s8)0x11c941 > 0 (port/src/ingamemenu.c). (+1) u27 A2: contador (s8) de records usables del question popup crystal-equip: REBUILD lo pone a 0 (strb @0x2ad56) y lo incrementa por cada record usable (ldrsb + strb cnt+1 @0x2ada8-c2). (+1) |
 | 0x11c938 | M3 unidad 1: word (caso 0x15 default: 0x11c944 = 0x11c938; port/src/ingamemenu.c). (+1) |
 | 0x11c941 | M3 unidad 1: byte check caso 0x15 default: (s8)0x11c941 > 0 (port/src/ingamemenu.c). (+1) |
 | 0x11c944 | M3 unidad 1: word, ver 0x11c938. (+1) |
-| 0x11ccad | M3 unidad 1: byte check caso 0x15 rama 4: (s8)0x11ccad > 0 (port/src/ingamemenu.c). (+1) |
+| 0x11ccac | u25 A2: (s8) contador de records 0x6a de shopItemReset (bucle i < n sobre recs_b 0x11ccae, (s16)-1 por record; GOT 0x79b90, ldrb @0x65f42). (+1) |
+| 0x11ccad | M3 unidad 1: byte check caso 0x15 rama 4: (s8)0x11ccad > 0 (port/src/ingamemenu.c). u25 A2: shopItemReset @0x65f00 lo CERO (strb @0x65f16, GOT 0x79758). (+2) |
 | 0x11ccae | M3 unidad 1: ptr caso 0x15 rama 4: item actual = 0x11ccae (u16 following 0x11ccad; port/src/ingamemenu.c). (+1) |
-| 0x11d9ef | M3 unidad 1: byte check caso 0x15 rama 3: (s8)0x11d9ef > 0 (port/src/ingamemenu.c). (+1) |
+| 0x11d9ee | u25 A2: (s8) contador de records 0x6a de shopItemReset (bucle i < n sobre recs_a 0x11d9f0, (s16)-1 por record; GOT 0x79b8c, ldrb @0x65f1c). (+1) |
+| 0x11d9ef | M3 unidad 1: byte check caso 0x15 rama 3: (s8)0x11d9ef > 0 (port/src/ingamemenu.c). u25 A2: shopItemReset @0x65f00 lo CERO (strb @0x65f10, GOT 0x79750). (+2) |
 | 0x11d9f0 | M3 unidad 1: ptr caso 0x15 rama 3: item actual = 0x11d9f0 (port/src/ingamemenu.c). (+1) |
 | 0x11ebc4 | M3 unidad 1: i16 check caso 0x1b: si (s16)0x11ebc4 >= 0, ptr = 0x11ebc4 direccion (port/src/ingamemenu.c). (+1) |
 | 0x120644 | Tienda unidad 1: count (byte, s8) de la base de items 0x120646 (pagina 2 de tienda); shopKey @ELF 0x36f00: cnt = (u8)(((s8)c + ((s8)c>>31 & 3)) >> 2); pool 0x371cc..0x3750c; port/src/shop.c. (+1) |
@@ -156,7 +168,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110f00 | - status aux u8 (GOT 0x79378): r3 de setGameStatusGamePlaying = (modo!=0 && modo!=2) ? modo : *0x110f00; todos los casos escriben r3 (@0x4a906..0x4a9d4) (+1) |
 | 0x110f01 | - modo de updateGamePlaying u8 (GOT 0x79374): 0 = loader, 1 = playing, 2 = dialogo; escrito por setGameStatusGamePlaying @0x4a8c4 (+1) |
 | 0x110f03 | - s32 lado A del bloque final del paso 8 (GOT 0x79b1c; ldr @0x55b08) (+1) |
-| 0x110f05 | - u8 (GOT 0x79368); setGameStatusGamePlaying case 1 escribe 8 (movs r2,#8 @0x4a914) (+1) |
+| 0x110f05 | - u8 (GOT 0x79368); setGameStatusGamePlaying case 1 escribe 8 (movs r2,#8 @0x4a914) (+1); u45 useSkill @0x67674 lo lee (ldrb @0x576e6 ELF) y en el camino del heroe, si `(s8)*b_a != 8` escribe 8 en 0x110f05 y 0x110f04 (strb @0x576f2/0x576f8 ELF) |
 | 0x11c3fc | - s32; setGameStatusGamePlaying case 0 escribe -1 (rsbs/str @0x4a94e..58) (+1) |
 | 0x11c41c | - s32; setGameStatusGamePlaying case 1 y paso 7 escriben 1 (str @0x4a924/0x558e2) (+1) |
 | 0x7d01c | - presupuesto de frames u32 (GOT 0x798c8): el paso 8 escribe 0xe1<<6 = 0x3840, o 0x4650 si *0x1062e8 != 0 (@0x55a16..2c) (+1) |
@@ -272,7 +284,11 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x10eac0 | Buffer borrado por initPopupInfo (0x18 bytes, *(GOT 0x79648) = 0x10eac0): memset(...,0,0x18) @0x2cb5a. Solo escritura conocida: el memset. |
 | 0x10ea9c | Buffer borrado por initPopupInfo (0x24 bytes, *(GOT 0x7964c) = 0x10ea9c): memset(...,0,0x24) @0x2cb68. Solo escritura conocida: el memset. |
 | 0x106700 | Flag de tecla presionada (s8, *(GOT 0x7940c) = 0x106700): keyPressed2 @0x22b20 lo lee con extension de signo (lsls/asrs 0x18 @0x22b2a..2c) y si != 0 y el game status (**(GOT 0x793d0) = 0x106758) == 2 llama gamePlayingKeyPressed(*(int*)*(GOT 0x79410) = 0x1066fc) (bl 0x4f75c). |
-| 0x1066eb | Flag de tecla soltada (u8, *(GOT 0x79414) = 0x1066eb): keyReleased2 @0x22b58 lo usa de gate, llama gamePlayingKeyReleased(*(int*)*(GOT 0x79418) = 0x10674c) (bl 0x47274) si status == 2, y SIEMPRE lo borra a 0 despues del gate (strb @0x22b80). |
+| 0x1066eb | Flag de tecla soltada (u8, *(GOT 0x79414) = 0x1066eb): keyReleased2 @0x22b58 lo usa de gate, llama gamePlayingKeyReleased(*(int*)*(GOT 0x79418) = 0x10674c) (bl 0x47274) si status == 2, y SIEMPRE lo borra a 0 despues del gate (strb @0x22b80). u28 A2: mismo almacen reutilizado como array de precios int del gemShop (gemShopTouch @0x3fe44: ldr [r0,r3] @0x3fee8 con r0 = sel*4, base = *(GOT 0x79414); en BSS, sin contenido en file). (+1) |
+| 0x110ae8 | u28 A2: gemas/money del jugador (*(GOT 0x79400) -> 0x110ae8; gemShopTouch @0x3fe44 ldr r4,[r3] @0x3fedc; save.h ya lo tenia como **gem_ref de saveGemData). (+1) |
+| 0x7cda0 | u28 A2: tabla .rodata de 6 punteros a class names Java (0x7593a/0x75958/0x75976/0x75994/0x759b2/0x759d1, "com.oddyarts.aur*"); gemShopTouch la copia a stack (ldm/stm @0x3fe66-70) y pasa strs[sel] al helper JNI 0x1c8c4. (+1) |
+| 0x7cdb8 | u28 A2: byte B de request de compra del gemShop (.data, 0xff en file; GOT 0x79884): gemShopTouch @0x3fe44 lo lee como (s8) (@0x3ff54), decide (2 -> setGamePlayStatus(2)+setGameStatusGamePlaying(A); 4 -> setGamePlayStatus(4)+changeInGameMenu(A,1)) y lo resetea a 0xff con A (@0x3ffa6-aa). (+1) |
+| 0x7cdb9 | u28 A2: byte A de request de compra del gemShop (.data, 0xff en file; GOT 0x79888): leido como (s8) @0x3ff4c; ambos -1 -> setGamePlayStatus(2)+setGameStatusGamePlaying(1); A == 5 (con B == 2) -> setUnitStatus(*(GOT 0x79318), 4) @0x3ff8e. (+1) |
 | 0x106758 | Game status (int, **(GOT 0x793d0) = 0x106758): keyPressed2/keyReleased2 solo actuan si == 2 (juego en curso); setGameStatusGamePlaying es hook en popup.c (bl 0x4a8c4 @0x4b46e). |
 | 0x1ec184 | screen_b (int, doble indireccion *(0x79214) @0x2781e..20): V para setPopupPos. Tienda unidad 2: shopTouch @ELF 0x37510 la lee como V del rect salir (0x3793a, via 0x79214) y del yv de scrolls con isPad (@0x37966..6c); port/src/shop.c. Forja u16: drawForgeEquipCraft dibuja el detalle bloqueado (KEY_STR_191) en y = *(0x79214) via W@0x38dba-be (ldrsh doble indireccion), igual que ccp_ybase del port. (+2) |
 | 0x1ec188 | screen_a (int, doble indireccion *(0x79210) @0x2780e..10): H para setPopupPos. Tienda unidad 2: shopTouch @ELF 0x37510 la lee como H @0x37558 (rects 1/2 @0x37570/0x3763c y r0 de buttonInfoWindowTouch2 @0x37aa8); port/src/shop.c. |
@@ -306,6 +322,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x7956c | bytes @0x11bc09 (clase por grupo, s8); 0x7956c -> BLADE_DUNGEON_DATA |
 | 0x79614 | Forja u6/u16: resultados u8[0x22] de checkCraftAlchemy (GOT 0x79614): getCheckCraftAlchemy @ELF 0x284bc lee r3 = W@0x284c8 + 0x284c2 = 0x79614, retorno *(u8*)0x79614[idx] (ldr @0x284d2); drawForgeEquipCraft lo consulta por fila abierta @0x38bae (==0 -> SetColor 0xaaaaaa); port shop_get_check_craft_alchemy (s->al_check). (+1) |
 | 0x79618 | Forja u6/u16: tabla de recetas alchemy/equip (GOT 0x79618), 0x22 recetas x stride 0xe (7 u16); checkCraftAlchemy @0x284bc la indexa (slot via W@0x28490 = 0xfffff764 -> 0x79618); drawForgeEquipCraft lee receta con ldrh/ldrsh [cr + (base+i)*0xe] @0x38adc-f0 y [cr + (s8)cursor*0xe] @0x38c14-1e; port s->al_recipes (u16[0x22*7]). OJO: NO es 0x79610. (+1) |
+| 0x79644 | Tienda u101: slot GOT con el puntero al string rodata "KEY_STR_1910" @0xb8b5c (leyenda fija del popup de borrado multiple); GL_DrawString(*(0x79644), split, ybase-0x19, 1) en drawDeleteMultiItemPopup @0x28ad8 (ldr r0,[r6,r3] @0x28bb0-2 con pool 0x28cc4 = -0x870; bl 0x6c414 @0x28bb6). El port lo pasa como literal "KEY_STR_1910" via ds_str. |
 | 0x79640 | *   price = *(u32*)&ITEM_PRICE_DATA[id*4]  (slot GOT 0x79640) (+2) |
 | 0x796ac | /* heroSel @0x10e998 (GOT 0x796ac), dialogImgNumber, tmpHeroUnit y los |
 | 0x798dc | (u16)*(P+0x90), case 10 usa (s16)*(P+0x20)); 0x798dc -> waveLevel-add |
@@ -314,7 +331,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x79a9c | 0x79a9c -> CLASS_BASE_STAT_DATA @0x100460 (consumidor localizado). |
 | 0x79b98 | @0x110a14 (u16, maptype 5); 0x79b98 -> waveLevel @0x10fdbe (u16, |
 | 0x79bb8 | - GOT slot 0x79bb8 -> 0xd91c8 = GRP_TABLE (258 filas x 0x1a, indexada por (s16)u[+2]): el tail de getRewardFromTarget lee +0 (V ajuste kind 2), +0xc (item kind 5) y +0xe (item kind 3) via GOT 0x799b8 (lit 0xfffffb04 @0x51482); otra referencia via 0x79bb8 (hero_skill_motion en pdc, revisar consumidor). (+1) |
-| 0x79bf8 | - `skillDescTable` @ELF **0xd9a66** (slot 0x79bf8): entradas de 0x12=18 B, |
+| 0x79bf8 | - `skillDescTable` @ELF **0xd9a66** (slot 0x79bf8): entradas de 0x12=18 B; **u46** makeSkillEffect lee el p6 de createSkillObject como (s16)tbl[skill*0x12+0] (ldrsh @0x56d38) |
 | 0x79c80 | - Se guarda en el global **byte @0x1109cc** (slot GOT 0x79c80) por el setter |
 | 0x79ca0 | **@0x11c470** (slot 0x79ca0) = **timer universal** de la AI de boss |
 | 0x79d08 | 5. Contador de repeticiones **@0x11c440** (slot 0x79d08) = `data[idx2]` |
@@ -443,13 +460,21 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x89c54 | \| 0x89c54/0x89c58 \| combo flag_f/flag_10 \| 0 \| addHit \| |
 | 0x89c58 | \| 0x89c54/0x89c58 \| combo flag_f/flag_10 \| 0 \| addHit \| |
 | 0x89c5c | \| 0x89250 / 0x89c5c \| hit_cur / hit_last \| 0 \| runtime \| |
-| 0x895bc | **M2b unidad 4 (RESUELTO)**: ptr a la tabla de blade (6 filas x 10 B: id s16 @2, tipo u16 @8); poblada en runtime, escritor no resuelto -> NULL en rayapp. |
-| 0x895cc | **M2b unidad 4 (RESUELTO)**: ptr a la tabla de skill types (filas de 0x1a B: tipo s8 @0, activo s16 @2, pasivo s16 @4, base s16 @6, s16 @8); poblada en runtime -> NULL. |
-| 0x897f0 | **M2b unidad 4 (RESUELTO)**: ptr a la tabla activa de detail data (63 filas x 0xe B, getSkillDetailDataValue tipo 0: base*s16@6 + s16@8); poblada en runtime -> NULL. |
-| 0x897f8 | **M2b unidad 4 (RESUELTO)**: ptr a la tabla pasiva de detail data (35 filas x 5 B, tipo 1: base*s8@1 + s8@2); poblada en runtime -> NULL. |
-| 0x89550 | **M2b unidad 4 (RESUELTO)**: ptr al array de niveles de blade (s8 por idx; lvl <= 0 -> getBladeDataValue devuelve -1); poblada en runtime -> NULL. |
-| 0x89c04 | **M2b unidad 4 (RESUELTO)**: ptr al array de slots de blade (u8 idx*3+k; slot == 2 suma el bonus k); poblada en runtime -> NULL. |
-| 0x89590 | **M2b unidad 4 (RESUELTO)**: ptr al array de bonuses de blade (s8 idx*3+k, se acumulan con &= 0xff por paso); poblada en runtime -> NULL. |
+| 0x895bc | **M2b u32 (RESUELTO)**: ptr a la tabla de blade (6 filas x 10 B: id s16 @2, tipo u16 @8); valor de fichero 0x100418 = BLADE_SUMMON_DATA (estatica, extraida en gamedata.h). |
+| 0x895cc | **M2b u32 (RESUELTO)**: ptr a la tabla de skill types (filas de 0x1a B: tipo s8 @0, activo s16 @2, pasivo s16 @4, base s16 @6, s16 @8); valor de fichero 0xe339e = SKILL_DATA (98 filas x 0x1a, estatica, extraida en gamedata.h). |
+| 0x897f0 | **M2b u32 (RESUELTO)**: ptr a la tabla activa de detail data (63 filas x 0xe B, getSkillDetailDataValue tipo 0: base*s16@6 + s16@8); valor de fichero 0xdd19e = ACTIVE_SKILL_DETAIL_DATA (estatica, extraida en gamedata.h). |
+| 0x897f8 | **M2b u32 (RESUELTO)**: ptr a la tabla pasiva de detail data (35 filas x 5 B, tipo 1: base*s8@1 + s8@2); valor de fichero 0xdd0ee = PASSIVE_SKILL_DETAIL_DATA (estatica, extraida en gamedata.h). |
+| 0x89550 | **M2b u32 (RESUELTO)**: ptr al array de niveles de blade (s8 por idx; lvl <= 0 -> getBladeDataValue devuelve -1); valor de fichero 0x11bc09 = bladeLevel, en .bss (runtime; NULL en rayapp = niveles al estado inicial). |
+| 0x89c04 | **M2b u32 (RESUELTO)**: ptr al array de slots de blade (u8 idx*3+k; slot == 2 suma el bonus k); valor de fichero 0x7d434 = BLADE_DATA (18 B, estatica, extraida en gamedata.h). |
+| 0x89590 | **M2b u32 (RESUELTO)**: ptr al array de bonuses de blade (s8 idx*3+k, se acumulan con &= 0xff por paso); valor de fichero 0x11bbf7 = bladePoints (18 B), en .bss (runtime; NULL en rayapp = bonus a 0). |
+| 0x8956c | **M2b u30/u32 (RESUELTO)**: ptr a registros de blade por (skill,nivel): fila (0x14*idx + lvl - 1) x 0x10 B; tipo u16 @0xe usado por los casos 0-9 del dispatcher getBladeDataValue @0x6809c; valor de fichero 0xc378e = BLADE_DUNGEON_DATA (estatica, extraida en gamedata.h). |
+| 0x8958c | **M2b u30/u32 (RESUELTO)**: ptr; byte 0 = (s8) id de skill para la recursion del caso 4 de getBladeDataValue ((s8)ptr[0] = 0xff -> -1); valor de fichero 0x7d808 = selectBlade (1 byte, estatica, extraida en gamedata.h). |
+| 0x899b8 | **M2b u30/u32 (RESUELTO)**: ptr a sub-registros de blade (stride 0x1a, indexados por el id s16 de blade_tbl[idx*10+2]): +4 s16 (caso 6, clamp 0xc8) y +6 s16 (caso 7, clamp 0xf); valor de fichero 0x10049c = CHAR_DATA (estatica, extraida en gamedata.h). |
+| 0x895ec | **A3 u33**: ptr a mySkillLevel @0x11c37f (98 B, .bss: nivel del jugador por skill id); usado por getActiveSkillRequireMp @0x675f0 (+0x4c) y getActiveSkillDetailDataTotalCounter @0x6772c (+0x4e). |
+| 0x897ec | **A3 u33**: ptr a addSkillLevel @0x11c31d (98 B, .bss: nivel anadido por skill id); mismos usos que 0x895ec (la suma my+add alimenta getSkillDetailDataValue). |
+| 0x89bcc | **A3 u33**: ptr a MOVING_SKILL_DATA @0xdd00c (130 B = 26 filas x 5, id s8 @0; estatica, extraida en gamedata.h); getMovingSkillIndex @0x66a04 busca el id y devuelve el indice o -1. **u46**: makeSkillEffect usa el byte @+3 de la fila del midx como flag de boomerang (== 2 -> setBoomerangInitPos; solo el skill 2 en la tabla real). |
+| 0x894c4 | **A3 u34**: ptr a unitIndexCount @0x111818 (3 B, .bss: numero de unidades; byte 0 con signo); getBladeSkill @0x68608 exige (s8)*ptr > 1. |
+| 0x89318 | **A3 u34**: ptr a unitIndex @0x11181c (480 B, .bss: array de punteros a unidad); getBladeSkill lee unitIndex[1] y de esa unidad el charIdx s16 @2. |
 | 0x89eb4 | ## 5. Globals runtime (base GOT 0x89eb4, valores de fichero) (+2) |
 
 ## 2. Offsets de unidad (stride 0x1e0) citados en el port
@@ -523,8 +548,11 @@ codigo/docs con al menos una linea de evidencia:
 | 0x6e | /* confirm (SCRWIDTH-0xf0, CY+0x6e, 200, 0x20): dialogImgNumber=0 + |
 | 0x70 | * confirma; u+0x70 era un campo distinto). El texto sale por |
 | 0x73 | fill_box_alpha(vp, cx - 0x1e, cy + 0x73, 0x96, 0x14, 0x000000, 0x7d); |
+| 0x74d76 | Tienda u102: string rodata "OK" dibujado por drawOkPopupBox @0x28580 via drawImageAlphabet bl 0x60998 @0x285ca (W 0x4c7b4 @0x285d8 + add r0,pc @0x285be, pc 0x285c2; args split, y+0x97, 1, 0, 1, 0, 0). El port lo pasa como literal "OK" via ds_image_alphabet. |
 | 0x75 | uitext_push(text, "Switch to Detail Map", cx + 0x2d, cy + 0x75, 4, |
+| 0x75dc4 | Tienda u100: string rodata ("KEY_STR_1911", borrado OK) pasada a setPopupInfo @0x2b334 por deleteMultiItemPopupKey @0x2c5e0 (add r2,pc @0x2c722 con 0x4969e del pool 0x2c768 + pc 0x2c726) y deleteMultiItemPopupTouch @0x2c770 (0x494f6 + pc 0x2c8ce @0x2c8ca-2); c = 0xfff9d7 (pools 0x2c76c/0x2c928), r0 = 0 (key) / res R4 (touch), r1 = -1 (rsbs), sp[0] = -1, sp[4] = 1. msg_1911 nuevo del port (port/src/shop.c). |
 | 0x75ed2 | M3 unidad 2: string rodata ("KEY_STR_1955") pasada a setPopupInfo @0x3b334: add r2,pc @0x308aa con pool 0x30910 (0x45624 + 0x308ae = 0x75ed2); c = 0xfff9d7 (pool 0x30914), sp[0] = -1 (rsbs), sp[4] = 4. (+1) |
+
 | 0x78 | *(unsigned short *)(u + 0x78) = 1; |
 | 0x7a | *(unsigned short *)(u + 0x7a) = 1; |
 | 0x7c | *(unsigned short *)(u + 0x7c) = 0; |
@@ -1663,3 +1691,49 @@ sumar los offsets negativos del literal pool de la funcion.
 | 0x7945c (Ghidra 0x8945c) | `int*` base del buffer de SERIALIZACION (saveData fija con malloc @0x5cfd8); writeData* escriben `*(buf + pos)`. Ver docs/contract_save.md §1. (+1) |
 | 0x79460 (Ghidra 0x89460) | `int*` cursor de escritura de saveData (writeData* hacen `(*pos)++`; saveData lo inicia a 8 @0x5cfda). (+1) |
 | 0x79824 (Ghidra 0x89824) | `int*` a tabla de 0x81 s16: ids donde NO se puede guardar; canISave @0x34614 la recorre (0x102 bytes) contra `*(s16*)*(0x79324)`. (+1) |
+| 0x10e9d0 | (+2) u17 FORJA: slot de melting; getMeltingResultRate @0x65bf8 lee (s16)items_123b4a[(s8)*0x10e9d0*0x6a] (ldrsh @0x65c12, slot via GOT 0x79760). Escritor aun no resuelto (pantalla de melting). |
+| 0x10ea40 | (+2) u18 FORJA: inGamePreStatus — estado de confirmacion del enchant en forgeEnchantKey @0x47d68/forgeEnchantTouch @0x47f40: (s8) 1 -> devolver item 0x11cc42 al equip 0x11e872[slot 0x10ea92] + changeInGameMenu(1,1); 2 -> moverlo a pagina 0 (0x123b4a, searchEmptyIdx) + changeInGameMenu(2,1); otro -> solo play(0x1c,0). Slots 0x796f8 (key pool 0x37f24, touch pool 0x3811c). |
+| 0x10ea92 | (+2) u18 FORJA: slot de equip seleccionado (s8); forgeEnchantKey @0x47d68: dest = 0x11e872 + (s8)*0x10ea92*0x6a (ldrsb @0x37e5c, muls @0x37e60, slot 0x796e4) y 0x10ea3e = *0x10ea92 @0x37e9a-c. |
+| 0x10ea54 | (+3) u18 FORJA: u16 escrito 0x84 al abrir el popup de enchant (strh @0x37e18 key / @0x37ff2 touch; slot 0x79734). Ya tenia fila del menu in-game (M3 unidad 1). |
+| 0x106754 | (+2) u18 FORJA: u8 escrito 0 al abrir el popup de enchant (strb @0x37dca via slot 0x79838, tras 0x37e1a key / directo @0x37ff8 touch). |
+| 0x11cc42 | (+2) u18 FORJA: item colocado en la forja (struct 0x6a): forgeEnchantKey/Touch leen id (s16)[0] (ldrsh @0x37e6e/0x37ec8/0x38064/0x380bc) y color (s8)[0x12] (ldrsb @0x37e72) y guard de nivel (s8)[0xc] > 0xe (ldrb @0x37df2/0x37fca -> setPopupInfo 0x76355/0x76387); memcpy(dest, 0x11cc42, 0x6a) blx 0x1ad04. Slot 0x79834. (+3) u23: drawForgeInchant @0x51504 la lee via el mismo slot 0x79834 @0x515e6-ec: id (s16)[0] para sel, (s8)[0xc], (s8)[0x12], (s16)[0x14]/[0x16] y nombre (+0x2a). |
+| 0x11e872 | (+3) u18 FORJA: inventario de equip (records 0x6a) — destino del estado 1 del confirm (0x11e872 + (s8)*0x10ea92*0x6a, slot 0x795c0). Ya tenia fila (struct heroe). |
+| 0x123b49 | (+2) u18 FORJA: count pagina 0 del inventario — incrementado en el estado 2 del confirm (ldrb/adds #1/strb @0x37ee2-6/0x380d6-a, slot 0x792e4 = ds_cnt_p0). |
+| 0x10eafc | (+1) u26 A2: (s16) indice del item seleccionado del inventario principal — getMainInvenItemIndex @0x28334 devuelve (s16)*0x10eafc (ldrsh @0x2833c); lo leen crystalExtractSelect @0x2b758 y crystalEquipPopupSelect @0x2b7da via bl 0x28334. Global de BRAVO (B2): puntero 0x10eafc = inven_main_sel_ptr, portado en inventory.c; en shop.c hay definicion WEAK (fallback idx 0) para enlazar en solitario. |
+| 0x1e8b04 | **u36 A3**: pool de objetos de skill (initSkillObject @0x7b838): *(GOT 0x89e38) -> 0x1e8b04, 50 records de 0x5c = 0x11f8 B (.bss); dword 0 del record = indice asignado o -1 libre; init hace memset 0 + dword0 = -1. getSkillObject @0x6b88c devuelve el primer record con dword0 < 0 y lo marca con su indice (caller: spawnMyUnit @0x6b8b8 via bl 0x6b8c2). |
+| 0x1e8a3c | **u36 A3**: counts de objetos de skill: *(GOT 0x89e3c) -> 0x1e8a3c, u32 por record (200 B justo antes del pool); init/release los ponen a 0. getPstSkillObject @0x6b984 devuelve este puntero (ldr [r0] @0x6b988). **u46**: createSkillObject @0x7b8b8 anade aqui el puntero del record (str @0x6b8e2); con indice >= 50 (0xc8 B) desborda sobre el dword 0 de pool[0] (0x1e8b04), dejando alli el valor del puntero. |
+| 0x1e8a38 | **u36 A3**: contador de skills activas (int): *(GOT 0x89e40) -> 0x1e8a38; init/release lo ponen a 0. getCurrentSkillCount @0x6b974 lo devuelve (ldr [r3] @0x6b97a). **u46**: createSkillObject @0x7b8b8 lo incrementa tras anadir el record al array (str @0x6b8e0); gates < 0 (@0x6b8d2) y nuevo > 0x32 (@0x6b8e4) -> NULL. |
+| 0x1e8a37 | **u36 A3**: byte de estado de objetos de skill: *(GOT 0x89e44) -> 0x1e8a37; init/release lo ponen a 0 (strb @0x6b874/0x6b95a). |
+| 0x11018c | **u36 A3**: byte "skill usable en este mapa": checkCanUseSkillMap @0x5f440 devuelve *(u8*)*(GOT 0x89afc) (ldrb @0x4f446 ELF). Callers: UI skills 0x5dad4/0x5e058 y useSlot @0x5f548 (Ghidra). |
+| 0x11009c | **u37 A3**: pool de prints de dano: *(GOT 0x8996c) -> 0x11009c, 20 records de 0xc = 0xf0 B (.bss); record: [0]=tipo (0xff libre), [2]=x s16, [4]=y s16, [6]=ttl u8, [8]=valor u32. Escritores: setDamagePrint @0x566c0, updateDamagePrint @0x56734 (y-=6 salvo mascara 0x301 = tipos 0/8/9), initDamagePrint @0x56b80. |
+| 0x110024 | **u37 A3**: pool de prints de critico: *(GOT 0x89970) -> 0x110024, 10 records de 0xc = 0x78 B (.bss); mismo layout, ttl 10 (setCriticalPrint @0x56ba0), update sin mascara (updateCriticalPrint @0x56bd4), init via initDamagePrint/initCriticalPrint @0x56b68. |
+| 0x11c43f | **u38 A3**: byte de guardia rota del boss (setBossGuardOff): getBossStatusGuardOff @0x6c068 devuelve *(u8*)*(GOT 0x89c9c) (ldr r3,[pc,#8]; add r3,pc; ldr r3,[r3]; ldrb r0,[r3] @0x5c068-70 ELF). Writer: setBossGuardOff @0x6bf3c (strb r0,[r3] @0x5bf3c-42 ELF); callers createEventBoss @0x6d0f0 y updateBossUnit @0x6cd68 (reset a 0). |
+| 0x7f694 | **u42 A3**: int indice de efecto de arma (.data, valor inicial 0): setWeaponEffectDataIndex @0x76d50 (str @0x66d56 ELF) y getWeaponEffectDataIndex @0x76d60 (ldr @0x66d66 ELF), ambos via *(GOT 0x79da4). |
+| 0x795c0 | **u43 A3**: slot GOT de la tabla weapon-type -> id de efecto leida por setWeaponDamageEffect @0x58d38 (ldr r1,[pc,#0x254]; add r1,pc; ldr r1,[r1] @0x48d46-4c ELF; valor estatico del GOT = 0x11e872): lectura (s16)tbl[idx*2] con idx 0x9f (kind != 0, offset 0x13e = record 3 campo 0 del inventario de equip stride 0x6a) o 0xd4 (kind == 0, offset 0x1a8 = record 4 campo 0); eff < 0 -> sin particula. |
+| 0xeeaf0 | **u43 A3 (evidencia extra)**: byte 0 del record de 9 (tabla *(GOT 0x792e0)) es el BIT DE GRUPO del efecto de arma en setWeaponDamageEffect: ldrb [r7, r3] @0x48e34 ELF con r7 = eff*9; bit > 8 -> return; 1<<bit decide grupo (0x180 = y exacto, 0x70 = setShake+y-0xf, 0xf = y-0xf). Valores reales eff 0..12: 0,1,1,3,4,1,1,3,4,0,1,1,3 (datos ELF 0xeeaf0). |
+| 0x11c57e | **u44 A3**: stat de party del heroe (s16, .bss) leido por skillHitUnit @0x62818 como base del bloque 0x53 (ldrsh @0x53170 ELF via *(GOT 0x797c0); r4 = valor, luego local_40 += local_40*r4/500 @0x53186). |
+| 0x11bba8 | **u44 A3**: gate global de fallo fijo (int): skillHitUnit @0x62818 lo lee `*(int*)*(GOT 0x79320) > 0` @0x52892-9a -> print 7 (miss) sin RNG para atacante no-heroe. |
+| 0x110efe | **u44 A3**: curFieldMap (s16, id del mapa actual): leido via *(GOT 0x79324) @0x52828 como gate `mapid != 1` de setGameStatusGamePlaying en las muertes/absorb de skillHitUnit (tambien lo consulta canISave @0x34614, fila existente). |
+| 0x10ee20 | **u44 A3**: max dano por kind (int[], indexado `(s8)*(u8*)0x110a20 * 4`): skillHitUnit @0x52fac-c2 ELF actualiza `[kind*4] = max(viejo, sp10)` cuando el atacante es el heroe (via *(GOT 0x79270); vecinos 0x10ee48 = contadores de kill, misma familia de indexado). |
+| 0x110a39 | **u44 A3**: pick byte del heroe (u8, .bss): tail de skillHitUnit @0x5312e-84 ELF (GOT 0x7938c): si `(s8)*pb < 0` y el objetivo esta muerto -> skip; si `>= 0` y la unidad de roster `0x1119fc + (s8)*pb*0x1e0` esta viva con et 1 -> skip; resto `*pb = u2[0]`. |
+| 0x110a38 | **u44 A3**: byte de gate escrito 0x14 por el tail del heroe de skillHitUnit cuando `*pb < 0x80` (strb @0x5317e ELF via *(GOT 0x79390)). |
+| 0x7cd78 | **u44 A3**: rango^2 de searchAndSetEnemyTarget (int, .data valor estatico 0x3e04 = 15876): skillHitUnit @0x530fa aprox lo pasa como 4o arg (ldr r3,[r7,r3] via *(GOT 0x79b64)); enemyai.c ya lo modelaba (fila de M2c). |
+| 0x795cc | **u44 A3**: slot GOT de SKILL_DATA (estatico 0xe339e): skillHitUnit lee el sfx `(s16)tbl[skill*0x1a+0xa]` @0x53104-14 ELF (>= 0 -> play); checkActivatedSkillBuff @0x677ec usa el kind s8 @+4 de la misma tabla (stride 0x1a). |
+| 0x110a0c | **u45 A3**: pick byte de useSkill (u8, .bss, GOT 0x79a78): useSkill @0x67674 escribe `*pb = u[0]` (strb @0x576da ELF) justo despues de `u[0x98] = (u8)skill` (strb @0x576cc) y antes del ramal del heroe. NOTA: es un byte DISTINTO del 0x110a39 de skillHitUnit (GOT 0x7938c). |
+| 0x110f04 | **u45 A3**: gate byte_b (u8, .bss, GOT 0x7936c): useSkill @0x67674 en el camino del heroe, si `(s8)*(GOT 0x79368 -> 0x110f05) != 8` escribe 8 en ambos bytes, orden 0x110f05 primero (strb @0x576f2) y 0x110f04 despues (strb @0x576f8 ELF). |
+| 0x79e48 | **u47 A3**: slot GOT de la tabla cos (estatica 0xb7a8c, 360 s16 escala 1024): mathCos @0x6bc40 hace wrap de una vuelta (a<0 -> +359 @0x6bc44; a>359 -> -360, subs #0x69+#0xff @0x6bc50) y `ldrsh r0,[r0*2,r3]` @0x6bc5c. updateBoomerangPos la usa con a=-10 (indice 349). |
+| 0x79e4c | **u47 A3**: slot GOT de la tabla sin (estatica 0xb77bc, 360 s16): mathSin @0x6bc68, mismo wrap que mathCos. cos[0]=1024, cos[90]=0, sin[90]=1024, sin[180]=0. |
+| 0x778bb | **u47 A3**: tabla de delays righthand (23 s8, estatica): updateRighthandRotationMovingPos @0x66e34 lee d=(s8)tbl[skill-0x14] (lit 0x56eb0 + add pc 0x56e50 + #7 @0x56e4a..50) solo si (unsigned)(skill-0x14)<=0x16; el residuo del gate es (rec[0x28]-delay) % d (idivmod con DIVISOR d, no % 3). Reales: [2,0x00 x21,3] (skill 0x14 -> 2, 0x2a -> 3). |
+| 0x778d2 | **u47 A3**: tabla de delays de delete (21 s8): deleteMovingEffectObject @0x67074 lee d=(s8)tbl[skill-0x15] (lit 0x570ac + add pc 0x57086 + #0x1e @0x57080..6); gates d==0, rec[0x28]!=d, rec[0x34]<0 y effect object con dword 8 < 0. Reales: indices 0/16/17/20 = 12/15/18/12 (skills 0x15/0x25/0x26/0x29), resto 0. |
+| 0x79d8c | **u47 A3**: slot GOT del array de effect objects (estatica 0x130a84, records de 0x2c): getEffectObjectUsingIndex @0x66bcc devuelve base+idx*0x2c (muls #0x2c @0x66bce) y freeEffectObjectUsingIndex @0x66b68 escribe [0x24] = [0x28] - 1 (@0x66b74..8, sin marcar el indice). |
+| 0x7935c | **u48 A3**: slot GOT del pool de unidades de los movers de skill: los 6 movers (0x56f28/0x56f88/0x570b0/0x571d0/0x57268/0x57354) resuelven `unidad = *(GOT 0x7935c) + (u32)rec[8]*0x1e0` (ldr + add pc + muls idx*15*32 @0x56f30..3e); contenido 0x1119fc = directPoint (fila existente). |
+| 0x79420 | **u48 A3**: slot GOT del board (estatica 0x116508 = fieldMap, fila existente): updateUnitMovingForward @0x56f88 pasa el board a checkPositionMoveO @0x23728 (bl @0x56ff4), removeUnitPosition @0x33598 (bl @0x5701a) y setUnitMapObjPosition @0x235d0 (bl @0x57050). |
+| 0x791f8 | **u48 A3**: slot GOT del radio de busqueda (DOBLE deref, en BSS sin contenido en file): updateMovingToEnemyPos @0x56f28, updateChaseEnemyPos @0x570b0 y updateGolemCanonPos @0x57268 usan R = 100 si isHeroUnit @0x58d48 sino `**(GOT 0x791f8)` (ldr [slot] + ldr [r] @0x56f48..52). La primera estimacion 0x78ff8 era erronea (add pc desalineado); 0x78ff8 esta fuera de PT_LOAD (es un slot GOT). |
+| 0x79200 | **u48 A3**: slot GOT del rango canon de golem (offset negativo desde la base 0x79eb4): updateGolemCanonPos @0x57268 hace rec[0x24] = rec[0x1c] - `**(GOT 0x79200)` en r7 == 0xa (@0x5730a..22) y rec[0x24] += `**(GOT 0x79200)`/6 (idiv trunc @0x5732a..3a) en 0xb <= r7 <= 0x10. |
+| 0x79490 | **u48 A3**: misma tabla de dir de boomerang (estatica 0x7d8c0) reutilizada por TODOS los 6 movers: pares s8 dx/dy en tbl[(s8)dir*2]/+1 (uforward/chase/randrot/shuriken) y bytes 8/9 para el offset init de golem canon (ldrsb/ldrb [r2,#8/#9] @0x572a0..c0). |
+| 0x7d114 | **u48 A3**: tabla de randrot (8 dwords {0..7}, contenido inicial del fichero): updateRandomRotationMovingPos @0x571d0 la baraja con shuffle @0x6bd4a cuando rec[0x28] == 0 y lee dir = (u8)tabla[contador*4] (lsls #2 + ldrb @0x57214..16). En 0x7d134 empieza el string KEY_STR_178: leer pasada la entrada 7 caeria al string, pero counter <= 7 por los gates. |
+| 0x11bbe8 | **u48 A3**: contador static de randrot (int): updateRandomRotationMovingPos @0x571d0 lo pone a 0 junto con el shuffle (@0x571e6, dos caminos de literal que convergen: 0x571e8+0xc4a00 y 0x57212+0xc49d6) y lo incrementa por lectura de dir (@0x57218..1a). |
+| 0xb777c | **u48 A3**: estado del xorshift de getRandom @0x6baf4 (16 dwords + contador @0x1e8cfc, state = (state+15) & 0xf): para n > 0 retorna |urand() % n| (blx 0x6ea94 @0x6bb68 + abs (r1+r3)^r3 @0x6bb6c..70) y para n <= 0 retorna 0 (movs r0,#0 @0x6bb50 + ble @0x6bb54). Ya portado 1:1 en rng.c (rng_state_tab/rng_state_idx/rng_get); los movers lo consumen via el hook SkillFxEnv.get_random (LCG en el driver CLI para determinismo). |
+| 0x79bd0 | **u46 A3**: slot GOT de la tabla multiobj (estatica 0xd91a8): getMultiObjectCount @0x66a28 la recorre como 4 pares {s16 skill, s16 count} stride 8 (ldrsh @0x56a38; fallback count 1 @0x56a4a); makeSkillEffect la usa para el numero de objetos por skill (reales: 5/37/40/43 -> 8). |
+| 0x79490 | **u46 A3**: slot GOT de la tabla de dir de boomerang (estatica 0x7d8c0): setBoomerangInitPos @0x66c94 lee pares s8 dx/dy en tbl[d*2]/tbl[d*2+1] (ldrsb @0x56cb2, ldrb+sx @0x56cbc) para +0x18/+0x1c con paso 0x96 o 0x69 (d < 0). |
+| 0x57c70 | **u49 A3**: jump table de updateSkill @0x57bc4: 11 bytes (06 0b 10 14 19 1e 23 28 2d 32 37) via __gnu_thumb1_case_uqi @0x6e990 (preserva r0-r3; bl @0x57c6c); target = 0x57c70 + 2*b[i] -> casos op 0..0xa: base(r1=speed)/sp(r1=mdelay,r2=speed)/boom/rh(r1=mdelay)/met(r1=mdelay)/mvenemy(r1=mdelay)/uforward(r2=speed, r1 ignorado)/chase(r2=speed)/randrot(r1=mdelay)/golem(r1=mdelay)/shuriken(r1=mdelay); op > 0xa salta directo al bucle de effect objects (bhi @0x57c6a). Ghidra pierde el arg r2 (speed) en los calls. |

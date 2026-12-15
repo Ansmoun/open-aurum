@@ -146,11 +146,131 @@ struct InGameMenu {
     int16_t g_11ebc4;
     uint8_t s2_10e988_0;         /* byte[0] de la struct S2 @0x10e988 */
 
+    /* inyectables/globals de la unidad 5 (inGameMenuSelectKey @0x3b5c8 /
+     * inGameMenuSelectTouch @0x3b7dc). */
+    uint8_t g_10ede0;            /* byte @0x10ede0 (GOT 0x79238); strb 0
+                                  * tras save/cash y en ramas del touch */
+    uint8_t g_10edf1;            /* byte @0x10edf1 (GOT 0x7925c); strb 2
+                                  * en la caja SCRWIDTH-0x28 del touch */
+    int16_t g_110a16;            /* s16 @0x110a16 (GOT 0x7953c); ldrsh en
+                                  * la rama 0x12 del touch @0x3b934 */
+    uint32_t g_106758;           /* word @0x106758 (GOT 0x793d0); se copia
+                                  * su byte bajo a 0x7cdb8 @0x3b8f2 */
+    uint8_t g_7cdb8;             /* byte @0x7cdb8 (GOT 0x79884); snapshot
+                                  * de save @0x3b8f2 (rama 0x21 touch) */
+    uint8_t g_7cdb9;             /* byte @0x7cdb9 (GOT 0x79888); = byte
+                                  * 0x10ea41 @0x3b8fe (rama 0x21 touch) */
+    const uint8_t *g_110c50;     /* tabla de bytes .bss @0x110c50 (GOT
+                                  * 0x794b8); LostMemory key: tabla[(s8)cur]
+                                  * == 1 habilita el popup @0x3d14a-c */
+    uint8_t g_10eb0c;            /* byte @0x10eb0c (GOT 0x795d8); lo escribe
+                                  * setPopupNextStepType @0x277d8 (strb r0
+                                  * @0x277de, solo usa r0) */
+    uint8_t g_1066b4;            /* byte @0x1066b4 (GOT 0x79248); flag de
+                                  * pressTouchKeyEvent @0x22f88 (strb 1
+                                  * @0x22f96 si era 0) */
+    int touch_key_word;          /* palabra escrita por pressTouchKeyEvent
+                                  * @0x22f9e (str r0 en 0x10edf1; el byte
+                                  * bajo solapa con g_10edf1) */
+    int g_1d6424;                /* word .bss @0x1d6424 (GOT 0x79df8); caja
+                                  * de cierre del touch LostMemory:
+                                  * x0 = *0x1d6424 - 0x28 @0x3d27a-82 */
+
+    /* inyectables de la unidad 8 (inGameMenuLoadGameKey @0x2b580 /
+     * inGameMenuLoadGameTouch @0x2b39c). */
+    uint8_t g_110a20;            /* byte .bss @0x110a20 (GOT 0x7927c): slot
+                                  * seleccionado del LoadGame (strb
+                                  * @0x2b5f6 key / @0x2b3f4 touch) */
+    const int16_t *g_110a22;     /* array s16 .bss @0x110a22 (GOT 0x79278):
+                                  * flags por slot; ldrsh [(s8)cur*2]
+                                  * @0x2b600 / [i*2] @0x2b3fa; -1 = vacio */
+
+    /* inyectables de la unidad 9 (inGameMenuSkillTreeKey @0x351fc /
+     * inGameMenuSkillTreeTouch @0x35ab0). */
+    uint8_t g_10ea39;            /* byte .bss @0x10ea39 (GOT 0x79678); gate
+                                  * <= 0x7f del grid del touch @0x35c4a /
+                                  * @0x35cce y del confirm del key
+                                  * @0x353b6 (el original lo escribe otro
+                                  * modulo, ej. buttonInfoWindow*) */
+    uint8_t g_7d808;             /* byte .data @0x7d808 (GOT 0x7958c) =
+                                  * selectBlade (docs/globals.md M2b u30);
+                                  * strb del cur en el touch @0x35be8 */
+    const uint8_t *g_11bc09;     /* tabla de bytes .bss @0x11bc09 (GOT
+                                  * 0x79550); key confirm: ldrb (u8)
+                                  * [(s8)cur] @0x352ae; touch cierre 2:
+                                  * ldrsb (s8) [(s8)cur] @0x35bda */
+
+    /* inyectables de la unidad 10 (inGameMenuItemInvenKey @0x3543c /
+     * inGameMenuItemInvenTouch @0x35d14). GOT base 0x79eb4 resuelta
+     * sistematicamente con pyelftools (todos los slots EXACTOS).
+     * Dispatcher 0x10eddc (simpleInfoStatus, GOT 0x79704), gate byte
+     * 0x10ea3b (inventoryStatus, GOT 0x7972c), cursor 0x10ea51
+     * (selectItemIdx, GOT 0x796cc) y word store 0x10ea58 (selectItem,
+     * GOT 0x79624) usan campos ya existentes del struct; bKey/kc son
+     * bkey_1066f8/keycode_1066f4 (GOT 0x79254/0x79258). */
+    const uint8_t *g_123b48;     /* mainInvenMaxSize @0x123b48 (GOT
+                                  * 0x792f8); count tab d=0: (s8)/4 =
+                                  * filas @0x35458-68, limite del
+                                  * page-down @0x356ac */
+    const uint8_t *g_122e06;     /* stuffInvenMaxSize @0x122e06 (GOT
+                                  * 0x794a8); count tab d=1 */
+    const uint8_t *g_120644;     /* cardInvenMaxSize @0x120644 (GOT
+                                  * 0x79310); count tab d=2 */
+    const int16_t *g_123b4a;     /* mainItemInven @0x123b4a (GOT 0x792e8);
+                                  * array tab d=0; lectura ldrsh
+                                  * [base + 0x6a*(s8)idx] @0x3561a (id de
+                                  * item, structs de 0x6a bytes) */
+    const int16_t *g_122e08;     /* stuffItemInven @0x122e08 (GOT
+                                  * 0x7961c); array tab d=1 */
+    const int16_t *g_120646;     /* cardItemInven @0x120646 (GOT
+                                  * 0x79314); array tab d=2 */
+
+    /* inyectables de la unidad 11 (inGameMenuEquipItemKey @0x3571c /
+     * inGameMenuEquipItemTouch @0x36034). GOT base 0x79eb4 resuelta con
+     * pyelftools: 0xfffff70c @0x3589c/@0x360cc -> slot 0x795c0 ->
+     * 0x11e872 (inventario de equipo, records de 0x6a bytes; lectura
+     * ldrsh [base + 0x6a*(s8)cur] @0x358aa/@0x360d4). Cursor 0x10ea3e
+     * (GOT 0x796f0), store 0x10ea58 (GOT 0x79624), dispatcher 0x10eddc
+     * (GOT 0x79704) y ciclo 0x10e98b (GOT 0x79728) ya existen; SIN gate
+     * 0x10ea3b en esta unidad. */
+    const int16_t *g_11e872;     /* equipItemInven @0x11e872 (GOT
+                                  * 0x795c0); id de item (s16), structs
+                                  * de 0x6a bytes */
+
+    /* inyectables de la unidad 12 (inGameMenuStashKey @0x3c3a4 /
+     * inGameMenuStashTouch @0x3c808). GOT base 0x79eb4 resuelta con
+     * pyelftools: 0xfffff8c8 @0x3c644/@0x3c89a/@0x3c9c6/@0x3cca4/@0x3cd00
+     * -> slot 0x7977c -> 0x11ebc4 (base del array del stash, records de
+     * 0x6a bytes, lectura ldrsh [base + 0x6a*(s8)cur]); 0xfffff974
+     * @0x3c50c/@0x3c5ba/@0x3c7c2/@0x3cc78 -> slot 0x79828 -> 0x11ebc2
+     * (stashStuffCount, byte); 0xfffff7cc @0x3c6e6/@0x3c720/@0x3c874/
+     * @0x3c8d2 -> slot 0x79800 -> 0xdd08e (byte .data, toggle de vista:
+     * lo leen y escriben key y touch). El campo g_11ebc4 (valor s16 de la
+     * unidad 5) y el store simbolico 0x11ebc4 comparten direccion con la
+     * base del array. */
+    const uint8_t *g_11ebc2;     /* stashStuffCount @0x11ebc2 (GOT
+                                  * 0x79828); limite del page-down del
+                                  * tab2 @0x3cc8a y del 0x23 gate==2
+                                  * @0x3c7d2 (DOWN/RIGHT usan
+                                  * (s8)count - 4 y ((s8)count/4)*4-1) */
+    const int16_t *g_11ebc4_ptr; /* base del array stash @0x11ebc4 (GOT
+                                  * 0x7977c); confirm tab2, rect 1, grid
+                                  * tab2, colas stash y rama biwt2 */
+    uint8_t g_dd08e;             /* byte .data @0xdd08e (GOT 0x79800);
+                                  * toggle de vista 0x39 (rsbs/adcs
+                                  * @0x3c726-8), gate del ciclo 0x31
+                                  * @0x3c6ea y rects 1/2 del touch
+                                  * @0x3c87a/@0x3c8de */
+
     int box[6];                  /* m_stUIBoxArea @0x10eac0 */
     int btn[9];                  /* m_stUIButtonArea @0x10ea9c */
     int select_index;            /* 0x10ea98 m_nSelectIndex */
     int button_info_index;       /* 0x10eb04 m_nButtonInfoIndex */
+    int selected_button_type;    /* 0x10eb00 (set/get 0x29b7c/0x29b8c,
+                                  * u144; SIN doc en globals.md) */
     int scroll_start_y2;         /* 0x10eaf0 m_nScrollStartY2 */
+    int scroll_start_y;          /* 0x10eaf8 m_nScrollStartY (setDraw
+                                  * ItemInfoStartY @0x29e04) */
 
     int send_gift_inven_index;   /* 0x106404 m_nSendGiftInvenIndex */
     uint8_t send_gift_phone_idx; /* 0x106473 m_bySendGiftPhoneNumberIndex */
@@ -173,6 +293,10 @@ struct InGameMenu {
      * en el original son dobles indirecciones GOT (**slot). */
     const uint8_t *bkey_1066f8;  /* **(0x1066f8): byte bKey (0 = sin tecla) */
     const int *keycode_1066f4;   /* **(0x1066f4): int keyCode */
+    const uint8_t *mode_106978;  /* **(0x106978): byte leido con ldrb en
+                                  * inGameMenuHelpTouch @0x36258/0x36292
+                                  * (la misma global int que dialog.c usa
+                                  * como close_timer2; aqui solo su byte 0). */
     const void *unit_index_11181c; /* contenido de 0x11181c: ptr a word
                                     * cuyo [0] es la unit lider
                                     * (ldr r2,[r3] @0x307ec). */
@@ -194,9 +318,77 @@ struct InGameMenu {
                                                     * pila (sp[0]=-1,
                                                     * sp[4]=4 en el asm) */
 
+    /* hooks de la unidad 5 (bl directos en @0x3b5c8/@0x3b7dc) */
+    int (*can_i_save)(void);                       /* @0x34614 (zone) */
+    void (*check_craft_crystal)(void);             /* @0x2834c (shop) */
+    const uint8_t *(*get_cash_dungeon_play_struct)(void); /* @0x50d90
+                                  * (OMITIDA red; struct con byte0 = flag) */
+    void (*set_processing_type)(int type);         /* @0x27c10 (shop) */
+
+    /* hooks de la unidad 8 (bl directos en @0x2b580/@0x2b39c) */
+    void (*set_load_type)(int type);               /* @0x22884 (boot) */
+
+    /* hooks de la unidad 9 (bl directos en @0x351fc/@0x35ab0) */
+    void (*button_info_window_key)(void);          /* @0x350f4 (shop.c,
+                                  * PORTADA; lee bKey/kc de sus globals) */
+    void (*button_info_window_touch2)(int x, int y); /* @0x35924 (main.c
+                                  * /shop.c, PORTADA); r0 = *0x1ec188+0xa,
+                                  * r1 = 0x1e @0x35cd6-de */
+
+    /* hooks de la unidad 10 (bl directos en @0x3543c/@0x35d14) */
+    int (*is_pad)(void);                       /* @0x6c090 (JNI; bx de las
+                                  * paginas del touch @0x35e84/@0x35efc) */
+    void (*sort_all_item_inven)(int param);    /* @0x65b78 (shop.c,
+                                  * PORTADA; key 0x31 @0x35684 con r0 = 0
+                                  * @0x354d6 y touch sort @0x35df6 con r0
+                                  * = [sp,0x14] = 0) */
+
+    /* hooks de la unidad 12 (bl directos en @0x3c3a4/@0x3c808) */
+    void (*set_game_status_game_playing)(void);  /* @0x4a8c4 (main.c,
+                                  * setGameStatusGamePlaying; cierre del
+                                  * key @0x3c6d2, sin argumentos) */
+
+    /* hooks de la unidad 11 (bl directos en @0x3571c/@0x36034) */
+    void (*get_item_list)(int n);  /* @0x643b4 (shop.c, getItemList;
+                                  * confirm @0x358b0 y touch @0x360da
+                                  * con r0 = (s8)cur residual del
+                                  * ldrsb/extension de signo) */
+
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
 #define INGAMEMENU_STR_KEY_1955 0x75ed2
+
+    /* strings rodata de la unidad 5 (pc-rel verificadas contra el ELF):
+     *   0x764f2 "KEY_STR_65"    0x764fd "KEY_STR_64"
+     *   0x76508 "KEY_STR_2029"  0x76515 "KEY_STR_2052"
+     *   0x74d93 "서버 접속시\n통화료가 부과됩니다.\n접속할까요?" (tarifa
+     *   de servidor; precede a setProcessingType 5/6). */
+#define INGAMEMENU_STR_KEY_65   0x764f2
+#define INGAMEMENU_STR_KEY_64   0x764fd
+#define INGAMEMENU_STR_KEY_2029 0x76508
+#define INGAMEMENU_STR_KEY_2052 0x76515
+#define INGAMEMENU_STR_SRV_FEE  0x74d93
+#define INGAMEMENU_STR_LM_TITLE 0xe7050
+#define INGAMEMENU_STR_LM_DESC  0xe3d92
+#define INGAMEMENU_STR_KEY_1898 0x76102
+#define INGAMEMENU_STR_KEY_1899 0x7610f
+#define INGAMEMENU_STR_KEY_2002 0x75b76
+
+    /* strings rodata de la unidad 8 (pc-rel verificadas contra el ELF):
+     *   0x75ca1 (coreano "no hay datos guardados...", popup del key
+     *   cuando el slot esta vacio; r2 = 0x4a691 + pc(0x2b610) @0x2b60c)
+     *   y 0x75c87 "KEY_STR_1894" (popup del touch; r2 = 0x4a87d +
+     *   pc(0x2b40a) @0x2b406). */
+#define INGAMEMENU_STR_LG_NODATA 0x75ca1
+#define INGAMEMENU_STR_LG_1894  0x75c87
+
+    /* strings rodata de la unidad 9 (pc-rel verificadas contra el ELF):
+     *   0x7628a (coreano "...para desafiar a la mazmorra Blade..."; r2 =
+     *   0x40fca + pc(0x352c0) @0x352bc) y 0x762da ("...consigue la
+     *   cualificacion al superar la mazmorra Blade"; r2 = 0x41004 +
+     *   pc(0x352d6) @0x352d2), popups del confirm del key tab 0. */
+#define INGAMEMENU_STR_ST_A     0x7628a
+#define INGAMEMENU_STR_ST_B     0x762da
 
     /* registro del ultimo setPopupType (para golden; el hook externo,
      * si esta instalado, sigue siendo el efecto real) */
@@ -217,6 +409,13 @@ struct InGameMenu {
     int popup_info_e;
     uintptr_t popup_info_str;
 
+    /* registro de la unidad 5 (para golden) */
+    int processing_type;         /* ultimo setProcessingType @0x27c10 */
+    int crystal_count;           /* llamadas a checkCraftCrystal @0x2834c */
+
+    /* registro de la unidad 8 (para golden) */
+    int load_type;               /* ultimo setLoadType @0x22884 */
+
     /* pendientes (el original llama a funciones de otros modulos) */
     int pending_play_status;      /* setGamePlayStatus @0x32850 (0=nada) */
     int pending_game_menu_status; /* setGameStatusGameMenu @0x39eac */
@@ -224,6 +423,43 @@ struct InGameMenu {
 
 InGameMenu *ingamemenu_init(void);
 void ingamemenu_free(InGameMenu *m);
+
+/* Helpers UI del motor, porteado 1:1 como funciones publicas:
+ *   setBoxUIInfo @0x28cd0: box[0]=w, [1]=h, [2]=x+w/2, [3]=y+h/2
+ *     (asrs aritmeticos), [4]=x, [5]=y (m_stUIBoxArea @0x10eac0).
+ *   getBoxUIInfo @0x28cf4: devuelve el puntero del record (GOT 0x79648).
+ *   setButtonUIBaseInfo @0x28d00: btn[0]=w, [1]=h, [2]=h/2, [3]=x,
+ *     [4]=y, [5]=x+w/2, [6]=a5, [7]=a6, [8]=h+a6 (m_stUIButtonArea
+ *     @0x10ea9c).
+ *   setButtonUIInfoByBoxInfo @0x28d2c: btn[0]=x, [1]=w, [2]=w/2,
+ *     [3]=box.y - ((h*(w+a5))-a5)/2, [4]=box.x - x/2, [5]=box.x,
+ *     [6]=h, [7]=a5, [8]=w+a5 (muls r2,r3,r2 @0x28d3e).
+ *   getButtonUIInfo @0x28d64: puntero del record (GOT 0x7964C ->
+ *     0x10ea9c). */
+void ingamemenu_set_box_ui_info(InGameMenu *m, int x, int y, int w, int h);
+int *ingamemenu_get_box_ui_info(InGameMenu *m);
+void ingamemenu_set_button_ui_base_info(InGameMenu *m, int x, int y,
+                                        int w, int h, int a5, int a6);
+void ingamemenu_set_button_ui_info_by_box_info(InGameMenu *m, int x,
+                                               int w, int h, int a5);
+int *ingamemenu_get_button_ui_info(InGameMenu *m);
+
+/* setDrawItemInfoStartY2 @0x2cba0: store plano de 32 bits en el global
+ * 0x10eaf0 (GOT 0x796f4; golden: global por puntero). El port interno
+ * usa m->scroll_start_y2 via set_draw_item_info_start_y2. */
+void ingamemenu_set_draw_item_info_start_y2(int *g, int v);
+
+/* setButtonInfoIndex @0x29b5c: store plano de 32 bits en el global
+ * 0x10eb04 (GOT 0x79684; golden: global por puntero). El uso interno
+ * del port usa m->button_info_index via set_button_info_index. */
+void ingamemenu_set_button_info_index(int *g, int v);
+
+/* setSelectedButtonType @0x29b7c (u144): store plano de 32 bits en el
+ * global 0x10eb00 (GOT 0x79688; golden: global por puntero). SIN doc
+ * en globals.md. El getter par @0x29b8c lee el mismo global con ldr
+ * plano (mismo slot GOT, lit @0x29b98). */
+void ingamemenu_set_selected_button_type(int *g, int v);
+int ingamemenu_get_selected_button_type(const int *g);
 
 /* changeInGameMenu @0x3cbb0 (1:1): state = nuevo estado, init = 2o arg. */
 void ingamemenu_change(InGameMenu *m, int state, int init);
@@ -233,5 +469,50 @@ void ingamemenu_charinfo_key(InGameMenu *m);
 
 /* inGameMenuCharInfoTouch @0x40918 (Ghidra; ELF 0x30918), unidad 3. */
 void ingamemenu_charinfo_touch(InGameMenu *m);
+void ingamemenu_help_key(InGameMenu *m);
+void ingamemenu_help_touch(InGameMenu *m);
+
+/* inGameMenuSelectKey @0x3b5c8 (Ghidra 0x4b5c8) + inGameMenuSelectTouch
+ * @0x3b7dc (Ghidra 0x4b7dc), unidad 5. */
+void ingamemenu_select_key(InGameMenu *m);
+void ingamemenu_select_touch(InGameMenu *m);
+
+/* inGameMenuLostMemoryKey @0x3d09c (Ghidra 0x4d09c) +
+ * inGameMenuLostMemoryTouch @0x3d1b4 (Ghidra 0x4d1b4), unidad 6. */
+void ingamemenu_lostmemory_key(InGameMenu *m);
+void ingamemenu_lostmemory_touch(InGameMenu *m);
+
+/* inGameMenuSetSystemKey @0x34648 (Ghidra 0x44648) +
+ * inGameMenuSetSystemTouch @0x3459c (Ghidra 0x4459c), unidad 7. */
+void ingamemenu_setsystem_key(InGameMenu *m);
+void ingamemenu_setsystem_touch(InGameMenu *m);
+
+/* inGameMenuLoadGameKey @0x2b580 (Ghidra 0x3b580) +
+ * inGameMenuLoadGameTouch @0x2b39c (Ghidra 0x3b39c), unidad 8. */
+void ingamemenu_loadgame_key(InGameMenu *m);
+void ingamemenu_loadgame_touch(InGameMenu *m);
+
+/* inGameMenuSkillTreeKey @0x351fc (Ghidra 0x451fc) +
+ * inGameMenuSkillTreeTouch @0x35ab0 (Ghidra 0x45ab0), unidad 9. */
+void ingamemenu_skilltree_key(InGameMenu *m);
+void ingamemenu_skilltree_touch(InGameMenu *m);
+
+/* inGameMenuItemInvenKey @0x3543c (Ghidra 0x4543c) +
+ * inGameMenuItemInvenTouch @0x35d14 (Ghidra 0x45d14), unidad 10. */
+void ingamemenu_iteminven_key(InGameMenu *m);
+void ingamemenu_iteminven_touch(InGameMenu *m);
+
+/* inGameMenuEquipItemKey @0x3571c (Ghidra 0x4571c) +
+ * inGameMenuEquipItemTouch @0x36034 (Ghidra 0x46034), unidad 11. */
+void ingamemenu_equipitem_key(InGameMenu *m);
+void ingamemenu_equipitem_touch(InGameMenu *m);
+
+/* Unidad 12 (inGameMenuStashKey @0x3c3a4 / inGameMenuStashTouch
+ * @0x3c808): dispatcher 0x10eddc == 1 -> buttonInfoWindowKey; el stash
+ * usa DOS cursores (0x10ea51 tab1 / 0x10ea4d tab2) con gate 0x10ea3b
+ * (1 = tabs del inventario, 2 = stash), count 0x11ebc2, array stash
+ * 0x11ebc4 y toggle de vista 0xdd08e. */
+void ingamemenu_stash_key(InGameMenu *m);
+void ingamemenu_stash_touch(InGameMenu *m);
 
 #endif

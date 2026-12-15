@@ -17,7 +17,13 @@
 
 #include "raster.h"
 
-void grp_set_alpha(int a);
+/* GL_SetAlpha @0x6cda0: a > 0xff -> 0x3f800000 (bits de 1.0f),
+ * a < 0 -> 0, si no a. Devuelve el valor guardado (golden; asm void). */
+int grp_set_alpha(int a);
+/* GRP_SetScaleType @0x6927c / GRP_getScaleType @0x6928c: byte de estado
+ * con lectura (s8). */
+void grp_set_scale_type(int t);
+int grp_get_scale_type(void);
 void grp_set_color(uint32_t c);
 void grp_set_scale(int n);
 

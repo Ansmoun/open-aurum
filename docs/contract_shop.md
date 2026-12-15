@@ -1091,3 +1091,1104 @@ dispatch). GOT base 0x79eb4 (verificada con el metodo de las unidades
   (a3d >= 0x80) pasa el gate (s8) <= 0x21 con itemlist[cursor] OOB;
   id2 en (0x283, 0x684) -> didx negativo (lee antes de desc); ids
   s16 negativos indexan db antes del inicio.
+
+## 18. Port unidad 17 - getMeltingResultRate @ELF 0x65bf8..0x65cd5 +
+getMeltingResutItemId @ELF 0x65d04..0x65d23 (Ghidra 0x75bf8/0x75d04;
+sesion 2026-12-02, ALFA, lane A1 FORJA)
+
+- **getMeltingResultRate**: param (r0) = id del ingrediente; el 2o arg
+  del caller (r1, usado por drawForgeMelting) NO se usa en el asm
+  (pdc lo lista como param_2 fantasma). id2 = (s16)items_123b4a
+  [(s8)*(u8*)0x10e9d0 * 0x6a] (ldrb+s8+muls 0x6a @0x65c08-10, ldrsh
+  @0x65c12; items via GOT 0x792e8, slot via GOT 0x79760 -> 0x10e9d0).
+  u4 = (u8)itemdb[id2*9] @0x65c22. switch u32 de (param - 0x30a)
+  (W@0x65ce0 = -778 @0x65c16; cmp #5 bhi default @0x65c24-6; tabla
+  uqi inline @0x65c2c = 03 0c 40 1a 23 34 via __gnu_thumb1_case_uqi
+  bl 0x6e990 @0x65c28): case 0 @0x65c32 base 3, u4>0xd -> default,
+  si no (u16)(s8)tbl0[u4] (tbl0 @0x77a2e = 0,0,20,20,20,20,30,30,30,
+  3,3,30,10,10); case 1 @0x65c44 u4>0xd -> base 3 @0x65c90, si no
+  0x19 salvo (1<<u4)&0x67c (W@0x65cec), luego 0xa salvo
+  (1<<u4)&0x3803 (W@0x65cf0), luego 3; case 2 @0x65cac base 0xf;
+  case 3 @0x65c60 base 3, u4>0x10 -> default, si no (u16)(s8)tbl3[u4]
+  (tbl3 @0x77a3a = 10,10,10,10,5,5,5,5,5,5,5,25,25,5,5,5,5); case 4
+  @0x65c72 u4<0x11: 0xf salvo (1<<u4)&0x1c180 (W@0x65cf8), 5 salvo
+  (1<<u4)&0x3e7f (W@0x65cfc), si no 3; u4>=0x11 -> 3; case 5 @0x65c94
+  base 3, u4>0x10 -> default, si no (u16)(s8)tbl5[u4] (tbl5 @0x77a4b
+  = 5,15,15,15,5,5,5,5,5,5,5,15,15,5,5,5,5). Cola comun @0x65cae:
+  (s16)((s8)itemdb[id2*9+2]*2 + (s8)itemdb[id2*9+1]*10 + base) con
+  clamp > 100 -> 100 (cmp #0x64 ble @0x65cca-ce).
+- **getMeltingResutItemId** ("Resut" [sic], simbolo original): idx =
+  (u16)(id - 0x30a) (W@0x65d24 = -778 @0x65d06; u16 @0x65d08-a);
+  idx < 6 -> (s16)tbl[idx] (ldrh @0x65d18; tbl @0x77a60 =
+  0x2c2..0x2c7); idx >= 6 -> -1 (W@0x65d2c = 0xffff).
+- **Port** (port/src/shop.c, seccion u17): shop_get_melting_result_
+  rate(s, id) + shop_get_melting_result_item_id(id); campo nuevo
+  g_10e9d0 en Shop (slot de melting; byte 0 del bloque del menu
+  in-game, ya documentado en globals.md fila 0x10e9d0). Reusa
+  shop_item_at (ldrsh de items con (s8)slot) e inv_itemdb.
+- **Sustituciones documentadas**: guards NULL de items_123b4a/
+  inv_itemdb (slots GOT siempre validos en el asm) y id2 < 0 (OOB de
+  itemdb no determinista) -> return 0.
+- **CLI**: `shop melrate id= slot= [items= db=]` (items u16 flat de 4
+  entradas stride 0x6a; db bytes flat 9/item). Salida: rate= iid=.
+- **Golden**: tests/shop_melrate_test.py, 27 casos, espejo Python
+  independiente (switch u32 con wrap, masks, tablas, (s8)/(s16)
+  exactos, clamp 100, iid bordes). UB evitado: slot >= 0x80 e id2 >= 6
+  (OOB no determinista, igual que en el original).
+
+## 19. Port unidad 18 - forgeEnchantKey @ELF 0x37d68..0x37ef6 +
+forgeEnchantTouch @ELF 0x37f40..0x380ea (Ghidra 0x47d68/0x47f40)
+
+- **forgeEnchantKey** (push {r4-r7,lr}; sub sp,#0x14). Gate *(u8*)
+  0x1066f8 == 0 -> EXIT @0x37d74-7a. kc = *(int*)0x1066f4 @0x37d80.
+  Dispatch (adds/beq + cmp/beq, verificado en desasm capstone):
+  - -1/0x32 @0x37db4/0x37d9a-c: *(u8*)0x10ea3d = 0 (via 0x37e1c ->
+    movs r2,#0; strb @0x37dca).
+  - -2/0x38 @0x37db8: guard *(u8*)0x10e9d0 > 0x7f -> EXIT @0x37dbc-c2;
+    si no *(u8*)0x10ea3d = 1 (strb r2=1 @0x37dc6-ca).
+  - -5/0x35 @0x37dce: r4 = (s8)*(u8*)0x10ea3d (ldrsb @0x37dd4).
+    r4 != 1 -> getItemList(0xe) bl 0x643b4 @0x37e38 + setPopupType
+    (0x13) bl 0x29e14 @0x37e3e. r4 == 1: canISave() bl 0x34614
+    @0x37dda; 0 -> setPopupInfo(0,-1,0x7637a "KEY_STR_1991",0xf03300,
+    -1,r4) bl 0x2b334 @0x37e30 ([sp]=-1, [sp,4]=r4). Guard *(u8*)
+    0x10e9d0 > 0x7f -> EXIT @0x37de6-ec. Guard (s8)(*(u8*)(*(int*)
+    0x11cc42 + 0xc)) > 0xe (ldrb +0xc @0x37df2; sxtb @0x37df4-6) ->
+    setPopupInfo(0,-1,0x76355 (texto coreano en el binario),0xf03300,
+    -1,r4) @0x37dfc-e2a (r2 = 0x37e06 + W@0x37f10 0x3e54f = 0x76355).
+    Si no: setPopupType(0x14) bl 0x29e14 @0x37e0e + *(u16*)0x10ea54 =
+    0x84 (strh @0x37e14-18) + *(u8*)0x106754 = 0 (via 0x37e1a: slot
+    0x79838 -> 0x106754; strb @0x37dca).
+  - 0x30/-0x10 @0x37e44: confirm comun (abajo).
+  - play comun: play(0x1c, 0) bl 0x58a20 @0x37ef0.
+- **forgeEnchantTouch** (push {r4-r7,lr}; sub sp,#0x14). touch =
+  getTouchEvent() bl 0x22e24 @0x37f44; readyTouchPress bl 0x22d60
+  @0x37f4e != 0 -> EXIT sin rects. Rects closePointToRect bl 0x22fac
+  (INCLUSIVA; tx=[r4], ty=[r4,#4]; ldm r4!,{r0,r1} lee tx/ty
+  @0x38014):
+  - Rect1 @0x37f7c: (tx, ty, *(int*)*(0x79210) - 0x62, *(int*)*
+    (0x79214) - 0xe, 0xc4, 0x25) (0x79210 -> 0x1ec188 = ds_split;
+    0x79214 -> 0x1ec184 = ccp_ybase; DOBLE indireccion). Hit ->
+    getItemList(0xe) @0x37f86 + setPopupType(0x13) @0x37f8c.
+  - Rect2 @0x37faa: (tx, ty, *(int*)*(0x79210) + 0x51, *(int*)*
+    (0x79214) - 0x46, 0x8c, 0x1e). Hit -> canISave() @0x37fb2; 0 ->
+    setPopupInfo(0,-1,0x7637a,0xf03300,-1,1) (r3 = W@0x38110 =
+    0xf03300 @0x3800a-c). Guard 0x10e9d0 > 0x7f -> EXIT @0x37fbc-c4.
+    Guard (s8)item[0xc] > 0xe -> setPopupInfo(0,-1,0x76387
+    "KEY_STR_1990",0xf03300,-1,1) (r2 = 0x37fe0 + W@0x38100). Si no:
+    setPopupType(0x14) @0x37fe8 + *(u16*)0x10ea54 = 0x84 @0x37ff2 +
+    *(u8*)0x106754 = 0 (strb r7=0; r7 = ret-0 de Rect1) @0x37ff8.
+  - Rect3 @0x38030: (tx, ty, *(int*)*(0x791f8) - 0x24, *(int*)*
+    (0x79214) - (*(int*)*(0x79200) >> 1) + 4, 0x1f, 0x1f) (0x791f8 ->
+    0x1ec190 = area_1ec190; 0x79200 -> 0x1ec18c = area_1ec18c; asrs #1
+    @0x38024). Miss -> EXIT sin play. Hit -> confirm comun.
+- **Confirm comun** (@0x37e44..0x37ef2 key / @0x38038..0x380e6 touch):
+  state = (s8)*(u8*)0x10ea40 (ldrb+sxtb @0x37e48-4c).
+  - state==1 @0x37e52: slot = (s8)*(u8*)0x10ea92 (ldrsb @0x37e5c);
+    dest = 0x11e872 + slot*0x6a (muls @0x37e60; adds @0x37e66);
+    setItem(dest, (s16)item[0], (s8)item[0x12]) bl 0x64230 @0x37e74
+    (item = *(int*)0x11cc42; ldrsh [r4,#0] + ldrsb [r4,#0x12]);
+    memcpy(dest, 0x11cc42, 0x6a) blx 0x1ad04 @0x37e88 (dest
+    recomputado igual @0x37e7e-84); changeInGameMenu(state, state) bl
+    0x2cbb0 @0x37e90 (adds r1,r6; adds r0,r6); *(u8*)0x10ea3e =
+    *(u8*)0x10ea92 (ldrb/strb @0x37e9a-c).
+  - state==2 @0x37ea4: idx = searchEmptyIdx(*(int*)0x123b4a, (s8)*(u8*)
+    0x123b48) bl 0x627ae @0x37eb2 (ldrsb [r3,0]); dest = 0x123b4a +
+    idx*0x6a (muls @0x37eba; adds @0x37ebe); setItem @0x37ecc; memcpy
+    @0x37ed6; (*(u8*)0x123b49)++ (ldrb/adds #1/strb @0x37ee2-6);
+    changeInGameMenu(2, 1) bl 0x2cbb0 @0x37ee8.
+  - state otro: sin Item/memcpy; play comun en TODOS los casos.
+- **searchEmptyIdx @0x627ae resuelto para el harness** (no porteado,
+  es del subsistema inventario): r3 = 0; loop mientras (s8)r3 < (s8)
+  flag: r2 = (s16)*(base + (u8)r3*0x6a) (ldrsh @0x627bc); id < 0 (cmp
+  #0; blt @0x627be-c0) -> return (s8)r3; si no r3 = (u8)(r3+1)
+  @0x627c2-6. Agotado -> 0xff (movs @0x627d0; (s8) @0x627d4-6 = -1).
+- **Port** (port/src/shop.c, seccion u18): shop_forge_enchant_key(s) +
+  shop_forge_enchant_touch(s) + helpers forge_popup_info (setPopupInfo
+  (0,-1,msg,0xf03300,-1,e)), forge_set_item, forge_search_empty_idx,
+  forge_get_item_list, forge_can_i_save, forge_enchant_confirm.
+  Campos nuevos en Shop: g_10ea40, g_10ea92, g_10ea54 (u16),
+  g_106754, forge_item_11cc42 (struct 0x6a), equip_inv_11e872;
+  hooks nuevos: set_item (bl 0x64230), search_empty_idx (bl 0x627ae),
+  get_item_list (bl 0x643b4), can_i_save (bl 0x34614), todos NULL =
+  solo registro + contadores. Reusa forge_set_popup_type,
+  forge_change_in_game_menu, do_play, shop_touch_in_box
+  (closePointToRect 1:1), ds_split/ccp_ybase/ds_w/ds_h, ds_cnt_p0
+  (0x123b49), items_123b4a, g_123b48.
+- **Sustituciones documentadas**: guards NULL de forge_item_11cc42 y
+  equip_inv_11e872/items_123b4a (slots GOT siempre validos en el asm;
+  con item NULL setItem registra id/color 0 y memcpy se omite);
+  ds_split/ccp_ybase/ds_w/ds_h NULL -> 0 (ya usados en u15/u16).
+- **CLI**: `shop enckey` (bkey= kc= a3d= a3e= e9d0= a40= a92= b48=
+  cis= item= equip= inv=; handlers enc_sit_h/enc_sei_h/enc_gil_h/
+  enc_cis_h; enc_sei_h implementa searchEmptyIdx 1:1 del asm) y
+  `shop enctouch` (mismo estado + tx= ty= tst= split= ybase= a190=
+  a18c=; rects= en salida). Salidas: estado completo + gil/sit/sei/
+  cis/spif + eq=/iv= (ids u16) + b49=.
+- **Golden**: tests/shop_enckey_test.py (28 casos) y
+  tests/shop_enctouch_test.py (18 casos), espejos Python
+  independientes (dispatch completo de kc, guards, popups con addrs
+  de msg 0x7637a/0x76355/0x76387, rects con bordes inclusivos, estado
+  1/2 con dest = e{slot*0x6a}/i{idx*0x6a}, b49, play comun).
+
+## 20. Port unidad 19 - forgeMeltingKey @ELF 0x39130..0x391de +
+forgeMeltingTouch @ELF 0x391fc..0x392ca (Ghidra 0x49130/0x491fc)
+
+**Port**: `shop_forge_melting_key` / `shop_forge_melting_touch`
+(port/src/shop.c, declaracion con evidencia en port/src/shop.h). Son
+los handlers de tecla/touch de la seccion FUNDIR de la forja; mas
+simples que sus homologos de enchant (u18): SIN canISave, SIN
+setPopupInfo, SIN check de item[0xc] y SIN confirm de estado
+0x10ea40.
+
+**Evidencia asm (capstone, ELF addrs; GOT base 0x79eb4)**:
+
+- forgeMeltingKey: push {r4, lr} @0x39130; r4 = GOT base via
+  ldr [pc,#0xac] @0x39132 + add r4,pc @0x39136 (W@0x391e0 = 0x40d7a;
+  0x3913a + 0x40d7a = 0x79eb4). Pool 0x391e0..0x391fc RESUELTO:
+  0x79254 -> 0x1066f8 (bkey), 0x79258 -> 0x1066f4 (keycode),
+  0x796fc -> 0x10ea3d, 0x79760 -> 0x10e9d0, 0x79734 -> 0x10ea54,
+  0x79838 -> 0x106754. Gate *(u8*)bkey == 0 -> EXIT (ldrb @0x3913a;
+  beq @0x3913e). kc = *(int*)keycode (ldr [r3] @0x39144):
+  - -1/0x32 (adds r2,#1 beq @0x39146-8; cmp #0x32 beq @0x3915c-e):
+    b 0x391b0: movs r2,#0; strb @0x391b4 -> *(u8*)0x10ea3d = 0.
+  - -2/0x38 (adds #2 beq @0x39152-4; cmp #0x38 beq @0x3916c-e):
+    guard *(u8*)0x10e9d0 > 0x7f (ldrb @0x3917a; bhi @0x3917e) -> EXIT;
+    si no movs r2,#1 @0x39182 + strb via 0x391b4 -> *(u8*)0x10ea3d = 1.
+  - -5/0x35 (adds #5 beq @0x3914e-50; cmp #0x35 beq @0x39168-a):
+    r3 = (s8)*(u8*)0x10ea3d (ldrb @0x3918c + lsls #0x18/asrs #0x18
+    @0x3918e-90); cmp #1; bne 0x391b8:
+    + != 1: getItemList(0xd) (movs r0,#0xd @0x391b8; bl 0x643b4
+      @0x391ba) + setPopupType(0x13) (movs r0,#0x13 @0x391be; bl
+      0x29e14 @0x391c0).
+    + == 1: guard *(u8*)0x10e9d0 > 0x7f (ldrb @0x3919a; bhi @0x3919e)
+      -> EXIT; si no setPopupType(0x14) (movs r0,#0x14 @0x391a0; bl
+      0x29e14 @0x391a2) + *(u16*)0x10ea54 = 0x8a (movs r2,#0x8a; strh
+      @0x391a8-ac; slot 0x79734) + *(u8*)0x106754 = 0 (via 0x391b0:
+      slot 0x79838; movs r2,#0; strb @0x391b4).
+  - 0x30/-0x10 (cmp #0x30 beq @0x39162-6; adds r3,#0x10 bne EXIT
+    @0x39156-8): setGamePlayStatus(4) (movs r0,#4 @0x391c6; bl 0x22850
+    @0x391c8) + changeInGameMenu(2, 1) (movs r0,#2; movs r1,#1
+    @0x391cc-e; bl 0x2cbb0 @0x391d0) + play(0x1c, 0) (movs r0,#0x1c;
+    movs r1,#0 @0x391d4-6; bl 0x58a20 @0x391d8). SIN confirm (el
+    homologo enchant tenia el manejo state 1/2 con setItem/memcpy/
+    searchEmptyIdx; aqui NO hay nada de eso).
+  - EXIT @0x391dc: pop {r4, pc}.
+
+- forgeMeltingTouch: push {r4-r7, lr}; sub sp,#0x14 @0x391fc-fe; r5 =
+  GOT base via ldr [pc,#0xc4] @0x39204 + add r5,pc @0x39208 (W@0x392cc
+  = 0x40ca8; 0x3920c + 0x40ca8 = 0x79eb4). Pool 0x392cc..0x392e8
+  RESUELTO: 0x79210 -> 0x1ec188 (ds_split), 0x79214 -> 0x1ec184
+  (ccp_ybase), 0x79760 -> 0x10e9d0, 0x79734 -> 0x10ea54, 0x79838 ->
+  0x106754, 0x791f8 -> 0x1ec190 (ds_w), 0x79200 -> 0x1ec18c (ds_h).
+  touch = getTouchEvent() bl 0x22e24 @0x39200 (tx = [r4] @0x39214,
+  ty = [r4,#4] @0x39216); readyTouchPress bl 0x22d60 @0x3920a != 0 ->
+  EXIT @0x39210 sin rects. Rects closePointToRect bl 0x22fac
+  (INCLUSIVA):
+  - Rect1 @0x39232: (tx, ty, *(int*)*(0x79210) - 0x6e (subs @0x39220),
+    *(int*)*(0x79214) - 0xa (subs @0x39224; str [sp,#0xc] @0x39226),
+    0xdc ([sp] @0x39228-a), 0x25 ([sp,4] @0x3922c-e)). Resultado str
+    [sp,#0xc] @0x39236 (se reusa en Rect2). Hit -> getItemList(0xd)
+    (movs r0,#0xd @0x3923c; bl 0x643b4 @0x3923e) + setPopupType(0x13)
+    (movs r0,#0x13 @0x39242; bl 0x29e14 @0x39244).
+  - Rect2 @0x3925e: (tx, ty, *(int*)*(0x79210) - 0x44 (subs @0x39254),
+    *(int*)*(0x79214) + 0x46 (adds @0x39258), 0x88 ([sp] @0x39256),
+    0x15 ([sp,4] @0x3925a-c)). Hit -> guard *(u8*)0x10e9d0 > 0x7f
+    (ldrb @0x3926a; bhi @0x3926e) -> EXIT; si no setPopupType(0x14)
+    @0x39272 + *(u16*)0x10ea54 = 0x8a (movs r2,#0x8a @0x39278; strh
+    @0x3927a-e) + *(u8*)0x106754 = (u8)ret_Rect1 (movs r2,#0xc; ldrb
+    r1,[r2,r1] con r1=sp -> ldrb [sp,#0xc] @0x39282-4; strb @0x39288;
+    = 0 en este camino porque Rect1 hit habria salido antes).
+  - Rect3 @0x392aa: (tx, ty (ldm r4!,{r0,r1} @0x3928e), *(int*)*
+    (0x791f8) - 0x24 (ldr @0x39294; subs @0x39298), *(int*)*(0x79214) -
+    (*(int*)*(0x79200) >> 1) + 4 (ldr r4,[r6] @0x39290; asrs #1
+    @0x3929e; subs @0x392a0; adds #4 @0x392a2), 0x1f, 0x1f ([sp]=[sp,4]
+    @0x392a4-a8)). Miss -> EXIT @0x392b0 SIN play. Hit ->
+    setGamePlayStatus(4) (movs r0,#4 @0x392b2; bl 0x22850 @0x392b4) +
+    changeInGameMenu(2, 1) (movs r0,#2; movs r1,#1 @0x392b8-a; bl
+    0x2cbb0 @0x392bc) + play(0x1c, r7) (movs r0,#0x1c @0x392c0; adds
+    r1,r7,#0 @0x392c2; bl 0x58a20 @0x392c4; r7 = ret-0 de Rect2 = 0 en
+    este camino).
+
+- Diferencias vs forgeEnchantKey/Touch (u18): getItemList(0xd) en vez
+  de 0xe, strh 0x8a en vez de 0x84, sin canISave/setPopupInfo/check
+  item[0xc]/confirm de 0x10ea40, rects distintos (R1 -0x6e/-0xa
+  0xdc x 0x25; R2 -0x44/+0x46 0x88 x 0x15) y kc 0x30/-0x10 directo a
+  setGamePlayStatus(4) + changeInGameMenu(2, 1).
+
+**Hooks**: get_item_list (bl 0x643b4) es el unico hook llamado por
+estas dos funciones; NULL = solo registro + contadores. Reusa
+forge_set_popup_type, forge_change_in_game_menu, do_play,
+shop_touch_in_box (closePointToRect 1:1), ds_split/ccp_ybase/ds_w/
+ds_h. Sin globals nuevas (todas existian desde u13-u18).
+
+**Sustituciones documentadas**: ds_split/ccp_ybase/ds_w/ds_h NULL ->
+0 (slots GOT siempre validos en el asm); touch_1066d0 NULL -> return
+(slot siempre valido en asm).
+
+**CLI**: `shop mkey` (bkey= kc= a3d= e9d0=) y `shop mtouch` (tx= ty=
+tst= split= ybase= a190= a18c= e9d0= a3d=). Salidas: a3d/e9d0,
+e954/g754, sps/status41, cigm, play, spt, gil (+ rects= en mtouch).
+
+**Golden**: tests/shop_mkey_test.py (18 casos) y
+tests/shop_mtouch_test.py (18 casos), espejos Python independientes
+(gate bkey, dispatch completo de kc con los 8 codigos, guards e9d0,
+popups 0x13/0x14, strh 0x8a, rects con bordes inclusivos, shift
+aritmetico de ds_h, play comun 0x1c/0).
+
+## 21. Port unidad 20 - forgeSokettingKey @ELF 0x38138..0x381de +
+forgeSokettingTouch @ELF 0x381fc..0x382ca (Ghidra 0x48138/0x481fc)
+
+**Port**: `shop_forge_soketting_key` / `shop_forge_soketting_touch`
+(port/src/shop.c, declaracion con evidencia en port/src/shop.h).
+Handlers de tecla/touch de la seccion SOKETTING de la forja;
+estructuralmente identicos a melting (u19) con diferencias puntuales
+(binario gana, verificado con desensamblado capstone fresco).
+
+**Evidencia asm (capstone, ELF addrs; GOT base 0x79eb4)**:
+
+- forgeSokettingKey: push {r4, lr} @0x38138; r4 = GOT base via
+  ldr [pc,#0xa4] @0x3813a + add r4,pc @0x3813e (W@0x381e0 = 0x41d72;
+  0x38142 + 0x41d72 = 0x79eb4). Pool 0x381e0..0x381f8 RESUELTO: slots
+  IDENTICOS a melting key (0x79254 -> 0x1066f8 bkey, 0x79258 ->
+  0x1066f4 keycode, 0x796fc -> 0x10ea3d, 0x79760 -> 0x10e9d0,
+  0x79734 -> 0x10ea54, 0x79838 -> 0x106754). Mismo gate (ldrb @0x38142;
+  beq @0x38146), mismo kc = *(int*)keycode @0x3814c y mismo dispatch:
+  - -1/0x32 -> *(u8*)0x10ea3d = 0 (b 0x381b8: movs r2,#0; strb
+    @0x381bc).
+  - -2/0x38 -> guard 0x10e9d0 > 0x7f (bhi @0x38186) + *(u8*)0x10ea3d = 1
+    (movs r2,#1 @0x3818a).
+  - -5/0x35 -> (s8)0x10ea3d (lsls/asrs @0x38196-8); == 1: guard e9d0
+    (bhi @0x381a6) + setPopupType(0x14) @0x381aa + *(u16*)0x10ea54 =
+    0x83 (movs r2,#0x83 @0x381b0; strh @0x381b2-4) + *(u8*)0x106754 = 0
+    (via 0x381b8: strb @0x381bc); != 1: getItemList(0xa) (movs r0,#0xa
+    @0x381c0; bl 0x643b4 @0x381c2) + setPopupType(0x13) @0x381c8.
+  - 0x30/-0x10 @0x381ce: SIN setGamePlayStatus (diferencia vs melting
+    @0x391c6-8, verificado): directo changeInGameMenu(2, 1) (movs
+    r0,#2; movs r1,#1 @0x381ce-d0; bl 0x2cbb0 @0x381d2) + play(0x1c, 0)
+    (movs r0,#0x1c; movs r1,#0 @0x381d6-8; bl 0x58a20 @0x381da).
+  - EXIT @0x381de: pop {r4, pc}.
+
+- forgeSokettingTouch: push {r4-r7, lr}; sub sp,#0x14 @0x381fc-fe;
+  r5 = GOT base (W@0x382cc; 0x3820c + W = 0x79eb4). Pool
+  0x382cc..0x382e8 RESUELTO: slots IDENTICOS a melting touch (0x79210
+  -> 0x1ec188 ds_split, 0x79214 -> 0x1ec184 ccp_ybase, 0x79760 ->
+  0x10e9d0, 0x79734 -> 0x10ea54, 0x79838 -> 0x106754, 0x791f8 ->
+  0x1ec190 ds_w, 0x79200 -> 0x1ec18c ds_h). Misma estructura (touch =
+  getTouchEvent bl 0x22e24 @0x38200; readyTouchPress bl 0x22d60
+  @0x3820a != 0 -> EXIT sin rects; 3 rects closePointToRect bl 0x22fac
+  INCLUSIVA; res1 str [sp,#0xc] @0x38236 reusado en Rect2):
+  - Rect1 @0x38232: (tx, ty, *(int*)*(0x79210) - 0x6e (subs @0x38220),
+    *(int*)*(0x79214) - 0xc (subs @0x38224), 0xdc, 0x25). Hit ->
+    getItemList(0xa) (movs r0,#0xa @0x3823c; bl 0x643b4 @0x3823e) +
+    setPopupType(0x13) @0x38244.
+  - Rect2 @0x3825e: (tx, ty, *(int*)*(0x79210) - 0x48 (subs @0x38254),
+    *(int*)*(0x79214) + 0x46 (adds @0x38258), 0x91 (movs r7,#0x91
+    @0x3824e; str [sp] @0x38256), 0x15). Hit -> guard e9d0 (bhi
+    @0x3826e) + setPopupType(0x14) @0x38272 + *(u16*)0x10ea54 = 0x83
+    (movs r2,#0x83 @0x38278; strh @0x3827a-e) + *(u8*)0x106754 =
+    (u8)ret_Rect1 (ldrb [sp,#0xc] @0x38284; strb @0x38288; = 0 en este
+    camino).
+  - Rect3 @0x382aa: IDENTICO a melting ((tx, ty (ldm r4!,{r0,r1}
+    @0x3828e), *(int*)*(0x791f8) - 0x24, *(int*)*(0x79214) -
+    (*(int*)*(0x79200) >> 1) + 4 (asrs #1 @0x3829e), 0x1f, 0x1f)).
+    Miss -> EXIT @0x382b0 SIN play. Hit -> setGamePlayStatus(4)
+    @0x382b4 + changeInGameMenu(2, 1) @0x382bc + play(0x1c, r7=0)
+    @0x382c4.
+
+- Diferencias vs forgeMeltingKey/Touch (u19): getItemList(0xa) en vez
+  de 0xd, strh 0x83 en vez de 0x8a, Rect1 y = -0xc (vs -0xa), Rect2 x
+  = -0x48 w = 0x91 (vs -0x44 w = 0x88), kc 0x30/-0x10 SIN
+  setGamePlayStatus en la Key (el touch SI lo tiene). Sin globals
+  nuevas, sin hooks nuevos.
+
+**Hooks**: get_item_list (bl 0x643b4), unico hook llamado. Reusa
+forge_set_popup_type, forge_change_in_game_menu, do_play,
+shop_touch_in_box, set_game_play_status, ds_split/ccp_ybase/ds_w/ds_h.
+
+**Sustituciones documentadas**: mismas que u19 (ds_* NULL -> 0;
+touch_1066d0 NULL -> return; hooks NULL = solo registro).
+
+**CLI**: `shop skey` (bkey= kc= a3d= e9d0=) y `shop stouch` (tx= ty=
+tst= split= ybase= a190= a18c= e9d0= a3d=), mismas salidas que
+mkey/mtouch.
+
+**Golden**: tests/shop_skey_test.py (18 casos) y
+tests/shop_stouch_test.py (18 casos), espejos Python independientes
+(dispatch completo, guards, popups, strh 0x83, gil 0xa, rects con
+bordes inclusivos, kc 0x30 con sps=0 en skey).
+
+## 22. Port unidad 21 - drawForgeMelting @ELF 0x411b8..0x4149e +
+    drawDarkBackground @ELF 0x401b4..0x4024a (Ghidra 0x511b8 / 0x501b4)
+
+**Funciones**: `shop_draw_forge_melting(Shop *s)` (port/src/shop.c) y
+`shop_forge_draw_dark_background(Shop *s)` (PUBLICA en shop.h: u22
+soketting / u23 inchant la reutilizan; drawForgeSoketting @0x51a2c la
+llama igual que drawForgeMelting).
+
+### 22.1 drawDarkBackground @0x501b4 (ELF 0x401b4)
+
+push {r3-r7, lr}; sub sp. Pool 0x4023c..0x40250 RESUELTO. Tres caminos:
+
+- isPad() (bl 0x7c090 via GOT) != 0: GRP_SetScale(3) (movs r0,#3; bl
+  0x79230) @0x40202-e + GRP_DrawImageEX(img, split, ybase, 4, 0, 1)
+  (r3=4; [sp]=0; [sp,4]=1; bl 0x79736) @0x40214-2c. img =
+  *(forge_grp_792bc[0x31]) (+0xc4, ldr r3,[slot 0x792bc]; ldr r0,[r3]
+  @0x401d6; adds #0xc4 @0x401dc).
+- getDeviceType() (bl 0x7c0b0) == 2: GRP_SetAlpha(0x7d) (bl 0x79230
+  @0x40238) + GRP_SetColor(0) (bl 0x7923a) + GRP_FillBox(0, 0, *ds_w,
+  *ds_h, 0, 0) (bl 0x79244 @0x40260) - oscurecido por color plano.
+- resto: GRP_DrawImageFull(img, split, ybase, 4, 1) (bl 0x7924a
+  @0x40242-8).
+
+Nota rama isPad: [sp]=0 Y [sp,4]=1 antes del DrawImageEX (verificado
+asm fresco; el resumen de sesion previa decia solo [sp]=0, error
+corregido).
+
+### 22.2 drawForgeMelting @0x511b8 (ELF 0x411b8)
+
+r4 = ancla GOT 0x79eb4 (W@0x414a8); r7 = split = *(int*)*(GOT 0x79210
+-> 0x1ec188); r5 = ybase = *(int*)*(GOT 0x79214 -> 0x1ec184) (W
+@0x411bc-d0). Secuencia (cada linea citada en port/src/shop.c):
+
+1. bl drawDarkBackground 0x401b4 @0x411d4.
+2. drawGameUIBox(split-0x8c, ybase-0x7c, 0x8c<<1, 0x87<<1, 0, 2)
+   (bl 0x61670 @0x411ee).
+3. drawGameUIWidthBox(split-0x88, ybase-0x78, 0x5e, 0, 0x11) (bl
+   0x61964 @0x41202; SOLO lee [sp], verificado 0x61964..0x61a82 ->
+   [sp,4] stale irrelevante; convencion port:
+   ds_ui_width_box(s, x, y, w, a=r3, b=[sp])).
+4. GL_SetAlpha? no: setColor(0xded7de) (bl 0x69228 @0x41208) +
+   drawThickString("KEY_STR_48" @0x76764, split-0x5d, ybase-0x6e, 4)
+   (bl 0x61e82 @0x4121a).
+5. drawGameUIBox(split-0x73, ybase-0x4f, 0xe6, 0x32, 0, 3) @0x41236;
+   setColor(0x314673) @0x4123c-e; GRP_FillBox(split-0x71, ybase-0x4d,
+   0x82, 0x10, 0, 1) (bl 0x69370 @0x41256); setColor(0x7698cf)
+   @0x4125a-c; ds_str("KEY_STR_49" @0x7676f, split-0x32, ybase-0x4d, 1)
+   (bl 0x6c414 @0x4126c).
+6. GRP_DrawImageFull(*(assets_0x792d4 + 0x8c), split-0x5f, ybase-0x3b,
+   1, 0) (bl 0x6964a @0x4128c; [sp,0x18] guarda el ptr 0x792d4 para el
+   reuso @0x4132e).
+7. sel = *(int*)*(GOT 0x7985c) (pool W@0x414c4 = -0x658; contenido del
+   slot = 0x10e9cc; ldr r3,[r2] @0x41296). if (sel >= 0) @0x4129a:
+   spr = spt[(s8)db[sel*9+8]] (slots 0x792e0 db / 0x792dc spt, ldrsb
+   [r3,#8] @0x412b2); row = 0x12 * (s8)db[sel*9+3] (muls @0x412c8);
+   GRP_DrawSubImageFull(split-0x5f, ybase-0x39, 0x12, 0x12, spr, row,
+   0, 1, 0) (bl 0x69618 @0x412d6); setColor(0xd7ecff) @0x412da-dc;
+   ds_str(nbase + 0x2d*sel, split-0x41, ybase-0x39, 0) (slot 0x792fc,
+   muls r0,#0x2d @0x412ec; bl 0x6c414 @0x412f6).
+8. setColor(0x363e63) @0x412fa-fc; GRP_FillBox(split-0x73, ybase-0x16,
+   0xe6, 0x87, 0, 1) @0x41312; drawGameUIBox(split-0x8c+0x1e,
+   ybase-0xc, 0xdc, 0x25, 0, 5) @0x41328; GRP_DrawImageFull(imgdet,
+   split-0x8c+0x32, ybase-6, 1, 0) @0x41340.
+9. e9d0 = (s8)*(u8*)0x10e9d0 (ldrb @0x41348 + lsls/asrs @0x4134c-e;
+   slot 0x79760 @0x41344). if (e9d0 >= 0) @0x41350:
+   id = (s16)items[e9d0*0x6a] (ldrsh r0,[r3,r2] @0x4135e; slot 0x792e8
+   @0x41356-c). if (id >= 0) @0x4136a: spr = spt[(s8)db[id*9+8]]
+   @0x41388; row = 0x12*(s8)db[id*9+3] @0x41394;
+   GRP_DrawSubImageFull(split-0x5a, ybase-3, 0x12, 0x12, spr, row, 0,
+   1, 0) (bl 0x69618 @0x413a2); setColor(itemStrColor((s8)items[+0x12]))
+   (bl 0x39b40 via hook); ds_str(nbase + 0x2d*id, split+0xa, ybase-1,
+   1) (r1 = [r6] = split @0x413c8; bl 0x6c414).
+10. Converge 0x413d6: setColor(0xeab369) @0x413d6-8; rate =
+    getMeltingResultRate((s16)sel) (bl 0x65bf8 @0x413e4; r0 = ldrsh
+    [ptr 0x7985c] @0x413e2); t1 = (int16_t)(rate/20) (blx 0x6e9b8
+    __aeabi_idiv r1=0x14 @0x413ea; lsls/asrs #0x10 @0x413ee-fa);
+    cnt = (s16)items[e9d0*0x6a+0x10] (ldrsh [r3,0x10] @0x41402);
+    total = t1 + 1 + (int16_t)(cnt/30) (blx idiv r1=0x1e @0x41406;
+    adds r7,#1 @0x4140c; adds r0,r7,r0 @0x41410).
+11. fmt = getLocalizedString("KEY_STR_1946" @0x7677a; bl 0x1cc74
+    @0x41418); itemid = getMeltingResutItemId((s16)sel) (bl 0x65d04
+    @0x41424); nm = getLocalizedString(nbase + 0x2d*itemid) (bl
+    0x1cc74 @0x41430); sprintf(namebuf, fmt, nm, total) (blx 0x1ad34
+    @0x41440; namebuf = [r4 + slot@0x41434]); ds_str(namebuf, split,
+    ybase+0x29, 1) (b 0x4145c @0x4144c; bl 0x6c414 @0x4145e).
+    RAMA else (e9d0 < 0, b 0x4144e @0x41354): setColor(0xa2f6ff)
+    @0x4144e-50; ds_str("KEY_STR_50" @0x76787, split, ybase-1, 1)
+    (bl 0x6c414 @0x4145e mismo tail).
+12. Tail comun: r4 = split ([r6] @0x41462); drawGameUIWidthBox(split,
+    ybase+0x47, 0x88, 1, 0x10) (bl 0x61964 @0x41472; [sp]=0x10);
+    setColor(*(u8*)0x10e9d0 <= 0x7f ? 0xd8ff : 0xaaaaaa) (ldrb [r2]
+    @0x41478; cmp #0x7f bhi @0x4147a-c; bl 0x69228 @0x41484);
+    ds_str("KEY_STR_51" @0x76792, split, ybase+0x49, 1) (bl 0x6c414
+    @0x41494); bl drawCancelButton 0x60bdc @0x41498 (OMITIDO en el
+    port: touch-only, mismo precedente selecthero.c:277).
+
+### 22.3 Hooks y campos nuevos
+
+- Hooks Shop nuevos: `grp_draw_image_ex` (bl 0x79736; cubre rama
+  id==0 del callee: SetScale(0)+SetAlpha(0xff)+SetFlipType(0)) y
+  `get_localized_string` (bl 0x1cc74 getLocalizedString @0x2cc74).
+- Campo nuevo: `sel_crystal_7985c` (global 0x10e9cc via GOT 0x7985c,
+  ver fila en docs/globals.md). `device_type` (getDeviceType @0x7c0b0)
+  como campo int.
+- getMeltingResultItemId: sel 0x30a..0x30f -> 0x2c2..0x2c7, si no -1
+  (tabla estatica ya portada y golden en u17/u19).
+
+### 22.4 Sustituciones documentadas
+
+- get_localized_string hook NULL -> la clave se usa como texto
+  (documentado junto al codigo; getLocalizedString @0x2cc74 depende
+  de locale del sistema).
+- drawCancelButton (bl 0x60bdc @0x41498) omitido: touch-only con
+  precedente selecthero.c:277.
+- ds_*/inv_* helpers NULL-safe (hooks NULL = solo registro), igual
+  que u16-u20.
+- UB evitado en el golden (documentado en el test): sel fuera de
+  0x30a..0x30f -> itemid=-1 -> namebase-0x2d OOB; e9d0 > 0x0f -> items
+  OOB; tipos itemdb > 0x3f -> sprtab OOB.
+
+### 22.5 CLI y golden
+
+- CLI: `shop dmelting split= ybase= w= h= is_pad= dev= e9d0= sel= a8c=
+  gc4= scol= db= dbat= spt= nameat=IDX:TEXT (x16) names= itid=/itid2=
+  icnt=/icnt2= icol= loc=KEY=VAL (x16)`. Salidas: `inv=` (tokens
+  hooks: U ui box, W width box, n font, T thick, c set color, f fill
+  box, a set alpha, s set scale, g item str color, I gdi5, J gsi9, E
+  grp_draw_image_ex; DECIMAL), `ops=` (solo ds_str "d:%s,%x,%x,%x;" y
+  ds_simple_text "D:"; drawThickString NO emite d:), `fds=...`
+  contadores + `namebuf=`.
+- Golden: tests/shop_dmelting_test.py (9 casos: full, rate_cap,
+  e9d0_neg, pad, dev2, e9d0_0x80, id_neg, loc_fallback, spr_row) con
+  espejo Python independiente (re-implementa getMeltingResultRate y
+  getMeltingResutItemId; rate trunc s16 tras la division entera sobre
+  el valor completo).
+
+## 23. Port unidad 22 - drawForgeSoketting @ELF 0x41a2c..0x41cc6
+    (Ghidra 0x51a2c)
+
+**Funcion**: `shop_draw_forge_soketting(Shop *s)` (port/src/shop.c).
+Reusa `shop_forge_draw_dark_background` (u21, PUBLICA). Pool
+0x41cc8..0x41d2c RESUELTO (ancla GOT 0x79eb4 via add r5,pc @0x41a34,
+W@0x41cc8 = 0x3847c).
+
+### 23.1 Secuencia 1:1 (citas por linea en port/src/shop.c)
+
+1. bl drawDarkBackground 0x401b4 @0x41a4a (r6 = split via GOT 0x79210
+   @0x41a36-3a; r4 = ybase via GOT 0x79214 @0x41a46-8).
+2. drawGameUIBox(split-0x8c, ybase-0x7c, 0x8c<<1, 0x87<<1, 0, 2)
+   @0x41a62; drawGameUIWidthBox(split-0x88, ybase-0x78, 0x5e, 0, 0x11)
+   @0x41a76 ([sp]=0x11).
+3. setColor(0x94a6c4) (W@0x41cd4) @0x41a7c; GL_SetFontType(2) (bl
+   0x6c278) @0x41a82; drawThickString("KEY_STR_48" @0x76853, split-
+   0x5d, ybase-0x6e, 4) @0x41a94; GL_SetFontType(1) @0x41a9a (melting
+   NO tiene font calls; soketting SI, verificado).
+4. drawGameUIBox(split-0x73, ybase-0x4f, 0xe6, 0x32, 0, 3) @0x41ab4
+   ([sp,0x24] = split-0x73); setColor(0x314673) @0x41aba;
+   GRP_FillBox(split-0x71, ybase-0x4d, 0x82, 0x10, 0, 1) @0x41ad4;
+   setColor(0x7698cf) @0x41ada; ds_str("KEY_STR_1552" @0x7685e,
+   split-0x32, ybase-0x4d, 1) @0x41aea.
+5. GRP_DrawImageFull(*(assets 0x792d4 + 0x8c), split-0x5a, ybase-0x3b,
+   1, 0) @0x41b08 ([sp,0x1c] = split-0x5a reusado en 8/9; [sp,0x28] =
+   ptr assets).
+6. Bloque crystal INCONDICIONAL (SIN gate sel >= 0; diferencia clave
+   vs melting @0x4129a): P = [GOT 0x79624] @0x41b12 (= item_ptr del
+   port); Q = *P @0x41b1a; sel = (s16)*Q (ldrsh @0x41b1e); spr =
+   spt[(s8)db[sel*9+8]] (slots 0x792dc/0x792e0) @0x41b38; row =
+   0x12*(s8)db[sel*9+3] @0x41b48; GRP_DrawSubImageFull(split-0x5a,
+   ybase-0x38, 0x12, 0x12, spr, row, 0, 1, 0) @0x41b54 (y = -0x38);
+   setColor(0xd7ecff) @0x41b5a; ds_str(Q + 0x2a, split, ybase-0x39, 1)
+   @0x41b6e (asimetria -0x38/-0x39 del original, 1:1; el nombre del
+   crystal vive en rec+0x2a de la tabla apuntada por *(GOT 0x79624),
+   no en namebase+0x2d*sel).
+7. setColor(0x363e63) @0x41b74; GRP_FillBox(split-0x73, ybase-0x16,
+   0xe6, 0x87, 0, 1) @0x41b88; drawGameUIBox(split-0x6e, ybase-0xc,
+   0xdc, 0x25, 0, 5) @0x41b9e; GRP_DrawImageFull(imgdet, split-0x5a,
+   ybase-6, 1, 0) @0x41bae.
+8. e9d0 = (s8)*(u8*)0x10e9d0 (slot 0x79760 @0x41bb2; r6 = ptr
+   recargado @0x41bb4). if (e9d0 >= 0) @0x41bc2: id = (s16)items
+   [e9d0*0x6a] (slot 0x792e8) @0x41bcc. if (id >= 0) @0x41bd4: spr =
+   spt[(s8)db[id*9+8]] @0x41bea; row = 0x12*(s8)db[id*9+3] @0x41bfa;
+   GRP_DrawSubImageFull(split-0x5a, ybase-3, 0x12, 0x12, spr, row, 0,
+   1, 0) @0x41c06; setColor(getItemStrColor((s8)items[+0x12])) (bl
+   0x29b40 = getItemStrColor @0x39b40 Ghidra @0x41c1c; bl 0x69228
+   @0x41c20); ds_str(nbase + 0x2d*id, split, ybase-1, 1) (slot
+   0x792fc) @0x41c36.
+9. Converge 0x41c3a (DENTRO de e9d0 >= 0): setColor(0xeab369) @0x41c3c;
+   fmtstr = getLocalizedString("KEY_STR_56" @0x7686b) (bl 0x1cc74)
+   @0x41c44; namebuf = *(GOT 0x7922c) @0x41c4e; cnt = (s8)items
+   [e9d0*0x6a+4] (ldrb [r3,#4] @0x41c60; NO +0x10 como melting);
+   sprintf(namebuf, "%s : %d" @0x75feb, fmtstr, cnt) (blx 0x1ad34
+   @0x41c68; SIN rate/total, SIN getMeltingResultRate/ItemId);
+   ds_str(namebuf, split, ybase+0x29, 1) @0x41c86 (tail compartido b
+   0x41c84 @0x41c74).
+   RAMA else (b 0x41c76 @0x41bc2): setColor(0xa2f6ff) @0x41c78;
+   ds_str("KEY_STR_54" @0x76876, split, ybase-1, 1) @0x41c86.
+10. Tail comun: drawGameUIWidthBox(split, ybase+0x47, 0x92, 1, 0x10)
+    @0x41c9a (w = 0x92, vs melting 0x88); setColor(*(u8*)0x10e9d0 <=
+    0x7f ? 0xd8ff (W@0x41d24) : 0xaaaaaa (W@0x41d28)) @0x41cac (ldrb
+    [r1] @0x41ca0); ds_str("KEY_STR_55" @0x76881, split, ybase+0x49,
+    1) @0x41cbc; bl drawCancelButton 0x60bdc @0x41cc0 (OMITIDO:
+    touch-only, precedent selecthero.c:277).
+
+### 23.2 Hooks, campos y sustituciones
+
+- Sin hooks ni campos nuevos: reusa grp_draw_image_ex,
+  get_localized_string, gl_set_font_type (ya existente), item_ptr
+  (GOT 0x79624, ya existente de u3/u4), inv_namebuf (0x7922c),
+  inv_itemdb/sprtab/namebase/assets/forge_grp, g_10e9d0,
+  ds_split/ccp_ybase.
+- rec (item_ptr[0]) NULL -> sel = 0 y nombre "" (sustitucion
+  documentada junto al codigo; el original no tiene gate).
+- get_localized_string hook NULL -> la clave es el texto (u21).
+- drawCancelButton omitido (u21/u22, touch-only).
+- UB evitado en el golden: e9d0 > 0x0f -> items OOB; tipos itemdb >
+  0x3f -> sprtab OOB; sel del crystal rec limitado a 0..0x3ff.
+
+### 23.3 CLI y golden
+
+- CLI: `shop dsketting` (mismos params que dmelting menos sel=, mas
+  rectype= (s16 +0 del crystal rec), recname= (texto en rec+0x2a, cap
+  0x14) y cnt4= (byte items[e9d0*0x6a+4] del sprintf)). Salidas
+  inv=/ops=/fds=.../namebuf= identicas a dmelting (tokens U/W/n/T/c/
+  f/a/s/g/I/J/E en DECIMAL; ops d: en hex).
+- Golden: tests/shop_dsketting_test.py (9 casos: full, loc_fallback,
+  e9d0_neg, pad, dev2, e9d0_0x80, id_neg, spr_row, cnt4_neg) con
+  espejo Python independiente (sin rate/total; sprintf "%s : %d" con
+  byte +4; bloque crystal incondicional).
+
+## 24. drawForgeInchant @ELF 0x41504..0x419d0 (Ghidra 0x51504) — u23
+
+Pantalla de enchant de la forja (colocar cristal -> stats -> slot ->
+probabilidad). Reusa drawDarkBackground @0x401b4 (u21). Port:
+`shop_draw_forge_inchant` (port/src/shop.c), declaracion con evidencia
+en port/src/shop.h.
+
+### 24.1 Secuencia 1:1 (todas las citas en port/src/shop.c)
+
+1. drawDarkBackground (bl 0x401b4 @0x41522).
+2. Cabecera: ui box (split-0x8c, ybase-0x7c, 0x8c<<1, 0x87<<1, 0, 2)
+   @0x4153a; width box (split-0x88, ybase-0x78, 0x6e, 0, 0x11) @0x4154e
+   (w = 0x6e, vs 0x5e de melting/soketting); setColor(0x94a6c4) @0x41554
+   (W@0x41758); GL_SetFontType(2) @0x4155a; thick "KEY_STR_38" @0x7679d
+   (split-0x55, ybase-0x6e, 4) @0x4156c; GL_SetFontType(1) @0x41572;
+   ui box (split-0x73, ybase-0x5e, 0xe6, 0x3a, 0, 3) @0x4158c;
+   setColor(0x314673) @0x41592; fill (split-0x71, ybase-0x5c, 0x50,
+   0x10, 0, 1) @0x415ac ([sp,0x3c] = split-0x71, [sp,0x24] =
+   ybase-0x5c); setColor(0x7698cf) @0x415b2; ds_str("KEY_STR_39"
+   @0x767a8, split-0x4b, ybase-0x5c, 1) @0x415c2; GRP_DrawImage
+   (*(assets 0x792d4 + 0x8c), split-0x6b, ybase-0x4a, 0, 0) @0x415dc
+   (r3 = 0 y [sp] = 0, vs soketting r3 = 1).
+3. Bloque crystal INCONDICIONAL (como soketting, sin gate sel >= 0):
+   P = *(GOT 0x79834 -> 0x11cc42) @0x415e6-ec ([sp,0x20]); [sp,0x40] =
+   ybase-0x46 @0x415e0-e4; sel = (s16)*P (ldrsh @0x415f2); spr =
+   spt[(s8)db[sel*9+8]] @0x41600-10; row = 0x12*(s8)db[sel*9+3]
+   @0x41616-1e; GRP_DrawSubImageFull (split-0x5f, ybase-0x46, 0x12,
+   0x12, spr, row, 0, 1, 0) @0x4162a (x = split-0x5f, y = ybase-0x46);
+   setColor(getItemStrColor((s8)P[0x12])) (bl 0x29b40 @0x41634); fmtstr
+   = getLocalizedString("KEY_STR_40" @0x767b3) @0x4163c-40; namebuf =
+   *(GOT 0x7922c) @0x41644-4e; sprintf(namebuf, "%s(%d/%d)" @0x767be,
+   fmtstr, (s8)P[0xc], 0xf) @0x41648-5c ([sp] = 0xf = max nivel);
+   ds_str(namebuf, split+0x23, ybase-0x5c, 1) @0x41660-6a; strcpy
+   (namebuf, P+0x2a) (blx 0x1ad28 @0x41674; el sprintf se DESCARTA);
+   ds_str(namebuf, split-0x45, ybase-0x46, 0) @0x41678-82 (flag 0,
+   unico ds_str con flag 0 de la escena).
+4. setColor(0xffffff) @0x41686-8. DOS niveles de rama:
+   - Por db[sel*9] (ldrb @0x4169c; cmp #8; bhi 0x41722 @0x416a0).
+   - Por (s8)P[0xc] (cmp #0xf @0x416aa / @0x41728):
+     * tipo <= 8, P[0xc] != 0xf: bonus = 2 default @0x416ae-b2; si
+       (u32)((s8)P[0xc]-1) <= 0xd: bonus = (u16)(s8)bonus_tab
+       [(s8)P[0xc]-1] @0x416b8-c4 (tabla pc-rel @0x77830 = {3,4,5,8,
+       0xb,0x11,0x17,0x1d,0x23,0x32,0x37,0x3c,0x4b,0x64}, 14 entradas);
+       key = getLocalizedString("KEY_STR_163" @0x75dff) @0x416c6-ca;
+       v14 = (s16)P[0x14] @0x416d4-6, v16 = (s16)P[0x16] @0x416de-e0;
+       sprintf(namebuf, "%s: %d-%d >> %d-%d" @0x767c8, key, v14, v16,
+       v14+bonus, v16+bonus) @0x416e6-fa ([sp]=v16, [sp,4]=v14+bonus,
+       [sp,8]=v16+bonus).
+     * tipo <= 8, P[0xc] == 0xf: key = loc("KEY_STR_163") @0x41700-04;
+       sprintf(namebuf, "%s: %d-%d" @0x767db, key, v14, v16) @0x41746
+       ([sp]=v16).
+     * tipo > 8, P[0xc] == 0xf: codigo en 0x417a8 (tras el pool);
+       key = loc("KEY_STR_133" @0x767e5) @0x417a8-ac; sprintf(namebuf,
+       "%s: %d" @0x75e46, key, v14) @0x417be.
+     * tipo > 8, resto: key = loc("KEY_STR_133") @0x4172c-30;
+       sprintf(namebuf, "%s: %d >> %d" @0x767f1, key, v14, v14+2)
+       @0x4173c-46 ([sp]=v14+2, adds r0,r3,#2 @0x4173e).
+   Comun: ds_str(namebuf, split, ybase-0x34, 1) @0x417c2-cc.
+5. setColor(0x363e63) @0x417d0-2 (W@0x419dc); fill (split-0x73,
+   ybase-0x20, 0xe6, 0x9c, 0, 1) @0x417d6-e8; setColor(0x576c92)
+   @0x417ec-ee (W@0x419e0); fill (split-0x71, ybase-0x1e, 0x78, 0x10,
+   0, 1) @0x417f8-0x41808; setColor(0xd7ecff) @0x4180c-0e (W@0x419e4);
+   ds_str("KEY_STR_41" @0x767fe, split-0x37, ybase-0x1e, 1) @0x41812-1e
+   (r1 = [sp,0x2c]+0x55 = split-0x8c+0x55); ui box (split-0x62,
+   ybase-0xc, 0xc4, 0x25, 0, 5) @0x41822-36 (r0 = [sp,0x2c]+0x2a);
+   GRP_DrawImage (*(assets+0x8c), split-0x4d, ybase-6, 1, 0)
+   @0x4183a-50 ([sp,0x24] = split-0x4d).
+6. e9d0 = (s8)*(u8*)0x10e9d0 (slot GOT 0x79760) @0x41854-5e; si < 0 ->
+   b 0x4197e. Si >= 0: items = *(GOT 0x792e8) @0x41864-8; id =
+   (s16)items[e9d0*0x6a] @0x4186a-72 ([sp,0x1c]); si id >= 0: spr =
+   spt[(s8)db[id*9+8]] @0x41880-8a; row = 0x12*(s8)db[id*9+3]
+   @0x41890-9a; GRP_DrawSubImageFull (split-0x4d, ybase-3, 0x12, 0x12,
+   spr, row, 0, 1, 0) @0x418a6; setColor(getItemStrColor((s8)items
+   [e9d0*0x6a+0x12])) @0x418aa-c0; ds_str(namebase 0x792fc + 0x2d*id,
+   split+0xc, ybase-1, 1) @0x418c4-d8 (r1 = [sp,0x2c]+0x98 =
+   split+0xc).
+7. Converge id >= 0 / < 0 @0x418dc: setColor(0xeab369) (W@0x419f8).
+   Prob de exito @0x418e2-0a: rate = 100 (0x64) si (s8)P[0xc] <= 3
+   (cmp #3 ble @0x418ee); si 4..0xb: (u8)((s8)P[0xc]*247 + 0x7f)
+   (lsls #5/subs/lsls #3/subs/adds #0x7f/u8; 247 = -9 mod 256);
+   0x19 si 0xc..0xd; 0xa si > 0xd. fmtstr = loc("KEY_STR_47" @0x76809)
+   @0x4190c-14; sprintf(namebuf, "%s %d%s" @0x76814, fmtstr, (s8)rate,
+   "%" @0x75ed0) @0x41916-26 ([sp]="%"); ds_str(namebuf, split,
+   ybase+0x1c, 1) @0x4192a-34.
+8. Linea de probabilidad @0x41938-70: strcpy(namebuf, key) @0x4196e-70
+   con key = "KEY_STR_44" @0x7681c si id == 0x31c (rsbs+adcs
+   @0x4193e-46: r2 = (id-0x31c == 0)) o (s8)P[0xc] < 0 o <= 5
+   (adcs @0x4194a-56: signo + (5 >=u c)); "KEY_STR_45" @0x76827 si
+   (s8)P[0xc] <= 0xa (cmp #0xa @0x41960-2); "KEY_STR_46" @0x76832
+   resto. ds_str(namebuf, split, ybase+0x30, 1) @0x41974-90 (converge
+   0x4198e).
+   RAMA e9d0 < 0 @0x4197e: setColor(0xa2f6ff) (W@0x41a18) @0x4197e-80;
+   ds_str("KEY_STR_42" @0x7683d, split+0xc, ybase-1, 1) @0x41984-90.
+9. Tail comun: drawGameUIWidthBox(split, ybase+0x56, 0x88, 1, 0x10)
+   @0x41994-a4 (w = 0x88 como melting, no 0x92 como soketting);
+   setColor(*(u8*)0x10e9d0 <= 0x7f ? 0xd8ff (W@0x41a20) : 0xaaaaaa
+   (W@0x41a24)) @0x419a8-b6; ds_str("KEY_STR_43" @0x76848, split,
+   ybase+0x58, 1) @0x419ba-c6; bl drawCancelButton 0x60bdc @0x419ca
+   (OMITIDO: touch-only, precedent selecthero.c:277).
+
+### 24.2 Hooks, campos y sustituciones
+
+- Sin hooks ni campos nuevos: P via forge_item_11cc42 (GOT 0x79834 ->
+  0x11cc42, ya existente de u18 forgeEnchantKey/Touch), reusa
+  get_localized_string, gl_set_font_type, inv_namebuf (0x7922c),
+  inv_itemdb/sprtab/namebase/assets/forge_grp, items_123b4a, g_10e9d0,
+  ds_split/ccp_ybase. Sin sel_crystal_7985c ni item_ptr (0x79624).
+- P NULL -> sel 0, color 0 y nombres "" (sustitucion documentada junto
+  al codigo; el original no tiene gate). strcpy(namebuf, P+0x2a)
+  portado como strcpy con cadena vacia si P NULL.
+- get_localized_string hook NULL -> la clave es el texto (u21).
+- drawCancelButton omitido (u21/u22/u23, touch-only).
+- UB evitado en el golden: e9d0 > 0x0f -> items OOB; sel del crystal
+  rec limitado a 0..0x3ff; tipos itemdb <= 0x3f.
+
+### 24.3 CLI y golden
+
+- CLI: `shop dinchant` (mismos params que dsketting menos cnt4=, mas
+  reclvl= (s8 +0xc del crystal rec), reccol= (s8 +0x12), rev14=/rev16=
+  (s16 +0x14/+0x16); el crystal va via forge_item_11cc42 (rectype=/
+  recname= iguales). Salidas inv=/ops=/fds=.../namebuf= identicas
+  (tokens U/W/n/T/c/f/a/s/g/I/J/E en DECIMAL; ops d: en hex, flag
+  incluido).
+- Golden: tests/shop_dinchant_test.py (16 casos: full, loc_fallback,
+  e9d0_neg, pad, dev2, e9d0_0x80, id_neg, spr_row, bonus_tab, rate_c4,
+  rate_c12, rate_c14, c15_lo, c15_hi, id_31c, prob_neg) con espejo
+  Python independiente (ramas por db[sel*9] y (s8)P[0xc], tabla de
+  bonus @0x77830, rate c*247+0x7f, id == 0x31c).
+
+## 25. handleForge @ELF 0x41d30..0x41f40 (Ghidra 0x51d30) — u24
+
+Dispatcher de la forja: lee el estado (s8)*0x10e9d1 y reparte el evento
+a la pantalla activa (soketting/inchant/crystal/equip/melting) o al
+popup comun (item-select, process-item, confirm de craft). Ultima
+funcion de la lane A1 FORJA (12/12). Port: `shop_handle_forge` y
+`shop_get_item_select_index` (port/src/shop.c), declaracion con
+evidencia en port/src/shop.h. Firma C: `int shop_handle_forge(Shop *s,
+int type)` — el epilogo `pop {r0,r1,r2,r4,r5,pc}` @0x41f40 restaura
+param_1 en r0, asi que el retorno es el propio type.
+
+### 25.1 Secuencia 1:1 (todas las citas en port/src/shop.c)
+
+1. Cabecera @0x41d30: `push {r0,r1,r2,r4,r5,lr}` (guarda param_1/param_2);
+   r4 = GOT base 0x79EB4 (W@0x41f44 = 0x38178); state = (s8)*(u8*)
+   *(GOT 0x79558 -> 0x10e9d1) @0x41d3e; guard UNSIGNED
+   `cmp #5; bls` @0x41d40-2 (negativo -> return @0x41f40).
+2. Switch por state: `bl 0x6e9a4` = `__gnu_thumb1_case_uhi` (helper
+   libgcc, NO funcion real); tabla u16 @0x41d4a = {6, 0x1d, 0x34, 0x63,
+   0xfb, 0xb5}, target = 0x41d4a + 2*e:
+   0 -> 0x41d56 soketting, 1 -> 0x41d84 inchant, 2 -> 0x41db2
+   crystalCraft, 3 -> 0x41e10 equipCraft, 4 -> 0x41f40 (return
+   directo), 5 -> 0x41eb4 melting. Los bytes de la tabla se
+   desensamblan como instrucciones falsas (`movs r6,r0 / movs r5,r3 /
+   movs r4,r6 / lsls...`); el codigo real sigue en 0x41d56.
+3. Cada rama de pantalla (todas con el mismo esqueleto):
+   - type 0x13 -> bloque comun item-select @0x41ece (ver 4).
+   - type 0x14 -> compara (s16)*(GOT 0x79734 -> 0x10ea54) contra el id
+     de popup de la pantalla (soketting 0x83 @0x41d7c, inchant 0x84
+     @0x41daa, crystal 0x8b @0x41e08, equip 0x8c @0x41eae, melting
+     0x8a @0x41f22); si coincide @0x41f26: drawProcessItem
+     (bl 0x39e24) con screen_a - 0x5a, screen_b - 0x29
+     (screen_a = *(int*)0x1ec188, screen_b = *(int*)0x1ec184).
+   - type 0 (solo crystal/equip @0x41e2a/@0x41f2c): touch+key del
+     estado (soketting 0x381fc/0x38138, inchant 0x37f40/0x37d68,
+     crystal 0x3883c/0x38720, equip 0x38f90/0x38e5c — ambos craft
+     caen en drawCancelButton bl 0x60bdc @0x41e2a, melting
+     0x391fc/0x39130).
+   - otro type -> drawBasePopup (bl 0x2b2d8 @0x41f3c).
+4. Bloque comun 0x13 @0x41ece..0x41f18: drawItemSelectPopup
+   (r0 = *(GOT 0x792e8 = items_123b4a); bl 0x3221c) +
+   itemSelectPopupTouch (bl 0x2dc50) + itemSelectPopupKey (bl 0x2db30)
+   + getItemSelectIndex (bl 0x28324 @ELF; devuelve (s16)*(GOT 0x79604
+   -> 0x10eafe); idx < 0 -> EXIT @0x41ee2-4); tab = *(int*)(GOT
+   0x796e0 -> 0x11c948, BSS) @0x41ef2; *(u8*)0x10e9d0 =
+   tab[(s8)*(u8*)0x10ea4f] @0x41efe (slot 0x79760); *(u8*)0x10ea3d = 1
+   @0x41f06; setPopupType(0) @0x41f08; freeTmpItemInven (bl 0x638dc);
+   play(0x1b, 0) (bl 0x58a20 @0x41f10-14).
+5. Evento 0x15 (solo crystal/equip): drawCraftCrystalPopup (bl 0x2f684)
+   / drawCraftItemPopup (bl 0x2f864) + craftItemPopupTouch (bl 0x28344)
+   + craftItemPopupKey (bl 0x2b274); ret != 0 -> idx = (s8)*(u8*)
+   0x10ea3d (slot 0x796fc); getCheckCraftCrystal(idx) (bl 0x283a0)
+   != 0 -> setPopupType(0x14) + *(u16*)0x10ea54 = 0x8b (crystal,
+   strh @0x41e9a via b 0x41dfe) o 0x8c (equip) + *(u8*)0x106754 = 0
+   (strb @0x41ea2, slot 0x79838). RAMA EQUIP (desde 0x41e30): tras el
+   getCheckCraftCrystal (bl 0x283a0 @0x41e4a — QUIRK del original: NO
+   usa getCheckCraftAlchemy 0x284bc, verificado decodificando el bl),
+   itemlist = *(GOT 0x794c0 -> 0x10e9a5); itemlist[idx] == 0 -> EXIT;
+   id = (s16)*(GOT 0x79618 -> 0xcb600 + idx*0xe) @0x41e6a (primera
+   columna de la receta); checkFullInven(id, 1) (bl 0x65074) == 2 ->
+   setPopupType(0x14) + 0x10ea54 = 0x8c + 0x106754 = 0; otro ->
+   setPopupInfo(0, -1, "KEY_STR_1989" @0x7616a, 0xf03300, -1, 1)
+   @0x41e76-88.
+
+Nota de mapeo (el binario gana): el comentario antiguo de shop.h decia
+"0x10e9d1 = tab de forja (2 = equip-craft, 3 = crystal-craft)" —
+INVERTIDO; el dispatcher prueba 2 = crystal, 3 = equip (coherente con
+pdc: forgeCrystalCraftKey kc 0x33 -> tab 3 + checkCraftAlchemy = "ir a
+la otra pestana"; forgeEquipCraftKey -> tab 2 + checkCraftCrystal).
+Corregido en shop.h.
+
+### 25.2 Hooks, campos y sustituciones
+
+- Portados reales: getItemSelectIndex @0x28324 (5 instrucciones) como
+  `shop_get_item_select_index` con campo nuevo `int16_t g_10eafe`.
+- Hooks + contadores struct (NULL = solo registro, precedente
+  shop_popup): drawItemSelectPopup/itemSelectPopupTouch/
+  itemSelectPopupKey/freeTmpItemInven/drawProcessItem (disp/dispt/
+  dispk/fti/dpro + dpro_last_x/y); drawCancelButton via hook existente
+  (hf_dcb_n en el CLI); drawBasePopup via wrapper con dbp_count;
+  setPopupInfo equip reusa forge_popup_info (KEY_STR_1989 @0x7616a,
+  0xf03300); checkFullInven reusa popup_check_full (cfi_count, == 2);
+  cola comun 0x15 factorizada en forge_craft_popup_confirm(s, id).
+- Sustituciones documentadas junto al codigo: tab_11c948 NULL ->
+  0x10e9d0 = 0; itemlist NULL -> NO hace EXIT (continua, precedente
+  shop.h:923); al_recipes NULL -> id 0.
+- El indice tab[(s8)0x10ea4f] con 0x10ea4f >= 0x80 es lectura OOB en el
+  binario original (ldrb [r2,r3] sin guard); el golden no lo cubre
+  (no observable en el CLI sin definir UB). Caso limite probado:
+  a4f = 0x7f con tabla de 128.
+
+### 25.3 CLI y golden
+
+- CLI: `shop hforge` con type= state= pid= cur= a4f= e9d0= ispi= ede0=
+  sa= sb= qkey= full= bkey= kc= tab= chk= ilist= recs=. Los draws
+  corren inertes (buffers cero para items_123b4a/inv_*/forge_grp).
+  Salida: ret= state= pid= cur= e9d0= c754= spt=, spif=, play=, dbp=,
+  disp= dispt= dispk= fti= dpro=, dcb=.
+- Golden: tests/shop_hforge_test.py (36 casos: guard_hi, guard_neg,
+  st4_return, st4_tick, sel_neg, sel_ok, sel_st1, sel_st5, sel_notab,
+  sel_a4f_hi, proc_*, tick_*, other_*, cry_*, eq_*) con espejo Python
+  independiente que replica solo observables del dispatcher.
+
+## 26. Utilidades A2: isRecipeAll + initUsingCrystalSlotInfo +
+getCrystalSocketCount + shopItemReset + getItemIdInShop — u25
+
+Lote de utilidades de TIENDA/ALQUIMIA/CRAFT (5 de las 12 faltantes de
+A2). Puertos: `shop_is_recipe_all`, `shop_init_using_crystal_slot_info`,
+`shop_get_crystal_socket_count`, `shop_item_reset`,
+`shop_get_item_id_in_shop` (port/src/shop.c), declaraciones con
+evidencia en port/src/shop.h.
+
+### 26.1 Secuencia 1:1 (todas las citas en port/src/shop.c)
+
+- isRecipeAll @ELF 0x64fc0..0x64fd6: tabla = *(GOT 0x794b8 -> 0x110c50)
+  (W@0x64fd8 = 0x144f0); bucle 0x1e bytes: byte == 0 -> return 0 (el
+  byte cargado, siempre 0, bx lr @0x64fd6); bucle completo -> 1
+  @0x64fd4.
+- initUsingCrystalSlotInfo @0x65004..0x65012: r2 = -1 (movs #1 + rsbs);
+  struct = *(GOT 0x79d84 -> 0x11c914) (W@0x65014 = 0x14d76);
+  (s16)[0] = -1 y (s16)[1] = -1 (strh @0x650e/@0x6510).
+- getCrystalSocketCount @0x6436c..0x643ac: item NULL -> -1 (movs #1 +
+  rsbs @0x643a8-aa); id = (s16)*item; byte check (s8)itemdb[id*9]
+  (GOT 0x792e0, W@0x643b0 = 0x14f64) via helper bl 0x63b3c ((u8)v <=
+  0x10 -> 1, adcs @0x63b3c-46, vecino de getItemSellPrice 0x63b4c);
+  falla -> -1; n = (s8)item[4]; cuenta gems (s16)item[6 + 2*i] != -1
+  (mvns + lsrs #31 @0x6439c-9e: gem == 0 CUENTA como ocupado).
+- shopItemReset @0x65f00..0x65f62: GOT base = 0x65f0c + W@0x65f64
+  (0x13fa8) = 0x79eb4; *(u8*)*(GOT 0x79750 -> 0x11d9ef) = 0 (strb
+  @0x65f10); *(u8*)*(GOT 0x79758 -> 0x11ccad) = 0 (strb @0x65f16);
+  n_a = (s8)*(u8*)*(GOT 0x79b8c -> 0x11d9ee); bucle i < n_a: (s16)
+  *(GOT 0x79754 -> 0x11d9f0)[i*0x6a] = -1 (strh @0x65f2c, r4 = -1 rsbs
+  @0x65f0e); n_b = (s8)*(u8*)*(GOT 0x79b90 -> 0x11ccac); bucle i < n_b:
+  (s16)*(GOT 0x7975c -> 0x11ccae)[i*0x6a] = -1 (strh @0x65f54). OJO: el
+  contador del bucle (0x11d9ee/0x11ccac) es un byte DISTINTO del
+  contador que se CERO (0x11d9ef/0x11ccad).
+- getItemIdInShop @0x65dd0..0x65ee4: GOT base r5 = 0x65dde + W@0x65ee8
+  (0x140d6) = 0x79eb4. (int)p0 < 0 -> return (s16)-1 (tail literal
+  0x65efc = 0xffff). base = *(u32*)*(GOT 0x79318 -> 0x11181c) + 0x90;
+  id = (s16)*base; q1 = id/15 (blx 0x6e9b8 = __aeabi_idiv, veneer b
+  0x6f060; r1 = 0xf en ambas llamadas: grid de 15 columnas); r4 =
+  (q1+1)*15; r7 = r4 + getRandom(7); r6b = getRandom(2) (bl 0x6baf4
+  @0x65dfc/@0x65e0a, ya portado como hook rng); r7 > 0x63 -> r7 =
+  0x63, r4 = 0x5a; si no r4 = (id/15)*15 - r6b - 2 y si r4 == -1 -> 0
+  (mvns/asrs/ands @0x65e26-2a; rama inalcanzable con getRandom(2) real
+  0..1, conservada 1:1). Dos bucles identicos sobre itemdb (stride 9,
+  868 records: ip = W@0x65ef4 = 0x5828, r3 += 0x1a / r2 += 9):
+  match = (s8)itemdb[i*9] == p0 && (s8)itemdb[i*9+1] == p1 y ventana
+  r4 <= (s16)Y[i*0x1a+6] <= r7 (Y = *(GOT 0x795f0 -> 0xe7bc2),
+  W@0x65ef8 = 0xfffff73c); bucle 1 cuenta (u16); count == 0 -> -1;
+  target = getRandom((s16)count) + 1; bucle 2 devuelve el (s16)i del
+  target-esimo match (seen u16, comparacion s16).
+
+### 26.2 Hooks, campos y sustituciones
+
+- Hook `get_random` (bl 0x6baf4, getRandom ya portado en rng.c):
+  NULL -> 0 (determinista). Campos nuevos u25 en Shop:
+  recipe_all_110c50, crystal_slot_11c914, reset_cnt_a/b, reset_n_a/b,
+  reset_recs_a/b, gis_79318, gis_y_795f0, get_random.
+- Sustituciones documentadas: recipe_all_110c50 NULL -> 0;
+  crystal_slot_11c914 NULL -> sin escritura; itemdb NULL en
+  getCrystalSocketCount -> -1 (el original crashearia); reset_* y
+  gis_* NULL -> sin escritura / return -1.
+- Helper sin nombre @0x64fdc (contiguo a isRecipeAll: escanea 150
+  records (s16) de items_120646 via GOT 0x79314, id < 0 -> 0): fuera
+  de la lista A2, no portado.
+- getCrystalSocketCount usa el itemdb 0x792e0 ya modelado
+  (inv_itemdb); sin campos duplicados.
+
+### 26.3 CLI y golden
+
+- CLI: `shop a2 mode=...`: ira (tab= 0x1e bytes) -> r=; icsi -> s0= s1=;
+  gcsc (item= id,sockets,gems... db= bytes) -> n=; sir (na= nb= ra= rb=
+  ids u16 iniciales) -> ca= cb= ra= rb=; giis (p0= p1= base= db= flat 9
+  bytes/entry, y= valores s16 en Y[i*0x1a+6], rnd= secuencia del hook
+  getRandom, 0 si se agota) -> id=.
+- Golden: tests/shop_a2_test.py (22 casos: ira all/zero0/zero_last/
+  notab; icsi; gcsc null/dbhi/edge/full/zero_gem/sockets0; sir basic/
+  zero; giis neg/miss/win_hi/win_lo/pick1/pick2/r6b/cap/idneg) con
+  espejo Python independiente (division truncante, ventanas s16,
+  contadores u16).
+
+## 27. crystalExtractSelect @ELF 0x2b754 + crystalEquipPopupSelect
+## @ELF 0x2b7d0 — u26 (A2 7/12)
+
+### 27.1 Contrato asm
+
+- crystalExtractSelect @0x2b754..0x2b7be (Touch "extraer"): idx =
+  getMainInvenItemIndex (bl 0x28334 @0x2b758); rec = *(GOT 0x792e8 =
+  0x123b4a) + idx*0x6a; n = (s8)rec[4] (ldrsb @0x2b786-8a); bucle i < n
+  (r4 = 2*i): gem = (s16)rec[6+2i] (ldrsh @0x2b776); si gem >= 0
+  (blt skip @0x2b77e): putItemToInven(gem, 1, 0) (bl 0x65178 @0x2b77a)
+  y rec[6+2i] = -1 (strh @0x2b780). Despues: id = (s16) leido con
+  ldrsh [r3] @0x2b79a donde r3 = *(GOT 0x79624 = 0x10ea58) — lee el
+  (s16) BAJO de la VARIABLE 0x10ea58 (item_ptr), no *(item_ptr[0]);
+  removeItemFromInven(id, 1) (r1 = 1 movs @0x2b790; bl 0x6301c
+  @0x2b794); setPopupInfo(0, -1, msg@0x75d0a, 0xfff9d7, -1, 1)
+  (r2 = 0x2b7ac + W@0x2b7c8 = 0x75d0a; W@0x2b7cc = 0xfff9d7; bl 0x2b334
+  @0x2b7a8); play 0x1b (bl 0x58a20 @0x2b7b2, r1 = 0).
+- crystalEquipPopupSelect @0x2b7d0..0x2b862 (Touch "equipar gem"): idx
+  = getMainInvenItemIndex (bl 0x28334 @0x2b7da); si (s8)0x10ea92 == 1
+  (ldrsb @0x2b7e4, cmp #1 @0x2b7e8-e) recs = *(GOT 0x795c0 = 0x11e872)
+  sino recs = *(GOT 0x792e8 = 0x123b4a); rec = recs + idx*0x6a; n =
+  (s8)rec[4]; bucle: gem = (s16)rec[6+2i] @0x2b812-8; si gem < 0 (bge
+  siguiente @0x2b81a): c = (s8)0x10ea4e (GOT 0x796e8 @0x2b81c); id =
+  (u16)items_120646[c*0x6a] (ldrh @0x2b81e; GOT 0x79314 = 0x120646);
+  rec[6+2i] = id (strh @0x2b820); removeCopyItem((s16)id) (bl 0x62d60
+  @0x2b826); setPopupInfo(0, -1, msg@0x75d17, 0xfff9d7, -1, 1)
+  (W@0x2b87c/W@0x2b880; bl 0x2b334 @0x2b828) y BREAK (b 0x2b848
+  @0x2b82e). Fuera del bucle, si (s8)0x10ea92 == 1: resetMyStat(*(void
+  **)0x11181c) (r3 = *(GOT 0x79318) @0x2b852; ldr r0,[r3] @0x2b854; bl
+  0x5d174 @0x2b85a). Al final play 0x1b (bl 0x58a20 @0x2b85e, r1 = 0).
+- setPopupInfo generalizado: forge_popup_info(s, msg, c, e) pasa el
+  color por parametro (forja 0xf03300; u26 0xfff9d7) y lo propaga al
+  hook set_popup_info (antes iba fijo 0xf03300).
+
+### 27.2 Hooks, weak symbols y sustituciones
+
+- inven_get_main_item_index @0x28334 / inven_main_sel_ptr @0x10eafc
+  son de BRAVO (B2, ya portados en inventory.c). shop.c los declara
+  extern y define WEAK (inven_main_sel_ptr + fallback idx 0) para
+  enlazar en solitario; al fusionar la rama de BRAVO ganan las strong.
+- removeItemFromInven @0x6301c: SUBSISTEMAS.md lo marca "PORTADA
+  event.c" pero NO existe en port/src (entrada stale) -> hook
+  remove_item_from_inven con registro (rifn_count/rifn_last_id/
+  rifn_last_n). Corregir la entrada stale cuando se porte de verdad.
+- removeCopyItem @0x62d60 (A6 FALTANTE) -> hook remove_copy_item
+  (rci_count/rci_last_id). resetMyStat @0x5d174 -> hook reset_my_stat
+  (rms_count/rms_last_unit).
+- Sustituciones documentadas: items_123b4a/equip_inv_11e872 NULL ->
+  no-op; items_120646 NULL -> socket sin rellenar (continue, sin
+  popup ni break); inven_main_sel_ptr NULL (weak fallback) -> idx 0;
+  gis_79318 NULL -> resetMyStat sin llamada externa (solo registro);
+  hooks NULL -> solo registro.
+
+### 27.3 CLI y golden
+
+- CLI: `shop a2 mode=cext` (rec= id,n,gems... idx= iptr=) -> pit=,
+  rifn=, rci=, rms=, spif=, play=, gem=; `mode=ceps` (rec= epsel= c=
+  ctab= ids u16 por record) -> mismos observables. item_ptr se modela
+  apuntando a una variable cuyo (s16) bajo es el id (1:1 con el ldrsh
+  de 0x10ea58).
+- Golden: tests/shop_a2_test.py +10 casos (cext basic/none/zero_gem/
+  n0/negid; ceps fill/full/second/equip/equip_noctab) = 32/32 con
+  espejo Python independiente; suite completa VERDE; make all +
+  make rayapp 0 warnings.
+
+## 28. crystalEqupInvenQuestionPopupTouch @ELF 0x2ad0c +
+## crystalEqupInvenQuestionPopupKey @ELF 0x2ae4c — u27 (A2 9/12)
+
+### 28.1 Contrato asm
+
+- Familia question popup del menu crystal-equip (misma maquinaria que
+  questionPopupKey @0x2b1f8: globals 0x1066f8 draw_flag / 0x1066f4
+  key_global / 0x10ede0 confirm). drawCrystalEqupInvenQuestionPopup
+  @0x28078 es RENDER-ONLY (solo llama 0x61670/0x6964a/0x62622/0x622ac/
+  0x61964/0x69228/0x6c414) -> NO portado en sesion [G] (regla 4);
+  pendiente para sesion visual.
+- Helper @0x64320 (rec usable): rec == NULL -> 0 (cmp #0 beq 0x6434c);
+  id = (s16)rec[0] (ldrsh @0x64324); id < 0 -> 0 (bmi 0x64352); db =
+  *(GOT 0x7943c = 0x11cd5c itemdb) == NULL -> 0 (ldr/ldr/cmp/beq
+  0x64328-32); checkEquipItem(db[id*9]) == 0 -> 0 (bl 0x63b3c
+  @0x6433a, cmp #0 beq 0x64352); n = (s8)rec[4] (ldrsb @0x64340);
+  bucle j < n: gem = (s16)rec[6+2j] (ldrsh @0x64344-8); gem < 0
+  (socket vacio) -> return 1 (bmi 0x6435c @0x6434e). Fin -> 0.
+- Touch @0x2ad0c..0x2ae4a: t = getTouchEvent (bl 0x22e24 @0x2ad10;
+  AVISO: el slot devuelve puntero siempre valido, no NULL-check real);
+  tx = t[0], ty = t[4] (ldr/ldr @0x2ad2e-30); area = getPopupArea (bl
+  0x277bc @0x2ad16); readyTouchPress: t[0x10] != 0 -> return (bl
+  0x22d60 @0x2ad1c, cmp/beq @0x2ad26-8); area NULL -> ninguna region
+  (sustitucion documentada). Region A: closePointToRect(tx, ty,
+  area[8], area[9], area[0xc], area[0xd]) (bl 0x22fac @0x2ad40); hit
+  -> REBUILD + g_10ea92 = 1 (strb @0x2adfa, GOT 0x796e4). Region B:
+  closePointToRect(tx, ty, area[0xa], area[0xb], area[0xc], area[0xd])
+  (@0x2ade0); hit -> forge_get_item_list(0xb) (bl 0x643b4 @0x2adea) +
+  forge_set_popup_type(0x11) (bl 0x29e14 @0x2adf0) + g_10ea92 = 2.
+  Region C: closePointToRect(tx, ty, area[2] + area[4] - 0x19,
+  area[3] + 8, 0x28, 0x28) (@0x2ae12); hit -> set_popup_type(0) (r0 =
+  r7 = 0 del gate) + play(0x1c, 0) (bl 0x58a20 @0x2ae24).
+- REBUILD (bloque comun 0x2ad46..0x2adc6, compartido por Touch-regionA
+  y Key-accept): freeTmpItemInven (bl 0x1acc8 @0x2ad46); g_10ea4f = 0
+  (strb @0x2ad52, GOT 0x796f4); 0x11c941 (cnt) = 0 (strb @0x2ad56);
+  0x11c940 (size) = 0x70 (movs r3,#0x70; strb @0x2ad5e); buf = alloc
+  0x70 (movs r0,#0x70; blx 0x1acb0 @0x2ad64); 0x11c93c = 0x11c948 =
+  buf (str @0x2ad6c-74, GOT 0x79420/0x796e0); guardas: buf == NULL o
+  *(GOT 0x79624 = 0x10ea58) == NULL -> no escanea (cmp/beq 0x2ad7a-8e);
+  memset(buf, 0xff, (u8)0x70 = 112) (bl 0x1ace0 @0x2ad9e); scan i <
+  8: helper 0x64320(equip_inv_11e872 + i*0x6a) (bl @0x2ada2); usable
+  -> buf[cnt++] = i (ldrsb cnt + strb + strb cnt+1 @0x2ada8-c2);
+  forge_set_popup_type(0x11) (bl 0x29e14 @0x2adbc).
+- Key @0x2ae4c..0x2af48: gates bkey_1066f8 == NULL o *draw_flag == 0
+  (ldrb/cmp/beq @0x2ae68-72); key = *key_global (ldr @0x2ae7a); toggle:
+  key 0x34/0x36/-3/-4 (cmp #0x34 beq 0x2ae80, #0x36 beq, #3 beq rsb,
+  #4; eors + strb g_10ede0 @0x2aea4-8) -> confirm ^= 1; 0x35/-5 (cmp
+  #0x35 beq 0x2ae90, rsb #5): c = g_10ede0; c == 0 -> REBUILD +
+  g_10ea92 = 1 (0x2aeb8-..2adc6 via bl? bloque compartido); c != 0 ->
+  c != 1 -> return (cmp #1 bne 0x2aeb0); c == 1 ->
+  forge_get_item_list(0xb) + set_popup_type(0x11) + g_10ea92 = 2
+  (0x2aeb4-fa); aceptar: 0x30/-0x10 (cmp #0x30 beq 0x2ae9a, rsb
+  #0x10) -> set_popup_type(0) (@0x2af04-16).
+
+### 28.2 Hooks y sustituciones
+
+- freeTmpItemInven @0x1acc8, get_item_list @0x643b4 y alloc @0x1acb0
+  son llamadas fuera del carril A2 -> hooks free_tmp_item_inven
+  (fti_count), get_item_list (gil_count/gil_last_kind) y alloc_1acb0
+  (devuelve buffer 0x70; NULL para probar el guard).
+- Globals compartidas con la forja: 0x11c948 es el puntero a tabla de
+  tabs de forja en handleForge (u24) y buffer-B del question popup en
+  u27 (mismo almacen BSS reutilizado por subsistemas distintos);
+  0x11c941 es el check del caso 0x15 del menu in-game (M3 unidad 1) y
+  el contador de records usables aqui. Notas lector en globals.md.
+- Sustituciones: buf NULL o equip_inv_11e872 NULL -> buffer queda a
+  0xff y cnt 0 (sin escaneo); touch_1066d0 NULL -> return (defensivo,
+  el asm nunca NULL-checkea); area NULL -> ninguna region.
+
+### 28.3 CLI y golden
+
+- CLI: `shop a2 mode=ceqt` (tx= ty= press= area=9ints erecs=db=) ->
+  spt= state= cnt= size= bufa= bufb= list= conf= fti= gil= pt= rect=
+  play= ea4f= (rect = sondas closePointToRect); `mode=ceqk` (bkey=
+  key= conf= erecs= db=) -> mismos observables.
+- Golden: tests/shop_a2_test.py +15 casos (ceqt press/regionA/regionB/
+  regionC/miss/nodb; ceqk toggle/toggle36/rebuild/rebuild_c1/rebuild_c2/
+  accept/acceptneg/gate0/other) = 47/47 con espejo Python independiente
+  (rec_usable @0x64320, m_ceqt, m_ceqk); suite completa VERDE; make all
+  + make rayapp 0 warnings.
+
+## 29. gemShopTouch @ELF 0x3fe44..0x3ffde + drawGemShop @0x3fc30
+## (render-only) — u28 (A2 10/12)
+
+### 29.1 Contrato asm
+
+- gemShopTouch (touch de la tienda de gemas del menu in-game): gate
+  readyTouchPress bl 0x22d60 @0x3fe74 (idem u27: procede SOLO si
+  (u8)t[0x10] == 0); getTouchEvent bl 0x22e24 @0x3fe48; getBoxUIInfo
+  bl 0x28cf4 @0x3fe4e (r7); getButtonUIInfo bl 0x28d64 @0x3fe54
+  (sp+0x10); tabla .rodata 0x7cda0 (6 class names Java,
+  "com.oddyarts.aur*", palabras 0x7593a/0x75958/0x75976/0x75994/
+  0x759b2/0x759d1) copiada a stack sp+0x18 (ldm/stm @0x3fe66-70).
+- Bucle idx 0..5 (@0x3fe8a, incr @0x3fe84, exit cmp #5 @0x3ff24):
+  rect de paridad sobre la struct de getButtonUIInfo (indices int =
+  byte/4): bx = btn[3] + (idx&1)*(btn[0] + (btn[7] >> 1)) (asrs #1
+  @0x3fe90, muls @0x3fea4, add @0x3feb2); by = btn[4] +
+  ((s8)idx >> 1)*btn[8] (@0x3fea6-c4); bw = btn[0], bh = btn[1]
+  (@0x3feba-c6); closePointToRect bl 0x22fac @0x3feca.
+- Hit: setSelectIndex(idx) bl 0x28d70 @0x3fed4 (0x10ea98); total =
+  *(0x110ae8) (GOT 0x79400, ldr r4,[r3] @0x3fedc) + *(int*)
+  (0x1066eb + sel*4) (GOT 0x79414, ldr [r0,r3] @0x3fee6-8, sel =
+  getSelectIndex bl 0x28d80 @0x3fede); total > 0x3e8 (0xfa << 2;
+  cmp/ble @0x3fef0-2) -> setPopupInfo(0, -1, 0x76692, 0xf03300, -1, 1)
+  (@0x3fef4-06: msg "KEY_STR_2043" via add r2,pc @0x3fefe = 0x76692;
+  color W@0x3fff4; bl 0x2b334 @0x3ff06) y return; OK ->
+  openActivity(strs[sel], sel) (r4 = [sp+0x18 + sel*4] @0x3ff10-14;
+  r1 = getSelectIndex @0x3ff16; bl 0x1c8c4 @0x3ff1e — helper JNI con
+  blx vtable @0x1c8e6/@0x1c902: lanza la actividad Android de compra)
+  y return.
+- Sin hit 0..5 (@0x3ff28): rect esquina sup-dcha (scrwidth - 0x1f, 0,
+  0x1f, 0x1f): r2 = *(0x1ec190) via GOT 0x791f8 (ldr r2,[r6,r2]
+  @0x3ff2e + ldr r2,[r2] @0x3ff32), subs #0x1f @0x3ff38, sp = sp,4 =
+  0x1f, by = r3 = 0 (resto); bl 0x22fac @0x3ff3a. Hit -> maquina A/B
+  (bytes .data 0x7cdb9 = A via GOT 0x79888, 0x7cdb8 = B via GOT
+  0x79884; ambos 0xff en file): (s8)A == -1 y (s8)B == -1 (adds #1 +
+  bne @0x3ff4e-58) -> setGamePlayStatus(2) (bl 0x22850 @0x3ff5c) +
+  setGameStatusGamePlaying(1) (bl 0x4a8c4 @0x3ff62); si no: (u8)B == 2
+  (ldrb/cmp/bne @0x3ff68-70) -> setGamePlayStatus((s8)B = 2) (bl
+  0x22850 @0x3ff72) + setGameStatusGamePlaying((s8)A) (bl 0x4a8c4
+  @0x3ff7a) + si (s8)A == 5 -> setUnitStatus(*(GOT 0x79318), 4) (ldr
+  r0,[r3] @0x3ff8c; movs r1,#4; bl 0x58df0 @0x3ff8e); (s8)B == 4 (cmp
+  @0x3ff94) -> setGamePlayStatus(4) (bl 0x22850 @0x3ff98; p==4 ->
+  setUnitStatus interno de 0x32850) + changeInGameMenu((s8)A, 1) (bl
+  0x2cbb0 @0x3ffa2); en ambas -> A[0] = B[0] = 0xff (movs r3,#0xff;
+  strb [r5]/[r4] @0x3ffa6-aa) y return.
+- Esquina sin hit (@0x3ffae): rect medio (box[0]/2 + box[2] - 0x14,
+  0, 0xc8, 0x28) (ldr [r7] @0x3ffae; ldr [r7,#8] @0x3ffb0; asrs #1 +
+  add + subs #0x14 @0x3ffb4-bc; sp = 0xc8, sp,4 = 0x28; bl 0x22fac
+  @0x3ffc2). Hit y (u8)*0x10e988 == 0 (GOT 0x79740; ldrb/cmp/bne
+  @0x3ffca-d2) -> changeInGameMenu(0x21, 1) (bl 0x2cbb0 @0x3ffd4-8).
+- drawGemShop @0x3fc30..0x3fe44: RENDER-ONLY (bl 0x61670 x2, 0x6c278,
+  0x61964, 0x69240, 0x69736, 0x69228, 0x61e82, bucle de items con
+  0x3fb10) -> NO portado en sesion [G] (regla 4); pendiente sesion
+  visual.
+
+### 29.2 Hooks y sustituciones
+
+- getBoxUIInfo @0x28cf4 y getButtonUIInfo @0x28d64 (layout del menu
+  in-game, no portado) -> hooks que devuelven structs estaticos
+  (indices int = byte/4: btn[0]/[1]/[3]/[4]/[7]/[8]; box[0]/[2]).
+- 0x1c8c4 (helper JNI, blx vtable) -> hook gem_open_activity
+  (goa_count/goa_last_str/goa_last_idx). setUnitStatus directo
+  @0x3ff8e -> hook gem_set_unit_status (gsus_*); el hook
+  set_unit_status existente (firma 5 args) queda para el path p==4
+  interno de setGamePlayStatus @0x32850. setGamePlayStatus /
+  setGameStatusGamePlaying / changeInGameMenu reutilizan los helpers
+  y campos existentes del struct (set_play_status_106758,
+  status_10ea41, ssgp_*, cigm_*).
+- setSelectIndex/getSelectIndex @0x28d70/@0x28d80 = writer/reader de
+  0x10ea98 -> inline en campo select_index_10ea98 (sin hooks).
+- Sustituciones: touch_1066d0 NULL -> no-op (asm asume valido);
+  get_box_ui_info/get_button_ui_info NULL o hooks a 0 -> campos
+  leidos como 0 (rects degenerados; el asm derefencia sin check);
+  gem_strs_7cda0[i] == 0 -> default file 0x7593a.. (la copia de
+  stack del asm siempre tiene los valores del .rodata); hooks NULL
+  -> solo registro; el asm NO clampa sel (0..5 por construccion del
+  bucle).
+
+### 29.3 CLI y golden
+
+- CLI: `shop a2 mode=gemt` (tx= ty= press= btn=9ints box=4ints
+  money= prices=6ints strs=6ints ga= gb= g10= sel= a190=) -> sel=
+  rect= (sondas closePointToRect) goa= gsus= sgps= sps= cigm= spif=
+  ga= gb=.
+- Golden: tests/shop_a2_test.py +13 casos (gemt press/hit1/hit2/
+  err/hit0_strs/hit5/corner_reset/corner_b2a5/corner_b2a3/corner_b4/
+  mid/mid_gate/miss) = 60/60 con espejo Python independiente
+  (m_gemt + uib); suite completa VERDE; make all + make rayapp
+  0 warnings.

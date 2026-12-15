@@ -302,9 +302,10 @@ void unitpool_spawn_monster(const UnitPoolEnv *env, unsigned char *event_unit,
     }
 }
 
-/* removeUnitPosition @0x33598 (compartido por deleteUnit/deleteGroupUnit). */
-static void pool_remove_unit_position(const UnitPoolEnv *env, int tx, int ty,
-                                      int idx)
+/* removeUnitPosition @0x33598 (compartido por deleteUnit/deleteGroupUnit
+ * y por updateUnitMovingForward, skill.c). */
+void unitpool_remove_unit_position(const UnitPoolEnv *env, int tx, int ty,
+                                   int idx)
 {
     unsigned char *board = env->field_map;
     if (tx < 0 || ty < 0 || tx >= (signed char)board[0x5155] ||
@@ -333,8 +334,8 @@ void unitpool_delete_unit(const UnitPoolEnv *env, int type, int idx)
     if (found < 0)
         return;
     unsigned char *u = env->units + (size_t)list[found] * 0x1e0;
-    pool_remove_unit_position(env, (int)*(short *)(u + 0x92) / 0x12,
-                              (int)*(short *)(u + 0x94) / 0x12, u[0]);
+    unitpool_remove_unit_position(env, (int)*(short *)(u + 0x92) / 0x12,
+                                  (int)*(short *)(u + 0x94) / 0x12, u[0]);
     u[0xd8] = 0;
     for (int i = found; i < count - 1; i++)
         list[i] = list[i + 1];
@@ -355,8 +356,8 @@ void unitpool_delete_group_unit(const UnitPoolEnv *env, int type,
             i++;
             continue;
         }
-        pool_remove_unit_position(env, (int)*(short *)(u + 0x92) / 0x12,
-                                  (int)*(short *)(u + 0x94) / 0x12, u[0]);
+        unitpool_remove_unit_position(env, (int)*(short *)(u + 0x92) / 0x12,
+                                      (int)*(short *)(u + 0x94) / 0x12, u[0]);
         u[0xd8] = 0;
         for (int j = i; j < count - 1; j++)
             list[j] = list[j + 1];

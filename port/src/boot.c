@@ -131,7 +131,7 @@ static void set_game_status_game_menu(Boot *b, int st)
     case 1:   /* createImage(tmpImg, "res/img/open/open_3.png") + setLogoStatus */
         boot_create_tmp(b, "img/open/open_3.png");
         b->logo_alpha = 0;
-        b->logo_status = 0;
+        boot_set_logo_status(&b->logo_status, 0);
         break;
     case 3:   /* "res/img/tmp/logo1.png" SIN setLogoStatus (huérfano: sin
                * callers con literal 3 en este build; documentado) */
@@ -141,7 +141,7 @@ static void set_game_status_game_menu(Boot *b, int st)
     case 4:   /* createImage(tmpImg, "res/img/tmp/logo2.png") + setLogoStatus */
         boot_create_tmp(b, "img/tmp/logo2.png");
         b->logo_alpha = 0;
-        b->logo_status = 0;
+        boot_set_logo_status(&b->logo_status, 0);
         break;
     case 6:
         b->popup_type = 0;       /* setPopupType(0) */
@@ -166,10 +166,10 @@ static void set_game_status_game_menu(Boot *b, int st)
 static int handle_logo(Boot *b, unsigned hold_ms)
 {
     short a;
-    if (b->logo_status == 1) {
+    if (boot_get_logo_status(&b->logo_status) == 1) {
         if (b->now_ms - b->proc_t0 >= hold_ms)   /* getProcessTime @0x61db4 */
-            b->logo_status = 2;
-    } else if (b->logo_status == 2) {
+            boot_set_logo_status(&b->logo_status, 2);
+    } else if (boot_get_logo_status(&b->logo_status) == 2) {
         a = (short)(b->logo_alpha - 0xf);
         b->logo_alpha = a;
         if (a < 1) {
@@ -178,14 +178,14 @@ static int handle_logo(Boot *b, unsigned hold_ms)
             return 1;
         }
         return 0;
-    } else if (b->logo_status == 0) {
+    } else if (boot_get_logo_status(&b->logo_status) == 0) {
         a = (short)(b->logo_alpha + 0xf);
         if (a < 0xff) {
             b->logo_alpha = a;
             return 0;
         }
         b->logo_alpha = 0xff;
-        b->logo_status = 1;
+        boot_set_logo_status(&b->logo_status, 1);
         b->proc_t0 = b->now_ms;                  /* setProcessTime @0x61d9c */
         return 0;
     }
@@ -217,38 +217,78 @@ static void draw_oddy_arts_logo(Boot *b, Canvas *vp)
         set_load_type(b, 0);
 }
 
-/* setLoadType @0x32884 (case 0). */
+/* setLoadType @0x32884 (jumptable 4 casos + tail setGamePlayStatus(3)).
+ * lt1/lt2 NO pasan por la pantalla de carga: freeOpenImgs + initGamePlaying
+ * (+ clearFieldAllUnit/clearAllUiEffects/freeObject en lt2),
+ * setGamePlayStatus(2), setGameStatusGamePlaying(0), setGameReadyStatus
+ * (0 en lt1, 1 en lt2) y total=7, SIN setGamePlayStatus(3). En el port ese
+ * handover lo hace el front-end via world_setup (rayapp.c, puente
+ * provisional del fallo #10): aqui solo el estado observable del Boot. */
 static void set_load_type(Boot *b, int lt)
 {
     b->paso = 0;           /* 0x10674c = 0 */
     b->load_type = lt;     /* 0x106750 */
-    if (lt == 0)
+    switch (lt) {
+    case 0:
         b->total = 8;      /* 0x10674a = 8 */
-    else if (lt == 3)
-        b->total = 6;
+        break;
+    case 3:
+        b->total = 6;      /* 0x10674a = 6 */
+        break;
+    case 1:
+    case 2:
+        b->total = 7;            /* 0x10674a = 7 */
+        b->game_play_status = 2; /* setGamePlayStatus(2) */
+        return;
+    default:
+        break;
+    }
     b->game_play_status = 3;   /* setGamePlayStatus(3) */
 }
 
-/* updateLoad @0x32b90: jumptable ELF 0x22bba sobre el paso (1..8), tail
- * comun @0x22cc8: paso += 1. */
+/* updateLoad @0x32b90: DOS jumptables TBB segun loadType (getLoadType
+ * @0x22840): lt0 -> ELF 0x22bba pasos 1..8 (tabla 04 10 36 3b 3e 7e 7b 51);
+ * lt3 -> ELF 0x22c74 pasos 1..6 (tabla 03 0e 17 1c 1f 22). Tail comun
+ * @0x22cc8: paso += 1 en TODOS los caminos. */
 static void update_load(Boot *b)
 {
     int p = b->paso;
-    if (b->load_type == 0 && p >= 1 && p <= 8) {
-        switch (p) {
-        case 6:
-            openimgs_load(b->root);  /* loadOpenImgs @0x70354 (globals 0x11c798) */
-            break;
-        case 8:                      /* @ELF 0x22c5c */
-            set_game_status_game_menu(b, 6);
-            b->game_play_status = 1; /* setGamePlayStatus(1) */
-            break;
-        default:
-            /* pasos 1-5 y 7: cargas de datos del motor (0x7e280, 0x63510,
-             * 0x3c4ae/0x36ea6, 0x4d658, tabla de 40 items, 0x636c8); en el
-             * port esos datos se cargan en world_setup (adaptacion
-             * documentada en la cabecera). */
-            break;
+    if (b->load_type == 0) {
+        if (p >= 1 && p <= 8) {
+            switch (p) {
+            case 6:                      /* @ELF 0x22cb6 */
+                openimgs_load(b->root);  /* loadOpenImgs @0x70354 (globals 0x11c798) */
+                break;
+            case 8:                      /* @ELF 0x22c5c */
+                set_game_status_game_menu(b, 6);
+                b->game_play_status = 1; /* setGamePlayStatus(1) */
+                break;
+            default:
+                /* pasos 1-5 y 7: cargas de datos del motor, verificadas en
+                 * ASM: p1 createTempBuffer @0x7e280 (0x384) + @0x33510,
+                 * p2 globals (strh), p3 @0x5f0d4 + @0x59acc, p4 loadBaseImg
+                 * @0x70288, p5 bucle de 40 items (@0x68c80/@0x56d64),
+                 * p7 @0x636c8. En el port esos datos se cargan en
+                 * world_setup (adaptacion documentada en la cabecera). */
+                break;
+            }
+        }
+    } else if (b->load_type == 3) {
+        if (p >= 1 && p <= 6) {
+            switch (p) {
+            case 5:                      /* @ELF 0x22cb6 (mismo case que lt0) */
+                openimgs_load(b->root);  /* loadOpenImgs @0x70354 */
+                break;
+            case 6:                      /* @ELF 0x22cbc: orden INVERTIDO vs lt0 */
+                b->game_play_status = 1; /* setGamePlayStatus(1) primero */
+                set_game_status_game_menu(b, 6);
+                break;
+            default:
+                /* pasos 1-4: p1 @0x76e84 + @0x669a0, p2 @0x566a4 + @0x57088
+                 * + @0x33300, p3 @0x57330 + @0x706b8, p4 @0x636c8 (cargas
+                 * de datos del motor; en el port, world_setup). */
+                break;
+            }
         }
     }
     b->paso++;   /* tail comun @ELF 0x22cc8 */
@@ -277,6 +317,120 @@ static void draw_load_status(Boot *b, Canvas *vp, UiTextList *text)
     uitext_push(text,
                 "Put potions and skills on Quick slots to use them instantly!",
                 vp->w / 2, vp->h / 2 - 0x19, 1, 0xe7ad60);
+}
+
+/* Golden CLI de drawLoadStatus @0x32a00 (solo verificacion offline).
+ * El Boot real solo aporta load_img/paso/total a esta funcion (draw_load_status
+ * trata la imagen como opaca): Boot sintetico en pila + base_24 real. */
+int boot_golden_load_status(const char *assets_root, Canvas *vp, int paso,
+                            int total, UiTextList *text)
+{
+    char p[512];
+    Boot b;
+    memset(&b, 0, sizeof b);
+    snprintf(p, sizeof p, "%s/img/base/base_24.png", assets_root);
+    b.load_img = image_load_png(p, &b.load_w, &b.load_h);
+    if (!b.load_img)
+        return -1;
+    b.paso = (unsigned char)paso;
+    b.total = (unsigned char)total;
+    draw_load_status(&b, vp, text);
+    free(b.load_img);
+    return 0;
+}
+
+/* Golden CLI de la secuencia de carga (solo verificacion offline):
+ * entra directo en playStatus 3 via setLoadType y corre boot_frame
+ * (reloj virtual determinista, audio NULL). */
+/* confirm_at: frame (1-based, paint_counter) con boot_confirm automatico
+ * (gameTitleKey @0x2a4ac / gameTitleTouch @0x2a4d0 via RAYAPP_BOOT_CONFIRM_AT);
+ * <0 = sin confirm. Con confirm el STATE lleva un 6o campo: finished. */
+void boot_golden_run_load(const char *assets_root, int load_type, int frames,
+                          int confirm_at)
+{
+    Canvas *vp = canvas_new(1, 1);
+    UiTextList text;
+    Boot *b;
+    int f;
+    uitext_clear(&text);
+    b = boot_init(assets_root, NULL);
+    if (!b) {
+        printf("ERR boot_init\n");
+        canvas_free(vp);
+        return;
+    }
+    if (confirm_at >= 0)
+        b->confirm_at = confirm_at;
+    set_load_type(b, load_type);
+    for (f = 0; f < frames; f++) {
+        boot_frame(b, vp, &text);
+        if (confirm_at >= 0)
+            printf("STATE %d %d %d %d %d %d\n", f, b->game_play_status,
+                   b->game_menu_status, b->paso, b->total, b->finished);
+        else
+            printf("STATE %d %d %d %d %d\n", f, b->game_play_status,
+                   b->game_menu_status, b->paso, b->total);
+    }
+    boot_free(b);
+    canvas_free(vp);
+}
+
+/* Golden CLI del logo (golden u95): handleLogo @0x38db4 via drawViolence
+ * @0x3a7f0 (hold 3000 ms) / drawOddyArtsLogo @0x38e3c (hold 2000 ms,
+ * setLoadType(0) al completar el fade-out). Linea "LOGO f playStatus
+ * menuStatus paso total logoStatus logoAlpha" por frame (internos del
+ * logo visibles, a diferencia del STATE de bootrun). */
+void boot_golden_run_logo(const char *assets_root, int load_type, int frames)
+{
+    Canvas *vp = canvas_new(1, 1);
+    UiTextList text;
+    Boot *b;
+    int f;
+    uitext_clear(&text);
+    b = boot_init(assets_root, NULL);
+    if (!b) {
+        printf("ERR boot_init\n");
+        canvas_free(vp);
+        return;
+    }
+    set_load_type(b, load_type);
+    for (f = 0; f < frames; f++) {
+        boot_frame(b, vp, &text);
+        printf("LOGO %d %d %d %d %d %d %d\n", f, b->game_play_status,
+               b->game_menu_status, b->paso, b->total,
+               boot_get_logo_status(&b->logo_status), b->logo_alpha);
+    }
+    boot_free(b);
+    canvas_free(vp);
+}
+
+/* Golden CLI de startGameInit @0x32934 / setLocaleType @0x1cdb8 (golden
+ * u96): parte observable del Boot. boot_init ya corre setLocaleType
+ * sobre LANG; aqui el lang viene como argumento (override, sin mutar
+ * el entorno del proceso). */
+static const char *boot_golden_lang;
+
+void boot_golden_run_init(const char *assets_root, const char *lang)
+{
+    Canvas *vp = canvas_new(1, 1);
+    UiTextList text;
+    Boot *b;
+    int locale;
+    uitext_clear(&text);
+    boot_golden_lang = lang;
+    b = boot_init(assets_root, NULL);
+    if (!b) {
+        printf("ERR boot_init\n");
+        canvas_free(vp);
+        return;
+    }
+    locale = boot_set_locale_type(lang ? lang : "");
+    printf("INIT %d %d %d %d %d %d %d %d %d\n", locale, b->game_menu_status,
+           b->game_play_status, b->paso, b->total, b->tmp_w, b->tmp_h,
+           boot_get_logo_status(&b->logo_status), b->logo_alpha);
+    boot_free(b);
+    canvas_free(vp);
+    boot_golden_lang = NULL;
 }
 
 /* drawGameTitle @0x38ee0: fases sobre el counter 0x10ede8. */
@@ -378,7 +532,7 @@ static void draw_game_title(Boot *b, Canvas *vp, UiTextList *text)
         }
         /* strcpy(buf, version) + GL_DrawString(buf, 5, 5, 0) color 0x8a8fb4
          * (pool @ELF 0x29288); version = versionName del APK (documentado). */
-        uitext_push(text, "1.0.2", 5, 5, 0, 0x8a8fb4);
+        uitext_push(text, boot_get_platform_version(), 5, 5, 0, 0x8a8fb4);
         grp_set_scale(3);
         grp_draw_image_ex(vp, o5, w5, h5,
                           xc, sh - 0x14, 4);
@@ -433,16 +587,13 @@ Boot *boot_init(const char *assets_root, Audio *audio)
     snprintf(b->root, sizeof b->root, "%s", assets_root);
     b->audio = audio;
 
-    /* startGameInit @0x32934: setLocaleType (ko_KR/ko->1, ja_JP/ja->2,
-     * resto->0 — strings en .rodata G084beb-G084bfa); locale via JNI en el
-     * original, aqui LANG (adaptacion documentada). */
-    lang = getenv("LANG");
-    if (lang) {
-        if (strstr(lang, "ko"))
-            locale = 1;
-        else if (strstr(lang, "ja"))
-            locale = 2;
-    }
+    /* startGameInit @0x32934: setLocaleType @0x1cdb8 (strcmp exacto:
+     * ko_KR/ko->1, ja_JP/ja->2, resto->0 — strings en .rodata ELF
+     * 0x74beb-0x74bfa); locale via JNI en el original (getPlatformInstance
+     * @0x1cdac -> bl 0x1b07c(0)), aqui LANG (adaptacion documentada). */
+    lang = boot_golden_lang ? boot_golden_lang : getenv("LANG");
+    if (lang)
+        locale = boot_set_locale_type(lang);
     /* locale 1 -> estado 1 (violencia); resto -> estado 4 (logo OddyArts). */
     set_game_status_game_menu(b, locale == 1 ? 1 : 4);
     b->game_play_status = 1;   /* setGamePlayStatus(1) */
@@ -502,3 +653,86 @@ void boot_reenter_title(Boot *b)
 }
 
 int boot_finished(const Boot *b) { return b->finished; }
+
+/* setProcessTime @ELF 0x61d9c..0x61dae (Ghidra 0x71d9c): bl 0x6c050
+ * (reloj 64-bit: r0 = lo, r1 = hi) + r3 = *(GOT 0x795d8, W @0x61db0
+ * -> record del tiempo); str r0,[r3] + str r1,[r3,#4]: rec[0] = lo,
+ * rec[1] = hi. El port recibe el reloj como argumento (el callee real
+ * lee el reloj del sistema) y el record como array de 2 int32. */
+void boot_set_process_time(int32_t *rec, int32_t now_lo, int32_t now_hi)
+{
+    rec[0] = now_lo;
+    rec[1] = now_hi;
+}
+
+/* getProcessTime @ELF 0x61db4..0x61dd2 (Ghidra 0x71db4): bl 0x6c050
+ * (now en r0:r1); r2 = rec[0], r3 = rec[1]; subs r4,r4,r2 + sbcs r5,r3
+ * (resta 64-bit now - rec); asrs r3,r5,#31 + mvns r1,r3 + asrs r2,#31:
+ * devuelve -1 si el bit 63 de la resta es 0 (now >= rec, timer cumplido)
+ * y 0 si es 1 (now < rec). */
+int boot_get_process_time(const int32_t *rec, int32_t now_lo, int32_t now_hi)
+{
+    uint64_t now = ((uint64_t)(uint32_t)now_hi << 32) | (uint32_t)now_lo;
+    uint64_t t0 = ((uint64_t)(uint32_t)rec[1] << 32) | (uint32_t)rec[0];
+    return (int64_t)(now - t0) >= 0 ? -1 : 0;
+}
+
+/* setLocaleType @ELF 0x1cdb8..0x1ce0c (Ghidra 0x2cdb8): cadena de strcmp
+ * (blx 0x1ad1c) contra "ko_KR" (ELF 0x74beb), "ko" (0x74bf1), "ja_JP"
+ * (0x74bf4) y "ja" (0x74bfa): 1 si ko_KR/ko, 2 si ja_JP/ja, 0 resto.
+ * Guarda el byte (strb @0x1ce06) en el global ultimo del segmento
+ * @0x202628 (via GOT 0x7921c) y devuelve el valor. El tail blx 0x1acec
+ * @0x1ce08 libera la copia JNI del string (no aplica aqui). El port
+ * devuelve el valor para el golden; el global queda para el estado. */
+static uint8_t g_locale_type;
+int boot_set_locale_type(const char *locale)
+{
+    uint8_t v = 0;
+    if (!strcmp(locale, "ko_KR") || !strcmp(locale, "ko"))
+        v = 1;
+    else if (!strcmp(locale, "ja_JP") || !strcmp(locale, "ja"))
+        v = 2;
+    g_locale_type = v;
+    return v;
+}
+
+/* m_bTouchPhone @0x1d640c: byte de estado touch (via GOT 0x79dd8).
+ * setTouchPhone @0x691a4: strb r0 -> global (cast u8 @0x691aa).
+ * isThisTouchPhone @0x691b4: ldrb plano del global (sin sign-extension
+ * @0x691ba). isTouchScreenSupport @0x691a0: constante 1 (movs r0,#1). */
+static uint8_t g_touch_phone;
+void boot_set_touch_phone(int v)
+{
+    g_touch_phone = (uint8_t)v;
+}
+int boot_is_this_touch_phone(void)
+{
+    return g_touch_phone;
+}
+int boot_is_touch_screen_support(void)
+{
+    return 1;
+}
+
+/* getPlatformVersion @ELF 0x1ce4c..0x1ce54 (Ghidra 0x2ce4c): movs r0,#5
+ * + bl 0x1b07c (getPlatformInstance(5) via JNI) — devuelve el string de
+ * version. En el port el valor es el versionName del APK original
+ * (adaptacion documentada). */
+const char *boot_get_platform_version(void)
+{
+    return "1.0.2";
+}
+
+/* setLogoStatus @ELF 0x28d90..0x28d98 (Ghidra 0x38d90): strb r0 ->
+ * global (cast u8, via GOT 0x79324). getLogoStatus @0x28da0..0x28dac:
+ * ldrb + sign-extension (lsls/asrs #0x18 @0x28da8-c) -> s8. El port
+ * guarda el estado en b->logo_status y recibe el global por puntero
+ * (patron boot pair de u88). */
+void boot_set_logo_status(int *g, int v)
+{
+    *g = (uint8_t)v;
+}
+int boot_get_logo_status(const int *g)
+{
+    return (int8_t)(uint8_t)*g;
+}

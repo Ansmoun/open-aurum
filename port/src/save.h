@@ -52,6 +52,62 @@ typedef struct {
      * MC_fsIsExist(name,1) @0x6c00e devuelve 0 iff existe. */
     int (*file_exist)(const char *name);
 
+    /* ===== globals u117 (saveJoypad2File @0x49d3c /
+     * loadJoypadFromFile @0x49e30) =====
+     * GOT 0x796d4: array de 28 s32 del config de joypad (0x10fe1c).
+     * GOT 0x799e4: struct de 16 bytes {anio, mes, dia, flag}
+     * (0x11bbb0): saveJoypad2File lo copia al final del buffer
+     * (memcpy 0x10 @0x49dfe), loadJoypadFromFile lo rellena desde el
+     * fichero (@0x49f2e) o desde la fecha actual (rama existe). */
+    int32_t *jp_10fe1c;   /* GOT 0x796d4 */
+    int32_t *dt_11bbb0;   /* GOT 0x799e4 */
+    int32_t *cur_10fff0;  /* GOT 0x794a0: {anio, mes, dia, hora, min}
+                           * que llena getCurrentTime @0x47d28 */
+
+    /* getCurrentTime @0x47d28 (catalogado no aplica): hook, NULL ->
+     * no-op. El original llena cur_10fff0 via localtime (PLT 0x1ad64
+     * @0x47d3e) con tm_year+1900 (+lit 0x76c @0x47d4c), tm_mon+1,
+     * tm_mday, tm_hour, tm_min. */
+    void (*get_current_time)(void);
+
+    /* ===== globals u118 (loadList @0x49acc) ===== */
+    int16_t *ls_cnt_110a2c;   /* GOT 0x79870: 3 s16, guardan
+                               * (u16)(readShort-13); si > 0xc8 -> 1 */
+    uint8_t *ls_bytes_110a28; /* GOT 0x792a8: 3 u8 (readDataByte) */
+    int16_t *ls_x_110a22;     /* GOT 0x79278: 3 s16 (readDataShort) */
+    int32_t *ls_ints_1109d0;  /* GOT 0x79868: 15 s32 (3 x 5 ints) */
+    int32_t *ls_a_10ee74;     /* GOT 0x79264: 3 s32 */
+    int32_t *ls_b_10ee64;     /* GOT 0x79260: 3 s32 */
+    int32_t *ls_c_10ee48;     /* GOT 0x79268: 3 s32 = int-3237; <0 fallo */
+    int32_t *ls_d_10ee34;     /* GOT 0x7926c: 3 s32 = int-0x1b0 */
+    int32_t *ls_e_10ee20;     /* GOT 0x79270: 3 s32; se lee el valor
+                               * ACTUAL y si <0 fallo; luego = int-0x144 */
+    int32_t *ls_f_10ee0c;     /* GOT 0x79274: 3 s32 = int-0x52c; <0 fallo */
+    uint8_t *ls_flag_110a20;  /* GOT 0x7927c: 1 u8 final (readDataByte) */
+
+    /* saveList @0x494b4 (rama "no existe" de loadList, bl @0x49bec):
+     * en el port vive en zone.h como hook fn_494b4 (ZoneEnv); aqui
+     * hook sin args, NULL -> no-op. */
+    void (*save_list_fn)(void);
+
+    /* ===== hook u119 (setSendSaveData @0x1d37c /
+     * makeRecoverySaveData @0x1d42c) =====
+     * getNetworkStruct @0x6b070 (catalogado OMITIDA (red)): retorna la
+     * base del struct de red; el buffer de recovery cloud-save vive en
+     * base + 0xc14. NULL -> no-op (retorna 0 / sin accion). */
+    void *(*get_network_struct)(void);
+
+    /* ===== refs u120 (checkSaveFile @0x606d4 /
+     * getLoadType @0x22840) =====
+     * GOT 0x793cc: *(int32_t*) con el tipo de carga actual (el play
+     * status va aparte en GOT 0x793d0 via setGamePlayStatus
+     * @0x22850, ya modelado como hook). */
+    int32_t *load_type_793cc;
+
+    /* ===== refs u121 (getStartDataP @0x6b3a0) =====
+     * 0x79e2c: slot con el puntero al struct de start data. */
+    void **start_data_79e2c;
+
     /* loadMy* de readDataUnit @0x5aace: id 0..10 en el orden del asm
      * (0x59120 anim, 0x59020 body, 0x58fc8 head, 0x58f70 helmet,
      * 0x59074 sword, 0x590c8 shield, 0x59130 armor, 0x59184 righthand,
@@ -84,6 +140,128 @@ typedef struct {
     int (*share_load_data)(void);
     void (*set_game_play_status)(int v);
     void (*set_game_status_game_menu)(int v);
+
+    /* ===== hooks u123 (makeDataPacket @0x20914 + helpers
+     * 0x1d108/0x1f01c/0x6b200, bloque de red) =====
+     * OMITIDAS (red): getPhoneNumber @0x601a8, getPhoneModel
+     * @0x6019c, getGameServiceType @0x601c4, getSendGiftItem
+     * @0x1f010, getCashDungeonTempStruct @0x20904,
+     * getCashItemListTempStruct @0x1fa18, getGetGiftListStruct
+     * @0x1f614, setNetNoTouchTime @0x6b0e4,
+     * setNetEmptyPacketSendTime @0x6b128, setDeadServerTime
+     * @0x6b16c. PORTADAS en otros carriles (cablear via hook):
+     * isThisTouchPhone @0x691b4 (boot.c), getSelectIndex @0x28d80
+     * (shop.c). */
+    const char *(*get_phone_number)(void);
+    const char *(*get_phone_model)(void);
+    int (*get_game_service_type)(void);
+    void *(*get_send_gift_item)(void);
+    void *(*get_cash_dungeon_temp_struct)(void);
+    void *(*get_cash_item_list_temp_struct)(void);
+    void *(*get_get_gift_list_struct)(void);
+    void (*set_net_no_touch_time)(void);
+    void (*set_net_empty_packet_send_time)(void);
+    void (*set_dead_server_time)(void);
+    int (*is_this_touch_phone)(void);
+    int (*get_select_index)(void);
+
+    /* ===== refs u123 (tabla GOT r4 = 0x79eb4 - offset) =====
+     * cada entrada del binario guarda un PUNTERO al global. */
+    int *n_79230;
+    int *n_79234;
+    int *n_79308;
+    int *n_79294;
+    int *n_79298;
+    int *n_7929c;
+    int *n_792a0;
+    int *n_792ac;
+    int *n_792b0;
+    int *n_792b4;
+    int *n_792b8;
+    uint8_t *n_7927c;
+    const char *const *str_79228;
+    const char *const *str_79280;
+
+    /* ===== hooks u124 (handleReadData @0x21360 + helpers 0x1d018
+     * parse_gift_list, 0x1fb74 package_popup, 0x6b24c
+     * makeTempDataBuffer; bloque de red/popup/dungeon) =====
+     * OMITIDAS (red/JNI): setNothingServerSaveData @0x1d350
+     * (strb r0,[r3] @0x1d356: firma void(int)),
+     * getNetRankingStruct @0x1d370, successSaveFileUpload
+     * getSendGiftInvenIndex @0x1efd4, setSendGiftInvenIndex
+     * @0x1efc4, createCashItemListStruct @0x1f9fc,
+     * createPackageItemStruct @0x1fb48,
+     * getPackageItemTempStruct @0x1fb64, NET_CloseSocket1
+     * @0x6b2a0, setNetHandleResult @0x6b1b0,
+     * freeCashDungeonInfo @0x2626c,
+     * initCashDungeonMonsterCount @0x25afc,
+     * freeCashDungeonStruct @0x208cc, createCashDungeonStruct
+     * @0x208e8, handleCashDungeonQuestion @0x2118c,
+     * getCashDungeonPlayStruct @0x50d90.
+     * PORTADAS en otros carriles (cablear via hook):
+     * checkPackageItem @0x666bc, getPackageItemIndex @0x666d0,
+     * setPackageItemInfo @0x666ec (shop.c), itemUseFirstIdx
+     * @0x65344, useItem @0x63150, searchEmptyIdx @0x627ae,
+     * putItemToInven @0x65178, getItemInvenType @0x62930,
+     * removeItemFromInven @0x6301c,
+     * removeItemFromInvenUseIdx @0x62f88 (inventory.c u108),
+     * setPopupType @0x29e14, setPopupNextStepType @0x277d8,
+     * setPopupInfo @0x2b334, setSelectIndex @0x28d70 (shop.c),
+     * changeInGameMenu @0x2cbb0, saveData @0x4cfb8,
+     * setUnitStatus @0x58df0, cOtP @0x60d04,
+     * setGameStatusGamePlaying @0x4a8c4 (game.c). */
+    void (*set_nothing_server_save_data)(int v);
+    void *(*get_net_ranking_struct)(void);
+    void (*success_save_file_upload)(void);
+    void (*success_save_file_download)(void);
+    int (*get_send_gift_inven_index)(void);
+    void (*set_send_gift_inven_index)(int v);
+    void (*create_cash_item_list_struct)(void);
+    void (*create_package_item_struct)(void);
+    int *(*get_package_item_temp_struct)(void);
+    void (*net_close_socket1)(int v);
+    void (*set_net_handle_result)(int v);
+    void (*free_cash_dungeon_info)(void);
+    void (*init_cash_dungeon_monster_count)(void);
+    void (*free_cash_dungeon_struct)(void);
+    void (*create_cash_dungeon_struct)(void);
+    void (*handle_cash_dungeon_question)(void);
+    uint8_t *(*get_cash_dungeon_play_struct)(void);
+    int (*check_package_item)(int id);
+    int (*get_package_item_index)(int id);
+    void (*set_package_item_info)(void *item, int a, int b, int c);
+    int (*item_use_first_idx)(void *inven, int id, int idx);
+    int (*use_item)(int id, void *unit, int prev);
+    void (*set_popup_type)(int v);
+    void (*set_popup_next_step_type)(int v);
+    void (*set_popup_info)(int a, int b, const char *str, int c,
+                           int d, int e);
+    void (*set_select_index)(int v);
+    void (*change_in_game_menu)(int a, int b);
+    void (*save_data_fn)(int idx);
+    void (*set_unit_status)(void *unit, int v);
+    int (*c_o_t_p)(int v);
+    int (*search_empty_idx)(void *inven, int id);
+    int (*put_item_to_inven)(int a, int b, int c);
+    int (*get_item_inven_type)(int id);
+    int (*remove_item_from_inven)(int id, int n);
+    int (*remove_item_from_inven_use_idx)(int id, int n, int idx);
+    void (*set_game_status_game_playing)(int v);
+
+    /* ===== refs u124 (tabla GOT r5 = 0x79eb4 - offset, verificada
+     * contra el binario 2026-12-13) ===== */
+    char **msg_7922c;     /* 0x7922c = LoadDataRefs.name_ref */
+    int *n_79238;         /* 0x79238 */
+    int *cnt_79274;       /* 0x79274 */
+    int *n_79304;         /* 0x79304: contador cash */
+    int8_t *s8_792f8;     /* 0x792f8 */
+    int8_t *s8_79310;     /* 0x79310 */
+    void **p_792e8;       /* 0x792e8: inven_main */
+    void **p_79314;       /* 0x79314: array caso 2 */
+    void **p_79318;       /* 0x79318: pool de unidades */
+    uint8_t *b_7931c;     /* 0x7931c */
+    int *n_79320;         /* 0x79320 */
+    uint16_t **p_79328;   /* 0x79328 */
 } SaveCtx;
 
 /* ids de hook load_my (orden de llamada del asm @0x5ab1e..0x5abb0) */
@@ -108,6 +286,33 @@ void save_write_data_short(SaveCtx *s, int v);
 /* writeDataInt @0x49470: 4 bytes LE (asrs #8/#0x10, lsrs #0x18),
  * pos += 4 */
 void save_write_data_int(SaveCtx *s, uint32_t v);
+
+/* writeDataLong @0x496b8 (u116): 8 bytes con division con signo
+ * truncada byte_i = (u8)(v / 2^(8i)), pos += 8 una vez (0x498da);
+ * para -2^32 < v < 0 los bytes 4..7 salen 0 (quirk 1:1 del asm). */
+void save_write_data_long(SaveCtx *s, int64_t v);
+
+/* saveJoypad2File @0x49d3c (u117): 28 writeDataInt desde jp_10fe1c
+ * + memcpy 0x10 de dt_11bbb0; cabecera: *pos = 4 SIN escribir
+ * buf[0..3] (quirk 1:1); FILE_SaveNSData("joypadData") con retorno
+ * descartado; free; return 1. */
+int save_save_joypad_2_file(SaveCtx *s);
+
+/* loadJoypadFromFile @0x49e30 (u117): si file_exist("joypadData")
+ * -> get_current_time + dt_11bbb0 = {cur_10fff0[0..2], 1} +
+ * re-grabar + return 0; si no -> malloc 0x3e8, *pos = 4,
+ * FILE_LoadNSData, 28 readDataInt -> jp_10fe1c, memcpy 0x10 hacia
+ * dt_11bbb0, *pos += 0x10, free, return 1. */
+int save_load_joypad_from_file(SaveCtx *s);
+
+/* loadList @0x49acc (u118): si file_exist("list") -> malloc 0x3e8,
+ * *pos = 0, FILE_LoadNSData y carga (bucle 1: 3 x [s16 (u16)(v-13)
+ * con clamp >0xc8 -> 1, u8, s16]; bucle 2: 15 s32; bucle 3: 2 x 3
+ * s32; bucle 4: 3 grupos con offsets -3237/-0x1b0/-0x144/-0x52c y
+ * fallos <0 -> setGamePlayStatus(1) + setGameStatusGameMenu(0x18);
+ * byte final a ls_flag_110a20); si no existe -> hook save_list_fn
+ * (saveList @0x494b4). RETORNA EL ARGUMENTO (pop {r0,...}). */
+int save_load_list(SaveCtx *s, int arg);
 
 /* writeDataBoolean @0x498ec: byte = (v == 1); pos++.
  * QUIRK: solo el valor 1 escribe 1 (cmp #1 @0x498fc); 2+ escribe 0. */
@@ -421,6 +626,68 @@ typedef struct {
  * + shareLoadData (retorna share != 0). */
 int save_load_data(SaveCtx *s, int slot, const LoadDataRefs *r);
 
+/* setSendSaveData @0x1d37c (u119): serializa los 5 ficheros de save
+ * ("save0","save1","save2","shareData","list") en base+0xc14 del
+ * struct de red (getNetworkStruct @0x6b070, hook). Por entrada:
+ * tamano BIG-endian s32 (UTIL_IntToByte @0x6bd8c) + byte de indice
+ * @+4 + datos del fichero (FILE_LoadNSData @0x6c220 con file_ns_size
+ * @0x6be34/0x6c240 para el tameno); tamano <= 0 -> solo BE32 0 y
+ * off += 4. Retorna off final. Con get_network_struct NULL -> 0. */
+int save_send_save_data(SaveCtx *s);
+
+/* makeRecoverySaveData @0x1d42c (u119): ruta de descarga — re-graba
+ * los ficheros desde base+0xc14 con FILE_SaveNSData @0x6c214 usando
+ * el nombre idx = (s8)buf[off+4] (byte escrito por setSendSaveData)
+ * y el tamano BIG-endian leido (UTIL_ByteToInt @0x6bd74); tamano <= 0
+ * -> off += 4. Sin valor de retorno observable (r0 basura en el
+ * binario). 5 iteraciones fijas (r6 = 5..1). */
+void save_make_recovery_save_data(SaveCtx *s);
+
+/* getLoadType @0x22840 (u120): getter trivial, retorna
+ * *(int32_t*)*(GOT 0x793cc) (tipo de carga actual). */
+int save_get_load_type(SaveCtx *s);
+
+/* encodeDataWithKey @0x6e7bc (u121): XOR ciclico de buf[start..
+ * start+len) con key[k], k reiniciado al llegar a strlen(key)
+ * (PLT strlen 0x1acf8 @0x6e7ca). Sin SaveCtx (solo args). */
+void save_encode_data_with_key(uint8_t *buf, int start, int len,
+                               const uint8_t *key);
+
+/* decodeDataWithKey @0x6e878 (u121): mismo cuerpo que encode
+ * (XOR involutivo); 0x6e88e-a6 idéntico a 0x6e7d2-ea. */
+void save_decode_data_with_key(uint8_t *buf, int start, int len,
+                               const uint8_t *key);
+
+/* getStartDataP @0x6b3a0 (u121): getter trivial, retorna el puntero
+ * almacenado en el slot 0x79e2c (struct de start data). Callers bl:
+ * 0x29f9e, 0x29faa. */
+void *save_get_start_data_p(SaveCtx *s);
+
+/* MyReadFile @0x6b030 (u121): copia len bytes del stream
+ * (*cursor + offset) a dst y avanza el cursor len bytes; retorna
+ * len (0 si len == 0). El binario guarda la base del stream en un
+ * s32 (ARM32); aqui intptr_t para hosts de 64 bits. */
+int save_my_read_file(int offset, intptr_t *cursor, uint8_t *dst,
+                      int len);
+
+/* decodeLZMAImage @0x6b050 (u122): stub vacio en el binario
+ * (bx lr @0x6b050, sin callers bl) -> no-op 1:1. */
+void save_decode_lzma_image(void);
+
+/* makeWriteDataBuffer @0x6b200 (u123): copia al buffer de escritura
+ * net+0x24 los bytes del packet en net+cursor+0xc14; el avance es
+ * min(off - cursor, 0x3ec) con cursor en *(int*)(net+0x12414).
+ * Retorna el puntero destino (retorno de memcpy). NULL -> NULL. */
+uint8_t *save_make_write_data_buffer(SaveCtx *s, int off);
+
+/* makeDataPacket @0x20914 (u123): construye el packet de red tipo
+ * 1..15 en net+0x10 (cabecera type/arg/0/0 + payload por caso);
+ * epilogo @0x20f4e: *(u8*)net = 2 + trio de tiempos de red.
+ * QUIRK de retorno: push/pop de r0 -> retorna el ARGUMENTO type
+ * original (como loadList u118). Con net NULL -> solo retorna type
+ * (defensivo port-only; el original derefearia). */
+int save_make_data_packet(SaveCtx *s, int type, int arg);
+
 /* encapData @0x4cd5c: encapsula/obfusca el buffer in place.
  *   p[0] = (u8)(size & 0x800000ff, con fixup de signo @0x4cd6c-74)
  *   p[1] = (u8)(getRandom(0x7f) + 1) @0x4cd7a-80
@@ -432,5 +699,17 @@ int save_load_data(SaveCtx *s, int slot, const LoadDataRefs *r);
  *             idivmod(i,3) @0x4cdb0; eor + strb @0x4cdb6-ba)
  *   p[3] = (u8)acc @0x4cdc4 */
 void save_encap_data(SaveCtx *s, uint8_t *p, uint32_t size);
+
+/* makeTempDataBuffer @0x6b24c (u124): inverso de makeWriteDataBuffer
+ * (u123); copia desde net+0x424 a net+cursor+0xc14+4 con corte
+ * 0x3ec, cursor en *(int*)(net+0x12414). Sin valor de retorno. */
+void save_make_temp_data_buffer(SaveCtx *s, int off);
+
+/* handleReadData @0x21360 (u124): procesa el packet entrante en
+ * net+0x810 (switch de 15 casos, tabla @0x213e8 via
+ * __gnu_thumb1_case_uhi @0x6e9a4); salida comun @0x224c4 reescribe
+ * net[4/8/0xc] y llama al trio de tiempos; epilogo @0x2250c.
+ * Guard net NULL -> no-op (defensivo port-only). */
+void save_handle_read_data(SaveCtx *s);
 
 #endif

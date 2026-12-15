@@ -103,4 +103,11 @@ void question_leftright_key(const LeftRightEnv *env);
  */
 int question_cash_pay_key(const QuestionEnv *env);
 
+/* getSortIndex @0x630d4 (ELF 0x630d4): si el flag @0x10673c (GOT
+ * 0x7934c) != 0, idx = tabla u16 @0x11cb62 (GOT 0x79d6c, .bss)[idx];
+ * return (s16)idx. Ambos globals son .bss (se llenan en runtime). */
+extern unsigned char question_sort_flag;        /* 0x10673c */
+extern unsigned short question_sort_tab[0x100]; /* 0x11cb62 */
+int question_get_sort_index(int idx);
+
 #endif

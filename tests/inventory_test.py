@@ -2,7 +2,8 @@
 """Golden de inventory.c (getItemInvenType/searchItemFromInven/
 getItemTotalCount/getItemTotalNum/checkFullInven). El espejo python se
 calcula desde el ELF (ITEM_DATA @0xeeaf0, INVEN_CAT_TAB @0x779e8).
-Compila tests/inventory_golden.c + port/src/inventory.c + port/src/item.c.
+Compila tests/inventory_golden.c + port/src/inventory.c + port/src/item.c
++ port/src/question.c (question_sort_flag/tab, u111).
 """
 import os
 import struct
@@ -172,7 +173,9 @@ def main():
                          "-I" + SRC,
                          os.path.join(ROOT, "tests", "inventory_golden.c"),
                          os.path.join(SRC, "inventory.c"),
-                         os.path.join(SRC, "item.c"), "-o", BIN],
+                         os.path.join(SRC, "item.c"),
+                         os.path.join(SRC, "question.c"),
+                     os.path.join(SRC, "rng.c"), "-o", BIN],
                         capture_output=True, text=True)
     if cc.returncode != 0:
         print(cc.stderr)

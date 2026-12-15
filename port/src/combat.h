@@ -7,7 +7,8 @@
  *   getTargetDirectionU @0x70d3c, isBoss @0x57778, canBossDamage @0x57734,
  *   checkActivatedSkillBuff @0x677ec, getUnitUseBuffIndex @0x66a54,
  *   getUnitAffectedBuffIndex @0x66a84, decideRunByRandomRate @0x7bb80,
- *   searchCloseTargetInsideRange @0x5bbe8, setUnitAttackDirection @0x5bd34,
+ *   searchCloseTarget @0x5bb3c, searchCloseTargetInsideRange @0x5bbe8,
+ *   setUnitAttackDirection @0x5bd34,
  *   searchSwordUnitAttack @0x5bef0, hitSwordAttack @0x63f04,
  *   normalHitUnit @0x61634, addHit @0x6afa4, addKill @0x6af28,
  *   ACTION_ATTACK_commonAct @0x64070, isHeroUnit @0x68d48,
@@ -29,6 +30,7 @@
 #define COMBAT_H
 
 struct SkillEnv;
+struct BladeEnv;
 
 #include "unitpool.h"
 
@@ -84,6 +86,24 @@ typedef struct CombatEnv {
     const unsigned char *char_data;          /* (0x899b8): CHAR_DATA @ELF 0x10049c */
     const unsigned char *dir_tbl;            /* (0x89490): tabla dir de golpe
                                               * (2 bytes por dir), runtime */
+    const signed char *enemy_skill_detail_base; /* *(int*)0x897ec: base s8
+                                      * por skill (ruta enemiga de
+                                      * attackEnemyInCircle/Rect) */
+    const signed char *enemy_skill_detail_add;  /* *(int*)0x895ec: add s8
+                                      * por skill (se suma al base) */
+    const unsigned char *skill_tbl0x12;         /* (0x89bf8): records de
+                                      * 0x12 por skill: s16@+6 mult de
+                                      * dir_tbl, u8@+8 shape, s16@+0xa w,
+                                      * s16@+0xc h, u16@+0xe modo,
+                                      * s16@+0x10 fly (attackEnemyUsingSkill) */
+
+    /* --- createAttackEffect @0x32fec (tablas rodata, neutras a 0) --- */
+    const unsigned char *attack_effect_tbl;    /* *(int*)0x89444: s8 por
+                                      * (row*0x29+i); < 0 = terminador */
+    const unsigned char *attack_effect_id_tbl; /* *(int*)0x89448: s16 id
+                                      * de efecto por (row*0x52+i*2) */
+    const unsigned char *attack_effect_kind_tbl; /* *(int*)0x8944c: s8
+                                      * kind (2 -> 1; dir 4 -> 0) */
 
     /* --- M2b: combo de arma del lider (slots resueltos sobre la base
      * GOT 0x89eb4; el original guarda PUNTEROS a bytes/tablas escritos en
@@ -137,31 +157,53 @@ typedef struct CombatEnv {
     unsigned int combo_89b78;        /* *(int*)0x89b78: la rama s16
                                       * escribe 0x1081 */
 
+    /* --- u44: skillHitUnit @0x62818 (globals runtime; el original
+     * guarda PUNTEROS, el port modela escalares como campos y pools/
+     * tablas como punteros NULL-ables, neutros a 0). */
+    short skill_party_stat;          /* *(s16)*(0x897c0) -> 0x11c57e:
+                                      * stat del heroe del scaling 0x53 */
+    int skill_miss_gate;             /* *(int)*(0x89320) -> 0x11bba8:
+                                      * > 0 = fallo fijo (print 7) */
+    const unsigned char *dmg_kind_byte; /* *(int*)0x8927c -> 0x110a20:
+                                      * byte kind del ultimo objetivo
+                                      * (indexa max_dmg_tbl, s8) */
+    int *max_dmg_tbl;                /* *(int*)0x89270 -> 0x10ee20:
+                                      * max dano por kind (int[4] via *4) */
+    unsigned char *skill_pick_byte;  /* *(int*)0x8938c -> 0x110a39:
+                                      * unidad elegida por el heroe
+                                      * (se escribe u[0] del objetivo) */
+    unsigned char *skill_gate_byte;  /* *(int*)0x89390 -> 0x110a38:
+                                      * se escribe 0x14 si pick < 0x80 */
+    const unsigned char *roster_units; /* *(int*)0x8935c -> 0x1119fc:
+                                      * pool para el look del tail
+                                      * (records 0x1e0, status @0x96) */
+    unsigned int enemy_target_range2; /* *(int)*(0x89b64) -> 0x7cd78
+                                      * (estatico 0x3e04): rango^2 de
+                                      * searchAndSetEnemyTarget */
+
     /* --- hooks (NULL = no-op) --- */
     int (*rand_less)(int n);                 /* getRandom: [0, n) */
     void (*set_damage_print)(void *ud, int type, int px, int py, int value);
     void (*put_event)(void *ud, int p1, int p2, int p3, int p4);
     void (*set_game_status)(void *ud, int st);
     void (*get_reward)(void *ud, unsigned char *target);       /* M2d */
-    void (*create_attack_effect)(void *ud, unsigned char *u, int kind);
-                                      /* createAttackEffect @0x32fec */
     void (*set_shake)(void *ud, int a, int b); /* setShake @0x58124 */
     void (*fly_to_the_moon)(void *ud, unsigned char *attacker,
                             unsigned char *target, int arg); /* @0x5778c */
     int (*shoot_grenade)(void *ud, unsigned char *target, int arg);
                                       /* shootGrenade @0x5ba0c; 0 = fallo */
-    void (*attack_enemy_in_rect)(void *ud, unsigned char *u, int x, int y,
-                                 int w, int h, int fly, int skill);
-                                      /* attackEnemyInRect @0x632e0 */
-    void (*attack_enemy_in_circle)(void *ud, unsigned char *u, int x,
-                                   int y, int radius, int fly, int skill);
-                                      /* attackEnemyInCircle @0x631bc */
     void (*set_blade_skill_effect)(void *ud, unsigned char *attacker,
                                    unsigned char *target, int dmg); /* skills */
     void (*set_status)(void *ud, unsigned char *u, int st);    /* setUnitStatus */
     void (*delete_unit)(void *ud, int type, int idx);          /* deleteUnit */
     void (*particle)(void *ud, int px, int py, int a, int type, int flag);
     void (*play_sound)(void *ud, int id);    /* play(id, 0) @0x68a20 (SFX) */
+    int (*search_enemy_target)(void *ud, unsigned char *u, int mode,
+                               unsigned int range2); /* @0x47b80 */
+    int (*effect_total_frame)(void *ud, int type);  /* getEffectTotalFrame
+                                      * @0x76b58 (A5, deuda) */
+    void (*create_effect_object)(void *ud, int px, int py, int a, int dir,
+                                 int type, int frames); /* @0x76c64 (A5) */
     void *ud;
     void *status_ud;                 /* ud del hook set_status */
 } CombatEnv;
@@ -173,6 +215,23 @@ int combat_element_damage(int e1, int e2, int e3, int e4,
 
 /* withinRange @0x57ad8: (x1-x2)^2 + (y1-y2)^2. */
 int combat_within_range(int x1, int y1, int x2, int y2);
+
+/* hitElementDamage @0x57664 (ELF 0x47664). */
+int combat_hit_element_damage(int a, int b, int c, int d, int elem);
+
+/* set/getWeaponEffectDataIndex @0x76d50/0x76d60 (ELF 0x66d50/0x66d60). */
+void combat_set_weapon_effect_data_index(unsigned int *slot, int v);
+int combat_get_weapon_effect_data_index(const unsigned int *slot);
+
+/* setWeaponDamageEffect @0x58d38 (ELF 0x48d38): particula de impacto de
+ * arma + setShake segun el bit de grupo de effbit_tbl[eff*9]; elem = 0
+ * auto-detecta el stat dominante (ver detalle en combat.c). */
+void combat_set_weapon_damage_effect(const CombatEnv *env,
+                                     const unsigned char *stats,
+                                     const unsigned char *fx,
+                                     const unsigned short *wtype_tbl,
+                                     const unsigned char *effbit_tbl,
+                                     int kind, int elem);
 
 /* closeUnitBetweenPoint @0x57cfc: 1 si (ux,uy) cae dentro de la caja
  * (px,py,w,h) (replica literal del truco de signo del original). */
@@ -225,6 +284,8 @@ int combat_decide_run_by_random_rate(const CombatEnv *env, int n);
  * (modo 1: withinRange <= w*w). Lista contraria al tipo del atacante
  * (tipo 0 -> enemigos +0xa0/counts[1]; tipo 1 -> nuestros +0/counts[0]);
  * filtro u[0] < 0x80 && u[0x96] != 4. Devuelve units + idx*0x1e0 o 0. */
+unsigned char *combat_search_close_target(const CombatEnv *env,
+                                          const unsigned char *origin);
 unsigned char *combat_search_close_target_inside_range(const CombatEnv *env,
                                                        const unsigned char *attacker,
                                                        int px, int py, int w, int h,
@@ -237,6 +298,41 @@ void combat_set_unit_attack_direction(CombatEnv *env, unsigned char *u);
 
 /* searchSwordUnitAttack @0x5bef0: dirección + status 2 + setCombo + cola. */
 void combat_search_sword_unit_attack(CombatEnv *env, unsigned char *u);
+
+/* attackEnemyInRect @0x632e0 / attackEnemyInCircle @0x631bc: ataque en
+ * área sobre la lista del pool según a6 (1 -> base/counts[0], detail 1;
+ * resto -> +0xa0/counts[1], detail = (s8)base[skill] + (s8)add[skill]
+ * con skill >= 0). Filtro: u[0] < 0x80 y status != 4. skill < 0 ->
+ * normalHitUnit; skill >= 0 -> skillHitUnit (benv NULL solo válido con
+ * los gates de skillHitUnit de lado); siempre flyMeToTheMoon. */
+void combat_attack_enemy_in_rect(CombatEnv *env, const struct BladeEnv *benv,
+                                 unsigned char *attacker, int x, int y,
+                                 int w, int h, int fly, int skill);
+void combat_attack_enemy_in_circle(CombatEnv *env, const struct BladeEnv *benv,
+                                   unsigned char *attacker, int x, int y,
+                                   int radius, int fly, int skill);
+
+/* attackEnemyUsingSkill @0x67418: peticion de ataque por skill (req +4
+ * skill, +8 idx del pool 0x8935c, +0xc dir byte, +0x20 px, +0x24 py).
+ * record = skill_tbl0x12 + skill*0x12. detail = 1; si el atacante es
+ * heroe: (s8)((u8)base[skill] + (u8)add[skill]) (0x897ec/0x895ec).
+ * mult != 0 -> px += mult * (s8)dir_tbl[dir*2]; py += mult *
+ * (s8)dir_tbl[dir*2 + 1]. shape 0 -> setHitNewPos(&px,&py,&w,&h,dir).
+ * modo 0 -> searchCloseTargetInsideRange(unit, px, py, w, h, (s8)shape);
+ * target != 0 -> skillHitUnit(unit, skill, detail, target) +
+ * flyMeToTheMoon(unit, target, fly). modo 1 -> shape 0 =
+ * attackEnemyInRect(unit, px, py, w, h, fly, skill); shape 1 =
+ * attackEnemyInCircle(unit, px, py, r=w, fly, skill); resto = nada. */
+void combat_attack_enemy_using_skill(CombatEnv *env,
+                                     const struct BladeEnv *benv,
+                                     const unsigned char *req);
+
+/* createAttackEffect @0x32fec: recorre 0x29 entradas de la fila row
+ * (cidx*5+hero); byte < 0 = terminador; byte == match (wcs) -> efecto
+ * via hooks getEffectTotalFrame + createEffectObject (px/py del record;
+ * kind 2 -> 1, kind != 2 y dir 4 -> 0, resto kind). */
+void combat_create_attack_effect(CombatEnv *env, unsigned char *u,
+                                 int row, int match);
 
 /* hitSwordAttack @0x63f04: normalHitUnit sobre la lista contraria dentro
  * del rango^2 (u32 @0x14); rama de mapa tipo 6 (espada instakill sobre el
@@ -310,6 +406,15 @@ int combat_check_position_move_o(const CombatEnv *env, int tx, int ty,
  * px/py (s16) y ocupa la nueva; devuelve 1 si cambio de tile. */
 int combat_move_map_p(CombatEnv *env, unsigned char *u, int dx, int dy,
                       unsigned char flag5);
+
+/* skillHitUnit @0x62818 (ELF 0x52818): dano de skill activa unidad a
+ * unidad. skill = id de skill (indice de skill_use_tbl para el SFX y de
+ * getSkillDetailDataValue), detail_base = 3er arg de la misma. Requiere
+ * BladeEnv (detalles de skill 0x2d..0x53, my/add lvl, getBladeSkill(4)).
+ * Contrato completo en docs/contract_combat.md 12.11. */
+void combat_skill_hit_unit(CombatEnv *env, const struct BladeEnv *benv,
+                           unsigned char *attacker, int skill,
+                           int detail_base, unsigned char *target);
 
 /* hitWeaponAttack @0x6340c: golpe de arma del lider. Gate wcs >= 0 y
  * tabla de accion (0x89b70) no NULL; accion = tbl[(cidx*5+hero)*0x58 +

@@ -169,7 +169,17 @@ class Mirror:
             self.set_info(None if s1 == "--" else s1, p2,
                           None if s2 == "--" else s2, p4, s16(p5), ty)
         elif c == "next":
+            # setPopupNextStepType @0x277d8 (popup.c): strb (u8)v en
+            # info[-0x40] @0x277de.
             self.base[0] = int(tokens[1], 0) & 0xFF
+        elif c == "gettype":
+            # getPopupType @0x277c8 (popup.c): *type_global (ldr @0x277ce).
+            self.out.append("GPT %d" % s32(self.type_g))
+        elif c == "getnext":
+            # getPopupNextStepType @0x277e8 (popup.c): (s8)info[-0x40]
+            # (ldrb + lsls/asrs 0x18 @0x277ee..f2).
+            b = self.base[0]
+            self.out.append("GPN %d" % (b - 0x100 if b >= 0x80 else b))
         elif c == "flag":
             self.drawflag = int(tokens[1], 0) & 0xFF
         elif c == "keyv":
@@ -186,6 +196,10 @@ class Mirror:
                 self.clr1[i] = v & 0xFF
             if w == 2 and 0 <= i < 0x24:
                 self.clr2[i] = v & 0xFF
+        elif c == "proc":
+            # setProcessingType @0x27c10 (popup.c): *(u8*)proc_type =
+            # (u8)v (strb @0x27c14).
+            self.proc = int(tokens[1], 0) & 0xFF
         elif c == "procv":
             self.proc = int(tokens[1], 0) & 0xFF
         elif c == "init":
@@ -421,6 +435,43 @@ def main():
     ok = run_case("init_twice", ["info 1 2 5 9 A B", "procv 0x2a",
                                  "init", "init"],
                   Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S24: getPopupType @0x277c8 (golden u81) - *type_global tras type.
+    ok = run_case("gettype", [
+        "type 0x14", "gettype", "type 6", "gettype", "gettype",
+        "init", "gettype"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S25: getPopupNextStepType @0x277e8 (golden u81) - (s8)info[-0x40]
+    # tras next; con signo (0x80 -> -128, 0x7f -> 127); init lo resetea.
+    ok = run_case("getnext", [
+        "next 5", "getnext", "next -3", "getnext", "next 0x7f",
+        "getnext", "next 0x80", "getnext", "init", "getnext"],
+        Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S26: gettype/getnext sin set previo (estado a 0).
+    ok = run_case("get_defaults", ["gettype", "getnext"],
+                  Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S27: setPopupNextStepType @0x277d8 (golden u86) - strb (u8)v:
+    # 0x1ff -> 0xff (-1 con signo), -1 -> 0xff, 0x80 -> -128.
+    ok = run_case("setnext_cast", [
+        "next 0x1ff", "getnext", "next -1", "getnext", "next 0x80",
+        "getnext", "next 0x7f", "getnext"], Mirror(), checks)
+    if not ok:
+        return 1
+
+    # S28: setProcessingType @0x27c10 (golden u86) - strb (u8)v:
+    # 0x1ff -> 255, -1 -> 255, 0 -> 0 (dump P).
+    ok = run_case("setproc_cast", [
+        "proc 0x1ff", "proc -1", "proc 0"], Mirror(), checks)
     if not ok:
         return 1
 

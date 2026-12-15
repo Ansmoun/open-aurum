@@ -1,3 +1,5 @@
+#include <stdint.h>
+
 /* Subsistema de inventario principal (main/stuff/card).
  *
  * Globals .bss del ELF (cero-init; los max-size quedan en 0 hasta que corra
@@ -41,6 +43,11 @@ extern unsigned char inven_card_max_size;      /* 0x120644 */
 extern unsigned char inven_card_cur_size;      /* 0x120645 */
 extern unsigned char inven_card[INVEN_CARD_SLOTS][INVEN_RECORD_STRIDE];
 
+/* fn_627ae @0x627ae (ELF, Thumb): primer slot con id (s16) < 0 en
+ * [0, max); -1 si no hay. searchEmptyIdx del asm (r0 = base del array,
+ * r1 = (s8)max); llamado por moveItemShopToInven @0x65588 (u106). */
+int inven_find_empty(unsigned char *arr, int max);
+
 /* getItemInvenType @0x62930: categoria de inventario del item id.
  * type = ITEM_DATA[id*9]; if ((u8)(type - 0x12) <= 0xa)
  * cat = INVEN_CAT_TAB[type - 0x12] (11 B @ELF 0x779e8:
@@ -54,6 +61,11 @@ int inven_get_item_total_count(const unsigned char *arr, int size, int id);
 
 /* getItemTotalNum @0x65046: numero de slots con id (u16). (short). */
 int inven_get_item_total_num(const unsigned char *arr, int size, int id);
+
+/* itemCountPlusIdx @0x65144: primer slot con id == itemId y count (s16)
+ * <= 0x31 en [0, max); si no, fn_627ae (fallback con r0 = array base:
+ * mismo array y tope, primer slot con id (s16) < 0; -1 si no hay). */
+int inven_item_count_plus_idx(unsigned char *arr, int max, int id);
 
 /* searchItemFromInven @0x6295c: puntero al primer record con id en la
  * tabla de su categoria (itera MAX slots, incluidos los vacios con id 0;
@@ -91,5 +103,400 @@ extern unsigned char inven_hook_byte_1101e1;
  *    (basura previa al array, 0x6522c); el port corta el bucle.
  * 3. Hooks @0x63634 y @0x28548: pendientes (no-op). */
 int inven_put_item(int id, int count, int param_2);
+
+/* removeItemFromInvenUseIdx @0x62f88 (u108): resta n del count (u16) del
+ * slot idx del inventario del tipo del item; slot vacio/id distinto/
+ * idx < 0/id < 0/tipo invalido -> 0; si no, 1. b5 != 0 o count que llega
+ * a <= 0 -> removeCopyItem(id, idx) @0x62d60 (u110, real) y count a 0.
+ * resetSlotSumItemId @0x28548 (PENDIENTE, no-op). El asm NO toca cur
+ * ANTES del removeCopyItem (este si lo decrementa). */
+int inven_remove_item_use_idx(int id, int n, int idx);
+
+/* searchItemIdx @0x62784 (u109): primer slot de [0, max) con id (s16)
+ * igual a id; -1 si no hay. */
+int inven_search_item_idx(const unsigned char *arr, int max, int id);
+
+/* removeItemFromInven @0x6301c (u109): busca el item con searchItemIdx
+ * sobre [0, max) del inventario de su tipo y resta n del count (u16);
+ * b5 != 0 o count que llega a <= 0 -> removeCopyItem(id, e) @0x62d60
+ * (u110, real) y count a 0. id < 0 / tipo invalido / no esta ->
+ * 0; si no, 1. El asm NO toca cur ANTES del removeCopyItem (este si lo
+ * decrementa). */
+int inven_remove_item(int id, int n);
+
+/* removeCopyItem @0x62d60 (u110): elimina el slot idx del inventario de
+ * su tipo (fase 1: marca en la tab de copias @0x10ff9e el record con
+ * (s8)type == t y (s16)slot == idx -> 0xffff; fase 2: compacta los
+ * slots [idx, cur-1) con memcpy de 0x6a y renumera la tab; cola: ultimo
+ * slot = 0xffff y cur = (u8)(cur-1)); id == 0x312 -> setAutoLootState(0)
+ * @0x4edcc (byte 0x1101e1 = 0); cat == 0 y *(u8*)0x10673c != 0 ->
+ * sortInventory @0x629d8 (PENDIENTE, no-op). */
+void inven_remove_copy_item(int id, int idx);
+
+/* Tab de copias de items @0x10ff9e (GOT 0x795c4; 8 records de 0xa:
+ * +0 tipo (s8), +2 slot (s16); .bss -> ceros). */
+extern unsigned char inven_copy_tab[0x50];
+
+/* sortInventory @0x629d8 (u111): rellena la tabla de indices u16 del
+ * cat con temp[i] = i (INIT) y la ordena ASCENDENTE por (s16)id del
+ * record con bubble sort; NO mueve records. Switch por arg (u8)arg > 5
+ * -> return @0x62d5a; caso 4 -> return sin tocar nada (@0x62d5a por
+ * tabla uhi @0x629ea, helper __gnu_thumb1_case_uhi @0x6e9a4: target =
+ * 0x629eb + 2*off). Casos: 0 main (cur 0x123b49, arr 0x123b4a, temp
+ * 0x11cb62, inner 1, umbral 0); 1 stuff (0x122e07/0x122e08/0x11cb22);
+ * 2 card (0x120645/0x120646/0x11ca62); 3 inv 0x11ebc4 (cur 0x11ebc3,
+ * temp 0x11c9e2); 5 inv 0x11e732 (cur 0x11e731, temp 0x11c9dc); 1/2/3/
+ * 5 con inner 2 y umbral 1. INIT: for i < (s8)cur: temp[i] = (u16)i.
+ * Bubble: outer = (u16)(cur-1); while ((s16)outer > umbral): limit =
+ * (s16)outer, r1 = inner; while ((s16)r1 != limit): id_i = (s16)arr[
+ * (s16)temp[r1]*0x6a], id_j = id de temp[r1+1]; id_i > id_j -> swap;
+ * r1 = (u16)(r1+1); outer = (u16)(outer-1). Callers REALES: solo
+ * arg 0 (bl @0x2c714 shop sell, @0x3a75c region sin port, @0x62f56
+ * removeCopyItem). */
+void inven_sort_inventory(int a);
+
+/* Inventarios .bss de los casos 3 y 5 (ceros al cargar): */
+extern unsigned char inven_unk_11ebc3_cur;      /* 0x11ebc3 */
+extern unsigned char inven_unk_11ebc4[64][INVEN_RECORD_STRIDE];
+extern unsigned char inven_unk_11e731_cur;      /* 0x11e731 */
+extern unsigned char inven_unk_11e732[3][INVEN_RECORD_STRIDE];
+
+/* Tablas de indices u16 del sort (0x11cb62 = question_sort_tab en
+ * question.c). Tamanos delimitados por la variable vecina en .bss:
+ * 0x11c9dc (3 u16 hasta 0x11c9e2), 0x11c9e2 (64 hasta 0x11ca62),
+ * 0x11ca62 (96 hasta 0x11cb22), 0x11cb22 (32 hasta 0x11cb62). */
+extern unsigned short inven_sort_tab_11c9dc[3];
+extern unsigned short inven_sort_tab_11c9e2[64];
+extern unsigned short inven_sort_tab_11ca62[96];
+extern unsigned short inven_sort_tab_11cb22[32];
+
+/* checkQuestItemNum @0x63634 (u112): busca en la tabla quest-item
+ * @0xcb820 (38 records de 6: +0 qidx s16, +2 item id s16, +4 req s16)
+ * un record con item == id, questTypeTable[qidx] == 2 y count <= req;
+ * al match escribe el toast (0x110af8 = qv, 0x110afe = 0x14, 0x110afc =
+ * indice del record, 0x110afa = count) y con count >= req llama
+ * questEmoticonCheck @0x24e74 (PENDIENTE no-op, EventEnv 0x116508).
+ * Cola SIEMPRE: st = (u16)*0x10ea54; si (u16)(st-0x17) <= 1 o
+ * *0x110af6 != 0: timer (s16) > 0 -> 0xffff, flag != 0 -> 0.
+ * Callers: inven_put_item bl @0x6529a / @0x652fa. */
+void inven_check_quest_item_num(int id, int count);
+
+/* Globals del toast de quest (reward.c los lee via RewardEnv; storage
+ * canonico en inventory.c): */
+extern unsigned char quest_toast_flag_110af6;   /* 0x110af6 (GOT 0x79d74) */
+extern unsigned short quest_toast_active_110af8;        /* 0x110af8 (GOT 0x79808) */
+extern unsigned short quest_toast_count_110afa; /* 0x110afa (GOT 0x79814) */
+extern unsigned short quest_toast_quest_110afc; /* 0x110afc (GOT 0x79810) */
+extern unsigned short quest_toast_timer_110afe; /* 0x110afe (GOT 0x79a34) */
+extern unsigned short inven_hook_10ea54;        /* 0x10ea54 (GOT 0x79734; Shop tiene copia g_10ea54) */
+
+/* questTypeTable @0x110dae (GOT 0x7949c; s16 x 0xa7; .bss -> ceros;
+ * rayapp.c tiene copia propia g_quest_type_tab, PREGUNTA ref:
+ * rayapp.c para unificar). */
+extern short inven_quest_type_tab[0xa7];
+
+/* resetSlotSum @0x284cc (u113): rec = inven_copy_tab[idx*0xa] (idx s8);
+ * si (s8)rec[0] == 3 o (s16)rec[2] < 0 -> rec[4] = 0; si no cat =
+ * getItemInvenType((s16)rec[2]) bl 0x62930 @0x284f2 elige
+ * (array, cur) del inventario (0 main 0x123b4a/0x123b49, 1 stuff
+ * 0x122e08/0x122e07, 2 card 0x120646/0x120645; OTRO -> sin escribir) y
+ * rec[4] = (u16)getItemTotalCount(array, (s8)*cur, id) bl 0x65018
+ * @0x28520. */
+void inven_reset_copy_sum(int idx);
+
+/* resetSlotSumItemId @0x28548 (u113): recorre inven_copy_tab (8 records
+ * de 0xa); salta records con (s8)rec[0] == 3; con (s16)rec[2] == id
+ * llama inven_reset_copy_sum((s8)i) y SALE (solo el primer match).
+ * Callers: inven_put_item bl @0x6529e/@0x652fe (id);
+ * inven_remove_item_use_idx bl @0x62ffc (rid). */
+void inven_reset_slot_sum_item_id(int id);
+
+/* Tabla use-item @0xe7ab2 (GOT 0x79d70; 34 records de 8: +0 id s16,
+ * +2 type u8). Los ids 768..804 son los items de uso del juego. */
+#define INVEN_USE_ITEM_N 34
+
+/* getItemUseDataType @0x630f8 (u114): tipo (u8) del record con
+ * (s16)id == id, o -1 (0xff) si no esta. Callers: useItem @0x63150
+ * (FALTANTE) y handlePressButton @0x3477c (FALTANTE). */
+int inven_get_item_use_data_type(int id);
+
+/* getItemUseDataIdx @0x63124 (u114): indice 0..33 del record con
+ * (s16)id == id, o -1 (0xff). Caller: useItem @0x63150 (FALTANTE). */
+int inven_get_item_use_data_idx(int id);
+
+/* Stash (u134): byte 0x11ebc2 (GOT 0x79828) = count/size del stash;
+ * 0x11ebc3 (GOT 0x7988c) = cursor (inven_unk_11ebc3_cur, ya declarado);
+ * 0x11ebc4 (GOT 0x7977c) = array de records de 0x6a (ya declarado). */
+extern unsigned char inven_unk_11ebc2_count;    /* 0x11ebc2 */
+
+/* Tamano maximo de pila (u16) @0x11c934 (GOT 0x795ac). initGamePlaying
+ * @0x5388e-96 escribe 0x32; runResult @0x27092-b0 clampea apilado con
+ * el; checkFullStashInven @0x65644 lo usa como divisor. */
+extern unsigned short inven_stack_max_11c934;   /* 0x11c934 */
+
+/* searchItemFromStash @0x65708..0x65750 (u134): primer record del stash
+ * (0x11ebc4, count = (s8)*0x11ebc2) con (s16)id == id -> puntero al
+ * record (arr + 0x6a*i); agotado -> 0. */
+const unsigned char *inven_search_item_from_stash(int id);
+
+/* checkFullStashInven @0x65644..0x65708 (u134): b5 = (s8)
+ * ITEM_DATA[id*9+5]. b5 != 0 -> 2 + (a<0) + (b<0) + ((u32)a>=(u32)b)
+ * con a = (s8)*0x11ebc3, b = (s8)*0x11ebc2 (idioma adcs @0x656e0-e8;
+ * a == b -> 3). b5 == 0 -> cap = (s16)*0x11c934 (tras bl
+ * searchItemFromInven 0x6295c @0x65676 y bl getItemTotalCount 0x65018
+ * @0x65690 con resultado descartado, tal cual el ASM); slots = (s8)(u8)
+ * (n/cap + ((n%cap) != 0)) (__divsi3 0x6e9b8 / __aeabi_idivmod 0x6ea94);
+ * return (slots + (s8)*0x11ebc3 > (s8)*0x11ebc2) ? 3 : 2. */
+int inven_check_full_stash(int id, int n);
+
+/* removeStashItem @0x627d8..0x62840 (u134): compacta el stash hacia la
+ * izquierda con memcpy 0x6a (PLT 0x1ad04) mientras (idx+n) <
+ * (s8)*0x11ebc3 - 1; si (s8)*0x11ebc3 > 0 pone id = 0xffff en el
+ * record ((s8)*0x11ebc3 - 1) sin tocar su count; *0x11ebc3 = (u8)(byte
+ * - 1) siempre (byte 0 -> 0xff). */
+void inven_remove_stash_item(int idx);
+
+/* Record seleccionado (u135): puntero global @0x10ea58 (GOT 0x79624);
+ * moveItemInvenToStash @0x65768 escribe en el el record de entrada y el
+ * propio port lo relee en [0x12] para el 3er arg de setItem. */
+extern unsigned char *inven_sel_rec_10ea58;     /* 0x10ea58 */
+
+/* moveItemInvenToStash @0x65750..0x65965 (u135): rec = arr + 0x6a*idx;
+ * *0x10ea58 = rec @0x65768; id = (s16)rec[0] @0x6576e; count =
+ * (s16)rec[2] @0x65778-80; id < 0 -> 1 @0x65772-6; checkFullStashInven
+ * bl 0x65644 @0x65782 != 2 -> 0; b5 = (s8)ITEM_DATA[id*9+5] @0x6578e-9e.
+ * b5 != 0 (no apilable) @0x658f8: empty = fn_627ae @0x65906; < 0 -> 0;
+ * setItem(rec[empty], id, (s8)(*0x10ea58)[0x12]) bl 0x64230 @0x65922;
+ * memcpy(rec[empty], rec_inven, 0x6a) blx PLT 0x1ad04 @0x6592c (el
+ * memcpy SOBREESCRIBE todo el record); *0x11ebc3 += 1 @0x65930-8; -> 1.
+ * b5 == 0 (apilable) @0x657a6: stackmax = (u16)*0x11c934 @0x657ac;
+ * hit = searchItemFromStash bl 0x65708 @0x657b0. hit != 0 (merge)
+ * @0x658ea: k = 0; mientras (s16)k < count: e = itemCountPlusIdx bl
+ * 0x65144 @0x658a4; rid = (s16)ldrsh [stash + 0x6a*e] @0x658ac; rid >=
+ * 0 -> *(u16*)(rec+2) += 1 @0x658de-82; si no -> empty2 = fn_627ae
+ * @0x658ba, setItem(rec[empty2], id, (s8)(*0x10ea58)[0x12]) bl 0x64230
+ * @0x658cc, *0x11ebc3 += 1 @0x658d0-d8; k++; -> 1 @0x6593a. hit == 0
+ * @0x657c2: q = (s8)(count / (s16)stackmax) blx 0x6e9b8 @0x657cc; q > 0
+ * -> empty = fn_627ae @0x657ea UNA vez; j = 0; mientras (s8)j < q:
+ * setItem(rec[empty+j], id, ...) bl 0x64230 @0x65812; *(u16*)(rec
+ * [empty+j]+2) = stackmax @0x6582a; *0x11ebc3 += 1 @0x6582c-34; j++
+ * @0x65826; empty + j < 0 -> 0 @0x657fc-fe (bpl). Resto @0x65840: rem =
+ * __aeabi_idivmod(count, (s16)stackmax) blx 0x6ea94 @0x65844; rem =
+ * (u16)rem @0x65848-4a; (s16)rem <= 0 -> 1 @0x65852; empty2 = fn_627ae
+ * @0x6586c; < 0 -> 0; setItem(rec[empty2], id, ...) bl 0x64230 @0x65886;
+ * *(u16*)(rec[empty2]+2) = rem @0x6588e; *0x11ebc3 += 1 @0x65930-8; -> 1.
+ * DESVIO: setItem weapon (getWeaponItemType != -1) llama setItemLevel
+ * @0x73bb0 (PENDIENTE, no-op en el port); goldens con ids no-weapon. */
+int inven_move_item_inven_to_stash(const unsigned char *arr, int idx);
+
+/* moveItemStashToInven @0x6537c..0x654dc (u136): inverso de la anterior.
+ * rec = stash + 0x6a*idx; *0x10ea58 = rec @0x65398 ANTES de los gates;
+ * id = (s16)rec[0], count = (s16)rec[2] @0x6539a-a0; idx < 0 -> 0
+ * @0x653a2-6; id < 0 -> 1 @0x653ae-b2; cat = getItemInvenType bl 0x62930
+ * @0x653b6; cat 1 -> (max 0x122e06, cur 0x122e07, arr 0x122e08), cat 2 ->
+ * (0x120644/0x120645/0x120646), cat 0 -> (0x123b48/0x123b49/0x123b4a);
+ * otro -> 0 @0x653c6-8. checkFullInven bl 0x65074 @0x65416 != 2 -> 0.
+ * b5 = (s8)ITEM_DATA[id*9+5] @0x6541e-2e: b5 == 0 -> ret = putItemToInven
+ * (id, count, 0) bl 0x65178 @0x65438 y return (ret == 0) (rsbs/adcs
+ * @0x6543c-3e); b5 != 0 -> empty = fn_627ae(arr, (s8)max) bl 0x627ae
+ * @0x6544a, < 0 -> 0; setItem(rec[empty], id, (s8)(*0x10ea58)[0x12]) bl
+ * 0x64230 @0x65468; memcpy(rec[empty], rec_stash, 0x6a) blx PLT 0x1ad04
+ * @0x65472 SOBREESCRIBE; *cur = (u8)(*cur + 1) @0x65476-9c solo en la cat
+ * elegida (0/1/2); return 1 @0x6549e. DESVIO: setItem weapon llama
+ * setItemLevel @0x73bb0 (PENDIENTE, no-op); goldens ids no-weapon. */
+int inven_move_item_stash_to_inven(int idx);
+
+/* gatherOverlapItem @0x65964..0x65a3c (u137): arr = array de records
+ * 0x6a, n = numero de records. n <= 0 -> return @0x65968-6a. entries =
+ * malloc(6*n) blx 0x1acb0 @0x65974 + memset 0xff blx 0x1ad10 @0x65980.
+ * Fase 1 @0x65984-ce: recolecta los records con b5 = (s8)ITEM_DATA
+ * [id*9+5] == 0 en entries de 6 bytes (idx u16, id u16, count u16);
+ * r4 = numero recolectado. r4 == 0 -> MC_knlFree bl 0x6bfc4 @0x65a34 y
+ * return. Fase 2 @0x659d4-a2 DESCENDENTE: removeItemFromInvenUseIdx(id,
+ * count, idx) bl 0x62f88 @0x65a02 (opera sobre la array de la CATEGORIA
+ * del id, no sobre arr). Fase 3 @0x65a0c-30 ASCENDENTE: putItemToInven
+ * (id, count, 0) bl 0x65178 @0x65a24. Cola: MC_knlFree. Efecto neto:
+ * quita los apilables y los re-inserta para fusionarlos. */
+void inven_gather_overlap_item(unsigned char *arr, int n);
+
+/* u139: itemUseFirstIdx @ELF 0x65344..0x6537a. r0 = arr (base de
+ * records 0x6a), r1 = count, r2 = id buscado. Barrido DESCENDENTE de
+ * arr[count-1] hacia arr[0] (r4 -= 0x6a desde 0x6a*r1 @0x65350-4):
+ * rid = (s16)rec[0] @0x65354; al primer rid == id @0x65356-8 devuelve
+ * (s8)(u8)(count-1-k) @0x6535c-62 (el INDICE del record hallado, el
+ * de id igual mas cercano al final); bucle while con condicion
+ * (s8)k < count ANTES de iterar @0x6536a-70; agotado -> -1 (r3=0xff
+ * @0x65372, sign-extend @0x65374-6). Sin llamadas ni globals. */
+int inven_item_use_first_idx(const unsigned char *arr, int count, int id);
+
+/* u142: getFoodGroupItemId @ELF 0x63a44..0x63b3a. map_data = el puntero
+ * del mapData cargado (el asm lo lee de la var @0xbe2d6 via GOT
+ * 0x79508; corrige el trazado u138 que citaba GOT 0x79308/0x106480);
+ * cur_map = &currentFieldMap 0x110efe (GOT 0x79324); db = ITEM_DATA
+ * (GOT 0x792e0). Dos barridos de
+ * ITEM_DATA (868*9, literal 0x1e84 @0x63b34): barrido 1 cuenta items
+ * tipo 0x12 con predicado sobre (s8)item[2] y group = (u16)ldrh
+ * [map_data + 0x24*idx + 0xc]: group in [1,15] -> (group&1)==1 ? v ==
+ * group : v == group-1; group >= 0 fuera de rango -> v != -1;
+ * group < 0 -> return -1 directo (cmp/blt @0x63a9e-a0). count == 0 ->
+ * -1 @0x63ab6-b8. pick = getRandom(n) + 1 (bl 0x6baf4 @0x63abe-c2).
+ * Barrido 2 con tipo 0x19 (cmp @0x63ad4, NO 0x12 como decia u138) y
+ * sin check group<0: devuelve el (s16)id del pick-esimo match
+ * (cmp/beq @0x63b04-0a, ret (s16)r2 @0x63b22-4); agotado -> -1. Si
+ * #matches(0x12) != #matches(0x19) el binario puede devolver -1. */
+int inven_get_food_group_item_id(const unsigned char *map_data,
+                                 const short *cur_map,
+                                 const unsigned char *db);
+
+/* ---- u143: useItem @ELF 0x63150..0x635b2 ---------------------------- */
+
+/* Entorno de inven_use_item: globals del juego (punteros inyectables
+ * para el golden, replican los GOT del asm) + hooks a sistemas externos
+ * (patron ingamemenu.h/shop.h). Los contadores son registro para el
+ * golden; el hook externo, si esta instalado, sigue siendo el efecto
+ * real. Los punteros de globals se desreferencian sin check (el asm
+ * tampoco lo hace). */
+typedef struct InvenUseItemEnv {
+    /* globals leidas */
+    uint8_t *sort_idx_10ea51;     /* *(GOT 0x796cc) = 0x10ea51: leido como
+                                   * (s8) en slot<0 y getItemInvenType==0
+                                   * (ldrsb @0x63184); T18 escribe
+                                   * (u8)idx_use (strb @0x6352a) */
+    const uint8_t *select_pocket; /* *(GOT 0x796ec) = 0x10ea50: (u8) en
+                                   * slot<0 y tipo!=0 (ldrb @0x6319a) */
+    const short *use_tab;         /* *(GOT 0x79d70) = 0xe7ab2: records de
+                                   * 8 bytes, min (s16) @+4 / max (s16)
+                                   * @+6 del record idx (ldrsh
+                                   * @0x631b8/bc); NULL ->
+                                   * INVEN_USE_ITEM_TAB */
+    uint8_t *my_skill;            /* *(GOT 0x795ec) = 0x11c37f: byte +0x4d
+                                   * (s8) del bonus pasivo (ldr @0x631ce);
+                                   * T14 recorre 0x62 bytes (loop
+                                   * @0x63452-62) */
+    const uint8_t *add_skill;     /* *(GOT 0x797ec) = 0x11c31d: byte +0x4d
+                                   * (ldrb @0x631e2) */
+    const uint8_t *passive_detail;/* *(GOT 0x797f8) = 0xdd0ee: filas de 5
+                                   * bytes (+1 mul u8, +2 add u8), indice
+                                   * getPassiveSkillDetailDataIndex(0x4d)
+                                   * * 5 (lsls #2 + adds @0x631ec-ee) */
+    int (*get_passive_skill_detail_index)(int id);
+                                  /* getPassiveSkillDetailDataIndex
+                                   * @0x569e0 (bl @0x631e6, r0 = 0x4d;
+                                   * PORTADA en blade.c con su propia
+                                   * tabla; hook aqui) */
+    /* tipo 5 (volver al pueblo) @0x63324 */
+    uint16_t *t5_106986;          /* *(GOT 0x79580) = 0x106986: = current
+                                   * field map (strh @0x63332) */
+    uint16_t *t5_106984;          /* *(GOT 0x79584) = 0x106984: = lider
+                                   * [0x92] viejo (strh @0x63346) */
+    uint16_t *t5_106982;          /* *(GOT 0x79588) = 0x106982: = lider
+                                   * [0x94] viejo (strh @0x6334e) */
+    uint8_t *t5_106980;           /* *(GOT 0x7957c) = 0x106980: gate byte
+                                   * id 0x30 = 1 (strb @0x63356) */
+    const void *const *t5_leader_ptr;
+                                  /* *(GOT 0x79318) = 0x11181c: ptr a la
+                                   * unit lider (ldr r3,[r4] @0x6333c;
+                                   * slot que contiene el ptr) */
+    uint16_t *t5_next_map;        /* *(GOT 0x79328) = 0x110efc
+                                   * (nextFieldMap) = 0 (strh @0x6335c) */
+    const uint16_t *t5_cur_map;   /* *(GOT 0x79324) = 0x110efe
+                                   * (currentFieldMap, ldrh @0x63330) */
+    /* tipo 6 @0x6337e / tipo 18 @0x6350a */
+    uint8_t *t6_10e9d1;           /* *(GOT 0x79558) = 0x10e9d1: byte de
+                                   * estado, 5 en T6 (strb @0x63386) y 0
+                                   * en T18 (strb @0x63514) */
+    const uint16_t *const *t6_rec_ptr;
+                                  /* *(GOT 0x79624) = 0x10ea58: ptr al
+                                   * record inven actual (ldr r2,[r2]
+                                   * @0x6339c; slot que contiene el
+                                   * ptr al record) */
+    uint32_t *t6_used_id;         /* *(GOT 0x7985c) = 0x10e9cc: = (s32)
+                                   * (s16)*record (ldrsh @0x633a0 + str
+                                   * @0x633a2) */
+    /* tipo 13 (pergamino de warp) @0x633a6 */
+    const uint8_t *t13_lvl;       /* *(GOT 0x794a4) = 0x11c5a1: byte (s8)
+                                   * selector del record x0xc (ldrb
+                                   * @0x633b2) */
+    const uint16_t *t13_tab;      /* *(GOT 0x79a9c) = 0x100460: records de
+                                   * 6 u16, usa +0..+6 (ldrh
+                                   * @0x633bc-0x633c8) */
+    uint16_t *t13_m1;             /* *(GOT 0x79708) = 0x11c59c */
+    uint16_t *t13_m2;             /* *(GOT 0x79710) = 0x11c596 */
+    uint16_t *t13_m3;             /* *(GOT 0x79718) = 0x11c590 */
+    uint16_t *t13_m4;             /* *(GOT 0x79720) = 0x11c58a */
+    /* tipo 14 @0x63448 */
+    uint8_t *t14_tab;             /* *(GOT 0x795c4) = 0x10ff9e (.bss): 8
+                                   * records de 0xa (end = base+0x50
+                                   * @0x63476); byte==3 -> {0,-1,0}
+                                   * (@0x6347c-84) */
+    /* tipo 15 @0x634f8 / tipo 20 @0x634fc (cola compartida @0x634fe) */
+    uint8_t *t15_ctr;             /* *(GOT 0x792f8) = 0x123b48: += 0x10
+                                   * (ldrb/adds/strb @0x63500-4) */
+    uint8_t *t20_ctr;             /* *(GOT 0x79828) = 0x11ebc2 (stash):
+                                   * += 0x10 */
+    /* hooks de efecto */
+    void (*set_game_play_status)(int status);
+                                  /* setGamePlayStatus @0x22850 (bl
+                                   * @0x63372: 2 en T5; @0x63388/@0x63516:
+                                   * 4 en T6/T18) */
+    void (*set_game_status_game_playing)(void);
+                                  /* setGameStatusGamePlaying @0x4a8c4
+                                   * (bl @0x63378, r0 = 0, solo T5) */
+    void (*change_in_game_menu)(int state, int init);
+                                  /* changeInGameMenu @0x2cbb0 (bl
+                                   * @0x63390/@0x6351e: 0x16, 1) */
+    void (*reset_my_stat)(const void *unit);
+                                  /* resetMyStat @0x5d174 (bl
+                                   * @0x6348e, r0 = unit; T13/T14) */
+    const char *(*get_localized_string)(const char *key);
+                                  /* getLocalizedString @0x1cc74 (bl
+                                   * @0x63552/@0x6355c; patron shop.h) */
+    void (*set_popup_info)(int a, int b, const char *str,
+                           int c, int d, int e);
+                                  /* setPopupInfo @0x2b334 (bl @0x6357a;
+                                   * a=0, b=-1 (rsbs @0x6356e), c=0xfff9d7
+                                   * (literal @0x635b0), d=sp[0]=-1,
+                                   * e=sp[4]=1) */
+    /* registro para golden */
+    int gps_count, last_gps;
+    int gsgp_count;
+    int cigm_count, last_cigm_state, last_cigm_init;
+    int rms_count;
+    const void *last_rms_unit;
+    int popup_count;
+    int popup_a, popup_b, popup_c, popup_d, popup_e;
+    uintptr_t popup_str;
+} InvenUseItemEnv;
+
+/* Strings rodata del popup (pc-rel verificadas): base de nombres
+ * "KEY_STR_753" (0xf69ad + id*0x2d, muls @0x6354a + adds @0x63550),
+ * "KEY_STR_1962" @0x773d6 y formato "%s %s" @0x75d7e. */
+#define INVEN_USE_STR_BASE 0xf69ad
+#define INVEN_USE_STR_1962 0x773d6
+
+/* useItem @ELF 0x63150..0x635b2 (u143): usa el item id sobre la unit
+ * (arg2; campos s32 +0x1c/+0x20 y +0x24/+0x28 cur/max, word +0xc0 y
+ * acumulador s32 +0xc4) con slot (arg3; <0 -> idx por seleccion). El
+ * switch del type (u8 de la tabla use-item, u114) aplica el efecto;
+ * tipos sin caso (7-12/16/17/19) y > 0x14 no hacen nada. Tras el caso
+ * (salvo 6 y 18, que retornan 1 sin consumir) remueve 1 del slot de uso
+ * (inven_remove_item_use_idx(id, 1, (s8)idx_use), bl @0x6353c) y si el
+ * caso marco r6 != 0 (13/14/15/20) muestra el popup con el nombre del
+ * item. Return 0 si id < 0, 1 en otro caso. */
+int inven_use_item(int id, void *unit, int slot, InvenUseItemEnv *env);
+
+/* checkUseStatInit @ELF 0x635b4..0x63614 (u145, caso anidado 13 del
+ * handlePressButton): llama el caller con los globals del pergamino warp
+ * inyectados: lvl = (s8)*(GOT 0x796cc = 0x10ea51), espejos m1..m4 =
+ * (u16 en 0x11c59c/0x11c596/0x11c590/0x11c58a) y tabla warp =
+ * (GOT 0x79a9c = 0x100460, records de 6 u16). Compara cada espejo
+ * (s16) contra wr = tabla + lvl*0xc en offsets +0/+2/+4/+6
+ * (ldrsh [r0,r4]/[r2,r1] @0x635d2..0x63608) y retorna 1 en el primer
+ * espejo > warp (bgt @0x635d8/0x635e8/0x635f6/0x63610), 0 si todos son
+ * <= (movs r0,#0 @0x6360e). */
+int inven_check_use_stat_init(const uint8_t *lvl, const uint16_t *m1,
+                              const uint16_t *m2, const uint16_t *m3,
+                              const uint16_t *m4,
+                              const uint16_t *warp_tab);
 
 #endif

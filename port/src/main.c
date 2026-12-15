@@ -15,6 +15,7 @@
 #include "mystat.h"
 #include "resetstat.h"
 #include "unitpool.h"
+#include "enemyai.h"
 #include "event.h"
 #include "cutscene.h"
 #include "move.h"
@@ -32,8 +33,15 @@
 #include "tables.h"
 #include "ingamemenu.h"
 #include "shop.h"
+#include "inventory.h"
+#include "question.h"
+#include "boot.h"
+#include "grp.h"
+#include "popup.h"
+#include "popupdraw.h"
 #include <stdarg.h>
 #include <stdio.h>
+#include <sys/mman.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -117,6 +125,11 @@ static void objdraw_emit_stdout(const char *line)
     printf("%s\n", line);
 }
 
+/* --- stubs de audio para el driver CLI (audio.c real es de raylib;
+ *      boot.c solo llama play bgm/sfx, sin efecto headless) --- */
+void audio_play_bgm(Audio *a, int id) { (void)a; (void)id; }
+void audio_play_sfx(Audio *a, int id) { (void)a; (void)id; }
+
 /* --- hooks del modo bossai (deterministas) --- */
 static unsigned bossai_lcg_state = 1u;
 static int bossai_rng(int n)
@@ -130,11 +143,16 @@ static void bossai_noop(BossUnit *b) { (void)b; }
 static void bossai_noop_skill(BossUnit *b, int s) { (void)b; (void)s; }
 static void bossai_noop_dir(BossUnit *b, int d) { (void)b; (void)d; }
 static unsigned unitstat_lcg_state = 1u;
-static int unitstat_rng(int n)
+/* decideRunByRandomRate @0x6bb80: v = (lcg>>16) % 10000, luego rate logic
+ * (una sola llamada; port del hook rng de unitstat.c). */
+static int unitstat_rng(int rate)
 {
     unitstat_lcg_state = unitstat_lcg_state * 1103515245u + 12345u;
-    if (n <= 0) return (int)(unitstat_lcg_state >> 16);
-    return (int)((unitstat_lcg_state >> 16) % (unsigned)n);
+    int v = (int)((unitstat_lcg_state >> 16) % 10000u);
+    if (rate <= 0) return 0;
+    if (rate > 100) return 1;
+    if (100 % rate == 0) return v % (100 / rate) == 0;
+    return v % 100 < rate;
 }
 static int unitstat_is_hero(UnitStat *u) { (void)u; return 1; }
 static void unitstat_spawn(void *unit, int ev, int n)
@@ -219,6 +237,90 @@ static void attack_set_status(void *ud, unsigned char *u, int st)
         printf("DEAD %d\n", u[0]);
 }
 
+/* Hooks del modo skhit (skillHitUnit @0x62818). Los hooks de busqueda
+ * usan un pool minimo sobre skh_units (3 records); las listas del
+ * unit_index del original: ours @+0, enemigos @+0xa0. */
+static unsigned char skh_units[3 * 0x1e0];
+static unsigned char skh_pool_counts[2];
+static unsigned int skh_pool_index[0xa0 / 4 + 3];
+static short skhit_herostat;
+static int skhit_missgate;
+static unsigned skhit_range2 = 0x3e04; /* *(int*)0x7cd78 estatico */
+static unsigned char skhit_spmode, skhit_leader;
+
+static void skhit_game_status(void *ud, int st)
+{
+    (void)ud;
+    printf("GAMESTATUS %d\n", st);
+}
+static void skhit_reward(void *ud, unsigned char *u)
+{
+    (void)ud;
+    printf("REWARD %d\n", u[0]);
+}
+static void skhit_play(void *ud, int id)
+{
+    (void)ud;
+    printf("SFX %d\n", id);
+}
+static int skhit_frame(void *ud, int type)
+{
+    (void)ud;
+    printf("FRAME %d\n", type);
+    return 0x10;
+}
+static void skhit_effect(void *ud, int px, int py, int a, int dir, int type,
+                         int f)
+{
+    (void)ud;
+    printf("EFFECT %d %d %d %d %d %d\n", px, py, a, dir, type, f);
+}
+static int skhit_search_tgt(void *ud, unsigned char *u, int mode,
+                            unsigned int range2)
+{
+    UnitPoolEnv pool;
+    EnemyAIEnv eai;
+    (void)ud;
+    memset(&pool, 0, sizeof pool);
+    memset(&eai, 0, sizeof eai);
+    skh_pool_counts[0] = 3;
+    skh_pool_counts[1] = 3;
+    skh_pool_index[0] = 0;
+    skh_pool_index[1] = 1;
+    skh_pool_index[2] = 2;
+    skh_pool_index[0xa0 / 4] = 0;
+    skh_pool_index[0xa0 / 4 + 1] = 1;
+    skh_pool_index[0xa0 / 4 + 2] = 2;
+    pool.unit_counts = skh_pool_counts;
+    pool.unit_index = (unsigned char *)skh_pool_index;
+    pool.units = skh_units;
+    eai.pool = &pool;
+    int ret = enemyai_search_target(&eai, u, mode, range2);
+    printf("SEARCHTGT %d\n", ret);
+    return ret;
+}
+
+/* Hooks del modo useskill (useSkill @0x67674). */
+static unsigned char usk_leader;
+static void usk_set_status(void *ud, unsigned char *u, int st)
+{
+    (void)ud;
+    unit_set_status((UnitStat *)u, st, &unitstat_hooks, &unitpool_pause_byte);
+    printf("STATUS %d %d\n", u[0], st);
+}
+static void usk_make_effect(void *ud, unsigned char *u)
+{
+    (void)ud;
+    printf("SKILLEFFECT %d\n", u[0x98]);
+}
+
+/* Hook del modo skilleffect (makeSkillEffect @0x66cd0). */
+static void skef_play(void *ud, int id, int v)
+{
+    (void)ud; (void)v;
+    printf("SFX %d\n", id);
+}
+
 static void attack_parse_xy(const char *s, int *x, int *y)
 {
     const char *c = strchr(s, ':');
@@ -254,10 +356,11 @@ static void attack_apply_set(unsigned char *units, const char *spec)
 }
 
 /* Hooks de log para el golden de hitWeaponAttack (M2b unidad 2). */
-static void combo_cli_effect(void *ud, unsigned char *u, int kind)
+static void combo_cli_ceo(void *ud, int px, int py, int a, int dir,
+                          int type, int f)
 {
-    (void)ud; (void)u;
-    printf("EFFECT %d\n", kind);
+    (void)ud;
+    printf("CEO %d %d %d %d %d %d\n", px, py, a, dir, type, f);
 }
 static void combo_cli_shake(void *ud, int a, int b)
 {
@@ -281,18 +384,6 @@ static void combo_cli_sound(void *ud, int id)
     (void)ud;
     printf("SOUND %d\n", id);
 }
-static void combo_cli_rect(void *ud, unsigned char *u, int x, int y,
-                           int w, int h, int fly, int skill)
-{
-    (void)ud; (void)u;
-    printf("AREARECT %d %d %d %d %d %d\n", x, y, w, h, fly, skill);
-}
-static void combo_cli_circle(void *ud, unsigned char *u, int x, int y,
-                             int r, int fly, int skill)
-{
-    (void)ud; (void)u;
-    printf("AREACIRCLE %d %d %d %d %d\n", x, y, r, fly, skill);
-}
 
 /* Stubs de hooks para el subcomando ingm (menu in-game M3). */
 static int igm_check_dungeon(void);
@@ -312,6 +403,8 @@ static const uint8_t *igm_search_item(void)
 /* Hooks de log para el golden de misiles (M2b unidad 3, skill.c). */
 static short sk_ms[SKILL_MISSILE_SLOTS * SKILL_MISSILE_STRIDE];
 static unsigned char sk_units[0x1e0 * 4];
+static unsigned char sk_counts[4];
+static unsigned char sk_index[0x1e0];
 static unsigned char sk_dir[16];
 static void sk_dmgp(void *ud, int type, int px, int py, int v)
 {
@@ -349,10 +442,19 @@ static void sk_part(int px, int py, int a, int type, int flag)
 {
     printf("PARTICLE %d %d %d %d %d\n", px, py, a, type, flag);
 }
+static void wdeff_part(void *ud, int px, int py, int a, int type, int flag)
+{
+    (void)ud;
+    printf("PARTICLE %d %d %d %d %d\n", px, py, a, type, flag);
+}
 static void sk_fly(unsigned char *a, unsigned char *t, int arg)
 {
     (void)a;
     printf("FLY %d %d\n", t ? (int)(signed char)t[0] : -1, arg);
+}
+static void sk_delpet(int idx)
+{
+    printf("DELPET %d\n", idx);
 }
 static int sk_nhit(unsigned char *att, unsigned char *tgt)
 {
@@ -414,6 +516,89 @@ static int combo_parse_hex(const char *s, unsigned char *out, int cap)
         s += 2;
     }
     return n;
+}
+
+/* Hook getRandom @0x6baf4 para el driver skmove (u48): LCG como
+ * getRandom del binario (n <= 0 -> 0, @0x6bb50/54; n > 0 -> v % n con
+ * v = LCG >> 16, ya sin signo). El espejo Python usa LCG.rand_less
+ * solo con n > 0, que es idéntico. */
+static int skm48_lcg = 0x1234;
+static int skm48_get_random(int n)
+{
+    unsigned int v;
+
+    skm48_lcg = (int)((unsigned int)skm48_lcg * 1103515245u + 12345u);
+    v = (unsigned int)skm48_lcg >> 16;
+    return n <= 0 ? 0 : (int)(v % (unsigned int)n);
+}
+
+/* Hook setUnitStatus para el EnemyAIEnv del driver combo (u72): silencioso
+ * (sin linea STATUS), delega en unit_set_status como eai_set_status de
+ * rayapp.c. */
+static void cli_eai_set_status(unsigned char *u, int st)
+{
+    unit_set_status((UnitStat *)u, st, &unitstat_hooks,
+                    &unitpool_pause_byte);
+}
+
+/* Hooks del EnemyAIEnv para el driver combo (u74, op eupd): imprimen los
+ * eventos que updateEnemyUnitCommon dispara. */
+static int cli_eua_len_v;
+static void cli_eai_reward(unsigned char *u)
+{
+    printf("REWARD %d\n", u[0]);
+}
+static void cli_eai_particle(int px, int py, int a, int type, int flag)
+{
+    printf("PART %d %d %d %d %d\n", px, py, a, type, flag);
+}
+static void cli_eai_delete_unit(int type, int idx)
+{
+    printf("DEL %d %d\n", type, idx);
+}
+static void cli_eai_attack_act(unsigned char *u)
+{
+    printf("AACT %d\n", u[0]);
+}
+static int cli_eai_anim_len(unsigned char *u)
+{
+    (void)u;
+    return cli_eua_len_v;
+}
+static void cli_eai_put_event(int p1, int p2, int p3, int p4)
+{
+    printf("EVENT %d %d %d %d\n", p1, p2, p3, p4);
+}
+
+/* Hooks del dispatcher updateSkill @0x67bc4 para el driver skmove
+ * (u49): imprimen los eventos que el dispatcher dispara. Los callees
+ * createSkillEffect @0x66b5c, setSkillBuff @0x67b18 y
+ * attackEnemyUsingSkill @0x67418 aun no estan portados. */
+static void skm49_cse(unsigned char *rec, int cnt)
+{
+    (void)rec;
+    printf("CSE %d\n", cnt);
+}
+
+static void skm49_play(void *ud, int id, int v)
+{
+    (void)ud;
+    (void)v;
+    printf("PLAY %d\n", id);
+}
+
+static void skm49_sbuff(void *ud, unsigned char *unit, int skill)
+{
+    (void)ud;
+    (void)unit;
+    printf("SBUFF %d\n", skill);
+}
+
+static void skm49_atk(void *ud, unsigned char *rec)
+{
+    (void)ud;
+    (void)rec;
+    printf("ATK\n");
 }
 
 static void bossai_event(BossUnit *b, int ev)
@@ -636,7 +821,6 @@ static void ui_print_rows(const Canvas *c)
  * para questionPopupKey/getItemSellPrice/removeItemFromInvenUseIdx/
  * checkFullInven/moveItemShopToInven. */
 static int shop_popup_qpk_v, shop_popup_price_v, shop_popup_remret_v;
-static int shop_popup_mret_v;
 static uint8_t shop_popup_full_v;
 
 static int shop_popup_qpk(void)
@@ -673,17 +857,24 @@ static int shop_popup_rem(int id, int n, int sort)
     return shop_popup_remret_v;
 }
 
+static int shop_popup_gsort_v;
+
+static int shop_popup_gsort(int a)
+{
+    (void)a;
+    return shop_popup_gsort_v;
+}
+
+static void shop_popup_sinv(int a)
+{
+    (void)a;
+}
+
 static uint8_t shop_popup_full(int id, int n)
 {
     (void)id;
     (void)n;
     return shop_popup_full_v;
-}
-
-static int shop_popup_mist(int id)
-{
-    (void)id;
-    return shop_popup_mret_v;
 }
 
 /* hooks del CLI `shop invdraw` (unidad 4, drawShopInventory): registran
@@ -749,6 +940,205 @@ static int inv_item_str_color(int c)
 {
     inv_log("g%d", c);
     return shop_inv_scol_v;
+}
+
+/* hooks del CLI `shop hforge` (u24, handleForge): drawCancelButton
+ * (bl 0x60bdc @0x41e2a) con contador propio. */
+static int hf_dcb_n;
+
+static void hf_dcb_h(void)
+{
+    hf_dcb_n++;
+}
+
+/* hook getRandom (bl 0x6baf4) del CLI `shop a2` (u25): secuencia
+ * determinista de valores (rnd=), 0 si se agota. */
+static int a2_rnd_seq[8];
+static int a2_rnd_n, a2_rnd_i;
+
+static int a2_rnd_h(int n)
+{
+    (void)n;
+    return a2_rnd_i < a2_rnd_n ? a2_rnd_seq[a2_rnd_i++] : 0;
+}
+
+extern short *inven_main_sel_ptr;   /* weak en shop.c (u26); strong
+                                     * en inventory.c de BRAVO (B2) */
+
+/* gem (s16) en offset off del record r del CLI `shop a2` u26. */
+#define A2_GEM(r, off) \
+    ((int)(int16_t)((r)[off] | ((r)[(off) + 1] << 8)))
+
+/* hooks u26 del CLI `shop a2` (removeItemFromInven 0x6301c,
+ * removeCopyItem 0x62d60, resetMyStat 0x5d174): solo registro. */
+static int a2_rifn_count, a2_rifn_id, a2_rifn_n;
+static int a2_rci_count, a2_rci_id;
+static int a2_rms_count;
+static const void *a2_rms_unit;
+
+static int a2_rifn_h(int id, int n)
+{
+    a2_rifn_count++;
+    a2_rifn_id = id;
+    a2_rifn_n = n;
+    return 0;
+}
+
+static void a2_rci_h(int id, int idx)
+{
+    (void)idx;
+    a2_rci_count++;
+    a2_rci_id = id;
+}
+
+static void a2_rms_h(const void *unit)
+{
+    a2_rms_count++;
+    a2_rms_unit = unit;
+}
+
+/* hooks u27 del CLI `shop a2`: alloc 0x1acb0 devuelve un buffer estatico
+ * de 0x70 (el original es un malloc que nunca falla); popup area y
+ * touch estaticos. */
+static unsigned char a2_u27_buf[0x70];
+static unsigned char a2_u27_bkey;
+static unsigned char a2_u27_conf;
+static int a2_u27_key;
+static int a2_u27_area[0xe];
+static int a2_fti_n;
+static int a2_gil_n, a2_gil_last;
+static int a2_prices[6];
+static int a2_money;
+static unsigned char a2_ga, a2_gb, a2_g10;
+static int a2_sel;
+static int a2_a190 = 480;      /* *(int*)0x1ec190 (default) */
+static void *a2_u28_unitp = (void *)0x77;   /* *(GOT 0x79318) */
+static int a2_ssgpn, a2_ssgpv;
+static int a2_cigmn, a2_cigms, a2_cigmi;
+static int a2_spsn, a2_spsp;
+
+static void a2_ssgp_h(int v)
+{
+    a2_ssgpn++;
+    a2_ssgpv = v;
+}
+
+static void a2_cigm_h(int state, int init)
+{
+    a2_cigmn++;
+    a2_cigms = state;
+    a2_cigmi = init;
+}
+
+static void a2_sps_h(int a, int b, int c, int d, int e)
+{
+    (void)b; (void)c; (void)d; (void)e;
+    a2_spsn++;
+    a2_spsp = a;
+}
+
+static void *a2_alloc_h(int size)
+{
+    (void)size;
+    return a2_u27_buf;
+}
+
+static const void *a2_u27_area_h(void)
+{
+    return a2_u27_area;
+}
+
+static void a2_fti_h(void)
+{
+    a2_fti_n++;
+}
+
+static void a2_gil_h(int n)
+{
+    a2_gil_n++;
+    a2_gil_last = n;
+}
+
+/* u115: trazador de MC_knlMalloc 0x1acb0 / MC_knlFree 0x6bfc4 para el
+ * op `shop gild` (ids de buffer secuenciales; gild_free_h registra QUE
+ * puntero libera la funcion real, gild_live_h clasifica slots). */
+static void *gild_track[16];
+static int gild_track_n;
+static int gild_freed_ids[16];
+static int gild_freed_n;
+
+static void *gild_alloc_h(int size)
+{
+    void *p = malloc((size_t)size);
+
+    if (p != NULL && gild_track_n < 16)
+        gild_track[gild_track_n++] = p;
+    return p;
+}
+
+static void gild_free_h(void *p)
+{
+    int k;
+
+    for (k = 0; k < gild_track_n; k++) {
+        if (gild_track[k] == p) {
+            if (gild_freed_n < 16)
+                gild_freed_ids[gild_freed_n++] = k;
+            break;
+        }
+    }
+    free(p);
+}
+
+static const char *gild_live_h(intptr_t v)
+{
+    int k;
+
+    if (v == 0)
+        return "null";
+    for (k = 0; k < gild_freed_n; k++)
+        if (v == (intptr_t)gild_track[gild_freed_ids[k]])
+            return "dead";
+    for (k = 0; k < gild_track_n; k++)
+        if (v == (intptr_t)gild_track[k])
+            return "live";
+    return "raw";
+}
+
+/* hooks u28 del CLI `shop a2` mode=gemt: gemShopTouch @0x3fe44.
+ * getBoxUIInfo @0x28cf4 / getButtonUIInfo @0x28d64 devuelven structs
+ * estaticos; 0x1c8c4 (helper JNI) y 0x58df0 (setUnitStatus directo)
+ * son hooks con registro. */
+static int a2_u28_box[4];      /* [0],[4],[8],[0xc] */
+static int a2_u28_btn[9];      /* struct 0x24: [0],[4],[0xc],[0x10],
+                                * [0x1c],[0x20] usados */
+static int a2_u28_strs[6];     /* copia tabla 0x7cda0 (0 = default) */
+static int a2_u28_goan, a2_u28_goas, a2_u28_goai;
+static int a2_u28_gsusn, a2_u28_gsusst;
+static void *a2_u28_unit;
+
+static const int32_t *a2_u28_box_h(void)
+{
+    return a2_u28_box;
+}
+
+static const int32_t *a2_u28_btn_h(void)
+{
+    return a2_u28_btn;
+}
+
+static void a2_u28_goa_h(int str_addr, int idx)
+{
+    a2_u28_goan++;
+    a2_u28_goas = str_addr;
+    a2_u28_goai = idx;
+}
+
+static void a2_u28_gsus_h(void *unit, int st)
+{
+    a2_u28_gsusn++;
+    a2_u28_unit = unit;
+    a2_u28_gsusst = st;
 }
 
 static void inv_draw_string(const char *s, int x, int y, int f)
@@ -875,6 +1265,75 @@ static int ds_gitc_h(const void *inven, int cnt, int id)
     return ret;
 }
 
+/* hooks del CLI `shop enckey`/`enctouch` (u18, forgeEnchantKey/Touch):
+ * setItem/searchEmptyIdx/getItemList/canISave (bl 0x64230/0x627ae/
+ * 0x643b4/0x34614). searchEmptyIdx implementado 1:1 desde el asm
+ * @0x627ae-0x627d6: escanea idx = 0..(s8)flag-1 con stride 0x6a,
+ * devuelve el primer idx con (s16)id < 0 (cmp r2,#0; blt @0x627be-c0);
+ * si no hay, -1 (movs r3,#0xff @0x627d0, (s8) @0x627d4-6). */
+static int enc_cis_v;
+static int enc_gil_n;
+static int enc_gil_last;
+static int enc_sei_flag;
+static int enc_sei_ret;
+static int enc_sit_n;
+static int enc_sit_id;
+static int enc_sit_color;
+static char enc_sit_at[0x20];
+static uint8_t enc_item_buf[0x6a];
+static uint8_t enc_equip_buf[0x10][0x6a];
+static uint8_t enc_inv_buf[0x20][0x6a];
+static uint8_t *const enc_equip_base = enc_equip_buf[0];
+static uint8_t *const enc_inv_base = enc_inv_buf[0];
+static uint8_t enc_b49;
+static unsigned char enc_tbuf[0x14];
+
+static void enc_sit_h(void *dst, int id, int color)
+{
+    const uint8_t *d = (const uint8_t *)dst;
+
+    enc_sit_n++;
+    enc_sit_id = id;
+    enc_sit_color = color;
+    if (d >= enc_equip_base &&
+        d < enc_equip_base + sizeof enc_equip_buf)
+        snprintf(enc_sit_at, sizeof enc_sit_at, "e%ld",
+                 (long)(d - enc_equip_base));
+    else
+        snprintf(enc_sit_at, sizeof enc_sit_at, "i%ld",
+                 (long)(d - enc_inv_base));
+}
+
+static int enc_sei_h(const uint8_t *base, int flag)
+{
+    int idx;
+
+    (void)base;
+    enc_sei_flag = flag;
+    for (idx = 0; idx < (int)(int8_t)(uint8_t)flag; idx++) {
+        int id = (int16_t)(enc_inv_base[idx * 0x6a] |
+                           (enc_inv_base[idx * 0x6a + 1] << 8));
+
+        if (id < 0) {
+            enc_sei_ret = idx;
+            return idx;
+        }
+    }
+    enc_sei_ret = -1;
+    return -1;
+}
+
+static void enc_gil_h(int n)
+{
+    enc_gil_n++;
+    enc_gil_last = n;
+}
+
+static int enc_cis_h(void)
+{
+    return enc_cis_v;
+}
+
 /* hooks del CLI `shop ccpop` (unidad 8, drawCraftCrystalPopup):
  * tokens A/4/I/J; getPopupArea devuelve un area estatica con x en
  * +8 e y en +0xc. */
@@ -914,6 +1373,36 @@ static void ccp_gsi9_h(int x, int y, int w, int h, int spr, int row,
             b, c);
 }
 
+static void grp_dex_h(int id, int x, int y, int p3, int a, int b)
+{
+    inv_log("E%d,%d,%d,%d,%d,%d", id, x, y, p3, a, b);
+}
+
+/* hook del CLI `shop deldraw` (u101): GL_DrawSubImageEX (bl 0x69668,
+ * 10 args). */
+static void dd_gsx_h(int x, int y, int w, int h, int img, int srcx,
+                     int srcy, int p8, int p9, int p10)
+{
+    inv_log("X%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", x, y, w, h, img, srcx,
+            srcy, p8, p9, p10);
+}
+
+/* getLocalizedString @0x1cc74 (u21 dmelting): tabla loc=KEY=VAL del
+ * CLI; sin match devuelve la clave (sustitucion documentada). */
+static char dm_lockeys[16][32];
+static char dm_locvals[16][96];
+static int dm_locn;
+
+static const char *dm_loc_h(const char *key)
+{
+    int i;
+
+    for (i = 0; i < dm_locn; i++)
+        if (!strcmp(dm_lockeys[i], key))
+            return dm_locvals[i];
+    return key;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 4 && (argc < 3 || strcmp(argv[2], "events") != 0)) {
@@ -928,15 +1417,57 @@ int main(int argc, char **argv)
                         "      %s <assets_root> eventsim <mapId> (putEvent+runEvent con hooks de log)\n"
                         "      %s <assets_root> move <mapId> <dirstring> (traza unitWarMove @0x64808; chars 0..7, 8 = none)\n"
                         "      %s <assets_root> npc <mapId> (spawn de capa3 via tabla de triples, loadMap @0x35b6c)\n"
-                        "      %s <assets_root> melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N] [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1] [direct=ATT:TGT[:N]] [hit=N] [kill=N] (nucleo melee M2a, normalHitUnit @0x61634)\n"
+                        "      %s <assets_root> melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N] [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1|2 src=N] [direct=ATT:TGT[:N]] [hit=N] [kill=N] (nucleo melee M2a, normalHitUnit @0x61634)\n"
                         "      %s <assets_root> strtable <n> (getLocalizedString @0x2cc74: tabla KEY_STR del arsc)\n"
                         "      %s <assets_root> npcname <mapId> <liderTx> <liderTy> <dir> (drawNPCName @0x57eb0)\n"
                         "      %s <assets_root> minimap <mapId> [liderTx liderTy] [overlay] (createDetailMiniMap/drawDetailMiniMap @0x494e0/0x4d30c)\n"
-                        "      %s <assets_root> warstat <hp> <hpmax> <mp> <mpmax> <t88> <t8c> <lvl> <charIdx> <tick> <status> (drawWarStat @0x5bfd4)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        "      %s <assets_root> warstat <hp> <hpmax> <mp> <mpmax> <t88> <t8c> <lvl> <charIdx> <tick> <status> (drawWarStat @0x5bfd4)\n"
+                        "      %s <assets_root> loadstatus <w> <h> <paso> <total> <out.ppm> (drawLoadStatus @0x32a00)\n"
+                        "      %s <assets_root> bootrun <loadType> <frames> [confirm_at] (setLoadType @0x32884 + updateLoad @0x32b90)\n"
+                        "      %s <assets_root> bootlogo <loadType> <frames> (handleLogo @0x38db4 via drawViolence/drawOddyArtsLogo)\n"
+                        "      %s <assets_root> bootinit <lang|-> (startGameInit @0x32934 / setLocaleType @0x1cdb8)\n"
+                        "      %s <assets_root> ptouch <ready> <tx> <ty> <zx> <zy> <zw> <zh> [flag] [arg] (totalPopupTouch @0x27a78)\n"
+                        "      %s <assets_root> combo rdstr rcnt=<n> rbuf=<hex> [rpos=<n>] (readDataString @0x59c60)\n"
+                        "      %s <assets_root> combo gadl gbuf=<hex> gcap=<n> (getArrayDataLength @0x55d30)\n"
+                        "      %s <assets_root> combo eupd [eurange=<n>] [eualen=<n>] [eumapid=<n>] [eumap=<hex>] (updateEnemyUnitCommon @0x64260)\n"
+                        "      %s <assets_root> combo ubidx ukind=<n> usk=<n> [suk=<k0>,...] (getUnitUseBuffIndex @0x66a54)\n"
+                        "      %s <assets_root> combo css csize=<n> cscale=<n> (calcScaledSize @0x4fa5c)\n"
+                        "      %s <assets_root> combo sud sdir=<n> (setUnitDirection @0x58de8)\n"
+                        "      %s <assets_root> combo icpi iinv=<hex> [irec=<idx>:<hex>] imax=<n> iid=<n> (itemCountPlusIdx @0x65144)\n"
+                        "      %s <assets_root> combo iws iwsid=<n> (getItemWeaponStyle @0x638c0)\n"
+                        "      %s <assets_root> combo gsi gidx=<n> gflag=<n> [gtab=<hex>] (getSortIndex @0x630d4)\n"
+                        "      %s <assets_root> combo ipu ipuidx=<n> (isThisPortalUnit @0x5b804)\n"
+                        "      %s <assets_root> combo rmm rmmmon=<n> rmmamt=<n> [rmmflg=<n>] (resetMyMoney @0x60e54)\n"
+                        "      %s <assets_root> combo sbui uix=<n> uiy=<n> uiw=<n> uih=<n> ubx=<n> ubw=<n> ubh=<n> [uba5=<n>] (setBoxUIInfo/setButtonUIInfoByBoxInfo @0x28cd0/0x28d2c)\n"
+                        "      %s <assets_root> combo sbbb uix=<n> uiy=<n> uiw=<n> uih=<n> [uba5=<n>] [uba6=<n>] (setButtonUIBaseInfo @0x28d00)\n"
+                        "      %s <assets_root> combo ppt ptlo=<n> pthi=<n> pt0lo=<n> pt0hi=<n> (setProcessTime/getProcessTime @0x61d9c/0x61db4)\n"
+                        "      %s <assets_root> combo gsa gsaval=<n> (GL_SetAlpha @0x6cda0)\n"
+                        "      %s <assets_root> combo gsct gsctv=<n> (GRP_Set/getScaleType @0x6927c/0x6928c)\n"
+                        "      %s <assets_root> combo sni nival=<n> (setNoticeIndex @0x1d4dc)\n"
+                        "      %s <assets_root> combo snlc nlcv=<n> (setNoticeTotalLineCount @0x1d4fc)\n"
+                        "      %s <assets_root> combo slt sltv=<str> (setLocaleType @0x1cdb8)\n"
+                        "      %s <assets_root> combo stp stpv=<n> (setTouchPhone @0x691a4 + isThisTouchPhone @0x691b4)\n"
+                        "      %s <assets_root> combo ittp (isThisTouchPhone @0x691b4, global a 0)\n"
+                        "      %s <assets_root> combo itss (isTouchScreenSupport @0x691a0)\n"
+                        "      %s <assets_root> combo gpv (getPlatformVersion @0x1ce4c)\n"
+                        "      %s <assets_root> combo slg slgv=<n> (set/getLogoStatus @0x28d90/0x28da0)\n"
+                        "      %s <assets_root> combo ssel sselv=<n> (set/getSelectIndex @0x28d70/0x28d80)\n"
+                        "      %s <assets_root> combo sdiy sdiyv=<n> (setDrawItemInfoStartY @0x29e04)\n"
+                        "      %s <assets_root> combo sdiy2 sdiy2v=<n> (setDrawItemInfoStartY2 @0x2cba0)\n"
+                        "      %s <assets_root> combo gisi gisiv=<n> (getItemSelectIndex @0x28324)\n"
+                        "      %s <assets_root> combo sbidx sbidxv=<n> (setButtonInfoIndex @0x29b5c)\n",
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
+    if (!strcmp(argv[2], "bguard")) {
+        /* bguard <v> — setBossGuardOff @0x5bf3c + getBossStatusGuardOff
+         * @0x5c068 sobre el byte de guardia rota (global 0x11c43f). */
+        static unsigned char bg_flag;
+        boss_set_guard_off(&bg_flag, (argc > 3) ? atoi(argv[3]) : 0);
+        printf("BG %d\n", boss_get_status_guard_off(&bg_flag));
+        return 0;
+    }
     if (!strcmp(argv[2], "bossanim")) {
         /* bossanim <bossId(0x6f..0x74)> <fase 0-2> <patronAtq 0-3> <n_frames>
          * Vuelca la secuencia de anim de motion/ready de un boss
@@ -1084,6 +1615,413 @@ int main(int argc, char **argv)
             printf("ID %d TYP %d EQUIP %d PRICE %d\n", id, type,
                    item_check_equip(type), item_sell_price(&it));
         }
+        return 0;
+    }
+    if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "rmitem")) {
+        /* inven rmitem [k=v ...] - removeItemFromInven @ELF 0x6301c
+         * (u109). id= n= y estado del inventario real: m0=/m1=/m2= (max
+         * por cat 0/1/2) y s0=/s1=/s2= (lista id:cnt,id:cnt de slots;
+         * cur_size = nº de slots llenos, como el inventario real del
+         * juego: removeCopyItem @0x62d60 (u110) solo es alcanzable con
+         * idx < cur). Salida ret= y out0=/out1=/out2= (pares id:cnt de
+         * los slots con id >= 0 tras la llamada; la compaction desplaza
+         * los slots siguientes y deja el ultimo a 0xffff). */
+        int rid = 0, rn = 0;
+        int rmax[3] = {0, 0, 0};
+        int rfill[3] = {0, 0, 0};
+        unsigned char *rarr[3];
+        int rc, r_i, r_a;
+
+        rarr[0] = &inven_main[0][0];
+        rarr[1] = &inven_stuff[0][0];
+        rarr[2] = &inven_card[0][0];
+        memset(&inven_main[0][0], 0xff, sizeof inven_main);
+        memset(&inven_stuff[0][0], 0xff, sizeof inven_stuff);
+        memset(&inven_card[0][0], 0xff, sizeof inven_card);
+        inven_main_max_size = 0;
+        inven_main_cur_size = 0;
+        inven_stuff_max_size = 0;
+        inven_stuff_cur_size = 0;
+        inven_card_max_size = 0;
+        inven_card_cur_size = 0;
+        for (r_a = 4; r_a < argc; r_a++) {
+            const char *a = argv[r_a];
+            if (!strncmp(a, "id=", 3))
+                rid = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "n=", 2))
+                rn = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "m0=", 3))
+                rmax[0] = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "m1=", 3))
+                rmax[1] = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "m2=", 3))
+                rmax[2] = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "s0=", 3) || !strncmp(a, "s1=", 3) ||
+                     !strncmp(a, "s2=", 3)) {
+                int cat = a[1] - '0';
+                const char *p = a + 3;
+
+                while (*p) {
+                    int sid = (int)strtol(p, (char **)&p, 0);
+                    int scnt = 1;
+
+                    if (*p == ':') {
+                        p++;
+                        scnt = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (sid >= 0 && rmax[cat] > 0) {
+                        if (rfill[cat] < rmax[cat] &&
+                            rfill[cat] < 0x100) {
+                            unsigned char *rec =
+                                rarr[cat] + rfill[cat] * 0x6a;
+
+                            rec[0] = (unsigned char)(sid & 0xff);
+                            rec[1] = (unsigned char)((sid >> 8) & 0xff);
+                            rec[2] = (unsigned char)(scnt & 0xff);
+                            rec[3] = (unsigned char)((scnt >> 8) & 0xff);
+                            rfill[cat]++;
+                        }
+                    }
+                    if (*p == ',')
+                        p++;
+                    else
+                        break;
+                }
+            }
+        }
+        inven_main_max_size = (unsigned char)rmax[0];
+        inven_stuff_max_size = (unsigned char)rmax[1];
+        inven_card_max_size = (unsigned char)rmax[2];
+        inven_main_cur_size = (unsigned char)rfill[0];
+        inven_stuff_cur_size = (unsigned char)rfill[1];
+        inven_card_cur_size = (unsigned char)rfill[2];
+        rc = inven_remove_item(rid, rn);
+        printf("ret=%d\n", rc);
+        for (r_i = 0; r_i < 3; r_i++) {
+            int s_i, first = 1;
+
+            printf("out%d=", r_i);
+            for (s_i = 0; s_i < rmax[r_i]; s_i++) {
+                unsigned char *rec = rarr[r_i] + s_i * 0x6a;
+                int sid = (short)(rec[0] | (rec[1] << 8));
+                int scnt = (unsigned short)(rec[2] | (rec[3] << 8));
+
+                if (sid >= 0) {
+                    printf(first ? "%d:%d" : ",%d:%d", sid, scnt);
+                    first = 0;
+                }
+            }
+            printf("\n");
+        }
+        return 0;
+    }
+    if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "rsum")) {
+        /* inven rsum [k=v ...] - resetSlotSumItemId @ELF 0x28548 +
+         * resetSlotSum @ELF 0x284cc (u113). id= (item buscado en la
+         * copy tab @0x10ff9e) y ct= (lista type:val@rec,... para llenar
+         * records de la tab: type s8 en +0, val s16 en +2, que el asm
+         * compara como (s16)id). Estado del inventario real igual que
+         * rmitem: m0/m1/m2= (max) y s0/s1/s2= (id:cnt de slots llenos;
+         * cur = n_filled) para que getItemTotalCount @0x65018 calcule
+         * la suma. Salida sum= con los 8 valores (s16) de rec[4] tras
+         * la llamada. */
+        int vid = 0, vid_set = 0;
+        int vmax[3] = {0, 0, 0};
+        int vfill[3] = {0, 0, 0};
+        unsigned char *varr[3];
+        int v_i, v_a;
+
+        varr[0] = &inven_main[0][0];
+        varr[1] = &inven_stuff[0][0];
+        varr[2] = &inven_card[0][0];
+        memset(&inven_main[0][0], 0xff, sizeof inven_main);
+        memset(&inven_stuff[0][0], 0xff, sizeof inven_stuff);
+        memset(&inven_card[0][0], 0xff, sizeof inven_card);
+        memset(inven_copy_tab, 0, sizeof inven_copy_tab);
+        inven_main_max_size = 0;
+        inven_main_cur_size = 0;
+        inven_stuff_max_size = 0;
+        inven_stuff_cur_size = 0;
+        inven_card_max_size = 0;
+        inven_card_cur_size = 0;
+        for (v_a = 4; v_a < argc; v_a++) {
+            const char *a = argv[v_a];
+            if (!strncmp(a, "id=", 3)) {
+                vid = (int)strtol(a + 3, 0, 0);
+                vid_set = 1;
+            } else if (!strncmp(a, "m0=", 3))
+                vmax[0] = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "m1=", 3))
+                vmax[1] = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "m2=", 3))
+                vmax[2] = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "ct=", 3)) {
+                const char *p = a + 3;
+
+                while (*p) {
+                    int rt = (int)strtol(p, (char **)&p, 0);
+                    int rv = 0;
+                    int rc2 = 0;
+
+                    if (*p == ':') {
+                        p++;
+                        rv = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (*p == '@') {
+                        p++;
+                        rc2 = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (rc2 >= 0 && rc2 < 8) {
+                        unsigned char *rec =
+                            &inven_copy_tab[rc2 * 0xa];
+
+                        rec[0] = (unsigned char)(rt & 0xff);
+                        rec[2] = (unsigned char)(rv & 0xff);
+                        rec[3] = (unsigned char)((rv >> 8) & 0xff);
+                    }
+                    if (*p == ',')
+                        p++;
+                    else
+                        break;
+                }
+            } else if (!strncmp(a, "s0=", 3) || !strncmp(a, "s1=", 3) ||
+                       !strncmp(a, "s2=", 3)) {
+                int cat = a[1] - '0';
+                const char *p = a + 3;
+
+                while (*p) {
+                    int sid = (int)strtol(p, (char **)&p, 0);
+                    int scnt = 1;
+
+                    if (*p == ':') {
+                        p++;
+                        scnt = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (sid >= 0 && vmax[cat] > 0) {
+                        if (vfill[cat] < vmax[cat] &&
+                            vfill[cat] < 0x100) {
+                            unsigned char *rec =
+                                varr[cat] + vfill[cat] * 0x6a;
+
+                            rec[0] = (unsigned char)(sid & 0xff);
+                            rec[1] = (unsigned char)((sid >> 8) & 0xff);
+                            rec[2] = (unsigned char)(scnt & 0xff);
+                            rec[3] = (unsigned char)((scnt >> 8) & 0xff);
+                            vfill[cat]++;
+                        }
+                    }
+                    if (*p == ',')
+                        p++;
+                    else
+                        break;
+                }
+            }
+        }
+        inven_main_max_size = (unsigned char)vmax[0];
+        inven_stuff_max_size = (unsigned char)vmax[1];
+        inven_card_max_size = (unsigned char)vmax[2];
+        inven_main_cur_size = (unsigned char)vfill[0];
+        inven_stuff_cur_size = (unsigned char)vfill[1];
+        inven_card_cur_size = (unsigned char)vfill[2];
+        if (!vid_set) {
+            fprintf(stderr, "rsum necesita id=\n");
+            return 2;
+        }
+        inven_reset_slot_sum_item_id(vid);
+        printf("sum=");
+        for (v_i = 0; v_i < 8; v_i++) {
+            const unsigned char *rec = &inven_copy_tab[v_i * 0xa];
+            int s = (short)((unsigned)rec[4] | ((unsigned)rec[5] << 8));
+
+            printf(v_i ? ",%d" : "%d", s);
+        }
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "udata")) {
+        /* inven udata <id> - getItemUseDataType @ELF 0x630f8 +
+         * getItemUseDataIdx @ELF 0x63124 (u114) sobre la tabla use-item
+         * @0xe7ab2 (34 records de 8: id s16, type u8). Salida type= e
+         * idx= con -1 cuando el id no esta en la tabla. */
+        int uid;
+
+        if (argc < 5) {
+            fprintf(stderr, "udata necesita id\n");
+            return 2;
+        }
+        uid = (int)strtol(argv[4], 0, 0);
+        printf("type=%d idx=%d\n",
+               inven_get_item_use_data_type(uid),
+               inven_get_item_use_data_idx(uid));
+        return 0;
+    }
+    if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "sort")) {
+        /* inven sort [k=v ...] - sortInventory @ELF 0x629d8 (u111).
+         * cat= (0..5), cur= (cur_size del inventario del cat) y s=
+         * (lista id:cnt,... de los slots). Salida tab= con los primeros
+         * cur valores de la tabla de indices u16 del cat (la tabla es
+         * lo unico que el sort toca; los records no se mueven). */
+        int scat = 0, scur = 0;
+        unsigned char *sarr = 0;
+        unsigned short *stab = 0;
+        int scap = 0, sinv_cap = 0, s_i;
+        int first = 1;
+
+        for (s_i = 4; s_i < argc; s_i++) {
+            const char *a = argv[s_i];
+            if (!strncmp(a, "cat=", 4))
+                scat = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "cur=", 4))
+                scur = (int)strtol(a + 4, 0, 0);
+        }
+        switch (scat) {
+        case 0:
+            sarr = &inven_main[0][0];
+            stab = question_sort_tab;       /* 0x11cb62 */
+            scap = (int)(sizeof question_sort_tab /
+                         sizeof question_sort_tab[0]);
+            sinv_cap = INVEN_MAIN_SLOTS;
+            break;
+        case 1:
+            sarr = &inven_stuff[0][0];
+            stab = inven_sort_tab_11cb22;   /* 0x11cb22 */
+            scap = 32;
+            sinv_cap = INVEN_STUFF_SLOTS;
+            break;
+        case 2:
+            sarr = &inven_card[0][0];
+            stab = inven_sort_tab_11ca62;   /* 0x11ca62 */
+            scap = 96;
+            sinv_cap = INVEN_CARD_SLOTS;
+            break;
+        case 3:
+            sarr = &inven_unk_11ebc4[0][0];
+            stab = inven_sort_tab_11c9e2;   /* 0x11c9e2 */
+            scap = 64;
+            sinv_cap = 64;
+            break;
+        case 5:
+            sarr = &inven_unk_11e732[0][0];
+            stab = inven_sort_tab_11c9dc;   /* 0x11c9dc */
+            scap = 3;
+            sinv_cap = 3;
+            break;
+        default:
+            stab = 0;
+            break;
+        }
+        if (sarr) {
+            memset(sarr, 0xff, (size_t)sinv_cap * 0x6a);
+            if (scat <= 2) {
+                if (scat == 0)
+                    inven_main_cur_size = (unsigned char)scur;
+                else if (scat == 1)
+                    inven_stuff_cur_size = (unsigned char)scur;
+                else
+                    inven_card_cur_size = (unsigned char)scur;
+            } else if (scat == 3)
+                inven_unk_11ebc3_cur = (unsigned char)scur;
+            else if (scat == 5)
+                inven_unk_11e731_cur = (unsigned char)scur;
+        }
+        for (s_i = 4; s_i < argc; s_i++) {
+            const char *a = argv[s_i];
+            if (!strncmp(a, "s=", 2) && sarr) {
+                const char *p = a + 2;
+
+                while (*p) {
+                    int sid = (int)strtol(p, (char **)&p, 0);
+                    int scnt = 1;
+                    int slot = 0;
+
+                    if (*p == ':') {
+                        p++;
+                        scnt = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (*p == '@') {
+                        p++;
+                        slot = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (sid >= 0 && slot < sinv_cap) {
+                        unsigned char *rec = sarr + slot * 0x6a;
+
+                        rec[0] = (unsigned char)(sid & 0xff);
+                        rec[1] = (unsigned char)((sid >> 8) & 0xff);
+                        rec[2] = (unsigned char)(scnt & 0xff);
+                        rec[3] = (unsigned char)((scnt >> 8) & 0xff);
+                    }
+                    if (*p == ',')
+                        p++;
+                    else
+                        break;
+                }
+            }
+        }
+        inven_sort_inventory(scat);
+        printf("tab=");
+        if (stab && sarr) {
+            for (s_i = 0; s_i < scur && s_i < scap; s_i++) {
+                printf(first ? "%d" : ",%d", (int)stab[s_i]);
+                first = 0;
+            }
+        }
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[2], "inven") && argc >= 4 && !strcmp(argv[3], "cqin")) {
+        /* inven cqin [k=v ...] - checkQuestItemNum @ELF 0x63634 (u112).
+         * id= (item id), n= (count, r1), tt= (lista qidx:val,... para
+         * rellenar inven_quest_type_tab @0x110dae), st= (estado u16
+         * 0x10ea54) y fl= (flag u8 0x110af6). El asm llama a la funcion
+         * desde inven_put_item con (id, total); aqui se invoca directo.
+         * Salida: act= (0x110af8), q= (0x110afc indice del record),
+         * cnt= (0x110afa), tim= (0x110afe) y fl= (0x110af6 post-cola;
+         * el timer leido como (s16) para ver el 0xffff de cancelacion). */
+        int c_id = -1, c_n = 0, c_i;
+
+        for (c_i = 4; c_i < argc; c_i++) {
+            const char *a = argv[c_i];
+            if (!strncmp(a, "id=", 3))
+                c_id = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "n=", 2))
+                c_n = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "st=", 3))
+                inven_hook_10ea54 =
+                    (unsigned short)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "fl=", 3))
+                quest_toast_flag_110af6 =
+                    (unsigned char)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "tt=", 3)) {
+                const char *p = a + 3;
+
+                while (*p) {
+                    int qi = (int)strtol(p, (char **)&p, 0);
+                    int qv = 0;
+
+                    if (*p == ':') {
+                        p++;
+                        qv = (int)strtol(p, (char **)&p, 0);
+                    }
+                    if (qi >= 0 && qi < 0xa7)
+                        inven_quest_type_tab[qi] = (short)qv;
+                    if (*p == ',')
+                        p++;
+                    else
+                        break;
+                }
+            }
+        }
+        if (c_id < 0) {
+            fprintf(stderr, "cqin necesita id=\n");
+            return 2;
+        }
+        inven_check_quest_item_num(c_id, c_n);
+        printf("act=%d q=%d cnt=%d tim=%d fl=%d\n",
+               (int)quest_toast_active_110af8,
+               (int)quest_toast_quest_110afc,
+               (int)quest_toast_count_110afa,
+               (int)(short)quest_toast_timer_110afe,
+               (int)quest_toast_flag_110af6);
         return 0;
     }
     if (!strcmp(argv[2], "mystat")) {
@@ -1303,6 +2241,278 @@ int main(int argc, char **argv)
             for (int y = 0; y < H; y++)
                 printf("OCC %d %d %d\n", x, y,
                        board[x * 0x33 + y + 0x4728 + 4]);
+        return 0;
+    }
+    if (!strcmp(argv[2], "unitpool2")) {
+        /* unitpool2 <W> <H> <seed> <nPre> [ops...] - mismo setup que
+         * unitpool + ops del golden u65 sobre el pool:
+         *   del=<type>:<idx>              deleteUnit @0x5911c
+         *   delg=<type>:<monsterId>       deleteGroupUnit @0x59088
+         *   sp=<evx>:<evy>:<id>:<count>   spawnMonster @0x4926c
+         * Dump identico al modo unitpool. */
+        if (argc < 7) {
+            fprintf(stderr, "unitpool2 necesita <W> <H> <seed> <nPre> [ops]\n");
+            return 2;
+        }
+        static unsigned char up2_board[0x6000];
+        static unsigned char up2_units[0x28 * 0x1e0];
+        static unsigned char up2_counts[4];
+        static unsigned char up2_index[0x1e0];
+        static unsigned char up2_max_spawn;
+        static unsigned char *up2_spawn_out;
+        static unsigned short up2_spawn_count;
+        static unsigned char up2_event[0x1e0];
+        int W = atoi(argv[3]);
+        int H = atoi(argv[4]);
+        unsigned lcg = (unsigned)strtoul(argv[5], 0, 0);
+        int n_pre = atoi(argv[6]);
+        memset(up2_board, 0xff, sizeof up2_board);
+        memset(up2_units, 0, sizeof up2_units);
+        memset(up2_counts, 0, sizeof up2_counts);
+        memset(up2_index, 0, sizeof up2_index);
+        memset(up2_event, 0, sizeof up2_event);
+        up2_board[0x5155] = (unsigned char)W;
+        up2_board[0x5156] = (unsigned char)H;
+        for (int x = 0; x < W; x++)
+            for (int y = 0; y < H; y++)
+                up2_board[x * 0x33 + y + 0xd] = 0;
+        for (int x = 0; x < W; x++) {
+            for (int y = 0; y < H; y++) {
+                lcg = lcg * 1103515245u + 12345u;
+                unsigned r = lcg >> 16;
+                int cell = 0x4728 + x * 0x33 + y;
+                if (r % 7 == 0) up2_board[cell + 4] = 0x7f;
+                else if (r % 7 == 1)
+                    up2_board[cell + 4] = 0x80 | ((r >> 8) % 0x1f);
+                else if (r % 7 == 2) up2_board[x * 0x33 + y + 0xd] = 1;
+            }
+        }
+        for (int i = 0; i < 0x28; i++)
+            up2_units[i * 0x1e0] = (unsigned char)i;
+        if (n_pre > 0x28) n_pre = 0x28;
+        for (int i = 0; i < n_pre; i++) {
+            unsigned char *u = up2_units + i * 0x1e0;
+            lcg = lcg * 1103515245u + 12345u;
+            u[0xd8] = 1;
+            *(short *)(u + 0xa6) = 1;
+            u[0x12] = (unsigned char)((lcg >> 16) % 11);
+            u[0xd9] = (unsigned char)((i % 3) == 0);
+            lcg = lcg * 1103515245u + 12345u;
+            int tx = (int)((lcg >> 16) % (unsigned)W);
+            lcg = lcg * 1103515245u + 12345u;
+            int ty = (int)((lcg >> 16) % (unsigned)H);
+            *(short *)(u + 0x92) = (short)(tx * 0x12 + 9);
+            *(short *)(u + 0x94) = (short)(ty * 0x12 + 9);
+            up2_counts[1]++;
+            *(unsigned int *)(up2_index + 0xa0 + i * 4) =
+                (unsigned)((u - up2_units) / 0x1e0);
+            int cell = 0x4728 + tx * 0x33 + ty;
+            if (up2_board[cell + 4] == 0xff) up2_board[cell + 4] = (unsigned char)i;
+        }
+        UnitPoolEnv env;
+        memset(&env, 0, sizeof env);
+        env.unit_counts = up2_counts;
+        env.unit_index = up2_index;
+        env.units = up2_units;
+        env.max_enemy_spawn = &up2_max_spawn;
+        env.field_map = up2_board;
+        env.spawn_unit_out = &up2_spawn_out;
+        env.spawn_monster_count_out = &up2_spawn_count;
+        env.status_hooks = &unitstat_hooks;
+        env.pause_byte = &unitpool_pause_byte;
+        env.set_my_stat = hook_noop_u_i;
+        up2_max_spawn = 0xff;
+        for (int ai = 7; ai < argc; ai++) {
+            const char *a = argv[ai];
+            if (!strncmp(a, "del=", 4)) {
+                int type = (int)strtol(a + 4, (char **)&a, 0);
+                int idx = 0;
+                if (*a == ':') idx = (int)strtol(a + 1, 0, 0);
+                unitpool_delete_unit(&env, type, idx);
+            } else if (!strncmp(a, "delg=", 5)) {
+                int type = (int)strtol(a + 5, (char **)&a, 0);
+                int mid = 0;
+                if (*a == ':') mid = (int)strtol(a + 1, 0, 0);
+                unitpool_delete_group_unit(&env, type, mid);
+            } else if (!strncmp(a, "sp=", 3)) {
+                int evx = (int)strtol(a + 3, (char **)&a, 0);
+                int evy = 0, mid = 0, count = 0;
+                if (*a == ':') evy = (int)strtol(a + 1, (char **)&a, 0);
+                if (*a == ':') mid = (int)strtol(a + 1, (char **)&a, 0);
+                if (*a == ':') count = (int)strtol(a + 1, 0, 0);
+                *(short *)(up2_event + 0x92) = (short)(evx * 0x12 + 9);
+                *(short *)(up2_event + 0x94) = (short)(evy * 0x12 + 9);
+                unitpool_spawn_monster(&env, up2_event, mid, count);
+            } else if (!strncmp(a, "setet=", 6)) {
+                /* setEnemyUnitType @0x596f4. */
+                int ui = (int)strtol(a + 6, (char **)&a, 0);
+                int mid = 0;
+                if (*a == ':') mid = (int)strtol(a + 1, 0, 0);
+                if (ui >= 0 && ui < 0x28)
+                    unitpool_set_enemy_unit_type(&env, up2_units +
+                                                 (size_t)ui * 0x1e0, mid);
+            } else if (!strncmp(a, "setnt=", 6)) {
+                /* setNpcUnitType @0x69724. */
+                int ui = (int)strtol(a + 6, (char **)&a, 0);
+                int mid = 0;
+                if (*a == ':') mid = (int)strtol(a + 1, 0, 0);
+                if (ui >= 0 && ui < 0x28)
+                    unitpool_set_npc_unit_type(&env, up2_units +
+                                               (size_t)ui * 0x1e0, mid);
+            } else if (!strncmp(a, "setot=", 6)) {
+                /* setOurUnitType @0x6975c. */
+                int ui = (int)strtol(a + 6, (char **)&a, 0);
+                int mid = 0;
+                if (*a == ':') mid = (int)strtol(a + 1, 0, 0);
+                if (ui >= 0 && ui < 0x28)
+                    unitpool_set_our_unit_type(&env, up2_units +
+                                               (size_t)ui * 0x1e0, mid);
+            }
+        }
+        printf("SPAWNUNIT %d COUNT %d COUNTS %d %d %d\n",
+               up2_spawn_out ? (int)(up2_spawn_out - up2_units) / 0x1e0 : -1,
+               up2_spawn_count, up2_counts[0], up2_counts[1],
+               up2_counts[2]);
+        for (int i = 0; i < 0x28; i++) {
+            unsigned char *u = up2_units + i * 0x1e0;
+            printf("UNIT %d used %d a6 %d k12 %d c9 %d cc %d x92 %d y94 %d "
+                   "d9 %d\n", i, u[0xd8], *(short *)(u + 0xa6),
+                   (signed char)u[0x12], u[0xc9], *(int *)(u + 0xcc),
+                   *(short *)(u + 0x92), *(short *)(u + 0x94), u[0xd9]);
+        }
+        for (int i = 0; i < 0x28; i++) {
+            /* setUnitImageNumber @0x69290: id/arch + 10 trajes. */
+            unsigned char *u = up2_units + i * 0x1e0;
+            printf("IMG %d id %d arch %d p %d %d %d %d %d %d %d %d %d %d\n",
+                   i, *(const short *)(u + 2), *(const short *)(u + 4),
+                   u[6], u[7], *(const short *)(u + 8), u[0xa], u[0xb],
+                   u[0xc], u[0xd], u[0xe], u[0xf], u[0x10]);
+        }
+        for (int x = 0; x < W; x++)
+            for (int y = 0; y < H; y++)
+                printf("OCC %d %d %d\n", x, y,
+                       up2_board[x * 0x33 + y + 0x4728 + 4]);
+        return 0;
+    }
+    if (!strcmp(argv[2], "objanchor")) {
+        /* objanchor <oid> <img_h> - loadImageGameObject @0x55d4c
+         * (map_obj_anchor): offset px del objeto id en tileInfo
+         * (golden u67). oid valido: 0..144 (tabla de 725 B). */
+        if (argc < 5) {
+            fprintf(stderr, "objanchor necesita <oid> <img_h>\n");
+            return 2;
+        }
+        int oid = atoi(argv[3]);
+        int img_h = atoi(argv[4]);
+        int ox = 0, oy = 0;
+        int ok = map_obj_anchor(oid, img_h, &ox, &oy);
+        printf("ANCH %d %d %d %d\n", ok, oid, ox, oy);
+        return 0;
+    }
+    if (!strcmp(argv[2], "loadstatus")) {
+        /* loadstatus <w> <h> <paso> <total> <out.ppm> - drawLoadStatus
+         * @0x32a00: pantalla de carga (engranaje base_24 escalado 2x en
+         * (-0x3c, h-0x3c) align 3, marco 0xb4x8, barra modo 1 y tip).
+         * Golden u68. */
+        if (argc < 8) {
+            fprintf(stderr, "loadstatus necesita <w> <h> <paso> <total> <out.ppm>\n");
+            return 2;
+        }
+        int lw = atoi(argv[3]);
+        int lh = atoi(argv[4]);
+        int paso = atoi(argv[5]);
+        int total = atoi(argv[6]);
+        Canvas *vp = canvas_new(lw, lh);
+        UiTextList text;
+        uitext_clear(&text);
+        if (boot_golden_load_status(root, vp, paso, total, &text) != 0) {
+            fprintf(stderr, "loadstatus: base_24 no encontrada en %s\n", root);
+            canvas_free(vp);
+            return 1;
+        }
+        for (int i = 0; i < text.n; i++)
+            printf("TEXT %d %d %d %u %s\n", text.req[i].x, text.req[i].y,
+                   text.req[i].align, text.req[i].color, text.req[i].text);
+        write_ppm(argv[7], vp, 0, 0, 0);
+        printf("OK loadstatus %dx%d paso %d total %d -> %s\n", lw, lh, paso,
+               total, argv[7]);
+        canvas_free(vp);
+        return 0;
+    }
+    if (!strcmp(argv[2], "bootrun")) {
+        /* bootrun <loadType> <frames> [confirm_at] - secuencia de carga del boot:
+         * setLoadType @0x32884 + updateLoad @0x32b90 (tail paso++
+         * @0x22cc8) con el reloj virtual 20fps; STATE por frame
+         * (golden u69). confirm_at >= 0 (u94): boot_confirm automatico en
+         * ese frame (gameTitleKey @0x2a4ac / gameTitleTouch @0x2a4d0). */
+        if (argc < 5) {
+            fprintf(stderr, "bootrun necesita <loadType> <frames>\n");
+            return 2;
+        }
+        boot_golden_run_load(root, atoi(argv[3]), atoi(argv[4]),
+                             (argc > 5) ? atoi(argv[5]) : -1);
+        return 0;
+    }
+    if (!strcmp(argv[2], "bootlogo")) {
+        /* bootlogo <loadType> <frames> - golden del logo (u95): handleLogo
+         * @0x38db4 via drawViolence @0x3a7f0 (hold 3000) / drawOddyArtsLogo
+         * @0x38e3c (hold 2000 + setLoadType(0) al completar); LOGO por
+         * frame con los internos logoStatus/logoAlpha. */
+        if (argc < 5) {
+            fprintf(stderr, "bootlogo necesita <loadType> <frames>\n");
+            return 2;
+        }
+        boot_golden_run_logo(root, atoi(argv[3]), atoi(argv[4]));
+        return 0;
+    }
+    if (!strcmp(argv[2], "ptouch")) {
+        /* ptouch <ready> <tx> <ty> <zx> <zy> <zw> <zh> [flag] [arg]
+         * - totalPopupTouch @0x27a78 (u97): readyTouchPress @0x22d60
+         *   (record 0x1066d0 byte[0x10]), hit @0x22fac (rect area[0x18/
+         *   0x1c/0x30/0x34] inclusivo) y pressTouchKeyEvent @0x22f88
+         *   (flag 0x1066b4 / arg 0x10edf1, key -5). */
+        if (argc < 9) {
+            fprintf(stderr, "ptouch necesita <ready> <tx> <ty> <zx> <zy> <zw> <zh>\n");
+            return 2;
+        }
+        {
+            static unsigned char rec[0x11];
+            static unsigned char area[0x38];
+            static unsigned char flag;
+            static int arg;
+            PopupDrawEnv env;
+            int ready = atoi(argv[3]);
+            memset(&env, 0, sizeof env);
+            memset(rec, 0, sizeof rec);
+            memset(area, 0, sizeof area);
+            rec[0x10] = (unsigned char)ready;
+            *(int *)(rec) = atoi(argv[4]);
+            *((int *)(rec) + 1) = atoi(argv[5]);
+            *(int *)(area + 0x18) = atoi(argv[6]);
+            *(int *)(area + 0x1c) = atoi(argv[7]);
+            *(int *)(area + 0x30) = atoi(argv[8]);
+            *(int *)(area + 0x34) = atoi(argv[9]);
+            flag = (argc > 10) ? (unsigned char)atoi(argv[10]) : 0;
+            arg = (argc > 11) ? atoi(argv[11]) : 0;
+            env.area = area;
+            env.touch_record = rec;
+            env.touch_key_flag = &flag;
+            env.touch_key_arg = &arg;
+            popupdraw_total_touch(&env);
+            printf("PTOUCH flag=%d arg=%d\n", flag, arg);
+        }
+        return 0;
+    }
+    if (!strcmp(argv[2], "bootinit")) {
+        /* bootinit <lang|-> - golden de startGameInit @0x32934 /
+         * setLocaleType @0x1cdb8 (u96): LANG = <lang> (o unset con -),
+         * boot_init; linea INIT locale/menu/play/paso/total/tmp con el
+         * PNG del estado (open_3.png en estado 1, logo2.png en estado 4). */
+        if (argc < 4) {
+            fprintf(stderr, "bootinit necesita <lang|->\n");
+            return 2;
+        }
+        boot_golden_run_init(root, strcmp(argv[3], "-") ? argv[3] : NULL);
         return 0;
     }
     if (!strcmp(argv[2], "objanim")) {
@@ -1891,9 +3101,870 @@ int main(int argc, char **argv)
         hud_free();
         return 0;
     }
+    if (!strcmp(argv[2], "weff")) {
+        /* weff <v> — set/getWeaponEffectDataIndex @0x66d50/0x66d60. */
+        static unsigned int weff_slot;
+        combat_set_weapon_effect_data_index(&weff_slot,
+                                            (argc > 3) ? atoi(argv[3]) : 0);
+        printf("WEFF %d\n",
+               combat_get_weapon_effect_data_index(&weff_slot));
+        return 0;
+    }
+    if (!strcmp(argv[2], "buff")) {
+        /* buff <fn> [b=OFF:VAL[:2]]... [n=TICKS] — buffs de unidad
+         * (skill.c): init/update/updateSkillBuff sobre sk_units[0].
+         * Dump: 21 records (11 @0xdc, 6 @0x160, 4 @0x1a8). */
+        if (argc < 4) { fprintf(stderr, "buff necesita <fn>\n"); return 2; }
+        const char *bfn = argv[3];
+        int b_n = 1;
+        memset(sk_units, 0, 0x1e0);
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "b=", 2)) {
+                int bo = (int)strtol(a + 2, (char **)&a, 0);
+                int bv = 0, bw = 1;
+                if (*a == ':') bv = (int)strtol(a + 1, (char **)&a, 0);
+                if (*a == ':') bw = (int)strtol(a + 1, (char **)&a, 0);
+                (void)a;
+                if (bo >= 0 && bo < 0x1e0) {
+                    if (bw == 4)
+                        *(int *)(sk_units + bo) = bv;
+                    else if (bw == 2)
+                        *(short *)(sk_units + bo) = (short)bv;
+                    else
+                        sk_units[bo] = (unsigned char)bv;
+                }
+            }
+            else if (!strncmp(a, "n=", 2))
+                b_n = atoi(a + 2);
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        if (!strcmp(bfn, "init")) {
+            skill_init_buff(sk_units + 0xdc);
+        } else if (!strcmp(bfn, "upd")) {
+            for (int t = 0; t < b_n; t++)
+                skill_update_buff(sk_units + 0xdc);
+        } else if (!strcmp(bfn, "unit")) {
+            for (int t = 0; t < b_n; t++)
+                skill_update_buffs(sk_units, sk_delpet);
+        } else {
+            fprintf(stderr, "buff: fn desconocida '%s'\n", bfn);
+            return 2;
+        }
+        for (int g = 0; g < 3; g++) {
+            int base = (g == 0) ? 0xdc : (g == 1) ? 0x160 : 0x1a8;
+            int cnt = (g == 0) ? 11 : (g == 1) ? 6 : 4;
+            for (int i = 0; i < cnt; i++) {
+                const unsigned char *b =
+                    sk_units + base + (size_t)i * 0xc;
+                printf("B %d %d %d %d\n", g * 100 + i, b[0],
+                       *(const int *)(b + 4), *(const int *)(b + 8));
+            }
+        }
+        return 0;
+    }
+    if (!strcmp(argv[2], "helem")) {
+        /* helem <a> <b> <c> <d> <elem> — hitElementDamage @0x47664. */
+        if (argc < 8) {
+            fprintf(stderr, "helem necesita <a> <b> <c> <d> <elem>\n");
+            return 2;
+        }
+        printf("HELEM %d\n", combat_hit_element_damage(
+                   atoi(argv[3]), atoi(argv[4]), atoi(argv[5]),
+                   atoi(argv[6]), atoi(argv[7])));
+        return 0;
+    }
+    if (!strcmp(argv[2], "wdeff")) {
+        /* wdeff <kind> <elem> <stats_hex> <fx_hex> <t1_hex> <t2_hex>
+         * - setWeaponDamageEffect @0x58d38 (ELF 0x48d38). stats = record
+         * de stats i32 (0x44..0x64), fx = record fx (s16 0x64..0x6c +
+         * x/y 0x92/0x94), t1 = tabla u16 weapon->effect (idx 0x9f/0xd4),
+         * t2 = tabla u8 effect*9 -> bit de grupo. Salida: SHAKE/PARTICLE
+         * por hook, en orden de llamada. */
+        static unsigned char wdeff_stats[0x80], wdeff_fx[0x100];
+        static unsigned char wdeff_t1b[0x200], wdeff_t2b[0x200];
+        CombatEnv wenv;
+        int kind, elem;
+        if (argc < 9) {
+            fprintf(stderr, "wdeff necesita <kind> <elem> <stats_hex> "
+                            "<fx_hex> <t1_hex> <t2_hex>\n");
+            return 2;
+        }
+        kind = atoi(argv[3]);
+        elem = atoi(argv[4]);
+        const unsigned char *wdeff_st = wdeff_stats;
+        if (!strcmp(argv[5], "0"))
+            wdeff_st = NULL;
+        else
+            combo_parse_hex(argv[5], wdeff_stats, (int)sizeof wdeff_stats);
+        combo_parse_hex(argv[6], wdeff_fx, (int)sizeof wdeff_fx);
+        combo_parse_hex(argv[7], wdeff_t1b, (int)sizeof wdeff_t1b);
+        combo_parse_hex(argv[8], wdeff_t2b, (int)sizeof wdeff_t2b);
+        memset(&wenv, 0, sizeof wenv);
+        wenv.set_shake = combo_cli_shake;
+        wenv.particle = wdeff_part;
+        combat_set_weapon_damage_effect(&wenv, wdeff_st, wdeff_fx,
+                                        (const unsigned short *)wdeff_t1b,
+                                        wdeff_t2b, kind, elem);
+        return 0;
+    }
+    if (!strcmp(argv[2], "skhit")) {
+        /* skhit <skill> <base> [k=v ...] - skillHitUnit @0x62818 (ELF
+         * 0x52818). Pool crudo de 3 records (0 = lider/hero, 1 =
+         * atacante, 2 = objetivo; a=/t= eligen); setters set= (bytes
+         * del record, attack_apply_set), tablas hex (t9= combo=
+         * skilluse= bidx= st= ad= pd= my= adl= bt= lv= sl= bn=
+         * mapdata=), globals (herostat= missgate= kindbyte= pick=
+         * range2= mapid= mtype= spmode= leader=). Salida: DMG/STATUS/
+         * DEAD/EVENT/SFX/EFFECT/GAMESTATUS/SEARCHTGT por hook + dump
+         * U <i> hp max st a0 b8 be barrier. */
+        static unsigned char skh_t9[0x400];
+        static unsigned char skh_combo[0x200];
+        static unsigned char skh_skilluse[0x62 * 0x1a];
+        static unsigned char skh_bidx[8];
+        static unsigned char skh_my[98], skh_adl[98];
+        static unsigned char skh_st[98 * 0x1a];
+        static unsigned char skh_ad[0x3f * 0xe];
+        static unsigned char skh_pd[0x23 * 5];
+        static unsigned char skh_bt[6 * 10], skh_lv[16], skh_sl[48];
+        static unsigned char skh_bn[48];
+        static unsigned char skh_mapdata[0x400];
+        static unsigned char skh_kindbyte, skh_pick, skh_gate;
+        static short skh_mapid;
+        static int skh_maxdmg[64];
+        CombatEnv senv;
+        BladeEnv sbenv;
+        int skill, base, att_i = 1, tgt_i = 2;
+        const char *set_spec = NULL;
+        if (argc < 4) {
+            fprintf(stderr, "skhit necesita <skill> <base> [k=v ...]\n");
+            return 2;
+        }
+        skill = (int)strtol(argv[3], 0, 0);
+        base = argc > 4 ? (int)strtol(argv[4], 0, 0) : 0;
+        memset(skh_units, 0, sizeof skh_units);
+        memset(skh_t9, 0, sizeof skh_t9);
+        memset(skh_combo, 0, sizeof skh_combo);
+        memset(skh_skilluse, 0, sizeof skh_skilluse);
+        memset(skh_bidx, 0, sizeof skh_bidx);
+        memset(skh_my, 0, sizeof skh_my);
+        memset(skh_adl, 0, sizeof skh_adl);
+        memset(skh_st, 0, sizeof skh_st);
+        memset(skh_ad, 0, sizeof skh_ad);
+        memset(skh_pd, 0, sizeof skh_pd);
+        memset(skh_bt, 0, sizeof skh_bt);
+        memset(skh_lv, 0, sizeof skh_lv);
+        memset(skh_sl, 0, sizeof skh_sl);
+        memset(skh_bn, 0, sizeof skh_bn);
+        memset(skh_mapdata, 0, sizeof skh_mapdata);
+        skh_kindbyte = skh_pick = skh_gate = 0;
+        skh_mapid = 1;
+        memset(skh_maxdmg, 0, sizeof skh_maxdmg);
+        skhit_herostat = 0;
+        skhit_missgate = 0;
+        skhit_range2 = 0x3e04;
+        skhit_spmode = 0;
+        skhit_leader = 0;
+        for (int i = 0; i < 3; i++)
+            skh_units[i * 0x1e0] = (unsigned char)i;
+        for (int i = 5; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "a=", 2))
+                att_i = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "t=", 2))
+                tgt_i = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "seed=", 5))
+                attack_lcg_state = (unsigned)strtoul(a + 5, 0, 0);
+            else if (!strncmp(a, "set=", 4))
+                set_spec = a + 4;
+            else if (!strncmp(a, "herostat=", 9))
+                skhit_herostat = (short)strtol(a + 9, 0, 0);
+            else if (!strncmp(a, "missgate=", 9))
+                skhit_missgate = (int)strtol(a + 9, 0, 0);
+            else if (!strncmp(a, "kindbyte=", 9))
+                skh_kindbyte = (unsigned char)strtol(a + 9, 0, 0);
+            else if (!strncmp(a, "pick=", 5))
+                skh_pick = (unsigned char)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "range2=", 7))
+                skhit_range2 = (unsigned)strtoul(a + 7, 0, 0);
+            else if (!strncmp(a, "mapid=", 6))
+                skh_mapid = (short)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "mtype=", 6))
+                *(short *)(skh_mapdata + (unsigned)skh_mapid * 0x24) =
+                    (short)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "spmode=", 7))
+                skhit_spmode = (unsigned char)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "leader=", 7))
+                skhit_leader = (unsigned char)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "t9=", 3))
+                combo_parse_hex(a + 3, skh_t9, (int)sizeof skh_t9);
+            else if (!strncmp(a, "combo=", 6))
+                combo_parse_hex(a + 6, skh_combo, (int)sizeof skh_combo);
+            else if (!strncmp(a, "skilluse=", 9))
+                combo_parse_hex(a + 9, skh_skilluse,
+                                (int)sizeof skh_skilluse);
+            else if (!strncmp(a, "bidx=", 5))
+                combo_parse_hex(a + 5, skh_bidx, (int)sizeof skh_bidx);
+            else if (!strncmp(a, "my=", 3))
+                combo_parse_hex(a + 3, skh_my, (int)sizeof skh_my);
+            else if (!strncmp(a, "adl=", 4))
+                combo_parse_hex(a + 4, skh_adl, (int)sizeof skh_adl);
+            else if (!strncmp(a, "st=", 3))
+                combo_parse_hex(a + 3, skh_st, (int)sizeof skh_st);
+            else if (!strncmp(a, "ad=", 3))
+                combo_parse_hex(a + 3, skh_ad, (int)sizeof skh_ad);
+            else if (!strncmp(a, "pd=", 3))
+                combo_parse_hex(a + 3, skh_pd, (int)sizeof skh_pd);
+            else if (!strncmp(a, "bt=", 3))
+                combo_parse_hex(a + 3, skh_bt, (int)sizeof skh_bt);
+            else if (!strncmp(a, "lv=", 3))
+                combo_parse_hex(a + 3, skh_lv, (int)sizeof skh_lv);
+            else if (!strncmp(a, "sl=", 3))
+                combo_parse_hex(a + 3, skh_sl, (int)sizeof skh_sl);
+            else if (!strncmp(a, "bn=", 3))
+                combo_parse_hex(a + 3, skh_bn, (int)sizeof skh_bn);
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        if (set_spec)
+            attack_apply_set(skh_units, set_spec);
+
+        memset(&senv, 0, sizeof senv);
+        senv.leader_idx = skhit_leader;
+        senv.combo_unit = skh_combo;
+        senv.tbl9 = skh_t9;
+        senv.skill_use_tbl = skh_skilluse;
+        senv.buff_index_tbl = (const signed char *)skh_bidx;
+        senv.cur_map_id_ptr = (const unsigned char *)&skh_mapid;
+        senv.map_data_tbl = skh_mapdata;
+        senv.skill_party_stat = skhit_herostat;
+        senv.skill_miss_gate = skhit_missgate;
+        senv.dmg_kind_byte = &skh_kindbyte;
+        senv.max_dmg_tbl = skh_maxdmg;
+        senv.skill_pick_byte = &skh_pick;
+        senv.skill_gate_byte = &skh_gate;
+        senv.roster_units = skh_units;
+        senv.enemy_target_range2 = skhit_range2;
+        senv.stat_pair_mode = skhit_spmode;
+        senv.rand_less = attack_rng;
+        senv.set_damage_print = attack_print;
+        senv.put_event = attack_put_event;
+        senv.set_status = attack_set_status;
+        senv.set_game_status = skhit_game_status;
+        senv.get_reward = skhit_reward;
+        senv.play_sound = skhit_play;
+        senv.search_enemy_target = skhit_search_tgt;
+        senv.effect_total_frame = skhit_frame;
+        senv.create_effect_object = skhit_effect;
+
+        memset(&sbenv, 0, sizeof sbenv);
+        sbenv.blade_tbl = skh_bt;
+        sbenv.skill_type_tbl = skh_st;
+        sbenv.active_tbl = skh_ad;
+        sbenv.passive_tbl = skh_pd;
+        sbenv.slot_tbl = skh_sl;
+        sbenv.bonus_tbl = skh_bn;
+        sbenv.lvl_tbl = skh_lv;
+        sbenv.my_skill_lvl_tbl = skh_my;
+        sbenv.add_skill_lvl_tbl = skh_adl;
+
+        combat_skill_hit_unit(&senv, &sbenv, skh_units + att_i * 0x1e0,
+                              skill, base, skh_units + tgt_i * 0x1e0);
+        for (int i = 0; i < 3; i++) {
+            const unsigned char *u = skh_units + i * 0x1e0;
+            printf("U %d %d %d %d %d %d %d\n", i,
+                   *(const int *)(u + 0x1c), *(const int *)(u + 0x20),
+                   u[0x96], *(const unsigned short *)(u + 0xa0),
+                   *(const unsigned short *)(u + 0xb8),
+                   *(const short *)(u + 0xbe));
+        }
+        printf("BARR %d\n",
+               *(const int *)(skh_units + tgt_i * 0x1e0 + 0x24));
+        printf("PICK %d %d\n", skh_pick, skh_gate);
+        printf("MAXDMG %d %d %d %d\n", skh_maxdmg[0], skh_maxdmg[4],
+               skh_maxdmg[8], skh_maxdmg[12]);
+        return 0;
+    }
+    if (!strcmp(argv[2], "useskill")) {
+        /* useskill <skill> [k=v ...] - useSkill @0x67674 (ELF 0x57674,
+         * u45). Unidad cruda (record 0x1e0, set=), MP (mp=), tablas
+         * hex (skilluse= my= adl= st= ad=), globals (leader= pick=
+         * gatea= gateb=). Salida: RC <ret>, STATUS por hook,
+         * SKILLEFFECT (hook de makeSkillEffect, u46) y dump MP/U98/
+         * PICK/GATES. */
+        static unsigned char usk_units[2 * 0x1e0];
+        static unsigned char usk_skilluse[0x62 * 0x1a];
+        static unsigned char usk_my[98], usk_adl[98];
+        static unsigned char usk_st[98 * 0x1a];
+        static unsigned char usk_ad[0x3f * 0xe];
+        static unsigned char usk_pick, usk_gatea, usk_gateb;
+        SkillUseEnv uenv;
+        BladeEnv ubenv;
+        int skill, unit_i = 0;
+        const char *set_spec = NULL;
+        if (argc < 3) {
+            fprintf(stderr, "useskill necesita <skill>\n");
+            return 2;
+        }
+        skill = (int)strtol(argv[3], 0, 0);
+        memset(usk_units, 0, sizeof usk_units);
+        memset(usk_skilluse, 0, sizeof usk_skilluse);
+        memset(usk_my, 0, sizeof usk_my);
+        memset(usk_adl, 0, sizeof usk_adl);
+        memset(usk_st, 0, sizeof usk_st);
+        memset(usk_ad, 0, sizeof usk_ad);
+        usk_units[0] = 0;
+        usk_units[0x1e0] = 1;
+        usk_leader = 0;
+        usk_pick = usk_gatea = usk_gateb = 0;
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "a=", 2))
+                unit_i = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "set=", 4))
+                set_spec = a + 4;
+            else if (!strncmp(a, "leader=", 7))
+                usk_leader = (unsigned char)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "pick=", 5))
+                usk_pick = (unsigned char)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "gatea=", 6))
+                usk_gatea = (unsigned char)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "gateb=", 6))
+                usk_gateb = (unsigned char)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "skilluse=", 9))
+                combo_parse_hex(a + 9, usk_skilluse,
+                                (int)sizeof usk_skilluse);
+            else if (!strncmp(a, "my=", 3))
+                combo_parse_hex(a + 3, usk_my, (int)sizeof usk_my);
+            else if (!strncmp(a, "adl=", 4))
+                combo_parse_hex(a + 4, usk_adl, (int)sizeof usk_adl);
+            else if (!strncmp(a, "st=", 3))
+                combo_parse_hex(a + 3, usk_st, (int)sizeof usk_st);
+            else if (!strncmp(a, "ad=", 3))
+                combo_parse_hex(a + 3, usk_ad, (int)sizeof usk_ad);
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        if (set_spec)
+            attack_apply_set(usk_units, set_spec);
+
+        memset(&uenv, 0, sizeof uenv);
+        uenv.skill_use_tbl = usk_skilluse;
+        uenv.leader_idx = usk_leader;
+        uenv.pick_byte = &usk_pick;
+        uenv.gate_byte_a = &usk_gatea;
+        uenv.gate_byte_b = &usk_gateb;
+        uenv.set_status = usk_set_status;
+        uenv.make_skill_effect = usk_make_effect;
+
+        memset(&ubenv, 0, sizeof ubenv);
+        ubenv.skill_type_tbl = usk_st;
+        ubenv.active_tbl = usk_ad;
+        ubenv.my_skill_lvl_tbl = usk_my;
+        ubenv.add_skill_lvl_tbl = usk_adl;
+
+        int rc = skill_use(&uenv, &ubenv, usk_units + unit_i * 0x1e0,
+                           skill);
+        printf("RC %d\n", rc);
+        printf("MP %d\n", *(const int *)(usk_units + unit_i * 0x1e0 + 0x24));
+        printf("U98 %d\n",
+               (usk_units + unit_i * 0x1e0)[0x98]);
+        printf("PICK %d\n", usk_pick);
+        printf("GATES %d %d\n", usk_gatea, usk_gateb);
+        return 0;
+    }
+    if (!strcmp(argv[2], "skilleffect")) {
+        /* skilleffect <skill> [set=IDX:OFF:VAL[:2],...] [skd=HEX]
+         * [mo=HEX] [mv=HEX] [t12=HEX] [bdt=HEX] [busy=N] [cnt=N] -
+         * makeSkillEffect @0x66cd0 (ELF 0x56cd0, u46). El skill va en
+         * u[0x98] (ldrsb) y el dir base en u[0x97]. Pool de 50 records
+         * de 0x5c. Los globals van mapeados en sus direcciones
+         * originales (flag 0x1e8a37, contador 0x1e8a38, array
+         * 0x1e8a3c, pool 0x1e8b04): con contador >= 50 el array
+         * desborda sobre pool[0] y el valor escrito es el puntero del
+         * record, que en el binario es fijo y positivo. Salida: SFX
+         * por hook, CNT <contador> y REC <i> <hex 4..0x5b> por record
+         * con dword 0 >= 0. */
+        unsigned char *ske_glob = mmap((void *)0x1e8000, 0x2000,
+                                       PROT_READ | PROT_WRITE,
+                                       MAP_PRIVATE | MAP_ANONYMOUS |
+                                       MAP_FIXED_NOREPLACE, -1, 0);
+        unsigned char *ske_flag;
+        if (ske_glob == MAP_FAILED) {
+            fprintf(stderr, "skilleffect: mmap 0x1e8000 fallo\n");
+            return 2;
+        }
+        memset(ske_glob, 0, 0x2000);
+        ske_flag = ske_glob + 0xa37;
+        static unsigned char ske_unit[0x1e0];
+        static unsigned char ske_skd[0x62 * 0x1a];
+        static unsigned char ske_mo[4 * 8];
+        static unsigned char ske_mv[0x1a * 5];
+        static unsigned char ske_t12[0x62 * 0x12];
+        static unsigned char ske_bdt[32];
+        static SkillObjEnv ske_sobj_mem;
+        SkillFxEnv fenv;
+        int skill, busy = 0, cnt = 0;
+        int mo_given = 0, mv_given = 0, t12_given = 0, bdt_given = 0;
+        const char *set_spec = NULL;
+        if (argc < 3) {
+            fprintf(stderr, "skilleffect necesita <skill>\n");
+            return 2;
+        }
+        skill = (int)strtol(argv[3], 0, 0);
+        memset(ske_unit, 0, sizeof ske_unit);
+        memset(ske_skd, 0, sizeof ske_skd);
+        memset(ske_mo, 0, sizeof ske_mo);
+        memset(ske_mv, 0, sizeof ske_mv);
+        memset(ske_t12, 0, sizeof ske_t12);
+        memset(ske_bdt, 0, sizeof ske_bdt);
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "set=", 4))
+                set_spec = a + 4;
+            else if (!strncmp(a, "skd=", 4))
+                combo_parse_hex(a + 4, ske_skd, (int)sizeof ske_skd);
+            else if (!strncmp(a, "mo=", 3)) {
+                combo_parse_hex(a + 3, ske_mo, (int)sizeof ske_mo);
+                mo_given = 1;
+            } else if (!strncmp(a, "mv=", 3)) {
+                combo_parse_hex(a + 3, ske_mv, (int)sizeof ske_mv);
+                mv_given = 1;
+            } else if (!strncmp(a, "t12=", 4)) {
+                combo_parse_hex(a + 4, ske_t12, (int)sizeof ske_t12);
+                t12_given = 1;
+            } else if (!strncmp(a, "bdt=", 4)) {
+                combo_parse_hex(a + 4, ske_bdt, (int)sizeof ske_bdt);
+                bdt_given = 1;
+            }
+            else if (!strncmp(a, "busy=", 5))
+                busy = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "cnt=", 4))
+                cnt = (int)strtol(a + 4, 0, 0);
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        if (set_spec)
+            attack_apply_set(ske_unit, set_spec);
+
+        memset(&ske_sobj_mem, 0, sizeof ske_sobj_mem);
+        for (int i = 0; i < SKILL_OBJECT_SLOTS; i++)
+            *(int *)(ske_glob + 0xb04 + (size_t)i * SKILL_OBJECT_STRIDE) = -1;
+        for (int i = 0; i < busy && i < SKILL_OBJECT_SLOTS; i++)
+            *(int *)(ske_glob + 0xb04 + (size_t)i * SKILL_OBJECT_STRIDE) = i;
+        *(int *)(ske_glob + 0xa38) = cnt;
+        ske_sobj_mem.pool = ske_glob + 0xb04;
+        ske_sobj_mem.counts = (unsigned int *)(ske_glob + 0xa3c);
+        ske_sobj_mem.active_count = (int *)(ske_glob + 0xa38);
+        ske_sobj_mem.flag_byte = ske_flag;
+        ske_unit[0x98] = (unsigned char)skill;
+
+        memset(&fenv, 0, sizeof fenv);
+        fenv.sobj = &ske_sobj_mem;
+        fenv.skill_data = ske_skd;
+        if (mo_given) fenv.multiobj_tbl = ske_mo;
+        if (mv_given) fenv.moving_tbl = ske_mv;
+        if (t12_given) fenv.tbl0x12 = ske_t12;
+        if (bdt_given) fenv.boom_dir_tbl = ske_bdt;
+        fenv.play = skef_play;
+        skill_make_effect(&fenv, ske_unit);
+        printf("CNT %d\n", *ske_sobj_mem.active_count);
+        for (int i = 0; i < SKILL_OBJECT_SLOTS; i++) {
+            unsigned char *rec =
+                ske_glob + 0xb04 + (size_t)i * SKILL_OBJECT_STRIDE;
+            if (*(int *)rec >= 0) {
+                printf("REC %d ", i);
+                for (int j = 4; j < SKILL_OBJECT_STRIDE; j++)
+                    printf("%02x", rec[j]);
+                printf("\n");
+            }
+        }
+        return 0;
+    }
+    if (!strcmp(argv[2], "skmove")) {
+        /* skmove <op> [flags] - movers de objetos de skill (u47):
+         * base/sp/rh/boom/met = updateBaseMovingPos @0x66d80,
+         * updateStraightPauseMovingPos @0x66ddc,
+         * updateRighthandRotationMovingPos @0x66e34,
+         * updateBoomerangPos @0x66eb4, updateMeteorPos @0x67170;
+         * sin/cos = mathSin/mathCos @0x6bc68/0x6bc40; geteo/freeeo =
+         * get/freeEffectObjectUsingIndex @0x66bcc/0x66b68; del =
+         * deleteMovingEffectObject @0x67074. Record de 0x5c con
+         * defaults 0 salvo [0x2c]=0x64, [0x34]=-1. Tablas: bdt=HEX
+         * (pares s8, con 16 B de margen previo con los bytes reales
+         * 0x7d8b0..f del binario para indices negativos), cos=/sin=
+         * HEX (360 s16), rh=HEX (23 s8), del=HEX (21 s8), eo=HEX
+         * (4 records de 0x2c con dword 8 = -1 por defecto). Flags:
+         * skill=/dir=/cnt=/lim=/x10=/y14=/x18=/y1c=/p20=/p24=/idx=/
+         * speed=/delay=/a=N y set=OFF:VAL[:2],... sobre el record. */
+        static unsigned char skm_bdt[16 + 32];
+        static unsigned char skm_cos[720], skm_sin[720];
+        static unsigned char skm_rh[23], skm_del[21];
+        static unsigned char skm_eo[4 * 0x2c];
+        /* u48 (movers con pool): 3 unidades de 0x1e0 (u[0] = i),
+         * listas 4 B (nuestras +0, enemigas +0xa0), board 0x5600 con
+         * w/h = 20 en 0x5155/0x5156 y ocupantes 0xff en
+         * x*0x33 + y + 0x472c para x,y < 20. */
+        static unsigned char skm_units[3 * 0x1e0];
+        static unsigned char skm_ucounts[2];
+        static unsigned int skm_uindex[0x50];
+        static unsigned char skm_board[0x5600];
+        /* u49 (dispatcher updateSkill): tablas reales del binario en
+         * HEX: mvh= 0xdd00c (26 filas de 5 B), t12h= 0xd9a66 (filas
+         * de 0x12), skdh= 0xe339e (filas de 0x1a). */
+        static unsigned char skm_mvh[0x100];
+        static unsigned char skm_t12h[0x62 * 0x12];
+        static unsigned char skm_skdh[0x62 * 0x1a];
+        int mvh_given = 0, t12h_given = 0, skdh_given = 0;
+        static int skm_range, skm_range2, skm_leader, skm_repeat;
+        UnitPoolEnv skm_uenv;
+        static const unsigned char skm_bdt_pre[16] = {
+            4, 3, -8, -8, -13, -3, 13, 3, 4, 12, -4, -11, 8, -9, -8, 9
+        };
+        static const struct { const char *op; unsigned char *tbl;
+            int len; } skm_tabs[] = {
+            { "bdt=", skm_bdt + 16, 32 },
+            { "cos=", skm_cos, 720 }, { "sin=", skm_sin, 720 },
+            { "rh=", skm_rh, 23 }, { "del=", skm_del, 21 },
+            { "eo=", skm_eo, (int)sizeof skm_eo },
+        };
+        static const char *skm_ops[] = { "base", "sp", "rh", "boom",
+            "met", "sin", "cos", "geteo", "freeeo", "del", "mvenemy",
+            "uforward", "chase", "randrot", "golem", "shuriken",
+            "updskill" };
+        unsigned char skm_rec[0x5c];
+        SkillFxEnv fenv;
+        const char *op;
+        const char *set_spec = NULL;
+        int oi, speed = 0, delay = 0, arg = 0, k;
+        if (argc < 4) {
+            fprintf(stderr, "skmove necesita <op>\n");
+            return 2;
+        }
+        op = argv[3];
+        for (oi = 0; oi < (int)(sizeof skm_ops / sizeof skm_ops[0]); oi++)
+            if (!strcmp(op, skm_ops[oi]))
+                break;
+        if (oi == (int)(sizeof skm_ops / sizeof skm_ops[0])) {
+            fprintf(stderr, "skmove: op desconocida '%s'\n", op);
+            return 2;
+        }
+        memset(skm_rec, 0, sizeof skm_rec);
+        memset(skm_bdt, 0, sizeof skm_bdt);
+        memset(skm_cos, 0, sizeof skm_cos);
+        memset(skm_sin, 0, sizeof skm_sin);
+        memset(skm_rh, 0, sizeof skm_rh);
+        memset(skm_del, 0, sizeof skm_del);
+        memset(skm_eo, 0, sizeof skm_eo);
+        memset(skm_mvh, 0, sizeof skm_mvh);
+        memset(skm_t12h, 0, sizeof skm_t12h);
+        memset(skm_skdh, 0, sizeof skm_skdh);
+        memcpy(skm_bdt, skm_bdt_pre, sizeof skm_bdt_pre);
+        *(int *)(skm_rec + 0x2c) = 0x64;
+        *(int *)(skm_rec + 0x34) = -1;
+        for (int i = 0; i < 4; i++)
+            *(int *)(skm_eo + i * 0x2c + 8) = -1;
+        for (int i = 0; i < 3; i++)
+            skm_units[i * 0x1e0] = (unsigned char)i;
+        memset(skm_ucounts, 0, sizeof skm_ucounts);
+        memset(skm_uindex, 0, sizeof skm_uindex);
+        memset(skm_board, 0, sizeof skm_board);
+        skm_board[0x5155] = 20;
+        skm_board[0x5156] = 20;
+        for (int x = 0; x < 20; x++)
+            for (int y = 0; y < 20; y++)
+                skm_board[x * 0x33 + y + 0x472c] = 0xff;
+        skm_range = 0;
+        skm_range2 = 0;
+        skm_leader = 0;
+        skm_repeat = 1;
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            int hit = 0;
+            for (k = 0; k < (int)(sizeof skm_tabs / sizeof skm_tabs[0]);
+                 k++) {
+                size_t fl = strlen(skm_tabs[k].op);
+                if (!strncmp(a, skm_tabs[k].op, fl)) {
+                    combo_parse_hex(a + fl, skm_tabs[k].tbl,
+                                    skm_tabs[k].len);
+                    hit = 1;
+                    break;
+                }
+            }
+            if (hit)
+                continue;
+            if (!strncmp(a, "mvh=", 4)) {
+                combo_parse_hex(a + 4, skm_mvh, (int)sizeof skm_mvh);
+                mvh_given = 1;
+                continue;
+            }
+            if (!strncmp(a, "t12h=", 5)) {
+                combo_parse_hex(a + 5, skm_t12h, (int)sizeof skm_t12h);
+                t12h_given = 1;
+                continue;
+            }
+            if (!strncmp(a, "skdh=", 5)) {
+                combo_parse_hex(a + 5, skm_skdh, (int)sizeof skm_skdh);
+                skdh_given = 1;
+                continue;
+            }
+            if (!strncmp(a, "set=", 4)) {
+                set_spec = a + 4;
+                continue;
+            }
+            if (!strncmp(a, "uw=", 3)) {
+                /* uw=IDX:OFF:VAL[:W] sobre la unidad IDX del pool. */
+                char *e;
+                long ui = strtol(a + 3, &e, 0);
+                long off = (*e == ':') ? strtol(e + 1, &e, 0) : 0;
+                long val = (*e == ':') ? strtol(e + 1, &e, 0) : 0;
+                int wide = (*e == ':') ? (int)strtol(e + 1, &e, 0) : 1;
+                unsigned char *u = skm_units + ui * 0x1e0 + off;
+                if (wide == 4)
+                    *(unsigned int *)u = (unsigned int)val;
+                else if (wide == 2)
+                    *(unsigned short *)u = (unsigned short)val;
+                else
+                    *u = (unsigned char)val;
+                continue;
+            }
+            if (!strncmp(a, "occ=", 4)) {
+                char *e;
+                long x = strtol(a + 4, &e, 0);
+                long y = (*e == ':') ? strtol(e + 1, &e, 0) : 0;
+                long v = (*e == ':') ? strtol(e + 1, 0, 0) : 0;
+                skm_board[x * 0x33 + y + 0x472c] = (unsigned char)v;
+                continue;
+            }
+            if (!strncmp(a, "flg=", 4)) {
+                char *e;
+                long x = strtol(a + 4, &e, 0);
+                long y = (*e == ':') ? strtol(e + 1, &e, 0) : 0;
+                long v = (*e == ':') ? strtol(e + 1, 0, 0) : 0;
+                skm_board[x * 0x33 + y + 0xd] = (unsigned char)v;
+                continue;
+            }
+            if (!strncmp(a, "ucnt=", 5)) {
+                char *e;
+                long t = strtol(a + 5, &e, 0);
+                long n = (*e == ':') ? strtol(e + 1, 0, 0) : 0;
+                skm_ucounts[t] = (unsigned char)n;
+                continue;
+            }
+            if (!strncmp(a, "ulst=", 5)) {
+                char *e;
+                long t = strtol(a + 5, &e, 0);
+                int m = 0;
+                while (*e == ':') {
+                    long v = strtol(e + 1, &e, 0);
+                    if (t == 0 || t == 1) {
+                        if (m < 0x28)
+                            skm_uindex[t * 0x28 + m] = (unsigned int)v;
+                    } else if (m < 0x50)
+                        skm_uindex[m] = (unsigned int)v;
+                    m++;
+                }
+                continue;
+            }
+            if (!strncmp(a, "rng2=", 5)) {
+                skm_range2 = (int)strtol(a + 5, 0, 0);
+                continue;
+            }
+            if (!strncmp(a, "rng=", 4)) {
+                skm_range = (int)strtol(a + 4, 0, 0);
+                continue;
+            }
+            if (!strncmp(a, "ldr=", 4)) {
+                skm_leader = (int)strtol(a + 4, 0, 0);
+                continue;
+            }
+            if (!strncmp(a, "n=", 2)) {
+                skm_repeat = (int)strtol(a + 2, 0, 0);
+                if (skm_repeat < 1)
+                    skm_repeat = 1;
+                continue;
+            }
+            if (!strncmp(a, "seed=", 5)) {
+                skm48_lcg = (int)strtol(a + 5, 0, 0);
+                continue;
+            }
+            {
+                static const char *sflags[] = {
+                    "skill=", "dir=", "cnt=", "lim=", "x10=", "y14=",
+                    "x18=", "y1c=", "p20=", "p24=", "idx=", "speed=",
+                    "delay=", "a=", "unit="
+                };
+                static const int soffs[] = { 4, -0xc, 0x28, 0x2c, 0x10,
+                    0x14, 0x18, 0x1c, 0x20, 0x24, 0x34, 0, 0, 0, 8 };
+                int sv, matched = 0;
+                for (k = 0; k < (int)(sizeof sflags / sizeof sflags[0]);
+                     k++) {
+                    size_t fl = strlen(sflags[k]);
+                    if (!strncmp(a, sflags[k], fl)) {
+                        sv = (int)strtol(a + fl, 0, 0);
+                        matched = 1;
+                        break;
+                    }
+                }
+                if (!matched) {
+                    fprintf(stderr, "flag desconocida '%s'\n", a);
+                    return 2;
+                }
+                if (k <= 10 || k == 14) {
+                    if (k == 1)
+                        skm_rec[0xc] = (unsigned char)sv;
+                    else
+                        *(int *)(skm_rec + soffs[k]) = sv;
+                } else if (k == 11) {
+                    speed = sv;
+                } else if (k == 12) {
+                    delay = sv;
+                } else {
+                    arg = sv;
+                }
+            }
+        }
+        if (set_spec) {
+            char buf[512];
+            snprintf(buf, sizeof buf, "%s", set_spec);
+            for (char *tok = strtok(buf, ","); tok;
+                 tok = strtok(NULL, ",")) {
+                char *e;
+                long off = strtol(tok, &e, 0);
+                long val = 0;
+                int wide = 1;
+                if (*e == ':')
+                    val = strtol(e + 1, &e, 0);
+                if (*e == ':')
+                    wide = (int)strtol(e + 1, &e, 0);
+                if (off >= 0 && off < (long)sizeof skm_rec) {
+                    if (wide == 4)
+                        *(unsigned int *)(skm_rec + off) =
+                            (unsigned int)val;
+                    else if (wide == 2)
+                        *(unsigned short *)(skm_rec + off) =
+                            (unsigned short)val;
+                    else
+                        skm_rec[off] = (unsigned char)val;
+                }
+            }
+        }
+        memset(&fenv, 0, sizeof fenv);
+        fenv.boom_dir_tbl = skm_bdt + 16;
+        fenv.cos_tbl = skm_cos;
+        fenv.sin_tbl = skm_sin;
+        fenv.rh_delay_tbl = skm_rh;
+        fenv.del_delay_tbl = skm_del;
+        fenv.effect_objs = skm_eo;
+        if (oi >= 10) {
+            memset(&skm_uenv, 0, sizeof skm_uenv);
+            skm_uenv.units = skm_units;
+            skm_uenv.unit_counts = skm_ucounts;
+            skm_uenv.unit_index = (unsigned char *)skm_uindex;
+            skm_uenv.field_map = skm_board;
+            fenv.pool = &skm_uenv;
+            fenv.leader_idx = (unsigned char)skm_leader;
+            fenv.range_ptr = &skm_range;
+            fenv.range2_ptr = &skm_range2;
+            fenv.get_random = skm48_get_random;
+        }
+        if (oi == 16) {
+            /* Tablas reales del binario: MOVING_SKILL_DATA 0xdd00c,
+             * tbl0x12 = SKILL_DESC_TABLE 0xd9a66 (filas de 0x12: dur
+             * s16 @0, delay s16 @+2, arg u16 @+4) y SKILL_DATA
+             * 0xe339e. Los flags mvh=/t12h=/skdh= permiten
+             * sobreescribirlas con HEX (el espejo Python lee el ELF
+             * o el mismo HEX). */
+            fenv.moving_tbl = mvh_given ? skm_mvh : MOVING_SKILL_DATA;
+            fenv.tbl0x12 = t12h_given ? skm_t12h : SKILL_DESC_TABLE;
+            fenv.skill_data = skdh_given ? skm_skdh : SKILL_DATA;
+            fenv.create_skill_effect = skm49_cse;
+            fenv.play = skm49_play;
+            fenv.set_skill_buff = skm49_sbuff;
+            fenv.attack_enemy = skm49_atk;
+        }
+        for (int rep = 0; rep < skm_repeat; rep++) {
+        switch (oi) {
+        case 0: skill_update_base_moving_pos(&fenv, skm_rec, speed);
+            break;
+        case 1:
+            skill_update_straight_pause_moving_pos(&fenv, skm_rec,
+                                                   delay, speed);
+            break;
+        case 2:
+            skill_update_righthand_rotation_moving_pos(&fenv, skm_rec,
+                                                       delay, speed);
+            break;
+        case 3: skill_update_boomerang_pos(&fenv, skm_rec); break;
+        case 4:
+            skill_update_meteor_pos(&fenv, skm_rec, delay, speed);
+            break;
+        case 5: printf("VAL %d\n", skill_math_sin(&fenv, arg)); break;
+        case 6: printf("VAL %d\n", skill_math_cos(&fenv, arg)); break;
+        case 7: {
+            const unsigned char *eo =
+                skill_get_effect_object(&fenv, arg);
+            printf("EO8 %d\n", eo ? *(const int *)(eo + 8) : -0x400);
+            break;
+        }
+        case 8: skill_free_effect_object(&fenv, arg); break;
+        case 9:
+            skill_delete_moving_effect_object(&fenv, skm_rec);
+            break;
+        case 10:
+            skill_update_moving_to_enemy_pos(&fenv, skm_rec, delay);
+            break;
+        case 11:
+            skill_update_unit_moving_forward(&fenv, skm_rec, speed);
+            break;
+        case 12:
+            skill_update_chase_enemy_pos(&fenv, skm_rec, speed);
+            break;
+        case 13:
+            skill_update_random_rotation_moving_pos(&fenv, skm_rec,
+                                                    delay, speed);
+            break;
+        case 14:
+            skill_update_golem_canon_pos(&fenv, skm_rec, delay);
+            break;
+        case 15:
+            skill_update_shuriken_attak_pos(&fenv, skm_rec, delay,
+                                            speed);
+            break;
+        case 16:
+            skill_update_skill(&fenv, skm_rec);
+            break;
+        }
+        if (oi >= 10 && rep + 1 < skm_repeat)
+            *(int *)(skm_rec + 0x28) += 1;
+        }
+        if (oi < 5 || oi >= 8) {
+            printf("R dir=%d p10=%d p14=%d p18=%d p1c=%d p20=%d p24=%d "
+                   "p28=%d p2c=%d p34=%d\n",
+                   skm_rec[0xc], *(int *)(skm_rec + 0x10),
+                   *(int *)(skm_rec + 0x14), *(int *)(skm_rec + 0x18),
+                   *(int *)(skm_rec + 0x1c), *(int *)(skm_rec + 0x20),
+                   *(int *)(skm_rec + 0x24), *(int *)(skm_rec + 0x28),
+                   *(int *)(skm_rec + 0x2c), *(int *)(skm_rec + 0x34));
+            for (int i = 0; i < 4; i++)
+                printf("EO %d w8=%d w24=%d\n", i,
+                       *(int *)(skm_eo + i * 0x2c + 8),
+                       *(int *)(skm_eo + i * 0x2c + 0x24));
+            if (oi == 16)
+                for (int i = 0; i < 4; i++)
+                    printf("EOS %d c=%d x10=%d x1c=%d x20=%d\n", i,
+                           *(int *)(skm_eo + i * 0x2c + 0xc),
+                           *(int *)(skm_eo + i * 0x2c + 0x10),
+                           *(int *)(skm_eo + i * 0x2c + 0x1c),
+                           *(int *)(skm_eo + i * 0x2c + 0x20));
+            if (oi >= 10)
+                for (int i = 0; i < 3; i++)
+                    printf("U %d p92=%d p94=%d\n", i,
+                           *(short *)(skm_units + i * 0x1e0 + 0x92),
+                           *(short *)(skm_units + i * 0x1e0 + 0x94));
+        }
+        return 0;
+    }
     if (!strcmp(argv[2], "melee")) {
         /* melee <mapId> [att=X:Y] [tgt=X:Y] [mid=N] [n=TICKS] [hp=N]
-         * [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1]
+         * [seed=S] [set=IDX:OFF:VAL[:2],...] [find=0|1|2 src=N]
          * [direct=ATT:TGT[:N]] [hit=N] [kill=N] — normalHitUnit @0x61634
          * end-to-end (nucleo melee M2a). Unidades: pool 0 = heroe lider
          * (charIdx 0, tile 10,10), pool 1 = atacante party (charIdx 6,
@@ -1904,7 +3975,7 @@ int main(int argc, char **argv)
         int att_x = 12, att_y = 10, tgt_x = 14, tgt_y = 10;
         int mid = 188, ticks = 1, hp_ov = -1, find = -1;
         int direct_att = -1, direct_tgt = -1, direct_n = 0;
-        int hits = 0, kills = 0;
+        int hits = 0, kills = 0, src = 1;
         const char *set_spec = NULL;
         for (int i = 4; i < argc; i++) {
             const char *a = argv[i];
@@ -1924,6 +3995,8 @@ int main(int argc, char **argv)
                 set_spec = a + 4;
             else if (!strncmp(a, "find=", 5))
                 find = atoi(a + 5);
+            else if (!strncmp(a, "src=", 4))
+                src = atoi(a + 4);
             else if (!strncmp(a, "direct=", 7)) {
                 char *e;
                 direct_att = (int)strtol(a + 7, &e, 0);
@@ -2031,8 +4104,15 @@ int main(int argc, char **argv)
         if (set_spec)
             attack_apply_set(atk_units, set_spec);
 
-        if (find >= 0) {
-            unsigned char *found = NULL;
+        unsigned char *found = NULL;
+        if (find == 2) {
+            /* searchCloseTarget @0x5bb3c: src= 0 lider, 1 atacante, 2 enemigo. */
+            const unsigned char *sunit =
+                src == 0 ? uh : (src == 2 ? tgt : att);
+            found = combat_search_close_target(&cenv, sunit);
+            printf("FOUND %d\n", found ? found[0] : -1);
+            ticks = 0;
+        } else if (find >= 0) {
             if (find == 0) {
                 int x = *(const short *)(att + 0x92);
                 int y = *(const short *)(att + 0x94);
@@ -2126,6 +4206,9 @@ int main(int argc, char **argv)
         static unsigned char cb_hero_tbl[8], cb_act_tbl[0x400];
         static unsigned char cb_dir_tbl[0x20];
         static unsigned char cb_hit_tbl[0x400];
+        static unsigned char cb_cae_a[0x19 * 0x29], cb_cae_c[0x19 * 0x29];
+        static unsigned char cb_cae_b[0x19 * 0x52];
+        static unsigned char cb_t12[0x40 * 0x12];
         static unsigned char cb_area0[0x200], cb_area1[0x200];
         static unsigned char cb_area2[0x200], cb_area3[0x200];
         static unsigned char cb_area4[0x200];
@@ -2146,6 +4229,48 @@ int main(int argc, char **argv)
         int ticks = 1, mv_dir = 0, mv_step = 0, mv_dx = 0, mv_dy = 0;
         int chk_tx = 0, chk_ty = 0, chk_idx = 0, chk_flag5 = 0;
         int chk_occ = 0;
+        int area_x = 0, area_y = 0, area_w = 0, area_h = 0;
+        int area_fly = 0, area_skill = -1;
+        int area_uidx = 0, area_dir = 0;
+        int e_dx = 0, e_dy = 0, e_mode = 0, e_x = 0, e_y = 0, e_dir = 0;
+        int e_pw = 0, e_ph = 0, e_chase = 0;
+        int cae_row = 0, cae_match = 0;
+        int rds_count = 0, rds_pos = 0, rds_buflen = 0;
+        unsigned char cb_rds_buf[32];
+        int g_cap = 0;
+        unsigned char cb_gadl_buf[32];
+        int csize = 0, cscale = 0;
+        int sdir = 0;
+        int i_max = 0, i_id = 0;
+        static unsigned char cb_icpi_buf[0x6a * 8];
+        static int cb_rmm_money;
+        int iws_id = 0;
+        int g_idx = 0, g_flag = 0;
+        int ipu_idx = 0;
+        int rmm_mon = 0, rmm_amt = 0, rmm_flg = 0;
+        int ui_x = 0, ui_y = 0, ui_w = 0, ui_h = 0;
+        int ub_x = 0, ub_w = 0, ub_h = 0, ub_a5 = 0, ub_a6 = 0;
+        int pt_lo = 0, pt_hi = 0, pt0_lo = 0, pt0_hi = 0;
+        int gsa_val = 0, gsct_val = 0;
+        int ni_val = 0, nlc_val = 0;
+        int stp_val = 0;
+        const char *slt_val = "";
+        int slg_val = 0, ssel_val = 0;
+        int sdiy_val = 0, sdiy2_val = 0;
+        int gisi_val = 0, sbidx_val = 0;
+        static Shop cb_gisi_shop;
+        static int cb_sbidx_g;
+        static int cb_ni_g, cb_nlc_g;
+        static int cb_logo_g, cb_sel_g;
+        static int cb_sdiy_g, cb_sdiy2_g;
+        static int32_t cb_ppt_rec[2];
+        static InGameMenu cb_sbm_menu;
+        int ukind = 0, uskill = 0, suk_set = 0;
+        static unsigned char cb_sutbl[0x62 * 0x1a];
+        int e_range = 0, eua_len = 0;
+        short cb_eumapid = 0;
+        unsigned char cb_eumap[0x30];
+        int cb_eai_boss = -1;
         memset(cb_board, 0, sizeof cb_board);
         memset(cb_units, 0, sizeof cb_units);
         memset(cb_counts, 0, sizeof cb_counts);
@@ -2158,6 +4283,10 @@ int main(int argc, char **argv)
         memset(cb_act_tbl, 0, sizeof cb_act_tbl);
         memset(cb_dir_tbl, 0, sizeof cb_dir_tbl);
         memset(cb_hit_tbl, 0, sizeof cb_hit_tbl);
+        memset(cb_cae_a, 0, sizeof cb_cae_a);
+        memset(cb_cae_b, 0, sizeof cb_cae_b);
+        memset(cb_cae_c, 0, sizeof cb_cae_c);
+        memset(cb_t12, 0, sizeof cb_t12);
         memset(cb_area0, 0, sizeof cb_area0);
         memset(cb_area1, 0, sizeof cb_area1);
         memset(cb_area2, 0, sizeof cb_area2);
@@ -2201,18 +4330,20 @@ int main(int argc, char **argv)
         cenv.combo_hero_tbl = cb_hero_tbl;
         cenv.combo_action_tbl = cb_act_tbl;
         cenv.combo_hit_tbl = cb_hit_tbl;
+        cenv.attack_effect_tbl = cb_cae_a;
+        cenv.attack_effect_id_tbl = cb_cae_b;
+        cenv.attack_effect_kind_tbl = cb_cae_c;
+        cenv.skill_tbl0x12 = cb_t12;
+        cenv.create_effect_object = combo_cli_ceo;
         cenv.combo_area_tbl[0] = cb_area0;
         cenv.combo_area_tbl[1] = cb_area1;
         cenv.combo_area_tbl[2] = cb_area2;
         cenv.combo_area_tbl[3] = cb_area3;
         cenv.combo_area_tbl[4] = cb_area4;
         cenv.dir_tbl = cb_dir_tbl;
-        cenv.create_attack_effect = combo_cli_effect;
         cenv.set_shake = combo_cli_shake;
         cenv.fly_to_the_moon = combo_cli_fly;
         cenv.shoot_grenade = combo_cli_grenade;
-        cenv.attack_enemy_in_rect = combo_cli_rect;
-        cenv.attack_enemy_in_circle = combo_cli_circle;
         cenv.play_sound = combo_cli_sound;
         cenv.col_map_base = cb_board;
         cenv.char_data = CHAR_DATA;
@@ -2239,6 +4370,170 @@ int main(int argc, char **argv)
                 combo_parse_hex(a + 7, cb_dir_tbl, (int)sizeof cb_dir_tbl);
             else if (!strncmp(a, "hit=", 4))
                 combo_parse_hex(a + 4, cb_hit_tbl, (int)sizeof cb_hit_tbl);
+            else if (!strncmp(a, "caeA=", 5))
+                combo_parse_hex(a + 5, cb_cae_a, (int)sizeof cb_cae_a);
+            else if (!strncmp(a, "caeB=", 5))
+                combo_parse_hex(a + 5, cb_cae_b, (int)sizeof cb_cae_b);
+            else if (!strncmp(a, "caeC=", 5))
+                combo_parse_hex(a + 5, cb_cae_c, (int)sizeof cb_cae_c);
+            else if (!strncmp(a, "t12=", 4))
+                combo_parse_hex(a + 4, cb_t12, (int)sizeof cb_t12);
+            else if (!strncmp(a, "auidx=", 6))
+                area_uidx = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "adir=", 5))
+                area_dir = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "edx=", 4))
+                e_dx = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "edy=", 4))
+                e_dy = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "emode=", 6))
+                e_mode = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "ex=", 3))
+                e_x = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "ey=", 3))
+                e_y = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "edir=", 5))
+                e_dir = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "epw=", 4))
+                e_pw = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "eph=", 4))
+                e_ph = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "echase=", 7))
+                e_chase = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "rcnt=", 5))
+                rds_count = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "rpos=", 5))
+                rds_pos = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "rbuf=", 5))
+                rds_buflen = combo_parse_hex(a + 5, cb_rds_buf,
+                                             (int)sizeof cb_rds_buf);
+            else if (!strncmp(a, "gcap=", 5))
+                g_cap = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "gbuf=", 5))
+                combo_parse_hex(a + 5, cb_gadl_buf,
+                                (int)sizeof cb_gadl_buf);
+            else if (!strncmp(a, "csize=", 6))
+                csize = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "cscale=", 7))
+                cscale = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "sdir=", 5))
+                sdir = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "iinv=", 5))
+                combo_parse_hex(a + 5, cb_icpi_buf,
+                                (int)sizeof cb_icpi_buf);
+            else if (!strncmp(a, "irec=", 5)) {
+                /* irec=<idx>:<hex> - escribe un record de 0x6a en el
+                 * slot idx del buffer icpi (hex pad con 0). */
+                const char *p = strchr(a + 5, ':');
+                if (p) {
+                    long ri = strtol(a + 5, 0, 0);
+                    if (ri >= 0 &&
+                        ri < (long)(sizeof cb_icpi_buf / 0x6a))
+                        combo_parse_hex(p + 1,
+                                        cb_icpi_buf + ri * 0x6a, 0x6a);
+                }
+            }
+            else if (!strncmp(a, "imax=", 5))
+                i_max = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "iid=", 4))
+                i_id = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "iwsid=", 6))
+                iws_id = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "gidx=", 5))
+                g_idx = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "gflag=", 6))
+                g_flag = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "gtab=", 5))
+                combo_parse_hex(a + 5, (unsigned char *)question_sort_tab,
+                                (int)sizeof question_sort_tab);
+            else if (!strncmp(a, "ipuidx=", 7))
+                ipu_idx = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "rmmmon=", 7))
+                rmm_mon = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "rmmamt=", 7))
+                rmm_amt = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "rmmflg=", 7))
+                rmm_flg = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "uix=", 4))
+                ui_x = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "uiy=", 4))
+                ui_y = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "uiw=", 4))
+                ui_w = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "uih=", 4))
+                ui_h = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "ubx=", 4))
+                ub_x = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "ubw=", 4))
+                ub_w = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "ubh=", 4))
+                ub_h = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "uba5=", 5))
+                ub_a5 = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "uba6=", 5))
+                ub_a6 = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "ptlo=", 5))
+                pt_lo = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "pthi=", 5))
+                pt_hi = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "pt0lo=", 6))
+                pt0_lo = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "pt0hi=", 6))
+                pt0_hi = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "gsaval=", 7))
+                gsa_val = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "gsctv=", 6))
+                gsct_val = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "nival=", 6))
+                ni_val = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "nlcv=", 5))
+                nlc_val = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "sltv=", 5))
+                slt_val = a + 5;
+            else if (!strncmp(a, "stpv=", 5))
+                stp_val = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "slgv=", 5))
+                slg_val = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "sselv=", 6))
+                ssel_val = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "sdiy2v=", 7))
+                sdiy2_val = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "sdiyv=", 6))
+                sdiy_val = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "gisiv=", 6))
+                gisi_val = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "sbidxv=", 7))
+                sbidx_val = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "ukind=", 6))
+                ukind = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "usk=", 4))
+                uskill = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "suk=", 4)) {
+                /* suk=<k0>,<k1>,... - kinds (short @+4) de skill_use_tbl
+                 * (0x62 filas de 0x1a); el resto de cada fila queda a 0. */
+                const char *p = a + 4;
+                for (int i = 0; i < 0x62 && *p; i++) {
+                    *(short *)(cb_sutbl + i * 0x1a + 4) =
+                        (short)strtol(p, (char **)&p, 0);
+                    if (*p == ',')
+                        p++;
+                }
+                suk_set = 1;
+            }
+            else if (!strncmp(a, "eurange=", 8))
+                e_range = (int)strtol(a + 8, 0, 0);
+            else if (!strncmp(a, "eualen=", 7))
+                eua_len = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "eumapid=", 8))
+                cb_eumapid = (short)strtol(a + 8, 0, 0);
+            else if (!strncmp(a, "eumap=", 6))
+                combo_parse_hex(a + 6, cb_eumap, (int)sizeof cb_eumap);
+            else if (!strncmp(a, "elcg=", 5))
+                skm48_lcg = (int)strtoul(a + 5, 0, 0);
+            else if (!strncmp(a, "crow=", 5))
+                cae_row = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "cmatch=", 7))
+                cae_match = (int)strtol(a + 7, 0, 0);
             else if (!strncmp(a, "area0=", 6))
                 combo_parse_hex(a + 6, cb_area0, (int)sizeof cb_area0);
             else if (!strncmp(a, "area1=", 6))
@@ -2340,6 +4635,52 @@ int main(int argc, char **argv)
                 chk_idx = (int)strtol(a + 4, 0, 0);
             else if (!strncmp(a, "flag5=", 6))
                 chk_flag5 = (int)strtol(a + 6, 0, 0);
+            else if (!strncmp(a, "gate=", 5))
+                cenv.attack_dir_gate = (unsigned char)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "uc=", 3))
+                sscanf(a + 3, "%hhu:%hhu", &cb_counts[0], &cb_counts[1]);
+            else if (!strncmp(a, "ui=", 3)) {
+                /* ui=<entry>:<poolidx> - entrada de unitIndex (0..0x27
+                 * nuestros, 0x28..0x4f enemigos); como skmove ui=. */
+                int ue = (int)strtol(a + 3, (char **)&a, 0);
+                int uv = 0;
+                if (*a == ':')
+                    uv = (int)strtol(a + 1, 0, 0);
+                if (ue >= 0 && ue < 0x50)
+                    *(unsigned int *)(cb_index + (size_t)ue * 4) =
+                        (unsigned)uv;
+            }
+            else if (!strncmp(a, "ax=", 3))
+                area_x = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "ay=", 3))
+                area_y = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "aw=", 3))
+                area_w = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "ah=", 3))
+                area_h = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "afly=", 5))
+                area_fly = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "askill=", 7))
+                area_skill = (int)strtol(a + 7, 0, 0);
+            else if (!strncmp(a, "u=", 2)) {
+                /* u=<idx>:<off>:<val>[:w] - escribe en el record 0x1e0
+                 * (byte, o word LE con w=2). */
+                int uu = (int)strtol(a + 2, (char **)&a, 0);
+                int uo = 0, uval = 0, uw = 1;
+                if (*a == ':')
+                    uo = (int)strtol(a + 1, (char **)&a, 0);
+                if (*a == ':')
+                    uval = (int)strtol(a + 1, (char **)&a, 0);
+                if (*a == ':')
+                    uw = (int)strtol(a + 1, 0, 0);
+                if (uu >= 0 && uu < 0x28 && uo >= 0 && uo < 0x1e0) {
+                    unsigned char *up = cb_units + (size_t)uu * 0x1e0;
+                    if (uw == 2)
+                        *(short *)(up + uo) = (short)uval;
+                    else
+                        up[uo] = (unsigned char)uval;
+                }
+            }
             else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
         }
 
@@ -2367,6 +4708,299 @@ int main(int argc, char **argv)
                                                 (unsigned char)chk_flag5));
         } else if (!strcmp(fn, "hitweapon")) {
             combat_hit_weapon_attack(&cenv);
+        } else if (!strcmp(fn, "swa")) {
+            /* swa: searchSwordUnitAttack @0x5bef0 (Fase 0, golden u56). */
+            combat_search_sword_unit_attack(&cenv, leader);
+        } else if (!strcmp(fn, "cae")) {
+            /* cae: createAttackEffect @0x32fec (Fase 0, golden u58). */
+            combat_create_attack_effect(&cenv, leader, cae_row, cae_match);
+        } else if (!strcmp(fn, "aer")) {
+            /* aer: attackEnemyInRect @0x632e0 (Fase 0, golden u57). */
+            combat_attack_enemy_in_rect(&cenv, NULL, leader, area_x,
+                                        area_y, area_w, area_h, area_fly,
+                                        area_skill);
+        } else if (!strcmp(fn, "aec")) {
+            /* aec: attackEnemyInCircle @0x631bc (Fase 0, golden u57). */
+            combat_attack_enemy_in_circle(&cenv, NULL, leader, area_x,
+                                          area_y, area_w, area_fly,
+                                          area_skill);
+        } else if (!strcmp(fn, "aeu")) {
+            /* aeu: attackEnemyUsingSkill @0x67418 (Fase 0, golden u60).
+             * req: +4 skill, +8 idx del pool, +0xc dir, +0x20 px, +0x24 py. */
+            unsigned char req[0x28];
+            memset(req, 0, sizeof req);
+            *(int *)(req + 4) = area_skill;
+            *(int *)(req + 8) = area_uidx;
+            req[0xc] = (unsigned char)area_dir;
+            *(int *)(req + 0x20) = area_x;
+            *(int *)(req + 0x24) = area_y;
+            combat_attack_enemy_using_skill(&cenv, NULL, req);
+        } else if (!strcmp(fn, "etd")) {
+            /* etd: getTargetDirection1 @0x70dd2 (golden u64). */
+            printf("ETD %d\n", enemyai_get_target_direction1(e_dx, e_dy));
+        } else if (!strcmp(fn, "esnt")) {
+            /* esnt: setNewTarget @0x6a870 (golden u64). */
+            enemyai_set_new_target(leader, e_mode, e_x, e_y, e_dir);
+            printf("SNT %d %d %d %d %d\n",
+                   *(const short *)(leader + 0xa0),
+                   *(const short *)(leader + 0xa2),
+                   *(const short *)(leader + 0xa4),
+                   leader[0x97], *(const short *)(leader + 0xb4));
+        } else if (!strcmp(fn, "ewall")) {
+            /* ewall: getWallDirection @0x69a74 (golden u64). */
+            EnemyAIEnv eenv;
+            memset(&eenv, 0, sizeof eenv);
+            eenv.pool = &cb_pool;
+            eenv.rand_less = skm48_get_random;
+            printf("EW %d\n", enemyai_get_wall_direction(&eenv, leader));
+        } else if (!strcmp(fn, "efm")) {
+            /* efm: setNewFreeMove @0x59370 (golden u64). */
+            EnemyAIEnv eenv;
+            memset(&eenv, 0, sizeof eenv);
+            eenv.pool = &cb_pool;
+            eenv.rand_less = skm48_get_random;
+            *(short *)(cb_board + 0x5158) = (short)e_pw;
+            *(short *)(cb_board + 0x515a) = (short)e_ph;
+            int efm_r = enemyai_set_new_free_move(&eenv, leader);
+            printf("EFM %d %d %d\n", efm_r,
+                   *(const short *)(leader + 0xa2),
+                   *(const short *)(leader + 0xa4));
+        } else if (!strcmp(fn, "mft")) {
+            /* mft: moveFieldUnitToTarget @0x6a2b4 (golden u70). El estado
+             * del lider (modo 0xa0, target 0xa2/0xa4, slide 0xb4..0xb7,
+             * dir 0x97, speed 0x83) llega via u=; el target de modo 1 es
+             * la unidad uw idx dado. */
+            EnemyAIEnv eenv;
+            memset(&eenv, 0, sizeof eenv);
+            eenv.pool = &cb_pool;
+            eenv.rand_less = skm48_get_random;
+            enemyai_move_field_unit_to_target(&eenv, leader, e_chase);
+            printf("MFT %d %d %d %d %d %d %d\n",
+                   *(const short *)(leader + 0x92),
+                   *(const short *)(leader + 0x94),
+                   leader[0x97],
+                   *(const short *)(leader + 0xb4),
+                   leader[0xb5], leader[0xb6], leader[0xb7]);
+        } else if (!strcmp(fn, "rdstr")) {
+            /* rdstr: readDataString @0x59c60 (golden u71). El buffer
+             * llega por rbuf= (hex), el cursor por rpos=; dst sintetico
+             * de 16 bytes prefijado 0xaa para ver los intactos. */
+            unsigned char dst[16];
+            memset(dst, 0xaa, sizeof dst);
+            (void)rds_buflen;
+            dialog_read_data_string(dst, rds_count, cb_rds_buf, &rds_pos);
+            printf("RDS ");
+            for (int i = 0; i < (int)sizeof dst; i++)
+                printf("%02x", dst[i]);
+            printf(" %d\n", rds_pos);
+        } else if (!strcmp(fn, "rce")) {
+            /* rce: resetCardEffect @0x576de (golden u72). Imprime status
+             * 0x96, frame 0xac (short), mode 0xc9, card 0xd4/0xd5 y
+             * 0xd6 (short) del lider. */
+            EnemyAIEnv eenv;
+            memset(&eenv, 0, sizeof eenv);
+            eenv.pool = &cb_pool;
+            eenv.rand_less = skm48_get_random;
+            eenv.set_status = cli_eai_set_status;
+            enemyai_reset_card_effect(&eenv, leader);
+            printf("RCE %d %d %d %d %d %d\n",
+                   leader[0x96],
+                   *(const short *)(leader + 0xac),
+                   leader[0xc9], leader[0xd4], leader[0xd5],
+                   *(const short *)(leader + 0xd6));
+        } else if (!strcmp(fn, "gadl")) {
+            /* gadl: getArrayDataLength @0x55d30 (golden u73). Buffer por
+             * gbuf= (hex) y tope gcap=. */
+            printf("GADL %d\n",
+                   paperdoll_array_data_length(cb_gadl_buf, g_cap));
+        } else if (!strcmp(fn, "eupd")) {
+            /* eupd: updateEnemyUnitCommon @0x64260 (golden u74). Estado del
+             * lider via u=/ac=/dir=/px=/py=/a6=; mapa por eumapid=/eumap=
+             * (short tipo en record 0x24); pixelW/H por epw=/eph=. */
+            EnemyAIEnv eenv;
+            memset(&eenv, 0, sizeof eenv);
+            eenv.pool = &cb_pool;
+            eenv.rand_less = skm48_get_random;
+            eenv.set_status = cli_eai_set_status;
+            eenv.set_damage_print = attack_print;
+            eenv.put_event = cli_eai_put_event;
+            eenv.reward = cli_eai_reward;
+            eenv.particle = cli_eai_particle;
+            eenv.delete_unit = cli_eai_delete_unit;
+            eenv.attack_act = cli_eai_attack_act;
+            eenv.attack_anim_len = cli_eai_anim_len;
+            eenv.cur_map_id = (const unsigned char *)&cb_eumapid;
+            eenv.map_data = cb_eumap;
+            eenv.search_range = (unsigned int)e_range;
+            eenv.boss_out = &cb_eai_boss;
+            *(short *)(cb_board + 0x5158) = (short)e_pw;
+            *(short *)(cb_board + 0x515a) = (short)e_ph;
+            cli_eua_len_v = eua_len;
+            enemyai_update(&eenv, leader);
+            printf("EUPD %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+                   leader[0x96],
+                   *(const short *)(leader + 0xac),
+                   *(const int *)(leader + 0x1c),
+                   leader[0x2e],
+                   *(const short *)(leader + 0xa0),
+                   *(const short *)(leader + 0xa2),
+                   leader[0x97],
+                   *(const short *)(leader + 0x92),
+                   *(const short *)(leader + 0x94),
+                   *(const short *)(leader + 0xb4),
+                   leader[0xb6],
+                   leader[0xc9], leader[0xca],
+                   *(const int *)(leader + 0xcc),
+                   *(const int *)(leader + 0xd0),
+                   leader[0xd4], leader[0xd5],
+                   *(const short *)(leader + 0xae));
+            printf("BOSSOUT %d\n", cb_eai_boss);
+        } else if (!strcmp(fn, "ubidx")) {
+            /* ubidx: getUnitUseBuffIndex @0x66a54 (golden u75). Tabla
+             * skill_use_tbl via suk= (kinds); sin suk= queda NULL (-1). */
+            cenv.skill_use_tbl = suk_set ? cb_sutbl : NULL;
+            printf("UBIDX %d\n",
+                   combat_get_unit_use_buff_index(&cenv, ukind, uskill));
+        } else if (!strcmp(fn, "css")) {
+            /* css: calcScaledSize @0x4fa5c (golden u76). Soft-float del
+             * binario: (int)(size * (1.0f + scale * 0.1f)) con float32
+             * paso a paso (literal 0.1f @0x4fa88). */
+            printf("CSS %d\n", paperdoll_calc_scaled_size(csize, cscale));
+        } else if (!strcmp(fn, "sud")) {
+            /* sud: setUnitDirection @0x58de8 (golden u77). u[0x97] = dir
+             * (strb, trunc a byte). */
+            combat_set_unit_direction(leader, sdir);
+            printf("SUD %d\n", leader[0x97]);
+        } else if (!strcmp(fn, "icpi")) {
+            /* icpi: itemCountPlusIdx @0x65144 (golden u78). Inventario
+             * via iinv= (hex base) + irec=<idx>:<hex> (records de 0x6a),
+             * tope imax=, item iid=. */
+            printf("ICPI %d\n",
+                   inven_item_count_plus_idx(cb_icpi_buf, i_max, i_id));
+        } else if (!strcmp(fn, "iws")) {
+            /* iws: getItemWeaponStyle @0x638c0 (golden u79). */
+            printf("IWS %d\n", item_get_weapon_style(iws_id));
+        } else if (!strcmp(fn, "gsi")) {
+            /* gsi: getSortIndex @0x630d4 (golden u80). Flag via gflag=,
+             * tabla u16 via gtab= (hex LE), indice gidx=. */
+            question_sort_flag = (unsigned char)g_flag;
+            printf("GSI %d\n", question_get_sort_index(g_idx));
+        } else if (!strcmp(fn, "ipu")) {
+            /* ipu: isThisPortalUnit @0x5b804 (golden u82). El asm recibe el
+             * record y hace ldrsh [r0,#2]: sign-extend de 16 bits. */
+            printf("IPU %d\n", minimap_is_portal_unit((short)ipu_idx));
+        } else if (!strcmp(fn, "rmm")) {
+            /* rmm: resetMyMoney @0x60e54 (golden u83). El asm opera sobre
+             * el global del dinero via GOT 0x79380: el driver usa un int
+             * estatico como dinero. */
+            cb_rmm_money = rmm_mon;
+            shop_reset_my_money(&cb_rmm_money, rmm_amt, rmm_flg);
+            printf("RMM %d\n", cb_rmm_money);
+        } else if (!strcmp(fn, "sbui")) {
+            /* sbui: setBoxUIInfo @0x28cd0 + setButtonUIInfoByBoxInfo
+             * @0x28d2c (golden u84). Los getters @0x28cf4/0x28d64 del asm
+             * devuelven el puntero del record: se imprime via ellos. */
+            const int *box, *btn;
+            memset(&cb_sbm_menu, 0, sizeof cb_sbm_menu);
+            ingamemenu_set_box_ui_info(&cb_sbm_menu, ui_x, ui_y,
+                                       ui_w, ui_h);
+            box = ingamemenu_get_box_ui_info(&cb_sbm_menu);
+            printf("BOX %d %d %d %d %d %d\n",
+                   box[0], box[1], box[2], box[3], box[4], box[5]);
+            ingamemenu_set_button_ui_info_by_box_info(&cb_sbm_menu,
+                                                      ub_x, ub_w, ub_h,
+                                                      ub_a5);
+            btn = ingamemenu_get_button_ui_info(&cb_sbm_menu);
+            printf("BTN %d %d %d %d %d %d %d %d %d\n",
+                   btn[0], btn[1], btn[2], btn[3], btn[4], btn[5],
+                   btn[6], btn[7], btn[8]);
+        } else if (!strcmp(fn, "sbbb")) {
+            /* sbbb: setButtonUIBaseInfo @0x28d00 (golden u84). */
+            const int *btn;
+            memset(&cb_sbm_menu, 0, sizeof cb_sbm_menu);
+            ingamemenu_set_button_ui_base_info(&cb_sbm_menu, ui_x, ui_y,
+                                               ui_w, ui_h, ub_a5, ub_a6);
+            btn = ingamemenu_get_button_ui_info(&cb_sbm_menu);
+            printf("BTN %d %d %d %d %d %d %d %d %d\n",
+                   btn[0], btn[1], btn[2], btn[3], btn[4], btn[5],
+                   btn[6], btn[7], btn[8]);
+        } else if (!strcmp(fn, "ppt")) {
+            /* ppt: setProcessTime @0x61d9c + getProcessTime @0x61db4
+             * (golden u85). El reloj 64-bit (bl 0x6c050) se inyecta como
+             * argumentos: rec = (pt0hi:pt0lo), now = (pthi:ptlo). */
+            int r;
+            boot_set_process_time(cb_ppt_rec, pt0_lo, pt0_hi);
+            r = boot_get_process_time(cb_ppt_rec, pt_lo, pt_hi);
+            printf("PPT %d %d %d\n", r, cb_ppt_rec[0], cb_ppt_rec[1]);
+        } else if (!strcmp(fn, "gsa")) {
+            /* gsa: GL_SetAlpha @0x6cda0 (golden u87). */
+            printf("GSA %d\n", grp_set_alpha(gsa_val));
+        } else if (!strcmp(fn, "gsct")) {
+            /* gsct: GRP_SetScaleType @0x6927c + GRP_getScaleType @0x6928c
+             * (golden u87). */
+            grp_set_scale_type(gsct_val);
+            printf("GSCT %d\n", grp_get_scale_type());
+        } else if (!strcmp(fn, "sni")) {
+            /* sni: setNoticeIndex @0x1d4dc (golden u88). */
+            popup_set_notice_index(&cb_ni_g, ni_val);
+            printf("SNI %d\n", cb_ni_g);
+        } else if (!strcmp(fn, "snlc")) {
+            /* snlc: setNoticeTotalLineCount @0x1d4fc (golden u88). */
+            popup_set_notice_total_line_count(&cb_nlc_g, nlc_val);
+            printf("SNLC %d\n", cb_nlc_g);
+        } else if (!strcmp(fn, "slt")) {
+            /* slt: setLocaleType @0x1cdb8 (golden u89): strcmp exacto
+             * ko_KR/ko->1, ja_JP/ja->2, resto 0. */
+            printf("SLT %d\n", boot_set_locale_type(slt_val));
+        } else if (!strcmp(fn, "stp")) {
+            /* stp: setTouchPhone @0x691a4 (strb cast u8) + lectura via
+             * isThisTouchPhone @0x691b4 (ldrb plano) (golden u89). */
+            boot_set_touch_phone(stp_val);
+            printf("STP %d\n", boot_is_this_touch_phone());
+        } else if (!strcmp(fn, "ittp")) {
+            /* ittp: isThisTouchPhone @0x691b4 con el global a 0. */
+            printf("ITTP %d\n", boot_is_this_touch_phone());
+        } else if (!strcmp(fn, "itss")) {
+            /* itss: isTouchScreenSupport @0x691a0 (constante 1). */
+            printf("ITSS %d\n", boot_is_touch_screen_support());
+        } else if (!strcmp(fn, "gpv")) {
+            /* gpv: getPlatformVersion @0x1ce4c (golden u90). */
+            printf("GPV %s\n", boot_get_platform_version());
+        } else if (!strcmp(fn, "slg")) {
+            /* slg: setLogoStatus @0x28d90 (strb cast u8) + lectura via
+             * getLogoStatus @0x28da0 (ldrb + sign-extension s8) (golden
+             * u91). */
+            boot_set_logo_status(&cb_logo_g, slg_val);
+            printf("SLG %d\n", boot_get_logo_status(&cb_logo_g));
+        } else if (!strcmp(fn, "ssel")) {
+            /* ssel: setSelectIndex @0x28d70 (str plano) + getSelectIndex
+             * @0x28d80 (ldr plano, global 0x10ea98) (golden u91). */
+            shop_set_select_index(&cb_sel_g, ssel_val);
+            printf("SSEL %d\n", shop_get_select_index(&cb_sel_g));
+        } else if (!strcmp(fn, "sdiy")) {
+            /* sdiy: setDrawItemInfoStartY @0x29e04 (str plano, global
+             * 0x10eaf8) (golden u92). */
+            popup_set_draw_item_info_start_y(&cb_sdiy_g, sdiy_val);
+            printf("SDIY %d\n", cb_sdiy_g);
+        } else if (!strcmp(fn, "sdiy2")) {
+            /* sdiy2: setDrawItemInfoStartY2 @0x2cba0 (str plano, global
+             * 0x10eaf0) (golden u92). */
+            ingamemenu_set_draw_item_info_start_y2(&cb_sdiy2_g, sdiy2_val);
+            printf("SDIY2 %d\n", cb_sdiy2_g);
+        } else if (!strcmp(fn, "gisi")) {
+            /* gisi: getItemSelectIndex @0x28324 (ldrsh s16 del global
+             * 0x10eafe, GOT 0x79604) (golden u93); el Shop hace de
+             * global (campo g_10eafe). */
+            cb_gisi_shop.g_10eafe = (short)gisi_val;
+            printf("GISI %d\n", shop_get_item_select_index(&cb_gisi_shop));
+        } else if (!strcmp(fn, "sbidx")) {
+            /* sbidx: setButtonInfoIndex @0x29b5c (str plano, global
+             * 0x10eb04) (golden u93). */
+            ingamemenu_set_button_info_index(&cb_sbidx_g, sbidx_val);
+            printf("SBIDX %d\n", cb_sbidx_g);
+        } else if (!strcmp(fn, "mdir")) {
+            /* mdir: getMiniDirectionOld @0x70d20 (golden u67). */
+            printf("MDIR %d\n", paperdoll_mini_dir(area_dir));
         } else {
             fprintf(stderr, "combo: fn desconocida '%s'\n", fn);
             return 2;
@@ -2381,6 +5015,7 @@ int main(int argc, char **argv)
         printf("FLAG64 %d\n", cenv.combo_flag_89a64);
         printf("FLAG60 %d\n", cenv.combo_flag_89a60);
         printf("QBYTE %d\n", cenv.sword_queue_byte);
+        printf("SACT %d\n", cenv.sword_active);
         printf("STATMODE %d\n", cenv.stat_pair_mode);
         int hi = (int)cenv.combo_hero_idx;
         printf("HEROTBL %d\n",
@@ -2404,6 +5039,8 @@ int main(int argc, char **argv)
         const char *sfn = argv[3];
         int sk_id = -1, sk_p2 = 1, sk_p5 = 0, sk_tgt = -1, sk_src = 0;
         int sk_ticks = 1, sk_seeded = 0, sk_gtd[4] = {0, 0, 0, 0};
+        int sk_px = 0, sk_py = 0, sk_r2 = 0, sk_fly_arg = 0;
+        int sk_rdir = 0, sk_rdelta = 0;
         for (int i = 4; i < argc; i++) {
             const char *a = argv[i];
             if (!strncmp(a, "id=", 3))
@@ -2421,6 +5058,30 @@ int main(int argc, char **argv)
             else if (!strncmp(a, "gtd=", 4))
                 sscanf(a + 4, "%d,%d,%d,%d", &sk_gtd[0], &sk_gtd[1],
                        &sk_gtd[2], &sk_gtd[3]);
+            else if (!strncmp(a, "cu=", 3))
+                sk_counts[1] = (unsigned char)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "rd=", 3))
+                sk_rdir = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "rn=", 3))
+                sk_rdelta = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "px=", 3))
+                sk_px = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "py=", 3))
+                sk_py = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "r2=", 3))
+                sk_r2 = (int)strtol(a + 3, 0, 0);
+            else if (!strncmp(a, "fly=", 4))
+                sk_fly_arg = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "ui=", 3)) {
+                /* ui=<idx>:<poolidx> — entrada de unitIndex. */
+                int ii = (int)strtol(a + 3, (char **)&a, 0);
+                int iv = 0;
+                if (*a == ':') iv = (int)strtol(a + 1, (char **)&a, 0);
+                (void)a;
+                if (ii >= 0 && ii < 120)
+                    *(unsigned int *)(sk_index + (size_t)ii * 4) =
+                        (unsigned)iv;
+            }
             else if (!strncmp(a, "ms=", 3)) {
                 combo_parse_hex(a + 3, (unsigned char *)sk_ms,
                                 (int)sizeof sk_ms);
@@ -2449,6 +5110,8 @@ int main(int argc, char **argv)
         memset(&senv, 0, sizeof senv);
         senv.missiles = (unsigned char *)sk_ms;
         senv.units = sk_units;
+        senv.unit_counts = sk_counts;
+        senv.unit_index = sk_index;
         senv.dir_tbl = sk_dir;
         senv.set_damage_print = sk_dmgp;
         senv.set_status = sk_status;
@@ -2480,6 +5143,13 @@ int main(int argc, char **argv)
             printf("GTD %d\n",
                    skill_get_target_direction(sk_gtd[0], sk_gtd[1],
                                               sk_gtd[2], sk_gtd[3]));
+        } else if (!strcmp(sfn, "htl")) {
+            skill_hit_target_by_launcher(&senv, sk_px, sk_py, sk_r2,
+                                         sk_fly_arg);
+        } else if (!strcmp(sfn, "rdir")) {
+            printf("RDIR %d\n",
+                   move_rotate_direction(sk_rdir, sk_rdelta));
+            return 0;
         } else {
             fprintf(stderr, "skill: fn desconocida '%s'\n", sfn);
             return 2;
@@ -2493,17 +5163,176 @@ int main(int argc, char **argv)
         }
         return 0;
     }
+    if (!strcmp(argv[2], "dprint")) {
+        /* dprint <fn> [d=I:type:x:y:ttl:v] [c=I:...] [t=X] [x=X] [y=X]
+         * [v=X] [n=TICKS] — prints de dano/critico (hud.c, A3): init /
+         * dset / dupd / cset / cupd. */
+        if (argc < 4) { fprintf(stderr, "dprint necesita <fn>\n"); return 2; }
+        const char *dfn = argv[3];
+        static unsigned char dp_dmg[HUD_DMGPRINT_SLOTS * HUD_PRINT_STRIDE];
+        static unsigned char dp_crit[HUD_CRITPRINT_SLOTS * HUD_PRINT_STRIDE];
+        int dp_t = 0, dp_x = 0, dp_y = 0, dp_v = 0, dp_n = 1;
+        memset(dp_dmg, 0, sizeof dp_dmg);
+        memset(dp_crit, 0, sizeof dp_crit);
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            if (!strncmp(a, "t=", 2))
+                dp_t = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "x=", 2))
+                dp_x = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "y=", 2))
+                dp_y = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "v=", 2))
+                dp_v = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "n=", 2))
+                dp_n = atoi(a + 2);
+            else if (!strncmp(a, "d=", 2) || !strncmp(a, "c=", 2)) {
+                int ri = (int)strtol(a + 2, (char **)&a, 0);
+                int f[5] = {0, 0, 0, 0, 0};
+                for (int k = 0; k < 5 && *a == ':'; k++)
+                    f[k] = (int)strtol(a + 1, (char **)&a, 0);
+                (void)a;
+                int ns = (argv[i][0] == 'd') ? HUD_DMGPRINT_SLOTS
+                                             : HUD_CRITPRINT_SLOTS;
+                unsigned char *base = (argv[i][0] == 'd') ? dp_dmg : dp_crit;
+                if (ri >= 0 && ri < ns) {
+                    unsigned char *r =
+                        base + (size_t)ri * HUD_PRINT_STRIDE;
+                    r[0] = (unsigned char)f[0];
+                    *(short *)(r + 2) = (short)f[1];
+                    *(short *)(r + 4) = (short)f[2];
+                    r[6] = (unsigned char)f[3];
+                    *(unsigned int *)(r + 8) = (unsigned)f[4];
+                }
+            }
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        HudPrintEnv penv;
+        penv.dmg_pool = dp_dmg;
+        penv.crit_pool = dp_crit;
+
+        if (!strcmp(dfn, "init")) {
+            hud_init_damage_print(&penv);
+        } else if (!strcmp(dfn, "dset")) {
+            hud_set_damage_print(&penv, dp_t, (short)dp_x, (short)dp_y,
+                                 (unsigned)dp_v);
+        } else if (!strcmp(dfn, "dupd")) {
+            for (int k = 0; k < dp_n; k++)
+                hud_update_damage_print(&penv);
+        } else if (!strcmp(dfn, "cset")) {
+            hud_set_critical_print(&penv, dp_t, (short)dp_x, (short)dp_y,
+                                   (unsigned)dp_v);
+        } else if (!strcmp(dfn, "cupd")) {
+            for (int k = 0; k < dp_n; k++)
+                hud_update_critical_print(&penv);
+        } else {
+            fprintf(stderr, "dprint: fn desconocida '%s'\n", dfn);
+            return 2;
+        }
+        for (int i = 0; i < HUD_DMGPRINT_SLOTS; i++) {
+            const unsigned char *r =
+                dp_dmg + (size_t)i * HUD_PRINT_STRIDE;
+            printf("D %d %d %d %d %d %u\n", i, r[0],
+                   *(const short *)(r + 2), *(const short *)(r + 4),
+                   r[6], *(const unsigned *)(r + 8));
+        }
+        for (int i = 0; i < HUD_CRITPRINT_SLOTS; i++) {
+            const unsigned char *r =
+                dp_crit + (size_t)i * HUD_PRINT_STRIDE;
+            printf("C %d %d %d %d %d %u\n", i, r[0],
+                   *(const short *)(r + 2), *(const short *)(r + 4),
+                   r[6], *(const unsigned *)(r + 8));
+        }
+        return 0;
+    }
+    if (!strcmp(argv[2], "skobj")) {
+        /* skobj <fn> [f=I:V] [c=I:V] [a=V] [b=V] [cu=V] — familia skill
+         * objects (skill.c): init @0x6b838, get @0x6b88c, rel @0x6b928,
+         * cnt @0x6b974, pst @0x6b984, cu @0x4f440. */
+        if (argc < 4) { fprintf(stderr, "skobj necesita <fn>\n"); return 2; }
+        const char *ofn = argv[3];
+        static unsigned char so_pool[SKILL_OBJECT_POOL_BYTES];
+        static unsigned int so_counts[SKILL_OBJECT_SLOTS];
+        static int so_active;
+        static unsigned char so_flag, so_canuse;
+        memset(so_pool, 0, sizeof so_pool);
+        memset(so_counts, 0, sizeof so_counts);
+        so_active = 0;
+        so_flag = 0;
+        so_canuse = 0;
+        for (int i = 4; i < argc; i++) {
+            const char *a = argv[i];
+            int ai, av;
+            if (!strncmp(a, "f=", 2) || !strncmp(a, "c=", 2)) {
+                char *e;
+                ai = (int)strtol(a + 2, &e, 0);
+                av = (*e == ':') ? (int)strtol(e + 1, 0, 0) : 0;
+                if (ai >= 0 && ai < SKILL_OBJECT_SLOTS) {
+                    if (a[0] == 'f')
+                        *(int *)(so_pool +
+                                 (size_t)ai * SKILL_OBJECT_STRIDE) = av;
+                    else
+                        so_counts[ai] = (unsigned)av;
+                }
+            } else if (!strncmp(a, "a=", 2))
+                so_active = (int)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "b=", 2))
+                so_flag = (unsigned char)strtol(a + 2, 0, 0);
+            else if (!strncmp(a, "cu=", 3))
+                so_canuse = (unsigned char)strtol(a + 3, 0, 0);
+            else { fprintf(stderr, "flag desconocida '%s'\n", a); return 2; }
+        }
+        SkillObjEnv oenv;
+        memset(&oenv, 0, sizeof oenv);
+        oenv.pool = so_pool;
+        oenv.counts = so_counts;
+        oenv.active_count = &so_active;
+        oenv.flag_byte = &so_flag;
+        oenv.can_use_map_byte = &so_canuse;
+
+        if (!strcmp(ofn, "init")) {
+            skill_init_objects(&oenv);
+        } else if (!strcmp(ofn, "get")) {
+            unsigned char *rec = skill_get_object(&oenv);
+            printf("OBJ %d\n", rec ? (int)((rec - so_pool) /
+                                          SKILL_OBJECT_STRIDE) : -1);
+        } else if (!strcmp(ofn, "rel")) {
+            skill_release_all_objects(&oenv);
+        } else if (!strcmp(ofn, "cnt")) {
+            printf("CNT2 %d\n", skill_current_count(&oenv));
+        } else if (!strcmp(ofn, "pst")) {
+            printf("PST %d\n", skill_pst_objects(&oenv) != NULL);
+        } else if (!strcmp(ofn, "cu")) {
+            printf("CANUSE %d\n", skill_check_can_use_map(&oenv));
+        } else {
+            fprintf(stderr, "skobj: fn desconocida '%s'\n", ofn);
+            return 2;
+        }
+        for (int i = 0; i < SKILL_OBJECT_SLOTS; i++)
+            printf("R %d %d %u\n", i,
+                   *(int *)(so_pool + (size_t)i * SKILL_OBJECT_STRIDE),
+                   so_counts[i]);
+        printf("CNT %d\n", so_active);
+        printf("FL %d\n", so_flag);
+        return 0;
+    }
     if (!strcmp(argv[2], "blade")) {
         /* blade <fn> — habilidades de blade M2b unidad 4 (blade.c):
-         * bdv/bsv/eff/sdv/gai/gpi. */
+         * bdv/bsv/eff/sdv/gai/gpi/arm/atc/gmi. */
         if (argc < 4) { fprintf(stderr, "blade necesita <fn>\n"); return 2; }
         const char *bfn = argv[3];
-        int b_idx = 0, b_base = 0, b_recid = 0;
+        int b_idx = 0, b_base = 0, b_recid = 0, b_which = 2, b_lvl = 0;
+        int b_uc = 0;
         static unsigned char bl_btbl[BLADE_TBL_ROWS * BLADE_TBL_STRIDE];
-        static unsigned char bl_stbl[8 * BLADE_SKILL_TYPE_STRIDE];
+        static unsigned char bl_stbl[98 * BLADE_SKILL_TYPE_STRIDE];
         static unsigned char bl_atbl[BLADE_ACTIVE_ROWS * BLADE_ACTIVE_STRIDE];
         static unsigned char bl_ptbl[BLADE_PASSIVE_ROWS * BLADE_PASSIVE_STRIDE];
         static unsigned char bl_lvl[16], bl_slot[48], bl_bonus[48];
+        static unsigned char bl_rec[0x14 * 16 * 0x10];
+        static unsigned char bl_c4[16];
+        static unsigned char bl_c6[16 * 0x1a];
+        static unsigned char bl_mv[130], bl_my[98], bl_adl[98];
+        static unsigned char bl_u1[0x10];
         static unsigned char bl_leader[0x98];
         memset(bl_leader, 0, sizeof bl_leader);
         bl_boss_val = 0;
@@ -2513,8 +5342,14 @@ int main(int argc, char **argv)
             const char *a = argv[i];
             if (!strncmp(a, "idx=", 4))
                 b_idx = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "which=", 6))
+                b_which = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "base=", 5))
                 b_base = (int)strtol(a + 5, 0, 0);
+            else if (!strncmp(a, "lvl=", 4))
+                b_lvl = (int)strtol(a + 4, 0, 0);
+            else if (!strncmp(a, "uc=", 3))
+                b_uc = (int)strtol(a + 3, 0, 0);
             else if (!strncmp(a, "recid=", 6))
                 b_recid = (int)strtol(a + 6, 0, 0);
             else if (!strncmp(a, "boss=", 5))
@@ -2537,6 +5372,20 @@ int main(int argc, char **argv)
                 combo_parse_hex(a + 3, bl_slot, (int)sizeof bl_slot);
             else if (!strncmp(a, "bn=", 3))
                 combo_parse_hex(a + 3, bl_bonus, (int)sizeof bl_bonus);
+            else if (!strncmp(a, "rt=", 3))
+                combo_parse_hex(a + 3, bl_rec, (int)sizeof bl_rec);
+            else if (!strncmp(a, "c4=", 3))
+                combo_parse_hex(a + 3, bl_c4, (int)sizeof bl_c4);
+            else if (!strncmp(a, "c6=", 3))
+                combo_parse_hex(a + 3, bl_c6, (int)sizeof bl_c6);
+            else if (!strncmp(a, "mv=", 3))
+                combo_parse_hex(a + 3, bl_mv, (int)sizeof bl_mv);
+            else if (!strncmp(a, "my=", 3))
+                combo_parse_hex(a + 3, bl_my, (int)sizeof bl_my);
+            else if (!strncmp(a, "adl=", 4))
+                combo_parse_hex(a + 4, bl_adl, (int)sizeof bl_adl);
+            else if (!strncmp(a, "u1=", 3))
+                combo_parse_hex(a + 3, bl_u1, (int)sizeof bl_u1);
             else if (!strncmp(a, "ld=", 3))
                 combo_parse_hex(a + 3, bl_leader, (int)sizeof bl_leader);
         }
@@ -2549,6 +5398,14 @@ int main(int argc, char **argv)
         benv.lvl_tbl = bl_lvl;
         benv.slot_tbl = bl_slot;
         benv.bonus_tbl = bl_bonus;
+        benv.rec_tbl = bl_rec;
+        benv.c4_tbl = bl_c4;
+        benv.c6_tbl = bl_c6;
+        benv.moving_skill_tbl = bl_mv;
+        benv.my_skill_lvl_tbl = bl_my;
+        benv.add_skill_lvl_tbl = bl_adl;
+        benv.unit_count = b_uc;
+        benv.unit1 = bl_u1;
         benv.leader = bl_leader;
         benv.is_boss = bl_boss;
         benv.enemy_type = bl_etype;
@@ -2558,7 +5415,8 @@ int main(int argc, char **argv)
         benv.set_damage_print = bl_dmgp;
 
         if (!strcmp(bfn, "bdv")) {
-            printf("BDV %d\n", blade_get_blade_data_value_lvl(&benv, b_idx));
+            printf("BDV %d\n",
+                   blade_get_blade_data_value(&benv, b_idx, b_which));
         } else if (!strcmp(bfn, "bsv")) {
             printf("BSV %d\n", blade_get_blade_skill_value(&benv, b_idx));
         } else if (!strcmp(bfn, "eff")) {
@@ -2585,6 +5443,18 @@ int main(int argc, char **argv)
         } else if (!strcmp(bfn, "gpi")) {
             printf("GPI %d\n", blade_get_passive_skill_detail_index(&benv,
                                                                     b_idx));
+        } else if (!strcmp(bfn, "arm")) {
+            printf("ARM %d\n",
+                   blade_get_active_skill_require_mp(&benv, b_idx, b_lvl));
+        } else if (!strcmp(bfn, "atc")) {
+            printf("ATC %d\n",
+                   blade_get_active_skill_detail_data_total_counter(&benv,
+                                                                    b_idx,
+                                                                    b_lvl));
+        } else if (!strcmp(bfn, "gmi")) {
+            printf("GMI %d\n", blade_get_moving_skill_index(&benv, b_idx));
+        } else if (!strcmp(bfn, "bsk")) {
+            printf("BSK %d\n", blade_get_blade_skill(&benv, b_idx));
         } else {
             fprintf(stderr, "blade: fn desconocida '%s'\n", bfn);
             return 2;
@@ -2875,11 +5745,12 @@ int main(int argc, char **argv)
                    s->g_10ea3d, s->g_10ea3e, s->g_10ea4a, s->g_10ea4b,
                    s->g_10ea4f, s->g_10ea51);
             printf("eddc=%d a58d=%d a58r=%d\n", s->g_10eddc,
-                   s->g_10ea58 - (int)(size_t)(s->items_123b4a),
-                   s->g_10ea58);
+                   (int)(s->g_10ea58 -
+                         (intptr_t)(s->items_123b4a)),
+                   (int)s->g_10ea58);
             printf("eaf8=%d eaf0=%d eb04=%d\n", s->g_10eaf8, s->g_10eaf0,
                    s->g_10eb04);
-            printf("c944=%d c941=%u\n", s->g_11c944, s->g_11c941);
+            printf("c944=%d c941=%u\n", (int)s->g_11c944, s->g_11c941);
             printf("play106758=%d status41=%u\n",
                    s->set_play_status_106758, s->status_10ea41);
             printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
@@ -2986,11 +5857,12 @@ int main(int argc, char **argv)
                    s->g_10ea4d, s->g_10ea4e, s->g_10ea4f, s->g_10ea50,
                    s->g_10ea51);
             printf("eddc=%d a58d=%d a58r=%d\n", s->g_10eddc,
-                   s->g_10ea58 - (int)(size_t)(s->items_123b4a),
-                   s->g_10ea58);
+                   (int)(s->g_10ea58 -
+                         (intptr_t)(s->items_123b4a)),
+                   (int)s->g_10ea58);
             printf("eaf8=%d eaf0=%d eb04=%d\n", s->g_10eaf8, s->g_10eaf0,
                    s->g_10eb04);
-            printf("c944=%d c941=%u\n", s->g_11c944, s->g_11c941);
+            printf("c944=%d c941=%u\n", (int)s->g_11c944, s->g_11c941);
             printf("play106758=%d status41=%u\n",
                    s->set_play_status_106758, s->status_10ea41);
             printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
@@ -3013,9 +5885,13 @@ int main(int argc, char **argv)
         } else if (!strcmp(fn, "popup")) {
             /* popup (handleShopPopup @ELF 0x37b5c): fn= (param_1: 0/4/
              * 0xe/0xf/otro) + hooks scripted: qpk= (return de
-             * questionPopupKey), price= (getItemSellPrice), remret=,
-             * mret=, full=; estado: ede0= flg= kind= sort= money=
-             * rec_id= rec_t= id3= id4= pt= srcv=. Salidas: br= (rama),
+             * questionPopupKey); estado: ede0= flg= kind= sort= money= rec_id=
+             * rec_t= rec_cnt= id3= id4= pt= srcv=, mvfail= (inven_main lleno:
+             * checkFullInven del moveItemShopToInven REAL u106 devuelve
+             * 3 y el rsi del caller no se dispara) y cffail= (inven_main
+             * lleno: checkFullInven REAL u107 devuelve 3 -> compra
+             * sin_espacio; full=0/1 no existen: checkFullInven @0x65074
+             * solo produce 2 o 3). Salidas: br= (rama),
              * contadores de hooks y spif= (0,a,msg,c,-1,1). */
             static uint8_t popup_kind;
             static int8_t popup_id3, popup_id4;
@@ -3026,14 +5902,31 @@ int main(int argc, char **argv)
             static uint16_t popup_src[0x10 + 0x10];
             static intptr_t popup_src_holder;
             static intptr_t popup_dst_holder;
+            static uint8_t popup_tab3[0x6a * 0x40];
+            static uint8_t popup_tab4[0x6a * 0x40];
             int pfn = 0;
             int npt = 0, nsrc = 0;
             int popup_norec = 0;
+            int popup_mvfail = 0;
+            int popup_cffail = 0;
+            int popup_remok = 0;
+            int popup_i;
             s->bkey_1066f8 = &shop_bkey;
             s->keycode_1066f4 = &shop_keycode;
             memset(popup_rec, 0, sizeof popup_rec);
             memset(popup_ptbl, 0, sizeof popup_ptbl);
             memset(popup_src, 0, sizeof popup_src);
+            memset(popup_tab3, 0, sizeof popup_tab3);
+            memset(popup_tab4, 0, sizeof popup_tab4);
+            memset(&inven_main[0][0], 0xff, sizeof inven_main);
+            memset(&inven_stuff[0][0], 0xff, sizeof inven_stuff);
+            memset(&inven_card[0][0], 0xff, sizeof inven_card);
+            inven_main_max_size = INVEN_MAIN_SLOTS;
+            inven_main_cur_size = 0;
+            inven_stuff_max_size = INVEN_STUFF_SLOTS;
+            inven_stuff_cur_size = 0;
+            inven_card_max_size = INVEN_CARD_SLOTS;
+            inven_card_cur_size = 0;
             popup_kind = 0;
             popup_id3 = 0;
             popup_id4 = 0;
@@ -3041,8 +5934,6 @@ int main(int argc, char **argv)
             shop_popup_qpk_v = 0;
             shop_popup_price_v = 0;
             shop_popup_remret_v = 0;
-            shop_popup_mret_v = 0;
-            shop_popup_full_v = 0;
             for (i = 4; i < argc; i++) {
                 const char *a = argv[i];
                 if (!strncmp(a, "fn=", 3))
@@ -3051,12 +5942,10 @@ int main(int argc, char **argv)
                     shop_popup_qpk_v = (int)strtol(a + 4, 0, 0);
                 else if (!strncmp(a, "price=", 6))
                     shop_popup_price_v = (int)strtol(a + 6, 0, 0);
-                else if (!strncmp(a, "remret=", 7))
-                    shop_popup_remret_v = (int)strtol(a + 7, 0, 0);
-                else if (!strncmp(a, "mret=", 5))
-                    shop_popup_mret_v = (int)strtol(a + 5, 0, 0);
-                else if (!strncmp(a, "full=", 5))
-                    shop_popup_full_v = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "remok=", 6))
+                    popup_remok = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "cffail=", 7))
+                    popup_cffail = (int)strtol(a + 7, 0, 0);
                 else if (!strncmp(a, "ede0=", 5))
                     s->g_10ede0 = (uint8_t)strtol(a + 5, 0, 0);
                 else if (!strncmp(a, "flg=", 4))
@@ -3071,12 +5960,23 @@ int main(int argc, char **argv)
                     popup_rec[0] = (uint8_t)strtol(a + 7, 0, 0);
                 else if (!strncmp(a, "rec_t=", 6))
                     popup_rec[0x12] = (uint8_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "rec_cnt=", 8)) {
+                    int rc = (int)strtol(a + 8, 0, 0);
+
+                    /* u107: +0x10 (count, i16) que lee el
+                     * getItemSellPrice REAL @0x63b4c en la venta
+                     * (mult del precio) */
+                    popup_rec[0x10] = (uint8_t)(rc & 0xff);
+                    popup_rec[0x11] = (uint8_t)((rc >> 8) & 0xff);
+                }
                 else if (!strncmp(a, "id3=", 4))
                     popup_id3 = (int8_t)strtol(a + 4, 0, 0);
                 else if (!strncmp(a, "id4=", 4))
                     popup_id4 = (int8_t)strtol(a + 4, 0, 0);
                 else if (!strncmp(a, "norec=", 6))
                     popup_norec = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "mvfail=", 7))
+                    popup_mvfail = (int)strtol(a + 7, 0, 0);
                 else if (!strncmp(a, "pt=", 3)) {
                     const char *p = a + 3;
 
@@ -3097,6 +5997,70 @@ int main(int argc, char **argv)
                     }
                 }
             }
+            for (popup_i = 0; popup_i < 0x40; popup_i++) {
+                                            /* records del tab con item
+                                             * real 700 (ITEM_DATA type
+                                             * 0x16, cat 0, b5 = 1 no
+                                             * apilable; id no weapon):
+                                             * moveItemShopToInven u106
+                                             * real necesita un record
+                                             * valido en tab[(s8)id3/4] */
+                popup_tab3[popup_i * 0x6a] = 700 & 0xff;
+                popup_tab3[popup_i * 0x6a + 1] = 700 >> 8;
+                popup_tab4[popup_i * 0x6a] = 700 & 0xff;
+                popup_tab4[popup_i * 0x6a + 1] = 700 >> 8;
+            }
+            if (popup_mvfail) {
+                int mv_j;
+
+                for (mv_j = 0; mv_j < INVEN_MAIN_SLOTS; mv_j++) {
+                    inven_main[mv_j][0] = 1;    /* slots ocupados (id 1
+                                                 * >= 0): searchEmptyIdx
+                                                 * @0x627ae -> -1 y el
+                                                 * move real u106 falla
+                                                 * (return 0 @0x6558e).
+                                                 * u107: cur NO se toca
+                                                 * (queda 0) para que el
+                                                 * checkFullInven REAL
+                                                 * @0x65074 de la compra
+                                                 * siga dando 2 */
+                    inven_main[mv_j][1] = 0;
+                }
+            }
+            if (popup_remok && (int8_t)s->g_10ea51 >= 0) {
+                /* u108: prepara el slot REAL del inventario para que el
+                 * removeItemFromInvenUseIdx REAL @0x62f88 del op popup
+                 * tenga exito (rid == id): sin esto el inven esta vacio
+                 * (0xffff) y devuelve 0 -> rollback. remret= ya no
+                 * existe: el retorno es el de la funcion real. */
+                int rk = (int8_t)s->g_10ea51;
+
+                inven_main[rk][0] = popup_rec[0];
+                inven_main[rk][1] = popup_rec[1];
+                inven_main[rk][2] = popup_rec[0x10];
+                inven_main[rk][3] = popup_rec[0x11];
+            }
+            if (popup_cffail) {
+                int cf_j;
+
+                for (cf_j = 0; cf_j < INVEN_MAIN_SLOTS; cf_j++) {
+                    inven_main[cf_j][0] = 1;    /* slots ocupados: cur =
+                                                 * max -> checkFullInven
+                                                 * REAL @0x65074 devuelve
+                                                 * 3 (b5 != 0: used+count
+                                                 * > cap) y la compra
+                                                 * cae en sin_espacio */
+                    inven_main[cf_j][1] = 0;
+                }
+                inven_main_cur_size = inven_main_max_size;
+            }
+            s->g_11c918 = popup_kind;       /* *(u8*)0x11c918 = kind (el
+                                             * mismo byte que kind_ptr:
+                                             * GOT 0x79554 -> 0x11c918; lo
+                                             * relee moveItemShopToInven
+                                             * u106 @0x654ea) */
+            s->g_11d9f0 = (intptr_t)popup_tab3;     /* *(GOT 0x79754) */
+            s->g_11ccae = (intptr_t)popup_tab4;     /* *(GOT 0x7975c) */
             popup_item_struct[0] = popup_norec ? NULL : popup_rec;
             s->item_ptr = (const void *const *)popup_item_struct;
             s->kind_ptr = &popup_kind;
@@ -3108,10 +6072,15 @@ int main(int argc, char **argv)
             s->shop3_ptr = &popup_id3;
             s->shop4_ptr = &popup_id4;
             s->question_popup_key = shop_popup_qpk;
-            s->get_item_sell_price = shop_popup_price;
-            s->remove_item_from_inven_use_idx = shop_popup_rem;
-            s->check_full_inven = shop_popup_full;
-            s->move_item_shop_to_inven = shop_popup_mist;
+            /* u108: remove_item_from_inven_use_idx ya NO se asigna aqui ->
+             * popup_remove_item llama la REAL @0x62f88 (remok= prepara el
+             * slot real; idx = (s8)*0x10ea51 < 0 o slot vacio -> 0 ->
+             * rollback de la venta). */
+            /* u107 PASO C: get_item_sell_price ya NO se asigna aqui ->
+             * popup_get_sell_price llama item_sell_price REAL (bl
+             * 0x63b4c @0x37ccc); precio sale de ITEM_DATA/ITEM_PRICE_DATA
+             * + rec_cnt= (+0x10) y rec_t= (+0x12 = plus, el MISMO byte
+             * que lee el mult-tab de compra @0x37bec, como en el juego). */
             shop_popup(s, pfn);
             printf("br=%s\n",
                    pfn == 0 ? "shop" : pfn == 4 ? "question"
@@ -4796,6 +7765,3130 @@ int main(int argc, char **argv)
                    s->gfb_count, s->dgx_count, s->dgw_count,
                    s->gsft_count, s->dts_count, s->gdi5_count,
                    s->gsi9_count);
+        } else if (!strcmp(fn, "melrate")) {
+            /* shop melrate id= slot= [items= db=] - getMeltingResultRate
+             * @ELF 0x65bf8 + getMeltingResutItemId @ELF 0x65d04 (u17).
+             * id= (ingrediente, r0), slot= (0x10e9d0), items= u16 flat
+             * (4 entradas, stride 0x6a real), db= bytes flat (9/item).
+             * Salida: rate= iid=. */
+            static uint8_t mel_items[4][0x6a];
+            static uint8_t mel_db[0x40];
+            int mel_id = 0;
+
+            memset(mel_items, 0, sizeof mel_items);
+            memset(mel_db, 0, sizeof mel_db);
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "id=", 3))
+                    mel_id = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "slot=", 5))
+                    s->g_10e9d0 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "items=", 6)) {
+                    const char *p = a + 6;
+                    int n = 0;
+
+                    while (*p && n < 4) {
+                        uint16_t v = (uint16_t)strtol(p, (char **)&p, 0);
+
+                        mel_items[n][0] = (uint8_t)(v & 0xff);
+                        mel_items[n][1] = (uint8_t)(v >> 8);
+                        n++;
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int n = 0;
+
+                    while (*p && n < 0x40) {
+                        mel_db[n++] =
+                            (uint8_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                }
+            }
+            s->items_123b4a = mel_items[0];
+            s->inv_itemdb = mel_db;
+            printf("rate=%d iid=%d\n",
+                   shop_get_melting_result_rate(s, mel_id),
+                   shop_get_melting_result_item_id(mel_id));
+        } else if (!strcmp(fn, "enckey")) {
+            /* shop enckey [k=v ...] - forgeEnchantKey @ELF 0x37d68 (u18).
+             * bkey= kc= a3d= (0x10ea3d) a3e= e9d0= (0x10e9d0) a40=
+             * (0x10ea40 estado) a92= (0x10ea92 slot equip) b48=
+             * (0x123b48) cis= (retorno canISave, default 1) item=
+             * (bytes del struct 0x6a de 0x11cc42) equip=/inv= (listas
+             * "id:color" por record 0x6a de 0x11e872 / 0x123b4a).
+             * Salidas: estado + gil/sit/sei/cis/spif + ids de equip
+             * (eq=) e inventario (iv=) + b49=. */
+            int ne, nv;
+
+            memset(enc_item_buf, 0, sizeof enc_item_buf);
+            memset(enc_equip_buf, 0, sizeof enc_equip_buf);
+            memset(enc_inv_buf, 0, sizeof enc_inv_buf);
+            enc_cis_v = 1;
+            enc_gil_n = enc_gil_last = 0;
+            enc_sei_flag = enc_sei_ret = 0;
+            enc_sit_n = enc_sit_id = enc_sit_color = 0;
+            enc_sit_at[0] = 0;
+            enc_b49 = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a3e=", 4))
+                    s->g_10ea3e = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    s->g_10e9d0 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a40=", 4))
+                    s->g_10ea40 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a92=", 4))
+                    s->g_10ea92 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "b48=", 4))
+                    s->g_123b48 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "cis=", 4))
+                    enc_cis_v = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "item=", 5)) {
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    while (*p && n < 0x6a) {
+                        enc_item_buf[n++] =
+                            (uint8_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "equip=", 6) ||
+                           !strncmp(a, "inv=", 4)) {
+                    const char *p = a + (a[1] == 'q' ? 6 : 4);
+                    uint8_t (*dst)[0x6a] =
+                        a[1] == 'q' ? enc_equip_buf : enc_inv_buf;
+                    int max = a[1] == 'q' ? 0x10 : 0x20;
+                    int n = 0;
+
+                    while (*p && n < max) {
+                        long id = strtol(p, (char **)&p, 0);
+                        long col = 0;
+
+                        if (*p == ':')
+                            col = strtol(p + 1, (char **)&p, 0);
+                        dst[n][0] = (uint8_t)(id & 0xff);
+                        dst[n][1] = (uint8_t)((id >> 8) & 0xff);
+                        dst[n][0x12] = (uint8_t)col;
+                        if (*p == ',')
+                            p++;
+                        n++;
+                    }
+                }
+            }
+            s->forge_item_11cc42 = enc_item_buf;
+            s->equip_inv_11e872 = enc_equip_base;
+            s->items_123b4a = enc_inv_base;
+            s->ds_cnt_p0 = &enc_b49;
+            s->set_item = enc_sit_h;
+            s->search_empty_idx = enc_sei_h;
+            s->get_item_list = enc_gil_h;
+            s->can_i_save = enc_cis_h;
+            shop_forge_enchant_key(s);
+            printf("a3d=%u a3e=%u\n", s->g_10ea3d, s->g_10ea3e);
+            printf("e9d0=%u a40=%u a92=%u\n",
+                   s->g_10e9d0, s->g_10ea40, s->g_10ea92);
+            printf("e954=%u g754=%u b49=%u\n",
+                   s->g_10ea54, s->g_106754, enc_b49);
+            printf("sps=%d status41=%u\n",
+                   s->set_play_status_106758, s->status_10ea41);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("spif=%d,%d,%d,%d,%d,%d\n", s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("gil=%d,%d sit=%d,%d,%d@%s sei=%d,%d,%d cis=%d,%d\n",
+                   enc_gil_n, enc_gil_last, enc_sit_n, enc_sit_id,
+                   enc_sit_color, enc_sit_at, s->sei_count,
+                   enc_sei_flag, enc_sei_ret, s->cis_count, enc_cis_v);
+            ne = 0x10;
+            nv = 0x20;
+            printf("eq=");
+            for (i = 0; i < ne; i++)
+                printf("%s%d", i ? "," : "",
+                       (int16_t)(enc_equip_buf[i][0] |
+                                 (enc_equip_buf[i][1] << 8)));
+            printf("\niv=");
+            for (i = 0; i < nv; i++)
+                printf("%s%d", i ? "," : "",
+                       (int16_t)(enc_inv_buf[i][0] |
+                                 (enc_inv_buf[i][1] << 8)));
+            printf("\n");
+        } else if (!strcmp(fn, "enctouch")) {
+            /* shop enctouch [k=v ...] - forgeEnchantTouch @ELF 0x37f40
+             * (u18). tx= ty= tst= (touch[0x10]) + split= (ds_split) +
+             * ybase= (ccp_ybase) + a18c= (ds_h) + a190= (ds_w) + el
+             * mismo estado que enckey. Salidas: las de enckey + rects=. */
+            static int enc_split, enc_ybase, enc_w, enc_h;
+            int tx = 0, ty = 0, tst = 0;
+            int ne, nv;
+
+            memset(enc_item_buf, 0, sizeof enc_item_buf);
+            memset(enc_equip_buf, 0, sizeof enc_equip_buf);
+            memset(enc_inv_buf, 0, sizeof enc_inv_buf);
+            enc_split = enc_ybase = enc_w = enc_h = 0;
+            enc_cis_v = 1;
+            enc_gil_n = enc_gil_last = 0;
+            enc_sei_flag = enc_sei_ret = 0;
+            enc_sit_n = enc_sit_id = enc_sit_color = 0;
+            enc_sit_at[0] = 0;
+            enc_b49 = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    enc_split = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    enc_ybase = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "a18c=", 5))
+                    enc_h = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a190=", 5))
+                    enc_w = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a3e=", 4))
+                    s->g_10ea3e = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    s->g_10e9d0 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a40=", 4))
+                    s->g_10ea40 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a92=", 4))
+                    s->g_10ea92 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "b48=", 4))
+                    s->g_123b48 = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "cis=", 4))
+                    enc_cis_v = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "item=", 5)) {
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    while (*p && n < 0x6a) {
+                        enc_item_buf[n++] =
+                            (uint8_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "equip=", 6) ||
+                           !strncmp(a, "inv=", 4)) {
+                    const char *p = a + (a[1] == 'q' ? 6 : 4);
+                    uint8_t (*dst)[0x6a] =
+                        a[1] == 'q' ? enc_equip_buf : enc_inv_buf;
+                    int max = a[1] == 'q' ? 0x10 : 0x20;
+                    int n = 0;
+
+                    while (*p && n < max) {
+                        long id = strtol(p, (char **)&p, 0);
+                        long col = 0;
+
+                        if (*p == ':')
+                            col = strtol(p + 1, (char **)&p, 0);
+                        dst[n][0] = (uint8_t)(id & 0xff);
+                        dst[n][1] = (uint8_t)((id >> 8) & 0xff);
+                        dst[n][0x12] = (uint8_t)col;
+                        if (*p == ',')
+                            p++;
+                        n++;
+                    }
+                }
+            }
+            *(int *)(enc_tbuf + 0) = tx;
+            *(int *)(enc_tbuf + 4) = ty;
+            enc_tbuf[0x10] = (unsigned char)tst;
+            s->touch_1066d0 = enc_tbuf;
+            s->ds_split = &enc_split;
+            s->ccp_ybase = &enc_ybase;
+            s->ds_w = &enc_w;
+            s->ds_h = &enc_h;
+            s->forge_item_11cc42 = enc_item_buf;
+            s->equip_inv_11e872 = enc_equip_base;
+            s->items_123b4a = enc_inv_base;
+            s->ds_cnt_p0 = &enc_b49;
+            s->set_item = enc_sit_h;
+            s->search_empty_idx = enc_sei_h;
+            s->get_item_list = enc_gil_h;
+            s->can_i_save = enc_cis_h;
+            shop_forge_enchant_touch(s);
+            printf("a3d=%u a3e=%u\n", s->g_10ea3d, s->g_10ea3e);
+            printf("e9d0=%u a40=%u a92=%u\n",
+                   s->g_10e9d0, s->g_10ea40, s->g_10ea92);
+            printf("e954=%u g754=%u b49=%u\n",
+                   s->g_10ea54, s->g_106754, enc_b49);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("spif=%d,%d,%d,%d,%d,%d\n", s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("gil=%d,%d sit=%d,%d,%d@%s sei=%d,%d,%d cis=%d,%d\n",
+                   enc_gil_n, enc_gil_last, enc_sit_n, enc_sit_id,
+                   enc_sit_color, enc_sit_at, s->sei_count,
+                   enc_sei_flag, enc_sei_ret, s->cis_count, enc_cis_v);
+            printf("rects=%d", s->rect_count);
+            for (i = 0; i < s->rect_count &&
+                        i < (int)(sizeof s->rects / sizeof s->rects[0]);
+                 i++)
+                printf(";%d,%d,%d,%d", s->rects[i][0], s->rects[i][1],
+                       s->rects[i][2], s->rects[i][3]);
+            printf("\n");
+            ne = 0x10;
+            nv = 0x20;
+            printf("eq=");
+            for (i = 0; i < ne; i++)
+                printf("%s%d", i ? "," : "",
+                       (int16_t)(enc_equip_buf[i][0] |
+                                 (enc_equip_buf[i][1] << 8)));
+            printf("\niv=");
+            for (i = 0; i < nv; i++)
+                printf("%s%d", i ? "," : "",
+                       (int16_t)(enc_inv_buf[i][0] |
+                                 (enc_inv_buf[i][1] << 8)));
+            printf("\n");
+        } else if (!strcmp(fn, "mkey")) {
+            /* shop mkey [k=v ...] - forgeMeltingKey @ELF 0x39130 (u19).
+             * bkey= kc= a3d= (0x10ea3d) e9d0= (0x10e9d0). Sin item/
+             * equip/inv/searchEmptyIdx/canISave. Salidas: estado +
+             * gil + sps/status41 + cigm/play/spt. */
+            enc_gil_n = enc_gil_last = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    s->g_10e9d0 = (uint8_t)strtol(a + 5, 0, 0);
+            }
+            s->get_item_list = enc_gil_h;
+            shop_forge_melting_key(s);
+            printf("a3d=%u e9d0=%u\n", s->g_10ea3d, s->g_10e9d0);
+            printf("e954=%u g754=%u\n", s->g_10ea54, s->g_106754);
+            printf("sps=%d status41=%u\n",
+                   s->set_play_status_106758, s->status_10ea41);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("gil=%d,%d\n", enc_gil_n, enc_gil_last);
+        } else if (!strcmp(fn, "mtouch")) {
+            /* shop mtouch [k=v ...] - forgeMeltingTouch @ELF 0x391fc
+             * (u19). tx= ty= tst= (touch[0x10]) + split= (ds_split) +
+             * ybase= (ccp_ybase) + a18c= (ds_h) + a190= (ds_w) +
+             * e9d0= (guard Rect2). Salidas: estado + gil + rects=. */
+            static int enc_split2, enc_ybase2, enc_w2, enc_h2;
+            int tx = 0, ty = 0, tst = 0;
+
+            enc_split2 = enc_ybase2 = enc_w2 = enc_h2 = 0;
+            enc_gil_n = enc_gil_last = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    enc_split2 = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    enc_ybase2 = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "a18c=", 5))
+                    enc_h2 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a190=", 5))
+                    enc_w2 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    s->g_10e9d0 = (uint8_t)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+            }
+            *(int *)(enc_tbuf + 0) = tx;
+            *(int *)(enc_tbuf + 4) = ty;
+            enc_tbuf[0x10] = (unsigned char)tst;
+            s->touch_1066d0 = enc_tbuf;
+            s->ds_split = &enc_split2;
+            s->ccp_ybase = &enc_ybase2;
+            s->ds_w = &enc_w2;
+            s->ds_h = &enc_h2;
+            s->get_item_list = enc_gil_h;
+            shop_forge_melting_touch(s);
+            printf("a3d=%u e9d0=%u\n", s->g_10ea3d, s->g_10e9d0);
+            printf("e954=%u g754=%u\n", s->g_10ea54, s->g_106754);
+            printf("sps=%d status41=%u\n",
+                   s->set_play_status_106758, s->status_10ea41);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("gil=%d,%d\n", enc_gil_n, enc_gil_last);
+            printf("rects=%d", s->rect_count);
+            for (i = 0; i < s->rect_count &&
+                        i < (int)(sizeof s->rects / sizeof s->rects[0]);
+                 i++)
+                printf(";%d,%d,%d,%d", s->rects[i][0], s->rects[i][1],
+                       s->rects[i][2], s->rects[i][3]);
+            printf("\n");
+        } else if (!strcmp(fn, "skey") || !strcmp(fn, "stouch")) {
+            /* shop skey/stouch [k=v ...] - forgeSokettingKey/Touch
+             * @ELF 0x38138/0x381fc (u20). Mismos parametros y salidas
+             * que mkey/mtouch (skey: bkey= kc= a3d= e9d0=; stouch:
+             * tx= ty= tst= split= ybase= a190= a18c= e9d0= a3d=).
+             * Diferencias vs melting: getItemList(0xa), strh 0x83, y
+             * kc 0x30/-0x10 sin setGamePlayStatus en la Key. */
+            static int sok_split, sok_ybase, sok_w, sok_h;
+            int tx = 0, ty = 0, tst = 0;
+
+            sok_split = sok_ybase = sok_w = sok_h = 0;
+            enc_gil_n = enc_gil_last = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    sok_split = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    sok_ybase = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "a18c=", 5))
+                    sok_h = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a190=", 5))
+                    sok_w = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a3d=", 4))
+                    s->g_10ea3d = (uint8_t)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    s->g_10e9d0 = (uint8_t)strtol(a + 5, 0, 0);
+            }
+            *(int *)(enc_tbuf + 0) = tx;
+            *(int *)(enc_tbuf + 4) = ty;
+            enc_tbuf[0x10] = (unsigned char)tst;
+            s->touch_1066d0 = enc_tbuf;
+            s->ds_split = &sok_split;
+            s->ccp_ybase = &sok_ybase;
+            s->ds_w = &sok_w;
+            s->ds_h = &sok_h;
+            s->get_item_list = enc_gil_h;
+            if (!strcmp(fn, "skey"))
+                shop_forge_soketting_key(s);
+            else
+                shop_forge_soketting_touch(s);
+            printf("a3d=%u e9d0=%u\n", s->g_10ea3d, s->g_10e9d0);
+            printf("e954=%u g754=%u\n", s->g_10ea54, s->g_106754);
+            printf("sps=%d status41=%u\n",
+                   s->set_play_status_106758, s->status_10ea41);
+            printf("cigm=%d,%d,%d\n", s->cigm_count, s->cigm_last_state,
+                   s->cigm_last_init);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("gil=%d,%d\n", enc_gil_n, enc_gil_last);
+            if (!strcmp(fn, "stouch")) {
+                printf("rects=%d", s->rect_count);
+                for (i = 0; i < s->rect_count &&
+                            i < (int)(sizeof s->rects /
+                                      sizeof s->rects[0]);
+                     i++)
+                    printf(";%d,%d,%d,%d", s->rects[i][0],
+                           s->rects[i][1], s->rects[i][2],
+                           s->rects[i][3]);
+                printf("\n");
+            }
+        } else if (!strcmp(fn, "bmkey") || !strcmp(fn, "bmtouch")) {
+            /* shop bmkey/bmtouch [k=v ...] - buyMultiItemPopupKey/Touch
+             * @ELF 0x2c068/0x2c2e8 (u99). bmkey: bkey= kc= qty= a4f=
+             * ids= money= ptbl= max= cur= arr= full=. bmtouch: tx= ty=
+             * tst= split= ybase= (sin gate). Salidas: qty final + dst
+             * sync c944 + cadena de compra (cfi/rmm/pit/spif/spt/play). */
+            static int16_t bm_ids[0x20];
+            static int32_t bm_ptbl[0x40];
+            static unsigned char bm_items[0x6a * 8];
+            static int32_t bm_money;
+            static const unsigned char *bm_touchrec;
+            int bm_qty = 0, bm_a4f = 0, bm_max = 0, bm_cur = 0;
+            int bm_moneyv = 0, bm_full = 0, bm_nids = 0, bm_nptbl = 0;
+            int bm_narr = 0;
+            int tx = 0, ty = 0, tst = 0, bm_split = 0, bm_ybase = 0;
+
+            memset(bm_ids, 0, sizeof bm_ids);
+            memset(bm_ptbl, 0, sizeof bm_ptbl);
+            memset(bm_items, 0, sizeof bm_items);
+            bm_money = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qty=", 4))
+                    bm_qty = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a4f=", 4))
+                    bm_a4f = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "ids=", 4)) {
+                    const char *p = a + 4;
+
+                    while (*p && bm_nids < (int)(sizeof bm_ids /
+                                                sizeof bm_ids[0])) {
+                        bm_ids[bm_nids++] =
+                            (int16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "money=", 6)) {
+                    bm_moneyv = (int)strtol(a + 6, 0, 0);
+                } else if (!strncmp(a, "ptbl=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && bm_nptbl < (int)(sizeof bm_ptbl /
+                                                 sizeof bm_ptbl[0])) {
+                        bm_ptbl[bm_nptbl++] =
+                            (int32_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "max=", 4))
+                    bm_max = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "cur=", 4))
+                    bm_cur = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "arr=", 4)) {
+                    const char *p = a + 4;
+
+                    while (*p && bm_narr < 8) {
+                        long id = strtol(p, (char **)&p, 0);
+                        long cnt = 0;
+
+                        if (*p == ',')
+                            p++;
+                        cnt = strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                        bm_items[bm_narr * 0x6a + 0] =
+                            (unsigned char)(id & 0xff);
+                        bm_items[bm_narr * 0x6a + 1] =
+                            (unsigned char)((id >> 8) & 0xff);
+                        bm_items[bm_narr * 0x6a + 2] =
+                            (unsigned char)(cnt & 0xff);
+                        bm_items[bm_narr * 0x6a + 3] =
+                            (unsigned char)((cnt >> 8) & 0xff);
+                        bm_narr++;
+                    }
+                } else if (!strncmp(a, "full=", 5))
+                    bm_full = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    bm_split = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    bm_ybase = (int)strtol(a + 6, 0, 0);
+            }
+            s->g_11c938 = bm_nids ? (intptr_t)bm_ids : 0;
+                                            /* *(int*)0x11c938: puntero a
+                                             * ids s16 (NULL -> cap 0) */
+            s->g_10ea4f = (uint8_t)bm_a4f;
+            s->g_10ea52 = (uint16_t)bm_qty;
+            s->g_123b48 = (uint8_t)bm_max;
+            s->g_123b49 = (uint8_t)bm_cur;
+            s->items_123b4a = bm_items;
+            bm_money = (int32_t)bm_moneyv;
+            s->money_ptr = &bm_money;
+            s->price_table = bm_ptbl;
+            s->check_full_inven = shop_popup_full;
+            shop_popup_full_v = (uint8_t)bm_full;
+            if (!strcmp(fn, "bmkey")) {
+                shop_buy_multi_key(s);
+            } else {
+                *(int *)(enc_tbuf + 0) = tx;
+                *(int *)(enc_tbuf + 4) = ty;
+                enc_tbuf[0x10] = (unsigned char)tst;
+                bm_touchrec = enc_tbuf;
+                s->touch_1066d0 = bm_touchrec;
+                s->ds_split = &bm_split;
+                s->ccp_ybase = &bm_ybase;
+                shop_buy_multi_touch(s);
+            }
+            printf("qty=%u\n", s->g_10ea52);
+            printf("c938=%d\n", (int)s->g_11c938);
+            printf("c944=%d\n", (int)s->g_11c944);
+            printf("cfi=%d,%d,%d\n", s->cfi_count, s->cfi_last_id,
+                   s->cfi_last_n);
+            printf("rmm=%d,%d,%d\n", s->rmm_count, s->rmm_last_price,
+                   s->rmm_last_flag);
+            printf("pit=%d,%d,%d,%d\n", s->pit_count, s->pit_last_id,
+                   s->pit_last_n, s->pit_last_flag);
+            printf("spif=%d,%d,%d,%d,%d,%d\n", s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            if (!strcmp(fn, "bmtouch")) {
+                printf("rects=%d", s->rect_count);
+                for (i = 0; i < s->rect_count &&
+                            i < (int)(sizeof s->rects /
+                                      sizeof s->rects[0]);
+                     i++)
+                    printf(";%d,%d,%d,%d", s->rects[i][0],
+                           s->rects[i][1], s->rects[i][2],
+                           s->rects[i][3]);
+                printf("\n");
+            }
+        } else if (!strcmp(fn, "smkey") || !strcmp(fn, "smtouch")) {
+            /* shop smkey/smtouch [k=v ...] - sellMultiItemPopupKey/Touch
+             * @ELF 0x2bd24/0x2be84 (u98). smkey: bkey= kc= qty= imax= id=
+             * a51= price= rem=. smtouch: tx= ty= tst= split= ybase= qty=
+             * imax= id= a51= price= rem=. Salidas: qty final + contadores
+             * de la cadena de venta (gisp/rmm/rem/spif/spt/play). */
+            static unsigned char sm_rec[4];
+            static intptr_t sm_holder;
+            static int sm_price, sm_remret;
+            static const unsigned char *sm_touchrec;
+            int sm_qty = 0, sm_imax = 0, sm_a51 = 0;
+            int tx = 0, ty = 0, tst = 0, sm_split = 0, sm_ybase = 0;
+
+            sm_rec[0] = sm_rec[1] = sm_rec[2] = sm_rec[3] = 0;
+            sm_price = sm_remret = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qty=", 4))
+                    sm_qty = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "imax=", 5))
+                    sm_imax = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "id=", 3))
+                    sm_rec[0] = (unsigned char)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "idh=", 4))
+                    sm_rec[1] = (unsigned char)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a51=", 4))
+                    sm_a51 = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "price=", 6))
+                    sm_price = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "rem=", 4))
+                    sm_remret = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    sm_split = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    sm_ybase = (int)strtol(a + 6, 0, 0);
+            }
+            sm_rec[2] = (unsigned char)(sm_imax & 0xff);
+            sm_rec[3] = (unsigned char)((sm_imax >> 8) & 0xff);
+            sm_holder = (intptr_t)sm_rec;
+            s->item_ptr = (const void *const *)&sm_holder;
+            s->g_10ea51 = (uint8_t)sm_a51;
+            s->g_10ea52 = (uint16_t)sm_qty;
+            s->get_item_sell_price = shop_popup_price;
+            s->remove_item_from_inven_use_idx = shop_popup_rem;
+            shop_popup_price_v = sm_price;
+            shop_popup_remret_v = sm_remret;
+            if (!strcmp(fn, "smkey")) {
+                shop_sell_multi_key(s);
+            } else {
+                *(int *)(enc_tbuf + 0) = tx;
+                *(int *)(enc_tbuf + 4) = ty;
+                enc_tbuf[0x10] = (unsigned char)tst;
+                sm_touchrec = enc_tbuf;
+                s->touch_1066d0 = sm_touchrec;
+                s->ds_split = &sm_split;
+                s->ccp_ybase = &sm_ybase;
+                shop_sell_multi_touch(s);
+            }
+            printf("qty=%u\n", s->g_10ea52);
+            printf("gisp=%d\n", s->gisp_count);
+            printf("rmm=%d,%d,%d\n", s->rmm_count, s->rmm_last_price,
+                   s->rmm_last_flag);
+            printf("rem=%d,%d,%d\n", s->rem_count, s->rem_last_id,
+                   s->rem_last_sort);
+            printf("spif=%d,%d,%d,%d,%d,%d\n", s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            if (!strcmp(fn, "smtouch")) {
+                printf("rects=%d", s->rect_count);
+                for (i = 0; i < s->rect_count &&
+                            i < (int)(sizeof s->rects /
+                                      sizeof s->rects[0]);
+                     i++)
+                    printf(";%d,%d,%d,%d", s->rects[i][0],
+                           s->rects[i][1], s->rects[i][2],
+                           s->rects[i][3]);
+                printf("\n");
+            }
+        } else if (!strcmp(fn, "delkey") || !strcmp(fn, "deltouch")) {
+            /* shop delkey/deltouch [k=v ...] - deleteMultiItemPopupKey/
+             * Touch @ELF 0x2c5e0/0x2c770 (u100). delkey: bkey= kc= qty=
+             * imax= id= idh= a51= a50= sinv= gsi= rem= norec=. deltouch:
+             * tx= ty= tst= split= ybase= qty= imax= id= idh= a51= rem=
+             * norec=. Salidas: qty final + git (getItemInvenType real,
+             * referencia para el espejo) + cadena de borrado (gsi/sinv/
+             * rem/spif/spt/play). */
+            static unsigned char dm_rec[4];
+            static intptr_t dm_holder;
+            static const unsigned char *dm_touchrec;
+            int dm_qty = 0, dm_imax = 0, dm_id = 0, dm_a51 = 0;
+            int dm_a50 = 0, dm_sinv = 0, dm_gsi = 0, dm_remret = 0;
+            int dm_norec = 0;
+            int tx = 0, ty = 0, tst = 0, dm_split = 0, dm_ybase = 0;
+
+            dm_rec[0] = dm_rec[1] = dm_rec[2] = dm_rec[3] = 0;
+            dm_remret = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "bkey=", 5))
+                    shop_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    shop_keycode = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qty=", 4))
+                    dm_qty = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "imax=", 5))
+                    dm_imax = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "id=", 3))
+                    dm_id = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "idh=", 4))
+                    dm_id = (dm_id & 0xff) |
+                            (((int)strtol(a + 4, 0, 0) & 0xff) << 8);
+                else if (!strncmp(a, "a51=", 4))
+                    dm_a51 = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a50=", 4))
+                    dm_a50 = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "sinv=", 5))
+                    dm_sinv = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "gsi=", 4))
+                    dm_gsi = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "rem=", 4))
+                    dm_remret = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "norec=", 6))
+                    dm_norec = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "tx=", 3))
+                    tx = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ty=", 3))
+                    ty = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tst=", 4))
+                    tst = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    dm_split = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    dm_ybase = (int)strtol(a + 6, 0, 0);
+            }
+            dm_rec[0] = (unsigned char)(dm_id & 0xff);
+            dm_rec[1] = (unsigned char)((dm_id >> 8) & 0xff);
+            dm_rec[2] = (unsigned char)(dm_imax & 0xff);
+            dm_rec[3] = (unsigned char)((dm_imax >> 8) & 0xff);
+            dm_holder = (intptr_t)dm_rec;
+            s->item_ptr = dm_norec
+                              ? NULL : (const void *const *)&dm_holder;
+                                            /* *(0x10ea58): rec = [0];
+                                             * norec=1 -> rec NULL
+                                             * (sustitucion del port:
+                                             * max 0 / id 0) */
+            s->g_10ea50 = (uint8_t)dm_a50;
+            s->g_10ea51 = (uint8_t)dm_a51;
+            s->g_10673c = (uint8_t)dm_sinv;
+            s->g_10ea52 = (uint16_t)dm_qty;
+            s->remove_item_from_inven_use_idx = shop_popup_rem;
+            shop_popup_remret_v = dm_remret;
+            s->get_sort_index = shop_popup_gsort;
+            shop_popup_gsort_v = dm_gsi;
+            s->sort_inventory = shop_popup_sinv;
+            if (!strcmp(fn, "delkey")) {
+                shop_delete_multi_key(s);
+            } else {
+                *(int *)(enc_tbuf + 0) = tx;
+                *(int *)(enc_tbuf + 4) = ty;
+                enc_tbuf[0x10] = (unsigned char)tst;
+                dm_touchrec = enc_tbuf;
+                s->touch_1066d0 = dm_touchrec;
+                s->ds_split = &dm_split;
+                s->ccp_ybase = &dm_ybase;
+                shop_delete_multi_touch(s);
+            }
+            printf("qty=%u\n", s->g_10ea52);
+            printf("git=%d\n",
+                   (dm_id >= 0 &&
+                    dm_id < (int)(sizeof ITEM_DATA / 9))
+                       ? inven_get_item_inven_type(dm_id) : -1);
+            printf("gsort=%d,%d,%d\n", s->gsort_count, s->gsort_last_a,
+                   s->gsort_ret);
+            printf("sinv=%d,%d\n", s->sinv_count, s->sinv_last_a);
+            printf("rem=%d,%d,%d\n", s->rem_count, s->rem_last_id,
+                   s->rem_last_sort);
+            printf("spif=%d,%d,%d,%d,%d,%d\n", s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("spt=%d,%d\n", s->spt_count, s->spt_last_t);
+            printf("play=%d,%d,%d\n", s->play_count, s->last_play_id,
+                   s->last_play_flag);
+            if (!strcmp(fn, "deltouch")) {
+                printf("rects=%d", s->rect_count);
+                for (i = 0; i < s->rect_count &&
+                            i < (int)(sizeof s->rects /
+                                      sizeof s->rects[0]);
+                     i++)
+                    printf(";%d,%d,%d,%d", s->rects[i][0],
+                           s->rects[i][1], s->rects[i][2],
+                           s->rects[i][3]);
+                printf("\n");
+            }
+        } else if (!strcmp(fn, "deldraw")) {
+            /* shop deldraw [k=v ...] - drawDeleteMultiItemPopup @ELF
+             * 0x28ad8 (u101). split=/ybase=: *(GOT 0x79210/0x79214).
+             * id=: (s16)rec[0] (rec = *(0x10ea58), GOT 0x79624; rec de
+             * 4 bytes estaticos). norec=: rec NULL (sustitucion u101:
+             * id 0). qty=: *(u16*)0x10ea52 (GOT 0x7962c). a44=: *(grp
+             * 0x792bc + 0x44). a8c=/a70=/a74=/a68=/a6c=: *(assets
+             * 0x792d4 + off). db=/dbat=: bytes flat (9 por item, GOT
+             * 0x792e0). spt=: int flat (GOT 0x792dc). names=/nameat=:
+             * strings stride 0x2d (GOT 0x792fc). Salida inv= (log de
+             * hooks: O=drawOkPopupBox, c/f/s, d=GL_DrawString,
+             * I=GRP_DrawImage, J=GRP_DrawSubImage, X=DrawSubImageEX) +
+             * ops= (fop de ds_str con "KEY_STR_1910" @0xb8b5c) +
+             * contadores + noff (offset del strcpy, id*0x2d) +
+             * namebuf (sprintf "%d" @0x74e30 con qty). */
+            static unsigned char dd_db[9 * 0x400];
+            static int dd_spt[0x40];
+            static int dd_assets[0x40];
+            static int dd_grp[0x40];
+            static char dd_narea[0x2d * 0x400];
+            static char dd_namebuf[0x40];
+            static unsigned char dd_rec[4];
+            static intptr_t dd_holder;
+            static int32_t dd_splitv, dd_ybasev;
+            static char dd_ops[4096];
+            int dd_id = 0, dd_qty = 0, dd_norec = 0;
+            int dd_namen = 0, dd_nnameat = 0;
+
+            memset(dd_db, 0, sizeof dd_db);
+            memset(dd_spt, 0, sizeof dd_spt);
+            memset(dd_assets, 0, sizeof dd_assets);
+            memset(dd_grp, 0, sizeof dd_grp);
+            memset(dd_narea, 0, sizeof dd_narea);
+            memset(dd_namebuf, 0, sizeof dd_namebuf);
+            dd_splitv = dd_ybasev = 0;
+            dd_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "split=", 6))
+                    dd_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    dd_ybasev = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "id=", 3))
+                    dd_id = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qty=", 4))
+                    dd_qty = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "norec=", 6))
+                    dd_norec = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "a44=", 4))
+                    dd_grp[0x44 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a8c=", 4))
+                    dd_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a70=", 4))
+                    dd_assets[0x70 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a74=", 4))
+                    dd_assets[0x74 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a68=", 4))
+                    dd_assets[0x68 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a6c=", 4))
+                    dd_assets[0x6c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < (int)sizeof dd_db)
+                            dd_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x40) {
+                        dd_spt[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x40) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dd_narea + nn * 0x2d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "nameat=", 7) &&
+                           dd_nnameat < 16) {
+                    const char *p = a + 7;
+                    int idx = (int)strtol(p, (char **)&p, 0);
+
+                    if (*p == ':' && idx >= 0 &&
+                        idx < 0x400) {
+                        const char *q = strchr(p + 1, ',');
+                        int len = q ? (int)(q - p - 1)
+                                    : (int)strlen(p + 1);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dd_narea + idx * 0x2d, p + 1,
+                               (size_t)len);
+                        dd_namen = idx + 1 > dd_namen ?
+                            idx + 1 : dd_namen;
+                        dd_nnameat++;
+                    }
+                }
+            }
+            (void)dd_namen;
+            dd_rec[0] = (unsigned char)(dd_id & 0xff);
+            dd_rec[1] = (unsigned char)((dd_id >> 8) & 0xff);
+            dd_holder = (intptr_t)dd_rec;
+            s->item_ptr = dd_norec
+                              ? NULL : (const void *const *)&dd_holder;
+                                            /* *(0x10ea58): rec = [0];
+                                             * norec=1 -> rec NULL
+                                             * (sustitucion u101:
+                                             * id 0) */
+            s->g_10ea52 = (uint16_t)dd_qty;
+            s->ds_split = &dd_splitv;
+            s->ccp_ybase = &dd_ybasev;
+            s->inv_namebuf = dd_namebuf;
+            s->inv_namebase = dd_narea;
+            s->inv_itemdb = dd_db;
+            s->inv_sprtab = (const int32_t *)dd_spt;
+            s->inv_assets = (const uint32_t *)dd_assets;
+            s->forge_grp_792bc = dd_grp;
+            s->forge_ops = dd_ops;
+            s->forge_ops_cap = (int)sizeof dd_ops;
+            s->forge_ops_n = 0;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_set_scale = inv_set_scale;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->grp_draw_sub_image_ex = dd_gsx_h;
+            s->gl_draw_string = inv_draw_string;
+            s->draw_image_alphabet = ccp_dia_h;
+                                            /* drawOkPopupBox bl
+                                             * 0x28580 @0x28af8 es
+                                             * llamada 1:1 a
+                                             * shop_draw_ok_popup_box
+                                             * (u102) */
+            shop_draw_delete_multi(s);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("ops=%s\n", dd_ops);
+            printf("gdi5=%d gsi9=%d gsx=%d gsc=%d gfb=%d gss=%d"
+                   " fds=%d gds=%d gia=%d dgx=%d dgw=%d noff=%d"
+                   " namebuf=%s\n",
+                   s->gdi5_count, s->gsi9_count, s->gsx_count,
+                   s->gsc_count, s->gfb_count, s->gss_count,
+                   s->fds_count, s->gds_count, s->gia_count,
+                   s->dgx_count, s->dgw_count, s->inv_name_last,
+                   dd_namebuf);
+        } else if (!strcmp(fn, "seldraw")) {
+            /* shop seldraw [k=v ...] - drawSellMultiItemPopup @ELF
+             * 0x285dc (u103). Mismos args que deldraw (split=/ybase=/
+             * id=/norec=/qty=/a44=/a8c=/a70=/a74=/a68=/a6c=/db=/dbat=/
+             * spt=/names=/nameat=) + price=: retorno scriptado de
+             * getItemSellPrice @0x63b4c (bl @0x287dc; el espejo
+             * verifica total = price*qty). Salida inv= (log de hooks:
+             * U/W/s/A de drawOkPopupBox u102, c/f/s, d=GL_DrawString,
+             * I=GRP_DrawImage, J=GRP_DrawSubImage, X=DrawSubImageEX) +
+             * ops= (fop de ds_str con "KEY_STR_199" @0xb83dc y
+             * "%s: %d" @0x75b1f) + contadores + noff (id*0x2d) +
+             * namebuf (ultimo sprintf: "%d" con price*qty). */
+            static unsigned char sd_db[9 * 0x400];
+            static int sd_spt[0x40];
+            static int sd_assets[0x40];
+            static int sd_grp[0x40];
+            static char sd_narea[0x2d * 0x400];
+            static char sd_namebuf[0x40];
+            static unsigned char sd_rec[4];
+            static intptr_t sd_holder;
+            static int32_t sd_splitv, sd_ybasev;
+            static char sd_ops[4096];
+            int sd_id = 0, sd_qty = 0, sd_norec = 0, sd_price = 0;
+            int sd_namen = 0, sd_nnameat = 0;
+
+            memset(sd_db, 0, sizeof sd_db);
+            memset(sd_spt, 0, sizeof sd_spt);
+            memset(sd_assets, 0, sizeof sd_assets);
+            memset(sd_grp, 0, sizeof sd_grp);
+            memset(sd_narea, 0, sizeof sd_narea);
+            memset(sd_namebuf, 0, sizeof sd_namebuf);
+            sd_splitv = sd_ybasev = 0;
+            sd_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "split=", 6))
+                    sd_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    sd_ybasev = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "id=", 3))
+                    sd_id = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qty=", 4))
+                    sd_qty = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "norec=", 6))
+                    sd_norec = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "price=", 6))
+                    sd_price = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "a44=", 4))
+                    sd_grp[0x44 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a8c=", 4))
+                    sd_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a70=", 4))
+                    sd_assets[0x70 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a74=", 4))
+                    sd_assets[0x74 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a68=", 4))
+                    sd_assets[0x68 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a6c=", 4))
+                    sd_assets[0x6c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < (int)sizeof sd_db)
+                            sd_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x40) {
+                        sd_spt[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x40) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(sd_narea + nn * 0x2d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "nameat=", 7) &&
+                           sd_nnameat < 16) {
+                    const char *p = a + 7;
+                    int idx = (int)strtol(p, (char **)&p, 0);
+
+                    if (*p == ':' && idx >= 0 &&
+                        idx < 0x400) {
+                        const char *q = strchr(p + 1, ',');
+                        int len = q ? (int)(q - p - 1)
+                                    : (int)strlen(p + 1);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(sd_narea + idx * 0x2d, p + 1,
+                               (size_t)len);
+                        sd_namen = idx + 1 > sd_namen ?
+                            idx + 1 : sd_namen;
+                        sd_nnameat++;
+                    }
+                }
+            }
+            (void)sd_namen;
+            sd_rec[0] = (unsigned char)(sd_id & 0xff);
+            sd_rec[1] = (unsigned char)((sd_id >> 8) & 0xff);
+            sd_holder = (intptr_t)sd_rec;
+            s->item_ptr = sd_norec
+                              ? NULL : (const void *const *)&sd_holder;
+                                            /* *(0x10ea58): rec = [0];
+                                             * norec=1 -> rec NULL
+                                             * (sustitucion u103: id 0 /
+                                             * precio 0) */
+            s->g_10ea52 = (uint16_t)sd_qty;
+            s->ds_split = &sd_splitv;
+            s->ccp_ybase = &sd_ybasev;
+            s->inv_namebuf = sd_namebuf;
+            s->inv_namebase = sd_narea;
+            s->inv_itemdb = sd_db;
+            s->inv_sprtab = (const int32_t *)sd_spt;
+            s->inv_assets = (const uint32_t *)sd_assets;
+            s->forge_grp_792bc = sd_grp;
+            s->forge_ops = sd_ops;
+            s->forge_ops_cap = (int)sizeof sd_ops;
+            s->forge_ops_n = 0;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_set_scale = inv_set_scale;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->grp_draw_sub_image_ex = dd_gsx_h;
+            s->gl_draw_string = inv_draw_string;
+            s->draw_image_alphabet = ccp_dia_h;
+            s->get_item_sell_price = shop_popup_price;
+                                            /* getItemSellPrice bl
+                                             * 0x63b4c @0x287dc */
+            shop_popup_price_v = sd_price;
+            shop_draw_sell_multi(s);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("ops=%s\n", sd_ops);
+            printf("gdi5=%d gsi9=%d gsx=%d gsc=%d gfb=%d gss=%d"
+                   " fds=%d gds=%d gia=%d dgx=%d dgw=%d noff=%d"
+                   " namebuf=%s\n",
+                   s->gdi5_count, s->gsi9_count, s->gsx_count,
+                   s->gsc_count, s->gfb_count, s->gss_count,
+                   s->fds_count, s->gds_count, s->gia_count,
+                   s->dgx_count, s->dgw_count, s->inv_name_last,
+                   sd_namebuf);
+        } else if (!strcmp(fn, "bmdraw")) {
+            /* shop bmdraw [k=v ...] - drawBuyMultiItemPopup @ELF
+             * 0x2884c (u104). Args de seldraw pero la fuente del id es
+             * el array ids= (s16, *(int*)0x11c938; sync c944 @0x28874-76)
+             * con cursor a4f= ((s8)*0x10ea4f @0x2887a-84) en vez de
+             * id=/norec=, y el precio sale de ptbl= (price_table *(GOT
+             * 0x79640) @0x28a5c-62, patron u99) en vez de price=.
+             * Salida inv= (log de hooks: U/W/s/A de drawOkPopupBox
+             * u102, c/f/s, d=GL_DrawString, I=GRP_DrawImage, J=
+             * GRP_DrawSubImage, X=DrawSubImageEX) + ops= (fop de ds_str
+             * con "KEY_STR_197" @0xb841c y "Price" @0x75c1f) +
+             * contadores + noff (id*0x2d) + namebuf (ultimo sprintf:
+             * "%d" con price*qty) + c938/c944 (sync). */
+            static unsigned char bd_db[9 * 0x400];
+            static int bd_spt[0x40];
+            static int bd_assets[0x40];
+            static int bd_grp[0x40];
+            static char bd_narea[0x2d * 0x400];
+            static char bd_namebuf[0x40];
+            static int16_t bd_ids[0x40];
+            static int32_t bd_ptbl[0x40];
+            static int32_t bd_splitv, bd_ybasev;
+            static char bd_ops[4096];
+            int bd_qty = 0, bd_a4f = 0, bd_nids = 0, bd_nptbl = 0;
+            int bd_namen = 0, bd_nnameat = 0;
+
+            memset(bd_db, 0, sizeof bd_db);
+            memset(bd_spt, 0, sizeof bd_spt);
+            memset(bd_assets, 0, sizeof bd_assets);
+            memset(bd_grp, 0, sizeof bd_grp);
+            memset(bd_narea, 0, sizeof bd_narea);
+            memset(bd_namebuf, 0, sizeof bd_namebuf);
+            memset(bd_ids, 0, sizeof bd_ids);
+            memset(bd_ptbl, 0, sizeof bd_ptbl);
+            bd_splitv = bd_ybasev = 0;
+            bd_ops[0] = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "split=", 6))
+                    bd_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    bd_ybasev = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "qty=", 4))
+                    bd_qty = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a4f=", 4))
+                    bd_a4f = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "ids=", 4)) {
+                    const char *p = a + 4;
+
+                    while (*p && bd_nids < (int)(sizeof bd_ids /
+                                                sizeof bd_ids[0])) {
+                        bd_ids[bd_nids++] =
+                            (int16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "ptbl=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && bd_nptbl < (int)(sizeof bd_ptbl /
+                                                 sizeof bd_ptbl[0])) {
+                        bd_ptbl[bd_nptbl++] =
+                            (int32_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "a44=", 4))
+                    bd_grp[0x44 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a8c=", 4))
+                    bd_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a70=", 4))
+                    bd_assets[0x70 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a74=", 4))
+                    bd_assets[0x74 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a68=", 4))
+                    bd_assets[0x68 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a6c=", 4))
+                    bd_assets[0x6c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < (int)sizeof bd_db)
+                            bd_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x40) {
+                        bd_spt[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x40) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(bd_narea + nn * 0x2d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "nameat=", 7) &&
+                           bd_nnameat < 16) {
+                    const char *p = a + 7;
+                    int idx = (int)strtol(p, (char **)&p, 0);
+
+                    if (*p == ':' && idx >= 0 &&
+                        idx < 0x400) {
+                        const char *q = strchr(p + 1, ',');
+                        int len = q ? (int)(q - p - 1)
+                                    : (int)strlen(p + 1);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(bd_narea + idx * 0x2d, p + 1,
+                               (size_t)len);
+                        bd_namen = idx + 1 > bd_namen ?
+                            idx + 1 : bd_namen;
+                        bd_nnameat++;
+                    }
+                }
+            }
+            (void)bd_namen;
+            s->g_11c938 = bd_nids ? (intptr_t)bd_ids : 0;
+                                            /* *(int*)0x11c938: puntero a
+                                             * ids s16 (NULL -> id 0,
+                                             * sustitucion u104) */
+            s->g_10ea4f = (uint8_t)bd_a4f;  /* *(u8*)0x10ea4f @0x2887a-c */
+            s->g_10ea52 = (uint16_t)bd_qty; /* *(u16*)0x10ea52 @0x2896c */
+            s->price_table = bd_ptbl;       /* *(GOT 0x79640) @0x28a5c */
+            s->ds_split = &bd_splitv;
+            s->ccp_ybase = &bd_ybasev;
+            s->inv_namebuf = bd_namebuf;
+            s->inv_namebase = bd_narea;
+            s->inv_itemdb = bd_db;
+            s->inv_sprtab = (const int32_t *)bd_spt;
+            s->inv_assets = (const uint32_t *)bd_assets;
+            s->forge_grp_792bc = bd_grp;
+            s->forge_ops = bd_ops;
+            s->forge_ops_cap = (int)sizeof bd_ops;
+            s->forge_ops_n = 0;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_set_scale = inv_set_scale;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->grp_draw_sub_image_ex = dd_gsx_h;
+            s->gl_draw_string = inv_draw_string;
+            s->draw_image_alphabet = ccp_dia_h;
+            shop_draw_buy_multi(s);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("ops=%s\n", bd_ops);
+            printf("gdi5=%d gsi9=%d gsx=%d gsc=%d gfb=%d gss=%d"
+                   " fds=%d gds=%d gia=%d dgx=%d dgw=%d noff=%d"
+                   " namebuf=%s\n",
+                   s->gdi5_count, s->gsi9_count, s->gsx_count,
+                   s->gsc_count, s->gfb_count, s->gss_count,
+                   s->fds_count, s->gds_count, s->gia_count,
+                   s->dgx_count, s->dgw_count, s->inv_name_last,
+                   bd_namebuf);
+            printf("c938=%d\n", (int)s->g_11c938);
+            printf("c944=%d\n", (int)s->g_11c944);
+        } else if (!strcmp(fn, "rmitem")) {
+            /* shop rmitem [k=v ...] - removeShopItem @ELF 0x62840 (u105).
+             * kind= (g_11c918, selector tab2: 3/4/otro), idx=, cnt3=/
+             * cnt4= (bounds g_11d9ef/g_11ccad) e ids3=/ids4= (u16 id de
+             * cada record; records base g_11d9f0/g_11ccae, stride 0x6a).
+             * Salida ret= (r0: iteraciones), off= (r1: idx*0x6a), cnt3=/
+             * cnt4= finales e ids3=/ids4= finales (memmove/strh -1
+             * visibles). kind otro -> estado intacto (pop @0x62916). */
+            static uint8_t ri_recs3[0x6a * 0x100];
+            static uint8_t ri_recs4[0x6a * 0x100];
+            int ri_kind = 0, ri_idx = 0, ri_cnt3 = 0, ri_cnt4 = 0;
+            int ri_n3 = 0, ri_n4 = 0, ri_ret, ri_i;
+
+            memset(ri_recs3, 0, sizeof ri_recs3);
+            memset(ri_recs4, 0, sizeof ri_recs4);
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "kind=", 5))
+                    ri_kind = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "idx=", 4))
+                    ri_idx = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "cnt3=", 5))
+                    ri_cnt3 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "cnt4=", 5))
+                    ri_cnt4 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "ids3=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && ri_n3 < 0x100) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        ri_recs3[ri_n3 * 0x6a] =
+                            (uint8_t)(v & 0xff);
+                        ri_recs3[ri_n3 * 0x6a + 1] =
+                            (uint8_t)((v >> 8) & 0xff);
+                        ri_n3++;
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "ids4=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p && ri_n4 < 0x100) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        ri_recs4[ri_n4 * 0x6a] =
+                            (uint8_t)(v & 0xff);
+                        ri_recs4[ri_n4 * 0x6a + 1] =
+                            (uint8_t)((v >> 8) & 0xff);
+                        ri_n4++;
+                        if (*p == ',')
+                            p++;
+                    }
+                }
+            }
+            s->g_11c918 = (uint8_t)ri_kind;
+                                            /* *(u8*)*(GOT 0x79554)
+                                             * @0x6284a-c */
+            s->g_11d9ef = (uint8_t)ri_cnt3; /* count sel==3 @0x628ac */
+            s->g_11d9f0 = (intptr_t)ri_recs3;
+                                            /* *(GOT 0x79754) @0x62862-4 */
+            s->g_11ccad = (uint8_t)ri_cnt4; /* count sel==4 @0x62908 */
+            s->g_11ccae = (intptr_t)ri_recs4;
+                                            /* *(GOT 0x7975c) @0x628be-c0 */
+            ri_ret = shop_remove_shop_item(s, ri_idx);
+            printf("ret=%d off=%d\n", ri_ret,
+                   (int)((intptr_t)ri_idx * 0x6a));
+            printf("cnt3=%d cnt4=%d\n", s->g_11d9ef, s->g_11ccad);
+            printf("ids3=");
+            for (ri_i = 0; ri_i < ri_n3; ri_i++)
+                printf("%s%d", ri_i ? "," : "",
+                       ri_recs3[ri_i * 0x6a] |
+                       (ri_recs3[ri_i * 0x6a + 1] << 8));
+            printf("\n");
+            printf("ids4=");
+            for (ri_i = 0; ri_i < ri_n4; ri_i++)
+                printf("%s%d", ri_i ? "," : "",
+                       ri_recs4[ri_i * 0x6a] |
+                       (ri_recs4[ri_i * 0x6a + 1] << 8));
+            printf("\n");
+        } else if (!strcmp(fn, "mvitem")) {
+            /* shop mvitem [k=v ...] - moveItemShopToInven @ELF 0x654dc
+             * (u106). kind= (g_11c918), idx= (indice de record del tab),
+             * ids3=/ids4= (u16 id de cada record del tab 3/4), subv=
+             * (u16 en +2 de cada record; count para checkFullInven),
+             * v12= (byte en +0x12; param_3 de setItem), recid=/recsub=/
+             * recv12= (record suelto para kind otro: estado previo de
+             * 0x10ea58) e imaxN=/icurN=/iidsN= (inventarios reales:
+             * 0=main 0x123b48/49/4a, 1=stuff 0x122e06/07/08, 2=card
+             * 0x120644/45/46; slots sin id = 0xffff vacio). Salida ret=,
+             * rec0= (id de *0x10ea58 final), cnt0=/cnt1=/cnt2= (cur
+             * finales) e inv0=/inv1=/inv2= (ids de los maxN primeros
+             * slots). */
+            static uint8_t mv_tab3[0x6a * 0x100];
+            static uint8_t mv_tab4[0x6a * 0x100];
+            static uint8_t mv_scratch[0x6a];
+            int mv_kind = 0, mv_idx = 0, mv_sub = 0, mv_v12 = 0;
+            int mv_recid = 0, mv_recsub = 0, mv_recv12 = 0;
+            int mv_ret, mv_i;
+            int mv_max[3] = {0, 0, 0}, mv_cur[3] = {0, 0, 0};
+            unsigned char *mv_arr[3];
+            int mv_n[3] = {0, 0, 0};
+
+            mv_arr[0] = &inven_main[0][0];
+            mv_arr[1] = &inven_stuff[0][0];
+            mv_arr[2] = &inven_card[0][0];
+            memset(mv_tab3, 0, sizeof mv_tab3);
+            memset(mv_tab4, 0, sizeof mv_tab4);
+            memset(mv_scratch, 0, sizeof mv_scratch);
+            memset(mv_arr[0], 0xff, sizeof inven_main);
+            memset(mv_arr[1], 0xff, sizeof inven_stuff);
+            memset(mv_arr[2], 0xff, sizeof inven_card);
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "kind=", 5))
+                    mv_kind = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "idx=", 4))
+                    mv_idx = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "subv=", 5))
+                    mv_sub = (int)strtol(a + 5, 0, 0) & 0xffff;
+                else if (!strncmp(a, "v12=", 4))
+                    mv_v12 = (int)strtol(a + 4, 0, 0) & 0xff;
+                else if (!strncmp(a, "recid=", 6))
+                    mv_recid = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "recsub=", 7))
+                    mv_recsub = (int)strtol(a + 7, 0, 0) & 0xffff;
+                else if (!strncmp(a, "recv12=", 7))
+                    mv_recv12 = (int)strtol(a + 7, 0, 0) & 0xff;
+                else if (!strncmp(a, "ids3=", 5) ||
+                         !strncmp(a, "ids4=", 5)) {
+                    unsigned char *buf = (a[3] == '3') ? mv_tab3
+                                                       : mv_tab4;
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    while (*p && n < 0x100) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        buf[n * 0x6a] = (uint8_t)(v & 0xff);
+                        buf[n * 0x6a + 1] =
+                            (uint8_t)((v >> 8) & 0xff);
+                        buf[n * 0x6a + 2] = (uint8_t)(mv_sub & 0xff);
+                        buf[n * 0x6a + 3] =
+                            (uint8_t)((mv_sub >> 8) & 0xff);
+                        buf[n * 0x6a + 0x12] = (uint8_t)mv_v12;
+                        n++;
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (a[0] == 'i' && a[1] == 'm' && a[2] == 'a' &&
+                           a[3] == 'x' && a[4] >= '0' && a[4] <= '2') {
+                    mv_max[a[4] - '0'] =
+                        (int)strtol(a + 6, 0, 0) & 0xff;
+                } else if (a[0] == 'i' && a[1] == 'c' && a[2] == 'u' &&
+                           a[3] == 'r' && a[4] >= '0' && a[4] <= '2') {
+                    mv_cur[a[4] - '0'] =
+                        (int)strtol(a + 6, 0, 0) & 0xff;
+                } else if (a[0] == 'i' && a[1] == 'i' && a[2] == 'd' &&
+                           a[3] == 's' && a[4] >= '0' && a[4] <= '2') {
+                    int slot = a[4] - '0';
+                    const char *p = a + 6;
+
+                    while (*p && mv_n[slot] < 112) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        mv_arr[slot][mv_n[slot] * 0x6a] =
+                            (uint8_t)(v & 0xff);
+                        mv_arr[slot][mv_n[slot] * 0x6a + 1] =
+                            (uint8_t)((v >> 8) & 0xff);
+                        mv_arr[slot][mv_n[slot] * 0x6a + 2] = 0;
+                        mv_arr[slot][mv_n[slot] * 0x6a + 3] = 0;
+                        mv_n[slot]++;
+                        if (*p == ',')
+                            p++;
+                    }
+                }
+            }
+            inven_main_max_size = (unsigned char)mv_max[0];
+            inven_main_cur_size = (unsigned char)mv_cur[0];
+            inven_stuff_max_size = (unsigned char)mv_max[1];
+            inven_stuff_cur_size = (unsigned char)mv_cur[1];
+            inven_card_max_size = (unsigned char)mv_max[2];
+            inven_card_cur_size = (unsigned char)mv_cur[2];
+            mv_scratch[0] = (uint8_t)(mv_recid & 0xff);
+            mv_scratch[1] = (uint8_t)((mv_recid >> 8) & 0xff);
+            mv_scratch[2] = (uint8_t)(mv_recsub & 0xff);
+            mv_scratch[3] = (uint8_t)((mv_recsub >> 8) & 0xff);
+            mv_scratch[0x12] = (uint8_t)mv_recv12;
+            s->g_11c918 = (uint8_t)mv_kind;
+            s->g_11d9f0 = (intptr_t)mv_tab3;
+            s->g_11ccae = (intptr_t)mv_tab4;
+            s->g_10ea58 = (intptr_t)mv_scratch;
+            mv_ret = shop_move_item_shop_to_inven(s, mv_idx);
+            printf("ret=%d rec0=%d\n", mv_ret,
+                   *(uint8_t *)(intptr_t)s->g_10ea58 |
+                   (*(uint8_t *)((intptr_t)s->g_10ea58 + 1) << 8));
+            printf("cnt0=%u cnt1=%u cnt2=%u\n",
+                   inven_main_cur_size, inven_stuff_cur_size,
+                   inven_card_cur_size);
+            for (mv_i = 0; mv_i < 3; mv_i++) {
+                int k;
+
+                printf("inv%d=", mv_i);
+                for (k = 0; k < mv_max[mv_i]; k++)
+                    printf("%s%d", k ? "," : "",
+                           mv_arr[mv_i][k * 0x6a] |
+                           (mv_arr[mv_i][k * 0x6a + 1] << 8));
+                printf("\n");
+            }
+            printf("q0=%u,%u q1=%u,%u q2=%u,%u\n",
+                   mv_arr[0][0x12], mv_arr[0][0x6a + 0x12],
+                   mv_arr[1][0x12], mv_arr[1][0x6a + 0x12],
+                   mv_arr[2][0x12], mv_arr[2][0x6a + 0x12]);
+        } else if (!strcmp(fn, "okdraw")) {
+            /* shop okdraw [x= y= split=] - drawOkPopupBox @ELF 0x28580
+             * (u102). x=/y=: args del caller. split=: *(int*)0x1ec188
+             * (**GOT 0x79210). Salida inv= (U=drawGameUIBox 0x61670,
+             * W=drawGameUIWidthBox 0x61964, s=GRP_SetScale 0x69240,
+             * A=drawImageAlphabet 0x60998 con "OK" @0x74d76) +
+             * contadores. */
+            static int32_t ok_splitv;
+            int ok_x = 0, ok_y = 0;
+
+            ok_splitv = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "x=", 2))
+                    ok_x = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "y=", 2))
+                    ok_y = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "split=", 6))
+                    ok_splitv = (int32_t)strtol(a + 6, 0, 0);
+            }
+            s->ds_split = &ok_splitv;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->grp_set_scale = inv_set_scale;
+            s->draw_image_alphabet = ccp_dia_h;
+            shop_draw_ok_popup_box(s, ok_x, ok_y);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("dgx=%d dgw=%d gss=%d gia=%d\n", s->dgx_count,
+                   s->dgw_count, s->gss_count, s->gia_count);
+        } else if (!strcmp(fn, "dmelting")) {
+            /* shop dmelting [k=v ...] - drawForgeMelting @ELF
+             * 0x411b8 (u21; incluye drawDarkBackground @0x401b4).
+             * split=/ybase=: *(GOT 0x79210/0x79214). w=/h=: ds_w/ds_h
+             * (GOT 0x791f8/0x79200). is_pad=/dev=: isPad @0x7c090 /
+             * getDeviceType @0x7c0b0. e9d0=: *(u8*)0x10e9d0. sel=:
+             * *(int*)0x7985c. a8c=: *(assets 0x792d4 + 0x8c). gc4=:
+             * *(grp 0x792bc + 0xc4). db=: bytes flat (9 por item,
+             * GOT 0x792e0). spt=: int flat (GOT 0x792dc). names=:
+             * strings separadas por coma, namebase stride 0x2d (GOT
+             * 0x792fc). itid=/icnt=/icol=: id (s16 +0), count (s16
+             * +0x10) y color (s8 +0x12) escritos en el slot e9d0 de
+             * items_123b4a (GOT 0x792e8). scol=: retorno scriptado de
+             * getItemStrColor @0x39b40. loc=KEY=VAL: tabla de
+             * getLocalizedString @0x1cc74. Salida ops= (log forge_ops
+             * en orden de llamada: E=s97636, U/W/n/T/c/f/a/s/g/d/I/J)
+             * + contadores. */
+            static unsigned char dm_db[9 * 0x400];
+            static int dm_spt[0x40];
+            static unsigned char dm_items[0x6a * 0x10];
+            static int dm_assets[0x40];
+            static int dm_grp[0x40];
+            static char dm_narea[0x2d * 0x400];
+            static char dm_namebuf[0x40];
+            static int32_t dm_splitv, dm_ybasev, dm_w, dm_h;
+            static char dm_ops[16384];
+            int dm_ispad = 0, dm_dev = 0, dm_e9d0 = 0, dm_sel = 0;
+            int dm_scol = 0, dm_namen = 0, dm_nnameat = 0;
+
+            memset(dm_db, 0, sizeof dm_db);
+            memset(dm_spt, 0, sizeof dm_spt);
+            memset(dm_items, 0, sizeof dm_items);
+            memset(dm_assets, 0, sizeof dm_assets);
+            memset(dm_grp, 0, sizeof dm_grp);
+            memset(dm_narea, 0, sizeof dm_narea);
+            memset(dm_namebuf, 0, sizeof dm_namebuf);
+            dm_splitv = dm_ybasev = dm_w = dm_h = 0;
+            dm_ops[0] = 0;
+            dm_locn = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "split=", 6))
+                    dm_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    dm_ybasev = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "w=", 2))
+                    dm_w = (int32_t)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "h=", 2))
+                    dm_h = (int32_t)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "is_pad=", 7))
+                    dm_ispad = (int)strtol(a + 7, 0, 0);
+                else if (!strncmp(a, "dev=", 4))
+                    dm_dev = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    dm_e9d0 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "sel=", 4))
+                    dm_sel = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a8c=", 4))
+                    dm_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "gc4=", 4))
+                    dm_grp[0xc4 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "itid=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "itid2=", 6) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 1] =
+                        (unsigned char)(strtol(a + 6, 0, 0) & 0xff);
+                else if (!strncmp(a, "icnt=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 0x10] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "icnt2=", 6) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 0x11] =
+                        (unsigned char)(strtol(a + 6, 0, 0) & 0xff);
+                else if (!strncmp(a, "icol=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 0x12] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "scol=", 5))
+                    dm_scol = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int nb = 0;
+
+                    while (*p && nb < (int)sizeof dm_db) {
+                        dm_db[nb++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < (int)sizeof dm_db)
+                            dm_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "nameat=", 7) &&
+                           dm_nnameat < 16) {
+                    const char *p = a + 7;
+                    int idx = (int)strtol(p, (char **)&p, 0);
+
+                    if (*p == ':' && idx >= 0 &&
+                        idx < 0x400) {
+                        const char *q = strchr(p + 1, ',');
+                        int len = q ? (int)(q - p - 1)
+                                    : (int)strlen(p + 1);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dm_narea + idx * 0x2d, p + 1,
+                               (size_t)len);
+                        dm_namen = idx + 1 > dm_namen ?
+                            idx + 1 : dm_namen;
+                        dm_nnameat++;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x40) {
+                        dm_spt[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x40) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dm_narea + nn * 0x2d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "loc=", 4) && dm_locn < 16) {
+                    const char *p = a + 4;
+                    const char *eq = strchr(p, '=');
+                    int kl = eq ? (int)(eq - p) : (int)strlen(p);
+
+                    if (kl > 0 && kl < 32 && eq && eq[1]) {
+                        memcpy(dm_lockeys[dm_locn], p, (size_t)kl);
+                        dm_lockeys[dm_locn][kl] = 0;
+                        snprintf(dm_locvals[dm_locn],
+                                 sizeof dm_locvals[0], "%s", eq + 1);
+                        dm_locn++;
+                    }
+                }
+            }
+            s->g_10e9d0 = (uint8_t)dm_e9d0;
+            s->sel_crystal_7985c = dm_sel;
+            s->is_pad = dm_ispad;
+            s->device_type = dm_dev;
+            s->ds_split = &dm_splitv;
+            s->ccp_ybase = &dm_ybasev;
+            s->ds_w = &dm_w;
+            s->ds_h = &dm_h;
+            s->items_123b4a = dm_items;
+            s->inv_namebuf = dm_namebuf;
+            s->inv_namebase = dm_narea;
+            s->inv_itemdb = dm_db;
+            s->inv_sprtab = (const int32_t *)dm_spt;
+            s->inv_assets = (const uint32_t *)dm_assets;
+            s->forge_grp_792bc = dm_grp;
+            s->forge_ops = dm_ops;
+            s->forge_ops_cap = (int)sizeof dm_ops;
+            s->forge_ops_n = 0;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->draw_thick_string = ds_thick_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_set_alpha = inv_set_alpha;
+            s->grp_set_scale = inv_set_scale;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->grp_draw_image_ex = grp_dex_h;
+            s->get_item_str_color = inv_item_str_color;
+            shop_inv_scol_v = dm_scol;
+            s->get_localized_string = dm_loc_h;
+            shop_inv_ops[0] = '\0';
+            shop_draw_forge_melting(s);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("ops=%s\n", dm_ops);
+            printf("fds=%d dgx=%d dgw=%d gsc=%d gfb=%d gsa=%d"
+                   " gss=%d gdi5=%d gsi9=%d gdx=%d dts=%d"
+                   " gisc=%d namebuf=%s\n",
+                   s->fds_count, s->dgx_count, s->dgw_count,
+                   s->gsc_count, s->gfb_count, s->gsa_count,
+                   s->gss_count, s->gdi5_count, s->gsi9_count,
+                   s->gdx_count, s->dts_count, s->gisc_count,
+                   dm_namebuf);
+        } else if (!strcmp(fn, "dsketting")) {
+            /* shop dsketting [k=v ...] - drawForgeSoketting @ELF
+             * 0x41a2c (u22; incluye drawDarkBackground @0x401b4).
+             * split=/ybase=: *(GOT 0x79210/0x79214). w=/h=: ds_w/ds_h
+             * (GOT 0x791f8/0x79200). is_pad=/dev=: isPad @0x7c090 /
+             * getDeviceType @0x7c0b0. e9d0=: *(u8*)0x10e9d0. sel=:
+             * *(int*)0x7985c. a8c=: *(assets 0x792d4 + 0x8c). gc4=:
+             * *(grp 0x792bc + 0xc4). db=: bytes flat (9 por item,
+             * GOT 0x792e0). spt=: int flat (GOT 0x792dc). names=:
+             * strings separadas por coma, namebase stride 0x2d (GOT
+             * 0x792fc). itid=/icnt=/icol=: id (s16 +0), count (s16
+             * +0x10) y color (s8 +0x12) escritos en el slot e9d0 de
+             * items_123b4a (GOT 0x792e8). scol=: retorno scriptado de
+             * getItemStrColor @0x39b40. loc=KEY=VAL: tabla de
+             * getLocalizedString @0x1cc74. rectype=/recname=: crystal
+             * rec via item_ptr[0] (GOT 0x79624): type (s16 +0) y nombre
+             * (+0x2a). cnt4=: byte items[e9d0*0x6a+4] del sprintf
+             * "%s : %d". Salida ops= (log forge_ops en orden de
+             * llamada: E=0x79736, U/W/n/T/c/f/a/s/g/d/I/J) +
+             * contadores. */
+            static unsigned char dm_db[9 * 0x400];
+            static int dm_spt[0x40];
+            static unsigned char dm_items[0x6a * 0x10];
+            static int dm_assets[0x40];
+            static int dm_grp[0x40];
+            static char dm_narea[0x2d * 0x400];
+            static char dm_namebuf[0x40];
+            static char dm_rec[0x40];
+            static const void *dm_recp;
+            static int32_t dm_splitv, dm_ybasev, dm_w, dm_h;
+            static char dm_ops[16384];
+            int dm_ispad = 0, dm_dev = 0, dm_e9d0 = 0;
+            int dm_scol = 0, dm_namen = 0, dm_nnameat = 0;
+
+            memset(dm_db, 0, sizeof dm_db);
+            memset(dm_spt, 0, sizeof dm_spt);
+            memset(dm_items, 0, sizeof dm_items);
+            memset(dm_assets, 0, sizeof dm_assets);
+            memset(dm_grp, 0, sizeof dm_grp);
+            memset(dm_narea, 0, sizeof dm_narea);
+            memset(dm_namebuf, 0, sizeof dm_namebuf);
+            memset(dm_rec, 0, sizeof dm_rec);
+            dm_splitv = dm_ybasev = dm_w = dm_h = 0;
+            dm_ops[0] = 0;
+            dm_locn = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "split=", 6))
+                    dm_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    dm_ybasev = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "w=", 2))
+                    dm_w = (int32_t)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "h=", 2))
+                    dm_h = (int32_t)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "is_pad=", 7))
+                    dm_ispad = (int)strtol(a + 7, 0, 0);
+                else if (!strncmp(a, "dev=", 4))
+                    dm_dev = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    dm_e9d0 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a8c=", 4))
+                    dm_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "gc4=", 4))
+                    dm_grp[0xc4 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "itid=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "itid2=", 6) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 1] =
+                        (unsigned char)(strtol(a + 6, 0, 0) & 0xff);
+                else if (!strncmp(a, "icnt=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 0x10] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "icnt2=", 6) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 0x11] =
+                        (unsigned char)(strtol(a + 6, 0, 0) & 0xff);
+                else if (!strncmp(a, "icol=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 0x12] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "cnt4=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 4] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "rectype=", 8)) {
+                    int v = (int)strtol(a + 8, 0, 0);
+
+                    dm_rec[0] = (char)(v & 0xff);
+                    dm_rec[1] = (char)((v >> 8) & 0xff);
+                } else if (!strncmp(a, "recname=", 8)) {
+                    int len = (int)strlen(a + 8);
+
+                    if (len > 0x14)
+                        len = 0x14;
+                    memcpy(dm_rec + 0x2a, a + 8, (size_t)len);
+                }
+                else if (!strncmp(a, "scol=", 5))
+                    dm_scol = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int nb = 0;
+
+                    while (*p && nb < (int)sizeof dm_db) {
+                        dm_db[nb++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < (int)sizeof dm_db)
+                            dm_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "nameat=", 7) &&
+                           dm_nnameat < 16) {
+                    const char *p = a + 7;
+                    int idx = (int)strtol(p, (char **)&p, 0);
+
+                    if (*p == ':' && idx >= 0 &&
+                        idx < 0x400) {
+                        const char *q = strchr(p + 1, ',');
+                        int len = q ? (int)(q - p - 1)
+                                    : (int)strlen(p + 1);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dm_narea + idx * 0x2d, p + 1,
+                               (size_t)len);
+                        dm_namen = idx + 1 > dm_namen ?
+                            idx + 1 : dm_namen;
+                        dm_nnameat++;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x40) {
+                        dm_spt[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x40) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dm_narea + nn * 0x2d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "loc=", 4) && dm_locn < 16) {
+                    const char *p = a + 4;
+                    const char *eq = strchr(p, '=');
+                    int kl = eq ? (int)(eq - p) : (int)strlen(p);
+
+                    if (kl > 0 && kl < 32 && eq && eq[1]) {
+                        memcpy(dm_lockeys[dm_locn], p, (size_t)kl);
+                        dm_lockeys[dm_locn][kl] = 0;
+                        snprintf(dm_locvals[dm_locn],
+                                 sizeof dm_locvals[0], "%s", eq + 1);
+                        dm_locn++;
+                    }
+                }
+            }
+            s->g_10e9d0 = (uint8_t)dm_e9d0;
+            s->is_pad = dm_ispad;
+            s->device_type = dm_dev;
+            s->ds_split = &dm_splitv;
+            s->ccp_ybase = &dm_ybasev;
+            s->ds_w = &dm_w;
+            s->ds_h = &dm_h;
+            s->items_123b4a = dm_items;
+            s->inv_namebuf = dm_namebuf;
+            s->inv_namebase = dm_narea;
+            s->inv_itemdb = dm_db;
+            s->inv_sprtab = (const int32_t *)dm_spt;
+            s->inv_assets = (const uint32_t *)dm_assets;
+            s->forge_grp_792bc = dm_grp;
+            s->forge_ops = dm_ops;
+            s->forge_ops_cap = (int)sizeof dm_ops;
+            s->forge_ops_n = 0;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->draw_thick_string = ds_thick_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_set_alpha = inv_set_alpha;
+            s->grp_set_scale = inv_set_scale;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->grp_draw_image_ex = grp_dex_h;
+            s->gl_set_font_type = ds_font_h;
+            s->item_ptr = &dm_recp;
+            dm_recp = dm_rec;
+            s->get_item_str_color = inv_item_str_color;
+            shop_inv_scol_v = dm_scol;
+            s->get_localized_string = dm_loc_h;
+            shop_inv_ops[0] = '\0';
+            shop_draw_forge_soketting(s);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("ops=%s\n", dm_ops);
+            printf("fds=%d dgx=%d dgw=%d gsc=%d gfb=%d gsa=%d"
+                   " gss=%d gdi5=%d gsi9=%d gdx=%d dts=%d"
+                   " gisc=%d namebuf=%s\n",
+                   s->fds_count, s->dgx_count, s->dgw_count,
+                   s->gsc_count, s->gfb_count, s->gsa_count,
+                   s->gss_count, s->gdi5_count, s->gsi9_count,
+                   s->gdx_count, s->dts_count, s->gisc_count,
+                   dm_namebuf);
+        } else if (!strcmp(fn, "dinchant")) {
+            /* shop dinchant [k=v ...] - drawForgeInchant @ELF 0x41504
+             * (u23; incluye drawDarkBackground @0x401b4). split=/ybase=:
+             * *(GOT 0x79210/0x79214). w=/h=: ds_w/ds_h. is_pad=/dev=:
+             * isPad @0x7c090 / getDeviceType @0x7c0b0. e9d0=:
+             * *(u8*)0x10e9d0. a8c=: *(assets 0x792d4 + 0x8c). gc4=:
+             * *(grp 0x792bc + 0xc4). db=: bytes flat (9 por item, GOT
+             * 0x792e0). spt=: int flat (GOT 0x792dc). names=: strings
+             * separadas por coma, namebase stride 0x2d (GOT 0x792fc).
+             * itid=/itid2=/icol=: id (s16 +0) y color (s8 +0x12) del
+             * slot e9d0 de items_123b4a (GOT 0x792e8). scol=: retorno
+             * scriptado de getItemStrColor @0x39b40. loc=KEY=VAL: tabla
+             * de getLocalizedString @0x1cc74. Crystal rec P via
+             * forge_item_11cc42 (GOT 0x79834 -> 0x11cc42, struct 0x6a):
+             * rectype= (s16 +0, sel), reclvl= (s8 +0xc), reccol= (s8
+             * +0x12), rev14=/rev16= (s16 +0x14/+0x16) y recname=
+             * (+0x2a, strcpy al namebuf tras el sprintf). Salida ops=
+             * (log forge_ops en orden de llamada: U/W/n/T/c/f/a/s/g/I/J
+             * + d:) + contadores. */
+            static unsigned char dm_db[9 * 0x400];
+            static int dm_spt[0x40];
+            static unsigned char dm_items[0x6a * 0x10];
+            static int dm_assets[0x40];
+            static int dm_grp[0x40];
+            static char dm_narea[0x2d * 0x400];
+            static char dm_namebuf[0x40];
+            static unsigned char dm_rec[0x40];
+            static int32_t dm_splitv, dm_ybasev, dm_w, dm_h;
+            static char dm_ops[16384];
+            int dm_ispad = 0, dm_dev = 0, dm_e9d0 = 0;
+            int dm_scol = 0, dm_namen = 0, dm_nnameat = 0;
+
+            memset(dm_db, 0, sizeof dm_db);
+            memset(dm_spt, 0, sizeof dm_spt);
+            memset(dm_items, 0, sizeof dm_items);
+            memset(dm_assets, 0, sizeof dm_assets);
+            memset(dm_grp, 0, sizeof dm_grp);
+            memset(dm_narea, 0, sizeof dm_narea);
+            memset(dm_namebuf, 0, sizeof dm_namebuf);
+            memset(dm_rec, 0, sizeof dm_rec);
+            dm_splitv = dm_ybasev = dm_w = dm_h = 0;
+            dm_ops[0] = 0;
+            dm_locn = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "split=", 6))
+                    dm_splitv = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "ybase=", 6))
+                    dm_ybasev = (int32_t)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "w=", 2))
+                    dm_w = (int32_t)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "h=", 2))
+                    dm_h = (int32_t)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "is_pad=", 7))
+                    dm_ispad = (int)strtol(a + 7, 0, 0);
+                else if (!strncmp(a, "dev=", 4))
+                    dm_dev = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    dm_e9d0 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "a8c=", 4))
+                    dm_assets[0x8c / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "gc4=", 4))
+                    dm_grp[0xc4 / 4] = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "itid=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "itid2=", 6) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 1] =
+                        (unsigned char)(strtol(a + 6, 0, 0) & 0xff);
+                else if (!strncmp(a, "icol=", 5) && dm_e9d0 < 0x10)
+                    dm_items[dm_e9d0 * 0x6a + 0x12] =
+                        (unsigned char)(strtol(a + 5, 0, 0) & 0xff);
+                else if (!strncmp(a, "rectype=", 8)) {
+                    int v = (int)strtol(a + 8, 0, 0);
+
+                    dm_rec[0] = (unsigned char)(v & 0xff);
+                    dm_rec[1] = (unsigned char)((v >> 8) & 0xff);
+                } else if (!strncmp(a, "reclvl=", 7))
+                    dm_rec[0xc] =
+                        (unsigned char)(strtol(a + 7, 0, 0) & 0xff);
+                else if (!strncmp(a, "reccol=", 7))
+                    dm_rec[0x12] =
+                        (unsigned char)(strtol(a + 7, 0, 0) & 0xff);
+                else if (!strncmp(a, "rev14=", 6)) {
+                    int v = (int)strtol(a + 6, 0, 0);
+
+                    dm_rec[0x14] = (unsigned char)(v & 0xff);
+                    dm_rec[0x15] = (unsigned char)((v >> 8) & 0xff);
+                } else if (!strncmp(a, "rev16=", 6)) {
+                    int v = (int)strtol(a + 6, 0, 0);
+
+                    dm_rec[0x16] = (unsigned char)(v & 0xff);
+                    dm_rec[0x17] = (unsigned char)((v >> 8) & 0xff);
+                } else if (!strncmp(a, "recname=", 8)) {
+                    int len = (int)strlen(a + 8);
+
+                    if (len > 0x14)
+                        len = 0x14;
+                    memcpy(dm_rec + 0x2a, a + 8, (size_t)len);
+                }
+                else if (!strncmp(a, "scol=", 5))
+                    dm_scol = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int nb = 0;
+
+                    while (*p && nb < (int)sizeof dm_db) {
+                        dm_db[nb++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "dbat=", 5)) {
+                    const char *p = a + 5;
+
+                    while (*p) {
+                        int idx = (int)strtol(p, (char **)&p, 0);
+                        int val = 0;
+
+                        if (*p == ':')
+                            val = (int)strtol(p + 1, (char **)&p, 0);
+                        if (idx >= 0 && idx < (int)sizeof dm_db)
+                            dm_db[idx] = (unsigned char)val;
+                        if (*p == ',')
+                            p++;
+                        else
+                            break;
+                    }
+                } else if (!strncmp(a, "nameat=", 7) &&
+                           dm_nnameat < 16) {
+                    const char *p = a + 7;
+                    int idx = (int)strtol(p, (char **)&p, 0);
+
+                    if (*p == ':' && idx >= 0 &&
+                        idx < 0x400) {
+                        const char *q = strchr(p + 1, ',');
+                        int len = q ? (int)(q - p - 1)
+                                    : (int)strlen(p + 1);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dm_narea + idx * 0x2d, p + 1,
+                               (size_t)len);
+                        dm_namen = idx + 1 > dm_namen ?
+                            idx + 1 : dm_namen;
+                        dm_nnameat++;
+                    }
+                } else if (!strncmp(a, "spt=", 4)) {
+                    const char *p = a + 4;
+                    int ns = 0;
+
+                    while (*p && ns < 0x40) {
+                        dm_spt[ns++] = (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "names=", 6)) {
+                    const char *p = a + 6;
+                    int nn = 0;
+
+                    while (*p && nn < 0x40) {
+                        const char *q = strchr(p, ',');
+                        int len = q ? (int)(q - p) : (int)strlen(p);
+
+                        if (len > 0x2c)
+                            len = 0x2c;
+                        memcpy(dm_narea + nn * 0x2d, p, (size_t)len);
+                        p += len;
+                        if (*p == ',')
+                            p++;
+                        nn++;
+                    }
+                } else if (!strncmp(a, "loc=", 4) && dm_locn < 16) {
+                    const char *p = a + 4;
+                    const char *eq = strchr(p, '=');
+                    int kl = eq ? (int)(eq - p) : (int)strlen(p);
+
+                    if (kl > 0 && kl < 32 && eq && eq[1]) {
+                        memcpy(dm_lockeys[dm_locn], p, (size_t)kl);
+                        dm_lockeys[dm_locn][kl] = 0;
+                        snprintf(dm_locvals[dm_locn],
+                                 sizeof dm_locvals[0], "%s", eq + 1);
+                        dm_locn++;
+                    }
+                }
+            }
+            s->g_10e9d0 = (uint8_t)dm_e9d0;
+            s->is_pad = dm_ispad;
+            s->device_type = dm_dev;
+            s->ds_split = &dm_splitv;
+            s->ccp_ybase = &dm_ybasev;
+            s->ds_w = &dm_w;
+            s->ds_h = &dm_h;
+            s->items_123b4a = dm_items;
+            s->inv_namebuf = dm_namebuf;
+            s->inv_namebase = dm_narea;
+            s->inv_itemdb = dm_db;
+            s->inv_sprtab = (const int32_t *)dm_spt;
+            s->inv_assets = (const uint32_t *)dm_assets;
+            s->forge_grp_792bc = dm_grp;
+            s->forge_ops = dm_ops;
+            s->forge_ops_cap = (int)sizeof dm_ops;
+            s->forge_ops_n = 0;
+            s->draw_game_ui_box = ds_ui_box_h;
+            s->draw_game_ui_width_box = ds_ui_width_h;
+            s->draw_thick_string = ds_thick_h;
+            s->grp_set_color = inv_set_color;
+            s->grp_set_alpha = inv_set_alpha;
+            s->grp_set_scale = inv_set_scale;
+            s->grp_fill_box = inv_fill_box;
+            s->grp_draw_image_full = ccp_gdi5_h;
+            s->grp_draw_sub_image_full = ccp_gsi9_h;
+            s->grp_draw_image_ex = grp_dex_h;
+            s->gl_set_font_type = ds_font_h;
+            s->forge_item_11cc42 = dm_rec;
+            s->get_item_str_color = inv_item_str_color;
+            shop_inv_scol_v = dm_scol;
+            s->get_localized_string = dm_loc_h;
+            shop_inv_ops[0] = '\0';
+            shop_draw_forge_inchant(s);
+            printf("inv=%s\n", shop_inv_ops);
+            printf("ops=%s\n", dm_ops);
+            printf("fds=%d dgx=%d dgw=%d gsc=%d gfb=%d gsa=%d"
+                   " gss=%d gdi5=%d gsi9=%d gdx=%d dts=%d"
+                   " gisc=%d namebuf=%s\n",
+                   s->fds_count, s->dgx_count, s->dgw_count,
+                   s->gsc_count, s->gfb_count, s->gsa_count,
+                   s->gss_count, s->gdi5_count, s->gsi9_count,
+                   s->gdx_count, s->dts_count, s->gisc_count,
+                   dm_namebuf);
+        } else if (!strcmp(fn, "hforge")) {
+            /* shop hforge [k=v ...] - handleForge @ELF 0x41d30 (u24).
+             * type= (param_1 del dispatcher), state= (0x10e9d1), pid=
+             * (0x10ea54), cur= (0x10ea3d), a4f= (0x10ea4f), e9d0=
+             * (0x10e9d0), ispi= (0x10eafe, retorno getItemSelectIndex),
+             * ede0= (0x10ede0), sa=/sb= (screen_a/b 0x1ec188/0x1ec184),
+             * qkey= (questionPopupKey scriptado), full= (checkFullInven
+             * scriptado), bkey=/kc= (0x1066f8/0x1066f4, inertes a 0),
+             * tab= (bytes de *(int*)0x11c948), chk= (cr_check u8),
+             * ilist= (itemlist 0x10e9a5 u8), recs= (al_recipes u16).
+             * Los draws y touch/key de cada estado corren con hooks sin
+             * cablear (inertes); el golden compara solo observables del
+             * dispatcher. Salidas: ret= + estado + spt/spif/play/dbp +
+             * disp/dispt/dispk/fti/dpro + dcb=. */
+            static unsigned char hf_db[9 * 0x400];
+            static int hf_spt[0x40];
+            static unsigned char hf_items[0x6a * 0x10];
+            static int hf_assets[0x40];
+            static int hf_grp[0x40];
+            static char hf_narea[0x2d * 0x400];
+            static char hf_nbuf[0x40];
+            static unsigned char hf_tab[0x100];
+            static unsigned char hf_chk[0x40];
+            static unsigned char hf_ilist[0x40];
+            static uint16_t hf_recs[0x40];
+            static unsigned char hf_bkey;
+            static int hf_kc;
+            static int hf_split, hf_ybase;
+            int hf_type = 0, hf_state = 0, hf_pid = 0, hf_cur = 0;
+            int hf_a4f = 0, hf_e9d0 = 0, hf_ispi = 0, hf_ede0 = 0;
+            int hf_sa = 0, hf_sb = 0, hf_qkey = 0, hf_full = 0;
+            int hf_have_tab = 0, hf_have_chk = 0, hf_have_ilist = 0;
+            int hf_have_recs = 0;
+
+            memset(hf_db, 0, sizeof hf_db);
+            memset(hf_spt, 0, sizeof hf_spt);
+            memset(hf_items, 0, sizeof hf_items);
+            memset(hf_assets, 0, sizeof hf_assets);
+            memset(hf_grp, 0, sizeof hf_grp);
+            memset(hf_narea, 0, sizeof hf_narea);
+            memset(hf_nbuf, 0, sizeof hf_nbuf);
+            memset(hf_tab, 0, sizeof hf_tab);
+            memset(hf_chk, 0, sizeof hf_chk);
+            memset(hf_ilist, 0, sizeof hf_ilist);
+            memset(hf_recs, 0, sizeof hf_recs);
+            hf_bkey = 0;
+            hf_kc = 0;
+            hf_split = hf_ybase = 0;
+            hf_dcb_n = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "type=", 5))
+                    hf_type = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "state=", 6))
+                    hf_state = (int)strtol(a + 6, 0, 0);
+                else if (!strncmp(a, "pid=", 4))
+                    hf_pid = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "cur=", 4))
+                    hf_cur = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "a4f=", 4))
+                    hf_a4f = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "e9d0=", 5))
+                    hf_e9d0 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "ispi=", 5))
+                    hf_ispi = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "ede0=", 5))
+                    hf_ede0 = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "sa=", 3))
+                    hf_sa = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "sb=", 3))
+                    hf_sb = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "qkey=", 5))
+                    hf_qkey = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "full=", 5))
+                    hf_full = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "bkey=", 5))
+                    hf_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "kc=", 3))
+                    hf_kc = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tab=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    hf_have_tab = 1;
+                    while (*p && n < 0x100) {
+                        hf_tab[n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "chk=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    hf_have_chk = 1;
+                    while (*p && n < 0x40) {
+                        hf_chk[n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "ilist=", 6)) {
+                    const char *p = a + 6;
+                    int n = 0;
+
+                    hf_have_ilist = 1;
+                    while (*p && n < 0x40) {
+                        hf_ilist[n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "recs=", 5)) {
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    hf_have_recs = 1;
+                    while (*p && n < 0x40) {
+                        hf_recs[n++] =
+                            (uint16_t)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                }
+            }
+            s->g_10e9d1 = (uint8_t)hf_state;
+            s->g_10ea54 = (uint16_t)hf_pid;
+            s->g_10ea3d = (uint8_t)hf_cur;
+            s->g_10ea4f = (uint8_t)hf_a4f;
+            s->g_10e9d0 = (uint8_t)hf_e9d0;
+            s->g_10eafe = (int16_t)hf_ispi;
+            s->g_10ede0 = (uint8_t)hf_ede0;
+            s->screen_a = hf_sa;
+            s->screen_b = hf_sb;
+            s->items_123b4a = hf_items;
+            s->inv_namebuf = hf_nbuf;
+            s->inv_namebase = hf_narea;
+            s->inv_itemdb = hf_db;
+            s->inv_sprtab = (const int32_t *)hf_spt;
+            s->inv_assets = (const uint32_t *)hf_assets;
+            s->forge_grp_792bc = hf_grp;
+            s->tab_11c948 = hf_have_tab ? hf_tab : NULL;
+            s->cr_check = hf_have_chk ? hf_chk : NULL;
+            s->itemlist_10e9a5 = hf_have_ilist ? hf_ilist : NULL;
+            s->al_recipes = hf_have_recs ?
+                (const uint8_t *)hf_recs : NULL;
+            s->bkey_1066f8 = &hf_bkey;
+            s->keycode_1066f4 = &hf_kc;
+            s->ds_split = &hf_split;
+            s->ccp_ybase = &hf_ybase;
+            s->question_popup_key = shop_popup_qpk;
+            shop_popup_qpk_v = hf_qkey;
+            s->check_full_inven = shop_popup_full;
+            shop_popup_full_v = (uint8_t)hf_full;
+            s->draw_cancel_button = hf_dcb_h;
+            printf("ret=%d\n", shop_handle_forge(s, hf_type));
+            printf("state=%u pid=%u cur=%u e9d0=%u c754=%u\n",
+                   s->g_10e9d1, s->g_10ea54, s->g_10ea3d, s->g_10e9d0,
+                   s->g_106754);
+            printf("spt=%d,%d spif=%d,%d,%d,%d,%d,%d\n",
+                   s->spt_count, s->spt_last_t, s->spif_count,
+                   s->spif_last_a, s->spif_last_msg, s->spif_last_c,
+                   s->spif_last_d, s->spif_last_e);
+            printf("play=%d,%d,%d dbp=%d\n", s->play_count,
+                   s->last_play_id, s->last_play_flag, s->dbp_count);
+            printf("disp=%d dispt=%d dispk=%d fti=%d dpro=%d,%d,%d"
+                   " dcb=%d\n",
+                   s->disp_count, s->dispt_count, s->dispk_count,
+                   s->fti_count, s->dpro_count, s->dpro_last_x,
+                   s->dpro_last_y, hf_dcb_n);
+        } else if (!strcmp(fn, "gild")) {
+            /* shop gild [id=N] [p38=SZ] [p3c=SZ] [p44=SZ] [p48=SZ]
+             * [ftiv=1] - driver u115 de getItemListFromData @0x6392c y
+             * freeTmpItemInven @0x638dc.
+             * Sin ftiv=1: shop_get_item_list_from_data(s, id), que
+             * primero corre freeTmpItemInven (los buffers pNN pre-set
+             * se liberan antes del build).
+             * ftiv=1: SOLO shop_free_tmp_item_inven con los slots.
+             * pNN=SZ (SZ > 0): pre-alloc buffer trazado de SZ bytes en
+             * la var (0x11c938/0x11c93c/0x11c944/0x11c948); ids de
+             * buffer secuenciales en orden p38,p3c,p44,p48 y luego el
+             * malloc 0xc0 del build (via alloc_1acb0/gil_free).
+             * Salidas: freed= (ids liberados, "," o "-"), s38=/s3c=/
+             * s44=/s48= (null|live|dead|raw), a4f= cnt= size= ids=
+             * (lista s16 hasta cnt, con -1 de relleno). */
+            int gild_id = 0, gild_ftiv = 0;
+            int gild_p38 = 0, gild_p3c = 0, gild_p44 = 0, gild_p48 = 0;
+            int16_t *garr;
+
+            gild_track_n = 0;
+            gild_freed_n = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "id=", 3))
+                    gild_id = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "ftiv=", 5))
+                    gild_ftiv = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "p38=", 4))
+                    gild_p38 = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "p3c=", 4))
+                    gild_p3c = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "p44=", 4))
+                    gild_p44 = (int)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "p48=", 4))
+                    gild_p48 = (int)strtol(a + 4, 0, 0);
+            }
+            s->alloc_1acb0 = gild_alloc_h;
+            s->gil_free = gild_free_h;
+            if (gild_p38 > 0)
+                s->g_11c938 = (intptr_t)gild_alloc_h(gild_p38);
+            if (gild_p3c > 0)
+                s->ceq_buf_11c93c = gild_alloc_h(gild_p3c);
+            if (gild_p44 > 0)
+                s->g_11c944 = (intptr_t)gild_alloc_h(gild_p44);
+            if (gild_p48 > 0) {
+                s->ceq_buf_11c948 = gild_alloc_h(gild_p48);
+                s->tab_11c948 = s->ceq_buf_11c948;
+            }
+            if (gild_ftiv)
+                shop_free_tmp_item_inven(s);
+            else
+                shop_get_item_list_from_data(s, gild_id);
+            printf("freed=");
+            if (gild_freed_n == 0)
+                printf("-");
+            for (i = 0; i < gild_freed_n; i++)
+                printf("%s%d", i ? "," : "", gild_freed_ids[i]);
+            printf("\n");
+            printf("s38=%s s3c=%s s44=%s s48=%s\n",
+                   gild_live_h(s->g_11c938),
+                   gild_live_h((intptr_t)s->ceq_buf_11c93c),
+                   gild_live_h(s->g_11c944),
+                   gild_live_h((intptr_t)s->ceq_buf_11c948));
+            printf("a4f=%u cnt=%u size=%u\n",
+                   (unsigned)s->g_10ea4f,
+                   (unsigned)s->g_11c941,
+                   (unsigned)s->ceq_size_11c940);
+            printf("ids=");
+            garr = (int16_t *)(intptr_t)s->g_11c938;
+            if (garr == NULL || s->g_11c941 == 0)
+                printf("-");
+            for (i = 0; garr != NULL && i < (int)s->g_11c941; i++)
+                printf("%s%d", i ? "," : "", (int)garr[i]);
+            printf("\n");
+        } else if (!strcmp(fn, "gil")) {
+            /* shop gil n=CASE [cnt=V] [card=V] [flag=V] [sk42=V]
+             * [sk44=V] [rec=id,sock,xc,g0,...;...] [db=b,...] - driver
+             * u141 de getItemList @0x643b4 (1:1 en shop.c).
+             * n=: selector del switch (0..14; >0xe unsigned retorna
+             * tras el prologo). cnt=: count byte main-inven
+             * (ds_cnt_p0 -> 0x123b49). card=: count byte del caso 9
+             * (ds_cnt_p2 -> 0x120645). flag=: byte 0x11c5a1 (casos 3
+             * y 4; s8 en caso 3, u8 en caso 4). sk42=/sk44=: bytes de
+             * mySkillLevel 0x11c37f leidos por el caso 4. rec=:
+             * records main-inven 0x6a separados por ';' con campos
+             * id (s16 +0), sock (s8 +4), xc (s8 +0xc) y gems (s16
+             * +6..), max 8; db=: bytes flat 9/entry de inv_itemdb
+             * (GOT 0x792e0); sin db= usa la tabla real ITEM_DATA
+             * (gamedata.h), igual que los helpers 0x642d0/0x64320.
+             * Salidas: a4f= cnt= size= y list= (los 0x70 bytes del
+             * buffer ceq_buf_11c93c tras el fill 0xff y el caso). */
+            static unsigned char gil_recs[8][0x6a];
+            static unsigned char gil_db[868 * 9];
+            static unsigned char gil_skill[98];
+            static unsigned char gil_cnt_b, gil_card_b, gil_flag_b;
+            int gil_n = 0, gil_nrec = 0, gil_have_db = 0;
+
+            memset(gil_recs, 0, sizeof gil_recs);
+            memset(gil_db, 0, sizeof gil_db);
+            memset(gil_skill, 0, sizeof gil_skill);
+            gil_cnt_b = 0;
+            gil_card_b = 0;
+            gil_flag_b = 0;
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "n=", 2))
+                    gil_n = (int)strtol(a + 2, 0, 0);
+                else if (!strncmp(a, "cnt=", 4))
+                    gil_cnt_b = (unsigned char)strtol(a + 4, 0, 0);
+                else if (!strncmp(a, "card=", 5))
+                    gil_card_b = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "flag=", 5))
+                    gil_flag_b = (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "sk42=", 5))
+                    gil_skill[0x42] =
+                        (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "sk44=", 5))
+                    gil_skill[0x44] =
+                        (unsigned char)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "rec=", 4)) {
+                    const char *p = a + 4;
+
+                    while (*p && gil_nrec < 8) {
+                        unsigned char *r = gil_recs[gil_nrec];
+                        int f = 0;
+
+                        while (*p && *p != ';') {
+                            int v = (int)strtol(p, (char **)&p, 0);
+
+                            if (f == 0) {
+                                r[0] = (unsigned char)(v & 0xff);
+                                r[1] = (unsigned char)
+                                    ((v >> 8) & 0xff);
+                            } else if (f == 1) {
+                                r[4] = (unsigned char)v;
+                            } else if (f == 2) {
+                                r[0xc] = (unsigned char)v;
+                            } else if (f - 3 < 0x1a) {
+                                r[6 + 2 * (f - 3)] =
+                                    (unsigned char)(v & 0xff);
+                                r[7 + 2 * (f - 3)] =
+                                    (unsigned char)
+                                    ((v >> 8) & 0xff);
+                            }
+                            f++;
+                            if (*p == ',')
+                                p++;
+                        }
+                        if (*p == ';')
+                            p++;
+                        gil_nrec++;
+                    }
+                } else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int n = 0;
+
+                    gil_have_db = 1;
+                    while (*p && n < 868 * 9) {
+                        gil_db[n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                }
+            }
+            s->ds_cnt_p0 = &gil_cnt_b;
+            s->items_123b4a = gil_recs[0];
+            s->inv_itemdb = gil_have_db ? gil_db : ITEM_DATA;
+            s->ds_cnt_p2 = &gil_card_b;
+            s->gil_flag_11c5a1 = &gil_flag_b;
+            s->gil_skill_11c37f = gil_skill;
+            s->ceq_buf_11c948 = NULL;
+            s->g_11c944 = 0;
+            shop_get_item_list(s, gil_n);
+            printf("a4f=%u cnt=%u size=%u\n",
+                   (unsigned)s->g_10ea4f,
+                   (unsigned)s->g_11c941,
+                   (unsigned)s->ceq_size_11c940);
+            printf("list=");
+            for (i = 0; i < 0x70; i++)
+                printf("%s%d", i ? "," : "",
+                       s->ceq_buf_11c93c ?
+                       (int)s->ceq_buf_11c93c[i] : 0);
+            printf("\n");
+        } else if (!strcmp(fn, "a2")) {
+            /* shop a2 mode=... - utilidades A2 (u25).
+             * mode=ira:  isRecipeAll @0x64fc0; tab= 0x1e bytes. -> r=
+             * mode=icsi: initUsingCrystalSlotInfo @0x65004. -> s0= s1=
+             * mode=gcsc: getCrystalSocketCount @0x6436c; item= id,sockets,
+             *            gem0,gem1,... ; db= bytes (byte db[id*9]). -> n=
+             * mode=sir:  shopItemReset @0x65f00; na= nb= ra= rb= (ids u16
+             *            iniciales, 8 records max). -> ca= cb= ra= rb=
+             * mode=giis: getItemIdInShop @0x65dd0; p0= p1= base= (id en
+             *            +0x90), db= flat 9 bytes/entry, y= valores s16
+             *            escritos en Y[i*0x1a+6], rnd= secuencia del hook
+             *            getRandom (0 si se agota). -> id=
+             * mode=cext: crystalExtractSelect @0x2b754; rec= id,n,gem0..
+             *            (record 0x6a de items_123b4a), idx= (s16 de
+             *            inven_main_sel_ptr 0x10eafc, weak). -> pit=,
+             *            rifn=, spif=, play=, gem=
+             * mode=ceps: crystalEquipPopupSelect @0x2b7d0; epsel= (s8
+             *            0x10ea92), c= (s8 0x10ea4e), ctab= ids u16
+             *            (records de items_120646), rec= id,n,gem0.. del
+             *            buffer elegido. -> rci=, rms=, spif=, play=,
+             *            gem=
+             * mode=ceqt: crystalEqupInvenQuestionPopupTouch @0x2ad0c;
+             *            tx= ty= press= area= (9 ints: a2,a3,a4,a8,a9,
+             *            aa,ab,ac,ad del area) erecs= flat 8 records
+             *            0x6a, db= itemdb. -> spt= state= cnt= size=
+             *            bufa= bufb= list= fti= gil= pt= rect= play=
+             *            ea4f=
+             * mode=ceqk: crystalEqupInvenQuestionPopupKey @0x2ae4c;
+             *            bkey= key= erecs= db=. -> mismos observables
+             *            + conf= (0x10ede0) */
+            static unsigned char a2_tab[0x1e];
+            static unsigned char a2_slot[4];
+            static unsigned char a2_item[0x30];
+            static unsigned char a2_struct[0x100];
+            static unsigned char a2_db[868 * 9];
+            static unsigned char a2_y[868 * 0x1a];
+            static unsigned char a2_ra[8][0x6a];
+            static unsigned char a2_rb[8][0x6a];
+            static unsigned char a2_ca, a2_cb, a2_na, a2_nb;
+            static uint8_t *a2_rap = a2_ra[0];
+            static uint8_t *a2_rbp = a2_rb[0];
+            static uint8_t *a2_stp = a2_struct;
+            static unsigned char a2_rec[0x6a];
+            static unsigned char a2_ctab[8][0x6a];
+            static unsigned char a2_eirecs[8][0x6a];
+            static unsigned char a2_u27t[0x14];
+            static short a2_mis;
+            const char *mode = "";
+            int a2_p0 = 0, a2_p1 = 0, a2_base = 0;
+            int a2_have_tab = 0, a2_have_db = 0, a2_have_y = 0;
+            int a2_nra = 0, a2_nrb = 0, a2_nitem = 0;
+            int a2_nctab = 0;
+            int a2_iptr = 0;
+            static void *a2_iptr_var;
+
+            memset(a2_tab, 0, sizeof a2_tab);
+            memset(a2_slot, 0, sizeof a2_slot);
+            memset(a2_item, 0, sizeof a2_item);
+            memset(a2_struct, 0, sizeof a2_struct);
+            memset(a2_db, 0, sizeof a2_db);
+            memset(a2_y, 0, sizeof a2_y);
+            memset(a2_ra, 0, sizeof a2_ra);
+            memset(a2_rb, 0, sizeof a2_rb);
+            memset(a2_rec, 0, sizeof a2_rec);
+            memset(a2_ctab, 0, sizeof a2_ctab);
+            a2_ca = 0;
+            a2_cb = 0;
+            a2_na = 0;
+            a2_nb = 0;
+            a2_rnd_n = 0;
+            a2_rnd_i = 0;
+            a2_mis = 0;
+            a2_rifn_count = 0;
+            a2_rifn_id = 0;
+            a2_rifn_n = 0;
+            a2_rci_count = 0;
+            a2_rci_id = 0;
+            a2_rms_count = 0;
+            a2_rms_unit = NULL;
+            memset(a2_eirecs, 0, sizeof a2_eirecs);
+            memset(a2_u27_area, 0, sizeof a2_u27_area);
+            memset(a2_u27_buf, 0, sizeof a2_u27_buf);
+            a2_fti_n = 0;
+            a2_gil_n = 0;
+            a2_gil_last = 0;
+            memset(a2_u27t, 0, sizeof a2_u27t);
+            for (i = 4; i < argc; i++) {
+                const char *a = argv[i];
+
+                if (!strncmp(a, "mode=", 5))
+                    mode = a + 5;
+                else if (!strncmp(a, "p0=", 3))
+                    a2_p0 = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "p1=", 3))
+                    a2_p1 = (int)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "base=", 5))
+                    a2_base = (int)strtol(a + 5, 0, 0);
+                else if (!strncmp(a, "na=", 3))
+                    a2_na = (unsigned char)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "nb=", 3))
+                    a2_nb = (unsigned char)strtol(a + 3, 0, 0);
+                else if (!strncmp(a, "tab=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    a2_have_tab = 1;
+                    while (*p && n < 0x1e) {
+                        a2_tab[n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "item=", 5)) {
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    while (*p && n < 0x30) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        if (n == 0) {
+                            a2_item[0] = (unsigned char)(v & 0xff);
+                            a2_item[1] = (unsigned char)(v >> 8);
+                            n = 2;
+                        } else if (n == 2) {
+                            a2_item[4] = (unsigned char)v;
+                            n = 3;
+                        } else {
+                            a2_item[6 + 2 * (n - 3)] =
+                                (unsigned char)(v & 0xff);
+                            a2_item[7 + 2 * (n - 3)] =
+                                (unsigned char)(v >> 8);
+                            n++;
+                        }
+                        if (*p == ',')
+                            p++;
+                    }
+                    a2_nitem = 1;
+                } else if (!strncmp(a, "db=", 3)) {
+                    const char *p = a + 3;
+                    int n = 0;
+
+                    a2_have_db = 1;
+                    while (*p && n < 868 * 9) {
+                        a2_db[n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "y=", 2)) {
+                    const char *p = a + 2;
+                    int n = 0;
+
+                    a2_have_y = 1;
+                    while (*p && n < 868) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        a2_y[n * 0x1a + 6] = (unsigned char)(v & 0xff);
+                        a2_y[n * 0x1a + 7] = (unsigned char)(v >> 8);
+                        n++;
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "ra=", 3)) {
+                    const char *p = a + 3;
+                    int n = 0;
+
+                    while (*p && n < 8) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        a2_ra[n][0] = (unsigned char)(v & 0xff);
+                        a2_ra[n][1] = (unsigned char)(v >> 8);
+                        n++;
+                        if (*p == ',')
+                            p++;
+                    }
+                    a2_nra = n;
+                } else if (!strncmp(a, "rb=", 3)) {
+                    const char *p = a + 3;
+                    int n = 0;
+
+                    while (*p && n < 8) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        a2_rb[n][0] = (unsigned char)(v & 0xff);
+                        a2_rb[n][1] = (unsigned char)(v >> 8);
+                        n++;
+                        if (*p == ',')
+                            p++;
+                    }
+                    a2_nrb = n;
+                } else if (!strncmp(a, "idx=", 4)) {
+                    a2_mis = (short)strtol(a + 4, 0, 0);
+                } else if (!strncmp(a, "epsel=", 6)) {
+                    s->g_10ea92 = (unsigned char)strtol(a + 6, 0, 0);
+                } else if (!strncmp(a, "c=", 2)) {
+                    s->g_10ea4e = (unsigned char)strtol(a + 2, 0, 0);
+                } else if (!strncmp(a, "iptr=", 5)) {
+                    a2_iptr = (int)strtol(a + 5, 0, 0);
+                } else if (!strncmp(a, "rec=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    while (*p && n < 0x2a) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        if (n == 0) {
+                            a2_rec[0] = (unsigned char)(v & 0xff);
+                            a2_rec[1] = (unsigned char)(v >> 8);
+                            n = 2;
+                        } else if (n == 2) {
+                            a2_rec[4] = (unsigned char)v;
+                            n = 3;
+                        } else {
+                            a2_rec[6 + 2 * (n - 3)] =
+                                (unsigned char)(v & 0xff);
+                            a2_rec[7 + 2 * (n - 3)] =
+                                (unsigned char)(v >> 8);
+                            n++;
+                        }
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "ctab=", 5)) {
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    while (*p && n < 8) {
+                        int v = (int)strtol(p, (char **)&p, 0);
+
+                        a2_ctab[n][0] = (unsigned char)(v & 0xff);
+                        a2_ctab[n][1] = (unsigned char)(v >> 8);
+                        n++;
+                        if (*p == ',')
+                            p++;
+                    }
+                    a2_nctab = n;
+                } else if (!strncmp(a, "tx=", 3)) {
+                    *(int *)&a2_u27t[0] = (int)strtol(a + 3, 0, 0);
+                } else if (!strncmp(a, "ty=", 3)) {
+                    *(int *)&a2_u27t[4] = (int)strtol(a + 3, 0, 0);
+                } else if (!strncmp(a, "press=", 6)) {
+                    a2_u27t[0x10] =
+                        (unsigned char)strtol(a + 6, 0, 0);
+                } else if (!strncmp(a, "bkey=", 5)) {
+                    a2_u27_bkey = (unsigned char)strtol(a + 5, 0, 0);
+                } else if (!strncmp(a, "conf=", 5)) {
+                    a2_u27_conf = (unsigned char)strtol(a + 5, 0, 0);
+                } else if (!strncmp(a, "key=", 4)) {
+                    a2_u27_key = (int)strtol(a + 4, 0, 0);
+                } else if (!strncmp(a, "area=", 5)) {
+                    const char *p = a + 5;
+                    static const int idx[9] = { 2, 3, 4, 8, 9, 10,
+                                                11, 12, 13 };
+                    int n = 0;
+
+                    while (*p && n < 9) {
+                        a2_u27_area[idx[n++]] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "box=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    while (*p && n < 4) {
+                        a2_u28_box[n++] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "btn=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    while (*p && n < 9) {
+                        a2_u28_btn[n++] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "strs=", 5)) {
+                    const char *p = a + 5;
+                    int n = 0;
+
+                    while (*p && n < 6) {
+                        a2_u28_strs[n++] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "prices=", 7)) {
+                    const char *p = a + 7;
+                    int n = 0;
+
+                    while (*p && n < 6) {
+                        a2_prices[n++] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "money=", 6)) {
+                    a2_money = (int)strtol(a + 6, 0, 0);
+                } else if (!strncmp(a, "ga=", 3)) {
+                    a2_ga = (unsigned char)strtol(a + 3, 0, 0);
+                } else if (!strncmp(a, "gb=", 3)) {
+                    a2_gb = (unsigned char)strtol(a + 3, 0, 0);
+                } else if (!strncmp(a, "g10=", 4)) {
+                    a2_g10 = (unsigned char)strtol(a + 4, 0, 0);
+                } else if (!strncmp(a, "sel=", 4)) {
+                    a2_sel = (int)strtol(a + 4, 0, 0);
+                } else if (!strncmp(a, "a190=", 5)) {
+                    a2_a190 = (int)strtol(a + 5, 0, 0);
+                } else if (!strncmp(a, "erecs=", 6)) {
+                    const char *p = a + 6;
+                    int n = 0;
+
+                    while (*p && n < 8 * 0x6a) {
+                        a2_eirecs[0][n++] =
+                            (unsigned char)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                } else if (!strncmp(a, "rnd=", 4)) {
+                    const char *p = a + 4;
+                    int n = 0;
+
+                    while (*p && n < 8) {
+                        a2_rnd_seq[n++] =
+                            (int)strtol(p, (char **)&p, 0);
+                        if (*p == ',')
+                            p++;
+                    }
+                    a2_rnd_n = n;
+                }
+            }
+            if (!strcmp(mode, "ira")) {
+                s->recipe_all_110c50 = a2_have_tab ? a2_tab : NULL;
+                printf("r=%d\n", shop_is_recipe_all(s));
+            } else if (!strcmp(mode, "icsi")) {
+                s->crystal_slot_11c914 = (int16_t *)a2_slot;
+                shop_init_using_crystal_slot_info(s);
+                printf("s0=%d s1=%d\n",
+                       (int)(int16_t) * (int16_t *)a2_slot,
+                       (int)(int16_t) * ((int16_t *)a2_slot + 1));
+            } else if (!strcmp(mode, "gcsc")) {
+                s->inv_itemdb = a2_have_db ? a2_db : NULL;
+                printf("n=%d\n",
+                       shop_get_crystal_socket_count(s,
+                           a2_nitem ? a2_item : NULL));
+            } else if (!strcmp(mode, "sir")) {
+                s->reset_cnt_a = &a2_ca;
+                s->reset_cnt_b = &a2_cb;
+                s->reset_n_a = &a2_na;
+                s->reset_n_b = &a2_nb;
+                s->reset_recs_a = a2_rap;
+                s->reset_recs_b = a2_rbp;
+                shop_item_reset(s);
+                printf("ca=%u cb=%u ra=%d,%d,%d,%d,%d,%d,%d,%d "
+                       "rb=%d,%d,%d,%d,%d,%d,%d,%d\n",
+                       a2_ca, a2_cb,
+                       a2_nra > 0 ? (int)(int16_t) * (int16_t *)a2_ra[0] : 0,
+                       a2_nra > 1 ? (int)(int16_t) * (int16_t *)a2_ra[1] : 0,
+                       a2_nra > 2 ? (int)(int16_t) * (int16_t *)a2_ra[2] : 0,
+                       a2_nra > 3 ? (int)(int16_t) * (int16_t *)a2_ra[3] : 0,
+                       a2_nra > 4 ? (int)(int16_t) * (int16_t *)a2_ra[4] : 0,
+                       a2_nra > 5 ? (int)(int16_t) * (int16_t *)a2_ra[5] : 0,
+                       a2_nra > 6 ? (int)(int16_t) * (int16_t *)a2_ra[6] : 0,
+                       a2_nra > 7 ? (int)(int16_t) * (int16_t *)a2_ra[7] : 0,
+                       a2_nrb > 0 ? (int)(int16_t) * (int16_t *)a2_rb[0] : 0,
+                       a2_nrb > 1 ? (int)(int16_t) * (int16_t *)a2_rb[1] : 0,
+                       a2_nrb > 2 ? (int)(int16_t) * (int16_t *)a2_rb[2] : 0,
+                       a2_nrb > 3 ? (int)(int16_t) * (int16_t *)a2_rb[3] : 0,
+                       a2_nrb > 4 ? (int)(int16_t) * (int16_t *)a2_rb[4] : 0,
+                       a2_nrb > 5 ? (int)(int16_t) * (int16_t *)a2_rb[5] : 0,
+                       a2_nrb > 6 ? (int)(int16_t) * (int16_t *)a2_rb[6] : 0,
+                       a2_nrb > 7 ? (int)(int16_t) * (int16_t *)a2_rb[7] : 0);
+            } else if (!strcmp(mode, "giis")) {
+                a2_struct[0x90] = (unsigned char)(a2_base & 0xff);
+                a2_struct[0x91] = (unsigned char)((a2_base >> 8) & 0xff);
+                s->gis_79318 = &a2_stp;
+                s->gis_y_795f0 = a2_have_y ? a2_y : NULL;
+                s->inv_itemdb = a2_have_db ? a2_db : NULL;
+                s->get_random = a2_rnd_h;
+                printf("id=%d\n", shop_get_item_id_in_shop(s, a2_p0,
+                                                           a2_p1));
+            } else if (!strcmp(mode, "cext") ||
+                       !strcmp(mode, "ceps")) {
+                static unsigned char a2_recs8[8][0x6a];
+
+                inven_main_sel_ptr = &a2_mis;
+                if (a2_mis < 0 || a2_mis > 7) {
+                    fprintf(stderr, "shop a2: idx fuera de rango\n");
+                    shop_free(s);
+                    return 2;
+                }
+                memcpy(a2_recs8[a2_mis & 7], a2_rec, 0x6a);
+                s->remove_item_from_inven = a2_rifn_h;
+                s->remove_copy_item = a2_rci_h;
+                s->reset_my_stat = a2_rms_h;
+                if (!strcmp(mode, "cext")) {
+                    s->items_123b4a = a2_recs8[0];
+                    /* 1:1: el asm lee el (s16) BAJO de la variable
+                     * 0x10ea58 (item_ptr), no *(item_ptr[0]). El CLI
+                     * apunta item_ptr a una variable cuyo low half es
+                     * el id. */
+                    a2_iptr_var = (void *)(size_t)a2_iptr;
+                    s->item_ptr =
+                        (const void *const *)&a2_iptr_var;
+                    shop_crystal_extract_select(s);
+                } else {
+                    if (s->g_10ea92 == 1)
+                        s->equip_inv_11e872 = a2_recs8[0];
+                    else
+                        s->items_123b4a = a2_recs8[0];
+                    s->items_120646 =
+                        a2_nctab ? (const uint8_t *)a2_ctab : NULL;
+                    s->gis_79318 = &a2_stp;
+                    shop_crystal_equip_popup_select(s);
+                }
+                printf("pit=%d,%d rifn=%d,%d,%d rci=%d,%d rms=%d,%lu "
+                       "spif=%d,%d,%d,%d,%d play=%d "
+                       "gem=%d,%d,%d,%d,%d,%d,%d,%d\n",
+                       s->pit_count, s->pit_last_id,
+                       a2_rifn_count, a2_rifn_id, a2_rifn_n,
+                       a2_rci_count, a2_rci_id,
+                       a2_rms_count,
+                       (unsigned long)(size_t)a2_rms_unit,
+                       s->spif_count, s->spif_last_a,
+                       s->spif_last_msg, s->spif_last_c,
+                       s->spif_last_e,
+                       s->last_play_id,
+                       A2_GEM(a2_recs8[a2_mis & 7], 6),
+                       A2_GEM(a2_recs8[a2_mis & 7], 8),
+                       A2_GEM(a2_recs8[a2_mis & 7], 10),
+                       A2_GEM(a2_recs8[a2_mis & 7], 12),
+                       A2_GEM(a2_recs8[a2_mis & 7], 14),
+                       A2_GEM(a2_recs8[a2_mis & 7], 16),
+                       A2_GEM(a2_recs8[a2_mis & 7], 18),
+                       A2_GEM(a2_recs8[a2_mis & 7], 20));
+            } else if (!strcmp(mode, "ceqt") ||
+                       !strcmp(mode, "ceqk")) {
+                static int *a2_u27keyp = &a2_u27_key;
+
+                s->bkey_1066f8 = &a2_u27_bkey;
+                s->g_10ede0 = a2_u27_conf;
+                s->keycode_1066f4 = a2_u27keyp;
+                s->touch_1066d0 = a2_u27t;
+                s->get_popup_area = a2_u27_area_h;
+                s->alloc_1acb0 = a2_alloc_h;
+                s->free_tmp_item_inven = a2_fti_h;
+                s->get_item_list = a2_gil_h;
+                s->equip_inv_11e872 = a2_eirecs[0];
+                s->inv_itemdb = a2_have_db ? a2_db : NULL;
+                if (!strcmp(mode, "ceqt")) {
+                    shop_crystal_equip_inven_question_popup_touch(s);
+                } else {
+                    shop_crystal_equip_inven_question_popup_key(s);
+                }
+                printf("spt=%d,%d state=%u cnt=%u size=%u bufa=%d "
+                       "bufb=%d list=%d,%d,%d,%d,%d,%d,%d,%d conf=%u "
+                       "fti=%d gil=%d,%d pt=%d rect=%d play=%d "
+                       "ea4f=%u\n",
+                       s->spt_count, s->spt_last_t, s->g_10ea92,
+                       s->ceq_cnt_11c941, s->ceq_size_11c940,
+                       s->ceq_buf_11c93c != NULL,
+                       s->ceq_buf_11c948 != NULL,
+                       a2_u27_buf[0], a2_u27_buf[1],
+                       a2_u27_buf[2], a2_u27_buf[3],
+                       a2_u27_buf[4], a2_u27_buf[5],
+                       a2_u27_buf[6], a2_u27_buf[7],
+                       s->g_10ede0,
+                       a2_fti_n, a2_gil_n, a2_gil_last,
+                       s->ceq_pt_count, s->rect_count,
+                       s->last_play_id, s->g_10ea4f);
+            } else if (!strcmp(mode, "gemt")) {
+                /* mode=gemt: gemShopTouch @0x3fe44. tx/ty/press sobre
+                 * el touch estatico de a2_u27t (mismo layout 0x14). */
+                int i;
+
+                s->touch_1066d0 = a2_u27t;
+                s->get_box_ui_info = a2_u28_box_h;
+                s->get_button_ui_info = a2_u28_btn_h;
+                s->gem_open_activity = a2_u28_goa_h;
+                s->gem_set_unit_status = a2_u28_gsus_h;
+                s->set_game_status_game_playing = a2_ssgp_h;
+                s->change_in_game_menu = a2_cigm_h;
+                s->set_unit_status = a2_sps_h;
+                s->area_1ec190 = a2_a190;
+                s->gem_money_110ae8 = a2_money;
+                for (i = 0; i < 6; i++) {
+                    s->gem_prices_1066eb[i] = a2_prices[i];
+                    if (a2_u28_strs[i])
+                        s->gem_strs_7cda0[i] = a2_u28_strs[i];
+                }
+                s->gem_req_a_7cdb9 = a2_ga;
+                s->gem_req_b_7cdb8 = a2_gb;
+                s->s2_10e988_0 = a2_g10;
+                s->select_index_10ea98 = a2_sel;
+                s->gis_79318 = (const void *)&a2_u28_unitp;
+                shop_gem_shop_touch(s);
+                printf("sel=%d rect=%d goa=%d,%d,%d gsus=%d,%lu,%d "
+                       "sgps=%d,%d sps=%d,%d,%u cigm=%d,%d,%d "
+                       "spif=%d,%d ga=%d gb=%d\n",
+                       s->select_index_10ea98, s->rect_count,
+                       a2_u28_goan, a2_u28_goas, a2_u28_goai,
+                       a2_u28_gsusn,
+                       (unsigned long)(size_t)a2_u28_unit,
+                       a2_u28_gsusst,
+                       a2_ssgpn, a2_ssgpv,
+                       s->set_play_status_count,
+                       s->set_play_status_106758,
+                       s->status_10ea41,
+                       a2_cigmn, a2_cigms, a2_cigmi,
+                       s->spif_count, s->spif_last_msg,
+                       s->gem_req_a_7cdb9, s->gem_req_b_7cdb8);
+            } else {
+                fprintf(stderr, "shop a2: modo desconocido '%s'\n",
+                        mode);
+                shop_free(s);
+                return 2;
+            }
         } else {
             fprintf(stderr, "shop: fn desconocida '%s'\n", fn);
             shop_free(s);

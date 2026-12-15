@@ -15,12 +15,12 @@ ASSETS = os.path.join(ROOT, 'extracted', 'assets', 'res')
 from PIL import Image, ImageChops
 
 BG = (46, 46, 54)
-CASES = [('idle', 8, d, 'docs/evidencia/idle_allen_dir%d.png' % d, 0) for d in range(4)] \
-      + [('walk', 8, d, 'docs/evidencia/walk_allen_dir%d.png' % d, 0) for d in range(4)] \
-      + [('attack', 8, d, 'docs/evidencia/attack_allen_dir%d.png' % d, 0) for d in range(4)] \
-      + [('death', 4, 0, 'docs/evidencia/death_allen_dir0.png', 0)] \
-      + [('idle', 8, 0, 'docs/evidencia/idle_simurg_dir0.png', 1),
-         ('idle', 8, 0, 'docs/evidencia/idle_enoshu_dir0.png', 2)]
+CASES = [('idle', 8, d, 'tests/evidencia/idle_allen_dir%d.png' % d, 0) for d in range(4)] \
+      + [('walk', 8, d, 'tests/evidencia/walk_allen_dir%d.png' % d, 0) for d in range(4)] \
+      + [('attack', 8, d, 'tests/evidencia/attack_allen_dir%d.png' % d, 0) for d in range(4)] \
+      + [('death', 4, 0, 'tests/evidencia/death_allen_dir0.png', 0)] \
+      + [('idle', 8, 0, 'tests/evidencia/idle_simurg_dir0.png', 1),
+         ('idle', 8, 0, 'tests/evidencia/idle_enoshu_dir0.png', 2)]
 
 # mapas: binario <root> map <mapId> <out.ppm>; referencia = floor PNG (fondo negro)
 MAP_CASES = [1, 0, 3]
@@ -68,7 +68,7 @@ def main():
             fails += 1
             continue
         c = Image.open(out)
-        ref = Image.open(os.path.join(ROOT, 'docs/evidencia/map_%d_floor.png' % map_id))
+        ref = Image.open(os.path.join(ROOT, 'tests/evidencia/map_%d_floor.png' % map_id))
         if c.size != ref.size:
             print('map%d: tamano incompatible C=%s ref=%s' % (map_id, c.size, ref.size))
             fails += 1
@@ -87,7 +87,7 @@ def main():
             fails += 1
             continue
         c = Image.open(out)
-        ref = Image.open(os.path.join(ROOT, 'docs/evidencia/map_%d_full.png' % map_id))
+        ref = Image.open(os.path.join(ROOT, 'tests/evidencia/map_%d_full.png' % map_id))
         if c.size != ref.size:
             print('map%d: tamano incompatible C=%s ref=%s' % (map_id, c.size, ref.size))
             fails += 1

@@ -52,4 +52,70 @@ int boot_finished(const Boot *b);
  * repite completa. El Boot se reusa (no boot_init: no re-corre logos). */
 void boot_reenter_title(Boot *b);
 
+/* Golden CLI de drawLoadStatus @0x32a00 (verificacion offline, golden u68):
+ * carga base_24 (elem 24 de loadBaseImg @0x70288) y pinta la pantalla de
+ * carga con paso/total dados. Devuelve 0 OK, -1 si falta el PNG. */
+int boot_golden_load_status(const char *assets_root, Canvas *vp, int paso,
+                            int total, UiTextList *text);
+
+/* Golden CLI de la secuencia de carga (golden u69): setLoadType @0x32884
+ * + updateLoad @0x32b90 (tail paso++ @0x22cc8) sobre boot_frame con el
+ * reloj virtual 20fps. Una linea "STATE f playStatus menuStatus paso
+ * total" por frame. confirm_at >= 0: boot_confirm automatico en el frame
+ * (paint_counter, 1-based) dado — gameTitleKey @0x2a4ac / gameTitleTouch
+ * @0x2a4d0 (golden u94); el STATE lleva un 6o campo: finished. */
+void boot_golden_run_load(const char *assets_root, int load_type, int frames,
+                          int confirm_at);
+
+/* Golden CLI del logo (golden u95): handleLogo @0x38db4 (fade in +0xf,
+ * hold, fade out -0xf) via drawViolence @0x3a7f0 (hold 3000) /
+ * drawOddyArtsLogo @0x38e3c (hold 2000, setLoadType(0) al completar).
+ * Una linea "LOGO f playStatus menuStatus paso total logoStatus
+ * logoAlpha" por frame. */
+void boot_golden_run_logo(const char *assets_root, int load_type, int frames);
+
+/* Golden CLI de startGameInit @0x32934 / setLocaleType @0x1cdb8 (golden
+ * u96): fija LANG (NULL = unsetenv) y corre boot_init. Una linea "INIT
+ * locale menuStatus playStatus paso total tmpW tmpH logoStatus
+ * logoAlpha"; locale via boot_set_locale_type (strcmp exacto contra
+ * "ko_KR"/"ko" -> 1, "ja_JP"/"ja" -> 2, resto 0; strings ELF
+ * 0x74beb-0x74bfa); menuStatus 1 (violencia, img/open/open_3.png) si
+ * locale 1, 4 (logo OddyArts, img/tmp/logo2.png) en el resto. */
+void boot_golden_run_init(const char *assets_root, const char *lang);
+
+/* setProcessTime @0x61d9c: guarda el reloj 64-bit del sistema (en el
+ * original bl 0x6c050; el port lo recibe como argumento) en rec[0]=lo,
+ * rec[1]=hi (record via GOT 0x795d8). getProcessTime @0x61db4: resta
+ * 64-bit now - rec (subs + sbcs) y devuelve -1 si now >= rec (bit 63
+ * de la resta en 0) y 0 si now < rec. */
+void boot_set_process_time(int32_t *rec, int32_t now_lo, int32_t now_hi);
+int boot_get_process_time(const int32_t *rec, int32_t now_lo, int32_t now_hi);
+
+/* setLocaleType @0x1cdb8: strcmp exacto contra "ko_KR"/"ko" -> 1,
+ * "ja_JP"/"ja" -> 2, resto 0 (strings ELF 0x74beb-0x74bfa); guarda el
+ * byte en el global @0x202628 (GOT 0x7921c) y devuelve el valor.
+ * startGameInit @0x32934 lo llama con el locale via JNI; aqui boot_init
+ * le pasa LANG (adaptacion documentada). */
+int boot_set_locale_type(const char *locale);
+
+/* Estado touch (m_bTouchPhone @0x1d640c, byte via GOT 0x79dd8):
+ * setTouchPhone @0x691a4 (strb, cast u8), isThisTouchPhone @0x691b4
+ * (ldrb plano, sin sign-extension) e isTouchScreenSupport @0x691a0
+ * (constante 1). El escritor real es el lado JNI del APK. */
+void boot_set_touch_phone(int v);
+int boot_is_this_touch_phone(void);
+int boot_is_touch_screen_support(void);
+
+/* getPlatformVersion @0x1ce4c: getPlatformInstance(5) via JNI en el
+ * original; aqui devuelve el versionName del APK ("1.0.2",
+ * adaptacion documentada). drawGameTitle lo pinta en (5,5). */
+const char *boot_get_platform_version(void);
+
+/* Estado del logo (global via GOT 0x79324): setLogoStatus @0x28d90
+ * (strb, cast u8) y getLogoStatus @0x28da0 (ldrb + sign-extension
+ * lsls/asrs #0x18 -> s8). El port guarda el estado en b->logo_status
+ * (Boot) y el golden recibe el global por puntero. */
+void boot_set_logo_status(int *g, int v);
+int boot_get_logo_status(const int *g);
+
 #endif

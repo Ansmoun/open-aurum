@@ -5,7 +5,8 @@
  *   setNewFreeMove @0x59370 (paso aleatorio de 1 tile via setNewTarget 2)
  *   moveFieldUnitToTarget @0x6a2b4 (persecucion/paseo con slide por ejes)
  *   moveMapP @0x6a12c, getWallDirection @0x69a74, setNewTarget @0x6a870
- *   decideRunByRandomRate @0x7bb80 (consumo RNG fiel al asm)
+ *   decideRunByRandomRate @0x6bb80 ELF (una sola llamada getRandom;
+ *     el asm @0x6bb86 decide con ese valor)
  *   getMiniDirectionOld @0x70d20 + getArrayDataLength @0x55d30 (el largo del
  *     bloque de ataque llega via hook, paperdoll_block_frames(pd, 2, mini))
  *
@@ -46,6 +47,16 @@ void enemyai_update(EnemyAIEnv *env, unsigned char *u);
 /* searchAndSetEnemyTarget @0x57b80 (expuesta para pruebas). */
 int enemyai_search_target(EnemyAIEnv *env, unsigned char *u, int mode,
                           unsigned int range2);
+
+/* Helpers expuestos para el golden (tests/enemyai_test.py, u64). */
+int enemyai_get_target_direction1(int dx, int dy);                     /* getTargetDirection1 @0x70dd2 */
+void enemyai_set_new_target(unsigned char *u, int mode, int x, int y,
+                            int dir);                                  /* setNewTarget @0x6a870 */
+int enemyai_get_wall_direction(EnemyAIEnv *env, unsigned char *u);     /* getWallDirection @0x69a74 */
+int enemyai_set_new_free_move(EnemyAIEnv *env, unsigned char *u);      /* setNewFreeMove @0x59370 */
+void enemyai_move_field_unit_to_target(EnemyAIEnv *env, unsigned char *u,
+                                       int chase);   /* moveFieldUnitToTarget @0x6a2b4 */
+void enemyai_reset_card_effect(EnemyAIEnv *env, unsigned char *u);   /* resetCardEffect @0x576de */
 
 /* deleteUnit @0x5911c / deleteGroupUnit @0x59088 sobre el pool. */
 void unitpool_delete_unit(const UnitPoolEnv *env, int type, int idx);

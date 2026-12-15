@@ -192,6 +192,16 @@ static void scripted_reset_slot_sum(int idx)
     printf("Q %d\n", idx);
 }
 
+/* Stub de enlace: C.reset_slot_sum esta SIEMPRE puesto (linea de
+ * scripted_reset_slot_sum abajo), asi que la rama real de save.c
+ * (u113, bl 0x284cc @0x5ded4) nunca se ejecuta en este harness y el
+ * stub solo existe para que el link de save_golden.c + save.c cierre
+ * sin arrastrar inventory.c entero. */
+void inven_reset_copy_sum(int idx)
+{
+    (void)idx;
+}
+
 static void scripted_reset_my_stat(void *u)
 {
     (void)u;

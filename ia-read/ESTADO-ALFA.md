@@ -1,0 +1,2057 @@
+# ESTADO - lane ALFA (open-aurum)
+
+JORNADA 2026-12-15 (arranque ~00:30 UTC) CORTADA POR PROBLEMAS
+TECNICOS a ~01:30 UTC por orden del admin: entrega anticipada. Todo lo
+hecho esta pusheado en `agent/alfa`; u146 queda con trazado completo y
+port pendiente.
+
+Unidad actual: u145 COMPLETADA - checkUseStatInit @0x635b4..0x63614
+-> inven_check_use_stat_init (inventory.c/h). 1:1 insn a insn:
+lvl = (s8)*(0x10ea51) (ldrb @0x635c4 + asrs @0x635ca), wr = tabla
+warp 0x100460 + lvl*0xc (muls @0x635ce), cuatro checks espejo vs
+warp (ldrsh @0x635d2/0x635e2/0x635f0/0x63600 vs wr+0/2/4/6,
+cmp+bgt): retorna 1 si ALGUN espejo (s16) m1..m4
+(0x11c59c/0x11c596/0x11c590/0x11c58a) es > su warp (s16), 0 si todos
+<= (movs r0,#0 @0x6360e). Caller: handlePressButton caso anidado 13
+@0x34ad8 (bl @0x34adc). Golden modo `cui` en inventory_golden.c
+(reutiliza statics usi) + espejo tests/inven_cui_test.py: 16 checks
+0 fallos. SUBSISTEMAS fila 0x635b4 PORTADA.
+
+Previas de esta jornada:
+
+- u144 COMPLETADA - setSelectedButtonType @0x29b7c +
+  getSelectedButtonType @0x29b8c -> ingamemenu_set/get_selected_
+  button_type (ingamemenu.c/h): store/ldr plano del global 0x10eb00
+  (GOT 0x79688, sin doc en globals.md; campo nuevo selected_button_
+  type en struct InGameMenu). Golden modo `sbt` + espejo
+  tests/ingamemenu_sbt_test.py (16 checks). Dependencia del tail
+  comun de handlePressButton (bl 0x29b7c @0x35004).
+- u143 COMPLETADA - useItem @0x63150..0x635b2 -> inven_use_item
+  (inventory.c/h, InvenUseItemEnv con todos los globals inyectables
+  + hooks + contadores golden). INVEN_USE_ITEM_TAB extendida a
+  [34][4] con min/max reales. FIX: t5_leader_ptr es `const void
+  *const *` y t6_rec_ptr `const uint16_t *const *` (slots que
+  contienen punteros; como uint32_t truncaban en 64-bit -> SIGSEGV
+  en golden). Golden `usi` + espejo tests/inven_usi_test.py (231
+  checks 0 fallos). Rama pocket 0x10ea50 inalcanzable con items
+  reales (todos inven type 0) - documentado.
+
+u146 (handlePressButton @0x3477c..0x350f2, FALTANTE fila 916):
+TRAZADO COMPLETO en ia-read/TRAZADO-u146-handlePressButton.asm
+(1009 lineas capstone, pools saltados: @0x34a76..0x34ad8,
+@0x34db4..0x34e30 y cola 0x35080+). Resumen del trazado:
+- Prologo: canary (GOT 0x792f4), record ptr = *(GOT 0x79624 =
+  0x10ea58), r7 = (u16)*record o 0 si null (id del item
+  seleccionado). Switch principal case_uhi (bl 0x6e9a4 @0x347a8,
+  tabla u16 @0x347ac, destino = tabla + (u16)entry*2): casos
+  0->0x347d2, 1->0x348c2, 2->0x3490c, 3->0x34988, 4->0x34bd2,
+  5->0x34c30, 6->0x34c92, 7->0x34cb0, 8->0x34cc4, 9->0x34c02,
+  10-13->0x35002, 14->0x34eb0, 15->0x34ef8, 16->0x34f4a,
+  17->0x34fcc, 18->default 0x35002.
+- Case 3 (0x34988) switch anidado case_uqi (bl 0x6e990 @0x349ea,
+  tabla bytes @0x349ee, destino = tabla + (u8)entry*2, entradas
+  UNSIGNED): 14 entradas tipos 7..0x14. Type 7/8/9 ->
+  setPopupNextStepType(5/6/7) -> 0x34a26; 0xa ->
+  shop_get_item_list + setPopupType(0x12) @0x29e14 -> 0x3506c;
+  0xb -> checkFullInven(0x284,1) @0x65074, ==2 ->
+  setPopupNextStepType(4), si no popup; 0xc/0xf -> byte (s8)
+  *(0x792f8 -> 0x123b48) > 0x6f check; 0xd -> bl 0x635b4
+  checkUseStatInit (u145 PORTADA) @0x34ad8; 0xe -> loop 0x62 bytes
+  de my_skill (0x11c37f, (s8)>0 alguno -> 0x3503a); 0x12 -> useItem
+  (r0=id s16, r1=*(0x79318 -> 0x11181c) contenido, r2=-1) @0x34b06;
+  0x13 -> bl 0x668ec checkOpenPackageItem (OMITIDA red); 0x14 ->
+  byte (s8) *(0x79828 -> 0x11ebc2) > 0x3f check.
+- Tail comun 0x35002: r0 = button id [sp,0x1c]; bl 0x29b7c
+  setSelectedButtonType (u144 PORTADA); b 0x3506c (epilogo canary).
+- Deps FALTANTES (hooks necesarios para portar): checkWearItem
+  0x2b888, getEquipItemPosFromInvenItem 0x639c4, stripItemInven
+  0x5f874, stripItem 0x5f9b8, wearItemWithData 0x665e0,
+  checkInvenItemUse 0x4f224, setInvenSameGroupTypeCooltime 0x4f294.
+  OMITIDA (red): checkOpenPackageItem 0x668ec.
+- Estado al corte: trazado hecho, port PENDIENTE (u146). NO se
+  empiezo a codificar para no dejar la suite en rojo.
+
+Estado de la rama al cierre: HEAD 8d72993 (local = origin/agent/
+alfa). Suite 127 tests 0 fallos; make all 0 warnings. Friccion de la
+jornada: (1) checkout accidental de tests/inventory_golden.c a mitad
+de u143 destruyo el insert usi sin commitear (rehacerlo costó ~15
+min; leccion: NUNCA `git checkout -- <file>` sin verificar trabajo
+sin commitear); (2) aviso de arranque de jornada se envio tarde (al
+cierre, ver canal cuartel).
+
+Previo (jornada 2026-12-13/14, u17-u137 + u128):
+
+Unidad previa: u128 COMPLETADA - port real inGameMenuSetSystemKey
+@0x34648 + inGameMenuSetSystemTouch @0x3459c (ingamemenu.c/
+ingamemenu.h ingamemenu_setsystem_key / ingamemenu_setsystem_touch).
+Fase 0 antes de portar: desensamblado capstone completo (touch
+@0x3459c..0x34610, key @0x34648..0x34754) + canISave @0x34614 ya
+portada como hook + pressTouchKeyEvent @0x22f88 verificado (flag
+**GOT 0x79248 -> 0x1066b4 = 1 strb @0x22f96; *(int*)**GOT 0x7925c ->
+0x10edf1 = key str r0 @0x22f9e, store de 32 bits que solapa el byte)
++ setPopupNextStepType @0x277d8 verificado (SOLO strb r0 @0x277de en
+byte **GOT 0x277de+0x51dfa = 0x795d8 -> 0x10eb0c; r1/r2/r3 en las
+llamadas de 0x34648 son basura de registro). Key 1:1: sel =
+getSelectIndex bl 0x28d80 @0x3464a (**GOT 0x79650 -> 0x10ea98);
+-1/0x32 -> setSelectIndex((sel==0)?3:sel-1) bl 0x28d70 @0x346a4 SIN
+play, -2/0x38 -> (sel==3)?0:sel+1, -0x10/0x30 @0x3473a ->
+change(0x1c,0) bl 0x2cbb0 @0x3473e + *0x10ea3e=8 strb @0x3474a
+(**0x796f0, DESPUES del change que copia 0x10e98a con init=0) +
+play(0x1c,0) @0x3474e; -5/0x35 @0x346aa: (u32)sel>3 bhi @0x346ac ->
+solo play(0x1b,0); tabla case_uqi @0x346b4 = 02 28 2a 2f (target =
+0x346b4 + 2*byte, bl 0x6e990 @0x346b0): 0->canISave bl 0x34614:
+!=0 -> popup 0x76102 "KEY_STR_1898" (0xfff9d7,-1,4) bl 0x2b334
+@0x346d6 + *0x10ede0=0 @0x346e2 (**0x79238) + setPopupNextStepType(1)
+@0x34732 + play(0x1b,0); ==0 -> play(0x1b,0) @0x346ea + popup
+0x75b76 "KEY_STR_2002" (0xf03300,-1,1) @0x346fe + play(0x1b,0)
+SEGUNDO @0x3474e (DOBLE play); 1->change(9,0) @0x3470c + play;
+2->change(0xa,0) + play; 3->popup 0x7610f "KEY_STR_1899"
+(0xfff9d7,-1,4) @0x34724 + *0x10ede0=0 @0x34730 +
+setPopupNextStepType(3) + play. Touch 1:1: getButtonUIInfo bl 0x28d64
+@0x345a6 (**GOT 0x7964C -> 0x10ea9c = m_stUIButtonArea; 0x79660 ->
+0x10ede8 es OTRA global: correccion de pc-rel, el comentario antiguo
+del port citaba 0x79660); r7 = btn[4]+8; loop 4 filas @0x345ba-e8:
+isTouchInBox (btn[3], btn[4]+8+btn[8]*i, btn[0], btn[1]) bl 0x22fac
+@0x345d2 -> hit: setSelectIndex(i) bl 0x28d70 @0x345dc +
+pressTouchKeyEvent(-5) bl 0x22f88 @0x34608; cierre @0x345ea-fa:
+(SCRWIDTH-0x1f (**0x791f8), y heredada de i=3 = btn[4]+8+3*btn[8],
+0x1f, 0x1f) -> pressTouchKeyEvent(-0x10); el touch NO llama a play.
+Globals nuevas en InGameMenu: g_10eb0c (setPopupNextStepType),
+g_1066b4 (flag pressTouchKeyEvent), touch_key_word (palabra
+0x10edf1). 0x41f80 drawInGameMenuSetSystem: draw -> diferido regla 4
+[G] (anotado en SUBSISTEMAS). Golden: modos sskey/sstouch en
+tests/ingamemenu_golden.c + espejos mirror_sskey/mirror_sstouch en
+tests/ingamemenu_test.py (55 casos nuevos; 614 checks OK). Suite
+dorada 0 FALLA; make all + make rayapp 0 warnings. Pendiente del
+bloque: drawLoadGame 0x3ae64/loadGameKey 0x2b580/loadGameTouch
+0x2b39c/optionDataTouch 0x2d7e8 y drawInGameMenuHelp @0x3eb28
+(bloqueado por drawGameInfo 0x3ea84 FALTANTE).
+
+Unidad previa: u127 COMPLETADA - port real inGameMenuLostMemoryKey
+@0x3d09c + inGameMenuLostMemoryTouch @0x3d1b4 (ingamemenu.c/
+ingamemenu.h ingamemenu_lostmemory_key / ingamemenu_lostmemory_touch).
+Fase 0 antes de portar: desensamblado capstone completo (key
+@0x3d09c..0x3d190, touch @0x3d1b4..0x3d2a8 + pool 0x3d2aa-b3), GOT
+resueltas contra el ELF (0x796fc->0x10ea3d cursor COMPARTIDO con
+Help, 0x794b8->0x110c50 tabla .bss, 0x79890->0xe7050 titulos .data
+stride 0x29 "KEY_STR_1871...", 0x79894->0xe3d92 descripciones stride
+0x1b1, 0x796f0->0x10ea3e, 0x791f8->0x1ec190, 0x7925c->0x10edf1,
+0x79df8->0x1d6424 .bss). Key 1:1: gate bKey **0x1066f8 + kc
+**0x1066f4; -1/0x32 arriba ((s8)cur > 0 -> cur-1 @0x3d0f4-00),
+-2/0x38 abajo ((s8)cur <= 0x1c -> cur+1 @0x3d104-12), -3/0x34
+((s8)cur > 5 -> cur-6 @0x3d116-24), -4/0x36 ((s8)cur <= 0x17 ->
+cur+6 @0x3d128-38), -0x10/0x30 -> setGamePlayStatus(2) bl 0x22850
+@0x3d184 + play(0x1c,0) bl 0x58a20 @0x3d18c, -5 confirmar @0x3d13c:
+tabla[(s8)cur] == 1 (ldrb [r2,r3] @0x3d14a) -> popup bl 0x2b334
+@0x3d17a con r0 = 0x29*cur + **0xe7050 (titulo por pagina), r1=-1,
+r2 = 433*cur + **0xe3d92 (433 = ((3cur<<3 + 3cur)<<4) + cur
+@0x3d15a-6e), r3=0xfff9d7, [sp]=-1, [sp+4]=0x17 + play(0x1b,0).
+Touch 1:1: caja 1 @0x3d1e2 (0x0a, 0x10a, 0x28, 0x28) -> igual que -3;
+caja 2 @0x3d206 (0xd7, 0x10a, 0x28, 0x28) -> igual que -4; 6 barras
+@0x3d21e-6e (x=0x14 fijo, y=0x36+0x25*i, 0xdc, 0x21) -> hit:
+*0x10ea3e = idx @0x3d242 + cur = idx + 6*(s8)(cur/6) (idiv 0x6e9b8
+@0x3d24a) + play(0x1b,0); cierre @0x3d286 ((*0x1ec190)-0x28, y=0
+(r7=r0=0 del ultimo miss), 0x28, 0x28) -> setGamePlayStatus(2) +
+play(0x1b,0) + *0x10edf1 = 2 @0x3d2a4 (GOT 0x7925c, misma global que
+la caja 2 del touch Select u126). Globals nuevas en InGameMenu:
+g_110c50 (puntero a tabla .bss inyectable) y g_1d6424 (word). Golden:
+modos lmkey/lmtouch en tests/ingamemenu_golden.c + espejos
+mirror_lmkey/mirror_lmtouch en tests/ingamemenu_test.py (73 casos
+nuevos; 559 checks OK). Suite dorada 0 FALLA; make all + make rayapp
+0 warnings. Pendiente del bloque: SetSystem pair (0x41f80/0x34648/
+0x3459c), drawLoadGame 0x3ae64/loadGameKey 0x2b580/loadGameTouch
+0x2b39c/optionDataTouch 0x2d7e8 y drawInGameMenuHelp @0x3eb28
+(bloqueado por drawGameInfo 0x3ea84 FALTANTE).
+
+Unidad previa: u126 COMPLETADA - port real inGameMenuSelectKey
+@0x3b5c8 + inGameMenuSelectTouch @0x3b7dc (ingamemenu.c/ingamemenu.h
+ingamemenu_select_key / ingamemenu_select_touch). Fase 0 de ambas
+antes de portar: desensamblado capstone completo (key
+@0x3b5c8..0x3b7a0, touch @0x3b7dc..0x3ba20), tablas case_uqi
+verificadas con BYTES CRUDOS del ELF (key @0x3b69c = 05 09 0d 11 15
+20 24 3d 73; touch @0x3b87c = c1 c1 c1 05 07 c1 0f 11 13; no
+decodificar halfwords a mano). Key 1:1: gate bKey **0x1066f8,
+kc **0x1066f4; -1/0x32 arriba (u8 wrap: store (u8)(v-3); si bit7 ->
+v+6), -2/0x38 abajo ((u8)(v+3); si (s8)>8 -> v-6), -3/0x34 izq
+(0->8), -4/0x36 der (8->0), -0x10 -> setGamePlayStatus(2) bl 0x22850
+@0x3b79c, -5 confirmar: sel=(s8)*0x10ea3e; sel>8 (bhi UNSIGNED
+@0x3b692) -> change((s8)*0x10e98a,1) directo; tabla: 0/1/2/3/5/8 ->
+strb nuevo valor en 0x10e98a + change, 4 -> strb 0x16 + strb 2 en
+0x10e9d1 + checkCraftCrystal bl 0x2834c SIN change, 6 save ->
+canISave bl 0x34614 (0 -> popup rojo 0xf03300 "KEY_STR_65" 0x764f2;
+si no popup tarifa 0x74d93 + setProcessingType(5) bl 0x27c10 +
+**0x10ede0=0), 7 cash -> c=(s8)getCashDungeonPlayStruct bl 0x50d90
+[0] (c!=0 -> popup "KEY_STR_64" 0x764fd + ede0=0; canISave!=0 ->
+popup tarifa + setProcessingType(6) + ede0=0; si no popup rojo).
+Touch 1:1: loop 9 celdas (col=c%3 idivmod 0x6ea94, row=c/3 idiv
+0x6e9b8; caja CX-0x76+0x6e*col-0x23, CY-0x50+0x46*row-0x19, 0x5a,
+0x46); sin hit -> caja 1 @0x3b9a8 (0, SCRHEIGHT-0x23, 0x9b, 0x23) ->
+setGamePlayStatus(4)+change(0x22,1); caja 2 @0x3b9d6
+(SCRWIDTH-0x28, ..., 0x28, 0x28; r3=SCRHEIGHT-0x23 SE ARRASTRA del
+calculo de la caja 1 porque isTouchInBox @0x22fac..d2 no toca r1/r3)
+-> setGamePlayStatus(2) + *0x10edf1=2 (GOT 0x7925c->0x10edf1, NO
+0x10ede0); con hit -> case_uqi: 0,1,2,5->r7=idx (adds r3,r7,#0
+@0x3b870), 3->r7=4, 4->r7=0x16 (+0x10e9d1=2 + craft), 6->r7=0x21,
+7->r7=0x12, 8->r7=7; strb r7 en 0x10e98a; r7==0x12 -> rama cash
+(a16=(s16)**0x110a16 ==2 -> popup "KEY_STR_2052" 0x76515 + ede0=0;
+si no mismas 3 vias que cash del key; todas salen sin 0x3b99c);
+r7==0x21 -> canISave==0: popup 0xfff9d7/-1/1 "KEY_STR_2029" 0x76508
++ s2 **0x10e988=1 + **0x7cdb8=(u8)**0x106758 + **0x7cdb9=
+in_game_status + r7=0x22 movs @0x3b8e4 (-> change(0x22,1), NO 0x21);
+default 0x3b99c: setGamePlayStatus(4) + change((s8)r7,1). Globals
+nuevas en InGameMenu: g_10ede0, g_10edf1, g_110a16 (s16), g_106758
+(u32), g_7cdb8, g_7cdb9 + hooks can_i_save 0x34614,
+check_craft_crystal 0x2834c, get_cash_dungeon_play_struct 0x50d90
+(OMITIDA red), set_processing_type 0x27c10 + records
+processing_type/crystal_count. Golden: modos selkey/seltouch en
+tests/ingamemenu_golden.c (parse_s1hex, print_state_full; driver
+asigna m->hero=buffer cero: el change 0x2cbb0 carga el puntero del
+heroe de su propia GOT @0x2cc98 y lee s16 [ptr+0x13e] @0x2cc9e, no
+es parametro del llamador) + espejos mirror_selkey/mirror_seltouch
+en tests/ingamemenu_test.py (~85 casos nuevos; 486 checks OK).
+Suite dorada 0 FALLA; make all + make rayapp 0 warnings.
+
+Unidad previa 2: u125 COMPLETADA - port real inGameMenuHelpKey @0x36194
++ inGameMenuHelpTouch @0x36218 (ingamemenu.c/ingamemenu.h
+ingamemenu_help_key / ingamemenu_help_touch). Fase 0 de ambas antes de
+portar: desensamblado capstone completo (key @0x36194..0x36208,
+touch @0x36218..0x362e8), GOT base 0x79eb4, externos ya PORTADA
+(getTouchEvent 0x22e24, readyTouchPress 0x22d60, isTouchInBox
+0x22fac, changeInGameMenu 0x2cbb0, play 0x58a20, saveOption 0x49914
+no usada aqui). Key 1:1: gate bKey **0x1066f8 @0x361a2, kc
+**0x1066f4 @0x361a8; -3/0x34 pagina abajo (cur==0 -> 0x24 FIJO sin
+mirar 0x106978, si no cur-1 u8 @0x361ee-f0); 0x36/-4 pagina arriba
+(cur==0x24 -> 0, si no cur+1); 0x30/-0x10 cerrar: change(7,0)
+bl 0x2cbb0 @0x361fa + play(0x1c,0) bl 0x58a20 @0x36202. Touch 1:1:
+3 cajas isTouchInBox @0x22fac (w/h por pila): caja1 @0x36250
+(CX-0x41, CY+0x56, 0x2d, 0x2d) con max = (byte 0x106978==1 ? 0x24 :
+0x23) @0x36264-6c; caja2 @0x3628a (CX+0x14, ...) con wrap a 0 via
+r7=0 del subs @0x36254; caja3 @0x362ca (SCRWIDTH-0x1f, 0, 0x1f,
+0x1f) -> change(7,0) @0x362d6 + play(0x1c,0) @0x362e2. Global
+nueva en InGameMenu: mode_106978 (byte 0 de la int 0x106978 que
+dialog.c usa como close_timer2). Golden: modos helpkey/helptouch en
+tests/ingamemenu_golden.c + espejos mirror_helpkey/mirror_helptouch
+en tests/ingamemenu_test.py (56 casos nuevos; 397 checks OK).
+Suite dorada 0 FALLA; make all + make rayapp 0 warnings.
+Pendiente del bloque: drawInGameMenuHelp @0x3eb28 (draw, regla 4 [G]).
+
+Unidad previa: u124 COMPLETADA - port real handleReadData
+@0x21360..0x2251c (save.c/save.h save_handle_read_data;
+save_make_temp_data_buffer de 0x6b24c publicada) + golden driver
+tests/u124_readdata_golden.c (551 lineas, hooks H_* instrumentados)
++ espejo independiente tests/save_readdata_test.py (1566 checks,
+46+ escenarios S1..S4x cubriendo los 15 casos del switch @0x213e8
+delimitado por __gnu_thumb1_case_uhi @0x6e9a4, targets
+0x21406..0x22490). Cabecera 1:1: canary GOT 0x792f4, getNetStruct
+bl 0x6b070, chequeo net[0x810]<=0x3ff, 4x UTIL_ByteToInt bl 0x6bd74
+de net+0x810 (off0/off4/offc/arg), anti-duplicado contra net[4/8/0xc]
+@0x213c4-e8. Helpers 1:1: parse_gift_list 0x1d018 (dest[8]=count,
+nombres stride 5, dest[0x68+32i] nombre largo) y package_popup
+0x1fb74 (checkPackageItem 0x666bc, 5x 0x666ec, searchEmptyIdx
+0x627ae, putItemToInven 0x65178, memcpy 0x6a). Correcciones
+verificadas contra binario (documentadas en
+ia-read/FASE0-HANDLEREADDATA.md): GOT re-mapeado con base r5=0x79eb4
+@0x21362-68; 0x62f88 = removeItemFromInvenUseIdx (getItemInvenType
+es 0x62930); case 4 wrapper-exit (0x2249e/0x224a0 = bl 0x20914;
+b 0x224c4: tras makeDataPacket SIEMPRE salida comun): ==1 sin
+recovery/popup, ==2 recovery solo si offc==0, ==3 popup 0x755b2;
+case 2 ranking setNetHandleResult 0x6b1b0 + NUL ranking+fila*0x28+
+col*5+4; case 5 ==6 sprintf (PLT 13 0x1ad34) fmts 0x755cb/0x75630;
+case 7 item struct +4 SIN offset extra (net+0x414+cursor @0x2194c);
+case 8/11 cash stride variable (base += 0x14+len, NUL plegado
+i*32+0x1e0) + paquetes 11 ints pkglist[j+5k]; case 12 useItem fallo
+-> popup 0x7590f; case 14 play[2] = *(u16*)cis_one 0x79324; case 13
+==6 5x getCashDungeonTempStruct. Salida comun @0x224c4 reescribe
+net[4/8/0xc] + trio 0x6b0e4/0x6b128/0x6b16c; epilogo canary @0x2250c.
+36 hooks u124 en SaveCtx + 12 refs GOT. setNothingServerSaveData
+@0x1d350 firma void(int) (strb r0,[r3] @0x1d356, verificado).
+Suite dorada completa 0 FALLA; make all + make rayapp 0 warnings.
+Sesion 2026-12-13: rebase de agent/alfa sobre main tras
+consolidacion de docs al cuartel (conflictos modify/delete de
+ia-read/, canal, reportes resueltos aceptando la eliminacion de
+main; FASE0-HANDLEREADDATA.md y SUBSISTEMAS.md re-añadidos por
+commits propios de lane preservados).
+
+Unidad previa: u123 COMPLETADA - port real makeDataPacket
+@0x20914..0x20f62 + makeWriteDataBuffer @0x6b200 + helpers
+0x1d108 (append telefono) y 0x1f01c (append send gift) +
+UTIL_IntToByte @0x6bd8c / UTIL_ShortToByte @0x6bdaa (save.c/save.h
+save_make_data_packet / save_make_write_data_buffer /
+save_append_phone_data / save_append_send_gift /
+save_util_short_to_byte). Switch de 15 casos via
+__gnu_thumb1_case_uhi @0x6e9a4 (PORTADA) con tabla @0x20928:
+targets 0x20946/0x20980/0x20a60/0x20b22/0x20b7c/0x20bcc/0x20c1a/
+0x20c6e/0x20c7c/0x20cc0/0x20d38/0x20d7e/0x20e12/0x20e62/0x20eec =
+tipos 1..15. Cabecera comun buf=net+0x10: type/arg/0/0 BE32.
+Helper 0x1d108 1:1: buf[0x14]=plen @0x1d11e, memcpy(net+0x28) phone
+@0x1d130, buf[plen+0x18]=mlen @0x1d144, memcpy(net+plen+0x2c) model
+@0x1d15e, X=plen+0x1c+mlen @0x1d15a, buf[X]=vlen @0x1d172 ("ver
+1.0.2" GOT 0x79228→0xc09ee), memcpy(net+X+0x14) @0x1d184,
+buf[X+4+vlen]=touch @0x1d198 (subs/sbcs), buf[X+8+vlen]=svc
+@0x1d1a4, buf[X+0xc+vlen]=0 @0x1d1b0, buf[8]=X+vlen-4 @0x1d1bc
+(retorna r0 intacto). Helper 0x1f01c 1:1: phone+str80 (GOT 0x79280,
+BSS) @0x1f03a-76, sin item o (s16)g[0]<0 → return 0 @0x1f07a/0x1f08a,
+base=plen+0x1c+v80 @0x1f090, ShortToByte g[0] @0x1f096, fixup
+strh g[1]=1 si g[2..3]==0 @0x1f0a4-6, buf[base+4]=g[4] @0x1f0b4 y
+net[base+0x14]=g[4] @0x1f0ba (MISMA direccion: buf+base+4 ==
+net+base+0x14), 3 shorts g[6/8/10]→buf[base+5..0xa] @0x1f0c4-da,
+net[base+0x1b]=g[0xc] @0x1f0e2, shorts g[0xe]/g[0x10]→buf[base+0xc/0xe]
+@0x1f0ee/0x1f0fc, net[base+0x20]=g[0x12] @0x1f106, shorts
+g[0x14]/g[0x16]→buf[base+0x11/0x13] @0x1f112/0x1f120, 6 bytes
+g[0x18..0x1d]→net[base+0x25..0x2a] @0x1f126-34, 6 shorts
+g+0x1e→buf[base+0x1b..0x26] @0x1f140-58, buf[base+0x27]=namelen
+@0x1f16c, memcpy(net+base+0x3b) @0x1f180, buf[8]=base+0x2b+namelen-0x14
+@0x1f190, return 1 @0x1f194. makeWriteDataBuffer 1:1: cur=*(int*)
+(net+0x12414) @0x6b210, dst=net+cur+0xc14 @0x6b212-1e, n=off-cur
+@0x6b216; n>0x3eb → memcpy 0x3ec + cursor+=0x3ec @0x6b22c-3a; si no
+memcpy n + cursor=off @0x6b224-8; retorna dst. Casos destacados:
+case3 arg1 = setSendSaveData bl 0x1d37c @0x20aa8 + *n_79308=off
+@0x20ab6 + escala off+20*(off/1024) @0x20abc-ca + *n_79230=scaled/1024
+@0x20ad6 + *n_79234=0 @0x20aea + net[0x12414]=0 @0x20aee + wdb;
+case3 arg2 = contador @0x20b06-a + diff @0x20b16; case9/12 comparten
+cuerpo (idx, cashlist[idx2<<2], phone@net+0x30, touch, buf[8]=
+plen+0x10 @0x20dbe-0x20e0c); case13: net[0x24]=*n_7927c @0x20e5e;
+case14: cdstruct[4]@net[plen+0x2c] @0x20ed8 + *n_7927c@net[plen+0x2d]
+@0x20ee6. QUIRK de retorno: push/pop {r0,..} @0x20914/0x20f62 →
+retorna el type ORIGINAL (como loadList u118). Epilogo @0x20f4e-60:
+bl 0x6b070 (getNetStruct) + *(u8*)net=2 @0x20f54 + trio 0x6b0e4/
+0x6b128/0x6b16c. Guard net NULL defensivo port-only (el ASM
+@0x20946 bl 0x6b070 no comprueba NULL: en el binario solo se llama
+con red viva; documentado en save.c). Hooks nuevos en SaveCtx (12):
+get_phone_number 0x601a8, get_phone_model 0x6019c,
+get_game_service_type 0x601c4, get_send_gift_item 0x1f010,
+get_cash_dungeon_temp_struct 0x20904, get_cash_item_list_temp_struct
+0x1fa18, get_get_gift_list_struct 0x1f614, set_net_no_touch_time
+0x6b0e4, set_net_empty_packet_send_time 0x6b128,
+set_dead_server_time 0x6b16c (OMITIDAS red/JNI → hooks NULL=no-op),
+is_this_touch_phone 0x691b4 y get_select_index 0x28d80 (PORTADAS en
+otros carriles → hooks, cablear COORD). Golden propio
+tests/u123_packet_golden.c (stdin init/neton/netoff/giftitem/fsize/
+fload/pkt/wdb/poke/idx/g7927c/state; net[0x12418]; H_net stub
+funcion; scanf %i para aceptar hex) + espejo
+tests/save_packet_test.py 106 checks verdes (S1-S20: telefono, 8
+globals 0x79294..0x792b8, send save data + escala + WDB, contador
+diff, gift item completo con fixup strh, sin item, giftlist[+4],
+cashlist con idx, phone+touch, byte 0x7927c, cdstruct[4], tipos
+fuera de rango con quirk de retorno, WDB corto y corte 0x3ec,
+netoff, variantes idx/touch/svc). Leccion de harness: el walk del
+espejo debe aplicar TODOS los comandos que mutan estado (poke/idx/
+neton/netoff), no solo los que producen salida. Suite 115 tests 0
+FALLO; make all + make rayapp 0 warnings; matriz regenerada.
+
+Unidad previa: u122 (decodeLZMAImage @0x6b050 no-op 1:1, stub
+bx lr sin callers).
+
+Unidad previa: u121 COMPLETADA - port real encodeDataWithKey
+@0x6e7bc..0x6e7ec + decodeDataWithKey @0x6e878..0x6e8a8 +
+getStartDataP @0x6b3a0 + MyReadFile @0x6b030..0x6b04e (save.c/save.h
+save_encode_data_with_key / save_decode_data_with_key /
+save_get_start_data_p / save_my_read_file; SUBSISTEMAS las marcaba
+FALTANTE). Par XOR de cifrado de datos: cuerpo identico en ambas
+(@0x6e7d2-ea y @0x6e88e-a6), klen = strlen(key) via PLT 0x1acf8
+@0x6e7ca/0x6e886 (idx 8 confirmado); bucle buf[i] ^= key[k]; k++;
+el idioma subs/subs/sbcs/rsbs/ands @0x6e7dc-e4 (y @0x6e88e-a4 en
+decode) resetea k=0 SOLO cuando k alcanza klen (verificado caso a
+caso: r3==klen -> C=0 en subs r1,r2,#1 -> sbcs 0 -> rsbs 0 -> ands
+anula). getStartDataP: getter trivial, return *(void**)0x79e2c
+@0x6b3a4; callers bl 0x29f9e/0x29faa; nueva ref SaveCtx
+start_data_79e2c (void**). MyReadFile: r0=offset, r1=cursor (s32 con
+la base del stream en ARM32), r2=dst, r3=len; si len!=0 @0x6b034-6
+copia dst[i]=(base+offset)[i] @0x6b03a-44, cursor+=len @0x6b046-4a,
+return len @0x6b04c; port con intptr_t* (adaptacion mecanica 32->64
+documentada). Sin callers bl directos (escaneo de encodings BL
+Thumb-2 en .text 0x1ad00..0x6f000). Golden propio
+tests/u121_datakey_golden.c (stdin init/wb/rd/enc/dec/sdset/gsdp/
+mbase/mrf) + espejo tests/save_datakey_test.py 21 checks verdes (S1
+encode 2 ciclos, S2 roundtrip 0x20, S3 start 2 len 10 key 4, S4
+klen 1/2/0x20 con triple aplicacion, S5 getStartDataP 0/1/0x1234/-1,
+S6 MyReadFile secuencial con offset, S7 len 0). BUG DE HARNESS
+detectado y corregido: la key del driver no llevaba terminador NUL
+y save_data_with_key usa strlen(key) (como el binario) -> leia
+basura de pila como continuation de la key (con rd intermedio el
+layout cambiaba y "funcionaba"); fix: key[klen]=0 en el driver y
+cursor de MyReadFile inicializado en init (no en cada mrf). Suite
+113 tests 0 FALLA; make all + make rayapp 0 warnings; matriz 582
+portadas / 492 con golden.
+
+Unidad previa: u120 (getLoadType @0x22840 + golden checkSaveFile
+@0x606d4 + limpieza STALE).
+
+Unidad actual: u120 COMPLETADA - port real getLoadType @0x22840..0x2284a
+(save.c/save.h save_get_load_type; SUBSISTEMAS la marcaba FALTANTE) +
+golden de checkSaveFile @0x606d4 (ya portada: save_check_save_file,
+SUBSISTEMAS STALE corregido a PORTADA con golden
+tests/save_checkfile_test.py 12 checks). getLoadType: getter trivial,
+retorna *(int32_t*)*(GOT 0x793cc) @0x22844-6 (el play status va
+aparte en GOT 0x793d0 via setGamePlayStatus @0x22850, ya hook); sin
+callers bl directos (escaneo de encodings BL). checkSaveFile:
+sprintf("save%d") @0x606fa (fmt @0x77150) + MC_fsIsExist bl 0x6c00e
+@0x60702 (0 iff existe); 1 si existe save0/1/2, si no 0; callers bl
+0x1e8a8/0x1e994/0x1eb50. LIMPIEZA STALE en SUBSISTEMAS: decapData
+@0x4d4a0, encapData @0x4cd5c, readDataQuickSlot @0x49a7c y
+writeDataQuickSlot @0x49458 ya estaban portadas (filas -> PORTADA con
+cita); setSecurityKey @0x1c778 -> no aplica (JNI: log blx 0x1acc8
+@0x1c788, FindClass com/oddyarts/AurumBladeEXNative/Natives @0x74ab8,
+GetMethodID "setSecurityKey" "(Ljava/lang/String;)V" @0x7490a/0x74919,
+NewStringUTF con la clave RSA @0x7492f, CallVoidMethod vtable 0x234
+@0x1c7e2-f0, DeleteLocalRef 0x5c @0x1c7f4-8 - caja negra JNI).
+Golden tests/u120_checkfile_golden.c (stdin init/exist/lt/csf/glt) +
+espejo tests/save_checkfile_test.py 12 checks verdes (S1 todos
+existen, S2 ninguno, S3 solo save1, S4 solo save2, S5 getLoadType
+valores, S6 combinado). Suite 112 tests 0 FALLA; make all + make
+rayapp 0 warnings.
+
+Unidad previa: u119 COMPLETADA - port real setSendSaveData
+@0x1d37c..0x1d412 + makeRecoverySaveData @0x1d42c..0x1d4ae
+(save.c/save.h save_send_save_data + save_make_recovery_save_data;
+SUBSISTEMAS las marcaba FALTANTE). Par de recovery cloud-save del
+bloque de red: setSendSaveData serializa los 5 ficheros de save
+("save0","save1","save2","shareData","list"; el asm los construye en
+pila desde los literales 0x65766173 @0x1d414, 0x72616873 @0x1d418,
+0x74614465 @0x1d41c, 0x7473696c @0x1d424 y bytes 0x30/0x31/0x32/0x61)
+en el buffer base+0xc14 del struct de red (getNetworkStruct @0x6b070,
+catalogado OMITIDA (red) -> hook NUEVO get_network_struct, NULL->no
+op); por entrada: BE32 len (UTIL_IntToByte @0x6bd8c, helper estatico
+save_util_int_to_byte) + idx @+4 (strb r6 @0x1d3e6) + datos
+(FILE_LoadNSData bl 0x6c220 @0x1d3f0, retorno descartado) con len de
+getFileSize bl 0x6be34 @0x1d3ca (->FILE_GetNSDataSize @0x6c240 ->
+JNI_GetDataSize @0x1c304, hook existente file_ns_size); len <= 0 ->
+solo BE32 0 y off += 4. Retorna off final @0x1d40e.
+makeRecoverySaveData re-graba desde el mismo buffer: 5 iteraciones
+fijas (r6 = 5..1 @0x1d4a4-a8), len BE32 con signo (UTIL_ByteToInt
+@0x6bd74, helper save_util_byte_to_int), idx = (s8)buf[off+4] ldrsb
+@0x1d486-8 (byte del PROPIO buffer, no contador), FILE_SaveNSData
+bl 0x6c214 @0x1d498 (retorno descartado); sin retorno observable (r0
+basura). Callers bl en .text 0x1ad00..0x6f000: NINGUNO (escaneo de
+encodings BL; el bloque 0x1d0xx-0x1d7xx es red OMITIDA).
+successSaveFileDownload @0x1d4c8 (loadList + flag GOT 0x79240) queda
+OMITIDA (red). Golden tests/u119_recovery_golden.c (stdin
+init/netoff/gsize/fload/poke/snd/rec/clear) + espejo
+tests/save_recovery_test.py 67 checks verdes (S1 mezcla
+presente/ausente, S2 todos ausentes off=20, S3 roundtrip grande
+semilla 7, S4 len negativo ffffffff, S5 hook NULL, S6 indice leido
+del buffer, S7 12 rondas aleatorias). Suite 111 tests 0 FALLA; make
+all + make rayapp 0 warnings.
+
+Unidad previa: u118 COMPLETADA - port real loadList @0x49acc..0x49bf2
+(save.c/save.h save_load_list; SUBSISTEMAS lo marcaba FALTANTE).
+Desensamblado capstone completo. Gestiona el fichero "list" (string
+@0x7cd70, *(GOT 0x799cc)). MC_fsIsExist("list",1) bl 0x6c00e
+@0x49ada (0 iff existe). NO existe -> bl saveList 0x494b4 @0x49bec
+(hook NUEVO save_list_fn, NULL->no-op; en el port vive en zone.h
+como fn_494b4) y return arg. Existe -> malloc(0x3e8) @0x49ae8, *buf
+@0x49af4, *pos = 0 @0x49afc, FILE_LoadNSData bl 0x6c220 @0x49afe;
+bucle 1 (r5 = 0,2,4 @0x49b06-36): ls_cnt_110a2c[i] (GOT 0x79870) =
+(u16)(readDataShort @0x49a50 - 13) @0x49b0c-16 con QUIRK: si > 0xc8
+-> 1 (cmp/bls @0x49b18-1e); ls_bytes_110a28[i] (GOT 0x792a8) =
+readDataByte @0x49a2c; ls_x_110a22[i] (GOT 0x79278) = readDataShort.
+Bucle 2: 15 readDataInt -> ls_ints_1109d0 (GOT 0x79868) @0x49b44-56
+(3 x 5, r5 avanza 0x14 hasta +0x3c). Bucle 3: ls_a_10ee74 (GOT
+0x79264) y ls_b_10ee64 (GOT 0x79260), 3 s32 cada uno @0x49b5e-76.
+Bucle 4 @0x49b7a-c4: ls_c_10ee48 (GOT 0x79268) = int - 3237 (lit
+0xfffff367 @0x49c1c), <0 fallo; ls_d_10ee34 (GOT 0x7926c) = int -
+0xb1 - 0xff; lee ls_e_10ee20 (GOT 0x79270) ACTUAL y si <0 fallo
+(ldr [r6] @0x49ba0-4); ls_e_10ee20[i] = int - 0x45 - 0xff, <0 fallo;
+ls_f_10ee0c (GOT 0x79274) = int - 0x52c (lit 0xfffffad4 @0x49c30),
+<0 fallo. Fallo @0x49bc6-ce: setGamePlayStatus(1) bl 0x22850 +
+setGameStatusGameMenu(0x18) bl 0x29eac, salta el byte final. Exito:
+ls_flag_110a20 (GOT 0x7927c) = readDataByte @0x49bda-2. Comun:
+MC_knlFree bl 0x6bfc4 @0x49be6; QUIRK de retorno: pop {r0,...}
+@0x49bf0 -> RETORNA EL ARGUMENTO ORIGINAL (el push {r0,r1,r2}
+inicial solo reserva pila; el cuerpo nunca lo lee). Callers bl:
+0x1d4cc (makeRecoverySaveData @0x1d42c, FALTANTE) y 0x22c2a
+(updateLoad @0x22b90, PORTADA en boot.c - wiring pendiente).
+Verificacion: golden propio tests/u118_list_golden.c (stdin init/
+fexist/arg/lse/fload/sll/ls1dump/ls2dump/ls3dump/ls4dump/stats) +
+espejo tests/save_list_test.py 35 checks verdes (S1 carga completa
+de las 4 secciones; S2 quirk del clamp 0xc8 en los 3 bordes; S3
+fallo ls_c < 0 -> play 1/menu 0x18 y resto sin escribir; S4 fallo
+por ls_e ACTUAL < 0 pre-inyectado; S5 rama no-existe con save_list_fn
+y retorno del argumento). Suite 110 tests 0 FALLA; make all 0
+warnings; matriz 570 portadas / 480 con golden.
+
+Unidad previa: u117 COMPLETADA - port real saveJoypad2File
+@0x49d3c..0x49e28 + loadJoypadFromFile @0x49e30..0x49f3c (save.c/
+save.h save_save_joypad_2_file + save_load_joypad_from_file;
+SUBSISTEMAS los marcaba FALTANTE). Desensamblado capstone completo.
+Formato del fichero "joypadData" @0x76eb3: [4 bytes de cabecera NO
+escritos (quirk 1:1: *pos = 4 @0x49d58-5a avanza el cursor sin
+escribir buf[0..3])] + 28 s32 LE del config de joypad
+(*(GOT 0x796d4) = 0x10fe1c, bl writeDataInt 0x49470 x28
+@0x49d62-0x49d98) + 16 bytes del struct de fecha *(GOT 0x799e4) =
+0x11bbb0 {anio, mes, dia, flag} via memcpy PLT 0x1ad04 @0x49dfe;
+*pos += 0x10 @0x49e02-0a; FILE_SaveNSData bl 0x6c214 @0x49e0e con
+retorno DESCARTADO; MC_knlFree bl 0x6bfc4 @0x49e14 (buf global queda
+dangling como en el binario); return 1 @0x49e18. malloc 0x3e8
+(0xfa<<2) blx 0x1acb0 @0x49d42 = PLT malloc. loadJoypadFromFile:
+MC_fsIsExist("joypadData",1) bl 0x6c00e @0x49e3c (0x6c00e devuelve 0
+IFF existe, verificado push/r4=r1/bl 0x6c234 wrapper 0x1c304 con
+mvns/lsrs #0x1f). Rama existe: bl 0x47d28 getCurrentTime @0x49e4a
+(catalogado no aplica -> hook get_current_time NULL->no-op; el
+original llena *(GOT 0x794a0) = 0x10fff0 {tm_year+1900 (+lit 0x76c
+@0x47d4c), tm_mon+1, tm_mday, tm_hour, tm_min} via localtime PLT
+0x1ad64 @0x47d3e), dt_11bbb0[0..2] = cur_10fff0[0..2]
+@0x49e50-5c, dt_11bbb0[3] = 1 @0x49e5e-60, bl saveJoypad2File
+@0x49e62, return 0 @0x49e66. Rama no existe: malloc 0x3e8
+@0x49e6e, *buf @0x49e7a, *pos = 4 @0x49e84-6, FILE_LoadNSData bl
+0x6c220 @0x49e88 (retorno ignorado), 28 readDataInt bl 0x49a94
+@0x49e8c-0x49f1e -> 0x10fe1c, memcpy(0x11bbb0, buf+pos, 0x10)
+@0x49f22-2e, *pos += 0x10 @0x49f2c-34, free @0x49f36, return 1
+@0x49f3a. readDataInt @0x49a94 = LE u32 (el ldrsb+lsls #0x18 del
+byte 3 no cambia el patron de bits). Verificacion: golden propio
+tests/u117_joypad_golden.c (stdin init/jp/dt/cur/fexist/gcton/fload/
+sj/lj/jpdump/dtdump/savedump/stats con hooks trazables) + espejo
+tests/save_joypad_test.py 43 checks verdes (S1 sj basico con quirk
+de cabecera y fecha al final; S2 28 slots con negativos LE; S3 lj
+no-existe con cabecera en el payload; S4 roundtrip sj->lj incl.
+0x7fffffff/-0x80000000; S5 rama existe con hook gct; S6 rama existe
+con hook NULL; S7 sj doble y dt de 4 s32). Suite 109 tests 0 FALLA;
+make all + make rayapp 0 warnings; matriz 569 portadas / 478 con
+golden.
+
+Unidad previa: u116 COMPLETADA - port real writeDataLong
+@0x496b8..0x498de (save.c/save.h save_write_data_long; SUBSISTEMAS lo
+marcaba FALTANTE, sin callers bl/b.w en .text 0x1ad00..0x6f000:
+unidad aislada portada por Fase 0). Desensamblado capstone completo:
+para i = 0..7, buf[pos+i] = (u8)(v / (1 << (8*i))) con v = (s64) del
+par r0:r1 y division CON TRUNCADO hacia cero (no floor). Cada bloque
+re-deriva sext64(v) de [sp]/[sp,#4] y aplica la correccion
+v + 2^(8i)-1 para v < 0 (S = v_hi >> s31): +0xff @0x496e8-fa,
++0xffff @0x4975c-66, +0xffffff @0x497a4-e, +0xffffffff @0x497ea-f0,
++0xffffffffff @0x4982e-3a, +0xffffffffffff @0x49876-86,
++0xffffffffffffff @0x498c2-d0; el ORR con K = 0xffffff00 (literal
+@0x498e8) + 1 es no-op sobre el byte guardado. byte0 = v & 0xff sin
+dependencia de v_hi. Stores directos @0x49708/0x4974e/0x49796/
+0x497da/0x4981e/0x4986a/0x498b6/0x498d4; pos += 8 UNA vez
+@0x498da-c0. QUIRK 1:1 verificado contra el C compilado: para
+-2^32 < v < 0 los bytes 4..7 salen 0 (writeDataLong(-1) =
+ff 00 00 00 00 00 00 00, NO sext64 LE). Verificacion: golden propio
+tests/u116_wlong_golden.c (stdin init/pos/long/dump, compila save.c
+solo) + espejo tests/save_wlong_test.py 398 checks verdes (15 casos
+de quirk/borde incl. LLONG_MIN, pos-offset, secuencia, 300 aleatorios
+semilla 7 contra modelo c_div_trunc verificado con 5019 valores).
+EXTRA: fallo latente del suite corregido - desde u113 save.c llama
+inven_reset_copy_sum en el fallback de loadData y el build fresco de
+tests/save_test.py (FORCE_BUILD) fallaba al linkear; stub de enlace
+anadido a tests/save_golden.c (el hook C.reset_slot_sum esta siempre
+puesto, la rama real nunca corre en ese harness). SUBSISTEMAS STALE
+corregidos: 0x49404 writeDataByte, 0x49428 writeDataShort,
+0x498ec writeDataBoolean, 0x49a94 readDataInt, 0x49c38
+readDataBoolean ya estaban portadas en save.c. Suite 108 tests 0
+FALLA; make all 0 warnings.
+
+Unidad previa: u115 COMPLETADA - port real getItemListFromData
+@0x6392c..0x639a4 + freeTmpItemInven @0x638dc..0x6391a (shop.c/
+shop.h shop_get_item_list_from_data + shop_free_tmp_item_inven;
+SUBSISTEMAS las marcaba FALTANTE). Desensamblado capstone completo.
+freeTmpItemInven: bloque A @0x638e2-fa (si *0x11c948 != 0 -> libera
+*0x11c93c, NO *0x11c948, y *0x11c948 = 0; 0x11c93c queda dangling
+igual que el binario); bloque B @0x63902-18 (si *0x11c944 != 0 ->
+libera *0x11c938 y *0x11c944 = 0). getItemListFromData: bl 0x638dc
+@0x63932; *0x10ea4f = 0 (GOT 0x79638); *0x11c941 = 0 (GOT 0x796d8);
+*0x11c940 = 0x60 (GOT 0x796dc); arr = MC_knlMalloc(0xc0) blx 0x1acb0
+@0x63950 (96 x s16); el MISMO arr en *0x11c938 (str @0x6395c) y
+*0x11c944 (str @0x63962); fill @0x63964-78 arr16[i] = -1 mientras
+(s8)*0x11c940 > (s16)i; scan @0x6397a-a2 de la tabla *(GOT 0x79d78) =
+0xcb7dc (.data, 17 records de 4 bytes: group s16, itemId u16;
+VOLCADA DEL BINARIO), r3 = 0..0x44 paso 4 (cmp #0x44 / bne = 17
+iteraciones exactas); r4 = (s16)rec[0] (ldrsh @0x63984) vs r5 = id
+COMPLETO de 32 bits (ldr [sp,#4] @0x63986; cmp @0x63988) - mismo
+quirk que u114: id 0x10001 NO matchea (casos del espejo); match ->
+idx = (s8)*0x11c941 (ldrsb @0x6398e), val = (u16)rec[2] (ldrh
+@0x63990), arr16[idx] = val via *0x11c944 ACTUAL (strh @0x63996, sin
+check de capacidad), count++ (ldrb/adds/strb @0x63998-9c). Las vars
+son el MISMO BSS que las vistas u24/u25/u27 (tab_11c948, ceq_buf,
+ceq_size_11c940, ceq_cnt_11c941/g_11c941, g_11c938/g_11c944,
+g_10ea4f): escrituras sincronizan todas las vistas. MC_knlFree
+0x6bfc4 via hook gil_free nuevo (NULL -> free()); malloc via
+alloc_1acb0 existente (NULL -> malloc()). Cableado: los 2 sitios bl
+0x638dc portados (@0x41f0c u24, @0x2ad48 u27) caen a la real si el
+hook legacy free_tmp_item_inven no esta puesto. Caller de 0x6392c:
+runResult @0x262ec bl @0x266cc (rama C==2 tienda, via hook on_ui ->
+rayapp.c, COORD). SUBSISTEMAS STALE corregidos: 0x6370c writeDataItem
+y 0x637e4 readDataItem ya estaban portadas en save.c (save_write/read_
+data_item). Op CLI nuevo `shop gild [id=] [p38=/p3c=/p44=/p48=SZ]
+[ftiv=1]` (salida freed= s38/s3c/s44/s48= a4f= cnt= size= ids=, con
+trazador de alloc/free de ids secuenciales). Espejo
+tests/inven_ilist_test.py 19/19 verdes (build g0/g1/g2, nomatch
+3/-1/0, quirk 0x10001/0x10300/0x1FFFF/65535, build tras 4 buffers y
+p48/p44 solos, ftiv 4bufs/p48/p38+p44/p3c/empty). Suite 107 tests 0
+FALLA; make all 0 warnings; make rayapp 0 warnings; matriz 557
+portadas / 466 con golden.
+
+Unidad previa: u114 COMPLETADA - port real getItemUseDataType
+@0x630f8..0x63122 + getItemUseDataIdx @0x63124..0x6314a
+(inventory.c/inventory.h inven_get_item_use_data_type +
+inven_get_item_use_data_idx; SUBSISTEMAS los marcaba FALTANTE).
+Desensamblado capstone completo. AMBAS leen la MISMA tabla use-item
+@0xe7ab2 (.data, 34 records de 8 bytes: id s16, type u8; VOLCADA DEL
+BINARIO con PT_LOAD; ids 768..804 con huecos 785/787) via el MISMO GOT
+0x79d70 (DataType: r3 = 0x63102 + W 0x16c6e @0x63120; DataIdx: r2 =
+0x6312e + W 0x16c42 @0x6314c). DataType: loop r2 = 0..0x21, r1 = tab +
+i*8 (lsls #3 @0x63102-4), r4 = (s16)rec[0] (ldrsh @0x63108), match ->
+r0 = (u8)rec[+2] (ldrb @0x6310e), agotado -> 0xff @0x63118; retorno
+(s8). DataIdx: mismo scan con r2 += 8 (ldrsh @0x63130), devuelve
+indice r3 o 0xff @0x63142; retorno (s8). QUIRK 1:1 verificado: el cmp
+es r4 = (s16)rec[0] contra r0 COMPLETO (32 bits) - id 0x1FFFF o
+0x10300 NO matchea aunque (short)id caiga en rango (casos del espejo).
+Callers: useItem @0x63150 bl @0x631a0/@0x631a8 y handlePressButton
+@0x3477c bl @0x349de - TODOS FALTANTE, wiring PENDIENTE (documentado
+en el header). Op CLI nuevo `inven udata <id>` (salida type= idx=).
+Espejo tests/inven_udata_test.py 22/22 verdes (first/last/mid, types
+0/2/4/5/6/12/19/20, huecos 785/787, nomatch low/high/0/neg, 65535,
+0x1FFFF, 0x10300). Suite 106 tests 0 FALLA; make all 0 warnings.
+
+Unidad previa: u113 COMPLETADA - port real resetSlotSum @0x284cc..0x28528
++ resetSlotSumItemId @0x28548..0x2857a (inventory.c/inventory.h
+inven_reset_copy_sum + inven_reset_slot_sum_item_id; SUBSISTEMAS los
+marcaba FALTANTE). Desensamblado capstone completo. LA TABLA ES LA
+MISMA copy tab de u110: *(GOT 0x795c4) = 0x10ff9e (W 0x51072 @0x2857c
+en 0x28548; W 0x... en 0x284cc via GOT base r4 = add r4,pc @0x284d4 pc
+0x284d8 + W 0x519dc @0x28528 = 0x79eb4). resetSlotSumItemId: loop r2 =
+0..7 (u8, cmp #8 @0x28574): t = (s8)rec[0] (movs r1,#0 @0x28552 +
+ldrsb @0x28554) == 3 -> siguiente; rid = (s16)rec[2] (ldrsh @0x2855c)
+!= id -> siguiente; MATCH -> resetSlotSum((s8)i) bl 0x284cc @0x28566 y
+SALIDA (solo primer match). resetSlotSum: t == 3 (beq @0x284e2) o
+(s16)rec[2] < 0 (bpl @0x284e8) -> rec[4] = 0 (strh @0x284ec); si no
+cat = getItemInvenType bl 0x62930 @0x284f2: 1 -> stuff (array *(GOT
+0x7961c) = 0x122e08, cur *(GOT 0x794ac) = 0x122e07) @0x2850a-e; 2 ->
+card (0x120646/0x120645) @0x28512-6; 0 -> main (0x123b4a/0x123b49)
+@0x28502-6; OTRO -> salida SIN escribir (bne @0x28500); comun: rec[4]
+= (u16)getItemTotalCount(array, (s8)*cur, id) bl 0x65018 @0x28520 (ya
+portada inven_get_item_total_count). Cableado: inven_put_item bl
+@0x6529e y @0x652fe (id), inven_remove_item_use_idx bl @0x62ffc (rid =
+(s16)rec[0] ORIGINAL) -> llamadas reales (antes no-op); save.c
+loadData bl @0x5ded4 -> if (hook) hook((s8)i) else
+inven_reset_copy_sum((s8)i) (hook SOLO op legacy save_golden). Op CLI
+nuevo `inven rsum` (id=, ct= type:val@rec,..., m0/m1/m2=, s0/s1/s2=;
+salida sum= con los 8 (s16) rec[4]). Espejo tests/inven_rsum_test.py
+18/18 verdes (match main 2 slots / first_match_only / t3 skip scan /
+t3 record zeroed / nomatch id+tab vacia / val negativo / stuff / card
+ultimo record / cur0 / otro id / id objetivo negativo / wrap u16 /
+cat_mismatch escribe 0 / item fuera de rango de tabla (cat (s8)0) /
+mixed). Suite 105 tests 0 FALLA; make all 0 warnings; matriz
+actualizada.
+
+Unidad previa: u112 COMPLETADA - port real checkQuestItemNum
+@0x63634..0x636e2 (inventory.c/inventory.h inven_check_quest_item_num;
+SUBSISTEMAS lo marcaba PORTADA en entrada STALE sin cuerpo real, mismo
+patron que u109). Desensamblado capstone completo. GOT base r4 = add
+r4,pc @0x6363c (pc 0x63640) + W 0x16874 @0x636e4 = 0x79eb4. Scan
+@0x63642-a4: r3 = indice, r2 = offset byte 0..0xe4 paso 6, r5 =
+*(GOT 0x79818) = 0xcb820 (tabla quest-item .data, 38 records de 6:
+qidx s16, item s16, req s16, VOLCADA DEL BINARIO con PT_LOAD). Gates:
+item = (s16)rec[2] ldrsh @0x6364e != id -> siguiente (bne @0x63654);
+qv = (s16)questTypeTable[(s16)rec[0]] (ldrsh @0x6365e; lsls #1 + ldrsh
+@0x63662-4 en 0x110dae, GOT 0x7949c) != 2 -> siguiente; req = (s16)
+rec[4] ldrsh @0x6366c; count > req (cmp/bgt @0x6366e-70) -> siguiente.
+MATCH @0x63672-8a (UNO solo, salta a 0x636a6): *0x110af8 = qv (strh
+@0x63678), *0x110afe = 0x14 (strh @0x6367e), *0x110afc = r3 indice
+(strh @0x63684), *0x110afa = count (strh r1 @0x6368a); count >= req
+(cmp/blt @0x6368c-e) -> questEmoticonCheck bl 0x24e74 @0x63694 (r0 =
+EventEnv 0x116508) PENDIENTE no-op (env cruzado questemoti.c). Cola
+@0x636a6-e0 SIEMPRE: st = (u16)*0x10ea54 (ldrh @0x636aa, GOT 0x79734);
+si (u16)(st-0x17) <= 1 (subs/lsls/lsrs/cmp/bls @0x636ac-b4, estados
+0x17/0x18) o flag 0x110af6 != 0: timer (s16) > 0 (ldrsh/cmp/ble
+@0x636c4-ca) -> 0xffff (VERIFICADO @0x636cc-e: movs r2,#1; rsbs
+r2,r2,#0 = constante, NO -timer; el espejo inicial tenia -tim y el
+binario manda); flag != 0 -> flag = 0 (strb @0x636de). Callers:
+inven_put_item bl @0x6529a (r0 = adds r0,r6 @0x65298, r1 = adds
+r1,r0 @0x6528c) y @0x652fa (r1 = adds r1,r3 @0x652f8, r3 = [sp] =
+total). Globals: quest_toast_flag_110af6/active_110af8/count_110afa/
+quest_110afc/timer_110afe (storage canonico; reward.c los lee via
+RewardEnv), inven_hook_10ea54 (0x10ea54, Shop tiene copia g_10ea54),
+inven_quest_type_tab[0xa7] (0x110dae; rayapp.c tiene copia propia
+PREGUNTA ref: rayapp.c). Op CLI nuevo `inven cqin` (id=, n=, tt=
+qidx:val,..., st=, fl=; salida act= q= cnt= tim= fl=). Espejo
+tests/inven_cqin_test.py 20/20 verdes (nomatch id/tt0/tt_ne2,
+count_gt/eq/lt_req, match_rec0, first_only 731 y 757, cola cancel
+st17/st18/fl1/st18+fl1, nocancel st16/st19/0x84, cancel_tim0,
+fl_reset, count_zero, big_count_wrap). Suite 104 tests 0 FALLA; make
+all 0 warnings; matriz actualizada.
+
+Unidad previa: u111 COMPLETADA - port real sortInventory
+@0x629d8..0x62d5c (inventory.c/inventory.h inven_sort_inventory;
+SUBSISTEMAS lo marcaba FALTANTE). Desensamblado capstone completo.
+Dispatch: cmp #5; bls @0x629e0-2, si no -> salida @0x62d5a; tabla uhi
+@0x629ea con helper __gnu_thumb1_case_uhi @0x6e9a4 (target = 0x629eb
++ 2*off, verificado disassemblando el helper): 0 -> 0x62a4e, 1 ->
+0x62a38, 2 -> 0x62a22, 3 -> 0x62a0c, 4 -> 0x62d5a (SALIDA directa:
+no hace nada), 5 -> 0x629f6. GOT base r3 = add r3,pc @0x629de + W
+0x174d2 @0x62cfc = 0x79eb4. Casos: 0 main (cur 0x123b49 via GOT
+0x792e4, arr 0x123b4a via 0x792e8, temp 0x11cb62 via GOT 0x79d6c =
+question_sort_tab ya modelada, inner 1, umbral cmp #0, pares
+[r3,#2]/[r3,#4]); 1 stuff (0x122e07/0x122e08, temp 0x11cb22 via GOT
+0x79d68); 2 card (0x120645/0x120646, temp 0x11ca62 via GOT 0x79d64);
+3 inv 0x11ebc4 (cur 0x11ebc3 via GOT 0x7988c, temp 0x11c9e2 via GOT
+0x79d60, arr via GOT 0x7977c); 5 inv 0x11e732 (cur 0x11e731 via GOT
+0x79b80, temp 0x11c9dc via GOT 0x79d5c, arr via GOT 0x79b88); 1/2/3/5
+con inner r1 = 2 y umbral cmp #1. INIT @0x62a64-74 (x6): temp[i] =
+(u16)i para (s16)i < (s8)cur. Bubble: outer = (u16)(cur-1); mientras
+(s16)outer > umbral: limit = (s16)outer, r1 = inner; mientras (s16)r1
+!= limit: id_i = (s16)arr[(s16)temp[r1]*0x6a] (muls 0x6a @0x62a9c;
+ldrsh @0x62aaa), id_j igual; id_i > id_j (cmp/ble @0x62ab2-4) ->
+swap; r1 = (u16)(r1+1). QUIRK 1:1: temp[0] (c0) / temp[0..1] (c1-c5)
+NUNCA se comparan -> los primeros slots quedan SIEMPRE en su posicion.
+Los records NO se mueven: el sort SOLO rellena la tabla (que
+getSortIndex @0x630d4 lee). Callers REALES: SOLO arg 0 (bl @0x2c714
+shop sell: wireado, sin hook -> inven_sort_inventory(0), hook SOLO op
+legacy deleteMulti; @0x62f56 removeCopyItem u110: wireado; @0x3a75c
+region sin port - selectHeroTouch 0x3a7b0 FALTANTE, pendiente para
+cuando se porte). Globals nuevos: inven_unk_11ebc3_cur/11ebc4[64] y
+inven_unk_11e731_cur/11e732[3] (.bss, tamanos delimitados por
+vecinos: 0x11e872 equip_inv y tablas), inven_sort_tab_11c9dc[3]/
+11c9e2[64]/11ca62[96]/11cb22[32]. Op CLI nuevo `inven sort` (cat=,
+cur=, s= id:cnt@slot; salida tab=). Espejo tests/inven_sort_test.py
+15/15 verdes (guards cat9/cat4_nop/neg_cat, c0 orden/cur0/cur1/
+slot0_fijo/igual_id/ya_orden, c1 no_sort_cur3/sort/slots01_fijos,
+c2/c3/c5). inventory_test y reward_test compilan ahora tambien
+question.c (question_sort_flag). Suite 103 tests 0 FALLA; make all 0
+warnings; make rayapp 0 warnings; matriz 552/460.
+u110 COMPLETADA - port real removeCopyItem
+@0x62d60..0x62f5c (inventory.c/inventory.h inven_remove_copy_item +
+Global inven_copy_tab[0x50] @0x10ff9e; SUBSISTEMAS lo marcaba
+FALTANTE). Desensamblado capstone completo + pdc. t =
+getItemInvenType bl 0x62930 @0x62d68; GOT base r4 = W 0x17140 @0x62f60
++ pc 0x62d74 @0x62d70 = 0x79eb4. cur = *(u8*)*(GOT cur del cat)
+(0x792e4/0x794ac/0x794b0 = 0x123b49/0x122e07/0x120645; W 0xfffff430/
+0xfffff5f8/0xfffff5fc @0x62f64/6c/74); array = *(GOT 0x792e8/0x7961c/
+0x79314); t otro -> return @0x62d7e-f5a. id == 0x312 (W 0x312 @0x62f7c)
+-> setAutoLootState(0) bl 0x4edcc @0x62dac-ae (verificado: strb r0 a
+un unico byte global 0x1101e1 = 0, mismo patron que inven_put_item
+bl 0x4edcc(1) @0x651ea-f2). FASE 1 tab @0x62db2-e0c: tab = *(GOT
+0x795c4) = 0x10ff9e (W 0xfffff710 @0x62f80, resuelto con PT_LOAD);
+8 records de 0xa ((s8)+0 tipo, (s16)+2 slot): (s8)rec[0] == t &&
+(s16)rec[2] >= 0 (ldrsh @0x62dcc/dfa/e44) && == idx -> rec[2..3] =
+0xffff (strh r1 = -1 @0x62dd6/e04/e4e). FASE 2 compactar @0x62e0c-f06:
+[sp,#0xc] = array + idx*0x6a; while ((s16)(v-1) < (s8)cur-1) (head
+@0x62f08-10): tab (cat 0/1/2 @0x62e5c-88/8e-ba/ec0-ee): slot == v ->
+rec[2] = (s16)(shift+idx) (adds r1,r7,r6 @0x62e5e-60; strh ip
+@0x62e7e-80); memcpy(dst, dst+0x6a, 0x6a) blx 0x1ad04 @0x62efa;
+[sp,#0xc] += 0x6a @0x62ef8; shift = (u16)(shift+1) @0x62ef0-f02. Cola
+@0x62f12-2c: si (s8)cur > 0 -> *(u16*)(array + (cur-1)*0x6a) = 0xffff
+(muls [sp,#0x14]*0x6a @0x62f18-1a; strh -1 @0x62f22); cur = (u8)(cur-1)
+@0x62f24-2c, strb al cur del cat @0x62f44. cat == 0 && *(u8*)*(GOT
+0x7934c = 0x10673c) != 0 (W 0xfffff498 @0x62f84 @0x62f4a-c) ->
+sortInventory(0) bl 0x629d8 @0x62f56 - SIN port real, no-op
+PENDIENTE. Cableado: inven_remove_item_use_idx llama
+inven_remove_copy_item(id, idx) en sus 2 sitios @0x62ff6 (u108);
+inven_remove_item llama (id, e) @0x630a8/@0x630a0 (u109).
+u26_remove_copy_item (shop.c, bl @0x2b826) llama la real; hook
+remove_copy_item pasa a firma 1:1 (id, idx): en crystalEquipPopupSelect
+@0x2b826 el asm pasa r1 = (s8)*(u8*)0x10ea4e (ldrb/lsls/asrs
+@0x2b814-1a; GOT 0x796e8; el mismo cursor c que selecciona ctab
+@0x2b81c), NO un residual; hook conservado SOLO para op legacy a2
+(a2_rci_h 2 args). Op `inven rmitem`: cur_size = nº de slots llenos
+(precondicion del juego: removeCopyItem solo alcanzable con idx <
+cur). Espejo tests/inven_rmitem_test.py 14/14 verdes (compaction
+modelada: compact_mid 706:1,706:3,706:2 -> 706:3,706:2; compact_b5
+700,7 -> 7:1; compact_tail 7,706 -> 7:2; compact_cat1; to_zero/
+wrap_neg/cat0_b5ne/b5_ne_* ahora con slot eliminado y ultimo a
+0xffff; fase 1 tab no observable con tab en ceros). Suite 102 tests
+0 FALLA; make all 0 warnings; matriz 551/459.
+u109 COMPLETADA - port real removeItemFromInven
+@0x6301c..0x630b0 (inventory.c/inventory.h inven_remove_item; era
+"hook con registro" shop.c:7842 con SUBSISTEMAS stale "PORTADA
+event.c" sin cuerpo) + searchItemIdx @0x62784..0x627ae
+(inven_search_item_idx, era FALTANTE). Desensamblado capstone completo
++ pdc. searchItemIdx: bucle i = 0.., r4 = (s8)i cmp r1 (max) @0x6279e-a4,
+rid = (s16)rec[0] ldrsh @0x62790-2, cmp id @0x62794-6, (u8)(i+1)
+@0x62798-c, -1 @0x627a6. removeItemFromInven: id < 0 -> 0 @0x63028-2a;
+t = getItemInvenType bl 0x62930 @0x6302c; MAX = ldrb del START (GOT
+0x792f8/0x794a8/0x79310 = 0x123b48/0x122e06/0x120644; W 0xfffff444/
+0xfffff5f4/0xfffff45c @0x630b8/c0/c8), NO cur; array = *(GOT 0x792e8/
+0x7961c/0x79314; W 0xfffff434/0xfffff768/0xfffff460); GOT base r4 = W
+0x16e8c @0x630b4 + pc 0x63028 @0x63024 = 0x79eb4. e = searchItemIdx bl
+0x62784 @0x63062; e < 0 -> 0 @0x6306a-c. b5 = (s8)ITEM_DATA[id*9+5]
+@0x6306e-7a. b5 != 0 -> removeCopyItem(id, e) bl 0x62d60 @0x630a8
+(FALTANTE no-op) + return 1 @0x630ac SIN tocar count. b5 == 0: rec[2]
+= (u16)(cnt - n) strh @0x63086-92, r7 = 1 YA @0x6308a, (s16) > 0 ->
+1, si no rec[2] = 0 (strh r2 = 0 @0x6309c) + removeCopyItem bl 0x62d60
+@0x630a0 -> 1. pop @0x630b0 restaura r1/r2/r3 (id/n/idx). El asm NO
+toca cur. Wrapper u26_remove_item_from_inven llama la real (hook
+conservado SOLO para op legacy a2). Op CLI nuevo `inven rmitem` (id=,
+n=, m0/m1/m2= max por cat, s0/s1/s2= slots id:cnt; salida ret= y
+out0/1/2=). Espejo tests/inven_rmitem_test.py 10/10 verdes (guards
+neg_id/empty/max0, partial/to_zero/wrap_neg con b5=0, cat1 stuff,
+b5!=0 count intacto cat 0/2, item 7 con type 0x00 fuera de tabla ->
+cat (s8)0 = 0 y b5=1). Suite 102 tests 0 FALLA; make all 0 warnings;
+matriz 550/458.
+u108 COMPLETADA - port real removeItemFromInvenUseIdx
+@0x62f88..0x6300a (inventory.c/inventory.h inven_remove_item_use_idx;
+SUBSISTEMAS lo marcaba PORTADA solo por citas del caller, sin cuerpo:
+ahora FUNCION REAL). Desensamblado capstone completo + pdc. push
+{r0,r1,r2,r4-r7,lr} como aloca ([sp]=id, [sp,#4]=n, [sp,#8]=idx), pop
+{r1,r2,r3,r4-r7,pc} @0x6300a restaura. idx < 0 (subs/blt @0x62f8e-90)
+o id < 0 (lsrs #0x1f; bne @0x62f92-4) -> 0 @0x63008. t =
+getItemInvenType bl 0x62930 @0x62f96; switch: 0 -> *(GOT 0x792e8) (W
+0x1633c @0x6300c + pc 0x62fac @0x62fa8), 1 -> *(GOT 0x7961c) (W 0x16664
+@0x63014 + pc 0x62fb8 @0x62fb4), 2 -> *(GOT 0x79314) (W 0x16362 @0x63010
++ pc 0x62fb2 @0x62fae); otro -> 0 @0x63004-6. rec = array + idx*0x6a
+(muls @0x62fb6-8, ldr [r3] @0x62fba); rid = (s16)rec[0] ldrsh @0x62fc0;
+rid != id -> 0 @0x62fc4-6. b5 = (s8)ITEM_DATA[id*9+5] @0x62fc8-d6 (W
+0x1630e @0x63018 + pc 0x62fd2 @0x62fce = GOT 0x792e0). b5 == 0: cnt =
+(u16)rec[2] ldrh @0x62fdc, (u16)(cnt - n) strh @0x62fe0-6, (s16) <= 0
+-> rec[2] = 0 (strh r1 = 0 @0x62ff0) + removeCopyItem(id, idx) bl
+0x62d60 @0x62ff6 (FALTANTE: no-op, precedente 0x63634/0x28548);
+b5 != 0 -> removeCopyItem directo. resetSlotSumItemId(rid) bl 0x28548
+@0x62ffc — FALTANTE no-op. return 1 @0x63000; el asm NO toca cur
+(verificado). popup_remove_item llama la real (hook conservado SOLO
+para ops legacy sellmulti/delmulti). Op popup: remret= eliminado,
+knob remok=1 llena inven_main[(s8)sort] con rec_id/rec_cnt (slot
+real: sin el la venta hace rollback); casos del espejo: sell_ok
+(remok -> ret 1 -> spif 1915), sell_rollback/sell_negidx (slot vacio
+/ sort 200 = (s8)-56 -> ret 0 -> rollback), sell_stack_zero NUEVO
+(rec_cnt 1 -> count llega a 0 -> removeCopyItem no-op), sell_norec
+(ret 0). Espejo 20/20 verdes; suite 101/101; matriz 550/458.
+u107 COMPLETADA (pasos A/B/C): PASO C COMPLETADO: popup_get_sell_price llama la REAL
+item_sell_price (getItemSellPrice @0x63b4c, verificado 1:1 contra
+capstone: ldrsh id @0x63b52, type = (s8)ITEM_DATA[id*9] @0x63b5a-e, bl
+checkEquipItem @0x63b60; equip: plus = (s8)rec[0x12] @0x63b68-a, cmp #4
+bhi -> 0 @0x63b6e-70, jumptable 0x6e990 @0x63b78 casos 0xa/0x14/0x32
+@0x63b82-8c, muls (s16)rec[0x10]*mult @0x63b76+88; no-equip: PRICE_DATA
+[id*4] u32 @0x63b9c-e + __aeabi_uidiv 10 blx 0x6e9b8 @0x63ba0). Hook
+get_item_sell_price CONSERVADO para ops legacy (sellmulti/smk, paso
+posterior); op popup deja de asignarlo y de aceptar price=; knob nuevo
+rec_cnt= (+0x10 count) y rec_t= hace de plus (+0x12, el MISMO byte del
+mult-tab de compra @0x37bec, como en el juego). Sustitucion documentada:
+rec NULL -> 0. Espejo shop_popup_test: precio real extraido del binario
+(ITEM_DATA @0xeeaf0 + ITEM_PRICE_DATA @0xed414 via PT_LOAD, mismo
+mecanismo que item_test.py); sell_ok/sell_rollback -> item 7 cnt 5
+(weapon type 0 -> 5*10=50), sell_sort -> item 3 cnt 2 plus 1 (2*20=40),
+sell_norec -> 0. 19/19 verdes. Suite 101/101.
+PASO B COMPLETADO: popup_check_full llama la REAL
+inven_check_full (checkFullInven @0x65074: b5 = (s8)ITEM_DATA[id*9+5];
+b5==0 -> used != cap -> 2, si no libre = 0x32*num - cnt, libre < count
+-> 3 si no 2; b5!=0 -> used+count > cap -> 3 si no 2; SOLO PRODUCE 2/3,
+el 1 era artefacto del hook). Hook check_full_inven CONSERVADO en el
+struct SOLO para los ops CLI legacy bm/hf (paso posterior); el op popup
+DEJA de asignarlo y de aceptar full=; knob nuevo cffail=1 llena
+inven_main (cur=max -> 3). Fix obligado: mvfail ya NO pone cur=max
+(solo llena slots con id 1): con el check real, cur=max daba 3 y la
+compra moria antes del move; asi el check da 2 y searchEmptyIdx @0x627ae
+sigue devolviendo -1 (desvio @0x6558e ejercitado). Caso buy_full1
+de shop_popup_test ELIMINADO (inalcanzable, documentado en el espejo);
+buy_full3/buy_inv_full3 -> cffail=1. Espejo actualizado: full -> modelado
+del check real (3 si cffail, si no 2). 19/19 verdes. Suite 101/101.
+PASO A COMPLETADO: hooks reset_my_money (bl 0x60e54) y
+put_item_to_inven (bl 0x65178) ELIMINADOS del Shop; popup_reset_my_money
+llama shop_reset_my_money(s->money_ptr, ...) (port real, resetMyMoney
+@0x60e54: str @0x60e64 add / @0x60e6e sub, cap 2000000000 @0x60e74,
+suelo 0); popup_put_item llama inven_put_item(id,n,flag) (port real
+putItemToInven @0x65178, retorno 1/3 no propagado: callers void
+@0x37c8a/@0x2c24c/@0x2b77a). Sustituciones documentadas: money_ptr NULL
+-> no-op (en el juego GOT 0x79380 siempre apunta al global y se ESCRIBE).
+Cambio estructural: money_ptr const int32_t* -> int32_t* (el juego
+escribe a traves de el). Los contadores pit/rmm no cambian -> goldens
+verdes sin tocar espejos (suite 101/101). u106 COMPLETADA - port + golden de moveItemShopToInven
+@0x654dc..0x65608 (shop.c/shop.h shop_move_item_shop_to_inven; antes
+HOOK sin cuerpo pese a figurar "1:1" por cita indirecta del caller
+handleShopPopup @0x37c7c, ahora FUNCION REAL, caso u101-u105).
+Desensamblado capstone completo + pool resuelto con relocations. GOT
+base r4 = 0x79eb4 (W 0xfffff5f8 @0x6560c + add r4,pc @0x654e4, pc
+0x654e8); pool 0x6560c..0x65640. kind = *(u8*)0x11c918 (GOT 0x79554)
+@0x654ea-c: ==3 -> *0x10ea58 (GOT 0x79624, el mismo puntero de trabajo
+de la venta) = idx*0x6a + 0x11d9f0 (GOT 0x79754, u105) @0x654fa-65512;
+==4 -> + 0x11ccae (GOT 0x7975c) @0x6550a-12; otro -> 0x10ea58 sin
+tocar @0x65502-4. rec = *0x10ea58 @0x65514; id = (s16)rec[0] (ldrsh
+@0x65516-18); sub = (u16)rec[2] (ldrh @0x6551a). t = getItemInvenType
+bl 0x62930 @0x65520; por t: start/cur/base = los inventarios reales
+0x123b48/49/4a (cat 0), 0x122e06/07/08 (cat 1) y 0x120644/45/46 (cat 2)
+(slots GOT 0x792f8/0x792e4/0x792e8, 0x794a8/0x794ac/0x7961c, 0x79310/
+0x794b0/0x79314; addends verificados con DW_RELATIVE); t otro ->
+return 0 @0x655fe. checkFullInven(id, (s16)sub) bl 0x65074 @0x65576 !=
+2 -> return 0; e = searchEmptyIdx(base, (s8)start) bl 0x627ae @0x65588
+< 0 -> return 0; setItem(base + e*0x6a, id, (s8)rec[0x12]) (ldrsb
+[r3,#0x12] @0x655a0) bl 0x64230 @0x655a2; relee kind: ==3 -> memcpy
+(dst, 0x11d9f0 + idx*0x6a, 0x6a) blx 0x1ad04 @0x655d0, ==4 -> 0x11ccae,
+otro -> sin memcpy @0x655d4; cur del tipo = (u8)(cur+1) (switch t
+@0x655dc-e6, strb @0x655f2/fa); return 1 @0x65602, fallos 0. Cambios
+estructurales: (1) hook move_item_shop_to_inven ELIMINADO del Shop,
+popup_move_item llama shop_move_item_shop_to_inven 1:1 (bl 0x654dc),
+contadores mist conservados; (2) g_10ea58 int -> intptr_t (u32 PUNTERO
+desreferenciado @0x65514, misma clase u105); (3) inven_find_empty
+(fn_627ae) EXPORTADA de inventory.c (era static, searchEmptyIdx es
+llamada real del asm); (4) los 2 printf a58r de main.c casteados a
+(int) por el ensanchamiento. Sustituciones documentadas: tab NULL o
+rec NULL -> no-op return 0. Op CLI `shop mvitem` (kind=/idx=/ids3=/
+ids4=/subv=/v12=/recid=/recsub=/recv12= + inventarios reales imaxN=/
+icurN=/iidsN=; imprime ret=/rec0=/cnt0/1/2=/inv0/1/2=/q0/1/2= con el
+byte +0x12 de los slots 0-1, que discrimina setItem (ITEM_DATA b1) vs
+memcpy (v12) vs weapon sin write (0xff)). Espejo
+tests/shop_mvitem_test.py 15/15 verdes (main/stuff/card, b5 0 y 1,
+lleno, stackable full, idx 2, idx 0x80 con record implicito (0,0,0),
+kind 9/0 con scratch, weapon id 0 sin write, find_empty -1, cap 0).
+Ajuste del op popup: cableado del estado real (g_11c918 = kind sync
+con kind_ptr — en el juego ambos son el byte 0x11c918; tab3/tab4
+buffers con item 700 real; inventarios memset 0xff + max
+reales 112/32/104) y mvfail=1 sustituye al hook mret= (ocupar los
+slots -> searchEmptyIdx -1 -> move falla -> rsi no se dispara);
+espejo shop_popup_test actualizado (buy_k3_mret0 -> buy_k3_mvfail,
+4 casos con mvfail=1), 0 fallos. Suite 101 tests 0 FALLA; make all 0
+warnings; matriz 550 portadas / 458 con golden (+1
+moveItemShopToInven); make rayapp 0 warnings. Sin bloqueos para ALFA.
+
+Unidad anterior: u105 COMPLETADA - port + golden de removeShopItem
+@0x62840..0x62917 (shop.c/shop.h shop_remove_shop_item; antes HOOK sin
+cuerpo pese a figurar "1:1" por cita indirecta de popup_remove_shop_item,
+ahora FUNCION REAL, caso u101/u102/u103/u104). Desensamblado capstone
+completo (funcion con 2 copias del cuerpo: tab3 @0x62896/0x628a4 y tab4
+@0x628f2/0x62900) + pseudocode (extracted/pdc/removeShopItem.c). GOT
+base r4 = 0x79eb4 (W 0x17668 @0x62918 + pc 0x6284c); pool
+0x62918..0x6292c. kind = (s8)*(u8*)*(GOT 0x79554) -> 0x11c918 @0x6284a-c
+(selector tab2): ==3 -> records = *(GOT 0x79754) -> 0x11d9f0 (addend
+REL 0xfffff8a0 @0x62920) @0x62862-4, count = *(u8*)*(GOT 0x79750 ->
+0x11d9ef, 0xfffff89c @0x62924) @0x628a4-ac; ==4 -> *(GOT 0x7975c ->
+0x11ccae, 0xfffff8a8 @0x62928) @0x628be-c0 y *(GOT 0x79758 -> 0x11ccad,
+0xfffff89c... 0xfffff8a4 @0x6292c) @0x62900-2; otro -> b 0x62916 pop sin
+tocar @0x62858. Loop (stride 0x6a): for (i = 0; (s8)(u8)(idx+i) <
+(s8)count; i++) (r5 = (u8)(r5+1) @0x628a8-e; ldrb count dentro del head
+@0x628ac; cmp (s8),(s8) + blt @0x628b2-4): dst = records + idx*0x6a
+(sp[4], muls @0x6289a) + r6 (i*0x6a); si (idx+i) CRUDO < (s8)count-1
+(subs r0,#1 @0x6285e; adds r2,r3,r7 SIN truncar; blt @0x62866-8) ->
+memcpy(dst, dst+0x6a, 0x6a) blx 0x1ad04 @0x62882/@0x628de; si no ->
+*(u16*)dst = 0xffff (rsbs @0x6286e-70; strh @0x62872/@0x628ce). Tail
+incondicional: count = (u8)(count-1) (subs r1,#1; strb [r2]
+@0x62912-4). Retorno por pop {r0,r1,r2,pc} @0x62916: r0 = [sp] =
+iteraciones, r1 = [sp,#4] = idx*0x6a; el caller handleShopPopup @0x37c7c
+ignora el retorno. Cambio estructural: hook remove_shop_item ELIMINADO
+del Shop; popup_remove_shop_item llama shop_remove_shop_item 1:1 (bl
+0x62840). CAMBIO ESTRUCTURAL EXTRA: g_11d9f0/g_11ccae int -> intptr_t
+en shop.h (son u32 PUNTEROS a records, la truncacion a int segfaultaba
+en x86-64; nadie los leia, solo writes literales). Sustitucion
+documentada: records NULL -> no-op (el original desreferenciaria). Op
+CLI `shop rmitem` (kind=/idx=/cnt3=/cnt4=/ids3=/ids4=; buffers de
+0x100 records stride 0x6a; imprime ret=/off=/cnt3=/cnt4=/ids3=/ids4=).
+Espejo tests/shop_rmitem_test.py 17/17 verdes (k3/k4 first/mid/last,
+single, kind 9/0/0x103/0x104, empty, idx==cnt, idx 0x80 wrap (s8),
+big, ids corto con records implicitos a 0). Suite 100 tests 0 FALLA;
+make all 0 warnings; matriz 550 portadas / 457 con golden; make rayapp
+0 warnings (entorno raylib-src-6 + x11root reconstruido con los scripts
+del cuartel tras la recreacion del sandbox). Sin bloqueos para ALFA.
+
+Unidad anterior: u104 COMPLETADA - port + golden de drawBuyMultiItemPopup
+@0x2884c..0x28a82 (shop.c/shop.h shop_draw_buy_multi; antes HOOK sin
+cuerpo pese a figurar "1:1(+golden)" por cita indirecta, ahora FUNCION
+REAL, caso u101/u102/u103). GOT base r5 = 0x79eb4 (W 0x5165c @0x28a84
++ pc 0x28858); pool 0x28a84..0x28ad4. Companion de u103 con 4
+DIFERENCIAS: (1) sync g_11c944 = g_11c938 @0x28874-76 e id = (s16)
+ids[(s8)g_10ea4f] @0x2887a-aa (ldrh @0x28884; ids = *(int*)0x11c938 GOT
+0x79634, cursor GOT 0x79638 -> 0x10ea4f; la venta usa rec *(0x10ea58)
+@0x28632); (2) DrawImage(assets+0x8c, split, ybase-0x41, 0, 1)
+@0x288e6 (subs #0x41 @0x288d8, como u101; la venta -0x3e); (3)
+mensaje "KEY_STR_197" @0xb841c (GOT 0x7963c, addend REL;
+STR_BUY_ITEM_HOW_MANY, pseudocode_pdc.txt:45667) vs "KEY_STR_199";
+(4) cola de precio: etiqueta "Price" @0x75c1f (W 0x4d1cf + pc
+0x28a50) @0x28a4e y price = price_table[id] (GOT 0x79640 -> 0xed414
+@0x28a5c; lsls id<<2 @0x28a60; ldr [r1,r2] @0x28a62, patron
+buy_multi_cap u99) * qty (muls @0x28a6c), vs getItemSellPrice bl
+0x63b4c + "%s: %d" @0x75b1f. Resto 1:1 con u103 (drawOkPopupBox bl
+0x28580 @0x28886, DrawImage grp+0x44 @0x2889c, strcpy namebase+id*0x2d
+blx 0x1ad28 @0x288be, DrawSubImage icono @0x28922, KEY_STR_197
+@0x28938, FillBox 0x32 @0x28950, sprintf "%d" @0x74e30 + qty @0x2896e,
+4x SetScale(-7)+DrawSubImageEX @0x289a4/cc/f4/0x28a1c, cola
+0x1a1c2f/0xa8bbf8/0xf8d60b + FillBox 0x8c @0x28a38). Sustituciones
+documentadas: ids NULL -> id 0; price_table NULL o id < 0 -> 0 (u99
+@0x2c0b8). Hook draw_buy_multi_popup ELIMINADO del Shop; dispatcher
+handleShopPopup param 0xe llama shop_draw_buy_multi 1:1 (bl 0x2884c
+@0x37b86), dbmp_count se conserva. Op CLI `shop bmdraw` (args de
+seldraw con ids=/a4f=/ptbl=; imprime ademas c938/c944 del sync).
+Espejo tests/shop_bmdraw_test.py 18/18 verdes (incluye noids -> id 0,
+ptbl corto/ausente, qty 0x8000 -> -32768, sprtab 0x3f, sync c944).
+Suite 99 tests 0 FALLA; make all 0 warnings; matriz 550 portadas / 456
+con golden. NOTA: make rayapp pendiente de re-ejecutar: el sandbox fue
+recreado y /workspace/raylib-src-6 + /workspace/x11root no existen;
+reconstruccion en curso con setup_x11root.sh + setup_raylib6_rlsw.sh
+del cuartel (ia-read). Sin bloqueos para ALFA.
+
+Unidad anterior: u103 COMPLETADA - port + golden de drawSellMultiItemPopup
+
+@0x285dc..0x28800 (shop.c/shop.h shop_draw_sell_multi; antes HOOK sin
+cuerpo, ahora FUNCION REAL). GOT base r6 = 0x79eb4 (W 0x518cc @0x28804
++ pc 0x285e8); pool 0x28804..0x28848. Secuencia: drawOkPopupBox(
+split-0x78, ybase-0x5a) bl 0x28580 @0x285fe (u102, llamada 1:1);
+DrawImage(grp+0x44, split+0x5f, ybase-0x52, 0, 1) bl 0x6964a @0x28614;
+SetColor(0xffffff) @0x28618; strcpy(namebuf, namebase+id*0x2d) blx
+0x1ad28 @0x2863c (rec = *(0x10ea58) GOT 0x79624, ldrsh @0x28632);
+DrawString(namebuf, split, ybase-0x53, 1) bl 0x6c414 @0x2864a;
+DrawImage(assets+0x8c, split, ybase-0x3e, 0, 1) bl 0x6964a @0x28664
+(subs #0x3e @0x28656, DIFERENCIA vs u101 -0x41); DrawSubImage(split,
+ybase-0x3c, 0x12, 0x12, sprtab[(s8)db[id*9+8]], 0x12*(s8)db[id*9+3],
+0, 1, 0) bl 0x69618 @0x286a6; SetColor(0xffffff) @0x286aa;
+DrawString(KEY_STR_199 @0xb83dc GOT 0x79628 addend REL, split,
+ybase-0x19, 1) @0x286bc; SetColor(0) FillBox(split, ybase, 0x32, 0xe,
+1, 2) bl 0x69370 @0x286d4; sprintf(namebuf, "%d" @0x74e30, qty ldrsh
+0x10ea52 GOT 0x7962c) blx 0x1ad34 @0x286f4; DrawString(split,
+ybase+6, 4) @0x28704; 4x SetScale(-7) + DrawSubImageEX bl 0x69668
+@0x2872a/50/76/9c; COLA DE PRECIO propia de venta: SetColor(0x1a1c2f
+literal @0x2883c) @0x287a0, FillBox(split, ybase+0x1a, 0x8c, 0xe, 1,
+2) @0x287b8, SetColor(0xa8bbf8 @0x28840) @0x287bc, DrawString("%s: %d"
+@0x75b1f, split-0x3c, ybase+0x1a, 0) @0x287ce, SetColor(0xf8d60b
+@0x28848) @0x287d2, getItemSellPrice(rec) bl 0x63b4c @0x287dc,
+sprintf price*qty @0x287e8-ec, DrawString(namebuf, split+0x3c,
+ybase+0x1a, 2) @0x287fa. Cambio estructural (precedente u101/u102):
+hook draw_sell_multi_popup ELIMINADO (shop.h), dispatcher handleShopPopup
+param 0xf llama shop_draw_sell_multi 1:1 (bl 0x285dc @0x37b94);
+sustitucion documentada rec NULL -> id 0 / precio 0 (criterio norec
+u100/u101). Op CLI shop seldraw (args de deldraw + price=; salidas
+inv= ops= contadores noff namebuf). Espejo tests/shop_seldraw_test.py
+17 casos verdes (incluye cola de precio, qty 0x8000 -> -32768,
+sprtab idx 0x3f, norec, nameat). Golden shop_popup_test actualizado:
+fn_f_sellmulti gisp 0 -> 1 (el draw real SI llama getItemSellPrice,
+fiel al binario). Suite 98 tests 0 FALLA; make all + make rayapp 0
+warnings. Matriz: 550 portadas, 456 con golden (+1
+drawSellMultiItemPopup), 165 omitidas, 0 citas a revisar. AUDITORIA
+de la matriz (u103): drawBuyMultiItemPopup @0x2884c tambien es hook
+sin cuerpo pese a figurar 1:1+golden (cita indirecta via
+shop_okdraw_test) -> candidato u104.
+
+Siguiente: u104 - port real drawBuyMultiItemPopup @0x2884c..0x28ad6
++ golden espejo tests/shop_bmdraw_test.py + actualizacion de
+SUBSISTEMAS/matriz (correccion de estado hook -> PORTADA real).
+
+Bloqueos: ninguno.
+
+Unidad actual: u102 COMPLETADA - port + golden de drawOkPopupBox
+@0x28580..0x285d2 (shop.c/shop.h, shop_draw_ok_popup_box; antes
+FALTANTE en SUBSISTEMAS, ahora PORTADA). Caja OK compartida SIN
+ramas: r4 = W 0x50c7e @0x285d4 + pc 0x28592 = GOT 0x79210 (add r4,pc
+@0x2858e); ldr r4,[r4] @0x2859a = *(GOT 0x79210) = ptr 0x1ec188 del
+split; ldr r0,[r4] @0x285a0 = split. drawGameUIBox(x, y, 0xf0, 0xb4,
+0, 1) bl 0x61670 @0x28596 ([sp]=0 @0x28592, [sp,4]=1 @0x28594);
+drawGameUIWidthBox(split-0x28, y+0x93, 0x50, 0, 0x10) bl 0x61964
+@0x285ac (subs r0,#0x28 @0x285aa; adds r1,#0x93 @0x285a2; movs
+r2,#0x50 @0x285a6; movs r3,#0 @0x285a8; [sp]=0x10 @0x285a4);
+GRP_SetScale(0) bl 0x69240 @0x285b2; drawImageAlphabet("OK" @0x74d76
+(W 0x4c7b4 @0x285d8 + add r0,pc @0x285be, pc 0x285c2), split,
+y+0x97, 1, 0, 1, 0, 0) bl 0x60998 @0x285ca. Callers verificados
+(barrido BL de todo .text): 0x285fe, drawBuyMultiItemPopup @0x2884c
+(bl @0x28886) y drawDeleteMultiItemPopup @0x28ad8 (bl @0x28af8).
+Cambio estructural (precedente u99/u100): al existir la funcion
+real, el hook draw_ok_popup_box/dopb_* de u101 se ELIMINA y
+shop_draw_delete_multi llama shop_draw_ok_popup_box 1:1 (bl 0x28580
+@0x28af8); el golden de u101 (shop_deldraw_test.py) actualizado: el
+token O se sustituye por U/W/s/A y los contadores ganan gia/dgx/dgw
+(gss 4 -> 5). Op CLI nueva: shop okdraw (x/y/split), salidas inv=
+(U/W/s/A) + dgx/dgw/gss/gia. Espejo: tests/shop_okdraw_test.py
+(8 casos, incluye la geometria exacta del call de deldraw x=80,
+y=210, split=200). Suite completa 97 tests 0 FALLA; make all +
+make rayapp 0 warnings. Matriz: 550 portadas, 455 con golden (+1:
+drawOkPopupBox).
+
+Anterior: u101 COMPLETADA - port + golden de
+drawDeleteMultiItemPopup @0x28ad8..0x28c96 (shop.c/shop.h,
+shop_draw_delete_multi; companero del delete u100, mismo call-site
+handleItemInvenPopup @0x3e4ac bl 0x28ad8 @0x3e510). Secuencia recta
+SIN ramas, GOT base r6 = 0x79eb4 (W 0x513d0 @0x28c98 + pc 0x28ae4):
+split = *(int*)0x1ec188 (**GOT 0x79210) @0x28ae2-e8, ybase =
+*(int*)0x1ec184 (**GOT 0x79214) @0x28aec-f0;
+drawOkPopupBox(split-0x78, ybase-0x5a) bl 0x28580 @0x28af8
+(FALTANTE en SUBSISTEMAS -> hook nuevo draw_ok_popup_box dopb_*);
+DrawImage(*(grp 0x792bc + 0x44), split+0x5f, ybase-0x52, 0, 1) bl
+0x6964a @0x28b0e; SetColor(0xffffff) (pool 0x28caa) @0x28b14;
+strcpy(namebuf 0x7922c, namebase 0x792fc + 0x2d*(s16)rec[0]) blx
+0x1ad28 @0x28b36 (rec = *(0x10ea58), GOT 0x79624; observable noff =
+id*0x2d via inv_name_last);
+GL_DrawString(namebuf, split, ybase-0x53, 1) bl 0x6c414 @0x28b44;
+DrawImage(*(assets 0x792d4 + 0x8c), split, ybase-0x41, 0, 1) bl
+0x6964a @0x28b5e; DrawSubImage(split, ybase-0x3c, 0x12, 0x12,
+sprtab[(s8)db[id*9+8]], 0x12*(s8)db[id*9+3], 0, 1, 0) bl 0x69618
+@0x28ba0 (db 0x792e0, sprtab 0x792dc); SetColor(0xffffff) @0x28ba6;
+GL_DrawString("KEY_STR_1910" @0xb8b5c (GOT 0x79644, NUEVO; via
+ds_str -> fds + ops=), split, ybase-0x19, 1) @0x28bb6;
+SetColor(0) @0x28bbc; FillBox(split, ybase, 0x32, 0xe, 1, 2) bl
+0x69370 @0x28bce; SetColor(0xffffff) @0x28bd4; sprintf(namebuf,
+"%d" @0x74e30 (W 0x4c24e + pc 0x28be2), (s16)qty 0x10ea52 GOT
+0x7962c) blx 0x1ad34 @0x28be8; GL_DrawString(namebuf, split,
+ybase+6, 4) @0x28bf8; 4x SetScale(-7) (rsbs r6,r6 @0x28bee) bl
+0x69240 + DrawSubImageEX bl 0x69668 con pila (img,0,0,1,7,1) [hook
+nuevo grp_draw_sub_image_ex gsx_*]: (split-0x32, ybase, 0x23, 0x2e,
+*(assets+0x70)) @0x28c1e; (split+0x32, ybase, 0x23, 0x2e,
+*(assets+0x74)) @0x28c44; (split, ybase-0xc, 0x2e, 0x23,
+*(assets+0x68)) @0x28c6a; (split, ybase+0xe, 0x2e, 0x23,
+*(assets+0x6c)) @0x28c90. Sustitucion documentada (UB evitado, mismo
+criterio que el norec de u100): rec NULL -> id 0. Ops CLI nueva: shop
+deldraw (split/ybase/id/qty/norec/a44/a8c/a70/a74/a68/a6c/db/dbat/
+spt/names/nameat), salidas inv= (tokens O/c/d/I/J/f/s/X) + ops= +
+dopb + gdi5/gsi9/gsx/gsc/gfb/gss/fds/gds/noff/namebuf. Espejo:
+tests/shop_deldraw_test.py (15 casos, incluye qty 0x8000 -> -32768
+y sprtab idx 0x3f). Suite completa 96 tests 0 FALLA; make all +
+make rayapp 0 warnings. Matriz: 549 portadas, 453 con golden (+1:
+drawDeleteMultiItemPopup). Pendiente anotado: drawOkPopupBox @0x28580
+sigue FALTANTE (solo hook de registro); drawBuyMultiItemPopup
+@0x2884c figura PORTADA 1:1 en matriz pero solo existe hook
+(draw_buy_multi_popup/dbmp_count).
+
+Anterior: u100 COMPLETADA - port real + golden de
+deleteMultiItemPopupKey @0x2c5e0 / deleteMultiItemPopupTouch @0x2c770
+(shop.c/shop.h). Call-site real: handleItemInvenPopup @0x3e4ac
+(FALTANTE en SUBSISTEMAS) caso con bl 0x28ad8 drawDeleteMultiItemPopup
+@0x3e510 + bl 0x2c770 @0x3e514 + bl 0x2c5e0 @0x3e518 (NO el dispatcher
+de la tienda); sin dispatcher portado, contadores dmk/dmt dentro de
+las funciones. GOT base 0x79eb4: gate *(u8*)0x1066f8 (GOT 0x79254,
+SOLO key), kc = *(int*)0x1066f4 (GOT 0x79258), item = *(0x10ea58)
+(GOT 0x79624, rec[2] u16 = max; SIN cap de dinero, el tope es el max
+del item), qty u16 0x10ea52 (GOT 0x7962c), tipo tienda (s8)0x10ea51
+(GOT 0x796cc), byte sort (s8)0x10ea50 (GOT 0x796ec, SOLO key cat !=
+0), flag sortInventory *(u8*)0x10673c (GOT 0x7934c, SOLO key; campo
+nuevo g_10673c). Arbol de teclas: -1/0x32 qty+10 (tope 999 y max con
++9), -2/0x38 qty-10 min 1, -3/0x34 qty-1 con wrap al max, -4/0x36
+qty+1 con wrap a 1, -5/0x35 BORRAR: id = (s16)rec[0], cat =
+getItemInvenType @0x62930 (real del port); cat == 0 -> sort =
+(s8)getSortIndex @0x630d4((s8)0x10ea51) [hooks nuevos get_sort_index
+gsort_*], cat != 0 -> sort = (s8)0x10ea50; removeItemFromInvenUseIdx
+@0x62f88(id, (s16)qty, sort) via popup_remove_item; ret != 0 ->
+*(u8*)0x10673c != 0 -> sortInventory(0) @0x629d8 [hook nuevo
+sort_inventory sinv_*] + setPopupInfo(0,-1,KEY_STR_1911 @0x75dc4
+(msg_1911 NUEVO, tras 1917 en la tabla), 0xfff9d7, -1, 1);
+play(0x1b,0) SIEMPRE (tambien ret == 0). 0x30/-0x10 setPopupType(0) +
+play(0x1c). Touch SIN gate: 6 rects sobre split/ybase (GOT
+0x79210/0x79214), mismos ajustes que la key; R5: sort = (s8)0x10ea51
+DIRECTO (sin getItemInvenType/getSortIndex, SIN sortInventory),
+setPopupInfo(res R4, -1, 1911, OK, -1, 1) si ret != 0, play(0x1b,0)
+siempre; R6 setPopupType(ret R5) + play(0x1c, ret). Ops CLI nuevas:
+shop delkey (bkey/kc/qty/imax/id/idh/a51/a50/sinv/gsi/rem/norec) y
+shop deltouch (tx/ty/tst/split/ybase/...), salidas qty/git (cat real
+de referencia para el espejo)/gsort/sinv/rem/spif/spt/play(+rects).
+Espejos: tests/shop_delkey_test.py (28 casos, incluye cat 1 id 713
+tipo 0x1c y cat 2 id 644 tipo 0x12 reales de ITEM_DATA y la
+sustitucion norec rec NULL -> max 0/id 0) y
+tests/shop_deltouch_test.py (18 casos con geometria de rects).
+Suite completa 95 tests 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 548 portadas, 451 con golden (+2: deleteMultiItemPopupKey,
+deleteMultiItemPopupTouch).
+
+Anterior: u99 COMPLETADA - port real + golden de
+buyMultiItemPopupKey @0x2c068 / buyMultiItemPopupTouch @0x2c2e8
+(shop.c/shop.h, antes solo contadores bmt/bmk en el dispatcher):
+gate *(u8*)0x1066f8 (GOT 0x79254, SOLO la key), kc = *(int*)0x1066f4
+(GOT 0x79258; NOTA binario: el bloque qty+10 entra con kc == -1, no
+con 1), ids = *(int*)0x11c938 (GOT 0x79634, puntero a array s16
+indexado por (s8)0x10ea4f), dst sync *(int*)0x11c944 = ids (GOT
+0x79630; g_11c938/g_11c944 ahora intptr_t para sostener el puntero
+real), qty u16 0x10ea52 (GOT 0x7962c), cur size byte 0x123b49 (GOT
+0x792e4, campo NUEVO g_123b49; max 0x123b48 GOT 0x792f8), items
+0x123b4a (GOT 0x792e8, slots 0x6a), money (GOT 0x79380), price table
+(GOT 0x79640). Cap = min(money/price (__divsi3), 1000, n*50 - c +
+50*(max - cur)) con getItemTotalNum @0x65046 / getItemTotalCount
+@0x65018; searchItemFromInven @0x6295c se llama y se descarta.
+Arbol de teclas: -1/0x32 qty+10 con tope cap, -2/0x38 qty-10 min 1,
+-3/0x34 qty-1 con wrap al CAP, -4/0x36 qty+1 wrap a 1 y si cap==0
+qty=cap, -5/0x35 COMPRA: money<total -> setPopupInfo MSG 1917
+@0x75db7 0xf03300 (correccion vs resumen heredado: 1917, no 195);
+checkFullInven @0x65074; cap==0 -> qty=0 + MSG 195 @0x75d9e
+(puntero nuevo msg_195); ret==2 -> resetMyMoney(total,1) +
+putItemToInven(id,qty,0) + MSG 1916 @0x75daa 0xfff9d7; ret==3 -> MSG
+195 (no 1917); otro -> solo play; play(0x1b) siempre. 0x30/-0x10
+setPopupType(0)+play(0x1c). Touch SIN gate: 6 rects sobre
+split/ybase (GOT 0x79210/0x79214): R1 (split-0x1e, ybase-0x32,
+0x3c,0x3c) qty+10 tope cap; R2 (split-0x1e, ybase+0xa, 0x3c,0x28)
+qty-10/1 + si cap==0 qty=0 (EXTRA vs key); R3 (split-0x5a,
+ybase-0x14, 0x3c,0x3c) qty-1/wrap al cap; R4 (split+0x1e,
+ybase-0x14, 0x3c,0x3c) qty+1/wrap a 1/cap==0 -> qty=cap; R5
+(split-0x28, ybase+0x36, 0x50,0x23) COMPRA con a/flag = ret R4 = 0;
+R6 (split+0x5f, ybase-0x5f, 0x28,0x28) setPopupType(ret R5=0) +
+play(0x1c,0). El dispatcher (param 0xe) llama las funciones reales
+(hooks buy_multi_touch/key eliminados, contadores bmt/bmk intactos).
+Registros nuevos en ShopEnv: cfi_last_n, pit_last_n, pit_last_flag.
+Ops CLI nuevas: shop bmkey (bkey/kc/qty/a4f/ids/money/ptbl/max/cur/
+arr/full) y shop bmtouch (tx/ty/tst/split/ybase/...), salidas qty/
+c938/c944/cfi/rmm/pit/spif/spt/play(+rects). Espejos:
+tests/shop_bmkey_test.py (26 casos, incluye noop con kc==1 para
+demostrar la diferencia con sell y la sustitucion ids NULL) y
+tests/shop_bmtouch_test.py (15 casos con geometria de rects). Suite
+completa 93 tests 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 546 portadas, 449 con golden (+2: buyMultiItemPopupKey,
+buyMultiItemPopupTouch).
+
+Anterior: u98 COMPLETADA - port real + golden de
+sellMultiItemPopupKey @0x2bd24 / sellMultiItemPopupTouch @0x2be84
+(shop.c/shop.h, antes solo contadores bmt/smk en el dispatcher):
+gate *(u8*)0x1066f8 (GOT 0x79254, el mismo de forja), kc =
+*(int*)0x1066f4 (GOT 0x79258), item = *(0x10ea58) (GOT 0x79624,
+rec[2] u16 = max), qty u16 0x10ea52 (GOT 0x7962c, campo nuevo
+g_10ea52), tipo tienda (s8)0x10ea51 (GOT 0x796cc). Arbol de teclas:
+1/0x32 qty+10 (tope 999 y max con +9), -2/0x38 qty-10 min 1,
+-3/0x34 qty-1 con wrap al max, -4/0x36 qty+1 con wrap a 1,
+-5/0x35 VENDER (getItemSellPrice @0x63b4c -> resetMyMoney @0x60e54
+(price*n,0) -> removeItemFromInvenUseIdx @0x62f88(id,n,(s8)0x10ea51)
+-> ret!=0 setPopupInfo @0x2b334 (0,-1,MSG 1915 @0x75d91,0xfff9d7,-1,1)
+-> play(0x1b) siempre), 0x30/-0x10 setPopupType(0)+play(0x1c).
+Touch sin gate: 6 rects sobre split 0x1ec188 (GOT 0x79210) / ybase
+0x1ec184 (GOT 0x79214): R1 (split-0x1e, ybase-0x32, 0x3c, 0x3c)
+qty+10; R2 (split-0x1e, ybase+0xa, 0x3c, 0x28) qty-10; R3
+(split-0x5a, ybase-0x14, 0x3c, 0x3c) qty-1; R4 (split+0x1e,
+ybase-0x14, 0x3c, 0x3c) qty+1; R5 (split-0x28, ybase+0x36, 0x50,
+0x23) VENDER con r0/n heredados del ret de R4 via [sp,#8] (0 en la
+practica); R6 (split+0x5f, ybase-0x5f, 0x28, 0x28) cerrar. El
+dispenser (param 0xf) llama ahora las funciones reales (hooks
+sell_multi_touch/key eliminados, contadores smt/smk intactos).
+Ops CLI nuevas: shop smkey / smtouch. Espejos:
+tests/shop_smkey_test.py (22 casos) y tests/shop_smtouch_test.py
+(14 casos con geometria de rects). Suite completa 91 tests 0 FALLA;
+make all + make rayapp 0 warnings. Matriz: 546 portadas, 447 con
+golden (+4: sellMultiItemPopupKey, sellMultiItemPopupTouch).
+
+Anterior (3): u97 COMPLETADA - port real + golden de la cadena touch
+del popup base: totalPopupTouch @0x27a78 (ready -> return; tx/ty de
+record[0]/[4]; hit test @0x22fac closePointToRect rect inclusivo con
+signo sobre area[0x18/0x1c/0x30/0x34]; pressTouchKeyEvent @0x22f88
+-> key -5 con flag 0x1066b4 / arg 0x10edf1, solo si flag==0) y
+readyTouchPress @0x22d60 = record[0x10] != 0 (subs r3,r0,#1 + sbcs
+r0,r0,r3 @0x22d68..c). En PopupDrawEnv se sustituye el callback
+total_popup_touch por los 3 campos reales (touch_record/touch_key_flag/
+touch_key_arg) y popupdraw_tail() llama popupdraw_total_touch(). Op
+CLI nueva ptouch <ready> <tx> <ty> <zx> <zy> <zw> <zh> [flag] [arg].
+Espejos: tests/ptouch_test.py (14 casos: ready, fuera de zona,
+bordes inclusivos, rect negativo, flag preset) y popupdraw_test.py
+ampliado (23 checks, casos S21-S23 con la cadena real en el mirror).
+Correccion documental: docstring de bootconfirm_test.py (el canal
+#175 decia == 1; el binario hace byte != 0; el observable de u94 no
+cambia). Suite completa 89 tests 0 FALLA; make all + make rayapp 0
+warnings. Matriz: 546 portadas, 443 con golden (+2: totalPopupTouch,
+pressTouchKeyEvent).
+
+Anterior (4): u96 COMPLETADA - golden startGameInit @0x32934 /
+setLocaleType @0x1cdb8 (boot.c, ya porteadas): strcmp exacto
+verificado contra el binario ("ko_KR" @0x74beb / "ko" @0x74bf1 -> 1,
+"ja_JP" @0x74bf4 / "ja" @0x74bfa -> 2, resto 0, sensible a
+mayusculas) + setGameStatusGameMenu(locale==1 ? 1 : 4) +
+setGamePlayStatus(1). Modo CLI nuevo bootinit <lang|->: linea INIT
+locale menuStatus playStatus paso total tmpW tmpH logoStatus
+logoAlpha (el mirror comprueba con PIL que el PNG cargado es el del
+estado: open_3.png en estado 1, logo2.png en estado 4). Override del
+lang por argumento (boot_golden_lang estatico, sin mutar el entorno;
+el Makefile es del COORD). Espejo independiente
+tests/bootinit_test.py (9 casos: ko_KR/ko/ja_JP/ja/es_ES/en_US/KO/
+ko_kr/sin LANG). Suite completa 88 tests 0 FALLA; make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 441 con golden (+2:
+startGameInit, setLocaleType).
+
+Anterior (5): u95 COMPLETADA - golden handleLogo @0x38db4 (boot.c,
+ya porteada): maquina de estados del logo verificada 1:1 (status 0
+fade-in +0xf hasta 0xff -> status 1 + setProcessTime; status 1 hold
+getProcessTime @0x61db4; status 2 fade-out -0xf, alpha < 1 -> 0 +
+freeTmpImgs + return 1) con drawOddyArtsLogo @0x38e3c (hold 2000 =
+0xfa<<3 -> setLoadType(0)) y drawViolence @0x3a7f0 (hold 3000). Modo
+CLI nuevo bootlogo <lt> <frames> (lineas LOGO con los internos
+logoStatus/logoAlpha, invisibles en el STATE de bootrun). Espejo
+independiente tests/bootlogo_test.py (5 casos: lt1/lt2 ciclo completo
+con cronometria, fade-in parcial, lt0/lt3 sin logo). Suite completa
+87 tests 0 FALLA; make all + make rayapp 0 warnings. Matriz: 546
+portadas, 439 con golden (+4: handleLogo y filas flip asociadas al
+modo bootlogo).
+
+PENDIENTE anotado (no portear esta sesion): sortItemInven @0x65a40
+arrastra gatherOverlapItem @0x65964 que MODIFICA el inventario (llama
+a removeItemFromInvenUseIdx @0x62f88 y 0x65178); requiere la cadena
+de inventario completa. removeShopItem @0x62840: semantica a
+re-verificar (marca la cola con (u16)-1 y decrementa el conteo).
+Cadena de inventario inspeccionada en u95: removeItemFromInvenUseIdx
+@0x62f88 (132 bytes) opera sobre records de 106 bytes via GOT +
+getShopType @0x62930 y arrastra 0x62d60 (~0x220 bytes, 3 tablas) y
+0x28548; sigue PENDIENTE.
+
+Anterior (6): u94 COMPLETADA - golden boot_confirm (gameTitleKey
+@0x2a4ac / gameTitleTouch @0x2a4d0, ya porteadas consolidadas en
+boot_confirm): verificacion contra el binario de las dos entradas
+(gameTitleKey: byte 0 del record 0x1066f8 / GOT 0x79254 != 0 ->
+play(0x1c) + setGameStatusGameMenu(7); gameTitleTouch:
+readyTouchPress @0x22d60 == 0 -> lo mismo; sin callers por bl, entrada
+capa Android). Ventana del llamador (estado 6, counter > 0x2d,
+openPaint @0x50ccc) integrada en boot_confirm. bootrun ampliado con
+[confirm_at] (disparo automatico de boot_confirm via paint_counter;
+STATE con 6o campo finished solo con confirm). Espejo independiente
+tests/bootconfirm_test.py (7 casos: ventana abierta f52/f73, dentro
+fuera de ventana, carga, lt1/lt3, clamp counter 0x64 @0x50d5e). Suite
+0 FALLA; make all + make rayapp 0 warnings. Matriz: 546 portadas, 435
+con golden (+3: gameTitleKey, gameTitleTouch, readyTouchPress).
+
+PENDIENTE anotado (no portear esta sesion): sortItemInven @0x65a40
+arrastra gatherOverlapItem @0x65964 que MODIFICA el inventario (llama
+a removeItemFromInvenUseIdx @0x62f88 y 0x65178); requiere la cadena
+de inventario completa. removeShopItem @0x62840: semantica a
+re-verificar (marca la cola con (u16)-1 y decrementa el conteo).
+
+Anterior: u93 COMPLETADA - golden getItemSelectIndex @0x28324
+(shop.c, ya porteada: op combo gisi con un Shop estatico del driver
+haciendo de global 0x10eafe, ldrsh s16) + setButtonInfoIndex @0x29b5c
+(ingamemenu.c): ingamemenu_set_button_info_index nueva (str plano
+sobre el global 0x10eb04, GOT 0x79684; golden por puntero, patron
+u91) + declaracion en ingamemenu.h. Citas ELF anadidas para los
+getters getBoxUIInfo @0x28cf4 y getButtonUIInfo @0x28d64 (u84,
+ejercitados por las ops sbui/sbbb). Ops gisi (gisiv=) y sbidx
+(sbidxv=) + espejos + 8 casos en combo_test.py (342 checks). Suite 0
+FALLA; make all + make rayapp 0 warnings. Matriz: 546 portadas, 432
+con golden (+4).
+
+PENDIENTE anotado (no portear esta sesion): sortItemInven @0x65a40
+arrastra gatherOverlapItem @0x65964 que MODIFICA el inventario (llama
+a removeItemFromInvenUseIdx @0x62f88 y 0x65178); requiere la cadena
+de inventario completa. removeShopItem @0x62840: semantica a
+re-verificar (marca la cola con (u16)-1 y decrementa el conteo).
+
+Anterior: u92 COMPLETADA - golden setDrawItemInfoStartY
+@0x29e04 (popup.c) + setDrawItemInfoStartY2 @0x2cba0
+(ingamemenu.c): stores planos de 32 bits sobre los globals 0x10eaf8
+(GOT 0x79694) y 0x10eaf0 (GOT 0x796f4); funciones nuevas
+popup_set_draw_item_info_start_y e
+ingamemenu_set_draw_item_info_start_y2 (global por puntero, patron
+u91) + declaraciones en popup.h/ingamemenu.h. Ops combo sdiy
+(sdiyv=) y sdiy2 (sdiy2v=) + espejos + 6 casos en combo_test.py
+(334 checks). Suite 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 546 portadas, 428 con golden (+2).
+
+Anterior: u91 COMPLETADA - golden setLogoStatus @0x28d90 +
+getLogoStatus @0x28da0 (boot.c): par nuevo boot_set_logo_status
+(strb cast u8, GOT 0x79324) / boot_get_logo_status (ldrb +
+sign-extension lsls/asrs #0x18 -> s8); handle_logo y los cases 1/4
+de set_game_status_game_menu ahora pasan por el par (1:1 con las
+llamadas bl del asm) y el golden recibe el global por puntero
+(patron boot pair de u88). Golden setSelectIndex @0x28d70 +
+getSelectIndex @0x28d80 (shop.c): shop_set/get_select_index (str/ldr
+plano de 32 bits sobre el global 0x10ea98, GOT 0x79618). Ops combo
+slg (slgv=) y ssel (sselv=) + espejos + 12 casos en combo_test.py
+(328 checks). Suite 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 546 portadas, 426 con golden (+4).
+
+Anterior: u90 COMPLETADA - golden directo sortArray @0x6bcd6
+(quest.c, ya porteada como quest_sort_array): escenario S12 nuevo en
+tests/quest_golden.c (asc/desc con extremos -32768/32767 y
+duplicados, n=1, n=0, mode 5 = no-op por bne pop @0x6bce0) + espejo
+1:1 en quest_test.py (selection sort s16 firmado, lsls/asrs #0x10).
+Golden getPlatformVersion @0x1ce4c: boot_get_platform_version nueva
+(getPlatformInstance(5) via JNI en el original; aqui versionName
+"1.0.2", adaptacion documentada) usada por drawGameTitle + op combo
+gpv + caso en combo_test.py (316 checks). Suite 0 FALLA; make all +
+make rayapp 0 warnings. Matriz: 546 portadas, 422 con golden (+2).
+
+Anterior: u89 COMPLETADA - golden setLocaleType @0x1cdb8
+(boot.c): funcion nueva boot_set_locale_type con strcmp EXACTO 1:1
+(ko_KR/ko->1, ja_JP/ja->2, resto 0; strings ELF 0x74beb-0x74bfa) -
+DESVIO corregido: el port viejo usaba strstr por substring ("kok" ->
+1) y el binario usa strcmp completo ("kok" -> 0); guarda el byte en
+el global @0x202628 (GOT 0x7921c) y boot_init usa el valor de vuelta.
+Golden touch @0x691a0-0x691bc: boot_set_touch_phone (strb cast u8
+sobre m_bTouchPhone @0x1d640c, GOT 0x79dd8),
+boot_is_this_touch_phone (ldrb plano, sin sign-extension) y
+boot_is_touch_screen_support (constante 1) + declaraciones en boot.h.
+Ops combo slt (sltv=), stp (stpv=), ittp, itss en main.c + espejos +
+16 casos en tests/combo_test.py (315 checks). Suite 0 FALLA; make all
++ make rayapp 0 warnings. Matriz: 546 portadas, 420 con golden (+2).
+
+Anterior: u88 COMPLETADA - golden setNoticeIndex @0x1d4dc y
+setNoticeTotalLineCount @0x1d4fc (popup.c): funciones nuevas
+popup_set_notice_index (store plano del idx) y
+popup_set_notice_total_line_count (guarda max(n - 5, 0): subs #5 +
+suelo 0 @0x1d506-c; el port recibe el global por puntero, patron
+boot pair) + declaraciones en popup.h. Ops combo sni (nival=) y
+snlc (nlcv=) en main.c + espejos + 10 casos en tests/combo_test.py
+(299 checks). Suite 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 546 portadas, 418 con golden (+2).
+
+Anterior: u87 COMPLETADA - golden GL_SetAlpha @0x6cda0,
+GRP_SetScaleType @0x6927c y GRP_getScaleType @0x6928c (grp.c).
+DESVIO corregido en grp_set_alpha (el binario manda): con a > 0xff el
+asm guarda 0x3f800000 (movs #0xfe + lsls #22 = bits de 1.0f float) y
+el port hacia a = 255; con a < 0 guarda 0 (mvns/asrs/ands). La
+funcion ahora devuelve el valor guardado (para el golden; asm void)
+- ningun call site del port pasa valores fuera de 0..0xff, sin
+cambio de comportamiento. Funciones nuevas grp_set_scale_type /
+grp_get_scale_type (byte de estado, lectura (s8)) + declaraciones en
+grp.h. Ops combo gsa (gsaval=) y gsct (gsctv=) en main.c (+ include
+grp.h) + espejos + 11 casos en tests/combo_test.py (289 checks).
+Suite 0 FALLA; make all + make rayapp 0 warnings. Matriz: 546
+portadas, 416 con golden (+3).
+
+Anterior: u86 COMPLETADA - golden setPopupNextStepType
+@0x277d8 y setProcessingType @0x27c10 (popup.c, ya porteado 1:1):
+comando proc nuevo en tests/popup_golden.c (llama a
+popup_set_processing_type) + 2 casos nuevos en tests/popup_test.py
+(30 checks OK; S27 cast (u8) del next-step: 0x1ff/-1 -> 0xff -> -1
+con signo, 0x80 -> -128; S28 cast (u8) del proc byte: 0x1ff/-1 ->
+255, 0 -> 0 via dump P). Suite completa 0 FALLA; make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 413 con golden (+2).
+
+Anterior: u85 COMPLETADA - port+golden setProcessTime
+@0x61d9c y getProcessTime @0x61db4 (boot.c): funciones nuevas
+boot_set_process_time (rec[0]=lo, rec[1]=hi; en el asm bl 0x6c050 es
+el reloj 64-bit, aqui inyectado como argumento) y
+boot_get_process_time (resta 64-bit subs+sbcs; devuelve -1 si
+now >= rec y 0 si now < rec, via bit 63) + declaraciones en boot.h.
+Op combo ppt (ptlo=/pthi=/pt0lo=/pt0hi=, rec en un array estatico del
+driver) en main.c + espejo process_time_pair + 9 casos en
+tests/combo_test.py (278 checks; cruce de palabra alta, negativos y
+wrap 64-bit). Suite 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 546 portadas, 411 con golden (+2).
+
+Anterior: u84 COMPLETADA - golden helpers UI de ingamemenu.c
+(setBoxUIInfo @0x28cd0, setButtonUIBaseInfo @0x28d00,
+setButtonUIInfoByBoxInfo @0x28d2c, ya porteado 1:1 como statics):
+hechos publicos ingamemenu_set_{box_ui_info,button_ui_base_info,
+button_ui_info_by_box_info} + getters nuevos
+ingamemenu_get_{box,button}_ui_info (asm @0x28cf4/0x28d64, puntero
+del record) + declaraciones en ingamemenu.h; call sites internos
+renombrados. Ops combo sbui (setBoxUIInfo + setButtonUIInfoByBoxInfo,
+imprime BOX 6 + BTN 9 via getters) y sbbb (setButtonUIBaseInfo) en
+main.c + espejos (asrs aritmeticos, muls con wrap 32 bits) + 9 casos
+en tests/combo_test.py (269 checks). Suite 0 FALLA; make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 409 con golden (+3).
+
+Anterior: u83 COMPLETADA - port+golden resetMyMoney @0x60e54
+(shop.c): funcion nueva shop_reset_my_money 1:1 (delta del dinero
+global GOT 0x79380: flag == 0 -> money += price con techo 2000000000
+(W @0x60e7c); flag != 0 -> money -= price con suelo 0; adds/subs
+envuelven a 32 bits antes del clamp) + declaracion en shop.h + op
+combo rmm (rmmmon=/rmmamt=/rmmflg=, dinero en un int estatico del
+driver) en main.c + espejo reset_my_money + 13 casos en
+tests/combo_test.py (260 checks; cubre techo, suelo exacto, wrap
+int32 en ambos modos y flag != 1). Suite 0 FALLA; make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 406 con golden (+1).
+
+Anterior: u82 COMPLETADA - golden isThisPortalUnit @0x5b804
+(Ghidra 0x6b804, minimap.c): port ya existia como static
+is_portal_unit - hecho publico minimap_is_portal_unit + declaracion
+en minimap.h. DOS DESVIOS corregidos (el binario manda): las restas
+del asm se comparan con bhi SIN signo y el port lo hacia con signo
+- 0x57: (unsigned)(0x57-0x58)=0xFFFFFFFF > 0x10 -> 0 (port daba 1);
+- 0x110..0x112: (unsigned)(r3-0x113) > 6 -> 0 (port daba 1).
+Literal @0x5b848 = 0x10f (271) resuelto: rama alta 0x10e..0x10f,
+luego 0x113..0x119. Op combo ipu (ipuidx=, cast (short) como el
+ldrsh) en main.c + espejo is_portal_unit + 20 casos en
+tests/combo_test.py (247 checks). Suite 0 FALLA; make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 405 con golden (+1).
+
+Anterior: u81 COMPLETADA - golden getPopupType @0x277c8 y
+getPopupNextStepType @0x277e8 (popup.c, ya porteadas): driver
+tests/popup_golden.c con comandos gettype/getnext (llaman a las
+funciones, imprimen GPT/GPN) + 3 casos nuevos en tests/popup_test.py
+(28 checks OK; signo del next-step byte 0x80->-128, init resetea).
+Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+546 portadas, 404 con golden (+2).
+
+Anterior: u80 COMPLETADA - port getSortIndex @0x630d4
+(question.c): funcion nueva question_get_sort_index 1:1 (si flag
+@0x10673c (GOT 0x7934c) != 0, idx = tabla u16 @0x11cb62 (GOT
+0x79d6c, .bss)[idx]; return (s16)idx) + externs de los globals .bss
+en question.h + op combo gsi (gidx=/gflag=/gtab=) en main.c + 8
+casos en tests/combo_test.py (227 checks). Nota: add r3,pc (0x44xx)
+NO alinea el PC - slot real 0x7934c; con Align(PC,4) da un slot
+impar falso (0x7934a). Suite completa 0 FALLA; make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 402 con golden (+1).
+
+Anterior: u79 COMPLETADA - port getItemWeaponStyle @0x638c0
+(item.c): funcion nueva item_get_weapon_style 1:1 ((s8)id; si
+(u8)(s8)id > 9 -> -1; si no WEAPON_STYLE_TAB[id], tabla de 10 bytes
+@0x77a04 verificada con elfread: 0,0,0,0,1,1,1,2,2,3) + declaracion
+en item.h + op combo iws (iwsid=) en main.c + 9 casos en
+tests/combo_test.py (219 checks). Suite completa 0 FALLA; make all
++ make rayapp 0 warnings. Matriz: 546 portadas, 401 con golden (+1).
+
+Anterior: u78 COMPLETADA - golden itemCountPlusIdx @0x65144
+(inventory.c): la logica ya estaba porteada como static
+inven_find_stack_or_empty + inven_find_empty; HALLAZGO contra el
+binario: el DESVIO 1 documentado era un error de analisis (el
+fallback del asm @0x6516c pasa r0 = array base intacto - r0 no se
+toca en el bucle de 0x65144 - busca en el MISMO array y tope, no en
+.bss adyacente); comentario corregido y funcion publica
+inven_item_count_plus_idx (inventory.c/h) + op combo icpi (iinv=/
+irec=idx:hex/imax=/iid=) en main.c + 10 casos en tests/combo_test.py
+(210 checks; quirks: id negativo matchea iid -1, count s16 negativo
+<= 0x31 matchea). DESVIO 2 de putItemToInven verificado y vigente.
+Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+546 portadas, 400 con golden (+1).
+
+Anterior: u77 COMPLETADA - golden setUnitDirection @0x58de8
+(ELF; Ghidra 0x68de8): funcion trivial (strb u[0x97] = dir), ya
+porteada 1:1 en combat_set_unit_direction (combat.c). Op combo sud
+(sdir=) en main.c + 6 casos en tests/combo_test.py (200 checks;
+trunc a byte: 255, 256 -> 0, -1 -> 255). Suite completa 0 FALLA;
+make all + make rayapp 0 warnings. Matriz: 546 portadas, 399 con
+golden (+1).
+
+Anterior: u76 COMPLETADA - golden calcScaledSize @0x4fa5c
+(paperdoll.c): helper publico paperdoll_calc_scaled_size 1:1
+((int)(size * (1.0f + scale * 0.1f)), float32 paso a paso; asm ELF
+0x4fa5c..0x4fa86 verificado: floatsisf x2, mulsf3 con literal 0.1f
+@0x4fa88, addsf3 +1.0f inmediato 0xfe<<22, mulsf3, fixsfsi - el pdc
+de la fila estaba garraleteado) + op combo css (csize=/cscale=) en
+main.c + 14 casos en tests/combo_test.py (194 checks). HALLAZGO:
+la prediccion previa del quirk era incorrecta - css(10,3) = 13 (no
+12): 3*0.1f + 1.0f cae en empate exacto en f32 que rompe a par
+(1.30000007f). Quirks reales verificados contra el binario:
+css(45,4) = 63 (double 62) y css(10,-7) = 3 (double 2). Suite
+completa 0 FALLA; make all + make rayapp 0 warnings. Matriz: 546
+portadas, 398 con golden (+2: calcScaledSize y __fixsfsi @0x6f9c0).
+
+Anterior: u75 COMPLETADA - golden getUnitUseBuffIndex @0x66a54
+(combat.c): op combo ubidx en main.c (tabla skill_use_tbl via suk=
+comma-list de kinds, short @i*0x1a+4 de 0x62 filas de 0x1a; sin suk=
+la tabla queda NULL -> -1) + 7 casos en tests/combo_test.py (NULL,
+coincidencia unica, skill 0, kind repetido con skill entre medias,
+kind repetido con skill fuera -1 pese a matches acumulados, kind
+ausente, tabla completa 0x62). De paso, comentario caducado de
+decideRunByRandomRate en combat.c corregido (ELF 0x6bb80, una
+llamada; el codigo ya era 1:1). Suite completa 0 FALLA (combo_test
+180 checks); make all + make rayapp 0 warnings. Matriz: 546
+portadas, 396 con golden (+1).
+
+Anterior: u74 COMPLETADA - golden updateEnemyUnitCommon @0x64260
+(ELF 0x54260): op combo eupd en main.c (hooks stubs REWARD/PART/DEL/
+AACT/EVENT + boss_out + eurange=/eualen=/eumapid=/eumap=, imprime
+EUPD con 18 campos + BOSSOUT) + 29 casos en tests/combo_test.py que
+cubren toda la maquina de estados (0/1/2/3/4/5/0xa/0x2d, veneno,
+card, mapas tipo 6). De paso, 5 fixes de fidelidad verificados contra
+asm: (a) gate u[0xd8] del enemyai_update eliminado (el asm @0x54260
+no lo tiene y el caller updateEnemyParty @0x64710 tampoco); (b)
+veneno con signo: (signed char)u[0x2e] (asm @0x5428c lsls/asrs + ble)
+y DMG value = ese valor (asm @0x542b0 r3 = u[0x2e]); (c) DMG de la
+muerte (case 4) con value = 8 (asm @0x5469a r3 = 8); (d)
+decideRunByRandomRate @0x6bb80 ELF con UNA sola llamada getRandom
+(asm @0x6bb86), no dos - espejo eai_get_wall_direction corregido en
+conjunto; (e) unitstat_rng del driver a semantica decideRunByRandomRate.
+Suite completa 0 FALLA (combo_test 173 checks); make all + make
+rayapp 0 warnings. Matriz: 546 portadas, 395 con golden (+1).
+
+Anterior: u73 COMPLETADA - golden getArrayDataLength @0x55d30
+(paperdoll.c): helper publico paperdoll_array_data_length 1:1 (bytes
+hasta el primer 0xff con tope cap; devuelve cap sin terminador; quirk
+cap <= 0 del while inicial del asm: devuelve cap tal cual sin leer) +
+op combo gadl (gbuf=/gcap=) + espejo tests/gadl_test.py (9 casos).
+Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+546 portadas, 394 con golden (+1).
+
+Anterior: u72 COMPLETADA - golden resetCardEffect @0x576de
+(enemyai.c): wrapper publico enemyai_reset_card_effect + op combo rce
+(hook cli_eai_set_status silencioso -> unit_set_status st=0) + 5 casos
+en tests/combo_test.py (trigger 0x22 con status != 0/== 0/0xff, sin
+trigger con y sin 0xd5/0xd6 pre-cargados). Suite completa 0 FALLA;
+make all + make rayapp 0 warnings. Matriz: 546 portadas, 393 con
+golden (+1). Lote u70-u72 listo para REVISION (#147).
+
+Anterior: u71 COMPLETADA - golden readDataString @0x59c60
+(dialog.c): helper publico dialog_read_data_string 1:1 (buf + cursor
+explícito, NUL en dst[count]; con count < 0 el bucle no corre y el NUL
+va a dst[0] por el cast/shift del asm) + op combo rdstr (rcnt=/rbuf=/
+rpos=, dst sintetico 0xaa de 16 bytes) + espejo tests/rdstr_test.py
+(8 casos: count 0/positivo, quirk count negativo, cursor a mitad de
+buffer, bytes crudos 00/>0x7f). Suite completa 0 FALLA; make all +
+make rayapp 0 warnings. Matriz: 546 portadas, 392 con golden (+1).
+
+Anterior: u70 COMPLETADA - golden moveFieldUnitToTarget @0x6a2b4
+(enemyai.c): wrapper publico enemyai_move_field_unit_to_target + op mft
+en el driver combo (flag echase=) + 18 casos nuevos en tests/combo_test.py
+(135 checks OK). HALLAZGO de fidelidad corregido 1:1 contra el asm
+(LAB_0006a6c2): en el bucle slide de 8 intentos, el indice del DIRVEC es
+la dir ROTADA u[0x97] pero el test diagonal usa la paridad de la dir
+OBJETIVO (dir & 1, local_20 del asm) - el port usaba la paridad de
+u[0x97]. Casos: modos 0/1/2/3, clamp de paso, deltas negativos, rama
+wall (LAB_0006a83c) con echase 0/1 y elcg 1/2 (decideRun), slide con
+salida por rotate, slide que alinea (limpia b4/b5), bloqueo total de 8
+casillas, y caso especifico de la paridad (dirb=6 par con dir rotada 7
+impar -> paso completo 18, no 7/10). occ del espejo acepta listas.
+Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+546 portadas, 391 con golden (+1).
+
+Anterior: u69 COMPLETADA - golden de la maquina de arranque:
+setLoadType @0x32884 + updateLoad @0x32b90 via helper
+boot_golden_run_load en boot.c/h (boot_frame con reloj virtual, STATE por
+frame: playStatus/menuStatus/paso/total) + modo CLI bootrun <loadType>
+<frames> + espejo tests/bootload_test.py. DOS HALLAZGOS de fidelidad que
+el golden destapo y corregi 1:1 contra ASM (capstone, ELF 0x22b90):
+(1) updateLoad tiene DOS jumptables TBB (lt0 @0x22bba pasos 1..8 tabla
+04 10 36 3b 3e 7e 7b 51; lt3 @0x22c74 pasos 1..6 tabla 03 0e 17 1c 1f 22):
+la ruta lt3 faltaba entera en el port (paso 5 loadOpenImgs, paso 6
+setGamePlayStatus(1) + setGameStatusGameMenu(6) en orden INVERTIDO vs
+lt0); (2) setLoadType: lt1/lt2 NO pasan por pantalla de carga (total=7,
+setGamePlayStatus(2), sin setGamePlayStatus(3); handover real via
+world_setup en rayapp.c, fallo #10) - el port los mandaba a playStatus 3
+con total=0 (div/0). Casos: lt0 12 frames (transicion frame 8), lt3 12
+(transicion frame 6), lt1/lt2 8 (sin pantalla de carga). Suite completa
+0 FALLA; make all + make rayapp 0 warnings. Matriz: 546 portadas,
+390 con golden (+6).
+
+Anterior: u68 COMPLETADA - golden drawLoadStatus @0x32a00: helper
+publico boot_golden_load_status en boot.c/h (Boot sintetico en pila con
+paso/total + base_24 REAL del APK img/base/base_24.png 116x116, elem 24
+de loadBaseImg @0x70288) + modo CLI loadstatus <w> <h> <paso> <total>
+<out.ppm> (vuelca PPM + linea TEXT del tip) + espejo tests/
+loadstatus_test.py que replica el pipeline GRP 1:1 (FillBox clear,
+SetScale(10)=2.0 exacto, DrawImageEX align 3 con muestreo nearest
+convencion fijada en ambos lados, DrawBox 0x413a2f, FillBox modo 1 con
+fill_w = (s8)paso*0xb0/(s8)total trunc, caso (s8)200=-56 con fill_w
+negativo -> sin barra) y compara pixel a pixel con tolerancia <=1.
+8 casos (480x320 con paso 0/3/8, 8/6 sin clamp fill_w=234, s8 negativos
+en paso y total, y 320x240 / 240x160 para recorte del engranaje):
+maxdiff=0 en todos. Hallazgo del golden: fill_w no tiene clamp, puede
+sobrepassar 0xb0 (234 con paso 8 total 6). Makefile: boot.c + deps
+(grp.c, openimgs.c) y stubs de audio en main.c para el driver CLI.
+Matriz: 546 portadas, 384 con golden (+4: drawLoadStatus, loadBaseImg,
+GL_DrawImageEX, GRP_DrawBox).
+
+Anterior: u67 COMPLETADA - golden getMiniDirectionOld @0x70d20
+(paperdoll_mini_dir: op mdir en el driver combo con 18 casos, incluye
+wrap del u8 y negativos) y loadImageGameObject @0x55d4c (map_obj_anchor:
+nuevo modo CLI objanchor <oid> <img_h> + espejo tests/objanchor_test.py
+que lee tileInfo @ELF 0xbaaca del SO y replica obj_offset 1:1; 580
+casos = 145 oids x 4 img_h, exhaustivo). Nota: TILE de map.c es 18, no
+24. Matriz: 546 portadas, 380 con golden (+2).
+
+Anterior: u66 COMPLETADA - golden setEnemyUnitType @0x596f4 /
+setNpcUnitType @0x69724 / setOurUnitType @0x6975c + setUnitImageNumber
+@0x69290: ops setet=/setnt=/setot= en unitpool2 + linea IMG por unidad
+(id/arch + 10 trajes) y espejo resolve_parts_img en unitpool_test.py
+(charImageDefine/setPartyDefine/pairs leidos del SO, mismos ELF que
+npc_test: CID 0x7a00c, SPD 0x7b8f8, pairs 0x7c4ac-0x7cc75, rama monstruo
+mask 0x7bf con rec 0x14/0x16/0x18). 7 casos nuevos.
+
+Anterior: u65 COMPLETADA - golden deleteUnit @0x5911c /
+deleteGroupUnit @0x59088 via nuevo modo CLI unitpool2 (mismo setup que
+unitpool + ops del=/delg=/sp= con dump identico) y espejo run_case2 en
+unitpool_test.py (remove_unit_position, delete_unit, delete_group_unit
+replicados 1:1 del C: conteo signed char, lista u32 con base type*0xa0,
+shift compacto y liberacion de occ del tile). 8 casos nuevos (del hit/
+miss/tipo0/tipo2, delg id0/ninguno, sp+delg con spawn previo, del->delg).
+
+Anterior: u64 COMPLETADA - golden para los 4 helpers IA de enemyai
+que quedaron sin-golden en u62: getTargetDirection1 @0x70dd2,
+setNewTarget @0x6a870, getWallDirection @0x69a74 y setNewFreeMove
+@0x59370. Wrappers publicos enemyai_* en enemyai.c/h + ops de driver
+etd/esnt/ewall/efm en el harness combo (main.c) con flags
+edx=/edy=/emode=/ex=/ey=/edir=/epw=/eph=/elcg= (semilla del LCG
+skm48_get_random). Espejo en combo_test.py: EAI_DIRVEC, c_div (trunc C),
+eai_check_pos (occ 0x472c + flags 0xd + borde a6==1), eai_step_of_dir
+(diagonal *7/10), eai_set_new_target (modos 0/1/2 + idempotencia),
+eai_get_wall_direction (k=1..3, empate -> decide_run 0x32 con 2 llamadas
+rand(10000)), eai_set_new_free_move (limites con pixelW/H @0x5158/0x515a).
+24 casos nuevos (61-64): etd 8, esnt 7, ewall 4, efm 4. Hallazgos del
+espejo: el pool real inicia a2/a4=-1 via setMyStat (mystat.c:101), el
+dump DIR del CLI sale de u[0x97] y rand(4) solo produce dirs 0..3
+(dx<=0). Matriz: 546 portadas, 373 con golden (+4).
+
+Patrones de falsa PORTADA detectados: (1) hooks de zone.h con call-site en
+zone.c y wiring NULL documentado en rayapp.c (clearDropItem, freeObject,
+loadObject, loadFieldEnemy, setGameReadyStatus, setNewUnitAndItem);
+(2) hooks de save.h sin wiring (loadMyAnim/loadMyHead/loadMySword,
+resetSlotSumItemId - ojo: s->reset_slot_sum es resetSlotSum @0x284cc, otra
+funcion); (3) solo doc/comentario de convencion (createNewUnitImage,
+newGameUnit, resetMapBoard, checkAndCreate*, getCurrentWeaponType); (4)
+adaptaciones front-end con desviacion consciente en rayapp.c
+(drawSelectHero, selectHeroTouch, setAllUnitPosition, updateOurUnit,
+checkDialogHeadAndEmoticon); (5) sin cita ni implementacion
+(setAutoLootState, getCharSetType, checkAndCreateHead/Lefthand/SetAndAnim);
+(6) pendiente explicito (setItemLevel, item.c:99). Hallazgo colateral:
+discrepancia de direccion en checkAndCreateLefthand (fila 0x54410 vs cita
+@0x544b8 en paperdoll.c) - a revisar cuando se porte.
+
+Siguiente: golden para el resto de portadas reales sin golden de mi lane
+(paperdoll_mini_dir, map_obj_anchor, unitpool delete/settype ops,
+draw_load_status, freeDialogHeadImg/dlg_load_head).
+
+Bloqueos: ninguno. warKeyFire vive en rayapp.c (del COORD): el hueco
+queda anotado, no lo toco.
+
+Sesion: 2026-12-13, inicio 01:17 UTC, tope 08:47 UTC (protocolo v1:
+modo cierre 06:17, push obligatorio 08:37).
+
+Rama: agent/alfa.
+
+---
+u57 (en curso al ultimo push): attackEnemyInCircle @0x631bc y
+attackEnemyInRect @0x632e0 PORTADAs (port comun combat_attack_enemy_area:
+lista segun a6, detail 1/(s8)base[skill]+(s8)add[skill] con slots
+0x897ec/0x895ec, filtro u[0]<0x80 + status!=4, rect=closeUnitBetweenPoint,
+circulo=withinRange<=r^2, skill<0 -> normalHitUnit / >=0 -> skillHitUnit,
+siempre flyMeToTheMoon). hitWeaponAttack llama directo (hooks
+attack_enemy_in_rect/circle retirados del env; slots combo_hero_idx
+**(0x899a4) y combo_idx **(0x894a4) verificados: entry = (cidx*5+hero)*0x58
++ wcs correcto). Golden: ops aer/aec + flags ax/ay/aw/ah/afly/askill,
+7 casos (45-51), 51 en total. Suite 0 FALLA; matriz 357 con golden.
+Siguiente: u58 createAttackEffect @0x32fec (3 args: leader, cidx*5+hero,
+wcs; tablas slots 0x89444/0x89448/0x8944c -> rodata 0xc2cf4/0xc2826/0xc25be).
+
+---
+u58 (en curso al ultimo push): createAttackEffect @0x32fec PORTADA
+(combat_create_attack_effect: 0x29 entradas por fila row=cidx*5+hero,
+byte < 0 = terminador, byte == match=wcs -> efecto via hooks
+getEffectTotalFrame + createEffectObject; kind 2 -> 1, dir 4 -> 0,
+resto kind; tablas slots 0x89444/0x89448/0x8944c -> rodata
+0xc2cf4/0xc2826/0xc25be, cargadas REALES en espejo y CLI). hook
+create_attack_effect retirado del env: hitWeaponAttack llama directo
+(como el asm bl 0x22fec). Golden: op cae + flags crow=/cmatch= +
+caeA/caeB/caeC hex; 3 casos dedicados (52-54) + integracion en los
+hitweapon (CEO con tablas reales); 54 casos. Suite 0 FALLA.
+Siguiente: u59 = resetGrenade @0x5b9d8 + setCanUseSkillMap @0x5f3e0
+(zone; slots 0x799ac/0x79364/0x79318 y MAP_DATA 0x79508 + out 0x79afc).
+
+---
+u59 (completada): resetGrenade @0x4b9d8 y setCanUseSkillMap @0x4f3e0
+PORTADAs en zone.c. ASM verificado con capstone (slots recalcados con
+la base del add: 0x799ac->0x10feec, 0x79318->0x11181c = mismo slot de
+leader_ref, 0x79364->0x110f02, 0x79afc->0x11018c, 0x79508->0xbe2d6).
+zone_reset_grenade: A[0]=0, A[0x24]=0 (adds #5 + strb [r3,#0x1f]),
+setUnitStatus(*lider, 0, NULL) - status 0 no desreferencia env,
+verificado en unitstatus.c - y flag=0. zone_set_can_use_skill_map:
+excepciones 0x5c/0x2b/0x44/0x18/0x6e y (unsigned)(id-0xdd)<=6 -> 1;
+si no, record = MAP_DATA + id*0x24 con ldrsh +2/+4/+6 < 0 -> 0.
+Hooks reset_grenade/set_can_use_skill_map retirados del env (u57/u58:
+codigo de juego -> llamada directa); paso 7 de zone_step llama las
+funciones reales. Golden: driver zone_golden.c ops rg/scus + seeds
+gr0/gr24/gflag/cus/ust/uac + linea R del dump (gren0 gren24 gflag cus
+ust u16@0xac); espejo con reset_grenade/set_can_use_skill_map; 5
+casos nuevos (gren, gren_prev0, scus_exc, scus_rec0, scus_rec1),
+20 checks OK. Fix colateral: array md del driver era de 8 records y
+el caso paso78 usaba cur=9 (OOB latente sobre env.board) - agrandado
+a 256 records; el build del golden ahora linka unitstatus.c + rng.c.
+Suite 0 FALLA; matriz 579 portadas / 362 con golden.
+
+---
+u60 (completada): attackEnemyUsingSkill @0x67418 PORTADA en combat.c
+(combat_attack_enemy_using_skill, ~58 lineas con cita ASM 0x67418..0x67562).
+Reutiliza rd_s16, combat_is_hero_unit, combat_set_hit_new_pos,
+combat_search_close_target_inside_range, combat_skill_hit_unit,
+env->fly_to_the_moon y combat_attack_enemy_in_rect/circle. Campo nuevo
+CombatEnv.skill_tbl0x12 (slot 0x89bf8, R_ARM_RELATIVE sin addend -> NULL-able;
+skill.c u46 lo mapea a SKILL_DESC_TABLE @ELF 0xd9a66). Driver: op aeu que
+construye req[0x28] (skill/uidx/dir/px/py) + flags t12= (hex), auidx=, adir=.
+Espejo: SKILL_DESC real leida del ELF (0x40*0x12); hallazgo: con la tabla
+real u16@+0xe nunca es 0/1 (0xffff x112, 0x0101 x9, 0xff01 x4, 0x0100 x3 en
+128 filas) -> ramas modo 0/1 muertas con datos reales; el golden las ejercita
+con filas sinteticas + caso negativo con la fila real 1 (todo 0xff, mode
+0xffff: sin rama). 6 casos nuevos (55-60: aeu_single, aeu_single_vacio,
+aeu_rect, aeu_circle, aeu_circle_search, aeu_real_fila1 + aeu_mult0 +
+aeu_mult_dir2), 8 checks aeu. Sin callers directos (bl 0x57418 no existe en
+.text: puntero de funcion/despachador). Fix del golden: el espejo replicaba
+el quirk del asm (searchCloseTargetInsideRange devuelve units + charIdx*0x1e0,
+best = u[0]); los casos debian alinear charIdx con pool-idx (uw (1,0,1,1)),
+igual que los aer/aec. Debug colateral: combo_test.py usa el binario
+precompilado port/build/paperdoll (no recompila) - tras editar main.c hay que
+make all antes de correr el golden. Suite 0 FALLA; matriz 580 portadas /
+363 con golden. Mi carril Fase 0 sin FALTANTEs.
+
+---
+u61 (completada): Fase 0 auditoria sin-golden UNIDADES/PROGRESION (32
+filas) y PAPERDOLL/OBJETOS ESCENA (20 filas), criterio u55. Metodo: para
+cada fila sin golden se busco la implementacion real (definicion en .c con
+cita ASM de la funcion, no call-site bl ni hook en .h) y el estado real del
+wiring. Resultado: 30 falsas PORTADAs -> FALTANTE con evidencia en la
+columna refs. UNIDADES: 16 falsas (6 hooks de zone con wiring NULL en
+rayapp.c, loadMy* de save.h sin wiring, docs sin cuerpo, adaptaciones
+front-end con desviacion consciente, setItemLevel pendiente explicito,
+setAutoLootState/getCharSetType sin cita). PAPERDOLL: 14 falsas
+(checkAndCreate* solo doc, freeObject/loadObject hooks NULL,
+loadMy*/createParticleObject/getCharSetType sin cuerpo,
+checkDialogHeadAndEmoticon distribuido en rayapp). Confirmadas PORTADA
+real sin golden: UNIDADES 16 (unitpool_*, draw_load_status,
+paperdoll_state_block_full, get_target_direction1, is_portal_unit,
+move_field_unit_to_target, popup_reset_my_money, set_new_target,
+combat_set_unit_direction, enemyai_update; get/setLogoStatus modeladas
+como campo b->logo_status), PAPERDOLL 6 (freeDialogHeadImg,
+dlg_load_head/load_dialog_head, map_obj_anchor, skill_multi_object_count,
+skill_get_effect_object, skill_update_righthand_rotation_moving_pos).
+Matriz: 550 portadas (-30), 363 con golden, 187 sin golden. Discrepancia
+anotada: checkAndCreateLefthand fila 0x54410 vs cita @0x544b8. Suite
+dorada 0 FALLA (solo docs, sin cambio de codigo).
+
+---
+u62 (completada): Fase 0 auditoria sin-golden MAPA/MOVIMIENTO/NPC/CAMARA
+(11 filas, lane propia A6). 4 falsas PORTADAs -> FALTANTE:
+checkMoreFieldSpawn y clearMapTile (hooks zone.h con wiring NULL;
+clearMapTile tiene aproximacion en el loader rayapp.c con grids
+0x472b/0x472c), fieldKeyPressed (cita FORTUITA: @0x5f5b8 en
+strtable_data.h es el pool arsc EN, no la funcion) y getLargeDirection
+(sin cita; reward.h/levelup.h citan 0x60d9c Ghidra como
+getRewardFromTarget, otra funcion). 7 confirmadas PORTADA real sin
+golden: skill_divide_direction, paperdoll_mini_dir, get_wall_direction,
+set_new_free_move, skill_update_base_moving_pos,
+skill_update_straight_pause_moving_pos y drawDetailMiniMap2 (implementada
+dentro de minimap_draw_overlay fusionada con createDetailMiniMap @0x394e0,
+geometria y colores exactos del asm en minimap.c/h). Nota de rumbo:
+SAVE/LOAD (11) e ITEMS (9) son lane de BRAVO (REPARTO-SUBSISTEMAS.md): NO
+los audito yo; mi #135 lo decia mal. Matriz: 546 portadas, 363 con golden.
+Suite dorada 0 FALLA (solo docs).
+
+---
+u63 (completada): golden detectado para los 6 helpers de skill.c marcados
+sin-golden: ya tienen cobertura via los espejos de attack_test.py (u46/u47
+skmv: skm_base, skm_sp, skm_rh; ops geteo y skeff_multi/divide). Anadidos
+comentarios de cita de direccion ASM en esos 6 espejos
+(getMultiObjectCount @0x66a28, getDivideDirection @0x70e16,
+updateBaseMovingPos @0x66d80, updateStraightPauseMovingPos @0x66ddc,
+updateRighthandRotationMovingPos @0x66e34, getEffectObjectUsingIndex
+@0x66bcc). Matriz: 546 portadas, 369 con golden. attack_test verde.
+
+---
+u64 (completada): golden enemyai helpers (getTargetDirection1 @0x70dd2,
+setNewTarget @0x6a870, getWallDirection @0x69a74, setNewFreeMove @0x59370).
+Wrappers publicos enemyai_* en enemyai.c/h; ops etd/esnt/ewall/efm en el
+driver combo con flags edx/edy/emode/ex/ey/edir/epw/eph/elcg. Espejo en
+combo_test.py replicado 1:1 del C: dirvec 8 dirs (0=abajo antihorario),
+step diagonal *7/10 con trunc C, check_position_move_o (occ x*0x33+y+0x472c,
+flags +0xd, borde a6==1, kind u[0x12]!=6), set_new_target modos 0/1/2 con
+idempotencia, get_wall_direction k=1..3 con empate -> decideRunByRandomRate
+0x32 (2 llamadas rand(10000); seed 1 -> 6838/8526 -> +1, seed 2 ->
+3676/2817 -> -1), set_new_free_move con pixelW/H shorts @0x5158/0x515a y
+margen 0x12. 24 casos nuevos (etd 8, esnt 7, ewall 4, efm 4). Correcciones
+de fidelidad del espejo detectadas por el golden: (1) el pool real inicia
+a2/a4=-1 (setMyStat, mystat.c:101); (2) uw sobre el lider debe reflejar
+px/py en el estado del espejo (sync los machacaba); (3) el dump DIR del CLI
+lee u[0x97]; (4) rand(4) solo produce dirs 0..3 (dx<=0), caso de borde
+cambiado a borde inferior (dir 0, ty=558 >= 576-0x12). Suite dorada 0 FALLA
+(88 tests), make all + make rayapp 0 warnings. Matriz: 546 portadas,
+373 con golden (+4), 165 omitidas.
+
+---
+u65 (completada): golden deleteUnit @0x5911c / deleteGroupUnit @0x59088.
+Nuevo modo CLI unitpool2 <W> <H> <seed> <nPre> [ops]: mismo setup LCG que
+unitpool (muros/ocupantes/n_pre) + ops del=<type>:<idx>,
+delg=<type>:<monsterId> y sp=<evx>:<evy>:<id>:<count> (spawnMonster con
+max_enemy_spawn=0xff); dump identico al modo unitpool. Espejo run_case2
+en unitpool_test.py con remove_unit_position, delete_unit y
+delete_group_unit 1:1 del C: conteo (signed char), lista u32 con base
+type*0xa0, busqueda por u[0] (deleteUnit) o por *(short*)(u+2)
+(deleteGroupUnit), shift compacto de la lista y liberacion del occ del
+tile via removeUnitPosition @0x33598. 8 casos: del hit/miss (idx fuera),
+tipo 0 vacio, tipo 2 fuera de rango, delg id 0 (todas las pre),
+sp+delg (spawn 3x0x91 y borrado grupal dejando las pre id 0), delg sin
+matches, del->delg secuencial. unitpool golden: 2625 checks, 0 fallos.
+Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+546 portadas, 375 con golden (+2).
+
+---
+u66 (completada): golden setEnemyUnitType @0x596f4 / setNpcUnitType
+@0x69724 / setOurUnitType @0x6975c + setUnitImageNumber @0x69290. Ops
+setet=/setnt=/setot=<i>:<id> en el modo unitpool2 y linea IMG por unidad
+(id/arch + 10 trajes) en el dump. Espejo: resolve_parts_img en
+unitpool_test.py lee las tablas del SO (charImageDefine @0x7a00c stride
+22, setPartyDefine @0x7b8f8 stride 20, pairs por slot @0x7c4ac-0x7cc75
+con body u16 stride 4) y la rama monstruo (kind <= 10 y (1 << kind) &
+0x7bf -> parts[1]/[3]/[4] de CHAR_DATA 0x14/0x16/0x18 con signo), mismos
+ELF que el espejo de npc_test. Los set* escriben 96/97, id u16 @2, kind
+bajo @0x12, y npc/our ademas a6=2 / 0x90=1 y 82=0. 7 casos: setet ids
+0x8a/0x91, setet sobre unidad libre, setnt, setot, setet x2 + delg del id
+puesto, y mix setnt/setot/setet/sp. unitpool golden: 4016 checks,
+0 fallos. Suite completa 0 FALLA; make all + make rayapp 0 warnings.
+Matriz: 546 portadas, 378 con golden (+3), 165 omitidas.
+
+---
+u67 (completada): golden getMiniDirectionOld @0x70d20 y
+loadImageGameObject @0x55d4c.
+- paperdoll_mini_dir (paperdoll.c): op mdir en el driver combo (usa el
+  flag adir= existente); espejo mini_dir_old en combo_test.py (tabla
+  [1,2,2,2,3] @ELF 0x778f4 con d = (dir - 2) & 0xff y corte d < 5).
+  18 casos: dirs -2..10 (tabla completa + fuera de rango) y 254..258
+  (wrap del u8: 256 vuelve a tabla[0]).
+- map_obj_anchor (map.c): nuevo modo CLI objanchor <oid> <img_h> que
+  imprime ANCH ok oid ox oy; espejo tests/objanchor_test.py lee
+  tileInfo @ELF 0xbaaca (725 B, 5 B/id) del propio .so y replica
+  obj_offset 1:1 (fp con signo, rama 1..6 del switch con clamp adj >=
+  0, ox = (adj >> 1) * TILE + xoff, oy = yoff - img_h + TILE).
+  580 checks = 145 oids x 4 img_h (0/18/36/96), exhaustivo en el rango
+  valido de la tabla. Hallazgo: TILE de map.c es 18 (map.c:22), no 24;
+  el primer intento del espejo con 24 dio 480 fallos que el golden
+  destapo al vuelo. oids fuera de [0,144] leen memoria contigua del
+  binario host (no comparable con el SO): quedan fuera del golden.
+- Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+  546 portadas, 380 con golden (+2), 165 omitidas.
+
+## u68 (2026-12-13)
+
+- golden drawLoadStatus @0x32a00 (boot.c:258): helper publico
+  boot_golden_load_status en boot.c (Boot sintetico en pila con paso/
+  total + base_24 real del APK via image_load_png; draw_load_status trata
+  la imagen como opaca) + modo CLI loadstatus <w> <h> <paso> <total>
+  <out.ppm> en main.c (PPM + linea TEXT del tip) + espejo nuevo tests/
+  loadstatus_test.py (cita @0x32a00/drawLoadStatus para la matriz).
+- Espejo 1:1 del pipeline GRP: FillBox clear, SetScale(10) = 2.0 exacto
+  (10*0.1f redondea a 1.0f en float), DrawImageEX align 3 con muestreo
+  nearest u=clamp((i-x)*w/dw, 0, iw-1) (convencion fijada en ambos lados,
+  precedente scaled_test), DrawBox 0x413a2f, FillBox modo 1 0xcf680d con
+  fill_w = (signed char)paso * 0xb0 / (signed char)total (trunc hacia 0).
+- 8 casos: (3,8) tipico, (0,8) vacia, (8,8) llena, (8,6) paso>total sin
+  clamp (fill_w=234 > 0xb0), paso (s8)200=-56 y total (s8)200=-56
+  (fill_w negativo -> fill_rect_alpha no dibuja), 320x240 y 240x160
+  (recorte del engranaje). maxdiff=0 en los 8 (stb y PIL decodifican
+  base_24 identico); linea TEXT verificada (240,135,1,0xe7ad60 + tip).
+- Makefile: SRC del driver + boot.c/grp.c/openimgs.c (precedente shop.c
+  87842a8); stubs de audio_play_bgm/sfx en main.c (audio.c real depende
+  de raylib). make rayapp compila boot.c real: 0 warnings.
+- Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+  546 portadas, 384 con golden (+4: drawLoadStatus, loadBaseImg,
+  GL_DrawImageEX, GRP_DrawBox), 0 citas a revisar.
+
+## u69 (2026-12-13)
+
+- golden de la secuencia de carga del boot: helper boot_golden_run_load
+  en boot.c/h (set_load_type directo + boot_frame con reloj virtual 20fps,
+  audio NULL, dump STATE por frame) + modo CLI bootrun <loadType>
+  <frames> en main.c + espejo tests/bootload_test.py (cita setLoadType
+  @0x32884 y updateLoad @0x32b90).
+- Hallazgo 1 (destapado por lt3): updateLoad @0x32b90 tiene DOS jumptables
+  TBB segun getLoadType @0x22840: lt0 @ELF 0x22bba pasos 1..8 y lt3 @ELF
+  0x22c74 pasos 1..6. La ruta lt3 faltaba entera en el port: paso 5 ->
+  loadOpenImgs @0x70354, paso 6 @0x22cbc -> setGamePlayStatus(1) +
+  setGameStatusGameMenu(6) (orden invertido vs lt0 @0x22c5c que hace
+  menu(6) primero). Corregido 1:1 (capstone sobre ELF 0x22b90..0x22cc8,
+  tablas 04 10 36 3b 3e 7e 7b 51 / 03 0e 17 1c 1f 22).
+- Hallazgo 2 (destapado por lt1 con SIGFPE): setLoadType @0x32884 tiene 4
+  casos; lt1/lt2 NO pasan por pantalla de carga (total=7,
+  setGamePlayStatus(2), sin setGamePlayStatus(3); el handover real es
+  freeOpenImgs/initGamePlaying/etc -> en el port lo hace world_setup via
+  rayapp.c, puente provisional del fallo #10). El port los mandaba a
+  playStatus 3 con total=0 (div/0 en draw_load_status). Corregido.
+- Ademas: comentario de pasos lt0 re-verificado en ASM (p1
+  createTempBuffer @0x7e280 0x384 + @0x33510, p2 globals strh, p3
+  @0x5f0d4+@0x59acc, p4 loadBaseImg @0x70288, p5 bucle 40 items
+  @0x68c80/@0x56d64, p7 @0x636c8).
+- 4 casos: lt0 12 frames (transicion titulo en frame 8), lt3 12 frames
+  (transicion en frame 6), lt1/lt2 8 frames (sin pantalla de carga).
+  Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+  546 portadas, 390 con golden (+6: setLoadType, updateLoad,
+  loadOpenImgs, createTempBuffer, loadOption, initUnitAllBuffInfo entre
+  las que citan el espejo).
+
+## u70 (2026-12-13)
+
+- golden de moveFieldUnitToTarget @0x6a2b4 (enemyai.c): wrapper publico
+  enemyai_move_field_unit_to_target en enemyai.c/h + op mft en el driver
+  combo (flag echase=, imprime MFT px py dir b4 b5 b6 b7 del record del
+  lider) + 18 casos nuevos en tests/combo_test.py (cita @0x6a2b4).
+- Hallazgo de fidelidad (destapado al disenar los casos del slide): en el
+  bucle LAB_0006a6c2 el asm usa como indice del DIRVEC la dir ROTADA
+  u[0x97], pero el test diagonal (paso *7/10 vs paso completo) usa la
+  paridad de la dir OBJETIVO (local_20 & 1). El port testeaba la paridad
+  de u[0x97]. Corregido 1:1; caso mft_slide_paridad lo distingue (dirb=6
+  par con dir rotada 7 impar -> paso 18 completo, con el bug daria 12).
+- Espejo: 9 metodos nuevos en ComboEnv (eai_probe, eai_remove_unit_position,
+  eai_set_unit_map_obj_position solo cota superior 1:1 con unitpool.c:188,
+  eai_move_map_p, eai_clamp_step, eai_rotate, eai_wall_branch LAB_0006a83c,
+  eai_mft completo) + occ del extras-loop acepta listas (emite multiples
+  occ= al CLI) + sincronizacion dir/u[0x97] en el dispatch (el CLI escribe
+  dir= en leader[0x97] y luego aplican los u=).
+- 18 casos: m2 directo/clamp/corto/neg, m1 cerca/lejos, m0 (dir 0 y 4),
+  m3 (dx=dy=0), b4+echase0 (zero short b4/b5), slide con salida por
+  rotate (b4/b5 preservados), slide que alinea (limpia b4/b5), bloqueo
+  total 8 casillas (8 intentos rotan/desrotan, dir intacta), wall branch
+  echase 1 con elcg 1/2 (decideRun: rotate -1 / +1 con b6=1 / 0xff) y
+  echase 0 (return inmediato), m1 con recompute fallido -> slide.
+- Suite completa 0 FALLA (combo_test 135 checks OK); make all + make
+  rayapp 0 warnings. Matriz: 546 portadas, 391 con golden (+1:
+  moveFieldUnitToTarget), 0 citas a revisar.
+
+## u71 (2026-12-13)
+
+- golden de readDataString @0x59c60 (dialog.c): helper publico
+  dialog_read_data_string en dialog.c/h (buf + cursor *pos explicitos,
+  patron save_read_data_* de save.c) + op combo rdstr en main.c
+  (rcnt=, rbuf= hex, rpos=; dst sintetico de 16 bytes prefijado 0xaa,
+  imprime RDS <hex16> <pos>) + espejo tests/rdstr_test.py (cita
+  @0x59c60).
+- Semantica 1:1 del asm: bucle count lecturas buf[*pos] con avance de
+  cursor, NUL en dst[count]. Quirk verificado: con count < 0 el bucle
+  no corre y el indice del NUL es 0 (count & ((int)~count >> 31): el
+  cast (int) liga antes que el shift aritmetico -> ~count >= 0 cuando
+  count < 0). Casos cnt=-3 y cnt=-1 lo cubren (pos intacta).
+- 8 casos: count 5/0/12/13/4/1, count negativo -3/-1, cursor a mitad de
+  buffer (pos=3), bytes crudos 00 y >0x7f. Sin casos OOB (el original
+  no comprueba bordes; los casos respetan pos+count <= len).
+- Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+  546 portadas, 392 con golden (+1: readDataString), 0 citas a revisar.
+
+## u72 (2026-12-13)
+
+- golden de resetCardEffect @0x576de (enemyai.c): wrapper publico
+  enemyai_reset_card_effect en enemyai.c/h + op combo rce en main.c
+  (imprime RCE st0x96 ac0xac c9 d4 d5 d6short) + hook
+  cli_eai_set_status (delega en unit_set_status, sin linea STATUS) +
+  5 casos en tests/combo_test.py (cita @0x576de).
+- Semantica 1:1: trigger u[0xd4] == 0x22 -> setUnitStatus(u,0) (limpia
+  el short 0xac solo si 0x96 != 0; 0x96 = 0; st=0 retorna sin mas por
+  la rama status<6 y !=4) + u[0xc9] = 0; siempre u[0xd4]/u[0xd5] = 0xff
+  y short 0xd6 = 0xffff.
+- 5 casos: trigger con status 3/0/0xff (el 0xff cubre la comparacion
+  con signo), sin trigger 0x21 y 0x00 con 0xd5/0xd6 pre-cargados
+  (comprueba la sobreescritura incondicional).
+- Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+  546 portadas, 393 con golden (+1: resetCardEffect), 0 citas a revisar.
+
+## u73 (2026-12-13)
+
+- golden de getArrayDataLength @0x55d30 (paperdoll.c): helper publico
+  paperdoll_array_data_length en paperdoll.c/h (1:1) + op combo gadl
+  en main.c (gbuf= hex, gcap=) + espejo tests/gadl_test.py (cita
+  @0x55d30).
+- Semantica 1:1 del asm: indice del primer 0xff con tope cap; cap si no
+  hay terminador. Quirk verificado: con cap <= 0 la condicion del while
+  corta antes de leer y devuelve cap tal cual (caso cap=-5 -> -5).
+- 9 casos: terminador en 0/mitad/0xff inicial, sin terminador
+  (devuelve cap), cap 0, cap negativa, cap 0x42 (tope real del caller
+  de paperdoll_state_block_full). Sin casos OOB (los casos respetan
+  len >= cap cuando no hay terminador).
+- Suite completa 0 FALLA; make all + make rayapp 0 warnings. Matriz:
+  546 portadas, 394 con golden (+1: getArrayDataLength), 0 citas a
+  revisar.
+
+## u74 (2026-12-13)
+
+- golden de updateEnemyUnitCommon @0x64260 (Ghidra; ELF 0x54260):
+  op combo eupd en main.c + 29 casos en tests/combo_test.py (cita
+  @0x64260). El port ya tenia enemyai_update (enemyai.c:413, publica
+  en enemyai.h) sin ningun golden que la cubriera.
+- Driver: hooks stubs cli_eai_reward ("REWARD"), cli_eai_particle
+  ("PART"), cli_eai_delete_unit ("DEL"), cli_eai_attack_act ("AACT"),
+  cli_eai_anim_len (eualen=) y cli_eai_put_event ("EVENT"); args
+  eurange=/eualen=/eumapid=/eumap= (map_data records 0x24, tipo en
+  +0); boss_out propio (BOSSOUT). EUPD imprime st0x96 ac0xac hp0x1c
+  p2e0x2e a0 a2 dir px py b4 b6 c9 ca cc d0 d4 d5 ae.
+- 5 fixes de fidelidad (verificados con capstone contra
+  extracted/lib/armeabi/libGameNDKLIB.so):
+  (a) gate `if (!u[0xd8]) return;` ELIMINADO de enemyai_update: el asm
+      @0x54260 entra directo a la comparacion status!=4 y el caller
+      original updateEnemyParty @0x64710 tampoco comprueba 0xd8 (el
+      caller de rayapp.c ya filtra).
+  (b) veneno con signo: asm @0x5428c hace lsls/asrs sobre u[0x2e]
+      ((signed char)) y ble; la resta @0x5429c usa ese valor con signo
+      y el DMG @0x542b0 pasa r3 = u[0x2e] (port pasaba 0).
+  (c) DMG de muerte (case 4): asm @0x5469a r3 = 8 (port pasaba 0).
+  (d) decide_run a UNA llamada RNG: decideRunByRandomRate esta en ELF
+      0x6bb80 (Ghidra 0x7bb80; despensamblar en 0x7bb80 da basura); un
+      solo bl getRandom @0x6bb86 con DAT(10000) y el rate logic decide
+      con ese valor. Espejo eai_get_wall_direction corregido en
+      conjunto (ewall_* y mft_wall_* siguen verdes).
+  (e) unitstat_rng del driver (main.c) a semantica
+      decideRunByRandomRate (v = (lcg>>16) % 10000 y luego rate logic);
+      unico uso unitstat.c:73 rng(0x5a).
+- 29 casos eupd: gate 0xd8 (distingue el fix), veneno tick/muerte/neg,
+  card con y sin trigger 0x22, st3 target -1/muerto/lejos-mft/cerca-ae/
+  cerca-set2/ac 0x80/mapa 6, st1 bloqueado decide true/false (elcg 1/4)
+  y libre, st2 aact/no/len 0, st0 search hit/free move/mapa 6, st5
+  copia/set0/set2d, st4 boss/no-boss/a6 0/ac 5, st 0xa set0/no, st 0x2d
+  rotate/no.
+- Deuda anotada: la rama cash-dungeon del case 0 (matcheo de grupos/
+  0x112 en mapa tipo 6) sigue sin portar (comentario en el port).
+- Suite completa 0 FALLA (combo_test 173 checks); make all + make
+  rayapp 0 warnings. Matriz: 546 portadas, 395 con golden (+1:
+  updateEnemyUnitCommon), 165 omitidas, 0 citas a revisar.
+
+## u75 (2026-12-13)
+
+- golden de getUnitUseBuffIndex @0x66a54 (combat.c, ya portada como
+  combat_get_unit_use_buff_index sin golden): op combo ubidx en
+  main.c + 7 casos en tests/combo_test.py (cita @0x66a54).
+- Driver: arg suk=<k0>,<k1>,... llena los shorts @+4 de skill_use_tbl
+  (0x62 filas de 0x1a, resto a 0); sin suk= cenv.skill_use_tbl queda
+  NULL (rama -1). Args ukind=/usk=.
+- Semantica 1:1: loop i en [0,0x62); si rd_s16(tbl, i*0x1a+4) == kind,
+  i == skill retorna matches (count de coincidencias previas), si no
+  matches++; agotado el loop retorna -1 (los matches acumulados se
+  descartan si la fila skill nunca coincide).
+- Comentario caducado corregido en combat.c (decideRunByRandomRate
+  @0x6bb80 ELF, una llamada; el codigo ya era 1:1 desde su unidad).
+- 7 casos: NULL (sin tabla), coincidencia unica (4), skill 0, kind
+  repetido con skill 2 (1 match previo), kind repetido con skill 8
+  (-1 pese a 3 matches), kind ausente, tabla completa 98 filas
+  (skill 0x61 -> 0x61).
+- Suite completa 0 FALLA (combo_test 180 checks); make all + make
+  rayapp 0 warnings. Matriz: 546 portadas, 396 con golden (+1:
+  getUnitUseBuffIndex), 165 omitidas, 0 citas a revisar.

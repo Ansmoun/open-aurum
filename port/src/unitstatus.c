@@ -56,6 +56,24 @@ void unitstatus_set(unsigned char *u, int status, const UnitStatusEnv *env)
     }
 }
 
+/* setBaseWeaponEffect @0x47712 (Ghidra 0x57712): u[0xd4] = effect
+ * (0x47714-1a); si effect == 0x22 (0x4771c-1e): u[0xc9] = 0
+ * (0x47720-24), setUnitStatus(u, 0x2d) (bl 0x58df0) @0x47728 y
+ * u[0xd5] = 0x1e (0x4772c-30). Llamadores: normalHitUnit @0x523d8 y
+ * setBladeSkillEffect @0x58592 (scan BL del .text). */
+void unitstatus_set_base_weapon_effect(unsigned char *u, int effect,
+                                       const UnitStatusEnv *env)
+{
+    if (!u)
+        return;
+    u[0xd4] = (unsigned char)effect;
+    if (effect != 0x22)
+        return;
+    u[0xc9] = 0;
+    unitstatus_set(u, 0x2d, env);
+    u[0xd5] = 0x1e;
+}
+
 /* setSimpleInfo @0x4bf24 */
 void info_set_simple_info(char *buf, const char *msg)
 {

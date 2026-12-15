@@ -7,6 +7,7 @@
  */
 #include <stddef.h>
 #include "zone.h"
+#include "unitstatus.h"
 
 /* cOtP @0x60d04: v*18+9 (ldr r1,=0x12; muls; adds #9). */
 int zone_cotp(int v)
@@ -196,8 +197,7 @@ void zone_step(ZoneEnv *z)
         *z->cur = *z->next;               /* ldrh/strh @0x5583a..40 */
         {
             int cur = (int)(short)*z->cur;
-            if (z->hooks.set_can_use_skill_map) /* bl 0x4f3e0 @0x55846 */
-                z->hooks.set_can_use_skill_map(z, cur);
+            zone_set_can_use_skill_map(z, cur); /* bl 0x4f3e0 @0x55846 */
             if (cur == 0 && z->hooks.on_cur_zero) /* cmp r3,#0; bl 0x65f80 @0x55852 */
                 z->hooks.on_cur_zero(z);
             if (md_s16(z, cur, 0x16) == 5) { /* ldrsh +0x16; cmp #5 @0x5586a */
@@ -230,8 +230,7 @@ void zone_step(ZoneEnv *z)
         *z->b_106731 = 0xff;              /* strb 0xff @0x558da */
         *z->w_11c41c = 1;                 /* str r7(1) @0x558e2 */
         *z->b_10fddc = 0;                 /* strb r2(0) @0x558e8 */
-        if (z->hooks.reset_grenade)       /* bl 0x4b9d8 @0x558ea */
-            z->hooks.reset_grenade(z);
+        zone_reset_grenade(z);            /* bl 0x4b9d8 @0x558ea */
         if (z->hooks.check_more_field_spawn) /* bl 0x55204 @0x558ee */
             z->hooks.check_more_field_spawn(z);
         if (z->hooks.case7_party)         /* loop 0x558ea..0x55978 */
@@ -368,4 +367,33 @@ void zone_warp_gate(ZoneEnv *z)
     if (z->hooks.set_game_play_status)    /* movs r0,#2; bl 0x22850 @0x26b0e..18 */
         z->hooks.set_game_play_status(z, 2);
     zone_set_game_status(z, 0);           /* adds r0,r4(0); bl 0x4a8c4 @0x26b1c */
+}
+
+/* resetGrenade @0x4b9d8. */
+void zone_reset_grenade(ZoneEnv *z)
+{
+    unsigned char *a = z->grenade_arr;    /* *(0x799ac) @0x4b9dc..e2 */
+    if (a) {
+        a[0] = 0;                         /* strb r4(0),[r3] @0x4b9e4 */
+        a[0x24] = 0;                      /* adds r3,#5; strb [r3,#0x1f] @0x4b9e6..e8 */
+    }
+    if (z->leader_ref && *z->leader_ref)  /* ldr r3,[slot]; ldr r0,[r3] @0x4b9ee..f0 */
+        unitstatus_set((unsigned char *)*z->leader_ref, 0, NULL); /* bl 0x58df0 @0x4b9f2 */
+    if (z->grenade_flag)                  /* *(0x79364) @0x4b9f6..fa */
+        *z->grenade_flag = 0;             /* strb r4(0),[r3] @0x4b9fc */
+}
+
+/* setCanUseSkillMap @0x4f3e0. */
+void zone_set_can_use_skill_map(ZoneEnv *z, int map_id)
+{
+    unsigned char v = 1;                  /* movs r2,#1 @0x4f430 */
+    if (map_id != 0x5c && map_id != 0x2b && map_id != 0x44 && /* 0x4f3e6..f8 */
+        map_id != 0x18 && map_id != 0x6e &&
+        (map_id < 0x6e || (unsigned int)(map_id - 0xdd) > 6)) { /* 0x4f3fa..06 */
+        if (md_s16(z, map_id, 2) < 0 && md_s16(z, map_id, 4) < 0 && /* ldrsh @0x4f414..2c */
+            md_s16(z, map_id, 6) < 0)
+            v = 0;                        /* movs r2,#0 @0x4f42c */
+    }
+    if (z->can_use_skill)                 /* *(0x79afc) @0x4f3e0..e4 */
+        *z->can_use_skill = v;            /* strb r2,[r3] @0x4f432 */
 }

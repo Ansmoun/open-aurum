@@ -7,6 +7,7 @@
 #include "combat.h"
 #include "skill.h"
 #include "move.h"
+#include "blade.h"
 
 #include <stddef.h>
 
@@ -45,6 +46,23 @@ static void combat_set_status(const CombatEnv *env, unsigned char *u, int st)
         env->set_status(env->status_ud, u, st);
 }
 
+/* setBaseWeaponEffect @0x57712 (ELF 0x47712; port fuerte en
+ * unitstatus.c): u[0xd4] = effect; si effect == 0x22: u[0xc9] = 0,
+ * setUnitStatus(u, 0x2d) (bl 0x68df0, via el hook set_status como el
+ * resto de combat.c) y u[0xd5] = 0x1e. */
+static void combat_set_base_weapon_effect(const CombatEnv *env,
+                                          unsigned char *u, int effect)
+{
+    if (!u)
+        return;
+    u[0xd4] = (unsigned char)effect;
+    if (effect != 0x22)
+        return;
+    u[0xc9] = 0;
+    combat_set_status(env, u, 0x2d);
+    u[0xd5] = 0x1e;
+}
+
 /* elementDamage @0x575e0. */
 int combat_element_damage(int e1, int e2, int e3, int e4,
                           short r1, short r2, short r3, short r4)
@@ -66,6 +84,149 @@ int combat_element_damage(int e1, int e2, int e3, int e4,
 int combat_within_range(int x1, int y1, int x2, int y2)
 {
     return (x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2);
+}
+
+/* hitElementDamage @0x57664 (ELF 0x47664): dano elemental x3 segun el
+ * elemento ((s8) 5o arg; jump table via __gnu_thumb1_case_uqi):
+ * 1 -> a*3, 2 -> c*3, 3 -> b*3, 4 -> d*3, resto 0. */
+int combat_hit_element_damage(int a, int b, int c, int d, int elem)
+{
+    switch ((signed char)elem) {
+    case 1:
+        return a * 3;
+    case 2:
+        return c * 3;
+    case 3:
+        return b * 3;
+    case 4:
+        return d * 3;
+    default:
+        return 0;
+    }
+}
+
+/* setWeaponEffectDataIndex @0x76d50 (ELF 0x66d50) /
+ * getWeaponEffectDataIndex @0x76d60 (ELF 0x66d60): par str/ldr del
+ * int de indice de efecto de arma (global 0x7f694 via *(GOT 0x79da4)). */
+void combat_set_weapon_effect_data_index(unsigned int *slot, int v)
+{
+    if (slot)
+        *slot = (unsigned int)v;
+}
+
+int combat_get_weapon_effect_data_index(const unsigned int *slot)
+{
+    return slot ? (int)*slot : 0;
+}
+
+/* setWeaponDamageEffect @0x58d38 (ELF 0x48d38): elige el efecto de
+ * particula del golpe de arma. param_3 (kind) = 0 usa los stats i32 del
+ * record hero (0x58/0x54/0x5c/0x60), resto los de 0x48/0x44/0x4c/0x50;
+ * param_4 (elem) = 0 auto-detecta el stat dominante (a<1 -> 0, luego
+ * mayor de b/c/d escalados -> 3/4/1/2). Cada stat se escala con su
+ * resistencia s16 del record fx (0x66/0x64/0x68/0x6a, divisor -300 =
+ * DAT_00058fa0). El id de efecto sale de wtype_tbl (u16; idx 0x9f si
+ * kind != 0, 0xd4 si kind == 0; *(GOT 0x795c0) -> 0x11e872, .bss
+ * runtime) y el bit de grupo de effbit_tbl[eff*9] (ldrb u8; *(GOT
+ * 0x792e0) -> 0xeeaf0, datos ELF): bit 7/8 = grupo y exacto (tipos 9,
+ * 0xd/0x13/0xc/0x12), bits 4-6 = setShake(4,4) + y-0xf (8,
+ * 0xd/0x11/0xc/0x10), bits 0-3 = y-0xf (7, 0xd/0xf/0xc/0xe), sin bit =
+ * return. createParticleObject(x, y, 1, type, 0). */
+void combat_set_weapon_damage_effect(const CombatEnv *env,
+                                     const unsigned char *stats,
+                                     const unsigned char *fx,
+                                     const unsigned short *wtype_tbl,
+                                     const unsigned char *effbit_tbl,
+                                     int kind, int elem)
+{
+    const int DIV = -300;   /* DAT_00058fa0 = 0xfffffed4 */
+    int eff, a, b, c, d, x, y, type;
+    unsigned int bit, mask;
+
+    if (!stats || !fx || !wtype_tbl || !effbit_tbl)
+        return;
+    eff = (int)(short)wtype_tbl[(kind == 0) ? 0xd4 : 0x9f];
+    if (eff < 0)
+        return;
+    if (elem == 0) {
+        int b0 = (kind == 0) ? 0x58 : 0x48;
+        int b1 = (kind == 0) ? 0x54 : 0x44;
+        int b2 = (kind == 0) ? 0x5c : 0x4c;
+        int b3 = (kind == 0) ? 0x60 : 0x50;
+
+        a = rd_s32(stats, b0);
+        a += a * rd_s16(fx, 0x66) / DIV;
+        b = rd_s32(stats, b1);
+        b += b * rd_s16(fx, 0x64) / DIV;
+        c = rd_s32(stats, b2);
+        c += c * rd_s16(fx, 0x68) / DIV;
+        d = rd_s32(stats, b3);
+        d += d * rd_s16(fx, 0x6a) / DIV;
+        if (a < 1) {
+            a = 0;
+            elem = 0;
+        } else {
+            elem = 3;
+        }
+        if (a < b) {
+            elem = 4;
+            a = b;
+        }
+        if (a < c) {
+            elem = 1;
+            a = c;
+        }
+        if (a < d)
+            elem = 2;
+    }
+    bit = effbit_tbl[eff * 9];
+    if (bit > 8)
+        return;
+    mask = 1u << (int)(signed char)bit;
+    x = rd_s16(fx, 0x92);
+    y = rd_s16(fx, 0x94);
+    if (mask & 0x180) {
+        if ((unsigned)(elem - 1) > 3)
+            type = 9;
+        else if (elem == 1)
+            type = 0xd;
+        else if (elem == 2)
+            type = 0x13;
+        else if (elem == 3)
+            type = 0xc;
+        else
+            type = 0x12;
+    } else if (mask & 0x70) {
+        if (env->set_shake)
+            env->set_shake(env->ud, 4, 4);
+        y -= 0xf;
+        if ((unsigned)(elem - 1) > 3)
+            type = 8;
+        else if (elem == 1)
+            type = 0xd;
+        else if (elem == 2)
+            type = 0x11;
+        else if (elem == 3)
+            type = 0xc;
+        else
+            type = 0x10;
+    } else if (mask & 0xf) {
+        y -= 0xf;
+        if ((unsigned)(elem - 1) > 3)
+            type = 7;
+        else if (elem == 1)
+            type = 0xd;
+        else if (elem == 2)
+            type = 0xf;
+        else if (elem == 3)
+            type = 0xc;
+        else
+            type = 0xe;
+    } else {
+        return;
+    }
+    if (env->particle)
+        env->particle(env->ud, x, y, 1, type, 0);
 }
 
 /* closeUnitBetweenPoint @0x57cfc (replica literal). */
@@ -188,7 +349,8 @@ int combat_get_unit_affected_buff_index(const CombatEnv *env, int skill)
     return -1;
 }
 
-/* decideRunByRandomRate @0x7bb80 (consume rand_less(10000) siempre). */
+/* decideRunByRandomRate @0x6bb80 (ELF): UNA llamada getRandom(10000) y el
+ * rate logic decide con ese valor (asm @0x6bb86). */
 int combat_decide_run_by_random_rate(const CombatEnv *env, int n)
 {
     int v = env->rand_less ? env->rand_less(10000) : 0;
@@ -252,6 +414,44 @@ unsigned char *combat_search_close_target_inside_range(
         }
     } else {
         return NULL;
+    }
+    if (best < 0)
+        return NULL;
+    return units + (size_t)best * 0x1e0;
+}
+
+/* searchCloseTarget @0x5bb3c: devuelve la unidad del pool con menor
+ * closeUnitDistance al origen; NULL si no hay candidata (init 0xf4240). */
+unsigned char *combat_search_close_target(const CombatEnv *env,
+                                          const unsigned char *origin)
+{
+    unsigned char *units = env->pool->units;
+    const unsigned char *counts = env->pool->unit_counts;
+    /* type 1 -> lista de NUESTROS (base, counts[0]); resto -> enemigos
+     * (+0xa0, counts[1]). Entradas de 4 B con el pool-idx (divergencia
+     * host 64-bit, ver unitpool.c). */
+    const unsigned char *list;
+    int n;
+    if (rd_s16(origin, 0xa6) == 1) {
+        list = env->pool->unit_index;
+        n = (signed char)counts[0];
+    } else {
+        list = env->pool->unit_index + 0xa0;
+        n = (signed char)counts[1];
+    }
+
+    int best = -1;
+    int best_d = COMBAT_INIT_RANGE2;
+    for (int i = 0; i < n; i++) {
+        unsigned int pidx = *(const unsigned int *)(list + (size_t)i * 4);
+        const unsigned char *u = units + (size_t)pidx * 0x1e0;
+        if ((signed char)u[0] == -1 || u[0x96] == 4)
+            continue;
+        int d = combat_close_unit_between(origin, u);
+        if (d < best_d) {
+            best = (signed char)u[0];
+            best_d = d;
+        }
     }
     if (best < 0)
         return NULL;
@@ -565,8 +765,9 @@ int combat_normal_hit_unit(CombatEnv *env, unsigned char *attacker,
         if (unitpool_get_enemy_type(target) == 0) {
             if (!combat_decide_run_by_random_rate(env, 0)) {
                 combat_set_status(env, target, 5);
+            } else {
+                combat_set_base_weapon_effect(env, target, 0x22);
             }
-            /* else: setBaseWeaponEffect(target, 0x22) — deuda M2b */
         }
         /* arma tipo 6 -> searchAndSetEnemyTarget: deuda M2b (tablas NULL) */
     }
@@ -892,6 +1093,170 @@ void combat_update_combo(CombatEnv *env)
     }
 }
 
+/* attackEnemyInCircle @0x631bc / attackEnemyInRect @0x632e0 (port comun).
+ * Lista contraria segun a6 (1 -> base/counts[0], detail 1; resto ->
+ * +0xa0/counts[1], detail = (s8)base[skill] + (s8)add[skill] con
+ * skill >= 0, neutro a 0 con tablas NULL). Filtro de walk: u[0] < 0x80
+ * y status != 4. shape 0 = rect (closeUnitBetweenPoint != 0), shape 1 =
+ * circulo (withinRange <= radio^2). skill < 0 -> normalHitUnit;
+ * skill >= 0 -> skillHitUnit; siempre flyMeToTheMoon(att, tgt, fly). */
+static void combat_attack_enemy_area(CombatEnv *env,
+                                     const struct BladeEnv *benv,
+                                     unsigned char *attacker, int x, int y,
+                                     int a, int b, int fly, int skill,
+                                     int shape)
+{
+    unsigned char *units = env->pool->units;
+    const unsigned char *counts = env->pool->unit_counts;
+    const unsigned char *list;
+    int n, detail;
+
+    if (rd_s16(attacker, 0xa6) == 1) {
+        list = env->pool->unit_index;
+        n = (signed char)counts[0];
+        detail = 1;
+    } else {
+        list = env->pool->unit_index + 0xa0;
+        n = (signed char)counts[1];
+        detail = 0;
+        if (skill >= 0)
+            detail = (env->enemy_skill_detail_base
+                          ? (int)env->enemy_skill_detail_base[skill]
+                          : 0) +
+                     (env->enemy_skill_detail_add
+                          ? (int)env->enemy_skill_detail_add[skill]
+                          : 0);
+    }
+    for (int i = 0; i < n; i++) {
+        unsigned int pidx = *(const unsigned int *)(list + (size_t)i * 4);
+        unsigned char *t = units + (size_t)pidx * 0x1e0;
+        if (t[0] >= 0x80 || t[0x96] == 4)
+            continue;
+        if (shape ? (combat_within_range(x, y, rd_s16(t, 0x92),
+                                         rd_s16(t, 0x94)) > a * a)
+                  : !combat_close_unit_between_point(x, y, a, b,
+                                                     rd_s16(t, 0x92),
+                                                     rd_s16(t, 0x94)))
+            continue;
+        if (skill >= 0)
+            combat_skill_hit_unit(env, benv, attacker, skill, detail, t);
+        else
+            combat_normal_hit_unit(env, attacker, t);
+        if (env->fly_to_the_moon)
+            env->fly_to_the_moon(env->ud, attacker, t, fly);
+    }
+}
+
+/* createAttackEffect @0x32fec. */
+void combat_create_attack_effect(CombatEnv *env, unsigned char *u,
+                                 int row, int match)
+{
+    int dir = (int)(signed char)u[0x97];
+
+    for (int i = 0; i < 0x29; i++) {
+        int v = env->attack_effect_tbl
+                    ? (int)(signed char)env->attack_effect_tbl[(size_t)row *
+                                                               0x29 + i]
+                    : 0;
+        if (v < 0)
+            return;
+        if (v != match)
+            continue;
+        int eid = env->attack_effect_id_tbl
+                      ? (int)(signed short)*(const unsigned short *)(
+                            env->attack_effect_id_tbl + (size_t)row * 0x52 +
+                            i * 2)
+                      : 0;
+        int kind = env->attack_effect_kind_tbl
+                       ? (int)(signed char)env->attack_effect_kind_tbl[
+                             (size_t)row * 0x29 + i]
+                       : 0;
+        int k2 = (kind == 2) ? 1 : ((dir == 4) ? 0 : kind);
+        int frames = env->effect_total_frame
+                         ? env->effect_total_frame(env->ud, eid)
+                         : 0;
+        if (env->create_effect_object)
+            env->create_effect_object(env->ud, (int)rd_s16(u, 0x92),
+                                      (int)rd_s16(u, 0x94), k2, dir, eid,
+                                      frames);
+    }
+}
+
+/* attackEnemyInRect @0x632e0. */
+void combat_attack_enemy_in_rect(CombatEnv *env, const struct BladeEnv *benv,
+                                 unsigned char *attacker, int x, int y,
+                                 int w, int h, int fly, int skill)
+{
+    combat_attack_enemy_area(env, benv, attacker, x, y, w, h, fly, skill, 0);
+}
+
+/* attackEnemyInCircle @0x631bc. */
+void combat_attack_enemy_in_circle(CombatEnv *env, const struct BladeEnv *benv,
+                                   unsigned char *attacker, int x, int y,
+                                   int radius, int fly, int skill)
+{
+    combat_attack_enemy_area(env, benv, attacker, x, y, radius, 0, fly,
+                             skill, 1);
+}
+
+/* attackEnemyUsingSkill @0x67418 (asm 0x67418..0x67562). */
+void combat_attack_enemy_using_skill(CombatEnv *env,
+                                     const struct BladeEnv *benv,
+                                     const unsigned char *req)
+{
+    int skill = *(const int *)(req + 4);            /* ldr r6,[r0,#4] @0x6741e */
+    unsigned char *units = env->pool->units;        /* *(0x8935c) @0x6742c */
+    unsigned char dir = req[0xc];                   /* ldrb @0x6742a */
+    unsigned char *attacker = units +               /* idx*0x1e0 @0x67420..36 */
+                             (size_t)*(const int *)(req + 8) * 0x1e0;
+    const unsigned char *rec = env->skill_tbl0x12 + /* *(0x89bf8)+s*0x12 @0x67438..3e */
+                               (env->skill_tbl0x12 ? (size_t)skill * 0x12 : 0);
+    int mult = env->skill_tbl0x12 ? rd_s16(rec, 6) : 0;   /* ldrsh +6 @0x67442 */
+    int shape = env->skill_tbl0x12 ? (int)rec[8] : 0;     /* ldrb +8 @0x67446 */
+    int w = env->skill_tbl0x12 ? rd_s16(rec, 0xa) : 0;    /* ldrsh +0xa @0x6744c */
+    int h = env->skill_tbl0x12 ? rd_s16(rec, 0xc) : 0;    /* ldrsh +0xc @0x67452 */
+    int mode = env->skill_tbl0x12 ? rd_s16(rec, 0xe) : 0; /* ldrh +0xe @0x67456 */
+    int fly = env->skill_tbl0x12 ? rd_s16(rec, 0x10) : 0; /* ldrsh +0x10 @0x6745c */
+    int detail = 1;                                 /* movs r1,#1 @0x6746c */
+    int x = *(const int *)(req + 0x20);             /* ldr r3,[r4,#0x20] @0x6748a */
+    int y = *(const int *)(req + 0x24);             /* ldr r3,[r4,#0x24] @0x674a6 */
+
+    if (combat_is_hero_unit(env, attacker)) {       /* bl 0x58d48 @0x67468 */
+        detail = (unsigned char)(                   /* lsls 24/lsrs 24 @0x67480..84 */
+            (env->enemy_skill_detail_base
+                 ? (unsigned char)env->enemy_skill_detail_base[skill]
+                 : 0) +
+            (env->enemy_skill_detail_add
+                 ? (unsigned char)env->enemy_skill_detail_add[skill]
+                 : 0));
+    }
+    if (mult != 0 && env->dir_tbl) {                /* cmp r2,#0 @0x6748c/0x674a8 */
+        const signed char *dt = (const signed char *)env->dir_tbl;
+        x += mult * (int)dt[(int)(signed char)(dir * 2)];       /* @0x67496..9a */
+        y += mult * (int)dt[(int)(signed char)(dir * 2) + 1];   /* ldrb+1 @0x674b8 */
+    }
+    if (shape == 0)                                 /* cmp r2,#0 @0x674c8 */
+        combat_set_hit_new_pos(&x, &y, &w, &h,      /* bl 0x573e8 @0x674dc */
+                               (int)(signed char)dir);
+    if (mode == 0) {                                /* lsls 16/asrs 16 @0x674e2 */
+        unsigned char *found = combat_search_close_target_inside_range(
+            env, attacker, x, y, w, h, (int)(signed char)shape); /* bl 0x4bbe8 @0x67502 */
+        if (found) {                                /* subs r4,r0,#0 @0x67506 */
+            combat_skill_hit_unit(env, benv, attacker, skill, /* bl 0x52818 @0x67516 */
+                                  (int)(signed char)detail, found);
+            if (env->fly_to_the_moon)               /* bl 0x4778c @0x67520 */
+                env->fly_to_the_moon(env->ud, attacker, found, fly);
+        }
+    } else if (mode == 1) {                         /* cmp r3,#1 @0x674e8 */
+        if (shape == 0)                             /* bl 0x532e0 @0x67548 */
+            combat_attack_enemy_in_rect(env, benv, attacker, x, y, w, h,
+                                        fly, skill);
+        else if (shape == 1)                        /* bl 0x531bc @0x6755c */
+            combat_attack_enemy_in_circle(env, benv, attacker, x, y, w,
+                                          fly, skill);
+    }
+}
+
 /* hitWeaponAttack @0x6340c (asm 0x6340c..0x63682). Jumptables:
  * @0x634c0 (accion 2, index (u8)hero = [2,4,ret,4,4] -> setShake(2,2)
  * hero 0 / (4,4) hero 1/3/4 / return hero 2), @0x6364e (SFX index hero =
@@ -914,8 +1279,8 @@ void combat_hit_weapon_attack(CombatEnv *env)
     int entry = (cidx * 5 + hero) * 0x58 + env->weapon_combo_short;
     if (entry < 0)
         return;
-    if (env->create_attack_effect)
-        env->create_attack_effect(env->ud, leader, cidx * 5 + hero);
+    combat_create_attack_effect(env, leader, cidx * 5 + hero,
+                                env->weapon_combo_short);
     env->stat_pair_mode = 0;
     int action = (int)(signed char)env->combo_hit_tbl[entry];
     if (action < 0)
@@ -992,15 +1357,12 @@ void combat_hit_weapon_attack(CombatEnv *env)
                 env->fly_to_the_moon(env->ud, leader, found, fly);
         }
     } else if (mode2 == 1) {
-        if (shape == 0) {
-            if (env->attack_enemy_in_rect)
-                env->attack_enemy_in_rect(env->ud, leader, x, y, bw, bh,
+        if (shape == 0)
+            combat_attack_enemy_in_rect(env, NULL, leader, x, y, bw, bh,
+                                        fly, -1);
+        else if (shape == 1)
+            combat_attack_enemy_in_circle(env, NULL, leader, x, y, bw,
                                           fly, -1);
-        } else if (shape == 1) {
-            if (env->attack_enemy_in_circle)
-                env->attack_enemy_in_circle(env->ud, leader, x, y, bw,
-                                            fly, -1);
-        }
     }
     if (hero < 0 || hero > 4)
         return;
@@ -1069,4 +1431,429 @@ void combat_action_attack_common_act(CombatEnv *env, unsigned char *u)
     *(unsigned short *)(u + 0xae) = (unsigned short)w10;
     if (u[0x96] != 4)
         combat_set_status(env, u, 0);
+}
+
+/* --- skillHitUnit @0x62818 (ELF 0x52818) --- */
+
+/* Nivel de buff: 1 por defecto; con flag de heroe (o bloque 0x52 sobre
+ * objetivo heroe) = (s8)my[kind] + (s8)add[kind] (ldrsb @0x529e6 / ldrb +
+ * sxtb @0x529ee; GOT 0x795ec -> 0x11c37f y 0x797ec -> 0x11c31d). Tablas
+ * NULL = estado .bss a 0 (nivel 0). */
+static int skill_buff_lvl(const BladeEnv *benv, int kind, int use_lvl)
+{
+    if (!use_lvl)
+        return 1;
+    if (!benv->my_skill_lvl_tbl || !benv->add_skill_lvl_tbl)
+        return 0;
+    return (int)(signed char)benv->my_skill_lvl_tbl[kind] +
+           (int)(signed char)benv->add_skill_lvl_tbl[kind];
+}
+
+/* getfluctuantNumber @0x6bbd4 con el RNG del env: n == 0 -> 0 sin
+ * consumir; si no 1 + rand_less(n), negado si decide(0x32). */
+static int skill_fluctuant(const CombatEnv *env, int n)
+{
+    int r;
+    if (n == 0)
+        return 0;
+    r = (env->rand_less ? env->rand_less(n) : 0) + 1;
+    if (combat_decide_run_by_random_rate(env, 0x32) != 0)
+        r = -r;
+    return r;
+}
+
+/* getEffectTotalFrame @0x76b58 + createEffectObject @0x76c64 (A5, deuda):
+ * orden del asm (frame primero); NULL = frames 0 / no-op. */
+static void skill_effect(const CombatEnv *env, int px, int py, int a,
+                         int dir, int type)
+{
+    int frames = env->effect_total_frame
+                     ? env->effect_total_frame(env->ud, type) : 0;
+    if (env->create_effect_object)
+        env->create_effect_object(env->ud, px, py, a, dir, type, frames);
+}
+
+/* skillHitUnit @0x62818 (ELF 0x52818..0x531a0): dano de skill activa.
+ * skill = id de skill (SFX en skill_use_tbl[skill*0x1a+0xa] y detalle
+ * getSkillDetailDataValue(skill, detail_base)); benv aporta los detalles
+ * (0x2f..0x53), my/add lvl y getBladeSkill(4). */
+void combat_skill_hit_unit(CombatEnv *env, const struct BladeEnv *benv,
+                           unsigned char *attacker, int skill,
+                           int detail_base, unsigned char *target)
+{
+    int hero, nonhero, local_28, local_2c, rate, acc, diff;
+    int local_40, local_38, iVar13, local_3c, sp10, dmg, lvl, v;
+    int print_type;
+
+    /* gates: charIdx < 0 en ambos, objetivo NPC (tipo 2) o muerto
+     * (0x52830..0x52866) */
+    if (rd_s16(attacker, 2) < 0)
+        return;
+    if (rd_s16(target, 2) < 0)
+        return;
+    if (rd_s16(target, 0xa6) == 2)
+        return;
+    if ((signed char)target[0x96] == 4)
+        return;
+
+    hero = combat_is_hero_unit(env, attacker);
+    nonhero = !hero;
+
+    if (nonhero) {
+        local_28 = (rd_s16(attacker, 0xa6) == 0);
+        /* gate global *(int*)0x11bba8 > 0 = fallo fijo (0x52892..9a) */
+        if (env->skill_miss_gate > 0) {
+            dmg_print(env, 7, (short)(rd_u16(target, 0x92) - 0xf),
+                      rd_s16(target, 0x94), -1);
+            return;
+        }
+        /* esquiva: eff = (s16)combo_unit[0x1a8] (mismo slot que u43);
+         * tbl9[eff*9] == 9 -> rate = (s16)u2[0x80] / 2 (trunc, asm
+         * 0x528c2..c8); si no 0 */
+        rate = 0;
+        if (env->combo_unit) {
+            int eff = rd_s16(env->combo_unit, 0x1a8);
+            if (eff >= 0 && env->tbl9 && env->tbl9[eff * 9] == 9)
+                rate = rd_s16(target, 0x80) / 2;
+        }
+    } else {
+        local_28 = 0;
+        rate = 0;
+    }
+    /* decideRun(rate) consume RNG SIEMPRE (hero: rate 0) */
+    if (combat_decide_run_by_random_rate(env, rate)) {
+        dmg_print(env, 7, (short)(rd_u16(target, 0x92) - 0xf),
+                  rd_s16(target, 0x94), -1);
+        return;
+    }
+
+    local_2c = (local_28 | (hero & 0xff)) & 0xff;
+
+    /* punteria (solo attacker de party y objetivo et != 3; asm 0x528f8) */
+    if (local_2c != 0 && unitpool_get_enemy_type(target) != 3) {
+        diff = rd_s16(target, 0x90) - rd_s16(attacker, 0x90);
+        acc = rd_s16(attacker, 0x78);
+        if (diff >= 1)
+            acc = (diff < 4) ? acc - 10
+                : (diff < 7) ? acc - 0x1e
+                : (diff < 0xb) ? acc - 0x32 : acc - 0x5a;
+        if (acc > 0x5f)
+            acc = 0x5f;
+        else if (acc < 5)
+            acc = 5;
+        if (combat_decide_run_by_random_rate(env, acc)) {
+            if (!combat_can_boss_damage(env, target)) {
+                dmg_print(env, 7, (short)(rd_u16(target, 0x92) - 0xf),
+                          rd_s16(target, 0x94), -1);
+                return;
+            }
+        } else {
+            dmg_print(env, 2, (short)(rd_u16(target, 0x92) - 0xf),
+                      rd_s16(target, 0x94), -1);
+            return;
+        }
+    }
+
+    /* stats base + bloques de buff (asm 0x529bc..0x52ce0) */
+    local_40 = rd_s32(attacker, 0x34);
+    local_38 = rd_s16(target, 0x70);
+    iVar13 = rd_s32(attacker, 0x38);
+
+    /* 0x2f/0x31/0x35 (nivel heroe): escalan ataque (u1[0x38]) y
+     * local_40 (u1[0x34]) con divisor 100 */
+    {
+        static const int atk_kinds[3] = {0x2f, 0x31, 0x35};
+        for (int i = 0; i < 3; i++) {
+            if (!combat_check_activated_skill_buff(env, attacker,
+                                                   atk_kinds[i]))
+                continue;
+            lvl = skill_buff_lvl(benv, atk_kinds[i], hero);
+            v = blade_get_skill_detail_data_value(benv, atk_kinds[i], lvl);
+            iVar13 += iVar13 * v / 100;
+            local_40 += local_40 * v / 100;
+        }
+    }
+    /* 0x37 (byte u1[idx*0xc+0x1a8], nivel NO-heroe, divisor -100) */
+    {
+        int idx = combat_get_unit_affected_buff_index(env, 0x37);
+        if (attacker[idx * 0xc + 0x1a8] != 0) {
+            lvl = skill_buff_lvl(benv, 0x37, nonhero);
+            v = blade_get_skill_detail_data_value(benv, 0x37, lvl);
+            iVar13 += iVar13 * v / -100;
+            local_40 += local_40 * v / -100;
+        }
+    }
+    /* 0x51 (heroe, nivel > 0 y hp < max*40/100): +100 sobre ambos */
+    if (hero) {
+        lvl = skill_buff_lvl(benv, 0x51, 1);
+        if (lvl > 0 && rd_s32(attacker, 0x1c) <
+                           rd_s32(attacker, 0x20) * 40 / 100) {
+            v = blade_get_skill_detail_data_value(benv, 0x51, lvl);
+            iVar13 += iVar13 * v / 100;
+            local_40 += local_40 * v / 100;
+        }
+    }
+    /* 0x30/0x32 (checkActivatedSkillBuff u2, nivel NO-heroe): solo
+     * local_38, divisor 100 */
+    {
+        static const int def_kinds[2] = {0x30, 0x32};
+        for (int i = 0; i < 2; i++) {
+            if (!combat_check_activated_skill_buff(env, target,
+                                                   def_kinds[i]))
+                continue;
+            lvl = skill_buff_lvl(benv, def_kinds[i], nonhero);
+            v = blade_get_skill_detail_data_value(benv, def_kinds[i], lvl);
+            local_38 += local_38 * v / 100;
+        }
+    }
+    /* 0x38 (byte u2, nivel heroe, divisor -100): solo local_38 */
+    {
+        int idx = combat_get_unit_affected_buff_index(env, 0x38);
+        if (target[idx * 0xc + 0x1a8] != 0) {
+            lvl = skill_buff_lvl(benv, 0x38, hero);
+            v = blade_get_skill_detail_data_value(benv, 0x38, lvl);
+            local_38 += local_38 * v / -100;
+        }
+    }
+    /* 0x3c (byte u2 y getBladeSkill(4) > 0, divisor -100) */
+    {
+        int idx = combat_get_unit_affected_buff_index(env, 0x3c);
+        if (target[idx * 0xc + 0x1a8] != 0) {
+            int bs = blade_get_blade_skill_value(benv, 4);
+            if (bs > 0)
+                local_38 += local_38 * bs / -100;
+        }
+    }
+    /* 0x52 (attacker NO-heroe; nivel 1 o my+add si u2 es heroe con
+     * nivel > 0; hp u2 <= max*40/100): local_38, divisor 100 */
+    if (nonhero) {
+        lvl = 1;
+        if (combat_is_hero_unit(env, target)) {
+            lvl = skill_buff_lvl(benv, 0x52, 1);
+            if (lvl <= 0)
+                goto buff_2d;
+        }
+        if (rd_s32(target, 0x1c) <= rd_s32(target, 0x20) * 40 / 100) {
+            v = blade_get_skill_detail_data_value(benv, 0x52, lvl);
+            local_38 += local_38 * v / 100;
+        }
+    }
+
+buff_2d:
+    /* 0x2d (nivel heroe): decideRun(v) -> ataque puro; si no media
+     * floor((iVar13 + local_40) / 2) (asrs 0x52d2c) */
+    if (combat_check_activated_skill_buff(env, attacker, 0x2d)) {
+        lvl = skill_buff_lvl(benv, 0x2d, hero);
+        v = blade_get_skill_detail_data_value(benv, 0x2d, lvl);
+        if (combat_decide_run_by_random_rate(env, v) != 0)
+            local_3c = iVar13;
+        else
+            local_3c = (iVar13 + local_40) >> 1;
+    } else {
+        local_3c = (iVar13 + local_40) >> 1;
+    }
+
+    /* detalle de la skill invocada (0x52d30..3e) */
+    v = blade_get_skill_detail_data_value(benv, skill, detail_base);
+    local_40 = local_3c * v / 100;
+
+    /* 0x53 (heroe): base = (s16)skill_party_stat (0x11c57e); mismo gate
+     * hp < max*40/100; luego local_40 += local_40 * r4 / 500 (asm
+     * 0x53186: 0xfa << 1) */
+    if (hero) {
+        int r4 = env->skill_party_stat;
+        lvl = skill_buff_lvl(benv, 0x53, 1);
+        if (lvl > 0 && rd_s32(attacker, 0x1c) <
+                           rd_s32(attacker, 0x20) * 40 / 100) {
+            v = blade_get_skill_detail_data_value(benv, 0x53, lvl);
+            r4 += r4 * v / 100;
+        }
+        local_40 += local_40 * r4 / 500;
+    }
+
+    /* fluctuacion (getfluctuantNumber(local_40 / 20), asm 0x52d96..9e) y
+     * base: u2[0x6c] != 0 = invulnerable (dano 1) */
+    dmg = 1;
+    if (target[0x6c] == 0) {
+        dmg = local_40 + skill_fluctuant(env, local_40 / 20) - local_38;
+        if (dmg <= 0)
+            dmg = 1;
+    }
+
+    /* elementos: stat_pair_mode (0x11c574, el mismo byte que u43/M2b)
+     * elige el par de stats i32 del atacante; resistencias s16 del
+     * objetivo 0x66/0x64/0x68/0x6a (asm 0x52dbc..0x52e34) */
+    {
+        int e1, e2, e3, e4;
+        if (env->stat_pair_mode == 0) {
+            e1 = rd_s32(attacker, 0x48);
+            e2 = rd_s32(attacker, 0x44);
+            e3 = rd_s32(attacker, 0x4c);
+            e4 = rd_s32(attacker, 0x50);
+        } else {
+            e1 = rd_s32(attacker, 0x58);
+            e2 = rd_s32(attacker, 0x54);
+            e3 = rd_s32(attacker, 0x5c);
+            e4 = rd_s32(attacker, 0x60);
+        }
+        sp10 = dmg + combat_element_damage(
+                          e1, e2, e3, e4, rd_s16(target, 0x66),
+                          rd_s16(target, 0x64), rd_s16(target, 0x68),
+                          rd_s16(target, 0x6a));
+    }
+
+    /* 0x34 ABSORBE (nivel no-heroe): el atacante roba sp10 hp; print
+     * type hero?1:0; muerte del atacante con map-id != 1 en heroe
+     * (asm 0x52e36..0x52f16) */
+    if (combat_check_activated_skill_buff(env, target, 0x34)) {
+        lvl = skill_buff_lvl(benv, 0x34, nonhero);
+        v = blade_get_skill_detail_data_value(benv, 0x34, lvl);
+        if (combat_decide_run_by_random_rate(env, v) != 0) {
+            *(int *)(attacker + 0x1c) -= sp10;
+            dmg_print(env, hero ? 1 : 0, rd_s16(attacker, 0x92),
+                      rd_s16(attacker, 0x94), sp10);
+            if (*(int *)(attacker + 0x1c) <= 0 &&
+                (signed char)attacker[0x96] != 4) {
+                if (hero) {
+                    if (env->cur_map_id_ptr &&
+                        rd_s16(env->cur_map_id_ptr, 0) != 1)
+                        if (env->set_game_status)
+                            env->set_game_status(env->ud, 5);
+                } else if (!combat_is_boss(attacker)) {
+                    if (env->get_reward)
+                        env->get_reward(env->ud, attacker);
+                    if (env->put_event)
+                        env->put_event(env->ud, 2, 0xb, 7,
+                                       rd_s16(attacker, 2));
+                }
+                combat_set_status(env, attacker, 4);
+            }
+            skill_effect(env, rd_s16(target, 0x92), rd_s16(target, 0x94),
+                         1, (signed char)target[0x97], 0xb0);
+            return;
+        }
+    }
+
+    /* 0x36 BARRERA (nivel no-heroe, gate u2[0x24] i32 > 0): absorbe en
+     * el contenedor 0x24; el print muestra sp10 completo aunque la
+     * barrera la absorba (asm 0x52f18..0x52f9c) */
+    {
+        int barrier = 0;
+        if (combat_check_activated_skill_buff(env, target, 0x36) &&
+            rd_s32(target, 0x24) > 0) {
+            lvl = skill_buff_lvl(benv, 0x36, nonhero);
+            v = blade_get_skill_detail_data_value(benv, 0x36, lvl);
+            barrier = combat_decide_run_by_random_rate(env, v);
+            if (barrier) {
+                if (rd_s32(target, 0x24) > sp10)
+                    *(int *)(target + 0x24) -= sp10;
+                else {
+                    *(unsigned int *)(target + 0x24) = 0;
+                    barrier = 0;
+                }
+                skill_effect(env, rd_s16(target, 0x92),
+                             rd_s16(target, 0x94), 1,
+                             (signed char)target[0x97], 0xb2);
+            }
+        }
+        if (!barrier) {
+            *(int *)(target + 0x1c) -= sp10;
+            if (hero) {
+                /* max dano por kind: index = (s8)*0x110a20 * 4 sobre
+                 * *(int*)0x10ee20 (asm 0x52fac..c2) */
+                if (env->dmg_kind_byte && env->max_dmg_tbl) {
+                    int k = (int)(signed char)*env->dmg_kind_byte;
+                    if (env->max_dmg_tbl[k * 4] < sp10)
+                        env->max_dmg_tbl[k * 4] = sp10;
+                }
+                print_type = 0;
+            } else {
+                print_type = local_28 ? 0 : 1;
+            }
+        } else {
+            print_type = hero ? 0 : (local_28 ? 0 : 1);
+        }
+    }
+    dmg_print(env, print_type, rd_s16(target, 0x92), rd_s16(target, 0x94),
+              sp10);
+
+    if (*(int *)(target + 0x1c) <= 0) {
+        /* muerte: limpia target idx del atacante (u16 u1[0xa0] = 0) */
+        *(unsigned short *)(attacker + 0xa0) = 0;
+        if (local_2c == 0) {
+            /* atacante enemigo: mata al heroe objetivo (map id != 1) */
+            if (combat_is_hero_unit(env, target) && env->cur_map_id_ptr &&
+                rd_s16(env->cur_map_id_ptr, 0) != 1)
+                if (env->set_game_status)
+                    env->set_game_status(env->ud, 5);
+            combat_set_status(env, target, 4);
+            return;
+        }
+        if ((signed char)target[0x96] != 4) {
+            if (!combat_is_boss(target)) {
+                if (env->get_reward)
+                    env->get_reward(env->ud, target);
+                if (env->put_event)
+                    env->put_event(env->ud, 2, 0xb, 7, rd_s16(target, 2));
+            }
+            combat_set_status(env, target, 4);
+        }
+    } else {
+        /* sobrevive: flinch 6 en u16@0xb8 + dir del golpe (s8)u1[0x11]
+         * en s16@0xbe (strh asm 0x53096/0x5309e) */
+        *(unsigned short *)(target + 0xb8) = 6;
+        *(short *)(target + 0xbe) = (short)(signed char)attacker[0x11];
+        if (local_2c == 0) {
+            if ((signed char)target[0x96] == 0xb)
+                return;
+            combat_set_status(env, target, 5);
+            return;
+        }
+        if (!combat_is_boss(target)) {
+            if (unitpool_get_enemy_type(target) == 0)
+                combat_set_status(env, target, 5);
+            /* mapa tipo 6 (espada) y enemigo et 4: reasigna objetivo
+             * (asm 0x530c0..0x530f6) */
+            if (env->cur_map_id_ptr && env->map_data_tbl &&
+                rd_s16(env->map_data_tbl,
+                       rd_s16(env->cur_map_id_ptr, 0) * 0x24) == 6 &&
+                unitpool_get_enemy_type(target) == 4 &&
+                env->search_enemy_target &&
+                env->search_enemy_target(env->ud, target, 1,
+                                         env->enemy_target_range2) != 0)
+                combat_set_status(env, target, 3);
+        }
+        /* SFX de la skill: s16 skill_use_tbl[skill*0x1a+0xa] >= 0
+         * (asm 0x530fa..0x53114); solo en la rama de party */
+        if (env->skill_use_tbl) {
+            int sfx = rd_s16(env->skill_use_tbl, skill * 0x1a + 0xa);
+            if (sfx >= 0 && env->play_sound)
+                env->play_sound(env->ud, sfx);
+        }
+    }
+
+    if (!hero)
+        return;
+    /* tail del heroe (asm 0x5312e..0x53184): pick byte 0x110a39 = u[0]
+     * del objetivo salvo que el pick actual este muerto (status 4) o su
+     * unidad de roster no heroe; pick < 0x80 pone 0x14 en 0x110a38 */
+    {
+        unsigned char *pb = env->skill_pick_byte;
+        if (!pb)
+            return;
+        if ((signed char)*pb < 0) {
+            if ((signed char)target[0x96] == 4)
+                goto tail_end;
+        } else if (env->roster_units) {
+            const unsigned char *ru = env->roster_units +
+                (size_t)(int)(signed char)*pb * 0x1e0;
+            if ((signed char)ru[0x96] != 4 &&
+                unitpool_get_enemy_type((unsigned char *)ru) == 1)
+                goto tail_end;
+        }
+        *pb = target[0];
+tail_end:
+        if (env->skill_gate_byte && *pb < 0x80)
+            *env->skill_gate_byte = 0x14;
+    }
 }

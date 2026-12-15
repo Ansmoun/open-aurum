@@ -140,3 +140,29 @@ void popup_set_processing_type(const PopupEnv *env, int v)
 {
     *env->proc_type = (unsigned char)v;      /* strb r0,[r3] @0x27c16 */
 }
+
+/* setNoticeIndex @ELF 0x1d4dc..0x1d4e4 (Ghidra 0x2d4dc): *(int *)GOT =
+ * r0 (store plano; el port recibe el global por puntero). */
+void popup_set_notice_index(int *g, int idx)
+{
+    *g = idx;                                /* str r0,[r3] @0x1d4e2 */
+}
+
+/* setNoticeTotalLineCount @ELF 0x1d4fc..0x1d50e (Ghidra 0x2d4fc):
+ * subs r0,#5 @0x1d4fe; *g = r0; si r0 < 0 (bge no tomado) -> 0
+ * @0x1d50a-c: guarda max(n - 5, 0). */
+void popup_set_notice_total_line_count(int *g, int n)
+{
+    int v = (int)((unsigned int)n - 5u);
+    *g = v;
+    if (v < 0)
+        *g = 0;
+}
+
+/* setDrawItemInfoStartY @ELF 0x29e04..0x29e0c (Ghidra 0x39e04):
+ * ldr/add/ldr (GOT 0x79694 -> 0x10eaf8) + str r0,[r3] @0x29e0a:
+ * store plano de 32 bits (el port recibe el global por puntero). */
+void popup_set_draw_item_info_start_y(int *g, int v)
+{
+    *g = v;                                  /* str r0,[r3] @0x29e0a */
+}

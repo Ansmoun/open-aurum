@@ -929,7 +929,7 @@ drawEffectObject 0x6776c no está en dynsym; nombre por contexto).
 | 0x66bcc | getEffectObjectUsingIndex | 0x14 | accesor puro: `return pool+idx*0x2c` | 2: 0x57098, 0x57cee |
 | 0x66be0 | loadEffectImage | 0x84 | carga las 8 capas del tipo (ver 14.4) | 1: createEffectObject+0x6e (0x66cd2) |
 | 0x66c64 | createEffectObject | 0x84 | alta de efecto (ver 14.5) | 13 |
-| 0x66ce8 | loadAllEffectImages | 0x6c | carga las 399 texturas (ver 14.6) | **0 BL** (HIPÓTESIS: llamada indirecta/JNI; dynsym exportada) |
+| 0x66ce8 | loadAllEffectImages | 0x6c | carga las 399 texturas (ver 14.6) | **0 BL → sólo JNI** (RESUELTO §31.1: sin ref en .text; export dynsym) |
 | 0x66d50 | setWeaponEffectDataIndex | 0x10 | `*(0x79da0) = r0` | 1: 0x5b416 |
 | 0x66d60 | getWeaponEffectDataIndex | 0x10 | `return *(0x79da0)` | 2: freeEffectImage+0xa, loadAttackEffectImages+0xe |
 | 0x66d70 | freeEffectImage | 0x114 | liberación con refcount (ver 14.7) | 1: updateAllEffectObject+0x2a (0x6708a) |
@@ -1259,7 +1259,7 @@ Caller único: initEffectObject+0x1cc (0x67b2c), tras el init de efectos
 |---|---|---|---|---|
 | 0x67b50 | createParticleObject | 192 | alta de partícula (18.2) | 11: 0x25bd2, 0x272a8, 0x273a6, 0x48ca0, 0x48f92, 0x4e254, 0x4ee88, 0x53d5c, 0x54010, 0x546b0, 0x5b9de |
 | 0x67c10 | freeParticleObjectUsingIndex | 24 | kill: `m_stParticleObject[idx*0x660][0x18] = 1` (u8) | 5: 0x25b98, 0x4e050, 0x4e95e, 0x4eea0, 0x58d12 |
-| 0x67c28 | releaseAllParticleObjects | 84 | reset total (18.3) | 0 BL (HIPÓTESIS: indirecta/JNI) |
+| 0x67c28 | releaseAllParticleObjects | 84 | reset total (18.3) | 0 BL → sólo JNI (RESUELTO §31.1) |
 | 0x67c7c | loadAllParticleImages | 100 | carga las 37 imágenes (18.4) | 1: 0x60314 |
 | 0x67ce0 | freeAllParticleImages | 52 | GL_DestroyTexture ×37 + g_nFreeMemory=0 | 0 BL |
 
@@ -2204,3 +2204,50 @@ con clase interna 1; el resto con 2. (0x1E80 = 0xf4 << 5, literal
 Hipótesis §17.3 CERRADA: {4 índices de imagen (pool aleatorio), clase,
 Nº de subs, campo sin lector}. Ningún bloqueante nuevo para el
 documento-maestro.
+
+## 31. Síntesis para el documento-maestro [C04] (2026-12-15, BRAVO, rev. 26) — U-F0.29: mapa de cobertura del carril + resolución "0 BL"
+
+### 31.1 Invocación externa de la familia load/free — RESUELTA (era HIPÓTESIS §14/§18)
+
+Barrido de .text completo buscando las direcciones como word literal:
+**loadAllEffectImages 0x66ce8, releaseAllEffectObjects 0x66b80,
+loadAllParticleImages 0x67c7c, releaseAllParticleObjects 0x67c28 NO
+tienen NINGUNA referencia en .text** (ni BL ni puntero en literal
+pool). Son exports dynsym invocados desde FUERA del .so (capa
+JNI/Java). La hipótesis "indirecta/JNI" queda RESUELTA como "sólo
+JNI": el port debe exponerlas con la misma firma JNI
+(contract_jni.md), no como llamadas internas de C.
+
+### 31.2 Mapa de cobertura del carril (sección → funciones → estado)
+
+| Sección | Contenido | Estado fase 0 |
+|---|---|---|
+| §1-§3 | Matriz 25 FALTANTE + quirks base | 25/25 verificadas (pdc↔ASM) |
+| §4-§11 | Clúster objetos de efecto 0x66b58..0x691a0 (incl. 6 sin fila + dispatcher 0x6776c + initEffectObject + primitivas GL_FillRect) | trazado 1:1 |
+| §12-§13 | Familia laser/beam (7 fn) + updateAllEffectObject | trazado 1:1 (§28.1 cierra directionResult) |
+| §14-§16 | Gestión imágenes de efecto + dibujo por capas + nombres dynsym (tabla maestra de slots §16.1) | trazado 1:1 |
+| §17-§18 | Pool de partículas (m_stParticleObject 39168 B) + familia vida | trazado 1:1 (§30 cierra g_anParticleData) |
+| §19 | Familia screen-effect + m_stScreenEffect 24 B | trazado 1:1 |
+| §20 | drawEffectObject (dispatcher) + getMiniDirectionOld | trazado insn-a-insn |
+| §21-§22 | Capa GRP_/GL_ de estado de render + blitter | trazado 1:1 |
+| §23 | Datos SCREEN_EFFECT_* (volcados) + createSkillScreenEffect | trazado 1:1 (§29 corrige consumidores) |
+| §24-§25 | GL_DrawTextureEX (submit GPU, estructural) + struct imagen 28 B | trazado estructural/1:1 |
+| §26 | Censo sin-nombre (sólo drawEffectObject, pow2 0x6c794, 28 glue GLES) + familia JNI de imágenes | cerrado |
+| §27 | drawUnitEffect: consumo stun (única entrada del carril en UNIDADES) | estructural |
+| §28-§30 | Verificación fina: hipótesis PARCIALES resueltas + censos de literales | cerrado |
+
+### 31.3 Deuda conocida del carril (para el pipeline, ninguna bloqueante)
+
+1. GL_DrawTextureEX 0x6d288: traza ESTRUCTURAL (no insn-a-insn; 523
+   insns) — suficiente para el port (los puntos 1:1 están trazados).
+2. 28 glue GLES 0x1acc8..0x1af20: identificados por constantes/firma,
+   sin nombres (thin wrappers de libGLESv2).
+3. createSkillEffect 0x56b5c: sólo su consumo del bloque
+   SCREEN_EFFECT (§29.2); el resto es del subsistema SKILLS.
+4. drawUnitEffect 0x5b464: sólo el bloque stun (§27); el resto es
+   UNIDADES.
+
+Con esto el carril EFECTOS/PARTÍCULAS cumple la PUERTA del PIPELINE
+[NORMAS.md §PIPELINE paso 2]: documento por función con trazado ASM
+1:1, globals por pool literal, callers verificados y quirks anotados.
+Pendiente del COORD: integración en el documento-maestro global.

@@ -173,7 +173,11 @@ Verificación del rebase (números):
   0..3 = pool de 4 índices de imagen vía getRandom(4) (0x6baf4, dynsym
   real), word 4 = clase, word 5 = Nº de subs, word 6 = sin lector.
   Hipótesis §17.3 CERRADA.
-- Siguiente: (fase 0 del carril EFECTOS/PARTÍCULAS completa §1-§30,
-  hipótesis cerradas) propuestos propios: revisión final del
-  documento-maestro (índice de secciones, tamaños, refs cruzadas) como
-  preparación de la puerta del PIPELINE.
+- **U-F0.29**: síntesis para el documento-maestro (§31): "0 BL"
+  RESUELTO (4 funciones load/free sin ref en .text → sólo JNI);
+  mapa de cobertura §1-§30 + deuda no bloqueante. El carril cumple la
+  PUERTA del PIPELINE (paso 2 NORMAS.md). Pendiente COORD: integración
+  en el documento-maestro global.
+- Siguiente: (fase 0 del carril EFECTOS/PARTÍCULAS completa §1-§31)
+  propios: refinamientos menores / apoyo a otras lanes si el COORD lo
+  pide; modo cierre a las 4h.

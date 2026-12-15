@@ -382,3 +382,11 @@ EOF
   = Nº de subs (rec+0x1c) + loop de init de subs (quirk sub-class 1/2
   via bit-test 0x1E80), word 6 = SIN LECTOR (hipótesis "flag"
   retirada). Hipótesis §17.3 CERRADA. — §30.
+
+## Rev. 2026-12-15 (tarde 21, [C04]) — U-F0.29: síntesis para el documento-maestro
+
+- U-F0.29 (BRAVO): §31 — "0 BL" RESUELTO (loadAllEffectImages/
+  releaseAllEffectObjects/loadAllParticleImages/
+  releaseAllParticleObjects sin ninguna ref en .text → sólo JNI);
+  mapa de cobertura §1-§30 y deuda conocida no bloqueante. El carril
+  cumple la PUERTA del PIPELINE (paso 2 de NORMAS.md). — §31.

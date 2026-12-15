@@ -370,3 +370,14 @@ NOTA: para el port, la pareja scroll1/scroll2 es el start-Y del panel de
 item-info según pestaña (1 = inventario principal, 2 = equip/cash), y
 m_nItemInfoTotalLine el alto en líneas usado por los drawItemInfo
 (0x2e9fe..0x2f254 son el cluster de draw del popup de item-info).
+
+## 12. Mini-helpers (6 funciones, 4–16 B) — u197 (CERRADO trazado 1:1, sin port)
+
+| función | ELF | semántica 1:1 | callers (barrido BL) |
+|---|---|---|---|
+| getButtonInfoIndex | 0x29b6c (16 B) | `return \*(int\*)0x10eb04` — par de setButtonInfoIndex 0x29b5c (§4); slot 0x79684 | 0x350f6 (buttonInfoWindowKey), 0x35a7e |
+| getVibLevel | 0x58c7c (4 B) | `return 100` — constante 0x64 (stub de vibración al 100%) | 0x22962 |
+| getLargeDirection | 0x60d9c (6 B) | `return (s8)((r0 << 25) >> 25)` — sign-extend de 7 bits (lsls/asrs) | 0x4746c |
+| getIndexFromPosY | 0x60e80 (14 B) | `return (r2 \* (r0 − r1)) / r3` — división con signo C vía __divsi3 0x6e9b8 (args r0..r3); SIN callers BL (barrido vacío: probablemente invocada por puntero o solo de registro) | — |
+| getSubImageStringLength | 0x61e74 (14 B) | wrapper tail-call: `GL_GetSubStringWidth (0x6c384)(r0, r1, r2, stackarg=0, r3=0xe)` — push {r0,r1,r2,lr} + `str r3(0),[sp]` (5º arg en pila = 0) + r3 = 0xe (alto de sub-imagen/fuente 14) | 0x62522, 0x62598 |
+| getAudioChanelType | 0x6c0da (12 B) | `return (r0 > 12) ? 1 : 0` — tipo de canal de audio según id | 0x58a9a (dentro de play 0x58a20), 0x6c152 |

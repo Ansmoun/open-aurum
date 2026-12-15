@@ -752,8 +752,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x407ec | 0x507ec | `drawWarpGate` | FALTANTE | — |
 | 0x4f5b8 | 0x5f5b8 | `fieldKeyPressed` | FALTANTE | cita fortuita: @0x5f5b8 en strtable_data.h es el pool arsc EN, no la funcion; sin implementacion |
 | 0x60e16 | 0x70e16 | `getDivideDirection` | PORTADA | skill.c, skill.h |
-| 0x60e80 | 0x70e80 | `getIndexFromPosY` | FALTANTE | — |
-| 0x60d9c | 0x70d9c | `getLargeDirection` | FALTANTE | sin cita ni implementacion; reward.h/levelup.h citan 0x60d9c (Ghidra) como getRewardFromTarget, otra funcion |
+| 0x60e80 | 0x70e80 | `getIndexFromPosY` | ENTENDIDO | contract_ingamemenu §12 (u197: r2*(r0-r1)/r3 via __divsi3, sin callers BL) | — |
+| 0x60d9c | 0x70d9c | `getLargeDirection` | ENTENDIDO | contract_ingamemenu §12 (u197: (s8)((r0<<25)>>25) sign-extend 7 bits; caller 0x4746c) | sin cita ni implementacion; reward.h/levelup.h citan 0x60d9c (Ghidra) como getRewardFromTarget, otra funcion |
 | 0x60d20 | 0x70d20 | `getMiniDirectionOld` | PORTADA | enemyai.h, paperdoll.c, paperdoll.h |
 | 0x60dfe | 0x70dfe | `getRotateDirection` | PORTADA | move.c, move.h, rayapp.c |
 | 0x59a74 | 0x69a74 | `getWallDirection` | PORTADA | enemyai.c, enemyai.h |
@@ -906,7 +906,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x60b34 | 0x70b34 | `drawUpArrow` | FALTANTE | — |
 | 0x299e8 | 0x399e8 | `getActionPopupType` | FALTANTE | — |
 | 0x28cf4 | 0x38cf4 | `getBoxUIInfo` | PORTADA | ingamemenu.c, ingamemenu.h, shop.c |
-| 0x29b6c | 0x39b6c | `getButtonInfoIndex` | FALTANTE | — |
+| 0x29b6c | 0x39b6c | `getButtonInfoIndex` | ENTENDIDO | contract_ingamemenu §12 (u197: return *(0x10eb04) via slot 0x79684, par de setButtonInfoIndex; callers 0x350f6/0x35a7e) | — |
 | 0x28d64 | 0x38d64 | `getButtonUIInfo` | PORTADA | shop.c |
 | 0x277bc | 0x377bc | `getPopupArea` | PORTADA | main.c, popup.c, popup.h … |
 | 0x2785c | 0x3785c | `getPopupInfo` | PORTADA | popup.c, popup.h, popupdraw.c … |
@@ -1036,8 +1036,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6c110 | 0x7c110 | `BGM_SetSoundSpeed` | FALTANTE | — |
 | 0x6c10a | 0x7c10a | `BGM_SetVolume` | FALTANTE | — |
 | 0x6c124 | 0x7c124 | `BGM_StopMusic` | PORTADA | audio.c, audio.h, boot.c … |
-| 0x6c0da | 0x7c0da | `getAudioChanelType` | FALTANTE | — |
-| 0x58c7c | 0x68c7c | `getVibLevel` | FALTANTE | — |
+| 0x6c0da | 0x7c0da | `getAudioChanelType` | ENTENDIDO | contract_ingamemenu §12 (u197: (r0>12)?1:0; callers 0x58a9a en play/0x6c152) | — |
+| 0x58c7c | 0x68c7c | `getVibLevel` | ENTENDIDO | contract_ingamemenu §12 (u197: return 100 constante, stub vibración; caller 0x22962) | — |
 | 0x5888c | 0x6888c | `initSound` | FALTANTE | — |
 | 0x58a20 | 0x68a20 | `play` | PORTADA | audio.h, boot.c, boot.h … |
 | 0x58b64 | 0x68b64 | `play2` | PORTADA | audio.h, rayapp.c |
@@ -1067,7 +1067,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x61e64 | 0x71e64 | `getImageStringLength` | PORTADA | main.c, npcname.c, npcname.h … |
 | 0x1cc74 | 0x2cc74 | `getLocalizedString` | PORTADA | alert.h, gamedata.h, item.h … |
 | 0x62622 | 0x72622 | `getStrHalfHeight` | PORTADA | popupdraw.c, popupdraw.h, strhalf.c … |
-| 0x61e74 | 0x71e74 | `getSubImageStringLength` | FALTANTE | — |
+| 0x61e74 | 0x71e74 | `getSubImageStringLength` | ENTENDIDO | contract_ingamemenu §12 (u197: wrapper GL_GetSubStringWidth 0x6c384 con r3=0xe y stackarg=0; callers 0x62522/0x62598) | — |
 | 0x49c60 | 0x59c60 | `readDataString` | PORTADA | dialog.c, dialog.h |
 | 0x61ea0 | 0x71ea0 | `specialFont` | FALTANTE | — |
 | 0x4961c | 0x5961c | `writeDataNumberToString` | FALTANTE | — |

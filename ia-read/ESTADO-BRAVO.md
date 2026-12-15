@@ -287,6 +287,13 @@ Verificación del rebase (números):
   **gamePlayingPaint 0x55f80** (PORTADA, hud.c); dibuja iconos de
   estado con GL_SetFlipType(3/4/5/7) — consumidor real de los
   flip-types del dispatcher §21; trazo completo → lane HUD/UI. — §36.6.
+- **U-F0.49**: REFINAMIENTO de §35.4 — la regla de blending es de
+  **3 ramas y FAMILIAR** (verificado insn-a-insn en GL_DrawSubImage
+  0x6da80, GL_DrawTexture 0x6d178, GL_DrawSubImageEX 0x6dd00 y
+  GL_DrawShadowImage 0x6e020): m_fAlpha ≥ 1.0 → (GL_ONE, 0x303) con
+  PRIORIDAD sobre el flag; flag≠0 → (0x302, GL_ONE) sólo con α<1.
+  GL_DrawImage/GRP_DrawImage NO tienen bloque propio (heredan estado).
+  — §36.7.
 - Siguiente: objetivos propios (más caracterización / deuda técnica de
   la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
   REPORTE en el cuartel.

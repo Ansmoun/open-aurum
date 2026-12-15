@@ -3004,3 +3004,40 @@ cmp #4/#2/#6) que fija `GL_SetFlipType(4/5/3/7)` y llama
 `GRP_DrawImageEX 0x69736` con args por stack. Es el CONSUMIDOR real de
 los flip-types 3/4/5 del dispatcher (§21): los estados dibujan iconos
 girados/volteados según tipo. Nota para el COORD en SUBSISTEMAS.md.
+
+### §36.7 REFINAMIENTO de §35.4: la regla de blending es de 3 ramas y es FAMILIAR (U-F0.49)
+
+Barrido de `blx fcmpge 0x6f998` + `blx glBlendFunc 0x1adf4` en la zona
+GL (0x6c700..0x6e200): el par aparece en **GL_DrawSubImage 0x6da80
+(@0x6dad8/0x6daf6), GL_DrawTexture 0x6d178 (@0x6dc30/0x6dc4e),
+GL_DrawSubImageEX 0x6dd00 (@0x6dd86/0x6dda0) y GL_DrawShadowImage
+0x6e020 (@0x6e09c/0x6e0b4)** — verificado insn-a-insn en los cuatro:
+el bloque es IDÉNTICO byte a byte en estructura:
+
+```
+if (m_fAlpha >= 1.0f)            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+else if (flag != 0)              glBlendFunc(GL_SRC_ALPHA, GL_ONE);          // aditivo
+else                             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); // normal
+```
+
+(la rama α≥1.0 va ANTES del flag y tiene prioridad; flag en
+[sp+0x18]/[sp+0x1c] según función; m_fAlpha via GOT 0xffffffc0 →
+0x79e74; literales 0x302/0x303 en los pools de cada función).
+
+**Consecuencia para §35.4 y §22.2.5 (dispatcher)**: la semántica
+flag≠0 → ADITIVO sólo aplica con **m_fAlpha < 1.0**; con alpha a tope
+(SetAlpha(255) → m_fAlpha = 1.0) el blend es SIEMPRE
+(GL_ONE, GL_ONE_MINUS_SRC_ALPHA) sea cual sea el flag. Los combos del
+dispatcher (modo 0 → flag=1, modo 2 → argA=7) dibujan aditivo SOLO si
+el efecto tiene α<1; a α plena usan el blend premultiplicado. NOTA:
+ERRATA caveat — **GL_DrawImage 0x6dba8 y GRP_DrawImage 0x6964a NO tienen
+bloque propio de blend** (0 hits de fcmpge/glBlendFunc en
+0x6dba8..0x6dc08): heredan el blend vigente, así que el stun (§35.10,
+dibujado vía GRP_DrawImage con α variable) NO re-selecciona blend por
+sí mismo — la selección ocurre en las funciones de la familia EX que
+SÍ tienen el bloque.
+
+§35.4 queda REFINADO (no invalidado): sus dos ramas de flag son el caso
+α<1; la tabla de pools 0x6db94/98 (DrawSubImage) y 0x6de3c/40 (EX)
+sigue válida; se añade la rama α≥1.0 (lits @0x6db94/98 también la
+cubren: 0x6db94=0x302, 0x6db98=0x303, con GL_ONE inline por movs r0,#1).

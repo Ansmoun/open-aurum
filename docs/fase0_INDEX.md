@@ -559,3 +559,11 @@ EOF
   0x5641a→**0x4f768** 0x188 B, 0x5641e→**0x4f8f0**); todos dibujan con
   GRP_DrawImage/EX + GL_SetFlipType(3/4/5/7) = consumidores reales de
   los flip-types del dispatcher §21. Trazo completo → lane HUD/UI.
+
+## Rev. 2026-12-15 (tarde 39, [C04]) — U-F0.49: REFINAMIENTO §35.4 — blending de 3 ramas, familiar
+
+- U-F0.49 (BRAVO): §36.7 — el bloque fcmpge(m_fAlpha,1.0)+glBlendFunc
+  existe en GL_DrawSubImage/GL_DrawTexture/GL_DrawSubImageEX/
+  GL_DrawShadowImage (idéntico): α≥1.0 → (GL_ONE, 0x303) con prioridad
+  sobre el flag; aditivo sólo con α<1. GL_DrawImage/GRP_DrawImage sin
+  bloque propio (heredan). §35.4 refinado, no invalidado.

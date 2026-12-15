@@ -4610,3 +4610,58 @@ uso en draw, hipótesis).
 
 Siguiente: caso 16 (0x68f → 0x68ADA) y caso 17 (0x70a → 0x68BD0) — con
 ellos se cierra la tabla jt completa (18/18).
+
+## 36.43 U-F0.85 [C04] (2026-12-15, tarde, rev. 75) — casos 16-17 del jt: TABLA jt CERRADA 18/18 — CORRECCIÓN de los 2 últimos targets del handoff
+
+**Verificación contra la tabla cruda** (od en 0x67d5c, 18 u16: 0012 001a
+0055 00e1 0162 01ac 0214 0290 02e8 032f 0391 0424 0497 0521 05ae 062f
+068f 070a):
+- caso 16: 0x67d5c + 2·0x68f = **0x68A7A** (el handoff decía 0x68ADA —
+  ERROR aritmético; 0x68ADA es una continuación interna del bloque).
+- caso 17: 0x67d5c + 2·0x70a = **0x68B70** (el handoff decía 0x68BD0 —
+  ERROR; 0x68BD0 es continuación interna). Ambos targets reales son
+  if-chains con entrada limpia ✓. **jt 18/18 verificada byte a byte.**
+
+### 36.43.1 Caso 16 (0x68A7A): diagonal de banda 20..79, respawn individual
+
+If-chain: `cmp 2 → 0x68a8c; cmp (s8)3 → 0x68b08; otro → continue`.
+- estado 2 (0x68a8c): rand(4); timer=0; img; vida=0xFF;
+  rec[4]/rec[8] = origen del contenedor;
+  `rec[0xc] = container[0x10] + m_anDiagonalDirection[k&3] *
+  (getRandom(0x3c) + 0x14)` (banda 20..79; misma tabla 4 diagonales del
+  caso 13, slot 0x79DCC ✓); continuación 0x68ada:
+  `rec[0x10] = container[0x14] + DiagDir[k&3].word1 * (rand(60)+20)`;
+  `vel = getRandom(3)+6` (6..8); estado=3 (0x68bf2).
+- estado 3 (0x68b08): persecución estándar, vida−0xf, llegada por la
+  cola compartida 0x68b38 → 0x68b54 → ciclo 2↔3 con respawn INDIVIDUAL
+  (como el caso 15).
+
+### 36.43.2 Caso 17 (0x68B70): abanico rand(50), relanza oleada
+
+If-chain: `cmp 2 → 0x68b82; cmp (s8)3 → 0x68c0c; otro → continue`.
+- estado 2 (0x68b82): rand(4); timer=0; img; vida=0xFF; origen;
+  `__aeabi_idivmod(k,3)` → k%3;
+  `rec[0xc] = container[0x10] + m_anFanShapeDirection[k%3] *
+  getRandom(0x32)` (slot 0x79DD0 ✓; DIFERENCIA con el caso 14: rand(50),
+  el 14 usa rand(80)); continuación 0x68bd0:
+  `rec[0x10] = container[0x14] + FanShape[k%3].word1 * rand(50)`;
+  `vel = getRandom(3)+5`; estado=3 (0x68bf4).
+- estado 3 (0x68c0c): persecución estándar, vida−0xf; llegada con
+  polaridad INVERTIDA (bhi/ble → caída = llegó; mismo predicado que los
+  casos 13/14) → estado=0; último registro: arg==0 → kill-request
+  (0x68c86); arg≠0 → RESET de todos los registros a estado=2 (0x68c6e,
+  relanza la oleada — como 13/14).
+
+### 36.43.3 Familia oleada completa (casos 13-17)
+
+| caso | tabla | índice | magnitud | vel | vida/tick | al llegar (arg≠0) |
+|------|-------|--------|----------|-----|-----------|-------------------|
+| 13 | Diagonal 4×8 | k&3 | rand(80) | rand(3)+5 | −15 | reset OLEADA |
+| 14 | Fan 3×8 | k%3 | rand(80) | rand(3)+5 | −15 | reset OLEADA |
+| 15 | Diagonal 4×8 | k&3 | rand(30)+20 | rand(2)+3 | −25 | respawn individual |
+| 16 | Diagonal 4×8 | k&3 | rand(60)+20 | rand(3)+6 | −15 | respawn individual |
+| 17 | Fan 3×8 | k%3 | rand(50) | rand(3)+5 | −15 | reset OLEADA |
+
+Todos: persecución estándar __divsi3 hacia el destino, llegada |Δ|≤9 en
+ambos ejes (+9/cmp 0x12) + timer>0x14, registro → estado=0; con arg==0
+kill-request solo en el último registro.

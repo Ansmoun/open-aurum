@@ -117,7 +117,90 @@ Recupera myGEM del tempdata de sesión; retorna el valor (o −1):
 callSystemPopup(getLocalizedString("KEY_STR_2042" @0x774c2)). Callers:
 startGameInit @0x229cc, loadGemDataFromFile @0x4d5ba.
 
-## 2. PENDIENTES
+## 2. Clúster equip-group y cooltime de inventario — u172 (CERRADO trazado 1:1, sin port)
+
+8 funciones FALTANTES → ENTENDIDO: `checkEquipGroupTypeItem` (0x5d0c0),
+`checkRighthandEquipGroupTypeItem` (0x5d114), `checkLefthandEquipGroupTypeItem`
+(0x5d144), `getEquipGroupItemId` (0x64cec), `checkInvenItemUse` (0x4f224),
+`setInvenSameGroupTypeCooltime` (0x4f294), `setInvenCooltimeCounter`
+(0x4f204), `getInvenCooltimeCounter` (0x4f214).
+
+### 2.0 Slots y globals
+
+| slot ELF | *slot / var | papel |
+|---|---|---|
+| 0x795c0 | 0x11e872 | equipItemInven (ya en u164; +0x13e arma derecha, +0x1a8 arma izquierda, s16) |
+| 0x795c4 | 0x10ff9e | quickSlot: array de records de 0xa bytes (+0 tipo u8, +2 item s16, +6 contador/cooltime s16, +8 cooltime s16; 8 records: fin en base+0x50) |
+| 0x79af8 | 0x110198 | m_nInvenCooltimeCounter (int) |
+| 0x792e0 | 0xeeaf0 | ITEM_DATA (ya en u164): 868 items (0x364), stride 9 (0x1e84 bytes hasta 0xf0974); +0 group (sbyte), +1 group-exacto, +2 sub-type |
+
+### 2.1 checkEquipGroupTypeItem(type) — ELF 0x5d0c0 / G 0x6d0c0
+
+¿Hay un arma equipada del grupo `type`? Revisa ambas manos:
+1. rh = (s16)equipItemInven[+0x13e]; si rh >= 0 y ITEM_DATA[rh*9] (byte +0,
+   leído con ldrsb → con signo) == type → return 1.
+2. Si no: lh = (s16)equipItemInven[+0x1a8]; si lh < 0 → return 0; si no →
+   return (ITEM_DATA[lh*9] == type). (Extensión de signo verificada con
+   capstone: lsls/asrs #16 @0x5d0ea-0x5d0ee.)
+Callers: 6 en la zona de touch de equipo 0x5e9b8..0x5ef7a.
+
+### 2.2 checkRighthandEquipGroupTypeItem(type) — ELF 0x5d114 / G 0x6d114
+
+Solo mano derecha: rh = (s16)equipItemInven[+0x13e]; si rh >= 0 →
+return (ITEM_DATA[rh*9] == type) (vía rsbs/adcs); si no → 0. Callers: 9 en
+0x5ea04..0x5efc4.
+
+### 2.3 checkLefthandEquipGroupTypeItem(type) — ELF 0x5d144 / G 0x6d144
+
+Solo mano izquierda: lh = (s16)equipItemInven[+0x1a8]; misma lógica que §2.2.
+Callers: 9 en 0x5ea36..0x5eff6.
+
+### 2.4 getEquipGroupItemId(group, sub) — ELF 0x64cec / G 0x74cec
+
+Elige al azar un item equipable del grupo (group, sub); devuelve su índice
+(0..0x363) o 0xffff (-1):
+1. Pasada 1 (puntero, stride 9, hasta ITEM_DATA + 0x1e84 = 0xf0974): cuenta
+   (u32) los items con checkEquipItem(item[+0]) != 0 && item[+1] == group &&
+   item[+2] == sub. (checkEquipItem PORTADA.)
+2. Si count == 0 → return 0.
+3. pick = getRandom(count) + 1 (1..count).
+4. Pasada 2 (índice r5 = 0.., stride 9): devuelve el índice del pick-ésimo
+   match; límite del bucle r5 == 0xd9<<2 = 0x364 (868 items ✓ consistente
+   con el tamaño de la tabla); si se agota → return 0xffff.
+Caller: setDropItemForEquip @0x4e418 (PORTADA).
+
+### 2.5 checkInvenItemUse(itemIdx) — ELF 0x4f224 / G 0x5f224
+
+¿Se puede usar el item `itemIdx`? Recorre los 8 records de quickSlot
+(stride 0xa):
+- record[+0] == 3 (slot vacío) → siguiente.
+- slotItem = (s16)record[+2]; si ITEM_DATA[slotItem*9] ==
+  ITEM_DATA[itemIdx*9] (mismo group) y (s16)record[+6] > 0 → return 0
+  (cooltime activo en otro slot del mismo grupo).
+- Si ningún slot del grupo está en cooltime: group = ITEM_DATA[itemIdx*9];
+  si group == 0x1a → return (getInvenCooltimeCounter() <= 0) (truco
+  (c | (c-1)) >> 31); si no → return 1.
+Caller: fcn.000348a0 (+0x2be, +0x2f8).
+
+### 2.6 setInvenSameGroupTypeCooltime(itemIdx) — ELF 0x4f294 / G 0x5f294
+
+Aplica cooltime a los slots del mismo grupo:
+1. Recorre quickSlot: si record[+0] != 3 y ITEM_DATA[record[+2]*9] ==
+   ITEM_DATA[itemIdx*9] y (s16)record[+6] <= 0 → record[+6] = 0x3c (60);
+   record[+8] = 0x3c; found = 1.
+2. Si found y ITEM_DATA[itemIdx*9] == 0x1a y getInvenCooltimeCounter() == 0
+   → setInvenCooltimeCounter(0x3c).
+Caller: fcn.000348a0 (+0x318).
+
+### 2.7 setInvenCooltimeCounter(v) / getInvenCooltimeCounter() — ELF 0x4f204 / 0x4f214 (G 0x5f204 / 0x5f214)
+
+Setter/getter trivial de m_nInvenCooltimeCounter (0x110198, slot 0x79af8).
+Callers del setter: quickSlotPopupKey @0x2a980, quickSlotPopupTouch @0x2ac2c,
+setInvenSameGroupTypeCooltime @0x4f304, initGamePlaying @0x538dc,
+updateOurLeader @0x55138. Del getter: checkInvenItemUse @0x4f276,
+setInvenSameGroupTypeCooltime @0x4f2fa, updateOurLeader @0x5512e.
+
+## 3. PENDIENTES
 
 1. u171: callers de addGem (0x49cd0) — grep en pdc al portear.
 2. u171: HIPÓTESIS §1.5 (rol de "shareGData": espejo anti-tamper vs
@@ -126,3 +209,7 @@ startGameInit @0x229cc, loadGemDataFromFile @0x4d5ba.
    verificar con capstone al portear.
 4. u171: RESUELTO — encapData (0x4cd5c) y decapData (0x4d4a0) ya PORTADAS
    (pre-u119, save.c save_encap_data/save_decap_data; ver SUBSISTEMAS).
+5. u172: semántica del byte +0 de ITEM_DATA (group con ldrsb → con signo) y
+   del umbral 0x1a en §2.5/§2.6 (¿grupo de consumibles?) — A/B contra el
+   APK al portear.
+

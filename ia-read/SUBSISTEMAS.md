@@ -581,13 +581,13 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x49cd0 | 0x59cd0 | `addGem` | ENTENDIDO | docs/contract_inventario.md §1.1 (u171, sin port) |
 | 0x642d0 | 0x742d0 | `checkBlockSocketItem` | PORTADA (u140: item.c item_check_block_socket; NULL -> 0 (subs/beq @0x642d4-6); id = (s16)rec[0] (ldrsh @0x642dc); checkEquipItem((s8)ITEM_DATA[id*9]) bl 0x63b3c @0x642e8, beq 0x64314 -> 0 (ITEM_DATA via GOT 0x792e0 -> 0xeeaf0); sockets = (s8)rec[4] (ldrsb @0x64304); lim = (s16)ITEM_OPTION_DATA[id*0x1a + 0x18] (muls 0x1a @0x642f8, GOT 0x795f0 -> 0xe7bc2, ldrsh [r3,0x18] @0x64308); r0 = 1 @0x642fe, cmp/blt @0x6430a-c -> 1 si sockets < lim, si no 0 (movs @0x6430e); retorno (u8) @0x64310-2) | item.c, item.h, tests/inven_sck_test.py |
 | 0x64320 | 0x74320 | `checkEmptySocketItem` | PORTADA (u140: item.c item_check_empty_socket; NULL -> 0; id < 0 -> 0 (cmp/blt @0x6432e-30); checkEquipItem == 0 -> 0 (bl 0x63b3c @0x6433e); n = (s8)rec[4] (ldrsb @0x64348); loop b cond 0x6435a (cmp r3,r2; blt 0x6434e): adds r4,#2 + ldrsh r1,[r4,#4] -> slot = (s16)rec[6 + 2k]; slot < 0 -> return 1 (blt 0x64362 @0x64356); agotado -> 0 (movs @0x6435e)) | item.c, item.h, tests/inven_sck_test.py |
-| 0x5d0c0 | 0x6d0c0 | `checkEquipGroupTypeItem` | FALTANTE | — |
+| 0x5d0c0 | 0x6d0c0 | `checkEquipGroupTypeItem` | ENTENDIDO | docs/contract_inventario.md §2.1 (u172, sin port) |
 | 0x63b3c | 0x73b3c | `checkEquipItem` | PORTADA | drop.h, item.c, item.h … |
 | 0x65074 | 0x75074 | `checkFullInven` | PORTADA | inventory.c, inventory.h, main.c … |
 | 0x65644 | 0x75644 | `checkFullStashInven` | PORTADA (u134: inven_check_full_stash en inventory.c; b5=(s8)ITEM_DATA[id*9+5] @0x65658-66; rama b5!=0 @0x656d4: idioma asrs/lsrs/cmp/adcs/adds#2 @0x656e0-e8 -> 2+(a<0)+(b<0)+((u32)a>=(u32)b) con a=(s8)*0x11ebc3 b=(s8)*0x11ebc2, a==b->3; rama b5==0: cap0=ldrh [0x11c934] @0x65674, bl searchItemFromInven 0x6295c @0x65676, si !=0 bl getItemTotalCount 0x65018 @0x65690 con r0 DESCARTADO (ASM literal) y r5=ldrsh [0x11c934] @0x65698; q=n/r5 trunc blx __divsi3 0x6e9b8 @0x6569e, rem blx __aeabi_idivmod 0x6ea94 @0x656a8, slots=(s8)(u8)(q+(rem!=0)) @0x656a4-c2; bgt @0x656ce -> 3 : 2 @0x656ca/d0) | inventory.c, inventory.h, tests/inven_stash_test.py |
-| 0x4f224 | 0x5f224 | `checkInvenItemUse` | FALTANTE | — |
-| 0x5d144 | 0x6d144 | `checkLefthandEquipGroupTypeItem` | FALTANTE | — |
-| 0x5d114 | 0x6d114 | `checkRighthandEquipGroupTypeItem` | FALTANTE | — |
+| 0x4f224 | 0x5f224 | `checkInvenItemUse` | ENTENDIDO | docs/contract_inventario.md §2.5 (u172, sin port) |
+| 0x5d144 | 0x6d144 | `checkLefthandEquipGroupTypeItem` | ENTENDIDO | docs/contract_inventario.md §2.3 (u172, sin port) |
+| 0x5d114 | 0x6d114 | `checkRighthandEquipGroupTypeItem` | ENTENDIDO | docs/contract_inventario.md §2.2 (u172, sin port) |
 | 0x2b888 | 0x3b888 | `checkWearItem` | FALTANTE | — |
 | 0x281a0 | 0x381a0 | `checkWearItemInven` | PORTADA | shop.c, shop.h |
 | 0x30f54 | 0x40f54 | `drawCharEquip` | FALTANTE | — |
@@ -606,12 +606,12 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x66afc | 0x76afc | `equiplimitvalue` | FALTANTE | — |
 | 0x49cec | 0x59cec | `fakeSaveGemData` | ENTENDIDO | docs/contract_inventario.md §1.5 (u171, sin port) |
 | 0x638dc | 0x738dc | `freeTmpItemInven` | PORTADA | shop.c, shop.h, main.c (u115; hook legacy free_tmp_item_inven conservado) |
-| 0x64cec | 0x74cec | `getEquipGroupItemId` | FALTANTE | — |
+| 0x64cec | 0x74cec | `getEquipGroupItemId` | ENTENDIDO | docs/contract_inventario.md §2.4 (u172, sin port) |
 | 0x639c4 | 0x739c4 | `getEquipItemPosFromInvenItem` | FALTANTE | — |
 | 0x64a34 | 0x74a34 | `getEquipItemWithEnemyLevel` | FALTANTE | — |
 | 0x30e90 | 0x40e90 | `getEquipPosX` | FALTANTE | — |
 | 0x30eb4 | 0x40eb4 | `getEquipPosY` | FALTANTE | — |
-| 0x4f214 | 0x5f214 | `getInvenCooltimeCounter` | FALTANTE | — |
+| 0x4f214 | 0x5f214 | `getInvenCooltimeCounter` | ENTENDIDO | docs/contract_inventario.md §2.7 (u172, sin port) |
 | 0x62930 | 0x72930 | `getItemInvenType` | PORTADA | inventory.c, inventory.h, main.c … |
 | 0x28334 | 0x38334 | `getMainInvenItemIndex` | FALTANTE | — |
 | 0x3e4ac | 0x4e4ac | `handleItemInvenPopup` | FALTANTE | — |
@@ -636,8 +636,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6295c | 0x7295c | `searchItemFromInven` | PORTADA | ingamemenu.h, inventory.c, inventory.h … |
 | 0x65708 | 0x75708 | `searchItemFromStash` | PORTADA (u134: inven_search_item_from_stash en inventory.c; r6=(s8)*0x11ebc2 via slot 0x79828 (literal add-pc 0x14116 @pool 0x65748 + pc 0x65712), r4=*(0x7977c)=0x11ebc4 (0x14060 @pool 0x6574c); loop while (s8)i<(s8)count @0x6573a-40, (s16)rec[i].id==id -> return arr+0x6a*i (muls word @0x65732-6); agotado -> 0 @0x65742) | inventory.c, inventory.h, tests/inven_stash_test.py |
 | 0x4e284 | 0x5e284 | `setDropItemForEquip` | PORTADA | drop.h, reward.h |
-| 0x4f204 | 0x5f204 | `setInvenCooltimeCounter` | FALTANTE | — |
-| 0x4f294 | 0x5f294 | `setInvenSameGroupTypeCooltime` | FALTANTE | — |
+| 0x4f204 | 0x5f204 | `setInvenCooltimeCounter` | ENTENDIDO | docs/contract_inventario.md §2.7 (u172, sin port) |
+| 0x4f294 | 0x5f294 | `setInvenSameGroupTypeCooltime` | ENTENDIDO | docs/contract_inventario.md §2.6 (u172, sin port) |
 | 0x6c0c4 | 0x7c0c4 | `showGemDataChangeWarning` | ENTENDIDO | docs/contract_inventario.md §1.8 (u171, sin port) |
 | 0x65b78 | 0x75b78 | `sortAllItemInven` | PORTADA | shop.c, shop.h |
 | 0x629d8 | 0x729d8 | `sortInventory` | PORTADA | inventory.c, inventory.h, shop.c (u111; 6 casos via tabla uhi @0x629ea, caso 4 no-op; callers reales solo arg 0) |

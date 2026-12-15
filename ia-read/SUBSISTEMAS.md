@@ -182,7 +182,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b4a8 | 0x7b4a8 | `makeDataPacket1` | OMITIDA red (candidato) | u188: getNetworkP + NET_WriteIntInfo/NET_WriteStringInfo (packet saliente de red); llaman successConnectNetwork1 0x6b674 y runNetwork; decisión final COORD |
 | 0x1d42c | 0x2d42c | `makeRecoverySaveData` | PORTADA (u119: save.c/save.h save_make_recovery_save_data; re-graba los 5 ficheros desde base+0xc14 con FILE_SaveNSData bl 0x6c214 @0x1d498 usando idx=(s8)buf[off+4] @0x1d486-8 y len BE32 (UTIL_ByteToInt @0x6bd74); callers bl: NINGUNO (bloque red OMITIDA)) | save.c, save.h |
 | 0x2d660 | 0x3d660 | `optionDataKey` | PORTADA | optionsmenu.c, optionsmenu.h, rayapp.c |
-| 0x2d7e8 | 0x3d7e8 | `optionDataTouch` | FALTANTE | — |
+| 0x2d7e8 | 0x3d7e8 | `optionDataTouch` | ENTENDIDO | contract_save §6 (u188: trazado 1:1, 5 filas → inGameMenuSelectIdx2 + pressTouchKeyEvent(−5)/−0x10, rect pad inGameStatus 9 → menú 0x25) |
 | 0x49c38 | 0x59c38 | `readDataBoolean` | PORTADA | save.c `save_read_data_boolean` (entrada STALE: ya estaba portada, verificado u116) |
 | 0x49a2c | 0x59a2c | `readDataByte` | PORTADA | dialog.c, dialog.h, map.h |
 | 0x49a94 | 0x59a94 | `readDataInt` | PORTADA | save.c `save_read_data_int` (entrada STALE: ya estaba portada, verificado u116) |

@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **28** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **26** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -931,12 +931,12 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x27a78 | 0x37a78 | `totalPopupTouch` | PORTADA | popupdraw.c, popupdraw.h, shop.c |
 | 0x4eec4 | 0x5eec4 | `updateDrawWar` | FALTANTE | — |
 
-### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 3, entendidas sin port 10)
+### INPUT (TOUCH/KEY/PAD) — 21 funciones (portadas 8, faltantes 1, entendidas sin port 12)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x60b88 | 0x70b88 | `checkReturnKey` | ENTENDIDO | contract_hud §1.6 (u202): 1 si *(u32)0x10ee18==3 o getPopupType()==0x14 o (estado==2 y byte 0x110f01==1 y lider[+0x96]==0xb); callers 0x2310e/0x2320e |
-| 0x50248 | 0x60248 | `controlCustomTouch` | FALTANTE | — |
-| 0x4ff78 | 0x5ff78 | `drawControlCustom` | FALTANTE | — |
+| 0x50248 | 0x60248 | `controlCustomTouch` | ENTENDIDO | contract_events §26.1 (u259: rama drag (readyTouchPress!=0 + controlDragDetect 0x10fdd8 + t[0x11]) mueve rec de joypadData por inGameMenuSelectIdx2 con gap; tap: back (controlChanged 0x10fdd9 -> popup "Save Changes?" 0x7719e / si no changeInGameMenu(7)), Reset copia JOYPAD_DATA->joypadData + resetJoyPadTouchdata4iPad, Save -> saveJoypad2File (QUIRK: controlChanged = byte bajo de cercanía del rect Reset), 6 rects slot -> inGameMenuSelectIdx3=slot y rec[8]=slot-2, scan 8 jt rects -> selecciona rec i, gapX/Y = t−rec) |
+| 0x4ff78 | 0x5ff78 | `drawControlCustom` | ENTENDIDO | contract_events §26.2 (u259: fondo baseImg[+0xc4] en CX/CY con SetScale(3); UP/ataque con imagen+box de joypadData/joypadTouchData, recs 2..7 sólo box; color sel 0xff9c00/0xa0a0a0; drawQuickSlot(0,0); panel Reset "Reset"/"Save" ("Save" gris si !controlChanged), título "Size"; loop 6 iconos img[+0x80] x=0x32+i*0x28 con drawGameUIActiveBox si inGameMenuSelectIdx3==i; drawCancelButton) |
 | 0x4f768 | 0x5f768 | `drawVirtualPad` | ENTENDIDO | contract_events §25.1 (u258: UP img[+0xfc+0x20] en (0x50,SCRHEIGHT−0x50); 4 casos nextFieldMove (4/0/2/6) gated por pressedTouch 0x1066e9 con flips GL 7/4/5/3; ataque img[+0x78] en (SCRWIDTH−0x29, SCRHEIGHT−0x29); combo img[+0x7c] si (s8)initComboCounter 0x106701>0; canISave -> alpha 0xaa img[+0x48] + 0xff img[+0xfc+0x14]) |
 | 0x4fc64 | 0x5fc64 | `drawVirtualPad4iPad` | ENTENDIDO | contract_events §25.2 (u258: igual a 25.1 pero coords/scale desde joypadData 0x10fe1c (jd[0/4/8] UP, jd[0xc/0x10/0x14] ataque) con GRP_SetScale; ataque consume y resetea fireKeyPressedDraw 0x10fdcc; offsets iPad casos 2 (x+0x19,y−0xa) y 6 (y−0xc)) |
 | 0x2a4ac | 0x3a4ac | `gameTitleKey` | PORTADA | boot.c, boot.h, rayapp.c |

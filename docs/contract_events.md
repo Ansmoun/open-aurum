@@ -1677,11 +1677,105 @@ joypadData/joypadTouchData — usa los mismos rects fijos que la variante
 normal; el modo iPad sólo existe en el dibujado (25.2). Clon literal
 (copy-paste del original).
 
-### 25.5 Observación: init sin nombre 0x4fa8c..0x4fc64 (sin dynsym, sin fila)
+### 25.5 Observación: trío con dynsym entre virtualPadTouch y drawVirtualPad4iPad
 
-Entre virtualPadTouch y drawVirtualPad4iPad: si `isPad() (0x6c090) != 0`
-inicializa campo a campo joypadData (0x10fe1c) y JOYPAD_DATA (0x10fe7c)
-(x=0x50, y desde SCRHEIGHT/SCRWIDTH, scale); helper float previo
-0x4fa5c..0x4fa88 = `(int)(a * (b*0.1f + 1.0f))` vía __aeabi_i2f/fmul/fadd/
-f2iz (coordenadas relativas a escala). No es FALTANTE (sin fila en
-SUBSISTEMAS); queda anotado para el census futuro.
+CORRECCIÓN u259: la nota previa de sesión los trató como una función sin
+nombre; los tres tienen dynsym:
+
+- `calcScaledSize` 0x4fa5c..0x4fa88 (48 B): devuelve
+  `(int)((float)a * ((float)b * 0.1f + 1.0f))` vía __aeabi_i2f/fmul/fadd/
+  f2iz (tamaño escalado por el factor de registro).
+- `resetJoyPad4iPad` 0x4fa8c..0x4fb5a (208 B): si `isPad() (0x6c090) != 0`
+  inicializa campo a campo joypadData (0x10fe1c) y JOYPAD_DATA (0x10fe7c)
+  (posiciones por defecto: x=0x50, y derivado de SCRHEIGHT/SCRWIDTH).
+- `resetJoyPadTouchdata4iPad` 0x4fb5c..0x4fc64 (264 B): recalcula
+  joypadTouchData (0x10fddc) = 8 entradas × {w, h} (8 B c/u): w/h =
+  calcScaledSize(GL_GetImageWidth/Height(img), escala del record i de
+  joypadData). Imagen por entrada: e0 = img[+0xfc+0x20] (escala jd[8]),
+  e1 = img[+0x78] (jd[0x14]), e2 = img[+0x50] (jd[0x20]), e3..e7 =
+  img[+0x7c] (jd[0x2c/0x38/0x44/0x50/0x5c]).
+
+LAYOUT confirmado por estas funciones: joypadData = 8 records × 0xc =
+{x (i*12), y (+4), scale float (+8)}; joypadTouchData = 8 × {w, h}.
+Estas 3 funciones NO tienen fila FALTANTE en SUBSISTEMAS (census futuro).
+
+## 26. Customización de controles: controlCustomTouch 0x50248 + drawControlCustom 0x4ff78 — u259 (CERRADOS trazado 1:1, sin port)
+
+Estado: controlDragDetect (0x10fdd8, GOT 0x79b10) u8; controlDragGapX
+(0x10fdd4, GOT 0x79b14) s32; controlDragGapY (0x10fdd0, GOT 0x79b18) s32;
+controlChanged (0x10fdd9, GOT 0x7973c) u8; inGameMenuSelectIdx (0x10ea3e)
+u8; inGameMenuSelectIdx2 (0x10ea3d) u8 = record de joypadData seleccionado
+(0..7); inGameMenuSelectIdx3 (0x10ea3c) s8 = slot asignado.
+joypadData = 8×{x, y, scale} (contract_events §25.5); joypadTouchData =
+8×{w, h}.
+
+### 26.1 controlCustomTouch() 0x50248..0x504fe (0x2b6 B, pool hasta 0x5053c)
+
+t = getTouchEvent (0x22e24); tx=[t], ty=[t+4], t11 = *(u8*)(t+0x11);
+p = readyTouchPress (0x22d60).
+
+Rama DRAG (p != 0):
+- Si *(u8*)controlDragDetect == 0 -> return; si t11 == 0 -> return.
+- rec = joypadData + (s8)*inGameMenuSelectIdx2*0xc;
+  rec.x (jd[i*12+0]) = tx - controlDragGapX;
+  rec.y (+4) = ty - controlDragGapY;
+  *(u8*)inGameMenuSelectIdx = 1; return.
+
+Rama TAP (p == 0): primero `*(u8*)controlDragDetect = 0`, luego rects con
+closePointToRect (0x22fac):
+- Back (SCRWIDTH-0x1f, 0, 0x1f, 0x1f): si controlChanged != 0 ->
+  `setPopupInfo(0, -1, "Save Changes?" @0x7719e, 0xfff9d7, -1, 4)`
+  (0x2b334) y return; si no -> `changeInGameMenu(7)` (0x2cbb0) +
+  `*(u8*)inGameMenuSelectIdx = 1`; return.
+- Reset (0x14, 0x14, 0x82, 0x28): copia JOYPAD_DATA (0x10fe7c) ->
+  joypadData (0x60 B, 24 words); `resetJoyPadTouchdata4iPad()` (0x4fb5c);
+  *(u8*)inGameMenuSelectIdx = 1; return (controlChanged NO se toca).
+- Save (0x96, 0x14, 0x82, 0x28): si controlChanged == 0 -> return;
+  `saveJoypad2File()` (0x49d3c); `*(u8*)controlChanged = *(u8*)(sp+0x10)`.
+  QUIRK: el byte escrito es el byte bajo de la cercanía devuelta por el
+  closePointToRect del botón Reset (sp+0x10 en ese punto), no un booleano
+  calculado.
+- 6 rects de slot (0x20+i*0x28, 0x4d, 0x24, 0x24), i=0..5; primer hit ->
+  slot = i (init -1). Tras el loop, si slot != -1:
+  *(u8*)inGameMenuSelectIdx3 = (u8)slot;
+  rec = jd + (s8)*inGameMenuSelectIdx2*0xc; rec[8] (campo scale) =
+  (s8)slot - 2; *(u8*)controlChanged = 1; resetJoyPadTouchdata4iPad();
+  return.
+- Si ningún rect de slot: scan de las 8 entradas de joypadTouchData
+  (jt = jtd + i*8 = {w, h}; rec = jd + i*0xc):
+  - i <= 1: rect = (rec.x - jt.w/2, rec.y - jt.h/2, jt.w, jt.h)
+    (divisiones con redondeo hacia -inf vía ajuste de signo).
+  - i >= 2: rect = (rec.x, rec.y, jt.w, jt.h).
+  - Hit -> *(u8*)inGameMenuSelectIdx2 = (u8)i;
+    *(u8*)inGameMenuSelectIdx3 = (u8)(jd[i*0xc+8] + 2);
+    *(u8*)controlChanged = 1; controlDragGapX = tx - rec.x;
+    controlDragGapY = ty - rec.y; return.
+
+### 26.2 drawControlCustom() 0x4ff78..0x501fe (0x286 B, pool hasta 0x50248)
+
+- `GRP_SetScale(3)` (r0=3 literal); fondo
+  `GRP_DrawImageEX(baseImg (0x11c7b4, GOT 0x792bc)[+0xc4], CX, CY, 4, 0, 1)`.
+- sel = (s8)*inGameMenuSelectIdx2; color de selección = 0xff9c00, normal =
+  0xa0a0a0; GRP_DrawBox(x, y, w, h, 4, 0).
+- UP: `GRP_SetScale(jd[8])`; `GRP_DrawImageEX(gamePlayingImg[+0xfc+0x20],
+  jd[0], jd[4], 4, 0, 1)`; color sel==0; box (jd[0], jd[4], jt[0], jt[4]).
+- Ataque: `GRP_SetScale(jd[0x14])`;
+  `GRP_DrawImageEX(gamePlayingImg[+0x78], jd[0xc], jd[0x10], 4, 0, 1)`;
+  color sel==1; box (jd[0xc], jd[0x10], jt[8], jt[0xc]).
+- Records 2..7 (sólo box, sin imagen): color sel==k; box
+  (jd[k*0xc], jd[k*0xc+4], jt[k*8], jt[k*8+4]) para k=2..7.
+- `drawQuickSlot(0, 0)` (0x3ddf8) encima.
+- Panel Reset: `drawGameUIBox(0x14, 0x14, 0x82, 0x64, 0, 0)` (0x61670);
+  `drawGameUIWidthBox(0x55, 0x28, 0x6e, 4, 0x10)` (0x61964);
+  `GRP_SetColor(0xded7de)`; `GL_DrawString("Reset" @0x7718e, 0x55, 0x28, 4)`
+  (0x6c414).
+- Botón Save: `drawGameUIWidthBox(0xd7, 0x28, 0x6e, 4, 0)`; color =
+  controlChanged != 0 ? 0xded7de : 0xa0a0a0;
+  `GL_DrawString("Save" @0x77194, 0xd7, 0x28, 4)`.
+- Título: `GRP_SetColor(0xa8bbf8)`;
+  `GL_DrawString("Size" @0x77199, 0x3c, 0x46, 4)`.
+- Loop i=0..5 (x = 0x32 + i*0x28): `GRP_SetScale(i-7)`;
+  `GRP_DrawImageEX(gamePlayingImg[+0x80], x, 0x5f, 4, 0, 1)`; si
+  `(s8)inGameMenuSelectIdx3 == i` ->
+  `drawGameUIActiveBox(x, 0x5f, 0x24, 0xc, 4, 0xc)` (0x617a4).
+- `drawCancelButton()` (0x60bdc).

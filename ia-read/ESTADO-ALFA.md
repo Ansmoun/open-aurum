@@ -4,6 +4,22 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u259 (2026-12-15, sesion 3)
+
+- Lote CUSTOM CONTROLES (2 funciones, TOTAL FALTANTE 28 -> 26):
+  controlCustomTouch 0x50248 (drag con controlDragDetect/gapX/Y sobre
+  joypadData; tap: back con confirmación "Save Changes?" si controlChanged,
+  Reset = copia JOYPAD_DATA->joypadData + resetJoyPadTouchdata4iPad, Save =
+  saveJoypad2File con QUIRK controlChanged=byte de cercanía, 6 rects de
+  slot y scan de 8 rects de joypadTouchData) + drawControlCustom 0x4ff78
+  (boxes de los 8 records de joypadData con selección, quickslots, panel
+  Reset/Save, título "Size", 6 iconos con drawGameUIActiveBox).
+  CORRECCIÓN a §25.5: el trío 0x4fa5c/0x4fa8c/0x4fb5c SÍ tiene dynsym
+  (calcScaledSize / resetJoyPad4iPad / resetJoyPadTouchdata4iPad); layout
+  joypadData = 8×{x,y,scale}, joypadTouchData = 8×{w,h}. Documentado en
+  contract_events §26.
+- FALTANTES 28 -> 26. Siguiente: u260 gamePlayingPress/ReleaseTouch x4.
+
 ## u258 (2026-12-15, sesion 3)
 
 - Lote VIRTUAL PAD (4 funciones, TOTAL FALTANTE 32 -> 28): drawVirtualPad

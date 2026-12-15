@@ -113,10 +113,24 @@ sin conflicto de contenido). Unidades cerradas:
   @0x2676a + gameMenuPaint @0x43370). SUBSISTEMAS MAPA faltantes 15 -> 13
   (TOTAL FALTANTE 157 -> 155).
 
-Siguiente: FALTANTES puros por tamaño (MAPA restante 13: checkMoreFieldSpawn,
+- u205 pushFootStep 0x2507c — contract_map §7.10, CERRADO 1:1: paso del
+  líder (dir = getRotateDirection((s8)lider[+0x97],4) @0x2508c; si
+  (u8)**(0x794c8)→byte 0x10ff6d > 0x7f: dir = getRotateDirection de ese
+  byte y dist = 0x24 (2 tiles, carrera), si no 0x12 (1 tile);
+  setUnitStatus(lider,0) en estados 2/0xb; removeUnitPosition 0x23598 en
+  la celda vieja + avance px/py con directionResult 0x7d8c0 (slot 0x79490,
+  u158) + setUnitMapObjPosition 0x235d0 en la nueva; caller único runResult
+  @0x2677e (mismo handler que las 2 llamadas a portalVisitCheck).
+  CORRECCIÓN contract_combate: el slot 0x7941c NO es fieldMap/alias de
+  0x79420 — su valor en reposo (R_ARM_RELATIVE) es 0x1d649c = canvas .bss
+  del suelo compuesto 1024×1024 u16 (coincide con contract_map §3
+  "imagen de suelo compuesta 0x8941C"); fieldMap vive SOLO en 0x79420.
+  SUBSISTEMAS MAPA faltantes 13 -> 12 (TOTAL FALTANTE 155 -> 154).
+
+Siguiente: FALTANTES puros por tamaño (MAPA restante 12: checkMoreFieldSpawn,
 clearMyField, closeRectBetweenRect, drawGameUIMapBox, drawMapBoard,
-drawMapBox, drawWarpGate, fieldKeyPressed, miniMapKey, miniMapTouch,
-pushFootStep + 2; EVENTOS 17; ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10).
+drawMapBox, drawWarpGate, fieldKeyPressed, miniMapKey, miniMapTouch + 2;
+EVENTOS 17; ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10).
 
 ---
 

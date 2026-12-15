@@ -528,6 +528,37 @@ con los handlers de runResult que la llaman). Callers (barrido BL, 3):
 `runResult` @0x266fe y @0x2676a (dos acciones del jump table,
 contract_events §5) y `gameMenuPaint` @0x43370.
 
+### 7.10 pushFootStep 0x2507c (u204)
+
+0x2507c..0x2515a. Sin args. Da el paso de avance al LÍDER (remove de la
+celda vieja + avance px/py + set en la celda nueva del grid de unidades).
+Caller ÚNICO (barrido BL): `runResult` @0x2677e — el MISMO handler que
+llama portalVisitCheck (@0x266fe/@0x2676a, §7.9).
+
+1. `leader = *(0x11181c)` (slot 0x79318); `dir = getRotateDirection
+   0x60dfe((s8)leader[+0x97], 4)` → sp+0x0c @0x2508c-0x25096 (facing del
+   líder; getRotateDirection PORTADA en move.c).
+2. `st = (s8)leader[+0x96]` @0x25098-0x2509e:
+   - st == 2: si `(u8)**(slot 0x794c8) > 0x7f` (byte @0x10ff6d, sin
+     nombre en globals.md) → `dir = getRotateDirection((s8)**(0x794c8), 4)`
+     @0x250b2 y dist = 0x24; si no dist = 0x12. En ambos:
+     `setUnitStatus 0x58df0(leader, 0)` @0x250be.
+   - st == 0xb: `setUnitStatus(leader, 0)` @0x250ce y dist = 0x24.
+   - resto: dist = 0x12 (0x12 = 18 px = 1 tile; 0x24 = 2 tiles, carrera).
+3. tx = cPtO 0x60d10(leader[+0x92]) → sp+0x14; ty = cPtO(leader[+0x94])
+   @0x250dc-0x250ec.
+4. `removeUnitPosition 0x23598(*(0x79420) = fieldMap, tx, ty, (s8)leader[0])`
+   @0x25100 — libera la celda vieja del grid (u203 §7.6: pone 0xff si
+   coincide el tipo).
+5. Avance con la tabla directionResult **0x7d8c0** (slot 0x79490, ya
+   documentada u158; pares (s8 dx, dy) indexados dir*2):
+   `leader[+0x92] = (u16)(px + dx*dist)` @0x25104-0x25124 (lsls/lsrs u16
+   explícito); `leader[+0x94] = py + dy*dist` @0x25126-0x25136.
+6. ntx = cPtO(leader[+0x92]), nty = cPtO(leader[+0x94]) @0x25138-0x25146;
+   `setUnitMapObjPosition 0x235d0(fieldMap, ntx, nty, (s8)leader[0], 1)`
+   @0x25154 (PORTADA, SUBSISTEMAS 0x235d0; u203: escribe type en
+   celda[+4] del grid si cond!=0 o celda libre).
+
 ## 8. Pendientes del subsistema mapa
 
 - [u203] Papel exacto del global 0x10670c (la ponen a 0 clearMapTile

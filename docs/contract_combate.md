@@ -673,13 +673,13 @@ lit&0xffff; u156 corrigió varias filas de §2/§3/§4 por esto).
 |---|---|---|
 | 0x79eb0 | 0x11009c | damagePrint (array de records 0xc, 0xf0/0xc = 20 entradas) |
 | 0x79970 | 0x110024 | criticalPrint (array de records 0xc, 0x78/0xc = 10 entradas) |
-| 0x7941c | 0x116508 | fieldMap (struct; +0x519e s16 scroll X, +0x51a0 s16 scroll Y) |
+| 0x7941c | 0x1d649c | canvas del suelo compuesto 1024×1024 u16 (CORREGIDO u204: NO es fieldMap/alias — el word en reposo del slot es 0x1d649c, buffer .bss; ver contract_map §3 Globals) |
 | 0x79eac | 0x10feec | grenadeSlot (2 records de 0x24) |
 | 0x79250 | 0x1ea100 | g_nGameCounter (int) |
 | 0x79a3c | 0x1303c4 | m_cEffectImage (tabla de imágenes; ver §1.0) |
 | 0x79968 | 0x11c62c | combatEffectImg (tabla; +0x10, +0x14, +0x38 imgs) |
 | 0x792d4 | 0x11c670 | gamePlayingImg |
-| 0x79420 | 0x116508 | fieldMap (alias del slot 0x7941c) |
+| 0x79420 | 0x116508 | fieldMap (struct; +0x519e s16 scroll X, +0x51a0 s16 scroll Y; UNIQUE slot, corregido u204) |
 | 0x79a34 | 0x1106d0 | missileData (10 records de 0x14) |
 | 0x79358 | 0x1119fc | directPoint (celdas; +0xa4 + idx*0x1e0, s16 @+2) |
 | 0x793dc | 0x11c670 | gamePlayingImg (alias, drawMissile) |

@@ -34,7 +34,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 17 | 0 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 13 | 0 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 12 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 13 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **155** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **154** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -724,7 +724,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x261a8 | 0x361a8 | `startEventPlayTime` | PORTADA | eventtime.c, eventtime.h, rayapp.c … |
 | 0x2771c | 0x3771c | `updateEventPlayTime` | PORTADA | eventtime.c, eventtime.h |
 
-### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 13, entendidas sin port 8)
+### MAPA/MOVIMIENTO/NPC/CAMARA — 47 funciones (portadas 26, faltantes 12, entendidas sin port 9)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -765,7 +765,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x23510 | 0x33510 | `newGameMap` | ENTENDIDO | contract_map §7.6 (u203: 9 halfwords 0x5192..0x51a2 a 0 (cámara X/Y 0x519e/0x51a0 incl.), byte 0x51a6, words 0x5368..0x5374 (count/tail/match_count eventos) a 0; cierra newGameMapTile(board,board) @0x23554 → self-ptr en +0x00; caller único updateLoad 0x22bd4) | — |
 | 0x232f4 | 0x332f4 | `newGameMapTile` | ENTENDIDO | contract_map §7.6 (u203: *(tile)=world; tile[+4]=0; tile[+8]=0; 12 B; caller único newGameMap @0x23554) | — |
 | 0x47a04 | 0x57a04 | `portalVisitCheck` | ENTENDIDO | contract_map §7.9 (u204: marca visited[i]=1 (@0x1164fe) y *(u8*)(*(0x79360))=i (@0x1164fd) para el i cuyo PORTALS[i].map (tabla 9×3 B @0xc3562, mapIds {0,9,20,28,47,53,69,88,104}) == (s16)currentFieldMap 0x110efe; callers: runResult @0x266fe/@0x2676a + gameMenuPaint @0x43370) | — |
-| 0x2507c | 0x3507c | `pushFootStep` | FALTANTE | — |
+| 0x2507c | 0x3507c | `pushFootStep` | ENTENDIDO | contract_map §7.10 (u204: paso del líder — dir = getRotateDirection((s8)lider[+0x97],4) o **(0x794c8)→0x10ff6d si >0x7f con dist 0x24 (2 tiles); dist 0x12 normal; setUnitStatus(lider,0) si estado 2/0xb; removeUnitPosition 0x23598 + avance px/py con directionResult 0x7d8c0 (slot 0x79490) + setUnitMapObjPosition 0x235d0; caller único runResult @0x2677e, mismo handler que portalVisitCheck) | — |
 | 0x62d60 | 0x72d60 | `removeCopyItem` | PORTADA | inventory.c, inventory.h, shop.c (u110; wrapper u26_remove_copy_item firma 1:1 (id, idx), hook solo op legacy a2) |
 | 0x23fe4 | 0x33fe4 | `setCamera` | PORTADA | camera.c, camera.h, cutscene.c … |
 | 0x49370 | 0x59370 | `setNewFreeMove` | PORTADA | enemyai.c, enemyai.h |

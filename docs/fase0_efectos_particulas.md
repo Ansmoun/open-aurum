@@ -3863,3 +3863,70 @@ al portear). TODO lo demás del clúster 0x66b58..0x67904 + screen-effect
 Layout m_stTouchEvent: [0x0]=x (draw), [0x4]=y (draw), [0x14]=tipo
 (1..4). Escritores: no rastreados (lane INPUT escribió m_stTouchEvent
 en fase0_input.md — cruzar al portear).
+
+## 36.24 U-F0.66 [C04] (2026-12-15, tarde, rev. 56) — CORRECCIÓN estructural: updateAllParticleObject = 0x67d15 (4192 B) + máquina de estados del bloque 0x68a84..0x68d68
+
+### 36.24.1 CORRECCIÓN binario-manda (afecta §5.3, §9, §10)
+
+**updateAllParticleObject = dynsym 0x67d15, 4192 B → rango real
+0x67d14..0x68d74** (la siguiente dynsym, drawParticleObject, empieza en
+0x68d75). Por tanto:
+- Los "4 helpers sin pdc" de §5.3 (0x68c90/0x68c94/0x68cc0/0x68d68) y
+  el "helper tick/init 0x68a84" de §9 NO SON funciones: son bloques
+  internos de updateAllParticleObject. El prólogo real está en 0x67d14
+  (push {r4-r7,lr}, sub sp 0x24, ancla r7=0x79eb4).
+- Los `bl 0x68cc0/0x68d68/0x68c94/0x67d42/0x67d2a` del volcado son
+  ramas internas del compilador (bl local por rango de salto), no
+  llamadas — el censo BL de la región debe ignorarlos.
+- El jt 0x67d5c y los estados viven DENTRO de esta única función.
+
+### 36.24.2 Nombres reales dynsym (globals del clúster partícula)
+
+| GOT | Nombre real | Tamaño |
+|---|---|---|
+| 0x79dc4 | **m_bCallSortParticleEffect** (u8 flag "ordenar lista") | 1 |
+| 0x79dc8 | **g_anParticleData** (defs de partícula) | 560 B = 20 defs × 0x1c |
+| 0x79dd0 | **m_anFanShapeDirection** (3 entradas × 8 B) | 24 |
+| 0x79dbc | **m_pstParticle** (24 ptrs a registros activos) | 96 |
+| 0x79dc0 | **m_nCurrentParticleObjectCount** (s32) | 4 |
+| (array) | **m_stParticleObject** @0x126aa8 (pool de registros) | 39168 |
+
+§9/§10 llamaban 0x79dc4 "flag lista sucia" — el nombre real dice
+"llamar sort" (misma función práctica).
+
+### 36.24.3 Bloque 0x68a84..0x68d68 trazado insn-a-insn (estados de partícula)
+
+Layout registro partícula (stride del bucle 0x28): [0x0]=state u8,
+[0x4]=x, [0x8]=y, **[0xc]=x-OBJETIVO (¡es la clave del sort!)**,
+[0x10]=y-objetivo, [0x14]=velocidad, [0x18]=flag u8, [0x1c]=idx imagen,
+[0x20]=timer, [0x24]=vida.
+
+- **State 2 = spawn en abanico** (0x68b82): rec[0x20]=0; rec[0x1c] =
+  g_anParticleData[def[4]*7 + rand(4)] (imagen); rec[0x24]=0xff (vida
+  llena); rec[4]=def[0x10]; rec[8]=def[0x14] (posición = def);
+  **rec[0xc] = def[0x10] + rand(50)·m_anFanShapeDirection[i%3].w0**;
+  **rec[0x10] = def[0x14] + rand(50)·m_anFanShapeDirection[i%3].w1**
+  (i = índice del registro en la pasada, idivmod por 3);
+  rec[0x14] = rand(3)+5 (velocidad 5..7); state=3.
+- **State 3 = persecución** (0x68c0e): `rec[4] += (rec[0xc]−rec[4]) /
+  rec[0x14]` y `rec[8] += (rec[0x10]−rec[8]) / rec[0x14]` (__divsi3
+  0x6e9b8); vida `rec[0x24] −= 0xf`; **llegada**: |Δx|≤9 Y |Δy|≤9
+  (truco `+9; cmp 0x12; bls` sin signo) Y rec[0x20] > 0x14 → state=0;
+  si es el último registro del def (def[0x1c]−1 == índice de pasada):
+  def[0x19]!=0 → def[0x18]=1 (encadena siguiente oleada; el bucle
+  0x68c76 con stride 0x28 escribe el byte de estado en los registros
+  siguientes del pool).
+- **Kill** (0x68ca2): def[0x18]!=0 → **rec[0xc] = −1** (clave de sort
+  de muerto), rec[0x18]=0, m_bCallSortParticleEffect=1.
+- **Sort** (0x68cde..0x68d66, ya descrito en §10.4): 2 pasadas por
+  clave rec[0xc] con reconto → m_nCurrentParticleObjectCount.
+  **REFINAMIENTO §10.4**: en EFECTOS la clave es rec[8] (índice de
+  slot); en PARTÍCULAS la clave es rec[0xc] = **x-objetivo** (no un
+  índice) — orden de draw por posición x, −1 = muerto.
+
+### 36.24.4 Residual de la función
+
+Cabecera 0x67d5c..0x68a84 (estados 0/1 + jt de casos) — §10 la cubrió
+parcialmente; trazo fino pendiente si el port la necesita. Bloque
+0x68b08 (interpolación idéntica a state 3 con targets de pila) pertenece
+a la cabecera.

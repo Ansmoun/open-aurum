@@ -4,6 +4,24 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+- u251 AUDIO/VIBRACION CERRADO (5 funciones): initSound 0x5888c +
+  soundSetting 0x58948 + volumeDown 0x589c8 + volumeUp 0x589f4 +
+  startSound 0x58a94 — contract_audio §3 (§3.1-5) NUEVO. SUBSISTEMAS:
+  AUDIO 5 -> 0, TOTAL FALTANTE 60 -> 55. Trazado 1:1 propio completo
+  (todas < 200 B). Hallazgos: (1) bloque de globals de audio bss
+  0x11c3f8..0x11c41c documentado (volumen bruto 0x11c408, máximo
+  0x11c40c, divisor alt 0x11c410=100, efectivo 0x11c414, flag ON
+  0x11c418, selector 0x11c404); (2) initSound: max clamp 100 (selector
+  =1) o 5, volumen inicial = max/2+1, QUIRK register-reuse: el divisor
+  del idiv(100,div) solo se recarga a 0x11c410 si el byte selector != 0,
+  si no conserva *0x11c40c; (3) volumeUp/Down SIN callers BL (callbacks
+  vía puntero) y volumen CÍCLICO: Up sobre el máximo → 0 (mute), Down
+  bajo 0 → máximo; (4) soundSetting: efectivo = idiv(100,div)*vol clamp
+  100, rama mute apaga flags + *0x11c400 = -1 + efectivo = 0; (5)
+  startSound(id, loop): getAudioChanelType 0x6c0da == 0 → BGM con check
+  JNI_IsPlayingBGMSound 0x1c4e0 + BGM_LoadResource 0x6c134 +
+  BGM_PlayMusic 0x6c0fe(id, loop!=0); si no SND_PlaySound 0x6c0e6;
+  caller play 0x58a20 bl @0x58af0. Suite 127/127 verde.
 - u250 INVENTARIO/EQUIPO lote 3/3 — SUBSISTEMA CERRADO (2 funciones):
   drawItemTmpInven 0x31f3c + drawItemTmpInven2 0x322dc —
   contract_inventario §11 (§11.1-2) NUEVO. SUBSISTEMAS: INVENTARIO 6 ->

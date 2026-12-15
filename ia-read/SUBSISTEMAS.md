@@ -40,7 +40,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 12 | 0 | 0 |
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 12 | 0 | 0 |
 | BOOT/MENU/FLUJO | 14 | 8 | 1 | 1 | 0 |
-| AUDIO/VIBRACION | 25 | 11 | 5 | 0 | 0 |
+| AUDIO/VIBRACION | 25 | 11 | 0 | 0 | 0 |
 | TEXTO/FUENTE | 17 | 9 | 0 | 7 | 0 |
 | EMOTICONES | 6 | 3 | 0 | 1 | 0 |
 | MASCOTAS (PET) | 3 | 1 | 0 | 2 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **60** | **337** | **167** |
+| **TOTAL** | **1492** | **622** | **55** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1038,18 +1038,18 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6c124 | 0x7c124 | `BGM_StopMusic` | PORTADA | audio.c, audio.h, boot.c … |
 | 0x6c0da | 0x7c0da | `getAudioChanelType` | ENTENDIDO | contract_ingamemenu §12 (u197: (r0>12)?1:0; callers 0x58a9a en play/0x6c152) | — |
 | 0x58c7c | 0x68c7c | `getVibLevel` | ENTENDIDO | contract_ingamemenu §12 (u197: return 100 constante, stub vibración; caller 0x22962) | — |
-| 0x5888c | 0x6888c | `initSound` | FALTANTE | — |
+| 0x5888c | 0x6888c | `initSound` | ENTENDIDO | contract_audio §3.1 (u251: bloque globals 0x11c3f8..0x11c41c, max clamp 100/5, volumen inicial max/2+1, quirk register-reuse del divisor, AV_Init 0x6c144; caller initFunction bl @0x22988) |
 | 0x58a20 | 0x68a20 | `play` | PORTADA | audio.h, boot.c, boot.h … |
 | 0x58b64 | 0x68b64 | `play2` | PORTADA | audio.h, rayapp.c |
 | 0x58ad0 | 0x68ad0 | `runSound` | PORTADA | audio.h |
 | 0x60cbc | 0x70cbc | `runVib` | ENTENDIDO | contract_audio §1 (u232: 29 hw; caller ÚNICO updateGame2 bl @0x22d16 por frame; flag 0x11c5c8 + nivel (s8)*0x106749 > 0 + contador 0x11c5c0: ==0 -> stopVib, !=0 -> bl 0x1c968 JNI_StartVibrator; flag = 0; QUIRK: nivel <= 0 sale SIN limpiar flag) |
-| 0x58948 | 0x68948 | `soundSetting` | FALTANTE | — |
-| 0x58a94 | 0x68a94 | `startSound` | FALTANTE | — |
+| 0x58948 | 0x68948 | `soundSetting` | ENTENDIDO | contract_audio §3.2 (u251: vol *0x11c408 > 0 → efectivo *0x11c414 = idiv(100,div)*vol clamp 100, flag 0x11c418=1; si no mute: flags 0, *0x11c400=-1, efectivo=0; callers bl @0x4f122 + volumeDown/Up) |
+| 0x58a94 | 0x68a94 | `startSound` | ENTENDIDO | contract_audio §3.5 (u251: getAudioChanelType 0x6c0da==0 → BGM (check JNI_IsPlayingBGMSound 0x1c4e0, BGM_LoadResource 0x6c134 + BGM_PlayMusic 0x6c0fe(id, loop!=0)); si no SND_PlaySound 0x6c0e6; caller play 0x58a20 bl @0x58af0) |
 | 0x58b48 | 0x68b48 | `stop` | PORTADA | cutscene.c, rayapp.c, stb_image.h … |
 | 0x60ca0 | 0x70ca0 | `stopVib` | ENTENDIDO | contract_audio §1 (u232: 11 hw; limpia flag 0x11c5c8 = 0 y contador 0x11c5c0 = 0 via slots 0x79d2c/0x79d28; QUIRK: NO llama a JNI de paro; 11 callers: 9 handlers 0x4f6xx-0x4ffxx, 0x55c6a, runVib @0x60ce6) |
 | 0x60c40 | 0x70c40 | `vib` | PORTADA | optionsmenu.c, settings.h |
-| 0x589c8 | 0x689c8 | `volumeDown` | FALTANTE | — |
-| 0x589f4 | 0x689f4 | `volumeUp` | FALTANTE | — |
+| 0x589c8 | 0x689c8 | `volumeDown` | ENTENDIDO | contract_audio §3.3 (u251: (*0x11c408)-=1, wrap al máximo *0x11c40c si <0, soundSetting; SIN callers BL — callback vía puntero) |
+| 0x589f4 | 0x689f4 | `volumeUp` | ENTENDIDO | contract_audio §3.4 (u251: (*0x11c408)+=1, wrap a 0 si > máximo — volumen CÍCLICO, 0 = mute; soundSetting; SIN callers BL — callback vía puntero) |
 
 ### TEXTO/FUENTE — 17 funciones (portadas 9, faltantes 0, entendidas sin port 7)
 

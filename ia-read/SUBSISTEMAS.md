@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1492** | **622** | **6** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **5** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -887,9 +887,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x617a4 | 0x717a4 | `drawGameUIActiveBox` | PORTADA | shop.c, shop.h |
 | 0x60ea8 | 0x70ea8 | `drawGameUIBase4EdgeBox` | PORTADA | grp.c, grp.h |
 | 0x61208 | 0x71208 | `drawGameUIBaseWidthBox` | PORTADA | grp.c, grp.h, mainmenu.c |
-| 0x61814 | 0x71814 | `drawGameUIBoardBox` | FALTANTE | — |
+| 0x61814 | 0x71814 | `drawGameUIBoardBox` | ENTENDIDO | contract_hud §19.1 (u268) |
 | 0x61670 | 0x71670 | `drawGameUIBox` | PORTADA | grp.c, grp.h, minimap.c … |
-| 0x61aec | 0x71aec | `drawGameUISubjectBox` | FALTANTE | — |
+| 0x61aec | 0x71aec | `drawGameUISubjectBox` | ENTENDIDO | contract_hud §19.2 (u268) |
 | 0x61964 | 0x71964 | `drawGameUIWidthBox` | PORTADA | grp.c, grp.h, mainmenu.h … |
 | 0x6084c | 0x7084c | `drawImageNumber` | PORTADA | kill.h |
 | 0x2797c | 0x3797c | `drawImagePopup` | PORTADA | popupdraw.c, popupdraw.h, question.c … |

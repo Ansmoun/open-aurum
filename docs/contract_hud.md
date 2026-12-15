@@ -615,3 +615,60 @@ Overlay de asignación de quickslot (llamado cuando ePopupType == 0xd):
 - Semántica: marco/paño oscuro (marrones) con esquinas redondeadas por píxeles
   del panel de info de personaje; misma paleta que initUIBaseBox (§ arriba).
 - Caller: drawInGameMenuCharInfo 0x2fc09 (siguiente dynsym).
+
+## 19. drawGameUIBoardBox + drawGameUISubjectBox — u268 (CERRADOS trazado 1:1, sin port)
+
+### 19.1 drawGameUIBoardBox(r0=x, r1=y, r2=w, r3=h, sp28=cfg?, sp2c=tipo) 0x61814..0x6189a (152 B)
+
+- GOT/ptrs: r4base = 0x79d30 → *(u32*)0x79d30 = ptr a config struct en
+  0x11c8b4; r3base = 0x792bc → *(u32*)0x792bc = ptr a struct 0x11c7b4.
+  Color literal 0x576c92, 0x373f5d.
+- Flujo insn-a-insn:
+  1. @0x6181a-30: r5=h, r6=w, sp0xc=x, sp8=y, sp0=[sp_orig+0x28] (arg5
+     stack), r7=[sp_orig+0x2c] (arg6). `GRP_SetAlign(&x, &y, w, h, arg5)`
+     (bl 0x6ccaa; r0=sp+0xc, r1=sp+8 — punteros, ajusta x/y in situ).
+  2. @0x61834-3e: r4 = *(u32*)0x11c8b4; *(u8*)(r4+0x20) = 0;
+     *(u32*)(r4+0x24) = 0xff.
+  3. @0x61840-5e: si r7 (tipo) == 0xd: *(u32*)(r4+8) = 0x1e;
+     *(u32*)(r4+4) = 0; *(u32*)(r4+0xc) = 0x23; *(u32*)(r4+0x10) = 5;
+     *(u32*)(r4+0x14) = 5; *(u32*)(r4+0x18) = 0xd; *(u32*)(r4+0x1c) = 0xd;
+     *(u32*)(r4) = 0x14; *(u32*)(r4+0x28) = 0x576c92 (color).
+  4. @0x61860-74: r3 = *(u32*)0x11c7b4; r3 = *(u32*)(r3+8);
+     `drawGameUIBase4EdgeBox(x, y, w, h, sp0=r3, sp4=r4)` (bl 0x60ea8).
+  5. @0x61878-94: GRP_SetColor(0x373f5d); GRP_FillBox(x, y + h -
+     *(u32*)(r4+0x14) - 0xc, w, 0xc, 0, 0) (barra inferior de 12 px).
+  6. Return @0x61898.
+- NOTA: el struct 0x11c8b4 solo se inicializa si tipo==0xd; con otro tipo
+  usa los valores ya presentes (insns verbatim).
+
+### 19.2 drawGameUISubjectBox(r0=x, r1=y, r2=w, r3=h, sp0=alpha) 0x61aec..0x61c2e (340 B)
+
+- Colores: 0x3b4667 (marco sup), 0x7187b5 (cuerpo), 0x333b53 y 0x7483b5
+  (borde interior). r6 = 0 constante; r7 = alpha (arg5).
+- Flujo insn-a-insn (todas GRP_FillBox con sp0=0, sp4=0 salvo indicación):
+  1. @0x61afc: GRP_SetAlpha(alpha).
+  2. @0x61b00-16: GRP_SetColor(0x3b4667); GRP_FillBox(x, y, w, 0x13, 0, 2)
+     (cabecera).
+  3. @0x61b1a-30: GRP_SetAlpha(alpha); GRP_FillBox(x, y+0x11, 1, 1, 0, 0).
+  4. @0x61b34-4c: GRP_SetAlpha(alpha); GRP_FillBox(x, y+0x12, 2, 1, 0, 0)
+     (sp0x20 = y+0x12).
+  5. @0x61b50-6e: GRP_SetAlpha(alpha); r5 = x+w; sp0x24 = x+w-1;
+     GRP_FillBox(x+w-1, y+0x11, 1, 1, 0, 0); r5 -= 2.
+  6. @0x61b72-86: GRP_SetAlpha(alpha); sp0x28 = x+w-2;
+     GRP_FillBox(x+w-2, y+0x12, 2, 1, 0, 0).
+  7. @0x61b8a-ba: GRP_SetAlpha(alpha); GRP_SetColor(0x7187b5); r5 = y+0x13;
+     r3 = h-0x13; GRP_FillBox(x, y+0x13, w, h-0x13, 0, 2) (cuerpo).
+  8. @0x61bae-c0: GRP_SetAlpha(alpha); GRP_FillBox(x, y+0x13, 2, 1, 0, 0).
+  9. @0x61bc4-da: GRP_SetAlpha(alpha); r4 = y+0x14;
+     GRP_FillBox(x, y+0x14, 1, 1, 0, 0).
+  10. @0x61bde-f6: GRP_SetAlpha(alpha);
+      GRP_FillBox(x+w-2, y+0x13, 2, 1, 0, 0) (r0 = sp0x28).
+  11. @0x61bf4-c08: GRP_SetAlpha(alpha);
+      GRP_FillBox(x+w-1, y+0x14, 1, 1, 0, 0) (r0 = sp0x24, r1 = r4).
+  12. @0x61c0c-28: r4 = 0x333b53 (literal); `GRP_FillBorderBox(x+0xb,
+      y+0x1a, w-0x16, h-0x1f, sp0=0x333b53, sp4=0x7483b5, sp8=0, sp0xc=1)`
+      (bl 0x694ea; r2 = w-0x16, r3 = h-0x1f).
+  13. Return @0x61c2c.
+- NOTA: las esquinas/píxeles sueltos (pasos 3-6 y 8-11) dibujan el
+  redondeo de las esquinas del panel en y+0x11..y+0x14; literal
+  sp0x24/sp0x28 = x+w-1 / x+w-2 (insn verbatim).

@@ -4,6 +4,20 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u268 (2026-12-15, sesion 3)
+
+drawGameUIBoardBox 0x61814 (152 B) + drawGameUISubjectBox 0x61aec (340 B)
+ENTENDIDOS 1:1 -> contract_hud **§19.1/§19.2**. BoardBox: GRP_SetAlign
+con punteros a x/y, config struct *(0x79d30)->0x11c8b4 (inicializada
+solo si tipo==0xd: campos +0/+4/+8/+0xc/+0x10/+0x14/+0x18/+0x1c/+0x20/
++0x24/+0x28=0x576c92), drawGameUIBase4EdgeBox con sp0=*(*(0x792bc)+8),
+barra inferior 12px GRP_FillBox(x, y+h-r4[0x14]-0xc, w, 0xc).
+SubjectBox: panel con alpha (arg5), cabecera 0x3b4667 w x 0x13, cuerpo
+0x7187b5 en y+0x13 (h-0x13), esquinas redondeadas con FillBox 1x1/2x1
+en y+0x11..y+0x14, borde interior GRP_FillBorderBox(x+0xb, y+0x1a,
+w-0x16, h-0x1f, 0x333b53, 0x7483b5, 0, 1). SUBSISTEMAS: TOTAL 6->**5
+FALTANTES**. Docs-only.
+
 ## u267 (2026-12-15, sesion 3)
 
 drawProcessItem 0x39e24 (ELF, 2444 B; Ghidra 0x49e24) ENTENDIDO 1:1 ->

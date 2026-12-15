@@ -1,6 +1,21 @@
 # ESTADO — BRAVO · open-aurum
 
-Rama: `agent/bravo` · Jornada 2026-12-15 · inicio 11:48 UTC
+Rama: `agent/bravo` · Jornada 2026-12-15 (B-F1) · inicio 19:05 UTC
+
+## Jornada B-F1 (esta sesión)
+
+- **B01-fix** (unidad 1): leak ASAN de 1300 B en `event_set_parse` —
+  el calloc @event.c:529 no tiene bug (fail path libera; callers main.c/
+  mapsweep liberan); el leak real estaba en el harness
+  `tests/questemoti_golden.c`: cada comando `run` re-parseaba sobre
+  `ev.set` sin liberar el set anterior, y el set final no se liberaba al
+  salir. Fix: `event_set_free(&ev.set)` antes de cada re-parse y al final
+  de main. questemoti 18 checks OK, event_test OK, ASAN limpio
+  (verificado con input de 3 runs: antes 2600 B leaked, después 0).
+- B01 cableado rayapp.c + Makefile: PREGUNTA al COORD en el canal (el
+  "dispatcher de partículas" no existe como módulo C — quedó trazado en
+  docs §36; no hay nada que cablear de él). Acción por defecto tomada:
+  cableado de los 8 módulos BRAVO mergeados, en curso.
 
 ## U-RECONCILIACIÓN [C02] — RESUELTA (pendiente merge del COORD)
 

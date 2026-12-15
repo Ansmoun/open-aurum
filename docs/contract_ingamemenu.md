@@ -381,3 +381,212 @@ m_nItemInfoTotalLine el alto en líneas usado por los drawItemInfo
 | getIndexFromPosY | 0x60e80 (14 B) | `return (r2 \* (r0 − r1)) / r3` — división con signo C vía __divsi3 0x6e9b8 (args r0..r3); SIN callers BL (barrido vacío: probablemente invocada por puntero o solo de registro) | — |
 | getSubImageStringLength | 0x61e74 (14 B) | wrapper tail-call: `GL_GetSubStringWidth (0x6c384)(r0, r1, r2, stackarg=0, r3=0xe)` — push {r0,r1,r2,lr} + `str r3(0),[sp]` (5º arg en pila = 0) + r3 = 0xe (alto de sub-imagen/fuente 14) | 0x62522, 0x62598 |
 | getAudioChanelType | 0x6c0da (12 B) | `return (r0 > 12) ? 1 : 0` — tipo de canal de audio según id | 0x58a9a (dentro de play 0x58a20), 0x6c152 |
+
+## 13. Pantalla HELP (drawInGameMenuHelp 0x3eb28) + drawGameInfo 0x3ea84 + drawMainMenuHelp 0x3ecb0 — u241 (CERRADOS trazado 1:1, sin port)
+
+dynsym: drawInGameMenuHelp #1240 (0x3eb29, 392 B), drawGameInfo (0x3ea85,
+164 B), drawMainMenuHelp #? (0x3ecb1, 392 B — espejo del Help in-game).
+GOT anchor común r4/r5/r7 = **0x79eb4** (pool+add pc verificado en las
+tres). Caller drawInGameMenuHelp (blsweep): ÚNICO bl @0x427dc, dentro de
+openPaint 0x40ccc (PORTADA, estado 0x17 del jumptable: secuencia
+bl drawInGameMenuSetSystem 0x41f80 @0x427d8 → bl drawInGameMenuHelp
+@0x427dc → bl 0x36218/0x36194/0x4349c @0x427e0-e8 → bl 0x1ecb8 @0x427ec,
+con gates previos sobre r4==4/6/0 de gameMenuPaint). Caller
+drawMainMenuHelp: ÚNICO bl @0x40dca, en openPaint estado Help del menú
+principal: bl drawMainMenuHelp @0x40dca → bl mainMenuHelpTouch 0x2a238
+@0x40dce → bl 0x2a1ac @0x40dd2 → epílogo (gate r6+0xfffff384 byte==0 →
+setPopupType 0x29eac(0x17) @0x40dae-b4). Caller drawGameInfo: 2 BL —
+@0x3ebb8 (drawInGameMenuHelp, página '$' idx2==0x24) y @0x3ed7a
+(drawMainMenuHelp, mismo caso).
+
+### 13.1 Globals de la pantalla Help (todas por pool literal resuelto)
+
+| slot | *slot | papel |
+|---|---|---|
+| 0x79210 | 0x1ec188 | CX (ancho pantalla, AREA[0]) |
+| 0x79214 | 0x1ec184 | CY (alto pantalla, AREA[1]) |
+| 0x796fc | 0x10ea3d | inGameMenuSelectIdx2 (u8) — página actual de Help (COMPARTIDA con LostMemory, cf. u127) |
+| 0x79e08 | 0x13540c | flag de modo Help (byte bss): 1 → total páginas 0x25 (37), si no 0x24 (36) — pdc la etiqueta m_anScreenRBColorTable (nombre NO fiable) |
+| 0x79e2c | 0x1e89a8 | buffer char del sprintf "%d / %d" (bss; pdc m_stStartData — nombre NO fiable) |
+| 0x798a8 | 0xca718 | KEY_STR_211 — tabla de nombres de página, stride 0x27 (39) |
+| 0x798ac | 0xc6f73 | HELP_EXP_0 — tabla de textos de página, stride 385 (0x181: (i*3)<<7+i = 384i+i) |
+| 0x79ebc | 0x0 (bss) | puntero a struct de flechas: +0x20 = flecha izq, +0x24 = flecha der (se llena en runtime; sin nombre nominal) |
+| 0x798a0 | 0xb9420 | GAME_INFO_LEFT (pdc) — textos de la página '$' de drawGameInfo, stride 32 |
+| 0x798a4 | 0xb9360 | GAME_INFO_RIGHT (pdc) — contravalores, stride 32 |
+| 0x7925c | 0x10edf1 | global u8 (2 = cierre desde LostMemory touch, cf. u126/u127) |
+
+Strings: "KEY_STR_3" @0x765ec (título Help, el MISMO en main menu e
+in-game), fmt "%d / %d" @0x767f6 (ambas ramas de pool caen en la MISMA
+dirección — pools gemelos), "KEY_STR_15" @0x76714, "KEY_STR_2035"
+@0x7671f, "KEY_STR_191" @0x763b7.
+
+### 13.2 drawInGameMenuHelp() — 0x3eb28..0x3ec6e
+
+```
+CX = *(0x1ec188); CY = *(0x1ec184); idx2 = (s8)*(0x10ea3d);
+drawGameUIBox 0x61670(CX-0x8c, CY-0x5d, 0x118, 0xd8, 0, 1);      @0x3eb54
+GRP_SetColor 0x69228(0xffba00);                                   @0x3eb58
+GL_SetFontType 0x6c278(2);                                        @0x3eb60
+GL_DrawString("KEY_STR_3", CX-0x82, CY-0x48, 0);                  @0x3eb74
+GL_SetFontType 0x6c278(1);                                        @0x3eb7a
+GRP_SetColor 0x69228(0xff5000);
+GL_DrawString(KEY_STR_211 + 0x27*idx2, CX+0x82, CY-0x48, 2);      @0x3eba2 (r0 = 0x27*(s8)idx2 + *(0x798a8))
+if ((u8)*(0x10ea3d) == 0x24) {                                    @0x3ebae
+    drawGameInfo 0x3ea84(CX, CY-0x2f);                            @0x3ebb8
+} else {
+    pos = HELP_EXP_0 + 385*idx2 + *(0x798ac);                     @0x3ebc0-c8
+    x = CX - 0x78; if (idx2 == 0x23) x = CX;                      @0x3ebd0-d4
+    drawSimpleText 0x622ac(pos, x, CY-0x2f, 0xf0, [sp]=3,
+        [sp+4] = (idx2==0), [sp+8] = 0xf4bd85);                   @0x3ebec
+}
+GRP_SetColor 0x69228(0x7ba8d0);                                   @0x3ebfc
+GL_SetFontType? no: sprintf(tmp_0x1e89a8, "%d / %d",
+    idx2+1, (*(byte*)0x13540c==1) ? 0x25 : 0x24);                 @0x3ec32
+GL_DrawString(tmp, CX+2, CY+0x61, 1);                             @0x3ec3e
+F = *(0x79ebc);
+GRP_DrawImage(F[0x20], CX-0x2b, CY+0x61, 0, [sp]=0);              @0x3ec54
+GRP_DrawImage(F[0x24], CX+0x1d, CY+0x61, 0, [sp]=0);              @0x3ec64
+drawCancelButton 0x60bdc();                                       @0x3ec68
+```
+
+QUIRK: el título usa KEY_STR_3 y el nombre de página KEY_STR_211+0x27*idx2
+(aunque el sprintf de LostMemory usaba KEY_STR_3+0x27*(idx2+1) — pools
+gemelos revisados: en Help el pool cae en 0x765ec "KEY_STR_3" y el
+nombre de página es el SUMO 0x27*idx2 SIN +1, contrastado @0x3eb98 vs
+@0x3ed6c del main menu que SÍ suma idx2+1 — ver 13.4).
+
+### 13.3 drawGameInfo(CX /*r0*/, y /*r1*/) — 0x3ea84..0x3eb28 (164 B)
+
+Página especial '$' (idx2==0x24): tabla de controles en dos columnas.
+
+```
+GRP_SetColor 0x69228(0x249200);                                   @0x3ea8e
+GRP_FillBox 0x69370(CX-0x82, y, 0x104, 0x73, 0, 0);               @0x3ea8c-a8
+for (i = 0; i < 6; i++) {                                         @0x3eaae
+    GRP_SetColor 0x69228(0xffffff);
+    GRP_DrawBox 0x69468(CX-0x82, y, 0x87, 0x13, 0, 0);            @0x3eac0
+    GRP_DrawBox 0x69468(CX+5,   y, 0x7d, 0x13, 0, 0);             @0x3ead0
+    GL_DrawString(*(0x798a0) + 32*i, CX-0x3f, y+2, 1);            @0x3eae0-f2 (ldr [r0]→&GAME_INFO_LEFT[i])
+    GL_DrawString(*(0x798a4) + 32*i, CX+0x43, y+2, 1);            @0x3eaf6-b0 (GAME_INFO_RIGHT)
+    y += 0x13;
+}
+```
+
+GAME_INFO_LEFT/RIGHT: pdc nombra así los arrays @0xb9420/0xb9360
+("제명"/"오픈블레이드" coreano en el primer elemento, verificado con
+elfread cstr) — stride 32, 6 filas. Nombres pdc usados como etiqueta
+provisional (HIPÓTESIS de denominación, contenido verificado).
+
+### 13.4 drawMainMenuHelp() — 0x3ecb0..0x3ee34 (392 B, espejo de 13.2)
+
+Identica a drawInGameMenuHelp salvo:
+- PRIMERO: drawGameUIWidthBox 0x61964(0, 0x14, 0x96, 0x11, [sp]=0x11)
+  @0x3ecc0 (borde superior) — el in-game no lo tiene.
+- Título GL_DrawString("KEY_STR_3", 0x4b, 0x1e, 4) @0x3ed8 (coords
+  FIJAS 75,30, no relativas a CX/CY).
+- Caja drawGameUIBox(CX-0x8c, CY-0x6f, 0x118, 0xe6, 0, 0) @0x3ed04
+  (alto 0xe6 vs 0xd8; y CY-0x6f vs CY-0x5d).
+- GRP_SetAlpha 0x69230(0x7d) @0x3ed10 + GRP_FillBox 0x69370(CX-0x51,
+  CY-0x65, 0xf0, 2, 1, 0) @0x3ed2c (subrayado del título).
+- Nombre de página: GL_DrawString(KEY_STR_211 + 0x27*idx2, CX+0x78,
+  CY-0x65, 2) @0x3ed5a (x CX+0x78 vs CX+0x82).
+- drawSimpleText(HELP_EXP_0+385*idx2, (idx2==0x23)?CX:CX-0x78,
+  CY-0x48, 0xf0, [sp]=3, [sp+4]=(idx2==0), [sp+8]=0xf4bd85) @0x3edac
+  (y CY-0x48 vs CY-0x2f).
+- sprintf(tmp, "%d / %d", idx2+1, flag?0x25:0x24) — fmt desde
+  0x37814/0x37804+pc = 0x767f6 (misma cadena, pools gemelos) — y
+  GL_DrawString(tmp, CX+2, CY+0x5e, 1) @0x3ee02 (CY+0x5e vs CY+0x61;
+  r6 = CY + 0x5e via adds r6,#0x5e @0x3edf4).
+- Flechas y cierre idénticos (F[0x20]/F[0x24] a CY+0x5e; drawCancelButton).
+
+Caller estado openPaint del menú principal (@0x40dca): después
+mainMenuHelpTouch 0x2a238 (FALTANTE) + bl 0x2a1ac + epílogo.
+
+### 13.5 drawInGameMenuLostMemory() — 0x3cd6c..0x3d03a (816 B)
+
+Pantalla de "memoria perdida" (recetas descubiertas). Caller ÚNICO:
+bl @0x43482 (openPaint 0x40ccc, estado de LostMemory), seguido de
+bl 0x2b2d8 @0x4348a si r4 != 0.
+
+```
+idx2 = (s8)*(0x10ea3d);
+sel = ((idx2*6 & 0xffff)) via __aeabi_idiv? NO: sel = (idx2*6);  —
+  @0x3cd84: __aeabi_idiv(idx2, 6) → (s8)q; sp[0x34] = (u16)(q*6);
+  sp[0x38] = (u16)((idx2*6)>>16 >>... (asrs #8/lsrs #0x10: residuo))
+  → sp[0x34] = 6*(idx2/6) (primera fila de la página), sp[0x38] = idx2%6 (índice en página).
+W = *(0x1ec190) SCRWIDTH; H = *(0x1ec18c) SCRHEIGHT;
+CX = *(0x1ec188); CY = *(0x1ec184);
+drawGameUIBox 0x61670(CX-SCRWIDTH/2, CY-SCRHEIGHT/2, SCRWIDTH,
+    SCRHEIGHT, 0, 2) @0x3cddc  (pantalla completa)
+drawGameUIWidthBox 0x61964(CX-0x82+4, CY-0x50+4... (sp[0x1c]+4,
+    sp[0x20]+4, 0x8c, 0x11, [sp]=0x11, [sp+4]=0) @0x3cdf0
+GRP_SetColor 0x69228(0xded7de); GL_SetFontType(2);
+drawThickString 0x61e82("KEY_STR_239", CX-0x82+0x4a, CY-0x50+0xe, 4)
+    @0x3ce0e  (título "KEY_STR_239" @0x763b7? NO: 0x39753+0x3ce0e =
+    0x76561 → "KEY_STR_239" verificado con cstr)
+for (i = 0; i < 6; i++) {                                          @0x3ce26
+    y = sp[0x20] + 0x3a*i;  (r0 = 0x3a inicial @0x3ce18)
+    GRP_SetColor 0x69228(0x233145);
+    GRP_FillBox 0x69370(0x14, y-3, 0xdc, 0x15, 0, 2);              @0x3ce40
+    if (i == sp[0x38]) {   /* fila del cursor */
+        GRP_SetColor 0x69228(0x4263a6);
+        GRP_FillBox 0x69370(0x14, y-3, 0xdc, 0x15, 0, 2);          @0x3ce6c
+    }
+    flag = *(byte*)(*(0x794b8 → 0x110c50) + sp[0x34] + i);         @0x3ce7e-88
+    if (flag != 0) {
+        GRP_SetColor 0x69228((i==sp[0x38]) ? 0xffc000 : 0x298ad9); @0x3ce92-98
+        nombre = *(0x79890 → 0xe7050) + 0x29*(sp[0x34]+i);         @0x3cea6-ae (muls r1,#0x29 + adds)
+        GL_DrawString(nombre, 0x82, y, 1);                         @0x3ceba
+    } else {
+        GRP_SetColor 0x69228((i==sp[0x38]) ? 0xffc000 : 0xae9c9c); @0x3cec6-cc
+        GL_DrawString("KEY_STR_191", 0x8c, y, 1);                  @0x3ceda ("KEY_STR_191" @0x763b7 = "sin descubrir")
+    }
+    GRP_DrawImage 0x6964A(*(0x792d4 → 0x11c670 gamePlayingImg)[0xcc],
+        0x18, y-2, 0, [sp]=0);                                     @0x3ceea (icono a la derecha)
+}
+/* Bloque inferior: panel de detalle de la receta seleccionada */
+GRP_SetColor 0x69228(0x313958);
+sp[0x30] = *(0x1ec190);  (r4 = W; adds r4,#0xa después)
+GRP_FillBox 0x69370(*(0x79200)?? r4=*(0x79200)=SCRHEIGHT +0xa, 2,
+    W-0x14, H-0x41, [sp]=0, [sp+4]=2) @0x3cf28  (panel 0x28 de alto)
+if (idx2 <= 0x1d) {                                                @0x3cf34
+    flag = tabla[idx2];
+    if (flag == 1) {                                               @0x3cf3c
+        drawSimpleText 0x622ac(nombre_receta (0x29*idx2 + *(0x79890)),
+            CX/2 + W/2 - 0x50, CY/2 - 0x14, 0x3c, [sp]=5, [sp+4]=1,
+            [sp+8]=0xffc000) @0x3cf68
+        drawSimpleText 0x622ac(433*idx2 + *(0x79894 → 0xe3d92),
+            CX/2 + W/2 - 0x50, CY/2 - 0x14, 0x64, [sp]=5, [sp+4]=1,
+            [sp+8]=0xfff9d7) @0x3cf92  (descripción, stride 0x1b1 = 433)
+    } else {
+        GRP_SetColor 0x69228(0xfff9d7);
+        GL_DrawString("KEY_STR_191", CX*1.5, *(0x79214), 1) @0x3cfae
+    }
+} /* idx2 > 0x1d: sin detalle (páginas extra del Help) */
+/* Iconos de rareza (5) */
+for (j = 0; j < 5; j++) {                                          @0x3cfb6
+    q = __aeabi_idiv(idx2, 6);
+    img = *(0x79ebc → F) [0x10] (mismo F de flechas? NO: r4 = *(0xfffff408
+        → 0x79ebc), img = F[0x10] para fila==q, si no 0x11b literal);
+    GRP_DrawSubImage 0x69618(img==F[0x10] ? F[0x10] : 0x11b, 0x6e+0xa*j,
+        ..., 6, 1, [sp]... ) @0x3d000 (detalle: fila del cursor usa
+        F[0x10], resto literal 0x11b con r1=0x11b, r2=6)
+}
+GRP_DrawImage 0x6964a(*(0x79ebc+0x98→F[0x98]), 0x1e, 0x8f<<1=0x11e, 4,
+    [sp]=1) @0x3d01e
+GRP_DrawImage 0x6964a(*(0x79ebc+0x9c→F[0x9c]), 0xeb, 0x11e, 4, [sp]=1)
+    @0x3d02e
+drawCancelButton 0x60bdc();                                        @0x3d032
+```
+
+NOTA de fidelidad: el bloque de iconos de rareza (0x3cfb6..0x3d030) usa
+F = *(0x79ebc) (el MISMO puntero bss de flechas del Help) con offsets
+0x10 y literal 0x11b mezclados (@0x3cfe6 ldr r3,[r4,#0x10] vs @0x3cfe0
+ldr r1,=0x11b) — trazado 1:1 anotado; la semántica exacta del array
+F (struct de imágenes de la pantalla) se resolverá al portear con el
+A/B del golden.
+
+Globals nuevas: 0x1ec190 SCRWIDTH (slot 0x791f8, ya conocida), tabla
+de flags 0x110c50 (ya documentada u25 A2), 0xe7050 (nombres de receta,
+stride 0x29 — mismo array que u127 en el touch/key), 0xe3d92
+(descripciones, stride 0x1b1=433, mismo que u127).

@@ -2836,3 +2836,29 @@ loadImageGameObject @0x55d4c.
   drawInGameMenuSelect 0x40534, drawInGameMenuSetSystem 0x41f80 [G]
   draw diferido), BUFFS 4, MASCOTAS 2, BOOT 2, UNIDADES 1, EFECTOS 1,
   CARGA/IMAGENES 2, DUNGEONS 6, resto QUICKSLOTS 8.
+
+## u241 (2026-12-15, sesion 2)
+
+- Lote MENU IN-GAME + BOOT: drawInGameMenuHelp 0x3eb28 (392 B),
+  drawGameInfo 0x3ea84 (164 B), drawMainMenuHelp 0x3ecb0 (392 B),
+  drawInGameMenuLostMemory 0x3cd6c (816 B), drawInGameMenuSelect
+  0x40534 (696 B, §14), drawInGameMenuSetSystem 0x41f80 (312 B, §15)
+  ENTENDIDOS, trazado 1:1 en contract_ingamemenu §13-§15 (sin port;
+  0x40534/0x41f80 con draw diferido regla 4 igual que Help).
+- Callers verificados con blsweep: Help → openPaint bl @0x427dc (tras
+  drawInGameMenuSetSystem @0x427d8, secuencia 0x36218/0x36194/0x4349c/
+  0x1ecb8); LostMemory → openPaint bl @0x43482; Select → gameMenuPaint
+  bl @0x42126; drawGameInfo → 2 BL (@0x3ebb8 Help in-game +
+  @0x3ed7a Help main menu, página '$' idx2==0x24).
+- Globals nuevas resueltas: 0x13540c (flag modo Help, 37/36 páginas),
+  0x1e89a8 (buffer sprintf), 0x798a8→0xca718 KEY_STR_211 (stride 0x27),
+  0x798ac→0xc6f73 HELP_EXP_0 (stride 385), 0x798a0→0xb9420 +
+  0x798a4→0xb9360 (GAME_INFO_LEFT/RIGHT, stride 32), 0x79ebc (struct
+  imágenes de pantalla: flechas +0x20/+0x24, rareza +0x10, F[0x98]/
+  F[0x9c]), 0x110a16 (slot 0x7953c, charIdx Select), 0xb82ac
+  KEY_STR_7 (fmt gold).
+- SUBSISTEMAS: MENU IN-GAME 4 -> 0 (4 ENTENDIDO), BOOT 2 -> 1,
+  TOTAL FALTANTE 88 -> 83.
+- Siguiente (repriorización u239+): BUFFS 4, MASCOTAS 2, BOOT 1
+  (gameMenuPaint 0x420b8 — grande), UNIDADES 1, EFECTOS 1,
+  CARGA/IMAGENES 2, DUNGEONS 6, resto QUICKSLOTS 8, TIENDA 2, SAVE 1.

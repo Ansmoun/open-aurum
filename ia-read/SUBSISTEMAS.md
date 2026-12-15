@@ -23,7 +23,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 |---|---:|---:|---:|---:|---:|
 | FORJA | 18 | 18 | 0 | 0 | 0 |
 | TIENDA/ALQUIMIA/CRAFT | 36 | 34 | 2 | 0 | 0 |
-| MENU IN-GAME | 16 | 12 | 4 | 0 | 0 |
+| MENU IN-GAME | 16 | 12 | 0 | 4 | 0 |
 | SAVE/LOAD/DATOS | 55 | 48 | 1 | 1 | 2 |
 | COMBATE/SKILLS | 100 | 71 | 0 | 0 | 0 |
 | BOSS | 13 | 11 | 0 | 0 | 0 |
@@ -39,7 +39,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | HUD/UI COMUN | 58 | 37 | 10 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 21 | 8 | 12 | 0 | 0 |
 | LOOP PRINCIPAL/JUEGO | 40 | 27 | 12 | 0 | 0 |
-| BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
+| BOOT/MENU/FLUJO | 14 | 8 | 1 | 1 | 0 |
 | AUDIO/VIBRACION | 25 | 11 | 5 | 0 | 0 |
 | TEXTO/FUENTE | 17 | 9 | 0 | 7 | 0 |
 | EMOTICONES | 6 | 3 | 0 | 1 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **88** | **308** | **167** |
+| **TOTAL** | **1492** | **621** | **83** | **313** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -122,16 +122,16 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x36f00 | 0x46f00 | `shopKey` | PORTADA | main.c, shop.c, shop.h |
 | 0x37510 | 0x47510 | `shopTouch` | PORTADA | main.c, shop.c, shop.h |
 
-### MENU IN-GAME — 16 funciones (portadas 12, faltantes 4, entendidas sin port 0)
+### MENU IN-GAME — 16 funciones (portadas 12, faltantes 0, entendidas sin port 4)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x2cbb0 | 0x3cbb0 | `changeInGameMenu` | PORTADA | ingamemenu.c, ingamemenu.h, main.c … |
 | 0x2fc08 | 0x3fc08 | `drawInGameMenuCharInfo` | PORTADA | levelup.h |
-| 0x3eb28 | 0x4eb28 | `drawInGameMenuHelp` | FALTANTE | — |
-| 0x3cd6c | 0x4cd6c | `drawInGameMenuLostMemory` | FALTANTE | — |
-| 0x40534 | 0x50534 | `drawInGameMenuSelect` | FALTANTE | — |
-| 0x41f80 | 0x51f80 | `drawInGameMenuSetSystem` | FALTANTE | — [G] draw: diferido (regla 4), igual que drawInGameMenuHelp 0x3eb28 |
+| 0x3eb28 | 0x4eb28 | `drawInGameMenuHelp` | ENTENDIDO | contract_ingamemenu §13.2 (u241: caja 0x61670(CX-0x8c, CY-0x5d, 0x118, 0xd8, 0, 1); título KEY_STR_3 @0x765ec (CX-0x82, CY-0x48, 0); nombre de página KEY_STR_211+0x27*idx2 (CX+0x82, CY-0x48, 2); idx2==0x24 ('$') → drawGameInfo 0x3ea84(CX, CY-0x2f); si no drawSimpleText 0x622ac(HELP_EXP_0+385*idx2, (idx2==0x23)?CX:CX-0x78, CY-0x2f, 0xf0, 3, (idx2==0), 0xf4bd85); sprintf "%d / %d" (idx2+1, *(0x13540c)==1?0x25:0x24) a 0x1e89a8 + GL_DrawString (CX+2, CY+0x61, 1); flechas *(0x79ebc)[0x20]/[0x24] a CY+0x61; drawCancelButton; caller ÚNICO openPaint bl @0x427dc) |
+| 0x3cd6c | 0x4cd6c | `drawInGameMenuLostMemory` | ENTENDIDO | contract_ingamemenu §13.5 (u241: pantalla completa 0x61670(CX-W/2, CY-H/2, W, H, 0, 2); 6 filas de recetas: flag = tabla 0x110c50[6*(idx2/6)+i]; nombre 0xe7050+0x29*idx o KEY_STR_191; cursor sp[0x38]=idx2%6; detalle inferior drawSimpleText (0x29*idx, 433*idx + 0xe3d92) si flag==1; iconos de rareza desde *(0x79ebc)[0x10]/0x11b + F[0x98]/F[0x9c]; caller ÚNICO openPaint bl @0x43482) |
+| 0x40534 | 0x50534 | `drawInGameMenuSelect` | ENTENDIDO | contract_ingamemenu §14 (u241: caja 0x140×0xf0 en (CX-0xa0, CY-0x78); lista de 9 BLADEs: nombre CHAR_NAME+0x39*id, exp = SKILL_EXP[0x46*((s8)(*(0x110ae8)/5))], subimagen skillIconImg[(id<<3)+3] en Y+0x24*rank; rama gamePlaying: **(0x792d4)[0xb0/b4/b8] según *(0x11c5a1)==1/2 y dos GRP_DrawSubImage de coins si *(0x11181c)>0 y *(u8)((0x1ea100)/6)%2? (idiv 6, resto<=2); pie: GRP_FillBox (0x1e, Y-0x1e, 0x96, 0x1a, 2) + drawThickString KEY_STR_2035 + sprintf "%d %s" (gold 0x110ae8, 's' 0x76609) + GRP_DrawImage **(0x792d4)[0x18] + drawCancelButton; caller ÚNICO gameMenuPaint bl @0x42126) |
+| 0x41f80 | 0x51f80 | `drawInGameMenuSetSystem` | ENTENDIDO | contract_ingamemenu §15 (u241: trazado 1:1 completo [G] draw igual que Help; draw deferido al port igual que 0x3eb28; caller openPaint bl @0x427d8) |
 | 0x30738 | 0x40738 | `inGameMenuCharInfoKey` | PORTADA | ingamemenu.c, ingamemenu.h, main.c … |
 | 0x30918 | 0x40918 | `inGameMenuCharInfoTouch` | PORTADA | ingamemenu.c, ingamemenu.h, main.c |
 | 0x36194 | 0x46194 | `inGameMenuHelpKey` | PORTADA (u125: ingamemenu.c ingamemenu_help_key; gate **0x1066f8 bKey @0x361a2 + kc **0x1066f4 @0x361a8; arbol adds/beq/bgt @0x361aa-c8: -3/0x34 -> pagina abajo @0x361cc (cur==0 -> 0x24, si no cur-1 u8; max 0x24 FIJO sin mirar 0x106978), 0x36/-4 -> pagina arriba @0x361de (cur==0x24 -> 0, si no cur+1), 0x30/-0x10 -> cerrar: changeInGameMenu(7,0) bl 0x2cbb0 @0x361fa + play(0x1c,0) bl 0x58a20 @0x36202; resto sin efecto; GOT 0x79eb4: 0x796fc->0x10ea3d cursor, 0x79254->0x1066f8, 0x79258->0x1066f4) | ingamemenu.c, ingamemenu.h |
@@ -967,7 +967,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x53bb4 | 0x63bb4 | `checkDefenseMode` | PORTADA | combat.c |
 | 0x225a2 | 0x325a2 | `destroyGameInfo` | FALTANTE | — |
 | 0x39d50 | 0x49d50 | `drawGage` | PORTADA | hud.h |
-| 0x3ea84 | 0x4ea84 | `drawGameInfo` | FALTANTE | — |
+| 0x3ea84 | 0x4ea84 | `drawGameInfo` | ENTENDIDO | contract_ingamemenu §13.3 (u241: página '$' del Help — GRP_FillBox (CX-0x82, y, 0x104, 0x73, 0, 0) color 0x249200 + 6 filas de dos GRP_DrawBox 0x87×0x13 / 0x7d×0x13 blancas con GAME_INFO_LEFT 0xb9420 / GAME_INFO_RIGHT 0xb9360 (stride 32) a y+2; callers: drawInGameMenuHelp @0x3ebb8 + drawMainMenuHelp @0x3ed7a) |
 | 0x47de0 | 0x57de0 | `drawHPMPGage` | PORTADA | hud.h, main.c, rayapp.c |
 | 0x61c98 | 0x71c98 | `drawProcessingAni` | PORTADA | popupdraw.c, popupdraw.h |
 | 0x2a7f0 | 0x3a7f0 | `drawViolence` | PORTADA | boot.c |
@@ -1002,7 +1002,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x54f78 | 0x64f78 | `updateOurLeader` | PORTADA | rayapp.c |
 | 0x22d40 | 0x32d40 | `updateTimeCount` | PORTADA | kill.c, kill.h |
 
-### BOOT/MENU/FLUJO — 14 funciones (portadas 8, faltantes 2, entendidas sin port 4)
+### BOOT/MENU/FLUJO — 14 funciones (portadas 8, faltantes 1, entendidas sin port 5)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -1012,7 +1012,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x28ee0 | 0x38ee0 | `drawGameTitle` | PORTADA | boot.c, openimgs.h, optionsmenu.c … |
 | 0x29338 | 0x39338 | `drawMainMenu` | PORTADA | mainmenu.c, mainmenu.h, openimgs.h … |
 | 0x292b4 | 0x392b4 | `drawMainMenuBG` | PORTADA | boot.c, mainmenu.c, mainmenu.h … |
-| 0x3ecb0 | 0x4ecb0 | `drawMainMenuHelp` | FALTANTE | — |
+| 0x3ecb0 | 0x4ecb0 | `drawMainMenuHelp` | ENTENDIDO | contract_ingamemenu §13.4 (u241: espejo de drawInGameMenuHelp para el menú principal — drawGameUIWidthBox(0, 0x14, 0x96, 0x11) previo, título KEY_STR_3 fijo (0x4b, 0x1e, 4), caja (CX-0x8c, CY-0x6f, 0x118, 0xe6, 0, 0), subrayado GRP_SetAlpha(0x7d)+GRP_FillBox(CX-0x51, CY-0x65, 0xf0, 2), resto idéntico con offsets ±5 px (CY+0x5e vs CY+0x61); caller ÚNICO openPaint bl @0x40dca seguido de mainMenuHelpTouch 0x2a238) |
 | 0x2d8bc | 0x3d8bc | `drawMainMenuOption` | PORTADA | grp.c, optionsmenu.c, optionsmenu.h … |
 | 0x3af70 | 0x4af70 | `drawNewGame` | PORTADA | mainmenu.h, rayapp.c, selecthero.h |
 | 0x28e3c | 0x38e3c | `drawOddyArtsLogo` | PORTADA | boot.c |

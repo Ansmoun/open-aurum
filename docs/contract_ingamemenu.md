@@ -136,7 +136,9 @@ En el port, la tabla estática vive en `ingamemenu.c`
 | setButtonUIInfoByBoxInfo | 0x28d2c | `t = w + a5; prod = h*t; btn[3] = box[5] - ((prod-a5)>>1); btn[4] = box[4] - (x>>1); btn[5] = box[4]` (`muls r2,r3,r2` @0x28d3e) |
 | setSelectIndex | 0x28d70 | → 0x10ea98 |
 | setButtonInfoIndex | 0x29b5c | → 0x10eb04 |
+| setDrawItemInfoStartY | 0x29e04 | → 0x10eaf8 |
 | setDrawItemInfoStartY2 | 0x2cba0 | → 0x10eaf0 |
+| setItemInfoTotalLine | 0x2d958 | → 0x10eaf4 |
 | setSendGiftInvenIndex | 0x1efc4 | → 0x106404 (escritura pura, sin red) |
 | initSendGiftPhoneNumber | 0x1ef0c | `0x106474[0]=0; 0x106473=0` |
 
@@ -328,3 +330,43 @@ Prólogo (0x30cb4..0x30cd6): `getTouchEvent (0x22e24)()` → r5 = ptr struct tou
 **Interpretación (HIPÓTESIS, verificar por A/B visual según contract_jni.md):** botón A (KEY_STR_2038) = guardar/replicar el reparto pendiente en los espejos temp (estado previo a confirmar); botón B (KEY_STR_2039) = confirmar: aplica los valores guardados en temp a los pendientes heroX1 y devuelve a puntos la diferencia (los puntos que ya no estén invertidos). El texto real de KEY_STR_2038/2039 depende de la tabla de localización (no resuelto offline). Los heroX1 son los valores pendientes que consume resetMyStat para recomputar heroX/heroX2 (§7-§9).
 
 Slots verificados por lectura GOT (todas apuntan a 0x11c58x-0x11c59x, regiones ya documentadas en globals.md): heroStr1 \*[0x79708]→0x11c59c, heroDex1 \*[0x79710]→0x11c596, heroInt1 \*[0x79718]→0x11c590, heroVit1 \*[0x79720]→0x11c58a, tempHeroStr \*[0x7970c]→0x11c586, tempHeroDex \*[0x79714]→0x11c584, tempHeroInt \*[0x7971c]→0x11c582, tempHeroVit \*[0x79724]→0x11c580. closePointToRect 0x22fac verificado: containment 2D, devuelve 0/1 (u8). Constante 399 @0x30e6c.
+
+## 11. Accesores de scroll/líneas de item-info — u194 (CERRADO trazado 1:1, sin port)
+
+Cinco accesores de 16 B (`ldr r3,[pc,#8]; add r3,pc; ldr r3,[r3]; ldr/str r0,[r3]; bx lr`),
+todos verificados capstone + readelf .dynsym. Patrón de dirección: `add r3, pc`
+con pc = addr+4 SIN alinear (regla verificada); pool a 0x800/0x808 del literal.
+
+| función | ELF | GOT slot | global | operación |
+|---|---|---|---|---|
+| setDrawItemInfoStartY | 0x29e04 (ya PORTADA) | \*[0x793d8] → 0x10eaf8 | m_nScrollStartY (4 B) | \*(0x10eaf8) = r0 |
+| getDrawItemInfoStartY | 0x2cb90 | \*[0x79694] → 0x10eaf8 | m_nScrollStartY | return \*(0x10eaf8) |
+| setDrawItemInfoStartY2 | 0x2cba0 (ya PORTADA) | \*[0x796f4] → 0x10eaf0 | m_nScrollStartY2 (4 B) | \*(0x10eaf0) = r0 |
+| getDrawItemInfoStartY2 | 0x2d948 | \*[0x796f4] → 0x10eaf0 | m_nScrollStartY2 | return \*(0x10eaf0) |
+| setItemInfoTotalLine | 0x2d958 | \*[0x79780] → 0x10eaf4 | m_nItemInfoTotalLine (4 B, .dynsym #1015) | \*(0x10eaf4) = r0 |
+| getItemInfoTotalLine | 0x2d968 | \*[0x79780] → 0x10eaf4 | m_nItemInfoTotalLine | return \*(0x10eaf4) |
+
+Callers (barrido BL completo, fórmula S/I1/I2/imm10/imm11 verificada contra
+bl 0x29e04 @0x353c8):
+
+- `setDrawItemInfoStartY` (0x29e04): 0x29e60, 0x2da28, 0x2dc0e, 0x2de90,
+  0x2e0ca, 0x351a2, 0x353c8, 0x3562c, 0x358c8, 0x372ac, 0x3c666.
+- `getDrawItemInfoStartY` (0x2cb90): 0x2d99a, 0x2db3a, 0x2dc60, 0x2dec4,
+  0x2e102, 0x2e91c, 0x35102.
+- `setDrawItemInfoStartY2` (0x2cba0): 0x2ccfe, 0x2d5b4, 0x359d2, 0x35b52,
+  0x35c60, 0x35dba, 0x35ee8, 0x360f6, 0x372f6, 0x3732c, 0x37376, 0x37600,
+  0x376f4, 0x37916, 0x37a50, 0x3c938, 0x3c9be, 0x3ca6e, 0x3cbac.
+- `getDrawItemInfoStartY2` (0x2d948): 0x2e9fe, 0x2f254, 0x35946.
+- `setItemInfoTotalLine` (0x2d958): 0x2e904, 0x2f23c.
+- `getItemInfoTotalLine` (0x2d968): 0x2d994, 0x2db32, 0x2dc5a, 0x2debe,
+  0x350fc, 0x35940.
+
+CORRECCIÓN a trazados previos de u130: la cola de inGameMenuSkillTreeKey
+@0x353c8 llama a `setDrawItemInfoStartY` (0x29e04 → 0x10eaf8), NO a
+setDrawItemInfoStartY2 como decía la nota original de la fila 0x351fc de
+SUBSISTEMAS (verificado capstone: bytes f4f7 1cfd → 0x29e04).
+
+NOTA: para el port, la pareja scroll1/scroll2 es el start-Y del panel de
+item-info según pestaña (1 = inventario principal, 2 = equip/cash), y
+m_nItemInfoTotalLine el alto en líneas usado por los drawItemInfo
+(0x2e9fe..0x2f254 son el cluster de draw del popup de item-info).

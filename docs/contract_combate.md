@@ -819,7 +819,65 @@ QUIRK: la celda de directPoint se indexa con rec[0xa] (tile objetivo)
 y el tipo de proyectil viene de celda[+2] (r6): 0 → variante de imagen
 recortada de gamePlayingImg+0xe8, !=0 → otra; ambas DrawSubImage 0x10x0x10.
 
-## 6. PENDIENTES
+## 6. Imgs de skill/combate + tipo de daño elemental — u157 (CERRADO 1:1, sin port)
+
+### 6.1 freeCombatEffectImgs() — ELF 0x604d0 / G 0x704d0
+
+ASM 0x604d0..0x60502. Caller: freeGamePlayingImgs @0x606be.
+
+Bucle 17 entradas (offset 0..0x44 step 4) sobre
+`*(combatEffectImg slot 0x79968)` (= 0x11c62c): si entrada != 0 →
+`GL_DestroyTexture` (0x6cc84) y entrada = 0. Al final
+`**(g_nFreeMemory slot 0x79458)` (= 0x10670c) = 0.
+(Lit combatEffectImg 0x1948c @0x604fc, add @0x604d8 → base 0x604dc;
+lit g_nFreeMemory 0x18f60 @0x60500, add @0x604f6 → base 0x79458..)
+
+### 6.2 freeSkillIconImgs() — ELF 0x60638 / G 0x70638
+
+ASM 0x60638..0x6066a. Caller: freeGamePlayingImgs @0x606ca.
+
+Idéntico patrón: 3 entradas (0..0xc step 4) sobre
+`*(skillIconImg slot 0x797dc)` (= 0x11c5e0); `g_nFreeMemory = 0`.
+(Lit 0x19198 @0x60664, add @0x60642 → base 0x60644; g_nFreeMemory lit
+0x18df8 @0x60668, add @0x6065c → base 0x60660.)
+
+### 6.3 loadSkillIconImgs() — ELF 0x605f4 / G 0x705f4
+
+ASM 0x605f4..0x6062e. Caller: loadGamePlayingImgs @0x606b2.
+
+Bucle i = 0..2: si `skillIconImg[i] == 0`:
+`sprintf(tmpBuffer(0x10675c via 0x7922c), fmt, i)` con
+`fmt = "res/img/skillicon/skillicon_%d.png" @0x773b3`
+(lit 0x16db5, add r7,pc @0x605fa → base 0x605fe);
+`createImage(&skillIconImg[i], tmpBuffer)` (bl 0x60280).
+(Lit skillIconImg 0x191d8 @0x60630, add @0x60602 → base 0x60604;
+lit tmpBuffer 0x18c16 @0x60634, add @0x60614 → base 0x60616.)
+
+### 6.4 getElementDamageType(d1, d2, d3, d4, elem) — ELF 0x47698 / G 0x57698
+
+ASM 0x47698..0x476de. Devuelve u8 (r5). d1..d4 s16 (r0..r3);
+`elem = (s8)arg5` (stack [sp+0xc] — 5º argumento, leído con
+`add r0,sp,#0xc; ldrb` @0x4769c).
+
+Switch `elem-1` (0..3, tabla uqi @0x476b0 = bytes 02 08 0c 11,
+targets = 0x476b0 + 2*byte; default/bhi → 0x476da con r5 = 0):
+
+| elem | target | retorno |
+|---|---|---|
+| 1 | 0x476b4 | `3` si `d1 < 0`, si no `0` (asrs/ands sobre signo de r4=d1) |
+| 2 | 0x476c0 | `1` si `d3 < 0`, si no `0` |
+| 3 | 0x476c8 | `4` si `d2 < 0`, si no `0` |
+| 4 | 0x476d2 | `2` si `d4 < 0`, si no `0` |
+| resto | 0x476da | `0` |
+
+QUIRK: mapeo cruzado 1:1 (elem1 examina d1→tipo 3, elem2 → d3→1,
+elem3 → d2→4, elem4 → d4→2). Tipos de daño elemental: 0=ninguno,
+1..4. Caller: fcn.00051d30 @0x51fa4 (lógica de golpe).
+HIPÓTESIS: d1..d4 son los daños de los 4 elementos y devuelve el
+tipo del que sea negativo (convención de "daño absorbido/menos"),
+verificar en el port con normalHitUnit/skillHitUnit.
+
+## 7. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer

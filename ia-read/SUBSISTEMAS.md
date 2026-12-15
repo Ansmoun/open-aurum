@@ -240,8 +240,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67190 | 0x77190 | `drawYellowFocusBeam` | ENTENDIDO | docs/contract_combate.md §1.6 (u152, sin port) |
 | 0x475e0 | 0x575e0 | `elementDamage` | PORTADA | combat.c, combat.h |
 | 0x67038 | 0x77038 | `freeAttackEffectImages` | ENTENDIDO | docs/contract_combate.md §1.1 (u152, sin port) |
-| 0x604d0 | 0x704d0 | `freeCombatEffectImgs` | FALTANTE | — |
-| 0x60638 | 0x70638 | `freeSkillIconImgs` | FALTANTE | — |
+| 0x604d0 | 0x704d0 | `freeCombatEffectImgs` | ENTENDIDO | docs/contract_combate.md §6.1 (u157, sin port) |
+| 0x60638 | 0x70638 | `freeSkillIconImgs` | ENTENDIDO | docs/contract_combate.md §6.2 (u157, sin port) |
 | 0x569b8 | 0x669b8 | `getActiveSkillDetailDataIndex` | PORTADA | blade.c, blade.h |
 | 0x5772c | 0x6772c | `getActiveSkillDetailDataTotalCounter` | PORTADA | blade.c, blade.h |
 | 0x575f0 | 0x675f0 | `getActiveSkillRequireMp` | PORTADA | blade.c, blade.h |
@@ -251,7 +251,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5c184 | 0x6c184 | `getBossSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
 | 0x5c0bc | 0x6c0bc | `getBossSkillReadyMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
 | 0x6b974 | 0x7b974 | `getCurrentSkillCount` | PORTADA | skill.c, skill.h |
-| 0x47698 | 0x57698 | `getElementDamageType` | FALTANTE | — |
+| 0x47698 | 0x57698 | `getElementDamageType` | ENTENDIDO | docs/contract_combate.md §6.4 (u157, sin port) |
 | 0x58d68 | 0x68d68 | `getHeroSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c … |
 | 0x56a04 | 0x66a04 | `getMovingSkillIndex` | PORTADA | skill.c, skill.h, blade.c |
 | 0x4b6f0 | 0x5b6f0 | `getNextComboType` | PORTADA | combat.c, combat.h |
@@ -270,7 +270,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b838 | 0x7b838 | `initSkillObject` | PORTADA | skill.c, skill.h |
 | 0x66ebc | 0x76ebc | `loadAttackEffectImages` | FALTANTE | — |
 | 0x6048c | 0x7048c | `loadCombatEffectImgs` | PORTADA | objdraw.c |
-| 0x605f4 | 0x705f4 | `loadSkillIconImgs` | FALTANTE | — |
+| 0x605f4 | 0x705f4 | `loadSkillIconImgs` | ENTENDIDO | docs/contract_combate.md §6.3 (u157, sin port) |
 | 0x56cd0 | 0x66cd0 | `makeSkillEffect` | PORTADA | skill.c, skill.h, main.c |
 | 0x51634 | 0x61634 | `normalHitUnit` | PORTADA | combat.c, combat.h, main.c … |
 | 0x4b4f8 | 0x5b4f8 | `putMissile` | PORTADA | combat.c, combat.h, rayapp.c … |

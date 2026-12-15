@@ -563,6 +563,9 @@ String: `res/img/particle/particle_%d.png` @0x77407 (37 imágenes,
   0x68a84 (tick), rand 0x6baf4.
 
 ## 8. Profundizado [C04] (2026-12-15, BRAVO, rev. 4) — 0x6776c = dispatcher drawEffectObject
+> **CORRECCIÓN rev.7 (binario-manda)**: la "2ª GOT (ancla 0x18eb4)" de esta
+> sección NO existe — ver §11.1: ancla única 0x79eb4; slots reales
+> 0x79da4/0x79d88, 0x79468/0x7946c, 0x79a3c.
 
 - **0x6776c (0x198 B) NOMBREADO por evidencia: drawEffectObject**
   (dispatcher de draw del objeto de efecto; sin pdc, sin fila —
@@ -704,3 +707,65 @@ Si el flag 0x79dc4 está a 0 → epílogo directo. Si no:
   → clave -1 + flag 0x79dc4, y el Z-sort de dos pasadas con reconto.
 - 0x6e9a4 = __gnu_thumb1_case_uhi (PLT/runtime): en el port es un
   switch normal; los long-branches internos desaparecen.
+
+## 11. Profundizado [C04] (2026-12-15, BRAVO, rev. 7) — initEffectObject completo, primitivas de marco sin nombre y CORRECCIÓN de la "2ª región GOT" de §8
+
+### 11.1 CORRECCIÓN binario-manda a §8: la "2ª GOT (ancla 0x18eb4)" NO EXISTE
+
+Escaneo global de anclas (ldr rX,[pc,#imm] + add rX,pc) sobre las 1442
+funciones de la dynsym: **0 funciones anclan en 0x18eb4** (el ancla
+dominante es 0x79eb4, 355 funciones; sigue 0x1062d8/0x791ec...). Además,
+0 apariciones de 0x18eb4/0x18a3c/0x18468/0x1846c como literal absoluto en
+.text. TODAS las referencias que §8 atribuyó a la "2ª región" resuelven
+desde el ancla ÚNICA 0x79eb4 de drawEffectObject:
+
+| §8 decía (ancla 0x18eb4) | Real (ancla 0x79eb4) | Contenido |
+|---|---|---|
+| 0x18da4 / 0x18d88 (offsets -0x110/-0x12c) | **0x79da4 / 0x79d88** | tablas de frames/offsets de posición |
+| 0x18468 / 0x1846c (cámara) | **0x79468 / 0x7946c** (offsets -0xa4c/-0xa48) | cámara x/y |
+| 0x18a3c (imágenes) | **0x79a3c** (offset -0x478) | array de texturas 398×u32 |
+
+- Hipótesis de §8 ("0x18a3c y 0x79a3c apuntan al MISMO array") queda
+  RESUELTA por retirada: solo existe 0x79a3c; su contenido estático es
+  0x1303c4 (reloc R_ARM_RELATIVE #23) = array de 398 u32 (398*4 = 0x638,
+  exactamente el tamaño que initEffectObject pone a 0).
+- drawEffectObject (0x6776c) tiene UN solo ancla (r6, 0x79eb4,
+  literal 0x1272c @0x6777e + add r6,pc @0x67784) — verificado.
+- Los 5 slots del ancla única usados por drawEffectObject: 0x79a3c
+  (imgs), 0x79468/0x7946c (cámara), 0x79da8/0x79dac (offsets
+  0xfffffef4/0xfffffef8), 0x79468/0x7946c.
+
+### 11.2 initEffectObject @0x67ad0 (0x80 B) — resuelto completo (tenía "sin fila")
+
+Master-init del subsistema de efectos; 1 caller: initFunction+0x18a
+(0x2273a). Secuencia 1:1:
+1. stm-loop: *(0x79a3c) = 0x1303c4 → 0x638 B (398 u32) a 0 (texturas).
+2. memset PLT 0x1ad10(*(0x79d8c), 0, 0xb0<<3 = 0x580): pool 32×0x2c.
+3. Loop 32 (stride 0x2c): rec[8] = -1 (slot libre).
+4. *(0x79d90) desreferenciado: 32 words a 0 (lista de activos).
+5. *(0x79d94) = 0 (contador); *(0x79d98) byte = 0 (flag lista sucia).
+6. memset PLT(*(0x79db0), 0, 0x18): struct screen-effect (6×u32, la "S"
+   de u83).
+7. Cola: bl initParticleEffectObject 0x67a5c (que a su vez solo se
+   llama desde aquí; 1 caller, verificado por censo BL).
+
+### 11.3 Las 5 funciones sin nombre del hueco 0x68f50..0x691a0 — primitivas de marco GL_FillRect
+
+Límites por prólogo/epílogo push/pop verificados; todas son wrappers
+puros de GL_FillRect @0x6d084 (0xf4 B; 42 BL en todo .text):
+
+| ELF | Bytes | GL_FillRect | Papel | Callers (censo BL) |
+|---|---|---|---|---|
+| 0x68f50 | 0x4c | 4 | marco 4 lados, inset 1px (top/bottom/izq/der) | GRP_DrawBox+0x64 (0x694cc), GRP_FillBorderBox+0xa8 |
+| 0x68f9e | 0x36 | 3 | 3 lados (variante abierta) | GRP_FillBox+0x6c (0x693dc), GRP_FillBorderBox+0xbe |
+| 0x68fd6 | 0x94 | 9 | doble marco (exterior + interior) | GRP_DrawBox+0x6c (0x694d4), GRP_FillBorderBox+0xd0 |
+| 0x6906c | 0x5a | 5 | marco con esquineros | GRP_FillBox+0x7a (0x693ea), GRP_FillBorderBox+0xe6 |
+| 0x690c8 | 0xd8 | 12 | marco triple/ornamentado | GRP_DrawBox+0x74 (0x694dc), GRP_FillBorderBox+0xf8 |
+
+- Patrón común: (x, y, w, h) → rects de 1px de grosor con insets 1-3px;
+  sin acceso a globals (solo pila); puramente funcionales.
+- Los 5 nombres quedan solicitados para la matriz como funciones reales
+  (SIN fila hoy); candidatos de nombre por uso: box frame A-E.
+- drawEffectObject 0x6776c confirmada por censo: callers
+  drawFrontAllEffect+0x26 (0x68e8a) y drawBackAllEffect+0x2a (0x68f02)
+  — coherente con §8 (dispatcher).

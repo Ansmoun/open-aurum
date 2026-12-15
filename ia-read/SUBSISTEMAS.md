@@ -1731,3 +1731,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 > 0x1060 B; long-branches GCC) — sin fila de matriz. Global nueva:
 > 0x79dc4 flag "lista de partículas sucia" (Z-sort al expirar; ver
 > docs/fase0_efectos_particulas.md §10).
+
+> REV. BRAVO 2026-12-15 (tarde 2, [C04], U-F0.9): initEffectObject 0x67ad0
+> resuelto completo (master-init, caller initFunction+0x18a). 5 funciones
+> sin nombre REALES en hueco 0x68f50..0x691a0 (wrappers GL_FillRect 0x6d084;
+> callers GRP_DrawBox/GRP_FillBox/GRP_FillBorderBox) — filas solicitadas.
+> CORRECCIÓN: la "2ª GOT ancla 0x18eb4" de §8 no existe (escaneo global de
+> anclas, 1442 fns); todo resuelve desde 0x79eb4. Ver
+> docs/fase0_efectos_particulas.md §11.

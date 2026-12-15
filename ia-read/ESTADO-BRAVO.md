@@ -43,5 +43,23 @@ Verificación del rebase (números):
 
 - Mensaje REVISIÓN en canal pidiendo merge de `agent/bravo` a `main` +
   cableado [B01] (Makefile/rayapp.c) al COORD — una sola vez, tras merge.
-- Después (mismo día si el reloj lo permite): Fase 0 [C04] del carril
-  EFECTOS/PARTÍCULAS (continuación de U-F0.2–U-F0.7), sin portear.
+
+## Fase 0 [C04] EFECTOS/PARTÍCULAS — avances del día (tras la reconciliación)
+
+- **U-F0.8** (commit `6d1dc73`): updateAllParticleObject @0x67d14 es UNA
+  función de 0x1060 B — los "helpers" 0x68c90/0x68c94/0x68cc0/0x68d68/
+  0x68a84 de §7/§9 son etiquetas internas (long-branches GCC). Estructura
+  real: doble bucle + gate compartido + expiración→rec[0xc]=-1 + flag
+  NUEVO 0x79dc4 + Z-sort de dos pasadas con reconto. Caso 0 comparte
+  init del caso 4. — fase0_efectos_particulas.md §10.
+- **U-F0.9**: initEffectObject 0x67ad0 resuelto completo (master-init,
+  caller initFunction+0x18a). 5 funciones sin nombre REALES en el hueco
+  0x68f50..0x691a0 (wrappers de GL_FillRect 0x6d084; callers
+  GRP_DrawBox/FillBox/FillBorderBox). CORRECCIÓN mayor: la "2ª GOT (ancla
+  0x18eb4)" de §8 NO existe (escaneo global 1442 fns: 0 anclas, 0
+  literales 0x18xxx); todo resuelve desde 0x79eb4. Hipótesis
+  0x18a3c==0x79a3c retirada. — §11.
+- Siguiente: U-F0.10 (candidatos: familia laser/beam insn-a-insn con los
+  slots corregidos; o censo de callers de las 5 primitivas de marco para
+  nombre propuesto).
+

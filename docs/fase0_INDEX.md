@@ -145,3 +145,17 @@ EOF
   0x69592). Las otras 4 sugeridas en [B05]: NO son funciones (sin
   fila de matriz). drawBackAllEffect afinado: 0x78 B dynsym
   (0x68ed8..0x68f50).
+
+## Rev. 2026-12-15 (tarde 2, [C04]) — U-F0.9: initEffectObject + primitivas de marco + corrección 2ª GOT
+
+- U-F0.9 (BRAVO): initEffectObject 0x67ad0 resuelto completo (master-init:
+  texturas 398×u32 @0x1303c4 vía *(0x79a3c), pool 32×0x2c *(0x79d8c),
+  lista *(0x79d90), contador *(0x79d94), flag *(0x79d98), screen-effect
+  *(0x79db0), cola initParticleEffectObject; caller único initFunction+0x18a).
+  5 funciones sin nombre reales en el hueco 0x68f50..0x691a0 = wrappers de
+  GL_FillRect 0x6d084 usadas por GRP_DrawBox/FillBox/FillBorderBox (tabla
+  de límites/callers en §11.3). CORRECCIÓN mayor a §8: la "2ª GOT (ancla
+  0x18eb4)" no existe — escaneo global de 1442 funciones: 0 anclas 0x18eb4,
+  0 literales absolutos 0x18xxx; todo resuelve desde 0x79eb4 (slots
+  0x79da4/0x79d88, 0x79468/0x7946c cámara, 0x79a3c imágenes). Hipótesis
+  0x18a3c==0x79a3c retirada: solo existe 0x79a3c. — §11.

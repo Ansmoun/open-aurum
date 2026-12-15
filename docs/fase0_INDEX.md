@@ -551,3 +551,11 @@ EOF
   word 0 de los blobs de skill reservada (acceso +4 en u158) para dims
   runtime — a verificar en COMBATE/SKILLS. §36.5: patrón (w,h,w,h)
   verificado en 0x6e24a.
+
+## Rev. 2026-12-15 (tarde 38, [C04]) — U-F0.48: trío de helpers de gamePlayingPaint (consumidores del dispatcher)
+
+- U-F0.48 (BRAVO): §36.6 ampliado — gamePlayingPaint 0x55f80 llama 3
+  helpers SIN dynsym consecutivos (0x56410→**0x4fc64** 0x1a8 B,
+  0x5641a→**0x4f768** 0x188 B, 0x5641e→**0x4f8f0**); todos dibujan con
+  GRP_DrawImage/EX + GL_SetFlipType(3/4/5/7) = consumidores reales de
+  los flip-types del dispatcher §21. Trazo completo → lane HUD/UI.

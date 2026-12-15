@@ -2991,9 +2991,12 @@ CONFIRMA la fórmula de §22.4 insn-a-insn. Callers (censo): wrapper
 GRP_SetColor 0x69228→0x6922a y 0x622b8 (cross-lane). Con esto la familia
 de accesores de §36.4 queda con trazo propio completo.
 
-**0x4f768 (0x188 B, SIN dynsym) — helper de gamePlayingPaint**: único
-caller 0x5641a DENTRO de **gamePlayingPaint 0x55f80** (dynsym, PORTADA
-en hud.c). Estructura observada (trazo ligero, trazo completo → lane
+**Trío de helpers SIN dynsym de gamePlayingPaint 0x55f80** (llamados
+consecutivamente desde 0x56410/0x5641a/0x5641e): **0x4fc64 (0x1a8 B) →
+0x4f768 (0x188 B) → 0x4f8f0**, todos dibujan con GRP_DrawImage/EX y
+fijan GL_SetFlipType (0x4fce4/0x4fd20/0x4fd5e en 0x4fc64; 4/5/3/7 en
+0x4f768). **0x4f768 — detalle**: único caller 0x5641a DENTRO de
+**gamePlayingPaint 0x55f80** (dynsym, PORTADA en hud.c). Estructura observada (trazo ligero, trazo completo → lane
 HUD/UI): dibuja iconos de estado sobre la base r7+0xfc (struct de
 unión/HUD): `GRP_DrawImage 0x6964a(img=[r7+0xfc+0x20], 0x50,
 [r5]−0x50, 4, 1)` + serie condicional por bytes de estado (s8 ldrsb,

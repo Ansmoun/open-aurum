@@ -500,3 +500,14 @@ EOF
   Helpers sin dynsym 0x6ccaa/0x6cda0/0x6ce88/0x6cea8/0x6cec8 →
   RENDER-GRP/UI; caller 0x45f50 → MAPA/UNIDADES. Bloque GL SIN
   hipótesis abiertas del carril.
+
+## Rev. 2026-12-15 (tarde 33, [C04]) — U-F0.43: accesores GL/GRP resueltos + SetAlpha/SetAlign confirmados
+
+- U-F0.43 (BRAVO): §36.4 — familia set/get 10 bytes (GL_SetScale/
+  GL_GetScale → m_fScale 0x1ec1ac; flipType? 0x1ec1a8; unknown
+  0x1ec1a4); **SetAlpha 0x6cda0 confirmado** (m_fAlpha = a/255.0f,
+  divisor 0x437f0000 → m_fAlpha ∈ [0,1]); GetAlphaInt 0x6cdd0;
+  GL_GetAlpha 0x6cdf0; bloque color GL = 0x1ec1b8/b4/b0/bc
+  (R/G/B/A); **GRP_SetAlign 0x6ccaa resuelto** (tabla align 1..8 vía
+  case_uqi @0x6ccba). Regla de método: LDR literal PC alineado vs
+  ADD rX,pc PC sin alinear.

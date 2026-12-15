@@ -262,6 +262,16 @@ Verificación del rebase (números):
   cola con SetAlpha(0xff)/SetScale(1.0)/blend por defecto). Helpers
   sin dynsym 0x6ccaa/0x6cda0/0x6ce88/0x6cea8/0x6cec8 anotados para
   RENDER-GRP/UI. Caller 0x45f50 → lane MAPA/UNIDADES. — §36.
+- **U-F0.43** (CORTESÍA CROSS-LANE): accesores de estado GL/GRP
+  resueltos — familia de 10 bytes set/get (GL_SetScale 0x6ce88 /
+  GL_GetScale 0x6ce98 → **m_fScale = 0x1ec1ac**; 0x6cea8 flipType? →
+  0x1ec1a8; 0x6cec8 unknown → 0x1ec1a4). **SetAlpha 0x6cda0 CONFIRMADO**:
+  clamps + **m_fAlpha = a/255.0f** (divisor 0x437f0000) → m_fAlpha ∈
+  [0,1]; GetAlphaInt 0x6cdd0; GL_GetAlpha 0x6cdf0. Bloque de color GL
+  mapeado a globals reales: m_fRed 0x1ec1b8, m_fGreen 0x1ec1b4,
+  m_fBlue 0x1ec1b0, m_fAlpha 0x1ec1bc. GRP_SetAlign 0x6ccaa RESUELTO con
+  tabla align 1..8 (case_uqi @0x6ccba). Regla de método nueva: LDR
+  literal = PC alineado; ADD rX,pc = PC sin alinear. — §36.4.
 - Siguiente: objetivos propios (más caracterización / deuda técnica de
   la lane) hasta el modo cierre (~15:48 UTC); después ESTADO final +
   REPORTE en el cuartel.

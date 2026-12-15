@@ -985,3 +985,10 @@ EOF
   0x6cf94, 1-3 = helpers de borde) y FillBorderBox 0x694ea (fill+borde
   por modo con setColor doble); errata starts §36.67; GRP_FillMapRect
   0x695f0 = wrapper GL_FillRect.
+
+## Rev. 101 (2026-12-15, B-F1) — U-F0.110: cola GRP DrawMap*/DrawRectImage
+
+- U-F0.110 (BRAVO): §36.69 — DrawRectImage 0x695f8 = wrapper
+  GL_DrawSubImage 0x6da80; DrawMapScaleImage 0x696ba = SetScale +
+  DrawSubImageEX; DrawMapImage 0x696f2 ≡ DrawMapRectImage 0x69714
+  (duplicación byte-a-byte); cluster GRP 0x69208..0x69712 censado 100%.

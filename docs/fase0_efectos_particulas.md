@@ -5630,3 +5630,26 @@ por modo, relleno + borde en una pasada:
 Coherencia: la familia de cajas queda COMPLETA a nivel binario:
 DrawBox (borde) / FillBox (relleno) / FillBorderBox (ambos), 4 modos
 cada uno, mismos helpers compartidos.
+
+### §36.69 — U-F0.110 [C04] (2026-12-15, B-F1, rev. 101): cola GRP 0x695f8..0x69712 — DrawRectImage / DrawMap* insn-a-insn
+
+**GRP_DrawRectImage 0x695f8 (32 B)**: reempaqueta 4 args de pila a
+[sp+0..0xc], pone [sp+0x10]=0 y llama a **GL_DrawSubImage 0x6da80**
+(296 B, dynsym). Wrapper puro.
+
+**GRP_DrawMapScaleImage 0x696ba (56 B)**: (img=r0, x=r1, y=r2, scale=r3,
+stack) → GRP_SetScale 0x69240(scale) → reempaqueta →
+**GRP_DrawSubImageEX 0x69668** con [sp+0x10]=[sp+0x14]=0. El scale se
+aplica ANTES de dibujar (estado global, como documentaba boot.h).
+
+**GRP_DrawMapImage 0x696f2 (34 B)**: reempaqueta → GRP_DrawSubImageEX
+0x69668 sin tocar scale. **GRP_DrawMapRectImage 0x69714 (34 B)** =
+cuerpo IDÉNTICO byte-a-byte a DrawMapImage (duplicación §12; quizá
+diferían en el original Java). Otra copia idéntica sin dynsym en 0x69736
+zona = GRP_DrawImageEX (50 B, dynsym): lee stack con ldm/ldrb y si
+img==0 aplica GRP_SetScale + SetAlpha(0xff) (patrón de guard).
+
+**Cadena de dibujo de imágenes** (completa): DrawMap*/DrawRectImage →
+GRP_DrawSubImageEX 0x69668 / GL_DrawSubImage 0x6da80 → GLES.
+El cluster GRP 0x69208..0x69712 queda CENSADO al 100%: 30 funciones
+dynsym + 5 helpers de caja + 2 wrappers puros (FillMapRect, DrawRectImage).

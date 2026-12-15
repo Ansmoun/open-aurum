@@ -676,7 +676,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x47244 | 0x57244 | `cutSceneKey` | ENTENDIDO | contract_events §12 (u212b) |
 | 0x4720c | 0x5720c | `cutSceneTouch` | ENTENDIDO | contract_events §12 (u212b) |
 | 0x4abac | 0x5abac | `dialogKeyPressed` | PORTADA | dialog.c, dialog.h, rayapp.c |
-| 0x4aae8 | 0x5aae8 | `dialogTouch` | ENTENDIDO | contract_events §13 (u213: caller drawMapObject bl @0x5635e; gates dialogueCounter 0x110938 + 0x110952/0x110953; skip rect (W−0x4b,0,0x4b,0x23); canal común closeDialog 0x4a71c + putEvent(env,2,6,9,*0x1109c0) + setGameStatusGamePlaying((s8)*0x110f00); callees nuevos 0x4a68c/0x4a6b8/0x4a71c trazados) |
+| 0x4aae8 | 0x5aae8 | `dialogTouch` | ENTENDIDO | contract_events §13 (u213: caller gamePlayingPaint 0x55f80 bl @0x5635e; gates dialogueCounter 0x110938 + 0x110952/0x110953; skip rect (W−0x4b,0,0x4b,0x23); canal común closeDialog 0x4a71c + putEvent(env,2,6,9,*0x1109c0) + setGameStatusGamePlaying((s8)*0x110f00); callees nuevos 0x4a68c/0x4a6b8/0x4a71c trazados) |
 | 0x22db8 | 0x32db8 | `dragGameTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x23204 | 0x33204 | `dragTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x48154 | 0x58154 | `drawCutScene` | PORTADA | cutscene.h, main.c, rayapp.c |

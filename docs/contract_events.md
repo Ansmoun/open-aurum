@@ -732,11 +732,25 @@ otra global sin relación con este helper.
 ## 13. dialogTouch — u213 (CERRADO 1:1)
 
 ELF 0x4aae8..0x4abac (196 B) / G 0x5aae8. Caller único (blsweep): 
-`drawMapObject` 0x56094 (PORTADA) BL @0x5635e, en secuencia con
-`drawDialog` 0x4ac54 (FALTANTE, BL @0x5635a va a 0x4abac = dialogKeyPressed
-PORTADA; BL @0x56356 a 0x4ac54) — orden por frame: drawDialog →
-dialogKeyPressed → dialogTouch. Anchor GOT r4 = 0x79eb4 (pool @0x4ab88 =
-0x2f3b8, `add r4, pc` @0x4aaf8, pc = 0x4aafc).
+`gamePlayingPaint` 0x55f80 (PORTADA, hud.c) BL @0x5635e; secuencia dentro
+de gamePlayingPaint: bl `drawDialog` 0x4ac54 (PORTADA) @0x56356 → bl
+`dialogKeyPressed` 0x4abac (PORTADA) @0x5635a → bl dialogTouch @0x5635e —
+orden por frame: drawDialog → dialogKeyPressed → dialogTouch. Anchor GOT
+r4 = 0x79eb4 (pool @0x4ab88 = 0x2f3b8, `add r4, pc` @0x4aaf8, pc = 0x4aafc).
+
+**CORRECCIÓN binario-manda (convención de INDEX.txt)**: este borrador y el
+commit u213 atribuían el caller a `drawMapObject 0x56094` y los co-callers
+de los helpers a warpGateTouch/drawScalingUnit/loadImageGameObject, por
+bisectar INDEX.txt con direcciones ELF. INDEX.txt está en direcciones
+**GHIDRA (ELF + 0x10000)** — evidencia: __divsi3 INDEX 0x7e9b8 = ELF
+0x6e9b8 (SUBSISTEMAS fila 0x6e9b8|0x7e9b8); normalHitUnit INDEX 0x61634 =
+ELF 0x51634 (SUBSISTEMAS); checkDialogHeadAndEmoticon INDEX 0x5a100 = ELF
+0x4a100 (paperdoll §9). Los contenedores correctos (bisect con ELF+0x10000,
+cruzado con SUBSISTEMAS): bl @0x4ac04/@0x4abfa/@0x4ac08 caen dentro de
+`dialogKeyPressed` 0x4abac; @0x4a86e/@0x4a79c dentro de `loadDialogBuffer`
+0x4a77c (PORTADA); @0x55d24/@0x55d60 dentro de `updateGamePlaying` 0x55718
+(PORTADA). Nada cambia en el trazado 1:1 de las funciones (direcciones BL y
+slots, que vienen de trace.py/blsweep.py en ELF).
 
 ### 13.1 Flujo 1:1 (direcciones ELF citadas)
 
@@ -778,16 +792,17 @@ dialogKeyPressed → dialogTouch. Anchor GOT r4 = 0x79eb4 (pool @0x4ab88 =
   `i = *(GOT 0x793ac → 0x110870 idxLínea)` .. `< (s8)*(GOT 0x793a8 →
   0x1109bc count)` llamando `checkDialogHeadAndEmoticon 0x4a100(i)` (§9
   paperdoll) — quema todas las líneas pendientes (efecto de saltar el
-  texto). Callers: dialogTouch @0x4ab24 y warpGateTouch @0x4ac04 (blsweep).
+  texto). Callers: dialogTouch @0x4ab24 y dialogKeyPressed 0x4abac @0x4ac04
+  (blsweep; contenedor corregido, ver nota INDEX arriba).
 - **0x4a6b8 dialogScrollStep** (74 B, ELF 0x4a6b8..0x4a702): 
   `A = *(GOT 0x793b0 → 0x11086c)`, `B = *(GOT 0x793b8 → 0x110864)`;
   si `A + B < *(GOT 0x793b4 → 0x110868)` → `*0x11086c = A + B`, return 0
   (scroll en curso). Si no: `idx = *0x110870 + 1`; `idx >= (s8)*0x1109bc` →
   return 1 (diálogo agotado); si no `checkDialogHeadAndEmoticon(idx)` y
   reintenta el scroll (b @0x4a6f4 → 0x4a6c6); aquél == 0 → return 0.
-  Callers (blsweep): dialogTouch @0x4ab56, warpGateTouch @0x4abfa,
-  fcn 0x4a77c (no indexada) @0x4a86e, drawScalingUnit 0x554b8 @0x55d24,
-  loadImageGameObject 0x55d4c @0x55d60.
+  Callers (blsweep, contenedores corregidos): dialogTouch @0x4ab56,
+  dialogKeyPressed @0x4abfa, loadDialogBuffer 0x4a77c (PORTADA) @0x4a86e,
+  updateGamePlaying 0x55718 (PORTADA) @0x55d24 y @0x55d60.
 - **0x4a71c closeDialog** (148 B, ELF 0x4a71c..0x4a762): 
   `freeDialogHeadImg 0x4a09c` (PORTADA, bl @0x4a720); loop `i < (s8)
   *0x1109bc`: `MC_knlFree 0x6bfc4(dialogBlockDPTR[i])` (GOT 0x79a04 →
@@ -795,7 +810,8 @@ dialogKeyPressed → dialogTouch. Anchor GOT r4 = 0x79eb4 (pool @0x4ab88 =
   strh @0x4a746); luego `*0x1109bc = 0` @0x4a754, `*(u8*)0x7d110
   dialogImgNumber = 0xff` (GOT 0x796b0, §9) @0x4a75a, `*(GOT 0x79458 →
   0x10670c) = 0` @0x4a760 (tick; ver globals.md 0x10670c). Callers:
-  dialogTouch @0x4ab5e, warpGateTouch @0x4ac08, fcn 0x4a77c @0x4a79c.
+  dialogTouch @0x4ab5e, dialogKeyPressed @0x4ac08, loadDialogBuffer
+  @0x4a79c.
 
 Nota: dialogKeyPressed 0x4abac (PORTADA) gatea sobre bKey 0x1066f8 (slot
 0x79254, pool @0x4ac34 = 0xfffff3a0 con ancla 0x4abb2+4=0x4abb6 → 0x79254)

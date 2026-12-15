@@ -282,8 +282,12 @@ sin conflicto de contenido). Unidades cerradas:
   SUBSISTEMAS EVENTOS faltantes 7 -> 5 (TOTAL FALTANTE 132 -> 130).
 
 - u213 dialogTouch 0x4aae8 — contract_events §13, CERRADO 1:1. Caller único
-  drawMapObject 0x56094 (bl @0x5635e; secuencia drawDialog 0x4ac54 →
-  dialogKeyPressed 0x4abac → dialogTouch). Gates: *(int*)dialogueCounter
+  gamePlayingPaint 0x55f80 (bl @0x5635e; secuencia drawDialog 0x4ac54 →
+  dialogKeyPressed 0x4abac → dialogTouch). CORRECCIÓN posterior en §13:
+  la atribución a drawMapObject del commit u213 nació de bisectar INDEX.txt
+  con direcciones ELF — INDEX.txt está en GHIDRA (ELF+0x10000); contenedores
+  de los helpers corregidos (dialogKeyPressed, loadDialogBuffer,
+  updateGamePlaying). Gates: *(int*)dialogueCounter
   0x110938 (slot 0x799e8, timer de emoticón §9) > 0 → return (también en
   drawDialog); readyTouchPress; skip rect (W−0x4b, 0, 0x4b, 0x23) →
   dialogFastForward 0x4a68c (nuevo: quema líneas con

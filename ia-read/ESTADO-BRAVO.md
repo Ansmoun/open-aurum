@@ -442,3 +442,7 @@ Verificación del rebase (números):
   multiplicadores por stat 0x7D8C0, pares de bytes 0/±1) VERIFICADAS
   vía prólogo de hitWeaponAttack (anchor 0x79eb4 explícito) + 22
   lectores catalogados. §36.47 + INDEX rev. 79.
+- **T4**: nomenclatura dynsym del clúster efectos/partículas cerrada;
+  6 erratas de apodos "sin dynsym" corregidas; huérfano real 0x6776c
+  → propuesta drawEffectObject; censo sistemático: solo 11 inicios sin
+  dynsym en .text. §36.48 + INDEX rev. 80.

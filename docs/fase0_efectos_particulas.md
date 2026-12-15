@@ -4869,3 +4869,76 @@ Método: censo de accesos [anchor+off] con literales firmados hex +
 verificación insn-a-insn del prólogo y de un sitio representativo por
 ranura (binario manda: el anchor se carga explícitamente con
 ldr-pc + add-pc en el prólogo de cada función que lo usa).
+
+## 36.48 T4 (2026-12-15, B-F1, rev. 80) — Nomenclatura dynsym del subsistema efectos/partículas: erratas corregidas + huérfanos reales
+
+Cruce sistemático del clúster 0x66..0x67d14 contra .dynsym (binario
+manda: los nombres dynsym prevalecen sobre apodos de trazado). Metodología:
+BL targets de .text completo fuera de rangos dynsym con prólogo
+`push {...,lr}` → solo 11 inicios de función SIN dynsym en todo .text.
+
+### ERRATAS de unidades previas (funciones que SÍ tienen dynsym)
+
+- **0x66c64 = createEffectObject** (dynsym, 132 B) — §36.46 lo llamaba
+  "huérfano makeEffect": mismo trazado (pool 0x130a84 0x20×0x2c, lista
+  0x130a04, contador 0x130a00, llama loadEffectImage), nombre real dynsym.
+- **0x66ce8 = loadAllEffectImages** (dynsym, 104 B) — §36.46 "huérfano
+  precarga total" → nombre real. Además está en el censo DEAD? (rev. 50):
+  sin BL callers → posible dlsym/muerto; propuesta: mantener en DEAD?
+  con nota dlsym.
+- **0x66d50 = setWeaponEffectDataIndex** / **0x66d60 =
+  getWeaponEffectDataIndex** (dynsym, 16 B c/u) — §36.46 "huérfanos
+  setter/getter" → nombre real; el global 0x1303c0 (ranura 0x79da0) es
+  el **WeaponEffectDataIndex** (no "índice de set actual").
+- **0x60280 = createImage** (dynsym, 8 B) — §36.46 "loader de imagen".
+- **0x6baf4 = getRandom** (dynsym, 140 B) y **0x6bbd4 =
+  getfluctuantNumber** (dynsym, 30 B) — §36 y trazados del dispatcher
+  los llamaban "sin dynsym" con apodo randSigned: ERRATA, tienen
+  nombres dynsym; sustituir apodo por nombre real en futuras citas.
+
+### Nomenclatura completa del clúster (dynsym, verificado)
+
+- Objetos de efecto: getEffectTotalFrame 0x66b58, freeEffectObjectUsingIndex
+  0x66b68, releaseAllEffectObjects 0x66b80, getEffectObjectUsingIndex
+  0x66bcc, loadEffectImage 0x66be0 (132 B — trazado §36.46: lazy 8
+  slots/tipo), createEffectObject 0x66c64 (132 B), loadAllEffectImages
+  0x66ce8, freeAllEffectImages 0x66e84 (56 B), loadAttackEffectImages
+  0x66ebc (164 B), freeEffectImagesByEffectType 0x66f60 (216 B),
+  freeAttackEffectImages 0x67038, updateAllEffectObject 0x67060,
+  set/getWeaponEffectDataIndex 0x66d50/0x66d60, freeEffectImage
+  0x66d70 (276 B — trazado parcial §36.46: release por id con refcount
+  sobre lista 0x130a04, stride 0x52 vía WeaponEffectDataIndex).
+- Láseres/beams: drawRedRushBeam 0x67158, drawYellowFocusBeam 0x67190,
+  drawLaser 0x67260, drawLaserEffect 0x673dc, drawBossSkillLaser
+  0x67568, drawBossCanonBeam 0x67628, drawBossMardukBeam 0x676bc.
+- Screen effects: setScreenEffect 0x67904, getScreenEffect 0x67924,
+  updateScreenEffect 0x67930, drawBackScreenEffect 0x679ac,
+  drawFrontScreenEffect 0x67a04.
+- Partículas: initParticleEffectObject 0x67a5c, createParticleObject
+  0x67b50, freeParticleObjectUsingIndex 0x67c10,
+  releaseAllParticleObjects 0x67c28, loadAllParticleImages 0x67c7c,
+  freeAllParticleImages 0x67ce0, updateAllParticleObject 0x67d14
+  (4192 B — dispatcher jt 18/18 §36.44 + tablas oleada §36.46).
+- Util: initEffectObject 0x67ad0, getRandom 0x6baf4,
+  getfluctuantNumber 0x6bbd4, mathSqrt 0x6bbf2,
+  decideRunByRandomRate 0x6bb80, createImage 0x60280, loadBaseImg 0x60288.
+
+### Huérfanos REALES (sin dynsym, con BL callers) en la región
+
+- **0x6776c (408 B hasta setScreenEffect 0x67904)**: helper de dibujo
+  por objeto de efecto; callers ÚNICOS drawFrontAllEffect @0x68e8a y
+  drawBackAllEffect @0x68f02; lee ldrsb [rec+5] (tipo, clamp ≤7 vía
+  0x60d20), usa rec+0x24, idivmod 0x6ea94 con frame=[rec] (frame/total
+  para animación) y stride 0x50. PROPUESTA de nombre: drawEffectObject.
+- Primitivas de marco 0x68f50/0x68f9e/0x68fd6/0x6906c/0x690c8 (ya
+  anotadas en §36.44; lane RENDER-GRP/UI, no de este carril).
+- Fuera de la región, BL-called sin dynsym: 0x1b07c, 0x1d018, 0x1d108,
+  0x1f01c, 0x1fb74 (pendientes de atribución por subsistema; no
+  efectos).
+
+### Impacto en censo de huérfanos (docs/fase0_censo_huerfanos.md rev. 50)
+
+- loadAllEffectImages 0x66ce8: pasa de "DEAD?" a "sin BL callers,
+  nombre dynsym confirmado; verificar capa Java/dlsym".
+- GRP_BufferEffectUsingImage 0x69994: NO es huérfano de datos — lee
+  SCRHEIGHT vía anchor (@0x6a294, ver §36.47).

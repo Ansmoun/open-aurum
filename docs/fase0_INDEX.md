@@ -794,3 +794,15 @@ EOF
   (+13 lectores más, mismos pool words); anchor 0x79eb4 verificado en
   prólogo (ldr-pc + add-pc, word 0x26A9C). Ranuras vecinas
   0x79484/88/8C/94 catalogadas (flags .bss quest/diálogo/cámara).
+
+## Rev. 80 (2026-12-15, B-F1) — T4: nomenclatura dynsym del clúster efectos/partículas
+
+- T4 (BRAVO): §36.48 — erratas: 0x66c64=createEffectObject,
+  0x66ce8=loadAllEffectImages, 0x66d50/60=set/getWeaponEffectDataIndex,
+  0x60280=createImage, 0x6baf4=getRandom, 0x6bbd4=getfluctuantNumber
+  (TODOS con dynsym; apodos "sin dynsym" previos retirados). Global
+  0x1303c0 = WeaponEffectDataIndex. Nomenclatura completa del clúster
+  (objetos, partículas, láseres, screen effects). Huérfano real
+  0x6776c (408 B, callers drawFront/BackAllEffect) → propuesta
+  drawEffectObject. Censo BL targets sin dynsym: solo 11 inicios en
+  .text completo.

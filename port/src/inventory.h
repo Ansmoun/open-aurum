@@ -327,4 +327,23 @@ void inven_gather_overlap_item(unsigned char *arr, int n);
  * @0x65372, sign-extend @0x65374-6). Sin llamadas ni globals. */
 int inven_item_use_first_idx(const unsigned char *arr, int count, int id);
 
+/* u142: getFoodGroupItemId @ELF 0x63a44..0x63b3a. map_data = el puntero
+ * del mapData cargado (el asm lo lee de la var @0xbe2d6 via GOT
+ * 0x79508; corrige el trazado u138 que citaba GOT 0x79308/0x106480);
+ * cur_map = &currentFieldMap 0x110efe (GOT 0x79324); db = ITEM_DATA
+ * (GOT 0x792e0). Dos barridos de
+ * ITEM_DATA (868*9, literal 0x1e84 @0x63b34): barrido 1 cuenta items
+ * tipo 0x12 con predicado sobre (s8)item[2] y group = (u16)ldrh
+ * [map_data + 0x24*idx + 0xc]: group in [1,15] -> (group&1)==1 ? v ==
+ * group : v == group-1; group >= 0 fuera de rango -> v != -1;
+ * group < 0 -> return -1 directo (cmp/blt @0x63a9e-a0). count == 0 ->
+ * -1 @0x63ab6-b8. pick = getRandom(n) + 1 (bl 0x6baf4 @0x63abe-c2).
+ * Barrido 2 con tipo 0x19 (cmp @0x63ad4, NO 0x12 como decia u138) y
+ * sin check group<0: devuelve el (s16)id del pick-esimo match
+ * (cmp/beq @0x63b04-0a, ret (s16)r2 @0x63b22-4); agotado -> -1. Si
+ * #matches(0x12) != #matches(0x19) el binario puede devolver -1. */
+int inven_get_food_group_item_id(const unsigned char *map_data,
+                                 const short *cur_map,
+                                 const unsigned char *db);
+
 #endif

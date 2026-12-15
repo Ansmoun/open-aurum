@@ -4,6 +4,7 @@
 #include "question.h"        /* question_sort_flag 0x10673c (u110) */
 #include <string.h>          /* memcpy blx 0x1ad04 @0x62efa (u110) */
 #include <stdlib.h>          /* malloc blx 0x1acb0 / free bl 0x6bfc4 (u137) */
+#include "rng.h"             /* getRandom 0x6baf4 (bl @0x63abe, u142) */
 
 unsigned char inven_main_max_size;      /* 0x123b48 */
 unsigned char inven_main_cur_size;      /* 0x123b49 */
@@ -1577,4 +1578,141 @@ int inven_item_use_first_idx(const unsigned char *arr, int count, int id)
         }
     }
     return -1;                                  /* @0x65372-6 */
+}
+
+/* getFoodGroupItemId @0x63a44..0x63b3a (u142, 1:1). map_data = el
+ * puntero del mapData cargado (el asm lo lee de la var @0xbe2d6 via
+ * GOT 0x79508: ldr r3,[pc] @0x63a48 + add r3,pc @0x63a50 + ldr r3,[r3]
+ * @0x63a52; CORRECCION al trazado u138: NO es GOT 0x79308/0x106480);
+ * cur_map = &currentFieldMap 0x110efe (GOT 0x79324). db = ITEM_DATA
+ * (el asm lo carga del GOT 0x792e0 -> 0xeeaf0, igual que shop.c lo
+ * modela como inv_itemdb). rng_get = getRandom 0x6baf4 (bl @0x63abe,
+ * rng.c). @0x63a44-0x63b26:
+ *   idx = (s16)*cur_map (ldrsh @0x63a56); entry = map_data + 0x24*idx
+ *   (movs r1,#0x24 + muls @0x63a58-5c + adds @0x63a5e); group =
+ *   (u16)ldrh [entry+0xc] @0x63a60 (r5), s16 en r2 @0x63a68-72;
+ *   r6 = group & 1 (ands @0x63a6a) -> [sp,#4].
+ *   Barrido 1 @0x63a76-0x63ab4 (ITEM_DATA .. +0x1e84 = 868*9, literal
+ *   @0x63b34): por item, t = (s8)item[0] @0x63a78; t == 0x12 (cmp/bne
+ *   @0x63a7a-c) -> g = (s16)group - 1 @0x63a7e; (unsigned)g <= 0xe
+ *   (cmp/bhi @0x63a80-2): (group&1)==1 (ldr [sp,#4] + cmp @0x63a84-8) ->
+ *   match (s8)item[2] == (s16)group @0x63a8a-90; resto -> match
+ *   (s8)item[2] == g @0x63a94-9a; fuera de rango: (s16)group < 0 ->
+ *   return -1 (cmp/blt @0x63a9e-a0 -> 0x63b20, literal 0xffff @0x63b38);
+ *   group >= 0 -> match (s8)item[2] != -1 (adds #1 + beq @0x63aa2-a8;
+ *   CORRECCION u138: match es != -1, no == -1). match -> count++ u16
+ *   @0x63aaa-ae. count == 0 -> return -1 @0x63ab6-b8.
+ *   n = (s16)count @0x63aba-c; pick = getRandom(n) + 1 (bl 0x6baf4
+ *   @0x63abe-c2 + adds @0x63ac8).
+ *   Barrido 2 @0x63ac4-0x63b1e: MISMA estructura pero con tipo 0x19
+ *   (cmp/bne @0x63ad4-6; CORRECCION u138: NO es el mismo 0x12) y SIN el
+ *   check group<0; match -> ord++ u16 @0x63afe-802; tras el predicado de
+ *   cada 0x19, si pick == (s16)ord (lsls/asrs + cmp/beq @0x63b04-0a) ->
+ *   return (s16)id (contador de items u16 @0x63b0c-10, retornado via
+ *   lsls/asrs @0x63b22-4). Los no-0x19 saltan directos al avance
+ *   (bne 0x63b0c) sin check de ordinal. Limite del barrido: (s16)id
+ *   != 0xd9*4 = 868 (movs r7,#0xd9 + lsls #2 @0x63b14-1a, cmp/bne
+ *   @0x63b1c-e). Agotado -> return -1 (cae en 0x63b20).
+ *   Si #matches(0x12) != #matches(0x19), pick puede no alcanzarse:
+ *   el binario devuelve -1 tal cual (conducta conservada). */
+int inven_get_food_group_item_id(const unsigned char *map_data,
+                                 const short *cur_map,
+                                 const unsigned char *db)
+{
+    const unsigned char *it, *end;
+    int idx, group, gs, g, v, count, n, pick, ord, id;
+
+    if (!map_data || !cur_map || !db)
+        return -1;                          /* sustitucion: NULL no
+                                             * dereferenceable */
+    idx = *cur_map;                         /* ldrsh r2,[r2] @0x63a56 */
+    group = (int)(unsigned short)
+        (*(const unsigned short *)(map_data + 0x24 * (size_t)idx + 0xc));
+                                            /* muls @0x63a5c + adds
+                                             * @0x63a5e + ldrh [r3,#0xc]
+                                             * @0x63a60 (r5, u16) */
+    gs = (short)group;                      /* lsls/asrs #16 @0x63a68-72
+                                             * (r2, s16; el asm compara
+                                             * con esta vista: cmp r2,#0
+                                             * @0x63a9e y cmp r1,r2
+                                             * @0x63a8e) */
+    end = db + 0x1e84;                      /* ldr lit 0x1e84 @0x63a64-6c
+                                             * + adds r7,r4,r3 @0x63a6c */
+    count = 0;                              /* movs r0,#0 @0x63a6e */
+    it = db;                                /* ldr r4,[r4] @0x63a62 */
+    do {
+        if ((int)(signed char)*it == 0x12) {/* ldrsb @0x63a78 + cmp/bne
+                                             * @0x63a7a-c */
+            v = (int)(signed char)it[2];    /* ldrsb [r3,#2] @0x63a8c/a96 */
+            g = group - 1;                  /* subs r1,r2,#1 @0x63a7e */
+            if ((unsigned)g <= 0xe) {       /* cmp/bhi @0x63a80-2 */
+                if ((group & 1) == 1) {     /* ldr [sp,#4] + cmp #1
+                                             * @0x63a84-8 */
+                    if (v != gs)            /* cmp r1,r2 (r2 = (s16)
+                                             * group); bne @0x63a8e */
+                        goto next1;
+                } else {
+                    if (v != g)             /* cmp r6,r1; bne @0x63a98 */
+                        goto next1;
+                }
+            } else {
+                if (gs < 0)                 /* cmp r2,#0; blt 0x63b20
+                                             * @0x63a9e-a0 */
+                    return -1;
+                if (v == -1)                /* adds #1 + beq @0x63aa6-8 */
+                    goto next1;
+            }
+            count = (unsigned short)(count + 1);
+                                            /* adds r0,#1 + lsls/lsrs
+                                             * @0x63aaa-ae */
+        }
+next1:
+        it += 9;                            /* adds r3,#9 @0x63ab0 */
+    } while (it != end);                    /* cmp r3,r7; bne @0x63ab2-4 */
+    if (count == 0)                         /* cmp/beq @0x63ab6-b8 */
+        return -1;
+    n = (short)count;                       /* lsls/asrs #16 @0x63aba-c */
+    pick = rng_get(n) + 1;                  /* bl 0x6baf4 @0x63abe-c2 +
+                                             * movs r6,#1 @0x63ac2 + adds
+                                             * r0,#1 @0x63ac8 */
+    gs = (short)group;                      /* lsls/asrs r1,r5,#16
+                                             * @0x63ac4-cc (releido) */
+    ord = 0;                                /* movs r3,#0 @0x63ac6 */
+    id = 0;                                 /* adds r2,r3(0),#0 @0x63aca */
+    it = db;
+    do {
+        if ((int)(signed char)*it == 0x19) {/* ldrsb @0x63ad2 + cmp/bne
+                                             * @0x63ad4-6 */
+            v = (int)(signed char)it[2];    /* ldrsb [r4,#2] @0x63ae4/aee */
+            g = group - 1;                  /* subs r6,r1,#1 @0x63ad8 */
+            if ((unsigned)g <= 0xe) {       /* cmp/bhi @0x63ada-0 */
+                if ((group & 1) == 1) {     /* ands r5,r6 @0x63ace +
+                                             * cmp r5,#1 @0x63ade-e0 */
+                    if (v != gs)            /* cmp r6,r1 (r1 = (s16)
+                                             * group); bne @0x63ae6 */
+                        goto check2;
+                } else {
+                    if (v != g)             /* cmp r7,r6; bne @0x63af0 */
+                        goto check2;
+                }
+            } else {
+                if (v == -1)                /* adds #1 + beq @0x63afa-c */
+                    goto check2;
+            }
+            ord = (unsigned short)(ord + 1);
+                                            /* adds r3,#1 + lsls/lsrs
+                                             * @0x63afe-802 */
+check2:
+            if (pick == (short)ord)         /* lsls/asrs r6 + cmp r0,r6
+                                             * + beq @0x63b04-0a */
+                return (short)id;           /* 0x63b22-4 (r2 = id) */
+        }
+        id = (unsigned short)(id + 1);      /* adds r2,#1 + lsls/lsrs
+                                             * @0x63b0c-10 */
+        it += 9;                            /* adds r4,#9 @0x63b16 */
+    } while ((short)id != 0xd9 * 4);        /* movs r7,#0xd9 + lsls #2
+                                             * @0x63b14-1a + cmp/bne
+                                             * @0x63b1c-e */
+    return -1;                              /* 0x63b20: literal 0xffff
+                                             * @0x63b38 */
 }

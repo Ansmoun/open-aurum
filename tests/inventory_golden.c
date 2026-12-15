@@ -14,6 +14,7 @@
  *   inv_golden gov <n> <rec id:cnt>...            (u137)
  *   inv_golden ufi <count> <id> <rec id:cnt>...   (u139)
  *   inv_golden sck <cbs|ces> <byte rec>...        (u140)
+ *   inv_golden fgi <idx> <gLo> <gHi>              (u142)
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +22,7 @@
 
 #include "inventory.h"
 #include "item.h"
+#include "gamedata.h"   /* ITEM_DATA @0xeeaf0 (modo fgi, u142) */
 
 static unsigned char *arr_of(int cat)
 {
@@ -400,6 +402,82 @@ int main(int argc, char **argv)
             printf("%d\n", item_check_block_socket(rec));
         else
             printf("%d\n", item_check_empty_socket(rec));
+        return 0;
+    }
+    if (!strcmp(argv[1], "fgi")) {
+        /* fgi <idx> <gLo> <gHi>  (u142: getFoodGroupItemId @0x63a44,
+         * tabla real ITEM_DATA). Construye un mapData minimo de
+         * 0x24*(idx+1) bytes con el group (u16) en entry+0xc del mapa
+         * idx, cur = idx. Imprime el retorno (la eleccion aleatoria
+         * cuando hay >1 candidato la cubre el espejo por enumeracion
+         * de pick). */
+        int idx, gi;
+        short cur;
+        unsigned char md[0x24 * 64];
+
+        if (argc != 5) {
+            fprintf(stderr, "uso: fgi <idx> <gLo> <gHi>\n");
+            return 2;
+        }
+        idx = atoi(argv[2]);
+        gi = (int)(short)(atoi(argv[3]) |
+                          (atoi(argv[4]) << 8));
+        if (idx < 0 || idx >= 64) {
+            fprintf(stderr, "idx fuera de rango\n");
+            return 2;
+        }
+        memset(md, 0, sizeof md);
+        md[0x24 * idx + 0xc] = (unsigned char)(gi & 0xff);
+        md[0x24 * idx + 0xd] = (unsigned char)((gi >> 8) & 0xff);
+        cur = (short)idx;
+        printf("%d\n",
+               inven_get_food_group_item_id(md, &cur, ITEM_DATA));
+        return 0;
+    }
+    if (!strcmp(argv[1], "fgix")) {
+        /* fgix <idx> <gLo> <gHi> <t:idx:v>...  (u142 con db sintetica:
+         * cada triple t:idx:v pone db[idx*9] = t y db[idx*9+2] = v;
+         * resto 0). Cubre el barrido 2 (tipo 0x19), inalcanzable con
+         * la tabla real (ningun item 0x19). */
+        static unsigned char xdb[868 * 9];
+        int idx, gi, i;
+        short cur;
+        unsigned char md[0x24 * 64];
+
+        if (argc < 5) {
+            fprintf(stderr, "uso: fgix <idx> <gLo> <gHi> "
+                            "<t:idx:v>...\n");
+            return 2;
+        }
+        memset(xdb, 0, sizeof xdb);
+        for (i = 5; i < argc; i++) {
+            int t = atoi(argv[i]);
+            const char *p = strchr(argv[i], ':');
+            int ei, v;
+
+            if (!p)
+                return 2;
+            ei = atoi(p + 1);
+            p = strchr(p + 1, ':');
+            if (!p)
+                return 2;
+            v = atoi(p + 1);
+            xdb[ei * 9] = (unsigned char)t;
+            xdb[ei * 9 + 2] = (unsigned char)v;
+        }
+        idx = atoi(argv[2]);
+        gi = (int)(short)(atoi(argv[3]) |
+                          (atoi(argv[4]) << 8));
+        if (idx < 0 || idx >= 64) {
+            fprintf(stderr, "idx fuera de rango\n");
+            return 2;
+        }
+        memset(md, 0, sizeof md);
+        md[0x24 * idx + 0xc] = (unsigned char)(gi & 0xff);
+        md[0x24 * idx + 0xd] = (unsigned char)((gi >> 8) & 0xff);
+        cur = (short)idx;
+        printf("%d\n",
+               inven_get_food_group_item_id(md, &cur, xdb));
         return 0;
     }
     if (!strcmp(argv[1], "type")) {

@@ -174,7 +174,8 @@ def main():
                          os.path.join(ROOT, "tests", "inventory_golden.c"),
                          os.path.join(SRC, "inventory.c"),
                          os.path.join(SRC, "item.c"),
-                         os.path.join(SRC, "question.c"), "-o", BIN],
+                         os.path.join(SRC, "question.c"),
+                     os.path.join(SRC, "rng.c"), "-o", BIN],
                         capture_output=True, text=True)
     if cc.returncode != 0:
         print(cc.stderr)

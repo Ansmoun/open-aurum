@@ -1824,6 +1824,25 @@ Los 6 draws especiales (lasers/beams de boss y rush) ya están entendidos
 (§1.6), drawLaserEffect (§1.8), drawBossSkillLaser (§1.9),
 drawBossCanonBeam (§1.10), drawBossMardukBeam (§1.11).
 
+## 21. updateEnemyParty (0x54710) — dispatcher de update de unidad enemiga — u185 (CERRADO trazado 1:1, sin port)
+
+`void updateEnemyParty(UnitRecord* unit)` (capstone 0x54710..0x547fa completo; caller: updateGamePlaying +0x4b4). TODAS las funciones llamadas ya PORTADAS.
+
+**Gate de pausa** (0x54712..0x54730): `pauseUpdate (0x110a0d) = (u8)*[0x793a0]` (base = 0x5471a + lit 0x24c86 @0x547fc); si != 0 → solo continúa si `(s8)skillUnitNumber (0x110a0c) == (s8)unit[+0x00]` (ambos ldrsb, cmp con signo @0x5472e; base 2ª = 0x54728 + lit 0x25350 @0x54800 = 0x79a78) — durante la pausa de skill SOLO se actualiza la unidad que ejecuta el skill; si no → return. Si pauseUpdate == 0 → continúa siempre.
+
+**Cuerpo** (0x54732): `updateUnitActionCount (0x58ecc)(unit)`; switch sobre `(u8)unit[+0x12]` (estado/acción):
+- **== 6** → `updateBossUnit (0x5cd68)(unit)`; return (0x54754).
+- **< 6** → `updateSkillBuff (0x57dd8)(unit)` + `updateEnemyUnitCommon (0x54260)(unit)`; return (0x547ee).
+- **∈ {9,10}** (estados de muerte; `subs #9; cmp #1; bhi` @0x54746-4a → otro valor ≥6 cae al caso <6):
+  - `st = (s8)unit[+0x96]`:
+    - **st == 5** (0x54768): `c = (s16)unit[+0xac]`: c > 3 → `setUnitStatus (0x58df0)(unit, 0)`; c == 3 → si `(s8)unit[+0xc9] == 4` → `unit[+0xc9] = 0`; c < 3 → nada. (0x5477c ldrsb con signo.)
+    - **st == 4** (0x54788): `c = (s16)unit[+0xac]`: c == 1 → `setDamagePrint (0x466c0)(9, (s16)unit[+0x92], (s16)unit[+0x94], 8)` (0x547a4: r0=9, r1=x, r2=y, r3=8 — SIN unit, PDC garbled corregido). Después (0x547a8): c > 5 → si `(s8)unit[+0x12] == 0xa`: `d = closeUnitBetween (0x47b52)(unit, unitIndex[0])` (unitIndex (0x11181c) = \*[0x79318], base = 0x547c6 + lit 0x24b52 @0x54804; r1 = \*unitIndex = primer word = grupo 0; `unit[+0x14]` = u32 ldr @0x547c0) y si `unit[+0x14] >= d` → `normalHitUnit (0x51634)(unit, unitIndex[0])`. Al salir SIEMPRE → `deleteUnit (0x4911c)(1, (s8)unit[+0x00])` (0x547d8..0x547de: r0 = 1, r1 = (s8)unit[0]).
+    - **st otro** (≠4, ≠5) → `setUnitStatus (0x58df0)(unit, 0)` (0x547e4).
+
+**QUIRK**: unit[+0x14] se compara como word contra el retorno de closeUnitBetween (distancia) — es un contador/requisito de aproximación, no posición. deleteUnit(1, type): el 1 en r0 (¿flag de grupo/bool?) — ver row de deleteUnit al portear.
+
+- Anchors: 3 slots: 0x793a0 (pauseUpdate ptr), 0x79a78 (skillUnitNumber ptr), 0x79318 (unitIndex). Literal pool 0x547fc..0x54806.
+
 ## 20. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: RESUELTO en u168 (§18.1) — rodata

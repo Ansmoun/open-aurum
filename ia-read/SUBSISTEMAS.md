@@ -506,7 +506,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x30cb0 | 0x40cb0 | `statUpgradeTouch` | FALTANTE | — |
 | 0x54808 | 0x64808 | `unitWarMove` | PORTADA | main.c, move.c, move.h … |
 | 0x570b0 | 0x670b0 | `updateChaseEnemyPos` | PORTADA | skill.c, skill.h, main.c |
-| 0x54710 | 0x64710 | `updateEnemyParty` | FALTANTE | — |
+| 0x54710 | 0x64710 | `updateEnemyParty` | ENTENDIDO | contract_combate §21 (u185: dispatcher, gate de pausa, estados muerte 9/10) |
 | 0x54260 | 0x64260 | `updateEnemyUnitCommon` | PORTADA | enemyai.c, enemyai.h, rayapp.c |
 | 0x5b078 | 0x6b078 | `updateKill` | PORTADA | kill.c, kill.h |
 | 0x56f28 | 0x66f28 | `updateMovingToEnemyPos` | PORTADA | skill.c, skill.h, main.c |

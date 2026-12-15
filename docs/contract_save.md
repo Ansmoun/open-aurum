@@ -395,3 +395,49 @@ se consume, se restauran los campos 0x1c/0x24 del líder (copiados desde
 0x20/0x28), se marcan estado (0x10fee0=0x12) y timer (0x11bba8=30) y se
 regresa al campo con la música del mapa; si no, popup rojo KEY_STR_2010
 con next-step 0x12.
+
+## 9. loadEmoticonImgs 0x60504 + freeEmoticonImgs 0x60548 — u233 (CERRADOS trazado 1:1, sin port)
+
+Par hermano de los clusters de itemIconImg (§5/§7), también invocado
+desde ellos.
+
+### loadEmoticonImgs 0x60504..0x6053a (27 hw)
+
+```
+fmt = "res/img/emot/emot_%d.png"      ; @0x77379 (pool 0x16e6b, pc 0x6050e)
+base = *(GOT 0x79c30) = 0x11c608      ; pool 0x1971c, pc 0x60514
+buf = *(GOT 0x7922c) = 0x10675c       ; pool 0x18d06, pc 0x60526
+for (i = 0; i < 9; i++) {             ; cmp r6,#9 @0x60536
+    if (base[i] == 0) {               ; ldr r3,[r5] @0x60516
+        sprintf(buf, fmt, i);         ; blx 0x1ad34 @0x60528
+        createImage(&base[i], buf);   ; bl 0x60280 @0x60530 (PORTADA)
+    }
+}
+```
+Carga perezosa de los 9 emoticons (punteros 0x11c608..0x11c62c, 4 B
+cada uno) solo si el slot está vacío.
+
+### freeEmoticonImgs 0x60548..0x6057a (25 hw)
+
+```
+base = *(GOT 0x79c30) = 0x11c608      ; pool 0x196dc, pc 0x60554
+for (i = 0; i < 0x24; i += 4) {       ; cmp r6,#0x24 @0x60564
+    if (base[i/4] != 0) {
+        GL_DestroyTexture(base[i/4]); ; bl 0x6cc84 @0x6055c
+        base[i/4] = 0;                ; @0x60560
+    }
+}
+*(GOT 0x79458) = 0x10670c = 0         ; pool 0x18ee8, pc 0x60570 — g_nFreeMemory
+```
+Mismo quirk de g_nFreeMemory 0x10670c = 0 documentado en §7 para
+freeItemIconImgs (u195).
+
+### Callers (blsweep, 1 cada uno)
+
+- loadEmoticonImgs ← loadItemIconImgs 0x6057c bl @0x606aa (§5, u192 —
+  el "cluster de loads hermanos" ya anotado allí).
+- freeEmoticonImgs ← freeItemIconImgs 0x605c0 bl @0x606c2 (§7, u195).
+
+Globals nuevas: 0x11c608 (array 9 punteros de emoticon), 0x10675c
+(buffer scratch del sprintf de rutas). 0x10670c ampliada (escritor
+freeEmoticonImgs).

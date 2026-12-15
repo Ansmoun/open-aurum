@@ -42,7 +42,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BOOT/MENU/FLUJO | 14 | 8 | 2 | 0 | 0 |
 | AUDIO/VIBRACION | 25 | 11 | 5 | 0 | 0 |
 | TEXTO/FUENTE | 17 | 9 | 7 | 0 | 0 |
-| EMOTICONES | 6 | 3 | 3 | 0 | 0 |
+| EMOTICONES | 6 | 3 | 1 | 0 | 0 |
 | MASCOTAS (PET) | 3 | 1 | 2 | 0 | 0 |
 | DUNGEONS ESPECIALES | 8 | 2 | 6 | 0 | 0 |
 | CARGA/GESTION IMAGENES | 5 | 3 | 2 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **100** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **98** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -1073,14 +1073,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4961c | 0x5961c | `writeDataNumberToString` | FALTANTE | — |
 | 0x49c9c | 0x59c9c | `writeDataString` | FALTANTE | — |
 
-### EMOTICONES — 6 funciones (portadas 3, faltantes 3, entendidas sin port 0)
+### EMOTICONES — 6 funciones (portadas 3, faltantes 1, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x4a68c | 0x5a68c | `clearAllDialogEmoticon` | PORTADA | dialog.c, dialog.h, rayapp.c |
 | 0x599bc | 0x699bc | `drawEmoticon` | FALTANTE | — |
-| 0x60548 | 0x70548 | `freeEmoticonImgs` | FALTANTE | — |
-| 0x60504 | 0x70504 | `loadEmoticonImgs` | FALTANTE | — |
+| 0x60548 | 0x70548 | `freeEmoticonImgs` | ENTENDIDO | contract_save §9 (u233: libera los 9 slots de 0x11c608 con GL_DestroyTexture 0x6cc84 + NULL y resetea g_nFreeMemory 0x10670c = 0 (quirk u195); caller ÚNICO freeItemIconImgs bl @0x606c2) |
+| 0x60504 | 0x70504 | `loadEmoticonImgs` | ENTENDIDO | contract_save §9 (u233: carga perezosa de 9 emoticons sobre 0x11c608 via slot 0x79c30 — sprintf(buf 0x10675c, "res/img/emot/emot_%d.png" @0x77379, i) + createImage 0x60280 si el slot está vacío; caller ÚNICO loadItemIconImgs bl @0x606aa) |
 | 0x24e74 | 0x34e74 | `questEmoticonCheck` | PORTADA | event.c, quest.c, quest.h … |
 | 0x5aeac | 0x6aeac | `setEmoticionType` | PORTADA | questemoti.c, questemoti.h |
 

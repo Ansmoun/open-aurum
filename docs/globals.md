@@ -31,6 +31,8 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x11c5c8 | u232: flag "vibración activa" (u8, .bss, slot GOT 0x79d2c): runVib 0x60cbc lo exige != 0 por frame (caller updateGame2 @0x22d16) y lo limpia tras el disparo; stopVib 0x60ca0 lo pone a 0. Escritor a 1 pendiente (startVib real, contract_audio §2). |
 | 0x11c5c0 | u232: contador/duración de vibración (int, .bss, slot GOT 0x79d28): runVib lo lee por frame — == 0 -> stopVib(), != 0 -> bl 0x1c968 JNI_StartVibrator; stopVib lo pone a 0. Escritor pendiente (contract_audio §2). |
 | 0x106749 | u232: nivel de vibración (u8 (s8), .bss, slot GOT 0x79330): runVib 0x60cbc lo lee como (s8) y con <= 0 sale sin limpiar flag ni parar el JNI (QUIRK). Consumidor/escritor pendiente (soundSetting 0x58948 FALTANTE es candidato). |
+| 0x11c608 | u233: array de 9 punteros a imagen de los emoticons (4 B c/u, 0x11c608..0x11c62c, .bss, slot GOT 0x79c30): loadEmoticonImgs 0x60504 crea los vacíos con createImage("res/img/emot/emot_%d.png" @0x77379) y freeEmoticonImgs 0x60548 libera con GL_DestroyTexture + NULL; ambos llamados desde loadItemIconImgs/freeItemIconImgs (@0x606aa/@0x606c2). drawEmoticon 0x599bc los consume (FALTANTE). |
+| 0x10675c | u233: buffer scratch de rutas para sprintf (slot GOT 0x7922c): loadEmoticonImgs 0x60504 arma allí "res/img/emot/emot_%d.png" antes de createImage. |
 | 0x1066d0 | M3 unidad 3: struct touch del motor (ptr, GOT 0x7932c): inGameMenuCharInfoTouch @0x30918 (ELF) la obtiene via bl 0x22e24 @0x3091a (x int @+0 ldr @0x3092a, y int @+4 ldr @0x3092c) y su byte de estado @+0x10 via bl 0x22d60 @0x30920 (ldrb @0x22d66; != 0 -> return @0x30926). Contenido/semantica del campo de estado sin verificar (AVISO en contract_ingamemenu.md §8). (+1) u229: campo +0x14 = contador de frames desde el press (int): pressGameTouchEvent lo pone a 0, updateTouchPressCounter 0x22e30 lo incrementa por frame en [0,9] y a 10 salta a -1 congelado; lectores ==1 (press fresco): buttonInfoWindowTouch @0x2d9a4 (snapshot scroll -> bss 0x10e978) y buttonInfoWindowTouch2 @0x35950 (-> bss 0x10e976). Contract_events §10.1. |
 | 0x1066e8 | * indice 0x1066e8 solo lo escribe _INIT_0: siempre 0), (xc, yc-0x19), (+1) |
 | 0x106730 | - `shadow_type` byte = **0x106730** (no 0x10673C). (+1) |
@@ -152,7 +154,7 @@ word negativo del literal pool (ver docs/contract_unit.md §1).
 | 0x110a16 | - u16 que updateEventPlayTime @0x2771c borra al terminar el timer (GOT 0x7953c, strh r4 @0x27778) |
 | 0x110efc | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
 | 0x110efe | @0x110efe; 0x79328 -> nextFieldMap @0x110efc; 0x79520 -> tmpElement |
-| 0x10670c | - tick de campo s32 (GOT 0x79458); la maquina de recarga lo resetea a 0 en los pasos 1..6 (str r3 @0x557aa..0x55808) (+1) |
+| 0x10670c | u233: freeEmoticonImgs 0x60548 también lo resetea a 0 al liberar los 9 emoticons (mismo quirk g_nFreeMemory de freeItemIconImgs u195; contract_save §9). - tick de campo s32 (GOT 0x79458); la maquina de recarga lo resetea a 0 en los pasos 1..6 (str r3 @0x557aa..0x55808) (+1) |
 | 0x106731 | - u8 que el paso 7 del loader pone a 0xff (strb @0x558da; GOT 0x799dc) (+1) |
 | 0x106734 | - s32 lado B del bloque final del paso 8 (GOT 0x79bc0): if (B - A > 0xc8) fn_4cfb8.. y copia final B = A (str @0x55b36) (+1) |
 | 0x106738 | - u8 gate 2 del bloque final del paso 8 (GOT 0x793e4): arg de fn_58a20(0x1b,.) y SIEMPRE 0 al final del paso (strb @0x55b3e) (+1) |

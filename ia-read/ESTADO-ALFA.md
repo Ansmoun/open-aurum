@@ -592,6 +592,18 @@ sin conflicto de contenido). Unidades cerradas:
   0x58a94 FALTANTE candidato), JNI_StopVibrator.
   SUBSISTEMAS: AUDIO 12 -> 5, TOTAL FALTANTE 107 -> 100.
 
+- u233 loadEmoticonImgs 0x60504 + freeEmoticonImgs 0x60548 —
+  contract_save §9, CERRADOS 1:1. Par hermano de los clusters
+  itemIconImg (§5/§7): carga perezosa de 9 emoticons sobre el array
+  0x11c608 (nueva, 9×4 B, slot 0x79c30) — sprintf(buf NUEVO 0x10675c,
+  "res/img/emot/emot_%d.png" @0x77379, i) + createImage 0x60280 si el
+  slot está vacío; liberación con GL_DestroyTexture 0x6cc84 + NULL +
+  g_nFreeMemory 0x10670c = 0 (quirk u195). Callers ÚNICOS:
+  loadItemIconImgs bl @0x606aa y freeItemIconImgs bl @0x606c2 (los
+  clusters hermanos ya anotados en u192/u195). Queda drawEmoticon
+  0x599bc (EMOTICONES 1).
+  SUBSISTEMAS: EMOTICONES 3 -> 1, TOTAL FALTANTE 100 -> 98.
+
 Siguiente: ITEMS 2 (drawItemSimpleInfo 0x2e0ec 1150 hw, drawProcessItem
 0x39e24 1222 hw — grandes); INPUT/LOOP 12; QUICKSLOTS 10 (pequeños).
 

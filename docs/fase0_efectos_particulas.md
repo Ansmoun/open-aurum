@@ -477,3 +477,47 @@ String: `res/img/particle/particle_%d.png` @0x77407 (37 imágenes,
   llamado por drawFrontAllEffect — sin pdc, sin fila. PENDIENTE fila.
 - Helpers de updateAllParticleObject: 0x68cc0, 0x68c94, 0x68d68,
   0x68c90 (sin pdc).
+
+## 6. Profundizado [C04] (2026-12-15, BRAVO, rev. 2) — corrección drawBackAllEffect y capas
+
+### 6.1 CORRECCIÓN al binario (manda sobre §1 y sobre el pdc)
+
+- **drawBackAllEffect @ELF 0x68ed8 mide 0x64 B** (push @0x68ed8 ..
+  pop @0x68f3c), NO 0x2c8 B / 321 insns como decía §1: Ghidra fundió
+  en una sola "función" drawBackAllEffect + las que siguen
+  (0x68f50 = helper sin nombre de marco/9-llamadas a 0x6d084,
+  etc.). La fila de §1 queda corregida por la presente.
+- Lógica real 1:1 (0x64 B):
+  1. `bl drawBackScreenEffect @0x679ac` (PORTADA u83).
+  2. Loop efectos (lista 0x79d90 / contador 0x79d94): si
+     `rec[4](b) == 0` (capa BACK) y `rec[0x24] >= 0` →
+     `bl 0x6776c`.
+  3. Loop partículas (lista 0x79dbc / contador 0x79dc0): si
+     `rec[8](b) == 0` (capa BACK) → `bl drawParticleObject @0x68d74`.
+- Con drawFrontAllEffect queda cerrada la partición de capas:
+  - efectos: byte `rec[4]` — 0 = back, != 0 = front; gate común
+    `rec[0x24] >= 0` (frame counter ya iniciado).
+  - partículas: byte `rec[8]` — 0 = back, != 0 = front; sin gate de
+    frames en el draw.
+- Ambas capas llaman al MISMO draw de objeto de efecto 0x6776c
+  (candidato a `drawEffectObject`, 0x198 B): usa `ldrsb rec[5]` con
+  bl 0x60d20 (set alpha/tono), quirk de byte: si bit7 → asr y si == 7
+  → 0, si no +1 (segunda llamada), y `rec[0x24]` con divisiones
+  (__aeabi_idivmod @0x6ea94) contra una ancla GOT distinta
+  (0x18eb4, offsets -0x110/-0x12c → 0x18da4/0x18d88) — el clúster de
+  efectos usa DOS regiones de GOT (0x79eb4 y 0x18eb4); anotado para
+  el port.
+
+### 6.2 drawTouchEffect @ELF 0x22e6c (0x58 B) — completo
+
+- Gates: `*(u32*)*(GOT 0x793d0) == 4` → return (estado global de
+  pantalla/touch); `r5 = *(GOT 0x7932c)` (struct touch-effect);
+  `r5[0x14] - 1 > 3` → return (switch 4 casos, 1..4).
+- Struct imagen: `r4 = *(GOT 0x792bc)`; switch uqi (0x6e990, 4
+  casos): img = `r4[0x30]` | `r4[0x34]` | helper `bl 0x69230` con
+  `r0 = 0x7d` (caso 3: imagen especial 0x7d) | `r4[0x38]`.
+- Llamada final: `r3 = 7; {r1,r2} = r5[0..8]` (x,y);
+  `sp[0] = 7; sp[4] = 1; r3 = 4` → `bl 0x69736` (DrawImageEX con
+  alpha 7 / capa 1 / modo 4 — mapear a los nombres del port GRP al
+  portear).
+- Caller (1): 0x22f5e (zona touchevent — mi carril B-EVT).

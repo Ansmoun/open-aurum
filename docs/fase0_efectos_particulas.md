@@ -3930,3 +3930,40 @@ Cabecera 0x67d5c..0x68a84 (estados 0/1 + jt de casos) — §10 la cubrió
 parcialmente; trazo fino pendiente si el port la necesita. Bloque
 0x68b08 (interpolación idéntica a state 3 con targets de pila) pertenece
 a la cabecera.
+
+## 36.25 U-F0.67 [C04] (2026-12-15, tarde, rev. 57) — drawParticleObject 0x68d75 COMPLETO
+
+`drawParticleObject(container)` (dynsym 0x68d75, 240 B; §5.2/§6 lo
+esbozaron). Ancla GOT r5 = **0x79eb4**. Callers (censo §14.0):
+drawFrontAllEffect+0x4a (0x68eae) y drawBackAllEffect+0x4e (0x68f26).
+
+1. **Gates**: `container[0x4]` (modo): 4 ó 6 → dibuja SIEMPRE (salta el
+   check gráfico); otro modo → `bGraphicOption (u8 .bss 0x106730, slot
+   0x79350, NOMBRE REAL dynsym) == 2` → **return (sin draw)** — quirk:
+   el modo gráfico 2 desactiva las partículas.
+2. **Bucle**: registros desde `container+0x20`, stride **0x28**, nº =
+   `container[0x1c]`; solo se dibujan los de **state rec[0x20] == 3**.
+   (Contenedor distinto de m_pstParticle — identidad exacta por
+   confirmar contra los callers al portear.)
+3. **Por registro** (idx = rec[0x3c]):
+   - `img = m_cParticleEffectImage[idx]` (slot 0x79DB4, 148 B @0x1269ac,
+     NOMBRE REAL dynsym); img==0 → skip.
+   - Entry de spritesheet: `m_anParticleImageData` (slot 0x79DD4, 592 B
+     @0x7f110, NOMBRE REAL dynsym), entrada **stride 0x10**: [0]=w,
+     [4]=h, [8]=totalFrames, [0xc]=flag α (u8).
+   - **Frame**: `rem = rec[0x40] % entry[8]` (__aeabi_idivmod 0x6ea94;
+     de nuevo SOLO el resto — patrón igual que drawEffectObject);
+     `srcX = rem * w`.
+   - **Alpha**: `α = entry[0xc] ? 7 : 0` (quirk: binario, no gradual).
+   - **Posición**: `x = rec[0x24] − g_nCameraX` (slot 0x79468, NOMBRE
+     REAL dynsym @0x131008); `y = rec[0x28] − g_nCameraY` (0x7946c,
+     @0x131004) — **nombres reales de cámara confirmados**.
+   - `GRP_SetAlpha 0x69230(α)`; `GRP_DrawSubImageEX 0x69668(x, y, w, h,
+     [sp]=img, [sp+4]=srcX, [sp+8]=0 (srcY), [sp+0xc]=4, [sp+0x10]=α,
+     [sp+0x14]=entry[0xc])` — arg 4 de pila constante, flag crudo el
+     último (cruzar firma exacta con §35.8/§36.7 al portear).
+
+Nota de layout: el registro de draw (stride 0x28, campos 0x20/0x24/0x28/
+0x3c/0x40) difiere del de update (§36.24.3, stride 0x28 pero campos
+0x0..0x24) — dos vistas del pool m_stParticleObject (offsets distintos);
+verificar al portear antes de unificar structs.

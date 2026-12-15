@@ -1007,9 +1007,10 @@ ELF 0x27f50..0x28062 (274 B) / G 0x37f50. Popup de pregunta con dos botones
 
 1. El gate de dibujo es popup+0x88 (objeto popup activo), no un global
    suelto; el texto de la pregunta viene de popup+0x7c.
-2. Cursor: un solo byte con signo 0x10ede0 decide lado (0 = izq); los botones
-   NO son clicables aquí (sólo estado) — la selección la escribe
-   leftRightQuestionPopupTouch 0x2af78.
+2. Cursor: un solo byte con signo 0x10ede0 decide lado (0 = izq). Su
+   ESCRITOR no es el touch (ver §16): es leftRightQuestionPopupKey 0x2b050
+   (toggle de confirmación, ver port/src/question.h LeftRightEnv) y los
+   setPopupInfo lo resetean a 0 (contract_map §warp).
 3. La etiqueta se dibuja con GL_DrawString directo (claves KEY_STR) mientras
    la pregunta usa drawSimpleText con el string del popup — dos canales de
    texto distintos en la misma función.
@@ -1020,3 +1021,54 @@ Globals nuevas: 0x10ede0 (u8 selector de lado del popup izq/der, slot
 0x79238), campos de popup (getPopupInfo) +0x7c (string pregunta) y +0x88
 (objeto activo), campos de getPopupArea +0x20/+0x24 (botón izq), +0x28/
 +0x2c (botón der), +0x30/+0x34 (tamaño de botón).
+
+## 16. leftRightQuestionPopupTouch — u216 (CERRADO 1:1)
+
+ELF 0x2af78..0x2b042 (202 B) / G 0x3af78. Pareja táctil del §15; gemela de
+leftRightQuestionPopupKey 0x2b050 (PORTADA, question.h LeftRightEnv).
+Caller: handleItemInvenPopup 0x3e4ac (FALTANTE) bl @0x3e5dc, justo tras el
+draw @0x3e5d8.
+
+### 16.1 Flujo 1:1
+
+1. `getTouchEvent 0x22e24` @0x2af7c → r5; `getPopupArea 0x277bc` @0x2af82
+   → r4; `readyTouchPress 0x22d60` @0x2af88 → r7; != 0 → out (@0x2b03e, con
+   r0 = ese valor — residual, la función es void en uso).
+2. **Botón IZQUIERDO**: `isTouchInBox 0x22fac` @0x2afaa con (tx=[r5],
+   ty=[r5+4], x=area+0x20, y=area+0x24, w=area+0x30 [sp], h=area+0x34
+   [sp+4]). Hit (@0x2afb4):
+   - `obj = *(int*)*(GOT 0x79318)` = *(int*)0x11181c @0x2afba (mismo env
+     que la KEY: wear_item_id);
+   - `idx = (s8)*(GOT 0x796cc)` = (s8)*0x10ea51 @0x2afc0 (sort_byte);
+   - `s = getSortIndex 0x630d4(obj, idx)` @0x2afc2 (PORTADA, question.c);
+     (s8)s → r1 (lsls/asrs 0x18 @0x2afc6-c8);
+   - `wearItem 0x5fa70(obj, (s8)s, 3)` @0x2afce — slot 3 = IZQUIERDO
+     (PORTADA);
+   - `setPopupType 0x29e14(0)` @0x2b00e (PORTADA) — cierra el popup.
+3. **Botón DERECHO**: `isTouchInBox` @0x2afe6 con (tx, ty, x=area+0x28,
+   y=area+0x2c, w=area+0x30, h=area+0x34). Hit (@0x2afee): mismo bloque
+   (obj/idx/getSortIndex idénticos) pero `wearItem(obj, (s8)s, 4)` @0x2b008
+   — slot 4 = DERECHO; `setPopupType(r0 = [sp+0xc] = 0)` @0x2b00e (el 0 es
+   el residual del 1er isTouchInBox — QUIRK).
+4. **Rect de la decoración** (la flecha del §15 paso 3): `isTouchInBox`
+   @0x2b028 con (tx, ty, x = area+8 + area+0x10 − 0x19, y = area+0xc + 8,
+   w = 0x28 [sp], h = 0x28 [sp+4]) — MISMO x/y que la GRP_DrawImage del
+   draw, con caja 40×40. Hit: `setPopupType(r7 = 0)` @0x2b032 y
+   `play 0x58a20(0x1c, 0)` @0x2b03a (PORTADA, audio; id 0x1c).
+
+### 16.2 Quirks / semántica
+
+1. El touch NO togglea el confirm byte 0x10ede0 (a diferencia de la KEY
+   0x2b050): mapea botón izq → wearItem slot 3 y der → slot 4 DIRECTO.
+   La KEY usa c = confirm (0 → 3, 1 → 4). Mismo env: *(int*)0x11181c y
+   (s8)*0x10ea51.
+2. El rect de la flecha (40×40) cierra sin acción + play(0x1c) — el draw
+   pinta la flecha en (x+w−0x19, y+8) y el touch la captura exactamente ahí.
+3. Los tres caminos de hit terminan en setPopupType(0) (el 0 por residual
+   en dos de ellos).
+4. r0 de salida nunca es un valor de retorno significativo (residual de
+   readyTouchPress/isTouchInBox/setPopupType).
+
+Globals: 0x11181c (obj para wearItem, via slot 0x79318; ya citada en
+question.h), 0x10ea51 (índice de ítem, via slot 0x796cc; ya en globals.md
+u145), 0x10ede0 (escritor corregido: KEY 0x2b050, ver §15).

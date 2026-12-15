@@ -33,7 +33,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 14 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 12 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 10 | 0 | 0 |
-| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 2 | 0 | 0 |
+| EVENTOS/CUTSCENE/DIALOGO/QUEST | 56 | 39 | 1 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 47 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 87 | 13 | 0 | 0 | 0 |
 | HUD/UI COMUN | 58 | 37 | 14 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **621** | **127** | **298** | **167** |
+| **TOTAL** | **1492** | **621** | **126** | **298** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -663,7 +663,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4f450 | 0x5f450 | `useSlot` | FALTANTE | — |
 | 0x49458 | 0x59458 | `writeDataQuickSlot` | PORTADA (pre-u119: save.c save_write_data_quickslot; ldrsb->[0], ldrsh->[2]; usada por saveData @0x5d2b8-ca) | save.c, save.h |
 
-### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 2, entendidas sin port 0)
+### EVENTOS/CUTSCENE/DIALOGO/QUEST — 56 funciones (portadas 39, faltantes 1, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -700,7 +700,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x33c54 | 0x43c54 | `inGameMenuQuestBookTouch` | ENTENDIDO | contract_events §11 (u212) |
 | 0x22e50 | 0x32e50 | `initTouchEvent` | ENTENDIDO | contract_events §10 (u211) |
 | 0x2b050 | 0x3b050 | `leftRightQuestionPopupKey` | PORTADA | question.c, question.h |
-| 0x2af78 | 0x3af78 | `leftRightQuestionPopupTouch` | FALTANTE | — |
+| 0x2af78 | 0x3af78 | `leftRightQuestionPopupTouch` | ENTENDIDO | contract_events §16 (u216: pareja del draw §15; botones izq/der → wearItem(*(int*)0x11181c, getSortIndex((s8)*0x10ea51), 3|4) + setPopupType(0); rect flecha 0x28x0x28 → setPopupType(0)+play(0x1c,0); NO togglea 0x10ede0, la KEY 0x2b050 sí) |
 | 0x470c0 | 0x570c0 | `loadCutSceneImage` | PORTADA | cutscene.c, cutscene.h, rayapp.c |
 | 0x24584 | 0x34584 | `loadEvent` | PORTADA | event.c, event.h, main.c … |
 | 0x4a6b8 | 0x5a6b8 | `nextDialogSetting` | PORTADA | cutscene.h, dialog.c, dialog.h … |

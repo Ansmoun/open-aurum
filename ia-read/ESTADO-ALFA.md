@@ -335,8 +335,22 @@ sin conflicto de contenido). Unidades cerradas:
   0x79238).
   SUBSISTEMAS EVENTOS faltantes 3 -> 2 (TOTAL FALTANTE 128 -> 127).
 
-Siguiente: EVENTOS restantes 2 (leftRightQuestionPopupTouch 0x2af78,
-requestPurchase 0x1c8c4); ITEMS 14; INPUT/LOOP 13; QUICKSLOTS 10.
+- u216 leftRightQuestionPopupTouch 0x2af78..0x2b042 — contract_events §16,
+  CERRADO 1:1. Pareja táctil del draw §15; gemela de la KEY 0x2b050
+  (PORTADA, question.h). Caller handleItemInvenPopup 0x3e4ac (FALTANTE)
+  bl @0x3e5dc, justo tras el draw. Botón IZQUIERDO (area+0x20/24, tamaño
+  +0x30/34) → wearItem 0x5fa70(*(int*)0x11181c, (s8)getSortIndex
+  0x630d4(obj, (s8)*0x10ea51), 3) @0x2afce + setPopupType 0x29e14(0);
+  botón DERECHO (area+0x28/2c) → idéntico con slot 4 (el 0 de setPopupType
+  es residual del primer isTouchInBox — QUIRK). Rect de la flecha del draw
+  (x = area+8+area+0x10−0x19, y = area+0xc+8, 0x28x0x28 — mismo x/y que la
+  GRP_DrawImage) → setPopupType(0) + play 0x58a20(0x1c, 0). Semántica
+  clave: el touch NO togglea el confirm byte 0x10ede0 (eso lo hace la KEY
+  0x2b050) — mapea izq→slot 3 / der→slot 4 DIRECTO; globals.md corregido.
+  SUBSISTEMAS EVENTOS faltantes 2 -> 1 (TOTAL FALTANTE 127 -> 126).
+
+Siguiente: EVENTOS restante 1 (requestPurchase 0x1c8c4); ITEMS 14;
+INPUT/LOOP 13; QUICKSLOTS 10.
 
 ---
 

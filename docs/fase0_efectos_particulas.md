@@ -4152,3 +4152,30 @@ lo pendiente son las variantes de init/parámetros por tipo.
   (gate byte[0] → spawn con radios/rangos distintos → cola común
   persecución/llegada/cadena). Verificar caso a caso solo si el port lo
   exige; la cabeza común ya está cerrada.
+
+## 36.31 U-F0.73 [C04] (2026-12-15, tarde, rev. 63) — CORRECCIÓN de §36.29.1: fórmula del jt verificada con el helper
+
+Decodificado `__gnu_thumb1_case_uhi` 0x6e9a4 insn-a-insn:
+`lr = tabla` (el bl @0x67d58 deja lr = 0x67d5c); `target = lr + 2·tabla[idx]`
+(lsls #1 ANTES de sumar). **Fórmula correcta: target = 0x67d5c + 2·offset**
+(la de §36.29.1, base 0x67d60 + offset sin ×2, queda RETIRADA — 3er error
+aritmético del día; lección reiterada: verificar la fórmula con el helper).
+
+Tabla corregida (offset → target):
+0x12→0x67d80, 0x1a→0x67d90, 0x55→0x67e06, 0xe1→0x67f1e, 0x162→0x68026,
+0x1ac→0x680b8, 0x214→0x68184, 0x290→0x6827c, 0x2e8→0x68330, 0x32f→0x683ba,
+0x391→0x6847e, 0x424→0x685a4, 0x497→0x6868e, 0x521→0x6879e, 0x5ae→0x688b8,
+0x62f→0x689ba, 0x68f→0x68ada, 0x70a→0x68bd0.
+CONSISTENCIA: casos 0/1 → 0x67d80/0x67d90, que contienen los
+`bl 0x68a84` que §10.2.3 ya había localizado en 0x67d8a/0x67d9a ✓.
+
+Reencuadre de §36.29.2/§36.30: el bloque de spawn circular trazado
+(0x67dbc..0x67e04) NO es la entrada del caso 2 — es código compartido;
+la entrada real del caso 2 es 0x67e06 (gate byte[0]: ==2 → spawn
+0x67e1a, ==3 → persecución 0x67e98, otro → siguiente j). El contenido
+trazado sigue válido; cambian las etiquetas de caso/entrada. Caso 3 →
+0x67f1e; caso 4 → 0x68026 (gate 0x68020..0x68028 + init 0x6802a ✓).
+
+Pendiente real de casos: 0x680b8, 0x68184, 0x6827c, 0x68330, 0x683ba,
+0x6847e, 0x685a4, 0x6868e, 0x6879e, 0x688b8, 0x689ba, 0x68ada, 0x68bd0
+(casos 5..17 — 12 entradas, la cola del jt).

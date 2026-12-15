@@ -4,6 +4,20 @@ JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
 ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
 sin conflicto de contenido). Unidades cerradas:
 
+## u256 (2026-12-15, sesion 3)
+
+- Lote QUICKSLOTS (4 funciones, TOTAL FALTANTE 39 -> 35): checkQuickSlotItem
+  0x299a4 (scan 8x0xa; QUIRK item->1, skill->id) + drawQuickSlot 0x3ddf8
+  (4 slots visibles desde quickSlotPos*4; iconos item/skill; cooltime wedge
+  ct*0x26/total con gate MP getActiveSkillRequireMp(mySkillLevel+
+  addSkillLevel); blade gauge con selectBlade/getBladeDataValue/
+  bladeCoolTimeCounter/Total) + drawQuickSlot4iPad 0x3d840 (posiciones
+  joypadData/joypadTouchData + calcScaledSize) + drawQuickSlotPopup 0x3e324
+  (velo 200 + KEY_STR_2030/2031 + icono parpadeante). Documentado en
+  contract_hud §17 (nuevos globals: joypadData 0x10fe1c, joypadTouchData
+  0x10fddc ya de contract_unidades §133).
+- FALTANTES 39 -> 35. Siguiente: u257 quickSlotPopupKey/Touch + useSlot.
+
 ## u255 (2026-12-15, sesion 3)
 
 - drawSaveSlot 0x3ad84 + drawLoadGame 0x3ae64 CERRADOS trazado 1:1 sin port

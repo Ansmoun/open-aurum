@@ -470,3 +470,124 @@ Luego `changeInGameMenu(0x16, 1)` (0x2cbb0); `*(u8*)forgeStatus = 1`; tail.
   0x1ad40 = __stack_chk_fail.
 - Trazado completo anotado: ia-read/TRAZADO-u146-handlePressButton.asm
   (crudo) + /tmp/hpb.txt (anotado capstone, sesion).
+
+## 17. QUICKSLOTS: checkQuickSlotItem + drawQuickSlot/4iPad/Popup — u256 (CERRADOS trazado 1:1, sin port)
+
+Records de quickslot: `quickSlot (0x10ff9e, slot 0x795c4)`, 8 records de
+0xa: `[0] = tipo (u8: 0/1 item, 3 skill)`, `[2] = (s16) id (item t o skill)`,
+`[4] = (s16) count`, `[6] = (u16) cooltime restante`, `[8] = (u16) cooltime
+total (skills)`. 4 slots visibles empiezan en `qsPos*4` donde
+`quickSlotPos (0x10ea60, slot 0x796c4)` = página (0..1).
+
+### 17.0 checkQuickSlotItem(id) 0x299a4..0x299e2 (62 B)
+
+```
+for (rec = quickSlot; rec != quickSlot+0x50; rec += 0xa) {
+    t = (u8)rec[0];
+    if (t == 0 && (s16)rec[2] == id) return 1;      /* item: flag */
+    if ((s8)t == 1 && (s16)rec[2] == id) return (s16)rec[2];  /* skill: id */
+}
+return 0;
+```
+QUIRK: los slots de item devuelven 1, los de skill devuelven el id (el
+caller solo distingue != 0).
+
+### 17.1 drawQuickSlot(x0, y0) 0x3ddf8..0x3e302 (1324 B)
+
+- `isPad()` (0x6c090) != 0 -> `drawQuickSlot4iPad(x0, y0)` y fin.
+- Fondo: `GRP_DrawImage(gamePlayingImg (0x11c670, slot 0x792d4)
+  [(s8)*quickSlotPos - 1 + 0x14], SCRWIDTH-0xe3, SCRHEIGHT-0x34, 0, 0)`.
+- Posición base por variante (sólo isThisTouchPhone (0x691b4), si no x =
+  SCRWIDTH/2 - 0x73, y = SCRHEIGHT-0x32): `(s8)*quickSlotPos` 1 ->
+  (SCRWIDTH-0x93, SCRHEIGHT-0x69); 2 -> (SCRWIDTH-0x69, SCRHEIGHT-0x93);
+  3 -> (SCRWIDTH-0x32, SCRHEIGHT-0xa8); otro -> (SCRWIDTH-0xa8, default).
+- Popup 0xd (asignación) activo (`*(s32*)ePopupType (0x10edd8, slot
+  0x795d4) == 0xd`) -> alpha/scale especial del fondo (DrawImage con
+  scale r0).
+- Loop q = 0..3 (y += 0x30 por slot), slot s = (u8)(q + (u8)*quickSlotPos*4),
+  rec = quickSlot + s*0xa:
+  - `ct = (s16)rec[6] > 0` -> `GRP_SetAlpha(0x96)`.
+  - Marco: `GRP_DrawImage(gamePlayingImg[31], x, y, 1, 0)`.
+  - `t = (s16)rec[2]`; `t < 0` o `(s8)rec[0]` <0 o >2 y !=3 -> siguiente.
+  - **Item (tipo <= 2)**: `GRP_SetScale(3)`;
+    `icon = itemIconImg (0x11c5ec, slot 0x792dc)[(s8)ITEM_DATA (0xeeaf0,
+    slot 0x792e0)[9*t+8]]`; `off = (s8)ITEM_DATA[9*t+3] * 0x12`;
+    `GRP_DrawSubImageEX (0x69668)(x+0x13, y+0x13, 0x12, 0x12, icon, off,
+    0, 4, 0, 0)`; `count = (s16)rec[4]`: >1 -> color 0xf6fbf8 +
+    `drawImageNumber (0x6084c)(count, x+0x20, y+0x1a, 2, 1,0,0,1)`;
+    ==0 -> redibujado apagado (color 0, DrawImageEX del marco).
+  - **Skill (tipo 3)**: `GRP_SetScale(3)`; `skillId = (s16)rec[2]`;
+    `icon = skillIconImg (0x11c5e0, slot 0x797dc)[(s16)SKILL_DATA
+    (0xe339e, slot 0x795cc)[0x1a*skillId]]`; `off = (s16)SKILL_DATA
+    [0x1a*skillId+2] * 0x12`; `DrawSubImageEX(x+0x13, y+0x13, 0x12, 0x12,
+    icon, off, 0, 4, 0, 0)`; `GRP_SetColor(0xdddddd)`;
+    `GRP_DrawBox (0x69468)(x+0x13, y+0x13, 0x18, 0x18, 4, 1)`;
+    `checkCanUseSkillMap() (0x4f440) == 0` -> DrawImageEX apagado.
+  - **Cooltime (rec[2] >= 0)**: `ct = (u16)rec[6]`; `total = 0x3c`; si
+    skill: `ct = (u16)rec[8]`; `total = *(u32*)(*unitIndex + 0x24)`; si
+    `getActiveSkillRequireMp ((0x575f0)(mySkillLevel[skillId] +
+    addSkillLevel[skillId]) (0x11c37f/0x11c31d, slots 0x795ec/0x797ec)) >
+    *(u32*)(*unitIndex+0x24)` (MP actual) -> `ct = total = (u16)
+    (SKILL_DATA[0x1a*skillId+6] * 0xa)`; si `ct >= 1`: `frac = ct * 0x26 /
+    total` (__aeabi_idiv); `GRP_SetColor(0)`; `DrawSubImageEX(x,
+    (y+0x26) - frac, 0x26, frac, ..., [sp]=marco, 0, 0, 1, 0, 0)` —
+    sombra proporcional desde abajo.
+- **Blade gauge (tras los 4 slots)**:
+  - `GRP_DrawImage(gamePlayingImg[32], SCRWIDTH-0x32, SCRHEIGHT-0xdc, 1, 0)`.
+  - `b = (u8)*selectBlade (0x10e9d1?? NO: slot 0x7958c)` — ver abajo;
+    `b > 0x7f` -> fin.
+  - `GRP_SetColor(0xff00)`; `GRP_SetScale(3)`;
+    `icon = skillIconImg[(s16)SKILL_DATA[0x1a]]`; `off = b*0x12 + 0x276`;
+    `DrawSubImageEX(SCRWIDTH-0x1f, SCRHEIGHT-0xc9, 0x12, 0x12, icon, off,
+    0, 0, 0x12, 0, 0)`; `SetColor(0xdddddd)`; `DrawBox(SCRWIDTH-0x1f,
+    SCRHEIGHT-0xc9, 0x18, 0x18, 1)`; `SetColor(0xff00)`;
+    `drawKeyInfo (0x3d2bc)(0x39, SCRWIDTH-0x30, SCRHEIGHT-0xda)`.
+  - `req = getBladeDataValue ((0x5809c)((s8)*selectBlade, 8))`;
+    `cur = *(u32*)(*unitIndex + 0x24)`; `cur < req` -> slot gris completo
+    (DrawSubImageEX 0x26x0x26, color 0); si no -> `total = (s16)
+    *bladeCoolTimeTotalCounter (0x10fddc?? NO, ver abajo)`; si total > 0:
+    `frac = (s16)*bladeCoolTimeCounter * 0x26 / total`; barra
+    `DrawSubImageEX(SCRWIDTH-0x32, (SCRHEIGHT-0xb6) - frac, 0x26, frac,
+    ..., 1, 0, 0)`.
+
+CORRECCIÓN de slots (resueltos de contract_combate §tables y
+contract_unidades §133): `selectBlade (slot 0x7958c, 0x11c5e1 u8)`;
+`bladeCoolTimeTotalCounter (slot 0x79898)`; `bladeCoolTimeCounter (slot
+0x7989c)`. Los literales de pool eran fffff6d8/fffff9e4/fffff9e8.
+
+### 17.2 drawQuickSlot4iPad(x0, y0) 0x3d840..0x3ddda (1464 B)
+
+Variante iPad del mismo pipeline (llamada por 17.1). Diferencias:
+- Posiciones desde los structs de layout del pad: `joypadData (0x10fe1c,
+  slot 0x796d4)` (offsets por variante de quickSlotPos: default +0x24/0x28,
+  1 -> +0x30/0x34, 2 -> +0x3c/0x40, 3 -> +0x48/0x4c) y `joypadTouchData
+  (0x10fddc, slot 0x796d0)` (+0x18/0x1c, +0x20/0x24, +0x28/0x2c,
+  +0x30/0x34) — misma pareja de structs que inicializa el loader de
+  joypad (contract_unidades §133-136, QUIRK de layouts paralelos).
+- Todo el dibujado usa `GRP_DrawImageEX (0x69736)` (escalado) en lugar de
+  DrawImage, y `calcScaledSize (0x4fa5c)` para escalar cajas/iconos.
+- Mismo bucle de 4 slots (mismos records, iconos, counts con
+  drawImageNumber, skills con marco + checkCanUseSkillMap + MP gate +
+  cooltime wedge) y mismo blade gauge final (selectBlade > 0x7f -> fin;
+  getBladeDataValue(...,8); barra con bladeCoolTimeCounter/Total).
+
+### 17.3 drawQuickSlotPopup() 0x3e324..0x3e466 (322 B)
+
+Overlay de asignación de quickslot (llamado cuando ePopupType == 0xd):
+1. `GRP_SetColor(0)`; `GRP_SetAlpha(0xc8)`; `GRP_FillBox (0x69370)(0, 0,
+   SCRWIDTH, SCRHEIGHT, 0, 0)` — velo oscuro 200.
+2. `drawQuickSlot(0, 0)` (los slots visibles debajo del velo).
+3. `GRP_SetColor(0xaaaaaa)`; `GRP_DrawBox(CX-0x96, CY-0x28, 0xc8, 0x64,
+   0, 2)`.
+4. `drawSimpleText (0x622ac)("KEY_STR_2030" @0x7656d, CX-0x8c, CY-0x1e,
+   0xb4, 2, 2, 0, 0xe7ad60)`.
+5. Parpadeo: `(g_nGameCounter (0x1ea100) % 5) <= 2` -> `GRP_SetScale(3)`
+   e icono del item/skill en curso: si `(s8)*tmpQuickSlotType (0x10ea61,
+   slot 0x796c8) == 3` -> `skillIconImg[(s16)SKILL_DATA[0x1a*(s8)*tmpSkillId
+   (0x10ea39)]]`, off = (s16)SKILL_DATA[+2]*0x12; si no ->
+   `itemIconImg[(s8)ITEM_DATA[9*(s16)*selectItem[0]+8]]`, off =
+   (s8)ITEM_DATA[+3]*0x12; `GRP_DrawSubImageEX(CX-0x32, CY+0x23, 0x12,
+   0x12, icon, off, 0, 4, 0, 0)`.
+6. `GRP_SetColor(0xaaaaaa)`; `GL_DrawString("KEY_STR_2031" @0x7657a,
+   SCRWIDTH-0xeb, SCRHEIGHT-0x24, 2)`.
+7. `drawCancelButton()` (0x60bdc).

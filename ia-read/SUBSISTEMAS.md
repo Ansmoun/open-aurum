@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 2 | 0 | 0 |
-| **TOTAL** | **1492** | **622** | **39** | **342** | **167** |
+| **TOTAL** | **1492** | **622** | **35** | **342** | **167** |
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -649,14 +649,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5fa70 | 0x6fa70 | `wearItem` | PORTADA | question.h |
 | 0x665e0 | 0x765e0 | `wearItemWithData` | ENTENDIDO | contract_inventario §4 | — |
 
-### QUICKSLOTS — 12 funciones (portadas 2, faltantes 8, entendidas sin port 2)
+### QUICKSLOTS — 12 funciones (portadas 2, faltantes 4, entendidas sin port 6)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x299a4 | 0x399a4 | `checkQuickSlotItem` | FALTANTE | — |
-| 0x3ddf8 | 0x4ddf8 | `drawQuickSlot` | FALTANTE | — |
-| 0x3d840 | 0x4d840 | `drawQuickSlot4iPad` | FALTANTE | — |
-| 0x3e324 | 0x4e324 | `drawQuickSlotPopup` | FALTANTE | — |
+| 0x299a4 | 0x399a4 | `checkQuickSlotItem` | ENTENDIDO | contract_hud §17.0 (u256): scan 8 records ×0xa de quickSlot 0x10ff9e; tipo 0 (item) y (s16)rec[2]==id → 1; tipo 1 (skill) y ==id → devuelve el id (QUIRK: item→1, skill→id); no match → 0 |
+| 0x3ddf8 | 0x4ddf8 | `drawQuickSlot` | ENTENDIDO | contract_hud §17.1 (u256): isPad → drawQuickSlot4iPad; fondo gamePlayingImg[qsPos−1+0x14] en (SCRWIDTH−0xe3, SCRHEIGHT−0x34); 4 slots visibles desde qsPos*4 (posición por variante isThisTouchPhone); item: icono itemIconImg[ITEM_DATA[9t+8]] off [9t+3]*0x12 + drawImageNumber count; skill: skillIconImg[SKILL_DATA[0x1a*s]] + marco 0x18 + checkCanUseSkillMap; cooltime wedge ct*0x26/total (skills: rec[8] y gate MP con getActiveSkillRequireMp(mySkillLevel+addSkillLevel)); blade gauge: gamePlayingImg[32] en (SCRWIDTH−0x32, SCRHEIGHT−0xdc), icono selectBlade*0x12+0x276, drawKeyInfo(0x39), getBladeDataValue(...,8), barra bladeCoolTimeCounter*0x26/bladeCoolTimeTotalCounter |
+| 0x3d840 | 0x4d840 | `drawQuickSlot4iPad` | ENTENDIDO | contract_hud §17.2 (u256): variante iPad del mismo pipeline; posiciones desde joypadData (0x10fe1c, +0x24..+0x4c por qsPos) y joypadTouchData (0x10fddc, +0x18..+0x34); GRP_DrawImageEX + calcScaledSize 0x4fa5c en vez de DrawImage; mismos records/iconos/cooltime/blade gauge |
+| 0x3e324 | 0x4e324 | `drawQuickSlotPopup` | ENTENDIDO | contract_hud §17.3 (u256): velo GRP_SetAlpha(200)+FillBox fullscreen + drawQuickSlot(0,0); caja (CX−0x96, CY−0x28, 0xc8, 0x64) + KEY_STR_2030; icono parpadeante (g_nGameCounter%5≤2) del tmpQuickSlotType==3 ? skillIconImg[SKILL_DATA[0x1a*tmpSkillId]] : itemIconImg[ITEM_DATA[9t+8]]; KEY_STR_2031 + drawCancelButton |
 | 0x3ad84 | 0x4ad84 | `drawSaveSlot` | ENTENDIDO | contract_save §x.1 (u255): color 0xceb67b; sprintf "%d/%d/%d %d:%d" de saveDate (0x1109d0, 5xu32 stride 0x14) + DrawString(x,y,1); savePos[i]>=0 -> MAP_NAME (0xbad9f) + v*0x31 en y+0x12; sprintf "LV%d" de saveLevel (0x110a2c s16) en (x-0x2d, y+0x25, 0); HERO_STR (0xb7e4c) + saveHeroId (0x110a28 s8)*0x10 en (x+0xa, y+0x25, 0) |
 | 0x2a874 | 0x3a874 | `quickSlotPopupKey` | FALTANTE | — |
 | 0x2aa58 | 0x3aa58 | `quickSlotPopupTouch` | FALTANTE | — |

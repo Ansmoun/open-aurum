@@ -112,4 +112,24 @@ void drop_set_item(void *owner, int id, int px, int py, int count);
  * (paso 1 de la maquina de zonas). */
 void drop_clear_all(void);
 
+
+/* getAutoLootState @0x4ee08 + handleRemoveDropItem @0x4ee18 (u290,
+ * verificado capstone; contrato §16.2/§16.3 corregido en u290):
+ *   drop_auto_loot = (u8)m_bAutoLoot @0x1101e1 (GOT 0x79af4).
+ *   drop_handle_remove: tick de drops llamado por updateDrawWar @0x4efb6
+ *   (wiring posterior; war.c lo tiene como hook remove_drop_item).
+ * Correcciones §16.3 (asm @0x4ee5a..a4): el modulo es (timer TRAS el
+ * decremento) % 0x14 — el contrato decia (timer+1) % 0x14; en el tick
+ * de pickup el chequeo timer < 0 NO se ejecuta (ambas ramas continuan
+ * con el siguiente record); createParticleObject(px, py-0x12, 1, 1, 0)
+ * con retorno ignorado; getDropItem se llama como getDropItem(rec, 1).
+ * Hooks: drop_hook_get_item 0x4e7f8 (sin port, §16.1) y
+ * drop_hook_free_particle 0x67c10; NULL = neutro (ret 0 / no-op). */
+extern unsigned char drop_auto_loot;               /* 0x1101e1 */
+extern int (*drop_hook_get_item)(DropRecord *rec, int a2);
+extern void (*drop_hook_free_particle)(int idx);
+
+int drop_get_auto_loot(void);
+void drop_handle_remove(void);
+
 #endif

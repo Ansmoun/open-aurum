@@ -227,3 +227,73 @@ void drop_set_item(void *owner, int id, int px, int py, int count)
         return;
     }
 }
+
+/* --- getAutoLootState 0x4ee08 + handleRemoveDropItem 0x4ee18 (u290) ---
+ * Verificado insn a insn con capstone (u290); contrato §16.2/§16.3 con
+ * correcciones de u290: el modulo es (timer TRAS decremento) % 0x14 y
+ * en el tick de pickup (mod == 0) el chequeo timer < 0 se salta (ambas
+ * ramas van al siguiente record), el retorno de createParticleObject
+ * se ignora y el hook de getDropItem se invoca como getDropItem(rec, 1)
+ * (r2 = 1 sobrante del cmp; r3 basura del idivmod, getDropItem solo
+ * lee record y arg2 segun §16.1).
+ */
+
+unsigned char drop_auto_loot;              /* 0x1101e1 (.bss, GOT 0x79af4) */
+
+int (*drop_hook_get_item)(DropRecord *rec, int a2);        /* 0x4e7f8 */
+void (*drop_hook_free_particle)(int idx);                  /* 0x67c10 */
+
+/* getAutoLootState @0x4ee08: (u8)m_bAutoLoot 0x1101e1. */
+int drop_get_auto_loot(void)
+{
+    return drop_auto_loot;
+}
+
+/* handleRemoveDropItem @0x4ee18: tick de los drops en el suelo.
+ * getAutoLootState se lee PRIMERO (0x4ee1c), antes del gate del flag
+ * (0x4ee2c). dropItemCheckFlag (drop_flag_any 0x10fedf) = 0, luego = 1
+ * por cada record con id != -1 (0x4ee4e). Timer +0x18-- (0x4ee52..54).
+ * autoLoot && (timer tras decremento) % 0x14 == 0 (0x4ee5a..66 via
+ * __aeabi_idivmod 0x6ea94): getDropItem(rec, 1) (0x4e7f8) y si ret != 0
+ * createParticleObject(px, py - 0x12, 1, 1, 0) (0x67b50, retorno
+ * ignorado) — en ese tick NO se ejecuta el chequeo timer < 0 (ambas
+ * ramas saltan al siguiente record @0x4eea6). Si no: timer < 0 →
+ * id = -1 (strh @0x4ee98) y si +0x1c >= 0 → freeParticleObjectUsingIndex
+ * (0x67c10) y +0x1c = -1 (0x4eea0..a4). */
+void drop_handle_remove(void)
+{
+    int auto_loot = drop_get_auto_loot();
+    int i;
+
+    if (drop_flag_any == 0)
+        return;
+    drop_flag_any = 0;
+    for (i = 0; i < DROP_ARRAY_SLOTS; i++) {
+        DropRecord *rec = &drop_array[i];
+        int timer;
+
+        if (rec->id == -1)
+            continue;
+        drop_flag_any = 1;
+        timer = (int)rec->f18 - 1;
+        rec->f18 = (unsigned int)timer;
+        if (auto_loot != 0 && timer % 0x14 == 0) {
+            int ret = 0;
+
+            if (drop_hook_get_item)
+                ret = drop_hook_get_item(rec, 1);
+            if (ret != 0 && drop_hook_create_particle)
+                drop_hook_create_particle((int)rec->px,
+                                          (int)rec->py - 0x12, 1, 1, 0);
+            continue;
+        }
+        if (timer < 0) {
+            rec->id = -1;
+            if (rec->particle >= 0) {
+                if (drop_hook_free_particle)
+                    drop_hook_free_particle(rec->particle);
+                rec->particle = -1;
+            }
+        }
+    }
+}

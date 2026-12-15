@@ -437,9 +437,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4bfd4 | 0x5bfd4 | `drawWarStat` | PORTADA | hud.c, hud.h, levelup.c … |
 | 0x238cc | 0x338cc | `dropUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |
 | 0x4e0f4 | 0x5e0f4 | `dropValidCheck` | PORTADA | drop.c, drop.h |
-| 0x4ee08 | 0x5ee08 | `getAutoLootState` | ENTENDIDO | docs/contract_combate.md §16.2 (u166, sin port) |
+| 0x4ee08 | 0x5ee08 | `getAutoLootState` | PORTADA (u290: drop.c drop_get_auto_loot + drop_auto_loot 0x1101e1; golden droptick_test) | drop.c, drop.h |
 | 0x5b338 | 0x6b338 | `getCurrentWeaponType` | ENTENDIDO | docs/contract_combate.md §14.2 (u164, sin port) |
-| 0x4e7f8 | 0x5e7f8 | `getDropItem` | ENTENDIDO | docs/contract_combate.md §16.1 (u166, sin port) |
+| 0x4e7f8 | 0x5e7f8 | `getDropItem` | ENTENDIDO | docs/contract_combate.md §16.1 (u166, sin port; u290 lo consume via drop_hook_get_item desde drop_handle_remove) |
 | 0x5b44c | 0x6b44c | `getEnemyType` | PORTADA | blade.c, rayapp.c, reward.c … |
 | 0x5fd74 | 0x6fd74 | `getExp` | PORTADA | event.c, levelup.c, levelup.h … |
 | 0x479f0 | 0x579f0 | `getGameReadyStatus` | PORTADA | zone.h |
@@ -454,7 +454,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x46dc0 | 0x56dc0 | `getUnitFromPool` | PORTADA | rayapp.c, unitpool.c, unitpool.h |
 | 0x55e24 | 0x65e24 | `goBackTownHero` | ENTENDIDO | contract_unidades §6 |
 | 0x4e9b0 | 0x5e9b0 | `handleLootDropItem` | ENTENDIDO | docs/contract_combate.md §17.1 (u167, sin port) |
-| 0x4ee18 | 0x5ee18 | `handleRemoveDropItem` | ENTENDIDO | docs/contract_combate.md §16.3 (u166, sin port) |
+| 0x4ee18 | 0x5ee18 | `handleRemoveDropItem` | PORTADA (u290: drop.c drop_handle_remove; CORRECCIONES §16.3: modulo = (timer tras decremento) % 0x14 — no (timer+1); en tick de pickup el chequeo timer<0 NO se ejecuta; retorno de createParticleObject ignorado; getDropItem como hook 0x4e7f8; golden droptick_test 48 seeds) | drop.c, drop.h |
 | 0x4eddc | 0x5eddc | `initDropItem` | ENTENDIDO | contract_unidades §1 |
 | 0x56964 | 0x66964 | `initUnitUseSummon` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
 | 0x4b30c | 0x5b30c | `isAlert` | PORTADA | alert.c, alert.h |

@@ -642,3 +642,22 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
   frames, estado completo C vs espejo asm; put_event disparado en 15
   seeds). war.c fuera del build del port (wiring fase posterior, igual
   que screenfx.c).
+
+## §17 Bloque 13 — getAutoLootState + handleRemoveDropItem portados (u290)
+
+- **PORTADAS** en drop.c/drop.h: getAutoLootState 0x4ee08
+  (drop_get_auto_loot + global drop_auto_loot 0x1101e1, GOT 0x79af4)
+  y handleRemoveDropItem 0x4ee18 (drop_handle_remove): tick de drops
+  llamado por updateDrawWar (war.c ya lo tenia como hook — u289).
+  Hooks: drop_hook_get_item 0x4e7f8 (getDropItem §16.1 sigue sin
+  port), drop_hook_create_particle 0x67b50 (reutilizado de
+  drop_valid_check, retorno ignorado aqui) y drop_hook_free_particle
+  0x67c10.
+- **CORRECCIONES contract_combate §16.3** (asm re-verificado u290):
+  el modulo es (timer TRAS el decremento) % 0x14 (el contrato decia
+  (timer+1) % 0x14); en el tick de pickup (mod==0) el chequeo
+  timer < 0 NO se ejecuta (ambas ramas continuan con el siguiente
+  record); getAutoLootState se lee ANTES del gate del flag.
+- Golden: tests/droptick_golden.c + droptick_test.py (48 seeds x
+  hasta 64 frames, estado completo C vs espejo asm; create_particle
+  disparado en 9 seeds, free_particle en 8).

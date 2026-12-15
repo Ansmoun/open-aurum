@@ -1564,20 +1564,37 @@ siguiente unidad), handleRemoveDropItem @0x4ee72.
     mainItemInven (stride 0x6a): setItemLevel(...), strncpy(nombre,
     record+0x22, 50) a +0x2a, level byte a +0x5b = 0.
 
-### 16.2 getAutoLootState() — ELF 0x4ee08 / G 0x5ee08
+### 16.2 getAutoLootState() — ELF 0x4ee08 / G 0x5ee08 — PORTADA u290
 
 Retorna (u8)m_bAutoLoot 0x1101e1 (slot 0x79af4). Caller:
-handleRemoveDropItem @0x4ee1c.
+handleRemoveDropItem @0x4ee1c. Port: drop.c drop_get_auto_loot +
+global drop_auto_loot.
 
-### 16.3 handleRemoveDropItem() — ELF 0x4ee18 / G 0x5ee18
+### 16.3 handleRemoveDropItem() — ELF 0x4ee18 / G 0x5ee18 — PORTADA u290
 
-Tick de los drops en el suelo. Caller: updateDrawWar @0x4efb6.
-dropItemCheckFlag = 0; loop 15 records (stride 0x54): si id != -1:
-dropItemCheckFlag = 1; timer (+0x18)--; si autoLoot y
-(timer+1) % 0x14 == 0 → getDropItem(record, 1, 0, 0); si ret != 0 →
-createParticleObject(record[+4], record[+8] - 0x12, 1, 1, ...). Si
-timer < 0 → id = -1; si +0x1c >= 0 → freeParticleObjectUsingIndex y
-+0x1c = -1.
+Tick de los drops en el suelo. Caller: updateDrawWar @0x4efb6 (bl
+0x4ee18 @0x4efb6). Port: drop.c drop_handle_remove + hooks
+drop_hook_get_item (0x4e7f8, sin port) / drop_hook_create_particle
+(0x67b50) / drop_hook_free_particle (0x67c10); golden
+tests/droptick_test.py (48 seeds).
+
+Flujo insn-a-insn (re-verificado u290): getAutoLootState se lee
+PRIMERO (@0x4ee1c, antes del gate del flag); si dropItemCheckFlag
+(0x10fedf, GOT 0x79ab8) == 0 → return; flag = 0; loop 15 records
+(stride 0x54, r7 += 0x54 hasta 0x4ec): si id == -1 → siguiente;
+flag = 1 (@0x4ee4e); timer = rec[+0x18] - 1, store (@0x4ee52..54);
+si autoLoot != 0: r1 = (u32)(timer tras decremento) % 0x14 via
+__aeabi_idivmod 0x6ea94 (@0x4ee5e; CORRECCIÓN u290: el contrato
+decia (timer+1) % 0x14 — es el timer YA decrementado); si mod == 0 →
+getDropItem(rec, 1) (@0x4ee72; r2 = 1 sobrante, r3 basura del
+idivmod — getDropItem solo lee record y arg2 según §16.1) y si
+ret != 0 → createParticleObject(rec[+4], rec[+8] - 0x12, 1, 1, 0)
+(@0x4ee88; retorno IGNORADO); en tick de pickup el chequeo
+timer < 0 NO se ejecuta (ambas ramas saltan al siguiente record
+@0x4eea6 — CORRECCIÓN u290). Si no (autoLoot == 0 o mod != 0,
+@0x4ee8e): si timer < 0 → id = -1 (strh @0x4ee98) y si rec[+0x1c]
+>= 0 → freeParticleObjectUsingIndex(rec[+0x1c]) (bl 0x67c10
+@0x4eea0) y rec[+0x1c] = -1 (@0x4eea4).
 
 ### 16.4 clearDropItem() — ELF 0x4e038 / G 0x5e038
 

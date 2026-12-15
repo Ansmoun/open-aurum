@@ -102,3 +102,9 @@ Verificación del rebase (números):
 - Siguiente: U-F0.17 (candidatos: familia screen-effect 0x67904..0x67a5c
   con nombres reales; drawEffectObject 0x6776c insn-a-insn; verificación
   fina de offsets de directionResult en drawYellowFocusBeam).
+- **U-F0.17**: familia screen-effect completa (5 fns, nombres reales);
+  m_stScreenEffect 24 B; update resetea cámara; draw = GRP_FillBox
+  pantalla completa con SCRWIDTH. — §19.
+- Siguiente: U-F0.18 (candidatos: drawEffectObject 0x6776c
+  insn-a-insn; datos SCREEN_EFFECT_* y sus consumidores; re-verificación
+  fina de §12 laser con SCRHEIGHT/CX/CY).

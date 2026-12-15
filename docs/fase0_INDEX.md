@@ -241,3 +241,12 @@ EOF
   @0x77407), freeAllParticleImages (+g_nFreeMemory=0). Familia
   partícula CERRADA 1:1. NOTA método: direcciones dynsym ODD (bit
   Thumb) — desensamblar desde sym−1. — §18.
+
+## Rev. 2026-12-15 (tarde 9, [C04]) — U-F0.17: familia screen-effect 0x67904..0x67a5c
+
+- U-F0.17 (BRAVO): setScreenEffect/getScreenEffect/updateScreenEffect/
+  drawBackScreenEffect/drawFrontScreenEffect 1:1 con nombres reales.
+  m_stScreenEffect 24 B completo (modo/tipo/color/α/frame/duración);
+  update resetea g_nCameraX/Y a 0 y anima α ±50; drawBack/Front =
+  GRP_FillBox de pantalla completa (SCRWIDTH) con save/restore de
+  color 16-bit. — §19.

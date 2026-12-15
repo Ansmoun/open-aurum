@@ -1328,3 +1328,65 @@ con nombres reales. Quedan fuera de la unidad: screen-effect
 updateScreenEffect 124 B, drawBackScreenEffect 88 B,
 drawFrontScreenEffect 88 B — candidatos U-F0.17) y drawEffectObject
 0x6776c insn-a-insn.
+
+## 19. Profundizado [C04] (2026-12-15, BRAVO, rev. 14) — U-F0.17: familia screen-effect 0x67904..0x67a5c (dynsym: setScreenEffect, getScreenEffect, updateScreenEffect, drawBackScreenEffect, drawFrontScreenEffect)
+
+### 19.1 Tabla de funciones (tamaños = dynsym)
+
+| ELF | fn | bytes | rol 1:1 | callers |
+|---|---|---|---|---|
+| 0x67904 | setScreenEffect | 32 | alta en m_stScreenEffect | 1: 0x56b2e (createSkillEffect) |
+| 0x67924 | getScreenEffect | 12 | `return &m_stScreenEffect` | (accesor) |
+| 0x67930 | updateScreenEffect | 124 | anima α y expira (19.3) | 1: 0x22d1a |
+| 0x679ac | drawBackScreenEffect | 88 | fill de pantalla TRASERO (19.4) | 1: drawBackAllEffect+0x4 |
+| 0x67a04 | drawFrontScreenEffect | 88 | fill de pantalla FRONTAL (19.4) | 1: 0x22f2e |
+
+### 19.2 m_stScreenEffect (24 B, .bss 0x1303a8) — layout completo
+
+| Campo | Set (setScreenEffect) | Uso |
+|---|---|---|
+| +0x00 modo | r0 | 1 = α sube, 2 = α baja, <0 = inactivo (update pone −1 al expirar) |
+| +0x04 tipo | r1 (u8) | 0 = BACK, !=0 = FRONT (gate de los draw) |
+| +0x08 color | r2 | arg de GRP_SetColor |
+| +0x0c α | r3 | animado por update (±50/frame, cap 0xff/0) |
+| +0x10 frame | −1 | contador de frames |
+| +0x14 duración | 5º arg | expiry: frame >= duración → modo = −1 |
+
+### 19.3 updateScreenEffect() 0x67930 (124)
+
+1. **g_nCameraX = 0 y g_nCameraY = 0** (slots 0x79468/0x7946c) — el
+   screen-effect resetea la cámara (la pantalla completa no sigue scroll).
+2. st = m_stScreenEffect; si modo < 0 → return (sin contar frame).
+3. frame = st[0x10]+1; dispatch por modo:
+   - modo 1: α += 0x32; si α > 0xcd → α = 0xff; si α+0x32 < 0 → α = 0.
+   - modo 2: si α > 0x131 → α = 0xff; si α <= 0x31 → α = 0; si no
+     α −= 0x32.
+4. Si frame >= st[0x14] → modo = −1 (fin).
+
+### 19.4 drawBackScreenEffect() / drawFrontScreenEffect() (88 B cada uno)
+
+Gemelos con gate invertido: BACK dibuja si (u8)tipo == 0, FRONT si != 0;
+ambos si modo < 0 → return.
+1. `old = GRP_Get16bitColor()` (0x69218).
+2. `GRP_SetColor(st[8])`; `GRP_SetAlpha(st[0xc])`.
+3. `GRP_FillBox(tipo, tipo, SCRWIDTH, SCRWIDTH, [sp]=tipo, [sp+4]=tipo)`
+   (FRONT usa (0,0,...)) — fill de PANTALLA COMPLETA con SCRWIDTH
+   (slot 0x791f8 → 0x1ec190); quirk de args: w y h son SCRWIDTH dos
+   veces, y los args de stack repiten el tipo.
+4. `GRP_Set16bitColor(old)` (restore).
+
+### 19.5 Datos estáticos relacionados (sin trazar aún)
+
+m_anScreenEffectColorSet (20 B), stunEffectAlpha/CY/CX,
+SCREEN_EFFECT_ALPHA_DATA/COLOR_DATA/TOTAL_FRAME_DATA/START_FRAME_DATA
+(15 B c/u), SCREEN_EFFECT_SKILL_DATA (3 B) — consumidores pendientes
+(U-F0.18).
+
+### 19.6 Estado del clúster tras U-F0.17
+
+Cubierto 1:1 con nombres reales: efectos (init/create/update/draw/
+free/load), partículas (init/create/update/draw/free/load), screen-effect
+(set/get/update/drawBack/drawFront). Pendientes del carril:
+drawEffectObject 0x6776c insn-a-insn (dispatcher de tipos, sin nombre
+dynsym), familia laser §12 re-verificada con SCRHEIGHT/CX/CY, datos
+SCREEN_EFFECT_*, y los inicializadores de .bss del bloque pantalla.

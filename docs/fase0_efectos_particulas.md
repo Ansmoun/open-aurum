@@ -5460,3 +5460,24 @@ de esto (los efectos no consumen PRNG en el smoke).
 
 urand() 0x6bacf (27 B, sin STT_FUNC size): añadir al censo de "sin
 dynsym efectiva" como falsa ausencia (dynsym con st_size 0).
+
+### §36.63 — U-F0.104 [C04] (2026-12-15, B-F1, rev. 95): censo de FUNC st_size==0 — sólo helpers de runtime
+
+Método: barrido .dynsym completo de STT_FUNC con st_size 0 dentro de
+.text + análisis de huecos y prólogos.
+
+Resultado: **14 símbolos**, TODOS de runtime/compilador, ninguno de
+juego: __aeabi_idiv 0x6e9b8, __aeabi_drsub 0x6eab4, __aeabi_ldivmod
+0x6fa1c, __aeabi_uidiv 0x71804, y 10 unwinders __gnu_Unwind_* (VFP/
+WMMX, 0x70920..0x709ec). No añaden funciones sin nombre al censo T4
+(los 11 inicios sin dynsym de §36.48 siguen siendo los únicos de código
+de juego).
+
+**CORRECCIÓN de §36.62 (auto-errata)**: _Z5urandv (urand) SÍ tiene
+dynsym normal con st_size 0x26 y st_value 0x6bacf (impar, bit Thumb);
+el lookup que dio vacío comparaba st_value exacto sin &~1. NO es
+"falsa ausencia" — estaba correctamente en el censo de funciones
+(U-F0.100). Retirada la nota de §36.62.
+
+Lección de método: para lookup de símbolos por dirección usar SIEMPRE
+(st_value & ~1); los pares exactos fallan con bit Thumb.

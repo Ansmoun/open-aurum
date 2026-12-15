@@ -939,3 +939,10 @@ EOF
   |urand()%n| con urand() _Z5urandv 0x6bacf (3× lrand48, 27 bits). El
   juego NO es determinista (semilla = reloj); determinismo de §36.61
   RETIRADO — el port no debe replicarlo.
+
+## Rev. 95 (2026-12-15, B-F1) — U-F0.104: censo FUNC st_size==0
+
+- U-F0.104 (BRAVO): §36.63 — 14 FUNC con st_size 0 = sólo helpers de
+  runtime (__aeabi_*, __gnu_Unwind_*); el censo T4 de código de juego
+  no cambia. Auto-errata §36.62: _Z5urandv tiene size 0x26 (lookup sin
+  &~1 falló); retirada la nota de "falsa ausencia".

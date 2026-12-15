@@ -533,7 +533,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2ba70 | 0x3ba70 | `drawMakingItemPopup` | FALTANTE | — |
 | 0x39e24 | 0x49e24 | `drawProcessItem` | FALTANTE | — |
 | 0x4bf4c | 0x5bf4c | `drawSimpleInfoAni` | FALTANTE | — |
-| 0x605c0 | 0x705c0 | `freeItemIconImgs` | FALTANTE | — |
+| 0x605c0 | 0x705c0 | `freeItemIconImgs` | ENTENDIDO | contract_save §7 (u195: libera itemIconImg[0..6] con GL_DestroyTexture 0x6cc84 + g_nFreeMemory 0x10670c=0 via slot 0x79458; caller freeAllImgs 0x606c6) |
 | 0x65964 | 0x75964 | `gatherOverlapItem` | PORTADA (u137: inven_gather_overlap_item en inventory.c; n<=0->return @0x65968-6a; entries=malloc(6*n) blx 0x1acb0 @0x65974 + memset 0xff blx 0x1ad10 @0x65980 (r1=-1 via rsbs @0x65978-7c); fase 1 @0x65984-ce recolecta apilables (b5==0, b5=(s8)ITEM_DATA[id*9+5] via GOT 0x792e0, literal W 0x13948 @0x65a3c) en entries de 6 bytes: idx u16 strh @0x659b2, id @0x659ba, count @0x659c0, r4=(u16)(r4+1) @0x659b6-be; r4==0 -> bl MC_knlFree 0x6bfc4 @0x65a34; fase 2 @0x659d4-a2 DESCENDENTE (r5=0,-6..-6*(r4-1), [sp,#4]=-6*r4 via lsls/subs @0x659da-e0): bl removeItemFromInvenUseIdx 0x62f88 @0x65a02 opera sobre la array de la CATEGORIA del id, no sobre arr; fase 3 @0x65a0c-30 ASCENDENTE: bl putItemToInven 0x65178 @0x65a24 (id,count,0); cola free @0x65a34. Efecto: quita apilables y los re-inserta para fusionarlos) | inventory.c, inventory.h, tests/inven_gov_test.py |
 | 0x2cb90 | 0x3cb90 | `getDrawItemInfoStartY` | ENTENDIDO | contract_ingamemenu §11 (u194: accesor 16 B → \*(0x10eaf8 m_nScrollStartY) via slot 0x79694; callers 0x2d99a/0x2db3a/0x2dc60/0x2dec4/0x2e102/0x2e91c/0x35102) |
 | 0x2d948 | 0x3d948 | `getDrawItemInfoStartY2` | ENTENDIDO | contract_ingamemenu §11 (u194: accesor 16 B → \*(0x10eaf0 m_nScrollStartY2) via slot 0x796f4; callers 0x2e9fe/0x2f254/0x35946) |
@@ -555,7 +555,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x630d4 | 0x730d4 | `getSortIndex` | PORTADA | question.c, question.h |
 | 0x63894 | 0x73894 | `getWeaponItemType` | PORTADA | inventory.c, item.c, item.h |
 | 0x4aa30 | 0x5aa30 | `handleGameOverUseItem` | FALTANTE | — |
-| 0x6263c | 0x7263c | `initItemFunction` | FALTANTE | — |
+| 0x6263c | 0x7263c | `initItemFunction` | ENTENDIDO | contract_save §7 (u195: memset(PLT 0x1ad10) de m_anItemGroupTypeData 0x11c920 20 B; caller initFunction 0x225b0 @0x225b8) |
 | 0x64fdc | 0x74fdc | `isCardAll` | FALTANTE | — |
 | 0x65144 | 0x75144 | `itemCountPlusIdx` | PORTADA | inventory.c, inventory.h |
 | 0x2db30 | 0x3db30 | `itemSelectPopupKey` | FALTANTE | — |

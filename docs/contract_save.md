@@ -347,3 +347,12 @@ los bytes que no toca (gaps de items), replicando el quirk it[0x49].
 - **Sin hit — esquina superior derecha (0x2d882..0x2d89e)**: rect `(SCRWIDTH−0x1f, 0, 0x1f, 0x1f)` (y = 0 literal); hit → `pressTouchKeyEvent(−0x10)`; return.
 
 **Interpretación (HIPÓTESIS, verificar por A/B visual):** el índice de fila tocado se escribe en inGameMenuSelectIdx2 y se encola la "tecla" −5 que optionDataKey procesa como confirmación de fila; −0x10 = cierre (esquina); el rect extra solo en inGameStatus 9 + pad abre el menú 0x25 (controles custom — el dispatcher vecino dibuja drawControlCustom/controlCustomTouch).
+
+## §7 — freeItemIconImgs (0x605c0..0x605f4, 52 B) + initItemFunction (0x6263c, 24 B) — u195 (CERRADO trazado 1:1, sin port)
+
+**freeItemIconImgs** (void, .dynsym #1964 size 52): hermano de free del cluster §5.
+`for (i = 0; i < 7; i++) { if (itemIconImg[i] != 0) { GL_DestroyTexture (0x6cc84)(itemIconImg[i]); itemIconImg[i] = 0; } }`
+Array base = \*(0x792dc) → 0x11c5ec itemIconImg (28 B, .dynsym #307) — MISMO array que loadItemIconImgs §5 (pool 0x18d10 + pc 0x605cc = slot 0x792dc; el slot 0x7943c que sale del pool mal alineado es FALSO: el Align de `ldr literal` redondea hacia ABAJO, verificado contra el contenido del slot). Cierre: `\*(0x79458) → 0x10670c g_nFreeMemory (4 B, .dynsym #545) = 0` — quirk: resetea el contador de memoria libre al liberar los iconos (HIPÓTESIS: contabilidad de memoria de texturas; verificar A/B). Caller: 0x606c6 (freeAllImgs, cluster u192).
+
+**initItemFunction** (void, .dynsym #391 size 24): `memset (PLT 0x1ad10 → R_ARM_JUMP_SLOT @0x79ee8 memset)(m_anItemGroupTypeData, 0, 20)`.
+Global: 0x11c920 m_anItemGroupTypeData (20 B, .dynsym #2016). Slot GOT 0x79d58 → 0x11c920. Caller: 0x225b8 dentro de initFunction 0x225b0 (PORTADA, mystat.h).

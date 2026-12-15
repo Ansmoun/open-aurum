@@ -1691,3 +1691,83 @@ GL_DrawSubImageEX (§22) → GL_DrawTextureEX 0x6d288 (1760 B, único
 eslabón sin trazar — candidato U-F0.21). Las tres HIPÓTESIS de §20/§21
 quedan resueltas (x/y por registro; flag = blending aditivo vs normal;
 escala = 1 − v/40). Bloque pantalla con accesores nombrados (§22.4).
+
+## 23. Profundizado [C04] (2026-12-15, BRAVO, rev. 18) — U-F0.21: datos SCREEN_EFFECT_* y consumidores (cierra §19.5)
+
+### 23.1 Volcados 1:1 (.rodata; tamaños = dynsym)
+
+| Dato | Dir | B | Bytes |
+|---|---|---|---|
+| m_anScreenEffectColorSet | 0x7d864 (.data) | 20 | ff ff ff 00 00 · 00 00 00 00 00 · 00 ff 00 00 ff · 00 00 ff 00 00 |
+| SCREEN_EFFECT_ALPHA_DATA | 0xd915a | 30 | ff 00 ff ff ff ff ff ff ff ff ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff ff ff ff ff ff |
+| SCREEN_EFFECT_TOTAL_FRAME_DATA | 0xd9187 | 15 | 01 ff ff ff ff 01 01 03 01 01 01 01 ff ff ff |
+| SCREEN_EFFECT_COLOR_DATA | 0xd9178 | 15 | 00 ff ff ff ff 00 00 01 02 00 00 00 ff ff ff |
+| SCREEN_EFFECT_START_FRAME_DATA | 0xd9196 | 15 | 04 ff ff ff ff 06 0b 0c 0f 10 07 0e ff ff ff |
+| SCREEN_EFFECT_SKILL_DATA | 0xd91a5 | 3 | 07 08 0f |
+| stunEffectAlpha (u32×12) | 0x7d878 | 48 | 0x32,0x7d,0x32,0xff,0x7d,0xff,0xff,0x7d,0xff,0xff,0x7d,0x7d |
+| stunEffectCY (s8×12) | 0x7d8a8 | 12 | 00 f6 fc 05 f6 01 05 fa 04 03 f8 f8 |
+| stunEffectCX (s8×12) | 0x7d8b4 | 12 | f3 fd 0d 03 04 0c fc f5 08 f7 f8 09 |
+| directionResult (s8×18) | 0x7d8c0 | 18 | 00 01 ff 01 ff 00 ff ff 00 ff 01 ff 01 00 01 01 00 00 |
+| SKILL_EFFECT_FRAME_DATA | 0xdc634 | 2520 | (matriz grande, sin volcar) |
+
+Slots GOT: ColorSet 0x79bdc, START 0x79bd8, SKILL 0x79bd4, COLOR
+0x79be0, ALPHA 0x79be4, TOTAL_FRAME 0x79be8, SKILL_EFFECT_FRAME
+0x79bec; stunEffectAlpha/CX/CY 0x79c60/0x79c64/0x79c68;
+directionResult 0x79490.
+
+### 23.2 Consumidores (censo de slots, método U-F0.20 con salto de 2 B)
+
+- **createSkillScreenEffect 0x56ad9 (132 B) = ÚNICO consumidor** de
+  m_anScreenEffectColorSet + las 4 tablas SCREEN_EFFECT_* +
+  SKILL_EFFECT_FRAME_DATA (accesos 0x56ae6/0x56b08/0x56b0c/0x56b1e/
+  0x56b24; ancla 0x79eb4).
+- **drawUnitEffect 0x5b464** consume stunEffectAlpha/CX/CY (accesos
+  0x5b5f0/0x5b60c/0x5b616) — sin trazar insn-a-insn (fuera del bloque
+  efectos; anotado como consumidor del efecto de stun de unidades).
+- **directionResult**: 24 accesos distribuidos (0x25a3e..0x5ce54) —
+  tabla de dirección compartida por todo el juego (ya anotada §12);
+  no es exclusiva del carril.
+
+### 23.3 createSkillScreenEffect(a0, tag1=r1, ...) 0x56ad9 — flujo
+
+1. r7 = a0[+4] (tag de skill); r6 = START_FRAME_DATA; r0c = ColorSet.
+2. Bucle exterior i ∈ [0,3): si (s8)START_FRAME_DATA[i] != r7 →
+   siguiente; si no, bucle interior j ∈ [0,5): c = (s8)ColorSet[i*5+j];
+   si c < 0 → aborta bloque; si c == tag1 → MATCH.
+3. idx = i*5 + j. Configuración:
+   - α_cfg = (s8)ALPHA_DATA[idx];
+   - color = COLOR_DATA[α_cfg*4] (u32 word — formato 0xRRGGBB de
+     GL_SetColor §22.4);
+   - objetivo = (s16)TOTAL_FRAME_DATA[idx] → va al campo +0x0c
+     (el "α" que updateScreenEffect anima);
+   - duración = (s8)SKILL_EFFECT_FRAME_DATA[idx] → campo +0x14.
+4. `setScreenEffect(modo=0, tipo=0, color, objetivo, duración)`.
+   **Quirk/hipótesis**: modo = 0 no está en el dispatch de
+   updateScreenEffect (§19.3 solo anima 1/2) → el efecto queda
+   ESTÁTICO (α = objetivo sin animar) y expira por duración; tipo 0 =
+   capa BACK. HIPÓTESIS: TOTAL_FRAME_DATA contiene α objetivo (no
+   frames) pese a su nombre; verificar con casos reales del juego.
+5. Sin match → no hace nada (efecto no creado).
+
+HIPÓTESIS abiertas: SCREEN_EFFECT_SKILL_DATA (3 B: 07 08 0f) no tiene
+consumidor por slot en este barrido — posible tabla muerta o consumida
+por índice desde SKILL_EFFECT_FRAME_DATA (matriz 2520 B, sin trazar).
+
+### 23.4 Nombres resueltos de paso
+
+- *(0x79bec) = **SKILL_EFFECT_FRAME_DATA** @0xdc634 (2520 B).
+- GRP_SetScale: la copia int del parámetro = **m_nScaleValue**
+  @0x1d6414 (.data, 4 B, nombre dynsym real).
+- GRP_Get/Set16bitColor: el u16 = var @**0x1d641e** (.data).
+- Relacionados de pantalla (fuera del carril, anotados):
+  GL_CopyScreen 0x6de91 (400 B), initScreenSize 0x1b1f5 (252 B),
+  m_anScreenRBColorTable 0x13540c (4096 B), m_anScreenGColorTable
+  0x13140c (16384 B), m_eScreenViewType 0x1d6430, g_cScreenBuffer
+  0x1d64a4.
+
+### 23.5 Estado del clúster tras U-F0.21
+
+§19.5 CERRADO: los datos SCREEN_EFFECT_* tienen volcado 1:1 y su único
+consumidor trazado. Quedan del carril: GL_DrawTextureEX 0x6d288
+(1760 B, U-F0.22), drawUnitEffect 0x5b464 (consumidor stun, opcional),
+y censo de FALTANTES "sin nombre" con el lookup dynsym corregido.

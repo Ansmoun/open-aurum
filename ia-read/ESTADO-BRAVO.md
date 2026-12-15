@@ -133,3 +133,9 @@ Verificación del rebase (números):
 - Siguiente: U-F0.21 (candidato: GL_DrawTextureEX 0x6d288, 1760 B —
   rol fino de argA/a/b; luego datos SCREEN_EFFECT_* §19.5 y censo de
   FALTANTES "sin nombre").
+- **U-F0.21**: datos SCREEN_EFFECT_* volcados 1:1 y consumidor único
+  trazado (createSkillScreenEffect 0x56ad9, modo 0 = estático);
+  stun* → drawUnitEffect 0x5b464; m_nScaleValue/color16 resueltos.
+  — §23.
+- Siguiente: U-F0.22 (GL_DrawTextureEX 0x6d288, 1760 B) o censo de
+  FALTANTES "sin nombre" con lookup dynsym corregido.

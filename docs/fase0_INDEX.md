@@ -295,3 +295,16 @@ EOF
   m_fRed 0x1ec1b8, m_fGreen 0x1ec1b4, m_fBlue 0x1ec1b0, m_fAlpha
   0x1ec1bc, m_fScaleValue 0x1ec1ac, m_fRotateValue 0x1ec1a8,
   m_eFlipType 0x1ec1a4. — §22.
+
+## Rev. 2026-12-15 (tarde 13, [C04]) — U-F0.21: datos SCREEN_EFFECT_* + createSkillScreenEffect
+
+- U-F0.21 (BRAVO): §19.5 CERRADA. Volcados 1:1 de las 5 tablas
+  SCREEN_EFFECT_* + m_anScreenEffectColorSet + stunEffect* +
+  directionResult + SKILL_EFFECT_FRAME_DATA (slots GOT mapeados).
+  createSkillScreenEffect 0x56ad9 = ÚNICO consumidor: 3 bloques × 5
+  sub-entradas (tags START/ColorSet), idx = i*5+j, y
+  setScreenEffect(0, 0, COLOR[ALPHA[idx]], TOTAL_FRAME[idx],
+  SKILL_EFFECT_FRAME[idx]) — quirk: modo 0 = efecto ESTÁTICO (update
+  solo anima 1/2); HIPÓTESIS: TOTAL_FRAME_DATA = α objetivo. stun* →
+  drawUnitEffect 0x5b464 (anotado, sin trazar). Nombres resueltos:
+  m_nScaleValue 0x1d6414, color16 0x1d641e. — §23.

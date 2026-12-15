@@ -1747,3 +1747,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 > drawBossMardukBeam). Callers: todas cuelgan de drawEffectObject 0x6776c.
 > Quirks: tiles de láser con variante aleatoria (0x6bb80), drawLaser deja
 > α=100 sin restaurar. Ver docs/fase0_efectos_particulas.md §12.
+
+> REV. BRAVO 2026-12-15 (tarde 4, [C04], U-F0.11): updateAllEffectObject
+> 0x67060 resuelto completo (caller updateGamePlaying+0x6d8; expiración →
+> freeEffectImage 0x66d70 + flag 0x79d98 + Z-sort por rec[8];
+> loadEffectImage/freeEffectImage con caller único cada una). Ver
+> docs/fase0_efectos_particulas.md §13.

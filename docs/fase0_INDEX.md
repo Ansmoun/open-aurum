@@ -171,3 +171,11 @@ EOF
   0x6bb80, quirk: deja α=100), drawLaserEffect (dispatcher de combos,
   struct *(0x79200) HIPÓTESIS), drawBossSkillLaser (2×drawLaser).
   Todos los callers = drawEffectObject. — §12.
+
+## Rev. 2026-12-15 (tarde 4, [C04]) — U-F0.11: updateAllEffectObject 0x67060
+
+- U-F0.11 (BRAVO): updateAllEffectObject 0x67060 (0xf8 B) completo —
+  caller único updateGamePlaying+0x6d8; expiración rec[0x24]>=rec[0x28]
+  → freeEffectImage (su ÚNICO caller) + rec[8]=-1 + flag 0x79d98
+  (confirma §4.2); mismo Z-sort de dos pasadas que partículas pero por
+  rec[8]. loadEffectImage ← createEffectObject únicamente. — §13.

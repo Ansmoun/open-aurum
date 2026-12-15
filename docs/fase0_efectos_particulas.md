@@ -846,3 +846,27 @@ callers en .text (verificado).
 | 0x79210 / 0x79214 | *(ptr) a x/y en pantalla del red-rush |
 | 0x79200 | *(ptr) a struct de estado del laser (drawLaserEffect; HIPÓTESIS) |
 | 0x79eb4 | ancla común de la familia (drawLaserEffect; los demás usan literales directos con pc) |
+
+## 13. Profundizado [C04] (2026-12-15, BRAVO, rev. 9) — updateAllEffectObject 0x67060 (0xf8 B) completo
+
+- Caller único (censo BL): **updateGamePlaying+0x6d8** (0x55df0) — se
+  ejecuta cada frame del loop de juego.
+- Estructura 1:1 (ancla 0x79eb4):
+  1. r7 = *(0x79d94) (ptr contador de activos EFECTOS); r5 anchor.
+  2. Bucle i en [0, *contador): rec = lista[i] (lista = *(0x79d90));
+     NULL → skip; rec[0x24]++ (frames); si rec[0x24] >= rec[0x28]
+     (duración): **bl freeEffectImage 0x66d70(rec)**, rec[8] = -1
+     (slot libre), y `strb 1` en *(0x79d98) — CONFIRMA §4.2: 0x79d98
+     es el flag "lista sucia" de EFECTOS, set al expirar.
+  3. Si flag: clear; **mismo Z-sort de dos pasadas que las partículas
+     (§10.4) pero con clave rec[8]** (índice de slot): burbuja
+     descendente sobre lista[0..count) (swap si cur[8] < next[8]),
+     reconto (*contador = # con rec[8] >= 0), burbuja ascendente sobre
+     el prefijo activo. NETO: lista ordenada ASCENDENTE por slot.
+- Registro de objeto de efecto (coherente con §4.2): [0x24] frames,
+  [0x28] duración, [8] slot (-1 = libre).
+- Cadena de vida confirmada por censo: loadEffectImage 0x66be0 ←
+  createEffectObject+0x6e (único caller); freeEffectImage 0x66d70 ←
+  updateAllEffectObject (ÚNICO caller: la liberación de imagen de
+  efecto SOLO ocurre por expiración en el update — quirk: si el juego
+  nunca llega a expirar el efecto, la imagen queda).

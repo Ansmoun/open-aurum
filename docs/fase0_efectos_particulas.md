@@ -359,3 +359,121 @@ String de ruta: `res/img/effect/effect_%d.png` @0x773ea; el `%d` es el
     desviación.
 11. updateAllEffectObject expira por `++[0x24] >= [0x28]` con
     `[0x24]` inicializado a -1 (primer frame cuenta 0): exacto.
+
+## 5. Profundizado [C04] (2026-12-15, BRAVO) — familia partícula y capas de dibujo
+
+### 5.1 Globals resueltas de la familia partícula (ancla 0x79eb4)
+
+| GOT | Contenido |
+|---|---|
+| 0x79db0 | Struct screen-effect S (6×u32, 0x18 B) — memset por initEffectObject |
+| 0x79db4 | Tabla de imágenes de partícula: 37 u32 (0x94 B, 0 = libre); la zeroea initParticleEffectObject |
+| 0x79db8 | Pool de partículas: 24 registros × 0x660 (memset 0x9900); `[0xc]`(word) = índice de slot (-1 = libre); `+0x18`(byte) = flag "liberado" (set por freeParticleObjectUsingIndex) |
+| 0x79dbc | Lista de activos de partícula: 24 words (punteros a registro; zero al init) |
+| 0x79dc0 | Contador de partículas activas (s32) |
+| 0x79dc4 | Flag byte de partículas |
+| 0x79dc8 | Tabla de definiciones de partícula, stride 0x1c (def[0x10] = tipo/campo de bit, def[0x14] = nº de slots) |
+| 0x79dd4 | Tabla extra de datos de partícula, stride 0x10 (usada por drawParticleObject) |
+| 0x79350 | Byte global (s8) consultado por drawParticleObject (gate == 2) |
+
+Registro de partícula (0x660 B, campos visibles en create/draw):
+`[0]`=campo de def, `[4]`=capa (0=back,4/6=camino corto draw),
+`[8]`(byte)=visible-front, `[0xc]`(word)=slot idx, `[0x10]`,
+`[0x14]`, `[0x19]`(byte)=param_3, `[0x1c]`=def[0x14],
+`[0x20]`(byte)=subtipo, `[0x3c]`, `[0x40]`, slots de 0x28 desde
+`+0x18` con byte de estado por slot.
+
+String: `res/img/particle/particle_%d.png` @0x77407 (37 imágenes,
+índice directo).
+
+### 5.2 Funciones una a una
+
+#### initParticleEffectObject @ELF 0x67a5c (0x74 B)
+- Zeroea 0x94 B en 0x79db4 (tabla imágenes); memset(pool, 0, 0x9900);
+  para los 24 registros: `[0xc] = -1` y byte `+0x18 = 0`;
+  lista activos (0x79dbc) a 0; contador = 0; flag = 0.
+- Caller (1): initEffectObject @0x67b2c (siempre tras el init de efectos).
+
+#### createParticleObject @ELF 0x67b50 (0xc0 B)
+- Firma: `(r0, r1, r2, param_3_byte_en_stack)`; escanea 24 slots
+  (`[0xc] >= 0` = ocupado); sin libre → -1.
+- Marca `[0xc] = slot`; `lista[contador] = &registro`; `contador++`;
+  gate `contador <= 0x18` (si no, return -1 — mismo patrón fantasma
+  que createEffectObject, aquí DESPUÉS de escribir en la lista).
+- Rellena desde la tabla de defs (`0x79dc8 + tipo*0x1c`):
+  `[0]=def[0x10]`, `[4]=param_1`, `[8](b)=param_2`, `[0x10]=r0`,
+  `[0x14]=r1`, `[0x19](b)=param_3`, `[0x1c]=def[0x14]`.
+- Slots internos: para i < def[0x14]: byte en `registro + i*0x28 - 8`
+  = 1 si `(1 << def[0x10]) & 0x1e80` != 0 (para def[0x10] <= 0xc),
+  si no 2.
+- Return: registro[0xc] (slot) o -1. Callers (11): 0x25bd2, 0x272a8,
+  0x273a6, 0x48ca0, 0x48f92 (updateShake zona), 0x4e254, 0x4ee88,
+  0x53d5c, 0x54010, 0x546b0, 0x5b9de.
+
+#### freeParticleObjectUsingIndex @ELF 0x67c10 (0x18 B)
+- `registro = pool + idx*0x660` (0x79db8); `byte registro[0x18] = 1`
+  (marca; NO libera el slot directamente — lo recoge el update).
+  SIN guardas. Callers (5): 0x25b98, 0x4e050 (clearDropItem zona),
+  0x4e95e, 0x4eea0, 0x58d12.
+
+#### releaseAllParticleObjects @ELF 0x67c28 (0x54 B)
+- Para los 24 registros: `[0xc] = -1` y byte `+0x18 = 0`;
+  lista activos a 0 (stm 24 words); contador = 0; flag = 0.
+- Callers (0): sin bl directo — posible código muerto (ver §4.4.9).
+
+#### loadAllParticleImages @ELF 0x67c7c (0x64 B)
+- Para i = 0..36: si `tabla_img[i] == 0` (0x79db4):
+  `sprintf(buf, "res/img/particle/particle_%d.png", i)` +
+  `createImage(&tabla_img[i], buf)` (bl 0x60280). Canary 0x792f4.
+- Caller (1): 0x60314.
+
+#### freeAllParticleImages @ELF 0x67ce0 (0x34 B)
+- Para las 37 imágenes: si != 0 → GL_DestroyTexture (0x6cc84) y 0;
+  `*(0x79458) = 0` (misma global que en efectos).
+- Callers (0): sin bl directo.
+
+#### updateAllParticleObject @ELF 0x67d14 (0x1060 B — hub)
+- Estructura: helpers locales sin nombre 0x68cc0/0x68c94/0x68d68/
+  0x68c90; recorre lista activos (0x79dbc / contador 0x79dc0);
+  `tipo = registro[0]`; si `tipo > 0x11` → clamp vía 0x68c90;
+  switch u16 (`__gnu_thumb1_case_uhi @0x6e9a4`) con 18 casos
+  (0x00..0x11) — la jumptable está en el literal pool tras el bl
+  (técnica de decodificación: docs/fase0_handlepressbutton_jt.md).
+  El cuerpo por caso (0x1060 B) queda para el trazado del port.
+- Caller (1): 0x23c3c (mismo loop que drawBackAllEffect @0x23c40 —
+  update y draw consecutivos en el frame).
+
+#### drawParticleObject @ELF 0x68d74 (0xf0 B)
+- Gates: `registro[4] == 4 || == 6` → camino corto; si no:
+  `*(s8*)0x79350 == 2` → salida por 0x68e48; usa `[0x20](b)`,
+  `[0x3c]`, `[0x40]` y tablas 0x79db4 (imágenes) / 0x79dd4
+  (stride 0x10). Callers (2): 0x68eae (drawFrontAllEffect),
+  0x68f26 (drawBackAllEffect).
+
+#### drawFrontAllEffect @ELF 0x68e64 (0x74 B)
+- Capa DELANTE. Loop 1 (efectos): para i < contador efectos
+  (0x79d94): rec = lista[i] (0x79d90); si `rec[4](b) != 0` y
+  `rec[0x24] >= 0` → bl 0x6776c (FUNCIÓN SIN NOMBRE en el hueco de
+  beams 0x676bc..0x67904 — probablemente drawEffectObject; añadirla
+  al doc maestro). Loop 2 (partículas): para i < contador (0x79dc0):
+  rec = lista[i] (0x79dbc); si `rec[8](b) != 0` →
+  drawParticleObject(rec).
+- Caller (1): 0x23d96.
+
+#### drawBackAllEffect @ELF 0x68ed8 (0x2c8 B)
+- Capa DETRÁS (321 insns): fundido de pantalla (drawBackScreenEffect,
+  ya PORTADA), efectos de mapa (índice getMapParticleIndex), partículas
+  traseras (drawParticleObject @0x68f26) y GL_FillRect. Trazado
+  insn-a-insn pendiente para el port (sección grande).
+- Caller (1): 0x23c40.
+
+#### drawTouchEffect @ELF 0x22e6c (0x58 B)
+- Switch u8 pequeño (helper case_uqi); por tipo: GRP_SetAlpha +
+  GRP_DrawImageEX (frame por tipo). Caller (1): 0x22f5e.
+
+### 5.3 Nuevas funciones sin fila detectadas en esta rev.
+
+- 0x6776c (hueco beams 0x676bc..0x67904): draw de objeto de efecto
+  llamado por drawFrontAllEffect — sin pdc, sin fila. PENDIENTE fila.
+- Helpers de updateAllParticleObject: 0x68cc0, 0x68c94, 0x68d68,
+  0x68c90 (sin pdc).

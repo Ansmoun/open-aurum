@@ -1390,3 +1390,109 @@ free/load), partículas (init/create/update/draw/free/load), screen-effect
 drawEffectObject 0x6776c insn-a-insn (dispatcher de tipos, sin nombre
 dynsym), familia laser §12 re-verificada con SCRHEIGHT/CX/CY, datos
 SCREEN_EFFECT_*, y los inicializadores de .bss del bloque pantalla.
+
+## 20. Profundizado [C04] (2026-12-15, BRAVO, rev. 15) — U-F0.18: drawEffectObject 0x6776c (dispatcher de dibujo por tipo, SIN nombre dynsym) + getMiniDirectionOld 0x60d20
+
+### 20.1 Tabla de funciones (tamaños = dynsym; drawEffectObject sin nombre)
+
+| ELF | fn (dynsym) | bytes | rol 1:1 | callers (censo BL/BLX) |
+|---|---|---|---|---|
+| 0x6776c | drawEffectObject (SIN NOMBRE; nombre por convención del subsistema) | 0x198 | dispatcher de dibujo por tipo (20.2) | 2: 0x68e8a (drawFrontAllEffect), 0x68f02 (drawBackAllEffect) |
+| 0x60d20 | getMiniDirectionOld | 28 (0x1c) | LUT dirección→índice (20.3) | 4: 0x545ac, 0x5c85c, 0x67778 y 0x6779c (ambas dentro de drawEffectObject) |
+| 0x67158 | drawRedRushBeam | 56 | tipo 0x62 (§12) | 1: 0x67872 (drawEffectObject) |
+| 0x67190 | drawYellowFocusBeam | 208 (0xd0) | tipo 0x8a (§12) | 1: 0x6787a (drawEffectObject) |
+| 0x673dc | drawLaserEffect | 396 (0x18c) | tipo 0xb9 (§12) | 1: 0x67884 (drawEffectObject) |
+| 0x67568 | drawBossSkillLaser | 192 (0xc0) | tipo 0xba | 1: 0x6788c (drawEffectObject) |
+| 0x67628 | drawBossCanonBeam | 148 (0x94) | tipo 0xc5 | 1: 0x67894 (drawEffectObject) |
+| 0x676bc | drawBossMardukBeam | 176 (0xb0) | tipo 0xca | 1: 0x6789c (drawEffectObject) |
+
+CORRECCIÓN de mapeo respecto a hipótesis previas: el orden real del
+dispatch (por comparación descendente 0xb9/0xc5/0xca/0xba y 0x62/0x8a)
+asigna 0xba→drawBossSkillLaser, 0xc5→drawBossCanonBeam,
+0xca→drawBossMardukBeam.
+
+### 20.2 drawEffectObject(rec) 0x6776c — flujo insn-a-insn
+
+Literales (pool 0x678e4..0x678fc, ancla r6 = 0x79eb4 vía `ldr r6,[pc]`
++ `add r6,pc`): offsets −0x110→0x79da4, −0x12c→0x79d88, −0x10c→0x79da8,
+−0x108→0x79dac, −0xa4c→0x79468, −0xa48→0x7946c, −0x478→0x79a3c,
++0x1272c (ancla).
+
+1. r4 = rec; **r5 = rec[0] = TIPO** (u32).
+2. r0 = (s8)rec[5] → `bl getMiniDirectionOld` → r0 = dir.
+3. **Quirk de re-llamada**: r3 = (u8)rec[5]; si el byte es IMPAR
+   (`lsls r1,r3,#0x1f; bpl` no salta) → se recomputa: si (s8)rec[5]==7
+   → arg 0; si no → arg (u8)(rec[5]+1) re-casteado a s8 → `bl
+   getMiniDirectionOld` de nuevo (el primer resultado se descarta).
+   Si el byte es par, queda el primer dir.
+4. gen/frameRest: `blx __aeabi_idivmod(rec[0x24],
+   m_anEffectTotalFrameData[tipo])` (totalFrames leído de *(0x79d88),
+   array 205×u32 @0x7f360) → **gen = r0 (cociente), frameRest = r1
+   (resto)**; rec[0x24] guardado en [sp,0x10] (frame).
+5. **X = m_anEffectAnimationData[tipo*0x50 + dir*0x14 + frameRest]**
+   (palabras; *(0x79da4); por tipo 0x50 words = 4 bloques de dir
+   × 0x14 = 20 words; frameRest indexa el word dentro del bloque).
+6. **Entrada de acción** = m_anEffectActionSetData + tipo*480 B +
+   X*20 B (*(0x79da8); 480 B/tipo × 205 = 98400 B exacto; entrada de
+   20 B): `{+0x00 A, +0x04 B, +0x08 C, +0x0c D, +0x10 mode}`.
+   - [sp,0x1c] = B; r7 = D; r0 = C; r2 = mode; [sp,8] = 1.
+   - mode == 0 → [sp,0x18] = 0 (y [sp,8] queda 1).
+   - mode == 2 → [sp,8] = 0, [sp,0x18] = 7.
+   - otro → [sp,8] = 0, [sp,0x18] = 0.
+7. **Entrada de imagen** = m_anEffectImageSetData + tipo*288 B +
+   A*12 B (*(0x79dac); 288×205 = 59040 B exacto; entrada de 12 B):
+   `{+0x00 imgIdx, +0x04 dx, +0x08 dy}`. imgIdx → [sp,0x14].
+8. **Posición de pantalla**: rec[0x14] = rec[0xc] + dx − g_nCameraX;
+   rec[0x18] = rec[0x10] + dy − g_nCameraY (*(0x79468)/(*(0x7946c),
+   doble indirección slot→var).
+9. **img = m_cEffectImage[imgIdx]** (*(0x79a3c)); si 0 → return
+   (imagen no cargada).
+10. **Dispatch por tipo** (r5): 0x62 → drawRedRushBeam(img, dir);
+    0x8a → drawYellowFocusBeam(rec); 0xb9 → drawLaserEffect(img,
+    frame=rec[0x24]); 0xba → drawBossSkillLaser(rec); 0xc5 →
+    drawBossCanonBeam(rec); 0xca → drawBossMardukBeam(rec); todos
+    `b` al epílogo.
+11. **Default (cualquier otro tipo)**:
+    - `GRP_SetAlpha(0xff ^ (C*255/10))` — C = actionSet[+8]; la
+      división por 0xa vía `blx __aeabi_idiv` (0x6e9b8); el `eors
+      con 0xff` es identidad de 8 bits de `255 − x` (sin quirk real:
+      x + (255^x) = 255 siempre que 0 ≤ x ≤ 255).
+    - **Quirk de escala**: si D > 10 → `D = 10 − D` (queda NEGATIVO)
+      → `GRP_SetScale(D)`. HIPÓTESIS: escala negativa = espejo en
+      el renderer; verificar en GRP_SetScale/GRP_DrawImageEX.
+    - `GRP_SetFlipType(B)` (B = actionSet[+4]).
+    - `GRP_DrawImageEX(img, rec[0x14], rec[0x18], 0, [sp]=argA,
+      [sp+4]=argB)` — argA = [sp,0x18] (0/7 según mode), argB =
+      [sp,8] (0/1 según mode). Firma HIPÓTESIS: (img, x, y, ?,
+      ¿flip/α?, ¿modo?); 50 B, verificar en U-F0.19.
+
+### 20.3 getMiniDirectionOld(dir) 0x60d20 (28 B)
+
+`r3 = (u8)(dir − 2)`; si r3 <= 4 → `return (s8)LUT[r3]`; si no →
+`return 0`. LUT de 5 bytes @0x778f2 (.rodata) = `[0, 0, 1, 2, 2]`.
+Mapa: dir 2→0, 3→0, 4→1, 5→2, 6→2, cualquier otro→0. HIPÓTESIS:
+colapso de las direcciones del juego (2..6) a 3 índices de animación
+de efecto (0/1/2); el nombre dynsym ("mini direction OLD") sugiere
+que es la variante antigua del sistema de direcciones.
+
+### 20.4 Tabla de slots (verificada por ancla 0x79eb4)
+
+| Slot | Contenido | Uso en 0x6776c |
+|---|---|---|
+| 0x79d88 | *(→ m_anEffectTotalFrameData, 205×u32 @0x7f360) | totalFrames[tipo] para idivmod |
+| 0x79da4 | *(→ m_anEffectAnimationData) | X = [tipo*0x50w + dir*0x14w + frameRest] |
+| 0x79da8 | *(→ m_anEffectActionSetData, 480 B/tipo, entradas 20 B) | A/B/C/D/mode |
+| 0x79dac | *(→ m_anEffectImageSetData, 288 B/tipo, entradas 12 B) | imgIdx/dx/dy |
+| 0x79a3c | *(→ m_cEffectImage, array de texturas) | img = [imgIdx]; gate != 0 |
+| 0x79468 / 0x7946c | g_nCameraX / g_nCameraY | rec[0x14]/rec[0x18] pantalla |
+
+### 20.5 Estado del clúster tras U-F0.18
+
+drawEffectObject CIERRA el eslabón entre draw{Front,Back}AllEffect
+(§15) y las 6 funciones especiales de beam/laser (§12): el dispatcher
+queda trazado insn-a-insn con las tres tablas de animación cuantificadas
+(0x50w/0x14w/frameRest; 480 B/20 B; 288 B/12 B — los tres tamaños
+cierran exacto con 205 tipos). Pendiente del carril: GRP_DrawImageEX
+0x69736 y GRP_SetScale 0x69240 (firmas, para resolver las HIPÓTESIS de
+argA/argB y escala negativa), datos SCREEN_EFFECT_* (§19.5), y
+inicializadores .bss del bloque pantalla.

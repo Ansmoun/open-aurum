@@ -108,3 +108,12 @@ Verificación del rebase (números):
 - Siguiente: U-F0.18 (candidatos: drawEffectObject 0x6776c
   insn-a-insn; datos SCREEN_EFFECT_* y sus consumidores; re-verificación
   fina de §12 laser con SCRHEIGHT/CX/CY).
+- **U-F0.18**: drawEffectObject 0x6776c insn-a-insn (dispatcher de
+  dibujo por tipos; 3 tablas de animación cuantificadas y verificadas
+  por tamaño exacto ×205; dispatch 0x62/0x8a/0xb9/0xba/0xc5/0xca →
+  familia beam/laser de §12; default genérico con GRP_*); +
+  getMiniDirectionOld 0x60d20 (LUT [0,0,1,2,2]). — §20.
+- Siguiente: U-F0.19 (candidatos: GRP_DrawImageEX 0x69736 y GRP_SetScale
+  0x69240 para resolver HIPÓTESIS de §20; datos SCREEN_EFFECT_* y
+  consumidores §19.5; re-verificación fina §12 con SCRHEIGHT/CX/CY;
+  censo de FALTANTES "sin nombre" con lookup dynsym corregido).

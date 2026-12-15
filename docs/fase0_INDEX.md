@@ -250,3 +250,21 @@ EOF
   update resetea g_nCameraX/Y a 0 y anima α ±50; drawBack/Front =
   GRP_FillBox de pantalla completa (SCRWIDTH) con save/restore de
   color 16-bit. — §19.
+
+## Rev. 2026-12-15 (tarde 10, [C04]) — U-F0.18: drawEffectObject 0x6776c insn-a-insn
+
+- U-F0.18 (BRAVO): dispatcher de dibujo por tipo trazado insn-a-insn
+  (0x198 B, sin nombre dynsym; callers: drawFrontAllEffect 0x68e8a /
+  drawBackAllEffect 0x68f02). Cadena de 3 tablas cuantificada:
+  m_anEffectAnimationData[tipo*0x50w + dir*0x14w + frameRest] →
+  m_anEffectActionSetData[tipo*480B + X*20B] →
+  m_anEffectImageSetData[tipo*288B + A*12B] (los 3 tamaños cierran
+  exacto con 205 tipos). gen/frameRest vía __aeabi_idivmod con
+  m_anEffectTotalFrameData[tipo]. Dispatch: 0x62→drawRedRushBeam,
+  0x8a→drawYellowFocusBeam, 0xb9→drawLaserEffect, 0xba→
+  drawBossSkillLaser, 0xc5→drawBossCanonBeam, 0xca→drawBossMardukBeam
+  (CORRECCIÓN del mapeo previo de 0xba/0xc5/0xca); resto → default con
+  GRP_SetAlpha/SetScale/SetFlipType + GRP_DrawImageEX. Quirks:
+  re-llamada de getMiniDirectionOld si rec[5] impar (7→0), D>10 →
+  10−D (escala negativa, HIPÓTESIS espejo). getMiniDirectionOld
+  0x60d20 = LUT 5 B @0x778f2 [0,0,1,2,2] (dir−2, si no → 0). — §20.

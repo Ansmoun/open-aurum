@@ -228,13 +228,13 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67628 | 0x77628 | `drawBossCanonBeam` | ENTENDIDO | docs/contract_combate.md §1.10 (u152, sin port) |
 | 0x676bc | 0x776bc | `drawBossMardukBeam` | ENTENDIDO | docs/contract_combate.md §1.11 (u152, sin port) |
 | 0x67568 | 0x77568 | `drawBossSkillLaser` | ENTENDIDO | docs/contract_combate.md §1.9 (u152, sin port) |
-| 0x48c50 | 0x58c50 | `drawCriticalPrint` | FALTANTE | — |
-| 0x467c8 | 0x567c8 | `drawDamagePrint` | FALTANTE | — |
-| 0x4b5a8 | 0x5b5a8 | `drawGrenade` | FALTANTE | — |
+| 0x48c50 | 0x58c50 | `drawCriticalPrint` | ENTENDIDO | docs/contract_combate.md §5.2 (u156, sin port) |
+| 0x467c8 | 0x567c8 | `drawDamagePrint` | ENTENDIDO | docs/contract_combate.md §5.1 (u156, sin port) |
+| 0x4b5a8 | 0x5b5a8 | `drawGrenade` | ENTENDIDO | docs/contract_combate.md §5.3 (u156, sin port) |
 | 0x333f8 | 0x433f8 | `drawInGameMenuSkillTree` | ENTENDIDO | docs/contract_combate.md §4 (u155, sin port) |
 | 0x67260 | 0x77260 | `drawLaser` | ENTENDIDO | docs/contract_combate.md §1.7 (u152, sin port) |
 | 0x673dc | 0x773dc | `drawLaserEffect` | ENTENDIDO | docs/contract_combate.md §1.8 (u152, sin port) |
-| 0x4b620 | 0x5b620 | `drawMissile` | FALTANTE | — |
+| 0x4b620 | 0x5b620 | `drawMissile` | ENTENDIDO | docs/contract_combate.md §5.4 (u156, sin port) |
 | 0x67158 | 0x77158 | `drawRedRushBeam` | ENTENDIDO | docs/contract_combate.md §1.5 (u152, sin port) |
 | 0x32da4 | 0x42da4 | `drawSkillSimpleInfo` | ENTENDIDO | docs/contract_combate.md §3 (u154, sin port) |
 | 0x67190 | 0x77190 | `drawYellowFocusBeam` | ENTENDIDO | docs/contract_combate.md §1.6 (u152, sin port) |

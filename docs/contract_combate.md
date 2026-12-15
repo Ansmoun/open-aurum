@@ -27,7 +27,7 @@ regla `add rX, pc` → base = (addr+4) & ~1 (verificada en las 8 funciones).
 | 0x79468 | 0x131008 | CAMARA_X (int, .data) |
 | 0x7946c | 0x131004 | CAMARA_Y (int, .data) |
 | 0x79490 | (rodata) | tabla de tipos de beam (pares s8) — drawYellowFocusBeam |
-| 0x79a3c | (array) | CACHE de texturas de efecto (ptrs, índice = img id) |
+| 0x79a3c | 0x1303c4 | tabla de imágenes de efecto (m_cEffectImage; cache de texturas idx<<2; grenade usa idx 0x37+frame%3 — §5.3) |
 | 0x79a48 | rodata 0xc417d | tabla de liberación: filas 0x52 B (41 s16) por weapon-effect y filas de 8 words por tipo de efecto |
 | 0x79a58 | (int) | contador/flag de imágenes de efecto cargadas |
 | 0x79d90 | (lista) | lista de activos de EFECTO (32 ptrs) — §8 contract_paperdoll |
@@ -258,22 +258,22 @@ drawBladeSimpleInfo, bladeSimpleInfoKey, bladeSimpleInfoTouch.
 |---|---|---|
 | 0x79200 | 0x1ec18c | SCRHEIGHT (int) |
 | 0x79210 | 0x1ec188 | CX / ancho pantalla (int) |
-| 0x7923c | 0x10675c | tmpBuffer (char[]) |
+| 0x7922c | 0x10675c | tmpBuffer (char[]) |
 | 0x79550 | 0x11bc09 | bladeLevel (u8[?] por blade, idx directo) |
-| 0x79560 | 0x7d686 | BLADE_NAME (rodata, strings, stride 0x40 (<<6) y 0x39) |
+| 0x79568 | 0x7d686 | BLADE_NAME (rodata, strings, stride 0x40 (<<6) y 0x39) |
 | 0x7958c | 0x7d808 | selectBlade (u8) |
 | 0x79590 | (bss) | bladePoints (u8 por blade, ACCESO stride 4 — quirk §2.3) |
 | 0x795c4 | 0x106f0c | tabla quickslots (bss, filas 0xa: u8 tipo + s16 id — §2.1) |
 | 0x796f0 | 0x10ea3e | inGameMenuSelectIdx (u8) |
 | 0x796fc | 0x10ea3d | inGameMenuSelectIdx2 (u8) |
-| 0x797ac | 0x100418 | BLADE_SUMMON_DATA (ptr; record por blade: stride 0xa, u16 step @+2, u16 skill @+8) |
-| 0x797bc | 0xe339e | SKILL_DATA (rodata; s16 @+0x1a leído directo — quirk §2.2) |
-| 0x79980 | 0x106978 | game_locale (u8) |
-| 0x799dc | 0x11c5e0 | skillIconImg (array de imágenes, idx<<2) |
-| 0x799e0 | 0x102210 | CHAR_NAME (rodata, stride 0x39) |
-| 0x799e4 | 0x7d2b4 | BLADE_SKILL_NAME (rodata, stride 0x40 (<<6)) |
-| 0x799e8 | 0x7d134 | BLADE_SKILL_EXP (rodata, stride 0x40 (<<6)) |
-| 0x79a94 | 0x11c670 | gamePlayingImg (struct; +0x8c y +0xc0 imágenes) |
+| 0x795bc | 0x100418 | BLADE_SUMMON_DATA (ptr; record por blade: stride 0xa, u16 step @+2, u16 skill @+8) |
+| 0x795cc | 0xe339e | SKILL_DATA (rodata; s16 @+0x1a leído directo — quirk §2.2) |
+| 0x793e8 | 0x106978 | game_locale (u8) |
+| 0x797dc | 0x11c5e0 | skillIconImg (array de imágenes, idx<<2) |
+| 0x797e0 | 0x102210 | CHAR_NAME (rodata, stride 0x39) |
+| 0x797e4 | 0x7d2b4 | BLADE_SKILL_NAME (rodata, stride 0x40 (<<6)) |
+| 0x797e8 | 0x7d134 | BLADE_SKILL_EXP (rodata, stride 0x40 (<<6)) |
+| 0x792d4 | 0x11c670 | gamePlayingImg (struct; +0x8c, +0x18, +0xc0, +0xcc, +0xe8 imágenes) |
 
 Primitivos usados: GL_SetFontType, GRP_DrawImage 0x6964a,
 GRP_DrawSubImage 0x69618, GRP_SetColor 0x69228, drawSimpleText,
@@ -302,14 +302,14 @@ Callers: gameMenuPaint @0x422b2, drawInGameMenuSkillTree @0x336fc.
 
 1. `idx = *(u8*)0x10ea3e` (inGameMenuSelectIdx); `CX = *(int*)0x1ec188`
    (via 0x79210); `GL_SetFontType(1)`.
-2. Record blade: `sum = *(0x797ac) + idx*0xa`; `step = *(u16*)(sum+2)`.
-3. Fondo: `GRP_DrawImage(*(gamePlayingImg(0x79a94)+0x8c), 0xc, 0x30, ...)`.
-4. Icono skill: `id = *(s16*)(*(0x797bc) + 0x1a)` — QUIRK: la id se lee
+2. Record blade: `sum = *(0x795bc) + idx*0xa`; `step = *(u16*)(sum+2)`.
+3. Fondo: `GRP_DrawImage(*(gamePlayingImg(0x792d4)+0x8c), 0xc, 0x30, ...)`.
+4. Icono skill: `id = *(s16*)(*(0x795cc) + 0x1a)` — QUIRK: la id se lee
    de SKILL_DATA+0x1a fija (no depende de idx en este acceso); icono =
    `skillIconImg[id]` (idx<<2); `GRP_DrawSubImage(icon, 0xf, 0x33,
    0x12, 0x12, ...)`.
 5. Fila y=0x36 (título): `getLocalizedString(BLADE_NAME + idx*0x40)`
-   (BLADE_NAME via 0x79560, idx<<6); sprintf en tmpBuffer:
+   (BLADE_NAME via 0x79568, idx<<6); sprintf en tmpBuffer:
    locale==2 → fmt "%s\n(STEP %d)" @0x75f3c; resto → "%s (STEP %d)"
    @0x75f49; args (nombre, bladeLevel[idx] via 0x79550/0x11bc09).
    drawSimpleText(tmpBuffer, x=CX+0xf, 0x36, 0xb4?, sp: 3, 0, 0xffffff).
@@ -404,18 +404,18 @@ ELF 0x32da4..0x333f8 (0x654 B). Caller: drawInGameMenuSkillTree @0x33c2a
 
 | slot ELF | *slot | papel |
 |---|---|---|
-| 0x797bc | 0xe339e | SKILL_DATA (rodata): record por skillIdx, stride 0x1a. Campos s16: +0 tipo (0 = ACTIVA, !=0 = PASIVA), +2 (usado *0x12), +0x10 req?, +0x12 s16, +0x14 s16, +0x16 s16 |
+| 0x795cc | 0xe339e | SKILL_DATA (rodata): record por skillIdx, stride 0x1a. Campos s16: +0 tipo (0 = ACTIVA, !=0 = PASIVA), +2 (usado *0x12), +0x10 req?, +0x12 s16, +0x14 s16, +0x16 s16 |
 | 0x797ec | 0x11c31d | addSkillLevel (u8 por skillIdx) |
 | 0x797f0 | 0xdd19e | ACTIVE_SKILL_DETAIL_DATA (rodata): record por detailIdx (r7), stride 0xe. s16: +0, +2 coste MP/nivel, +4 extra, +6, +8, +0xa, +0xc |
 | 0x797f4 | 0xdfbba | SKILL_FRONT_EXPLANATION (rodata strings, offset skillIdx*0x6b) |
 | 0x797f8 | 0xdd0ee | PASSIVE_SKILL_DETAIL_DATA (rodata): record por detailIdx, stride 5. u8: +0 id, +1, +2, +3, +4 |
 | 0x79790 | 0xe24b0 | SKILL_KOREAN_NAME (rodata strings, offset skillIdx*0x27) |
-| 0x7923c | 0x10675c | tmpBuffer |
-| 0x79980 | 0x106978 | game_locale (u8) |
-| 0x79a94 | 0x11c670 | gamePlayingImg (+0x8c fondo) |
-| 0x799dc | 0x11c5e0 | skillIconImg (icono = slot[s16 id<<2]) |
+| 0x7922c | 0x10675c | tmpBuffer |
+| 0x793e8 | 0x106978 | game_locale (u8) |
+| 0x792d4 | 0x11c670 | gamePlayingImg (+0x8c fondo) |
+| 0x797dc | 0x11c5e0 | skillIconImg (icono = slot[s16 id<<2]) |
 | 0x79318 | 0x11181c | unitIndex (ptr; +0x90 s16 leído) |
-| 0x7980c | 0x11c37f | mySkillLevel (u8 por skillIdx) |
+| 0x795ec | 0x11c37f | mySkillLevel (u8 por skillIdx) |
 
 Primitivos: drawButtonInfoWindow2 0x29cf0, getActiveSkillDetailDataIndex
 0x569b8, getPassiveSkillDetailDataIndex 0x569e0, GRP_DrawImage 0x6964a,
@@ -510,21 +510,21 @@ Anchor 0x79eb4 (`add r5,pc` @0x33404, base 0x33400 + 0x46ab0).
 | 0x79200 | 0x1ec18c | SCRHEIGHT (int) |
 | 0x79210 | 0x1ec188 | CX (int) |
 | 0x79214 | 0x1ec184 | CY (int) |
-| 0x79664 | (ptr) | simpleInfoStatus (int) |
+| 0x79704 | (ptr) | simpleInfoStatus (int) |
 | 0x79674 | 0x10e9d3 | select_active_skill_select (u8): 0=lista blades, 1/2= árbol activas/pasivas |
 | 0x79678 | (u8) | tmpSkillId |
 | 0x797fc | (ptr) | PASSIVE_SKILL_TREE_DATA (bss/runtime) |
 | 0x79800 | (ptr) | ACTIVE_SKILL_TREE_DATA (bss/runtime) |
 | 0x79804 | (ptr) | length (int, ancho del tooltip) |
-| 0x798c4 | (u8) | heroID |
+| 0x794a4 | (u8) | heroID |
 
 Reutilizados de §2/§3: inGameMenuSelectIdx 0x796f0/0x10ea3e,
-inGameMenuSelectIdx2 0x796fc/0x10ea3d, SKILL_DATA 0x797bc/0xe339e,
-SKILL_KOREAN_NAME 0x79790/0xe24b0 (stride 0x27), skillIconImg 0x799dc,
-gamePlayingImg 0x79a94 (+0x8c, +0x18, +0xcc, +0xe8), mySkillLevel
-0x7980c, addSkillLevel 0x797ec, unitIndex 0x79318 (+0x90 s16, +0xc4
-int = skill points), tmpBuffer 0x7923c, bladeLevel 0x79550, BLADE_NAME
-0x79560, selectBlade 0x7958c, game_locale 0x79980.
+inGameMenuSelectIdx2 0x796fc/0x10ea3d, SKILL_DATA 0x795cc/0xe339e,
+SKILL_KOREAN_NAME 0x79790/0xe24b0 (stride 0x27), skillIconImg 0x797dc,
+gamePlayingImg 0x792d4 (+0x8c, +0x18, +0xcc, +0xe8), mySkillLevel
+0x795ec, addSkillLevel 0x797ec, unitIndex 0x79318 (+0x90 s16, +0xc4
+int = skill points), tmpBuffer 0x7922c, bladeLevel 0x79550, BLADE_NAME
+0x79568, selectBlade 0x7958c, game_locale 0x793e8.
 
 Primitivos: memset, drawGameUIBox, drawGameUIWidthBox,
 drawGameUIActiveBox, drawCancelButton, GRP_FillBox, GRP_SetColor,
@@ -660,7 +660,166 @@ getImageStringLength, strcpy, sprintf 0x1ad34, getBladeDataValue 0x58096
 - Icono de la lista de blades usa SKILL_DATA[0x1a] fijo (igual que
   §2.2 paso 4) — mismo patrón que apoya la HIPÓTESIS de §3.1-4.
 
-## 5. PENDIENTES
+## 5. Clúster HUD de combate: daño, crítico, grenade, missile — u156 (CERRADO 1:1, sin port)
+
+Funciones sin args, llamadas desde gamePlayingPaint (0x462/0x466/0x46a/
++0x46e). Anchor 0x79eb4 verificado en las 4 (add rX,pc con literales
+positivos y negativos — ojo: el offset NEGATIVO es 0x100000000-lit, no
+lit&0xffff; u156 corrigió varias filas de §2/§3/§4 por esto).
+
+### 5.0 Globals
+
+| slot ELF | *slot | papel |
+|---|---|---|
+| 0x79eb0 | 0x11009c | damagePrint (array de records 0xc, 0xf0/0xc = 20 entradas) |
+| 0x79970 | 0x110024 | criticalPrint (array de records 0xc, 0x78/0xc = 10 entradas) |
+| 0x7941c | 0x116508 | fieldMap (struct; +0x519e s16 scroll X, +0x51a0 s16 scroll Y) |
+| 0x79eac | 0x10feec | grenadeSlot (2 records de 0x24) |
+| 0x79250 | 0x1ea100 | g_nGameCounter (int) |
+| 0x79a3c | 0x1303c4 | m_cEffectImage (tabla de imágenes; ver §1.0) |
+| 0x79968 | 0x11c62c | combatEffectImg (tabla; +0x10, +0x14, +0x38 imgs) |
+| 0x792d4 | 0x11c670 | gamePlayingImg |
+| 0x79420 | 0x116508 | fieldMap (alias del slot 0x7941c) |
+| 0x79a34 | 0x1106d0 | missileData (10 records de 0x14) |
+| 0x79358 | 0x1119fc | directPoint (celdas; +0xa4 + idx*0x1e0, s16 @+2) |
+| 0x793dc | 0x11c670 | gamePlayingImg (alias, drawMissile) |
+
+Corrección: missileData slot = 0x4b62a + 0x2e40a = 0x79A34 → 0x1106d0.
+directPoint (drawMissile): lit 0x2dd0e, add r3,pc @0x4b646 → base
+0x4b64a → slot 0x79358 → 0x1119fc.
+
+Primitivos nuevos: drawImageNumber 0x6084c, GRP_SetAlphaTable 0x69240,
+setShake, createParticleObject, __aeabi_idivmod 0x6ea94,
+__gnu_thumb1_case_uhi 0x6e9a4.
+
+### 5.1 drawDamagePrint() — ELF 0x467c8 / G 0x567c8
+
+ASM 0x467c8..0x46b60. Anchor 0x79eb4 (add r1,pc @0x467d0, base
+0x467d4 + 0x336e0). Bucle de 20 records de 0xc sobre damagePrint
+(0x11009c): fin en r7 == damagePrint+0xf0 (0x46b42..0x46b4c).
+
+Record: +0 u8 tipo (<0 = fin/skip), +2 s16 x, +4 s16 y, +6 u8 subtipo,
++8 u32 valor/param.
+
+Común: `x = (s16)rec[2] - *(s16*)(fieldMap+0x519e)`;
+`y = (s16)rec[4] - *(s16*)(fieldMap+0x51a0)` (0x467ec..0x46806).
+
+Switch tipo (0..0xf, tabla uhi @0x46812, targets = 0x46812 + 2*off,
+verificado word a word):
+
+| tipo | target | efecto |
+|---|---|---|
+| 0 | 0x468EE | alpha table por rec[6] (5/0xf/0xa/8/0/5 para 8/7/6/5/otros/4, bl 0x69240 @0x46914); si rec[6]<=2: rec[4]-=6 y SetAlpha((rec[6]+1)*0x28) (0x69230); si rec[6]==3..4: SetAlpha(0xc8); luego draw común |
+| 1 | 0x46832 | SetColor(0xff0000) → draw común |
+| 2 | 0x46958 | icono: img = *(gamePlayingImg?? — no: *(combatEffectImg?? ver abajo)) ... |
+| 3 | 0x46B42 | SKIP (sin draw) |
+| 4 | 0x46994 | como 2 con args sp distintos |
+| 5 | 0x46838 | SetColor(0xff00) → draw común |
+| 6 | 0x4685E | SetColor(0xff) → draw común |
+| 7 | 0x469D2 | GRP_DrawImage(x, y, ?, 0, sp0 = *(combatEffectImg+0x14)) |
+| 8 | 0x46A08 | efecto crítico: switch rec[6] (7→idx1, 6→idx2, 5→idx3, 4→idx4, <=3→alpha 0x32*rec[6] idx5, >3→alpha 0xc8 idx5); img = *(combatEffectImg_base + idx*4) con base = *(0x79968) (via anchor-0x54c, lit 0xfffffab4 @0x46a90); GRP_DrawImageEX(img, x, y, 7, sp: 4, 1) @0x46a62 |
+| 9 | 0x46A94 | cruz 4 DrawSubImage alrededor: ox = 2*(0xa - rec[6]); (x-ox,y,0xc,0xc), (x-ox,y+ox,0xc,0xc), (x+ox,y-ox,0xd,0xc), (x+ox,y+ox,0xa,0xc); img = *(*(0x79968)+0x38); skips si rec[6]<=4 && rec[6]&1 |
+| 10 | 0x46862 | SetColor(lit@0x46a7c = 0x499aff) → draw común |
+| 11 | 0x46866 | SetColor(lit@0x46a80 = 0xf03845) → draw común |
+| 12 | 0x4687C | draw número + bloque extra común (ver abajo) |
+| 13 | 0x4687E | ídem (cae al mismo bloque 0x46880) |
+| 14 | 0x4686A | SetColor(0x499aff) + bloque extra |
+| 15 | 0x46894 | SetColor(0xf03845) + variante propia 0x46896..0x468b8 |
+
+Draw común (0x4683c..0x46858): `drawImageNumber(*(u32*)(rec+8), x, y, 4,
+sp: 4, 0, 3, 0)` (bl 0x6084c).
+
+Bloque extra de casos 12/13/14 (0x468bc..0x468e0): tras el número,
+`r0 = x - 0x1e`; `GRP_DrawSubImageEX(x-0x1e, y, 0xb, 0x8b, sp0 =
+*(gamePlayingImg), sp4 = 4, ...)` (bl 0x69668) — recorte fijo de la
+imagen de juego (nombre del tipo de daño).
+
+Casos 2/4 (0x46958..0x469ce): `base = *(gamePlayingImg slot?? — ldr
+[sp+0x20]+lit 0xfffff420 → 0x792d4 gamePlayingImg)`; alpha
+0x32*rec[6]+0x37 si rec[6]<=2 (0x69230); `img = *(base+0x10)`;
+`GRP_DrawSubImage(x, y, 0x2f, 0x15, img, 0, 0, 0, 0)` vía 0x46b3e
+(bl 0x69618). Caso 7 usa `img = *(base+0x14)` y GRP_DrawImage
+(bl 0x6964a @0x46a02).
+
+QUIRK: los casos 2/4/7 leen gamePlayingImg (0x792d4), NO
+combatEffectImg — el "icono" viene de la imagen de juego en +0x10/0x14.
+
+### 5.2 drawCriticalPrint() — ELF 0x48c50 / G 0x58c50
+
+ASM 0x48c50..0x48d24. Anchor 0x79eb4 (add r4,pc @0x48c56, base 0x48c5a
++ 0x30d16). Bucle de 10 records de 0xc sobre criticalPrint (0x110024),
+fin en +0x78 (0x48d16..0x48d1c).
+
+Record: +0 u8 tipo (>=0 dibuja), +2 s16 x, +4 s16 y, +6 u8 subtipo,
++8 u32 valor.
+
+1. `x = (s16)rec[2] - *(s16*)(fieldMap+0x519e)`; `y = (s16)rec[4] -
+   *(s16*)(fieldMap+0x51a0)` (via 0x7941c/0x116508).
+2. Si `tipo == 0` y `rec[6] == 9`: `setShake(7, 5)`;
+   `createParticleObject(x, y, 1, 0, sp0=0)` (0x48c8c..0x48ca4).
+3. `scale = 0xa - rec[6]`; `GRP_SetScale(scale)`; si scale > 6 →
+   `GRP_SetAlpha(0x96)`.
+4. `x2 = x - 0x2d` (0x48cc8..0x48ccc); `img = *(combatEffectImg(0x79968))`
+   (lit 0x30c90 @0x48d34, add @0x48cd4 → base 0x48cd8);
+   `icon = *(img + scale*2)` — QUIRK: índice scale*2 sobre el array
+   (0x48cda..0x48cdc);
+   `GRP_DrawImageEX(icon, x2, y, 4, sp: 0, 0)` (bl 0x69736).
+5. `GRP_SetScale(5)`; si scale > 6 → SetAlpha(0x96);
+   `drawImageNumber(*(u32*)(rec+8), x2, y, 4, sp: 3, 0, 0, 0)`
+   (r3=3 var_8h; 0x48cf8..0x48d14).
+
+### 5.3 drawGrenade() — ELF 0x4b5a8 / G 0x5b5a8
+
+ASM 0x4b5a8..0x4b620. Anchor 0x79eb4 (add r5,pc @0x4b5ae, base 0x4b5b2
++ 0x2e3fa).
+
+Bucle: 2 records de 0x24 en grenadeSlot (0x10feec): r7 = 0, 0x24; fin
+0x48 (0x4b600..0x4b606).
+
+Por record: si `rec[0] != 0` y `(s8)rec[1] > 2`:
+1. `frame = *(int*)g_nGameCounter(0x1ea100 via 0x79250) % 3`
+   (__aeabi_idivmod 0x6ea94 @0x4b5d2; resto en r1).
+2. `img = *(m_cEffectImage(0x1303c4 via 0x79a3c) + (frame+0x37)*4)`
+   (0x4b5d6..0x4b5da).
+3. `x = (s16)rec[+6] - *(s16*)(fieldMap(0x116508 via 0x79420)+0x519e)`;
+   `y = (s16)rec[+8] - *(s16*)(fieldMap+0x51a0)`.
+4. `GRP_DrawImage(img, x, y, 4, sp0: 1)` (0x4b5f4..0x4b602).
+
+### 5.4 drawMissile() — ELF 0x4b620 / G 0x5b620
+
+ASM 0x4b620..0x4b6e4. Anchor 0x79eb4 (add r4,pc @0x4b626, base 0x4b62a
++ 0x2e40a).
+
+`GRP_SetColor(0xff0000)` al inicio (0xff<<16, 0x4b62c..0x4b632).
+
+Bucle: 10 records de 0x14 en missileData (0x1106d0 via 0x79a34): r5 =
+0..0x12c step 0x14 (0x4b6c8..0x4b6d6).
+
+Por record (r1 = missileData + r5):
+1. `id = (s16)rec[0]`; si `id + 0x64 == 0` (id == -0x64 = libre) →
+   skip (0x4b63c..0x4b642).
+2. `celda = directPoint(0x1119fc via 0x79358) + ((s16)rec[0xa]*16 -
+   (s16)rec[0xa])*32 + 0xa4` — o sea
+   `directPoint + (rec[0xa]<<4 - rec[0xa])<<5 + 0xa4`
+   (0x4b644..0x4b662: r2 = rec[0xa]<<4; r2 -= rec[0xa]; r2 <<= 5;
+   r3 += r2; r3 += 0xa4); `r6 = (s16)celda[+2]`.
+3. Si `r6 == 0` (0x4b666): `x = (s16)rec[+2] - *(s16*)(fieldMap+0x519e)`;
+   `y = (s16)rec[+4] - *(s16*)(fieldMap+0x51a0) - 0x12`;
+   `img = *(gamePlayingImg(0x11c670 via 0x792d4?? add @0x4b668 base
+   0x4b66c + 0x2dc70 = 0x793DC) + 0xe8)`; — corrección: slot missile
+   gamePlayingImg = 0x4b66c + 0x2dc70 = 0x793DC → 0x11c670;
+   `GRP_DrawSubImage(img, x, y, 0x10, 0x10, sp: ...)` con
+   sp[8]=r6=0, sp[0xc]=1, sp[0x10]=0, r3 = 0x10?? (0x4b66a..0x4b698).
+4. Si `r6 != 0` (0x4b66a rama else 0x4b69c..0x4b698): igual pero
+   x = (s16)rec[+2] - scrollX (sin rec[+2]?? usa rec[2] s16: ldrsh
+   r6,[r1,#2]), y ídem, sp[8]=0, sp[0xc]=1, sp[0x10]=1, r2 = 0x10.
+5. Tras el draw: y -= 0x12 aplicado en ambas ramas (r1 -= 0x12).
+
+QUIRK: la celda de directPoint se indexa con rec[0xa] (tile objetivo)
+y el tipo de proyectil viene de celda[+2] (r6): 0 → variante de imagen
+recortada de gamePlayingImg+0xe8, !=0 → otra; ambas DrawSubImage 0x10x0x10.
+
+## 6. PENDIENTES
 
 1. fmt de loadEffectImage @0x773EA: confirmar dirección exacta y
    contenido (la base `add r6,pc` da 0x773EA impar para string: leer

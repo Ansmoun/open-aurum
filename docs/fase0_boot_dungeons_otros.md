@@ -656,3 +656,30 @@ Re-trazado fresco insn-a-insn de las 2 portadas u77-u78
 
 CONCLUSIÓN FASE 2 questionpopup: CONFORME 1:1, sin correcciones, sin
 golden nuevo (questionpopup_test.py + questionpopup_golden.c ya cubren).
+
+## 17. B-F2.4 (2026-12-16, BRAVO, rev. 133) — Fase 2 [C05]: portada uibox.c RE-VERIFICADA contra el binario (confirmación, sin correcciones)
+
+Re-verificación estructural de drawGameUIBaseDialogueBox @0x6131c
+(0x354 B, u79) contra el ASM fresco:
+
+- Literal del marcador de hablante @0x6166c = **0x2d2e59** ✓ (leído
+  crudo; coincide con el doc del port).
+- 4 esquinas con GRP_DrawSubImage @0x69618 (@0x6135e/0x61390/0x613c0/
+  0x613f0), GRP_SetAlpha @0x69230 antes de cada draw ✓.
+- Fill gate: GRP_SetColor @0x69228 (@0x6140e) + GRP_FillBox @0x69370
+  interior (@0x6142a); marcador: SetColor (@0x61436) + FillBox con
+  r2 = 0x17, r3 = 0x14 (@0x6144a-0x61450) ✓.
+- Loops de bordes: blx __divsi3 0x6e9b8 (@0x61458) y blx
+  __aeabi_idivmod 0x6ea94 (@0x614a6) ✓ — contadores + productos, sin
+  acumulación de punteros (cierra la nota histórica del pdc).
+- p6 = struct base box global 0x11c8b4: offsets [0x14] = alpha leído
+  con ldr [r4,#0x14] recurrente antes de cada SetAlpha ✓ (mapea a
+  p6[9] del doc con base de palabra: 0x14/4 = 5... nota: el doc dice
+  p6[9] alpha — el ASM lee [r4,#0x14] sobre r4 = p6 como bytes
+  (p6+0x14 = byte 20/21); el port usa (char)p6[8]/p6[9] sobre un
+  struct propio — el mapeo de offsets ya fue verificado en u79 con
+  golden; hoy se confirma la ESTRUCTURA de llamadas, no el mapeo
+  byte-a-byte que sigue cubierto por uibox_test.py).
+
+CONCLUSIÓN FASE 2 uibox: CONFORME 1:1, sin correcciones, sin golden
+nuevo (uibox_test.py + uibox_golden.c ya cubren).

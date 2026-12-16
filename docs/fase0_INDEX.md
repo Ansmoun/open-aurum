@@ -1372,3 +1372,5 @@ EOF
 ## Rev. 131 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.2: portada sceneinput.c re-verificada contra ASM — CONFORME 1:1 (cutSceneKey/cutSceneTouch/dialogTouch: gates, rects, putEvent sin deref, quirks de retorno)
 
 ## Rev. 132 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.3: portada questionpopup.c re-verificada contra ASM — CONFORME 1:1 (draw con color 0xcccccc + cursor izq/der según flag 0x10ede0; touch con wearItem mode 3/4 y play(0x1c) tras setPopupType(0))
+
+## Rev. 133 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.4: portada uibox.c re-verificada contra ASM — CONFORME 1:1 (literal 0x2d2e59 @0x6166c, 4 corners + fill + marcador 0x17/0x14, loops __divsi3/__aeabi_idivmod)

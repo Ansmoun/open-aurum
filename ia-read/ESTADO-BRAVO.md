@@ -705,3 +705,12 @@ leftRightQuestionPopupTouch 0x2af78 (rects izq/der → wearItem(id,
 sort, 3|4) con getSortIndex, icono → setPopupType(0) + play(0x1c),
 orden ASM respetado). CONFORME 1:1, sin correcciones. docs:
 fase0_boot_dungeons_otros.md §16, fase0_INDEX.md rev. 132.
+
+## B-F2.4 (rev. 133, 2026-12-16, Fase 2 [C05]) — HECHA
+Portada uibox.c (u79, drawGameUIBaseDialogueBox 0x6131c) re-verificada
+contra el binario: literal 0x2d2e59 @0x6166c, 4 esquinas GRP_DrawSubImage
+@0x69618 con SetAlpha previo, fill gate SetColor+FillBox interior,
+marcador de hablante FillBox 0x17/0x14, loops de bordes con blx
+__divsi3 @0x61458 y __aeabi_idivmod @0x614a6. CONFORME 1:1, sin
+correcciones. docs: fase0_boot_dungeons_otros.md §17, fase0_INDEX.md
+rev. 133.

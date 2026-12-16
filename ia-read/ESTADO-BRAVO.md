@@ -1304,3 +1304,11 @@ lecturas PT_LOAD):
 - Verificación periódica: suite 175/175, make all 0 warnings, rayapp ok.
 - COORD notificado (6Xw0swQw25wI): 7 commits listos para merge #8 +
   3er aviso wiring hooks screen_S/init_particle/get_weapon_index.
+
+## u-BM5.21 (reloj ~120min) — A-V20: A-V18 CERRADA por ALFA; prosa relwt_cross corregida
+- A-V20 (KzgwmOiOO1fR): fix a44474d CONFORME 3 niveles; ALFA ejecutó la
+  suite (23/23) y verificó relwt_cross a mano contra el binario:
+  marks={-1,11..17} → CONSERVA 10, destruye 11..17, fm=0. §36.109.
+- Corregida mi prosa en test W6 y doc §38.4 (decía "destruye 17,
+  conserva 10..16" — INVERTIDO; el resultado computado del golden era
+  correcto en ambos lados, solo la descripción estaba mal).

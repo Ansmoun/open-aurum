@@ -6832,5 +6832,6 @@ Trazado insn-a-insn verificado esta unidad (tools/fase0_dis2.py
   activo-mismo-tipo sin fm=0, relwt sharing, freew) → 21/21 OK.
   **A-V18 (rev.2)**: relwt corregido a producto cruzado + caso nuevo
   `relwt_cross` NO alineado (ids 3={10..17}, rec tipo 4 ids={17,99,...}:
-  destruye 17, conserva 10..16 — el mismo-índice no distinguía) →
+  marks[0] = -1 protege el 10 — CONSERVA 10, destruye 11..17; el
+  mismo-índice no distinguía; verificado a mano por ALFA, A-V20) →
   **22/22 OK**. Suite completa 175/175, make all + rayapp 0 warnings.

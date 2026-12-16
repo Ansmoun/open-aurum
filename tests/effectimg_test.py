@@ -583,8 +583,9 @@ def main():
 
     # W6 (A-V18): relwt PRODUCTO CRUZADO no alineado — contraejemplo de
     # ALFA: ids 3={10..17}, rec tipo 4 ids={17,99,...}: el binario marca
-    # marks[0] (17 == 17 via b=7) -> destruye 17 y conserva 10..16; el
-    # mismo-indice no marcaria nada
+    # marks[0] (ids4[0]=17 == ids3[7]=17 via b=7) -> la posicion 0
+    # (valor 10) queda protegida: CONSERVA 10 y destruye 11..17; el
+    # mismo-indice no marcaria nada (A-V20: verificado a mano por ALFA)
     ok &= run_case('relwt_cross', [
         'init',
         'ids 3 10 11 12 13 14 15 16 17',

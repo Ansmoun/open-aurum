@@ -4248,3 +4248,14 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u319 (min ~172-175 de jornada): checkHaveEvent @0x24640 (0x18 B)
   confirmado 1:1 insn a insn: sbcs carry = (head != tail); port
   event_have ya exacto. Sin cambio, sin golden. Tiempo real: ~3 min.
+- u320 (min ~175-190 de jornada): re-trazado mainMenuKey @0x2a324 +
+  mainMenuTouch @0x2a3d0 insn a insn. Key EXACTO (tabla destinos ELF
+  0x77788 = {8,9,10,11,12}, wrap cursor, gates bKey/keyCode). Touch:
+  4 cajas exactas; CORRECCION: zona back (SCRWIDTH-0x24, 4, 0x1f,
+  0x1f) -> setGameStatus(6) + cursor 0 OMITIDA en el port — portada
+  (m->pending=6, m->cursor=0); zona gotoFaceBook sigue sin efecto
+  (documentado). closePointToRect inclusive verificada. struct
+  MainMenu movido a mainmenu.h (patron QuestMenu, sin cambio de
+  layout). Golden nuevo tests/mmenu_golden.c + mmenu_test.py 20
+  checks VERDE (incl. sfx). make all 0 warnings. Suite 20 (lanzada
+  antes del edit) SUITE-DONE sin FALLOs. Tiempo real: ~15 min.

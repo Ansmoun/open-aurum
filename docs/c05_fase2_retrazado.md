@@ -1417,3 +1417,37 @@ Re-trazado insn a insn con correcciones REALES al port (el binario manda):
   (u32)head-tail >= 1 = (head != tail). El port ya lo modela como
   `ev->head != ev->tail` (event.c event_have) — EXACTO 1:1. Offsets
   head/tail consistentes con count @ev+0x5368 (§42).
+
+## §44 u320 — mainMenuKey @0x2a324 (0xac B) + mainMenuTouch @0x2a3d0
+## (0xdc B, ELF; Ghidra 0x3a324/0x3a3d0): re-trazado insn a insn; zona
+## back del touch PORTADA al port + golden
+- **mainMenuKey** (GOT base r4 = 0x2a32e + 0x4fb86 = 0x79eb4): gate
+  (u8)bKey (0x1066f8, GOT 0x79254) == 0 → return; key = (int)keyCode
+  (0x1066f4, GOT 0x79258). Teclas: -1/0x32 arriba (cursor = c==0 ? 3 :
+  c-1), -2/0x38 abajo (c==3 ? 0 : c+1), -0x10/0x30 → estado 6, -5/0x35
+  confirmar = play(0x1b, 0) 0x58a20 + setGameStatusGameMenu 0x29eac
+  ((s8)tabla[cursor] con cursor <= 4, si no 0); tabla @ELF 0x77788
+  (Ghidra 0x87788) = {8,9,10,11,12} ✓ port EXACTO (cursor @0x10edf1,
+  GOT 0x7925c). El wiring del port (rayapp pasa key solo si != 0)
+  cubre el gate keyCode; bKey es el flag del evento de teclado del
+  motor — equivalente por construccion del dispatcher.
+- **mainMenuTouch** (GOT base r5 = 0x2a3de + 0x4fad2 = 0x79eb4):
+  getTouchEvent 0x22e24 + gate readyTouchPress 0x22d60 != 0 → exit
+  (solo release ✓ port). 4 cajas closePointToRect 0x22fac(tx, ty,
+  SCRWIDTH-0xe2, CY-0x5b+i*0x32, 200, 0x20) → play(0x1b), cursor = i,
+  setGameStatus((s8)tabla[i]) con tabla @ELF 0x7778d ✓ port EXACTO.
+- **CORRECCION (u320)**: el port OMITIA la zona back del binario
+  @0x2a448: closePointToRect(tx, ty, SCRWIDTH-0x24, 4, 0x1f, 0x1f) →
+  setGameStatusGameMenu(6) @0x2a460 + cursor = [sp+0xc] = 0 (el slot
+  guarda el ultimo resultado del loop de cajas = 0, determinista).
+  Portada a mainmenu_touch (m->pending = 6, m->cursor = 0). La zona
+  gotoFaceBook (0, SCRHEIGHT-0x3c, 0x3c, 0x3c) → bl gotoFaceBook
+  0x1cf7c sigue sin efecto (JNI), documentado en mainmenu.h.
+  closePointToRect verificada inclusive (cmp/bgt + adcs tail
+  @0x22fac-f0) ✓.
+- mainmenu.h: struct MainMenu movido al header (patron QuestMenu) para
+  el golden; sin cambio de layout ni de API.
+- **Golden nuevo**: tests/mmenu_golden.c + mmenu_test.py (espejo
+  Python independiente de key y touch; 10 teclas x estados + 10
+  puntos: 4 cajas, miss, back-zone, facebook-zone, esquinas) — 20
+  checks VERDE (incluye conteo de sfx play(0x1b) en confirmar).

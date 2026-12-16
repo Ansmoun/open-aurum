@@ -42,6 +42,16 @@
 #include "uitext.h"
 
 typedef struct Audio Audio;
+
+struct MainMenu {
+    unsigned char cursor;        /* 0x10edf0 (GOT 0x8925c) */
+    int pending;                 /* setGameStatusGameMenu pendiente */
+
+    uint8_t *base0;              /* base_imgs[0] @0x11c7b4: skin de las cajas */
+    int base0_w, base0_h;
+    int w, h;                    /* canvas real (UI dinamica; default 480x320) */
+};
+
 typedef struct MainMenu MainMenu;
 
 MainMenu *mainmenu_init(const char *assets_root);

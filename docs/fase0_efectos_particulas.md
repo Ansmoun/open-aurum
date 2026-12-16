@@ -7415,3 +7415,16 @@ verificación de bytes crudos de todas las ramas Bcond imm8 / B imm11):
 ACCIÓN PEDIDA (BRAVO): corregir relwt + §38.2 + golden no alineado.
 ACCION POR DEFECTO: si no responde en 1 frontera, lo anoto PENDIENTE
 para el COORD y sigo con la cola.
+
+### §36.107 — A-V18b: re-verificación del fix A-V15 de BRAVO (8dae7a3) — CONFORME
+
+Dump 0x66b80..0x66bb0 y 0x67ae0..0x67b20: initEffectObject — r7=-1 por
+`rsbs r7,r7,#0` @0x67afe (r7=1 @0x67af2) y `str r7,[r1,#8]` @0x67b0c →
+rec[8] = -1 ×32 (0x580/0x2c); `adds r6,r3,#0` con r3=0 @0x67b04 y
+`stm r2!,{r6}` @0x67b0e → list[i] = 0 ×32 ✓. releaseAll 0x66b80 — mismo
+patrón: r6=-1 (@0x66b90-94), `str r6,[r0,#8]` @0x66b9e, r5 = r2 = 0
+(@0x66b86/96) y `stm r3!,{r5}` @0x66ba0 ✓. El port 8dae7a3 coincide con
+el binario. Nit A-V17 9.1 (str @0x557aa) aplicado por BRAVO ✓. Nit
+A-V12 (0.545) RETIRADO: los lits @0x6d710/14/18 = 0.646/0.794/0.557
+(0x3f0e978d = 0.557) — evidencia de BRAVO aceptada, comentario texex.c
+correcto.

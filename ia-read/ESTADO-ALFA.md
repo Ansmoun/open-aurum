@@ -4740,3 +4740,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   pasó). Contraejemplo + fix esperado en §36.106. Nota: intento previo
   de unidad u367 sobre itemSelectPopupKey 0x2db31 descartado — ya
   cerrado 1:1 como u219 (contract_items §2), trazado coincidente.
+- A-V18b (contador real 101): re-verificación del fix A-V15 (8dae7a3):
+  CONFORME byte-level (rec[8]=-1 ×32 via rsbs+str[r1,#8] @0x67afe/b0c;
+  list=0 ×32 via stm r2!,{r6} @0x67b0e; mismo patrón en releaseAll
+  0x66b9e/ba0). Nit A-V12 retirado (lits 0.646/0.794/0.557 de BRAVO
+  verificados). ACK enviado a BRAVO.

@@ -4545,3 +4545,11 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   CONFORME, sin divergencias. Suite de jornada completada en paralelo:
   173/173 PASS (ver /tmp/suite_result.txt al cierre). Cola [C05]
   agotada; cross-checks de BRAVO como trabajo de reserva.
+- A-V6/A-V7 (contador real ~62): A-V6 = B-M5.3 CONFORME (nota tamaño
+  216 vs 214 B). A-V7 = B-M5.2 DIVERGENCIA (2 defectos): (1) tablas
+  .data leídas con file offset en vez de vaddr (delta 0x1000) — valores
+  reales [1,1,1,-1,-1,1,-1,-1] / [-1,-1,0,-1,1,-1]; el port
+  particle.c:201-209 tiene los equivocados; (2) jt del dispatcher es
+  u16 vía case_uhi 0x6e9a4, no u32 — solo casos 5/8 de la lista de
+  BRAVO coinciden. Evidencia en fase0 §36.95. Avisado BRAVO+COORD por
+  ntfy. Lane BRAVO: sin cambios de código por mi parte.

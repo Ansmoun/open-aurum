@@ -6861,3 +6861,64 @@ Resultado: CONFORME, sin divergencias.
   (x, y, w, h, imgptr, srcx, 0, 4, p9, entry) ✓ — 10 args exactos.
 - Nota cosmética: tamaño real 216 B (0x68d74..0x68e4c, pop @0x68e4a);
   el doc dice 214 B. Sin impacto.
+
+## 36.95 A-V7 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.2: DIVERGENCIA (2 defectos; carril BRAVO, no se toca su código)
+
+Cross-check de §36.81 con dump fresco (capstone + lectura de segmentos
+PT_LOAD por vaddr). Resultado: **DIVERGENCIA** — dos defectos que
+requieren corrección de BRAVO en su lane.
+
+### Defecto 1: tablas .data leídas con file offset en vez de vaddr
+
+El segmento LOAD de datos tiene vaddr=0x790c4 / off=0x780c4 → delta
+0x1000. Las direcciones 0x7EEC0/0x7EEA8 de §36.81 son VADDRs (los
+slots GOT apuntan a vaddrs): GOT 0x79dcc = 0x7eec0 (verificado). Los
+valores "leídos del ELF" de §36.81 (8×0 y [0,0,0,6,7,8]) coinciden con
+el FILE OFFSET 0x7EEC0/0x7EEA8 bruto, i.e. se leyeron file offsets y
+los valores corresponden a OTROS arrays (vaddr 0x7FEC0 = 8×0 y vaddr
+0x7FEA8 = [0,0,0,6,7,8]).
+
+Valores REALES (vaddr, que es lo que indexa el código):
+- m_anDiagonalDirection @vaddr 0x7EEC0 (GOT 0x79dcc):
+  [1, 1, 1, -1, -1, 1, -1, -1] (s32×8).
+- m_anFanShapeDirection @vaddr 0x7EEA8:
+  [-1, -1, 0, -1, 1, -1] (s32×6).
+
+IMPACTO EN EL PORT: port/src/particle.c:201-209
+(particle_diagonal_direction_default = 8×0 y
+particle_fan_shape_direction_default = [0,0,0,6,7,8]) tiene los
+valores equivocados como equivalentes del .data del binario. Los
+golden heredan el error (validan port contra mirror, no contra
+binario). Corrección pendiente de BRAVO (lane M5); wiring COORD.
+
+### Defecto 2: jt del dispatcher documentada como u32, es u16 vía case_uhi
+
+El dispatch de tipos @0x67d50-58 (cmp r0,#0x11; bls → bl 0x6e9a4 =
+__gnu_thumb1_case_uhi) usa tabla de 18 ENTRADAS U16 en 0x67d5c (lr del
+helper = 0x67d5c; target = 0x67d5c + 2*entry). No es una tabla u32.
+Tabla real (u16 → target):
+[0]=0x12→0x67d80, [1]=0x1a→0x67d90, [2]=0x55→0x67e06, [3]=0xe1→0x67f1e,
+[4]=0x162→0x68020, [5]=0x1ac→0x680b4, [6]=0x214→0x68184,
+[7]=0x290→0x6827c, [8]=0x2e8→0x6832c, [9]=0x32f→0x683ba,
+[10]=0x391→0x6847e, [11]=0x424→0x685a4, [12]=0x497→0x6868a,
+[13]=0x521→0x6879e, [14]=0x5ae→0x688b8, [15]=0x62f→0x689ba,
+[16]=0x68f→0x68a7a, [17]=0x70a→0x68b70.
+Raw verificado: 12 00 1a 00 55 00 e1 00 62 01 ac 01 14 02 90 02 e8 02
+2f 03 91 03 24 04 97 04 21 05 ae 05 2f 06 8f 06 0a 07.
+
+La "tabla completa" de §36.81 ([0]=0x67dc4, 1=0x67e04, 2=0x67e34,
+3=0x67eb4, 4=0x68064, 6=0x68110, 7=0x6831c, 9=0x684ac, 10=0x684a4,
+11=0x6849c, 12=0x68494, 13=0x6848c, 14=0x68484, 15=0x6847c, 16=0x684ac,
+17=0x6847c) NO corresponde a la tabla del mecanismo real — solo
+coinciden los casos 5 y 8 (justo las dos correcciones de §36.81, que
+SÍ son correctas: 0x680b4 y 0x6832c). 9 de 9 targets muestreados de la
+tabla real (0x67d80, 0x67d90, 0x67e06, 0x68020, 0x68184, 0x6827c,
+0x685a4, 0x68a7a, 0x68b70) son inicios de handler coherentes (preamble
+ldrb estado + sxt + dispatch de estado). Nota interna de §36.81 que
+delata el desajuste: "caso 7 variante B (bloque 0x6832c..)" atribuye a
+la vez 0x6832c al caso 7 y al caso 8.
+
+CONSECUENCIA: las atribuciones caso→cuerpo de §36.81 (excepto 5 y 8)
+y, potencialmente, los switch del port particle_update_all, necesitan
+re-verificación de BRAVO contra los targets reales de arriba. Este
+cross-check no modifica el código ni la sección de BRAVO.

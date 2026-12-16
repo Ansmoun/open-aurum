@@ -4447,3 +4447,19 @@ además de loadData (restore) e initGamePlaying (reset).
   familia de consultas espaciales junto a checkGatePos/checkPositionMoveO
   (§92.11/§92.12) — todas sobre el pool 0x7935C/0x1119fc y la conversión
   cPtO (/18).
+
+### §92.15 — Añádase (u391, 2026-12-16): setUnitObjPosition 0x58d95 (30 B) + cOtP 0x60d05 (12 B) trazados — la inversa de cPtO
+
+- **cOtP 0x60d05** (12 B, dynsym 379, exportada): `cOtP(t) =
+  (s16)(t*0x12 + 9)` (muls #0x12 @0x60d06, adds #9 @0x60d08, sxth).
+  Inversa EXACTA de cPtO (§92.7): pixel = tile*18 + 9 (centro de tile);
+  ida y vuelta: cPtO(cOtP(t)) = t (para t >= 0), cPtO(p) = p/18.
+- **setUnitObjPosition 0x58d95** (30 B, dynsym 591): `(rec, x, y)` →
+  `rec[+0x92] = (s16)cOtP(x)` (strh @0x58da4) y `rec[+0x94] =
+  (s16)cOtP(y)` (strh @0x58dae) — escribe coords PIXEL en el record
+  (los campos +0x92/+0x94 que deleteUnit/deleteGroupUnit/setAllUnitPosition
+  convierten de vuelta con cPtO). bls cOtP @0x58d9c/0x58da8.
+- Simetría cerrada del contrato espacial: rec guarda pixels (cOtP), el
+  mapa/juego consulta tiles (cPtO). Con §92.4-§92.15 el subsistema de
+  posiciones del campo está trazado al 100% a nivel de contrato
+  (13 funciones dynsym + 3 rejillas + anillo de eventos).

@@ -4904,3 +4904,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u390 (contador real 144): searchUnitByPos 0x49221 trazado — búsqueda
   lineal 40 slots stride 0x1E0 sobre pool 0x7935C, match cPtO(x)==x &&
   cPtO(y)==y, retorna rec o 0. c05 §92.14.
+- u391 (contador real 144): setUnitObjPosition 0x58d95 (rec+0x92/94 =
+  cOtP(x/y)) + cOtP 0x60d05 = (s16)(t*0x12+9), inversa de cPtO. Familia
+  espacial completa. c05 §92.15.

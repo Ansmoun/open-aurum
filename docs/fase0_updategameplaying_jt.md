@@ -131,3 +131,65 @@ reset→loadMap→loadTile→loadImgs→loadObject+eventGate→loadFieldEnemy→
 install (cámara/shop/eventos/drops)→arranque (status/eventtime/autosave),
 cada paso termina en la cola paso++ @0x55b40 — idéntico a la cola replicada
 en `port/src/zone.c`/rayapp.c (orden rayapp.c-106744).
+
+## 9. Cuerpos de handlers (retrazado [C05], B-M4.2)
+
+Trazado de los cuerpos internos de cada handler (evidencia: desensamblado
+`/tmp/bm4_handlers.asm` + literales pc-rel resueltos con
+`(insn&~2)+4+imm` → word → slot = 0x79EB4+off → contenido; fórmula Thumb
+literal pool estándar). Todos los slots viven en el anclaje GOT r5=0x79EB4.
+
+### 9.1 B1 — reset (0x5576a..0x557c0)
+- `clearAllUiEffects 0x4b4b4` (r0=modo*0x110f01, slot GOT 0x7925c→0x10edf1).
+- `getGameReadyStatus 0x43c98` → si 0: `setNewUnitAndItem 0x4d76c`; si 1:
+  `loadData 0x4d9b0` (bifurcación @0x557a0, ambos convergen).
+- Después: `freeObject 0x6816c`, `clearDropItem 0x5eb9c`,
+  `clearFieldAllUnit 0x4e6f0`, `clearMapTile 0x23258`, slot loader
+  (0x79458→0x10670c) = 0 @0x557b8 → cola paso++ 0x55b40.
+
+### 9.2 B2/B3/B4 — carga de mapa/tiles/imágenes (0x557c2..0x557fa)
+- B2: `loadMap 0x25b6c` (args de 0x79458/0x79420). B3: `loadTile 0x23358`.
+  B4: `loadGamePlayingImgs 0x606a0` + `loadObject` no aquí — B4 solo imgs.
+- Los tres: slot 0x79458→0x10670c = paso++ vía cola; sin bifurcaciones.
+
+### 9.3 B5/B6 — objetos y enemigos de campo (0x557fc..0x5580c)
+- B5: `loadObject 0x472a4` + `eventGateCheck 0x24658` (r0 resultado gate).
+- B6: `loadFieldEnemy 0x47ab8`. Ambos → cola paso++.
+
+### 9.4 B7 — install/unidad (0x5580e..0x55822)
+- `setAllUnitPosition 0x474a0`; luego `setCamera 0x23fe4` con
+  (u, 2, -1, (s8)*slot) y `updateCamera 0x24098` (r0 = GOT 0x79318→0x11181c,
+  struct cámara).
+
+### 9.5 B8 — arranque (0x559cc..0x559f0)
+- `checkAutoLootItem 0x4f070`; `setGameStatusGamePlaying(1) 0x43898`;
+  `checkNewFreePowerDungeon 0x4f2b0` → si truthy: `putNewAlert(1,0x15)
+  0x2b2f0`. Slot GOT 0x79368→0x110f05 (byte estado post-arranque).
+
+### 9.6 A1 — tick playing (0x55b4a..0x55d86)
+- `isAlert 0x4b30c` → si alerta: modo=3 (escritura modo*0x110f01 vía
+  0x7925c, `b 0x55d86` @0x55d1a — el tick de playing ABORTA ese frame).
+- `checkHaveEvent 0x24640` → si evento: `runEvent 0x276e0` y abort.
+- `updateOurLeader 0x54f78`; loop `updateOurUnit 0x5bacc` sobre
+  (s8)*r6[0] (GOT 0x794c4→0x111818, array unidades propias).
+
+### 9.7 A5 — popups de loot (0x55bec..0x55c6a)
+- Contador (s32)*slot (GOT 0x79394→0x110a34) decrementa; al llegar 5
+  (@0x55c6a) y 0xa (@0x55c7e): `searchItemFromInven(0x310) 0x6295c`
+  (item id 0x310 literal @0x55c1a) → `setPopupInfo 0x2b334` +
+  flag popup byte (GOT 0x79400→0x110ae8) = 0.
+
+### 9.8 A6(6) — fin de cutscene (0x55d9e..0x55dde)
+- Loop sobre (s8)slot[2] (GOT 0x79318→0x11181c): `updateUnitActionCount
+  0x58ecc` + `updateCamera` + `checkRunCutScene 0x25274` →
+  `runCutScene 0x252c8`; `MC_knlFree 0x6bfc4` libera la cutscene.
+
+### 9.9 A2(2) — countdown de diálogo (0x55cfc..0x55d4e)
+- Byte countdown (GOT 0x799f0→0x110950) con preset 0x14 si *(0x110951)==2
+  (GOT 0x799ec, lectura @0x55d02). Al llegar 0: `nextDialogSetting
+  0x4a6b8` → `putEvent(2,6,9) 0x245dc` (literal @0x55d36) +
+  `setGameStatusGamePlaying` vía GOT 0x79378→0x110f00. Slot
+  0x799e8→0x110938 = estado de cierre del diálogo.
+
+Todo lo anterior verificado contra el desensamblado del binario; sin
+inferencia no soportada. Coincide con la cola replicada en port/src/zone.c.

@@ -6788,3 +6788,31 @@ Resultado: CONFORME, sin divergencias.
 - Cierre @0x673c0-d6: SetAlpha(0x64) 0x69230, SetColor(color_line)
   0x69228, DrawLine(x1, y1, x2, y2) 0x69368 ✓ (corrección §1.7
   confirmada).
+
+## 36.92 A-V4 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.6 (4 beams; no modifica el trazado de BRAVO)
+
+Verificación cruzada insn-a-insn de §36.85 con dump fresco (capstone).
+Resultado: CONFORME, sin divergencias.
+
+- drawRedRushBeam 0x67158 (0x2e B): tst r1,#1 @0x6716a → SetFlipType(3)
+  0x692a0 @0x6716e-70; DrawImageEX 0x69736(img, *(0x79210), *(0x79214),
+  4, [sp]=7, [sp+4]=1) @0x67174-82 con lits 0x120ac/0x120ae
+  @0x67188/8c → 0x79210/0x79214 ✓.
+- drawYellowFocusBeam 0x67190: img→sp+0x24 @0x67196; tabla *(0x79490)
+  (lit 0x122f0 @0x67254), idx=(s8)obj[5] (ldrsb @0x6719a), t0/t1 =
+  (s8)[idx*2]/[+1] ✓; x = obj[0xc]+0x3c*t0−**(0x79468) (lit 0x122b4
+  @0x67258) ✓; y = obj[0x10]+0x3c*t1−**(0x7946c) (lit 0x122a0
+  @0x6725c) ✓; switch obj[0x24] (cmp #3/bhi @0x671d0-d2, case_uqi
+  0x6e990 @0x671d4): 0→(0xf,0xff,0x60,0x52), 1→(6,0xff,6,0x12),
+  2→(0x25,0xff,0x5a,0xca), 3→(0x25,0x7d,0x5a,0xca), default→(0,0,0)
+  — constantes todas ✓; cola: SetAlpha 0x69230, lim=y−c4, DI 0x6964a
+  (7, [sp]=1) @0x67212-1a, bucle DS 0x69618(c7,1,img,0,0,1,1)
+  @0x6722c-42 con subs r5,#1 antes del cuerpo @0x6724a ✓.
+- drawBossCanonBeam 0x67628: sin tabla; x/y con lits 0x11e34/0x11e28
+  @0x676b4/b8 → 0x79468/0x7946c ✓; switch cadena cmp @0x6764a-54:
+  0→(0xf,0x60,0x52), 1/2→(6,6,0x12), resto→0 ✓; SetAlpha 0xff
+  SIEMPRE (0x6766a y 0x67688) ✓; DI/bucle idem ✓.
+- drawBossMardukBeam 0x676bc (0xa4 B): sin tabla (CORRECCIÓN §1.11
+  confirmada); x/y con lits 0x11da0/0x11d92 @0x67764/68 →
+  0x79468/0x7946c ✓; case_uqi 0x6e990 @0x676e2 con las mismas
+  constantes de YellowFocus ✓; loop tail-entry subs @0x67758 ✓.

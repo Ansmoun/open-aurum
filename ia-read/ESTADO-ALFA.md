@@ -4806,3 +4806,12 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   @0x3228a (bytes 1360) en drawItemSelectPopup 0x3221d; src ldr @0x32288
   (1b68); slots 0x796E0/0x79608 verificados en .data (48c91100/3cc91100).
   Detalle en c05 §88.1.
+- u373 (contador real 121): verificación doble extendida de §92/§88 —
+  26/26 citas CONFORME: 19 halfwords byte-level (delta .text=0: stores
+  de registro, muls/lsls/asrs de addNewUnit, strh de rec+0xA6, prólogo
+  0x6776c, caché u372) + 7 BL targets re-decodificados con capstone
+  (loadData→getUnitToPool 0x46dc0, spawnMyUnit→addNewUnit 0x46df8,
+  initGamePlaying/removeUnitFromGroup→returnUnitToPool 0x46d64,
+  u367→0x29b30/0x31f3c/0x2e0ec). Fricción anotada: decodificador BL
+  manual propio da targets erróneos (J1/J2/I1/I2) — usar capstone
+  (ya es el motor de fase0_dis2.py).

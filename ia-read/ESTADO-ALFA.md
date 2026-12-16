@@ -4330,3 +4330,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   U81); loadMyHead usa u[0x7]/0x43778 (no u[0xa]/0x43b78, ese es
   loadMySword). NULL justificado se mantiene. 11 filas ANADIDAS. Sin
   cambios de codigo. Tiempo real: ~8 min.
+- CORRECCION de reloj (U81, min real 169): las marcas de las entradas
+  u324 (~172), u325 (~176) y u326 (~180) eran ESTIMACIONES infladas —
+  el contador real marca: u322 cerrada en min 165, u323 en 166, u324 en
+  168, u325 en 169, u326 en 169. Tiempos por unidad reales: u322 ~7 min
+  (desde cierre u321), u323 ~4 min, u324 ~9 min, u325 ~4 min, u326 ~2-4
+  min. A partir de aqui: SOLO lecturas del contador, sin estimaciones.

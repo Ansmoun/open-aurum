@@ -6160,3 +6160,109 @@ territorio COORD; el test lo compila directo como effectstate).
 Pendiente B-M5.2: updateAllParticleObject 0x67d14 (dispatcher 18
 casos, jt 0x67d5c ya caracterizada en U-F0.79-81/B08) y
 drawParticleObject 0x68d74 (§15.3).
+## 36.81 B-M5.2 [M5] (2026-12-16, BRAVO, rev. 136) — PORT de updateAllParticleObject 0x67d14: dispatcher 18 casos 1:1 + Z-sort + correcciones a §36.29/§36.31/§36.34
+
+PORT completo de `updateAllParticleObject` (ELF @0x67d14, 0x1060 B,
+Thumb) en `port/src/particle.c` (`particle_update_all`) + `particle.h`.
+Golden espejo independiente `tests/particle_update_test.py` (10 casos,
+todos OK contra el driver C `tests/particle_golden.c`).
+
+### jt verificada byte a byte (dump fresco /tmp/bf2/part_update.asm, 1937 ln)
+
+jt @0x67d5c, 18 entradas ×4 B leídas del ELF. **DOS CORRECCIONES al
+doc §36.31**:
+
+- caso 5 → target **0x680b4** (§36.31 decía 0x680b8; errata de
+  transcripción: el handler orbita arranca en 0x680b4).
+- caso 8 → target **0x6832c** (§36.31 decía 0x68330; misma errata).
+
+Tabla completa verificada: [0]=0x67dc4(wrap), 1=0x67e04, 2=0x67e34,
+3=0x67eb4, 4=0x68064, 5=0x680b4, 6=0x68110, 7=0x6831c, 8=0x6832c,
+9=0x684ac, 10=0x684a4, 11=0x6849c, 12=0x68494, 13=0x6848c,
+14=0x68484, 15=0x6847c, 16=0x684ac, 17=0x6847c (compartidos con
+falls-through internos; 0x6847c-0x684ac son thunks de 2-4 insn).
+
+### Tablas de spawn de los casos 1-4: m_anDiagonalDirection (resuelve §36.29.2)
+
+Los spawns de los casos 1-4 indexan la tabla de slots **0x79dcc
+m_anDiagonalDirection** (GOT), NO una tabla gemela de 3 entradas: la
+ambigüedad de §36.29.2 queda resuelta — solo existe la tabla de 8.
+Valores .data reales del ELF:
+
+- `m_anDiagonalDirection` @0x7EEC0: 8×0 (todo ceros en el binario).
+- `m_anFanShapeDirection` @0x7EEA8: [0, 0, 0, 6, 7, 8].
+
+Selección: casos 1/2/3/4/13/15/16 usan `j & 3` (índice 0-3, mitad de
+tabla); casos 14/17 usan `j % 3` sobre la tabla fan (idivmod
+__aeabi_idivmod 0x6ea94).
+
+### Mapa GOT completo de la función
+
+g_anParticleData ×19 (lecturas def/cfg), m_anDiagonalDirection ×7
+(0x67de2, 0x67e56, 0x67f76, 0x68066, 0x687f4, 0x68a10, 0x68ad0),
+m_anFanShapeDirection ×2 (0x68906 caso 14, 0x68bbe caso 17), cámara
+0x79468/0x7946c ×3+3, SCRHEIGHT/SCRWIDTH, g_nGameCounter 0x1ea100 ×5
+(drift-gates par/impar), sprintf muerto @0x68490 (resultado nunca
+usado: r0 sobrescrito), dirty flag 0x79dc4 ×2, contador 0x79dc0,
+lista 0x79dbc.
+
+### Cuerpos trazados insn-a-insn (18/18) — hallazgos
+
+- Cadena de oleadas (wave reset, colas 0x67f0e/caso 3 y compartida):
+  escribe estado=2 en **sub[k-1][0]** (desfase -8: el bucle escribe en
+  `cont - 8 + k*0x28`), es decir sub[0..n-2] y NO sub[n-1]; para k=0
+  el byte cae en `cont-8` (fuera del sub 0 — quirk del original,
+  reproducido tal cual).
+- Caso 7 variante B (NUEVA, no estaba en el doc): x = ox +
+  randSigned(20), y = oy + randSigned(10), dx = randSigned(1),
+  dy = oy - 0x32, vel = getRandom(3)+1 (bloque 0x6832c..).
+- Caso 7 variante A estado 1: dx = **randSigned(estado)** =
+  randSigned(1) (0x685fa: `ldr r0,[sp,#4]` = estado antes de
+  0x6bbd4) — el doc §36.34 decía randSigned(50): CORREGIDO. El drift-
+  gate del mismo bloque también es getRandom(estado) (0x6865c →
+  0x6876c `bl 0x6baf4` con r0 = estado).
+- Cola 0x68928 (caso 14/17 velocidad): `vel = getRandom(5)+5`
+  (0x6892c: movs r0,#5; bl getRandom; adds r0,#5) — el doc decía
+  getRandom(3)+5: CORREGIDO.
+- Casos 2/3: SIN paso de persecución inmediato extra tras el spawn
+  (van directos a estado 3; la persecución ocurre en el siguiente
+  tick).
+- Caso 6 estado 3: decideRunByRandomRate(0x4b) elige vida
+  **0xff/0x7d** por respawn; llegada → nuevo destino
+  getRandom(SCRWIDTH)/getRandom(SCRHEIGHT) + vel.
+- 0x68810 NO es función: fall-through del bloque anterior (sin push).
+- Helpers: mathSqrt 0x6bbf2 (Newton punto fijo sobre n<<14, semilla
+  0x8000, conv ±1, retorno >>7, n≤0 → -1), randSigned 0x6bbd4
+  (getRandom(n)+1, signo por decideRunByRandomRate(0x32)),
+  getRandom 0x6baf4, __divsi3 0x6e9b8, __aeabi_idivmod 0x6ea94,
+  __gnu_thumb1_case_uqi 0x6e990 (jt de bytes para estados 0-3).
+
+### Fase final Z-sort (0x68cd0-0x68d66) verificada
+
+Dirty flag (0x79dc4) → burbuja DESCENDENTE por clave rec[0xc] sobre
+la lista completa → recontado (clave ≥ 0) → burbuja ASCENDENTE sobre
+el prefijo activo. Expiración de clave: kill byte rec[0x18] →
+rec[0xc] = -1 + dirty flag (0x68c8a-0x68c9e).
+
+### Port y golden
+
+- `port/src/particle.c`: `particle_update_all` — dispatcher 18 casos
+  + helpers (lst_get/lst_set, rnd/rsign/math_sqrt, def_img, sel_diag,
+  chase_step, arrived, tick, drift_gate, wave_reset, arrival_tail,
+  rain_arrival_tail, wave_chain, orbit) + Z-sort de dos pasadas.
+  Campos nuevos inyectables en ParticlePool: cámara/disp/screen/
+  game_counter, tablas diag/fan, hooks rng/rate (NULL = default).
+  COMPILE_CLEAN `gcc -c -std=c99 -Wall -Wextra -pedantic`.
+- `tests/particle_golden.c`: comandos upd/subd/objd/order/slot/count
+  + inyección env/diagw/fanw/rngq/rateq/sp/spb/op/opb.
+- `tests/particle_update_test.py`: espejo Python independiente
+  (~600 ln, transliteración del ASM) + 10 casos: c2_spawn (mathSqrt),
+  c9_ciclo (0→2→3→llegada→1→0), c13_oleada (wave reset -8),
+  c5_orbita (rotación 1008/178 >>10), zsort (kill + doble burbuja),
+  c7_drift (gate par/impar + randSigned(estado)), c6_respawn,
+  c12_spawn, c17_fan (j%3), gates (tipo>0x11, estado desconocido).
+  10/10 OK contra el driver C.
+
+Nota: particle.c sigue FUERA del Makefile (wiring = territorio COORD;
+el golden lo compila directo). U-F0.116 sigue NO implementado
+(pendiente COORD [C06]).

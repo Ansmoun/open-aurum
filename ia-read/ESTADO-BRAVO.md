@@ -751,3 +751,31 @@ warnings. wiring de particle.c en Makefile/rayapp = COORD (territorio
 suyo, como [B01]). Siguiente: B-M5.2 (updateAllParticleObject 0x67d14 +
 drawParticleObject 0x68d74). docs: fase0_efectos_particulas.md §36.80,
 INDEX rev.135.
+
+## B-M5.2 (rev. 136, 2026-12-16, M5) — HECHA
+PORT de updateAllParticleObject 0x67d14 (0x1060 B, dispatcher jt 18
+casos @0x67d5c): particle_update_all en port/src/particle.c + defines
+de layout (PARTICLE_SUB_SIZE 0x28, SUBS_OFF 0x20, container 0x660) y
+campos inyectables en ParticlePool (cámara/disp/screen/game_counter,
+tablas diag/fan, hooks rng/rate NULL=default). Trazado insn-a-insn con
+dump fresco (/tmp/bf2/part_update.asm, 1937 ln): jt 18/18 verificada
+byte a byte con 2 CORRECCIONES al doc §36.31 (caso 5 = 0x680b4, caso 8
+= 0x6832c); spawns casos 1-4 = m_anDiagonalDirection 0x79dcc (resuelve
+ambigüedad §36.29.2; .data 0x7EEC0 = 8×0; fan 0x7EEA8 =
+[0,0,0,6,7,8]); wave reset escribe sub[k-1][0] (desfase -8, quirk
+reproducido); caso 7 variante B NUEVA trazada; caso 7A dx =
+randSigned(estado) (corrige §36.34 randSigned(50)); cola 0x68928 vel =
+getRandom(5)+5 (corrige getRandom(3)+5); casos 2/3 sin persecución
+extra; caso 6 vida 0xff/0x7d vía decideRunByRandomRate(0x4b); 0x68810
+no es función (fall-through); Z-sort 0x68cd0-d66 (burbuja desc sobre
+lista completa + recontado clave≥0 + burbuja asc sobre prefijo).
+Helpers: mathSqrt 0x6bbf2, randSigned 0x6bbd4, getRandom 0x6baf4,
+__divsi3 0x6e9b8, __aeabi_idivmod 0x6ea94, case_uqi 0x6e990.
+Golden espejo nuevo tests/particle_update_test.py (10 casos:
+c2_spawn, c9_ciclo, c13_oleada, c5_orbita, zsort, c7_drift,
+c6_respawn, c12_spawn, c17_fan, gates) 10/10 OK contra
+tests/particle_golden.c. Suite 151/151, make all 0 warnings. wiring
+particle.c en Makefile = COORD. U-F0.116 NO implementado (pendiente
+COORD [C06]). Siguiente: B-M5.3 drawParticleObject 0x68d74 (§15.3
+caracterizado). docs: fase0_efectos_particulas.md §36.81, INDEX
+rev.136.

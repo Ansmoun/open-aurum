@@ -15,6 +15,12 @@
  * (§15.3) quedan para B-M5.2; esta unidad es el pool + alta/baja/reset
  * + imagenes.
  *
+ * B-M5.2 añade updateAllParticleObject @0x67d14 (0x1060 B, dynsym
+ * 0x67d15) — dispatcher de 18 casos por container[0x00] (jt cruda
+ * 0x67d5c verificada byte a byte), gate por caso sobre (s8)sub[0x00]
+ * (estado escrito por create: 1 o 2 segun (1<<def[4])&0x1e80), fase
+ * final de Z-orden por dirty flag (m_bCallSortParticleEffect).
+ *
  * Globals del original (dynsym de datos, .bss contigua en este orden):
  *   0x1269ac  m_cParticleEffectImage[37] (148 B) imagenes
  *   0x126a40  m_bCallSortParticleEffect (u8)
@@ -62,6 +68,29 @@
 #define PARTICLE_DATA_ROWS   20
 #define PARTICLE_DATA_WORDS  (PARTICLE_DATA_ROWS * 7)
 
+/* layout del sub-registro (stride 0x28 desde container+0x20), verificado
+ * insn a insn en B-M5.2 contra 0x67d14..0x68d74: */
+#define PARTICLE_SUB_SIZE    0x28u
+#define PARTICLE_SUBS_OFF    0x20u
+/*   sub+0x00 (s8) estado (gate de cada caso; el draw solo pinta ==3)
+ *   sub+0x04 / +0x08   x / y
+ *   sub+0x0c / +0x10   destino x / y
+ *   sub+0x14           velocidad (persecucion) o desvio (drift)
+ *   sub+0x18 (u8)      gate de deriva (0 = deriva en frames pares)
+ *   sub+0x1c           indice de imagen (m_cParticleEffectImage[i])
+ *   sub+0x20           timer
+ *   sub+0x24           vida
+ * container: [0x00] tipo (indice de la jt), [0x04] fila de
+ * g_anParticleData, [0x0c] clave de orden (Z), [0x10]/[0x14] origen
+ * (x/y), [0x18] kill-request, [0x19] arg6 (ciclo), [0x1c] n. de subs. */
+
+/* tablas de direcciones de oleada (dynsym de datos, .data):
+ *   m_anDiagonalDirection 0x7EEC0 (4 x 8 B) — casos 1-4 y 13/15/16
+ *   m_anFanShapeDirection 0x7EEA8 (3 x 8 B) — casos 14/17
+ * Valores estaticos del ELF; inyectables para el golden. */
+extern const uint32_t particle_diagonal_direction_default[8];
+extern const uint32_t particle_fan_shape_direction_default[6];
+
 typedef struct ParticlePool ParticlePool;
 
 struct ParticlePool {
@@ -78,6 +107,30 @@ struct ParticlePool {
     /* .data / GOT inyectables */
     const uint32_t *data;     /* g_anParticleData 0x7eee0; NULL = default */
     uint32_t *free_memory;    /* g_nFreeMemory GOT 0x79458 */
+
+    /* entorno leido por updateAllParticleObject (globals .bss del
+     * original; el host las actualiza cada frame):
+     *   camera_x/y   GOT 0x79468/0x7946c -> 0x131008/0x131004
+     *   disp_x/disp_y bss 0x1EC188/0x1EC184 (SIN dynsym; radios de
+     *                dispersion relativos a camara, escritos por
+     *                GL_SetCurrentBuffer segun U-F0.87)
+     *   screen_w/h   SCRWIDTH 0x1EC190 / SCRHEIGHT 0x1EC18C
+     *   game_counter g_nGameCounter 0x1ea100 (drift: frames pares) */
+    int32_t camera_x, camera_y;
+    int32_t disp_x, disp_y;
+    int32_t screen_w, screen_h;
+    uint32_t game_counter;
+
+    /* tablas de oleada (NULL = default del ELF) */
+    const uint32_t *diagonal_direction;  /* m_anDiagonalDirection */
+    const uint32_t *fan_shape_direction; /* m_anFanShapeDirection */
+
+    /* azar inyectable:
+     *   get_random(n)  = getRandom @0x6baf4, retorna [0, n)
+     *   decide_rate(n) = decideRunByRandomRate @0x6bb80
+     * NULL = 0 (determinista). El original es aleatorio. */
+    int (*get_random)(int n);
+    int (*decide_rate)(int n);
 
     /* hooks de imagen */
     int  (*create_image)(uint32_t *slot, const char *path); /* @0x60280 */
@@ -102,5 +155,12 @@ void particle_free_using_index(ParticlePool *m, int idx);
 void particle_release_all(ParticlePool *m);
 void particle_load_images(ParticlePool *m);
 void particle_free_images(ParticlePool *m);
+
+/* updateAllParticleObject @0x67d14 (B-M5.2): dispatcher 18 casos +
+ * expiracion (clave -1 + dirty flag) + Z-sort de dos pasadas con
+ * reconto. mathSqrt @0x6bbf2 (Newton punto fijo n<<14, semilla 0x8000)
+ * y randSigned @0x6bbd4 (getRandom(n)+1 con signo por
+ * decideRunByRandomRate(50)) van inline 1:1. */
+void particle_update_all(ParticlePool *m);
 
 #endif

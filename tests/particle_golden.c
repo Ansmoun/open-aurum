@@ -27,6 +27,16 @@
  *   dc                -> "DC <n>"   (destroy_count)
  *   fm                -> "FM <v>"   (*free_memory)
  *   dump              -> "count <v>" / "sort <v>" / "imgs <n>"
+ * B-M5.2 (updateAllParticleObject 0x67d14):
+ *   env <cx> <cy> <dx> <dy> <sw> <sh> <gc>  globals de entorno
+ *   diagw <w0..w7> / fanw <w0..w5>    tablas de oleada
+ *   rngq <v...> / rateq <v...>        colas de azar (getRandom/decide)
+ *   sp <i> <j> <off> <v> / spb ...    poke u32/byte en sub
+ *   op <i> <off> <v> / opb <i> <off> <v>  poke en container
+ *   upd                               particle_update_all -> "UP"
+ *   subd <i> <j>   -> "SD est x y dx dy vel gate img timer vida"
+ *   objd <i>       -> "OD tipo defrow key ox oy kill arg6 nsubs"
+ *   order          -> "OR idx..." (orden de la lista de activos)
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +49,24 @@ static ParticlePool *m = &env;
 
 static uint32_t data_buf[PARTICLE_DATA_WORDS];
 static uint32_t fake_free_mem = 0x1234abcd;
+static uint32_t diag_buf[8], fan_buf[6];
+static int rng_q[512], rng_n, rng_i;
+static int rate_q[512], rate_n, rate_i;
+
+static int hook_rng(int n)
+{
+    if (rng_i >= rng_n)
+        return 0;
+    return rng_q[rng_i++] % (n > 0 ? n : 1);
+}
+
+static int hook_rate(int n)
+{
+    (void)n;
+    if (rate_i >= rate_n)
+        return 0;
+    return rate_q[rate_i++];
+}
 
 static char *tok(void)
 {
@@ -96,6 +124,8 @@ int main(void)
     m->create_image = mk_image;
     m->destroy_texture = rm_texture;
     m->free_memory = &fake_free_mem;
+    m->get_random = hook_rng;
+    m->decide_rate = hook_rate;
     while (fgets(line, sizeof line, stdin)) {
         char *c = strtok(line, " \t\r\n");
 
@@ -176,6 +206,88 @@ int main(void)
             printf("DC %d\n", m->destroy_count);
         } else if (!strcmp(c, "fm")) {
             printf("FM %u\n", *m->free_memory);
+        } else if (!strcmp(c, "env")) {
+            m->camera_x = (int32_t)num();
+            m->camera_y = (int32_t)num();
+            m->disp_x = (int32_t)num();
+            m->disp_y = (int32_t)num();
+            m->screen_w = (int32_t)num();
+            m->screen_h = (int32_t)num();
+            m->game_counter = (uint32_t)num();
+        } else if (!strcmp(c, "diagw")) {
+            int k;
+
+            for (k = 0; k < 8; k++)
+                diag_buf[k] = (uint32_t)num();
+            m->diagonal_direction = diag_buf;
+        } else if (!strcmp(c, "fanw")) {
+            int k;
+
+            for (k = 0; k < 6; k++)
+                fan_buf[k] = (uint32_t)num();
+            m->fan_shape_direction = fan_buf;
+        } else if (!strcmp(c, "rngq")) {
+            rng_n = rng_i = 0;
+            while ((c = tok()))
+                rng_q[rng_n++] = (int)strtol(c, 0, 0);
+        } else if (!strcmp(c, "rateq")) {
+            rate_n = rate_i = 0;
+            while ((c = tok()))
+                rate_q[rate_n++] = (int)strtol(c, 0, 0);
+        } else if (!strcmp(c, "sp")) {
+            long i = num(), j = num(), off = num();
+            uint32_t v = (uint32_t)num();
+
+            st32(obj_at((int)i) + 0x20 + (size_t)j * 0x28 + (size_t)off, v);
+        } else if (!strcmp(c, "spb")) {
+            long i = num(), j = num(), off = num();
+            uint32_t v = (uint32_t)num();
+
+            obj_at((int)i)[0x20 + (size_t)j * 0x28 + (size_t)off] = (uint8_t)v;
+        } else if (!strcmp(c, "op")) {
+            long i = num(), off = num();
+            uint32_t v = (uint32_t)num();
+
+            st32(obj_at((int)i) + (size_t)off, v);
+        } else if (!strcmp(c, "opb")) {
+            long i = num(), off = num();
+            uint32_t v = (uint32_t)num();
+
+            obj_at((int)i)[off] = (uint8_t)v;
+        } else if (!strcmp(c, "upd")) {
+            particle_update_all(m);
+            printf("UP\n");
+        } else if (!strcmp(c, "subd")) {
+            long i = num(), j = num();
+            const uint8_t *sb = obj_at((int)i) + 0x20 + (size_t)j * 0x28;
+
+            printf("SD %d %d %d %d %d %d %u %u %u %d\n",
+                   (int)(int8_t)sb[0], (int32_t)ld32(sb + 4),
+                   (int32_t)ld32(sb + 8), (int32_t)ld32(sb + 0xc),
+                   (int32_t)ld32(sb + 0x10), (int32_t)ld32(sb + 0x14),
+                   sb[0x18], ld32(sb + 0x1c), ld32(sb + 0x20),
+                   (int32_t)ld32(sb + 0x24));
+        } else if (!strcmp(c, "objd")) {
+            const uint8_t *o = obj_at(num());
+
+            printf("OD %u %u %d %d %d %u %u %u\n", ld32(o), ld32(o + 4),
+                   (int32_t)ld32(o + 0xc), (int32_t)ld32(o + 0x10),
+                   (int32_t)ld32(o + 0x14), o[0x18], o[0x19],
+                   ld32(o + 0x1c));
+        } else if (!strcmp(c, "order")) {
+            int k;
+
+            printf("OR");
+            for (k = 0; k < m->count; k++) {
+                uintptr_t p = m->pst_list[k];
+
+                if (p == 0)
+                    printf(" -1");
+                else
+                    printf(" %d", (int)((p - (uintptr_t)m->pool)
+                                        / PARTICLE_OBJ_SIZE));
+            }
+            printf("\n");
         } else if (!strcmp(c, "dump")) {
             int i, nz = 0;
 

@@ -132,6 +132,59 @@ class Mirror:
             self.fill_rect(x + w - 3, y + h - 2, 1, 1)
         self.alpha = 0xFF    # GRP_SetAlpha(0xff) @0x694e0
 
+    def fill_border_box(self, x, y, w, h, fill, border, align, mode):
+        """GRP_FillBorderBox @0x694ea (tabla @0x69544 = [02,16,2a,3e])."""
+        x, y = set_align(x, y, w, h, align)
+        if mode in (0, 1):   # fill GL_FillRect(x+1,y+1,w-2,h-2)
+            self.color = fill
+            self.fill_rect(x + 1, y + 1, w - 2, h - 2)
+            self.color = border
+            if mode == 0:    # borde GL_DrawRect 0x6cf94
+                self.fill_rect(x, y, w, 1)
+                self.fill_rect(x, y + h - 1, w, 1)
+                self.fill_rect(x, y, 1, h)
+                self.fill_rect(x + w - 1, y, 1, h)
+            else:            # borde helper 0x68f50
+                self.fill_rect(x + 1, y, w - 2, 1)
+                self.fill_rect(x + 1, y + h - 1, w - 2, 1)
+                self.fill_rect(x, y + 1, 1, h - 2)
+                self.fill_rect(x + w - 1, y + 1, 1, h - 2)
+        elif mode == 2:      # fill 0x68f9e + borde 0x68fd6
+            self.color = fill
+            self.fill_rect(x + 1, y, w - 2, 1)
+            self.fill_rect(x, y + 1, w, h - 2)
+            self.fill_rect(x + 1, y + h - 1, w - 2, 1)
+            self.color = border
+            self.fill_rect(x + 2, y, w - 4, 1)
+            self.fill_rect(x + 2, y + h - 1, w - 4, 1)
+            self.fill_rect(x, y + 2, 1, h - 4)
+            self.fill_rect(x + w - 1, y + 2, 1, h - 4)
+            self.fill_rect(x + 1, y + 1, 1, 1)
+            self.fill_rect(x + 1, y + h - 2, 1, 1)
+            self.fill_rect(x + w - 2, y + 1, 1, 1)
+            self.fill_rect(x + w - 2, y + h - 2, 1, 1)
+        elif mode == 3:      # fill 0x6906c + borde 0x690c8
+            self.color = fill
+            self.fill_rect(x + 2, y, w - 4, 1)
+            self.fill_rect(x + 1, y + 1, w - 2, 1)
+            self.fill_rect(x, y + 2, w, h - 4)
+            self.fill_rect(x + 1, y + h - 2, w - 2, 1)
+            self.fill_rect(x + 2, y + h - 1, w - 4, 1)
+            self.color = border
+            self.fill_rect(x + 3, y, w - 6, 1)
+            self.fill_rect(x + 3, y + h - 1, w - 6, 1)
+            self.fill_rect(x, y + 3, 1, h - 6)
+            self.fill_rect(x + w - 1, y + 3, 1, h - 6)
+            self.fill_rect(x + 1, y + 2, 1, 1)
+            self.fill_rect(x + 2, y + 1, 1, 1)
+            self.fill_rect(x + 1, y + h - 3, 1, 1)
+            self.fill_rect(x + 2, y + h - 2, 1, 1)
+            self.fill_rect(x + w - 3, y + 1, 1, 1)
+            self.fill_rect(x + w - 2, y + 2, 1, 1)
+            self.fill_rect(x + w - 2, y + h - 3, 1, 1)
+            self.fill_rect(x + w - 3, y + h - 2, 1, 1)
+        self.alpha = 0xFF    # GRP_SetAlpha(0xff) @0x695e6
+
     def dump(self):
         out = ["C %d %d" % (W, H)]
         for j in range(H):
@@ -223,7 +276,20 @@ def main():
     cmd("fb 2 2 20 12 0 0")     # alpha ya reseteada: reemplazo completo
     m.fill_box(2, 2, 20, 12, 0, 0)
 
-    # 5) bordes en cajas pequenas (w/h 1..3: inner dims <= 0, sin crash)
+    # 5) FillBorderBox modos 0..3 + no-op (fill/borde de colores distintos)
+    fbb = [
+        (4, 4, 16, 8, 0x112233, 0xAABBCC, 0, 0),
+        (28, 4, 16, 8, 0x223344, 0xBBCCDD, 0, 1),
+        (4, 20, 16, 8, 0x334455, 0xCCDDEE, 0, 2),
+        (28, 20, 16, 8, 0x445566, 0xDDEEFF, 0, 3),
+        (4, 4, 16, 8, 0x010203, 0x040506, 0, 4),    # >3: sin dibujo
+        (24, 24, 10, 6, 0x123456, 0x654321, 5, 2),  # align 5
+    ]
+    for x, y, w, h, fc, bc, a, mo in fbb:
+        cmd("fbb %d %d %d %d %#x %#x %d %d" % (x, y, w, h, fc, bc, a, mo))
+        m.fill_border_box(x, y, w, h, fc, bc, a, mo)
+
+    # 6) bordes en cajas pequenas (w/h 1..3: inner dims <= 0, sin crash)
     for x, y, w, h in [(0, 0, 1, 1), (2, 0, 2, 2), (5, 0, 3, 3),
                        (9, 0, 4, 1), (0, 5, 1, 4)]:
         color(0x00AAFF)

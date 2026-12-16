@@ -49,6 +49,17 @@ int main(void)
             int m = atoi(tok());
 
             grp_draw_box(vp, x, y, w, h, a, m);
+        } else if (!strcmp(t, "fbb")) {
+            int x = atoi(tok());
+            int y = atoi(tok());
+            int w = atoi(tok());
+            int h = atoi(tok());
+            unsigned f = (unsigned)strtoul(tok(), 0, 0);
+            unsigned b = (unsigned)strtoul(tok(), 0, 0);
+            int a = atoi(tok());
+            int m = atoi(tok());
+
+            grp_fill_border_box(vp, x, y, w, h, f, b, a, m);
         } else if (!strcmp(t, "dump")) {
             printf("C %d %d\n", vp->w, vp->h);
             for (j = 0; j < vp->h; j++)

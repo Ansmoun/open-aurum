@@ -64,6 +64,15 @@ void grp_fill_box(Canvas *vp, int x, int y, int w, int h, int align,
 void grp_draw_box(Canvas *vp, int x, int y, int w, int h, int align,
                   int mode);
 
+/* GRP_FillBorderBox @0x694ea (insn-a-insn, jt uqi 0x6e990): fill+borde
+ * en una pasada con SetColor(fill)/SetColor(border): mode 0 = fill
+ * (x+1,y+1,w-2,h-2) + GL_DrawRect; mode 1 = mismo fill + helper 0x68f50;
+ * mode 2 = helper 0x68f9e + 0x68fd6; mode 3 = helper 0x6906c + 0x690c8;
+ * mode >3 = sin dibujo. Resetea alpha a 0xff siempre. */
+void grp_fill_border_box(Canvas *vp, int x, int y, int w, int h,
+                         uint32_t fill, uint32_t border, int align,
+                         int mode);
+
 /* drawGameUIBaseWidthBox @0x71208 (caso 0xf de drawGameUIWidthBox @0x71964):
  * caja ancha con skin base_0 (edge 0x1b, slice 0x20, tile 7, strip 0x3c,
  * src (0,0), alpha 255). Funcion global del motor compartida por el menu

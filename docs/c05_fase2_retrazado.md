@@ -683,3 +683,17 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
   getWeaponItemType/checkEquipItem). drop_test/droptick_test/reward_test
   actualizados para enlazar inventory.c+question.c (drop.c ahora llama
   a inven_put_item real).
+
+## §19 Bloque 15 — GRP_FillBorderBox @0x694ea portada + golden (u293)
+
+PORTADA falsa de la matriz (citada solo en un comentario de hud.h, sin
+implementacion). Portada 1:1 en grp.c/grp.h: firma (x,y,w,h,fill,
+border,align,mode); jt uqi 0x6e990, tabla @0x69544 = [02,16,2a,3e]
+verificada byte-exacto -> cuerpos 0x69548/0x69570/0x69598/0x695c0:
+mode 0 = GL_FillRect(x+1,y+1,w-2,h-2) + GL_DrawRect 0x6cf94; mode 1 =
+mismo fill + helper 0x68f50; mode 2 = 0x68f9e + 0x68fd6; mode 3 =
+0x6906c + 0x690c8; >3 sin dibujo (bhi @0x69536); cierre SetAlpha(0xff)
+@0x695e6 siempre. **Errata a §36.68 (BRAVO)**: bordes de modes 0/1
+intercambiados en el doc (mode 0 = GL_DrawRect). Golden grpbox_test
+extendido (+6 escenarios fbb, 974 px, 74 cmds). Matriz: 625 portadas /
+542 con golden / 82 sin golden.

@@ -4,6 +4,32 @@ JORNADA 2026-12-16 (arranque 02:04 UTC) — divergencias grp.c (B-F1 de
 BRAVO) + Fase 2 [C05]. Rama `agent/alfa` rebasada sobre main `5d72b62`
 (trivial). Unidades cerradas:
 
+## u293 (2026-12-16) — [C05] bloque 15: GRP_FillBorderBox @0x694ea portada + golden
+
+PORTADA falsa detectada en la matriz (citada solo en un comentario de
+hud.h — la misma clase que la auditoria u61/u62): GRP_FillBorderBox
+0x694ea (262 B) NO existia en port/src. Portada 1:1 en grp.c:
+- Trazado insn-a-insn (capstone): firma (x,y,w,h, fill=[sp+0x40],
+  border=[sp+0x44], align=[sp+0x48], mode=[sp+0x4c]); SetAlign 0x6ccaa +
+  ResetDrawPos 0x692d0; jt uqi 0x6e990 con TABLA @0x69544 = [02,16,2a,3e]
+  verificada byte-exacto -> cuerpos 0x69548/0x69570/0x69598/0x695c0.
+  Por modo: SetColor(fill) + relleno + SetColor(border) + borde:
+  mode 0 = GL_FillRect(x+1,y+1,w-2,h-2) + GL_DrawRect 0x6cf94; mode 1 =
+  mismo fill + helper 0x68f50; mode 2 = helper 0x68f9e + 0x68fd6;
+  mode 3 = helper 0x6906c + 0x690c8; >3 sin dibujo (bhi @0x69536);
+  cierre GRP_SetAlpha(0xff) @0x695e6 SIEMPRE.
+- **Errata a §36.68 (carril EFECTOS)**: los bordes de los modes 0 y 1
+  estaban intercambiados en el doc de BRAVO (mode 0 usa GL_DrawRect, no
+  0x68f50); tabla y cuerpos verificados byte-exacto. Avisado por el
+  canal.
+- Golden: tests/grpbox_test.py extendido (+6 escenarios fbb: modes
+  0-3 + no-op mode 4 + align 5): 974 pixeles verificados, 74 cmds.
+- Matriz regenerada (tools/gen_matriz_asm.py): 625 portadas / 542 con
+  golden / 82 sin golden. Sin wiring nuevo (los callers reales de
+  FillBorderBox viven en subsistemas de UI aun no integrados).
+
+Verificacion: suite 150/150 verde; make all + make rayapp 0 warnings.
+
 ## u292 (2026-12-16) — divergencias grp.c de B-F1 (U-F0.118): FillBox modes 2/3 + DrawBox jt de modos
 
 Re-trazado insn-a-insn contra el binario (capstone, direcciones ELF) de

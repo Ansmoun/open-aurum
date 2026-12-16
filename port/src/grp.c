@@ -293,6 +293,65 @@ void grp_draw_box(Canvas *vp, int x, int y, int w, int h, int align,
     grp_set_alpha(0xff);   /* GRP_SetAlpha(0xff) al final @0x694e2 */
 }
 
+/* GRP_FillBorderBox @0x694ea insn-a-insn (0x106 B; x=r0, y=r1, w=r2,
+ * h=r3, fill=[sp+0x40], border=[sp+0x44], align=[sp+0x48],
+ * mode=[sp+0x4c]): SetAlign + ResetDrawPos (cull), jt uqi 0x6e990
+ * (tabla @0x69544 = [02,16,2a,3e] -> 0x69548/0x69570/0x69598/0x695c0;
+ * bhi @0x69536 para >3). Por modo: SetColor(fill) + relleno +
+ * SetColor(border) + borde, en una pasada:
+ *   mode 0: GL_FillRect(x+1,y+1,w-2,h-2) + GL_DrawRect 0x6cf94.
+ *   mode 1: GL_FillRect(x+1,y+1,w-2,h-2) + helper 0x68f50.
+ *   mode 2: helper 0x68f9e + helper 0x68fd6.
+ *   mode 3: helper 0x6906c + helper 0x690c8.
+ *   mode >3: sin dibujo.
+ * (Errata de §36.68 del carril EFECTOS: los bordes de los modes 0 y 1
+ * estaban intercambiados; tabla verificada byte-exacto.)
+ * Cierre: GRP_SetAlpha(0xff) @0x695e6 SIEMPRE. */
+void grp_fill_border_box(Canvas *vp, int x, int y, int w, int h,
+                         uint32_t fill, uint32_t border, int align,
+                         int mode)
+{
+    grp_set_align(&x, &y, w, h, align);
+    switch (mode) {
+    case 1:
+        grp_set_color(fill);
+        fill_rect_alpha(vp, x + 1, y + 1, w - 2, h - 2);
+        grp_set_color(border);
+        box_border_1px(vp, x, y, w, h);
+        break;
+    case 2:
+        grp_set_color(fill);
+        fill_rect_alpha(vp, x + 1, y, w - 2, 1);
+        fill_rect_alpha(vp, x, y + 1, w, h - 2);
+        fill_rect_alpha(vp, x + 1, y + h - 1, w - 2, 1);
+        grp_set_color(border);
+        box_border_cut1(vp, x, y, w, h);
+        break;
+    case 3:
+        grp_set_color(fill);
+        fill_rect_alpha(vp, x + 2, y, w - 4, 1);
+        fill_rect_alpha(vp, x + 1, y + 1, w - 2, 1);
+        fill_rect_alpha(vp, x, y + 2, w, h - 4);
+        fill_rect_alpha(vp, x + 1, y + h - 2, w - 2, 1);
+        fill_rect_alpha(vp, x + 2, y + h - 1, w - 4, 1);
+        grp_set_color(border);
+        box_border_cut2(vp, x, y, w, h);
+        break;
+    case 0:
+        grp_set_color(fill);
+        fill_rect_alpha(vp, x + 1, y + 1, w - 2, h - 2);
+        grp_set_color(border);
+        fill_rect_alpha(vp, x, y, w, 1);
+        fill_rect_alpha(vp, x, y + h - 1, w, 1);
+        fill_rect_alpha(vp, x, y, 1, h);
+        fill_rect_alpha(vp, x + w - 1, y, 1, h);
+        break;
+    default:
+        break;
+    }
+    grp_set_alpha(0xff);   /* GRP_SetAlpha(0xff) al final @0x695e6 */
+}
+
 /* drawGameUIBaseWidthBox @0x71208 con el struct del caso 0xf (drawGameUIWidthBox
  * @0x71964): alpha 255, edge 0x1b, slice h 0x20, tile 7, src (0,0) (p5[1]=0:
  * boton superior y0..31 de base_0; la franja inferior y32..55 tiene huecos

@@ -1267,3 +1267,12 @@ lecturas PT_LOAD):
   destruye 17, conserva 10..16) — el relwt_sharing alineado no
   distinguía (fallos del golden original, como señaló ALFA).
 - Golden 22/22, suite 175/175, make all + rayapp 0 warnings.
+
+## u-BM5.17 (reloj ~112min) — cierre de censo §4.1 fase0_efectos_particulas
+- Tabla §4.1 (mapa del clúster 0x66b58..0x67d14) actualizada al estado
+  real: TODO el clúster PORTADO (effectimg.c/particle.c/effectobj.c/
+  skill.c/drop.c); nombres de símbolos verificados contra effectimg.h
+  (preload_all, release_tipo, loader interno). Familia laser/beam =
+  TRAZADA 1:1 sin port propio (draw vía drawEffectObject).
+- Referencia cruzada con filas de SUBSISTEMAS.md (u-BM5.15). Sin cambio
+  de código; golden/suite intactos.

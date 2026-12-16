@@ -178,26 +178,32 @@ manda el binario (correcciones anotadas).
 
 ### 4.1 Mapa completo del clúster (incluye 6 funciones NO listadas en la matriz de 25)
 
+> CIERRE DE CENSO u-BM5.17 (2026-12-16): columna "Estado port"
+> actualizada — el clúster completo 0x66b58..0x67d14 está PORTADO
+> (effectimg.c, particle.c, effectobj.c, skill.c, drop.c); filas de
+> matriz en ia-read/SUBSISTEMAS.md (u-BM5.15).
+
 | ELF | Función | Bytes | En matriz | Estado port |
 |---|---|---:|---|---|
 | 0x66b58 | getEffectTotalFrame | 0x10 | sí | PORTADA u84 (effectstate.c) |
-| 0x66b68 | **freeEffectObjectUsingIndex** | 0x18 | **NO** | FALTANTE |
-| 0x66b80 | releaseAllEffectObjects | 0x3c | sí | FALTANTE |
-| 0x66bcc | **getEffectObjectUsingIndex** | 0x14 | **NO** | FALTANTE |
-| 0x66be0 | loadEffectImage | 0x84 | sí | FALTANTE |
-| 0x66c64 | **createEffectObject** | 0x84 | **NO** | FALTANTE |
-| 0x66ce8 | loadAllEffectImages | 0x68 | sí | FALTANTE |
+| 0x66b68 | **freeEffectObjectUsingIndex** | 0x18 | **NO** | PORTADA (skill.c, main.c; fila SUBSISTEMAS u-BM5.15) |
+| 0x66b80 | releaseAllEffectObjects | 0x3c | sí | PORTADA (effectimg.c effectimg_init; zone.c) |
+| 0x66bcc | **getEffectObjectUsingIndex** | 0x14 | **NO** | PORTADA (skill.c, main.c; fila u-BM5.15) |
+| 0x66be0 | loadEffectImage | 0x84 | sí | PORTADA (effectimg.c loader 0x66be0, interno de make) |
+| 0x66c64 | **createEffectObject** | 0x84 | **NO** | PORTADA (effectimg.c effectimg_make; fila u-BM5.15) |
+| 0x66ce8 | loadAllEffectImages | 0x68 | sí | PORTADA (effectimg.c effectimg_preload_all) |
 | 0x66d50 | setWeaponEffectDataIndex | 0x10 | sí | PORTADA u84 |
 | 0x66d60 | getWeaponEffectDataIndex | 0x10 | sí | PORTADA u84 |
-| 0x66d70 | freeEffectImage | 0x114 | sí | FALTANTE |
-| 0x66e84 | freeAllEffectImages | 0x38 | sí | FALTANTE |
-| 0x66ebc | **loadAttackEffectImages** | 0xa4 | **NO** | FALTANTE |
-| 0x66f60 | freeEffectImagesByEffectType | 0xd8 | sí | FALTANTE |
-| 0x67038 | **freeAttackEffectImages** | 0x28 | **NO** | FALTANTE |
-| 0x67060 | **updateAllEffectObject** | 0xf8 | **NO** | FALTANTE |
-| 0x67158..0x676bc | familia laser/beams (drawRedRushBeam, drawYellowFocusBeam, drawLaser, drawLaserEffect, drawBossSkillLaser, drawBossCanonBeam, drawBossMardukBeam) | — | NO (otra fila posible) | FALTANTE |
-| 0x67ad0 | **initEffectObject** | 0x80 | **NO** | FALTANTE |
-| 0x67a5c..0x67d14 | familia partícula (initParticleEffectObject, createParticleObject, freeParticleObjectUsingIndex, releaseAllParticleObjects, loadAllParticleImages, freeAllParticleImages, updateAllParticleObject) | — | sí | FALTANTE |
+| 0x66d70 | freeEffectImage | 0x114 | sí | PORTADA (effectimg.c effectimg_release_tipo) |
+| 0x66e84 | freeAllEffectImages | 0x38 | sí | PORTADA (effectimg.c effectimg_free_all) |
+| 0x66ebc | **loadAttackEffectImages** | 0xa4 | **NO** | PORTADA B-M5.13 (effectimg.c; fila u-BM5.15) |
+| 0x66f60 | freeEffectImagesByEffectType | 0xd8 | sí | PORTADA B-M5.13 (effectimg.c; A-V18 rev.2) |
+| 0x67038 | **freeAttackEffectImages** | 0x28 | **NO** | PORTADA B-M5.13 (effectimg.c; fila u-BM5.15) |
+| 0x67060 | **updateAllEffectObject** | 0xf8 | **NO** | PORTADA B-M5.12 (effectimg.c effectimg_tick_all; fila u-BM5.15) |
+| 0x67158..0x676bc | familia laser/beams (drawRedRushBeam, drawYellowFocusBeam, drawLaser, drawLaserEffect, drawBossSkillLaser, drawBossCanonBeam, drawBossMardukBeam) | — | NO (otra fila posible) | TRAZADA 1:1 (§12, contract_combate §1.5-1.11; filas u-BM5.15; sin port propio — draw por drawEffectObject) |
+| 0x6776c | drawEffectObject (sin dynsym) | 0x198 | NO | PORTADA (effectobj.c effectobj_draw; golden effectobj_test) |
+| 0x67ad0 | **initEffectObject** | 0x80 | **NO** | PORTADA B-M5.12 (effectimg.c; A-V15 rev.2; fila u-BM5.15) |
+| 0x67a5c..0x67d14 | familia partícula (initParticleEffectObject, createParticleObject, freeParticleObjectUsingIndex, releaseAllParticleObjects, loadAllParticleImages, freeAllParticleImages, updateAllParticleObject) | — | sí | PORTADA B-M5.2 (particle.c; initParticleEffectObject via hook 0x67a5c en effectimg.c; createParticleObject hook en drop.c) |
 
 ### 4.2 Globals resueltas (GOT; ancla 0x79eb4 = `ldr rX,[pc]` + `add rX,pc` con offset con signo)
 

@@ -7297,7 +7297,7 @@ y golden initm/make). Notificado BRAVO + COORD por ntfy.
 
 ### §36.104 — Cross-check ALFA A-V16: B-J1 [C12] contract_jni §6 (callbacks Java→nativa, commit 6ae4984) — SUSTANCIA CONFORME; citas de línea desplazadas (menor)
 
-Verificación por ALFA (reloj 79) de las claims de §6 de BRAVO contra
+Verificación por ALFA (reloj 77) de las claims de §6 de BRAVO contra
 los archivos decompilados que BRAVO mismo commiteó
 (docs/jni-dex/com/oddyarts/**) y strings del dex:
 

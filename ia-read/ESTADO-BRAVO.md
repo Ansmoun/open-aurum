@@ -2024,3 +2024,21 @@ lecturas PT_LOAD):
 - Nota de método: los stores a u[0xc9] usan `adds rX,#0xc9` + strb
   registro (patrón C9 3Rd); el scan de strb imm12 (80 F8 .. C9) da 0
   hits — doble verificación del patrón.
+
+## u-BM5.53 (reloj ~252min) — helper modo 3 trazado completo (0x5ca54-0x5ca92): overlay alfa con color 0x64; 1 único caller en la fn 0x23b3c; censo drawUnit (14 callers)
+- Helper 0x5ca54 (23 insn, leaf salvo drawUnit): u[0xc9]=3; u[0xcc]=0x64
+  (str 32-bit, color GRP 0x000064); coords: x = (s16)u[0x92] -
+  (s16)*[GOT slot 0x1c9ac→r3] con índices de slot 0x519e/0x51a0 (se leen
+  dos s16 de la global), y = (s16)u[0x94] - (s16)*[mismo slot 0x51a0];
+  bl drawUnit @0x5c83c(u, x, y, r3=-1); al volver u[0xc9]=0 (restore
+  inline). Overlay tipo fantasma/alfa (modo 3 = SetAlpha + draw normal).
+- Callers: 1 único bl @0x23d80, dentro de la función con prólogo @0x23b3c
+  (misma fn que llama a drawUnit @0x23cc8 — dibuja la escena de juego).
+- Censo BL a drawUnit 0x5c83c: 14 callers — 0x23cc8+0x5ca8a (escena),
+  0x2fdde, 0x30f68, 0x40b96 (preview selectHero, coincide con
+  contract_unidades PDC @+0x310), y 0x48254..0x487da (10 call sites
+  agrupados = despachador de dibujado de unidades en HUD/UI).
+- Encadenado completo de tinte hoy (evidencia extremo a extremo):
+  estados → drawUnit (fija u[0xc9]/u[0xcc]) → drawNormalSizeUnit →
+  drawUnitImg → GRP_SetColor → 0x6dd00 → 0x6d288 → glColor4f(m_f*) →
+  glDrawArrays; port: canvas_blit_tinted + paperdoll_draw_frame_tinted.

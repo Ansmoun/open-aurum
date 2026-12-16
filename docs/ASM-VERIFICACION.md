@@ -127,7 +127,7 @@ Leyenda de verificación:
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
 | 0x2cbb0 | 0x3cbb0 | `changeInGameMenu` | ingamemenu.c, ingamemenu.h, main.c … | 1:1+golden | ingamemenu_golden.c, ingamemenu_test.py, inven_usi_test.py, shop_enckey_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_skey_test.py, shop_stouch_test.py |
-| 0x2fc08 | 0x3fc08 | `drawInGameMenuCharInfo` | levelup.h | 1:1 | - |
+| 0x2fc08 | 0x3fc08 | `drawInGameMenuCharInfo` | levelup.h | 1:1 (re-trazado u348, c05 §71: imagen+panel+cabecera, barras HP/MP/EXP con *0x58/max, HP/MP numericos "%d%s%d", blink mail tick%6>2, stats con color por signo, 2 rangos "%d-%d" con multiplicadores lider[0x34/0x38/0x3c/0x40], crit clamp 0x5f, resistencias "%d/%d" x7) | - |
 | 0x30738 | 0x40738 | `inGameMenuCharInfoKey` | ingamemenu.c, ingamemenu.h, main.c … | 1:1+golden | ingamemenu_golden.c, ingamemenu_test.py |
 | 0x30918 | 0x40918 | `inGameMenuCharInfoTouch` | ingamemenu.c, ingamemenu.h, main.c | 1:1+golden | ingamemenu_golden.c, ingamemenu_test.py |
 | 0x36194 | 0x46194 | `inGameMenuHelpKey` | ingamemenu.c, ingamemenu.h | 1:1+golden | ingamemenu_golden.c, ingamemenu_test.py |

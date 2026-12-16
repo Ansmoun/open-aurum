@@ -4521,3 +4521,14 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   compuesto ("KEY_STR_120"/"KEY_STR_121" + sprintf "%s %s" a buffer
   0x79b3c). 2 detalles menores PENDIENTE anotados (no afectan al hook).
   Sin cambios de codigo. Fila ASM actualizada. Cola: 3 -> 2.
+- u348 (contador real ~260): drawInGameMenuCharInfo @0x2fc08 (2818 B)
+  re-trazado por bloques (c05 §71): pintor completo de la pestana
+  personaje (imagen, panel 0x61964, cabecera clase+nombre+nivel, barras
+  HP/MP/EXP *0x58/max con colores 0xf75a00/0xa5dd/0xffc000, numericos
+  "%d%s%d", blink mail tick%6>2, 5 stats con color por signo 0xd5d73d/
+  0x2c99bd/0xffffff, 2 rangos de ataque "%d-%d" con multiplicadores
+  percent de lider[0x34-0x40], crit+getBladeSkill(0) clamp 0x5f,
+  velocidad, bloque atributos con caja 0x617a4, 7 resistencias
+  "%d/%d"). Sin cambios de codigo. Ids de stats -> etiquetas
+  KEY_STR_* PENDIENTE (no afecta). Fila ASM actualizada.
+  COLA plain "1:1": 2 -> 0. FASE 2 [C05] AGOTADA (46/46).

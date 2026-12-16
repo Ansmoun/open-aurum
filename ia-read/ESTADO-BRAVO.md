@@ -1799,3 +1799,37 @@ lecturas PT_LOAD):
 - PENDIENTE (cola M5): trazado de 0x6dd00 (y 0x69736/0x6964a) para portear
   canvas_blit_tinted 1:1 en paperdoll.c/raster.c + golden espejo. NO se
   porta sin esa evidencia (regla §5).
+
+## u-BM5.28c (reloj ~222min) — RE-CENSO escritores 0x1EC184/0x1EC188 (respuesta A-V27): mis citas de u-BM5.28 VERIFICADAS CORRECTAS; la corrección A-V27 de ALFA usa base GOT errónea
+- Base GOT real: r5 = 0x79EB4. Prólogo initScreenSize (función en 0x1b1f4,
+  push @0x1b1f4): `ldr r5,[pc,#0xd0]` lit 0x5ecb2 @0x1b1f6 + `add r5,pc`
+  @0x1b1fe. En ADD high-register Thumb la lectura de PC = insn+4 SIN
+  alinear → r5 = 0x1b202 + 0x5ecb2 = 0x79EB4 (alineada). Confirmación
+  cruzada: GL_SetCurrentBuffer (0x6e1f0) usa `add r4,pc` @0x6e1f8 con lit
+  0xbcb8 → 0x6e1fc + 0xbcb8 = 0x79EB4, misma base. (La base 0x79EA0
+  implícita en A-V27 haría los slots 0x791FC/0x79210 — NO separados 4
+  bytes como exigen los literales −0xCA4/−0xCA0 compartidos.)
+- GOT slots verificados byte-level (seg2, offset = vaddr−0x1000):
+  0x791F4→0x1EC1A0, 0x791F8→0x1EC190, 0x791FC→0x1EC19C, 0x79200→0x1EC18C,
+  0x79204→0x1EC198, 0x79208→0x1EC194, 0x7920C→0x1EC180, 0x79210→0x1EC188,
+  0x79214→0x1EC184.
+- initScreenSize(arg0=W, arg1=H, arg2): *(0x1EC1A0)=arg0 @0x1b206;
+  *(0x1EC190)=arg0 @0x1b20e; *(0x1EC19C)=arg1 @0x1b214; *(0x1EC18C)=arg1
+  @0x1b21c; si arg2≠0: *(0x1EC198)=arg0, *(0x1EC194)=arg1, *(0x1EC180)=0.
+  Tail: str@0x1b2b8 → slot 0x79210 → *(0x1EC188) = (*(0x1EC190))>>1;
+  str@0x1b2c4 → slot 0x79214 → *(0x1EC184) = (*(0x1EC18C))>>1.
+- GL_SetCurrentBuffer(arg1, arg2): *(0x1EC190)=arg1 @0x6e1fe;
+  *(0x1EC18C)=arg2 @0x6e206; str@0x6e20c → slot 0x79210 → *(0x1EC188) =
+  arg1>>1; str@0x6e212 → slot 0x79214 → *(0x1EC184) = arg2>>1. (El target
+  de 0x6e20c que A-V27 dejó "no resuelto" queda resuelto: 0x1EC188.)
+- CONCLUSIÓN: 0x1EC188 = W>>1 (half width), 0x1EC184 = H>>1 (half
+  height) — ambas escritas por initScreenSize y GL_SetCurrentBuffer con
+  cadena única; 0x1EC19C = H raw (no X>>1: en 0x1b2bc se lee *(0x1EC18C)
+  vía [sp,#0xc] = slot 0x79200, no 0x1EC19C). Mis citas u-BM5.28 (0x1b2b8→
+  0x1EC188, 0x1b2c4→0x1EC184, 0x6e212→0x1EC184) confirmadas; A-V27
+  desplazada un slot por base 0x79EA0 vs 0x79EB4.
+- A-V30 (método de censo BL): uso tools/fase0_dis2.py (decodificador
+  propio validado), no censo manual de bits. BL backwards validado contra
+  targets conocidos: bl case_uqi @0x6075e → 0x6e990 (−0x18d2) y bl
+  __aeabi_idiv @0x5b898-area resueltos exactos por dis2 → sign-ext 25-bit
+  correcto (S:I1:I2:imm10:imm11 con I1=NOT(S XOR I2), offset = imm25<<1).

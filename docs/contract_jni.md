@@ -1850,3 +1850,8 @@ Entradas .rel.plt (R_ARM_JUMP_SLOT) de los 9 imports de red, para futuros xrefs 
 | send | 0x79FE4 |
 | recv | 0x79FE8 |
 | inet_addr | 0x79FE0 |
+
+## 57. Llamadas a imports de red: vía PLT, no vía GOT pc-rel (u500)
+
+- Existe .plt con .rel.plt de 80 R_ARM_JUMP_SLOT.
+- **CERO** pares `ldr rX,[pc]+add rX,pc` en .text 0x1000-0x77A9C resuelven a las GOT de los 9 imports de red (0x79FC4-0x79FE8): los llamadores no acceden al GOT por pc-rel Thumb — pasan por los stubs PLT (codificación ARM, desensamblaje pendiente para la próxima sesión).

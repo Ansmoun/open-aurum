@@ -2042,3 +2042,9 @@ lecturas PT_LOAD):
   estados → drawUnit (fija u[0xc9]/u[0xcc]) → drawNormalSizeUnit →
   drawUnitImg → GRP_SetColor → 0x6dd00 → 0x6d288 → glColor4f(m_f*) →
   glDrawArrays; port: canvas_blit_tinted + paperdoll_draw_frame_tinted.
+- CORRECCIÓN DOC por u-BM5.53: contract_combate.md §13.3 (drawAlphaUnit
+  0x5ca54) — la llamada confirmada es drawUnit(unit, x, y, -1), 4 args por
+  registro (r3=-1 @0x5ca86-0x5ca88), no "2, -1" del pdc; resuelto el
+  "confirmar al portear" de la doc. Mi trazado coincide con lo ya
+  documentado en el resto (0xc9=3, 0xcc=0x64, scrollX/scrollY 0x519e/
+  0x51a0, caller drawMap @0x23d80, restore 0) — cross-validación.

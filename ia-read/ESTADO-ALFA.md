@@ -4245,3 +4245,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   adcs = (status==1) verificado por signo del carry. Tests
   questemoti/questmenu/event/cutscene OK, make all 0 warnings. Sin
   golden nuevo (sin cambio de conducta). Tiempo real: ~13 min.
+- u319 (min ~172-175 de jornada): checkHaveEvent @0x24640 (0x18 B)
+  confirmado 1:1 insn a insn: sbcs carry = (head != tail); port
+  event_have ya exacto. Sin cambio, sin golden. Tiempo real: ~3 min.

@@ -1409,3 +1409,11 @@ Re-trazado insn a insn con correcciones REALES al port (el binario manda):
   rn==0 unsigned).
 - Sin golden nuevo (sin cambio de conducta; questemoti_test.py ya
   cubre searchDialogCheck — 1:1+golden vigente).
+
+## §43 u319 — checkHaveEvent @0x24640 (0x18 B, ELF; Ghidra 0x34640):
+## confirmación 1:1 insn a insn
+- r2 = *(ev+0x536c) (head), r3 = *(ev+0x5370) (tail); subs r3, r0, #1
+  (r0 = head-tail) + sbcs r0, r3 @0x2464a-c: resultado = carry de
+  (u32)head-tail >= 1 = (head != tail). El port ya lo modela como
+  `ev->head != ev->tail` (event.c event_have) — EXACTO 1:1. Offsets
+  head/tail consistentes con count @ev+0x5368 (§42).

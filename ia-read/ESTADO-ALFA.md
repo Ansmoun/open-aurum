@@ -5892,3 +5892,13 @@ Contador: 7612 s.
 - HIPÓTESIS marcada: sub_60998/sub_61670 = rutinas de dibujo de texto.
 - Corrección hecha ANTES del commit (lección u458-bis aplicada).
 - Oráculo tools/jni_u461_audit.py: 3 checks, TODO CONFORME.
+
+## u462 — contract_jni §37: ref 0x296F6 de KEY_STR_4 es dibujo de texto
+
+- El sitio 0x296EE/0x296F6 pasa KEY_STR_4 a sub_6C414 con
+  (x=0x4B, y=0x1E, color=4) — mismo patrón de dibujo que UPLOAD (§36).
+  REFUTADO el "uso en cifrado" de §34 para este sitio (pantalla que
+  muestra el texto de la clave). Sitio 0x1D7AC queda como candidato
+  real de cifrado; desglose pendiente.
+- Corrección honesta del oráculo: encodings movs r2/r3 = 0x221E/0x2304.
+- Oráculo tools/jni_u462_audit.py: 5 checks, TODO CONFORME.

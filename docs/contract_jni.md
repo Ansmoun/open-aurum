@@ -1558,3 +1558,15 @@ HIPÓTESIS marcada: sub_60998/sub_61670 son rutinas de dibujo de texto
 (guardan str + posición + color), no verificado su rol exacto.
 
 Oráculo tools/jni_u461_audit.py: TODO CONFORME.
+
+## 37. Corrección: la ref 0x296F6 de KEY_STR_4 es dibujo de texto (u462)
+
+Enmienda a §34: el sitio 0x296EE/0x296F6 (zona lógica) pasa la string
+KEY_STR_4 a sub_6C414 con (r1=0x4B, r2=0x1E, r3=4) — MISMO patrón de
+dibujo de texto que UPLOAD (§36), seguido de sub_6C278(2,...). Su uso
+"en cifrado/firmado del save" queda REFUTADO para este sitio (pantalla
+de diagnóstico/UI que muestra el texto de la clave). El sitio
+0x1D7A6/0x1D7AC (zona wrappers 0x1Dxxx) sigue como candidato real de
+uso en cifrado; su desglose queda pendiente (próxima unidad).
+
+Oráculo tools/jni_u462_audit.py: TODO CONFORME.

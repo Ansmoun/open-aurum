@@ -4841,3 +4841,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   pathspec/rama, lección anotada); citas w.java:53-66/73-79/10/22,
   x.java:18/24, Activity:282 todas correctas. A-V16 cerrada por ambos.
   Detalle en §36.113.
+- u376 (contador real 133): cotejo del port contra el contrato de
+  registro de u371 — CONFORME sin cambios: questemoti.h ya documenta
+  counts[1]=partyCount/counts[2] (s8) @0x111818 y el array de grupo 2
+  @0x11195c = 0x11181c + 0x140 (= ptrs[2*0x28], stride 0xA0 B/grupo
+  según u371) y ptrs[0] = héroe; cita 0x24eaa verificada (ldrsb
+  [r6,r3], r3=2 via literal @0x24e86). cutscene.c/event.c/main.c usan
+  addNewUnit (0x46dc0 vía bl @0x56df8) — misma ruta de alta trazada.

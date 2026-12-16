@@ -46,10 +46,10 @@ Leyenda de verificación:
 | EMOTICONES | 3 | 2 | 1 | 0 | 0 |
 | MASCOTAS (PET) | 1 | 1 | 0 | 0 | 0 |
 | DUNGEONS ESPECIALES | 2 | 1 | 1 | 0 | 0 |
-| CARGA/GESTION IMAGENES | 4 | 4 | 0 | 0 | 0 |
+| CARGA/GESTION IMAGENES | 4 | 3 | 1 | 0 | 0 |
 | RENDER GL/GRP (middleware) | 38 | 27 | 11 | 0 | 0 |
 | PUENTE JNI/ANDROID | 2 | 0 | 2 | 0 | 0 |
-| FORMATOS/MIDDLEWARE | 7 | 4 | 3 | 0 | 0 |
+| FORMATOS/MIDDLEWARE | 7 | 5 | 2 | 0 | 0 |
 | LIBC/COMPILADOR | 29 | 25 | 4 | 0 | 0 |
 | PLATAFORMA/PANTALLA | 5 | 5 | 0 | 0 | 0 |
 | UTIL/LOCALIZACION | 12 | 12 | 0 | 0 | 0 |

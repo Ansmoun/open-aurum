@@ -2331,3 +2331,16 @@ lecturas PT_LOAD):
 - Suite completa 181/181 (180 + pngcrc), make -C port all 0 warnings.
   Matriz actualizada: CARGA/GESTION IMAGENES 4|4|0 (fila 0x7bf3c ->
   1:1+golden, pngcrc_golden.c/pngcrc_test.py).
+- B6 (post u-BM5.65): auditoria de coherencia matriz vs resumen (script
+  ad-hoc). Corregido: resumen FORMATOS/MIDDLEWARE 7|4|3 -> 7|5|2 (PNG_Write_CRC
+  ahora con golden; quedan sin golden FILE_GetResourceData y
+  MC_grpGetImageProperty). CARGA/GESTION IMAGENES se mantuvo 4|3|1 (la fila
+  0x7bf3c pertenece a FORMATOS, no a CARGA — correccion de mi primera edicion).
+  Resto de secciones verificadas coherentes (COMBATE/SKILLS 70|70|0 confirmado
+  con conteo directo).
+- Barrido adicional '1:1 sin golden' de mi carril: sin candidatos goldenable
+  (setDropItemForEquip=hook sin implementacion en port; caseD_4=epilogo
+  compartido 14B; checkDefenseMode 0x53bb4=veneer bx lr; checkNewFreePowerDungeon
+  sin port; drawImageNumber PENDIENTE real en port; resto = rayapp.c del COORD).
+  PREGUNTA al COORD enviada (ref: rayapp.c) para drawDialog/drawGameUIDialogueBox/
+  loadCutSceneImage. Oraculo ASAN+UBSan adicional sobre pngcrc_golden: limpio.

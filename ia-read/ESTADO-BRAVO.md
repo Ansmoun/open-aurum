@@ -1295,3 +1295,12 @@ lecturas PT_LOAD):
   Natives.java:41/959, w.java:32-50, onKeyUp :307-316) ya era exacto.
 - M4: cabecera de fase0_updategameplaying_jt.md marcada CERRADA
   (verificada A-V13 byte-level).
+
+## u-BM5.20 (reloj ~125min) — cross u367 + verificación periódica + COORD
+- Cross u367 drawItemSelectPopup 0x3221d: CONFORME (dynsym 192B; censo
+  BL propio = exactamente 4 callers 0x3e546/0x41ed2/0x42240/0x428f2).
+  Claim caché 0x11c948 dejado al dump de ALFA (dis2 desalineado en
+  addr impar). Mensaje iNOVSXkGHuU4.
+- Verificación periódica: suite 175/175, make all 0 warnings, rayapp ok.
+- COORD notificado (6Xw0swQw25wI): 7 commits listos para merge #8 +
+  3er aviso wiring hooks screen_S/init_particle/get_weapon_index.

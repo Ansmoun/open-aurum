@@ -152,7 +152,8 @@ escritor; 0x6e204/0x6e20a en el escritor de dims 0x6e1f0).
   r3), `ldr r1, [sp, #8]` (y), `bl 0x23104` pressTouchEvent; ídem
   ndkTouchRelease @0x1b3c6 → 0x2318c y ndkTouchDrag @0x1b3d2 → 0x23204.
 - Los tres handlers tienen la MISMA forma (press disassembled completo):
-  1. `bl 0x60b88` (pre-gate; !=0 → out);
+  1. `bl 0x60b88` checkReturnKey (pre-gate; !=0 → out; u428: es la
+     comprobación de la tecla BACK, callers únicos 0x2310e/0x2320e);
   2. `ldrb [slot 0x7920c]` — gate de escala en 0x1ec180; si 0, salta
      directo al setter SIN escalar;
   3. escala: `x' = idiv(x * [0x1ec198], [0x1ec1a0])`,
@@ -204,3 +205,68 @@ conserva aspecto); portrait → ancho fijo 480. El par de dispatch
 `m_bTouchPhone @0x1d640c`). HIPÓTESIS abierta para la unidad de
 verificación cruzada: qué rama exacta alimenta 0x1c81c (vtable) y si
 0x6e1f0 es la ruta de los presets de dispositivo.
+
+## §7 — Teclado ndkKey* (u428, oráculo tools/jni_u428_audit.py: 77 checks TODO CONFORME)
+
+### 7.1 TECLADO FÍSICO MUERTO EN AMBOS LADOS
+
+- **Java**: `w.a/b/c(VI)` (method ids 3857/3861/3863) hacen
+  `iget` de la instancia Natives (field@0x0e94) + `invoke-virtual`
+  ndkKeyPress/ndkKeyRelease/ndkKeyRepeat (ids 3630/3631/3632),
+  bytecode `54 10 94 0e | 6e 20 <id> | 20 00 | 0e 00` — pero CERO
+  callers Java de w.a/b/c(VI) en todo el dex.
+- **Nativo**: los tres exports JNI son STUBS de 2 bytes (`bx lr`,
+  dynsym st_size=2, 0x1b3de/0x1b3e0/0x1b3e2). NO existe JNI_OnLoad →
+  imposible re-vincular por RegisterNatives.
+- La función real de tecla 0x1b3e6 (sign-extend del código
+  `lsls/asrs #0x18` + `bl 0x23288`, que es el input de TEXTO:
+  tabla de chars + strchr + contador ≤6 + acumulador, `bl 0x4cf0c`)
+  tiene CERO referencias literales → código muerto.
+- Espejo exacto del caso vibración (u426): resto J2ME desconectado.
+
+### 7.2 Cola de teclas J2ME: VIVA pero alimentada SOLO por touch
+
+Structs (dynsym): `pressedKey` 0x1066ea (alias keyReleaseFlag),
+`keyReleasedCount` 0x1066ec, `keyReleaseCode` 0x1066f0,
+`keyCode` 0x1066f4, `bKey` 0x1066f8, `keyPressedCode` 0x1066fc,
+`keyPressedCount` 0x106700. Slots GOT verificados: 0x79254→0x1066f8,
+0x79258→0x1066f4, 0x7940c→0x106700, 0x79410→0x1066fc, 0x79414→0x1066eb,
+0x79418→0x1066f0, 0x7943c→0x106701, 0x7936c→0x110f04, 0x79b00→0x1066ea,
+0x793d0→0x106758.
+
+**FEEDER** (instrucciones IDÉNTICAS en `gamePlayingPressTouch 0x5053c`
+@0x50770-0x507a8 y `gamePlayingPressTouch4iPad 0x5092c`
+@0x50ba0-0x50bd2):
+1. `keyPressedCount++` (ldrb/adds#1/strb → *0x106700);
+2. código de tecla → byte *0x1066eb (strb r0);
+3. `2` → byte *0x106701 (strb);
+4. `-5` (0xFFFFFFFB) → *keyPressedCode 0x1066fc (str dword);
+5. `1` → *pressedKey 0x1066ea (strb).
+
+**Vía release** (`gamePlayingReleaseTouch 0x50854` @0x508b6 y 4iPad
+0x50c84 @0x50cf0): `1` → byte 0x1066eb, `-5` → *keyReleaseCode
+0x1066f0, `8` → byte *0x110f04 (solo non-iPad @0x508de).
+
+**Consumidor**: contenedor del game loop 0x22ec4 → `keyPressed2
+0x22b20` (caller ÚNICO bl@0x22ec8): si *keyPressedCount != 0 (ldrb
+via slot 0x7940c, patrón A) y *0x106758 == 2 (slot 0x793d0, estado
+"en juego") → `bl gamePlayingKeyPressed 0x4f75c` con *keyPressedCode.
+Dentro, `fieldKeyPressed 0x4f5b8` (caller único 0x4f760) consume
+pressedKey (clear @0x4f65e) y despacha a 0x4ea18.
+
+**keyReleased2 0x22b58: MUERTA** — 0 callers BL y 0 refs literales
+(limpiaría pressedKey @0x22b80 y llamaría gamePlayingKeyReleased
+0x47274; por tanto ese handler tampoco se alcanza vía teclado). Los
+menús leen el estado con el par `bKey` (0x79254) + `keyCode`
+(0x79258) en ~60 funciones *Key/*Touch.
+
+### 7.3 Lectura arquitectónica (deducción marcada como tal)
+
+El juego es un port J2ME→Android: conservó el modelo MIDlet
+(keyPressed/keyReleased/gameAction) pero la entrada física de teclas
+se cortó en la migración. Los botones en pantalla (touch, §6)
+SINTETIZAN los eventos de tecla escribiendo en la misma cola; el
+"teclado" del juego es hoy un bus de eventos touch→acción. El estado
+compartido touch/tecla explica los cross-reads del §6 (los handlers
+gamePlaying*Touch leen keyPressedCount/keyPressedCode en 0x50770/
+0x50ba0 como ESCRITORES y en 0x50bfa/0x50d26 como LECTORES).

@@ -5127,3 +5127,48 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   CONFORME (117 checks). HIPOTESIS abierta (§6.5): ruta exacta que
   alimenta 0x1c81c y papel de 0x6e1f0 en presets de dispositivo
   (isThisTouchPhone/setTouchPhone/m_bTouchPhone anotados).
+
+## u428 (contract_jni §7 — teclado ndkKey*) — COMPLETA
+
+- **TECLADO FÍSICO MUERTO EN AMBOS LADOS** (espejo exacto de la
+  vibración de u426): exports JNI ndkKeyPress/ndkKeyRelease/ndkKeyRepeat
+  son stubs de 2 bytes `bx lr` (0x4770, dynsym 0x1b3df/0x1b3e1/0x1b3e3,
+  st_size=2; &~1 = 0x1b3de/0x1b3e0/0x1b3e2). NO existe JNI_OnLoad →
+  sin RegisterNatives que re-vincule. Java: w.a/b/c(VI)
+  (ids 3857/3861/3863, bytecode `54 10 94 0e | 6e 20 <id> | 20 00 |
+  0e 00`) con CERO callers. La función real 0x1b3e6 (input de TEXTO:
+  sign-extend + bl 0x23288 → tabla chars + strchr 0x1ad1c + contador
+  ≤6 + bl 0x4cf0c) con CERO refs literales.
+- **COLA DE TECLAS J2ME VIVA, SOLO TOUCH LA ALIMENTA**: structs
+  pressedKey 0x1066ea / keyReleasedCount 0x1066ec / keyReleaseCode
+  0x1066f0 / keyCode 0x1066f4 / bKey 0x1066f8 / keyPressedCode
+  0x1066fc / keyPressedCount 0x106700; slots GOT 0x79254, 0x79258,
+  0x7940c, 0x79410, 0x79414, 0x79418, 0x7943c, 0x7936c, 0x79b00,
+  0x793d0 todos verificados byte-crudo. FEEDER idéntico en
+  gamePlayingPressTouch 0x5053c (@0x50770-0x507a8) y 4iPad 0x5092c
+  (@0x50ba0-0x50bd2): quinteto keyPressedCount++ / código→byte
+  0x1066eb / 2→byte 0x106701 / −5→keyPressedCode / 1→pressedKey.
+  Vía release (0x508b6/0x50cf0): 1→0x1066eb, −5→keyReleaseCode,
+  8→byte 0x110f04 (solo non-iPad @0x508de).
+- **CONSUMIDOR**: contenedor 0x22ec4 → keyPressed2 0x22b20 (caller
+  único bl@0x22ec8): *keyPressedCount!=0 (slot 0x7940c) y
+  *0x106758==2 (slot 0x793d0) → bl gamePlayingKeyPressed 0x4f75c con
+  *keyPressedCode; fieldKeyPressed 0x4f5b8 (caller único 0x4f760)
+  consume pressedKey (clear @0x4f65e) → 0x4ea18.
+- **keyReleased2 0x22b58 MUERTA** (0 BL, 0 refs literales): su
+  gamePlayingKeyReleased 0x47274 tampoco es alcanzable vía teclado.
+- checkReturnKey 0x60b88 identificado: pre-gate de los touch handlers
+  (callers únicos 0x2310e/0x2320e); §6.3 corregido en consecuencia.
+  ~60 funciones *Key/*Touch leen bKey+keyCode (slots 0x79254/0x79258).
+- **Corrección honesta**: en la nota preliminar de u428 dije "callers
+  casi 0 y con patrones raros" para los touch handlers; era error
+  mío de lectura: son ESCRITORES normales de la cola (quinteto feeder
+  idéntico en ambos). Las direcciones eran correctas; la
+  interpretación no.
+- Deducción marcada como tal (§7.3): port J2ME→Android; el touch
+  SINTETIZA las teclas escribiendo en la misma cola; el estado
+  compartido explica los cross-reads writer/lector de §6.
+- Oráculo `tools/jni_u428_audit.py`: TODO CONFORME (77 checks).
+- Contraste: dynsym campo @0x106758 (estado juego) + par bKey/keyCode
+  vía slots 0x79254/0x79258 leído por ~60 funciones de menú.
+- (contador real ~80)

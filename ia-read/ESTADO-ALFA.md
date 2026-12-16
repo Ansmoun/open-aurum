@@ -4971,3 +4971,5 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   DESPLAZADOS: 0x1B2B8→0x1EC19C (no 0x1EC188), 0x1B2C4→0x1EC188 (no
   0x1EC184), 0x6E212→0x1EC188 (no 0x1EC184). Cadena exacta: *arg1 →>1→
   0x1EC19C →>1→ 0x1EC188. 0x1EC184 sin escritor verificado. c05 §97.1.
+- u411/A-V28 (contador real 190): auto-auditoría §96/§97 — 17/17 citas
+  CONFORME por capstone (0 divergencias). c05 §97.2.

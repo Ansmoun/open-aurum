@@ -4970,3 +4970,12 @@ Método de BRAVO VERIFICADO contra el ELF (asrs #1 ×3 ✓, dos escritores de
   aquí (método de barrido, plausible); el hipótesis de spawn ±half/2
   (0x684B4) queda coherente con 0x1EC188 = mitad-de-mitad.
 - Acción: REPORTE a BRAVO con las 3 citas corregidas; doc §97.1.
+
+### §97.2 — A-V28 (u411, 2026-12-16): auto-auditoría §96/§97 — 17/17 CONFORME
+
+Re-lectura capstone de 17 citas (push/add r4,pc/str locale/subs/cmp/bls,
+bl case_uhi/createImage/setLogoStatus, cmp r3,#9, bl addNewUnit + stores
+rec[0xC9]/rec[0x82], exit fase++ ldrb/adds/strb, bl case_uqi, bucle
+newGameUnit + adds r5, bl initGamePlaying, setGameStatusGameMenu(6) en
+loadType 0 fase 8 y orden INVERSA en loadType 3 fase 6): 17 verbatim
+CONFORME. **0 divergencias.**

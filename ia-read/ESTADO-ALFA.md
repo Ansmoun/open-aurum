@@ -4678,3 +4678,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x6cc85, holder via MC_knlFree 0x6bfc5, A[arg0]=0. Counts: helmet 12,
   head 36, body 82, sword 72, shield 48, armor 21, rh/lh 50, boots/etcl
   70. Tabla completa en c05 §79.
+- u359 (contador real 90): re-trazado insn-a-insn de showHideObject
+  0x45e29 (232 B). Rejilla de objetos s16 en map+0x32da (stride 0x66,
+  dims 0x5155/0x5156 compartidas con u352/u353). Modo!=0: limpia hasta
+  4 celdas ==arg1 a -1 grabando (fila,col) en P=*(0x79960)/Q=*(0x79964)
+  (máx 4: aborta cuando contador (s8) > 3); modo==0: restaura en orden.
+  Sin callers bl → llamada indirecta (PENDIENTE tabla de eventos).
+  Detalle en c05 §80.

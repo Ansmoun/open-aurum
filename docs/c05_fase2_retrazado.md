@@ -3255,3 +3255,106 @@ Slots .got consecutivos (0x798e0..0x79928, paso 8), arrays .bss todos (sin bytes
 - Dump 0x43730..0x43780 (disann) + lectura cruda de pool/cmp por función (script con base ADR = (a+0xc)&~3).
 - dynsym: checkAndFreeHelmet (1308, 72), GL_DestroyTexture (575, 22), MC_knlFree (311, 12).
 - Nota: el destroy de textura aquí es GL_DestroyTexture 0x6cc85 (22 B) — no confundir con el destroy 0x6cc84 citado en unidades previas (misma entrada Thumb).
+
+## §80 u359 — showHideObject 0x45e29 (232 B, 0x45e28..0x45f10): re-trazado insn a insn
+
+dynsym: `00045e29 232 FUNC GLOBAL showHideObject` (1347). Opera sobre el MISMO struct de mapa de u352/u353 (dims (s8)+0x5155 filas / (s8)+0x5156 cols).
+
+### Trazado (r0 = map, r1 = valor, r2 = modo)
+
+Locales: sp+0x10 = map, sp+0x18 = valor (arg1), sp+0x1c = modo (arg2), sp+0x24 = filas, sp+0x20 = cols, sp+0x4 = (s16)outer, sp+0xc = idx*2, sp+0x14 = dir de celda actual, sp+0x8 = P. Registros: r5 = map (avanza +0x66 por fila), r4 = col*2, r0 = col (inner), r2/ip = fila (outer), r3 = contador de celdas procesadas (máx 4), r1 = base .got 0x79eb4.
+
+```
+0x45e28  push {r4,r5,r6,r7,lr} ; sub sp,#0x2c
+0x45e2c  str r0,[sp,#0x10] ; 0x45e2e adds r5,r0,#0
+0x45e30  ldr r0,[pc,#0xc4] ; lit 0x5155
+0x45e32  str r1,[sp,#0x18] ; 0x45e34 str r2,[sp,#0x1c]
+0x45e36  ldr r1,[pc,#0xc4] ; lit 0x34074
+0x45e38  ldrsb r0,[r5,r0]          ; filas = (s8)map[0x5155]
+0x45e3a  movs r2,#0                ; outer = 0
+0x45e3c  add r1,pc                 ; r1 = 0x79eb4 (.got)
+0x45e3e  adds r3,r2,#0             ; r3 = 0 (contador matches)
+0x45e40  str r0,[sp,#0x24]
+0x45e42  b 0x45ed4
+; --- cabeza externa ---
+0x45ed4  ldr r7,[sp,#0x24]
+0x45ed6  (s16)r2 ; cmp r6,r7 ; bge 0x45ef2   ; outer >= filas → fin
+0x45ede  ldr r0,[sp,#0x10] ; lit 0x5156
+0x45ee2  movs r4,#0                ; r4 = 0 (offset bytes)
+0x45ee6  ldrsb r0,[r0,r7]          ; cols = (s8)map[0x5156]
+0x45ee8  mov ip,r2                 ; ip = outer
+0x45eec  str r0,[sp,#0x20]
+0x45eee  adds r0,r4,#0             ; inner = 0
+0x45ef0  b 0x45ec0
+; --- cabeza interna ---
+0x45ec0  ldr r6,[sp,#0x20]
+0x45ec2  (s16)r0 ; cmp r7,r6 ; blt 0x45e44   ; inner < cols → cuerpo
+0x45eca  mov r2,ip ; adds r2,#1 (u16) ; adds r5,#0x66   ; fila siguiente
+0x45ed4  (loop)
+; --- cuerpo ---
+0x45e44  r6 = (s8)r3
+0x45e48  cmp r6,#3
+0x45e4a  bgt 0x45ef2               ; >3 matches procesados → FIN total
+0x45e4c  ldr r2,[sp,#0x1c] ; cmp r2,#0
+0x45e50  beq 0x45e88               ; modo==0 → RESTAURAR
+; ----- MODO SHOW (modo != 0): limpiar celdas == valor -----
+0x45e52  ldr r7,[pc,#0xac] ; lit 0x32da
+0x45e54  adds r2,r5,r4 ; 0x45e56 adds r7,r2,r7   ; dir celda = map + 0x66*fila + col*2 + 0x32da
+0x45e58  str r7,[sp,#0x14]
+0x45e5c  ldrsh r2,[r7]             ; (s16)celda
+0x45e5e  ldr r7,[sp,#0x18]         ; valor
+0x45e60  cmp r2,r7
+0x45e62  bne 0x45eb8               ; no match → siguiente
+0x45e64  ldr r2,[pc,#0x9c] ; lit 0xfffffaac → slot 0x79960 → P=0x10fb28 (.bss)
+0x45e66  mov r7,ip                 ; fila
+0x45e68  adds r3,#1                ; match++
+0x45e6a  ldr r2,[r1,r2]
+0x45e70  str r2,[sp,#8]
+0x45e72  lsls r2,r6,#1             ; idx*2 (idx = match ANTES de incrementar)
+0x45e76  strh r7,[r2,r6=P]         ; P[idx] = (s16)fila
+0x45e78  ldr r7,[pc,#0x8c] ; lit 0xfffffab0 → slot 0x79964 → Q=0x10fb20 (.bss)
+0x45e7a  movs r6,#1 ; rsbs r6,r6,#0   ; -1
+0x45e7e  ldr r7,[r1,r7]
+0x45e80  strh r0,[r2,r7=Q]         ; Q[idx] = (s16)col
+0x45e82  ldr r2,[sp,#0x14]
+0x45e84  strh r6,[r2]              ; celda = -1
+0x45e86  b 0x45eb8
+; ----- MODO HIDE (modo == 0): restaurar en orden -----
+0x45e88  ldr r2,[pc,#0x78] ; lit 0xfffffaac → P
+0x45e8a  lsls r6,r6,#1             ; idx*2 (idx = matches ya restaurados)
+0x45e8c  ldr r2,[r1,r2]
+0x45e8e  str r6,[sp,#0xc]
+0x45e90  ldrsh r2,[r6,r2]          ; P[idx]
+0x45e92  ldr r6,[sp,#4]            ; (s16)outer
+0x45e94  cmp r2,r6
+0x45e96  bne 0x45eb8
+0x45e98  ldr r2,[pc,#0x6c] ; lit 0xfffffab0 → Q
+0x45e9e  ldrsh r6,[r6,r2]          ; Q[idx]
+0x45ea0  cmp r6,r7                 ; r7 = (s16)inner (de la cabeza interna)
+0x45ea2  bne 0x45eb8
+0x45ea4  ldr r6,[pc,#0x58] ; lit 0x32da
+0x45ea6  adds r2,r5,r4 ; 0x45eaa adds r7,r2,r6   ; dir celda
+0x45ea8  adds r3,#1                ; idx++
+0x45eac  movs r6,#0x18 ; ldrh r2,[r6,sp]         ; (u16)valor (sp+0x18)
+0x45eb2/4  uxtb r3
+0x45eb6  strh r2,[r7]              ; celda = (s16)valor
+0x45eb8  adds r0,#1 (u16)          ; inner++
+0x45ebe  adds r4,#2                ; offset += 2
+0x45ec0  (loop interno)
+0x45ef2  add sp,#0x2c ; pop {r4,r5,r6,r7,pc}
+; pool 0x45ef8..0x45f10: 0x5155, 0x34074(base), 0x32da, 0xfffffaac, 0xfffffab0, 0x5156
+```
+
+### Semántica (byte-level)
+
+Rejilla de OBJETOS del mapa: s16 en map + 0x32da + 0x66*fila + 2*col, filas = (s8)map[0x5155], cols = (s8)map[0x5156] (mismas dims que la rejilla de unidades de u352/u353; stride de fila 0x66 = 102 bytes → hasta 51 celdas s16 por fila).
+
+- Modo != 0 (SHOW/limpiar): recorre la rejilla; cada celda con valor (s16) == arg1 se pone a -1 y su posición se apunta en P=*(0x79960→0x10fb28)[idx]=fila y Q=*(0x79964→0x10fb20)[idx]=col (idx secuencial). La función ABORTA el barrido en cuanto el contador de celdas procesadas (s8) supera 3 → MÁXIMO 4 celdas por llamada (idx 0..3; arrays de 4 s16 contiguos 0x10fb20..0x10fb2f).
+- Modo == 0 (HIDE/restaurar): re-barre en el mismo orden fila-major; cuando la celda actual coincide con P[idx]/Q[idx] (la lista grabada en el show anterior, consumida EN ORDEN), escribe (s16)arg1 en la celda e idx++.
+- Sin callers por bl directo en .text → llamada INDIRECTA (tabla de eventos de mapa / puntero). PENDIENTE localizar el registro. Slots: 0x79960→0x10fb28, 0x79964→0x10fb20 (ambos .bss).
+
+### Verificación
+
+- Dump 0x45e28..0x45f10 (disann); slots 0x79960/0x79964 leídos de .data (file = vaddr-0x1000).
+- Barrido BL completo → 0 callers; dynsym showHideObject (1347, 232).
+- Coherencia con u352/u353: mismas celdas dims (0x5155/0x5156), otra rejilla (0x32da s16 vs 0x4728 stride 0x33).

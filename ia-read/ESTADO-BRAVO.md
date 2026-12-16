@@ -605,3 +605,13 @@ drawFrontScreenEffect, contador u8 *(GOT 0x7943c) con wrap, resets
 *(GOT 0x7940c)=0 / *(GOT 0x79440)=1 / *(GOT 0x79254)=0, drawTouchEffect,
 initTouchEvent, play2. Sin cambios de código. docs:
 fase0_boot_dungeons_otros.md §7, fase0_INDEX.md rev. 123.
+
+## B-F5.4 (rev. 124, 2026-12-16) — HECHA
+Flujo de frame completo verificado: updateTimeCount 0x22d40 incrementa
+el contador global *(GOT 0x79250) (mismo slot que getSetNameDefineIdx
+mode 2) con cap 1.000.000 (literal @0x22d5c = 0xf4240); frame_update
+0x230d8 = updateTimeCount + wrapper 0x22d0c; frame_paint 0x230e4 =
+paintGame2 + flag spawn diferido *(GOT 0x79450) → spawnMyUnit 0x5b898.
+Callers verificados por BL-sweep: bl @0x1b3b0 (update) y @0x1b3b4
+(paint), consecutivos en el loop principal ~0x1b3xx. Sin cambios de
+código. docs: fase0_boot_dungeons_otros.md §8, fase0_INDEX.md rev. 124.

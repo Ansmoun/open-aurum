@@ -1354,3 +1354,5 @@ EOF
 ## Rev. 122 (2026-12-16, B-F5) — B-F5.2: updateLoad 0x22b90 + wrapper de frame 0x22d0c verificados — veneer BYTE __gnu_thumb1_case_uqi (0x6e990), dos fases de carga (normal 8 / red 6), regla literal 2-mod-4 corregida
 
 ## Rev. 123 (2026-12-16, B-F5) — B-F5.3: paintGame2 0x22ec4 verificado — dispatch openPaint/gamePlayingPaint/drawLoadStatus/gameMenuPaint con gate de 7 exclusiones, cola común con contador u8 en GOT 0x7943c
+
+## Rev. 124 (2026-12-16, B-F5) — B-F5.4: flujo de frame completo verificado — updateTimeCount 0x22d40 (contador GOT 0x79250 cap 1M), frame_update 0x230d8 + frame_paint 0x230e4 (spawnMyUnit diferido vía GOT 0x79450), callers consecutivos @0x1b3b0/b4

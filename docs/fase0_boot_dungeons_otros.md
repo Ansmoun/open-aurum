@@ -346,3 +346,36 @@ se cumple ninguna de estas exclusiones; bl gameMenuPaint (0x420b8)
 Pool @0x22f6c-0x22f87. Literal base aplicada: (insn & ~3) + 4 + imm×4
 (regla B-F5.2 §6); slots resueltos: 0x793d0 (selector), 0x793d4
 (índice de menú), 0x7943c/0x7940c/0x79440/0x79254 (colas).
+
+## 8. B-F5.4 (2026-12-16, BRAVO, rev. 124) — flujo de frame completo: updateTimeCount 0x22d40, entry points 0x230d8/0x230e4 y sus callers
+
+### updateTimeCount 0x22d40 (11 instrucciones)
+
+r3 = literal @0x22d58 (0x56508) + pc(0x22d48, add r3,pc @0x22d44) =
+**GOT 0x79250** — el MISMO contador int que usa getSetNameDefineIdx
+mode 2 (B-F3.3). r2 = (*ptr) + 1; store; cap: si r2 > r1 → reset 0,
+con r1 = literal @0x22d5c = 0xf4240 (1.000.000). bx lr. Es el tick
+global por frame (se resetea por cap, no por módulo).
+
+### Entry points (en 0x230xx)
+
+- **frame_update 0x230d8**: push {r3,lr}; bl updateTimeCount (0x22d40)
+  @0x22d0e→0x230da; bl wrapper de frame 0x22d0c @0x230de (§6:
+  runNetwork/runSound/runVib/updateScreenEffect + dispatch
+  gamePlayStatus 2→updateGamePlaying 3→updateLoad); pop.
+- **frame_paint 0x230e4**: push {r3,lr}; bl paintGame2 (0x22ec4)
+  @0x230e6 (§7); r3 = *(GOT 0x79450) (literal @0x23100 = 0x56360 +
+  pc 0x230f0); si (u8)\*ptr != 0 → \*ptr = 0 y bl spawnMyUnit
+  (0x5b898) @0x230fa; pop. = flag de spawn diferido de unidad propia.
+
+### Callers (BL-sweep verificado, sin falsos: formato hw1/hw2 + I1/I2)
+
+- bl frame_update @0x1b3b0
+- bl frame_paint @0x1b3b4 — consecutivos dentro de la función en
+  ~0x1b3xx (loop principal de frames; trazado profundo pendiente de
+  otra unidad).
+
+Cadena completa: LOOP ~0x1b3b0 → frame_update → updateTimeCount +
+wrapper → updateGamePlaying/updateLoad; frame_paint → paintGame2 →
+(openPaint | gamePlayingPaint | drawLoadStatus | gameMenuPaint) +
+drawFrontScreenEffect + touch + play2.

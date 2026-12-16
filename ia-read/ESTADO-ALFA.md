@@ -6073,3 +6073,4 @@ Contador: 7612 s.
 - LECCIÓN DEFINITIVA registrada: el oráculo se ejecuta en una llamada
   bash SEPARADA y se verifica su salida antes de cualquier commit;
   prohibidas las cadenas largas && con heredoc.
+- u485: getFileSize "(Ljava/lang/String;)J" wrapper 0x1C304-0x1C366 (r5=env 0x791EC, r4=clase) confirma modelo — SEXTA validación (contract_jni §49). Corrección honesta del oráculo: pc del add r5,pc es insn+4=0x1C31C, no 0x1C31A; detectado ANTES del commit gracias a la disciplina de oráculo en llamada separada. 6 checks TODO CONFORME.

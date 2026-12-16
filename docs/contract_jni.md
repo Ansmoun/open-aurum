@@ -1757,3 +1757,14 @@ wrapper. Oráculos de la jornada: 28 archivos (u444-u483), 27/27 en
 batería extendida u482 + u483 verificado individualmente.
 
 Oráculo tools/jni_u484_audit.py: TODO CONFORME.
+
+## 49. getFileSize: sexta confirmación del modelo (u485)
+
+Desglose a mano de getFileSize (0x1C304-0x1C37E+): struct familia
+0x1C30E+0xE9FCA = 0x1062D8; env2 0x1C31A+0x5CED0 = 0x791EC; nombre
+0x1C33A+0x58511 = 0x7484B "getFileSize"; firma 0x1C33C+0x584AD =
+0x747E9 "(Ljava/lang/String;)I"; mid guardado en 0x1C344+0x5CEAC =
+0x791F0 (sexto con el slot genérico); NewStringUTF para el argumento.
+Modelo §40/§41 validado con 6 wrappers independientes.
+
+Oráculo tools/jni_u485_audit.py: TODO CONFORME.

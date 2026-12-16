@@ -4831,3 +4831,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   tabla jump 0x1b0ba, cadenas 0x742c0/d5, GOTs 0x202620/24, tamaños de
   las 5 huérfanas por frontera de prólogo). Sin divergencias. Detalle
   en fase0_zona_red §99.
+- u375 (contador real 133): spot-check de mis citas A-V18/A-V15
+  (§36.106/107) — 7/7 CONFORME con capstone (0x66fd8 adds r3,#4,
+  0x66fe0 movs r2,#0, 0x66fb6 blt→0x66fd8 [raw db0f = imm8 0x0f,
+  target insn+4+imm8*2], 0x66fd0 str r7,[r1,r4], 0x67afe rsbs,
+  0x67b0c str r7,[r1,#8], 0x67b0e stm r2!,{r6}).

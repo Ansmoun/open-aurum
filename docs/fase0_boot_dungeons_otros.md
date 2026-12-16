@@ -220,3 +220,84 @@ Notas:
   floats — no instrucciones.
 - g2=7 loop @0x55900-0x55978: r7 = índice, r4 += 4 (stride 4),
   límite = (s8)\*arg en [sp,0x14], cuerpo con bl dropUnit @0x55966.
+
+## 6. B-F5.2 (2026-12-16, BRAVO, rev. 122) — updateLoad 0x22b90 y wrapper 0x22d0c VERIFICADOS insn-a-insn
+
+Entrada real = 0x22b90 (push {r3-r7,lr}); 0x22b88-0x22b8e = cola/pool
+de la función anterior, NO código de updateLoad. Total 380 B
+(0x22b90..0x22d0b).
+
+### Veneer de switch por tabla de BYTES: 0x6e990 = __gnu_thumb1_case_uqi
+
+Confirmado por dynsym (#3, FUNC, size 18): push {r1}; mov r1,lr;
+lsrs r1,#1; lsls r1,#1 (= lr&~1); ldrb r1,[r1,r0]; lsls r1,#1;
+add lr,r1; pop {r1}; bx lr. Target = base + 2*tabla[idx], base =
+(lr&~1), lr = insn siguiente al bl (bit0 = marcador thumb). Es la
+variante BYTE del veneer halfword 0x6e9a4 (B-F3.3). bl 0x6e990 NO es
+llamada: es salto computado.
+
+### updateLoad (0x22b90)
+
+bl getLoadType (0x22840) @0x22b92. r4 = GOT base 0x79eb4 (add r4,pc
+@0x22b9a + literal @0x22cd0 = 0x57316); r6 = *(GOT 0x793d8) = puntero
+al contador de fase (byte [0]).
+
+- getLoadType()==0 → dispatcher de bytes: r0 = (s8)*r6 - 1, guard ≤ 7
+  (@0x22bae-0x22bb4), bl __gnu_thumb1_case_uqi @0x22bb6, tabla de 8
+  bytes inline @0x22bba = {04,10,36,3b,3e,7e,7b,51}:
+
+| fase | target | contenido (BL verificados) |
+|------|--------|----------------------------|
+| 1 | 0x22bc2 | createTempBuffer(*(GOT 0x7941c), 0x384, 0x384) @0x22bcc; newGameMap(*(GOT 0x79420)) @0x22bd4 |
+| 2 | 0x22bda | resets: *(u16*)*(GOT 0x79424) = 0; halfwords [0][2][4] de *(GOT 0x79278) = -1; *(u32*)*(GOT 0x79428) = 0; contadores derivados: *(GOT 0x7942c) = ***(GOT 0x79200) - 100 (@0x22c04); *(GOT 0x79430) = 50 (@0x22c0e); *(GOT 0x79434) = ***(GOT 0x79200) - 62 (@0x22c14); *(GOT 0x79438) = ***(GOT 0x791f8) - 100 (@0x22c22) |
+| 3 | 0x22c26 | loadOption (0x4f0d4); loadList (0x49acc) |
+| 4 | 0x22c30 | loadBaseImg (0x60288) |
+| 5 | 0x22c36 | loop 40× (i = 0..0x27): r4 = *(GOT 0x7935c) + i*480 (r5*15<<5, stride 0x1e0); newGameUnit(r4, (s8)i) @0x22c4a; returnUnitToPool(r4) @0x22c52 |
+| 6 | 0x22cb6 | loadOpenImgs (0x60354) |
+| 7 | 0x22cb0 | initGamePlaying (0x536c8) |
+| 8 | 0x22c5c | setGameStatusGameMenu(6) @0x22c5e; setGamePlayStatus(1) @0x22c64 |
+
+- getLoadType()==3 → rama de red (@0x22c6a): r0 = (s8)*r6 - 1, guard
+  ≤ 5, bl __gnu_thumb1_case_uqi @0x22c74, tabla de 6 bytes inline
+  @0x22c78 = {03,0e,17,1c,1f,22}:
+
+| fase | target | contenido |
+|------|--------|-----------|
+| 1 | 0x22c7e | freeAllEffectImages (0x66e84); initUnitAllBuffInfo(**(GOT 0x79318)) @0x22c88; clearFieldAllUnit(1) @0x22c8e |
+| 2 | 0x22c94 | resetCutSceneAlphaEffect (0x466a4); checkAndRemoveWarUnitToTarget (0x47088); clearMapTile(**(GOT 0x79420)) @0x22ca0 |
+| 3 | 0x22ca6 | freeObject (0x47330); freeGamePlayingImgs (0x606b8) |
+| 4 | 0x22cb0 | initGamePlaying |
+| 5 | 0x22cb6 | loadOpenImgs |
+| 6 | 0x22cbc | setGamePlayStatus(1); setGameStatusGameMenu(6) (orden INVERSO al de la rama ==0 fase 8) |
+
+- Exit común @0x22cc8: (*(u8*)*(GOT 0x793d8))++ y pop — el contador de
+  fase avanza SIEMPRE (también por el default).
+- getLoadType()==1 o 2 → solo el exit (avanza fase sin acción).
+
+Coherencia estructural: GOT 0x79420 = struct de mapa — mismo slot que
+usa newGameMap (fase 1) y clearMapTile en updateGamePlaying g2=1
+(B-F5.1 §5). La fase 5 crea 40 unidades con stride 480 (0x1e0).
+
+### Wrapper de frame 0x22d0c (13 instrucciones)
+
+push {r3,lr}; bl runNetwork (0x6b7d4) @0x22d0e; bl runSound (0x58ad0)
+@0x22d12; bl runVib (0x60cbc) @0x22d16; bl updateScreenEffect
+(0x67930) @0x22d1a; selector: r3 = *(GOT 0x793d0) (ldr literal @0x22d1e
++ add r3,pc @0x22d20, literal @0x22d3c = 0x566ac), doble
+desreferencia (0x22d22/0x22d24) = gamePlayStatus; cmp #2 →
+bl updateGamePlaying (0x55718) @0x22d30; cmp #3 → bl updateLoad
+(0x22b90) @0x22d36; otro → pop sin llamar. Pool @0x22d3c.
+
+### HERRAMIENTA — regla literal corregida (corrige nota B-F3.1)
+
+La regla "ldr rX,[pc,#imm] usa base = Align(addr+4,4)" SOLO vale para
+insns en dirección ≡ 0 (mod 4). En insns ≡ 2 (mod 4) ESTE binario usa
+base = (addr & ~3) + 4 (= addr + 2), NO la estándar (addr + 6).
+Evidencia: el ancla r4 de updateLoad debe ser 0x79eb4 (único valor que
+hace de ldr r6,[r4,r3] un acceso GOT) — con la regla estándar el
+literal caería en 0xfffff524 y r4 = 0x220c2 (.text, absurdo); con la
+regla corregida cae en 0x57316 y r4 = 0x79eb4. Validado en los 17
+ldr-literales de 0x22b90..0x22ccc (todos resuelven a slots GOT
+0x79xxx coherentes; el slot 0x79420 cae exactamente donde
+newGameMap/clearMapTile lo exigen). El imm8 de ldr literal T1 va
+escalado ×4 (0x4e → 0x138; capstone ya lo imprime escalado).

@@ -575,3 +575,21 @@ código). g2 = carga en 8 fases (g2=7 setup de campo con loop dropUnit
 @0x55900-0x55978, g2=8 arranque con canISave/saveData/saveList y
 escritura de 8 en (s8)*(slot 0x79D68) @0x559d2). Sin cambios de código.
 docs: fase0_boot_dungeons_otros.md §5, fase0_INDEX.md rev. 121.
+
+## B-F5.2 (rev. 122, 2026-12-16) — HECHA
+updateLoad 0x22b90 (380 B) + wrapper de frame 0x22d0c verificados
+insn-a-insn. Veneer 0x6e990 identificado: __gnu_thumb1_case_uqi de
+libgcc (switch por tabla de BYTES, dynsym #3) — variante byte del
+halfword 0x6e9a4. updateLoad: getLoadType()==0 → 8 fases (1
+createTempBuffer+newGameMap, 2 resets de contadores, 3
+loadOption/loadList, 4 loadBaseImg, 5 loop 40× newGameUnit stride 480 +
+returnUnitToPool, 6 loadOpenImgs, 7 initGamePlaying, 8
+setGameStatusGameMenu(6)+setGamePlayStatus(1)); ==3 → 6 fases de red
+(con orden invertido initGamePlaying/loadOpenImgs y salteo base img);
+exit común incrementa byte de *(GOT 0x793d8) SIEMPRE. Wrapper 0x22d0c:
+runNetwork/runSound/runVib/updateScreenEffect + dispatch
+gamePlayStatus **(GOT 0x793d0): 2→updateGamePlaying, 3→updateLoad.
+HERRAMIENTA: regla literal ldr-literal en insns 2-mod-4 = (insn&~3)+4
+(validada 17×; corrige nota B-F3.1 que solo valía para 0-mod-4).
+Sin cambios de código. docs: fase0_boot_dungeons_otros.md §6,
+fase0_INDEX.md rev. 122.

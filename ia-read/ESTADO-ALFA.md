@@ -4941,3 +4941,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u402 (contador real 155): checkAndDo 0x4ea19 trazado — héroe+dir
   rec[+0x97], tabla deltas 2B, handleLootDropItem 0x4e9b1, putEvent
   1/1 u 2/2 + runEvent 0x276e1 (consumidor del anillo). c05 §94.5.
+- u403 (contador real 156): runEvent 0x276e1 trazado — cursor lectura
+  @mapa+0x536C vs escritura @+0x5370, wrap 40, handler
+  runEventOneLine 0x275b9 (296 B). Ciclo de eventos cerrado. c05 §94.6.

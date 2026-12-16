@@ -4696,3 +4696,18 @@ positivos por formato del separador en el comparador; normalizado).
   §92.10**); return (result >= 1).
 - Cierra el ciclo de eventos: productores (39 sites §92.10) → anillo
   @mapa+0x5470 → runEvent 0x276e1 (PENDIENTE fino: su insn-a-insn).
+
+### §94.6 — Añádase (u403, 2026-12-16): runEvent 0x276e1 (60 B, dynsym 767) trazado insn a insn — CIERRA el ciclo de eventos
+
+- Firma `(mapa)`. Doble cursor del anillo de §92.10: **lectura u32
+  @mapa+0x536C** (runEvent), **escritura u32 @mapa+0x5370** (putEvent).
+- Flujo: r7 = 0; loop: si `read_idx != write_idx` (@0x2770c): read_idx++
+  con wrap > 0x27 → 0 (@0x276ec-0x276f6, mismo módulo 40 que putEvent);
+  `r0 = bl runEventOneLine 0x275b9(mapa, read_idx)` (296 B, dynsym 766)
+  @0x276fe — el despachador del evento en el slot leído; si retorna
+  != 0 → r7 = 1. Al vaciarse el anillo → return r7 (1 si algún evento
+  tuvo efecto).
+- Ciclo de eventos COMPLETO y cerrado: 39 productores (§92.10) →
+  putEvent (escritor @0x5370, slots 40×0xC @0x5470) → runEvent (lector
+  @0x536C) → runEventOneLine 0x275b9 por slot (PENDIENTE fino: su
+  insn-a-insn, 296 B).

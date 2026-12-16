@@ -6763,3 +6763,28 @@ Resultado: CONFORME, sin divergencias.
   DrawImageEX 0x69736(img, obj[0x14], obj[0x18], 0, [sp]=flip,
   [sp+4]=flag) @0x678c8-dc ✓. GOT base 0x79eb4 (lit 0x1272c @0x678e4,
   add @0x67784) ✓.
+
+## 36.91 A-V3 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.7 (drawLaser 0x67260; no modifica el trazado de BRAVO)
+
+Verificación cruzada insn-a-insn de §36.86 con dump fresco (capstone).
+Resultado: CONFORME, sin divergencias.
+
+- Firma: r0=img→sp+0x28 @0x67272, x2=r3→sp+0x2c @0x67270, y2=[sp+0x48]
+  @0x6726e, color_seg=[sp+0x50] @0x67286, color_line=[sp+0x4c]
+  @0x673c6 ✓. adx=|x1−x2| (asr/eor @0x67266-6c), ady=|y1−y2|
+  @0x67274-7a ✓. flag=1|((s−dys)>>31) @0x6727c-84 ✓ (−1 si y1>y2).
+- SetColor(color_seg) 0x69228 @0x6728c; rate=0x64 → 0x6bb80 @0x67296/
+  0x67330 ✓. Rama adx>ady (cmp/ble @0x67292-94): gruesa 0x69668 con
+  (x=x1+i, y=y1+flag*(acc/adx), 1, 0x10, img, 0,1,3,7,1) @0x672b2-d4 ✓;
+  fina 0x69618 (1, 0xc, img, 1,2,4,1) @0x672fc-1a ✓; acc+=ady cada
+  iter @0x672da-e2 ✓. Rama contraria: gruesa EX (0x10, 1, img, 0,0,4,
+  7,1) @0x6734a-66 ✓; fina DS (0xc, 1, img, 1,1,4,1) @0x6738c-a2 ✓.
+- Acumulador rezagado confirmado: r0 se recarga de [sp+0x20] en la
+  fase de update @0x6736e/0x673aa y el header suma adx @0x6737c/0x673b8
+  → el cociente dibujado en la iteración i es (i*adx)/ady exacto;
+  entrada por la cola (b 0x67342/0x6737a → cmp i,ady antes del cuerpo)
+  ✓ — con ady==0 no itera ni divide ✓. Quirk +x: x = x1 + cociente
+  (adds r0,r6,r0 @0x67358/0x67390) ✓.
+- Cierre @0x673c0-d6: SetAlpha(0x64) 0x69230, SetColor(color_line)
+  0x69228, DrawLine(x1, y1, x2, y2) 0x69368 ✓ (corrección §1.7
+  confirmada).

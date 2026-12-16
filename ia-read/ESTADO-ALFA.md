@@ -4540,3 +4540,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x4e40e-16 es codigo muerto (ninguna rama entra; barrido capstone de
   todos los branches de la funcion); ruta viva = 0x64cec(0, w, entry,
   item<<20). Anotado en c05. PENDIENTE (2) sigue abierto (hook).
+- A-V2/A-V3 (contador real ~272): cross-checks de B-M5.5 (dispatcher
+  0x6776c, §36.90) y B-M5.7 (drawLaser 0x67260, §36.91) insn-a-insn:
+  CONFORME, sin divergencias. Suite de jornada completada en paralelo:
+  173/173 PASS (ver /tmp/suite_result.txt al cierre). Cola [C05]
+  agotada; cross-checks de BRAVO como trabajo de reserva.

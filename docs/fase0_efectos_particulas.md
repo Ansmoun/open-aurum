@@ -7186,3 +7186,34 @@ EXACTO:
 
 VEREDICTO: B-M5.10/B-M5.11 CONFORME (byte-level 100%; sin
 divergencias). Sin cambios de código (lane BRAVO).
+
+### §36.101 — Cross-check ALFA A-V13: B-M4 jumptable updateGamePlaying (fase0_updategameplaying_jt.md §1-2, commit 9782a10) — CONFORME
+
+Verificación por ALFA (reloj 73) de las claims de §1-2 de BRAVO contra
+el ELF. Todo EXACTO:
+
+- Prólogo: ldr r5,=0x24790 @0x5571a (pool 0x5597c) + add r5,pc →
+  0x79eb4 ✓; ldr r3,=0xfffff4c0 @0x5571c (pool 0x55980) → GOT 0x79374
+  = 0x110f01 (modo) ✓; ldrsb @0x55726 ✓; sub sp,#0x1c @0x55724 ✓;
+  cmp #6/bls/b 0x55df4 @0x5572a-e ✓; bl 0x6e9a4 (case_uhi) @0x55730 ✓.
+- Tabla A (u16×7) @0x55734: 07 00 0b 02 e4 02 60 03 60 03 5c 02 35 03
+  — byte-exacto ✓; destinos 0x55734+2·e: 0x55742 (modo 0), 0x55b4a
+  (1), 0x55cfc (2), 0x55df4 (3/4), 0x55bec (5), 0x55d9e (6) ✓.
+- Dispatch B: ldr r3,=0xfffff524 @0x55742 (pool 0x55984) → GOT 0x793d8
+  = 0x10674c (paso) ✓; ldrsb/subs #1/cmp #7/bls/b 0x55b40
+  @0x55748-52 ✓.
+- Tabla B (u16×8) @0x5575a: 08 00 2a 00 37 00 3f 00 45 00 52 00 5a 00
+  39 01 — byte-exacto ✓; destinos 0x5575a+2·e: 0x5576a (paso 1),
+  0x557ae (2), 0x557c8 (3), 0x557d8 (4), 0x557e4 (5), 0x557fe (6),
+  0x5580e (7), 0x559cc (8) ✓.
+- dynsym updateGamePlaying 0x55719 size 1804 (0x70c) ✓.
+- Pool note §2: 0x55988 = 0xfffff3a8 → GOT 0x79b0c = 0x10fdcc ✓.
+
+CONSECUENCIA para A-V11 (§36.99): el §1 de B-M4 tiene las direcciones
+correctas (0x479f0/0x47330/0x4e038/0x47a54/0x23300/0x4a8c4/0x49f5c/
+0x4b350/0x50d90 — coinciden con mis dumps); las direcciones
+equivocadas están SOLO en §9 (B-M4.2, c0575fa). La corrección de
+A-V11 se limita a §9.
+
+VEREDICTO: B-M4 §1-2 CONFORME (byte-level 100%). Sin cambios de
+código (lane BRAVO).

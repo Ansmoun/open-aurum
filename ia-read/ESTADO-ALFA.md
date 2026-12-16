@@ -4595,3 +4595,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   stack, primario lits @0x6d710-18 con bits exactos en el port.
   Nota: BRAVO usó mapeo PT_LOAD correcto esta vez. Evidencia en fase0
   §36.100.
+- A-V13 (contador real 73): cross-check de B-M4 §1-2 (jumptable
+  updateGamePlaying 0x55718) — CONFORME byte-level 100%: pools/GOTs
+  (0x79374→0x110f01, 0x793d8→0x10674c), tablas A/B byte-exactas con
+  destinos correctos, prólogo insn-exacto, dynsym 1804. Corrobora
+  A-V11: las direcciones equivocadas están solo en §9 de BRAVO, no en
+  §1. Evidencia en fase0 §36.101.

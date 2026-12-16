@@ -1656,3 +1656,17 @@ binario; sin divergencias, filas añadidas a ASM-VERIFICACION:
 
 Bloque 2 [C05] queda con TODAS sus unidades con fila. Suite completa
 relanzada en fondo (/tmp/suiteN.log) al abrir la unidad.
+
+## §50 u326 — loadMy* (11 setters de 16 B): re-trazado y filas
+
+Los 11 hooks loadMy* (dynsym, 16 B cada uno) re-trazados: patrón común
+"si el slot de la unidad es válido → bl al loader de la capa". Detalle:
+loadMyHelmet 0x58f70 ((s8)u[0x6] < 0 → no-op, si no 0x4357c),
+loadMyHead 0x58fc8 (u[0x7] / 0x43778), loadMyBody 0x59020 ((s16)u[+8] >= 0
+→ 0x43978), loadMySword 0x59074 (u[0xa] / 0x43b78), loadMyShield
+0x590c8 (u[0xb] / 0x43d94), loadMyAnim 0x59120 ((s16)u[+4] >= 0 →
+0x44a9c), loadMyArmor 0x59130 (u[0xc] / 0x43fdc), loadMyRighthand
+0x59184 (u[0xd] / 0x441f4), loadMyLefthand 0x591d8 (u[0xe] / 0x44410),
+loadMyBoots 0x5922c (u[0xf] / 0x44658), loadMyEtclayer 0x59280 (u[0x10]
+/ 0x44874). NULL justificado se mantiene (save del paperdoll propio del
+port, §3.1 u147). 11 filas añadidas a ASM-VERIFICACION.

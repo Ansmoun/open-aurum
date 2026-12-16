@@ -4322,3 +4322,11 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   golden/hook portado; las otras 5 NULL justificado con detalle ASM
   citado). c05 §49. Bloque 2 CERRADO. Suite completa relanzada en fondo.
   Sin cambios de codigo. Tiempo real: ~12 min.
+- u326 (contador real ~180): loadMy* x11 (0x58f70..0x59280, 16 B c/u)
+  re-trazados (patron comun: slot valido -> loader de capa; offsets
+  u[0x6]..u[0x10] y loaders 0x4357c..0x44874 citados en c05 §50 y en
+  cada fila). CORRECCION propia: la primera version de las filas decia
+  "patron setter" sin dump — rehecho con dump de los 11 (honestidad
+  U81); loadMyHead usa u[0x7]/0x43778 (no u[0xa]/0x43b78, ese es
+  loadMySword). NULL justificado se mantiene. 11 filas ANADIDAS. Sin
+  cambios de codigo. Tiempo real: ~8 min.

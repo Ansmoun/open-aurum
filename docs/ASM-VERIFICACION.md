@@ -550,6 +550,17 @@ Leyenda de verificación:
 | 0x57074 | 0x67074 | `deleteMovingEffectObject` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 | 0x46094 | 0x56094 | `drawMapObject` | camera.h, main.c, map.c … | 1:1+golden | frame_test.py, objdraw_test.py |
 | 0x45f58 | 0x55f58 | `drawObjectAnimation` | objdraw.h | 1:1+golden | objdraw_test.py |
+| 0x58f70 | 0x68f70 | `loadMyHelmet` | zone.c (hook NULL justificado u278/§3.1 u147: save del paperdoll propio del port) | 1:1 (re-trazado u326: (s8)u[0x6] < 0 → no-op, si no 0x4357c) | - |
+| 0x58fc8 | 0x68fc8 | `loadMyHead` | zone.c (hook NULL justificado u278/§3.1 u147) | 1:1 (re-trazado u326: (s8)u[0x7] < 0 → no-op, si no 0x43778) | - |
+| 0x59020 | 0x69020 | `loadMyBody` | zone.c (hook NULL justificado u278/§3.1 u147) | 1:1 (re-trazado u326: (s16)u[+8] >= 0 → 0x43978) | - |
+| 0x59074 | 0x69074 | `loadMySword` | zone.c (hook NULL justificado u278/§3.1 u147) | 1:1 (re-trazado u326: (s8)u[0xa] < 0 → no-op, si no 0x43b78) | - |
+| 0x590c8 | 0x690c8 | `loadMyShield` | zone.c (hook NULL justificado u278/§3.1 u147) | 1:1 (re-trazado u326: (s8)u[0xb] < 0 → no-op, si no 0x43d94) | - |
+| 0x59120 | 0x69120 | `loadMyAnim` | zone.c (hook NULL justificado u278/§3.1 u147) | 1:1 (re-trazado u326: (s16)u[+4] >= 0 → 0x44a9c) | - |
+| 0x59130 | 0x69130 | `loadMyArmor` | zone.c (hook NULL justificado u278/§3.1 u147) | 1:1 (re-trazado u326: (s8)u[0xc] < 0 → no-op, si no 0x43fdc) | - |
+| 0x59184 | 0x69184 | `loadMyRighthand` | zone.c (hook NULL justificado u278/§3.1 u147) | 1:1 (re-trazado u326: (s8)u[0xd] < 0 → no-op, si no 0x441f4) | - |
+| 0x591d8 | 0x691d8 | `loadMyLefthand` | zone.c (hook NULL justificado u278/§3.1 u147) | 1:1 (re-trazado u326: (s8)u[0xe] < 0 → no-op, si no 0x44410) | - |
+| 0x5922c | 0x6922c | `loadMyBoots` | zone.c (hook NULL justificado u278/§3.1 u147) | 1:1 (re-trazado u326: (s8)u[0xf] < 0 → no-op, si no 0x44658) | - |
+| 0x59280 | 0x69280 | `loadMyEtclayer` | zone.c (hook NULL justificado u278/§3.1 u147) | 1:1 (re-trazado u326: (s8)u[0x10] < 0 → no-op, si no 0x44874) | - |
 | 0x45f10 | 0x55f10 | `drawObjectShadow` | objdraw.c, objdraw.h | 1:1+golden | objdraw_test.py |
 | 0x47330 | 0x57330 | `freeObject` | zone.c (hook NULL justificado u278/u149: capa de objetos decorativos sin portar) | 1:1 (re-trazado u325: loop 0x91 records ×0x10, freeImageGameObject 0x45e14, contador=0) | - |
 | 0x472a4 | 0x572a4 | `loadObject` | zone.c (hook NULL justificado u278/u149: capa de objetos decorativos sin portar) | 1:1 (re-trazado u325: loop 0x91, newGameObject 0x45d46/loadImageGameObject 0x45d4c según flags board+0x51a7) | - |

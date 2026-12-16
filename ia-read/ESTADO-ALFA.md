@@ -4798,3 +4798,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x6776c con prólogo real + port/golden presentes; cierre censo §4.1
   verificado contra árbol. A-V16 (citas jni) no re-verificable: insumo
   docs/jni-dex no commiteado. Detalle en §36.110.
+- DOO frontera (contador real 119): árbol del tip (u371 + A-V21)
+  corroborado — make clean + make all exit 0 SIN warnings, make rayapp
+  0 warnings, suite completa 173/173 verde (for sobre tests/*_test.py).

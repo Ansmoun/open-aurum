@@ -1,8 +1,53 @@
 # ESTADO - lane ALFA (open-aurum)
 
-JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
-ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
-sin conflicto de contenido). Unidades cerradas:
+JORNADA 2026-12-16 (arranque 02:04 UTC) — divergencias grp.c (B-F1 de
+BRAVO) + Fase 2 [C05]. Rama `agent/alfa` rebasada sobre main `5d72b62`
+(trivial). Unidades cerradas:
+
+## u292 (2026-12-16) — divergencias grp.c de B-F1 (U-F0.118): FillBox modes 2/3 + DrawBox jt de modos
+
+Re-trazado insn-a-insn contra el binario (capstone, direcciones ELF) de
+toda la familia de cajas y CORRECCION del port (port/src/grp.c):
+- **GRP_FillBox @0x69370** (0xf8 B; align=[sp+0x50], mode=[sp+0x54];
+  SetAlign 0x6ccaa + ResetDrawPos 0x692d0; jt uqi 0x6e990, bhi @0x693ba
+  para >3): mode 0 = GL_FillRect entero (bl 0x6d084 @0x6945a); mode 1 =
+  helper 0x68f9e (3 fills; YA OK en el port); **mode 2 = helper 0x6906c:
+  fill biselado 2px, 5 fills — ANTES caia a fill entero**; **mode 3 =
+  inline @0x693f0..0x6945a: 7 GL_FillRect (bisel 3px sup/inf + banda
+  central completa) — ANTES caia a fill entero**; >3 = sin dibujo;
+  cierre GRP_SetAlpha(0xff) @0x6945e SIEMPRE.
+- **GRP_DrawBox @0x69468** (0x82 B; align=[sp+0x30], mode=[sp+0x34];
+  jt uqi, bhi @0x694b2): mode 0 = GL_DrawRect 0x6cf94 (contorno
+  software de 4 franjas, esquinas compartidas); **mode 1 = helper
+  0x68f50: borde 1px con esquinas VACIAS (el port viejo pintaba el
+  contorno de esquinas dobles para TODOS los modos y no tenia
+  parametro mode — la firma era de 5 args y uibox.h ya declaraba el
+  hook de 6)**; mode 2 = helper 0x68fd6 (8 fills: 4 franjas inset 2px
+  + 4 pixeles de esquina); mode 3 = helper 0x690c8 (12 fills: 4
+  franjas inset 3px + 8 pixeles de esquina); >3 = sin dibujo; cierre
+  GRP_SetAlpha(0xff) @0x694e0 SIEMPRE. (Errata menor: §36.67 dice 11
+  fills para 0x690c8; el trazado da 12 bl 0x6d084 @0x690e0..0x69198.)
+- Callers reales verificados: DrawBox modes 0 (@0x1e580
+  drawServerRankingInfo), 1 (@0x22a6a drawLoadStatus, @0x61ade
+  drawGameUIMapBox), 2 (@0x2e154 drawItemSimpleInfo, @0x3d6ca
+  drawDetailMiniMap2) — jt de modos VIVO.
+- **boot.c draw_load_status**: la cita vieja @0x32a00 era errata (es
+  drawBladeSimpleInfo); el drawLoadStatus real es @0x22a01 y su
+  DrawBox @0x22a6a pasa mode 1 → el port pasa mode 1 (antes 0).
+- ResetDrawPos (cull de rects OOB) equivalente en el raster por
+  software: recorte por pixel de fill_rect_alpha (mismo resultado
+  visible; sin dibujo si w<=0).
+- Golden nuevo tests/grpbox_test.py + tests/grpbox_golden.c (espejo
+  Python independiente desde el ASM): 958 pixeles verificados, 68 cmds
+  (modos 0-3 + no-ops >3, aligns 1/2/5/8, alpha 0x80 + reset a 0xff,
+  cajas 1..4 px). ASAN+UBSAN limpio.
+- tests/loadstatus_test.py: espejo actualizado a mode 1 (esquinas
+  vacias del helper 0x68f50) — maxdiff 65→0, 8/8 OK.
+
+Verificacion: suite completa 150/150 verde (149 previos + grpbox);
+make all 0 warnings; make rayapp 0 warnings; smoke rayapp 960x640,
+60 colores (raylib+x11root reconstruidos hoy; sin claim de
+byte-identidad con el baseline B-F1).
 
 ## u284 (2026-12-15, sesion 3) — [C05] bloque 7: stripItemInven + stripItem
 

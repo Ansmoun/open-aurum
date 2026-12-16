@@ -294,7 +294,9 @@ static void update_load(Boot *b)
     b->paso++;   /* tail comun @ELF 0x22cc8 */
 }
 
-/* drawLoadStatus @0x32a00. */
+/* drawLoadStatus @0x22a01 (errata: la cita vieja 0x32a00 es
+ * drawBladeSimpleInfo). DrawBox mode 1 @0x22a6a (borde 1px, esquinas
+ * vacias) + fill del relleno mode 1 @0x22aa8. */
 static void draw_load_status(Boot *b, Canvas *vp, UiTextList *text)
 {
     int fill_w;
@@ -306,7 +308,7 @@ static void draw_load_status(Boot *b, Canvas *vp, UiTextList *text)
     grp_draw_image_ex(vp, b->load_img, b->load_w, b->load_h,
                       -0x3c, vp->h - 0x3c, 3);
     grp_set_color(0x413a2f);   /* pool @ELF 0x22b00 */
-    grp_draw_box(vp, vp->w / 2 - 0x60, vp->h - 0x18, 0xb4, 8, 0);
+    grp_draw_box(vp, vp->w / 2 - 0x60, vp->h - 0x18, 0xb4, 8, 0, 1);
     grp_set_color(0xcf680d);   /* pool @ELF 0x22b04 */
     fill_w = (int)((signed char)b->paso) * 0xb0 / (int)((signed char)b->total);
     grp_fill_box(vp, vp->w / 2 - 0x5e, vp->h - 0x16, fill_w, 4, 0, 1);

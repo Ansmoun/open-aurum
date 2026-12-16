@@ -164,30 +164,133 @@ static void fill_rect_alpha(Canvas *vp, int x, int y, int w, int h)
         }
 }
 
-/* GRP_FillBox @0x79370 (mode 1 = FUN_00078f9e). */
+/* GL_FillRect @0x6d084 = fill_rect_alpha (arriba; recorte por pixel =
+ * GRP_ResetDrawPos @0x692d0 del binario, que recorta el rect antes del
+ * fill). Helpers de caja del binario, sin dynsym, firma (x,y,w=h,r3),
+ * todos via bl GL_FillRect 0x6d084. */
+
+/* Helper 0x68f50: borde 1px clasico, esquinas vacias (4 franjas inset). */
+static void box_border_1px(Canvas *vp, int x, int y, int w, int h)
+{
+    fill_rect_alpha(vp, x + 1, y, w - 2, 1);
+    fill_rect_alpha(vp, x + 1, y + h - 1, w - 2, 1);
+    fill_rect_alpha(vp, x, y + 1, 1, h - 2);
+    fill_rect_alpha(vp, x + w - 1, y + 1, 1, h - 2);
+}
+
+/* Helper 0x68fd6: borde 1px con esquinas cortadas 1px (8 fills: 4 franjas
+ * inset 2px + 4 pixeles (x+1,y+1)/(x+w-2,y+1)/(x+1,y+h-2)/(x+w-2,y+h-2)). */
+static void box_border_cut1(Canvas *vp, int x, int y, int w, int h)
+{
+    fill_rect_alpha(vp, x + 2, y, w - 4, 1);
+    fill_rect_alpha(vp, x + 2, y + h - 1, w - 4, 1);
+    fill_rect_alpha(vp, x, y + 2, 1, h - 4);
+    fill_rect_alpha(vp, x + w - 1, y + 2, 1, h - 4);
+    fill_rect_alpha(vp, x + 1, y + 1, 1, 1);
+    fill_rect_alpha(vp, x + 1, y + h - 2, 1, 1);
+    fill_rect_alpha(vp, x + w - 2, y + 1, 1, 1);
+    fill_rect_alpha(vp, x + w - 2, y + h - 2, 1, 1);
+}
+
+/* Helper 0x690c8: borde 1px con esquinas cortadas 2px (12 fills: 4 franjas
+ * inset 3px + 8 pixeles de esquina). */
+static void box_border_cut2(Canvas *vp, int x, int y, int w, int h)
+{
+    fill_rect_alpha(vp, x + 3, y, w - 6, 1);
+    fill_rect_alpha(vp, x + 3, y + h - 1, w - 6, 1);
+    fill_rect_alpha(vp, x, y + 3, 1, h - 6);
+    fill_rect_alpha(vp, x + w - 1, y + 3, 1, h - 6);
+    fill_rect_alpha(vp, x + 1, y + 2, 1, 1);
+    fill_rect_alpha(vp, x + 2, y + 1, 1, 1);
+    fill_rect_alpha(vp, x + 1, y + h - 3, 1, 1);
+    fill_rect_alpha(vp, x + 2, y + h - 2, 1, 1);
+    fill_rect_alpha(vp, x + w - 3, y + 1, 1, 1);
+    fill_rect_alpha(vp, x + w - 2, y + 2, 1, 1);
+    fill_rect_alpha(vp, x + w - 2, y + h - 3, 1, 1);
+    fill_rect_alpha(vp, x + w - 3, y + h - 2, 1, 1);
+}
+
+/* GRP_FillBox @0x69370 insn-a-insn (0xf8 B; x=r0, y=r1, w=r2, h=r3,
+ * align=[sp+0x50], mode=[sp+0x54]): SetAlign @0x6ccaa + ResetDrawPos
+ * @0x692d0 (cull; el raster por software ya recorta por pixel), jt
+ * __gnu_thumb1_case_uqi 0x6e990 con r0=mode (bhi @0x693ba: >3 sin dibujo):
+ *   mode 0: GL_FillRect(x,y,w,h) entero (bl 0x6d084 @0x6945a).
+ *   mode 1: helper 0x68f9e: fill con inset h 1px (3 fills).
+ *   mode 2: helper 0x6906c: fill biselado 2px (5 fills).
+ *   mode 3: inline @0x693f0..0x6945a: 7 GL_FillRect (bisel 3px sup/inf +
+ *           banda central completa).
+ * Cierre: GRP_SetAlpha(0xff) @0x6945e SIEMPRE (tambien con mode>3). */
 void grp_fill_box(Canvas *vp, int x, int y, int w, int h, int align,
                   int mode)
 {
     grp_set_align(&x, &y, w, h, align);
-    if (mode == 1) {
+    switch (mode) {
+    case 1:
         fill_rect_alpha(vp, x + 1, y, w - 2, 1);
         fill_rect_alpha(vp, x, y + 1, w, h - 2);
         fill_rect_alpha(vp, x + 1, y + h - 1, w - 2, 1);
-    } else {
+        break;
+    case 2:
+        fill_rect_alpha(vp, x + 2, y, w - 4, 1);
+        fill_rect_alpha(vp, x + 1, y + 1, w - 2, 1);
+        fill_rect_alpha(vp, x, y + 2, w, h - 4);
+        fill_rect_alpha(vp, x + 1, y + h - 2, w - 2, 1);
+        fill_rect_alpha(vp, x + 2, y + h - 1, w - 4, 1);
+        break;
+    case 3:
+        fill_rect_alpha(vp, x + 3, y, w - 6, 1);
+        fill_rect_alpha(vp, x + 2, y + 1, w - 4, 1);
+        fill_rect_alpha(vp, x + 1, y + 2, w - 2, 1);
+        fill_rect_alpha(vp, x, y + 3, w, h - 6);
+        fill_rect_alpha(vp, x + 1, y + h - 3, w - 2, 1);
+        fill_rect_alpha(vp, x + 2, y + h - 2, w - 4, 1);
+        fill_rect_alpha(vp, x + 3, y + h - 1, w - 6, 1);
+        break;
+    case 0:
         fill_rect_alpha(vp, x, y, w, h);
+        break;
+    default:
+        break;
     }
-    grp_set_alpha(0xff);   /* GRP_SetAlpha(0xff) al final @0x79370 */
+    grp_set_alpha(0xff);   /* GRP_SetAlpha(0xff) al final @0x6945e */
 }
 
-/* GRP_DrawBox @0x79468 (case 1 del jumptable). */
-void grp_draw_box(Canvas *vp, int x, int y, int w, int h, int align)
+/* GRP_DrawBox @0x69468 insn-a-insn (0x82 B; x=r0, y=r1, w=r2, h=r3,
+ * align=[sp+0x30], mode=[sp+0x34]): SetAlign + ResetDrawPos (cull), jt
+ * 0x6e990 (bhi @0x694b2: >3 sin dibujo):
+ *   mode 0: GL_DrawRect 0x6cf94 (primitiva GLES; equivalente software:
+ *           contorno de 4 franjas con esquinas compartidas).
+ *   mode 1: helper 0x68f50: borde 1px clasico, esquinas vacias.
+ *   mode 2: helper 0x68fd6: borde 1px, esquinas cortadas 1px.
+ *   mode 3: helper 0x690c8: borde 1px, esquinas cortadas 2px.
+ * Callers reales: modes 0 (@0x1e580 drawServerRankingInfo), 1 (@0x22a6a
+ * drawLoadStatus, @0x61ade drawGameUIMapBox) y 2 (@0x2e154
+ * drawItemSimpleInfo, @0x3d6ca drawDetailMiniMap2).
+ * Cierre: GRP_SetAlpha(0xff) @0x694e0 SIEMPRE. */
+void grp_draw_box(Canvas *vp, int x, int y, int w, int h, int align,
+                  int mode)
 {
     grp_set_align(&x, &y, w, h, align);
-    fill_rect_alpha(vp, x, y, w, 1);
-    fill_rect_alpha(vp, x, y + h - 1, w, 1);
-    fill_rect_alpha(vp, x, y, 1, h);
-    fill_rect_alpha(vp, x + w - 1, y, 1, h);
-    grp_set_alpha(0xff);
+    switch (mode) {
+    case 1:
+        box_border_1px(vp, x, y, w, h);
+        break;
+    case 2:
+        box_border_cut1(vp, x, y, w, h);
+        break;
+    case 3:
+        box_border_cut2(vp, x, y, w, h);
+        break;
+    case 0:
+        fill_rect_alpha(vp, x, y, w, 1);
+        fill_rect_alpha(vp, x, y + h - 1, w, 1);
+        fill_rect_alpha(vp, x, y, 1, h);
+        fill_rect_alpha(vp, x + w - 1, y, 1, h);
+        break;
+    default:
+        break;
+    }
+    grp_set_alpha(0xff);   /* GRP_SetAlpha(0xff) al final @0x694e2 */
 }
 
 /* drawGameUIBaseWidthBox @0x71208 con el struct del caso 0xf (drawGameUIWidthBox

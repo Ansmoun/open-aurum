@@ -1584,3 +1584,42 @@ lecturas PT_LOAD):
   forma idéntica (for i=found; i<count-1; list[i]=list[i+1]) ✓.
 - Golden unitpool_test.py 4016/4016; suite completa 175/175
   (/tmp/suite_u39.log, releída este turno); make all 0 warnings.
+
+## u-BM5.41 (reloj ~175min) — HUECO detectado: spawnMyUnit 0x5b898 NO porteado (flujo vivo de paintGame)
+- dynsym: spawnMyUnit 0x5b898 (508 B, 0x5b898..0x5ba94). NO está en
+  ASM-VERIFICACION ni en port/. Único caller: paintGame bl @0x230fa
+  (censo BL exacto) → se ejecuta CADA frame del campo/pueblo.
+- Trazado insn-a-insn (dis2 0x5b898..0x5ba94):
+  * Gates: (s8)*g(0x7958c→0x7d808) >= 0 @0x5b8a8-b4; (s16)*g(0x7989c→
+    0x11bbf4) <= 0 @0x5b8b6-c4; líder = ptrs[0] (r5 = *(GOT 0x79318)
+    ldr @0x5b8aa — grupo 0 índice 0).
+  * Valores de spawn desde getBladeDataValue 0x5809c (porteada ✓):
+    id 8 → [sp,0x14] @0x5b8d6-da; id 9 → [sp,0x20] @0x5b8f2-fa;
+    id 1 → [sp,0x10] @0x5b8dc-ea (count); id 5/3/7/4/6/0 para stats del
+    unit nuevo (u[0x20]/u[0x1c], u[0x40]/u[0x38], u[0x83], u[0x70],
+    u[0x18]+u[0x14]=v², u[0x1d8]/u[0x1da]).
+  * Presupuesto: líder[0x24] vs [sp,0x14] @0x5b8f6-fe; líder[0x24] -=
+    valor @0x5b968-6a.
+  * Barrido (NO poda por distancia — corrección de mi 1ª lectura):
+    loop BACKWARDS sobre la tabla grupo 0 (counts[0] via GOT 0x794c4 lit
+    0xfffff610 @0x5b902-08; índice desde count-1, [sp,0x18]=ptrs_base+
+    4*(count-1), [sp,0xc] byte-offset que baja de 4 en 4 @0x5b94e-52):
+    por CADA unidad excepto la 0: setDamagePrint(8, x, y+0x28)
+    bl 0x466c0 @0x5b93a (ELF 0x466c0 = setDamagePrint dynsym, porteada ✓)
+    y deleteUnit(0, u[0]) bl 0x4911c @0x5b94a; cota r4=counts[0]-- con
+    while r4>0 @0x5b954-5e → elimina índices count-1..1, conserva el
+    líder (0). Mecánica: re-spawn del séquito.
+  * Spawn: addNewUnit(0, id9) bl 0x46df8 @0x5b982; resetOurUnitStat
+    bl 0x5ad1a @0x5b992 (NO porteada, 402 B dynsym); dropUnit via slot
+    0x79420→0x116508 @0x5b9b0-c0 (lit 0xfffff56c+GOT base 0x79eb4);
+    setUnitStatus(u,0) bl 0x58df0 @0x5b9c8; createParticleObject(x, y,
+    1, 0, 0) bl 0x67b50 @0x5b9de (retorno no almacenado — efecto puro).
+  * Salida: strh 0x12c a *(GOT 0x798d0→0x110a1a) y a *(0x7958c→0x7d808)
+    @0x5ba62-6e.
+- Dependencias porteadas: getBladeDataValue ✓, setDamagePrint ✓,
+  addNewUnit/deleteUnit/dropUnit/setUnitStatus/createParticleObject ✓.
+  FALTAN: spawnMyUnit (508 B) y resetOurUnitStat 0x5ad1a (402 B,
+  resetea stats del unit nuestro desde CHAR_DATA — no verificada aún).
+- Declarado PENDIENTE para cola del COORD. No lo porteo esta jornada
+  (reloj ~175/300; golden 1:1 exige resetOurUnitStat + verificación de
+  sus 4 globals — unidad siguiente si el admin lo asigna).

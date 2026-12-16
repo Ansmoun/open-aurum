@@ -10,12 +10,25 @@ sandbox, sin porteo: el .so corre tal cual.
 
 ## Contenido visible
 
-- Fondo negro + texto blanco rasterizado: es el texto localizado de la pantalla
-  de apertura/menú (`KEY_STR_2037`) que el juego pide cada frame vía JNI
-  (`getLocalizedStr`). Como el dispatcher falso devuelve `"abc"`, eso es lo que
-  se pinta. El motor de texto del juego (`GL_DrawMultiString` →
-  `createUTFMultiTextImage` → bitmap → `GL_MakeTexture` → `glTexImage2D`)
-  funciona de punta a punta.
+**Erratum (16-dic, tras revisión del admin):** la imagen muestra un rectángulo
+blanco sobre fondo — **no prueba por sí sola que el juego corra**. Podría ser el
+logo inicial de Oddy Arts (fondo blanco) o el texto del bitmap falso; no es
+evidencia de gameplay ni de render completo del menú.
+
+Lo que SÍ queda probado y verificado con comandos:
+
+- El .so original carga, `nativeStart`/`ndkOpenGLInit`/`ndkSurfaceChanged`
+  retornan sin error y el loop de dibujo corre N frames sin crash (el único
+  SIGSEGV es el de apagado, ya documentado).
+- El pipeline de textura llega al framebuffer: tras corregir el layout de
+  `AndroidBitmapInfo` en el arnés, `GL_MakeTexture` ejecuta `glGenTextures` +
+  `glTexImage2D` (antes: 0 llamadas, pantalla 100% negra) y el frame capturado
+  tiene contenido no-trivial (píxeles blancos, no solo clear).
+- Estado verificado en runtime con gdb: `gameStatus=1` (menú), ruta de pintura
+  `paintGame2 → openPaint`, texto `KEY_STR_2037` pedido por frame vía JNI.
+
+Lo que queda PENDIENTE para declarar "el juego corre": render del menú/título
+con sus texturas reales (logo, botones) y navegación por entrada simulada.
 
 ## Método (resumen)
 

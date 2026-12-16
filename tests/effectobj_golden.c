@@ -1,0 +1,266 @@
+/* effectobj_golden.c: driver stdin para el golden espejo del
+ * dispatcher de effect objects (B-M5.5, ELF 0x6776c).
+ *
+ * Estado: tablas (total/anim/action/iset/img) configurables por
+ * comandos como dumps hex; hooks que registran cada llamada GRP/especial.
+ *
+ * Comandos:
+ *   total <w0> <w1> ...        llena total_table (u32)
+ *   anim <base_entry> <w0>...  llena buffer de anim; anim_table apunta
+ *                              a buf + base_entry*4 (permite índices
+ *                              negativos pequeños, caso frame<0)
+ *   action <w0> ...            records de 0x14 (5 u32) en orden
+ *   iset <w0> ...              records de 0xc (3 u32) en orden
+ *   img <w0> ...               handles
+ *   camx <n> camy <n>          cámara
+ *   obj <tipo> <capa> <dir> <x> <y> <frame>
+ *                              arma el record 0x2c en el slot 0
+ *   draw                       llama effectobj_draw sobre el slot 0
+ *   mdlog                      vuelca args de getMiniDirectionOld
+ *   log                        vuelca registro de llamadas (SA/SS/SF/
+ *                              DX/SP/POS)
+ *   logclr                     limpia
+ *   end                        cierra
+ *
+ * Registro (log): SA <a> | SS <s> | SF <f> | DX <img> <x> <y> <p3>
+ * <flip> <flag> | SP <R|Y|L|S|C|M> <a> <b> | POS <x> <y>
+ * POS se emite dentro del hook de draw (x/y de obj+0x14/0x18). */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+
+#include "effectobj.h"
+
+static EffectObjDraw env;
+static EffectObjDraw *d = &env;
+
+static uint32_t total_buf[256];
+static uint32_t anim_buf[0x8000];
+static int anim_base;                 /* entrada base de anim_table */
+static uint32_t action_buf[0x8000];
+static uint32_t iset_buf[0x4000];
+static uint32_t img_buf[64];
+static int32_t camx, camy;
+
+static uint8_t obj0[EFFECTOBJ_REC_SIZE];
+
+static char log_buf[512][128];
+static int log_n;
+
+static void lput(const char *s)
+{
+    if (log_n < 512)
+        snprintf(log_buf[log_n++], sizeof log_buf[0], "%s", s);
+}
+
+static int md(int dir)
+{
+    static char b[32];
+
+    snprintf(b, sizeof b, "MD %d", dir);
+    lput(b);
+    if (dir < 0)
+        dir += 8;
+    return dir & 7;
+}
+
+static void h_set_alpha(int a)
+{
+    char b[32];
+
+    snprintf(b, sizeof b, "SA %d", a);
+    lput(b);
+}
+
+static void h_set_scale(int s)
+{
+    char b[32];
+
+    snprintf(b, sizeof b, "SS %d", s);
+    lput(b);
+}
+
+static void h_set_flip(int f)
+{
+    char b[32];
+
+    snprintf(b, sizeof b, "SF %d", f);
+    lput(b);
+}
+
+static void h_draw_ex(int img, int x, int y, int p3, int flip, int flag)
+{
+    char b[128];
+    int32_t px, py;
+
+    memcpy(&px, obj0 + 0x14, 4);
+    memcpy(&py, obj0 + 0x18, 4);
+    snprintf(b, sizeof b, "POS %d %d", px, py);
+    lput(b);
+    snprintf(b, sizeof b, "DX %d %d %d %d %d %d", img, x, y, p3, flip,
+             flag);
+    lput(b);
+}
+
+static void h_rrb(int img, int dir)
+{
+    char b[64];
+
+    snprintf(b, sizeof b, "SP R %d %d", img, dir);
+    lput(b);
+}
+
+static void h_yfb(void *obj)
+{
+    char b[64];
+
+    (void)obj;
+    snprintf(b, sizeof b, "SP Y 0 0");
+    lput(b);
+}
+
+static void h_le(int img, int frame)
+{
+    char b[64];
+
+    snprintf(b, sizeof b, "SP L %d %d", img, frame);
+    lput(b);
+}
+
+static void h_bsl(void *obj)
+{
+    char b[64];
+
+    (void)obj;
+    snprintf(b, sizeof b, "SP S 0 0");
+    lput(b);
+}
+
+static void h_bcb(void *obj)
+{
+    char b[64];
+
+    (void)obj;
+    snprintf(b, sizeof b, "SP C 0 0");
+    lput(b);
+}
+
+static void h_bmb(void *obj)
+{
+    char b[64];
+
+    (void)obj;
+    snprintf(b, sizeof b, "SP M 0 0");
+    lput(b);
+}
+
+static void reset_hooks(void)
+{
+    memset(d, 0, sizeof *d);
+    d->total_table = total_buf;
+    d->anim_table = anim_buf + anim_base;
+    d->action_table = action_buf;
+    d->iset_table = iset_buf;
+    d->image_table = img_buf;
+    d->camera_x = &camx;
+    d->camera_y = &camy;
+    d->mini_dir = md;
+    d->set_alpha = h_set_alpha;
+    d->set_scale = h_set_scale;
+    d->set_flip_type = h_set_flip;
+    d->draw_image_ex = h_draw_ex;
+    d->draw_red_rush_beam = h_rrb;
+    d->draw_yellow_focus_beam = h_yfb;
+    d->draw_laser_effect = h_le;
+    d->draw_boss_skill_laser = h_bsl;
+    d->draw_boss_canon_beam = h_bcb;
+    d->draw_boss_marduk_beam = h_bmb;
+}
+
+static uint32_t *tail_u32(uint32_t *buf, int *n, char **save)
+{
+    char *t = strtok(NULL, " ");
+    uint32_t v;
+
+    if (!t)
+        return NULL;
+    v = (uint32_t)strtoul(t, NULL, 0);
+    buf[(*n)++] = v;
+    (void)save;
+    return buf;
+}
+
+int main(void)
+{
+    char line[4096];
+    int anim_n = 0, action_n = 0, iset_n = 0, img_n = 0, total_n = 0;
+
+    reset_hooks();
+    while (fgets(line, sizeof line, stdin)) {
+        char *c = strtok(line, " \t\r\n");
+
+        if (!c || c[0] == '#')
+            continue;
+        if (!strcmp(c, "total")) {
+            while (tail_u32(total_buf, &total_n, NULL))
+                ;
+        } else if (!strcmp(c, "animbase")) {
+            anim_base = (int)strtol(strtok(NULL, " "), NULL, 0);
+            d->anim_table = anim_buf + anim_base;
+        } else if (!strcmp(c, "anim")) {
+            while (tail_u32(anim_buf, &anim_n, NULL))
+                ;
+        } else if (!strcmp(c, "action")) {
+            while (tail_u32(action_buf, &action_n, NULL))
+                ;
+        } else if (!strcmp(c, "iset")) {
+            while (tail_u32(iset_buf, &iset_n, NULL))
+                ;
+        } else if (!strcmp(c, "img")) {
+            while (tail_u32(img_buf, &img_n, NULL))
+                ;
+        } else if (!strcmp(c, "camx")) {
+            camx = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+        } else if (!strcmp(c, "camy")) {
+            camy = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+        } else if (!strcmp(c, "obj")) {
+            uint32_t tipo = (uint32_t)strtoul(strtok(NULL, " "), NULL, 0);
+            uint8_t capa = (uint8_t)strtoul(strtok(NULL, " "), NULL, 0);
+            int dir = (int)strtol(strtok(NULL, " "), NULL, 0);
+            int32_t x = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+            int32_t y = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+            int32_t fr = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+
+            memset(obj0, 0, sizeof obj0);
+            memcpy(obj0 + 0, &tipo, 4);
+            obj0[4] = capa;
+            obj0[5] = (uint8_t)dir;
+            memcpy(obj0 + 0xc, &x, 4);
+            memcpy(obj0 + 0x10, &y, 4);
+            memcpy(obj0 + 0x24, &fr, 4);
+        } else if (!strcmp(c, "draw")) {
+            reset_hooks();
+            effectobj_draw(d, obj0);
+        } else if (!strcmp(c, "log")) {
+            int k;
+
+            for (k = 0; k < log_n; k++)
+                printf("%s\n", log_buf[k]);
+        } else if (!strcmp(c, "scr")) {
+            char b[64];
+            int32_t px, py;
+
+            memcpy(&px, obj0 + 0x14, 4);
+            memcpy(&py, obj0 + 0x18, 4);
+            snprintf(b, sizeof b, "POS %d %d", px, py);
+            printf("%s\n", b);
+        } else if (!strcmp(c, "logclr")) {
+            log_n = 0;
+        } else if (!strcmp(c, "end")) {
+            break;
+        }
+    }
+    return 0;
+}

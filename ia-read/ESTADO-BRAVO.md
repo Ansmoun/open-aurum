@@ -826,3 +826,36 @@ FUERA del Makefile (wiring = COORD). U-F0.116 NO implementado (pendiente
 COORD [C06]). Siguiente: B-M5.5 candidato 0x6776c (draw de effect
 objects, §19.1 contract_combate.md) o wrappers 0x68e64/0x68ed8. docs:
 fase0_efectos_particulas.md §36.83, INDEX rev.138.
+
+## B-M5.5 (rev. 139, 2026-12-16, M5) — HECHA
+PORT del dispatcher de dibujo de effect objects fcn.0006776c
+(0x6776c-0x678e2) en port/src/effectobj.{h,c} NUEVOS. Trazado
+insn-a-insn (dump /tmp/bf2/effobj_draw.asm, 267 ln; pool de literales
+0x678e4-0x67900 verificado con elfread, ancla GOT 0x79eb4 = 0x67788 +
+0x1272c): dir = getMiniDirectionOld((s8)obj[5]) con RE-LLAMADO si el
+byte es IMPAR (lsls r1,r3,#0x1f; bpl @0x67786-8a, bytes 07 d9) —
+CORRECCIÓN a §19.1 de contract_combate.md que decía "< 0" (editada en
+el doc); ajuste (s8)==7 → 0, si no (u8)(+1) sign-ext (0xff → 0);
+total 0x79d88 (lit 0xfffffed4), idivmod 0x6ea94(frame 0x24, total);
+action = anim 0x79da4[tipo*0x50+dir*0x14+f] (lsls #2 = bytes, 20 u32
+por tipo); as = action_set 0x79da8[action*0x14+tipo*0x1E0] {id, flipType
+→ SetFlipType 0x692a0, alpha, scale, selector → (flag,flip) 0→(1,0),
+2→(0,7), otro→(0,0) — DOS valores separados}; is = iset 0x79dac
+[is_id*0xc+tipo*0x120]; scr = base + is[+4]/is[+8] − cámara
+0x79468/0x7946c (lits 0xfffff5b4/b8); img id = is[+0] (sp+0x14) —
+handle 0 → return sin dibujar (posiciones ya escritas); switch:
+0x62→0x67158(img,dir), 0x8a→0x67190(obj), 0xb9→0x673dc(img,frame),
+0xba→0x67568(obj), 0xc5→0x67628(obj), 0xca→0x676bc(obj) como hooks
+(port 1:1 de los specials = unidad aparte, trazados §1.5-§1.11); default:
+SetAlpha 0x69230(((a*255)/10)^0xff) con mul wrap 32 bit + __divsi3
+0x6e9b8, quirk scale>0xa → 0xa-scale (negativa), SetScale 0x69240,
+DrawImageEX 0x69736(img, scrx, scry, 0, flip, flag). Bug propio
+detectado por el golden y corregido: índice de image_table = is[+0], no
+as[+0]. Golden espejo independiente tests/effectobj_test.py 10 casos
+10/10 OK (default_draw, dir_odd, specials, img_zero, selector,
+scale_quirk, alpha_math, frame_neg, camera, two_draws). Suite 162/162,
+make all 0 warnings. effectobj.c FUERA del Makefile (wiring = COORD).
+U-F0.116 NO implementado (pendiente COORD [C06]). Siguiente: port 1:1
+de los 6 draws especiales (B-M5.6, §1.5-§1.11) o wrappers de frame
+0x68e64/0x68ed8. docs: fase0_efectos_particulas.md §36.84, INDEX
+rev.139, contract_combate.md §19.1 corregido.

@@ -1,0 +1,80 @@
+#ifndef EFFECTOBJ_H
+#define EFFECTOBJ_H
+
+/* Dispatcher de dibujo de EFFECT OBJECTS (carril M5, B-M5.5).
+ * Port 1:1 de fcn.0006776c (ELF 0x6776c..0x678e2, Thumb), trazado
+ * insn-a-insn en docs/fase0_efectos_particulas.md §36.84 con dump
+ * /tmp/bf2/effobj_draw.asm. Opera sobre los records 0x2c del pool de
+ * efectos (mismo layout que EffectImgPool.recs, §36.83).
+ *
+ * Tablas del original (slots GOT, ancla ELF 0x79eb4, literales del
+ * pool 0x678e4..0x67900 verificados byte a byte):
+ *   total   *(0x79d88) -> m_anEffectTotalFrameData  (u32 por tipo)
+ *   anim    *(0x79da4) -> m_anEffectAnimationData   (u32, 0x50 B/tipo;
+ *                        entry = tipo*0x50 + dir*0x14 + frame%total,
+ *                        el lsls #2 @0x677d0 convierte a bytes)
+ *   action  *(0x79da8) -> m_anEffectActionSetData   (records 0x14 B:
+ *                        +0 id ImageSet, +4 flipType, +8 alpha,
+ *                        +0xc scale, +0x10 selector)
+ *   iset    *(0x79dac) -> m_anEffectImageSetData    (records 0xc B:
+ *                        +0 id imagen, +4 offX, +8 offY; base
+ *                        is_id*0xc + tipo*0x120)
+ *   img     *(0x79a3c) -> m_cEffectImage (handles, 398)
+ *   camx/camy *(0x79468)/(0x7946c) -> g_nCameraX/g_nCameraY
+ * GRP usados: SetAlpha 0x69230, SetScale 0x69240, SetFlipType 0x692a0,
+ * DrawImageEX 0x69736 (r3=0, sp[0]=flip, sp[4]=flag). Draws especiales
+ * por tipo (0x62/0x8a/0xb9/0xba/0xc5/0xca -> 0x67158/0x67190/0x673dc/
+ * 0x67568/0x67628/0x676bc) llegan como hooks: su port 1:1 es unidad
+ * aparte (§1.5-§1.11 de contract_combate.md ya los traza).
+ *
+ * CORRECCIÓN a §19.1 (docs/contract_combate.md): el re-llamado de
+ * dirección se dispara cuando el byte obj[5] es IMPAR (test de bit0
+ * con lsls r1,r3,#0x1f; bpl @0x67786-8a, bytes crudos 07 d9), no
+ * cuando es < 0 como decía el doc.
+ *
+ * Desviaciones documentadas: (1) total==0 no divide (el binario
+ * moriría por div-by-zero; sin callers con total 0 — misma postura
+ * que drawParticleObject B-M5.3 con mod==0); (2) frame<0 produce
+ * índice de anim negativo tal cual (el binario lee fuera de tabla;
+ * el port replica la aritmética sin guarda). */
+
+#include <stdint.h>
+
+#define EFFECTOBJ_REC_SIZE 0x2c   /* mismo record que el pool de efectos */
+
+typedef struct EffectObjDraw EffectObjDraw;
+
+/* Record de effect object (ver §36.83/§19.1): +0 tipo u32, +4 capa u8,
+ * +5 mini-dir s8, +0xc x base, +0x10 y base, +0x14/+0x18 scr x/y
+ * (escritos aquí), +0x24 frame s32, +0x28 a6. */
+struct EffectObjDraw {
+    const uint32_t *total_table;    /* *(0x79d88) */
+    const uint32_t *anim_table;     /* *(0x79da4) */
+    const uint32_t *action_table;   /* *(0x79da8) */
+    const uint32_t *iset_table;     /* *(0x79dac) */
+    const uint32_t *image_table;    /* *(0x79a3c) handles */
+    const int32_t  *camera_x;       /* *(0x79468) */
+    const int32_t  *camera_y;       /* *(0x7946c) */
+
+    /* getMiniDirectionOld @0x60d20. Hook. */
+    int (*mini_dir)(int dir);
+    /* GRP hooks (0x69230/0x69240/0x692a0). */
+    void (*set_alpha)(int a);
+    void (*set_scale)(int s);
+    void (*set_flip_type)(int f);
+    /* GRP_DrawImageEX @0x69736: (img, x, y, p3=0, flip, flag). Hook. */
+    void (*draw_image_ex)(int img, int x, int y, int p3, int flip,
+                          int flag);
+    /* Draws especiales por tipo (port 1:1 pendiente, unidad aparte). */
+    void (*draw_red_rush_beam)(int img, int dir);        /* 0x67158, t=0x62 */
+    void (*draw_yellow_focus_beam)(void *obj);           /* 0x67190, t=0x8a */
+    void (*draw_laser_effect)(int img, int frame);       /* 0x673dc, t=0xb9 */
+    void (*draw_boss_skill_laser)(void *obj);            /* 0x67568, t=0xba */
+    void (*draw_boss_canon_beam)(void *obj);             /* 0x67628, t=0xc5 */
+    void (*draw_boss_marduk_beam)(void *obj);            /* 0x676bc, t=0xca */
+};
+
+/* fcn.0006776c (ELF 0x6776c): dibuja un effect object activo. */
+void effectobj_draw(const EffectObjDraw *d, void *obj);
+
+#endif /* EFFECTOBJ_H */

@@ -1836,8 +1836,11 @@ Dibuja un effect object activo (llamado desde §18.6 con capa trasera y
 +0x10 y base (s32), +0x14/+0x18 x/y de pantalla (escritas aquí),
 +0x24 frame actual (s32).
 
-1. dir = getMiniDirectionOld((s8)[obj+5]) @0x60d20; si [obj+5] < 0 se
-   re-llama con dir ajustada (dir == 7 → 0; si no → dir+1, wrap s8).
+1. dir = getMiniDirectionOld((s8)[obj+5]) @0x60d20; si el byte [obj+5]
+   es IMPAR (test de bit0: lsls r1,r3,#0x1f; bpl @0x67786-8a, bytes
+   crudos 07 d9 verificados; CORRECCIÓN B-M5.5 — antes decía "< 0") se
+   re-llama con dir ajustada ((s8)[obj+5] == 7 → 0; si no →
+   (u8)([obj+5]+1) sign-extend, wrap s8).
 2. total = m_anEffectTotalFrameData[tipo] (0x7f360, slot 0x79d88, u159);
    frame = [obj+0x24]; idivmod(frame, total) → cociente q, resto f.
 3. action = m_anEffectAnimationData[tipo*0x50 + dir*0x14 + f] (0x7f694,

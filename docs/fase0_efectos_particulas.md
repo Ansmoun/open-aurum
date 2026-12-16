@@ -6393,3 +6393,75 @@ handles 0x79a3c, fm 0x79458. createImage 0x60280; destroy 0x6cc84.
 
 NOTA: effectimg.c NO está en el Makefile (wiring = territorio COORD, como
 particle.c). U-F0.116 sigue NO implementado (pendiente COORD [C06]).
+
+## 36.84 B-M5.5 [M5] (2026-12-16, BRAVO, rev. 139) — PORT del dispatcher de dibujo de effect objects fcn.0006776c (0x6776c-0x678e2); CORRECCIÓN a §19.1: re-llamado de dirección por byte IMPAR, no < 0
+
+PORT completo de `fcn.0006776c` (ELF @0x6776c..0x678e2, Thumb) en
+`port/src/effectobj.{h,c}` NUEVOS. Golden espejo independiente
+`tests/effectobj_test.py` (10 casos, 10/10 OK contra el driver C
+`tests/effectobj_golden.c`).
+
+### Trazado insn-a-insn (dump fresco /tmp/bf2/effobj_draw.asm, 267 ln; pool de literales verificado byte a byte con elfread)
+
+- **0x6776e-0x6779c**: dir = getMiniDirectionOld((s8)obj[5])
+  (@0x60d20); si el BYTE obj[5] es impar (lsls r1,r3,#0x1f; bpl
+  @0x67786-8a; bytes crudos 07 d9) se re-llama con la dir ajustada:
+  (s8)obj[5] == 7 → 0; si no (u8)(obj[5]+1) sign-extend (0xff → 0).
+  **CORRECCIÓN a §19.1 de contract_combate.md**: el doc decía "si
+  [obj+5] < 0" — la condición real es bit0 (impar), no el signo.
+- **0x677a0-0x677b4**: total = total_table[tipo] (slot 0x79d88, lit
+  0xfffffed4 @0x678ec); (q, f) = __aeabi_idivmod 0x6ea94(frame=obj[0x24],
+  total).
+- **0x677b8-0x677d2**: action = anim_table[tipo*0x50 + dir*0x14 + f]
+  (slot 0x79da4, lit 0xfffffef0 @0x678e8; el lsls #2 @0x677d0 convierte
+  a bytes — 20 u32 por tipo = 4 dirs × 5 frames).
+- **0x677d4-0x677f2**: as = &action_table[action*0x14 + tipo*0x1E0]
+  (slot 0x79da8, lit 0xfffffef4 @0x678f0), records 0x14: +0 id ImageSet
+  (→ base iset, slot 0x79dac, lit 0xfffffef8 @0x678f4), +4 flipType (→
+  sp+0x1c, SetFlipType), +8 alpha, +0xc scale, +0x10 selector →
+  (flag sp+8, flip sp+0x18): 0 → (1,0); 2 → (0,7); otro → (0,0). Son
+  DOS valores separados: flip_type (SetFlipType) ≠ flip (DrawImageEX).
+- **0x6780c-0x67840**: is = &iset[is_id*0xc + tipo*0x120] (bytes);
+  obj[0x14] = obj[0xc] + is[+4] − *camx (0x79468, lit 0xfffff5b4
+  @0x678f8); obj[0x18] = obj[0x10] + is[+8] − *camy (0x7946c, lit
+  0xfffff5b8 @0x678fc).
+- **0x6781c-0x6784e**: img id = is[+0] (sp+0x14); img =
+  image_table[img_id] (slot 0x79a3c, lit 0xfffffb88 @0x67900); si 0 →
+  return (0x678e0) SIN dibujar (posiciones ya escritas).
+- **0x67850-0x678a0**: switch por tipo → draws especiales: 0x62 →
+  drawRedRushBeam(img, dir) 0x67158; 0x8a → drawYellowFocusBeam(obj)
+  0x67190; 0xb9 → drawLaserEffect(img, frame) 0x673dc; 0xba →
+  drawBossSkillLaser(obj) 0x67568; 0xc5 → drawBossCanonBeam(obj)
+  0x67628; 0xca → drawBossMardukBeam(obj) 0x676bc.
+- **0x678a2-0x678dc (default)**: SetAlpha(((alpha*255)/10) ^ 0xff) —
+  mul 32 bit con wrap (lsls #8 + subs) y división firmada __divsi3
+  0x6e9b8; scale > 0xa → scale = 0xa − scale (QUIRK: negativa);
+  SetScale 0x69240; SetFlipType 0x692a0(as[+4]); DrawImageEX 0x69736
+  (img, obj[0x14], obj[0x18], 0, flip=sp+0x18, flag=sp+8).
+
+Base GOT r6 = 0x67788 + lit 0x1272c @0x678e4 = **0x79eb4** (ancla
+habitual). Los 6 draws especiales llegan al port como hooks (su PORT
+1:1 es unidad aparte; trazados en §1.5-§1.11 de contract_combate.md).
+
+### Port y golden
+
+- `port/src/effectobj.h`: struct EffectObjDraw con las 5 tablas, cámara
+  y hooks (mini_dir/set_alpha/set_scale/set_flip_type/draw_image_ex +
+  6 specials); desviaciones documentadas (total==0 no divide — el
+  binario moriría por div/0, misma postura que B-M5.3; frame<0 deja
+  índice de anim negativo sin guarda, como el binario).
+- `port/src/effectobj.c`: effectobj_draw 1:1 bloque a bloque con la
+  insn citada. Bug detectado y corregido durante el golden: el índice
+  de image_table es is[+0] (sp+0x14), no el id de ImageSet as[+0].
+- `tests/effectobj_golden.c`: driver stdin (total/animbase/anim/action/
+  iset/img/camx/camy/obj/draw/log/logclr/scr) con registro MD/SA/SS/SF/
+  DX/SP/POS.
+- `tests/effectobj_test.py`: espejo Python independiente (clase Mirror
+  transliterada) + 10 casos: default_draw, dir_odd (impar/7/0xff/par),
+  specials (los 6 tipos), img_zero (posiciones escritas sin draw),
+  selector (0/2/otro + flip_type separado), scale_quirk, alpha_math
+  (wrap 32 bit y negativos), frame_neg (idivmod trunc, entry negativo),
+  camera, two_draws. 10/10 OK.
+
+NOTA: effectobj.c NO está en el Makefile (wiring = territorio COORD).
+U-F0.116 sigue NO implementado (pendiente COORD [C06]).

@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+# Golden espejo del dispatcher de effect objects (B-M5.5).
+# Espejo independiente de fcn.0006776c (ELF 0x6776c, trazado en
+# fase0_efectos_particulas.md §36.84). Ejecuta el mismo guion contra el
+# driver C tests/effectobj_golden.c y compara TODAS las lineas de log.
+
+import struct
+import subprocess
+import sys
+
+u32 = lambda v: v & 0xffffffff
+s32 = lambda v: struct.unpack('<i', struct.pack('<I', u32(v)))[0]
+s8 = lambda v: struct.unpack('<b', struct.pack('<B', v & 0xff))[0]
+
+
+class Mirror:
+    def __init__(self):
+        self.total = [0] * 256
+        self.anim = [0] * 0x8000
+        self.anim_base = 0
+        self.action = [0] * 0x8000
+        self.iset = [0] * 0x4000
+        self.img = [0] * 64
+        self.camx = 0
+        self.camy = 0
+        self.obj = bytearray(0x2c)
+        self.log = []
+
+    def md(self, dirn):
+        self.log.append('MD %d' % dirn)
+        if dirn < 0:
+            dirn += 8
+        return dirn & 7
+
+    def set_alpha(self, a):
+        self.log.append('SA %d' % a)
+
+    def set_scale(self, s):
+        self.log.append('SS %d' % s)
+
+    def set_flip(self, f):
+        self.log.append('SF %d' % f)
+
+    def draw_ex(self, img, x, y, p3, flip, flag):
+        px = s32(u32(self.obj[0x14]) | (u32(self.obj[0x15]) << 8)
+                 | (u32(self.obj[0x16]) << 16) | (u32(self.obj[0x17]) << 24))
+        py = s32(u32(self.obj[0x18]) | (u32(self.obj[0x19]) << 8)
+                 | (u32(self.obj[0x1a]) << 16) | (u32(self.obj[0x1b]) << 24))
+        self.log.append('POS %d %d' % (px, py))
+        self.log.append('DX %d %d %d %d %d %d' % (img, x, y, p3, flip,
+                                                  flag))
+
+    def draw(self):
+        o = self.obj
+        log = self.log
+        tipo = s32(u32(o[0]) | (u32(o[1]) << 8) | (u32(o[2]) << 16)
+                   | (u32(o[3]) << 24))
+        dir5 = o[5]
+        dirn = self.md(s8(dir5))
+        if dir5 & 1:
+            arg = 0 if s8(dir5) == 7 else s8((dir5 + 1) & 0xff)
+            dirn = self.md(arg)
+        frame = s32(u32(o[0x24]) | (u32(o[0x25]) << 8)
+                    | (u32(o[0x26]) << 16) | (u32(o[0x27]) << 24))
+        total = s32(self.total[tipo])
+        f = 0 if total == 0 else int(frame - total * int(frame / total))
+        action = u32(self.anim[tipo * 0x50 + dirn * 0x14 + f])
+        aoff = s32(action) * 0x14 + tipo * 0x1e0
+        asw = self.action[aoff // 4:aoff // 4 + 5]
+        is_id = s32(asw[0])
+        flip_type = s32(asw[1])
+        alpha = s32(asw[2])
+        scale = s32(asw[3])
+        sel = s32(asw[4])
+        flag = 1
+        if sel == 0:
+            flip_arg = 0
+        elif sel == 2:
+            flag = 0
+            flip_arg = 7
+        else:
+            flag = 0
+            flip_arg = 0
+        ioff = is_id * 0xc + tipo * 0x120
+        iw = self.iset[ioff // 4:ioff // 4 + 3]
+        img_id = s32(iw[0])
+        x = s32(u32(o[0xc]) | (u32(o[0xd]) << 8) | (u32(o[0xe]) << 16)
+                | (u32(o[0xf]) << 24)) + s32(iw[1]) - self.camx
+        y = s32(u32(o[0x10]) | (u32(o[0x11]) << 8) | (u32(o[0x12]) << 16)
+                | (u32(o[0x13]) << 24)) + s32(iw[2]) - self.camy
+        struct.pack_into('<i', o, 0x14, x)
+        struct.pack_into('<i', o, 0x18, y)
+        img = u32(self.img[img_id])
+        if img == 0:
+            return
+        if tipo == 0x62:
+            log.append('SP R %d %d' % (img, dirn))
+            return
+        if tipo == 0x8a:
+            log.append('SP Y 0 0')
+            return
+        if tipo == 0xb9:
+            log.append('SP L %d %d' % (img, frame))
+            return
+        if tipo == 0xba:
+            log.append('SP S 0 0')
+            return
+        if tipo == 0xc5:
+            log.append('SP C 0 0')
+            return
+        if tipo == 0xca:
+            log.append('SP M 0 0')
+            return
+        alpha = s32(u32(alpha) * 255)
+        alpha = int(alpha / 10)
+        self.set_alpha(alpha ^ 0xff)
+        if scale > 0xa:
+            scale = 0xa - scale
+        self.set_scale(scale)
+        self.set_flip(flip_type)
+        self.draw_ex(img, x, y, 0, flip_arg, flag)
+
+
+def run_case(name, script):
+    m = Mirror()
+    expect = []
+    for cmd in script:
+        p = cmd.split()
+        c = p[0]
+        v = [int(x, 0) for x in p[1:]]
+        if c == 'total':
+            m.total[:len(v)] = [u32(x) for x in v]
+        elif c == 'animbase':
+            m.anim_base = v[0]
+        elif c == 'anim':
+            m.anim[:len(v)] = [u32(x) for x in v]
+        elif c == 'action':
+            m.action[:len(v)] = [u32(x) for x in v]
+        elif c == 'iset':
+            m.iset[:len(v)] = [u32(x) for x in v]
+        elif c == 'img':
+            m.img[:len(v)] = [u32(x) for x in v]
+        elif c == 'camx':
+            m.camx = v[0]
+        elif c == 'camy':
+            m.camy = v[0]
+        elif c == 'obj':
+            m.obj = bytearray(0x2c)
+            struct.pack_into('<I', m.obj, 0, v[0])
+            m.obj[4] = v[1]
+            m.obj[5] = v[2]
+            struct.pack_into('<i', m.obj, 0xc, v[3])
+            struct.pack_into('<i', m.obj, 0x10, v[4])
+            struct.pack_into('<i', m.obj, 0x24, v[5])
+        elif c == 'draw':
+            m.draw()
+        elif c == 'scr':
+            expect.append('POS %d %d' % struct.unpack('<ii',
+                                                      bytes(m.obj[0x14:0x1c])))
+        elif c == 'log':
+            expect.extend(m.log)
+        elif c == 'logclr':
+            m.log = []
+    inp = '\n'.join(script) + '\n'
+    r = subprocess.run(['/tmp/eogolden'], input=inp, capture_output=True,
+                       text=True, timeout=30)
+    got = r.stdout.split()
+    exp = []
+    for line in expect:
+        exp.extend(line.split())
+    if got != exp:
+        print('FALLO %s' % name)
+        print('  script:', script)
+        print('  esperado:', exp)
+        print('  obtenido:', got)
+        if r.stderr:
+            print('  stderr:', r.stderr.strip()[:300])
+        return False
+    print('OK %s' % name)
+    return True
+
+
+def main():
+    cc = subprocess.run(['cc', '-O2', '-std=c99', '-Wall', '-Wextra',
+                         '-Iport/src', 'tests/effectobj_golden.c',
+                         'port/src/effectobj.c', '-o', '/tmp/eogolden'],
+                        capture_output=True, text=True)
+    if cc.returncode != 0 or cc.stderr.strip():
+        print('BUILD FALLO:\n' + cc.stderr)
+        return 1
+    ok = True
+
+    # E1: default draw completo — math de alpha/scale/flip, posiciones
+    ok &= run_case('default_draw', [
+        'total 5',
+        'anim 0 0 0 0',          # entry 2 = action 1 (con anim[2]=1)
+        'animbase 0',
+        'action 0 3 5 3 0  1 9 7 1 1',
+        'iset 2 10 20  2 10 20  2 10 20',
+        'img 0 0 0x5b0002',
+        'camx 100', 'camy 50',
+        'obj 0 0 0 1000 2000 7',
+        'draw', 'log', 'logclr',
+        'scr',
+    ])
+
+    # E2: dir impar -> re-llamado (arg+1; 7 -> 0; 0xff -> 0); par -> 1 llamada
+    ok &= run_case('dir_odd', [
+        'total 5',
+        'anim 0 0 0',            # entry 0x78=120 -> anim[120]=0
+        'action 0 0 0 0 0',
+        'iset 0 0 0',
+        'img 0x5b0001',
+        'obj 0 0 5 0 0 0',
+        'draw', 'log',
+        'obj 0 0 7 0 0 0', 'draw', 'log',
+        'obj 0 0 0xff 0 0 0', 'draw', 'log',
+        'obj 0 0 4 0 0 0', 'draw', 'log',
+    ])
+
+    # E3: los 6 tipos especiales se enrutan con sus args y sin GRP
+    ok &= run_case('specials', [
+        'total 0',
+        'anim 0',
+        'action 0 0 0 0 0',
+        'iset 3 0 0',
+        'img 0x5b0003',
+        'obj 0x62 0 2 0 0 3',
+        'draw', 'log', 'logclr',
+        'obj 0x8a 0 0 0 0 3', 'draw', 'log', 'logclr',
+        'obj 0xb9 0 0 0 0 3', 'draw', 'log', 'logclr',
+        'obj 0xba 0 0 0 0 3', 'draw', 'log', 'logclr',
+        'obj 0xc5 0 0 0 0 3', 'draw', 'log', 'logclr',
+        'obj 0xca 0 0 0 0 3', 'draw', 'log',
+    ])
+
+    # E4: handle 0 -> no dibuja PERO posiciones escritas
+    ok &= run_case('img_zero', [
+        'total 5',
+        'anim 0',
+        'action 0 0 0 0 0',
+        'iset 0 15 25',
+        'img 0',
+        'camx 5', 'camy 7',
+        'obj 0 0 0 100 200 0',
+        'draw', 'log', 'logclr',
+        'scr',
+    ])
+
+    # E5: selector 0/2/otro -> (flag, flip) = (1,0)/(0,7)/(0,0);
+    # SetFlipType SIEMPRE recibe flipType de as+4
+    ok &= run_case('selector', [
+        'total 5',
+        'anim 0',
+        'action 0 9 5 3 0  0 9 5 3 2  0 9 5 3 1',
+        'iset 0 0 0',
+        'img 0x5b0001',
+        'obj 0 0 0 0 0 0',
+        'draw', 'log', 'logclr',
+        'anim 0 1', 'obj 0 0 0 0 0 0', 'draw', 'log', 'logclr',
+        'anim 0 2', 'obj 0 0 0 0 0 0', 'draw', 'log',
+    ])
+
+    # E6: quirk de escala (>0xa -> 0xa - scale, negativa)
+    ok &= run_case('scale_quirk', [
+        'total 5',
+        'anim 0',
+        'action 0 0 5 11 0  0 0 5 10 0  0 0 5 0x7fffffff 0',
+        'iset 0 0 0',
+        'img 0x5b0001',
+        'obj 0 0 0 0 0 0',
+        'draw', 'log', 'logclr',
+        'anim 0 1', 'draw', 'log', 'logclr',
+        'anim 0 2', 'draw', 'log',
+    ])
+
+    # E7: math de alpha ((a*255)/10)^0xff con wrap y negativos
+    ok &= run_case('alpha_math', [
+        'total 5',
+        'anim 0',
+        'action 0 0 10 3 0  0 0 0 3 0  0 0 0x2000000 3 0'
+        ' 0 0 0xfffffffb 3 0',
+        'iset 0 0 0',
+        'img 0x5b0001',
+        'obj 0 0 0 0 0 0',
+        'draw', 'log', 'logclr',
+        'anim 0 1', 'draw', 'log', 'logclr',
+        'anim 0 2', 'draw', 'log', 'logclr',
+        'anim 0 3', 'draw', 'log',
+    ])
+
+    # E8: frame negativo -> resto idivmod negativo (trunc hacia 0),
+    # entry de anim negativo con animbase
+    ok &= run_case('frame_neg', [
+        'total 5',
+        'animbase 4',
+        'anim 0 7 0 0 9 0 0 0',
+        'action 0 0 5 3 0',
+        'iset 0 0 0',
+        'img 0x5b0001',
+        'obj 0 0 0 0 0 -7',
+        'draw', 'log', 'logclr',
+        'obj 0 0 0 0 0 -1', 'draw', 'log',
+    ])
+
+    # E9: camara negativa y offsets de iset grandes
+    ok &= run_case('camera', [
+        'total 5',
+        'anim 0',
+        'action 0 0 5 3 0',
+        'iset 0 -300 -450',
+        'img 0x5b0001',
+        'camx -100', 'camy -200',
+        'obj 0 0 0 1000 2000 0',
+        'draw', 'log',
+    ])
+
+    # E10: dos draws seguidos (estado persistente, log acumulado)
+    ok &= run_case('two_draws', [
+        'total 5',
+        'anim 0',
+        'action 0 0 5 3 0',
+        'iset 0 1 2',
+        'img 0x5b0001',
+        'camx 0', 'camy 0',
+        'obj 0 0 0 10 20 0',
+        'draw',
+        'obj 0 0 0 30 40 1',
+        'draw', 'log',
+    ])
+
+    print('SUITE B-M5.5: %s' % ('OK' if ok else 'FALLOS'))
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

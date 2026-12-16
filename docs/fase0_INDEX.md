@@ -1366,3 +1366,5 @@ EOF
 ## Rev. 128 (2026-12-16, B-F5) — B-F5.8: st1 loop principal verificado — 14 llamadas confirmadas, loops updateOurUnit (índice 1) y updateEnemyParty (array +0xa0), corrección: exit 0x55b40 incrementa byte g1
 
 ## Rev. 129 (2026-12-16, B-F5) — B-F5.9: touch handlers press/release/dragTouchEvent 0x23104/0x2318c/0x23204 verificados — escalado de coordenadas condicional (GOT 0x7920c/0x79204/0x79208, helper 0x6f060 sin nombre), gates readyTouchPress, despacho isPad ×2
+
+## Rev. 130 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.1: portada touchevent.c re-verificada contra ASM — CONFORME 1:1 sin correcciones; corrección propia: 0x6e9b8 = __divsi3 (dynsym #2402), no "helper sin nombre"

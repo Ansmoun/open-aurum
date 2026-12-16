@@ -546,9 +546,10 @@ r4 = GOT base 0x79eb4 (add r4,pc, lit 0x56da4/0x56d1c/0x56ca4).
 2. ESCALADO de coordenadas — solo si (u8)\*\*(GOT 0x7920c) != 0:
    x' = f(x \* \*\*(GOT 0x79204), \*\*(GOT 0x791f4));
    y' = f(y \* \*\*(GOT 0x79208), \*\*(GOT 0x791fc));
-   donde f = blx 0x6e9b8 = thunk (movs r0,r0; b 0x6f060) a helper
-   interno SIN nombre en dynsym (no leído: cuerpo 0x6f060) — patrón
-   (producto, divisor) sugiere división entera, SIN confirmar.
+   donde f = blx 0x6e9b8 = __divsi3 (dynsym #2402, FUNC size 220 —
+   CORREGIDO en rev. 130: la entrada exportada ES 0x6e9b8; su cola
+   b 0x6f060 es el cuerpo interno de la división). Conversión =
+   (coord × escala) / den con truncamiento C.
    (press y release/drag difieren: press usa readyTouchPress como
    gate adicional, ver 3.)
 3. Despacho:
@@ -567,3 +568,27 @@ r4 = GOT base 0x79eb4 (add r4,pc, lit 0x56da4/0x56d1c/0x56ca4).
 
 Los 3 son las metas de los JNI thin wrappers ndkTouchPress/Release/
 Drag (§9).
+
+## 14. B-F2.1 (2026-12-16, BRAVO, rev. 130) — Fase 2 [C05]: portada touchevent.c RE-VERIFICADA contra el binario (confirmación, sin correcciones)
+
+Re-trazado de fidelidad de la portada u67-u73 (port/src/touchevent.c,
+8 llamadas ELF citadas) contra el ASM, con el re-trazado fresco de
+§6/§7/§13 (mismas funciones recorridas insn-a-insn hoy):
+
+| Afirmación del port (touchevent.h) | Veredicto contra ASM |
+|------------------------------------|----------------------|
+| pressTouchEvent: gate checkReturnKey()==0 @0x23112 | ✓ (§13: cmp/bne @0x23112-0x23114) |
+| readyTouchPress gate: procede con != 0 @0x2314c | ✓ (@0x2314c-0x2314e beq pop; readyTouchPress @0x22d60 = (byte[0x10]==1)) |
+| releaseTouchEvent: SIN checkReturnKey | ✓ (0x2318c no lo llama) |
+| dragTouchEvent: checkReturnKey @0x23212, sin readyTouchPress | ✓ |
+| escala x\*scaleX/scaleW, y\*scaleY/scaleH gated por byte GOT 0x7920c | ✓ (slots 0x79204/0x791f4/0x79208/0x791fc; divisor = __divsi3 0x6e9b8, dynsym #2402) |
+| isPad dispatch press 4iPad(x,y,0)/press(x,y); drag con r2=1; release 2 args | ✓ (§13) |
+| pressGameTouchEvent: t[0x10]=0 antes del swap, t[0x11]=1 al final | ✓ (§7: strb r2,[r3,#0x10] @0x22d88 en prólogo de 0x22d74) |
+| GOT slots del mirror/screen_w | ✓ no re-trazado en detalle hoy — confirmado por suite (touchevent_test.py verde 149/149) |
+
+CORRECCIÓN de mi propio §13 (rev. 129): había declarado el helper
+0x6e9b8 "sin nombre en dynsym" — FALSO: dynsym #2402 = __divsi3
+(0006e9b8, FUNC, size 220). El port lo tenía bien desde u67.
+CONCLUSIÓN FASE 2 touchevent: portada CONFORME 1:1, sin correcciones,
+sin golden nuevo requerido (nada corregido; touchevent_test.py +
+touchevent_golden.c ya cubren).

@@ -675,3 +675,13 @@ dragGameTouchEvent y despacho isPad: gamePlayingPressTouch4iPad/
 gamePlayingPressTouch (press con 0 args extra, drag con flag 1),
 gamePlayingReleaseTouch4iPad/gamePlayingReleaseTouch. Sin cambios de
 código. docs: fase0_boot_dungeons_otros.md §13, fase0_INDEX.md rev. 129.
+
+## B-F2.1 (rev. 130, 2026-12-16, Fase 2 [C05]) — HECHA
+Portada touchevent.c (u67-u73) re-verificada contra el binario con el
+re-trazado fresco de §6/§7/§13: 7 afirmaciones del header confirmadas
+insn-a-insn (gates checkReturnKey/readyTouchPress, escalado con slots
+GOT 0x7920c/0x79204/0x791f4/0x79208/0x791fc, orden de escrituras
+t[0x10]/t[0x11], despacho isPad). CONFORME 1:1, sin correcciones, sin
+golden nuevo. Corrección de mi §13: 0x6e9b8 = __divsi3 (dynsym #2402,
+FUNC 220 B) — el port ya lo citaba bien. docs: fase0_boot_dungeons_otros.md
+§14 (+fix §13), fase0_INDEX.md rev. 130.

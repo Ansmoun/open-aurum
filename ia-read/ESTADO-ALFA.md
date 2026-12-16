@@ -5940,3 +5940,15 @@ Contador: 7612 s.
 - Correcciones honestas del oráculo: lsls 0x009B, ldr r3,[r3,#0x18] =
   0x699B, [r3,#0x54] = 0x6D5B, pc del add = insn+4 (0x1C842).
 - Oráculo tools/jni_u467_audit.py: 9 checks, TODO CONFORME.
+
+## u468 — contract_jni §41: slot mid compartido y doble env
+
+- saveData verificado a mano: mismo struct familia 0x1062D8 (env +0,
+  jclass +4) y segundo env cacheado *(0x791EC). Guarda el mid en
+  0x791F0 — MISMO slot que removeData: slot GENÉRICO compartido, sin
+  caché por-nativo.
+- Honestidad: barrido automático de slots del resto de wrappers
+  DESCARTADO (valores inválidos por patrón frágil); solo publicados
+  removeData y saveData verificados instrucción a instrucción.
+- Corrección honesta del oráculo: lsls 0x009B (reincidente).
+- Oráculo tools/jni_u468_audit.py: 5 checks, TODO CONFORME.

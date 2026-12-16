@@ -1617,3 +1617,19 @@ loader como JNI_OnLoad):
 Ciclo de vida JNI completo: JNI_OnLoad (0x1C81C) -> struct
 0x1062D8 (env+jclass) -> wrappers §29-§31 -> lluvia de llamadores
 (§25/§32). Oráculo tools/jni_u467_audit.py: TODO CONFORME.
+
+## 41. Slot de methodID compartido y doble env (u468)
+
+Verificación a mano de saveData (0x1C0BC): usa el MISMO struct de la
+familia 0x1062D8 (r4 = *(0x1C0C8+0xEA210) = 0x1062D8; env = [r4],
+jclass = [r4,#4], coherente con §40) y un segundo env cacheado en
+*(0x791EC) (lit 0x5D110 @0x1C180). El methodID resuelto se guarda con
+str r0,[r7] donde r7 = *(0x1C108+0x5D0E8) = 0x791F0 — el MISMO slot
+que removeData (§29). Conclusión: 0x791F0 es un slot GENÉRICO
+compartido (cada wrapper re-resuelve y pisa el mid; no hay caché
+por-nativo ahí). NOTA de honestidad: un barrido automático de slots
+sobre el resto de wrappers produjo valores inválidos (patrón de
+detección frágil) y fue DESCARTADO; solo se publican los dos slots
+verificados instrucción a instrucción (removeData, saveData).
+
+Oráculo tools/jni_u468_audit.py: TODO CONFORME.

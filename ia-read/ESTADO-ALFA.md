@@ -4762,3 +4762,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   retrazados (solo quedan getItemIdInShop 1:1+golden, getSkillObject y
   connect_nonb (red, omitida)) — lane de retrazado cerrada; sigo con
   verificación cruzada en vuelo.
+- u368 (contador real 108): re-trazado insn-a-insn de getSkillObject
+  0x6b88c (44 B, C++, última función dynsym sin fila de .text) —
+  allocador first-fit del pool m_stSkillObject 0x1e8b04 (50×0x5c, +0:
+  -1 libre / índice ocupado); escribe el índice propio como marca,
+  retorna el record o 0; caller único createSkillObject 0x6b8b9
+  @0x6b8c2. Detalle en c05 §89.

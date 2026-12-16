@@ -3887,3 +3887,42 @@ handleForge 0x41d30 @0x41ed2, gameMenuPaint 0x420b8 @0x42240 y @0x428f2
   drawItemSimpleInfo (2300 B); drawGameUIBox 0x61670 (308 B).
 - Callers: barrido BL completo .text 0x16000..0x77000 → 4 sitios
   listados; r0 de cada caller verificado en dump.
+
+## §89 u368 — getSkillObject 0x6b88c (44 B): re-trazado insn a insn (última función dynsym sin mapear de .text)
+
+dynsym: `0006b88d 44 FUNC GLOBAL _Z14getSkillObjectv` (C++
+getSkillObject(), ELF 0x6b88c..0x6b8b8). Última función con dynsym de
+.text sin fila (las otras 2 restantes eran getItemIdInShop — ya
+1:1+golden en matriz — y connect_nonb, zona red omitida).
+
+### Flujo insn-a-insn
+
+- `base = *(0x79e38 → 0x1e8b04)` (m_stSkillObject; pool ya documentado
+  en contract_combate u168: 50 records × 0x5c B, +0 = -1 libre) — lit
+  0xe5a4 @0x6b8b4, add pc @0x6b890.
+- Bucle de búsqueda first-fit (r2 = idx 0..0x31, 50 records):
+  `r0 = *(int*)(base + idx*0x5c)`; si `r0 < 0` (record libre):
+  `*(int*)(base + idx*0x5c) = idx` (str r2 @0x6b8a0 — marca OCUPADO
+  escribiendo el índice del record en su primera word) y
+  `return base + idx*0x5c` @0x6b8a2-4. Si no, idx++ (adds r3,#0x5c
+  @0x6b8a8) hasta 0x32; agotado → `return 0` @0x6b8ae.
+
+### Semántica
+
+- Allocador del pool de skill objects: convención +0 = índice (>= 0,
+  ocupado) vs < 0 (libre) — coincide con la marca -1 de initSkillObject
+  0x6b838 (dynsym 84 B, 1:1+golden en matriz) y el release de u168.
+- El valor escrito NO es 0: es el índice propio del record — identity
+  embebida, presumiblemente para campos back-reference.
+- Caller único (barrido BL .text completo): `createSkillObject
+  0x6b8b9` (dynsym 112 B) @0x6b8c2 — getSkillObject es su paso de
+  asignación; NULL → camino de fallo @0x6b8c8-91c.
+
+### Verificación
+
+- Dump 0x6b88c..0x6b8b8 (disann; OJO: la entrada real es 0x6b88c —
+  ldr r3,[pc,#0x24] — el dump empezado en 0x6b88e pierde la 1ª insn);
+  lit crudo @0x6b8b4 = 0xe5a4 → slot 0x79e38, init 0x1e8b04 ✓ (coincide
+  con la tabla de globals de contract_combate).
+- Callers: barrido BL completo .text 0x16000..0x77000 → único
+  0x6b8c2 en createSkillObject.

@@ -1485,3 +1485,37 @@ lecturas PT_LOAD):
 - CORREGIDA cita de audio.c: @0x7c168 era Ghidra → ELF 0x6c169 (+ lits
   de la familia anotados). M6 audio: funcionalmente CUBIERTO por el
   port; verificación 1:1 de la cadena ELF hecha en esta unidad.
+
+## u-BM5.38 (reloj ~156min) — censo escritores counts/ptrs (0x794c4/0x79318): cierra mi cross u-BM5.25/u371 CON CORRECCIÓN
+- Claim u371 (ALFA): "addNewUnit 0x46df9 único escritor INCREMENTAL de
+  counts(0x111818)/ptrs(0x11181c)". Veredicto: CORRECCIÓN — hay un 2º
+  escritor incremental: removeUnitFromGroup.
+- addNewUnit 0x46df8 (dis2): counts[clase]++ strb @0x46e2a (r3=
+  *(GOT 0x794c4) via lit 0x326ae+add pc @0x46e12); ptr insert str @0x46e28
+  (r2=*(GOT 0x79318) via lit 0x324fa+add pc @0x46e1a; idx
+  (0x28*clase+count)<<2). ✓ incremental.
+- removeUnitFromGroup (dis2 0x47d80..0x47dd0): compacta la ptr table
+  (loop 0x47db2..0x47dc8: str r2,[r1] con subs r1,#4 — desplaza entries
+  −4) y DECREMENTA: subs r2,#1; strb r2,[r0,r5] @0x47dce (r0=counts via
+  lit 0xfffff610 → GOT 0x794c4, r5=clase). ✓ INCREMENTAL (decremento).
+- Reset/carga (no incrementales, verificados dis2): initGamePlaying
+  zero counts[0..2] @0x53744-48 + strh @0x5374e; loadData counts[0]=1
+  strb @0x4da1c + ptrs[0]=unit str @0x4da26 (restauración del héroe al
+  cargar partida); checkAndRemoveWarUnitToTarget counts[1]=0 strb
+  @0x470b2 tras liberar la tabla (loop 0x47094..0x470a4, bl 0x46d64).
+- Falsos positivos excluidos con evidencia: spawnMyUnit @0x5ba0c escribe
+  r4+0x83 (struct de unidad, campos 0x1c/0x38/0x70 — r4 NO es counts);
+  shootGrenade/setHeroStartPos/updateOurUnit/checkReturnKey/etc escriben
+  [ptr+imm] a través del puntero (campos del struct), no elementos.
+- Método: censo GOT 2 patrones — (a) ldr rX,[pc,#imm] directo al slot +
+  acceso [base]; (b) lit+add rX,pc (lit = slot−(addr+4), ÚNICO por
+  función: el censo por valor de literal solo encuentra una función —
+  corregido con dataflow lineal por función desde dynsym, start par
+  (st_value&~1: el bit Thumb desalinea el decode — causa del censo vacío
+  1ª pasada)). Tracker de registros lineal tiene falsos positivos por
+  entradas stale: TODO escritor candidato se verificó sitio a sitio con
+  dis2 antes de declararse.
+- Conclusión para u371: CONFORME con corrección — escritores
+  incrementales = {addNewUnit 0x46e2a/0x46e28 (+),
+  removeUnitFromGroup 0x47dce (−)}; reset/carga = {initGamePlaying,
+  loadData, checkAndRemoveWarUnitToTarget}. Avisado a ALFA.

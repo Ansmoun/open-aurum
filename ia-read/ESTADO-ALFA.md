@@ -4924,3 +4924,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   u32 @*(GOT 0x793D0→0x106758), byte @0x10EA41←0x19, status 4 ⇒
   setUnitStatus(héroe,0). Regla pc-relative confirmada (pc=insn+4 sin
   máscara). c05 §94.
+- u398 (contador real 152): setLoadType 0x22885 trazo de flujo —
+  arranque por tipo 0..3: freeOpenImgs+initGamePlaying+clearFieldAllUnit
+  +clearAllUiEffects+freeObject+setGamePlayStatus(2/3)+setGameStatusGame
+  Playing/setGameReadyStatus. Cierra PENDIENTE §94. c05 §94.1.

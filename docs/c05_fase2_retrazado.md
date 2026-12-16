@@ -4579,3 +4579,26 @@ positivos por formato del separador en el comparador; normalizado).
 - Nota: función contigua 0x22885 (máquina mayor con bls a 0x60399,
   initGamePlaying 0x536c9, setGamePlayStatus(2), 0x4a8c5) quedó vista en
   el dump — PENDIENTE anotado para bloque de flujo de partida.
+
+### §94.1 — Añádase (u398, 2026-12-16): setLoadType 0x22885 (176 B, dynsym 445) trazado a nivel de flujo — CIERRA el PENDIENTE de §94
+
+- Firma `(type)`, type 0..3 (u8; > 3 → `setGamePlayStatus(3)` y fuera
+  @0x22914). Flujo común: byte @*(GOT 0x793D8) = 0, `*(GOT 0x793CC) ←
+  type` (str @0x22896). Saltos por tabla `__gnu_thumb1_case_uqi`
+  (bl @0x2289c) según type:
+  - **casos 0/1** (0x228ac y 0x228d4): byte @*(GOT 0x793E0) = 1 →
+    `bl freeOpenImgs 0x60399` (52 B, dynsym 446) →
+    `bl initGamePlaying 0x536c9` (§92) → rama 1 añade
+    `bl clearFieldAllUnit 0x47a55(1)` (100 B, dynsym 448) +
+    `bl clearAllUiEffects 0x4b4b5` (28 B, dynsym 449) +
+    `bl freeObject 0x47331` (52 B, dynsym 450) → `setGamePlayStatus(2)`
+    → `bl setGameStatusGamePlaying 0x4a8c5(0)` (364 B, dynsym 371) →
+    rama 2 añade `bl setGameReadyStatus 0x479e1(1)` (16 B, dynsym 451) y
+    byte @*(GOT 0x793E4) = 1.
+  - **caso 2** (0x2290c): byte @*(GOT 0x793DC) = 6 →
+    `setGamePlayStatus(3)`.
+- Lectura: setLoadType = arranque de partida por tipo (0..3): limpia
+  imgs/unidades/efectos/objetos, initGamePlaying, y pasa a estado 2
+  (carga) o 3. Bytes de tipo en *(0x793CC/D8/DC/E0/E4). Los GOT offsets
+  se resuelven contra r4 = 0x79EB4 con desplazamientos negativos
+  (0xfffff5xx): 0x793CC/D8/DC/E0/E4.

@@ -171,3 +171,45 @@ JNI_IsPlayingBGMSound evita reiniciar un BGM ya en marcha.
    vibración? soundSetting 0x58948 FALTANTE es candidato).
 3. JNI_StopVibrator: no localizado; verificar si JNI_StartVibrator
    0x1c968 con duración 0 hace de paro (contract_jni.md).
+
+## 3. PORT de la cola de sonido — u297 (soundq.c/soundq.h, verde)
+
+Port 1:1 de la capa logica ELF (direcciones ELF = Ghidra - 0x10000).
+Backend JNI como hooks; globals del motor inyectados en SoundQEnv.
+
+### 3.6 Funciones portadas (ELF)
+
+| funcion port | ELF | notas |
+|---|---|---|
+| soundq_is_valid_channel | 0x6c0da | ch > 12 -> 1 (getAudioChanelType §3.5) |
+| soundq_bgm_set | 0x6c114 | *0x1ea138 = id (BGM_SetSoundNumber) |
+| soundq_bgm_get | 0x6c168 | BGM_GetSoundNumber @G 0x7c168 |
+| soundq_play | 0x58a94 | startSound §3.5 (arg r1 = flag vol/loop) |
+| soundq_request | 0x58a20 | play @G 0x68a20; gates 0x10673e/0x10673d + tipo (s8)0xd8d37[id]; req_id 0x11c400 < 0 -> id+flag; si no, overwrite salvo vol_pending == 0xa; siempre *0x11c3f9 = 0xa al final |
+| soundq_run | 0x58ad0 | runSound: gate 0x11c3e8 + req_id >= 0; play; copias 0x11c3fc/0x11c3f9<-0x11c3f8; counter 0x11c41c = (vol!=0)?-1:1 (sbcs @0x58b0a); req_id=-1; flag=0 |
+| soundq_stop_tick | 0x58b48 | JNI_StopAllEffectSound (0x6c0ee -> 0x1c69d) + limpia 0x11c3e8 |
+| soundq_play2 | 0x58b64 | play2 @G 0x68b64; ver abajo |
+
+### 3.7 play2 @ELF 0x58b64 (detalle insn verificado u297)
+
+- Gate *0x10673e == 0 -> return (@0x58b6e); contador *0x11c41c: si > 0
+  y *0x11c3fa == 0, ++ (@0x58b7c..8a); <= 0x14 -> return (@0x58b8e).
+- *0x106758 != 2 -> return; st = *0x110f01; (unsigned)(st-1) > 1 ->
+  return (@0x58ba4).
+- st == 2: v = *(u16*)(0x110954 + 2**(int*)0x110870) (@0x58bb4);
+  (unsigned)(v-0x6a) <= 1 o v == 0x6e -> return. st != 2: *0x110952 o
+  *0x110953 != 0 -> return.
+- Scan @0x58be0: rec = *(ptr 0xbe2d6) + 0x24 * (s16)*(0x110efe)[0]
+  (muls 0x24 @0x58bee); (s16)rec[+0x12] == -1 (@0x58bf8 beq) o
+  getBGM() >= 0 (@0x58bfe bge) saltan al TAIL (0x58c1c), NO a la
+  salida; si no: request((s16)rec[+0x12], 1) + *0x11c3e8 = 1.
+- TAIL @0x58c1c: *0x11c400 == -1 -> return; *0x11c408 == 0 -> return;
+  stopTick (0x58c30) + *0x11c3e8 = 1.
+- El front-end raylib ya replica play2 inline en main.c (ca608f1);
+  soundq.c es el cuerpo ELF de referencia (main.c intacto).
+
+### 3.8 Golden
+
+tests/soundq_test.py + soundq_golden.c (40 escenarios; hooks JIP/JRL/
+JLD/JST/JEF/JSP logueados y comparados contra el espejo ASM). Suite
+154/154; make all + rayapp 0 warnings.

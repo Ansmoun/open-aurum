@@ -3813,3 +3813,14 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   escenarios, espejo addNewUnit via Sim de unitpool_test.py). Suite
   153/153; make all + rayapp 0 warnings. C05 fase 2 sigue en cola
   (re-trazado de portadas).
+
+- u297: cola de sonido PORTADA (soundq.c/soundq.h): isValidChannel
+  0x6c0da, bgm set/get 0x6c114/0x6c168, play 0x58a94, request 0x58a20,
+  runSound 0x58ad0, stopTick 0x58b48, play2 0x58b64. Backend JNI como
+  hooks (JNI_* @0x1c399..0x1c69d verificados en dynsym). Hallazgo
+  insn: en play2 los checks rec[+0x12]==-1 y bgm>=0 saltan al TAIL
+  (0x58c1c), no a la salida; counter = sbcs (vol!=0)?-1:1. contract_
+  audio.md §3.6-3.8 nuevos. NOTA: audio.c/audio.h del repo es el
+  front-end raylib (otra capa) — no tocado; soundq.c es paralelo.
+  Golden soundq_test 40 escenarios. Suite 154/154; make all + rayapp
+  0 warnings.

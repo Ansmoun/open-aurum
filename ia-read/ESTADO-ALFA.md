@@ -4507,3 +4507,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x7922c-0x793cc) + pool 40 slots stride 0x1e0 (returnUnitToPool) +
   12 inits encadenados. Sin cambios de codigo. Fila ASM actualizada.
   Cola: 5 -> 4.
+- u346 (contador real ~225): updateOurLeader @0x54f79 (652 B) re-trazado
+  insn-a-insn (c05 §69): timers, regen HP/MP con periodo por u[0x96],
+  veneno cada 5 ticks (setDamagePrint + setUnitStatus(u,4) al morir),
+  decay de buffs (getBladeSkill 3 modula el step), switch u[0x96] 5/0xb
+  y loop de party. Sin cambios de codigo. Fila ASM actualizada.
+  Cola: 4 -> 3.

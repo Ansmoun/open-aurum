@@ -2457,3 +2457,52 @@ orden y los valores exactos).
   pop.
 
 Tiempo real: ~11 min. Cola plain "1:1": 5 -> 4.
+
+## §69 u346 — updateOurLeader 0x54f78 (652 B): re-trazado insn a insn
+
+Sin cambios de codigo (tick del lider en campo; el port lo cubre con su
+update propio — trazado como insumo de verificacion).
+
+- **updateOurLeader @0x54f79** (0x54f78..0x551ce): u = *(GOT 0x79318 =
+  0x11181c) (lider) @0x54f86; t = *(GOT 0x798c8): si > 0 → -1
+  @0x54f8e-94; bl updateEventPlayTime 0x2771c @0x54f96; t2 = *(GOT
+  0x79314): si > 0 → -1 @0x54fa0-6; loop k = 0..4 @0x54faa-d2 sobre
+  *(GOT 0x798b4): si *p > 0 → -1; si quedó 0 → putEvent(*(GOT 0x79948),
+  2, 0x10, 0x12, [sp]=0) bl 0x245dc @0x54fc8; t3 = *(GOT 0x79bb4 =
+  0x10ff3c): si > 0 → -1 @0x54fd8. bl updateSkillBuff(u) 0x57dd8
+  @0x54fe4; bl updateUnitActionCount(u) 0x58ecc @0x54fea; bl
+  unitWarMove(u, *(GOT 0x79948)) 0x54808 @0x54ff4.
+- **Regen** @0x54ff8-0x55038: periodo = ((u8)u[0x96] <= 1) ? 0x14 :
+  0x28 @0x54ffe-04; tick = *(GOT 0x79250 = 0x1ea100); si tick % periodo
+  == 0 (idivmod 0x6ea94 @0x5500e): u[0x1c] (HP) += (s8)u[0x2c]
+  @0x5501a-20; clamp a u[0x20] (maxHP) @0x5502c-30; u[0x24] (MP) +=
+  (s8)u[0x2d] @0x55024-2a; clamp a u[0x28] @0x55032-8.
+- **Veneno** @0x5503a-0x55088: si tick % 5 == 0 @0x5503e y (s8)u[0x2e]
+  > 0 @0x55050: u[0x1c] -= (s8)u[0x2e] @0x55056; bl setDamagePrint(u,
+  (s16)u[0x92], (s16)u[0x94], 1) 0x466c0 @0x5506a; si u[0x1c] <= 0:
+  u[0x1c] = 0 @0x55076; si (s8)u[0x96] != 4 → setUnitStatus(u, 4) bl
+  0x58df0 @0x55088.
+- **Decay de buffs** @0x5508c-0x5510e: base = *(GOT 0x797a4), slots de
+  0xa bytes hasta base+0x52: por slot: t0 = (s16)[+2] >= 0, t1 =
+  (u16)[+4], t2 = (s16)[+6]; condiciones @0x55098-a8; si t1 > 0 →
+  t1-1 (strh) @0x550b0-b6; si quedó > 0: r = getBladeSkill(3) bl
+  0x58608 @0x550c2 (x2); step = 10 - r/5 (divsi3 @0x550d2), +1 y clamp
+  >= 1 @0x550de-f2; si tick % step == 0 @0x550fa-fe → [slot+4] -= 1
+  @0x55102-6.
+- **Timers** @0x55110-0x55138: cd = (u16)*(GOT 0x794cc): si > 0 y (s16)
+  *(GOT 0x794d0) >= cd → cd-1 (strh) @0x5512a-c; bl
+  getInvenCooltimeCounter 0x4f214 @0x5512e; si > 0 →
+  setInvenCooltimeCounter(ret - 1) bl 0x4f204 @0x55138.
+- **Switch (u8)u[0x96]** @0x55142-4c: == 5 → 0x5518e: si (s16)u[0xac]
+  > 4 @0x55198: u[0xc9] = u[0xca] @0x551a4; *(u32*)(u+0xaf) = *(u32*)
+  (u+0xd0) @0x551aa-ae; cae a 0x55178 → setUnitStatus(u, 0). == 0xb →
+  0x5514e: v = (s8)u[0x98]; si v > 0x3e → 0x55178 (setUnitStatus(u,
+  0)); sino idx = (s16)u[0xac] + 0x23*v @0x55168; b = *(GOT 0x79bb8)
+  [idx] @0x5516e; si b > 0x7f o (s16)u[0xac] > 0x21 → setUnitStatus(u,
+  0) @0x5517c. Otro → 0x55180.
+- **Cola (party)** @0x55180-0x551cc: r6 = *(GOT 0x798c8) + 0x140
+  @0x55186-8; n = (s8)(*(GOT 0x798a4))[2] @0x551c0; loop i = 0..n-1:
+  bl updateUnitActionCount(*(u32*)r6) 0x58ecc @0x551b4; r6 += 4.
+  Epilogo @0x551ca.
+
+Tiempo real: ~12 min. Cola plain "1:1": 4 -> 3.

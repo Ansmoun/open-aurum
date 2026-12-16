@@ -660,7 +660,7 @@ Leyenda de verificación:
 | 0x230d8 | 0x330d8 | `updateGame` | boot.h, rayapp.c | 1:1+golden | dlgkey_test.py, kill_golden.c, zone_golden.c, zone_test.py |
 | 0x22d0c | 0x32d0c | `updateGame2` | boot.c, boot.h, kill.c … | 1:1+golden | kill_golden.c |
 | 0x55718 | 0x65718 | `updateGamePlaying` | cutscene.h, dialog.c, dialog.h … | 1:1+golden | dlgkey_test.py, zone_golden.c, zone_test.py |
-| 0x54f78 | 0x64f78 | `updateOurLeader` | rayapp.c | 1:1 | - |
+| 0x54f78 | 0x64f78 | `updateOurLeader` | rayapp.c | 1:1 (re-trazado u346, c05 §69: timers -1 + putEvent x5 + updateSkillBuff/updateUnitActionCount/unitWarMove + regen HP/MP (s8)u[0x2c/0x2d] con periodo 0x14/0x28 + veneno u[0x2e] cada 5 ticks con setDamagePrint + decay buffs slots 0xa B + switch u[0x96] 5/0xb + party loop updateUnitActionCount) | - |
 | 0x22d40 | 0x32d40 | `updateTimeCount` | kill.c, kill.h | 1:1+golden | kill_golden.c |
 
 ### BOOT/MENU/FLUJO

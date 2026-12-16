@@ -4169,3 +4169,24 @@ además de loadData (restore) e initGamePlaying (reset).
   `bl spawnMyUnit` @0x230fa. El respawn del grupo 0 se CONSUME una vez
   por pintada (nadie más re-dispara mientras el flag esté a 0).
 
+
+### §92.4 — Añádase (u380, 2026-12-16): cierre de la cadena de baja — callers de deleteGroupUnit, identidad de 0x23599 y slot 0x79420
+
+- **Callers de deleteGroupUnit 0x49089: 2** (barrido BL/BLX por patrón,
+  decodificador validado) — **runCutScene+0x1f4** (bl @0x254bc) y
+  **runResult+0xf02** (bl @0x271ee). La baja unitaria con drop se dispara
+  desde la cutscene y desde la pantalla de resultados; ningún otro sitio
+  del binario llama a deleteGroupUnit.
+- **Identidad de 0x23599**: entrada dynsym n.º 583 —
+  `00023599 56 FUNC GLOBAL DEFAULT 7 removeUnitPosition`. El "drop" de
+  §92.3 es una llamada directa a **removeUnitPosition** (56 B, exportada),
+  args (slot, x, y, tipo): elimina la posición/unidad del mapa en (x,y).
+  Cadenas de la baja completas: runCutScene/runResult → deleteGroupUnit
+  0x49089 → {removeUnitPosition 0x23599; removeUnitFromGroup 0x47d79 →
+  returnUnitFromPool 0x46d65}.
+- **Slot 0x79420**: NO es estado de juego — es una **entrada de .got**
+  (sección .got @0x791ec) cuyo valor inicial @0x79420 = **0x116508**,
+  puntero a RAM en .bss (cero-init en carga). El primer arg de
+  removeUnitPosition es, pues, un puntero global a zona bss (estado vivo,
+  no file-init). Corrige la lectura de §92.3 donde "slot 0x79420" podía
+  entenderse como slot de datos.

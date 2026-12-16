@@ -4865,3 +4865,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   rec[+2]==id en el grupo g, drop en su posición via 0x23599/cPtO y
   removeUnitFromGroup(g,j,1)) + gate de paintGame 0x230e5 (byte flag
   one-shot via slot 0x79450 → spawnMyUnit). Detalle en c05 §92.3.
+- u380 (contador real 134): cadena de baja cerrada — deleteGroupUnit
+  0x49089 tiene 2 callers (runCutScene+0x1f4 @0x254bc, runResult+0xf02
+  @0x271ee, verificados capstone); 0x23599 = removeUnitPosition (dynsym
+  583, 56 B FUNC); slot 0x79420 = entrada .got → 0x116508 (bss). c05 §92.4.

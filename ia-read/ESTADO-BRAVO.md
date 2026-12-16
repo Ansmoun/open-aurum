@@ -2520,3 +2520,17 @@ lecturas PT_LOAD):
 - Suite completa 185/185 (184 + raydlgcsi), make 0 warnings. Matriz:
   fila 0x470c0 -> raydlg.c/h (pendiente rayapp.c/cutscene.c, COORD)
   1:1+golden. B3: quedan drawDialog 0x4ac54 (330 insns, GRP/veneers).
+
+## B7 prep (reloj ~157min) — drawDialog @0x4ac54: trazado de preparación, sin port
+- Trazado completo de estructura (0x4ac54..0x4af18, 330 insns) en
+  ia-read/B3-drawDialog-prep.md: guard de entrada (contador > 0 ->
+  return), 3 ramas por bytes de estado (gA *(0x79844), gB *(0x79840)),
+  switch del dialog buffer (0x6a/0x6b/0x6e, ldrh/ldrsh/strh
+  self-writes), 4 dobles necesarios (0x624c4 compleja, 0x622cc
+  drawTextImage fila rayapp, 0x6bff2 dispatcher, 0x692b0 setter de 1
+  palabra gemelo 0x692c0) y 7 callees REALES ya disponibles (incluido
+  drawGameUIDialogueBox 0x618ac = raydlg de u-BM5.68). 22 slots GOT
+  listados para resolver con relocs. NO portado a conciencia: unidad
+  grande y el MODO CIERRE exige push + reporte; queda lista para
+  cerrarse en 1 unidad la proxima ventana. B3: 2/3 portadas con golden
+  (u-BM5.68, u-BM5.69), drawDialog preparado.

@@ -4887,3 +4887,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u385 (contador real 141): setUnitMapObjPosition 0x235d1 trazado —
   (mapa,x,y,tipo,flag): bounds, flag=0 exige celda 0xFF, flag=1 forzada,
   escribe tipo @celda+4, retorna 1/0. Precisa §92.8. c05 §92.9.
+- u386 (contador real 141): putEvent 0x245dd trazado — anillo 40
+  eventos (contador @mapa+0x5370 wrap >39, slots 0xC @+0x5470, u16s
+  +0x5476..+0x5480); 39 callers censados. c05 §92.10.

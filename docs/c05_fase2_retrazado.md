@@ -4319,3 +4319,29 @@ además de loadData (restore) e initGamePlaying (reset).
   setAllUnitPosition usa flag=1 (forzada), no consulta el estado previo.
 - Verificación doble: literales 0x5155/0x5156/0x4728 en pools
   @0x23618/0x2361c/0x23620; strides y offsets idénticos a §92.5.
+
+### §92.10 — Añádase (u386, 2026-12-16): putEvent 0x245dd (100 B, dynsym 629) trazado insn a insn — anillo de eventos del mapa
+
+- Firma `(mapa, ev, a2, x, y)` — r0=mapa, r1=ev, r2=a2, r3=x, 5.º arg en
+  stack = y ([sp+0x10]; setAllUnitPosition apila y' @0x475be). Flujo:
+  1. contador de anillo `u32 @mapa+0x5370` (lit 0x5370 @0x24624):
+     `++`; si `> 0x27` (39) → wrap a 0 (str @0x245ee) — 40 slots;
+  2. slot = `mapa + idx*0xC + 0x5470` (stride 0xC, lit 0x5470 @0x24628);
+     stores u16 EXACTOS (todos `strh reg,[base+k,#6]`, es decir en
+     mapa+0x5476 + k): +0x5476=ev (r1), +0x5478=a2 (r2), +0x547A=a2>>8
+     (asrs #8 @0x24608), +0x547C=x (r3), +0x547E=y (r5), +0x5480=y>>8
+     (asrs #8 @0x2461a). Región total: mapa+0x5470..0x5670 (40×0xC).
+- En la llamada de setAllUnitPosition (§92.8): putEvent(mapa, 2, 0,
+  cPtO(x), cPtO(y)) → evento tipo 2 en la posición tile del héroe.
+- **Censo de callers: 39** (barrido BL/BLX por patrón) — productores de
+  eventos de campo: gamePlayingPaint ×8, updateGamePlaying ×5, unitWarMove
+  ×3, updateBossUnit ×2, checkAndDo ×2, normalHitUnit ×2, skillHitUnit ×2,
+  gameMenuPaint ×3, y single: checkRunCutScene, updateEventPlayTime,
+  dialogTouch, dialogKeyPressed, setEventPopup, drawWarStat, updateDrawWar,
+  getRewardFromTarget, ACTION_ATTACK_commonAct, updateEnemyUnitCommon,
+  updateOurLeader, checkMoreFieldSpawn, setAllUnitPosition+0x126.
+- La cadena espacial del campo queda totalmente trazada: §92.5 (baja
+  celda) + §92.6 (baja registro por id) + §92.8 (alta masiva) + §92.9
+  (escritora de celda) + §92.10 (eventos) — todas sobre el mismo bloque
+  de estado del mapa (rejilla 0x4728, dims 0x5155/56, contador 0x5370,
+  eventos 0x5470).

@@ -1356,3 +1356,5 @@ EOF
 ## Rev. 123 (2026-12-16, B-F5) — B-F5.3: paintGame2 0x22ec4 verificado — dispatch openPaint/gamePlayingPaint/drawLoadStatus/gameMenuPaint con gate de 7 exclusiones, cola común con contador u8 en GOT 0x7943c
 
 ## Rev. 124 (2026-12-16, B-F5) — B-F5.4: flujo de frame completo verificado — updateTimeCount 0x22d40 (contador GOT 0x79250 cap 1M), frame_update 0x230d8 + frame_paint 0x230e4 (spawnMyUnit diferido vía GOT 0x79450), callers consecutivos @0x1b3b0/b4
+
+## Rev. 125 (2026-12-16, B-F5) — B-F5.5: superficie JNI raíz verificada — ndkOpenGLDraw 0x1b398 (glClear 0x4100 + glClearColor(0,0,0,1) + frame_update/paint), ndkSurfaceChanged 0x1b338 (log INFO + GL_Init + GL_SetClip), touch JNI ×3; PLT resuelto vía .rel.plt

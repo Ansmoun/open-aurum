@@ -615,3 +615,15 @@ paintGame2 + flag spawn diferido *(GOT 0x79450) → spawnMyUnit 0x5b898.
 Callers verificados por BL-sweep: bl @0x1b3b0 (update) y @0x1b3b4
 (paint), consecutivos en el loop principal ~0x1b3xx. Sin cambios de
 código. docs: fase0_boot_dungeons_otros.md §8, fase0_INDEX.md rev. 124.
+
+## B-F5.5 (rev. 125, 2026-12-16) — HECHA
+Superficie JNI raíz verificada: ndkOpenGLDraw 0x1b398 (exportada,
+sin callers internos) = glClear(0x4100) + glClearColor(0,0,0,1.0f)
+(PLT 0x1acd4/0x1ace0 → GOT 0x79ed4/0x79ed8, .rel.plt) + frame_update
+0x230d8 + frame_paint 0x230e4; ndkSurfaceChanged 0x1b338 =
+__android_log_print(INFO 4) + GL_Init 0x6c7b0 + GL_SetClip 0x6cce8;
+ndkTouchPress/Release/Drag 0x1b3ba/c6/d2 → pressTouchEvent 0x23104 /
+releaseTouchEvent 0x2318c / dragTouchEvent 0x23204. Cadena raíz Java→
+GL→frame_update→updateGamePlaying/updateLoad + frame_paint→paintGame2
+cerrada. Sin cambios de código. docs: fase0_boot_dungeons_otros.md §9,
+fase0_INDEX.md rev. 125.

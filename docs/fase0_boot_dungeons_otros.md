@@ -379,3 +379,44 @@ Cadena completa: LOOP ~0x1b3b0 → frame_update → updateTimeCount +
 wrapper → updateGamePlaying/updateLoad; frame_paint → paintGame2 →
 (openPaint | gamePlayingPaint | drawLoadStatus | gameMenuPaint) +
 drawFrontScreenEffect + touch + play2.
+
+## 9. B-F5.5 (2026-12-16, BRAVO, rev. 125) — superficie JNI raíz: ndkOpenGLDraw 0x1b398 y ndkSurfaceChanged 0x1b338 verificados
+
+Resolución PLT (stubs ARM 12 B: add ip,pc; add ip,ip,#0x5f000;
+ldr pc,[ip,#off]!): GOT slot = stub+8 + 0x5f000 + off; mapeo contra
+.rel.plt (0x1aa04, 80 entradas) verificado:
+0x1acc8 → \_\_android\_log\_print (GOT 0x79ed0),
+0x1acd4 → glClear (GOT 0x79ed4),
+0x1ace0 → glClearColor (GOT 0x79ed8).
+
+### ndkOpenGLDraw 0x1b398 (dynsym, exportada — callback de render)
+
+push {r3,lr}; r0 = 0x82<<7 = 0x4100
+(GL\_COLOR\_BUFFER\_BIT|GL\_DEPTH\_BUFFER\_BIT); blx glClear @0x1b39e;
+r0=r1=r2=0, r3 = 0xfe<<22 = 0x3f800000 = 1.0f; blx glClearColor(0,0,0,1)
+@0x1b3ac; bl frame\_update (0x230d8) @0x1b3b0; bl frame\_paint
+(0x230e4) @0x1b3b4; pop. SIN callers internos (BL-sweep: 0 hits) —
+punto de entrada Java.
+
+### ndkSurfaceChanged 0x1b338 (exportada)
+
+push {r0-r2,r4,r5,lr}; r0=4 (ANDROID\_LOG\_INFO); r1/r2 = strings
+@pc-rel (lit @0x1b380/0x1b384); r3/sp = args; blx
+\_\_android\_log\_print @0x1b34a; luego lee 4 globals vía GOT (lits
+@0x1b3b8-0x1b396) y bl GL\_Init (0x6c7b0) @0x1b36e con (r0,r1,r2,r3) =
+valores de esas globals; r0=r1=0, r2 = \*(GOT), r3 = \*(GOT); bl
+GL\_SetClip (0x6cce8) @0x1b37a; pop.
+
+### Touch JNI (thin wrappers, exportadas)
+
+- 0x1b3ba ndkTouchPress → bl pressTouchEvent (0x23104) con (r3, [sp,8])
+- 0x1b3c6 ndkTouchRelease → bl releaseTouchEvent (0x2318c)
+- 0x1b3d2 ndkTouchDrag → bl dragTouchEvent (0x23204)
+
+### Cadena raíz completa
+
+Java ndkOpenGLDraw → glClear/glClearColor → frame\_update 0x230d8
+(updateTimeCount + wrapper 0x22d0c → dispatch gamePlayStatus →
+updateGamePlaying/updateLoad) → frame\_paint 0x230e4 (paintGame2 →
+openPaint|gamePlayingPaint|drawLoadStatus|gameMenuPaint +
+drawFrontScreenEffect + drawTouchEffect + initTouchEvent + play2).

@@ -1987,3 +1987,41 @@ reproduce este orden — verificacion de fidelidad del ciclo).
   @0x1b3b0; bl paintGame 0x230e4 @0x1b3b4.
 
 Tiempo real: ~12 min. Cola plain "1:1": 29 -> 25.
+
+## §60 u337 — menú in-game: drawGameUIDialogueBox 0x618ad + drawTextImage 0x622cd
+
+Re-trazado insn a insn (capstone + dynsym). Sin cambios de codigo (ambas
+viven adaptadas en rayapp.c, territorio COORD; el trazado fija la
+geometría exacta para el A/B visual).
+
+- **drawGameUIDialogueBox @0x618ad** (184 B, 0x618ac..0x61964): firma
+  (x, y, w, align, arg4 [sp+0x30], preset [sp+0x34], mode [sp+0x38]).
+  GRP_SetAlign(align) bl 0x6ccaa @0x618c8; rec = *(GOT 0x79d30 =
+  0x11c8b4): rec[0x20] = 0 (strb @0x618d2, byte 0x1f+1), rec[0x24] =
+  0xff @0x618d6; si preset == 0xe @0x618da → campos del preset:
+  rec[0x08]=0x14, rec[0x0c]=0x30, rec[0x00]=0, rec[0x04]=0, rec[0x10]=7,
+  rec[0x14]=0x18, rec[0x18]=6, rec[0x28]=0x2d2e59 (lit @0x6195c),
+  rec[0x1c]=0x10, rec[0x24]=0xcc @0x618de-900. Offset vertical por
+  mode @0x61902-2c: mode 1 → off = 0x1e*w/100 + 0x2a (__divsi3
+  0x6e9b8), r3 = 0x17; mode 2 → off = 0x46*w/100 - 0x2a, r3 = 0x17;
+  otro → off = 0, r3 = 0. y = y + off - r3/2 @0x6193a-6; bl
+  drawGameUIBaseDialogueBox(x, y, w, align, *(GOT 0x792bc → 0x11c7b4)
+  +8 [sp], rec [sp+4], off [sp+8]) 0x6131c @0x61950.
+- **drawTextImage @0x622cd** (248 B, 0x622cc..0x623c4): firma
+  (str, x, y, maxW). font/size = GL_GetFontType 0x6c288 / GL_GetFontSize
+  0x6c348 @0x622d8-dc; multiline si *(u32)0x110868 > *(u32)0x110864
+  @0x622f4: loop por líneas — r4 = inicio, r5 = fin, r6 = línea,
+  lineCount [sp+0xc] vs maxVisible *(u32)0x11086c @0x6233c-46: si
+  lineCount < max → GL_DrawDataString(str, x, y + 15*line (lsls 4;
+  subs = 15*r6 @0x6234a-4e), 0) bl 0x6c5dc @0x62356, line++ y
+  lineCount++. Estado de corte [sp+8] @0x62308-38: GL_GetSubStringWidth
+  (str, r5, 1) bl 0x6c384 @0x62314 > maxW → 2 (wrap por ancho); r4 >=
+  strlen [sp+0x1c] → 1 (fin); char '|' (0x7c) o '\n' (0xa) → 3 (corte
+  explícito). Avance @0x62370-9e: salta ' ', '\n', '|' desde r5;
+  luego r4 += ((u8)(c+0x50) >= 0x18) ? 2 : 1 (adcs @0x62398-9c —
+  doble byte para c >= 0xcc, coreano). Single-line (si
+  *(0x110868) <= *(0x110864)) → GL_DrawDataMultiString(str, x, y, maxW,
+  0) bl 0x6c6b4 @0x623ae. Globals: 0x110868/0x110864/0x11086c (via GOT
+  0x793b4/0x793b8/0x793b0).
+
+Tiempo real: ~12 min. Cola plain "1:1": 25 -> 23.

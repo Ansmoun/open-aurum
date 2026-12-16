@@ -479,7 +479,7 @@ Leyenda de verificación:
 | 0x48154 | 0x58154 | `drawCutScene` | cutscene.h, main.c, rayapp.c | 1:1+golden | cutscene_run_test.py |
 | 0x4ac54 | 0x5ac54 | `drawDialog` | rayapp.c | adaptación funcional (re-trazado u317, c05 §41; 1:1 quedado, rayapp.c reglado) | - |
 | 0x4b388 | 0x5b388 | `drawEventPopup` | popupdraw.h, question.c, question.h | 1:1+golden | question_golden.c, question_test.py |
-| 0x618ac | 0x718ac | `drawGameUIDialogueBox` | rayapp.c | 1:1 | - |
+| 0x618ac | 0x718ac | `drawGameUIDialogueBox` | rayapp.c | 1:1 (re-trazado u337: GRP_SetAlign + reset rec 0x11c8b4 [0x1f+1]=0/[0x24]=0xff + preset args5==0xe (campos 0x14/0x30/7/0x18/6/color 0x2d2e59/0x10/0xcc) + offset por modo r7: 0x1e*W/100+0x2a | 0x46*W/100-0x2a + drawGameUIBaseDialogueBox 0x6131c) | - |
 | 0x27ab0 | 0x37ab0 | `drawQuestionPopup` | popupdraw.c, popupdraw.h, shop.c … | 1:1+golden | popupdraw_test.py |
 | 0x24658 | 0x34658 | `eventGateCheck` | event.c, event.h, main.c … | 1:1+golden | gate_test.py |
 | 0x4b440 | 0x5b440 | `eventPopupKey` | popup.c, popup.h | 1:1+golden | popup_golden.c, popup_test.py |
@@ -700,7 +700,7 @@ Leyenda de verificación:
 | 0x62608 | 0x72608 | `checkStringLineNum` | popup.h | 1:1+golden | popup_test.py |
 | 0x60998 | 0x70998 | `drawImageAlphabet` | optionsmenu.h, popupdraw.c, popupdraw.h … | 1:1+golden | shop_bmdraw_test.py, shop_ccpop_test.py, shop_okdraw_test.py, shop_seldraw_test.py |
 | 0x622ac | 0x722ac | `drawSimpleText` | boot.c, popupdraw.c, popupdraw.h … | 1:1+golden | shop_fcdraw_test.py, shop_fedraw_test.py |
-| 0x622cc | 0x722cc | `drawTextImage` | rayapp.c | 1:1 | - |
+| 0x622cc | 0x722cc | `drawTextImage` | rayapp.c | 1:1 (re-trazado u337: rich-text con escapes | y \n; multiline si *(0x110868)>*(0x110864): wrap por GL_GetSubStringWidth/max lines *(0x11086c), GL_DrawDataString por linea y+15*i, skip separadores, avance +2 si (c+0x50)>=0x18 (doble byte) / +1; single-line -> GL_DrawDataMultiString 0x6c6b4) | - |
 | 0x61e82 | 0x71e82 | `drawThickString` | selecthero.c, selecthero.h, shop.c … | 1:1+golden | shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, shop_fcdraw_test.py |
 | 0x61e64 | 0x71e64 | `getImageStringLength` | main.c, npcname.c, npcname.h … | 1:1+golden | shop_dic_test.py |
 | 0x1cc74 | 0x2cc74 | `getLocalizedString` | alert.h, gamedata.h, item.h … | 1:1+golden | inven_usi_test.py, questbookui_golden.c, shop_dmelting_test.py, shop_dsketting_test.py, ui_test.py |

@@ -4690,3 +4690,1245 @@ __aeabi_idiv/__divsi3 0x6e9b8, __aeabi_idivmod 0x6ea94, getRandom
 este cierre: variante byte==2 del caso 5 (§36.32 → b 0x687b0 = estado 2
 del caso 17, ya explicado por §36.43.2) y la verificación de writers de
 0x1EC184/0x1EC188 (globals sin nombre).
+
+## 36.45 U-F0.87 [C04] (2026-12-15, B-F1, rev. 77) — WRITERS de 0x1EC184/0x1EC188 resueltos: GL_SetCurrentBuffer es el ÚNICO escritor del bloque de pantalla
+
+Censo mecánico insn-a-insn (propagación de literales pc-rel con capstone
+sobre .text completo 0x1b058..0x718cc, skipdata, resolución del idioma
+ancla `ldr rA,[pc]` + `add rA,pc` + `ldr rB,[pc]` + `ldr/str [rA,rB]`,
+con ventana de 40 insns y kill conservador de registros):
+
+- Los slots GOT que apuntan al bloque .bss de pantalla:
+  0x7920c→0x1EC180, 0x79214→0x1EC184 (CY), 0x79210→0x1EC188 (CX),
+  0x79200→0x1EC18C (SCRHEIGHT), 0x79208→0x1EC194, 0x79204→0x1EC198,
+  0x791f8→0x1EC190 (SCRWIDTH), 0x791fc→0x1EC19C, 0x791f4→0x1EC1A0
+  (verificados contra el contenido de .got).
+- **STORERS (censo de `str` de 2 niveles, puntero cargado + str [reg]):**
+  exactamente 4 sitios, todos en **GL_SetCurrentBuffer @0x6e1f0**
+  (0x90 B, dynsym):
+  - 0x6e1fe `str r1,[r5]` → 0x1EC190 = arg1 (**SCRWIDTH**)
+  - 0x6e206 `str r2,[r6]` → 0x1EC18C = arg2 (**SCRHEIGHT**)
+  - 0x6e20c `str r1>>1` → 0x1EC188 = arg1/2 (**CX**, asrs #1)
+  - 0x6e212 `str r2>>1` → 0x1EC184 = arg2/2 (**CY**, asrs #1)
+  Firma: GL_SetCurrentBuffer(buffer, w, h): r0 = buffer (cmp #0/#1/#2),
+  r1=w, r2=h. CIERRA la deuda del handoff "writers de 0x1EC184/0x1EC188".
+- **GL_GraphicInit @0x6c820** (SIN callers, U-F0.61 DEAD) escribe
+  0x1EC1A4 (str r2 @0x6c858), 0x1EC1A8 (str r1 @0x6c850), 0x1EC1AC
+  (str r1 @0x6c84a) y deref 0x1EC1B0 @0x6c83c — muerto en runtime.
+- Lectores del bloque (censo ldr, para referencia de la familia):
+  SCRHEIGHT 0x1EC18C ← 18 fns (drawMainMenuBG, drawViolence,
+  drawInGameMenu*, drawForge*, drawQuickSlotPopup, drawSelectHero,
+  dialogTouch, drawDialog, drawVirtualPad, GL_DrawRect, GL_FillRect,
+  GL_DrawShadowImage, GL_SetCurrentBuffer, GL_GraphicInit);
+  CX 0x1EC188 ← 35; CY 0x1EC184 ← 33 (familia UI/menús/forja/minimapa/
+  touch + loadMap @0x25bc4); SCRWIDTH 0x1EC190 ← 15 (mismas UI + dialog);
+  0x1EC194/0x1EC198/0x1EC1A0/0x1EC19C ← familia touch-event
+  (press/release/dragTouchEvent @0x23104/0x2318c/0x23204: escala y
+  offsets del mirror de touch — cruza con touchevent.c del port).
+- Coherencia: U-F0.63 ya documentaba drawBack/Front screen-effect con
+  FillBox(W=0x1EC190, H=0x1EC18C) — misma pareja que GL_SetCurrentBuffer
+  escribe. Sin contradicciones.
+
+Nota de método: el censo ldr/str directo por literal NO sirve en este
+binario (0 pool-words absolutos en rango GOT: todo el acceso va por el
+idioma ancla 0x79eb4 + offset negativo; el censo antiguo de §8 ya lo
+anticipaba). El censo de este §36.45 resuelve el idioma completo; los 4
+storers y los lectores listados están verificados insn a insn.
+
+## 36.46 U-F0.88 [C04] (2026-12-15, B-F1, rev. 78) — CONSUMIDORES de las tablas de oleada + sistema de imágenes de efectos (cadenas de punteros completas)
+
+Método: censo mecánico de accesos indexados `[base, off]` sobre .text
+completo con literales pc-relativos **firmados** (los offsets negativos
+son la norma; sin esto el censo da 0 resultados) y ventana de 15 insns
+para el offset + 120 para la base, con corte por escritura al registro.
+**Corrección de método (2 bugs de censo detectados y corregidos aquí):**
+1. Capstone imprime los literales en HEX (`#0x104`): un regex decimal
+   silencia TODO el censo (causa de 3 falsos "0 hits").
+2. El idioma `add rX,pc` usa PC = addr+4 **SIN alinear** (verificado:
+   la variante alineada produce targets desalineados imposibles para
+   `ldr` en 4 casos; la no-alineada produce todos alineados y
+   consistentes, p.ej. dos pairs distintos resuelven al mismo 0x79a3c).
+3. El "anchor" 0x7EFAC era un artefacto: la base real es **la dirección
+   de la ranura .got 0x79eb4** (el idioma ancla conocido); los accesos
+   `[anchor+off_firmado]` leen RANURAS GOT VECINAS (0x79DBC..0x79F98)
+   cuyos valores in-place son los punteros a tablas. Verificado en dos
+   funciones independientes (0x66d70: word 0x13138@pool0x66e68 +
+   0x66d7c = 0x79eb4; dispatcher: off -0xEC → ranura 0x79DC8 →
+   valor 0x7EEE0).
+
+### Consumidores de m_anFanShapeDirection 0x7EEA8 / m_anDiagonalDirection 0x7EEC0
+
+Censo cerrado sobre .text completo: **el ÚNICO consumidor de ambas
+tablas es `updateAllParticleObject @0x67d14`** (dynsym), 33 refs:
+
+- diag base — ranura 0x79DCC (→0x7EEC0), off -0xE8: 19 refs
+  (0x67daa, 0x67e26, 0x67f3e, 0x68036, 0x681c4, 0x682a2, 0x682f2,
+  0x6834e, 0x683f8, 0x6850c, 0x685c6, 0x68614, 0x686aa, 0x68712,
+  0x687bc, 0x688d6, 0x689d8, 0x68a98, 0x68b8e).
+- diag END — ranura 0x79DC8 (→0x7EEE0 = diag+0x20), off -0xEC: 7 refs
+  (0x67de8, 0x67e5c, 0x67f7c, 0x6806c, 0x687fa, 0x68a16, 0x68ad6) —
+  indexado hacia atrás desde el fin de tabla.
+- fan base — ranura 0x79DD0 (→0x7EEA8), off -0xE4: 2 refs
+  (0x6890c, 0x68bc4).
+- Ranuras 0x79DBC/0x79DC0/0x79DC4 (→ .bss 0x126A48/0x126A44/0x126A40),
+  offs -0xF8/-0xF4/-0xF0: 5 refs (0x67d2e, 0x67d22, 0x68cb4, 0x68cd2,
+  0x68ce2) — arrays .bss rellenados en runtime (buffers dinámicos).
+- m_anParticleImageData (ranura 0x79DD4): **0 refs vía anchor** — su
+  consumo no es por tabla sino por el sistema de imágenes (abajo).
+
+Contenido verificado (.data): fan = {-1,-1,0 | -1,1,-1};
+diag = {1,1,1 | -1,-1,1 | -1,-1,...} (coherente con §36.40/§36.41:
+oleada diagonal k&3 y abanico 3 dir).
+
+### Sistema de imágenes de efectos (resuelve U-F0.88: load/freeEffectImage 0x66be0/0x66d70)
+
+Cadenas de punteros resueltas insn-a-insn (todas con la corrección de
+PC no alineado):
+
+- **handles**: array .bss **0x1303c4**, **0x18e=398** entradas ×4B
+  (ranura 0x79a3c, type 23). Ranura 0x79a3a es la misma menos 2 (falso
+  target del PC alineado — descartado).
+- **Tabla de ids por tipo**: *(0x79d9c) = **0xb5dd4** (.data): 8 ids por
+  tipo (type*8+i), **-1 = terminador**. Volcado: type0={0,1,394},
+  type1={2,3}, type2={0,1,394}, type3={4,5,395}, ... (los ids altos
+  394/395 = efectos compartidos; luego relleno -1 hasta 8).
+- **loadEffectImage @0x66be0** (arg = record*): para i en 0..8:
+  id = ids[type*8+i] (type = *(record)); si id<0 break; handle =
+  handles[id]; si handle==0: memset(buf sp+0xc, 0, 0x40);
+  **sprintf(buf, "res/img/effect/effect_%d.png", id)** (fmt en .rodata
+  **0x773ea**; 0x1ad10=memset, 0x1ad34=sprintf, PLT); luego
+  **0x60280(&handles[id], buf)** = loader de imagen → handle.
+- **0x66c64** (huérfano, makeEffect de partículas): pool de records
+  **0x130a84** (0x20 records × 0x2c B, ranura 0x79d8c); busca record
+  libre con *(rec+8) < 0; lista activa **0x130a04** (ranura 0x79d90) +
+  contador **0x130a00** (ranura 0x79d94, stride lista = 4, máx 0x20);
+  canary = *(ranura 0x792f4, type 21). Campos: +0 type/id, +4, +5,
+  +8 id slot, +0xc, +0x10, +0x24, +0x28; al final llama loadEffectImage.
+- **0x66ce8** (huérfano, precarga total): para i en 0..0x18d: si
+  handles[i]==0 → sprintf(buf, fmt, i) + 0x60280 → precarga los 398
+  PNGs del set de efectos.
+- **0x66d50 / 0x66d60** (huérfanos setter/getter): global .bss
+  **0x1303c0** (ranura 0x79da0) = índice del set actual.
+- **0x66d70** (release por id): r5 = anchor 0x79eb4; getter (0x1303c0)
+  da índice con **stride 0x52 (82 B = 41 shorts)**; busca el id en la
+  tabla de 41 shorts del set activo; si está → rama de
+  descarga/refcount (0x66e64); si no, copia la fila de 8 words
+  (stride 0x20) del set (tabla vía ranura con offset, .bss) y recorre
+  la lista activa 0x130a04 decrementando usos por record.
+
+Coherencia con §36.40-§36.44: los casos 13-17 (dispatcher jt) leen
+fan/diag vía los mismos offsets del anchor; este censo confirma que no
+hay OTRO consumidor fuera del dispatcher + 0x66d70 (que no toca
+fan/diag, solo sus punteros vecinos 0x126A4x).
+
+Nota: el registro base (r7 en el dispatcher, r5 en 0x66d70) carga el
+MISMO valor en ambas funciones — la dirección de la ranura 0x79eb4 es
+una constante global del binario, no algo por-función; los offsets
+firmados difieren por función pero direccionan siempre el mismo bloque
+de ranuras GOT (0x79DBC..0x79F98).
+
+## 36.47 U-F0.89 [C04] (2026-12-15, B-F1, rev. 79) — Hipótesis de ranuras 0x79490/0x79200 verificadas vía inicializadores y usos
+
+Verificación insn-a-insn de las hipótesis pendientes (T3), con el
+idioma corregido de §36.46:
+
+- **0x79200 = SCRHEIGHT (0x1EC18C) — CONFIRMADA.** 87 accesos directos
+  vía anchor en .text (initScreenSize 0x1b1f4, loadMap, drawMap,
+  updateCamera, familia UI/menús/forja/shop/inventario, drawCutScene,
+  gamePlayingPaint, familia GL: GL_SetClip/DrawLine/DrawRect/FillRect/
+  DrawSubImage(EX)/DrawShadowImage, GRP_BufferEffectUsingImage,
+  drawLaserEffect, updateAllParticleObject ×5). Writer único ya
+  establecido: GL_SetCurrentBuffer (§36.45). Sin contradicciones.
+- **0x79490 → 0x7D8C0 — VERIFICADA como tabla de multiplicadores por
+  stat.** Valor in-place (type 23) = 0x7D8C0 (.data). Contenido:
+  pares de bytes con valores 0/±1 (14 entradas visibles hasta 0x7D8DB;
+  a partir de 0x7D8DC empieza otra tabla de dwords: 50, 80, 150, 500,
+  1, 40, 150, 80, 40...). Acceso: r1 = *(0x79490); ldrsb [tabla +
+  idx*2] y ldrb [tabla + idx*2 + 1] con idx = stat id (byte de
+  record/unidad). Anchor verificado en el prólogo de
+  **hitWeaponAttack @0x5340c**: 0x5340e `ldr r4,[pc,#0x274]` +
+  0x53414 `add r4,pc` → r4 = 0x26A9C + 0x53418 = **0x79eb4**; pool
+  words -0xA24 (→ ranura 0x79490) y -0x444 (→ ranura 0x79A70).
+  Consumidores directos: **hitWeaponAttack 0x5340c** (@0x53552 byte
+  par, @0x53576 byte impar — escala de daño por stat del arma) y
+  **updateGrenade 0x525ec** (@0x52770/@0x52784, misma tabla — escala de
+  granada). Resto de lectores del slot (runCutScene, runResult,
+  drawNPCName, updateMissile, unitWarMove, checkMoreFieldSpawn,
+  updateGolemCanonPos, attackEnemyUsingSkill,
+  setSkillAllAffectedBuff, setSummonBuff, moveMap,
+  moveFieldUnitToTarget, updateBossUnit — 22 accesos): mismos pool
+  words (-0xA24/-0x444), mismo uso de tabla (multiplicadores de stat).
+- Ranuras vecinas catalogadas (para el censo de huérfanos):
+  0x79484→0x106990, 0x79488→0x10698C (.bss; lectores drawMap,
+  runCutScene ×2, gameMenuPaint, setNewUnitAndItem),
+  0x7948C→0x110A0F (byte .bss; updateCamera),
+  0x79494→0x106A36 (byte .bss; checkEvent, searchDialogCheck,
+  questEmoticonCheck, runResult — flag de estado quest/diálogo).
+
+Método: censo de accesos [anchor+off] con literales firmados hex +
+verificación insn-a-insn del prólogo y de un sitio representativo por
+ranura (binario manda: el anchor se carga explícitamente con
+ldr-pc + add-pc en el prólogo de cada función que lo usa).
+
+## 36.48 T4 (2026-12-15, B-F1, rev. 80) — Nomenclatura dynsym del subsistema efectos/partículas: erratas corregidas + huérfanos reales
+
+Cruce sistemático del clúster 0x66..0x67d14 contra .dynsym (binario
+manda: los nombres dynsym prevalecen sobre apodos de trazado). Metodología:
+BL targets de .text completo fuera de rangos dynsym con prólogo
+`push {...,lr}` → solo 11 inicios de función SIN dynsym en todo .text.
+
+### ERRATAS de unidades previas (funciones que SÍ tienen dynsym)
+
+- **0x66c64 = createEffectObject** (dynsym, 132 B) — §36.46 lo llamaba
+  "huérfano makeEffect": mismo trazado (pool 0x130a84 0x20×0x2c, lista
+  0x130a04, contador 0x130a00, llama loadEffectImage), nombre real dynsym.
+- **0x66ce8 = loadAllEffectImages** (dynsym, 104 B) — §36.46 "huérfano
+  precarga total" → nombre real. Además está en el censo DEAD? (rev. 50):
+  sin BL callers → posible dlsym/muerto; propuesta: mantener en DEAD?
+  con nota dlsym.
+- **0x66d50 = setWeaponEffectDataIndex** / **0x66d60 =
+  getWeaponEffectDataIndex** (dynsym, 16 B c/u) — §36.46 "huérfanos
+  setter/getter" → nombre real; el global 0x1303c0 (ranura 0x79da0) es
+  el **WeaponEffectDataIndex** (no "índice de set actual").
+- **0x60280 = createImage** (dynsym, 8 B) — §36.46 "loader de imagen".
+- **0x6baf4 = getRandom** (dynsym, 140 B) y **0x6bbd4 =
+  getfluctuantNumber** (dynsym, 30 B) — §36 y trazados del dispatcher
+  los llamaban "sin dynsym" con apodo randSigned: ERRATA, tienen
+  nombres dynsym; sustituir apodo por nombre real en futuras citas.
+
+### Nomenclatura completa del clúster (dynsym, verificado)
+
+- Objetos de efecto: getEffectTotalFrame 0x66b58, freeEffectObjectUsingIndex
+  0x66b68, releaseAllEffectObjects 0x66b80, getEffectObjectUsingIndex
+  0x66bcc, loadEffectImage 0x66be0 (132 B — trazado §36.46: lazy 8
+  slots/tipo), createEffectObject 0x66c64 (132 B), loadAllEffectImages
+  0x66ce8, freeAllEffectImages 0x66e84 (56 B), loadAttackEffectImages
+  0x66ebc (164 B), freeEffectImagesByEffectType 0x66f60 (216 B),
+  freeAttackEffectImages 0x67038, updateAllEffectObject 0x67060,
+  set/getWeaponEffectDataIndex 0x66d50/0x66d60, freeEffectImage
+  0x66d70 (276 B — trazado parcial §36.46: release por id con refcount
+  sobre lista 0x130a04, stride 0x52 vía WeaponEffectDataIndex).
+- Láseres/beams: drawRedRushBeam 0x67158, drawYellowFocusBeam 0x67190,
+  drawLaser 0x67260, drawLaserEffect 0x673dc, drawBossSkillLaser
+  0x67568, drawBossCanonBeam 0x67628, drawBossMardukBeam 0x676bc.
+- Screen effects: setScreenEffect 0x67904, getScreenEffect 0x67924,
+  updateScreenEffect 0x67930, drawBackScreenEffect 0x679ac,
+  drawFrontScreenEffect 0x67a04.
+- Partículas: initParticleEffectObject 0x67a5c, createParticleObject
+  0x67b50, freeParticleObjectUsingIndex 0x67c10,
+  releaseAllParticleObjects 0x67c28, loadAllParticleImages 0x67c7c,
+  freeAllParticleImages 0x67ce0, updateAllParticleObject 0x67d14
+  (4192 B — dispatcher jt 18/18 §36.44 + tablas oleada §36.46).
+- Util: initEffectObject 0x67ad0, getRandom 0x6baf4,
+  getfluctuantNumber 0x6bbd4, mathSqrt 0x6bbf2,
+  decideRunByRandomRate 0x6bb80, createImage 0x60280, loadBaseImg 0x60288.
+
+### Huérfanos REALES (sin dynsym, con BL callers) en la región
+
+- **0x6776c (408 B hasta setScreenEffect 0x67904)**: helper de dibujo
+  por objeto de efecto; callers ÚNICOS drawFrontAllEffect @0x68e8a y
+  drawBackAllEffect @0x68f02; lee ldrsb [rec+5] (tipo, clamp ≤7 vía
+  0x60d20), usa rec+0x24, idivmod 0x6ea94 con frame=[rec] (frame/total
+  para animación) y stride 0x50. PROPUESTA de nombre: drawEffectObject.
+- Primitivas de marco 0x68f50/0x68f9e/0x68fd6/0x6906c/0x690c8 (ya
+  anotadas en §36.44; lane RENDER-GRP/UI, no de este carril).
+- Fuera de la región, BL-called sin dynsym: 0x1b07c, 0x1d018, 0x1d108,
+  0x1f01c, 0x1fb74 (pendientes de atribución por subsistema; no
+  efectos).
+
+### Impacto en censo de huérfanos (docs/fase0_censo_huerfanos.md rev. 50)
+
+- loadAllEffectImages 0x66ce8: pasa de "DEAD?" a "sin BL callers,
+  nombre dynsym confirmado; verificar capa Java/dlsym".
+- GRP_BufferEffectUsingImage 0x69994: NO es huérfano de datos — lee
+  SCRHEIGHT vía anchor (@0x6a294, ver §36.47).
+
+## 36.49 U-F0.90 [C04] (2026-12-15, B-F1, rev. 81) — Familia weapon-effect-data insn-a-insn: loadAttackEffectImages / freeEffectImagesByEffectType / freeAttackEffectImages
+
+Trazado completo (todas las cadenas resueltas con el idioma corregido:
+anchor r5 = dirección de ranura 0x79eb4 verificado en 0x66f74:
+word 0x12F3C + 0x66F78 = 0x79EB4):
+
+### Globals del sistema (definitivos)
+
+- **WeaponEffectDataSets**: *(ranura 0x79448) = **0xC2826** (.data):
+  array por weapon idx, **stride 0x52 (82 B = 41 shorts)**, cada short =
+  id de effect type, **-1 = terminador**. Volcado set[0]: {0,2,3,4,6,7,
+  5,8,204,9,8,11,10,12,-1,...} (14 tipos; el 204 = tipo compartido
+  especial).
+- **Tabla rows por tipo**: *(0x79d9c) = 0xB5DD4: 8 words por type
+  (type*8+i), -1 terminador — la MISMA tabla que consume
+  loadEffectImage (§36.46).
+- **handles** 0x1303C4 (398), **lista activa** 0x130A04 +
+  **contador** 0x130A00 (ranuras 0x79a3c/0x79d90/0x79d94),
+  **WeaponEffectDataIndex** 0x1303C0 (ranura 0x79da0),
+  fmt "res/img/effect/effect_%d.png" 0x773EA, canary ranura 0x792F4.
+
+### Funciones
+
+- **loadAttackEffectImages 0x66ebc (164 B)** — arg weaponIdx:
+  idx = getWeaponEffectDataIndex(); si <0 return; para cada uno de los
+  41 shorts del set weaponIdx (ldrsh, -1 = fin): type = short; para
+  cada uno de los 8 words de row[type*8..] (ldr, -1 = fin): id = word;
+  si handles[id]==0 → sprintf(buf,"res/img/effect/effect_%d.png",id) +
+  createImage(&handles[id], buf). Precarga lazy de todas las imágenes
+  de los tipos de efecto del arma activa.
+- **freeEffectImagesByEffectType 0x66f60 (216 B)** — arg type:
+  copia row[type*8..] (8 words) a pila; recorre la lista activa
+  (contador 0x130A00): si un record activo tiene [rec+0]==type →
+  ABORTA (0x6701c, en uso); si no, para cada record activo marca en la
+  copia los ids que también estén en row[[rec+0]*8..] como -1
+  (protección: otro tipo activo comparte imagen); luego para cada id
+  restante >=0 con handles[id]!=0 → **GL_DestroyTexture 0x6cc84
+  (dynsym, 22 B)** y handles[id]=0; al final escribe 0 en el global
+  *(ranura 0x79458) = **0x10670C** (.bss, reset del estado de ataque).
+- **freeAttackEffectImages 0x67038 (40 B)** — arg weaponIdx:
+  para cada short del set weaponIdx (stride 0x52, -1 = fin):
+  freeEffectImagesByEffectType(short).
+
+### callers y coherencia
+
+- freeAttackEffectImages/loadAttackEffectImages son la pareja
+  load/free del arma activa; el par updateAllEffectObject 0x67060
+  (248 B) + createEffectObject + freeEffectObjectUsingIndex completan
+  el ciclo de vida. WeaponEffectDataIndex (0x1303C0) selecciona el set
+  (set/get 0x66d50/0x66d60); freeEffectImage 0x66d70 (§36.46) usa el
+  MISMO stride 0x52 vía el getter — sistema coherente sin
+  contradicciones.
+
+## 36.50 U-F0.91 [C04] (2026-12-15, B-F1, rev. 82) — updateAllEffectObject 0x67060 insn-a-insn: tick + compactación de la lista activa
+
+Trazado completo (0x67060, 248 B, dynsym; anchor r5 = dirección de
+ranura 0x79eb4, verificado 0x67068: word + 0x6706C = 0x79EB4). Único
+caller: **updateGamePlaying @0x55df0** (1×/frame).
+
+Estructura:
+- Lista activa = **0x130A04** (ranura 0x79d90), contador =
+  **0x130A00** (ranura 0x79d94), flag dirty byte = *(ranura 0x79d98)
+  = **0x1309FE** (.bss).
+- **Fase 1 (tick, 0x67070..0x6709C):** para i en 0..contador:
+  rec = lista[i]; si rec==0 continúa; **rec[0x24]++** (avance de
+  frame); si rec[0x24] >= rec[0x28] (duración agotada):
+  **freeEffectImage(rec)** (0x66d70) + **rec[8] = -1** (marca libre) +
+  flag dirty 0x1309FE = 1.
+- **Fase 2 (compactación, 0x670A8..0x67142):** si flag dirty:
+  limpiarlo; insertion sort ASC de la lista activa por **rec[8]** (id);
+  contar los entries con rec[8] >= 0 (vivos) → **contador 0x130A00 =
+  n_vivos**; segunda pasada de insertion sort ASC por rec[8] sobre los
+  vivos. Resultado: lista compactada, solo vivos al frente, ordenada
+  por id.
+
+Coherencia: cierra el ciclo de vida del arma — createEffectObject
+añade a 0x130A04 + contador++, updateAllEffectObject avanza frames y
+libera agotados, freeEffectImage/freeEffectImagesByEffectType
+gestionan las texturas. El record 0x2c B queda: +0 type, +4, +5
+(dir), +8 id (−1 = libre), +0xc, +0x10, +0x24 frame, +0x28 duración.
+Sin contradicciones con §36.44/§36.46/§36.49.
+
+## 36.51 U-F0.92 [C04] (2026-12-15, B-F1, rev. 83) — initEffectObject 0x67ad0 + lifecycle trio: inicializadores verificados
+
+Trazado completo (anchor r4 = dirección de ranura 0x79eb4, verificado
+0x67ad8). **Único caller: initFunction @0x2273a** (init global) —
+confirma que TODOS los globals del subsistema se inicializan aquí:
+
+- **Handles 0x1303C4** (ranura 0x79a3c): cero de 0x638 B (= 398 × 4).
+- **Pool de records 0x130A84** (ranura 0x79d8c): memset 0 a 0x580 B
+  (= 0x20 × 0x2c) + **[rec_i + 8] = -1** para los 32 records (marca
+  libre).
+- **Lista activa 0x130A04** (ranura 0x79d90): cero de 32 words.
+- **Contador 0x130A00** (ranura 0x79d94) = 0; **flag dirty 0x1309FE**
+  (ranura 0x79d98) = 0.
+- **memset 0x18** de *(ranura 0x79db0) = **0x1303A8** (.bss, struct de
+  24 B — estado del efecto de arma actual).
+- Encadenado: **initParticleEffectObject 0x67a5c** al final.
+
+Lifecycle trio (todos sobre el pool 0x130A84 vía ranura 0x79d8c):
+- **getEffectObjectUsingIndex 0x66bcc (20 B)**: return
+  0x130A84 + idx*0x2c.
+- **freeEffectObjectUsingIndex 0x66b68 (24 B)**:
+  rec[0x24] = rec[0x28] - 1 — fuerza la expiración en el próximo tick
+  de updateAllEffectObject (no libera directamente).
+- **getEffectTotalFrame 0x66b58 (16 B)**: return
+  *(ranura 0x79d88 → **tabla 0x7F360** (.data))[idx*4] — total de
+  frames por tipo (tabla paralela a los ids 0xB5DD4).
+- **releaseAllEffectObjects 0x66b80 (76 B)**: pool[i][8] = -1 para los
+  32, lista activa a cero, contador = 0, flag = 0 (no destruye
+  texturas). Único caller: **clearAllUiEffects @0x4b4c6**.
+
+Coherencia: los inicializadores confirman byte-a-byte los tamaños y
+signados deducidos en §36.46/§36.49/§36.50 (0x638 = 398 handles,
+0x580 = 32 records, lista 32 words, marca -1 en +8, dirty flag
+0x1309FE). Sin contradicciones.
+
+## 36.52 U-F0.93 [C04] (2026-12-15, B-F1, rev. 84) — Ciclo de vida de PARTÍCULAS: initParticleEffectObject / createParticleObject / freeParticleObjectUsingIndex
+
+Trazado completo (anchor r4 = dirección de ranura 0x79eb4 verificado
+en 0x67a64). **VALIDACIÓN CRUZADA de §36.46**: los tres .bss
+"buffers dinámicos" del dispatcher son los globals del sistema de
+partículas:
+
+- **Header** *(0x79DB4) = **0x1269AC** (.bss, 0x94 B = 37 words, a
+  cero).
+- **Pool de partículas** *(0x79DB8) = **0x126AA8** (.bss): memset 0 de
+  **0x9900 B = 24 records × 0x660 B**; por record: **[rec+0xc] = -1**
+  (libre) y [rec+0x18] byte = 0.
+- **Lista activa** *(0x79DBC) = **0x126A48** (24 words), **contador**
+  *(0x79DC0) = **0x126A44** (máx 0x18), **flag** *(0x79DC4) =
+  **0x126A40**.
+- **Tabla de config por tipo**: *(0x79DC8) = **0x7EEE0** (.data) —
+  ¡el MISMO puntero "diag END" del dispatcher (§36.46)! updateAllParticleObject
+  la lee hacia atrás (indexado negativo) y createParticleObject hacia
+  adelante con **stride 0x1c** (campos +0x10 = flags, +0x14 = nº de
+  imágenes). Sistema coherente confirmado desde ambos lados.
+
+Funciones:
+- **initParticleEffectObject 0x67a5c (116 B)**: inicializa todo lo
+  anterior; único caller initEffectObject 0x67b2c (cadena de init
+  global, §36.51).
+- **createParticleObject 0x67b50 (192 B)**: args (x=r0, y=r1, byte
+  r2, type=r3, byte por pila [sp+0x20]); busca record libre
+  ([rec+0xc] < 0, 24 max), rec[0xc] = idx, lista[count] = rec,
+  contador++ (≤0x18); rellena rec: +0x4 = type, +8 = byte r2, +0x10 =
+  x, +0x14 = y, +0 = cfg[type*0x1c + 0x10] (flags), +0x1c =
+  cfg[type*0x1c + 0x14] (nº imágenes), +0x19 = byte de pila; por cada
+  imagen k < n: byte [rec + 0x20 + k*0x28] = 1 o 2 según el bit
+  0x1E80 de cfg[+0x10] (estado inicial por imagen, stride 0x28 dentro
+  del record). Devuelve idx o -1. Callers: loadMap 0x25bd2, runResult
+  0x272a8/0x273a6, drawCriticalPrint 0x48ca0, setWeaponDamageEffect
+  0x48f92, dropValidCheck 0x4e254, handleRemoveDropItem 0x4ee88,
+  updateMissile 0x53d5c (y más en el dispatcher, §36.44).
+- **freeParticleObjectUsingIndex 0x67c10 (24 B)**: pool[idx*0x660 +
+  0x18] byte = 1 (marca; el dispatcher jt 18/18 ejecuta el resto).
+  Callers: loadMap, clearDropItem, getDropItem, handleRemoveDropItem,
+  clearMyField.
+
+Con esto el carril C04 queda CERRADO por ambos lados: objetos de
+efecto (§36.49-§36.51) y partículas (§36.44 + esta unidad), con los
+globals, inicializadores, tablas y callers verificados insn-a-insn y
+sin contradicciones cruzadas.
+
+### §36.53 — U-F0.94 [C04] (2026-12-15, B-F1, rev. 85): familia beam/laser núcleo — drawRedRushBeam y drawYellowFocusBeam insn-a-insn
+
+Método: disasm capstone de 0x67158 (56 B) y 0x67190 (208 B); resolución de
+ranuras (PC sin alinear, literales hex) y lookup dynsym de datos.
+
+**drawRedRushBeam 0x67159 (56 B, dynsym export real, antes apodo)**:
+- Wrapper fino: `if (r1 & 1) GRP_SetFlipType(3)` @0x692a0; luego
+  `GRP_DrawImageEX(rec, [CX], [CY], 4, [7, 1])` @0x67182.
+- Doble deref confirmado insn-a-insn: ranura 0x79210 → **CX 0x1EC188**,
+  ranura 0x79214 → **CY 0x1EC184** (ldrx + ldr [rX]) — pasa VALORES de
+  los globals de pantalla como x/y. Ambos globals con dynsym (cerca de
+  SCRHEIGHT 0x1EC18C y SCRWIDTH 0x1EC190).
+- Callers: 0 BL en .text, 0 literales 0x67159/0x67191 → export dynsym
+  pura (API externa; los apodos del §12 son ahora nombres canónicos).
+
+**drawYellowFocusBeam 0x67191 (208 B, dynsym export real)**: args
+(rec=r0, img=r1).
+- dir = (s8)rec[5] @0x6719a; tabla de vectores ***(0x79490) = 0x7D8C0**
+  (la tabla de §36.47): bytes firmados (dx, dy) en [2*dir] y [2*dir+1]
+  (ldrsb ×2) → posición = rec[0xc] + dx*0x3c, rec[0x10] + dy*0x3c
+  (paso 0x3c = 60 px). La tabla 0x7D8C0 sirve TAMBIÉN como tabla de
+  vectores de dirección — no sólo multiplicadores por stat.
+- Cámara: sy -= **g_nCameraY 0x131004**, sx -= **g_nCameraX 0x131008**
+  (ranuras 0x79468/0x7946c — dynsym reales de datos; las "scroll
+  anónimas" del §12 quedan nombradas).
+- frame = rec[0x24] (rec[0x24] ldr word @0x671c0): si > 3 → α = 0
+  (invisible, h/w = 0); si 0..3 → jt __gnu_thumb1_case_uqi 0x6e990
+  (4 entradas):
+  - caso 0: sy += 0x0f, α=0xff, (h, w) = (0x60, 0x52)
+  - caso 1: sy += 0x06, α=0xff, (h, w) = (0x06, 0x12)
+  - caso 2: sy += 0x25, α=0xff, (h, w) = (0x5a, 0xca)
+  - caso 3: sy += 0x25, α=0x7d, (h, w) = (0x5a, 0xca)
+- Dibujo: GRP_SetAlpha(α) @0x69230; cuerpo `GRP_DrawImage(img, sx,
+  sy+off, 7, [1])` @0x6964a; luego bucle k = 0..h−1: GRP_SetAlpha(α);
+  `GRP_DrawSubImage(img, sx, ycur, w, 1, [0, 0, 1, 1])` @0x69618 con
+  ycur = sy+off−h+k... hacia abajo 1 px por iteración (h franjas
+  horizontales de anchura w; r5 decrementa desde sy+off−h hasta
+  sy+off−1). Estructura "cuerpo + franjas" del beam confirmada.
+
+Primitivas del camino (todas dynsym): GRP_SetFlipType 0x692a0,
+GRP_SetAlpha 0x69230, GRP_SetScale 0x69240, GRP_DrawImage 0x6964a,
+GRP_DrawSubImage 0x69618, GRP_DrawImageEX 0x69736 (que sobre record==0
+usa GRP_SetScale/GL_DrawImageEX 0x6de50; sobre record usa GL_DrawImageEX
+con los stack args).
+
+Coherencia: §12 (familia laser 0x67158..0x6776c) queda refinada con
+nombres dynsym canónicos y globals de cámara CX/CY/g_nCameraX/Y
+resueltos; sin contradicciones (el §12 ya anotaba la duplicación
+YellowFocus/Marduk — queda pendiente trazado fino de
+drawBossMardukBeam 0x676bd).
+
+### §36.54 — U-F0.95 [C04] (2026-12-15, B-F1, rev. 86): drawLaser 0x67261 insn-a-insn — Bresenham de tiles
+
+Método: disasm capstone 0x67260 (0x17c B, dynsym); resolución del helper
+0x6e9b8 = **__divsi3** (dynsym, STT_FUNC).
+
+**drawLaser 0x67261 (img=r0, x1=r1, y1=r2, x2=r3, y2=[sp], lineColor=
+[sp+4], tileColor=[sp+8])**:
+1. Extents: xext = |x1−x2| (r5), yext = |y1−y2| (r4), dir = ±1
+   ([sp+0x24], signo de y2−y1).
+2. `GRP_SetColor(tileColor)` @0x6728c (wrapper 0x69228; color de los
+   tiles del haz).
+3. Tiles Bresenham: si xext > yext → carrera horizontal de tiles
+   VERTICALES (w=1, h=0x10): k = 0..xext−1, x = x1+k, y = y1 +
+   dir*(acc/yext) con acc += yext por iteración (división __divsi3 vía
+   blx 0x6e9b8). Si no → carrera vertical de tiles HORIZONTALES
+   (w=0x10, h=1): y = y1+dir·k, x = x1 + acc/xext.
+   Variante de tile elegida UNA vez por haz con
+   `decideRunByRandomRate(100)` 0x6bb80 (dynsym): true →
+   GRP_DrawSubImageEX 0x69669 (tiles 0x10, stack [img, 0, 3, 7, 1] /
+   [img, 0, 4, 7, 1]); false → GRP_DrawSubImage 0x69619 (tiles 0xc,
+   stack [img, 1/2, 4, 1, 1]) — dos variantes de sprite por orientación.
+   (§12 ya anotaba "tiles aleatorios vía decideRunByRandomRate": aquí
+   queda preciso — la tirada es por-haz, no por-tile.)
+4. Cierre @0x673c0: `GRP_SetAlpha(100)` — el "deja α=100" de §12 es el
+   ESTADO FINAL tras dibujar (restaura α fija 100 antes de la línea);
+   `GRP_SetColor(lineColor)`; `GRP_DrawLine(x1, y1, x2, y2)` 0x69369
+   (dynsym, 8 B) — el núcleo del haz es la línea, los tiles son el
+   ribete.
+
+Coherencia: sin contradicciones con §12/§36.53; callers pendientes en
+drawLaserEffect 0x673dd (siguiente unidad).
+
+### §36.55 — U-F0.96 [C04] (2026-12-15, B-F1, rev. 87): drawLaserEffect 0x673dd insn-a-insn — ráfagas de haces con coords de pantalla
+
+Método: disasm capstone 0x673dc (0x18c B, dynsym); anchor 0x79eb4 +
+offs firmados; lookup dynsym de datos.
+
+**drawLaserEffect 0x673dd (img=r0, frame=r1)**: jt __gnu_thumb1_case_uqi
+(frame ≤ 3; >3 cae al caso 3). Cada caso = ráfaga de 4-5 llamadas a
+drawLaser 0x67261 (§36.54) desde el origen (0,0), con lineColor fijo
+= **0xfff344** (literal 0xfffff344 = -0xcbc; por extracción de bytes en
+GL_SetColor → RGB(255,243,68) amarillo pálido; el MISMO word sirve de
+offset GOT al anchor — pooling del compilador) y:
+- **frame 0** (0x673fe), tileColor = **0xFF0000** (r7): haces
+  (0,60,50,0), (0,30,105,SCRHEIGHT), (0,270,SCRWIDTH,220),
+  (0,110,160,0).
+- **frame 1** (0x67426), tile 0xFF0000: los 3 primeros + (90,
+  SCRHEIGHT, 160, 0) + (0,110,*(0x79eb4),290).
+- **frame 2** (0x6747c), tile 0xFF0000: 3 primeros + (90,SCRHEIGHT,
+  160,0) + (0,110,*(0x79eb4),290) — 5º haz igual que frame 1 (los
+  casos 1 y 2 comparten cola 0x674d6..0x6754e).
+- **frame 3/default** (0x674e6), tileColor = 0xfff344 (r5): 3 primeros
+  + (90,SCRHEIGHT,160,0) + (0,110,SCRWIDTH,290).
+
+Coordenadas de pantalla reales vía anchor 0x79eb4: ranura 0x79200 →
+**SCRHEIGHT 0x1EC18C** (y1/y2 de haces), ranura 0x791f8 → **SCRWIDTH
+0x1EC190** (x2 de haces). Global **0x79eb4** (el anchor mismo): sin
+relocation, valor de fichero 0, usado como x2 del 5º haz en frames 1-2
+— micro-punto abierto (posible global "origen X de láser" nunca
+escrito; censo de writers vía [anchor+0] no concluyente).
+
+Coherencia: §12 ("drawLaserEffect recibe FRAME", U-F0.64) CONFIRMADO —
+el selector es el jt de 4 casos; la "duplicación YellowFocus/Marduk"
+no aplica aquí (geometría propia). Callers de drawLaserEffect: ver
+U-F0.64 (drawEffectObject casos beam).
+
+### §36.56 — U-F0.97 [C04] (2026-12-15, B-F1, rev. 88): drawBossSkillLaser 0x67569 insn-a-insn — haz doble con recorte de cámara
+
+Método: disasm capstone 0x67568 (0xc0 B, dynsym); ranuras resueltas con
+PC truncado (insn+4 & ~3) + literales firmados.
+
+**drawBossSkillLaser 0x67569 (rec=r0, img=r1)**:
+- Lee del record: rec[0xc] (x A), rec[0x10] (y A), rec[0x1c] (x B),
+  rec[0x20] (y B). Convierte a espacio de PANTALLA con la cámara:
+  ranuras 0x79468/0x7946c → **g_nCameraX 0x131008 / g_nCameraY
+  0x131004** (doble deref insn-a-insn).
+- Orientación: si rec[0x1c] > rec[0xc] → segmento A→B; si no → B→A
+  (ramas 0x67598/0x675d6, geométricamente el mismo segmento).
+- Segmento: extremo A = (rec[0xc]−camX, rec[0x10]−camY); extremo B =
+  (rec[0x1c]−camX, rec[0x20]−camY−**0x7d** (125 px de ajuste vertical)).
+- Dos haces: `drawLaser(img, A, B, 0xffffff, 0x00ffff)` (lineColor
+  blanco w(0x67620), tileColor cian w(0x67624)) + segundo paralelo con
+  el extremo B desplazado ±**0xa** px en x (signo según rama).
+
+Coherencia: familia §12 — drawBossSkillLaser es el único de los 3 boss
+beams que recibe RECORD (coordenadas dentro); los otros dos
+(drawBossCanonBeam 0x67629, drawBossMardukBeam 0x676bd) quedan como
+siguiente unidad.
+
+### §36.57 — U-F0.98 [C04] (2026-12-15, B-F1, rev. 89): drawBossCanonBeam y drawBossMardukBeam — clones de YellowFocus confirmados insn-a-insn
+
+Método: disasm capstone 0x67628 (0x94 B) y 0x676bc (0xb0 B); ranuras
+resueltas (PC truncado + literales firmados).
+
+**drawBossMardukBeam 0x676bd (rec, img)**: COPIA EXACTA de
+drawYellowFocusBeam 0x67191 (§36.53) — misma jt 4 casos con los mismos
+(off, α, h, w): (0x0f, 0xff, 0x60, 0x52), (0x06, 0xff, 0x06, 0x12),
+(0x25, 0xff, 0x5a, 0xca), (0x25, 0x7d, 0x5a, 0xca); default invisible;
+mismo "cuerpo GRP_DrawImage + h franjas GRP_DrawSubImage"; misma
+posición dir*0x3c − g_nCameraX/g_nCameraY (ranuras 0x79468/0x7946c).
+La "duplicación YellowFocus/Marduk" de §12 queda CONFIRMADA a nivel
+insn (código duplicado en el binario original, no alias).
+
+**drawBossCanonBeam 0x67629 (rec, img)**: versión REDUCIDA del mismo
+patrón — sx/sy = rec[0xc]/rec[0x10] − g_nCameraX/g_nCameraY
+(0x79468/0x7946c); frame = rec[0x24] con SOLO 3 estados (cmp encadenado,
+sin jt): 0 → sy += 0x0f, (h, w) = (0x60, 0x52); 1-2 → sy += 0x06,
+(h, w) = (0x06, 0x12); otro → invisible (h=w=0). α fija 0xff
+(sin el caso 0x7d del Marduk/YFB); mismo cuerpo + franjas 1 px.
+
+Con esto la familia beam/laser 0x67158..0x6776c queda trazada
+insn-a-insn COMPLETA: drawRedRushBeam (§36.53), drawYellowFocusBeam
+(§36.53), drawLaser (§36.54), drawLaserEffect (§36.55),
+drawBossSkillLaser (§36.56), drawBossCanonBeam + drawBossMardukBeam
+(esta unidad) — y el dispatcher drawEffectObject 0x6776c (§36.22).
+
+### §36.58 — U-F0.99 [C04] (2026-12-15, B-F1, rev. 90): CORRECCIÓN de método + de §36.53 — censo BL fiable (skipdata)
+
+**Error de método descubierto**: capstone DETIENE el disasm al primer
+byte no decodificable (pools de literales internos, .byte de
+long-branches) — tanto el barrido lineal de .text como el censo
+función-a-función SIN skipdata subcuentan BL silenciosamente. Censo
+fiable = disasm por función con `skipdata=True` + las 11 regiones sin
+dynsym.
+
+**CORRECCIÓN de §36.53 (U-F0.94)**: el claim "drawRedRushBeam /
+drawYellowFocusBeam: 0 BL callers → export dynsym pura (API externa)"
+es FALSO. Callers reales (censo skipdata):
+- drawRedRushBeam 0x67159 ← **drawEffectObject 0x6776c @0x679d2**
+- drawYellowFocusBeam 0x67191 ← **drawEffectObject 0x6776c @0x679da**
+Coherente con el mapa de tipos de §36.22 (los tipos beam del dispatcher
+llaman a estas dos). Todo lo demás de §36.53 (disasm insn-a-insn,
+ranuras, globals) queda en pie.
+
+**Confirmaciones con el método fiable**:
+- updateAllEffectObject 0x67060 ← updateGamePlaying @0x55df0 — el claim
+  de §36.50/U-F0.91 era CORRECTO (la falsa alarma vino del censo roto).
+- updateAllParticleObject 0x67d14 ← drawMap @0x23c1c (caller interno;
+  el sistema de partículas se actualiza en el draw del mapa).
+- loadAllEffectImages 0x66ce8, releaseAllParticleObjects 0x67c28,
+  freeAllParticleImages 0x67ce0: 0 BL, 0 literales, 0 relocations, 0
+  llamadas desde regiones sin dynsym → exports puras (JNI/dlsym).
+  Refuerza §31 ("0 BL RESUELTO: sólo JNI").
+- drawLaser 0x67261: 16 callers internos (los beams de la familia).
+
+### §36.59 — U-F0.100 [C04] (2026-12-15, B-F1, rev. 91): tabla fiable de callers del clúster (skipdata, 46 exports)
+
+Método: censo BL con capstone `skipdata=True`, función-a-función
+(46 exports dynsym del clúster 0x66000..0x68000 + 11 regiones sin
+dynsym). Tabla de referencia (sustituye a cualquier conteo previo):
+
+- wearItemWithData 3 (handlePressButton/loadData/wearItem);
+  checkPackageItem 11; getPackageItemIndex 6; setPackageItemInfo 10;
+  setPackageItemInfoIphone 1; getPackageItemInfo 1;
+  **getPackageInsideItemsCount 0** (cross-lane INVEN: export pura);
+  getPackageItemExplanation 2; checkOpenPackageItem 1;
+  putPackageItemToInven 1; equiplimitvalue 4.
+- getEffectTotalFrame 17 (createAttackEffect/runCutScene/normalHitUnit
+  ...); freeEffectObjectUsingIndex 2 (updateBaseMovingPos/
+  deleteMovingEffectObject); releaseAllEffectObjects 1
+  (clearAllUiEffects); getEffectObjectUsingIndex 2; loadEffectImage 1
+  (createEffectObject); createEffectObject 13; **loadAllEffectImages 0**;
+  setWeaponEffectDataIndex 1 (getCurrentWeaponType);
+  getWeaponEffectDataIndex 2; freeEffectImage 1 (updateAllEffectObject);
+  freeAllEffectImages 1 (updateLoad); loadAttackEffectImages 1
+  (getCurrentWeaponType); freeEffectImagesByEffectType 1;
+  freeAttackEffectImages 2 (getCurrentWeaponType ×2);
+  updateAllEffectObject 1 (updateGamePlaying @0x55df0).
+- Familia beam: drawRedRushBeam/YellowFocusBeam/LaserEffect/
+  BossSkillLaser/BossCanonBeam/BossMardukBeam = 1 caller cada una, TODAS
+  desde el dispatcher drawEffectObject 0x6776c (@0x67872..0x6789c);
+  drawLaser 16 (13 drawLaserEffect + 3 drawBossSkillLaser) — familia
+  autocontenida, entrada única por dispatcher.
+- Screen-effect: **setScreenEffect 1 (createSkillScreenEffect);
+  getScreenEffect 2 (drawMap, gamePlayingPaint); updateScreenEffect 1
+  (updateGame2 @0x22d1a); drawBackScreenEffect 1 (drawBackAllEffect
+  @0x68edc); drawFrontScreenEffect 1 (paintGame2 @0x22f2e)**.
+- Partículas: initParticleEffectObject 1 (← initEffectObject);
+  initEffectObject 1 (← initFunction); createParticleObject 11;
+  freeParticleObjectUsingIndex 5; **releaseAllParticleObjects 0**;
+  loadAllParticleImages 1 (loadBaseImg); **freeAllParticleImages 0**;
+  updateAllParticleObject 1 (**drawMap @0x23c3c**).
+
+**Divergencias a auditar (no bloqueantes)**: los callers múltiples de
+screenfx anotados en jornadas previas (updateDrawWar/runCutScene como
+callers de update/draw screen-effect) NO aparecen en este censo fiable;
+o eran del censo roto pre-skipdata o referían a funciones distintas.
+El cableado [B01] de rayapp.c no se ve afectado (smoke byte-idéntico,
+autorizado por COORD); auditar en siguiente jornada si el COORD lo
+pide. 4 exports puras (0 refs de todo tipo): loadAllEffectImages,
+releaseAllParticleObjects, freeAllParticleImages,
+getPackageInsideItemsCount.
+
+### §36.60 — U-F0.101 [C04] (2026-12-15, B-F1, rev. 92): auditoría del cableado screenfx/effectstate vs censo fiable — CONFORME
+
+Objetivo: resolver la divergencia flaggada en §36.59 entre los callers
+de screenfx anotados en jornadas previas y el censo skipdata, porque el
+cableado [B01] de rayapp.c se basó en aquellas anotaciones.
+
+Verificación insn-a-insn (censo skipdata, sites exactos):
+- updateScreenEffect 0x67931 ← updateGame2 @0x22d1a (ÚNICO).
+- drawBackScreenEffect 0x679ad ← drawBackAllEffect @0x68edc (ÚNICO).
+- drawFrontScreenEffect 0x67a05 ← paintGame2 @0x22f2e (ÚNICO).
+- getScreenEffect 0x67925 ← drawMap @0x23b42 + gamePlayingPaint
+  @0x55f84 (2).
+- resetCutSceneAlphaEffect 0x466a5 ← updateGamePlaying @0x55c6e +
+  **updateLoad @0x22c94** (2; el 2º no estaba anotado).
+- runCutScene/updateDrawWar: CERO llamadas a 0x67900..0x67a60 — los
+  "4 callers" de la nota ESTADO de B01 eran producto del censo roto
+  pre-skipdata (errata de documentación, no de código).
+
+rayapp.c (port/src/rayapp.c:2913/3308/3669): 1 call site por función,
+EXACTAMENTE los del binario → cableado [B01] CONFORME, sin cambios.
+
+El 2º caller de resetCutSceneAlphaEffect (updateLoad, rama loadType 3
+paso 2 @0x22c94: resetCutSceneAlphaEffect → 0x47088 → 0x23300) vive
+dentro de la adaptación documentada de boot.c (update_load lt3 caso 2 =
+"cargas de datos del motor → world_setup"): el paso ya está portado
+como adaptación; opcionalmente podría invocarse
+effectstate_reset_cutscene_alpha ahí para fidelidad extra (sin efecto
+en smoke: el estado alpha está a 0 en boot). Queda anotado, sin cambio
+de código.
+
+Errata adicional: boot.h/boot.c citan "updateLoad @0x32b90" — la
+dirección dynsym real es 0x22b91 (0x32b90 es espacio Ghidra ELF+0x10000;
+los comentarios del fichero ya avisan de la convención, no es bug).
+
+### §36.61 — U-F0.102 [C04] (2026-12-15, B-F1, rev. 93): trío aleatorio insn-a-insn — PRNG determinista con semilla estática
+
+Método: disasm capstone de getRandom 0x6baf5 (0x8c B), decideRunByRandomRate
+0x6bb81 (0x54 B), getfluctuantNumber 0x6bbd5 (0x1e B); literales pc-relativos
+resueltos; __aeabi_idivmod 0x6ea95 (dynsym).
+
+**getRandom 0x6baf5 (n=r0)**: PRNG tipo WELL512/xorshift de estado 16:
+- Estado: tabla de 16 words en **.data 0xB777C** (ADR pc-relativo
+  directo, literal 0x4bc78 @0x6bb78 + pc 0x6bb04), índice en **.bss
+  0x1E9CFC** (literal 0x17e1fc @0x6bb74 + pc 0x6bb00).
+- Paso: a = st[idx]; c = st[(idx+13)&15]; nuevo = mezcla
+  (a^(a<<16))^c^(c<<15)... (tempering con máscara **0xDA442D20**
+  @0x6bb7c, shifts 15/18/28/5/2); st[(idx+15)&15] = nuevo (idx−1 mod 16);
+  idx = (idx+15)&15.
+- Escalado a [0,n): vía 2 llamadas PLT 0x1ad94/0x1ada0 + helper sin
+  dynsym 0x6bace (conversión escalar float/int) + __aeabi_idivmod →
+  **|X mod n|** (abs final asrs/eors).
+- **SEMILLA ESTÁTICA .data 0xB777C** (16 words): 20 10 01 c1 5d c8 24
+  09 af 1e 5c a9 26 43 e0 73 → el PRNG es COMPLETAMENTE DETERMINISTA
+  con esta semilla fijada en el binario: la "aleatoriedad" del juego
+  (tiles de laser, partículas, daños) es una secuencia reproducible
+  1:1 en el port — clave para smoke/golden exactos.
+
+**decideRunByRandomRate 0x6bb81 (rate)**: r = getRandom(**16**) (literal
+0x10 @0x6bbd0); rate ≤ 0 → 0; rate > 100 → 1; si 100 % rate == 0 →
+pasa si (r % (100/rate)) == 0; si no → pasa si (r mod 100) < rate
+(quirk: rates no divisores de 100 mayores que 16 pasan SIEMPRE — el
+camino no-divisor compara r<rate con r∈[0,16)). Con rate=100 (drawLaser
+§36.54): 100/100=1 → (r % 1)==0 → SIEMPRE true. Con rate=50
+(getfluctuantNumber): 100/50=2 → r par → 50 %.
+
+**getfluctuantNumber 0x6bbd5 (n)**: n==0 → 0; v = getRandom(n)+1;
+decideRunByRandomRate(50) → v = −v; devuelve v ∈ ±[1..n] (el
+"randSigned" de §36.48, nombre dynsym canónico).
+
+Coherencia: §36.54 (variante por-haz de tiles), §36.46 (spawn de
+partículas getRandom(4)) y §30 (g_anParticleData words 0..3) usan este
+mismo PRNG determinista — la secuencia global de la secuencia depende
+del ORDEN de consumo (un solo stream, no streams por subsistema).
+
+### §36.62 — U-F0.103 [C04] (2026-12-15, B-F1, rev. 94): CORRECCIÓN de §36.61 — getRandom NO es determinista (lrand48/srand48 + time)
+
+Método: resolución PLT (entries de 12 B, base .plt 0x1ac84+0x14) +
+dynsym del helper 0x6bace = **_Z5urandv** ("urand()", C++ mangled,
+st_size 0 — por eso escapó al censo de funciones).
+
+Cadena PLT resuelta: 0x1ad89 = **lrand48**, 0x1ad95 = **time**,
+0x1ada1 = **srand48** (0x1ad11 = memset, 0x1ad35 = sprintf, 0x1ad41 =
+__stack_chk_fail — orden §32.2 confirmado con entries de 12 B).
+
+**CORRECCIÓN del claim de determinismo de §36.61**: el camino de
+retorno de getRandom 0x6baf5 es:
+1. El paso WELL512 sí se ejecuta (st[(idx+15)&15] = nuevo, idx−1 mod
+   16) — PERO su word r4 NO se devuelve.
+2. `srand48(time(NULL) + r4)` @0x6bb5e — RESEED de libc en CADA llamada
+   con el reloj + la word WELL.
+3. `r0 = urand()` @0x6bb62: **urand() 0x6bacf** = 3× lrand48()
+   combinados → entero de 27 bits ((l1&0xFFF) | ((l2&0xFFF)<<12) |
+   ((l3&0x7F)<<24)).
+4. return |urand() % n| (idivmod + abs).
+Las dos primeras llamadas PLT de getRandom (time + suma + srand48)
+quedan como efectos laterales reales (estado de lrand48) pero su valor
+se descarta.
+
+**Consecuencia**: la aleatoriedad del juego está sembrada con
+time(NULL) → NO determinista entre ejecuciones (el PRNG WELL y su
+semilla estática 0xB777C sólo perturban la semilla de lrand48). La
+afirmación de §36.61 "COMPLETAMENTE DETERMINISTA / clave para
+smoke/golden exactos" queda RETIRADA — el port NO debe replicar
+determinismo; debe replicar srand48(time+word)/urand() o una fuente
+equivalente no determinista. El smoke byte-idéntico del port no depende
+de esto (los efectos no consumen PRNG en el smoke).
+
+urand() 0x6bacf (27 B, sin STT_FUNC size): añadir al censo de "sin
+dynsym efectiva" como falsa ausencia (dynsym con st_size 0).
+
+### §36.63 — U-F0.104 [C04] (2026-12-15, B-F1, rev. 95): censo de FUNC st_size==0 — sólo helpers de runtime
+
+Método: barrido .dynsym completo de STT_FUNC con st_size 0 dentro de
+.text + análisis de huecos y prólogos.
+
+Resultado: **14 símbolos**, TODOS de runtime/compilador, ninguno de
+juego: __aeabi_idiv 0x6e9b8, __aeabi_drsub 0x6eab4, __aeabi_ldivmod
+0x6fa1c, __aeabi_uidiv 0x71804, y 10 unwinders __gnu_Unwind_* (VFP/
+WMMX, 0x70920..0x709ec). No añaden funciones sin nombre al censo T4
+(los 11 inicios sin dynsym de §36.48 siguen siendo los únicos de código
+de juego).
+
+**CORRECCIÓN de §36.62 (auto-errata)**: _Z5urandv (urand) SÍ tiene
+dynsym normal con st_size 0x26 y st_value 0x6bacf (impar, bit Thumb);
+el lookup que dio vacío comparaba st_value exacto sin &~1. NO es
+"falsa ausencia" — estaba correctamente en el censo de funciones
+(U-F0.100). Retirada la nota de §36.62.
+
+Lección de método: para lookup de símbolos por dirección usar SIEMPRE
+(st_value & ~1); los pares exactos fallan con bit Thumb.
+
+### §36.64 — U-F0.105 [C04] (2026-12-15, B-F1, rev. 96): GRP_DrawLine y GRP_FillBox insn-a-insn
+
+**GRP_DrawLine 0x69369 (8 B)**: wrapper puro → `GL_DrawLine 0x6ceE9`
+(dynsym; x1=r0, y1=r1, x2=r2, y2=r3). Es la primitiva del núcleo de
+drawLaser (§36.54).
+
+**GRP_FillBox 0x69371 (0xf8 B; x=r0, y=r1, w=r2, h=r3, mode=[sp+0x50],
+align=[sp+0x54])**:
+1. GRP_SetAlign 0x6ccab (por punteros sobre x/y/w/h) + GRP_ResetDrawPos
+   0x692d1 → offsets dx/dy (0x79xxx) sumados a x/y.
+2. Switch mode (jt __gnu_thumb1_case_uqi, ≤3; >3 → sólo reset):
+   - **mode 0**: GL_FillRect 0x6d085(x, y, w, h) rect entero.
+   - **mode 1**: helper sin dynsym 0x68f9f (el FUN_00078f9e de boot.h —
+     mapping CONFIRMADO).
+   - **mode 2**: helper sin dynsym 0x6906d (los wrappers de §11).
+   - **mode 3**: borde inset INLINE de 6 GL_FillRect: franjas superiores
+     (x+3,y,w−6,1), (x+2,y+1,w−4,1), (x+1,y+2,w−2,1); banda central
+     (x,y+3,w,h−6); franjas inferiores espejo (y+h−3/y+h−2/y+h−1).
+3. Cierre: GRP_SetAlpha(0xff) SIEMPRE (reset de alpha — documentado en
+   boot.h, confirmado insn-a-insn).
+
+Coherencia: boot.h documentaba modes 0/1; aquí quedan los 4 cuantificados
+el 2 y el 3 eran desconocidos) sin contradicciones.
+
+### §36.65 — U-F0.106 [C04] (2026-12-15, B-F1, rev. 97): GL_DrawLine y GRP_ResetDrawPos insn-a-insn
+
+**GL_DrawLine 0x6cee9 (172 B; x1=r0, y1=r1, x2=r2, y2=r3)**:
+- Flips Y: f(x1), f(SCR−y1), f(x2), f(SCR−y2) vía __floatsisf 0x6f521
+  (SCR = global de pantalla por doble deref del anchor; coherente con
+  la ortho Y-invertida de GL_Init §36.5).
+- GLES (PLT 12 B resuelta): **glEnable** → **glColor4f**(r0..r3 = 4
+  globals de color GL, los accesores de §22.4) →
+  **glEnableClientState**(GL_VERTEX_ARRAY) → **glVertexPointer**(2,
+  GL_FLOAT, 0, buffer en pila con los 2 vértices) →
+  **glDrawArrays**(GL_LINES, 0, 2) → **glDisableClientState** →
+  **glDisable**. Línea = primitiva GLES directa de 2 vértices.
+
+**GRP_ResetDrawPos 0x692d1 (152 B; px*=r0→r6, py*=r1→r5, w*=r2, h*=r3,
+stack: SCR-ptr)**: recolocación de rects que se salen por la derecha/
+abajo (usado por GRP_FillBox §36.64): si px < 0 → *px_out = −px; *w +=
+px (recorta por la izquierda); si no, si px+w > SCR_w → *w = SCR_w − px
+(recorta por la derecha); idem en Y con SCR_h; luego clamps finales
+(*w, *h ≤ SCR) y devuelve 1 si w > 0. Es el "cull" de rects fuera de
+pantalla antes del fill.
+
+Con esto la cadena del núcleo de drawLaser queda COMPLETA a nivel GLES:
+GRP_DrawLine → GL_DrawLine → glDrawArrays(GL_LINES).
+
+### §36.66 — U-F0.107 [C04] (2026-12-15, B-F1, rev. 98): censo de los 13 callers de createEffectObject y firma cuantificada
+
+**Firma de createEffectObject 0x66c64 (132 B), confirmada en TODOS los
+sites**: `createEffectObject(x=r0, y=r1, flip=r2, type=r3, [sp+0]=effectId,
+[sp+4]=getEffectTotalFrame(effectId))`. El id de pila SIEMPRE coincide con
+el argumento pasado a `getEffectTotalFrame 0x66b58` en la llamada
+inmediatamente previa (sp[4] = su retorno).
+
+**13 call sites en 9 funciones (censo skipdata, rev. 91)**:
+
+| Caller | Site | type (r3) | flip (r2) | effectId (sp[0]) |
+|---|---|---|---|---|
+| createAttackEffect | 0x2307e | (s8)parámetro r0 de la fn (vía datos de arma) | byte tabla arma; override: byte==2 → 1; type==4 → 1 | halfword tabla arma (stride 0x52) |
+| runCutScene | 0x258e2 | 0 | — | — |
+| normalHitUnit | 0x5212c | 7 | — | — |
+| normalHitUnit | 0x521b0 | 0 | — | — |
+| updateGrenade | 0x52744 | 0 | — | — |
+| skillHitUnit | 0x52f12 | 7 | — | — |
+| skillHitUnit | 0x52f94 | 0 | — | — |
+| createSkillEffect | 0x56c32 | (s8)byte de datos de skill (GOT-slot base + [sp+0x18] + r5) | — | — |
+| setSkillAffectedBuff | 0x578ce | 0 | — | — |
+| setSkillAffectedBuff | 0x57920 | (s8)unit[0x97] | — | 0xb4 |
+| setSkillAffectedBuff | 0x57948 | (s8)unit[0x97] (otro offset base) | — | 0xb6 |
+| callBossReadyAttackEffect | 0x5cb2a | (s8)unit[0x97] | 0 o 1 (ramas: r5∈{5,2} → flip 1) | 0x5b |
+| updateBossUnit | 0x5d05c | **0xa3** (literal) | 1 | 0xa3 |
+
+**Hallazgos**:
+- Tipos estáticos observados: **0** (×6: genérico/impacto), **7** (×2:
+  normalHitUnit/skillHitUnit — mismo tipo para hit de normal y skill),
+  **0xa3=163** (×1: updateBossUnit, prep de ataque de boss con posición
+  fluctuada por getRandom 0x6baf4: `y − fluct` antes del spawn).
+- Tipos dinámicos: createAttackEffect recibe el type como ARGUMENTO (r0,
+  (s8) — decisión del caller con datos de arma); createSkillEffect lo lee
+  de datos de skill; setSkillAffectedBuff y callBossReadyAttackEffect lo
+  leen del byte del unit en offset 0x97.
+- updateBossUnit 0x5d05c: `y = ldrsh[r5] − getRandom(0x3c)` (fluctuación
+  de ±60 px) y luego spawn type 0xa3 con effectId 0xa3, flip=1.
+- callBossReadyAttackEffect 0x5cb2a: dos variantes (0x5cae0: id 0x14,
+  flip 0, y+0x3c; 0x5cb06: id 0x5b, flip 1, x−0x3c, y−0x73) según
+  r5∈{5,2} — estado del boss.
+- Coherencia con §36.22 (mapa de tipos del dispatcher): tipos 0/7/0xa3 y
+  los dinámicos (arma/skill/unit[0x97]) cierran el lado "quién spawnnea"
+  del dispatcher drawEffectObject 0x6776c; los types >3 del jt del
+  dispatcher (§36.22) son alcanzados vía estos types dinámicos.
+
+### §36.67 — U-F0.108 [C04] (2026-12-15, B-F1, rev. 99): familia de cajas 0x68f50..0x691a0 insn-a-insn (extremos abiertos de §36.64 cerrados)
+
+Los 5 helpers sin dynsym del hueco 0x68f50..0x691a0, todos con firma
+común `(x=r0, y=r1, w=r2, h=r3)` y todos vía `GL_FillRect 0x6d084`:
+
+| Helper | Cuerpo | Usado por |
+|---|---|---|
+| 0x68f50 | **Borde 1px clásico**: 4 franjas (x+1,y,w−2,1) / (x+1,y+h−1,w−2,1) / (x,y+1,1,h−2) / (x+w−1,y+1,1,h−2) | GRP_DrawBox, GRP_FillBorderBox |
+| 0x68f9e | **Fill con inset h 1px**: 3 fills (x+1,y,w−2,1) / (x,y+1,w,h−2) / (x+1,y+h−1,w−2,1) — interior lleno, filas sup/inf recortadas 1px | GRP_FillBox **mode 1**, GRP_FillBorderBox |
+| 0x68fd6 | **Borde 1px esquinas cortadas 1px**: 8 fills — 4 franjas (x+2,y+2,w−4,1)/(x+2,y+h−1,w−4,1)/(x,y+2,1,h−4)/(x+w−1,y+2,1,h−4) + 4 píxeles (x+1,y+1)/(x+w−2,y+1)/(x+1,y+h−2)/(x+w−2,y+h−2) | GRP_DrawBox, GRP_FillBorderBox |
+| 0x6906c | **Fill biselado 2px**: 5 fills — (x+2,y,w−4,1) / (x+1,y+1,w−2,1) / (x,y+2,w,h−4) / (x+1,y+h−2,w−2,1) / (x+2,y+h−1,w−4,1) | GRP_FillBox **mode 2**, GRP_FillBorderBox |
+| 0x690c8 | **Borde 1px esquinas cortadas 2px**: 11 fills — 4 franjas (x+3,y,w−6,1)/(x+3,y+h−1,w−6,1)/(x,y+3,1,h−6)/(x+w−1,y+3,1,h−6) + 7 píxeles de esquina (x+1,y+2)/(x+w−2,y+2)/(x+2,y+h−2)/(x+w−3,y+h−2)/(x+w−2,y+h−3)/(x+w−3,y+1)... patrón de bisel 2px | GRP_DrawBox, GRP_FillBorderBox |
+
+**Cierre del mapa de cajas** (§36.64 + §11/U-F0.9):
+- GRP_FillBox 0x69371: mode 0 = GL_FillRect entero; mode 1 = 0x68f9e
+  (fill inset 1px); mode 2 = 0x6906c (fill biselado 2px); mode 3 =
+  borde inset inline (§36.64).
+- GRP_DrawBox 0x69468 (sites 0x694cc/0x694d4/0x694dc): borde clásico
+  (0x68f50) + borde cortado 1px (0x68fd6) + borde cortado 2px (0x690c8)
+  — caja de borde 1px con esquinas biseladas.
+- GRP_FillBorderBox 0x694ea (sites 0x69592..0x695e2): usa los 5 helpers
+  — borde + relleno en una pasada.
+- boot.h: mapping FUN_00078f9e = 0x68f9e CONFIRMADO (§36.64); los otros
+  4 quedan identificados funcionalmente aquí.
+
+### §36.68 — U-F0.109 [C04] (2026-12-15, B-F1, rev. 100): GRP_DrawBox y GRP_FillBorderBox insn-a-insn (+ errata §36.67)
+
+**Errata §36.67**: starts reales por dynsym — GRP_DrawBox = **0x69468**
+(130 B; 0x69464 era su epílogo) y GRP_FillBorderBox = **0x694ea**
+(262 B; 0x6956c era un punto medio). Sites de helpers sin cambio.
+
+**GRP_DrawBox 0x69468 (x=r0, y=r1, w=r2, h=r3, [sp+0x30]=?, mode=[sp+0x34])**:
+1. GRP_SetAlign 0x6ccaa + GRP_ResetDrawPos 0x692d0 → dx/dy sumados;
+   si cull falla → sólo cierre.
+2. mode ≤ 3 vía jt __gnu_thumb1_case_uqi 0x6e990:
+   - **mode 0**: GL_DrawRect 0x6cf94 (borde a nivel GL).
+   - **mode 1**: helper 0x68f50 (borde 1px clásico).
+   - **mode 2**: helper 0x68fd6 (borde 1px cortado 1px).
+   - **mode 3**: helper 0x690c8 (borde 1px cortado 2px).
+3. Cierre: GRP_SetAlpha(0xff) SIEMPRE 0x69230.
+
+**GRP_FillBorderBox 0x694ea (mismo patrón; fillColor=r7, borderColor=[sp+0x44])**:
+por modo, relleno + borde en una pasada:
+- **mode 0**: GRP_SetColor(fill) → GL_FillRect(x+1, y+1, w−2, h−2) →
+  GRP_SetColor(border) → helper 0x68f50.
+- **mode 1**: 0x68f9e (fill inset) → borde 0x68fd6.
+- **mode 2**: 0x6906c (fill biselado) → borde 0x690c8.
+- Cierre GRP_SetAlpha(0xff).
+
+**Bonus**: GRP_FillMapRect 0x695f0 (8 B) = wrapper puro → GL_FillRect
+0x6d084. Siguiente en el clúster: GRP_DrawRectImage 0x695f8.
+
+Coherencia: la familia de cajas queda COMPLETA a nivel binario:
+DrawBox (borde) / FillBox (relleno) / FillBorderBox (ambos), 4 modos
+cada uno, mismos helpers compartidos.
+
+### §36.69 — U-F0.110 [C04] (2026-12-15, B-F1, rev. 101): cola GRP 0x695f8..0x69712 — DrawRectImage / DrawMap* insn-a-insn
+
+**GRP_DrawRectImage 0x695f8 (32 B)**: reempaqueta 4 args de pila a
+[sp+0..0xc], pone [sp+0x10]=0 y llama a **GL_DrawSubImage 0x6da80**
+(296 B, dynsym). Wrapper puro.
+
+**GRP_DrawMapScaleImage 0x696ba (56 B)**: (img=r0, x=r1, y=r2, scale=r3,
+stack) → GRP_SetScale 0x69240(scale) → reempaqueta →
+**GRP_DrawSubImageEX 0x69668** con [sp+0x10]=[sp+0x14]=0. El scale se
+aplica ANTES de dibujar (estado global, como documentaba boot.h).
+
+**GRP_DrawMapImage 0x696f2 (34 B)**: reempaqueta → GRP_DrawSubImageEX
+0x69668 sin tocar scale. **GRP_DrawMapRectImage 0x69714 (34 B)** =
+cuerpo IDÉNTICO byte-a-byte a DrawMapImage (duplicación §12; quizá
+diferían en el original Java). Otra copia idéntica sin dynsym en 0x69736
+zona = GRP_DrawImageEX (50 B, dynsym): lee stack con ldm/ldrb y si
+img==0 aplica GRP_SetScale + SetAlpha(0xff) (patrón de guard).
+
+**Cadena de dibujo de imágenes** (completa): DrawMap*/DrawRectImage →
+GRP_DrawSubImageEX 0x69668 / GL_DrawSubImage 0x6da80 → GLES.
+El cluster GRP 0x69208..0x69712 queda CENSADO al 100%: 30 funciones
+dynsym + 5 helpers de caja + 2 wrappers puros (FillMapRect, DrawRectImage).
+
+### §36.70 — U-F0.111 [C04] (2026-12-15, B-F1, rev. 102): dispatcher drawEffectObject 0x6776c — selección de familia por type y path genérico cuantificados
+
+Cruce del censo U-F0.100/§36.66 con el cuerpo del dispatcher (completa
+§36.22). `r5 = rec[0]` = **effectId** (errata §36.71: NO es el type byte —
+createEffectObject escribe el type en rec[5]). Búsqueda binaria de ids especiales:
+- **0x62 (98)** → drawRedRushBeam 0x67158(img, [sp,0xc])
+- **0x8a (138)** → drawYellowFocusBeam 0x67190(rec)
+- **0xb9 (185)** → drawLaserEffect 0x673dc(img, [sp,0x10])
+- **0xba (186)** → drawBossSkillLaser 0x67568(rec)
+- **0xc5 (197)** → drawBossCanonBeam 0x67628(rec)
+- **0xca (202)** → drawBossMardukBeam 0x676bc(rec)
+- **default (todo lo demás)** → sprite genérico:
+  1. `alpha = 255 − (img*255)/255 = 255 − img` (vía __divsi3 0x6e9b8)
+     → GRP_SetAlpha (fade por índice de imagen).
+  2. `scale = data[0xc]`; si `scale > 10` → `scale = 10 − scale` →
+     GRP_SetScale (escala negativa = ¿flip de tamaño?).
+  3. GRP_SetFlipType(data[4]).
+  4. Coordenadas: `rec[0x14] = rec[0xc] + data[4] − g_nCameraX`;
+     `rec[0x18] = rec[0x10] + data[8] − g_nCameraY` (offsets de la tabla
+     de datos + cámara — espacio pantalla).
+  5. Variantes DrawImageEX: según data[0x10]: 0 → arg=0; 2 → arg=7;
+     otro → arg=1 ([sp+0x18] del GRP_DrawImageEX 0x69736).
+  6. GRP_DrawImageEX(img=data[type], rec[0x14], rec[0x18], 0, variantes).
+
+**Coherencia con U-F0.107 (censo spawners)**: los 6 ids especiales
+NO aparecen como literales en ningún createEffectObject → los beams se
+spawnnean con types DINÁMICOS de datos de arma (createAttackEffect) o
+unit[0x97]; los literales observados (0, 7, 0xa3=163) caen todos en el
+path genérico de sprite. Mapa type→familia CERRADO y consistente.
+
+Nota: bytes tras 0x678e2 = literal pool (los "mrc2/bl lejanos" del dump
+son datos, no código).
+
+### §36.71 — U-F0.112 [C04] (2026-12-15, B-F1, rev. 103): struct effect-object (0x2c B) y núcleo del ciclo de vida insn-a-insn
+
+**createEffectObject 0x66c64 (cuerpo)**:
+1. Busca slot libre: recorre 32 slots (`cmp r0, #0x20`) hasta
+   `obj[8] < 0` (sentinel −1); si no hay → return −1.
+2. `obj[8] = idx`; registra el puntero en la lista global de activos
+   (GOT): `ptrs[count] = obj; count++` (cap 32; si count > 0x20 →
+   return −1 igualmente).
+3. Campos escritos (de la firma de §36.66):
+   - `obj[0x00] = effectId` ([sp+0] — **NO el type**: errata a §36.70,
+     el dispatcher despacha por effectId)
+   - `obj[0x04] = (u8)flip` (r2) · `obj[0x05] = (u8)type` (r3)
+   - `obj[0x08] = idx` · `obj[0x0c] = x` · `obj[0x10] = y`
+   - `obj[0x24] = −1` (frame actual, arranca en −1) ·
+     `obj[0x28] = totalFrames`
+4. `loadEffectImage(obj)` 0x66be0 (recibe el rec entero) y devuelve
+   `obj[8]` (idx) o −1.
+
+**initEffectObject 0x67ad0**: cero a 0 de una región GOT de 0x638 B;
+memset (0x1ad10) de 0x580 B = **32 slots × 0x2c**; bucle
+`obj[i][8] = −1` para los 32 (stride 0x2c confirmado dos veces); dos
+globals a 0 (word + byte); memset de otro buffer GOT; cierra con
+initParticleEffectObject 0x67a5c.
+
+**getEffectObjectUsingIndex 0x66bcc (20 B)**: `return base + idx*0x2c`.
+
+**freeEffectObjectUsingIndex 0x66b68 (24 B)**:
+`obj[0x24] = obj[0x28] − 1` (fuerza frame actual = totalFrames−1 —
+el objeto expira en el siguiente update; no hay free real de memoria).
+
+**getEffectTotalFrame 0x66b58 (16 B)**: `return tabla[id]` — word de la
+tabla de datos de efectos por slot GOT (la misma familia de tablas que
+consulta el dispatcher).
+
+**Layout effect-object (0x2c = 44 B) CERRADO**:
+| Off | Campo |
+|---|---|
+| 0x00 | effectId (u32, despacha el dispatcher) |
+| 0x04 | flip (u8) |
+| 0x05 | type (u8) |
+| 0x08 | idx (u32; −1 = slot libre) |
+| 0x0c | x (mundo) |
+| 0x10 | y (mundo) |
+| 0x14 | x pantalla (escrito por dispatcher) |
+| 0x18 | y pantalla (escrito por dispatcher) |
+| 0x24 | frame actual (init −1) |
+| 0x28 | totalFrames |
+
+Array: 32 slots; lista de punteros activos global (count ≤ 32).
+
+### §36.72 — U-F0.113 [C04] (2026-12-15, B-F1, rev. 104): familia de carga/liberación de imágenes de efecto insn-a-insn
+
+**releaseAllEffectObjects 0x66b80 (76 B)**: reset total sin tocar
+imágenes — `obj[8] = −1` para los 32 slots (stride 0x2c, hasta 0x580);
+lista global de punteros activos a 0 (32 words); count = 0 (word);
+flag global = 0 (byte). Coherente con initEffectObject §36.71.
+
+**loadAttackEffectImages 0x66ebc (164 B; sin args)**:
+1. `id = getWeaponEffectDataIndex()` 0x66d60 (lee el índice global del
+   arma actual); si < 0 → return.
+2. Fila = WeaponEffectDataSets + **id*0x52** (stride 0x52 CONFIRMADO
+   aquí — la misma tabla que lee createAttackEffect §36.66).
+3. For offset 0..0x52 paso 2 (26 halfwords): `v = (s16)fila[off]`;
+   si < 0 → fin.
+4. For 0..0x20 paso 4 (8 words): `imgId = set[v*0x20 + k]` (tabla de
+   sets con stride 0x20); si < 0 → siguiente; si `imgs[imgId] == 0`:
+   `sprintf(buf64, patrón, imgId)` (PLT 0x1ad34) →
+   `imgs[imgId] = loadImage(buf)` 0x60280. Con __stack_chk guard.
+
+**freeEffectImagesByEffectType 0x66f60 (216 B; effectType=r0)**:
+1. Copia a pila el registro de 8 words de `sets[effectType]`
+   (stride 0x20).
+2. Recorre la lista global de effect-objects activos: para cada obj con
+   `obj[0] == effectType`, marca `−1` en la copia local cada word que
+   coincida con un valor del registro (los objetos dejan de referenciar
+   esas imágenes).
+3. Para cada word ≥ 0 del registro: si `imgs[w] != 0` →
+   `freeImage(imgs[w])` 0x6cc84 y `imgs[w] = 0`. Reset de un contador
+   global al final.
+
+**freeAttackEffectImages 0x67038 (40 B; idx=r0)**: fila = tabla
+0x52-stride[idx]; para los 26 halfwords ≥ 0 llama
+freeEffectImagesByEffectType(hw) — libera TODOS los sets de un ataque.
+
+**Mapa de tablas del sistema de efectos (cerrado)**:
+- Tabla A (sets de arma): stride 0x52, 26 halfwords/fila (ids de types
+  de efecto; −1 = fin) — la leen createAttackEffect,
+  loadAttackEffectImages y freeAttackEffectImages.
+- Tabla B (set por effectType): stride 0x20 = 8 words (ids de imagen;
+  −1 = fin) — la leen el dispatcher (img=data[type] vía §36.70) y
+  load/free de imágenes.
+- Tabla C (total frames): words indexadas por id — getEffectTotalFrame.
+- Tabla D (handles de imagen cargada): words indexadas por imgId.
+
+### §36.73 — U-F0.114 [C04] (2026-12-15, B-F1, rev. 105): drawBackAllEffect 0x68ed8 insn-a-insn (errata de tamaño) + 8 accessors 0x691a0..0x691f8
+
+**Errata (§4/§11 y tabla inicial)**: drawBackAllEffect 0x68ed8 =
+**120 B (0x78)** por dynsym, NO 0x2c8 B / 321 insns (la medición vieja
+llegaba hasta 0x691a0 — cruzaba el hueco de helpers de caja §36.67).
+Rango real 0x68ed8..0x68f50; sus call sites (0x68f26 drawParticleObject)
+caen dentro. drawFrontAllEffect 0x68e64 (0x74 B) sí estaba bien.
+
+**drawBackAllEffect 0x68ed8 (120 B; sin args)** — pasada TRASERA:
+1. `bl drawBackScreenEffect 0x679ac`.
+2. Loop por la lista global de effect-objects activos (count en GOT):
+   si `obj != 0 && (u8)obj[4] == 0 && obj[0x24] >= 0` →
+   `drawEffectObject 0x6776c(obj)`. **El byte obj[4] (flip de
+   §36.71) hace de flag de capa: 0 = atrás, ≠0 = delante** (la pasada
+   delantera la hace drawFrontAllEffect con el test complementario);
+   `obj[0x24] >= 0` = frame iniciado (init −1, coherente §36.71).
+3. Loop por la lista de partículas activas: si `p != 0 &&
+   (u8)p[8] == 0` → `drawParticleObject 0x68d74(p)` (capa BACK;
+   drawFrontAllEffect dibuja las de byte[8] != 0).
+
+**8 accessors triviales 0x691a0..0x69208 (todos vía slot GOT propia)**:
+- isTouchScreenSupport 0x691a0 (4 B) = `return 1` CONSTANTE.
+- resetLCDInfo 0x691c4 (4 B) = `return 1` CONSTANTE.
+- setTouchPhone/isThisTouchPhone 0x691a4/0x691b4: byte global (strb/
+  ldrb).
+- setViewType/getViewType 0x691c8/0x691d8: word global (str/ldr).
+- GRP_SetTransparentColor/GetTransparentColor 0x691e8/0x691f8:
+  halfword global (strh/ldrh — color 5-6-5).
+
+Coherencia: completa el modelo de capas del render de efectos
+(screenfx back → efectos capa-0 → partículas capa-0 | efectos capa-1 →
+partículas capa-1 → UI), y deja el bloque 0x68d74..0x69208 censado al
+100% sin huecos.
+
+### §36.74 — U-F0.115 [C04] (2026-12-15, B-F1, rev. 106): drawFrontAllEffect 0x68e64 — modelo de capas CONFIRMADO (cierre de lane)
+
+**drawFrontAllEffect 0x68e64 (116 B; sin args)** — pasada DELANTERA:
+1. Loop por la lista de effect-objects activos: si
+   `obj != 0 && (u8)obj[4] != 0 && obj[0x24] >= 0` →
+   `drawEffectObject 0x6776c(obj)` — test COMPLEMENTARIO exacto al de
+   drawBackAllEffect (§36.73): flip≠0 = delante.
+2. Loop por partículas activas: si `p != 0 && (u8)p[8] != 0` →
+   `drawParticleObject 0x68d74(p)`.
+3. **NO llama drawFrontScreenEffect** — drawFrontAllEffect sólo dibuja
+   efectos/partículas. ERRATA §36.76: drawFrontScreenEffect 0x67a04 SÍ
+   se usa — lo llama paintGame2 directamente @0x22f2e (censo rev. 91),
+   FUERA de drawFrontAllEffect; el fundido delantero va tras las capas
+   de juego. El port (rayapp.c screenfx_draw_front) es CONFORME.
+
+**Modelo de capas del render de efectos — CONFIRMADO insn-a-insn**:
+`drawMap: drawBackAllEffect (screenfx back → efectos flip=0 →
+partículas byte[8]=0) → [mapa/acción] → paintGame2: drawFrontAllEffect
+(efectos flip≠0 → partículas byte[8]≠0) → drawFrontScreenEffect @0x22f2e
+(fundido delantero, directamente en paintGame2) → UI`.
+
+**LANE [C04] CERRADA**: el bloque completo 0x66000..0x69712 (sistema de
+efectos + partículas + GRP) queda censado y trazado al 100%: 46 dynsym
++ 5 helpers de caja + dispatcher + structs (effect-object 0x2c, pool
+partículas 0x660) + 4 tablas de datos + PRNG + cadenas GLES.
+
+### §36.75 — U-F0.116 [T4] (2026-12-15, B-F1, rev. 107): censo de las 5 regiones sin dynsym restantes + 3 sub-helpers descubiertos
+
+Censo con skipdata (método canónico rev. 91). Las 6 huérfanas de mi
+lane ya están nombradas (dispatcher 0x6776c §36.22/§36.70-71 + 5
+helpers de caja §36.67). Las 5 restantes (zona red/protocolo 0x1b000-
+0x22000, NO es mi lane — sólo censo):
+
+| Addr | Tamaño | Callers | BLs salientes | Clasificación propuesta |
+|---|---|---|---|---|
+| 0x1b07c | 376 B | getLanguageCode, getCountryCode, getPhoneNumber2, getPhoneModel2, getDeviceID, getPlatformVersion (6 sites) | jt 0x6e990 | helper común de lectura de string JNI (los 6 getters de sistema la comparten) |
+| 0x1d018 | 432 B | handleReadData ×2 | 0x6019c/0x601a8/0x601c4 (JNI helpers), 0x691b4 isThisTouchPhone, 0x6bd74, 0x6bd8c | handler de paquete recibido (red) |
+| 0x1d108 | 192 B | makeDataPacket | 0x6019c/0x601a8/0x601c4, 0x691b4, 0x6bd8c | constructor de paquete (red) |
+| 0x1f01c | 388 B | makeDataPacket | 0x1f010, 0x601a8, 0x6bd8c, 0x6bdaa | handler de paquete 2 (red) |
+| 0x1fb74 | 384 B | handleReadData ×2 | 0x1fa18, 0x1fb64, 0x28d80, 0x627ae, 0x65178, **checkPackageItem 0x666bc, getPackageItemIndex 0x666d0, setPackageItemInfo 0x666ec** | handler de paquete de INVENTARIO (regalos/store por red) |
+
+**Sub-helpers sin dynsym descubiertos** (llamados por las de arriba,
+no están en la lista original de 11): **0x1f010** (12 B, llamado por
+0x1f01c), **0x1fa18** y **0x1fb64** (llamados por 0x1fb74). El censo
+de huérfanos pasa de 11 a 14 regiones (6 ya nombradas en mi lane,
+8 pendientes en zona red).
+
+**Propuesta al COORD**: la zona 0x1b07c + 0x1d018..0x1fb74 (red/
+protocolo/JNI-string + handler de paquetes de inventario) requiere
+dueño; no es lane C04 (efectos) ni debe solaparse con la cola de ALFA.
+Sugerencia: asignarla como lane nueva o a la cola de ALFA con las 8
+regiones anotadas aquí (trazado hecho, sólo falta dueño que lo
+documente insn-a-insn).
+
+### §36.76 — U-F0.117 [C04] (2026-12-15, B-F1, rev. 108): errata §36.74 — drawFrontScreenEffect SÍ se usa (paintGame2 @0x22f2e)
+
+La verificación cruzada doc↔port (motivo de la unidad) detectó la
+sobregeneralización de §36.74. Binario manda: `bl 0x67a04` en
+paintGame2 @0x22f2e (verificado insn-a-insn ahora). Lo correcto:
+- drawFrontAllEffect 0x68e64 no llama screenfx (lo de §36.74 sigue
+  valiendo para ESA función).
+- PERO drawFrontScreenEffect 0x67a04 se ejecuta desde paintGame2,
+  después de las capas de juego — el fundido delantero existe.
+- El port ya lo hace así (rayapp.c: screenfx_draw_front tras el render
+  de juego) — CONFORME, sin cambio de código.
+
+Verificación cruzada doc↔port del resto del sistema de efectos:
+effectstate.c (total_frame como tabla, weapon_effect_idx, skip entries)
+y skill.c (records 0x2c, eo[8] sentinel) — todo CONFORME con
+§36.71/§36.72; sin divergencias.
+
+### §36.77 — U-F0.118 [C04→ALFA] (2026-12-15, B-F1, rev. 109): verificación cruzada grp.c vs §36.67/§36.68 — 2 divergencias detectadas (zona ALFA, no toco)
+
+grp.c es de agent-alfa (commits 32c81b9/5000834/...). Verificación
+doc↔port de la familia de cajas:
+
+1. **grp_fill_box (rayapp.c:1689 → grp.c:169)**: mode 1 = helper
+   0x68f9e EXACTO (3 fills idénticos §36.67) ✓; **modes 2/3 NO
+   implementados** — caen al `else` = fill entero. Binario: mode 2 =
+   fill biselado 2px (0x6906c, 5 franjas), mode 3 = borde inset inline
+   (§36.64). Impacto actual: los callers reales de render usan modes
+   0/1 (boot.c, screenfx.c); los callers con mode 2 (questbookui.c:311/
+   323/329, shop) van por hooks de test que sólo loguean — cuando el
+   questbook/shop se rendericen de verdad, DIVERGIRÁN (falta el bisel).
+2. **grp_draw_box (grp.c:184)**: sin parámetro mode (binario GRP_DrawBox
+   0x69468 tiene jt 0..3: GL_DrawRect / borde / cortado 1px / cortado
+   2px) y dibuja top/bottom de ancho completo (x, w, 1) + laterales de
+   alto completo — el binario usa helper 0x68f50 con top/bottom INSET
+   (x+1, w−2, 1), dejando los 4 píxeles de esquina SIN pintar.
+   Divergencia visual en las esquinas.
+3. Firma (x, y, w, h, align, mode) y cierre GRP_SetAlpha(0xff): ✓
+   conformes ([sp+0x50]/[sp+0x54] del binario).
+
+Flaggado al canal para ALFA; yo no toco grp.c (no es mi lane).
+
+### §36.78 — U-F0.119 [C04] (2026-12-15, B-F1, rev. 110): verificación rng.c — erratas a §36.61 (binario manda; el port estaba BIEN)
+
+Verificación cruzada de rng.c contra el binario (dump directo de .data
+y re-disasm 0x6bb58..0x6bbf0). El port es CONFORME; mi §36.61 tenía 2
+erratas:
+
+1. **Semilla de getRandom**: la tabla 0xb777c (.data) son **16 WORDS**,
+   no 16 bytes — volcado directo: 0x20, 0x10, 0x1, 0xc1, 0x15d, 0xc8,
+   0x324, 0x929, 0xcaf, 0x11ec, 0xd5c, 0x16a9, 0x926, 0xb43, 0xe00,
+   0x573. Mi §36.61 listaba 16 bytes = los low-bytes de las words.
+2. **decideRunByRandomRate llama getRandom(10000)**, no getRandom(16):
+   `ldr r0, [pc, #0x48]` @0x6bb84 → literal @0x6bbd0 = **0x2710 =
+   10000** → bl getRandom 0x6baf4. (El 0x10 de mi nota venía de leer
+   el byte bajo del literal.) Quirks de rate: conformes con lo
+   documentado (no-divisor → v%(100/rate)==0; divisor → (v%100)<rate;
+   rate>100 → true; rate≤0 → false).
+
+El port (rng.c): semilla 16 words ✓, rng_get(10000) ✓, quirks ✓,
+urand 3×lrand48 stitch 27 bits ✓, srand48(time(NULL)+word WELL) ✓
+(replicar el no-determinismo es lo correcto según ACK del COORD a
+U-F0.103), getfluctuantNumber = getRandom(n)+1 con signo por
+decideRunByRandomRate(50) ✓. SIN cambios de código.

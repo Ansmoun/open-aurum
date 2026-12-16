@@ -76,6 +76,10 @@
 #include "atlas.h"
 #include "tables.h"
 #include "atlas.h"
+#include "grp.h"
+#include "screenfx.h"
+#include "effectstate.h"
+#include "touchevent.h"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
@@ -1659,6 +1663,49 @@ static BossHooks g_bhooks;
 static int g_demo_idx;
 static const int g_demo_items[] = {0, 10, 50, 120, 300, 500};
 
+/* Modulos B2 BRAVO cableados ([B01]): call sites vivos hoy.
+ * screenfx: updateScreenEffect @0x67930 (updateGame2), drawBack @0x679ac
+ * (drawBackAllEffect), drawFront @0x67a04 (paintGame2), updateShake
+ * @0x48fa8 (updateDrawWar/runCutScene). effectstate: resetCutSceneAlpha
+ * @0x466a4 (updateGamePlaying). touchevent: initTouchEvent @0x22e50 y
+ * press/release/dragGameTouchEvent (callbacks de touch del original).
+ * uibox/questionpopup/questbookui/purchase quedan en ambos binarios: sus
+ * call sites viven en subsistemas aun no integrados en rayapp. */
+static ScreenFx g_sfx;
+static EffectState g_estate;
+static TouchEvent *g_tev;
+static Canvas *g_frame_vp;
+static unsigned short g_grp_c16;    /* GRP 16bit color @*(0x79de6) */
+static int g_scrw = VIEW_W;         /* SCRWIDTH  @0x1ec190 */
+static int g_scrh = VIEW_H;         /* SCRHEIGHT @0x1ec18c */
+static uint8_t g_touch_buf[0x20];   /* struct touch @0x1066d0 */
+static int g_tev_last_x = -1, g_tev_last_y = -1;
+
+static int sfx_get16(void) { return g_grp_c16; }
+static void sfx_set16(int c) { g_grp_c16 = (unsigned short)c; }
+static void sfx_set_alpha(int a) { grp_set_alpha(a); }
+static void sfx_fill_box(int x, int y, int w, int h, int align, int mode)
+{
+    grp_fill_box(g_frame_vp, x, y, w, h, align, mode);
+}
+
+static void bravo_modules_init(void)
+{
+    memset(&g_sfx, 0, sizeof g_sfx);
+    g_sfx.g_screen_w = &g_scrw;
+    g_sfx.g_screen_h = &g_scrh;
+    g_sfx.grp_get16bitcolor = sfx_get16;
+    g_sfx.grp_set16bitcolor = sfx_set16;
+    g_sfx.grp_set_color = grp_set_color;
+    g_sfx.grp_set_alpha = sfx_set_alpha;
+    g_sfx.grp_fill_box = sfx_fill_box;
+    if (!g_tev) {
+        g_tev = touchevent_init();
+        g_tev->touch = g_touch_buf;
+        g_tev->screen_w_mirror = &g_scrh;
+    }
+}
+
 /* UI nueva (a48d2593): strtable + placas NPC + minimapa + audio + texto. */
 static UiTextList g_text;
 static MiniMapTex g_mm;
@@ -2591,6 +2638,7 @@ int main(int argc, char **argv)
     }
 
     g_audio = audio_init(g_assets_root);
+    bravo_modules_init();
 
     /* --shot/--png: smoke test headless, sin pantallas de titulo (lider =
      * char 0, como la demo anterior); --png --screen boot|title|select
@@ -2946,6 +2994,14 @@ int main(int argc, char **argv)
 
         g_dlg_img_number = sel_hero;   /* dialogImgNumber */
 
+        /* updateScreenEffect @0x67930 (updateGame2) + updateShake @0x48fa8
+         * (updateDrawWar/runCutScene) + resetCutSceneAlphaEffect @0x466a4
+         * (updateGamePlaying): un tick por frame de juego. */
+        screenfx_update(&g_sfx);
+        screenfx_update_shake(&g_sfx);
+        effectstate_reset_cutscene_alpha(&g_estate);
+
+
         if (g_cs_active) {
             /* status 6 @0x65d9e: el sistema de dialogo (op 8 -> status 2
              * @0x5a8c4) sigue tomando input para avanzar; al cerrar,
@@ -3018,6 +3074,33 @@ int main(int argc, char **argv)
         if (sa_down(SA_LEFT, frame_no)) mdx -= 1;
         if (sa_down(SA_DOWN, frame_no)) mdy += 1;
         if (sa_down(SA_UP, frame_no)) mdy -= 1;
+
+        /* pressGameTouchEvent/release/drag @0x22d74/0x22dec/0x22db8: el
+         * feed del touch (JNI en el original; raton aqui). Los coords
+         * llegan en espacio canvas como en el resto de touch handlers. */
+        if (!headless) {
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+                Vector2 mp = GetMousePosition();
+                touchevent_press_game(g_tev,
+                                      (int)(mp.x * vp->w / GetScreenWidth()),
+                                      (int)(mp.y * vp->h / GetScreenHeight()));
+                g_tev_last_x = (int)mp.x; g_tev_last_y = (int)mp.y;
+            } else if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
+                Vector2 mp = GetMousePosition();
+                touchevent_release_game(g_tev,
+                                        (int)(mp.x * vp->w / GetScreenWidth()),
+                                        (int)(mp.y * vp->h / GetScreenHeight()));
+                g_tev_last_x = -1; g_tev_last_y = -1;
+            } else if (IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
+                Vector2 mp = GetMousePosition();
+                if ((int)mp.x != g_tev_last_x || (int)mp.y != g_tev_last_y) {
+                    touchevent_drag_game(g_tev,
+                                         (int)(mp.x * vp->w / GetScreenWidth()),
+                                         (int)(mp.y * vp->h / GetScreenHeight()));
+                    g_tev_last_x = (int)mp.x; g_tev_last_y = (int)mp.y;
+                }
+            }
+        }
 
 
         int input_dir = 8;
@@ -3306,6 +3389,10 @@ int main(int argc, char **argv)
         else { ddy = 0; sy = dy; h = g_ss.render_h; if (g_floor->h < dy + h) h += g_floor->h - (dy + h); }
         if (w > 0 && h > 0)
             canvas_copy_rect(vp, g_floor, sx, sy, w, h, ddx, ddy);
+
+        /* drawBackScreenEffect @0x679ac via drawBackAllEffect @0x68ed8:
+         * fundido de pantalla capa BACK (inactivo con S[0] < 0). */
+        screenfx_draw_back(&g_sfx);
 
         int n_tiles = g_cam.map_w_tiles > 0 ? g_cam.map_w_tiles : 0;
         for (int row = g_cam.draw_row0; row <= g_cam.draw_row1; row++) {
@@ -3663,6 +3750,10 @@ int main(int argc, char **argv)
                 uitext_push(&g_text, g_dlg_wrapped[l], 18,
                             box_y + 14 + l * 22, 0, 0xffffffffu);
         }
+
+        /* drawFrontScreenEffect @0x67a04 via paintGame2 @0x32ec4: fundido
+         * de pantalla capa FRONT, ultima pintura del canvas de juego. */
+        screenfx_draw_front(&g_sfx);
 
         if (!headless) UpdateTexture(screen_tex, vp->px);
 

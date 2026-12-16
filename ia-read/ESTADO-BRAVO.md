@@ -1,6 +1,34 @@
 # ESTADO — BRAVO · open-aurum
 
-Rama: `agent/bravo` · Jornada 2026-12-15 · inicio 11:48 UTC
+Rama: `agent/bravo` · Jornada 2026-12-15 (B-F1) · inicio 19:05 UTC
+
+## Jornada B-F1 (esta sesión)
+
+- **B01-fix** (unidad 1): leak ASAN de 1300 B en `event_set_parse` —
+  el calloc @event.c:529 no tiene bug (fail path libera; callers main.c/
+  mapsweep liberan); el leak real estaba en el harness
+  `tests/questemoti_golden.c`: cada comando `run` re-parseaba sobre
+  `ev.set` sin liberar el set anterior, y el set final no se liberaba al
+  salir. Fix: `event_set_free(&ev.set)` antes de cada re-parse y al final
+  de main. questemoti 18 checks OK, event_test OK, ASAN limpio
+  (verificado con input de 3 runs: antes 2600 B leaked, después 0).
+- **B01 cableado** (unidad 2, autorizado por COORD): los 8 módulos BRAVO
+  mergeados entran en Makefile (SRC → ambos targets) y rayapp.c. Call
+  sites vivos hoy: screenfx completo (updateScreenEffect @0x67930 +
+  updateShake @0x48fa8 por frame; drawBackScreenEffect @0x679ac tras el
+  blit del suelo; drawFrontScreenEffect @0x67a04 antes de UpdateTexture —
+  los 4 callers reales del binario: updateGame2/updateDrawWar/runCutScene/
+  drawBackAllEffect/paintGame2), effectstate resetCutSceneAlphaEffect
+  @0x466a4 por frame (caller real updateGamePlaying) y touchevent feed
+  (press/release/dragGameTouchEvent @0x22d74/0x22dec/0x22db8 desde el
+  ratón, mapeado a canvas). uibox/questionpopup/questbookui/purchase
+  compilados en ambos binarios: sus call sites viven en subsistemas aún
+  no integrados en rayapp (ingamemenu quest book, popups, shop, diálogo).
+  Hooks GRP adaptados (set_color/set_alpha/fill_box→grp.c; get/set16bit
+  → static u16, global @*(0x79de6); screen W/H → statics 480/320).
+  Verificación: make all + make rayapp 0 warnings; suite 135/135; smoke
+  --shot 60f byte-idéntico al baseline pre-cableado (md5
+  9ed6072bf95fd7cd821c56c320dda434, capturas 960x640).
 
 ## U-RECONCILIACIÓN [C02] — RESUELTA (pendiente merge del COORD)
 
@@ -389,3 +417,76 @@ Verificación del rebase (números):
 - Siguiente jornada: writers de 0x1EC184/0x1EC188 (globals sin nombre),
   verificación de consumidores de la familia oleada, y siguiente
   subsistema del carril.
+
+## Jornada B-F1 (continuación, post-cableado [B01])
+
+- **T2 fix leak** (7ea3630): el leak ASAN de 1300 B no era de
+  event_set_parse; era del harness tests/questemoti_golden.c (re-parse
+  sin free + set final sin free). Fix en el harness; questemoti 18
+  checks + suite 135/135 + ASAN limpio.
+- **T1 [B01] cableado** (7de38c8, autorizado por COORD): Makefile +8
+  fuentes BRAVO en ambos targets; rayapp.c con init de hooks, update de
+  screenfx/effectstate por frame, draw_back tras suelo, draw_front antes
+  de UpdateTexture, feed ratón→touchevent. Suite 135/135, 0 warnings,
+  smoke byte-idéntico al baseline (md5 9ed6072b...).
+- **U-F0.87** (2ca3a5c): GL_SetCurrentBuffer 0x6e1f0 único writer del
+  bloque de pantalla (SCRWIDTH/HEIGHT/CX/CY); GL_GraphicInit DEAD.
+- **U-F0.88** (en curso): consumidores de fan/diag CERRADO — único
+  consumidor updateAllParticleObject @0x67d14 (33 refs); anchor real
+  = dirección de ranura 0x79eb4; sistema de imágenes de efectos
+  resuelto (handles 0x1303c4 ×398, ids/tipo 0xb5dd4,
+  effect_%d.png+0x60280, makeEffect 0x66c64, precarga 0x66ce8,
+  release 0x66d70 con refcount). 2 correcciones de método documentadas
+  (hex capstone, PC no alineado). Docs §36.46 + INDEX rev. 78.
+- **U-F0.89**: hipótesis 0x79200 (SCRHEIGHT) y 0x79490 (tabla de
+  multiplicadores por stat 0x7D8C0, pares de bytes 0/±1) VERIFICADAS
+  vía prólogo de hitWeaponAttack (anchor 0x79eb4 explícito) + 22
+  lectores catalogados. §36.47 + INDEX rev. 79.
+- **T4**: nomenclatura dynsym del clúster efectos/partículas cerrada;
+  6 erratas de apodos "sin dynsym" corregidas; huérfano real 0x6776c
+  → propuesta drawEffectObject; censo sistemático: solo 11 inicios sin
+  dynsym en .text. §36.48 + INDEX rev. 80.
+- **U-F0.90**: sistema weapon-effect-data COMPLETO: sets 0xC2826
+  (stride 0x52), rows 0xB5DD4, handles 0x1303C4; loadAttack/
+  freeEffectImagesByEffectType/freeAttackEffectImages trazados
+  insn-a-insn (GL_DestroyTexture 0x6cc84). §36.49 + INDEX rev. 81.
+- **U-F0.91**: updateAllEffectObject 0x67060 insn-a-insn: tick de
+  frames (rec[0x24]/rec[0x28]) + freeEffectImage + compactación de la
+  lista activa 0x130A04 por rec[8] con flag dirty 0x1309FE. Único
+  caller updateGamePlaying. §36.50 + INDEX rev. 82.
+- **U-F0.92**: initEffectObject 0x67ad0 + lifecycle trio trazados;
+  inicializadores confirman todos los tamaños del sistema (handles
+  0x638 B, pool 0x580 B, tabla frames/tipo 0x7F360). Callers:
+  initFunction / clearAllUiEffects. §36.51 + INDEX rev. 83.
+- **U-F0.93**: ciclo de vida de partículas CERRADO: pool 0x126AA8
+  (24×0x660), lista 0x126A48/contador 0x126A44/flag 0x126A40,
+  config 0x7EEE0 (stride 0x1c, misma que dispatcher lee hacia atrás);
+  createParticleObject 0x67b50 + freeParticleObjectUsingIndex 0x67c10
+  con callers catalogados. Carril C04 cerrado por ambos lados.
+  §36.52 + INDEX rev. 84.
+- **U-F0.94**: familia beam/laser núcleo insn-a-insn (§36.53 + INDEX rev. 85): drawRedRushBeam 0x67159 (wrapper GRP_DrawImageEX(rec, CX, CY, 4, [7,1]), CX/CY 0x1EC188/0x1EC184) y drawYellowFocusBeam 0x67191 (dir via tabla 0x7D8C0 bytes (dx,dy), paso 0x3c, cámara g_nCameraX/Y 0x131008/0x131004, jt frame 0..3 con (off,α,h,w) exactos, cuerpo + h franjas 1 px). Ambas exports dynsym puras sin BL callers → API externa; apodos §12 retirados.
+- **U-F0.95**: drawLaser 0x67261 insn-a-insn (§36.54 + rev. 86): Bresenham de tiles con __divsi3 0x6e9b8 (carrera horizontal 1×0x10 / vertical 0x10×1 según extents), variante por-haz decideRunByRandomRate(100), cierre GRP_SetAlpha(100)+SetColor+GRP_DrawLine 0x69369 (el haz es la línea, tiles=ribete).
+- **U-F0.96**: drawLaserEffect 0x673dd insn-a-insn (§36.55 + rev. 87): jt 4 casos = ráfagas de 4-5 drawLaser con lineColor 0xfff344 (literal -0xcbc compartido con offset GOT), tileColor 0xFF0000/0xfff344, coords SCRHEIGHT/SCRWIDTH vía anchor 0x79eb4. Confirma 'recibe FRAME' de U-F0.64.
+- **U-F0.97**: drawBossSkillLaser 0x67569 insn-a-insn (§36.56 + rev. 88): doble drawLaser en espacio pantalla (rec − g_nCameraX/Y), segmento con ajuste −0x7d y haz paralelo ±0xa; colores 0xffffff/0x00ffff.
+- **U-F0.98**: drawBossMardukBeam 0x676bd = clon EXACTO de drawYellowFocusBeam y drawBossCanonBeam 0x67629 = versión reducida (3 estados, α 0xff fijo) — §36.57 + rev. 89. Familia beam/laser 0x67158..0x6776c COMPLETA insn-a-insn (7/7 funciones).
+- **U-F0.99**: CORRECCIÓN de método (§36.58 + rev. 90): capstone se detiene en bytes no decodificables → censos BL sin skipdata subcuentan. §36.53 corregida: RRB/YFB tienen caller interno (drawEffectObject @0x679d2/0x679da). Confirmado: updateAllEffectObject ← updateGamePlaying @0x55df0 (U-F0.91 correcta); updateAllParticleObject ← drawMap @0x23c1c; loadAllEffectImages/releaseAllParticleObjects/freeAllParticleImages = exports puras JNI.
+- **U-F0.100**: tabla fiable de callers del clúster 0x66000..0x68000 con skipdata (§36.59 + rev. 91): familia beam 100% vía dispatcher, drawLaser 16 callers internos, updateAllParticleObject ← drawMap, screenfx 1-2 callers (divergencia con apuntes previos flaggada), 4 exports puras 0-refs.
+- **U-F0.101**: auditoría cableado screenfx/effectstate vs censo skipdata (§36.60 + rev. 92): rayapp.c 1:1 CONFORME (1 site por fn); '4 callers' de B01 = errata del censo roto; resetCutSceneAlphaEffect 2º caller (updateLoad lt3 p2) dentro de adaptación documentada de boot.c. Sin cambios de código.
+- **U-F0.102**: trío aleatorio insn-a-insn (§36.61 + rev. 93): getRandom = PRNG 16-word (estado .data 0xB777C con SEMILLA ESTÁTICA, idx .bss 0x1E9CFC, máscara 0xDA442D20) → el juego es DETERMINISTA (stream único compartido); decideRunByRandomRate (getRandom(16), quirks divisores de 100); getfluctuantNumber = ±[1..n].
+- **U-F0.103**: CORRECCIÓN §36.61 (§36.62 + rev. 94): PLT 12 B resuelto (lrand48/time/srand48); getRandom = srand48(time(NULL)+word WELL) + |urand()%n|, urand() _Z5urandv 0x6bacf (3× lrand48, 27 bits). El juego NO es determinista (semilla = reloj) — determinismo RETIRADO; el port no debe replicarlo.
+- **U-F0.104**: censo FUNC st_size==0 (§36.63 + rev. 95): 14 símbolos = sólo helpers runtime (__aeabi_*/__gnu_Unwind_*), censo T4 intacto; auto-errata §36.62 (_Z5urandv sí tiene size 0x26, lookup sin &~1).
+- **U-F0.105**: GRP_DrawLine 0x69369 (wrapper GL_DrawLine) + GRP_FillBox 0x69371 con los 4 modos cuantificados (mode 3 = borde inset inline) — §36.64 + rev. 96.
+- **U-F0.106**: GL_DrawLine 0x6cee9 (Y-flip + GLES: glColor4f/glVertexPointer/glDrawArrays(GL_LINES)) y GRP_ResetDrawPos 0x692d1 (cull de rects OOB) — §36.65 + rev. 97. Cadena del núcleo drawLaser completa a nivel GLES.
+- **U-F0.107**: censo de los 13 callers de createEffectObject 0x66c64 (§36.66 + rev. 98): firma `(x, y, flip, type, [sp]=effectId, [sp+4]=getEffectTotalFrame(effectId))` confirmada en todos los sites; types estáticos 0/7/0xa3, dinámicos vía datos de arma (createAttackEffect), datos de skill (createSkillEffect) y unit[0x97]; updateBossUnit spawn type 0xa3 con y fluctuada ±60 px por getRandom.
+- **U-F0.108**: familia de cajas 0x68f50..0x691a0 insn-a-insn (§36.67 + rev. 99): los 5 helpers sin dynsym identificados (borde 1px / fill inset 1px = FillBox mode 1 / borde cortado 1px / fill biselado 2px = FillBox mode 2 / borde cortado 2px); GRP_DrawBox = borde biselado, GRP_FillBorderBox = usa los 5. Extremos abiertos de §36.64 cerrados.
+- **U-F0.109**: GRP_DrawBox 0x69468 y GRP_FillBorderBox 0x694ea insn-a-insn (§36.68 + rev. 100): DrawBox mode 0 = GL_DrawRect 0x6cf94, modes 1-3 = helpers 0x68f50/0x68fd6/0x690c8; FillBorderBox = fill+borde por modo (GL_FillRect/0x68f9e/0x6906c + borde 0x68f50/0x68fd6/0x690c8, doble GRP_SetColor); errata starts §36.67; GRP_FillMapRect 0x695f0 = wrapper GL_FillRect. Familia de cajas completa.
+- **U-F0.110**: cola GRP 0x695f8..0x69712 (§36.69 + rev. 101): DrawRectImage = wrapper GL_DrawSubImage 0x6da80; DrawMapScaleImage = GRP_SetScale + DrawSubImageEX; DrawMapImage ≡ DrawMapRectImage (cuerpos idénticos byte-a-byte); cluster GRP 0x69208..0x69712 censado al 100%.
+- **U-F0.111**: dispatcher drawEffectObject 0x6776c cuantificado (§36.70 + rev. 102): 6 tipos especiales {0x62,0x8a,0xb9,0xba,0xc5,0xca} → familia beam; default = sprite genérico (alpha=255−img, scale override >10, flip, coords−cámara, variantes EX 0/1/7); los literales de spawners (0/7/0xa3) caen todos en path genérico — mapa type→familia cerrado.
+- **U-F0.112**: struct effect-object CERRADO (§36.71 + rev. 103): 0x2c B — effectId@0x00 (despacha el dispatcher), flip@0x04, type@0x05, idx@0x08 (−1 libre), x/y@0x0c/0x10, pantalla@0x14/0x18, frame@0x24 (init −1), totalFrames@0x28; 32 slots + lista global de activos; free-by-index = forzar frame=total−1; errata §36.70 (dispatcher despacha por effectId, no type).
+- **U-F0.113**: familia carga/liberación de imágenes de efecto (§36.72 + rev. 104): loadAttackEffectImages = getWeaponEffectDataIndex → tabla 0x52-stride (confirmada en 3 funcs) → sets 0x20-stride → sprintf+loadImage con caché imgs[]; freeEffectImagesByEffectType desreferencia los objetos activos del type antes de liberar; freeAttackEffectImages = 26 sets por fila; mapa de 4 tablas del sistema cerrado.
+- **U-F0.114**: drawBackAllEffect 0x68ed8 insn-a-insn (§36.73 + rev. 105): 120 B (errata: la doc decía 0x2c8 B cruzando el hueco de helpers); pasada trasera = screenfx back + efectos con obj[4]==0 (flip=flag de capa) y frame≥0 + partículas byte[8]==0; 8 accessors triviales 0x691a0..0x69208 (isTouchScreenSupport/resetLCDInfo = return 1 constantes); bloque 0x68d74..0x69208 sin huecos.
+- **U-F0.115**: drawFrontAllEffect 0x68e64 (§36.74 + rev. 106): complemento exacto del back pass (obj[4]≠0, byte[8]≠0); drawFrontScreenEffect NO existe en el render (sólo back); modelo de capas del render de efectos confirmado insn-a-insn. **LANE [C04] CERRADA**: 0x66000..0x69712 censado y trazado 100%.
+- **U-F0.116**: censo de huérfanas zona red (§36.75 + rev. 107): 0x1b07c = helper JNI-string (6 getters de sistema); 0x1d018/0x1d108/0x1f01c/0x1fb74 = handlers/constructores de paquetes (la última toca checkPackageItem/getPackageItemIndex/setPackageItemInfo); +3 sub-helpers descubiertos (0x1f010/0x1fa18/0x1fb64) — censo 11→14; propuesta de reasignación enviada al COORD.
+- **U-F0.117**: errata §36.74 (§36.76 + rev. 108): drawFrontScreenEffect 0x67a04 SÍ se usa — paintGame2 @0x22f2e (verificado insn-a-insn); mi frase "no existe en el render" era falsa; el port ya lo hace correcto (rayapp.c screenfx_draw_front). Verificación cruzada doc↔port del sistema de efectos (effectstate.c, skill.c, records 0x2c): CONFORME sin divergencias.
+- **U-F0.118**: verificación grp.c vs §36.67/§36.68 (§36.77 + rev. 109): mode 1 de FillBox exacto ✓; modes 2/3 sin implementar (caen a fill entero — impactará questbook/shop reales); grp_draw_box sin jt de modos y con esquinas doble-pintadas (binario: inset, esquinas vacías); flaggado a ALFA por el canal, no toco su zona.
+- **U-F0.119**: verificación rng.c (§36.78 + rev. 110): 2 erratas a §36.61 — semilla de getRandom son 16 WORDS (0x20,0x10,0x1,0xc1,0x15d,0xc8,0x324,0x929,0xcaf,0x11ec,0xd5c,0x16a9,0x926,0xb43,0xe00,0x573) y decideRunByRandomRate llama getRandom(10000) (literal 0x2710 @0x6bbd0), no 16; el port rng.c estaba BIEN en ambos (semilla words, rng_get(10000), quirks, urand 27 bits, srand48(time+word)) — conforme, sin cambios de código.

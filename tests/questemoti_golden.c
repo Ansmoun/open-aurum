@@ -138,6 +138,7 @@ int main(void)
                     blk[len++] = (unsigned char)((recs[r][k] >> 8) & 0xff);
                 }
             }
+            event_set_free(&ev.set);
             event_set_parse(&ev.set, blk, len);
             memset(&qe, 0, sizeof qe);
             qe.poolmgr = poolmgr;
@@ -158,5 +159,6 @@ int main(void)
             }
         }
     }
+    event_set_free(&ev.set);
     return 0;
 }

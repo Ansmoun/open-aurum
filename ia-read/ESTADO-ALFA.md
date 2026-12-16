@@ -4711,3 +4711,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   ==0xb → setUnitStatus(unit,0)), removeUnitPosition (u353), mueve con
   tabla 8-dir 0x7d8c0 y re-registra con setUnitMapObjPosition(...,1).
   Detalle en c05 §84.
+- u364 (contador real 96): re-trazado insn-a-insn de setUnitStatus
+  0x58df1 (220 B) — máquina de estados del byte 0x96 de unidad (casos
+  4/0xb/5/0x2d; sentinel 0x00ffffff verificado crudo, disann lo trunca).
+  Complemento §84: pushFootStep tiene un único caller (runResult
+  0x262ed) y cPtO = (s16)(v/18). Detalle en c05 §85.

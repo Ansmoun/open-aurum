@@ -3622,3 +3622,97 @@ Ejecuta UN PASO de la primera unidad del grupo 0 del registro de campo (*(*(0x79
 
 - Dump 0x2507c..0x25170 (disann); tabla de direcciones y slots leídos crudos (0x7d8c0 = 8 pares s8; 0x79420→0x116508, 0x79490→0x7d8c0, 0x794c8→0x10ff6d).
 - dynsym de los 5 símbolos; removeUnitPosition (u353) y setUnitMapObjPosition (0x235d1) verificados.
+
+### Complemento §84 (u364)
+
+- Caller de pushFootStep (barrido BL): único, 0x2677e en `runResult` 0x262ed (4812 B, intérprete de eventos/resultados).
+- `cPtO` 0x60d11 (14 B, dynsym 623): `(s16)(arg0 / 18)` — píxel→celda (celda 18 px, consistente con las dims *18 de u352). En removeUnitPosition el índice r1 (que recorre filas stride 0x33) sale de cPtO(unit[0x92]) y r2 (columnas) de cPtO(unit[0x94]).
+
+## §85 u364 — setUnitStatus 0x58df1 (220 B, 0x58df0..0x58ec4: cuerpo 0x58df0..0x58ec0 + pool 0x58ec4..0x58ec8): re-trazado insn a insn
+
+dynsym: `00058df1 220 FUNC GLOBAL setUnitStatus` (369), `00058d49 32 FUNC GLOBAL isHeroUnit` (667), `0006bb81 84 FUNC GLOBAL decideRunByRandomRate` (1639).
+
+### Trazado (r0 = unit, r1 = nuevo estado)
+
+```
+0x58df0  push {r3,r4,r5,lr}
+0x58df2  adds r3,r0,#0 ; 0x58df4 adds r3,#0x96
+0x58df8  ldrsb r2,[r3,r2=0]            ; old = (s8)unit[0x96]
+0x58dfa  adds r4,r0,#0                 ; r4 = unit
+0x58dfc  cmp r2,r1
+0x58dfe  beq 0x58e08
+0x58e02  adds r2,r0,#0 ; adds r2,#0xac
+0x58e06  strh r0(=0),[r2]              ; *(u16*)(unit+0xac) = 0  (si cambia el estado)
+0x58e08  strb r1,[r3]                  ; unit[0x96] = (u8)nuevo
+0x58e0a  cmp r1,#5 ; beq 0x58e5a
+0x58e0e  cmp r1,#4 ; bne+1 ; b 0x58e20
+0x58e16  cmp r1,#0xb ; beq 0x58e20
+0x58e1a  cmp r1,#0x2d ; bne 0x58ec0
+0x58e1e  b 0x58eae
+; --- casos 4 y 0xb ---
+0x58e20  adds r0,r4,#0
+0x58e22  bl 0x58d48                    ; isHeroUnit(unit)
+0x58e26  cmp r0,#0 ; beq 0x58e34
+0x58e2a  ldr r3,[pc,#0x98] ; 0x58e2e add r3,pc → eff=0x793a0 → 0x110a0d (.bss)
+0x58e32  strb r2(=0),[r3]              ; *(u8*)(*(0x793a0)) = 0
+0x58e34  ldrb r3,[r4+0x96] ; (s8)
+0x58e3e  cmp r3,#4 ; bne 0x58ec0
+0x58e42  movs r3,#0x12 ; ldrsb r3,[r4,r3]
+0x58e46  cmp r3,#0xa ; bne 0x58ec0
+0x58e4a  movs r0,#0x5a
+0x58e4c  bl 0x6bb80                    ; decideRunByRandomRate(90)
+0x58e50  cmp r0,#0 ; beq 0x58ec0
+0x58e54  movs r3,#0
+0x58e56  str r3,[r4,#0x14]             ; *(u32*)(unit+0x14) = 0
+0x58e58  b 0x58ec0
+; --- caso 5 ---
+0x58e5a  ldrsh r3,[r4+0xac]            ; (s16)unit[0xac]
+0x58e62  cmp r3,#0 ; bne 0x58ec0       ; requiere == 0
+0x58e66  adds r3,r4,#0 ; adds r3,#0xc9
+0x58e6a  ldrb r1,[r3] ; (s8)           ; s = (s8)unit[0xc9]
+0x58e70  cmp r2(=s),#2 ; beq fin       ; s==2 → nada
+0x58e74  cmp r2,#4 ; beq fin           ; s==4 → nada
+0x58e7a  strb r1,[r4+0xca]             ; unit[0xca] = (u8)s
+0x58e7e  adds r4,#0xcc ; ldr r5,[r4]   ; r5 = *(u32*)(unit+0xcc)
+0x58e82  adds r0,#6 (=unit+0xca+6=unit+0xd0)
+0x58e84  str r5,[r0]                   ; *(u32*)(unit+0xd0) = *(u32*)(unit+0xcc)
+0x58e86  cmp r1(=(u8)s),#7 ; bhi fin   ; s > 7 → nada más
+0x58e8a  movs r1,#1 ; lsls r1,r2       ; mask = 1 << s
+0x58e92  tst r2(=mask),#0xb9
+0x58e94  bne 0x58ea4
+0x58e98  tst r2(=mask),#6
+0x58e9a  beq fin                        ; s ∈ {6} → nada
+0x58e9c  movs r2,#2
+0x58e9e  strb r2,[r3=unit+0xc9]         ; s ∈ {1,2}: unit[0xc9] = 2
+0x58ea0  movs r3,#0xa
+0x58ea2  b 0x58eaa
+0x58ea4  movs r2,#4
+0x58ea6  strb r2,[r3]                   ; s ∈ {0,3,4,5,7}: unit[0xc9] = 4
+0x58ea8  ldr r3,[pc,#0x1c] ; lit@0x58ec8 = 0x00ffffff (raw: ff ff ff 00)
+0x58eaa  str r3,[r4=unit+0xcc]          ; *(u32*)(unit+0xcc) = 0x00ffffff  (caso {1,2}: 0xa ya en r3)
+0x58eac  b 0x58ec0
+; --- caso 0x2d (45) ---
+0x58eae  adds r3,r4,#0 ; adds r3,#0xcc
+0x58eb2  ldr r2,[r3]
+0x58eb4  ldr r3,[pc,#0x10] ; lit@0x58ec8 = 0x00ffffff
+0x58eb6  cmp r2,r3
+0x58eb8  bne 0x58ec0
+0x58eba  adds r4,#0xc9
+0x58ebe  strb r3(=0),[r4]               ; unit[0xc9] = 0
+0x58ec0  pop {r3,r4,r5,pc}
+; pool 0x58ec4..0x58ec8: 0x0002056e (ADR a 0x793a0); 0x58ec8: 0x00ffffff
+```
+
+### Semántica (byte-level)
+
+Máquina de estados del byte 0x96 de la unidad (el campo que u363 usa para el tamaño de paso y u357 comprueba contra 0xb):
+- Si el estado cambia, resetea el contador u16 @0xac; luego escribe el nuevo estado.
+- estado 4 o 0xb: si `isHeroUnit(unit)` → `*(u8*)(*(0x793a0→0x110a0d)) = 0`; y si estado==4 && (s8)unit[0x12]==0xa && `decideRunByRandomRate(90)` → `*(u32*)(unit+0x14) = 0`.
+- estado 5: si (s16)unit[0xac]==0 y (s8)unit[0xc9] ∉ {2,4}: unit[0xca]=unit[0xc9]; *(u32*)(unit+0xd0)=*(u32*)(unit+0xcc); si (u8)unit[0xc9] ≤ 7: con mask=1<<s — s∈{0,3,4,5,7} (bits de 0xb9) → unit[0xc9]=4 y *(u32*)(unit+0xcc)=0x00ffffff; s∈{1,2} (bits de 6) → unit[0xc9]=2 y *(u32*)(unit+0xcc)=0xa; s==6 → sin cambio.
+- estado 0x2d (45): si *(u32*)(unit+0xcc) == 0x00ffffff → unit[0xc9] = 0.
+- **NOTA**: el literal es 0x00ffffff (16777215), no -1 — el volcado de disann lo muestra truncado como "0xffffff"; verificado crudo (bytes ff ff ff 00 en 0x58ec8).
+
+### Verificación
+
+- Dump 0x58df0..0x58ec8 (disann) + pool crudo; slot 0x793a0→0x110a0d (.bss).
+- dynsym: setUnitStatus (369), isHeroUnit (667), decideRunByRandomRate (1639).

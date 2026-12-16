@@ -4801,3 +4801,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - DOO frontera (contador real 119): árbol del tip (u371 + A-V21)
   corroborado — make clean + make all exit 0 SIN warnings, make rayapp
   0 warnings, suite completa 173/173 verde (for sobre tests/*_test.py).
+- u372 (contador real 120): cita exacta de la caché de u367 pedida por
+  el cross de BRAVO — refresh *(0x11c948)=*(0x11c93c) es `str r3,[r2]`
+  @0x3228a (bytes 1360) en drawItemSelectPopup 0x3221d; src ldr @0x32288
+  (1b68); slots 0x796E0/0x79608 verificados en .data (48c91100/3cc91100).
+  Detalle en c05 §88.1.

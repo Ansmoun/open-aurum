@@ -3888,6 +3888,27 @@ handleForge 0x41d30 @0x41ed2, gameMenuPaint 0x420b8 @0x42240 y @0x428f2
 - Callers: barrido BL completo .text 0x16000..0x77000 → 4 sitios
   listados; r0 de cada caller verificado en dump.
 
+### §88.1 — Añádase (u372, 2026-12-16): cita exacta insn-a-insn de la caché de §88
+
+Cierre del punto que BRAVO dejó sin re-verificar en el cross u367
+(14:26Z, buzón): el refresh de caché 0x11c948 <- 0x11c93c, con
+direcciones exactas (verificadas byte-level, delta .text = 0):
+
+- Gate: `ldr r3,[pc,#0x58]` lit 0xfffff82c @0x32278 → slot .got
+  0x796E0 (init .data @file 0x786e0 = 48c91100 → **0x11c948**,
+  tmpItemIdxInven); `ldr r2,[r4,r3]` @0x3227a; `ldr r3,[r2]` @0x3227c;
+  `cmp r3,#0` @0x3227e; beq → epilogo @0x32280 (==0 → out).
+- Carga del valor fuente: `ldr r3,[pc,#0x54]` lit 0xfffff754 @0x32282
+  → slot .got 0x79608 (init @file 0x78608 = 3cc91100 → **0x11c93c**,
+  tmpItemInvenIdxDptr); `ldr r3,[r4,r3]` @0x32286; **`ldr r3,[r3]`
+  @0x32288 (bytes 1b68)** = valor *(0x11c93c).
+- **REFRESH: `str r3,[r2]` @0x3228a (bytes 1360, encoding 0x6013)** →
+  *(0x11c948) = *(0x11c93c) — patrón §13.1 exacto.
+- Después: cursor via sp[0x14] (slot 0x79638, lit 0xfffff784 @0x32244),
+  (s8) @0x3228e, idx=(s8)arr[cursor] @0x32290-94 (bmi out), rec =
+  arg0 + (s8)idx*0x6a @0x32298-9e, (s16)rec[0]<0 → out @0x322a4-a6,
+  drawItemSimpleInfo 0x2e0ec @0x322b2 con (W-0x8c, H-0x34, 0).
+
 ## §89 u368 — getSkillObject 0x6b88c (44 B): re-trazado insn a insn (última función dynsym sin mapear de .text)
 
 dynsym: `0006b88d 44 FUNC GLOBAL _Z14getSkillObjectv` (C++

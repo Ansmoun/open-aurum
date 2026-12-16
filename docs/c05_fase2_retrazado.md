@@ -1768,3 +1768,31 @@ Golden: popupdraw_test.py extendido con seccion capstone 0x61c98
 ELF byte a byte, modulos 0x18/0xc, loops 12/7, bl targets 0x6ea94/
 0x69618/0x69228/0x69230, baseImg+0x54, color 0x889188) — 54 checks
 VERDE. make all 0 warnings. Fila 0x61c98: 1:1 (re-trazado u329).
+
+## §54 u330 — eventPopupTouch 0x4b3ba: re-trazado completo (no portado)
+
+Re-trazado 0x4b3ba..0x4b3f0 (54 B, dynsym 0x4b3bb "eventPopupTouch").
+Semantica exacta:
+  if (readyTouchPress 0x22d60() == 0) {
+      rec = getTouchEvent 0x22e24(); area = getPopupArea 0x277bc();
+      tx = rec[0]; ty = rec[1] (ldm r5!,{r0,r1} @0x4b3d0);
+      if (closePointToRect 0x22fac(tx, ty, *(area+0x18) @0x4b3d4,
+          *(area+0x1c) @0x4b3d6, *(area+0x30) @0x4b3d2,
+          *(area+0x34) @0x4b3da))
+          pressTouchKeyEvent 0x22f88(-5) (@0x4b3e6-0x4b3ea: movs r0,#5;
+          rsbs r0,r0,#0).
+  }
+Nombres dynsym verificados: getTouchEvent 0x22e25, getPopupArea
+0x277bd, readyTouchPress 0x22d61, closePointToRect 0x22fad,
+pressTouchKeyEvent 0x22f89. Rect del popup: (x,y,w,h) =
+(area+0x18, area+0x1c, area+0x30, area+0x34).
+
+Port: NO se porta — decision ya documentada en popup.h:56 (los 5
+llamados son motor de input touch, cluster pendiente). La fila "1:1"
+de la matriz era sobre el trazado, no sobre codigo portado; queda
+anotada como re-trazado con nota de no-porte.
+Golden: popup_test.py + seccion capstone 0x4b3ba (bl targets 0x22e24/
+0x277bc/0x22d60/0x22fac/0x22f88, ldm del record, campos del rect
+0x18/0x1c/0x30/0x34, rsbs -> -5) — 46 checks VERDE. make all 0
+warnings. Tiempo real: ~10 min (medido por contador, cierre en min
+$(echo 177)).

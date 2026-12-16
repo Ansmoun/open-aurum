@@ -4389,3 +4389,11 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   NOTA lane: drawInGameMenuCharInfo 0x2fc08 (2864 B) y drawImageNumber
   0x6084c (332 B) NO tienen port (solo headers) — candidatas Banda 2,
   no re-trazado [C05]. Tiempo real: ~14 min (medido por contador).
+- u330 (contador real 177): eventPopupTouch @0x4b3ba (54 B, dynsym
+  0x4b3bb) — re-trazado completo: if (readyTouchPress 0x22d60()==0 &&
+  closePointToRect 0x22fac(rec[0], rec[1], *(area+0x18), *(area+0x1c),
+  *(area+0x30), *(area+0x34))) pressTouchKeyEvent 0x22f88(-5);
+  getTouchEvent 0x22e24 / getPopupArea 0x277bc. NO portado (decision
+  vigente popup.h:56: motor touch pendiente) — fila actualizada con
+  nota. Golden: popup_test.py + capstone 0x4b3ba — 46 checks VERDE.
+  make all 0 warnings. c05 §54. Tiempo real: ~10 min (medido).

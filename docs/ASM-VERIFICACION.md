@@ -483,7 +483,7 @@ Leyenda de verificación:
 | 0x27ab0 | 0x37ab0 | `drawQuestionPopup` | popupdraw.c, popupdraw.h, shop.c … | 1:1+golden | popupdraw_test.py |
 | 0x24658 | 0x34658 | `eventGateCheck` | event.c, event.h, main.c … | 1:1+golden | gate_test.py |
 | 0x4b440 | 0x5b440 | `eventPopupKey` | popup.c, popup.h | 1:1+golden | popup_golden.c, popup_test.py |
-| 0x4b3ba | 0x5b3ba | `eventPopupTouch` | popup.h | 1:1 | - |
+| 0x4b3ba | 0x5b3ba | `eventPopupTouch` | popup.h | 1:1 (re-trazado u330, c05 §54; NO portado, popup.h:56) | popup_test.py |
 | 0x471d8 | 0x571d8 | `freeCutSceneImage` | cutscene.c, cutscene.h | 1:1+golden | csi_test.py |
 | 0x2778c | 0x3778c | `getDrawEventTime` | eventtime.c, eventtime.h | 1:1+golden | eventtime_golden.c, eventtime_test.py |
 | 0x2779c | 0x3779c | `getEventPlayTime` | eventtime.c, eventtime.h, shop.c | 1:1+golden | eventtime_golden.c, eventtime_test.py |

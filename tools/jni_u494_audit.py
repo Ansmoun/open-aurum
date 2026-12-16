@@ -15,9 +15,11 @@ Verifica sobre extracted/lib/armeabi/libGameNDKLIB.so:
   localización residen en el motor externo.
 - 8 imports de red (NET_TCPConnect1, connect, socket, close, select,
   getsockopt, fcntl, connect_nonblocking mangled).
-- 3 entradas Java_* aparecen también como indefinidas (ndkOpenGLDraw,
-  ndkResultPurchaseStr, ndkSurfaceChanged): duplicados de .dynsym, las
-  14 definidas de u491 no cambian."""
+- CORRECCIÓN u497: el parse original "<6I" leía 24 bytes por entrada de
+  16 (Elf32_Sym = <IIIBBH) y clasificaba mal. Versión correcta:
+  2422 definidas + 82 indefinidas, 39 gl*, 3 AndroidBitmap, 9 red,
+  __android_log_print; CERO Java_* indefinidas y CERO imports del
+  "motor": GL_*/GRP_*/decodeDataWithKey están DEFINIDAS en este .so."""
 import struct
 import sys
 
@@ -65,7 +67,7 @@ n = dsym["size"] // 16
 undef = set()
 defined = 0
 for i in range(n):
-    name, _, _, _, _, shndx = struct.unpack_from("<6I", data,
+    name, _, _, _, _, shndx = struct.unpack_from("<IIIBBH", data,
                                                  dsym["off"] + i * 16)
     s = sname(name)
     if shndx == 0 and s:
@@ -74,25 +76,19 @@ for i in range(n):
         defined += 1
 
 check("dynsym: 2505 entradas", n, 2505)
-check("definidas: 2423", defined, 2423)
-check("indefinidas únicas: 81", len(undef), 81)
-check("imports GL*: 29", len([s for s in undef if s.startswith("gl")]), 29)
-engine = {"GL_CreateDataMultiTextTexture", "GL_DrawTexture",
-          "GL_DrawTextureEX", "GL_GetRotate", "GL_GetTextureHeight",
-          "GL_MakeTexture", "GRP_DrawSubImage", "JNI_CreateANSITextImage",
-          "JNI_GetResourceData"}
-check("imports del motor: 9 presentes", sorted(engine - undef), [])
-soporte = {"decodeDataWithKey", "encodeDataWithKey", "getLocalizedString",
-           "setLocaleType"}
-check("imports soporte de datos: 4 presentes", sorted(soporte - undef), [])
-red = {"NET_TCPConnect1", "connect", "socket", "close", "select",
-       "getsockopt", "fcntl", "_Z12connect_nonbiPK8sockaddrii"}
-check("imports de red: 8 presentes", sorted(red - undef), [])
-check("3 Java_* duplicadas como indefinidas",
-      sorted(s for s in undef if s.startswith("Java_")),
-      sorted(["Java_com_oddyarts_AurumBladeEXNative_Natives_ndkOpenGLDraw",
-              "Java_com_oddyarts_AurumBladeEXNative_Natives_ndkResultPurchaseStr",
-              "Java_com_oddyarts_AurumBladeEXNative_Natives_ndkSurfaceChanged"]))
+check("definidas: 2422", defined, 2422)
+check("indefinidas únicas: 82", len(undef), 82)
+check("imports gl*: 39", len([s for s in undef if s.startswith("gl")]), 39)
+check("AndroidBitmap: 3 imports",
+      sorted(s for s in undef if s.startswith("AndroidBitmap")),
+      ["AndroidBitmap_getInfo", "AndroidBitmap_lockPixels",
+       "AndroidBitmap_unlockPixels"])
+check("__android_log_print importado", "__android_log_print" in undef, True)
+red = {"socket", "connect", "close", "select", "getsockopt", "fcntl",
+       "send", "recv", "inet_addr"}
+check("imports de red: 9 presentes", sorted(red - undef), [])
+check("cero Java_* indefinidas (corrección u497)",
+      [s for s in undef if s.startswith("Java_")], [])
 
 if fails:
     for f in fails:

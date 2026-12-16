@@ -1826,3 +1826,11 @@ Enigmas abiertos (para la próxima sesión):
 - **4 imports de soporte**: decodeDataWithKey, encodeDataWithKey, getLocalizedString, setLocaleType — el cifrado de datos y la localización residen en el motor externo (explica por qué getLocalizedStr del wrapper es puente, §48).
 - **8 imports de red**: NET_TCPConnect1, connect, socket, close, select, getsockopt, fcntl, connect_nonblocking (mangled).
 - 3 entradas Java_* aparecen también como indefinidas (ndkOpenGLDraw, ndkResultPurchaseStr, ndkSurfaceChanged): duplicados de .dynsym; las 14 definidas de §53 no cambian.
+
+## 55-bis. CORRECCIÓN de §55: parse correcto de .dynsym (u497)
+
+- ERROR de u494: el parse `"<6I"` leía 24 bytes por entrada de 16 (Elf32_Sym = `<IIIBBH`: name, value, size, info, other, shndx de 2 bytes) y clasificaba mal definidos/indefinidos.
+- **Cifras correctas**: 2505 entradas = **2422 definidas + 82 indefinidas**.
+- **CERO Java_* indefinidas**: las 14 entradas (§53) son todas definidas (shndx=7, .text). Los "3 duplicados" de u494 eran artefacto del desalineo.
+- **CERO imports del "motor"**: GL_*/GRP_*/JNI_GetResourceData/decodeDataWithKey/encodeDataWithKey/getLocalizedString/setLocaleType están **DEFINIDAS en este .so** — la lógica de render, recursos, cifrado y localización SÍ está aquí. La tesis del "motor externo" de §55 queda RETRACTADA.
+- Imports reales (82): **39 gl*** (OpenGL ES 1.x + OES), **3 AndroidBitmap** (getInfo/lockPixels/unlockPixels), **9 red** (socket, connect, close, select, getsockopt, fcntl, send, recv, inet_addr), `__android_log_print`, y libc/unwind (malloc, free, memcpy, memset, strcpy, strcmp, strcat, strlen, strncpy, strtok, sprintf, printf, atoi, abort, exit, time, localtime, gettimeofday, lrand48, srand48, raise, __cxa_*, __stack_chk_*, __gnu_unwind*, __aeabi_* etc.).

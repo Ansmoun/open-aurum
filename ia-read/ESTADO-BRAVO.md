@@ -2004,3 +2004,23 @@ lecturas PT_LOAD):
 - PENDIENTE nuevo (cola): identificar sub_5b804 (condición del modo 10) y
   la condición 0xe de la rama modo 5 — mapear cada efecto de estado a su
   tinte exacto.
+
+## u-BM5.52 (reloj ~248min) — sub_5b804 identificado: predicado de TIPO de unidad (u[2] s16) del tinte azul modo 10; cadena drawUnit→drawNormalSizeUnit confirmada con bl
+- sub_5b804 (0x5b804-0x5b844, 17 insn, leaf): t = (s16)u[2] (ldrsh
+  [r0,#2] = tipo de unidad); retorna 1 si t ∈ {0x53-0x56, 0x58-0x68,
+  0x104-0x10C, 0x10E-0x10F, 0x113-0x119}, 0 en otro caso. Es la condición
+  del modo 10 en drawUnit: esos tipos de monstruo se dibujan con tinte
+  azul (u[0xc9]=10, u[0xcc]=0x000000ff). Nombrado como
+  unit_type_has_blue_tint (semántica de juego = hipótesis; los rangos son
+  evidencia directa).
+- Cadena de llamada verificada: drawUnit @0x5c83c → bl 0x44d50
+  (drawNormalSizeUnit) @0x5c9d6 (dentro del loop de slots, 10 stack args)
+  → drawUnitImg (14 call sites) → GRP_SetColor/draw EX → 0x6dd00 →
+  0x6d288. Círculo completo cerrado a nivel binario.
+- Condición del modo 5 (tinte celeste 0x87d2ee): comparación con 0xe
+  @0x5c9ec sobre un byte de estado leído de tabla (@0x5c992 ldrb
+  [r3,#1] + sxt + indexación ×5) — id de estado/efecto 14 → modo 5.
+  Nombre semántico PENDIENTE (requiere trazado de la tabla).
+- Nota de método: los stores a u[0xc9] usan `adds rX,#0xc9` + strb
+  registro (patrón C9 3Rd); el scan de strb imm12 (80 F8 .. C9) da 0
+  hits — doble verificación del patrón.

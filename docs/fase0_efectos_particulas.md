@@ -4808,6 +4808,25 @@ idioma ancla 0x79eb4 + offset negativo; el censo antiguo de §8 ya lo
 anticipaba). El censo de este §36.45 resuelve el idioma completo; los 4
 storers y los lectores listados están verificados insn a insn.
 
+### 36.45.1 CORRECCIÓN [C04] (2026-12-16, BRAVO, u-BM5.28/§36.36.5) — GL_SetCurrentBuffer NO es el único escritor
+
+El censo exhaustivo de §36.36.5 (161/161 words de pool 0xfffff35c/
+0xfffff360, método backward-k + base GOT cualquiera) encontró un 2º
+escritor que este §36.45 omitió: **initScreenSize 0x1b1f5** (252 B,
+dynsym, VIVO — único caller nativeStart 0x1c81c vía `bl` @0x1c876,
+verificado):
+- `str r2,[r3]` @0x1b2b8 → **0x1EC188 (CX) = width>>1** (asrs #1
+  @0x1b2b6 sobre *(slot 0x791F8) = arg0, escrito @0x1b20e);
+- `str r2,[r3]` @0x1b2c4 → **0x1EC184 (CY) = height>>1** (asrs #1
+  @0x1b2c2 sobre *(slot 0x791FC) = arg1, escrito @0x1b21c);
+- además escribe 0x1EC1A0 @0x1b206 y 0x1EC190 @0x1b20e (arg0 por deref
+  de slots 0x791F4/0x791F8).
+Los "exactamente 4 sitios" de este §36.45 son sólo los de
+GL_SetCurrentBuffer: el claim de unicidad queda RETIRADO. Sin impacto
+en el port (mismo invariante w/2, h/2) pero sí para cualquier razonado
+de "quién inicializa el centro de pantalla": la init JNI
+(nativeStart→initScreenSize) también lo fija antes del primer buffer.
+
 ## 36.46 U-F0.88 [C04] (2026-12-15, B-F1, rev. 78) — CONSUMIDORES de las tablas de oleada + sistema de imágenes de efectos (cadenas de punteros completas)
 
 Método: censo mecánico de accesos indexados `[base, off]` sobre .text

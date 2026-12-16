@@ -1375,3 +1375,9 @@ lecturas PT_LOAD):
   en updateAllParticleObject casos 7/9 son el rango de spawn ±halfScreen/2
   respecto a cámara (rec[0x14] = cameraY + halfH/2 @0x684b4).
 - 85 funciones lectoras (UI/cámara/partículas); sin escritores ocultos.
+- Frontera u-BM5.28b: CORRECCIÓN a §36.45 añadida (§36.45.1) — su claim
+  "GL_SetCurrentBuffer único escritor" queda retirado: initScreenSize
+  (vivo, bl desde nativeStart @0x1c876, verificado con dis2) también
+  escribe CX/CY (0x1EC188/0x1EC184) @0x1b2b8/0x1b2c4 + 0x1EC1A0/0x1EC190.
+  Nota de método: mi censo BL propio falló en hallar ese caller por
+  comparar contra 0x1b1f5 (bit Thumb) en vez del target par 0x1b1f4.

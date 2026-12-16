@@ -1196,3 +1196,37 @@ EOF
     r2,#1 @0x23268. ✓
 - Tests: tests/touchevent_test.py 10/10 OK (golden sin cambios).
 - Siguiente: uibox (u79-u81).
+
+## Rev. 115 (2026-12-16, B-F2) — B-F2.5: Fase 2 [C05] re-trazado uibox (u79-u81) — CONFORME
+
+- B-F2.5 (BRAVO): re-trazado insn-a-insn de las 3 PORTADAS de uibox
+  contra ELF (ASM fresco capstone skipdata). **SIN cambios de código:
+  port CONFORME en las 3.**
+  - u79 drawGameUIBaseDialogueBox 0x6131c..0x6166a: 4 esquinas bl
+    0x69618 (aligns 0/2/6/8, src p6[0]/p6[1] y p6[0]+p6[2]-p6[4] /
+    p6[1]+p6[3]-p6[5], f = ldrb p6+0x20) con GRP_SetAlpha bl 0x69230
+    (p6[9]) antes de CADA draw @0x6133e/0x61364/0x61396/0x613c6; fill
+    condicional f==0 (@0x61406-0a): SetColor(p6[10]) bl 0x69228 +
+    FillBox bl 0x69370 (x+p6[4], y+p6[5], iw=w-2*p6[4], ih=h-2*p6[5]);
+    NOTA: los args 5º/6º del FillBox binario son (f, f) (str r7 x2
+    @0x61424/26) pero el fill solo corre con f==0 -> equivalente al
+    (0,0) del port; speaker p8>0 ([sp+0x64] ble @0x6142e-32):
+    SetColor(0x2d2e59, word cruda @0x6166c verificada PT_LOAD) +
+    FillBox(p7, y+h-p6[5], 0x17, 0x14); 4 loops de bordes: q1=iw/p6[6]
+    blx __divsi3 0x6e9b8 @0x61454, resto blx idivmod 0x6ea94 @0x614a6,
+    tiles 1px top w=1 @0x614e6/bottom @0x6152e, q2=ih/p6[7] @0x6153a
+    (izq+der en la MISMA iteración @0x6157a/0x615c2), resto 1px alto
+    (izq @0x6160e + der @0x6165e, src der p6[1]+p6[5] @0x6164a-50 —
+    port igual). Todo 1:1 con port/src/uibox.c.
+  - u80 drawGameUIMapBox 0x61a98..0x61ae2: SetColor(0x2b2b2b, word
+    @0x61ae4) bl 0x69228 + setAlpha([sp+0x20]) + FillBox(x,y,w,h,0,2)
+    bl 0x69370; SetColor(0xc6c6c6, word @0x61ae8) + setAlpha +
+    GRP_DrawBox bl 0x69468 (x+1, y+1, w-2, h-2, 0, 1). Colores del pool
+    verificados crudos = UIBOX_MAPBOX_BORDER/FRAME del port. ✓
+  - u81 drawMapBox 0x392ec..0x39316: SetColor(0xffffe3, word @0x39318) +
+    FillBox(x+0xb, y+0xb, w-0x16, h-0x16, 0, 0). = UIBOX_MAPBOX_FILL. ✓
+- Tests: tests/uibox_test.py 8/8 OK (golden sin cambios).
+- CIERRE DE COLA FASE 2 [C05]: questbookui (2 corr), questionpopup,
+  sceneinput, touchevent, uibox — carriles B-F1 restantes y 8 módulos
+  del cableado [B01] re-verificados; efectos/compra/screenfx/effectstate
+  ya contaban por [C02]. B-F2 completa.

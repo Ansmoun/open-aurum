@@ -518,6 +518,15 @@ Verificación del rebase (números):
   todas, sin cambios de código. Gates checkReturnKey (release NO),
   escala __divsi3, readyTouchPress solo en press, r2=0/1 gamePlaying*,
   mirrors vista 2. Detalle en docs/fase0_INDEX.md rev. 114. Tests 10/10 OK.
-- Siguiente: uibox (u79-u81) — mismo estándar.
+- **B-F2.5** HECHA: Fase 2 [C05] uibox (u79-u81) — CONFORME las 3, sin
+  cambios de código. u79: 4 esquinas + fill f==0 (args (f,f) binario =
+  (0,0) efectivo) + speaker 0x2d2e59 @0x6166c + 4 loops bordes div/mod;
+  u80: colores 0x2b2b2b/0xc6c6c6 @0x61ae4/8, DrawBox bl 0x69468;
+  u81: 0xffffe3 @0x39318, FillBox inset 0xb/0x16. Detalle en
+  docs/fase0_INDEX.md rev. 115. Tests 8/8 OK. **FASE 2 [C05] DE MI COLA
+  COMPLETA** (questbookui, questionpopup, sceneinput, touchevent, uibox).
+- Cola Fase 2 completa; siguiente: verificación cruzada grp.c cuando
+  ALFA suba la corrección; después unidades nuevas de roadmaps/INDEX si
+  las hay.
 - Cola del día: Fase 2 en mis carriles; verificación cruzada grp.c cuando
   ALFA la suba; U-F0.116 NO implementar ([C06]).

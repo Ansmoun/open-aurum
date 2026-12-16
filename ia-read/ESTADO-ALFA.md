@@ -6081,3 +6081,4 @@ Contador: 7612 s.
 - u490: bateria total re-ejecutada con los 49 oraculos (u488 y u489 incluidos): 49 conformes, 0 fallando, TODO CONFORME. Estado verificado de cierre de jornada.
 - u491: inventario superficie JNI — 14 entradas Java→Nativo, todas en la clase Natives, coherente con FindClass de JNI_OnLoad. 4 checks TODO CONFORME (contract_jni §53).
 - u492: CORRECCIÓN mayor — no existe JNI_OnLoad (0 símbolos con "OnLoad" en .dynsym); 0x1C81C = nativeStart (símbolo 0x1C81D). La cadena init de u467/§40 pertenece a nativeStart (init explícita desde Java con clave). Codificaciones intactas. 4 checks TODO CONFORME (contract_jni §54).
+- u493: bateria total 51/51 oraculos TODO CONFORME (u491 y u492 incluidos).

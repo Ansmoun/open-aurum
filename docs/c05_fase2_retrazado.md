@@ -5234,3 +5234,111 @@ nuevos: {4, 6, 7, 8, 12, 23} + tabla {8..12}.
 - 23 → alta de unidad (§96 locale 23: loadDialogHeadImg + addNewUnit(0,0)):
   newGameTouch/Key con slot (s16)==0, openPaint+0xE4.
 - 9..11 (tabla, botones 1..3 del menú) → rama §96 locales 8..11.
+
+## §100 u421 — casos 2/5/11/12 de setGameStatusGamePlaying 0x4a8c5 insn a insn — PENDIENTE de §94.2 cerrado + 2 CORRECCIONES de regla case_uqi
+
+### §100.0 — la regla del helper, medida en el propio binario (corrige §94.1 y §94.2)
+
+`__gnu_thumb1_case_uqi 0x6E991` (20 B, 0x6E990..0x6E9A0) desensamblado
+completo: `push {r1}; mov r1,lr; lsrs r1,#1; lsls r1,#1` (lr alineado),
+`ldrb r1,[r1,r0]` (byte de la tabla EN lr&~1 + idx), `lsls r1,#1`,
+`add lr,r1`, `pop {r1}; bx lr`. **target = lr + 2·tabla[idx], con lr =
+retorno del bl = inicio de la tabla** (no fin_tabla+byte). La regla ya
+estaba enunciada y bien aplicada en §u165 (línea "Jumptable uqi @0x5bd80
+resuelto con el helper... target = (lr&~1) + 2*tabla") y en stripItemInven
+(paintGame2 §u-jt, u283, strip: verificados HOY, todos correctos). §94.1 y
+§94.2 usaron "fin_tabla + byte" → mapeos desplazados. Correcciones abajo
+(estilo u-BM5.58: corrección honesta).
+
+### §100.1 — setGameStatusGamePlaying 0x4a8c5: tabla correcta + casos insn a insn
+
+Prólogo (0x4A8C4..0x4A8F4): r4 = 0x79EB4 (lit 0x2F5E4 @0x4A9E4 + `add
+r4,pc` @0x4A8CC, pc=0x4A8D0); **r5 = arg**; r6 = *(u32*)(*(GOT 0x79A0C →
+**0x10FDC8**)); **r1 = *(GOT 0x79374 → 0x110F01)** (byte de estado 1) con
+r0 = *(u8*)0x110F01; **r2 = *(GOT 0x79378 → 0x110F00)** (byte de estado 2)
+con r3 = *(u8*)0x110F00; si (s8)r0 ∉ {0,2} → r3 = r0 (prev). Rango: `cmp
+r5,#0xC; bhi 0x4A906`. Dispatch: bl case_uqi @0x4A8F4 → lr = tabla
+@0x4A8F8 = `1d 09 70 07 07 40 07 07 07 07 3a 4a 62` (13 bytes, leídos del
+.so). Targets correctos (0x4A8F8 + 2·b):
+
+| case | target | bloque |
+|---|---|---|
+| 0 | 0x4A932 | estado 0 (abajo) |
+| 1 | 0x4A90A | estado 1 (abajo) |
+| 2 | 0x4A9D8 | estado 2 + loadDialogBuffer |
+| 3,4,6,7,8,9 | 0x4A906 | común "solo registra" |
+| 5 | 0x4A978 | estado 5 + play(12,0) |
+| 10 | 0x4A96C | estado 10 (con re-dispatch si *(u32*)0x10FDC8==3) |
+| 11 | 0x4A98C | estado 11 + 2 createImage + play(9,1) |
+| 12 | 0x4A9BC | estado 12 (apaga bytes de menú) |
+| >12 (bhi) | 0x4A906 | mismo común que 3,4,6..9 |
+
+- **Común @0x4A906** (cases 3,4,6..9 y >12): `strb r5,[r1]` →
+  *(u8*)0x110F01 = arg @0x4A906; `b 0x4A974`: `strb r3,[r2]` →
+  *(u8*)0x110F00 = r3 @0x4A974; pop @0x4A9E2. SOLO registra el estado.
+- **Case 1 @0x4A90A**: *(u8*)0x110F00 = r3 @0x4A90A; *(u8*)0x110F01 = 1
+  @0x4A910; *(u8*)0x110F05 = 8 @0x4A916 (slot 0x79368); *(u8*)0x10674A = 0
+  @0x4A91E (slot 0x793E0); *(u32*)0x11C41C = 1 @0x4A924 (slot 0x79A10);
+  *(u8*)0x11C3FA = 0 @0x4A92A (slot 0x79698); `bl GL_SetFontType 0x6C279`
+  con r0=1 @0x4A92C; end. (El flujo de §94.2 case 1 era correcto; globals
+  ahora resueltas.)
+- **Case 0 @0x4A932**: *(u8*)0x110F00 = r3 @0x4A932; *(u8*)0x110F01 = 0
+  @0x4A938; *(u8*)0x10674B = 8 @0x4A93E (slot 0x793DC); *(u8*)0x10674C = 0
+  @0x4A944 (slot 0x793D8 — LA fase de carga de §98.3, reset); `bl
+  BGM_StopMusic 0x6C125` @0x4A946 + `bl stop 0x58B49` @0x4A94A (audio
+  fuera); *(u32*)0x11C3FC = -1 @0x4A958 (slot 0x79A14, rsbs);
+  *(u8*)0x1066E8 = `bl getRandom 0x6BAF5(0x42)` @0x4A95A-62 (slot 0x79404);
+  `bl setGameReadyStatus 0x479E1(2)` @0x4A966; end.
+- **Case 10 @0x4A96C**: `movs r0,#0xA`; `cmp r6,#3; beq 0x4A8E0` → si
+  *(u32*)0x10FDC8 == 3: re-dispatch con r5=1 (@0x4A8E0 movs r5,#1 → cae al
+  chequeo (s8)r0 ∉{0,2} con r0=10 → r3=10 → case 1 con estado 1). Si no:
+  *(u8*)0x110F01 = 10 @0x4A972; *(u8*)0x110F00 = r3 @0x4A974; end.
+- **Case 5 @0x4A978**: *(u8*)0x110F00 = r3 @0x4A978; *(u8*)0x110F01 = 5
+  @0x4A97E; *(u32*)0x110A34 = 0x1E @0x4A986 (slot 0x79394); `bl play
+  0x58A21(0xC, 0)` @0x4A9B6 (vía b 0x4A98A→0x4A9B6 con r1=0); end.
+- **Case 11 @0x4A98C**: *(u8*)0x110F00 = r3 @0x4A98C; *(u8*)0x110F01 = 11
+  @0x4A992; *(u32*)0x10EDE4 = 0 @0x4A99A (slot 0x79A18); `bl createImage
+  0x60281(ptr *(GOT 0x7965C → 0x11C5CC), str @0x76FCC)` @0x4A9A4 (lit
+  0x2C62A @0x4AA1C + pc@0x4A9A2) y `bl createImage(ptr+4, str @0x76FE1)`
+  @0x4A9AE (lit 0x2C631 @0x4AA24 + pc@0x4A9B0; r4 re-usado como ptr); `bl
+  play 0x58A21(9, 1)` @0x4A9B6; end.
+- **Case 12 @0x4A9BC**: *(u8*)0x110F00 = r3 @0x4A9BC; *(u8*)0x110F01 = 12
+  @0x4A9C2; *(u8*)0x10EDF1 = 0 @0x4A9C8 (slot 0x7925C — el mismo byte que
+  §96 locale 6/7 tocan); *(u8*)0x10EDF2 = 0 @0x4A9CE (slot 0x79A1C);
+  *(u32*)0x10EDE4 = 0 @0x4A9D4 (slot 0x79A18); end.
+- **Case 2 @0x4A9D8**: *(u8*)0x110F01 = 2 @0x4A9DA; *(u8*)0x110F00 = r3
+  @0x4A9DC; `bl loadDialogBuffer 0x4A77D` @0x4A9DE; end.
+
+### §100.2 — CORRECCIÓN §94.1: numeración de casos de setLoadType 0x22885
+
+Con la regla correcta (tabla @0x228A0 = `02 06 1a 36`, lr = 0x228A0):
+case 0 → **0x228A4**, case 1 → **0x228AC**, case 2 → **0x228D4**, case 3
+→ **0x2290C** (bhi >3 → 0x22914 ✓). §94.1 llamó "casos 0/1" a lo que son
+**cases 1 y 2**, y "caso 2" al **case 3**; el case 0 real quedó sin
+describir. Contenido insn a insn (globals resueltas):
+
+- **Case 0 @0x228A4** (NUEVO): *(u8*)0x10674B = 8 @0x22912 (slot 0x793DC,
+  vía b 0x228AA→0x22912) + `bl setGamePlayStatus 0x22851(3)` @0x22916; pop.
+- **Case 1 @0x228AC** (era "caso 0" en §94.1): *(u8*)0x10674A = 1
+  @0x228B2 (slot 0x793E0); bl freeOpenImgs 0x60399; bl initGamePlaying
+  0x536C9; setGamePlayStatus(2); setGameStatusGamePlaying(0) 0x4A8C5;
+  *(u8*)0x10674B = 7 @0x228D0; setGameReadyStatus(0) @0x22900 (vía b
+  0x228D2→0x22900); *(u8*)0x106738 = 1 @0x22908 (slot 0x793E4); pop.
+- **Case 2 @0x228D4** (era "caso 1"): igual al case 1 pero AÑADE
+  clearFieldAllUnit 0x47A55 + clearAllUiEffects 0x4B4B5 + freeObject
+  0x47331 tras initGamePlaying, y setGameReadyStatus(**1**) @0x22900
+  (r5=1 preservado). Coincide con la "rama 2" de §94.1.
+- **Case 3 @0x2290C** (era "caso 2"): *(u8*)0x10674B = 6 @0x22912 (slot
+  0x793DC) + setGamePlayStatus(3); pop.
+- Lectura corregida: el byte **0x10674B** es un sub-modo {6,7,8} escrito
+  por setLoadType (cases 3/1/0) y por setGameStatusGamePlaying case 0
+  (=8); el case 0 de setLoadType NO pasa por initGamePlaying.
+
+### §100.3 — verificación (oráculo del censo)
+
+Script `tools/c05_u421_audit.py`: bytes crudos de las 2 tablas
+(0x4A8F8/0x228A0), helper 0x6E990 (10 halfwords), targets computados y 14
+insn clave byte a byte → **TODO CONFORME**; además re-verifica que las 6
+otras tablas case_uqi/uhi citadas en el doc (strip 0x5f8fe/0x5f9da, boss
+0x5bd80, paintGame2 0x22ede, u283 0x60888, §96 0x29ED6 case_uhi) producen
+los targets que el doc ya registra (regla bien aplicada allí).

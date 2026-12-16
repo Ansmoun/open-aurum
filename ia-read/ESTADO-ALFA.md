@@ -5013,3 +5013,13 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   [1..23] del despacho §96) tras bl setGamePlayStatus(1) — no-op parcial;
   ids de tabla 48..50 idem. Scripts: tools/c05_u420_r0_sites.py +
   tools/c05_u420_tablas_auditoria.py. c05 §99.
+- u421 (contador real 10): c05 §100 — casos de setGameStatusGamePlaying
+  0x4A8C5 insn a insn con globals resueltas + 2 CORRECCIONES de regla
+  case_uqi (target = lr + 2*tabla, medida en el helper 0x6E990): §94.2
+  mapeaba con fin_tabla+byte (desplazado; tabla real 0x4A8F8 → casos
+  0→0x4A932, 2→0x4A9D8, 5→0x4A978, 10→0x4A96C, 11→0x4A98C, 12→0x4A9BC) y
+  §94.1 numeró mal los casos de setLoadType (case 0 @0x228A4 sin
+  describir: *(u8*)0x10674B=8 + setGamePlayStatus(3)). Las otras 5 tablas
+  case_uqi/uhi del doc re-verificadas: correctas. Oráculo:
+  tools/c05_u421_audit.py TODO CONFORME (helper + 2 tablas + 22 insn +
+  targets).

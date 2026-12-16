@@ -853,7 +853,7 @@ DrawImageEX 0x69736(img, scrx, scry, 0, flip, flag). Bug propio
 detectado por el golden y corregido: índice de image_table = is[+0], no
 as[+0]. Golden espejo independiente tests/effectobj_test.py 10 casos
 10/10 OK (default_draw, dir_odd, specials, img_zero, selector,
-scale_quirk, alpha_math, frame_neg, camera, two_draws). Suite 162/162,
+scale_quirk, alpha_math, frame_neg, camera, two_draws). Suite 153/153,
 make all 0 warnings. effectobj.c FUERA del Makefile (wiring = COORD).
 U-F0.116 NO implementado (pendiente COORD [C06]). Siguiente: port 1:1
 de los 6 draws especiales (B-M5.6, §1.5-§1.11) o wrappers de frame

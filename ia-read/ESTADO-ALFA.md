@@ -4980,3 +4980,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u413 (contador real 193): locale exacto en los 8 sites de red de §98
   (7, 21/22, 19, 16 x4, 20) — mapa §96 cerrado por ambos extremos.
   c05 §98.1.
+- u414 (contador real 194): getLoadType 0x22841 (16 B) = *(u32*)(*(GOT
+  0x793CC→0x106750)); bypass de §98.1 resuelto: son play(27/28,0), no
+  menú — censo §98 exacto. c05 §98.2.

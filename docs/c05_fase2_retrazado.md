@@ -5026,3 +5026,22 @@ alta de unidad) con salto que BYPASSA el bl — camino alternativo que usa
 otro site de llamada no censado aquí (PENDIENTE fino menor). Ninguna
 función de red usa los locales 1/4 (logo) ni 6 (popup): el mapa §96 queda
 cerrado por los dos extremos (despacho y callers).
+
+### §98.2 — u414: getLoadType 0x22841 (16 B) trazado + PENDIENTE de §98.1 resuelto (los bypass son play(), no menú)
+
+- getLoadType 0x22841 (16 B) insn a insn: `ldr r3, lit 0x56B86
+  @0x2284C` + `add r3, pc @0x22842` (pc=0x22846) → GOT 0x793CC; `ldr r3,
+  [r3]` → *(GOT 0x793CC→0x106750) (puntero .bss al loadType u32); `ldr
+  r0, [r3]` → devuelve **loadType** (par con setLoadType §94.1, que
+  escribe el mismo puntero vía GOT 0x793D0→0x106758... ojo: setLoadType
+  usaba GOT 0x793D0; aquí el slot es 0x793CC→0x106750 — punteros
+  distintos apuntando a words vecinas de .bss; PENDIENTE fino: confirmar
+  cuál de las dos words es el loadType canónico — la usada por
+  getLoadType es 0x106750).
+- Bypass de §98.1 RESUELTO: en uploadSaveDataKey, el camino `movs
+  r0,#0x1B @0x1E9D8; b 0x1E9EA` aterriza en `movs r1,#0; bl play 0x58A20`
+  @0x1E9EC → **play(27, 0)** (efecto de sonido, id 27), NO otra llamada
+  al menú. Análogo en downloadSaveDataKey: b 0x1EC98 → `movs r1,#0; bl
+  play` @0x1EC9A con r0 = 0x1B (27) (y camino vecino movs r0,#0x1C @0x1EC96
+  → play(28,0)). No hay sites de setGameStatusGameMenu ocultos: el censo
+  §98 (11 bl) es EXACTO.

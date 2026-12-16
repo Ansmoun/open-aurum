@@ -1748,3 +1748,54 @@ lecturas PT_LOAD):
 - Carril M5 (unidades pendientes rev.7): spawnMyUnit + resetOurUnitStat
   CERRADOS. Quedan en mi cola: partículas restantes (createParticleObject
   ya 1:1 en particle.c), tintes modos 4/5/6, texenv EX 2/3.
+
+## u-BM5.45 (reloj ~215min) — drawUnitImg @0x60730 TRAZADO COMPLETO insn a insn; callees identificados por símbolo; port del tinte PENDIENTE (trazado de 0x6dd00 requerido)
+- Identidades dynsym verificadas (st_value&~1): 0x69228=GRP_SetColor
+  (size 8), 0x69230=GRP_SetAlpha (size 8), 0x69240=GRP_SetScale (size 44),
+  0x6bff2=MC_grpGetImageProperty (size 28). Los 4 draw (0x69618, 0x6964a,
+  0x69668, 0x69736) NO están en dynsym ni .symtab (stripped) = funciones
+  locales sin nombre.
+- Firma real: drawUnitImg(img r5, x r6, y r7, mode r4, COLOR/ESCALA en
+  [sp,#0x38] = 5º arg por STACK). Prologo: 2x MC_grpGetImageProperty(img,
+  r1=0→w en [sp,#0x18]; r1=1→h en [sp,#0x1c]) via bl 0x6bff2 (x2).
+- Switch mode-1 (bhi>9 → default 0x6082e); case_uqi bl @0x6075e, tabla
+  @0x60762 bytes `05 07 21 2c 35 4c 3e 44 17 55` → targets 0x60762+2*byte:
+  mode1→0x6076C, mode2→0x60770, mode3→0x607A4, mode4→0x607BA, mode5→
+  0x607CC, mode6→0x607FA, mode7→0x607DE, mode8→0x607EA, mode9→0x60790,
+  mode10→0x6080C.
+- Semántica por modo (verificada insn a insn):
+  - default (mode 0 y >10) @0x6082e: bl 0x69618(x, y, w, h, stack: img,
+    0,0,0,0) — draw normal sin estado.
+  - mode1 @0x6076c: GRP_SetScale(0xa) → bl 0x69736(img, x, y, 0, stack:
+    mode, mode).
+  - mode2 @0x60770: GRP_SetColor(0xffffff) + GRP_SetScale(0xa) → 0x69736
+    (img, x, y, 0, stack: 1, 0).
+  - mode3 @0x607a4: GRP_SetAlpha([sp,#0x38]) → bl 0x6964a(img, x, y, 0,
+    stack: mode).
+  - mode4 @0x607ba: GRP_SetColor([sp,#0x38]) → bl 0x69668(x, y, w, h,
+    stack: img, mode, mode, mode, 1, mode).
+  - mode5 @0x607cc: GRP_SetColor([sp,#0x38]) → 0x69668(x, y, w, h, stack:
+    img, mode, mode, mode, 4, mode).
+  - mode6 @0x607fa: GRP_SetColor([sp,#0x38]) → 0x69668(x, y, w, h, stack:
+    img, mode, mode, mode, 5, mode).
+  - mode7 @0x607de: SIN SetColor → 0x69668(x, y, w, h, stack: img, 0, 0,
+    0, 2, 0).
+  - mode8 @0x607ea: SIN SetColor → 0x69668(x, y, w, h, stack: img, 0, 0,
+    0, 3, 0).
+  - mode9 @0x60790: GRP_SetScale([sp,#0x38]) → 0x69736(img, x, y, 0,
+    stack: mode, mode) — confirma paperdoll.c:387-401 ya portado (5º arg
+    = escala del unit; modos 1/2 usan escala fija 10).
+  - mode10 @0x6080c: GRP_SetAlpha([sp,#0x38]) → 0x69668(x, y, w, h,
+    stack: img, mode, mode, mode, 7, mode).
+- 0x69668 trazada (0x69668-0x696b8): wrapper de draw EX — si flag==0:
+  SetScale(0)+SetAlpha(0xff)+bl 0x692a0(0) y return; si no: propaga 6 args
+  de stack a 0x6dd00 (draw real), SetScale(0)+SetAlpha(0xff) de reset, y
+  bl 0x692a0(0). El 5º arg style (1/4/5/2/3/7) y el efecto de píxel del
+  tinte (¿modulate RGB? ¿blend?) viven en 0x6dd00.
+- HIÓTESIS (no verificada, pendiente trazado de 0x6dd00): GRP_SetColor fija
+  un color de modulación global que 0x6dd00 aplica al blit; style = variante
+  de aplicación (1/4/5/7 modulate con distinto canal, 2/3 sin color). El
+  A/B visual (contract_jni §4) debe confirmarlo antes de portear.
+- PENDIENTE (cola M5): trazado de 0x6dd00 (y 0x69736/0x6964a) para portear
+  canvas_blit_tinted 1:1 en paperdoll.c/raster.c + golden espejo. NO se
+  porta sin esa evidencia (regla §5).

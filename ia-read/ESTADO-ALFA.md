@@ -4336,3 +4336,13 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   168, u325 en 169, u326 en 169. Tiempos por unidad reales: u322 ~7 min
   (desde cierre u321), u323 ~4 min, u324 ~9 min, u325 ~4 min, u326 ~2-4
   min. A partir de aqui: SOLO lecturas del contador, sin estimaciones.
+- u327 (contador real ~173): clearAllDialogEmoticon @0x4a68c (44 B) —
+  re-trazado: loop for (i = *currentDialogNum 0x110870; i < (s8)
+  *currentTotalLineNum 0x110868; i++) checkDialogHeadAndEmoticon(i).
+  CORRECCION en port: dhk_clear_emo (rayapp.c) solo re-aplicaba la
+  entry actual — ahora loop literal (entry_idx..count sobre el env;
+  mapeo entry_idx=0x110870, count=0x110868; entries_total es 0x1109BC,
+  OTRO global). Efectos de marcador siguen pendientes (u277). Golden
+  nuevo: dlgkey_golden.c S8 + dlgkey_test.py (asserts capstone del ASM
+  + modelo S8), 61 checks VERDE; make all 0 warnings. Fila 0x4a68c
+  actualizada. c05 §51. Tiempo real: ~8 min (medido por contador).

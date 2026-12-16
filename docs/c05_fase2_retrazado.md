@@ -1670,3 +1670,22 @@ loadMyHead 0x58fc8 (u[0x7] / 0x43778), loadMyBody 0x59020 ((s16)u[+8] >= 0
 loadMyBoots 0x5922c (u[0xf] / 0x44658), loadMyEtclayer 0x59280 (u[0x10]
 / 0x44874). NULL justificado se mantiene (save del paperdoll propio del
 port, §3.1 u147). 11 filas añadidas a ASM-VERIFICACION.
+
+## §51 u327 — clearAllDialogEmoticon 0x4a68c: corrección 1:1 + golden
+
+Re-trazado 0x4a68c..0x4a6ae (44 B, dynsym 0x4a68d): r5 =
+*currentDialogNum 0x110870 (GOT 0x793ac); loop `while (r5 < (s8)
+*currentTotalLineNum 0x110868 (GOT 0x793a8))) { checkDialogHeadAndEmoticon
+0x4a100(r5); r5++; }` (bl @0x4a6a0, cmp/blt @0x4a6a8-0x4a6ac).
+
+DIVERGENCIA corregida en el port: `dhk_clear_emo` (rayapp.c) solo
+re-aplicaba la entry actual; ahora replica el loop literal sobre los
+campos del env (entry_idx → count). Los efectos de marcador dentro del
+check siguen pendientes (u277, §48). El caller dialog_key_pressed
+@0x5abac (llave 0x23, ya portado) no cambia.
+
+Golden: dlgkey_golden.c S8 nuevo (dos casos: entry=1/count=3 y
+entry=-1/count=2 — el -1 es el estado tras clearDialogVariable y el
+binario lo itera igual) + dlgkey_test.py: aserciones capstone del ASM
+(único bl a 0x4a100, literales GOT 0x2ed16/0x2ed0e, ldrsb+blt del
+bucle) + modelo S8. 61 checks VERDE. make all 0 warnings.

@@ -166,5 +166,23 @@ int main(void)
     printf("S7 total=%d head=%d calls=%d\n", env.entries_total,
            env.head_flag, n_calls);
 
+    /* S8: clearAllDialogEmoticon @0x4a68c (re-trazado u327): for (i =
+     * *currentDialogNum 0x110870; i < (s8)*currentTotalLineNum 0x110868;
+     * i++) checkDialogHeadAndEmoticon(i). En el env del port: entry_idx
+     * -> count, con el hook de check por entry. */
+    reset_hooks();
+    dialog_env_init(&env);
+    env.ud = NULL;
+    env.check_head_emoticon = rec_check_head;
+    env.entry_idx = 1; env.count = 3;
+    for (int i = env.entry_idx; i < env.count; i++)
+        rec_check_head(env.ud, i);
+    printf("S8 mid entry=%d count=%d\n", env.entry_idx, env.count);
+    reset_hooks();
+    env.entry_idx = -1; env.count = 2;
+    for (int i = env.entry_idx; i < env.count; i++)
+        rec_check_head(env.ud, i);
+    printf("S8 neg entry=%d count=%d\n", env.entry_idx, env.count);
+
     return 0;
 }

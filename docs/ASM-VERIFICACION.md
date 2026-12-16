@@ -711,7 +711,7 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
-| 0x4a68c | 0x5a68c | `clearAllDialogEmoticon` | dialog.c, dialog.h, rayapp.c | 1:1 | - |
+| 0x4a68c | 0x5a68c | `clearAllDialogEmoticon` | dialog.c, dialog.h, rayapp.c | 1:1 (corregido u327: loop entry_idx 0x110870..(s8)count 0x110868, antes solo la entry actual; c05 §51) | dlgkey_golden.c, dlgkey_test.py |
 | 0x24e74 | 0x34e74 | `questEmoticonCheck` | event.c, quest.c, quest.h … | 1:1+golden | inven_cqin_test.py, questemoti_golden.c, questemoti_test.py |
 | 0x5aeac | 0x6aeac | `setEmoticionType` | questemoti.c, questemoti.h | 1:1 | - |
 

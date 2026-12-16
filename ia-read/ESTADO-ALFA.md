@@ -4577,3 +4577,13 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   en tests/ y port/ — solo particle_test.py:193 (ya en A-V9); elfread
   y el resto de tests resuelven vaddr vía PT_LOAD correctamente.
   Evidencia en fase0 §36.98.
+- A-V11 (contador real 68): cross-check de B-M4.2 (§9 de
+  fase0_updategameplaying_jt.md) — flujo y nombres mayormente
+  conformes y 12/12 slots GOT exactos, PERO DIVERGENCIA: ≥8
+  direcciones de llamada citadas no existen en el binario ni en
+  ASM-VERIFICACION (p.ej. "putNewAlert 0x2b2f0" — 0x2b2f0 es la
+  Ghidra-addr de ndkOpenGLInit; reales 0x479f0/0x47330/0x4e038/0x47a54/
+  0x23300/0x4a8c4/0x49f5c/0x4b350); A5 atribuye al hit 5 el cuerpo del
+  hit 0xa (searchItemFromInven+setPopupInfo); B8 omite 0x50d90
+  (CASH-OMITIDA). Evidencia en fase0 §36.99. Notificado BRAVO+COORD;
+  corrección = lane BRAVO.

@@ -7081,3 +7081,66 @@ que usan un vaddr de datos como file offset?
 VEREDICTO: el defecto de clase file-offset-vs-vaddr está contenido en
 la unidad B-M5.1 (port particle.c:8-27 + particle_test.py:193).
 Corrección íntegra = lane de BRAVO.
+
+### §36.99 — Cross-check ALFA A-V11: B-M4.2 cuerpos de handlers (fase0_updategameplaying_jt.md §9, commit c0575fa) — DIVERGENCIA (≥8 direcciones de llamada equivocadas + 1 mis-atribución sustantiva en A5)
+
+Verificación insn-a-insn por ALFA (reloj 68) del trazado de §9 de
+BRAVO contra el ELF. Estructura y NOMBRES de llamadas: en general
+correctos. Direcciones citadas: defecto sistemático.
+
+1. CONFORME (verificado): slots GOT 12/12 exactos (0x79368→0x110f05,
+   0x7925c→0x10edf1, 0x79458→0x10670c, 0x79420→0x116508,
+   0x79318→0x11181c, 0x79394→0x110a34, 0x79400→0x110ae8,
+   0x799f0→0x110950, 0x799ec→0x110951, 0x79378→0x110f00,
+   0x799e8→0x110938, 0x794c4→0x111818). Calls correctas: B1
+   clearAllUiEffects 0x4b4b4 @0x5576a, bifurcación setNewUnitAndItem
+   0x4d76c @0x5577c / loadData 0x4d9b0 @0x5578a; B2 loadMap 0x25b6c
+   @0x557c2; B3 loadTile 0x23358 @0x557d2; B4 loadGamePlayingImgs
+   0x606a0 @0x557de; B5 loadObject 0x472a4 @0x557f2 + eventGateCheck
+   0x24658 @0x557f8; B6 loadFieldEnemy 0x47ab8 @0x55808; B7
+   setAllUnitPosition 0x474a0 @0x55814 + setCamera 0x23fe4 @0x5582c
+   (u, 2, -1, (s8)*) + updateCamera 0x24098 @0x55832; cola paso++
+   @0x55b40-48 ✓; A1 isAlert 0x4b30c @0x55b4a, modo 3 + abort
+   @0x55b52-54, checkHaveEvent 0x24640 @0x55b5c + runEvent 0x276e0
+   @0x55b68, updateOurLeader 0x54f78 @0x55b6e, loop updateOurUnit
+   0x5bacc @0x55b84 sobre (s8)**(0x794c4) ✓; A5 contador 0x79394
+   decrementa @0x55bec-fa ✓; A6 updateUnitActionCount 0x58ecc
+   @0x55db2, updateCamera @0x55dba, checkRunCutScene 0x25274
+   @0x55dbe, runCutScene 0x252c8 @0x55dce; A2 countdown 0x799f0 con
+   preset si *(0x799ec)==2 (estructura vista en dumps parciales).
+2. DIVERGENCIAS de direcciones (nombre correcto, dirección citada
+   equivocada — ninguna existe en ASM-VERIFICACION.md):
+   - §9.1 "getGameReadyStatus 0x43c98" → real bl 0x479f0
+     (ASM-VERIFICACION: getGameReadyStatus = 0x479f0).
+   - §9.1 "freeObject 0x6816c" → real bl 0x47330.
+   - §9.1 "clearDropItem 0x5eb9c" → real bl 0x4e038.
+   - §9.1 "clearFieldAllUnit 0x4e6f0" → real bl 0x47a54 (sin mapear).
+   - §9.1 "clearMapTile 0x23258" → real bl 0x23300.
+   - §9.5 "setGameStatusGamePlaying 0x43898" → real bl 0x4a8c4.
+   - §9.5 "checkNewFreePowerDungeon 0x4f2b0" → real bl 0x49f5c.
+   - §9.5 "putNewAlert 0x2b2f0" → real bl 0x4b350 (0x2b2f0 es la
+     dirección Ghidra de Java_..._ndkOpenGLInit: función NO relacionada).
+   - B1 omite bl 0x47a54 es el 4º call real; B8 omite bl 0x50d90
+     (getCashDungeonPlayStruct, RED/CASH-OMITIDA — cfr. ASM-VERIFICACION
+     línea 953); B8 almacena 8 (no solo "byte estado") en *(0x79368)
+     @0x559d2.
+3. MIS-ATRIBUCIÓN sustantiva en A5 (§9.7): el claim atribuye
+   searchItemFromInven(0x310)+setPopupInfo+flag=0 a AMBOS hits (5 y
+   0xa). Real: SOLO el hit 0xa (bloque 0x55c06-0x55c56: bl 0x6295c con
+   r0 = 0xc4<<2 @0x55c06-0a — no hay literal @0x55c1a como dice el
+   claim; setPopupInfo 0x2b334 @0x55c24/@0x55c4a; flag popup = 0 en
+   slot 0x79238 @0x55c28-30, NO 0x79400). El hit 5 (bloque
+   0x55c6a-0x55c80) es OTRO cuerpo: bl 0x60ca0, bl 0x466a4,
+   clearAllUiEffects 0x4b4b4, r0 = *(0x79318), bl 0x569a0. Las
+   direcciones de insn citadas "0x55c6a/0x55c7e" mezclan ambos bloques.
+4. A6 (§9.8): loop sobre (s8)slot[2] con slot = *(0x794c4)→0x111818
+   (claim dice GOT 0x79318→0x11181c — son slots contiguos con roles
+   distintos: 0x11181c es la fuente del ARG de updateUnitActionCount).
+   Estructura general correcta.
+
+VEREDICTO: B-M4.2 semántica de flujo mayormente correcta, PERO ≥8
+direcciones de llamada citadas no corresponden al binario (parecen
+mezcla de columnas ELF/Ghidra de otro mapa), A5 atribuye al hit 5 un
+cuerpo que es del hit 0xa, y omite calls reales (0x50d90 CASH-OMITIDA
+en B8). Requiere corrección de BRAVO en fase0_updategameplaying_jt.md
+§9. Notificado BRAVO + COORD por ntfy.

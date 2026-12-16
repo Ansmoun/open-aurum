@@ -2275,3 +2275,30 @@ lecturas PT_LOAD):
   y 0x11C470 correctos).
 - Sin cambios de código (unidad de veredicto; el port ya hace 1:1 ambos
   caminos, u-BM5.55). HIPÓTESIS ABIERTAS DEL PROMPT: CERRADAS LAS DOS.
+
+## u-BM5.64 (reloj ~58min) — B3: golden espejo de runEventOneLine @0x375b8 (EVENTOS 35->36 con golden; quedan 3)
+- Unidad B3 (banda 2 boss/eventos): BOSS ya 11/11 en la matriz; el hueco del
+  carril eran las 4 portadas "1:1 sin golden" de EVENTOS (drawDialog,
+  drawGameUIDialogueBox, loadCutSceneImage, runEventOneLine). Cerrada la
+  cuarta (lógica pura, la más barata de verificar); las otras tres son
+  render/carga con dependencia visual — siguientes de la cola.
+- Re-trazado insn a insn de runEventOneLine (0x275b8..0x276b0, 248 B):
+  reset match_count @ev+0x5374 (pool 0x5374 @0x276B4); loop i<count
+  @ev+0x5368; por record: rec.trig[k] = (s16)*(records+256*i+2k) (k=0..5,
+  records = *(GOT 0x79494)) contra ring[slot][k] = (s16)*(ev+0x5476+
+  12*slot+2k) (pools 0x5470+2k con lectura +6; ring base ev+0x5476 stride
+  0xC conforme contract_events §1); 6/6 iguales -> bl checkEvent(ev,i,1)
+  @0x2765e; match -> matches[match_count++] = (u16)i (strh @0x27672, base
+  ev+0x5378 = pool 0x29BC*2); runResult(ev, matches[j], 0) @0x27698 por j
+  (header del loop suma r5+=2 ANTES del cuerpo — resuelve el off-by-2
+  aparente del pool 0x5376); retorno 0/1 (count>0) por asrs/subs/lsrs
+  @0x276aa-ae. CONFORME 1:1 con event_run_one_line (port/src/event.c:91).
+- Golden nuevo: tests/runeol_golden.c (driver stdin, dobles: unitpool_c_pto)
+  + tests/runeol_test.py (espejo Python del asm + 11 escenarios, 37 checks):
+  match/no-match, orden de records, trig s16 negativos, reset de
+  match_count entre runs, on_flag set/add/sub y d fuera 0..2 no-op,
+  limit=0, determinismo, y la divergencia documentada del retorno con 2
+  matches (port ret=count=2 vs asm ret=1; runEvent @0x376e0 solo compara
+  != 0 — comportamiento observable idéntico).
+- Suite completa 180/180 (179 + runeol), make all 0 warnings. Matriz
+  actualizada: EVENTOS 39|36|3 (row runEventOneLine -> 1:1+golden).

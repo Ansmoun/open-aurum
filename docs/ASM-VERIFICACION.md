@@ -34,7 +34,7 @@ Leyenda de verificación:
 | ITEMS (DB/INTERFAZ) | 28 | 28 | 0 | 0 | 0 |
 | INVENTARIO/EQUIPO | 26 | 25 | 1 | 0 | 0 |
 | QUICKSLOTS | 2 | 2 | 0 | 0 | 0 |
-| EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 35 | 4 | 0 | 0 |
+| EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 36 | 3 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 26 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 13 | 12 | 1 | 0 | 0 |
 | HUD/UI COMUN | 38 | 37 | 1 | 0 | 0 |
@@ -501,7 +501,7 @@ Leyenda de verificación:
 | 0x46ca4 | 0x56ca4 | `removeQuestReceiveData` | event.c, quest.c, quest.h | 1:1+golden | quest_golden.c, quest_test.py |
 | 0x252c8 | 0x352c8 | `runCutScene` | camera.h, cutscene.c, cutscene.h … | 1:1+golden | cutscene_run_test.py, quest_golden.c, quest_test.py |
 | 0x276e0 | 0x376e0 | `runEvent` | event.c, event.h, main.c … | 1:1+golden | event_test.py |
-| 0x275b8 | 0x375b8 | `runEventOneLine` | event.c, event.h | 1:1 | - |
+| 0x275b8 | 0x375b8 | `runEventOneLine` | event.c, event.h | 1:1+golden | runeol_golden.c, runeol_test.py |
 | 0x24d40 | 0x34d40 | `searchDialogCheck` | event.c, event.h, questemoti.h | 1:1+golden | questemoti_test.py |
 | 0x2516c | 0x3516c | `setCutScene` | cutscene.c, cutscene.h, event.c … | 1:1+golden | cutscene_test.py, effectstate_golden.c, effectstate_test.py, event_test.py |
 | 0x4af8c | 0x5af8c | `setEventPopup` | alert.h | 1:1+golden | alert_golden.c |

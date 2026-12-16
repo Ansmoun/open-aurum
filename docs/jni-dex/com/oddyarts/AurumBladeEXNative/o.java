@@ -1,0 +1,53 @@
+package com.oddyarts.AurumBladeEXNative;
+
+/* loaded from: /workspace/github__Ansmoun__open-aurum/extracted/classes.dex */
+public class o {
+    public static final int A = 11;
+    public static final int B = 12;
+    public static final int C = 13;
+    public static final int D = 14;
+    public static final int E = 15;
+    public static final int F = 16;
+    public static final int G = 17;
+    public static final int H = 18;
+    public static final int I = 0;
+    public static final int J = 1;
+    public static final int K = 2;
+    public static final int L = 0;
+    public static final int M = 1;
+    public static final int N = 2;
+    public static final int O = 3;
+    public static final int P = 0;
+    public static final int Q = 1;
+    public static final int R = 2;
+    public static final int S = 0;
+    public static final int T = 1;
+    public static final int U = 2;
+    public static final int V = 3;
+    public static final int a = 0;
+    public static final int b = 1;
+    public static final int c = 2;
+    public static final int d = 3;
+    public static final int e = 4;
+    public static final int f = 5;
+    public static final int g = 6;
+    public static final int h = 7;
+    public static final int i = 8;
+    public static final int j = 32;
+    public static final int k = 20;
+    public static final int l = 50;
+    public static final java.lang.String m = "115.68.0.214";
+    public static final int n = 9001;
+    public static final int o = 1024;
+    public static final int p = 0;
+    public static final int q = 1;
+    public static final int r = 2;
+    public static final int s = 3;
+    public static final int t = 4;
+    public static final int u = 5;
+    public static final int v = 6;
+    public static final int w = 7;
+    public static final int x = 8;
+    public static final int y = 9;
+    public static final int z = 10;
+}

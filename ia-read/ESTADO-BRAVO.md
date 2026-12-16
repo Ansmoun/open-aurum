@@ -1011,3 +1011,30 @@ preámbulo del loop 2); NULL en lista de partículas TERMINA la función
 EffectObjScreenDrawFn (particle_draw_object 0x68d74, screenfx_draw_back
 u83) — sin dependencias nuevas. Golden +3 casos (27/27), suite 153/153,
 make all 0 warnings. wiring = COORD. U-F0.116 NO implementado.
+
+## B-D1 (rev. 144, 2026-12-16, lane DEX/JNI (a)+(b) [C13], reloj ~25 min) — HECHA (re-hecha: la del [C13] se perdió con el sandbox anterior; clon sin agent/bravo local ni stash)
+(a) DEX descompilado: jadx 1.5.1 (gh release download skylot/jadx + JRE
+Temurin 17 vía gh release download adoptium; curl/wget evitados) sobre
+extracted/classes.dex → `docs/jni-dex/com/oddyarts/**` (54 .java; solo el
+paquete del juego, sin recursos; Natives.java 970 líneas).
+(b) Cruce de la vtable JNI: `tools/jni_vtable_scan.py` (capstone Thumb,
+símbolos .dynsym, desensamblado con resincronización — sin skipdata, que
+desincronizaba; refs pc-rel patrón ldr rX,[pc,#imm]+add rX,pc; llamadas
+JNIEnv por inmediato o por registro movs/lsls+blx) → evidencia cruda
+`docs/jni-dex/cruce_cadenas_so.txt`. Resultado: 39/39 pares
+(método GetMethodID, firma) con receptor en el dex; 14/14 métodos Java
+`native` con símbolo Java_* exportado único; 42 funciones del .so usan la
+vtable JNIEnv; clase receptora única com/oddyarts/AurumBladeEXNative/Natives
+(FindClass @0x74ab8). Tabla completa con qué-hace-por-método (código dex
+citado por línea) en `docs/contract_jni.md` §5.1/§5.2. Quirk documentado con
+evidencia: requestPurchase @0x1c8c5 llama requestPurchaseItem (void) por el
+slot 0x1C8 CallStaticObjectMethod (movs r4,#0xE4; lsls r4,r6; sitio 0x1c932).
+Nota: la contabilidad del [C13] previo decía 43 refs/36 filas; el cruce actual
+usa emparejado estricto nombre+firma → 39 pares (más finos, cero SIN-MATCH).
+Verificación DOO: make all + make rayapp 0 warnings (grep warning: 0);
+suite completa 173/173 verde (173 tests, exit 0; los 2 únicos greps sospechosos
+eran falsos positivos: dialog fail=0, inven_cui fails 0); smoke exit 0 con
+captura /tmp/smoke.png. Sandbox reconstruido de cero esta jornada.
+Sin pushes de código de juego: unidad documental (JNI); territorio tocado:
+docs/jni-dex/**, tools/jni_vtable_scan.py, docs/contract_jni.md (append),
+ia-read/ESTADO-BRAVO.md. Próxima: M4 jumptable updateGamePlaying.

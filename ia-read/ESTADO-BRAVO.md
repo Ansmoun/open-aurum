@@ -2096,3 +2096,20 @@ lecturas PT_LOAD):
 - Aurum.md §4.9 ACTUALIZADO (u-BM5.56): firma real con 5º arg por stack,
   corrección del flip (u[0xc9] es modo, el flip es GL_SetFlipType),
   tabla de modos 0-10 verificada, cadena de tinte completa.
+
+## u-BM5.57 (reloj ~250min) — flujo de modos en drawUnit verificado: máscara 0x206, tipo 0x74, loop de items con stride ×5 (tinte celeste por ítem 0xe)
+- @0x5c8f4-0x5c93a: ldrb u[0xc9]; cmp #9/bhi; test `(1 << (s8)mode) &
+  0x206` (lit @0x5ca48) → bl 0x454b8 (drawScalingUnit) SOLO con modos
+  1/2/9 — confirma el reparto 7+7 (u-BM5.49b) desde el lado del caller.
+- Camino no-escalado (0x5c940): si (s16)u[2] == 0x74 y (s8)u[0x96] ∈
+  {1,3} → sub_60dfe((s8)u[0x97], 4) y u[0xc9]=3 + u[0xcc]=0x000000ff
+  (variante azul por tipo especial 0x74), luego loop r7 ∈ 0..4 (×5
+  iteraciones, bl 0x44d50 dentro con 10 args de stack — los 5 slots del
+  unit dibujados con tinte).
+- Condición del modo 5: dentro del loop sobre una tabla de entradas de 5
+  bytes (base = ptr de slot 0x1cb06 vía GOT; índice = tabla[2*(s8)]?
+  ldrsb por r7), se compara entry+1 == 0xe → u[0xc9]=5 + u[0xcc]=0x87d2ee
+  (0x5c9f0-0x5c9fc). Estructura verificada; nombre semántico del ítem/
+  habilidad 0xe = hipótesis (tabla de equipo/abilities).
+- updateBossUnit (u-BM5.55) fija el mismo par (5, 0x87d2ee) sin pasar por
+  esta rama — dos fuentes, un efecto.

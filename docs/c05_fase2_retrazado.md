@@ -1869,3 +1869,35 @@ correcta, ahora con evidencia de cuerpo citada):
   @0x6bf56). Fila 0x6bf3c.
 
 Tiempo real: ~8 min. Cola plain "1:1": 46 -> 35.
+
+## §57 u334 — bloque GL color/texturas (4 filas plain "1:1"): re-trazado insn a insn
+
+Sin cambios de codigo (bloque raster "no aplica"/adaptado en el port).
+Verificados los cuerpos con capstone + dynsym + PLT:
+
+- **GL_SetColor @0x6ce01** (92 B, 0x6ce00..0x6ce4c): r5 = color 0xRRGGBB.
+  Tres veces el mismo patron: canal -> float (__floatsisf 0x6f520) ->
+  /255.0f (lit 0x437f0000, __divsf3 0x6f764) -> float a global:
+  r = (c>>16)&0xff -> *(0x1ec1b8) (GOT 0x79e68) @0x6ce06-1a; g =
+  (c>>8)&0xff -> *(0x1ec1b4) (GOT 0x79e6c) @0x6ce1c-30; b = c&0xff ->
+  *(0x1ec1b0) (GOT 0x79e70) @0x6ce32-46. SIN alpha.
+- **getColotInt @0x6cb1d** (60 B, helper de color, dynsym): firma
+  `(int)packColor(float b?, float g?, float r?)` — cada arg *255.0f
+  (__mulsf3 0x6f5cc) -> int (__fixsfsi 0x6f9c0); empaca arg0 |
+  arg1<<8 | arg2<<16 @0x6cb3e-4e. Con el orden del caller (r,g,b de
+  SetColor) devuelve el color original 0xRRGGBB.
+- **GL_CreateTextTexture @0x6cb59** (68 B): color = getColotInt(r,g,b)
+  bl 0x6cb1c @0x6cb78 (los 3 floats de los globals de SetColor);
+  img = JNI_CreateUTFTextImage(text, color, arg2) bl 0x1b748 @0x6cb82;
+  GL_MakeTexture(dst, img) bl 0x6c8a8 @0x6cb8a.
+- **GL_CreateMultiTextTexture @0x6cb9d** (80 B): mismo patron; img =
+  JNI_CreateUTFMultiTextImage(text, color, a2, a3, CONST 3 (movs
+  r3,#3 @0x6cbc2 -> [sp]), *(sp+0x20)) bl 0x1b808 @0x6cbd2; GL_MakeTexture
+  bl 0x6c8a8 @0x6cbda. QUIRK: el 5º arg del JNI es la constante 3.
+- **GL_CreateSubTextureByImage @0x6cab5** (80 B): img =
+  JNI_CreateSubImageByImage(src, x, y, w, h) bl 0x1b600 @0x6cacc (args
+  reordenados del caller); ret = GL_MakeTexture(dst, img) bl 0x6c8a8
+  @0x6cad4; si 0 -> __android_log_print(4, "TS Ndk OpenGL" @0x74320,
+  fmt @0x77523, ...) blx 0x1acc8 @0x6caf0 (log del fallo) y devuelve 0.
+
+Tiempo real: ~9 min. Cola plain "1:1": 35 -> 31.

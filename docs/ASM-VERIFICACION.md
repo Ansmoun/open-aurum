@@ -741,9 +741,9 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
-| 0x6cb9c | 0x7cb9c | `GL_CreateMultiTextTexture` | selecthero.h | 1:1 | - |
-| 0x6cab4 | 0x7cab4 | `GL_CreateSubTextureByImage` | raster.h | 1:1 | - |
-| 0x6cb58 | 0x7cb58 | `GL_CreateTextTexture` | mainmenu.h | 1:1 | - |
+| 0x6cb9c | 0x7cb9c | `GL_CreateMultiTextTexture` | selecthero.h | 1:1 (re-trazado u334: color via getColotInt 0x6cb1d + JNI_CreateUTFMultiTextImage 0x1b808 + GL_MakeTexture 0x6c8a8) | - |
+| 0x6cab4 | 0x7cab4 | `GL_CreateSubTextureByImage` | raster.h | 1:1 (re-trazado u334: JNI_CreateSubImageByImage 0x1b600 + GL_MakeTexture 0x6c8a8 + log fallo "TS Ndk OpenGL") | - |
+| 0x6cb58 | 0x7cb58 | `GL_CreateTextTexture` | mainmenu.h | 1:1 (re-trazado u334: color via getColotInt 0x6cb1d + JNI_CreateUTFTextImage 0x1b748 + GL_MakeTexture 0x6c8a8) | - |
 | 0x6c6b4 | 0x7c6b4 | `GL_DrawDataMultiString` | tables.h | 1:1+golden | npc_test.py, unitpool_test.py |
 | 0x6de50 | 0x7de50 | `GL_DrawImageEX` | grp.h | 1:1+golden | loadstatus_test.py |
 | 0x6c4f4 | 0x7c4f4 | `GL_DrawMultiString` | selecthero.c, selecthero.h | 1:1 | - |
@@ -756,7 +756,7 @@ Leyenda de verificación:
 | 0x6c288 | 0x7c288 | `GL_GetFontType` | strhalf.c, strhalf.h | 1:1+golden | strhalf_golden.c |
 | 0x6c3de | 0x7c3de | `GL_GetMultilineStringHeight` | strhalf.c, strhalf.h | 1:1+golden | strhalf_golden.c |
 | 0x6cda0 | 0x7cda0 | `GL_SetAlpha` | boot.c, grp.c, grp.h … | 1:1+golden | combo_test.py |
-| 0x6ce00 | 0x7ce00 | `GL_SetColor` | rayapp.c | 1:1 | - |
+| 0x6ce00 | 0x7ce00 | `GL_SetColor` | rayapp.c | 1:1 (re-trazado u334: r/g/b = (c>>16/8/0)&0xff como float /255.0f a globals 0x1ec1b8/0x1ec1b4/0x1ec1b0 via GOT 0x79e68/6c/70) | - |
 | 0x6c278 | 0x7c278 | `GL_SetFontType` | mainmenu.h, selecthero.h, shop.c … | 1:1+golden | shop_dinchant_test.py, shop_dsketting_test.py |
 | 0x6ce88 | 0x7ce88 | `GL_SetScale` | grp.c, paperdoll.c | 1:1 (re-trazado u333: *(*(GOT 0x79d78)=0xcb7dc)=r0) | - |
 | 0x69468 | 0x79468 | `GRP_DrawBox` | grp.c, grp.h, npcname.h | 1:1+golden | grpbox_golden.c, grpbox_test.py, loadstatus_test.py |

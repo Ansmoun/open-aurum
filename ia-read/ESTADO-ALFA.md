@@ -5756,3 +5756,33 @@ COORD y BRAVO vacíos toda la jornada (A5 cruce BRAVO no viable).
 Pendiente para próxima jornada: removeData sin wrapper identificado,
 resolución de las 32 strings JNI de §27 (relocations), MODO CIERRE.
 Contador: 7612 s.
+
+## u452 — contract_jni §29: mapa string->wrapper JNI + wrapper de removeData
+
+- REFUTADO el hallazgo de §27 ("0 referencias directas"): bug de mi
+  escáner. Dos errores acumulados: (1) filtraba literales < 0x30000;
+  (2) el registro destino de `add rd,pc` es **hw & 7**, no (hw>>8)&7.
+  Patrón correcto: `ldr rX,[pc,imm8]` (0x48xx) + `add rX,pc`
+  (0x4478|rd, hw & 0xFF78 == 0x4478); target = insn_add + 4 + V con PC
+  SIN alinear (verificado con getLocalizedStr 0x74BDB, que solo cuadra
+  sin alinear).
+- Con el escáner corregido: las 32 strings de §27 tienen >=1 wrapper
+  cada una. Mapa completo nombre->wrapper en contract_jni §29
+  (getANSIStringWidth 0x1BC74 ... setSecurityKey 0x1C7B6).
+- **Wrapper de removeData = 0x1C26C-0x1C2EE**: cierra la búsqueda de
+  §26/§28. GetStaticMethodID (+0x1C4) con clase cacheada *(0x1062D8) y
+  methodID cacheado en 0x791F0; NewStringUTF (+0x29C); 
+  CallStaticBooleanMethod (+0x1D4); DeleteLocalRef (+0x5C). bool
+  removeData(String), consistente con el dex.
+- **Tabla §27 INCOMPLETA**: fuera del tramo contiguo hay >=3 nativos
+  más: callWebBrowser (Ljava/lang/String;)Z 0x74C20 -> 0x1CEF0;
+  callPopup (Ljava/lang/String;)Z 0x74C50 -> 0x1CF8C; getLocalizedStr
+  (Ljava/lang/String;)[B 0x74BDB -> 0x1CC74. Indicio: callWebView
+  "(I..." 0x74BFD (pendiente). Región extiende: URL facebook
+  AurumBlade 0x74C31, strings coreanas 0x74C5A+, locales ko/ja 0x74BEB+.
+- Correcciones honestas del oráculo: encodings movs 0x21E2/0x24E2
+  (no 0x22E2), lsls 0x009B, ldr r3,[r3,#0x5C] 0x6DDB; el par
+  nombre/firma de getResourceData/Size usa add 0x1BF48/0x1C04A (no
+  los add de firma 0x1BF52/0x1C054); clase cacheada en 0x1062D8
+  (lit 0xEA062), no 0x791DE.
+- Oráculo tools/jni_u452_audit.py: 112 checks, TODO CONFORME.

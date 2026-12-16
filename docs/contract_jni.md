@@ -1372,3 +1372,63 @@ la capa adaptadora. removeData "(Ljava/lang/String;)Z" (dex) queda
 sin wrapper identificado en el censo bl de la familia.
 
 Oráculo tools/jni_u450_audit.py: 5 checks, TODO CONFORME.
+
+## 29. Mapa string->wrapper de la tabla JNI y wrapper de removeData
+
+Corrección honesta que REFUTA el hallazgo de §27 ("0 referencias
+directas"): era falso, causado por un bug de mi escáner. El patrón real
+de referencia a strings en la zona JNI es un PAR de instrucciones:
+
+- `ldr rX, [pc, imm8]` (0x48xx) carga un literal grande (hasta ~0x60000)
+  desde un literal pool cercano; el pool guarda V.
+- `add rX, pc` (0x4478 | rd, donde **rd = hw & 7**, NO (hw>>8)&7; con
+  hw & 0xFF78 == 0x4478) suma el PC SIN alinear: target = insn_add + 4 + V.
+  Verificado con getLocalizedStr: target 0x74BDB solo cuadra con PC sin
+  alinear (add@0x1CCBE, lit 0x57F19, insn_add+4 = 0x1CCC2).
+
+Con el escáner corregido, las 32 strings de §27 tienen >=1 referencia
+cada una: cada NATIVO tiene un wrapper propio que resuelve
+GetStaticMethodID (slot JNIEnv +0x1C4, idx 113) con la pareja
+(nombre, firma). Mapa verificado nombre->wrapper (add del par):
+
+| nativo | wrapper | | nativo | wrapper |
+|---|---|---|---|---|
+| getANSIStringWidth | 0x1BC74 | | startBGMSound | 0x1C49E |
+| getANSIMultiStringHeight | 0x1BD4C | | isPlayingBGM | 0x1C50E |
+| getUTFString | 0x1BE2C | | stopBGMSound | 0x1C582 |
+| getResourceData | 0x1BF48 | | loadEffectSound | 0x1C5EA |
+| getResourceSize | 0x1C04A | | playEffectSound | 0x1C65A |
+| saveData | 0x1C0F8 | | stopAllEffectSound | 0x1C6CA |
+| loadData | 0x1C1C4 | | checkNetworkStatus | 0x1C732 |
+| removeData | 0x1C29E | | setSecurityKey | 0x1C7B6 |
+| getFileSize | 0x1C336 | | loadBGMResource | 0x1C3C6 |
+| releaseBGMResource | 0x1C436 | | (firmas: 0x1BF52/0x1C054/0x1C0FC/0x1C1CE/0x1C2A8/0x1C3D0/0x1C438/0x1C4A8/0x1C512/0x1C5F4/0x1C664/0x1C6CC/0x1C734/0x1C7B8/0x1C9A0/0x1CA08) |
+
+**Wrapper de removeData = 0x1C26C-0x1C2EE** (cierra la búsqueda abierta
+en §26/§28): push {r0,r1,r2,r4-r7,lr}; clase cacheada *(0x1062D8)
+(lit 0xEA062 @0x1C2F0, blx [env,#0x10] para obtenerla); methodID
+cacheado en 0x791F0 (str r0,[r4] @0x1C2B4, slot lit 0x5CF3C). Secuencia
+JNIEnv estándar: GetStaticMethodID(+0x1C4, "removeData",
+"(Ljava/lang/String;)Z") @0x1C298-0x1C2AC; NewStringUTF(+0x29C, r1 arg)
+@0x1C2BC-0x1C2C6 (movs r3,#0xA7; lsls r3,#2); CallStaticBooleanMethod
+(+0x1D4, mid, jstr) @0x1C2CC-0x1C2DA (movs r3,#0xEA; lsls r3,#1);
+DeleteLocalRef(+0x5C, jstr) @0x1C2E4 (ldr r3,[r3,#0x5C]). Devuelve el
+booleano en r7/r0. Firma (Ljava/lang/String;)Z consistente con el dex.
+
+**La tabla de §27 era INCOMPLETA**: fuera del tramo contiguo
+0x747B2-0x748FA hay al menos 3 nativos más con sus wrappers:
+
+- callWebBrowser "(Ljava/lang/String;)Z" @0x74C20 -> wrapper 0x1CEF0
+  (mismo esqueleto: clase *(0xE93DE+pc), mid slot, NewStringUTF +
+  CallStaticBooleanMethod + DeleteLocalRef).
+- callPopup "(Ljava/lang/String;)Z" @0x74C50 -> wrapper 0x1CF8C.
+- getLocalizedStr "(Ljava/lang/String;)[B" @0x74BDB -> wrapper 0x1CC74.
+- Indicio adicional: "callWebView" "(I..." @0x74BFD (sin wrapper
+  analizado; quedará para la siguiente unidad).
+
+Junto a callPopup hay strings coreanas UTF-8 (0x74C5A+) y la URL
+http://m.facebook.com/AurumBlade (0x74C31), y junto a getLocalizedStr
+los códigos ko_KR/ko/ja_JP/ja (0x74BEB+): la región de strings JNI se
+extiende más allá del tramo contiguo de §27.
+
+Oráculo tools/jni_u452_audit.py: 112 checks, TODO CONFORME.

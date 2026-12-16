@@ -1469,3 +1469,19 @@ lecturas PT_LOAD):
   tiene BGM 12 pistas + SFX 32 + BGM_GetSoundNumber @0x7c168 — pendiente
   de validar 1:1 contra binario antes de darlo por cerrado (NO lo
   declaro: falta mi verificación).
+
+## u-BM5.37 (reloj ~162min) — audio verificado 1:1 (cadena nativo→Java) + cita corregida
+- Familia BGM_*/SND_* ELF trazada: BGM_SetSoundNumber 0x6c115 escribe
+  m_nBGMSoundNumber @0x1ea138 via GOT; BGM_StopMusic 0x6c125 = -1 +
+  bl JNI_StopBGMSound 0x1c555 @0x6c12e; BGM_LoadResource 0x6c135 →
+  bl JNI_LoadBGMResource 0x1c399 @0x6c13e; SFX: loop 0x6c144..0x6c162
+  con cmp #0x20 (32 SFX ✓ = N_SFX del port) + bl JNI_loadEffectSound
+  0x1c5bd @0x6c15c; BGM_GetSoundNumber 0x6c169 (ldr r0 @0x6c16e).
+- Direccion real: el .so llama HACIA ARRIBA a Java (JNI_* usan
+  GetStaticMethodID/CallStatic* — evidencia jni-dex/cruce_cadenas_so.txt
+  0x1c399..0x1c69d); el motor de audio vive en Java (m_cEffectPlayer).
+  El port raylib (audio.c) implementa el contrato audible — metodologia
+  caja negra ✓.
+- CORREGIDA cita de audio.c: @0x7c168 era Ghidra → ELF 0x6c169 (+ lits
+  de la familia anotados). M6 audio: funcionalmente CUBIERTO por el
+  port; verificación 1:1 de la cadena ELF hecha en esta unidad.

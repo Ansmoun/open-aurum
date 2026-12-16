@@ -1440,3 +1440,19 @@ lecturas PT_LOAD):
   action*0x14+tipo*0x1E0 @0x677d6-e0 (15*tipo lsls 4+subs, <<5),
   SetAlpha((alpha*255)/10)^0xff @0x678a2-b0 (idiv 10, eors 0xff,
   bl 0x69230), quirk scale>0xa @0x678b4-be ✓.
+
+## u-BM5.35 (reloj ~155min) — auto-auditoría questionpopup.c + uibox.c ([C05])
+- questionpopup.c 10/10: bl 0x2785c @0x27f54, bl 0x277bc @0x27f5a, gate
+  cmp/beq @0x27f66-68, drawGameUIBox bl 0x61670 @0x27f7e (area[2..5],
+  sp 0/1), GRP_DrawImage bl 0x6964a @0x27f96 (imgs+0x44 @0x27f8c,
+  -0x19 @0x27f90), getStrHalfHeight bl 0x62622 @0x27fa4 (-0x14
+  @0x27fa0), drawSimpleText bl 0x622ac @0x27fca, drawGameUIWidthBox
+  bl 0x61964 ×2 @0x27fd8/fe6, GRP_SetColor bl 0x69228 @0x27fec
+  (0xcccccc=13421772 ✓), GL_DrawString bl 0x6c414 ×2 @0x28006/20 ✓.
+- uibox.c drawMapBox 0x392ec..0x39316: GRP_SetColor 0x69228 con
+  0xffffe3 (pool @0x39318 = UIBOX_MAPBOX_FILL ✓), GRP_FillBox 0x69370
+  @0x39312 con x+0xb/y+0xb/w-0x16/h-0x16, sp 0/0 ✓.
+- Serie [C05] completa: los 11 módulos con golden de mi carril tienen
+  citas muestreadas CONFORME (questbookui, drop, sceneinput, screenfx,
+  effectstate, effectimg[A-V15], texex[A-V12], purchase, effectobj,
+  questionpopup, uibox).

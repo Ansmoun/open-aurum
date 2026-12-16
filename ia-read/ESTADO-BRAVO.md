@@ -2356,3 +2356,10 @@ lecturas PT_LOAD):
   y save.h:87/353: slot 0x7923c es R_ARM_RELATIVE -> global 0x1066ae
   (setter gemelo @0x1d350: slot 0x79240 -> 0x1066ac; 0x7923a no es slot
   valido). Reportado a ALFA por buzón (no toco sus archivos).
+- B6 bis: justificacion de las 2 filas '1:1 sin golden' de FORMATOS:
+  FILE_GetResourceData @0x6c20c = veneer push/bl 0x1bf04(PLT)/pop (puente
+  JNI/Android); MC_grpGetImageProperty @0x6bff2 = dispatcher 6 insn
+  (r1==0 -> bl 0x6cc9a width, r1==1 -> bl 0x6cc9e height, si no r0=0,
+  middleware GRP). Ambos no goldenable sin dobles del middleware JNI;
+  filas 1:1 correctas. Barrido ASAN masivo de drivers descartado (cada
+  driver tiene deps propias de su *_test.py; ya cubiertos pngcrc y runeol).

@@ -301,3 +301,73 @@ void effectobj_draw_boss_marduk_beam(const EffectObjDraw *d,
     }
     beam_tail(d, img, x, y, a, c4, c7);
 }
+
+/* ---- B-M5.7: drawLaser (port 1:1) ---- */
+
+/* drawLaser 0x67260-0x673da: (img r0, x1 r1, y1 r2, x2 r3, y2 sp+0x48,
+ * color_line sp+0x4c, color_seg sp+0x50). Rayo de (x1,y1) a (x2,y2):
+ * adx=|x1-x2| (r5 @0x67262-6c), ady=|y1-y2| (r4 @0x67274-7a),
+ * flag=(y1>y2)?-1:1 (0x6727c-84: sign(y1-y2) con el idioma
+ * subs/asr; 1|-1=-1, 1|0=1). SetColor(color_seg) @0x6728c.
+ *
+ * Eje mayor en pasos de 1, el otro por __divsi3 acumulado (Bresenham
+ * por division): si adx>ady (0x67294) itera adx veces con
+ * x=x1+i, y=y1+flag*(i*ady/adx); si no (0x67330) itera ady veces con
+ * y=y1+flag*i, x=x1+(i*adx)/ady — QUIRK: x SOLO crece desde x1
+ * (adds r0,r6,r0 con cociente >=0), el binario no dibuja hacia -x.
+ * decideRunByRandomRate(100) (r0=0x64 @0x67290/0x67330) elige el
+ * trazo: con rate=100 devuelve SIEMPRE 1 (100%100==0 -> rand%(100/100)
+ * ==0), asi que el trazo fino (GRP_DrawSubImage) es codigo muerto
+ * para este caller; queda portado 1:1 para otros rates.
+ * Cierre @0x673c0: SetAlpha(100), SetColor(color_line),
+ * DrawLine(x1,y1,x2,y2). El bucle de la rama ady>=adx entra por la
+ * cola (cmp i,ady ANTES del cuerpo, b 0x673b6/0x6737a), asi que con
+ * ady==0 no itera ni divide (sin div-by-zero). */
+void effectobj_draw_laser(const EffectObjDraw *d, int img, int x1, int y1,
+                          int x2, int y2, int color_line, int color_seg)
+{
+    int dxs = x1 - x2;                       /* 0x67262 */
+    int dys = y1 - y2;                       /* 0x67274 */
+    int adx, ady, flag, thick, i, acc;
+
+    adx = (dxs + (dxs >> 31)) ^ (dxs >> 31); /* 0x67266-6c */
+    ady = (dys + (dys >> 31)) ^ (dys >> 31); /* 0x67276-7a */
+    flag = (y1 > y2) ? -1 : 1;               /* 0x6727c-84 */
+    d->set_color((uint32_t)color_seg);       /* 0x69228 @0x6728c */
+
+    if (adx > ady) {                         /* ble 0x67330 @0x67292-94 */
+        thick = d->decide_rate(0x64) != 0;   /* 0x6bb80 @0x67296 */
+        acc = 0;                             /* 0x672a0/0x672ea */
+        for (i = 0; i < adx; i++) {          /* cmp i,adx @0x672e4 */
+            int x = x1 + i;                  /* 0x672ac/0x672f4 */
+            int y = y1 + flag * (acc / adx); /* __divsi3 0x6e9b8 */
+
+            if (thick)                       /* 0x69668 @0x672d4 */
+                d->draw_sub_image_ex(x, y, 1, 0x10, img, 0, 1, 3, 7, 1);
+            else                             /* 0x69618 @0x6731a */
+                d->draw_sub_image(x, y, 1, 0xc, img, 1, 2, 4, 1);
+            acc = (int)((uint32_t)acc + (uint32_t)ady);  /* 0x672e2 */
+        }
+    } else {
+        thick = d->decide_rate(0x64) != 0;   /* 0x6bb80 @0x67330 */
+        /* Entrada por la cola (b 0x673b6/0x6737a) con r0=0: el
+         * cociente del cuerpo i es el acumulador REZAGADO una
+         * iteracion (r0 se carga en la fase de update), i.e. i*adx
+         * con wrap 32 bit (adds sucesivos). */
+        acc = 0;
+        for (i = 0; i < ady; i++) {          /* cmp i,ady @0x673bc */
+            int x = x1 + acc / ady;          /* QUIRK: x SOLO crece */
+            int y = y1 + flag * i;           /* 0x67376/0x673b2 */
+
+            if (thick)                       /* 0x69668 @0x67366 */
+                d->draw_sub_image_ex(x, y, 0x10, 1, img, 0, 0, 4, 7, 1);
+            else                             /* 0x69618 @0x673a2 */
+                d->draw_sub_image(x, y, 0xc, 1, img, 1, 1, 4, 1);
+            acc = (int)((uint32_t)acc + (uint32_t)adx);  /* 0x67378 */
+        }
+    }
+
+    d->set_alpha(100);                       /* 0x69230 @0x673c2, r0=0x64 */
+    d->set_color((uint32_t)color_line);      /* 0x69228 @0x673c8 */
+    d->draw_line(x1, y1, x2, y2);            /* 0x69368 @0x673d4 */
+}

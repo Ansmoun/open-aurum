@@ -13,6 +13,11 @@ s32 = lambda v: struct.unpack('<i', struct.pack('<I', u32(v)))[0]
 s8 = lambda v: struct.unpack('<b', struct.pack('<B', v & 0xff))[0]
 
 
+def cdiv(a, b):
+    q = abs(a) // abs(b)
+    return -q if (a < 0) != (b < 0) else q
+
+
 class Mirror:
     def __init__(self):
         self.total = [0] * 256
@@ -28,6 +33,7 @@ class Mirror:
         self.ftab = [0] * 256
         self.obj = bytearray(0x2c)
         self.log = []
+        self.dr_ret = 1
 
     def md(self, dirn):
         self.log.append('MD %d' % dirn)
@@ -50,6 +56,51 @@ class Mirror:
     def draw_sub(self, x, y, w, p3, img, s4, s8, sc, s10):
         self.log.append('DS %d %d %d %d %d %d %d %d %d'
                         % (x, y, w, p3, img, s4, s8, sc, s10))
+
+    def decide(self, n):
+        self.log.append('DR %d' % n)
+        return self.dr_ret
+
+    def set_color(self, c):
+        self.log.append('SC %d' % u32(c))
+
+    def draw_line(self, x1, y1, x2, y2):
+        self.log.append('DL %d %d %d %d' % (x1, y1, x2, y2))
+
+    def draw_sub_ex(self, x, y, w, h, img, s4, s8, sc, s10, s14):
+        self.log.append('DX2 %d %d %d %d %d %d %d %d %d %d'
+                        % (x, y, w, h, img, s4, s8, sc, s10, s14))
+
+    def draw_laser(self, img, x1, y1, x2, y2, color_line, color_seg):
+        dxs = s32(u32(x1 - x2))
+        dys = s32(u32(y1 - y2))
+        adx = s32(u32((dxs + (dxs >> 31)) ^ (dxs >> 31)))
+        ady = s32(u32((dys + (dys >> 31)) ^ (dys >> 31)))
+        flag = -1 if y1 > y2 else 1
+        self.set_color(color_seg)
+        if adx > ady:
+            thick = self.decide(0x64) != 0
+            acc = 0
+            for i in range(adx):
+                x = s32(u32(x1 + i))
+                y = s32(u32(y1 + s32(u32(flag * cdiv(s32(acc), adx)))))
+                if thick:
+                    self.draw_sub_ex(x, y, 1, 0x10, img, 0, 1, 3, 7, 1)
+                else:
+                    self.draw_sub(x, y, 1, 0xc, img, 1, 2, 4, 1)
+                acc = u32(acc + ady)
+        else:
+            thick = self.decide(0x64) != 0
+            for i in range(ady):
+                x = s32(u32(x1 + cdiv(s32(u32(i * adx)), ady)))
+                y = s32(u32(y1 + flag * i))
+                if thick:
+                    self.draw_sub_ex(x, y, 0x10, 1, img, 0, 0, 4, 7, 1)
+                else:
+                    self.draw_sub(x, y, 0xc, 1, img, 1, 1, 4, 1)
+        self.set_alpha(100)
+        self.set_color(color_line)
+        self.draw_line(x1, y1, x2, y2)
 
     def beam_tail(self, img, x, y, a, c4, c7):
         self.set_alpha(a)
@@ -212,6 +263,10 @@ def run_case(name, script):
             struct.pack_into('<i', m.obj, 0x24, v[5])
         elif c == 'draw':
             m.draw()
+        elif c == 'drval':
+            m.dr_ret = v[0]
+        elif c == 'laser':
+            m.draw_laser(v[0], v[1], v[2], v[3], v[4], v[5], v[6])
         elif c == 'scr':
             expect.append('POS %d %d' % struct.unpack('<ii',
                                                       bytes(m.obj[0x14:0x1c])))
@@ -432,7 +487,64 @@ def main():
         'draw', 'log',
     ])
 
-    print('SUITE B-M5.5: %s' % ('OK' if ok else 'FALLOS'))
+    # L1: laser diagonal adx>ady, trazo grueso (rate 100 -> DR siempre
+    # 1 en el binario; aqui el hook es configurable y arranca a 1)
+    ok &= run_case('laser_diag_thick', [
+        'laser 7 10 10 50 30 0x11223344 0x55667788',
+        'log', 'logclr',
+        'laser 7 0 0 100 30 -1 0x1234',
+        'log',
+    ])
+
+    # L2: laser empinado ady>adx (rama 2: y paso 1, x por cociente)
+    ok &= run_case('laser_steep', [
+        'laser 7 5 0 15 60 2 3',
+        'log', 'logclr',
+        'laser 7 0 100 10 20 4 5',
+        'log',
+    ])
+
+    # L3: trazo fino (drval 0 -> GRP_DrawSubImage; camino muerto con
+    # rate 100 en el binario, portado 1:1)
+    ok &= run_case('laser_thin', [
+        'drval 0',
+        'laser 7 0 0 40 10 6 7',
+        'log', 'logclr',
+        'laser 7 0 0 10 40 8 9',
+        'log',
+    ])
+
+    # L4: horizontal (ady=0, rama 1: y constante) y vertical (adx=0,
+    # rama 2: x constante — sin div por cero, la cola pre-chequea)
+    ok &= run_case('laser_axes', [
+        'laser 7 3 9 43 9 1 2',
+        'log', 'logclr',
+        'laser 7 8 4 8 44 3 4',
+        'log', 'logclr',
+        'drval 0',
+        'laser 7 2 6 2 26 5 6',
+        'log',
+    ])
+
+    # L5: degenerado 0x0 (solo SC/DR/SA/SC/DL) y flag por sentido de y
+    ok &= run_case('laser_edge', [
+        'laser 7 12 34 12 34 0 0xff',
+        'log', 'logclr',
+        'laser 7 0 100 30 20 7 8',
+        'log', 'logclr',
+        'laser 7 0 20 30 100 9 10',
+        'log',
+    ])
+
+    # L6: quirk +x — con x2<x1 el binario sigue avanzando x desde x1
+    ok &= run_case('laser_leftward', [
+        'laser 7 100 0 40 0 11 12',
+        'log', 'logclr',
+        'laser 7 50 0 10 30 13 14',
+        'log',
+    ])
+
+    print('SUITE B-M5.5+5.7: %s' % ('OK' if ok else 'FALLOS'))
     return 0 if ok else 1
 
 

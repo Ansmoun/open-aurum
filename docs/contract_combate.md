@@ -137,34 +137,45 @@ por byte obj[+5]); cámaras **(0x79468) / **(0x7946c).
    x_rel, y, r7, 1, sp[0]=img?, sp[4]=0, sp[8]=0, sp[0xc]=1,
    sp[0x10]=1)` (bl 0x69618) decrementando y (r5--) — estela del haz.
 
-### 1.7 drawLaser(x1, y1, x2, y2, arg5, arg6, arg7) — ELF 0x67260 / G 0x77260
+### 1.7 drawLaser(img, x1, y1, x2, y2, color_line, color_seg) — ELF 0x67260 / G 0x77260
 
-ASM 0x67260..0x673da. Sin literales GOT: todo por registro/pila
-(sp+0x48 = arg5, sp+0x4c = arg6, sp+0x50 = arg7).
+ASM 0x67260..0x673da. Sin literales GOT: todo por registro/pila.
+CORREGIDO en B-M5.7 (rev. 141, §36.86) contra dump insn-a-insn — la
+versión anterior tenía erratas (r0 = handle de imagen, no x1; dx/dy
+intercambiados; flag mal; args de DrawLine mal).
 
-1. `dx = |x2 - arg5|` (r4, abs por eors); `dy = |y1 - y2|` (r5, abs);
-   `flag = (x2 - arg5) | 1` (r2, no-cero).
-2. `GRP_SetColor(arg7)` (bl 0x69228, r0 = [sp+0x50]).
-3. `r0 = 100`; si `dy > dx`:
-   - `decideRunByRandomRate()` (bl 0x6bb80): si 0 → variante A
-     (0x672ea: bucle sobre |dy| con GRP_DrawSubImage bl 0x69618, args
-     r2=1?? — r3=2, sp[8]=2, sp[0xc]=4, r2=1, r3=0xc: segmentos finos),
-     si != 0 → variante B (0x6729e: bucle con GRP_DrawSubImageEX
-     bl 0x69668, r3=0x10, sp[8]=1, sp[0xc]=3, r3=7: segmentos gruesos).
-   - En ambas, por iteración: `blx 0x6e9b8` (__divsi3) para el paso y
-     `r2 += dx` / `r3 += dy` acumulado (línea por Bresenham con
-     división por eje mayor).
-4. Si `dy <= dx` (0x67330): simétrico sobre |dx| (r4): variante A
-   (0x67344: GRP_DrawSubImageEX r2=0x10, sp[0xc]=4) o variante B
-   (0x67386: GRP_DrawSubImageEX r2=0xc, sp[4]=1), avanzando y por dy.
+1. `adx = |x1 - x2|` (r5, abs por asr/eor @0x67262-6c); `ady =
+   |y1 - y2|` (r4, @0x67274-7a); `flag = (y1 > y2) ? -1 : 1`
+   (@0x6727c-84, idioma subs/asr con `1|t`).
+2. `GRP_SetColor(color_seg)` (bl 0x69228 @0x6728c, r0 = [sp+0x50]).
+3. Si `adx > ady` (@0x67292-94): itera adx veces con x = x1 + i e
+   y = y1 + flag*(acc/adx), acc += ady por iteración (`blx 0x6e9b8`
+   __divsi3 @0x672ae/0x672f8 — Bresenham por división).
+   `decideRunByRandomRate(100)` (r0=0x64 @0x67290, bl 0x6bb80
+   @0x67296; consume rand_less(10000)): con rate=100 devuelve
+   SIEMPRE 1 (100%100==0 → rand % 1 == 0 @0x6bba4-bbb8), así que el
+   camino vivo es el trazo GRUESO (0x6729e: GRP_DrawSubImageEX
+   0x69668 con args (x, y, 1, 0x10, img, 0, 1, 3, 7, 1)) y el FINO
+   (0x672ea: GRP_DrawSubImage 0x69618 con (x, y, 1, 0xc, img, 1, 2,
+   4, 1)) es código muerto para este caller.
+4. Si `adx <= ady` (0x67330): itera ady veces con y = y1 + flag*i y
+   x = x1 + i*adx/ady (cociente del acumulador REZAGADO una
+   iteración: r0 se carga en la fase de update 0x6736e/0x673aa).
+   Quirk: x SOLO avanza desde x1 (con x2<x1 se aleja de x2). Mismo
+   decideRunByRandomRate(100) (bl @0x67330): gruesa = 0x67344
+   (EX(x, y, 0x10, 1, img, 0, 0, 4, 7, 1)), fina = 0x67386
+   (DS(x, y, 0xc, 1, img, 1, 1, 4, 1)). Entrada al bucle por la cola
+   (b 0x673b6/0x6737a: cmp ANTES del cuerpo) — con ady==0 no itera
+   ni divide.
 5. Cierre (0x673c0): `GRP_SetAlpha(100)` (r0=0x64, bl 0x69230);
-   `GRP_SetColor(arg6)` (r0=[sp+0x4c], bl 0x69228);
-   `GRP_DrawLine(y1, x2, y2, arg5)` (bl 0x69368; r0=r6=y1, r1=r7=x2,
-   r2=[sp+0x2c]=y2, r3=[sp+0x48]=arg5).
+   `GRP_SetColor(color_line)` (r0=[sp+0x4c], bl 0x69228);
+   `GRP_DrawLine(x1, y1, x2, y2)` (bl 0x69368; r0=r6=x1, r1=r7=y1,
+   r2=[sp+0x2c]=x2, r3=[sp+0x48]=y2).
 
-HIPÓTESIS de alto nivel (marcada): renderiza un rayo con ruido entre
-(x1,y1) y (x2,arg5), con el eje mayor dividido en segmentos y
-variación aleatoria por segmento (dos grosores según rand).
+Confirmado (ya no hipótesis): renderiza un rayo Bresenham de (x1,y1)
+a (x2,y2) con img, color_seg para los segmentos y color_line para la
+línea final; el rand solo decide el grosor (y con rate=100, siempre
+grueso). Port 1:1 en effectobj_draw_laser (§36.86).
 
 ### 1.8 drawLaserEffect(obj, tipo) — ELF 0x673dc / G 0x773dc
 

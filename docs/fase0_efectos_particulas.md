@@ -6526,3 +6526,82 @@ Quedan como hooks para B-M5.7: drawLaserEffect 0x673dc y
 drawBossSkillLaser 0x67568 (ambos componen drawLaser 0x67260, el más
 complejo: Bresenham + rand). Suite 153/153, make 0 warnings. wiring =
 COORD. U-F0.116 NO implementado.
+
+## 36.86 B-M5.7 [M5] (2026-12-16, BRAVO, rev. 141) — PORT 1:1 de drawLaser 0x67260 (rayo Bresenham por división + decideRunByRandomRate); CORRECCIÓN a §1.7 de contract_combate.md (dx/dy, flag, firma y args de DrawLine)
+
+Dump: /tmp/bf2/drawlaser.asm (0x67260-0x673da, 176 insn). Sin pool de
+literales: todo por registro/pila (sp+0x48 = y2, sp+0x4c = color_line,
+sp+0x50 = color_seg).
+
+### Firma (CORRECCIÓN a §1.7)
+
+`drawLaser(img r0, x1 r1, y1 r2, x2 r3, y2 sp+0x48, color_line
+sp+0x4c, color_seg sp+0x50)`. El §1.7 anterior decía
+(x1,y1,x2,y2,arg5,arg6,arg7) con r0=x1 — errata: r0 se guarda en
+sp+0x28 y se usa como handle de imagen en TODOS los draws (r2 de
+0x69618/0x69668 y sp[0]); las parejas de coordenadas son (r1,r3) en el
+eje x y (r2,sp+0x48) en el eje y, y el cierre DrawLine 0x69368 recibe
+(r6, r7, sp+0x2c, sp+0x48) = (x1, y1, x2, y2), no "(y1,x2,y2,arg5)".
+
+### Cuerpo
+
+- adx = |x1−x2| (r5, abs por asr/eor @0x67262-0x6726c); ady = |y1−y2|
+  (r4, @0x67274-0x6727a). **flag** (@0x6727c-0x67284): idioma
+  `s = dys>>31; t = (s − dys)>>31; flag = 1|t` → flag = −1 si
+  y1 > y2, +1 si no (el §1.7 decía "(x2−arg5)|1": errata).
+- `GRP_SetColor(color_seg)` bl 0x69228 @0x6728c.
+- Si adx > ady (cmp/ble @0x67292-94; el §1.7 tenía dx/dy
+  intercambiados): itera adx veces, x = x1+i (paso 1),
+  y = y1 + flag*(acc/adx) con acc += ady por iteración (__divsi3
+  0x6e9b8 @0x672ae/0x672f8 — Bresenham por división, cociente del
+  acumulador). Si no: itera ady veces, y = y1 + flag*i,
+  x = x1 + acc/ady con acc += adx — el cociente del cuerpo i es el
+  acumulador REZAGADO una iteración (r0 se carga en la fase de
+  update, 0x6736e/0x673aa), i.e. i*adx/ady con wrap 32 bit; la entrada
+  al bucle es por la cola (b 0x673b6/0x6737a: cmp i,ady ANTES del
+  cuerpo), así que con ady==0 no itera ni divide.
+- **QUIRK +x**: el eje x SOLO avanza desde x1 (adds r0,r6,r0 con
+  cociente ≥ 0 y x = x1+i): con x2 < x1 el binario dibuja hacia la
+  derecha alejándose de x2. Los callers pasan x1 ≤ x2.
+- Grosor: `decideRunByRandomRate(100)` (r0=0x64 @0x67290, bl 0x6bb80
+  @0x67296 rama adx>ady / @0x67330 rama contrario; SI consume
+  rand_less(10000)). Con rate=100 devuelve SIEMPRE 1 (100%100==0 →
+  rand % (100/100) == 0, @0x6bba4-0x6bbb8), así que el trazo GRUESO
+  (GRP_DrawSubImageEX 0x69668) es el camino vivo y el FINO
+  (GRP_DrawSubImage 0x69618) es CÓDIGO MUERTO para este caller;
+  ambos portados 1:1 (otros rates los activarían). Constantes crudas:
+  - gruesa rama adx>ady: EX(x, y, 1, 0x10, img, 0, 1, 3, 7, 1)
+    (@0x672b2-0x672d4)
+  - fina rama adx>ady: DS(x, y, 1, 0xc, img, 1, 2, 4, 1)
+    (@0x672fc-0x6731a)
+  - gruesa rama contraria: EX(x, y, 0x10, 1, img, 0, 0, 4, 7, 1)
+    (@0x6734a-0x67366)
+  - fina rama contraria: DS(x, y, 0xc, 1, img, 1, 1, 4, 1)
+    (@0x6738c-0x673a2)
+  (w/h simétricos 1×0x10 / 0x10×1 según orientación; el §1.7 tenía
+  las variantes A/B intercambiadas en la rama 2.)
+- Cierre @0x673c0-0x673d6: `GRP_SetAlpha(100)` (r0=0x64, bl 0x69230),
+  `GRP_SetColor(color_line)` (bl 0x69228), `GRP_DrawLine(x1, y1, x2,
+  y2)` (bl 0x69368).
+
+### Port y golden
+
+- `port/src/effectobj.c`: `effectobj_draw_laser(d, img, x1, y1, x2,
+  y2, color_line, color_seg)` con acumuladores u32-wrap y división C
+  (trunc = __divsi3). Hooks nuevos en `EffectObjDraw`: decide_rate
+  (0x6bb80), set_color (0x69228), draw_line (0x69368),
+  draw_sub_image_ex (0x69668, 10 args: x,y,w,h,img,sp4,sp8,spC,sp10,
+  sp14).
+- `tests/effectobj_golden.c`: hooks DR/SC/DL/DX2 + comandos
+  `drval <n>` y `laser <img> <x1> <y1> <x2> <y2> <color_line>
+  <color_seg>`.
+- `tests/effectobj_test.py`: mirror de drawLaser + 6 casos nuevos
+  (diag gruesa, empinada, fina con drval 0, ejes horizontal/vertical,
+  degenerado 0x0 + flag por sentido, quirk +x con x2<x1). 20/20 OK.
+  Verificación manual contra el dump: SC=color_seg, DR 100,
+  Bresenham trunc (p.ej. (5,0)→(15,60): x_i = 5 + i*10/60, última
+  (14,59)), cierre SA 100/SC color_line/DL. Suite 153/153, make all
+  0 warnings (wiring = COORD).
+
+drawLaserEffect 0x673dc y drawBossSkillLaser 0x67568 siguen como
+hooks del dispatcher (componen drawLaser; siguiente unidad).

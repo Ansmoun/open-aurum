@@ -885,3 +885,40 @@ tope de 512 entradas del log del driver). Suite 153/153, make 0
 warnings. Quedan hooks: drawLaserEffect 0x673dc + drawBossSkillLaser
 0x67568 (componen drawLaser 0x67260) = B-M5.7. wiring = COORD.
 U-F0.116 NO implementado. docs: §36.85, INDEX rev.140, §1.11 corregido.
+
+## B-M5.7 (rev. 141) — PORT 1:1 de drawLaser 0x67260
+
+Dump /tmp/bf2/drawlaser.asm (0x67260-0x673da, 176 insn) leído
+insn-a-insn; sin pool de literales (todo por registro/pila: sp+0x48=y2,
+sp+0x4c=color_line, sp+0x50=color_seg). Port en
+port/src/effectobj.c::effectobj_draw_laser + 4 hooks nuevos en
+EffectObjDraw (decide_rate 0x6bb80, set_color 0x69228, draw_line
+0x69368, draw_sub_image_ex 0x69668 de 10 args). Hallazgos:
+- Firma real (img, x1, y1, x2, y2, color_line, color_seg) — CORRECCIÓN
+  §1.7 de contract_combate.md: r0 es handle de imagen (sp+0x28), no x1;
+  parejas (r1,r3)=x y (r2,sp48)=y; DrawLine final (x1,y1,x2,y2).
+- flag=(y1>y2)?-1:1 (idioma subs/asr con 1|t @0x6727c-84), no
+  "(x2-arg5)|1".
+- Bresenham por división: rama adx>ady itera adx (x=x1+i, y=y1 +
+  flag*(acc/adx), acc+=ady); rama contraria itera ady (y=y1+flag*i,
+  x=x1+acc/ady con acc+=adx y cociente REZAGADO una iteración — r0 se
+  carga en update 0x6736e/0x673aa; equivalente a i*adx/ady con wrap
+  32b). Entrada de la rama 2 por la cola (cmp ANTES del cuerpo): con
+  ady==0 no hay div 0/0.
+- QUIRK +x: x solo avanza desde x1 (adds r0,r6,r0, cociente ≥ 0); con
+  x2<x1 se dibuja alejándose de x2.
+- decideRunByRandomRate(100) (r0=0x64 en ambas ramas): con rate=100
+  devuelve SIEMPRE 1 (100%100==0 → rand%(100/100)==0 @0x6bba4-bbb8) →
+  trazo GRUESO (DrawSubImageEX) vivo, FINO (DrawSubImage) CÓDIGO
+  MUERTO para este caller; portado 1:1 igualmente. Constantes: EX
+  (1,0x10,img,0,1,3,7,1)/(0x10,1,img,0,0,4,7,1); DS
+  (1,0xc,img,1,2,4,1)/(0xc,1,img,1,1,4,1).
+- Cierre: SetAlpha(100) 0x69230, SetColor(color_line) 0x69228,
+  DrawLine(x1,y1,x2,y2) 0x69368.
+Golden: driver +hooks DR/SC/DL/DX2 + comandos drval/laser; mirror
+draw_laser; 6 casos nuevos (diag, empinada, fina drval 0, ejes,
+degenerado 0x0 + flag, quirk +x) — 20/20 OK, verificación manual contra
+el dump (SC primero, DR 100, Bresenham trunc, cierre). Suite 153/153,
+make all 0 warnings. drawLaserEffect 0x673dc + drawBossSkillLaser
+0x67568 siguen como hooks (siguiente unidad). wiring = COORD.
+U-F0.116 NO implementado. docs: §36.86, INDEX rev.141, §1.7 corregido.

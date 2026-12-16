@@ -141,6 +141,43 @@ static void h_draw_sub(int x, int y, int w, int p3, int img, int s4,
     lput(b);
 }
 
+static int dr_ret = 1;
+
+static int h_decide(int n)
+{
+    char b[32];
+
+    snprintf(b, sizeof b, "DR %d", n);
+    lput(b);
+    return dr_ret;
+}
+
+static void h_set_color(uint32_t c)
+{
+    char b[32];
+
+    snprintf(b, sizeof b, "SC %u", c);
+    lput(b);
+}
+
+static void h_draw_line(int x1, int y1, int x2, int y2)
+{
+    char b[80];
+
+    snprintf(b, sizeof b, "DL %d %d %d %d", x1, y1, x2, y2);
+    lput(b);
+}
+
+static void h_draw_sub_ex(int x, int y, int w, int h, int img, int s4,
+                          int s8, int sc, int s10, int s14)
+{
+    char b[128];
+
+    snprintf(b, sizeof b, "DX2 %d %d %d %d %d %d %d %d %d %d", x, y, w,
+             h, img, s4, s8, sc, s10, s14);
+    lput(b);
+}
+
 static void reset_hooks(void)
 {
     memset(d, 0, sizeof *d);
@@ -163,6 +200,10 @@ static void reset_hooks(void)
     d->draw_boss_skill_laser = h_bsl;
     d->draw_image = h_draw_image;
     d->draw_sub_image = h_draw_sub;
+    d->decide_rate = h_decide;
+    d->set_color = h_set_color;
+    d->draw_line = h_draw_line;
+    d->draw_sub_image_ex = h_draw_sub_ex;
 }
 
 static uint32_t *tail_u32(uint32_t *buf, int *n, char **save)
@@ -239,6 +280,19 @@ int main(void)
         } else if (!strcmp(c, "draw")) {
             reset_hooks();
             effectobj_draw(d, obj0);
+        } else if (!strcmp(c, "drval")) {
+            dr_ret = (int)strtol(strtok(NULL, " "), NULL, 0);
+        } else if (!strcmp(c, "laser")) {
+            int img = (int)strtol(strtok(NULL, " "), NULL, 0);
+            int x1 = (int)strtol(strtok(NULL, " "), NULL, 0);
+            int y1 = (int)strtol(strtok(NULL, " "), NULL, 0);
+            int x2 = (int)strtol(strtok(NULL, " "), NULL, 0);
+            int y2 = (int)strtol(strtok(NULL, " "), NULL, 0);
+            int cl = (int)strtol(strtok(NULL, " "), NULL, 0);
+            int cs = (int)strtol(strtok(NULL, " "), NULL, 0);
+
+            reset_hooks();
+            effectobj_draw_laser(d, img, x1, y1, x2, y2, cl, cs);
         } else if (!strcmp(c, "log")) {
             int k;
 

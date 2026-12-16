@@ -69,6 +69,16 @@ struct EffectObjDraw {
     void (*draw_laser_effect)(int img, int frame);       /* 0x673dc, t=0xb9 */
     void (*draw_boss_skill_laser)(void *obj);            /* 0x67568, t=0xba */
 
+    /* drawLaser 0x67260 (B-M5.7): decideRunByRandomRate @0x6bb80
+     * (consume rand_less(10000)), GRP_SetColor @0x69228,
+     * GRP_DrawLine @0x69368 y GRP_DrawSubImageEX @0x69668
+     * (x, y, w, h, img, sp4, sp8, spC, sp10, sp14). */
+    int (*decide_rate)(int n);
+    void (*set_color)(uint32_t c);
+    void (*draw_line)(int x1, int y1, int x2, int y2);
+    void (*draw_sub_image_ex)(int x, int y, int w, int h, int img,
+                              int s4, int s8, int sc, int s10, int s14);
+
     /* Beams portados 1:1 (B-M5.6): 0x79210/0x79214 (dims de pantalla
      * para RedRush), *(0x79490) (tabla s8 de pares por obj[5] para
      * YellowFocus), GRP_DrawImage 0x6964a y GRP_DrawSubImage 0x69618. */
@@ -92,5 +102,13 @@ void effectobj_draw_boss_canon_beam(const EffectObjDraw *d,
                                     void *obj, int img);      /* 0x67628 */
 void effectobj_draw_boss_marduk_beam(const EffectObjDraw *d,
                                      void *obj, int img);     /* 0x676bc */
+
+/* drawLaser 0x67260 (B-M5.7): rayo Bresenham de (x1,y1) a (x2,y2) con
+ * img; color_seg -> SetColor inicial, color_line -> SetColor previo a
+ * DrawLine. Ambos ejes iterados con __divsi3; decideRunByRandomRate(100)
+ * elige grosor (EX siempre para rate=100; SubImage queda para otros
+ * rates). */
+void effectobj_draw_laser(const EffectObjDraw *d, int img, int x1, int y1,
+                          int x2, int y2, int color_line, int color_seg);
 
 #endif /* EFFECTOBJ_H */

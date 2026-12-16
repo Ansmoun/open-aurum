@@ -1249,3 +1249,46 @@ Re-trazado insn a insn con correcciones REALES al port (el binario manda):
   (7 records, diagonal conn=7 en rec 142), painted/checksum + 12
   muestras) — 4 checks VERDE.
 - Fila 0x3d4f8 -> 1:1 (re-trazado u315, c05 §39) | mm2_test.py.
+
+## §40 u316 — getSetNameDefineIdx @0x5c258 (0x5e4 B, ELF; Ghidra
+## 0x6c258): re-trazado completo, default del port corregido
+- Trazado insn a insn (dump capstone completo, 714 lineas). Prologo:
+  bl 0x58d48 -> gate `(s8)unit[0] == (s8)*(u8*)*(GOT 0x79314)` (tipo
+  heroe), [sp+4] = resultado; [sp] = arg2 (modo). Dispatch uhi
+  (0x6e9a4 = __gnu_thumb1_case_uhi, tabla u16 @0x5c27a =
+  [0004, 0242, 0242, 029c], target = 0x5c27a + 2*entry) sobre arg2+1:
+  modo -1 -> dispatch por estado; 0/1 -> 0x5c6fe; 2 -> 0x5c7b2; >=3 ->
+  exit 0x5c822 (return r3). Los modos 0/1/2 NO estan portados (los
+  callers del port solo usan modo -1) — quedado documentado.
+- Dispatch por (s8)unit[0x96] (switch uqi 0x6e990, tabla bytes
+  @0x5c2e2): 0/0x2d -> 0x5c2e2; 1,3 -> 0x5c35a; 2 -> 0x5c38e;
+  4 -> 0x5c482; 5 -> 0x5c568; 0xb -> 0x5c31a; 0xc -> 0x5c69c;
+  0xe -> 0x5c4e4; default -> 0x5c6be.
+- Formula comun (tail 0x5c5d8/0x5c5e0): resultado = (s8)DEF[set]
+  [0x388 + 0x42*block + frame], DEF = animDataDefine array (GOT slot
+  0xfffffa7c -> 0x79930), set = (s16)unit[4], frame = (s16)unit[0xac]
+  % len, len = getArrayDataLength 0x45d30 (fila del bloque, cap 0x42)
+  = n de frames del bloque. Cache global *(GOT 0xfffff950 -> 0x79504).
+- Cadenas verificadas EXACTAS contra paperdoll_state_block_full:
+  1/3: dir+4 -> 4 -> dir -> 0; 2: dir+8 -> 8 -> dir+4 -> 4 -> dir -> 0;
+  4: 12 -> 0; 5 heroe: dir -> 0 (frame = counter%len); 5 no-heroe:
+  12+dir -> 12 -> dir -> 0 con frame = row[4] si counter<=1 (r1=4 en
+  0x5c672) y row[len-1] (lit 0x387 @0x5c694) si counter>1; 0xb/0xc:
+  16+dir sin fallback, frame = getHeroSkillMotionAnimNumber 0x58d68
+  (= Ghidra 0x68d68) o 0x5c184/0x5c0bc si el gate 0x58d48 da 0;
+  0xe: 12+dir -> 0.
+- **CORRECCION**: el port fundia el caso 0/0x2d del binario (0x5c2e2:
+  bloque dir con fallback 0) con el default; el default REAL
+  (0x5c6be) = bloque 0 FIJO sin cadena (len = ADL(DEF[set]+0x388), sin
+  fallback; frame = counter%len). Port corregido: case 0/0x2d con
+  cadena dir->0, default = b=0. Cabecera de paperdoll_state_block_full
+  reescrita con la traza completa.
+- Quedado: frame del estado 5 no-heroe (counter<=1 -> frame 4) vive en
+  el frame-domain de rayapp, no en paperdoll.c — documentado, no
+  replicado aqui.
+- **Golden nuevo**: tests/gsdi_golden.c + gsdi_test.py (espejo Python
+  independiente de las cadenas; AnimData sintetico con 3 configs de
+  longitudes: all-full, solo-bloque-0, holes 4-7/12-15; 11 estados x
+  4 dirs x 2 hero x 3 configs) — 264 checks VERDE.
+- Fila 0x5c258 -> 1:1 (re-trazado u316, default corregido, c05 §40) |
+  gsdi_test.py.

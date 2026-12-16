@@ -343,7 +343,7 @@ Leyenda de verificación:
 | 0x479f0 | 0x579f0 | `getGameReadyStatus` | zone.h | 1:1+golden | zone_test.py |
 | 0x28da0 | 0x38da0 | `getLogoStatus` | boot.c, shop.c | 1:1+golden | bootlogo_test.py, combo_test.py |
 | 0x50d9c | 0x60d9c | `getRewardFromTarget` | enemyai.h, levelup.h, reward.c … | 1:1+golden | levelup_golden.c, reward_golden.c, reward_test.py |
-| 0x5c258 | 0x6c258 | `getSetNameDefineIdx` | paperdoll.c, paperdoll.h, rayapp.c | 1:1 | - |
+| 0x5c258 | 0x6c258 | `getSetNameDefineIdx` | paperdoll.c, paperdoll.h, rayapp.c | 1:1 (re-trazado u316, default corregido, c05 §40) | gsdi_test.py |
 | 0x2471c | 0x3471c | `getStatusValue` | event.c, event.h, main.c … | 1:1+golden | event_test.py |
 | 0x60da2 | 0x70da2 | `getTargetDirection` | skill.c, skill.h | 1:1+golden | attack_test.py, combo_test.py, skill_test.py |
 | 0x60dd2 | 0x70dd2 | `getTargetDirection1` | enemyai.c | 1:1+golden | combo_test.py |

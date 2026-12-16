@@ -4193,3 +4193,20 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   checksums + 12 muestras) 4 checks VERDE. make all 0 warnings.
   Fila 0x3d4f8 -> 1:1 (re-trazado u315, c05 §39) | mm2_test.py.
   Tiempo real: ~13 min.
+- u316 (min ~140-152 de jornada): re-trazado getSetNameDefineIdx
+  @0x5c258 (0x5e4 B, capstone insn a insn, 714 lineas): dispatch uhi
+  (0x6e9a4, tabla u16 @0x5c27a) sobre arg2+1 (modo -1/0/1/2; modos
+  0/1/2 sin portar — quedado) y switch uqi (0x6e990, tabla bytes
+  @0x5c2e2) por (s8)unit[0x96]: 0/0x2d, 1/3, 2, 4, 5 (heroe/
+  no-heroe via gate 0x58d48), 0xb, 0xc, 0xe, default. Cadenas de
+  bloque verificadas EXACTAS vs paperdoll_state_block_full (tail
+  0x5c5d8: DEF[set][0x388 + 0x42*block + frame], len = ADL 0x45d30
+  cap 0x42, frame = counter%len). CORRECCION: el default real
+  (0x5c6be) es bloque 0 FIJO sin cadena; el port lo fundia con el
+  caso 0/0x2d (0x5c2e2, bloque dir con fallback 0) — separados en
+  paperdoll.c + cabecera reescrita con la traza. Quedado: frame
+  counter<=1 -> 4 del estado 5 no-heroe vive en rayapp (frame
+  domain). Golden nuevo tests/gsdi_golden.c + gsdi_test.py (3
+  configs de longitudes x 11 estados x 4 dirs x 2 hero) 264 checks
+  VERDE. make all 0 warnings. Fila 0x5c258 -> 1:1 (re-trazado u316,
+  default corregido, c05 §40) | gsdi_test.py. Tiempo real: ~22 min.

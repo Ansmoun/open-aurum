@@ -2224,3 +2224,54 @@ lecturas PT_LOAD):
   la insn que usa el registro cargado — eso se hace por sitio. Coherente
   con el pitfall A-V30 (mi barrido usa palabras crudas alineadas, no
   decodificador BL).
+
+## u-BM5.63 (reloj ~14min, 16-dic sesión vespertina) — B2 VEREDICTO: (a) fuente del 0xe = unit[0x96] (estado), no tabla; (b) sub_5becc = getBossDataValue, contrato CONFIRMADO insn-a-insn
+- MUESTREO B1 (previo a B2): B-F2.1..B-F2.5 (rev.111-115 + re-verificación
+  rev.130-134, commits 47c3f04..b5a1d70) ya cerraban los 5 módulos del carril
+  [C05] (questbookui/questionpopup/sceneinput/touchevent/uibox). Confirmación
+  por muestreo contra ELF: lit 0x00ffffe3 @0x39318 (u81), colores
+  0x002b2b2b/0x00c6c6c6 @0x61ae4/8 y bl 0x69468 @0x61ade (u80), halves
+  @0x34214/50/76 = 0x9000/0x9600/0x9600 (str de 5º arg FillBox=0) y
+  @0x34526/4c = 0x9301 (str dots) en questbookui — TODO conforme. B1 queda
+  CERRADA (sin tercera pasada; el COORD la pidió por estado de partida que
+  antedataba el cierre de 03:41 UTC).
+- (a) FUENTE DEL 0xE — RESUELTA. Re-trazado propio del bloque 0x5c940-0x5ca50
+  de drawUnit: el cmp r3,#0xe @0x5c9ec compara r3 = (s8)u[0x96] (leído
+  @0x5c94c, sign-ext 0x5c94e-50) — es la CONTINUACIÓN de la cadena de
+  estados de la rama tipo 0x74 (cmp (s16)u[2],0x74 @0x5c944; estados
+  1/3 → beq/bne 0x5c94a-58 al sub-camino del loop; el resto cae a 0x5c9ec).
+  La hipótesis de u-BM5.57 ("entry+1 == 0xe en loop de tabla") era una mala
+  atribución del predecesor: el loop de la tabla vive en 0x5c978-0x5c9e2
+  (otro camino) y su tabla (slot GOT 0x79490 → 0x7d8c0, pool @0x5D06c,
+  verificado) es de offsets de slots del sub-camino 1/3, no de la rama 0xe.
+- Cadena completa del tinte celeste modo 5 (dos escritores convergentes):
+  updateBossUnit caso 0xd → setUnitStatus(u,0xe) @0x5cf4c-50 (bl 0x58df0,
+  r1=0xe @0x5cf4e) → getBossDataValue(u,4) @0x5cf58 → str r0,[*(GOT 0x79CA0)]
+  = timer universal 0x11c470 @0x5cf62 (pool @0x5D068 → slot 0x79CA0 →
+  0x11C470, verificado) → u[0xc9]=5 @0x5cf68 + u[0xcc]=0x87d2ee @0x5cf6e
+  (lit @0x5ca50 = 0x0087d2ee). drawUnit re-aplica el MISMO par cada frame
+  SOLO para unidades de tipo 0x74 con u[0x96]==0xe (0x5c9ec-0x5c9fc). El
+  estado 0xe = estado post-skill del boss (entra desde 0xd, contract_boss §7);
+  la semántica de Aurum.md §4.9 ("modo 5 = estado 0xe") queda CONFIRMADA.
+- (b) sub_5becc — CONTRATO CONFIRMADO (coincide byte a byte con contract_boss
+  §3, que ya lo nombra getBossDataValue; mi trazado independiente lo cierra):
+  sub_5becc(u, idx) = (s8)bossDataTable[u[2]-0x6f][fase*19 + idx], con
+  -1 si idx<0 (@0x5bed2-4) o (u[2]-0x6f) unsigned >5 (@0x5beda-de);
+  fase = (s8)*(0x1109CC) (r4 = *(GOT 0x79C80), slot imagen 0x1109cc verificado).
+  Despacho por tipo: veneer __gnu_thumb1_case_uqi @0x6e990 (bl @0x5bee6, lee
+  byte de tabla inline @0x5beea = [3,5,7,9,13,11] y suma 2*byte a lr) →
+  0x5bef0/4/8/fc/00/04 → pool 0x5BF24..0x5BF38 (0xfffffdd0..0xfffffde4) →
+  slots GOT 0x79C84..0x79C98 (todos R_ARM_RELATIVE, imagen = vaddr) →
+  tablas: 0x6f→0xD9075, 0x70→0xD90E7, 0x71→0xD9120, 0x72→0xD90AE,
+  0x73→0xD903C, 0x74→0xD9003. Contenido volcado y conforme con §3 (fila
+  ejemplo boss 0x74 fase0 [10,0,1,30,50,0,0,43,2,2,41,0,0,41,0,0,43,2,2]
+  en 0xD9003 exacta; skill 0x78=120 @campo 16 de 0xD903C fases 1-2, el que
+  §7 excluye de repetición).
+- CORRECCIÓN de convención propia en vuelo: la palabra de imagen de un slot
+  R_ARM_RELATIVE ES la vaddr (rejilla u-BM5.61: slot 0x791f4 imagen
+  0x1ec1a0 = destino). En esta unidad di por buena primero la variante
+  "+0x1000" (que hubiese hecho el global de fase 0x1119CC y tablas 0xDA0xx);
+  descartada contra la rejilla verificada y contra contract_boss (0x1109CC
+  y 0x11C470 correctos).
+- Sin cambios de código (unidad de veredicto; el port ya hace 1:1 ambos
+  caminos, u-BM5.55). HIPÓTESIS ABIERTAS DEL PROMPT: CERRADAS LAS DOS.

@@ -3464,3 +3464,69 @@ dynsym: `0005993d 64 FUNC GLOBAL getBodyCostumeImgIdx` (1374). Cierra la cadena 
 
 - Dump 0x5993c..0x59980 (disann); tabla y slot leídos crudos (0x798f4→0x7c912).
 - dynsym: getBodyCostumeImgIdx (1374, 64); caller único por barrido BL.
+
+## §83 u362 — createNewUnitImage 0x434e5 (152 B, 0x434e4..0x4357c): re-trazado insn a insn
+
+dynsym: `000434e5 152 FUNC GLOBAL createNewUnitImage` (1303), `0006c20d 8 FUNC GLOBAL FILE_GetResourceData` (578), `0006bd75 24 FUNC GLOBAL UTIL_ByteToInt` (134), `0006bd9f 12 FUNC GLOBAL UTIL_ByteToShort` (365), `0006cab5 80 FUNC GLOBAL GL_CreateSubTextureByImage` (1304).
+
+### Trazado (r0 = imageId, r1 = nombre de recurso, r2 = array destino)
+
+```
+0x434e4  push {r4,r5,r6,r7,lr} ; sub sp,#0x2c
+0x434e8  movs r6,#0
+0x434ea  str r0,[sp,#8]                ; imageId
+0x434ec  adds r0,r1,#0                 ; nombre
+0x434ee  add r1,sp,#0x24
+0x434f0  adds r7,r2,#0                 ; dest (avanza +4 por frame)
+0x434f2  str r6,[sp,#0x24]             ; handle = NULL
+0x434f4  bl 0x6c20c                    ; FILE_GetResourceData(nombre, &handle, 0)
+0x434f8  adds r1,r6,#0                 ; 0
+0x434fa  ldr r0,[sp,#0x24]             ; res = data ptr
+0x434fc  bl 0x6bd74                    ; r4 = UTIL_ByteToInt(res, 0)   (offset de header)
+0x43502  adds r1,r4,#0
+0x43506  bl 0x6bd9e                    ; sp+0xc = (s16)res[r4]        = COUNT frames
+0x4350a  adds r1,r4,#2
+0x4350e  bl 0x6bd9e                    ; sp+0x10 = (s16)res[r4+2]     = A (celda rejilla)
+0x43514  adds r1,r4,#4
+0x4351a  bl 0x6bd9e                    ; sp+0x14 = (s16)res[r4+4]     = B (celda rejilla)
+0x4351e  adds r5,r4,#6                 ; r5 = r4+6 (meta por frame)
+0x43522  adds r4,r6,#0                 ; i = 0
+0x4356c  ldr r3,[sp,#0xc] ; ldr r0,[sp,#0x24]
+0x43570  cmp r4,r3
+0x43572  blt 0x43526                   ; i < COUNT
+0x43574  bl 0x6bfc4                    ; MC_knlFree(res)   (r0 = res)
+0x43578  fin
+; --- cuerpo por frame ---
+0x43526  adds r1,r5,#0
+0x4352c  bl 0x6bd9e                    ; r6 = (s16)res[r5]        = w_i
+0x4352c  adds r1,r5,#2
+0x43532  bl 0x6bd9e                    ; sp+0x18 = (s16)res[r5+2] = h_i
+0x4353a  adds r0,r4,#0 ; movs r1,#5
+0x4353c  blx 0x6ea94                   ; __aeabi_idivmod: r0 = i/5 (descartado), r1 = i%5
+0x43540  ldr r3,[sp,#0x10]
+0x43548  muls r2,r1,r2                 ; x = (i%5) * A
+0x4354a  movs r1,#5 ; adds r0,r4,#0
+0x4354e  blx 0x6e9b8                   ; __divsi3 → r0 = i/5
+0x43552  ldr r2,[sp,#0x14]
+0x4355a  muls r3,r0,r3                 ; y = (i/5) * B
+0x4355c  ldr r2,[sp,#0x18]             ; h_i
+0x4355e  adds r0,r7,#0                 ; &dest[i]
+0x43556  str r6,[sp]                   ; arg pila 1 = w_i
+0x43562  str r2,[sp,#4]                ; arg pila 2 = h_i
+0x43564  ldr r2,[sp,#0x1c]             ; x
+0x43566  bl 0x6cab4                    ; GL_CreateSubTextureByImage(&dest[i], imageId, x, y, w_i, h_i)
+0x4356a  adds r7,#4 ; adds r5,#4 ; adds r4,#1
+0x4356c  (loop)
+```
+
+### Semántica (byte-level)
+
+`createNewUnitImage(imageId, resName, dest)`: carga el recurso `resName` (FILE_GetResourceData), lee el offset de header con UTIL_ByteToInt(res,0) y de ahí: COUNT = (s16)@[hdr], A = (s16)@[hdr+2], B = (s16)@[hdr+4]. Para cada frame i < COUNT: w_i = (s16)@[hdr+6+4i], h_i = (s16)@[hdr+8+4i]; crea una sub-textura del spritesheet `imageId` en dest[i] con **rejilla de 5 columnas**: x = (i%5)*A, y = (i/5)*B, tamaño w_i × h_i (GL_CreateSubTextureByImage). Libera el recurso con MC_knlFree 0x6bfc5.
+
+- Callers (bl, 10): 0x436fa, 0x438fa, 0x43af8, 0x43d18, 0x43f56, 0x44176, 0x44392, 0x445d2, 0x447f8, 0x44a16 — los homólogos "checkAndCreate*" de las capas de equipo (p.ej. 0x43af8 en checkAndCreateBody 0x43979, 440 B), simétricos de la familia checkAndFree* de u358 (que liberan exactamente estos arrays con GL_DestroyTexture + MC_knlFree).
+
+### Verificación
+
+- Dump 0x434e4..0x43580 (disann); callees identificados por dynsym.
+- Barrido BL completo → 10 callers; contenedor verificado para 0x43af8/0x43b2a (checkAndCreateBody 0x43979).
+- El resto de contenedores (0x436fa etc.) corresponden a las demás capas por adyacencia a la familia (no se verificó cada uno individualmente — nota honesta; el patrón checkAndCreate<capa> está junto a su checkAndFree<capa> en todas las direcciones).

@@ -4697,3 +4697,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   lineal de 172 records {s16,s16} en tabla fija 0x7c912 (0x2b0 B);
   devuelve índice o -1 (0xffff). Caller único: setHeroCharSetNumber.
   Detalle en c05 §82.
+- u362 (contador real 92): re-trazado insn-a-insn de createNewUnitImage
+  0x434e5 (152 B). Carga recurso (FILE_GetResourceData), lee header
+  (ByteToInt/ByteToShort): COUNT/A/B; por frame i crea sub-textura del
+  spritesheet con rejilla 5 columnas (x=(i%5)*A, y=(i/5)*B, w/h por
+  frame) via GL_CreateSubTextureByImage, y libera con MC_knlFree.
+  10 callers = capas checkAndCreate* (simétricas de u358). Detalle en
+  c05 §83.

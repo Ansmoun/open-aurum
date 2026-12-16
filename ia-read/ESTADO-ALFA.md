@@ -6078,3 +6078,4 @@ Contador: 7612 s.
 - u487: contract_jni §50 estado final del modelo JNI (5 puntos, 6 validaciones, 47/47 oráculos, 4 enigmas abiertos para próxima sesión).
 - u488: enigma stopVibrator CERRADO — 0 bl, 0 literales: solo Java lo llama. Corrección honesta de u455: bl startVibrator real @0x60CEC (0x60CBC es entrada del gate); helper 0x60CA0 reset-flags sin JNI, 11 llamadores. 13 checks TODO CONFORME (contract_jni §51).
 - u489: enigma init env REDUCIDO — relocations R_ARM_RELATIVE sobre 0x791EC/0x791F0 (addends 0x202620/0x202624, ambas celdas y struct 0x1062D8 en .bss 0x1062D4-0x202629); 42/40/43 pares lectores, 0 escritores pc-rel; patrón wrapper consistente con AttachCurrentThread (HIPÓTESIS). 21 checks TODO CONFORME (contract_jni §52).
+- u490: bateria total re-ejecutada con los 49 oraculos (u488 y u489 incluidos): 49 conformes, 0 fallando, TODO CONFORME. Estado verificado de cierre de jornada.

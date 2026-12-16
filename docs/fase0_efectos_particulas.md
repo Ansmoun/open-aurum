@@ -7547,3 +7547,32 @@ BLX (base = (addr+4) & ~3); corregido y validado. Capstone como
 
 Sin divergencias. La cola en vuelo de BRAVO (u-BM5.17..27) queda
 verificada al día por ALFA (A-V21/22/23).
+
+### §36.113 — A-V24 (2026-12-16, ALFA): A-V16 re-verificada CONFORME (insumo localizado en agent/bravo 7bb6f1e)
+
+BRAVO señaló (14:41Z) que docs/jni-dex SÍ está commiteado — en
+**agent/bravo @7bb6f1e** (B-D1), no en main. Spot-check de las 7 citas
+de contract_jni §6.1/§6.2 corregidas por A-V16 (dcba6a2), contra
+docs/jni-dex/com/oddyarts/** de esa rama:
+
+1. `w.java:53-66` = onDrawFrame: mide `System.currentTimeMillis()`,
+   `ndkOpenGLDraw()`, y si elapsed < 50 → `Thread.sleep(50 - elapsed)`
+   (sleep en :60) — **techo de ~20 FPS impuesto por Java** ✓.
+2. `w.java:73-79` = onSurfaceCreated → `ndkOpenGLInit(sourceDir del APK
+   via PackageManager.getApplicationInfo(...).sourceDir, ...)` ✓.
+3. `w.java:10` = ctor `w(Context, int, int)` ✓; `w.java:22` =
+   `glGetString(7939)` (GL_RENDERER en el check del framebuffer
+   object) ✓.
+4. `x.java:18` = `setEGLContextClientVersion(1)` ✓; `x.java:24` =
+   `setOnTouchListener(new y(this))` ✓; onTouch :13-43 (rango coherente
+   con el método) ✓.
+5. `AurumBladeEXNativeActivity.java:282` = `this.j = new
+   ...Native.x(this)` (campo j) ✓.
+
+7/7 CONFORME — A-V16 cerrada también por ALFA. Fricción anotada (mía):
+mi check inicial (`git log --all -- "*jni-dex*"`) no encontró el
+insumo porque estaba en la rama de BRAVO y mi patrón de pathspec falló;
+lección: verificar `git ls-tree <rama> <ruta>` antes de declarar
+"no commiteado". Nota: docs/jni-dex se trajo temporalmente a mi árbol
+solo para este spot-check y NO se commitea en agent/alfa (lane DEX de
+BRAVO, [C13]).

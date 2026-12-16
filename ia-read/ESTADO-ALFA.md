@@ -4836,3 +4836,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x66fe0 movs r2,#0, 0x66fb6 blt→0x66fd8 [raw db0f = imm8 0x0f,
   target insn+4+imm8*2], 0x66fd0 str r7,[r1,r4], 0x67afe rsbs,
   0x67b0c str r7,[r1,#8], 0x67b0e stm r2!,{r6}).
+- A-V24 (contador real 135): A-V16 re-verificada CONFORME 7/7 — insumo
+  docs/jni-dex está en agent/bravo @7bb6f1e (mi check inicial falló por
+  pathspec/rama, lección anotada); citas w.java:53-66/73-79/10/22,
+  x.java:18/24, Activity:282 todas correctas. A-V16 cerrada por ambos.
+  Detalle en §36.113.

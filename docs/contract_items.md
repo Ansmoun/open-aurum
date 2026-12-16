@@ -456,3 +456,386 @@ llama con 0 @0x2bb66 tras superarse el frame 29 → el ciclo de fabricación
 se repite CADA 30 FRAMES (corrige el quirk "cada frame" de §7.2), y
 handleItemInvenPopup lo llama @0x3e722 (2º caller, blsweep). setPopupNextStepType 0x277d8
 (0) en la misma secuencia resetea el next-step 0x10eb0c.
+
+## 8. drawItemSimpleInfo(rec /*r0*/, x /*r1*/, y /*r2*/, compact /*r3*/) 0x2e0ec..0x2e9b0 (2284 B código + pools hasta 0x2e9e8; dynsym 0x2e0ed size 2300) — u266 (CERRADO trazado 1:1, sin port)
+
+- Tooltip simple de item. rec = record de 0x6a (mainItemInven/stash/equip):
+  +0 s16 id, +0xc s8 count, +0x12 s8 grade, +0x14/+0x16 s16, +0x18..0x1c
+  5 slots de gem (s8, -1 vacío), +0x1e s16, +0x2a nombre inline.
+- GOT base r6 = 0x79eb4 (pool 0x4bda6 @0x2e3d8, `add r6,pc` @0x2e10a).
+  Slots: gamePlayingImg 0x792d4→0x11c670, itemIconImg 0x792dc→0x11c5ec,
+  ITEM_DATA 0x792e0→0xeeaf0, tmpBuffer 0x7922c→0x10675c, ITEM_NAME
+  0x792fc→0xf69ad (stride 0x2d), ITEM_DESC 0x79300→0xf0974 (= fin de
+  ITEM_DATA; stride 0x99), frame counter 0x79250→0x1ea100, unitIndex
+  0x79318→0x11181c, inven_sel_rec_ptr 0x79624→0x10ea58, tabla nombres
+  grupo 0x79784→0xee716 (stride 0x1d), tabla stats 0x79788→0xee1a4
+  (stride 0x29), tabla nombres grade 0x7978c→0xb7dfc (stride 0x10),
+  SKILL_KOREAN_NAME 0x79790→0xe24b0 (stride 0x27), SET_BONUS_TABLE
+  0x79794→0xe76e6 (107×8B, u196), SET_ITEM_DATA 0x79798→0xe7a3e,
+  tabla 0x7979c→0xe751e (stride 8), T 0x797f0→0xdd19e (stride 0x1a),
+  0x797f4→0xdfbba, 0x797f8→0xdd0ee, 0x797fc→PASSIVE_SKILL_TREE_DATA,
+  0x79800→ACTIVE_SKILL_TREE_DATA, SCRWIDTH 0x791f8→0x1ec190, SCRHEIGHT
+  0x79200→0x1ec18c. Literales: −0x284 (pool 0x2e9b4), 0x283 (pool
+  0x2e9d4), colores 0x303c58/0xbbf9ff/0xff7e69/0xff0000/0x7c9db0,
+  máscara 0x10f y 0x3e00/0xf0 (pool 0x2e420).
+- sp clave: sp30=x, sp24=y, sp4c=h (0xac si compact==0, si no 0xe0),
+  sp48=maxLines (3 o 6), sp38=color, sp20=startY (cursor Y, se incrementa
+  0x14 por línea), sp34=x+0x14 (col izq), sp28=x+0x104 (col der, x+5+0xff),
+  sp50=y+startY, sp3c=ITEM_DATA, sp44=T (0xdd19e), sp5c=x+0xf,
+  sp58=y+0x36, sp1c/sp2c/sp50/sp54/sp5c/sp60/sp64/sp68/sp6c temporales.
+- Flujo insn-a-insn:
+  1. @0x2e0f6-100: `color = getItemStrColor((s8)rec[0x12])` (bl 0x29b40) →
+     sp38. @0x2e102: `startY = getDrawItemInfoStartY()` (bl 0x2cb90) → sp20.
+  2. @0x2e10c-20: compact==0 → h=0xac, maxLines=3; si no h=0xe0, maxLines=6.
+     GL_SetFontType(2) @0x2e124.
+  3. @0x2e12e: `drawButtonInfoWindow(x, y, compact, (compact!=0)?6:0)`
+     (bl 0x29b9c; r3 = compact si ==0, 6 si no — literal del binario).
+  4. @0x2e132-68 (marco interior): GRP_SetColor(0x303c58);
+     GRP_DrawBox(x+9, y+0x36, 0x106, h-0x5e, 0, 2) @0x2e154;
+     GRP_DrawBox(x+0xa, y+0x37, 0x104, h-0x60, 0, 2) @0x2e16c.
+  5. @0x2e17e-86: GRP_DrawImage(*(gamePlayingImg+0x8c), x+0xc, y+0x16, 0).
+  6. @0x2e18a-c6 (icono): id = (s16)rec[0];
+     icon = *(u32*)(itemIconImg + 4*(s8)ITEM_DATA[9*id+8]);
+     GRP_DrawSubImage(x+0xf, y+0x18, 0x12, 0x12, icon, 0x12*(s8)ITEM_DATA[9*id+3], 0, 0, 0).
+  7. @0x2e1ca-258 (nombre, línea 1): GRP_SetColor(color);
+     count = (s8)rec[0xc]; r7 = tmpBuffer:
+     - count > 0: sprintf(tmpBuffer, "+%d %s" @0x75ddb, count,
+       getLocalizedString(rec+0x2a)) @0x2e1e4-f2.
+     - si no: si checkPackageItem(id) (bl 0x666bc) != 0 →
+       strcpy(tmpBuffer, ITEM_NAME + 0x2d*id) @0x2e206-21a; si no →
+       strcpy(tmpBuffer, rec+0x2a) @0x2e214-16.
+     getLocalizedString(tmpBuffer) → GL_GetStringWidth(s, 2, 0) @0x2e228;
+     w > 0xe1 → drawSimpleText(tmpBuffer, x+0x2d, y+0xf, 0xe1, 5, 0, color)
+     @0x2e248; si no → GL_DrawString(tmpBuffer, x+0x2d, y+0x19, 0) @0x2e254.
+  8. @0x2e258-74: GRP_SetColor(0xbbf9ff);
+     GL_SetClip(x+0x14, y+0x3e, 0x104, 0x14*maxLines).
+  9. @0x2e27a-96: GL_SetFontType(1); g = (s8)ITEM_DATA[9*id+0] (byte 0);
+     strcpy(tmpBuffer, *(0x79784)=0xee716 + 0x1d*g) — tabla de nombres por
+     grupo, stride 0x1d.
+  10. @0x2e29a-b2: GL_DrawString(tmpBuffer, x+0x104, y+startY, 2) (nombre
+      del grupo alineado a la derecha).
+  11. @0x2e2b6-c8: `ok = checkEquipItem(id)` (bl 0x63b3c) → sp1c; ok==0 →
+      bloque N (paso 15).
+  12. @0x2e2ce-396 (stat principal): T = *(0x797f0) = 0xdd19e → sp44;
+      catA = (s16)T[0x1a*id + 0xc]; si catA == 3 → fmt "%s:%d - %d"
+      @0x75e0b con getLocalizedString(pasos siguientes) y rec[0x14],
+      rec[0x16] @0x2e33e-58; si no:
+      v = (s16)T[0x1a*id + 8]; row = *(0x79788)=0xee1a4 + 0x29*v;
+      g2 = (s8)ITEM_DATA[9*id+0]:
+      - g2 == 9: sprintf(tmpBuffer, "%s:%d %s %d" @0x75ded,
+        getLocalizedString(row), (s16)rec[0x14],
+        getLocalizedString("KEY_STR_28" @0x75de2), (s16)rec[0x16])
+        @0x2e300-26.
+      - g2 != 9: sprintf(tmpBuffer, "%s:%d" @0x75df9,
+        getLocalizedString(row), (s16)rec[0x14]) @0x2e328-38.
+      GL_DrawString(tmpBuffer, x+0x14, y+startY, 0) @0x2e35c-64.
+  13. @0x2e368-86 (grade): strcpy(tmpBuffer, *(0x7978c)=0xb7dfc +
+      0x10*(s8)rec[0x12]); GL_DrawString(tmpBuffer, x+0x104,
+      y+startY+0x14, 2) @0x2e37a-88.
+  14. @0x2e38e-3d6 (categoría→KEY_STR): gb = (u8)ITEM_DATA[9*id+0];
+      si gb > 0xd → KEY_STR_108 @0x2e430; si no: bits = 1<<(s8)gb;
+      (bits & 0x10f) → "KEY_STR_105"; (bits & 0x3e00) → "KEY_STR_106";
+      (bits & 0xf0) → "KEY_STR_107"; si no → "KEY_STR_108"
+      (strings @0x75e16/22/2e/3a). GL_DrawString(KEY_STR_10x, x+0x14,
+      y+startY+0x14, bits) @0x2e43a.
+  15. @0x2e43e-94 (nivel requerido): sp20 = startY+0x28;
+      GRP_SetColor(0xbbf9ff); lvl = (s16)*(*unitIndex + 0x90);
+      si lvl < (s16)rec[0x10] → GRP_SetColor(0xff0000) @0x2e45e;
+      GL_SetFontType(1); sprintf(tmpBuffer, "%s: %d" @0x75e46,
+      getLocalizedString("KEY_STR_109" @0x75bbd), (s16)rec[0x10])
+      @0x2e46c-80; GL_DrawString(tmpBuffer, x+0x14, y+startY+0x28, 0)
+      @0x2e484-94.
+  16. @0x2e498-534 (límite de uso): cat2 = (s16)T[0x1a*id + 0]; cat2 < 0 →
+      paso 17. lim = equiplimitvalue(cat2, (s16)rec[0x10]) (bl 0x66afc);
+      GRP_SetColor(0xbbf9ff); si (cat2-0x19) <= 3 → tabla case_uqi
+      (bl 0x6e990 @0x2e4cc) con 4 casos: ptr = *(0x797f4/797f8/797fc/79800)
+      → si (s16)*ptr < lim → GRP_SetColor(0xff0000) @0x2e4f8;
+      sprintf(tmpBuffer, "%s %s %d" @0x75e59, getLocalizedString("KEY_STR_110"
+      @0x75e4d), getLocalizedString(*(0x79788)=0xee1a4 + 0x29*cat2), lim)
+      @0x2e500-28; GL_DrawString(tmpBuffer, x+0x104, y+startY+0x28, 2)
+      @0x2e52c-34.
+  17. @0x2e538-5c8 (gems): filled = nº de i en [0,5) con (s8)rec[0x18+i] != -1
+      @0x2e53a-52; GRP_SetColor(color); sp28 = 3 (contador de líneas);
+      para i en [0, filled): sp20 += 0x14; gg = (s8)rec[0x18+i];
+      - gg == 0x1d: sprintf(tmpBuffer, "%s + 1Lv" @0x75e62,
+        getLocalizedString(*(0x79790)=0xe24b0 + 0x27*(s16)rec[0x1e]))
+        @0x2e582-a6.
+      - si no: sprintf(tmpBuffer, "%s +%d" @0x75e6b,
+        getLocalizedString(*(0x79788)=0xee1a4 + 0x29*gg), (s16)rec[0x1e])
+        @0x2e5a8-c4.
+      GL_DrawString(tmpBuffer, x+0x14, y+sp20, 0) @0x2e5c8-d4; rec avanza
+      2 (sp2c += 2) por iteración.
+  18. @0x2e5ec-6ec (set bonus): si (s8)ITEM_DATA[9*id+1] (byte 1) != 3 →
+      paso 19. setTypeId = getSetItemTypeId() (bl 0x639f0) → sp50;
+      setIdx = getSetBonusIdx() (bl 0x65da4) → sp54;
+      entry = *(0x79794)=0xe76e6 + 8*setIdx + 2 (sp1c); sp6c = 0xe76e6 +
+      4*setTypeId + 2; loop (cond @0x2e6d2-ea sobre sp2c/sp28/setIdx y
+      (s16)*sp6c): e = (s16)entry[2]... cuerpo:
+      - sp20 += 0x14; sp2c += 1;
+      - e == 0x1d: sprintf(tmpBuffer, "(%dPcs)%s +1Lv" @0x75e72,
+        (s16)entry[0], getLocalizedString(*(0x79790)=0xe24b0 +
+        0x27*(s16)entry[4])) @0x2e644-68.
+      - e != 0x1d: sprintf(tmpBuffer, "(%dPcs)%s +%d" @0x75e81,
+        (s16)entry[0], getLocalizedString(*(0x79788)=0xee1a4 +
+        0x29*(s16)entry[2]), getSetBonusValue((s16)entry[0], (s16)rec[0x10])
+        (bl 0x62654)) @0x2e66e-9c.
+      r4 = (u16)entry[0]; si r4 > equipSetItemTypeCount(setTypeId)
+      (bl 0x65d30) → GRP_SetColor(0x7c9db0) @0x2e6b6, si no GRP_SetColor(color);
+      GL_DrawString(tmpBuffer, x+0xf, y+sp20, 0) @0x2e6bc-c8; entry += 8.
+  19. @0x2e6ee-702: nDesc = (s16)T[0x1a*id + 0x18]; nDesc <= 0 → epílogo
+      (paso 21).
+  20. @0x2e704-900 (descripción/detalle, loop por línea): sp38 = rec;
+      sp1c = 0; sp44 = &*(gamePlayingImg)+0xc4 (dirección 0x11c670+0xc4);
+      sp20 += 0x19. Loop (cond @0x2e87e-8c: mientras (s8)sp1c < (s8)rec[4]):
+      sp28 += 1 (línea total); GRP_DrawImage(*(0x11c670+0xc4), x+0x14,
+      y_line-5, 0) @0x2e77a-82 (y_line = y+sp20); cnt = (s16)rec[6]:
+      - cnt < 0 @0x2e78c-78e → GRP_SetColor(0xff7e69); GL_DrawString(
+        "KEY_STR_194" @0x75e8f (STRING RAW, sin getLocalizedString — QUIRK),
+        x+0x37, y_line, 0) @0x2e852-64.
+      - cnt >= 0: icono @0x2e790-c6: sp2c = y_line+5;
+        icon = *(u32*)(itemIconImg + 4*(s8)ITEM_DATA[9*id+8]);
+        GRP_DrawSubImage(x+0x1e, y_line+5, 0x12, 0x12, icon,
+        0x12*(s8)ITEM_DATA[9*id+3], 0, 4, 0).
+        Línea de stats @0x2e7c8-842: wt = getWeaponItemType(id) (bl 0x63894);
+        idx = (u16)(rec[6] + (-0x284)) (rec[6]-0x284 truncado u16):
+        - wt == 0: row = (s16)(*(0xe751e + 8*idx));
+          sprintf(tmpBuffer, "%s +%d" @0x75e6b,
+          getLocalizedString(*(0x79788)=0xee1a4 + 0x29*row),
+          (s16)(*(0xe751e + 8*idx + 2))) @0x2e7e0-0a.
+        - wt == 1: base = 0xe751e + 8*idx;
+          sprintf(tmpBuffer, "%s +%d" @0x75e6b,
+          getLocalizedString(*(0x79788)=0xee1a4 + 0x29*(s16)(*(base+4))),
+          (s16)(*(base+6))) @0x2e818-42.
+        (wt != 0/1 → sin sprintf.)
+        GL_DrawString(tmpBuffer, x+0x37, y_line, 0) @0x2e846-64.
+      Tail: sp20 += 0x14; sp1c++ (u8); sp38 += 2 (rec avanza 2/iteración:
+      línea i lee (s16)rec[6+2i]).
+  21. @0x2e890-900 (no equipable / paquete): sp28 = 2; r3 = *(0x79624) =
+      *(0x10ea58) (record seleccionado actual); si == 0 → epílogo;
+      si checkPackageItem((s16)*r3) != 0 @0x2e8a6:
+      drawSimpleText(getPackageItemExplanation(rec) (bl 0x66808), x+0x14,
+      y+sp20+0x14, 0xf0, 5, ok(=0), color) @0x2e8ae-c8;
+      si no: did = (s16)rec[0]; si did > 0x283 → did -= 0x284 @0x2e8d2-da;
+      drawSimpleText(ITEM_DESC(0xf0974) + 0x99*did, x+0x14,
+      y+sp20+0x14, 0xf0, 5, 0, color) @0x2e8dc-fc; sp28 = 2 @0x2e900.
+  22. Epílogo @0x2e902-9b0: setItemInfoTotalLine(sp28) (bl 0x2d958);
+      si sp28 > maxLines Y (*(u32*)0x1ea100 & 6) == 0 @0x2e90c-1a:
+      startY = getDrawItemInfoStartY(); r7 = (maxLines - sp28)*0x14 + 0x3e;
+      startY <= 0x3d → GRP_SetScale(-5); GRP_DrawSubImageEX(x+0x8c, y+0x3b,
+      0x2e, 0x23, *(0x11c670+0x68), 0, 0, 1, 7, 1) @0x2e932-5a (flecha
+      abajo); startY > r7 → GRP_SetScale(-5); GRP_DrawSubImageEX(x+0x8c,
+      y+0x36+h-0x63, 0x2e, 0x23, *(0x11c670+0x6c), 0, 0, 7, 7, 1)
+      @0x2e95e-90 (flecha arriba); GRP_SetScale(0) @0x2e994.
+      GL_SetClip(0, 0, SCRWIDTH, SCRHEIGHT) @0x2e99a-aa; return.
+- NOTA tabla T (*(0x797f0) = 0xdd19e): aquí se accede con stride 0x1a y
+  campos +0 (s16 cat), +8 (s16 row de stats), +0xc (s16, ==3 especial),
+  +0x18 (s16 nº líneas). contract_combate.md documenta 0x797f0 → 0xdd19e
+  como ACTIVE_SKILL_DETAIL_DATA con stride 0xe — DISCREPANCIA de stride
+  entre documentos; el acceso observado aquí (0x1a) es insn-verificado.
+- NOTA strings: formatos en rodata 0x75ddb..0x75e92 ("+%d %s", "%s:%d %s %d",
+  "%s:%d", "%s:%d - %d", "%s: %d", "%s %s %d", "%s + 1Lv", "%s +%d",
+  "(%dPcs)%s +1Lv", "(%dPcs)%s +%d") y claves KEY_STR_28/105/106/107/108/
+  109/110/194.
+
+## 9. drawProcessItem(x /*r0*/, y /*r1*/) 0x39e24..0x39e25+2443 (ELF; dynsym 0x39e25 size 2444; Ghidra 0x49e24) — u267 (CERRADO trazado 1:1, sin port)
+
+- Handler del popup de PROCESO de items (forja/mejora, fundir, gemas,
+  cristal, usar). Conmuta por el id (s16) del struct de proceso.
+- GOT base r5 = 0x89eb4 Ghidra (pool 0x40078 @0x3a11c, `add r5,pc`
+  @0x39e38); slots usados (var = valor almacenado, convención Ghidra):
+  procStructPtr 0x79734→0x10ea54, tmpBuffer 0x7922c→0x10675c,
+  0x79854→0xb89ec, 0x79858→0xb89ac, ITEM_DATA 0x792e0→0xeeaf0,
+  itemIconImg 0x792dc→0x11c5ec, 0x79838→0x106754, 0x79620→0xcb5de,
+  0x796fc→0x10ea3d, 0x79618→0xcb600, 0x792f8→0x123b48 (count byte),
+  0x792e8→0x123b4a (base ptr lista inv actual), 0x794a8→0x122e06,
+  0x7961c→0x122e08, 0x79310→0x120644, 0x79314→0x120646,
+  workRecPtr 0x79834→0x11cc42, 0x79760→0x10e9d0, 0x7985c→0x10e9cc,
+  0x796f8→0x10ea40 (modo 1=equip 2=stash), 0x796e4→0x10ea92,
+  0x795c0→0x11e872 (equip inv base), 0x7927c→0x110a20 (byte para
+  saveData), unitIndex 0x79318→0x11181c, tabla T 0x795f0→0xe7bc2,
+  inven_sel_rec_ptr 0x79624→0x10ea58, 0x796cc→0x10ea51,
+  0x792e4→0x123b49, 0x7934c→0x10673c.
+- Strings (direcciones ELF): "KEY_STR_206"@0x763c3 (id 0x8a),
+  "KEY_STR_207"@0x763cf (0x84), "KEY_STR_208"@0x763db (0x83),
+  "KEY_STR_1970"@0x763e7, "KEY_STR_1944"@0x763f4 (éxito fundir),
+  "KEY_STR_1945"@0x76401 (fallo fundir), "KEY_STR_1947"@0x7640e (éxito
+  mejora A), "KEY_STR_1912"@0x7641b, "KEY_STR_1949"@0x76428 (fallo
+  mejora), "KEY_STR_1948"@0x76435 (éxito mejora B), "KEY_STR_1950"
+  @0x76442, "KEY_STR_1951"@0x7644f. Literales r3 de setPopupInfo:
+  0xfff9d7 (pass-through crudo). Tablas de tasa: TBL_UP_A @ELF 0x777fd
+  (base 0x777dc+0x21, 14 s8: 3,4,5,8,11,17,23,29,35,50,55,60,75,100),
+  TBL_UP_B @ELF 0x7780b (base+0x2f, 10 s8: 3,4,5,8,11,17,23,29,35,50).
+- Estructura de proceso *(u32*)0x10ea54 → sp1c: +0 s16 id de proceso
+  (0x2b usar, 0x83 ?, 0x84 mejorar, 0x8a fundir, 0x8b cristal, 0x8c
+  engastar, 0x8d ?). workRec = *(u32*)0x11cc42 (workRecPtr): +0 s16 id,
+  +4 u8 estado (0..3), +0xc u8 nivel de mejora, +0xe/+0x14/+0x16 u16
+  stats de mejora, +0x12 s8 grade.
+- Flujo insn-a-insn:
+  1. @0x39e32: `drawBaseResultPopup(x, y, 0xb4, 0x53)` (bl 0x29b20;
+     r2=0xb4, r3=0x53).
+  2. @0x39e36-46: sp1c = *(u32*)0x10ea54; tmpBuffer = *(0x10675c) → r4;
+     id = (s16)*sp1c. Switch id:
+     - 0x8a → strcpy(tmpBuffer, "KEY_STR_206") @0x39e62;
+     - 0x84 → strcpy(tmpBuffer, "KEY_STR_207") @0x39e68;
+     - 0x83 → strcpy(tmpBuffer, "KEY_STR_208") @0x39e74;
+     - 0x8d → strcpy(tmpBuffer, *(char**)0xb89ec) @0x39e7a;
+     - 0x2b → strcpy(tmpBuffer, *(char**)0xb89ac) @0x39e80;
+     - otros → sin título.
+  3. @0x39e8a-a4: GRP_SetColor(0x97745b); GRP_FillBox(x+0x3e, y+0x20,
+     0x14, 0x14, 0, 1).
+  4. @0x39ea8-f0 (icono aleatorio): idx = (s16)getRandom(0x364);
+     GRP_DrawSubImage(x+0x41, y+0x23, 0x12, 0x12, sp0=*(u32*)(itemIconImg
+     + 4*(s8)ITEM_DATA[9*idx+8]), sp4=0x12*(s8)ITEM_DATA[9*idx+3],
+     sp8..0x10=0).
+  5. @0x39ef4-f0a: GRP_SetColor(0xadd2ed); GL_DrawString(tmpBuffer,
+     x+0x5a, y+9, 1).
+  6. @0x39f0a-46 (gage animado): r6 = *(u32*)0x106754; g =
+     __aeabi_idiv(0x6f*(s8)*r6, 0x14); drawGage(x+0x1f, y+0x3a, 0x73, g)
+     (bl 0x39d50); (*r6)++ (u8); si (s8)*r6 <= 0x14 → return
+     (sub_3a760 = `add sp,#0x2c; pop {r4-r7,pc}`); si no setPopupType(0)
+     @0x29e14.
+  7. Dispatch @0x39f4a-7c (id re-leído de sp1c): 0x84→0x3a32e (mejora);
+     0x2b→sub_3a722 (usar, luego epílogo); 0x83→0x3a636; 0x8b→0x3a08c
+     (cristal); 0x8c→0x39f7e (engastar); 0x8a→0x3a1ce (fundir); resto→
+     return.
+  8. CASO 0x8c engastar @0x39f7e-a8a: r2 = *(u32*)0xcb5de; r6 = *(u32*)
+     0x10ea3d; resetMyMoney((s8)r2[(s8)*r6], 1) (bl 0x60e54; r0=valor,
+     r1=1 — firma insn: resetMyMoney(r0,r1)). sp1c=r6; sp18=r7=*(u32*)
+     0xcb600. Loop r4=0..2 (@0x39f9c): rec = 0xcb600 + 0xe*(s8)*sp1c
+     (record 0xe del slot seleccionado); par según r4: r4=0 → (rec[2],
+     rec[4]); r4=1 → (rec[6], rec[8]); r4=2 → (rec[0xa], rec[0xc])
+     (u16). r6id = (s16)par0; sp20 = (s16)par1; si r6id < 0 → siguiente.
+     t = getItemInvenType(r6id) (bl 0x62930): t==0 → r1 = *(u8*)0x123b48,
+     inv = *(u32*)0x123b4a; t==1 → r1 = *(u8*)0x122e06, inv = *(u32*)
+     0x122e08; t==2 → r1 = *(u8*)0x120644, inv = *(u32*)0x120646; otro →
+     r1=0, inv=0. idx = itemUseFirstIdx(inv, r1, r6id) (bl 0x65344);
+     rec2 = inv + 0x6a*idx; rec2[2] (u16 count) -= sp20 (u16 wrap);
+     si (s16)rec2[2] <= 0 → removeCopyItem(r6id) (bl 0x62d60).
+     Tras el loop @0x3a038-68: rec = 0xcb600 + 0xe*(s8)*sp1c; id2 =
+     (s16)rec[0]; si ITEM_DATA[9*id2+1] (byte 1) == 0 → n =
+     (getRandom(0x64) > 0x59) ? 2 : 1 (movs r2,#2; si rnd<=0x59 → r2=1);
+     si no n = 2 (r2 intacto del bne). putItemToInven(id2, 1, n)
+     (bl 0x65178). setPopupInfo(0, -1, "KEY_STR_1970", 0xfff9d7, 1)
+     @0x3a070-82 (sp0=-1, sp4=1, r3=0xfff9d7 literal). checkCraftAlchemy()
+     (bl 0x283b0). → return.
+  9. CASO 0x8b cristal @0x3a08c-cc: sp1c = *(u32*)0x10ea3d; sp18 =
+     *(u32*)0xcb600. Loop r4=0..2 igual al caso 0x8c (pares rec[2/4],
+     rec[6/8], rec[0xa/0xc] de 0xcb600+0xe*(s8)*sp1c); r6id = (s16)par0,
+     sp20 = (s16)par1; si r6id >= 0 (@0x3a0d4-3a186): loop r7 (u16)
+     0..sp20-1 @0x3a0da-186: idx = itemUseFirstIdx(*(u32*)0x120646,
+     (s8)*(u32... ldrsb r1,[r3] con r3=*(u32*)0x120644 — r1=(s8)*0x120644,
+     r6id) → rec2 = 0x120646-deref + 0x6a*idx; rec2[2] -= 1 (u16 wrap);
+     si <= 0 → removeCopyItem(r6id). Si r6id < 0 → siguiente r4.
+     Tras loop @0x3a19c-c4: id2 = (s16)*(0xcb600 + 0xe*(s8)*sp1c);
+     putItemToInven(id2, 1, 0); setPopupInfo(0, -1, "KEY_STR_1970",
+     0xfff9d7, 1); checkCraftCrystal() (bl 0x2834c). → return.
+  10. CASO 0x8a fundir @0x3a1ce-32c: r6 = *(u32*)0x10e9cc; id = (s16)*r6;
+      resultId = getMeltingResutItemId(id) (bl 0x65d04) → sp20. r7 =
+      *(u32*)0x10e9d0; inv = *(u32*)0x123b4a (sp18); targetId = (s16)
+      *(inv + 0x6a*(s8)*r7); rate = getMeltingResultRate(id, targetId)
+      (bl 0x65bf8) → sp24. *(s16*)0x10e9cc = 0 (limpia selección);
+      removeCopyItem(targetId); removeItemFromInven(id, 1) (bl 0x6301c).
+      n1 = (s16)*(inv + 0x6a*(s8)*r7 + 0x10)/0x1e + 1 (__aeabi_idiv);
+      n2 = rate/0x14; r3 = (u8)(n1+n2); si r3 == 1 → r3 = 2; r6b = (s8)r3.
+      r7b = (u8)((r6b>=0 ? r6b : r6b-1... insn: lsrs r0,r6,#0x1f; adds
+      r0,r0,r6; asrs #1) = r6b/2 redondeo a +inf, byte). getRandom(0x364)
+      → r0; r6c = r6b & 0x80000001 (literal @0x3a4e4); si negativo →
+      fixup (r6 = ((r6-1) | -2) + 1); r7c = r7b + r6c + rnd (byte).
+      - Éxito @0x3a286-2ce: si r7c == 0 → getRandom(0x64): si > 0x32 →
+        r7 = 1, si no → fallo (0x3a2de). Si (s8)r7 > 0: n = (s8)r7;
+        putItemToInven(resultId, n, 0); t1 = getLocalizedString(
+        "KEY_STR_1944"); t2 = getLocalizedString(ITEM_NAME + 0x2d*
+        resultId) (ITEM_NAME = *(0x792fc), stride 0x2d); sprintf(
+        tmpBuffer, t1, t2) (blx 0x1ad34); setPopupInfo(0, -1, tmpBuffer,
+        0xfff9d7, 1).
+      - Fallo @0x3a2de: setPopupInfo(0, -1, "KEY_STR_1945", 0xfff9d7, 1).
+      @0x3a2f2-fe: saveData((s8)*(u32*)0x110a20); saveList() (bl 0x494b4);
+      *(u8*)0x10e9d0 = 0xff; si searchItemFromInven((s16)*(u32*)0x10e9cc)
+      == 0 (bl 0x6295c) → setGamePlayStatus(4) (bl 0x22850);
+      changeInGameMenu(2, 1) (bl 0x2cbb0). play(0x1c, 0) (bl 0x58a20).
+      → return.
+  11. CASO 0x84 mejorar @0x3a32e-634: r6 = *(u32*)0x11cc42 (workRec);
+      lvl = (s8)workRec[0xc]; tasa: lvl<=3 → 0x64; 3<lvl<=0xb →
+      (u8)(247*lvl + 127) (insn: ((lvl*31)<<3) - lvl + 0x7f, truncado
+      u8); 0xb<lvl<=0xd → 0x19; lvl>0xd → 0xa. grade = ITEM_DATA[9*(s16)
+      *sp1c... insn: r3 = (s16)*r6? no — @0x3a35a-6a: r3 = ITEM_DATA +
+      9*(s16)*r6?? lectura: ldrsh r3,[r6] (id de workRec) → r3 =
+      ITEM_DATA + 9*id; grade = (u8)ITEM_DATA[9*id] (byte 0). invbase =
+      *(u32*)0x123b4a (r7); sp18 = tasa; sp20 = *(u32*)0x10e9d0.
+      - grade <= 8 (rama A) @0x3a37e: si getRandom(0x64) > tasa → FALLO A
+        @0x3a3e2: targetId = (s16)*(invbase + 0x6a*(s8)*sp20); si
+        targetId == 0x31c (796) → sin downgrade; lvl2 = (s8)workRec[0xc];
+        si lvl2 <= 5 → sin downgrade; s14 = (u16)workRec[0xe]; s14h =
+        (u16)workRec[0x14] → r4; s16v = (u16)workRec[0x16] → sp24.
+        Si lvl2 <= 0xa: d = (u16)(s8)TBL_UP_B[lvl2-2] (base ELF 0x7780b);
+        workRec[0xc] = lvl2-1; workRec[0xe] -= d; workRec[0x14] -= d;
+        workRec[0x16] = sp24 - d. Si lvl2 > 0xa (@0x3a43a): workRec[0xc]
+        = 0; workRec[0x14] = (u16)workRec[0x14] - s14; workRec[0x16] =
+        sp24 - s14; workRec[0xe] = 0. Popup fallo: setPopupInfo(0, -1,
+        "KEY_STR_1949", 0xfff9d7, 1) @0x3a44a/3a52a.
+        ÉXITO A @0x3a388: workRec[0xc] = (u8)(lvl+1); d = (lvl2-2 <= 0xd)
+        ? (u16)(s8)TBL_UP_A[lvl2-2] : 0 (base ELF 0x777fd, 14 entradas,
+        lvl2 = nuevo nivel); workRec[0xe] += d; workRec[0x14] += d;
+        workRec[0x16] += d; name = getLocalizedString("KEY_STR_1947");
+        sprintf(tmpBuffer, name, (s16)d); setPopupInfo(0, -1, tmpBuffer,
+        0xfff9d7, 2) @0x3a3d6-98e.
+      - grade > 8 (rama B) @0x3a456: si getRandom(0x64) > tasa → FALLO B
+        @0x3a49a: targetId == 0x31c → sin downgrade; lvl2 <= 5 → sin
+        downgrade; s14 = (u16)workRec[0xe]; s14h = (u16)workRec[0x14];
+        si lvl2 > 0xa (@0x3a520): workRec[0xc] = 0; workRec[0x14] =
+        s14h - s14; workRec[0xe] = 0 (NO toca 0x16 — diferencia con rama
+        A); si no: workRec[0xc] = lvl2-1; workRec[0xe] -= 2;
+        workRec[0x14] -= 2. Popup fallo ídem.
+        ÉXITO B @0x3a460: workRec[0xc]++; workRec[0xe] += 2;
+        workRec[0x14] += 2; name = getLocalizedString("KEY_STR_1948");
+        sprintf(tmpBuffer, name, 2); setPopupInfo(0, -1, tmpBuffer,
+        0xfff9d7, 2) @0x3a484-8e.
+      - Común @0x3a542-66: invbase = *(u32*)0x123b4a; idx = *(u8*)0x10e9d0;
+        rec = invbase + 0x6a*idx; rec[2] (u16) -= 1; si <= 0 →
+        removeCopyItem((s16)*rec).
+      - Reparto @0x3a568-614: modo = *(u8*)0x10ea40 (r3 = *(u32*)0x10ea40,
+        ldrb r2,[r3]): modo == 1 → equip: r7 = *(u32*)0x10ea92; e =
+        *(u32*)0x11e872 + 0x6a*(s8)*r7; setItem(e, (s16)workRec[0],
+        (s8)workRec[0x12]) (bl 0x64230); memcpy(e, workRec, 0x6a)
+        (blx 0x1ad04); saveData((s8)*0x110a20); saveList(); → 0x3a616.
+        modo == 2 → stash/inven: idx2 = searchEmptyIdx(invbase, (s8)
+        *(u8*)0x123b48) (bl 0x627ae, r0=invbase=*(u32*)0x123b4a); r4 =
+        invbase + 0x6a*idx2; setItem(r4, (s16)workRec[0], (s8)workRec[0x12]);
+        memcpy(r4, workRec, 0x6a); (*(u8*)0x123b49)++; saveData((s8)
+        *0x110a20); saveList(); *(s16*)(invbase + 0x6a*idx2) = -1
+        (@0x3a612 strh r1,[r7,r0], r1=-1 — INSNS verbatim; interpretación
+        dudosa: escribe -1 sobre el id recién copiado, anotado tal cual,
+        sin inferir); *(u8*)0x123b49 = count-1 (insns @0x3a608-14:
+        ldrb r3,[r4]; r3 += -1; strh -1,[r7,r0]; strb r3,[r4]).
+      - Epílogo común @0x3a616-34: sub_5d174(*(u32*)0x11181c) (bl 0x5d174
+        — sin nombre en dynsym; cf. resetMyStat del epílogo u265 §13.1);
+        *(s16*)0x10ea54 = 0; *(u8*)0x10ea3d = 0; *(u8*)0x10e9d0 = 0xff;
+        → return.
+  12. CASO 0x83 @0x3a636-720: *(s16*)0x10ea54 = 0; rnd = getRandom(0x64);
+      invbase = *(u32*)0x123b4a; idx = (s8)*(u32*)0x10e9d0; rec = invbase
+      + 0x6a*idx; st = (u8)rec[4]: st==0 → (rnd<=0x32 → 1; 0x33..0x5f → 2;
+      resto → 3); st==1 → (rnd<=0x46 → 2; resto → 3); st==2 → 3 (y otros
+      → 3). rec[4] = nuevo estado. Luego cap: T = *(u32*)0xe7bc2 (tabla
+      stride 0x1a); max = (s16)T[0x1a*id + 0x18] (id = (s16)*rec); si
+      id > max → rec[4] = (u16)T[0x1a*id + 0x18]. sp1c = rec.
+      @0x3a6b6-d6: r6st = (u8)rec[4]; r3 = *(u32*)0x10ea58; idSel = (s16)
+      *r3; removeItemFromInvenUseIdx(idSel, 1, (s8)*(u32*)0x10e9d0)
+      (bl 0x62f88); saveData((s8)*0x110a20); saveList();
+      setGamePlayStatus(4); changeInGameMenu(2, 1); name =
+      getLocalizedString("KEY_STR_1950"); sprintf(tmpBuffer, name, (s8)
+      r6st); setPopupInfo(0, -1, tmpBuffer, 0xfff9d7, 2) @0x3a708-1c.
+      → return.
+  13. sub_3a722 (caso 0x2b usar) @0x3a722-5e: id = (s16)*(*(u32*)0x10ea58);
+      useItem(id, *(u32*)0x11181c, -1) (bl 0x63150); *(s16*)0x10ea54 =
+      0x2c; saveData((s8)*0x110a20); saveList(); si *(u8*)0x10673c != 0 →
+      sortInventory(0) (bl 0x629d8).
+  14. Epílogo global sub_3a760 @0x3a760-2: `add sp,#0x2c; pop {r4-r7,pc}`
+      (return puro — todas las llamadas bl 0x3a760 son returns).
+- NOTAS: (a) los casos 0x8c/0x8b leen records de 0xe bytes del array
+  base 0xcb600 indexado por (s8)*(u32*)0x10ea3d — layout u16 pairs
+  (id,count)x3; (b) 0x31c (796) es un id centinela que bloquea el
+  downgrade en mejora; (c) las tablas TBL_UP_A/B están en rodata ELF
+  0x777fd/0x7780b (valores anotados arriba); (d) llamada al caso 0x2b:
+  tras bl sub_3a722 el binario compara r3 (#id) otra vez — r3 se asume
+  preservado por el callee (compilado mismo TU); (e) los literales r3 =
+  0xfff9d7 pasados crudos a setPopupInfo se anotan tal cual.

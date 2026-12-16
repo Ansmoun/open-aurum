@@ -150,12 +150,10 @@ def mirror_put(item_id, count, param2, maxv, curv, slots):
 
 def item_set_bytes(item_id, param2):
     """Espejo de item_set sobre un record 0x6a (solo los campos que el
-    golden imprime: id y count). Rama weapon (getWeaponItemType != -1):
-    el asm retorna sin tocar el record, aqui no escribe nada."""
-    if item_id >= 0:
-        t = ITEM_DATA[item_id * 9]
-        if t <= 0x10 and WEAPON_TYPE_TAB[t] != -1:
-            return []
+    golden imprime: id y count). Ambas ramas escriben +0=id y +2=1:
+    la no-weapon directamente (setItem @0x64230) y la weapon via
+    setItemLevel @0x63bb0 (u279: strh id @0x63bc4 y strh 1 @0x63bc6,
+    antes de cualquier llamada a getRandom)."""
     return [(0, item_id & 0xFF), (1, (item_id >> 8) & 0xFF),
             (2, 1 & 0xFF), (3, 0)]
 

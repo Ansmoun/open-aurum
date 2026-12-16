@@ -5,12 +5,22 @@
  * Uso:
  *   item_set_golden_bin set <id>   -> hex de 87 bytes tras item_set(buf,id,0x5A)
  *   item_set_golden_bin wt <id>    -> item_get_weapon_type(id)
+ *
+ * time() se interpone a constante (1000000): la rama weapon de set llama
+ * setItemLevel (u279), que consume getRandom (srand48(time+estado)).
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "item.h"
+
+time_t time(time_t *t)
+{
+    (void)t;
+    return 1000000;
+}
 
 int main(int argc, char **argv)
 {

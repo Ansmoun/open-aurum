@@ -888,3 +888,280 @@ Gemela de §11.1: mismos callee (diff vacío), misma estructura de gates
 (0x7d/0xa/0x24/0x12, scale 3, velo rojo). Caller ÚNICO:
 drawItemSelectPopup2 0x325a8 bl @0x325e0 (u218). Difiere solo en
 literales de pool pc-relativos (mismos destinos).
+
+## 12. UI de inventario (lote 4): drawMyInventory + drawMyStashInven + drawInGameMenuStash — u262 (CERRADO trazado 1:1, sin port)
+
+Función clave común: `drawItemEntryGrid` NO existe — el patrón grid+banner
+se repite inline en drawMyInventory y drawMyStashInven con pequeñas
+diferencias (se anotan las de cada una).
+
+drawItemSimpleInfo2 (0x2e9e8) es la ventanita de info: ya entendida
+(contract_inventario §9.2 / filas); aquí solo se citan sus llamadas.
+
+### 12.1 drawMyInventory(x, y) 0x31778..0x31c6e (pool 0x31c70..0x31ca4)
+
+Globals: inventorySelectidx (0x10ea3a, GOT 0x79730); pestaña 0 =
+currentMainInvenSize (0x123b49, GOT 0x792e4) / mainInvenMaxSize (0x123b48,
+GOT 0x792f8) / mainItemInven (0x123b4a, GOT 0x792e8); pestaña 1 =
+currentStuffInvenSize (0x122e07, GOT 0x794ac) / stuffInvenMaxSize
+(0x122e06, GOT 0x794a8) / stuffItemInven (0x122e08, GOT 0x7961c); pestaña 2
+= currentCardInvenSize (0x120645, GOT 0x794b0) / cardInvenMaxSize
+(0x120644, GOT 0x79310) / cardItemInven (0x120646, GOT 0x79314); otra
+pestaña -> cur = max = 0, arr = NULL. selectItemIdx (0x10ea51, GOT
+0x796cc); inGameMenuSelectIdx (0x10ea3e, GOT 0x796f0); tmpSkillId (0x10ea39,
+GOT 0x79678); inventoryStatus (0x10ea3b, GOT 0x7972c); simpleInfoStatus
+(0x10eddc, GOT 0x79704); tmpBuffer (0x10675c, GOT 0x7922c);
+REAL_LCD_HEIGHT (0x1ec19c, GOT 0x791fc); CX/CY/SCRHEIGHT (0x1ec188/84/8c,
+GOT 0x79210/14/00); baseImg (0x11c7b4, GOT 0x792bc); gamePlayingImg
+(0x11c670, GOT 0x792d4); itemIconImg (0x11c5ec, GOT 0x792dc); ITEM_DATA
+(0xeeaf0, GOT 0x792e0); ITEM_NAME (0xf69ad, GOT 0x792fc); myMoney
+(0x110aec, GOT 0x79380). PLT: strcpy (via 0x1ad28), sprintf (via 0x1ad34).
+
+1. switch (s8)*inventorySelectidx -> (cur, max, arr) (arriba).
+2. `GRP_SetColor(0x2e466c)`; `GRP_FillBox(x-0x16, y-0xb, 0xeb, 0xb4, 0, 3)`.
+3. Grid 4x4, i = 0..15: bx = x + 0x32*(i&3); by = y + 0x28*(i>>2); sx = bx+0x14,
+   sy = by+0x14.
+   - Marco: si (s8)*inventoryStatus == 1 && (s8)*tmpSkillId == i:
+     `GRP_SetScale(r0)` con r0 RESIDUAL = x-0x16 (QUIRK binario, ver nota);
+     `GRP_DrawImageEX(gamePlayingImg[0x24] ([+0x90]), sx, sy, 4, 0, 0)`;
+     `drawGameUIActiveBox(sx, sy, 0x24, 0x24, 4, 0xc)` (0x617a4).
+     Si no: `GRP_SetScale(3)`; `GRP_DrawImageEX(gamePlayingImg[0x23]
+     ([+0x8c]), sx, sy, 4, 0, 0)`.
+   - Banner del slot seleccionado (sólo en la rama del marco activo, con
+     item = &arr[0x6a*(s8)*selectItemIdx]):
+     - id = (s16)item[0]; id < 0 -> continuar loop.
+     - *(s32*)simpleInfoStatus == 1 (lectura word) -> continuar loop.
+     - ench = (s8)item[0xc]: ench > 0 -> `sprintf(tmpBuffer, "+%d %s"
+       @0x75ddb, ench, getLocalizedString(item+0x2a))` (0x1cc74);
+       si no: `checkPackageItem(item)` (0x666bc) != 0 ->
+       `strcpy(tmpBuffer, ITEM_NAME + 0x2d*(s16)item[0])`; si no
+       `strcpy(tmpBuffer, (char*)item + 0x2a)` (nombre inline).
+     - w = getImageStringLength(tmpBuffer) (0x61e64) + 4; tx = sx, centrado:
+       tx = max(sx - w/2, w/2); clamp: si tx + w/2 > *REAL_LCD_HEIGHT ->
+       tx = *REAL_LCD_HEIGHT - w/2.
+     - `GRP_SetColor(0)`; `GRP_SetAlpha(0x64)`; `GRP_FillBox(tx, by-0xf, w,
+       0x10, 1, 1)`; `GRP_SetColor(getItemStrColor((s8)item[0x12]))`
+       (0x29b40); `GL_DrawString(tmpBuffer, tx, by-0xf, 1)` (0x6c414).
+   - Contenido (sólo si i < cur): idx = (s8)*selectItemIdx -
+     (s8)*inGameMenuSelectIdx + i; item = &arr[0x6a*idx]; id = (s16)item[0];
+     id < 0 -> continuar.
+     - `checkWearItemInven(item, -1)` (0x281a0) == 0 -> velo:
+       `GRP_SetAlpha(0x50)`; `GRP_SetColor(0xff0000)`;
+       `GRP_FillBox(sx, sy, 0x19, 0x18, 4, 0)`.
+     - `GRP_SetScale(3)`; img = itemIconImg[(s8)ITEM_DATA[9*id+8]];
+       `GRP_DrawSubImageEX(sx, sy, img, img, sp0=img, sp4=0x12*(s8)
+       ITEM_DATA[9*id+3], sp8=0, spC=4, sp10=0, sp14=0)` (0x69668).
+     - n = (s16)item[2]; n > 1 -> `GRP_SetColor(0xaed4f3)`;
+       `drawImageNumber(sx+0x23, sy+0x19, n, 2, 1, 0, 0, 1)` (0x6084c).
+4. Capacidad: `GRP_SetColor(0xffffff)`; `sprintf(tmpBuffer, "%d/%d"
+   @0x75ea1, cur, max)`; `GL_DrawString(tmpBuffer, 0xd7, *CY+0x72, 2)`.
+5. Barra de pips (llenado, celdas de 16): cells = max/16, +1 si max>0,
+   min 1; filled = cur/16, +1 si cur>0; x0 = 0x82 - (6*cells + 4*(cells-1))/2;
+   y = *CY + 0x75. j = 0..cells-1, x = x0 + 0xa*j, img = baseImg[0x10]
+   ([+0x10]): j >= filled -> `GRP_DrawSubImage(x, y, 6, 6, img, sp0=img,
+   sp4=0xc, sp8=0, spC=0, sp10=1)` (0x69618, vacío); si no, j ==
+   (s8)*selectItemIdx/16 -> sp4=0 (cursor); si no sp4=6 (lleno).
+6. `GRP_DrawImage(baseImg[0x26] ([+0x98]), 0x1e, *CY+0x78, 4, 1)` (0x6964a);
+   `GRP_DrawImage(baseImg[0x27] ([+0x9c]), 0xe6, *CY+0x78, 4, 1)`.
+7. `drawGold(0xf0, *SCRHEIGHT - 0x19, *myMoney)` (0x30ed8).
+
+NOTA QUIRK (paso 3, rama activa): GRP_SetScale recibe r0 sin recargar
+(= x-0x16, residual de la preparación de GRP_FillBox). El factor real sería
+(x-0x16)*0.1+1.0 — anotado tal cual el binario manda; en el port debe
+replicarse el valor residual.
+
+### 12.2 drawMyStashInven(x, y) 0x3bc18..0x3c0ac (pool 0x3c0b0..0x3c0ea)
+
+Igual estructura que 12.1 con stash: currentStashInvenSize (0x11ebc3, GOT
+0x7988c) / stashInvenMaxSize (0x11ebc2, GOT 0x79828) / stashItemInven
+(0x11ebc4, GOT 0x7977c); selectStashItemIdx (0x10ea4d, GOT 0x79778);
+inGameMenuSelectIdx2 (0x10ea3d, GOT 0x796fc). Diferencias:
+
+1. Mismo fondo: `GRP_SetColor(0x2e466c)`; `GRP_FillBox(x-0x16, y-0xb, 0xeb,
+   0xb4, 0, 3)`.
+2. Grid 4x4 idéntico (bx/by/sx/sy iguales). Marco activo: gate
+   (s8)*inventoryStatus == 2 && (s8)*inGameMenuSelectIdx2 == i; `GRP_SetScale
+   (r0 residual x-0x16, mismo QUIRK)`; `GRP_DrawImageEX(gamePlayingImg[0x24],
+   sx, sy, 4, 0, 0)`; `drawGameUIActiveBox(sx, sy, 0x24, 0x24, 4, 0xc)`.
+   Rama normal: `GRP_SetScale(r0 residual x-0x16)` SIN recargar 3 (QUIRK:
+   aquí ni la rama normal recarga; drawMyInventory sí usa 3);
+   `GRP_DrawImageEX(gamePlayingImg[0x23], sx, sy, 4, 0, 0)`.
+3. Banner del slot seleccionado (rama activa): item =
+   &stashItemInven[0x6a*((s8)*selectStashItemIdx - (s8)*inGameMenuSelectIdx2
+   + i)]; id < 0 -> seguir; *(s32*)simpleInfoStatus == 1 -> seguir; texto
+   idéntico a 12.1 (+%d %s / ITEM_NAME 0x2d*id / inline +0x2a). Caja:
+   `GRP_FillBox(tx, by-0x11, w+8, 0x10, 1, 1)`; texto `GL_DrawString
+   (tmpBuffer, tx, by-0xf, 1)`; clamp tx idéntico (REAL_LCD_HEIGHT).
+4. Contenido (i < (s8)*currentStashInvenSize): idx = (s8)*selectStashItemIdx
+   - (s8)*inGameMenuSelectIdx2 + i; SIN checkWearItemInven (no velo);
+   `GRP_SetScale(3)`; icono con la misma GRP_DrawSubImageEX de 12.1;
+   drawImageNumber(0xaed4f3) si (s16)item[2] > 1.
+5. Capacidad: `sprintf(tmpBuffer, "%d/%d", (s8)*currentStashInvenSize,
+   (s8)*stashInvenMaxSize)`; `GL_DrawString(tmpBuffer, 0xd7, *CY+0x72, 2)`;
+   color 0xffffff.
+6. Pips: cells = (s8)*stashInvenMaxSize/16 (+1 si >0, min 1); filled =
+   (s8)*currentStashInvenSize/16 (+1 si >0); x0 = 0x82 - 5*cells (SIN el
+   -2 de 12.1); y = *CY + 0x75; cursor cell = (s8)*selectStashItemIdx/16;
+   mismas 3 variantes de GRP_DrawSubImage (sp4 = 0 cursor / 6 lleno / 0xc
+   vacío).
+7. Cofres: `GRP_DrawImage(baseImg[0x26], 0x1e, *CY+0x78, 4, 1)`;
+   `GRP_DrawImage(baseImg[0x27], 0xe6, *CY+0x78, 4, 1)`.
+8. `drawGold(0xf0, *SCRHEIGHT - 0x19, *myMoney)`.
+
+### 12.3 drawInGameMenuStash() 0x3c0ec..0x3c322 (pool 0x3c324..0x3c3a2)
+
+Pantalla del menú STASH (caller gameMenuPaint). SCRWIDTH (0x1ec190, GOT
+0x791f8); putMyInvenToStashStatus (0x10e989, GOT 0x79680, byte);
+
+1. `drawGameUIBox(0, 0, *SCRWIDTH, *SCRHEIGHT, 0, 2)` (0x61670);
+   `drawGameUIWidthBox(4, 4, 0x4a, 0, 0x11)` (0x61964).
+2. `GRP_SetColor(0xded7de)`; `GL_SetFontType(2)` (0x6c278);
+   `drawThickString("KEY_STR_186"@0x76549, 0x29, 0xe, 4)` (0x61e82);
+   `GL_SetFontType(0)`.
+3. `GRP_SetColor(0x283e5f)`; `GRP_FillBox(0x10, 0x1e, 0x1e, 0x1d, 0, 3)`;
+   `GRP_DrawImage(baseImg[0x22] ([+0x88]), 0x1f, 1, 4, 1)`;
+   `GRP_SetColor(0x173247)`; `GRP_FillBox(6, 0x3b, 0x46, 0x10, 0, 1)`;
+   `GRP_SetColor(0x6991d0)`; `GL_DrawString("KEY_STR_185"@0x75f30, 0x29,
+   0x43, 4)`.
+4. sel = (s8)*inventorySelectidx -> cur/arr (main/stuff/card, igual que
+   12.1; sin max).
+5. `GL_SetFontType(0)`; CX = *CX; `drawGameUIWidthBox(CX-0x55, 6, 0x50, 0,
+   0x10)`; `drawGameUIWidthBox(CX+5, 6, 0x50, 0, 0x10)`.
+6. pestañas: si (s8)*putMyInvenToStashStatus == 0 -> `GRP_SetColor(0x01d8ff)`;
+   `GL_DrawString("STASH"@0x76555, CX-0x2d, 0xa, 1)`; `GRP_SetColor
+   (0x99b2da)`; `GL_DrawString("INVEN"@0x7655b, CX+0x2d, 0xa, 1)`;
+   `drawMyStashInven(0x1e, 0x5f)`. Si no -> colores/strings invertidos
+   (INVEN en 0x01d8ff a CX-0x2d, STASH en 0x99b2da a CX+0x2d) y
+   `drawMyInventoryOnMenu()` (0x31ca4, PORTADA shop.c).
+7. Separador: `GRP_SetColor(0x313958)`; `GRP_FillBox(*CX+0xa, *SCRWIDTH/2 -
+   0x14, 0x28, *SCRHEIGHT - 0x41, 0, 2)`.
+8. `GL_SetFontType(1)`; si *(s32*)simpleInfoStatus == 1:
+   - *putMyInvenToStashStatus != 0 (ramo inventario): gate (s8)cur >
+     (s8)*selectItemIdx && (s8)*inventoryStatus == 1 ->
+     `drawItemSimpleInfo2(&arr[0x6a*(s8)*selectItemIdx], *CX + 0xa, 0x1e)`
+     (0x2e9e8).
+   - *putMyInvenToStashStatus == 0 (ramo stash): gate (s8)
+     *currentStashInvenSize > (s8)*selectStashItemIdx && (s8)
+     *inventoryStatus == 2 -> `drawItemSimpleInfo2(&stashItemInven
+     [0x6a*(s8)*selectStashItemIdx], *CX + 0xa, 0x1e)`.
+9. `drawCancelButton()` (0x60bdc).
+
+## 13. changeWeaponPopupSelect + stuffPocketKey + getWeaponStylePointIdx — u265 (CERRADOS trazado 1:1, sin port)
+
+### 13.1 changeWeaponPopupSelect(void) — ELF 0x2c92c..0x2cafc (pool 0x2cb00..0x2cb2e), 464 B
+
+- GOT base r4 = 0x79eb4 (`add r4,pc` @0x2c934, pool 0x4d57c @0x2cb00).
+- Globals: currentTmpInvenSize 0x11c941 (GOT 0x796d8, u8), unitIndex 0x11181c
+  (GOT 0x79318, ptr), tmpItemInvenIdxDptr 0x11c93c (GOT 0x79608, char**),
+  tmpItemIdxInven 0x11c948 (GOT 0x796e0, char*), selectTmpInvenItemIdx 0x10ea4f
+  (GOT 0x79638), mainItemInven 0x123b4a (GOT 0x792e8, stride 0x6a),
+  inGameMenuSelectIdx 0x10ea3e (GOT 0x796f0, u8 slot destino), ITEM_DATA 0xeeaf0
+  (GOT 0x792e0), equipItemInven 0x11e872 (GOT 0x795c0; +0x13e s16 = id del arma
+  equipada), mySkillLevel 0x11c37f (GOT 0x795ec; +0x42/+0x44 u8), heroID
+  0x11c5a1 (GOT 0x794a4).
+- Flujo insn-a-insn:
+  1. @0x2c93c gate `(s8)currentTmpInvenSize <= 0` → epílogo 0x2cae4.
+  2. @0x2c954-56: `arr = *tmpItemInvenIdxDptr; *(char**)0x11c948 = arr;`
+  3. @0x2c95a-6c: `sel = (s8)*selectTmpInvenItemIdx; idx = (s8)arr[sel];
+     item = &mainItemInven[0x6a*idx]; id = (u16)item[0]` (sp[8]).
+  4. @0x2c976: `ok = checkWearItem(item, (s8)*inGameMenuSelectIdx)`
+     (bl 0x2b888).
+  5. @0x2c986-94: `ok == 0` → `resetMyStat(*unitIndex)` (bl 0x5d174),
+     `freeTmpItemInven()` (bl 0x638dc), `play(0x1b, 0)` (bl 0x58a20) y RETURN
+     (sin setPopupType).
+  6. @0x2c980: `r5 = &inGameMenuSelectIdx` (0x10ea3e); `slot = (s8)*r5`.
+  7. @0x2c99a-9d4 (slot==4): `st = getItemWeaponStyle((s8)ITEM_DATA[9*id])`
+     (bl 0x638c0; **byte 0 del record**, verificado pool @0x2cb20 = 0xfffff42c
+     → GOT 0x792e0 → 0xeeaf0, `ldrsb [r3=9*id, r7=ITEM_DATA]` @0x2c9ac; NO es
+     +7). Si `st != 3`: `eqId = (s16)*(s16*)(equipItemInven+0x13e)` @0x2c9be;
+     si `eqId >= 0 && getItemWeaponStyle((s8)ITEM_DATA[9*eqId]) == 2`
+     @0x2c9ce → `inGameMenuSelectIdx = 3` (strb @0x2c9d4).
+  8. @0x2c9e0-2ca56 (regla doble empuñadura clase 1): gates `(s8)*heroID == 1`
+     (0x2c9e0), `slot == 4` (0x2c9e8), `(s8)mySkillLevel[0x44] > 0` (0x2c9f8),
+     `eqId = (s16)equipItemInven[0x13e] >= 0` (0x2ca0a):
+     - si `getItemWeaponStyle((s8)ITEM_DATA[9*id]) == 0` → slot = 3 (0x2ca28);
+     - si no, si `getItemWeaponStyle((s8)ITEM_DATA[9*eqId]) == 0` (0x2ca40)
+       **y** `getItemWeaponStyle((s8)ITEM_DATA[9*id]) == 1` (0x2ca50, segunda
+       llamada sobre id) → slot = 3 (0x2ca56).
+  9. @0x2ca58-2cacc (regla doble empuñadura clase 0): gates `(s8)*heroID == 0`
+     (0x2ca5e), `slot == 4` (0x2ca68), `(s8)mySkillLevel[0x42] > 0` (0x2ca78),
+     `eqId >= 0` (0x2ca88):
+     - si `getItemWeaponStyle((s8)ITEM_DATA[9*id]) == 1` → slot = 3 (0x2caa4);
+     - si no, si `getItemWeaponStyle((s8)ITEM_DATA[9*eqId]) == 1` (0x2cab8)
+       **y** `getItemWeaponStyle((s8)ITEM_DATA[9*id]) == 0` (0x2cac6) →
+       slot = 3 (0x2cacc).
+  10. @0x2cace-2cae0: `wearItem(*unitIndex, (s8)arr[(s8)*selectTmpInvenItemIdx],
+      (s8)*inGameMenuSelectIdx, (s8)*selectTmpInvenItemIdx)` (bl 0x5fa70; 4
+      args: unidad, idx item, slot destino — puede ser el 3 forzado, sel en la
+      lista tmp).
+  11. Epílogo 0x2cae4 (compartido con early-exit): `setPopupType(0)`
+      (bl 0x29e14), `resetMyStat(*unitIndex)`, `freeTmpItemInven()`,
+      `play(0x1b, 0)`.
+- Semántica: confirmación del popup de cambio de arma; el bloque 8/9 es la
+  regla de doble empuñadura por clase (heroID 1 usa mySkillLevel+0x44, heroID 0
+  usa +0x42): si el arma nueva y la equipada son de estilo compatible, el slot
+  destino se fuerza a 3 (mano secundaria) antes de wearItem.
+
+### 13.2 stuffPocketKey(void) — ELF 0x32658..0x32810, 440 B
+
+- Globals: bKey 0x1066f8 (GOT 0x79254, u8), keyCode 0x1066f4 (GOT 0x79258,
+  int), currentStuffInvenSize 0x122e07 (GOT 0x794ac, u8), g_10ea50 (GOT
+  0x796ec, u8 cursor del stuff pocket), g_10ea54 (GOT 0x79734, s16; mismo
+  campo u16 que el popup value de shop), g_10ea57 (GOT 0x797d8, u8),
+  inGameMenuSelectIdx3 0x10ea3c (GOT 0x79738, u8), play 0x58a20.
+- Flujo insn-a-insn:
+  1. @0x32662: `r1 = (u8)currentStuffInvenSize`; @0x32666-6e: si
+     `*(u8*)bKey == 0` → return.
+  2. @0x32674: `kc = *(int*)keyCode`; @0x32676-78: `kc == -1` → bloque UP.
+  3. Switch por cadena de cmp @0x3267a-326c6: `0x30`→CANCEL, `0x32`→UP,
+     `0x34`→LEFT, `0x35`→TOGGLE, `0x36`→RIGHT, `0x38`→DOWN; negativos:
+     `-2`→DOWN, `-3`→LEFT, `-4`→RIGHT, `-5`→TOGGLE, `-0x10`→CANCEL;
+     default → return.
+  4. UP @0x326c8 (-1/0x32): gates `(s8)currentStuffInvenSize > 0` (0x326ca-d2)
+     y `*(s16*)0x10ea54 == 0` (0x326d4-de). `cur = *(u8*)0x10ea50`:
+     `cur == 0` → `cur = currentStuffInvenSize - 1` (0x326ee-f0, wrap);
+     `(s8)cur <= 4` → `cur = 0` (0x326fa-fc, store vía 0x32776);
+     si no → `cur -= 5` (0x326fe). Return SIN play.
+  5. LEFT @0x32748 (-3/0x34): mismos gates. `cur != 0` → `cur -= 1`
+     (0x32766-76); `cur == 0` → `cur = currentStuffInvenSize - 1`
+     (0x32770-76). Return SIN play.
+  6. RIGHT @0x3277a (-4/0x36): mismos gates. `r0 = kc - 1`;
+     `(s8)cur == kc-1` → `cur = 0` (0x327a2-aa); si no → `cur = (u8)(cur+1)`
+     (0x327a4-a8). Return SIN play.
+  7. DOWN @0x32704 (-2/0x38): mismos gates. `r0 = kc - 1`;
+     `(s8)cur == kc-1` → `cur = 0` (0x3272a-30); si no:
+     `(s8)cur + 4 >= kc-1` (0x3273a, r4 = (s8)cur+4) → `cur = (u8)(size-1)`
+     (0x32732 + strb 0x32744); si no → `cur = (u8)(cur + 5)` (0x3273e).
+     Return SIN play.
+  8. TOGGLE @0x327ae (-5/0x35): si falla el gate `(s8)size > 0` → salta a
+     0x327d0 → `play(0x1b, 0)`; si `*(s16*)0x10ea54 != 0` → `play(0x1b, 0)`;
+     si no: `*(s16*)0x10ea54 = 1` (strh @0x327c6), `*(u8*)0x10ea57 = 0`
+     (0x327c8-ce), `play(0x1b, 0)`.
+  9. CANCEL @0x327d4 (-0x10/0x30): si `*(s16*)0x10ea54 == 0` →
+     `*(u8*)inGameMenuSelectIdx3 (0x10ea3c) = 0` (strb @0x327e4);
+     `play(0x1c, 0)` SIEMPRE (0x327e6-ea).
+- Mapeo: -1/0x32 = arriba (fila −5, wrap 0→size−1, tope 0 si cur<=4);
+  -3/0x34 = izquierda (−1, wrap a size−1); -4/0x36 = derecha (+1, o 0 si
+  cur==kc−1); -2/0x38 = abajo (+5, o size−1 si a una fila del final); -5/0x35
+  = seleccionar (0x10ea54=1 y limpia 0x10ea57); -0x10/0x30 = cancelar (limpia
+  0x10ea3c si 0x10ea54==0).
+- Nombres g_10ea50/g_10ea54/g_10ea57: 0x10ea50 ya documentado como cursor
+  escrito en select/rejilla (contract_ingamemenu §"0x796ec → 0x10ea50");
+  0x10ea57 solo se escribe 0 aquí (sin nombre previo).
+
+### 13.3 getWeaponStylePointIdx(int v /*r0 se ignora*/) — ELF 0x5b84c..0x5b872 (dynsym 0x5b84d), 38 B
+
+```
+r3 = &g_p7a9a4 (pool 0x1e150 → 0x7a9a4, .data, word init 0xffffffff);
+r0 = 0xff;
+r3 = *(0x7a9a4);                      // puntero runtime (g_weapon de fase0)
+v = *(u8*)r3;
+si (s8)v < 0 → return -1 (0x5b86e: (s8)0xff);
+base = *(0x79c6c) = 0x11c5a2;         // byte array adyacente a heroID 0x11c5a1
+return (s8)(u8)(base[(s8)v] + 5*v);   // ldrb [base,(s8)v] + adds 5*v (u8) → (s8)
+```
+- Corrobora docs/fase0_boot_dungeons_otros.md §OTROS (`w = *g_weapon;
+  if (w < 0) return -1; return table[w] + w*5` — índice de punto de anclaje
+  del estilo de arma, tabla por arma + stride 5).
+- g_11c5a2 y g_p7a9a4 sin nombre previo (adyacentes a heroID / puntero
+  runtime init −1 en .data).

@@ -1348,3 +1348,274 @@ doble convencion de keycodes (negativos y 0x30/0x32/0x34/0x35/0x36/0x38);
 micro-helpers internos de changeInGameMenu @0x2d554/0x2d556/0x2d658 (no estan
 en INDEX). Los 12 FALTANTE quedan listos para port con golden espejo
 (sujetos a regla 6 de REFERENCIA-VISUAL los draw*).
+
+## 17. Menú principal: newGame + help (key/touch) — u254 (CERRADO trazado 1:1, sin port)
+
+Convención común: gate `(u8)*bKey (0x1066f8, slot 0x79254) == 0` -> return;
+`k = *keyCode (0x1066f4, slot 0x79258)`. Touch: `t = getTouchEvent()
+(0x22e24)`; `readyTouchPress()` (0x22d60) == 0 -> return. Hit-test con
+`closePointToRect(px, py, rx, ry, rw, rh)` (0x22fac). Sonidos via
+`play(id, 0)` (0x58a20). Cursor `m_byIndex (0x10edf1, slot 0x7925c)`.
+
+### 17.1 newGameTouch 0x2b490..0x2b556 (198 B)
+
+Pantalla de selección de slot de partida nueva. 3 slots i = 0..2, rects
+`(CX − 0xa0, CY − 0x71 + i*0x54, 0x140, 0x50)`:
+- Hit slot i: `*(u8*)currentSavePos (0x110a20, slot 0x7927c) = i`;
+  `(s16)savePos[i] (0x110a22 s16[], slot 0x79278, idx i) == -1` (slot vacío)
+  -> `setGameStatusGameMenu(0x17)` (0x29eac); ocupado -> `setPopupInfo(0, -1,
+  "KEY_STR_1895" @0x75c94, 0xfff333, -1, 4)` + `*(u8*)selectKeyType
+  (0x10ede0, slot 0x79238) = 1`. Luego `play(0x1b, 0)` y return.
+- Back: rect `(SCRWIDTH − 0x1f, 0, 0x1f, 0x1f)` (esquina sup-dcha 31×31):
+  `setGameStatusGameMenu(7)`; `m_byIndex = 0`; `play(0x1c, 0)`.
+
+### 17.2 newGameKey 0x2b668..0x2b72e (198 B)
+
+- k == -1 o 0x32 -> arriba: `m_byIndex = (m_byIndex == 0) ? 2 : m_byIndex-1`.
+- k == -2 o 0x38 -> abajo: `m_byIndex = (m_byIndex == 2) ? 0 : m_byIndex+1`.
+- k == -5 o 0x35 -> confirmar (igual que hit de touch): `currentSavePos =
+  m_byIndex`; `savePos[m_byIndex] == -1` -> setGameStatusGameMenu(0x17);
+  si no -> setPopupInfo(0, -1, coreano inline "저장데이터가 있습니다\n덮어..."
+  @0x75cd9 — NO KEY_STR, literal propio del pool @0x2b748, 0xfff333, -1, 4)
+  + selectKeyType = 1; luego play(0x1b, 0).
+- k == -0x10 o 0x30 -> cancel: setGameStatusGameMenu(7); m_byIndex = 0;
+  play(0x1c, 0).
+
+QUIRK: touch usa KEY_STR_1895 @0x75c94, key usa el coreano inline @0x75cd9
+(mensajes gemelos "hay datos guardados, ¿sobrescribir?" con literales
+distintos).
+
+### 17.3 mainMenuHelpKey 0x2a1ac..0x2a22e (130 B)
+
+- k == -3 o 0x34 -> página previa: `m_byIndex = (m_byIndex == 0) ? 0x24 :
+  m_byIndex - 1` (37 páginas 0..0x24).
+- k == -4 o 0x36 -> página siguiente: `m_byIndex = (m_byIndex == 0x24) ? 0 :
+  m_byIndex + 1`.
+- k == -0x10 o 0x30 -> cancel: setGameStatusGameMenu(7); `m_byIndex = 3`;
+  play(0x1c, 0).
+
+### 17.4 mainMenuHelpTouch 0x2a238..0x2a30c (212 B)
+
+- Flecha previa: rect `(CX − 0x41, CY + 0x53, 0x2d, 0x2d)`: `m_byIndex =
+  (m_byIndex == 0) ? ((u8)*game_locale (0x106978, slot 0x793e8) == 1 ? 0x24
+  : 0x23) : m_byIndex - 1`. QUIRK: el límite de wrap depende de game_locale
+  (1 -> 37 páginas, otro -> 36).
+- Flecha siguiente: rect `(CX + 0x14, CY + 0x53, 0x2d, 0x2d)`: si ya está
+  en la última página (0x24 con locale 1, 0x23 con otro) -> `m_byIndex = 0`
+  (el binario escribe r7 = resultado del closePoint previo = 0); si no ->
+  m_byIndex + 1.
+- Back: rect `(SCRWIDTH − 0x1f, 0, 0x1f, 0x1f)`: setGameStatusGameMenu(7);
+  `m_byIndex = 3`; play(0x1c, 0).
+
+Globals nuevas: ninguna (game_locale 0x106978 ya documentada en
+contract_combate/paperdoll). Caller de 17.3/17.4: openPaint (contract §x:
+drawMainMenuHelp bl @0x40dca → mainMenuHelpTouch bl @0x40dce →
+mainMenuHelpKey (bl 0x2a1ac) @0x40dd2).
+
+## 18. gameMenuPaint @ELF 0x420b8..0x434e4 (Ghidra 0x520b8), 0x142c B — u273
+
+Dispatcher del menú in-game. Cierra el ÚLTIMO FALTANTE del inventario
+(ia-read/SUBSISTEMAS.md TOTAL col3 1->0). El jumptable ya estaba
+decodificado en docs/fase0_gamemenupaint_jt.md (BRAVO, 2026-12-13);
+esta pasada verifica insn-a-insn el cuerpo completo contra esa tabla.
+
+### 18.1 Prólogo y mecanismo de despacho
+
+- 0x420bc bl getPopupType (0x277c8) -> r4 = tipo de popup activo
+  (0 = sin popup). 0x420c0-c8: r5 = 0x79eb4 (base GOT, add r5,pc
+  @0x420c6 con lit 0x37dea @pool 0x423d4); r3 = [r5+r3off] con
+  r3off = 0xfffff520 (lit @0x423d8) -> slot GOT 0x793d4 -> bss
+  0x10ea41; 0x420cc ldrsb r0,[r3] -> estado = (s8)*(u8*)0x10ea41
+  (status_10ea41, ya nombrado en contract_shop §29.2).
+- Gate 0x420ce: estado > 0x25 (unsigned, cmp/bls) -> bl 0x4349c.
+- 0x420d6 bl __gnu_thumb1_case_uhi (0x6e9a4); tabla u16 de 38
+  entradas @0x420da..0x42125 (target = 0x420da + tabla[i]*2). Tabla
+  decodificada en fase0_gamemenupaint_jt.md §2 (38 estados, casos
+  RED 11-19/33 OMITIDOS por decisión Ansmoun).
+- 0x4349c = `add sp,#0x14; pop {r4-r7,pc}` (verificado insn a insn):
+  SALIDA PURA del dispatcher. Todo `bl 0x4349c` dentro de los bloques
+  = return de gameMenuPaint. Los bloques están en layout lineal y
+  cada uno termina en la salida común; los casos default (3, 6, 8,
+  25, 26) saltan directo a 0x4349c.
+- Estructura común de cada bloque de pantalla: draw(...) ->
+  `cmp r4,#0; beq touch/key` (solo procesa input si NO hay popup) ->
+  bl 0x4349c (salir) -> [ruta popup: drawBasePopup 0x2b2d8 + salir].
+
+### 18.2 Bloques verificados (target -> secuencia bl, direcciones ELF)
+
+- 28 @0x42126: drawInGameMenuSelect 0x40534; r4==0 ->
+  inGameMenuSelectTouch 0x3b7dc + inGameMenuSelectKey 0x3b5c8;
+  checkExperienceNotRegist 0x1d34c gate (r0!=0 -> salir).
+- 0/29/30 ruta común @0x42146: r4==4 -> drawQuestionPopup 0x27ab0 +
+  questionPopupTouch 0x27b84 + questionPopupKey 0x2b1f8; r0==0 ->
+  salir; flag (s8)*0x10ea41-ish slot [r5+lit] -> freePigDungeonInfo
+  0x261dc si ldrsh==2; getCashDungeonPlayStruct 0x50d90 ->
+  freeCashDungeonInfo 0x2626c; drawNetProcessPopup 0x1d1c8; r4!=4/6
+  -> drawBasePopup 0x2b2d8 + freeCashItemListStruct 0x1f9e0 +
+  freePackageItemStruct 0x1fb2c -> salir.
+- 0 @0x421c0: drawInGameMenuCharInfo 0x2fc08; r4==0 ->
+  inGameMenuCharInfoTouch 0x30918 + inGameMenuCharInfoKey 0x30738;
+  drawStatUpgrade 0x30990 + statUpgradeTouch 0x30cb0 -> salir.
+- 1 @0x421ea: drawInGameMenuEquipItem 0x31528; r4==0 ->
+  inGameMenuEquipItemTouch 0x36034 + inGameMenuEquipItemKey 0x3571c;
+  popup item-select (r4==0xb entra directo): gate byte*0x6a -> si
+  ldrsh>=0 drawItemSelectPopup2 0x325a8 + itemSelectPopupTouch2
+  0x2deb4 + itemSelectPopupKey 0x2db30 + getItemSelectIndex 0x28324
+  (>=0) -> changeWeaponPopupSelect 0x2c92c; drawItemSelectPopup
+  0x3221c + itemSelectPopupTouch 0x2dc50 + itemSelectPopupKey 0x2db30
+  + getItemSelectIndex + changeWeaponPopupSelect; r4!=0 ->
+  drawBasePopup -> salir.
+- 2 @0x42268: drawInGameMenuInventory 0x31e00 + drawInGameBagButton
+  0x3ba68 + handleItemInvenPopup 0x3e4ac(arg=r4); r4==0 ->
+  drawCancelButton 0x60bdc -> salir.
+- 4 @0x42286: drawInGameMenuSkillTree 0x333f8; r4==0xd ->
+  drawQuickSlotPopup 0x3e324 + quickSlotPopupTouch 0x2aa58 +
+  quickSlotPopupKey 0x2a874; r4==0x16 -> drawBladeSimpleInfo 0x32810
+  + bladeSimpleInfoTouch 0x32d48 + bladeSimpleInfoKey 0x32c9c;
+  r4==0 -> inGameMenuSkillTreeTouch 0x35ab0 + inGameMenuSkillTreeKey
+  0x351fc; si no drawBasePopup -> salir.
+- 5 @0x422ca: drawInGameMenuQuestBook 0x34144; r4!=0 -> drawBasePopup
+  -> salir; inGameMenuQuestBookTouch 0x33c54 + inGameMenuQuestBookKey
+  0x33e5c + drawCancelButton -> salir.
+- 7 @0x422ea: drawInGameMenuSetSystem 0x41f80; r4==0 ->
+  inGameMenuSetSystemTouch 0x3459c + inGameMenuSetSystemKey 0x34648 +
+  drawCancelButton -> salir; checkExperienceNotRegist gate; r4==4 ->
+  drawQuestionPopup triple; getPopupNextStepType 0x277e8: ==1 ->
+  saveData 0x4cfb8 + saveList 0x494b4 + play(0x1b, slot) 0x58a20 +
+  setPopupInfo 0x2b334; ==3 -> setLoadType 0x22884; luego
+  setPopupNextStepType(0) 0x277d8 -> drawBasePopup -> salir.
+- 20 @0x4238a: r4==4 -> drawQuestionPopup triple; canISave 0x34614:
+  si puede -> saveData + saveList + play(0x1b, slot); luego
+  setSimpleInfo 0x4bf24 + setGamePlayStatus(2) 0x22850 +
+  setGameStatusGamePlaying(1) 0x4a8c4 -> salir; r4!=4 -> drawBasePopup
+  o setGamePlayStatus/setGameStatusGamePlaying/play(0x1a?) @0x4242c-3e
+  -> salir.
+- 30/31 @0x42442: drawQuestionPopup triple @0x4245c;
+  getPopupNextStepType: setGamePlayStatus(2) + setGameStatusGamePlaying
+  (salir al juego) o setPopupInfo @0x424bc; drawBasePopup -> salir.
+- 31 @0x424f0: drawQuestionPopup triple @0x424fc; setPopupType 0x29e14
+  @0x4251e; setGamePlayStatus(2) + setGameStatusGamePlaying @0x4252e;
+  bloque overlay GRP_SetColor(0xcccccc)/GRP_SetAlpha/GRP_FillBox
+  @0x4253e-66; getRandom 0x6baf4 @0x425e0; removeCopyItem 0x62d60
+  @0x42636; setUnitDirection 0x58de8 @0x42670; cOtP 0x60d04 x2
+  @0x42680/8c; setPopupType + setGamePlayStatus(2) +
+  setGameStatusGamePlaying @0x426ac-b8; drawBasePopup -> salir.
+- 9 @0x426dc: drawInGameMenuSetSystem 0x41f80 (marco); drawOptionData
+  0x2944c + optionDataTouch 0x2d7e8 + optionDataKey 0x2d660 -> salir.
+- 37 @0x4270c: drawControlCustom 0x4ff78 + controlCustomTouch 0x50248;
+  drawQuestionPopup triple @0x4271c; saveJoypad2File 0x49d3c +
+  loadJoypadFromFile 0x49e30 + resetJoyPadTouchdata4iPad 0x4fb5c;
+  changeInGameMenu 0x2cbb0 @0x4274e -> salir.
+- 10 @0x427d8: drawInGameMenuSetSystem 0x41f80 + drawInGameMenuHelp
+  0x3eb28 + inGameMenuHelpTouch 0x36218 + inGameMenuHelpKey 0x36194
+  -> salir.
+- 11 @0x427ec (RED OMITIDA): drawNetworkGiftMenu 0x1ecb8 +
+  networkGiftMenuTouch 0x1edd8 + networkGiftMenuKey 0x1ee48;
+  drawQuestionPopup triple; getGetGiftListStruct 0x1f614 x2;
+  setPopupType; setNetConnectPointType 0x6b07c + NET_TCPConnect1
+  0x6b29c; drawNetProcessPopup 0x1d1c8; drawBasePopup -> salir.
+- 12 @0x4285e (RED OMITIDA): drawNetworkSendGift 0x1f1a0; sub-switch
+  __gnu_thumb1_case_uqi @0x42868; networkSendGiftTouch 0x1f3dc +
+  networkSendGiftKey 0x1f484; drawQuestionPopup triple; drawNet...
+  popups 0x3e830/0x27dcc; getSendGiftInvenType 0x1efb0;
+  drawItemSelectPopup triple + getItemSelectIndex +
+  getMainInvenItemIndex 0x28334 + setSendGiftInvenIndex 0x1efc4 +
+  setSendGiftItem 0x1efe4; setPopupType; freeTmpItemInven 0x638dc;
+  play 0x58a20; drawBasePopup -> salir.
+- 13 @0x4294c (RED OMITIDA): drawNetworkGetGift 0x1f660 +
+  networkGetGiftTouch 0x1f910 + networkGetGiftKey 0x20f68;
+  drawNetNoticePopup 0x1d524 triple; getGetGiftListStruct;
+  drawQuestionPopup triple; sub-switch uqi @0x429bc;
+  checkGetGiftItemInven 0x1f620; makeDataPacket 0x20914; setPopupType;
+  setPopupInfo; NET_CloseSocket1 0x6b2a0; setNetConnectPointType +
+  NET_TCPConnect1; setSelectIndex 0x28d70; setPopupNextStepType;
+  drawNetProcessPopup; drawBasePopup -> salir.
+- 14/16 @0x42a56 / 0x42c44 (RED OMITIDA): drawNetworkCashShop 0x204ac
+  + networkCashShopTouch 0x20684 + networkCashShopKey 0x207b8;
+  drawNetNoticePopup triple; drawCashItemPayQuestionPopup 0x1ff3c +
+  cashItemPayquestionPopupTouch 0x203b4 + cashItemPayquestionPopupKey
+  0x2042c; getCashItemListTempStruct 0x1fa18 + getSelectIndex 0x28d80;
+  checkFullInven 0x65074; setPopupInfo; makeDataPacket; setPopupType;
+  drawQuestionPopup triple; getPopupNextStepType; NET_CloseSocket1;
+  setNetConnectPointType + NET_TCPConnect1; changeInGameMenu;
+  freeCashItemListStruct + freePackageItemStruct; setPopupNextStepType;
+  drawNetProcessPopup; drawBasePopup -> salir. Caso 16 añade
+  handlePutCouponItemToInven 0x1fa28 @0x42ca6.
+- 15/17 @0x42bca / 0x42d4a (RED OMITIDA): drawQuestionPopup triple;
+  setNetConnectPointType + setPopupType + NET_TCPConnect1;
+  setGamePlayStatus(2) + setGameStatusGamePlaying;
+  drawNetProcessPopup; drawBasePopup -> salir.
+- 18 @0x42db2 (RED OMITIDA): drawQuestionPopup triple;
+  handleCashDungeonEntrance 0x22590; NET_CloseSocket1;
+  changeInGameMenu; setGamePlayStatus(2) + setGameStatusGamePlaying +
+  freeCashDungeonStruct 0x208cc; drawQuestionPopup triple;
+  getPopupNextStepType; setPopupType + setNetConnectPointType +
+  NET_TCPConnect1; changeInGameMenu; setGamePlayStatus +
+  setGameStatusGamePlaying + freeCashDungeonStruct;
+  setPopupNextStepType; drawNetProcessPopup; drawBasePopup -> salir.
+- 19 @0x42eea (RED OMITIDA): drawNetNoticePopup 0x1d524 triple;
+  setGamePlayStatus(2) + setGameStatusGamePlaying;
+  startEventPlayTime 0x261a8; putEvent 0x245dc @0x42f32; drawQuestion
+  Popup triple; setPopupType + setNetConnectPointType +
+  NET_TCPConnect1; freeCashDungeonInfo 0x2626c; drawNetProcessPopup;
+  drawBasePopup; freeCashDungeonInfo -> salir.
+- 35 @0x42f84: drawPowerDungeonMenu 0x403c4 + powerDungeonMenuTouch
+  0x4000c; drawQuestionPopup triple @0x42f9a; saveUseFreePowerDungeon
+  0x49fd8 + removeItemFromInven 0x6301c; changeInGameMenu;
+  getCashDungeonPlayStruct 0x50d90; saveData + saveList; cOtP x2
+  @0x43032/3c; setUnitStatus 0x58df0 + initCashDungeonMonsterCount
+  0x25afc; setGamePlayStatus(2) + setGameStatusGamePlaying +
+  freeCashDungeonStruct; setUnitStatus + endEvenPlayTime 0x261c8;
+  setPopupType; setGamePlayStatus + setGameStatusGamePlaying;
+  drawBasePopup; freeCashDungeonInfo -> salir.
+- 36 @0x4309e: drawSetDungeonMenu 0x40254 + setDungeonMenuTouch
+  0x400e0; drawQuestionPopup triple @0x430b4; saveUseFreePowerDungeon
+  + removeItemFromInven; changeInGameMenu; saveData + saveList;
+  putEvent 0x245dc @0x43158; getRandom 0x6baf4 @0x43166; sub-switch
+  uqi @0x431a0; setGamePlayStatus(2)/setUnitStatus/setPopupType/
+  setGamePlayStatus(2)+setGameStatusGamePlaying; drawBasePopup;
+  freePigDungeonInfo 0x261dc @0x43274 -> salir.
+- 33 @0x4327a (RED OMITIDA): drawCashShop 0x3f05c + cashShopTouch
+  0x3f284; drawCashItemPayQuestionPopupIphone 0x3f3f0 +
+  cashItemPayquestionPopupIphoneTouch 0x3f7cc; drawQuestionPopup
+  triple; changeInGameMenu; setPopupType; drawBasePopup -> salir.
+- 34 @0x432d2: drawGemShop("KEY_STR_16") 0x3fc30 (contract_shop §30);
+  r4==0 -> gemShopTouch 0x3fe44 (contract_shop §29); r4!=0 ->
+  drawBasePopup -> salir.
+- 21 @0x432ea: drawShop 0x36928 + handleShopPopup 0x37b5c +
+  handleForge 0x41d30 -> salir.
+- 22 @0x432f6: handleForge 0x41d30 + drawMiniMap 0x41098 +
+  miniMapTouch 0x39bd4 + miniMapKey 0x39c78 -> salir.
+- 23 @0x432fe: drawMiniMap 0x41098 + miniMapTouch 0x39bd4 +
+  miniMapKey 0x39c78; drawQuestionPopup triple @0x43310;
+  portalVisitCheck 0x47a04 @0x43370; setPopupInfo 0x2b334 @0x43384;
+  putEvent 0x245dc @0x43394; setPopupInfo @0x433aa; setGamePlayStatus
+  (2) + setGameStatusGamePlaying; drawBasePopup -> salir.
+- 24 @0x433d4: drawWarpGate 0x407ec + warpGateTouch 0x3abbc +
+  warpGateKey 0x3aa68 + drawCancelButton; drawQuestionPopup triple
+  @0x433f0; cOtP 0x60d04 x2 @0x43432/4a; setGamePlayStatus(2) +
+  setGameStatusGamePlaying + freeTmpImgs 0x6066c @0x4345e;
+  drawBasePopup -> salir.
+- 27 @0x4346a: drawInGameMenuStash 0x3c0ec; r4!=0 -> drawBasePopup ->
+  salir; inGameMenuStashTouch 0x3c808 + inGameMenuStashKey 0x3c3a4
+  (cae en bloque 29).
+- 29 @0x43482: drawInGameMenuLostMemory 0x3cd6c; drawBasePopup;
+  inGameMenuLostMemoryTouch 0x3d1b4 + inGameMenuLostMemoryKey 0x3d09c
+  + drawCancelButton -> salir.
+- 3/6/8/25/26 -> 0x4349c (salida directa).
+
+### 18.3 Notas
+
+- Las "bl sub_ffxxxx" y `sub_3cxx` que capstone muestra en zonas de
+  pool (0x423d4-0x423f8, 0x42764-0x427d4, 0x431d0-0x43210,
+  0x434a8-0x434e4) son DATOS (pools de literales de los bloques
+  vecinos), no código: verificado por los saltos que las rodean.
+- Todas las funciones llamadas están ya trazadas/porteadas en sus
+  contratos (forja, shop, mapa, hud, save, items, inventario, eventos)
+  o OMITIDAS (RED/CASH, decisión Ansmoun 2026-12-01).
+- Cambio deWeaponPopupSelect 0x2c92c: llamada también desde el caso 1
+  (ya trazada en contract_items).
+- El dispatcher es 1:1 portable: switch(estado) con 38 casos, gate
+  getPopupType() r4==0 para el input, y salida común inmediata tras
+  cada bloque. Sin lógica nueva fuera de los bloques (verificado de
+  0x420b8 a 0x434e4).

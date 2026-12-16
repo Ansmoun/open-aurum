@@ -5,6 +5,8 @@
  *   zone_teleport        = accion 11 de runResult @0x2639a
  *   zone_warp_gate       = case 7 (C==0x11) @0x26adc
  */
+#include <stdio.h>
+#include <string.h>
 #include <stddef.h>
 #include "zone.h"
 #include "unitstatus.h"
@@ -265,14 +267,14 @@ void zone_step(ZoneEnv *z)
                     z->hooks.put_event(z, 2, 0x1a, 0, 0);
             }
         }
-        if (*z->p_106744 == 1) {          /* ldrsh; cmp #1 @0x55a44..48 */
-            *z->p_106744 = 2;             /* movs r4,#2; strh @0x55a4a..50 */
+        if (*z->p_110a16 == 1) {          /* ldrsh; cmp #1 @0x55a44..48 */
+            *z->p_110a16 = 2;             /* movs r4,#2; strh @0x55a4a..50 */
             if (z->hooks.start_event_play_time) /* 0x96<<3 = 0x4b0 @0x55a4c..52 */
                 z->hooks.start_event_play_time(z, 0x4b0);
             if (z->hooks.put_event)       /* putEvent(ev,2,0x1c,0,0) @0x55a56..62 */
                 z->hooks.put_event(z, 2, 0x1c, 0, 0);
         }
-        if (*z->p_106744 == 2) {          /* ldrsh; cmp #2 @0x55a68..6c */
+        if (*z->p_110a16 == 2) {          /* ldrsh; cmp #2 @0x55a68..6c */
             int cur = (int)(short)*z->cur;
             if (md_s16(z, cur, 0x16) == 5) { /* cmp #5 @0x55a80 */
                 if (*z->p_110a1c == cur) { /* ldrsh; cmp r0,r1 @0x55a8c */
@@ -396,4 +398,197 @@ void zone_set_can_use_skill_map(ZoneEnv *z, int map_id)
     }
     if (z->can_use_skill)                 /* *(0x79afc) @0x4f3e0..e4 */
         *z->can_use_skill = v;            /* strb r2,[r3] @0x4f432 */
+}
+
+/* initDefenseMode @ELF 0x53b04..0x53b7e (Thumb, verificado con
+ * capstone en u285; contract_loop §4, u252). Sin bl, todo pool. r0
+ * arranca en 1 (waveLevel) y lo reaprovecha el scan (adds r0,r2,#0
+ * @0x53b4c): sin match queda 0 y el cierre suma 1 -> total = 1. */
+void zone_init_defense_mode(const unsigned char *wave_data,
+                            ZoneDefenseGlobals *g)
+{
+    int off, r0 = 1, key, val;
+
+    *g->wave_spawn_count = 0;           /* strh @0x53b14 */
+    *g->wave_spawn_index = 0;           /* strh @0x53b1a */
+    *g->wave_level = 1;                 /* strh @0x53b20 */
+    *g->b4_map_number = (short)*g->current_field_map; /* ldrh/strh
+                                                       * @0x53b2a-c */
+    *g->b4_hero_x = (short)(g->hero[0x92] | (g->hero[0x93] << 8));
+    *g->b4_hero_y = (short)(g->hero[0x94] | (g->hero[0x95] << 8));
+    key = (signed char)g->crystal_dungeon_number[0] - 10; /* @0x53b50-4 */
+    r0 = 0;                             /* adds r0, r2, #0 @0x53b4c */
+    for (off = 0; off != 0x1324; off += 0xe) {  /* @0x53b58-74 */
+        const unsigned char *rec = wave_data + off;
+        int k = (short)(rec[0] | (rec[1] << 8));
+
+        if (k != key)
+            continue;
+        val = (short)(rec[2] | (rec[3] << 8));  /* ldrh + sx16 */
+        if (val + 1 == 0)
+            continue;                   /* beq @0x53b6a: val == -1 */
+        r0 = val;                       /* ULTIMO match valido */
+    }
+    *g->wave_spawn_total = (short)(r0 + 1);     /* @0x53b78-c */
+}
+
+/* freeGamePlayingImgs @ELF 0x606a0..0x606b8 (Thumb, verificado con
+ * capstone + dynsym en u286): push {r3,lr} + 5 bl en orden fijo a los
+ * LOAD (0x603cc playing, 0x6048c combatEffect, 0x60504 emoticon,
+ * 0x6057c itemIcon, 0x605f4 skillIcon) + pop. El contrato u252
+ * (contract_loop §3) decia 6 bl a los free*: INCORRECTO — binario
+ * manda (ver contract_map §6.6: los loaders son lazy-load con
+ * sprintf+createImage). */
+void zone_free_game_playing_imgs(ZoneLoadImgsEnv *env)
+{
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 1;
+    if (env->load_playing_imgs)
+        env->load_playing_imgs();           /* bl 0x603cc @0x606a2 */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 2;
+    if (env->load_combat_effect_imgs)
+        env->load_combat_effect_imgs();     /* bl 0x6048c @0x606a6 */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 3;
+    if (env->load_emoticon_imgs)
+        env->load_emoticon_imgs();          /* bl 0x60504 @0x606aa */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 4;
+    if (env->load_item_icon_imgs)
+        env->load_item_icon_imgs();         /* bl 0x6057c @0x606ae */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 5;
+    if (env->load_skill_icon_imgs)
+        env->load_skill_icon_imgs();        /* bl 0x605f4 @0x606b2 */
+}
+
+/* ---- u287: familia free*Imgs (asm verificado capstone u286-u287) ------ */
+
+static void free_img_slots(unsigned int *slots, int n,
+                           unsigned int *counter, ZoneFreeImgsEnv *env)
+{
+    int i;
+
+    for (i = 0; i < n; i++) {
+        unsigned int tex = slots[i];
+
+        if (tex == 0)
+            continue;               /* beq @0x60466/0x604e2/... */
+        if (env->log_n < (int)(sizeof env->log / sizeof env->log[0]))
+            env->log[env->log_n++] = tex;
+        if (env->destroy_texture)
+            env->destroy_texture(tex);      /* bl 0x6cc84 */
+        slots[i] = 0;               /* str r7(0), [r4] */
+    }
+    *counter = 0;                   /* str r2, [r3] final */
+}
+
+void zone_free_playing_imgs(unsigned int *slots, unsigned int *counter,
+                            ZoneFreeImgsEnv *env)
+{
+    free_img_slots(slots, 0x128 / 4, counter, env);   /* 74 @0x60460-76 */
+}
+
+void zone_free_combat_effect_imgs(unsigned int *slots,
+                                  unsigned int *counter,
+                                  ZoneFreeImgsEnv *env)
+{
+    free_img_slots(slots, 0x44 / 4, counter, env);    /* 17 @0x604dc-ee */
+}
+
+void zone_free_item_icon_imgs(unsigned int *slots, unsigned int *counter,
+                              ZoneFreeImgsEnv *env)
+{
+    free_img_slots(slots, 0x1c / 4, counter, env);    /* 7 @0x605cc-de */
+}
+
+void zone_free_skill_icon_imgs(unsigned int *slots, unsigned int *counter,
+                               ZoneFreeImgsEnv *env)
+{
+    free_img_slots(slots, 0xc / 4, counter, env);     /* 3 @0x60644-56 */
+}
+
+void zone_free_tmp_imgs(unsigned int *slots, unsigned int *counter,
+                        ZoneFreeImgsEnv *env)
+{
+    free_img_slots(slots, 0x14 / 4, counter, env);    /* 5 @0x60678-8a */
+}
+
+/* ---- u288: familia load*Imgs (asm verificado capstone u288) ----------- */
+
+static void load_img_slots(unsigned int *slots, int n, const char *fmt,
+                           ZoneLoadImgEnv *env)
+{
+    int i;
+
+    for (i = 0; i < n; i++) {
+        if (slots[i] != 0)
+            continue;               /* bne @0x603de/0x6049e/... */
+        sprintf(env->name_buf, fmt, i);
+        if (env->log_n < (int)(sizeof env->names /
+                               sizeof env->names[0])) {
+            strncpy(env->names[env->log_n], env->name_buf,
+                    sizeof env->names[0] - 1);
+            env->names[env->log_n][sizeof env->names[0] - 1] = 0;
+            env->log_n++;
+        }
+        if (env->create_image)
+            env->create_image(&slots[i], env->name_buf); /* bl 0x60280 */
+    }
+}
+
+void zone_load_playing_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
+{
+    static const char *const FMT_GEN = "res/img/playing/playing_%d.png";
+    static const char *const FMT_K = "res/img/playing/playing_%dK.png";
+    static const char *const FMT_J = "res/img/playing/playing_%dJ.png";
+    int i;
+
+    for (i = 0; i < 0x4a; i++) {    /* cmp #0x4a @0x6042c */
+        const char *fmt = FMT_GEN;
+        int dev;
+
+        if (slots[i] != 0)
+            continue;
+        if (i == 0x49 || i == 0x46) {   /* beq/bne @0x603ea-f0 */
+            dev = env->device_byte ? *env->device_byte : 0;
+            if (dev == 1)
+                fmt = FMT_K;            /* @0x603fa-fe */
+            else if (dev == 2)
+                fmt = FMT_J;            /* @0x60404-0a */
+        }
+        sprintf(env->name_buf, fmt, i);
+        if (env->log_n < (int)(sizeof env->names /
+                               sizeof env->names[0])) {
+            strncpy(env->names[env->log_n], env->name_buf,
+                    sizeof env->names[0] - 1);
+            env->names[env->log_n][sizeof env->names[0] - 1] = 0;
+            env->log_n++;
+        }
+        if (env->create_image)
+            env->create_image(&slots[i], env->name_buf);
+    }
+    if (env->reset_joy_pad)
+        env->reset_joy_pad();       /* bl 0x4fb5c @0x60430 */
+}
+
+void zone_load_combat_effect_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
+{
+    load_img_slots(slots, 0x11, "res/img/effects/effects_%d.png", env);
+}
+
+void zone_load_emoticon_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
+{
+    load_img_slots(slots, 9, "res/img/emot/emot_%d.png", env);
+}
+
+void zone_load_item_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
+{
+    load_img_slots(slots, 7, "res/img/itemicon/itemicon_%d.png", env);
+}
+
+void zone_load_skill_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
+{
+    load_img_slots(slots, 3, "res/img/skillicon/skillicon_%d.png", env);
 }

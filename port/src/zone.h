@@ -143,7 +143,7 @@ typedef struct ZoneEnv {
     const unsigned char *budget_alt;     /* 0x1062e8 (slot 0x79308): !=0 -> 0x4650 */
 
     /* bloque de spawn del paso 8 (0x55a3e..0x55ae2) */
-    short *p_106744;                     /* 0x106744 (slot 0x7933c): 1 -> 2, ==2 habilita */
+    short *p_110a16;                     /* REWIRE u264: 0x110a16 pigMapStatus (GOT 0x7953c): 1 -> 2, ==2 habilita */
     const short *p_110a1c;               /* 0x110a1c (slot 0x798cc): == cur */
     const unsigned char *p_110a12;       /* 0x110a12 (slot 0x798d8): == 0 */
     const short *p_110a1a;               /* 0x110a1a (slot 0x798d0): tx del dropUnit */
@@ -221,5 +221,127 @@ void zone_reset_grenade(ZoneEnv *z);
  * && (s16)+6 < 0 (ldrsh @0x4f414..2c) -> 0, si no 1. Escribe el byte en
  * *(0x79afc) (strb @0x4f432). */
 void zone_set_can_use_skill_map(ZoneEnv *z, int map_id);
+
+/* ---- u285: initDefenseMode -------------------------------------------- */
+
+/* Globals del modo defensa (todas .bss en el original; inyectadas). */
+typedef struct ZoneDefenseGlobals {
+    short *wave_spawn_count;   /* 0x10fdc2 (GOT 0x79b94) */
+    short *wave_spawn_index;   /* 0x10fdc0 (GOT 0x79a80) */
+    short *wave_level;         /* 0x10fdbe (GOT 0x79b98) */
+    short *b4_map_number;      /* 0x10fdb8 (GOT 0x79530) */
+    short *b4_hero_x;          /* 0x10fdb6 (GOT 0x79534) */
+    short *b4_hero_y;          /* 0x10fdb4 (GOT 0x79538) */
+    short *wave_spawn_total;   /* 0x10fdba (GOT 0x79a84) */
+    const short *current_field_map;              /* 0x110efe */
+    const unsigned char *crystal_dungeon_number; /* 0x110a1e, byte */
+    const unsigned char *hero; /* *(unitIndex 0x11181c) */
+} ZoneDefenseGlobals;
+
+/* initDefenseMode @0x53b04 (contract_loop §4, u252; asm re-verificado
+ * con capstone en u285; sin bl, todo pool): waveSpawnCount/Index = 0,
+ * waveLevel = 1; b4MapNumber = (s16)currentFieldMap; b4HeroX/Y =
+ * (s16)hero[+0x92]/[+0x94]; key = (s8)*crystalDungeonNumber - 10;
+ * scan DEFENSE_WAVE_DATA 0xb94e0 (350 x 0xe, inyectada): por record
+ * key=(s16)[+0], val=(s16)[+2]; se queda con el ULTIMO val != -1
+ * matcheando key; waveSpawnTotalNumbers = val + 1. */
+void zone_init_defense_mode(const unsigned char *wave_data,
+                            ZoneDefenseGlobals *g);
+
+/* ---- u286: freeGamePlayingImgs ---------------------------------------- */
+
+/* Hooks de los loaders que freeGamePlayingImgs invoca (dynsym:
+ * 0x603cc loadPlayingImgs, 0x6048c loadCombatEffectImgs, 0x60504
+ * loadEmoticonImgs, 0x6057c loadItemIconImgs, 0x605f4
+ * loadSkillIconImgs; sin port aún). log 1..5 = orden de llamada. */
+typedef struct ZoneLoadImgsEnv {
+    void (*load_playing_imgs)(void);
+    void (*load_combat_effect_imgs)(void);
+    void (*load_emoticon_imgs)(void);
+    void (*load_item_icon_imgs)(void);
+    void (*load_skill_icon_imgs)(void);
+    unsigned char log[8];
+    int log_n;
+} ZoneLoadImgsEnv;
+
+/* freeGamePlayingImgs @0x606b8 (asm re-verificado con capstone y
+ * dynsym en u286; CORRECCION contract_loop §3: NO llama a los free* —
+ * llama a los 5 LOAD en orden fijo + pop, sin freeTmpImgs). El nombre
+ * dynsym es engañoso: es un (re)cargador. */
+void zone_free_game_playing_imgs(ZoneLoadImgsEnv *env);
+
+/* ---- u287: familia free*Imgs (5 funciones) ---------------------------- */
+
+/* Env del destroy (GL_DestroyTexture 0x6cc84) + log de ids destruidos
+ * en orden (para el golden). NULL en el hook = solo log. */
+typedef struct ZoneFreeImgsEnv {
+    void (*destroy_texture)(unsigned int tex);
+    unsigned int log[96];
+    int log_n;
+} ZoneFreeImgsEnv;
+
+/* freePlayingImgs @0x60454 (asm re-verificado capstone u286-u287):
+ * scan de 0x128/4 = 74 slots word de gamePlayingImg 0x11c670 (GOT
+ * 0x792d4); slot != 0 -> GL_DestroyTexture + slot = 0; luego
+ * *(GOT 0x79458) = 0 (contador 0x10670c, compartido por las 5). */
+void zone_free_playing_imgs(unsigned int *slots, unsigned int *counter,
+                            ZoneFreeImgsEnv *env);
+
+/* freeCombatEffectImgs @0x604d0: 17 slots (0x44/4) de 0x11c62c. */
+void zone_free_combat_effect_imgs(unsigned int *slots,
+                                  unsigned int *counter,
+                                  ZoneFreeImgsEnv *env);
+
+/* freeItemIconImgs @0x605c0: 7 slots (0x1c/4) de itemIconImg 0x11c5ec
+ * (contract_save §5). */
+void zone_free_item_icon_imgs(unsigned int *slots, unsigned int *counter,
+                              ZoneFreeImgsEnv *env);
+
+/* freeSkillIconImgs @0x60638: 3 slots (0xc/4). */
+void zone_free_skill_icon_imgs(unsigned int *slots, unsigned int *counter,
+                               ZoneFreeImgsEnv *env);
+
+/* freeTmpImgs @0x6066c: 5 slots (0x14/4). */
+void zone_free_tmp_imgs(unsigned int *slots, unsigned int *counter,
+                        ZoneFreeImgsEnv *env);
+
+/* ---- u288: familia load*Imgs (5 funciones) ---------------------------- */
+
+/* Env de los loaders (createImage 0x60280 + buffer 0x10675c +
+ * device byte 0x106978 inyectados). names/log_n los rellena el hook
+ * create_image del golden (orden de carga). */
+typedef struct ZoneLoadImgEnv {
+    int (*create_image)(unsigned int *slot, const char *name);
+    void (*reset_joy_pad)(void);  /* 0x4fb5c resetJoyPadTouchdata4iPad,
+                                   * solo loadPlayingImgs @0x60430 */
+    const unsigned char *device_byte; /* 0x106978 */
+    char *name_buf;                   /* 0x10675c */
+    char names[80][52];
+    int log_n;
+} ZoneLoadImgEnv;
+
+/* loadPlayingImgs @0x603cc (asm re-verificado capstone u288;
+ * contract_map §6.6): loop i 0..0x49 (74); slot == 0 -> sprintf(buf,
+ * fmt, i) + createImage(&slot, buf). fmt general
+ * res/img/playing/playing_%d.png; para i == 0x49/0x46 depende de
+ * *device_byte: 1 -> playing_%dK.png, 2 -> playing_%dJ.png, otro ->
+ * general. Cola: bl resetJoyPadTouchdata4iPad @0x60430. */
+void zone_load_playing_imgs(unsigned int *slots, ZoneLoadImgEnv *env);
+
+/* loadCombatEffectImgs @0x6048c: 17 slots (i 0..0x10),
+ * res/img/effects/effects_%d.png. */
+void zone_load_combat_effect_imgs(unsigned int *slots, ZoneLoadImgEnv *env);
+
+/* loadEmoticonImgs @0x60504: 9 slots (i 0..8),
+ * res/img/emot/emot_%d.png. */
+void zone_load_emoticon_imgs(unsigned int *slots, ZoneLoadImgEnv *env);
+
+/* loadItemIconImgs @0x6057c (contract_save §5): 7 slots (i 0..6),
+ * res/img/itemicon/itemicon_%d.png. */
+void zone_load_item_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env);
+
+/* loadSkillIconImgs @0x605f4: 3 slots (i 0..2),
+ * res/img/skillicon/skillicon_%d.png. */
+void zone_load_skill_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env);
 
 #endif

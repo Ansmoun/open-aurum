@@ -21,10 +21,9 @@ typedef struct {
  * 87 = 0x57 bytes. getWeaponItemType @0x73894 (ELF 0x63894) decide rama.
  * Rama weapon (tipo 0..0x10) llama setItemLevel @0x73bb0 con
  * (s16)ITEM_OPTION_DATA[id*0x1a + 6] (GOT ELF 0x795f0 -> 0xe7bc2;
- * stride 0x1a confirmado: 0x5828 = 868*0x1a) — pendiente de portear
- * (jumptables 0x73d70/0x73fd0/0x740dc/0x73ea8/0x73d22/0x73e26 + RNG).
- * Rama no-weapon (getItemItemType == -1) es determinista y ya esta
- * portada en item_set(). */
+ * stride 0x1a confirmado: 0x5828 = 868*0x1a) — PORTADA en item_set_level
+ * (u279, item.c). Rama no-weapon (getItemItemType == -1) es determinista y
+ * ya esta portada en item_set(). */
 #pragma pack(push, 1)
 typedef struct {
     short id;               /* +0x00 */
@@ -68,10 +67,21 @@ int item_get_weapon_style(int id);
  * out87 = buffer de 87 bytes (el asm no lo inicializa). param_3 se escribe
  * en +0x12 y luego se SOBREESCRIBE con ITEM_DATA[id*9+1] (0x64288 ->
  * 0x642a8); se transcribe en el orden exacto del asm. Rama weapon
- * (getWeaponItemType != -1): setItemLevel @0x73bb0 pendiente; el buffer
- * queda intacto (documentado arriba). Precondicion del asm: 0 <= id < 868
+ * (getWeaponItemType != -1): setItemLevel @0x73bb0 portada en
+ * item_set_level (u279); el buffer queda relleno (level, refs, opciones,
+ * slots). Precondicion del asm: 0 <= id < 868
  * (los llamadores nunca pasan ids fuera de la tabla). */
 void item_set(unsigned char *out87, int id, int param_3);
+
+/* setItemLevel @0x73bb0 (ELF 0x63bb0..0x64226, Thumb, verificado con
+ * capstone, u279): rellena el ItemRefFull dst (87 B) para items weapon/
+ * armor (getWeaponItemType != -1). Ver item.c para el trazado completo y
+ * las 3 correcciones binarias al contrato §6 (limite 0x363; overwrite de
+ * +0x12 con subtype > 2 sin checkEquipItem; bound del loop de opciones =
+ * nº de dados del bono salvaje, no (s8)dst[+0x12]). param_3 -> +0x12
+ * inicial; level = (s16)ITEM_OPTION_DATA[id*0x1a + 6] (lo pasa setItem).
+ * Llama a getRandom (rng_get): determinista solo con time fijado. */
+void item_set_level(unsigned char *dst, int id, int arg3, int level);
 
 /* checkBlockSocketItem @0x742d0 (ELF 0x642d0, Thumb): rec == NULL ->
  * 0; id = (s16)rec[0]; checkEquipItem(ITEM_DATA[id*9]) == 0 -> 0;
@@ -84,5 +94,15 @@ int item_check_block_socket(const unsigned char *rec);
  * los primeros (s8)rec[4] slots (s16)rec[6 + 2k] es < 0 -> 1; si no
  * 0 (loop b cond @0x6435a, adds r4,#2 + ldrsh [r4,#4] @0x6434e-52). */
 int item_check_empty_socket(unsigned char *rec);
+
+/* ---- u283: getWeaponStylePointIdx ------------------------------------- */
+
+/* getWeaponStylePointIdx @0x5b84c (contract_inventario §13.3; asm
+ * re-verificado con capstone en u283; r0 se ignora en el binario).
+ * w = (u8)*weapon_ptr (runtime, *(0x7a9a4) init -1); (s8)w < 0 -> -1;
+ * si no (s8)(u8)(style_table[(s8)w] + 5*w) (tabla 0x11c5a2, adyacente a
+ * heroID 0x11c5a1; stride 5). Globals inyectados como params. */
+int item_weapon_style_point_idx(const unsigned char *weapon_ptr,
+                                const unsigned char *style_table);
 
 #endif

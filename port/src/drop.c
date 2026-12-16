@@ -176,6 +176,26 @@ int drop_valid_check(void *owner, int slot)
     return 1;
 }
 
+/* clearDropItem @0x4e038 (Thumb, capstone 0x4e038..0x4e068;
+ * contract_combate §16.4): 15 records de drop_array (stride 0x54,
+ * cota 0x4ec): id = -1 (strh @0x4e04a, ANTES del test); si +0x1c >= 0
+ * (@0x4e04c) -> freeParticleObjectUsingIndex @0x67c10 + +0x1c = -1
+ * (@0x4e054); dropItemCheckFlag (0x10fedf) = 0 (@0x4e066). El port no
+ * tiene subsistema de particulas (drop_hook_create_particle es el unico
+ * productor de +0x1c y nadie lo libera): el free es no-op, el -1 si. */
+void drop_clear_all(void)
+{
+    int i;
+
+    for (i = 0; i < DROP_ARRAY_SLOTS; i++) {
+        int particle = drop_array[i].particle;
+        drop_array[i].id = -1;
+        if (particle >= 0)
+            drop_array[i].particle = -1;
+    }
+    drop_flag_any = 0;
+}
+
 /* setDropItem @0x4e6ec (Thumb, capstone 0x4e6ec..0x4e7d8) */
 void drop_set_item(void *owner, int id, int px, int py, int count)
 {
@@ -206,4 +226,188 @@ void drop_set_item(void *owner, int id, int px, int py, int count)
         drop_flag_any = 1;
         return;
     }
+}
+
+/* --- getAutoLootState 0x4ee08 + handleRemoveDropItem 0x4ee18 (u290) ---
+ * Verificado insn a insn con capstone (u290); contrato §16.2/§16.3 con
+ * correcciones de u290: el modulo es (timer TRAS decremento) % 0x14 y
+ * en el tick de pickup (mod == 0) el chequeo timer < 0 se salta (ambas
+ * ramas van al siguiente record), el retorno de createParticleObject
+ * se ignora y el hook de getDropItem se invoca como getDropItem(rec, 1)
+ * (r2 = 1 sobrante del cmp; r3 basura del idivmod, getDropItem solo
+ * lee record y arg2 segun §16.1).
+ */
+
+unsigned char drop_auto_loot;              /* 0x1101e1 (.bss, GOT 0x79af4) */
+
+int (*drop_hook_get_item)(DropRecord *rec, int a2);        /* 0x4e7f8 */
+void (*drop_hook_free_particle)(int idx);                  /* 0x67c10 */
+
+/* getAutoLootState @0x4ee08: (u8)m_bAutoLoot 0x1101e1. */
+int drop_get_auto_loot(void)
+{
+    return drop_auto_loot;
+}
+
+/* handleRemoveDropItem @0x4ee18: tick de los drops en el suelo.
+ * getAutoLootState se lee PRIMERO (0x4ee1c), antes del gate del flag
+ * (0x4ee2c). dropItemCheckFlag (drop_flag_any 0x10fedf) = 0, luego = 1
+ * por cada record con id != -1 (0x4ee4e). Timer +0x18-- (0x4ee52..54).
+ * autoLoot && (timer tras decremento) % 0x14 == 0 (0x4ee5a..66 via
+ * __aeabi_idivmod 0x6ea94): getDropItem(rec, 1) (0x4e7f8) y si ret != 0
+ * createParticleObject(px, py - 0x12, 1, 1, 0) (0x67b50, retorno
+ * ignorado) — en ese tick NO se ejecuta el chequeo timer < 0 (ambas
+ * ramas saltan al siguiente record @0x4eea6). Si no: timer < 0 →
+ * id = -1 (strh @0x4ee98) y si +0x1c >= 0 → freeParticleObjectUsingIndex
+ * (0x67c10) y +0x1c = -1 (0x4eea0..a4). */
+void drop_handle_remove(void)
+{
+    int auto_loot = drop_get_auto_loot();
+    int i;
+
+    if (drop_flag_any == 0)
+        return;
+    drop_flag_any = 0;
+    for (i = 0; i < DROP_ARRAY_SLOTS; i++) {
+        DropRecord *rec = &drop_array[i];
+        int timer;
+
+        if (rec->id == -1)
+            continue;
+        drop_flag_any = 1;
+        timer = (int)rec->f18 - 1;
+        rec->f18 = (unsigned int)timer;
+        if (auto_loot != 0 && timer % 0x14 == 0) {
+            int ret = 0;
+
+            if (drop_hook_get_item)
+                ret = drop_hook_get_item(rec, 1);
+            if (ret != 0 && drop_hook_create_particle)
+                drop_hook_create_particle((int)rec->px,
+                                          (int)rec->py - 0x12, 1, 1, 0);
+            continue;
+        }
+        if (timer < 0) {
+            rec->id = -1;
+            if (rec->particle >= 0) {
+                if (drop_hook_free_particle)
+                    drop_hook_free_particle(rec->particle);
+                rec->particle = -1;
+            }
+        }
+    }
+}
+
+/* --- getDropItem 0x4e7f8 (u291) --- */
+
+#include "inventory.h"
+
+#include <stdio.h>
+
+/* getDropItem @0x4e7f8: recoge un drop del suelo. Insns verificadas
+ * u290/u291. dinero (id -2): cant = (s16)rec[+0xc]; maptype =
+ * (s16)MAP_DATA[mapId*0x24] (0x4e82a..34); == 1 -> bladeMoney += cant
+ * (0x4e83e..44); si no -> myMoney += cant (0x4e84c..50) + aviso:
+ * getLocalizedString(*(0x79594) = 0xb879c) (bl 0x1cc74 @0x4e856),
+ * sprintf(name_buf 0x7922c, fmt rodata 0x75b44, cant, str) (blx
+ * 0x1ad34 @0x4e868) y settingDisplayTxt(name_buf, 0xb3b3c4) (bl
+ * 0x48ff8 @0x4e870). GEM (id 0x311): si myGEM > 0x3e7 salta al tail
+ * SIN dar gema (CORRECCION u291; 0x4e880); si no: setSimpleInfo
+ * (KEY_STR_2044 0x7716f, bl 0x4bf24 @0x4e886), myGEM++ (0x4e88a..8e),
+ * saveGemData (bl 0x4cf0c @0x4e890). Item: ret =
+ * putItemToInven(id, 1, (s8)rec[+0x10]) (bl 0x65178 @0x4e89c;
+ * CORRECCION u291: primer arg = id); ret 3/4 (0x4e8a0..a6): si arg2
+ * != 0 y rec[+0x18] % 0xdc != 0 -> return 0 sin aviso (0x4e8ae..b8 /
+ * 0x4e8c2..cc); si no -> settingDisplayTxt(0xb877c / 0xb875c,
+ * 0xff0000) (0x4e8d0..d6) y return 0. Otro ret: color =
+ * getItemStrColor((s8)rec[+0x10]) (bl 0x29b40 @0x4e8e0), 0xbdb6ce ->
+ * 0xb3b3c4 (0x4e8e8..ec); settingDisplayTxt(rec+0x22, color)
+ * (0x4e8f6); getWeaponItemType(id) (bl 0x63894 @0x4e8fe): == -1 ->
+ * tail sin copia (0x4e902..04); si no: dst = *(0x792e8) +
+ * 0x6a*((s8)**(0x792e4) - 1) (0x4e906..26), setItemLevel(dst, id,
+ * (s8)rec[+0x10], (s16)rec[+0x20]) (bl 0x63bb0 @0x4e92e),
+ * strncpy(dst+0x2a, rec+0x22, 0x32) (blx 0x1acbc @0x4e946),
+ * *(dst+0x5b) = 0 (0x4e94a..4e). Tail (0x4e950): rec[0] = -1 (strh
+ * @0x4e956); si rec[+0x1c] >= 0 -> freeParticleObjectUsingIndex (bl
+ * 0x67c10 @0x4e95e) y rec[+0x1c] = -1 (0x4e962); return 1. */
+int drop_get_item(DropRecord *rec, int arg2, DropGetEnv *env)
+{
+    int id;
+    int picked = 0;
+
+    if (!rec || !env)
+        return 0;
+    id = (int)rec->id;
+    if (id == -1)
+        return 0;
+    if (id == -2) {
+        int cant = (int)(short)rec->count;
+        int maptype = 0;
+
+        if (env->cur_map_id && env->map_data)
+            maptype = (int)*(const short *)(env->map_data +
+                                            (int)*env->cur_map_id * 0x24);
+        if (maptype == 1) {
+            env->blade_money += cant;
+        } else {
+            const char *ls = env->loc_str ?
+                env->loc_str(env->key_str_1958) : "";
+
+            env->my_money += cant;
+            if (env->name_buf && env->money_fmt)
+                sprintf(env->name_buf, env->money_fmt(), cant, ls);
+            if (env->display_txt)
+                env->display_txt(env->name_buf, 0xb3b3c4);
+        }
+        picked = 1;
+    } else if (id == 0x311) {
+        if (env->my_gem <= 0x3e7) {
+            if (env->set_simple_info)
+                env->set_simple_info(env->key_str_2044);
+            env->my_gem += 1;
+            if (env->save_gem_data)
+                env->save_gem_data();
+        }
+        picked = 1;
+    } else {
+        int sub = (int)(signed char)rec->f10;
+        int ret = inven_put_item(id, 1, sub);
+
+        if (ret == 3 || ret == 4) {
+            if (arg2 != 0 && (int)rec->f18 % 0xdc != 0)
+                return 0;
+            if (env->display_txt)
+                env->display_txt(ret == 3 ? env->sysmsg_full :
+                                 env->sysmsg_error, 0xff0000);
+            return 0;
+        } else {
+            int color = env->get_item_str_color ?
+                env->get_item_str_color(sub) : 0;
+
+            if (color == 0xbdb6ce)
+                color = 0xb3b3c4;
+            if (env->display_txt)
+                env->display_txt((const char *)rec->name, color);
+            if (item_get_weapon_type(id) != -1 &&
+                env->inven_cnt_p0 && env->inven_page0) {
+                int cnt = (int)(signed char)*env->inven_cnt_p0;
+                unsigned char *dst = env->inven_page0 +
+                    (cnt - 1) * INVEN_RECORD_STRIDE;
+
+                if (env->set_item_level)
+                    env->set_item_level(dst, id, sub, (int)rec->f20);
+                strncpy((char *)dst + 0x2a, (const char *)rec->name,
+                        0x32);
+                *(dst + 0x5b) = 0;
+            }
+            picked = 1;
+        }
+    }
+    rec->id = -1;
+    if (rec->particle >= 0) {
+        if (env->free_particle)
+            env->free_particle(rec->particle);
+        rec->particle = -1;
+    }
+    return picked;
 }

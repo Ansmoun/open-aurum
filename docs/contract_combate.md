@@ -1544,11 +1544,41 @@ Anchors: getDropItem add @0x4e800 → base 0x4e804 (anchor universal
 handleRemoveDropItem adds @0x4ee24/0x4ee36 → 0x79ab8/0x79ab4;
 clearDropItem adds @0x4e040/0x4e062 → 0x79ab4/0x79ab8.
 
-### 16.1 getDropItem(record, arg2) — ELF 0x4e7f8 / G 0x5e7f8
+### 16.1 getDropItem(record, arg2) — ELF 0x4e7f8 / G 0x5e7f8 — PORTADA u291
 
 Recoge un drop. Callers: handleLootDropItem @0x4e9e0 (FALTANTE,
-siguiente unidad), handleRemoveDropItem @0x4ee72.
-- id == 0 o id == -1 → return 0.
+siguiente unidad), handleRemoveDropItem @0x4ee72. Port: drop.c
+drop_get_item(rec, arg2, DropGetEnv) con globals inyectados verificados
+word-a-word en el ELF (my_money 0x110aec via GOT 0x79380 — fila de
+globals re-verificada, blade_money 0x11bbec via GOT 0x79578, my_gem
+0x110ae8 via GOT 0x79400, MAP_DATA 0xbe2d6 via GOT 0x79508, sysmsg
+0xb877c/0xb875c via GOT 0x79ae8/0x79aec — strings rodata, name_buf
+0x10675c, mainInven cnt/base via GOT 0x792e4/0x792e8) y hooks
+(0x1cc74 loc_str, 0x48ff8 display, 0x4bf24 setSimpleInfo, 0x4cf0c
+saveGemData, 0x29b40 getItemStrColor, 0x63bb0 setItemLevel, 0x67c10
+free). Golden: tests/dropget_test.py (13 escenarios, stubs de
+putItemToInven/getWeaponItemType).
+
+CORRECCIONES u291 (asm re-verificado insn-a-insn):
+- El gate inicial es SOLO id == -1 (0x4e80e: adds r2,r0,#1; el asm NO
+  chequea id == 0).
+- putItemToInven se llama como putItemToInven(id, 1, (s8)rec[+0x10])
+  (0x4e89c; r0 = id sin recargar) — el contrato anterior decia
+  putItemToInven(record[+0x10], 1, ...).
+- GEM: si myGEM > 0x3e7 salta DIRECTAMENTE al tail (0x4e880 bgt
+  0x4e950): el drop se consume (id = -1 + free particula) y return 1
+  SIN dar gema ni aviso.
+- getWeaponItemType(id) == -1 (0x4e8fe..904) consume el drop (tail,
+  return 1) SIN copia al inventario.
+- El mod del ret 3/4 es sobre rec[+0x18] (el TIMER del drop):
+  (int)rec[+0x18] % 0xdc (0x4e8b0..b6 via __aeabi_idivmod 0x6ea94).
+- Los 3 avisos de display usan settingDisplayTxt 0x48ff8 con color
+  0xb3b3c4 (dinero), 0xff0000 (ret 3/4) y getItemStrColor(rec+0x22
+  -> nombre, 0xbdb6ce → 0xb3b3c4).
+
+El gate de dinero: maptype = (s16)MAP_DATA[0x24*(s16)**(0x79324)]
+(0x4e82a..34); == 1 → bladeMoney += cant (0x4e83e..44); si no →
+myMoney += cant + aviso (0x4e84c..74).
 - id == -2 (dinero): cant = (s16)record[+0xc]; si
   MAP_DATA[0x24*currentFieldMap[0]] == 1 → bladeMoney += cant; si no →
   myMoney += cant + aviso getLocalizedString(KEY_STR_1958 0xb879c) via
@@ -1564,20 +1594,37 @@ siguiente unidad), handleRemoveDropItem @0x4ee72.
     mainItemInven (stride 0x6a): setItemLevel(...), strncpy(nombre,
     record+0x22, 50) a +0x2a, level byte a +0x5b = 0.
 
-### 16.2 getAutoLootState() — ELF 0x4ee08 / G 0x5ee08
+### 16.2 getAutoLootState() — ELF 0x4ee08 / G 0x5ee08 — PORTADA u290
 
 Retorna (u8)m_bAutoLoot 0x1101e1 (slot 0x79af4). Caller:
-handleRemoveDropItem @0x4ee1c.
+handleRemoveDropItem @0x4ee1c. Port: drop.c drop_get_auto_loot +
+global drop_auto_loot.
 
-### 16.3 handleRemoveDropItem() — ELF 0x4ee18 / G 0x5ee18
+### 16.3 handleRemoveDropItem() — ELF 0x4ee18 / G 0x5ee18 — PORTADA u290
 
-Tick de los drops en el suelo. Caller: updateDrawWar @0x4efb6.
-dropItemCheckFlag = 0; loop 15 records (stride 0x54): si id != -1:
-dropItemCheckFlag = 1; timer (+0x18)--; si autoLoot y
-(timer+1) % 0x14 == 0 → getDropItem(record, 1, 0, 0); si ret != 0 →
-createParticleObject(record[+4], record[+8] - 0x12, 1, 1, ...). Si
-timer < 0 → id = -1; si +0x1c >= 0 → freeParticleObjectUsingIndex y
-+0x1c = -1.
+Tick de los drops en el suelo. Caller: updateDrawWar @0x4efb6 (bl
+0x4ee18 @0x4efb6). Port: drop.c drop_handle_remove + hooks
+drop_hook_get_item (0x4e7f8, sin port) / drop_hook_create_particle
+(0x67b50) / drop_hook_free_particle (0x67c10); golden
+tests/droptick_test.py (48 seeds).
+
+Flujo insn-a-insn (re-verificado u290): getAutoLootState se lee
+PRIMERO (@0x4ee1c, antes del gate del flag); si dropItemCheckFlag
+(0x10fedf, GOT 0x79ab8) == 0 → return; flag = 0; loop 15 records
+(stride 0x54, r7 += 0x54 hasta 0x4ec): si id == -1 → siguiente;
+flag = 1 (@0x4ee4e); timer = rec[+0x18] - 1, store (@0x4ee52..54);
+si autoLoot != 0: r1 = (u32)(timer tras decremento) % 0x14 via
+__aeabi_idivmod 0x6ea94 (@0x4ee5e; CORRECCIÓN u290: el contrato
+decia (timer+1) % 0x14 — es el timer YA decrementado); si mod == 0 →
+getDropItem(rec, 1) (@0x4ee72; r2 = 1 sobrante, r3 basura del
+idivmod — getDropItem solo lee record y arg2 según §16.1) y si
+ret != 0 → createParticleObject(rec[+4], rec[+8] - 0x12, 1, 1, 0)
+(@0x4ee88; retorno IGNORADO); en tick de pickup el chequeo
+timer < 0 NO se ejecuta (ambas ramas saltan al siguiente record
+@0x4eea6 — CORRECCIÓN u290). Si no (autoLoot == 0 o mod != 0,
+@0x4ee8e): si timer < 0 → id = -1 (strh @0x4ee98) y si rec[+0x1c]
+>= 0 → freeParticleObjectUsingIndex(rec[+0x1c]) (bl 0x67c10
+@0x4eea0) y rec[+0x1c] = -1 (@0x4eea4).
 
 ### 16.4 clearDropItem() — ELF 0x4e038 / G 0x5e038
 
@@ -2005,3 +2052,85 @@ drawInGameBagButton real: ver contract_hud §4 (u228).
     caller no).
 16. u199: CORREGIR en globals.md la nota de 0x899a8 ("weapon_combo_short,
     -1 = sin arma"): -1 = SIN COMBO EN CURSO (resetCombo 0x4b976; ver §23.3).
+
+## 25. updateDrawWar() — ELF 0x4eec4 / G 0x5eec4 (428 B) — u269 trazado / PORTADA u289 (war.c/war.h, golden war_test 60 seeds)
+
+- Tick de animaciones de UI de guerra: timers de popup flotante (3 slots),
+  timers de drop/shake, y contador de evento de war. Sin args.
+- GOT base r5 = 0x89eb4 Ghidra (pool @0x4f03c, `add r5,pc` @0x4eecc —
+  slots ELF-land: base ELF 0x79eb4 + word con signo). Slots:
+  timersPtr 0x79388→0x110ad0 (array de structs {s32 +0, +4, +8} ×3,
+  stride 4 en puntero), msgBase 0x799c4→0x110a3a (s32 puntero? ver
+  nota), 0x79384→0x110adc, 0x7938c→0x110a39, 0x79390→0x110a38,
+  0x79a88→0x10fee2, unitIndex 0x79318→0x11181c, 0x79420→0x116508,
+  0x7931c→0x10fee0, 0x79a34→0x110afe, 0x7954c→0x110af2,
+  0x79548→0x110af0.
+- Flujo insn-a-insn:
+  1. @0x4eecd-d4: r4 = *(u32*)0x110adc (contador global); sp0x10 = r3 =
+     mismo puntero; r7 = 0 (índice de loop 0..2).
+  2. Loop ×3 @0x4eed8-90 (por cada struct de timer en array base
+     *(u32*)0x110ad0 con stride 4 sobre el PUNTERO — sp0x10 += 4 por
+     iteración, i.e. itera sobre un array de punteros/sp0x10 apuntando a
+     un array de structs):
+     - t = (s32)*cur; si t <= 0x1d → *cur = t+1; siguiente.
+     - si t != 0x1e → siguiente (solo actúa en t == 0x1e).
+     - p = *(u32*)0x110a3a (base de mensajes) → sp0xc.
+     - r7 == 0: q = p + 0x32; si *(u8*)q == 0 → *(u8*)p = 0 (sp0xc[0]=0),
+       contador (r4)++ ; si no: strcpy(p, q) (blx 0x1ad28); p2 = p+0x64
+       → sp0xc; r5b = *(u32*)0x110adc-struct: r5b[0] = r5b[4] (shift de
+       campos); r4[0] = r4[4]; si *(u8*)p2 == 0 → *(u8*)(p+0x32) = 0...
+       insn: strb r7,[r0] con r0 = sp0x14 = p+0x32 → *(p+0x32) = 0; →
+       0x4ef5a (r3 = r4[4]; r3++; r4[4] = r3).
+       Si *(u8*)p2 != 0: strcpy(p2, sp0xc=p+0x64)?? insn: ldr r0,[sp,
+       #0x14] (=p+0x32... no: sp0x14 = p+0x32 del paso anterior? re-leído
+       @0x4ef0c: r1 = sp0x14; blx strcpy(r0=sp0x14=p+0x32?? — secuencia:
+       0x4ef0a ldr r0,[sp,#0xc] (=p); 0x4ef0c ldr r1,[sp,#0x14] (=p+0x32);
+       blx strcpy → strcpy(p, p+0x32)); p+0x64 → sp0xc; r5b[0] = r5b[4];
+       r4[0] = r4[4]; si *(u8*)(p+0x64) == 0 → *(u8*)(p+0x32) = 0 → 0x4ef5a;
+       si no: strcpy(p+0x64, p+0xc8)?? RESUELTO u289 insn @0x4ef30:
+       r1 = sp0xc (=p+0x64), r0 quedó = p+0x32 (seteado @0x4ef16 ldr
+       r0,[sp,#0x14]) — strcpy(p+0x32, p+0x64); p+0xc8 NO se toca; luego r5b[4] = r5b[8]; *(u8*)(p+0x64) = 0
+       (strb r7,[r1], r1 = p+0x64); r4[4] = r4[8]. → 0x4ef82
+       (r4[8]++).
+     - r7 == 1 @0x4ef48: p = sp0xc; r5b = *(u32*)0x110adc-struct;
+       p2 = p+0x64; r0 = p+0x32; si *(u8*)p2 == 0 → *(u8*)(p+0x32) = 0;
+       r3 = r4[4]; r3++; r4[4] = r3 → siguiente. Si no: strcpy(p+0x32,
+       p+0x64) (r1 = p+0x64, r0 = p+0x32 — RESUELTO u289); r5b[4] =
+       r5b[8]; r4[4] = r4[8];
+       *(u8*)p2 = 0 (movs r2,#0; strb r2,[r5], r5 = p+0x64) → 0x4ef82
+       (r4[8]++).
+     - r7 == 2 (else) @0x4ef78: *(u8*)(sp0xc + 0x64) = 0; r4[8]++? insn:
+       ldr r3,[r4,#8]; → 0x4ef82 r3++; r4[8] = r3.
+     - Cola: sp0x10 += 4 (siguiente struct del array); r7++; loop mientras
+       r7 < 3.
+  3. @0x4ef92-b4: r2 = *(u32*)0x110a39 (u8*); si *(u8*)r2 <= 0x7f →
+     r1 = *(u32*)0x110a38; c = (u8)*r1; c--; *r1 = c; si (s8)c <= 0 →
+     *(u8*)r2 = 0xff.
+  4. @0x4efb6: handleRemoveDropItem() (bl 0x4ee18); updateShake()
+     (bl 0x48fa8).
+  5. @0x4efbe-f4: insn: ldr r1,[r5,r3] slot 0x79a88 → var 0x10fee2;
+     u16 v = *r1; si (s16)v > 0 → *r1 = v-1 (u16); luego r2 =
+     *(u32*)0x79318 = *(u32*)0x11181c (una sola desreferencia —
+     CORRECCIÓN u289); rec = r2 + 0x90; si (s16)rec[0] == 2 Y
+     (v-1) == 5 → putEvent(*(u32*)0x116508, 2, 0xd, 0, 0)
+     (bl 0x245dc @0x4eff2; CORRECCIÓN u289: r1 = 2 — es el valor del
+     record que pasó el cmp y no se toca hasta la llamada; sp0=0,
+     r2=0xd, r3=0).
+  6. @0x4eff6: r3 = *(u32*)0x10fee0; si (s8)*(u8*)r3 > 0 → (*(u8*)r3)--.
+  7. @0x4f006: r2 = *(u32*)0x110afe; u16 v2 = *r2; si (s16)v2 > 0 →
+     *r2 = v2-1 (u16).
+  8. @0x4f018: r2 = *(u32*)0x110af2; si (s8)*(u8*)r2 > 0 → (*(u8*)r2)--;
+     si llega a 0 (bne falla) → *(u16*)(*(u32*)0x110af0) = 0xffff
+     (strh r2,[r3], r2 = -1, r3 = *(u32*)0x110af0).
+  9. Return @0x4f038.
+- NOTAS (actualizado u289): (a) la secuencia strcpy del paso 2
+  implementa una cola de 3 líneas de texto de anuncio de guerra (p,
+  p+0x32, p+0x64; cada línea 0x32 bytes; p+0xc8 NO se accede en esta
+  función) con rotación de campos {+0,+4,+8} del struct 0x110adc y
+  timers por línea en r4 = array 0x110ad0 (+0/+4/+8); (b) el array de
+  timers ES 0x110ad0 (3 s32): sp0x10 arranca en el mismo puntero r4 y
+  avanza de 4 en 4 (sp0x10 += 4) — no hay structs anidados; (c) los
+  clears de línea (p[0], p[0x32], p[0x64] = 0) son strb de 1 byte: el
+  strcpy NUNCA limpia el resto de la línea destino; (d) QUIRK: el slot
+  recién vaciado SIEMPRE incrementa su timer (timer2++ también en la
+  rama que acaba de copiar timer1 = timer2).

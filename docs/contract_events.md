@@ -1501,3 +1501,499 @@ inventario de equip pero indexa con stride 0xa de quickslot);
 
 Caller ÚNICO (blsweep): quickSlotPopupKey 0x2a874 bl @0x2a966 (FALTANTE,
 tras bl 0x284cc @0x2a960).
+
+## 24. quickSlotPopupKey 0x2a874 + quickSlotPopupTouch 0x2aa58 + useSlot 0x4f450 — asignación y uso de quickslots — u257 (CERRADOS trazado 1:1, sin port)
+
+Records quickSlot (0x10ff9e, 8×0xa): [0] tipo (0/1 item, 3 skill), [2] (s16)
+id, [4] (s16) count, [6] (u16) cooltime restante, [8] (u16) cooltime total.
+Slot visible = qsPos*4 + idx (quickSlotPos 0x10ea60 = página, popupSelectIdx2
+0x10ea56 = cursor 0..3).
+
+### 24.1 quickSlotPopupKey() 0x2a874..0x2aa28 (434 B)
+
+Gate bKey 0x1066f8; k = *keyCode 0x1066f4:
+- k == 0x30 o -0x10 -> cerrar: `setPopupType(0)` (0x29e14); `play(0x1c, 0)`.
+- k == -4 o 0x34 -> prev: `popupSelectIdx2 = (popupSelectIdx2 > 0) ?
+  popupSelectIdx2 - 1 : 3`.
+- k == -3 o 0x36 -> next: `popupSelectIdx2 = (popupSelectIdx2 > 2) ? 0 :
+  popupSelectIdx2 + 1`.
+- k == 0x31 -> `*quickSlotPos ^= 1` (página); `play(0x1c, 0)`.
+- k == -5 o 0x35 -> ASIGNAR: `slot = (u16)((s8)*quickSlotPos*4 +
+  (s8)*popupSelectIdx2)`; `rec = quickSlot + slot*0xa`; `rec[0] = (u8)
+  *tmpQuickSlotType (0x10ea61)`:
+  - tipo 0 (item): `rec[2] = *(u16*)(mainItemInven (0x123b4a) + (s8)
+    *selectItemIdx (0x10ea51)*0x6a)`; `resetSlotSum()` (0x284cc);
+    `setRegistQuickSlotCooltime(slot)` (0x4f36c); si `(s8)ITEM_DATA
+    [9*rec[2]] == 0x1a` -> `setInvenCooltimeCounter((s8)type)` (0x4f204).
+  - tipo 3 (skill): `rec[2] = (s8)*tmpSkillId (0x10ea39)`; `rec[6] = rec[8]
+    = (u16)(SKILL_DATA[0x1a*skillId+6] * 0xa)`.
+  - tipo 1: sólo rec[0] (el id se asigna por otro flujo).
+  - Desduplicación: para j = 0..7, j != slot, si `rec_j[0] == rec[0] &&
+    rec_j[2] == rec[2]` -> `rec_j[2] = -1`.
+  - `setPopupType(0)`; `play(0x1b, 0)`.
+
+### 24.2 quickSlotPopupTouch() 0x2aa58..0x2ad2 (634 B)
+
+- Página: rect isPad ? ((joypadTouchData (0x10fddc)[+0x10]+0xa,
+  [+0x14]+0xa, joypadData (0x10fe1c)[+0x18]-5, [+0x1c]-5) : (0x110, 0xfe,
+  0x2a, 0x32) — closePointToRect(touch, ...); hit -> `*quickSlotPos ^= 1`;
+  `play(0x1c, 0)`.
+- 4 slots q = 0..3: misma tabla de posiciones que drawQuickSlot (17.1:
+  quickSlotPos 1->(SCRWIDTH-0x93, SCRHEIGHT-0x69), 2->(SCRWIDTH-0x69,
+  SCRHEIGHT-0x93), 3->(SCRWIDTH-0x32, SCRHEIGHT-0xa8), default->
+  (SCRWIDTH-0xa8, SCRHEIGHT-0x32)); isPad: de joypadData (+0x24/0x28,
+  +0x30/0x34, +0x3c/0x40, +0x48/0x4c) y joypadTouchData (+0x18/0x1c,
+  +0x20/0x24, +0x28/0x2c, +0x30/0x34) con -3/+0xa. Rect (x-2, y-2, w, h):
+  hit -> misma asignación que 24.1 (popupSelectIdx2 = q) pero la
+  desduplicación también pone `rec_j[4] = 0`; `setPopupType(0)`;
+  `play(0x1b, 0)`.
+- Back tras los 4 slots: rect (SCRWIDTH-0x24, 0x1f, 0x1f, 0x1f) — QUIRK:
+  el binario deja r3 (rect y) SIN inicializar en ese punto (arrastra el y
+  del último slot del bucle); el hit-test real depende de ese valor
+  heredado. Binario manda: reproducir la dependencia.
+  `setPopupType(0)`; `play(0x1c, 0)`.
+
+### 24.3 useSlot(ctx, slot) 0x4f450..0x4f582 (306 B)
+
+- `if ((s8)*((u8*)ctx + 0x96) == 4) return;` (estado del caller).
+- `slot == 9`: si `*(u8*)g_bSpawnUnit (0x10fedc, slot 0x79450) == 0` -> =1;
+  return (toggle spawn de unidad, sin usar record).
+- `rec = quickSlot + slot*0xa`; `t = (s16)rec[2]`; `t < 0` o
+  `(s16)rec[6] > 0` (cooltime) -> return. `type = (s8)rec[0]`.
+- **Skill (type 3)**: `checkCanUseSkillMap() (0x4f440) == 0` -> fin;
+  `useSkill(ctx, t)` (0x57674); si ok -> `rec[6] = rec[8] = (u16)
+  (SKILL_DATA[0x1a*t+6] * 0xa)`.
+- **Item**: `count = (s16)rec[4] <= 0` -> fin; `kind = (s8)ITEM_DATA[9*t]`:
+  - kind == 0x18 (scroll retorno): `canISave()` (0x34614); si `t == 0x309 &&
+    (s16)*currentFieldMap (0x110efe) == 0` -> `setSimpleInfo (0x4bf24)
+    ("KEY_STR_1996" @0x76143)`; elif `canISave() != 0` ->
+    `idx = itemUseFirstIdx (0x65344)(t, (s8)*mainInvenMaxSize (0x123b48))`;
+    `useItem (0x63150)(t, *unitIndex (0x11181c), -1)`; ok ->
+    `setQuickSlotSameGroupTypeCooltime(slot)` (0x4f318); fallo ->
+    `setSimpleInfo("KEY_STR_1994" @0x76183)`; canISave()==0 -> "KEY_STR_1996".
+  - otro kind: `idx = itemUseFirstIdx(t, (s8)*mainInvenMaxSize)`;
+    `useItem(t, *unitIndex, idx)`; ok -> setQuickSlotSameGroupTypeCooltime;
+    fallo -> `setSimpleInfo("- 사용 실패 -" coreano inline @0x7717c,
+    literal propio @0x4f5b0)`.
+- Siempre al final: `resetSlotSum(slot)` (0x284cc).
+
+CORRECCIÓN u253 (contract_hud §16, casos 0/3/11): el orden real de
+useItem es `useItem(t = itemId, *unitIndex, n/idx)` (r0 = id, r1 = unit,
+r2 = n) — confirmado aquí insn-a-insn; §16 decía el orden invertido.
+
+## 25. Virtual pad: drawVirtualPad / drawVirtualPad4iPad / virtualPadTouch / virtualPad4iPadTouch — u258 (CERRADOS trazado 1:1, sin port)
+
+Imágenes vía gamePlayingImg (0x11c670, GOT 0x792d4), offsets byte sobre la
+base: +0xfc+0x20 UP normal, +0xfc+0x24 UP alternativo (por flip), +0x78
+ataque normal, +0x7c ataque con combo, +0x48 overlay save 1, +0xfc+0x14
+overlay save 2. Firmas usadas: GRP_DrawImage(img, x, y, a4, sp0) y
+GRP_DrawImageEX(img, x, y, a4, sp0, sp4); GL_SetFlipType(n); GRP_SetScale(f);
+GRP_SetAlpha(a).
+
+### 25.1 drawVirtualPad() 0x4f768..0x4f8d2 (0x16a B, pool hasta 0x4f8f0)
+
+1. UP: `GRP_DrawImage(img[+0xfc+0x20], 0x50, SCRHEIGHT-0x50, 4, 1)`.
+2. Si `*(u8*)pressedTouch (0x1066e9, GOT 0x79b04) != 0`, según `(s8)
+   nextFieldMove (0x110f05, GOT 0x79368)` (casos excluyentes en cascada,
+   cada bloque re-testea pressedTouch):
+   - == 4 -> `GRP_DrawImage(img[+0xfc+0x24], 0x50, SCRHEIGHT-0x50, 7, 1)`.
+   - == 0 -> `GL_SetFlipType(4)` + `GRP_DrawImageEX(img[+0x24], 0x50,
+     SCRHEIGHT-0x50, 1, 0, 1)`.
+   - == 2 -> `GL_SetFlipType(5)` + `GRP_DrawImageEX(img[+0x24], x=0x69,
+     y=SCRHEIGHT-0x5a, 5, 0, 1)`.
+   - == 6 -> `GL_SetFlipType(3)` + `GRP_DrawImageEX(img[+0x24], 0x50,
+     y=SCRHEIGHT-0x5c, 3, 0, 1)`.
+3. Ataque: `GRP_DrawImage(img[+0x78], SCRWIDTH-0x29, SCRHEIGHT-0x29, 4, 1)`.
+   CORRECCIÓN de la nota previa de sesión: y = SCRHEIGHT-0x29 (sp[0x14]
+   guarda el puntero a SCRHEIGHT, no a SCRWIDTH).
+4. Si `(s8)*(u8*)initComboCounter (0x106701, GOT 0x7943c) > 0` ->
+   `GRP_DrawImage(img[+0x7c], mismas coords, 4, 1)`. CORRECCIÓN: el gate es
+   initComboCounter, no la itemdb.
+5. Si `canISave() (0x34614) != 0`: `GRP_SetAlpha(0xaa)`; `GRP_DrawImage(
+   img[+0x48], SCRWIDTH-0x7e, 0, 0, 0)`; `GRP_SetAlpha(0xff)`;
+   `GRP_DrawImage(img[+0xfc+0x14], SCRWIDTH-0xc8, 0, 0, 0)`.
+
+### 25.2 drawVirtualPad4iPad() 0x4fc64..0x4fdec (0x288 B, pool hasta 0x4fe0c)
+
+jd = joypadData (0x10fe1c, GOT 0x796d4): jd[0]=x UP, jd[4]=y UP, jd[8]=
+scale UP (float), jd[0xc]=x ataque, jd[0x10]=y ataque, jd[0x14]=scale
+ataque (float).
+
+- Entrada: `GRP_SetScale(jd[8])`; UP idle `GRP_DrawImageEX(img[+0xfc+0x20],
+  jd[0], jd[4], 4, 0, 1)`.
+- Mismos 4 casos nextFieldMove (4/0/2/6) que 25.1 con GRP_DrawImageEX,
+  re-aplicando `GRP_SetScale(jd[8])` antes de cada dibujado; mismos flips
+  (4/5/3; ==4 usa modo 7 sin flip). Offsets iPad: caso 2 -> x+0x19, y-0xa;
+  caso 6 -> y-0xc; caso 0 sin offset.
+- Ataque: `GRP_SetScale(jd[0x14])`; img = `*(u8*)fireKeyPressedDraw
+  (0x10fdcc, GOT 0x79b0c) != 0 ? img[+0x7c] : img[+0x78]`;
+  `GRP_DrawImageEX(img, jd[0xc], jd[0x10], 4, 0, 1)`; después
+  `*(u8*)fireKeyPressedDraw = 0` (este dibujo es el consumidor que resetea
+  el flag).
+- canISave: idéntico a 25.1 paso 5 (sin cambios de coordenadas).
+
+### 25.3 virtualPadTouch() 0x4f8f0..0x4fa32 (0x142 B, pool hasta 0x4fa5a)
+
+`if (readyTouchPress() (0x22d60) != 0) return;` — sólo procesa cuando
+devuelve 0. t = getTouchEvent() (0x22e24); tx=[t], ty=[t+4]. Cuatro rects
+fijos probados con `closePointToRect(tx, ty, x, y, w, h)` (0x22fac); c =
+valor devuelto (cercanía):
+
+- btn1 (0, 0, 0xa0, 0x28), si c1 != 0:
+  - Gate: si `(s16)*currentFieldMap (0x110efe, GOT 0x79324) == 1` -> return
+    sin acción.
+  - `stop()` 0x58b48; `stopVib()` 0x60ca0; `play(0x1c, 0)` 0x58a20;
+    `*(u8*)lastHitTargetNumber (0x110a39, GOT 0x7938c) = 0xff`;
+    `setUnitStatus(*(u32*)unitIndex (0x11181c, GOT 0x79318))` 0x58df0;
+    `*(u8*)firePressed (0x110f02, GOT 0x79364) = 0`;
+    `setGamePlayStatus(4)` 0x22850; y cola compartida: `changeInGameMenu(
+    0x1c, 1)` 0x2cbb0. CORRECCIÓN de la nota previa de sesión: btn1 TAMBIÉN
+    llama changeInGameMenu(0x1c, 1) — las tres ramas btn1/btn2/btn4 saltan a
+    una cola común `movs r1,#1; bl changeInGameMenu` en 0x4ff48 (en
+    virtualPadTouch 0x4fa2c).
+- btn2 (SCRWIDTH-0x32, 0, 0x32, 0x32), si c2 != 0 (sin gate canISave):
+  `stop`; `stopVib`; `play(0x1b, c1)`; `setGamePlayStatus(4)`;
+  `changeInGameMenu(0x17, 1)`.
+- btn3 (SCRWIDTH-0x88, 0, 0x3c, 0x28), si c3 != 0, con gate
+  `canISave() (0x34614) != 0`: `stop`; `stopVib`; `play(0x1c, c2)`;
+  `setGamePlayStatus(4)`; `changeInGameMenu(0x14, 1)`;
+  `setPopupInfo(0, -1, "KEY_STR_1898" @0x76102, 0xfff9d7, -1, 4)` 0x2b334
+  (r0=0, r1=-1, r3=color 0xfff9d7, sp0=-1, sp4=4);
+  `*(u8*)selectKeyType (0x10ede0, GOT 0x79238) = 0`; return (sin cola
+  común).
+- btn4 (SCRWIDTH-0xd2, 0, 0x32, 0x28), si c4 != 0, con gate canISave():
+  `play(0x1c, c3)`; `setGamePlayStatus(4)`; `changeInGameMenu(0x21, 1)`.
+
+QUIRK: el 2º argumento de play() es un valor de cercanía residual de un
+closePointToRect anterior (c1/c2/c3 reutilizados por registro), no un
+parámetro con semántica propia.
+
+### 25.4 virtualPad4iPadTouch() 0x4fe0c..0x4ff50 (0x144 B, pool hasta 0x4ff78)
+
+IDÉNTICA insn-a-insn a virtualPadTouch (diff normalizado vacío: mismas
+llamadas, mismos rects fijos, misma cola compartida; sólo cambian
+direcciones de salto y pool). QUIRK documental: pese a su nombre NO lee
+joypadData/joypadTouchData — usa los mismos rects fijos que la variante
+normal; el modo iPad sólo existe en el dibujado (25.2). Clon literal
+(copy-paste del original).
+
+### 25.5 Observación: trío con dynsym entre virtualPadTouch y drawVirtualPad4iPad
+
+CORRECCIÓN u259: la nota previa de sesión los trató como una función sin
+nombre; los tres tienen dynsym:
+
+- `calcScaledSize` 0x4fa5c..0x4fa88 (48 B): devuelve
+  `(int)((float)a * ((float)b * 0.1f + 1.0f))` vía __aeabi_i2f/fmul/fadd/
+  f2iz (tamaño escalado por el factor de registro).
+- `resetJoyPad4iPad` 0x4fa8c..0x4fb5a (208 B): si `isPad() (0x6c090) != 0`
+  inicializa campo a campo joypadData (0x10fe1c) y JOYPAD_DATA (0x10fe7c)
+  (posiciones por defecto: x=0x50, y derivado de SCRHEIGHT/SCRWIDTH).
+- `resetJoyPadTouchdata4iPad` 0x4fb5c..0x4fc64 (264 B): recalcula
+  joypadTouchData (0x10fddc) = 8 entradas × {w, h} (8 B c/u): w/h =
+  calcScaledSize(GL_GetImageWidth/Height(img), escala del record i de
+  joypadData). Imagen por entrada: e0 = img[+0xfc+0x20] (escala jd[8]),
+  e1 = img[+0x78] (jd[0x14]), e2 = img[+0x50] (jd[0x20]), e3..e7 =
+  img[+0x7c] (jd[0x2c/0x38/0x44/0x50/0x5c]).
+
+LAYOUT confirmado por estas funciones: joypadData = 8 records × 0xc =
+{x (i*12), y (+4), scale float (+8)}; joypadTouchData = 8 × {w, h}.
+Estas 3 funciones NO tienen fila FALTANTE en SUBSISTEMAS (census futuro).
+
+## 26. Customización de controles: controlCustomTouch 0x50248 + drawControlCustom 0x4ff78 — u259 (CERRADOS trazado 1:1, sin port)
+
+Estado: controlDragDetect (0x10fdd8, GOT 0x79b10) u8; controlDragGapX
+(0x10fdd4, GOT 0x79b14) s32; controlDragGapY (0x10fdd0, GOT 0x79b18) s32;
+controlChanged (0x10fdd9, GOT 0x7973c) u8; inGameMenuSelectIdx (0x10ea3e)
+u8; inGameMenuSelectIdx2 (0x10ea3d) u8 = record de joypadData seleccionado
+(0..7); inGameMenuSelectIdx3 (0x10ea3c) s8 = slot asignado.
+joypadData = 8×{x, y, scale} (contract_events §25.5); joypadTouchData =
+8×{w, h}.
+
+### 26.1 controlCustomTouch() 0x50248..0x504fe (0x2b6 B, pool hasta 0x5053c)
+
+t = getTouchEvent (0x22e24); tx=[t], ty=[t+4], t11 = *(u8*)(t+0x11);
+p = readyTouchPress (0x22d60).
+
+Rama DRAG (p != 0):
+- Si *(u8*)controlDragDetect == 0 -> return; si t11 == 0 -> return.
+- rec = joypadData + (s8)*inGameMenuSelectIdx2*0xc;
+  rec.x (jd[i*12+0]) = tx - controlDragGapX;
+  rec.y (+4) = ty - controlDragGapY;
+  *(u8*)inGameMenuSelectIdx = 1; return.
+
+Rama TAP (p == 0): primero `*(u8*)controlDragDetect = 0`, luego rects con
+closePointToRect (0x22fac):
+- Back (SCRWIDTH-0x1f, 0, 0x1f, 0x1f): si controlChanged != 0 ->
+  `setPopupInfo(0, -1, "Save Changes?" @0x7719e, 0xfff9d7, -1, 4)`
+  (0x2b334) y return; si no -> `changeInGameMenu(7)` (0x2cbb0) +
+  `*(u8*)inGameMenuSelectIdx = 1`; return.
+- Reset (0x14, 0x14, 0x82, 0x28): copia JOYPAD_DATA (0x10fe7c) ->
+  joypadData (0x60 B, 24 words); `resetJoyPadTouchdata4iPad()` (0x4fb5c);
+  *(u8*)inGameMenuSelectIdx = 1; return (controlChanged NO se toca).
+- Save (0x96, 0x14, 0x82, 0x28): si controlChanged == 0 -> return;
+  `saveJoypad2File()` (0x49d3c); `*(u8*)controlChanged = *(u8*)(sp+0x10)`.
+  QUIRK: el byte escrito es el byte bajo de la cercanía devuelta por el
+  closePointToRect del botón Reset (sp+0x10 en ese punto), no un booleano
+  calculado.
+- 6 rects de slot (0x20+i*0x28, 0x4d, 0x24, 0x24), i=0..5; primer hit ->
+  slot = i (init -1). Tras el loop, si slot != -1:
+  *(u8*)inGameMenuSelectIdx3 = (u8)slot;
+  rec = jd + (s8)*inGameMenuSelectIdx2*0xc; rec[8] (campo scale) =
+  (s8)slot - 2; *(u8*)controlChanged = 1; resetJoyPadTouchdata4iPad();
+  return.
+- Si ningún rect de slot: scan de las 8 entradas de joypadTouchData
+  (jt = jtd + i*8 = {w, h}; rec = jd + i*0xc):
+  - i <= 1: rect = (rec.x - jt.w/2, rec.y - jt.h/2, jt.w, jt.h)
+    (divisiones con redondeo hacia -inf vía ajuste de signo).
+  - i >= 2: rect = (rec.x, rec.y, jt.w, jt.h).
+  - Hit -> *(u8*)inGameMenuSelectIdx2 = (u8)i;
+    *(u8*)inGameMenuSelectIdx3 = (u8)(jd[i*0xc+8] + 2);
+    *(u8*)controlChanged = 1; controlDragGapX = tx - rec.x;
+    controlDragGapY = ty - rec.y; return.
+
+### 26.2 drawControlCustom() 0x4ff78..0x501fe (0x286 B, pool hasta 0x50248)
+
+- `GRP_SetScale(3)` (r0=3 literal); fondo
+  `GRP_DrawImageEX(baseImg (0x11c7b4, GOT 0x792bc)[+0xc4], CX, CY, 4, 0, 1)`.
+- sel = (s8)*inGameMenuSelectIdx2; color de selección = 0xff9c00, normal =
+  0xa0a0a0; GRP_DrawBox(x, y, w, h, 4, 0).
+- UP: `GRP_SetScale(jd[8])`; `GRP_DrawImageEX(gamePlayingImg[+0xfc+0x20],
+  jd[0], jd[4], 4, 0, 1)`; color sel==0; box (jd[0], jd[4], jt[0], jt[4]).
+- Ataque: `GRP_SetScale(jd[0x14])`;
+  `GRP_DrawImageEX(gamePlayingImg[+0x78], jd[0xc], jd[0x10], 4, 0, 1)`;
+  color sel==1; box (jd[0xc], jd[0x10], jt[8], jt[0xc]).
+- Records 2..7 (sólo box, sin imagen): color sel==k; box
+  (jd[k*0xc], jd[k*0xc+4], jt[k*8], jt[k*8+4]) para k=2..7.
+- `drawQuickSlot(0, 0)` (0x3ddf8) encima.
+- Panel Reset: `drawGameUIBox(0x14, 0x14, 0x82, 0x64, 0, 0)` (0x61670);
+  `drawGameUIWidthBox(0x55, 0x28, 0x6e, 4, 0x10)` (0x61964);
+  `GRP_SetColor(0xded7de)`; `GL_DrawString("Reset" @0x7718e, 0x55, 0x28, 4)`
+  (0x6c414).
+- Botón Save: `drawGameUIWidthBox(0xd7, 0x28, 0x6e, 4, 0)`; color =
+  controlChanged != 0 ? 0xded7de : 0xa0a0a0;
+  `GL_DrawString("Save" @0x77194, 0xd7, 0x28, 4)`.
+- Título: `GRP_SetColor(0xa8bbf8)`;
+  `GL_DrawString("Size" @0x77199, 0x3c, 0x46, 4)`.
+- Loop i=0..5 (x = 0x32 + i*0x28): `GRP_SetScale(i-7)`;
+  `GRP_DrawImageEX(gamePlayingImg[+0x80], x, 0x5f, 4, 0, 1)`; si
+  `(s8)inGameMenuSelectIdx3 == i` ->
+  `drawGameUIActiveBox(x, 0x5f, 0x24, 0xc, 4, 0xc)` (0x617a4).
+- `drawCancelButton()` (0x60bdc).
+
+## 27. gamePlayingPressTouch / gamePlayingReleaseTouch (+4iPad) — u260 (CERRADOS trazado 1:1, sin port)
+
+Gates comunes: getViewType() (0x691d8); *(s32*)gamePlayMenuStatus
+(0x106758, GOT 0x793d0) == 2; (s8)*gameStatus (0x110f01, GOT 0x79374) == 1;
+(s8)unit[*unitIndex (0x11181c, GOT 0x79318)+0x96] != 0xb; después
+*(u8*)pressedTouch (0x1066e9, GOT 0x79b04) = (u8)gameStatus (=1). En Press
+también *(u8*)forceTurnPressed (0x10ff38, GOT 0x79a6c) = 0.
+
+### 27.1 gamePlayingPressTouch(x, y, a3) 0x5053c..0x507fa (0x2be B, pool hasta 0x50854)
+
+- *(u8*)pressedTouch = (u8)gameStatus (byte leído de la copia local en
+  sp+0x14, valor 1); *(u8*)forceTurnPressed = 0.
+- Si a3 == 0 — cluster de quickslots (closePointToRect 0x22fac; qs =
+  *(u8*)quickSlotPos (0x10ea60, GOT 0x796c4); TODOS con y desde
+  SCRHEIGHT (GOT 0x79200)):
+  1. (SCRWIDTH-0xea, SCRHEIGHT-0x34, 0x2a, 0x32): quickSlotPos ^=
+     (u8)gameStatus (=1); play(0x1e, a3); return.
+  2. (SCRWIDTH-0xaa, SCRHEIGHT-0x34, 0x34, 0x39): slot = qs*4.
+  3. (SCRWIDTH-0x95, SCRHEIGHT-0x6b, 0x2f, 0x2a): slot = qs*4 + 0x10.
+  4. (SCRWIDTH-0x6b, SCRHEIGHT-0x95, 0x2f, 0x2a): slot = qs*4 + 0x20.
+  5. (SCRWIDTH-0xaa, SCRHEIGHT-0x34, 0x34, 0x2f): slot = qs*4 + 0x30.
+     (slots 2-5: useSlot(*unitIndex, slot, <r2 residual>) 0x4f450; los
+     desplazamientos salen de lsls #26 / asrs #24 sobre qs y constantes
+     0x80/0xc0 desplazadas #17/#18. NOTA: con qs en {0,1} los slots
+     {16..19, 32..35, 48..51} caen fuera de los 8 records de quickSlot
+     (8×0xa) documentados — comportamiento original, se deja anotado.)
+  6. (SCRWIDTH-0xde, SCRHEIGHT-0x34, 0x34, 0x2a): useSlot(*unitIndex, 9,
+     unitIndex) = toggle g_bSpawnUnit.
+- (con o sin hit de quickslot) bloque joystick/ataque, sólo si
+  getViewType() == 2 (si != 2: re-entra con punto transpuesto
+  (y, SCRHEIGHT-x) — 0x507d0):
+  - withinRange (0x47ad8) desde el ancla (0x47, SCRHEIGHT-0x47): si
+    dist² > 0x2710 (radio 100) -> bloque ataque; si no, dirección:
+    dx = x-0x47 / 0x47-x, dy = y-ancla / ancla-y; eje dominante:
+    0=abajo, 2=izquierda, 4=arriba, 6=derecha (mismos códigos que
+    nextFieldMove).
+  - Con la dirección dir:
+    - a3 == 0: setUnitStatus(*unitIndex, 0) (0x58df0) y escribe dir (ver
+      epílogo).
+    - a3 != 0 y (s8)unit[0x96] == 2: si (s8)*0x110f03 (GOT 0x79b1c, mirror
+      de dirección) != dir -> setUnitStatus(*unitIndex, 0) y escribe dir;
+      si == dir -> bloque ataque sin reescribir.
+    - a3 != 0 y unit[0x96] != 2 -> escribe dir sin setUnitStatus.
+  - Epílogo de dir (0x507dc): *(u8*)nextFieldMove (0x110f05, GOT 0x79368) =
+    dir; *(u8*)0x110f04 (GOT 0x7936c, mirror) = dir; *(u8*)0x10fedd
+    (GOT 0x79a68, junto a g_bSpawnUnit) = dir; *(u8*)forceTurnPressed = 1;
+    *(u8*)0x110f03 = dir.
+  - Bloque ataque (0x5074e): withinRange desde (SCRWIDTH-0x29,
+    SCRHEIGHT-0x29) (centro del botón de ataque); dist² > 0x640 (radio 40)
+    -> return.
+    - a3 == 0 -> SINTETIZA TECLA: *(u8*)0x106700 (contador de tecla
+      presionada, GOT 0x7940c) += 1; *(u8*)0x1066eb (flag de tecla
+      soltada, GOT 0x79414) = (u8)a3 (=0); *(s32*)0x1066fc (pressed_arg,
+      GOT 0x79410) = -5; *(u8*)0x1066ea (GOT 0x79b00) = 1
+      (keyPressed2 llamara gamePlayingKeyPressed(-5)).
+    - Si (s8)*currentWeaponType (0x7d040, GOT 0x799a4) != 2 -> return; si
+      (s8)*nextFieldMove == 8 -> return; si no: nextFieldMove = 8 y
+      *(u8*)0x110f04 = 8 (mismo par que escribe useSkill).
+
+### 27.2 gamePlayingReleaseTouch(x, y) 0x50854..0x508f8 (0xa4 B, pool hasta 0x5092c)
+
+Gates comunes; pressedTouch = 1. getViewType() == 2 (si no: punto
+transpuesto (y, SCRHEIGHT-x), 0x508f0):
+- withinRange desde el centro del botón de ataque (SCRWIDTH-0x29,
+  SCRHEIGHT-0x29); dist² <= 0x510 (radio 36) ->
+  *(u8*)0x1066eb (keyReleaseFlag, GOT 0x79414) = 1; *(s32*)0x1066f0
+  (keyReleaseCode, GOT 0x79418) = -5 (keyReleased2 sintetiza release de
+  -5); return.
+- Si no: si (s8)*nextFieldMove != 8 -> nextFieldMove = 8;
+  *(u8*)0x110f04 (justOneMove) = 8; si *(u8*)shotReleased (0x110004,
+  GOT 0x79440) == 0 -> shotReleased = 1.
+
+### 27.3 gamePlayingPressTouch4iPad(x, y, a3) 0x5092c..0x50c2a (0x2fe B, pool hasta 0x50c58)
+
+Misma estructura que 27.1 pero rects/anclas desde joypadData (jd,
+0x10fe1c) y joypadTouchData (jt, 0x10fddc) — record i = jd[i*0xc]{x,y},
+entrada i = jt[i*8]{w,h}; rects inflados ±5:
+- a3 == 0 — cluster (records 2..7):
+  1. rec2 (jd[0x18]-5, jd[0x1c]-5, jt[0x10]+0xa, jt[0x14]+0xa):
+     quickSlotPos ^= (u8)gameStatus; play(0x1e, a3); return.
+  2. rec3 (jt[0x18]+0xa / jt[0x1c]+0xa, jd[0x24]-5, jd[0x28]-5): slot =
+     qs*4.
+  3. rec4 (jd[0x30/0x34]-5, jt[0x20/0x24]+0xa): slot = qs*4 + 0x10.
+  4. rec5 (jd[0x3c/0x40]-5, jt[0x28/0x2c]+0xa): slot = qs*4 + 0x20.
+  5. rec6 (jd[0x48/0x4c]-5, jt[0x30/0x34]+0xa): slot = qs*4 + 0x30.
+  6. rec7 (jd[0x54/0x58]-5, jt[0x38/0x3c]+0xa): useSlot(*unitIndex, 9, ...).
+- a3 != 0 o sin hit: getViewType() == 2 (si no: transposición como 27.1,
+  0x50bfa); ancla joystick = (jd[0], jd[4]) con radio jt[0]/2 + 0x28
+  (comparación con radio²); dirección idéntica a 27.1; mismos epílogos
+  (setUnitStatus/dir-writes).
+- Bloque ataque: centro (jd[0xc], jd[0x10]), radio jt[8]/2 + 5; después
+  misma síntesis de tecla -5 (a3==0) y mismo gate currentWeaponType==2 ->
+  nextFieldMove=8.
+
+### 27.4 gamePlayingReleaseTouch4iPad(x, y) 0x50c84..0x50d32 (0xae B, pool hasta 0x50d5a)
+
+Clon de 27.2 con centro de ataque (jd[0xc], jd[0x10]) y radio jt[8]/2 + 5
+(en vez de 36 fijo); resto idéntico (release -5 sintetizado, o
+nextFieldMove=8 + justOneMove=8 + shotReleased=1).
+
+## 28. Familia buttonInfoWindow + getActionPopupType — u261 (CERRADOS trazado 1:1, sin port)
+
+Datos: popupData (0x7cdcc, GOT 0x7968c, en .rodata): por tipo t de
+getActionPopupType, popupData[t*4] = nº de botones (0..4) seguido de
+popData[t*4+1..] = índices de string en popupMenuTxt (0xb847c, GOT 0x79690,
+strings de 0x20 B). m_nButtonInfoIndex (0x10eb04, GOT 0x79684);
+m_nPressButtonType (0x10eb00, GOT 0x79688); m_nScrollStartY (0x10eaf8,
+GOT 0x79694); scroll backup 0x10e978 (sin nombre en globals.md).
+
+### 28.1 getActionPopupType() 0x299e8..0x29b00 (0x118 B)
+
+t = getPopupType() (0x277c8); switch sobre (s8)*inGameStatus (0x10ea41,
+GOT 0x793d4):
+- 0xc o 0x16 -> 0x12.
+- 1: t == 0xb -> 0x12; si no k = ITEM_DATA[9**(s16*)selectItem (0x10ea58,
+  GOT 0x79624) + 7] (s8): k != 0 -> 0x12; k == 0 -> 0x13.
+- 2: t != 0 -> 0xff; *(s32*)selectItem == 0 -> 0xff; k = (s8)
+  ITEM_DATA[9*id+7]: >5 -> 0xff; k==0 -> 0; k==1 -> 1; k==2 ->
+  checkQuickSlotItem(id) (0x299a4) != 0 ? 8 : 2; k==3/4/5 -> 3/4/5.
+  (tabla __gnu_thumb1_case_uqi de 6 entradas 03/15/05/0d/0f/11 @0x29acc,
+  base 0x29acc, destino 0x29acc+2*e.)
+- 4: s = (s8)*select_active_skill_select (0x10e9d3, GOT 0x79674): s==1 ->
+  checkRegistQuickSlotSkill((s8)*tmpSkillId (0x10ea39)) (0x29974) != 0 ?
+  0xb : 0xa; s==2 -> 9; s==0 -> 0x12; otro -> 0xff.
+- 0x15 -> 0xe + (buyItemStatus (0x10e9d2, GOT 0x7967c) != 0 ? 1 : 0).
+- 0x1b -> 0x10 + (putMyInvenToStashStatus (0x10e989, GOT 0x79680) != 0 ?
+  1 : 0).
+- otro -> 0xff.
+
+### 28.2 drawBaseResultPopup(x, y, w, h) 0x29b20 y drawInvenPopup(x, y, w, h) 0x29b30 (16 B cada una)
+
+Gemelas: `drawGameUIBox(x, y, w, h, 0, 5)` (0x61670) — r2/r3 pasan sin
+tocar, sp0=0, sp4=5.
+
+### 28.3 Accesores diminutos (con dynsym, sin fila)
+
+- getItemStrColor 0x29b40 (28 B): idx (u8) <= 4 -> *(u32*)(tabla@0x77770 +
+  idx*4); si no 0 (tabla de 5 colores de string de popup).
+- setButtonInfoIndex 0x29b5c / getButtonInfoIndex 0x29b6c:
+  *(s32*)m_nButtonInfoIndex (0x10eb04) = v / return.
+- setSelectedButtonType 0x29b7c / getSelectedButtonType 0x29b8c:
+  *(s32*)m_nPressButtonType (0x10eb00) = v / return.
+- setDrawItemInfoStartY 0x29e04: *(s32*)m_nScrollStartY (0x10eaf8) = v.
+
+### 28.4 drawButtonInfoWindow(x, y, mode) 0x29b9c..0x29cee (0x152 B, pool hasta 0x29cf0)
+
+- h = mode != 0 ? 0xe0 : 0xac; `drawGameUIBox(x, y, 0x118, h, 0, 0)`.
+- t = getActionPopupType(); t < 0 -> fin. n = (s8)popupData[t*4]; n <= 0 ->
+  fin.
+- Layout de botones (bx[i] en sp+0x28, by[i] en sp+0x38, relativos a
+  (x, y+h)):
+  - n==1: bx = [x+0x64]; by = [h-0x22].
+  - n==2: bx = [x+0x32, x+0x96]; by = [h-0x22, h-0x22].
+  - n==3: bx = [x+0x11, x+0x64, x+0xb7]; by = [h-0x22]×3.
+  - n==4: bx = [x+0x32, x+0x96, x+0x32, x+0x96]; by = [h-0x3f, h-0x3f,
+    h-0x22, h-0x22] (2×2).
+- Por botón i: `GRP_DrawImage(gamePlayingImg[+0xc0], bx[i], by[i], 0, 0)`;
+  `GRP_SetColor(0x443419)`; `GL_DrawString(popupMenuTxt +
+  popupData[t*4+1+i]*0x20, bx[i]+0x28, by[i]+0xc, 4)`.
+- mode != 0 -> `GRP_DrawImage(baseImg[+0x44], x+0xff, y+8, 1, 0)`.
+
+### 28.5 drawButtonInfoWindow2(x, y, mode) 0x29cf0..0x2e02 (0x114 B, pool hasta 0x2e04)
+
+Igual que 28.4 pero SIN drawGameUIBox y h = mode != 0 ? 0x108 : 0xac;
+layouts: n==1: bx=[x+0x50]; n==2: bx=[x+0x1e, x+0x82]; n==3: bx=[x+0x1e,
+x+0x82, x+0x1e] con by=[h-0x3f, h-0x3f, h-0x22]; n==4: bx=[x+0x1e, x+0x82,
+x+0x1e, x+0x82] con by=[h-0x3f, h-0x3f, h-0x22, h-0x22]. Misma imagen
+[+0xc0], mismo color 0x443419, mismos strings; sin el draw de baseImg.
+
+### 28.6 buttonInfoWindowTouch(x, y) 0x2d978..0x2db30 (0x1b8 B, pool hasta 0x2db2e)
+
+- totalLine = getItemInfoTotalLine (0x2d968); startY =
+  getDrawItemInfoStartY (0x2cb90); t = getTouchEvent.
+- Si *(s32*)(t+0x14) == 1 (press fresco, contract_events §10.1):
+  *(s32*)0x10e978 = startY (snapshot para drag de scroll).
+- p = readyTouchPress; p != 0 -> return.
+- Scroll (sólo si totalLine > 6):
+  - rect (CX-0x64, y+0x3e, 0xc8, 0x3c): startY =
+    min(startY+0x14, 0x3e) -> setDrawItemInfoStartY.
+  - rect (CX-0x64, y+0x7a, 0xc8, 0x3c): startY =
+    max(startY-0x14, 0xb6 - 0x14*totalLine) -> setDrawItemInfoStartY.
+- Botones: t2 = getActionPopupType(); t2 < 0 o n = popupData[t2*4] <= 0 ->
+  fin. Layouts (w×h por caso): n==1: 1 botón (x+0x5a, y+0xb4) 0x64×0x2c;
+  n==2: (x+0x32, y+0xbe) y (x+0x96, y+0xbe) 0x50×0x18; n==3: (x+0x11,
+  x+0x64, x+0xb7 en y+0xbe) 0x64×0x18; n==4: (x+0x32/x+0x96 en y+0xa1 y
+  y+0xbe) 0x50×0x18. Hit con closePointToRect(tx,ty,bx,by,w,h) ->
+  `setButtonInfoIndex(i)`; `pressTouchKeyEvent(-5)` (0x22f88) y fin.
+- Ningún botón: rect (x+0xe6, y, 0x32, 0x32) -> `pressTouchKeyEvent(-0x10)`
+  (cancelar).
+
+## 29. getNumberWidthCount(int n /*r0*/) 0x6bc90..0x6bcac (30 B, dynsym 0x6bc91) — u265 (CERRADO trazado 1:1, sin port)
+
+- Único bl: `__aeabi_idiv` (blx 0x6e9b8 @0x6bc9e); leaf en lo demás.
+- Capstone completo:
+```
+06bc90 push {r3, r4, r5, lr}
+06bc92 subs r5, r0, #1
+06bc94 orrs r5, r0          ; r5 = (n-1) | n
+06bc96 movs r4, #0
+06bc98 lsrs r5, r5, #0x1f   ; sign = ((n-1)|n) >>> 31  (1 si n <= 0)
+06bc9a b 0x6bca2
+06bc9c movs r1, #0xa
+06bc9e blx __aeabi_idiv     ; n /= 10
+06bca2 adds r3, r4, r5      ; r3 = cnt + sign
+06bca4 adds r4, #1
+06bca6 cmp r0, #0
+06bca8 bgt 0x6bc9c
+06bcaa adds r0, r3, #0
+06bcac pop {r3, r4, r5, pc}
+```
+- Semántica: `return digitos_decimales(n) + ((n <= 0) ? 1 : 0)` — el bucle
+  divide entre 10 mientras n > 0; el `(n-1)|n` inicial es el cálculo del bit
+  de signo (n<=0 → +1, ancho del '-'/dígito 0). n=0 → 1; n<0 → 1.
+- Corrobora docs/fase0_boot_dungeons_otros.md §OTROS (pdc: "cuenta dígitos
+  decimales; el n-1|n inicial es artifact del pdc" — el ASM muestra que es el
+  bit de signo sumado, no artifact).
+- Gemelo de getDecimalNumber (§20, u236, 0x6bcae — siguiente función).

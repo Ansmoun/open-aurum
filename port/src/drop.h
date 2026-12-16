@@ -107,4 +107,75 @@ int drop_valid_check(void *owner, int slot);
  *     drop_flag_any = 1 (GOT 0x79ab8 -> 0x10fedf, 0x4e7b8..be). */
 void drop_set_item(void *owner, int id, int px, int py, int count);
 
+/* clearDropItem @0x4e038: limpia los 15 records (id = -1, +0x1c = -1 si
+ * >= 0) y dropItemCheckFlag = 0. Caller: updateGamePlaying @0x55792
+ * (paso 1 de la maquina de zonas). */
+void drop_clear_all(void);
+
+
+/* getAutoLootState @0x4ee08 + handleRemoveDropItem @0x4ee18 (u290,
+ * verificado capstone; contrato §16.2/§16.3 corregido en u290):
+ *   drop_auto_loot = (u8)m_bAutoLoot @0x1101e1 (GOT 0x79af4).
+ *   drop_handle_remove: tick de drops llamado por updateDrawWar @0x4efb6
+ *   (wiring posterior; war.c lo tiene como hook remove_drop_item).
+ * Correcciones §16.3 (asm @0x4ee5a..a4): el modulo es (timer TRAS el
+ * decremento) % 0x14 — el contrato decia (timer+1) % 0x14; en el tick
+ * de pickup el chequeo timer < 0 NO se ejecuta (ambas ramas continuan
+ * con el siguiente record); createParticleObject(px, py-0x12, 1, 1, 0)
+ * con retorno ignorado; getDropItem se llama como getDropItem(rec, 1).
+ * Hooks: drop_hook_get_item 0x4e7f8 (sin port, §16.1) y
+ * drop_hook_free_particle 0x67c10; NULL = neutro (ret 0 / no-op). */
+extern unsigned char drop_auto_loot;               /* 0x1101e1 */
+extern int (*drop_hook_get_item)(DropRecord *rec, int a2);
+extern void (*drop_hook_free_particle)(int idx);
+
+int drop_get_auto_loot(void);
+void drop_handle_remove(void);
+
+
+/* getDropItem @0x4e7f8 (u291, verificado capstone insn a insn; contrato
+ * §16.1 con correcciones u291). Env con globals inyectados (slots GOT
+ * verificados word-a-word en el ELF):
+ *   my_money 0x110aec (GOT 0x79380), blade_money 0x11bbec (GOT 0x79578),
+ *   my_gem 0x110ae8 (GOT 0x79400), cur_map_id -> 0x110efe (GOT 0x79324),
+ *   map_data 0xbe2d6 (GOT 0x79508, records 0x24, +0 maptype s16),
+ *   name_buf 0x10675c (GOT 0x7922c), key_str_1958 0xb879c (GOT 0x79594),
+ *   sysmsg_full 0xb877c (GOT 0x79ae8, ret 3), sysmsg_error 0xb875c
+ *   (GOT 0x79aec, ret 4), inven_cnt_p0 -> 0x123b49 (GOT 0x792e4),
+ *   inven_page0 -> 0x123b4a (GOT 0x792e8).
+ * CORRECCIONES §16.1 (u291): el gate inicial es SOLO id == -1 (el asm
+ * no chequea id == 0); putItemToInven se llama como
+ * putItemToInven(id, 1, (s8)rec[+0x10]) — primer arg el id del drop,
+ * NO record[+0x10]; con myGEM > 0x3e7 el drop se consume igualmente
+ * (salta al tail: id = -1 + free particula, return 1) sin dar gema ni
+ * aviso; getWeaponItemType(id) == -1 consume el drop sin copia al
+ * inventario. Retorno: 1 = consumido (tail), 0 = no (rec intacto). */
+typedef struct DropGetEnv {
+    int my_money;                   /* 0x110aec */
+    int blade_money;                /* 0x11bbec */
+    int my_gem;                     /* 0x110ae8 */
+    const short *cur_map_id;        /* *(0x79324) */
+    const unsigned char *map_data;  /* *(0x79508) */
+    char *name_buf;                 /* *(0x7922c) */
+    const char *key_str_1958;       /* *(0x79594) */
+    const char *key_str_2044;       /* rodata 0x7716f (setSimpleInfo) */
+    const char *sysmsg_full;        /* *(0x79ae8) */
+    const char *sysmsg_error;       /* *(0x79aec) */
+    unsigned char *inven_cnt_p0;    /* *(0x792e4) */
+    unsigned char *inven_page0;     /* *(0x792e8) */
+
+    const char *(*money_fmt)(void);                  /* rodata 0x75b44 */
+    const char *(*loc_str)(const char *key);         /* 0x1cc74 */
+    void (*display_txt)(const char *txt, int color); /* 0x48ff8 */
+    void (*set_simple_info)(const char *msg);        /* 0x4bf24 */
+    void (*save_gem_data)(void);                     /* 0x4cf0c */
+    int (*get_item_str_color)(int c);                /* 0x29b40 */
+    void (*set_item_level)(unsigned char *dst, int id, int sub,
+                           int opt);                 /* 0x63bb0 */
+    void (*free_particle)(int idx);                  /* 0x67c10 */
+} DropGetEnv;
+
+int drop_get_item(DropRecord *rec, int arg2, DropGetEnv *env);
+
 #endif
+

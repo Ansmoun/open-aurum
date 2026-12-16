@@ -499,4 +499,126 @@ int inven_check_use_stat_init(const uint8_t *lvl, const uint16_t *m1,
                               const uint16_t *m4,
                               const uint16_t *warp_tab);
 
+/* ---- u280: clúster cooltime de quickSlot + pos de equip + set id ----- */
+
+/* m_nInvenCooltimeCounter @0x110198 (GOT 0x79af8). En el binario la tab
+ * quickSlot @0x10ff9e (8 records de 0xa: +0 s8 tipo, +2 s16 item,
+ * +6 s16 cooltime, +8 s16) ES inven_copy_tab (el juego reutiliza el
+ * mismo buffer; ver u110 y contract_inventario §2.5/§2.6). */
+
+/* setInvenCooltimeCounter @0x4f204 / getInvenCooltimeCounter @0x4f214. */
+void inven_set_cooltime_counter(int v);
+int inven_get_cooltime_counter(void);
+
+/* checkInvenItemUse @0x4f224 (contract_inventario §2.5, u172; asm
+ * re-verificado con capstone en u280): 0 si algun slot del mismo grupo
+ * de ITEM_DATA[itemIdx*9] esta en cooltime ((s16)rec[+6] > 0); si no 1,
+ * excepto grupo 0x1a: (u32)(c | (c-1)) >> 31 (= 1 sii contador <= 0). */
+int inven_check_item_use(int item_idx);
+
+/* setInvenSameGroupTypeCooltime @0x4f294 (§2.6; CORRECCION binaria
+ * u280: el contador se pone a 0x3c cuando NO se encontro ningun slot
+ * del grupo, no "si found" — bne @0x4f2e8). */
+void inven_set_same_group_type_cooltime(int item_idx);
+
+/* getEquipItemPosFromInvenItem @0x639c4 (§3.2): (s8)POS_TABLE de 17
+ * entradas @0x77a0e sobre (u8)ITEM_DATA[(s16)pItem[0]*9], -1 si > 0x10. */
+int inven_get_equip_item_pos(const unsigned char *pitem);
+
+/* getSetItemTypeId @0x639f0 (§3.1): -1 si (s8)ITEM_DATA[id*9+1] != 3;
+ * si no indice en SET_ITEM_DATA (29x4 @0xe7a3e) o 0 si fuera de rango
+ * (QUIRK: 0 indistinguible del set 0). */
+int inven_get_set_item_type_id(int item_id);
+
+/* ---- u281: clúster equip-group + equiplimitvalue --------------------- */
+
+/* checkEquipGroupTypeItem @0x5d0c0 (§2.1): 1 si mano derecha (+0x13e)
+ * o izquierda (+0x1a8) de equip_inven (0x11e872, 8x0x6a) tiene un item
+ * con (s8)ITEM_DATA[id*9] == type. */
+int inven_check_equip_group_type_item(const unsigned char *equip_inven,
+                                      int type);
+
+/* checkRighthandEquipGroupTypeItem @0x5d114 (§2.2): solo mano derecha. */
+int inven_check_righthand_equip_group_type_item(
+    const unsigned char *equip_inven, int type);
+
+/* checkLefthandEquipGroupTypeItem @0x5d144 (§2.3): solo mano izquierda. */
+int inven_check_lefthand_equip_group_type_item(
+    const unsigned char *equip_inven, int type);
+
+/* getEquipGroupItemId @0x64cec (§2.4; CORRECCIONES binarias u281:
+ * count == 0 -> -1, y group < 0 es comodin en la pasada 2). Item
+ * equipable aleatorio del grupo (group, sub) via getRandom; -1 si no
+ * hay. Llama a rng_get. */
+int inven_get_equip_group_item_id(int group, int sub);
+
+/* equiplimitvalue @0x66afc (§3.5): kind < 0 -> 0; kind <= 0x63 ->
+ * (s16)ITEM_OPTION_DATA[id*0x1a+2]; kind >= 100 -> req escalado
+ * ((kind-1)*4/3 + 0xa, o ((...)+0xa)/3+1 si (s8)ITEM_DATA[id*9] == 9). */
+int inven_equip_limit_value(int item_id, int kind);
+
+/* ---- u282: checkQuickSlotItem ----------------------------------------- */
+
+/* checkQuickSlotItem @0x299a4 (contract_hud §17.0; asm re-verificado con
+ * capstone en u282): scan de los 8 records de 0xa de quickSlot
+ * (0x10ff9e = inven_copy_tab, GOT 0x4fc18; inyectado como param).
+ * (u8)rec[0]==0 (item) y (s16)rec[2]==id -> 1; (s8)rec[0]==1 (skill) y
+ * (s16)rec[2]==id -> 1 TAMBIEN (QUIRK CORREGIDO u282: el asm hace
+ * adds r0,r2,#0 @0x299de con r2=(s8)rec[0]=1; el contrato anterior
+ * decia "skill devuelve el id" — binario manda). Sin match -> 0. */
+int inven_check_quickslot_item(int id, const unsigned char *quickslot);
+
+/* ---- u284: stripItemInven + stripItem --------------------------------- */
+
+/* Entorno de los strip (globals del juego + hooks de la capa visual,
+ * patron InvenUseItemEnv). log registra el ORDEN de hooks (codes
+ * 1 freeMyHelmet, 2 freeMySword, 3 freeMyShield, 4 changeArmor,
+ * 5 changeRighthand, 6 changeLefthand, 7 changeBoots, 8 changeEtclayer,
+ * 9 changeHead, 10 changeBody, 11 changeSetAnim, 12 resetMyStat) para
+ * el golden; NULL en un hook = solo log (el asm siempre los llama). */
+typedef struct InvenStripEnv {
+    unsigned char *equip_inven;     /* 0x11e872 (GOT 0x795c0) */
+    unsigned char *main_item_inven; /* 0x123b4a */
+    uint8_t *main_cur_size;         /* 0x123b49 */
+    uint8_t *main_max_size;         /* 0x123b48 */
+    const unsigned char *hero_charset; /* 0x110024 (records 8 B) */
+    uint8_t *current_weapon_type;   /* 0x11c448 */
+    int (*get_char_set_type)(const void *unit);       /* 0x5b19c */
+    int (*get_current_weapon_type)(const void *unit); /* 0x5b338 */
+    void (*free_my_helmet)(const void *unit);         /* 0x58f28 */
+    void (*free_my_sword)(const void *unit);          /* 0x59030 */
+    void (*free_my_shield)(const void *unit);         /* 0x59084 */
+    void (*change_armor)(const void *unit, int v);    /* 0x59884 */
+    void (*change_righthand)(const void *unit, int v);/* 0x598a2 */
+    void (*change_lefthand)(const void *unit, int v); /* 0x598c0 */
+    void (*change_boots)(const void *unit, int v);    /* 0x598de */
+    void (*change_etclayer)(const void *unit, int v); /* 0x598fc */
+    void (*change_head)(const void *unit, int v);     /* 0x59864 */
+    void (*change_body)(const void *unit, int v);     /* 0x597e4 */
+    void (*change_set_anim)(const void *unit, int v); /* 0x59804 */
+    void (*reset_my_stat)(const void *unit);          /* 0x5d174 */
+    unsigned char log[64];
+    int log_n;
+} InvenStripEnv;
+
+/* stripItemInven @0x5f874 (contract_inventario §4.2; asm re-verificado
+ * con capstone en u284): searchEmptyIdx ANTES de los guards (pura);
+ * slot<0 / (s16)equip[0x6a*slot]<0 / (s8)cur >= (s8)max -> 1;
+ * setItem(dst, 0x6a*slot, (s8)rec[0x12]) QUIRK 2º arg @0x5f8de +
+ * memcpy(dst, rec, 0x6a); cur++; refresh visual por slot (case_uqi
+ * tabla 0x5f8fe {07,23,20,03,23,0b}); equip[0x6a*slot] = -1;
+ * getCharSetType < 0 -> return 0 (unico camino con 0); si no
+ * changeHead((s8)hc[+2])/changeBody((s16)hc[+4])/changeSetAnim((s16)
+ * hc[+0]) + currentWeaponType = (u8)getCurrentWeaponType + resetMyStat
+ * -> 1. */
+int inven_strip_item_inven(void *unit, int slot, InvenStripEnv *env);
+
+/* stripItem @0x5f9b8 (contract_items §6.1, u223; asm re-verificado con
+ * capstone en u284): void; slot<0 o (s16)equip[0x6a*slot]<0 -> return;
+ * case_uqi tabla 0x5f9da {07,23,20,03,23,0b}: slot 1 helmet, 3 sword,
+ * 4 shield, 6 armor+righthand+lefthand+boots+etclayer (todos r1=0),
+ * 2/5 y default nada; tramo comun igual que stripItemInven (sin
+ * strh -1). */
+void inven_strip_item(void *unit, int slot, InvenStripEnv *env);
+
 #endif

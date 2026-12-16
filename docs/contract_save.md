@@ -686,3 +686,42 @@ sin port y sin reclasificar unilateralmente.
   @0x2b39c — APLAZADAS a B3 MENU IN-GAME (mi lane): son handlers de
   UI (getTouchEvent, closePointToRect, pressTouchKeyEvent,
   changeInGameMenu), no de save/load; se portearan con su menu.
+
+## x. drawSaveSlot 0x3ad84..0x3ae36 (178 B) + drawLoadGame 0x3ae64..0x3af46 (226 B) — u255 (CERRADOS trazado 1:1, sin port)
+
+### x.1 drawSaveSlot(x, y, slot) @0x3ad84
+
+Dibuja una fila de slot de save (caller: drawLoadGame @0x3aeea, y = fila+0xc):
+- `GRP_SetColor(0xceb67b)` (literal @0x3ae3c).
+- `sprintf(tmpBuffer (0x10675c, slot 0x7922c), "%d/%d/%d %d:%d" @0x764bd,
+  saveDate[slot] (0x1109d0, slot 0x79868, stride 0x14: u32 @0/4/8/0xc/0x10))`;
+  `GL_DrawString(tmpBuffer, x, y, 1)` (0x6c414).
+- `v = (s16)savePos[slot] (0x110a22, slot 0x79278)`; `v >= 0` ->
+  `GL_DrawString(MAP_NAME (0xbad9f, slot 0x7986c) + v*0x31, x, y+0x12, 1)`
+  (nombre de mapa, stride 0x31).
+- `sprintf(tmpBuffer, "LV%d" @0x764cc, (s16)saveLevel[slot] (0x110a2c, slot
+  0x79870))`; `GL_DrawString(tmpBuffer, x-0x2d, y+0x25, 0)`.
+- `GL_DrawString(HERO_STR (0xb7e4c, slot 0x797a4) + (s8)saveHeroId[slot]
+  (0x110a28, slot 0x792a8)*0x10, x+0xa, y+0x25, 0)` (nombre de heroe,
+  stride 0x10, índice = heroId<<4).
+
+### x.2 drawLoadGame() @0x3ae64
+
+- `drawGameUIWidthBox(0, 0x14, 0x96, 0, 0x11)` (0x61964);
+  `GRP_SetColor(0x94a6c4)`; `GL_SetFontType(3)` (0x6c278);
+  `GL_DrawString("KEY_STR_1..." @0x764d1, 0x4b, 0x1e, 4)` (0x6c414);
+  `GL_SetFontType(2)`.
+- 3 slots i = 0..2: `drawGameUIBox(CX-0xa0, CY-0x71+i*0x54, 0x140, 0x50, 0,0)`
+  (0x61670); `GRP_SetColor(0xffffff)`; `(s16)savePos[i] == -1` ->
+  `GL_DrawString("Empty" @0x764db, CX, y+0x28, 4)`; si no ->
+  `drawSaveSlot(CX, y+0xc, (s8)i)`.
+- Cursor: para i = 0..2, si `(u8)m_byIndex (0x10edf1, slot 0x7925c) == i` ->
+  `GRP_DrawImage(*(u32*)(baseImg (0x11c7b4, slot 0x792bc) + 0x18),
+  CX-0xa0+0x12c, CY-0x2b+i*0x54, 0, [sp]=0)` (0x6964a).
+- `drawCancelButton()` (0x60bdc).
+
+Corrobora la fila diferida [G] de SUBSISTEMAS y fase0_save_load (layout
+idéntico a newGameTouch/loadGameTouch: 3 slots 0x140x0x50 paso 0x54).
+Globals nuevas usadas: saveDate 0x1109d0 (stride 0x14, 5 u32),
+saveLevel 0x110a2c (s16), saveHeroId 0x110a28 (s8), MAP_NAME 0xbad9f
+(stride 0x31), HERO_STR 0xb7e4c (stride 0x10).

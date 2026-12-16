@@ -1243,8 +1243,9 @@ unsigned char *inven_sel_rec_10ea58;    /* 0x10ea58 (GOT 0x79624) */
  *     rama) — el memcpy SOBREESCRIBE todo el record; *0x11ebc3 += 1
  *     @0x65930-8; return 1 (movs r4,#1 @0x6593a).
  *   DESVIO documentado: setItem con items weapon (getWeaponItemType != -1)
- *     llama setItemLevel @0x73bb0 (PENDIENTE, no-op en el port); en el
- *     binario escribe level/refs. Los goldens usan ids no-weapon. */
+ *     llama setItemLevel @0x73bb0 (portado en u279: item_set_level); en el
+ *     binario escribe level/refs. Los goldens usan ids no-weapon (el
+ *     setItem queda tapado por el memcpy en ambos casos). */
 int inven_move_item_inven_to_stash(const unsigned char *arr, int idx)
 {
     unsigned char *rec = (unsigned char *)arr +
@@ -2314,4 +2315,449 @@ int inven_check_use_stat_init(const uint8_t *lvl, const uint16_t *m1,
             return 1;                           /* bgt -> r0 = 1 */
     }
     return 0;                                   /* movs r0,#0 @0x6360e */
+}
+
+/* ---- Clúster cooltime de quickSlot + pos de equip + set id (u280) ----- */
+
+/* m_nInvenCooltimeCounter @0x110198 (GOT 0x79af8). */
+int inven_cooltime_counter;             /* 0x110198 (.bss -> 0) */
+
+/* setInvenCooltimeCounter @0x4f204: *(u32*)0x110198 = v. */
+void inven_set_cooltime_counter(int v)
+{
+    inven_cooltime_counter = v;         /* str @0x4f20a */
+}
+
+/* getInvenCooltimeCounter @0x4f214. */
+int inven_get_cooltime_counter(void)
+{
+    return inven_cooltime_counter;      /* ldr @0x4f21a */
+}
+
+/* checkInvenItemUse @ELF 0x4f224..0x4f286 (Thumb, verificado con
+ * capstone; contract_inventario §2.5, u172). r0 = itemIdx.
+ * GOT base r2 = 0x2ac84 + pc(0x4f22e) = 0x79eb4; tab = *(GOT 0x795c4)
+ * = 0x10ff9e (lit 0xfffff710 @0x4f28c) = inven_copy_tab; ITEM_DATA via
+ * GOT 0x792e0 (lit 0xfffff42c @0x4f290). Loop 8 records de 0xa:
+ *   (s8)rec[0] == 3 -> siguiente (@0x4f23a-c);
+ *   slotItem = (s16)rec[2] (ldrsh [r3,#2] @0x4f246);
+ *   (s8)ITEM_DATA[9*itemIdx] != (s8)ITEM_DATA[9*slotItem] -> siguiente
+ *   (ldrsb cmp bne @0x4f250-6);
+ *   (s16)rec[6] > 0 -> return 0 (bgt @0x4f25e -> movs r0,#0 @0x4f282).
+ * Tras el loop: group = (s8)ITEM_DATA[9*itemIdx] @0x4f26e; != 0x1a ->
+ * return 1 (movs r0,#1 @0x4f270). == 0x1a: c = getInvenCooltimeCounter()
+ * bl 0x4f214 @0x4f276; r0 = (u32)(c | (c-1)) >> 31 (LSRS LOGICO
+ * @0x4f27e) = 1 sii c <= 0. */
+int inven_check_item_use(int item_idx)
+{
+    const unsigned char *rec = inven_copy_tab;
+    const unsigned char *end = inven_copy_tab + 0x50;
+    int group;
+
+    for (; rec != end; rec += 0xa) {    /* @0x4f236-0x4f264 */
+        int slot_item, cool;
+
+        if ((signed char)rec[0] == 3)   /* ldrsb cmp beq @0x4f238-c */
+            continue;
+        slot_item = (short)(rec[2] | (rec[3] << 8));
+        if ((signed char)ITEM_DATA[item_idx * 9] !=
+            (signed char)ITEM_DATA[slot_item * 9])
+            continue;                   /* ldrsb cmp bne @0x4f250-6 */
+        cool = (short)(rec[6] | (rec[7] << 8));
+        if (cool > 0)                   /* ldrsh cmp bgt @0x4f25a-e */
+            return 0;
+    }
+    group = (signed char)ITEM_DATA[item_idx * 9];
+    if (group != 0x1a)                  /* cmp #0x1a; bne @0x4f272-4 */
+        return 1;                       /* movs r0,#1 @0x4f270 */
+    {
+        int c = inven_get_cooltime_counter();
+        return (unsigned)(c | (c - 1)) >> 31;   /* orrs + LSRS #0x1f */
+    }
+}
+
+/* setInvenSameGroupTypeCooltime @ELF 0x4f294..0x4f30a (Thumb, verificado
+ * con capstone; contract_inventario §2.6, u172, CON CORRECCION binaria:
+ * el set del contador 0x3c ocurre cuando NO se encontro ningun slot
+ * (cmp r1,#0 / bne @0x4f2e8-ea salta si found != 0), no "si found").
+ * Mismo tab/GOT que checkInvenItemUse. Loop 8 records de 0xa:
+ *   (s8)rec[0] == 3 -> siguiente (@0x4f2b2-4);
+ *   (s8)ITEM_DATA[9*(s16)rec[2]] != (s8)ITEM_DATA[9*itemIdx] -> sig.;
+ *   (s16)rec[6] > 0 -> siguiente (@0x4f2d4-6);
+ *   rec[6] = 0x3c; rec[8] = 0x3c (strh x2 @0x4f2d8-da); found = 1.
+ * Tras el loop: found == 0 Y (s8)ITEM_DATA[9*itemIdx] == 0x1a Y
+ * getInvenCooltimeCounter() == 0 -> setInvenCooltimeCounter(0x3c)
+ * (@0x4f2e8-0x4f304). */
+void inven_set_same_group_type_cooltime(int item_idx)
+{
+    unsigned char *rec = inven_copy_tab;
+    unsigned char *end = inven_copy_tab + 0x50;
+    int found = 0;
+
+    for (; rec != end; rec += 0xa) {    /* @0x4f2ae-0x4f2e4 */
+        int slot_item, cool;
+
+        if ((signed char)rec[0] == 3)
+            continue;
+        slot_item = (short)(rec[2] | (rec[3] << 8));
+        if ((signed char)ITEM_DATA[slot_item * 9] !=
+            (signed char)ITEM_DATA[item_idx * 9])
+            continue;
+        cool = (short)(rec[6] | (rec[7] << 8));
+        if (cool > 0)
+            continue;
+        rec[6] = 0x3c;                  /* strh @0x4f2d8 (halfword: +6 y +7) */
+        rec[7] = 0;
+        rec[8] = 0x3c;                  /* strh @0x4f2da (halfword: +8 y +9) */
+        rec[9] = 0;
+        found = 1;                      /* movs r1,#1 @0x4f2dc */
+    }
+    if (found != 0)                     /* cmp r1,#0; bne @0x4f2e8-ea */
+        return;
+    if ((signed char)ITEM_DATA[item_idx * 9] != 0x1a)
+        return;                         /* cmp #0x1a; bne @0x4f2f6-8 */
+    if (inven_get_cooltime_counter() != 0)
+        return;                         /* cmp #0; bne @0x4f2fe-0x4f300 */
+    inven_set_cooltime_counter(0x3c);   /* movs r0,#0x3c + bl @0x4f302-4 */
+}
+
+/* getEquipItemPosFromInvenItem @ELF 0x639c4..0x639e8 (Thumb, verificado
+ * con capstone; contract_inventario §3.2, u173). id = (s16)pItem[0];
+ * type = (u8)ITEM_DATA[9*id]; > 0x10 -> return -1 (movs r0,#0xff
+ * @0x639ca + lsls/asrs @0x639e2-4); si no POS_TABLE[type] (s8), tabla
+ * @0x77a0e (anchor add r3,pc @0x639dc = 0x639e0 + 0x14008 + 0x26). */
+static const signed char EQUIP_POS_TABLE[17] = {
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 6, 1, 7, 5, 0, 2, 2,
+};
+
+int inven_get_equip_item_pos(const unsigned char *pitem)
+{
+    int id = (short)(pitem[0] | (pitem[1] << 8));   /* ldrsh @0x639c8 */
+    unsigned char type = ITEM_DATA[id * 9];         /* ldrb @0x639d4 */
+
+    if (type > 0x10)                    /* cmp/bhi @0x639d6-8 */
+        return -1;
+    return EQUIP_POS_TABLE[type];       /* ldrb + (s8) @0x639e0-4 */
+}
+
+/* getSetItemTypeId @ELF 0x639f0..0x639ea (Thumb, verificado con
+ * capstone; contract_inventario §3.1, u173). type = (s8)ITEM_DATA[9*id+1]
+ * (ldrsb [r3,#1] @0x63a00); != 3 -> return -1 (movs r3,#0xff @0x63a02).
+ * Loop SET_ITEM_DATA (0xe7a3e via GOT 0x79798, lit 0x15d86 @0x63a40;
+ * 29 entradas de 4: {s16 start, s16 count}; r1 += 4 hasta 0x74):
+ * start = (s16)[r5]; start > id -> siguiente (bgt @0x63a1a);
+ * id < start + (s16)[r5+2] -> return indice (r3) @0x63a24 blt.
+ * Agotado -> return 0 (movs r3,#0 @0x63a32). QUIRK: 0 es
+ * indistinguible del set 0. */
+int inven_get_set_item_type_id(int item_id)
+{
+    int i;
+
+    if ((signed char)ITEM_DATA[item_id * 9 + 1] != 3)
+        return -1;                      /* movs r3,#0xff @0x63a02 */
+    for (i = 0; i < 29; i++) {          /* r1 += 4; cmp #0x74 @0x63a2e */
+        int start = (short)(SET_ITEM_DATA[i * 4] |
+                            (SET_ITEM_DATA[i * 4 + 1] << 8));
+        int count = (short)(SET_ITEM_DATA[i * 4 + 2] |
+                            (SET_ITEM_DATA[i * 4 + 3] << 8));
+
+        if (start > item_id)            /* cmp/bgt @0x63a18-1a */
+            continue;
+        if (item_id < start + count)    /* cmp/blt @0x63a22-4 */
+            return i;                   /* r3 = indice */
+    }
+    return 0;                           /* movs r3,#0 @0x63a32 */
+}
+
+/* ---- Clúster equip-group + equiplimitvalue (u281) --------------------- */
+
+/* checkEquipGroupTypeItem @ELF 0x5d0c0..0x5d108 (Thumb, verificado con
+ * capstone; contract_inventario §2.1, u172). equip_inven = 0x11e872
+ * (GOT 0x795c0), 8 records de 0x6a; mano derecha = +0x13e, izquierda =
+ * +0x1a8. rh = (s16)[+0x13e] (ldrsh @0x5d0ce); rh >= 0 y
+ * (s8)ITEM_DATA[9*rh] == type -> 1 (@0x5d0e4-8). Si no: lh =
+ * (s16)[+0x1a8] (ldrh @0x5d0d4 + lsls/asrs #16 @0x5d0ea-ee); lh < 0 ->
+ * 0; si no (s8)ITEM_DATA[9*lh] == type (rsbs/adcs @0x5d100-2). */
+int inven_check_equip_group_type_item(const unsigned char *equip_inven,
+                                      int type)
+{
+    int rh = (short)(equip_inven[0x13e] | (equip_inven[0x13f] << 8));
+    int lh;
+
+    if (rh >= 0 &&
+        (signed char)ITEM_DATA[rh * 9] == (signed char)type)
+        return 1;                       /* movs r1,#1 @0x5d0e4 */
+    lh = (short)(equip_inven[0x1a8] | (equip_inven[0x1a9] << 8));
+    if (lh < 0)                         /* cmp/blt @0x5d0f0-2 */
+        return 0;
+    return (signed char)ITEM_DATA[lh * 9] == (signed char)type;
+}
+
+/* checkRighthandEquipGroupTypeItem @ELF 0x5d114..0x5d13c (Thumb,
+ * verificado con capstone; §2.2). rh = (s16)[+0x13e] (ldrsh @0x5d11e);
+ * rh < 0 -> 0; si no (s8)ITEM_DATA[9*rh] == type (rsbs/adcs
+ * @0x5d134-6). */
+int inven_check_righthand_equip_group_type_item(
+    const unsigned char *equip_inven, int type)
+{
+    int rh = (short)(equip_inven[0x13e] | (equip_inven[0x13f] << 8));
+
+    if (rh < 0)                         /* cmp/blt @0x5d122-4 */
+        return 0;
+    return (signed char)ITEM_DATA[rh * 9] == (signed char)type;
+}
+
+/* checkLefthandEquipGroupTypeItem @ELF 0x5d144..0x5d16c (Thumb,
+ * verificado con capstone; §2.3). lh = (s16)[+0x1a8] (ldrsh @0x5d14e);
+ * misma lógica que §2.2. */
+int inven_check_lefthand_equip_group_type_item(
+    const unsigned char *equip_inven, int type)
+{
+    int lh = (short)(equip_inven[0x1a8] | (equip_inven[0x1a9] << 8));
+
+    if (lh < 0)                         /* cmp/blt @0x5d152-4 */
+        return 0;
+    return (signed char)ITEM_DATA[lh * 9] == (signed char)type;
+}
+
+/* getEquipGroupItemId @ELF 0x64cec..0x64d90 (Thumb, verificado con
+ * capstone; contract_inventario §2.4, u172, CON 2 CORRECCIONES
+ * binarias: (a) count == 0 -> return -1 (0xffff, beq @0x64d2e ->
+ * 0x64d88 ldr 0xffff), no 0 como dice el contrato; (b) en la pasada 2,
+ * group < 0 es comodín (cmp r7,#0 / blt @0x64d4e-50 salta la
+ * comparación de grupo). Pasada 1 (stride 9 hasta ITEM_DATA+0x1e84):
+ * cuenta (u32) los items con checkEquipItem(item[0]) != 0 (ldrsb +
+ * bl 0x63b3c @0x64d04-6), (s8)item[1] == group y (s8)item[2] == sub.
+ * pick = getRandom(count) + 1 (bl 0x6baf4 @0x64d36). Pasada 2 (índice
+ * u16 r5, while r5 != 0x364): mismo match (con grupo comodín si
+ * group < 0); el pick-ésimo match devuelve su índice (s16). Agotado ->
+ * 0xffff (-1). */
+int inven_get_equip_group_item_id(int group, int sub)
+{
+    int count = 0, pick, i;
+
+    for (i = 0; i < 868; i++) {         /* r5 stride 9 hasta +0x1e84 */
+        const unsigned char *rec = ITEM_DATA + i * 9;
+
+        if (item_check_equip((unsigned char)(signed char)rec[0]) == 0)
+            continue;                   /* beq @0x64d0c */
+        if ((signed char)rec[1] != (signed char)group)
+            continue;                   /* cmp/bne @0x64d12-4 */
+        if ((signed char)rec[2] != (signed char)sub)
+            continue;                   /* cmp/bne @0x64d1c-e */
+        count = (unsigned short)(count + 1);    /* lsls/lsrs #16 */
+    }
+    if (count == 0)
+        return -1;                      /* beq 0x64d88 -> 0xffff */
+    pick = rng_get(count) + 1;          /* bl 0x6baf4 + adds #1 */
+    count = 0;
+    for (i = 0; i != 0x364; i++) {      /* r5 u16, cmp 0xd9<<2 @0x64d84 */
+        const unsigned char *rec = ITEM_DATA + i * 9;
+
+        if (item_check_equip((unsigned char)(signed char)rec[0]) == 0)
+            continue;
+        if (group >= 0 &&
+            (signed char)rec[1] != (signed char)group)
+            continue;                   /* comodín group < 0 */
+        if ((signed char)rec[2] != (signed char)sub)
+            continue;
+        count = (unsigned short)(count + 1);
+        if ((short)count == pick)
+            return (short)i;            /* beq @0x64d72 -> return r5 */
+    }
+    return -1;                          /* 0xffff @0x64d88 */
+}
+
+/* equiplimitvalue @ELF 0x66afc..0x66b50 (Thumb, verificado con
+ * capstone; contract_inventario §3.5, u173). kind < 0 -> 0; kind <=
+ * 0x63 -> (s16)(u16)ITEM_OPTION_DATA[id*0x1a + 2] (ldrh [r3,#2]
+ * @0x66b14 + lsls/lsrs/asrs #0x10 @0x66b46-c); kind >= 100: req =
+ * (s8)ITEM_DATA[id*9] (ldrsb @0x66b24); base = (kind-1)*4/3 (idiv
+ * @0x66b2e); req == 9 -> base = (base + 0xa)/3 + 1 (idiv @0x66b40,
+ * el +0xa va ANTES del /3); si no base += 0xa. Return (s16)(u16)base. */
+int inven_equip_limit_value(int item_id, int kind)
+{
+    int r;
+
+    if (kind < 0)                       /* cmp/blt @0x66b00-2 */
+        return 0;
+    if (kind <= 0x63) {                 /* cmp/bgt @0x66b04-6 */
+        r = ITEM_OPTION_DATA[item_id * 0x1a + 2] |
+            (ITEM_OPTION_DATA[item_id * 0x1a + 3] << 8);
+        return (short)r;
+    }
+    {
+        int req = (signed char)ITEM_DATA[item_id * 9];
+        int base = 4 * (kind - 1) / 3;  /* lsls #2 + idiv 3 */
+
+        if (req == 9)                   /* cmp/beq @0x66b2a-c */
+            r = (base + 0xa) / 3 + 1;
+        else
+            r = base + 0xa;
+        return (short)(r & 0xffff);
+    }
+}
+
+/* checkQuickSlotItem @ELF 0x299a4..0x299e2 (Thumb, verificado con
+ * capstone en u282; contract_hud §17.0). Scan de 8 records de 0xa:
+ * item (t==0): ldrsh (s16)rec[2] vs id @0x299b8-be -> 1 @0x299da; skill
+ * ((s8)t==1): ldrsh (s16)rec[2] vs id @0x299c8-ce, y el return
+ * @0x299de es adds r0,r2,#0 con r2=(s8)rec[0]=1 -> TAMBIEN 1 (el
+ * contrato anterior decia "devuelve el id": incorrecto). Tipos 2/3
+ * ignorados; sin match -> 0 @0x299d6. */
+int inven_check_quickslot_item(int id, const unsigned char *quickslot)
+{
+    const unsigned char *rec = quickslot;
+    const unsigned char *end = quickslot + 0x50;
+
+    while (rec != end) {                    /* @0x299b0-0x299d4 */
+        int t = rec[0];
+
+        if (t == 0) {                       /* rama item @0x299b6-be */
+            int v = (short)(rec[2] | (rec[3] << 8));
+
+            if (v == id)
+                return 1;
+        } else if ((signed char)t == 1) {   /* rama skill @0x299c0-ce */
+            int v = (short)(rec[2] | (rec[3] << 8));
+
+            if (v == id)
+                return 1;                   /* (s8)rec[0] @0x299de */
+        }
+        rec += 0xa;
+    }
+    return 0;
+}
+
+/* ---- u284: stripItemInven 0x5f874 + stripItem 0x5f9b8 ----------------- */
+
+static void strip_log(InvenStripEnv *env, int code,
+                      void (*fn)(const void *), const void *unit)
+{
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = (unsigned char)code;
+    if (fn)
+        fn(unit);
+}
+
+static void strip_log2(InvenStripEnv *env, int code,
+                       void (*fn)(const void *, int), const void *unit,
+                       int v)
+{
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = (unsigned char)code;
+    if (fn)
+        fn(unit, v);
+}
+
+static int strip_common(void *unit, InvenStripEnv *env)
+{
+    int cs;
+    const unsigned char *hc;
+
+    /* tramo comun @0x5f950 (inven) / @0x5fa20 (item) */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 13;        /* getCharSetType */
+    cs = env->get_char_set_type ? env->get_char_set_type(unit) : -1;
+    if (cs < 0)
+        return cs;
+    hc = env->hero_charset + 8 * cs;
+    strip_log2(env, 9, env->change_head, unit,
+               (signed char)hc[2]);         /* ldrsb [r4,#2] @0x5f968 */
+    strip_log2(env, 10, env->change_body, unit,
+               (short)(hc[4] | (hc[5] << 8)));  /* ldrsh [r4,#4] */
+    strip_log2(env, 11, env->change_set_anim, unit,
+               (short)(hc[0] | (hc[1] << 8)));  /* ldrsh [r7,r4] */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 14;        /* getCurrentWeaponType */
+    env->current_weapon_type[0] = (unsigned char)
+        (env->get_current_weapon_type ? env->get_current_weapon_type(unit)
+                                      : 0);
+    strip_log(env, 12, env->reset_my_stat, unit);   /* bl 0x5d174 */
+    return cs;
+}
+
+int inven_strip_item_inven(void *unit, int slot, InvenStripEnv *env)
+{
+    int empty, off, cur, max;
+    unsigned char *rec, *dst;
+
+    empty = inven_find_empty(env->main_item_inven,
+                             (signed char)env->main_max_size[0]);
+    if (slot < 0)                       /* cmp/bge @0x5f898-9c */
+        return 1;
+    off = 0x6a * slot;
+    rec = env->equip_inven + off;
+    if ((short)(rec[0] | (rec[1] << 8)) < 0)    /* ldrsh/blt @0x5f8aa-b0 */
+        return 1;
+    cur = (signed char)env->main_cur_size[0];   /* @0x5f8bc */
+    max = (signed char)env->main_max_size[0];   /* @0x5f8c4 */
+    if (cur >= max)                     /* bge @0x5f8c6-c8 */
+        return 1;
+    dst = env->main_item_inven + 0x6a * empty;
+    item_set(dst, off, (signed char)rec[0x12]); /* QUIRK: id = 0x6a*slot
+                                                 * @0x5f8de */
+    memcpy(dst, rec, 0x6a);             /* blx memcpy @0x5f8e8 */
+    env->main_cur_size[0] = (unsigned char)(env->main_cur_size[0] + 1);
+    switch (slot) {                     /* case_uqi @0x5f8fa, tabla
+                                         * 0x5f8fe {07,23,20,03,23,0b} */
+    case 1:
+        strip_log(env, 1, env->free_my_helmet, unit);   /* 0x58f28 */
+        break;
+    case 3:
+        strip_log(env, 2, env->free_my_sword, unit);    /* 0x59030 */
+        break;
+    case 4:
+        strip_log(env, 3, env->free_my_shield, unit);   /* 0x59084 */
+        break;
+    case 6:
+        strip_log2(env, 4, env->change_armor, unit, 0); /* 0x59884 */
+        strip_log2(env, 5, env->change_righthand, unit, 0);
+        strip_log2(env, 6, env->change_lefthand, unit, 0);
+        strip_log2(env, 7, env->change_boots, unit, 0);
+        strip_log2(env, 8, env->change_etclayer, unit, 0);
+        break;
+    default:
+        break;                          /* slots 2/5 y >6: nada */
+    }
+    rec[0] = 0xff;                      /* strh -1 @0x5f94e */
+    rec[1] = 0xff;
+    if (strip_common(unit, env) < 0)
+        return 0;                       /* blt @0x5f956-8 */
+    return 1;
+}
+
+void inven_strip_item(void *unit, int slot, InvenStripEnv *env)
+{
+    int off;
+    unsigned char *rec;
+
+    if (slot < 0)                       /* cmp/blt @0x5f9bc-be */
+        return;
+    off = 0x6a * slot;
+    rec = env->equip_inven + off;
+    if ((short)(rec[0] | (rec[1] << 8)) < 0)    /* ldrsh/blt @0x5f9ca-ce */
+        return;
+    switch (slot) {                     /* case_uqi @0x5f9d6, tabla
+                                         * 0x5f9da {07,23,20,03,23,0b} */
+    case 1:
+        strip_log(env, 1, env->free_my_helmet, unit);   /* 0x58f28 */
+        break;
+    case 3:
+        strip_log(env, 2, env->free_my_sword, unit);    /* 0x59030 */
+        break;
+    case 4:
+        strip_log(env, 3, env->free_my_shield, unit);   /* 0x59084 */
+        break;
+    case 6:
+        strip_log2(env, 4, env->change_armor, unit, 0); /* 0x59884 */
+        strip_log2(env, 5, env->change_righthand, unit, 0);
+        strip_log2(env, 6, env->change_lefthand, unit, 0);
+        strip_log2(env, 7, env->change_boots, unit, 0);
+        strip_log2(env, 8, env->change_etclayer, unit, 0);
+        break;
+    default:
+        break;                          /* slots 2/5 y default: nada */
+    }
+    strip_common(unit, env);
 }

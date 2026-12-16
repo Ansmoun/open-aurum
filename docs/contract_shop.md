@@ -2192,3 +2192,166 @@ evidencia en port/src/shop.h.
   mid/mid_gate/miss) = 60/60 con espejo Python independiente
   (m_gemt + uib); suite completa VERDE; make all + make rayapp
   0 warnings.
+
+## 30. drawGemShop @ELF 0x3fc30..0x3fe44 (Ghidra 0x4fc30) + helper
+## drawGameUIGemItemBoxIphone @ELF 0x3fb10..0x3fc30 — u271 (A2 11/12)
+
+Completa el trazado RENDER-ONLY diferido en 29.1 (regla 4 [G]): ambas
+funciones ahora trazadas insn-a-insn. Sin calls de estado (salvo
+getBoxUIInfo/getButtonUIInfo/getSelectIndex lecturas del layout in-game).
+
+### 30.1 drawGemShop — dynsym `drawGemShop` @0x3fc31, 532 B
+
+- Firma: drawGemShop(char* key). Único caller: bl @0x432d6 con
+  r0 = "KEY_STR_16" (rodata 0x768cb) — título.
+- 0x3fc36 bl getBoxUIInfo (0x28cf4) -> B (r4): B[0]=w, B[4]=h, B[8]=x,
+  B[0xc]=y. 0x3fc3c bl getButtonUIInfo (0x28d64) -> P ([sp,0x10]):
+  P[0]=cell w, P[4]=cell h, P[0xc]=grid x0, P[0x10]=grid y0,
+  P[0x1c]=col-gap base, P[0x20]=row pitch. 0x3fc42 bl getSelectIndex
+  (0x28d80) -> sel ([sp,0x14]; reader de 0x10ea98, §29.2).
+- 0x3fc58 drawGameUIBox(B.x, B.y, B.w, B.h, 0, 9) — caja exterior.
+- 0x3fc72 drawGameUIBox(B.x+5, B.y+0x2d, B.w-0xa, B.h-0x49, 0, 0xa) —
+  interior.
+- 0x3fc78 GL_SetFontType(2); 0x3fc8c drawGameUIWidthBox(B.x+4, B.y+8,
+  0xb4, 0, [sp]=0x11); 0x3fc94 GRP_SetScale(3).
+- 0x3fcb0 GRP_DrawImageEX(atlas, B.x+0x12, B.y+0x11, 4, 0, 0) con
+  atlas = *(u32*)(*(GOT 0x792d4) + 0x114) (GOT 0x792d4 -> global bss
+  0x11c670 G; r3=G+0xfc, atlas=word@(G+0xfc+0x18) @0x3fca6).
+- 0x3fcb6 GRP_SetColor(0xadc6bd); 0x3fcc6 drawThickString(key (arg0),
+  B.x+0x69, B.y+0x12, 4).
+- Bucle i=0..5 (0x3fcca..0x3fd24): cellx = P[0xc] +
+  (i&1)*(P[0] + (P[0x1c]>>1)) (@0x3fcd0-e0); celly = P[0x10] +
+  (i>>1)*P[0x20] (@0x3fce2-f0); 0x3fcf8 bl
+  drawGameUIGemItemBoxIphone(cellx, celly, P[0], P[4], i, 0) — 6º arg
+  escrito a 0 en 0x3fcae antes del bucle (constante). Si i==sel
+  (cmp @0x3fcfe): 0x3fd1e drawGameUIActiveBox(cellx-2, celly-2,
+  P[0]+4, P[4]+4, 0, 0xc) — resaltado de selección.
+- 0x3fd26 drawCancelButton (0x60bdc).
+- 0x3fd34 flag = *(u8*)0x10e988 (GOT 0x79740; = bOnlyGemShop, §29.1).
+  tmpBuffer = *(GOT 0x7922c) = 0x10675c @0x3fd38. ptr contador =
+  *(GOT 0x79400) = 0x110ae8 (r4 @0x3fd3e); count = *(int*)0x110ae8
+  (ldr [r4] @0x3fd7c).
+- Camino flag==0 (@0x3fd46): cx = B.x + (B.w>>1); GRP_SetAlpha(0x96)
+  @0x3fd4e; GRP_SetColor(0x709f70) @0x3fd54; GRP_DrawBox(cx+0x50,
+  B.y+0xc, 0xc8, 0x1a, 1, 2) @0x3fd6c; sprintf(tmpBuffer, "%s: %d",
+  getLocalizedString("Gem") [rodata 0x7660b], count) @0x3fd82
+  (sprintf = veneer 0x1ad34 -> GOT 0x79ef4); GRP_SetColor(0xffbe31)
+  @0x3fd88; GL_DrawString(tmpBuffer, cx-0xa, B.y+0x11, 0) @0x3fd98;
+  GRP_DrawImage(icono, cx+0xaa, B.y+0xf, 2, 0) @0x3fdb2 con icono =
+  word@(*(GOT 0x792bc) + 0x80) (GOT 0x792bc -> bss 0x11c7b4 G2;
+  r3=G2+4, img=word@(G2+4+0x7c)).
+- Camino flag!=0 (@0x3fdb8): cx = B.x + (B.w>>1) recalculado
+  (0x3fdb8-c); GRP_SetAlpha(0x96); GRP_SetColor(0x709f70);
+  GRP_DrawBox(cx+0x50, B.y+0xc, 0xc8, 0x1a, 1, 2) @0x3fddc; sprintf
+  igual @0x3fdf2; GRP_SetColor(0xffbe31); GL_DrawString(tmpBuffer, cx,
+  B.y+0x11, 1) @0x3fe06 — SIN icono.
+- Retorno @0x3fe0a. Pool 0x3fe0e..0x3fe44 (no código).
+- Semántica: el flag bOnlyGemShop solo cambia la alineación del
+  contador "Gem: N" (izquierda cx-0xa align 0 + icono, vs centro cx
+  align 1 sin icono).
+
+### 30.2 _Z26drawGameUIGemItemBoxIphoneiiiii @0x3fb11 (dynsym, 288 B)
+
+- Firma C: (int x, int y, int w, int h, int idx, int arg5) — arg5 no
+  se lee en el cuerpo. Dibuja UNA celda del grid de gemas.
+- 0x3fb1e-20: idx > 5 -> return sin dibujar (guard 0..5).
+- 0x3fb2e drawGameUIBox(x, y, w, h, 0, 0xb).
+- 0x3fb34 GRP_SetColor(0xd3f39); 0x3fb4a GRP_FillBox(x+3, y+3, 0x12,
+  0x12, 0, 2) — hueco 18x18 del icono.
+- 0x3fb62 GRP_DrawImage(atlas, x+2, y+2, 0, 0) con atlas =
+  word@(*(GOT 0x792d4) + 0x114) — MISMO atlas global que el padre;
+  idx NO selecciona sprite (4º arg = 0, r7).
+- 0x3fb68 GRP_SetColor(0xffbe31); 0x3fb82 sprintf(tmpBuffer,
+  "%d Gems" [rodata 0x76603], T_GEMS[idx]); 0x3fb92 GL_DrawString
+  (tmpBuffer, x+0x28, y+0xc, 3). T_GEMS = *(GOT 0x79454) = .data
+  0xba994: int[6] = {10, 22, 35, 62, 125, 260}.
+- 0x3fb98 GRP_SetColor(0x27887c); 0x3fbb2 GRP_FillBox(x+3, y+h-0x13,
+  w-6, 0x10, 0, 2) — banda inferior de precio.
+- 0x3fbb8 GRP_SetColor(0xd3f39); 0x3fbca GL_DrawString("Price"
+  [rodata 0x75c1f], x+0xa, y+h-0xb, 3).
+- 0x3fbe8 sprintf(tmpBuffer, "$ %s" [rodata 0x7668d], T_PRICES +
+  idx*6); 0x3fbfa GL_DrawString(tmpBuffer, x+w-0x12, y+h-0xb, 5).
+  T_PRICES = *(GOT 0x798b4) = .data 0xba970: char[6][6] = {"0.99",
+  "1.99", "2.99", "4.99", "9.99", "19.99"} (stride 6, "12.99\0" etc.
+  descartado por el volcado byte-a-byte).
+
+### 30.3 Nota metodológica (corrige convención de literales)
+
+- `ldr rX,[pc,#imm]` (literal load): dirección = Align(insn+4,4)+imm.
+- `add rX,pc` (0x44xx, ADD registro con PC): PC = insn+4 SIN alinear.
+  Verificado empíricamente: "%s: %d" está en 0x75e46 =
+  0x3fd82+0x360c4 (0x3fd82 = insn 0x3fd7e +4, sin alinear); el
+  cálculo alineado daría 0x75e44 = "8" (basura). Los volcados que
+  usaron Align para `add rX,pc` deben re-checkearse caso por caso
+  (aquí los 7 targets del helper y 4 del padre validados con strings
+ /tablas coherentes).
+- GOT slots usados (base r6 = 0x79eb4 vía add r6,pc @0x3fc9a): 
+  0xfffff420->0x792d4 (G 0x11c670 bss), 0xfffff88c->0x79740
+  (->0x10e988), 0xfffff378->0x7922c (->0x10675c tmpBuffer),
+  0xfffff54c->0x79400 (->0x110ae8), 0xfffff408->0x792bc
+  (->0x11c7b4 G2); literales directos 0x79454 (->0xba994 T_GEMS) y
+  0x798b4 (->0xba970 T_PRICES) leídos del pool del helper.
+
+### 30.4 Estado
+
+- Ambas funciones quedan ENTENDIDO 1:1 insn-a-insn. RENDER-ONLY: no
+  port en esta sesión (regla 4 [G]); el port (GRP_DrawImage/Box,
+  drawGameUIBox, sprintf, GL_DrawString ya existen en raster/grp del
+  port) se hará con el wiring del menú in-game. Sin golden nuevo: no
+  hay lógica de estado que testear (solo lectura de layout).
+
+## 31. drawCrystalEqupInvenQuestionPopup @ELF 0x28078..0x2818a
+## (Ghidra 0x38078) — u272 (A2 12/12)
+
+Completa la diferida regla 4 [G] de 28.1: trazado insn-a-insn completo.
+RENDER-ONLY (draw/touch/key triple del popup; touch 0x2ad0c y key
+0x2ae4c ya trazadas en §28).
+
+- dynsym `drawCrystalEqupInvenQuestionPopup` @0x28079, 296 B, sin args.
+- Único caller: handleItemInvenPopup @0x3e4ac (900 B), bl @0x3e51e —
+  caso del switch de popups: draw 0x28078 / touch 0x2ad0c / key
+  0x2ae4c (patrón idéntico al caso drawQuickSlotPopup @0x3e502 y
+  drawDeleteMultiItemPopup @0x3e510).
+- 0x2807c bl getPopupInfo (0x2785c) -> Q ([sp,0x18]); 0x28082 bl
+  getPopupArea (0x277bc) -> A (r4): A[0]=x?, A[4]=y?, A[8], A[0xc],
+  A[0x10], A[0x14], A[0x18]?, A[0x1c]?, A[0x20]=btn1 x, A[0x24]=btn1 y,
+  A[0x28]=btn2 x, A[0x2c]=btn2 y, A[0x30]=w común, A[0x34]=h común
+  (campos leídos literalmente, sin nombres en binario).
+- 0x2808a r3 = Q+0x88 (str @[sp,0x14]); si Q[0x88] == 0 -> return
+  sin dibujar (cmp/beq @0x2808e-90). Q[0x88] = char* pregunta.
+- 0x280a6 drawGameUIBox(A[8], A[0xc], A[0x10], A[0x14], 0, 1) —
+  caja del popup.
+- 0x280be GRP_DrawImage(word@(*(GOT 0x792bc) + 0x44), A[8]+A[0x10],
+  A[0xc]+A[0x10]-0x19, 0, 1) — icono decorativo; GOT 0x792bc ->
+  bss 0x11c7b4 (mismo G2 que el icono de gemas §30.1, aquí +0x44).
+- 0x280cc h = getStrHalfHeight(Q[0x88] ([sp,0x14]), A[0x10]-0x14)
+  (bl 0x62622; ancho máx = A[0x10]-0x14) -> h en r0.
+- 0x280f2 drawSimpleText(Q[0x88] ([sp,0x14]), A[4] - (A[0x14]>>3) - h,
+  A[0xc]+8, 3, [sp,4]=1, [sp,8]=word@(Q+0x84)) — el 6º arg se lee de
+  (Q+8)->[0x7c] @0x280e6-e8, i.e. word@(Q+0x84), campo del popup
+  junto al puntero de pregunta (Q+0x88). Texto de pregunta sobre la
+  caja.
+- 0x28100 drawGameUIWidthBox(A[0x20], A[0x24], A[0x30], 0, [sp]=0x10)
+  y 0x2810e drawGameUIWidthBox(A[0x28], A[0x2c], A[0x30], 0, 0x10) —
+  los DOS botones (Sí/No).
+- 0x28114 GRP_SetColor(0xcccccc); 0x2812e GL_DrawString("KEY_STR_8"
+  [rodata 0x75c0b], A[0x20]+(A[0x30]>>1), A[0x24]+(A[0x34]>>1), 4);
+  0x28148 GL_DrawString("KEY_STR_9" [rodata 0x75c15],
+  A[0x28]+(A[0x30]>>1), A[0x2c]+(A[0x34]>>1), 4) — textos de botón.
+- Cursor de selección (0x2814c..0x28182): flag = (s8)*(u8*)0x10ede0
+  (GOT 0x79238: ldr r3,[r3] @0x28154 -> 0x10ede0, ldrb+sxtb
+  @0x28158-c). img = word@(*(GOT 0x792bc) + 0x18) (r5 = word@0x792bc
+  = G2 0x11c7b4 cargado en 0x280ae; ldr r0,[r5,#0x18] @0x28156).
+  - flag == 0 (botón 1): 0x28162-70: r1 = A[0x20]+A[0x30]-0x14,
+    r2 = A[0x24]+A[0x34]-0xa, [sp] = flag = 0; r3 = 0 (queda del
+    sxtb, flag==0).
+  - flag != 0 (botón 2, @0x28172): r1 = A[0x28]+A[0x30]-0x14,
+    r2 = A[0x2c]+A[0x34]-0xa, r3 = 0 (0x28180), [sp] = 0 (0x2817a).
+  - 0x28182 GRP_DrawImage(img, r1, r2, 0, 0) en ambos caminos
+    (3er y 4º arg = 0 verificado insn a insn).
+- Retorno @0x28186. Pool 0x2818a..0x2819e.
+- Nota: flag en 0x10ede0 = índice de botón seleccionado del popup
+  (escrito por crystalEqupInvenQuestionPopupTouch/Key §28).
+
+Estado: ENTENDIDO 1:1; RENDER-ONLY, sin port esta sesión (regla 4 [G]);
+touch/key ya en §28. Sin golden nuevo (sin lógica de estado).

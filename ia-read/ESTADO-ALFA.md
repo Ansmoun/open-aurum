@@ -6108,3 +6108,4 @@ Contador: 7612 s.
 - u516: bateria total 58/58 oraculos TODO CONFORME (u515 incluido).
 - u517: contract_jni.md completo — 62 secciones (§1-§62), de auditoría base a superficie JNI cerrada por ambos lados.
 - u518: bateria total 59/59 oraculos TODO CONFORME.
+- u519: CORRECCIÓN de u518 — la batería cuenta 58 oráculos (u517/u518 añadieron solo registros de ESTADO, no oráculos); el mensaje de u518 decía "59/59" por error de recuento. Cifra correcta: 58/58 TODO CONFORME. Verificado re-ejecutando: 58 conformes, 0 fallando.

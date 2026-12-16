@@ -52,3 +52,63 @@ void raydlg_draw_game_ui_dialogue_box(RayDlgBoxEnv *e, int x, int y,
         e->inner_n = 0;
     }
 }
+
+/* ---- u-BM5.69: loadCutSceneImage @0x470c0 ----------------------------- */
+
+static const char *const cs_paths_a[6] = {
+    "res/img/effect/effect_244.png",    /* @0x76d5f */
+    "res/img/effect/effect_278.png",    /* @0x76d7d */
+    "res/img/effect/effect_279.png",    /* @0x76d9b */
+    "res/img/effect/effect_33.png",     /* @0x76db9 */
+    "res/img/effect/effect_208.png",    /* @0x76dd6 */
+    "res/img/effect/effect_209.png"     /* @0x76df4 */
+};
+
+static const char *const cs_paths_b[5] = {
+    "res/img/effect/effect_191.png",    /* @0x76e12 */
+    "res/img/effect/effect_290.png",    /* @0x76e30 */
+    "res/img/effect/effect_291.png",    /* @0x76e4e */
+    "res/img/effect/effect_292.png",    /* @0x76e6c */
+    "res/img/effect/effect_294.png"     /* @0x76e8a */
+};
+
+static void csl_log(RayDlgCutsceneEnv *env, char c)
+{
+    if (env->log_n < (int)sizeof(env->log))
+        env->log[env->log_n++] = (unsigned char)c;
+}
+
+void raydlg_load_cutscene_image(RayDlgCutsceneEnv *env)
+{
+    int mode = (short)*env->mode;       /* ldrsh @0x470cc */
+    unsigned int *imgs = env->imgs;
+    int i;
+
+    if (mode != 0 && mode != 1)         /* @0x470ce-d4 */
+        return;
+    if (mode == 0) {
+        for (i = 0; i < 6; i++) {       /* slots +0x00..+0x14 */
+            if (imgs[i] != 0)           /* cmp @0x470de etc. */
+                continue;
+            if (env->create_image) {
+                env->create_image(&imgs[i], cs_paths_a[i]);
+                csl_log(env, (char)('0' + i));
+            }
+        }
+    } else {
+        for (i = 0; i < 4; i++) {       /* slots +0x00..+0x0c */
+            if (imgs[i] != 0)
+                continue;
+            if (env->create_image) {
+                env->create_image(&imgs[i], cs_paths_b[i]);
+                csl_log(env, (char)('0' + i));
+            }
+        }
+        if (imgs[4] != 0)               /* chequeo +0x10 @0x4718a */
+            return;
+        if (env->create_image) {
+            env->create_image(&imgs[3], cs_paths_b[4]); /* quirk +0xc */
+            csl_log(env, '4');
+        }
+    }
+}

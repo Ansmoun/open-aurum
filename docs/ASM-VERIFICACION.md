@@ -490,7 +490,7 @@ Leyenda de verificación:
 | 0x29910 | 0x39910 | `getQuestList` | quest.h, questbook.c, questbook.h | 1:1+golden | questbook_golden.c, questbook_test.py |
 | 0x22e24 | 0x32e24 | `getTouchEvent` | ingamemenu.c, ingamemenu.h, popup.h … | 1:1+golden | popup_test.py, ptouch_test.py, shop_bmtouch_test.py, shop_deltouch_test.py, shop_enctouch_test.py, shop_fctouch_test.py, shop_fetouch_test.py, shop_mtouch_test.py, shop_smtouch_test.py, shop_stouch_test.py |
 | 0x2b050 | 0x3b050 | `leftRightQuestionPopupKey` | question.c, question.h | 1:1+golden | question_test.py |
-| 0x470c0 | 0x570c0 | `loadCutSceneImage` | cutscene.c, cutscene.h, rayapp.c | 1:1 | - |
+| 0x470c0 | 0x570c0 | `loadCutSceneImage` | raydlg.c, raydlg.h (pendiente rayapp.c/cutscene.c, COORD) | 1:1+golden | raydlgcsi_golden.c, raydlgcsi_test.py |
 | 0x24584 | 0x34584 | `loadEvent` | event.c, event.h, main.c … | 1:1+golden | event_test.py, mapsweep_golden.c, mapsweep_test.py |
 | 0x4a6b8 | 0x5a6b8 | `nextDialogSetting` | cutscene.h, dialog.c, dialog.h … | 1:1+golden | dlgkey_golden.c, sceneinput_golden.c, updategameplaying_jt_test.py |
 | 0x22f88 | 0x32f88 | `pressTouchKeyEvent` | popup.h | 1:1+golden | ingamemenu_golden.c, ingamemenu_test.py, popup_test.py, popupdraw_test.py, ptouch_test.py |

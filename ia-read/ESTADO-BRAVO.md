@@ -2496,3 +2496,27 @@ lecturas PT_LOAD):
   limpio. El inner 0x6131c va como doble que graba los 8 args.
 - Suite completa 184/184 (183 + raydlgbox), make 0 warnings. Matriz:
   fila 0x618ac -> raydlg.c/h (pendiente rayapp.c, COORD) 1:1+golden.
+
+## u-BM5.69 (reloj ~153min) — PORT + golden loadCutSceneImage @0x470c0 (B3 2/3)
+- Segunda fila B3 por la via alternativa (raydlg.c/h, sin tocar
+  rayapp.c). Trazado completo 0x470c0..0x4719c: mode = (s16)*(GOT
+  0x794fc) via ldrsh @0x470cc; 0 -> rama A, 1 -> rama B, otro ->
+  return. imgs = *(GOT 0x79994) = 0x110008 (6 handles u32).
+  - Rama A: i 0..5, si imgs[i] == 0 -> createImage 0x60280(&imgs[i],
+    path_A[i]); paths @0x76d5f/7d/9b/b9/d6/f4 = effect_244/278/279/33/
+    208/209.png.
+  - Rama B: i 0..3 con effect_191/290/291/292.png; 5o call QUIRK del
+    original (fiel, no corregir): chequea imgs[4] (+0x10) @0x4718a-8e
+    pero r0 = r4+0xc (adds #0xc @0x47194) -> createImage(&imgs[3],
+    effect_294.png @0x76e8a).
+- PORT: raydlg_load_cutscene_image(RayDlgCutsceneEnv*) con hook
+  create_image (firma establecida effectimg.h/particle.h), NULL =
+  no-op; log '0'..'5'/'0'..'4' solo en llamadas reales (patron zone).
+- Golden: raydlgcsi_golden.c + raydlgcsi_test.py (22 checks): ramas
+  A/B llenas/vacias/mezclas, quirk (imgs[4]==0 con imgs[3] libre y
+  bloqueado), modos invalidos (2, 0xffff, 0x8000 -> s16 -32768,
+  0x7fff), hooks NULL, determinismo, ASAN+UBSan limpio. Compila con
+  raydlg.c + grp.c + raster.c (dependencia del box de u-BM5.68).
+- Suite completa 185/185 (184 + raydlgcsi), make 0 warnings. Matriz:
+  fila 0x470c0 -> raydlg.c/h (pendiente rayapp.c/cutscene.c, COORD)
+  1:1+golden. B3: quedan drawDialog 0x4ac54 (330 insns, GRP/veneers).

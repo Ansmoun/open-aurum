@@ -5996,3 +5996,9 @@ Contador: 7612 s.
   el rango u444-u468 (u451 no tiene oráculo propio), más u471/u472
   posteriores = 22 oráculos de la jornada. §44 enmendado antes del
   push (lección aplicada).
+
+## u475 — verificación del conteo de §44
+
+- Lista explícita tools/jni_u444..u472: 22 archivos (u451/u456 sin
+  oráculo propio por diseño). El dato de §44 corregido en u474 es
+  CORRECTO. El 23 del glob anterior incluía jni_u443 (jornada previa).

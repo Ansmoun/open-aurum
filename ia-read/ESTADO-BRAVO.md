@@ -1556,3 +1556,31 @@ lecturas PT_LOAD):
   Anotado; no es bug nuevo de unitpool.
 - Golden unitpool_test.py: 4016 checks, 0 fallos. make all 0 warnings.
   Suite completa en fondo (/tmp/suite_u39.log) al cierre.
+
+## u-BM5.40 (reloj ~172min) — spawnMonster 0x4926c y deleteUnit 0x4911c verificados 1:1 vs port unitpool
+- spawnMonster 0x4926c (dis2): monster_count = #{u[0xd9]!=0} sobre la
+  lista INICIAL de grupo 1 (loop 0x49292-0x492ae, cota (s8)counts[1] via
+  GOT 0x794c4 lit 0x3024c+pc @0x49274→0x49278, elist = ptrs(0x79318)+0xa0
+  @0x49282-8c); el claim del port ("cap contra conteo INICIAL, no
+  re-cuenta") es EXACTO: r3 se guarda en [sp,#0x14] @0x492b6 y el cap
+  (s8)*(GOT 0x799C8) <= monster_count se compara con ese valor en CADA
+  iteración @0x492c2-d2 sin recalcular. Slot cap 0x799C8
+  @0x492c2-c8 (lit 0x306fe+pc @0x492c6→0x492ca). addNewUnit(id,1)
+  @0x492d8; c_pto(u+0x92/u+0x94) bl 0x60d10 @0x492e6/0x492f4; dropUnit
+  via slot 0x79420 @0x49300-0x4930e (lit 0x3011c+pc @0x49300→0x49304,
+  r3=u[0] ldrsb, [sp]=1); setUnitStatus(u,0xa) bl 0x58df0 @0x49318;
+  u[0xd9]=1 strb @0x4931e. Port unitpool_spawn_monster: todo ✓.
+- deleteUnit 0x4911c (dis2): counts base via GOT 0x794c4 (lit
+  0x3039c+pc @0x49124→0x49128), count=(s8)counts[grupo] @0x4912c-34;
+  búsqueda por u[0]==idx sobre ptrTable[grupo] (GOT 0x79318 lit
+  0x301d4+pc @0x49140→0x49144; ldrsb u[0] @0x4914c; índice found
+  guardado [sp,#0x10] ANTES del incremento @0x4913e, y found+1 en
+  [sp,#8] @0x491ce); removeUnitPosition ×2 (bl 0x60d10 @0x49158/0x49174,
+  bl 0x23598 @0x4918a con board via slot 0x79420 lit 0x3029a+pc
+  @0x49182→0x49186); returnUnitToPool bl 0x46d64 @0x49190; compactación
+  elist[k]=elist[k+1] desde found (r0=(0x28*grupo+found+1)*4
+  @0x4919e-a0; loop 0x491a4-0x491bc: str [r1-4] con r3 += 4; cota
+  r7<count); counts[grupo]-- @0x491c0-c2. Port unitpool_delete_unit:
+  forma idéntica (for i=found; i<count-1; list[i]=list[i+1]) ✓.
+- Golden unitpool_test.py 4016/4016; suite completa 175/175
+  (/tmp/suite_u39.log, releída este turno); make all 0 warnings.

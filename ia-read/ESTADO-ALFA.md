@@ -6101,3 +6101,4 @@ Contador: 7612 s.
 - u509: bateria total 56/56 oraculos TODO CONFORME (u508 incluido).
 - u510: métrica final — 1424 checks en 56 oráculos (56/56 TODO CONFORME).
 - u511: verificación pre-cierre — workspace limpio, 56/56 TODO CONFORME.
+- u512: 10 helpers mal clasificados por u494 están DEFINIDOS en el .so con direcciones resueltas; getLocalizedString 0x1CC75 = el wrapper de u483. 12 checks TODO CONFORME (contract_jni §61).

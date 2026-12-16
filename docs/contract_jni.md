@@ -1873,3 +1873,12 @@ Entradas .rel.plt (R_ARM_JUMP_SLOT) de los 9 imports de red, para futuros xrefs 
 
 - El censo de 42 pares que resuelven 0x791EC (u489) incluye el par del wrapper getFileSize (ldr @0x1C312, add @0x1C318, u485) y el primer sitio (0x1b08c, 0x1b092).
 - Patrón de doble indirección idéntico en ambos: `ldr r5,[r5]` @0x1b094 y @0x1c31a (0x682D).
+
+## 61. Helpers "externos" definidos en este .so (u512)
+
+Las 10 funciones que u494 clasificó mal como imports están DEFINIDAS aquí (shndx=7, .text):
+
+- **getLocalizedString 0x1CC75** (Thumb → 0x1CC74): exactamente el "wrapper getLocalizedStr" de u483 — era el símbolo exportado, no un wrapper anónimo.
+- JNI_GetResourceData 0x1BF05, JNI_CreateANSITextImage 0x1BA5D, setLocaleType 0x1CDB9.
+- decodeDataWithKey 0x6E879, encodeDataWithKey 0x6E7BD (cifrado de datos, en este binario).
+- NET_TCPConnect1 0x6B29D, GRP_DrawSubImage 0x69619, GL_DrawTexture 0x6D179, GL_CreateDataMultiTextTexture 0x6CC31.

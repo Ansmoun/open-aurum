@@ -637,7 +637,7 @@ Leyenda de verificación:
 | 0x23098 | 0x33098 | `GameMainInit` | boot.h | 1:1 (re-trazado u314, c05 §38) | - |
 | 0x54f6a | 0x64f6a | `caseD_4` | move.c | 1:1 | - |
 | 0x4ea18 | 0x5ea18 | `checkAndDo` | rayapp.c | 1:1 | - |
-| 0x53bb4 | 0x63bb4 | `checkDefenseMode` | combat.c | 1:1 | - |
+| 0x53bb4 | 0x63bb4 | `checkDefenseMode` | combat.c | 1:1 (re-trazado u333: bx lr, NO-OP puro) | - |
 | 0x39d50 | 0x49d50 | `drawGage` | hud.h | 1:1+golden | hudgage_golden.c, hudgage_test.py |
 | 0x47de0 | 0x57de0 | `drawHPMPGage` | hud.h, main.c, rayapp.c | 1:1+golden | hud_test.py |
 | 0x61c98 | 0x71c98 | `drawProcessingAni` | popupdraw.c, popupdraw.h | 1:1 (re-trazado u329, c05 §53) | popupdraw_test.py |
@@ -683,10 +683,10 @@ Leyenda de verificación:
 |---|---|---|---|---|---|
 | 0x6c168 | 0x7c168 | `BGM_GetSoundNumber` | audio.c, audio.h, rayapp.c | 1:1+golden | soundq_golden.c, soundq_test.py |
 | 0x6c134 | 0x7c134 | `BGM_LoadResource` | audio.h | 1:1+golden | soundq_test.py |
-| 0x6c106 | 0x7c106 | `BGM_PauseMusic` | audio.h | 1:1 | - |
-| 0x6c0fe | 0x7c0fe | `BGM_PlayMusic` | audio.h | 1:1 | - |
+| 0x6c106 | 0x7c106 | `BGM_PauseMusic` | audio.h | 1:1 (re-trazado u333: bx lr, NO-OP puro) | - |
+| 0x6c0fe | 0x7c0fe | `BGM_PlayMusic` | audio.h | 1:1 (re-trazado u333: tail bl JNI_StartBGMSound 0x1c470) | - |
 | 0x6c114 | 0x7c114 | `BGM_SetSoundNumber` | audio.h | 1:1+golden | soundq_golden.c, soundq_test.py |
-| 0x6c124 | 0x7c124 | `BGM_StopMusic` | audio.c, audio.h, boot.c … | 1:1 | - |
+| 0x6c124 | 0x7c124 | `BGM_StopMusic` | audio.c, audio.h, boot.c … | 1:1 (re-trazado u333: BGM_SetSoundNumber(-1) 0x6c114 + JNI_StopBGMSound 0x1c554) | - |
 | 0x58a20 | 0x68a20 | `play` | audio.h, boot.c, boot.h … | 1:1+golden | attack_test.py, bootconfirm_test.py, bootinit_test.py, bootload_test.py, bootlogo_test.py, dlgkey_test.py, dropget_golden.c, eventtime_golden.c, eventtime_test.py, freeimgs_golden.c, gpi_golden.c, gpi_test.py, hud_test.py, ingamemenu_golden.c, ingamemenu_test.py, inven_stash_test.py, inven_usi_test.py, keyevt_golden.c, levelup_golden.c, loadimgs_golden.c, loadimgs_test.py, objdraw_test.py, popup_golden.c, popup_test.py, quest_golden.c, questbookui_golden.c, questbookui_test.py, questionpopup_golden.c, questionpopup_test.py, reward_golden.c, save_golden.c, save_list_test.py, save_readdata_test.py, save_test.py, sceneinput_golden.c, sceneinput_test.py, selecthero_golden.c, selecthero_test.py, shop_a2_test.py, shop_bmkey_test.py, shop_bmtouch_test.py, shop_delkey_test.py, shop_deltouch_test.py, shop_enckey_test.py, shop_enctouch_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_hforge_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_skey_test.py, shop_smkey_test.py, shop_smtouch_test.py, shop_stouch_test.py, shop_test.py, shop_touch_test.py, soundq_golden.c, soundq_test.py, touchevent_golden.c, u118_list_golden.c, u124_readdata_golden.c, ui_test.py, unitstatus_golden.c, unitstatus_test.py, zone_golden.c, zone_test.py |
 | 0x58b64 | 0x68b64 | `play2` | audio.h, rayapp.c | 1:1+golden | soundq_golden.c, soundq_test.py |
 | 0x58ad0 | 0x68ad0 | `runSound` | audio.h | 1:1+golden | soundq_golden.c, soundq_test.py |
@@ -713,7 +713,7 @@ Leyenda de verificación:
 |---|---|---|---|---|---|
 | 0x4a68c | 0x5a68c | `clearAllDialogEmoticon` | dialog.c, dialog.h, rayapp.c | 1:1 (corregido u327: loop entry_idx 0x110870..(s8)count 0x110868, antes solo la entry actual; c05 §51) | dlgkey_golden.c, dlgkey_test.py |
 | 0x24e74 | 0x34e74 | `questEmoticonCheck` | event.c, quest.c, quest.h … | 1:1+golden | inven_cqin_test.py, questemoti_golden.c, questemoti_test.py |
-| 0x5aeac | 0x6aeac | `setEmoticionType` | questemoti.c, questemoti.h | 1:1 | - |
+| 0x5aeac | 0x6aeac | `setEmoticionType` | questemoti.c, questemoti.h | 1:1 (re-trazado u333: *(u8*)(r0+0xc8)=r1) | - |
 
 ### MASCOTAS (PET)
 
@@ -758,11 +758,11 @@ Leyenda de verificación:
 | 0x6cda0 | 0x7cda0 | `GL_SetAlpha` | boot.c, grp.c, grp.h … | 1:1+golden | combo_test.py |
 | 0x6ce00 | 0x7ce00 | `GL_SetColor` | rayapp.c | 1:1 | - |
 | 0x6c278 | 0x7c278 | `GL_SetFontType` | mainmenu.h, selecthero.h, shop.c … | 1:1+golden | shop_dinchant_test.py, shop_dsketting_test.py |
-| 0x6ce88 | 0x7ce88 | `GL_SetScale` | grp.c, paperdoll.c | 1:1 | - |
+| 0x6ce88 | 0x7ce88 | `GL_SetScale` | grp.c, paperdoll.c | 1:1 (re-trazado u333: *(*(GOT 0x79d78)=0xcb7dc)=r0) | - |
 | 0x69468 | 0x79468 | `GRP_DrawBox` | grp.c, grp.h, npcname.h | 1:1+golden | grpbox_golden.c, grpbox_test.py, loadstatus_test.py |
 | 0x6964a | 0x7964a | `GRP_DrawImage` | kill.h, mainmenu.c, mainmenu.h … | 1:1+golden | popupdraw_test.py, shop_bmdraw_test.py, shop_ccpop_test.py, shop_deldraw_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_seldraw_test.py |
 | 0x69736 | 0x79736 | `GRP_DrawImageEX` | grp.h, objdraw.c, shop.h | 1:1+golden | shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py |
-| 0x69368 | 0x79368 | `GRP_DrawLine` | zone.h | 1:1 | - |
+| 0x69368 | 0x79368 | `GRP_DrawLine` | zone.h | 1:1 (re-trazado u333: tail bl GL_DrawLine 0x6cee8) | - |
 | 0x69618 | 0x79618 | `GRP_DrawSubImage` | boot.c, grp.h, hud.c … | 1:1+golden | combo_test.py, hud_test.py, shop_alchemy_test.py, shop_bmdraw_test.py, shop_ccpop_test.py, shop_cipop_test.py, shop_deldraw_test.py, shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_fedraw_test.py, shop_seldraw_test.py |
 | 0x69668 | 0x79668 | `GRP_DrawSubImageEX` | minimap.c, objdraw.c, shop.c … | 1:1+golden | shop_bmdraw_test.py, shop_deldraw_test.py, shop_seldraw_test.py |
 | 0x694ea | 0x794ea | `GRP_FillBorderBox` | hud.h | 1:1+golden | grpbox_test.py |
@@ -774,7 +774,7 @@ Leyenda de verificación:
 | 0x6ccaa | 0x7ccaa | `GRP_SetAlign` | boot.c, grp.c, grp.h … | 1:1+golden | grpbox_test.py |
 | 0x69230 | 0x79230 | `GRP_SetAlpha` | grp.c, objdraw.c, rayapp.c … | 1:1+golden | grpbox_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py |
 | 0x69228 | 0x79228 | `GRP_SetColor` | boot.c, grp.h, map.c … | 1:1+golden | shop_alchemy_test.py, shop_bmdraw_test.py, shop_deldraw_test.py, shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_seldraw_test.py |
-| 0x692a0 | 0x792a0 | `GRP_SetFlipType` | paperdoll.c | 1:1 | - |
+| 0x692a0 | 0x792a0 | `GRP_SetFlipType` | paperdoll.c | 1:1 (re-trazado u333: tail bl GL_SetFlipType 0x6cec8) | - |
 | 0x69240 | 0x79240 | `GRP_SetScale` | boot.c, grp.c, grp.h … | 1:1+golden | combo_test.py, loadstatus_test.py, scaled_test.py, shop_bmdraw_test.py, shop_deldraw_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_okdraw_test.py, shop_seldraw_test.py |
 | 0x6927c | 0x7927c | `GRP_SetScaleType` | boot.c, kill.h | 1:1+golden | combo_test.py, ingamemenu_test.py, save_packet_test.py, save_readdata_test.py |
 | 0x6928c | 0x7928c | `GRP_getScaleType` | boot.c | 1:1+golden | combo_test.py |
@@ -791,11 +791,11 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
-| 0x6c20c | 0x7c20c | `FILE_GetResourceData` | cutscene.h | 1:1 | - |
+| 0x6c20c | 0x7c20c | `FILE_GetResourceData` | cutscene.h | 1:1 (re-trazado u333: tail bl JNI_GetResourceData 0x1bf04) | - |
 | 0x6c214 | 0x7c214 | `FILE_SaveNSData` | settings.h | 1:1+golden | save_joypad_test.py, save_recovery_test.py, save_test.py |
-| 0x6bff2 | 0x7bff2 | `MC_grpGetImageProperty` | objdraw.h | 1:1 | - |
+| 0x6bff2 | 0x7bff2 | `MC_grpGetImageProperty` | objdraw.h | 1:1 (re-trazado u333: r1==0 -> GL_GetImageWidth 0x6cc9a; ==1 -> GL_GetImageHeight 0x6cc9e; otro -> 0) | - |
 | 0x6bfc4 | 0x7bfc4 | `MC_knlFree` | dialog.c | 1:1+golden | inven_gov_test.py, inven_ilist_test.py, save_test.py |
-| 0x6bf3c | 0x7bf3c | `PNG_Write_CRC` | atlas.c | 1:1 | - |
+| 0x6bf3c | 0x7bf3c | `PNG_Write_CRC` | atlas.c | 1:1 (re-trazado u333: PNG_ReadInt 0x6bea8 + PNG_Calculate_CRC 0x6bf0c + PNG_WriteInt 0x6be94, CRC tras len) | - |
 | 0x6bd8c | 0x7bd8c | `UTIL_IntToByte` | save.c | 1:1+golden | save_packet_test.py, save_recovery_test.py |
 | 0x6bdaa | 0x7bdaa | `UTIL_ShortToByte` | save.c | 1:1+golden | save_packet_test.py |
 

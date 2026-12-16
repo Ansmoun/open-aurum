@@ -1826,3 +1826,46 @@ slots GOT -> gameStatus/shotReleased/nextFieldMove; cmp #1; strb 8) —
 20 checks VERDE. make all 0 warnings. Fila 0x4f75c/0x47274
 actualizadas. Tiempo real: ~13 min (medido por contador, cierre en min
 179).
+
+## §56 u332/u333 — [C07] §setItem + bloque de 11 wrappers cortos: re-trazado insn a insn
+
+### u332 — [C07] contract_shop §33 (ya en su commit 3c0179e)
+
+setItem @0x64231 (148 B) + setItemLevel @0x63bb1 trazados; rama weapon
+ESCRIBE via setItemLevel (bl @0x6425a). Detalle en contract_shop.md §33.
+
+### u333 — bloque wrappers cortos (11 filas plain "1:1" del bloque audio/
+GL/GRP/util): re-trazado insn a insn (capstone), SIN cambios de codigo
+(el port ya es 1:1 en todos; verificacion de que la clasificacion era
+correcta, ahora con evidencia de cuerpo citada):
+
+- **BGM_PauseMusic @0x6c107** (2 B): `bx lr` — NO-OP puro (stub del
+  original; pausa no existia). Fila 0x6c106.
+- **checkDefenseMode @0x53bb5** (2 B): `bx lr` — NO-OP puro. Fila
+  0x53bb4.
+- **BGM_PlayMusic @0x6c0ff** (8 B): `push {r3,lr}; bl 0x1c470
+  JNI_StartBGMSound; pop` — passthrough puro. Fila 0x6c0fe.
+- **BGM_StopMusic @0x6c125** (16 B): movs r0,#1; rsbs r0,r0,#0 (-1);
+  bl 0x6c114 BGM_SetSoundNumber(-1) @0x6c12a; bl 0x1c554
+  JNI_StopBGMSound @0x6c12e. Fila 0x6c124.
+- **FILE_GetResourceData @0x6c20d** (8 B): tail bl 0x1bf04
+  JNI_GetResourceData. Fila 0x6c20c.
+- **GRP_DrawLine @0x69369** (8 B): tail bl 0x6cee8 GL_DrawLine. Fila
+  0x69368.
+- **GRP_SetFlipType @0x692a1** (8 B): tail bl 0x6cec8 GL_SetFlipType.
+  Fila 0x692a0.
+- **GL_SetScale @0x6ce89** (16 B): r3 = *(GOT 0x79d78) (= 0xcb7dc,
+  global de escala); *r3 = r0 @0x6ce8e. Fila 0x6ce88.
+- **setEmoticionType @0x5aead** (6 B): *(u8*)(r0+0xc8) = r1 @0x5aeae.
+  Fila 0x5aeac.
+- **MC_grpGetImageProperty @0x6bff3** (28 B): r1==0 -> bl 0x6cc9a
+  GL_GetImageWidth (4 B); r1==1 -> bl 0x6cc9e GL_GetImageHeight (4 B);
+  otro -> movs r0,#0 @0x6c00a. Fila 0x6bff2.
+- **PNG_Write_CRC @0x6bf3d** (36 B): r5 = stream, r4 = ptr; len =
+  PNG_ReadInt(stream) bl 0x6bea8 @0x6bf42 (r6 = len); crc =
+  PNG_Calculate_CRC(stream, ptr+4, len+4) bl 0x6bf0c @0x6bf4e (r2 =
+  len+4, r1 = ptr+4 — CRC cubre len+type); PNG_WriteInt(stream,
+  ptr+8+len, crc) bl 0x6be94 @0x6bf52-5a (r1 = ptr+8+len
+  @0x6bf56). Fila 0x6bf3c.
+
+Tiempo real: ~8 min. Cola plain "1:1": 46 -> 35.

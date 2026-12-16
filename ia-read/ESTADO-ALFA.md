@@ -35,6 +35,22 @@ preexistente, sin cambios). PROHIBIDO portear: sin cambios de codigo.
 SUBSISTEMAS.md: nota de cierre appended. make all + rayapp 0 warnings,
 suite 173/173.
 
+## u333 (2026-12-16) — [C05] bloque wrappers cortos: 11 filas plain "1:1" re-trazadas
+
+BGM_PauseMusic @0x6c107 y checkDefenseMode @0x53bb5 = `bx lr` (NO-OP
+puros del original); BGM_PlayMusic 0x6c0ff = passthrough JNI_StartBGMSound
+0x1c470; BGM_StopMusic 0x6c125 = BGM_SetSoundNumber(-1) 0x6c114 +
+JNI_StopBGMSound 0x1c554; FILE_GetResourceData 0x6c20d = passthrough
+JNI_GetResourceData 0x1bf04; GRP_DrawLine 0x69369 = passthrough
+GL_DrawLine 0x6cee8; GRP_SetFlipType 0x692a1 = passthrough GL_SetFlipType
+0x6cec8; GL_SetScale 0x6ce89 = *(*(GOT 0x79d78)=0xcb7dc)=r0;
+setEmoticionType 0x5aead = *(u8*)(r0+0xc8)=r1; MC_grpGetImageProperty
+0x6bff3 = r1 0/1/otro -> GL_GetImageWidth 0x6cc9a / GL_GetImageHeight
+0x6cc9e / 0; PNG_Write_CRC 0x6bf3d = PNG_ReadInt 0x6bea8 +
+PNG_Calculate_CRC 0x6bf0c (cubre len+type) + PNG_WriteInt 0x6be94.
+Sin cambios de codigo (port ya 1:1 en los 11). Filas ASM-VERIFICACION
+actualizadas con el cuerpo; c05 §56. Cola plain: 46 -> 35.
+
 ## u295 (2026-12-16) — [C05] bloque 17: cluster BOSS-AI portado real + golden
 
 Las 3 portadas del cluster eran FALSAS (hooks sin cuerpo en boss.h/

@@ -1493,3 +1493,38 @@ Re-trazado insn a insn con correcciones REALES al port (el binario manda):
   re-trazado u320 | mmenu_test.py.
 - Quedan del bloque 1 sin fila: setAllUnitPosition 0x474a0,
   updateOurUnit 0x5bacc, checkDialogHeadAndEmoticon 0x4a100.
+
+## §46 u322 — setAllUnitPosition 0x474a0: re-verificación de §2
+
+Dump independiente 0x474a0..0x475e0 (320 B = st_size de dynsym
+`setAllUnitPosition` 0x474a1) y cotejo insn a insn contra el trazado de
+§2 (u275). Confirmado sin divergencias:
+
+- GOT: literal 0x475d0 = 0x31e6c + pc 0x474ac = **0x79318** → word
+  0x11181c `unitIndex` (480 B); literal 0x475d4 = 0x3200e + pc 0x474b6
+  = **0x794c4** → word 0x111818 `unitIndexCount` (3 B). Igual que §2.
+- Bucle grupo 2 @0x474be-0x47502 (recs = unitIndex+0x140, count =
+  (s8)unitIndexCount[2] ldrsb @0x474fa) y bucle grupo 1 @0x4750c-0x4754a
+  (recs = unitIndex+0xa0, count = (s8)unitIndexCount[1] ldrsb
+  @0x47546): por rec, x = cPtO 0x60d10 (ldrsh rec[+0x92]), y =
+  cPtO(ldrsh rec[+0x94]), type = (s8)rec[0], `setUnitMapObjPosition
+  0x235d0(board, x, y, type, 1)` (sp[0]=1 @0x474e6/@0x47536).
+- checkGatePos 0x47364(unitIndex[0]) @0x4754c-0x4754e.
+- Héroe @0x47552-0x4759e: ldrsh hero[+0x92] >= 0 → x/y = cPtO(+0x92/94)
+  (@0x47560-0x47572); si no blt 0x47586 → x = (s8)board[0x5155] asrs #1,
+  y = (s8)board[0x5156] asrs #1 (ldrsb literales 0x475d8/0x475dc);
+  ambas ramas type = (s8)hero[0], `dropUnit 0x238cc(board, x, y, type, 1)`
+  @0x4759e.
+- putEvent 0x245dc(board, 2, 0, x, y) @0x475a2-0x475c6, con x/y
+  RE-leídos de hero[+0x92/94] tras el drop (ldrsh de nuevo @0x475a8 y
+  @0x475b6, cada uno pasado por cPtO). Calle 0x245dc verificado:
+  contador anillo board[0x5370] mod 0x28 (cmp #0x27 ble @0x245e8-ec),
+  records de 12 B en board+0x5476+cnt*0xC: [+6]=2, [+8]=0, [+0xA]=0>>8,
+  [+0xC]=x, [+0xE]=y, [+0x10]=y>>8 — el putEvent 1:1 ya portado y con
+  golden (fila 0x245dc).
+
+Port `zh_set_all_unit_position` (rayapp.c) y la delegación de los
+bucles a `npc_register_occ` (npc.c, llamada en load_map_world /
+carriles de main.c) ya cubren todo; sin cambios de código, sin golden
+nuevo. Fila 0x474a0 AÑADIDA a ASM-VERIFICACION (queda fuera del bloque
+1: updateOurUnit 0x5bacc, checkDialogHeadAndEmoticon 0x4a100).

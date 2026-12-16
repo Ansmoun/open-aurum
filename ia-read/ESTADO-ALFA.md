@@ -4271,3 +4271,17 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   estimaciones ~175 de los reportes previos estaban infladas ~14 min;
   los tiempos por unidad si son mediciones reales). Sin golden nuevo
   (selecthero_golden preexistente). Tiempo real: ~11 min.
+- u322 (contador real en 165 al cerrar; la marca "~172" previa a la
+  compactacion era estimacion inflada): setAllUnitPosition @0x474a0
+  (0x140 B, dynsym 0x474a1) — re-verificado insn a insn contra el
+  trazado u275 (c05 §2): GOT 0x79318 = unitIndex 0x11181c y 0x794c4 =
+  unitIndexCount 0x111818; bucles grupo 2 (+0x140, count[2]) y grupo 1
+  (+0xa0, count[1]) con setUnitMapObjPosition(...,1); checkGatePos
+  0x47364(unitIndex[0]); heroe dropUnit 0x238cc con fallback
+  (s8)board[0x5155/0x5156]>>1; putEvent 0x245dc(2,0,x,y) con x/y
+  re-leidos tras el drop. SIN divergencias; port zh_set_all_unit_
+  position (rayapp.c) + npc_register_occ (npc.c) ya cubren todo. FILA
+  0x474a0 ANADIDA a ASM-VERIFICACION (1:1 re-verificado u322, c05 §46).
+  Sin golden nuevo (sin cambio de codigo). Quedan del bloque 1:
+  updateOurUnit 0x5bacc, checkDialogHeadAndEmoticon 0x4a100. Tiempo
+  real: ~10 min.

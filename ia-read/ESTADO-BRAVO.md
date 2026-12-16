@@ -1412,3 +1412,12 @@ lecturas PT_LOAD):
   declara exactamente 14 natives (dex, Natives.java) = 14/14 con los
   Java_* exportados; las 5 se exportan con nombre plano → JNI no puede
   bindearlas. CÓDIGO MUERTO; port no las implementa. HIPÓTESIS CERRADA.
+
+## u-BM5.32 (reloj ~148min) — corroboración independiente de §30 (U-F0.28)
+- Re-trazado fresco de createParticleObject 0x67b50 + dispatcher caso 0:
+  word[4]=clase→rec[0] @0x67bc2 + quirk clases @0x67bca-dc ✓; word[5]=n
+  subs→rec[0x1c] @0x67bc6, loop @0x67be6-f0 ✓; pool imágenes:
+  movs r0,#4 @0x67d9e → getRandom(4) → id = g_anParticleData[7*def+rand]
+  → rec[0x1c] @0x67dba ✓; word[6] sin lector (confirmado por mi scan) ✓.
+- Conclusiones idénticas a §30/§30.2-30.3 (verificación doble). Sin
+  cambios de doc; corroboración anotada.

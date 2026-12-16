@@ -91,4 +91,9 @@ void unitpool_delete_unit(const UnitPoolEnv *env, int type, int idx);
 void unitpool_delete_group_unit(const UnitPoolEnv *env, int type,
                                 int monster_id);
 
+/* resetOurUnitStat @0x5ad1a: resets + formulas de stats del lider
+ * (spawnMyUnit @0x5b898 la llama con arg1 = getBladeDataValue(id 9)).
+ * Los clamps finales corren tambien con u[0xa6] != 0. */
+void unitpool_reset_our_unit_stat(unsigned char *u, int arg1);
+
 #endif

@@ -365,3 +365,96 @@ void unitpool_delete_group_unit(const UnitPoolEnv *env, int type,
         env->unit_counts[type] = (unsigned char)count;
     }
 }
+
+/* resetOurUnitStat @0x5ad1a (dynsym 0x5ad1b, 402 B, fin 0x5aeac):
+ * resets + formulas de stats del lider al respawnear (spawnMyUnit
+ * 0x5b898, bl @0x5b992, arg1 = getBladeDataValue(id 9) @0x5b98a).
+ * Determinista: las 6 blx 0x6e9b8 son __aeabi_idiv (division con
+ * signo, truncado hacia cero) y el bl 0x6e990 @0x5ada6 es el
+ * trampolin __gnu_thumb1_case_uqi (switch, tabla 0x5adaa bytes
+ * 02 06 0d 13 -> casos 0..3 en 0x5adae/b6/c4/d0), no llamadas.
+ * Trazado fino: [sp,#0xc] se reutiliza (b @0x5adfc, arg1+2
+ * @0x5ae20) y el divisor del 2o cociente grande es h1+5 (r1 en
+ * 0x5ae32), no 40. Los clamps 0x5ae94-0x5aea6 corren SIEMPRE
+ * (tambien en el path de gate fallido, b @0x5ad2e). */
+void unitpool_reset_our_unit_stat(unsigned char *u, int arg1)
+{
+    if ((short)*(unsigned short *)(u + 0xa6) == 0) {
+        u[0xda] = 0;
+        u[0xdb] = 0;
+        *(int *)(u + 0x20) = 10;
+        *(int *)(u + 0x28) = 10;
+        for (int off = 0x34; off <= 0x40; off += 4)
+            *(int *)(u + off) = 1;
+        for (int off = 0x44; off <= 0x60; off += 4)
+            *(int *)(u + off) = 0;
+        *(short *)(u + 0x64) = 0;
+        *(short *)(u + 0x66) = 0;
+        *(short *)(u + 0x68) = 0;
+        *(short *)(u + 0x6a) = 0;
+        *(short *)(u + 0x70) = 1;
+        *(short *)(u + 0x78) = 1;
+        *(short *)(u + 0x7a) = 1;
+        *(short *)(u + 0x7c) = 1;
+        *(short *)(u + 0x7e) = 0;
+        *(short *)(u + 0x80) = 0;
+        *(short *)(u + 0x90) = (short)arg1;
+        int r6 = 0, r7 = 0, sp4 = 0, sp8 = 0;
+        int c = (signed char)u[0x82] - 1;
+        if (c > 3) {
+            r6 = 0;
+            r7 = 0;
+        } else {
+            switch (c) {
+            case 0:
+                *(short *)(u + 0x68) = 0x12c;
+                r7 = arg1;
+                r6 = 0;
+                break;
+            case 1:
+                *(short *)(u + 0x6a) = 0x12c;
+                r7 = 0;
+                r6 = arg1;
+                break;
+            case 2:
+                *(short *)(u + 0x66) = 0x12c;
+                r6 = 0;
+                sp4 = arg1;
+                r7 = 0;
+                break;
+            default:
+                *(short *)(u + 0x64) = 0x12c;
+                r6 = 0;
+                sp8 = arg1;
+                r7 = 0;
+                break;
+            }
+        }
+        int b = 3 * arg1 + 0x14 + 0x1b * arg1 / 10;
+        int v1 = b - (short)(arg1 / 10) - 10;
+        *(int *)(u + 0x20) = v1;
+        *(int *)(u + 0x1c) = v1;
+        int h1 = 3 * arg1 / 0x28;
+        int t = (0x19 * arg1 + 0x32) * (arg1 + 2) / 10 + 0x64;
+        int h2 = t / (h1 + 5);
+        int v2 = ((0x12 * arg1 + 0x24) * (arg1 + 2) / 10 + 0x64) / 0x28;
+        int s = h2 + v2 - arg1 - 3;
+        *(int *)(u + 0x38) = h2 + v2;
+        *(int *)(u + 0x40) = h2 + v2;
+        *(int *)(u + 0x3c) = s;
+        *(int *)(u + 0x34) = s;
+        *(short *)(u + 0x70) = 0;
+        *(short *)(u + 0x78) = 0x50;
+        *(short *)(u + 0x7c) = 5;
+        *(short *)(u + 0x7e) = 0x64;
+        int k = s / 0x64;
+        *(int *)(u + 0x44) = sp8 * k;
+        *(int *)(u + 0x48) = sp4 * k;
+        *(int *)(u + 0x4c) = r7 * k;
+        *(int *)(u + 0x50) = r6 * k;
+    }
+    if (*(int *)(u + 0x1c) > *(int *)(u + 0x20))
+        *(int *)(u + 0x1c) = *(int *)(u + 0x20);
+    if (*(int *)(u + 0x24) > *(int *)(u + 0x28))
+        *(int *)(u + 0x24) = *(int *)(u + 0x28);
+}

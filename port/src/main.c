@@ -2394,6 +2394,33 @@ int main(int argc, char **argv)
                        up2_board[x * 0x33 + y + 0x4728 + 4]);
         return 0;
     }
+    if (!strcmp(argv[2], "rourstat")) {
+        /* rourstat <arg1> <u82> <a6> <seed> - resetOurUnitStat @0x5ad1a
+         * sobre una unidad de 0x1e0 bytes pre-llenada con LCG (mismo
+         * generador que unitpool). a6 controla el gate (s16)u[0xa6]==0;
+         * los clamps 0x5ae94-0x5aea6 corren en ambos paths. */
+        if (argc < 7) {
+            fprintf(stderr, "rourstat necesita <arg1> <u82> <a6> <seed>\n");
+            return 2;
+        }
+        static unsigned char rou_unit[0x1e0];
+        int arg1 = (int)strtol(argv[3], 0, 0);
+        int u82 = (int)strtol(argv[4], 0, 0);
+        int a6 = (int)strtol(argv[5], 0, 0);
+        unsigned lcg = (unsigned)strtoul(argv[6], 0, 0);
+        for (int i = 0; i < 0x1e0; i++) {
+            lcg = lcg * 1103515245u + 12345u;
+            rou_unit[i] = (unsigned char)(lcg >> 16);
+        }
+        *(short *)(rou_unit + 0xa6) = (short)a6;
+        rou_unit[0x82] = (unsigned char)u82;
+        unitpool_reset_our_unit_stat(rou_unit, arg1);
+        printf("U ");
+        for (int i = 0; i < 0x1e0; i++)
+            printf("%02x", rou_unit[i]);
+        printf("\n");
+        return 0;
+    }
     if (!strcmp(argv[2], "objanchor")) {
         /* objanchor <oid> <img_h> - loadImageGameObject @0x55d4c
          * (map_obj_anchor): offset px del objeto id en tileInfo

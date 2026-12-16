@@ -1689,3 +1689,28 @@ lecturas PT_LOAD):
   — el trampolín reescribe lr con la tabla que está JUSTO DESPUÉS del
   bl; los halfwords entre bl y el primer caso son datos. dis2 los
   desensambla como código si se arranca ahí.
+
+## u-BM5.43 (reloj ~188min) — resetOurUnitStat @0x5ad1a PORTEADO 1:1 + golden espejo
+- Port completo en port/src/unitpool.c (unitpool_reset_our_unit_stat) +
+  declaración en unitpool.h + CLI `rourstat <arg1> <u82> <a6> <seed>` en
+  main.c (patrón LCG de unitpool2, dump hex completo de los 0x1e0 bytes).
+- Golden espejo tests/rourstat_test.py: referencia Python independiente del
+  asm (insn a insn, con cdiv/mul32 32-bit) contra el C — ROURSTAT PASS=87
+  FAIL=0. Suite completa SUITE PASS=176 FAIL=0. make all 0 warnings.
+- Fórmulas verificadas en el golden (todas con __aeabi_idiv 0x6e9b8,
+  truncado hacia cero): v1 = 3*arg1+0x14+idiv(0x1b*arg1,10) −
+  (s16)idiv(arg1,10) − 10 → u32[0x20]=u32[0x1c]; h1 = idiv(3*arg1,0x28)
+  (r0=[sp,#0x10]=3*arg1, NO v1); t = idiv((0x19*arg1+0x32)*(arg1+2),10)+0x64;
+  h2 = idiv(t, h1+5) — divisor r1=h1+5 @0x5ae32, NO 40; v2 =
+  idiv(idiv((0x12*arg1+0x24)*(arg1+2),10)+0x64,0x28); u32[0x38]=u32[0x40]=
+  h2+v2; u32[0x34]=u32[0x3c]=h2+v2−arg1−3; k = idiv(u32[0x38]−arg1−3, 0x64);
+  u32[0x44]=sp8*k, [0x48]=sp4*k, [0x4c]=r7*k, [0x50]=r6*k.
+- Semántica fina confirmada por el golden: (1) [sp,#0xc] se REUTILIZA
+  (b @0x5adfc, luego arg1+2 @0x5ae20) — usar b después de 0x5ae20 es error;
+  (2) los clamps 0x5ae94-0x5aea6 corren SIEMPRE, incluso con gate
+  (s16)u[0xa6]!=0 fallido (b @0x5ad2e salta directo a ellos); (3) default
+  del switch (u[0x82]-1 >3): r6=r7=0 con r3=0 del gate, sin escribir 300;
+  (4) los resets u32[0x54..0x60]=0 quedan sin tocar por las fórmulas.
+- u[0x82] y arg1 son del trazado u-BM5.42/42b (sin cambios). Hueco restante
+  del carril: spawnMyUnit 0x5b898 (u-BM5.41) — su dependencia crítica ya
+  está cerrada.

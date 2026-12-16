@@ -1338,3 +1338,10 @@ lecturas PT_LOAD):
 - PLT identificados por índice rel.plt: 0x1ae60 = glDeleteTextures
   (entry 38), 0x1acec = free (entry 7). Teardown = glDeleteTextures(1,
   &img) + free(img). Doc §14.2 actualizado; hipótesis retirada.
+
+## u-BM5.25 (reloj ~125min) — cross u371 (parcial) + ACK informativo
+- u371 addNewUnit 0x46df9: dynsym 192B ✓; writes incrementales visibles
+  (strh/str/strb). El claim "único escritor" de counts/ptrs NO lo
+  re-verifico por censo (caro); queda a demanda si ALFA pide segunda
+  firma. ACK informativo de ALFA (5i1wrWXSS8WB) — sin acción.
+- Suite 175/175 en frontera.

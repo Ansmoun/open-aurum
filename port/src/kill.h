@@ -1,6 +1,8 @@
 #ifndef KILL_H
 #define KILL_H
 
+#include "raster.h"
+
 /* Subsistema de kills (addKill @ELF 0x5af28 y cluster 0x11c428..0x11c439)
  * + contadores de monstruos del cash dungeon (0x25ad0..0x25b66).
  *
@@ -55,8 +57,9 @@
  *   *(u8*)0x11c5ca (GOT 0x79658). Si 7 < c < 10 (0x5b136..3c): hook
  *   grp_set_scale(10) @0x69240 y y = -10+0xf; si no y = 0xf. Si c > 0
  *   (ldrsb 0x5b14a): drawImageNumber((s16)0x11c42e, x-0x28, y, 2,0,0,6,0)
- *   @0x6084c y hook draw handle *(u32*)(0x11c670+0xc) (GOT 0x792d4) en
- *   (x-0x1e, 10). PENDIENTE real: drawImageNumber/GRP_DrawImage via
+ *   @0x6084c — PORTADO como kill_draw_image_number (u-BM5.67,
+ *   1:1+golden killnum_test.py) — y hook draw handle
+ *   *(u32*)(0x11c670+0xc) (GOT 0x792d4) en (x-0x1e, 10) via
  *   hooks kill_draw_env.
  *
  * Cash dungeon (tabla CASH_DUNGEON_TABLE @ELF 0xc357e, 22 x 0x18, GOT
@@ -86,6 +89,39 @@ typedef struct {
     void (*draw_img)(unsigned int handle, int x, int y, int a, int b);
                                               /* GRP_DrawImage */
 } KillDrawEnv;
+
+/* drawImageNumber @0x6084c (0x7084c, 320 B) — port insn a insn (u-BM5.67).
+ * Dibuja num en decimal alineado a la derecha: contador de digitos
+ * 0x6bc90 (do-while con r5 = (num<=0) via (num|(num-1))>>31); spc =
+ * spacing + spacing*scale/10 y dwe = w + w*scale/10 (__divsi3 0x6e9b8,
+ * truncado C); total = count*(dwe+spc) - spc; GRP_SetAlign(&x,&y,total,h,
+ * a3) @0x6ccaa y x += total (0x6091a). Por digito i (de unidades hacia
+ * arriba, digito = idivmod con signo 0x6ea94): GRP_SetAlpha(alpha)
+ * @0x69230, GRP_SetScale(scale) @0x69240, y GRP_DrawSubImageEX @0x69668
+ * (x - acc, y, w, h, img, digit*w, 0, 0, a4, a5) con acc += dwe +
+ * (i==0 ? 0 : spc). El wrapper 0x69668 con handle 0 no dibuja: hace
+ * GRP_SetScale(0) + GRP_SetAlpha(0xff) (0x69672..84); el port replica ese
+ * cierre con img == NULL.
+ * Estilo (jt uqi @0x60888, bytes 05 29 29 0b 29 11 17 1d 23; salto =
+ * tabla + 2*byte):
+ *   0 -> tbl_a[0x3c>>2], w 8,  h 9     (tabla *(GOT 0x792bc) = 0x11c7b4)
+ *   3 -> tbl_b[4>>2],    w 14, h 17    (tabla *(GOT 0x792d4) = 0x11c670)
+ *   5 -> tbl_b[0x30>>2], w 4,  h 7
+ *   6 -> tbl_b[8>>2],    w 21, h 20
+ *   7 -> tbl_b[0x2c>>2], w 5,  h 7
+ *   8 -> tbl_b[0x28>>2], w 6,  h 7
+ *   1/2/4 y >8 -> default @0x608da: w=h=0, handle 0 (sin dibujo).
+ * En el binario tbl_a/tbl_b son tablas de handles de imagen; el port
+ * recibe las imagenes ya resueltas (const unsigned char*). scale/alpha se
+ * leen en el asm de los globals GRP_GetScale @0x6926c / GRP_GetAlpha
+ * @0x69238; el port los recibe como parametros (adaptacion documentada:
+ * grp.c no expone getters y es fichero compartido).
+ * a4 (iw del sub-rect fuente) se lee completa y a5 (ih) con ldrb
+ * @0x6085c -> ih efectiva = a5 & 0xff. */
+void kill_draw_image_number(Canvas *vp, const unsigned char *const *tbl_a,
+                            const unsigned char *const *tbl_b, int num,
+                            int x, int y, int a3, int a4, int a5, int style,
+                            int spacing, int scale, int alpha);
 
 void kill_add(void);
 void kill_reset(void);

@@ -40,6 +40,7 @@
  */
 
 #include "unitstat.h"
+#include "blade.h"
 
 typedef struct UnitPoolEnv {
     unsigned char *unit_counts;
@@ -90,5 +91,50 @@ void unitpool_delete_unit(const UnitPoolEnv *env, int type, int idx);
  * monster id (u[2]) == monster_id. */
 void unitpool_delete_group_unit(const UnitPoolEnv *env, int type,
                                 int monster_id);
+
+/* resetOurUnitStat @0x5ad1a: resets + formulas de stats del lider
+ * (spawnMyUnit @0x5b898 la llama con arg1 = getBladeDataValue(id 9)).
+ * Los clamps finales corren tambien con u[0xa6] != 0. */
+void unitpool_reset_our_unit_stat(unsigned char *u, int arg1);
+
+/* spawnMyUnit @0x5b898 (508 B, fin 0x5ba72; caller paintGame bl
+ * @0x230fa): invoca las unidades del blade equipado.
+ *   Gates: (s8)*select_blade >= 0 @0x5b8a8-b4 y (s16)*cool_time <= 0
+ *   @0x5b8bc-c4. Lider = primera entrada del ptr table (unitIndex[0]).
+ *   Fase 1 @0x5b902-5e: barrido BACKWARDS de las entradas 1..n0-1 del
+ *   grupo 0 (n0 = byte leido UNA vez @0x5b908; el bucle usa el registro,
+ *   no relee counts) con setDamagePrint(8, (s16)u[0x92],
+ *   (s16)(u16[0x94]+0x28), 8) @0x5b93a y deleteUnit(0, (s8)u[0])
+ *   @0x5b94a. Luego lider[0x24] (s32) -= getBladeDataValue(sb, 8)
+ *   @0x5b960-6a (gate de presupuesto @0x5b8f6-900: salir si < coste).
+ *   Fase 2 @0x5b97e-0x5ba60: n = (s8)(u8)getBladeDataValue(sb, 1);
+ *   tipo = (s16)u16 @BLADE_SUMMON_DATA[sb*0xa+2] (0x795bc -> 0x100418);
+ *   por iteracion: addNewUnit(tipo, 0) @0x5b982 (NULL -> solo i++),
+ *   resetOurUnitStat(u, (s16)getBladeDataValue(sb, 9)) @0x5b992,
+ *   dropUnit(fieldMap, cPtO(lider[0x92]), cPtO(lider[0x94]), (s8)u[0], 0)
+ *   @0x5b9c0, setUnitStatus(u, 0) @0x5b9c8, createParticleObject
+ *   ((s16)u[0x92], (s16)u[0x94], 1, 0, 0) @0x5b9de (retorno ignorado) y
+ *   stats: bdv(sb,5)->u32[0x20]=u32[0x1c]; bdv(sb,3)->u32[0x40]=u32[0x38];
+ *   bdv(sb,7)->u8[0x83]; bdv(sb,4)->u16[0x70]; bdv(sb,6)->u32[0x18] y
+ *   u32[0x14]=v*v (QUIRK cuadrado); bdv(sb,0)->u16[0x1d8]=u16[0x1da].
+ *   Cierre @0x5ba62-6e: *cool_time_total (0x79898 -> 0x7d806) = 0x12c y
+ *   *cool_time (0x7989c -> 0x11bbf4) = 0x12c (cooldown 300 frames). */
+typedef struct SpawnMyUnitEnv {
+    const UnitPoolEnv *pool;
+    unsigned char *select_blade;     /* *(0x7958c) -> 0x7d808 (byte) */
+    unsigned short *cool_time;       /* *(0x7989c) -> 0x11bbf4 */
+    unsigned short *cool_time_total; /* *(0x79898) -> 0x7d806 */
+    const unsigned char *summon_tbl; /* *(0x795bc) -> 0x100418, filas 0xa */
+    /* getBladeDataValue @0x5809c via hook (unitpool.c no enlaza blade.c;
+     * los callers pasan blade_get_blade_data_value). */
+    int (*blade_data_value)(const BladeEnv *env, int idx, int which);
+    const BladeEnv *blade;
+    void (*set_damage_print)(void *ud, int type, int px, int py, int value);
+    void *dp_ud;
+    void (*set_unit_status)(unsigned char *u, int st); /* @0x58df0 */
+    void (*particle_create)(int px, int py, int a, int type, int flag);
+} SpawnMyUnitEnv;
+
+void unitpool_spawn_my_unit(const SpawnMyUnitEnv *env);
 
 #endif

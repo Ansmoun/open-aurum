@@ -1411,8 +1411,11 @@ GRP_DrawImageEX(x, y, img, 4, 7, 1). Para tipo == 0x68: no dibuja
 Dibuja la unidad semitransparente (¿fantasma/preview?). Caller:
 drawMap @0x23d80. unit[+0xc9] = 3; unit[+0xcc] = 0x64 (alpha 100);
 x = unit[+0x92] - fieldMap.scrollX (0x519e); y = unit[+0x94] -
-fieldMap.scrollY (0x51a0); drawUnit(unit, x, y, 2, -1) (orden de args
-según pdc, confirmar al portear); al final unit[+0xc9] = 0.
+fieldMap.scrollY (0x51a0); drawUnit(unit, x, y, -1) — CONFIRMADO
+insn a insn (u-BM5.53): r0=unit intacto, r1=x (subs con scrollX
+@0x5ca78), r2=y (ldrsh [u+0x94] @0x5ca82), r3=-1 (movs #1 + rsbs
+@0x5ca86-0x5ca88); el pdc decía "(unit, x, y, 2, -1)" — no: 4 args
+por registro, r3=-1. Al final unit[+0xc9] = 0.
 
 ### 13.4 resetCutSceneAlphaEffect() — ELF 0x466a4 / G 0x566a4
 

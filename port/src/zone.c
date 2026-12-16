@@ -676,3 +676,57 @@ void zone_clear_all_ui_effects(ZoneClearUiEnv *env)
         env->release_all_skill_objects();       /* bl 0x6b928 @0x4b4ca */
 #undef ZCUI_LOG
 }
+
+/* ---- u-BM5.67: checkNewFreePowerDungeon @0x49f5c ---------------------- */
+
+static void zft_log(ZoneFreeTicketEnv *env, char c)
+{
+    if (env->log_n < (int)sizeof(env->log))
+        env->log[env->log_n++] = (unsigned char)c;
+}
+
+int zone_check_new_free_power_dungeon(ZoneFreeTicketEnv *env)
+{
+    int t0, t1, t2;
+    int *ft = env->free_ticket;
+
+    if (env->get_current_time) {
+        env->get_current_time(env);          /* bl 0x47d28 @0x49f5e */
+        zft_log(env, 't');
+    }
+    t0 = env->current_time[0];               /* ldm {r4,r5,r6} @0x49f68 */
+    t1 = env->current_time[1];
+    t2 = env->current_time[2];
+    if (env->load_joypad_from_file) {
+        env->load_joypad_from_file(env);     /* bl 0x49e30 @0x49f6a */
+        zft_log(env, 'l');
+    }
+    if (ft[3] > 0)                           /* flag > 0 @0x49f76-7a */
+        return 0;
+    if (ft[0] != t0) {                       /* @0x49f7c-80 */
+        if (t0 > ft[0])                      /* bgt @0x49f90-92 */
+            goto update;
+        return 0;                            /* @0x49f94 */
+    }
+    if (ft[1] != t1) {                       /* @0x49f82-86 */
+        if (t1 > ft[1])                      /* bgt @0x49f96-98 */
+            goto update;
+        return 0;                            /* @0x49f9a */
+    }
+    if (ft[2] != t2) {                       /* @0x49f88-8c */
+        if (t2 <= ft[2])                     /* ble @0x49f9c-9e */
+            return 0;
+        goto update;
+    }
+    return 0;                                /* 3 iguales @0x49f8e */
+update:
+    ft[0] = t0;                              /* str @0x49fa0 */
+    ft[1] = t1;                              /* str @0x49fa4 */
+    ft[2] = t2;                              /* str @0x49fa6 */
+    ft[3] = 1;                               /* movs r4,#1; str @0x49fa2/a8 */
+    if (env->save_joypad_2_file) {
+        env->save_joypad_2_file(env);        /* bl 0x49d3c @0x49faa */
+        zft_log(env, 's');
+    }
+    return 1;                                /* adds r0,r4,#0 @0x49fae */
+}

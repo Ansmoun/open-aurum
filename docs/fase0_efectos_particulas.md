@@ -178,33 +178,39 @@ manda el binario (correcciones anotadas).
 
 ### 4.1 Mapa completo del clúster (incluye 6 funciones NO listadas en la matriz de 25)
 
+> CIERRE DE CENSO u-BM5.17 (2026-12-16): columna "Estado port"
+> actualizada — el clúster completo 0x66b58..0x67d14 está PORTADO
+> (effectimg.c, particle.c, effectobj.c, skill.c, drop.c); filas de
+> matriz en ia-read/SUBSISTEMAS.md (u-BM5.15).
+
 | ELF | Función | Bytes | En matriz | Estado port |
 |---|---|---:|---|---|
 | 0x66b58 | getEffectTotalFrame | 0x10 | sí | PORTADA u84 (effectstate.c) |
-| 0x66b68 | **freeEffectObjectUsingIndex** | 0x18 | **NO** | FALTANTE |
-| 0x66b80 | releaseAllEffectObjects | 0x3c | sí | FALTANTE |
-| 0x66bcc | **getEffectObjectUsingIndex** | 0x14 | **NO** | FALTANTE |
-| 0x66be0 | loadEffectImage | 0x84 | sí | FALTANTE |
-| 0x66c64 | **createEffectObject** | 0x84 | **NO** | FALTANTE |
-| 0x66ce8 | loadAllEffectImages | 0x68 | sí | FALTANTE |
+| 0x66b68 | **freeEffectObjectUsingIndex** | 0x18 | **NO** | PORTADA (skill.c, main.c; fila SUBSISTEMAS u-BM5.15) |
+| 0x66b80 | releaseAllEffectObjects | 0x3c | sí | PORTADA (effectimg.c effectimg_init; zone.c) |
+| 0x66bcc | **getEffectObjectUsingIndex** | 0x14 | **NO** | PORTADA (skill.c, main.c; fila u-BM5.15) |
+| 0x66be0 | loadEffectImage | 0x84 | sí | PORTADA (effectimg.c loader 0x66be0, interno de make) |
+| 0x66c64 | **createEffectObject** | 0x84 | **NO** | PORTADA (effectimg.c effectimg_make; fila u-BM5.15) |
+| 0x66ce8 | loadAllEffectImages | 0x68 | sí | PORTADA (effectimg.c effectimg_preload_all) |
 | 0x66d50 | setWeaponEffectDataIndex | 0x10 | sí | PORTADA u84 |
 | 0x66d60 | getWeaponEffectDataIndex | 0x10 | sí | PORTADA u84 |
-| 0x66d70 | freeEffectImage | 0x114 | sí | FALTANTE |
-| 0x66e84 | freeAllEffectImages | 0x38 | sí | FALTANTE |
-| 0x66ebc | **loadAttackEffectImages** | 0xa4 | **NO** | FALTANTE |
-| 0x66f60 | freeEffectImagesByEffectType | 0xd8 | sí | FALTANTE |
-| 0x67038 | **freeAttackEffectImages** | 0x28 | **NO** | FALTANTE |
-| 0x67060 | **updateAllEffectObject** | 0xf8 | **NO** | FALTANTE |
-| 0x67158..0x676bc | familia laser/beams (drawRedRushBeam, drawYellowFocusBeam, drawLaser, drawLaserEffect, drawBossSkillLaser, drawBossCanonBeam, drawBossMardukBeam) | — | NO (otra fila posible) | FALTANTE |
-| 0x67ad0 | **initEffectObject** | 0x80 | **NO** | FALTANTE |
-| 0x67a5c..0x67d14 | familia partícula (initParticleEffectObject, createParticleObject, freeParticleObjectUsingIndex, releaseAllParticleObjects, loadAllParticleImages, freeAllParticleImages, updateAllParticleObject) | — | sí | FALTANTE |
+| 0x66d70 | freeEffectImage | 0x114 | sí | PORTADA (effectimg.c effectimg_release_tipo) |
+| 0x66e84 | freeAllEffectImages | 0x38 | sí | PORTADA (effectimg.c effectimg_free_all) |
+| 0x66ebc | **loadAttackEffectImages** | 0xa4 | **NO** | PORTADA B-M5.13 (effectimg.c; fila u-BM5.15) |
+| 0x66f60 | freeEffectImagesByEffectType | 0xd8 | sí | PORTADA B-M5.13 (effectimg.c; A-V18 rev.2) |
+| 0x67038 | **freeAttackEffectImages** | 0x28 | **NO** | PORTADA B-M5.13 (effectimg.c; fila u-BM5.15) |
+| 0x67060 | **updateAllEffectObject** | 0xf8 | **NO** | PORTADA B-M5.12 (effectimg.c effectimg_tick_all; fila u-BM5.15) |
+| 0x67158..0x676bc | familia laser/beams (drawRedRushBeam, drawYellowFocusBeam, drawLaser, drawLaserEffect, drawBossSkillLaser, drawBossCanonBeam, drawBossMardukBeam) | — | NO (otra fila posible) | TRAZADA 1:1 (§12, contract_combate §1.5-1.11; filas u-BM5.15; sin port propio — draw por drawEffectObject) |
+| 0x6776c | drawEffectObject (sin dynsym) | 0x198 | NO | PORTADA (effectobj.c effectobj_draw; golden effectobj_test) |
+| 0x67ad0 | **initEffectObject** | 0x80 | **NO** | PORTADA B-M5.12 (effectimg.c; A-V15 rev.2; fila u-BM5.15) |
+| 0x67a5c..0x67d14 | familia partícula (initParticleEffectObject, createParticleObject, freeParticleObjectUsingIndex, releaseAllParticleObjects, loadAllParticleImages, freeAllParticleImages, updateAllParticleObject) | — | sí | PORTADA B-M5.2 (particle.c; initParticleEffectObject via hook 0x67a5c en effectimg.c; createParticleObject hook en drop.c) |
 
 ### 4.2 Globals resueltas (GOT; ancla 0x79eb4 = `ldr rX,[pc]` + `add rX,pc` con offset con signo)
 
 | GOT | Contenido |
 |---|---|
 | 0x79d8c | Puntero al pool de objetos de efecto: 32 registros × 0x2c |
-| 0x79d90 | Puntero a lista de activos: 32 words. Init (release/init) = offsets 0,0x2c,...,0x580; al activar un registro su entrada se SOBREESCRIBE con el puntero al registro |
+| 0x79d90 | Puntero a lista de activos: 32 words. Init (release 0x66b80 / init maestro 0x67ad0) = 0 ×32 (A-V15); al activar un registro su entrada se SOBREESCRIBE con el puntero al registro |
 | 0x79d94 | Puntero al contador de activos (s32) |
 | 0x79d98 | Puntero al flag byte "lista sucia" (set por updateAllEffectObject al expirar un efecto) |
 | 0x79d9c | Puntero a tabla de capas por tipo: `capas[tipo*8 + capa]` (s32) → índice global de imagen; <0 = sin capa. 398 entradas visibles por el rango de texturas |
@@ -233,9 +239,11 @@ String de ruta: `res/img/effect/effect_%d.png` @0x773ea; el `%d` es el
 - pdc `freeEffectObjectUsingIndex.c` coincide.
 
 #### releaseAllEffectObjects @ELF 0x66b80 (0x3c B)
-- Para los 32 registros: `[8] = -1` (rsbs). Lista de activos
-  (GOT 0x79d90) reiniciada a offsets 0,0x2c,...; contador = 0;
-  flag byte = 0.
+- Para los 32 registros: `[8] = -1` (rsbs @0x66b94, str @0x66b9e).
+  Lista de activos (GOT 0x79d90) reiniciada a 0 ×32 (A-V15:
+  `stm r3!,{r5}` @0x66ba0 con r5 = 0 constante @0x66b96 — los
+  offsets solo viven en la aritmética `adds r0,r2,r1` @0x66b9a);
+  contador = 0; flag byte = 0.
 - Caller (1): 0x4b4c6 = dentro de clearAllUiEffects @0x4b4b4
   (PORTADA zone.h) — la liberación de efectos de UI pasa por aquí.
 
@@ -339,8 +347,10 @@ String de ruta: `res/img/effect/effect_%d.png` @0x773ea; el `%d` es el
 
 #### initEffectObject @ELF 0x67ad0 (0x80 B) — NO LISTADA
 - Init maestro: texturas[398] = 0; pool 32×0x2c a 0 con `[8] = -1`
-  en todos; lista de activos = offsets 0..0x580 (32 words);
-  contador = 0; flag = 0; memset(screen_effect_S, 0, 0x18)
+  en todos; lista de activos = 0 ×32 (A-V15: `stm r2!,{r6}` @0x67b0e
+  con r6 = 0 constante @0x67b04 — los offsets solo viven en la
+  aritmética de direcciones `adds r1,r5,r3` @0x67b08); contador = 0;
+  flag = 0; memset(screen_effect_S, 0, 0x18)
   (GOT 0x79db0); `bl initParticleEffectObject @0x67a5c`.
 - Caller (1): 0x2273a (boot de la escena de juego).
 
@@ -480,9 +490,13 @@ String: `res/img/particle/particle_%d.png` @0x77407 (37 imágenes,
 ### 5.3 Nuevas funciones sin fila detectadas en esta rev.
 
 - 0x6776c (hueco beams 0x676bc..0x67904): draw de objeto de efecto
-  llamado por drawFrontAllEffect — sin pdc, sin fila. PENDIENTE fila.
+  llamado por drawFrontAllEffect — sin pdc. **FILA CERRADA u-BM5.15**
+  (PORTADA en SUBSISTEMAS.md: effectobj.c effectobj_draw + golden;
+  trazado completo en §8 y contract_combate §19.1).
 - Helpers de updateAllParticleObject: 0x68cc0, 0x68c94, 0x68d68,
-  0x68c90 (sin pdc).
+  0x68c90 (sin pdc). RESUELTO en REV [C04] tarde: son etiquetas
+  INTERNAS de updateAllParticleObject 0x67d14 (long-branches GCC),
+  SIN fila de matriz (ver REV. BRAVO 2026-12-15 en SUBSISTEMAS.md).
 
 ## 6. Profundizado [C04] (2026-12-15, BRAVO, rev. 2) — corrección drawBackAllEffect y capas
 
@@ -940,7 +954,10 @@ drawEffectObject 0x6776c no está en dynsym; nombre por contexto).
 
 Funciones auxiliares referenciadas (dynsym): createImage 0x60280,
 GL_DestroyTexture 0x6cc84 (`if(img){blx 0x1ae60(1,img); blx 0x1acec(img)}` —
-teardown en dos pasos; HIPÓTESIS: release de ref + free).
+teardown en dos pasos; **RESUELTO u-BM5.24**: los PLT son
+glDeleteTextures (entry 38 → 0x1ae60) y free (entry 7 → 0x1acec) —
+`glDeleteTextures(1, &img)` + `free(img)`: borra el objeto GL y libera
+el wrapper, sin "release de ref" intermedio).
 
 ### 14.3 Slots verificados (literal+pc, ancla 0x79eb4 donde aplica)
 
@@ -1109,7 +1126,7 @@ Para i en [0,0x638) step 4 (399 words): si textures[i] != 0 →
 | 0x79dd4 | *(ptr) → **m_anParticleImageData[37 × 0x10 = (w,h,mod,flagα)] (.data 0x7f110, NOMBRE REAL dynsym; U-F0.14)** — layout CONFIRMADO con datos estáticos |
 | 0x79468 / 0x7946c | cámara — NOMBRES REALES: g_nCameraX (0x131008) / g_nCameraY (0x131004) |
 
-HIPÓTESIS pendientes de esta unidad: inicializadores de 0x793b4/0x79DD4
+HIPÓTESIS de esta unidad: RESUELTAS — 0x793b4 era error de resta (→ 0x79db4, §16.3) y 0x79dd4 confirmada como m_anParticleImageData (.data 0x7f110, estático)
 (probablemente en initEffectObject §11 o en el init de partículas);
 drawBackScreenEffect 0x679ac sin trazar (candidato U-F0.14).
 
@@ -1173,7 +1190,7 @@ directamente volcables; los .bss se llenan en runtime.
 | §14: 0x79458 "flag de texturas de efecto" | **RETIRADA**: es g_nFreeMemory |
 | §15: tabla de imágenes de partícula | CONFIRMADA con nombre: m_cParticleEffectImage[37] + m_anParticleImageData[37×(w,h,mod,flagα)] |
 | createEffectObject/quota 0x20 | coherente con m_pstEffect[32 ptrs] + m_stEffectObject[32×0x2c] |
-| loadAllEffectImages 0 callers BL | sigue abierta (dynsym exportada; llamada indirecta/JNI) |
+| loadAllEffectImages 0 callers BL | **CERRADA (u-BM5.23)**: export puro SIN referencias — censo BL/BLX propio (incluye blx-ARM) = 0; 0 word refs crudos a 0x66ce8/0x66ce9 en el ELF; 0 relocations (REL/RELA) con addend/word 0x66ce8 → ni llamada indirecta ni registro JNI. Mismo caso que showHideObject 0x45e29 (u369, verificado por ALFA). Bonus del censo: freeAllEffectImages 1 caller (0x22c7e), loadAllParticleImages 1 caller (0x60314) |
 
 ### 16.3 Correcciones aplicadas a secciones previas
 
@@ -3103,7 +3120,14 @@ EX añade la vía argA (0/1/4/5 heredan, 6/7 fuerzan aditivo transitorio,
    (Constantes verificadas contra cabecera GL del entorno x11root.)
 3. glActiveTexture(**GL_TEXTURE1 0x84c1**); glEnable(GL_TEXTURE_2D);
    glBindTexture(GL_TEXTURE_2D, img[0]) — img en unit1; unit0 SIN bind
-   propio (usa el que dejara el caller — HIPÓTESIS).
+   propio (usa el que dejara el caller — **RESUELTA u-BM5.22, ya no es
+   hipótesis**: censo BLX propio del PLT de glActiveTexture 0x1aefc =
+   exactamente 8 llamadas — 4 dentro de EX @0x6d3f2/0x6d4f4/0x6d560/
+   0x6d5f4 y 4 en la cola @0x6d8f6/0x6d902/0x6d90e/0x6d91a, que
+   desactiva GL_TEXTURE_2D en unidades 1-3 y RESTAURA GL_TEXTURE0
+   0x84c0 @0x6d91a; en 0x6d288..0x6d3dc NO hay ningún glBindTexture —
+   luego unit0 muestrea la textura bound por el caller y el invariante
+   "unidad activa = GL_TEXTURE0" se mantiene entre llamadas).
 4. Unit1: COMBINE; COMBINE_RGB = **GL_DOT3_RGB 0x86ae**; SRC0_RGB =
    **GL_PREVIOUS 0x8578**; SRC1_RGB = **GL_PRIMARY_COLOR 0x8577**;
    COMBINE_ALPHA = GL_REPLACE; SRC0_ALPHA = GL_PREVIOUS.
@@ -3196,9 +3220,12 @@ TL/TR/BL/BR (§33.2 listaba el orden invertido en v).
 
 ### 36.8.7 Estado U-F0.50
 
-§33 REVISADA y quedan DOS hipótesis nuevas anotadas COMO tal: (a)
-escritor runtime de 0x11A07C/0x11A08C (.bss, env colors de los modos
-2/3); (b) textura de unit0 en modos 2/3 heredada del caller. Cadena
+§33 REVISADA: la hipótesis (a) (escritor runtime de 0x11A07C/0x11A08C)
+fue DISUELTA en B-F4.2 rev.120 (constantes estáticas del pool); la (b)
+(textura de unit0 heredada del caller) queda **RESUELTA con censo
+BLX propio u-BM5.22** (ver §36.8.2 paso 3: 8 llamadas glActiveTexture,
+ningún glBindTexture en unit0 dentro de EX, cola restaura GL_TEXTURE0).
+Cadena
 caller única confirmada por barrido bl: GRP_DrawImageEX 0x69736 →
 GL_DrawImageEX 0x6de50 → GL_DrawSubImageEX 0x6dd00 → **0x6d288**
 (único caller @0x6ddd4). Helper de conversión t[4]/t[8]:
@@ -3574,6 +3601,34 @@ campos de un registro de skill.
   capa Java, o código muerto. Los efectos de pantalla (clúster
   U-F0.2-U-F0.7) NO renderizan vía FBO backbuffer con este binario
   actual; el buffer 2 queda creado pero sin switch observado.
+
+### 36.15.2.1 U-BM5.31 [C04] (2026-12-16, BRAVO) — hipótesis dlsym REFUTADA: createBackBuffer y GRP_Buffer* son CÓDIGO MUERTO
+
+Resolución de la HIPÓTESIS de §36.15.2 y de la gemela de §36.18
+(GRP_BufferEffectUsingImage/ExceptImage/DrawBuffer/DrawBufferAlpha),
+por evidencia de AMBOS extremos:
+
+- **Lado nativo**: el .so NO importa dlopen/dlsym (censo de los 83
+  UND de .dynsym: ni un símbolo dl*/JNI* de registro) → no puede
+  autodescubrir símbolos en runtime. Única vía de entrada Java→nativo:
+  binding por nombre Java_com_oddyarts_... .
+- **Lado Java** (evidencia directa docs/jni-dex, B-D1): Natives.java
+  declara EXACTAMENTE 14 natives (nativeStart, ndkResumeStatus,
+  ndkCloseSocket, ndkKeyPress/Release/Repeat, ndkOpenGLDraw,
+  ndkOpenGLInit, ndkResultPurchaseInt/Str, ndkSurfaceChanged,
+  ndkTouchDrag/Press/Release) y el único load es
+  `System.loadLibrary("GameNDKLIB")` (:19); cero reflexión a otros
+  símbolos.
+- **Lado export**: los 14 Java_* exportados del .so coinciden 14/14
+  con los declarados en el dex. createBackBuffer 0x6e33d,
+  GRP_BufferEffectUsingImage 0x69995, GRP_BufferEffectExceptImage
+  0x6a6f9, GRP_DrawBuffer 0x6a72d y GRP_DrawBufferAlpha 0x6a731 se
+  exportan con nombre PLANO (sin prefijo Java_) → JNI no puede
+  bindearlos ni dlsym alcanza a llamarlos.
+- **Conclusión**: las 5 funciones son CÓDIGO MUERTO en este binario
+  (no "dlsym desde Java"). El port NO debe implementarlas; el clúster
+  de screen-effects renderiza directo (drawBack/FrontScreenEffect,
+  §36.21), sin FBO backbuffer. HIPÓTESIS CERRADA.
 
 ### 36.15.3 Lecciones de método
 
@@ -4364,6 +4419,64 @@ externo libere el contenedor (freeParticleObjectUsingIndex 0x67c10).
   0x79250 = **g_nGameCounter** ✓.
 - randSigned = 0x6bbd4 (§36.34) reutilizado 3 veces en estado 2.
 
+### 36.36.5 U-BM5.28 [C04] (2026-12-16, BRAVO) — censo de escritores de 0x1EC188/0x1EC184: RESUELTO (mitades de pantalla)
+
+Censo completo de las 161 palabras de pool .text = `0xfffff35c` (slot
+0x79210 → 0x1EC188) / `0xfffff360` (slot 0x79214 → 0x1EC184): 161/161
+sitios resueltos insn-a-insn (ldr literal → ldr [GOTbase, lit] → acceso;
+GOTbase = 0x79EB4 verificada en ambos escritores: `add r5, pc` @0x1b1fe
+con lit 0x5ecb2 → 0x5ecb2+0x1b202 = 0x79EB4; `add r4, pc` @0x6e1f8 con
+lit 0xbcb8 → 0xbcb8+0x6e1fc = 0x79EB4).
+
+- **ESCRITORES (únicos, 4 str en 2 funciones; todo el resto son ldr):**
+  - `initScreenSize` 0x1b1f5: `str r2,[r3]` @0x1b2b8 → **0x1EC188** y
+    `str r2,[r3]` @0x1b2c4 → **0x1EC184**. Valor: r2 = *(slot 0x791F8)
+    (width, arg0 escrito @0x1b20e) `asrs r2,r2,#1` @0x1b2b6 →
+    **0x1EC188 = width>>1**; r2 = *(slot 0x791FC) (height, arg1 escrito
+    @0x1b21c) `asrs r2,r2,#1` @0x1b2c2 → **0x1EC184 = height>>1**.
+  - `GL_SetCurrentBuffer` 0x6e1f0: `str r1,[r0]` @0x6e20c → **0x1EC188**
+    y `str r2,[r1]` @0x6e212 → **0x1EC184**. Valor: r1 = arg1 (width,
+    escrito a *(0x791F8) @0x6e1fe) `asrs r1,r1,#1` @0x6e204 → width>>1;
+    r2 = arg2 (height, escrito a *(0x791FC) @0x6e206) `asrs r2,r2,#1`
+    @0x6e20a → height>>1.
+- **Nombres** (familia SCR*): **0x1EC188 = g_nHalfScreenWidth**,
+  **0x1EC184 = g_nHalfScreenHeight** (mitades exactas de SCRWIDTH
+  0x1EC190 / SCRHEIGHT 0x1EC18C, recalculadas en cada resize/buffer).
+- **HIPÓTESIS §36.36.4 RESUELTA (refinada)**: no son radios de
+  dispersión propios; son las MITADES de pantalla. En
+  updateAllParticleObject (lectores 0x68496/0x684a6 caso 9, 0x68728/
+  0x6873e caso 7) se usan como rango de spawn/dispersión respecto a la
+  cámara (p.ej. caso 9 @0x684ac..0x684b4: `ldr r3,[r3]` (=halfH) +
+  `asrs r3,r3,#1` + `adds r3, r2, r3` con r2 = *(g_nCameraY) →
+  rec[0x14] = cameraY + halfH/2; la dispersión cubre ±halfScreen/2).
+- **85 funciones lectoras** (UI paint/touch de todos los menús,
+  updateCamera 0x241f2/0x241f6, gamePlayingPaint 0x567d4/0x56852, etc.)
+  — listado completo en el censo; sin escritores ocultos: el censo es
+  exhaustivo (161/161 words, 0 sin resolver).
+
+### 36.36.6 U-BM5.30 [C04] (2026-12-16, BRAVO) — HIPÓTESIS §36.36.3 RESUELTA: el ciclo de lluvia (arg!=0) solo termina por free externo
+
+Censo BL/BLX de freeParticleObjectUsingIndex 0x67c10 (decodificador
+Thumb BL correcto: S + J1/J2 XOR + imm10/imm11; validado contra los 11
+callers conocidos de createParticleObject 0x67b50 — coinciden 11/11 con
+el censo §18.2, incl. handleRemoveDropItem @0x4ee88):
+
+- **5 callers, todos EXTERNOS al dispatcher de partículas** (ninguno en
+  updateAllParticleObject 0x67d15 ni helpers):
+  1. `bl` @0x25b98 — loadMap (teardown de mapa);
+  2. `bl` @0x4e050 — clearDropItem;
+  3. `bl` @0x4e95e — getDropItem;
+  4. `bl` @0x4eea0 — handleRemoveDropItem (el mismo fn que CREA el
+     contenedor de lluvia vía bl createParticleObject @0x4ee88);
+  5. `bl` @0x58d12 — clearMyField.
+- **Conclusión**: la lluvia (caso 9, container[0x19]!=0, §36.36.3) es
+  un efecto ligado al ciclo de vida del DROP: se crea al soltar el item
+  y su ciclo infinito solo lo corta un free externo — la retirada del
+  drop (clear/get/handleRemove) o el teardown de mapa/campo. Nada en el
+  propio updater mata el contenedor (coherente con el kill-si-último
+  @0x68c86 que solo actúa cuando arg==0). HIPÓTESIS CONFIRMADA
+  estructuralmente; el port particle.c no necesita timer propio.
+
 ## 36.37 U-F0.79 [C04] (2026-12-15, tarde, rev. 69) — caso 10 del jt (0x6847e..0x685a4): lluvia hacia abajo — COMPLETO
 
 Entrada jt: 0x391 → **0x6847E** (0x67d5c + 2·0x391 = 0x67d5c+0x722 ✓).
@@ -4745,6 +4858,25 @@ binario (0 pool-words absolutos en rango GOT: todo el acceso va por el
 idioma ancla 0x79eb4 + offset negativo; el censo antiguo de §8 ya lo
 anticipaba). El censo de este §36.45 resuelve el idioma completo; los 4
 storers y los lectores listados están verificados insn a insn.
+
+### 36.45.1 CORRECCIÓN [C04] (2026-12-16, BRAVO, u-BM5.28/§36.36.5) — GL_SetCurrentBuffer NO es el único escritor
+
+El censo exhaustivo de §36.36.5 (161/161 words de pool 0xfffff35c/
+0xfffff360, método backward-k + base GOT cualquiera) encontró un 2º
+escritor que este §36.45 omitió: **initScreenSize 0x1b1f5** (252 B,
+dynsym, VIVO — único caller nativeStart 0x1c81c vía `bl` @0x1c876,
+verificado):
+- `str r2,[r3]` @0x1b2b8 → **0x1EC188 (CX) = width>>1** (asrs #1
+  @0x1b2b6 sobre *(slot 0x791F8) = arg0, escrito @0x1b20e);
+- `str r2,[r3]` @0x1b2c4 → **0x1EC184 (CY) = height>>1** (asrs #1
+  @0x1b2c2 sobre *(slot 0x791FC) = arg1, escrito @0x1b21c);
+- además escribe 0x1EC1A0 @0x1b206 y 0x1EC190 @0x1b20e (arg0 por deref
+  de slots 0x791F4/0x791F8).
+Los "exactamente 4 sitios" de este §36.45 son sólo los de
+GL_SetCurrentBuffer: el claim de unicidad queda RETIRADO. Sin impacto
+en el port (mismo invariante w/2, h/2) pero sí para cualquier razonado
+de "quién inicializa el centro de pantalla": la init JNI
+(nativeStart→initScreenSize) también lo fija antes del primer buffer.
 
 ## 36.46 U-F0.88 [C04] (2026-12-15, B-F1, rev. 78) — CONSUMIDORES de las tablas de oleada + sistema de imágenes de efectos (cadenas de punteros completas)
 
@@ -6126,15 +6258,17 @@ fresco ANTES de portear (pipeline: documento → port; dumps
   img[i] != 0 → GL_DestroyTexture @bl 0x6cc84 (dynsym 0x6cc85) e
   img[i] = 0; g_nFreeMemory (GOT 0x79458, literal 0x11750) = 0.
 
-**CORRECCIÓN a §17.3 (binario manda)**: las filas de ejemplo de
-g_anParticleData ("{4,5,6,7,1,30,0}, {9,10,11,12,8,5,1}, ...") NO
-corresponden a los bytes reales de 0x7eee0. Lectura cruda (struct, 20×7
-u32): fila 0 = todo 0; fila 1 = {0,0,9,10,11,0,0}; fila 4 =
-{0,0,1,2,3,0,0}; fila 7 = {4,5,6,7,0,0,0}; fila 9 = {0,0,0,0,0,0,8};
-fila 10 = {9,10,11,0,0,0,0}; fila 12 = {0,0,0,0,0,12,13}; fila 13 =
-{14,15,0,0,0,0,0}; resto todo 0. La tabla va EMBEBIDA en el port
-(particle_data_default) leída byte a byte del ELF; el golden T7 la
-valida contra el ELF real.
+**CORRECCIÓN de esta corrección (A-V9, cross-check ALFA — binario
+manda)**: el bloque previo de §36.80 decía que las filas de §17.3 NO
+eran los bytes reales y las sustituía por una lectura cruda a offset
+0x7eee0 — ERA AL REVÉS. El valor del GOT 0x79DC8 (0x7EEE0) es VADDR;
+el delta LOAD uniforme de 0x1000 da file offset 0x7DEE0, y los bytes
+reales son EXACTAMENTE las filas de §17.3 ({4,5,6,7,1,30,0},
+{9,10,11,12,8,5,1}, …, 20 filas no triviales; verificado con
+elfread vaddr-mapeado). La "lectura cruda" previa (fila 0 = todo 0,
+etc.) leía el file offset 0x7EEE0 = vaddr 0x7FEE0 (otro array).
+particle_data_default y particle_test.py corregidos en consecuencia
+(0x7DEE0); el golden T7 valida contra el ELF real.
 
 Layout del port (port/src/particle.h): pst_list y pool CONTIGUOS en el
 orden de la .bss real (0x126a48 → 0x126aa8) para reproducir el quirk
@@ -6169,28 +6303,37 @@ todos OK contra el driver C `tests/particle_golden.c`).
 
 ### jt verificada byte a byte (dump fresco /tmp/bf2/part_update.asm, 1937 ln)
 
-jt @0x67d5c, 18 entradas ×4 B leídas del ELF. **DOS CORRECCIONES al
-doc §36.31**:
+> **CORRECCIÓN A-V7 (cross-check ALFA, rev. 137)**: la jt NO es de
+> entradas ×4 B: `bl 0x6e9a4` = `__gnu_thumb1_case_uhi` → **18 entradas
+> u16 @0x67d5c, target = 0x67d5c + 2×entrada**. La tabla ×4 B de la
+> rev. 136 era una lectura desalineada (solo coincidían 2/18 targets).
+> Los targets de los `case` del PORT (`particle.c`) SÍ son los reales
+> (verificados uno a uno contra esta tabla) — el defecto era solo de
+> este doc, no del código.
 
-- caso 5 → target **0x680b4** (§36.31 decía 0x680b8; errata de
-  transcripción: el handler orbita arranca en 0x680b4).
-- caso 8 → target **0x6832c** (§36.31 decía 0x68330; misma errata).
-
-Tabla completa verificada: [0]=0x67dc4(wrap), 1=0x67e04, 2=0x67e34,
-3=0x67eb4, 4=0x68064, 5=0x680b4, 6=0x68110, 7=0x6831c, 8=0x6832c,
-9=0x684ac, 10=0x684a4, 11=0x6849c, 12=0x68494, 13=0x6848c,
-14=0x68484, 15=0x6847c, 16=0x684ac, 17=0x6847c (compartidos con
-falls-through internos; 0x6847c-0x684ac son thunks de 2-4 insn).
+jt @0x67d5c, 18 entradas u16 leídas del ELF. Targets reales:
+[0]=0x67d80, 1=0x67d90, 2=0x67e06, 3=0x67f1e, 4=0x68020, 5=0x680b4,
+6=0x68184, 7=0x6827c, 8=0x6832c, 9=0x683ba, 10=0x6847e, 11=0x685a4,
+12=0x6868a, 13=0x6879e, 14=0x688b8, 15=0x689ba, 16=0x68a7a, 17=0x68b70.
+(La tabla previa de la rev. 136 — 0x67dc4/0x67e04/0x67e34/…/0x6847c —
+queda invalidada.)
 
 ### Tablas de spawn de los casos 1-4: m_anDiagonalDirection (resuelve §36.29.2)
 
 Los spawns de los casos 1-4 indexan la tabla de slots **0x79dcc
 m_anDiagonalDirection** (GOT), NO una tabla gemela de 3 entradas: la
 ambigüedad de §36.29.2 queda resuelta — solo existe la tabla de 8.
-Valores .data reales del ELF:
+Valores .data reales del ELF (**CORRECCIÓN A-V7**: la rev. 136 leyó
+FILE OFFSET en vez de VADDR — delta LOAD 0x1000; vaddr vía elfread):
 
-- `m_anDiagonalDirection` @0x7EEC0: 8×0 (todo ceros en el binario).
-- `m_anFanShapeDirection` @0x7EEA8: [0, 0, 0, 6, 7, 8].
+- `m_anDiagonalDirection` @0x7EEC0 (vaddr):
+  [1, 1, 1, -1, -1, 1, -1, -1] (la rev. 136 decía 8×0).
+- `m_anFanShapeDirection` @0x7EEA8 (vaddr):
+  [-1, -1, 0, -1, 1, -1] (la rev. 136 decía [0,0,0,6,7,8]).
+- `g_anParticleData` @0x7EEE0 (vaddr = file off 0x7DEE0): las filas de
+  §17.3 ({4,5,6,7,1,30,0}, {9,10,11,12,8,5,1}, …, 20 filas no
+  triviales) — la rev. previa leía el file offset 0x7EEE0 (vaddr
+  0x7FEE0, todo 0). Corregido en particle.c + particle_test.py (A-V9).
 
 Selección: casos 1/2/3/4/13/15/16 usan `j & 3` (índice 0-3, mitad de
 tabla); casos 14/17 usan `j % 3` sobre la tabla fan (idivmod
@@ -7576,3 +7719,108 @@ lección: verificar `git ls-tree <rama> <ruta>` antes de declarar
 "no commiteado". Nota: docs/jni-dex se trajo temporalmente a mi árbol
 solo para este spot-check y NO se commitea en agent/alfa (lane DEX de
 BRAVO, [C13]).
+## §37 B-M5.12 (2026-12-16, BRAVO, reloj ~70min) — port updateAllEffectObject 0x67060 + initEffectObject 0x67ad0, criterio de orden resuelto
+
+Retrazado insn-a-insn de las 2 funciones NO portadas del clúster (§4:
+"verificación exacta del criterio pendiente al portear" — RESUELTO aquí)
+con tools/fase0_dis2.py 0x67060..0x67158 y 0x67ad0..0x67b50 (ancla GOT
+r5/r4 = 0x79eb4 en ambas; slots: 0x79d94 contador, 0x79d90 lista,
+0x79d98 flag, 0x79a3c handles, 0x79d8c pool, 0x79db0 S).
+
+### §37.1 updateAllEffectObject 0x67060 (0xf8 B, caller 1: 0x55df0)
+1. Bucle i=0.. con **count RELEÍDO cada vuelta** (0x6709e `ldr r1,[r7]`,
+   r7 = *(0x79d94)).
+2. **QUIRK NUEVO (corrige §4.3)**: `list[i] == 0` → `beq 0x67144`
+   (@0x6707a) = **RETURN inmediato de la función entera**, no `continue`.
+   Un NULL en la lista aborta el tick de TODOS los siguientes.
+3. Expiración: frame = ++rec[0x24] (@0x6707c-82; init -1 → primer frame
+   cuenta 0, quirk 11 de §4.4 confirmado); `frame >= rec[0x28]` →
+   `bl freeEffectImage 0x66d70` (@0x6708a), rec[8] = -1 (rsbs @0x67092),
+   *(0x79d98) = 1 (@0x67096-9a).
+4. Fase final solo si flag (0x670ac-b4):
+   - **Pasada 1**: selección DESCENDENTE por rec[8] sobre [0..count):
+     para i fijo (r0 = &list[i]), j = i+1..count-1 (r2 = &list[j]):
+     swap si list[i]->[8] < list[j]->[8] (@0x670d4-e2, cmp r6,r5 + bge).
+     Los -1 inactivos se hunden al final.
+   - **Reconto** (@0x670f6-14): count = nº de LÍDERES con rec[8] >= 0,
+     corte en el primer negativo (blt @0x67104); str count @0x67114.
+   - **Pasada 2**: selección ASCENDENTE por rec[8] sobre el prefijo
+     activo [0..count): swap si list[i]->[8] > list[j]->[8]
+     (@0x67126-34, cmp r7,r6 + ble). MISMA estructura de doble pasada
+     que las partículas (§10.4), con clave rec[8] (índice de slot) en
+     lugar de rec[0xc].
+   - No es estable (selección, no burbuja): el orden relativo entre
+     iguales NO se conserva — el port replica el algoritmo exacto.
+
+### §37.2 initEffectObject 0x67ad0 (0x80 B, caller 1: 0x2273a)
+Orden exacto: zeroea handles[398] (0xc7*8 = 0x638 B @0x67ad6-ae6,
+slot 0x79a3c); memset pool 32×0x2c = 0x580 (@0x67ae8-f6, slot 0x79d8c;
+**rec[8] = 0, NO -1** — distinto de initEffectSystem 0x66b80: tras el
+init maestro make NO encuentra slot y devuelve -1); lista de activos =
+OFFSETS i*0x2c x32 (@0x67afa-b14, quirk 10 de §4.4 confirmado; NO
+toca list[32]); count = 0 (@0x67b16-1c); flag = 0 (@0x67b1e-22);
+memset S = *(0x79db0) 0x18 B (@0x67b24-b28); `bl initParticleEffectObject
+0x67a5c` (@0x67b2c).
+
+### §37.3 Port y golden (B-M5.12)
+- `port/src/effectimg.{c,h}`: `effectimg_tick_all` (0x67060 1:1, incluido
+  el abort por NULL) y `effectimg_init_master` (0x67ad0 1:1; los accesos
+  cruzados S 0x79db0 e initParticleEffectObject van por hooks nuevos del
+  struct: screen_S / init_particle — wiring rayapp.c = COORD).
+- Golden extendido: driver +initm/tick/lsthack/lstd/flag, espejo + modelo
+  de la doble pasada; 6 casos nuevos (initm, tick_expiry, tick_null,
+  tick_noop, initm_make_fail, tick_null_after_expire) → **16/16 OK**.
+- Suite completa 175/175, make all + make rayapp 0 warnings.
+
+## §38 B-M5.13 (2026-12-16, BRAVO, reloj ~88min) — port familia por-arma: loadAttackEffectImages 0x66ebc + freeEffectImagesByEffectType 0x66f60 + freeAttackEffectImages 0x67038
+
+Trazado insn-a-insn verificado esta unidad (tools/fase0_dis2.py
+0x66ebc..0x67060; dynsym confirma los 3 nombres + getWeaponEffectDataIndex
+0x66d61, createImage 0x60281, GL_DestroyTexture 0x6cc85). Refina §4:
+
+### §38.1 loadAttackEffectImages 0x66ebc (0xa4 B, caller 1: 0x5b41a)
+- wi = `getWeaponEffectDataIndex 0x66d60` (@0x66eca; §4 decía "hook
+  externo": es el getter de current de ESTE módulo); wi < 0 → return.
+- Fila wi de current_ids (GOT 0x79448, s16 stride 2, 0x52 B): **tipo < 0
+  CORTA el barrido** (blt 0x66f3a @0x66ef6 — no es "skip").
+- Capas: ids = *(GOT 0x79d9c), base = tipo*0x20; para j = 0..7 (word):
+  id < 0 → **siguiente tipo** (blt 0x66f34 @0x66f0c, no return); si
+  handles[id] == 0 → sprintf(buf memset 0x40, fmt 0x773ea) +
+  `createImage(&handles[id], buf) 0x60280` (@0x66f2a).
+- Canary + epílogo.
+
+### §38.2 freeEffectImagesByEffectType 0x66f60 (0xd8 B, caller 1: 0x67050)
+- marcas[8] = memset 0 (@0x66f66-f6e) y copia de las 8 capas del tipo
+  (ids + tipo*0x20, @0x66f7e-f8e).
+- Scan de activos (list 0x79d90, count 0x79d94): rec[0] == tipo →
+  **RETURN @0x6701c SIN destruir Y SIN \*0x79458 = 0** (§4 ya lo tenía;
+  confirmado: el fm=0 @0x67014-1a queda saltado).
+- **Sharing PRODUCTO CRUZADO (CORRECCIÓN A-V18, rev.2 — el "índice a
+  índice" anterior era FALSO)**: doble bucle anidado. Exterior a
+  (r3 = a*4, avanza @0x66fd8; re-inicia b @0x66fe0 con `movs r2,#0`);
+  interior b (r2 = b*4, @0x66fb2-fd6): `r1 = ids[tipo*8+b]`; si
+  `r1 < 0` → **`blt @0x66fb6 ABORTA el scan b y pasa al siguiente a**`;
+  si `ids[activo*8+a] == r1` → `marcas[a] = -1` (@0x66fc6-d0). 64 cmp
+  por record. Evidencia ALFA §36.106 (commit fd58506) re-verificada
+  contra dump propio (dis2 0x66f60..0x67038).
+- Destruye las no marcadas (GL_DestroyTexture 0x6cc84, handles[v] = 0)
+  y \*(GOT 0x79458) = 0.
+
+### §38.3 freeAttackEffectImages 0x67038 (0x28 B, callers 2: 0x5b3ec/0x5b404)
+- Fila wi de current_ids (GOT 0x79448): tipo < 0 → RETURN (@0x6704c);
+  si no `bl freeEffectImagesByEffectType 0x66f60` (@0x67050). Bucle
+  stride 2 hasta 0x52.
+
+### §38.4 Port y golden (B-M5.13)
+- `port/src/effectimg.{c,h}`: `effectimg_load_for_weapon` (0x66ebc 1:1;
+  getWeaponEffectDataIndex 0x66d60 por hook nuevo get_weapon_index),
+  `effectimg_release_weapon_tipo` (0x66f60 1:1) y
+  `effectimg_free_for_weapon` (0x67038 1:1). Wiring rayapp.c = COORD.
+- Golden extendido: driver +gwidx/loadw/relwt/freew; espejo + modelos;
+  5 casos nuevos (loadw crea-solo-faltantes y corta, loadw_neg, relwt
+  activo-mismo-tipo sin fm=0, relwt sharing, freew) → 21/21 OK.
+  **A-V18 (rev.2)**: relwt corregido a producto cruzado + caso nuevo
+  `relwt_cross` NO alineado (ids 3={10..17}, rec tipo 4 ids={17,99,...}:
+  marks[0] = -1 protege el 10 — CONSERVA 10, destruye 11..17; el
+  mismo-índice no distinguía; verificado a mano por ALFA, A-V20) →
+  **22/22 OK**. Suite completa 175/175, make all + rayapp 0 warnings.

@@ -213,7 +213,9 @@ CC = os.environ.get("CC", "cc")
 def compile_bin():
     subprocess.run([CC, "-O2", "-std=c99", "-Wall", "-Wextra", "-I", SRC,
                     os.path.join(TESTS, "kill_golden.c"),
-                    os.path.join(SRC, "kill.c"), "-o", BIN],
+                    os.path.join(SRC, "kill.c"),
+                    os.path.join(SRC, "grp.c"),
+                    os.path.join(SRC, "raster.c"), "-o", BIN],
                    check=True, stdout=subprocess.DEVNULL)
 
 

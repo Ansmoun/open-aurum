@@ -1,5 +1,6 @@
 #include "kill.h"
 #include "gamedata.h"
+#include "grp.h"
 
 #include <string.h>
 
@@ -212,4 +213,85 @@ void kill_dbg_draw_state(int x, int c, unsigned int handle)
 void kill_dbg_frame(int v)
 {
     kill_frame_counter = v;
+}
+
+/* Contador de digitos @0x6bc90 (0x7bc90): r5 = (num|(num-1))>>31 = 1 si
+ * num <= 0; do-while con division con signo 10 (0x6e9b8). */
+static int kill_num_digits(int num)
+{
+    int r5 = (num <= 0);
+    int r4 = 0;
+    int r3;
+
+    do {
+        r3 = r4 + r5;
+        r4++;
+        if (num > 0)
+            num /= 10;
+    } while (num > 0);
+    return r3;
+}
+
+/* drawImageNumber @0x6084c (ver kill.h para el trazado completo). */
+void kill_draw_image_number(Canvas *vp, const unsigned char *const *tbl_a,
+                            const unsigned char *const *tbl_b, int num,
+                            int x, int y, int a3, int a4, int a5, int style,
+                            int spacing, int scale, int alpha)
+{
+    const unsigned char *const *tbl = tbl_a;
+    const unsigned char *img;
+    int w, h, off, count, spc, dwe, total, acc = 0, i;
+
+    switch (style) {                    /* jt uqi @0x60888 */
+    case 0:
+        off = 0x3c; w = 8; h = 9;
+        break;
+    case 3:
+        tbl = tbl_b; off = 4; w = 14; h = 17;
+        break;
+    case 5:
+        tbl = tbl_b; off = 0x30; w = 4; h = 7;
+        break;
+    case 6:
+        tbl = tbl_b; off = 8; w = 21; h = 20;
+        break;
+    case 7:
+        tbl = tbl_b; off = 0x2c; w = 5; h = 7;
+        break;
+    case 8:
+        tbl = tbl_b; off = 0x28; w = 6; h = 7;
+        break;
+    default:                            /* 1/2/4 y >8: @0x608da */
+        img = 0; off = 0; w = 0; h = 0;
+        goto draw;
+    }
+    img = tbl[off >> 2];
+
+draw:
+    count = kill_num_digits(num);                       /* 0x6bc90 */
+    spc = spacing + spacing * scale / 10;               /* 0x608e0-f0 */
+    dwe = w + w * scale / 10;                           /* 0x608f2-00 */
+    total = count * (dwe + spc) - spc;                  /* 0x60904-06 */
+    grp_set_align(&x, &y, total, h, a3);                /* 0x60916 */
+    x += total;                                         /* 0x6091a-1e */
+
+    for (i = 0; i < count; i++) {
+        int step = dwe + (i == 0 ? 0 : spc);            /* 0x60932-40 */
+        int dx;
+        int digit;
+
+        grp_set_alpha(alpha);                           /* 0x60926 */
+        grp_set_scale(scale);                           /* 0x6092c */
+        acc += step;                                    /* 0x60948 */
+        dx = x - acc;                                   /* 0x6094e */
+        digit = num % 10;                               /* idivmod 0x6ea94 */
+        if (img) {
+            grp_draw_subimage_ex(vp, img, a4, a5 & 0xff, dx, y, w, h,
+                                 digit * w, 0, 0);      /* 0x60974 */
+        } else {
+            grp_set_scale(0);                           /* 0x69678 */
+            grp_set_alpha(0xff);                        /* 0x6967e */
+        }
+        num /= 10;                                      /* 0x6097c */
+    }
 }

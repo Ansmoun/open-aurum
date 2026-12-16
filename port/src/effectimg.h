@@ -55,6 +55,12 @@ struct EffectImgPool {
     int32_t  *free_memory;                         /* *(0x79458) */
     int  (*create_image)(uint32_t *slot, const char *path); /* 0x60280 */
     void (*destroy_texture)(uint32_t tex);                  /* 0x6cc84 */
+    int32_t (*get_weapon_index)(void);     /* 0x66d60 getWeaponEffectDataIndex */
+    int32_t loadw_gwidx_ret;               /* retorno del hook en el golden */
+    int32_t *screen_S;         /* *(0x79db0): memset 0x18 por initEffectObject
+                                * 0x67ad0 (la misma S de screenfx, 6 ints) */
+    void (*init_particle)(void); /* 0x67a5c initParticleEffectObject,
+                                  * llamado al final de initEffectObject */
 
     /* registro para el golden */
     int create_count;
@@ -82,5 +88,55 @@ void effectimg_set_current(EffectImgPool *m, int32_t v);
 int32_t effectimg_get_current(EffectImgPool *m);
 void effectimg_release_tipo(EffectImgPool *m, const uint8_t *rec);
 void effectimg_free_all(EffectImgPool *m);
+
+/* initEffectObject @0x67ad0 (0x80 B): init maestro de la escena de juego
+ * (caller 1: 0x2273a). Zeroea handles[398], memset pool 32x0x2c a 0 y en
+ * el MISMO loop rec[8] = -1 (str r7,[r1,#8] @0x67b0c con r7 = -1 por
+ * rsbs @0x67afe) — igual que effectimg_init 0x66b80, make SI encuentra
+ * slots tras el init maestro (A-V15). Lista de activos = 0 x32 (stm
+ * r2!,{r6} @0x67b0e con r6 = 0 constante @0x67b04; los offsets solo
+ * viven en la aritmetica de direcciones adds r1,r5,r3 @0x67b08), count
+ * = 0, flag = 0, memset S 0x18 y bl initParticleEffectObject (hooks
+ * screen_S / init_particle). */
+void effectimg_init_master(EffectImgPool *m);
+
+/* updateAllEffectObject @0x67060 (0xf8 B, caller 1: 0x55df0, epilogo de
+ * updateGamePlaying): por activo i < count (count RELEIDO cada vuelta):
+ * list[i] == 0 -> RETURN inmediato del bucle entero (quirk 0x6707a: NULL
+ * aborta, no continua); frame = ++rec[0x24] (init -1: primer frame
+ * cuenta 0); frame >= rec[0x28] -> freeEffectImage 0x66d70
+ * (effectimg_release_tipo), rec[8] = -1, flag = 1. Despues, si flag:
+ * flag = 0; seleccion DESCENDENTE por rec[8] sobre [0..count) (los
+ * -1 inactivos se hunden); count = nº de lideres con rec[8] >= 0 (corte
+ * en el primer negativo); seleccion ASCENDENTE por rec[8] sobre el
+ * prefijo activo [0..count). Misma doble pasada que las particulas
+ * (fase0_efectos_particulas.md §10.4). */
+void effectimg_tick_all(EffectImgPool *m);
+
+/* Familia por-arma (lazy load/free de las capas del arma activa):
+ *
+ * loadAttackEffectImages @0x66ebc (0xa4 B, caller 1: 0x5b41a): wi =
+ * getWeaponEffectDataIndex 0x66d60; si wi < 0 return; para cada tipo
+ * s16 de la fila wi de current_ids (stride 2, 41 entradas): tipo < 0
+ * CORTA el barrido; para capa j = 0..7 del tipo: id < 0 pasa al
+ * siguiente tipo; si handles[id] == 0 crea effect_%d.png (sprintf buf
+ * memset 0x40 + createImage 0x60280). */
+void effectimg_load_for_weapon(EffectImgPool *m);
+
+/* freeEffectImagesByEffectType @0x66f60 (0xd8 B, caller 1:
+ * freeAttackEffectImages 0x67050): copia las 8 capas del tipo a
+ * marcas; si un rec ACTIVO tiene rec[0] == tipo -> RETURN SIN destruir
+ * y SIN *0x79458 = 0 (0x6701c); si no: PRODUCTO CRUZADO (A-V18):
+ * doble bucle anidado a (exterior, 0x66fd8/fe0) x b (interior,
+ * 0x66fb2-fd6) — marcas[a] = -1 si ids[activo*8+a] == ids[tipo*8+b]
+ * para cualquier b del prefijo no-negativo (blt 0x66fb6 aborta el
+ * scan b); destruye las no marcadas (GL_DestroyTexture 0x6cc84) y
+ * *0x79458 = 0. */
+void effectimg_release_weapon_tipo(EffectImgPool *m, int32_t tipo);
+
+/* freeAttackEffectImages @0x67038 (0x28 B, callers 2: 0x5b3ec/0x5b404):
+ * para cada tipo s16 de la fila wi de current_ids: tipo < 0 -> return;
+ * si no freeEffectImagesByEffectType(tipo). */
+void effectimg_free_for_weapon(EffectImgPool *m, int32_t wi);
 
 #endif

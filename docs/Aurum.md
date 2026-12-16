@@ -367,19 +367,37 @@ visible = pose_idx < umbral
 
 [OK] `defineRealCount` es un array global indexado por b0, cargado en `checkAndCreate<Slot>`.
 
-### 4.9 drawUnitImg
-[OK] Firma: `drawUnitImg(img_ptr, x_final, y_final, unit[0xc9])`
-[OK] `unit[0xc9]` = flag de dirección/flip (0 = normal, otros = variaciones).
+### 4.9 drawUnitImg (CONTRATO VERIFICADO insn a insn, u-BM5.45/47/48)
+[OK] Firma real: `drawUnitImg(img r5, x r6, y r7, mode r4, COLOR/ESCALA
+[sp,#0x38] = 5º arg POR STACK)`. `unit[0xc9]` = MODO de dibujado
+(tinte/alpha/escala), NO flag de flip (corrección: el flip va por estado
+global GL_SetFlipType 0x6ced8, ver texex.h B-M5.10). El 5º arg = u[0xcc]
+(color RGB GRP) o la escala del unit en modo 9.
 
-[OK] Modos (evidencia: objdump 0x60730-0x60844):
+[OK] Modos (0x60730-0x60844, callee verificados por dynsym):
 ```
-mode 0: GRP_DrawSubImage (normal)
-mode 1: flip horizontal + scale=10
-mode 3: alpha blending
-mode 4-9: variaciones de color/blend
+default (0 y >10): draw 0x69618 normal, sin estado
+mode 1:  GRP_SetScale(10) -> draw EX 0x69736
+mode 2:  GRP_SetColor(0xffffff) + SetScale(10) -> 0x69736
+mode 3:  GRP_SetAlpha(u[0xcc]) -> draw 0x6964a
+mode 4:  GRP_SetColor(color) -> 0x69668 style 1  (tinte)
+mode 5:  GRP_SetColor(color) -> 0x69668 style 4  (tinte)
+mode 6:  GRP_SetColor(color) -> 0x69668 style 5  (tinte)
+mode 7:  sin color -> 0x69668 style 2 (texenv COMBINE)
+mode 8:  sin color -> 0x69668 style 3 (texenv COMBINE)
+mode 9:  GRP_SetScale(escala del unit) -> 0x69736
+mode 10: GRP_SetAlpha(u[0xcc]) -> 0x69668 style 7
 ```
 
-[OK] No hay flip por slot. El flip es global al unit vía `unit[0xc9]`.
+[OK] Tinte (modos 4/5/6) = MODULATE + glBlendFunc(GL_SRC_ALPHA, GL_ONE):
+aditivo modulado, port 1:1 en canvas_blit_tinted (u-BM5.48). Cadena
+completa: drawUnit 0x5c83c fija u[0xc9]/u[0xcc] por efecto de estado
+(modo 10 = tipos {0x53-56,0x58-68,0x104-10C,0x10E-F,0x113-119} color
+0x000000ff; modo 5 = estado 0xe / updateBossUnit color 0x87d2ee) ->
+drawNormalSizeUnit (7 call sites de drawUnitImg) -> GRP_SetColor ->
+0x6dd00 -> 0x6d288 -> glColor4f(m_f*). Los 14 callers de drawUnitImg se
+reparten 7 en drawNormalSizeUnit 0x44d50-0x454b6 y 7 en drawScalingUnit
+0x454b8-0x45d4a (u-BM5.49/54, corrección u-BM5.49b).
 
 ---
 

@@ -365,3 +365,167 @@ void unitpool_delete_group_unit(const UnitPoolEnv *env, int type,
         env->unit_counts[type] = (unsigned char)count;
     }
 }
+
+/* resetOurUnitStat @0x5ad1a (dynsym 0x5ad1b, 402 B, fin 0x5aeac):
+ * resets + formulas de stats del lider al respawnear (spawnMyUnit
+ * 0x5b898, bl @0x5b992, arg1 = getBladeDataValue(id 9) @0x5b98a).
+ * Determinista: las 6 blx 0x6e9b8 son __aeabi_idiv (division con
+ * signo, truncado hacia cero) y el bl 0x6e990 @0x5ada6 es el
+ * trampolin __gnu_thumb1_case_uqi (switch, tabla 0x5adaa bytes
+ * 02 06 0d 13 -> casos 0..3 en 0x5adae/b6/c4/d0), no llamadas.
+ * Trazado fino: [sp,#0xc] se reutiliza (b @0x5adfc, arg1+2
+ * @0x5ae20) y el divisor del 2o cociente grande es h1+5 (r1 en
+ * 0x5ae32), no 40. Los clamps 0x5ae94-0x5aea6 corren SIEMPRE
+ * (tambien en el path de gate fallido, b @0x5ad2e). */
+void unitpool_reset_our_unit_stat(unsigned char *u, int arg1)
+{
+    if ((short)*(unsigned short *)(u + 0xa6) == 0) {
+        u[0xda] = 0;
+        u[0xdb] = 0;
+        *(int *)(u + 0x20) = 10;
+        *(int *)(u + 0x28) = 10;
+        for (int off = 0x34; off <= 0x40; off += 4)
+            *(int *)(u + off) = 1;
+        for (int off = 0x44; off <= 0x60; off += 4)
+            *(int *)(u + off) = 0;
+        *(short *)(u + 0x64) = 0;
+        *(short *)(u + 0x66) = 0;
+        *(short *)(u + 0x68) = 0;
+        *(short *)(u + 0x6a) = 0;
+        *(short *)(u + 0x70) = 1;
+        *(short *)(u + 0x78) = 1;
+        *(short *)(u + 0x7a) = 1;
+        *(short *)(u + 0x7c) = 1;
+        *(short *)(u + 0x7e) = 0;
+        *(short *)(u + 0x80) = 0;
+        *(short *)(u + 0x90) = (short)arg1;
+        int r6 = 0, r7 = 0, sp4 = 0, sp8 = 0;
+        int c = (signed char)u[0x82] - 1;
+        if (c > 3) {
+            r6 = 0;
+            r7 = 0;
+        } else {
+            switch (c) {
+            case 0:
+                *(short *)(u + 0x68) = 0x12c;
+                r7 = arg1;
+                r6 = 0;
+                break;
+            case 1:
+                *(short *)(u + 0x6a) = 0x12c;
+                r7 = 0;
+                r6 = arg1;
+                break;
+            case 2:
+                *(short *)(u + 0x66) = 0x12c;
+                r6 = 0;
+                sp4 = arg1;
+                r7 = 0;
+                break;
+            default:
+                *(short *)(u + 0x64) = 0x12c;
+                r6 = 0;
+                sp8 = arg1;
+                r7 = 0;
+                break;
+            }
+        }
+        int b = 3 * arg1 + 0x14 + 0x1b * arg1 / 10;
+        int v1 = b - (short)(arg1 / 10) - 10;
+        *(int *)(u + 0x20) = v1;
+        *(int *)(u + 0x1c) = v1;
+        int h1 = 3 * arg1 / 0x28;
+        int t = (0x19 * arg1 + 0x32) * (arg1 + 2) / 10 + 0x64;
+        int h2 = t / (h1 + 5);
+        int v2 = ((0x12 * arg1 + 0x24) * (arg1 + 2) / 10 + 0x64) / 0x28;
+        int s = h2 + v2 - arg1 - 3;
+        *(int *)(u + 0x38) = h2 + v2;
+        *(int *)(u + 0x40) = h2 + v2;
+        *(int *)(u + 0x3c) = s;
+        *(int *)(u + 0x34) = s;
+        *(short *)(u + 0x70) = 0;
+        *(short *)(u + 0x78) = 0x50;
+        *(short *)(u + 0x7c) = 5;
+        *(short *)(u + 0x7e) = 0x64;
+        int k = s / 0x64;
+        *(int *)(u + 0x44) = sp8 * k;
+        *(int *)(u + 0x48) = sp4 * k;
+        *(int *)(u + 0x4c) = r7 * k;
+        *(int *)(u + 0x50) = r6 * k;
+    }
+    if (*(int *)(u + 0x1c) > *(int *)(u + 0x20))
+        *(int *)(u + 0x1c) = *(int *)(u + 0x20);
+    if (*(int *)(u + 0x24) > *(int *)(u + 0x28))
+        *(int *)(u + 0x24) = *(int *)(u + 0x28);
+}
+
+/* spawnMyUnit @0x5b898 (508 B, fin 0x5ba72): ver contract_unidades §4 y
+ * el detalle insn-a-insn en unitpool.h. Los ptr entries del pool guardan
+ * INDICE de unidad (convencion host 64-bit, ver unitpool_add_new_unit).
+ * Ojo 1:1: el barrido de la fase 1 usa el byte counts[0] leido UNA vez
+ * (r4 @0x5b908) — no relee counts tras cada deleteUnit (los slots pueden
+ * quedar stale en el asm y el port replica exactamente ese acceso). */
+void unitpool_spawn_my_unit(const SpawnMyUnitEnv *env)
+{
+    const UnitPoolEnv *pool = env->pool;
+    int sb = (signed char)*env->select_blade;               /* 0x5b8a8-b0 */
+    if (sb < 0)                                             /* b 0x5ba70 */
+        return;
+    if ((short)*env->cool_time > 0)                         /* 0x5b8bc-c4 */
+        return;
+    const unsigned char *srow = env->summon_tbl + sb * 0xa; /* 0x5b8ca-d0 */
+    int mid = (int)(unsigned short)(srow[2] | (srow[3] << 8));
+    int cost = env->blade_data_value(env->blade, sb, 8); /* [sp,#0x14] */
+    int count = (int)(unsigned char)
+        env->blade_data_value(env->blade, sb, 1);      /* [sp,#0x10] u8 */
+    int b9 = env->blade_data_value(env->blade, sb, 9); /* [sp,#0x20] */
+    unsigned char *lider = pool->units +
+        (size_t)*(unsigned int *)pool->unit_index * 0x1e0;  /* r5 @0x5b8aa */
+    if ((int)*(int *)(lider + 0x24) < cost)                 /* 0x5b8f6-900 */
+        return;
+    int n0 = pool->unit_counts[0];                          /* r4 @0x5b908 */
+    for (int k = n0 - 1; k >= 1; k--) {                     /* 0x5b916-0x5b95e */
+        unsigned int idx =
+            *(unsigned int *)(pool->unit_index + (size_t)k * 4);
+        unsigned char *u = pool->units + (size_t)idx * 0x1e0;
+        int px = (short)*(unsigned short *)(u + 0x92);      /* ldrsh 0x5b92c */
+        int py = (short)(*(unsigned short *)(u + 0x94) + 0x28);
+        env->set_damage_print(env->dp_ud, 8, px, py, 8);    /* bl 0x466c0 */
+        unitpool_delete_unit(pool, 0, (signed char)u[0]);   /* bl 0x4911c */
+    }
+    *(int *)(lider + 0x24) -= cost;                         /* 0x5b960-6a */
+    for (int i = 0; (signed char)i < (signed char)count; i++) {
+        unsigned char *u = unitpool_add_new_unit(pool, (short)mid, 0);
+        if (!u)                                             /* 0x5b986-8 */
+            continue;
+        unitpool_reset_our_unit_stat(u, (short)b9);         /* 0x5b992 */
+        int tx = unitpool_c_pto((short)
+            *(unsigned short *)(lider + 0x92));             /* 0x5b99e */
+        int ty = unitpool_c_pto((short)
+            *(unsigned short *)(lider + 0x94));             /* 0x5b9ac */
+        unitpool_drop_unit(pool, (unsigned)tx, (unsigned)ty,
+                           (signed char)u[0], 0);           /* 0x5b9c0 */
+        env->set_unit_status(u, 0);                         /* 0x5b9c8 */
+        env->particle_create((short)*(unsigned short *)(u + 0x92),
+                             (short)*(unsigned short *)(u + 0x94),
+                             1, 0, 0);                      /* 0x5b9de */
+        int v = env->blade_data_value(env->blade, sb, 5); /* 0x5b9e8 */
+        *(int *)(u + 0x20) = v;
+        *(int *)(u + 0x1c) = v;
+        v = env->blade_data_value(env->blade, sb, 3);  /* 0x5b9f6 */
+        *(int *)(u + 0x40) = v;
+        *(int *)(u + 0x38) = v;
+        u[0x83] = (unsigned char)
+            env->blade_data_value(env->blade, sb, 7);  /* 0x5ba04-0c */
+        v = env->blade_data_value(env->blade, sb, 4);  /* 0x5ba14 */
+        *(short *)(u + 0x70) = (short)v;                    /* 0x5ba1c */
+        v = env->blade_data_value(env->blade, sb, 6);  /* 0x5ba24 */
+        *(int *)(u + 0x18) = v;                             /* 0x5ba2a */
+        *(int *)(u + 0x14) = v * v;                         /* 0x5ba2c-2e */
+        v = env->blade_data_value(env->blade, sb, 0);  /* 0x5ba36 */
+        *(short *)(u + 0x1d8) = (short)v;                   /* 0x5ba42 */
+        *(short *)(u + 0x1da) = (short)v;                   /* 0x5ba48 */
+    }
+    *env->cool_time_total = 0x12c;                          /* 0x5ba6c */
+    *env->cool_time = 0x12c;                                /* 0x5ba6e */
+}

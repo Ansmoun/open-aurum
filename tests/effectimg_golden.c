@@ -15,6 +15,15 @@
  *   preload             -> "PL"
  *   rel <idx>           release por tipo con rec del pool -> "RL"
  *   freeall             -> "FA"
+ *   gwidx <v>           getWeaponEffectDataIndex hook -> v
+ *   loadw               loadAttackEffectImages 0x66ebc -> "LW"
+ *   relwt <tipo>        freeEffectImagesByEffectType 0x66f60 -> "RW"
+ *   freew <wi>          freeAttackEffectImages 0x67038 -> "FW"
+ *   initm               initEffectObject 0x67ad0 -> "IM <pcalls> <S0> <S5>"
+ *   tick                updateAllEffectObject 0x67060 -> "TK"
+ *   lsthack <i> <v>     list[i] = v ? &recs[v] : 0 (pokes de quirk NULL)
+ *   lstd                "LS <i> <val>" x32 (valores crudos de la lista)
+ *   flag                "FG <flag>"
  *   cnt                 "CN <count>"
  *   recd <i>            "RD <tipo> <capa> <dir> <idx> <x> <y> <frame> <a6>"
  *   hdz                 handles no nulos: "HZ <id> <handle>" por cada uno
@@ -32,6 +41,8 @@ static EffectImgPool *m = &env;
 static int32_t fm_val = 0x1234abcd;
 static int32_t ids_buf[64 * 8];
 static int16_t cur_buf[41];
+static int32_t s_buf[6];
+static int pcalls;
 static char dlog[1024][64];
 static int dlog_n;
 
@@ -54,6 +65,18 @@ static void rm_texture(uint32_t tex)
     m->last_destroy_tex = tex;
     if (dlog_n < 1024)
         snprintf(dlog[dlog_n++], sizeof dlog[0], "DT %u", tex);
+}
+
+static void init_particle_hook(void)
+{
+    pcalls++;
+}
+
+static int32_t gwidx_ret;
+
+static int32_t gwidx_hook(void)
+{
+    return gwidx_ret;
 }
 
 static char *tok(void)
@@ -94,7 +117,47 @@ int main(void)
             m->free_memory = &fm_val;
             memset(ids_buf, 0xff, sizeof ids_buf);
             memset(cur_buf, 0xff, sizeof cur_buf);
+            pcalls = 0;
             effectimg_init(m);
+        } else if (!strcmp(c, "initm")) {
+            int k;
+
+            for (k = 0; k < 6; k++)
+                s_buf[k] = 0x2a2a2a2a;
+            m->create_image = mk_image;
+            m->destroy_texture = rm_texture;
+            m->screen_S = s_buf;
+            m->init_particle = init_particle_hook;
+            m->free_memory = &fm_val;
+            effectimg_init_master(m);
+            printf("IM %d %u %u\n", pcalls, (uint32_t)s_buf[0],
+                   (uint32_t)s_buf[5]);
+        } else if (!strcmp(c, "tick")) {
+            effectimg_tick_all(m);
+            printf("TK\n");
+        } else if (!strcmp(c, "lsthack")) {
+            long i = num(), v = num();
+
+            m->list[i] = v ? (uintptr_t)m->recs[v] : 0;
+        } else if (!strcmp(c, "lstd")) {
+            int i;
+
+            for (i = 0; i < EFFECTIMG_POOL_OBJS; i++)
+                printf("LS %d %lu\n", i, (unsigned long)m->list[i]);
+        } else if (!strcmp(c, "flag")) {
+            printf("FG %d\n", m->flag_79d98);
+        } else if (!strcmp(c, "gwidx")) {
+            gwidx_ret = (int32_t)num();
+            m->get_weapon_index = gwidx_hook;
+        } else if (!strcmp(c, "loadw")) {
+            effectimg_load_for_weapon(m);
+            printf("LW\n");
+        } else if (!strcmp(c, "relwt")) {
+            effectimg_release_weapon_tipo(m, (int32_t)num());
+            printf("RW\n");
+        } else if (!strcmp(c, "freew")) {
+            effectimg_free_for_weapon(m, (int32_t)num());
+            printf("FW\n");
         } else if (!strcmp(c, "ids")) {
             long tipo = num();
             int k;

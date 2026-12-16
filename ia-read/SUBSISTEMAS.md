@@ -357,7 +357,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57dd8 | 0x67dd8 | `updateSkillBuff` | PORTADA | skill.c, skill.h |
 | 0x577bc | 0x677bc | `writeDataBuff` | ENTENDIDO | docs/contract_combate.md §10.3 (u160, sin port) |
 
-### EFECTOS/PARTICULAS — 30 funciones (portadas 7, faltantes 0, entendidas sin port 23)
+### EFECTOS/PARTICULAS — 45 funciones (portadas 13, faltantes 0, entendidas sin port 32)
 > REV. BRAVO 2026-12-15 ([C04]): el trazado del clúster 0x66b58..0x67158
 > (docs/fase0_efectos_particulas.md §4) añade 6 funciones NO listadas:
 > freeEffectObjectUsingIndex 0x66b68, getEffectObjectUsingIndex 0x66bcc,
@@ -365,6 +365,12 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 > freeAttackEffectImages 0x67038, updateAllEffectObject 0x67060 —
 > + familia laser/beam 0x67158..0x676bc (7 fns) e initEffectObject
 > 0x67ad0 sin fila. Filas añadidas abajo tras la tabla original.
+
+> REV. BRAVO 2026-12-16 (u-BM5.15): las 15 filas prometidas AÑADIDAS
+> abajo (6 del clúster + initEffectObject + 7 laser/beam +
+> drawEffectObject PORTADA via effectobj.c). Nombres verificados contra
+> dynsym del .so; drawEffectObject sigue sin dynsym (ADDR-NO-EN-INDEX
+> esperado en la validación del generador).
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -398,6 +404,21 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x56a9c | 0x66a9c | `skipMakeEffect` | ENTENDIDO | docs/contract_combate.md §8.2 (u159, sin port) |
 | 0x67930 | 0x77930 | `updateScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.6 (u159, sin port) |
 | 0x48fa8 | 0x58fa8 | `updateShake` | ENTENDIDO | docs/contract_combate.md §13.1 (u163, sin port) |
+| 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | ENTENDIDO | docs/contract_combate.md §18.3 (u168; rec[8]=-1 por índice + lista 0x79d90 a 0) |
+| 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | ENTENDIDO | docs/contract_combate.md §18.3 / docs/fase0_efectos_particulas.md §4 |
+| 0x66c64 | 0x76c64 | `createEffectObject` | PORTADA | effectimg.c (effectimg_make; golden tests/effectimg_test.py) |
+| 0x66ebc | 0x76ebc | `loadAttackEffectImages` | PORTADA | effectimg.c (effectimg_load_for_weapon; golden loadw) |
+| 0x67038 | 0x77038 | `freeAttackEffectImages` | PORTADA | effectimg.c (effectimg_free_for_weapon; golden freew) |
+| 0x67060 | 0x77060 | `updateAllEffectObject` | PORTADA | effectimg.c (effectimg_tick_all; golden tick_expiry) |
+| 0x67ad0 | 0x77ad0 | `initEffectObject` | PORTADA | effectimg.c (effectimg_init_master; golden initm) |
+| 0x67158 | 0x77158 | `drawRedRushBeam` | ENTENDIDO | docs/contract_combate.md §1.5 (u152, sin port) + fase0_efectos_particulas §12.1 |
+| 0x67190 | 0x77190 | `drawYellowFocusBeam` | ENTENDIDO | docs/contract_combate.md §1.6 (u152, sin port) + fase0_efectos_particulas §12.1 |
+| 0x67260 | 0x77260 | `drawLaser` | ENTENDIDO | docs/contract_combate.md §1.7 (u152, sin port) + fase0_efectos_particulas §12.1 |
+| 0x673dc | 0x773dc | `drawLaserEffect` | ENTENDIDO | docs/contract_combate.md §1.8 (u152, sin port) + fase0_efectos_particulas §12.1 |
+| 0x67568 | 0x77568 | `drawBossSkillLaser` | ENTENDIDO | docs/contract_combate.md §1.9 (u152, sin port) + fase0_efectos_particulas §12.1 |
+| 0x67628 | 0x77628 | `drawBossCanonBeam` | ENTENDIDO | docs/contract_combate.md §1.10 (u152, sin port) + fase0_efectos_particulas §12.1 |
+| 0x676bc | 0x776bc | `drawBossMardukBeam` | ENTENDIDO | docs/contract_combate.md §1.11 (u152, sin port) + fase0_efectos_particulas §12.1 |
+| 0x6776c | 0x7776c | `drawEffectObject` | PORTADA | effectobj.c (effectobj_draw; SIN dynsym — nombre por evidencia; 1:1 contract_combate §19.1 + fase0_efectos_particulas §8; golden tests/effectobj_test.py) |
 
 ### UNIDADES/PROGRESION — 117 funciones (portadas 68, faltantes 0, entendidas sin port 49)
 | ELF | Ghidra | Función | Estado | Referencia en port |

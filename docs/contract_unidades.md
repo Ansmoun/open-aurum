@@ -120,7 +120,7 @@ Grupos (corroborado aquí): `unitIndex (0x11181c)` = u32[3 grupos × 40], stride
 ### spawnMyUnit — 0x5b898 (Thumb, ~0x230 bytes)
 - Spawnea las unidades invocadas por el blade equipado. Caller: `paintGame` @0x230fa.
 - Gates: `selectBlade (0x7d808)` byte >= 0 Y `bladeCoolTimeCounter (0x11bbf4)` (s16) <= 0.
-- Datos: `BLADE_SUMMON_DATA (0x100418)` — records de 0xa por blade; word @`+selectBlade*0xa+2` = nº de unidades a invocar.
+- Datos: `BLADE_SUMMON_DATA (0x100418)` — records de 0xa por blade; **u16 @`+selectBlade*0xa+2` = TIPO/MONSTER-ID pasado a `addNewUnit(tipo, 0)` @0x5b982 (verificado insn a insn: r0 = (s16)[sp,#0x10] @0x5b97e; corrección u-BM5.44 — la versión anterior de esta línea lo llamaba "nº de unidades", error)**. El NÚMERO de unidades a invocar es `(s8)(u8)getBladeDataValue(selectBlade, 1)` @0x5b8dc-ea/0x5b96c-70 (bound del loop @0x5ba54-5e); el coste por unidad es `getBladeDataValue(selectBlade, 8)` @0x5b8d6.
 - Fase 1 — retirar unidades existentes del grupo 0: bucle hacia atrás sobre `unitIndex[0][i]` (count = byte unitIndexCount[0]); por cada una: `setDamagePrint(8, rec+0x92, rec+0x94+0x28, 8)` (cartel de daño "8") y `deleteUnit(0, (byte)rec[0])`. Luego `unitIndex[0](héroe)->+0x24 -= v` (descuento por unidad retirada).
 - Fase 2 — invocar: `for i in 0..n-1: u = addNewUnit(tipo, 0)`; si ok: `resetOurUnitStat(u, s16@var)`, `dropUnit(fieldMap (0x116508), cPtO(hero+0x92), cPtO(hero+0x94), (byte)u[0], 0)`, `setUnitStatus(u, 0)`, `createParticleObject(u, 2, 1, 0, 0)`; stats desde `getBladeDataValue(selectBlade, k)`:
   - k=5 → u+0x1c = u+0x20 = v

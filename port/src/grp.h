@@ -93,4 +93,17 @@ void grp_ui_box(Canvas *vp, const uint8_t *img, int iw, int ih,
                 int x, int y, int w, int h, int case_idx, uint32_t fill,
                 int alpha_fill);
 
+/* ---- u-BM5.70: GL_SetScale / GL_GetScale ------------------------------ */
+
+/* Par setter/getter de 1 palabra @ELF 0x6ce88 / 0x6ce98 (Ghidra
+ * 0x7ce88/0x7ce98; verificado con capstone en u-BM5.70): str r0 /
+ * ldr r0 sobre *(GOT 0x79e78) = 0x1ec1ac (variable en .bss, inicia
+ * 0; idiom 'add rX,pc' con PC crudo insn+4, igual que 0x79d30).
+ * Independiente del g_scale de GRP_SetScale 0x69240 (ese vive en
+ * otra variable y ademas aplica factor n*0.1+1.0). Consumidores por
+ * matriz: grp.c, paperdoll.c (la ruta de unidades no la llama,
+ * paperdoll.c:178). */
+void gl_set_scale(int n);
+int gl_get_scale(void);
+
 #endif

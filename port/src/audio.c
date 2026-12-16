@@ -110,7 +110,11 @@ void audio_play_bgm(Audio *a, int id)
 
 int audio_get_bgm(Audio *a)
 {
-    /* BGM_GetSoundNumber @0x7c168: numero de pista activo o -1. */
+    /* BGM_GetSoundNumber @0x6c169 ELF (Ghidra 0x7c169): lee
+     * m_nBGMSoundNumber @0x1ea138 via GOT; numero de pista activo o -1.
+     * SFX: loop de 32 en 0x6c144..0x6c162 (cmp #0x20 @0x6c162) llama
+     * JNI_loadEffectSound 0x1c5bd; BGM_LoadResource 0x6c135 ->
+     * JNI_LoadBGMResource 0x1c399. */
     return a ? a->bgm_current : -1;
 }
 

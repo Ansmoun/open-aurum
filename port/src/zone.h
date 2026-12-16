@@ -414,4 +414,41 @@ typedef struct ZoneClearUiEnv {
  * rayapp lo deja NULL). */
 void zone_clear_all_ui_effects(ZoneClearUiEnv *env);
 
+/* ---- u-BM5.67: checkNewFreePowerDungeon @0x49f5c ---------------------- */
+
+/* Env del ticket de dungeon gratis. Globals del asm: obj.currentTime
+ * @0x10fff0 (3 ints, fuente del ldm {r4,r5,r6} @0x49f68) y
+ * obj.m_stFreeTicket @0x11bbb0 (4 ints: t0/t1/t2 + flag @+0xc); en el
+ * port los posee el driver (punteros). Hooks (patron zone.h: NULL =
+ * no-op): get_current_time = bl 0x47d28 @0x49f5e (getCurrentTime,
+ * actualiza *current_time), load_joypad_from_file = bl 0x49e30 @0x49f6a
+ * (loadJoypadFromFile, u117 de save.c: puede reescribir *free_ticket
+ * desde el fichero), save_joypad_2_file = bl 0x49d3c @0x49faa
+ * (saveJoypad2File, u117). log registra 't'/'l'/'s' en orden de
+ * llamada. */
+typedef struct ZoneFreeTicketEnv {
+    int *current_time;              /* @0x10fff0 obj.currentTime (3) */
+    int *free_ticket;               /* @0x11bbb0 m_stFreeTicket (4) */
+    void (*get_current_time)(struct ZoneFreeTicketEnv *env);
+    void (*load_joypad_from_file)(struct ZoneFreeTicketEnv *env);
+    void (*save_joypad_2_file)(struct ZoneFreeTicketEnv *env);
+    unsigned char log[8];
+    int log_n;
+} ZoneFreeTicketEnv;
+
+/* checkNewFreePowerDungeon @ELF 0x49f5c..0x49fb0 (Thumb, verificado con
+ * capstone en u-BM5.67; pdc sym.checkNewFreePowerDungeon; caller
+ * updateGamePlaying +0x2c6): bl getCurrentTime 0x47d28 @0x49f5e; ldm
+ * {r4,r5,r6} de *(GOT) = 0x10fff0 @0x49f68; bl loadJoypadFromFile
+ * 0x49e30 @0x49f6a (r4/r5/r6 callee-saved sobreviven); r3 = *(GOT) =
+ * 0x11bbb0; si r3[3] (flag) > 0 return 0 @0x49f76-7a. Comparacion
+ * lexicografica firma (bgt/ble) campo a campo:
+ *   ft[0] != t0 -> t0 > ft[0] ? update : return 0   @0x49f7e-92
+ *   ft[1] != t1 -> t1 > ft[1] ? update : return 0   @0x49f82-98
+ *   ft[2] != t2 -> t2 > ft[2] ? update : return 0   @0x49f88-9e
+ *   los 3 iguales -> return 0 (sin update)          @0x49f8e
+ * update @0x49fa0-a8: ft[0..2] = t0..t2 (str/str/str), ft[3] = 1; bl
+ * saveJoypad2File 0x49d3c @0x49faa; return 1 @0x49fae. */
+int zone_check_new_free_power_dungeon(ZoneFreeTicketEnv *env);
+
 #endif

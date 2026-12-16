@@ -310,7 +310,8 @@ int paperdoll_hero_skill_frame(int skill, int counter)
  * C con trunc hacia 0. mode/escala solo se usan con scaled=1. */
 static int draw_frame_core(const Paperdoll *p, int state, int dir, int frame,
                            Canvas *canvas, int ox, int oy,
-                           int scaled, int mode, int scale)
+                           int scaled, int mode, int scale,
+                           const int *tint)
 {
     int block = paperdoll_state_block_full(p, state, dir, 1);
     if (block < 0 || block >= anim_nblocks(p->anim, p->entry)) return -1;
@@ -392,6 +393,13 @@ static int draw_frame_core(const Paperdoll *p, int state, int dir, int frame,
                 float f = (float)s * 0.1f + 1.0f;
                 int dw = (int)((float)sw * f), dh = (int)((float)sh * f);
                 canvas_blit_scaled(canvas, spr, sw, sh, px, py, dw, dh);
+            } else if (tint && (mode == 4 || mode == 5 || mode == 6)) {
+                /* drawUnitImg modos 4/5/6 (u-BM5.48): GRP_SetColor(color) +
+                 * draw EX con blend (GL_SRC_ALPHA, GL_ONE) = aditivo
+                 * modulado; color = u[0xcc] (u-BM5.49, RGBA con alpha de
+                 * GRP_SetAlpha vigente, por defecto 0xff). */
+                canvas_blit_tinted(canvas, spr, sw, sh, px, py,
+                                   tint[0], tint[1], tint[2], tint[3]);
             } else {
                 canvas_blit(canvas, spr, sw, sh, px, py);
             }
@@ -405,7 +413,15 @@ static int draw_frame_core(const Paperdoll *p, int state, int dir, int frame,
 int paperdoll_draw_frame(const Paperdoll *p, int state, int dir, int frame,
                          Canvas *canvas, int ox, int oy)
 {
-    return draw_frame_core(p, state, dir, frame, canvas, ox, oy, 0, 0, 0);
+    return draw_frame_core(p, state, dir, frame, canvas, ox, oy, 0, 0, 0, 0);
+}
+
+int paperdoll_draw_frame_tinted(const Paperdoll *p, int state, int dir, int frame,
+                                Canvas *canvas, int ox, int oy,
+                                int mode, const int tint[4])
+{
+    if (mode != 4 && mode != 5 && mode != 6) return -1;
+    return draw_frame_core(p, state, dir, frame, canvas, ox, oy, 0, mode, 0, tint);
 }
 
 /* drawScalingUnit @0x554b8. drawUnit @0x6c83c solo la invoca con
@@ -418,7 +434,7 @@ int paperdoll_draw_frame_scaling(const Paperdoll *p, int state, int dir, int fra
                                  Canvas *canvas, int ox, int oy, int mode, int scale)
 {
     if (mode != 1 && mode != 2 && mode != 9) return -1;
-    return draw_frame_core(p, state, dir, frame, canvas, ox, oy, 1, mode, scale);
+    return draw_frame_core(p, state, dir, frame, canvas, ox, oy, 1, mode, scale, 0);
 }
 
 /* setUnitImageNumber @0x69290 (heroes): arch = charImageDefine[charIdx].u16[0];

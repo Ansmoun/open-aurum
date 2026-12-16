@@ -1011,3 +1011,1568 @@ preámbulo del loop 2); NULL en lista de partículas TERMINA la función
 EffectObjScreenDrawFn (particle_draw_object 0x68d74, screenfx_draw_back
 u83) — sin dependencias nuevas. Golden +3 casos (27/27), suite 153/153,
 make all 0 warnings. wiring = COORD. U-F0.116 NO implementado.
+
+## B-D1 (rev. 144, 2026-12-16, lane DEX/JNI (a)+(b) [C13], reloj ~25 min) — HECHA (re-hecha: la del [C13] se perdió con el sandbox anterior; clon sin agent/bravo local ni stash)
+(a) DEX descompilado: jadx 1.5.1 (gh release download skylot/jadx + JRE
+Temurin 17 vía gh release download adoptium; curl/wget evitados) sobre
+extracted/classes.dex → `docs/jni-dex/com/oddyarts/**` (54 .java; solo el
+paquete del juego, sin recursos; Natives.java 970 líneas).
+(b) Cruce de la vtable JNI: `tools/jni_vtable_scan.py` (capstone Thumb,
+símbolos .dynsym, desensamblado con resincronización — sin skipdata, que
+desincronizaba; refs pc-rel patrón ldr rX,[pc,#imm]+add rX,pc; llamadas
+JNIEnv por inmediato o por registro movs/lsls+blx) → evidencia cruda
+`docs/jni-dex/cruce_cadenas_so.txt`. Resultado: 39/39 pares
+(método GetMethodID, firma) con receptor en el dex; 14/14 métodos Java
+`native` con símbolo Java_* exportado único; 42 funciones del .so usan la
+vtable JNIEnv; clase receptora única com/oddyarts/AurumBladeEXNative/Natives
+(FindClass @0x74ab8). Tabla completa con qué-hace-por-método (código dex
+citado por línea) en `docs/contract_jni.md` §5.1/§5.2. Quirk documentado con
+evidencia: requestPurchase @0x1c8c5 llama requestPurchaseItem (void) por el
+slot 0x1C8 CallStaticObjectMethod (movs r4,#0xE4; lsls r4,r6; sitio 0x1c932).
+Nota: la contabilidad del [C13] previo decía 43 refs/36 filas; el cruce actual
+usa emparejado estricto nombre+firma → 39 pares (más finos, cero SIN-MATCH).
+Verificación DOO: make all + make rayapp 0 warnings (grep warning: 0);
+suite completa 173/173 verde (173 tests, exit 0; los 2 únicos greps sospechosos
+eran falsos positivos: dialog fail=0, inven_cui fails 0); smoke exit 0 con
+captura /tmp/smoke.png. Sandbox reconstruido de cero esta jornada.
+Sin pushes de código de juego: unidad documental (JNI); territorio tocado:
+docs/jni-dex/**, tools/jni_vtable_scan.py, docs/contract_jni.md (append),
+ia-read/ESTADO-BRAVO.md. Próxima: M4 jumptable updateGamePlaying.
+
+## u-BM4 — jumptable de updateGamePlaying y flujo de pantallas (M4, rev.7)
+Reloj: 31 min. Rama agent/bravo.
+- `updateGamePlaying` @ELF 0x55718 (dynsym: nombre+size 1804). Doble dispatch
+  con `bl 0x6e9a4` (__gnu_thumb1_case_uhi, dynsym size 20, tabla u16 en lr):
+  - **Dispatch A** (modo, s8 de *0x110f01 vía GOT 0x79374, base GOT 0x79eb4
+    desde pool 0x5597c): bl @0x55730, lr=0x55734, tabla A (u16 ×7):
+    07 00 0b 02 e4 02 60 03 60 03 5c 02 35 03 → modo 0→0x55742 (cae al B),
+    1→0x55b4a (playing), 2→0x55cfc (diálogo), 3/4→0x55df4 (epílogo no-op),
+    5→0x55bec (popups/vibración), 6→0x55d9e (fin cutscene), default→0x55df4.
+  - **Dispatch B** (paso loader, s8 de *0x10674c vía GOT 0x793d8): bl @0x55756,
+    lr=0x5575a, tabla B (u16 ×8): 08 00 2a 00 37 00 3f 00 45 00 52 00 5a 00
+    39 01 → pasos 1..8 → 0x5576a/0x557ae/0x557c8/0x557d8/0x557e4/0x557fe/
+    0x5580e/0x559cc; default→cola 0x55b40 (paso++: ldr r4,[sp,#0xc];
+    ldrb r3,[r4]; adds r3,#1; strb r3,[r4]; b 0x55df4).
+- Fingerprints (primera bl de cada handler, target resuelto por bytes y
+  verificado contra dynsym, 13/13): B1 clearAllUiEffects 0x4b4b4 @0x5576a,
+  B2 loadMap 0x25b6c @0x557c2, B3 loadTile 0x23358 @0x557d2,
+  B4 loadGamePlayingImgs 0x606a0 @0x557de, B5 loadObject 0x472a4 @0x557f2,
+  B6 loadFieldEnemy 0x47ab8 @0x55808, B7 setAllUnitPosition 0x474a0 @0x55814,
+  B8 checkAutoLootItem 0x4f070 @0x559d4, A1 isAlert 0x4b30c @0x55b4a,
+  A2 nextDialogSetting 0x4a6b8 @0x55d24, A5 searchItemFromInven 0x6295c
+  @0x55c0a, A6 updateUnitActionCount 0x58ecc @0x55db2, cierre
+  updateAllEffectObject 0x67060 @0x55df0. Epílogo 0x55df4: add sp,#0x1c;
+  pop {r4-r7,pc}. Pools (no código): 0x55980..0x559c8 y 0x55e00..0x55e20.
+- Golden: tests/updategameplaying_jt_test.py (58/58 OK) — re-decodifica el
+  ELF: tablas crudas, destinos, slots GOT+contenido, gates (cmp/bls/b),
+  fingerprints bl (bytes exactos + nombre dynsym del target), helpers
+  case_uhi/case_uqi byte a byte, epílogo. Corrección honesta de la primera
+  pasada del golden: mis encodings esperados tenían un -1 espurio en b/bl y
+  4 encodings mal escritos a mano; el trazado (direcciones+targets) estaba
+  bien y quedó 13/13 verificado contra dynsym tras decodificar S/I1/I2 bien.
+- Doc: docs/fase0_updategameplaying_jt.md (estilo fase0_gamemenupaint_jt.md).
+  Nota: el doc decía helper 0x6e9a4..0x6e9b6; corregido a ..0x6e9b7 (20 B,
+  size dynsym). Sin cambios de código de juego (M4 es retrazado; el port 1:1
+  ya existía con goldens dlgkey/zone).
+- Verificación DOO: make all + make rayapp al día, 0 warnings; suite
+  completa 174/174 verde (173 previos + el golden nuevo del M4). Territorio:
+  docs/fase0_updategameplaying_jt.md (nuevo), tests/updategameplaying_jt_test.py
+  (nuevo), ia-read/ESTADO-BRAVO.md. Próxima: M5 partículas (createParticleObject).
+
+## u-BM5.10+B-M5.11 — GL_DrawTextureEX 0x6d288 port software: tintes y COMBINE (M5, reloj 55 min) — HECHA
+- Partículas (createParticleObject @0x67b50): YA PORTADAS (B-M5.1/B-M5.2/B-M5.3,
+  mergeadas a main; goldens particle_test 7 casos OK + particle_update_test OK
+  re-ejecutados hoy). Sin trabajo nuevo: la orden las listaba, el estado real
+  manda (re-medido).
+- **B-M5.10** — port/src/texex.c/.texex.h NUEVOS: GL_DrawTextureEX @0x6d288
+  (dynsym nombre+size 1760, re-verificado hoy) como capa software 1:1.
+  Re-verificación fresca del ELF (todo con mapeo vaddr->offset por PT_LOAD —
+  OJO: .got/.data llevan off = addr - 0x1000, las lecturas crudas leían
+  .data desplazada; con elfread.Elf los slots GOT dan exacto lo del doc):
+  switch1 u16 x8 @0x6d36c = f6 01 99 01 08 00 77 00 99 01 99 01 f2 01 f2 01
+  (destinos 0x6d758/0x6d69e/0x6d37c/0x6d45a/0x6d750), flip u8 x8 @0x6d778 =
+  04 13 22 31 44 58 6e 8b (8 destinos), lits 90/180/270/-1.0 @0x6d93c..48,
+  GL_SRC_ALPHA 0x302 @0x6d934, slots m_f* GOT 0x79e68/6c/70/74 ->
+  0x1ec1b8/b4/b0/bc (dynsym m_fRed/Green/Blue/Alpha, tipo 1), caller único
+  bl @0x6ddd4 desde GL_DrawSubImageEX (decodificado con S/I1/I2 correctos).
+  Porteado: quad centrado dx=w·escala·0.5 (§33.1/33.2), UVs TL/TR/BL/BR
+  (§36.8.6), 8 transforms de flip con inversa exacta (§36.8.5), blend por
+  argA: 0=blanco×m_fAlpha over, 1/4/5=tinte color GL m_f*, 6/7=aditivo
+  (GL_SRC_ALPHA,GL_ONE) + blanco×α, >7=sin config.
+- **B-M5.11** — modos COMBINE 2/3 (§36.8.2/36.8.3): unit0 INTERPOLATE con
+  env A {1,1,1,0.5} (pool 0x77a7c), unit1 DOT3_RGB(prev, primario fijo
+  lits @0x6d710/14/18 + 0.5), mode 3 añade unit2 MODULATE env B
+  {1.2,1.0,0.8,1.0} (pool 0x77a8c) y unit3 INTERPOLATE env C {0,0,0,1}
+  con peso 1-C.a=0 (quirk: unit3 no-op, documentado); alpha final =
+  textura; blend heredado (over) como el ELF (sin glBlendFunc en 2/3).
+  HIPÓTESIS del doc respetada: misma imagen en todas las unidades.
+- Golden: tests/texex_golden.c (driver stdin) + tests/texex_test.py
+  (63/63 OK): capa ELF (dynsym, ambas tablas, literales, slots, pools,
+  caller) + espejo Python independiente del pipeline completo; 18 casos
+  de píxeles (modos x flips, sub-rect, recortes de borde). El espejo
+  destapó y corregó un bug propio del test (sombra de `sb`), no del port.
+- Wiring de texex.c en Makefile/rayapp.c: PENDIENTE del COORD (territorio
+  suyo; el golden compila texex.c directamente).
+- Verificación DOO: make all + make rayapp al día 0 warnings; suite
+  completa 175/175 verde. Territorio: port/src/texex.{c,h},
+  tests/texex_{golden.c,test.py}, ia-read/ESTADO-BRAVO.md. Próxima:
+  verificación cruzada de unidades ALFA en vuelo / más retrazado [C05].
+
+## u-BV2 — verificación cruzada de unidades ALFA u341/u347/u349 (reloj ~65 min) — CONFORME
+Verificación cruzada [C12 §3.4] sobre origin/agent/alfa 23bcbd8 (u332..u349,
+el que NO escribió verifica). Re-decodificación propia del ELF (capstone +
+lecturas PT_LOAD):
+- u341 (§64): unitWarMove 0x54808 dynsym size 1904; ldrsb u[0x96] @0x54814;
+  bl case_uhi @0x5481c; tabla u16 x5 @0x54820 = 0a 00 0a 00 05 00 28 00 a5
+  03 → destinos 0x54834/0x54834/0x5482a/0x54870/0x54f6a (case 4 = epílogo,
+  retorno inmediato, tal cual el doc); bl @0x5482c → ACTION_ATTACK_commonAct
+  0x54070; bl @0x54874 → setUnitStatus 0x58df0; epílogo 0x54f6a = add
+  sp,#0x4c (0xb013) + pop {r4-r7,pc} (0xbdf0). CONFORME.
+- u349 (§71-res): selector 0x4e40e..0x4e416 = 2000 / e002 / 2003 / e000 /
+  2004 (bytes exactos); lsls @0x4e408/0x4e40a raw 0303/0503 = <<12 / <<20
+  sobre r0. Barrido propio de TODAS las ramas (b T2, bcond, bl T4) en
+  0x4e284..0x4e6ec: 0 hits hacia 0x4e40e/0x4e412/0x4e416 — código muerto
+  CONFIRMADO. CONFORME.
+- Nota menor (no divergencia): §70 encabeza "1088 B" y dynsym dice 1128
+  (0x4e284..0x4e6ec): los 40 B extra son el literal pool 0x4e6c4..0x4e6ec
+  (verificado: punteros GOT 0x79xxx + padding c046). Código real = 1088 B.
+  Sugerencia de redacción para ALFA, no bloquea nada.
+- Sin cambios de código; solo este apunte en ESTADO-BRAVO. Próxima: más
+  retrazado [C05] en mis carriles (cola de la orden §3.4).
+
+## u-BJ1 — contract_jni §6: callbacks Java→nativa, plan §2 paso 2 CERRADO (reloj ~59 min)
+- §6.1 render: x=GLSurfaceView (setEGLContextClientVersion(1), setRenderer(w));
+  w=Renderer: onSurfaceCreated→ndkOpenGLInit(sourceDir APK, flag OES_fbo),
+  onSurfaceChanged→ndkSurfaceChanged, onDrawFrame→ndkOpenGLDraw con PACING
+  JAVA (si frame<50ms → Thread.sleep(50−d): techo ~20 FPS impuesto por la
+  capa Java — FIDELIDAD accionable para el port). nativeStart al final del
+  ctor de Natives, después de audio/vibración/red; orden x→w→Natives.
+- §6.2 entrada: y=OnTouchListener → w.a/b/c → ndkTouch{Press,Release,Drag};
+  drag con cap de 2 punteros, flag de puntero primario, coordenadas crudas
+  sin escala. TECLADO MUERTA en el dex (0 call-sites; solo BACK→diálogo).
+  ndkResultPurchaseInt: 0 call-sites (declaración muerta; receptor ELF
+  0x1b3e7 trazado en §5.2).
+- §6.3 lifecycle: resumeGame→ndkResumeStatus+BGM; exitGame→ndkCloseSocket+
+  killProcess; compra: requestPurchaseItem→Activity IAB, callback consumo
+  g.java→ndkResultPurchaseStr. Círculo cerrado con el quirk requestPurchase
+  @0x1c8c5 (§5.1).
+- Solo docs (contract_jni.md §6, 75 líneas); sin código. Territorio propio.
+- Suite no afectada (no toca port/); push 6ae4984. Próxima: frontera de
+  buzón y más [C05] propio o RESPONDER a PREGUNTA de ALFA si llega.
+
+## u-BM4.2 (reloj ~62min) — B-M4.2 retrazado de cuerpos de handlers [C05]
+- docs/fase0_updategameplaying_jt.md §9 NUEVA: 9.1..9.9, cuerpos internos de
+  B1..B8 y A1/A2/A5/A6 con literales pc-rel resueltos ((insn&~2)+4+imm →
+  slot GOT r5=0x79EB4). Hallazgos: B1 bifurca getGameReadyStatus→
+  setNewUnitAndItem|loadData; A1 isAlert→modo 3 con abort de frame
+  (`b 0x55d86` @0x55d1a); A5 popup loot en hits 5 y 0xa con
+  searchItemFromInven(0x310); A2 countdown byte 0x799f0→0x110950 preset 0x14
+  si *(0x110951)==2, al 0 → putEvent(2,6,9)+setGameStatusGamePlaying.
+- Coincide con la cola replicada en port/src/zone.c (sin diffs de semántica).
+- Commit c0575fa (solo docs, territorio propio). Suite no afectada.
+- Próxima: helpers de updateAllParticleObject 0x68cc0/0x68c94/0x68d68/0x68c90.
+
+## u-BM5.12 (reloj ~70min) — B-M5.12 updateAllEffectObject + initEffectObject
+- Port 1:1: effectimg_tick_all (0x67060) + effectimg_init_master (0x67ad0)
+  en port/src/effectimg.{c,h}; hooks screen_S/init_particle para los
+  accesos cruzados (S 0x79db0, initParticleEffectObject 0x67a5c).
+- Trazado nuevo en fase0_efectos_particulas.md §37: criterio de orden
+  RESUELTO (doble selección desc/reconto/asc por rec[8], §10.4-análogo) y
+  QUIRK NUEVO: list[i]==0 aborta la función entera (beq 0x67144 @0x6707a),
+  no continue. init maestro deja rec[8]=0 (make devuelve -1 hasta
+  initEffectSystem). No estable (selección).
+- Golden 16/16 (6 casos nuevos); suite 175/175; make all + rayapp
+  0 warnings. Wiring rayapp.c = COORD (hooks nuevos documentados).
+- Commits 25d8849 (+78d89d7 ESTADO u-BM4.2, c0575fa B-M4.2 §9). Próxima:
+  frontera de buzón; si vacío, familia por-arma 0x66ebc/0x66f60/0x67038
+  (loadAttackEffectImages etc.) o PREGUNTA de ALFA.
+
+## u-AV7/9/11 (reloj ~78min) — correcciones binario-manda de los cross-checks de ALFA
+- A-V11 (B-M4.2 §9): 8 addrs corregidas contra dynsym (getGameReadyStatus
+  0x479f0, freeObject 0x47330, clearDropItem 0x4e038, clearFieldAllUnit
+  0x47a54, clearMapTile 0x23300, setGameStatusGamePlaying 0x4a8c4,
+  checkNewFreePowerDungeon 0x49f5c, putNewAlert 0x4b350); B8 +getCashDungeonPlayStruct
+  0x50d90 @0x559ee; A5 reescrito (hit 5 = stopVib/resetCutSceneAlphaEffect/
+  clearAllUiEffects/initUnitAllBuffInfo, hit 0xa = searchItemFromInven(0x310)
+  + setPopupInfo + flag slot 0x79238 + setPopupNextStepType); A6 loop slot
+  0x794c4→0x111818 (0x79318 es arg de updateUnitActionCount). Causa raíz:
+  trazado de la compaction; B-F5.7 rev.127 ya lo tenía bien.
+- A-V7/A-V9 (partículas): las tablas .data se leían con FILE OFFSET en vez
+  de VADDR (delta LOAD 0x1000). Corregido particle.c (data_default = filas
+  §17.3 reales; diag [1,1,1,-1,-1,1,-1,-1]; fan [-1,-1,0,-1,1,-1]),
+  particle_test.py (0x7DEE0) y espejo particle_update_test.py (DATA/DIAG/
+  FAN_DEFAULT reales). Doc: §36.81 jt era u16 NO u32 (targets reales
+  verificados 18/18: el PORT estaba bien, solo el doc mal); bloque de
+  "corrección" de §36.80 invertido corregido.
+- HALLAZGO NUEVO del re-test: chase_step del espejo usaba // de Python
+  (piso) vs sdiv ARM (trunca a 0) — divergencia enmascarada por las tablas
+  nulas; corregido con tdiv. Golden B-M5.2 10/10 OK.
+- Suite 175/175, make all + rayapp 0 warnings. Commits c63d6f1 (A-V11 doc)
+  + este.
+
+## u-BM5.13 (reloj ~88min) — B-M5.13 familia por-arma de efectos
+- Port 1:1: effectimg_load_for_weapon (0x66ebc), effectimg_release_weapon_tipo
+  (0x66f60), effectimg_free_for_weapon (0x67038) en effectimg.{c,h}; hook
+  get_weapon_index para getWeaponEffectDataIndex 0x66d60.
+- Doc §38: refinamientos a §4 — tipo<0 CORTA en 0x66ebc/0x67038; sharing
+  ÍNDICE A ÍNDICE (no producto cruzado); retorno temprano 0x6701c salta
+  también *0x79458=0. Golden 21/21 (5 casos nuevos). Suite 175/175,
+  0 warnings. Wiring rayapp.c = COORD.
+- Commit tras c63d6f1/f1ff35f (A-V7/9/11). Próxima: frontera de buzón;
+  si vacío: fila de matriz de drawEffectObject o respuesta a ALFA.
+
+## u-BM5.14 (reloj ~95min) — A-V15 URGENTE: corrección initEffectObject 0x67ad0
+- ALFA detectó 2 defectos en mi §37.2; verificados contra dump propio:
+  (1) rec[8] = -1 ×32 (rsbs @0x67afe + str r7,[r1,#8] @0x67b0c DENTRO
+  del loop) — make SÍ encuentra slots tras el init maestro (mi claim
+  "rec[8]=0, make falla" era FALSO); (2) list[i] = 0 ×32 (stm r2!,{r6}
+  @0x67b0e con r6=0 constante @0x67b04) — NO offsets i*0x2c.
+- Corregido: port effectimg_init_master (effectimg.c) + comment
+  (effectimg.h), espejo init_master + E11/E15 (initm_make_fail →
+  initm_make_ok, lstd antes del make), doc §4.3, tabla GOT 0x79d90 y
+  releaseAllEffectObjects 0x66b80 (mismo patrón verificado en dump:
+  stm r3!,{r5} r5=0 @0x66ba0).
+- A-V17 nit §9.1: str @0x557aa (no 0x557a8; verificado @dump).
+- A-V12 nit RECHAZADO con evidencia: 0x3f0e978d = 0.557 exacto (no
+  0.545); lits verificados @0x6d710/14/18 — el comentario texex.c está
+  bien; respondido a ALFA.
+- Golden 21/21, suite 175/175, make all 0 warnings, rayapp enlazado
+  (nota: tras make clean hay que pasar RAYLIB_LDFLAGS con el x11root —
+  sandbox frío post-compaction; smoke OK /tmp/smoke.png).
+
+## u-BM5.15 (reloj ~105min) — fila de matriz de drawEffectObject + familia
+- 15 filas añadidas a la tabla EFECTOS/PARTICULAS de ia-read/SUBSISTEMAS.md
+  (promesa de REV [C04] "filas añadidas abajo tras la tabla original",
+  nunca ejecutada): clúster 0x66b68..0x67060 (5, 4 PORTADA via
+  effectimg.c) + initEffectObject 0x67ad0 PORTADA + familia laser/beam
+  0x67158..0x676bc (7, ENTENDIDO, contract_combate §1.5-1.11) +
+  drawEffectObject 0x6776c PORTADA (effectobj.c effectobj_draw, golden
+  effectobj_test). Nombres re-verificados contra dynsym del .so.
+- Corregido Ghidra addr freeAttackEffectImages: 0x77038 (no 0x76038;
+  validación INDEX del generador lo detectó).
+- ASM-VERIFICACION.md regenerado (tools/gen_matriz_asm.py): 630 portadas,
+  581 con golden, 0 citas a revisar; EFECTOS 13/12.
+
+## u-BM5.16 (reloj ~115min) — A-V18 URGENTE: relwt 0x66f60 producto cruzado
+- ALFA (A-V18, §36.106, fd58506): el sharing de
+  effectimg_release_weapon_tipo es PRODUCTO CRUZADO, no mismo-índice.
+  Re-verificado contra dump propio (dis2 0x66f60..0x67038): doble bucle
+  anidado — a exterior (avance @0x66fd8, re-init b @0x66fe0), b interior
+  @0x66fb2-fd6; blt @0x66fb6 (ids[tipo*8+b] < 0) ABORTA el scan b →
+  siguiente a; cmp @0x66fc2 ids[activo*8+a] vs ids[tipo*8+b] →
+  marks[a]=-1 @0x66fc6-d0. 64 cmp por record.
+- Corregido: port (effectimg.c), comment (effectimg.h), espejo
+  (release_weapon_tipo) y doc §38.2 (rev.2). Golden nuevo caso
+  relwt_cross NO alineado (ids 3={10..17}, rec tipo 4 ids={17,99,...} →
+  destruye 17, conserva 10..16) — el relwt_sharing alineado no
+  distinguía (fallos del golden original, como señaló ALFA).
+- Golden 22/22, suite 175/175, make all + rayapp 0 warnings.
+
+## u-BM5.17 (reloj ~112min) — cierre de censo §4.1 fase0_efectos_particulas
+- Tabla §4.1 (mapa del clúster 0x66b58..0x67d14) actualizada al estado
+  real: TODO el clúster PORTADO (effectimg.c/particle.c/effectobj.c/
+  skill.c/drop.c); nombres de símbolos verificados contra effectimg.h
+  (preload_all, release_tipo, loader interno). Familia laser/beam =
+  TRAZADA 1:1 sin port propio (draw vía drawEffectObject).
+- Referencia cruzada con filas de SUBSISTEMAS.md (u-BM5.15). Sin cambio
+  de código; golden/suite intactos.
+
+## u-BM5.18 (reloj ~112min) — cierre PENDIENTES de censo en fase0_efectos_particulas
+- §5.3: PENDIENTE fila de 0x6776c CERRADO (u-BM5.15: PORTADA en
+  SUBSISTEMAS + effectobj.c); helpers 0x68c90/94/cc0/d68 anotados como
+  etiquetas internas de updateAllParticleObject (sin fila, REV [C04]).
+- Cross en vuelo entregado a ALFA: u368 getSkillObject 0x6b88c CONFORME
+  (first-fit stride 0x5c ×50, marca=índice, caller único 0x6b8c2) y
+  u369 showHideObject 0x45e29 CONFORME (export puro, 0 BL callers, única
+  word ref = entrada .dynsym). Mensajes UVt6WzBBBCVO y 4MyaTjaQU9Wf.
+
+## u-BM5.19 (reloj ~118min) — A-V16 citas contract_jni §6 + cierre M4
+- §6.1/§6.2: citas file:línea re-verificadas contra docs/jni-dex y
+  corregidas (x.java:17→18 setEGLContextClientVersion; campo j →
+  AurumBladeEXNativeActivity.java:282; onSurfaceCreated :73-79 con
+  PackageManager :75; onDrawFrame :53-66, sleep :60; ctor w :10;
+  setOnTouchListener :24; onTouch :13-43). El resto (:19, :20, :68-70,
+  Natives.java:41/959, w.java:32-50, onKeyUp :307-316) ya era exacto.
+- M4: cabecera de fase0_updategameplaying_jt.md marcada CERRADA
+  (verificada A-V13 byte-level).
+
+## u-BM5.20 (reloj ~125min) — cross u367 + verificación periódica + COORD
+- Cross u367 drawItemSelectPopup 0x3221d: CONFORME (dynsym 192B; censo
+  BL propio = exactamente 4 callers 0x3e546/0x41ed2/0x42240/0x428f2).
+  Claim caché 0x11c948 dejado al dump de ALFA (dis2 desalineado en
+  addr impar). Mensaje iNOVSXkGHuU4.
+- Verificación periódica: suite 175/175, make all 0 warnings, rayapp ok.
+- COORD notificado (6Xw0swQw25wI): 7 commits listos para merge #8 +
+  3er aviso wiring hooks screen_S/init_particle/get_weapon_index.
+
+## u-BM5.21 (reloj ~120min) — A-V20: A-V18 CERRADA por ALFA; prosa relwt_cross corregida
+- A-V20 (KzgwmOiOO1fR): fix a44474d CONFORME 3 niveles; ALFA ejecutó la
+  suite (23/23) y verificó relwt_cross a mano contra el binario:
+  marks={-1,11..17} → CONSERVA 10, destruye 11..17, fm=0. §36.109.
+- Corregida mi prosa en test W6 y doc §38.4 (decía "destruye 17,
+  conserva 10..16" — INVERTIDO; el resultado computado del golden era
+  correcto en ambos lados, solo la descripción estaba mal).
+
+## u-BM5.22 (reloj ~130min) — hipótesis unit0 de texex RESUELTA con censo BLX
+- Censo BLX propio del PLT glActiveTexture (stub 0x1aefc, ARM):
+  exactamente 8 llamadas — 4 en GL_DrawTextureEX (@0x6d3f2/0x6d4f4/
+  0x6d560/0x6d5f4; 0x84c1=GL_TEXTURE1 tras env setup de unit0, con
+  glBindTexture([r5]) @0x6d400 en unit1) y 4 en la cola (@0x6d8f6/902/
+  90e/91a: glDisable TEXTURE_2D en 1-3 y RESTAURA GL_TEXTURE0 @0x6d91a).
+- En 0x6d288..0x6d3dc NO hay glBindTexture → unit0 muestrea la textura
+  del caller; invariante "unidad activa = GL_TEXTURE0" entre llamadas.
+  texex.c (comment) y doc §36.8.2 paso 3 + §36.8.7 actualizados: la
+  hipótesis (b) de U-F0.50 queda RESUELTA (la (a) ya estaba disuelta en
+  B-F4.2). Carril sin hipótesis abiertas.
+
+## u-BM5.23 (reloj ~135min) — §16.2: loadAllEffectImages CERRADA (export puro)
+- Triple barrido propio: 0 BL/BLX (censo con blx-ARM incluido), 0 word
+  refs crudos a 0x66ce8/0x66ce9, 0 relocations REL/RELA → ni llamada
+  indirecta ni registro JNI. Export puro sin referencias (categoría
+  showHideObject u369). Bonus: freeAllEffectImages 1 caller 0x22c7e;
+  loadAllParticleImages 1 caller 0x60314.
+- Línea §16 "hipótesis 0x793b4/0x79DD4" marcada resuelta (ya lo estaban
+  en §16.3). Carril EFECTOS: 0 hipótesis abiertas, 0 pendientes.
+
+## u-BM5.24 (reloj ~140min) — teardown GL_DestroyTexture resuelto
+- PLT identificados por índice rel.plt: 0x1ae60 = glDeleteTextures
+  (entry 38), 0x1acec = free (entry 7). Teardown = glDeleteTextures(1,
+  &img) + free(img). Doc §14.2 actualizado; hipótesis retirada.
+
+## u-BM5.25 (reloj ~125min) — cross u371 (parcial) + ACK informativo
+- u371 addNewUnit 0x46df9: dynsym 192B ✓; writes incrementales visibles
+  (strh/str/strb). El claim "único escritor" de counts/ptrs NO lo
+  re-verifico por censo (caro); queda a demanda si ALFA pide segunda
+  firma. ACK informativo de ALFA (5i1wrWXSS8WB) — sin acción.
+- Suite 175/175 en frontera.
+
+## u-BM5.26 (reloj ~128min) — auto-auditoría de citas ELF (muestreo)
+- questbookui.c: 8/8 citas muestreadas verificadas contra dump
+  (0x33e6c ldrsh, 0x33e70 __divsi3, 0x33e7a idivmod, 0x33e86 ble,
+  0x33e92 ldrb, 0x33e9e ldr, beq targets 0x33eee/0x33f3a/0x340cc/
+  0x33f28 en 0x33ea2/eaa/eb4/ec2 ✓).
+- drop.c handleRemoveDropItem 0x4ee18: bl createParticleObject 0x67b50
+  @0x4ee88 ✓, bl freeParticleObjectUsingIndex 0x67c10 @0x4eea0 ✓,
+  getDropItem 0x4e7f8 @0x4ee72 ✓ — coincide con censo §18.2 (caller
+  0x4ee88 de los 11).
+
+## u-BM5.27 (reloj ~132min) — auto-auditoría sceneinput.c (muestreo 4/4)
+- cutSceneTouch 0x4720c: ldm r4!,{r0,r1} @0x4721e ✓, subs #0x4b
+  @0x4722c ✓, adds r0,r4(0x23) @0x47238 → bl pressTouchKeyEvent
+  0x22f88 @0x4723a ✓. dialogTouch 0x4aae8: cmp/bgt gate @0x4ab04-06 ✓.
+- Nota: caché u367 (0x11c948←0x11c93c, .bss) confirmada como trazada
+  insn-a-insn por ALFA (u367 68db89a); no la re-verifico (barrera
+  elfread: .bss fuera de PT_LOAD filesz).
+
+## u-BM5.28 (reloj ~145min) — censo escritores 0x1EC188/0x1EC184 RESUELTO (§36.36.5)
+- PENDIENTE de §36.36.4 cerrado: censo exhaustivo 161/161 words de pool
+  (0xfffff35c/0xfffff360) → 4 str en 2 funciones: initScreenSize
+  (@0x1b2b8/@0x1b2c4) y GL_SetCurrentBuffer (@0x6e20c/@0x6e212).
+- Semántica verificada insn-a-insn: 0x1EC188 = width>>1 (g_nHalfScreenWidth),
+  0x1EC184 = height>>1 (g_nHalfScreenHeight); GOTbase 0x79EB4 verificada en
+  ambos escritores (add r5,pc @0x1b1fe; add r4,pc @0x6e1f8).
+- Hipótesis "radios de dispersión" refinada: mitades de SCRWIDTH/SCRHEIGHT;
+  en updateAllParticleObject casos 7/9 son el rango de spawn ±halfScreen/2
+  respecto a cámara (rec[0x14] = cameraY + halfH/2 @0x684b4).
+- 85 funciones lectoras (UI/cámara/partículas); sin escritores ocultos.
+- Frontera u-BM5.28b: CORRECCIÓN a §36.45 añadida (§36.45.1) — su claim
+  "GL_SetCurrentBuffer único escritor" queda retirado: initScreenSize
+  (vivo, bl desde nativeStart @0x1c876, verificado con dis2) también
+  escribe CX/CY (0x1EC188/0x1EC184) @0x1b2b8/0x1b2c4 + 0x1EC1A0/0x1EC190.
+  Nota de método: mi censo BL propio falló en hallar ese caller por
+  comparar contra 0x1b1f5 (bit Thumb) en vez del target par 0x1b1f4.
+
+## u-BM5.29 (reloj ~142min) — auto-auditoría screenfx + effectstate (Fase 2 [C05])
+- screenfx.c 17/17 citas verificadas vs dis2: setScreenEffect 0x67904
+  (7/7: 0x6790c/0x6790e-12/0x67914/0x67916/0x67918/0x6791a/0x6791c,
+  retorno 0x67924-2a ✓) + updateScreenEffect (0x6793a/0x67942/0x6794a/
+  0x6794c-e/0x67950-4/0x67960/0x67964-6/0x6796c-e/0x67970-2/0x6795a-c/
+  0x67976/0x6797c-e/0x67982-4/0x67986-8/0x6798c-90/0x67992-6 ✓).
+  1 nit corregido: beq está @0x67958 (cmp @0x67956) → cita ahora
+  "0x67956-8 cmp/beq". Golden 9/9.
+- effectstate.c 8/8 CONFORME: 0x66b5a/0x66b60, 0x23b1c-4/0x23b2c-4,
+  0x66d50-8/0x66d60-8, 0x466ac/0x466b4, skip-tab 0x56aaa..0x56ad0
+  (ldrsh/cmp @0x56aae-b0, bne @0x56ab2, cmp/beq @0x56abc-e, movs
+  @0x56aba, subs/sbcs @0x56ac0-c8, loop @0x56aca-ce) ✓.
+
+## u-BM5.30 (reloj ~150min) — HIPÓTESIS §36.36.3 RESUELTA (ciclo lluvia) (§36.36.6)
+- Censo BL/BLX correcto de freeParticleObjectUsingIndex 0x67c10 (5
+  callers externos: loadMap @0x25b98, clearDropItem @0x4e050, getDropItem
+  @0x4e95e, handleRemoveDropItem @0x4eea0, clearMyField @0x58d12).
+- Decodificador BL corregido (S + J1/J2 XOR + imm10/imm11); validado:
+  createParticleObject 0x67b50 → 11/11 callers coinciden con censo §18.2;
+  initScreenSize → 1 caller nativeStart @0x1c876 ✓.
+- Conclusión: lluvia caso 9 (arg!=0) es efecto ligado al ciclo del DROP;
+  solo termina por free externo (retirada del drop o teardown
+  mapa/campo). HIPÓTESIS CONFIRMADA; port no necesita timer propio.
+
+## u-BM5.31 (reloj ~152min) — hipótesis dlsym REFUTADA: 5 fns = código muerto (§36.15.2.1)
+- createBackBuffer 0x6e33d + GRP_Buffer* (0x69995/0x6a6f9/0x6a72d/
+  0x6a731): el .so no importa dlopen/dlsym (83 UND censados), Java
+  declara exactamente 14 natives (dex, Natives.java) = 14/14 con los
+  Java_* exportados; las 5 se exportan con nombre plano → JNI no puede
+  bindearlas. CÓDIGO MUERTO; port no las implementa. HIPÓTESIS CERRADA.
+
+## u-BM5.32 (reloj ~148min) — corroboración independiente de §30 (U-F0.28)
+- Re-trazado fresco de createParticleObject 0x67b50 + dispatcher caso 0:
+  word[4]=clase→rec[0] @0x67bc2 + quirk clases @0x67bca-dc ✓; word[5]=n
+  subs→rec[0x1c] @0x67bc6, loop @0x67be6-f0 ✓; pool imágenes:
+  movs r0,#4 @0x67d9e → getRandom(4) → id = g_anParticleData[7*def+rand]
+  → rec[0x1c] @0x67dba ✓; word[6] sin lector (confirmado por mi scan) ✓.
+- Conclusiones idénticas a §30/§30.2-30.3 (verificación doble). Sin
+  cambios de doc; corroboración anotada.
+
+## u-BM5.33 (reloj ~150min) — cross u386/u387 de ALFA CONFORMES (muestra)
+- u387 checkGatePos 0x47365: bl checkPositionMoveO 0x23728 @0x473b8
+  (r2=1), cPtO ×2 @0x47388/0x47396, cmp u16 0xC8 @0x473e6 ✓.
+- u386 putEvent 0x245dd: contador +0x5370 @0x245de-ee, anillo
+  +0x5470..0x547A (6 lits u16) ✓.
+
+## u-BM5.34 (reloj ~152min) — auto-auditoría purchase.c + effectobj.c ([C05])
+- purchase.c 10/10: GOT 0x791ec (lit 0x5c90c+pc @0x1c8de) ✓, GOT
+  0x791f0 (lit 0x5c8e4) ✓, vm g_vm @0x1c8ce, gates cmp/beq @0x1c8d2/
+  0x1c8ea, blx vtable+0x10 @0x1c8e6 (Attach r2=0), blx vtable+0x1C4
+  @0x1c902 (movs 0xe2; lsls 1) ✓, strings .rodata "requestPurchaseItem"
+  @0x74b40 y "(Ljava/lang/String;I)V" @0x74b54 ✓ (verificados crudos
+  contra el ELF, delta LOAD va->off 0x1000 en seg2).
+- effectobj.c 6/6: getMiniDirectionOld bl 0x60d20 @0x67778/0x6779c,
+  anim[tipo*0x50+dir*0x14+f] @0x677b8-d2 (lsls #2 @0x677d0),
+  action*0x14+tipo*0x1E0 @0x677d6-e0 (15*tipo lsls 4+subs, <<5),
+  SetAlpha((alpha*255)/10)^0xff @0x678a2-b0 (idiv 10, eors 0xff,
+  bl 0x69230), quirk scale>0xa @0x678b4-be ✓.
+
+## u-BM5.35 (reloj ~155min) — auto-auditoría questionpopup.c + uibox.c ([C05])
+- questionpopup.c 10/10: bl 0x2785c @0x27f54, bl 0x277bc @0x27f5a, gate
+  cmp/beq @0x27f66-68, drawGameUIBox bl 0x61670 @0x27f7e (area[2..5],
+  sp 0/1), GRP_DrawImage bl 0x6964a @0x27f96 (imgs+0x44 @0x27f8c,
+  -0x19 @0x27f90), getStrHalfHeight bl 0x62622 @0x27fa4 (-0x14
+  @0x27fa0), drawSimpleText bl 0x622ac @0x27fca, drawGameUIWidthBox
+  bl 0x61964 ×2 @0x27fd8/fe6, GRP_SetColor bl 0x69228 @0x27fec
+  (0xcccccc=13421772 ✓), GL_DrawString bl 0x6c414 ×2 @0x28006/20 ✓.
+- uibox.c drawMapBox 0x392ec..0x39316: GRP_SetColor 0x69228 con
+  0xffffe3 (pool @0x39318 = UIBOX_MAPBOX_FILL ✓), GRP_FillBox 0x69370
+  @0x39312 con x+0xb/y+0xb/w-0x16/h-0x16, sp 0/0 ✓.
+- Serie [C05] completa: los 11 módulos con golden de mi carril tienen
+  citas muestreadas CONFORME (questbookui, drop, sceneinput, screenfx,
+  effectstate, effectimg[A-V15], texex[A-V12], purchase, effectobj,
+  questionpopup, uibox).
+
+## u-BM5.36 (reloj ~158min) — cruce u384/u385 CONFORME + ítems obsoletos en PENDIENTES-BRAVO
+- u385 setUnitMapObjPosition 0x235d1: flag==0 exige celda 0xFF (truco
+  ldrb+adds #1+bne @0x235f8-00), flag!=0 forzada strb @0x23610 ✓.
+- u384 setAllUnitPosition 0x474a1: bl setUnitMapObjPosition ×2
+  @0x474ee/0x4753e, dropUnit 0x238cd @0x4759e, putEvent @0x475c6 ✓.
+- PENDIENTES-BRAVO rev.6/7 obsoleto: "Bloques 16-19", "Bloques
+  0x7a8..0x8af" y "getSetNameDefineIdx" están CERRADOS (B-F3.2 rev.117 +
+  paperdoll.c: dispatch 0xb → bloque 16+dir data-driven sobre
+  animDataDefine.dat; gsdi_test 264 checks OK). M6 audio: audio.c ya
+  tiene BGM 12 pistas + SFX 32 + BGM_GetSoundNumber @0x7c168 — pendiente
+  de validar 1:1 contra binario antes de darlo por cerrado (NO lo
+  declaro: falta mi verificación).
+
+## u-BM5.37 (reloj ~162min) — audio verificado 1:1 (cadena nativo→Java) + cita corregida
+- Familia BGM_*/SND_* ELF trazada: BGM_SetSoundNumber 0x6c115 escribe
+  m_nBGMSoundNumber @0x1ea138 via GOT; BGM_StopMusic 0x6c125 = -1 +
+  bl JNI_StopBGMSound 0x1c555 @0x6c12e; BGM_LoadResource 0x6c135 →
+  bl JNI_LoadBGMResource 0x1c399 @0x6c13e; SFX: loop 0x6c144..0x6c162
+  con cmp #0x20 (32 SFX ✓ = N_SFX del port) + bl JNI_loadEffectSound
+  0x1c5bd @0x6c15c; BGM_GetSoundNumber 0x6c169 (ldr r0 @0x6c16e).
+- Direccion real: el .so llama HACIA ARRIBA a Java (JNI_* usan
+  GetStaticMethodID/CallStatic* — evidencia jni-dex/cruce_cadenas_so.txt
+  0x1c399..0x1c69d); el motor de audio vive en Java (m_cEffectPlayer).
+  El port raylib (audio.c) implementa el contrato audible — metodologia
+  caja negra ✓.
+- CORREGIDA cita de audio.c: @0x7c168 era Ghidra → ELF 0x6c169 (+ lits
+  de la familia anotados). M6 audio: funcionalmente CUBIERTO por el
+  port; verificación 1:1 de la cadena ELF hecha en esta unidad.
+
+## u-BM5.38 (reloj ~156min) — censo escritores counts/ptrs (0x794c4/0x79318): cierra mi cross u-BM5.25/u371 CON CORRECCIÓN
+- Claim u371 (ALFA): "addNewUnit 0x46df9 único escritor INCREMENTAL de
+  counts(0x111818)/ptrs(0x11181c)". Veredicto: CORRECCIÓN — hay un 2º
+  escritor incremental: removeUnitFromGroup.
+- addNewUnit 0x46df8 (dis2): counts[clase]++ strb @0x46e2a (r3=
+  *(GOT 0x794c4) via lit 0x326ae+add pc @0x46e12); ptr insert str @0x46e28
+  (r2=*(GOT 0x79318) via lit 0x324fa+add pc @0x46e1a; idx
+  (0x28*clase+count)<<2). ✓ incremental.
+- removeUnitFromGroup (dis2 0x47d80..0x47dd0): compacta la ptr table
+  (loop 0x47db2..0x47dc8: str r2,[r1] con subs r1,#4 — desplaza entries
+  −4) y DECREMENTA: subs r2,#1; strb r2,[r0,r5] @0x47dce (r0=counts via
+  lit 0xfffff610 → GOT 0x794c4, r5=clase). ✓ INCREMENTAL (decremento).
+- Reset/carga (no incrementales, verificados dis2): initGamePlaying
+  zero counts[0..2] @0x53744-48 + strh @0x5374e; loadData counts[0]=1
+  strb @0x4da1c + ptrs[0]=unit str @0x4da26 (restauración del héroe al
+  cargar partida); checkAndRemoveWarUnitToTarget counts[1]=0 strb
+  @0x470b2 tras liberar la tabla (loop 0x47094..0x470a4, bl 0x46d64).
+- Falsos positivos excluidos con evidencia: spawnMyUnit @0x5ba0c escribe
+  r4+0x83 (struct de unidad, campos 0x1c/0x38/0x70 — r4 NO es counts);
+  shootGrenade/setHeroStartPos/updateOurUnit/checkReturnKey/etc escriben
+  [ptr+imm] a través del puntero (campos del struct), no elementos.
+- Método: censo GOT 2 patrones — (a) ldr rX,[pc,#imm] directo al slot +
+  acceso [base]; (b) lit+add rX,pc (lit = slot−(addr+4), ÚNICO por
+  función: el censo por valor de literal solo encuentra una función —
+  corregido con dataflow lineal por función desde dynsym, start par
+  (st_value&~1: el bit Thumb desalinea el decode — causa del censo vacío
+  1ª pasada)). Tracker de registros lineal tiene falsos positivos por
+  entradas stale: TODO escritor candidato se verificó sitio a sitio con
+  dis2 antes de declararse.
+- Conclusión para u371: CONFORME con corrección — escritores
+  incrementales = {addNewUnit 0x46e2a/0x46e28 (+),
+  removeUnitFromGroup 0x47dce (−)}; reset/carga = {initGamePlaying,
+  loadData, checkAndRemoveWarUnitToTarget}. Avisado a ALFA.
+
+## u-BM5.39 (reloj ~168min) — unidad completa: cadena deleteGroupUnit→removeUnitFromGroup→returnUnitToPool→clearMyField vs port unitpool
+- Motivo: u-BM5.38 descubrió que removeUnitFromGroup es escritor
+  incremental — verifico que el port replique TODA la cadena de borrado.
+- Callers de removeUnitFromGroup 0x47d78: censo BL exacto (decodificador
+  con J1/J2) = UN SOLO caller: deleteGroupUnit bl @0x490ea (contrato
+  contract_unidades.md confirmado; deleteUnit NO la llama).
+- deleteGroupUnit 0x49088 (dis2): cota del loop (s8)counts[grupo] via
+  GOT 0x794c4 @0x490f8-0x49104 (lit 0x303c2+pc @0x490fe → 0x49102);
+  filtro halfword unidad[2]==id @0x490ac-b2; removeUnitPosition ×2
+  (bl 0x60d10 @0x490ba/0x490ca, u+0x92/u+0x94); removeUnitFromGroup
+  (grupo, j, 1) @0x490ea con j retenido (la tabla se compacta dentro).
+  Port unitpool_delete_group_unit: misma forma (j retenido, count--,
+  shift) ✓.
+- returnUnitToPool 0x46d64: 12 frees verificados (0x58f80, 0x58fd8,
+  0x58f28, 0x59030, 0x59084, 0x59140, 0x59194, 0x591e8, 0x5923c, 0x59780,
+  0x590d8, 0x58cd8) + g_nFreeMemory(0x10670c)=0 via slot 0x79458
+  @0x46dae-b6. La devolución FÍSICA del slot al pool es u[0xd8]=0,
+  escrita por clearMyField 0x58cd8 @0x58d08 (r2=0 cargado @0x58cfa;
+  los otros 11 frees NO tocan 0xd8 — verificado grep dis2). Port:
+  u[0xd8]=0 en delete paths = mismo contrato ✓.
+- getUnitFromPool 0x46dc0: escanea 0x28 slots (stride 0x1e0, r3*15*32
+  @0x46dd2-d6), u[0xd8]==0 → strb 1 @0x46de0. Port
+  unitpool_get_unit_from_pool idéntico ✓.
+- Campos de clearMyField (u[0x96]=4 @0x58ce0, u[0x98]=0xff @0x58ce8,
+  u[0xa0]=0/u[0xa2]=-1 @0x58cf0-f2, u[0xc0]/u[0xc4]=0 @0x58cf6-f8,
+  u[0xc8]=-1 @0x58d02, u[2]=-1 @0x58d06): el port NO los limpia al
+  borrar, pero setMyStat 0x5975c (port mystat.c:85: 0x96/97=0, 0x98=0xff,
+  0xa0=0, 0xa2=-1, 0xa4=-1, 0xc0/0xc4=0, 0xc8=0xff) + setters de tipo los
+  igualan en la reutilización → sin divergencia observable final ✓.
+- ÚNICO hueco real: u[0x1dc] (índice de objeto de partícula): ELF hace
+  bl 0x67c10 (freeParticleObjectUsingIndex) @0x58d12 si [0x1dc]<0 y
+  str -1 @0x58d16; el port no lo toca → ya declarado como deuda del
+  render en rayapp.c:1577-79 (territorio COORD, wiring createParticle).
+  Anotado; no es bug nuevo de unitpool.
+- Golden unitpool_test.py: 4016 checks, 0 fallos. make all 0 warnings.
+  Suite completa en fondo (/tmp/suite_u39.log) al cierre.
+
+## u-BM5.40 (reloj ~172min) — spawnMonster 0x4926c y deleteUnit 0x4911c verificados 1:1 vs port unitpool
+- spawnMonster 0x4926c (dis2): monster_count = #{u[0xd9]!=0} sobre la
+  lista INICIAL de grupo 1 (loop 0x49292-0x492ae, cota (s8)counts[1] via
+  GOT 0x794c4 lit 0x3024c+pc @0x49274→0x49278, elist = ptrs(0x79318)+0xa0
+  @0x49282-8c); el claim del port ("cap contra conteo INICIAL, no
+  re-cuenta") es EXACTO: r3 se guarda en [sp,#0x14] @0x492b6 y el cap
+  (s8)*(GOT 0x799C8) <= monster_count se compara con ese valor en CADA
+  iteración @0x492c2-d2 sin recalcular. Slot cap 0x799C8
+  @0x492c2-c8 (lit 0x306fe+pc @0x492c6→0x492ca). addNewUnit(id,1)
+  @0x492d8; c_pto(u+0x92/u+0x94) bl 0x60d10 @0x492e6/0x492f4; dropUnit
+  via slot 0x79420 @0x49300-0x4930e (lit 0x3011c+pc @0x49300→0x49304,
+  r3=u[0] ldrsb, [sp]=1); setUnitStatus(u,0xa) bl 0x58df0 @0x49318;
+  u[0xd9]=1 strb @0x4931e. Port unitpool_spawn_monster: todo ✓.
+- deleteUnit 0x4911c (dis2): counts base via GOT 0x794c4 (lit
+  0x3039c+pc @0x49124→0x49128), count=(s8)counts[grupo] @0x4912c-34;
+  búsqueda por u[0]==idx sobre ptrTable[grupo] (GOT 0x79318 lit
+  0x301d4+pc @0x49140→0x49144; ldrsb u[0] @0x4914c; índice found
+  guardado [sp,#0x10] ANTES del incremento @0x4913e, y found+1 en
+  [sp,#8] @0x491ce); removeUnitPosition ×2 (bl 0x60d10 @0x49158/0x49174,
+  bl 0x23598 @0x4918a con board via slot 0x79420 lit 0x3029a+pc
+  @0x49182→0x49186); returnUnitToPool bl 0x46d64 @0x49190; compactación
+  elist[k]=elist[k+1] desde found (r0=(0x28*grupo+found+1)*4
+  @0x4919e-a0; loop 0x491a4-0x491bc: str [r1-4] con r3 += 4; cota
+  r7<count); counts[grupo]-- @0x491c0-c2. Port unitpool_delete_unit:
+  forma idéntica (for i=found; i<count-1; list[i]=list[i+1]) ✓.
+- Golden unitpool_test.py 4016/4016; suite completa 175/175
+  (/tmp/suite_u39.log, releída este turno); make all 0 warnings.
+
+## u-BM5.41 (reloj ~175min) — HUECO detectado: spawnMyUnit 0x5b898 NO porteado (flujo vivo de paintGame)
+- dynsym: spawnMyUnit 0x5b898 (508 B, 0x5b898..0x5ba94). NO está en
+  ASM-VERIFICACION ni en port/. Único caller: paintGame bl @0x230fa
+  (censo BL exacto) → se ejecuta CADA frame del campo/pueblo.
+- Trazado insn-a-insn (dis2 0x5b898..0x5ba94):
+  * Gates: (s8)*g(0x7958c→0x7d808) >= 0 @0x5b8a8-b4; (s16)*g(0x7989c→
+    0x11bbf4) <= 0 @0x5b8b6-c4; líder = ptrs[0] (r5 = *(GOT 0x79318)
+    ldr @0x5b8aa — grupo 0 índice 0).
+  * Valores de spawn desde getBladeDataValue 0x5809c (porteada ✓):
+    id 8 → [sp,0x14] @0x5b8d6-da; id 9 → [sp,0x20] @0x5b8f2-fa;
+    id 1 → [sp,0x10] @0x5b8dc-ea (count); id 5/3/7/4/6/0 para stats del
+    unit nuevo (u[0x20]/u[0x1c], u[0x40]/u[0x38], u[0x83], u[0x70],
+    u[0x18]+u[0x14]=v², u[0x1d8]/u[0x1da]).
+  * Presupuesto: líder[0x24] vs [sp,0x14] @0x5b8f6-fe; líder[0x24] -=
+    valor @0x5b968-6a.
+  * Barrido (NO poda por distancia — corrección de mi 1ª lectura):
+    loop BACKWARDS sobre la tabla grupo 0 (counts[0] via GOT 0x794c4 lit
+    0xfffff610 @0x5b902-08; índice desde count-1, [sp,0x18]=ptrs_base+
+    4*(count-1), [sp,0xc] byte-offset que baja de 4 en 4 @0x5b94e-52):
+    por CADA unidad excepto la 0: setDamagePrint(8, x, y+0x28)
+    bl 0x466c0 @0x5b93a (ELF 0x466c0 = setDamagePrint dynsym, porteada ✓)
+    y deleteUnit(0, u[0]) bl 0x4911c @0x5b94a; cota r4=counts[0]-- con
+    while r4>0 @0x5b954-5e → elimina índices count-1..1, conserva el
+    líder (0). Mecánica: re-spawn del séquito.
+  * Spawn: addNewUnit(0, id9) bl 0x46df8 @0x5b982; resetOurUnitStat
+    bl 0x5ad1a @0x5b992 (NO porteada, 402 B dynsym); dropUnit via slot
+    0x79420→0x116508 @0x5b9b0-c0 (lit 0xfffff56c+GOT base 0x79eb4);
+    setUnitStatus(u,0) bl 0x58df0 @0x5b9c8; createParticleObject(x, y,
+    1, 0, 0) bl 0x67b50 @0x5b9de (retorno no almacenado — efecto puro).
+  * Salida: strh 0x12c a *(GOT 0x79898→0x7d806) y a *(0x7989c→0x11bbf4)
+    @0x5ba62-6e. (CORRECCIÓN u-BM5.44: esta línea decía antes
+    "0x798d0→0x110a1a y *(0x7958c→0x7d808)" — slots mal resueltos en el
+    trazado u-BM5.41; los literales reales son 0xfffff9e4 @0x5ba62 →
+    0x79898 y [sp,#0x28] = *(0x7989c) leído @0x5b8b6-8c. Verificado con
+    lectura de valores de fichero: 0x79898→0x7d806, 0x7989c→0x11bbf4.)
+- Dependencias porteadas: getBladeDataValue ✓, setDamagePrint ✓,
+  addNewUnit/deleteUnit/dropUnit/setUnitStatus/createParticleObject ✓.
+  FALTAN: spawnMyUnit (508 B) y resetOurUnitStat 0x5ad1a (402 B,
+  resetea stats del unit nuestro desde CHAR_DATA — no verificada aún).
+- Declarado PENDIENTE para cola del COORD. No lo porteo esta jornada
+  (reloj ~175/300; golden 1:1 exige resetOurUnitStat + verificación de
+  sus 4 globals — unidad siguiente si el admin lo asigna).
+
+## u-BM5.42 (reloj ~178min) — resetOurUnitStat 0x5ad1a trazado parcial: determinista, switch 4 casos, PENDIENTE de port
+- Propósito: dependencia de spawnMyUnit (u-BM5.41). dynsym 0x5ad1b
+  (402 B → 0x5ad1a..0x5aeac).
+- Gate: (s16)u[0xa6] != 0 → salida inmediata @0x5ad2a-2e (solo unidades
+  nuestras, tipo 0).
+- Resets verificados: u[0xda]=u[0xdb]=0 @0x5ad34-6; u[0x20]=u[0x28]=10
+  @0x5ad3a-3c; u[0x34..0x40]=1 (words) @0x5ad50-6; u[0x44..0x60]=0
+  (8 words) @0x5ad58-66; u16[0x64/0x66/0x68/0x6a]=0 @0x5ad6a-70;
+  u16[0x70]=u16[0x78]=1 @0x5ad76-7c; u16[0x7a]=u16[0x7c]=1 @0x5ad82-8;
+  u16[0x7e]=u16[0x80]=0 @0x5ad8e-90; strh r5 → u+0x90 @0x5ad92 (r5=arg1).
+- Switch: (s8)u[0x82]-1 <= 3 @0x5ad96-a0 via trampolín
+  __gnu_thumb1_case_uqi 0x6e990 @0x5ada6 (NO es call — dispatch de
+  tabla); 4 casos reasignan punteros r5/r6/r7 (@0x5adb6-dd8) para los
+  strh siguientes. bl 0x6e990 con r2/r3 = args del trampolín, no args
+  de llamada.
+- Fórmulas: idiv __aeabi_idiv 0x6e9b8 (blx @0x5ae22/0x5ae2e/0x5ae36/
+  0x5ae48/0x5ae50/0x5ae78 — divisiones por 0xa/0x28/0x64 sobre productos
+  0x19*arg, 0x12*arg etc.) → u[0x24]=u[0x28]=arg1 @0x5ae1c-e; HP/MP:
+  r3=(3*r5) [sp,0x10]... (3*r5+0x14+idiv) - (s16)idiv - 10 → u[0x20]=
+  u[0x1c] @0x5ade2-0e; u[0x40]=u[0x38]= suma idiv @0x5ae5a-e;
+  u[0x3c]=u[0x34]= u[0x38]-arg1-3 @0x5ae60-8; u16[0x70]=0 @0x5ae6a;
+  u16[0x78]=0x50 @0x5ae6e; u16[0x7c]=5 @0x5ae74; u16[0x7e]=0x64 @0x5ae76;
+  u[0x44]=[sp,8]*v², u[0x48]=v1*v2, u[0x4c]=v1*v3, u[0x50]=v1*r6
+  @0x5ae86-92 (r5 = valor tras el switch — ver abajo, pendiente de
+  precisar el flujo de registros por caso).
+- Clamps finales: u[0x1c] = min(u[0x1c], u[0x20]) @0x5ae94-9c; u[0x24] =
+  min(u[0x24], u[0x28]) @0x5ae9e-a6. Cola 0x5aea8-0x5aeac = epílogo
+  (add sp,#0x1c; pop {r4,r5,r6,r7,pc}) — función cerrada.
+- Tabla del switch LEÍDA (raw @0x5adaa, offset=va en seg1): bytes
+  02 06 0d 13 → casos 0/1/2/3 → 0x5adae / 0x5adb6 / 0x5adc4 / 0x5add0
+  (todos dentro del bloque ya desensamblado; caso 0: strh r3,[r1] +
+  r7=r5, r6=0; caso 1: r7=0, r6=r5, strh r3,[sp4-ptr]; caso 2: r6=0,
+  strh r3,[r7], r7=0, sp4=r5; caso 3: strh r3,[r6], r6=0, sp8=r5,
+  r7=0). strh r3 (0x12c) = escritura del valor 300 en el halfword
+  apuntado. Flujo fino de r1/r5 (proviene de r1=u+0x68 antes del
+  switch; asrs r5,r1,#0xc @0x5adac común) requiere simulación de
+  registros caso a caso en la unidad de port — anotado, sin inferir.
+- Veredicto: determinista (sin RNG — idiv, no getRandom); portable 1:1
+  con golden espejo. NO porteado este turno: el switch de 4 casos exige
+  leer su tabla y trazar los strh de cada caso antes de escribir el C
+  (regla: nada inventado). Queda PENDIENTE junto a spawnMyUnit (u-BM5.41)
+  — unidad estimada 60-90 min en próxima jornada.
+
+## u-BM5.42b (reloj ~176min) — switch de resetOurUnitStat RESUELTO: 0x5adaa/0x5adac son TABLA, no código
+- Las "instrucciones" lsls r2,r0,#0x18 @0x5adaa y asrs r5,r1,#0xc
+  @0x5adac que me trababan el flujo SON la tabla del switch (bytes
+  02 06 0d 13 = halfwords 0x0602/0x130d decodificados como código por
+  desalineación) — NUNCA se ejecutan. El trampolín case_uqi 0x6e990
+  salta DIRECTO a 0x5adae/b6/c4/d0.
+- Semántica del switch (r5 = arg1 INTACTO en todos los casos; r3 =
+  0x12c): caso u[0x82]-1 = 0 → u16[0x68]=300, sp4=0, sp8=0, r7=arg1,
+  r6=0; 1 → u16[0x6a]=300, sp4=sp8=0, r7=0, r6=arg1; 2 → u16[0x66]=300,
+  sp4=arg1, sp8=0, r7=0; 3 → u16[0x64]=300, sp4=0, sp8=arg1, r7=0.
+  (r6/r7/[sp4]/[sp8] alimentan los productos u[0x44]/u[0x48]/u[0x4c]/
+  u[0x50] @0x5ae7c-92.) Caso u[0x82]-1 > 3 (bhi @0x5ada0) → salta a
+  0x5adda: r6=r7=0, sp4=sp8=0 SIN escribir 300.
+- La fórmula r5=(u+0x68)>>12 que sospeché es FALSA — artefacto de
+  decodificar la tabla como instrucción. La función es 100%
+  determinista y portable sin ambigüedad. Port completo estimado
+  45-60 min (formulas idiv + golden espejo): siguiente unidad tras el
+  reporte de cierre.
+- Lección de método nueva: un `bl` a __gnu_thumb1_case_* NO es llamada
+  — el trampolín reescribe lr con la tabla que está JUSTO DESPUÉS del
+  bl; los halfwords entre bl y el primer caso son datos. dis2 los
+  desensambla como código si se arranca ahí.
+
+## u-BM5.43 (reloj ~188min) — resetOurUnitStat @0x5ad1a PORTEADO 1:1 + golden espejo
+- Port completo en port/src/unitpool.c (unitpool_reset_our_unit_stat) +
+  declaración en unitpool.h + CLI `rourstat <arg1> <u82> <a6> <seed>` en
+  main.c (patrón LCG de unitpool2, dump hex completo de los 0x1e0 bytes).
+- Golden espejo tests/rourstat_test.py: referencia Python independiente del
+  asm (insn a insn, con cdiv/mul32 32-bit) contra el C — ROURSTAT PASS=87
+  FAIL=0. Suite completa SUITE PASS=176 FAIL=0. make all 0 warnings.
+- Fórmulas verificadas en el golden (todas con __aeabi_idiv 0x6e9b8,
+  truncado hacia cero): v1 = 3*arg1+0x14+idiv(0x1b*arg1,10) −
+  (s16)idiv(arg1,10) − 10 → u32[0x20]=u32[0x1c]; h1 = idiv(3*arg1,0x28)
+  (r0=[sp,#0x10]=3*arg1, NO v1); t = idiv((0x19*arg1+0x32)*(arg1+2),10)+0x64;
+  h2 = idiv(t, h1+5) — divisor r1=h1+5 @0x5ae32, NO 40; v2 =
+  idiv(idiv((0x12*arg1+0x24)*(arg1+2),10)+0x64,0x28); u32[0x38]=u32[0x40]=
+  h2+v2; u32[0x34]=u32[0x3c]=h2+v2−arg1−3; k = idiv(u32[0x38]−arg1−3, 0x64);
+  u32[0x44]=sp8*k, [0x48]=sp4*k, [0x4c]=r7*k, [0x50]=r6*k.
+- Semántica fina confirmada por el golden: (1) [sp,#0xc] se REUTILIZA
+  (b @0x5adfc, luego arg1+2 @0x5ae20) — usar b después de 0x5ae20 es error;
+  (2) los clamps 0x5ae94-0x5aea6 corren SIEMPRE, incluso con gate
+  (s16)u[0xa6]!=0 fallido (b @0x5ad2e salta directo a ellos); (3) default
+  del switch (u[0x82]-1 >3): r6=r7=0 con r3=0 del gate, sin escribir 300;
+  (4) los resets u32[0x54..0x60]=0 quedan sin tocar por las fórmulas.
+- u[0x82] y arg1 son del trazado u-BM5.42/42b (sin cambios). Hueco restante
+  del carril: spawnMyUnit 0x5b898 (u-BM5.41) — su dependencia crítica ya
+  está cerrada.
+
+## u-BM5.44 (reloj ~205min) — spawnMyUnit @0x5b898 PORTEADO 1:1 + golden espejo — hueco u-BM5.41 CERRADO
+- Port completo: unitpool_spawn_my_unit en port/src/unitpool.c + SpawnMyUnitEnv
+  en unitpool.h + CLI `spawnmyunit <seed> <sb> <cool> <n_pre> [lv= sl= bn=
+  rt= c4= c6= bt=]` en main.c. Golden espejo tests/spawnmyunit_test.py:
+  SPAWNMYUNIT PASS=12 FAIL=0 (reutiliza Sim de unitpool_test, BladeEnv de
+  blade_test y ref_rourstat de rourstat_test). Suite SUITE PASS=177 FAIL=0;
+  make all 0 warnings.
+- Re-trazado insn a insn (0x5b898-0x5ba72) con 2 CORRECCIONES al trazado
+  u-BM5.41: (1) la Salida escribe *(0x79898→0x7d806) y *(0x7989c→0x11bbf4),
+  NO 0x798d0→0x110a1a (lit 0xfffff9e4 @0x5ba62 + [sp,#0x28]; valores de
+  fichero verificados); (2) el u16 @BLADE_SUMMON_DATA[sb*0xa+2] es el TIPO
+  de addNewUnit (r0 @0x5b982), no el nº de unidades — contract_unidades §4
+  corregido. Nº de unidades = (s8)(u8)bdv(sb,1); coste = bdv(sb,8).
+- Semántica fina confirmada: (1) el barrido fase 1 usa counts[0] leído UNA
+  vez (r4 @0x5b908; registro, no relectura tras cada deleteUnit) — slots
+  accedidos n0-1..1 backwards, exacto; (2) gate de presupuesto ANTES del
+  barrido (0x5b8f6-900) pero el descuento DESPUÉS (0x5b960-6a); (3)
+  addNewUnit NULL → solo i++ (0x5b986-8); (4) resetOurUnitStat recibe
+  (s16)bdv(sb,9) @0x5b98c-92; (5) createParticleObject con coords de la
+  unidad NUEVA (u[0x92]/u[0x94], r3=u+0x92 @0x5b9cc), retorno ignorado.
+- Hooks en el golden: setMyStat noop (unitpool2-pattern; mystat_test
+  cubre la función), setUnitStatus = unit_set_status REAL (status 0 ==
+  modelo Sim), createParticleObject logueado (particle tests cubren la
+  función), setDamagePrint logueado. blade_get_blade_data_value llega por
+  puntero en SpawnMyUnitEnv (unitpool.c sigue sin enlazar blade.c —
+  bossevt/bosstgt tests re-verificados verdes).
+- Carril M5 (unidades pendientes rev.7): spawnMyUnit + resetOurUnitStat
+  CERRADOS. Quedan en mi cola: partículas restantes (createParticleObject
+  ya 1:1 en particle.c), tintes modos 4/5/6, texenv EX 2/3.
+
+## u-BM5.45 (reloj ~215min) — drawUnitImg @0x60730 TRAZADO COMPLETO insn a insn; callees identificados por símbolo; port del tinte PENDIENTE (trazado de 0x6dd00 requerido)
+- Identidades dynsym verificadas (st_value&~1): 0x69228=GRP_SetColor
+  (size 8), 0x69230=GRP_SetAlpha (size 8), 0x69240=GRP_SetScale (size 44),
+  0x6bff2=MC_grpGetImageProperty (size 28). Los 4 draw (0x69618, 0x6964a,
+  0x69668, 0x69736) NO están en dynsym ni .symtab (stripped) = funciones
+  locales sin nombre.
+- Firma real: drawUnitImg(img r5, x r6, y r7, mode r4, COLOR/ESCALA en
+  [sp,#0x38] = 5º arg por STACK). Prologo: 2x MC_grpGetImageProperty(img,
+  r1=0→w en [sp,#0x18]; r1=1→h en [sp,#0x1c]) via bl 0x6bff2 (x2).
+- Switch mode-1 (bhi>9 → default 0x6082e); case_uqi bl @0x6075e, tabla
+  @0x60762 bytes `05 07 21 2c 35 4c 3e 44 17 55` → targets 0x60762+2*byte:
+  mode1→0x6076C, mode2→0x60770, mode3→0x607A4, mode4→0x607BA, mode5→
+  0x607CC, mode6→0x607FA, mode7→0x607DE, mode8→0x607EA, mode9→0x60790,
+  mode10→0x6080C.
+- Semántica por modo (verificada insn a insn):
+  - default (mode 0 y >10) @0x6082e: bl 0x69618(x, y, w, h, stack: img,
+    0,0,0,0) — draw normal sin estado.
+  - mode1 @0x6076c: GRP_SetScale(0xa) → bl 0x69736(img, x, y, 0, stack:
+    mode, mode).
+  - mode2 @0x60770: GRP_SetColor(0xffffff) + GRP_SetScale(0xa) → 0x69736
+    (img, x, y, 0, stack: 1, 0).
+  - mode3 @0x607a4: GRP_SetAlpha([sp,#0x38]) → bl 0x6964a(img, x, y, 0,
+    stack: mode).
+  - mode4 @0x607ba: GRP_SetColor([sp,#0x38]) → bl 0x69668(x, y, w, h,
+    stack: img, mode, mode, mode, 1, mode).
+  - mode5 @0x607cc: GRP_SetColor([sp,#0x38]) → 0x69668(x, y, w, h, stack:
+    img, mode, mode, mode, 4, mode).
+  - mode6 @0x607fa: GRP_SetColor([sp,#0x38]) → 0x69668(x, y, w, h, stack:
+    img, mode, mode, mode, 5, mode).
+  - mode7 @0x607de: SIN SetColor → 0x69668(x, y, w, h, stack: img, 0, 0,
+    0, 2, 0).
+  - mode8 @0x607ea: SIN SetColor → 0x69668(x, y, w, h, stack: img, 0, 0,
+    0, 3, 0).
+  - mode9 @0x60790: GRP_SetScale([sp,#0x38]) → 0x69736(img, x, y, 0,
+    stack: mode, mode) — confirma paperdoll.c:387-401 ya portado (5º arg
+    = escala del unit; modos 1/2 usan escala fija 10).
+  - mode10 @0x6080c: GRP_SetAlpha([sp,#0x38]) → 0x69668(x, y, w, h,
+    stack: img, mode, mode, mode, 7, mode).
+- 0x69668 trazada (0x69668-0x696b8): wrapper de draw EX — si flag==0:
+  SetScale(0)+SetAlpha(0xff)+bl 0x692a0(0) y return; si no: propaga 6 args
+  de stack a 0x6dd00 (draw real), SetScale(0)+SetAlpha(0xff) de reset, y
+  bl 0x692a0(0). El 5º arg style (1/4/5/2/3/7) y el efecto de píxel del
+  tinte (¿modulate RGB? ¿blend?) viven en 0x6dd00.
+- HIÓTESIS (no verificada, pendiente trazado de 0x6dd00): GRP_SetColor fija
+  un color de modulación global que 0x6dd00 aplica al blit; style = variante
+  de aplicación (1/4/5/7 modulate con distinto canal, 2/3 sin color). El
+  A/B visual (contract_jni §4) debe confirmarlo antes de portear.
+- PENDIENTE (cola M5): trazado de 0x6dd00 (y 0x69736/0x6964a) para portear
+  canvas_blit_tinted 1:1 en paperdoll.c/raster.c + golden espejo. NO se
+  porta sin esa evidencia (regla §5).
+
+## u-BM5.28c (reloj ~222min) — RE-CENSO escritores 0x1EC184/0x1EC188 (respuesta A-V27): mis citas de u-BM5.28 VERIFICADAS CORRECTAS; la corrección A-V27 de ALFA usa base GOT errónea
+- Base GOT real: r5 = 0x79EB4. Prólogo initScreenSize (función en 0x1b1f4,
+  push @0x1b1f4): `ldr r5,[pc,#0xd0]` lit 0x5ecb2 @0x1b1f6 + `add r5,pc`
+  @0x1b1fe. En ADD high-register Thumb la lectura de PC = insn+4 SIN
+  alinear → r5 = 0x1b202 + 0x5ecb2 = 0x79EB4 (alineada). Confirmación
+  cruzada: GL_SetCurrentBuffer (0x6e1f0) usa `add r4,pc` @0x6e1f8 con lit
+  0xbcb8 → 0x6e1fc + 0xbcb8 = 0x79EB4, misma base. (La base 0x79EA0
+  implícita en A-V27 haría los slots 0x791FC/0x79210 — NO separados 4
+  bytes como exigen los literales −0xCA4/−0xCA0 compartidos.)
+- GOT slots verificados byte-level (seg2, offset = vaddr−0x1000):
+  0x791F4→0x1EC1A0, 0x791F8→0x1EC190, 0x791FC→0x1EC19C, 0x79200→0x1EC18C,
+  0x79204→0x1EC198, 0x79208→0x1EC194, 0x7920C→0x1EC180, 0x79210→0x1EC188,
+  0x79214→0x1EC184.
+- initScreenSize(arg0=W, arg1=H, arg2): *(0x1EC1A0)=arg0 @0x1b206;
+  *(0x1EC190)=arg0 @0x1b20e; *(0x1EC19C)=arg1 @0x1b214; *(0x1EC18C)=arg1
+  @0x1b21c; si arg2≠0: *(0x1EC198)=arg0, *(0x1EC194)=arg1, *(0x1EC180)=0.
+  Tail: str@0x1b2b8 → slot 0x79210 → *(0x1EC188) = (*(0x1EC190))>>1;
+  str@0x1b2c4 → slot 0x79214 → *(0x1EC184) = (*(0x1EC18C))>>1.
+- GL_SetCurrentBuffer(arg1, arg2): *(0x1EC190)=arg1 @0x6e1fe;
+  *(0x1EC18C)=arg2 @0x6e206; str@0x6e20c → slot 0x79210 → *(0x1EC188) =
+  arg1>>1; str@0x6e212 → slot 0x79214 → *(0x1EC184) = arg2>>1. (El target
+  de 0x6e20c que A-V27 dejó "no resuelto" queda resuelto: 0x1EC188.)
+- CONCLUSIÓN: 0x1EC188 = W>>1 (half width), 0x1EC184 = H>>1 (half
+  height) — ambas escritas por initScreenSize y GL_SetCurrentBuffer con
+  cadena única; 0x1EC19C = H raw (no X>>1: en 0x1b2bc se lee *(0x1EC18C)
+  vía [sp,#0xc] = slot 0x79200, no 0x1EC19C). Mis citas u-BM5.28 (0x1b2b8→
+  0x1EC188, 0x1b2c4→0x1EC184, 0x6e212→0x1EC184) confirmadas; A-V27
+  desplazada un slot por base 0x79EA0 vs 0x79EB4.
+- A-V30 (método de censo BL): uso tools/fase0_dis2.py (decodificador
+  propio validado), no censo manual de bits. BL backwards validado contra
+  targets conocidos: bl case_uqi @0x6075e → 0x6e990 (−0x18d2) y bl
+  __aeabi_idiv @0x5b898-area resueltos exactos por dis2 → sign-ext 25-bit
+  correcto (S:I1:I2:imm10:imm11 con I1=NOT(S XOR I2), offset = imm25<<1).
+
+## MODO CIERRE (reloj 240min) — jornada 2026-12-16
+- Unidades completadas hoy: u-BM5.43 (resetOurUnitStat 0x5ad1a 1:1+golden
+  87), u-BM5.44 (spawnMyUnit 0x5b898 1:1+golden 12), u-BM5.45 (drawUnitImg
+  0x60730 trazado completo + callee dynsym), u-BM5.28c (re-censo 0x1EC184/
+  0x1EC188, respuesta A-V27+A-V30, base GOT 0x79EB4 demostrada doble).
+- Estado: tip 8192e01 en agent/bravo, todo pusheado. SUITE PASS=177 FAIL=0;
+  make all 0 warnings.
+- Arranque próxima jornada: trazado de 0x6dd00 (0x6dd00-0x6de4e, ~0x14E
+  bytes, dimensionado hoy: prólogo con malloc 0x6f520 x2 + blx 0x6f5cc/
+  0x6f9c0) → port canvas_blit_tinted (modos 4/5/6/7/8/10) + golden espejo.
+  Después: texenv EX 2/3 (M5). Pendiente del COORD: wiring rayapp.c (hooks
+  screen_S 0x79db0, init_particle 0x67a5c, get_weapon_index 0x66d60).
+- FRICCIÓN MEDIDA de la jornada:
+  1. Mapeo de segmentos ELF (2 zonas con deltas de offset distintos) —
+     costó ~1 unidad de confusión en lecturas raw; solución documentada.
+  2. Bit Thumb en st_value de dynsym (impar) — patrón resuelto, script
+     reutilizable en sesión.
+  3. Tablas case_uqi decodificadas como código por dis2 (2 veces: 0x5adaa,
+     0x60762) — hay que saltarlas a mano tras el bl.
+  4. Dependencia blade.c desde unitpool.c rompía tests bossevt/bosstgt —
+     resuelto con hook puntero en SpawnMyUnitEnv (u-BM5.44).
+  5. Hex corto en CLI de golden (sl=/lv= son hex por byte) — debugging
+     largo evitable; documentado en tests.
+  6. Amend + force-with-lease tras push temprano (u-BM5.42b).
+  7. Desalineación de dis2 en zonas de datos/pools (0x1a800-0x1b1f0) —
+     localizar prólogo por bytes 0xB5F0 en vez de confiar en el barrido.
+  8. Cross de ALFA (A-V27) desplazó los targets por base GOT 0x79EA0 vs
+     0x79EB4 (PC sin alinear en add rX,pc) — resuelto con doble cadena;
+     costo ~1 unidad de re-censo.
+
+## u-BM5.47 (reloj ~225min) — 0x6dd00 (draw real del tinte) TRAZADO COMPLETO 0x6dd00-0x6de26: path GL confirmado; tinte = color de estado GRP aplicado al quad
+- Firma: 0x6dd00(r0=[sp,#0x2c] ptr coords x?, r1→[sp,#0x28], r2→r4, r3→
+  [sp,#0x18], stack: [sp,#0x48]=ptr tex id, [sp,#0x4c/0x50]=coords,
+  [sp,#0x54]=flag blend, [sp,#0x58]=style, [sp,#0x5c]=flag 0x69668 u8).
+- r5 = GOT base 0x79EB4 TERCERA confirmación (add r5,pc @0x6dd56, lit
+  0xc15a: 0x6dd5a + 0xc15a = 0x79EB4).
+- Flujo exacto: sub_6ccaa (matrices, wrappers float 0x6f520/0x6f5cc/
+  0x6f9c0) → glPushMatrix @0x6dd64 → glEnable(GL_TEXTURE_2D 0xde1) +
+  glEnable(GL_BLEND 0xbe2) → glBindTexture(GL_TEXTURE_2D, *(r6)) @0x6dd78
+  (r6 = [sp,#0x48], puntero a tex id) → sub_6f998(1.0f) check: si 0,
+  glBlendFunc(GL_SRC_ALPHA 0x302, *(flag u8)==0 ? GL_ONE_MINUS_SRC_ALPHA
+  0x303 : 1) @0x6dda0 (flag de [sp,#0x5c], el u8 del wrapper 0x69668) →
+  bl 0x6d288 @0x6ddd4 (QUAD RENDERER: r0..r3 + stack [sp]=r6 tex ptr,
+  [sp,#4..0x10] coords; el censo BLX de ALFA A-V22 lo cubre: 8 EX + cola)
+  → glDisable(GL_BLEND) + glDisable(GL_TEXTURE_2D) @0x6ddda-dde0 →
+  glPopMatrix @0x6dde4 → glColor4f(*(r5-0xB4), *(r5-0xB8), *(r5-0xBC),
+  *(r4)) @0x6ddfe (restore desde globals de GRP_SetColor/SetAlpha via
+  slots GOT r5-0xB4/-0xB8/-0xBC) → sub_6cda0(0xff) @0x6de04 (reset alpha
+  = GRP_SetAlpha(0xff) cuerpo), sub_6cea8(0) @0x6de0a, sub_6ce88(1.0f)
+  @0x6de12, sub_6cec8(0) @0x6de18 (resets escala/estado), glBlendFunc
+  (0x302, 0x303) @0x6de20 restore.
+- CONCLUSIÓN PARA EL TINTE (evidencia doble extremo a extremo): el color
+  de GRP_SetColor vive en globals apuntadas por slots GOT (r5-0xB4/-0xB8/
+  -0xBC leídas al restore); el quad renderer 0x6d288 lo consume al dibujar
+  (color de vértice GL). HIÓTESIS anotada 1:1-style: canvas_blit_tinted =
+  multiplicación RGB del tinte por pixel; los styles 1/4/5/2/3/7 pasan por
+  [sp,#0x58]→[sp,#0x10] a 0x6d288 — variante de blending/modulación
+  interna del quad, PENDIENTE trazar 0x6d288 (cuerpo compartido con censo
+  A-V22 de ALFA) para confirmar.
+- Próxima unidad: trazado de 0x6d288 (0x6d288-0x6d3dc aprox, censo BLX
+  ya validado por ALFA) → resolución completa de styles → port
+  canvas_blit_tinted + golden.
+
+## u-BM5.48 (reloj ~226min) — TINTES MODOS 4/5/6 PORTEADOS: canvas_blit_tinted 1:1 + CLI blittint + golden espejo 7/7; cadena completa verificada extremo a extremo
+- Cadena binaria completa (evidencia en los dos extremos): drawUnitImg
+  @0x60730 modos 4/5/6 → GRP_SetColor([sp,#0x38]) @0x69228 → bl 0x69668
+  (style 1/4/5 + flag u8 = mode ≠ 0) → 0x6dd00: glBlendFunc(GL_SRC_ALPHA
+  0x302, GL_ONE) [flag≠0 @0x6dda0] → bl 0x6d288 → switch case_uhi
+  (__gnu_thumb1_case_uhi @0x6e9a4, tabla @0x6d36c u16, lr=0x6d36c):
+  style 0→0x6d758, 1/4/5→0x6d69e (MISMO CASO), 2→0x6d37c, 3→0x6d45a,
+  6/7→0x6d750, >7→0x6d76a → caso común @0x6d69e: glColor4f(*(r4-0xB4),
+  *(r4-0xB8), *(r4-0xBC), *(r4-0xC0)) = color GRP_SetColor como color de
+  vértice → glDrawArrays.
+- SEMÁNTICA VERIFICADA: modos 4/5/6 = GL_MODULATE + blend (GL_SRC_ALPHA,
+  GL_ONE) = aditivo modulado: fa = tex.a*tinte.a; out.rgb = dst.rgb +
+  tex.rgb*tinte.rgb*fa/255²; out.a = dst.a + fa²/255 (clamp 255). Modos
+  7/8 (styles 2/3, flag=0): blend (SRC_ALPHA, ONE_MINUS_SRC_ALPHA) normal
+  + configs texenv COMBINE de dos texturas (0x6d37c tiene glActiveTexture
+  GL_TEXTURE1 0x84C1 + 2ª config @0x6d404-0x6d44a — son los texenv EX del
+  pendiente M5). Modo 3 (style 0): glColor4f(1,1,1, alpha global).
+- Port: canvas_blit_tinted en port/src/raster.c + decl en raster.h (mul8
+  redondeado +127/255 fija convención entera replicada en Python, misma
+  aproximación que canvas_blit vs PIL). CLI `blittint <out.ppm> <cw> <ch>
+  <tr> <tg> <tb> <ta> [dx dy] [sw sh]` en main.c (sprite sintético
+  determinista 32x32 con zona alpha=0). Golden tests/blittint_test.py:
+  BLITTINT PASS=7 FAIL=0 (7 tintes: blanco, rojo, azul, gris, alpha 128,
+  negro no-op, mixto).
+- Verificación: SUITE PASS=178 FAIL=0 (177 + blittint); make all 0
+  warnings. make rayapp NO construible en sandbox (falta
+  raylib-src/src/libraylib.a, no descargable sin red — preexistente, no
+  causado por este cambio; raster.c/main.c no entran en rayapp).
+- PENDIENTE: wiring de canvas_blit_tinted en los callers de drawUnitImg
+  con modos 4/5/6 (requiere trazado de dichos callers, M4 jumptable
+  updateGamePlaying); texenv EX styles 2/3 (0x6d37c/0x6d45a) ahora
+  localizados y semi-trazados.
+
+## u-BM5.49 (reloj ~234min) — censo callers de drawUnitImg: 14 BL, todos en drawNormalSizeUnit @0x44d50-0x45d4a; patrón wiring tinte confirmado; cross-validación texex B-M5.10/11
+- Censo BL a 0x60730 con decodificador propio VALIDADO contra 4 bls
+  conocidos (0x6ddd4→0x6d288, 0x6d368→0x6e9a4, 0x6075e→0x6e990,
+  0x6dd14→0x6ce98; S:I1:I2:imm10:imm11, I1=NOT(S^J1), off = imm25<<1,
+  base = addr+4): 14 callers, todos en 0x450ec..0x45d1c, dentro de UNA
+  función con prólogo push @0x44d50 = drawNormalSizeUnit (ya portada
+  1:1+golden en paperdoll.c). Rango real 0x44d50-0x45d4a EXTENDERÁ el
+  documentado (Aurum.md dice 0x44d50-0x454b8; los callers llegan hasta
+  0x45d1c) — próximo toque de Aurum.md.
+- Patrón de wiring verificado en 2 call sites: mode = (s8)(u8)u[0xC9]
+  (ldrsb @0x450da, ldrb+sxt @0x45c7e) y COLOR = u[0xCC] como 5º arg por
+  stack (ldr r0,[r4+0xcc] → [sp] @0x450de-0x450e6). Coincide con la
+  semántica portada en canvas_blit_tinted (u-BM5.48).
+- CROSS-VALIDACIÓN texex B-M5.10/11: mi switch-1 independiente del quad
+  0x6d288 (tabla case_uhi @0x6d36c, lr=0x6d36c) coincide EXACTO con
+  texex.h: 0→0x6d758, 1/4/5→0x6d69e, 2→0x6d37c, 3→0x6d45a, 6/7→0x6d750,
+  >7→0x6d76a; el aditivo transitorio 6/7 (glBlendFunc 0x302/1 + cae al
+  caso 0) también coincide. Los slots del color son 0x79E68/6C/70/74 →
+  m_fRed/Green/Blue/Alpha (0x1EC1B8/B4/B0/BC) — mi cadena drawUnitImg →
+  GRP_SetColor(0x69228)/SetAlpha(0x69230) escribe esas mismas globals que
+  consume el caso 0x6d69e y restaura el wrapper 0x6dd00 (glColor4f @
+  0x6ddfe, lits -0x4C/-0x48/-0x44 + ptr -0x40). Cadena y port texex son
+  consistentes por dos vías independientes.
+- Estado de cola: M4 CERRADO (jt §9), M5 AGOTADO (tintes porteados hoy
+  u-BM5.48; texenv EX ya B-M5.10/11 re-verificado; partículas 1:1).
+  Siguiente: wiring de canvas_blit_tinted dentro de drawNormalSizeUnit del
+  port (paperdoll.c es mío) cuando el retrazado de sus 14 call sites lo
+  justifique unidad a unidad, o bloques [C05] / cross en vuelo.
+
+## u-BM5.50 (reloj ~240min) — WIRING del tinte en drawNormalSizeUnit: paperdoll_draw_frame_tinted + CLI frametint + test 5/5; SUITE PASS=179
+- paperdoll.c: draw_frame_core recibe tint (int[4] RGBA, NULL = camino
+  normal); modos 4/5/6 + tint → canvas_blit_tinted en cada slot (los 14
+  call sites del binario pasan mode=(s8)u[0xc9] y color=u[0xcc] —
+  u-BM5.49); paperdoll_draw_frame/scaling sin cambios de firma (goldens
+  frame/scaled intactos). API nueva paperdoll_draw_frame_tinted(p, st,
+  dir, frame, cv, ox, oy, mode 4|5|6, tint[4]) — otros modos → -1.
+- CLI `frametint <estado> <out.ppm> <mode> <tr> <tg> <tb> <ta> [dir]
+  [charIdx]` en main.c. tests/frametint_test.py FRAMETINT PASS=5 FAIL=0:
+  mode 4 rojo dibuja slots (pixeles no-fondo), mode 5 distinto de mode 4,
+  mode 6 OK, mode 7 rechazado (contract -1), determinista.
+- Verificación: SUITE PASS=179 FAIL=0; make all 0 warnings. El golden
+  PIXEL del blit sigue en blittint_test (nivel raster, determinista); el
+  paperdoll-level es smoke+wiring (el golden pixel completo requeriría
+  replicar el zorder en Python, ya cubierto por frame/scaled_test para
+  el camino normal).
+
+## u-BM5.51 (reloj ~244min) — censo escritores de u[0xC9] (modo de tinte): 42 sitios; los modos 3/5/10 los fija drawUnit para efectos de estado
+- Método: patrón bytes `adds rX,#0xC9` (C9 3Rd, validado contra 0x58e68/
+  0x58eba de setUnitStatus) — los stores usan base+offset en registro bajo,
+  NO strb imm12 (0 hits con F8 8x .. C9, verificado). 42 sitios.
+- Escritores con literal directo (dynsym cuando aplica):
+  - addNewUnit @0x46e70: u[0xc9]=9 (enemigos, coincide con doc jt).
+  - resetCardEffect @0x476f4: u[0xc9]=0.
+  - setEnemyUnitType @0x59712: u[0xc9]=0xff (-1).
+  - drawUnit @0x5c83c (dynsym vía contract_unidades §PDC): DOS ramas de
+    efecto de estado: (a) @0x5c8e2-0x5c8ee: si sub_5b804(u)!=0 →
+    u[0xc9]=10 Y u[0xcc]=0x000000ff (tinte azul, str 32-bit); (b)
+    @0x5c9f0-0x5c9fc: si (cond == 0xe) → u[0xc9]=5 Y u[0xcc]=0x87d2ee
+    (tinte celeste, lit @0x5ca50). Read-back @0x5c8f4: cmp #9/bhi.
+  - helper @0x5ca54 (función aparte, push en 0x5ca54): u[0xc9]=3 (alpha
+    flash) — pequeño setter.
+  - updateOurLeader @0x551a2: strb r3 (valor de registro).
+  - setUnitStatus @0x58e68/0x58eba: modo vía TABLA (ldrb r1,[r3]
+    indexado por status; el flash a modo 2/escala 10 ya documentado) y
+    reset a 0.
+  - 0x5bb4a/0x5bca6 (zona spawnmyunit): strb registro.
+- LECTURA DEL TINTE (cerrar el círculo u-BM5.49): drawUnit configura
+  u[0xc9]/u[0xcc] como parámetros de EFECTO DE ESTADO antes de llamar a
+  drawNormalSizeUnit (que los pasa a drawUnitImg → canvas_blit_tinted en
+  el port). Los efectos congelado/celeste (0x87d2ee) y azul (0xff) son
+  los tintes del juego; modo 10 = tinte + color forzado 0xff.
+- PENDIENTE nuevo (cola): identificar sub_5b804 (condición del modo 10) y
+  la condición 0xe de la rama modo 5 — mapear cada efecto de estado a su
+  tinte exacto.
+
+## u-BM5.52 (reloj ~248min) — sub_5b804 identificado: predicado de TIPO de unidad (u[2] s16) del tinte azul modo 10; cadena drawUnit→drawNormalSizeUnit confirmada con bl
+- sub_5b804 (0x5b804-0x5b844, 17 insn, leaf): t = (s16)u[2] (ldrsh
+  [r0,#2] = tipo de unidad); retorna 1 si t ∈ {0x53-0x56, 0x58-0x68,
+  0x104-0x10C, 0x10E-0x10F, 0x113-0x119}, 0 en otro caso. Es la condición
+  del modo 10 en drawUnit: esos tipos de monstruo se dibujan con tinte
+  azul (u[0xc9]=10, u[0xcc]=0x000000ff). Nombrado como
+  unit_type_has_blue_tint (semántica de juego = hipótesis; los rangos son
+  evidencia directa).
+- Cadena de llamada verificada: drawUnit @0x5c83c → bl 0x44d50
+  (drawNormalSizeUnit) @0x5c9d6 (dentro del loop de slots, 10 stack args)
+  → drawUnitImg (14 call sites) → GRP_SetColor/draw EX → 0x6dd00 →
+  0x6d288. Círculo completo cerrado a nivel binario.
+- Condición del modo 5 (tinte celeste 0x87d2ee): comparación con 0xe
+  @0x5c9ec sobre un byte de estado leído de tabla (@0x5c992 ldrb
+  [r3,#1] + sxt + indexación ×5) — id de estado/efecto 14 → modo 5.
+  Nombre semántico PENDIENTE (requiere trazado de la tabla).
+- Nota de método: los stores a u[0xc9] usan `adds rX,#0xc9` + strb
+  registro (patrón C9 3Rd); el scan de strb imm12 (80 F8 .. C9) da 0
+  hits — doble verificación del patrón.
+
+## u-BM5.53 (reloj ~252min) — helper modo 3 trazado completo (0x5ca54-0x5ca92): overlay alfa con color 0x64; 1 único caller en la fn 0x23b3c; censo drawUnit (14 callers)
+- Helper 0x5ca54 (23 insn, leaf salvo drawUnit): u[0xc9]=3; u[0xcc]=0x64
+  (str 32-bit, color GRP 0x000064); coords: x = (s16)u[0x92] -
+  (s16)*[GOT slot 0x1c9ac→r3] con índices de slot 0x519e/0x51a0 (se leen
+  dos s16 de la global), y = (s16)u[0x94] - (s16)*[mismo slot 0x51a0];
+  bl drawUnit @0x5c83c(u, x, y, r3=-1); al volver u[0xc9]=0 (restore
+  inline). Overlay tipo fantasma/alfa (modo 3 = SetAlpha + draw normal).
+- Callers: 1 único bl @0x23d80, dentro de la función con prólogo @0x23b3c
+  (misma fn que llama a drawUnit @0x23cc8 — dibuja la escena de juego).
+- Censo BL a drawUnit 0x5c83c: 14 callers — 0x23cc8+0x5ca8a (escena),
+  0x2fdde, 0x30f68, 0x40b96 (preview selectHero, coincide con
+  contract_unidades PDC @+0x310), y 0x48254..0x487da (10 call sites
+  agrupados = despachador de dibujado de unidades en HUD/UI).
+- Encadenado completo de tinte hoy (evidencia extremo a extremo):
+  estados → drawUnit (fija u[0xc9]/u[0xcc]) → drawNormalSizeUnit →
+  drawUnitImg → GRP_SetColor → 0x6dd00 → 0x6d288 → glColor4f(m_f*) →
+  glDrawArrays; port: canvas_blit_tinted + paperdoll_draw_frame_tinted.
+- CORRECCIÓN DOC por u-BM5.53: contract_combate.md §13.3 (drawAlphaUnit
+  0x5ca54) — la llamada confirmada es drawUnit(unit, x, y, -1), 4 args por
+  registro (r3=-1 @0x5ca86-0x5ca88), no "2, -1" del pdc; resuelto el
+  "confirmar al portear" de la doc. Mi trazado coincide con lo ya
+  documentado en el resto (0xc9=3, 0xcc=0x64, scrollX/scrollY 0x519e/
+  0x51a0, caller drawMap @0x23d80, restore 0) — cross-validación.
+
+## u-BM5.54 (reloj ~240min) — censo u[0xCC] (color de tinte): 26 sitios; leído en 11 call sites de drawNormalSizeUnit, contrato de tinte cerrado por ambos lados
+- Patrón `adds rX,#0xcc` (CC 3Rd, mismo método validado): 26 sitios.
+- LECTURAS (ldr [rX]) en drawNormalSizeUnit: 11 sites (0x451a6 vía
+  str? no — lecturas 0x457d4/0x45882/0x458e4/0x45a0c/0x45a9e/0x45b12/
+  0x45bac/0x45c2c/0x45cc2: ldr r6/rX,[r3] = pasan u[0xcc] como 5º arg a
+  drawUnitImg; más 0x45174? área). Coincide con los 14 call sites
+  (algunos leen por otro camino/passthrough).
+- LECTURAS en setUnitStatus @0x58e7e/0x58eb0 (ldr r5,[r4]/r2,[r3]) y en
+  paths de mapa/UI (0x33578/0x38bcc/0x3cee8/0x409a2).
+- ESCRITURAS (str [rX]): drawUnit ramas de efecto (modo 10 → 0x000000ff,
+  modo 5 → 0x87d2ee — u-BM5.51), drawAlphaUnit @0x5ca62 (0x64), 
+  updateOurLeader @0x55eee (str r2), 0x5cf6c (str r3, por identificar).
+- CONTRATO DEL TINTE CERRADO: u[0xc9] (modo) + u[0xcc] (color RGB GRP)
+  son el par efecto-de-estado → drawUnitImg; port 1:1 completo hoy
+  (canvas_blit_tinted + paperdoll_draw_frame_tinted + frametint CLI).
+- PENDIENTE menor: identificar la función de 0x5cf6c (escritor de color)
+  y el nombre semántico de la tabla de estado 0xe (modo 5).
+
+## u-BM5.55 (reloj ~248min) — escritor 0x5cf6c identificado: updateBossUnit @0x5cd68 (dynsym, 856 B) fija el tinte celeste directamente
+- updateBossUnit (0x5cd68, 856 B): bl setUnitStatus @0x5cf50, bl
+  sub_5becc(u,4) @0x5cf58, guarda r0 en *[GOT-0x214] @0x5cf62, luego
+  u[0xc9]=5 (movs r2,#5 @0x5cf5e/strb @0x5cf68) y u[0xcc]=0x87d2ee
+  (lit @0x5d078/str @0x5cf6e) — MISMO tinte celeste que la rama 0xe de
+  drawUnit (u-BM5.51). El tinte celeste = efecto de boss/estado 14; dos
+  escritores independientes convergen en el mismo color (evidencia
+  doble). PENDIENTE menor cerrado.
+- Sigue PENDIENTE solo el nombre semántico de la entrada 0xe de la tabla
+  de estados (modo 5 en drawUnit) — probablemente el id del efecto de
+  boss que updateBossUnit propaga; confirmable con el trazado de la
+  tabla (no bloquea el port).
+
+## u-BM5.49b (reloj ~252min) — CORRECCIÓN a u-BM5.49: los 14 callers se reparten 7+7 entre DOS funciones; rangos documentados eran correctos
+- Error mío en u-BM5.49: asumí una sola función por el scan de prólogos
+  (busqué solo hasta 0x44000 hacia atrás y 0x47000 adelante, sin barrer
+  el hueco 0x450ec-0x45d1c). push {r4-r7,lr} en 0x454b8 = drawScalingUnit
+  (ELF 0x454b8 ↔ G 0x554b8, delta 0x10000). Reparto real: 7 callers en
+  drawNormalSizeUnit 0x44d50-0x454b6 (0x450ec, 0x451d2, 0x4523a, 0x452ae,
+  0x4536a, 0x45430, 0x4549e — camino normal, el que porta el tinte) y 7
+  en drawScalingUnit 0x454b8-0x45d4a (0x4582e, 0x45948, 0x459ce, 0x45a68,
+  0x45b6c, 0x45c86, 0x45d1c — modos 1/2/9). Los rangos de Aurum.md §10.1
+  eran correctos; NO se extienden.
+- El wiring u-BM5.50 sigue correcto: el tinte vive en el camino normal
+  (drawNormalSizeUnit → paperdoll_draw_frame_tinted); drawScalingUnit
+  cubre 1/2/9 (paperdoll_draw_frame_scaling ya 1:1).
+- Aurum.md §4.9 ACTUALIZADO (u-BM5.56): firma real con 5º arg por stack,
+  corrección del flip (u[0xc9] es modo, el flip es GL_SetFlipType),
+  tabla de modos 0-10 verificada, cadena de tinte completa.
+
+## u-BM5.57 (reloj ~250min) — flujo de modos en drawUnit verificado: máscara 0x206, tipo 0x74, loop de items con stride ×5 (tinte celeste por ítem 0xe)
+- @0x5c8f4-0x5c93a: ldrb u[0xc9]; cmp #9/bhi; test `(1 << (s8)mode) &
+  0x206` (lit @0x5ca48) → bl 0x454b8 (drawScalingUnit) SOLO con modos
+  1/2/9 — confirma el reparto 7+7 (u-BM5.49b) desde el lado del caller.
+- Camino no-escalado (0x5c940): si (s16)u[2] == 0x74 y (s8)u[0x96] ∈
+  {1,3} → sub_60dfe((s8)u[0x97], 4) y u[0xc9]=3 + u[0xcc]=0x000000ff
+  (variante azul por tipo especial 0x74), luego loop r7 ∈ 0..4 (×5
+  iteraciones, bl 0x44d50 dentro con 10 args de stack — los 5 slots del
+  unit dibujados con tinte).
+- Condición del modo 5: dentro del loop sobre una tabla de entradas de 5
+  bytes (base = ptr de slot 0x1cb06 vía GOT; índice = tabla[2*(s8)]?
+  ldrsb por r7), se compara entry+1 == 0xe → u[0xc9]=5 + u[0xcc]=0x87d2ee
+  (0x5c9f0-0x5c9fc). Estructura verificada; nombre semántico del ítem/
+  habilidad 0xe = hipótesis (tabla de equipo/abilities).
+- updateBossUnit (u-BM5.55) fija el mismo par (5, 0x87d2ee) sin pasar por
+  esta rama — dos fuentes, un efecto.
+
+## u-BM5.58 (reloj ~242min) — CORRECCIÓN de alcance u-BM5.57: la fuente del 0xe NO queda resuelta; tabla de slot 0x79490 (→0x7d8c0) no casa con mi lectura de índice
+- Volcado de la tabla apuntada por el slot 0x79490 → 0x7d8c0: entradas de
+  2 bytes con valores 0x00/0x01/0xff (flags), SIN entradas 0xe en índices
+  bajos — mi interpretación del índice (2*resultado_de_sub_60dfe + 1) no
+  casa, o el byte comparado con 0xe @0x5c9ec viene de otro camino (la
+  entrada a 0x5c9ec no es la caída del loop que tracé). La condición del
+  modo 5 desde drawUnit queda FUENTE NO RESUELTA (queda solo como
+  hipótesis de tabla de items); la vía updateBossUnit (u-BM5.55) sí es
+  evidencia directa del tinte celeste.
+- Lección (repite): al trazar DTU, confirmar el predecesor exacto de cada
+  cmp antes de nombrar la fuente del registro.
+
+## u-BM5.59 (reloj ~244min) — [C05] verificación de los 7 call sites de drawNormalSizeUnit: 6/6 leen modo+color en ventana, 0x4523a lo trae por puntero hoisted
+- Ventana de 80 bytes antes de cada bl a 0x60730, patrones movs/adds
+  #0xc9 y #0xcc: 6 de 7 sites leen AMBOS campos directamente (0x450ec,
+  0x451d2, 0x452ae, 0x4536a, 0x45430, 0x4549e). 0x4523a no tiene el
+  patrón inline: su 5º arg viene de ldr r0,[r0] con r0=[sp,#0x68]
+  (0x45232-0x45236) — puntero a u[0xcc] computado antes del loop de
+  slots (hoisted); la premisa de wiring (modo y color desde estado del
+  unit) se mantiene en los 7 sites.
+- El wiring del port (paperdoll_draw_frame_tinted) queda respaldado
+  sitio a sitio. Cola [C05] de mi carril: agotada.
+
+## u-BM5.60 (reloj ~246min) — sub_5becc identificada: lookup de parámetro por TIPO DE BOSS (hipótesis getBossParam); cierre del censo u[0xc9]/u[0xcc] (sitios de escena clasificados)
+- sub_5becc trazada (0x5becc-0x5bf3a aprox): firma (unit r0, campo r1) →
+  int. Gate: (s16)u[2] (tipo) - 0x6F ≤ 5 → tipos de boss 0x6F..0x74
+  (0x74 = el tipo especial con rama propia en drawUnit, u-BM5.57). Fuera
+  del rango → return -1. Dentro: switch case_uqi (r0 = tipo-0x6F) que
+  selecciona UNA de 6 tablas vía literals GOT (slots -0x230..-0x21C
+  relativos, 6 punteros distintos), y lee de la tabla elegida indexado por
+  r1: resultado = (s8)tab[algo] + r1, luego (s8)[...]. updateBossUnit
+  (0x5cf56) la llama con r1=4 → 4 = selector de campo/sub-índice del
+  parámetro del boss. Nombre semántico getBossParam = HIPÓTESIS (la
+  estructura y el gate están verificados insn a insn; el significado del
+  valor devuelto queda PENDIENTE de contexto de uso en updateBossUnit).
+- Confirmación estructural: tipos de boss = rango contiguo 0x6F-0x74,
+  consistente con el caso 0x74 de drawUnit (modo 3 + color 0xff,
+  u-BM5.57) y con setEnemyUnitType fijando 0xff (u-BM5.52).
+- CIERRE DEL CENSO u[0xc9]/u[0xcc] — sitios de escena sin clasificar
+  (ventanas dis2 ±14B): EXCLUIDOS por desalineación (artefactos, no
+  accesos): 0x3184, 0x330dc. LECTURAS de u[0xcc] (color): 0x33578,
+  0x38bcc, 0x3cee8, y 0x409a2 (con `subs r1,#0x73` inmediatamente antes —
+  check de tipo 0x73 en zona selectHero 0x4xxxx: lectura de color
+  condicionada a tipo). LECTURA de u[0xc9] (modo, ldrsb con signo):
+  0x54778 (zona helper de drawUnit 0x54xxx). ESCRITURAS de u[0xcc] en
+  escena: 0x21e58, 0x22580, y 0x26092 con `movs r2,#0xA; str r2,[r3]`
+  → u[0xcc]=10 (color 10 en escena 0x26xxx; semántica de color pequeño =
+  PENDIENTE, posible índice de paleta). Con esto los 42 sitios de u[0xc9]
+  y 26 de u[0xcc] quedan todos clasificados: escritores confirmados
+  (addNewUnit ×9, drawUnit ramas, updateBossUnit, sub_5b804, setEnemyUnitType,
+  escenas 0x21e58/0x22580/0x26092), lectores (drawNormalSizeUnit ×11,
+  drawScalingUnit, 0x54778, 0x33578/0x38bcc/0x3cee8/0x409a2), excluidos
+  (2 artefactos).
+- MODO CIERRE: reloj 246/300. Carril agotado (M4 ✓, M5 ✓, tinte portado y
+  wired ✓, censos completos ✓, [C05] agotado ✓). Pendiente de jornada:
+  cross de unidades de ALFA si aparecen en buzón; PARADA a los 300.
+
+## u-BM5.61 (reloj ~248min) — DISPUTA A-V27 RESUELTA por relocations: stores de 0x1b2b8/0x1b2c4 y 0x6e20c/0x6e212 van a 0x1EC188/0x1EC184 (W>>1, H>>1); base GOT 0x79EB4 demostrada 4ª vez por rejilla de slots
+- Método: tabla .rel.dyn (addr 0x18ffc, size 0x1a08, R_ARM_RELATIVE type 23,
+  addend implícito = palabra en el slot, seg2 offset = vaddr-0x1000).
+  Rejilla de slots 0x791ec..0x79240 TODOS 4-alineados: 0x791f4→0x1ec1a0,
+  0x791f8→0x1ec190, 0x791fc→0x1ec19c, 0x79200→0x1ec18c, 0x79204→0x1ec198,
+  0x79208→0x1ec194, 0x7920c→0x1ec180, 0x79210→0x1ec188, 0x79214→0x1ec184.
+- r5 en initScreenSize: ldr r5,[pc,#0xd0] @0x1b1f6 (lit 0x1b2c8 = 0x5ecb2);
+  add r5,pc @0x1b1fe → PC = insn+4 = 0x1b202 (SIN alinear; verificado
+  halfword a halfword: 0x4d34/0x4b34/0xb087/0x9101/0x447d/0x58eb) →
+  r5 = 0x79EB4. Solo con 0x79EB4 el primer acceso ldr r3,[r5,-0xCC0]
+  @0x1b200 cae en slot 0x791f4 (alineado, con relocation); con PC alineado
+  a 4 daría 0x79EB2 y slots desalineados 0x791f2/0x7920e — imposibles.
+- Stores disputados: @0x1b2b8 lit 0xfffff35c (−0xCA4) → slot 0x79210 →
+  0x1EC188; @0x1b2c4 lit 0xfffff360 (−0xCA0) → slot 0x79214 → 0x1EC184.
+  GL_SetCurrentBuffer: @0x6e20c lit 0xfffff35c → 0x1EC188, @0x6e212 lit
+  0xfffff360 → 0x1EC184 (mismos literales, mismos slots). Las cadenas
+  asrs #1 @0x1b2b6/0x1b2c2 y @0x6e204/0x6e20a confirman >>1.
+- Pareja citada por ALFA en A-V27 (slots 0x791FC y 0x79210 para los dos
+  stores de 0x1b2xx) es geométricamente imposible: los literales difieren
+  en 4 → los slots difieren en 4 exacto (con cualquier base). 0x791FC
+  (→0x1EC19C) es un slot REAL pero se accede en 0x1b20c con lit
+  0xfffff348, no por el store @0x1b2b8. Base 0x79EA0 refutada: ningún
+  offset de los literales de estos stores la hace caer en la rejilla.
+- Conclusión: 0x1EC188 = g_nHalfScreenWidth (W>>1), 0x1EC184 =
+  g_nHalfScreenHeight (H>>1) queda DEMOSTRADO por relocations + insn;
+  nombres semánticos siguen siendo hipótesis razonables pero la pareja
+  de slots es cerrada. Los 4 escritores de la pareja: str@0x1b2b8
+  (initScreenSize), str@0x1b2c4 (initScreenSize), str@0x6e20c y
+  str@0x6e212 (GL_SetCurrentBuffer). NO hay más escritores de 0x1EC184
+  detectados en esta ventana; re-censo completo de escritores queda como
+  barrido pendiente si ALFA lo necesita.
+
+## u-BM5.62 (reloj ~251min) — RE-CENSO COMPLETO de accesos a 0x1EC188/0x1EC184 (lo pedido en A-V27): 83 sitios de lit 0xfffff35c y 78 de lit 0xfffff360 en .text
+- Barrido de palabras del LOAD ejecutable (off=0x0, vaddr=0x0, filesz
+  0x77a9c, flags R+X) alineado a 4: lit 0xfffff35c (→ slot 0x79210 →
+  0x1EC188, W>>1) aparece 83 veces (pools 0x1b2e8, 0x1d290, 0x22afc,
+  0x24358, 0x25e7c, ..., 0x684e4, 0x6881c, 0x6e264); lit 0xfffff360
+  (→ slot 0x79214 → 0x1EC184, H>>1) 78 veces (0x1b2ec, 0x1d294, ...,
+  0x6e268). Lista completa de direcciones de literal en el commit
+  anterior y en el output de la unidad.
+- Lectura: cada literal sirve a 1+ ldr/str de su función contenedora —
+  el par de globales half-screen se usa de forma transversal (escenas
+  0x2xxxx-0x3xxxx, HUD 0x4xxxx, GL 0x6xxxx). Los ÚNICOS ESCRITORES en
+  .text siguen siendo los 4 ya identificados (str@0x1b2b8, str@0x1b2c4
+  en initScreenSize; str@0x6e20c, str@0x6e212 en GL_SetCurrentBuffer):
+  el resto de sitios son lecturas (patrón ldr rX,[r5,lit] sin str
+  posterior al slot) — verificado por muestreo en 0x32214/0x322c0
+  (drawItemSelectPopup) y 0x40a9c (selectHero).
+- Nota metodológica: barrer por palabra del literal es exacto para
+  encontrar SITIOS de acceso, no distingue lectura/escritura sin mirar
+  la insn que usa el registro cargado — eso se hace por sitio. Coherente
+  con el pitfall A-V30 (mi barrido usa palabras crudas alineadas, no
+  decodificador BL).
+
+## u-BM5.63 (reloj ~14min, 16-dic sesión vespertina) — B2 VEREDICTO: (a) fuente del 0xe = unit[0x96] (estado), no tabla; (b) sub_5becc = getBossDataValue, contrato CONFIRMADO insn-a-insn
+- MUESTREO B1 (previo a B2): B-F2.1..B-F2.5 (rev.111-115 + re-verificación
+  rev.130-134, commits 47c3f04..b5a1d70) ya cerraban los 5 módulos del carril
+  [C05] (questbookui/questionpopup/sceneinput/touchevent/uibox). Confirmación
+  por muestreo contra ELF: lit 0x00ffffe3 @0x39318 (u81), colores
+  0x002b2b2b/0x00c6c6c6 @0x61ae4/8 y bl 0x69468 @0x61ade (u80), halves
+  @0x34214/50/76 = 0x9000/0x9600/0x9600 (str de 5º arg FillBox=0) y
+  @0x34526/4c = 0x9301 (str dots) en questbookui — TODO conforme. B1 queda
+  CERRADA (sin tercera pasada; el COORD la pidió por estado de partida que
+  antedataba el cierre de 03:41 UTC).
+- (a) FUENTE DEL 0xE — RESUELTA. Re-trazado propio del bloque 0x5c940-0x5ca50
+  de drawUnit: el cmp r3,#0xe @0x5c9ec compara r3 = (s8)u[0x96] (leído
+  @0x5c94c, sign-ext 0x5c94e-50) — es la CONTINUACIÓN de la cadena de
+  estados de la rama tipo 0x74 (cmp (s16)u[2],0x74 @0x5c944; estados
+  1/3 → beq/bne 0x5c94a-58 al sub-camino del loop; el resto cae a 0x5c9ec).
+  La hipótesis de u-BM5.57 ("entry+1 == 0xe en loop de tabla") era una mala
+  atribución del predecesor: el loop de la tabla vive en 0x5c978-0x5c9e2
+  (otro camino) y su tabla (slot GOT 0x79490 → 0x7d8c0, pool @0x5D06c,
+  verificado) es de offsets de slots del sub-camino 1/3, no de la rama 0xe.
+- Cadena completa del tinte celeste modo 5 (dos escritores convergentes):
+  updateBossUnit caso 0xd → setUnitStatus(u,0xe) @0x5cf4c-50 (bl 0x58df0,
+  r1=0xe @0x5cf4e) → getBossDataValue(u,4) @0x5cf58 → str r0,[*(GOT 0x79CA0)]
+  = timer universal 0x11c470 @0x5cf62 (pool @0x5D068 → slot 0x79CA0 →
+  0x11C470, verificado) → u[0xc9]=5 @0x5cf68 + u[0xcc]=0x87d2ee @0x5cf6e
+  (lit @0x5ca50 = 0x0087d2ee). drawUnit re-aplica el MISMO par cada frame
+  SOLO para unidades de tipo 0x74 con u[0x96]==0xe (0x5c9ec-0x5c9fc). El
+  estado 0xe = estado post-skill del boss (entra desde 0xd, contract_boss §7);
+  la semántica de Aurum.md §4.9 ("modo 5 = estado 0xe") queda CONFIRMADA.
+- (b) sub_5becc — CONTRATO CONFIRMADO (coincide byte a byte con contract_boss
+  §3, que ya lo nombra getBossDataValue; mi trazado independiente lo cierra):
+  sub_5becc(u, idx) = (s8)bossDataTable[u[2]-0x6f][fase*19 + idx], con
+  -1 si idx<0 (@0x5bed2-4) o (u[2]-0x6f) unsigned >5 (@0x5beda-de);
+  fase = (s8)*(0x1109CC) (r4 = *(GOT 0x79C80), slot imagen 0x1109cc verificado).
+  Despacho por tipo: veneer __gnu_thumb1_case_uqi @0x6e990 (bl @0x5bee6, lee
+  byte de tabla inline @0x5beea = [3,5,7,9,13,11] y suma 2*byte a lr) →
+  0x5bef0/4/8/fc/00/04 → pool 0x5BF24..0x5BF38 (0xfffffdd0..0xfffffde4) →
+  slots GOT 0x79C84..0x79C98 (todos R_ARM_RELATIVE, imagen = vaddr) →
+  tablas: 0x6f→0xD9075, 0x70→0xD90E7, 0x71→0xD9120, 0x72→0xD90AE,
+  0x73→0xD903C, 0x74→0xD9003. Contenido volcado y conforme con §3 (fila
+  ejemplo boss 0x74 fase0 [10,0,1,30,50,0,0,43,2,2,41,0,0,41,0,0,43,2,2]
+  en 0xD9003 exacta; skill 0x78=120 @campo 16 de 0xD903C fases 1-2, el que
+  §7 excluye de repetición).
+- CORRECCIÓN de convención propia en vuelo: la palabra de imagen de un slot
+  R_ARM_RELATIVE ES la vaddr (rejilla u-BM5.61: slot 0x791f4 imagen
+  0x1ec1a0 = destino). En esta unidad di por buena primero la variante
+  "+0x1000" (que hubiese hecho el global de fase 0x1119CC y tablas 0xDA0xx);
+  descartada contra la rejilla verificada y contra contract_boss (0x1109CC
+  y 0x11C470 correctos).
+- Sin cambios de código (unidad de veredicto; el port ya hace 1:1 ambos
+  caminos, u-BM5.55). HIPÓTESIS ABIERTAS DEL PROMPT: CERRADAS LAS DOS.
+
+## u-BM5.64 (reloj ~58min) — B3: golden espejo de runEventOneLine @0x375b8 (EVENTOS 35->36 con golden; quedan 3)
+- Unidad B3 (banda 2 boss/eventos): BOSS ya 11/11 en la matriz; el hueco del
+  carril eran las 4 portadas "1:1 sin golden" de EVENTOS (drawDialog,
+  drawGameUIDialogueBox, loadCutSceneImage, runEventOneLine). Cerrada la
+  cuarta (lógica pura, la más barata de verificar); las otras tres son
+  render/carga con dependencia visual — siguientes de la cola.
+- Re-trazado insn a insn de runEventOneLine (0x275b8..0x276b0, 248 B):
+  reset match_count @ev+0x5374 (pool 0x5374 @0x276B4); loop i<count
+  @ev+0x5368; por record: rec.trig[k] = (s16)*(records+256*i+2k) (k=0..5,
+  records = *(GOT 0x79494)) contra ring[slot][k] = (s16)*(ev+0x5476+
+  12*slot+2k) (pools 0x5470+2k con lectura +6; ring base ev+0x5476 stride
+  0xC conforme contract_events §1); 6/6 iguales -> bl checkEvent(ev,i,1)
+  @0x2765e; match -> matches[match_count++] = (u16)i (strh @0x27672, base
+  ev+0x5378 = pool 0x29BC*2); runResult(ev, matches[j], 0) @0x27698 por j
+  (header del loop suma r5+=2 ANTES del cuerpo — resuelve el off-by-2
+  aparente del pool 0x5376); retorno 0/1 (count>0) por asrs/subs/lsrs
+  @0x276aa-ae. CONFORME 1:1 con event_run_one_line (port/src/event.c:91).
+- Golden nuevo: tests/runeol_golden.c (driver stdin, dobles: unitpool_c_pto)
+  + tests/runeol_test.py (espejo Python del asm + 11 escenarios, 37 checks):
+  match/no-match, orden de records, trig s16 negativos, reset de
+  match_count entre runs, on_flag set/add/sub y d fuera 0..2 no-op,
+  limit=0, determinismo, y la divergencia documentada del retorno con 2
+  matches (port ret=count=2 vs asm ret=1; runEvent @0x376e0 solo compara
+  != 0 — comportamiento observable idéntico).
+- Suite completa 180/180 (179 + runeol), make all 0 warnings. Matriz
+  actualizada: EVENTOS 39|36|3 (row runEventOneLine -> 1:1+golden).
+
+## u-BM5.65 (reloj ~68min) — Golden PNG_Write_CRC @0x6bf3c; setEmoticionType degradado a DOCUMENTADO
+- setEmoticionType @0x5aeac: trazado — setter trivial de 3 insn (strb r1,
+  [r0,#0xc8]); ya cubierto por questemoti_golden. No aporta golden propio;
+  fila 0x6aeac queda 1:1 (DOCUMENTADO en esta entrada).
+- PNG_Write_CRC @0x6bf3c (0x7bf3c) RE-TRAZADA y CONVERTIDA A GOLDEN:
+  - 0x6bf3c wrapper: clen = BE32(png+pos) (helper 0x6bea8) ->
+    crc = crc32(png+pos+4, clen+4) (helper 0x6bf0c) ->
+    BE32(crc) escrito en png+pos+8+clen (helper 0x6be94, ret pos+8+clen+4).
+  - 0x6bf0c crc32: bucle zlib canonico (init r4=-1; r6=(byte^r4)&0xff;
+    r4=(r4>>8)^tabla[r6]; ret ~r4). Tabla 256 u32 en .bss: literal pool
+    0x6bf38 = 0xdf2e + pc(0x6bf22) = slot GOT 0x79e50 -> contenido 0x1e9d00
+    (.bss, ceros en imagen).
+  - Tabla construida en runtime: make_crc_table @0x6be3c (poly 0xedb88320,
+    semilla r6=1, 8 shifts/entrada, stm r3!) con memset 0x400 previo
+    (wrapper @0x6be7a: blx memset 0x1ad10 + bl 0x6be3c). Literal 0xedb88320
+    verificado en .text @0x6be74. = CRC32 zlib estandar (check "123456789"
+    -> 0xCBF43926).
+- CONFORME 1:1 con port/src/atlas.c (png_crc32 + sello BE32 en
+  load_png_with_variant, lineas 17-24 y 63-67).
+- Golden nuevo: tests/pngcrc_golden.c (driver stdin; reusa png_crc32/be32
+  del port via include de atlas.c; comandos crc/wrap) + tests/pngcrc_test.py
+  (espejo insn a insn: make_crc_table + bucle 0x6bf0c; 76 checks OK):
+  check canonico, buffer vacio, chunk IHDR real, fuzz 30 buffers vs
+  zlib.crc32, sello de IHDR+PLTE en mini-PNG, chunk de longitud 0, y
+  no-escritura fuera del CRC.
+- Suite completa 181/181 (180 + pngcrc), make -C port all 0 warnings.
+  Matriz actualizada: CARGA/GESTION IMAGENES 4|4|0 (fila 0x7bf3c ->
+  1:1+golden, pngcrc_golden.c/pngcrc_test.py).
+- B6 (post u-BM5.65): auditoria de coherencia matriz vs resumen (script
+  ad-hoc). Corregido: resumen FORMATOS/MIDDLEWARE 7|4|3 -> 7|5|2 (PNG_Write_CRC
+  ahora con golden; quedan sin golden FILE_GetResourceData y
+  MC_grpGetImageProperty). CARGA/GESTION IMAGENES se mantuvo 4|3|1 (la fila
+  0x7bf3c pertenece a FORMATOS, no a CARGA — correccion de mi primera edicion).
+  Resto de secciones verificadas coherentes (COMBATE/SKILLS 70|70|0 confirmado
+  con conteo directo).
+- Barrido adicional '1:1 sin golden' de mi carril: sin candidatos goldenable
+  (setDropItemForEquip=hook sin implementacion en port; caseD_4=epilogo
+  compartido 14B; checkDefenseMode 0x53bb4=veneer bx lr; checkNewFreePowerDungeon
+  sin port; drawImageNumber PENDIENTE real en port; resto = rayapp.c del COORD).
+  PREGUNTA al COORD enviada (ref: rayapp.c) para drawDialog/drawGameUIDialogueBox/
+  loadCutSceneImage. Oraculo ASAN+UBSan adicional sobre pngcrc_golden: limpio.
+- B5 (post u-BM5.65): cross de u298/u423 de ALFA (save_save_option @0x49914).
+  Trazado independiente: orden intercalado y 18 B CONFIRMADOS campo a campo
+  (int 0x11c408 @slot 0x799d0; bool 0x11c418 @0x799d4; bytes ldrsb
+  0x106749/0x106746/0x10e99a @0x79330/8/40; bools 0x10673e/d/c @0x79344/8/4c;
+  byte 0x106730 @0x79350; bool 0x10673b @0x799d8; bool 0x10673a @0x79354;
+  bool del getter bl 0x1d33c @0x499a6-aa; bool 0x11bbac @0x793c8; bool
+  0x106739 @0x79358; byte 0x106731 @0x799dc; FILE_SaveNSData r2=pos=18).
+  NIT detectado: el getter @0x1d33c lee *(u8*)*(slot 0x7923c) (literal
+  0x5befa + pc 0x1d342), NO slot 0x7923a como citan contract_save.md:753/763
+  y save.h:87/353: slot 0x7923c es R_ARM_RELATIVE -> global 0x1066ae
+  (setter gemelo @0x1d350: slot 0x79240 -> 0x1066ac; 0x7923a no es slot
+  valido). Reportado a ALFA por buzón (no toco sus archivos).
+- B6 bis: justificacion de las 2 filas '1:1 sin golden' de FORMATOS:
+  FILE_GetResourceData @0x6c20c = veneer push/bl 0x1bf04(PLT)/pop (puente
+  JNI/Android); MC_grpGetImageProperty @0x6bff2 = dispatcher 6 insn
+  (r1==0 -> bl 0x6cc9a width, r1==1 -> bl 0x6cc9e height, si no r0=0,
+  middleware GRP). Ambos no goldenable sin dobles del middleware JNI;
+  filas 1:1 correctas. Barrido ASAN masivo de drivers descartado (cada
+  driver tiene deps propias de su *_test.py; ya cubiertos pngcrc y runeol).
+
+## u-BM5.66 (reloj ~59min) — PORT + golden de drawImageNumber @0x6084c (kill.c)
+- Trazado completo (0x6084c..0x6098b, 320 B) + helpers:
+  - contador de digitos 0x6bc90: r5 = (num|(num-1))>>31 = 1 si num<=0;
+    do-while r3 = r4+r5; r4++; si num>0 num/=10 (__divsi3 0x6e9b8); ret r3.
+  - estilos jt uqi @0x60888 (helper 0x6e990: salto = tabla + 2*byte; bytes
+    05 29 29 0b 29 11 17 1d 23): estilo 0 -> tabla *(GOT 0x792bc)=0x11c7b4
+    campo 0x3c, w 8 h 9; 3 -> *(GOT 0x792d4)=0x11c670 campo 4, w14 h17;
+    5 -> campo 0x30 w4 h7; 6 -> campo 8 w21 h20; 7 -> 0x2c w5 h7;
+    8 -> 0x28 w6 h7; 1/2/4 y >8 -> default 0x608da (w=h=0, handle 0).
+  - matematica: spc = spacing + spacing*scale/10; dwe = w + w*scale/10
+    (__divsi3, truncado C); total = count*(dwe+spc) - spc; GRP_SetAlign
+    @0x6ccaa (modo a3) y x += total (0x6091a).
+  - loop por digito (unidades primero, idivmod con signo 0x6ea94):
+    GRP_SetAlpha(alpha) @0x69230->0x6cda0, GRP_SetScale(scale) @0x69240,
+    acc += dwe + (i==0?0:spc), GRP_DrawSubImageEX @0x69668 con
+    (x-acc, y, w, h, handle, digit*w, 0, 0, a4, a5). Wrapper 0x69668 con
+    handle 0: GRP_SetScale(0) + GRP_SetAlpha(0xff) y no dibuja
+    (0x69672..84). GL_DrawSubImageEX @0x6dd00: dw=(int)(w*factor),
+    factor = n*0.1f+1.0f; a4=iw / a5=ih (ih leida con ldrb -> &0xff).
+- PORT: kill_draw_image_number (kill.c) + kill.h (include raster.h + doc).
+  Adaptaciones documentadas: (1) handles -> imagenes resueltas (tbl_a/tbl_b
+  como arrays de const unsigned char*); (2) scale/alpha como parametros
+  (en el asm se leen de los globals GRP_GetScale 0x6926c / GRP_GetAlpha
+  0x69238; grp.c no expone getters y es compartido — sin tocarlo).
+  Dependencia nueva kill.c -> grp.c/raster.c: compile lines de
+  kill_test.py y reward_test.py actualizadas (grp.c + raster.c).
+- Golden: tests/killnum_golden.c (driver stdin, canvas 220x90, 6 atlas
+  sinteticos de paso 210) + tests/killnum_test.py (espejo insn a insn,
+  16 escenarios OK, pixel a pixel): estilos 0/3/5/6/7/8 y default sin
+  dibujo, num 0/7/12/123/456/999/1234/1000000, num negativo (digit = -4,
+  sx = -32, idivmod con signo), spacing 2/3/5, scale 0/1/2/3, alpha
+  128/200/255, aligns 0/1/2/8, clips de origen y bordes, determinismo.
+  ASAN+UBSan limpio. 790 pixeles en el dump de control (no vacio).
+- Suite completa 182/182 (181 + killnum), make -C port all 0 warnings.
+  Matriz: HUD/UI COMUN 38|38|0 (fila 0x7084c -> 1:1+golden, port files
+  kill.c+kill.h). kill.h: drawKill ya no lista drawImageNumber como
+  PENDIENTE real (queda el hook draw_img para GRP_DrawImage).
+
+## B5 cross loadOption @0x4f0d4 (save.c de ALFA, u423) — READ-ONLY, 18/18 CONFIRMADOS
+- Trazado ASM completo 0x4f0d4..0x4f1ba (GOT base r4 = 0x79eb4; slots
+  resueltos con imagen .got y convencion R_ARM_RELATIVE):
+  - 0x4f0e2 FILE_CheckFile 0x6c00e(nombre *(GOT 0x799e0)=0x7cd69, r1=1):
+    r6 = ret; si != 0 -> b 0x4f1b6 -> bl saveOption 0x49914 y return
+    (CheckFile retorna 0 <=> existe; port: hook file_exist invierte).
+  - 0x4f0ea-0x4f108: malloc(0x64) 0x1acb0 + memset 0; buf -> slot 0x7945c
+    (img 0x1109c4); r6 = 0 -> slot 0x79460 (img 0x1109c8, pos = 0).
+  - 0x4f10a FILE_ReadNSData 0x6c220(nombre, buf).
+  - Campos (15 lecturas = 1 int + 5 byte + 9 boolean = 18 B, espejo del
+    write de saveOption): int 0x49a94 -> 0x799d0 = 0x11c408;
+    bool 0x49c38 -> 0x799d4 = 0x11c418; bl 0x58948 sound_setting (sin
+    lectura); byte 0x49a2c -> 0x79330 = 0x106749; byte -> 0x79338 =
+    0x106746 y si v > 0 (cmp r0,#0; ble 0x4f142) bl helper 0x4f0a0
+    (switch jt 0x6e990, indice v-1 en [0,4], strh {10,25,40,55,70} a
+    *(GOT) — análogo set_game_speed); byte -> 0x79340 = 0x10e99a;
+    bool -> 0x79344 = 0x10673e; bool -> 0x79348 = 0x10673d; bool ->
+    0x7934c = 0x10673c; byte -> 0x79350 = 0x106730; bool -> 0x799d8 =
+    0x10673b; bool -> 0x79354 = 0x10673a; bool -> setter 0x1d32c
+    (regist experience, strb a *(GOT), llamada INCONDICIONAL en ASM);
+    bool -> 0x793c8 = 0x11bbac; bool -> 0x79358 = 0x106739; byte ->
+    0x799dc = 0x106731. free(buf) 0x6bfc4 @0x4f1b0.
+- Veredicto campo a campo contra save_load_option (origin/agent/alfa
+  port/src/save.c:113-148): 18/18 B, orden, tipos y slots IDENTICOS.
+  0 divergencias. Lectores del port espejan 1:1:
+  - save_read_data_byte = ldrb + sxtb (lsls/asrs #0x18 @0x49a42-44) ✓.
+  - save_read_data_boolean = (v == 1): el truco del ASM ldrsb + subs #1 +
+    rsbs/adcs @0x49c4c-52 se reduce a C = (v == 1) — exactamente el port ✓.
+- Nota (convencion, no defecto): ASM llama 0x58948 y 0x1d32c
+  incondicionalmente; el port los cubre con if(hook) — null-safe,
+  identico con hooks cableados, mismo patron ya validado en saveOption.
+- Correccion de nota interna mia: 0x49a2c = readDataBYTE y 0x49c38 =
+  readDataBOOLEAN (tenia las etiquetas intercambiadas en mi trazado
+  parcial; las anotaciones de ALFA en save.c eran correctas).
+
+## u-BM5.67 (reloj ~137min) — PORT + golden de checkNewFreePowerDungeon @0x49f5c
+- Trazado completo 0x49f5c..0x49fb0 (capstone + pdc sym.checkNewFreePowerDungeon;
+  caller updateGamePlaying +0x2c6): bl getCurrentTime 0x47d28 @0x49f5e;
+  ldm {r4,r5,r6} de *(GOT) = obj.currentTime 0x10fff0 @0x49f68; bl
+  loadJoypadFromFile 0x49e30 @0x49f6a (u117 de ALFA; r4/r5/r6
+  callee-saved sobreviven); r3 = *(GOT) = obj.m_stFreeTicket 0x11bbb0.
+  Si flag (+0xc) > 0 -> return 0. Comparacion lexicografica firma campo
+  a campo (bgt/ble): ft[0] != t0 -> t0 > ft[0] ? update : ret 0;
+  ft[1] != t1 -> t1 > ft[1] ? update : ret 0; ft[2] != t2 -> t2 > ft[2]
+  ? update : ret 0; los 3 iguales -> ret 0 sin update. Update @0x49fa0:
+  ft[0..2] = t0..t2, ft[3] = 1, bl saveJoypad2File 0x49d3c, ret 1.
+- PORT: zone_check_new_free_power_dungeon(ZoneFreeTicketEnv*) en zone.c
+  + zone.h (env con current_time/free_ticket como punteros driver-owned
+  y hooks get_current_time/load_joypad_from_file/save_joypad_2_file,
+  patron zone.h: NULL = no-op; log 't'/'l'/'s' en orden de llamada).
+  Los hooks u117 quedan listos para cablearse a save_load_joypad_from_file /
+  save_save_joypad_2_file de ALFA cuando COORD lo ordene (hoy quedan
+  como hooks NULL-safe, como el resto de zone.h).
+- Golden: tests/zonefree_golden.c (argv t0..t2 ft0..ft3 mode nullhooks)
+  + tests/zonefree_test.py (28 checks): flag > 0 (1/2/INT_MAX), las 7
+  ramas lexicograficas, los 3 iguales sin update, comparacion firmada
+  con negativos en los 4 campos, load que trae otro ticket (la
+  comparacion usa el CARGADO, verifico ft final en ambos sentidos),
+  load con flag = 1, hooks NULL (sin log, sin save, update interno
+  igual), determinismo 2 corridas, ASAN+UBSan limpio en 6 barajas.
+  Compila con zone.c + unitstatus.c + rng.c. 0 warnings (assert en el
+  propio test).
+- Suite completa 183/183 (182 + zonefree), make -C port all 0 warnings.
+  Matriz: DUNGEONS ESPECIALES fila 0x49f5c -> 1:1+golden
+  (zonefree_golden.c, zonefree_test.py), port files zone.c+zone.h.
+
+## u-BM5.68 (reloj ~147min) — PORT + golden drawGameUIDialogueBox @0x618ac (B3 via alternativa)
+- B3 se desbloquea por la via alternativa propuesta a COORD (driver con
+  dobles, SIN tocar rayapp.c): la implementacion 1:1 vive en port/src/
+  raydlg.c + raydlg.h (nuevo), pendiente de moverse a rayapp.c cuando
+  COORD autorice.
+- Trazado completo 0x618ac..0x61956 (capstone; ojo convencion matriz:
+  ELF 0x618ac = Ghidra 0x718ac): args (r0=x, r1=y, r2=w, r3=h, a5,
+  a6, a7). bl GRP_SetAlign 0x6ccaa @0x618c8 con (&x,&y,w,h,a5) — el
+  5o arg sale por [sp] (escrito @0x618ba); REAL via grp_set_align.
+  struct st_box = *(GOT 0x79d30) = 0x11c8b4: byte +0x20 = 0, +0x24 =
+  0xff; si a6 == 0xe: +8=0x14, +0xc=0x30, +0=0, +4=0, +0x10=7,
+  +0x14=0x18, +0x18=6, +0x28=0x2d2e59 (fn ptr Thumb crudo), +0x1c=
+  0x10, +0x24=0xcc (pisa 0xff). Offset por a7: 1 -> (0x1e*w)/0x64+
+  0x2a; 2 -> (0x46*w)/0x64-0x2a (__divsi3 0x6e9b8 firmado); otro ->
+  0; mode = 0x17 si a7 in {1,2} si no 0. bl inner 0x6131c @0x61950
+  con (x, y, w, h, *(0x11c7bc) = st_aux[2], st_box, x+off-(mode>>1),
+  mode).
+- NOTA tecnica: el idiom 'add rX, pc' 16-bit del binario usa PC crudo
+  (insn+4 SIN alinear): slot 0x79d30 (no 0x79d2e) verificado con
+  imagen R_ARM_RELATIVE = 0x11c8b4; idem 0x792bc para st_aux.
+- Golden: tests/raydlgbox_golden.c + raydlgbox_test.py (79 checks):
+  a7 in {0,1,2,3,INT_MAX,-1} x a6 in {0xe,0,0xd,0xf,INT_MAX}, los 12
+  aligns (0..9, -1, INT_MAX), w negativos/multiplos de 100 (division
+  firmada), x/y negativos, aux8 viaja al 5o arg del inner (st_aux[2]),
+  hooks NULL, canario box[13] intacto, determinismo, ASAN+UBSan
+  limpio. El inner 0x6131c va como doble que graba los 8 args.
+- Suite completa 184/184 (183 + raydlgbox), make 0 warnings. Matriz:
+  fila 0x618ac -> raydlg.c/h (pendiente rayapp.c, COORD) 1:1+golden.
+
+## u-BM5.69 (reloj ~153min) — PORT + golden loadCutSceneImage @0x470c0 (B3 2/3)
+- Segunda fila B3 por la via alternativa (raydlg.c/h, sin tocar
+  rayapp.c). Trazado completo 0x470c0..0x4719c: mode = (s16)*(GOT
+  0x794fc) via ldrsh @0x470cc; 0 -> rama A, 1 -> rama B, otro ->
+  return. imgs = *(GOT 0x79994) = 0x110008 (6 handles u32).
+  - Rama A: i 0..5, si imgs[i] == 0 -> createImage 0x60280(&imgs[i],
+    path_A[i]); paths @0x76d5f/7d/9b/b9/d6/f4 = effect_244/278/279/33/
+    208/209.png.
+  - Rama B: i 0..3 con effect_191/290/291/292.png; 5o call QUIRK del
+    original (fiel, no corregir): chequea imgs[4] (+0x10) @0x4718a-8e
+    pero r0 = r4+0xc (adds #0xc @0x47194) -> createImage(&imgs[3],
+    effect_294.png @0x76e8a).
+- PORT: raydlg_load_cutscene_image(RayDlgCutsceneEnv*) con hook
+  create_image (firma establecida effectimg.h/particle.h), NULL =
+  no-op; log '0'..'5'/'0'..'4' solo en llamadas reales (patron zone).
+- Golden: raydlgcsi_golden.c + raydlgcsi_test.py (22 checks): ramas
+  A/B llenas/vacias/mezclas, quirk (imgs[4]==0 con imgs[3] libre y
+  bloqueado), modos invalidos (2, 0xffff, 0x8000 -> s16 -32768,
+  0x7fff), hooks NULL, determinismo, ASAN+UBSan limpio. Compila con
+  raydlg.c + grp.c + raster.c (dependencia del box de u-BM5.68).
+- Suite completa 185/185 (184 + raydlgcsi), make 0 warnings. Matriz:
+  fila 0x470c0 -> raydlg.c/h (pendiente rayapp.c/cutscene.c, COORD)
+  1:1+golden. B3: quedan drawDialog 0x4ac54 (330 insns, GRP/veneers).
+
+## B7 prep (reloj ~157min) — drawDialog @0x4ac54: trazado de preparación, sin port
+- Trazado completo de estructura (0x4ac54..0x4af18, 330 insns) en
+  ia-read/B3-drawDialog-prep.md: guard de entrada (contador > 0 ->
+  return), 3 ramas por bytes de estado (gA *(0x79844), gB *(0x79840)),
+  switch del dialog buffer (0x6a/0x6b/0x6e, ldrh/ldrsh/strh
+  self-writes), 4 dobles necesarios (0x624c4 compleja, 0x622cc
+  drawTextImage fila rayapp, 0x6bff2 dispatcher, 0x692b0 setter de 1
+  palabra gemelo 0x692c0) y 7 callees REALES ya disponibles (incluido
+  drawGameUIDialogueBox 0x618ac = raydlg de u-BM5.68). 22 slots GOT
+  listados para resolver con relocs. NO portado a conciencia: unidad
+  grande y el MODO CIERRE exige push + reporte; queda lista para
+  cerrarse en 1 unidad la proxima ventana. B3: 2/3 portadas con golden
+  (u-BM5.68, u-BM5.69), drawDialog preparado.
+
+## u-BM5.70 (reloj ~160min) — PORT + golden GL_SetScale/GL_GetScale + justificacion de veneers
+- PORT: par setter/getter de 1 palabra GL_SetScale 0x6ce88 / GL_GetScale
+  0x6ce98 (gemelo, mismo slot) en grp.c/h: str/ldr r0 sobre *(GOT
+  0x79e78) = 0x1ec1ac (.bss, inicia 0; PC crudo insn+4 en el idiom,
+  igual que 0x79d30). Independiente del g_scale de GRP_SetScale 0x69240.
+  gl_set_scale/gl_get_scale.
+- Golden: glscale_golden.c + glscale_test.py (6 checks): init 0,
+  valores basicos, extremos INT_MIN/INT_MAX, negativos, determinismo,
+  ASAN+UBSan limpio. Suite 186/186, make 0 warnings. Matriz: fila
+  0x6ce88 -> 1:1+golden.
+- Justificaciones de filas "1:1 sin golden" (patron B6 bis, verificado
+  con capstone ahora):
+  - BGM_PauseMusic 0x6c106 = stub `bx lr` (2 insns, no-op puro).
+  - BGM_PlayMusic 0x6c0fe = veneer JNI pura (bl 0x1c470).
+  - BGM_StopMusic 0x6c124 = setter id = -1 (rsbs) sobre *(GOT 0x79e58)
+    = 0x1ea138 + veneer JNI 0x1c554; el comportamiento ya vive en
+    audio_stop_bgm (audio.h:30).
+  - GRP_SetFlipType 0x692a0 = veneer a 0x6cec8; la ruta de unidades
+    jamas la llama (paperdoll.c:178).
+- checkDefenseMode real @0x53bb8 (la veneer 0x53bb4 es `bx lr`):
+  funcion grande (~0x330 B) con setGameStatus 0x4a8c4, play 0x58a20,
+  particle 0x67b50 y recursión via la propia veneer; NO portada en
+  esta jornada (no cabe antes del MODO CIERRE). La "deuda
+  presentacion" de combat.c:536 queda como esta.
+
+## MODO CIERRE (reloj 240min) — jornada 16-dic
+- Estado: suite 186/186 (verde 2 corridas: vol.1 y vol.2 del protocolo
+  determinismo), make -C port all 0 warnings, arbol limpio, todo
+  pusheado a origin/agent/bravo (HEAD 58e9cf7).
+- Unidades de la tarde: B5 cross loadOption (18/18, 0 divergencias),
+  u-BM5.67 checkNewFreePowerDungeon, u-BM5.68 drawGameUIDialogueBox
+  (B3 1/3 via raydlg), u-BM5.69 loadCutSceneImage (B3 2/3), B7 prep
+  drawDialog (B3 3/3 listo para portar), u-BM5.70 GL_SetScale/
+  GL_GetScale + justificaciones de veneers (BGM x3, GRP_SetFlipType).
+- Pendiente para la proxima jornada: (1) drawDialog 0x4ac54 —
+  preparado en ia-read/B3-drawDialog-prep.md, 1 unidad; (2)
+  checkDefenseMode real 0x53bb8 (~0x330 B); (3) GRP_Init 0x697b4
+  (177 insns, genera la tabla CRC 0x6be78, 6+ globals) — candidata
+  pequena descartada hoy por falta de tiempo; (4) respuesta de COORD
+  a la PREGUNTA rayapp.c para trasladar raydlg.c a rayapp.c y cerrar
+  B3 en destino.

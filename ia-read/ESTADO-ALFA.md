@@ -6021,3 +6021,8 @@ Contador: 7612 s.
   Receptor nativo de createBitmapBuffer (§31). Init de 0x791EC
   sigue pendiente.
 - Oráculo tools/jni_u477_audit.py: 2 checks, TODO CONFORME.
+
+## u478 — sincronización y poll
+
+- origin/agent/alfa == agent/alfa (78060bb), working tree limpio.
+  Buzón ALFA sin mensajes nuevos; BRAVO vacío.

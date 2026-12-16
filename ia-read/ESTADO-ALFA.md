@@ -5797,3 +5797,22 @@ Contador: 7612 s.
 - Llamador adicional en capa adaptadora: 0x6B3EC/0x6B3FA (patrón §29).
 - Corrección honesta del oráculo: movs r4 = 0x24E2 (rd=4), no 0x22E2.
 - Oráculo tools/jni_u453_audit.py: 9 checks, TODO CONFORME.
+
+## u454 — contract_jni §31: censo región JNI extendida
+
+- Censo strings ASCII 0x74A00-0x75100: **clase JNI = "com/oddyarts/
+  AurumBladeEXNative/Natives"** @0x74AB8 (ref 0x1C838/0x1C83E, init
+  que cachea en 0x1062D8; cola del blob RSA "IDAQAB" hasta 0x74AB7).
+- **4 nativos nuevos con wrapper (patrón §29)**: requestPurchaseItem
+  "(Ljava/lang/String;I)V" 0x1C8C4-0x1C946 (slot DINÁMICO 0xE4<<r6,
+  r6=1 observado -> 0x1C8, HIPÓTESIS ruta alternativa); startVibrator
+  "()V" 0x1C968-0x1C9C2 (CallStaticVoidMethod 0x234); stopVibrator
+  "()V" 0x1C9D8-0x1CA2A; createBitmapBuffer "(II)Landroid/graphics/
+  Bitmap;" 0x1CBD8-0x1CC4A (CallStaticObjectMethod 0x1C8, devuelve
+  jobject Bitmap). Los vibradores explican la 4ª ref de "()V" @0x7487F.
+- Claves save en la región: KEY_STR_4 0x74D79, KEY_STR_68 0x74E33,
+  save0/1/2 0x74DFB+, shareData 0x74E0D, option 0x74E17, UPLOAD
+  0x74E59, DOWN 0x74F66; log "getLocalizedString() - JNI-NOVM:%s".
+- Correcciones honestas del oráculo: faltaba u32 (NameError); lsls
+  inmediato 0x009B (no 0x039B); lsls por registro 0x40B4 (no 0x40A6).
+- Oráculo tools/jni_u454_audit.py: 22 checks, TODO CONFORME.

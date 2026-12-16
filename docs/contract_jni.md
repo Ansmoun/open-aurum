@@ -1442,3 +1442,39 @@ llamador en la capa adaptadora 0x6B3EC/0x6B3FA. El wrapper resuelve
 GetStaticMethodID (+0x1C4) con la MISMA clase cacheada *(0x1062D8) que
 removeData (§29): toda la familia de wrappers comparte una clase.
 Oráculo tools/jni_u453_audit.py: TODO CONFORME.
+
+## 31. Censo de la región JNI extendida: 4 nativos nuevos y la clase
+
+Censo de strings ASCII 0x74A00-0x75100 (u454). La región confirma y
+extiende §27/§29/§30:
+
+- **Clase JNI = "com/oddyarts/AurumBladeEXNative/Natives"** @0x74AB8,
+  referenciada en 0x1C838/0x1C83E (función de init que busca y cachea
+  la clase; coincide con el slot cacheado *(0x1062D8) de §29/§30).
+  Mensaje de error "Unable to find class: ..." @0x74AE0. El blob RSA
+  de setSecurityKey (§27) sigue en 0x74A00-0x74AB7 (continuación de
+  la clave pública, cola "IDAQAB").
+- **4 nativos nuevos, todos con wrapper (patrón §29)**:
+  - requestPurchaseItem "(Ljava/lang/String;I)V" @0x74B40/0x74B54 ->
+    wrapper 0x1C8C4-0x1C946: GetStaticMethodID (r1=0xE2->0x1C4),
+    NewStringUTF (r3=0xA7->0x29C) para el argumento String, y llamada
+    con slot DINÁMICO movs r4,#0xE4; lsls r4,r6 @0x1C92E (r6=1 en la
+    ruta observada -> 0x1C8 CallStaticObjectMethod; variante no
+    estándar, HIPÓTESIS: ruta alternativa con otro desplazamiento).
+  - startVibrator "()V" @0x74B6B -> wrapper 0x1C968-0x1C9C2:
+    GetStaticMethodID + CallStaticVoidMethod (movs r3,#0x8D; lsls #2
+    -> 0x234, idx 141) @0x1C9B4.
+  - stopVibrator "()V" @0x74B79 -> wrapper 0x1C9D8-0x1CA2A (ldr
+    0x1C9FC/0x1CA06, misma estructura).
+  - createBitmapBuffer "(II)Landroid/graphics/Bitmap;" @0x74B86/0x74B99
+    -> wrapper 0x1CBD8-0x1CC4A: GetStaticMethodID + CallStaticObject-
+    Method (movs r3,#0xE4; lsls #1 -> 0x1C8, idx 114) @0x1CC36;
+    devuelve el jobject del Bitmap.
+  - Nota: los vibradores comparten la firma "()V" @0x7487F — explica
+    las 4 refs de esa firma en §29 (releaseBGM/stopBGM/stop/stopVibrator).
+- Claves del sistema de save (§26) en la misma región: KEY_STR_4
+  @0x74D79, KEY_STR_68 @0x74E33, save0/save1/save2 @0x74DFB-0x74E07,
+  shareData @0x74E0D, option @0x74E17, UPLOAD @0x74E59, DOWN @0x74F66.
+  Log de error "getLocalizedString() - JNI-NOVM:%s" @0x74BB7.
+
+Oráculo tools/jni_u454_audit.py: TODO CONFORME.

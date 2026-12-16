@@ -6816,3 +6816,28 @@ Resultado: CONFORME, sin divergencias.
   confirmada); x/y con lits 0x11da0/0x11d92 @0x67764/68 →
   0x79468/0x7946c ✓; case_uqi 0x6e990 @0x676e2 con las mismas
   constantes de YellowFocus ✓; loop tail-entry subs @0x67758 ✓.
+
+## 36.93 A-V5 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.8 (no modifica el trazado de BRAVO)
+
+Verificación cruzada insn-a-insn de §36.87 con dump fresco (capstone).
+Resultado: CONFORME, sin divergencias.
+
+- drawLaserEffect 0x673dc: firma (img=r0→r6, frame=r1) ✓; cmp #3/bhi
+  SIN SIGNO @0x673ee-f0 (default) ✓; color_line = lit 0xffffff
+  @0x67560 SIEMPRE ✓; color_seg = 0xff<<16 @0x673f2-f6 (casos 0-3) /
+  r5 en default @0x674f2 ✓; tabla s8 @0x673fc = 02 15 40 40 (raw
+  verificado; 0x40==0x40 → casos 2 y 3 comparten handler) ✓; caso 0:
+  (0,0x3c,0x32,0) @0x67400-10 + (0,0x1e,0x69,V) con V = *( *(0x79200) )
+  (r4=[r2+0xfffff34c], [sp]=[r4] @0x673ec/0x67414) ✓; 5º rayo común
+  via 0x67548 (r1=0, r2=0x6e, bl 0x67260 @0x6754e) ✓; default: mismos
+  rayos con color blanco ✓.
+- drawBossSkillLaser 0x67568: (obj r0, img r1→r6) ✓; A = **(0x79468)
+  (lit 0x11ef2 @0x67618, add ip,pc @0x67572) ✓; B = **(0x7946c) (lit
+  0x11ede @0x6761c) ✓; color_line = 0xffffff @0x67620, color_seg =
+  0xffff @0x67624 ✓; rama obj[0x1c] > obj[0xc] @0x67594-6: (obj0c−A,
+  obj10−B, obj1c−A−0xa, obj20−B−0x7d) y (obj0c−A+0xa, obj20−B−0x7d,
+  obj1c−A, obj10−B) — ±0xa solo en x, −0x7d común en y (adds #0xa
+  @0x67606, subs #0xa @0x675b2, subs #0x7d @0x675ac) ✓ (corrección
+  §1.9 confirmada).
+- Con A-V1..A-V4, el bloque M5 completo de BRAVO (B-M5.5..M5.9) queda
+  verificado por par no-autor: 5/5 CONFORME, cero divergencias.

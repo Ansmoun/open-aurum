@@ -5422,3 +5422,27 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   mixtas 5/6 elementos (ValueError); reconstruido a 6 elementos y
   verificado contra bytes crudos (strh ≠ strb: 0x8011 es strh r1,[r2],
   no strb — checks de strb del volumen pasan a None).
+
+## u437 — contract_jni §16 capa de serialización de opciones + saveData
+
+- Corrección honesta: 0x49A2C/0x49C38/0x49404/0x498EC NO son
+  getter/setter de storage (como se etiquetó en u436 §15.3/15.4): son
+  primitivas de un stream serializado con cursor global. Bytes de §15
+  válidos, semántica corregida en §16.1.
+- Primitivas: fetch_sbyte 0x49A2C, fetch_s16 0x49A50, emit_i32 0x49470,
+  emit_byte 0x49404, emit_bool 0x498EC (normaliza 0/1). Estado:
+  buffer ptr-ptr @slot 0x7945C, cursor @slot 0x79460 (pc-rel verificado
+  en las 5).
+- Serializador de opciones 0x49914: malloc 0x64 → secuencia de 15 emits
+  (cabecera i32 desde 0x799D0; mute 0x79338 byte; B 0x79344/A 0x79348
+  bool; 0x79330/0x79340/0x7934C/0x79350/0x79354/0x79358/0x793C8/
+  0x799D8/0x799D4/0x799DC) → bl 0x6C214 @0x499D6 con
+  (key=*(slot 0x799E0), buffer, cursor) → free. Llamadores: 0x2D7A4,
+  0x362DA, 0x4F1B6 (este último dentro del deserializador 0x4F142+;
+  HIPÓTESIS: migración/normalización).
+- Puente JNI 0x1C0BC = Natives.saveData "(Ljava/lang/String;[BI)Z"
+  (mismo patrón §13: vm 0x1062D8, env 0x791EC, mid 0x791F0). dex:
+  saveData ZLLI / loadData LL / removeData ZL estáticos. Wrapper de
+  loadData pendiente (u438).
+- Oráculo tools/jni_u437_audit.py: 130 checks, TODO CONFORME. Incluye
+  blx-census (bit12=0) aparte del bl-census de u435.

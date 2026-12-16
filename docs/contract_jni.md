@@ -820,3 +820,89 @@ aquí (solo reset §15.2 y volumen por soundSetting §11).
 | 0x49998 | 0x498EC | 0x49992 | 0x49A14 | 0xFFFFFB24 | 0x799D8 |
 
 Oráculo tools/jni_u436_audit.py: 98 checks, TODO CONFORME.
+
+## 16. Capa de serialización de opciones: primitivas de stream y saveData
+
+### 16.1 Corrección honesta sobre §15.3/§15.4
+
+En u436 se describieron 0x49A2C/0x49C38 como "getters de storage" y
+0x49404/0x498EC como "setters". La lectura cruda de u437 muestra que son
+**primitivas de un stream serializado** (fetch/emit con cursor global),
+no acceso a almacenamiento. El bloque 0x4F142+ es un **deserializador**
+(carga del registro) y 0x49950+ forma parte del **serializador**
+0x49914. La persistencia real cruza a Java vía Natives.saveData/loadData.
+Los datos byte-crudo de §15 siguen válidos; cambia la semántica, no los
+bytes. (0x49C38 queda pendiente de re-etiquetar; probablemente fetch
+con validación.)
+
+### 16.2 Primitivas de stream (encoding verificado)
+
+| func | papel | halfwords clave |
+|---|---|---|
+| 0x49A2C | fetch_sbyte: ldrb r0,[buf,cursor]; cursor++; sext | 0x5C50, 0x3101, 0x0600/0x1600, 0x4770 |
+| 0x49A50 | fetch_s16: 2 bytes LE + sext | 0x1888, 0x7840, 0x5C89, 0x0200, 0x4308, 0x601A |
+| 0x49470 | emit_i32: 4 bytes LE (asrs 8/16/24 + strb) | 0x5460, 0x1204/0x704C, 0x1404/0x708C |
+| 0x49404 | emit_byte: strb r0,[buf,cursor]; cursor++ | 0x5488, 0x3201/0x601A, 0x4770 |
+| 0x498EC | emit_bool: normaliza a 0/1 y emite | 0x2801, 0xD000, 0x2000, 0x5488 |
+
+### 16.3 Estado del stream (ptr-ptr, slots sobre base 0x79EB4)
+
+- **buffer**: slot 0x7945C (puntero-a-puntero del buffer de bytes).
+- **cursor**: slot 0x79460.
+- Verificado por aritmética pc-rel en las 5 primitivas: 0x49A34+0x2FA2C
+  = 0x79460, 0x49A36+0x2FA26 = 0x7945C, 0x4940A+0x30052 = 0x7945C,
+  0x49412+0x3004E = 0x79460, 0x498F4+0x2FB68 = 0x7945C,
+  0x498F6+0x2FB6A = 0x79460.
+
+### 16.4 Serializador del registro de opciones 0x49914
+
+`push {r3-r7,lr}` (0xB5F8) → `movs r0,#0x64` (0x2064) → blx malloc
+0x1ACB0 @0x49918 → *0x7945C = buffer, *0x79460 = 0 (anchor 0x79EB4 vía
+lit 0x3058E; lits 0xFFFFF5A8/0xFFFFF5AC) → secuencia de emits:
+
+| orden | sitio | primitiva | slot | lit |
+|---|---|---|---|---|
+| 0 | 0x49936 | emit_i32 | 0x799D0 | 0xFFFFFB1C |
+| 1 | 0x49940 | emit_bool | 0x799D4 | 0xFFFFFB20 |
+| 2 | 0x4994C | emit_byte | 0x79330 | 0xFFFFF47C |
+| 3 | 0x49958 | emit_byte | 0x79338 (mute) | 0xFFFFF484 |
+| 4 | 0x49964 | emit_byte | 0x79340 | 0xFFFFF48C |
+| 5 | 0x4996E | emit_bool | 0x79344 (B) | 0xFFFFF490 |
+| 6 | 0x49978 | emit_bool | 0x79348 (A) | 0xFFFFF494 |
+| 7 | 0x49982 | emit_bool | 0x7934C | 0xFFFFF498 |
+| 8 | 0x4998E | emit_byte | 0x79350 | 0xFFFFF49C |
+| 9 | 0x49998 | emit_bool | 0x799D8 | 0xFFFFFB24 |
+| 10 | 0x499A2 | emit_bool | 0x79354 | 0xFFFFF4A0 |
+| — | 0x499A6 | bl 0x1D33C | — | — |
+| 11 | 0x499AA | emit_bool | — | — |
+| 12 | 0x499B4 | emit_bool | 0x793C8 | 0xFFFFF514 |
+| 13 | 0x499BE | emit_bool | 0x79358 | 0xFFFFF4A4 |
+| 14 | 0x499CA | emit_byte | 0x799DC | 0xFFFFFB28 |
+
+Cola: r1 = buffer, r2 = cursor, r0 = *(slot 0x799E0) (key, probable
+jstring; lit 0xFFFFFB2C) → **bl 0x6C214 @0x499D6** → adds r0,r7,#0
+(0x1C38) → bl 0x6BFC4 (free null-checked) @0x499DC → pop (0xBDF8).
+
+Llamadores del serializador (census bl halfword-crudo): 0x2D7A4,
+0x362DA, 0x4F1B6 (dentro del bloque deserializador 0x4F142+: carga y
+re-serializa; HIPÓTESIS: normalización/migración del registro).
+
+### 16.5 Puente JNI saveData 0x1C0BC
+
+Mismo patrón §13: JavaVM* slot 0x1062D8 (lit 0xEA210), Attach
+[vtbl+0x10], env slot 0x791EC (lit 0x5D110), jclass slot 0x1062DC,
+GetStaticMethodID [env+0x1C4] (movs 0x21E2 + lsls 0x0049), jmethodID
+slot 0x791F0 (lit 0x5D0E8). Name "saveData" @0x747FF, sig
+"(Ljava/lang/String;[BI)Z" @0x74808. Luego 4 blx a env+0x29C/0x2C0/
+0x340/0x3A8 (índices crudos 0xA7/0xB0/0xD0/0xEA <<2; nomenclatura JNI
+de cada offset: HIPÓTESIS — secuencia típica NewByteArray /
+SetByteArrayRegion / args / CallStaticBooleanMethod).
+
+dex: `Natives.saveData(String,byte[],int)Z` (shorty ZLLI, acc 9 =
+static), `Natives.loadData(String)byte[]` (LL, static),
+`Natives.removeData(String)Z` (ZL, static). Strings "loadData"
+@0x74821, "(Ljava/lang/String;)[B" @0x747C2, "removeData" @0x7482A,
+"(Ljava/lang/String;)Z" @0x74835 (symétrico de carga presente; wrapper
+de loadData pendiente de unidad siguiente).
+
+Oráculo tools/jni_u437_audit.py: 130 checks, TODO CONFORME.

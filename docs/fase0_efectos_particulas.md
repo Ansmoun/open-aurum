@@ -5932,3 +5932,138 @@ urand 3×lrand48 stitch 27 bits ✓, srand48(time(NULL)+word WELL) ✓
 (replicar el no-determinismo es lo correcto según ACK del COORD a
 U-F0.103), getfluctuantNumber = getRandom(n)+1 con signo por
 decideRunByRandomRate(50) ✓. SIN cambios de código.
+
+## 36.79 B-F3.1 [C05→Fase 0 carril] (2026-12-16, BRAVO, rev. 116) — trazado completo drawUnitEffect 0x5b464 (928 B) + clearAllUiEffects 0x4b4b4 (28 B)
+
+Alcance: cierra las 2 portadas de EFECTOS/PARTICULAS que quedaban "1:1
+sin golden" y el resto de drawUnitEffect que §27/§35.10 dejaban sin
+trazar (sólo el bloque stun). ASM fresco capstone skipdata
+(fase0_dis 0x4b464..0x4b820 y 0x5b464..0x5b810). SIN cambios de código
+(drawUnitEffect no está portado; su pass SFX parcial vive en rayapp.c,
+territorio COORD — divergencias flaggeadas abajo).
+
+**Nota metodológica**: en esta función el patrón GOT usa ADD rd,pc en
+forma REGISTRO (0x44xx), donde pc = addr+4 SIN alinear (a diferencia
+del ADR inmediato, que alinea a 4). Verificado contra slots conocidos:
+r6 = 0x1ea42 (word @0x5b70c) + 0x5b472 = **0x79eb4**; slot r6-0xb9c =
+0x79318; slot r6-0xc64 = 0x79250. Con la convención alineada quedaban
+impares (0x79316/0x7924e) — imposible para slots.
+
+### clearAllUiEffects 0x4b4b4 (28 B) — orden exacto
+
+push {r3,lr} @0x4b4b4 →
+1. bl **0x46b80 initDamagePrint** (dynsym #1369, 32 B) @0x4b4b6;
+2. bl **0x4b494** (helper local, en rama del patrón de tablas):
+   halfword **-100** (movs r0,#0x64; rsbs r0,r0,#0 @0x4b4a0) escrito en
+   [tabla + i*0x14] para i = 0..15 (strh @0x4b4a4, adds r2,#0x14,
+   cmp r2,r1 con r1 = 0x96<<1 = 0x12c @0x4b4a8) — la tabla de shake
+   (16 entradas, stride 0x14) se inicializa a -100;
+3. movs r0,#0; adds r1,r0 → **setShake(0, 0)** bl 0x48124 @0x4b4c2
+   (dynsym #676, 48 B);
+4. bl **0x66b80 releaseAllEffectObjects** (dynsym #1510, 76 B)
+   @0x4b4c6 — coincide con el caller que §35 ya citaba como 0x4b4c6;
+5. bl **0x6b928 releaseAllSkillObjects** (dynsym #1511, 76 B)
+   @0x4b4ca; pop @0x4b4ce.
+
+### drawUnitEffect 0x5b464 (928 B, 0x5b464..0x5b7ec) — estructura completa
+
+Firma observada: drawUnitEffect(r0=unidad, r1=y-base, r2=x-base,
+r3=param4). Iteración del caller: unidades stride 0xc8, terminador
+byte[0] == 0xff.
+
+**Gate de entrada** @0x5b46c-7c: r3 = param4 & 0xff; cmp #1; si
+<= 1 → sale (0x5b7ea). Con param4 = -1 (0xff) el gate PASA.
+
+**Bloque pre-loop (una unidad, r0)** @0x5b47e..0x5b586:
+- s16@0xa6 (a6) == 1 → drawMonsterBuffIcon(unidad) bl 0x57f20
+  (dynsym #1801, 248 B) @0x5b49a, salvo kind byte@0x12 ∈ {9, 0xa}
+  (cmp @0x5b490/0x5b494);
+- s16@0xa6 == 0 → 3 barras sobre la unidad, PERO sólo si byte@0x0
+  (s8) != (s8)elación del slot r6-0xb9c (0x79318) — skip si es la
+  unidad vista @0x5b4aa-6a:
+  1. SetColor(0xff0000) bl 0x69228 @0x5b4c2 (movs #0xff, lsls #0x10)
+     e inmediatamente SetColor(0) @0x5b4c8 (adds r0,r4 con r4=a6=0) —
+     el binario hace DOS SetColors seguidos; el segundo manda;
+  2. GRP_FillBox bl 0x69370 (r7-0x10, x-base, 0x20, 6, 0, 0)
+     @0x5b4de;
+  3. SetColor(0x00ff7149) (word cruda @0x5b714) @0x5b4e4;
+     GRP_FillBox(r7-0xf, x-base+1, 0x1e * s32@0x1c / s32@0x20,
+     4, 0, 0) — división blx __divsi3 0x6e9b8 @0x5b4fc;
+  4. SetColor(0x0000aed9) (word cruda @0x5b718) @0x5b512;
+     GRP_FillBox(r7-0x10, x-base+8, (s16@0x1da << 5) / s16@0x1d8,
+     2, 0, 0) @0x5b53a (blx __divsi3 @0x5b52a).
+  Lectura de carril: rayapp.c:3269 atribuye las barras al bloque de
+  enemigos; el binario las dibuja con a6 == 0 — divergencia de
+  interpretación a resolver al portear (el binario manda).
+- s16@0xa6 ni 0 ni 1 → nada en este bloque.
+
+**Rama de cierre del pre-loop** @0x5b53e..0x5b586 (para param4 byte >= 2):
+- s16@0xa6 == 0x47 → alpha parpadeo: *(int*)(slot r6-0xc64 = 0x79250)
+  (literal word @0x5b71c = 0xfffff39c) % 3 vía idivmod 0x6ea94
+  @0x5b54e, luego /3 blx __divsi3 @0x5b556 (resultado 3 → 1); alpha =
+  (r0 * -0x32) + 0xff → GRP_SetAlpha bl 0x69230 @0x5b568;
+  GRP_DrawImageEX bl 0x69736 (dynsym #478, 50 B) con (y-base,
+  x-base+5, 1 en [sp+4], 7) @0x5b582.
+
+**Rama SFX/overlays por unidad (SOLO param4 == -1)**: gate
+@0x5b586-8c: si param4+1 != 0 → sale. Loop: cabeza @0x5b58e;
+status byte@0x96:
+- **status == 4** → @0x5b632:
+  - a6 == 0: slot s16 == 1 (@0x5b646) y != 3 (@0x5b654) y s16@0xac > 5
+    (@0x5b662) → s32@0x1c = s32@0x20 @0x5b66c, bl **0x58df0
+    setUnitStatus** (dynsym #305, 220 B) @0x5b66e, *(byte*)slot = 0x12
+    @0x5b678;
+  - a6 != 0 → @0x5b67c: (s8)byte@0x12 == 0xa && s32@0x14 <= 0 →
+    **LATCH ÚNICO global @0x11c420**: si *(int*)0x11c420 == 0 &&
+    s16@0xac == 2 → latch = 1 + **play(0x1a)** bl 0x58a20 @0x5b6a6;
+    si s16@0xac == 3 (tras adds r5,#0xac @0x5b6aa) → latch = 0
+    @0x5b6bc;
+  - getEnemyType bl 0x5b44c @0x5b6c2 == 3 → s16@0xac - 2 ∈ 0..3 →
+    switch por tabla de BYTES (__gnu_thumb1_case_uqi bl 0x6e990
+    @0x5b6dc; tabla en 0x5b6e6..0x5b6f7 — contenido byte a byte NO
+    decodificado, límite de método; targets observados 0x5b6f8 /
+    0x5b702 / 0x5b748): cada caso hace **GRP_SetScale(0xa)** bl
+    0x69240 (dynsym #477, 44 B) y toma img de [slot+0x2c] /
+    [slot+0x30] / [slot+0x34] (slot = r6-0xc64 + índice*0x10);
+    común: **GRP_DrawImageEX** bl 0x69736 (img, y-base, x-base-0x12,
+    4; [sp]=0, [sp+4]=1) @0x5b760;
+  - DOS bloques latch+play(0x19) idénticos @0x5b764 y @0x5b784 (el
+    compilador duplica): si *(int*)0x11c420 == 0 && s16 par == 2 →
+    latch = 1 + play(0x19) @0x5b77e/0x5b79e; (el reset del latch para
+    este camino está en el bloque 0x5b7b0: s16@0xac == 3 → latch = 0
+    @0x5b7b6).
+  - **DIVERGENCIA rayapp.c:3269 flaggeada** (no edito rayapp.c, es del
+    COORD): (a) el binario usa UN latch global 0x11c420 para los 4
+    sites (verificado: literales 0xc0d90/0xc0d62/0xc0cb6/0xc0c96 +
+    add pc-registro → todos 0x11c420); el pass del port usa dos
+    (sfx_boss_latch/sfx_enemy_latch); (b) el gate del binario es
+    status@0x96 == 4 (y 0x2d = stun), el port filtra status_96 == 2;
+    (c) play(0x1a) del binario va con la condición latch==0 &&
+    s16@0xac == 2 bajo (s8)@0x12 == 0xa && s32@0x14 <= 0 — igual al
+    port; (d) el binario NO suena con a6==1 y status==2 como escribe
+    el comentario del port. Corregir en el pass SFX cuando el COORD
+    lo toque (o vía ACK de ALFA).
+- **status == 0x2d (stun)** → @0x5b5a2: gate byte@0xd4 == 0x22;
+  alpha = (2 - (s8@0xd5 % 3)) * -100 + 0xff → GRP_SetAlpha @0x5b5c8;
+  GRP_DrawImage bl 0x6964a (dynsym #369, 30 B)
+  (x-base-0x2d, y-base, img [slot+0x3c]; [sp]=1, r3=4) @0x5b5e8;
+  restauración de alpha con la tabla stunEffectAlpha (stride 0x10,
+  4 entradas, [slot+i*0x10]) @0x5b5f2-fe — consumidor que §27 ya
+  había cerrado; 4 chispas con offsets (s8) de dos tablas
+  ([slot+0x40 + i] y r6-slot + i) → GRP_DrawImage (…, 1; 4)
+  @0x5b628; coincide con §27/§35.10.
+- **otro status** → @0x5b7b8: r5 += 0xc8 (avance); byte[0] == 0xff →
+  fin; si no: **drawEmoticon** bl 0x599bc (dynsym #1860, 184 B)
+  @0x5b7e6 con y = r1base - 9, x = x-base - 0x41 + (valor de
+  *(slot r6-0xc64) & 0x80000003 con corrección de signo y asr #1
+  @0x5b7d4-e2 — patrón abs/two's-complement del compilador), id =
+  byte[0] de la unidad. Semántica exacta del flag de la tabla:
+  hipótesis no bloqueante (declara: no verificado a nivel de
+  productor del flag).
+
+Falsa ramificación @0x5b546-0x5b53e (r3 param vs 0x47) verificada:
+cae a la rama de cierre, no toca el loop SFX.
+
+Estado resultante del carril: EFECTOS/PARTICULAS 7/7 portadas con
+trazado completo (2 sin golden siguen sin golden — no hay código
+portado que espejar; el golden nacerá con el port M5 sobre este §36.79).

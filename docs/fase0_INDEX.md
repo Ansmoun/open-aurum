@@ -1230,3 +1230,30 @@ EOF
   sceneinput, touchevent, uibox — carriles B-F1 restantes y 8 módulos
   del cableado [B01] re-verificados; efectos/compra/screenfx/effectstate
   ya contaban por [C02]. B-F2 completa.
+
+## Rev. 116 (2026-12-16, B-F3) — B-F3.1: trazado completo drawUnitEffect 0x5b464 + clearAllUiEffects 0x4b4b4 (M5, §36.79)
+
+- B-F3.1 (BRAVO): con la cola Fase 2 [C05] cerrada (rev. 112-115),
+  siguiente unidad del carril: trazado insn-a-insn COMPLETO de las 2
+  portadas de EFECTOS/PARTICULAS que §27/§35.10 dejaban parciales.
+  Detalle y evidencia en docs/fase0_efectos_particulas.md §36.79.
+  SIN cambios de código (drawUnitEffect no portado; rayapp.c es del
+  COORD). Hallazgos clave:
+  1. clearAllUiEffects 0x4b4b4 = initDamagePrint 0x46b80 + init tabla
+     shake (16 halfwords -100, stride 0x14) + setShake(0,0) 0x48124 +
+     releaseAllEffectObjects 0x66b80 + releaseAllSkillObjects 0x6b928.
+  2. drawUnitEffect 0x5b464: 3 barras de ENEMIGO/NUESTRO (a6==0) +
+     buffs 0x57f20 + rama 0x47 con DrawImageEX + loop SFX param4==-1
+     con status@0x96 4/0x2d, latch ÚNICO 0x11c420 (4 sites, verificado
+     por literales+add pc-registro), tabla de casos uqi 0x6e990,
+     drawEmoticon 0x599bc en el avance.
+  3. NOTA METODOLÓGICA nueva: ADD rd,pc en forma REGISTRO usa
+     pc = addr+4 SIN alinear (verificado contra slots 0x79318/0x79250);
+     el ADR inmediato sí alinea. Impacta el cálculo de slots GOT.
+  4. DIVERGENCIAS rayapp.c:3269 flaggeadas (no edito rayapp.c): latch
+     doble del port vs latch único 0x11c420 del binario; gate
+     status_96==2 del port vs status==4/0x2d del binario. Pendiente
+     ACK de ALFA/COORD.
+- Suite 149/149 verde (desde raíz del repo; desde port/ los tests
+  relativos fallan por CWD — no es regresión). make all/rayapp 0
+  warnings. Frontera: grp.c de ALFA sigue sin corregir en main.

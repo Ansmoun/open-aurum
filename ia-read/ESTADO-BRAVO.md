@@ -525,8 +525,14 @@ Verificación del rebase (números):
   u81: 0xffffe3 @0x39318, FillBox inset 0xb/0x16. Detalle en
   docs/fase0_INDEX.md rev. 115. Tests 8/8 OK. **FASE 2 [C05] DE MI COLA
   COMPLETA** (questbookui, questionpopup, sceneinput, touchevent, uibox).
-- Cola Fase 2 completa; siguiente: verificación cruzada grp.c cuando
-  ALFA suba la corrección; después unidades nuevas de roadmaps/INDEX si
-  las hay.
+- Cola Fase 2 completa (B-F2.1..B-F2.5, rev. 111-115). Siguiente:
+  verificación cruzada grp.c cuando ALFA suba la corrección; mientras,
+  unidades del carril M5.
+- **B-F3.1** HECHA: trazado COMPLETO drawUnitEffect 0x5b464 (928 B) +
+  clearAllUiEffects 0x4b4b4 (§36.79 de fase0_efectos_particulas.md,
+  rev. 116). Hallazgos: latch SFX único 0x11c420 (rayapp.c usa dos —
+  flaggeado), gate status 4/0x2d, barras con a6==0, nota metodológica
+  ADD pc-registro sin alinear. Sin cambios de código (rayapp.c del
+  COORD). Suite 149/149, 0 warnings.
 - Cola del día: Fase 2 en mis carriles; verificación cruzada grp.c cuando
   ALFA la suba; U-F0.116 NO implementar ([C06]).

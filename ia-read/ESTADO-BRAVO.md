@@ -552,3 +552,10 @@ Verificación del rebase (números):
   45 = igual a 0. Wrapper 0x5c83c: ret*11 + record via *(0x79930),
   confirma §5.2. docs/Aurum.md §5.1 [CORREGIDO 3], §5.3 [CORREGIDO],
   §5.3 bis + rev. 118. Sin cambios de código.
+- **B-F4.1** HECHA: llenado de los 0x8b0 B verificado en
+  checkAndCreateSetAndAnim 0x44a9c-0x44d20 — cierra el pendiente
+  "Bloques 0x7a8..0x8af" de la cola de skills. Slot structs = GOT
+  0x79930 (mismo del wrapper 0x5c83c); recurso 1 setNameDefine.dat
+  (records ×11), recurso 2 animDataDefine.dat (bloques ×0x42, padding
+  0xFF hasta 66); conteo de bloques = byte del .dat (no fijo 20).
+  docs/Aurum.md §6 [CORREGIDO 3] + rev. 119. Sin cambios de código.

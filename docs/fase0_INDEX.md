@@ -1308,3 +1308,25 @@ EOF
 - Sin cambios de código (unidad de trazado/documento; port de skills
   posterior al documento-maestro). Verificación: crudos con script
   PT_LOAD (offset==vaddr), BL-sweep completo del texto.
+
+## Rev. 119 (2026-12-16, B-F4) — B-F4.1: llenado de los 0x8b0 B verificado en checkAndCreateSetAndAnim 0x44a9c-0x44d20 (cierra "Bloques 0x7a8..0x8af")
+
+- B-F4.1 (BRAVO): trazado insn-a-insn completo (0x44a9c-0x44d20).
+  docs/Aurum.md §6 [CORREGIDO 3]. Hallazgos:
+  1. Slot de structs de unidad = GOT **0x79930** (init 0xffffffff) —
+     el mismo slot del wrapper 0x5c83c (B-F3.3): cadena unidad →
+     struct → records ×11 → bloques ×0x42 cerrada. Guard ptr != 0 →
+     return; malloc(0x8b0) PLT @0x79ec8 + memset @0x79ee8.
+  2. Recurso 1 = res/specialSave/setNameDefine.dat (@0x76CFD):
+     struct[0] = count del record param_1 (índice directo, loop
+     salter 0x44b26-0x44b3a); records struct+2 stride 0xb; stream
+     auto-descripto [len][bytes], len = u16((s8)b), -1 → 0; format 1
+     = header u16 size; padding 0xFF hasta 11.
+  3. Recurso 2 = res/specialSave/animDataDefine.dat (@0x76D1F):
+     struct[1] = count ídem; bloques struct+0x388 stride 0x42;
+     padding 0xFF mientras len+j' ≤ 0x41 (66 B/bloque).
+  4. Matiz corregido: bloques 0-15 y 16-19 salen del MISMO recurso y
+     pasada; el conteo NO es fijo 20 (es el byte count del .dat); la
+     partición idle/walk/attack/state4/skill vive en el contenido del
+     .dat + indexación §5.3.
+- Sin cambios de código (trazado/documento). Suite 149/149, 0 warnings.

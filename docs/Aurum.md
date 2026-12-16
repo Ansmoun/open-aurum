@@ -575,6 +575,39 @@ cierra la clasificación de los bloques 16-19]:
   llamadas BL desde otros subsistemas: las tablas de skill-anim sólo
   alimentan el sistema de nombres/anim de unidad.]
 
+[CORREGIDO 3 — B-F4.1 (2026-12-16, BRAVO, rev. 119): llenado VERIFICADO
+insn-a-insn de los 0x8b0 B en checkAndCreateSetAndAnim 0x44a9c-0x44d20
+(cierra el pendiente "Bloques 0x7a8..0x8af")]:
+- Guard/slot: `ptr = unidades[param_1]` — array en slot GOT **0x79930**
+  (literal @0x44d24, base 0x44aa8; init crudo 0xffffffff = runtime) —
+  el MISMO slot que indexa el wrapper 0x5c83c (§5.3 bis): cadena
+  unidad → struct → records ×11 → bloques ×0x42 cerrada. Si ptr != 0
+  → return @0x44aac-0x44ab4. malloc(0x8b0) blx 0x1acb0 (PLT malloc,
+  JUMP_SLOT @0x79ec8) + memset(ptr,0,0x8b0) blx 0x1ad10 (JUMP_SLOT
+  @0x79ee8) @0x44ab6-0x44ac6; slot = ptr @0x44ac4.
+- Recurso 1 = **"res/specialSave/setNameDefine.dat"** (path @0x76CFD,
+  literal @0x44d28, loader 0x6c20c @0x44ad0; free MC_knlFree 0x6bfc4
+  @0x44be2): `struct[0] = N` = byte count del record **param_1** tras
+  saltar param_1 records (@0x44b26-0x44b3a, índice directo ✓). Records
+  en struct+2, stride 0xb. Stream auto-descripto (format ≠ 1):
+  [len][len bytes], len = u16((s8)b) con -1 → 0 (@0x44b96-0x44ba6,
+  máscara mvns/asrs#31); format 1: header data[1]|data[2]<<8 = size
+  de bloque, skip count*size (@0x44ae0-0x44aee). Padding 0xFF hasta
+  11 B (format ≠ 1) @0x44bb2-0x44bd6.
+- Recurso 2 = **"res/specialSave/animDataDefine.dat"** (path @0x76D1F,
+  literal @0x44d2c; free @0x44d1a): `struct[1] = N` ídem
+  (@0x44c48-0x44c52). Bloques en struct+0x388, stride 0x42: copia
+  byte a byte a `struct[0x388 + 0x42*idx + j]` (@0x44c8c-0x44cae) y
+  padding 0xFF mientras `(len + j') <= 0x41` → 66 B por bloque
+  (@0x44cd6-0x44d0c). Mismo formato de stream y header que recurso 1.
+- CONFIRMA §6 y corrige un matiz: los bloques 0-15 (0x388..0x7a7) y
+  16-19 (0x7a8..0x8af) salen del MISMO recurso animDataDefine.dat con
+  la MISMA pasada; el conteo de bloques NO es fijo 20: es el byte
+  count (s8) del record param_1 del .dat (límite del loop
+  @0x44d12-0x44d16). La partición 0-3 idle / 4-7 walk / 8-11 attack /
+  12-15 state4 / 16-19 skill vive en el CONTENIDO del .dat y la
+  indexación de §5.3 (filas param1+{0,4,8,12,16}), no en este llenado.
+
 ---
 
 ## 7. SISTEMA DE DIÁLOGOS

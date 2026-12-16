@@ -1530,3 +1530,14 @@ Patrón §29 sobre KEY_STR_4/KEY_STR_68/UPLOAD/DOWN:
   con checkNetworkStatus §27).
 
 Oráculo tools/jni_u458_audit.py: TODO CONFORME.
+
+## 35. Wrappers de UPLOAD/DOWN y su menú (u459)
+
+- UPLOAD "..." -> función contenedora 0x1E760-... (ldr 0x1E784/add
+  0x1E78A), llamada por bl desde 0x40ED4 (zona menú ranking).
+- DOWN -> función contenedora 0x1EA0C-... (ldr 0x1EA88/add 0x1EA90),
+  llamada por bl desde 0x40F26 (misma zona). HIPÓTESIS: usan
+  checkNetworkStatus (§27) antes de transferir; no verificado dentro
+  de los wrappers.
+
+Oráculo tools/jni_u459_audit.py: TODO CONFORME.

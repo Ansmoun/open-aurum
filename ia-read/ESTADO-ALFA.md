@@ -5864,3 +5864,12 @@ Contador: 7612 s.
   y verificado ANTES de este push).
 - Lección registrada: todo oráculo se ejecuta y pasa ANTES del commit;
   el push no sale si el oráculo falla, sin excepciones.
+
+## u459 — contract_jni §35: wrappers UPLOAD/DOWN y menú ranking
+
+- UPLOAD -> contenedor 0x1E760, llamado desde 0x40ED4; DOWN ->
+  contenedor 0x1EA0C, llamado desde 0x40F26 (zona menú ranking).
+- HIPÓTESIS marcada (no forzada): uso de checkNetworkStatus antes de
+  transferir — corregido en el propio §35 antes del commit.
+- Oráculo tools/jni_u459_audit.py: 2 checks, TODO CONFORME (verificado
+  antes de commit).

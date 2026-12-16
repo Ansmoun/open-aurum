@@ -1330,3 +1330,21 @@ EOF
      partición idle/walk/attack/state4/skill vive en el contenido del
      .dat + indexación §5.3.
 - Sin cambios de código (trazado/documento). Suite 149/149, 0 warnings.
+
+## Rev. 120 (2026-12-16, B-F4) — B-F4.2: HIPÓTESIS del ".bss 0x11A07C" de §36.8.2/§36.8.3 DISUELTA (errata aritmética; los env-color son constantes del pool)
+
+- B-F4.2 (BRAVO): búsqueda del escritor de 0x11A07C (deuda §36.8.2).
+  Escaneo exhaustivo del texto (0..0x77a9c): 0 literales con
+  0x11a07c/0x11a078/0x11a080/0x11a084/0x11a088, 0 sites movw/movt que
+  construyan 0x0011xxxx, 0 add-pc con offset que apunte ahí (patrón
+  directo e inverso). Conclusión: 0x11A07C NO es referenciada.
+- Causa: errata aritmética de §36.8.2 — 0x6d386 + 0xa6f6 =
+  **0x77A7C** (literal pool fin de texto), no 0x11A07C. Verificado
+  insn-a-insn: ldm/stm copy @0x6d37c-0x6d390 (argA=2) y @0x6d45a-0x6d482
+  (argA=3, dos bloques: +0 y +0x10).
+- Valores crudos verificados: 0x77a7c-0x77a88 = 0x3f800000 x3 +
+  0x3f000000 → {1.0, 1.0, 1.0, 0.5}; 0x77a8c-0x77a98 = 0x3f99999a/
+  0x3f800000/0x3f4ccccd/0x3f800000 → {1.2, 1.0, 0.8, 1.0}.
+  GL_TEXTURE_ENV_COLOR = constantes estáticas; sin init runtime.
+- docs/fase0_efectos_particulas.md §36.8.2 paso 1 y §36.8.3
+  [CORREGIDO — B-F4.2]. Sin cambios de código.

@@ -3083,11 +3083,17 @@ EX añade la vía argA (0/1/4/5 heredan, 6/7 fuerzan aditivo transitorio,
 
 ### 36.8.2 argA=2 — pipeline COMBINE de 2 unidades (0x6d37c..0x6d458)
 
-1. Copia 4 words de **0x11A07C (.bss)** → sp+0x40 (ADRs: lit 0xa6f6
-   @0x6d6c8 + pc 0x6d386). NO es pool de literales (CORRECCIÓN §33.3:
-   "tabla de 7 words del pool" → son 4 floats de .bss, rellenados en
-   runtime; el escritor NO se localiza por ADR ni literal — HIPÓTESIS:
-   init genérico por tabla, a localizar en lane RENDER/INIT).
+1. Copia 4 words de **0x77A7C (literal pool fin de texto)** → sp+0x40
+   (lit 0xa6f6 @0x6d6c8 + pc 0x6d386; `ldm r2!,{r0,r1,r4}` + `ldr r2,[r2]`
+   @0x6d386-0x6d390). [CORREGIDO — B-F4.2 rev. 120: la dirección era un
+   error aritmético de esta sección — 0x6d386 + 0xa6f6 = **0x77A7C**, NO
+   0x11A07C; escaneo exhaustivo del texto (literales, movw/movt, add-pc
+   inverso) da 0 referencias a 0x11A07C, que no existe como dato
+   referenciado. Valores crudos verificados: 0x77a7c/7c80/7c84 =
+   0x3f800000 (**1.0, 1.0, 1.0**) y 0x77a88 = 0x3f000000 (**0.5**) →
+   GL_TEXTURE_ENV_COLOR = {1,1,1,0.5}, CONSTANTES ESTÁTICAS del pool.
+   La HIPÓTESIS del init runtime queda DISUELTA: no hay escritor
+   porque no hace falta.]
 2. Unidad activa (unit0): glTexEnvi(0x2300, GL_TEXTURE_ENV_MODE
    0x2200, **GL_COMBINE 0x8570**); COMBINE_RGB 0x8571 = **GL_INTERPOLATE
    0x8575**; SRC0_RGB 0x8580 = GL_TEXTURE 0x1702; SRC1_RGB 0x8581 =
@@ -3107,8 +3113,13 @@ EX añade la vía argA (0/1/4/5 heredan, 6/7 fuerzan aditivo transitorio,
 
 ### 36.8.3 argA=3 — pipeline COMBINE de 4 unidades (0x6d45a..0x6d69c)
 
-Tres arrays de env-color: A = 4 words de 0x11A07C → sp+0x20; B = 4
-words de **0x11A08C (.bss)** → sp+0x30 (ADR lit 0xa616 + pc 0x6d466);
+Tres arrays de env-color [CORREGIDO — B-F4.2 rev. 120: mismas erratas
+de dirección que §36.8.2 — las dos fuentes son del literal pool]:
+A = 4 words de **0x77A7C = {1.0, 1.0, 1.0, 0.5}** → sp+0x20; B = 4
+words de **0x77A8C = {1.2, 1.0, 0.8, 1.0}** → sp+0x30 (lit 0xa616 +
+pc 0x6d466 → 0x6d466 + 0xa616 = 0x77A7C; segundo bloque vía
+`adds r3, #0x10` @0x6d474 → 0x77A8C; crudos 0x3f99999a/0x3f800000/
+0x3f4ccccd/0x3f800000 verificados);
 C = [0.0, 0.0, 0.0, 1.0] montado inline en sp+0x40 (@0x6d486..0x6d498).
 
 1. Unit0: idéntico al paso 2 de argA=2 (INTERPOLATE TEXTURE×CONSTANT,

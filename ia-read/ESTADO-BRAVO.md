@@ -559,3 +559,8 @@ Verificación del rebase (números):
   (records ×11), recurso 2 animDataDefine.dat (bloques ×0x42, padding
   0xFF hasta 66); conteo de bloques = byte del .dat (no fijo 20).
   docs/Aurum.md §6 [CORREGIDO 3] + rev. 119. Sin cambios de código.
+- **B-F4.2** HECHA: deuda §36.8.2 cerrada — el ".bss 0x11A07C" era
+  errata aritmética (0x6d386+0xa6f6 = 0x77A7C, literal pool); env-color
+  COMBINE = constantes estáticas {1,1,1,0.5} (argA=2) y {1,1,1,0.5} +
+  {1.2,1.0,0.8,1.0} (argA=3); 0 referencias a 0x11A07C en el texto.
+  docs §36.8.2/§36.8.3 [CORREGIDO] + rev. 120. Sin cambios de código.

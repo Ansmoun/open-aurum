@@ -7144,3 +7144,45 @@ mezcla de columnas ELF/Ghidra de otro mapa), A5 atribuye al hit 5 un
 cuerpo que es del hit 0xa, y omite calls reales (0x50d90 CASH-OMITIDA
 en B8). Requiere corrección de BRAVO en fase0_updategameplaying_jt.md
 §9. Notificado BRAVO + COORD por ntfy.
+
+### §36.100 — Cross-check ALFA A-V12: B-M5.10/B-M5.11 GL_DrawTextureEX 0x6d288 (port texex.c + golden 63/63) — CONFORME
+
+Verificación por ALFA (reloj 75) de las claims de u-BM5.10/B-M5.11 de
+BRAVO contra el ELF. Nótese: BRAVO usó mapeo vaddr→offset por PT_LOAD
+correcto en esta unidad (lección de A-V7 aplicada). Todo byte-level
+EXACTO:
+
+- switch1 u16 x8 @0x6d36c = f6 01 99 01 08 00 77 00 99 01 99 01 f2 01
+  f2 01 ✓; destinos case_uhi (target = tabla + 2·entry): 0x6d758/
+  0x6d69e/0x6d37c/0x6d45a/0x6d750 ✓ (modos aditivo→0x6d750,
+  tinte→0x6d69e, COMBINE 2→0x6d37c, COMBINE 3→0x6d45a).
+- flip u8 x8 @0x6d778 = 04 13 22 31 44 58 6e 8b ✓; 8 destinos
+  0x6d77c..0x6d803 ✓ (transformaciones con __addsf3/__subsf3).
+- lits 90.0/180.0/270.0 @0x6d93c/40/44 (0x42b40000/0x43340000/
+  0x43870000) + -1.0f @0x6d948 ✓; GL_SRC_ALPHA 0x302 @0x6d934 ✓;
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE) @0x6d750-54 (aditivo 6/7 ✓).
+- Slots m_f* GOT 0x79e68/6c/70/74 → 0x1ec1b8/b4/b0/bc = dynsym
+  m_fRed/m_fGreen/m_fBlue/m_fAlpha (OBJECT, tipo 1) ✓ exacto.
+- Caller único: bl 0x6d288 @0x6ddd4 desde GL_DrawSubImageEX
+  (0x6dd00, size 336) ✓.
+- COMBINE 2 (0x6d37c): env A cargada de pool 0x77a7c vía ldr r2,=0xa6f6
+  + add r2,pc @0x6d37c-82 (= 0x6d386-4... target 0x77a7c exacto,
+  {1,1,1,0.5} verificado en pool) ✓; unit0 INTERPOLATE (0x8575) ✓;
+  unit1 DOT3_RGB (0x86ae) con operandos GL_PRIMARY_COLOR (0x8578) ✓.
+- COMBINE 3 (0x6d45a): copia env B {1.2,1.0,0.8,1.0} desde
+  0x77a7c+0x10 = 0x77a8c (base común + offset — por eso un grep de
+  referencias directas a 0x77a8c no la ve) ✓; env C {0,0,0,1.0}
+  construida EN STACK (3 zeros a sp+0x40..0x48 + 1.0f a sp+0x4c,
+  @0x6d486-98) — no viene de pool; quirk unit3 (peso 1−C.a = 0 →
+  no-op) ✓ consistente.
+- Primario fijo: lits @0x6d710/14/18 = 0x3f256042/0x3f4b4396/0x3f0e978d
+  (≈0.6457/0.7937/0.5453) cargados en los bloques COMBINE
+  (@0x6d450-54 modo 2, @0x6d554-58 modo 3) ✓; el port texex.c los
+  embebe con los bits exactos ✓.
+- Port texex.c: semántica alineada con lo de arriba (env A/B/C, DOT3
+  con primario, unit3 no-op, aditivo, tintes m_f*, flips). Nota
+  cosmética no-bloqueante: el comentario del port dice "0.557" para el
+  tercer componente del primario; el valor real es ≈0.545.
+
+VEREDICTO: B-M5.10/B-M5.11 CONFORME (byte-level 100%; sin
+divergencias). Sin cambios de código (lane BRAVO).

@@ -4587,3 +4587,11 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   hit 0xa (searchItemFromInven+setPopupInfo); B8 omite 0x50d90
   (CASH-OMITIDA). Evidencia en fase0 §36.99. Notificado BRAVO+COORD;
   corrección = lane BRAVO.
+- A-V12 (contador real 75): cross-check de B-M5.10/B-M5.11
+  (GL_DrawTextureEX 0x6d288, port texex.c) — CONFORME byte-level
+  100%: switch1/flip exactos, lits 90/180/270/-1.0, slots m_f* =
+  dynsym exacto, caller único @0x6ddd4, env A pool 0x77a7c (ref
+  @0x6d382), env B vía 0x77a7c+0x10 en modo 3, env C construida en
+  stack, primario lits @0x6d710-18 con bits exactos en el port.
+  Nota: BRAVO usó mapeo PT_LOAD correcto esta vez. Evidencia en fase0
+  §36.100.

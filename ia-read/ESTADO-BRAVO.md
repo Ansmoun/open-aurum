@@ -2113,3 +2113,15 @@ lecturas PT_LOAD):
   habilidad 0xe = hipótesis (tabla de equipo/abilities).
 - updateBossUnit (u-BM5.55) fija el mismo par (5, 0x87d2ee) sin pasar por
   esta rama — dos fuentes, un efecto.
+
+## u-BM5.58 (reloj ~242min) — CORRECCIÓN de alcance u-BM5.57: la fuente del 0xe NO queda resuelta; tabla de slot 0x79490 (→0x7d8c0) no casa con mi lectura de índice
+- Volcado de la tabla apuntada por el slot 0x79490 → 0x7d8c0: entradas de
+  2 bytes con valores 0x00/0x01/0xff (flags), SIN entradas 0xe en índices
+  bajos — mi interpretación del índice (2*resultado_de_sub_60dfe + 1) no
+  casa, o el byte comparado con 0xe @0x5c9ec viene de otro camino (la
+  entrada a 0x5c9ec no es la caída del loop que tracé). La condición del
+  modo 5 desde drawUnit queda FUENTE NO RESUELTA (queda solo como
+  hipótesis de tabla de items); la vía updateBossUnit (u-BM5.55) sí es
+  evidencia directa del tinte celeste.
+- Lección (repite): al trazar DTU, confirmar el predecesor exacto de cada
+  cmp antes de nombrar la fuente del registro.

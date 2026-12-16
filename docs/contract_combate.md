@@ -177,45 +177,62 @@ a (x2,y2) con img, color_seg para los segmentos y color_line para la
 línea final; el rand solo decide el grosor (y con rate=100, siempre
 grueso). Port 1:1 en effectobj_draw_laser (§36.86).
 
-### 1.8 drawLaserEffect(obj, tipo) — ELF 0x673dc / G 0x773dc
+### 1.8 drawLaserEffect(img, frame) — ELF 0x673dc / G 0x773dc
 
-ASM 0x673dc..0x67554. r6 = obj; anchor 0x79eb4 (lit 0x12ACC);
-r4 = *(0x79200) (slot → 0x1ec18c); r5 = 0xffffff (color, literal
-puro @0x67560). Switch `tipo` (cmp #3, bhi default):
+ASM 0x673dc..0x67554. CORREGIDO en B-M5.8 (rev. 142, §36.87) contra
+dump insn-a-insn — la versión anterior decía (obj, tipo) y contaba mal
+los rayos por caso. Firma real: (img r0 → r6, frame r1); el dispatcher
+(0x67880-84) llama con r0=img y r1=[sp+0x10] = frame crudo obj[0x24].
+Anchor 0x79eb4 (lit 0x12acc @0x67558 + pc 0x673e8); slot Y
+*(0x79200) (off −0xcb4, lit @0x6755c) → V = **(0x79200); slot X
+*(0x791f8) (off −0xcbc, lit @0x67564) → W = **(0x791f8); r5 = lit
+0xffffff @0x67560 = color_line de TODAS las llamadas; r7 = 0xff<<16 =
+0xff0000 (@0x673f2-96) = color_seg de los casos 0-3.
 
-- caso 0 (0x673f2): rand (0x6e990 trampolín → asrs r2,r0,#0x14);
-  `drawLaser(obj, 0, 0x3c, 0x32, sp[0]=0, sp[4]=0xffffff,
-  sp[8]=0xff0000)`; luego `drawLaser(obj, 0, 0x1e, 0x69, sp[0]=**0x79200,
-  ...)`.
-- caso 1 (0x67426): dos drawLaser (0,0x3c,0x32) y (0,0x1e,0x69) +
-  tercero con sp[0]=0xdc, r2=0x10e (0x87<<1) — coords fijas distintas.
-- caso 2 (0x6747c): tres drawLaser + cuarto con r1=0x5a, r3=0xa0,
-  sp[0]=**0x79200.
-- caso 3 (0x674e6/default): igual que caso 2 pero sp[4]=sp[8]=0xffffff
-  (color blanco en vez de r5) y cierre con r2=0x122 (0x91<<1).
-- Todos terminan en `drawLaser(obj, 0, 0x6e, ...)` común (0x67548/
-  0x6754e).
+Switch por frame: cmp #3 + bhi (SIN signo) 0x674e6 = default; 0..3 via
+case_uqi 0x6e990, tabla s8 @0x673fc = 02 15 40 40 → caso 0 → 0x67400,
+1 → 0x67426, 2 y 3 → 0x6747c (COMPARTIDO, bytes 0x40/0x40). Rayos
+drawLaser 0x67260 (x1, y1, x2, y2; color_line=0xffffff siempre):
 
-HIPÓTESIS: compone 3-5 rayos (1.7) por tipo de laser effect; los
-colores arg6/arg7 distinguen variante.
+- caso 0 (2 rayos): (0,0x3c,0x32,0) @0x67410; (0,0x1e,0x69,V)
+  (b 0x6754e @0x67424).
+- caso 1 (4): + (0,0x10e,W,0xdc) @0x67466; (0x5a,V,0xa0,0)
+  (b 0x6754e @0x6747a; r2=[r4]=V).
+- casos 2 y 3 (5, mismo handler 0x6747c): + (0,0x6e,W,0x122)
+  (b 0x67548 @0x674e4: r1=0/r2=0x6e en 0x67548-4c, sp[0]=0x122).
+- default frame>3 o negativo (0x674e6): los MISMOS 5 rayos pero con
+  color_seg = 0xffffff (sp[8]=r5: 0x674f2/0x67506/0x67522/0x67536/
+  0x67546).
 
-### 1.9 drawBossSkillLaser(obj, arg1) — ELF 0x67568 / G 0x77568
+Confirmado (ya no hipótesis): ráfaga de 2/4/5 rayos según frame de
+carga, con V (slot 0x79200) como coordenada viva y W (slot 0x791f8)
+como extremo; frame >= 4 dispara la variante blanca. Port 1:1 en
+effectobj_draw_laser_effect (§36.87).
 
-ASM 0x67568..0x67616. r6 = arg1; lee del obj: r3 = obj[+0x1c],
-r1 = obj[+0x0c], r7 = obj[+0x10], r0 = obj[+0x20] (→ sp+0x1c);
-cámaras: **(0x79468) (ip), **(0x7946c) (r2); colores r4 = *(0x79210)?? —
-no: r4/r5 = lits @0x67558/0x6755c = 0x12ACC/0xfffff34c... — con base
-(addr+4)&~1: r4 = 0x12ACC + 0x6756E?? — verificado: r2/cámara usan
-0x11EF2/0x11EDE (@0x67618/0x6761c) → slots 0x79468/0x7946c; los r4/r5
-del cierre son lits @0x67620 = 0xffffff y @0x67624 = 0x0000ffff
-(colores blanco/0xffff pasados como sp[4]/sp[8] a drawLaser).
+### 1.9 drawBossSkillLaser(obj, img) — ELF 0x67568 / G 0x77568
 
-- Si `obj[+0x1c] > obj[+0x0c]` (0x67594 ble → rama 0x675d6): traza dos
-  drawLaser verticales desde (x=obj[+0x0c]-CAM_x, y=obj[+0x10]-CAM_y)
-  con extremos desplazados ±0xa/±0x7d (subs #0x7d, #0xa en r0/r1).
-- Si no: dos drawLaser horizontales simétricos.
-- Ambas ramas: 2 llamadas a drawLaser (bl 0x67260) con sp[4]=0xffffff,
-  sp[8]=0xffff.
+ASM 0x67568..0x67616. CORREGIDO en B-M5.8 (rev. 142, §36.87): la firma
+es (obj r0, img r1 → r6) — el dispatcher @0x6788a-8c pasa r1 VIVO con
+el handle del pool (r1 se carga en 0x6784a para el check img==0 y no se
+toca hasta la llamada); no es "(obj, arg1)" con arg1 indefinido. Lee
+obj[+0x1c] (r3), obj[+0xc] (r1), obj[+0x10] (r7), obj[+0x20] (sp+0x1c).
+Cámaras: A = **(0x79468) (lit 0x11ef2 @0x67618 + pc 0x67576), B =
+**(0x7946c) (lit 0x11ede @0x6761c + pc 0x6758e); el struct del port ya
+guarda el puntero del slot, *camera_x/y = A/B. Colores: sp[4] = lit
+0xffffff @0x67620, sp[8] = lit 0xffff @0x67624 (ambas llamadas).
+
+- Si obj[+0x1c] > obj[+0x0c] (cmp/ble @0x67594-96): dos drawLaser con
+  (x1,y1) = (obj0c−A, obj10−B) fijos y x2 = obj1c−A∓0xa, y2 =
+  obj20−B−0x7d en AMBAS (bl @0x675be y b 0x67610 @0x675d4): los ±0xa
+  van sobre el par x; el −0x7d es común, no "±".
+- Si no: dos drawLaser con (x2,y2) = (obj0c−A, obj10−B) fijos y
+  x1 = obj1c−A∓0xa, y1 = obj20−B−0x7d (bl @0x675fc y @0x67610).
+
+Exacto (bl 0x67260): rama vertical → (obj0c−A, obj10−B, obj1c−A−0xa,
+obj20−B−0x7d) y (obj0c−A, obj10−B, obj1c−A+0xa, obj20−B−0x7d); rama
+contraria → (obj1c−A−0xa, obj20−B−0x7d, obj0c−A, obj10−B) y
+(obj1c−A+0xa, obj20−B−0x7d, obj0c−A, obj10−B). Port 1:1 en
+effectobj_draw_boss_skill_laser (§36.87).
 
 ### 1.10 drawBossCanonBeam(obj, arg1) — ELF 0x67628 / G 0x77628
 

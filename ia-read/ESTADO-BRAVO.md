@@ -922,3 +922,35 @@ el dump (SC primero, DR 100, Bresenham trunc, cierre). Suite 153/153,
 make all 0 warnings. drawLaserEffect 0x673dc + drawBossSkillLaser
 0x67568 siguen como hooks (siguiente unidad). wiring = COORD.
 U-F0.116 NO implementado. docs: §36.86, INDEX rev.141, §1.7 corregido.
+
+## B-M5.8 (rev. 142) — PORT 1:1 de drawLaserEffect 0x673dc y drawBossSkillLaser 0x67568
+
+Dumps /tmp/bf2/lasereffect.asm (182 ln) y /tmp/bf2/bossskilllaser.asm
+(93 ln) leídos insn-a-insn; pool verificado (ancla 0x79eb4, lits
+0x12acc/0xfffff34c/0xfffff344/0x00ffffff/0xfffff344). Port en
+effectobj.c: effectobj_draw_laser_effect + effectobj_draw_boss_skill_laser;
+dispatcher 0xb9/0xba ya sin hook (los 6 draws especiales de 0x6776c
+TODOS portados). Hallazgos:
+- drawLaserEffect (img, frame crudo obj[0x24]): switch SIN SIGNO
+  (bhi); case_uqi tabla @0x673fc = 02 15 40 40 → caso 0→0x67400 (2
+  rayos), 1→0x67426 (4), 2 y 3→0x6747c COMPARTIDO (5), default
+  (u32>3, incluye negativos) → 0x674e6 (5, color_seg blanco).
+  V=**(0x79200), W=**(0x791f8) con DOBLE deref. color_line = 0xffffff
+  (lit @0x67560) siempre; color_seg = 0xff0000 (0xff<<16 @0x673f2)
+  casos / 0xffffff default. CORRECCIÓN §1.8: el doc contaba 3/4 rayos
+  y daba el caso 3 en 0x674e6.
+- drawBossSkillLaser (obj, img): r1 llega VIVO del dispatcher (check
+  img==0 @0x6784a, no se toca hasta bl @0x6788c). A/B = cámaras
+  **(0x79468/0x7946c) — reusa camera_x/camera_y. Si obj[0x1c]>obj[0xc]:
+  ±0xa sobre el par x, y2 = obj[0x20]−B−0x7d COMÚN; si no, simétrico.
+  Colores 0xffffff/0xffff (lits @0x67620/0x67624). CORRECCIÓN §1.9:
+  firma (obj,img), no "(obj,arg1)"; el "±0x7d" era solo −0x7d.
+- Golden: driver −hooks SP L/S +comandos le/bsl/lvals/objf; mirror
+  draw_laser_effect/draw_boss_skill_laser; casos le_frames01,
+  le_frames23_def, bsl, bsl_dispatch — 24/24 OK. Verificación manual
+  contra dumps (BSL DL −5 −7 95 68/−5 −7 115 68; LE frame 0 DL
+  0 60 50 0 + 0 30 105 40, 165 segmentos). Primer intento de caso
+  excedía el tope de 512 entradas del log (W=210 → 615 iters);
+  acotado a W=20. Suite 153/153, make all 0 warnings. wiring = COORD.
+  U-F0.116 NO implementado. docs: §36.87, INDEX rev.142, §1.8/§1.9
+  corregidos.

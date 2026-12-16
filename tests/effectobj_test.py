@@ -34,6 +34,8 @@ class Mirror:
         self.obj = bytearray(0x2c)
         self.log = []
         self.dr_ret = 1
+        self.laser_y = 0
+        self.laser_x = 0
 
     def md(self, dirn):
         self.log.append('MD %d' % dirn)
@@ -101,6 +103,58 @@ class Mirror:
         self.set_alpha(100)
         self.set_color(color_line)
         self.draw_line(x1, y1, x2, y2)
+
+    def draw_laser_effect(self, img, frame):
+        color_line = 0xffffff
+        color_seg = 0xff0000
+        v = self.laser_y
+        w = self.laser_x
+        if (frame & 0xffffffff) > 3:
+            white = 0xffffff
+            self.draw_laser(img, 0, 0x3c, 0x32, 0, color_line, white)
+            self.draw_laser(img, 0, 0x1e, 0x69, v, color_line, white)
+            self.draw_laser(img, 0, 0x10e, w, 0xdc, color_line, white)
+            self.draw_laser(img, 0x5a, v, 0xa0, 0, color_line, white)
+            self.draw_laser(img, 0, 0x6e, w, 0x122, color_line, white)
+            return
+        if frame == 0:
+            self.draw_laser(img, 0, 0x3c, 0x32, 0, color_line, color_seg)
+            self.draw_laser(img, 0, 0x1e, 0x69, v, color_line, color_seg)
+        elif frame == 1:
+            self.draw_laser(img, 0, 0x3c, 0x32, 0, color_line, color_seg)
+            self.draw_laser(img, 0, 0x1e, 0x69, v, color_line, color_seg)
+            self.draw_laser(img, 0, 0x10e, w, 0xdc, color_line, color_seg)
+            self.draw_laser(img, 0x5a, v, 0xa0, 0, color_line, color_seg)
+        elif frame == 2 or frame == 3:
+            self.draw_laser(img, 0, 0x3c, 0x32, 0, color_line, color_seg)
+            self.draw_laser(img, 0, 0x1e, 0x69, v, color_line, color_seg)
+            self.draw_laser(img, 0, 0x10e, w, 0xdc, color_line, color_seg)
+            self.draw_laser(img, 0x5a, v, 0xa0, 0, color_line, color_seg)
+            self.draw_laser(img, 0, 0x6e, w, 0x122, color_line, color_seg)
+
+    def draw_boss_skill_laser(self, obj, img):
+        def rd(off):
+            return s32(u32(obj[off]) | (u32(obj[off + 1]) << 8)
+                       | (u32(obj[off + 2]) << 16)
+                       | (u32(obj[off + 3]) << 24))
+        f1c = rd(0x1c)
+        f0c = rd(0xc)
+        f10 = rd(0x10)
+        f20 = rd(0x20)
+        a = self.camx
+        b = self.camy
+        cl = 0xffffff
+        cs = 0xffff
+        if f1c > f0c:
+            self.draw_laser(img, f0c - a, f10 - b, f1c - a - 0xa,
+                            f20 - b - 0x7d, cl, cs)
+            self.draw_laser(img, f0c - a, f10 - b, f1c - a + 0xa,
+                            f20 - b - 0x7d, cl, cs)
+        else:
+            self.draw_laser(img, f1c - a - 0xa, f20 - b - 0x7d,
+                            f0c - a, f10 - b, cl, cs)
+            self.draw_laser(img, f1c - a + 0xa, f20 - b - 0x7d,
+                            f0c - a, f10 - b, cl, cs)
 
     def beam_tail(self, img, x, y, a, c4, c7):
         self.set_alpha(a)
@@ -192,10 +246,10 @@ class Mirror:
             self.beam_tail(img, bx, by + dy, a, c4, c7)
             return
         if tipo == 0xb9:
-            log.append('SP L %d %d' % (img, frame))
+            self.draw_laser_effect(img, frame)
             return
         if tipo == 0xba:
-            log.append('SP S 0 0')
+            self.draw_boss_skill_laser(o, img)
             return
         if tipo == 0xc5:
             bx = x0 - self.camx
@@ -267,6 +321,16 @@ def run_case(name, script):
             m.dr_ret = v[0]
         elif c == 'laser':
             m.draw_laser(v[0], v[1], v[2], v[3], v[4], v[5], v[6])
+        elif c == 'lvals':
+            m.laser_y = v[0]
+            m.laser_x = v[1]
+        elif c == 'le':
+            m.draw_laser_effect(v[0], v[1])
+        elif c == 'objf':
+            struct.pack_into('<i', m.obj, 0x1c, v[0])
+            struct.pack_into('<i', m.obj, 0x20, v[1])
+        elif c == 'bsl':
+            m.draw_boss_skill_laser(m.obj, v[0])
         elif c == 'scr':
             expect.append('POS %d %d' % struct.unpack('<ii',
                                                       bytes(m.obj[0x14:0x1c])))
@@ -331,16 +395,18 @@ def main():
         'obj 0 0 4 0 0 0', 'draw', 'log',
     ])
 
-    # E3: los lasers (0xb9/0xba) siguen como hooks (B-M5.7)
+    # E3: los lasers 0xb9/0xba ya van por su port 1:1 (B-M5.8); con
+    # V=W=0 los recorridos caben en el log de 512 entradas
     ok &= run_case('specials', [
         'total 0',
         'anim 0',
         'action 0 0 0 0 0',
         'iset 3 0 0',
         'img 0x5b0003',
-        'obj 0xb9 0 0 0 0 3',
+        'obj 0xb9 0 0 0 0 0',
         'draw', 'log', 'logclr',
-        'obj 0xba 0 0 0 0 3', 'draw', 'log',
+        'obj 0xba 0 0 0 0 0', 'objf 110 200',
+        'draw', 'log',
     ])
 
     # E11: red rush — dir par sin flip, impar SetFlipType(3)
@@ -544,7 +610,54 @@ def main():
         'log',
     ])
 
-    print('SUITE B-M5.5+5.7: %s' % ('OK' if ok else 'FALLOS'))
+    # L7: drawLaserEffect — frame 0 (2 rayos) y frame 1 (4, con V/W)
+    ok &= run_case('le_frames01', [
+        'lvals 40 70',
+        'le 9 0',
+        'log', 'logclr',
+        'le 9 1',
+        'log',
+    ])
+
+    # L8: frames 2 y 3 comparten handler (5 rayos); default >3 blanco;
+    # frame negativo cae al default (bhi sin signo)
+    ok &= run_case('le_frames23_def', [
+        'lvals -30 20',
+        'le 9 2',
+        'log', 'logclr',
+        'le 9 3',
+        'log', 'logclr',
+        'le 9 7',
+        'log', 'logclr',
+        'le 9 -1',
+        'log',
+    ])
+
+    # L9: drawBossSkillLaser — vertical (f1c>f0c, ±0xa en x) y
+    # horizontal (f1c<=f0c), con cámara
+    ok &= run_case('bsl', [
+        'camx 5', 'camy 7',
+        'lvals 0 0',
+        'objf 110 200',
+        'bsl 4',
+        'log', 'logclr',
+        'objf 90 160',
+        'bsl 4',
+        'log',
+    ])
+
+    # L10: dispatcher 0xba completo — img del pool llega al port y el
+    # obj del slot 0 define los extremos
+    ok &= run_case('bsl_dispatch', [
+        'total 0', 'anim 0', 'action 0 0 0 0 0',
+        'iset 0 0 0', 'img 0x5b0002',
+        'camx 3', 'camy 4',
+        'lvals 0 0',
+        'obj 0xba 0 0 200 100 0', 'objf 150 210',
+        'draw', 'log',
+    ])
+
+    print('SUITE B-M5.5+5.7+5.8: %s' % ('OK' if ok else 'FALLOS'))
     return 0 if ok else 1
 
 

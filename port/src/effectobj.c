@@ -121,10 +121,10 @@ void effectobj_draw(const EffectObjDraw *d, void *obj)
         effectobj_draw_yellow_focus_beam(d, obj, (int)img);
         return;
     case 0xb9:
-        d->draw_laser_effect((int)img, frame);
+        effectobj_draw_laser_effect(d, (int)img, frame);
         return;
     case 0xba:
-        d->draw_boss_skill_laser(obj);
+        effectobj_draw_boss_skill_laser(d, obj, (int)img);
         return;
     case 0xc5:
         effectobj_draw_boss_canon_beam(d, obj, (int)img);
@@ -370,4 +370,130 @@ void effectobj_draw_laser(const EffectObjDraw *d, int img, int x1, int y1,
     d->set_alpha(100);                       /* 0x69230 @0x673c2, r0=0x64 */
     d->set_color((uint32_t)color_line);      /* 0x69228 @0x673c8 */
     d->draw_line(x1, y1, x2, y2);            /* 0x69368 @0x673d4 */
+}
+
+/* ---- B-M5.8: drawLaserEffect y drawBossSkillLaser (port 1:1) ---- */
+
+/* drawLaserEffect 0x673dc-0x67554: (img r0 -> r6, frame r1). Pool:
+ * ancla 0x79eb4 (lit 0x12acc @0x67558 + pc 0x673e8), slot Y
+ * *(0x79200) (off -0xcb4, lit @0x6755c), slot X *(0x791f8)
+ * (off -0xcbc, lit @0x67564). r5 = lit 0xffffff @0x67560 =
+ * color_line de TODAS las llamadas; r7 = 0xff<<16 = 0xff0000
+ * (@0x673f2-96) = color_seg de los casos 0-3.
+ * Switch por frame: cmp #3 + bhi 0x674e6 (default); 0..3 via
+ * case_uqi 0x6e990 (r0=frame), tabla s8 @0x673fc = 02 15 40 40 ->
+ * case 0 -> 0x67400, 1 -> 0x67426, 2 y 3 -> 0x6747c (COMPARTIDO).
+ * Llamadas a drawLaser 0x67260 (x1, y1, x2, y2; sp[0]=y2):
+ *   caso 0 (2 rayos):  (0,0x3c,0x32,0) (0x67410);
+ *                      (0,0x1e,0x69,V) (b 0x6754e @0x67424)
+ *   caso 1 (4):        + (0,0x10e,W,0xdc) (0x67466, W=**(0x791f8));
+ *                      (0x5a,V,0xa0,0) (b 0x6754e @0x6747a; r2=[r4]=V)
+ *   casos 2/3 (5):     + (0,0x6e,W,0x122) (b 0x67548 @0x674e4:
+ *                      r1=0/r2=0x6e en 0x67548-4c, sp[0]=0x122)
+ *   default (5, BLANCO): idéntico al 2/3 pero sp[8]=r5=0xffffff
+ *                      (0x674f2/0x67506/0x67522/0x67536/0x67546).
+ * V = *( *(0x79200) ) (r4=[ancla-0xcb4] @0x673ec, [r4] @0x67414/0x6743a/
+ * 0x6746c...), W = *( *(0x791f8) ) (@0x67456-5a caso 1; @0x674ac-b2 y
+ * re-lectura @0x674d6-d8 caso 2/3; @0x67514-18 default). El dispatcher
+ * (0x67880-84) llama con r0=img y r1=[sp+0x10]=frame crudo obj[0x24]. */
+void effectobj_draw_laser_effect(const EffectObjDraw *d, int img,
+                                 int frame)
+{
+    const int color_line = 0xffffff;         /* r5, lit @0x67560 */
+    const int color_seg = 0xff0000;          /* r7 @0x673f2-96 */
+    const int V = **d->laser_y_slot;         /* *(0x79200) */
+    const int W = **d->laser_x_slot;         /* *(0x791f8) */
+
+    if ((unsigned)frame > 3) {               /* bhi (sin signo) 0x674e6 */
+        const int white = 0xffffff;          /* sp[8] = r5 */
+
+        effectobj_draw_laser(d, img, 0, 0x3c, 0x32, 0, color_line,
+                             white);         /* 0x67260 @0x674f4 */
+        effectobj_draw_laser(d, img, 0, 0x1e, 0x69, V, color_line,
+                             white);         /* @0x67508 */
+        effectobj_draw_laser(d, img, 0, 0x10e, W, 0xdc, color_line,
+                             white);         /* @0x67524 */
+        effectobj_draw_laser(d, img, 0x5a, V, 0xa0, 0, color_line,
+                             white);         /* @0x67538 */
+        effectobj_draw_laser(d, img, 0, 0x6e, W, 0x122, color_line,
+                             white);         /* b 0x67548 @0x67546 */
+        return;
+    }
+    switch (frame) {                         /* case_uqi @0x673f8 */
+    case 0:                                  /* 0x67400 */
+        effectobj_draw_laser(d, img, 0, 0x3c, 0x32, 0, color_line,
+                             color_seg);     /* @0x67410 */
+        effectobj_draw_laser(d, img, 0, 0x1e, 0x69, V, color_line,
+                             color_seg);     /* b 0x6754e @0x67424 */
+        break;
+    case 1:                                  /* 0x67426 */
+        effectobj_draw_laser(d, img, 0, 0x3c, 0x32, 0, color_line,
+                             color_seg);     /* @0x67436 */
+        effectobj_draw_laser(d, img, 0, 0x1e, 0x69, V, color_line,
+                             color_seg);     /* @0x6744a */
+        effectobj_draw_laser(d, img, 0, 0x10e, W, 0xdc, color_line,
+                             color_seg);     /* @0x67466 */
+        effectobj_draw_laser(d, img, 0x5a, V, 0xa0, 0, color_line,
+                             color_seg);     /* b 0x6754e @0x6747a */
+        break;
+    case 2:                                  /* 0x6747c (también case 3) */
+    case 3:
+        effectobj_draw_laser(d, img, 0, 0x3c, 0x32, 0, color_line,
+                             color_seg);     /* @0x6748c */
+        effectobj_draw_laser(d, img, 0, 0x1e, 0x69, V, color_line,
+                             color_seg);     /* @0x674a0 */
+        effectobj_draw_laser(d, img, 0, 0x10e, W, 0xdc, color_line,
+                             color_seg);     /* @0x674be */
+        effectobj_draw_laser(d, img, 0x5a, V, 0xa0, 0, color_line,
+                             color_seg);     /* @0x674d2 */
+        effectobj_draw_laser(d, img, 0, 0x6e, W, 0x122, color_line,
+                             color_seg);     /* b 0x67548 @0x674e4 */
+        break;
+    }
+}
+
+/* drawBossSkillLaser 0x67568-0x67616: (obj r0, img r1 -> r6; el
+ * dispatcher @0x6788a-8c pasa r1 vivo con el handle del pool, verificado
+ * en 0x6784a). Lee obj[+0x1c] (r3), obj[+0xc] (r1), obj[+0x10] (r7),
+ * obj[+0x20] (sp+0x1c). A = **(0x79468) (lits 0x11ef2 @0x67618 + pc
+ * 0x67576), B = **(0x7946c) (lit 0x11ede @0x6761c + pc 0x6758e) — las
+ * cámaras; el struct ya guarda el puntero del slot, *camera_x/y = A/B.
+ * color_line = lit 0xffffff @0x67620, color_seg = lit 0xffff @0x67624
+ * (sp+4/sp+8 en ambas llamadas).
+ * Si obj[0x1c] > obj[0xc] (ble 0x675d6 @0x67594-96):
+ *   (obj0c-A, obj10-B, obj1c-A-0xa, obj20-B-0x7d)   (bl @0x675be)
+ *   (obj0c-A, obj10-B, obj1c-A+0xa, obj20-B-0x7d)   (b 0x67610 @0x675d4)
+ * si no:
+ *   (obj1c-A-0xa, obj20-B-0x7d, obj0c-A, obj10-B)   (bl @0x675fc)
+ *   (obj1c-A+0xa, obj20-B-0x7d, obj0c-A, obj10-B)   (bl @0x67610) */
+void effectobj_draw_boss_skill_laser(const EffectObjDraw *d, void *obj,
+                                     int img)
+{
+    uint8_t *o = (uint8_t *)obj;
+    int32_t f1c, f0c, f10, f20;
+    const int A = *d->camera_x;              /* **(0x79468) */
+    const int B = *d->camera_y;              /* **(0x7946c) */
+    const int color_line = 0xffffff;         /* lit @0x67620 */
+    const int color_seg = 0xffff;            /* lit @0x67624 */
+
+    memcpy(&f1c, o + 0x1c, 4);               /* 0x6756e */
+    memcpy(&f0c, o + 0xc, 4);                /* 0x67578 */
+    memcpy(&f10, o + 0x10, 4);               /* 0x6757a */
+    memcpy(&f20, o + 0x20, 4);               /* 0x6757c */
+
+    if (f1c > f0c) {                         /* cmp/ble @0x67594-96 */
+        effectobj_draw_laser(d, img, f0c - A, f10 - B, f1c - A - 0xa,
+                             f20 - B - 0x7d, color_line,
+                             color_seg);     /* @0x675be */
+        effectobj_draw_laser(d, img, f0c - A, f10 - B, f1c - A + 0xa,
+                             f20 - B - 0x7d, color_line,
+                             color_seg);     /* b 0x67610 @0x675d4 */
+    } else {
+        effectobj_draw_laser(d, img, f1c - A - 0xa, f20 - B - 0x7d,
+                             f0c - A, f10 - B, color_line,
+                             color_seg);     /* @0x675fc */
+        effectobj_draw_laser(d, img, f1c - A + 0xa, f20 - B - 0x7d,
+                             f0c - A, f10 - B, color_line,
+                             color_seg);     /* @0x67610 */
+    }
 }

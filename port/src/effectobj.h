@@ -65,9 +65,9 @@ struct EffectObjDraw {
     /* GRP_DrawImageEX @0x69736: (img, x, y, p3=0, flip, flag). Hook. */
     void (*draw_image_ex)(int img, int x, int y, int p3, int flip,
                           int flag);
-    /* Draws especiales pendientes de port 1:1 (B-M5.7, lasers). */
-    void (*draw_laser_effect)(int img, int frame);       /* 0x673dc, t=0xb9 */
-    void (*draw_boss_skill_laser)(void *obj);            /* 0x67568, t=0xba */
+    /* Draws especiales portados 1:1 (B-M5.8): drawLaserEffect 0x673dc
+     * (t=0xb9, (img, frame)) y drawBossSkillLaser 0x67568 (t=0xba,
+     * (obj, img) — el dispatcher pasa r1 vivo con el handle). */
 
     /* drawLaser 0x67260 (B-M5.7): decideRunByRandomRate @0x6bb80
      * (consume rand_less(10000)), GRP_SetColor @0x69228,
@@ -78,6 +78,12 @@ struct EffectObjDraw {
     void (*draw_line)(int x1, int y1, int x2, int y2);
     void (*draw_sub_image_ex)(int x, int y, int w, int h, int img,
                               int s4, int s8, int sc, int s10, int s14);
+
+    /* Slots de laser dinámicos, doble deref (B-M5.8): *(0x79200) ->
+     * ptr al valor Y (V) y *(0x791f8) -> ptr al valor X (W) que
+     * drawLaserEffect usa como coordenada viva. */
+    const int32_t *const *laser_y_slot;    /* *(0x79200) */
+    const int32_t *const *laser_x_slot;    /* *(0x791f8) */
 
     /* Beams portados 1:1 (B-M5.6): 0x79210/0x79214 (dims de pantalla
      * para RedRush), *(0x79490) (tabla s8 de pares por obj[5] para
@@ -110,5 +116,20 @@ void effectobj_draw_boss_marduk_beam(const EffectObjDraw *d,
  * rates). */
 void effectobj_draw_laser(const EffectObjDraw *d, int img, int x1, int y1,
                           int x2, int y2, int color_line, int color_seg);
+
+/* drawLaserEffect 0x673dc (B-M5.8, t=0xb9): ráfaga de drawLaser según
+ * frame (case_uqi 0x6e990, tabla @0x673fc): 0 -> 2 rayos, 1 -> 4,
+ * 2 y 3 -> 5 (comparten handler, bytes 0x40/0x40), >3 (default/bhi
+ * 0x674e6) -> los mismos 5 con color_seg 0xffffff. V = **(0x79200),
+ * W = **(0x791f8). */
+void effectobj_draw_laser_effect(const EffectObjDraw *d, int img,
+                                 int frame);
+
+/* drawBossSkillLaser 0x67568 (B-M5.8, t=0xba): 2 drawLaser con
+ * A = **(0x79468) / B = **(0x7946c) (cámaras) y campos obj
+ * +0xc/+0x10/+0x1c/+0x20; si obj[0x1c] > obj[0xc] los extremos van
+ * sobre el par x (±0xa) con y2 −0x7d, si no sobre el par y. */
+void effectobj_draw_boss_skill_laser(const EffectObjDraw *d, void *obj,
+                                     int img);
 
 #endif /* EFFECTOBJ_H */

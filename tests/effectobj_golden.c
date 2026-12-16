@@ -15,10 +15,18 @@
  *   camx <n> camy <n>          cámara
  *   obj <tipo> <capa> <dir> <x> <y> <frame>
  *                              arma el record 0x2c en el slot 0
+ *                              (x->+0xc, y->+0x10, frame->+0x24)
+ *   objf <f1c> <f20>           campos +0x1c/+0x20 del slot 0 (bsl)
  *   draw                       llama effectobj_draw sobre el slot 0
+ *   laser <img> <x1> <y1> <x2> <y2> <cline> <cseg>
+ *                              drawLaser 0x67260 directo
+ *   lvals <y> <x>              valores de los slots *(0x79200)/0x791f8
+ *   le <img> <frame>           drawLaserEffect 0x673dc directo
+ *   bsl <img>                  drawBossSkillLaser 0x67568 con el slot 0
+ *   drval <n>                  retorno del hook decide_rate
  *   mdlog                      vuelca args de getMiniDirectionOld
  *   log                        vuelca registro de llamadas (SA/SS/SF/
- *                              DX/SP/POS)
+ *                              DX/DX2/DI/DS/DL/SC/DR/POS)
  *   logclr                     limpia
  *   end                        cierra
  *
@@ -106,23 +114,6 @@ static void h_draw_ex(int img, int x, int y, int p3, int flip, int flag)
     lput(b);
 }
 
-static void h_le(int img, int frame)
-{
-    char b[64];
-
-    snprintf(b, sizeof b, "SP L %d %d", img, frame);
-    lput(b);
-}
-
-static void h_bsl(void *obj)
-{
-    char b[64];
-
-    (void)obj;
-    snprintf(b, sizeof b, "SP S 0 0");
-    lput(b);
-}
-
 static void h_draw_image(int img, int x, int y, int p3, int a)
 {
     char b[96];
@@ -130,6 +121,10 @@ static void h_draw_image(int img, int x, int y, int p3, int a)
     snprintf(b, sizeof b, "DI %d %d %d %d %d", img, x, y, p3, a);
     lput(b);
 }
+
+static int32_t laser_y, laser_x;
+static const int32_t *laser_y_p = &laser_y;
+static const int32_t *laser_x_p = &laser_x;
 
 static void h_draw_sub(int x, int y, int w, int p3, int img, int s4,
                        int s8, int sc, int s10)
@@ -196,14 +191,14 @@ static void reset_hooks(void)
     d->set_scale = h_set_scale;
     d->set_flip_type = h_set_flip;
     d->draw_image_ex = h_draw_ex;
-    d->draw_laser_effect = h_le;
-    d->draw_boss_skill_laser = h_bsl;
     d->draw_image = h_draw_image;
     d->draw_sub_image = h_draw_sub;
     d->decide_rate = h_decide;
     d->set_color = h_set_color;
     d->draw_line = h_draw_line;
     d->draw_sub_image_ex = h_draw_sub_ex;
+    d->laser_y_slot = &laser_y_p;
+    d->laser_x_slot = &laser_x_p;
 }
 
 static uint32_t *tail_u32(uint32_t *buf, int *n, char **save)
@@ -293,6 +288,26 @@ int main(void)
 
             reset_hooks();
             effectobj_draw_laser(d, img, x1, y1, x2, y2, cl, cs);
+        } else if (!strcmp(c, "lvals")) {
+            laser_y = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+            laser_x = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+        } else if (!strcmp(c, "le")) {
+            int img = (int)strtol(strtok(NULL, " "), NULL, 0);
+            int fr = (int)strtol(strtok(NULL, " "), NULL, 0);
+
+            reset_hooks();
+            effectobj_draw_laser_effect(d, img, fr);
+        } else if (!strcmp(c, "objf")) {
+            int32_t f1c = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+            int32_t f20 = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+
+            memcpy(obj0 + 0x1c, &f1c, 4);
+            memcpy(obj0 + 0x20, &f20, 4);
+        } else if (!strcmp(c, "bsl")) {
+            int img = (int)strtol(strtok(NULL, " "), NULL, 0);
+
+            reset_hooks();
+            effectobj_draw_boss_skill_laser(d, obj0, img);
         } else if (!strcmp(c, "log")) {
             int k;
 

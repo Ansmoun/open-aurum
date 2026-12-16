@@ -6605,3 +6605,69 @@ eje x y (r2,sp+0x48) en el eje y, y el cierre DrawLine 0x69368 recibe
 
 drawLaserEffect 0x673dc y drawBossSkillLaser 0x67568 siguen como
 hooks del dispatcher (componen drawLaser; siguiente unidad).
+
+## 36.87 B-M5.8 [M5] (2026-12-16, BRAVO, rev. 142) — PORT 1:1 de drawLaserEffect 0x673dc y drawBossSkillLaser 0x67568 (los dos últimos hooks del dispatcher de effect objects); CORRECCIONES a §1.8/§1.9 de contract_combate.md
+
+Dumps: /tmp/bf2/lasereffect.asm (0x673dc-0x67554, 182 ln) y
+/tmp/bf2/bossskilllaser.asm (0x67568-0x67616, 93 ln). Pool de
+drawLaserEffect: ancla 0x79eb4 (lit 0x12acc @0x67558 + pc 0x673e8);
+slots Y/X *(0x79200) (lit 0xfffff34c = −0xcb4 @0x6755c) y *(0x791f8)
+(lit 0xfffff344 = −0xcbc @0x67564), leídos con DOBLE deref
+(V = *( *(0x79200) ), W = *( *(0x791f8) )). Literales verificados byte
+a byte con elfread.
+
+### drawLaserEffect (CORRECCIÓN §1.8)
+
+- Firma real (img, frame): el dispatcher (0x67880-84) llama con
+  r0=img y r1=[sp+0x10] = frame crudo obj[0x24] (no el mod total).
+- Switch: cmp #3 + bhi SIN SIGNO 0x674e6 (default); 0..3 por
+  case_uqi 0x6e990 con tabla s8 @0x673fc = 02 15 40 40 → caso 0 →
+  0x67400, caso 1 → 0x67426, casos 2 Y 3 → 0x6747c (handler
+  COMPARTIDO; el doc anterior daba el caso 3 en 0x674e6, que es el
+  default). Frame negativo (u32 > 3) cae al default.
+- Rayos (drawLaser 0x67260; color_line = r5 = lit 0xffffff @0x67560
+  SIEMPRE; color_seg = r7 = 0xff<<16 = 0xff0000 en casos 0-3,
+  0xffffff en default):
+  - caso 0 (2): (0,0x3c,0x32,0) y (0,0x1e,0x69,V).
+  - caso 1 (4): + (0,0x10e,W,0xdc) y (0x5a,V,0xa0,0).
+  - casos 2/3 (5): + (0,0x6e,W,0x122) (vía 0x67548: r1=0/r2=0x6e).
+  - default >3 (5, BLANCO): mismos 5 con sp[8]=0xffffff.
+  El §1.8 anterior decía caso 1 = 3 rayos y caso 2 = 4: errata de
+  conteo (cada "b 0x6754e" final ES una llamada drawLaser más).
+
+### drawBossSkillLaser (CORRECCIÓN §1.9)
+
+- Firma (obj r0, img r1): el dispatcher @0x6788a-8c NO inicializa r1
+  en el bloque del caso — pasa el r1 VIVO del check img==0
+  (ldr r1,[r3,r6] @0x6784a), i.e. el handle del pool. Trazado
+  completo del dispatcher entre 0x67840 y 0x6788a para confirmarlo.
+- A = **(0x79468) (lit 0x11ef2 @0x67618 + pc 0x67576), B = **(0x7946c)
+  (lit 0x11ede @0x6761c + pc 0x6758e) — las cámaras; el struct ya
+  guarda el puntero del slot, *camera_x/y = A/B.
+- Colores: color_line = lit 0xffffff @0x67620, color_seg = lit
+  0xffff @0x67624 (ambas llamadas).
+- Si obj[+0x1c] > obj[+0xc]: (obj0c−A, obj10−B, obj1c−A−0xa,
+  obj20−B−0x7d) y (…, obj1c−A+0xa, …) — los ±0xa sobre el par x y el
+  −0x7d COMÚN en y (el §1.9 decía "±0xa/±0x7d": errata). Si no,
+  simétrico: (obj1c−A−0xa, obj20−B−0x7d, obj0c−A, obj10−B) y (…+0xa…).
+
+### Port y golden
+
+- `port/src/effectobj.{h,c}`: effectobj_draw_laser_effect(d, img,
+  frame) y effectobj_draw_boss_skill_laser(d, obj, img); el
+  dispatcher las llama directo (casos 0xb9/0xba ya sin hook —
+  los 6 draws especiales del dispatcher 0x6776c están TODOS
+  portados 1:1). Hooks nuevos: laser_y_slot (*(0x79200)) y
+  laser_x_slot (*(0x791f8)), doble deref. drawBossSkillLaser reusa
+  camera_x/camera_y (ya existentes).
+- `tests/effectobj_golden.c`: quitados los hooks SP L/S; comandos
+  le/bsl/lvals/objf.
+- `tests/effectobj_test.py`: mirror con draw_laser_effect/
+  draw_boss_skill_laser; casos le_frames01, le_frames23_def (2 y 3
+  comparten handler; default blanco; frame −1 cae al default), bsl
+  (vertical/horizontal) y bsl_dispatch (0xba completo por el
+  dispatcher con img del pool). 24/24 OK. Verificación manual: bsl
+  (cam 5,7; objf 110 200) → DL −5 −7 95 68 / −5 −7 115 68; le frame 0
+  → DL 0 60 50 0 + DL 0 30 105 40 con 165 segmentos DX2. Suite
+  153/153, make all 0 warnings (wiring = COORD). U-F0.116 NO
+  implementado.

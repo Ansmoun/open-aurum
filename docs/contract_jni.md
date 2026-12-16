@@ -1834,3 +1834,19 @@ Enigmas abiertos (para la próxima sesión):
 - **CERO Java_* indefinidas**: las 14 entradas (§53) son todas definidas (shndx=7, .text). Los "3 duplicados" de u494 eran artefacto del desalineo.
 - **CERO imports del "motor"**: GL_*/GRP_*/JNI_GetResourceData/decodeDataWithKey/encodeDataWithKey/getLocalizedString/setLocaleType están **DEFINIDAS en este .so** — la lógica de render, recursos, cifrado y localización SÍ está aquí. La tesis del "motor externo" de §55 queda RETRACTADA.
 - Imports reales (82): **39 gl*** (OpenGL ES 1.x + OES), **3 AndroidBitmap** (getInfo/lockPixels/unlockPixels), **9 red** (socket, connect, close, select, getsockopt, fcntl, send, recv, inet_addr), `__android_log_print`, y libc/unwind (malloc, free, memcpy, memset, strcpy, strcmp, strcat, strlen, strncpy, strtok, sprintf, printf, atoi, abort, exit, time, localtime, gettimeofday, lrand48, srand48, raise, __cxa_*, __stack_chk_*, __gnu_unwind*, __aeabi_* etc.).
+
+## 56. GOT de los imports de red (u499)
+
+Entradas .rel.plt (R_ARM_JUMP_SLOT) de los 9 imports de red, para futuros xrefs de llamadores:
+
+| import | GOT |
+|---|---|
+| fcntl | 0x79FC4 |
+| connect | 0x79FC8 |
+| select | 0x79FD0 |
+| getsockopt | 0x79FD4 |
+| close | 0x79FD8 |
+| socket | 0x79FDC |
+| send | 0x79FE4 |
+| recv | 0x79FE8 |
+| inet_addr | 0x79FE0 |

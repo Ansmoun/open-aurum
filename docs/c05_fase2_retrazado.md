@@ -1952,3 +1952,38 @@ Estado del port: drawMainMenuOption ya documentado en optionsmenu.c
 (cita 0x2d8bc); drawNewGame SIN port (fallo #10, slot de guardado no
 llegó a portearse; rayapp.c cae a título). El trazado queda como
 insumo para R2. Tiempo real: ~11 min. Cola plain "1:1": 31 -> 29.
+
+## §59 u336 — bloque boot: paintGame 0x230e5 + paintGame2 0x22ec5 + ndkOpenGLInit/Draw
+
+Re-trazado insn a insn (capstone + dynsym + PLT). Sin cambios de codigo
+(el ciclo de pintado vive en rayapp.c, territorio COORD; el port ya
+reproduce este orden — verificacion de fidelidad del ciclo).
+
+- **paintGame @0x230e5** (32 B): bl paintGame2 0x22ec4 @0x230e6; flag
+  *(u8*)*(GOT 0x79450 = 0x10fedc): si != 0 → lo pone a 0 @0x230f6-8 y
+  bl spawnMyUnit 0x5b898 @0x230fa (respawn del heroe una vez por carga).
+- **paintGame2 @0x22ec5** (196 B, 0x22ec4..0x22f88): keyPressed2 bl
+  0x22b20 @0x22ec8; switch (s = *(u32*)*(GOT 0x793d0 = 0x106758)) - 1,
+  jt de bytes @0x22ede = `26 02 05 08` (helper __gnu_thumb1_case_uqi
+  0x6e990, bl @0x22eda): case 0 → openPaint bl 0x40ccc @0x22f2a;
+  case 1 → gamePlayingPaint bl 0x55f80 @0x22ee2; case 2 → drawLoadStatus
+  bl 0x22a00 @0x22ee8; case 3 (default >3 → 0x22f2e sin pintar juego) →
+  ladder sobre sub = (s8)*(u8*)*(GOT 0x793d4 = 0x10ea41) @0x22eee-1e:
+  {0..2, 0x15, 0x1d, 0x21, 0x22} → gameMenuPaint bl 0x420b8 @0x22f24;
+  resto (incl. sub < 0) → gamePlayingPaint bl 0x55f80 @0x22f20. TAIL
+  comun @0x22f2e: bl drawFrontScreenEffect 0x67a04 (confirma §36.76);
+  fade = *(GOT 0x7943c = 0x106701): si != 0 → fade-1 (u8) @0x22f3c-40;
+  si quedó 0 → *(GOT 0x7940c = 0x106700) = 0 @0x22f48-4c;
+  *(GOT 0x79440 = 0x110004 shotReleased) = 1 @0x22f4e-4; *(GOT 0x79254
+  = 0x1066f8) = 0 @0x22f56-5c; bl drawTouchEffect 0x22e6c @0x22f5e;
+  bl initTouchEvent 0x22e50 @0x22f62; bl play2 0x58b64 @0x22f66.
+- **ndkOpenGLInit @0x1b2f1** (72 B): GL_Init(*(GOT 0x791f4 = 0x1ec1a0),
+  *(0x791f8 = 0x1ec190) w, *(0x79200 = 0x1ec18c) h, *(0x791fc =
+  0x1ec19c)) bl 0x6c7b0 @0x1b312; GL_SetClip(0, 0, w, h) bl 0x6cce8
+  @0x1b31e; bl GameMainInit 0x23098 @0x1b322.
+- **ndkOpenGLDraw @0x1b399** (34 B): glClear(0x82<<7 = 0x4100 =
+  COLOR|DEPTH) blx 0x1acd4 @0x1b39e; glClearColor(0, 0, 0, 0xfe<<22 =
+  0x3f800000 = 1.0f) blx 0x1ace0 @0x1b3ac; bl updateGame 0x230d8
+  @0x1b3b0; bl paintGame 0x230e4 @0x1b3b4.
+
+Tiempo real: ~12 min. Cola plain "1:1": 29 -> 25.

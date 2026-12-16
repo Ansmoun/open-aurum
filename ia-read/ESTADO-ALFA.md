@@ -5081,3 +5081,23 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   falsos positivos — corregido con pairing exacto por registro.
   contract_audio.md §2 (PENDIENTES resueltos) + §4 nuevo. Sin port
   (trazado; unit futura si A6 la pide).
+- u425: NIT de COORD (cross B5 u298/u423) aceptado — contract_save.md
+  753/763 citaban slot 0x7923a; correcto 0x7923c -> 0x1066ae. Precision
+  devuelta por buzón: el setter del par save/load es 0x1d32c (MISMO
+  slot, addend re-verificado); 0x1d350 -> 0x79240 -> 0x1066ac es otro
+  setter (callers 0x1d4d6/0x1dc84/0x2147e).
+- u426 (contador real ~85): A4 — contract_jni.md §5 nuevo: lado Java
+  trazado con lector dex PROPIO (tools/dexread.py, sin jadx en sandbox:
+  header/ids/class_data/code offsets + desensamblado Dalvik). Oráculo
+  tools/jni_u426_audit.py TODO CONFORME (39 checks). Clase puente
+  Natives: 75 métodos (31 nativos ndk*/nativeStart acc 0x101 + 13 direct
+  Java llamados desde el nativo, tabla 1:1 con la JNI de dynsym). BLOQUE
+  VIBRACIÓN CERRADO EN AMBOS EXTREMOS: m_cVib (static Vibrator, field
+  869) asignado 1 vez en <init> (sput-object 0x69, insn 114);
+  startVibrator(I)V bytecode exacto = m_cVib.vibrate((long)dur);
+  stopVibrator()V = m_cVib.cancel(); CERO invokes Java en todo el dex y
+  CERO callers nativos de JNI_StopVibrator → la vibración está MUERTA en
+  este build (HIPÓTESIS de u424 REFUTADA/cerrada; contract_audio §4.1
+  actualizado). Además: cero movw/movt absolutos a los globals de vib
+  en .text (barrido adicional, blinda "sin escritor nativo"). Siguiente
+  bloque natural anotado: ndkTouch* -> mapping touch->pantalla (§2.2).

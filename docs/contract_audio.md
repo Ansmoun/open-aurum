@@ -241,9 +241,10 @@ build nativo el flag nunca se arma, el counter nunca se fija y el nivel
 nunca se escribe (todo .bss a 0) — runVib sale siempre por el primer
 ldrb==0. El único bl JNI es 0x60cec -> JNI_StartVibrator; JNI_StopVibrator
 0x1c9d9 (dynsym, 104 B; startVibrator/stopVibrator en .rodata 0x742c0)
-tiene 0 callers BL. HIPÓTESIS (no verificable desde el .so): el lado Java
-escribe estos globals vía JNI (campos estáticos nativos) o el ciclo de
-vibración está muerto en este build.
+tiene 0 callers BL. HIPÓTESIS CERRADA en u426 (contract_jni.md §5): el
+lado Java TAMPOCO escribe estos globals ni llama a startVibrator —
+la vibración está MUERTA en este build, verificada en ambos extremos
+del puente (nativo sin escritor + dex sin invokes).
 
 ### 4.2 Subsistema FEEDBACK — struct @0x1066d0 (slot GOT 0x7932c, tipo 23)
 

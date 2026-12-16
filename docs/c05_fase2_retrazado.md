@@ -4216,3 +4216,29 @@ además de loadData (restore) e initGamePlaying (reset).
 - Verificación doble: halfwords de progreso y destino del bl de
   deleteGroupUnit+0x58 confirmados por capstone en §92.4; literales
   0x5155/0x5156/0x4728 leídos de los pools @0x235c4/c8/cc.
+
+### §92.6 — Añádase (u382, 2026-12-16): deleteUnit 0x4911d (200 B, dynsym 1188) trazado insn a insn — la baja POR ID
+
+- **deleteUnit 0x4911d**, firma `(g, id)` (r0=g byte, r1=id→ip). Baja por
+  id del registro de campo, sobre los MISMOS slots de §92 (resolves
+  pc-relative verificados): counts via GOT 0x794c4 (lit 0x3039c
+  @0x491d8 + pc @0x49124), ptrs via GOT 0x79318 (lit 0x301d4 @0x491dc +
+  pc @0x49140), mapa via GOT 0x79420 (lit 0x3029a @0x491e0 + pc
+  @0x49182 → 0x116508, §92.4).
+- Flujo: `n = (s8)counts[g]`; loop j en 0..n-1 sobre `rec = ptrs[g*40+j]`
+  (stride fila 0xA0): si `(s8)rec[0] == id` (match por PRIMERA ocurrencia,
+  salta a epílogo tras remover):
+  1. `x = (s16)rec[+0x92]` → `cPtO` (bl 0x60d10 @0x49158; cPtO 0x60d11,
+     14 B, dynsym 623); `y = (s16)rec[+0x94]` → `cPtO` (bl @0x49174);
+  2. `removeUnitPosition(mapa, cPtO(x), cPtO(y), (s8)rec[0])`
+     (bl 0x23598 @0x4918a) — limpia la celda de ocupación (§92.5);
+  3. `returnUnitToPool(rec)` (bl 0x46d64 @0x49190; 0x46d65, 92 B,
+     dynsym 392) — SIN freeFlag: deleteUnit siempre libera al pool;
+  4. compacta la fila shift-left (`row[k]=row[k+1]` para k=j..n-2) y
+     `counts[g]--` (strb @0x491c2).
+- Contraste con la baja de §92.3: deleteGroupUnit 0x49089 busca por
+  `(s16)rec[+2]` (id de slot) y delega en removeUnitFromGroup
+  (freeFlag=1); deleteUnit 0x4911d busca por `(s8)rec[0]` (tipo) y
+  libera inline. Dos claves de baja distintas sobre el mismo registro.
+- Verificación doble capstone: 4/4 bl (0x60d10 ×2, 0x23598, 0x46d64) y
+  3/3 resolves pc-relative (0x794c4/0x79318/0x79420).

@@ -4873,3 +4873,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   insn — firma (slot,x,y,tipo), dims w/h @+0x5155/56, rejilla 51x51
   stride 0x33 @+0x4728, limpia byte +4 (rejilla ocupación) a 0xFF si
   tipo coincide; 13 callers censados. c05 §92.5.
+- u382 (contador real 135): deleteUnit 0x4911d trazado — baja POR ID
+  (s8)rec[0] sobre slots de §92, cPtO+removeUnitPosition+returnUnitToPool
+  inline + compactación; contraste con deleteGroupUnit (clave rec[+2]).
+  c05 §92.6.

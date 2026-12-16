@@ -4792,3 +4792,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   ptrs[0]=getUnitFromPool 0x46dc1). spawnMyUnit 0x5b899 (508 B) hace
   alta en masa vía addNewUnit con despawn previo de índices 1..n-1.
   Detalle en c05 §92.
+- A-V21 (contador real 118): cross u-BM5.17/u-BM5.18 de BRAVO CONFORME
+  — helpers 0x68c90/c94/cc0/d68 dentro del cuerpo dynsym de
+  updateAllParticleObject (0x67d15+4192=0x68d74) sin prólogos; fila
+  0x6776c con prólogo real + port/golden presentes; cierre censo §4.1
+  verificado contra árbol. A-V16 (citas jni) no re-verificable: insumo
+  docs/jni-dex no commiteado. Detalle en §36.110.

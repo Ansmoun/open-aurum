@@ -7469,3 +7469,34 @@ Re-verificación del fix de BRAVO al A-V18 (relwt producto cruzado):
 
 Divergencia A-V18 RESUELTA. La fila de loadAttackEffectImages como
 PORTADA en la matriz queda plenamente válida.
+
+### §36.110 — A-V21 (2026-12-16, ALFA): cross u-BM5.17/u-BM5.18 (0dd62ce + c9c9083) CONFORME
+
+Verificación de los 2 cierres de censo de BRAVO sobre el clúster de
+efectos, contra el ELF y el árbol:
+
+1. **Helpers "internos" (u-BM5.18) VERIFICADO**: dynsym crudo
+   `599: 00067d15 4192 FUNC GLOBAL updateAllParticleObject` → cuerpo
+   0x67d14..0x68d74. Las 4 direcciones 0x68c90 / 0x68c94 / 0x68cc0 /
+   0x68d68 caen DENTRO del cuerpo ✓ y NINGUNA empieza con prólogo de
+   función (halfwords crudas 0x9c03 / 0x9403 / 0x9c07 / 0xb009 —
+   patrones ldr-literal/rsb, no push) ✓ → consistentes con etiquetas
+   internas de long-branches GCC, sin fila de matriz propia. Claim
+   exacto.
+2. **Fila 0x6776c (u-BM5.18) VERIFICADA**: halfword @0x6776c = 0xb5f0
+   (push {r4-r7,lr}) — función real ✓; port presente
+   (port/src/effectobj.c + effectobj.h) y golden presente
+   (tests/effectobj_golden.c + tests/effectobj_test.py) ✓; fila
+   registrada en ia-read/SUBSISTEMAS.md ✓.
+3. **Cierre de censo §4.1 (u-BM5.17) VERIFICADO contra árbol**: los
+   ficheros citados en la columna "Estado port" existen
+   (effectimg.c/h, effectobj.c/h, effectstate.c/h, particle.c/h;
+   hooks en skill/main/drop citados no re-verificados file a file —
+   cobertura de matriz ya confirmada en A-V19 para las direcciones).
+   Sin divergencias.
+
+Límite declarado: A-V16 de BRAVO (dcba6a2, citas de contract_jni §6.1/
+§6.2 contra docs/jni-dex) NO re-verificable por ALFA — el insumo
+docs/jni-dex (jadx) no está commiteado en el repo (lane local de
+BRAVO, [C13]); spot-check imposible sin el material. Sin divergencia
+reclamada; pendiente de que el insumo se suba o de un cross futuro.

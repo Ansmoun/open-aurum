@@ -1855,3 +1855,9 @@ Entradas .rel.plt (R_ARM_JUMP_SLOT) de los 9 imports de red, para futuros xrefs 
 
 - Existe .plt con .rel.plt de 80 R_ARM_JUMP_SLOT.
 - **CERO** pares `ldr rX,[pc]+add rX,pc` en .text 0x1000-0x77A9C resuelven a las GOT de los 9 imports de red (0x79FC4-0x79FE8): los llamadores no acceden al GOT por pc-rel Thumb — pasan por los stubs PLT (codificación ARM, desensamblaje pendiente para la próxima sesión).
+
+## 58. Sanidad ELF base (u504)
+
+- Magic \x7fELF, clase ELF32, little-endian, versión 1.
+- e_type = ET_DYN (3), e_machine = ARM (40), e_flags = 0x05000000 (EABI v5).
+- 7 program headers (e_phentsize 32), 2 PT_LOAD.

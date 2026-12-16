@@ -6093,3 +6093,4 @@ Contador: 7612 s.
 - u501: bateria total 53/53 oraculos TODO CONFORME (u500 incluido).
 - Índice §49-§57 (u502): §49 getFileSize 6ª validación (u485) · §50 estado final modelo (u487) · §51 stopVibrator CERRADO (u488) · §52 relocations/env REDUCIDO (u489) · §53 superficie JNI 14 entradas (u491) · §54 nativeStart≠JNI_OnLoad (u492) · §55 imports [RETROCEDIDO→§55-bis] (u494) · §55-bis corrección parse Elf32_Sym (u497) · §56 GOT red (u499) · §57 llamadas vía PLT (u500).
 - u503: bateria total 53/53 TODO CONFORME (verificación pre-reporte). FIN DE JORNADA — push completo en origin/agent/alfa.
+- u504: sanidad ELF base — ELF32/ARM/ET_DYN/EABI v5, 7 phdrs, 2 PT_LOAD. 11 checks TODO CONFORME (contract_jni §58).

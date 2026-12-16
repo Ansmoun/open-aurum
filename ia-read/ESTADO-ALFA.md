@@ -4121,3 +4121,15 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   FALLO unitstat_test en suite10 = carrera con make paralelo (verificado
   individual: 8642 checks ok). make all 0 warnings (event.c). Tiempo
   real: ~7 min.
+
+- u311 (min ~142-150 de jornada): re-trazado drawGameUIBaseWidthBox
+  @0x61208..0x6131c (0x114 B, capstone): cfg-driven 9-slice horizontal
+  ([0]=srcx [4]=srcy [8]=cap [0x10]=edge [0x14]=slice_h [0x18]=tile
+  [0x24]=alpha cfg[0x20]=align); idiv 0x6e9b8 / idivmod 0x6ea94; medios
+  src fijo srcx+edge; restos 1px. Port grp_ui_width_box CONFIRMADO 1:1
+  en geometría (skin duro caso 0xf, divergencias align/alpha ya
+  documentadas en grp.c). Golden nuevo tests/wbox_golden.c + wbox_test.py
+  (espejo Python independiente: 3200 px / checksum 6163488 / 5 muestras).
+  Fila 0x61208 -> 1:1+golden | wbox_test.py. Suite10: SUITE-DONE, único
+  FALLO unitstat_test = carrera con make (OK individual 8642 checks).
+  Suite11 lanzada limpia. Tiempo real: ~8 min.

@@ -1048,3 +1048,31 @@ eventGateCheck @0x24658..0x2471c (0xc4 B = dynsym, capstone insn a insn):
   (puerta 200 con match en cond[0].b, sin escritura cuando el match
   cae en instr[limit-1].b, bloqueo 0x7f, trig[0]!=2 no-op).
 - Fila 0x24658 -> 1:1+golden | gate_test.py.
+
+## §35 Bloque 25 — re-trazado drawGameUIBaseWidthBox 0x61208 (u311):
+## confirmación 1:1 del port + golden de geometría
+
+drawGameUIBaseWidthBox(x, y, w, img, cfg) @0x61208..0x6131c (0x114 B =
+dynsym 276, capstone insn a insn): 9-slice horizontal dirigido por cfg
+(r4 = arg5): [0]=srcx base, [4]=srcy, [8]=cap_off, [0x10]=edge,
+[0x14]=slice_h, [0x18]=tile, [0x24]=alpha (GRP_SetAlpha @0x69230 antes de
+cada grupo), cfg[0x20]=align. Geometría verificada:
+- Borde izq: GRP_DrawSubImage(x, y, edge, slice_h, img, srcx, srcy, 0,
+  cfg[0x20]) @0x61240.
+- Borde der: (x + w - edge, y, edge, slice_h, img, srcx + cap_off -
+  edge, srcy, 0, cfg[0x20]) @0x61274.
+- Medios: n = (w - 2*edge) / tile (__aeabi_idiv 0x6e9b8 @0x61284); tiles
+  (x + edge + i*tile, y, tile, slice_h, img, srcx + edge, srcy, 0,
+  cfg[0x20]) @0x612be — src fijo (patrón repetido).
+- Restos: rem = (w - 2*edge) % tile (__aeabi_idivmod 0x6ea94 @0x612cc);
+  (x + edge + n*tile + i, y, 1, slice_h, img, srcx + edge, srcy, 0,
+  cfg[0x20]) @0x6130e.
+- El port grp_ui_width_box (skin duro caso 0xf: edge 0x1b, slice 0x20,
+  tile 7, src (0,0), cap 0x3c, alpha 0xff) REPRODUCE la geometría exacta
+  (confirmado insn a insn). Divergencias documentadas (comentarios
+  grp.c): el cfg del original es el global .bss 0x11c8b4 y align viene
+  de cfg[0x20]; el port pasa align 0 y alpha fijo por caso.
+- Golden NUEVO (no existía directo): tests/wbox_golden.c +
+  tests/wbox_test.py — espejo independiente en Python de la geometría:
+  3200 px, checksum 6163488, muestras izq/der/medio/resto/fuera
+  (2 checks VERDE). Fila 0x61208 -> 1:1+golden | wbox_test.py.

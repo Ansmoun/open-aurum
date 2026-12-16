@@ -155,7 +155,7 @@ alimentan el estado de entrada ya trazado en SUBSISTEMAS.md. Los wrappers
 `JNI_Create*`/texto (§5.1, filas marcadas "no aplica §3") NO se portean: el
 port los sustituye globalmente con raylib (raster.c/grp.c).
 
-## §6 Ruta de callbacks Java → nativa: quién y cuándo (lane BRAVO, plan §2 paso 2, reloj ~75 min)
+## §6 Ruta de callbacks Java → nativa: quién y cuándo (lane BRAVO, plan §2 paso 2, reloj ~59 min)
 
 Evidencia: dex decompilado `docs/jni-dex/com/oddyarts/**` (citas
 archivo:línea). Completa la mitad que faltaba del paso 2 del plan (§2):

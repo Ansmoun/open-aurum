@@ -1140,7 +1140,7 @@ lecturas PT_LOAD):
 - Sin cambios de código; solo este apunte en ESTADO-BRAVO. Próxima: más
   retrazado [C05] en mis carriles (cola de la orden §3.4).
 
-## u-BJ1 — contract_jni §6: callbacks Java→nativa, plan §2 paso 2 CERRADO (reloj ~75 min)
+## u-BJ1 — contract_jni §6: callbacks Java→nativa, plan §2 paso 2 CERRADO (reloj ~59 min)
 - §6.1 render: x=GLSurfaceView (setEGLContextClientVersion(1), setRenderer(w));
   w=Renderer: onSurfaceCreated→ndkOpenGLInit(sourceDir APK, flag OES_fbo),
   onSurfaceChanged→ndkSurfaceChanged, onDrawFrame→ndkOpenGLDraw con PACING

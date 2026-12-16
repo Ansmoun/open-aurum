@@ -954,7 +954,10 @@ drawEffectObject 0x6776c no está en dynsym; nombre por contexto).
 
 Funciones auxiliares referenciadas (dynsym): createImage 0x60280,
 GL_DestroyTexture 0x6cc84 (`if(img){blx 0x1ae60(1,img); blx 0x1acec(img)}` —
-teardown en dos pasos; HIPÓTESIS: release de ref + free).
+teardown en dos pasos; **RESUELTO u-BM5.24**: los PLT son
+glDeleteTextures (entry 38 → 0x1ae60) y free (entry 7 → 0x1acec) —
+`glDeleteTextures(1, &img)` + `free(img)`: borra el objeto GL y libera
+el wrapper, sin "release de ref" intermedio).
 
 ### 14.3 Slots verificados (literal+pc, ancla 0x79eb4 donde aplica)
 

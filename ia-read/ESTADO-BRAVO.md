@@ -1333,3 +1333,8 @@ lecturas PT_LOAD):
   loadAllParticleImages 1 caller 0x60314.
 - Línea §16 "hipótesis 0x793b4/0x79DD4" marcada resuelta (ya lo estaban
   en §16.3). Carril EFECTOS: 0 hipótesis abiertas, 0 pendientes.
+
+## u-BM5.24 (reloj ~140min) — teardown GL_DestroyTexture resuelto
+- PLT identificados por índice rel.plt: 0x1ae60 = glDeleteTextures
+  (entry 38), 0x1acec = free (entry 7). Teardown = glDeleteTextures(1,
+  &img) + free(img). Doc §14.2 actualizado; hipótesis retirada.

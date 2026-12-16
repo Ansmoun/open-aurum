@@ -4009,3 +4009,26 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x65a40 -> 1:1+golden | sortinv_test.py. make all 0 warnings.
   Pendiente dejado abierto: sortAllItemInven 0x65b78 (solo hook en
   ingamemenu.c). Tiempo real: ~35 min.
+
+- u304 (min ~118-123 de jornada): sortAllItemInven @0x65b78..0x65bd2
+  (0x5a B) retrazado insn a insn y PORTADO 1:1 como
+  `inven_sort_all_item_inven(with_stash)` en inventory.c/h. Cierra el
+  abierto de u303. Trazado: ancla GOT r4 = W(0x65bd4)+pc 0x65b80 =
+  0x14334+0x65b80 = 0x79eb4; gate arg0 != 0 (beq @0x65b7e-80) -> stash
+  primero; 4 llamadas sortItemInven (bl 0x65a40 @0x65b92/65ba6/65bba/
+  65bce) con r0 = *(GOT) base array (0x7977c/0x792e8/0x7961c/0x79314
+  -> 0x11ebc4/0x123b4a/0x122e08/0x120646), gather_n = (s8)count
+  ACTUAL via ldrsb @0x65b8e/65ba2/65bb6/65bca (slots 0x7988c/0x792e4/
+  0x794ac/0x794b0 -> 0x11ebc3/0x123b49/0x122e07/0x120645), maxn
+  0x40/0x70/0x20/0x60, kinds 3/0/1/2. CORRECION de metadata propia:
+  u303 habia documentado "gather_n = 0 en todos los sitios" — FALSO,
+  es el (s8)count actual; corregido en contract §22, c05_fase2 §27,
+  comentarios de los goldens sortinv. Consecuencia: el gather SI
+  corre para main/stuff/card con apilables reales. Golden espejo
+  tests/sortall_golden.c + tests/sortall_test.py: 4 escenarios x 8
+  checks = 32 VERDE (ids no apilables 0,1,5..9,0x312 con
+  ITEM_DATA[id*9+5]=1 verificado -> gather no-op demostrable no
+  modelado; 0x2c2 apilable en stash discrimina el gate kind 3 por
+  composicion; with_stash=0; cur 0x80 -> (s8) doble; curs
+  inmutables). Docs: contract_inventory §23, c05_fase2 §28, fila
+  0x65b78 -> 1:1+golden | sortall_test.py. Tiempo real: ~15 min.

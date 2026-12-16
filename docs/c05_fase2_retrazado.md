@@ -860,9 +860,33 @@ inventory.c/inventory.h (sin env, sin hooks nuevos; gather real u137
 llamada directo). Golden espejo: `tests/sortinv_test.py`, 22 checks
 VERDE (4 kinds con global propia, kind 7, count 0x80 -> -128,
 negativos, duplicados, vacios, re-lectura de count tras gather_n,
-single). Contract: contract_inventory.md §22.
+single). Contract: contract_inventory.md §22. NOTA u304: el gather_n
+del caller real es el (s8)count actual, no 0 — ver §28.
 
 Deja abierto: sortAllItemInven 0x65b78 (15 lineas, 4 llamadas a
 sortItemInven con (global+1, 0, cap, kind)) sigue solo como hook
 m->sort_all_item_inven en ingamemenu.c; su fila ASM-VERIFICACION
 cita goldens del pipeline viejo (avisado a BRAVO).
+
+## §28 Bloque 23 — sortAllItemInven 0x65b78 retrazado y PORTADO 1:1 + golden (u304)
+
+Cierra el abierto de §27. Ancla GOT r4 = W(0x65bd4)+pc 0x65b80 =
+0x14334+0x65b80 = 0x79eb4. Gate arg0 != 0 (beq @0x65b7e-80) -> stash
+primero. 4 llamadas a sortItemInven con patron comun: r0 = *(GOT) =
+base del array (stash 0x7977c->0x11ebc4, main 0x792e8->0x123b4a,
+stuff 0x7961c->0x122e08, card 0x79314->0x120646), gather_n = (s8)
+count ACTUAL via ldrsb (0x7988c/0x792e4/0x794ac/0x794b0 ->
+0x11ebc3/0x123b49/0x122e07/0x120645), maxn 0x40/0x70/0x20/0x60, kinds
+3/0/1/2. CORRECION sobre u303: gather_n NO es 0 (u303 lo documento
+mal; corregido en §27 y contract §22). Consecuencia: el gather SI
+corre para main/stuff/card con apilables reales (merge via
+put_item); stash nunca (gate kind 3 del callee).
+
+Port: `inven_sort_all_item_inven(with_stash)` en inventory.c/h.
+Golden espejo: `tests/sortall_test.py`, 32 checks VERDE (4 escenarios
+x 4 arrays x records+cur; ids no apilables en main/stuff/card ->
+gather no-op demostrable no modelado; escenario 2 con 0x2c2 apilables
+en stash discrimina el gate por composicion; with_stash=0; cur
+0x80 -> (s8) doble). Contract: contract_inventory.md §23. Fila
+0x65b78 ASM-VERIFICACION -> 1:1+golden | sortall_test.py (la fila
+vieja citaba goldens del pipeline viejo).

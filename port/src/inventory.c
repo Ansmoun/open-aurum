@@ -1637,6 +1637,42 @@ void inven_sort_item_inven(unsigned char *arr, int gather_n, int maxn,
     free(indices);                              /* bl 0x6bfc4 @0x65b48 */
 }
 
+/* --- u304: sortAllItemInven @ELF 0x65b78..0x65bd2 ------------------- *
+ * (symtab 0x5a B). Prologo @0x65b78-7c: push {r4,lr}; ancla GOT r4 =
+ * W(0x65bd4) + pc 0x65b80 = 0x14334 + 0x65b80 = 0x79eb4 (misma ancla).
+ * Gate @0x65b7e-80: arg0 != 0 -> sort del stash ANTES de los otros 3.
+ * Las 4 llamadas a sortItemInven bl 0x65a40 (@0x65b92/65ba6/65bba/
+ * 65bce) comparten patron: r0 = *(GOT slot) = base del array, r1 =
+ * (s8)*(GOT slot de count) via ldrsb [r3, r1] con r1 = 0 (@0x65b8e/
+ * 65ba2/65bb6/65bca — OJO: el gather_n del sort es el BYTE COUNT
+ * ACTUAL con signo, NO 0; corrige la nota de u303), r2 = maxn, r3 =
+ * kind: stash (arr GOT 0x7977c -> 0x11ebc4, count GOT 0x7988c ->
+ * 0x11ebc3, maxn 0x40, kind 3, pool 0x65bd8 = 0xfffff8c8 y 0x65bdc =
+ * 0xfffff9d8); main (0x792e8 -> 0x123b4a, 0x792e4 -> 0x123b49, 0x70,
+ * 0, pools 0x65be0 = 0xfffff434 / 0x65be4 = 0xfffff430); stuff
+ * (0x7961c -> 0x122e08, 0x794ac -> 0x122e07, 0x20, 1, pools 0x65be8 =
+ * 0xfffff768 / 0x65bec = 0xfffff5f8); card (0x79314 -> 0x120646,
+ * 0x794b0 -> 0x120645, 0x60, 2, pools 0x65bf0 = 0xfffff460 / 0x65bf4
+ * = 0xfffff5fc). Cola @0x65bd2: pop {r4, pc}. Callers (XREFS pdc):
+ * 0x35684/0x35df6/0x37426/0x3772e/0x3c71a/0x3caf6 — en el port, hook
+ * m->sort_all_item_inven (ingamemenu.c). */
+void inven_sort_all_item_inven(int with_stash)
+{
+    if (with_stash != 0)                        /* beq @0x65b7e-80 */
+        inven_sort_item_inven(&inven_unk_11ebc4[0][0],
+                              (signed char)inven_unk_11ebc3_cur,
+                              0x40, 3);         /* bl 0x65a40 @0x65b92 */
+    inven_sort_item_inven(&inven_main[0][0],
+                          (signed char)inven_main_cur_size,
+                          0x70, 0);             /* @0x65ba6 */
+    inven_sort_item_inven(&inven_stuff[0][0],
+                          (signed char)inven_stuff_cur_size,
+                          0x20, 1);             /* @0x65bba */
+    inven_sort_item_inven(&inven_card[0][0],
+                          (signed char)inven_card_cur_size,
+                          0x60, 2);             /* @0x65bce */
+}
+
 /* --- u139: itemUseFirstIdx @ELF 0x65344..0x6537a ------------------- *
  * r0 = arr (base de records 0x6a), r1 = count, r2 = id buscado.
  *   Prologo @0x65344-4e: r4 = 0 (desplazamiento negativo acumulado),

@@ -345,6 +345,20 @@ void inven_gather_overlap_item(unsigned char *arr, int n);
 void inven_sort_item_inven(unsigned char *arr, int gather_n, int maxn,
                            int kind);
 
+/* u304: sortAllItemInven @ELF 0x65b78..0x65bd2 (symtab 0x5a B).
+ * with_stash != 0 -> sort del stash ANTES de los otros 3 (beq
+ * @0x65b7e-80). Orden: stash, main, stuff, card (bl 0x65a40 @0x65b92/
+ * 65ba6/65bba/65bce). Cada llamada: r0 = base del array via GOT
+ * (stash 0x7977c -> 0x11ebc4; main 0x792e8 -> 0x123b4a; stuff 0x7961c
+ * -> 0x122e08; card 0x79314 -> 0x120646), gather_n = (s8)byte count
+ * ACTUAL de la categoria via ldrsb (GOT 0x7988c/0x792e4/0x794ac/
+ * 0x794b0 -> 0x11ebc3/0x123b49/0x122e07/0x120645 — el gather_n es el
+ * count actual con signo, NO 0), maxn = 0x40/0x70/0x20/0x60, kind =
+ * 3/0/1/2. Ancla GOT r4 = W(0x65bd4) + pc 0x65b80 = 0x14334 + 0x65b80
+ * = 0x79eb4. Callers (XREFS): 0x35684/0x35df6/0x37426/0x3772e/0x3c71a/
+ * 0x3caf6; en el port, hook m->sort_all_item_inven (ingamemenu.c). */
+void inven_sort_all_item_inven(int with_stash);
+
 /* u139: itemUseFirstIdx @ELF 0x65344..0x6537a. r0 = arr (base de
  * records 0x6a), r1 = count, r2 = id buscado. Barrido DESCENDENTE de
  * arr[count-1] hacia arr[0] (r4 -= 0x6a desde 0x6a*r1 @0x65350-4):

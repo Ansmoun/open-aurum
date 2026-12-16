@@ -7,9 +7,10 @@
  * inven_unk_11ebc3_cur 0x11ebc3). Uso: sortinv_golden <escenario>.
  * Dump: linea "ids..." (id s16 cnt u16 x 8 slots del arr de la
  * categoria) y linea "cur=<byte>" (count global tras la llamada).
- * gather_n = 0 en los escenarios de orden (semantica del caller real
- * sortAllItemInven 0x65b78); el gate kind==3 (sin gather) se
- * discrimina en el escenario 3 con ids apilables 0x2c2. Los internos
+ * gather_n arbitrario no apilable (gather no-op demostrable) en los
+ * escenarios de orden; NOTA u304: el caller real sortAllItemInven
+ * 0x65b78 pasa (s8)count actual, no 0. El gate kind==3 (sin gather)
+ * se discrimina en el escenario 3 con ids apilables 0x2c2. Los internos
  * de gatherOverlapItem NO se re-modelan aqui (golden propio en u137).
  * Escenarios:
  *  0: k0 n=5 ids [5,-2,5,0,3]          -> [-2,0,3,5,5] cnts [2,4,5,1,3]

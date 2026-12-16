@@ -6,7 +6,9 @@ count SE RELEE de la global de la categoria (jt uqi @0x6e990 tabla
 {02,04,06,08} @0x65a7c -> 0x123b49/0x122e07/0x120645/0x11ebc3, kind>3
 -> 0 por bhi @0x65a74); indices paralelos u16 (no observables, se
 liberan). El count de la global nunca cambia (el sort no escribe
-globals; con gather_n=0 el gather sale por n<=0 @0x65968)."""
+globals). NOTA u304: el caller real pasa gather_n = (s8)count actual;
+aqui gather_n es arbitrario con ids no apilables (gather no-op
+demostrable por ITEM_DATA[id*9+5]=1)."""
 import os
 import subprocess
 

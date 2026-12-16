@@ -1077,13 +1077,16 @@ unidad lo porta de verdad.
   inven_gather_overlap_item) y se llama directo; sin hooks nuevos.
 - Caller real: sortAllItemInven 0x65b78 (pseudocode_pdc.txt:73630):
   (0x11ebc4, 0, 0x40, 3) si flag != 0; (0x123b4a, 0, 0x70, 0),
-  (0x122e08, 0, 0x20, 1), (0x120646, 0, 0x60, 2) siempre. gather_n = 0
-  en todos los sitios -> el gather del sort es no-op en la practica
-  actual (queda como comportamiento 1:1 portado).
+  (0x122e08, (s8)cur_stuff, 0x20, 1), (0x120646, (s8)cur_card,
+  0x60, 2) siempre. CORRECION u304: gather_n NO es 0 — sortAllItemInven
+  pasa (s8)byte count ACTUAL de cada global via ldrsb @0x65b8e/65ba2/
+  65bb6/65bca (u303 lo documento mal como 0).
 
 Golden: `tests/sortinv_golden.c` + `tests/sortinv_test.py` —
 11 escenarios x 2 checks (records 0x6a + count byte) = 22 VERDE, espejo
-Python independiente del asm. Cubre: los 4 kinds con su global propia
+Python independiente del asm. Los escenarios del sort usan gather_n
+arbitrario no apilable (no-op demostrable), no la semantica del caller
+real (ver u304). Cubre: los 4 kinds con su global propia
 (incl. kind 3 = stash 0x11ebc4/0x11ebc3 CON gather_n=3 y ids apilables
 0x2c2 -> SIN gather, discrimina el gate beq @0x65a64); kind 7 -> count
 0 sin tocar; count 0x80 -> (s8) -128 sin tocar; ids negativos (0xfffe,
@@ -1104,4 +1107,50 @@ Verificacion:
 
 - `python3 tests/sortinv_test.py` -> OK 22 checks.
 - Suite completa: 156 tests (ver /tmp/suite5.log al cierre de u303).
+- `make all` rc=0, 0 warnings.
+
+## 23. u304: sortAllItemInven 0x65b78 PORTADO 1:1 + golden (2026-12-16, ALFA)
+
+Cierra el abierto de u303. `sortAllItemInven` ELF 0x65b78..0x65bd2
+(symtab 0x5a B) -> `inven_sort_all_item_inven(int with_stash)` en
+inventory.c/inventory.h. Trazado insn a insn:
+- Prologo @0x65b78-7c: push {r4,lr}; ancla GOT r4 = W(0x65bd4) + pc
+  0x65b80 = 0x14334 + 0x65b80 = 0x79eb4 (misma ancla u25/u302/u303).
+- Gate @0x65b7e-80: arg0 != 0 -> sort del stash ANTES de los otros 3.
+- 4 llamadas sortItemInven bl 0x65a40 (@0x65b92/65ba6/65bba/65bce)
+  con patron comun: r0 = *(GOT slot) = base del array, r1 = (s8)*
+  (GOT slot count) via ldrsb [r3,r1] con r1=0, r2 = maxn, r3 = kind:
+  stash (arr GOT 0x7977c -> 0x11ebc4, count 0x7988c -> 0x11ebc3,
+  0x40, 3; pools 0x65bd8 = 0xfffff8c8, 0x65bdc = 0xfffff9d8); main
+  (0x792e8 -> 0x123b4a, 0x792e4 -> 0x123b49, 0x70, 0; pools 0x65be0 =
+  0xfffff434, 0x65be4 = 0xfffff430); stuff (0x7961c -> 0x122e08,
+  0x794ac -> 0x122e07, 0x20, 1; pools 0x65be8 = 0xfffff768, 0x65bec =
+  0xfffff5f8); card (0x79314 -> 0x120646, 0x794b0 -> 0x120645, 0x60,
+  2; pools 0x65bf0 = 0xfffff460, 0x65bf4 = 0xfffff5fc). Cola pop
+  {r4,pc} @0x65bd2.
+- CORRECION sobre u303: el gather_n de las llamadas NO es 0 — es el
+  (s8)byte count ACTUAL de la categoria (ldrsb @0x65b8e/65ba2/65bb6/
+  65bca). Documentado mal en u303 y corregido alli (contract §22,
+  c05_fase2 §27). Consecuencia: para main/stuff/card el gather SI
+  corre con los apilables reales del inventario (merge); para el
+  stash kind 3 el callee lo salta (beq @0x65a64).
+- Callers (XREFS pdc): 0x35684/0x35df6/0x37426/0x3772e/0x3c71a/
+  0x3caf6. En el port sigue el hook m->sort_all_item_inven
+  (ingamemenu.c); el fn real queda disponible.
+
+Golden: `tests/sortall_golden.c` + `tests/sortall_test.py` —
+4 escenarios x 8 checks (4 arrays x records+cur) = 32 VERDE. Todos
+los ids de main/stuff/card no apilables (ITEM_DATA[id*9+5]=1
+verificado para 0, 1, 5..9, 0x312) -> gather no-op demostrable (el
+espejo no lo modela); escenario 2 con ids APILABLES 0x2c2 en el
+stash -> discrimina el gate kind 3 por composicion (si el port
+llamara gather, el merge de put_item escribiria en inven_main y el
+check del main vacio fallaria); escenario 1 with_stash=0 -> stash sin
+tocar; escenario 3 cur=0x80 -> (s8) en caller y callee -> sin tocar.
+Curs inmutables (verificados).
+
+Verificacion:
+
+- `python3 tests/sortall_test.py` -> OK 32 checks.
+- Suite completa: ver /tmp/suite6.log.
 - `make all` rc=0, 0 warnings.

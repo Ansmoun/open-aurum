@@ -1861,3 +1861,10 @@ Entradas .rel.plt (R_ARM_JUMP_SLOT) de los 9 imports de red, para futuros xrefs 
 - Magic \x7fELF, clase ELF32, little-endian, versión 1.
 - e_type = ET_DYN (3), e_machine = ARM (40), e_flags = 0x05000000 (EABI v5).
 - 7 program headers (e_phentsize 32), 2 PT_LOAD.
+
+## 59. Censo de strings JNI (u506)
+
+- **31 helpers `JNI_*`** consecutivos en 0xa2a2-0xa5a6 (tags del motor): CreateImage, CreateSubImage, CreateDataImage, UTF/ANSI text, GetResourceData/Size, SaveData/LoadData/RemoveData/GetDataSize, BGM (Load/Release/Start/IsPlaying/Stop), EffectSound (load/play/stopAll), Start/StopVibrator, GetPhoneNumber, GetPhoneModel, CreateBitmapImage.
+- **13 logs `JNI-NOVM`** en 0x74351-0x74bb7, incluida `getLocalizedString() - JNI-NOVM:%s` @0x74bb7 (verificada en u483).
+- Total de strings que empiezan por `JNI_`: **41** = 31 helpers + 10 logs de imagen (0x74351-0x74728).
+- `libjnigraphics.so` @0x14879: dependencia para Bitmap (createBitmapBuffer §32).

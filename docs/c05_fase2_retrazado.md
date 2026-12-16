@@ -1794,5 +1794,4 @@ anotada como re-trazado con nota de no-porte.
 Golden: popup_test.py + seccion capstone 0x4b3ba (bl targets 0x22e24/
 0x277bc/0x22d60/0x22fac/0x22f88, ldm del record, campos del rect
 0x18/0x1c/0x30/0x34, rsbs -> -5) — 46 checks VERDE. make all 0
-warnings. Tiempo real: ~10 min (medido por contador, cierre en min
-$(echo 177)).
+warnings. Tiempo real: ~10 min (medido por contador, cierre en min 187).

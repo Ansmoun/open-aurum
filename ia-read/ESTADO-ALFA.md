@@ -6096,3 +6096,4 @@ Contador: 7612 s.
 - u504: sanidad ELF base — ELF32/ARM/ET_DYN/EABI v5, 7 phdrs, 2 PT_LOAD. 11 checks TODO CONFORME (contract_jni §58).
 - u505: bateria total 54/54 oraculos TODO CONFORME (u504 incluido).
 - u506: censo strings JNI — 31 helpers JNI_* (0xa2a2-0xa5a6), 13 logs JNI-NOVM, 41 strings JNI_ totales, libjnigraphics.so @0x14879. 8 checks TODO CONFORME (contract_jni §59).
+- u507: bateria total 55/55 oraculos TODO CONFORME (u506 incluido).

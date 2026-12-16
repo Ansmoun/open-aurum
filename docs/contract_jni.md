@@ -154,3 +154,78 @@ surface); `ndkOpenGLInit/ndkOpenGLDraw` son el bucle de render; los touch/key
 alimentan el estado de entrada ya trazado en SUBSISTEMAS.md. Los wrappers
 `JNI_Create*`/texto (§5.1, filas marcadas "no aplica §3") NO se portean: el
 port los sustituye globalmente con raylib (raster.c/grp.c).
+
+## §6 Ruta de callbacks Java → nativa: quién y cuándo (lane BRAVO, plan §2 paso 2, reloj ~75 min)
+
+Evidencia: dex decompilado `docs/jni-dex/com/oddyarts/**` (citas
+archivo:línea). Completa la mitad que faltaba del paso 2 del plan (§2):
+"el dex dice qué les pasa y cuándo" a los receptores nativos de §5.2.
+
+### §6.1 Cadena de render y superficie
+
+- `x` (x.java) extends GLSurfaceView: ctor `setEGLContextClientVersion(1)`
+  (:17) + `new w(context, activity.a(), activity.b())` (:19) +
+  `setRenderer(this.a)` (:20). Creada por AurumBladeEXNativeActivity
+  (campo `j`, :12).
+- `w` (w.java) implements GLSurfaceView.Renderer:
+  - onSurfaceCreated (:71-78) → `ndkOpenGLInit(sourceDir del APK via
+    PackageManager (:75), a(gl10))` — el 2º arg es el flag GL_OES_
+    framebuffer_object (w.java:22-24, glGetString 7939).
+  - onSurfaceChanged (:68-70) → `ndkSurfaceChanged(w, h)`.
+  - onDrawFrame (:48-63) → `ndkOpenGLDraw()` con PACING JAVA: mide
+    currentTimeMillis antes/después y si el frame duró < 50 ms hace
+    Thread.sleep(50−d) (:55-59) — **techo de ~20 FPS impuesto por la
+    capa Java**. FIDELIDAD: el port debe replicar el techo (o
+    documentar la divergencia) porque el timing del juego original
+    corre a 20 FPS.
+- `nativeStart(w, h)` (Natives.java:41): se llama al FINAL del ctor de
+  Natives (:29-42), DESPUÉS de crear m_cBGMPlayer (p), m_cEffectPlayer
+  (r), m_anEffectSoundID[32]=-1, m_cVib (Vibrator) y m_cNet (q). El
+  ctor de Natives lo invoca el ctor de w (w.java:17), que lo invoca el
+  ctor de x (:19). Orden exacto del arranque documentado.
+
+### §6.2 Touch (única entrada viva) y teclado (muerta en el dex)
+
+- `y` (y.java) implements View.OnTouchListener, registrado en x.a()
+  (x.java:21-23, setOnTouchListener). onTouch (:16-49) despacha por
+  action: 0 (ACTION_DOWN) → `w.a(0, x, y)`; 1 (UP) → `w.b(flag, x, y)`;
+  2 (MOVE) → loop `i < pointerCount && i <= 1` → `w.c(flag, x, y)`
+  (drag de hasta 2 punteros); 5 (POINTER_DOWN) y 6 (POINTER_UP) con
+  gate `pointerCount <= 2` → a/b. Flag = `this.a.c != pointerId(...) ?
+  1 : 0` (rastreo del puntero primario, campo c de x). Coordenadas
+  (int) getX/getY crudas (sin escala — el .so hace el mapping).
+  w.a/b/c(int,int,int) → ndkTouchPress/Release/Drag (w.java:32-50).
+- **Teclado sin call-sites**: w.a/b/c(int) → ndkKeyPress/Release/Repeat
+  (w.java:28-46) existen, pero el barrido del paquete
+  com/oddyarts/** da 0 invocaciones (no hay onKeyDown ni KeyEvent en el
+  dex; solo onKeyUp :307-316 que maneja la tecla 4 BACK → diálogo de
+  salida). Ruta de teclado MUERTA en el lado Java: el juego es
+  touch-only. HIPÓTESIS descartable solo con A/B visual; el dex es
+  evidencia directa.
+- `ndkResultPurchaseInt` (Natives.java:959): declarado `native` pero
+  **0 call-sites en com/oddyarts/**** — declaración muerta del lado
+  Java (el receptor ELF existe, 0x1b3e7, y queda trazado en §5.2).
+
+### §6.3 Ciclo de vida, salida y compra
+
+- Resume: AurumBladeEXNativeActivity :336 y :356 →
+  `Natives.resumeGame()` (Natives.java:853-859): gate m_bCheckPlayingBGM
+  → `ndkResumeStatus()` (:855) + releaseBGMResource + loadBGMResource +
+  startBGMSound(true).
+- Salida: diálogo "EXIT_GAME" (Activity.j(), :125-135) con botones
+  j.java/k.java/l.java y Activity:299 → `Natives.exitGame()`
+  (Natives.java:938-943): stopBGMSound → `ndkCloseSocket()` (:939) →
+  moveTaskToBack + finish + Process.killProcess(myPid()).
+- Compra: `g` (g.java) implements IAB consumo (a.a.k): en éxito
+  (:21-24) → `ndkResultPurchaseStr(rVar.d().getBytes())` (:23). El
+  disparador de la compra es Natives.requestPurchaseItem (Natives.java
+  :926-929) → m_cMainActivity.a(str) (Activity.a(String) :144-150 →
+  flujo IAB) — cierra el círculo con el quirk requestPurchase @0x1c8c5
+  de §5.1 (slot CallStaticObjectMethod 0x1C8).
+
+### §6.4 Estado
+
+Paso 2 del plan (§2) CERRADO con evidencia dex+ELF en ambos extremos.
+Paso 3 (oráculo visual A/B) sigue abierto — requiere emulador/dispositivo,
+fuera del sandbox. Fidelidad nueva accionable para el port: techo de
+20 FPS de onDrawFrame (§6.1) y touch crudo sin escala (§6.2).

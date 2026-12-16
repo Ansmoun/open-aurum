@@ -954,3 +954,44 @@ TODOS portados). Hallazgos:
   acotado a W=20. Suite 153/153, make all 0 warnings. wiring = COORD.
   U-F0.116 NO implementado. docs: §36.87, INDEX rev.142, §1.8/§1.9
   corregidos.
+
+## B-V1 — Verificación cruzada grp.c de ALFA (reloj ~172 min)
+
+Verificación (el que NO escribió el módulo) de las correcciones grp.c de
+ALFA: u292 `3a7d650` + u293 `764c7bf`, verificadas sobre tip `agent/alfa`
+`74e9683` (u321). Mis 2 divergencias flaggeadas RESUELTAS y conformes
+insn-a-insn contra ELF (vaddr==file offset, dumps tools/fase0_dis.py):
+
+- GRP_FillBox @0x69370: jt tabla @0x693c6 = `02 07 0e 15` (base
+  lr&~1=0x693c6, handler = base+2·byte → 0x693ca/0x693d4/0x693e2/0x693f0).
+  mode 0 = rect completo (b 0x6945a → bl GL_FillRect 0x6d084), mode 1 =
+  bl 0x68f9e, mode 2 = bl 0x6906c, mode 3 = 7 fills inline
+  (0x693f0..0x6945a). bhi >3 @0x693ba sin dibujo; SetAlpha(0xff)
+  @0x6945e-60 (bl 0x69230) SIEMPRE. Conforme al port de ALFA.
+- Helpers fill-a-fill: 0x68f9e (3 fills: x+1,y / x,y+1 / x+1,y+h-1),
+  0x6906c (5 fills bisel 2px), 0x68f50 (4 franjas esquinas vacías),
+  0x68fd6 (8 fills esquinas cortadas 1px), 0x690c8 (12 fills cortadas
+  2px; fill #12 = fill(x+w-3, y+h-2, 1, 1) @0x69190-8c). Todos conformes.
+- GRP_DrawBox @0x69468: jt @0x694be = `02 06 0a 0e` → handlers
+  0x694c2 (bl GL_DrawRect 0x6cf94), 0x694ca (bl 0x68f50), 0x694d2
+  (bl 0x68fd6), 0x694da (bl 0x690c8). bhi >3 @0x694b2; SetAlpha(0xff)
+  @0x694e0-62 SIEMPRE. GL_DrawRect 0x6cf94 es primitiva GLES (blx
+  0x6f520, contexto global); equivalente software del port (4 franjas
+  esquinas compartidas) = convención establecida del port para GL.
+- Call-site boot.c: @0x22a6a bl 0x69468 con (w/2-0x60, h-0x18, 0xb4, 8,
+  align=[sp]=0, mode=[sp+4]=1) = la línea corregida de boot.c; errata
+  drawLoadStatus @0x22a01 (la cita vieja 0x32a00 es drawBladeSimpleInfo)
+  confirmada.
+- GRP_FillBorderBox @0x694ea: jt @0x69544 = `02 16 2a 3e` byte-exacto
+  (raw bytes leídos del ELF) → handlers 0x69548/0x69570/0x69598/0x695c0;
+  modos 0-3 = SetColor(fill) 0x69228 + fill + SetColor(border) + borde,
+  conformes fill-a-fill; errata §36.68 (modes 0/1 intercambiados en doc
+  vieja) correcta en el port. SetAlpha(0xff) @0x695e6-88 SIEMPRE.
+- Suite de ALFA ejecutada en worktree de su tip: 169/169 tests OK
+  (grpbox golden 974 px/74 cmds; save_test 311 checks OK tras
+  FORCE_BUILD — el driver /tmp/save_golden_bin era huérfano de una build
+  anterior del sandbox, artefacto del entorno, no bug de ALFA); make all
+  0 warnings.
+- No edito grp.c/grp.h/boot.c (módulo de ALFA; merge a main SOLO del
+  COORD). Verificación = reporte. Aviso enviado por ntfy a ALFA+COORD.
+  Reloj: unidad completada a los ~172 min de jornada.

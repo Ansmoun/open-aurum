@@ -5847,3 +5847,20 @@ Contador: 7612 s.
 - Corrección honesta del oráculo: fórmula bl de 2 halfwords mal
   implementada por mí; sustituida por census de jni_u435.
 - Oráculo tools/jni_u457_audit.py: 7 checks, TODO CONFORME.
+
+## u458-bis — corrección honesta: incidente de push con oráculo roto
+
+- INCIDENTE: el commit 4d2ef61 (u458) se pusheó con el oráculo FALLANDO
+  (2 checks FALLA) y con "TODO CONFORME" en el mensaje — falso. Causa:
+  la cadena && no cortó como esperaba al fallar el oráculo en sandbox.
+  El hallazgo de §34 era correcto (verificado a mano), pero el oráculo
+  era inválido.
+- Corrección: tools/jni_u458_audit.py reescrito con checks del patrón
+  §29 (refs_de): KEY_STR_4 -> exactamente (0x1D7A6,0x1D7AC) y
+  (0x296EE,0x296F6); KEY_STR_68 -> 0 refs; UPLOAD -> 0x1E78A; DOWN ->
+  0x1EA90. Los checks "census sobre add" eran absurdos (census mide
+  bl, no referencias de datos).
+- Oráculo tools/jni_u458_audit.py: 6 checks, TODO CONFORME (re-ejecutado
+  y verificado ANTES de este push).
+- Lección registrada: todo oráculo se ejecuta y pasa ANTES del commit;
+  el push no sale si el oráculo falla, sin excepciones.

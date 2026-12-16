@@ -4877,3 +4877,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   (s8)rec[0] sobre slots de §92, cPtO+removeUnitPosition+returnUnitToPool
   inline + compactación; contraste con deleteGroupUnit (clave rec[+2]).
   c05 §92.6.
+- u383 (contador real 136): cPtO 0x60d11 = (s16)(v/0x12) via
+  __aeabi_idiv 0x6e9b8; 182 callers censados (pixel→tile /18). DOO
+  frontera: make all + rayapp 0 warnings, suite 173/173. c05 §92.7.

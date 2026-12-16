@@ -4242,3 +4242,26 @@ además de loadData (restore) e initGamePlaying (reset).
   libera inline. Dos claves de baja distintas sobre el mismo registro.
 - Verificación doble capstone: 4/4 bl (0x60d10 ×2, 0x23598, 0x46d64) y
   3/3 resolves pc-relative (0x794c4/0x79318/0x79420).
+
+### §92.7 — Añádase (u383, 2026-12-16): cPtO 0x60d11 trazado insn a insn + censo
+
+- **cPtO 0x60d11** (14 B, dynsym 623, exportada): `cPtO(v) =
+  (s16)(__aeabi_idiv(v, 0x12))` — push {r3,lr}; `movs r1,#0x12`;
+  `blx 0x6e9b8` (__aeabi_idiv, dynsym 12 / __divsi3 220 B);
+  `sxth r0` (lsls #16 + asrs #16); pop. Conversión coordenada pixel →
+  tile: división entera por 18 con signo. Cero estado.
+- **Censo de callers: 182** (barrido BL/BLX por patrón) — pares
+  (x,y) en todas las rutas del campo: movimiento (moveMap ×22,
+  moveMapP/Sword, moveFieldUnitToTarget ×18, unitWarMove ×30,
+  updateUnitMovingForward ×6, updateGamePlaying), altas/bajas
+  (deleteGroupUnit+0x32/+0x42, deleteUnit+0x3c/+0x58 de §92.3/§92.6,
+  deletePet, spawnMyUnit+0x106/+0x114, spawnMonster, setAllUnitPosition ×8,
+  setDropItem*), combate (ACTION_ATTACK_commonAct, updateEnemyUnitCommon,
+  updateBossUnit, getWallDirection) y consultas (searchUnitByPos,
+  checkGatePos, checkNpcBox, checkDropObjOk, dropValidCheck, pushFootStep,
+  drawNPCName, flyMeToTheMoon, runCutScene, runResult, checkAndDo).
+  Las direcciones citadas arriba son muestra representativa; el barrido
+  completo de los 182 sites es reproducible con el decodificador
+  BL/BLX validado (5 BL + 2 BLX) sobre .text con target 0x60d10.
+- Con §92.5+§92.6 queda cerrada la cadena espacial de la baja:
+  rec(+0x92/+0x94) → cPtO (/18) → removeUnitPosition (celda 51×51).

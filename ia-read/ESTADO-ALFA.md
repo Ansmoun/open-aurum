@@ -5446,3 +5446,27 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   loadData pendiente (u438).
 - Oráculo tools/jni_u437_audit.py: 130 checks, TODO CONFORME. Incluye
   blx-census (bit12=0) aparte del bl-census de u435.
+
+## u438 — contract_jni §17 puente JNI loadData y carga del registro
+
+- Puente 0x1C190 = Natives.loadData "(Ljava/lang/String;)[B" (mismo
+  patrón §13; strings @0x74821/0x747C2); secuencia NewStringUTF
+  [env+0x29C] → blx [env+0x390] → DeleteLocalRef [vtbl+0x5C] →
+  GetByteArrayElements? [env+0x2E0] → GetArrayLength? [env+0x2AC] →
+  memcpy 0x1AD04 → Release*ArrayElements [env+0x300] mode 2 (JNI_ABORT)
+  → DeleteLocalRef. Offsets JNI crudos verificados, nombres HIPÓTESIS.
+- Wrapper 0x6C220 (bl 0x1C190 @0x6C222); 8 llamadores, el clave
+  0x4F10A.
+- Primitivas simétricas: fetch_i32 0x49A94 (cursor+=4), fetch_bool
+  0x49C38 (truco subs/rsbs/adcs). Con §16 el set de fetch/emit queda
+  completo.
+- Carga del registro 0x4F0D4: key *(0x799E0) → check 0x6C00E (vía
+  puente 0x1C304, nombre pendiente) → malloc/memset → loadData →
+  fetch cabecera 0x799D0 + bool 0x799D4 → **soundSetting 0x58948 aplica
+  lo cargado** → fetch 0x79330/0x79338 (mute>0 → presets 0x4F0A0) →
+  bloque 0x4F142+ (re-etiquetado fetches) → serializador 0x49914
+  @0x4F1B6. Ciclo opciones load↔save cerrado.
+- Corrección de herramienta: blx-census necesitaba Align(T=0) del
+  target (bit12=0); corregido en u438 (el blx de malloc en u437 pasó
+  por alineación casual).
+- Oráculo tools/jni_u438_audit.py: 87 checks, TODO CONFORME.

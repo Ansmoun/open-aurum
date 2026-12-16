@@ -906,3 +906,68 @@ static), `Natives.loadData(String)byte[]` (LL, static),
 de loadData pendiente de unidad siguiente).
 
 Oráculo tools/jni_u437_audit.py: 130 checks, TODO CONFORME.
+
+## 17. Puente JNI loadData y carga del registro de opciones
+
+### 17.1 Puente 0x1C190 (Natives.loadData)
+
+Mismo patrón §13/§16.5: JavaVM* slot 0x1062D8 (lit 0xEA13C), Attach
+[vtbl+0x10] (ldr 0x691B), env slot 0x791EC (lit 0x5D040), jclass slot
+0x1062DC, GetStaticMethodID [env+0x1C4] (0x21E2/0x0049), jmethodID slot
+0x791F0 (lit 0x5D016). Name "loadData" @0x74821, sig
+"(Ljava/lang/String;)[B" @0x747C2. Firma nativa: (char* key, void*
+outBuf). Secuencia: NewStringUTF [env+0x29C] (índice crudo, mismo
+offset que en saveData) → blx [env+0x390] (llamada estática que
+devuelve el byte[]) → DeleteLocalRef [vtbl+0x5C] (ldr 0x6DDB) del
+jstring → GetByteArrayElements? [env+0x2E0] → GetArrayLength? [env+0x2AC]
+→ memcpy 0x1AD04 (blx @0x1C234) al outBuf → Release*ArrayElements
+[env+0x300] con mode 2 (JNI_ABORT) → DeleteLocalRef del byte[]. Nombres
+JNI de 0x390/0x2E0/0x2AC/0x300: HIPÓTESIS, índices crudos verificados.
+`sub sp,#0x14` (0xB085), `add sp,#0x14` (0xB005), pop (0xBDF0).
+
+dex: `Natives.loadData(String)byte[]` (shorty LL, acc 9 = static) —
+verificado en §16.5.
+
+### 17.2 Wrapper 0x6C220
+
+push {r3,lr} (0xB508) → bl 0x1C190 @0x6C222 → pop (0xBD08). Llamadores
+(census bl): 0x1D3F0, 0x49AFE, 0x49E88, 0x4D552, 0x4D614, 0x4D6AA,
+0x4D9EC, **0x4F10A** (la carga del registro, §17.3). Los otros 7 son
+otras claves de datos (mismo mecanismo de records clave→bytes).
+
+### 17.3 Primitivas de lectura simétricas
+
+| func | papel | notas |
+|---|---|---|
+| 0x49A94 | fetch_i32: 4 bytes LE, cursor+=4 | 0x5608/0x5CA4/0x3204; slots 0x7945C/0x79460 |
+| 0x49C38 | fetch_bool: ldrsb + truco subs/rsbs/adcs | 0x3801/0x4243/0x4158; normaliza a 0/1 (mapa exacto: HIPÓTESIS) |
+
+fetch_sbyte 0x49A2C y fetch_s16 0x49A50 ya documentados (§16.2).
+
+### 17.4 Carga del registro 0x4F0D4 (ciclo completo)
+
+`push {r3-r7,lr}` (0xB5F8), anchor 0x79EB4 (lit 0x2ADD4):
+
+1. key = *(slot 0x799E0) — la misma del serializador §16.4.
+2. bl 0x6C00E(key, 1) @0x4F0E2: check de existencia vía wrapper →
+   puente JNI 0x1C304 (nombre del método: pendiente). Si "existe"
+   (r6 != 0) salta directo al serializador (paso 6).
+3. Si no: malloc 0x64 (blx 0x1ACB0 @0x4F0EC) + memset 0 (blx 0x1AD10
+   @0x4F0F6); *0x7945C = buffer, *0x79460 = 0 (lits 0xFFFFF5A8/0xFFFFF5AC).
+4. bl 0x6C220 @0x4F10A = loadData(key, buffer).
+5. Decodifica: fetch_i32 @0x4F10E → slot 0x799D0 (cabecera, simétrico
+   del emit §16.4); fetch_bool @0x4F118 → 0x799D4; **bl soundSetting
+   0x58948 @0x4F122** (aplica lo cargado a los globals de audio §11);
+   fetch_sbyte @0x4F126 → 0x79330; fetch_sbyte @0x4F130 → 0x79338
+   (mute); si mute > 0 → bl presets 0x4F0A0 @0x4F13E (§11.4); sigue el
+   bloque de fetches 0x4F142+ (§15.3, ahora re-etiquetado: fetches, no
+   getters).
+6. bl serializador 0x49914 @0x4F1B6 (persistencia inmediata) y pop
+   (0xBDF8 @0x4F1BA).
+
+Ciclo de opciones cerrado: load (§17.4) ↔ save (§16.4), ambos sobre el
+mismo stream de slots y la misma key; cruce a Java exclusivamente por
+Natives.loadData/saveData.
+
+Oráculo tools/jni_u438_audit.py: 87 checks, TODO CONFORME (blx-census
+con bit12=0 y Align(T=0) del target).

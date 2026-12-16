@@ -6078,3 +6078,85 @@ cae a la rama de cierre, no toca el loop SFX.
 Estado resultante del carril: EFECTOS/PARTICULAS 7/7 portadas con
 trazado completo (2 sin golden siguen sin golden — no hay código
 portado que espejar; el golden nacerá con el port M5 sobre este §36.79).
+
+## 36.80 B-M5.1 [M5] (2026-12-16, BRAVO, rev. 135) — PORT de la familia de vida de partículas: port/src/particle.{h,c} + golden espejo (6 funciones)
+
+Primera unidad de port del carril M5 (partículas). Las 6 funciones de
+la §17-§18 (U-F0.15/U-F0.16), re-verificadas insn-a-insn contra ASM
+fresco ANTES de portear (pipeline: documento → port; dumps
+/tmp/bf2/part_*.asm):
+
+- initParticleEffectObject 0x67a5c (0x74): zero de
+  m_cParticleEffectImage (0x94), memset(pool, 0, 0x9900) vía PLT
+  memset 0x1ad10, loop 24 (literal fin = pool+0x990c, step 0x660) con
+  obj[0xc] = -1 (u32) y obj[0x18] = 0, m_pstParticle[i] = 0 en el MISMO
+  loop (stm), count = 0, m_bCallSortParticleEffect = 0. Literales
+  verificados: 0x1244c (ancla→0x79eb4 @pc 0x67a68), 0xffffff00
+  (0x79db4), 0xffffff04 (0x79db8), 0xffffff08 (0x79dbc), 0x990c (fin
+  loop), 0xffffff0c (count 0x79dc0), 0xffffff10 (sort 0x79dc4).
+- createParticleObject 0x67b50 (0xc0): escaneo de slot con
+  (s32)obj[0xc] < 0; obj[0xc] = idx; old = count, old < 0 → -1 (slot
+  YA tomado); pst[old] = obj (stride 4 — con old >= 24 sigue la .bss
+  sobre el pool); count = old+1; **quirk cuota**: old+1 > 0x18 → -1
+  DESPUÉS del alta (@0x67ba4-6); fila = g_anParticleData + tipo*0x1c;
+  obj[0x00] = fila[4], obj[0x04] = tipo, obj[0x08] = (u8)c,
+  obj[0x10] = a, obj[0x14] = b, obj[0x19] = (u8)flag (5º arg de
+  STACK @sp+0x20), obj[0x1c] = fila[5]; clase = (fila[4] <= 0xc &&
+  ((1<<fila[4]) & 0x1e80)) ? 1 : 2 (bhi unsigned @0x67bca); **quirk
+  desfase**: los n=fila[5] bytes de clase se escriben en obj - 8 +
+  k*0x28 (@0x67be6-bea). Literales: ancla 0x12258 → carga DIRECTA del
+  puntero del pool (0x67b60 + 0x12258 = 0x79db8, ldr r4,[r4] — create
+  no usa ancla GOT base), count 0x12222 → 0x79dc0, lista 0x12246 →
+  0x79dbc, datos 0x12216 → 0x79dc8.
+- freeParticleObjectUsingIndex 0x67c10 (0x18): obj = pool +
+  idx*0x660; (u8)obj[0x18] = 1. SIN guardas (literal 0x1219c →
+  0x79db8). El port acota la escritura al pool (desviación doc.: el
+  OOB con idx salvaje es UB en C).
+- releaseAllParticleObjects 0x67c28 (0x54): loop 24: obj[0x18] = 0,
+  obj[0xc] = -1, pst[i] = 0; count = 0; sort = 0. Literales 0x12184
+  (pool y lista), 0x990c (fin), 0x12164 (count), 0x12160 (sort).
+- loadAllParticleImages 0x67c7c (0x64): loop i < 0x25: si
+  m_cParticleEffectImage[i] == 0 → sprintf(buf0x40,
+  "res/img/particle/particle_%d.png" @0x77407 [offset literal 0xf769
+  verificado], i) + createImage(&img[i], buf) @bl 0x60280 (dynsym
+  createImage 0x60281); canary 0x792f4 (literal 0x1166c) con
+  __stack_chk_fail @blx 0x1ad40 — el port omite el canary y usa
+  snprintf a 0x40 (desviación de seguridad documentada).
+- freeAllParticleImages 0x67ce0 (0x34): loop i < 0x94 step 4: si
+  img[i] != 0 → GL_DestroyTexture @bl 0x6cc84 (dynsym 0x6cc85) e
+  img[i] = 0; g_nFreeMemory (GOT 0x79458, literal 0x11750) = 0.
+
+**CORRECCIÓN a §17.3 (binario manda)**: las filas de ejemplo de
+g_anParticleData ("{4,5,6,7,1,30,0}, {9,10,11,12,8,5,1}, ...") NO
+corresponden a los bytes reales de 0x7eee0. Lectura cruda (struct, 20×7
+u32): fila 0 = todo 0; fila 1 = {0,0,9,10,11,0,0}; fila 4 =
+{0,0,1,2,3,0,0}; fila 7 = {4,5,6,7,0,0,0}; fila 9 = {0,0,0,0,0,0,8};
+fila 10 = {9,10,11,0,0,0,0}; fila 12 = {0,0,0,0,0,12,13}; fila 13 =
+{14,15,0,0,0,0,0}; resto todo 0. La tabla va EMBEBIDA en el port
+(particle_data_default) leída byte a byte del ELF; el golden T7 la
+valida contra el ELF real.
+
+Layout del port (port/src/particle.h): pst_list y pool CONTIGUOS en el
+orden de la .bss real (0x126a48 → 0x126aa8) para reproducir el quirk
+del desfase — el byte k=0 del objeto 0 cae 8 bytes antes del pool (en
+el original, 0x126aa0 = cola de m_pstParticle; el .c lo documenta).
+Hooks inyectables: create_image (@0x60280), destroy_texture
+(@0x6cc84), free_memory (GOT 0x79458). Puertas documentadas: data ==
+NULL o tipo >= 20 → create retorna -1 (el asm leería .data fuera de
+tabla, UB en C; la tabla es 20×7).
+
+Golden: tests/particle_test.py + tests/particle_golden.c (driver
+stdin-driven, espejo Python independiente) — 7 casos: init+create tipo
+9 real (8 subs, clase 2, desfase k=0..7), quirk de cuota (alta hecha
+con count 0x18 → -1; count negativo → -1 con slot tomado), sin slot
+libre (24 ocupados → -1 sin escribir), clases 1/2 con tabla pokeda
+(def10 0xa→1, 0xd→2, 5→2, 0xc→1, 0→2), free/release con kill-byte y
+sort flag, imágenes (37 cargas con fmt exacta, skip de no nulas,
+destrucción selectiva, g_nFreeMemory a 0), y datos reales del ELF para
+tipos 0/1/4/7/9 + puertas tipo 20/99. Suite: 150/150 verde (149 + este
+nuevo). make all 0 warnings (particle.c aún NO está en el Makefile —
+territorio COORD; el test lo compila directo como effectstate).
+
+Pendiente B-M5.2: updateAllParticleObject 0x67d14 (dispatcher 18
+casos, jt 0x67d5c ya caracterizada en U-F0.79-81/B08) y
+drawParticleObject 0x68d74 (§15.3).

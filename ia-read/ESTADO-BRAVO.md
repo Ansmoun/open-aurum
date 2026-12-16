@@ -731,3 +731,23 @@ del port: desviación de seguridad documentada, sin corregir. Sin
 golden nuevo (sin corrección funcional). FASE 2 [C05] carril B2
 COMPLETA (touchevent ✓, sceneinput ✓, questionpopup ✓, uibox ✓,
 questbookui ✓). docs: fase0_boot_dungeons_otros.md §18, INDEX rev.134.
+
+## B-M5.1 (rev. 135, 2026-12-16, M5) — HECHA
+PORT de la familia de vida de partículas: port/src/particle.{h,c}
+NUEVOS (initParticleEffectObject 0x67a5c, createParticleObject 0x67b50,
+freeParticleObjectUsingIndex 0x67c10, releaseAllParticleObjects
+0x67c28, loadAllParticleImages 0x67c7c, freeAllParticleImages
+0x67ce0) con trazado propio insn-a-insn previo al port (ASM fresco).
+Quirks reproducidos: cuota comprobada DESPUÉS del alta (@0x67ba4),
+bytes de clase desfasados obj-8+k*0x28 (@0x67be6-bea, caen en la cola
+de m_pstParticle para obj0 — pst_list/pool contiguos como la .bss real
+0x126a48/0x126aa8). g_anParticleData embebida con bytes reales de
+0x7eee0 — CORRECCIÓN §17.3 (las filas de ejemplo del doc no eran los
+bytes reales). Desviaciones documentadas: acotación del free sin
+guardas, snprintf(0x40) + sin canary en load. Golden espejo nuevo
+(tests/particle_test.py + particle_golden.c): 7 casos, espejo
+independiente con datos leídos del ELF. Suite 150/150, make all 0
+warnings. wiring de particle.c en Makefile/rayapp = COORD (territorio
+suyo, como [B01]). Siguiente: B-M5.2 (updateAllParticleObject 0x67d14 +
+drawParticleObject 0x68d74). docs: fase0_efectos_particulas.md §36.80,
+INDEX rev.135.

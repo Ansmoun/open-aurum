@@ -2534,3 +2534,28 @@ lecturas PT_LOAD):
   grande y el MODO CIERRE exige push + reporte; queda lista para
   cerrarse en 1 unidad la proxima ventana. B3: 2/3 portadas con golden
   (u-BM5.68, u-BM5.69), drawDialog preparado.
+
+## u-BM5.70 (reloj ~160min) — PORT + golden GL_SetScale/GL_GetScale + justificacion de veneers
+- PORT: par setter/getter de 1 palabra GL_SetScale 0x6ce88 / GL_GetScale
+  0x6ce98 (gemelo, mismo slot) en grp.c/h: str/ldr r0 sobre *(GOT
+  0x79e78) = 0x1ec1ac (.bss, inicia 0; PC crudo insn+4 en el idiom,
+  igual que 0x79d30). Independiente del g_scale de GRP_SetScale 0x69240.
+  gl_set_scale/gl_get_scale.
+- Golden: glscale_golden.c + glscale_test.py (6 checks): init 0,
+  valores basicos, extremos INT_MIN/INT_MAX, negativos, determinismo,
+  ASAN+UBSan limpio. Suite 186/186, make 0 warnings. Matriz: fila
+  0x6ce88 -> 1:1+golden.
+- Justificaciones de filas "1:1 sin golden" (patron B6 bis, verificado
+  con capstone ahora):
+  - BGM_PauseMusic 0x6c106 = stub `bx lr` (2 insns, no-op puro).
+  - BGM_PlayMusic 0x6c0fe = veneer JNI pura (bl 0x1c470).
+  - BGM_StopMusic 0x6c124 = setter id = -1 (rsbs) sobre *(GOT 0x79e58)
+    = 0x1ea138 + veneer JNI 0x1c554; el comportamiento ya vive en
+    audio_stop_bgm (audio.h:30).
+  - GRP_SetFlipType 0x692a0 = veneer a 0x6cec8; la ruta de unidades
+    jamas la llama (paperdoll.c:178).
+- checkDefenseMode real @0x53bb8 (la veneer 0x53bb4 es `bx lr`):
+  funcion grande (~0x330 B) con setGameStatus 0x4a8c4, play 0x58a20,
+  particle 0x67b50 y recursión via la propia veneer; NO portada en
+  esta jornada (no cabe antes del MODO CIERRE). La "deuda
+  presentacion" de combat.c:536 queda como esta.

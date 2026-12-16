@@ -480,3 +480,17 @@ void grp_ui_box(Canvas *vp, const uint8_t *img, int iw, int ih,
                           srcx + strip - edge, edge, 0);
     }
 }
+
+/* ---- u-BM5.70: GL_SetScale / GL_GetScale ------------------------------ */
+
+static int g_gl_scale;                      /* @0x1ec1ac (.bss, inicia 0) */
+
+void gl_set_scale(int n)                    /* @0x6ce88: str r0,[r3] */
+{
+    g_gl_scale = n;
+}
+
+int gl_get_scale(void)                      /* @0x6ce98: ldr r0,[r3] */
+{
+    return g_gl_scale;
+}

@@ -5172,3 +5172,44 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - Contraste: dynsym campo @0x106758 (estado juego) + par bKey/keyCode
   vía slots 0x79254/0x79258 leído por ~60 funciones de menú.
 - (contador real ~80)
+
+## u429 (contract_jni §8 — pipeline de render GL) — COMPLETA
+
+- **MOTOR IDENTIFICADO**: familia dynsym de 40+ funciones `GL_*` (API 2D
+  propia) sobre 39 imports GLES1 + OES_framebuffer. glowShield/glowWeapon
+  son símbolos locales, no imports.
+- **Frame**: ndkOpenGLDraw 0x1b398 = glClear(0x4100 COLOR|DEPTH) +
+  glClearColor(0,0,0,1.0f) + bl 0x230d8 (UPDATE: tick-counter 0x22d40 con
+  global *0x79250=0x1ea100 y wrap 0xF4240=1e6; dispatcher 0x22d0c con
+  estado *0x793d0 — el MISMO global de u428 — 2→0x55718, 3→0x22b90) +
+  bl 0x230e4 (RENDER: dispatcher 0x22ec4 por estado 1..4 con keyPressed2
+  0x22b20 dentro; flag byte **0x79450=0x10fedc → bl 0x5b898).
+- **Init**: ndkOpenGLInit 0x1b2f0 lee XD/SCREEN_W/SCREEN_H/YD vía slots
+  .data (0x791f4/0x791f8/0x79200/0x791fc) → GL_Init(w,h,vw,vh) +
+  GL_SetClip(0,0,W,H) + 0x23098 (GL_Init de nuevo + GL_FontInit 0x6c2b8 +
+  0x22934).
+- **GL_Init 0x6c7b0**: PROJECTION+LoadIdentity+glOrthof(0,w,0,h,-1f,1f)
+  (near=0xBF800000 en pool 0x6c814)+glViewport+MODELVIEW+LoadIdentity+
+  glBlendFunc(SRC_ALPHA, ONE_MINUS_SRC_ALPHA). 8 callers censados.
+- **NOMBRES RECUPERADOS (corrección honesta)**: el "re-escalador" 0x6cce8
+  de u427 es **GL_SetClip** (4 idivs x·XD/XM, y·YD/YM, w·XD/XM, h·YD/YM +
+  glScissor + glDisable condicional si cubre pantalla; 8 callers) y el
+  "escritor dims" 0x6e1f0 es **GL_SetCurrentBuffer** (escribe
+  SCREEN_W/H+mitades y conmuta FBO 0x8D40: modo 0 pantalla, modos 1/2 FBOs
+  0x1ec174/0x1ec17c; 5 callers = §6.4 exacto). §8.5/§8.6 documentan el
+  contract completo; HIPÓTESIS de §6.5 parcialmente resuelta.
+- GL_GraphicInit 0x6c820: 6 slots a 0 + 1.0f (0x79E68..0x79E80) + GL_Init
+  con 4 args de 0x79DF4..0x79E00 (base 0x79eb4).
+- **Nota técnica de lectura**: el ADR de esta toolchain usa PC sin alinear
+  (base = insn+4); con la regla estándar alineada los slots salen ±2.
+  Verificado que 3/4 cadenas de ndkOpenGLInit cuadran solo con insn+4 y
+  la 4ª (r5, insn en 2-mod-4) desambigua: 0x79200=SCREEN_H, coherente con
+  GL_SetClip(0,0,W,H).
+- Lado Java re-verificado con dexread: ndkOpenGLDraw id 3633,
+  ndkOpenGLInit id 3634, ndkSurfaceChanged id 3638; w.onSurfaceCreated/
+  onDrawFrame/onSurfaceChanged → cada cual su ndk*.
+- Oráculo `tools/jni_u429_audit.py`: TODO CONFORME (136 checks).
+- Siguiente natural: texturas y primitivas (GL_MakeTexture/GL_DrawTextureEX
+  y la cadena DrawSubImageEX→DrawTextureEX), o Java w/GLSurfaceView resto,
+  o A5/A6 si el buzón trae cruces de BRAVO.
+- (contador real ~95)

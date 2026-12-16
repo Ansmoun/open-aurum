@@ -270,3 +270,106 @@ SINTETIZAN los eventos de tecla escribiendo en la misma cola; el
 compartido touch/tecla explica los cross-reads del §6 (los handlers
 gamePlaying*Touch leen keyPressedCount/keyPressedCode en 0x50770/
 0x50ba0 como ESCRITORES y en 0x50bfa/0x50d26 como LECTORES).
+
+## §8 — Pipeline de render GL (u429, oráculo tools/jni_u429_audit.py: 136 checks TODO CONFORME)
+
+### 8.1 El motor: familia GL_* sobre GLES1
+
+- La dynsym exporta una API 2D propia de **40+ funciones `GL_*`**
+  (GL_Init, GL_GraphicInit, GL_SetClip, GL_SetCurrentBuffer, GL_FontInit,
+  GL_MakeTexture, GL_DrawTextureEX, GL_DrawSubImageEX, GL_DrawString,
+  GL_CopyScreen, ...), implementada sobre **39 imports gl\*** de GLES1 más
+  OES_framebuffer (glBindFramebufferOES y compañía). `glowShield` y
+  `glowWeapon` son símbolos locales del juego, no imports.
+- Nota técnica: el ADR de esta toolchain usa **PC sin alinear**
+  (base = insn+4); con esa regla cuadran TODAS las cadenas
+  ldr-literal + add rd,pc de ndkOpenGLInit y GL_SetClip (con la regla
+  alineada estándar salen slots desalineados ±2). Los slots 0x791f4..
+  0x79214 son .data crudo (words con vaddr .bss), sin relocs GLOB_DAT.
+
+### 8.2 Frame: ndkOpenGLDraw 0x1b398 (34 B)
+
+1. `glClear(0x4100)` — 0x4100 = GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT;
+2. `glClearColor(0, 0, 0, 1.0f)` (alpha por `0xfe<<22` = 0x3F800000);
+3. `bl 0x230d8` — UPDATE (caller único);
+4. `bl 0x230e4` — RENDER (caller único).
+
+**Update 0x230d8**: `bl 0x22d40` = contador de ticks
+(`++*(u32*)(*(0x79250)=0x1ea100)`, wrap en 0xF4240 = 1.000.000) y
+`bl 0x22d0c` = dispatcher de lógica: 4 calls fijas (0x6b7d4, 0x58ad0,
+0x60cbc, 0x67930) y switch sobre el estado del juego
+(`*(0x793d0)=0x106758`, el mismo global de u428): estado 2 → `bl 0x55718`,
+estado 3 → `bl 0x22b90`.
+
+**Render 0x230e4**: `bl 0x22ec4` (dispatcher de dibujo, caller único;
+también llama a keyPressed2 0x22b20 de u428 y despacha por estado 1..4 vía
+slot 0x793d0: 0x6e990, 0x55f80, 0x22a00, 0x420b8, 0x40ccc, y 0x67a04
+siempre) y, si `**(0x79450)=0x10fedc` (byte flag en .bss) != 0 →
+`bl 0x5b898` (dibujo condicionado: recorre una tabla de stride 0xA con
+ldrh +2; es el caller único del flag).
+
+### 8.3 Init: ndkOpenGLInit 0x1b2f0 (72 B)
+
+Lee 4 globals vía slots .data (pools 0x1b328/0x1b32c/0x1b330/0x1b334,
+lits 0x5def8/0x5def8/0x5defe/0x5def0, base ADR = insn+4):
+XD (0x791f4), SCREEN_W (0x791f8), SCREEN_H (0x79200), YD (0x791fc). Luego:
+1. `bl GL_Init(SCREEN_W, SCREEN_H, XD, YD)` @0x1b312;
+2. `bl GL_SetClip(0, 0, SCREEN_W, SCREEN_H)` @0x1b31e (clip a pantalla
+   completa, args 0/0 con `movs r0,#0` + `adds r1,r0`);
+3. `bl 0x23098` @0x1b322: re-init — `GL_Init(...)` de nuevo + `bl GL_FontInit
+   0x6c2b8` (caller único) + `bl 0x22934`.
+
+### 8.4 GL_Init 0x6c7b0 (112 B)
+
+`glMatrixMode(0x1701 GL_PROJECTION)` + `glLoadIdentity()` +
+`glOrthof(0, w, 0, h, -1.0f, 1.0f)` — near en word de pool 0x6c814 =
+0xBF800000 (-1.0f), far por `0xfe<<22` — + `glViewport(0, 0, vw, vh)` +
+`glMatrixMode(0x1700 GL_MODELVIEW)` + `glLoadIdentity()` +
+`glBlendFunc(0x302 GL_SRC_ALPHA, 0x303 GL_ONE_MINUS_SRC_ALPHA)`
+(words 0x6c818/0x6c81c). 8 callers: 0x1b312 (ndkOpenGLInit), 0x1b36e
+(ndkSurfaceChanged), 0x230ba, 0x39790, 0x398f0, 0x39a06, 0x6c870
+(GL_GraphicInit), 0x6e252 (GL_SetCurrentBuffer).
+
+### 8.5 GL_SetClip 0x6cce8 (184 B) — el "re-escalador" de §6.4, ahora con nombre
+
+Conversión del rect de clip de coords virtuales a píxeles de pantalla:
+4 divisiones por `__aeabi_idiv 0x6e9b8` (@0x6cd08/0x6cd24/0x6cd32/0x6cd40)
+con los slots XD 0x791f4 / XM 0x79204 / YD 0x791fc / YM 0x79208
+(base r4 = 0x79eb4, lits -0xCC0/-0xCB0/-0xCB8/-0xCAC):
+`x' = x·XD/XM`, `y' = y·YD/YM`, `w' = w·XD/XM`, `h' = h·YD/YM`.
+Después `glEnable(0xC11 GL_SCISSOR_TEST)` + `glScissor(x', y', w', h')`;
+si el rect cubre SCREEN_W (slot 0x791f8, lit -0xCBC) y SCREEN_H (slot
+0x79200, lit -0xCB4) completos → `glDisable(GL_SCISSOR_TEST)`.
+8 callers: 0x1b31e (ndkOpenGLInit), 0x1b37a (ndkSurfaceChanged), 0x1d584,
+0x1d5b8, 0x2e274, 0x2e9aa, 0x2eb72, 0x2f2dc.
+
+### 8.6 GL_SetCurrentBuffer 0x6e1f0 (144 B) — el "escritor dims" de §6.4
+
+`arg1 → SCREEN_W (slot 0x791f8)`, `arg2 → SCREEN_H (slot 0x79200)`
+(str @0x6e1fe/0x6e206), mitades `asrs #1` (@0x6e204/0x6e20a) →
+W/2 (0x79210) y H/2 (0x79214). Switch sobre arg0 (0/1/2):
+modo 0 → `glBindFramebufferOES(GL_FRAMEBUFFER_OES=0x8D40, 0)` + GL_Init;
+modos 1/2 → bind del FBO en slots 0x79e90 → 0x1ec174 (modo 1) /
+0x79e88 → 0x1ec17c (modo 2) + GL_Init. 5 callers (coincide con §6.4):
+0x395a4, 0x395c0, 0x39780, 0x6e308, 0x6e3bc. Es el conmutador de
+framebuffer/dimensión (pantalla vs FBO offscreen).
+
+### 8.7 GL_GraphicInit 0x6c820 (136 B)
+
+Base 0x79eb4 (lit 0x6c878 = 0xd688). Inicializa 7 slots 0x79E68..0x79E80:
+6 a 0 y 0x79E74 a 1.0f (`0xfe<<22`); llama `GL_Init` @0x6c870 con 4 args
+de los slots 0x79DF4/0x79DF8/0x79DFC/0x79E00.
+
+### 8.8 Lado Java y corrección honesta de nombres
+
+- Ids de método: Natives.ndkOpenGLDraw = 3633, ndkOpenGLInit = 3634,
+  ndkSurfaceChanged = 3638. `w` (Renderer de GLSurfaceView):
+  onSurfaceCreated → ndkOpenGLInit, onDrawFrame → ndkOpenGLDraw,
+  onSurfaceChanged → ndkSurfaceChanged (ya trazado en §6.2/u427, re-verificado).
+- **Corrección honesta**: u427 describió 0x6cce8 como "re-escalador" y
+  0x6e1f0 como "escritor de dims sin touch" sin nombre; u429 los identifica
+  por dynsym: son **GL_SetClip** y **GL_SetCurrentBuffer**. Las direcciones,
+  slots y semántica de §6.4 siguen siendo correctas; les faltaba el nombre.
+  La "HIPÓTESIS abierta" de §6.5 sobre quién alimenta el escritor queda
+  parcialmente resuelta: GL_SetCurrentBuffer escribe dims (5 callers) y
+  ndkSurfaceChanged va por GL_Init+GL_SetClip directamente.

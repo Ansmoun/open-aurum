@@ -305,7 +305,7 @@ Leyenda de verificación:
 |---|---|---|---|---|---|
 | 0x4b4b4 | 0x5b4b4 | `clearAllUiEffects` | zone.c, zone.h (u305; composicion con hooks + log, patron u286) | 1:1+golden | clrui_test.py |
 | 0x66b80 | 0x76b80 | `releaseAllEffectObjects` | zone.c, zone.h (u305; reset del pool 0x130a84 via env) | 1:1+golden | clrui_test.py |
-| 0x5b464 | 0x6b464 | `drawUnitEffect` | rayapp.c | 1:1 | - |
+| 0x5b464 | 0x6b464 | `drawUnitEffect` | rayapp.c | 1:1 (re-trazado u343, c05 §66: barras seleccion FillBox 0xff0000/0xff7149/0xaed9 + HP u[0x1c]*30/u[0x20] + MP (s16)u[0x1da]<<5/u[0x1d8] + boss u[2]==0x47 alpha 255-50*fase + switch u[0x96] (4/0x2d: imagenes 0x11c62c + tablas 0x7d878/b4/a8) + getEnemyType==3 jt @0x5b6dc + cola drawEmoticon 0x599bc) | - |
 | 0x66d60 | 0x76d60 | `getWeaponEffectDataIndex` | combat.c, combat.h | 1:1+golden | attack_test.py, effectstate_golden.c, effectstate_test.py |
 | 0x476de | 0x576de | `resetCardEffect` | enemyai.c | 1:1+golden | combo_test.py |
 | 0x47712 | 0x57712 | `setBaseWeaponEffect` | blade.c, combat.c, rayapp.c | 1:1+golden | attack_test.py, unitstatus_test.py |

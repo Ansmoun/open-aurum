@@ -4490,3 +4490,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   img 0x11c5cc) con fases por g 0x10ede8 y fade alpha 0x11c5ca -15 →
   freeTmpImgs + setGameStatusGameMenu(4). Sin cambios de codigo. Fila
   ASM actualizada. Cola: 9 -> 8.
+- u343 (contador real ~210): drawUnitEffect @0x5b465 (928 B) re-trazado
+  insn-a-insn (c05 §66): barras de seleccion + boss aura (alpha 255-50*
+  fase, tick 0x1ea100) + casos u[0x96] 4/0x2d (imgs 0x11c62c, tablas
+  0x7d878/7d8b4/7d8a8) + getEnemyType==3 con jt @0x5b6dc + cola
+  drawEmoticon. PENDIENTE anotado: r1 de setUnitStatus @0x5b66e. Sin
+  cambios de codigo. Fila ASM actualizada. Cola: 8 -> 7.

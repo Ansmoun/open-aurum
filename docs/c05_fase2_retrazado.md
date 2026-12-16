@@ -2297,3 +2297,60 @@ fija la secuencia exacta para la fase render).
   @0x2a7be. Epilogo @0x2a7c2.
 
 Tiempo real: ~12 min. Cola plain "1:1": 9 -> 8.
+
+## §66 u343 — drawUnitEffect 0x5b464 (928 B): re-trazado insn a insn
+
+Sin cambios de codigo (efectos sobre unidad en la pool; el trazado fija
+condiciones y llamadas exactas para la fase render).
+
+- **drawUnitEffect @0x5b465** (0x5b464..0x5b7ee): firma (u r0, y r1,
+  x r2, type u8 r3). Si (u8)type <= 1 → return @0x5b47c. Si
+  (s16)u[0xa6] == 1 y (s8)u[0x12] ∉ {9, 0xa} → drawMonsterBuffIcon(u)
+  bl 0x57f20 @0x5b49a. Si (s16)u[0xa6] == 0 y (s8)u[0] != (s8)
+  *(*(GOT 0x79318 = 0x11181c)) @0x5b4ae-be (no es su turno): barras de
+  seleccion — GRP_SetColor(0xff0000) @0x5b4c2, GRP_SetColor(0)
+  @0x5b4c8, GRP_FillBox(x-0x10, y, 0x20, 6, 0, 0) bl 0x69370
+  @0x5b4de; GRP_SetColor(0xff7149) @0x5b4e4, wHP = u[0x1c]*0x1e/u[0x20]
+  (__divsi3 0x6e9b8 @0x5b4fc), GRP_FillBox(y-0xf, x+1, wHP, 4, 0, 0)
+  @0x5b50c; GRP_SetColor(0xaed9) @0x5b512, wMP = ((s16)u[0x1da] << 5) /
+  (s16)u[0x1d8] @0x5b52a, GRP_FillBox(x-0x10, y+8, wMP, 2, 0, 0)
+  @0x5b53a. Si (s16)u[2] == 0x47 (boss) @0x5b542: fase = (tick % 12)/3
+  (tick = *(GOT 0x79250 = 0x1ea100), idivmod 0x6ea94 + divsi3
+  @0x5b54e-6); si fase == 3 → 1; GRP_SetAlpha(255 - 50*fase)
+  @0x5b568; GRP_DrawImageEX(*(gamePlayingImg 0x11c670)+0xf4, y, x+5,
+  1, [sp]=7, [sp+4]=1) bl 0x69736 @0x5b582. Si (u8)type != 0xff →
+  return @0x5b58c.
+- Switch (u8)u[0x96] @0x5b592-0xa0: == 4 → 0x5b632; == 0x2d → 0x5b5a2;
+  otro → cola 0x5b7b8.
+- **Caso 0x2d** @0x5b5a2: si *(u8*)(u+0xd4) != 0x22 → cola. k =
+  (s8)u[0xd5] % 3 (idivmod @0x5b5b4); GRP_SetAlpha(255 - 100*(2-k))
+  @0x5b5ca; GRP_DrawImage(*(0x11c62c via GOT 0x79968)+0x3c, y, x-0x2d,
+  1, [sp]=4) bl 0x6964a @0x5b5e8; loop j = 0..3 @0x5b5f8-62e:
+  GRP_SetAlpha(*(GOT 0x79c60 = 0x7d878)[k*0x10 + j]) @0x5b5fe;
+  GRP_DrawImage(*(0x11c62c)+0x40, y + (s8)*(GOT 0x79c64 = 0x7d8b4)
+  [k*4+j], x-0x2d + (s8)*(GOT 0x79c68 = 0x7d8a8)[k*4+j], 1, [sp]=4)
+  @0x5b628.
+- **Caso 4** @0x5b632: si (s16)u[0xa6] == 0: exige *(GOT 0x79324 =
+  0x110efe) (s16) == 1 @0x5b646, *(GOT 0x7949c = 0x110dae) != 3
+  @0x5b656 y (s16)u[0xac] > 5 @0x5b664; entonces u[0x1c] = u[0x20]
+  @0x5b66c, bl setUnitStatus(u, r1 heredado) 0x58df0 @0x5b66e (r1 sin
+  asignacion visible en esta ruta — PENDIENTE re-verificar),
+  *(GOT 0x7931c = 0x10fee0) = 0x12 @0x5b678. Si (s16)u[0xa6] != 0 →
+  0x5b67c: si (s8)u[0x12] == 0xa y u[0x14] <= 0: flag *(0x11c420): si
+  0 y (s16)u[0xac] == 2 → flag = 1 + play(0x1a) bl 0x58a20 @0x5b6a6;
+  si (s16)u[0xac] == 3 → *(0x11c420) = 0 @0x5b6bc.
+- **Comun** @0x5b6c0: t = getEnemyType(u) bl 0x5b44c @0x5b6c2; si t ==
+  3 → idx = (s16)u[0xac] - 2 (0..3, bhi @0x5b6d6), switch jt uqi
+  @0x5b6dc (tabla 02 0c 11 34): case 0 → GRP_DrawImage(*(0x11c62c)
+  +0x11)[+0x2c], y, x-0x12, 4, [sp]=1) bl 0x6964a @0x5b6f2; case 1/2/3
+  → GRP_SetScale(10) bl 0x69240 + GRP_DrawImageEX(img = [base+0x2c/0x30
+  /0x34], y, x-0x12, 4, [sp]=0, [sp+4]=1) bl 0x69736 @0x5b760. Flags:
+  *(0x11c420): si 0 y (s16)u[0xac] == 2 → flag = 1 + play(0x19)
+  @0x5b77a; segunda flag check → play(0x19) @0x5b79e; si (s16)u[0xac]
+  == 3 → *(0x11c420) = 0 @0x5b7b6.
+- **Cola** @0x5b7b8: r5 += 0xc8 (siguiente slot de la pool, 200 B);
+  b = *(u8*)r5; si (s8)b != 0xff: m = tick % 4 con manejo de signo
+  (@0x5b7d0-e0, and 0x80000003 + fix negativo); drawEmoticon(x - 0x41
+  + (m >> 1), y - 9, ...) bl 0x599bc @0x5b7e6.
+
+Tiempo real: ~14 min. Cola plain "1:1": 8 -> 7.

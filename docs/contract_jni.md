@@ -1022,3 +1022,41 @@ puentes Java saveData/loadData/getFileSize (§16.5/§17.1/§18.2) y
 familia de records (§18.4).
 
 Oráculo tools/jni_u439_audit.py: 42 checks, TODO CONFORME.
+
+## 19. Lado Java del audio: clases p (BGM) y r (efectos)
+
+### 19.1 Enlace de capas
+
+Los wrappers JNI nativos (§13: 0x1c398-0x1c69c) llaman a los estáticos
+de `Natives`; estos delegan en dos clases del paquete:
+
+- `Natives.m_cBGMPlayer` (campo estático, field_id 0x35F) →
+  `Lcom/oddyarts/AurumBladeEXNative/p;` — **BGM con MediaPlayer**.
+- efectos → `Lcom/oddyarts/AurumBladeEXNative/r;` — **SoundPool**.
+
+### 19.2 Clase p (BGM)
+
+Métodos (virtuales): `<init>` VL, `a()I`, `a(I)V`, `a(ZZ)Z`,
+`b()Z`, `b(ZI)Z`, `c()Z`, `d()Z`. Refs: `android.media.MediaPlayer`
+(<init>, isPlaying, prepare, release, setLooping, start, stop),
+`AssetManager.openFd`, `AssetFileDescriptor` (close /
+getFileDescriptor / getLength / getStartOffset), `Log.e`. Strings:
+"res/sound/", ".mp3", "loadAVSoundResource()", "playAVSound()",
+"stopAVSound()", "releaseAVSoundResource()". Patrón: carga el mp3 de
+assets vía openFd + prepare; a(ZZ) = play/loop (setLooping).
+
+### 19.3 Clase r (efectos)
+
+Métodos (virtuales): `<init>` VL, `a(II)`, `b(ZI)Z`, `c(ZI)Z`. Refs:
+`android.media.SoundPool` (<init> VIII, stop VI), mismo patrón de
+assets (openFd + AssetFileDescriptor). Strings: "res/sound/", ".mp3",
+"loadEffectSoundResource()", "playEffectSound()",
+"stopEffectSound()".
+
+Cadena completa del audio (§11-§19): gates/opus del .so → cola
+(§12) → tick (§14) → wrappers JNI (§13) → estáticos de Natives →
+p/MediaPlayer (BGM) y r/SoundPool (efectos) con mp3 de assets
+"res/sound/".
+
+Oráculo tools/jni_u441_audit.py: 37 checks, TODO CONFORME (harvest
+tolerante de bytecode dex: sget/invoke/const-string).

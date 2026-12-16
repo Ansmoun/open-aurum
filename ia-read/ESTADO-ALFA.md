@@ -5496,3 +5496,17 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - Regenerada tras §11-§18 de contract_jni: ninguna cita nueva a
   revisar; las direcciones del capítulo audio/persistencia quedan
   cubiertas por los oráculos u432-u439.
+
+## u441 — contract_jni §19 lado Java del audio (clases p y r)
+
+- p = BGM: MediaPlayer (setLooping/start/stop/prepare/release/
+  isPlaying) con assets "res/sound/*.mp3" vía AssetManager.openFd;
+  8 métodos virtuales.
+- r = efectos: SoundPool (<init> VIII, stop VI), mismos assets;
+  4 métodos virtuales.
+- Enlace: Natives.m_cBGMPlayer (field 0x35F) → p; la cadena completa
+  del audio queda: gates .so → cola → tick → wrappers JNI → estáticos
+  Natives → p/r → MediaPlayer/SoundPool.
+- Nota de herramienta: dexread.D es memoryview (sin .hex); harvest de
+  bytecode requiere bytes(). Oráculo tools/jni_u441_audit.py: 37
+  checks, TODO CONFORME.

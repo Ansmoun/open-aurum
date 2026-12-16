@@ -1541,3 +1541,20 @@ Oráculo tools/jni_u458_audit.py: TODO CONFORME.
   de los wrappers.
 
 Oráculo tools/jni_u459_audit.py: TODO CONFORME.
+
+## 36. Corrección: UPLOAD/DOWN son UI, no nativos (u461)
+
+Enmienda a §34/§35: el desglose de 0x1E760 muestra que NO es un
+wrapper JNI. Es una función de UI del menú de ranking que llama a
+bladeLevel (0x61964, r2=0x8D) @0x1E77E, dibuja la etiqueta "UPLOAD"
+con sub_60998 (r0=str UPLOAD, r1=0x46, r2=[r5,#0xC]-0x19, r3=4)
+@0x1E79A y sub_61670 @0x1E7AC, y termina en la variante con r4.
+Es decir: "UPLOAD" @0x74E59 y "DOWN" @0x74F66 son TEXTO dibujado en
+el menú de ranking, no nombres de métodos JNI. Lo de §34/§35 sobre
+"funciones de subida/descarga" queda REFUTADO; la única parte que
+sigue en pie es el mapa de referencias (KEY_STR_4, KEY_STR_68, y las
+coordenadas 0x1E78A/0x1EA90 como sitios de uso del texto).
+HIPÓTESIS marcada: sub_60998/sub_61670 son rutinas de dibujo de texto
+(guardan str + posición + color), no verificado su rol exacto.
+
+Oráculo tools/jni_u461_audit.py: TODO CONFORME.

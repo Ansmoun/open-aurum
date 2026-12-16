@@ -5881,3 +5881,14 @@ Contador: 7612 s.
   Sin regresiones tras las correcciones de u452/u458-bis.
 - Nota: jni_u451 no existe como archivo (u451 fue la corrección de
   errata del oráculo u450, sin oráculo propio).
+
+## u461 — contract_jni §36: UPLOAD/DOWN son UI, no nativos
+
+- Desglose de 0x1E760: llama bladeLevel (0x61964) @0x1E77E, dibuja
+  "UPLOAD" con sub_60998 (str, x=0x46, y=[r5,#0xC]-0x19, 4) @0x1E79A
+  y sub_61670 @0x1E7AC. REFUTADO lo de §34/§35 sobre "funciones de
+  subida/descarga": UPLOAD/DOWN son TEXTO del menú ranking, no
+  métodos JNI. §36 enmienda ambos.
+- HIPÓTESIS marcada: sub_60998/sub_61670 = rutinas de dibujo de texto.
+- Corrección hecha ANTES del commit (lección u458-bis aplicada).
+- Oráculo tools/jni_u461_audit.py: 3 checks, TODO CONFORME.

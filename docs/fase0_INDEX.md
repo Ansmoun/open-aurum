@@ -1165,3 +1165,34 @@ EOF
   fill entero; DrawBox sin inset, esquinas doble-pintadas) — mis 2
   flaggas siguen pendientes de su respuesta; nada que verificar.
 - Siguiente: touchevent (u67-u73), uibox (u79-u81).
+
+## Rev. 114 (2026-12-16, B-F2) — B-F2.4: Fase 2 [C05] re-trazado touchevent (u67-u73) — CONFORME
+
+- B-F2.4 (BRAVO): re-trazado insn-a-insn de las 7 PORTADAS de touchevent
+  contra ELF (ASM fresco capstone skipdata, /tmp 0x22d74..0x22e70 +
+  0x23104..0x23290). **SIN cambios de código: port CONFORME en las 7.**
+  - u67 initTouchEvent 0x22e50..66: bl 0x22e30 + t[0x10] 0->1. ✓
+  - u68 pressGameTouchEvent 0x22d74..ae: t[0x10]=0 ANTES del swap
+    @0x22d88; axis view==2?x:y @0x22d8c-90; mirror vista!=2 = *0x1ec18c-x
+    @0x22d96-9e (quirk vista 2: mirror=y); t[0x11]=1 @0x22da2; t[4]/t[8]/
+    t[0xc] @0x22da6..aa; t[0x14..0x17]=0 (str palabra @0x22dac = los 4
+    bytes del port). ✓
+  - u69 releaseGameTouchEvent 0x22dec..e1a: *t=axis, t[4]=mirror,
+    t[0x11]=0 @0x22e18; NO toca t[0x10] ni t[8..0xc]. ✓
+  - u70 dragGameTouchEvent 0x22db8..e2: gemelo de release sin t[0x11]. ✓
+  - u71 pressTouchEvent 0x23104..72: gate checkReturnKey bl 0x60b88
+    (procede ==0) @0x2310e-14; escala si *0x1ec180 (x=*0x1ec198/*0x1ec1a0
+    @0x23120..32, y=*0x1ec194/*0x1ec19c @0x23132..46, blx __divsi3
+    0x6e9b8); gate readyTouchPress bl 0x22d60 (procede !=0) @0x23148..4e;
+    pressGameTouchEvent bl 0x22d74 @0x23154; isPad bl 0x6c090: pad ->
+    gamePlayingPressTouch4iPad(x,y,0) bl 0x5092c @0x23166-68, no-pad ->
+    gamePlayingPressTouch(x,y) bl 0x5053c @0x2316e. ✓
+  - u72 releaseTouchEvent 0x2318c..ea: SIN checkReturnKey (único); escala;
+    releaseGameTouchEvent bl 0x22dec @0x231cc; pad -> 0x50c84(x,y)
+    @0x231dc, no-pad -> 0x50854(x,y) @0x231e6 (2 args ambos). ✓
+  - u73 dragTouchEvent 0x23204..6e: gate checkReturnKey; escala; SIN
+    readyTouchPress; dragGameTouchEvent bl 0x22db8 @0x2324c; pad ->
+    0x5092c(x,y,1) movs r2,#1 @0x2325c, no-pad -> 0x5053c(x,y,1) movs
+    r2,#1 @0x23268. ✓
+- Tests: tests/touchevent_test.py 10/10 OK (golden sin cambios).
+- Siguiente: uibox (u79-u81).

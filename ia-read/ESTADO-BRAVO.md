@@ -514,6 +514,10 @@ Verificación del rebase (números):
   verificados insn-a-insn. Detalle en docs/fase0_INDEX.md rev. 113.
   Tests 8/8 OK. Frontera: main +3 commits ALFA; grp.c sigue sin corregir
   (FillBox 2/3, DrawBox inset) — pendiente de ALFA.
-- Siguiente: touchevent (u67-u73), uibox (u79-u81) — mismo estándar.
+- **B-F2.4** HECHA: Fase 2 [C05] touchevent (u67-u73, 7 fns) — CONFORME
+  todas, sin cambios de código. Gates checkReturnKey (release NO),
+  escala __divsi3, readyTouchPress solo en press, r2=0/1 gamePlaying*,
+  mirrors vista 2. Detalle en docs/fase0_INDEX.md rev. 114. Tests 10/10 OK.
+- Siguiente: uibox (u79-u81) — mismo estándar.
 - Cola del día: Fase 2 en mis carriles; verificación cruzada grp.c cuando
   ALFA la suba; U-F0.116 NO implementar ([C06]).

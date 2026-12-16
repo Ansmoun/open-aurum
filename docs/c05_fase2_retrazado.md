@@ -1795,3 +1795,34 @@ Golden: popup_test.py + seccion capstone 0x4b3ba (bl targets 0x22e24/
 0x277bc/0x22d60/0x22fac/0x22f88, ldm del record, campos del rect
 0x18/0x1c/0x30/0x34, rsbs -> -5) — 46 checks VERDE. make all 0
 warnings. Tiempo real: ~10 min (medido por contador, cierre en min 187).
+
+## §55 u331 — gamePlayingKeyPressed 0x4f75c / gamePlayingKeyReleased
+## 0x47274: re-trazado completo
+
+gamePlayingKeyPressed (10 B, dynsym 0x4f75d): wrapper — push {r3,lr};
+movs r1,#1; bl 0x4f5b8 (dispatch comun de teclas de juego, r0 = codigo
+de tecla, r1 = 1 pressed); pop. El dispatch 0x4f5b8 (~0x180+ B) es
+funcion aparte sin dynsym (queda para unidad propia si procede).
+
+gamePlayingKeyReleased (48 B, dynsym 0x47275):
+  b = *(u8*)gameStatus 0x110f01 (GOT 0x79374 = lit 0x320fa + pc
+  0x4727a); r2 = (s8)b (lsls/asrs @0x4727c-da);
+  if (b == 1) *(u8*)shotReleased 0x110004 (GOT 0x79440 = lit 0x321b6 +
+  pc 0x4728a) = r2; (@0x47280-0x4728a)
+  *(u8*)nextFieldMove 0x110f05 (GOT 0x79368 = lit 0x320d4 + pc
+  0x47294) = 8; (@0x4728c-0x47294)
+CORRECCION de lectura propia en vuelo: primer slot es gameStatus (no
+maxClearCashDungeon — esa lectura venia de un typo 0x79274 vs 0x79374)
+y el tercero es nextFieldMove 0x110f05 (no portalLastVisit — typo de
+pc: add @0x47290 -> pc = 0x47294, slot 0x79368). Globals verificadas
+por dynsym: gameStatus 0x110f01 (1 B), shotReleased 0x110004 (1 B),
+nextFieldMove 0x110f05 (1 B).
+
+Port: keyevt.c llama por hooks env->game_playing_key_pressed/released
+(keyevt.h:29-30); los cuerpos reales se cablean fuera del env. SIN
+cambios de codigo.
+Golden: keyevt_test.py + seccion capstone (wrapper bl 0x4f5b8/r1=1;
+slots GOT -> gameStatus/shotReleased/nextFieldMove; cmp #1; strb 8) —
+20 checks VERDE. make all 0 warnings. Fila 0x4f75c/0x47274
+actualizadas. Tiempo real: ~13 min (medido por contador, cierre en min
+179).

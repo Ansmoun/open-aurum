@@ -4397,3 +4397,15 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   vigente popup.h:56: motor touch pendiente) — fila actualizada con
   nota. Golden: popup_test.py + capstone 0x4b3ba — 46 checks VERDE.
   make all 0 warnings. c05 §54. Tiempo real: ~10 min (medido).
+- u331 (contador real 179): gamePlayingKeyPressed @0x4f75c (10 B) —
+  wrapper: movs r1,#1; bl 0x4f5b8 (dispatch comun de teclas; el
+  dispatch queda como funcion aparte sin dynsym, unidad futura).
+  gamePlayingKeyReleased @0x47274 (48 B) — b = *(u8*)gameStatus
+  0x110f01 (GOT 0x79374); if (b==1) shotReleased 0x110004 = 1;
+  nextFieldMove 0x110f05 (GOT 0x79368) = 8. CORRECCION de mis lecturas
+  en vuelo: gameStatus (no maxClearCashDungeon, typo 0x79274/0x79374) y
+  nextFieldMove (no portalLastVisit, typo pc 0x47292->0x47294);
+  documentado en c05 §55. Port: hooks env ya cubren (keyevt.h:29-30),
+  sin cambios de codigo. Golden: keyevt_test.py + capstone — 20 checks
+  VERDE. make all 0 warnings. Filas 0x4f75c/0x47274 actualizadas.
+  Tiempo real: ~13 min (medido).

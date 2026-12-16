@@ -644,8 +644,8 @@ Leyenda de verificación:
 | 0x2a7f0 | 0x3a7f0 | `drawViolence` | boot.c | 1:1+golden | bootlogo_test.py |
 | 0x4778c | 0x5778c | `flyMeToTheMoon` | combat.h, rayapp.c | 1:1+golden | combo_test.py, skill_test.py |
 | 0x606b8 | 0x706b8 | `freeGamePlayingImgs` | zone.c, zone.h | 1:1+golden | bootload_test.py, gpi_golden.c, gpi_test.py |
-| 0x4f75c | 0x5f75c | `gamePlayingKeyPressed` | keyevt.c, keyevt.h | 1:1 | - |
-| 0x47274 | 0x57274 | `gamePlayingKeyReleased` | keyevt.c, keyevt.h | 1:1 | - |
+| 0x4f75c | 0x5f75c | `gamePlayingKeyPressed` | keyevt.c, keyevt.h | 1:1 (re-trazado u331, c05 §55) | keyevt_test.py |
+| 0x47274 | 0x57274 | `gamePlayingKeyReleased` | keyevt.c, keyevt.h | 1:1 (re-trazado u331, c05 §55) | keyevt_test.py |
 | 0x55f80 | 0x65f80 | `gamePlayingPaint` | hud.c, hud.h, levelup.h … | 1:1+golden | levelup_golden.c |
 | 0x61db4 | 0x71db4 | `getProcessTime` | boot.c, boot.h | 1:1+golden | bootlogo_test.py, combo_test.py |
 | 0x225b0 | 0x325b0 | `initFunction` | mystat.h | 1:1 | - |

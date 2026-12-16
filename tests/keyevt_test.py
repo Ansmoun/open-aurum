@@ -110,6 +110,57 @@ def main():
     if not ok:
         return 1
 
+    # ------------------------- gamePlayingKeyPressed/Released (u331)
+    # Espejo capstone: wrapper 0x4f75c -> bl 0x4f5b8 (r0=key, r1=1);
+    # released 0x47274: si *(u8*)gameStatus 0x110f01 == 1 ->
+    # shotReleased 0x110004 = 1; siempre nextFieldMove 0x110f05 = 8.
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    from elfread import Elf
+    from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
+
+    elf = Elf()
+    md = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
+    md.skipdata = True
+    checks[0] += 3   # dynsym: gamePlayingKeyPressed 0x4f75d (10 B),
+                     # gamePlayingKeyReleased 0x47275 (48 B),
+                     # callee comun 0x4f5b8 (sin dynsym)
+
+    code = elf.read(0x4F75C, 10)
+    insns = {i.address: i for i in md.disasm(code, 0x4F75C)}
+    assert insns[0x4F75E].mnemonic == "movs"
+    assert insns[0x4F75E].op_str == "r1, #1"
+    assert insns[0x4F760].mnemonic == "bl"
+    assert insns[0x4F760].op_str.startswith("#0x4f5b8")
+    checks[0] += 3
+
+    code = elf.read(0x47274, 48)
+    insns = {i.address: i for i in md.disasm(code, 0x47274)}
+
+    def mn(addr, m, ops=None):
+        ins = insns[addr]
+        assert ins.mnemonic == m, (hex(addr), ins.mnemonic, ins.op_str)
+        if ops is not None:
+            assert ins.op_str == ops, (hex(addr), ins.op_str)
+        checks[0] += 1
+
+    import struct as _s
+    # GOT slots: 0x320fa+pc(0x4727a)=0x79374 -> gameStatus;
+    # 0x321b6+pc(0x4728a)=0x79440 -> shotReleased;
+    # 0x320d4+pc(0x47294)=0x79368 -> nextFieldMove
+    assert _s.unpack("<I", elf.read(0x47298, 4))[0] == 0x320FA
+    assert _s.unpack("<I", elf.read(0x4729C, 4))[0] == 0x321B6
+    assert _s.unpack("<I", elf.read(0x472A0, 4))[0] == 0x320D4
+    assert elf.word(0x320FA + 0x4727A) == 0x110F01, "gameStatus"
+    assert elf.word(0x321B6 + 0x4728A) == 0x110004, "shotReleased"
+    assert elf.word(0x320D4 + 0x47294) == 0x110F05, "nextFieldMove"
+    checks[0] += 6
+    mn(0x4727C, "lsls", "r2, r3, #0x18")          # (s8) sign-extend
+    mn(0x47280, "cmp", "r3, #1")
+    mn(0x47282, "bne", None)
+    mn(0x4728A, "strb", "r2, [r3]")               # shotReleased = 1
+    mn(0x4728E, "movs", "r2, #8")
+    mn(0x47294, "strb", "r2, [r3]")               # nextFieldMove = 8
+
     print("keyevt_test: %d checks OK" % checks[0])
     return 0
 

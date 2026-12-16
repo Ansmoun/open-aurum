@@ -1786,3 +1786,11 @@ Enigmas abiertos (para la próxima sesión):
 - stopVibrator 0x1C9D8 sin bl directo: posible llamada indirecta o vía tabla.
 - KEY_STR_68 sin refs criptográficas (u462-u463: refs de dibujo de texto).
 - Desglose de clases Java restantes más allá de Natives y la clase compartida del ranking.
+
+## 51. Cierre del enigma stopVibrator (u488)
+
+- **Cero literales**: ningún wrapper de la familia JNI (startVibrator 0x1C968, stopVibrator 0x1C9D8, requestPurchaseItem 0x1C8C4, checkNetworkStatus 0x1C704, isPlayingBGM 0x1C4E0, createBitmapBuffer 0x1CBD8) aparece como palabra de 4 bytes en .text 0x1000-0x77A9C. Todo llamador nativo usa `bl` directo, nunca pools.
+- **stopVibrator 0x1C9D8: cero `bl`** en todo .text → NO tiene llamador nativo. Es punto de entrada JNI invocado solo desde Java. ENIGMA CERRADO.
+- **Corrección honesta de u455**: el `bl` a startVibrator está en **0x60CEC**, no 0x60CBC; 0x60CBC es la ENTRADA de la función triple gate (§33). Único sitio, verificado por censo.
+- Estructura del gate (fase0_dis2 0x60CBC-0x60CF4): pendiente==0 → salida; setting(int8)<=0 → salida; estado *(0x79D28)≠0 → `bl startVibrator` @0x60CEC; estado==0 → `bl helper 0x60CA0` @0x60CE6 → solo resetea flags (`movs r2,#0; strb r2,[pendiente]; str r2,[estado]; bx lr`), SIN llamada JNI.
+- El helper 0x60CA0 es compartido: 11 llamadores en .text.

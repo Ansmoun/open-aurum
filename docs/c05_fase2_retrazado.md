@@ -4625,3 +4625,21 @@ positivos por formato del separador en el comparador; normalizado).
   caso (no bloqueante: la puerta setLoadType→setGamePlayStatus ya cubre
   el flujo de partida de §94.1).
 - Mismo mecanismo de ventana GOT negativa que §94.1 (r4=0x79EB4).
+
+### §94.3 — Añádase (u400, 2026-12-16): setGameReadyStatus 0x479e1 (16 B) + freeObject 0x47331 (52 B) trazados insn a insn
+
+- **setGameReadyStatus 0x479e1** (16 B, dynsym 451): setter de 1 byte —
+  `*(u8*)(*(GOT 0x799B0 → 0x1101E0)) = arg` (resolve 0x479e6+0x31fca
+  lit @0x479ec). Global "ready" en 0x1101E0.
+- **freeObject 0x47331** (52 B, dynsym 450): libera la tabla de objetos
+  del mapa — base = *(GOT 0x79478 → **0x110F08**) (resolve
+  0x4733a+0x3213e lit @0x4735c); loop i = 0..0x90 (**145 objetos**,
+  stride **0x10 B**): `if (*(u32*)(obj + i*0x10 + 4) != 0) → bl
+  freeImageGameObject 0x45e15` (20 B, dynsym 1346) @0x47344; al final
+  `*(u32*)(*(GOT 0x79458 → 0x10670C)) = 0` (resolve
+  0x47356+0x32102 lit @0x47360) — el MISMO slot que returnUnitToPool
+  limpia (§92: "*(slot 0x79458)=0"), corroborando que 0x10670C es el
+  contador/puntero compartido de slots activos.
+- Layout tabla de objetos: 145 × 16 B en 0x110F08, campo +4 = handle
+  vivo. freeObject es el barrido de limpieza llamado por setLoadType
+  (§94.1).

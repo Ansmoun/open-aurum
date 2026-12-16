@@ -4931,3 +4931,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u399 (contador real 152): setGameStatusGamePlaying 0x4a8c5 — tabla
   case_uqi 13 casos extraída exacta; flujo documentado, PENDIENTE fino
   por caso anotado. c05 §94.2.
+- u400 (contador real 153): setGameReadyStatus 0x479e1 (byte
+  0x1101E0) + freeObject 0x47331 (145 objs stride 0x10 @0x110F08,
+  freeImageGameObject, contador 0x10670C compartido). c05 §94.3.

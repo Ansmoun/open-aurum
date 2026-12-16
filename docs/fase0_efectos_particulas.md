@@ -7251,7 +7251,7 @@ insn-exacto). Sin cambios de código (lane BRAVO).
 
 ### §36.103 — Cross-check ALFA A-V15: B-M5.12 (§37 de BRAVO, commit 25d8849: updateAllEffectObject 0x67060 + initEffectObject 0x67ad0) — §37.1 CONFORME; §37.2 DIVERGENCIA (2 defectos)
 
-Verificación insn-a-insn por ALFA (reloj 77) contra el ELF.
+Verificación insn-a-insn por ALFA (reloj 76) contra el ELF.
 
 §37.1 updateAllEffectObject 0x67060 — CONFORME 100%:
 - count releído cada vuelta: ldr r1,[r7] @0x6709e, r7 = *(0x79d94)

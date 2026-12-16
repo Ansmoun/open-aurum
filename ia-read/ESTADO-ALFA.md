@@ -4912,3 +4912,5 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u393 (contador real 146): setUnitStatus 0x58df1 trazado — status byte
   +0x96, switch {4,5,0xB,0x2D}, isHeroUnit + decideRunByRandomRate(90),
   timer +0xCC (0xFFFFFF / 0xA), máscara 1<<aux. c05 §93.
+- u394 (contador real 146): isHeroUnit 0x58d49 = ((s8)rec[0] ==
+  (s8)ptrs[0][0]) via GOT 0x79318; 22 callers. c05 §93.1.

@@ -4507,3 +4507,17 @@ positivos por formato del separador en el comparador; normalizado).
   (solo escribe +0x96 y limpia +0xAC si cambió).
 - Verificación doble: bls 0x58d49/0x6bb81 y GOT 0x793A0 → 0x110A0D
   verificados; lit 0xFFFFFF @0x58ec8; dynsym 667/1639.
+
+### §93.1 — Añádase (u394, 2026-12-16): isHeroUnit 0x58d49 (32 B, dynsym 667) trazado + censo
+
+- `isHeroUnit(rec) = ((s8)rec[0] == (s8)(*ptrs)[0])` — compara el tipo
+  del record contra el tipo del HÉROE (ptrs[0], grupo 0 de §92): GOT
+  resolve 0x58d50 + 0x205c8 (lit @0x58d64) = **0x79318 (slot ptrs)**,
+  `ldr r3,[r3]; ldrb r3,[r3]` @0x58d4e-0x58d56. Comparación con idiom
+  `subs + rsbs + adcs` @0x58d5c-0x58d60 → return 1/0. Sin estado.
+- **Censo de callers: 22** — runCutScene ×2, normalHitUnit ×4,
+  skillHitUnit ×3, updateMovingToEnemyPos, updateChaseEnemyPos,
+  updateGolemCanonPos, attackEnemyUsingSkill, useSkill ×2,
+  setSkillAffectedBuff, setSkillBuff, getPlusAbilityByBuf,
+  setUnitStatus+0x32 (§93), moveMap+0x30, getSetNameDefineIdx, levelUp.
+  Criterio de "héroe" transversal del juego = tipo == ptrs[0][0].

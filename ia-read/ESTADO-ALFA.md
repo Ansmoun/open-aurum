@@ -6099,3 +6099,4 @@ Contador: 7612 s.
 - u507: bateria total 55/55 oraculos TODO CONFORME (u506 incluido).
 - u508: getFileSize confirmado entre los 42 lectores del slot env; doble indirección ldr r5,[r5] idéntica en sitios. 5 checks TODO CONFORME (contract_jni §60).
 - u509: bateria total 56/56 oraculos TODO CONFORME (u508 incluido).
+- u510: métrica final — 1424 checks en 56 oráculos (56/56 TODO CONFORME).

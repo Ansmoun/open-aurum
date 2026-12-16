@@ -5045,3 +5045,19 @@ cerrado por los dos extremos (despacho y callers).
   play` @0x1EC9A con r0 = 0x1B (27) (y camino vecino movs r0,#0x1C @0x1EC96
   → play(28,0)). No hay sites de setGameStatusGameMenu ocultos: el censo
   §98 (11 bl) es EXACTO.
+
+### §98.3 — u415: PENDIENTE de §98.2 resuelto — loadType canónico = *(u32*)0x106750 (GOT 0x793CC)
+
+setLoadType 0x22885 (base r4 = 0x79EB4, lit 0x57624@0x2291C + pc@0x2288C)
+verificado en su prólogo:
+
+- @0x2288E-0x22890: `r3 = *(GOT 0xfffff524 → 0x793D8 → 0x10674C)`; `strb
+  r2(0), [r3]` → **setLoadType RESETA la fase de carga** *(u8*)0x10674C =
+  0 al fijar un loadType nuevo — cierre perfecto del ciclo con updateLoad
+  §97 (que la incrementa por tick).
+- @0x22894-0x22896: `r3 = *(GOT 0xfffff518 → 0x793CC)`; `str r0, [r3]` →
+  **loadType = *(u32*)0x106750**. getLoadType (§98.2) lee exactamente esa
+  word: la canónica. La nota de §98.2 sobre GOT 0x793D0→0x106758 era el
+  slot de setGamePlayStatus (estado de juego, global vecina) — sin
+  conflicto, dos globals distintas.
+- Después: `cmp r0, #3; bhi skip; bl case_uqi` (§94.1 ya trazado).

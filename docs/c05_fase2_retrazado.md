@@ -2737,3 +2737,75 @@ dos lsls 0x4e408/0x4e40a (raw 0303/0503) dejan r3 = ret << 20 (el
 primer lsls #0xc es sobrescrito por el #0x14). PENDIENTE (1) CERRADO.
 PENDIENTE (2) (suma ponderada 5 tablas) sigue abierto, sin impacto en
 el port (hook).
+
+## §72 u351 — clearFieldAllUnit 0x47a55 (100 B, 0x47a54..0x47ab8: cuerpo 88 B + pool 0x47aac..0x47ab8): re-trazado insn a insn
+
+Función sin mapear en ASM-VERIFICACION.md; dynsym 448: `00047a55 100 FUNC GLOBAL clearFieldAllUnit` (size 100). Callee interno: `returnUnitToPool` dynsym 392: 0x46d65 (92 B), llamada en bl 0x47a7a.
+
+### Trazado
+
+```
+0x47a54  push {r0,r1,r2,r4,r5,r6,r7,lr}      ; sp[0..2] = 3 locales (r0 usado como flag en sp[0])
+0x47a56  ldr r4,[pc,#0x54]  ; lit@0x47aac=0x318b6
+0x47a58  subs r3,r0,#1
+0x47a5a  sbcs r0,r3                          ; r0 = (arg0 != 0) ? 1 : 0  (idioma subs/sbcs; negativos también → 1)
+0x47a5c  mov r2,sp
+0x47a5e  add r4,pc                           ; eff=0x79318 (.got) → valor inicial 0x11181c
+0x47a60  ldr r4,[r4]                         ; r4 = P_base  (array de 3 structs, stride 0xa0, cada uno empieza con array de u32 = punteros de unidad)
+0x47a62  movs r6,#0                          ; i = 0
+0x47a64  strb r0,[r2]                        ; sp[0] = flag
+; --- cabeza de bucle externo (i = grupo 0..2) ---
+0x47a66  cmp r6,#0
+0x47a68  bne 0x47a82                         ; i>0: entra SIEMPRE al bloque de grupo
+; --- solo iteración i==0: check del flag ---
+0x47a6a  mov r2,sp
+0x47a6c  ldrb r2,[r2]                        ; flag (re-leído, constante)
+0x47a6e  lsls r3,r2,#24
+0x47a70  lsrs r3,r3,#24                      ; uxtb
+0x47a72  bne 0x47a82                         ; flag!=0 → procesar grupo 0
+0x47a74  b 0x47a98                           ; flag==0 → grupo 0 SALTADO (sin returnUnitToPool, sin zero de count[0])
+; --- bloque de grupo (0x47a82..0x47a96) ---
+0x47a82  ldr r5,[pc,#0x2c]  ; lit@0x47ab0=0x31a3a
+0x47a86  add r5,pc                           ; eff=0x794c4 (.got) → 0x111818
+0x47a88  ldr r5,[r5]                         ; r5 = P_count (bytes counts[3], (s8) cada uno)
+0x47a84  movs r7,#0                          ; j = 0
+0x47a8a  adds r3,r6,r5                       ; r3 = P_count + i
+0x47a8c  movs r2,#0
+0x47a8e  ldrsb r2,[r3,r2]                    ; count_i = (s8)P_count[i]
+0x47a90  cmp r7,r2
+0x47a92  blt 0x47a76                         ; j < count_i
+0x47a76  lsls r3,r7,#2
+0x47a78  ldr r0,[r4,r3]                      ; r0 = P_base_grp[j]  (u32 ptr de unidad)
+0x47a7a  bl 0x46d64                          ; returnUnitToPool(ptr)
+0x47a7e  adds r7,#1
+0x47a80  b 0x47a8a
+0x47a94  movs r2,#0
+0x47a96  strb r2,[r3]                        ; P_count[i] = 0
+; --- incremento externo ---
+0x47a98  adds r6,#1
+0x47a9a  adds r4,#0xa0                       ; grupo siguiente: +0xa0 bytes
+0x47a9c  cmp r6,#3
+0x47a9e  bne 0x47a66
+; --- cierre ---
+0x47aa0  ldr r3,[pc,#0x10]  ; lit@0x47ab4=0x31edc
+0x47aa4  add r3,pc                           ; eff=0x79984 (.got) → 0x110020
+0x47aa6  ldr r3,[r3]
+0x47aa8  str r2,[r3]                         ; *(u32*)(*(0x79984)) = 0
+0x47aaa  pop {r0,r1,r2,r4,r5,r6,r7,pc}
+; pool 0x47aac..0x47ab8: 0x318b6, 0x31a3a, 0x31edc (offsets ADR)
+```
+
+### Semántica y QUERK (byte-level, verificado)
+
+- Firma: `void clearFieldAllUnit(int arg0)`; flag = (arg0 != 0) vía subs/sbcs.
+- Registro de campo: `.got 0x794c4 → 0x111818` = counts[3] (bytes con signo), `.got 0x79318 → 0x11181c` = base de arrays de punteros (3 structs de stride 0xa0; grupo i usa punteros en base + 0xa0*i, count en 0x111818+i). Layout contiguo: 0x111818..0x11181a = counts, 0x11181c = base punteros (los 3 slots .got iniciales verificados en .data: 0x78318=1c181100, 0x784c4=18181100, 0x78984=20001100).
+- **QUERK**: el flag solo se comprueba en la iteración i==0 (bne 0x47a68 salta el check para i=1,2). Con arg0==0 (caller updateGamePlaying @0x55798): grupo 0 NO se limpia (ni returnUnitToPool ni count[0]=0), grupos 1 y 2 sí. Con arg0!=0: los 3 grupos se limpian.
+- Cierre incondicional: u32 en *(0x79984→0x110020) = 0 (todas las ramas lo alcanzan).
+- Callers (bl, barrido completo .text con decodificación BL J1/J2 correcta): 0x228e6 en `setLoadType` 0x22885 (r0=1: clear total), 0x22c8e en `updateLoad` 0x22b91 (r0=1), 0x55798 en `updateGamePlaying` 0x55719 (r0=0: conserva grupo 0). Coincide con A-V11 §9.8 (bl 0x47a54 en updateGamePlaying) y con la nota de §69/u345 (los no-líderes desactivados tras recarga).
+- 0x111818/0x11181c/0x110020 están en .bss (0x1062d8.., NOBITS): cero bytes en fichero; los valores los instala el runtime. Escaneo de literales absolutos de estas direcciones en .text: solo falsos positivos (bytes de insn). PENDIENTE: sitios de REGISTRO (quién escribe counts[] y los punteros) no localizados por escaneo simple — acceso a los slots .got vía ADR PC-relativo (mismo patrón que en esta función); correlato del port: los grupos ya gestionados por npc_register_occ/zh_load_map (§69), estado final equivalente.
+
+### Verificación
+
+- Dump 0x47a54..0x47b20 (disann) + bytes crudos de TODAS las ramas verificadas: bne@0x47a68 d10b→0x47a82, b@0x47a74 e010→0x47a98, blt@0x47a92 dbf0→0x47a76, b@0x47a80 e003→0x47a8a, bne@0x47a9e d1e2→0x47a66.
+- dynsym: clearFieldAllUnit (448, 0x47a55, 100), returnUnitToPool (392, 0x46d65, 92), setLoadType/updateLoad/updateGamePlaying (contenedores de los 3 bl).
+- Secciones: .data vaddr 0x7a000 (delta 0x1000 uniforme), .bss 0x1062d8 NOBITS.

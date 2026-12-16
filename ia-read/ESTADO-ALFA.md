@@ -4622,3 +4622,13 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   9.1/9.5/9.7 corregidas bien; residual en 9.8: loop de A6 usa slot
   *(0x794c4)→0x111818, no 0x79318→0x11181c (esa es la fuente del arg
   de updateUnitActionCount). Evidencia en fase0 §36.105.
+- u351 (contador real 80): re-trazado insn-a-insn de clearFieldAllUnit
+  0x47a55 (100 B, sin mapear en ASM-VERIFICACION). Semántica: limpia
+  registro de campo (3 grupos stride 0xa0, counts (s8) en 0x111818,
+  punteros en 0x11181c, todo vía .got 0x79318/0x794c4/0x79984) con
+  returnUnitToPool 0x46d65 y cierra con u32 en *(0x79984→0x110020)=0.
+  QUERK byte-level: el flag (arg0!=0, subs/sbcs) SOLO se comprueba en
+  i==0 → con arg0=0 (updateGamePlaying @0x55798) el grupo 0 no se
+  limpia; setLoadType @0x228e6 y updateLoad @0x22c8e pasan 1 (total).
+  Callers hallados por barrido BL completo. Registro (setters de
+  counts/punteros) = PENDIENTE. Detalle en c05 §72.

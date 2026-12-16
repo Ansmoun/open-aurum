@@ -4532,3 +4532,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   "%d/%d"). Sin cambios de codigo. Ids de stats -> etiquetas
   KEY_STR_* PENDIENTE (no afecta). Fila ASM actualizada.
   COLA plain "1:1": 2 -> 0. FASE 2 [C05] AGOTADA (46/46).
+- A-V1 (contador real ~262): cross-check de B-M5.9 (§36.88 de BRAVO)
+  insn-a-insn contra el ELF: CONFORME, sin divergencias (solo nota
+  cosmética de convención de anclas pc+4). Registrado en §36.89
+  (append-only, no toca el trazado de BRAVO).

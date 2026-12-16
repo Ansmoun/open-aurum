@@ -6704,3 +6704,32 @@ el port. Slots resueltos con literales pc-rel (ancla = insn `add rx, pc`):
   (stubs PT/SB), espejo +modelo de capas; 3 casos nuevos (front_all_gates,
   back_all_gates, front_all_null_break) → 27/27 OK. Suite 153/153, make
   all 0 warnings (wiring = COORD). U-F0.116 NO implementado.
+
+## 36.89 A-V1 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.9 (no modifica el trazado de BRAVO)
+
+Verificación cruzada insn-a-insn de §36.88 con dump fresco (capstone,
+mismo ELF; el que NO escribió verifica). Resultado: CONFORME, sin
+divergencias.
+
+- drawFrontAllEffect 0x68e64: count *(0x79d94) (lit @0x68ec8=0x10f26,
+  add @0x68e6a) ✓; list *(0x79d90) (lit @0x68ecc=0x10f18, add @0x68e74)
+  ✓; gates ldrb [r0,#4] beq @0x68e7e-82 + ldr [r0,#0x24] blt
+  @0x68e84-88 + bl 0x6776c @0x68e8a ✓; NULL efectos beq 0x68eb6
+  @0x68e7c con adds r5,r0,#0 @0x68eb6 (loop 1 cortado, quirk) ✓;
+  partículas: list *(0x79dbc) (lit @0x68ed0, add @0x68e9e), NULL beq
+  0x68ec4 @0x68ea6 (pop directo) ✓, byte rec[8] beq @0x68ea8-ac, bl
+  0x68d74 @0x68eae ✓, count *(0x79dc0) (lit @0x68ed4, add @0x68eba) ✓;
+  tamaño 0x74 B (pop @0x68ec4) ✓.
+- drawBackAllEffect 0x68ed8: bl 0x679ac PRIMERO @0x68edc ✓; mismos 4
+  slots (lits @0x68f40/44/4c/48) ✓; gates invertidos: bne @0x68efa
+  (rec[4]==0 dibuja), blt @0x68f00, bl 0x6776c @0x68f02; rec[8] bne
+  @0x68f20-24 (==0 dibuja), bl 0x68d74 @0x68f26 ✓; quirks NULL: beq
+  0x68f2e @0x68ef4 + adds r5,r0,#0 @0x68f2e (corta loop 1) y beq
+  0x68f3c @0x68f1e (pop) ✓; tamaño 0x78 B con pool hasta 0x68f50 ✓.
+- Nota cosmética sin impacto: las "anclas" de §36.88 (0x68e6e/0x68e78/
+  0x68ebe/0x68ea2) usan la convención pc=insn+4; los `add rx, pc` reales
+  están en 0x68e6a/0x68e74/0x68eba/0x68e9e. Direcciones efectivas
+  idénticas (0x79d94/0x79d90/0x79dc0/0x79dbc). El trazado de BRAVO es
+  correcto tal cual.
+- Port verificado presente: effectobj.c effectobj_draw_front_all
+  (:513) / effectobj_draw_back_all (:548), sin cambios sugeridos.

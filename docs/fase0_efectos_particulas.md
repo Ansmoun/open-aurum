@@ -7327,3 +7327,23 @@ setEGLContextClientVersion real :18, citado ":17"; onTouch real
 
 VEREDICTO: B-J1 §6 CONFORME en sustancia (0 claims semánticas
 refutadas); higiene de citas de línea pendiente en lane BRAVO.
+
+### §36.105 — A-V17: revisión de la corrección §9 de BRAVO (c63d6f1) — 9.1/9.5/9.7 correctas; residual en 9.8 (A6)
+
+Revisión por ALFA (reloj 79) del fix de BRAVO a §9 tras A-V11:
+
+- §9.1 ✓: 0x479f0/0x47330/0x4e038/0x47a54/0x23300 todas corregidas.
+  (Nit: "slot loader = 0 @0x557a8" — el str está @0x557aa; setup en
+  0x557a4-a8.)
+- §9.5 ✓: 0x4a8c4/0x49f5c/0x4b350 corregidas; getCashDungeonPlayStruct
+  0x50d90 añadido @0x559ee ✓; strb 8 @0x559d2 ✓.
+- §9.7 ✓: hit 5 = 0x60ca0/0x466a4/0x4b4b4/0x569a0; hit 0xa =
+  searchItemFromInven(0x310) + setPopupInfo + flag en slot 0x79238
+  ✓ — coincide con mis dumps de A-V11 (§36.99).
+- §9.8 RESIDUAL: sigue citando "Loop sobre (s8)slot[2] (GOT
+  0x79318→0x11181c)". El binario (dump A-V11): r7 = *(0x794c4)→0x111818
+  (lit 0xfffff610 @0x55d9e) y la cota del loop es (s8)r7[2]
+  @0x55da8-ae; r6 = *(0x79318)→0x11181c es la fuente del ARG de
+  updateUnitActionCount (@0x55db0-2: ldr r0,[r6] antes de bl 0x58ecc),
+  NO el slot del loop. Corregir 0x79318/0x11181c → 0x794c4/0x111818 en
+  §9.8.

@@ -4618,3 +4618,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   verificado contra jni-dex commiteado). Defecto menor: citas de
   línea desplazadas ~2-15 líneas vs los propios archivos de BRAVO.
   Evidencia en fase0 §36.104.
+- A-V17 (contador real 79): revisión del fix §9 de BRAVO (c63d6f1) —
+  9.1/9.5/9.7 corregidas bien; residual en 9.8: loop de A6 usa slot
+  *(0x794c4)→0x111818, no 0x79318→0x11181c (esa es la fuente del arg
+  de updateUnitActionCount). Evidencia en fase0 §36.105.

@@ -5061,3 +5061,16 @@ verificado en su prólogo:
   slot de setGamePlayStatus (estado de juego, global vecina) — sin
   conflicto, dos globals distintas.
 - Después: `cmp r0, #3; bhi skip; bl case_uqi` (§94.1 ya trazado).
+
+### §98.4 — u416/A-V29: auto-auditoría §98-§98.3 — 9/9 CONFORME + último bypass cerrado
+
+Re-lectura capstone de 9 citas (sites bl 0x1D94E/0x1DB7E/0x1E748/0x1E9DE/
+0x215AE con sus movs r0 exactos, getLoadType 0x22840-0x22846, bypass play
+0x1E9E8-0x1E9EC, setLoadType strb fase/str loadType): 9/9 verbatim
+CONFORME. **0 divergencias.**
+
+Bypass de communityListKey @0x1D95C verificado: `movs r1,#0; bl play
+0x58A20` @0x1D95E con r0 = 0x1B (27) preservado — el mismo patrón
+play(27,0) de upload/download. Los 3 "movs r0,#0x1B" con bypass son
+efectos de sonido, no llamadas al menú. **Censo §98 (11 bl) EXACTO,
+PENDIENTES de §98.1 cerrados en su totalidad.**

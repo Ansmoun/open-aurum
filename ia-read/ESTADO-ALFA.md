@@ -4983,7 +4983,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u414 (contador real 194): getLoadType 0x22841 (16 B) = *(u32*)(*(GOT
   0x793CC→0x106750)); bypass de §98.1 resuelto: son play(27/28,0), no
   menú — censo §98 exacto. c05 §98.2.
-- u415 (contador real 205): setLoadType 0x22885 prólogo verificado —
+- u415 (contador real 201): setLoadType 0x22885 prólogo verificado —
   resetea *(u8*)0x10674C=0 y escribe loadType en *(u32*)0x106750 (GOT
   0x793CC) = word que lee getLoadType. Ciclo setLoadType→updateLoad
   cerrado. c05 §98.3.
+- u416/A-V29 (contador real 202): auto-auditoría §98-§98.3 9/9 CONFORME
+  (0 divergencias); 3 bypass = play(27,0) verificados — censo §98 exacto,
+  PENDIENTES §98.1 cerrados. c05 §98.4.

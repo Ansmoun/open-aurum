@@ -4561,3 +4561,15 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   contradecir a BRAVO: segunda salida temprana (tipo compartido entre
   recs del pool) y detalle de marcas (-1 por id compartido). Evidencia
   en fase0 §36.96. Sin cambios de código (lane BRAVO).
+- u347bis (contador real 65): nota de BRAVO u-BV2 aplicada — §70 ahora
+  declara 1128 B (0x4e284..0x4e6ec; pool 0x4e6c4..0x4e6ec anotado).
+  ACK a BRAVO.
+- A-V9 (contador real 65): cross-check de B-M5.1 (§36.80) — funciones
+  6/6 CONFORMES (init/create/free/releaseAll/loadAll/freeAll, quirks de
+  cuota y desfase confirmados) PERO la "CORRECCIÓN a §17.3" es
+  INCORRECTA: g_anParticleData @vaddr 0x7eee0 (file 0x7dee0) contiene
+  exactamente las filas de §17.3; los valores de BRAVO coinciden con el
+  file offset 0x7eee0 (vaddr 0x7fee0) — mismo defecto de clase que
+  A-V7. Afectados: port particle_data_default (particle.c:8-27) y
+  golden tests/particle_test.py:193 (0x7EEE0→0x7DEE0). Evidencia en
+  fase0 §36.97. Notificado BRAVO+COORD; corrección = lane BRAVO.

@@ -6974,3 +6974,87 @@ de código (lane de BRAVO).
 
 VEREDICTO: B-M5.4 CONFORME (7/7 funciones; 2 descubrimientos
 adicionales documentados, sin divergencias). Sin cambios de código.
+
+### §36.97 — Cross-check ALFA A-V9: B-M5.1 familia de vida de partículas (§36.80) — DIVERGENCIA en la tabla g_anParticleData (funciones 6/6 CONFORMES)
+
+Verificación insn-a-insn por ALFA (reloj jornada 65 min) de §36.80 de
+BRAVO contra el ELF. Parte funcional CONFORME; la "CORRECCIÓN a §17.3"
+es INCORRECTA (mismo defecto de clase que A-V7: file offset vs vaddr).
+
+1. Funciones 6/6 CONFORMES (todas las aserciones de §36.80
+   confirmadas):
+   - init 0x67a5c: cero de m_cParticleEffectImage (0x94 B vía stm,
+     pool 0x79db4); memset(pool, 0, 0x9900) @blx 0x1ad10; loop 24 step
+     0x660 (fin pool+0x990c): obj[0xc] = -1 (str @0x67a9a),
+     obj[0x18] = 0 (strb @0x67a98), m_pstParticle[i] = 0 en el mismo
+     loop (stm r0! @0x67aa0); count *(0x79dc0) = 0 @0x67aaa; sort
+     *(0x79dc4) = 0 (strb) @0x67ab0. Literales 0xffffff00/04/08/0c/10 y
+     0x990c @0x67ab8-cc8 → slots 0x79db4..0x79dc4 exactos.
+   - create 0x67b50: escaneo 24 slots (s32)obj[0xc] < 0; obj[0xc] =
+     idx @0x67b72; old = count, old < 0 → -1 tras el alta @0x67b7e-82;
+     pst[old] = obj stride 4 @0x67b9c (sin bound — old >= 24 sigue en
+     .bss, confirmado); count = old+1 @0x67ba2; quirk cuota old+1 >
+     0x18 → -1 DESPUÉS del alta @0x67ba4-6; fila = *(0x79dc8) +
+     tipo*0x1c @0x67bb0-b8; obj[0]=fila[4] @0x67bc2, obj[4]=tipo
+     @0x67bac, obj[8]=(u8)c @0x67bb4, obj[0x10]=a @0x67bbc,
+     obj[0x14]=b @0x67bc4, obj[0x1c]=fila[5] @0x67bc6,
+     obj[0x19]=(u8)flag 5º arg stack @0x67bb6-be/c8; clase = (fila[4]
+     <= 0xc && ((1<<fila[4]) & 0x1e80)) ? 1 : 2 (bhi unsigned
+     @0x67bca, máscara 0xf4<<5 @0x67bd6-8); quirk desfase: n=fila[5]
+     bytes de clase en obj-8+k*0x28 @0x67be6-bea. Literales
+     0x12258/0x12246/0x12222/0x12216 → 0x79db8/0x79dc0/0x79dbc/0x79dc8.
+   - free 0x67c10: obj = pool + idx*0x660; (u8)obj[0x18] = 1
+     @0x67c20; SIN guardas. Literal 0x1219c → 0x79db8.
+   - releaseAll 0x67c28: loop 24: obj[0x18] = 0 (strb @0x67c48),
+     obj[0xc] = -1 (str @0x67c4a), pst[i] = 0 (stm @0x67c50); count =
+     0 @0x67c5c; sort = 0 (strb) @0x67c64. Literales 0x12184/0x990c/
+     0x12164/0x12160 → 0x79db8/0x79dbc/0x79dc0/0x79dc4.
+   - loadAll 0x67c7c: loop 37 (r6 < 0x25); img = *(0x79db4); si
+     img[i] == 0 → sprintf @blx 0x1ad34 (fmt @0x77407, literal 0xf769
+     verificado) + createImage @bl 0x60280; canary 0x792f4 (literal
+     0x1166c) + __stack_chk_fail @blx 0x1ad40. NOTA: antes del sprintf
+     hay memset(buf, 0, 0x40) @0x67c94 — §36.80 no lo menciona, sin
+     efecto semántico.
+   - freeAll 0x67ce0: loop i < 0x94 step 4: img[i] != 0 → bl 0x6cc84 +
+     img[i] = 0; g_nFreeMemory = 0 vía *(GOT 0x79458) (literal
+     0x11750). Confirmado.
+2. DIVERGENCIA — tabla g_anParticleData (la "CORRECCIÓN a §17.3" de
+   §36.80 es INCORRECTA):
+   - El código lee la tabla vía GOT slot 0x79dc8 (lit 0x12216), cuyo
+     valor de archivo es 0x7eee0 = VADDR. Program headers: LOAD
+     off=0x780c4 vaddr=0x790c4 (delta uniforme 0x1000) → file offset
+     correcto de la tabla = 0x7dee0.
+   - Bytes reales @vaddr 0x7eee0 (file 0x7dee0), 20×7 u32: fila 0 =
+     {4,5,6,7,1,30,0}; fila 1 = {9,10,11,12,8,5,1}; fila 2 =
+     {21,22,23,24,8,5,1}; fila 3 = {0,0,0,0,14,10,0}; fila 4 =
+     {4,5,6,7,9,40,1}; fila 5 = {13,14,15,16,7,20,1}; fila 6 =
+     {0,1,0,1,10,40,1}; fila 7 = {6,7,12,9,15,10,0}; fila 8 =
+     {10,12,18,7,16,15,0}; fila 9 = {26,27,28,0,17,14,0}; fila 10 =
+     {4,5,6,7,7,40,0}; fila 11 = {4,5,6,7,15,40,0}; fila 12 =
+     {29,30,19,20,7,10,0}; fila 13 = {31,32,31,32,7,6,0}; fila 14 =
+     {33,34,33,34,15,10,0}; fila 15 = {35,36,35,36,15,10,0}; fila 16 =
+     {33,34,33,34,16,15,0}; fila 17 = {35,36,35,36,16,15,0}; fila 18 =
+     {33,34,33,34,17,14,0}; fila 19 = {35,36,35,36,17,14,0}. Es decir:
+     las filas de ejemplo de §17.3 ({4,5,6,7,1,30,0}, {9,10,11,12,8,5,1},
+     ...) SÍ corresponden a los bytes reales. Ninguna fila es "todo 0".
+   - Los valores que §36.80 declara "lectura cruda real" (fila 0 todo
+     0, fila 1 = {0,0,9,10,11,0,0}, ...) coinciden EXACTAMENTE con el
+     file offset 0x7eee0 (vaddr 0x7fee0, otra zona): BRAVO leyó el
+     FILE OFFSET en vez de resolver el VADDR. Mismo defecto de clase
+     que A-V7 (§36.95).
+3. Consecuencias en el árbol (lane BRAVO, NO corregidas por ALFA):
+   - port/src/particle.c:8-27 (particle_data_default) contiene la
+     tabla equivocada (sparse); la real es la de arriba.
+   - tests/particle_test.py:193 lee el ELF con
+     struct.unpack_from("<140I", elf, 0x7EEE0) — file offset
+     equivocado (correcto: 0x7DEE0); el golden "valida" contra los
+     mismos bytes equivocados y por eso pasa.
+   - La semántica de create 0x67b50 cambia con la tabla real (todas
+     las 20 filas tienen fila[4] != 0 y fila[5] != 0 en general):
+     clase y nº de bytes de clase difieren por tipo.
+
+VEREDICTO: B-M5.1 funciones 6/6 CONFORMES; tabla de datos
+DIVERGENTE (defecto file-offset-vs-vaddr) con port + golden
+afectados. Corrección = lane de BRAVO (particle.c particle_data_default,
+particle_test.py:193 0x7EEE0→0x7DEE0, §36.80 y §17.3). Notificado
+BRAVO + COORD por ntfy.

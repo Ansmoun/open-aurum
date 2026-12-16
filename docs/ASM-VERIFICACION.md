@@ -475,7 +475,7 @@ Leyenda de verificación:
 | 0x4b388 | 0x5b388 | `drawEventPopup` | popupdraw.h, question.c, question.h | 1:1+golden | question_golden.c, question_test.py |
 | 0x618ac | 0x718ac | `drawGameUIDialogueBox` | rayapp.c | 1:1 | - |
 | 0x27ab0 | 0x37ab0 | `drawQuestionPopup` | popupdraw.c, popupdraw.h, shop.c … | 1:1+golden | popupdraw_test.py |
-| 0x24658 | 0x34658 | `eventGateCheck` | event.c, event.h, main.c … | 1:1 | - |
+| 0x24658 | 0x34658 | `eventGateCheck` | event.c, event.h, main.c … | 1:1+golden | gate_test.py |
 | 0x4b440 | 0x5b440 | `eventPopupKey` | popup.c, popup.h | 1:1+golden | popup_golden.c, popup_test.py |
 | 0x4b3ba | 0x5b3ba | `eventPopupTouch` | popup.h | 1:1 | - |
 | 0x471d8 | 0x571d8 | `freeCutSceneImage` | cutscene.c, cutscene.h | 1:1+golden | csi_test.py |

@@ -4106,3 +4106,18 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   settxt_test.py (era zone.h "1:1 | -" stale). make all 0 warnings
   (war.c recompilado). Suite9: SUITE-DONE sin FALLOs (valida u306/u307).
   Tiempo real: ~8 min.
+
+- u310 (min ~135-142 de jornada): re-trazado eventGateCheck
+  @0x24658..0x2471c (0xc4 B, capstone): récords crudos 0x100 B en
+  *(GOT 0x79494)=0x106a36 (dynsym tempEventString), count *(board+0x5368);
+  camino sub=0 escanea shorts crudos rec[ncond*10-1+10*j] == 0xe (QUIRK
+  off-by-one: cond[ncond-1].b / instr[j-1].b; NO llega a
+  instr[limit-1].b; ncond==0 lee short -1 del record anterior) ->
+  *(u16*)(map+2+2*(trig[3]*0x33+trig[4]+0x196c)) = 200, una vez;
+  camino sub=2 -> map[0x4728+4+trig[3]*0x33+trig[4]] = 0x7f. CORRECCION
+  del port en event.c (scan leia instr[j].b) + golden tests/gate_golden.c
+  + gate_test.py (5 checks VERDE; stub de unitpool_c_pto en el golden,
+  no ejercita checkNpcBox). Fila 0x24658 -> 1:1+golden | gate_test.py.
+  FALLO unitstat_test en suite10 = carrera con make paralelo (verificado
+  individual: 8642 checks ok). make all 0 warnings (event.c). Tiempo
+  real: ~7 min.

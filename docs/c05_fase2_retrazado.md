@@ -1016,3 +1016,35 @@ insn) — productor de la cola de anuncios que updateDrawWar @0x4eec4
 - Golden: tests/settxt_golden.c + tests/settxt_test.py — 12 checks VERDE
   (llenado 0/1/2, shift completo con contenido y shift/timers, timers de
   paginas 0/1 intactos en camino normal, byte-0-solo -> pagina 2).
+
+## §34 Bloque 25 — re-trazado eventGateCheck 0x24658 (u310): corrección
+## off-by-one del scan + golden
+
+eventGateCheck @0x24658..0x2471c (0xc4 B = dynsym, capstone insn a insn):
+- Récords crudos de 0x100 B en *(GOT 0x79494) = 0x106a36 (dynsym
+  `tempEventString`, 32512 B; globals.md L200); count en *(board+0x5368)
+  (ldr [r0,0x5368] @0x24660, lit @0x2470c); r4 = i*0x100 (adds #1 + adds
+  #0xff @0x246fe-02); r1 = índice.
+- trig[0] (s16 rec[0]) == 2 (cmp @0x24674); sub = u16 rec[2] (ldrh
+  @0x24678).
+- Camino sub==0 (rec[2]==0): ncond = (s16)rec[6] con mask -1->0 (mvns/
+  asrs @0x24684-88); scan j < limit: short crudo en
+  rec[ncond*10 - 1 + 10*j] (r2 = base + i*0x100 + ncond*0x14, read en
+  r2-2+0x14*j @0x246aa-ae) == 0xe -> UNA escritura por record:
+  *(u16*)(map + 2 + 2*(trig[3]*0x33 + trig[4] + 0x196c)) = 200
+  (0x246b4-ce; 0x196c = lit @0x24714), y para (b 0x246fe). Para j=0 el
+  short es cond[ncond-1].b y para j>=1 es instr[j-1].b — el binario NO
+  llega a instr[limit-1].b. Con ncond==0 lee el short -1 (último short
+  del record anterior, buffer 0x100).
+- Camino sub==2 (rec[2]==2): trig[3] >= 0 y trig[4] >= 0 (blt
+  0x246e4/ec) -> map[0x4728 + 4 + trig[3]*0x33 + trig[4]] = 0x7f
+  (strb @0x246fc; 0x4728 = lit @0x24718).
+- CORRECCIÓN del port (event.c event_gate_check): el scan portado leía
+  instr[j].b (llega a instr[limit-1].b y no mira cond[ncond-1].b) —
+  off-by-one respecto al binario. Corregido a raw[ncond*10-1+10*j]
+  con guardas (o < 0 || o >= nraw -> skip; divergencia documentada del
+  caso ncond==0). Camino sub==2 y escrituras ya eran 1:1.
+- Golden: tests/gate_golden.c + tests/gate_test.py — 5 checks VERDE
+  (puerta 200 con match en cond[0].b, sin escritura cuando el match
+  cae en instr[limit-1].b, bloqueo 0x7f, trig[0]!=2 no-op).
+- Fila 0x24658 -> 1:1+golden | gate_test.py.

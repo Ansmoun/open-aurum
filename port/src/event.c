@@ -470,8 +470,20 @@ void event_gate_check(struct EventEnv *ev, uint8_t *map_raw, int max_idx)
         if (idx < 0 || idx >= max_idx)
             continue;
         if (sub == 0) {
+            /* RE-TRAZADO u310 (c05 §34): el scan del binario lee el
+             * short crudo rec[ncond*10 - 1 + 10*j] (ldrsh @0x246ae
+             * sobre r2 = base + i*0x100 + ncond*0x14, r5 = 0x14*j):
+             * para j=0 es cond[ncond-1].b y para j>=1 es instr[j-1].b
+             * — NO instr[j].b como portaba el u-anterior (off-by-one).
+             * Con ncond==0 el binario lee el short -1 (ultimo short del
+             * record anterior, buffer 0x100); aqui fuera de rango ->
+             * skip documentado. */
+            int ncond = rec->ncond < 0 ? 0 : rec->ncond;
             for (j = 0; j < rec->limit; j++) {
-                if (rec->instr[j].b == 0xe) {
+                int o = ncond * 10 - 1 + j * 10;
+                if (o < 0 || o >= rec->nraw)
+                    continue;
+                if (rec->raw[o] == 0xe) {
                     *(uint16_t *)(void *)(map_raw + 2 + (idx + 0x196c) * 2) = 200;
                     break;
                 }

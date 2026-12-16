@@ -2507,7 +2507,11 @@ update propio — trazado como insumo de verificacion).
 
 Tiempo real: ~12 min. Cola plain "1:1": 4 -> 3.
 
-## §70 u347 — setDropItemForEquip 0x4e284 (1088 B, 0x4e284..0x4e6c4): re-trazado insn a insn
+## §70 u347 — setDropItemForEquip 0x4e284 (1128 B, 0x4e284..0x4e6ec): re-trazado insn a insn
+
+(Cuerpo trazado 0x4e284..0x4e6c4 = 1088 B; dynsym da 1128 B: los 40 B
+extra son el literal pool 0x4e6c4..0x4e6ec — GOT ptrs + padding, verif.
+BRAVO u-BV2.)
 
 Sin cambios de codigo: el port la tiene como hook inyectable
 (drop_hook_set_for_equip, drop.h); esta traza cierra el "pendiente" del

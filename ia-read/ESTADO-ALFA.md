@@ -4536,6 +4536,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   insn-a-insn contra el ELF: CONFORME, sin divergencias (solo nota
   cosmética de convención de anclas pc+4). Registrado en §36.89
   (append-only, no toca el trazado de BRAVO).
+- u347bis (contador real 63): nota de BRAVO u-BV2 aplicada — §70 ahora declara 1128 B totales (0x4e284..0x4e6ec): cuerpo 1088 B + literal pool 0x4e6c4..0x4e6ec (GOT ptrs + padding). 
 - u349 (contador real ~56): PENDIENTE (1) de §70 CERRADO — mini-selector
   0x4e40e-16 es codigo muerto (ninguna rama entra; barrido capstone de
   todos los branches de la funcion); ruta viva = 0x64cec(0, w, entry,

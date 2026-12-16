@@ -1868,3 +1868,8 @@ Entradas .rel.plt (R_ARM_JUMP_SLOT) de los 9 imports de red, para futuros xrefs 
 - **13 logs `JNI-NOVM`** en 0x74351-0x74bb7, incluida `getLocalizedString() - JNI-NOVM:%s` @0x74bb7 (verificada en u483).
 - Total de strings que empiezan por `JNI_`: **41** = 31 helpers + 10 logs de imagen (0x74351-0x74728).
 - `libjnigraphics.so` @0x14879: dependencia para Bitmap (createBitmapBuffer §32).
+
+## 60. getFileSize entre los 42 lectores del slot env (u508)
+
+- El censo de 42 pares que resuelven 0x791EC (u489) incluye el par del wrapper getFileSize (ldr @0x1C312, add @0x1C318, u485) y el primer sitio (0x1b08c, 0x1b092).
+- Patrón de doble indirección idéntico en ambos: `ldr r5,[r5]` @0x1b094 y @0x1c31a (0x682D).

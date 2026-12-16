@@ -6097,3 +6097,4 @@ Contador: 7612 s.
 - u505: bateria total 54/54 oraculos TODO CONFORME (u504 incluido).
 - u506: censo strings JNI — 31 helpers JNI_* (0xa2a2-0xa5a6), 13 logs JNI-NOVM, 41 strings JNI_ totales, libjnigraphics.so @0x14879. 8 checks TODO CONFORME (contract_jni §59).
 - u507: bateria total 55/55 oraculos TODO CONFORME (u506 incluido).
+- u508: getFileSize confirmado entre los 42 lectores del slot env; doble indirección ldr r5,[r5] idéntica en sitios. 5 checks TODO CONFORME (contract_jni §60).

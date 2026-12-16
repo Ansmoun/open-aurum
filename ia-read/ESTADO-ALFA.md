@@ -5213,3 +5213,31 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   y la cadena DrawSubImageEX→DrawTextureEX), o Java w/GLSurfaceView resto,
   o A5/A6 si el buzón trae cruces de BRAVO.
 - (contador real ~95)
+
+## u430 (contract_jni §9 — texturas y primitivas) — COMPLETA
+
+- **Struct de textura 0x1C**: +4 texW, +8 texH, +0xC/+0x10 uStep/vStep
+  (1/texW, 1/texH float), +0x14 imgW, +0x18 imgH; getters dynsym
+  verificados halfword-crudo (0x6840/0x6880/0x6940/0x6980).
+- **GL_MakeTexture 0x6c8a9**: AndroidBitmap_getInfo/lockPixels → buffer
+  w·h·4 con flip por filas → struct; glGenTextures(1) + glBindTexture
+  (0xDE1) + glTexParameterf×4 (MAG=GL_LINEAR 9729.0f, MIN=GL_NEAREST
+  9728.0f, WRAP=GL_CLAMP_TO_EDGE 33071.0f; pools 0x6ca50-0x6ca60) +
+  glTexEnvf(GL_MODULATE 8448.0f) + switch formato bitmap (RGB_565→
+  GL_RGB+GL_UNSIGNED_SHORT_5_6_5 0x8363; default GL_RGBA+UNSIGNED_BYTE)
+  + glTexImage2D + unlock + free.
+- **Cadena**: DrawImage(usa imgW/imgH, src 0,0) → DrawSubImage(clip vía
+  slot 0x79200=SCREEN_H, GetFlipType 8 flips) → DrawSubImageEX(escala
+  float, ÚNICO caller) → DrawTextureEX: quad TRIANGLE_STRIP(0,4) con
+  vertex/texcoord GL_FLOAT, 47 glTexEnvi, rotates/translates.
+- **Primitivas**: DrawRect=LINE_LOOP(4), FillRect=TRIANGLE_STRIP(4),
+  DrawLine=LINES(2), todas color plano con el mismo patrón
+  enable+glColor4f+vertexPointer+draw+disable.
+- Corrección menor de lectura: primero asumí pools de const en
+  0x6ca38..0x6ca80 con valores equivocados; los reales son 0x46180400/
+  0x46180000/0x47012F00/0x46040000 y el 0x2800 va sintetizado (0xa0<<6).
+  El análisis final del contract usa los valores verificados.
+- Oráculo `tools/jni_u430_audit.py`: TODO CONFORME (86 checks).
+- Siguiente natural: fuente/texto (GL_FontInit 0x6c2b8, GL_DrawString
+  0x6c415 familia), o ciclo Java completo (w/GLSurfaceView resto), o A5/A6.
+- (contador real ~110)

@@ -373,3 +373,79 @@ de los slots 0x79DF4/0x79DF8/0x79DFC/0x79E00.
   La "HIPÓTESIS abierta" de §6.5 sobre quién alimenta el escritor queda
   parcialmente resuelta: GL_SetCurrentBuffer escribe dims (5 callers) y
   ndkSurfaceChanged va por GL_Init+GL_SetClip directamente.
+
+## §9 — Texturas y primitivas (u430, oráculo tools/jni_u430_audit.py: 86 checks TODO CONFORME)
+
+### 9.1 Struct de textura (0x1C bytes, malloc en GL_MakeTexture)
+
+| offset | campo | getter dynsym |
+|---|---|---|
+| +0x00 | dato interno | — |
+| +0x04 | texW (potencia de 2) | GL_GetTextureWidth 0x6cca3 (`ldr r0,[r0,#4]`) |
+| +0x08 | texH | GL_GetTextureHeight 0x6cca7 (`[r0,#8]`) |
+| +0x0C | uStep = 1/texW (float) | — |
+| +0x10 | vStep = 1/texH (float) | — |
+| +0x14 | imgW original | GL_GetImageWidth 0x6cc9b (`[r0,#0x14]`) |
+| +0x18 | imgH original | GL_GetImageHeight 0x6cc9f (`[r0,#0x18]`) |
+
+### 9.2 GL_MakeTexture 0x6c8a9 (472 B)
+
+`AndroidBitmap_getInfo` (blx 0x1ae00 @0x6c8ba) + `lockPixels`
+(0x1ae0c @0x6c8d4); buffer w·h·4 (`lsls #2` @0x6c90a) + malloc/memcpy
+por filas (flip vertical); malloc struct 0x1C @0x6c956; escribe +0x14
+imgW, +0x18 imgH, +4 texW, +8 texH (encodings 0x6143/0x6181/0x6045/
+0x6086) y +0xC/+0x10 los UV steps (str r0,[r4,#0xC] = 0x60E0 @0x6c982,
+str r0,[r2,#0x10] = 0x6120 @0x6c99c, valores 1/texW y 1/texH vía thunks
+soft-float 0x6f520/0x6f518/0x6f764). Después:
+- `glGenTextures(1)` @0x6c9a0, `glBindTexture(GL_TEXTURE_2D=0xDE1)` @0x6c9a8;
+- `glTexParameterf` ×4 (@0x6c9b4/0x6c9be/0x6c9c8/0x6c9d2): MAG =
+  GL_LINEAR (9729.0f, pool 0x46180400 @0x6ca50; el 0x2800 se sintetiza
+  `0xa0<<6` @0x6c9ac/0x6c9b0), MIN = GL_NEAREST (9728.0f,
+  0x46180000 @0x6ca58), WRAP_S/T = GL_CLAMP_TO_EDGE (33071.0f,
+  0x47012F00 @0x6ca60);
+- `glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE 8448.0f)`
+  (0x46040000 @0x6ca68) @0x6c9e0;
+- switch del formato del bitmap (`[sp+0x50]`, cmp #4/#8/#1): RGB_565 →
+  GL_RGB 0x1907 + GL_UNSIGNED_SHORT_5_6_5 0x8363; 8 → 0x1906; default →
+  GL_RGBA 0x1908 + GL_UNSIGNED_BYTE 0x1401;
+- `glTexImage2D` @0x6ca18, `AndroidBitmap_unlockPixels` @0x6ca22, `free` @0x6ca2e.
+
+GL_CreateTexture 0x6ca81 = `bl 0x1b490` + `bl GL_MakeTexture`.
+
+### 9.3 Cadena de dibujo
+
+- **GL_DrawImage 0x6dba9**: lee imgW (0x6cc9a) e imgH (0x6cc9e) del
+  struct y llama `GL_DrawSubImage(0, 0, imgW, imgH, ...)` @0x6dbd8
+  (src 0,0: `movs r2,#0` 0x2200 + `str r2,[sp,#8]` 0x9201).
+- **GL_DrawSubImage 0x6da81**: base 0x79eb4 (lit 0xc40a @0x6db80); lee
+  el clip global vía slot 0x79200 (SCREEN_H, target 0x1ec18c, lit
+  -0xCB4) y ajusta el rect; `bl 0x6ccaa GL_GetFlipType` (switch de 8
+  casos de flip/rotación).
+- **GL_DrawSubImageEX 0x6dd01**: escala float (thunks 0x6f520/0x6f5cc/
+  0x6f9c0) y es el ÚNICO caller de GL_DrawTextureEX (bl @0x6ddd4).
+- **GL_DrawTextureEX 0x6d289 (1760 B)**: el workhorse — 8
+  glActiveTexture, 47 glTexEnvi, 4 glTexEnvfv, 3 glRotatef, 8
+  glTranslatef, glColor4f ×2; arma el quad con `glVertexPointer(2,
+  GL_FLOAT, 0, sp+0x70)` @0x6d34a + `glTexCoordPointer(2, GL_FLOAT, 0,
+  sp+0x50)` @0x6d358 (UV = px·uStep/vStep del struct) y
+  `glDrawArrays(GL_TRIANGLE_STRIP=0x5, 0, 4)` @0x6d8d0
+  (r0=5: 0x2005, count 4: 0x2204).
+
+### 9.4 Primitivas inmediatas (color plano, sin textura)
+
+Patrón común: `glEnable(...)` + `glColor4f` + `glEnableClientState`
+(GL_VERTEX_ARRAY) + `glVertexPointer(2, GL_FLOAT=0x1406, 0, ...)` +
+`glDrawArrays` + disables:
+- **GL_DrawRect 0x6cf95**: `glDrawArrays(GL_LINE_LOOP=0x2, 0, 4)`
+  @0x6d04a (0x2002/0x2204).
+- **GL_FillRect 0x6d085**: `glDrawArrays(GL_TRIANGLE_STRIP=0x5, 0, 4)`
+  @0x6d140 (0x2005/0x2204).
+- **GL_DrawLine 0x6cee9**: `glDrawArrays(GL_LINES=0x1, 0, 2)` @0x6cf5a
+  (0x2001/0x2202).
+
+### 9.5 Lectura (deducción, marcada como tal)
+
+Todo el juego se dibuja con UN solo primitivo (quad TRIANGLE_STRIP con
+UV del struct) + 3 primitivas de color; el escalado virtual→pantalla de
+§6/§8 (XM/XD, YM/YD) se aplica aguas arriba (GL_SetClip) y en los
+calculadores de coordenadas de cada caller, no en DrawTextureEX.

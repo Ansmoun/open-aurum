@@ -4857,3 +4857,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - Corrección de conteo (U81): los contadores inline de u375/u376/u377
   se escribieron por estimación adelantada (133/133/134); corregidos a
   los medidos (~129/130/131). El contador medido manda.
+- u378 (contador real 132): censo callers baja/alta-masa —
+  removeUnitFromGroup: 1 caller (deleteGroupUnit+0x62); spawnMyUnit:
+  1 caller (paintGame+0x16). Contrato §92 completo con censos.
+  Detalle en c05 §92.2.

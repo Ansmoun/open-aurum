@@ -4146,3 +4146,12 @@ createEventBoss+0x22..+0x68 (×6, un boss por slot). addNewUnit es la
 PUERTA de alta única: ningún caller escribe counts/ptrs directamente
 además de loadData (restore) e initGamePlaying (reset).
 
+### §92.2 — Añádase (u378, 2026-12-16): censo de callers de la baja y de la alta en masa
+
+- **removeUnitFromGroup 0x47d79: 1 caller** — deleteGroupUnit+0x62
+  (bl @0x490ea). Toda la baja del registro pasa por deleteGroupUnit →
+  removeUnitFromGroup (y la limpieza masiva por clearFieldAllUnit /
+  initGamePlaying, §72/§92).
+- **spawnMyUnit 0x5b899: 1 caller** — paintGame+0x16 (bl @0x230fa). El
+  respawn del grupo 0 se dispara desde el pintado del juego.
+

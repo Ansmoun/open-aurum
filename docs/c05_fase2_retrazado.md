@@ -4300,3 +4300,22 @@ además de loadData (restore) e initGamePlaying (reset).
   deleteUnit → removeUnitPosition; conversión cPtO (/18) común. Layout de
   la rejilla (0x4728 + x*0x33 + y, dims @0x5155/56, tipo @celda+4) es el
   mismo en las 4 funciones.
+
+### §92.9 — Añádase (u385, 2026-12-16): setUnitMapObjPosition 0x235d1 (84 B, dynsym 584) trazado insn a insn — precisión sobre §92.8
+
+- Firma `(mapa, x, y, tipo, flag)` — 5.º arg en stack ([sp+0x10]; el `1`
+  que setAllUnitPosition apila en @0x474e6/0x47536/0x4757c). Flujo:
+  1. `w = (s8)mapa[0x5155]` (lit @0x23618); `if (x >= w) return 0`;
+  2. `h = (s8)mapa[0x5156]` (lit @0x2361c); `if (y >= h) return 0`;
+  3. **si flag == 0**: exige celda VACÍA — `cell = mapa + x*0x33 + y +
+     0x4728`; `if ((s8)cell[4] != 0xFF) return 0` (ldrb+adds #1+bne
+     @0x235f8-0x23600). Con flag != 0 (como en setAllUnitPosition) la
+     escritura es FORZADA, sobrescribe lo que haya;
+  4. escribe `cell[4] = (u8)tipo` (strb r3,[r2,#4] @0x23610) y
+     `return 1`.
+- Mismo layout exacto que removeUnitPosition §92.5 (celda x*0x33+y+0x4728,
+  byte +4, dims @0x5155/56, 0xFF=vacía) — pareja de escritura/borrado
+  confirmada insn a insn. CORRECCIÓN menor a §92.8: la llamada de
+  setAllUnitPosition usa flag=1 (forzada), no consulta el estado previo.
+- Verificación doble: literales 0x5155/0x5156/0x4728 en pools
+  @0x23618/0x2361c/0x23620; strides y offsets idénticos a §92.5.

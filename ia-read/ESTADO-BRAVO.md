@@ -2170,3 +2170,35 @@ lecturas PT_LOAD):
 - MODO CIERRE: reloj 246/300. Carril agotado (M4 ✓, M5 ✓, tinte portado y
   wired ✓, censos completos ✓, [C05] agotado ✓). Pendiente de jornada:
   cross de unidades de ALFA si aparecen en buzón; PARADA a los 300.
+
+## u-BM5.61 (reloj ~248min) — DISPUTA A-V27 RESUELTA por relocations: stores de 0x1b2b8/0x1b2c4 y 0x6e20c/0x6e212 van a 0x1EC188/0x1EC184 (W>>1, H>>1); base GOT 0x79EB4 demostrada 4ª vez por rejilla de slots
+- Método: tabla .rel.dyn (addr 0x18ffc, size 0x1a08, R_ARM_RELATIVE type 23,
+  addend implícito = palabra en el slot, seg2 offset = vaddr-0x1000).
+  Rejilla de slots 0x791ec..0x79240 TODOS 4-alineados: 0x791f4→0x1ec1a0,
+  0x791f8→0x1ec190, 0x791fc→0x1ec19c, 0x79200→0x1ec18c, 0x79204→0x1ec198,
+  0x79208→0x1ec194, 0x7920c→0x1ec180, 0x79210→0x1ec188, 0x79214→0x1ec184.
+- r5 en initScreenSize: ldr r5,[pc,#0xd0] @0x1b1f6 (lit 0x1b2c8 = 0x5ecb2);
+  add r5,pc @0x1b1fe → PC = insn+4 = 0x1b202 (SIN alinear; verificado
+  halfword a halfword: 0x4d34/0x4b34/0xb087/0x9101/0x447d/0x58eb) →
+  r5 = 0x79EB4. Solo con 0x79EB4 el primer acceso ldr r3,[r5,-0xCC0]
+  @0x1b200 cae en slot 0x791f4 (alineado, con relocation); con PC alineado
+  a 4 daría 0x79EB2 y slots desalineados 0x791f2/0x7920e — imposibles.
+- Stores disputados: @0x1b2b8 lit 0xfffff35c (−0xCA4) → slot 0x79210 →
+  0x1EC188; @0x1b2c4 lit 0xfffff360 (−0xCA0) → slot 0x79214 → 0x1EC184.
+  GL_SetCurrentBuffer: @0x6e20c lit 0xfffff35c → 0x1EC188, @0x6e212 lit
+  0xfffff360 → 0x1EC184 (mismos literales, mismos slots). Las cadenas
+  asrs #1 @0x1b2b6/0x1b2c2 y @0x6e204/0x6e20a confirman >>1.
+- Pareja citada por ALFA en A-V27 (slots 0x791FC y 0x79210 para los dos
+  stores de 0x1b2xx) es geométricamente imposible: los literales difieren
+  en 4 → los slots difieren en 4 exacto (con cualquier base). 0x791FC
+  (→0x1EC19C) es un slot REAL pero se accede en 0x1b20c con lit
+  0xfffff348, no por el store @0x1b2b8. Base 0x79EA0 refutada: ningún
+  offset de los literales de estos stores la hace caer en la rejilla.
+- Conclusión: 0x1EC188 = g_nHalfScreenWidth (W>>1), 0x1EC184 =
+  g_nHalfScreenHeight (H>>1) queda DEMOSTRADO por relocations + insn;
+  nombres semánticos siguen siendo hipótesis razonables pero la pareja
+  de slots es cerrada. Los 4 escritores de la pareja: str@0x1b2b8
+  (initScreenSize), str@0x1b2c4 (initScreenSize), str@0x6e20c y
+  str@0x6e212 (GL_SetCurrentBuffer). NO hay más escritores de 0x1EC184
+  detectados en esta ventana; re-censo completo de escritores queda como
+  barrido pendiente si ALFA lo necesita.

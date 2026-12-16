@@ -1666,3 +1666,26 @@ lecturas PT_LOAD):
   leer su tabla y trazar los strh de cada caso antes de escribir el C
   (regla: nada inventado). Queda PENDIENTE junto a spawnMyUnit (u-BM5.41)
   — unidad estimada 60-90 min en próxima jornada.
+
+## u-BM5.42b (reloj ~176min) — switch de resetOurUnitStat RESUELTO: 0x5adaa/0x5adac son TABLA, no código
+- Las "instrucciones" lsls r2,r0,#0x18 @0x5adaa y asrs r5,r1,#0xc
+  @0x5adac que me trababan el flujo SON la tabla del switch (bytes
+  02 06 0d 13 = halfwords 0x0602/0x130d decodificados como código por
+  desalineación) — NUNCA se ejecutan. El trampolín case_uqi 0x6e990
+  salta DIRECTO a 0x5adae/b6/c4/d0.
+- Semántica del switch (r5 = arg1 INTACTO en todos los casos; r3 =
+  0x12c): caso u[0x82]-1 = 0 → u16[0x68]=300, sp4=0, sp8=0, r7=arg1,
+  r6=0; 1 → u16[0x6a]=300, sp4=sp8=0, r7=0, r6=arg1; 2 → u16[0x66]=300,
+  sp4=arg1, sp8=0, r7=0; 3 → u16[0x64]=300, sp4=0, sp8=arg1, r7=0.
+  (r6/r7/[sp4]/[sp8] alimentan los productos u[0x44]/u[0x48]/u[0x4c]/
+  u[0x50] @0x5ae7c-92.) Caso u[0x82]-1 > 3 (bhi @0x5ada0) → salta a
+  0x5adda: r6=r7=0, sp4=sp8=0 SIN escribir 300.
+- La fórmula r5=(u+0x68)>>12 que sospeché es FALSA — artefacto de
+  decodificar la tabla como instrucción. La función es 100%
+  determinista y portable sin ambigüedad. Port completo estimado
+  45-60 min (formulas idiv + golden espejo): siguiente unidad tras el
+  reporte de cierre.
+- Lección de método nueva: un `bl` a __gnu_thumb1_case_* NO es llamada
+  — el trampolín reescribe lr con la tabla que está JUSTO DESPUÉS del
+  bl; los halfwords entre bl y el primer caso son datos. dis2 los
+  desensambla como código si se arranca ahí.

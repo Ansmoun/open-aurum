@@ -6103,3 +6103,4 @@ Contador: 7612 s.
 - u511: verificación pre-cierre — workspace limpio, 56/56 TODO CONFORME.
 - u512: 10 helpers mal clasificados por u494 están DEFINIDOS en el .so con direcciones resueltas; getLocalizedString 0x1CC75 = el wrapper de u483. 12 checks TODO CONFORME (contract_jni §61).
 - u513: bateria total 57/57 oraculos TODO CONFORME (u512 incluido).
+- Índice §58-§61 (u514): §58 sanidad ELF (u504) · §59 censo strings JNI (u506) · §60 getFileSize en 42 lectores (u508) · §61 helpers definidos con direcciones (u512).

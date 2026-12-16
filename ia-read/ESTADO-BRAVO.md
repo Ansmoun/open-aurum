@@ -1833,3 +1833,33 @@ lecturas PT_LOAD):
   targets conocidos: bl case_uqi @0x6075e → 0x6e990 (−0x18d2) y bl
   __aeabi_idiv @0x5b898-area resueltos exactos por dis2 → sign-ext 25-bit
   correcto (S:I1:I2:imm10:imm11 con I1=NOT(S XOR I2), offset = imm25<<1).
+
+## MODO CIERRE (reloj 240min) — jornada 2026-12-16
+- Unidades completadas hoy: u-BM5.43 (resetOurUnitStat 0x5ad1a 1:1+golden
+  87), u-BM5.44 (spawnMyUnit 0x5b898 1:1+golden 12), u-BM5.45 (drawUnitImg
+  0x60730 trazado completo + callee dynsym), u-BM5.28c (re-censo 0x1EC184/
+  0x1EC188, respuesta A-V27+A-V30, base GOT 0x79EB4 demostrada doble).
+- Estado: tip 8192e01 en agent/bravo, todo pusheado. SUITE PASS=177 FAIL=0;
+  make all 0 warnings.
+- Arranque próxima jornada: trazado de 0x6dd00 (0x6dd00-0x6de4e, ~0x14E
+  bytes, dimensionado hoy: prólogo con malloc 0x6f520 x2 + blx 0x6f5cc/
+  0x6f9c0) → port canvas_blit_tinted (modos 4/5/6/7/8/10) + golden espejo.
+  Después: texenv EX 2/3 (M5). Pendiente del COORD: wiring rayapp.c (hooks
+  screen_S 0x79db0, init_particle 0x67a5c, get_weapon_index 0x66d60).
+- FRICCIÓN MEDIDA de la jornada:
+  1. Mapeo de segmentos ELF (2 zonas con deltas de offset distintos) —
+     costó ~1 unidad de confusión en lecturas raw; solución documentada.
+  2. Bit Thumb en st_value de dynsym (impar) — patrón resuelto, script
+     reutilizable en sesión.
+  3. Tablas case_uqi decodificadas como código por dis2 (2 veces: 0x5adaa,
+     0x60762) — hay que saltarlas a mano tras el bl.
+  4. Dependencia blade.c desde unitpool.c rompía tests bossevt/bosstgt —
+     resuelto con hook puntero en SpawnMyUnitEnv (u-BM5.44).
+  5. Hex corto en CLI de golden (sl=/lv= son hex por byte) — debugging
+     largo evitable; documentado en tests.
+  6. Amend + force-with-lease tras push temprano (u-BM5.42b).
+  7. Desalineación de dis2 en zonas de datos/pools (0x1a800-0x1b1f0) —
+     localizar prólogo por bytes 0xB5F0 en vez de confiar en el barrido.
+  8. Cross de ALFA (A-V27) desplazó los targets por base GOT 0x79EA0 vs
+     0x79EB4 (PC sin alinear en add rX,pc) — resuelto con doble cadena;
+     costo ~1 unidad de re-censo.

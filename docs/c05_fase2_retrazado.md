@@ -3358,3 +3358,65 @@ Rejilla de OBJETOS del mapa: s16 en map + 0x32da + 0x66*fila + 2*col, filas = (s
 - Dump 0x45e28..0x45f10 (disann); slots 0x79960/0x79964 leídos de .data (file = vaddr-0x1000).
 - Barrido BL completo → 0 callers; dynsym showHideObject (1347, 232).
 - Coherencia con u352/u353: mismas celdas dims (0x5155/0x5156), otra rejilla (0x32da s16 vs 0x4728 stride 0x33).
+
+## §81 u360 — setHeroCharSetNumber 0x46cf5 (112 B, 0x46cf4..0x46d64): re-trazado insn a insn
+
+dynsym: `00046cf5 112 FUNC GLOBAL setHeroCharSetNumber` (1373), `0005993d 64 FUNC GLOBAL getBodyCostumeImgIdx` (1374).
+
+### Trazado
+
+Slots .got (init en .data, file = vaddr-0x1000): 0x79974→0x11c4f2 (.bss, SALIDA), 0x79978→0x7d101 (.data, array bytes), 0x7997c→0x7a00c (.data, tabla u16 stride 0x16), 0x79980→0x7b8f8 (.data, tabla stride 0x14).
+
+```
+0x46cf4  push {r0,r1,r2,r4,r5,r6,r7,lr}
+0x46cf6  ldr r4,[pc,#0x5c] ; 0x46cfc add r4,pc → eff=0x79974
+0x46cf8  ldr r7,[pc,#0x5c] ; 0x46cfe add r7,pc → eff=0x79978
+0x46cfa  ldr r6,[pc,#0x60] ; 0x46d00 add r6,pc → eff=0x7997c
+0x46d02  ldr r4,[r4]               ; OUT = 0x11c4f2 (init; .bss)
+0x46d04  ldr r7,[r7]               ; CS  = 0x7d101 → bytes 00 01 02 .. 0e ff (identidad 0..14)
+0x46d06  ldr r6,[r6]               ; T6  = 0x7a00c (records 22 B)
+0x46d08/0a  movs r1,#0 ; str r1,[sp,#4]        ; i = 0
+0x46d0e  ldr r5,[pc,#0x50] ; 0x46d16 add r5,pc → eff=0x79980 ; ldr r5,[r5]  ; T5 = 0x7b8f8 (records 20 B)
+; --- loop i = 0..0xe (15) ---
+0x46d0c  ldr r2,[sp,#4]            ; i
+0x46d10  movs r1,#0x14 ; 0x46d14 movs r2,#0x16
+0x46d12  ldrsb r3,[r7,r2]          ; cs = (s8)CS[i]        (= i con la identidad)
+0x46d16  ...
+0x46d18  muls r2,r3,r2             ; off6 = cs*22
+0x46d1a  ldrh r3,[r2,r6]           ; v = *(u16*)(T6 + cs*22)
+0x46d1c  ldr r5,[r5]               ; T5 (re-load cada iter)
+0x46d1e  adds r2,r6,r2             ; dir record T6
+0x46d20  strh r3,[r4]              ; OUT[i][+0] = (u16)v
+0x46d22  (s16)v ; muls r3,r1,r3    ; v*20
+0x46d28  adds r3,r5,r3             ; entry = T5 + v*20
+0x46d2a  movs r1,#4
+0x46d2c  ldrsh r0,[r3,r1]          ; arg = (s16)entry[+4]
+0x46d2e  ldrb r1,[r2,#6] ; (s8)    ; arg2 = (s8)T6rec[+6]
+0x46d34  bl 0x5993c                ; getBodyCostumeImgIdx(arg, arg2)
+0x46d38  movs r2,#0x14
+0x46d3a  strh r0,[r4,#4]           ; OUT[i][+4] = (u16)ret
+0x46d3c  muls r0,r2,r0             ; ret*20
+0x46d3e  adds r5,r5,r0             ; entry2 = T5 + ret*20
+0x46d40  ldrh r3,[r5,#2]           ; *(u16*)(entry2+2)
+0x46d42  strb r3,[r4,#2]           ; OUT[i][+2] = (u8)eso
+0x46d44  ldr r3,[sp,#4] ; 0x46d46 adds r4,#8 ; 0x46d48 adds r3,#1
+0x46d4a  str r3,[sp,#4]
+0x46d4c  cmp r3,#0xf
+0x46d4e  bne 0x46d0c
+0x46d50  pop {r0,r1,r2,r4,r5,r6,r7,pc}
+; pool 0x46d54..0x46d64: 0x32c74, 0x32c76, 0x32c78, 0x32c66 (offsets ADR)
+```
+
+### Semántica (byte-level)
+
+Construye 15 records de 8 B en OUT = *(0x79974) (init 0x11c4f2, .bss — **base IMPAR**, strh no alineado con el valor init; o el runtime la re-apunta, o el juego original opera así — PENDIENTE de confirmación en runtime):
+- `cs = (s8)CS[i]` con CS = 0x7d101 = {0,1,...,14} (identidad verificada en .data, 15 bytes + 0xff).
+- `OUT[i][+0] = *(u16*)(T6 + cs*22)` — con T6 = 0x7a00c, los primeros valores son 0,1,2,... (el u16 @+0 de cada record T6 replica el índice en la zona inicial de la tabla).
+- `v = ese valor`; `OUT[i][+4] = (u16)getBodyCostumeImgIdx((s16)T5[v*20+4], (s8)T6[cs*22+6])` con T5 = 0x7b8f8.
+- `OUT[i][+2] = (u8)*(u16*)(T5 + ret*20 + 2)`.
+- Callers (bl, 2): 0x53994 en `initGamePlaying` 0x536c9 (1082 B) y 0x66678 en `wearItemWithData` 0x665e1 (220 B).
+
+### Verificación
+
+- Dump 0x46cf4..0x46d68 (disann); slots y tablas leídos crudos de .data: 0x7d101 = 000102030405060708090a0b0c0d0eff, T6 @0x7a00c primer u16 de cada record = 0..7 (para los 8 primeros), T5 @0x7b8f8 records de 20 B.
+- dynsym: setHeroCharSetNumber (1373), getBodyCostumeImgIdx (1374); contenedores de callers vía tabla dynsym.

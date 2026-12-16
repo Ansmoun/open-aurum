@@ -4685,3 +4685,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   (máx 4: aborta cuando contador (s8) > 3); modo==0: restaura en orden.
   Sin callers bl → llamada indirecta (PENDIENTE tabla de eventos).
   Detalle en c05 §80.
+- u360 (contador real 92): re-trazado insn-a-insn de setHeroCharSetNumber
+  0x46cf5 (112 B). Construye 15 records de 8 B (cs=(s8)CS[i] con CS=
+  0x7d101 identidad 0..14): OUT[+0]=T6[cs*22], OUT[+4]=
+  getBodyCostumeImgIdx((s16)T5[v*20+4],(s8)T6rec[+6]), OUT[+2]=(u8)T5[
+  ret*20+2]. Callers: initGamePlaying @0x53994, wearItemWithData
+  @0x66678. OUT init 0x11c4f2 (.bss, base IMPAR — PENDIENTE runtime).
+  Detalle en c05 §81.

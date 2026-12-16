@@ -1,8 +1,39 @@
 # ESTADO - lane ALFA (open-aurum)
 
-JORNADA 2026-12-16 (arranque 02:04 UTC) — divergencias grp.c (B-F1 de
-BRAVO) + Fase 2 [C05]. Rama `agent/alfa` rebasada sobre main `5d72b62`
-(trivial). Unidades cerradas:
+JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
+— U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`
+(fast-forward). Corroboracion de arranque: make all + make rayapp 0
+warnings, suite 173/173 verde (coincide con [C10]).
+
+## U-F0.116 (2026-12-16) — zona red/protocolo: 8 regiones DOCUMENTADAS sin portear [C11]
+
+docs/fase0_zona_red.md NUEVO (contrato completo de la zona): 0x1b07c
+(376 B, sysStringJNI: dispatcher de 6 getters de sistema via
+GetStaticMethodID idx 113 + CallStaticObjectMethod idx 114, strings
+"getLanguageCode"/"getCountryCode"/"getPhoneNumber"/"getPhoneModel"/
+"getDeviceID"/"getPlatformVersion" @0x742c0..0x7430d, sig "()[B"
+@0x742d0, caches JavaVM*/jclass @0x1062d8/0x1062dc, env @0x202620, mid
+@0x202624, malloc/strncpy PLT), 0x1d018 (240 B, deserializador BE32 con
+UTIL_ByteToInt 0x6bd74, slots 0x14/0x20, fields 0x28/0x3c/0x50, cursor
+in/out), 0x1d108 (192 B, handshake: phone+model+"ver 1.0.2"@0xc09ee+
+isThisTouchPhone+getGameServiceType+total-8 @this+0x18), 0x1f01c (388 B,
+serializa sendGiftItem @0x106408, QUIRK: s16@0x02 auto-init a 1), 0x1fb74
+(384 B, regalo->inventario: checkPackageItem/getPackageItemIndex/
+setPackageItemInfo x5 + searchEmptyIdx + putItemToInven + record 0x6a a
+0x123b4a). CORRECCIONES al censo §36.75 de BRAVO: los "3 sub-helpers sin
+dynsym" SI estan en dynsym (getSendGiftItem 0x1f011, getCashItemListTempStruct
+0x1fa19, getPackageItemTempStruct 0x1fb65; globals 0x106408/0x1062f4/
+0x1062f0); 0x1d018 mide 240 B (no 432); helpers con dynsym (UTIL_*,
+getPhoneModel, getSelectIndex, searchEmptyIdx, putItemToInven,
+checkPackageItem...); 0x6e990 = __gnu_thumb1_case_uqi (libgcc). Errata
+contract_events.md:1425: 0x1acbc = strncpy (memcpy = 0x1ad04, por
+.rel.plt). Call-sites exactos medidos: 0x1d018 <- handleReadData
+0x21854/0x218fe; 0x1d108 <- makeDataPacket 0x20bbe; 0x1f01c <- makeDataPacket
+0x20bc6; 0x1fb74 <- handleReadData 0x21dce/0x224e0; 0x1b07c <- 6 wrappers
+0x1cdb0..0x1ce50. 4 de las 8 ya tenian cuerpo C en save.c (u123/u124,
+preexistente, sin cambios). PROHIBIDO portear: sin cambios de codigo.
+SUBSISTEMAS.md: nota de cierre appended. make all + rayapp 0 warnings,
+suite 173/173.
 
 ## u295 (2026-12-16) — [C05] bloque 17: cluster BOSS-AI portado real + golden
 

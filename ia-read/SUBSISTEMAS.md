@@ -1841,3 +1841,19 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 > §25 (los tres + virtualPad4iPadTouch 0x4fe0c, clon insn-a-insn de
 > 0x4f8f0).
 > docs/fase0_efectos_particulas.md §35.9-§36.5.
+
+## U-F0.116 (2026-12-16, ALFA, [C11] documentar-sin-portear) — zona red/protocolo cerrada
+
+Las 5 huérfanas de red (0x1b07c, 0x1d018, 0x1d108, 0x1f01c, 0x1fb74) quedan
+documentadas insn-a-insn en `docs/fase0_zona_red.md` §1-§5 con call-sites
+exactos, globals, strings y helpers PLT/dynsym resueltos — clasificación:
+ENTENDIDO + omitida-de-red (decisión admin [C11]; PROHIBIDO portearlas).
+Corrección al censo §36.75 de BRAVO: los "3 sub-helpers sin dynsym" SÍ están
+en dynsym — 0x1f010 = getSendGiftItem (12 B), 0x1fa18 = getCashItemListTempStruct
+(16 B), 0x1fb64 = getPackageItemTempStruct (16 B); getters triviales de globals
+(0x106408 / 0x1062f4 / 0x1062f0), trazados en fase0_zona_red.md §6. Los helpers
+citados por dirección en el censo también tienen dynsym (UTIL_ByteToInt 0x6bd74,
+UTIL_IntToByte 0x6bd8c, UTIL_ShortToByte 0x6bdaa, etc.). 4 de las 8 regiones ya
+tenían cuerpo C en save.c desde u123/u124 (save_append_phone_data/save_append_
+send_gift/save_parse_gift_list/save_package_popup) — hecho preexistente, sin
+cambios. Censo de huérfanas de red: 8 -> 5 reales + 3 nombradas. Zona CERRADA.

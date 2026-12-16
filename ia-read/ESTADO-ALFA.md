@@ -5677,3 +5677,17 @@ del save es 3×(s16+sbyte+s16) + 15 + 6 + 12 + 1 = 148 B, no
 Oráculo tools/jni_u444_audit.py: 146 checks, TODO CONFORME (5 fallas
 iniciales eran erratas de mi hoja de halfwords, no del binario).
 Contador: 6896 s.
+
+## u445 — records shareGData y joypadData (contract_jni §23)
+
+Helper acumulador 0x49CD0–0x49CE6: *(*(0x79400)) += r0 con clamp
+0x3E8. Save shareGData 0x49CEC–0x49D28 (1 llamador 0x4CE64): cursor
+4, 1 × emit_i32 del acumulador, saveData key 0x76EA8, record 8 B.
+Save joypadData 0x49D3C–0x49E1A (5 llamadores): 24 × emit_i32 desde
+struct *(0x796D4) + memcpy 16 B desde *(0x799E4), saveData key
+0x76EB3, record 116 B. Load joypadData 0x49E30–0x49F3E (4
+llamadores): espejo exacto; rama ausente → init blob (3 words desde
+*(0x794A0) + 1) + bl save 0x49D3C. Observación: payload comienza en
+offset 4 (cursor inicial 4) en ambos records. Oráculo
+tools/jni_u445_audit.py: 131 checks, TODO CONFORME.
+Contador: 7080 s.

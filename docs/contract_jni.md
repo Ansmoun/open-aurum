@@ -1186,3 +1186,48 @@ free 0x6BFC4 @0x49BE6. Llamadores: 0x1D4CC, 0x22C2A.
    3×(s16+sbyte+s16) + 15 + 6 + 12 + 1 = 148 B.
 
 Oráculo tools/jni_u444_audit.py: 146 checks, TODO CONFORME.
+
+## 23. Records shareGData y joypadData (familia saveData)
+
+### 23.1 Helper acumulador 0x49CD0–0x49CE6
+
+r3 = *(lit 0x2F72A+pc 0x49CD6 → slot 0x79400); *P += r0 (adds
+0x1880); clamp: si *P > 0x3E8 (movs #0xFA + lsls #2, cmp 0x4290/ble)
+*P = 0x3E8. El valor emitido por shareGData vive aquí.
+
+### 23.2 Save shareGData 0x49CEC–0x49D28
+
+Un solo llamador (0x4CE64). malloc 0x3E8 blx 0x1ACB0 @0x49CF2 →
+cursor = 4 (*(*(0x79460)) @0x49D04) y buffer a *(*(0x7945C))
+@0x49D0A; emit_i32 0x49470 de [*(0x79400)] (el acumulador del
+helper) @0x49D12; saveData 0x6C214 @0x49D1E con key 0x76EA8 (lit
+0x2D188+pc 0x49D20), buffer [r4], cursor [r5]; free 0x6BFC4
+@0x49D24. Record: 4 B reservados + 1 i32 (8 B).
+
+### 23.3 Save joypadData 0x49D3C–0x49E1A
+
+5 llamadores (0x4273C, 0x49E62 = rama ausente del load, 0x49FAA,
+0x49FFA, 0x5039E). malloc 0x3E8 @0x49D42 → cursor = 4 @0x49D5A,
+buffer @0x49D5E; 24 × emit_i32 0x49470 desenrollados desde struct
+*(slot 0x796D4) (lit 0x2F980+pc 0x49D54), offsets 0x00–0x5C paso 4
+(@0x49D62–0x49DEC); memcpy 0x1AD04 de 16 B desde *(slot 0x799E4)
+(lit 0x2FBEA+pc 0x49DFA) a buffer+cursor @0x49DFE; cursor += 0x10
+@0x49E0A; saveData @0x49E0E con key 0x76EB3 (lit 0x2D0A3+pc
+0x49E10); free @0x49E14; retorna 1. Record: 4 B reservados + 24 i32
++ 16 B crudos (116 B).
+
+### 23.4 Load joypadData 0x49E30–0x49F3E
+
+4 llamadores (0x42742, 0x49F6A, 0x49FBE, 0x4FB46). key = 0x76EB3
+dirección directa (lit 0x2D077+pc 0x49E3C, sin slot); exists 0x6C00E
+@0x49E3C; existe (beq 0x49E6A): malloc 0x3E8, cursor = 4, buffer a
+slots, loadData 0x6C220 @0x49E88, 24 × fetch_i32 0x49A94 a struct
+*(0x796D4) (@0x49E8C–0x49F20), memcpy 16 B inverso a *(0x799E4)
+@0x49F2E, cursor += 0x10, free, retorna 1. Ausente: bl 0x47D28
+@0x49E4A; init del blob: 3 words desde *(slot 0x794A0) (el mismo
+slot-fuente de §22.1) + word 1 a *(0x799E4) (@0x49E52–0x49E60); bl
+0x49D3C @0x49E62 (persiste defaults); retorna 0. Observación: en
+ambos records el payload empieza en el offset 4 del buffer (cursor
+inicial = 4); los primeros 4 B quedan sin escribir.
+
+Oráculo tools/jni_u445_audit.py: 131 checks, TODO CONFORME.

@@ -1519,3 +1519,40 @@ lecturas PT_LOAD):
   incrementales = {addNewUnit 0x46e2a/0x46e28 (+),
   removeUnitFromGroup 0x47dce (−)}; reset/carga = {initGamePlaying,
   loadData, checkAndRemoveWarUnitToTarget}. Avisado a ALFA.
+
+## u-BM5.39 (reloj ~168min) — unidad completa: cadena deleteGroupUnit→removeUnitFromGroup→returnUnitToPool→clearMyField vs port unitpool
+- Motivo: u-BM5.38 descubrió que removeUnitFromGroup es escritor
+  incremental — verifico que el port replique TODA la cadena de borrado.
+- Callers de removeUnitFromGroup 0x47d78: censo BL exacto (decodificador
+  con J1/J2) = UN SOLO caller: deleteGroupUnit bl @0x490ea (contrato
+  contract_unidades.md confirmado; deleteUnit NO la llama).
+- deleteGroupUnit 0x49088 (dis2): cota del loop (s8)counts[grupo] via
+  GOT 0x794c4 @0x490f8-0x49104 (lit 0x303c2+pc @0x490fe → 0x49102);
+  filtro halfword unidad[2]==id @0x490ac-b2; removeUnitPosition ×2
+  (bl 0x60d10 @0x490ba/0x490ca, u+0x92/u+0x94); removeUnitFromGroup
+  (grupo, j, 1) @0x490ea con j retenido (la tabla se compacta dentro).
+  Port unitpool_delete_group_unit: misma forma (j retenido, count--,
+  shift) ✓.
+- returnUnitToPool 0x46d64: 12 frees verificados (0x58f80, 0x58fd8,
+  0x58f28, 0x59030, 0x59084, 0x59140, 0x59194, 0x591e8, 0x5923c, 0x59780,
+  0x590d8, 0x58cd8) + g_nFreeMemory(0x10670c)=0 via slot 0x79458
+  @0x46dae-b6. La devolución FÍSICA del slot al pool es u[0xd8]=0,
+  escrita por clearMyField 0x58cd8 @0x58d08 (r2=0 cargado @0x58cfa;
+  los otros 11 frees NO tocan 0xd8 — verificado grep dis2). Port:
+  u[0xd8]=0 en delete paths = mismo contrato ✓.
+- getUnitFromPool 0x46dc0: escanea 0x28 slots (stride 0x1e0, r3*15*32
+  @0x46dd2-d6), u[0xd8]==0 → strb 1 @0x46de0. Port
+  unitpool_get_unit_from_pool idéntico ✓.
+- Campos de clearMyField (u[0x96]=4 @0x58ce0, u[0x98]=0xff @0x58ce8,
+  u[0xa0]=0/u[0xa2]=-1 @0x58cf0-f2, u[0xc0]/u[0xc4]=0 @0x58cf6-f8,
+  u[0xc8]=-1 @0x58d02, u[2]=-1 @0x58d06): el port NO los limpia al
+  borrar, pero setMyStat 0x5975c (port mystat.c:85: 0x96/97=0, 0x98=0xff,
+  0xa0=0, 0xa2=-1, 0xa4=-1, 0xc0/0xc4=0, 0xc8=0xff) + setters de tipo los
+  igualan en la reutilización → sin divergencia observable final ✓.
+- ÚNICO hueco real: u[0x1dc] (índice de objeto de partícula): ELF hace
+  bl 0x67c10 (freeParticleObjectUsingIndex) @0x58d12 si [0x1dc]<0 y
+  str -1 @0x58d16; el port no lo toca → ya declarado como deuda del
+  render en rayapp.c:1577-79 (territorio COORD, wiring createParticle).
+  Anotado; no es bug nuevo de unitpool.
+- Golden unitpool_test.py: 4016 checks, 0 fallos. make all 0 warnings.
+  Suite completa en fondo (/tmp/suite_u39.log) al cierre.

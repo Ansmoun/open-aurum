@@ -1352,3 +1352,5 @@ EOF
 ## Rev. 121 (2026-12-16, B-F5) — B-F5.1: jumptable de updateGamePlaying 0x55718 verificada — doble máquina veneer-switch, st3/4 = return sin acción, carga g2 en 8 fases
 
 ## Rev. 122 (2026-12-16, B-F5) — B-F5.2: updateLoad 0x22b90 + wrapper de frame 0x22d0c verificados — veneer BYTE __gnu_thumb1_case_uqi (0x6e990), dos fases de carga (normal 8 / red 6), regla literal 2-mod-4 corregida
+
+## Rev. 123 (2026-12-16, B-F5) — B-F5.3: paintGame2 0x22ec4 verificado — dispatch openPaint/gamePlayingPaint/drawLoadStatus/gameMenuPaint con gate de 7 exclusiones, cola común con contador u8 en GOT 0x7943c

@@ -593,3 +593,15 @@ HERRAMIENTA: regla literal ldr-literal en insns 2-mod-4 = (insn&~3)+4
 (validada 17×; corrige nota B-F3.1 que solo valía para 0-mod-4).
 Sin cambios de código. docs: fase0_boot_dungeons_otros.md §6,
 fase0_INDEX.md rev. 122.
+
+## B-F5.3 (rev. 123, 2026-12-16) — HECHA
+paintGame2 0x22ec4 (196 B) verificado insn-a-insn: keyPressed2 →
+dispatch por gamePlayStatus *(GOT 0x793d0) (mismo slot del wrapper
+0x22d0c) vía __gnu_thumb1_case_uqi (tabla @0x22ede = {26,02,05,08}):
+1→openPaint, 2→gamePlayingPaint, 3→drawLoadStatus, 4→gameMenuPaint con
+gate (gamePlayingPaint se salta si byte==21, s ∈ {0,1,2,4,5,27,29,33,34},
+se dibuja si s<0 o s ∈ 3..21\{4,5} o s>29\{33,34}); cola común:
+drawFrontScreenEffect, contador u8 *(GOT 0x7943c) con wrap, resets
+*(GOT 0x7940c)=0 / *(GOT 0x79440)=1 / *(GOT 0x79254)=0, drawTouchEffect,
+initTouchEvent, play2. Sin cambios de código. docs:
+fase0_boot_dungeons_otros.md §7, fase0_INDEX.md rev. 123.

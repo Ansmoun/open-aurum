@@ -301,3 +301,48 @@ ldr-literales de 0x22b90..0x22ccc (todos resuelven a slots GOT
 0x79xxx coherentes; el slot 0x79420 cae exactamente donde
 newGameMap/clearMapTile lo exigen). El imm8 de ldr literal T1 va
 escalado ×4 (0x4e → 0x138; capstone ya lo imprime escalado).
+
+## 7. B-F5.3 (2026-12-16, BRAVO, rev. 123) — paintGame2 0x22ec4 VERIFICADO insn-a-insn (196 B, 0x22ec4..0x22f88)
+
+r4 = GOT base 0x79eb4. bl keyPressed2 (0x22b20) @0x22ec8. Selector =
+gamePlayStatus: r3 = *(GOT 0x793d0) — MISMO slot que el wrapper de
+frame 0x22d0c (§6) — doble desreferencia @0x22ed0-0x22ed2; guard
+val-1 ≤ 3 (@0x22ed4-0x22ed8); bl __gnu_thumb1_case_uqi @0x22eda;
+tabla de 4 bytes inline @0x22ede = {26, 02, 05, 08}:
+
+| val | target | contenido |
+|-----|--------|-----------|
+| 1 | 0x22f2a | bl openPaint (0x40ccc) → exit |
+| 2 | 0x22ee2 | bl gamePlayingPaint (0x55f80) → exit |
+| 3 | 0x22ee8 | bl drawLoadStatus (0x22a00) → exit |
+| 4 | 0x22eee | gate de menú (abajo) → gameMenuPaint |
+
+### Gate del val 4 (0x22eee-0x22f28)
+
+s = (s8)\*\*(GOT 0x793d4) (índice de pantalla de menú; raw byte leído
+con ldrb @0x22ef2). bl gamePlayingPaint (0x55f80) @0x22f20 SOLO si NO
+se cumple ninguna de estas exclusiones; bl gameMenuPaint (0x420b8)
+@0x22f24 SIEMPRE después:
+
+- raw byte == 0x15 (21) (@0x22ef8, comparación sobre el byte crudo,
+  no el signado)
+- s < 0 → dibuja (blt 0x22f20)
+- s ∈ 0..2 → no dibuja
+- s ∈ 3..21: dibuja salvo s ∈ {4, 5} (r2 = b - 4 ≤ 1 → skip)
+- s > 21: s == 0x1b (27) → no dibuja; s == 0x1d (29) → no dibuja;
+  s > 29: dibuja salvo s ∈ {33, 34} (r2 = b - 0x21 ≤ 1 → skip)
+
+### Cola común (0x22f2e-0x22f6a, exit de los 4 cases)
+
+1. bl drawFrontScreenEffect (0x67a04) @0x22f2e
+2. contador u8 en \*(GOT 0x7943c): si != 0 → (\*(u8\*)ptr - 1) & 0xff
+   (@0x22f3c-0x22f40, decremento con wrap u8); si quedó 0 →
+   \*(u8\*)\*(GOT 0x7940c) = 0 (@0x22f4c)
+3. \*(u8\*)\*(GOT 0x79440) = 1 (@0x22f54)
+4. \*(u8\*)\*(GOT 0x79254) = 0 (@0x22f5c)
+5. bl drawTouchEffect (0x22e6c) @0x22f5e; bl initTouchEvent (0x22e50)
+   @0x22f62; bl play2 (0x58b64) @0x22f66; pop {r4,pc}
+
+Pool @0x22f6c-0x22f87. Literal base aplicada: (insn & ~3) + 4 + imm×4
+(regla B-F5.2 §6); slots resueltos: 0x793d0 (selector), 0x793d4
+(índice de menú), 0x7943c/0x7940c/0x79440/0x79254 (colas).

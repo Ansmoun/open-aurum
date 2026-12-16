@@ -1139,3 +1139,23 @@ lecturas PT_LOAD):
   Sugerencia de redacción para ALFA, no bloquea nada.
 - Sin cambios de código; solo este apunte en ESTADO-BRAVO. Próxima: más
   retrazado [C05] en mis carriles (cola de la orden §3.4).
+
+## u-BJ1 — contract_jni §6: callbacks Java→nativa, plan §2 paso 2 CERRADO (reloj ~75 min)
+- §6.1 render: x=GLSurfaceView (setEGLContextClientVersion(1), setRenderer(w));
+  w=Renderer: onSurfaceCreated→ndkOpenGLInit(sourceDir APK, flag OES_fbo),
+  onSurfaceChanged→ndkSurfaceChanged, onDrawFrame→ndkOpenGLDraw con PACING
+  JAVA (si frame<50ms → Thread.sleep(50−d): techo ~20 FPS impuesto por la
+  capa Java — FIDELIDAD accionable para el port). nativeStart al final del
+  ctor de Natives, después de audio/vibración/red; orden x→w→Natives.
+- §6.2 entrada: y=OnTouchListener → w.a/b/c → ndkTouch{Press,Release,Drag};
+  drag con cap de 2 punteros, flag de puntero primario, coordenadas crudas
+  sin escala. TECLADO MUERTA en el dex (0 call-sites; solo BACK→diálogo).
+  ndkResultPurchaseInt: 0 call-sites (declaración muerta; receptor ELF
+  0x1b3e7 trazado en §5.2).
+- §6.3 lifecycle: resumeGame→ndkResumeStatus+BGM; exitGame→ndkCloseSocket+
+  killProcess; compra: requestPurchaseItem→Activity IAB, callback consumo
+  g.java→ndkResultPurchaseStr. Círculo cerrado con el quirk requestPurchase
+  @0x1c8c5 (§5.1).
+- Solo docs (contract_jni.md §6, 75 líneas); sin código. Territorio propio.
+- Suite no afectada (no toca port/); push 6ae4984. Próxima: frontera de
+  buzón y más [C05] propio o RESPONDER a PREGUNTA de ALFA si llega.

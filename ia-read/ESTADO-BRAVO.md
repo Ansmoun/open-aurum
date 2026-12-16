@@ -1117,3 +1117,25 @@ Reloj: 31 min. Rama agent/bravo.
   completa 175/175 verde. Territorio: port/src/texex.{c,h},
   tests/texex_{golden.c,test.py}, ia-read/ESTADO-BRAVO.md. Próxima:
   verificación cruzada de unidades ALFA en vuelo / más retrazado [C05].
+
+## u-BV2 — verificación cruzada de unidades ALFA u341/u347/u349 (reloj ~65 min) — CONFORME
+Verificación cruzada [C12 §3.4] sobre origin/agent/alfa 23bcbd8 (u332..u349,
+el que NO escribió verifica). Re-decodificación propia del ELF (capstone +
+lecturas PT_LOAD):
+- u341 (§64): unitWarMove 0x54808 dynsym size 1904; ldrsb u[0x96] @0x54814;
+  bl case_uhi @0x5481c; tabla u16 x5 @0x54820 = 0a 00 0a 00 05 00 28 00 a5
+  03 → destinos 0x54834/0x54834/0x5482a/0x54870/0x54f6a (case 4 = epílogo,
+  retorno inmediato, tal cual el doc); bl @0x5482c → ACTION_ATTACK_commonAct
+  0x54070; bl @0x54874 → setUnitStatus 0x58df0; epílogo 0x54f6a = add
+  sp,#0x4c (0xb013) + pop {r4-r7,pc} (0xbdf0). CONFORME.
+- u349 (§71-res): selector 0x4e40e..0x4e416 = 2000 / e002 / 2003 / e000 /
+  2004 (bytes exactos); lsls @0x4e408/0x4e40a raw 0303/0503 = <<12 / <<20
+  sobre r0. Barrido propio de TODAS las ramas (b T2, bcond, bl T4) en
+  0x4e284..0x4e6ec: 0 hits hacia 0x4e40e/0x4e412/0x4e416 — código muerto
+  CONFIRMADO. CONFORME.
+- Nota menor (no divergencia): §70 encabeza "1088 B" y dynsym dice 1128
+  (0x4e284..0x4e6ec): los 40 B extra son el literal pool 0x4e6c4..0x4e6ec
+  (verificado: punteros GOT 0x79xxx + padding c046). Código real = 1088 B.
+  Sugerencia de redacción para ALFA, no bloquea nada.
+- Sin cambios de código; solo este apunte en ESTADO-BRAVO. Próxima: más
+  retrazado [C05] en mis carriles (cola de la orden §3.4).

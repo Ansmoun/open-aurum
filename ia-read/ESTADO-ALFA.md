@@ -6046,3 +6046,9 @@ Contador: 7612 s.
 - Búsqueda estática del init de 0x791EC AGOTADA (ldr+add: 0,
   movw/movt: 0, cola: 0). Queda relocations en carga (abierto).
 - Oráculo tools/jni_u481_audit.py: 1 check, TODO CONFORME.
+
+## u482 — batería de regresión extendida
+
+- Todos los oráculos de la jornada ejecutados de nuevo (27 archivos,
+  u444-u481): **27/27 TODO CONFORME**. Conteo hecho por el propio
+  bucle, no a mano.

@@ -4990,3 +4990,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u416/A-V29 (contador real 202): auto-auditoría §98-§98.3 9/9 CONFORME
   (0 divergencias); 3 bypass = play(27,0) verificados — censo §98 exacto,
   PENDIENTES §98.1 cerrados. c05 §98.4.
+- u417 (contador real 215): setLocaleType 0x1CDB9 + getLocaleType
+  0x1CC61 trazados — enum {0 otros,1 ko,2 ja} en *(u8*)0x202628 (GOT
+  0x7921C, corregido de 0x791EC); el arg de setGameStatusGameMenu es id
+  de pantalla (1..23), no enum de idioma salvo arranque. c05 §98.5.

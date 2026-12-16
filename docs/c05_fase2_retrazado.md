@@ -5074,3 +5074,28 @@ Bypass de communityListKey @0x1D95C verificado: `movs r1,#0; bl play
 play(27,0) de upload/download. Los 3 "movs r0,#0x1B" con bypass son
 efectos de sonido, no llamadas al menú. **Censo §98 (11 bl) EXACTO,
 PENDIENTES de §98.1 cerrados en su totalidad.**
+
+### §98.5 — u417: familia locale trazada — setLocaleType 0x1CDB9 (108 B) + getLocaleType 0x1CC61 (20 B); matiza el despacho §96
+
+- getLocaleType 0x1CC61 (20 B, dynsym) insn a insn: `ldr r3, lit
+  0x5C5B6@0x1CC70` + `add r3, pc @0x1CC62` (pc=0x1CC66) → **GOT
+  0x7921C**; `ldr r3,[r3]` → ptr .bss **0x202628**; `ldrb r0,[r3]` +
+  sign-extend (lsls/asrs #0x18) → devuelve **(s8)locale** del byte
+  *(u8*)0x202628.
+- setLocaleType 0x1CDB9 (108 B, dynsym) insn a insn: `bl getLanguageCode
+  0x1CDAC` (10 B, dynsym) → r0 = string del idioma del sistema; cadena de
+  4 strcmp (blx 0x1AD1C — PLT strcmp) contra literales .rodata pc-relative:
+  "ko_KR" (0x74BEB) / "ko" (0x74BF1) → r3=1; "ja_JP" (0x74BF4) / "ja"
+  (0x74BFA) → r3=2; resto r3=0. `strb r3, [*(GOT 0x7921C)]` — MISMA
+  global byte *(u8*)0x202628 (corrección de primera redacción: dije
+  0x791EC/0x202620 por error de aritmética; corregido con re-cálculo
+  antes de pushear). `blx free 0x1ACEC` del string; pop.
+- Enum locale real = {0: otros, 1: KOREANO, 2: JAPONÉS} — SOLO 3 valores.
+  El switch de 23 casos de §96 (índice locale−1) NO consume este enum
+  directamente en la mayoría de sus casos: startGameInit §95 pasa
+  r0 = 1 (locale==1, coreano) o 4 (resto), y los 8 sites de red §98.1
+  pasan constantes 7/16/19/20/21/22/23 como **ids de pantalla del menú**,
+  no locales de idioma. El caso 6 (popup) viene de updateLoad (§97).
+  Matización documental: el parámetro de setGameStatusGameMenu es un id
+  de pantalla del menú (rango 1..23 diseñado sobre la tabla de locales),
+  no el enum de idioma salvo en el arranque.

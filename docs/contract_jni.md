@@ -1746,3 +1746,14 @@ como parte de ESTA función) y devuelve 0. Quinta confirmación
 independiente del modelo de wrapper (§40-§43).
 
 Oráculo tools/jni_u483_audit.py: TODO CONFORME.
+
+### 44bis. Ampliación del índice (u484, MODO CIERRE)
+
+Completando §44: §45/§45bis env compartido 0x791EC (42 lecturas, 0
+escrituras; init agotado en estático, abierto). §46 receptor nativo
+del bitmap 0x6C8A8. §47/§47bis barrido completo del binario sin init.
+§48 getLocalizedStr + log NOVM — QUINTA confirmación del modelo de
+wrapper. Oráculos de la jornada: 28 archivos (u444-u483), 27/27 en
+batería extendida u482 + u483 verificado individualmente.
+
+Oráculo tools/jni_u484_audit.py: TODO CONFORME.

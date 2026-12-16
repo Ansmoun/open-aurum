@@ -136,6 +136,26 @@ struct ParticlePool {
     int  (*create_image)(uint32_t *slot, const char *path); /* @0x60280 */
     void (*destroy_texture)(uint32_t tex);                  /* @0x6cc84 */
 
+    /* entorno de dibujo (drawParticleObject 0x68d74, B-M5.3):
+     *   graphic_option (s8)*(GOT 0x79350) bGraphicOption: con tipo
+     *     distinto de 4/6, valor 2 suprime el dibujo (0x68d90-0x68d9e)
+     *   image_table m_cParticleEffectImage[37] via GOT 0x79db4 (ptrs)
+     *   image_data  m_anParticleImageData 0x7f110, entrada 0x10 B =
+     *     {w, h, mod, flag_alpha} (mod = frames de anim; flag != 0
+     *     pasa 7 como p9, si no 0 @0x68dea-0x68df0)
+     *   draw_hook/alpha_hook sustituyen a GRP_DrawSubImageEX @0x69668
+     *     (firma (x,y,w,h,img,srcx,srcy,p8,p9,p10), ya verificada
+     *     1:1+golden; el port la registra) y GRP_SetAlpha @0x69230
+     *     (con la vida del sub, 0x68e0c). */
+    int graphic_option;
+    void *const *image_table;
+    const uint32_t *image_data;
+    void (*draw_hook)(void *ud, int x, int y, int w, int h,
+                      const void *img, int srcx, int srcy, int p8,
+                      int p9, const void *entry);
+    void (*alpha_hook)(void *ud, int a);
+    void *draw_ud;
+
     /* registro para el golden (efecto real si el hook esta instalado) */
     int create_image_count;
     int last_create_index;
@@ -162,5 +182,11 @@ void particle_free_images(ParticlePool *m);
  * y randSigned @0x6bbd4 (getRandom(n)+1 con signo por
  * decideRunByRandomRate(50)) van inline 1:1. */
 void particle_update_all(ParticlePool *m);
+
+/* drawParticleObject @0x68d74 (B-M5.3, 214 B): por cada sub con estado
+ * 3 dibuja via GRP_DrawSubImageEX(x-cam, y-cam, w, h, img, w*(timer%mod),
+ * 0, 4, flag?7:0, entry) previo GRP_SetAlpha(vida); gate: tipo 4/6
+ * dibujan siempre, el resto solo si bGraphicOption != 2. */
+void particle_draw_object(ParticlePool *m, uint8_t *rec);
 
 #endif

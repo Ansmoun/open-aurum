@@ -42,6 +42,10 @@ class Pool:
         self.fan_in = None
         self.rng_q = []
         self.rate_q = []
+        self.graphic_option = 0
+        self.image_table = None
+        self.image_data = None
+        self.dlog = []
         self.create_image_count = 0
         self.destroy_count = 0
 
@@ -684,6 +688,40 @@ class Pool:
         self.wave_reset(rec)
         self.tick(rec, j)
 
+    def draw_object(self, rec):                # 0x68d74
+        tipo = self.ld(self.pool, rec + 4)
+        if tipo != 4 and tipo != 6 and self.graphic_option == 2:
+            return
+        n = self.ld(self.pool, rec + 0x1c)
+        for j in range(n):
+            sb = rec + 0x20 + j * SUB
+            if struct.unpack_from('<b', self.pool, sb)[0] != 3:
+                continue
+            img = self.ld(self.pool, sb + 0x1c)
+            imgptr = self.image_table[img]
+            if not imgptr:
+                continue
+            e = self.image_data[img * 4:(img + 1) * 4]
+            w = s32(e[0])
+            mod = s32(e[2])
+            timer = s32(self.ld(self.pool, sb + 0x20))
+            vida = s32(self.ld(self.pool, sb + 0x24))
+            if mod != 0:
+                q = abs(timer) // abs(mod)
+                if (timer < 0) != (mod < 0):
+                    q = -q
+                rem = timer - q * mod
+            else:
+                rem = 0
+            off = w * rem
+            p9 = 7 if (e[3] & 0xff) != 0 else 0
+            x = s32(self.ld(self.pool, sb + 4)) - self.camera_x
+            y = s32(self.ld(self.pool, sb + 8)) - self.camera_y
+            self.dlog.append('AL %d' % vida)
+            self.dlog.append('DL %d %d %d %d %d %d %d %d %d %d'
+                             % (x, y, w, s32(e[1]), imgptr - 0x1000,
+                                off, 0, 4, p9, img))
+
     def orbit(self, rec, j, sub, ox, oy):
         sb = sub
         dx = s32(self.ld(self.pool, sb + 4)) - ox
@@ -732,6 +770,9 @@ class Golden:
             global DEFAULT_DATA
             DEFAULT_DATA = list(DATA_DEFAULT)
             m.data = list(DATA_DEFAULT)
+            m.image_table = [0] * 37
+            m.image_data = [0] * 148
+            m.dlog = []
         elif c == 'pdw':
             m.data[v[0]] = v[1] & 0xffffffff
         elif c == 'create':
@@ -821,6 +862,20 @@ class Golden:
                 p2 = m.lst_get(i)
                 r += ' %d' % (p2 // OBJ if p2 is not None else -1)
             return [r]
+        elif c == 'gent':
+            i = v[0]
+            m.image_data[i * 4:i * 4 + 4] = [x & 0xffffffff for x in v[1:5]]
+        elif c == 'gimg':
+            m.image_table[v[0]] = 0x1000 + v[0] if v[1] else 0
+        elif c == 'gopt':
+            m.graphic_option = v[0]
+        elif c == 'drw':
+            m.draw_object(v[0] * OBJ)
+            return ['DW']
+        elif c == 'dlogclr':
+            m.dlog = []
+        elif c == 'dlog':
+            return list(m.dlog)
         elif c == 'dump':
             return ['count %d' % m.count, 'sort %u' % m.sort_flag,
                     'imgs %u' % m.create_image_count]
@@ -910,6 +965,13 @@ def run_case(name, script):
 
 
 def main():
+    cc = subprocess.run(['cc', '-O2', '-std=c99', '-Wall', '-Wextra',
+                         '-Iport/src', 'tests/particle_golden.c',
+                         'port/src/particle.c', '-o', '/tmp/pgolden'],
+                        capture_output=True, text=True)
+    if cc.returncode != 0 or cc.stderr.strip():
+        print('BUILD FALLO:\n' + cc.stderr)
+        return 1
     ok = True
     base = ['init', 'dinit', 'pdw 4 2', 'pdw 5 1',
             'env 400 300 30 40 480 320 0']
@@ -1040,6 +1102,91 @@ def main():
                              'create 100 200 0 1 0',
                              'spb 1 0 0 7',
                              'upd', 'subd 0 0', 'subd 1 0', 'count'])
+
+    # T11: gates de dibujo — tipo 4/6 siempre; resto con opt 2 no
+    ok &= run_case('draw_gates', ['init', 'dinit',
+                                  'pdw 32 4', 'pdw 33 1',
+                                  'pdw 18 2', 'pdw 19 1',
+                                  'gent 1 64 32 3 1', 'gimg 1 1',
+                                  'gopt 2',
+                                  'env 400 300 0 0 480 320 0',
+                                  'create 0 0 0 4 0',     # obj 0 tipo 4
+                                  'create 0 0 0 2 0',     # obj 1 tipo 2
+                                  'spb 0 0 0 3', 'spb 1 0 0 3',
+                                  'sp 0 0 0x1c 1', 'sp 1 0 0x1c 1',
+                                  'sp 0 0 4 450', 'sp 0 0 8 350',
+                                  'sp 1 0 4 450', 'sp 1 0 8 350',
+                                  'sp 0 0 0x20 7', 'sp 1 0 0x20 7',
+                                  'sp 0 0 0x24 200', 'sp 1 0 0x24 200',
+                                  'drw 0', 'dlog',
+                                  'drw 1', 'dlog',
+                                  'gopt 0', 'drw 1', 'dlog',
+                                  'gopt 2',
+                                  'op 0 4 6', 'drw 0', 'dlog'])
+
+    # T12: skips — estado != 3 y slot de imagen NULL
+    ok &= run_case('draw_skips', ['init', 'dinit',
+                                  'pdw 4 2', 'pdw 5 2',
+                                  'gent 0 32 16 2 0',
+                                  'gimg 0 1',
+                                  'gopt 0',
+                                  'env 0 0 0 0 480 320 0',
+                                  'create 100 200 0 0 0',
+                                  'spb 0 0 0 3', 'spb 0 1 0 3',
+                                  'sp 0 0 0x1c 0', 'sp 0 1 0x1c 0',
+                                  'sp 0 0 4 110', 'sp 0 0 8 210',
+                                  'sp 0 1 4 120', 'sp 0 1 8 220',
+                                  'sp 0 0 0x20 5', 'sp 0 1 0x20 5',
+                                  'sp 0 0 0x24 100', 'sp 0 1 0x24 90',
+                                  'spb 0 0 0 2',
+                                  'drw 0', 'dlog',
+                                  'spb 0 0 0 3',
+                                  'drw 0', 'dlog',
+                                  'gimg 0 0',
+                                  'drw 0', 'dlog',
+                                  'gimg 0 1',
+                                  'drw 0', 'dlog'])
+
+    # T13: matematica — resto de idivmod (incl. timer negativo), p9, camara
+    ok &= run_case('draw_math', ['init', 'dinit',
+                                 'pdw 4 2', 'pdw 5 1',
+                                 'gent 2 64 32 3 1',
+                                 'gent 3 100 50 4 0',
+                                 'gimg 2 1', 'gimg 3 1',
+                                 'gopt 0',
+                                 'env 400 300 0 0 480 320 0',
+                                 'create 0 0 0 0 0',
+                                 'spb 0 0 0 3',
+                                 'sp 0 0 4 450', 'sp 0 0 8 350',
+                                 'sp 0 0 0x24 123',
+                                 'sp 0 0 0x1c 2',
+                                 'sp 0 0 0x20 7',
+                                 'drw 0', 'dlog',
+                                 'sp 0 0 0x20 0xffffffff',
+                                 'drw 0', 'dlog',
+                                 'sp 0 0 0x1c 3',
+                                 'sp 0 0 0x20 0xfffffff9',
+                                 'drw 0', 'dlog',
+                                 'sp 0 0 0x20 9',
+                                 'drw 0', 'dlog'])
+
+    # T14: multiples subs — orden AL antes que DL, saltos mezclados
+    ok &= run_case('draw_subs', ['init', 'dinit',
+                                 'pdw 4 2', 'pdw 5 3',
+                                 'gent 0 32 16 2 1',
+                                 'gent 5 20 10 7 0',
+                                 'gimg 0 1', 'gimg 5 1',
+                                 'gopt 0',
+                                 'env 10 20 0 0 480 320 0',
+                                 'create 100 200 0 0 0',
+                                 'spb 0 0 0 3', 'spb 0 1 0 2',
+                                 'spb 0 2 0 3',
+                                 'sp 0 0 0x1c 0', 'sp 0 2 0x1c 5',
+                                 'sp 0 0 4 110', 'sp 0 0 8 220',
+                                 'sp 0 2 4 130', 'sp 0 2 8 240',
+                                 'sp 0 0 0x20 3', 'sp 0 2 0x20 8',
+                                 'sp 0 0 0x24 240', 'sp 0 2 0x24 17',
+                                 'drw 0', 'dlog'])
 
     print('SUITE B-M5.2: %s' % ('OK' if ok else 'FALLOS'))
     return 0 if ok else 1

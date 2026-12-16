@@ -53,6 +53,33 @@ static uint32_t diag_buf[8], fan_buf[6];
 static int rng_q[512], rng_n, rng_i;
 static int rate_q[512], rate_n, rate_i;
 
+/* tablas de dibujo (B-M5.3) + registro de llamadas GRP */
+static void *imgtab[37];
+static uint32_t imgdata[37 * 4];
+static char dlog[256][128];
+static int dlog_n;
+
+static void rec_alpha(void *ud, int a)
+{
+    (void)ud;
+    snprintf(dlog[dlog_n], sizeof dlog[0], "AL %d", a);
+    dlog_n = (dlog_n + 1) % 256;
+}
+
+static void rec_draw(void *ud, int x, int y, int w, int h,
+                     const void *img, int srcx, int srcy, int p8,
+                     int p9, const void *entry)
+{
+    int imgidx = (int)((uintptr_t)img - 0x1000);
+    int eidx = (int)(((const uint32_t *)entry - imgdata) / 4);
+
+    (void)ud;
+    snprintf(dlog[dlog_n], sizeof dlog[0],
+             "DL %d %d %d %d %d %d %d %d %d %d", x, y, w, h, imgidx,
+             srcx, srcy, p8, p9, eidx);
+    dlog_n = (dlog_n + 1) % 256;
+}
+
 static int hook_rng(int n)
 {
     if (rng_i >= rng_n)
@@ -137,6 +164,36 @@ int main(void)
             memcpy(data_buf, particle_data_default,
                    sizeof data_buf);
             m->data = data_buf;
+            memset(imgtab, 0, sizeof imgtab);
+            memset(imgdata, 0, sizeof imgdata);
+            m->image_table = imgtab;
+            m->image_data = imgdata;
+            m->draw_hook = rec_draw;
+            m->alpha_hook = rec_alpha;
+            dlog_n = 0;
+        } else if (!strcmp(c, "gent")) {
+            long i = num();
+
+            imgdata[i * 4] = (uint32_t)num();
+            imgdata[i * 4 + 1] = (uint32_t)num();
+            imgdata[i * 4 + 2] = (uint32_t)num();
+            imgdata[i * 4 + 3] = (uint32_t)num();
+        } else if (!strcmp(c, "gimg")) {
+            long i = num(), p = num();
+
+            imgtab[i] = p ? (void *)(uintptr_t)(0x1000 + i) : 0;
+        } else if (!strcmp(c, "gopt")) {
+            m->graphic_option = (int)num();
+        } else if (!strcmp(c, "drw")) {
+            particle_draw_object(m, obj_at((int)num()));
+            printf("DW\n");
+        } else if (!strcmp(c, "dlogclr")) {
+            dlog_n = 0;
+        } else if (!strcmp(c, "dlog")) {
+            int k;
+
+            for (k = 0; k < dlog_n; k++)
+                printf("%s\n", dlog[k]);
         } else if (!strcmp(c, "pdw")) {
             long i = num();
 

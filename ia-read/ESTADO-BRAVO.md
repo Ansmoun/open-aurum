@@ -779,3 +779,24 @@ particle.c en Makefile = COORD. U-F0.116 NO implementado (pendiente
 COORD [C06]). Siguiente: B-M5.3 drawParticleObject 0x68d74 (§15.3
 caracterizado). docs: fase0_efectos_particulas.md §36.81, INDEX
 rev.136.
+
+## B-M5.3 (rev. 137, 2026-12-16, M5) — HECHA
+PORT de drawParticleObject 0x68d74 (214 B): particle_draw_object en
+port/src/particle.c. Trazado insn-a-insn (dump /tmp/bf2/part_draw.asm,
+562 ln): gate tipo(rec[4]) 4/6 dibujan siempre, resto solo si
+(s8)bGraphicOption (GOT 0x79350) != 2; por sub con (s8)sub[0]==3: img
+= sub[0x1c], imgptr = m_cParticleEffectImage[img] (GOT 0x79db4, skip
+si 0), entry = &m_anParticleImageData[img] (GOT 0x79dd4, 0x10 B =
+{w,h,mod,flagα}), resto de idivmod(timer, mod) → srcx = w*resto, p9 =
+flag?7:0, x/y -= cámara (0x79468/0x7946c), GRP_SetAlpha(vida) 0x69230
++ GRP_DrawSubImageEX 0x69668 (firma 10 args ya verificada 1:1; port
+via draw_hook/alpha_hook). Desviación: mod=0 no divide (fault del
+binario; sin callers). Callers resueltos con literales pc-relativos:
+wrapper frontal 0x68e64 (efectos *(0x79d90)/count *(0x79d94) via
+0x6776c; partículas 0x79dbc/0x79dc0 con clase rec[8]!=0) y
+drawBackAllEffect 0x68ed8 (0x679ac + partículas clase==0). Golden
+extendido: gent/gimg/gopt/drw/dlog + 4 casos (draw_gates, draw_skips,
+draw_math con timer negativo trunc, draw_subs) — 14/14 OK. Suite
+151/151, make all 0 warnings. Siguiente candidato: wrappers
+0x68e64/0x68ed8 o unidad Fase 2 restante del carril. docs:
+fase0_efectos_particulas.md §36.82, INDEX rev.137.

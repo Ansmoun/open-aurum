@@ -6266,3 +6266,67 @@ rec[0xc] = -1 + dirty flag (0x68c8a-0x68c9e).
 Nota: particle.c sigue FUERA del Makefile (wiring = territorio COORD;
 el golden lo compila directo). U-F0.116 sigue NO implementado
 (pendiente COORD [C06]).
+## 36.82 B-M5.3 [M5] (2026-12-16, BRAVO, rev. 137) — PORT de drawParticleObject 0x68d74 (214 B): gate bGraphicOption + draw por sub con idivmod de animación; callers (wrappers de frame) resueltos
+
+PORT de `drawParticleObject` (ELF @0x68d74, 214 B, Thumb) en
+`port/src/particle.c` (`particle_draw_object`). Golden extendido con 4
+casos de dibujo (total 14/14 OK contra el driver C).
+
+### Trazado insn-a-insn (dump /tmp/bf2/part_draw.asm, 562 ln, 0x68d74-0x69230)
+
+- **Gate 0x68d78-0x68d9e**: tipo = rec[4]; tipo 4 o 6 dibujan SIEMPRE;
+  el resto solo si `(s8)*(GOT 0x79350 bGraphicOption) != 2` (con == 2
+  → return 0x68e48). Confirma §15.3.
+- **Bucle j** (contador sp+0x1c, r4 avanza +0x28 @0x68e3a) sobre
+  rec[0x1c] subs: solo `(s8)sub[0] == 3` (0x68da0-ac).
+- Por sub: img = sub[0x1c] (0x68dae); imgptr =
+  m_cParticleEffectImage[img] vía GOT 0x79db4, skip si 0 (0x68db2-c2);
+  entry = &m_anParticleImageData[img] vía GOT 0x79dd4, stride 0x10 =
+  {w=+0, h=+4, mod=+8, flagα=+0xc byte} (0x68dc4-d8);
+  __aeabi_idivmod(timer=sub[0x20], mod) 0x68dda (usa SOLO el resto);
+  srcx = w * resto (0x68de2-6); p9 = flagα ? 7 : 0 (0x68dea-f0, r7
+  comparado como byte);
+  x = sub[4] - *(0x79468), y = sub[8] - *(0x7946c) (0x68df2-0x68e0a);
+  GRP_SetAlpha(vida = sub[0x24]) bl 0x69230 (0x68e0c);
+  GRP_DrawSubImageEX(x, y, w, h, imgptr, srcx, 0, 4, p9, entry)
+  bl 0x69668 (0x68e34: r0-r3 + sp+0..0x14; entry se pasa como p10).
+- Firma de 0x69668 ya verificada 1:1+golden (ASM-VERIFICACION.md,
+  usada por minimap/objdraw/shop): GRP wrapper que delega en
+  GL_DrawSubImageEX 0x6dd00 y resetea SetScale(0)/SetAlpha(0xff).
+- Desviación documentada: mod == 0 no divide en el port (el binario
+  dependería del fault del CPU); sin callers con mod = 0.
+
+### Callers (wrappers de frame) resueltos
+
+- **0x68e64 (frontal)**: loop 1 sobre la lista de EFECTOS
+  *(0x79d90), count *(0x79d94), llama 0x6776c (§19.1
+  contract_combate.md) a los rec con rec[4]!=0 && rec[0x24]>=0;
+  loop 2 sobre la lista de PARTÍCULAS *(0x79dbc), count *(0x79dc0),
+  llama drawParticleObject a los rec con byte rec[8] != 0
+  (0x68ea8-ae).
+- **0x68ed8 = drawBackAllEffect** (ya nombrada en
+  contract_combate.md): drawBackScreenEffect 0x679ac primero; loop 1
+  efectos *(0x79d90) con rec[4]==0 && rec[0x24]>=0 → 0x6776c; loop 2
+  partículas *(0x79dbc)/count *(0x79dc0) con byte rec[8] == 0
+  (0x68f20-6). Literales pc-relativos resueltos: 0x68ecc→0x79d90,
+  0x68ed0→0x79dbc, 0x68ed4→0x79dc0, 0x68f44→0x79d90, 0x68f48→0x79dbc,
+  0x68f4c→0x79dc0 (ancla ELF 0x79eb4). El byte rec[8] (clase) parte
+  la capa frontal (≠0) y trasera (==0).
+
+### Port y golden
+
+- `port/src/particle.c`: `particle_draw_object(m, rec)` 1:1 (gate,
+  bucle, skips, idivmod trunc, p9, cámara, SetAlpha + DrawSubImageEX
+  vía hooks draw_hook/alpha_hook con firma de 0x69668 documentada en
+  shop.h u101). `particle.h`: campos graphic_option / image_table /
+  image_data / draw_hook / alpha_hook / draw_ud.
+- `tests/particle_golden.c`: comandos gent/gimg/gopt/drw/dlog(+clr)
+  con registro de llamadas GRP (AL vida antes de DL por sub).
+- `tests/particle_update_test.py`: +4 casos: draw_gates (tipo 4/6 vs
+  opt 2), draw_skips (estado≠3, slot NULL), draw_math (resto
+  idivmod con timer negativo → trunc, p9 0/7, cámara), draw_subs
+  (orden AL→DL, saltos mezclados). 14/14 OK.
+
+U-F0.116 sigue NO implementado (pendiente COORD [C06]). M5 lleva 3
+unidades (M5.1 vida, M5.2 update, M5.3 draw); queda caracterizado el
+par de wrappers 0x68e64/0x68ed8 como siguiente candidato de carril.

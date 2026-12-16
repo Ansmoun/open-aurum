@@ -1166,3 +1166,59 @@ chase_case16:                                   /* 0x68b08 (compartido c0/c1) */
         }
     }
 }
+
+/* ---- drawParticleObject 0x68d74 (B-M5.3, 214 B) ----
+ * Gate 0x68d78-0x68d9e: tipo (rec[4]) 4 o 6 dibujan siempre; el resto
+ * solo si (s8)bGraphicOption (GOT 0x79350) != 2. Bucle j sobre
+ * rec[0x1c] subs (stride 0x28 desde rec+0x20): solo (s8)sub[0] == 3.
+ * Por sub: img = sub[0x1c]; imgptr = m_cParticleEffectImage[img]
+ * (GOT 0x79db4), skip si 0; entry = &m_anParticleImageData[img]
+ * (GOT 0x79dd4, stride 0x10 = {w,h,mod,flag}); __aeabi_idivmod
+ * (timer, mod) 0x68dda (usa solo el resto); off = w * resto
+ * 0x68de2-6; p9 = flag ? 7 : 0 0x68dea-f0; x/y = sub[4]/sub[8] -
+ * camara (GOT 0x79468/0x7946c) 0x68df2-0x68e0a; GRP_SetAlpha(vida)
+ * 0x68e0c; GRP_DrawSubImageEX(x, y, w, h, imgptr, off, 0, 4, p9,
+ * entry) 0x68e34 (r0-r3 + sp+0..0x14). Desviacion: mod == 0 no
+ * divide (el binario dependeria del fault del CPU); sin callers con
+ * mod = 0. */
+void particle_draw_object(ParticlePool *m, uint8_t *rec)
+{
+    int j, n;
+    int tipo = (int32_t)ld32(rec + 4);
+
+    if (tipo != 4 && tipo != 6 && m->graphic_option == 2)
+        return;
+    n = (int32_t)ld32(rec + 0x1c);
+    for (j = 0; j < n; j++) {
+        const uint8_t *sub = rec + 0x20 + (size_t)j * 0x28;
+        int img, timer, mod, rem, w, h, off, p9, x, y, vida;
+        const void *imgptr;
+        const uint32_t *entry;
+
+        if ((int8_t)sub[0] != 3)            /* 0x68da0-ac */
+            continue;
+        img = (int32_t)ld32(sub + 0x1c);    /* 0x68dae */
+        imgptr = m->image_table[img];       /* 0x68db2-0x68dc2 */
+        if (!imgptr)
+            continue;
+        entry = m->image_data + (size_t)img * 4;
+        w = (int32_t)entry[0];              /* 0x68dd6 */
+        h = (int32_t)entry[1];              /* 0x68dd8 (r3) */
+        mod = (int32_t)entry[2];            /* 0x68dd4 (divisor) */
+        vida = (int32_t)ld32(sub + 0x24);
+        timer = (int32_t)ld32(sub + 0x20);  /* 0x68dc8 */
+        if (mod != 0)
+            rem = timer % mod;              /* __aeabi_idivmod 0x68dda */
+        else
+            rem = 0;
+        off = w * rem;                      /* 0x68de2-6 */
+        p9 = (entry[3] & 0xffu) != 0 ? 7 : 0; /* 0x68dea-0x68df0 */
+        x = (int32_t)ld32(sub + 4) - m->camera_x;  /* 0x68df2-0x68dfe */
+        y = (int32_t)ld32(sub + 8) - m->camera_y;  /* 0x68e00-0x68e0a */
+        if (m->alpha_hook)                  /* GRP_SetAlpha 0x68e0c */
+            m->alpha_hook(m->draw_ud, vida);
+        if (m->draw_hook)                   /* GRP_DrawSubImageEX 0x68e34 */
+            m->draw_hook(m->draw_ud, x, y, w, h, imgptr, off, 0, 4,
+                         p9, entry);
+    }
+}

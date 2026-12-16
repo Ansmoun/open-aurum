@@ -3858,8 +3858,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u300: setAutoLootState @0x4edcc + checkAutoLootItem @0x4f070
   PORTADAS 1:1 en inventory.c/inventory.h (inven_set_auto_loot_state /
   inven_check_auto_loot_item, esta ultima SIN params: globals reales
-  inven_main/inven_main_cur_size como el asm; estado drop_auto_loot
-  extern de drop.c u290). Bloqueo heredado del trazado parcial RESUELTO:
+  inven_main/inven_main_cur_size como el asm; escritura de estado por
+  hook inven_hook_auto_loot_state (NULL = neutro; estado real
+  drop_auto_loot en drop.c u290; wiring en el golden/integracion). Bloqueo heredado del trazado parcial RESUELTO:
   los slots 0x792e4/0x792e8 NO son bKey/keyCode — son punteros directos
   a globals .bss validados por nombre de symtab: 0x123b49
   currentMainInvenSize (s8), 0x123b4a mainItemInven (112×0x6a), y el
@@ -3876,3 +3877,67 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   contract_combate.md §16.5 nuevo; c05_fase2 §24; ASM-VERIFICACION
   fila 0x4f070 -> 1:1+golden. Tiempo real: ~35 min (incluye ida y
   vuelta drop.c->inventory.c por romper el link de dropget_test).
+
+## §25 Bloque 21 — drawOptionData @0x2944c re-trazado insn a insn (u301)
+
+- **CONFIRMADO** sin correccion del port (optionsmenu.c ya cubre la
+  semantica con las adaptaciones autorizadas documentadas: geometria
+  dinamica, paginas PORT/KEYS anadidas). Trazado completo (contract
+  detalle en contract_combate §16.6): funcion 0x2944c..0x295ec
+  (0x1a0 bytes), pool 0x29600..0x29637; inicio de funcion nueva tras
+  drawMainMenu @0x29339 size 0x114 (symof).
+- Ancla GOT r4 = w(0x29604) + 0x2945e (add rd,pc SIN alinear) =
+  0x79eb4 (misma zona que saveOption u298). Slots: 0x793d4 ->
+  inGameStatus 0x10ea41; 0x79330 -> vibFlag 0x106749; 0x79340 ->
+  minimapFlag 0x10e99a; 0x79344 -> bgmFlag 0x10673e; 0x79348 ->
+  fxsoundFlag 0x10673d; 0x79358 -> autosaveFlag 0x106739 (todos
+  R_ARM_RELATIVE 23/0, nombres de symtab).
+- HALLAZGO CLAVE (corrige lectura previa como "colores"): los words
+  del pool 0x29600/0x29608 son ASCII — 0x46464f = "OFF\0" y 0x4e4f =
+  "ON\0". Se copian a pila ([sp+0x28]="OFF", [sp+0x2c]="ON") y las
+  5 llamadas drawImageAlphabet 0x60998(r0 = &sp[flag*4] -> "OFF"/
+  "ON", r1 = x+0xd7, r2 = y+0x1b+i*0x24, r3 = 4, [sp]=0, [sp+4]=1,
+  [sp+8]=2, [sp+0xc]=0) dibujan el TEXTO OFF/ON con la font alphabet,
+  NO un color. Flags en orden vib/minimap/bgm/fxsound/autosave; los
+  dos primeros leidos con ldrsb (s8), los tres ultimos con ldrb (u8).
+- Estructura: gate (s8)inGameStatus == 9 (ldrsb @0x2946a) e isPad()
+  0x6c090 @0x29474 NO bloquean el dibujo: solo eligen la altura de
+  caja de drawGameUIBox 0x61670(x, y, 0x118, 0xec normal / 0xc4 alt,
+  0, 0) @0x2948c (via re-entrada 0x295ee..fc con b 0x2948c). Loop de
+  5 filas (counter [sp+0x14], step 0x24): GRP_SetColor 0x69228
+  (0xa8bbf8, literal 0x29610) @0x294a4; GL_DrawString 0x6c414
+  (&SYSTEM_OPTION_STRING 0xb8d70[i*0x10], x+0x46, y_fila, 4)
+  @0x294b8 (labels: "KEY_STR_20"/"KEY_STR_21"/"BGM"/"KEY_STR_22"/
+  "Auto Save", 16 B por entrada = 80 total); drawGameUIWidthBox
+  0x61964(x+0xd7, y_fila, 0x46, 4, [sp]=0x14) @0x294cc (toggles).
+  GRP_SetScale 0x69240(0) @0x294dc (quirk: queda en 0, sin restore).
+- Fila final (solo si inGameStatus==9 && isPad(), re-chequeado
+  @0x2959a..aa): drawGameUIWidthBox(x+0xd7, y+0xcf, 0x64, 4,
+  [sp]=0x10) @0x295ba; GRP_SetColor(0xded7de, literal 0x2962c)
+  @0x295c0; GL_DrawString("Customize" @0x75c25, x+0xd7, y+0xcf, 4)
+  @0x295ce; GRP_SetColor(0xa8bbf8) @0x295d4; GL_DrawString
+  ("KEY_STR_1913" @0x7622f, x+0x46, y+0xcf, 4) @0x295e2. SIEMPRE al
+  final: drawCancelButton 0x60bdc @0x295e6 (ambos caminos).
+- Args: r0 -> [sp+0x18] (x de la caja), r1 -> r7 (y). Caller:
+  gameMenuPaint caso 9 @0x426dc (contract_ingamemenu) con
+  optionDataTouch 0x2d7e8 + optionDataKey 0x2d660 (u299).
+- El port NO dibuja "KEY_STR_1913" literal (resuelve la key via
+  strtable — adaptacion documentada en optionsmenu.h); sin correccion:
+  el binario pasa el puntero crudo 0x7622f a GL_DrawString. Fila
+  0x2944c en ASM-VERIFICACION -> trazado cerrado u301.
+
+- u301: drawOptionData @0x2944c RE-TRAZADA insn a insn (c05_fase2
+  §25; CONFIRMADA sin correccion del port — optionsmenu.c adaptacion
+  autorizada). Hallazgo clave: los words del pool 0x29600/0x29608 son
+  ASCII "OFF\0"/"ON\0" copiados a pila; las 5 drawImageAlphabet
+  dibujan el TEXTO OFF/ON via &sp[flag*4] (vib/minimap ldrsb,
+  bgm/fxsound/autosave ldrb) — NO colores como se asumia. Gates
+  (s8)inGameStatus==9 e isPad() solo eligen altura de caja (0xec/
+  0xc4 via re-entrada 0x295ee->0x2948c); loop 5 filas step 0x24
+  (labels SYSTEM_OPTION_STRING[i*0x10] @0xb8d70, toggles
+  drawGameUIWidthBox(x+0xd7,y,0x46,4,0x14)); GRP_SetScale(0) quirk
+  sin restore; fila final "Customize"@0x75c25 + "KEY_STR_1913"
+  @0x7622f (puntero crudo, el port resuelve via strtable — sin
+  correccion) solo si status==9 && isPad(); drawCancelButton 0x60bdc
+  SIEMPRE. Ancla GOT 0x79eb4 (misma zona u298). ASM-VERIFICACION
+  fila 0x2944c -> trazado cerrado u301. Tiempo real: ~30 min.

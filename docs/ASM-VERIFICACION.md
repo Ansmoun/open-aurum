@@ -149,7 +149,7 @@ Leyenda de verificación:
 | 0x4d4a0 | 0x5d4a0 | `decapData` | save.c, save.h | 1:1+golden | save_golden.c, save_test.py |
 | 0x6e878 | 0x7e878 | `decodeDataWithKey` | save.c save_decode_data_with_key; par XOR: klen=strlen PLT 0x1acf8 @0x6e886, buf[i]^=key[k] @0x6e88e-a6, reset k=0 @0x6e88e-a4 (subs/sbcs/rsbs/ands); sin callers bl | 1:1+golden | save_datakey_test.py, u121_datakey_golden.c |
 | 0x6b050 | 0x7b050 | `decodeLZMAImage` | save.c save_decode_lzma_image: en el binario es stub vacio, bx lr @0x6b050 (2 bytes) y SIN callers bl en .text 0x1ad00..0x6f000 (escaneo encodings BL); no-op 1:1; el binario gana sobre el nombre del catalogo | 1:1+golden | save_lzma_test.py, u122_lzma_golden.c |
-| 0x2944c | 0x3944c | `drawOptionData` | grp.c, grp.h, optionsmenu.c … | 1:1 | - |
+| 0x2944c | 0x3944c | `drawOptionData` | grp.c, grp.h, optionsmenu.c … | trazado cerrado u301 (confirmado; OFF/ON en pila, no colores) | - |
 | 0x4cd5c | 0x5cd5c | `encapData` | save.c, save.h | 1:1+golden | save_golden.c, save_test.py |
 | 0x6e7bc | 0x7e7bc | `encodeDataWithKey` | save.c save_encode_data_with_key; klen=strlen PLT 0x1acf8 @0x6e7ca, buf[i]^=key[k] @0x6e7d2-ea, reset k=0 solo si k==klen (subs/sbcs/rsbs/ands @0x6e7dc-e4); golden tests/u121_datakey_golden.c | 1:1+golden | save_datakey_test.py, u121_datakey_golden.c |
 | 0x45d30 | 0x55d30 | `getArrayDataLength` | enemyai.h, paperdoll.c, rayapp.c | 1:1+golden | gadl_test.py |

@@ -26,9 +26,15 @@
 #include "inventory.h"
 #include "drop.h"
 
+static void gl_set_auto_loot(int v)
+{
+    drop_auto_loot = (unsigned char)v;
+}
+
 int main(int argc, char **argv)
 {
     int scen = argc > 1 ? atoi(argv[1]) : 0;
+    inven_hook_auto_loot_state = gl_set_auto_loot;   /* wiring 0x4edcc */
     memset(inven_main, 0, sizeof(inven_main));
     inven_main_cur_size = 0;
     drop_auto_loot = 0;

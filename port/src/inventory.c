@@ -2,7 +2,6 @@
 #include "item.h"
 #include "gamedata.h"
 #include "question.h"        /* question_sort_flag 0x10673c (u110) */
-#include "drop.h"            /* drop_auto_loot 0x1101e1 (m_bAutoLoot, u300) */
 #include <string.h>          /* memcpy blx 0x1ad04 @0x62efa (u110) */
 #include <stdlib.h>          /* malloc blx 0x1acb0 / free bl 0x6bfc4 (u137) */
 #include "rng.h"             /* getRandom 0x6baf4 (bl @0x63abe, u142) */
@@ -2765,12 +2764,20 @@ void inven_strip_item(void *unit, int slot, InvenStripEnv *env)
 
 /* --- setAutoLootState 0x4edcc + checkAutoLootItem 0x4f070 (u300) ---
  * Verificados insn a insn con capstone (u300). Port en inventory.c
- * (contrato SS11 ya planeaba el nombre inven_set_auto_loot_state aqui);
- * el estado m_bAutoLoot vive en drop.c desde u290 (drop_auto_loot,
- * extern via drop.h). checkAutoLootItem NO estaba trazado: el slot
- * 0x792e4 NO es bKey/keyCode — hipotesis descartada; los slots guardan
- * punteros directos a globals .bss (nombres de symtab validados).
- */
+ * (contrato SS11 ya planeaba el nombre inven_set_auto_loot_state aqui;
+ * checkAutoLootItem NO estaba trazado: el slot 0x792e4 NO es
+ * bKey/keyCode — hipotesis descartada; los slots guardan punteros
+ * directos a globals .bss, nombres de symtab validados).
+ * SUSTITUCION DOCUMENTADA (patron hook del repo, cf. drop_hook_*):
+ * el asm escribe el byte compartido m_bAutoLoot 0x1101e1 via
+ * *(u8*)*(GOT 0x79af4); en el port el estado vive en drop.c desde u290
+ * (drop_auto_loot) y los sets de link de inventory/drop son
+ * disjuntos, asi que la escritura va por hook global
+ * inven_hook_auto_loot_state (NULL = no-op neutro). El wiring real
+ * (hook -> drop_auto_loot) se hace en la capa de integracion
+ * (golden dropaloot; rayapp.c del COORD despues). */
+
+void (*inven_hook_auto_loot_state)(int v);   /* wiring 0x4edcc */
 
 /* setAutoLootState @0x4edcc (ELF, Thumb, 4 insns + pool):
  *   ldr r3,[pc,#8] @0x4edcc (pool 0x4edd8 = 0x2ad22) + add r3,pc
@@ -2779,7 +2786,8 @@ void inven_strip_item(void *unit, int slot, InvenStripEnv *env)
  *   ldr r3,[r3] @0x4edd0; strb r0,[r3] @0x4edd2; bx lr @0x4edd4. */
 void inven_set_auto_loot_state(int v)
 {
-    drop_auto_loot = (unsigned char)v;
+    if (inven_hook_auto_loot_state)
+        inven_hook_auto_loot_state(v);
 }
 
 /* checkAutoLootItem @0x4f070 (ELF, Thumb, 11 insns + pool 0x4f094..9f,

@@ -1690,8 +1690,13 @@ freeParticleObjectUsingIndex, +0x1c = -1. dropItemCheckFlag = 0.
   @0x4edce con pc = insn+4 SIN alinear = 0x4edd2 → ancla GOT 0x79af4,
   R_ARM_RELATIVE, word 0x1101e1; ldr r3,[r3]; strb r0,[r3]; bx lr).
   Port: inventory.c inven_set_auto_loot_state (nombre ya planeado en
-  contract_inventory SS11); escribe drop_auto_loot (global m_bAutoLoot
-  0x1101e1 definido en drop.c desde u290, extern via drop.h).
+  contract_inventory SS11). SUSTITUCION (patron hook del repo, cf.
+  drop_hook_*): el asm escribe el byte compartido m_bAutoLoot
+  directamente; el port escribe via hook global
+  inven_hook_auto_loot_state (NULL = no-op neutro) porque el estado
+  vive en drop.c (drop_auto_loot, u290) y los sets de link de
+  inventory/drop son disjuntos; wiring real en la capa de integracion
+  (golden dropaloot; rayapp.c del COORD despues).
 - checkAutoLootItem @0x4f070 / G 0x5f070 — PORTADA u300: 11 insns +
   pool 0x4f094..9f (fin 0x4f092; función nueva tras updateDrawWar
   @0x4eec5 size 0x1ac, symof confirma). GOTs: r3 = slot 0x792e4 →

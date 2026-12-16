@@ -626,8 +626,11 @@ void inven_strip_item(void *unit, int slot, InvenStripEnv *env);
 /* ---- u300: setAutoLootState + checkAutoLootItem ------------------------ */
 
 /* setAutoLootState @0x4edcc (contract_combate §16.5; contract_inventory
- * SS11): strb r0 -> *(ancla GOT 0x79af4) = m_bAutoLoot 0x1101e1
- * (global drop_auto_loot en drop.c). */
+ * SS11): strb r0 -> *(ancla GOT 0x79af4) = m_bAutoLoot 0x1101e1.
+ * Patron hook del repo (cf. drop_hook_*): el estado real vive en
+ * drop.c (drop_auto_loot, u290); wiring en la capa de integracion;
+ * NULL = no-op neutro. */
+extern void (*inven_hook_auto_loot_state)(int v);
 void inven_set_auto_loot_state(int v);
 
 /* checkAutoLootItem @0x4f070 (ELF, Thumb, 11 insns + pool 0x4f094..9f;

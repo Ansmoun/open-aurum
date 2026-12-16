@@ -776,8 +776,10 @@ a la salida; counter = sbcs (vol!=0)?-1:1 @0x58b0a. contract_audio.md
   (`inven_check_auto_loot_item`, SIN params — usa los globals reales
   inven_main 0x123b4a / inven_main_cur_size 0x123b49, como el asm).
   Ambas verificadas insn a insn con capstone (contract_combate
-  §16.5); escriben drop_auto_loot 0x1101e1 (global en drop.c desde
-  u290, extern via drop.h).
+  §16.5). Escritura del estado via hook inven_hook_auto_loot_state
+  (patron drop_hook_*; estado real drop_auto_loot 0x1101e1 en drop.c
+  desde u290; wiring en la capa de integracion — los sets de link de
+  inventory/drop son disjuntos).
 - Resolución del bloqueo heredado: los slots de checkAutoLootItem NO
   eran bKey/keyCode. Slots verificados por R_ARM_RELATIVE (type 23,
   sym 0): 0x792e4 → 0x123b49 `currentMainInvenSize` (s8),

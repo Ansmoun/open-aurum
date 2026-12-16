@@ -685,3 +685,13 @@ t[0x10]/t[0x11], despacho isPad). CONFORME 1:1, sin correcciones, sin
 golden nuevo. Corrección de mi §13: 0x6e9b8 = __divsi3 (dynsym #2402,
 FUNC 220 B) — el port ya lo citaba bien. docs: fase0_boot_dungeons_otros.md
 §14 (+fix §13), fase0_INDEX.md rev. 130.
+
+## B-F2.2 (rev. 131, 2026-12-16, Fase 2 [C05]) — HECHA
+Portada sceneinput.c (u74-u76) re-verificada contra el binario:
+cutSceneKey 0x47244, cutSceneTouch 0x4720c y dialogTouch 0x4aae8
+re-trazadas insn-a-insn — gates (readyTouchPress, contador ≤ 0, flags
+0x110953/0x110952, nextDialogSetting), rects (w-0x4b/0x4b/0x23 y
+w/alto), putEvent con eventboard sin deref extra y stack arg
+**(GOT 0x1109c0), setGameStatusGamePlaying((s8)**(GOT 0x110f00)),
+quirks de retorno por pila. CONFORME 1:1, sin correcciones. docs:
+fase0_boot_dungeons_otros.md §15, fase0_INDEX.md rev. 131.

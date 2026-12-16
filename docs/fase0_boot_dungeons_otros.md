@@ -592,3 +592,35 @@ CORRECCIÓN de mi propio §13 (rev. 129): había declarado el helper
 CONCLUSIÓN FASE 2 touchevent: portada CONFORME 1:1, sin correcciones,
 sin golden nuevo requerido (nada corregido; touchevent_test.py +
 touchevent_golden.c ya cubren).
+
+## 15. B-F2.2 (2026-12-16, BRAVO, rev. 131) — Fase 2 [C05]: portada sceneinput.c RE-VERIFICADA contra el binario (confirmación, sin correcciones)
+
+Re-trazado fresco insn-a-insn de las 3 portadas u74-u76
+(port/src/sceneinput.c) contra el ASM:
+
+- cutSceneTouch @0x4720c (0x38 B) ✓: push {r0,r1,...} (quirk de
+  retorno por pila); getTouchEvent @0x22e24; readyTouchPress != 0 →
+  pop con (x,y) originales; si no: rect x = \*screen_w - 0x4b
+  (subs @0x4722c), sp[0] = 0x4b, sp[4] = 0x23 (@0x47228/0x4722e);
+  closePointToRect @0x22fac != 0 → pressTouchKeyEvent(0x23)
+  @0x22f88; pop devuelve (0x4b, 0x23) si llegó al rect. TODO conforme
+  al doc del port.
+- cutSceneKey @0x47244 (0x30 B) ✓: bKey != 0 (@0x4724c) y keyCode ==
+  0x23 (@0x47258) → \*(char\*)skip = 1 (@0x47264). Slots y quirk
+  conforme (leaf, bx lr @0x47266).
+- dialogTouch @0x4aae8 (0xc4 B) ✓: gates verificados en orden ASM:
+  readyTouchPress != 0 → pop (@0x4aafc-bne); contador \*\*(GOT) > 0 →
+  pop (@0x4ab04-0x4ab06 bgt — procede si ≤ 0, conforme "procede si
+  < 1"); rect1 (w-0x4b, 0x4b, 0x23) → clearAllDialogEmoticon
+  @0x4a68c y salta directo a 0x4ab5e; rect2 (w, alto) → gates flag1
+  0x110953 (@0x4ab48) y flag2 0x110952 (@0x4ab52), nextDialogSetting()
+  == 0 → pop (@0x4ab5c); tramo final: clearDialogBuffer @0x4a71c,
+  putEvent(eventboard SIN deref extra @0x4ab68 ✓, 2, 6, 9, [sp] =
+  \*\*(GOT 0x1109c0) @0x4ab6e-0x4ab70 ✓), setGameStatusGamePlaying(
+  (s8)\*\*(GOT 0x110f00)) @0x4ab7e-0x4ab80 ✓. Quirk de retorno: en el
+  camino rect2 la pila se sobreescribe con (w, alto) @0x4ab2e/0x4ab36,
+  no con (0x4b, 0x23) — el doc del port lo describe por camino,
+  conforme.
+
+CONCLUSIÓN FASE 2 sceneinput: CONFORME 1:1, sin correcciones, sin
+golden nuevo (sceneinput_test.py + sceneinput_golden.c ya cubren).

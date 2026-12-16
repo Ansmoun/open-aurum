@@ -1368,3 +1368,5 @@ EOF
 ## Rev. 129 (2026-12-16, B-F5) — B-F5.9: touch handlers press/release/dragTouchEvent 0x23104/0x2318c/0x23204 verificados — escalado de coordenadas condicional (GOT 0x7920c/0x79204/0x79208, helper 0x6f060 sin nombre), gates readyTouchPress, despacho isPad ×2
 
 ## Rev. 130 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.1: portada touchevent.c re-verificada contra ASM — CONFORME 1:1 sin correcciones; corrección propia: 0x6e9b8 = __divsi3 (dynsym #2402), no "helper sin nombre"
+
+## Rev. 131 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.2: portada sceneinput.c re-verificada contra ASM — CONFORME 1:1 (cutSceneKey/cutSceneTouch/dialogTouch: gates, rects, putEvent sin deref, quirks de retorno)

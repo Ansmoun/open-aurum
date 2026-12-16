@@ -2344,3 +2344,15 @@ lecturas PT_LOAD):
   sin port; drawImageNumber PENDIENTE real en port; resto = rayapp.c del COORD).
   PREGUNTA al COORD enviada (ref: rayapp.c) para drawDialog/drawGameUIDialogueBox/
   loadCutSceneImage. Oraculo ASAN+UBSan adicional sobre pngcrc_golden: limpio.
+- B5 (post u-BM5.65): cross de u298/u423 de ALFA (save_save_option @0x49914).
+  Trazado independiente: orden intercalado y 18 B CONFIRMADOS campo a campo
+  (int 0x11c408 @slot 0x799d0; bool 0x11c418 @0x799d4; bytes ldrsb
+  0x106749/0x106746/0x10e99a @0x79330/8/40; bools 0x10673e/d/c @0x79344/8/4c;
+  byte 0x106730 @0x79350; bool 0x10673b @0x799d8; bool 0x10673a @0x79354;
+  bool del getter bl 0x1d33c @0x499a6-aa; bool 0x11bbac @0x793c8; bool
+  0x106739 @0x79358; byte 0x106731 @0x799dc; FILE_SaveNSData r2=pos=18).
+  NIT detectado: el getter @0x1d33c lee *(u8*)*(slot 0x7923c) (literal
+  0x5befa + pc 0x1d342), NO slot 0x7923a como citan contract_save.md:753/763
+  y save.h:87/353: slot 0x7923c es R_ARM_RELATIVE -> global 0x1066ae
+  (setter gemelo @0x1d350: slot 0x79240 -> 0x1066ac; 0x7923a no es slot
+  valido). Reportado a ALFA por buzón (no toco sus archivos).

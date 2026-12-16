@@ -4928,3 +4928,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   arranque por tipo 0..3: freeOpenImgs+initGamePlaying+clearFieldAllUnit
   +clearAllUiEffects+freeObject+setGamePlayStatus(2/3)+setGameStatusGame
   Playing/setGameReadyStatus. Cierra PENDIENTE §94. c05 §94.1.
+- u399 (contador real 152): setGameStatusGamePlaying 0x4a8c5 — tabla
+  case_uqi 13 casos extraída exacta; flujo documentado, PENDIENTE fino
+  por caso anotado. c05 §94.2.

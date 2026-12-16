@@ -4602,3 +4602,26 @@ positivos por formato del separador en el comparador; normalizado).
   (carga) o 3. Bytes de tipo en *(0x793CC/D8/DC/E0/E4). Los GOT offsets
   se resuelven contra r4 = 0x79EB4 con desplazamientos negativos
   (0xfffff5xx): 0x793CC/D8/DC/E0/E4.
+
+### §94.2 — Añádase (u399, 2026-12-16): setGameStatusGamePlaying 0x4a8c5 (364 B, dynsym 371) — tabla de casos exacta + trazo de flujo
+
+- Dispatcher del estado "jugando" con `__gnu_thumb1_case_uqi` (bl
+  @0x4a8f4, arg u8 0..0xC). Tabla cruda @0x4a8F8..0x4A904 (13 bytes,
+  target = fin_tabla + byte, &~1) — EXTRAÍDA EXACTA:
+  case 0→0x4A922, 1→0x4A90E, 2→0x4A974, 3/4/6/7/8/9→0x4A90C, 5→0x4A944,
+  10→0x4A93E, 11→0x4A94E, 12→0x4A966.
+- Entrada: lee dos bytes de estado previos vía r4 = 0x79EB4 (base de la
+  ventana de GOTs negativos; resolve 0x4a8d0 + 0x2f5e4 lit @0x4a9e4):
+  offsets 0xfffff4c0/0xfffff4c4 → GOTs **0x79374/0x79378**; si el
+  1.º es 0 o 2 fuerza r5=1 @0x4a8e0. Escribe el nuevo estado en el
+  primer byte (strb @0x4a906) y salta por tabla.
+- Casos (nivel de flujo): comparten el patrón "escribir N bytes globales
+  vía GOTs 0x793xx/0x796xx/0x79Axx y salir" — case 1
+  (@0x4a90c): byte=1, byte @*(GOT 0x79368, offset 0xfffff4b4) = 8,
+  byte @*(0x793E0) = 0, u32 @*(0x79A10) = 1, byte @*(0x79698) = 0,
+  `bl 0x6c279` → fin; case 0 (@0x4a922) variante con otros valores;
+  case 10 (@0x4a93e) variante con byte = 0. Cases 2/5/11/12
+  (@0x4a974/0x4a944/0x4a94e/0x4a966) — PENDIENTE fino: insn-a-insn por
+  caso (no bloqueante: la puerta setLoadType→setGamePlayStatus ya cubre
+  el flujo de partida de §94.1).
+- Mismo mecanismo de ventana GOT negativa que §94.1 (r4=0x79EB4).

@@ -4704,3 +4704,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   frame) via GL_CreateSubTextureByImage, y libera con MC_knlFree.
   10 callers = capas checkAndCreate* (simétricas de u358). Detalle en
   c05 §83.
+- u363 (contador real 94): re-trazado insn-a-insn de pushFootStep 0x2507d
+  (240 B) — la función de PASO de unidad. Opera sobre la 1ª unidad del
+  grupo 0 del registro 0x11181c: dir = getRotateDirection(unit[0x97]),
+  paso 18/36 según estado unit[0x96] (==2 con byte 0x10ff6d>0x7f, o
+  ==0xb → setUnitStatus(unit,0)), removeUnitPosition (u353), mueve con
+  tabla 8-dir 0x7d8c0 y re-registra con setUnitMapObjPosition(...,1).
+  Detalle en c05 §84.

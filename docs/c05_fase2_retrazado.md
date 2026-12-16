@@ -3530,3 +3530,95 @@ dynsym: `000434e5 152 FUNC GLOBAL createNewUnitImage` (1303), `0006c20d 8 FUNC G
 - Dump 0x434e4..0x43580 (disann); callees identificados por dynsym.
 - Barrido BL completo → 10 callers; contenedor verificado para 0x43af8/0x43b2a (checkAndCreateBody 0x43979).
 - El resto de contenedores (0x436fa etc.) corresponden a las demás capas por adyacencia a la familia (no se verificó cada uno individualmente — nota honesta; el patrón checkAndCreate<capa> está junto a su checkAndFree<capa> en todas las direcciones).
+
+## §84 u363 — pushFootStep 0x2507d (240 B, 0x2507c..0x2516c): re-trazado insn a insn
+
+dynsym: `0002507d 240 FUNC GLOBAL pushFootStep` (653), `00060dff 24 FUNC GLOBAL getRotateDirection` (654), `00060d11 14 FUNC GLOBAL cPtO` (623), `00058df1 220 FUNC GLOBAL setUnitStatus` (369), `000235d1 84 FUNC GLOBAL setUnitMapObjPosition` (584). FUNCIÓN DE PASO DE UNIDAD — enlaza u351 (registro 0x11181c), u353 (removeUnitPosition/setUnitMapObjPosition) y u357 (estado 0xb).
+
+### Trazado (sin args; opera sobre la PRIMERA unidad del grupo 0 del registro de campo)
+
+```
+0x2507c  push {r4,r5,r6,r7,lr} ; sub sp,#0x1c
+0x2507e  ldr r3,[pc,#0xdc] ; 0x25084 add r3,pc → eff=0x79318 → 0x11181c
+0x25086  ldr r3,[r3] ; 0x2508a ldr r5,[r3]     ; r5 = *P_base = 1ª unidad grupo 0 (igual que u357)
+0x25080  movs r0,#0x97 ; 0x2508c ldrsb r0,[r5,r0]
+0x25088  movs r1,#4
+0x2508e  bl 0x60dfe                  ; dir = getRotateDirection((s8)unit[0x97], 4) → sp+0xc
+0x25092  adds r3,r5,#0 ; 0x25094 adds r3,#0x96
+0x25098  ldrb r2,[r3] ; (s8)         ; estado = (s8)unit[0x96]
+0x2509e  cmp r2,#2
+0x250a0  bne 0x250c4
+; --- estado == 2 ---
+0x250a2  ldr r3,[pc,#0xbc] ; 0x250a6 add r3,pc → eff=0x794c8 → 0x10ff6d (.bss)
+0x250aa  ldrb r3,[r3]
+0x250ac  cmp r3,#0x7f
+0x250ae  bls 0x250ba                 ; (u8)<=0x7f: sin recalcular
+0x250b0  movs r1,#4 ; ldrsb r0,[r5,#0x97]
+0x250b2  bl 0x60dfe                  ; dir = getRotateDirection(...) (2ª vez)
+0x250b8  str r0,[sp,#0xc]
+0x250b6  movs r6,#0x24               ; paso = 36
+0x250ba  adds r0,r5,#0 ; movs r1,#0
+0x250be  bl 0x58df0                  ; setUnitStatus(unit, 0)
+0x250c2  b 0x250d4
+; --- estado != 2 ---
+0x250c4  movs r6,#0x12               ; paso = 18
+0x250c6  cmp r3,#0xb
+0x250c8  bne 0x250d4
+0x250ca  adds r0,r5,#0 ; movs r1,#0
+0x250ce  bl 0x58df0                  ; setUnitStatus(unit, 0)  (estado 11, cf. u357)
+0x250d2  movs r6,#0x24               ; paso = 36
+; --- mover ---
+0x250d4  adds r1,r5,#0 ; adds r1,#0x92 ; str r1,[sp,#0x10]   ; &unit[0x92] (x s16)
+0x250dc  ldrsh r0,[r1,r3=0]
+0x250de  bl 0x60d10                  ; cPtO(x) → sp+0x14
+0x250e2  adds r7,r5,#0 ; adds r7,#0x94                       ; &unit[0x94] (y s16)
+0x250ea  ldrsh r0,[r7,r1=0]
+0x250ec  bl 0x60d10                  ; cPtO(y) → r0
+0x250f0  ldr r4,[pc,#0x70] ; 0x250f6 add r4,pc → eff=0x79420 → 0x116508 (.bss)
+0x250f8  ldr r4,[r4]                 ; map = *(0x79420)
+0x250f4/fe  movs r3,#0 ; ldrsb r3,[r5,r3]                    ; (s8)unit[0]
+0x250fa  adds r2,r0,#0               ; y conv
+0x250fc  ldr r1,[sp,#0x14]           ; x conv
+0x25100  bl 0x23598                  ; removeUnitPosition(map, x, y, unit_byte)  (u353)
+0x25104  ldr r3,[sp,#0xc]            ; dir
+0x25108  lsls r2,r3,#0x18 ; asrs r2,r2,#0x17   ; r2 = (s8)dir * 2
+0x2510a  ldr r3,[pc,#0x5c] ; 0x25110 add r3,pc → eff=0x79490 → 0x7d8c0 (.data)
+0x25112  ldr r3,[r3]                 ; DIRS = 0x7d8c0
+0x25114  mov ip,r1                   ; ip = (s16)unit[0x92]  (re-leído 0x2510e)
+0x25118  ldrsb r0,[r2,r3]            ; dx = (s8)DIRS[2*dir]
+0x2511a  adds r3,r3,r2
+0x2511c  muls r0,r6,r0               ; dx*paso
+0x2511e  add r0,ip                   ; nueva x
+0x25120/22  uxth
+0x25124  strh r0,[r1]                ; unit[0x92] = (u16)(x + dx*paso)
+0x25126  ldrb r3,[r3,#1] ; (s8)      ; dy = (s8)DIRS[2*dir+1]
+0x25130  muls r6,r3,r6               ; dy*paso
+0x25132  ldrh r3,[r7]                ; y actual
+0x25134  adds r6,r6,r3
+0x25136  strh r6,[r7]                ; unit[0x94] = (u16)(y + dy*paso)
+0x25138  bl 0x60d10                  ; cPtO(nueva x) → r6
+0x25140  ldrsh r0,[r7,r3=0]
+0x25142  bl 0x60d10                  ; cPtO(nueva y) → r0
+0x25146  movs r1,#1
+0x2514a  ldrsb r3,[r5,r3=0]          ; (s8)unit[0]
+0x2514c  adds r2,r0,#0
+0x2514e  str r1,[sp]                 ; arg pila = 1
+0x25150  adds r0,r4,#0 ; adds r1,r6,#0
+0x25154  bl 0x235d0                  ; setUnitMapObjPosition(map, cPtO(nx), cPtO(ny), (s8)unit[0], 1)
+0x25158  fin
+; pool 0x2515c..0x2516c: 0x54290, 0x5441e, 0x54326, 0x5437c (offsets ADR)
+```
+
+### Semántica (byte-level)
+
+Ejecuta UN PASO de la primera unidad del grupo 0 del registro de campo (*(*(0x79318→0x11181c)), el mismo puntero que lee checkReturnKey u357):
+1. `dir = getRotateDirection((s8)unit[0x97], 4)` (2ª llamada si estado==2 y *(u8*)(0x10ff6d) > 0x7f).
+2. `paso`: estado (s8)unit[0x96] == 2 → 36 si el byte .bss 0x10ff6d > 0x7f, si no 18; == 0xb (11) → 36; resto → 18. En los casos 2 (condición) y 0xb llama `setUnitStatus(unit, 0)`.
+3. `removeUnitPosition(map, cPtO((s16)unit[0x92]), cPtO((s16)unit[0x94]), (s8)unit[0])` — saca la unidad de su celda (rejilla 0x4728 de u353); map = *(0x79420→0x116508, .bss).
+4. Mueve con la tabla de 8 direcciones 0x7d8c0 (.data): pares (dx,dy) = (0,1),(-1,1),(-1,0),(-1,-1),(0,-1),(1,-1),(1,0),(1,1) — `unit[0x92] += dx*paso; unit[0x94] += dy*paso` (u16).
+5. `setUnitMapObjPosition(map, cPtO(nx), cPtO(ny), (s8)unit[0], 1)` — la re-registra (arg pila 1; la misma convención u[0] citada en §69/u345).
+
+### Verificación
+
+- Dump 0x2507c..0x25170 (disann); tabla de direcciones y slots leídos crudos (0x7d8c0 = 8 pares s8; 0x79420→0x116508, 0x79490→0x7d8c0, 0x794c8→0x10ff6d).
+- dynsym de los 5 símbolos; removeUnitPosition (u353) y setUnitMapObjPosition (0x235d1) verificados.

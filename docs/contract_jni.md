@@ -1694,3 +1694,14 @@ pendiente (HIPÓTESIS: función de arranque temprana fuera del patrón
 ldr+add o escritura directa; no forzada).
 
 Oráculo tools/jni_u476_audit.py: TODO CONFORME.
+
+## 46. 0x6C8A8: lado nativo del bitmap usa el env compartido (u477)
+
+La función 0x6C8A8 (capa adaptadora, referencia a 0x791EC @0x6C8B0)
+llama AndroidBitmap_getInfo (blx 0x1AE00 @0x6C8BA, verificado con
+fase0_dis2) y solo LEE el env compartido: no es el init de 0x791EC.
+Es el receptor nativo de createBitmapBuffer (§31): recibe el jobject
+del Bitmap y extrae info/píxeles. Init de 0x791EC sigue pendiente
+(HIPÓTESIS §45 sin cambios).
+
+Oráculo tools/jni_u477_audit.py: TODO CONFORME.

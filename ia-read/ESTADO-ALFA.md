@@ -6012,3 +6012,12 @@ Contador: 7612 s.
 - Corrección honesta: primer conteo "43" era erróneo (42 real);
   corregido §45 y oráculo ANTES del push.
 - Oráculo tools/jni_u476_audit.py: 2 checks, TODO CONFORME.
+
+## u477 — contract_jni §46: lado nativo del bitmap
+
+- 0x6C8A8 llama AndroidBitmap_getInfo (blx 0x1AE00, verificado con
+  fase0_dis2 — mi fórmula blx manual volvió a fallar, descartada en
+  favor de la fuente del repo) y LEE el env 0x791EC sin escribirlo.
+  Receptor nativo de createBitmapBuffer (§31). Init de 0x791EC
+  sigue pendiente.
+- Oráculo tools/jni_u477_audit.py: 2 checks, TODO CONFORME.

@@ -4521,3 +4521,23 @@ positivos por formato del separador en el comparador; normalizado).
   setSkillAffectedBuff, setSkillBuff, getPlusAbilityByBuf,
   setUnitStatus+0x32 (§93), moveMap+0x30, getSetNameDefineIdx, levelUp.
   Criterio de "héroe" transversal del juego = tipo == ptrs[0][0].
+
+### §93.2 — Añádase (u395, 2026-12-16): levelUp 0x5fca5 (164 B, dynsym 1943) trazado insn a insn
+
+- Solo héroe: `bl isHeroUnit @0x5fca8`; si no → fuera. Tope:
+  `(s16)rec[+0x90] > 0xC7` (199) → fuera (cap nivel 200) @0x5fcba.
+- EXP: `rec[+0x88] -= rec[+0x8C]` (u32; si < 0 → 0) @0x5fca-0x5fcd2;
+  `rec[+0x90] = newLvl = lvl+1` (strh @0x5fcde).
+- EXP requerida siguiente (str @rec+0x8C @0x5fd18):
+  - newLvl <= 20: `newLvl * (9*(newLvl+1) + 11)` (lsls #3 + adds + adds
+    #0xB + muls @0x5fcee-0x5fcf4);
+  - 21..29: `(newLvl>>1) * newLvl * (newLvl+1)` (@0x5fcf8-0x5fd02);
+  - >= 30: `(s16)(newLvl*(newLvl+1) / 3) + 0xFA0` (__aeabi_idiv ÷3
+    @0x5fd08 + adds 0xFA0 @0x5fd16; cPtO-family idiv GOT 0x6e9b8).
+- Puntos: `rec[+0xC0] += 2` @0x5fd24, `rec[+0xC4] += 1` @0x5fd2a.
+- `bl resetMyStat 0x5d175 @0x5fd2c` (**resetMyStat 0x5d175, 9984 B,
+  dynsym 756** — recalcula stats del héroe).
+- Refresh: `rec[+0x1C] = rec[+0x20]` y `rec[+0x24] = rec[+0x28]`
+  (actuales = nuevos máximos) @0x5fd30-0x5fd38.
+- Global: `*(u16*)(*(GOT 0x79A88 → 0x10FEE2)) = 0x12` @0x5fd3e-0x5fd40
+  (u16 global ← 18; exacto, semántica de display no inferida).

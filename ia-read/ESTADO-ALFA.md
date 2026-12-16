@@ -4914,3 +4914,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   timer +0xCC (0xFFFFFF / 0xA), máscara 1<<aux. c05 §93.
 - u394 (contador real 146): isHeroUnit 0x58d49 = ((s8)rec[0] ==
   (s8)ptrs[0][0]) via GOT 0x79318; 22 callers. c05 §93.1.
+- u395 (contador real 147): levelUp 0x5fca5 trazado — cap 200, curva
+  exp por tramos (<=20 / 21-29 / >=30 +4000), +0xC0/+2 +0xC4/+1,
+  resetMyStat 0x5d175 (9984 B), refresh +0x1C/+0x24, global u16←0x12.
+  c05 §93.2.

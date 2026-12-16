@@ -1427,3 +1427,16 @@ lecturas PT_LOAD):
   (r2=1), cPtO ×2 @0x47388/0x47396, cmp u16 0xC8 @0x473e6 ✓.
 - u386 putEvent 0x245dd: contador +0x5370 @0x245de-ee, anillo
   +0x5470..0x547A (6 lits u16) ✓.
+
+## u-BM5.34 (reloj ~152min) — auto-auditoría purchase.c + effectobj.c ([C05])
+- purchase.c 10/10: GOT 0x791ec (lit 0x5c90c+pc @0x1c8de) ✓, GOT
+  0x791f0 (lit 0x5c8e4) ✓, vm g_vm @0x1c8ce, gates cmp/beq @0x1c8d2/
+  0x1c8ea, blx vtable+0x10 @0x1c8e6 (Attach r2=0), blx vtable+0x1C4
+  @0x1c902 (movs 0xe2; lsls 1) ✓, strings .rodata "requestPurchaseItem"
+  @0x74b40 y "(Ljava/lang/String;I)V" @0x74b54 ✓ (verificados crudos
+  contra el ELF, delta LOAD va->off 0x1000 en seg2).
+- effectobj.c 6/6: getMiniDirectionOld bl 0x60d20 @0x67778/0x6779c,
+  anim[tipo*0x50+dir*0x14+f] @0x677b8-d2 (lsls #2 @0x677d0),
+  action*0x14+tipo*0x1E0 @0x677d6-e0 (15*tipo lsls 4+subs, <<5),
+  SetAlpha((alpha*255)/10)^0xff @0x678a2-b0 (idiv 10, eors 0xff,
+  bl 0x69230), quirk scale>0xa @0x678b4-be ✓.

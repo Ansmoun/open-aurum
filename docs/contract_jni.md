@@ -1432,3 +1432,13 @@ los códigos ko_KR/ko/ja_JP/ja (0x74BEB+): la región de strings JNI se
 extiende más allá del tramo contiguo de §27.
 
 Oráculo tools/jni_u452_audit.py: 112 checks, TODO CONFORME.
+
+## 30. callWebView: cuarto nativo fuera del tramo contiguo
+
+callWebView "(ILjava/lang/String;)Z" @0x74BFD (firma @0x74C09). Dos
+referencias con el patrón §29: wrapper 0x1CE58-0x1CED8 (ldr nombre
+@0x1CE82 lit 0x57D6B + pc; ldr firma @0x1CE84 lit 0x57D75 + pc) y
+llamador en la capa adaptadora 0x6B3EC/0x6B3FA. El wrapper resuelve
+GetStaticMethodID (+0x1C4) con la MISMA clase cacheada *(0x1062D8) que
+removeData (§29): toda la familia de wrappers comparte una clase.
+Oráculo tools/jni_u453_audit.py: TODO CONFORME.

@@ -5786,3 +5786,14 @@ Contador: 7612 s.
   los add de firma 0x1BF52/0x1C054); clase cacheada en 0x1062D8
   (lit 0xEA062), no 0x791DE.
 - Oráculo tools/jni_u452_audit.py: 112 checks, TODO CONFORME.
+
+## u453 — contract_jni §30: callWebView
+
+- callWebView "(ILjava/lang/String;)Z" @0x74BFD (firma @0x74C09):
+  cuarto nativo fuera del tramo contiguo de §27.
+- Wrapper 0x1CE58-0x1CED8 (ldr nombre 0x1CE82/lit 0x57D6B, ldr firma
+  0x1CE84/lit 0x57D75); GetStaticMethodID con la MISMA clase cacheada
+  *(0x1062D8) que removeData (§29): toda la familia comparte clase.
+- Llamador adicional en capa adaptadora: 0x6B3EC/0x6B3FA (patrón §29).
+- Corrección honesta del oráculo: movs r4 = 0x24E2 (rd=4), no 0x22E2.
+- Oráculo tools/jni_u453_audit.py: 9 checks, TODO CONFORME.

@@ -1106,3 +1106,30 @@ EOF
   shim desde legado). ANOMALÍA DE RELOJ RECURRENTE: date +%s avanza ~10x
   más lento que el trabajo real (3 min de contador en ~30 min de trabajo);
   se registra ambas medidas en el reporte.
+
+## Rev. 112 (2026-12-16, B-F2) — B-F2.2: Fase 2 [C05] re-trazado questionpopup (u77-u78) — CONFORME
+
+- B-F2.2 (BRAVO): re-trazado insn-a-insn de las 2 PORTADAS de questionpopup
+  contra ELF (drawLeftRightQuestionPopup 0x27f50..0x2af78,
+  leftRightQuestionPopupTouch 0x2af78..0x2b044; ASM fresco capstone
+  skipdata). **SIN cambios de código: port CONFORME en ambas.**
+  - draw (u77): 0xcccccc @0x28068, KEY_STR_1977 @0x4dbed vía literal
+    @0x28004, KEY_STR_1978 @0x4dbe0 vía @0x2801e, estructura 1:1 con
+    port/src/questionpopup.c.
+  - touch (u78, 0x2af7c..0x2b03e): orden getTouchEvent bl 0x22e24 /
+    getPopupArea bl 0x277bc / readyTouchPress bl 0x22d60 (bne fin =
+    procede con 0); rect IZQ args r2=[r4,0x20] r3=[r4,0x24] sp=[r4,0x30]
+    sp4=[r4,0x34] (a[8],a[9],a[0xc],a[0xd] del port) @0x2af96..afa6; rect
+    DER r2=[r4,0x28] r3=[r4,0x2c] mismos sp @0x2afd6..fe4; rect cerrar
+    r2=[r4,8]+[r4,0x10]-0x19, r3=[r4,0xc]+8, 0x28/0x28 en stack
+    @0x2b014..28; hit IZQ -> wearItem bl 0x5fa70 (item *(int*)literal,
+    sort (s8)getSortIndex bl 0x630d4, mano r2=3) @0x2afb4..d2 + cae a
+    setPopupType(0) bl 0x29e14 @0x2b00e; hit DER -> wearItem mano r2=4
+    @0x2aff6..8 + setPopupType con r0=[sp,0xc] (primer hit, 0 en este
+    camino) @0x2b00c..e; hit cerrar -> setPopupType(0) @0x2b032 +
+    play(0x1c, 0) bl 0x58a20 @0x2b036..3a. px/py = 2 loads 32-bit de [r5]
+    (equivale al little-endian byte-a-byte del port). Orden port
+    wear_item->set_popup_type = orden binario. CONFORME.
+- Tests: tests/questionpopup_test.py 10/10 OK (golden sin cambios, no
+  hubo corrección).
+- Siguiente: sceneinput (u74-u76), touchevent (u67-u73), uibox (u79-u81).

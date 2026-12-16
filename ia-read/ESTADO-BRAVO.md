@@ -496,11 +496,17 @@ Verificación del rebase (números):
 - Arranque 02:05 UTC, rama agent/bravo rebased sobre main 5d72b62 (no-op).
   Setup: x11root OK, raylib 6.2+rlsw OK, shim OK (pasos a mano: el script
   del cuartel busca ia-read/ legacy). Suite/build en curso al inicio.
-- **B-F2.1** (en curso): Fase 2 [C05] questbookui (u64-u66) — 2 correcciones
+- **B-F2.1** HECHA: Fase 2 [C05] questbookui (u64-u66) — 2 correcciones
   (FillBox 5º arg = 0 no color; dots de paginación off invertido) + 2
   erratas de citación (checkShowQuest 0x33db1, getLocalizedString 0x1cc75).
   Detalle en docs/fase0_INDEX.md rev. 111.
-- Siguiente: questionpopup (u77-u78), sceneinput (u74-u76), touchevent
-  (u67-u73), uibox (u79-u81) — mismo estándar.
+- **B-F2.2** HECHA: Fase 2 [C05] questionpopup (u77-u78: draw 0x27f50,
+  touch 0x2af78) — CONFORME ambas, sin cambios de código. draw:
+  0xcccccc @0x28068, KEY_STR_1977/1978 @0x4dbed/@0x4dbe0. touch: rects
+  IZQ/DER/cerrar (a[2]+a[4]-0x19, a[3]+8, 0x28, 0x28), wearItem manos 3/4
+  bl 0x5fa70, setPopupType(0) bl 0x29e14, play(0x1c,0) bl 0x58a20.
+  Detalle en docs/fase0_INDEX.md rev. 112. Tests 10/10 OK.
+- Siguiente: sceneinput (u74-u76), touchevent (u67-u73), uibox (u79-u81)
+  — mismo estándar.
 - Cola del día: Fase 2 en mis carriles; verificación cruzada grp.c cuando
   ALFA la suba; U-F0.116 NO implementar ([C06]).

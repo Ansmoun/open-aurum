@@ -1456,3 +1456,16 @@ lecturas PT_LOAD):
   citas muestreadas CONFORME (questbookui, drop, sceneinput, screenfx,
   effectstate, effectimg[A-V15], texex[A-V12], purchase, effectobj,
   questionpopup, uibox).
+
+## u-BM5.36 (reloj ~158min) — cruce u384/u385 CONFORME + ítems obsoletos en PENDIENTES-BRAVO
+- u385 setUnitMapObjPosition 0x235d1: flag==0 exige celda 0xFF (truco
+  ldrb+adds #1+bne @0x235f8-00), flag!=0 forzada strb @0x23610 ✓.
+- u384 setAllUnitPosition 0x474a1: bl setUnitMapObjPosition ×2
+  @0x474ee/0x4753e, dropUnit 0x238cd @0x4759e, putEvent @0x475c6 ✓.
+- PENDIENTES-BRAVO rev.6/7 obsoleto: "Bloques 16-19", "Bloques
+  0x7a8..0x8af" y "getSetNameDefineIdx" están CERRADOS (B-F3.2 rev.117 +
+  paperdoll.c: dispatch 0xb → bloque 16+dir data-driven sobre
+  animDataDefine.dat; gsdi_test 264 checks OK). M6 audio: audio.c ya
+  tiene BGM 12 pistas + SFX 32 + BGM_GetSoundNumber @0x7c168 — pendiente
+  de validar 1:1 contra binario antes de darlo por cerrado (NO lo
+  declaro: falta mi verificación).

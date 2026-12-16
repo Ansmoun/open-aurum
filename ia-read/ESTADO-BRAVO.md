@@ -2136,3 +2136,37 @@ lecturas PT_LOAD):
   unit) se mantiene en los 7 sites.
 - El wiring del port (paperdoll_draw_frame_tinted) queda respaldado
   sitio a sitio. Cola [C05] de mi carril: agotada.
+
+## u-BM5.60 (reloj ~246min) — sub_5becc identificada: lookup de parámetro por TIPO DE BOSS (hipótesis getBossParam); cierre del censo u[0xc9]/u[0xcc] (sitios de escena clasificados)
+- sub_5becc trazada (0x5becc-0x5bf3a aprox): firma (unit r0, campo r1) →
+  int. Gate: (s16)u[2] (tipo) - 0x6F ≤ 5 → tipos de boss 0x6F..0x74
+  (0x74 = el tipo especial con rama propia en drawUnit, u-BM5.57). Fuera
+  del rango → return -1. Dentro: switch case_uqi (r0 = tipo-0x6F) que
+  selecciona UNA de 6 tablas vía literals GOT (slots -0x230..-0x21C
+  relativos, 6 punteros distintos), y lee de la tabla elegida indexado por
+  r1: resultado = (s8)tab[algo] + r1, luego (s8)[...]. updateBossUnit
+  (0x5cf56) la llama con r1=4 → 4 = selector de campo/sub-índice del
+  parámetro del boss. Nombre semántico getBossParam = HIPÓTESIS (la
+  estructura y el gate están verificados insn a insn; el significado del
+  valor devuelto queda PENDIENTE de contexto de uso en updateBossUnit).
+- Confirmación estructural: tipos de boss = rango contiguo 0x6F-0x74,
+  consistente con el caso 0x74 de drawUnit (modo 3 + color 0xff,
+  u-BM5.57) y con setEnemyUnitType fijando 0xff (u-BM5.52).
+- CIERRE DEL CENSO u[0xc9]/u[0xcc] — sitios de escena sin clasificar
+  (ventanas dis2 ±14B): EXCLUIDOS por desalineación (artefactos, no
+  accesos): 0x3184, 0x330dc. LECTURAS de u[0xcc] (color): 0x33578,
+  0x38bcc, 0x3cee8, y 0x409a2 (con `subs r1,#0x73` inmediatamente antes —
+  check de tipo 0x73 en zona selectHero 0x4xxxx: lectura de color
+  condicionada a tipo). LECTURA de u[0xc9] (modo, ldrsb con signo):
+  0x54778 (zona helper de drawUnit 0x54xxx). ESCRITURAS de u[0xcc] en
+  escena: 0x21e58, 0x22580, y 0x26092 con `movs r2,#0xA; str r2,[r3]`
+  → u[0xcc]=10 (color 10 en escena 0x26xxx; semántica de color pequeño =
+  PENDIENTE, posible índice de paleta). Con esto los 42 sitios de u[0xc9]
+  y 26 de u[0xcc] quedan todos clasificados: escritores confirmados
+  (addNewUnit ×9, drawUnit ramas, updateBossUnit, sub_5b804, setEnemyUnitType,
+  escenas 0x21e58/0x22580/0x26092), lectores (drawNormalSizeUnit ×11,
+  drawScalingUnit, 0x54778, 0x33578/0x38bcc/0x3cee8/0x409a2), excluidos
+  (2 artefactos).
+- MODO CIERRE: reloj 246/300. Carril agotado (M4 ✓, M5 ✓, tinte portado y
+  wired ✓, censos completos ✓, [C05] agotado ✓). Pendiente de jornada:
+  cross de unidades de ALFA si aparecen en buzón; PARADA a los 300.

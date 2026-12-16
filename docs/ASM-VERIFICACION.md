@@ -118,7 +118,7 @@ Leyenda de verificación:
 | 0x2bd24 | 0x3bd24 | `sellMultiItemPopupKey` | shop.c, shop.h | 1:1+golden | shop_smkey_test.py, shop_smtouch_test.py |
 | 0x2be84 | 0x3be84 | `sellMultiItemPopupTouch` | shop.c, shop.h | 1:1+golden | shop_smtouch_test.py |
 | 0x65f00 | 0x75f00 | `shopItemReset` | main.c, shop.c (`shop_item_reset`), shop.h | 1:1+golden | shop_a2_test.py |
-| 0x65f80 | 0x75f80 | `shopItemSet` | hud.c, levelup.h, zone.c … | 1:1 | - |
+| 0x65f80 | 0x75f80 | `shopItemSet` | shop.c, shop.h (`shop_item_set`), zone.c (caller) | 1:1+golden | shop_sis_test.py |
 | 0x36f00 | 0x46f00 | `shopKey` | main.c, shop.c, shop.h | 1:1+golden | shop_popup_test.py, shop_test.py |
 | 0x37510 | 0x47510 | `shopTouch` | main.c, shop.c, shop.h | 1:1+golden | shop_a2_test.py, shop_popup_test.py, shop_touch_test.py |
 

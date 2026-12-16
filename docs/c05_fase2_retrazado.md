@@ -796,3 +796,36 @@ a la salida; counter = sbcs (vol!=0)?-1:1 @0x58b0a. contract_audio.md
 - Golden tests/dropaloot_test.py (12 escenarios, espejo Python
   independiente desde ASM; getItemTotalCount real via inventory.c):
   OK 12 escenarios. Fila 0x4f070 en ASM-VERIFICACION → 1:1+golden.
+
+## §26 Bloque 21 — shopItemSet 0x65f80 re-trazado insn a insn y PORTADO 1:1 + golden (u302)
+
+Re-trazado completo de shopItemSet @0x65f80..0x665e0 (1632 B, 0x75f80
+en Ghidra). El trazo previo (nivel contract) era esquemático; este
+re-trazado insn a insn corrige y cierra:
+
+- Proólogo: 7 (no 6) llamadas getfluctuantNumber(1): 3× +4 → bounds
+  A/B1/B2 ([sp+0x10/0x14/0x18]), 4× +3 → bounds B3-B7
+  ([sp+0x20/0x24/0x28/0x2c]).
+- Ancla GOT r5 = W(0x66314) + pc 0x66000 = 0x79eb4 CONFIRMADA; slots
+  = ancla + word relativo: 0x66318→0x79750 reset_cnt_a, 0x6631c→
+  0x79754 reset_recs_a, 0x66320/0x665d8→0x79758 reset_cnt_b,
+  0x66324/0x665dc→0x7975c reset_recs_b (mismos slots de
+  shopItemReset u25).
+- Jumptable del bloque A: los bytes `08 02 04 06` EN 0x66018 son la
+  TABLA (el desensamblador lineal los ve como 2 insns falsas); helper
+  0x6e990 (push {r1}/mov r1,lr/lsrs#1/lsls#1/ldrb/lsls#1/add lr/pop/
+  bx lr): target = (lr&~1) + 2*tabla[idx], lr = 0x66018 → casos
+  0x66028 (r6=0), 0x6601c (r6=1), 0x66020 (r6=2), 0x66024 (r6=3) =
+  MAPEO IDENTIDAD. Duda del trazo previo resuelta.
+- Cuerpo común de los 8 bloques idéntico (hoisteado): giis → scan dup
+  (s16)rec[j*0x6a]==id con j<(s8)*cnt → budget>0 && decide(0x50)==0 →
+  tail (nivel 2/1 vía rsbs/adcs/adds + budget--) → item_set(recs +
+  (s8)idx*0x6a, id, nivel) con adds r4,#1 tras el cómputo del offset.
+- B7 reusa el bound de B6 ([sp+0x14] = (s8)n7, sin re-carga).
+- Port 1:1 `shop_item_set` en shop.c + hooks fluctuant/decide_rate en
+  Shop; golden espejo tests/shop_sis_test.py 36 checks verde (9
+  escenarios: jt identidad, mapeos B1/B2, dup, tails 0/1/2, budgets
+  compartidos, bounds fl con wrap, giis -1).
+
+Estado: RE-TRAZADO cerrado → 1:1+golden (fila 0x65f80 de
+ASM-VERIFICACION actualizada).

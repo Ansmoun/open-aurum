@@ -3941,3 +3941,32 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   correccion) solo si status==9 && isPad(); drawCancelButton 0x60bdc
   SIEMPRE. Ancla GOT 0x79eb4 (misma zona u298). ASM-VERIFICACION
   fila 0x2944c -> trazado cerrado u301. Tiempo real: ~30 min.
+
+- u302 (min ~92-97 de jornada): shopItemSet @0x65f80..0x665e0 PORTADO
+  1:1 en shop.c (`shop_item_set` + helper `shop_sis_block`) y shop.h
+  (hooks `fluctuant`/`decide_rate` NULL->0, patron get_random). Trazado
+  insn a insn re-verificado contra el binario: 7 (no 6) llamadas
+  getfluctuantNumber(1) en el prologo (3x +4 bounds A/B1/B2, 4x +3
+  bounds B3-B7); ancla GOT r5 = W(0x66314)+pc 0x66000 = 0x79eb4
+  CONFIRMADA (slots 0x66318/1c/20/24 y 2a copia 0x665d8/dc ->
+  0x79750/54/58/5c = reset_cnt_a/recs_a/cnt_b/recs_b de u25);
+  jumptable del bloque A: bytes `08 02 04 06` EN 0x66018 son DATOS
+  (helper 0x6e990, lr = 0x66018, target = (lr&~1)+2*tabla[idx]) ->
+  MAPEO IDENTIDAD 0..3 (duda del trazo previo resuelta); 8 bloques con
+  cuerpo comun identico hoisteado: giis(cat,0) -> scan dup
+  (s16)rec[j*0x6a]==id, j<(s8)*cnt -> budget>0 && decide(0x50)==0 ->
+  tail 0x66552..0x665c2 (nivel = decide(0x50)==0?2:1 via
+  rsbs/adcs/adds; budget r7 armas / r6 armaduras --) -> item_set(recs +
+  (s8)idx*0x6a, id, nivel) con adds r4,#1 DESPUES del computo del
+  offset; B7 REUSA el bound de B6 ([sp+0x14]=(s8)n7 sin re-carga).
+  Golden espejo independiente tests/shop_sis_golden.c +
+  tests/shop_sis_test.py: 9 escenarios x 4 checks = 36 VERDE (jt
+  identidad, mapeos B1 1->5/2->6/0->4 y B2 0->7/1->8, persistencia
+  r6, dup intra y entre bloques, tails nivel 0/1/2, budgets
+  compartidos, bounds fl con wrap -2+3=1, giis -1 global con ident
+  200 -> clamp r7=0x63/r4=0x5a; giis/item_set/shopItemReset REALES
+  del port; nivel observable en rec[0x12] solo con
+  ITEM_DATA[id*9+1]<=2 && check_equip!=0 — ids 22..31 b1=4 tapado,
+  documentado). Docs: contract_shop §32, c05_fase2 §26, fila 0x65f80
+  ASM-VERIFICACION -> 1:1+golden. make all 0 warnings; suite completa
+  en curso al cerrar la unidad (resultado en el commit/report).

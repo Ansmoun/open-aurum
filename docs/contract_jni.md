@@ -1060,3 +1060,25 @@ p/MediaPlayer (BGM) y r/SoundPool (efectos) con mp3 de assets
 
 Oráculo tools/jni_u441_audit.py: 37 checks, TODO CONFORME (harvest
 tolerante de bytecode dex: sget/invoke/const-string).
+
+## 20. Desglose de los 132 callers de play
+
+Censo exacto (bl halfword-crudo, §14.2): 132 sitios. Función
+contenedora por heurística (push {rX...,lr} más cercano hacia atrás,
+máx 0x600 — aproximada: los literal pools pueden contener 0xB5xx):
+~112 funciones, casi todas con 1-2 llamadas. Concentraciones:
+
+| función | n | lectura |
+|---|---|---|
+| 0x420B8 | 4 | lógica de juego (sin etiqueta previa) |
+| 0x4F8F0 | 4 | cluster menús/settings 0x4F0A0-0x4FFF0 (§14.2 stop ×9) |
+| 0x4FE0C | 4 | idem |
+| 0x4F5B8 | 3 | idem |
+| 0x5B464 | 3 | lógica de juego (sin etiqueta previa) |
+| resto (~107 funciones) | 1-2 | repartido por estados de juego |
+
+Tabla completa sitio a sitio en ia-read/ESTADO-ALFA.md (u442). El
+conteo por sitio es exacto; la agrupación por función es heurística
+(HIPÓTESIS de agrupación, no de conteo).
+
+Oráculo tools/jni_u442_audit.py: 7 checks, TODO CONFORME.

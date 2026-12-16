@@ -5272,3 +5272,37 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   texturas, texto. Siguiente natural: ciclo Java completo (w/y/C resto),
   o sound/audio nativo (0x58948 sound_setting de BRAVO), o A5/A6.
 - (contador real ~125)
+
+## u432 — contract_jni §11: audio nativo (soundSetting/volumen)
+
+- **soundSetting 0x58949** (dynsym, 128B): aplica nivel→volumen.
+  Globals .bss vía slots GOT (base 0x79EB4): nivel 0x799D0→0x11c408,
+  flag ON/OFF 0x799D4→0x11c418, vol efectivo 0x79C08→0x11c414,
+  selector divisor 0x79C0C→0x11c404, divisor B 0x79C1C→0x11c410,
+  divisor A 0x79C20→0x11c40c, byte mute 0x79698→0x11c3fa, int −1
+  0x79C10→0x11c400. nivel>0: flag=1, vol = min(nivel·(100/idiv(100,
+  div)),100) con __aeabi_idiv 0x6e9b8; nivel≤0: flag=0, mute byte=0,
+  int=−1 (rsbs 0x4249), vol=0.
+- **volumeDown 0x589c9 / volumeUp 0x589f5** (dynsym, 44B c/u): nivel−1
+  / +1 sobre 0x11c408 con wrap (down→máx, up→0) y bl soundSetting.
+  **Slot 0x79C20 compartido**: el mismo global 0x11c40c es divisor A en
+  soundSetting y máx de niveles en volumeUp/Down → consistente con
+  HIPÓTESIS "0x11c40c = número de niveles" (p.ej. 5 → 20..100).
+- **Helper presets 0x4f0a0** (sin dynsym): switch(nivel−1) cmp#4 bhi,
+  tabla de BYTES {0b,09,07,05,03} @0x4f0b2 vía veneer libgcc
+  __gnu_thumb1_case_uqi 0x6e990 (no es llamada: es el dispatch del
+  switch — aclara nota B5 de BRAVO "jt 0x6e990"); casos strh
+  {70,55,40,25,10} a .bss 0x106744 (slot 0x7933C).
+- **Caller init 0x4f0d4+**: malloc(0x100)@0x4f0ec → 0x6c220 → 0x49a94 →
+  0x49c38 → **soundSetting @0x4f122** → 0x49a2c ×2 (aplica volumen al
+  restaurar settings).
+- Correcciones honestas del oráculo: divisor A es slot 0x79C20
+  (0x11c40c), NO 0x79C18 (mi primera aritmética de lits falló, la
+  corregí contra bytes); contador usa ldr/subs/str; ble volumeUp =
+  0xDD01 (PC=insn+4); tabla del switch indexada por idx; check malloc
+  filtraba target en vez de dirección.
+- Oráculo `tools/jni_u432_audit.py`: TODO CONFORME (88 checks).
+- contract_jni cubre §1-§11. Pendiente audio: `play` 0x58a21 (116B) y
+  resto de la familia. Alternativas: ciclo Java completo, A5 (cruce
+  BRAVO), A6 (matriz ASM).
+- (contador echo 80; real estimado ~133, misma desviación documentada)

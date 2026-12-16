@@ -504,3 +504,70 @@ primera vez que una (fuente, string) se dibuja se rasteriza a textura y
 las siguientes se blit-tean. El acople con el gate touch (punto 5)
 sugiere que el ancho de atlas se duplica cuando la escala touch está
 activa (layouts 1.5-ratio), para no re-rasterizar al cambiar orientación.
+
+## §11 — Audio nativo: soundSetting / volumen (u432, oráculo tools/jni_u432_audit.py: 88 checks TODO CONFORME)
+
+### 11.1 Globals (.bss, vía slots GOT sobre base 0x79EB4)
+
+| rol | slot GOT | global .bss |
+|---|---|---|
+| nivel actual (contador) | 0x799D0 | 0x11c408 (int) |
+| flag sonido ON/OFF | 0x799D4 | 0x11c418 (byte) |
+| volumen efectivo | 0x79C08 | 0x11c414 (int) |
+| selector de divisor | 0x79C0C | 0x11c404 (byte) |
+| divisor B | 0x79C1C | 0x11c410 (int) |
+| divisor A / máx niveles | 0x79C20 | 0x11c40c (int) |
+| byte mute | 0x79698 | 0x11c3fa (byte) |
+| int -1 si mudo | 0x79C10 | 0x11c400 (int) |
+
+### 11.2 soundSetting 0x58949 (dynsym, 128 bytes)
+
+Aplica el nivel actual al volumen efectivo:
+
+- `nivel = *0x11c408`, `flag = *0x11c418`, `vol = *0x11c414`.
+- **nivel > 0**: flag = 1; elige divisor según byte selector
+  (`*0x11c404 != 0` → `[0x11c410]`, si no → `[0x11c40c]`);
+  `vol = min(nivel * (100 / __aeabi_idiv(100, div)), 100)`
+  (blx 0x6e9b8 = `__aeabi_idiv`/`__divsi3`, muls @0x5897e, clamp
+  cmp #100 @0x58982).
+- **nivel ≤ 0**: flag = 0, byte mute `*0x11c3fa` = 0, int `*0x11c400`
+  = −1 (truco movs 1 + rsbs 0x4249), vol = 0.
+
+HIPÓTESIS marcada: si `[0x11c40c]` es el número de niveles (p.ej. 5),
+`vol = nivel·(100/niveles)` → 20/40/60/80/100 con clamp; el selector
+0x11c404 cambiaría de escala (divisor B 0x11c410).
+
+### 11.3 volumeDown 0x589c9 / volumeUp 0x589f5 (dynsym, 44 bytes c/u)
+
+- **volumeDown**: `(*0x11c408) -= 1`; si queda < 0 se restaura con
+  `*(*(0x79C20))` (= máx de niveles); luego `bl soundSetting` @0x589e4.
+- **volumeUp**: `(*0x11c408) += 1`; si supera `*(*(0x79C20))` vuelve a
+  0; luego `bl soundSetting` @0x58a12.
+- Slot 0x79C20 es COMPARTIDO: el mismo global 0x11c40c que hace de
+  divisor A en soundSetting hace de máx de niveles aquí (consistente
+  con la HIPÓTESIS de 11.2).
+
+### 11.4 Helper local de presets 0x4f0a0 (sin dynsym)
+
+- `switch(nivel - 1)` con límite `cmp #4, bhi`: nivel válido 1..5.
+- Dispatch por **tabla de BYTES** `{0b,09,07,05,03}` @0x4f0b2 vía el
+  veneer libgcc **`__gnu_thumb1_case_uqi` 0x6e990** (bl F01F/FC6F
+  @0x4f0ae; el veneer hace `ldrb` + `lsls #1` + `add lr, r1`).
+- Casos escriben `strh {70,55,40,25,10}` (0x46/0x37/0x28/0x19/0xa,
+  nivel 1→70 … 5→10) a `*(slot 0x7933C)` = **.bss 0x106744**
+  (volumen en 16 bits, fuera de PT_LOAD filesz = .bss).
+- Nota B5 BRAVO: su "jt 0x6e990 idx v-1, strh 10/25/40/55/70" es este
+  switch (tabla de bytes + veneer), no una llamada.
+
+### 11.5 Caller init 0x4f0d4+ (carga de settings)
+
+Secuencia: malloc(0x100) @0x4f0ec → memset(., ., 0x64) → guarda dos
+punteros → bl 0x6c220 @0x4f10a → bl 0x49a94 @0x4f10e → bl 0x49c38
+@0x4f118 → **bl soundSetting @0x4f122** → bl 0x49a2c @0x4f126 →
+bl 0x49a2c @0x4f130. soundSetting se aplica al restaurar settings.
+
+### 11.6 Pendiente
+
+`play` 0x58a21 (dynsym, 116 bytes, head: lee byte vía slot 0x79348)
+queda para la unidad siguiente, junto con el resto de la familia de
+audio.

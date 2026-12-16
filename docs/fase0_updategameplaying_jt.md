@@ -1,6 +1,7 @@
 # Fase 0 — Decodificación manual: jumptables de updateGamePlaying (@0x55718)
 
-Pieza M4 (pendiente rev.7 BRAVO): re-trazado del jumptable de
+Pieza M4 (CERRADA — B-M4/B-M4.2 2026-12-16, verificada por ALFA A-V13
+byte-level 100%): re-trazado del jumptable de
 `updateGamePlaying` y flujo de pantallas con direcciones ELF. Método como
 `docs/fase0_handlepressbutton_jt.md` / `docs/fase0_gamemenupaint_jt.md`.
 

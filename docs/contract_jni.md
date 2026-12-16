@@ -164,30 +164,30 @@ archivo:línea). Completa la mitad que faltaba del paso 2 del plan (§2):
 ### §6.1 Cadena de render y superficie
 
 - `x` (x.java) extends GLSurfaceView: ctor `setEGLContextClientVersion(1)`
-  (:17) + `new w(context, activity.a(), activity.b())` (:19) +
+  (:18) + `new w(context, activity.a(), activity.b())` (:19) +
   `setRenderer(this.a)` (:20). Creada por AurumBladeEXNativeActivity
-  (campo `j`, :12).
+  (campo `j`, AurumBladeEXNativeActivity.java:282).
 - `w` (w.java) implements GLSurfaceView.Renderer:
-  - onSurfaceCreated (:71-78) → `ndkOpenGLInit(sourceDir del APK via
+  - onSurfaceCreated (:73-79) → `ndkOpenGLInit(sourceDir del APK via
     PackageManager (:75), a(gl10))` — el 2º arg es el flag GL_OES_
-    framebuffer_object (w.java:22-24, glGetString 7939).
+    framebuffer_object (w.java:22, glGetString 7939).
   - onSurfaceChanged (:68-70) → `ndkSurfaceChanged(w, h)`.
-  - onDrawFrame (:48-63) → `ndkOpenGLDraw()` con PACING JAVA: mide
+  - onDrawFrame (:53-66) → `ndkOpenGLDraw()` con PACING JAVA: mide
     currentTimeMillis antes/después y si el frame duró < 50 ms hace
-    Thread.sleep(50−d) (:55-59) — **techo de ~20 FPS impuesto por la
+    Thread.sleep(50−d) (:57-61, sleep :60) — **techo de ~20 FPS impuesto por la
     capa Java**. FIDELIDAD: el port debe replicar el techo (o
     documentar la divergencia) porque el timing del juego original
     corre a 20 FPS.
 - `nativeStart(w, h)` (Natives.java:41): se llama al FINAL del ctor de
   Natives (:29-42), DESPUÉS de crear m_cBGMPlayer (p), m_cEffectPlayer
   (r), m_anEffectSoundID[32]=-1, m_cVib (Vibrator) y m_cNet (q). El
-  ctor de Natives lo invoca el ctor de w (w.java:17), que lo invoca el
+  ctor de Natives lo invoca el ctor de w (w.java:10), que lo invoca el
   ctor de x (:19). Orden exacto del arranque documentado.
 
 ### §6.2 Touch (única entrada viva) y teclado (muerta en el dex)
 
 - `y` (y.java) implements View.OnTouchListener, registrado en x.a()
-  (x.java:21-23, setOnTouchListener). onTouch (:16-49) despacha por
+  (x.java:24, setOnTouchListener). onTouch (:13-43) despacha por
   action: 0 (ACTION_DOWN) → `w.a(0, x, y)`; 1 (UP) → `w.b(flag, x, y)`;
   2 (MOVE) → loop `i < pointerCount && i <= 1` → `w.c(flag, x, y)`
   (drag de hasta 2 punteros); 5 (POINTER_DOWN) y 6 (POINTER_UP) con

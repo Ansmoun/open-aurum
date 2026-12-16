@@ -4639,3 +4639,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   con DOBLE pasada byte-real (idempotente). Setter escribe rows/cols en
   +0x5155/+0x5156 y dims píxel rows*18/cols*18 en +0x5158/+0x515a.
   Detalle en c05 §73.
+- u353 (contador real 84): re-trazado insn-a-insn de newGameMap 0x23511
+  (136 B) + newGameMapTile 0x232f5 (10 B, tail-call). Zero-init de 10
+  u16 (0x5192..0x51a4 en pares), u8 @0x51a6, 4 u32 @0x5368..0x5374 y
+  header {self_ptr,0,0} del struct de mapa. Caller único: updateLoad
+  @0x22bd4. Cross-ref: removeUnitPosition 0x23599 confirma la rejilla
+  stride 0x33 base 0x4728 (celda+4 = la que limpia clearUnitPosition
+  u352). Detalle en c05 §74.

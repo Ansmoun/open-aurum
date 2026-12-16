@@ -2880,3 +2880,50 @@ Semántica: `for pass in 0..1: for i < (s8)base[0x5155]: for j < (s8)base[0x5156
 - Dump 0x23624..0x236c0 (disann) + literales crudos: 0x23660=0x00005155, 0x23664=0x0000472c, 0x23668=0x00005156.
 - Ramas: b@0x2362e→0x23658, bge@0x23648→0x23652, blt@0x23640→0x23630, b@0x23650→0x2363e, beq@0x23656→0x2365e (leídas del dump).
 - dynsym: clearUnitPosition (0x23625, 72); contenedor del bl 0x25c48 = loadMap (0x25b6d, 1596).
+
+## §74 u353 — newGameMap 0x23511 (136 B, 0x23510..0x23598: cuerpo 0x23510..0x2355c + pool 0x2355c..0x23598) y newGameMapTile 0x232f5 (10 B): re-trazado insn a insn
+
+dynsym: `00023511 136 FUNC GLOBAL newGameMap` (491), `000232f5 10 FUNC GLOBAL newGameMapTile` (574), `00023599 56 FUNC GLOBAL removeUnitPosition` (583, helper contiguo — ver abajo).
+
+### Trazado newGameMap (r0 = base de struct de mapa)
+
+```
+0x23510  push {r3,lr}
+0x23512  ldr r2,[pc,#0x48] ; lit@0x2355c=0x5192
+0x23514  adds r1,r0,#0                 ; r1 = base
+0x23516  movs r3,#0
+0x23518  strh r3,[r1,r2]               ; *(u16*)(base+0x5192) = 0
+0x2351a  ldr r2,... =0x5196 ; 0x2351c adds r0,r1,#0   ; r0 = base
+0x2351e..0x23552 (secuencia idéntica strh r3 / str r3):
+  u16 = 0 @ 0x5196, 0x519a, 0x519e, 0x51a2   (lit 0x23560/64/68/6c)
+  u16 = 0 @ 0x5194, 0x5198, 0x519c, 0x51a0   (lit 0x23570/74/78/7c)
+  u16 = 0 @ 0x51a4                            (lit 0x23580)
+  u8  = 0 @ 0x51a6                            (lit 0x23584, strb)
+  u32 = 0 @ 0x5368, 0x536c, 0x5370, 0x5374    (lit 0x23588/8c/90/94, str)
+0x23554  bl 0x232f4                    ; newGameMapTile(base, base)
+0x23558  pop {r3,pc}
+; pool 0x2355c..0x23598: 0x5192, 0x5196, 0x519a, 0x519e, 0x51a2,
+;   0x5194, 0x5198, 0x519c, 0x51a0, 0x51a4, 0x51a6, 0x5368, 0x536c, 0x5370, 0x5374
+```
+
+Semántica: cero-init de 5 pares de u16 contiguos en 0x5192..0x51a5 (contadores de eventos de mapa, orden de escritura: 0x5192, 0x5196, 0x519a, 0x519e, 0x51a2, luego 0x5194, 0x5198, 0x519c, 0x51a0, 0x51a4), u8 @0x51a6, y 4 u32 @0x5368/0x536c/0x5370/0x5374. Al final (r0=r1=base, sin modificar desde 0x2351c/0x23514) tail bl:
+
+```
+0x232f4 (newGameMapTile, 10 B): movs r3,#0 ; str r1,[r0] ; str r3,[r0,#4] ; str r3,[r0,#8] ; bx lr
+```
+
+→ header del struct de mapa: *(u32*)base = base (auto-puntero), *(u32*)(base+4) = 0, *(u32*)(base+8) = 0.
+
+### Caller
+
+- bl→0x23510: único, 0x22bd4 en `updateLoad` 0x22b91 (380 B) — newGameMap se invoca durante la carga, antes de loadMap 0x25b6d (que llena filas/cols y llama al setter de u352).
+
+### Cross-referencia con u352 (rejilla del struct de mapa)
+
+- El helper contiguo `removeUnitPosition` 0x23599 (56 B, dynsym 583) opera sobre la MISMA rejilla: comprueba r1 < (s8)base[0x5155] y r2 < (s8)base[0x5156], calcula base + 0x33*r1 + **0x4728** + r2 y lee (s8)[+4] — es decir, celda[+4] = base[0x472c + 0x33*i + j], la MISMA dirección que clearUnitPosition pone a -1 (u352). Refinamiento: la rejilla tiene base 0x4728 con celdas de stride 0x33 y el byte de estado en celda+4; clearUnitPosition limpia exactamente ese byte; removeUnitPosition lo compara con r3 y (rama 0x235be) escribe 0xff.
+- Mapa de offsets del struct (u351-u353): header {+0 self_ptr, +4, +8}, dims {(s8)+0x5155 rows, (s8)+0x5156 cols, u16 +0x5158 rows*18, u16 +0x515a cols*18}, contadores 0x5192..0x51a6, u32 ×4 @0x5368..0x5377, rejilla stride 0x33 base 0x4728.
+
+### Verificación
+
+- Dump 0x23510..0x235c0 (disann); literales leídos del dump (15 palabras del pool); ramas: b@0x2362e n/a aquí, cmp/bge/bne del helper según dump.
+- dynsym: newGameMap (491, 0x23511, 136), newGameMapTile (574, 0x232f5, 10), removeUnitPosition (583, 0x23599, 56); contenedor del bl 0x22bd4 = updateLoad (0x22b91, 380).

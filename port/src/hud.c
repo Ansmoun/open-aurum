@@ -72,27 +72,33 @@ static void gage_slice(Canvas *vp, int dx, int dy, int w, int sx, int sy)
     img_slice(vp, dx, dy, w, 6, sx, sy, g_gage_img, g_gage_w, g_gage_h);
 }
 
-void hud_draw_gage_frame(Canvas *vp, int x, int y, int width, int type)
+/* drawGage @0x39d50 insn-a-insn (0xca B; x=r0, y=r1, w=r2, len=r3):
+ * 1. GRP_FillBorderBox(x, y, w, len, fill=0x233145, border=0x233145,
+ *    align 0, mode 1) @0x39d6a — fill y borde del MISMO color (literal
+ *    @0x39e1c): caja solida 0x233145.
+ * 2. GRP_SetColor(0x38bde7) @0x39d6e (literal @0x39e20) y 9 GRP_FillBox
+ *    mode 0 (align 0): (x+2,y+1,len,1) @0x39d84 · (x+2,y+2,len,1)
+ *    @0x39d9e · (x+2,y+4,len,1) @0x39dae · (x+1,y+2,1,1) @0x39dc4 ·
+ *    (x+2+len,y+2,1,1) @0x39ddc · SetColor @0x39de0 · (x+2,y+3,len,1)
+ *    @0x39df2 · (x+1,y+3,1,1) @0x39e02 · (x+2+len,y+3,1,1) @0x39e12.
+ *    El 4º arg (len) alimenta TAMBIEN la altura de la caja del paso 1
+ *    ([sp+0x14] se reutiliza como ancho de las filas del fill).
+ * Callers reales: drawNetProcessPopup @0x1d262 (w=0x50,
+ * len=0x4c*prog/total via __divsi3 0x6e9b8) y drawProcessItem @0x39f2a
+ * (w=0x73, len=0x6f*val/0x14). */
+void hud_draw_gage(Canvas *vp, int x, int y, int w, int len)
 {
-    /* rama type==0 borde rojo oscuro / MP azul oscuro (colores del fill). */
-    uint8_t br = (type != 0) ? 0x20 : 0x40;
-    uint8_t bg = (type != 0) ? 0x20 : 0x20;
-    uint8_t bb = (type != 0) ? 0x30 : 0x60;
-    for (int j = -1; j < 8; j++) {
-        int yy = y + j;
-        if (yy < 0 || yy >= vp->h) continue;
-        for (int i = -1; i < width + 1; i++) {
-            int xx = x + i;
-            if (xx < 0 || xx >= vp->w) continue;
-            uint8_t *p = vp->px + ((size_t)yy * vp->w + xx) * 4;
-            if (j == -1 || j == 7 || i == -1 || i == width) {
-                p[0] = br; p[1] = bg; p[2] = bb;
-            } else {
-                p[0] = 0x18; p[1] = 0x14; p[2] = 0x18;
-            }
-            p[3] = 0xff;
-        }
-    }
+    grp_fill_border_box(vp, x, y, w, len, 0x233145, 0x233145, 0, 1);
+    grp_set_color(0x38bde7);
+    grp_fill_box(vp, x + 2, y + 1, len, 1, 0, 0);
+    grp_fill_box(vp, x + 2, y + 2, len, 1, 0, 0);
+    grp_fill_box(vp, x + 2, y + 4, len, 1, 0, 0);
+    grp_fill_box(vp, x + 1, y + 2, 1, 1, 0, 0);
+    grp_fill_box(vp, x + 2 + len, y + 2, 1, 1, 0, 0);
+    grp_set_color(0x38bde7);
+    grp_fill_box(vp, x + 2, y + 3, len, 1, 0, 0);
+    grp_fill_box(vp, x + 1, y + 3, 1, 1, 0, 0);
+    grp_fill_box(vp, x + 2 + len, y + 3, 1, 1, 0, 0);
 }
 
 void hud_draw_hpmp_gage(Canvas *vp, int x, int y, int value, int max, int type)

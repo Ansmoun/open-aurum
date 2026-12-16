@@ -697,3 +697,17 @@ mismo fill + helper 0x68f50; mode 2 = 0x68f9e + 0x68fd6; mode 3 =
 intercambiados en el doc (mode 0 = GL_DrawRect). Golden grpbox_test
 extendido (+6 escenarios fbb, 974 px, 74 cmds). Matriz: 625 portadas /
 542 con golden / 82 sin golden.
+
+## §20 Bloque 16 — drawGage @0x39d50 portado 1:1 + golden (u294)
+
+PORTADA aproximada: hud_draw_gage_frame era un sustituto vectorial sin
+callers (firma con `type` inexistente en el binario). Trazado 1:1:
+drawGage @0x39d50 (0xca B) = FillBorderBox(x, y, w, len, 0x233145,
+0x233145, 0, 1) @0x39d6a + SetColor(0x38bde7) @0x39d6e/@0x39de0 +
+9 FillBox mode 0 (filas x+2, y+1..y+4, len, 1; pixeles x+1 y x+2+len en
+y+2/y+3). len alimenta tambien la altura de la caja ([sp+0x14]).
+Callers: drawNetProcessPopup @0x1d262 (w=0x50, len=0x4c*prog/total),
+drawProcessItem @0x39f2a (w=0x73, len=0x6f*val/0x14). Port:
+hud_draw_gage (hud.c/hud.h; aproximacion eliminada). Golden
+tests/hudgage_test.py (espejo ASM, 1385 px, 12 cmds). ASAN limpio.
+Suite 151/151; make all + rayapp 0 warnings.

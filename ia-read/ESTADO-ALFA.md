@@ -4,6 +4,30 @@ JORNADA 2026-12-16 (arranque 02:04 UTC) — divergencias grp.c (B-F1 de
 BRAVO) + Fase 2 [C05]. Rama `agent/alfa` rebasada sobre main `5d72b62`
 (trivial). Unidades cerradas:
 
+## u294 (2026-12-16) — [C05] bloque 16: drawGage @0x39d50 portado 1:1 + golden
+
+La matriz lo tenia como PORTADA "citada en hud.h" pero el port tenia una
+APROXIMACION vectorial muerta (hud_draw_gage_frame, sin callers, firma con
+type que el binario no tiene). Trazado insn-a-insn (capstone):
+- drawGage @0x39d50 (0xca B; x=r0, y=r1, w=r2, len=r3): FillBorderBox(x, y,
+  w, len, fill=0x233145, border=0x233145, align 0, mode 1) @0x39d6a
+  (literal @0x39e1c; fill y borde del MISMO color = caja solida);
+  SetColor(0x38bde7) @0x39d6e y @0x39de0 (literal @0x39e20) + 9 FillBox
+  mode 0: filas (x+2, y+1..y+4, len, 1) y pixeles (x+1, y+2)/(x+1, y+3)/
+  (x+2+len, y+2)/(x+2+len, y+3). El 4º arg (len) alimenta TAMBIEN la
+  altura de la caja ([sp+0x14] reutilizado como ancho de las filas).
+- Callers reales: drawNetProcessPopup @0x1d262 (w=0x50,
+  len=0x4c*prog/total via __divsi3 0x6e9b8) y drawProcessItem @0x39f2a
+  (w=0x73, len=0x6f*val/0x14).
+- Port: hud_draw_gage en hud.c (reemplaza a hud_draw_gage_frame, que se
+  elimina: era aproximacion sin callers, ver [C05] bloque 2 clase
+  "aproximaciones"); hud.h actualizado (+include grp.h).
+- Golden nuevo tests/hudgage_test.py + hudgage_golden.c (espejo ASM
+  independiente): 1385 pixeles, 12 cmds (barrido len 0..0x4c + caja
+  justa w=len+4). ASAN+UBSAN limpio.
+
+Verificacion: suite 151/151 verde; make all + make rayapp 0 warnings.
+
 ## u293 (2026-12-16) — [C05] bloque 15: GRP_FillBorderBox @0x694ea portada + golden
 
 PORTADA falsa detectada en la matriz (citada solo en un comentario de

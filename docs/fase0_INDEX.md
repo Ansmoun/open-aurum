@@ -1364,3 +1364,5 @@ EOF
 ## Rev. 127 (2026-12-16, B-F5) — B-F5.7: st5 popup de updateGamePlaying verificado — contador *(GOT 0x79394) con pasos 5 (limpieza stopVib/clearAllUiEffects/initUnitAllBuffInfo) y 10 (searchItemFromInven(0x310) → setPopupInfo ×3 → setPopupNextStepType 17/18/19)
 
 ## Rev. 128 (2026-12-16, B-F5) — B-F5.8: st1 loop principal verificado — 14 llamadas confirmadas, loops updateOurUnit (índice 1) y updateEnemyParty (array +0xa0), corrección: exit 0x55b40 incrementa byte g1
+
+## Rev. 129 (2026-12-16, B-F5) — B-F5.9: touch handlers press/release/dragTouchEvent 0x23104/0x2318c/0x23204 verificados — escalado de coordenadas condicional (GOT 0x7920c/0x79204/0x79208, helper 0x6f060 sin nombre), gates readyTouchPress, despacho isPad ×2

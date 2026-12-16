@@ -535,3 +535,35 @@ runEvent, updateOurLeader, updateOurUnit, updateKill, updateDrawWar,
 updateCamera, updateMissile, updateEnemyParty, checkMoreFieldSpawn,
 updateDamagePrint, updateCriticalPrint, updateAllSkillObject,
 updateAllEffectObject) — confirman el listado de §5.
+
+## 13. B-F5.9 (2026-12-16, BRAVO, rev. 129) — touch handlers pressTouchEvent 0x23104 / releaseTouchEvent 0x2318c / dragTouchEvent 0x23204 verificados insn-a-insn
+
+ Patrón común a los 3 (identidad de slots verificada en los 3):
+r4 = GOT base 0x79eb4 (add r4,pc, lit 0x56da4/0x56d1c/0x56ca4).
+
+1. bl checkReturnKey (0x60b88) @entrada (solo press y drag); != 0 → pop
+   sin procesar.
+2. ESCALADO de coordenadas — solo si (u8)\*\*(GOT 0x7920c) != 0:
+   x' = f(x \* \*\*(GOT 0x79204), \*\*(GOT 0x791f4));
+   y' = f(y \* \*\*(GOT 0x79208), \*\*(GOT 0x791fc));
+   donde f = blx 0x6e9b8 = thunk (movs r0,r0; b 0x6f060) a helper
+   interno SIN nombre en dynsym (no leído: cuerpo 0x6f060) — patrón
+   (producto, divisor) sugiere división entera, SIN confirmar.
+   (press y release/drag difieren: press usa readyTouchPress como
+   gate adicional, ver 3.)
+3. Despacho:
+   - press (0x23104): bl readyTouchPress (0x22d60) — gate: byte 0x10
+     del slot de estado (§7 colina); != 0 → bl pressGameTouchEvent
+     (0x22d74)(x', y'); luego isPad (0x6c090): != 0 →
+     gamePlayingPressTouch4iPad(x', y', 0) @0x5092c; == 0 →
+     gamePlayingPressTouch(x', y') @0x5053c.
+   - release (0x2318c): bl releaseGameTouchEvent (0x22dec)(x', y');
+     isPad: != 0 → gamePlayingReleaseTouch4iPad @0x50c84; == 0 →
+     gamePlayingReleaseTouch @0x50854.
+   - drag (0x23204): bl dragGameTouchEvent (0x22db8)(x', y');
+     isPad: != 0 → gamePlayingPressTouch4iPad(x', y', 1) @0x5092c;
+     == 0 → gamePlayingPressTouch(x', y', 1) @0x5053c (el drag reutiliza
+     las funciones de press con flag 1 — nombres dynsym, no inferido).
+
+Los 3 son las metas de los JNI thin wrappers ndkTouchPress/Release/
+Drag (§9).

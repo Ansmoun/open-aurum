@@ -664,3 +664,14 @@ updateAllSkillObject/updateAllEffectObject. Estructura: *(GOT 0x794c4)
 exit 0x55b40 incrementa byte g1 (ptr guardado en [sp,#0xc] en prólogo).
 Sin cambios de código. docs: fase0_boot_dungeons_otros.md §12,
 fase0_INDEX.md rev. 128.
+
+## B-F5.9 (rev. 129, 2026-12-16) — HECHA
+press/release/dragTouchEvent 0x23104/0x2318c/0x23204 verificados
+insn-a-insn: checkReturnKey (press/drag), escalado condicional
+(u8)**(GOT 0x7920c) != 0 → f(x**(GOT 0x79204), **(GOT 0x791f4)) via
+thunk 0x6e9b8 → helper 0x6f060 (sin nombre dynsym, no leído); gates:
+readyTouchPress (press), luego pressGameTouchEvent/releaseGameTouchEvent/
+dragGameTouchEvent y despacho isPad: gamePlayingPressTouch4iPad/
+gamePlayingPressTouch (press con 0 args extra, drag con flag 1),
+gamePlayingReleaseTouch4iPad/gamePlayingReleaseTouch. Sin cambios de
+código. docs: fase0_boot_dungeons_otros.md §13, fase0_INDEX.md rev. 129.

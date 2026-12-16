@@ -1570,3 +1570,18 @@ de diagnóstico/UI que muestra el texto de la clave). El sitio
 uso en cifrado; su desglose queda pendiente (próxima unidad).
 
 Oráculo tools/jni_u462_audit.py: TODO CONFORME.
+
+## 38. Corrección final: KEY_STR_4 no tiene uso en cifrado (u463)
+
+Enmienda a §34/§37: el sitio 0x1D7A6/0x1D7AC (función 0x1D71C-0x1D816)
+es IDÉNTICO al de §37: bladeLevel(0x14,0x96,0x11) @0x1D796,
+sub_69228 @0x1D79C, sub_6C278(3) @0x1D7A2, sub_6C414(KEY_STR_4,
+0x4B,0x1E,4) @0x1D7B0, sub_6C278(2) @0x1D7B6. Conclusión: LAS DOS
+referencias de KEY_STR_4 son dibujo de texto en pantallas gemelas de
+UI. El "uso en cifrado/firmado del save" de §34 queda TOTALMENTE
+refutado; no hay uso de KEY_STR_4 como clave criptográfica identificado
+(HIPÓTESIS: KEY_STR_4/KEY_STR_68 son etiquetas mostradas, p. ej. en
+una pantalla de diagnóstico o entrada de código; sin refs la
+KEY_STR_68 ni siquiera llega a dibujarse con este patrón).
+
+Oráculo tools/jni_u463_audit.py: TODO CONFORME.

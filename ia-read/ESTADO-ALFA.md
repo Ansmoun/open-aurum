@@ -5902,3 +5902,13 @@ Contador: 7612 s.
   real de cifrado; desglose pendiente.
 - Corrección honesta del oráculo: encodings movs r2/r3 = 0x221E/0x2304.
 - Oráculo tools/jni_u462_audit.py: 5 checks, TODO CONFORME.
+
+## u463 — contract_jni §38: KEY_STR_4 sin uso criptográfico
+
+- El sitio 0x1D7A6/0x1D7AC (función 0x1D71C-0x1D816) es idéntico al de
+  §37: sub_6C414(KEY_STR_4, 0x4B, 0x1E, 4) tras bladeLevel/sub_69228/
+  sub_6C278(3). LAS DOS refs de KEY_STR_4 son dibujo de texto en
+  pantallas gemelas de UI. "Uso en cifrado" de §34 TOTALMENTE refutado.
+- HIPÓTESIS: KEY_STR_4/KEY_STR_68 son etiquetas mostradas (diagnóstico
+  o entrada de código); KEY_STR_68 sin refs ni dibujo.
+- Oráculo tools/jni_u463_audit.py: 6 checks, TODO CONFORME.

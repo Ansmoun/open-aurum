@@ -1082,3 +1082,33 @@ conteo por sitio es exacto; la agrupación por función es heurística
 (HIPÓTESIS de agrupación, no de conteo).
 
 Oráculo tools/jni_u442_audit.py: 7 checks, TODO CONFORME.
+
+## 21. Record settings-UI (segundo record de la familia)
+
+### 21.1 Carga 0x49AD0+
+
+key = *(slot 0x799CC) — la misma del save 0x495C6 (§18.4). exists
+0x6C00E @0x49ADA → malloc 0x3E8 (1000 B; movs #0xFA + lsls #2)
+@0x49AE8 → buffer/cursor a slots 0x7945C/0x79460 (lits
+0xFFFFF5A8/0xFFFFF5AC) → bl 0x6C220 (loadData) @0x49AFE.
+
+Decodificación:
+1. fetch_s16 de versión @0x49B06; control `subs r0,#0xD` (0x380D,
+   referencia a versión 13) y clamp: si versión > 0xC8 guarda 1
+   (strh a tabla base vía lit 0xFFFFF9BC → slot 0x79870).
+2. Bucle de 6 (paso 2, cmp r5,#6 / 0x2D06): fetch_sbyte → strb [r6]
+   (0x7030) + fetch_s16 → strh a tabla (0x5358, base vía lit
+   0xFFFFF3C4 → slot 0x79278).
+3. Doble bucle de tabla de enteros: filas desde *(lit 0xFFFFF9B4 →
+   slot 0x79868); 5 × fetch_i32 por fila (cmp r6,#0x14 / 0x2E14,
+   str r0,[r5,r6] 0x51A8) × 3 filas (fila += 0x14, límite base+0x3C)
+   = 15 i32.
+
+### 21.2 Save (cola verificada 0x495A0+)
+
+3 × emit_i32 en bucle (adds r5,#4 / cmp r5,#0xC / 0x2D0C) +
+1 × emit_byte (ldrsb [sp,8] 0x5618) → bl 0x6C214 @0x495C6 con
+(key, buffer, cursor). El espejo completo del save (versión + 6 +
+15) queda pendiente de unidad siguiente; solo la cola está verificada.
+
+Oráculo tools/jni_u443_audit.py: 49 checks, TODO CONFORME.

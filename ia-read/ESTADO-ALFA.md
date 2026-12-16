@@ -5633,3 +5633,13 @@ TODO CONFORME
   concentraciones: 0x420B8 ×4, 0x4F8F0 ×4, 0x4FE0C ×4 (menús),
   0x4F5B8 ×3, 0x5B464 ×3; resto 1-2 por función. Tabla completa arriba.
 - Oráculo tools/jni_u442_audit.py: 7 checks, TODO CONFORME.
+
+## u443 — contract_jni §21 record settings-UI (2º record)
+
+- Load 0x49AD0+: key *(0x799CC) → exists → malloc 0x3E8 → loadData →
+  fetch_s16 versión (subs #0xD, clamp >0xC8→1) → bucle 6×
+  (sbyte+s16) → doble bucle 3×5 fetch_i32 (15 i32). Slots de tablas:
+  0x79870 (versión), 0x79278 (s16), 0x79868 (base i32).
+- Save 0x495A0+ (cola): 3×emit_i32 + emit_byte + saveData @0x495C6.
+  Espejo completo del save pendiente.
+- Oráculo tools/jni_u443_audit.py: 49 checks, TODO CONFORME.

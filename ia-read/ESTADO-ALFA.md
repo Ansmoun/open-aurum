@@ -5816,3 +5816,13 @@ Contador: 7612 s.
 - Correcciones honestas del oráculo: faltaba u32 (NameError); lsls
   inmediato 0x009B (no 0x039B); lsls por registro 0x40B4 (no 0x40A6).
 - Oráculo tools/jni_u454_audit.py: 22 checks, TODO CONFORME.
+
+## u455 — contract_jni §32: llamadores de los nativos nuevos
+
+- requestPurchaseItem <- bl 0x3FF1E (función 0x3FE44, zona IAP).
+- startVibrator <- bl 0x60CEC (función 0x60CBC).
+- stopVibrator <- sin bl directo (HIPÓTESIS: llamada indirecta;
+  marcado, no forzado).
+- createBitmapBuffer <- bl 0x6E288 (función 0x6E280) y 0x6E348
+  (función 0x6E33C), zona gráfica.
+- Oráculo tools/jni_u455_audit.py: 4 checks, TODO CONFORME.

@@ -1478,3 +1478,19 @@ extiende §27/§29/§30:
   Log de error "getLocalizedString() - JNI-NOVM:%s" @0x74BB7.
 
 Oráculo tools/jni_u454_audit.py: TODO CONFORME.
+
+## 32. Llamadores de los wrappers de los nativos nuevos
+
+Censo bl 0x10000-0x74000 (u455, census de jni_u435):
+
+- requestPurchaseItem (0x1C8C4) <- 1 llamador: bl @0x3FF1E, función
+  0x3FE44 (zona de compra IAP).
+- startVibrator (0x1C968) <- 1 llamador: bl @0x60CEC, función 0x60CBC.
+- stopVibrator (0x1C9D8) <- SIN bl directo en el rango escaneado
+  (HIPÓTESIS: llamada indirecta blx o vía puntero; queda marcado).
+- createBitmapBuffer (0x1CBD8) <- 2 llamadores: bl @0x6E288 (función
+  0x6E280) y @0x6E348 (función 0x6E33C), zona gráfica 0x6Exxx.
+- La referencia patrón §29 a la clase Natives (0x1C838/0x1C83E) no es
+  entrada bl de función: es la secuencia de init/cacheo interna.
+
+Oráculo tools/jni_u455_audit.py: TODO CONFORME.

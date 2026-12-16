@@ -4861,3 +4861,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   removeUnitFromGroup: 1 caller (deleteGroupUnit+0x62); spawnMyUnit:
   1 caller (paintGame+0x16). Contrato §92 completo con censos.
   Detalle en c05 §92.2.
+- u379 (contador real 133): deleteGroupUnit 0x49089 trazado (busca
+  rec[+2]==id en el grupo g, drop en su posición via 0x23599/cPtO y
+  removeUnitFromGroup(g,j,1)) + gate de paintGame 0x230e5 (byte flag
+  one-shot via slot 0x79450 → spawnMyUnit). Detalle en c05 §92.3.

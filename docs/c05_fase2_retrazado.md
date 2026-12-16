@@ -4155,3 +4155,17 @@ además de loadData (restore) e initGamePlaying (reset).
 - **spawnMyUnit 0x5b899: 1 caller** — paintGame+0x16 (bl @0x230fa). El
   respawn del grupo 0 se dispara desde el pintado del juego.
 
+### §92.3 — Añádase (u379, 2026-12-16): deleteGroupUnit 0x49089 y el gate de paintGame
+
+- **deleteGroupUnit 0x49089** (148 B, dynsym): bucle sobre el grupo g
+  (arg0) del registro (base = *(slot 0x79318), stride 0x28 entradas):
+  rec = ptrs[g*0x28+j]; si `(s16)*(rec+2) == arg1` (id buscado) →
+  x/y = cPtO((s16)(rec+0x92)) y cPtO((s16)(rec+0x94)),
+  0x23599(*(slot 0x79420), x, y, (s8)rec[0]) (drop/efecto en su
+  posición) y **removeUnitFromGroup(g, j, 1)** @0x490ea (freeFlag=1 →
+  returnUnitToPool). La baja unitaria con drop completo.
+- **paintGame 0x230e5** (32 B, dynsym): gate one-shot — byte global via
+  slot 0x79450 (lit 0x56360 @0x230ea + add pc): si != 0 → se pone a 0 y
+  `bl spawnMyUnit` @0x230fa. El respawn del grupo 0 se CONSUME una vez
+  por pintada (nadie más re-dispara mientras el flag esté a 0).
+

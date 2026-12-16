@@ -4848,3 +4848,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   según u371) y ptrs[0] = héroe; cita 0x24eaa verificada (ldrsb
   [r6,r3], r3=2 via literal @0x24e86). cutscene.c/event.c/main.c usan
   addNewUnit (0x46dc0 vía bl @0x56df8) — misma ruta de alta trazada.
+- u377 (contador real 134): censo de callers de addNewUnit 0x46df9 —
+  22 callers en 12 funciones (runCutScene, loadMap x2, runResult x2,
+  setGameStatusGameMenu, selectHeroTouch, selectWeaponKey, spawnMonster,
+  setNewUnitAndItem, checkMoreFieldSpawn x4, updateGamePlaying,
+  spawnMyUnit, createEventBoss x6). Puerta de alta única confirmada.
+  Detalle en c05 §92.1.

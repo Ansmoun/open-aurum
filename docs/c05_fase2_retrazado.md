@@ -4134,3 +4134,15 @@ reflejada y el contrato de alta/baja no añade estado nuevo que portear.
 Fricción de la unidad: dumps previos de spawnMyUnit/removeUnitFromGroup
 salieron garbled por arrancar en `entry` en vez de `entry-1`; re-hechos
 con la convención.
+### §92.1 — Añádase (u377, 2026-12-16): censo de callers de addNewUnit 0x46df9
+
+Barrido BL/BLX por patrón (decodificador validado 5 BL + 2 BLX): **22
+callers en 12 funciones dynsym** — runCutScene+0x1b6, loadMap+0x43c y
++0x512, runResult+0xf3a y +0x1062, setGameStatusGameMenu+0x222,
+selectHeroTouch+0xbe, selectWeaponKey+0x96, spawnMonster+0x6c,
+setNewUnitAndItem+0x6, checkMoreFieldSpawn+0x254/+0x272/+0x374/+0x3a6,
+updateGamePlaying+0x38a, spawnMyUnit+0xea (la alta en masa de §92) y
+createEventBoss+0x22..+0x68 (×6, un boss por slot). addNewUnit es la
+PUERTA de alta única: ningún caller escribe counts/ptrs directamente
+además de loadData (restore) e initGamePlaying (reset).
+

@@ -161,7 +161,7 @@ Leyenda de verificación:
 | 0x60288 | 0x70288 | `loadBaseImg` | boot.c | 1:1+golden | bootload_test.py, loadstatus_test.py |
 | 0x4d9b0 | 0x5d9b0 | `loadData` | zone.c, zone.h | 1:1+golden | inven_rsum_test.py, save_golden.c, save_test.py, u116_wlong_golden.c, u117_joypad_golden.c, u118_list_golden.c, u119_recovery_golden.c, u120_checkfile_golden.c, u121_datakey_golden.c, u122_lzma_golden.c, u123_packet_golden.c |
 | 0x2b580 | 0x3b580 | `loadGameKey` | ingamemenu.c, ingamemenu.h | 1:1+golden | ingamemenu_test.py |
-| 0x606a0 | 0x706a0 | `loadGamePlayingImgs` | zone.c, zone.h | 1:1 | - |
+| 0x606a0 | 0x706a0 | `loadGamePlayingImgs` | zone.c, zone.h (u306; gemelo de 0x606b8) | 1:1+golden | lgpi_test.py |
 | 0x2b39c | 0x3b39c | `loadGameTouch` | ingamemenu.c, ingamemenu.h | 1:1+golden | ingamemenu_test.py |
 | 0x49e30 | 0x59e30 | `loadJoypadFromFile` | save.c `save_load_joypad_from_file` (u117) | 1:1+golden | save_joypad_test.py, u117_joypad_golden.c |
 | 0x49acc | 0x59acc | `loadList` | save.c `save_load_list` (u118) | 1:1+golden | bootload_test.py, save_list_test.py, u118_list_golden.c |
@@ -478,7 +478,7 @@ Leyenda de verificación:
 | 0x24658 | 0x34658 | `eventGateCheck` | event.c, event.h, main.c … | 1:1 | - |
 | 0x4b440 | 0x5b440 | `eventPopupKey` | popup.c, popup.h | 1:1+golden | popup_golden.c, popup_test.py |
 | 0x4b3ba | 0x5b3ba | `eventPopupTouch` | popup.h | 1:1 | - |
-| 0x471d8 | 0x571d8 | `freeCutSceneImage` | cutscene.c, cutscene.h | 1:1 | - |
+| 0x471d8 | 0x571d8 | `freeCutSceneImage` | cutscene.c, cutscene.h | 1:1+golden | csi_test.py |
 | 0x2778c | 0x3778c | `getDrawEventTime` | eventtime.c, eventtime.h | 1:1+golden | eventtime_golden.c, eventtime_test.py |
 | 0x2779c | 0x3779c | `getEventPlayTime` | eventtime.c, eventtime.h, shop.c | 1:1+golden | eventtime_golden.c, eventtime_test.py |
 | 0x277ac | 0x377ac | `getEventTotalPlayTime` | eventtime.c, eventtime.h | 1:1+golden | eventtime_golden.c, eventtime_test.py |
@@ -547,7 +547,7 @@ Leyenda de verificación:
 | 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 | 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 | 0x56a28 | 0x66a28 | `getMultiObjectCount` | skill.c, skill.h | 1:1+golden | attack_test.py |
-| 0x4a0b8 | 0x5a0b8 | `loadDialogHeadImg` | rayapp.c, selecthero.c, selecthero.h | 1:1 | - |
+| 0x4a0b8 | 0x5a0b8 | `loadDialogHeadImg` | rayapp.c, selecthero.c, selecthero.h | adaptado (re-trazado u308, c05 §32) | - |
 | 0x45d4c | 0x55d4c | `loadImageGameObject` | map.c, map.h | 1:1+golden | objanchor_test.py |
 | 0x5a1c0 | 0x6a1c0 | `moveMapSword` | combat.c, combat.h, main.c … | 1:1+golden | combo_test.py |
 | 0x56e34 | 0x66e34 | `updateRighthandRotationMovingPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
@@ -567,7 +567,7 @@ Leyenda de verificación:
 | 0x61964 | 0x71964 | `drawGameUIWidthBox` | grp.c, grp.h, mainmenu.h … | 1:1+golden | shop_bmdraw_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_okdraw_test.py, shop_seldraw_test.py |
 | 0x6084c | 0x7084c | `drawImageNumber` | kill.h | 1:1 | - |
 | 0x2797c | 0x3797c | `drawImagePopup` | popupdraw.c, popupdraw.h, question.c … | 1:1+golden | popupdraw_test.py |
-| 0x3d2bc | 0x4d2bc | `drawKeyInfo` | minimap.h | 1:1 | - |
+| 0x3d2bc | 0x4d2bc | `drawKeyInfo` | minimap.h | 1:1+golden | keyinfo_test.py |
 | 0x27910 | 0x37910 | `drawMutiBoxPopup` | popupdraw.c, popupdraw.h, question.c … | 1:1+golden | popupdraw_golden.c, popupdraw_test.py |
 | 0x28580 | 0x38580 | `drawOkPopupBox` | shop.c, shop.h (u102) | 1:1+golden | shop_bmdraw_test.py, shop_deldraw_test.py, shop_okdraw_test.py, shop_seldraw_test.py |
 | 0x27c34 | 0x37c34 | `drawProcessingPopup` | popupdraw.c, popupdraw.h | 1:1+golden | popupdraw_test.py |
@@ -590,7 +590,7 @@ Leyenda de verificación:
 | 0x277fc | 0x377fc | `setPopupPos` | popup.c, popup.h | 1:1+golden | popup_test.py, popupdraw_test.py |
 | 0x29e14 | 0x39e14 | `setPopupType` | boot.c, ingamemenu.c, ingamemenu.h … | 1:1+golden | ingamemenu_test.py, popup_golden.c, popup_test.py, question_test.py, questionpopup_test.py, shop_bmkey_test.py, shop_bmtouch_test.py, shop_delkey_test.py, shop_deltouch_test.py, shop_enckey_test.py, shop_enctouch_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_hforge_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_skey_test.py, shop_smkey_test.py, shop_smtouch_test.py, shop_stouch_test.py |
 | 0x29b7c | 0x39b7c | `setSelectedButtonType` | ingamemenu.c, ingamemenu.h, tests/ingamemenu_golden.c | 1:1+golden | ingamemenu_golden.c, ingamemenu_sbt_test.py |
-| 0x48ff8 | 0x58ff8 | `settingDisplayTxt` | zone.h | 1:1 | - |
+| 0x48ff8 | 0x58ff8 | `settingDisplayTxt` | war.h | 1:1+golden | settxt_test.py |
 | 0x2b294 | 0x3b294 | `totalPopupKey` | popupdraw.c, popupdraw.h | 1:1+golden | popupdraw_test.py |
 | 0x27a78 | 0x37a78 | `totalPopupTouch` | popupdraw.c, popupdraw.h, shop.c | 1:1+golden | popupdraw_test.py, ptouch_test.py |
 | 0x4eec4 | 0x5eec4 | `updateDrawWar` | war.c, war.h | 1:1+golden | war_golden.c, war_test.py |

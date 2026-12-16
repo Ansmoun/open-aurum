@@ -105,3 +105,39 @@ void war_update_draw(WarEnv *env)
             *env->shop_target = 0xffff;
     }
 }
+
+/* ---- u309: settingDisplayTxt @0x48ff8 ---------------------------------- */
+
+/* settingDisplayTxt(str, color) @0x48ff8..0x49078 (0x90 B, capstone):
+ * productor de la cola de anuncios que war_update_draw rota (u269).
+ * Pagina destino = primera con primer byte a 0 ([0], [0x32], [0x64],
+ * cmp/beq 0x49014-2a); si las 3 ocupadas, shift: line0<-line1, line1<-
+ * line2, line2<-str (strcpy 0x1ad28 @0x4904c/5c/6c) con shift[0]=shift[1],
+ * shift[1]=shift[2], timer[0]=timer[1], timer[1]=timer[2]
+ * (0x49050-6a) y timer[2]=0 (0x49074-6). Camino normal: strcpy en
+ * msg + page*0x32 (muls 0x32 @0x49032-8), shift[page] = color
+ * (lsls #2 @0x49040, str 0x49042), timer[page] = 0 (0x49046). */
+void war_setting_display_txt(WarEnv *env, const char *str, int color)
+{
+    int page;
+
+    if ((unsigned char)env->msg[0] == 0)
+        page = 0;
+    else if ((unsigned char)env->msg[WAR_MSG_LINE_LEN] == 0)
+        page = 1;
+    else if ((unsigned char)env->msg[2 * WAR_MSG_LINE_LEN] == 0)
+        page = 2;
+    else {
+        strcpy(env->msg, env->msg + WAR_MSG_LINE_LEN);
+        strcpy(env->msg + WAR_MSG_LINE_LEN,
+               env->msg + 2 * WAR_MSG_LINE_LEN);
+        env->shift[0] = env->shift[1];
+        env->shift[1] = env->shift[2];
+        env->line_timer[0] = env->line_timer[1];
+        env->line_timer[1] = env->line_timer[2];
+        page = 2;
+    }
+    strcpy(env->msg + page * WAR_MSG_LINE_LEN, str);
+    env->shift[page] = color;
+    env->line_timer[page] = 0;
+}

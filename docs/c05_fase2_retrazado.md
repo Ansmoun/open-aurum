@@ -920,3 +920,99 @@ vieja citaba goldens del pipeline viejo).
   hooks NULL -> shake no llamado, reset exacto del pool: 32 x
   [rec+8] == -1 con el RESTO de bytes intactos, 32 tab a 0, count 0,
   flag 0).
+
+## §30 Bloque 25 — loadGamePlayingImgs 0x606a0 portado + golden (u306)
+
+loadGamePlayingImgs @0x606a0..0x606b6 (0x18 B, capstone) es GEMEO de
+freeGamePlayingImgs 0x606b8 (u286): push {r3,lr} + los MISMOS 5 bl a
+los LOAD en el MISMO orden (0x603cc playing @0x606a2, 0x6048c
+combatEffect @0x606a6, 0x60504 emoticon @0x606aa, 0x6057c itemIcon
+@0x606ae, 0x605f4 skillIcon @0x606b2) + pop. Port:
+zone_load_game_playing_imgs(ZoneLoadImgsEnv*) en zone.c/h (mismo env y
+patron que zone_free_game_playing_imgs). Golden:
+tests/lgpi_golden.c + tests/lgpi_test.py — orden 1..5 (1 check VERDE).
+
+## §31 Bloque 25 — drawKeyInfo 0x3d2bc portado + golden (u307)
+
+drawKeyInfo(idx, x, y) @0x3d2bc..0x3d30c (0x50 B, capstone insn a insn):
+- Gate: bl 0x691b4 isThisTouchPhone; cmp/bne 0x3d2fe -> salida si != 0.
+- idx -= 0x23 (subs @0x3d2ce); cmp r4,#0x16; bhi 0x3d2dc salta el ldrsb
+  con r0 = retorno del gate (= 0); si no, ldrsb r0 = tabla s8 de 23
+  bytes @.rodata 0x77819 (verificada: [6,0,0,0,0,0,0,5,0,0,0,0,0,0,1,0,
+  2,0,0,0,3,0,4]).
+- Cola @0x3d2dc: r3 = W(0x3d308)=0x3bfd6 + pc 0x3d2e6 -> GOT 0x792bc
+  (R_ARM_RELATIVE addend 0x11c7b4 — struct .bss baseImg de la forja,
+  globals.md L323 / contract_hud §19.1); r3 = [r3+0x50] (atlas, runtime);
+  GRP_DrawSubImage @0x69618 con r0=x r1=y r2=r3=0xb, pila [sp]=atlas
+  [sp+4]=r0*11 [sp+8..0x10]=0 -> icono 11x11, sub-rect (off*11, 0).
+- CORRECCION de metadata: minimap.h:14 (u-sin-numero) decia
+  "drawKeyInfo(0x33,...) se omite (solo touch, deuda)" — falso; portado
+  en esta unidad. ASM-VERIFICACION fila 0x3d2bc tenia target minimap.h
+  "1:1 | -" (stale, sin port) — actualizado.
+- Port: minimap_draw_key_info(vp, idx, x, y, key_atlas, atlas_w, atlas_h)
+  en minimap.c/h; key_atlas = campo +0x50 del struct 0x11c7b4 (runtime,
+  lo suministra el llamador); iw/ih explicitos (el binario los lee de la
+  cabecera de imagen dentro de GL_DrawSubImage).
+- Golden: tests/keyinfo_golden.c + tests/keyinfo_test.py — 28 checks
+  VERDE (gate touch, 23 entradas de tabla por pixel, 2 fuera de rango ->
+  icono 0, rect destino exacto 11x11).
+
+## §32 Bloque 25 — freeCutSceneImage 0x471d8 portado + golden (u308);
+## re-trazado loadDialogHeadImg 0x4a0b8
+
+freeCutSceneImage @0x471d8..0x47202 (0x34 B, capstone insn a insn):
+- Bucle do-while (0x471e4..96): r6=0; r5 = r6 + *(GOT 0x79994) (addend
+  verificado = 0x110008 = dynsym `cutSceneImage`, 24 B = 6 slots word);
+  slot != 0 -> bl 0x6cc84 GL_DestroyTexture + slot = 0 (str 0x471f0);
+  r6 += 4 hasta 0x18 (6 iteraciones).
+- Cola (0x471f8..00): r3 = lit @0x47208 + pc 0x47200 -> GOT 0x79458
+  (addend 0x10670c, tick de campo s32 compartido con la familia u287);
+  *(0x10670c) = 0.
+- Port: zone_free_cutscene_imgs(slots, counter, ZoneFreeImgsEnv*) en
+  zone.c/h — reutiliza free_img_slots (patron u287). Golden
+  tests/csi_golden.c + tests/csi_test.py — 8 checks VERDE (mixto con
+  orden de destroy, vacio con tick a 0, 6 llenos en orden, hooks NULL).
+
+loadDialogHeadImg @0x4a0b8..0x4a0ec (0x48 B) — RE-TRAZADO (confirmacion
+de adaptacion, rayapp.c intocable):
+- ASM insn a insn: push; r4 = lit @0x4a0f0 + pc 0x4a0c0 -> GOT 0x798b8
+  (addend 0xb82ac = INGAMEMENU_STATUS_STR .data; el dword [0] reutilizado
+  como handle del retrato); bl 0x4a09c freeDialogHeadImg (1:1+golden,
+  dialog.c); si *(0xb82ac) != 0 -> return (ya cargado).
+- Si no: buffer = *(GOT 0x79228) = 0xc09ee GAME_VERSION (QUIRK: scratch
+  de ruta, patron contract_save §9); fmt @rodata 0x76ebe =
+  "res/dialogHead/dialogHead_%d.png"; idx = (s8)*(*(GOT 0x796ac) =
+  0x10e998 heroSel/dialogImgNumber); sprintf (PLT 0x1ad34) + createImage
+  @0x60280(out 0xb82ac, path).
+- El port (rayapp.c dlg_load_head) es ADAPTADO, no insn-a-insn: caching
+  por idx (vs. check de handle no-cero del asm), free incondicional, idx
+  por parametro (vs. leer dialogImgNumber del global), assets_root
+  prefix, image_load_png (vs. createImage). Semantica observable
+  equivalente para el flujo del juego. Fila 0x4a0b8 actualizada a
+  "adaptado (re-trazado u308)". Divergencias documentadas, sin cambio de
+  codigo (rayapp.c intocable por orden).
+
+## §33 Bloque 25 — settingDisplayTxt 0x48ff8 portado + golden (u309)
+
+settingDisplayTxt(str, color) @0x48ff8..0x49078 (0x90 B, capstone insn a
+insn) — productor de la cola de anuncios que updateDrawWar @0x4eec4
+(u269) rota:
+- Globals: displayList 0x110a3a (150 B, GOT 0x799c4; addend verificado),
+  displayColor 0x110adc (12 B, GOT 0x79384), displayCount 0x110ad0
+  (12 B, GOT 0x79388) — los mismos campos msg/timer/shift del WarEnv del
+  port (war.h u269). strcpy = PLT 0x1ad28 (resolucion u303).
+- Pagina destino: primera con primer byte a 0 (ldrb [0] @0x4900a,
+  [0x32] @0x4901c, [0x64] @0x49026); el asm SOLO mira el byte 0 de cada
+  pagina (no hay flag de ocupacion aparte).
+- Camino normal (0x49032-6): strcpy(msg + page*0x32, str); displayColor
+  [page] = color (lsls #2); displayCount[page] = 0.
+- Camino lleno (0x4904a-6): strcpy(line0, line1); strcpy(line1, line2);
+  shift[0]=shift[1], shift[1]=shift[2], timer[0]=timer[1],
+  timer[1]=timer[2]; strcpy(line2, str); shift[2]=color; timer[2]=0.
+  Los strcpy desplazan solo hasta el NUL (resto de la linea intacto).
+- Port: war_setting_display_txt(WarEnv*, const char*, int) en war.c/h.
+  Fila 0x48ff8 decia target zone.h "1:1 | -" (stale, sin port) ->
+  1:1+golden | settxt_test.py.
+- Golden: tests/settxt_golden.c + tests/settxt_test.py — 12 checks VERDE
+  (llenado 0/1/2, shift completo con contenido y shift/timers, timers de
+  paginas 0/1 intactos en camino normal, byte-0-solo -> pagina 2).

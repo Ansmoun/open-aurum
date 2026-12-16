@@ -11,7 +11,8 @@
  * drawDetailMiniMap(x, y, 0) @0x4d30c: marco drawGameUIBox a alpha 0xcc con
  * tamano clamp 0x2d (45 px), textura recortada con scroll clampeado hacia el
  * lider (progress = full*pos/mapPixel) y marcador rojo 4x4 del lider a
- * alpha 0x7d. drawKeyInfo(0x33,...) se omite (solo touch, deuda).
+ * alpha 0x7d. drawKeyInfo(0x33,...) @0x3d2bc: portado (u307,
+ * minimap_draw_key_info — gate touch + tabla 0x77819 + atlas 11x11).
  * drawMiniMap @0x51098 (overlay con tecla M): fondo oscuro alpha 0x7d, caja
  * UI 200x200 centrada, cajas de zona del grupo de MAP_DATA (drawDetailMiniMap2
  * @0x4d4f8: 0x1a x 0x1a en (x0 + (pos&3)*0x23 - 0x43, y0 + (pos>>2)*0x23 -
@@ -62,6 +63,20 @@ int minimap_draw_overlay(Canvas *vp, const MiniMapTex *mm, int cx, int cy,
                          int facing, int tick, int map_pixel_w,
                          int map_pixel_h, const char *map_name,
                          UiTextList *text);
+
+/* u307: drawKeyInfo(idx, x, y) @0x3d2bc..0x3d30c (0x50 B, Thumb,
+ * capstone insn a insn): gate isThisTouchPhone @0x691b4 (salida si != 0,
+ * bne 0x3d2fe); idx -= 0x23 y (unsigned)idx > 0x16 (bhi 0x3d2dc) deja el
+ * offset en 0; si no, offset = tabla s8 de 23 bytes @.rodata 0x77819
+ * (ldrsb 0x3d2da). Luego GRP_DrawSubImage @0x69618 con destino 11x11 en
+ * (x,y) y sub-rect (off*11, 0). key_atlas es el campo +0x50 del struct
+ * .bss 0x11c7b4 (GOT 0x792bc, R_ARM_RELATIVE addend 0x11c7b4 — baseImg
+ * de la forja, cf. globals.md y contract_hud §19.1) — estado runtime que
+ * el llamador suministra; atlas_w/h son las dimensiones que el binario
+ * lee de la cabecera de imagen dentro de GL_DrawSubImage. */
+void minimap_draw_key_info(Canvas *vp, int idx, int x, int y,
+                           const unsigned char *key_atlas,
+                           int atlas_w, int atlas_h);
 
 /* Marco vectorial (sustituto de drawGameUIBox/drawGameUIWidthBox: borde 1px
  * + fill a alpha dado; el original usa 9-slice de texturas UI — deuda M3). */

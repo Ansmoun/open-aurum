@@ -270,6 +270,14 @@ typedef struct ZoneLoadImgsEnv {
  * dynsym es engañoso: es un (re)cargador. */
 void zone_free_game_playing_imgs(ZoneLoadImgsEnv *env);
 
+/* u306: loadGamePlayingImgs @ELF 0x606a0..0x606b6 (0x18 B, Thumb,
+ * capstone): GEMEA de freeGamePlayingImgs 0x606b8 — push {r3,lr} + los
+ * MISMOS 5 bl a los LOAD en el MISMO orden (0x603cc playing @0x606a2,
+ * 0x6048c combatEffect @0x606a6, 0x60504 emoticon @0x606aa, 0x6057c
+ * itemIcon @0x606ae, 0x605f4 skillIcon @0x606b2) + pop {r3,pc}. Mismo
+ * env y semantica que zone_free_game_playing_imgs. */
+void zone_load_game_playing_imgs(ZoneLoadImgsEnv *env);
+
 /* ---- u287: familia free*Imgs (5 funciones) ---------------------------- */
 
 /* Env del destroy (GL_DestroyTexture 0x6cc84) + log de ids destruidos
@@ -304,6 +312,13 @@ void zone_free_skill_icon_imgs(unsigned int *slots, unsigned int *counter,
 /* freeTmpImgs @0x6066c: 5 slots (0x14/4). */
 void zone_free_tmp_imgs(unsigned int *slots, unsigned int *counter,
                         ZoneFreeImgsEnv *env);
+
+/* u308: freeCutSceneImage @0x471d8..0x47202 (0x34 B, capstone): scan de
+ * cutSceneImage 0x110008 (dynsym, 24 B = 6 slots word, GOT 0x79994);
+ * slot != 0 -> GL_DestroyTexture @0x6cc84 + slot = 0; luego
+ * *(GOT 0x79458) = 0 (tick 0x10670c, compartido con la familia u287). */
+void zone_free_cutscene_imgs(unsigned int *slots, unsigned int *counter,
+                             ZoneFreeImgsEnv *env);
 
 /* ---- u288: familia load*Imgs (5 funciones) ---------------------------- */
 

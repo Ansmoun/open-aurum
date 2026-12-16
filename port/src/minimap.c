@@ -3,7 +3,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boot.h"
 #include "gamedata.h"
+#include "grp.h"
 
 #define BOARD_STRIDE 0x33
 #define BOARD_OCC 0x472c
@@ -337,4 +339,38 @@ int minimap_draw_overlay(Canvas *vp, const MiniMapTex *mm, int cx, int cy,
         uitext_push(text, "Switch to Detail Map", cx + 0x2d, cy + 0x75, 4,
                     0xfeeec2);
     return 1;
+}
+
+/* ---- u307: drawKeyInfo @0x3d2bc ---------------------------------------- */
+
+/* Tabla de sub-iconos @.rodata 0x77819 (23 bytes, leida del binario):
+ * indice = idx-0x23 para idx 0x23..0x39; valor 0..6 = columna del icono
+ * en la tira del atlas (cada celda 11 px). */
+static const int8_t KEY_INFO_TABLE[23] = {
+    6, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0, 0, 3, 0, 4
+};
+
+/* drawKeyInfo @0x3d2bc..0x3d30c (0x50 B, capstone insn a insn):
+ * push/sub sp; r4=idx r5=x r6=y; bl 0x691b4 isThisTouchPhone + cmp/bne
+ * 0x3d2fe (salida si != 0); subs r4,#0x23; cmp r4,#0x16; bhi 0x3d2dc
+ * (salta el ldrsb con r0 = retorno del gate = 0); si no, ldrsb r0 =
+ * tabla 0x77819[r4]. Cola @0x3d2dc: r3 = W(0x3d308)=0x3bfd6 + pc 0x3d2e6
+ * -> GOT 0x792bc (R_ARM_RELATIVE addend 0x11c7b4 — struct .bss baseImg
+ * de la forja, globals.md L323 / contract_hud §19.1); r3 =
+ * [r3+0x50] (atlas, runtime); sp[0]=atlas, sp[4]=r0*11 (muls r3=0xb), sp[8..0x10]=0;
+ * r2=r3=0xb; r0=x r1=y; bl 0x69618 GRP_DrawSubImage. En el port iw/ih son
+ * explicitos (el binario los lee de la cabecera de imagen en GL_DrawSubImage). */
+void minimap_draw_key_info(Canvas *vp, int idx, int x, int y,
+                           const unsigned char *key_atlas,
+                           int atlas_w, int atlas_h)
+{
+    int off = 0;
+
+    if (boot_is_this_touch_phone() != 0)
+        return;
+    idx -= 0x23;
+    if ((unsigned)idx <= 0x16)
+        off = KEY_INFO_TABLE[idx];
+    grp_draw_subimage(vp, key_atlas, atlas_w, atlas_h, x, y, 0xb, 0xb,
+                      off * 0xb, 0, 0);
 }

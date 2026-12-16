@@ -4051,3 +4051,58 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   Fila 0x4b4b4 -> 1:1+golden | clrui_test.py; fila nueva 0x66b80.
   make all 0 warnings; suite7 (u304) 157/157 VERDE; suite8 (u305)
   lanzada. Tiempo real: ~15 min.
+
+- u306 (min ~125-127 de jornada): loadGamePlayingImgs @0x606a0..0x606b6
+  (0x18 B) trazado capstone: GEMEO de freeGamePlayingImgs 0x606b8
+  (u286) — mismos 5 bl a los LOAD en el mismo orden. Port
+  zone_load_game_playing_imgs(ZoneLoadImgsEnv*) en zone.c/h (env
+  reutilizado). Golden tests/lgpi_golden.c + lgpi_test.py: orden 1..5
+  (1 check VERDE). Fila 0x606a0 -> 1:1+golden | lgpi_test.py.
+  Tiempo real: ~8 min.
+
+- u307 (min ~121-132 de jornada): drawKeyInfo @0x3d2bc..0x3d30c (0x50 B)
+  trazado capstone insn a insn: gate isThisTouchPhone @0x691b4 (bne
+  0x3d2fe), idx-=0x23, (unsigned)>0x16 bhi deja off=0, ldrsb tabla s8
+  @.rodata 0x77819 [6,0,...,5,...,1,0,2,0,0,0,3,0,4] (verificada contra
+  binario), cola: slot GOT **0x792bc** (W 0x3d308=0x3bfd6 + pc 0x3d2e6;
+  CORRECCION del corte anterior: NO era 0x78cb8 — dir en zona entre-LOADs
+  sin mapping; ADD rd,pc = insn+4) -> R_ARM_RELATIVE addend **0x11c7b4**
+  (struct .bss baseImg forja, globals.md L323); [r3+0x50] = atlas runtime;
+  GRP_DrawSubImage @0x69618 (x,y,11,11) sub-rect (off*11,0). Port
+  minimap_draw_key_info(vp, idx, x, y, key_atlas, atlas_w, atlas_h) en
+  minimap.c/h (atlas lo suministra el llamador; iw/ih explicitos).
+  Golden tests/keyinfo_golden.c + keyinfo_test.py: 28 checks VERDE
+  (gate, 23 entradas por pixel, 2 fuera de rango, rect exacto).
+  CORRECCION metadata: minimap.h:14 decia "drawKeyInfo se omite (deuda)"
+  — falso; fila 0x3d2bc "1:1 | -" stale -> 1:1+golden | keyinfo_test.py.
+  make all 0 warnings (minimap.c recompilado). Suite9 (u306+u307) lanzada.
+  Tiempo real: ~11 min.
+
+- u308 (min ~132-141 de jornada): freeCutSceneImage @0x471d8..0x47202
+  (0x34 B) trazado capstone: bucle do-while 6 slots word de cutSceneImage
+  0x110008 (GOT 0x79994, addend verificado; dynsym `cutSceneImage` 24 B);
+  slot!=0 -> GL_DestroyTexture 0x6cc84 + slot=0; cola *(GOT 0x79458)=0
+  (tick 0x10670c compartido u287). Port zone_free_cutscene_imgs en
+  zone.c/h (free_img_slots, patron u287). Golden tests/csi_golden.c +
+  csi_test.py: 8 checks VERDE. Fila 0x471d8 -> 1:1+golden | csi_test.py.
+  En paralelo, re-trazado loadDialogHeadImg @0x4a0b8 (0x48 B): slots
+  0x798b8->0xb82ac (INGAMEMENU_STATUS_STR[0] como handle), fmt
+  "res/dialogHead/dialogHead_%d.png" @0x76ebe, scratch GAME_VERSION
+  0xc09ee, idx (s8)*0x10e998, createImage 0x60280; port rayapp.c
+  dlg_load_head = ADAPTADO (caching por idx, assets_root, png) —
+  divergencias documentadas en c05 §32, fila 0x4a0b8 -> "adaptado".
+  make all 0 warnings. Tiempo real: ~9 min.
+
+- u309 (min ~127-135 de jornada): settingDisplayTxt @0x48ff8..0x49078
+  (0x90 B) trazado capstone: productor de la cola de anuncios (displayList
+  0x110a3a GOT 0x799c4, displayColor 0x110adc GOT 0x79384, displayCount
+  0x110ad0 GOT 0x79388 — mismos campos del WarEnv u269); pagina = primera
+  con byte 0 a 0 ([0]/[0x32]/[0x64]); lleno -> shift line0<-line1<-line2
+  + timers/shift desplazados + timer[2]=0; strcpy PLT 0x1ad28. Port
+  war_setting_display_txt(WarEnv*, str, color) en war.c/h. Golden
+  tests/settxt_golden.c + settxt_test.py: 12 checks VERDE (2 expectativas
+  del golden corregidas: timers intactos en camino normal; test
+  byte-0-solo con pags 0 y 1 ocupadas). Fila 0x48ff8 -> 1:1+golden |
+  settxt_test.py (era zone.h "1:1 | -" stale). make all 0 warnings
+  (war.c recompilado). Suite9: SUITE-DONE sin FALLOs (valida u306/u307).
+  Tiempo real: ~8 min.

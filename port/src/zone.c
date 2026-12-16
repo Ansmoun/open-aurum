@@ -463,6 +463,32 @@ void zone_free_game_playing_imgs(ZoneLoadImgsEnv *env)
         env->load_skill_icon_imgs();        /* bl 0x605f4 @0x606b2 */
 }
 
+/* u306: loadGamePlayingImgs @ELF 0x606a0..0x606b6 — gemelo de
+ * zone_free_game_playing_imgs (ver zone.h). */
+void zone_load_game_playing_imgs(ZoneLoadImgsEnv *env)
+{
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 1;
+    if (env->load_playing_imgs)
+        env->load_playing_imgs();           /* bl 0x603cc @0x606a2 */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 2;
+    if (env->load_combat_effect_imgs)
+        env->load_combat_effect_imgs();     /* bl 0x6048c @0x606a6 */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 3;
+    if (env->load_emoticon_imgs)
+        env->load_emoticon_imgs();          /* bl 0x60504 @0x606aa */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 4;
+    if (env->load_item_icon_imgs)
+        env->load_item_icon_imgs();         /* bl 0x6057c @0x606ae */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 5;
+    if (env->load_skill_icon_imgs)
+        env->load_skill_icon_imgs();        /* bl 0x605f4 @0x606b2 */
+}
+
 /* ---- u287: familia free*Imgs (asm verificado capstone u286-u287) ------ */
 
 static void free_img_slots(unsigned int *slots, int n,
@@ -513,6 +539,18 @@ void zone_free_tmp_imgs(unsigned int *slots, unsigned int *counter,
                         ZoneFreeImgsEnv *env)
 {
     free_img_slots(slots, 0x14 / 4, counter, env);    /* 5 @0x60678-8a */
+}
+
+/* u308: freeCutSceneImage @0x471d8 (capstone): bucle do-while r6=0..0x18
+ * paso 4 (0x471e4..96) sobre cutSceneImage 0x110008 (GOT 0x79994,
+ * addend verificado); beq salta el destroy si slot==0 (0x471e8);
+ * GL_DestroyTexture @0x6cc84 (bl 0x471ec) + slot=0 (str 0x471f0);
+ * al salir, *(GOT 0x79458) = 0 (lit @0x47208 + pc 0x47200, tick
+ * 0x10670c compartido con la familia u287). */
+void zone_free_cutscene_imgs(unsigned int *slots, unsigned int *counter,
+                             ZoneFreeImgsEnv *env)
+{
+    free_img_slots(slots, 0x18 / 4, counter, env);    /* 6 @0x471e4-96 */
 }
 
 /* ---- u288: familia load*Imgs (asm verificado capstone u288) ----------- */

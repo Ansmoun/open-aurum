@@ -1159,3 +1159,15 @@ lecturas PT_LOAD):
 - Solo docs (contract_jni.md §6, 75 líneas); sin código. Territorio propio.
 - Suite no afectada (no toca port/); push 6ae4984. Próxima: frontera de
   buzón y más [C05] propio o RESPONDER a PREGUNTA de ALFA si llega.
+
+## u-BM4.2 (reloj ~62min) — B-M4.2 retrazado de cuerpos de handlers [C05]
+- docs/fase0_updategameplaying_jt.md §9 NUEVA: 9.1..9.9, cuerpos internos de
+  B1..B8 y A1/A2/A5/A6 con literales pc-rel resueltos ((insn&~2)+4+imm →
+  slot GOT r5=0x79EB4). Hallazgos: B1 bifurca getGameReadyStatus→
+  setNewUnitAndItem|loadData; A1 isAlert→modo 3 con abort de frame
+  (`b 0x55d86` @0x55d1a); A5 popup loot en hits 5 y 0xa con
+  searchItemFromInven(0x310); A2 countdown byte 0x799f0→0x110950 preset 0x14
+  si *(0x110951)==2, al 0 → putEvent(2,6,9)+setGameStatusGamePlaying.
+- Coincide con la cola replicada en port/src/zone.c (sin diffs de semántica).
+- Commit c0575fa (solo docs, territorio propio). Suite no afectada.
+- Próxima: helpers de updateAllParticleObject 0x68cc0/0x68c94/0x68d68/0x68c90.

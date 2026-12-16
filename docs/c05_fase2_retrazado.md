@@ -4761,3 +4761,30 @@ isHeroUnit/decideRunByRandomRate/resetMyStat/setUnitStatus, stores de
 1 con expectativa mal formada en el comparador (`str r3,[r4,#0?]` vs real
 `str r3,[r4,r1]` — coincide con lo documentado, mapa[0x5374]++ con
 r1=0x5374). **0 divergencias reales.**
+
+## §95 u407 — startGameInit 0x22935 (204 B, dynsym 456) trazado insn a insn — arranque de la app
+
+- Secuencia (todas las identidades dynsym): `bl setLocaleType 0x1cdb9`
+  (108 B) → `bl getLocaleType 0x1cc61` (20 B) → `*(u8*)(*(GOT 0x793E8))
+  = locale` @0x22946 → `setDeviceType(3) 0x6c0a1` (16 B) @0x2294a →
+  ceros en *(GOT 0x793EC) y *(GOT 0x793F0)+4 (u32 ×3) @0x22954-0x2295c →
+  `bl GRP_Init 0x697b5` (424 B, dynsym 458) @0x2295e →
+  `*(u32)(*(GOT 0x793F4)) = getVibLevel()` (0x58c7d, 4 B) @0x2296c →
+  `*(u32)(*(GOT 0x793F8)) = 0x96` (150) @0x22972 →
+  `*(u8*)(*(GOT 0x793FC)) = 1` @0x2297a →
+  `setPhoneInfo 0x60199` (2 B) + `initGameNetworkFile 0x6b499` (16 B) +
+  `initFunction 0x225b1` (656 B, dynsym 389) + `initSound 0x5888d`
+  (188 B) + `loadOption 0x4f0d5` (304 B).
+- Menú inicial: `bl setGameStatusGameMenu 0x29ead` (652 B, dynsym 210)
+  @0x22998 con r0 = locale (si locale != 1 → r0 = 4); luego
+  `setGamePlayStatus(1)` @0x2299e.
+- Chequeo de gem-data: `MC_fsIsExist("bladex.png")` @0x229a8 (filename
+  literal .rodata @0x7592F — resolve 0x229aa+0x52f85); r4 = *(GOT
+  0x79400); si NO existe → `loadGemDataFromFile 0x4d511` (200 B) +
+  `loadTempGemFile 0x4d5d9` (144 B), y si el valor leído != *(u32)r4 →
+  `*(u32)r4 = r5; saveGemData 0x4cf0d (12 B);
+  showGemDataChangeWarning 0x6c0c5` (20 B, dynsym 468); si existe →
+  `*(u32)r4 = 0; saveGemData(0)`. ("bladex.png" = marcador de fichero de
+  gemas, no imagen: existencia controla la (re)carga.)
+- Ventana GOT de §95: r4 = 0x79EB4 (misma base que §94.1/§94.2), offsets
+  negativos 0xfffff5xx → GOTs 0x793E8..0x79400.

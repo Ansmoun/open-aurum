@@ -4953,3 +4953,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   (arranque de partida). c05 §94.8.
 - u406/A-V26 (contador real 161): auto-auditoría §93-§94 15/15
   CONFORME (0 divergencias reales). c05 §94.9.
+- u407 (contador real 161): startGameInit 0x22935 trazado — locale,
+  GRP_Init, initFunction/initSound/loadOption, setGameStatusGameMenu,
+  setGamePlayStatus(1), chequeo "bladex.png" + gem data. c05 §95.

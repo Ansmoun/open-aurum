@@ -5144,3 +5144,93 @@ checkGatePos 1, setGameStatusGamePlaying 70. **Ningún censo de §92-§94
 diverge: el bug del decodificador quedó confinado al censo de u412
 (hoy).** Total jornada: 11 unidades (u408-u419) + 5 auditorías
 (A-V27..A-V30 + §97.2), todo en docs/c05_fase2_retrazado.md §96-§98.7.
+
+## §99 u420 — PENDIENTE fino de §98.6 cerrado: r0 (id de pantalla) de los 28 sites nuevos de bl setGameStatusGameMenu 0x29EAD
+
+Método: decodificador BL (sign-ext 1<<25, el corregido de §98.6) validado
+site a site — los 28 targets = **0x29EAC** (dirección de salto Thumb;
+0x29EAD es la dirección dynsym con bit0 de convenio). Última escritura de
+r0 previa a cada bl, leída insn a insn con capstone
+(`tools/c05_u420_r0_sites.py`); auditoría independiente byte-cruda de los
+27 movs (`tools/c05_u420_tablas_auditoria.py`): **27/27 CONFORME**.
+
+| bl site | función | r0 | insn (dirección citada) |
+|---|---|---|---|
+| 0x2A18A | rankingInfoTouch+0x52 | 7 | movs r0,#7 @0x2A188 |
+| 0x2A210 | mainMenuHelpKey+0x64 | 7 | movs r0,#7 @0x2A20E |
+| 0x2A2F4 | mainMenuHelpTouch+0xBC | 7 | movs r0,#7 @0x2A2F2 |
+| 0x2A3B4 | mainMenuKey+0x90 | TABLA (ver §99.1) | ldrb r0,[r3,r2] @0x2A3AA (idx≤4); camino alterno movs r0,#6 @0x2A3B2, alcanzado por b @0x2A34E y @0x2A35A |
+| 0x2A432 | mainMenuTouch+0x62 | TABLA (ver §99.1) | ldrsb r0,[r3,r6] @0x2A430 |
+| 0x2A462 | mainMenuTouch+0x92 | 6 | movs r0,#6 @0x2A460 (rect hit de closePointToRect) |
+| 0x2A4C4 | gameTitleKey+0x18 | 7 | movs r0,#7 @0x2A4C2 (tras play(0x1c,0) @0x2A4BE si gate *(u8*)GOT != 0) |
+| 0x2A4E2 | gameTitleTouch+0x12 | 7 | movs r0,#7 @0x2A4E0 (tras bl readyTouchPress 0x22D61 @0x2A4D2; bne @0x2A4D8 salta el bl → bl solo si ret==0) |
+| 0x2A7BE | drawPublishLogo+0x2D6 | 4 | movs r0,#4 @0x2A7BC (tras bl freeTmpImgs 0x6066D @0x2A7B8) |
+| 0x2A84A | drawViolence+0x5A | 4 | movs r0,#4 @0x2A848 (cmp r0,r5; beq skip) |
+| 0x2B450 | loadGameTouch+0xB4 | 7 | movs r0,#7 @0x2B44E (rect hit) |
+| 0x2B4EE | newGameTouch+0x5E | 23 | movs r0,#0x17 @0x2B4EC (camino (s16)slot==0 → alta) |
+| 0x2B542 | newGameTouch+0xB2 | 7 | movs r0,#7 @0x2B540 (rect hit) |
+| 0x2B62E | loadGameKey+0xAE | 7 | movs r0,#7 @0x2B62C; el vecino movs r0,#0x1B @0x2B628 va con b 0x2B63C que SALTA el bl (patrón play(27), §98.2) |
+| 0x2B6F0 | newGameKey+0x88 | 23 | movs r0,#0x17 @0x2B6EE (mismo patrón (s16)slot==0) |
+| 0x2B71C | newGameKey+0xB4 | 7 | movs r0,#7 @0x2B71A; el vecino movs r0,#0x1B; movs r1,#0; b 0x2B72A @0x2B714-18 salta el bl (play(27,0)) |
+| 0x2D3FA | changeInGameMenu+0x84A | **24** | movs r0,#0x18 @0x2D3F8 (tras bl setGamePlayStatus 0x22851 con r0=1 @0x2D3F4) |
+| 0x2D78A | optionDataKey+0x12A | 7 | movs r0,#7 @0x2D788 (rama *(u32*)GOT==1) |
+| 0x33D78 | inGameMenuQuestBookTouch+0x124 | 4 | movs r0,#4 @0x33D76 (rect 0x28 hit) |
+| 0x3A90C | selectHeroTouch+0x15C | 8 | movs r0,#8 @0x3A90A |
+| 0x3AA3E | selectWeaponKey+0x106 | 8 | movs r0,#8 @0x3AA3C |
+| 0x40DB0 | openPaint+0xE4 | 23 | movs r0,#0x17 @0x40DAE (gate *(s8)GOT==0) |
+| 0x40FAA | openPaint+0x2DE | **12 (o ret−0xC)** | movs r0,#0xC @0x40FA8 si (u8)(getPopupNextStepType 0x277E9() − 0xC) ≤ 1; si no, r0 = (u8)(ret − 0xC) |
+| 0x49BCE | loadList+0x102 | **24** | movs r0,#0x18 @0x49BCC (tras setGamePlayStatus(1) @0x49BC8) |
+| 0x4D634 | loadTempGemFile+0x5C | **24** | movs r0,#0x18 @0x4D632 (tras setGamePlayStatus(1) @0x4D62E) |
+| 0x4D6CA | shareLoadData+0x62 | **24** | movs r0,#0x18 @0x4D6C8 (tras setGamePlayStatus(1) @0x4D6C4) |
+| 0x4DB9A | loadData+0x1EA | **24** | movs r0,#0x18 @0x4DB98 (tras setGamePlayStatus(1) @0x4DB94) |
+| 0x4DBC6 | loadData+0x216 | **24** | movs r0,#0x18 @0x4DBC4 (tras setGamePlayStatus(1) @0x4DBC0) |
+
+### §99.1 — las dos lecturas de tabla son UNA misma zona de datos del menú principal
+
+- mainMenuKey @0x2A3B4: `ldr r3,[pc,#0x24] @0x2A3A4` (literal
+  **0x4D3B2 @0x2A3CC**) + `add r3,pc @0x2A3A6` (pc=0x2A3AA) +
+  `adds r3,#0x2C` → base **0x77788**; `ldrb r0,[r3,r2] @0x2A3AA` con
+  idx≤4 (cmp r2,#4; bhi @0x2A3A0-02). Tabla 0x77788[0..4] =
+  **{8, 9, 10, 11, 12}** (bytes leídos del .so).
+- mainMenuTouch @0x2A432: `ldr r3,[pc,#0x7c] @0x2A426` (literal
+  **0x4D32C @0x2A4A4**) + `add r3,pc @0x2A42C` (pc=0x2A430) +
+  `adds r3,#0x31` → base **0x7778D** = 0x77788+5 (SOLAPA con la tabla de
+  key: mismo bloque de datos); `ldrsb r0,[r3,r6] @0x2A430` con
+  r6=(u8)idx. Tabla 0x7778D[0..7] = **{8, 9, 10, 11, 12, 0x30, 0x31,
+  0x32}**. Los 5 primeros bytes coinciden byte a byte con la de key —
+  un único mapa botón→pantalla del menú principal, leído con strides
+  distintos.
+- Los ids 0x30..0x32 (48..50) de los botones touch 5..7 quedan FUERA del
+  rango del despacho §96 (id−1 ≤ 22): ver §99.2.
+
+### §99.2 — HALLAZGO: 6 sites pasan id 24 y 3 ids de tabla pasan 24+ — rango del despacho §96 cerrado por arriba
+
+El despacho §96 valida `subs r0,#1; cmp r0,#0x16; bls` → ids válidos
+[1..23]. **Id 24 (0x18) = 23 tras restar → bls NO toma → pop @0x2A0E2.**
+Los 6 sites que pasan 24 (changeInGameMenu+0x84A, loadList+0x102,
+loadTempGemFile+0x5C, shareLoadData+0x62, loadData+0x1EA/0x216) y los
+botones touch 5..7 del menú (ids 48..50) NO ejecutan NINGÚN caso del
+switch: la llamada queda como **no-op parcial** — el prólogo §96 SÍ corre
+(globals *(u32*)0x10EDEC = id, *(u32*)0x10EDE8 = 0xFFFFFFFF,
+*(u8*)0x10EDF0 = 0xFF) y solo el despacho se salta. En los 6 sites de
+carga, el trabajo real lo hace el `bl setGamePlayStatus 0x22851` con
+r0=1 inmediatamente antes (patrón: setGamePlayStatus(1) +
+setGameStatusGameMenu(24) residual). Ids VÁLIDOS usados por los sites
+nuevos: {4, 6, 7, 8, 12, 23} + tabla {8..12}.
+
+### §99.3 — lectura del mapa (cruce con §96, sin inferencias no citadas)
+
+- 4 → logo2.png + setLogoStatus (§96 locale 4): drawPublishLogo y
+  drawViolence vuelven al logo por esa puerta.
+- 6 → popup (setPopupType(0), §96 locale 6): mainMenu (Key camino alterno
+  @0x2A34E/@0x2A35A + Touch rect hit @0x2A460).
+- 7 → red/connectNetwork (§96 locale 7): rankingInfoTouch, help
+  (Key/Touch), gameTitle (Key/Touch), loadGameTouch/Key, optionDataKey
+  (rama *GOT==1), newGameTouch/Key (rect hit), downloadSaveDataKey-like.
+- 8 → estados simples (§96 locales 8..11: bytes 0x10EDF1/0x10EDE0/0x10EA5D):
+  selectHeroTouch, selectWeaponKey, botón 0 de ambas tablas del menú.
+- 12 → caja ranking (§96 locale 12): openPaint+0x2DE
+  (getPopupNextStepType − 0xC ∈ {0,1}).
+- 23 → alta de unidad (§96 locale 23: loadDialogHeadImg + addNewUnit(0,0)):
+  newGameTouch/Key con slot (s16)==0, openPaint+0xE4.
+- 9..11 (tabla, botones 1..3 del menú) → rama §96 locales 8..11.

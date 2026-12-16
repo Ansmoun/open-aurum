@@ -5005,3 +5005,11 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   searchUnitByPos 3, checkAndDo 1, levelUp 1, runEventOneLine 1,
   setUnitObjPosition 7, checkGatePos 1, setGameStatusGamePlaying 70.
   Ningún censo §92-§94 diverge. c05 §98.7.
+- u420 (contador real 3): PENDIENTE fino de §98.6 cerrado — r0 (id de
+  pantalla) de los 28 sites nuevos de bl setGameStatusGameMenu 0x29EAD.
+  27 movs byte-crudos 27/27 CONFORME; 2 tablas resueltas (mainMenuKey
+  0x77788[0..4]={8..12}; mainMenuTouch 0x7778D={8..12,0x30..0x32}, MISMA
+  zona de datos, solapa). HALLAZGO: 6 sites pasan id 24 (fuera de rango
+  [1..23] del despacho §96) tras bl setGamePlayStatus(1) — no-op parcial;
+  ids de tabla 48..50 idem. Scripts: tools/c05_u420_r0_sites.py +
+  tools/c05_u420_tablas_auditoria.py. c05 §99.

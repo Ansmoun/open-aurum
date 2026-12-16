@@ -5742,5 +5742,17 @@ el mezclador sfx local, no JNI. Oráculo tools/jni_u449_audit.py:
 HIPÓTESIS removeData de §26 REFUTADA: 0x6C240 es wrapper trivial de
 getFileSize (push {r3,lr}; bl 0x1C304 @0x6C242; pop) — los 4 sitios
 tras loadData validan tamaño del registro cargado. removeData queda
-sin wrapper en el censo. Oráculo tools/jni_u450_audit.py: 6 checks,
-TODO CONFORME. Contador: 7595 s.
+sin wrapper en el censo. Oráculo tools/jni_u450_audit.py: 5 checks (errata 6→5
+corregida en u451), TODO CONFORME. Contador: 7595 s.
+
+## u451 — cierre de jornada
+
+Corrección de errata del oráculo u450 (5 checks, no 6). Estado final
+de la sesión: contract_jni §22-§28 completados (u444-u450), oráculos
+u444 (146), u445 (131), u446 (45), u447 (14), u448 (21), u449 (35),
+u450 (5) todos TODO CONFORME; matriz A6 regenerada sin cambios (624
+portadas / 574 golden / 0 citas a revisar / 167 omitidas). Buzones
+COORD y BRAVO vacíos toda la jornada (A5 cruce BRAVO no viable).
+Pendiente para próxima jornada: removeData sin wrapper identificado,
+resolución de las 32 strings JNI de §27 (relocations), MODO CIERRE.
+Contador: 7612 s.

@@ -1371,4 +1371,4 @@ tamaño del registro recién cargado; 0x6BE36/0x6BFE0 son internos de
 la capa adaptadora. removeData "(Ljava/lang/String;)Z" (dex) queda
 sin wrapper identificado en el censo bl de la familia.
 
-Oráculo tools/jni_u450_audit.py: 6 checks, TODO CONFORME.
+Oráculo tools/jni_u450_audit.py: 5 checks, TODO CONFORME.

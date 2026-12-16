@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""u450 / contract_jni §28: corrección del wrapper 0x6C240.
+"""u450 / contract_jni §28: corrección del wrapper 0x6C240 (5 checks).
 
 Verifica sobre extracted/lib/armeabi/libGameNDKLIB.so:
 

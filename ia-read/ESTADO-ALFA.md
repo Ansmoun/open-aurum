@@ -3844,3 +3844,13 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   independiente; +30 checks). FRICCIÓN: depuración larga del golden
   (stale binary + 2 bugs propios: getter omitido, gem_ref borrado por
   error de edición — detectado y corregido con binario base).
+
+- u299: optionDataKey @0x2d660 TRAZADA insn a insn (contract_save.md
+  §9; sin port — optionsmenu.c del port ya cubre la semantica con
+  sustituciones documentadas). Confirmado 1:1: todos los toggles son
+  cell ^= 1 (eors/strb) sobre los MISMOS globals que saveOption u298
+  persiste; back (keyCode 0x30) siempre saveOption @0x49914 +
+  play(0x1c) @0x58a20; dos jumptables uqi @0x6e990 (tablas 6 y 5
+  bytes en 0x2d6ea/0x2d702); gate *bKey 0x1066f8 + keyCode
+  *(0x1066f4). Globales nuevas: 0x10ea41 estado, 0xbe2d6 (s8),
+  0x110efe/0x11bba8 (sfx condicional fila 2). Tiempo real: ~25 min.

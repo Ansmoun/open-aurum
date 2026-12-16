@@ -1252,3 +1252,18 @@ lecturas PT_LOAD):
   validación INDEX del generador lo detectó).
 - ASM-VERIFICACION.md regenerado (tools/gen_matriz_asm.py): 630 portadas,
   581 con golden, 0 citas a revisar; EFECTOS 13/12.
+
+## u-BM5.16 (reloj ~115min) — A-V18 URGENTE: relwt 0x66f60 producto cruzado
+- ALFA (A-V18, §36.106, fd58506): el sharing de
+  effectimg_release_weapon_tipo es PRODUCTO CRUZADO, no mismo-índice.
+  Re-verificado contra dump propio (dis2 0x66f60..0x67038): doble bucle
+  anidado — a exterior (avance @0x66fd8, re-init b @0x66fe0), b interior
+  @0x66fb2-fd6; blt @0x66fb6 (ids[tipo*8+b] < 0) ABORTA el scan b →
+  siguiente a; cmp @0x66fc2 ids[activo*8+a] vs ids[tipo*8+b] →
+  marks[a]=-1 @0x66fc6-d0. 64 cmp por record.
+- Corregido: port (effectimg.c), comment (effectimg.h), espejo
+  (release_weapon_tipo) y doc §38.2 (rev.2). Golden nuevo caso
+  relwt_cross NO alineado (ids 3={10..17}, rec tipo 4 ids={17,99,...} →
+  destruye 17, conserva 10..16) — el relwt_sharing alineado no
+  distinguía (fallos del golden original, como señaló ALFA).
+- Golden 22/22, suite 175/175, make all + rayapp 0 warnings.

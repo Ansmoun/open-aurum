@@ -6796,9 +6796,14 @@ Trazado insn-a-insn verificado esta unidad (tools/fase0_dis2.py
 - Scan de activos (list 0x79d90, count 0x79d94): rec[0] == tipo →
   **RETURN @0x6701c SIN destruir Y SIN \*0x79458 = 0** (§4 ya lo tenía;
   confirmado: el fm=0 @0x67014-1a queda saltado).
-- Sharing ÍNDICE A ÍNDICE (corrige matiz de §4): para j igual en ambas
-  filas — v = ids[tipo*8+j]; si v < 0 → skip; si ids[rtipo*8+j] == v →
-  marcas[j] = -1 (@0x66fc6-d0). NO hay producto cruzado j×k.
+- **Sharing PRODUCTO CRUZADO (CORRECCIÓN A-V18, rev.2 — el "índice a
+  índice" anterior era FALSO)**: doble bucle anidado. Exterior a
+  (r3 = a*4, avanza @0x66fd8; re-inicia b @0x66fe0 con `movs r2,#0`);
+  interior b (r2 = b*4, @0x66fb2-fd6): `r1 = ids[tipo*8+b]`; si
+  `r1 < 0` → **`blt @0x66fb6 ABORTA el scan b y pasa al siguiente a**`;
+  si `ids[activo*8+a] == r1` → `marcas[a] = -1` (@0x66fc6-d0). 64 cmp
+  por record. Evidencia ALFA §36.106 (commit fd58506) re-verificada
+  contra dump propio (dis2 0x66f60..0x67038).
 - Destruye las no marcadas (GL_DestroyTexture 0x6cc84, handles[v] = 0)
   y \*(GOT 0x79458) = 0.
 
@@ -6814,5 +6819,8 @@ Trazado insn-a-insn verificado esta unidad (tools/fase0_dis2.py
   `effectimg_free_for_weapon` (0x67038 1:1). Wiring rayapp.c = COORD.
 - Golden extendido: driver +gwidx/loadw/relwt/freew; espejo + modelos;
   5 casos nuevos (loadw crea-solo-faltantes y corta, loadw_neg, relwt
-  activo-mismo-tipo sin fm=0, relwt sharing índice-a-índice, freew) →
-  **21/21 OK**. Suite completa 175/175, make all + rayapp 0 warnings.
+  activo-mismo-tipo sin fm=0, relwt sharing, freew) → 21/21 OK.
+  **A-V18 (rev.2)**: relwt corregido a producto cruzado + caso nuevo
+  `relwt_cross` NO alineado (ids 3={10..17}, rec tipo 4 ids={17,99,...}:
+  destruye 17, conserva 10..16 — el mismo-índice no distinguía) →
+  **22/22 OK**. Suite completa 175/175, make all + rayapp 0 warnings.

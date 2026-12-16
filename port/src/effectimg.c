@@ -359,13 +359,13 @@ void effectimg_load_for_weapon(EffectImgPool *m)
 void effectimg_release_weapon_tipo(EffectImgPool *m, int32_t tipo)
 {
     int32_t marks[EFFECTIMG_IDS_PER_TIPO];
-    int32_t count, i, j;
+    int32_t count, i, a, b;
 
     memset(marks, 0, sizeof marks);                 /* 0x66f66-f6e */
     if (m->ids_per_tipo == 0)
         return;
-    for (j = 0; j < EFFECTIMG_IDS_PER_TIPO; j++)    /* 0x66f7e-f8e */
-        marks[j] = m->ids_per_tipo[tipo * EFFECTIMG_IDS_PER_TIPO + j];
+    for (i = 0; i < EFFECTIMG_IDS_PER_TIPO; i++)    /* 0x66f7e-f8e */
+        marks[i] = m->ids_per_tipo[tipo * EFFECTIMG_IDS_PER_TIPO + i];
     count = m->count;                               /* 0x66f90-f9a */
     for (i = 0; i < count; i++) {                   /* 0x66fe8-fec */
         const uint8_t *rec = (const uint8_t *)m->list[i];
@@ -376,17 +376,26 @@ void effectimg_release_weapon_tipo(EffectImgPool *m, int32_t tipo)
         rtipo = (int32_t)ld32(rec);
         if (rtipo == tipo)
             return;      /* 0x66fa8: activo del tipo; SIN destroy NI fm=0 */
-        for (j = 0; j < EFFECTIMG_IDS_PER_TIPO; j++) {  /* 0x66fb2-fd6 */
-            int32_t v = m->ids_per_tipo[tipo * EFFECTIMG_IDS_PER_TIPO + j];
+        /* CORRECCION A-V18: PRODUCTO CRUZADO — doble bucle anidado
+         * (a exterior @0x66fd8/fe0 re-inicia b @0x66fe0; b interior
+         * @0x66fb2-fd6): marks[a] = -1 si ids_activo[a] ==
+         * ids[tipo*8+b] para CUALQUIER b del prefijo no-negativo
+         * (blt @0x66fb6 ABORTA el scan b -> siguiente a), no
+         * mismo-indice. 64 cmp por record. */
+        for (a = 0; a < EFFECTIMG_IDS_PER_TIPO; a++) {  /* 0x66fd8: r3=a*4 */
+            for (b = 0; b < EFFECTIMG_IDS_PER_TIPO; b++) { /* 0x66fb2: r2=b*4 */
+                int32_t vb = m->ids_per_tipo[tipo * EFFECTIMG_IDS_PER_TIPO + b];
+                int32_t va = m->ids_per_tipo[rtipo * EFFECTIMG_IDS_PER_TIPO + a];
 
-            if (v < 0)
-                continue;                           /* 0x66fb6 */
-            if (m->ids_per_tipo[rtipo * EFFECTIMG_IDS_PER_TIPO + j] == v)
-                marks[j] = -1;                      /* 0x66fc6-d0 */
+                if (vb < 0)
+                    break;                          /* 0x66fb6 → 0x66fd8 */
+                if (va == vb)
+                    marks[a] = -1;                  /* 0x66fc6-d0 */
+            }
         }
     }
-    for (j = 0; j < EFFECTIMG_IDS_PER_TIPO; j++) {  /* 0x66ff4-12 */
-        int32_t v = marks[j];
+    for (a = 0; a < EFFECTIMG_IDS_PER_TIPO; a++) {  /* 0x66ff4-12 */
+        int32_t v = marks[a];
 
         if (v < 0)
             continue;

@@ -126,10 +126,12 @@ void effectimg_load_for_weapon(EffectImgPool *m);
 /* freeEffectImagesByEffectType @0x66f60 (0xd8 B, caller 1:
  * freeAttackEffectImages 0x67050): copia las 8 capas del tipo a
  * marcas; si un rec ACTIVO tiene rec[0] == tipo -> RETURN SIN destruir
- * y SIN *0x79458 = 0 (0x6701c); si no: marca -1 las capas del tipo que
- * coincidan ÍNDICE A ÍNDICE (mismo j, no producto cruzado) con las de
- * los tipos activos; destruye las no marcadas (GL_DestroyTexture
- * 0x6cc84) y *0x79458 = 0. */
+ * y SIN *0x79458 = 0 (0x6701c); si no: PRODUCTO CRUZADO (A-V18):
+ * doble bucle anidado a (exterior, 0x66fd8/fe0) x b (interior,
+ * 0x66fb2-fd6) — marcas[a] = -1 si ids[activo*8+a] == ids[tipo*8+b]
+ * para cualquier b del prefijo no-negativo (blt 0x66fb6 aborta el
+ * scan b); destruye las no marcadas (GL_DestroyTexture 0x6cc84) y
+ * *0x79458 = 0. */
 void effectimg_release_weapon_tipo(EffectImgPool *m, int32_t tipo);
 
 /* freeAttackEffectImages @0x67038 (0x28 B, callers 2: 0x5b3ec/0x5b404):

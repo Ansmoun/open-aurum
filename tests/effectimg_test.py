@@ -184,12 +184,14 @@ class Pool:
             rtipo = s32(self.ld(r, 0))
             if rtipo == tipo:
                 return      # 0x66fa8: SIN destroy NI fm = 0
-            for j in range(IDS_N):              # 0x66fb2-fd6
-                v = self.ids[tipo * IDS_N + j]
-                if v < 0:
-                    continue
-                if self.ids[rtipo * IDS_N + j] == v:
-                    marks[j] = -1
+            for a in range(IDS_N):              # 0x66fd8/fe0 (A-V18)
+                for b in range(IDS_N):          # 0x66fb2-fd6
+                    vb = self.ids[tipo * IDS_N + b]
+                    va = self.ids[rtipo * IDS_N + a]
+                    if vb < 0:
+                        break       # 0x66fb6 blt: aborta scan b, sig a
+                    if va == vb:
+                        marks[a] = -1   # 0x66fc6-d0
         for j in range(IDS_N):                      # 0x66ff4-12
             v = marks[j]
             if v < 0:
@@ -576,6 +578,19 @@ def main():
         'ids 4 99 11 99 13 99 99 99 99',
         'make 0 0 0 0 4 0',
         'dlogclr', 'fm 555', 'relwt 3',
+        'dlog', 'hdz', 'fmv',
+    ])
+
+    # W6 (A-V18): relwt PRODUCTO CRUZADO no alineado — contraejemplo de
+    # ALFA: ids 3={10..17}, rec tipo 4 ids={17,99,...}: el binario marca
+    # marks[0] (17 == 17 via b=7) -> destruye 17 y conserva 10..16; el
+    # mismo-indice no marcaria nada
+    ok &= run_case('relwt_cross', [
+        'init',
+        'ids 3 10 11 12 13 14 15 16 17',
+        'ids 4 17 99 99 99 99 99 99 99',
+        'make 0 0 0 0 4 0',
+        'preload', 'dlogclr', 'fm 555', 'relwt 3',
         'dlog', 'hdz', 'fmv',
     ])
 

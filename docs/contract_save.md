@@ -750,7 +750,7 @@ Trazado insn a insn con capstone (ELF crudo). 0xd0 de codigo
 - 5 writeDataByte @0x4994c-a/0x499c2-8 (bl 0x49404), fuentes ldrsb
   via slots: 0x79330->0x106749, 0x79340->0x106746, 0x79344->0x10e99a,
   y el 4o @0x499a6-8e llama al getter @0x1d33c
-  (`r0 = *(u8*)*(slot 0x7923a)`; `lsls #0x18; asrs #0x18` @0x49940-4
+  (`r0 = *(u8*)*(slot 0x7923c → global 0x1066ae)`; `lsls #0x18; asrs #0x18` @0x49940-4
   = no-op como byte) y el 5o es 0x799e0->0x106731 (ldrsb [r3,#0]
   @0x499c4-6).
 - `r1 = *r5; r2 = *r6; r0 = 0x7cd69 ("option", rodata); bl 0x6c214`
@@ -760,7 +760,7 @@ Trazado insn a insn con capstone (ELF crudo). 0xd0 de codigo
   @0x499da-c; pop {r3-r7,pc} @0x499e0. SIN valor de retorno.
 - Port: `save_save_option(SaveCtx*)` en save.c (u298); el caller fija
   s->buf/s->pos (= celdas compartidas); el getter es hook
-  `get_opt_byte` (retorna *(u8*)*(slot 0x7923a)); size paso a
+  `get_opt_byte` (retorna *(u8*)*(slot 0x7923c → global 0x1066ae)); size paso a
   file_save_ns = 17 fijo (el binario escribe el contador, que aqui es
   constante). Golden: S25-S29 en tests/save_test.py (espejo Python
   independiente: int LE + quirk boolean ==1 + orden 8 bool / 5 byte

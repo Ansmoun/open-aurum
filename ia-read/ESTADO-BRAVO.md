@@ -2066,3 +2066,16 @@ lecturas PT_LOAD):
   (canvas_blit_tinted + paperdoll_draw_frame_tinted + frametint CLI).
 - PENDIENTE menor: identificar la función de 0x5cf6c (escritor de color)
   y el nombre semántico de la tabla de estado 0xe (modo 5).
+
+## u-BM5.55 (reloj ~248min) — escritor 0x5cf6c identificado: updateBossUnit @0x5cd68 (dynsym, 856 B) fija el tinte celeste directamente
+- updateBossUnit (0x5cd68, 856 B): bl setUnitStatus @0x5cf50, bl
+  sub_5becc(u,4) @0x5cf58, guarda r0 en *[GOT-0x214] @0x5cf62, luego
+  u[0xc9]=5 (movs r2,#5 @0x5cf5e/strb @0x5cf68) y u[0xcc]=0x87d2ee
+  (lit @0x5d078/str @0x5cf6e) — MISMO tinte celeste que la rama 0xe de
+  drawUnit (u-BM5.51). El tinte celeste = efecto de boss/estado 14; dos
+  escritores independientes convergen en el mismo color (evidencia
+  doble). PENDIENTE menor cerrado.
+- Sigue PENDIENTE solo el nombre semántico de la entrada 0xe de la tabla
+  de estados (modo 5 en drawUnit) — probablemente el id del efecto de
+  boss que updateBossUnit propaga; confirmable con el trazado de la
+  tabla (no bloquea el port).

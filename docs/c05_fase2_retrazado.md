@@ -2809,3 +2809,74 @@ Función sin mapear en ASM-VERIFICACION.md; dynsym 448: `00047a55 100 FUNC GLOBA
 - Dump 0x47a54..0x47b20 (disann) + bytes crudos de TODAS las ramas verificadas: bne@0x47a68 d10b→0x47a82, b@0x47a74 e010→0x47a98, blt@0x47a92 dbf0→0x47a76, b@0x47a80 e003→0x47a8a, bne@0x47a9e d1e2→0x47a66.
 - dynsym: clearFieldAllUnit (448, 0x47a55, 100), returnUnitToPool (392, 0x46d65, 92), setLoadType/updateLoad/updateGamePlaying (contenedores de los 3 bl).
 - Secciones: .data vaddr 0x7a000 (delta 0x1000 uniforme), .bss 0x1062d8 NOBITS.
+
+## §73 u352 — clearUnitPosition 0x23625 (72 B, 0x23624..0x2366c: cuerpo 0x23624..0x2365e + pool 0x23660..0x2366c) + helper sin nombre @0x2366c: re-trazado insn a insn
+
+dynsym: `00023625 72 FUNC GLOBAL clearUnitPosition`. Helper setter @0x2366c (sin entrada dynsym propia, cola física de la misma) llamado solo desde `loadMap` 0x25b6d en bl 0x25c48.
+
+### Trazado clearUnitPosition (r0 = base de struct de mapa/unidad)
+
+```
+0x23624  push {r4,r5,r6,r7,lr}
+0x23626  ldr r3,[pc,#0x38] ; lit@0x23660=0x5155
+0x23628  movs r2,#2                    ; 2 pasadas
+0x2362a  ldrsb r6,[r0,r3]              ; r6 = (s8)base[0x5155]  (filas, leída UNA vez)
+0x2362c  mov ip,r6
+0x2362e  b 0x23658
+; --- pasada ---
+0x23658  adds r4,r0,#0                 ; r4 = base
+0x2365a  movs r1,#0                    ; i = 0
+0x23646  cmp r1,ip
+0x23648  bge 0x23652                   ; i >= filas → fin pasada
+0x2364a  ldr r3,[pc,#0x1c] ; lit@0x23668=0x5156
+0x2364c  ldrsb r6,[r0,r3]              ; r6 = (s8)base[0x5156]  (cols, re-leída CADA i)
+0x2364e  movs r3,#0                    ; j = 0
+0x2363e  cmp r3,r6
+0x23640  blt 0x23630
+0x23642  adds r1,#1
+0x23644  adds r4,#0x33                 ; fila siguiente: stride 0x33
+0x23630  ldr r5,[pc,#0x30] ; lit@0x23664=0x472c
+0x23632  adds r7,r4,r3
+0x23634  adds r3,#1
+0x23636  adds r7,r7,r5                 ; r7 = base + 0x472c + 0x33*i + j
+0x23638  movs r5,#1
+0x2363a  rsbs r5,r5,#0                 ; -1
+0x2363c  strb r5,[r7]                  ; base[0x472c + 0x33*i + j] = -1
+0x23652  subs r2,#1
+0x23654  cmp r2,#0
+0x23656  beq 0x2365e
+0x2365e  pop {r4,r5,r6,r7,pc}
+; pool 0x23660..0x2366c: 0x5155, 0x472c, 0x5156
+```
+
+Semántica: `for pass in 0..1: for i < (s8)base[0x5155]: for j < (s8)base[0x5156]: base[0x472c + 0x33*i + j] = 0xff`. Grid con filas de stride 0x33 (51), se limpian `cols` bytes por fila. **Nota byte-level**: la doble pasada es REAL (r2=2, cuerpo idéntico en ambas — idempotente); el bound de filas (0x5155) se lee una sola vez al entrar (ip), el de cols (0x5156) se re-leé en cada i.
+
+### Helper setter @0x2366c (sin dynsym; r0=base, r1=rows, r2=cols)
+
+```
+0x2366c  push {r4,lr}
+0x2366e  ldr r3,[pc,#0x1c] ; lit@0x2368c=0x5155
+0x23670  ldr r4,[pc,#0x1c] ; lit@0x23690=0x5158
+0x23672  strb r1,[r0,r3]               ; base[0x5155] = rows
+0x23674  ldr r3,[pc,#0x1c] ; lit@0x23694=0x5156
+0x23676  strb r2,[r0,r3]               ; base[0x5156] = cols
+0x23678  movs r3,#0x12
+0x2367a  muls r1,r3,r1                 ; rows*18
+0x2367c  muls r2,r3,r2                 ; cols*18
+0x2367e  strh r1,[r0,r4]               ; *(u16*)(base+0x5158) = rows*18
+0x23680  ldr r1,[pc,#0x14] ; lit@0x23698=0x515a
+0x23682  strh r2,[r0,r1]               ; *(u16*)(base+0x515a) = cols*18
+0x23684  bl 0x23624                    ; clearUnitPosition(r0)
+0x23688  pop {r4,pc}
+```
+
+### Callers / contexto
+
+- bl→0x23624: solo 0x23684 (el setter). bl→0x2366c: solo 0x25c48 en `loadMap` 0x25b6d — ahí r4 = struct de mapa, rows/cols leídas del fichero de mapa vía lecturas sucesivas (bl 0x49a2c) y almacenadas en [r4+0x5155]/[r4+0x5156] justo antes (0x25c38/0x25c42), luego setter(r4, (s8)rows, cols). Los u16*18 en +0x5158/+0x515a son las dimensiones en píxeles de la rejilla (celda 18 px) — coherentes con el stride de render; el stride del clear es 0x33=51 (fila completa de datos).
+- Contraste con u351: clearFieldAllUnit limpia el REGISTRO global de campo (punteros + counts en .bss vía .got); clearUnitPosition limpia la REJILLA embebida en el struct del mapa (offsets absolutos 0x472c/0x5155/0x5156). Funciones distintas y complementarias.
+
+### Verificación
+
+- Dump 0x23624..0x236c0 (disann) + literales crudos: 0x23660=0x00005155, 0x23664=0x0000472c, 0x23668=0x00005156.
+- Ramas: b@0x2362e→0x23658, bge@0x23648→0x23652, blt@0x23640→0x23630, b@0x23650→0x2363e, beq@0x23656→0x2365e (leídas del dump).
+- dynsym: clearUnitPosition (0x23625, 72); contenedor del bl 0x25c48 = loadMap (0x25b6d, 1596).

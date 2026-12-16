@@ -4632,3 +4632,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   limpia; setLoadType @0x228e6 y updateLoad @0x22c8e pasan 1 (total).
   Callers hallados por barrido BL completo. Registro (setters de
   counts/punteros) = PENDIENTE. Detalle en c05 §72.
+- u352 (contador real 82): re-trazado insn-a-insn de clearUnitPosition
+  0x23625 (72 B) + helper setter sin nombre @0x2366c (solo caller:
+  loadMap 0x25b6d @0x25c48). Limpia rejilla del struct de mapa:
+  base[0x472c+0x33*i+j]=-1 para i<(s8)base[0x5155], j<(s8)base[0x5156],
+  con DOBLE pasada byte-real (idempotente). Setter escribe rows/cols en
+  +0x5155/+0x5156 y dims píxel rows*18/cols*18 en +0x5158/+0x515a.
+  Detalle en c05 §73.

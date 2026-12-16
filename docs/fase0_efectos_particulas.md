@@ -6841,3 +6841,23 @@ Resultado: CONFORME, sin divergencias.
   §1.9 confirmada).
 - Con A-V1..A-V4, el bloque M5 completo de BRAVO (B-M5.5..M5.9) queda
   verificado por par no-autor: 5/5 CONFORME, cero divergencias.
+
+## 36.94 A-V6 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.3 (drawParticleObject 0x68d74; no modifica el trazado de BRAVO)
+
+Verificación cruzada insn-a-insn de §36.82 con dump fresco (capstone).
+Resultado: CONFORME, sin divergencias.
+
+- Gate @0x68d78-9e: tipo=rec[4]; 4/6 dibujan siempre; resto gate
+  bGraphicOption *(GOT 0xfffff49c @0x68e50 → 0x79350), ==2 → return
+  0x68e48 ✓. Bucle: r4 = &sub_k (base sub = rec+0x20+k*0x28, r4+=0x28
+  @0x68e3a), check (s8)sub[0]==3 @0x68da0-ac ✓ (rec+0x20+k*0x28).
+- Por sub: img=sub[0x1c] ([r4,#0x3c]) ✓; imgptr GOT 0xffffff00
+  @0x68e54 → 0x79db4, skip si 0 ✓; entry GOT 0xffffff20 @0x68e58 →
+  0x79dd4, stride 0x10 {w,h,mod,flagα=+0xc ldrb} ✓; idivmod
+  (timer=sub[0x20]=[r4,#0x40], mod) @0x68dda solo resto ✓; srcx =
+  w*resto @0x68de4 ✓; p9 = flagα?7:0 @0x68dea-f0 ✓; x/y con cámara
+  0x79468/0x7946c (lits @0x68e5c/60) ✓; SetAlpha(vida=sub[0x24])
+  0x69230 @0x68e0c ✓; DrawSubImageEX 0x69668 @0x68e34 con
+  (x, y, w, h, imgptr, srcx, 0, 4, p9, entry) ✓ — 10 args exactos.
+- Nota cosmética: tamaño real 216 B (0x68d74..0x68e4c, pop @0x68e4a);
+  el doc dice 214 B. Sin impacto.

@@ -571,3 +571,77 @@ bl 0x49a2c @0x4f130. soundSetting se aplica al restaurar settings.
 `play` 0x58a21 (dynsym, 116 bytes, head: lee byte vía slot 0x79348)
 queda para la unidad siguiente, junto con el resto de la familia de
 audio.
+
+## §12 — Familia play: play/startSound/runSound/stop/play2 (u433, oráculo tools/jni_u433_audit.py: 157 checks TODO CONFORME)
+
+### 12.1 Globals nuevos (.bss, slots GOT base 0x79EB4)
+
+| rol | slot GOT | global |
+|---|---|---|
+| gate A (permiso tabla=1) | 0x79348 | 0x10673d (byte) |
+| gate B (permiso tabla=0) | 0x79344 | 0x10673e (byte) |
+| tabla de clase por id | 0x79C24 | **0xd8d37 (en archivo)**: ids 0..12 = 0, 13+ = 1 |
+| comando pendiente | 0x79C10 | 0x11c400 (int, −1 = libre) |
+| estado comando | 0x79C14 | 0x11c3f9 (byte; 0xa = nuevo) |
+| copia de estado | 0x79C18 | 0x11c3f8 (byte) |
+| flag de play() | 0x79698 | 0x11c3fa (byte) |
+| gate comando válido | 0x79C28 | 0x11c3e8 (byte) |
+| id actual | 0x79A14 | 0x11c3fc (int) |
+| loop del backend | 0x79A10 | 0x11c41c (int) |
+| id backend actual | — | *(0x79E58) = 0x1ea138 (int) |
+
+### 12.2 play(id, flag) 0x58a21
+
+Doble gate con la tabla 0xd8d37 (byte con signo, indexada por id):
+
+- gate A `*0x10673d == 0` y `tabla[id] == 1` → return (no suena).
+- gate B `*0x10673e == 0` y `tabla[id] == 0` → return.
+
+HIPÓTESIS marcada: tabla 0..12 = un tipo (música), 13+ = otro (sfx);
+gate A habilita una clase y gate B la otra. Luego encola:
+`*0x11c400 = id`, `*0x11c3fa = flag`, y marca estado `*0x11c3f9 = 0xa`
+(si el estado previo ya era 0xa NO re-encola; si era otro valor,
+re-encola antes de marcar).
+
+### 12.3 startSound(id, loop) 0x58a95 y backend
+
+- **0x6c0da = predicado `id > 12`** (cmp #0xc): separa las dos clases
+  de la tabla 0xd8d37.
+- id > 12 → wrapper **0x6c0e6 → 0x1c62c(id, loop≠0)**.
+- id ≤ 12 → `bl 0x1c4e0` (si != 0, sale) → wrapper **0x6c0f6 →
+  0x1c408()**, **0x6c134(id)** = 0x6c114 (escribe id en *(0x79E58) →
+  .bss 0x1ea138) + **0x1c398(id)**, y **0x6c0fe(loop≠0) → 0x1c470**.
+  El bool se hace con el truco subs/sbcs (0x1E45/0x41A8 y
+  0x1E4D/0x41A9).
+- Los 0x1c3xx–0x1c6xx son el mixer real (unidad futura).
+
+### 12.4 runSound 0x58ad1 — consumidor del comando
+
+Si `*0x11c3e8 != 0` y `*0x11c400 >= 0`:
+
+- `bl startSound(*0x11c400, *0x11c3fa)` @0x58af0.
+- guarda id en `*0x11c3fc`, copia estado `0x11c3f9 → 0x11c3f8`.
+- loop del backend: truco `subs/sbcs/rsbs/orr` (0x1E53/0x419A/0x4252/
+  0x2301/0x431A) → `*0x11c41c = (*0x11c3fa == 0) ? −1 : 1`
+  (−1 = repetir infinito, 1 = una vez; HIPÓTESIS).
+- consume: `*0x11c400 = −1`, `*0x11c3e8 = 0`.
+
+### 12.5 stop 0x58b49
+
+`bl 0x6c0ee → 0x1c69c()` (backend stop) y limpia `*0x11c3e8` si != 0.
+
+### 12.6 play2 0x58b65 — revisor periódico (280 bytes)
+
+- Gates de contexto: contador `*0x11c41c` (>0x14), estado de juego
+  `*(*0x793D0 → 0x106758) == 2` (mismo global de §8 dispatcher),
+  byte `*0x110f01` ∈ {1,2}, bytes `*0x110953`/`*0x110952`, y tabla de
+  halfwords `*(0x79A00 → 0x110954)[*0x110870]` con valores 0x6a/0x6b/
+  0x6e como excepciones que saltan el bloque.
+- **Auto-play**: structs de stride **0x24** en base `*(0x79508) →
+  0xbe2d6` (en archivo), índice short en `*(0x79324 → 0x110efe)`,
+  campo short +0x12 del struct = id; si != −1 →
+  `bl play(id, 1)` @0x58c10 y marca `*0x11c3e8 = 1`.
+- **Silencio**: si `*0x11c400 != −1` y nivel `*0x11c408 == 0` →
+  `bl stop` @0x58c30 y marca `*0x11c3e8 = 1`.
+- Deducción marcada: play2 es el ticker que re-encola el sonido de
+  fondo según contexto y corta todo cuando el nivel de volumen es 0.

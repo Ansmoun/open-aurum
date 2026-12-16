@@ -5306,3 +5306,42 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   resto de la familia. Alternativas: ciclo Java completo, A5 (cruce
   BRAVO), A6 (matriz ASM).
 - (contador echo 80; real estimado ~133, misma desviación documentada)
+
+## u433 — contract_jni §12: familia play (play/startSound/runSound/stop/play2)
+
+- **play(id, flag) 0x58a21**: doble gate con tabla de bytes **0xd8d37
+  (en archivo)**: ids 0..12 = 0, 13+ = 1. gate A *0x10673d==0 bloquea
+  tabla==1; gate B *0x10673e==0 bloquea tabla==0. Encola
+  *0x11c400 = id, *0x11c3fa = flag, estado *0x11c3f9 = 0xa (re-encola
+  solo si el estado previo no era 0xa). HIPÓTESIS: 0..12 música,
+  13+ sfx, un gate por clase.
+- **startSound 0x58a95**: 0x6c0da = predicado id>12 (cmp #0xc, usa la
+  MISMA frontera de la tabla). id>12 → wrapper 0x6c0e6→0x1c62c;
+  id≤12 → 0x1c4e0 (guard) → 0x6c0f6→0x1c408, 0x6c134 (0x6c114 escribe
+  id en *(0x79E58)→0x1ea138 + 0x1c398), 0x6c0fe→0x1c470 con truco
+  bool subs/sbcs (0x1E45/0x41A8, 0x1E4D/0x41A9).
+- **runSound 0x58ad1** = consumidor: gate *0x11c3e8 + pending
+  *0x11c400 ≥ 0 → startSound(id, *0x11c3fa); id→0x11c3fc, estado
+  copiado 0x11c3f9→0x11c3f8, loop *(0x79A10→0x11c41c) =
+  (flag==0 ? −1 : 1) por truco 0x1E53/0x419A/0x4252/0x431A; consume
+  (pending=−1, gate=0).
+- **stop 0x58b49**: wrapper 0x6c0ee→0x1c69c + limpia gate.
+- **play2 0x58b65** = ticker: gates de contexto (estado *0x106758==2 =
+  global del dispatcher §8; byte 0x110f01 ∈{1,2}; tabla halfwords
+  0x110954[idx 0x110870] con 0x6a/0x6b/0x6e; bytes 0x110952/3),
+  auto-play sobre structs stride 0x24 en 0xbe2d6 (campo short +0x12 =
+  id, índice short en 0x110efe) → bl play(id,1); y silencio: pending
+  != −1 y nivel *0x11c408==0 → bl stop. Deducción marcada.
+- **Nota sobre §11**: mi divisor A de soundSetting (0x79C20 →
+  0x11c40c) es el MISMO global que el máx de niveles — ya documentado
+  en §11; aquí 0x11c3f8 resultó ser copia de estado de runSound (no
+  divisor; corrección ya aplicada en u432 al documento).
+- Correcciones honestas del oráculo: sbcs r0,r5 = 0x41A8 (no 0x4168);
+  lsls/lsrs r3,#16 = 0x041B/0x0C1B; slot de 0x6c114 = 0x79E58 →
+  0x1ea138 (mi hex-add falló a 0x13E58); ventanas de wrapper bl de 6B;
+  movs/rsbs r0 = 0x2001/0x4240.
+- Oráculo `tools/jni_u433_audit.py`: TODO CONFORME (157 checks).
+- contract_jni cubre §1-§12. Pendiente audio: mixer real 0x1c3xx-0x1c6xx
+  (0x1c398/0x1c408/0x1c470/0x1c4e0/0x1c554/0x1c5bc/0x1c62c/0x1c69c) y
+  productores de play (Java side). Alternativas: ciclo Java, A5, A6.
+- (contador echo ~85; real estimado ~140)

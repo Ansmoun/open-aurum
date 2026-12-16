@@ -4772,3 +4772,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x45e29 es export puro de dynsym (triple barrido: 0 bl, única word =
   st_value en .dynsym @0x5548, 0 ADR refs); no existe tabla de eventos
   en el binario, invocación externa (dlsym/host). Detalle en c05 §90.
+- u370 (contador real 113): PENDIENTE de §82/u360 CERRADO — heroCharSet
+  0x11c4f2 es OBJECT dynsym (120 B = 15x8, alineación 2 real del
+  binario) y stripItemInven 0x5f875 la lee vía el MISMO slot 0x79974
+  (getCharSetType + changeHead/changeBody/changeSetAnim), confirmando
+  el layout campo a campo. Detalle en c05 §91.

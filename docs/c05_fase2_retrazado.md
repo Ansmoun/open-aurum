@@ -3949,3 +3949,34 @@ dlsym desde la capa host/Java); el binario no la llama por ningún medio
 estático. La rejilla de objetos (map+0x32da, stride 0x66) y su
 restauración quedan documentadas en §81; la vía de invocación real es
 externa a la librería. PENDIENTE cerrado sin cambios de código.
+
+## §91 u370 — PENDIENTE de §82 (u360) CERRADO: heroCharSet 0x11c4f2 es OBJECT dynsym y stripItemInven 0x5f875 la LEE con el layout exacto
+
+u360 documentó setHeroCharSetNumber 0x46cf5 construyendo 15 records de
+8 B en OUT = *(0x79974 → 0x11c4f2) y dejó PENDIENTE la base IMPAR
+("o el runtime la re-apunta, o el juego opera así"). Cierre (u370):
+
+1. **El objeto tiene nombre y tamaño en dynsym**: `1375: 0011c4f2 120
+   OBJECT GLOBAL DEFAULT 16 heroCharSet` — 120 B = 15 × 8 EXACTOS. La
+   base 0x11c4f2 es la real del binario (alineada a 2, no a 4; los
+   accesos de u360 son strh/strb compatibles). No hay re-apuntado: el
+   barrido de words del fichero solo encuentra 0x11c4f2 en su st_value
+   (file 0x5708) y en el slot .got 0x79974 (file 0x78974) — el ÚNICO
+   puente hacia .text.
+2. **Lector nuevo localizado** (barrido ldr-lit de 0xfffffac0 → slot
+   0x79974 sobre .text completo): 2 accesores — setHeroCharSetNumber
+   (u360) y **stripItemInven 0x5f875** @0x5f95a-f7e:
+   `idx = getCharSetType 0x5b19c(unit)` (dynsym 412 B; idx < 0 → skip
+   @0x5f958); `rec = heroCharSet + idx*8` (lsls #3 @0x5f95c); luego
+   `changeHead 0x59864(unit, (s8)rec[+2])` @0x5f96a,
+   `changeBody 0x597e4(unit, (s16)rec[+4])` @0x5f974,
+   `changeSetAnim 0x59804(unit, (s16)rec[+0])` @0x5f97e (dynsym 32 B
+   cada uno), `getCurrentWeaponType 0x5b339` @0x5f982 y
+   `*(u8*)(slot 0x799a4) = r0` @0x5f98a.
+3. El orden de lectura (setAnim +0 s16, head +2 s8, body +4 s16)
+   CONFIRMA el layout que u360 escribió (OUT[+0]=T6, OUT[+2]=(u8)T5,
+   OUT[+4]=imgIdx) — productor y consumidor casan campo a campo.
+
+PENDIENTE cerrado sin cambios de código. Los 3 records escritos por
+setHeroCharSetNumber son el estado que stripItemInven restaura al
+quitar el arma del héroe (ciclo wear/strip coherente).

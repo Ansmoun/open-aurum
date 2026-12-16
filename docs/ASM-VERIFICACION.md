@@ -46,7 +46,7 @@ Leyenda de verificación:
 | EMOTICONES | 3 | 2 | 1 | 0 | 0 |
 | MASCOTAS (PET) | 1 | 1 | 0 | 0 | 0 |
 | DUNGEONS ESPECIALES | 2 | 1 | 1 | 0 | 0 |
-| CARGA/GESTION IMAGENES | 4 | 3 | 1 | 0 | 0 |
+| CARGA/GESTION IMAGENES | 4 | 4 | 0 | 0 | 0 |
 | RENDER GL/GRP (middleware) | 38 | 27 | 11 | 0 | 0 |
 | PUENTE JNI/ANDROID | 2 | 0 | 2 | 0 | 0 |
 | FORMATOS/MIDDLEWARE | 7 | 4 | 3 | 0 | 0 |
@@ -777,7 +777,7 @@ Leyenda de verificación:
 | 0x6c214 | 0x7c214 | `FILE_SaveNSData` | settings.h | 1:1+golden | save_joypad_test.py, save_recovery_test.py, save_test.py |
 | 0x6bff2 | 0x7bff2 | `MC_grpGetImageProperty` | objdraw.h | 1:1 | - |
 | 0x6bfc4 | 0x7bfc4 | `MC_knlFree` | dialog.c | 1:1+golden | inven_gov_test.py, inven_ilist_test.py, save_test.py, sortinv_test.py |
-| 0x6bf3c | 0x7bf3c | `PNG_Write_CRC` | atlas.c | 1:1 | - |
+| 0x6bf3c | 0x7bf3c | `PNG_Write_CRC` | atlas.c | 1:1+golden | pngcrc_golden.c, pngcrc_test.py |
 | 0x6bd8c | 0x7bd8c | `UTIL_IntToByte` | save.c | 1:1+golden | save_packet_test.py, save_recovery_test.py |
 | 0x6bdaa | 0x7bdaa | `UTIL_ShortToByte` | save.c | 1:1+golden | save_packet_test.py |
 

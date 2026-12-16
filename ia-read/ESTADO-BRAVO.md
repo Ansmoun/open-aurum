@@ -2302,3 +2302,32 @@ lecturas PT_LOAD):
   != 0 — comportamiento observable idéntico).
 - Suite completa 180/180 (179 + runeol), make all 0 warnings. Matriz
   actualizada: EVENTOS 39|36|3 (row runEventOneLine -> 1:1+golden).
+
+## u-BM5.65 (reloj ~68min) — Golden PNG_Write_CRC @0x6bf3c; setEmoticionType degradado a DOCUMENTADO
+- setEmoticionType @0x5aeac: trazado — setter trivial de 3 insn (strb r1,
+  [r0,#0xc8]); ya cubierto por questemoti_golden. No aporta golden propio;
+  fila 0x6aeac queda 1:1 (DOCUMENTADO en esta entrada).
+- PNG_Write_CRC @0x6bf3c (0x7bf3c) RE-TRAZADA y CONVERTIDA A GOLDEN:
+  - 0x6bf3c wrapper: clen = BE32(png+pos) (helper 0x6bea8) ->
+    crc = crc32(png+pos+4, clen+4) (helper 0x6bf0c) ->
+    BE32(crc) escrito en png+pos+8+clen (helper 0x6be94, ret pos+8+clen+4).
+  - 0x6bf0c crc32: bucle zlib canonico (init r4=-1; r6=(byte^r4)&0xff;
+    r4=(r4>>8)^tabla[r6]; ret ~r4). Tabla 256 u32 en .bss: literal pool
+    0x6bf38 = 0xdf2e + pc(0x6bf22) = slot GOT 0x79e50 -> contenido 0x1e9d00
+    (.bss, ceros en imagen).
+  - Tabla construida en runtime: make_crc_table @0x6be3c (poly 0xedb88320,
+    semilla r6=1, 8 shifts/entrada, stm r3!) con memset 0x400 previo
+    (wrapper @0x6be7a: blx memset 0x1ad10 + bl 0x6be3c). Literal 0xedb88320
+    verificado en .text @0x6be74. = CRC32 zlib estandar (check "123456789"
+    -> 0xCBF43926).
+- CONFORME 1:1 con port/src/atlas.c (png_crc32 + sello BE32 en
+  load_png_with_variant, lineas 17-24 y 63-67).
+- Golden nuevo: tests/pngcrc_golden.c (driver stdin; reusa png_crc32/be32
+  del port via include de atlas.c; comandos crc/wrap) + tests/pngcrc_test.py
+  (espejo insn a insn: make_crc_table + bucle 0x6bf0c; 76 checks OK):
+  check canonico, buffer vacio, chunk IHDR real, fuzz 30 buffers vs
+  zlib.crc32, sello de IHDR+PLTE en mini-PNG, chunk de longitud 0, y
+  no-escritura fuera del CRC.
+- Suite completa 181/181 (180 + pngcrc), make -C port all 0 warnings.
+  Matriz actualizada: CARGA/GESTION IMAGENES 4|4|0 (fila 0x7bf3c ->
+  1:1+golden, pngcrc_golden.c/pngcrc_test.py).

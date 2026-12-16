@@ -15,12 +15,18 @@ OBJ = 0x660
 SUB = 0x28
 SUBS_OFF = 0x20
 
-DIAG_DEFAULT = [0] * 8
-FAN_DEFAULT = [0, 0, 0, 6, 7, 8]
+DIAG_DEFAULT = [1, 1, 1, -1, -1, 1, -1, -1]   # @vaddr 0x7EEC0 (A-V7)
+FAN_DEFAULT = [-1, -1, 0, -1, 1, -1]          # @vaddr 0x7EEA8 (A-V7)
 
 
 def s32(v):
     return struct.unpack('<i', struct.pack('<I', v & 0xffffffff))[0]
+
+
+def tdiv(a, b):
+    """sdiv ARM: truncamiento hacia cero (el // de Python va al piso)."""
+    q = abs(a) // abs(b)
+    return q if (a < 0) == (b < 0) else -q
 
 
 class Pool:
@@ -117,8 +123,9 @@ class Pool:
         vel = s32(self.ld(self.pool, rec + sb + 0x14))
         x = s32(self.ld(self.pool, rec + sb + 4))
         y = s32(self.ld(self.pool, rec + sb + 8))
-        x = s32(x + s32(s32(self.ld(self.pool, rec + sb + 0xc)) - x) // vel)
-        y = s32(y + s32(s32(self.ld(self.pool, rec + sb + 0x10)) - y) // vel)
+        # sdiv ARM trunca hacia cero; el // de Python redondea al piso
+        x = s32(x + tdiv(s32(self.ld(self.pool, rec + sb + 0xc)) - x, vel))
+        y = s32(y + tdiv(s32(self.ld(self.pool, rec + sb + 0x10)) - y, vel))
         self.st(rec + sb + 4, x)
         self.st(rec + sb + 8, y)
 
@@ -925,21 +932,27 @@ class Golden:
 
 
 DATA_DEFAULT = [
-    0, 0, 0, 0, 0, 0, 0,
-    0, 0, 9, 10, 11, 0, 0,
-    0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0,
-    0, 0, 1, 2, 3, 0, 0,
-    0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0,
-    4, 5, 6, 7, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 8,
-    9, 10, 11, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 12, 13,
-    14, 15, 0, 0, 0, 0, 0,
-] + [0] * (140 - 98)
+    4, 5, 6, 7, 1, 30, 0,
+    9, 10, 11, 12, 8, 5, 1,
+    21, 22, 23, 24, 8, 5, 1,
+    0, 0, 0, 0, 14, 10, 0,
+    4, 5, 6, 7, 9, 40, 1,
+    13, 14, 15, 16, 7, 20, 1,
+    0, 1, 0, 1, 10, 40, 1,
+    6, 7, 12, 9, 15, 10, 0,
+    10, 12, 18, 7, 16, 15, 0,
+    26, 27, 28, 0, 17, 14, 0,
+    4, 5, 6, 7, 7, 40, 0,
+    4, 5, 6, 7, 15, 40, 0,
+    29, 30, 19, 20, 7, 10, 0,
+    31, 32, 31, 32, 7, 6, 0,
+    33, 34, 33, 34, 15, 10, 0,
+    35, 36, 35, 36, 15, 10, 0,
+    33, 34, 33, 34, 16, 15, 0,
+    35, 36, 35, 36, 16, 15, 0,
+    33, 34, 33, 34, 17, 14, 0,
+    35, 36, 35, 36, 17, 14, 0,
+]
 
 
 def run_case(name, script):

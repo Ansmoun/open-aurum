@@ -8,7 +8,7 @@ comprobada DESPUES (quirk), bytes de clase desfasados obj-8+k*0x28
 (quiere: obj0 k=0 cae en m_pstParticle[22]), clase = (def10 <= 0xc &&
 ((1<<def10) & 0x1e80)) ? 1 : 2, kill por byte +0x18, reset total, y
 imagenes 37 con fmt "res/img/particle/particle_%d.png" @0x77407.
-Los datos g_anParticleData (0x7eee0) se leen del ELF real. Compila
+Los datos g_anParticleData (vaddr 0x7eee0 = file off 0x7dee0) se leen del ELF real. Compila
 tests/particle_golden.c + particle.c.
 """
 import os
@@ -190,7 +190,7 @@ def run_case(name, lines, mir, checks):
 
 def main():
     elf = open(SO, "rb").read()
-    data = list(struct.unpack_from("<140I", elf, 0x7EEE0))
+    data = list(struct.unpack_from("<140I", elf, 0x7DEE0))  # VADDR 0x7EEE0 - 0x1000 (A-V9)
 
     cc = subprocess.run(["cc", "-O2", "-std=c99", "-Wall", "-Wextra",
                          "-I" + SRC,

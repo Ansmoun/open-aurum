@@ -6126,15 +6126,17 @@ fresco ANTES de portear (pipeline: documento → port; dumps
   img[i] != 0 → GL_DestroyTexture @bl 0x6cc84 (dynsym 0x6cc85) e
   img[i] = 0; g_nFreeMemory (GOT 0x79458, literal 0x11750) = 0.
 
-**CORRECCIÓN a §17.3 (binario manda)**: las filas de ejemplo de
-g_anParticleData ("{4,5,6,7,1,30,0}, {9,10,11,12,8,5,1}, ...") NO
-corresponden a los bytes reales de 0x7eee0. Lectura cruda (struct, 20×7
-u32): fila 0 = todo 0; fila 1 = {0,0,9,10,11,0,0}; fila 4 =
-{0,0,1,2,3,0,0}; fila 7 = {4,5,6,7,0,0,0}; fila 9 = {0,0,0,0,0,0,8};
-fila 10 = {9,10,11,0,0,0,0}; fila 12 = {0,0,0,0,0,12,13}; fila 13 =
-{14,15,0,0,0,0,0}; resto todo 0. La tabla va EMBEBIDA en el port
-(particle_data_default) leída byte a byte del ELF; el golden T7 la
-valida contra el ELF real.
+**CORRECCIÓN de esta corrección (A-V9, cross-check ALFA — binario
+manda)**: el bloque previo de §36.80 decía que las filas de §17.3 NO
+eran los bytes reales y las sustituía por una lectura cruda a offset
+0x7eee0 — ERA AL REVÉS. El valor del GOT 0x79DC8 (0x7EEE0) es VADDR;
+el delta LOAD uniforme de 0x1000 da file offset 0x7DEE0, y los bytes
+reales son EXACTAMENTE las filas de §17.3 ({4,5,6,7,1,30,0},
+{9,10,11,12,8,5,1}, …, 20 filas no triviales; verificado con
+elfread vaddr-mapeado). La "lectura cruda" previa (fila 0 = todo 0,
+etc.) leía el file offset 0x7EEE0 = vaddr 0x7FEE0 (otro array).
+particle_data_default y particle_test.py corregidos en consecuencia
+(0x7DEE0); el golden T7 valida contra el ELF real.
 
 Layout del port (port/src/particle.h): pst_list y pool CONTIGUOS en el
 orden de la .bss real (0x126a48 → 0x126aa8) para reproducir el quirk
@@ -6169,28 +6171,37 @@ todos OK contra el driver C `tests/particle_golden.c`).
 
 ### jt verificada byte a byte (dump fresco /tmp/bf2/part_update.asm, 1937 ln)
 
-jt @0x67d5c, 18 entradas ×4 B leídas del ELF. **DOS CORRECCIONES al
-doc §36.31**:
+> **CORRECCIÓN A-V7 (cross-check ALFA, rev. 137)**: la jt NO es de
+> entradas ×4 B: `bl 0x6e9a4` = `__gnu_thumb1_case_uhi` → **18 entradas
+> u16 @0x67d5c, target = 0x67d5c + 2×entrada**. La tabla ×4 B de la
+> rev. 136 era una lectura desalineada (solo coincidían 2/18 targets).
+> Los targets de los `case` del PORT (`particle.c`) SÍ son los reales
+> (verificados uno a uno contra esta tabla) — el defecto era solo de
+> este doc, no del código.
 
-- caso 5 → target **0x680b4** (§36.31 decía 0x680b8; errata de
-  transcripción: el handler orbita arranca en 0x680b4).
-- caso 8 → target **0x6832c** (§36.31 decía 0x68330; misma errata).
-
-Tabla completa verificada: [0]=0x67dc4(wrap), 1=0x67e04, 2=0x67e34,
-3=0x67eb4, 4=0x68064, 5=0x680b4, 6=0x68110, 7=0x6831c, 8=0x6832c,
-9=0x684ac, 10=0x684a4, 11=0x6849c, 12=0x68494, 13=0x6848c,
-14=0x68484, 15=0x6847c, 16=0x684ac, 17=0x6847c (compartidos con
-falls-through internos; 0x6847c-0x684ac son thunks de 2-4 insn).
+jt @0x67d5c, 18 entradas u16 leídas del ELF. Targets reales:
+[0]=0x67d80, 1=0x67d90, 2=0x67e06, 3=0x67f1e, 4=0x68020, 5=0x680b4,
+6=0x68184, 7=0x6827c, 8=0x6832c, 9=0x683ba, 10=0x6847e, 11=0x685a4,
+12=0x6868a, 13=0x6879e, 14=0x688b8, 15=0x689ba, 16=0x68a7a, 17=0x68b70.
+(La tabla previa de la rev. 136 — 0x67dc4/0x67e04/0x67e34/…/0x6847c —
+queda invalidada.)
 
 ### Tablas de spawn de los casos 1-4: m_anDiagonalDirection (resuelve §36.29.2)
 
 Los spawns de los casos 1-4 indexan la tabla de slots **0x79dcc
 m_anDiagonalDirection** (GOT), NO una tabla gemela de 3 entradas: la
 ambigüedad de §36.29.2 queda resuelta — solo existe la tabla de 8.
-Valores .data reales del ELF:
+Valores .data reales del ELF (**CORRECCIÓN A-V7**: la rev. 136 leyó
+FILE OFFSET en vez de VADDR — delta LOAD 0x1000; vaddr vía elfread):
 
-- `m_anDiagonalDirection` @0x7EEC0: 8×0 (todo ceros en el binario).
-- `m_anFanShapeDirection` @0x7EEA8: [0, 0, 0, 6, 7, 8].
+- `m_anDiagonalDirection` @0x7EEC0 (vaddr):
+  [1, 1, 1, -1, -1, 1, -1, -1] (la rev. 136 decía 8×0).
+- `m_anFanShapeDirection` @0x7EEA8 (vaddr):
+  [-1, -1, 0, -1, 1, -1] (la rev. 136 decía [0,0,0,6,7,8]).
+- `g_anParticleData` @0x7EEE0 (vaddr = file off 0x7DEE0): las filas de
+  §17.3 ({4,5,6,7,1,30,0}, {9,10,11,12,8,5,1}, …, 20 filas no
+  triviales) — la rev. previa leía el file offset 0x7EEE0 (vaddr
+  0x7FEE0, todo 0). Corregido en particle.c + particle_test.py (A-V9).
 
 Selección: casos 1/2/3/4/13/15/16 usan `j & 3` (índice 0-3, mitad de
 tabla); casos 14/17 usan `j % 3` sobre la tabla fan (idivmod

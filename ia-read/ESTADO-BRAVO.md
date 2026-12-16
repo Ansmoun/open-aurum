@@ -1186,3 +1186,26 @@ lecturas PT_LOAD):
 - Commits 25d8849 (+78d89d7 ESTADO u-BM4.2, c0575fa B-M4.2 §9). Próxima:
   frontera de buzón; si vacío, familia por-arma 0x66ebc/0x66f60/0x67038
   (loadAttackEffectImages etc.) o PREGUNTA de ALFA.
+
+## u-AV7/9/11 (reloj ~78min) — correcciones binario-manda de los cross-checks de ALFA
+- A-V11 (B-M4.2 §9): 8 addrs corregidas contra dynsym (getGameReadyStatus
+  0x479f0, freeObject 0x47330, clearDropItem 0x4e038, clearFieldAllUnit
+  0x47a54, clearMapTile 0x23300, setGameStatusGamePlaying 0x4a8c4,
+  checkNewFreePowerDungeon 0x49f5c, putNewAlert 0x4b350); B8 +getCashDungeonPlayStruct
+  0x50d90 @0x559ee; A5 reescrito (hit 5 = stopVib/resetCutSceneAlphaEffect/
+  clearAllUiEffects/initUnitAllBuffInfo, hit 0xa = searchItemFromInven(0x310)
+  + setPopupInfo + flag slot 0x79238 + setPopupNextStepType); A6 loop slot
+  0x794c4→0x111818 (0x79318 es arg de updateUnitActionCount). Causa raíz:
+  trazado de la compaction; B-F5.7 rev.127 ya lo tenía bien.
+- A-V7/A-V9 (partículas): las tablas .data se leían con FILE OFFSET en vez
+  de VADDR (delta LOAD 0x1000). Corregido particle.c (data_default = filas
+  §17.3 reales; diag [1,1,1,-1,-1,1,-1,-1]; fan [-1,-1,0,-1,1,-1]),
+  particle_test.py (0x7DEE0) y espejo particle_update_test.py (DATA/DIAG/
+  FAN_DEFAULT reales). Doc: §36.81 jt era u16 NO u32 (targets reales
+  verificados 18/18: el PORT estaba bien, solo el doc mal); bloque de
+  "corrección" de §36.80 invertido corregido.
+- HALLAZGO NUEVO del re-test: chase_step del espejo usaba // de Python
+  (piso) vs sdiv ARM (trunca a 0) — divergencia enmascarada por las tablas
+  nulas; corregido con tdiv. Golden B-M5.2 10/10 OK.
+- Suite 175/175, make all + rayapp 0 warnings. Commits c63d6f1 (A-V11 doc)
+  + este.

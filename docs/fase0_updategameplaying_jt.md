@@ -201,10 +201,14 @@ literal pool estándar). Todos los slots viven en el anclaje GOT r5=0x79EB4.
     `setPopupNextStepType(0x13)` (0x55c34-68). Literales 0xfff9d7/
     0xf03300 pasan directos como 4º arg de setPopupInfo.
 
-### 9.8 A6(6) — fin de cutscene (0x55d9e..0x55dde)
-- Loop sobre (s8)slot[2] (GOT 0x79318→0x11181c): `updateUnitActionCount
-  0x58ecc` + `updateCamera` + `checkRunCutScene 0x25274` →
-  `runCutScene 0x252c8`; `MC_knlFree 0x6bfc4` libera la cutscene.
+### 9.8 A6(6) — fin de cutscene (0x55d9e..0x55dde) — CORREGIDO (A-V11.4)
+- Loop i < (s8)(*(GOT **0x794c4**)→0x111818)[2] (@0x55d9e-dae; la rev. 1
+  atribuía el loop al slot 0x79318→0x11181c, que es el ARG de
+  updateUnitActionCount): por unidad del array `updateOurUnit`-familia
+  0x55d8c; al salir: `updateUnitActionCount(*(0x79318→0x11181c)) 0x58ecc`
+  (@0x55db0-b2) + `updateCamera 0x24098` + `checkRunCutScene 0x25274` →
+  `runCutScene((s8)*(GOT 0x794e0)) 0x252c8` (@0x55dce, slot 0xfffff62c);
+  `MC_knlFree 0x6bfc4` libera la cutscene (@0x55dde).
 
 ### 9.9 A2(2) — countdown de diálogo (0x55cfc..0x55d4e)
 - Byte countdown (GOT 0x799f0→0x110950) con preset 0x14 si *(0x110951)==2

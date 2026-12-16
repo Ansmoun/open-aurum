@@ -1901,3 +1901,54 @@ Verificados los cuerpos con capstone + dynsym + PLT:
   fmt @0x77523, ...) blx 0x1acc8 @0x6caf0 (log del fallo) y devuelve 0.
 
 Tiempo real: ~9 min. Cola plain "1:1": 35 -> 31.
+
+## §58 u335 — bloque menú: drawMainMenuOption 0x2d8bc + drawNewGame 0x3af70
+
+Re-trazado insn a insn (capstone + dynsym). Sin cambios de codigo.
+
+- **drawMainMenuOption @0x2d8bd** (140 B, 0x2d8bc..0x2d92e):
+  1. drawGameUIWidthBox(0, 0x14, 0x96, 0, caso 0x11) bl 0x61964
+     @0x2d8ca (r3=0x11 [sp], caja de titulo, MISMA que
+     drawSelectHero §1.2);
+  2. GRP_SetColor(0x94a6c4) bl 0x69228 @0x2d8d0 (literal
+     @0x2d930); GL_SetFontType(3) bl 0x6c278 @0x2d8d6;
+  3. GL_DrawString("KEY_STR_2" @0x75dd1, 0x4b, 0x1e, align 4) bl
+     0x6c414 @0x2d8e4 (titulo "OPCIONES");
+  4. GL_SetFontType(2) @0x2d8ea; drawCancelButton bl 0x60bdc @0x2d8ee;
+  5. gate: *(u8*)*(GOT 0x796a8 = 0x10ea5d) == 1 @0x2d8f2-fc → panel:
+     drawOptionData(*(GOT 0x79210 = 0x1ec188) = screenW?, -0x8c,
+     *(GOT 0x79214 = 0x1ec184) = screenH?, -0x54, *(s8)*(GOT
+     0x7925c = 0x10edf1)) bl 0x2944c @0x2d91c; optionDataTouch(r4)
+     bl 0x2d7e8 @0x2d922; optionDataKey(r4) bl 0x2d660 @0x2d928
+     (los handlers del panel se disparan desde el PAINT del binario —
+     quirk medido, no portear asi en el port: el port los llama desde
+     el loop, adaptacion ya documentada en optionsmenu.c).
+- **drawNewGame @0x3af71** (268 B, 0x3af70..0x3b07c):
+  1. Misma caja de titulo 0x11 (0, 0x14, 0x96) bl 0x61964 @0x3af80;
+     GRP_SetColor(0x94a6c4) @0x3af86; GL_SetFontType(3) @0x3af8c;
+     GL_DrawString("KEY_STR_0" @0x764e1, 0x4b, 0x1e, align 4)
+     @0x3af9a (titulo "NUEVA PARTIDA");
+  2. GL_SetFontType(2) @0x3afa2; GOT base r4 = 0x79eb4 (lit
+     0x3ef08 @0x3af9e);
+  3. screenW = *(GOT-0xca4) → r3 [sp+0xc], screenH = *(GOT-0xca0)
+     → r5 @0x3afa6-be; x0 = W-0xa0 [sp+0x10], y0 = H-0x71;
+  4. Panel: drawGameUIBox(W-0xa0, H-0x71, 0xa0<<1=0x140, 0x50, 0, 0)
+     bl 0x61670 @0x3afd2; GRP_SetColor(0xffffff) @0x3afd8;
+  5. Loop 3 slots (r6 = 0..2 @0x3b00c-12, r5 y += 0x54):
+     ids = *(s16*)(GOT 0xfffff3c4 → tabla de slots)[r6<<1] @0x3afdc-e6;
+     si id != -1 (`adds r3,#1; beq` @0x3afe8-a) → drawSaveSlot(W-0xa0,
+     H-0x71+0xc+0x54*i, (s8)r6<<24>>24, *(GOT 0x79eb4 base))
+     bl 0x3ad84 @0x3aff6; si id == -1 → GL_DrawString("Empty" @0x764db,
+     W-0xa0, H-0x71+0x28, align 4) bl 0x6c414 @0x3b008;
+  6. Selector: r6 = H-0x2b (second block, y arranca -0x2b tras el
+     panel); loop r5 = 0..2 @0x3b026-48: si *(u8*)(GOT 0xfffff3a8)
+     == r5 (slot seleccionado @0x3b026-2a) → GRP_DrawImage(*(GOT
+     0xfffff408)+0x18, W-0xa0+0x2d+0xff, y, 0) bl 0x6964a @0x3b03a
+     (flecha del selector; x = W-0xa0+0x12c — el adds 0xff envuelve
+     el byte, mismo estilo del 0x12c medido);
+  7. drawCancelButton bl 0x60bdc @0x3b04a.
+
+Estado del port: drawMainMenuOption ya documentado en optionsmenu.c
+(cita 0x2d8bc); drawNewGame SIN port (fallo #10, slot de guardado no
+llegó a portearse; rayapp.c cae a título). El trazado queda como
+insumo para R2. Tiempo real: ~11 min. Cola plain "1:1": 31 -> 29.

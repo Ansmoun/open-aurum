@@ -670,9 +670,9 @@ Leyenda de verificación:
 | 0x28ee0 | 0x38ee0 | `drawGameTitle` | boot.c, openimgs.h, optionsmenu.c … | 1:1+golden | shop_fekey_test.py |
 | 0x29338 | 0x39338 | `drawMainMenu` | mainmenu.c, mainmenu.h, openimgs.h … | 1:1 (re-trazado u328, c05 §52) | mmenu_test.py |
 | 0x292b4 | 0x392b4 | `drawMainMenuBG` | boot.c, mainmenu.c, mainmenu.h … | 1:1+golden | shop_mtouch_test.py |
-| 0x2d8bc | 0x3d8bc | `drawMainMenuOption` | grp.c, optionsmenu.c, optionsmenu.h … | 1:1 | - |
+| 0x2d8bc | 0x3d8bc | `drawMainMenuOption` | grp.c, optionsmenu.c, optionsmenu.h … | 1:1 (re-trazado u335: caja 0x11 (0,0x14,0x96,0x11) + titulo KEY_STR_2 color 0x94a6c4 font 3 + drawCancelButton + panel drawOptionData si *(u8*)0x10ea5d==1, coords screenW-0x8c/screenH-0x54) | - |
 | 0x40adc | 0x50adc | `drawSelectHero` | selecthero.c, selecthero.h, rayapp.c | 1:1 (re-trazado u321, 12 pasos @0x40afa-0x40c82; fuentes via uitext, adaptación documentada, c05 §45) | selecthero_test.py |
-| 0x3af70 | 0x4af70 | `drawNewGame` | mainmenu.h, rayapp.c, selecthero.h | 1:1 | - |
+| 0x3af70 | 0x4af70 | `drawNewGame` | mainmenu.h, rayapp.c, selecthero.h | 1:1 (re-trazado u335: caja 0x11 + titulo KEY_STR_0 + panel drawGameUIBox(W-0xa0, H-0x71, 0x140, 0x50) + 3 slots drawSaveSlot/"Empty" + selector GRP_DrawImage + drawCancelButton; sin port: fallo #10) | - |
 | 0x28e3c | 0x38e3c | `drawOddyArtsLogo` | boot.c | 1:1+golden | bootlogo_test.py |
 | 0x2a4e8 | 0x3a4e8 | `drawPublishLogo` | boot.c | 1:1 | - |
 | 0x28db4 | 0x38db4 | `handleLogo` | boot.c, boot.h | 1:1+golden | bootlogo_test.py |

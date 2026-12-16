@@ -5342,3 +5342,151 @@ insn clave byte a byte → **TODO CONFORME**; además re-verifica que las 6
 otras tablas case_uqi/uhi citadas en el doc (strip 0x5f8fe/0x5f9da, boss
 0x5bd80, paintGame2 0x22ede, u283 0x60888, §96 0x29ED6 case_uhi) producen
 los targets que el doc ya registra (regla bien aplicada allí).
+
+## §101 u422 — checkEvent 0x24891 (1200 B, 0x24890..0x24D30, dynsym 633) insn a insn — el evaluador de condiciones del ciclo de eventos (cierra el PENDIENTE de §94.7)
+
+### §101.1 — estructura general
+
+Firma observada `checkEvent(arg0, entryIdx, arg2)` (runEventOneLine §94.7
+llama con (mapa, i, 1)). Prólogo @0x24890: r4 = 0x79EB4 (lit 0x55614
+@0x24B44 + pc @0x2489C); arg0 → [sp,#4]; arg2 → [sp,#0x10];
+**base = *(GOT 0x79494 → 0x106A36)** (el registro de manejadores de
+§94.7); r3 = base + entryIdx*0x100; **count (s16) @entrada+0xC** →
+[sp,#0x14]; contadores [sp,#8]=0; punteros por sub-condición k (stride
+**0x14 B**): sp[0] = entrada+0x12+k*0x14, r5 = entrada+0x1E+k*0x14,
+r6 = entrada+0x18+k*0x14. Layout de entrada (0x100 B), consistente con
+§94.7: [0x00..0x0A] 6 s16 de matching contra el evento
+(0x5476/78/7A/7C/7E/80), [0x0C] count s16, [0x10...] sub-condiciones:
+**+0x00 s16 tipo, +0x02 u16 valor/índice, +0x08 s16 campoA (op),
++0x0E s16 campoB**.
+
+Bucle @0x24D12-0x248C4: mientras k < count; avance @0x24D02 (k++,
+punteros +0x14). **Convención de retorno**: 0x24D1C r7=1 (count agotado:
+TODAS las sub-condiciones pasaron) → return 1; 0x24D20 r7=0 (condición
+no cumplida) → return 0; salidas directas a 0x24D22 con r7 residual
+(documentadas por bloque abajo). runEventOneLine dispara con ret != 0.
+
+### §101.2 — switch de tipo (uhi @0x248D8, lr del bl @0x248D4) y tipos activos
+
+Guard: (s16 tipo @sub+0x10) − 3 ≤ 0x1F (tipos 0x03..0x22), bl case_uhi.
+Tabla 32 halfwords leída del .so: `0043 0020 0215 006c 0215 014e 0215
+0215 0215 0215 0215 0215 0215 0215 0084 01a5 0215 0215 0215 01ce 0215
+0215 01fa 00a4 00b2 0215 0215 0215 0215 0215 0215 01e4` (target =
+0x248D8 + 2·h; 0x215 = 0x24D02 = "avanzar como si pasara"). Tipos con
+lógica: 3→0x2495E, 4→0x24918, 6→0x249B0, 8→0x24B74, 0x11→0x249E0,
+0x12→0x24C22, 0x16→0x24C74, 0x19→0x24CCC, 0x1A→0x24A20, 0x1B→0x24A3C,
+0x22→0x24CA0; los 21 restantes → 0x24D02.
+
+Operadores (seis colas compartidas): 0x24C50 `<` (blt→avanza), 0x24C56
+`≤` (ble→avanza), 0x24C5C `>` (bgt→avanza), 0x24C62 `≥` (bge→avanza),
+0x24C68 `==` (beq→avanza), 0x24C6E `≠` (bne→avanza); en cada una, el
+caso contrario cae a 0x24D20 (return 0). Tablas uqi por switch (todas
+leídas del .so, target = lr + 2·byte):
+
+| switch (bl) | lr | bytes | ops 0..5 |
+|---|---|---|---|
+| @0x2493C (tipo 4) | 0x24940 | `03 05 0d 0b 09 07` | ==,≠,≥,>,≤,< vía trampolines 0x24946..0x2495A (r3 = (s16)tabla[0x110C6E][u16], cfr §101.3) |
+| @0x24976 (tipo 3) | 0x2497A | `03 07 17 13 0f 0b` | ==,≠,≤,<,≥,> vía 0x24980..0x249A8 (r2 = (s16)tabla[0x110DAE][u16]) |
+| @0x24B8C (tipo 8) | 0x24B90 | `06 b9 b9 b9 13 b9 b9 b9 b9 b9 28 36` (12 entradas, idx = u16 evento ≤ 0xB) | op0→0x24B9C; op4→0x24BB6; op10→0x24BE0 (isRecipeAll); op11→0x24BFC (isCardAll); resto→0x24D02 |
+| @0x24BAE | 0x24BB2 | `52 4f 58 55` | ≤,<,≥,> |
+| @0x24C46 (tipos 6/0x12) | 0x24C4A | `0f 12 0c 09 06 03` | ==,≠,≥,>,≤,< |
+
+### §101.3 — los once tipos, insn a insn
+
+- **Tipo 4 @0x24918**: r2 = getStatusValue 0x2471D(arg0, s16 campoB)
+  [sp+4]; u16 = ldrh [sp[0]] (sub+0x02); op = s16 campoA ≤ 5; r3 =
+  (s16)*(u16*)(*(GOT 0x79498 → **0x110C6E**) + u16*2) @0x24946 (tabla de
+  constantes s16 indexada por el evento); comparar r3 vs r2 con op
+  (tabla @0x24940).
+- **Tipo 3 @0x2495E**: op = campoA ≤ 5; u16 = ldrh [sp[0]]; r2 =
+  (s16)*(u16*)(*(GOT 0x7949C → **0x110DAE**) + u16*2) @0x24980; r3 =
+  s16 campoB (RAW, sin getStatusValue); comparar con op (tabla
+  @0x2497A).
+- **Tipo 6 @0x249B0**: r0 = s16 [sp[0]] → `bl searchItemFromInven
+  0x6295D` @0x249B6; si != 0: [sp,#0xC] = ldrh [r0,#2] (u16 del ítem);
+  r2 = getStatusValue(arg0, campoB); op = campoA ≤ 5; r3 = (s16)[sp,#0xC];
+  comparar (tabla @0x24C4A). Si el ítem no existe, [sp,#0xC] queda 0.
+- **Tipo 0x11 @0x249E0**: `bl getCurrentTime 0x47D29`; r7 =
+  *(u32*)(*(GOT 0x794A0 → **0x10FFF0**) + 0xC) @0x249EE; r0 =
+  getStatusValue(arg0, campoB); campoA ∈ {2,4,5}: **2** → pasa si
+  r7 ≥ r0 @0x24A18-1E; **4** → pasa si r7 ≤ r0 @0x24A10-14; **5** → pasa
+  si r7 < r0 @0x24A08-0C; otro campoA → 0x24D02 (avanza).
+- **Tipo 0x12 @0x24C22**: r7 = ldrh [sp[0]] (u16 ≤ 0xB por guard beq/bhi
+  @0x24C36); r2 = getStatusValue(arg0, campoB); op = campoA ≤ 5; r3 =
+  *(u32*)(*(GOT 0x794B4 → **0x11BBC4**) + r7*4) @0x24C44 (tabla de
+  punteros/valores u32); comparar r3 vs r2 (tabla @0x24C4A).
+- **Tipo 0x16 @0x24C74**: r2 = getStatusValue(arg0, campoB) con patrón
+  doble llamada: `movs r2,#1` @0x24C7E tras la 1.ª llamada; si ret==0 →
+  r2 queda 1 (@0x24C82 beq 0x24C90); si ret!=0 → 2.ª llamada (resultado
+  descartado) y `movs r2,#0` @0x24C8E. CampoA (ldrsh [r6]) debe ser 0
+  (@0x24C98-9A: cmp #0; bne→0x24D02 avanza); u16 = ldrh [sp[0]]
+  sign-ext; r3 = *(u8*)(*(GOT 0x794B8 → **0x110C50**) + (s16)u16)
+  @0x24CFC (cola común 0x24CF6); @0x24CFE: r3 == r2 → avanza; r3 != r2 →
+  0x24D22 con r7 = campoA = 0 → return 0.
+- **Tipo 0x19 @0x24CCC**: MISMA estructura que 0x16 (patrón doble llamada
+  con r2=1/0 @0x24CD6-E6; campoA == 0 exigido @0x24CF0-2; cola común
+  0x24CF6) pero la tabla de bytes es *(GOT 0x794C0 → **0x10E9A5**)
+  @0x24CF4 (0x16 usa 0x110C50). Iguales → avanza; distintas → return 0.
+- **Tipo 0x1A @0x24A20**: si campoA != 0 → avanza (0x24D02) sin mirar
+  nada; si campoA == 0: r2 = s16 [sp[0]]; r3 = (s8)*(u8*)(*(GOT 0x794A4 →
+  **0x11C5A1**)) @0x24A34; @0x24CFE: iguales → avanza; distintas →
+  0x24D22 con r7 = 0 (campoA) → return 0.
+- **Tipo 0x1B @0x24A3C**: r0 = getStatusValue(arg0, campoB); r7 = s16
+  [sp[0]] (selector 0/1/2, otro → 0x24D02); arg2 ([sp,#0x10]) debe ser
+  != 0; campoA ∈ {2,5}:
+  - sel 0, campoA 5 @0x24A70: r3 = (s8)*(u8*)(*(GOT 0x792F8 →
+    **0x123B48**)) − (s8)*(u8*)(*(GOT 0x792E4 → **0x123B49**)); r0 > r3 →
+    avanza; si no → 0x24D22 con r7=0.
+  - sel 0, campoA 2 @0x24A8C: igual pero r0 ≤ r3 → avanza; si no →
+    `movs r1,#6; bl putNewAlert 0x4B351(6)` @0x24AA6-AC y 0x24D22
+    (r7=0).
+  - sel 1, campoA 5 @0x24AC4: r2 = (s8)*(u8*)(*(GOT 0x794A8 →
+    **0x122E06**)); cae al tramo común 0x24B0E con tabla *(GOT 0x794AC →
+    **0x122E07**): r3 = (s8)*[0x122E07] − r2; r0 ≤ r3 → avanza; si no →
+    `movs r1,#0xD; bl putNewAlert(0xD)` @0x24AEA-BC → 0x24D20 (return 0).
+  - sel 1, campoA 2 @0x24AD0: r0 > (s8)*[0x122E07] − (s8)*[0x122E06] →
+    avanza; si no → putNewAlert(0xD) @0x24AEA → 0x24D20.
+  - sel 2, campoA 5 @0x24B04: r2 = (s8)*(u8*)(*(GOT 0x79310 →
+    **0x120644**)); r3 = (s8)*(u8*)(*(GOT 0x794B0 → **0x120645**)) − r2;
+    r0 ≤ r3 → avanza; si no → 0x24D22 (r7=2).
+  - sel 2, campoA 2 @0x24B20: r0 > r3 → avanza; si no →
+    `movs r1,#0xC; bl putNewAlert(0xC)` @0x24B3A-3C → 0x24D20.
+- **Tipo 0x22 @0x24CA0**: campoA (ldrsh [r6]) != 0 → avanza (@0x24CA4-6:
+  cmp #0; bne→0x24D02); campoA == 0: r7 = u16 [sp[0]] (@0x24CAA); r7==0 →
+  r3 = *(u8*)(*(GOT 0x794BC → **0x1164FC**)) @0x24CB4: byte == 0 → avanza
+  (@0x24CB8 beq→0x24D02); byte != 0 → 0x24D22 con r7=0 → return 0;
+  r7==1 → r7 = *(u8*)0x1164FC @0x24CC4: byte != 0 → avanza (@0x24CC8
+  bne→0x24D02); byte == 0 → 0x24D22 con r7 = 0 (byte) → return 0; otro
+  r7 → avanza.
+- **Tipo 8 @0x24B74**: r3 = getStatusValue(arg0, campoB); u16 =
+  ldrh [sp[0]] ≤ 0xB (guard @0x24B86-8A); switch uqi 12 entradas (tabla
+  @0x24B90, idx = u16):
+  - **op 0** @0x24B9C: idx2 = campoA − 2, exigido ≤ 3 (@0x24BA0-A4
+    subs/cmp/bls; otro → avanza); r2 = *(u32*)(*(GOT 0x79380 →
+    **0x110AEC**)) @0x24BAC (valor de comparación, leído de la global);
+    switch uqi 4 entradas (tabla @0x24BB2, **idx = idx2 = campoA−2**):
+    0→≤, 1→<, 2→≥, 3→> comparando r3 (getStatusValue) vs r2.
+  - **op 4** @0x24BB6: campoA ∈ {2,5} (otro → avanza): ==2 → r2 =
+    (s16)*(u16*)(*(u32*)(*(GOT 0x79318 → **0x11181C**)) + 0x90)
+    @0x24BD2-DE y comparación ≤ (@0x24BDE b 0x24C56: avanza si r3 ≤ r2);
+    ==5 → mismo r2 @0x24BC4-D0 y comparación > (@0x24BD0 b 0x24C5C:
+    avanza si r3 > r2).
+  - **op 10** @0x24BE0: campoA ∈ {0,1}: 0 → `bl isRecipeAll 0x64FC1`
+    @0x24BF0 → 0x24C10: ret != 0 → avanza; ret == 0 → r7=0 → return 0;
+    1 → ídem → 0x24C1C: ret == 0 → avanza; ret != 0 → 0x24D20 (return 0).
+  - **op 11** @0x24BFC: campoA ∈ {0,1}: 0 → `bl isCardAll 0x64FDD`
+    @0x24C0C → 0x24C10 (ret != 0 → avanza); 1 → ídem → 0x24C1C (ret==0 →
+    avanza).
+  - **ops 1-3, 5-9** → 0x24D02 (avanzan sin condición).
+
+### §101.4 — cierre del ciclo de eventos y verificación
+
+Cadena completa documentada: putEvent (§92.10, 39 productores) → anillo
+@mapa+0x5470 → runEvent 0x276E1 (§94.6) → runEventOneLine 0x275B9
+(§94.7, matching 6 s16 + checkEvent) → **checkEvent 0x24891 (esta
+sección)**: sub-condiciones con getStatusValue/searchItemFromInven/
+getCurrentTime/isRecipeAll/isCardAll/putNewAlert y 4 tablas de datos
+(0x110C6E, 0x110DAE, 0x11BBC4, 0x123B48/49, 0x122E06/07, 0x120644/45,
+0x1164FC, 0x110C50, 0x11C5A1, 0x110AEC, 0x11181C+0x90, 0x10FFF0+0xC).
+Oráculo: `tools/c05_u422_audit.py` — tabla uhi 32 h + 4 tablas uqi +
+targets + 12 insn clave, byte a byte contra el .so.

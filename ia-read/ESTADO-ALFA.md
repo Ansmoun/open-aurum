@@ -5023,3 +5023,14 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   case_uqi/uhi del doc re-verificadas: correctas. Oráculo:
   tools/c05_u421_audit.py TODO CONFORME (helper + 2 tablas + 22 insn +
   targets).
+- u422 (contador real 15): c05 §101 — checkEvent 0x24891 (1200 B,
+  0x24890..0x24D30) insn a insn; cierra el PENDIENTE fino de §94.7
+  (ciclo de eventos completo). Entrada de 0x100 B con 6 s16 matching +
+  count s16 @+0xC; sub-condiciones de 0x14 B (tipo s16 @+0x10, u16
+  @+0x12, campoA op @+0x18, campoB @+0x1E); 11 tipos activos de 32 vía
+  tabla uhi @0x248D8; 4 tablas uqi de operadores (0x24940/0x2497A/
+  0x24B90/0x24BB2/0x24C4A) con regla target=lr+2*tabla[u421]; colas de
+  comparación 0x24C50-0x24C72. 17 GOTs resueltas. Corrección honesta:
+  4 insn clave del oráculo estaban mal transcritas a mano (want) — el
+  doc era correcto; capstone confirma 0x0209/0x5E99/0x3B0E/0xDB56.
+  Oráculo: tools/c05_u422_audit.py TODO CONFORME.

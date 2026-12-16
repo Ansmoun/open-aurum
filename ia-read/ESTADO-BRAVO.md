@@ -1975,3 +1975,32 @@ lecturas PT_LOAD):
   paperdoll-level es smoke+wiring (el golden pixel completo requeriría
   replicar el zorder en Python, ya cubierto por frame/scaled_test para
   el camino normal).
+
+## u-BM5.51 (reloj ~244min) — censo escritores de u[0xC9] (modo de tinte): 42 sitios; los modos 3/5/10 los fija drawUnit para efectos de estado
+- Método: patrón bytes `adds rX,#0xC9` (C9 3Rd, validado contra 0x58e68/
+  0x58eba de setUnitStatus) — los stores usan base+offset en registro bajo,
+  NO strb imm12 (0 hits con F8 8x .. C9, verificado). 42 sitios.
+- Escritores con literal directo (dynsym cuando aplica):
+  - addNewUnit @0x46e70: u[0xc9]=9 (enemigos, coincide con doc jt).
+  - resetCardEffect @0x476f4: u[0xc9]=0.
+  - setEnemyUnitType @0x59712: u[0xc9]=0xff (-1).
+  - drawUnit @0x5c83c (dynsym vía contract_unidades §PDC): DOS ramas de
+    efecto de estado: (a) @0x5c8e2-0x5c8ee: si sub_5b804(u)!=0 →
+    u[0xc9]=10 Y u[0xcc]=0x000000ff (tinte azul, str 32-bit); (b)
+    @0x5c9f0-0x5c9fc: si (cond == 0xe) → u[0xc9]=5 Y u[0xcc]=0x87d2ee
+    (tinte celeste, lit @0x5ca50). Read-back @0x5c8f4: cmp #9/bhi.
+  - helper @0x5ca54 (función aparte, push en 0x5ca54): u[0xc9]=3 (alpha
+    flash) — pequeño setter.
+  - updateOurLeader @0x551a2: strb r3 (valor de registro).
+  - setUnitStatus @0x58e68/0x58eba: modo vía TABLA (ldrb r1,[r3]
+    indexado por status; el flash a modo 2/escala 10 ya documentado) y
+    reset a 0.
+  - 0x5bb4a/0x5bca6 (zona spawnmyunit): strb registro.
+- LECTURA DEL TINTE (cerrar el círculo u-BM5.49): drawUnit configura
+  u[0xc9]/u[0xcc] como parámetros de EFECTO DE ESTADO antes de llamar a
+  drawNormalSizeUnit (que los pasa a drawUnitImg → canvas_blit_tinted en
+  el port). Los efectos congelado/celeste (0x87d2ee) y azul (0xff) son
+  los tintes del juego; modo 10 = tinte + color forzado 0xff.
+- PENDIENTE nuevo (cola): identificar sub_5b804 (condición del modo 10) y
+  la condición 0xe de la rama modo 5 — mapear cada efecto de estado a su
+  tinte exacto.

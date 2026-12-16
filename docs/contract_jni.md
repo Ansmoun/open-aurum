@@ -1329,3 +1329,33 @@ internos (0x6BE36/0x6BFE0). HIPÓTESIS: removeData (patrón
 leer-y-borrar de un solo uso; dex tiene removeData ZL estático, §13).
 
 Oráculo tools/jni_u448_audit.py: 21 checks, TODO CONFORME.
+
+## 27. Tabla de nombres y firmas JNI de Natives
+
+Tabla contigua en .rodata (byte a byte): getResourceData
+"(Ljava/lang/String;)[B" @0x747B2, getResourceSize
+"(Ljava/lang/String;)I" @0x747D9, saveData
+"(Ljava/lang/String;[BI)Z" @0x747FF (§13/u437), loadData
+"(Ljava/lang/String;)[B" @0x74821 (u438), removeData
+"(Ljava/lang/String;)Z" @0x7482A, getFileSize
+"(Ljava/lang/String;)I" @0x7484B (u439), loadBGMResource "(I)V"
+@0x74857, releaseBGMResource "()V" @0x7486C, startBGMSound "(Z)V"
+@0x74883, isPlayingBGM "()Z" @0x74896, stopBGMSound "()V" @0x748A7
+(implícito), loadEffectSound/playEffectSound/stopAllEffectSound,
+checkNetworkStatus "()I", setSecurityKey "(Ljava/lang/String;)V"
+@0x74919; antes: getANSIStringWidth "([BI)I" @0x7470E,
+getANSIMultiStringHeight "([BIII)I" @0x74754, getUTFString "([B)[B"
+@0x74791. Tras setSecurityKey: blob base64 RSA @0x7492F
+("MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0uzZNQU5/eweSHsnSSJB…",
+216 caracteres) = argumento de setSecurityKey (clave pública de red).
+
+Hallazgo honesto: ninguna de las 32 strings tiene referencia directa
+de código (escaneo agotador de ldr-lit+add pc pc-relativo y words
+absolutas en todo el binario da 0 hits): las direcciones se resuelven
+en carga (relocations) o por aritmética ofuscada; la tabla se consume
+en bloque. Nota: no hay play/stop de efectos Java en la tabla — el
+play nativo 0x58A20 (§20/§25) es el mezclador sfx local, y los
+efectos Java (r, §19) se manejan con loadEffectSound/playEffectSound/
+stopAllEffectSound.
+
+Oráculo tools/jni_u449_audit.py: 35 checks, TODO CONFORME.

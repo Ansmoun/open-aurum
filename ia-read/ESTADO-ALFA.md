@@ -5726,3 +5726,13 @@ sprintf (0x4D406), base+0xC19 (par de red 0x1D3F0/0x1D498). Wrapper
 nuevo 0x6C240 (HIPÓTESIS removeData) tras loadData en 4 sitios.
 Oráculo tools/jni_u448_audit.py: 21 checks, TODO CONFORME.
 Contador: 7409 s.
+
+## u449 — tabla de nombres y firmas JNI de Natives (contract_jni §27)
+
+Tabla contigua 0x747B2-0x748FA (getResourceData→()I) + nombres de
+audio/red/setSecurityKey, byte a byte (35 checks). Blob RSA base64 de
+216 caracteres @0x7492F = argumento de setSecurityKey. Hallazgo
+honesto: 0 referencias directas de código a las 32 strings
+(resolución en carga/aritmética ofuscada). El play nativo 0x58A20 es
+el mezclador sfx local, no JNI. Oráculo tools/jni_u449_audit.py:
+35 checks, TODO CONFORME. Contador: 7558 s.

@@ -1803,3 +1803,10 @@ Enigmas abiertos (para la próxima sesión):
 - Censo de pares `ldr rX,[pc]+add rX,pc`: **42** resuelven 0x791EC, **40** resuelven 0x791F0, **43** resuelven 0x1062D8, **CERO** resuelven 0x202620/0x202624 → no hay escritor pc-rel directo de las celdas bss.
 - Wrapper getFileSize 0x1C304: `r6 = 0x1C30E+0xE9FCA = 0x1062D8` (struct familia), `r0 = [r6]`, `r5 = *(0x791EC)`, `r1 = r5`, `blx [vtable(r0)+0x10]`, luego `env = [r5]`. Con vtable JavaVM idx 4 = +0x10 el patrón encaja con **AttachCurrentThread(vm, &celda_bss, 0)** — HIPÓTESIS marcada, no verificada.
 - Estado del enigma: slot inicializado por relocation (RESUELTO) + celda bss rellenada en runtime sin escritor pc-rel (quién la escribe: probablemente AttachCurrentThread u otra vía indirecta — ABIERTO-PARCIAL).
+
+## 53. Inventario de la superficie JNI exportada (u491)
+
+- .dynsym: **2505 símbolos**, exactamente **14** empiezan por `Java_`.
+- Los 14 son puntos de entrada **Java→Nativo** de la clase `com/oddyarts/AurumBladeEXNative/Natives` — la misma que JNI_OnLoad registra en FindClass (§40). Coherencia total del catálogo.
+- Lista: nativeStart, ndkCloseSocket, ndkKeyPress, ndkKeyRelease, ndkKeyRepeat, ndkOpenGLDraw, ndkOpenGLInit, ndkResultPurchaseInt, ndkResultPurchaseStr, ndkResumeStatus, ndkSurfaceChanged, ndkTouchDrag, ndkTouchPress, ndkTouchRelease.
+- Dirección contraria (Nativo→Java vía env 0x791EC/struct 0x1062D8) son los wrappers 0x1Cxxx de §29-§49: la superficie JNI queda cerrada por ambos lados.

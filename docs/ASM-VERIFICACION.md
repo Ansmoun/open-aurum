@@ -612,7 +612,7 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
-| 0x23098 | 0x33098 | `GameMainInit` | boot.h | 1:1 | - |
+| 0x23098 | 0x33098 | `GameMainInit` | boot.h | 1:1 (re-trazado u314, c05 §38) | - |
 | 0x54f6a | 0x64f6a | `caseD_4` | move.c | 1:1 | - |
 | 0x4ea18 | 0x5ea18 | `checkAndDo` | rayapp.c | 1:1 | - |
 | 0x53bb4 | 0x63bb4 | `checkDefenseMode` | combat.c | 1:1 | - |

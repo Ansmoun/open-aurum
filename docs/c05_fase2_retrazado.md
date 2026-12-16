@@ -1157,3 +1157,24 @@ capstone insn a insn):
   port está cubierta por tests/event_test.py eventsim (556/556 mapas) y
   los goldens de putEvent/runResult.
 - Fila 0x275b8 -> 1:1 (re-trazado u313, quirk documentado) | event_test.py.
+
+## §38 u314 — GameMainInit @0x23098 (0x40 B, ELF; Ghidra 0x33098)
+
+- Wrapper de arranque: push {r3,lr}; 4 literales y 3 bl; pop {r3,pc}.
+- Literales (todos R_ARM_RELATIVE, type 23 sym 0, addend = global ELF, leído del
+  contenido del .got): GOT 0x791f8 -> **SCRWIDTH 0x1ec190**; GOT 0x79200 ->
+  **SCRHEIGHT 0x1ec18c**; GOT 0x791f4 -> **REAL_LCD_WIDTH 0x1ec1a0**; GOT
+  0x791fc -> **REAL_LCD_HEIGHT 0x1ec19c** (nombres dynsym; SCRHEIGHT/REAL_LCD_*
+  son dword, SCRWIDTH es puntero dword — se desreferencia igual).
+- Secuencia exacta: **GL_Init @0x6c7b0(\*SCRWIDTH, \*SCRHEIGHT,
+  \*REAL_LCD_WIDTH, \*REAL_LCD_HEIGHT)** (args r0-r3 @0x230a6..0x230b8) +
+  **GL_FontInit @0x6c2b8()** (@0x230c0) + **startGameInit @0x22934()**
+  (@0x230c4). startGameInit ya trazado (setLocaleType + setGameStatus* +
+  setGamePlayStatus 1 @0x106758, ver boot.h).
+- Estado del port: el port NO modela este wrapper como función — el init de GL
+  vive en rayapp (main loop del host, raylib window). La secuencia del binario
+  queda documentada aquí como referencia de orden de inicialización:
+  GL_Init -> GL_FontInit -> startGameInit (locale/estado). boot.h corregido
+  (antes describía solo startGameInit/setLocaleType, sin GL_Init/GL_FontInit).
+- Sin cambio de código portado; sin golden (wrapper de init, sin lógica).
+- Fila 0x23098 -> 1:1 (re-trazado u314, c05 §38) | -.

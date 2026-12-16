@@ -4159,3 +4159,14 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   idealizada, no observable como intencional). Sin cambio de código.
   Fila 0x275b8 -> 1:1 (re-trazado u313) | event_test.py. Tiempo real:
   ~9 min.
+- u314 (min ~132-140 de jornada): re-trazado GameMainInit
+  @0x23098 (0x40 B, capstone): push {r3,lr}; GL_Init 0x6c7b0
+  (*SCRWIDTH 0x1ec190 GOT 0x791f8, *SCRHEIGHT 0x1ec18c GOT
+  0x79200, *REAL_LCD_WIDTH 0x1ec1a0 GOT 0x791f4,
+  *REAL_LCD_HEIGHT 0x1ec19c GOT 0x791fc; R_ARM_RELATIVE,
+  addends verificados) + GL_FontInit 0x6c2b8 + startGameInit
+  0x22934 + pop. Port NO modela el wrapper (init GL vive en
+  rayapp) — decisión documentada (c05 §38). boot.h corregido:
+  describía solo startGameInit/setLocaleType, sin GL_Init/
+  GL_FontInit. Fila 0x23098 -> 1:1 (re-trazado u314, c05 §38) | -.
+  Sin golden (wrapper sin lógica). Tiempo real: ~5 min.
